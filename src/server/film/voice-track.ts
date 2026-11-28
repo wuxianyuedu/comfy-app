@@ -109,9 +109,19 @@ export function shouldRetryTts(attempt: number, error: string): boolean {
   return TRANSIENT_PATTERNS.some((pattern) => lowered.includes(pattern));
 }
 
+/** 对白 ducking 口径（ISSUE #5307，借鉴 liblibTv 工艺手册 6.3）：
+ *  BGM 在对白下自动衰减 —— 0.3s 衰减、0.5s 回升、约 12dB 压缩比；
+ *  threshold 取低值，让轻对白也能触发。 */
+const DUCK_ATTACK_MS = 300;
+const DUCK_RELEASE_MS = 500;
+const DUCK_RATIO = 12;
+const DUCK_THRESHOLD = 0.01;
+
 /**
  * 逐镜对白轨 + BGM 混音的 ffmpeg 参数（纯函数）。
  * 每镜音轨按 start 用 adelay 对齐，没有产物的静音镜直接缺席；BGM 可缺省。
+ * 对白与 BGM 同时在场时对白作 sidechain 触发 sidechaincompress，BGM 自动闪避（ISSUE #5307）；
+ * 没有对白轨时保持原 amix 形状不变（老数据 / 静音镜不破）。
  * 只混音，画面 `-c:v copy` 原样透传。没有任何音轨时只复制画面。
  */
 export function buildDialogueMixArgs(opts: {
@@ -138,11 +148,26 @@ export function buildDialogueMixArgs(opts: {
     const delay = Math.max(0, Math.round(track.start * 1000));
     filters.push(`[${i + 1}:a]adelay=${delay}|${delay}[d${i}]`);
   });
-  const labels = dialogueTracks.map((_, i) => `[d${i}]`);
-  if (hasBgm && bgm !== undefined) {
-    labels.push(`[${dialogueTracks.length + 1}:a]`);
+  const dialogueLabels = dialogueTracks.map((_, i) => `[d${i}]`);
+  const bgmIndex = dialogueTracks.length + 1;
+  if (hasBgm && dialogueTracks.length > 0) {
+    /* 先合并对白：一路作输出、一路作 sidechain（同一流在滤镜图里只能用一次，故 asplit）。 */
+    filters.push(
+      `${dialogueLabels.join("")}amix=inputs=${dialogueLabels.length}:dropout_transition=0:normalize=0[dg]`,
+    );
+    filters.push("[dg]asplit=2[dgout][dgsc]");
+    filters.push(
+      `[${bgmIndex}:a][dgsc]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:attack=${DUCK_ATTACK_MS}:release=${DUCK_RELEASE_MS}[ducked]`,
+    );
+    filters.push("[dgout][ducked]amix=inputs=2:dropout_transition=0[a]");
+  } else if (dialogueTracks.length > 0) {
+    filters.push(
+      `${dialogueLabels.join("")}amix=inputs=${dialogueLabels.length}:dropout_transition=0[a]`,
+    );
+  } else {
+    /* 只有 BGM：保持原形状（ISSUE #5307：没有对白不引入 ducking）。 */
+    filters.push(`[${bgmIndex}:a]amix=inputs=1:dropout_transition=0[a]`);
   }
-  filters.push(`${labels.join("")}amix=inputs=${labels.length}:dropout_transition=0[a]`);
   return [
     ...args,
     "-filter_complex",
