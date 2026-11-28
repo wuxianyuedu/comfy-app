@@ -87,6 +87,17 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
     });
   };
 
+  /* 日志/历史逐行时刻在行数据里派生一次（#5317 / #5290 口径）：这两份列表随生成态
+   * 追加、历史异步加载后重渲，逐行 formatClock 会在每次父渲染重复构造 Date + Intl。 */
+  const sessionLogRows = React.useMemo(
+    () => session.log.map((entry) => ({ entry, clock: formatClock(entry.ts) })),
+    [session.log],
+  );
+  const historyRows = React.useMemo(
+    () => (history ?? []).map((entry) => ({ entry, clock: formatClock(entry.ts) })),
+    [history],
+  );
+
   const candidates = portraitCandidates(character);
 
   return (
@@ -212,7 +223,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                   }`}
                 >
                   <ul className="mt-1 flex max-h-40 flex-col gap-0.5 overflow-y-auto">
-                    {session.log.map((entry) => (
+                    {sessionLogRows.map(({ entry, clock }) => (
                       <li
                         className={`text-2xs leading-relaxed ${
                           entry.level === "error"
@@ -223,7 +234,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                         }`}
                         key={`${entry.ts}-${entry.text}`}
                       >
-                        <span className="text-faint mr-1">{formatClock(entry.ts)}</span>
+                        <span className="text-faint mr-1">{clock}</span>
                         {entry.text}
                       </li>
                     ))}
@@ -255,7 +266,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                     <p className="text-muted-foreground text-2xs">还没有落盘的历史日志。</p>
                   ) : (
                     <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
-                      {history.map((entry, i) => (
+                      {historyRows.map(({ entry, clock }, i) => (
                         <li
                           className={`text-2xs leading-relaxed ${
                             entry.kind === "error"
@@ -266,7 +277,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                           }`}
                           key={`${entry.ts}-${i}`}
                         >
-                          <span className="text-faint mr-1">{formatClock(entry.ts)}</span>
+                          <span className="text-faint mr-1">{clock}</span>
                           {entry.summary}
                         </li>
                       ))}
