@@ -9,6 +9,7 @@ import {
   orderedReferences,
   referenceRoleAnnotation,
   referenceRoleOf,
+  roleAvoidOf,
 } from "./reference-roles";
 
 describe("referenceRoleOf / normalizeReferenceRoles", () => {
@@ -29,11 +30,23 @@ describe("referenceRoleOf / normalizeReferenceRoles", () => {
 });
 
 describe("referenceRoleAnnotation", () => {
-  it("给出槽位 ↔ 职责 ↔ 图片编号的可读对照", () => {
+  it("给出槽位 ↔ 职责 ↔ 图片编号的可读对照（默认不带禁带项）", () => {
     expect(referenceRoleAnnotation(["identity", "texture"])).toBe(
       "@image_1=identity, @image_2=texture",
     );
     expect(referenceRoleAnnotation([])).toBe("");
+  });
+
+  it("withAvoid 时逐素材追加该职责的默认禁带项（ISSUE #5306）", () => {
+    const text = referenceRoleAnnotation(["identity", "wardrobe"], true);
+    expect(text).toContain("@image_1=identity，不采用图片背景、图中其他人物与姿态");
+    expect(text).toContain("@image_2=wardrobe，不采用人物面部、发型与背景");
+  });
+
+  it("每个职责都有非空禁带文案", () => {
+    for (const role of ["background", "identity", "prop", "texture", "wardrobe"] as const) {
+      expect(roleAvoidOf(role).length).toBeGreaterThan(0);
+    }
   });
 });
 

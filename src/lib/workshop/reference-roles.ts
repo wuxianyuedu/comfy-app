@@ -1,6 +1,7 @@
 /**
- * 参考图职责化（ISSUE #5298）：每张参考图只负责一件事（身份 / 质感 / 背景 / 服装 / 道具），
- * 借鉴 Higgsfield「每张参考只有一个任务，模型才有具体视觉目标」。
+ * 参考图职责化（ISSUE #5298）与负向边界（ISSUE #5306）：每张参考图只负责一件事
+ * （身份 / 质感 / 背景 / 服装 / 道具），并写明「不采用什么」防素材污染，
+ * 借鉴 Higgsfield「一张参考一个任务」与 liblibTv 工艺手册 1.4 素材职责行。
  * 纯函数：外来职责逐项收窄，缺项回落 identity；只产出可读对照与提示词注解，不碰 IO。
  */
 export const REFERENCE_ROLES = ["background", "identity", "prop", "texture", "wardrobe"] as const;
@@ -24,14 +25,38 @@ export function normalizeReferenceRoles(raw: unknown, count: number): Array<Refe
   return roles;
 }
 
+/** 各职责的默认禁带项（ISSUE #5306）：不写「不用什么」是素材污染主因。 */
+const ROLE_AVOID: Record<ReferenceRole, string> = {
+  background: "图中人物、前景物件与原有构图",
+  identity: "图片背景、图中其他人物与姿态",
+  prop: "人物、服装与背景",
+  texture: "人物、场景布局与形状",
+  wardrobe: "人物面部、发型与背景",
+};
+
+/** 某职责的禁带文案（纯查表）。 */
+export function roleAvoidOf(role: ReferenceRole): string {
+  return ROLE_AVOID[role];
+}
+
 /**
  * 「槽位 ↔ 职责 ↔ 图片编号」的可读对照，写进提示词注解/日志，供人核对上传槽位是否错位。
+ * `withAvoid=true`（ISSUE #5306）时每项追加「不采用<该职责默认禁带项>」，
+ * 逐素材一行；默认关闭，不在短注解里膨胀提示词，由调用点按需开启。
  */
-export function referenceRoleAnnotation(roles: ReadonlyArray<ReferenceRole>): string {
+export function referenceRoleAnnotation(
+  roles: ReadonlyArray<ReferenceRole>,
+  withAvoid = false,
+): string {
   if (roles.length === 0) {
     return "";
   }
-  return roles.map((role, index) => `@image_${index + 1}=${role}`).join(", ");
+  return roles
+    .map((role, index) => {
+      const base = `@image_${index + 1}=${role}`;
+      return withAvoid ? `${base}，不采用${ROLE_AVOID[role]}` : base;
+    })
+    .join(", ");
 }
 
 /** 把镜头参考图与角色表演参考合成一条带职责的列表（身份在前，其余按槽位顺序）。 */
