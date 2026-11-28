@@ -21,10 +21,12 @@ import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { useCopyResult } from "~/components/ui/use-copy-feedback";
+import { isPlainRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
 
 import { assetCategoryLabel, assetScopeLabel, deriveAssetParamRows } from "./asset-categories";
 import type { AssetDetail } from "./hooks/use-asset-library";
+import { isReferenceRecipe, referencePromptOf, type ReferenceRecipe } from "./reference-recipe";
 
 export function AssetDetailModal({
   asset,
@@ -39,8 +41,13 @@ export function AssetDetailModal({
 }) {
   const copy = useCopyResult();
   const [copied, setCopied] = useState(false);
+  const [recipeCopied, setRecipeCopied] = useState(false);
   const params = asset?.params ?? null;
   const paramRows = deriveAssetParamRows(params, { workflowName: asset?.workflowName ?? null });
+  /* 结构化参考配方随 `asset.params.referenceRecipe` 入库（ISSUE #5311）：形状不合法就
+   * 当没有，不让外部 JSON 把详情面板带崩。 */
+  const rawRecipe = isPlainRecord(params) ? params.referenceRecipe : undefined;
+  const recipe: ReferenceRecipe | null = isReferenceRecipe(rawRecipe) ? rawRecipe : null;
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -145,6 +152,44 @@ export function AssetDetailModal({
                   <Copy aria-hidden data-icon="inline-start" size={13} />
                   {copied ? "已复制" : "复制参数 JSON"}
                 </Button>
+              )}
+              {recipe !== null && (
+                <div
+                  className="border-border bg-subtle/40 flex flex-col gap-2 rounded-xl border p-3"
+                  data-component="asset-reference-recipe"
+                >
+                  <p className="text-ink-soft text-sm font-semibold">参考素材配方</p>
+                  <ul className="text-ink-muted flex flex-col gap-1 text-xs">
+                    {recipe.slots.map((slot, index) => (
+                      <li key={`${slot.role}-${index}`}>
+                        {slot.role === "pose"
+                          ? "姿势"
+                          : slot.role === "portrait"
+                            ? "人像"
+                            : slot.role === "costume"
+                              ? "服装"
+                              : "附加参考"}
+                        ：{slot.label}
+                        {slot.useDepth === true && (
+                          <span className="text-2xs ml-1 opacity-70">· 深度位</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto w-fit rounded-lg px-3 py-1.5"
+                    onClick={() => {
+                      void copy(referencePromptOf(recipe).positive).then((ok) => {
+                        setRecipeCopied(ok);
+                      });
+                    }}
+                    size="xs"
+                    variant="outline"
+                  >
+                    <Copy aria-hidden data-icon="inline-start" size={13} />
+                    {recipeCopied ? "已复制" : "复制参考提示词"}
+                  </Button>
+                </div>
               )}
             </div>
           </div>

@@ -32,6 +32,27 @@
 
 **命名约定**：`角色/造型`、`场景/时段`、`道具/状态`。测试素材与废片单独放，不与正式资产混放。
 
+**结构化参考配方**：单张参考图只登记「来自哪里」不够，还要写清「只取什么」。把下面形状写进
+`asset.params.referenceRecipe`（走现有 `asset.createFromUrl` 的 `params`，不动 DB schema）；
+资产详情面板会显示槽位并给出「复制参考提示词」出口（纯派生实现见
+`src/components/studio/assets/reference-recipe.ts`）：
+
+```json
+{
+  "referenceRecipe": {
+    "slots": [
+      { "role": "portrait", "label": "短发正脸", "localPath": "/api/generated/assets/...", "take": "脸和发型" },
+      { "role": "costume", "label": "白底蓝纹道服", "localPath": "/api/generated/assets/...", "take": "款式和颜色" },
+      { "role": "pose", "label": "出端面・正面", "localPath": "/api/generated/assets/...", "useDepth": true, "depthPath": "/api/generated/assets/..." }
+    ],
+    "style": "2D 手绘赛璐璐"
+  }
+}
+```
+
+`take` 缺省时按角色取默认值（人像=脸和发型 / 服装=款式和颜色 / 姿势=动作与位置）；`useDepth` 位只取
+深度与空间、不取外观，避免道具或人物串到不该出现的镜头。
+
 ## 2. 视觉圣经模板（按项目填）
 
 把下面每一项填成这个项目的具体值，再压成一段 `visualBible` 文本传给 `film.create`；
