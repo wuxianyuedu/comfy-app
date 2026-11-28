@@ -415,6 +415,10 @@ export const shotInputSchema = z
     coverageFromShotId: z.string().optional(),
     /** 覆盖机位预设：wide / low / foreground；缺省由工作流自身机位决定。 */
     coveragePreset: optionalEnum(["foreground", "low", "wide"]),
+    /** 画面方向（ISSUE #5308）：toward-left / toward-right，写死视线方向，相邻镜相反给越轴提示。 */
+    screenDirection: optionalEnum(["toward-left", "toward-right"]),
+    /** 轴线侧（ISSUE #5308）：left / right，相邻镜分属两侧给越轴提示。 */
+    axisSide: optionalEnum(["left", "right"]),
     /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
      *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
     clipTaskId: z.string().optional(),
