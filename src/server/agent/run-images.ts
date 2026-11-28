@@ -68,6 +68,7 @@ export async function execImages(
     shots: shots.map((shot) => ({
       characterIds: shot.characterIds,
       description: shot.description,
+      dialogue: shot.dialogue,
       duration: shot.duration,
       prompt: shot.prompt,
     })),
