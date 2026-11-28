@@ -42,6 +42,17 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.index).toBe(1);
   });
 
+  it("台词超过语速预算时逐镜点名（ISSUE #5305），不阻断", () => {
+    const issues = checkStoryboardQuality({
+      characterIds: [],
+      shots: [{ dialogue: "一".repeat(70), duration: 10, prompt: "x" }],
+    });
+    const text = issues.map((i) => i.message).join(" ");
+    expect(text).toContain("第 1 镜");
+    expect(text).toContain("超过 6 字/秒上限");
+    expect(issues[0]?.index).toBe(1);
+  });
+
   it("总时长与目标差一个量级时给出同量级提示", () => {
     const issues = checkStoryboardQuality({
       characterIds: [],

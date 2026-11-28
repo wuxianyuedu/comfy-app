@@ -5,11 +5,14 @@
  */
 import { asRecord } from "~/lib/is-record";
 import { DEFAULT_ALIGN_MULTIPLE, toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
+import { dialogueBudgetIssues } from "./dialogue-budget";
 
 /** 质量检查消费的镜头形状（从 Shot 归一，缺字段当空）。 */
 export type ShotQualityInput = {
   characterIds?: ReadonlyArray<string>;
   description?: string;
+  /** 台词原文（ISSUE #5305）：有时长再核语速预算。 */
+  dialogue?: string;
   duration?: number;
   prompt?: string;
 };
@@ -36,8 +39,9 @@ export function characterIdsOf(characters: unknown): Array<string> {
 }
 
 /**
- * 三条只读口径：① 出场角色都能指到真实角色；② 提示词与画面描述不同（改输入后
- * 必须重算）；③ 总时长与目标同量级（全空 / 全 0 不可用）。镜头顺序由调用方保证。
+ * 四条只读口径：① 出场角色都能指到真实角色；② 提示词与画面描述不同（改输入后
+ * 必须重算）；③ 台词语速预算（ISSUE #5305，超载/临界提示，不阻断）；④ 总时长与目标
+ * 同量级（全空 / 全 0 不可用）。镜头顺序由调用方保证。
  */
 export function checkStoryboardQuality(opts: {
   characterIds: ReadonlyArray<string>;
@@ -61,6 +65,10 @@ export function checkStoryboardQuality(opts: {
         index: no,
         message: `第 ${no} 镜提示词与画面描述相同，未体现场景/角色/风格输入`,
       });
+    }
+    /* 台词语速预算（ISSUE #5305）：形状不对（无时长/无台词）由纯函数自行跳过。 */
+    for (const message of dialogueBudgetIssues(shot)) {
+      issues.push({ index: no, message: `第 ${no} 镜${message}` });
     }
   });
 
