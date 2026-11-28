@@ -66,11 +66,14 @@ export async function execImages(
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
     shots: shots.map((shot) => ({
+      axisSide: shot.axisSide,
       characterIds: shot.characterIds,
       description: shot.description,
       dialogue: shot.dialogue,
       duration: shot.duration,
       prompt: shot.prompt,
+      screenDirection: shot.screenDirection,
+      shotType: shot.shotType,
     })),
   });
   if (issues.length > 0) {

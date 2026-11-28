@@ -53,6 +53,20 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.index).toBe(1);
   });
 
+  it("相邻镜景别同档/越轴时整表级点名（ISSUE #5308），不阻断", () => {
+    const issues = checkStoryboardQuality({
+      characterIds: [],
+      shots: [
+        { axisSide: "left", duration: 3, prompt: "a", shotType: "medium" },
+        { axisSide: "right", duration: 3, prompt: "b", shotType: "medium" },
+      ],
+    });
+    const text = issues.map((i) => i.message).join(" ");
+    expect(text).toContain("景别同档");
+    expect(text).toContain("越轴");
+    expect(issues.every((i) => i.index === 0)).toBe(true);
+  });
+
   it("总时长与目标差一个量级时给出同量级提示", () => {
     const issues = checkStoryboardQuality({
       characterIds: [],

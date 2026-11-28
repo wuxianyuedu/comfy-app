@@ -6,15 +6,23 @@
 import { asRecord } from "~/lib/is-record";
 import { DEFAULT_ALIGN_MULTIPLE, toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
 import { dialogueBudgetIssues } from "./dialogue-budget";
+import { shotAxisIssues, type AxisSide, type ScreenDirection } from "./shot-axis";
+import type { ShotType } from "./types";
 
 /** 质量检查消费的镜头形状（从 Shot 归一，缺字段当空）。 */
 export type ShotQualityInput = {
+  /** 轴线侧（ISSUE #5308）：相邻镜分属两侧给越轴提示。 */
+  axisSide?: AxisSide;
   characterIds?: ReadonlyArray<string>;
   description?: string;
   /** 台词原文（ISSUE #5305）：有时长再核语速预算。 */
   dialogue?: string;
   duration?: number;
   prompt?: string;
+  /** 画面方向（ISSUE #5308）：相邻镜相反给越轴提示。 */
+  screenDirection?: ScreenDirection;
+  /** 景别（ISSUE #5308）：相邻同档给补景别提示。 */
+  shotType?: ShotType;
 };
 
 /** 一条可读问题：index=0 是整表级，否则是镜号（1 起）。 */
@@ -71,6 +79,11 @@ export function checkStoryboardQuality(opts: {
       issues.push({ index: no, message: `第 ${no} 镜${message}` });
     }
   });
+
+  /* 景别阶梯 + 轴线（ISSUE #5308）：跨相邻镜的整体判据，一条问题记在整表级（index 0）。 */
+  for (const message of shotAxisIssues(shots)) {
+    issues.push({ index: 0, message });
+  }
 
   const total = shots.reduce((sum, shot) => sum + Math.max(0, shot.duration ?? 0), 0);
   if (total <= 0) {
