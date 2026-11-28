@@ -77,10 +77,11 @@ function checkTimeline(contract: CodeFilmContract): Array<QaIssue> {
       });
     }
     seen.add(slice.shotId);
-    if (i > 0 && slice.startFrame !== slices[i - 1]!.endFrame) {
+    const prev = slices[i - 1];
+    if (prev !== undefined && slice.startFrame !== prev.endFrame) {
       issues.push({
         path: `timeline.shots[${i}].startFrame`,
-        message: `切片不连续：应从上一切片末帧 ${slices[i - 1]!.endFrame} 开始`,
+        message: `切片不连续：应从上一切片末帧 ${prev.endFrame} 开始`,
       });
     }
   }
@@ -169,10 +170,9 @@ function checkCrossShotContinuity(contract: CodeFilmContract): Array<QaIssue> {
   const layoutIds = new Set(contract.layout.map((entity) => entity.id));
   for (const entityId of layoutIds) {
     const actorFrames = keyframesForActor(frames, entityId);
-    for (let i = 1; i < actorFrames.length; i++) {
-      const prev = actorFrames[i - 1]!;
-      const cur = actorFrames[i]!;
-      if (cur.frame < prev.frame) {
+    for (const [i, cur] of actorFrames.entries()) {
+      const prev = actorFrames[i - 1];
+      if (prev !== undefined && cur.frame < prev.frame) {
         issues.push({
           path: `shots.${cur.shotId}.actionBeats.${entityId}`,
           message: `角色 ${entityId} 的关键帧全局时序倒退（${prev.frame} → ${cur.frame}）`,
@@ -187,10 +187,9 @@ function checkCrossShotContinuity(contract: CodeFilmContract): Array<QaIssue> {
 function checkBeatOrder(contract: CodeFilmContract): Array<QaIssue> {
   const issues: Array<QaIssue> = [];
   for (const [si, shot] of contract.shots.entries()) {
-    for (let i = 1; i < shot.actionBeats.length; i++) {
-      const prev = shot.actionBeats[i - 1]!;
-      const cur = shot.actionBeats[i]!;
-      if (cur.t < prev.t) {
+    for (const [i, cur] of shot.actionBeats.entries()) {
+      const prev = shot.actionBeats[i - 1];
+      if (prev !== undefined && cur.t < prev.t) {
         issues.push({
           path: `shots[${si}].actionBeats[${i}].t`,
           message: `节拍时间 ${cur.t} 早于上一节拍 ${prev.t}`,
