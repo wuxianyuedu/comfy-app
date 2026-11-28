@@ -106,8 +106,9 @@ export async function execImages(
         previewUrl = preview;
       }
     }
-    /* 参考图职责化（ISSUE #5298）：镜头参考图 + 角色表演参考逐槽对齐，缺职责按 identity。
-     * 提示词附「槽位 ↔ 职责 ↔ 图片编号」对照，让人能核对上传槽位是否错位。 */
+    /* 参考图职责化（ISSUE #5298）+ 负向边界（ISSUE #5306）：镜头参考图 + 角色表演参考
+     * 逐槽对齐，缺职责按 identity；提示词附「槽位 ↔ 职责 ↔ 图片编号 ↔ 不采用什么」对照，
+     * 让人能核对上传槽位是否错位、也告诉模型每张图别带进来的部分。 */
     const shotImages = shot.referenceImages ?? [];
     const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
     const references = orderedReferences({
@@ -115,7 +116,10 @@ export async function execImages(
       shotImages,
       shotRoles: roles,
     });
-    const annotation = referenceRoleAnnotation(references.map((reference) => reference.role));
+    const annotation = referenceRoleAnnotation(
+      references.map((reference) => reference.role),
+      true,
+    );
     try {
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const path = await synthesizeFirstFrame({
