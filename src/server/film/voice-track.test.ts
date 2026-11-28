@@ -65,7 +65,7 @@ describe("shouldRetryTts", () => {
 });
 
 describe("buildDialogueMixArgs", () => {
-  it("逐镜对白按起点 adelay 对齐，与 BGM 一起 amix", () => {
+  it("逐镜对白按起点 adelay 对齐，对白作 sidechain 让 BGM 闪避（ISSUE #5307）", () => {
     const args = buildDialogueMixArgs({
       bgm: "/tmp/bgm.mp3",
       dialogueTracks: [
@@ -86,7 +86,11 @@ describe("buildDialogueMixArgs", () => {
       "-i",
       "/tmp/bgm.mp3",
       "-filter_complex",
-      "[1:a]adelay=0|0[d0];[2:a]adelay=2500|2500[d1];[d0][d1][3:a]amix=inputs=3:dropout_transition=0[a]",
+      "[1:a]adelay=0|0[d0];[2:a]adelay=2500|2500[d1];" +
+        "[d0][d1]amix=inputs=2:dropout_transition=0:normalize=0[dg];" +
+        "[dg]asplit=2[dgout][dgsc];" +
+        "[3:a][dgsc]sidechaincompress=threshold=0.01:ratio=12:attack=300:release=500[ducked];" +
+        "[dgout][ducked]amix=inputs=2:dropout_transition=0[a]",
       "-map",
       "0:v",
       "-map",
@@ -98,6 +102,19 @@ describe("buildDialogueMixArgs", () => {
       "-shortest",
       "/tmp/out.mp4",
     ]);
+  });
+
+  it("单条对白 + BGM 也走 ducking：对白既不丢也作 sidechain", () => {
+    const args = buildDialogueMixArgs({
+      bgm: "/tmp/bgm.mp3",
+      dialogueTracks: [{ file: "/tmp/a.mp3", start: 1 }],
+      output: "/tmp/out.mp4",
+      video: "/tmp/concat.mp4",
+    });
+    const fc = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(fc).toContain("[1:a]adelay=1000|1000[d0]");
+    expect(fc).toContain("[2:a][dgsc]sidechaincompress=");
+    expect(fc).toContain("[dgout][ducked]amix=inputs=2");
   });
 
   it("静音镜缺席：只有 BGM 时 inputs=1", () => {
