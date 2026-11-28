@@ -145,6 +145,17 @@ export function ExtractToolbar({
     });
   };
 
+  /* 日志/历史逐行时刻在行数据里派生一次（#5317 / #5290 口径）：执行日志随任务跑
+   * 持续追加、历史异步加载后重渲，逐行 formatClock 会在每次父渲染重复构造 Date + Intl。 */
+  const executionLogRows = React.useMemo(
+    () => (executionLog ?? []).map((entry) => ({ entry, clock: formatClock(entry.ts) })),
+    [executionLog],
+  );
+  const historyRows = React.useMemo(
+    () => (history ?? []).map((entry) => ({ entry, clock: formatClock(entry.ts) })),
+    [history],
+  );
+
   return (
     <div className="border-primary-soft bg-primary-soft/30 rounded-xl border p-3">
       <div className="mb-2 flex items-center gap-2">
@@ -227,7 +238,7 @@ export function ExtractToolbar({
               trigger={`执行日志（${executionLog.length} 条）`}
             >
               <ul className="mt-2 flex flex-col gap-2">
-                {executionLog.map((entry, i) => (
+                {executionLogRows.map(({ entry, clock }, i) => (
                   <li className="bg-surface rounded-lg px-2.5 py-2" key={`${entry.ts}-${i}`}>
                     <div className="flex items-center gap-2">
                       <span
@@ -238,9 +249,7 @@ export function ExtractToolbar({
                       <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate leading-relaxed">
                         {entry.summary}
                       </TruncatedText>
-                      <span className="text-muted-foreground/60 text-3xs shrink-0">
-                        {formatClock(entry.ts)}
-                      </span>
+                      <span className="text-muted-foreground/60 text-3xs shrink-0">{clock}</span>
                     </div>
                     {entry.detail !== undefined && entry.detail !== "" && (
                       <pre className="bg-bg/70 text-ink-subtle text-2xs mt-1.5 max-h-32 overflow-y-auto rounded px-2 py-1.5 leading-relaxed break-all whitespace-pre-wrap">
@@ -279,7 +288,7 @@ export function ExtractToolbar({
                 <p className="text-muted-foreground text-2xs">还没有落盘的历史日志。</p>
               ) : (
                 <ul className="mt-1.5 flex max-h-48 flex-col gap-1.5 overflow-y-auto">
-                  {history.map((entry, i) => (
+                  {historyRows.map(({ entry, clock }, i) => (
                     <li className="bg-surface rounded-lg px-2.5 py-2" key={`${entry.ts}-${i}`}>
                       <div className="flex items-center gap-2">
                         <span className="bg-primary-soft text-primary text-3xs rounded px-1.5 py-0.5 font-medium">
@@ -288,9 +297,7 @@ export function ExtractToolbar({
                         <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate leading-relaxed">
                           {entry.summary}
                         </TruncatedText>
-                        <span className="text-muted-foreground/60 text-3xs shrink-0">
-                          {formatClock(entry.ts)}
-                        </span>
+                        <span className="text-muted-foreground/60 text-3xs shrink-0">{clock}</span>
                       </div>
                       {entry.detail !== undefined && entry.detail !== "" && (
                         <pre className="bg-bg/70 text-ink-subtle text-2xs mt-1.5 max-h-32 overflow-y-auto rounded px-2 py-1.5 leading-relaxed break-all whitespace-pre-wrap">
