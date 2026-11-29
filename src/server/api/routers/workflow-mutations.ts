@@ -9,6 +9,9 @@ import { db } from "~/lib/db";
 import { errorMessage } from "~/lib/error-message";
 import { authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 import { logger } from "~/server/lib/logger";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+
 import { workflowModelTagRepository, workflowTemplateRepository } from "~/lib/core/repository";
 import { KeyedAsyncMutex } from "~/lib/async-mutex";
 import {
@@ -31,7 +34,7 @@ import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import path from "node:path";
 
-import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
+import { getLocalWorkflowRoots, isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 import { uniqueConflict } from "./unique-conflict";
 
 /* 保存同一工作流的并发写按模板 id 串行化（ISSUE #3870）：positions / rawJson
@@ -770,6 +773,98 @@ export const workflowMutationProcedures = {
         });
         invalidateWorkflowDetailCache(ctx.user.id, created.id);
         return { created: true, twinId: created.id, template: created };
+      });
+    }),
+
+  /* POST /api/workflows/[id]/export-for-local-edit —— 在线行一键转本地编辑副本
+   * （#5341）。复制语义：在线行原地不动；把 rawJson 写为 ComfyUI 用户工作流目录
+   * 里的新文件（ComfyAPP- 前缀命名与「绝不覆盖」铁律沿用 exportForAppMode 的
+   * 既有先例，§5.7），再按导入链登记 sourcePath / 校验和 / mtime 建一条同名
+   * 本地行（#5338 起同名双轨可行）。此后 ComfyUI 里编辑 → diskDirty → 「↻ 同步」
+   * → 「推送到在线」回写稳定版。封装底稿（paramMap / workflowIO / 模式）逐字
+   * 拷贝自在线行；模型标签不拷。文件名已存在时不覆盖，如实报 CONFLICT。 */
+  exportForLocalEdit: authedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      return workflowUpdateMutex.run(input.id, async () => {
+        const template = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+        if (!template) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+        }
+        if (template.sourcePath !== null) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "本地工作流已跟踪磁盘文件，无需转副本",
+          });
+        }
+        if (!isPlainRecord(template.rawJson) || !isUnknownArray(template.rawJson.nodes)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "这条工作流没有 RAW 原件，无法导出",
+          });
+        }
+        const roots = getLocalWorkflowRoots();
+        const rootDir = roots[0];
+        if (rootDir === undefined) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "未找到 ComfyUI 用户工作流目录：请先在设置里配置 ComfyUI 路径",
+          });
+        }
+        /* 文件名与 exportForAppMode 同一份拼法：前缀让导出副本在用户工作流目录里
+         * 一眼可辨，id 短码防同名相撞。 */
+        const idShort = template.id.replaceAll(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "wf";
+        const safeName =
+          template.name
+            .replaceAll(/[:*?"<>|\s/]+/g, "_")
+            .replaceAll(/^_+|_+$/g, "")
+            .slice(0, 40) || "workflow";
+        const fileName = `ComfyAPP-${idShort}-${safeName}.json`;
+        const target = path.join(rootDir, fileName);
+        if (existsSync(target)) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: `目标文件已存在（${fileName}）——导出不覆盖既有文件，请先处理同名文件`,
+          });
+        }
+        const text = JSON.stringify(template.rawJson, null, 2);
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, text, "utf8");
+        const imported = await importFromLocalPath(target, {
+          defaultName: template.name,
+        });
+        /* 同内容校验和的本地行已存在 → 幂等：改挂新文件并返回既有行，不落第二条。 */
+        if (imported.sourceChecksum) {
+          const existing = await workflowTemplateRepository.findBySourceChecksum(
+            ctx.user.id,
+            imported.sourceChecksum,
+          );
+          if (existing) {
+            await workflowTemplateRepository.update(existing.id, {
+              sourcePath: imported.sourcePath,
+              sourceChecksum: imported.sourceChecksum,
+              sourceMtime: imported.sourceMtime,
+            });
+            invalidateWorkflowDetailCache(ctx.user.id, existing.id);
+            return { created: false, template: existing, fileName };
+          }
+        }
+        const created = await workflowTemplateRepository.createImported({
+          userId: ctx.user.id,
+          name: template.name,
+          taskType: template.taskType,
+          rawJson: template.rawJson,
+          positions: template.positions,
+          paramMap: template.paramMap,
+          workflowIO: template.workflowIO,
+          modes: parseModesColumn(template.modes),
+          defaultMode: template.defaultMode,
+          sourcePath: imported.sourcePath,
+          sourceChecksum: imported.sourceChecksum,
+          sourceMtime: imported.sourceMtime,
+        });
+        invalidateWorkflowDetailCache(ctx.user.id, created.id);
+        return { created: true, template: created, fileName };
       });
     }),
 };
