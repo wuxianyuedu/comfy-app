@@ -16,6 +16,7 @@ import { StatusBadge as StatusBadgePrimitive } from "~/components/ui/status-badg
 import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { comfyImageUrl } from "~/lib/media/media-url";
+import { ShotCoverageSection } from "./ShotCoverageSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
@@ -24,6 +25,8 @@ import { ReferenceImageField } from "./ReferenceImageField";
 import type { Shot } from "~/lib/workshop/types";
 
 export type ShotInspectorProps = {
+  /** 全片镜头（机位覆盖的基础镜候选与顺序校验）。 */
+  allShots: ReadonlyArray<Shot>;
   /** 全表在跑的条目数（>0 且本条在跑时显示百分比 / 排队中）。 */
   busyCount: number;
   /** 角标文案：本地 / API / 未选模型。 */
@@ -37,6 +40,8 @@ export type ShotInspectorProps = {
   /** 是否已选中可用模型（生成按钮的放行判据）。 */
   modelReady: boolean;
   onCancel: (shot: Shot) => void;
+  /** 写回镜头的覆盖字段（父层整表 patch）。 */
+  onCoverageChange: (id: string, patch: Partial<Shot>) => void;
   onGacha: (shot: Shot, count: number) => void;
   onGenerate: (shot: Shot) => void;
   /** 提示词被手改：父层记入 editedRef 并写回镜头。 */
@@ -50,6 +55,7 @@ export type ShotInspectorProps = {
 
 /** 单镜的属性检查器：选中哪镜就把哪镜的属性放进这里，字段按语义分区。 */
 export function ShotInspector({
+  allShots,
   busyCount,
   channelLabel,
   error,
@@ -57,6 +63,7 @@ export function ShotInspector({
   isLocal,
   modelReady,
   onCancel,
+  onCoverageChange,
   onGacha,
   onGenerate,
   onPromptChange,
@@ -191,6 +198,15 @@ export function ShotInspector({
             远端通道不接本地参考图口；先在模型选择里切到本地工作流再传图。
           </p>
         )}
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="机位覆盖"
+      >
+        <ShotCoverageSection allShots={allShots} onChange={onCoverageChange} shot={shot} />
       </Disclosure>
 
       <Disclosure
