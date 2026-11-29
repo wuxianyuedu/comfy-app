@@ -10,13 +10,15 @@ import "server-only";
 
 import { spawn } from "node:child_process";
 import { existsSync, promises as fs, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
-import * as esbuild from "esbuild";
+import type { BuildOptions, BuildResult } from "esbuild";
 import { chromium, type Browser } from "playwright-core";
 
+import { isRecord } from "~/lib/is-record";
 import { createLogger } from "~/lib/core/logger";
 import { isFFmpegAvailable } from "~/server/film/compose-film";
 import { artifactUrl, filmsRoot } from "~/lib/media/output-paths";
@@ -99,10 +101,25 @@ export function resolveBrowserExecutable(): string | null {
   return found;
 }
 
-/** bundle three 场景脚本为内联 JS（esbuild 是构建期既有依赖，纯本地）。 */
+/** esbuild 运行时形状守卫：只认导出 build 函数的对象（类型从 esbuild 包读取，运行时不静态 import）。 */
+function isEsbuildModule(
+  value: unknown,
+): value is { build: (options: BuildOptions) => Promise<BuildResult> } {
+  return isRecord(value) && typeof value.build === "function";
+}
+
+/** bundle three 场景脚本为内联 JS（esbuild 是既有依赖，纯本地）。 */
 async function bundleSceneScript(): Promise<string> {
+  /* 运行时 require 而非顶层 import（ISSUE #5366）：Turbopack 会把 esbuild 原生包
+   * （@esbuild/win32-x64 的 README.md / esbuild.exe）当模块解析，dev 全路由 500。
+   * createRequire 让 esbuild 只在真正 bundle 时才加载，不进静态模块图。 */
+  const nodeRequire = createRequire(import.meta.url);
+  const loaded: unknown = nodeRequire("esbuild");
+  if (!isEsbuildModule(loaded)) {
+    throw new Error("esbuild 不可用：本地构建器没有 build 入口");
+  }
   const scriptPath = path.join(process.cwd(), "src", "server", "codefilm", "three-page-script.ts");
-  const result = await esbuild.build({
+  const result = await loaded.build({
     entryPoints: [scriptPath],
     bundle: true,
     write: false,
@@ -112,7 +129,7 @@ async function bundleSceneScript(): Promise<string> {
     minify: true,
     logLevel: "silent",
   });
-  const text = result.outputFiles[0]?.text;
+  const text = result.outputFiles?.[0]?.text;
   if (text === undefined) {
     throw new Error("three 场景脚本 bundle 为空");
   }
