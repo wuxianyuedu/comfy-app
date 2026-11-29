@@ -5,11 +5,12 @@
 // 这里**不挂**「模型适配 / 模式契约」：它们读写全局注册表（与当前项目无关），
 // 入口在侧栏（`studio/NavItems.tsx` 的 `OVERLAY_NAV_ITEMS`）。
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { Hint } from "~/components/ui/hint";
 import { toPct } from "~/lib/progress";
 import { cn } from "~/lib/utils";
+import { DEFAULT_META } from "~/lib/workshop/draft-store";
 import { countPendingStages } from "~/components/workshop/stage-config";
 import type { HealthRow } from "~/components/workshop/stage-config";
 
@@ -19,7 +20,20 @@ type WorkshopHeaderProps = {
   title: string;
 };
 
+/* 挂载哨兵：SSR / hydration 首帧走 serverSnapshot（false = 用默认名），
+   hydration 完成后走 clientSnapshot（true = 用真实名）。React 官方的 hydration 安全出口，
+   不用 effect + setState（会被 react/set-state-in-effect 拦下）。 */
+const subscribeNoop = () => () => undefined;
+const clientMounted = () => true;
+const serverMounted = () => false;
+
 export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderProps) {
+  /* 项目名来自 localStorage 草稿：服务端预渲染时读不到，首帧一律用默认名；
+     挂载后再切到真实名。否则 SSR「未命名项目」与 CSR 真名不一致触发 hydration mismatch
+     （ISSUE #5348）。只影响这一处文本，不全局 suppressHydrationWarning。 */
+  const mounted = useSyncExternalStore(subscribeNoop, clientMounted, serverMounted);
+  const shownTitle = mounted ? title : DEFAULT_META.title;
+
   /* 唯一一份进度账在 health 里：段数与「差哪几段」都由它派生，头部不再自己数一遍。 */
   const pendingRows = useMemo(() => health.filter((row) => row.pending), [health]);
   const pendingCount = countPendingStages(health);
@@ -37,8 +51,8 @@ export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderPro
         {/* 图标块已经说明「这是工坊」（`NAV_ITEMS` 里 `workshop` 的图标就是它），
             此前下面还压一行「工坊 · 全链路项目管线」—— 与侧栏 / 页签那一项是同一件事
             的第二个名字，还把 h1 挤成两行（ISSUE #1423）。留项目名一行。 */}
-        <Hint label={title}>
-          <h1 className="u-title-page min-w-0 truncate">{title}</h1>
+        <Hint label={shownTitle}>
+          <h1 className="u-title-page min-w-0 truncate">{shownTitle}</h1>
         </Hint>
       </div>
 
