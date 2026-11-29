@@ -65,6 +65,32 @@ afterEach(() => {
   cleanup();
 });
 
+describe("资源库页在页签白名单里（ISSUE #5335）", () => {
+  const LIBRARY_VIEWS = [
+    "assets",
+    "referenceLibrary",
+    "characters",
+    "style",
+    "face",
+    "costumes",
+    "accessories",
+  ] as const;
+  it("七个沉淀型资源库页都在 WORKSPACE_VIEWS 里，存盘恢复不会整份丢弃", () => {
+    for (const view of LIBRARY_VIEWS) {
+      expect(WORKSPACE_VIEWS, view).toContain(view);
+    }
+    const stored = JSON.stringify({
+      activeKey: "home:",
+      tabs: [["home", null], ...LIBRARY_VIEWS.map((view) => [view, null])],
+    });
+    const parsed = parseWorkspaceTabs(stored, WORKSPACE_VIEWS);
+    expect(parsed?.tabs.map((tab: { view: string }) => tab.view)).toEqual([
+      "home",
+      ...LIBRARY_VIEWS,
+    ]);
+  });
+});
+
 describe("页签恢复不被落盘反冲", () => {
   it("挂载即恢复：存储里的项目页仍在，且没被初始态冲掉", async () => {
     sessionStorage.setItem(WS_TABS_KEY, STORED);
