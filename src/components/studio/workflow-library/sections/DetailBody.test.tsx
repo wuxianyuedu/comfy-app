@@ -4,23 +4,17 @@
 // 两个、object/array 分支零个。若切换工作流时复用同一个 JsonViewer 实例，内部
 // useState(_src) 会把一棵结构不同的树塞进同一批 JsonNode 位置，节点类型一变就
 // 撞上 React「change in the order of Hooks」。契约因此钉在源码：source 页签的
-// LazyJsonViewer 必须带 key={workflow.id}，换工作流整棵重建（与同文件另外三处
-// 重型内容 key={workflow.id} 同一策略）。
+// LazyJsonViewer 必须带 key={workflow.id}，换工作流整棵重建（与画布预览
+// key={workflow.id} 同一策略）。
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { WorkflowRow } from "../workflow-library-config";
 import { DetailBody } from "./DetailBody";
-
-/* 工坊封装面板是页签内容的大头（内部还挂懒日志弹窗）：本文件只判「加载态 /
- * 内容」的切换，不拖真面板。源码形状断言在下方，读的仍是真实源文件。 */
-vi.mock("./WorkshopEncapsulationPanel", () => ({
-  WorkshopEncapsulationPanel: () => <div>封装面板内容桩</div>,
-}));
 
 const ROOT = path.resolve(__dirname);
 const body = () => readFileSync(path.join(ROOT, "DetailBody.tsx"), "utf8");
@@ -33,10 +27,26 @@ describe("DetailBody 源文件页签", () => {
     expect(block?.[0]).toMatch(/key=\{workflow\.id\}/);
   });
 
-  it("其余重型内容（画布预览 / 封装面板）同样按工作流重建，策略一致", () => {
+  it("画布预览同样按工作流重建，策略一致", () => {
+    expect(body()).toMatch(/<LazyWorkflowCanvasNodePreview[\s\S]*?key=\{workflow\.id\}/);
+  });
+});
+
+/* 「工坊封装」页签已删（#5345）：流程测试走「测试模型」视图的统一入口；
+ * 必填 / 可选与落点状态并入「编辑对外参数」的卡片列。删掉的东西不许以
+ * 死代码 / 幽灵文案的形式留在本文件里。 */
+describe("DetailBody 页签面（#5345）", () => {
+  it("不再有 params 分支与工坊封装面板引用", () => {
     const src = body();
-    expect(src).toMatch(/<LazyWorkflowCanvasNodePreview[\s\S]*?key=\{workflow\.id\}/);
-    expect(src).toMatch(/<WorkshopEncapsulationPanel[\s\S]*?key=\{workflow\.id\}/);
+    expect(src).not.toContain("WorkshopEncapsulationPanel");
+    expect(src).not.toContain('tab === "params"');
+  });
+
+  it("「在编辑器中打开」只保留详情头部那颗（同一 onEdit）：预览行的重复按钮与描述整行删除", () => {
+    const src = body();
+    expect(src).not.toContain("在编辑器中打开");
+    expect(src).not.toContain("画布样式预览");
+    expect(src).not.toContain("Maximize2");
   });
 });
 
@@ -69,11 +79,9 @@ function renderBody(isLoading: boolean) {
     <DetailBody
       activeMode="T2I"
       isLoading={isLoading}
-      onActiveModeChange={vi.fn()}
-      onEdit={vi.fn()}
       paramMap={{}}
       sourceData={null}
-      tab="params"
+      tab="source"
       usable
       workflow={row()}
       workflowIO={null}
@@ -82,8 +90,8 @@ function renderBody(isLoading: boolean) {
 }
 
 /* 详情查询在飞期间页签内容区必须有加载态（ISSUE #4592）：此前 isLoading 时
- * return null，detailFull 跑 4s+ 的那段时间「选中工作流后卡在工坊封装」看起来
- * 像死机。现在给局部加载态：spinner 只占内容区，头部与页签条照常显示。 */
+ * return null，detailFull 跑 4s+ 的那段时间看起来像死机。现在给局部加载态：
+ * spinner 只占内容区，头部与页签条照常显示。 */
 describe("DetailBody 加载态（ISSUE #4592）", () => {
   afterEach(() => {
     cleanup();
@@ -92,12 +100,12 @@ describe("DetailBody 加载态（ISSUE #4592）", () => {
   it("详情数据未排空（isLoading）时显示局部加载文案，不渲染页签内容", () => {
     renderBody(true);
     expect(screen.getByText("加载工作流详情…")).not.toBeNull();
-    expect(screen.queryByText("封装面板内容桩")).toBeNull();
+    expect(screen.queryByText("暂无源文件数据")).toBeNull();
   });
 
   it("数据落定后加载态退场、页签内容上屏", () => {
     renderBody(false);
-    expect(screen.getByText("封装面板内容桩")).not.toBeNull();
+    expect(screen.getByText("暂无源文件数据")).not.toBeNull();
     expect(screen.queryByText("加载工作流详情…")).toBeNull();
   });
 

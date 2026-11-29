@@ -42,6 +42,9 @@ export type WorkflowParamCardProps = {
   entryId: string;
   /** 页脚说明（一句话说清这个口现在连上了没有、该怎么改）。只读消费不传。 */
   footNote?: string;
+  /** 卡片头上的**状态徽标组**（#5345：库详情卡片列挂「必填 / 可选 + 未落点」）。
+   *  视觉本体不关心徽标语义 —— 内容由消费方给（编辑器画布不传，头部与旧观感一致）。 */
+  headerBadges?: React.ReactNode;
   hostNodeId: string;
   /** 鼠标进出卡片本体时的事件（节点渲染器用 useHoverElevation 生成）。 */
   hoverEvents?: DOMAttributes<HTMLDivElement>;
@@ -51,8 +54,8 @@ export type WorkflowParamCardProps = {
    *  workflow-canvas-io-isolation-guard 的守卫）。 */
   hoverRef?: (element: HTMLDivElement | null) => void;
   /** 契约口 id（`prompt` / `size` / `reference-image-2`…）。给了就在名字后面
-   *  以弱化等宽字展示 —— 与「工坊封装」页签同一口径：配置 / 日志 / 代码里用的是
-   *  id，而契约口与适配器口是两套 id，只写中文对不上。 */
+   *  以弱化等宽字展示：配置 / 日志 / 代码里用的是 id，而契约口与适配器口是
+   *  两套 id，只写中文对不上。 */
   idLabel?: string;
   label: string;
   onReset?: () => void;
@@ -105,6 +108,7 @@ export function WorkflowParamCard({
   cls,
   label,
   idLabel,
+  headerBadges,
   classLabel,
   hostNodeId,
   width,
@@ -176,6 +180,7 @@ export function WorkflowParamCard({
             )}
           </span>
         </Hint>
+        {headerBadges}
         {onReset && (
           <Hint
             label={

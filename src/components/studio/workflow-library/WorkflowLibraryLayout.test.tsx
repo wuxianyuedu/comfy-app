@@ -216,11 +216,8 @@ describe("详情头部：执行日志入口已下沉到各页签", () => {
     expect(src).toContain('source="canvas-node"');
   });
 
-  it("工坊封装页签有独立入口，且带 encapsulation-test 来源过滤", () => {
-    const src = read("sections/WorkshopEncapsulationPanel.tsx");
-    expect(src).toContain("WorkflowRunLogButton");
-    expect(src).toContain('source="encapsulation-test"');
-  });
+  /* 「工坊封装」页签与其 encapsulation-test 来源已删（#5345）：流程测试走
+   * 「测试模型」视图的统一入口。 */
 });
 
 describe("左右分栏：详情面板能窄于内容最小宽度", () => {
@@ -293,15 +290,18 @@ describe("画布页签：画布铺到面板底部（ISSUE #596）", () => {
 });
 
 /* ISSUE #720 的四条用户口径，逐条钉在源码上（这几条都是「删掉 / 加回来」型回归，
- * 行为层用 RTL 很难表达：例如「页面上不再出现『手动落点』」是**没有**这件事）。 */
-describe("工坊封装页签：模式可切换 / 必填可分 / 不再有手动落点", () => {
+ * 行为层用 RTL 很难表达：例如「页面上不再出现『手动落点』」是**没有**这件事）。
+ * #5345 起「工坊封装」页签删除，第 1~3 条的承重面迁到「编辑对外参数」：
+ * 徽标住卡片列（WorkflowParamCardColumn），模式切换住宿主卡片（LibraryHostCard）。 */
+describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动落点", () => {
   const ROOT = path.resolve(__dirname);
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
   it("第 1 条：不再显示「手动 / 自动」落点（相关字段也一并删了）", () => {
     /* 落点现在**只**来自作者画的线（没有第二条来源），「手动落点」这句话已经
      *  没有区分能力，留着只会让用户以为还有别的落点来源。 */
-    expect(read("sections/WorkshopEncapsulationPanel.tsx")).not.toContain("手动落点");
+    expect(read("WorkflowParamCardColumn.tsx")).not.toContain("手动落点");
+    expect(read("LibraryHostCard.tsx")).not.toContain("手动落点");
     /* 状态派生的类型上也不再有这个字段（不是只把渲染删掉）。 */
     const status = readFileSync(
       path.resolve(__dirname, "../../../lib/workshop/workshop-encapsulation-status.ts"),
@@ -310,38 +310,34 @@ describe("工坊封装页签：模式可切换 / 必填可分 / 不再有手动�
     expect(status).not.toMatch(/^\s*manual: boolean;/m);
   });
 
-  it("第 2 条：每个口标出必填 / 可选，且说明「可选口不必连到工作流」", () => {
-    const panel = read("sections/WorkshopEncapsulationPanel.tsx");
-    /* 必填 / 可选徽标走共享组件（ISSUE #4072）：两处（模式契约编辑器 / 工坊封装）
+  it("第 2 条：每个口标出必填 / 可选（卡片头徽标，随模式契约）", () => {
+    const column = read("WorkflowParamCardColumn.tsx");
+    /* 必填 / 可选徽标走共享组件（ISSUE #4072）：模式契约编辑器与卡片列
        共用 `ContractRequiredBadge`，不各写一份胶囊类名。 */
-    expect(panel).toContain("<ContractRequiredBadge required={entry.required} />");
-    expect(panel).toContain("不必连到工作流");
-    expect(panel).toContain("必填口 ");
+    expect(column).toContain("<ContractRequiredBadge required={meta.required} />");
+    /* 必填口缺件是缺件状态，红徽标一眼可见（#5345：原「未落点」口径迁来）。 */
+    expect(column).toContain("未落点");
   });
 
   it("第 2 条复审（ISSUE #720）：没落点的可选口不再多挂一个同义徽标", () => {
-    const panel = read("sections/WorkshopEncapsulationPanel.tsx");
+    const column = read("WorkflowParamCardColumn.tsx");
     /* 用户口径：「可选-未落地 有些重复了，前面已经显示了可选标签」。
        「必填 / 可选」读的正是「没落点会不会挡住运行」，再挂一个同义徽标就是把
        同一份事实换个说法说第二遍。判据先去掉注释 —— 把「为什么删掉它」写进
        注释不该让计数停在原地（同 §16.2.4.12 的 P9 口径）。 */
-    const code = stripComments(panel);
+    const code = stripComments(column);
     expect(code).not.toContain("可选 · 未落点");
     expect(code).not.toContain("必备 · 未落点");
+    expect(code).not.toContain("已落点");
     /* 例外只留「必填口没落点」：那不是复述，是缺件状态。 */
-    expect(panel).toContain("if (entry.required) {");
-    expect(panel).toContain('label: "未落点"');
-    /* 已落点照常给徽标（它是与「必填 / 可选」正交的那一档信息）。 */
-    expect(panel).toContain('label: "已落点"');
+    expect(column).toMatch(/meta\.required && !meta\.resolved/);
+    expect(column).toContain("未落点");
   });
 
-  it("第 3 条：封装页签能切模式跑流程测试（多模式时渲染切换器）", () => {
-    const panel = read("sections/WorkshopEncapsulationPanel.tsx");
-    expect(panel).toContain("SelectMenu");
-    expect(panel).toMatch(/modes\.length > 1/);
-    /* 模式由详情层下发（两个页签共用同一份当前模式）。 */
-    expect(read("sections/DetailBody.tsx")).toMatch(/mode=\{activeMode\}/);
-    expect(read("WorkflowLibraryDetailView.tsx")).toContain("activeMode={activeMode}");
+  it("第 3 条：模式在宿主卡片上可读可切（多模式时渲染切换下拉）", () => {
+    const hostCard = read("LibraryHostCard.tsx");
+    expect(hostCard).toContain("SelectMenu");
+    expect(hostCard).toMatch(/modes\.length > 1/);
   });
 
   it("第 4 条：首帧 fit 落地前画布不可见（不在错误缩放上画一帧）", () => {

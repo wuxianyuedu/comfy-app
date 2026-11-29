@@ -62,23 +62,26 @@ describe("详情面板页签走 ui/tabs", () => {
 
   it("同一时刻只挂载当前页签的面板", () => {
     render(<TabHarness />);
-    expect(screen.getByText("面板：工坊封装")).toBeInTheDocument();
-    expect(screen.queryByText("面板：编辑对外参数")).toBeNull();
+    expect(screen.getByText("面板：编辑对外参数")).toBeInTheDocument();
+    expect(screen.queryByText("面板：IO 预览")).toBeNull();
     expect(screen.queryByText("面板：源文件")).toBeNull();
   });
 
-  it("默认页签是最轻的那个（工坊封装），不是画布预览", () => {
-    /* 「默认落重型页签」的代价是打开每条工作流都拉起画布引擎
-     * （`@xyflow/react`）。数组第一项即默认页签，判据因此钉在表首。 */
-    expect(DEFAULT_DETAIL_TAB).toBe("params");
-    expect(DETAIL_TABS[0]).toEqual({ key: "params", label: "工坊封装" });
+  it("默认页签是编辑对外参数（#5345：原默认「工坊封装」已删）", () => {
+    /* 数组第一项即默认页签，判据钉在表首。原默认取最轻的工坊封装
+     * （纯文字清单不牵画布引擎）；#5345 起该页签删除——流程测试走「测试模型」
+     * 统一入口、必填 / 可选并入编辑对外参数卡片头——默认页签随之改为
+     * 编辑对外参数（画布引擎懒分块，首次打开付一次下载）。 */
+    expect(DEFAULT_DETAIL_TAB).toBe("canvas");
+    expect(DETAIL_TABS[0]).toEqual({ key: "canvas", label: "编辑对外参数" });
+    expect(DETAIL_TABS.map((tab) => tab.key)).not.toContain("params");
   });
 
   it("点击别的页签会把选中态交给基元（onValueChange 被调用）", () => {
     const onValueChange = vi.fn();
     render(<TabHarness onValueChange={onValueChange} />);
-    /* 默认页签是「工坊封装」，所以这里点**别的**页签才产生一次切换。 */
-    fireEvent.click(screen.getByRole("tab", { name: "编辑对外参数" }));
+    /* 默认页签是「编辑对外参数」，所以这里点**别的**页签才产生一次切换。 */
+    fireEvent.click(screen.getByRole("tab", { name: "IO 预览" }));
     expect(onValueChange).toHaveBeenCalled();
   });
 
@@ -118,21 +121,12 @@ describe("参考图装载页签按工作流启用显隐（ISSUE #4954）", () =>
 
   it("未启用的工作流不出现「参考图装载」页签，其余页签原样", () => {
     const keys = visibleDetailTabs(withoutReference).map((tab) => tab.key);
-    expect(keys).toEqual(["params", "canvas", "io", "appMode", "use", "notes", "source"]);
+    expect(keys).toEqual(["canvas", "io", "appMode", "use", "notes", "source"]);
     expect(keys).not.toContain("reference");
   });
 
-  it("启用后「参考图装载」按原顺序出现在工坊封装之后", () => {
+  it("启用后「参考图装载」按原顺序出现在编辑对外参数之后", () => {
     const keys = visibleDetailTabs(withReference).map((tab) => tab.key);
-    expect(keys).toEqual([
-      "params",
-      "reference",
-      "canvas",
-      "io",
-      "appMode",
-      "use",
-      "notes",
-      "source",
-    ]);
+    expect(keys).toEqual(["canvas", "reference", "io", "appMode", "use", "notes", "source"]);
   });
 });

@@ -13,16 +13,16 @@ import type { WorkflowRow } from "./workflow-library-config";
 /** 详情面板的页签 —— 数组顺序即渲染顺序，**第一项也是默认页签**。
  *  「编辑对外参数 / 实际使用」原是「画布节点」内的子页签，拆成顶层页签少一层嵌套；
  *  两者共用同一个常驻实例（见 `WorkflowLibraryDetailView`），切页签只切视图模式，
- *  表单值与运行态不丢。默认页签取最轻的「工坊封装」：纯文字清单，不牵画布引擎与
- *  JSON 树渲染器；否则每打开一条工作流就把画布引擎拉起来。 */
+ *  表单值与运行态不丢。默认页签 = 「编辑对外参数」（#5345：原默认「工坊封装」
+ *  连同流程测试已删——测试走「测试模型」视图的统一入口，必填 / 可选与落点状态
+ *  并入编辑对外参数的卡片列）；画布引擎按懒分块下载，只在**首次**打开详情时付一次。 */
 /* SAFETY: 类型断言已复核 */
 export const DETAIL_TABS = [
-  { key: "params", label: "工坊封装" },
+  { key: "canvas", label: "编辑对外参数" },
   /* 参考图装载：每个参考图槽位的「装载预设 + 追加端口」配置。原混在「工坊封装」
    * 页签里，多参考图工作流的装载配置与契约口清单挤在一屏（ISSUE #4526），
    * 拆成独立页签。轻面板：不牵画布引擎，与「源文件」同族。 */
   { key: "reference", label: "参考图装载" },
-  { key: "canvas", label: "编辑对外参数" },
   /* IO 预览：不进编辑器就能改显隐 / 默认值 / 必填 / 显示名（ISSUE #3632）。
    * 与「编辑对外参数」相邻 —— 两者都是对外参数配置，只是后者要拉画布引擎。 */
   { key: "io", label: "IO 预览" },
@@ -39,7 +39,7 @@ export const DETAIL_TABS = [
 
 export type DetailTab = (typeof DETAIL_TABS)[number]["key"];
 
-/** 打开一条工作流时的默认页签 —— 取表里的第一项（最轻的那个，见上）。 */
+/** 打开一条工作流时的默认页签 —— 取表里的第一项（见上）。 */
 export const DEFAULT_DETAIL_TAB: DetailTab = DETAIL_TABS[0].key;
 
 /** 详情数据在飞时页签内容区的加载文案（ISSUE #4592）：详情面板各页签共用
@@ -124,8 +124,8 @@ export function isDetailLoadingFor(workflowId: string | null, settledId: string 
 }
 
 /** 「参考图装载」页签是否对这条工作流可见：契约口里存在参考图槽位
- *  （reference-image(-n)）才算启用 —— 启用动作即「工坊封装」页签里给这条
- *  工作流配置参考图契约口；没配置的工作流连页签一起隐藏（默认不显示）。
+ *  （reference-image(-n)）才算启用 —— 契约口在应用级浮层「模式契约」编辑器里
+ *  配置；没配置的工作流连页签一起隐藏（默认不显示）。
  *  入参取 `useWorkflowEncapsulation` 的**生效**口清单（含 referenceCap 过滤），
  *  与页签内容（ReferenceLoaderTab）同一份判据，不写两份。 */
 export function hasReferenceSlots(entries: ReadonlyArray<{ id: string }>): boolean {

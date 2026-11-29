@@ -1,14 +1,11 @@
 "use client";
 
-// 详情面板主体：画布预览 / 参数配置 / 源文件三个页签的内容。纯展示。
+// 详情面板主体：画布预览 / 参考图装载 / 源文件等页签的内容。纯展示。
 
 import React from "react";
 
-import { Maximize2 } from "lucide-react";
-
 import type { SourceModalData } from "~/components/studio/SourceModal";
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
-import { Button } from "~/components/ui/button";
 import { DETAIL_LOADING_LABEL, type DetailTab } from "../workflow-library-detail-config";
 import type { WorkflowRow } from "../workflow-library-config";
 import { LazyJsonViewer } from "~/components/ui/lazy-json-viewer";
@@ -16,7 +13,6 @@ import { ErrorBoundary } from "~/components/ui/error-boundary";
 import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
 import { PageLoading } from "~/components/ui/page-loading";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
-import { WorkshopEncapsulationPanel } from "./WorkshopEncapsulationPanel";
 import { ReferenceLoaderTab } from "./ReferenceLoaderTab";
 
 /* ── 两个页签的重型内容各自懒加载（规范 §12.19 / 02 §2.9）──
@@ -42,8 +38,7 @@ export function TabContentLoading({ label }: { label: string }) {
 
 type DetailBodyProps = {
   /** **两个页签共用的当前模式**（详情层持有，见 `WorkflowLibraryDetailController`
-   *  的 `activeMode`）：画布卡片列与工坊封装按同一个模式渲染，用户在两处切换的
-   *  是同一件事。 */
+   *  的 `activeMode`）：画布卡片列按它渲染，与详情头部的类型徽标同一件事。 */
   activeMode: string | null;
   isLoading: boolean;
   /** 多模式工作流的模式切换（画布预览节点的类型 chip 可点选默认模式）。 */
@@ -52,10 +47,6 @@ type DetailBodyProps = {
     modes: Array<string>;
     onModeChange: (code: string) => void;
   };
-  /** 切换当前模式（只改查看 / 测试语境，不落库）。 */
-  onActiveModeChange: (mode: string) => void;
-  /** 在编辑器中打开当前工作流。 */
-  onEdit: () => void;
   /** 对外参数落点持久化（画布预览拖圆点改落点）。 */
   onPatchParamMap?: (next: Record<string, unknown>) => Promise<void>;
   /** seed 类参数的「控件后行为」持久化（画布预览节点与 IO 编辑一致）。 */
@@ -79,8 +70,6 @@ export function DetailBody({
   sourceData,
   usable,
   activeMode,
-  onActiveModeChange,
-  onEdit,
   meta,
   onSeedModeChange,
   onPatchParamMap,
@@ -91,7 +80,7 @@ export function DetailBody({
    * 一遍无参卡片再被真实 IO 顶掉（整块高度改变 → 页面跳一下），参数页签同
    * 理。统一的处理是「还没就绪就不渲染页签内容」——container 用 min-h-0 撑满
    * 父级，不会出现半渲染的中间态。但查询可能跑好几秒（detailFull 实测 4s+），
-   * 期间只留空白会让「选中工作流后卡在工坊封装」看起来像死机（ISSUE #4592），
+   * 期间只留空白会让「选中工作流后卡在详情」看起来像死机（ISSUE #4592），
    * 所以这一段给**局部**加载态：spinner 只占页签内容区，头部与页签条照常显示；
    * 后台 refetch（数据已在，isLoading 为假）不走这一支，不会闪。 */
   if (isLoading) {
@@ -105,22 +94,10 @@ export function DetailBody({
          * 渲染同一棵元素树**（同样包裹层 + `WorkflowCanvasNodePreview`，只差
          * `viewMode`），页签切换时 React 才认成同一实例，表单值/运行态/结果图不丢
          * （外层常驻容器见 `WorkflowLibraryDetailView`）。画布页签吃满可用高度
-         * （ISSUE #596），外层 `min-h-0 flex-1` 与本层 `h-full` 缺一不可。 */
+         * （ISSUE #596），外层 `min-h-0 flex-1` 与本层 `h-full` 缺一不可。
+         * 编辑器入口只保留详情头部那颗（同一 `onEdit`，#5345）——
+         * 此前预览行里那颗是与它逐字重复的第二入口。 */
         <div className="border-border bg-panel-deep flex h-full min-h-105 flex-col rounded-2xl border p-1">
-          <div className="flex items-center justify-between px-3 py-2">
-            <span className="text-ink-faint text-xs font-medium">
-              画布样式预览（与项目画布节点一致，可直接运行调试）
-            </span>
-            <Button
-              className="text-2xs h-auto gap-1 rounded-md px-2 py-1"
-              onClick={onEdit}
-              size="xs"
-              variant="primary"
-            >
-              <Maximize2 className="size-3" data-icon="inline-start" />
-              在编辑器中打开
-            </Button>
-          </div>
           {/* 画布预览：宿主运行卡片居中，两侧各并排一列卡片 —— 左侧是「对外
               输入参数」（要什么、落到哪一行），右侧是「对外输出参数」（给什么）。
               三列一起参与居中，不用固定留白挂靠；窄面板放不下时由 outer 的
@@ -167,27 +144,8 @@ export function DetailBody({
         </div>
       )}
 
-      {tab === "params" && (
-        <WorkshopEncapsulationPanel
-          displayName={workflow.modelTags?.[0] ?? workflow.name}
-          key={workflow.id}
-          /* 模式取详情层的当前模式（与画布节点页签同一份），并通过
-           * `onModeChange` 让用户在本页直接换模式跑流程测试 —— 多模式工作流
-           * 以前在这里只能测默认模式（ISSUE #720 第 3 条）。 */
-          mode={activeMode}
-          /* 可切换的模式清单与画布卡片上的模式下拉**同一份**
-           * （`metaEditor.modes`：缺省回退 [taskType]，兼容旧行）。 */
-          modes={meta?.modes ?? []}
-          onModeChange={onActiveModeChange}
-          paramMap={paramMap}
-          rawJson={sourceData?.source}
-          workflowId={workflow.id}
-          workflowIO={workflowIO}
-        />
-      )}
-
       {tab === "reference" && (
-        /* 「参考图装载」独立页签（ISSUE #4526）：与工坊封装同一份契约口取数，
+        /* 「参考图装载」独立页签（ISSUE #4526）：与列表行徽标同一份契约口取数，
          * 只渲染参考图槽位的装载配置。轻面板，不拉画布引擎。#4593：传入 RAW
          * 原件，挂载节点按名字展示。 */
         <ReferenceLoaderTab

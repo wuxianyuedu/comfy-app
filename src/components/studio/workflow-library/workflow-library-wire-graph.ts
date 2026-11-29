@@ -201,8 +201,10 @@ export type LibraryNodeContent = {
   params: {
     canWire: boolean;
     cards: LibraryParamCards;
-    /** 该模式生效的契约口清单（卡片头取名与「工坊封装」页签同一份）。 */
+    /** 该模式生效的契约口清单（卡片头取名与列表行徽标同一份）。 */
     contractEntries: ReadonlyArray<{ id: string; label: string }>;
+    /** 每个契约口的「必填 / 可选 + 落点状态」（#5345）：卡片头挂徽标。 */
+    contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
     onReset: (entryId: string) => void;
     onSelect: (entryId: string | null) => void;
     onSizeFromReferenceChange?: (enabled: boolean) => void;

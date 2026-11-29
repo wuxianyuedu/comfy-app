@@ -17,6 +17,7 @@ import {
   type WorkflowIOMap,
 } from "../workflow-io";
 import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
+import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
 import { ParamOwnerTag } from "./ParamOwnerTag";
 import { modeLabel } from "./workflow-library-config";
@@ -24,7 +25,7 @@ import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-li
 import { useReferenceImageArray } from "./hooks/use-reference-image-array";
 import { useParamWiring } from "./hooks/use-param-wiring";
 import { useSizeSource } from "./hooks/use-size-source";
-import { useGenerationRunner, type Phase } from "./hooks/use-generation-runner";
+import { useGenerationRunner } from "./hooks/use-generation-runner";
 import { useDefaultValueSeeding } from "./hooks/use-default-value-seeding";
 import { useOutputWiring } from "./hooks/use-output-wiring";
 import { WorkflowLibraryCanvas } from "./WorkflowLibraryCanvas";
@@ -37,7 +38,7 @@ import { useRunLogView } from "./hooks/use-run-log-view";
 
 type Props = {
   defaultMode?: string;
-  /** 多模式工作流：提供时第二行右侧的类型 chip 变成模式切换下拉。 */
+  /** 多模式工作流：提供时模式行右侧的类型 chip 变成模式切换下拉。 */
   modes?: Array<string>;
   onModeChange?: (code: string) => void;
   /** 对外参数落点的持久化回调（库里拖圆点改落点，写回
@@ -57,14 +58,6 @@ type Props = {
   workflowId: string;
   workflowIO: WorkflowIOMap | null;
   workflowName: string;
-};
-
-/* 相位 → 状态胶囊文案（running 的百分比是动态的，查表只覆盖静态四种）。 */
-const STATUS_LABEL: Record<Exclude<Phase["kind"], "running">, string> = {
-  idle: "待开始",
-  starting: "提交中…",
-  done: "已完成",
-  failed: "失败",
 };
 
 export function WorkflowCanvasNodePreview({
@@ -183,11 +176,9 @@ export function WorkflowCanvasNodePreview({
     [clearFailure, onPatchParamMap],
   );
 
-  /* 本页签独立的「执行日志」入口：按钮带 canvas-node 来源过滤，弹窗同理，
-   * 与「工坊封装」页签各自一处（ISSUE #611 旧形态：两个页签各写各的）。 */
+  /* 本页签独立的「执行日志」入口：按钮带 canvas-node 来源过滤，弹窗同理。 */
   const logView = useRunLogView(workflowId, "canvas-node");
 
-  const statusLabel = phase.kind === "running" ? `生成中 ${phase.pct}%` : STATUS_LABEL[phase.kind];
   const pct = phase.kind === "running" ? phase.pct : 0;
   const nodeLabel =
     phase.kind === "running" && phase.node?.label !== undefined && phase.node.label !== ""
@@ -225,6 +216,22 @@ export function WorkflowCanvasNodePreview({
   });
   const { contractEntries, effectiveContractIds, notice, onConnect, paramEntries, resetParam } =
     refArray;
+  /* 契约口的「必填 / 可选 + 落点状态」（#5345）：原「工坊封装」页签的一览并入
+   * 这里 —— 卡片列每张卡挂徽标（随模式契约，与列表行 / 模式契约编辑器同一份
+   * 判据），必填口没落点再追加红「未落点」。判据与彼时的一览行同源
+   * （`useWorkflowEncapsulation` 的 targetIoKey），落点本体仍由连线表达。 */
+  const encapsulation = useWorkflowEncapsulation({
+    mode: effectiveMode,
+    io: workflowIO,
+    paramMap: wiring.effectiveParamMap,
+  });
+  const contractStatusById = useMemo(() => {
+    const map: Record<string, { required: boolean; resolved: boolean }> = {};
+    for (const entry of encapsulation.status.entries) {
+      map[entry.id] = { required: entry.required, resolved: entry.targetIoKey !== null };
+    }
+    return map;
+  }, [encapsulation.status.entries]);
   /* 本地 overlay 已经并入 wiring 内部的生效 paramMap，但卡片列与连线要读的
    * 是同一份 —— 故把 overlay 之后的 paramMap 回传给派生。`reportParamMap`
    * 让 hook 把「生效的那一份」吐出来（见 useParamWiring 的 effectiveParamMap）。 */
@@ -327,13 +334,10 @@ export function WorkflowCanvasNodePreview({
           /* 闸门（`isValidConnection`）按它判类型 —— 必须与卡片列**同一份**
              契约（含作者自定义的口），否则自定义口的圆点拖到宿主行上会被判成
              「这一行不收这个口子」，而卡片列明明画着它。 */
+          contractStatusById={contractStatusById}
           entries={paramEntries}
           host={
             <LibraryHostCard
-              /* 「编辑对外参数」页签是参数落点的配置界面：不渲染生成按钮
-               * （此前是一个永远 disabled 的占位按钮）。运行入口收在
-               * 「实际使用」页签（viewMode="use" 的 WorkflowPreviewUsePanel）。 */
-              actions={null}
               effectiveMode={effectiveMode}
               effectiveModeLabel={effectiveModeLabel}
               form={
@@ -359,12 +363,6 @@ export function WorkflowCanvasNodePreview({
               modes={modes}
               onModeChange={onModeChange}
               outputs={outputs}
-              phaseKind={viewMode === "edit" && phase.kind === "failed" ? "idle" : phase.kind}
-              running={running}
-              /* 编辑对外参数页签是配置界面，不应显示上次运行的失败状态（红点 +
-               *  「失败」文案）。这里把失败态渲染成「待开始」的中性状态，运行中 /
-               *  已完成等状态保留，方便用户必要时感知运行进度。 */
-              statusLabel={viewMode === "edit" && phase.kind === "failed" ? "待开始" : statusLabel}
               taskType={taskType}
               workflowName={workflowName}
             />
