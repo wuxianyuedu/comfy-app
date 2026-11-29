@@ -31,9 +31,12 @@ function isReviewed(shot: Shot): boolean {
 export function ShotFilmStrip({
   shots,
   onJump,
+  selectedId,
 }: {
   /** 跳到某一镜（由调用处决定是滚动定位还是同时展开那张卡）。 */
   onJump: (shot: Shot) => void;
+  /** 选中某一镜（ISSUE #5324）：给了才渲染选中态，不给仍是纯导航胶片带。 */
+  selectedId?: string;
   shots: Array<Shot>;
 }) {
   const doneCount = useMemo(() => shots.filter((shot) => shot.status === "done").length, [shots]);
@@ -76,13 +79,16 @@ export function ShotFilmStrip({
             >
               <Button
                 aria-label={`跳到镜头 ${formatShotIndex(shot.index)}${heading ? ` · ${heading}` : ""} · ${frame.label}`}
+                aria-selected={selectedId === undefined ? undefined : selectedId === shot.id}
                 className={
                   // 固定尺寸 + 不收缩：一帧被压扁，整条带子的对齐就没了。
                   // `p-0` 把按钮内边距让给封面；状态条贴在底边，不参与布局。
                   `relative size-16 shrink-0 overflow-hidden rounded-lg border p-0 transition-colors${
-                    shot.status === "failed"
-                      ? " border-destructive/50 bg-destructive/10"
-                      : " border-border bg-subtle hover:bg-surface-2"
+                    selectedId === shot.id
+                      ? " border-primary ring-primary/40 ring-2"
+                      : shot.status === "failed"
+                        ? " border-destructive/50 bg-destructive/10"
+                        : " border-border bg-subtle hover:bg-surface-2"
                   }`
                 }
                 onClick={() => {
