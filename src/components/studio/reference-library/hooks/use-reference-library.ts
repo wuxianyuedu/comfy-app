@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
+import { artifactUrl } from "~/lib/media/output-paths";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import {
   isReferenceRecipe,
@@ -169,7 +170,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     });
     const taskId = (res as { taskId?: string }).taskId;
     if (typeof taskId === "string") {
-      setResultPath(`/api/generated/image/MiniMax_H3_Image/T2I/${taskId}/img_0.png`);
+      setResultPath(artifactUrl(["image", "MiniMax_H3_Image", "T2I", taskId, "img_0.png"]));
     }
   }, [generateMutation, recipe]);
 
