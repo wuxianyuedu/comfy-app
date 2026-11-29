@@ -1,52 +1,39 @@
 "use client";
 
-/* 工作流库画布节点的宿主运行卡片（三列中列）：与项目画布节点同构的头、模式行、
+/* 工作流库画布节点的宿主运行卡片（三列中列）：与项目画布节点同构的头、
  * 参数表单与输出行。单独成文件便于区分卡片本体与端点（ISSUE #529）；
  * 刻意不接 `@xyflow/react`，端点由表单层的 `<Handle>` 注入。
  *
- * #5345 起本卡片只服务「编辑对外参数」页签（运行入口收在「实际使用」页签的
+ * #5345 起本卡片只服务「编辑对外参数」页签（运行入口收在「画布」页签的
  * `WorkflowPreviewUsePanel`）：生成状态胶囊、「本机」来源徽标、「全部模型」chip
  * 与卡片标题重复的模型名 chip 都已删 —— 那些是运行/画布语境的东西，在参数
- * 落点配置界面里没有任何可读的信息量。模式 chip 保留：落点必须归属一个模式。 */
+ * 落点配置界面里没有任何可读的信息量。模式显示 / 切换 #5351 起收拢到画布面板
+ * 左上角的模式行，卡面上不再重复。 */
 
 import type { RefObject } from "react";
-import { displayValue } from "~/lib/display-value";
 
 import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
-import { SelectMenu } from "~/components/ui/select-menu";
-import { modeLabel } from "./workflow-library-config";
 import {
   WorkflowNodeOutputsRow,
   WorkflowNodeCardShell,
   WorkflowNodeDivider,
   WorkflowNodeHeader,
-  WorkflowStaticChip,
 } from "~/components/studio/workflow-form/WorkflowNodeParts";
 import { PortHandle } from "~/components/studio/workflow-form/WorkflowPortHandle";
 
 export type LibraryHostCardProps = {
-  effectiveMode: string | null;
-  effectiveModeLabel: string;
   /** 参数表单（`DynamicWorkflowForm` compact —— 端点由它自己渲染）。 */
   form: React.ReactNode;
   /** 宿主卡片的 DOM 引用（落点可达性收集用它，见 `reachableKeys`）。 */
   hostRef?: RefObject<HTMLDivElement | null>;
   inputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  modes?: Array<string>;
-  onModeChange?: (code: string) => void;
   /** 工作流的输出行（`splitWorkflowIO` 的结果）。 */
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  taskType: string;
   workflowName: string;
 };
 
 export function LibraryHostCard({
   workflowName,
-  modes,
-  effectiveMode,
-  taskType,
-  effectiveModeLabel,
-  onModeChange,
   hostRef,
   form,
   outputs,
@@ -59,33 +46,8 @@ export function LibraryHostCard({
 
         <WorkflowNodeDivider />
 
-        {/* 模式行：落点写入 `paramMap.source.mode:<模式>`，归属哪个模式必须
-         *  在卡面上可读可切 —— 多模式渲染切换下拉（与工作流库「类型」同码表），
-         *  单模式给只读 chip。 */}
-        <div className="flex flex-col gap-1 pr-3.5 pb-1.5 pl-3.5">
-          <div className="flex h-7 min-w-0 items-center gap-1">
-            {modes && modes.length > 1 && onModeChange ? (
-              /* 多模式：类型 chip 变成模式切换下拉（与工作流库「类型」同码表） */
-              <SelectMenu
-                autoFitFromOptions={false}
-                className="border-border-strong! text-2xs shrink-0 bg-transparent!"
-                labels={Object.fromEntries(modes.map((code) => [code, modeLabel(code)]))}
-                onChange={(code) => {
-                  onModeChange(code);
-                }}
-                options={modes}
-                popoverMinWidth={150}
-                value={effectiveMode ?? taskType}
-              />
-            ) : (
-              <WorkflowStaticChip>
-                <span className="text-ink-bright text-2xs font-medium">
-                  {displayValue(effectiveModeLabel)}
-                </span>
-              </WorkflowStaticChip>
-            )}
-          </div>
-        </div>
+        {/* 模式显示 / 切换已收拢到画布面板左上角的模式行（#5351）：落点归属
+         *  哪个模式在那一份可读可切，卡面上不再重复。 */}
 
         {form}
 

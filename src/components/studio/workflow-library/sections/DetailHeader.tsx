@@ -4,16 +4,7 @@
 // 纯展示；「导入画布」与右上角按钮同款式。
 
 import { useState } from "react";
-import {
-  CloudUpload,
-  Download,
-  Edit3,
-  FileJson,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { CloudUpload, Download, Edit3, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -45,7 +36,6 @@ type DetailHeaderProps = {
   onDelete: () => void;
   onDownload: () => void;
   onEdit: () => void;
-  onOpenSource: () => void;
   onResync: () => void;
   onUpdateJson: () => void;
   onUse: () => void;
@@ -72,7 +62,6 @@ export function DetailHeader({
   onResync,
   onDownload,
   onDelete,
-  onOpenSource,
   onConvert,
   onUpdateJson,
   onUse,
@@ -255,11 +244,6 @@ export function DetailHeader({
               title="转为在线工作流：不再跟踪磁盘文件，原文件变为未载入状态"
             />
           )}
-          <ActionButton
-            icon={<FileJson className="size-3.5" />}
-            label="源文件"
-            onClick={onOpenSource}
-          />
           <ActionButton
             disabled={busyDownload}
             icon={<Download className="size-3.5" />}

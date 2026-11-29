@@ -30,7 +30,9 @@ export const DETAIL_TABS = [
    * 输入 / 输出，读回 workflowIO。与 IO 预览同族（对外参数配置），轻面板：
    * 不拉画布引擎，只带一条状态查询与导出 / 打开 / 读回三个动作。 */
   { key: "appMode", label: "App Mode 选引脚" },
-  { key: "use", label: "实际使用" },
+  /* 画布（#5351，原「实际使用」）：同一份画布预览的 use 视图模式——逐契约口
+   * 填值 + ▶ 生成 + 看结果。 */
+  { key: "use", label: "画布" },
   /* 说明：工作流内 note 节点（含英文）的正文清单 + 逐条翻译成中文（ISSUE #4963）。
    * 轻页签：不拉画布引擎、不解析 rawJson —— note 已随 detailFull 富化好。 */
   { key: "notes", label: "说明" },
@@ -132,10 +134,23 @@ export function hasReferenceSlots(entries: ReadonlyArray<{ id: string }>): boole
   return entries.some((entry) => referenceSlotOf(entry.id) >= 0);
 }
 
-/** 详情页签栏的**可见子集**：未启用参考图装载的工作流不出现「参考图装载」
- *  页签（含其内容面板），其余页签原样、顺序不变。 */
+/** 详情页签栏的**可见子集**，两条门控（其余页签原样、顺序不变）：
+ *  ① 未启用参考图装载的工作流不出现「参考图装载」页签（含其内容面板）；
+ *  ② 「App Mode 选引脚」仅**本地**工作流可见（#5351）：选引脚要导出文件到
+ *     ComfyUI 用户工作流目录里操作，在线行是数据库稳定版，不该被导出流程
+ *     悄悄变成磁盘跟踪行——要选引脚先走本地。
+ *  `workflow` 缺省（只读消费方 / 既有测试）时只判①——门控②要求调用方**明确**
+ *  给出非本地来源才隐藏，缺省不构成「在线」的证据。 */
 export function visibleDetailTabs(
   entries: ReadonlyArray<{ id: string }>,
+  workflow?: { source?: string } | null,
 ): Array<(typeof DETAIL_TABS)[number]> {
-  return DETAIL_TABS.filter((tab) => tab.key !== "reference" || hasReferenceSlots(entries));
+  return DETAIL_TABS.filter(
+    (tab) =>
+      (tab.key !== "reference" || hasReferenceSlots(entries)) &&
+      (tab.key !== "appMode" ||
+        workflow === null ||
+        workflow === undefined ||
+        workflow.source === "local"),
+  );
 }

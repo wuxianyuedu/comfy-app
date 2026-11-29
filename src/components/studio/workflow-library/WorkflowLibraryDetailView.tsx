@@ -8,7 +8,6 @@ import { ExternalLink } from "lucide-react";
 import { ErrorBoundary } from "~/components/ui/error-boundary";
 import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
 
-import { SourceModal } from "~/components/studio/SourceModal";
 import { logSubviewOpen, markSubviewOpenStart } from "~/components/studio/subview-open-log";
 import type { WorkflowLibraryDetailController } from "./hooks/use-workflow-library-detail";
 import { useWorkflowUpdateFromJson } from "./hooks/use-workflow-update-from-json";
@@ -65,11 +64,7 @@ export function WorkflowLibraryDetailView({
     canvasMounted,
     activeMode,
     setActiveMode,
-    sourceOpen,
-    openSource,
-    closeSource,
     isLoading,
-    errorMessage,
     workflowIO,
     storedIO,
     workflowModes,
@@ -110,17 +105,17 @@ export function WorkflowLibraryDetailView({
     io: workflowIO,
     paramMap,
   });
-  const referenceTabVisible = visibleDetailTabs(encapsulation.status.entries).some(
-    (tab) => tab.key === "reference",
-  );
-  const visibleTabs = visibleDetailTabs(encapsulation.status.entries);
-  /* 激活页签落在被隐藏的页签上时（启用被撤销 / 换了一条未启用的工作流）
-   * 回退默认页签，避免 Tabs 的 value 找不到对应触发器。 */
+  const visibleTabs = visibleDetailTabs(encapsulation.status.entries, workflow);
+  const visibleKeys = visibleTabs.map((tab) => tab.key);
+  const activeTabVisible = visibleKeys.includes(activeTab);
+  /* 激活页签落在被隐藏的页签上时（参考图槽位被撤销 / 换了一条未启用的 / 在线
+   * 工作流换进来——appMode 仅本地可见，#5351）回退默认页签，避免 Tabs 的
+   * value 找不到对应触发器。 */
   useEffect(() => {
-    if (activeTab === "reference" && !referenceTabVisible) {
+    if (!activeTabVisible) {
       setActiveTab(DEFAULT_DETAIL_TAB);
     }
-  }, [activeTab, referenceTabVisible, setActiveTab]);
+  }, [activeTabVisible, setActiveTab]);
 
   /* 子界面打开耗时（ISSUE #4580）：从列表点击（父级经 openedAtRef 记的时刻）
    * 到详情数据落定。就绪判据与布局的加载态同一把尺（isLoading = 当前 workflow
@@ -191,7 +186,6 @@ export function WorkflowLibraryDetailView({
         onDelete={actions.remove}
         onDownload={actions.download}
         onEdit={actions.edit}
-        onOpenSource={openSource}
         onResync={actions.resync}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);
@@ -325,7 +319,7 @@ export function WorkflowLibraryDetailView({
         </TabsContent>
 
         {(["reference", "source"] as const)
-          .filter((tab) => tab !== "reference" || referenceTabVisible)
+          .filter((tab) => visibleKeys.includes(tab))
           .map((tab) => (
             <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" key={tab} value={tab}>
               <DetailBody
@@ -353,15 +347,6 @@ export function WorkflowLibraryDetailView({
             </TabsContent>
           ))}
       </Tabs>
-
-      {sourceOpen && (
-        <SourceModal
-          data={sourceData}
-          error={errorMessage}
-          loading={isLoading}
-          onClose={closeSource}
-        />
-      )}
 
       {/* 在线工作流「从 JSON 更新」（#4377）：提交后断线报告就地展示（全部保持
        *  时自动关闭）。按 workflow.id 重建（#4463）：输入草稿 / 行内错误随工作流

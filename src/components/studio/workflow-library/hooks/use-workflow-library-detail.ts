@@ -80,7 +80,6 @@ export type WorkflowLibraryDetailController = {
    *  默认页签就是画布页签（#5345），打开详情即挂载；一旦访问过就保持挂载
    *  （切回其它页签也不卸载），表单值与运行态才不会丢。 */
   canvasMounted: boolean;
-  closeSource: () => void;
   errorMessage: string | undefined;
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
@@ -94,7 +93,6 @@ export type WorkflowLibraryDetailController = {
   /** 工作流内 note 节点的说明清单（随 detailFull 富化到达，零新增请求）。
    *  「说明」页签用它逐条渲染原文并翻译；详情未排空时为空数组。 */
   notes: ReadonlyArray<WorkflowNote>;
-  openSource: () => void;
   /** 模板 paramMap（`source.mode:<模式>` 的对外参数落点），画布节点页签据此
    *  标出每个对外参数与它落到的那一行。 */
   paramMap: Record<string, unknown>;
@@ -107,7 +105,6 @@ export type WorkflowLibraryDetailController = {
   setActiveMode: (mode: string) => void;
   setActiveTab: (tab: DetailTab) => void;
   sourceData: SourceModalData | null;
-  sourceOpen: boolean;
   /** 模板 workflowIO **原始 DB 列**（未经服务端富化）——工作流库 IO 预览页签
    *  以它为落库底稿，避免把富化出来的 label / type / defaultValue 写回库。 */
   storedIO: Record<string, unknown>;
@@ -183,7 +180,6 @@ export function useWorkflowLibraryDetail(
     onConvertToOnline,
   } = props;
 
-  const [sourceOpen, setSourceOpen] = useState(false);
   /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
    *  这条知识只在那张表里写一次，这里不另抄一个页签键，否则重排页签时默认值
    *  会偷偷留在旧档。 */
@@ -233,13 +229,6 @@ export function useWorkflowLibraryDetail(
     },
     [workflow, onPatchWorkflowIO],
   );
-
-  const openSource = useCallback(() => {
-    setSourceOpen(true);
-  }, []);
-  const closeSource = useCallback(() => {
-    setSourceOpen(false);
-  }, []);
 
   /* 未选中工作流时不发请求（enabled:false）。hooks 顺序必须稳定，因此这里不
    * 做 early return —— 空态交给视图渲染。 */
@@ -441,9 +430,6 @@ export function useWorkflowLibraryDetail(
     canvasMounted: resolveCanvasMounted(activeTab, canvasVisitedFor, workflow?.id ?? null),
     activeMode,
     setActiveMode,
-    sourceOpen,
-    openSource,
-    closeSource,
     isLoading: isDetailLoading,
     errorMessage: detailQuery.error?.message,
     workflowIO,
