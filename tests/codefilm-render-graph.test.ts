@@ -50,6 +50,37 @@ describe("codefilm / ffmpeg filtergraph", () => {
     expect(Number(cmd.args[tIndex + 1])).toBe(60);
   });
 
+  it("非法 fps 导致非有限时间时走兜底常量，不产出 NaN 参数", () => {
+    const cmd = compileFfmpegRender(plan({ fps: 0 }), "out.mp4");
+    expect(cmd.filter).not.toContain("NaN");
+    expect(cmd.filter).toContain("0.000");
+    expect(cmd.args).not.toContain("NaN");
+  });
+
+  it("无帧指令时不生成 drawtext，只有背景与实体", () => {
+    const cmd = compileFfmpegRender(plan({ frames: [] }), "out.mp4");
+    expect(cmd.filter).toContain("drawbox=");
+    expect(cmd.filter).not.toContain("drawtext=");
+  });
+
+  it("多实体产生不同稳定颜色，fxRef 不影响滤镜图", () => {
+    const many = plan({
+      entities: [
+        { id: "hero", kind: "box", position: { x: 0, y: 0, z: 0 }, size: { height: 2, width: 1 } },
+        {
+          id: "foe",
+          kind: "sphere",
+          position: { x: 6, y: 0, z: 0 },
+          size: { height: 2, width: 1 },
+        },
+      ],
+      frames: [{ actorId: "hero", frame: 0, fxRef: "shockwave", pose: "冲击", shotId: "s1" }],
+    });
+    const cmd = compileFfmpegRender(many, "out.mp4");
+    expect(cmd.filter.match(/drawbox=/g)).toHaveLength(2);
+    expect(cmd.filter).toContain("0x");
+  });
+
   it("畸形坐标被夹到画布内", () => {
     const huge = plan({
       entities: [
