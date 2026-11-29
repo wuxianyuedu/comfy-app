@@ -16,7 +16,9 @@ import { StatusBadge as StatusBadgePrimitive } from "~/components/ui/status-badg
 import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { comfyImageUrl } from "~/lib/media/media-url";
+import type { ReferenceRole } from "~/lib/workshop/reference-roles";
 import { ShotCoverageSection } from "./ShotCoverageSection";
+import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
@@ -48,6 +50,8 @@ export type ShotInspectorProps = {
   onPromptChange: (id: string, prompt: string) => void;
   /** 镜头级参考图变更（增 / 删都整表写回）。 */
   onReferenceImagesChange: (id: string, images: Array<string>) => void;
+  /** 参考图职责列表写回（逐槽）。 */
+  onRolesChange: (id: string, roles: Array<ReferenceRole>) => void;
   /** 本条目的实时进度（0~100）。 */
   progress: number;
   shot: Shot;
@@ -68,6 +72,7 @@ export function ShotInspector({
   onGenerate,
   onPromptChange,
   onReferenceImagesChange,
+  onRolesChange,
   progress,
   shot,
 }: ShotInspectorProps) {
@@ -198,6 +203,21 @@ export function ShotInspector({
             远端通道不接本地参考图口；先在模型选择里切到本地工作流再传图。
           </p>
         )}
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="逐图职责与禁带"
+      >
+        <ShotReferenceRolesSection
+          images={referenceImages}
+          onChange={(roles) => {
+            onRolesChange(shot.id, roles);
+          }}
+          rawRoles={shot.referenceRoles}
+        />
       </Disclosure>
 
       <Disclosure
