@@ -29,6 +29,7 @@
 | 道具 | 同 `kind="scene"` 的 `data.props[]`（没有独立 prop kind，不新造枚举） | 同上 |
 | 风格锚 / 镜头模板 | `kind="style"` / `kind="shot"`：`data` 放色板、提示词模板、禁止清单 | 同上 |
 | 跨项目参考图 | `asset` 表（`asset.createFromTask` / `createFromUrl`），`localPath` 指向 `/api/generated/...` | 资产库 UI |
+| 姿势 / 服装 / 人像三库 | 应用侧栏「参考素材库」（ISSUE #5331）：素材一次性导入 `asset` 的 `pose-gallery/<kind>` 目录与产物根 `generated/reference-library/`，前端浏览、按中文检索、选入三槽配方；生图仍走本机 ComfyUI | 参考素材库页 |
 
 **命名约定**：`角色/造型`、`场景/时段`、`道具/状态`。测试素材与废片单独放，不与正式资产混放。
 

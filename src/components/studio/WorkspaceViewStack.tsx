@@ -34,6 +34,7 @@ import {
   ModelAdaptersView,
   ModelTestView,
   QueueMonitor,
+  ReferenceLibraryView,
   SettingsView,
   StyleLibraryView,
   UIKitGalleryView,
@@ -171,6 +172,10 @@ export function WorkspaceViewStack({
 
       case "assets": {
         return <AssetLibraryView />;
+      }
+
+      case "referenceLibrary": {
+        return <ReferenceLibraryView />;
       }
 
       case "characters": {
