@@ -8,7 +8,9 @@ import {
   normalizeReferenceRoles,
   orderedReferences,
   referenceRoleAnnotation,
+  referenceRecipeRoleOf,
   referenceRoleOf,
+  referenceRoleOfRecipe,
   roleAvoidOf,
 } from "./reference-roles";
 
@@ -68,5 +70,22 @@ describe("orderedReferences", () => {
     expect(orderedReferences({ shotImages: ["a.png"] })).toEqual([
       { role: "identity", url: "a.png" },
     ]);
+  });
+});
+
+describe("配方槽位 → 统一职责映射（ISSUE #5336）", () => {
+  it("四个槽位键逐一映射到受控职责，陌生键归 extra", () => {
+    expect(referenceRecipeRoleOf("portrait")).toBe("portrait");
+    expect(referenceRecipeRoleOf("costume")).toBe("costume");
+    expect(referenceRecipeRoleOf("pose")).toBe("pose");
+    expect(referenceRecipeRoleOf("evil")).toBe("extra");
+  });
+
+  it("映射后的职责有对应的默认禁带项（两层共用同一份文案）", () => {
+    expect(referenceRoleOfRecipe("portrait")).toBe("identity");
+    expect(referenceRoleOfRecipe("costume")).toBe("wardrobe");
+    expect(referenceRoleOfRecipe("pose")).toBe("identity");
+    expect(referenceRoleOfRecipe("extra")).toBe("prop");
+    expect(roleAvoidOf(referenceRoleOfRecipe("costume"))).toBe("人物面部、发型与背景");
   });
 });

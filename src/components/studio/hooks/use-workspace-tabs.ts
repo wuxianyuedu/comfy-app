@@ -39,9 +39,16 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "project",
   "canvas",
   "models",
-  /* referenceLibrary 是本单新增的视图（ISSUE #5331）；既有六个资源库页的
-   * 白名单缺口另立 ISSUE #5335，不在本单夹带修复。 */
+  /* 七个沉淀型资源库页（ISSUE #5331 / #5335）：此前六个既有库没登记，存过这些
+   * 页签后 parseWorkspaceTabs 会整份丢弃，navigateTo 也被静默收敛 —— 漏一项的
+   * 后果不是报错，而是「开得了、恢复不了」。七个一并登记，唯一口径即这份表。 */
+  "assets",
   "referenceLibrary",
+  "characters",
+  "style",
+  "face",
+  "costumes",
+  "accessories",
   "works",
   "workshop",
   "library",

@@ -3,8 +3,16 @@
  * 不引 React、不发请求；只把「每张参考图只取什么」收成一处真值，给详情面板与提示词组装共用。
  */
 import { isPlainRecord } from "~/lib/is-record";
+import {
+  REFERENCE_RECIPE_ROLES,
+  referenceRecipeRoleOf,
+  referenceRoleOfRecipe,
+  roleAvoidOf,
+  type ReferenceRecipeRole,
+} from "~/lib/workshop/reference-roles";
 
-export type ReferenceRole = "portrait" | "costume" | "pose" | "extra";
+/* 旧名保留为别名：唯一词表在 lib/workshop/reference-roles，这里不再另立一套（ISSUE #5336）。 */
+export type ReferenceRole = ReferenceRecipeRole;
 
 export type ReferenceSlot = {
   /** 深度图地址（ControlNet Depth 用；有值时配合 useDepth）。 */
@@ -37,7 +45,7 @@ const ROLE_DEFAULT_TAKE: Record<ReferenceRole, string> = {
   extra: "形状",
 };
 
-const ROLES: ReadonlyArray<ReferenceRole> = ["portrait", "costume", "pose", "extra"];
+const ROLES: ReadonlyArray<ReferenceRole> = REFERENCE_RECIPE_ROLES;
 
 /** 外部 JSON 进来的形状逐字段判，不信任 `params` 的断言。 */
 export function isReferenceRecipe(value: unknown): value is ReferenceRecipe {
@@ -72,8 +80,17 @@ export function referencePromptOf(recipe: ReferenceRecipe): { negative: string; 
     parts.length === 0
       ? ""
       : `参考图：${parts.join("；")}${typeof recipe.style === "string" && recipe.style !== "" ? `；画风：${recipe.style}` : ""}`;
+  /* 禁带项走统一职责表（ISSUE #5336）：配方槽位先映射到生图职责，再取该职责的
+   * 默认禁带文案 —— 两层不再各写一份「不采用什么」。 */
+  const avoids = recipe.slots.map((slot) => {
+    const role = referenceRecipeRoleOf(slot.role);
+    return `@${ROLE_LABEL[role]} 不采用${roleAvoidOf(referenceRoleOfRecipe(role))}`;
+  });
   return {
-    negative: "不要把参考图的背景、文字或其它角色带进画面",
+    negative:
+      avoids.length === 0
+        ? "不要把参考图的背景、文字或其它角色带进画面"
+        : [...avoids, "不要把参考图的背景、文字或其它角色带进画面"].join("；"),
     positive,
   };
 }

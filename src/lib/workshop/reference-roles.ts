@@ -8,6 +8,31 @@ export const REFERENCE_ROLES = ["background", "identity", "prop", "texture", "wa
 export type ReferenceRole = (typeof REFERENCE_ROLES)[number];
 export const MAX_REFERENCE_IMAGES = 16;
 
+/**
+ * 资产配方槽位词表（ISSUE #5336）：它描述「这张图在人像合成里是什么」，与上面的
+ * 生图职责是**不同维度**，所以保留自己的四个键，但必须显式映射到统一职责，
+ * 不再出现两套互不相认的 role 字符串。映射是单一事实来源，调用点只认这一处。
+ */
+export const REFERENCE_RECIPE_ROLES = ["portrait", "costume", "pose", "extra"] as const;
+export type ReferenceRecipeRole = (typeof REFERENCE_RECIPE_ROLES)[number];
+
+const RECIPE_ROLE_TO_ROLE: Record<ReferenceRecipeRole, ReferenceRole> = {
+  portrait: "identity",
+  costume: "wardrobe",
+  pose: "identity",
+  extra: "prop",
+};
+
+/** 外来槽位键 → 受控配方键（老数据认不出时归 extra）。 */
+export function referenceRecipeRoleOf(raw: unknown): ReferenceRecipeRole {
+  return raw === "portrait" || raw === "costume" || raw === "pose" ? raw : "extra";
+}
+
+/** 配方槽位 → 统一生图职责（供禁带文案与职责注解共用）。 */
+export function referenceRoleOfRecipe(role: ReferenceRecipeRole): ReferenceRole {
+  return RECIPE_ROLE_TO_ROLE[role];
+}
+
 /** 外来职责 → 受控职责；认不出一律 identity（老草稿没有这个字段，自动归位）。 */
 export function referenceRoleOf(raw: unknown): ReferenceRole {
   return raw === "background" || raw === "texture" || raw === "wardrobe" || raw === "prop"
