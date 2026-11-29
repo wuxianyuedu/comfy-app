@@ -488,6 +488,9 @@ export function ShotStudio({
               onReferenceImagesChange={(id, images) => {
                 patchShot(id, { referenceImages: images });
               }}
+              onRolesChange={(id, roles) => {
+                patchShot(id, { referenceRoles: roles });
+              }}
               progress={progress[selectedShot.id] ?? 0}
               shot={selectedShot}
             />
