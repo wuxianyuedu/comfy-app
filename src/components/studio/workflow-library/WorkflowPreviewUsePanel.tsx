@@ -13,7 +13,6 @@ import { WorkflowNodeActionButton } from "~/components/studio/workflow-form/Work
 import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
 import { FieldLabel } from "~/components/ui/field";
-import { SelectMenu } from "~/components/ui/select-menu";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import {
   cliOutputNodeId,
@@ -23,7 +22,6 @@ import {
   type WorkflowIOMap,
 } from "../workflow-io";
 import { WorkflowRunLogButton } from "./WorkflowRunLogButton";
-import { modeLabel } from "./workflow-library-config";
 
 type Props = {
   canRun: boolean;
@@ -31,14 +29,10 @@ type Props = {
    *  空 = 整图执行。选择态在容器持有，本组件只摆控件。 */
   debugOutputIds: Array<string>;
   effectiveMode: string | null;
-  effectiveModeLabel: string;
   logViewTaskId: string | null;
   /** 缺参提示人性化后的展示标签（pos text 等，不是 ioKey）。 */
   missingLabels: Array<string>;
-  /** 多模式工作流：提供时右上角变成模式切换下拉。 */
-  modes?: Array<string>;
   onDebugOutputIdsChange: (ids: Array<string>) => void;
-  onModeChange?: (code: string) => void;
   onOpenLog: () => void;
   onSeedModeChange?: (ioKey: string, mode: string) => void;
   /** 素材上传的可见出口：ComfyUI 未运行 / 正在启动 / 启动超时都落在这里。 */
@@ -50,7 +44,6 @@ type Props = {
   run: () => void;
   running: boolean;
   seedModes: Record<string, string>;
-  taskType: string;
   values: Record<string, unknown>;
   workflowId: string;
   workflowIO: WorkflowIOMap | null;
@@ -62,10 +55,6 @@ export function WorkflowPreviewUsePanel({
   workflowName,
   workflowIO,
   effectiveMode,
-  taskType,
-  modes,
-  onModeChange,
-  effectiveModeLabel,
   values,
   onValuesChange,
   seedModes,
@@ -100,24 +89,6 @@ export function WorkflowPreviewUsePanel({
             taskId={logViewTaskId}
             workflowId={workflowId}
           />
-          {/* 多模式工作流在这儿也要能换模式：两个页签读的是**同一个**
-              生效模式（详情层持有），而 use 模式此前只把它当纯文本打出来
-              —— 用户在「实际使用」里换不了模式，只能切回「编辑对外参数」
-              再换（那一页的模式下拉在宿主卡片上）。形态与 `LibraryHostCard`
-              的同一个下拉逐字一致，免得同一件事在两处长得不一样。 */}
-          {modes && modes.length > 1 && onModeChange ? (
-            <SelectMenu
-              autoFitFromOptions={false}
-              className="border-border-strong! text-2xs shrink-0 bg-transparent!"
-              labels={Object.fromEntries(modes.map((code) => [code, modeLabel(code)]))}
-              onChange={onModeChange}
-              options={modes}
-              popoverMinWidth={150}
-              value={effectiveMode ?? taskType}
-            />
-          ) : (
-            <span className="text-ink-faint shrink-0 text-xs">{effectiveModeLabel}</span>
-          )}
         </div>
         <DynamicWorkflowForm
           compact

@@ -20,7 +20,6 @@ import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-
 import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
 import { ParamOwnerTag } from "./ParamOwnerTag";
-import { modeLabel } from "./workflow-library-config";
 import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-library-param-cards";
 import { useReferenceImageArray } from "./hooks/use-reference-image-array";
 import { useParamWiring } from "./hooks/use-param-wiring";
@@ -38,9 +37,8 @@ import { useRunLogView } from "./hooks/use-run-log-view";
 
 type Props = {
   defaultMode?: string;
-  /** 多模式工作流：提供时模式行右侧的类型 chip 变成模式切换下拉。 */
+  /** 多模式工作流：生效模式按它解析（切换收拢在画布面板左上角的模式行，#5351）。 */
   modes?: Array<string>;
-  onModeChange?: (code: string) => void;
   /** 对外参数落点的持久化回调（库里拖圆点改落点，写回
    *  `paramMap.source.mode:<模式>`）。不传时卡片列只呈现当前落点、不可拖。 */
   onPatchParamMap?: (next: Record<string, unknown>) => void | Promise<void>;
@@ -69,7 +67,6 @@ export function WorkflowCanvasNodePreview({
   usable,
   modes,
   defaultMode,
-  onModeChange,
   onSeedModeChange,
   onPatchParamMap,
   viewMode: viewModeProp,
@@ -262,12 +259,6 @@ export function WorkflowCanvasNodePreview({
       }),
     [workflowIO, wiring.effectiveParamMap, effectiveMode],
   );
-  /* 生效模式名（chip 上显示的那个）。卡片刻的名字、表单按它解析的 required /
-   * seed 行为、「在编辑器中打开」带过去的模式，全都取自同一个生效模式。 */
-  const effectiveModeLabel = useMemo(
-    () => (effectiveMode === null ? modeLabel(taskType) : modeLabel(effectiveMode)),
-    [effectiveMode, taskType],
-  );
   const outputWiring = useOutputWiring({
     workflowIO,
     effectiveMode,
@@ -338,8 +329,6 @@ export function WorkflowCanvasNodePreview({
           entries={paramEntries}
           host={
             <LibraryHostCard
-              effectiveMode={effectiveMode}
-              effectiveModeLabel={effectiveModeLabel}
               form={
                 <DynamicWorkflowForm
                   compact
@@ -360,10 +349,7 @@ export function WorkflowCanvasNodePreview({
               }
               hostRef={hostRef}
               inputs={inputs}
-              modes={modes}
-              onModeChange={onModeChange}
               outputs={outputs}
-              taskType={taskType}
               workflowName={workflowName}
             />
           }
@@ -402,12 +388,9 @@ export function WorkflowCanvasNodePreview({
           canRun={canRun}
           debugOutputIds={debugOutputIds}
           effectiveMode={effectiveMode}
-          effectiveModeLabel={effectiveModeLabel}
           logViewTaskId={logView.viewTaskId}
           missingLabels={missingLabels}
-          modes={modes}
           onDebugOutputIdsChange={setDebugOutputIds}
-          onModeChange={onModeChange}
           onOpenLog={logView.openLog}
           onSeedModeChange={onSeedModeChange}
           onUploadNotice={setUploadNotice}
@@ -416,7 +399,6 @@ export function WorkflowCanvasNodePreview({
           run={run}
           running={running}
           seedModes={seedModes}
-          taskType={taskType}
           values={values}
           workflowId={workflowId}
           workflowIO={workflowIO}

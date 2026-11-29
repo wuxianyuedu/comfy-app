@@ -90,7 +90,6 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
       onDelete={vi.fn()}
       onDownload={vi.fn()}
       onEdit={vi.fn()}
-      onOpenSource={vi.fn()}
       onResync={vi.fn()}
       onUpdateJson={onUpdateJson}
       onUse={vi.fn()}
@@ -185,7 +184,6 @@ describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () =>
         onDelete={vi.fn()}
         onDownload={vi.fn()}
         onEdit={vi.fn()}
-        onOpenSource={vi.fn()}
         onResync={vi.fn()}
         onUpdateJson={vi.fn()}
         onUse={vi.fn()}
@@ -209,7 +207,7 @@ describe("详情头部：执行日志入口已下沉到各页签", () => {
   });
 
   it("画布节点页签有独立入口，且带 canvas-node 来源过滤", () => {
-    /* 入口按钮随「实际使用」视图拆在 WorkflowPreviewUsePanel（全屏弹窗仍由
+    /* 入口按钮随「画布」页签视图拆在 WorkflowPreviewUsePanel（全屏弹窗仍由
      * WorkflowCanvasNodePreview 挂载）—— 两处同属画布节点页签。 */
     const src = read("WorkflowPreviewUsePanel.tsx");
     expect(src).toContain("WorkflowRunLogButton");
@@ -334,10 +332,14 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
     expect(column).toContain("未落点");
   });
 
-  it("第 3 条：模式在宿主卡片上可读可切（多模式时渲染切换下拉）", () => {
-    const hostCard = read("LibraryHostCard.tsx");
-    expect(hostCard).toContain("SelectMenu");
-    expect(hostCard).toMatch(/modes\.length > 1/);
+  it("第 3 条：模式在画布面板左上角可读可切（#5351：宿主卡片与 use 面板不再各挂一份）", () => {
+    const body = read("sections/DetailBody.tsx");
+    expect(body).toContain("SelectMenu");
+    expect(body).toMatch(/meta\.modes\.length > 1/);
+    /* 模式行在 canvas / use 两分支共享的包裹层里（共享实例契约，树必须一致）；
+     * 宿主卡片与 use 面板上不得再有第二处切换。 */
+    expect(read("LibraryHostCard.tsx")).not.toContain("SelectMenu");
+    expect(read("WorkflowPreviewUsePanel.tsx")).not.toContain("SelectMenu");
   });
 
   it("第 4 条：首帧 fit 落地前画布不可见（不在错误缩放上画一帧）", () => {
