@@ -8,11 +8,6 @@ import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useItemAction } from "~/components/ui/use-item-action";
 import { Icon } from "~/components/ui/icon";
 import { Button } from "~/components/ui/button";
-import { Alert } from "~/components/ui/alert";
-import { SelectChip } from "~/components/ui/select-chip";
-import { TruncatedText } from "~/components/ui/truncated-text";
-import { StatusBadge as StatusBadgePrimitive } from "~/components/ui/status-badge";
-import { ProgressBar } from "~/components/ui/progress-bar";
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 import { autoselectShot } from "~/lib/production/run-client";
 import { reviewScoreMean } from "~/lib/production/review-types";
@@ -41,16 +36,9 @@ import {
 } from "./shot-size-config";
 import { ShotSizePicker } from "./ShotSizePicker";
 import { ShotFilmStrip } from "./ShotFilmStrip";
-import { SHOT_STATUS_LABEL } from "./shot-status-config";
+import { ShotInspector } from "./ShotInspector";
 import { SeedAdvancedField } from "./SeedAdvancedField";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
-import { Textarea } from "~/components/ui/textarea";
-import { comfyImageUrl } from "~/lib/media/media-url";
-import { ReferenceImageField } from "./ReferenceImageField";
-import { useShotReferenceUpload } from "./hooks/use-shot-reference-upload";
-import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
 import { errorMessage } from "~/lib/error-message";
-import { IndexDot } from "~/components/workshop/IndexDot";
 import { paramString } from "~/lib/workshop/param-coerce";
 
 type Props = {
@@ -381,6 +369,11 @@ export function ShotStudio({
       }
     });
 
+  /* 当前检查器里的镜头（ISSUE #5324）：缺省落在第一镜，删镜后回落到新的第一镜。
+   * 胶片条只负责选中，不再「滚动到卡片」——属性都在右侧检查器里。 */
+  const [selectedShotId, setSelectedShotId] = React.useState<string | null>(null);
+  const selectedShot = shots.find((shot) => shot.id === selectedShotId) ?? shots[0] ?? null;
+
   async function generateBatch() {
     if (pending.length === 0) {
       return;
@@ -452,25 +445,28 @@ export function ShotStudio({
           variant="hint"
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          {/* 胶片带：纵向列表逐镜看很合适，但回答不了「16 镜跑到哪了、哪几镜挂了」。
-              点一帧只负责把那张卡滚到眼前，不引入「当前镜头」这个新状态。 */}
-          <ShotFilmStrip
-            onJump={(shot) => {
-              document
-                .querySelector(`[data-shot-index="${shot.index}"]`)
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
-            }}
-            shots={shots}
-          />
-          {shots.map((shot) => (
-            <ShotCardRow
+        /* 镜头列表 + 属性检查器（ISSUE #5324）：左列胶片条负责选镜与看状态，
+         * 右列检查器承载选中镜头的全部可编辑属性，按语义分区折叠。 */
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+          <div className="flex min-w-0 flex-col gap-2">
+            <ShotFilmStrip
+              onJump={(shot) => {
+                setSelectedShotId(shot.id);
+              }}
+              selectedId={selectedShot?.id}
+              shots={shots}
+            />
+            <p className="text-muted-foreground text-2xs">
+              点选镜头查看与编辑属性；胶片条上的状态条显示成图 / 失败 / 评审进度。
+            </p>
+          </div>
+          {selectedShot !== null && (
+            <ShotInspector
               busyCount={busyCount}
               channelLabel={channelLabel}
-              error={errors[shot.id]}
-              gachaBusy={gachaAction.isBusy(shot.id)}
+              error={errors[selectedShot.id]}
+              gachaBusy={gachaAction.isBusy(selectedShot.id)}
               isLocal={isLocal}
-              key={shot.id}
               modelReady={selectedCandidate !== null}
               onCancel={(s) => {
                 onCancelShot(s);
@@ -488,10 +484,10 @@ export function ShotStudio({
               onReferenceImagesChange={(id, images) => {
                 patchShot(id, { referenceImages: images });
               }}
-              progress={progress[shot.id] ?? 0}
-              shot={shot}
+              progress={progress[selectedShot.id] ?? 0}
+              shot={selectedShot}
             />
-          ))}
+          )}
         </div>
       )}
 
@@ -500,238 +496,6 @@ export function ShotStudio({
           已生成 {doneCount}/{shots.length} 镜 —
           图片会自动作为下一阶段「视频生成」的首帧;缺失镜头仍可回上一阶段补齐。
         </p>
-      )}
-    </div>
-  );
-}
-
-/* 镜头状态 → 文案：表在 `./shot-status-config`（与胶片带共用一份）。
- * 这里只 import，不再持有 —— 胶片带要被本文件 import，反向取就成了一组循环依赖。 */
-
-function StatusBadge({ status }: { status: Shot["status"] }) {
-  return (
-    <StatusBadgePrimitive
-      className="text-3xs px-2 py-0.5"
-      dot={false}
-      label={SHOT_STATUS_LABEL[status]}
-      status={status}
-    />
-  );
-}
-
-/** 单个镜头卡片行：状态 / 进度 / 提示词编辑 / 生成按钮 / 成图预览。
- *  从 ShotStudio 主体拆出（规范 §12.13 函数长度）：主组件只留编排与工具行，
- *  「一条镜头长什么样」收在这里。 */
-type ShotCardRowProps = {
-  /** 全表在跑的条目数（>0 且本条在跑时显示百分比 / 排队中）。 */
-  busyCount: number;
-  /** 角标文案：本地 / API / 未选模型（#4834 由选中的候选派生）。 */
-  channelLabel: string;
-  /** 本条目的失败原因；undefined = 无错误。 */
-  error: string | undefined;
-  /** 本条抽卡进行中（按钮禁用 + 文案）。 */
-  gachaBusy: boolean;
-  /** 选中模型是否为本地工作流候选（参考图 / 抽卡优选只在本地通道有意义）。 */
-  isLocal: boolean;
-  /** 是否已选中可用模型（生成按钮的放行判据）。 */
-  modelReady: boolean;
-  /** 取消本条进行中的本机任务（有 taskId 才显示按钮）。 */
-  onCancel: (shot: Shot) => void;
-  /** 抽卡优选（仅本地通道有任务行可评）：连发 N 张后服务端选最优。 */
-  onGacha: (shot: Shot, count: number) => void;
-  onGenerate: (shot: Shot) => void;
-  /** 提示词被手改：父层记入 editedRef（自动预填不再覆盖）并写回镜头。 */
-  onPromptChange: (id: string, prompt: string) => void;
-  /** 镜头级参考图变更（#4355）：增 / 删都整表写回（首张为主图）。 */
-  onReferenceImagesChange: (id: string, images: Array<string>) => void;
-  /** 本条目的实时进度（0~100）。 */
-  progress: number;
-  shot: Shot;
-};
-
-function ShotCardRow({
-  shot,
-  progress,
-  error,
-  busyCount,
-  channelLabel,
-  isLocal,
-  modelReady,
-  onGenerate,
-  onGacha,
-  gachaBusy,
-  onCancel,
-  onPromptChange,
-  onReferenceImagesChange,
-}: ShotCardRowProps) {
-  const [gachaCount, setGachaCount] = React.useState(2);
-  /* 镜头级参考图（#4355）：上传中 / 上传失败的行内读数。 */
-  const [refError, setRefError] = React.useState<string | undefined>(undefined);
-  const refUpload = useShotReferenceUpload(setRefError);
-  const referenceImages = shot.referenceImages ?? [];
-  return (
-    <div className="border-border bg-surface rounded-xl border p-4" data-shot-index={shot.index}>
-      <div className="mb-2 flex items-center gap-2">
-        <IndexDot index={shot.index} />
-        <TruncatedText className="text-muted-foreground truncate text-xs">
-          {shot.sceneHeading}
-        </TruncatedText>
-        <StatusBadge status={shot.status} />
-        {busyCount > 0 && shot.status === "running" && (
-          <span className="text-muted-foreground text-3xs">
-            {progress > 0 ? `${Math.round(progress)}%` : "排队中…"}
-          </span>
-        )}
-        <span className="text-faint text-3xs ml-auto">{channelLabel}</span>
-      </div>
-
-      {shot.status === "running" && (
-        <ProgressBar
-          className="mb-2"
-          /* 同 VideoStudio.parts：起点 0 时留一格可见。 */
-          minVisible={4}
-          showValue={false}
-          trackClassName="bg-elevated h-1"
-          value={progress}
-        />
-      )}
-
-      <Textarea
-        className="field-sizing-normal border-border bg-bg text-ink placeholder:text-muted-foreground focus-visible:border-primary min-h-0 rounded-md px-2 py-1.5 text-xs"
-        onChange={(e) => {
-          onPromptChange(shot.id, e.target.value);
-        }}
-        placeholder="生图提示词(自动预填自分镜与角色卡,可手动修改)"
-        rows={2}
-        value={shot.prompt}
-      />
-      {error !== undefined && error !== "" && (
-        <Alert
-          /* 行内错误行：紧凑尺寸 + 无可见边框（同 CharacterPortraitStudio）。 */
-          className="text-2xs mt-1 block rounded-md border-transparent px-2 py-1"
-          variant="danger"
-        >
-          {error}
-        </Alert>
-      )}
-
-      {isLocal && (
-        /* 镜头级参考图（#4355）：多选，首张为主图，其余按序落其余参考图槽；
-         * 留空回落出场角色的定妆照。草稿里存上传后的文件名，缩略图经
-         * /api/images?type=input 回读。 */
-        <div className="mt-2">
-          <ReferenceImageField
-            disabled={refUpload.busy || shot.status === "running"}
-            hint="首张为主图，其余按序作为额外参考图（最多 16 张）"
-            id={`shot-ref-${shot.id}`}
-            images={referenceImages.map(
-              (filename) => comfyImageUrl({ filename, type: "input" }) ?? "",
-            )}
-            label="参考图"
-            onAdd={(files) => {
-              void refUpload.upload(files).then((names) => {
-                if (names.length > 0) {
-                  onReferenceImagesChange(
-                    shot.id,
-                    [...referenceImages, ...names].slice(0, REFERENCE_IMAGE_MAX),
-                  );
-                }
-              });
-            }}
-            onRemove={(index) => {
-              onReferenceImagesChange(
-                shot.id,
-                referenceImages.filter((_, i) => i !== index),
-              );
-            }}
-            required={false}
-          />
-          {refError !== undefined && refError !== "" && (
-            <Alert
-              className="text-2xs mt-1 block rounded-md border-transparent px-2 py-1"
-              variant="danger"
-            >
-              {refError}
-            </Alert>
-          )}
-        </div>
-      )}
-
-      <div className="mt-2 flex items-center gap-3">
-        <Button
-          className="h-auto rounded-lg px-4 py-1.5"
-          disabled={shot.status === "running" || !shot.prompt || !modelReady}
-          onClick={() => {
-            onGenerate(shot);
-          }}
-          size="xs"
-          variant="primary-solid"
-        >
-          {shot.status === "running"
-            ? "生成中…"
-            : shot.imageUrl !== undefined && shot.imageUrl !== ""
-              ? "重新生成"
-              : "生成此镜头"}
-        </Button>
-        {isLocal && (
-          /* 抽卡优选（FR-QA-04④）：本地通道才有任务行可评；N=连发张数。 */
-          <div aria-label="抽卡张数" className="flex items-center gap-1" role="radiogroup">
-            {[2, 3, 4].map((n) => (
-              <SelectChip
-                className="text-2xs"
-                disabled={gachaBusy || shot.status === "running"}
-                key={n}
-                onClick={() => {
-                  setGachaCount(n);
-                }}
-                selected={gachaCount === n}
-                shape="segment"
-              >
-                ×{n}
-              </SelectChip>
-            ))}
-          </div>
-        )}
-        {isLocal && (
-          <Button
-            className="h-auto rounded-lg px-3 py-1.5"
-            disabled={gachaBusy || shot.status === "running" || !shot.prompt || !modelReady}
-            onClick={() => {
-              onGacha(shot, gachaCount);
-            }}
-            size="xs"
-            variant="secondary"
-          >
-            {gachaBusy ? "优选中…" : "抽卡优选"}
-          </Button>
-        )}
-        {shot.status === "running" && shot.taskId !== undefined && shot.taskId !== "" && (
-          /* 只对本机任务可取消（API 直连没有可取消的任务 id）：
-             点击后 task.cancel 置 CANCELLED，观察循环收终态收尾。 */
-          <Button
-            className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
-            onClick={() => {
-              onCancel(shot);
-            }}
-            size="xs"
-            variant="secondary"
-          >
-            取消
-          </Button>
-        )}
-        {shot.taskId !== undefined && shot.taskId !== "" && (
-          <TruncatedText className="text-faint text-3xs truncate">
-            {`任务 ${shot.taskId.slice(0, 12)}…`}
-          </TruncatedText>
-        )}
-      </div>
-
-      {shot.imageUrl !== undefined && shot.imageUrl !== "" && (
-        <MediaThumbnail
-          alt={shot.sceneHeading}
-          className="border-border mt-2 max-h-64 w-auto rounded-lg border"
-          src={shot.imageUrl}
-        />
       )}
     </div>
   );
