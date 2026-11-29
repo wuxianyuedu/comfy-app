@@ -22,7 +22,8 @@ export function coveragePromptSuffix(preset: unknown): string {
   return `${camera}; preserve exact positions, action direction, grip relations and wardrobe from the base action clip`;
 }
 
-type CoverageShot = {
+/** 机位覆盖判据消费的最小镜头形状（ISSUE #5320）：导出后随 `coverageOrderIssues` 的签名进 API 文档。 */
+export type CoverageShot = {
   coverageFromShotId?: string;
   id: string;
   index: number;
