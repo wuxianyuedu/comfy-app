@@ -5,18 +5,12 @@
  * 的第一形态 —— P0 只做数据层可判的几条，几何层（穿模 / 脚滑 / 抖动）留到 P3。 */
 import { findBuiltinAction } from "./action-library";
 import type { CodeFilmContract } from "./contract-schema";
+import { checkGeometry } from "./geometry-qa";
 import { expandKeyframesInOrder, keyframesForActor } from "./keyframe-expander";
+/* QA 结果类型下沉到 qa-types（叶子模块，断 qa-rules ⇄ geometry-qa 的环，§12.7）。 */
+import type { QaIssue, QaReport } from "./qa-types";
 
-/** 一条 QA 失败：带可下钻的字段路径与用户可读原因。 */
-export type QaIssue = {
-  message: string;
-  path: string;
-};
-
-export type QaReport = {
-  issues: Array<QaIssue>;
-  ok: boolean;
-};
+export type { QaIssue, QaReport } from "./qa-types";
 
 /** 对合同跑全部静态规则。规则各自独立，一次报全（§11.18 的清单判法）。 */
 export function checkContract(contract: CodeFilmContract): QaReport {
@@ -27,6 +21,9 @@ export function checkContract(contract: CodeFilmContract): QaReport {
     ...checkBeatOrder(contract),
     ...checkActionRefs(contract),
     ...checkCrossShotContinuity(contract),
+    /* 几何 QA 只在代码渲染路径跑（P3）：comfy 路径不消费 layout.bounds，
+     * 对它启用会把「构图重叠」误判成穿模，属行为回归。 */
+    ...(contract.renderBackend === "code" ? checkGeometry(contract) : []),
   ];
   return { ok: issues.length === 0, issues };
 }
