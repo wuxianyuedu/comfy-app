@@ -785,6 +785,19 @@
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
   **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
 
+#### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
+
+- 状态：已上线（ISSUE #5148）。
+- 需求：MiniMax H3 文生图的 caption 扩写（TextGenerateV2）开着 thinking 时，单条出图从 ~1 分钟
+  涨到 5~11 分钟且极易撞执行超时；用户不该等跑一小时才发现。导入时就把钉死的高耗时参数提示出来。
+- 行为与验收：① 导入工作流（粘贴 JSON / 选文件 / 拖入 / 本地文件四条路径）时扫 RAW 与子图，
+  按 `inputs[].widget.name` ↔ `widgets_values[]` 配对；② 命中 TextGenerateV2 的 `thinking` 真值
+  或 `max_length >= 4096` 即在既有「导入提示：」黄条给一条中文警告；③ 纯函数扫描、不抛、不阻断导入；
+  ④ 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
+- 落点：`src/lib/comfyui/workflow-param-risks.ts`（唯一纯函数 + 用例）、
+  `src/lib/comfyui/importSource.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
+  `WorkflowImportPanel` 黄条。**不改** `COMFY_JOB_TIMEOUT_MS`（分档超时另见 ISSUE #5378）。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
