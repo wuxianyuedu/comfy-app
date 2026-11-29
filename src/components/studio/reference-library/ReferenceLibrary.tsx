@@ -77,9 +77,7 @@ export function ReferenceLibrary() {
                       src={item.localPath}
                     />
                   </div>
-                  <p className="text-ink-faint text-2xs truncate" title={item.name}>
-                    {item.name}
-                  </p>
+                  <p className="text-ink-faint text-2xs truncate">{item.name}</p>
                   <div className="flex gap-1">
                     {(["portrait", "costume", "pose"] as const).map((role) => (
                       <Button
@@ -124,10 +122,7 @@ export function ReferenceLibrary() {
                   <span className="text-ink-faint w-10 text-xs">{SLOT_LABEL[role]}</span>
                   {slot ? (
                     <>
-                      <span
-                        className="text-ink-muted min-w-0 flex-1 truncate text-xs"
-                        title={slot.label}
-                      >
+                      <span className="text-ink-muted min-w-0 flex-1 truncate text-xs">
                         {slot.label}
                       </span>
                       <Button
