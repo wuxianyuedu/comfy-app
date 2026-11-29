@@ -97,6 +97,7 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
       onExportForLocalEdit={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
+      onShowDiff={vi.fn()}
       onUpdateJson={onUpdateJson}
       onUse={vi.fn()}
       showUpdateJson={row.source === "online"}
@@ -197,6 +198,7 @@ describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () =>
         onExportForLocalEdit={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
+        onShowDiff={vi.fn()}
         onUpdateJson={vi.fn()}
         onUse={vi.fn()}
         showUpdateJson={false}

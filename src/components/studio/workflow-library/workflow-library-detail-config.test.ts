@@ -19,7 +19,8 @@ describe("详情页签集合（#4963 说明页签）", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
     expect(keys).toContain("notes");
     expect(keys.indexOf("notes")).toBe(keys.indexOf("use") + 1);
-    expect(keys.indexOf("notes")).toBe(keys.indexOf("source") - 1);
+    expect(keys.indexOf("notes")).toBe(keys.indexOf("diff") - 1);
+    expect(keys.indexOf("diff")).toBe(keys.indexOf("source") - 1);
     expect(keys).not.toContain("params");
     expect(DEFAULT_DETAIL_TAB).toBe("canvas");
     expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
