@@ -103,6 +103,11 @@ const config = {
   // Tauri 桌面壳生产链路：输出 standalone（server.js + 裁剪版 node_modules），
   // 由 scripts/build-desktop.mjs 组装进 src-tauri/static，并以 Node sidecar 运行
   output: "standalone",
+  /* esbuild（codefilm 的 three 场景渲染用它做 bundle）是**服务端外部包**：
+   * 它带原生可执行件（@esbuild/win32-x64/esbuild.exe 与 README.md 等非代码文件），
+   * Turbopack 把它拉进模块图会报 "Unknown module type"（esbuild.exe / README.md），
+   * 整条路由 500（ISSUE #5370）。外部化后运行期走 Node require，不进打包图。 */
+  serverExternalPackages: ["esbuild"],
   // 双版本并存（typescript=TS6 alias / @typescript/native=TS7）下，Next 内置
   // TypeScript 检测无法识别 alias 包（误报 missing typescript）。
   // 类型正确性由独立 `tsc --noEmit`（CI 门禁）保证，此处跳过内嵌检查。
