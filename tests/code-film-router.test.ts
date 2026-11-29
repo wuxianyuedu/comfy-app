@@ -34,6 +34,12 @@ vi.mock("~/lib/core/repository-task", () => ({
     findByIdsWithImages: vi.fn(() => Promise.resolve([])),
   },
 }));
+/* P2′ 的季落库是 IO：测试里换成确定性假件，只验 router 接线。 */
+vi.mock("~/server/codefilm/season-orchestrator", () => ({
+  renderSeason: vi.fn(() =>
+    Promise.resolve({ episodesWritten: [1], seasonId: "season-1", shotsWritten: 1 }),
+  ),
+}));
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { codeFilmRouter } from "~/server/api/routers/code-film";
@@ -60,6 +66,36 @@ const CONTRACT = {
     totalFrames: 48,
     shots: [{ shotId: "s1", startFrame: 0, endFrame: 48 }],
   },
+  qaRules: { maxShots: 8, maxFrames: 500 },
+};
+
+/** 一份最小合法季合同（一集一镜）。 */
+const SEASON = {
+  meta: { title: "雨夜", fps: 24 },
+  layout: [{ id: "hero", kind: "character", position: { x: 0, y: 0 } }],
+  episodes: [
+    {
+      episodeNumber: 1,
+      title: "启程",
+      contract: {
+        meta: { title: "e1", fps: 24 },
+        layout: [],
+        shots: [
+          {
+            id: "e1s1",
+            index: 0,
+            description: "抬头",
+            duration: 1,
+            characterIds: ["hero"],
+          },
+        ],
+        timeline: {
+          totalFrames: 24,
+          shots: [{ shotId: "e1s1", startFrame: 0, endFrame: 24 }],
+        },
+      },
+    },
+  ],
   qaRules: { maxShots: 8, maxFrames: 500 },
 };
 
@@ -114,5 +150,18 @@ describe("codeFilm router / 执行者", () => {
   it("status：按 taskId 批量查状态", async () => {
     const rows = await caller.status({ taskIds: ["task-1"] });
     expect(rows).toEqual([{ id: "task-1", status: "NOT_FOUND" }]);
+  });
+
+  it("seasonPreview：季合同拆集预览真调用", async () => {
+    const result = await caller.seasonPreview(throughJsonWire(SEASON));
+    expect(result.episodes).toHaveLength(1);
+  });
+
+  it("renderSeason：逐集落库入口真调用", async () => {
+    const result = await caller.renderSeason({
+      season: SEASON,
+      seasonId: "season-1",
+    });
+    expect(result.shotsWritten).toBe(1);
   });
 });

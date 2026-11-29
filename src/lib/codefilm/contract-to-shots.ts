@@ -6,16 +6,28 @@
  * 输出保持 `shotInputSchema` 的形状：调用方可直接交给 `shotListInputSchema.parse`。 */
 import type { CodeFilmContract } from "./contract-schema";
 import { expandKeyframes } from "./keyframe-expander";
+import { buildShotPrompt, CODEFILM_NEGATIVE_PROMPT } from "./contract-to-runs";
 
-/** 合同 → Shot 数组。id 用合同已有的镜号 id（硬规则：不生成第二套身份）。 */
-export function contractToShots(contract: CodeFilmContract): Array<{
+/** 合同 → Shot 数组。id 用合同已有的镜号 id（硬规则：不生成第二套身份）。
+ *
+ *  prompt / negativePrompt 是 P2′ 补的关键字段：`batchGenerateSeason` 从落库的
+ *  `shot.prompt` 取提示词，缺了它整季批量会用空提示词白烧算力。提示词与逐镜
+ *  入队共用 `buildShotPrompt`，两处不会漂移。 */
+export function contractToShots(
+  contract: CodeFilmContract,
+  /** 集首镜的跨集接力来源（上一集末镜 id）；只在首镜上挂，其余镜留空。 */
+  continuityFromShotId?: string,
+): Array<{
   characterIds: Array<string>;
+  continuityFromShotId?: string;
   description: string;
   duration: number;
   id: string;
   index: number;
   motion: "low" | "medium" | "high";
+  negativePrompt: string;
   params: Record<string, unknown>;
+  prompt: string;
   sceneHeading: string;
   sceneId: string;
   shotType: string;
@@ -23,6 +35,8 @@ export function contractToShots(contract: CodeFilmContract): Array<{
   transition: "cut" | "dissolve" | "fade";
 }> {
   const frames = expandKeyframes(contract);
+  const byIndex = [...contract.shots].sort((a, b) => a.index - b.index);
+  const firstId = byIndex[0]?.id;
   return contract.shots.map((shot) => ({
     id: shot.id,
     index: shot.index,
@@ -35,6 +49,9 @@ export function contractToShots(contract: CodeFilmContract): Array<{
     duration: shot.duration,
     motion: shot.motion,
     transition: shot.transition,
+    prompt: buildShotPrompt(contract, shot),
+    negativePrompt: CODEFILM_NEGATIVE_PROMPT,
+    ...(continuityFromShotId !== undefined && shot.id === firstId ? { continuityFromShotId } : {}),
     params: {
       source: "codefilm",
       contractId: contract.meta.title,

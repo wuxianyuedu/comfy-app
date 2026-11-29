@@ -5,6 +5,9 @@
  * P1 追加三个有副作用口：generate（LLM 编译合同）、render（落库 + 逐镜入队）、
  * status（逐镜任务状态）。入队走 orchestrator，复用 task 表单一派发循环。
  *
+ * P2′ 追加季合同口：seasonPreview（拆集预览）、renderSeason（逐集落库），
+ * 入队复用现成 `seriesGeneration.batchGenerateSeason`，不在此重建批量栈。
+ *
  * 错误出口按规范 10.9：tRPC 一律 TRPCError 带正确 code，客户端拿得到分支。
  */
 import { z } from "zod";
@@ -18,12 +21,31 @@ import { contractToRuns } from "~/lib/codefilm/contract-to-runs";
 import { taskRepository } from "~/lib/core/repository-task";
 import { compileContract } from "~/lib/codefilm/contract-compiler.server";
 import { runCodeFilm } from "~/server/codefilm/orchestrator";
+import {
+  checkSeason,
+  seasonContractSchema,
+  seasonToEpisodes,
+  type SeasonContract,
+} from "~/lib/codefilm/season-contract";
+import { renderSeason } from "~/server/codefilm/season-orchestrator";
 
 /** 入参就是合同 JSON；用 z.unknown 接住后由 contract-schema 做唯一校验，
  *  这样 ZodError 的字段路径就是合同字段路径，不套一层 input 外壳。 */
 const contractInput = z.unknown();
 
 /** unknown → 合同：非法入参抛 BAD_REQUEST，并把 Zod 的字段路径带给调用方。 */
+/** unknown → 季合同：非法入参抛 BAD_REQUEST，并带字段路径。 */
+function parseSeason(raw: unknown): SeasonContract {
+  const parsed = seasonContractSchema.safeParse(raw);
+  if (!parsed.success) {
+    const paths = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    throw new TRPCError({ code: "BAD_REQUEST", message: `季合同不合法：${paths}` });
+  }
+  return parsed.data;
+}
+
 function parseContract(raw: unknown): CodeFilmContract {
   const parsed = codeFilmContractSchema.safeParse(raw);
   if (!parsed.success) {
@@ -128,4 +150,33 @@ export const codeFilmRouter = createTRPCRouter({
         return { id, status: row.status };
       });
     }),
+
+  /** P2′：季合同拆集预览（跨集帧时钟 / 引用校验），不落库。 */
+  seasonPreview: authedProcedure.input(z.unknown()).query(({ input }) => {
+    const season = parseSeason(input);
+    const issues = checkSeason(season);
+    if (issues.length > 0) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `季合同未通过静态 QA：${issues
+          .map((issue) => `${issue.path}: ${issue.message}`)
+          .join("; ")}`,
+      });
+    }
+    return {
+      episodes: seasonToEpisodes(season).map((contract) => ({
+        title: contract.meta.title,
+        shots: contract.shots.length,
+        totalFrames: contract.timeline.totalFrames,
+      })),
+      issues,
+    };
+  }),
+
+  /** P2′：季合同逐集落 production.shots；入队复用现成 seriesGeneration.batchGenerateSeason。 */
+  renderSeason: authedProcedure
+    .input(z.object({ season: z.unknown(), seasonId: z.string().min(1) }))
+    .mutation(({ ctx, input }) =>
+      renderSeason({ ctx, season: parseSeason(input.season), seasonId: input.seasonId }),
+    ),
 });

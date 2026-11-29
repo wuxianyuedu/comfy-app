@@ -1,7 +1,7 @@
 /** 合同层的浏览器 / 客户端调用面。
  *
- * 这是 `codeFilm.*` 三个 procedure 的真实消费方（E3′）：P1 的合同编辑器与 Agent
- * 面板都从这里取数，避免各处直接拼 tRPC 路径。P0 只做薄封装，不含业务编排。 */
+ * 这是 `codeFilm.*` 各 procedure 的真实消费方（E3′）：合同编辑器、Agent 面板与
+ * 季编排都从这里取数，避免各处直接拼 tRPC 路径。只做薄封装，不含业务编排。 */
 import { vanillaApi } from "~/trpc/vanilla";
 import type { CodeFilmContract } from "./contract-schema";
 import type { QaReport } from "./qa-rules";
@@ -34,6 +34,22 @@ export async function renderCodeFilm(input: {
   videoWorkflowId: string;
 }): Promise<{ projectId: string | null; shotsWritten: number; tasks: Array<unknown> }> {
   return vanillaApi.codeFilm.render.mutate(input);
+}
+
+/** 季合同拆集预览（跨集帧时钟与引用校验），不落库。 */
+export async function previewSeason(season: unknown): Promise<{
+  episodes: Array<{ shots: number; title: string; totalFrames: number }>;
+  issues: Array<{ message: string; path: string }>;
+}> {
+  return vanillaApi.codeFilm.seasonPreview.query(season);
+}
+
+/** 季合同逐集落库；随后调用方复用 seriesGeneration.batchGenerateSeason 入队。 */
+export async function renderSeason(input: {
+  season: unknown;
+  seasonId: string;
+}): Promise<{ episodesWritten: Array<number>; seasonId: string; shotsWritten: number }> {
+  return vanillaApi.codeFilm.renderSeason.mutate(input);
 }
 
 /** 按任务 id 批量取逐镜状态。 */
