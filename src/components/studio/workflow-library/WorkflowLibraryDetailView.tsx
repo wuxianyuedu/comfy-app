@@ -74,10 +74,12 @@ export function WorkflowLibraryDetailView({
     usable,
     canResync,
     canConvert,
+    canExportLocal,
     canPublish,
     missing,
     isTechnical,
     busyDownload,
+    busyExport,
     busyResync,
     busyConvert,
     busyPublish,
@@ -177,10 +179,12 @@ export function WorkflowLibraryDetailView({
       <DetailHeader
         busyConvert={busyConvert}
         busyDownload={busyDownload}
+        busyExport={busyExport}
         busyPublish={busyPublish}
         busyResync={busyResync}
         busyUpdateJson={updateJson.submitting}
         canConvert={canConvert}
+        canExportLocal={canExportLocal}
         canPublish={canPublish}
         canResync={canResync}
         isTechnical={isTechnical}
@@ -190,6 +194,7 @@ export function WorkflowLibraryDetailView({
         onDelete={actions.remove}
         onDownload={actions.download}
         onEdit={actions.edit}
+        onExportForLocalEdit={actions.exportLocal}
         onPublish={actions.publish}
         onResync={actions.resync}
         onUpdateJson={() => {

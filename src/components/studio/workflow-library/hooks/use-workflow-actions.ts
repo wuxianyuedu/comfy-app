@@ -34,6 +34,11 @@ export type UseWorkflowActionsArgs = {
     RouterInputs["workflow"]["delete"],
     RouterOutputs["workflow"]["delete"]
   >;
+  /** 「转本地编辑副本」的 mutation（#5341）。 */
+  exportMut: MutateAsyncLike<
+    RouterInputs["workflow"]["exportForLocalEdit"],
+    RouterOutputs["workflow"]["exportForLocalEdit"]
+  >;
   load: () => Promise<void> | void;
   publishMut: MutateAsyncLike<
     RouterInputs["workflow"]["publishToOnline"],
@@ -47,6 +52,8 @@ export type UseWorkflowActionsArgs = {
    *  （规范 16 §16.2.4.40）—— 这里只拿它的 `run`（忙标记 + 同步判重入一次给全）。 */
   runBundle: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runConvert: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
+  /** 「转本地编辑副本」的执行态（#5341）。 */
+  runExportLocal: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runPublish: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runResync: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   setActionError: (v: string) => void;
@@ -69,6 +76,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     runConvert,
     runResync,
     runPublish,
+    runExportLocal,
     setPendingLoading,
     setWorkflows,
     load,
@@ -78,6 +86,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     createMut,
     convertMut,
     publishMut,
+    exportMut,
   } = args;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -323,6 +332,24 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [runPublish, publishMut, report, load],
   );
 
+  /** 在线行一键转本地编辑副本（#5341）：复制语义 —— 在线行原地不动，落盘
+   *  ComfyUI 工作流目录新文件并建同名本地行（跟踪磁盘）。成功后刷新列表。 */
+  const handleExportForLocalEdit = useCallback(
+    async (id: string, name: string) => {
+      await runExportLocal(id, async () => {
+        const result = await runAsyncAction(() => exportMut.mutateAsync({ id }), {
+          report,
+          failureText: "转本地失败",
+          successText: `已转本地编辑副本：${name}（ComfyUI 工作流目录）`,
+        });
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [runExportLocal, exportMut, report, load],
+  );
+
   /** 把磁盘上发现的一个文件经单文件导入
    *  路由载入 DB（唯一受支持的本地导入流程）。 */
   const handleLoadPending = useCallback(
@@ -362,6 +389,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     resyncWorkflow,
     handleConvertToOnline,
     handlePublishToOnline,
+    handleExportForLocalEdit,
     handleLoadPending,
   };
 }

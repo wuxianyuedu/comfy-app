@@ -33,6 +33,7 @@ export type WorkflowLibraryDetailActions = {
   convert: () => void;
   download: () => void;
   edit: () => void;
+  exportLocal: () => void;
   publish: () => void;
   remove: () => void;
   resync: () => void;
@@ -71,10 +72,12 @@ export type WorkflowLibraryDetailController = {
   /** 「转为在线」进行中（按当前选中行判）。 */
   busyConvert: boolean;
   busyDownload: boolean;
+  busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
   /** 仅本地工作流可转在线（在线 / 未载入占位行不可）。 */
   canConvert: boolean;
+  canExportLocal: boolean;
   canPublish: boolean;
   canResync: boolean;
   /** 画布预览那一份常驻实例是否该挂载（首次访问画布页签之后才为真）。
@@ -174,6 +177,7 @@ export function useWorkflowLibraryDetail(
     onPatchParamMap,
     isBundleBusy,
     isConvertBusy,
+    isExportBusy,
     isPublishBusy,
     isResyncBusy,
     onUse,
@@ -183,6 +187,7 @@ export function useWorkflowLibraryDetail(
     onResync,
     onConvertToOnline,
     onPublishToOnline,
+    onExportForLocalEdit,
   } = props;
 
   /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
@@ -352,8 +357,23 @@ export function useWorkflowLibraryDetail(
           onPublishToOnline(workflow.id, workflow.name);
         }
       },
+      exportLocal: () => {
+        if (workflow) {
+          onExportForLocalEdit(workflow.id, workflow.name);
+        }
+      },
     }),
-    [workflow, onUse, onEdit, onDelete, onDownload, onResync, onConvertToOnline, onPublishToOnline],
+    [
+      workflow,
+      onUse,
+      onEdit,
+      onDelete,
+      onDownload,
+      onResync,
+      onConvertToOnline,
+      onPublishToOnline,
+      onExportForLocalEdit,
+    ],
   );
 
   const metaEditor = useMemo<MetaEditorController>(
@@ -454,6 +474,8 @@ export function useWorkflowLibraryDetail(
     canConvert: workflow?.source === "local",
     /* 推送到在线（#5338）：与「转为在线」同域（仅本地行），但语义是复制而非移动。 */
     canPublish: workflow?.source === "local",
+    /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
+    canExportLocal: workflow?.source === "online",
     missing: syncFlags.missing,
     isTechnical: !!workflow && isTechnicalName(workflow.name),
     /* 真实声明的模式，不做兜底 —— 消费方与口径见 controller 类型上的说明。 */
@@ -462,6 +484,7 @@ export function useWorkflowLibraryDetail(
     busyResync: !!workflow && isResyncBusy(workflow.id),
     busyConvert: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
+    busyExport: !!workflow && isExportBusy(workflow.id),
     actions,
   };
 }
