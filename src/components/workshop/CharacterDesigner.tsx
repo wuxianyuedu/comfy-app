@@ -29,6 +29,7 @@ import {
   type CharacterPortraitContext,
 } from "~/components/workshop/CharacterPortraitStudio";
 import { CharacterReviewButton } from "~/components/workshop/CharacterReviewButton";
+import { CharacterPerformanceRef } from "~/components/workshop/CharacterPerformanceRef";
 import { useLLM } from "~/components/workshop/LLMContext";
 import {
   newCharacter,
@@ -505,6 +506,9 @@ export function CharacterDesigner({
 
               {/* 定妆照：按上方提示词生成 / 导入，多次结果留作候选供挑选 */}
               {portrait && <CharacterPortraitStudio character={character} portrait={portrait} />}
+
+              {/* 表演参考（ISSUE #5325）：视频类参照，AI run 也会生成；人可在界面看 / 替换 / 清空 */}
+              <CharacterPerformanceRef character={character} onUpdate={update} />
             </div>
           ))}
         </div>
