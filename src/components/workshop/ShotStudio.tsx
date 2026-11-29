@@ -6,8 +6,6 @@ import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress"
 import { EmptyState } from "~/components/ui/empty-state";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useItemAction } from "~/components/ui/use-item-action";
-import { Icon } from "~/components/ui/icon";
-import { Button } from "~/components/ui/button";
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 import { autoselectShot } from "~/lib/production/run-client";
 import { reviewScoreMean } from "~/lib/production/review-types";
@@ -26,7 +24,7 @@ import {
 } from "~/lib/workshop/generation-client";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { runWithConcurrency } from "~/lib/async-pool";
-import { ModelCascadeSelect, type ModelSelection } from "./ModelCascadeSelect";
+import type { ModelSelection } from "./ModelCascadeSelect";
 import { useModelCatalog } from "./hooks/use-model-catalog";
 import {
   parseShotSize,
@@ -34,12 +32,12 @@ import {
   shotSizeToRelay,
   type ShotSizeState,
 } from "./shot-size-config";
-import { ShotSizePicker } from "./ShotSizePicker";
 import { ShotFilmStrip } from "./ShotFilmStrip";
 import { ShotInspector } from "./ShotInspector";
-import { SeedAdvancedField } from "./SeedAdvancedField";
 import { errorMessage } from "~/lib/error-message";
 import { paramString } from "~/lib/workshop/param-coerce";
+import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
+import { ShotStudioToolbar } from "./ShotStudioToolbar";
 
 type Props = {
   characters: Array<Character>;
@@ -373,6 +371,9 @@ export function ShotStudio({
    * 胶片条只负责选中，不再「滚动到卡片」——属性都在右侧检查器里。 */
   const [selectedShotId, setSelectedShotId] = React.useState<string | null>(null);
   const selectedShot = shots.find((shot) => shot.id === selectedShotId) ?? shots[0] ?? null;
+  /* AI 评审 / 人工裁决复用既有弹窗（网络在 useShotReview 里），这里只管打开哪一镜。 */
+  const [reviewShotId, setReviewShotId] = React.useState<string | null>(null);
+  const reviewShot = shots.find((shot) => shot.id === reviewShotId) ?? null;
 
   async function generateBatch() {
     if (pending.length === 0) {
@@ -393,51 +394,22 @@ export function ShotStudio({
 
   return (
     <div className="flex-col gap-4">
-      {/* 模型选择（#4834 统一级联）：先选模式（文生图 / 图像编辑…）再选模型；
-          本地 ComfyUI 工作流以「本地模型」组出现，生成时按候选分流两条通道。 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <ModelCascadeSelect
-          kind="image"
-          onSelectionChange={onModelSelectionChange}
-          selection={modelSelection}
-        />
-        <Button
-          className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto gap-1 rounded-lg px-3 py-1.5"
-          onClick={onOpenModelAdapters}
-          size="xs"
-          variant="ghost"
-        >
-          <Icon data-icon="inline-start" name="settings" size={12} />
-          模型适配
-        </Button>
-        {/* 不用 <label> 包住选择器：它内部会挂尺寸表配置弹窗，弹窗里的输入框
- 会被 label 的点击行为抢焦点（弹窗开着、背后的下拉被一起触发）。 */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground">尺寸</span>
-          <ShotSizePicker disabled={batch.busy} onChange={setShotSize} value={shotSize} />
-        </div>
-        <SeedAdvancedField disabled={batch.busy} onChange={setSeedInput} value={seedInput} />
-        <Button
-          className="ml-auto h-auto rounded-lg px-3 py-1.5"
-          disabled={batch.busy || pending.length === 0 || selectedCandidate === null}
-          onClick={() => {
-            void generateBatch();
-          }}
-          size="xs"
-          variant="primary-solid"
-        >
-          {batch.busy ? "批量生成中…" : `批量生图 (${pending.length})`}
-        </Button>
-        <Button
-          className="text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
-          onClick={onNextStage}
-          size="xs"
-          variant="secondary"
-        >
-          下一阶段 →
-        </Button>
-      </div>
-
+      <ShotStudioToolbar
+        batchBusy={batch.busy}
+        batchReady={selectedCandidate !== null}
+        modelSelection={modelSelection}
+        onGenerateBatch={() => {
+          void generateBatch();
+        }}
+        onModelSelectionChange={onModelSelectionChange}
+        onNextStage={onNextStage}
+        onOpenModelAdapters={onOpenModelAdapters}
+        onSeedChange={setSeedInput}
+        onShotSizeChange={setShotSize}
+        pendingCount={pending.length}
+        seedInput={seedInput}
+        shotSize={shotSize}
+      />
       {shots.length === 0 ? (
         <EmptyState
           className="py-10 text-sm"
@@ -484,6 +456,9 @@ export function ShotStudio({
               onGenerate={(s) => {
                 void generateShot(s);
               }}
+              onOpenReview={(s) => {
+                setReviewShotId(s.id);
+              }}
               onPromptChange={(id, prompt) => {
                 editedRef.current.add(id);
                 patchShot(id, { prompt });
@@ -509,6 +484,22 @@ export function ShotStudio({
           已生成 {doneCount}/{shots.length} 镜 —
           图片会自动作为下一阶段「视频生成」的首帧;缺失镜头仍可回上一阶段补齐。
         </p>
+      )}
+
+      {reviewShot !== null && (
+        <ShotReviewDialog
+          onOpenChange={(open) => {
+            if (!open) {
+              setReviewShotId(null);
+            }
+          }}
+          open
+          projectId={projectId}
+          shot={{
+            id: reviewShot.id,
+            name: reviewShot.sceneHeading || `镜头 ${reviewShot.index + 1}`,
+          }}
+        />
       )}
     </div>
   );
