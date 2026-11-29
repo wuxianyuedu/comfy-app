@@ -437,6 +437,7 @@ export function ShotStudio({
               allShots={shots}
               busyCount={busyCount}
               channelLabel={channelLabel}
+              characters={characters}
               error={errors[selectedShot.id]}
               gachaBusy={gachaAction.isBusy(selectedShot.id)}
               isLocal={isLocal}
@@ -473,6 +474,7 @@ export function ShotStudio({
                 patchShot(id, { segments });
               }}
               progress={progress[selectedShot.id] ?? 0}
+              scenes={scenes}
               shot={selectedShot}
             />
           )}
