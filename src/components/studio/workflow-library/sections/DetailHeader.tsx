@@ -8,6 +8,7 @@ import {
   CloudUpload,
   Download,
   Edit3,
+  GitCompare,
   Plus,
   RefreshCw,
   Trash2,
@@ -50,6 +51,8 @@ type DetailHeaderProps = {
   onEdit: () => void;
   onPublish: () => void;
   onResync: () => void;
+  /** 推送前先看差异（ISSUE #5339）：切到「对比」页签。 */
+  onShowDiff: () => void;
   onUpdateJson: () => void;
   onUse: () => void;
   /** 仅在线工作流显示「更新」入口（本地工作流走「同步」）。 */
@@ -79,6 +82,7 @@ export function DetailHeader({
   onDelete,
   onConvert,
   onPublish,
+  onShowDiff,
   onUpdateJson,
   onUse,
 }: DetailHeaderProps) {
@@ -262,6 +266,14 @@ export function DetailHeader({
           )}
           {/* 推送到同名在线稳定版（#5338）：复制语义 —— 本地行原地不动，在线侧
               find-or-create 并按 #4377 同步内容；没有同名在线行就建一条。 */}
+          {canPublish && (
+            <ActionButton
+              icon={<GitCompare className="size-3.5" />}
+              label="看差异"
+              onClick={onShowDiff}
+              title="推送前先看这次会改什么（节点增 / 删 / 改、widget 值与连线）"
+            />
+          )}
           {canPublish && (
             <ActionButton
               disabled={busyPublish}

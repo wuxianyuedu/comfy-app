@@ -121,12 +121,21 @@ describe("参考图装载页签按工作流启用显隐（ISSUE #4954）", () =>
 
   it("未启用的工作流不出现「参考图装载」页签，其余页签原样", () => {
     const keys = visibleDetailTabs(withoutReference).map((tab) => tab.key);
-    expect(keys).toEqual(["canvas", "io", "appMode", "use", "notes", "source"]);
+    expect(keys).toEqual(["canvas", "io", "appMode", "use", "notes", "diff", "source"]);
     expect(keys).not.toContain("reference");
   });
 
   it("启用后「参考图装载」按原顺序出现在编辑对外参数之后", () => {
     const keys = visibleDetailTabs(withReference).map((tab) => tab.key);
-    expect(keys).toEqual(["canvas", "reference", "io", "appMode", "use", "notes", "source"]);
+    expect(keys).toEqual([
+      "canvas",
+      "reference",
+      "io",
+      "appMode",
+      "use",
+      "notes",
+      "diff",
+      "source",
+    ]);
   });
 });

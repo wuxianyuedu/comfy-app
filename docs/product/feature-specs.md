@@ -757,6 +757,21 @@
   findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
   （`publishToOnline` / 本地导入幂等分支）、详情头部按钮（`DetailHeader`）。
 
+#### FR-WF-19 两份工作流 JSON 的结构化差异对比（ISSUE #5339）
+
+- 状态：已上线（ISSUE #5339）。
+- 需求：推送更新前先看「这次会改什么」。rawJson 逐字落库、不做执行期互转；对比读两份原件。
+- 行为与验收：① 工作流详情新增「对比」页签，默认 A=当前行、B=同名在线稳定版（可手动指定目标 id）；
+  ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
+  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
+  ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
+  ⑤ 详情头部「推送到在线」旁提供「看差异」入口，与页签共用同一份 diff 口径。
+- 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
+  `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
+  复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
+  **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

@@ -36,6 +36,9 @@ export const DETAIL_TABS = [
   /* 说明：工作流内 note 节点（含英文）的正文清单 + 逐条翻译成中文（ISSUE #4963）。
    * 轻页签：不拉画布引擎、不解析 rawJson —— note 已随 detailFull 富化好。 */
   { key: "notes", label: "说明" },
+  /* 对比（ISSUE #5339）：两份工作流 RAW 的结构化差异；与源文件同族轻面板，
+   * 与「推送到在线」共用同一份 diff 口径，推送前可先看这次会改什么。 */
+  { key: "diff", label: "对比" },
   { key: "source", label: "源文件" },
 ] as const;
 
