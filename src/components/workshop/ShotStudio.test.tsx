@@ -343,3 +343,20 @@ describe("ShotStudio 空态", () => {
     expect(screen.getByText(/暂无镜头数据/)).toBeTruthy();
   });
 });
+
+describe("镜头列表 + 属性检查器（ISSUE #5324）", () => {
+  it("胶片条点选镜头后，检查器切到那镜的提示词（单一当前镜头）", async () => {
+    const user = userEvent.setup();
+    renderStudio({
+      shots: [
+        makeShot({ id: "shot-1", index: 1, prompt: "第一镜提示词" }),
+        makeShot({ id: "shot-2", index: 2, prompt: "第二镜提示词" }),
+      ],
+    });
+    expect(screen.getByDisplayValue("第一镜提示词")).toBeTruthy();
+    expect(screen.queryByDisplayValue("第二镜提示词")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /跳到镜头 02/ }));
+    expect(screen.getByDisplayValue("第二镜提示词")).toBeTruthy();
+    expect(screen.queryByDisplayValue("第一镜提示词")).toBeNull();
+  });
+});
