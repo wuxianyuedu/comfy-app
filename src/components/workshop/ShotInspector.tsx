@@ -28,6 +28,7 @@ import { ShotAnchorsSection } from "./ShotAnchorsSection";
 import { ShotCoverageSection } from "./ShotCoverageSection";
 import { ShotSegmentsSection } from "./ShotSegmentsSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
+import { ShotJudgementSection } from "./ShotJudgementSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
@@ -42,6 +43,8 @@ export type ShotInspectorProps = {
   busyCount: number;
   /** 角标文案：本地 / API / 未选模型。 */
   channelLabel: string;
+  /** 项目角色卡（判据提示的角色可达核对）。 */
+  characters: unknown;
   /** 本条目的失败原因；undefined = 无错误。 */
   error: string | undefined;
   /** 本条抽卡进行中。 */
@@ -69,6 +72,8 @@ export type ShotInspectorProps = {
   onSegmentsChange: (id: string, segments: Array<ShotSegment>) => void;
   /** 本条目的实时进度（0~100）。 */
   progress: number;
+  /** 项目场景（判据提示的连续性核对）。 */
+  scenes: unknown;
   shot: Shot;
 };
 
@@ -77,6 +82,7 @@ export function ShotInspector({
   allShots,
   busyCount,
   channelLabel,
+  characters,
   error,
   onAnchorsChange,
   gachaBusy,
@@ -92,6 +98,7 @@ export function ShotInspector({
   onRolesChange,
   onSegmentsChange,
   progress,
+  scenes,
   shot,
 }: ShotInspectorProps) {
   const [gachaCount, setGachaCount] = React.useState(2);
@@ -275,6 +282,20 @@ export function ShotInspector({
             onSegmentsChange(shot.id, segments);
           }}
           segments={normalizeSegments(shot.segments)}
+        />
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="判据提示"
+      >
+        <ShotJudgementSection
+          allShots={allShots}
+          characters={characters}
+          scenes={scenes}
+          shot={shot}
         />
       </Disclosure>
 
