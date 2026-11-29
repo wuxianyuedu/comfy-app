@@ -58,6 +58,7 @@ export type WorkflowLibraryDetailProps = {
    *  规范 16 §16.2.4.40）—— 详情面板不再自己拿 id 去比。 */
   isBundleBusy: (id: string) => boolean;
   isConvertBusy: (id: string) => boolean;
+  isExportBusy: (id: string) => boolean;
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
   /** 本地工作流一键转在线（ISSUE #4372）。 */
@@ -66,6 +67,8 @@ export type WorkflowLibraryDetailProps = {
   onDownload: (id: string, name: string) => void;
   /** 本地行推送到同名在线稳定版（#5338）：复制语义，本地行原地不动。 */
   onEdit: (id: string) => void;
+  /** 在线行一键转本地编辑副本（#5341）：复制语义，落盘跟踪。 */
+  onExportForLocalEdit: (id: string, name: string) => void;
   /** 持久化模型标签绑定。返回 `null` = 成功；否则为失败文案（唯一性冲突原因，
    *  ISSUE #4102），绑定弹窗就地展示。 */
   onPatchModelTags?: (id: string, names: Array<string>) => Promise<string | null>;

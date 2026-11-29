@@ -51,6 +51,7 @@ export type WorkflowLibraryController = {
   handleEdit: (id: string) => void;
   /** 关闭画布编辑器：清 editingId 并失效该工作流的详情缓存（ISSUE #288）。 */
   handleEditorClose: () => void;
+  handleExportForLocalEdit: (id: string, name: string) => Promise<void>;
   handleLoadPending: (pending: PendingRow) => Promise<void>;
   handlePublishToOnline: (id: string, name: string) => Promise<void>;
   handleResync: (id: string, name: string) => Promise<void>;
@@ -58,6 +59,7 @@ export type WorkflowLibraryController = {
   importState: ReturnType<typeof useWorkflowImport>;
   isBundleBusy: (id: string) => boolean;
   isConvertBusy: (id: string) => boolean;
+  isExportBusy: (id: string) => boolean;
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
   /* 动作 */
@@ -147,6 +149,7 @@ export function useWorkflowLibrary(
   const resyncMut = useMutation(trpc.workflow.resync.mutationOptions());
   const convertMut = useMutation(trpc.workflow.convertToOnline.mutationOptions());
   const publishMut = useMutation(trpc.workflow.publishToOnline.mutationOptions());
+  const exportMut = useMutation(trpc.workflow.exportForLocalEdit.mutationOptions());
 
   const [workflows, setWorkflows] = useState<Array<WorkflowRow>>([]);
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
@@ -315,6 +318,7 @@ export function useWorkflowLibrary(
   const resyncAction = useItemAction();
   const convertAction = useItemAction();
   const publishAction = useItemAction();
+  const exportLocalAction = useItemAction();
   /* 只写不读：载入中的标志目前只由 `useWorkflowActions` 的 finally 清理，
    * 视图尚未渲染它（保持本次「只搬不改」）。保留是为了不丢掉这条状态通道。 */
   const [pendingLoading, setPendingLoading] = useState<Record<string, boolean>>({});
@@ -327,6 +331,7 @@ export function useWorkflowLibrary(
     runResync: resyncAction.run,
     runConvert: convertAction.run,
     runPublish: publishAction.run,
+    runExportLocal: exportLocalAction.run,
     setPendingLoading,
     setWorkflows,
     load,
@@ -336,6 +341,7 @@ export function useWorkflowLibrary(
     createMut,
     convertMut,
     publishMut,
+    exportMut,
   });
 
   const importState = useWorkflowImport({ createMut, load });
@@ -445,6 +451,7 @@ export function useWorkflowLibrary(
     isBundleBusy: bundleAction.isBusy,
     isResyncBusy: resyncAction.isBusy,
     isConvertBusy: convertAction.isBusy,
+    isExportBusy: exportLocalAction.isBusy,
     isPublishBusy: publishAction.isBusy,
     pendingLoading,
     actionError,
@@ -465,6 +472,7 @@ export function useWorkflowLibrary(
     handleResync: actions.resyncWorkflow,
     handleConvertToOnline: actions.handleConvertToOnline,
     handlePublishToOnline: actions.handlePublishToOnline,
+    handleExportForLocalEdit: actions.handleExportForLocalEdit,
     handleLoadPending: actions.handleLoadPending,
     handleEdit,
     handleEditorClose,
