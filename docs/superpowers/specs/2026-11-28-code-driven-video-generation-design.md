@@ -164,7 +164,8 @@
 | **P2（已落地，待提交）** | 动作库（6 个内置打斗招式）、关键帧展开成全局帧、跨镜连续性 QA、关键帧进 Shot.params 与提示词 | 打斗分镜动作编排可验收 |
 | **P2′（已落地，待提交）** | 季合同 schema（共享 layout + 多集合同）、跨集帧时钟 / 引用 QA、集首镜接上一集末镜、逐集落库并交回 seasonId 复用 `seriesGeneration.batchGenerateSeason`；Shot 补 prompt 供批量消费 | 多集连续（入队复用现成幂等入口） |
 | **P3-A（已落地，待提交）** | 几何 QA 四类检测（穿模 / 脚滑 / 抖动 / 突现，数据层纯函数）、`RenderPlan` 声明式渲染计划编译、`render-backend.ts` 后端接口；仅在 `renderBackend==="code"` 时接入几何 QA | 四类问题渲染前带路径拒绝，计划可离线验证 |
-| P3-B（未做） | Three.js headless worker（白名单沙箱 / 无 shell argv / 整树回收 / 看门狗 / 输出上限）+ PNG 序列 + ffmpeg 合成；需引入依赖与浏览器环境 | 打斗场景纯代码真渲染 |
+| **P3-B①（已落地，待提交）** | ffmpeg 声明式渲染：`RenderPlan` → drawbox/drawtext 滤镜图 → mp4（走 `filmsRoot()` / `artifactUrl()`）；真 ffmpeg 冒烟已出 320×180 / 0.52s mp4 | code 后端真出片，不引入 three / 浏览器、不执行用户代码 |
+| P3-B②（未做） | Three.js headless worker（白名单沙箱 / 无 shell argv / 整树回收 / 看门狗 / 输出上限）+ PNG 序列；作为与 ffmpeg 可切换的 3D 后端 | 打斗场景 Three.js 真 3D 渲染 |
 
 > P0 刻意不落库、不接渲染：这样门禁可全绿、行为可验证，避免「依赖本机 ComfyUI 恰好在跑」的不确定性。
 >

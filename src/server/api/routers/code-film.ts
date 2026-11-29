@@ -7,6 +7,7 @@
  *
  * P2′ 追加季合同口：seasonPreview（拆集预览）、renderSeason（逐集落库），
  * 入队复用现成 `seriesGeneration.batchGenerateSeason`，不在此重建批量栈。
+ * P3-B 追加 renderVideo：合同 → RenderPlan → ffmpeg mp4（不执行用户代码）。
  *
  * 错误出口按规范 10.9：tRPC 一律 TRPCError 带正确 code，客户端拿得到分支。
  */
@@ -28,6 +29,8 @@ import {
   type SeasonContract,
 } from "~/lib/codefilm/season-contract";
 import { renderSeason } from "~/server/codefilm/season-orchestrator";
+import { compileRenderPlan } from "~/lib/codefilm/render-plan";
+import { renderVideo } from "~/server/codefilm/render-video";
 
 /** 入参就是合同 JSON；用 z.unknown 接住后由 contract-schema 做唯一校验，
  *  这样 ZodError 的字段路径就是合同字段路径，不套一层 input 外壳。 */
@@ -179,4 +182,22 @@ export const codeFilmRouter = createTRPCRouter({
     .mutation(({ ctx, input }) =>
       renderSeason({ ctx, season: parseSeason(input.season), seasonId: input.seasonId }),
     ),
+
+  /** P3-B：代码渲染路径。合同过 QA → 编译 RenderPlan → ffmpeg 出 mp4。
+   *  只接受合同（不接受任意 RenderPlan），避免外部构造任意滤镜参数。 */
+  renderVideo: authedProcedure
+    .input(z.object({ contract: z.unknown(), renderId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const contract = parseContract(input.contract);
+      const report = checkContract(contract);
+      if (!report.ok) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `合同未通过静态 QA：${report.issues
+            .map((issue) => `${issue.path}: ${issue.message}`)
+            .join("; ")}`,
+        });
+      }
+      return renderVideo(compileRenderPlan(contract), input.renderId);
+    }),
 });
