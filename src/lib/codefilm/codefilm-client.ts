@@ -54,9 +54,11 @@ export async function renderSeason(input: {
 
 /** 代码渲染：合同 → RenderPlan → ffmpeg mp4，返回可访问 URL。 */
 export async function renderCodeVideo(input: {
+  backend?: "ffmpeg" | "three";
   contract: unknown;
+  frameStep?: number;
   renderId: string;
-}): Promise<{ clipUrl: string; outputPath: string }> {
+}): Promise<{ clipUrl: string; outputPath: string; renderedFrames?: number }> {
   return vanillaApi.codeFilm.renderVideo.mutate(input);
 }
 

@@ -165,7 +165,7 @@
 | **P2′（已落地，待提交）** | 季合同 schema（共享 layout + 多集合同）、跨集帧时钟 / 引用 QA、集首镜接上一集末镜、逐集落库并交回 seasonId 复用 `seriesGeneration.batchGenerateSeason`；Shot 补 prompt 供批量消费 | 多集连续（入队复用现成幂等入口） |
 | **P3-A（已落地，待提交）** | 几何 QA 四类检测（穿模 / 脚滑 / 抖动 / 突现，数据层纯函数）、`RenderPlan` 声明式渲染计划编译、`render-backend.ts` 后端接口；仅在 `renderBackend==="code"` 时接入几何 QA | 四类问题渲染前带路径拒绝，计划可离线验证 |
 | **P3-B①（已落地，待提交）** | ffmpeg 声明式渲染：`RenderPlan` → drawbox/drawtext 滤镜图 → mp4（走 `filmsRoot()` / `artifactUrl()`）；真 ffmpeg 冒烟已出 320×180 / 0.52s mp4 | code 后端真出片，不引入 three / 浏览器、不执行用户代码 |
-| P3-B②（未做） | Three.js headless worker（白名单沙箱 / 无 shell argv / 整树回收 / 看门狗 / 输出上限）+ PNG 序列；作为与 ffmpeg 可切换的 3D 后端 | 打斗场景 Three.js 真 3D 渲染 |
+| **P3-B②（已落地，待提交）** | Three.js headless 渲染：`three-page-script.ts`（浏览器端固定脚本只读 RenderPlan JSON）+ esbuild 内联 bundle + playwright-core headless shell 逐帧 readPixels 导出 PNG + ffmpeg 合成；CSP 禁外链 / 无 shell argv / 超时收尾 / 帧上限；与 ffmpeg 后端可切换（`backend: "ffmpeg" | "three"`） | 真 Three.js 出片：9 帧 → 1280×720 / 3.0s mp4（ffprobe 核验） |
 
 > P0 刻意不落库、不接渲染：这样门禁可全绿、行为可验证，避免「依赖本机 ComfyUI 恰好在跑」的不确定性。
 >
