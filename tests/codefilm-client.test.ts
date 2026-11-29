@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   compileMutate: vi.fn(),
   generateMutate: vi.fn(),
   renderMutate: vi.fn(),
+  renderCodeVideoMutate: vi.fn(),
   renderSeasonMutate: vi.fn(),
   seasonPreviewQuery: vi.fn(),
   statusQuery: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 const {
   compileMutate,
   generateMutate,
+  renderCodeVideoMutate,
   renderMutate,
   renderSeasonMutate,
   seasonPreviewQuery,
@@ -28,6 +30,7 @@ vi.mock("~/trpc/vanilla", () => ({
       compile: { mutate: mocks.compileMutate },
       generate: { mutate: mocks.generateMutate },
       render: { mutate: mocks.renderMutate },
+      renderVideo: { mutate: mocks.renderCodeVideoMutate },
       renderSeason: { mutate: mocks.renderSeasonMutate },
       seasonPreview: { query: mocks.seasonPreviewQuery },
       status: { query: mocks.statusQuery },
@@ -44,6 +47,7 @@ import {
   previewSeason,
   previewShots,
   renderCodeFilm,
+  renderCodeVideo,
   renderSeason,
   validateContract,
 } from "~/lib/codefilm/codefilm-client";
@@ -110,5 +114,13 @@ describe("codefilm-client", () => {
     renderSeasonMutate.mockResolvedValueOnce(result);
     await expect(renderSeason(input)).resolves.toEqual(result);
     expect(renderSeasonMutate).toHaveBeenCalledWith(input);
+  });
+
+  it("renderCodeVideo 转发合同与渲染 id", async () => {
+    const input = { contract: {}, renderId: "shot-1" };
+    const result = { clipUrl: "/api/generated/films/x.mp4", outputPath: "/tmp/x.mp4" };
+    renderCodeVideoMutate.mockResolvedValueOnce(result);
+    await expect(renderCodeVideo(input)).resolves.toEqual(result);
+    expect(renderCodeVideoMutate).toHaveBeenCalledWith(input);
   });
 });

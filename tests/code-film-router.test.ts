@@ -40,6 +40,12 @@ vi.mock("~/server/codefilm/season-orchestrator", () => ({
     Promise.resolve({ episodesWritten: [1], seasonId: "season-1", shotsWritten: 1 }),
   ),
 }));
+/* P3-B 的 ffmpeg 真渲染是 IO：测试里换成假件，只验 router 接线。 */
+vi.mock("~/server/codefilm/render-video", () => ({
+  renderVideo: vi.fn(() =>
+    Promise.resolve({ clipUrl: "/api/generated/films/test.mp4", outputPath: "/tmp/test.mp4" }),
+  ),
+}));
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { codeFilmRouter } from "~/server/api/routers/code-film";
@@ -163,5 +169,13 @@ describe("codeFilm router / 执行者", () => {
       seasonId: "season-1",
     });
     expect(result.shotsWritten).toBe(1);
+  });
+
+  it("renderVideo：合同过 QA 后真调用代码渲染入口", async () => {
+    const result = await caller.renderVideo({
+      contract: CONTRACT,
+      renderId: "shot-1",
+    });
+    expect(result.clipUrl).toContain("test.mp4");
   });
 });
