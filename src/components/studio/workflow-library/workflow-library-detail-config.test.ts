@@ -15,7 +15,7 @@ import {
 import { resolveActiveMode, resolveCanvasMounted } from "./hooks/use-workflow-library-detail";
 
 describe("详情页签集合（#4963 说明页签）", () => {
-  it("说明页签存在，紧跟实际使用、在源文件之前；默认页签 = 编辑对外参数（#5345：工坊封装已删）", () => {
+  it("说明页签存在，紧跟画布、在源文件之前；默认页签 = 编辑对外参数（#5345：工坊封装已删）", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
     expect(keys).toContain("notes");
     expect(keys.indexOf("notes")).toBe(keys.indexOf("use") + 1);
@@ -25,11 +25,26 @@ describe("详情页签集合（#4963 说明页签）", () => {
     expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
   });
 
-  it("App Mode 选引脚页签跟在 IO 预览之后、实际使用之前（#5053）", () => {
+  it("App Mode 选引脚页签跟在 IO 预览之后、画布之前（#5053）", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
     expect(keys.indexOf("appMode")).toBe(keys.indexOf("io") + 1);
     expect(keys.indexOf("appMode")).toBe(keys.indexOf("use") - 1);
     expect(DETAIL_TABS.find((tab) => tab.key === "appMode")?.label).toBe("App Mode 选引脚");
+  });
+
+  it("App Mode 选引脚仅本地工作流可见（#5351）：在线 / 待载入行不出现", () => {
+    const entries = [{ id: "prompt" }];
+    expect(visibleDetailTabs(entries, { source: "local" }).map((tab) => tab.key)).toContain(
+      "appMode",
+    );
+    expect(visibleDetailTabs(entries, { source: "online" }).map((tab) => tab.key)).not.toContain(
+      "appMode",
+    );
+    expect(
+      visibleDetailTabs(entries, { source: "local-pending" }).map((tab) => tab.key),
+    ).not.toContain("appMode");
+    /* 未带 workflow（只读消费方 / 测试）只判参考图门控，appMode 原样在场。 */
+    expect(visibleDetailTabs(entries).map((tab) => tab.key)).toContain("appMode");
   });
 
   it("说明页签恒可见（不像参考图装载那样按槽位显隐）", () => {

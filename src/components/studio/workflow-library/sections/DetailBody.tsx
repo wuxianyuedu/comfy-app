@@ -13,6 +13,8 @@ import { ErrorBoundary } from "~/components/ui/error-boundary";
 import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
 import { PageLoading } from "~/components/ui/page-loading";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
+import { SelectMenu } from "~/components/ui/select-menu";
+import { modeLabel } from "../workflow-library-config";
 import { ReferenceLoaderTab } from "./ReferenceLoaderTab";
 
 /* ── 两个页签的重型内容各自懒加载（规范 §12.19 / 02 §2.9）──
@@ -87,6 +89,11 @@ export function DetailBody({
     return <TabContentLoading label={DETAIL_LOADING_LABEL} />;
   }
 
+  /* 生效模式（#5351：模式行收拢到画布面板左上角，宿主卡片与 use 面板不再各挂
+   * 一份）：初值取详情层的当前模式，未切过回落 meta 的默认模式，再回落类型。
+   * 与画布预览内部 `resolveWorkflowMode` 的回退链同一形状。 */
+  const effectiveMode = activeMode ?? meta?.defaultMode;
+
   return (
     <>
       {(tab === "canvas" || tab === "use") && (
@@ -98,6 +105,29 @@ export function DetailBody({
          * 编辑器入口只保留详情头部那颗（同一 `onEdit`，#5345）——
          * 此前预览行里那颗是与它逐字重复的第二入口。 */
         <div className="border-border bg-panel-deep flex h-full min-h-105 flex-col rounded-2xl border p-1">
+          {/* 模式行（#5351：从宿主卡片与 use 面板收拢到面板左上角）。落点写入
+              `paramMap.source.mode:<模式>`、生成载荷按生效模式组装——归属哪个
+              模式必须可读可切。多模式渲染下拉（选模式 = 同时改当前模式与默认
+              模式，落库，与原卡片下拉同一语义）；单模式给只读 chip。这一行在
+              canvas / use 两分支**原样渲染**——共享实例契约要求两棵树一致。 */}
+          <div className="flex items-center gap-2 px-3 py-2">
+            <span className="text-ink-faint text-xs font-medium">模式</span>
+            {meta && meta.modes.length > 1 ? (
+              <SelectMenu
+                autoFitFromOptions={false}
+                className="border-border-strong! text-2xs h-auto bg-transparent! px-2 py-0.5"
+                labels={Object.fromEntries(meta.modes.map((code) => [code, modeLabel(code)]))}
+                onChange={meta.onModeChange}
+                options={meta.modes}
+                popoverMinWidth={150}
+                value={effectiveMode ?? workflow.taskType}
+              />
+            ) : (
+              <span className="border-border-strong text-ink-bright text-2xs rounded-md border px-2 py-0.5 font-medium">
+                {modeLabel(effectiveMode ?? workflow.taskType)}
+              </span>
+            )}
+          </div>
           {/* 画布预览：宿主运行卡片居中，两侧各并排一列卡片 —— 左侧是「对外
               输入参数」（要什么、落到哪一行），右侧是「对外输出参数」（给什么）。
               三列一起参与居中，不用固定留白挂靠；窄面板放不下时由 outer 的
@@ -122,15 +152,12 @@ export function DetailBody({
                     defaultMode={activeMode ?? meta?.defaultMode}
                     key={workflow.id}
                     modes={meta?.modes}
-                    onModeChange={(code) => {
-                      meta?.onModeChange(code);
-                    }}
                     onPatchParamMap={onPatchParamMap}
                     onSeedModeChange={onSeedModeChange}
                     paramMap={paramMap}
                     taskType={workflow.taskType}
                     usable={usable}
-                    /* 页签即视图模式：「实际使用」页签可生成、可看结果，
+                    /* 页签即视图模式：「画布」页签可生成、可看结果，
                      * 「编辑对外参数」页签是参数落点编辑画布。 */
                     viewMode={tab === "use" ? "use" : "edit"}
                     workflowId={workflow.id}
