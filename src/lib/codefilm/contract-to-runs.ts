@@ -23,6 +23,9 @@ export type ContractRunOptions = {
   includeBeatsInPrompt?: boolean;
 };
 
+/** 逐镜入队的统一负向提示词（与落库 Shot.negativePrompt 同源）。 */
+export const CODEFILM_NEGATIVE_PROMPT = "low quality, blurry, deformed, watermark, text, distorted";
+
 /** 合同 → 逐镜运行入参。镜头顺序即提交顺序（多镜连续的时序基线）。 */
 export function contractToRuns(
   contract: CodeFilmContract,
@@ -30,15 +33,14 @@ export function contractToRuns(
 ): Array<ContractRunInput> {
   const fps = options.fps ?? contract.meta.fps;
   const includeBeats = options.includeBeatsInPrompt !== false;
-  const frames = expandKeyframes(contract);
   return [...contract.shots]
     .sort((a, b) => a.index - b.index)
     .map((shot) => ({
       shotId: shot.id,
       index: shot.index,
       values: {
-        prompt: buildPrompt(shot, includeBeats, frames),
-        negativePrompt: "low quality, blurry, deformed, watermark, text, distorted",
+        prompt: buildShotPrompt(contract, shot, includeBeats),
+        negativePrompt: CODEFILM_NEGATIVE_PROMPT,
         duration: shot.duration,
         frames: Math.max(1, Math.round(shot.duration * fps)),
       },
@@ -48,12 +50,16 @@ export function contractToRuns(
 /** 提示词 = 画面描述 + 景别 + 动作节拍摘要。
  *
  *  P2：优先用展开后的姿态描述（含动作库的招式细节），同一镜内按帧序去重；
- *  没有展开帧时退化为 beat.action（兼容 P0 合同）。actorId 这类内部 id 不喂给模型。 */
-function buildPrompt(
+ *  没有展开帧时退化为 beat.action（兼容 P0 合同）。actorId 这类内部 id 不喂给模型。
+ *
+ *  P2′ 起导出给 `contract-to-shots` 复用：落库 Shot.prompt 与逐镜入队提示词必须同一份，
+ *  否则 `batchGenerateSeason` 读到的提示词会和单镜生成不一致。 */
+export function buildShotPrompt(
+  contract: CodeFilmContract,
   shot: ShotSpec,
-  includeBeats: boolean,
-  frames: ReturnType<typeof expandKeyframes>,
+  includeBeats = true,
 ): string {
+  const frames = expandKeyframes(contract);
   const parts = [shot.description.trim(), `${shot.shotType} shot`];
   if (includeBeats && shot.actionBeats.length > 0) {
     const poses = frames.filter((frame) => frame.shotId === shot.id).map((frame) => frame.pose);

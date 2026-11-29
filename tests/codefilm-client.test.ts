@@ -5,12 +5,22 @@ const mocks = vi.hoisted(() => ({
   compileMutate: vi.fn(),
   generateMutate: vi.fn(),
   renderMutate: vi.fn(),
+  renderSeasonMutate: vi.fn(),
+  seasonPreviewQuery: vi.fn(),
   statusQuery: vi.fn(),
   validateQuery: vi.fn(),
   toShotsQuery: vi.fn(),
 }));
-const { compileMutate, generateMutate, renderMutate, statusQuery, validateQuery, toShotsQuery } =
-  mocks;
+const {
+  compileMutate,
+  generateMutate,
+  renderMutate,
+  renderSeasonMutate,
+  seasonPreviewQuery,
+  statusQuery,
+  validateQuery,
+  toShotsQuery,
+} = mocks;
 
 vi.mock("~/trpc/vanilla", () => ({
   vanillaApi: {
@@ -18,6 +28,8 @@ vi.mock("~/trpc/vanilla", () => ({
       compile: { mutate: mocks.compileMutate },
       generate: { mutate: mocks.generateMutate },
       render: { mutate: mocks.renderMutate },
+      renderSeason: { mutate: mocks.renderSeasonMutate },
+      seasonPreview: { query: mocks.seasonPreviewQuery },
       status: { query: mocks.statusQuery },
       validate: { query: mocks.validateQuery },
       toShots: { query: mocks.toShotsQuery },
@@ -29,8 +41,10 @@ import {
   codeFilmStatus,
   compileContractPreview,
   generateContract,
+  previewSeason,
   previewShots,
   renderCodeFilm,
+  renderSeason,
   validateContract,
 } from "~/lib/codefilm/codefilm-client";
 
@@ -81,5 +95,20 @@ describe("codefilm-client", () => {
     statusQuery.mockResolvedValueOnce(rows);
     await expect(codeFilmStatus(["t1"])).resolves.toEqual(rows);
     expect(statusQuery).toHaveBeenCalledWith({ taskIds: ["t1"] });
+  });
+
+  it("previewSeason 转发季合同", async () => {
+    const result = { episodes: [], issues: [] };
+    seasonPreviewQuery.mockResolvedValueOnce(result);
+    await expect(previewSeason({ meta: { title: "x" } })).resolves.toEqual(result);
+    expect(seasonPreviewQuery).toHaveBeenCalledWith({ meta: { title: "x" } });
+  });
+
+  it("renderSeason 转发季合同与季 id", async () => {
+    const input = { season: {}, seasonId: "season-1" };
+    const result = { episodesWritten: [1], seasonId: "season-1", shotsWritten: 1 };
+    renderSeasonMutate.mockResolvedValueOnce(result);
+    await expect(renderSeason(input)).resolves.toEqual(result);
+    expect(renderSeasonMutate).toHaveBeenCalledWith(input);
   });
 });
