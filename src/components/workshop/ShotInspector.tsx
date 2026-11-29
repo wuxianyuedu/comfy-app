@@ -23,6 +23,7 @@ import {
   type ShotAnchors,
   type ShotSegment,
 } from "~/lib/workshop/segments";
+import { ShotAiReviewSection } from "./ShotAiReviewSection";
 import { ShotAnchorsSection } from "./ShotAnchorsSection";
 import { ShotCoverageSection } from "./ShotCoverageSection";
 import { ShotSegmentsSection } from "./ShotSegmentsSection";
@@ -56,6 +57,8 @@ export type ShotInspectorProps = {
   onCoverageChange: (id: string, patch: Partial<Shot>) => void;
   onGacha: (shot: Shot, count: number) => void;
   onGenerate: (shot: Shot) => void;
+  /** 打开既有 AI 评审 / 人工裁决弹窗。 */
+  onOpenReview: (shot: Shot) => void;
   /** 提示词被手改：父层记入 editedRef 并写回镜头。 */
   onPromptChange: (id: string, prompt: string) => void;
   /** 镜头级参考图变更（增 / 删都整表写回）。 */
@@ -83,6 +86,7 @@ export function ShotInspector({
   onCoverageChange,
   onGacha,
   onGenerate,
+  onOpenReview,
   onPromptChange,
   onReferenceImagesChange,
   onRolesChange,
@@ -271,6 +275,20 @@ export function ShotInspector({
             onSegmentsChange(shot.id, segments);
           }}
           segments={normalizeSegments(shot.segments)}
+        />
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="AI 评审与裁决"
+      >
+        <ShotAiReviewSection
+          onOpenReview={() => {
+            onOpenReview(shot);
+          }}
+          shot={shot}
         />
       </Disclosure>
 
