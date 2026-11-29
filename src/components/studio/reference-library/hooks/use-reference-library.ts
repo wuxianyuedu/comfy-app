@@ -8,7 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
-import { artifactUrl } from "~/lib/media/output-paths";
+import { artifactUrl } from "~/lib/media/output-layout";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import {
   isReferenceRecipe,
