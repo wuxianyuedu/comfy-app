@@ -33,6 +33,7 @@ export type WorkflowLibraryDetailActions = {
   convert: () => void;
   download: () => void;
   edit: () => void;
+  publish: () => void;
   remove: () => void;
   resync: () => void;
   use: () => void;
@@ -70,9 +71,11 @@ export type WorkflowLibraryDetailController = {
   /** 「转为在线」进行中（按当前选中行判）。 */
   busyConvert: boolean;
   busyDownload: boolean;
+  busyPublish: boolean;
   busyResync: boolean;
   /** 仅本地工作流可转在线（在线 / 未载入占位行不可）。 */
   canConvert: boolean;
+  canPublish: boolean;
   canResync: boolean;
   /** 画布预览那一份常驻实例是否该挂载（首次访问画布页签之后才为真）。
    *
@@ -171,6 +174,7 @@ export function useWorkflowLibraryDetail(
     onPatchParamMap,
     isBundleBusy,
     isConvertBusy,
+    isPublishBusy,
     isResyncBusy,
     onUse,
     onEdit,
@@ -178,6 +182,7 @@ export function useWorkflowLibraryDetail(
     onDownload,
     onResync,
     onConvertToOnline,
+    onPublishToOnline,
   } = props;
 
   /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
@@ -342,8 +347,13 @@ export function useWorkflowLibraryDetail(
           onConvertToOnline(workflow.id, workflow.name);
         }
       },
+      publish: () => {
+        if (workflow) {
+          onPublishToOnline(workflow.id, workflow.name);
+        }
+      },
     }),
-    [workflow, onUse, onEdit, onDelete, onDownload, onResync, onConvertToOnline],
+    [workflow, onUse, onEdit, onDelete, onDownload, onResync, onConvertToOnline, onPublishToOnline],
   );
 
   const metaEditor = useMemo<MetaEditorController>(
@@ -442,6 +452,8 @@ export function useWorkflowLibraryDetail(
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
     canConvert: workflow?.source === "local",
+    /* 推送到在线（#5338）：与「转为在线」同域（仅本地行），但语义是复制而非移动。 */
+    canPublish: workflow?.source === "local",
     missing: syncFlags.missing,
     isTechnical: !!workflow && isTechnicalName(workflow.name),
     /* 真实声明的模式，不做兜底 —— 消费方与口径见 controller 类型上的说明。 */
@@ -449,6 +461,7 @@ export function useWorkflowLibraryDetail(
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
     busyConvert: !!workflow && isConvertBusy(workflow.id),
+    busyPublish: !!workflow && isPublishBusy(workflow.id),
     actions,
   };
 }

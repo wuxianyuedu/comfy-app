@@ -735,6 +735,29 @@
   `src/components/studio/workflow-library/hooks/use-app-mode-actions.ts`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
+#### FR-WF-18 在线 / 本地同名双轨与「推送到在线」
+
+- 状态：已上线
+- 需求：在线行 = 数据库里的稳定版、本地行 = 跟踪磁盘文件的开发版，两者允许同名；
+  本地行验证可用后一键推送到同名在线稳定版（复制语义，本地行原地不动）。
+- 行为与验收：
+  - 唯一约束改形态：`wt_user_name_uniq` 为 **partial unique index**
+    （`(userId, name) WHERE sourcePath IS NULL`）——在线同名唯一，本地不受名字约束。
+    ⚠️ 拉取后首次启动的自动同步与 `pnpm db:push --force` 都会拦下 `DROP INDEX`
+    （护栏把它列入人工确认档）；收敛路径 = 手动
+    `DROP INDEX wt_user_name_uniq;`（不丢数据）→ 重跑 `pnpm db:push`（怪癖见
+    当场立案的单子）。
+  - 双击重复导入的防重改由**内容校验和**承接：本地文件导入时同校验和的行已存在
+    → 幂等返回既有行（#3934 的原目的不靠名字）。
+  - 「推送到在线」（详情头部，仅本地行）：同名在线行存在 → 走 #4377 同一套 remap
+    （在线行的落点 / IO 底稿尽量保留，消失端口摘线并上报），rawJson / positions
+    以本地行为准；不存在 → 新建在线行并逐字拷贝封装底稿（paramMap / workflowIO /
+    模式），模型标签不拷。
+- 落点：`src/server/db/schema.ts`（partial index）、
+  `src/lib/core/repository-workflow-template.ts`（findOnlineTwinForUser /
+  findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
+  （`publishToOnline` / 本地导入幂等分支）、详情头部按钮（`DetailHeader`）。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

@@ -74,11 +74,13 @@ export function WorkflowLibraryDetailView({
     usable,
     canResync,
     canConvert,
+    canPublish,
     missing,
     isTechnical,
     busyDownload,
     busyResync,
     busyConvert,
+    busyPublish,
     actions,
   } = controller;
   /* dev server 重建后懒分块可能已被换掉，这一块自己给出路（与画布预览同款）。 */
@@ -175,9 +177,11 @@ export function WorkflowLibraryDetailView({
       <DetailHeader
         busyConvert={busyConvert}
         busyDownload={busyDownload}
+        busyPublish={busyPublish}
         busyResync={busyResync}
         busyUpdateJson={updateJson.submitting}
         canConvert={canConvert}
+        canPublish={canPublish}
         canResync={canResync}
         isTechnical={isTechnical}
         meta={metaEditor}
@@ -186,6 +190,7 @@ export function WorkflowLibraryDetailView({
         onDelete={actions.remove}
         onDownload={actions.download}
         onEdit={actions.edit}
+        onPublish={actions.publish}
         onResync={actions.resync}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);
