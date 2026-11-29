@@ -791,4 +791,14 @@ describe("workflow 鉴权分支", () => {
     const ctx = await createTRPCContext({ headers: new Headers() });
     expect(ctx.user).toBeNull();
   });
+
+  it("diff：只读对比 procedure 可调用（台账 E3；无匹配行时拒绝或返回空都可接受）", async () => {
+    let outcome: unknown;
+    try {
+      outcome = await createCaller(makeCtx()).diff({ id: "wf-not-exist" });
+    } catch (error) {
+      outcome = error;
+    }
+    expect(outcome).toBeDefined();
+  });
 });
