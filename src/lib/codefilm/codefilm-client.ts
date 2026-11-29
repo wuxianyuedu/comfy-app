@@ -52,6 +52,14 @@ export async function renderSeason(input: {
   return vanillaApi.codeFilm.renderSeason.mutate(input);
 }
 
+/** 代码渲染：合同 → RenderPlan → ffmpeg mp4，返回可访问 URL。 */
+export async function renderCodeVideo(input: {
+  contract: unknown;
+  renderId: string;
+}): Promise<{ clipUrl: string; outputPath: string }> {
+  return vanillaApi.codeFilm.renderVideo.mutate(input);
+}
+
 /** 按任务 id 批量取逐镜状态。 */
 export async function codeFilmStatus(
   taskIds: Array<string>,
