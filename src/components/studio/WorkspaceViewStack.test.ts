@@ -99,3 +99,40 @@ describe("WorkspaceViewStack — 极光背景全栈单实例（ISSUE #5197）", 
     expect(mapBody).not.toContain("isHome");
   });
 });
+
+describe("WorkspaceViewStack — 页签子树 memo 隔离（ISSUE #5343）", () => {
+  const code = stripComments(fs.readFileSync(STACK_FILE, "utf8"));
+
+  it("页签容器经 memo 包一层，切页签时未变更的隐藏页整棵 bail out", () => {
+    /* 根因：旧版在 `tabs.map` 里现造每一页的元素树，父级每次切页都重渲所有页签，
+     * 藏在 `<Activity mode="hidden">` 里的重库（脸/服饰/装饰各约 492 DOM 节点）
+     * 每切一次都做一遍 deferred 渲染 + Chrome 对 aria-hidden 的无障碍树重算。
+     * CDP 实测：切到 ComfyUI 时三个隐藏库各渲染 1 次，script ~21ms。修法是
+     * 把每页收成 memo 的 `ViewPane`，props 逐项不变则 bail out —— 实测隐藏库
+     * 渲染 0 次、script ~6ms。 */
+    expect(code).toMatch(/const ViewPane = memo\(function ViewPane\(/);
+    const mapBody = code.slice(code.indexOf("tabs.map("));
+    expect(mapBody).toContain("<ViewPane");
+    /* map 里不再现造视图/降级/背景节点，全部收进 memo 容器。 */
+    expect(mapBody).not.toContain("renderView(");
+    expect(mapBody).not.toContain("HeavyViewGate");
+  });
+
+  it("memo 子树依赖一份 useMemo 稳定的接线对象，不是每次父渲染现造", () => {
+    expect(code).toMatch(/const deps = useMemo<ViewRenderDeps>/);
+    expect(code).toMatch(/<ViewPane\s/);
+    expect(code).toMatch(/isActive=\{tab\.key === activeKey\}/);
+  });
+
+  it("打开时刻逐页签传原始值，不是全栈唯一的查询函数", () => {
+    expect(code).not.toMatch(/ViewOpenedAtLookup/);
+    expect(code).not.toMatch(/openedAtOf/);
+    expect(code).toMatch(/const openedAt = opened\?\.view === tab\.view \? opened\.at : null;/);
+    expect(code).toMatch(/openedAt=\{openedAt\}/);
+  });
+
+  it("现实加载与懒加载两屏都在 memo 容器里各包一层逐页签 provider", () => {
+    const matches = code.match(/ViewOpenedAtContext\.Provider value=\{openedAt\}/g) ?? [];
+    expect(matches).toHaveLength(2);
+  });
+});

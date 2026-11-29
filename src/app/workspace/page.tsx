@@ -126,6 +126,16 @@ export default function WorkspacePage() {
     taskType: string;
   } | null>(null);
 
+  /* 传给 WorkspaceViewStack 的回调一律 useCallback 稳定（ISSUE #5343）：视图栈
+   * 里每一屏的 renderView 都吃这些 props，现造的箭头每次父渲染换引用，会把
+   * 所有已打开页签的 props 全刷一遍，与打开时刻 context 的变更叠加放大重渲。 */
+  const consumePendingWorkflow = useCallback(() => {
+    setPendingCanvasWorkflow(null);
+  }, []);
+  const exitProject = useCallback(() => {
+    navigateTo("home");
+  }, [navigateTo]);
+
   /* 历史页「重试」的带参载荷（#4841）：一次性 state，与 pendingCanvasWorkflow
    * 同款 —— 折好后切到「测试模型」页签，由该视图落定后消费并回调清空。 */
   const [pendingModelTestRetry, setPendingModelTestRetry] = useState<ModelTestRetryPayload | null>(
@@ -358,15 +368,11 @@ export default function WorkspacePage() {
             activeKey={activeViewKey}
             activeView={viewMode}
             onConsumeModelTestRetry={consumeModelTestRetry}
-            onConsumePendingWorkflow={() => {
-              setPendingCanvasWorkflow(null);
-            }}
+            onConsumePendingWorkflow={consumePendingWorkflow}
             onConsumeSettingsSection={consumeSettingsSection}
             onDeleteProject={handleDeleteProject}
             onEnterProject={refreshActiveProject}
-            onExitProject={() => {
-              navigateTo("home");
-            }}
+            onExitProject={exitProject}
             onHomeNavigate={handleHomeNavigate}
             onNavigate={handleNavSelect}
             onNewProject={handleNewProject}
