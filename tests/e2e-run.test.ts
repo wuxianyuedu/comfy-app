@@ -127,11 +127,10 @@ describe("开跑前的 schema 预检（#1834 收尾的现场）", () => {
     "ALTER TABLE `task` ADD `progressNode` text;",
     "CREATE INDEX `task_claimed_by_idx` ON `task` (`status`,`claimedBy`);",
   ];
-  const RISKY_BATCH = [
-    ...SAFE_BATCH,
-    "DROP TABLE `loraTrainingJob`;",
-    "DROP INDEX `task_project_idx`;",
-  ];
+  const RISKY_BATCH = [...SAFE_BATCH, "DROP TABLE `loraTrainingJob`;"];
+  /* DROP INDEX 已入自动应用白名单（#5358）：删索引不丢用户数据，与建索引对称。
+   * 它留在用例里是钉**新**行为——单条 DROP INDEX 不再进危险清单。 */
+  const SAFE_DROP_INDEX_BATCH = [...SAFE_BATCH, "DROP INDEX `task_project_idx`;"];
 
   /* 两份 drizzle 的**原话**，临时副本上真跑抓下来的（仓库与活库未碰），逐行照抄
    * （`[⣷]` 那行的 spinner 与 ANSI 清行序列对判据无影响，这里省掉）。
@@ -298,8 +297,19 @@ Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or proces
       autoApplyable: false,
     });
     expect(d.verdict).toBe("abort");
-    expect(d.risky).toEqual(["DROP TABLE `loraTrainingJob`;", "DROP INDEX `task_project_idx`;"]);
+    expect(d.risky).toEqual(["DROP TABLE `loraTrainingJob`;"]);
     expect(d.reason).toContain("丢数据");
+  });
+
+  it("DROP INDEX 不再进危险清单（#5358：删索引不丢用户数据，与建索引对称）", () => {
+    const d = schemaPreflightDecision({
+      probe: "ready",
+      fingerprintMatch: false,
+      pending: SAFE_DROP_INDEX_BATCH,
+      autoApplyable: true,
+    });
+    expect(d.verdict).toBe("proceed");
+    expect(d.risky).toBeUndefined();
   });
 
   it("取证层在真仓库上判得出形状（不写死本机当前红绿——那会随库状态漂）", () => {

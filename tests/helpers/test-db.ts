@@ -279,7 +279,8 @@ CREATE TABLE IF NOT EXISTS generationControl (
 CREATE UNIQUE INDEX IF NOT EXISTS characterProfile_user_name_uniq ON characterProfile (userId, name);
 CREATE UNIQUE INDEX IF NOT EXISTS season_series_number_uniq ON season (seriesId, seasonNumber);
 CREATE UNIQUE INDEX IF NOT EXISTS episode_season_number_uniq ON episode (seasonId, episodeNumber);
-CREATE UNIQUE INDEX IF NOT EXISTS wt_user_name_uniq ON workflowTemplate (userId, name);
+-- wt_user_name_uniq 已随 #5338 移除（在线/本地允许同名，唯一性由应用层承——
+-- publishToOnline 的 keyed mutex 内 find-or-create；migration 0016 删旧索引）。
 CREATE UNIQUE INDEX IF NOT EXISTS account_provider_account_user_uniq ON account (providerId, accountId, userId);
 `;
 

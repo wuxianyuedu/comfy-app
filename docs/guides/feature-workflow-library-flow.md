@@ -142,7 +142,7 @@ flowchart TD
 | **什么情况下会被拒**       | `nodes[]` 缺失或为空（含 API 格式、任意非工作流 JSON），错误文案指明「API 格式不受支持」                                                                                              |
 | 标记的含义                 | `hasRaw`（有 RAW 原件）/ `usable`（能不能跑）—— 两者同源（`hasExecutableWorkflow`）                                                                                                   |
 | 跑的时候送什么             | `tpl.rawJson` 交 comfy-cli（它按节点类定义做权威 UI→API 转换 + 子图展开）                                                                                                             |
-| 「本地」还是「在线」       | 有 `sourcePath` = local（跟踪磁盘文件）；否则 online（粘贴导入）                                                                                                                      |
+| 「本地」还是「在线」       | 有 `sourcePath` = local（跟踪磁盘文件）；否则 online（粘贴导入）。#5338 起两者**允许同名**（partial unique index 只约束在线行）：在线 = 稳定版，本地 = 开发版，本地行可「推送到在线」                                                                                                                      |
 | 转换告警去哪了             | 导入响应里的 `warnings` → 导入面板提示，不静默丢弃                                                                                                                                    |
 
 **红线**：①**不许把「有没有 API 图」当可执行性判据** —— 可执行性只看 RAW 原件
@@ -358,6 +358,7 @@ flowchart LR
 | 「载入」（待载入项） | 建一行并记住 `sourcePath`，此后跟踪文件变化              | 不拷文件                                 |
 | 编辑模式 / 模型标签  | 乐观更新 + 失败回滚重拉                                  | 不动原件                                 |
 | 拖线改落点           | 写 `paramMap` 对应模式命名空间                           | 不改 `workflowIO` 本身                   |
+| 「推送到在线」（#5338） | 本地行原地不动；同名在线行 find-or-create：有则按 #4377 连线保持口径同步 rawJson / positions，无则新建并逐字拷贝封装底稿 | 不动本地行与其磁盘文件；在线行的模型标签不拷 |
 
 ---
 

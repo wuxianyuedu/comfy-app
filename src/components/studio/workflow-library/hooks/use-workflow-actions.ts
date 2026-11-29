@@ -35,6 +35,10 @@ export type UseWorkflowActionsArgs = {
     RouterOutputs["workflow"]["delete"]
   >;
   load: () => Promise<void> | void;
+  publishMut: MutateAsyncLike<
+    RouterInputs["workflow"]["publishToOnline"],
+    RouterOutputs["workflow"]["publishToOnline"]
+  >;
   resyncMut: MutateAsyncLike<
     RouterInputs["workflow"]["resync"],
     RouterOutputs["workflow"]["resync"]
@@ -43,6 +47,7 @@ export type UseWorkflowActionsArgs = {
    *  （规范 16 §16.2.4.40）—— 这里只拿它的 `run`（忙标记 + 同步判重入一次给全）。 */
   runBundle: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runConvert: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
+  runPublish: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runResync: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   setActionError: (v: string) => void;
   setDeleting: (v: boolean) => void;
@@ -63,6 +68,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     runBundle,
     runConvert,
     runResync,
+    runPublish,
     setPendingLoading,
     setWorkflows,
     load,
@@ -71,6 +77,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     resyncMut,
     createMut,
     convertMut,
+    publishMut,
   } = args;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -297,6 +304,25 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [runConvert, convertMut, report, load],
   );
 
+  /** 本地行推送到同名在线稳定版（#5338）：本地行原地不动，在线侧 find-or-create
+   *  并按 #4377 同步内容。成功后刷新列表（在线侧徽标出现 / 已存在时内容更新）；
+   *  断线清单（broken）由详情视图的更新报告承载，这里只 toast 成败。 */
+  const handlePublishToOnline = useCallback(
+    async (id: string, name: string) => {
+      await runPublish(id, async () => {
+        const result = await runAsyncAction(() => publishMut.mutateAsync({ id }), {
+          report,
+          failureText: "推送失败",
+          successText: `已推送到同名在线稳定版：${name}`,
+        });
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [runPublish, publishMut, report, load],
+  );
+
   /** 把磁盘上发现的一个文件经单文件导入
    *  路由载入 DB（唯一受支持的本地导入流程）。 */
   const handleLoadPending = useCallback(
@@ -335,6 +361,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     downloadJson,
     resyncWorkflow,
     handleConvertToOnline,
+    handlePublishToOnline,
     handleLoadPending,
   };
 }

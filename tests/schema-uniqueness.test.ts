@@ -92,7 +92,8 @@ const REQUIRED_UNIQUE_KEYS: Record<string, Array<{ columns: Array<string> }>> = 
   favorite: [{ columns: ["userId", "modelId"] }],
   workflowModelTag: [{ columns: ["userId", "name"] }],
   workflowModelTagToWorkflowTemplate: [{ columns: ["workflowModelTag", "workflowTemplate"] }],
-  workflowTemplate: [{ columns: ["userId", "name"] }],
+  /* workflowTemplate 的 (userId, name) 唯一已随 #5338 移除（在线/本地同名双轨，
+   * 约束由应用层承——见 workflow-publish.test.ts 与 schema.ts 注释）。 */
   llmProvider: [{ columns: ["name"] }],
   remoteModel: [{ columns: ["name"] }],
   skill: [{ columns: ["slug"] }],
@@ -222,13 +223,15 @@ describe("唯一约束行为（内存真库）", () => {
     );
   });
 
-  it("同一用户的模板名唯一（#3934）；不同用户互不影响", async () => {
+  it("同一用户的模板名不再有库级唯一（#5338：在线/本地同名双轨，约束由应用层承）", async () => {
+    /* 原 #3934 的 (userId, name) 全量唯一索引已随 #5338 移除——在线 = 稳定版、
+     * 本地 = 开发版允许同名；同名在线唯一由应用层承（publishToOnline 的
+     * keyed mutex 内 find-or-create，见 workflow-publish.test.ts）。 */
     const db = createTestDb();
-    await db.insert(schema.workflowTemplate).values({ id: "w1", userId: "u1", name: "导入 A" });
-    await expectUniqueRejection(
-      db.insert(schema.workflowTemplate).values({ id: "w2", userId: "u1", name: "导入 A" }),
-    );
-    await db.insert(schema.workflowTemplate).values({ id: "w3", userId: "u2", name: "导入 A" });
+    await db.insert(schema.workflowTemplate).values({ id: "w1", userId: "u1", name: "同名工作流" });
+    await db.insert(schema.workflowTemplate).values({ id: "w2", userId: "u1", name: "同名工作流" });
+    const rows = await db.select().from(schema.workflowTemplate);
+    expect(rows).toHaveLength(2);
   });
 
   it("account 同一 (provider, account, user) 唯一（#3937）；换 provider 不受影响", async () => {

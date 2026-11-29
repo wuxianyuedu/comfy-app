@@ -77,11 +77,13 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
     <DetailHeader
       busyConvert={false}
       busyDownload={false}
+      busyPublish={false}
       busyResync={false}
       busyUpdateJson={false}
       /* 与详情 hook 同一判据（workflow.source === "local"）：本文件只测头部
          渲染对 canConvert 的响应，判据本身在 hook 侧。 */
       canConvert={row.source === "local"}
+      canPublish={row.source === "local"}
       canResync={false}
       isTechnical={false}
       meta={meta}
@@ -90,6 +92,7 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
       onDelete={vi.fn()}
       onDownload={vi.fn()}
       onEdit={vi.fn()}
+      onPublish={vi.fn()}
       onResync={vi.fn()}
       onUpdateJson={onUpdateJson}
       onUse={vi.fn()}
@@ -173,9 +176,11 @@ describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () =>
       <DetailHeader
         busyConvert
         busyDownload={false}
+        busyPublish={false}
         busyResync={false}
         busyUpdateJson={false}
         canConvert
+        canPublish
         canResync={false}
         isTechnical={false}
         meta={meta}
@@ -184,6 +189,7 @@ describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () =>
         onDelete={vi.fn()}
         onDownload={vi.fn()}
         onEdit={vi.fn()}
+        onPublish={vi.fn()}
         onResync={vi.fn()}
         onUpdateJson={vi.fn()}
         onUse={vi.fn()}
