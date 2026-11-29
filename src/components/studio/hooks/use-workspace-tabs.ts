@@ -39,6 +39,9 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "project",
   "canvas",
   "models",
+  /* referenceLibrary 是本单新增的视图（ISSUE #5331）；既有六个资源库页的
+   * 白名单缺口另立 ISSUE #5335，不在本单夹带修复。 */
+  "referenceLibrary",
   "works",
   "workshop",
   "library",

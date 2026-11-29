@@ -34,6 +34,7 @@ import {
   ModelAdaptersView,
   ModelTestView,
   QueueMonitor,
+  ReferenceLibraryView,
   SettingsView,
   StyleLibraryView,
   UIKitGalleryView,
@@ -184,6 +185,10 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
 
     case "assets": {
       return <AssetLibraryView />;
+    }
+
+    case "referenceLibrary": {
+      return <ReferenceLibraryView />;
     }
 
     case "characters": {

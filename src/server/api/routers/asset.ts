@@ -83,9 +83,10 @@ export const assetRouter = createTRPCRouter({
           projectId: z.string().optional(),
           q: z.string().optional(),
           subdirPrefix: z.string().optional(),
+          skip: z.number().int().min(0).optional().default(0),
           take: z.number().int().min(1).max(200).optional().default(120),
         })
-        .default({ scope: "all", category: "all", mediaType: "all", take: 120 }),
+        .default({ scope: "all", category: "all", mediaType: "all", skip: 0, take: 120 }),
     )
     .query(async ({ ctx, input }) => {
       /* 目录前缀必须是规范路径（树上的节点都来自这条口径），异常输入直接拒绝。 */
@@ -105,6 +106,7 @@ export const assetRouter = createTRPCRouter({
         projectId: input.projectId,
         q: input.q,
         subdirPrefix,
+        skip: input.skip,
         take: input.take,
       });
       const categoryCounts = await assetRepository.countByCategory({
