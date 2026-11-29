@@ -95,6 +95,11 @@ describe("TopBar", () => {
     expect(screen.getByRole("button", { name: "说明" })).toBeTruthy();
     withHelp.unmount();
 
+    /* 工作流库（#5342）：登记了在线 / 本地的设计意图说明，问号要在场。 */
+    const workflows = renderTopBar("workflows");
+    expect(screen.getByRole("button", { name: "说明" })).toBeTruthy();
+    workflows.unmount();
+
     renderTopBar("home");
     expect(screen.queryByRole("button", { name: "说明" })).toBeNull();
   });
