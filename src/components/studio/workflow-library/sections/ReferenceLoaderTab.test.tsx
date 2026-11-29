@@ -79,11 +79,9 @@ describe("参考图装载独立页签（ISSUE #4526）", () => {
     expect(screen.getByText(/没有可配置的模式/)).toBeTruthy();
   });
 
-  it("源码契约：装载配置已从工坊封装面板拆出，reference 页签经本组件渲染", () => {
+  it("源码契约：reference 页签经本组件渲染（装载配置自成页签，#4526）", () => {
     const root = path.resolve(__dirname);
-    const panel = readFileSync(path.join(root, "WorkshopEncapsulationPanel.tsx"), "utf8");
     const body = readFileSync(path.join(root, "DetailBody.tsx"), "utf8");
-    expect(panel).not.toMatch(/ReferenceLoaderBindingSection/);
     expect(body).toMatch(/tab === "reference" && \(/);
     expect(body).toMatch(/<ReferenceLoaderTab/);
   });

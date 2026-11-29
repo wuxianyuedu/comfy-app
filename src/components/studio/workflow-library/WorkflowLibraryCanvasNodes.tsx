@@ -54,6 +54,7 @@ export const LibraryParamsNode = memo(function LibraryParamsNode(_props: NodePro
     cards,
     canWire,
     contractEntries,
+    contractStatusById,
     selectedEntryId,
     onSelect,
     onReset,
@@ -65,6 +66,7 @@ export const LibraryParamsNode = memo(function LibraryParamsNode(_props: NodePro
       <WorkflowParamCardColumn
         canWire={canWire}
         contractEntries={contractEntries}
+        contractStatusById={contractStatusById}
         endpoint={(port) => (
           <PortHandle
             dir="out"

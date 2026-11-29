@@ -103,7 +103,7 @@ export function WorkflowLibraryDetailView({
   }, [workflowIdForReport, clearUpdateJsonReport]);
 
   /* 「参考图装载」页签按工作流启用（默认不显示）：契约口里配置了参考图槽位
-   * （在「工坊封装」页签给这条工作流加参考图口）才显示。判据与页签内容
+   * （应用级浮层「模式契约」编辑器里给该模式配参考图口）才显示。判据与页签内容
    * （ReferenceLoaderTab）同一份取数与纯函数，不写两份。 */
   const encapsulation = useWorkflowEncapsulation({
     mode: activeMode,
@@ -127,7 +127,7 @@ export function WorkflowLibraryDetailView({
    * 的键还没到过数据）—— 换工作流先挂新行、查询在飞时不记，落定那一刻才记。
    * 同一次打开只记一条：消费后把 ref 清回 null（重渲染 / 后台刷新再触发也无害）。
    * 子页签打开耗时（ISSUE #4592）：详情数据落定的同一提交里，落定的首个子页签
-   * （默认工坊封装）内容即已就绪 —— 把这一层也记出来，日志才对得上「时间花在
+   * （默认「编辑对外参数」）内容即已就绪 —— 把这一层也记出来，日志才对得上「时间花在
    * 哪个子页签」；与「子界面打开」同用点击那一步的时刻，两行并排读。 */
   useEffect(() => {
     if (workflow === null || isLoading || openedAtRef === undefined) {
@@ -244,15 +244,12 @@ export function WorkflowLibraryDetailView({
                 modes: metaEditor.modes,
                 defaultMode: metaEditor.defaultMode,
                 /* 画布卡片上的模式下拉**同时**改当前模式与默认模式（既有口径：
-                 *  在这一排选模式 = 选默认模式，落库）。封装页签的切换器只改当前
-                 *  模式（见其自身说明）。 */
+                 *  在这一排选模式 = 选默认模式，落库）。 */
                 onModeChange: (code) => {
                   setActiveMode(code);
                   void metaEditor.patchModes(metaEditor.modes, code);
                 },
               }}
-              onActiveModeChange={setActiveMode}
-              onEdit={actions.edit}
               onPatchParamMap={(next) => metaEditor.patchParamMap(next)}
               onSeedModeChange={(ioKey, mode) => {
                 void metaEditor.patchSeedMode(ioKey, mode);
@@ -327,7 +324,7 @@ export function WorkflowLibraryDetailView({
           )}
         </TabsContent>
 
-        {(["params", "reference", "source"] as const)
+        {(["reference", "source"] as const)
           .filter((tab) => tab !== "reference" || referenceTabVisible)
           .map((tab) => (
             <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" key={tab} value={tab}>
@@ -342,8 +339,6 @@ export function WorkflowLibraryDetailView({
                     void metaEditor.patchModes(metaEditor.modes, code);
                   },
                 }}
-                onActiveModeChange={setActiveMode}
-                onEdit={actions.edit}
                 onPatchParamMap={(next) => metaEditor.patchParamMap(next)}
                 onSeedModeChange={(ioKey, mode) => {
                   void metaEditor.patchSeedMode(ioKey, mode);

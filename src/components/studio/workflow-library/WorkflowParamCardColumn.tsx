@@ -23,19 +23,42 @@ import { FieldLabel } from "~/components/ui/field";
 
 import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";
 import { paramClassStyle } from "./workflow-param-mapping-ui";
+import { ContractRequiredBadge } from "~/components/workshop/mode-contract/ContractRequiredBadge";
 
 /** 卡片宽度：与项目画布节点同宽，两列并排时仍放得下。 */
 const CARD_WIDTH = 220;
+
+/** 必填口没落点的缺件徽标（#5345）：红系一眼可见 —— 可选口没落点是常态，
+ *  不出徽标（此前「工坊封装」一览行同一条口径，ISSUE #720）。 */
+const MISSING_REQUIRED_CLASS =
+  "text-3xs shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive";
+
+/** 契约口的徽标组：**必填 / 可选**（随模式契约）+ 必填口缺件时的「未落点」。
+ *  落点本体由连线表达；这里只补「要不要落」的档位与缺件警示。 */
+function entryBadges(meta: { required: boolean; resolved: boolean } | undefined): ReactNode {
+  if (meta === undefined) {
+    return null;
+  }
+  return (
+    <>
+      <ContractRequiredBadge required={meta.required} />
+      {meta.required && !meta.resolved && <span className={MISSING_REQUIRED_CLASS}>未落点</span>}
+    </>
+  );
+}
 
 export type WorkflowParamCardColumnProps = {
   /** 是否允许连线：库里也允许（拖圆点改落点）—— 没有模式时不给（写入无归属）。 */
   canWire?: boolean;
   /** 契约口清单（`modeContractEntries` / `exposedParamsForMode` 的产物）。
-   *  卡片头必须与「工坊封装」页签说同一句话（ISSUE #596）；这里按 id 覆盖
+   *  卡片头必须与列表行徽标说同一句话（ISSUE #596）；这里按 id 覆盖
    *  `entry.label`：契约口清单是产品对用户承诺的那几个口，名字只该有一套。
    *  形状只要求 id + label。
    */
   contractEntries?: ReadonlyArray<{ id: string; label: string }>;
+  /** 每个契约口的「必填 / 可选 + 落点状态」（#5345，原「工坊封装」一览并入
+   *  卡片头）：判据与列表行同一份（`useWorkflowEncapsulation`）。缺省不挂徽标。 */
+  contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
   /** 端点槽位：消费方注入 `<Handle>` 或只读圆点。 */
   endpoint?: (port: ParamOutputPort, index: number) => ReactNode;
   entries: ReadonlyArray<ParamEntry>;
@@ -58,6 +81,7 @@ export type WorkflowParamCardColumnProps = {
 export function WorkflowParamCardColumn({
   entries,
   contractEntries,
+  contractStatusById,
   resolved,
   io,
   canWire = false,
@@ -119,6 +143,7 @@ export function WorkflowParamCardColumn({
                 footNote={
                   sizeFromReference ? "尺寸由第一张参考图决定，无需连线、不下发尺寸值" : undefined
                 }
+                headerBadges={entryBadges(contractStatusById?.size)}
                 hostNodeId={first.hostNodeId || first.nodeId}
                 idLabel="size"
                 label={sizeLabel}
@@ -191,6 +216,7 @@ export function WorkflowParamCardColumn({
               cls="reference-image"
               endpoint={endpoint}
               entryId="reference-image"
+              headerBadges={entryBadges(contractStatusById?.["reference-image"])}
               hostNodeId={slots[0]?.hostNodeId || slots[0]?.nodeId || ""}
               idLabel="reference-image"
               key="reference-image"
@@ -237,9 +263,10 @@ export function WorkflowParamCardColumn({
              * 让出来，不碰 React Flow。 */
             endpoint={endpoint}
             entryId={entry.id}
+            headerBadges={entryBadges(contractStatusById?.[entry.id])}
             hostNodeId={entry.hostNodeId || entry.nodeId}
-            /* 与「工坊封装」页签同口径：名字后面标出契约口 id（`prompt` /
-               `size` / `reference-image-2`…），配置与日志里认的是 id。 */
+            /* 名字后面标出契约口 id（`prompt` / `size` /
+               `reference-image-2`…），配置与日志里认的是 id。 */
             idLabel={entry.id}
             key={entry.id}
             label={cardLabel}
