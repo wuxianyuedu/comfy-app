@@ -310,7 +310,10 @@ export const characterInputSchema = z
     portraitUrl: z.string().optional(),
     /** 角色表演参考视频（ISSUE #5296）：定妆照动画化的短参照（开口/转头/眨眼/呼吸 + 声音），
      *  后续镜头优先以此为表演锚点；失败或没配视频工作流时留空，回落定妆照。 */
-    performanceUrl: z.string().optional(),
+    performanceUrl: z
+      .string()
+      .optional()
+      .describe("角色表演参考视频地址（开口/转头/眨眼/呼吸的短参照）；留空回落定妆照"),
     params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
     /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
      *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的
@@ -377,7 +380,10 @@ export const shotInputSchema = z
     referenceRoles: z
       .array(z.enum(["background", "identity", "prop", "texture", "wardrobe"]))
       .transform((value) => value.slice(0, 16))
-      .optional(),
+      .optional()
+      .describe(
+        "每张参考图的职责，与 referenceImages 逐槽对应；取值 identity/texture/background/wardrobe/prop，缺项按 identity",
+      ),
     // ── 视频生成计划 ──
     dialogue: z.string().optional(), // 对白 / 字幕文本
     /** 逐镜声音覆写（ISSUE #5213）：覆盖出场角色的声音绑定。 */
@@ -404,21 +410,39 @@ export const shotInputSchema = z
         }),
       )
       .transform((value) => value.slice(0, 16))
-      .optional(),
+      .optional()
+      .describe(
+        "生成选段列表（最多 16）：每项 start 起点秒、end 终点秒（须大于 start）、purpose 用途；成片只取第一段，留空用整段",
+      ),
     /** 跨镜五锚（ISSUE #5304）：相邻镜同一锚逐字复制，漂移只提示不阻断。 */
-    anchors: shotAnchorsSchema.optional(),
+    anchors: shotAnchorsSchema
+      .optional()
+      .describe(
+        "跨镜五锚（light/wardrobe/timeOfDay/geography/ambience）：相邻镜同一锚须逐字复制，留空不参与核对",
+      ),
     /** 跨镜接力（ISSUE #5212）：从这一镜的尾帧抽图当本镜首帧；留空 = 用定稿图。
      *  只在服务端建片时消费，用户手改不会破坏已有片段。 */
     continuityFromShotId: z.string().optional(),
     /** 机位覆盖（ISSUE #5297）：引用一条已成立的基础动作片段，换机位重拍同一动作；
      *  留空 = 常规逐镜生成。与 `continuityFromShotId`（时间接续）分工不同。 */
-    coverageFromShotId: z.string().optional(),
+    coverageFromShotId: z
+      .string()
+      .optional()
+      .describe(
+        "基础动作镜的 id（须本片已有片段且排在本镜之前）；换机位重拍同一动作，与尾帧接力互斥",
+      ),
     /** 覆盖机位预设：wide / low / foreground；缺省由工作流自身机位决定。 */
-    coveragePreset: optionalEnum(["foreground", "low", "wide"]),
+    coveragePreset: optionalEnum(["foreground", "low", "wide"]).describe(
+      "覆盖机位预设：wide（更宽）/ low（低角度）/ foreground（前景遮挡）",
+    ),
     /** 画面方向（ISSUE #5308）：toward-left / toward-right，写死视线方向，相邻镜相反给越轴提示。 */
-    screenDirection: optionalEnum(["toward-left", "toward-right"]),
+    screenDirection: optionalEnum(["toward-left", "toward-right"]).describe(
+      "画面里主体的方向：toward-right（画左朝右）/ toward-left（画右朝左）；相邻镜相反会越轴",
+    ),
     /** 轴线侧（ISSUE #5308）：left / right，相邻镜分属两侧给越轴提示。 */
-    axisSide: optionalEnum(["left", "right"]),
+    axisSide: optionalEnum(["left", "right"]).describe(
+      "机位在轴线哪一侧：left / right；同一场须保持一致，相邻镜分属两侧会越轴",
+    ),
     /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
      *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
     clipTaskId: z.string().optional(),
