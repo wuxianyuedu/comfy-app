@@ -757,6 +757,19 @@
   findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
   （`publishToOnline` / 本地导入幂等分支）、详情头部按钮（`DetailHeader`）。
 
+#### FR-WF-19 在线行一键转本地编辑副本
+
+- 状态：已上线
+- 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
+  同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
+  「推送到在线」回写（#5338 的闭环末段）。
+- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 exportForAppMode 的
+  ComfyAPP- 前缀命名与「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
+  逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
+  的本地行已存在 → 幂等改挂新文件。
+- 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、
+  详情头部按钮（`DetailHeader`，仅在线行）。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

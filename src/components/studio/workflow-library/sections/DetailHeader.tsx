@@ -31,12 +31,16 @@ type DetailHeaderProps = {
   /** 「转为在线」进行中（本条工作流的转换请求在飞）。 */
   busyConvert: boolean;
   busyDownload: boolean;
+  /** 「转本地」进行中（本条工作流的导出请求在飞，#5341）。 */
+  busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
   /** 仅本地工作流可转在线；在线 / 未载入占位行不渲染该按钮。 */
   canConvert: boolean;
+  /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
+  canExportLocal: boolean;
   /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
   canPublish: boolean;
   canResync: boolean;
@@ -48,6 +52,8 @@ type DetailHeaderProps = {
   onDelete: () => void;
   onDownload: () => void;
   onEdit: () => void;
+  /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
+  onExportForLocalEdit: () => void;
   onPublish: () => void;
   onResync: () => void;
   onUpdateJson: () => void;
@@ -62,6 +68,7 @@ export function DetailHeader({
   workflow,
   usable,
   canConvert,
+  canExportLocal,
   canPublish,
   canResync,
   showUpdateJson,
@@ -69,6 +76,7 @@ export function DetailHeader({
   isTechnical,
   busyConvert,
   busyDownload,
+  busyExport,
   busyPublish,
   busyResync,
   busyUpdateJson,
@@ -77,6 +85,7 @@ export function DetailHeader({
   onResync,
   onDownload,
   onDelete,
+  onExportForLocalEdit,
   onConvert,
   onPublish,
   onUpdateJson,
@@ -241,6 +250,20 @@ export function DetailHeader({
               }
               label={busyResync ? "同步中" : "同步"}
               onClick={onResync}
+            />
+          )}
+          {/* 在线行一键转本地编辑副本（#5341）：复制语义 —— 在线行原地不动，
+              落盘 ComfyUI 工作流目录新文件并建同名本地行；ComfyUI 里编辑后走
+              「↻ 同步」→「推送到在线」回写稳定版。 */}
+          {canExportLocal && (
+            <ActionButton
+              disabled={busyExport}
+              icon={
+                busyExport ? <Spinner className="size-3.5" /> : <Download className="size-3.5" />
+              }
+              label={busyExport ? "转本地中" : "转本地"}
+              onClick={onExportForLocalEdit}
+              title="转本地编辑副本：落盘到 ComfyUI 工作流目录并跟踪，在线稳定版原地不动"
             />
           )}
           {/* 本地工作流一键转在线（ISSUE #4372）：解除磁盘跟踪，内容以库中当前
