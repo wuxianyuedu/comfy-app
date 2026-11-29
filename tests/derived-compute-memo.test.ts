@@ -110,12 +110,6 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
     expect(hostCard).not.toContain("inputs={[...inputs]}");
     expect(hostCard).not.toContain("outputs={[...outputs]}");
 
-    const panel = source(
-      "src/components/studio/workflow-library/sections/WorkshopEncapsulationPanel.tsx",
-    );
-    expect(panel).toContain("options={modes}");
-    expect(panel).not.toContain("options={[...modes]}");
-
     const shotRow = source("src/components/workshop/StoryboardPlanner.parts.tsx");
     expect(shotRow).toContain("options={SHOT_TYPES}");
     expect(shotRow).not.toContain("options={[...SHOT_TYPES]}");

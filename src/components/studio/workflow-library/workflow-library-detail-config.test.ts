@@ -15,12 +15,14 @@ import {
 import { resolveActiveMode, resolveCanvasMounted } from "./hooks/use-workflow-library-detail";
 
 describe("详情页签集合（#4963 说明页签）", () => {
-  it("说明页签存在，紧跟实际使用、在源文件之前，默认页签仍是工坊封装", () => {
+  it("说明页签存在，紧跟实际使用、在源文件之前；默认页签 = 编辑对外参数（#5345：工坊封装已删）", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
     expect(keys).toContain("notes");
     expect(keys.indexOf("notes")).toBe(keys.indexOf("use") + 1);
     expect(keys.indexOf("notes")).toBe(keys.indexOf("source") - 1);
-    expect(DEFAULT_DETAIL_TAB).toBe("params");
+    expect(keys).not.toContain("params");
+    expect(DEFAULT_DETAIL_TAB).toBe("canvas");
+    expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
   });
 
   it("App Mode 选引脚页签跟在 IO 预览之后、实际使用之前（#5053）", () => {
@@ -88,11 +90,11 @@ describe("resolveActiveMode", () => {
 describe("resolveCanvasMounted", () => {
   it("未选中工作流 → 不挂载", () => {
     expect(resolveCanvasMounted("canvas", null, null)).toBe(false);
-    expect(resolveCanvasMounted("params", "wf-1", null)).toBe(false);
+    expect(resolveCanvasMounted("source", "wf-1", null)).toBe(false);
   });
 
-  it("默认页签 + 没访问过画布 → 不挂载（画布引擎不进首屏）", () => {
-    expect(resolveCanvasMounted("params", null, "wf-1")).toBe(false);
+  it("非画布页签 + 没访问过画布 → 不挂载（画布引擎不进那一屏）", () => {
+    expect(resolveCanvasMounted("source", null, "wf-1")).toBe(false);
   });
 
   it("首次切到画布页签 → 挂载", () => {
@@ -100,8 +102,8 @@ describe("resolveCanvasMounted", () => {
     expect(resolveCanvasMounted("use", null, "wf-1")).toBe(true);
   });
 
-  it("本工作流访问过画布、现在切到工坊封装 → 保持挂载（保住表单值）", () => {
-    expect(resolveCanvasMounted("params", "wf-1", "wf-1")).toBe(true);
+  it("本工作流访问过画布、现在切到非画布页签 → 保持挂载（保住表单值）", () => {
+    expect(resolveCanvasMounted("source", "wf-1", "wf-1")).toBe(true);
   });
 
   it("ISSUE #4406 复现：停在画布页签换工作流，即使从没访问过也要挂载", () => {

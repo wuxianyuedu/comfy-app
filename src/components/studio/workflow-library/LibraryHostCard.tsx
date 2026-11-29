@@ -1,14 +1,18 @@
 "use client";
 
-/* 工作流库画布节点的宿主运行卡片（三列中列）：与项目画布节点同构的头、chips、
- * 参数表单、输出行与生成按钮。单独成文件便于区分卡片本体与端点（ISSUE #529）；
- * 刻意不接 `@xyflow/react`，端点由表单层的 `<Handle>` 注入。 */
+/* 工作流库画布节点的宿主运行卡片（三列中列）：与项目画布节点同构的头、模式行、
+ * 参数表单与输出行。单独成文件便于区分卡片本体与端点（ISSUE #529）；
+ * 刻意不接 `@xyflow/react`，端点由表单层的 `<Handle>` 注入。
+ *
+ * #5345 起本卡片只服务「编辑对外参数」页签（运行入口收在「实际使用」页签的
+ * `WorkflowPreviewUsePanel`）：生成状态胶囊、「本机」来源徽标、「全部模型」chip
+ * 与卡片标题重复的模型名 chip 都已删 —— 那些是运行/画布语境的东西，在参数
+ * 落点配置界面里没有任何可读的信息量。模式 chip 保留：落点必须归属一个模式。 */
 
 import type { RefObject } from "react";
 import { displayValue } from "~/lib/display-value";
 
 import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
-import { StatusDot } from "~/components/ui/status-dot";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { modeLabel } from "./workflow-library-config";
 import {
@@ -16,14 +20,11 @@ import {
   WorkflowNodeCardShell,
   WorkflowNodeDivider,
   WorkflowNodeHeader,
-  WorkflowNodePill,
   WorkflowStaticChip,
 } from "~/components/studio/workflow-form/WorkflowNodeParts";
 import { PortHandle } from "~/components/studio/workflow-form/WorkflowPortHandle";
 
 export type LibraryHostCardProps = {
-  /** 生成按钮。 */
-  actions: React.ReactNode;
   effectiveMode: string | null;
   effectiveModeLabel: string;
   /** 参数表单（`DynamicWorkflowForm` compact —— 端点由它自己渲染）。 */
@@ -35,20 +36,12 @@ export type LibraryHostCardProps = {
   onModeChange?: (code: string) => void;
   /** 工作流的输出行（`splitWorkflowIO` 的结果）。 */
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
-  /** 运行阶段（决定状态点配色）。 */
-  phaseKind: "idle" | "starting" | "running" | "done" | "failed";
-  running: boolean;
-  /** 状态胶囊文案（待开始 / 提交中… / 生成中 n% / 已完成 / 失败）。 */
-  statusLabel: string;
   taskType: string;
   workflowName: string;
 };
 
 export function LibraryHostCard({
   workflowName,
-  statusLabel,
-  running,
-  phaseKind,
   modes,
   effectiveMode,
   taskType,
@@ -58,58 +51,19 @@ export function LibraryHostCard({
   form,
   outputs,
   inputs,
-  actions,
 }: LibraryHostCardProps) {
   return (
     <div className="relative" ref={hostRef}>
       <WorkflowNodeCardShell>
-        <WorkflowNodeHeader
-          right={
-            <WorkflowNodePill>
-              <StatusDot
-                pulse={running}
-                sizeClass="size-1.5"
-                state={
-                  running
-                    ? "busy"
-                    : phaseKind === "done"
-                      ? "up"
-                      : phaseKind === "failed"
-                        ? "down"
-                        : "probing"
-                }
-              />
-              <span
-                className="text-ink-soft text-3xs font-medium"
-                style={{ fontFamily: "var(--font-sans)" }}
-              >
-                {statusLabel}
-              </span>
-            </WorkflowNodePill>
-          }
-          title={workflowName}
-        />
+        <WorkflowNodeHeader title={workflowName} />
 
         <WorkflowNodeDivider />
 
-        {/* chips 双行：与画布 WorkflowNode 同构（Row1 来源+模型，Row2 工作流+模式）；
-         *  库内为只读语境，固定「本机 / 全部模型 / 当前工作流 / 任务类型」。 */}
+        {/* 模式行：落点写入 `paramMap.source.mode:<模式>`，归属哪个模式必须
+         *  在卡面上可读可切 —— 多模式渲染切换下拉（与工作流库「类型」同码表），
+         *  单模式给只读 chip。 */}
         <div className="flex flex-col gap-1 pr-3.5 pb-1.5 pl-3.5">
           <div className="flex h-7 min-w-0 items-center gap-1">
-            <WorkflowStaticChip>
-              <span className="bg-success-strong size-1.5 rounded-full" />
-              <span className="text-success-strong text-2xs font-semibold">本机</span>
-            </WorkflowStaticChip>
-            <WorkflowStaticChip className="min-w-0 flex-1">
-              <span className="text-ink-bright text-2xs truncate font-semibold">全部模型</span>
-            </WorkflowStaticChip>
-          </div>
-          <div className="flex h-7 min-w-0 items-center gap-1">
-            <WorkflowStaticChip className="min-w-0 flex-1" title={workflowName}>
-              <span className="text-ink-bright text-2xs truncate font-semibold">
-                {workflowName}
-              </span>
-            </WorkflowStaticChip>
             {modes && modes.length > 1 && onModeChange ? (
               /* 多模式：类型 chip 变成模式切换下拉（与工作流库「类型」同码表） */
               <SelectMenu
@@ -165,8 +119,6 @@ export function LibraryHostCard({
             ))}
           </div>
         )}
-
-        {actions}
       </WorkflowNodeCardShell>
     </div>
   );

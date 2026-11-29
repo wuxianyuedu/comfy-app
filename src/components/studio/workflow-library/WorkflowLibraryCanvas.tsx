@@ -62,9 +62,13 @@ const LIBRARY_GRID_LINE_ALPHA = 0.14;
 export type WorkflowLibraryCanvasProps = {
   /** 是否允许连线（有模式 + 上层给了落库回调）。 */
   canWire: boolean;
-  /** 契约口清单（`modeContractEntries`）—— 卡片头按它取名，与「工坊封装」
-   *  页签同一份（ISSUE #596）。缺省时卡片头退回条目自带的 label。 */
+  /** 契约口清单（`modeContractEntries`）—— 卡片头按它取名，与列表行徽标
+   *  同一份（ISSUE #596）。缺省时卡片头退回条目自带的 label。 */
   contractEntries?: ReadonlyArray<{ id: string; label: string }>;
+  /** 每个契约口的「必填 / 可选 + 落点状态」（#5345）：卡片头挂徽标用，
+   *  与列表行 / 模式契约编辑器同一份判据（`useWorkflowEncapsulation`）。
+   *  缺省时不挂徽标（只读消费方）。 */
+  contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
   /** 契约条目表 —— 闸门（`isValidConnection`）按它判类型。 */
   entries: ReadonlyArray<ParamEntry>;
   /** 宿主运行卡片（含表单与生成按钮）。 */
@@ -180,6 +184,7 @@ function WorkflowLibraryCanvasInner({
   outputCards,
   entries,
   contractEntries,
+  contractStatusById,
   canWire,
   selectedEntryId,
   selectedOutputId,
@@ -221,6 +226,7 @@ function WorkflowLibraryCanvasInner({
     () => ({
       cards: paramCards,
       contractEntries: contractEntries ?? [],
+      contractStatusById,
       canWire,
       selectedEntryId,
       onSelect: onSelectParam,
@@ -231,6 +237,7 @@ function WorkflowLibraryCanvasInner({
     [
       paramCards,
       contractEntries,
+      contractStatusById,
       canWire,
       selectedEntryId,
       onSelectParam,

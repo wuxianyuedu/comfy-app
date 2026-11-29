@@ -5,7 +5,7 @@
 // 压过项目默认），与模式契约编辑器、远端适配器、实际生成链路同一份口径。
 // 此前列表行徽标自己调 `deriveEncapsulationStatus` 时没传契约口径，回落内置
 // 默认 —— 用户改过的契约在列表行不生效，与详情页签各说各话（ISSUE #4113）。
-// 列表行与「工坊封装」页签现在同用这一个 hook，别再各写一份取数。
+// 列表行与详情「编辑对外参数」卡片列现在同用这一个 hook，别再各写一份取数。
 
 import { useMemo } from "react";
 
@@ -44,7 +44,7 @@ export function useWorkflowEncapsulation(args: {
   const { contracts } = useModeContracts();
   const contractEntries = useMemo(() => modeContractEntries(mode, contracts), [mode, contracts]);
   /* 参考图上限（ISSUE #4537）：这条工作流实际最多使用 N 张参考图——契约口里
-   * 序号超出上限的参考图槽位不进封装视图（装载页签 / 工坊封装 / 流程测试一致）。
+   * 序号超出上限的参考图槽位不进封装视图（装载页签 / 详情卡片列一致）。
    * 未配置 = 不设限，跟随模式契约的槽位数。 */
   const referenceCap = referenceLoaderMax(paramMap);
   const effectiveEntries = useMemo(

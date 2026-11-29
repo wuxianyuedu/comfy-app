@@ -62,10 +62,9 @@ export type MetaEditorController = {
 
 export type WorkflowLibraryDetailController = {
   actions: WorkflowLibraryDetailActions;
-  /** **两个页签共用的当前模式**（画布节点卡片列与工坊封装都按它渲染）。
+  /** 详情共用的当前模式（画布卡片列按它渲染；「实际使用」同一份）。
    *  初值取默认模式（`resolveWorkflowMode`：defaultMode → modes[0] → taskType）。
-   *  此前两个页签各算一次（封装页写死默认模式），多模式工作流在封装页没法换模式
-   *  测试（ISSUE #720 第 3 条）。换工作流时重置回该工作流的默认模式。 */
+   *  换工作流时重置回该工作流的默认模式。 */
   activeMode: string | null;
   activeTab: DetailTab;
   /** 「转为在线」进行中（按当前选中行判）。 */
@@ -78,8 +77,8 @@ export type WorkflowLibraryDetailController = {
   /** 画布预览那一份常驻实例是否该挂载（首次访问画布页签之后才为真）。
    *
    *  视图据此决定要不要渲染「编辑对外参数 / 实际使用」共用的那棵子树 ——
-   *  默认页签（工坊封装）上不渲染，画布引擎因此不进这一屏。一旦访问过就
-   *  保持挂载（切回其它页签也不卸载），表单值与运行态才不会丢。 */
+   *  默认页签就是画布页签（#5345），打开详情即挂载；一旦访问过就保持挂载
+   *  （切回其它页签也不卸载），表单值与运行态才不会丢。 */
   canvasMounted: boolean;
   closeSource: () => void;
   errorMessage: string | undefined;
@@ -143,7 +142,7 @@ export function resolveActiveMode(
 /** 画布那份常驻实例是否该挂载（ISSUE #4406 第 1 条）。
  *
  *  两个条件或起来：① **当前正停在画布页签**（canvas / use）—— 视图此刻就要显示它，
- *  无论 `canvasVisitedFor` 记的是谁；② 这条工作流此前访问过画布页签 —— 切回工坊封装
+ *  无论 `canvasVisitedFor` 记的是谁；② 这条工作流此前访问过画布页签 —— 切回其它页签
  *  也不卸载，保住表单值 / 运行态。
  *
  *  此前只有条件②，切换工作流时 `activeTab` 不重置（仍停在画布页签），但新工作流的 id
@@ -185,13 +184,13 @@ export function useWorkflowLibraryDetail(
   } = props;
 
   const [sourceOpen, setSourceOpen] = useState(false);
-  /* 默认页签 = `DETAIL_TABS` 的第一项（工坊封装）——「哪个最轻」这条知识只在
-   *  那张表里写一次，这里不另抄一个页签键，否则重排页签时默认值会偷偷留在旧档
-   *  （见 `DETAIL_TABS` 的说明：默认落重型页签会让打开工作流就拉起画布引擎）。 */
+  /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
+   *  这条知识只在那张表里写一次，这里不另抄一个页签键，否则重排页签时默认值
+   *  会偷偷留在旧档。 */
   const [activeTab, setActiveTab] = useState<DetailTab>(DEFAULT_DETAIL_TAB);
   /* 「画布预览那一份常驻实例该不该挂载」的判据：值为**已经访问过画布页签**的
-   *  工作流 id（`null` = 还没访问过）。两页共用常驻实例（切页签不重建），但不该
-   *  在默认页签（工坊封装）就挂载 —— 它下面挂着整个画布引擎。维护点在
+   *  工作流 id（`null` = 还没访问过）。两页共用常驻实例（切页签不重建）。
+   *  维护点在
    *  `setActiveTab`（唯一入口）：状态只由用户点页签触发，避免 effect 里 setState
    *  的循环风险；`selectTab` 把「切页签 + 记录访问」合成一个动作。 */
   const [canvasVisitedFor, setCanvasVisitedFor] = useState<string | null>(null);
