@@ -24,6 +24,7 @@ import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
 import { logger } from "~/lib/core/logger";
 import { asRawWorkflow, extractPositions } from "~/lib/comfyui/raw";
 import { missingModelsForGraph } from "./model-availability";
+import { pinnedParamRisks } from "./workflow-param-risks";
 import { normalizeTaskType, VALID_TASK_TYPE_CODES } from "~/lib/workflow/workflow-types";
 
 /* ── 外部工作流 JSON 的形状契约（导入边界，规范 §5.5）──────────────────────
@@ -143,6 +144,10 @@ export async function parseWorkflowContent(
   } catch {
     /* 预检不可用不阻断导入（与既有 logger 容错同口径）。 */
   }
+
+  /* 导入前预检（ISSUE #5148）：caption 扩写钉死 thinking / 过大 token 预算会让
+   * 单条出图从 ~1 分钟涨到 5~11 分钟并极易撞执行超时。纯函数扫描，不抛。 */
+  warnings.push(...pinnedParamRisks(rawJson));
 
   return { rawJson, positions, taskType, warnings, format: "raw" };
 }
