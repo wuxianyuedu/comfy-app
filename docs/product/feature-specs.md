@@ -735,6 +735,28 @@
   `src/components/studio/workflow-library/hooks/use-app-mode-actions.ts`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
+#### FR-WF-18 在线 / 本地同名双轨与「推送到在线」
+
+- 状态：已上线
+- 需求：在线行 = 数据库里的稳定版、本地行 = 跟踪磁盘文件的开发版，两者允许同名；
+  本地行验证可用后一键推送到同名在线稳定版（复制语义，本地行原地不动）。
+- 行为与验收：
+  - 唯一性由**应用层承**（`publishToOnline` 在 keyed mutex 内 find-or-create）：
+    drizzle-kit 0.31 的 SQLite push 读不到索引 WHERE 子句，partial index 在其
+    diff 里永不收敛，schema 不声明该索引；旧的全量唯一索引由 migration 0016
+    （`DROP INDEX wt_user_name_uniq`）与启动自动同步收敛——`DROP INDEX` 已入
+    自动应用白名单（#5358：删索引不丢用户数据）。
+  - 双击重复导入的防重改由**内容校验和**承接：本地文件导入时同校验和的行已存在
+    → 幂等返回既有行（#3934 的原目的不靠名字）。
+  - 「推送到在线」（详情头部，仅本地行）：同名在线行存在 → 走 #4377 同一套 remap
+    （在线行的落点 / IO 底稿尽量保留，消失端口摘线并上报），rawJson / positions
+    以本地行为准；不存在 → 新建在线行并逐字拷贝封装底稿（paramMap / workflowIO /
+    模式），模型标签不拷。
+- 落点：`src/server/db/schema.ts`（partial index）、
+  `src/lib/core/repository-workflow-template.ts`（findOnlineTwinForUser /
+  findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
+  （`publishToOnline` / 本地导入幂等分支）、详情头部按钮（`DetailHeader`）。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
@@ -832,11 +854,11 @@
   当前工作流 IO 的**全量输入端口**为行（与 IO 预览同一份拆分），本次有提交
   值就覆盖、没有就显示 IO 默认值并标注「默认值」，展示名取 IO 作者标签
   （如 `replace` 口显示为 `prompt`，原始 pin 名留在悬停提示里）。IO 源必须是
-   `workflow.detailFull` 的富化结果（ISSUE #5118）：轻量 `workflow.detail` 只给
-   落库的原始勾选列、label 为空，历史会退回 `replace` / `aspect_ratio` 这类 pin 名，
-   且没提交值的端口整行缺失；切到富化 IO 后名称与 IO 预览逐字一致、全量端口都在。
-   工作流已删 / 详情未回时如实回落 pin 名，不编。头部另显示与卡片同口径的
-   **生成耗时**（ISSUE #5115）。提示词这类
+  `workflow.detailFull` 的富化结果（ISSUE #5118）：轻量 `workflow.detail` 只给
+  落库的原始勾选列、label 为空，历史会退回 `replace` / `aspect_ratio` 这类 pin 名，
+  且没提交值的端口整行缺失；切到富化 IO 后名称与 IO 预览逐字一致、全量端口都在。
+  工作流已删 / 详情未回时如实回落 pin 名，不编。头部另显示与卡片同口径的
+  **生成耗时**（ISSUE #5115）。提示词这类
   长文案行定高 + 纵向滚动，完整文案始终在 DOM 里。
   弹窗内**没有编辑性入口**（#4841）：评分 / 收藏行与「放大 / 局部重绘」面板
   已撤走（分别见 FR-QA-08 / FR-QA-09），重试走任务卡（FR-GN-05 的带参预填）。
@@ -884,7 +906,7 @@
   完整队列位次、空位次降级和三源刷新。
   顶部操作区还有生图**暂停 / 恢复**（播放 / 暂停图标随状态切换，暂停后当前任务
   跑完即不再领生图任务，状态落库重启不丢；暂停期间排队任务行写一条「生图已暂停」等待提示，侧栏「队列」行
-   也显示「暂停」角标——卡住这件事在任务行与页签上都要看得见，ISSUE #5143）与**取消全部**（危险色按钮 + 二次
+  也显示「暂停」角标——卡住这件事在任务行与页签上都要看得见，ISSUE #5143）与**取消全部**（危险色按钮 + 二次
   确认，一键取消当前用户所有非终态任务，含正在生成的那一条；他人任务与终态
   任务不动，部分失败如实报数）。顶部四张统计卡（运行中 / 排队中 / 今日完成 / 失败）一律取**服务端按状态分组的全量计数**，不受列表 `take` 上限截断，与「还有 N 个在排队」的操作条 / 横幅同一口径；列表仍限量展示，挤满排队行时统计卡不得偏小（ISSUE #5073）。跑动中卡片可展开「统一输入 / 请求信息」：统一输入与测试模型页同源（完整可读），请求面板复用同款读数组件显示提交时落库的本地任务输入；模型适配器翻译后的上游请求是实时预览、未随任务落库，面板如实标注不编造（ISSUE #5075）。展开区同时给出生成进度条、就地执行日志与请求返回读数，不另跳弹窗才能看（ISSUE #5093）。排队行可**提前执行**：行上「提前」按钮把该条挪到队首，只改排序值、不改提交时刻；运行中 / 终态没有该动作，行在这期间被领走时如实回报「已开跑无法调整」，不假装成功。
 - 落点：`src/components/studio/queue/QueueMonitor.tsx`、
@@ -2306,5 +2328,5 @@
 - 状态：已上线（#5126）
 - 需求：与服饰库完全同构的复制 / 批量生图 / 单条取消 / 成品入库。
 - 行为与验收：与 FR-CO-03 逐条一致；两页共用 `useResearchLibrary` + `ResearchLibraryView`
-  + `ResearchResultCard`，不新造第二套（规范 12 §12.12 / 硬规则 20）。
+  - `ResearchResultCard`，不新造第二套（规范 12 §12.12 / 硬规则 20）。
 - 落点：`src/components/studio/accessories/AccessoryLibrary.tsx`、`src/components/studio/research/**`。

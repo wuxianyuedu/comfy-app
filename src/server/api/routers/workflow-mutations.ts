@@ -69,6 +69,13 @@ function isPositionMap(value: unknown): value is Record<string, [number, number]
   );
 }
 
+/** 库内 modes 列（JSON 文本，空列 "[]"）→ 数组（建行入参形状）。
+ *  形状不符按空清单处理 —— 推送建行时宁可少带模式，不带进坏数据。 */
+function parseModesColumn(value: unknown): Array<string> {
+  const parsed: unknown = typeof value === "string" && value !== "" ? JSON.parse(value) : value;
+  return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+}
+
 /**
  * 两个导入分支共用的 name 归一（#4049）：trim、空串回落 fallback、上限与
  * 入参 schema 的 200 对齐——此前本地导入分支不截断、粘贴 JSON 分支静默截 80
@@ -144,6 +151,28 @@ export const workflowMutationProcedures = {
             ?.replace(/\.(?:json|workflow)$/i, "")
             .trim() ?? "未命名工作流";
         const name = resolveWorkflowName(body.name, fallbackName);
+        /* 双击幂等（#5338）：本地行不再按名唯一（partial index 只约束在线行），
+         * 双击重复导入的防重改由**内容校验和**承接 —— 同一用户同校验和的行
+         * 已存在时直接返回它，不落第二条。 */
+        if (imported.sourceChecksum) {
+          const existing = await workflowTemplateRepository.findBySourceChecksum(
+            ctx.user.id,
+            imported.sourceChecksum,
+          );
+          if (existing) {
+            return {
+              id: existing.id,
+              name: existing.name,
+              taskType: existing.taskType,
+              paramMap: existing.paramMap,
+              format: imported.format,
+              sourcePath: imported.sourcePath,
+              source: imported.sourcePath ? "local" : "online",
+              warnings: undefined,
+              hasPositions: !!existing.positions,
+            };
+          }
+        }
         const modes = Array.isArray(body.modes) && body.modes.length > 0 ? body.modes : undefined;
         const defaultMode =
           typeof body.defaultMode === "string" && body.defaultMode ? body.defaultMode : modes?.[0];
@@ -670,6 +699,77 @@ export const workflowMutationProcedures = {
         /* 详情缓存 TTL 30s：不清的话转换后进详情仍会吃到按「本地」算的旧缓存。 */
         invalidateWorkflowDetailCache(ctx.user.id, existing.id);
         return { ok: true, converted: true };
+      });
+    }),
+
+  /* POST /api/workflows/[id]/publish-to-online —— 本地行推送到同名在线稳定版
+   * （#5338）。双轨模型：本地行原地不动（继续跟踪磁盘），在线行 find-or-create：
+   *   · 已有同名在线行 → 走 #4377 的同一套 remap（在线行的落点 / IO 底稿保留，
+   *     消失端口摘线并上报），rawJson / positions 以本地行当前内容为准；
+   *   · 没有 → 建一条在线行，逐字拷贝本地行的内容与封装底稿（paramMap /
+   *     workflowIO / 模式），模型标签不拷（在线稳定版的标签自行管理）。
+   * 在线同名唯一由 partial index 保证；并发推送撞索引时如实报 409。 */
+  publishToOnline: authedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      return workflowUpdateMutex.run(input.id, async () => {
+        const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+        if (!existing) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+        }
+        if (existing.sourcePath === null) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "在线工作流本身就是稳定版，无需推送；本地工作流才有「推送到在线」",
+          });
+        }
+        if (!existing.rawJson || !isPlainRecord(existing.rawJson)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "这条本地工作流没有 RAW 原件，无法推送",
+          });
+        }
+        const twin = await workflowTemplateRepository.findOnlineTwinForUser(
+          ctx.user.id,
+          existing.name,
+        );
+        if (twin) {
+          /* 双轨在线侧已存在：#4377 同一套 remap（连线尽量保持、断线上报）。 */
+          const remap = remapForUpdate({
+            paramMap: twin.paramMap,
+            workflowIO: twin.workflowIO,
+            oldRawJson: twin.rawJson,
+            newRawJson: existing.rawJson,
+          });
+          const updated = await workflowTemplateRepository.update(twin.id, {
+            rawJson: existing.rawJson,
+            paramMap: remap.paramMap,
+            workflowIO: remap.workflowIO,
+            positions: existing.positions,
+          });
+          invalidateWorkflowDetailCache(ctx.user.id, twin.id);
+          return {
+            created: false,
+            twinId: twin.id,
+            template: updated,
+            broken: remap.broken,
+            droppedIOKeys: remap.droppedIOKeys,
+          };
+        }
+        const created = await workflowTemplateRepository.createImported({
+          userId: ctx.user.id,
+          name: existing.name,
+          taskType: existing.taskType,
+          rawJson: existing.rawJson,
+          positions: existing.positions,
+          paramMap: existing.paramMap,
+          workflowIO: existing.workflowIO,
+          /* 库内 modes 列是 JSON 文本；建行入参要数组，空列落 []。 */
+          modes: parseModesColumn(existing.modes),
+          defaultMode: existing.defaultMode,
+        });
+        invalidateWorkflowDetailCache(ctx.user.id, created.id);
+        return { created: true, twinId: created.id, template: created };
       });
     }),
 };

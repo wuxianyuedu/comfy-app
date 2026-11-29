@@ -4,7 +4,16 @@
 // 纯展示；「导入画布」与右上角按钮同款式。
 
 import { useState } from "react";
-import { CloudUpload, Download, Edit3, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import {
+  CloudUpload,
+  Download,
+  Edit3,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  UploadCloud,
+} from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -22,11 +31,14 @@ type DetailHeaderProps = {
   /** 「转为在线」进行中（本条工作流的转换请求在飞）。 */
   busyConvert: boolean;
   busyDownload: boolean;
+  busyPublish: boolean;
   busyResync: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
   /** 仅本地工作流可转在线；在线 / 未载入占位行不渲染该按钮。 */
   canConvert: boolean;
+  /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
+  canPublish: boolean;
   canResync: boolean;
   isTechnical: boolean;
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
@@ -36,6 +48,7 @@ type DetailHeaderProps = {
   onDelete: () => void;
   onDownload: () => void;
   onEdit: () => void;
+  onPublish: () => void;
   onResync: () => void;
   onUpdateJson: () => void;
   onUse: () => void;
@@ -49,12 +62,14 @@ export function DetailHeader({
   workflow,
   usable,
   canConvert,
+  canPublish,
   canResync,
   showUpdateJson,
   missing,
   isTechnical,
   busyConvert,
   busyDownload,
+  busyPublish,
   busyResync,
   busyUpdateJson,
   meta,
@@ -63,6 +78,7 @@ export function DetailHeader({
   onDownload,
   onDelete,
   onConvert,
+  onPublish,
   onUpdateJson,
   onUse,
 }: DetailHeaderProps) {
@@ -242,6 +258,23 @@ export function DetailHeader({
               label={busyConvert ? "转换中" : "转为在线"}
               onClick={onConvert}
               title="转为在线工作流：不再跟踪磁盘文件，原文件变为未载入状态"
+            />
+          )}
+          {/* 推送到同名在线稳定版（#5338）：复制语义 —— 本地行原地不动，在线侧
+              find-or-create 并按 #4377 同步内容；没有同名在线行就建一条。 */}
+          {canPublish && (
+            <ActionButton
+              disabled={busyPublish}
+              icon={
+                busyPublish ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <UploadCloud className="size-3.5" />
+                )
+              }
+              label={busyPublish ? "推送中" : "推送到在线"}
+              onClick={onPublish}
+              title="推送到同名在线稳定版：本地行原地不动，在线侧无则新建、有则按连线保持口径同步"
             />
           )}
           <ActionButton

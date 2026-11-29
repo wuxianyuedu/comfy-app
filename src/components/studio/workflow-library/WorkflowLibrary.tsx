@@ -208,6 +208,7 @@ export function WorkflowLibrary({
                 allModelTags={c.modelTags}
                 isBundleBusy={c.isBundleBusy}
                 isConvertBusy={c.isConvertBusy}
+                isPublishBusy={c.isPublishBusy}
                 isResyncBusy={c.isResyncBusy}
                 onConvertToOnline={(id, name) => {
                   void c.handleConvertToOnline(id, name);
@@ -221,6 +222,9 @@ export function WorkflowLibrary({
                 onPatchModes={c.patchModes}
                 onPatchParamMap={c.patchParamMap}
                 onPatchWorkflowIO={c.patchWorkflowIO}
+                onPublishToOnline={(id, name) => {
+                  void c.handlePublishToOnline(id, name);
+                }}
                 onResync={(id, name) => {
                   void c.handleResync(id, name);
                 }}

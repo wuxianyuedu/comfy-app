@@ -389,9 +389,15 @@ export const workflowTemplate = sqliteTable(
     // workflow.list 的 listForUser：按 userId 过滤 + createdAt desc 排序。仅有
     // userId 单列索引时仍需整段临时 B-tree 排序；复合索引让有序扫描走索引。
     index("wt_user_created_idx").on(t.userId, t.createdAt),
-    // 同一用户的模板名唯一（#3934）：本地导入 / 粘贴 JSON 双击不再落重复模板，
-    // 改名撞名转业务 409。存量重复由 db-unique-sweep 在建索引前清洗。
-    uniqueIndex("wt_user_name_uniq").on(t.userId, t.name),
+    // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线 = 数据库
+    // 稳定版、同名唯一，本地行不受名字约束（同名双轨）——但这个约束的库级闸
+    // 做不了，与上面 task 表那条同一条先例：drizzle-kit 0.31 的 SQLite push 用
+    // pragma_index_list/info 收集索引，**读不到 WHERE 子句**，partial index 在
+    // 它眼里永远是无条件索引 ⇒ 每次 push 都 DROP+CREATE、两次不收敛（实测，
+    // 建了会让 pnpm db:push 永久红）。该索引由 db-unique-sweep.mjs 的
+    // ensureWorkflowTemplateNameUniqIndex 在 push / migrate / 启动自动同步成功
+    // 之后幂等创建（IF NOT EXISTS + 旧全量形态替换）；双击重复导入的防重改由
+    // 内容校验和幂等承接（workflow-mutations 本地导入分支）。
   ],
 );
 

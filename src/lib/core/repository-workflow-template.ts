@@ -90,6 +90,36 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     return wf?.userId === userId ? wf : null;
   }
 
+  /** 同名**在线**行（sourcePath IS NULL，#5338）：「推送到在线稳定版」的
+   *  find-or-create 用它找双轨的在线一侧。partial index 保证同一用户最多一条。 */
+  async findOnlineTwinForUser(userId: string, name: string): Promise<WorkflowTemplate | null> {
+    const rows = await db
+      .select()
+      .from(workflowTemplate)
+      .where(
+        and(
+          eq(workflowTemplate.userId, userId),
+          eq(workflowTemplate.name, name),
+          isNull(workflowTemplate.sourcePath),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  /** 同内容校验和的已入库行（#5338）：本地文件导入的**双击幂等**承接
+   *  （原 (userId, name) 全量唯一索引在 partial 化后不再拦本地同名重复）。 */
+  async findBySourceChecksum(userId: string, checksum: string): Promise<WorkflowTemplate | null> {
+    const rows = await db
+      .select()
+      .from(workflowTemplate)
+      .where(
+        and(eq(workflowTemplate.userId, userId), eq(workflowTemplate.sourceChecksum, checksum)),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   /** 「这条工作流有没有绑着一个本地源文件」那一段元数据 —— **真投影**。
    *
    *  这里原本是一个 `findByIdForUserSelect(userId, id, _select?: unknown)`：
@@ -169,6 +199,9 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     sourcePath?: string | null;
     taskType: string;
     userId: string;
+    /** 预先算好的对外 IO 条目表（#5338：推送在线双轨建行时逐字拷贝源行的
+     *  封装底稿；常规导入不传，富化链照旧现派生）。 */
+    workflowIO?: unknown;
   }): Promise<WorkflowTemplate> {
     const rows = await db
       .insert(workflowTemplate)
@@ -177,6 +210,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         name: input.name,
         taskType: input.taskType,
         paramMap: input.paramMap,
+        workflowIO: input.workflowIO,
         rawJson: input.rawJson,
         hasRaw: listHasRaw(input.rawJson),
         positions: input.positions,
