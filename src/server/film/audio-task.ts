@@ -12,7 +12,8 @@ import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { appendFilmLog } from "./film-log";
 import { shouldRetryTts } from "./voice-track";
 
-type ShotWithParams = { id: string; params: unknown };
+/** 逐镜音频同步消费的最小镜头形状（ISSUE #5320）：导出后随 `syncShotAudio` 的签名进 API 文档。 */
+export type ShotWithParams = { id: string; params: unknown };
 
 function isResultImages(v: unknown): v is Array<{ localPath?: string; mediaType?: unknown }> {
   return Array.isArray(v);
