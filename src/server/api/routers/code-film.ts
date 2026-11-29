@@ -31,6 +31,7 @@ import {
 import { renderSeason } from "~/server/codefilm/season-orchestrator";
 import { compileRenderPlan } from "~/lib/codefilm/render-plan";
 import { renderVideo } from "~/server/codefilm/render-video";
+import { renderThree } from "~/server/codefilm/render-three";
 
 /** 入参就是合同 JSON；用 z.unknown 接住后由 contract-schema 做唯一校验，
  *  这样 ZodError 的字段路径就是合同字段路径，不套一层 input 外壳。 */
@@ -186,7 +187,14 @@ export const codeFilmRouter = createTRPCRouter({
   /** P3-B：代码渲染路径。合同过 QA → 编译 RenderPlan → ffmpeg 出 mp4。
    *  只接受合同（不接受任意 RenderPlan），避免外部构造任意滤镜参数。 */
   renderVideo: authedProcedure
-    .input(z.object({ contract: z.unknown(), renderId: z.string().min(1) }))
+    .input(
+      z.object({
+        backend: z.enum(["ffmpeg", "three"]).default("ffmpeg"),
+        contract: z.unknown(),
+        frameStep: z.number().int().positive().optional(),
+        renderId: z.string().min(1),
+      }),
+    )
     .mutation(async ({ input }) => {
       const contract = parseContract(input.contract);
       const report = checkContract(contract);
@@ -198,6 +206,9 @@ export const codeFilmRouter = createTRPCRouter({
             .join("; ")}`,
         });
       }
-      return renderVideo(compileRenderPlan(contract), input.renderId);
+      const plan = compileRenderPlan(contract);
+      return input.backend === "three"
+        ? renderThree({ frameStep: input.frameStep, plan, renderId: input.renderId })
+        : renderVideo(plan, input.renderId);
     }),
 });
