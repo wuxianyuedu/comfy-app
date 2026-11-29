@@ -15,6 +15,7 @@ import {
   History,
   Home,
   Image as ImageIcon,
+  Images,
   ListChecks,
   Palette,
   Puzzle,
@@ -43,6 +44,7 @@ export type WorkspaceView =
   | "canvas"
   | "models"
   | "assets"
+  | "referenceLibrary"
   | "characters"
   | "style"
   | "face"
@@ -137,6 +139,14 @@ export const NAV_ITEMS: Array<NavItem> = [
     label: "资产库",
     enabled: true,
     icon: <AtSign size={22} strokeWidth={1.8} />,
+  },
+  {
+    /* 参考素材库（ISSUE #5331）：本地姿势 / 服装 / 人像三库的结构化浏览与三槽配方，
+     * 与资产库同族的沉淀型全局库；素材落在产物根 reference-library/，不随包分发。 */
+    id: "referenceLibrary",
+    label: "参考素材库",
+    enabled: true,
+    icon: <Images size={22} strokeWidth={1.8} />,
   },
   {
     /* 角色库（ISSUE #5009）：跨项目的二次元角色档案池——详细描述 + 从描述

@@ -100,6 +100,13 @@ export const AssetLibraryView = lazyView("assets", () =>
   import("~/components/studio/assets/AssetLibrary").then((mod) => mod.AssetLibrary),
 );
 
+/* 参考素材库（ISSUE #5331）：姿势 / 服装 / 人像三库浏览与三槽配方，全局视图。 */
+export const ReferenceLibraryView = lazyView("referenceLibrary", () =>
+  import("~/components/studio/reference-library/ReferenceLibrary").then(
+    (mod) => mod.ReferenceLibrary,
+  ),
+);
+
 /* 角色库（ISSUE #5009）：跨项目二次元角色档案池（描述 + 特征标签 + 立绘 + 标签搜索），
  * 与资产库同族的全局视图。 */
 export const CharacterLibraryView = lazyView("characters", () =>
