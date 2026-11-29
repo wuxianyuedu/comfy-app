@@ -17,7 +17,9 @@ import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { comfyImageUrl } from "~/lib/media/media-url";
 import type { ReferenceRole } from "~/lib/workshop/reference-roles";
+import { normalizeSegments, type ShotSegment } from "~/lib/workshop/segments";
 import { ShotCoverageSection } from "./ShotCoverageSection";
+import { ShotSegmentsSection } from "./ShotSegmentsSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
@@ -52,6 +54,8 @@ export type ShotInspectorProps = {
   onReferenceImagesChange: (id: string, images: Array<string>) => void;
   /** 参考图职责列表写回（逐槽）。 */
   onRolesChange: (id: string, roles: Array<ReferenceRole>) => void;
+  /** 生成选段列表写回。 */
+  onSegmentsChange: (id: string, segments: Array<ShotSegment>) => void;
   /** 本条目的实时进度（0~100）。 */
   progress: number;
   shot: Shot;
@@ -73,6 +77,7 @@ export function ShotInspector({
   onPromptChange,
   onReferenceImagesChange,
   onRolesChange,
+  onSegmentsChange,
   progress,
   shot,
 }: ShotInspectorProps) {
@@ -227,6 +232,20 @@ export function ShotInspector({
         trigger="机位覆盖"
       >
         <ShotCoverageSection allShots={allShots} onChange={onCoverageChange} shot={shot} />
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="生成选段"
+      >
+        <ShotSegmentsSection
+          onChange={(segments) => {
+            onSegmentsChange(shot.id, segments);
+          }}
+          segments={normalizeSegments(shot.segments)}
+        />
       </Disclosure>
 
       <Disclosure
