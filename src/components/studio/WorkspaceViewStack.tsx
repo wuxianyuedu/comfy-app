@@ -6,7 +6,7 @@
  * 懒加载声明统一在 `./LazyViews`（自愈 + 预热只有一份实现）；一项目一页签（ISSUE #4765）之后，画布 / 工坊 / 资源库 / 产出 / 成片由项目页容器（`ProjectWorkspace`）按左列表分区拉起，这里只剩「project」一个项目分支。
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 
 import {
   HomePage,
@@ -44,7 +44,7 @@ import { ProjectWorkspace } from "./project-workspace/ProjectWorkspace";
 import type { ViewTab } from "./workspace-tabs";
 import type { WorkspaceView } from "./NavItems";
 import { ViewTabActiveProvider } from "./ViewActions";
-import { ViewOpenReport, ViewOpenedAtContext, type ViewOpenedAtLookup } from "./ViewOpenReport";
+import { ViewOpenReport, ViewOpenedAtContext } from "./ViewOpenReport";
 import { startLazyViewPrefetch } from "./lazy-view-prefetch";
 
 /* 非活跃视图降级的判据收在 ./heavy-view（默认降级 + 显式例外）：#5196 起不再
@@ -89,6 +89,224 @@ export type WorkspaceViewStackProps = {
   tabs: Array<ViewTab>;
 };
 
+/** renderView 需要的外部接线 —— 单独收成一份对象，便于 memo 子组件逐项比较引用。 */
+type ViewRenderDeps = Pick<
+  WorkspaceViewStackProps,
+  | "onConsumeModelTestRetry"
+  | "onConsumePendingWorkflow"
+  | "onConsumeSettingsSection"
+  | "onDeleteProject"
+  | "onEnterProject"
+  | "onExitProject"
+  | "onHomeNavigate"
+  | "onNavigate"
+  | "onNewProject"
+  | "onOpenCanvasProject"
+  | "onOpenComfyui"
+  | "onOpenProject"
+  | "onReprintToModelTest"
+  | "onShowAllProjects"
+  | "onUseWorkflow"
+  | "pendingCanvasWorkflow"
+  | "pendingModelTestRetry"
+  | "recentProjects"
+  | "settingsSection"
+>;
+
+/** 某一个页签该渲染什么 —— 按页签取值（顶层纯函数，供 memo 子树稳定引用）。 */
+function renderView(deps: ViewRenderDeps, tab: ViewTab) {
+  const {
+    onConsumeModelTestRetry,
+    onConsumePendingWorkflow,
+    onConsumeSettingsSection,
+    onDeleteProject,
+    onEnterProject,
+    onExitProject,
+    onHomeNavigate,
+    onNavigate,
+    onNewProject,
+    onOpenCanvasProject,
+    onOpenComfyui,
+    onOpenProject,
+    onReprintToModelTest,
+    onShowAllProjects,
+    onUseWorkflow,
+    pendingCanvasWorkflow,
+    pendingModelTestRetry,
+    recentProjects,
+    settingsSection,
+  } = deps;
+  const view = tab.view;
+  if (view === "home") {
+    return (
+      <HomePage
+        onNavigate={onHomeNavigate}
+        onNewProject={onNewProject}
+        onOpenCanvasProject={onOpenCanvasProject}
+        onOpenProject={onOpenProject}
+        onShowAllProjects={onShowAllProjects}
+        recentProjects={recentProjects}
+      />
+    );
+  }
+  // 项目优先闸门：进入项目界面（主页 / 画布 / 工坊 / 资源库 / 产出 / 成片）前必须先有项目。
+  if (isProjectTab(view) && (tab.projectId === null || tab.projectId === "")) {
+    return <ProjectGate onEnter={onEnterProject} onExit={onExitProject} />;
+  }
+  switch (view) {
+    case "project": {
+      return (
+        <ProjectWorkspace
+          onConsumePendingWorkflow={onConsumePendingWorkflow}
+          onDeleteProject={onDeleteProject}
+          onNavigate={onNavigate}
+          pendingWorkflow={pendingCanvasWorkflow}
+          projectId={tab.projectId ?? ""}
+          projectName={recentProjects.find((p) => p.id === tab.projectId)?.name ?? "未命名项目"}
+        />
+      );
+    }
+
+    case "works": {
+      return <WorksGallery onOpenCanvasProject={onOpenCanvasProject} onOpenTask={onOpenProject} />;
+    }
+
+    case "models": {
+      return <ModelLibrary />;
+    }
+
+    case "history": {
+      return <HistoryList onOpenTask={onOpenProject} onReprintToModelTest={onReprintToModelTest} />;
+    }
+
+    case "queue": {
+      return <QueueMonitor onOpenComfyui={onOpenComfyui} />;
+    }
+
+    case "assets": {
+      return <AssetLibraryView />;
+    }
+
+    case "referenceLibrary": {
+      return <ReferenceLibraryView />;
+    }
+
+    case "characters": {
+      return <CharacterLibraryView />;
+    }
+
+    case "style": {
+      return <StyleLibraryView />;
+    }
+
+    case "face": {
+      return <FaceLibraryView />;
+    }
+
+    case "costumes": {
+      return <CostumeLibraryView />;
+    }
+
+    case "accessories": {
+      return <AccessoryLibraryView />;
+    }
+
+    case "comfyui": {
+      return <ComfyuiControl />;
+    }
+
+    case "settings": {
+      return (
+        <SettingsView
+          fillHeight
+          initialSection={settingsSection}
+          onConsumeSection={onConsumeSettingsSection}
+        />
+      );
+    }
+
+    case "model-adapters": {
+      return <ModelAdaptersView />;
+    }
+
+    case "model-test": {
+      return (
+        <ModelTestView
+          onConsumeReprint={onConsumeModelTestRetry}
+          pendingReprint={pendingModelTestRetry}
+        />
+      );
+    }
+
+    case "mode-contract": {
+      return <ModeContractView />;
+    }
+
+    case "uiKit": {
+      /* 与 settings 同形：页签里由本栈的 `h-full` 给出高度，控件总览自己那根
+       * 滚动条才滚得起来（ISSUE #3798）。独立路由 `/ui-kit` 不传，走视口档。 */
+      return <UIKitGalleryView fillHeight />;
+    }
+
+    case "workflows": {
+      return <WorkflowLibrary onUse={onUseWorkflow} />;
+    }
+
+    case "console": {
+      return <ConsoleView />;
+    }
+
+    default: {
+      return null;
+    }
+  }
+}
+
+/**
+ * 单个页签的容器（ISSUE #5343）—— memo 化后，切页签时只有「刚激活」与「刚
+ * 切走」两页的 `isActive` / `openedAt` 会变，其余隐藏页的 props 逐项不变、
+ * 整棵子树 bail out。旧版在 `tabs.map` 里现造每一页的元素，父级每次切页都
+ * 重渲所有页签，藏在 `<Activity mode="hidden">` 里的重库（脸 / 服饰 / 装饰
+ * 各约 492 个 DOM 节点）因此每切一次都做一遍 deferred 渲染，叠加 Chrome 对
+ * `aria-hidden` 切换的无障碍树 / 布局重算，就是切页签的卡感来源。
+ */
+const ViewPane = memo(function ViewPane({
+  deps,
+  isActive,
+  openedAt,
+  tab,
+}: {
+  deps: ViewRenderDeps;
+  isActive: boolean;
+  openedAt: number | null;
+  tab: ViewTab;
+}) {
+  const inner = isLazyView(tab.view) ? (
+    <ViewOpenedAtContext.Provider value={openedAt}>
+      {renderView(deps, tab)}
+    </ViewOpenedAtContext.Provider>
+  ) : (
+    <ViewOpenedAtContext.Provider value={openedAt}>
+      <ViewOpenReport view={tab.view}>{renderView(deps, tab)}</ViewOpenReport>
+    </ViewOpenedAtContext.Provider>
+  );
+  /* 重视图非活跃降级（ISSUE #4677）：DOM 摘除、状态保留、隐藏期零渲染。 */
+  const content = isHeavyView(tab.view) ? (
+    <HeavyViewGate active={isActive}>{inner}</HeavyViewGate>
+  ) : (
+    inner
+  );
+  return (
+    <div
+      aria-hidden={!isActive}
+      className={isActive ? "h-full" : "hidden h-full"}
+      data-view={tab.view}
+    >
+      <ViewTabActiveProvider active={isActive}>{content}</ViewTabActiveProvider>
+    </div>
+  );
+});
+
 export function WorkspaceViewStack({
   tabs,
   activeKey,
@@ -113,201 +331,83 @@ export function WorkspaceViewStack({
   onConsumeModelTestRetry,
   pendingModelTestRetry,
 }: WorkspaceViewStackProps) {
-  /**
-   * 某一个页签该渲染什么 —— **按页签取值**，不再按「当前视图」取值。项目类视图
-   * 一律折叠成 view = "project" 的单页签（一项目一页签，ISSUE #4765），项目 id
-   * 取**页签自己绑定的那份**（多项目页签同场时各渲染各的，不读全局活跃）。
-   */
-  const renderView = (tab: ViewTab) => {
-    const view = tab.view;
-    if (view === "home") {
-      return (
-        <HomePage
-          onNavigate={onHomeNavigate}
-          onNewProject={onNewProject}
-          onOpenCanvasProject={onOpenCanvasProject}
-          onOpenProject={onOpenProject}
-          onShowAllProjects={onShowAllProjects}
-          recentProjects={recentProjects}
-        />
-      );
-    }
-    // 项目优先闸门：进入项目界面（主页 / 画布 / 工坊 / 资源库 / 产出 / 成片）前必须先有项目。
-    if (isProjectTab(view) && (tab.projectId === null || tab.projectId === "")) {
-      return <ProjectGate onEnter={onEnterProject} onExit={onExitProject} />;
-    }
-    switch (view) {
-      case "project": {
-        return (
-          <ProjectWorkspace
-            onConsumePendingWorkflow={onConsumePendingWorkflow}
-            onDeleteProject={onDeleteProject}
-            onNavigate={onNavigate}
-            pendingWorkflow={pendingCanvasWorkflow}
-            projectId={tab.projectId ?? ""}
-            projectName={recentProjects.find((p) => p.id === tab.projectId)?.name ?? "未命名项目"}
-          />
-        );
-      }
-
-      case "works": {
-        return (
-          <WorksGallery onOpenCanvasProject={onOpenCanvasProject} onOpenTask={onOpenProject} />
-        );
-      }
-
-      case "models": {
-        return <ModelLibrary />;
-      }
-
-      case "history": {
-        return (
-          <HistoryList onOpenTask={onOpenProject} onReprintToModelTest={onReprintToModelTest} />
-        );
-      }
-
-      case "queue": {
-        return <QueueMonitor onOpenComfyui={onOpenComfyui} />;
-      }
-
-      case "assets": {
-        return <AssetLibraryView />;
-      }
-
-      case "referenceLibrary": {
-        return <ReferenceLibraryView />;
-      }
-
-      case "characters": {
-        return <CharacterLibraryView />;
-      }
-
-      case "style": {
-        return <StyleLibraryView />;
-      }
-
-      case "face": {
-        return <FaceLibraryView />;
-      }
-
-      case "costumes": {
-        return <CostumeLibraryView />;
-      }
-
-      case "accessories": {
-        return <AccessoryLibraryView />;
-      }
-
-      case "comfyui": {
-        return <ComfyuiControl />;
-      }
-
-      case "settings": {
-        return (
-          <SettingsView
-            fillHeight
-            initialSection={settingsSection}
-            onConsumeSection={onConsumeSettingsSection}
-          />
-        );
-      }
-
-      case "model-adapters": {
-        return <ModelAdaptersView />;
-      }
-
-      case "model-test": {
-        return (
-          <ModelTestView
-            onConsumeReprint={onConsumeModelTestRetry}
-            pendingReprint={pendingModelTestRetry}
-          />
-        );
-      }
-
-      case "mode-contract": {
-        return <ModeContractView />;
-      }
-
-      case "uiKit": {
-        /* 与 settings 同形：页签里由本栈的 `h-full` 给出高度，控件总览自己那根
-         * 滚动条才滚得起来（ISSUE #3798）。独立路由 `/ui-kit` 不传，走视口档。 */
-        return <UIKitGalleryView fillHeight />;
-      }
-
-      case "workflows": {
-        return <WorkflowLibrary onUse={onUseWorkflow} />;
-      }
-
-      case "console": {
-        return <ConsoleView />;
-      }
-
-      default: {
-        return null;
-      }
-    }
-  };
-
   /* 当前屏「打开时刻」的记账 —— 交给 `ViewOpenReport` 在内容挂载点多读一次，由它算出「内容真的出现」减去这一步的耗时。
-   * 为什么是**成对**的 `{ view, at }` 而不是裸时刻：时刻与对应视图必须绑一起，否则「刚激活、时刻还没换」那一帧里，新视图会拿到上一屏的旧时刻、算出垃圾耗时（React 子 effect 先于父 effect，内容侧先读到 provider）；绑成一对后该帧读到 `null`（视图对不上）⇒ 只记一条正确的。
-   * 计时刻意放在 **effect** 里：渲染期调用 `performance.now()` 属 React 的不纯调用（`react-hooks/purity` 会红），effect 里则合规。 */
-  const [opened, setOpened] = useState<{
-    at: number;
-    view: WorkspaceView;
-  } | null>(null);
+   * 时刻与对应视图成对存放（同一视图的两个项目页签算同一屏）；计时刻意放在
+   * effect 里：渲染期调用 `performance.now()` 属 React 的不纯调用，effect 里合规。 */
+  const [opened, setOpened] = useState<{ at: number; view: WorkspaceView } | null>(null);
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     setOpened({ view: activeView, at: performance.now() });
   }, [activeView]);
 
-  /* 懒加载分块的空闲预热：挂载即启动（幂等，StrictMode 双跑只排一次）。
-   * 为什么要它：「界面打开」耗时里那段 15~23s 是点击之后才发出的 `import()`
-   * （dev 按需编译 / 生产现拉），提前要一遍，用户点开时直接兑现。 */
+  /* 懒加载分块的空闲预热：挂载即启动（幂等，StrictMode 双跑只排一次）。 */
   useEffect(() => {
     startLazyViewPrefetch();
   }, []);
 
-  /* 同一屏的不同页签共用同一个视图 id，与 `useWorkspaceTabs` 的口径一致。 */
-  const openedAtOf = useMemo<ViewOpenedAtLookup>(
-    () => (view) => (opened?.view === view ? opened.at : null),
-    [opened],
+  /* 传给 memo 子树的接线收成一份稳定对象：只有这些值真变了才让页签重渲。
+   * 切页签时它们全不变 ⇒ 两个 active 状态变化的页签之外的子树全部 bail out。 */
+  const deps = useMemo<ViewRenderDeps>(
+    () => ({
+      onConsumeModelTestRetry,
+      onConsumePendingWorkflow,
+      onConsumeSettingsSection,
+      onDeleteProject,
+      onEnterProject,
+      onExitProject,
+      onHomeNavigate,
+      onNavigate,
+      onNewProject,
+      onOpenCanvasProject,
+      onOpenComfyui,
+      onOpenProject,
+      onReprintToModelTest,
+      onShowAllProjects,
+      onUseWorkflow,
+      pendingCanvasWorkflow,
+      pendingModelTestRetry,
+      recentProjects,
+      settingsSection,
+    }),
+    [
+      onConsumeModelTestRetry,
+      onConsumePendingWorkflow,
+      onConsumeSettingsSection,
+      onDeleteProject,
+      onEnterProject,
+      onExitProject,
+      onHomeNavigate,
+      onNavigate,
+      onNewProject,
+      onOpenCanvasProject,
+      onOpenComfyui,
+      onOpenProject,
+      onReprintToModelTest,
+      onShowAllProjects,
+      onUseWorkflow,
+      pendingCanvasWorkflow,
+      pendingModelTestRetry,
+      recentProjects,
+      settingsSection,
+    ],
   );
 
   return (
     <AuroraBackgroundHost visible={activeView !== "home"}>
-      <ViewOpenedAtContext.Provider value={openedAtOf}>
-        {tabs.map((tab) => {
-          const isActive = tab.key === activeKey;
-          /* 懒加载视图的「界面打开」日志由 `lazyView` 包的内容自己记（它的测量点
-           * 在分块解析后）；即时加载的视图（首页 / 作品库…）在这里补包一层 —— 它
-           * 一激活就挂载，耗时天然接近 0，但「打开了」这件事要记下来。 */
-          const inner = isLazyView(tab.view) ? (
-            renderView(tab)
-          ) : (
-            <ViewOpenReport view={tab.view}>{renderView(tab)}</ViewOpenReport>
-          );
-          /* 重视图非活跃降级（ISSUE #4677）：DOM 摘除、状态保留、隐藏期零渲染。 */
-          const content = isHeavyView(tab.view) ? (
-            <HeavyViewGate active={isActive}>{inner}</HeavyViewGate>
-          ) : (
-            inner
-          );
-          return (
-            <div
-              aria-hidden={!isActive}
-              className={isActive ? "h-full" : "hidden h-full"}
-              data-view={tab.view}
-              key={tab.key}
-            >
-              {/* 「这一屏是不是当前页」：所有开过的屏都活着、也都会往顶栏的动作槽里
-                送按钮，不按页签过滤就会「四屏的按钮挤在同一条顶栏里」（见
-                `ViewActions` 里 `ViewTabActiveContext` 那段）。 */}
-              <ViewTabActiveProvider active={isActive}>{content}</ViewTabActiveProvider>
-            </div>
-          );
-        })}
-      </ViewOpenedAtContext.Provider>
+      {tabs.map((tab) => {
+        /* 打开时刻逐页签计算：切页签时只有「刚激活」与「刚切走」两页的值会变，
+         * 其余隐藏页的 value 逐字节不变，context 不向下传播。 */
+        const openedAt = opened?.view === tab.view ? opened.at : null;
+        return (
+          <ViewPane
+            deps={deps}
+            isActive={tab.key === activeKey}
+            key={tab.key}
+            openedAt={openedAt}
+            tab={tab}
+          />
+        );
+      })}
     </AuroraBackgroundHost>
   );
 }

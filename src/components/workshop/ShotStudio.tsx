@@ -462,6 +462,7 @@ export function ShotStudio({
           </div>
           {selectedShot !== null && (
             <ShotInspector
+              allShots={shots}
               busyCount={busyCount}
               channelLabel={channelLabel}
               error={errors[selectedShot.id]}
@@ -470,6 +471,9 @@ export function ShotStudio({
               modelReady={selectedCandidate !== null}
               onCancel={(s) => {
                 onCancelShot(s);
+              }}
+              onCoverageChange={(id, patch) => {
+                patchShot(id, patch);
               }}
               onGacha={(s, n) => {
                 void gachaShot(s, n);
