@@ -52,7 +52,12 @@ export function pushBlockedByTty(output) {
  * 换了输出格式、我们漏认了某类语句时，黑名单会把它当安全语句**直接执行**，
  * 白名单只会让用户多跑一次命令。
  */
-const SAFE_STATEMENT = /^(?:ALTER TABLE `[^`]+` ADD|CREATE TABLE\b|CREATE (?:UNIQUE )?INDEX\b)/i;
+/* DROP INDEX 也在白名单（#5358）：删索引不丢用户数据（索引只是检索结构，
+ * 建回来即可），与建索引对称——否则「改索引形态」这一整类合法变更没有任何
+ * 机器辅助出口（自动同步与 db:push --force 都拦，文档话术与现场脱节）。
+ * 清表 / 删列 / 重建表仍照旧交人工。 */
+const SAFE_STATEMENT =
+  /^(?:ALTER TABLE `[^`]+` ADD|CREATE TABLE\b|CREATE (?:UNIQUE )?INDEX\b|DROP INDEX\b)/i;
 
 /**
  * 「这一行看起来是一条 SQL」—— 只收这些行。

@@ -1,0 +1,1 @@
+DROP INDEX `wt_user_name_uniq`;

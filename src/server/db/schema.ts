@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   primaryKey,
 } from "drizzle-orm/sqlite-core";
-import { relations, sql } from "drizzle-orm";
+import { relations } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { cuid, dateNotNull, dateNull, user } from "./schema-common";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
@@ -389,15 +389,15 @@ export const workflowTemplate = sqliteTable(
     // workflow.list 的 listForUser：按 userId 过滤 + createdAt desc 排序。仅有
     // userId 单列索引时仍需整段临时 B-tree 排序；复合索引让有序扫描走索引。
     index("wt_user_created_idx").on(t.userId, t.createdAt),
-    // 同一用户**在线行**的模板名唯一（#5338，原 #3934 的 (userId, name) 全量唯一
-    // 改形态）：在线 = 数据库稳定版，同名唯一；本地行不再按名约束（同名双轨的
-    // 「本地开发版」），双击重复导入改由内容校验和幂等承接（workflow-mutations
-    // 的本地导入分支）。partial unique index 只在 sourcePath IS NULL 的行上生效。
-    // 存量重复由 db-unique-sweep 在建索引前清洗。注意 DROP INDEX + 带条件重建
-    // 不在启动自动同步白名单，拉取后需人工跑一次 pnpm db:push。
-    uniqueIndex("wt_user_name_uniq")
-      .on(t.userId, t.name)
-      .where(sql`${t.sourcePath} IS NULL`),
+    // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线 = 数据库
+    // 稳定版、同名唯一，本地行不受名字约束（同名双轨）——但这个约束的库级闸
+    // 做不了，与上面 task 表那条同一条先例：drizzle-kit 0.31 的 SQLite push 用
+    // pragma_index_list/info 收集索引，**读不到 WHERE 子句**，partial index 在
+    // 它眼里永远是无条件索引 ⇒ 每次 push 都 DROP+CREATE、两次不收敛（实测，
+    // 建了会让 pnpm db:push 永久红）。该索引由 db-unique-sweep.mjs 的
+    // ensureWorkflowTemplateNameUniqIndex 在 push / migrate / 启动自动同步成功
+    // 之后幂等创建（IF NOT EXISTS + 旧全量形态替换）；双击重复导入的防重改由
+    // 内容校验和幂等承接（workflow-mutations 本地导入分支）。
   ],
 );
 
