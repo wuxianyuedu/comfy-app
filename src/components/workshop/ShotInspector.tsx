@@ -17,7 +17,13 @@ import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { comfyImageUrl } from "~/lib/media/media-url";
 import type { ReferenceRole } from "~/lib/workshop/reference-roles";
-import { normalizeSegments, type ShotSegment } from "~/lib/workshop/segments";
+import {
+  normalizeAnchors,
+  normalizeSegments,
+  type ShotAnchors,
+  type ShotSegment,
+} from "~/lib/workshop/segments";
+import { ShotAnchorsSection } from "./ShotAnchorsSection";
 import { ShotCoverageSection } from "./ShotCoverageSection";
 import { ShotSegmentsSection } from "./ShotSegmentsSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
@@ -43,6 +49,8 @@ export type ShotInspectorProps = {
   isLocal: boolean;
   /** 是否已选中可用模型（生成按钮的放行判据）。 */
   modelReady: boolean;
+  /** 镜头五锚写回。 */
+  onAnchorsChange: (id: string, anchors: ShotAnchors) => void;
   onCancel: (shot: Shot) => void;
   /** 写回镜头的覆盖字段（父层整表 patch）。 */
   onCoverageChange: (id: string, patch: Partial<Shot>) => void;
@@ -67,6 +75,7 @@ export function ShotInspector({
   busyCount,
   channelLabel,
   error,
+  onAnchorsChange,
   gachaBusy,
   isLocal,
   modelReady,
@@ -85,6 +94,7 @@ export function ShotInspector({
   const [refError, setRefError] = React.useState<string | undefined>(undefined);
   const refUpload = useShotReferenceUpload(setRefError);
   const referenceImages = shot.referenceImages ?? [];
+  const shotsIndex = allShots.findIndex((item) => item.id === shot.id);
 
   return (
     <aside
@@ -222,6 +232,22 @@ export function ShotInspector({
             onRolesChange(shot.id, roles);
           }}
           rawRoles={shot.referenceRoles}
+        />
+      </Disclosure>
+
+      <Disclosure
+        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
+        marker="chevron"
+        panelClassName="border-border/60 border-t px-3 py-2.5"
+        trigger="跨镜五锚"
+      >
+        <ShotAnchorsSection
+          allShots={allShots}
+          anchors={normalizeAnchors(shot.anchors)}
+          index={shotsIndex}
+          onChange={(anchors) => {
+            onAnchorsChange(shot.id, anchors);
+          }}
         />
       </Disclosure>
 
