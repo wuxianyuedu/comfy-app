@@ -469,6 +469,9 @@ export function ShotStudio({
               gachaBusy={gachaAction.isBusy(selectedShot.id)}
               isLocal={isLocal}
               modelReady={selectedCandidate !== null}
+              onAnchorsChange={(id, anchors) => {
+                patchShot(id, { anchors });
+              }}
               onCancel={(s) => {
                 onCancelShot(s);
               }}
