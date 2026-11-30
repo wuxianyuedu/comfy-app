@@ -531,6 +531,15 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     的 sleep 命令并指向正确出口；钩子挂在本检出工作区 `.zcode/config.json` 的
     `hooks` 块（该目录不入库，换检出按同形重配，脚本在库内）。
 
+33. **众视图共用的提示级组件不持有 IO（ISSUE #5472）**：徽标 / 图标 / 小标签这类被几十处
+    调用的展示件，**不许**在组件体里自己取数（`useTRPC()` / `useQuery(` / `use<X>Format()` /
+    裸 `fetch(`）—— 那些**不挂 `TRPCProvider`** 的用例会整片**抛**
+    （`useTRPC() can only be used inside of a <TRPCProvider>`），#5452 一次红了 50 条。
+    结论由持有 IO 的那一层经 prop 往下传，省略即「这一处不按形态收」。执行者：
+    `scripts/gates/check-passive-view-io.cjs`（**硬闸，命中即阻断**，跑在 pre-commit 的 D0 档）；
+    口径见 [17-UI与逻辑分离.md](docs/standards/17-UI与逻辑分离.md) §17.3.1，
+    行为侧回归是 `DataLocationBadge.test.tsx` 的「没有 TRPCProvider 也能渲染」。
+
 ## 快速排障
 
 被提交门槛拦下时，先看报错指出的规范章节（分支守卫 → §13.6.1、文件结构 / 命名 → §12.8、源码控制字符 → §12.11、跨平台动作对照 → §9.5、CHANGELOG 碎片 → §13.10.5、**生成物与源同步** → §13.5.5 / §13.5.5.1、**「钩子怎么这么快/这么慢」→ §13.5.25**），**不要用 `--no-verify` 换一条干净历史**。

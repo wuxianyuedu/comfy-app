@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -10,31 +10,19 @@ import {
   isDataLocationId,
   type DataLocationCategory,
   type DataLocationId,
-  type DataLocationRunFormat,
 } from "~/lib/data-location/data-locations";
 
 import { TooltipProvider } from "../ui/tooltip";
 import { DataLocationBadge } from "./DataLocationBadge";
 import { DataLocationOverview } from "./DataLocationOverview";
 
-/* 运行形态（ISSUE #5450）由服务端过程给出，这里把它换成可注入的桩：
- * 本文件判的是「徽标 / 总表画成什么样」，不该为了一格形态去起一个 tRPC 客户端。
- * 默认 `undefined`（还没问到答案）—— 那正是首次渲染的形态，也是这一组既有
- * 用例的语境（所有落点都该出现）。
- *
- * ⚠️ 桩的是**总表**那条 hook（`~/lib/data-location/use-runtime-format`）；单点徽标
- * 不持有 IO，形态由调用方经 `format` 传 —— 不传就是「这一处不按形态收」，
- * 这正是它在模型标签 / 工作流库 / 尺寸预设那些视图里的用法（那些用例不挂
- * tRPC Provider，`useTRPC()` 会当场抛，见 #5452 的 CI 现场）。 */
-const runtimeFormat = vi.hoisted(() => ({ value: undefined as DataLocationRunFormat | undefined }));
-
-vi.mock("~/lib/data-location/use-runtime-format", () => ({
-  useRuntimeFormat: () => runtimeFormat.value,
-}));
-
-beforeEach(() => {
-  runtimeFormat.value = undefined;
-});
+/* 本文件里**没有** `useRuntimeFormat` 的桩了（ISSUE #5472 / 规范 17 §17.3.1）：
+ * 徽标与总表都是展示件、不持有 IO，形态一律经 `format` prop 传进来。要形态的那一跳
+ * （`useRuntimeFormat()`）在宿主容器 `app/(main)/settings/components/DataLocationSection`
+ * 里，那一格由它自己的用例盖（`DataLocationSection.test.tsx`）。
+ * 这也正是这些视图在模型标签 / 工作流库 / 尺寸预设里的真实处境：**不挂 tRPC Provider
+ * 也要能画**（#5452 的 CI 现场就是没这条性质时整片抛
+ * `useTRPC() can only be used inside of a <TRPCProvider>`）。 */
 
 afterEach(cleanup);
 
@@ -133,8 +121,9 @@ describe("DataLocationOverview", () => {
   });
 
   it("分发形态（standalone）下总表里没有项目代码库那一类（ISSUE #5450）", () => {
-    runtimeFormat.value = "standalone";
-    const { container } = render(wrap(<DataLocationOverview />));
+    /* 形态由调用方传（ISSUE #5472 / §17.3.1）：总表是展示件、自己不取数，
+     * 所以这里直接把形态给进去 —— 取数那一跳在宿主容器里。 */
+    const { container } = render(wrap(<DataLocationOverview format="standalone" />));
     expect(container.textContent).not.toContain(DATA_LOCATION_CATEGORIES["repo-file"].label);
     for (const id of Object.keys(DATA_LOCATIONS).filter(isDataLocationId)) {
       if (DATA_LOCATIONS[id].category !== "repo-file") {
