@@ -307,16 +307,10 @@ export const COVERAGE_THRESHOLDS = {
    * 方括号是字符类 —— 写成字面量时条目**静默不匹配**（文件加载了、测试也过了，
    * 报告里却查无此文件，门槛成了一条空挂的登记）。要写
    * `src/app/api/generated/\\[...path\\]/route.ts`。给 `[id]` / `[[...slug]]`
-   * 这类路由加门槛时同理；判据同「只写一处就静默失效」那一族。 */
+   * 这类路由加门槛时同理；判据同「只写一处就静默失效」那一族。
+   * 「本机算力」卡（`LocalComputeCard.tsx`）的另一半门槛随 #5418 整份撤下：
+   * 卡片已从首页删除，门槛键留着就会指向不存在的文件。 */
   "src/components/studio/comfy-resource-metrics.ts": {
-    lines: 100,
-    functions: 100,
-    statements: 100,
-    branches: 100,
-  },
-  /* `setting.ts`：分支 91.66 → 90。余下那一支是 `comfyStatus` 里
-   * `status.via ?? null` 的另一侧（快照命中与外部实例两种来源）。 */
-  "src/components/studio/LocalComputeCard.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -357,18 +351,6 @@ export const COVERAGE_THRESHOLDS = {
    * 满档的理由不是「行数少」，而是每个 procedure 的真分支都被判过：
    * 归属（别人的 id 与不存在同形）、闸（协议 / 枚举 / 数值范围 / id 形状）、
    * 以及「拒绝必须发生在副作用之前」（编排层与写库一次都没被调用）。 */
-  "src/components/studio/model-overview-derive.ts": {
-    lines: 100,
-    functions: 100,
-    statements: 100,
-    branches: 100,
-  },
-  "src/components/studio/HomeModelOverview.tsx": {
-    lines: 100,
-    functions: 100,
-    statements: 100,
-    branches: 90,
-  },
   "src/components/workshop/shot-status-config.ts": {
     lines: 100,
     functions: 100,

@@ -637,7 +637,7 @@ node scripts/devtools/storybook-check.mjs   # 枚举来源 + 组件覆盖率，�
 | ------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **纯 props**        | `ui/field`、`ui/seed-mode-button`、`ui/option-list-popover`、`ui/segment-popover` | **没有数据依赖**。它们此前没 story 的真实原因是「有几个 ReactNode 参数」（`trigger` / `footer`），而 Args 面板装不下 React 节点 |
 | **结构化入参**      | `studio/RequiredSummary`（吃 `WorkflowIOMap`）                                    | 也不是数据依赖。「吃一个类型明确的入参」与「吃一条链路」是两件事                                                                |
-| **真链路 / 运行期** | `studio/LocalComputeCard`、`HomeModelOverview`、`ErrorBoundary` 那一族            | 这一档才是，需要注入层                                                                                                          |
+| **真链路 / 运行期** | `ErrorBoundary`、`HistoryList` 那一族            | 这一档才是，需要注入层                                                                                                          |
 
 也就是说前两档根本不需要注入层 —— 它们只需要一条口径：**ReactNode 参数走 story 的
 `render`，Args 里只留可序列化的那几个**。第三档才需要真东西。
