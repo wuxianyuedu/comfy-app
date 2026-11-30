@@ -7,6 +7,7 @@
  * 本组件不碰 localStorage，也不发请求（§17.2 第③层）。
  */
 
+import { Label } from "~/components/ui/label";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Switch } from "~/components/ui/switch";
 
@@ -62,9 +63,9 @@ export function HistoryViewControls({
           }}
           size="sm"
         />
-        <label className="text-ink-muted text-2xs select-none" htmlFor="history-hover-reveal">
+        <Label className="text-ink-muted text-2xs" htmlFor="history-hover-reveal">
           悬停显示错误与按钮（实验）
-        </label>
+        </Label>
       </div>
     </div>
   );
