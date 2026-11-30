@@ -824,11 +824,26 @@
   ② 入队时（tRPC 生成 / 工坊成片编排）解析一次写进 `task.params.timeoutMs`，执行链不再回查模板；
   ③ 正数有限毫秒才生效，0 / 负数 / NaN / Infinity / 字符串一律回退 10min；
   ④ `--timeout` = 任务值/1000 秒（四舍五入），comfy-cli 看门狗 = 任务值 + 15min，WS 看门狗 = 任务值
-  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑不在本单范围（后续单）。
+  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑见 FR-WF-24。
 - 落点：`src/lib/workflow/workflow-timeout.ts`（唯一解析纯函数）、`builtin-workflows/registry.ts`
   的 `builtinTimeoutMsForId`、`generate.ts` 与 `workflow-run.server.ts` 的入队写值、
   `executor-dispatch.ts` / `executor-cli.ts` / `executor-ws.ts` / `firstframe.ts` 的按任务取值，
   `retry-policy.ts` 的 `firstFrameWaitFor` 派生。`LOCAL_TASK_TIMEOUT_MS`（UI 30min 安全阀）不动。
+
+#### FR-WF-24 开发版就地覆盖在线工作流超时（ISSUE #5386）
+
+- 状态：已上线（ISSUE #5386）。
+- 需求：正式版的用户侧配置跟仓库走（#5377/#5378）；开发版需要在工作流详情里临时改超时并写回本机库，
+  不必为试一个值去改仓库固件 JSON 并提交。
+- 行为与验收：① 仅 `NODE_ENV=development` 提供入口，正式构建（含桌包）不渲染、不可写；
+  ② 详情头部显示「超时 Nmin / 固件默认」胶囊，点开输入正整数分钟提交，写进本机库
+  `paramMap.timeoutMs`，整列透传（保留对外参数连线 / 模式默认值 / 多参考图端点）；
+  ③ 开发版优先级变为**行内 > 固件 > 全局**，非法值回落到固件 / 全局；正式版优先级不变（固件 > 行内 > 全局）；
+  ④ 入队解析一次写入 `task.params.timeoutMs`，执行链仍按任务取值、不回查模板；不改 DB schema、
+  不新增 tRPC 字段；⑤ 按硬规则 31 附真实运行截图（明暗两态）回帖到诉求单。
+- 落点：`src/lib/workflow/workflow-timeout.ts` 的 `nodeEnv` 注入位与 dev 分支、
+  `use-workflow-library-detail.ts` 的 `devTimeout`（复用 `patchParamMap`）、`DetailHeader.tsx`
+  的 dev-only 胶囊与弹层、`WorkflowLibraryDetailView.tsx` 透传。
 
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 

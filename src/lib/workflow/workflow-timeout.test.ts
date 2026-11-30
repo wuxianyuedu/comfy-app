@@ -26,6 +26,32 @@ describe("resolveWorkflowTimeoutMs", () => {
     ).toBe(123_000);
   });
 
+  it("开发版行内值优先于固件，正式版仍以固件为权威（#5386）", () => {
+    const input = {
+      workflowId: BUILTIN_ID,
+      paramMap: { timeoutMs: 123_000 },
+    };
+    expect(resolveWorkflowTimeoutMs({ ...input, nodeEnv: "development" })).toBe(123_000);
+    expect(resolveWorkflowTimeoutMs({ ...input, nodeEnv: "production" })).toBe(900_000);
+  });
+
+  it("开发版行内非法值回落到固件 / 全局", () => {
+    expect(
+      resolveWorkflowTimeoutMs({
+        nodeEnv: "development",
+        workflowId: BUILTIN_ID,
+        paramMap: { timeoutMs: "123000" },
+      }),
+    ).toBe(900_000);
+    expect(
+      resolveWorkflowTimeoutMs({
+        nodeEnv: "development",
+        workflowId: "wf-other",
+        paramMap: { timeoutMs: 0 },
+      }),
+    ).toBe(COMFY_JOB_TIMEOUT_MS);
+  });
+
   it("没有配置 / 脏形状回退全局 10min", () => {
     expect(resolveWorkflowTimeoutMs({ workflowId: "wf-other", paramMap: {} })).toBe(
       COMFY_JOB_TIMEOUT_MS,

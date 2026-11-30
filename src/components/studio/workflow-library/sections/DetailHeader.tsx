@@ -18,6 +18,7 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
+import { Input } from "~/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { Spinner } from "~/components/ui/spinner";
 import { SourceTag } from "~/components/ui/source-tag";
@@ -45,6 +46,12 @@ type DetailHeaderProps = {
   /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
   canPublish: boolean;
   canResync: boolean;
+  /** 开发版本机覆盖入口（#5386）：仅 dev 由详情 controller 提供；正式版缺省。
+   *  `currentMs` 是本机库里的值（null = 没覆盖，实际用固件值）。 */
+  devTimeout?: {
+    currentMs: number | null;
+    patch: (ms: number) => Promise<void>;
+  };
   isTechnical: boolean;
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
   meta: MetaEditorController;
@@ -83,6 +90,7 @@ export function DetailHeader({
   busyPublish,
   busyResync,
   busyUpdateJson,
+  devTimeout,
   meta,
   onEdit,
   onResync,
@@ -98,7 +106,40 @@ export function DetailHeader({
   /* 多模式时点击顶部模式徽标展开全部模式的小提示（问题：模式重复罗列，
    * 收敛到顶部一处）。 */
   const [showAllModes, setShowAllModes] = useState(false);
+  const [devTimeoutOpen, setDevTimeoutOpen] = useState(false);
+  const [devTimeoutDraft, setDevTimeoutDraft] = useState("");
+  const [devTimeoutError, setDevTimeoutError] = useState<string | null>(null);
   const modes = workflow.modes ?? [];
+
+  const openDevTimeout = (open: boolean) => {
+    setDevTimeoutOpen(open);
+    if (open) {
+      setDevTimeoutDraft(
+        devTimeout?.currentMs === null || devTimeout?.currentMs === undefined
+          ? ""
+          : String(Math.round(devTimeout.currentMs / 60_000)),
+      );
+      setDevTimeoutError(null);
+    }
+  };
+
+  const commitDevTimeout = async () => {
+    if (!devTimeout) {
+      return;
+    }
+    const minutes = Number(devTimeoutDraft);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setDevTimeoutError("请输入正数分钟");
+      return;
+    }
+    try {
+      await devTimeout.patch(Math.round(minutes * 60_000));
+      setDevTimeoutError(null);
+      setDevTimeoutOpen(false);
+    } catch {
+      setDevTimeoutError("保存失败，请重试");
+    }
+  };
 
   return (
     <div className="border-border-subtle border-b px-5 py-4">
@@ -178,6 +219,46 @@ export function DetailHeader({
               </Popover>
             </span>
             <SourceTag source={workflow.source} />
+            {devTimeout && (
+              <Hint
+                accessibleName
+                label="开发版可覆盖：写回本机库 paramMap.timeoutMs；正式版始终以仓库固件为准"
+                wrap
+              >
+                <Popover onOpenChange={openDevTimeout} open={devTimeoutOpen}>
+                  <PopoverTrigger
+                    render={<Button className="text-3xs h-auto gap-0 p-0" variant="ghost" />}
+                  >
+                    <span
+                      className="bg-subtle text-ink-faint rounded px-2 py-0.5"
+                      data-testid="dev-timeout-chip"
+                    >
+                      超时{" "}
+                      {devTimeout.currentMs === null
+                        ? "固件默认"
+                        : `${Math.round(devTimeout.currentMs / 60_000)}min`}
+                    </span>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="flex w-64 flex-col gap-2">
+                    <Input
+                      aria-label="超时（分钟）"
+                      min={1}
+                      onChange={(event) => {
+                        setDevTimeoutDraft(event.target.value);
+                      }}
+                      type="number"
+                      value={devTimeoutDraft}
+                    />
+                    <Button onClick={commitDevTimeout} size="sm">
+                      保存本机覆盖
+                    </Button>
+                    {devTimeoutError !== null && (
+                      <p className="text-destructive text-xs">{devTimeoutError}</p>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              </Hint>
+            )}
             {(workflow.modelTags ?? []).map((tag) => (
               <span
                 /* 边框走 `ring` 而不是 `border`：1px `border` 会把这枚胶囊的
