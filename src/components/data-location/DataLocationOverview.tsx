@@ -18,8 +18,8 @@
 
 import { SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import { listDataLocationGroups } from "~/lib/data-location/data-locations";
+import { useRuntimeFormat } from "~/lib/data-location/use-runtime-format";
 
-import { useRuntimeFormat } from "./hooks/use-runtime-format";
 import { DataLocationBadge } from "./DataLocationBadge";
 
 export function DataLocationOverview() {
@@ -34,7 +34,7 @@ export function DataLocationOverview() {
             {group.locations.map((location) => (
               <div className={`${SETTINGS_ROW_CLASS} flex flex-col gap-1.5`} key={location.id}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <DataLocationBadge id={location.id} />
+                  <DataLocationBadge format={format} id={location.id} />
                   <code className="text-ink/80 font-mono text-xs">{location.entry.target}</code>
                 </div>
                 <p className="text-muted-foreground text-2xs leading-relaxed">

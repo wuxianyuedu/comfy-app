@@ -18,12 +18,17 @@ import { DataLocationBadge } from "./DataLocationBadge";
 import { DataLocationOverview } from "./DataLocationOverview";
 
 /* 运行形态（ISSUE #5450）由服务端过程给出，这里把它换成可注入的桩：
- * 本文件判的是「徽标画成什么样」，不该为了一格形态去起一个 tRPC 客户端。
+ * 本文件判的是「徽标 / 总表画成什么样」，不该为了一格形态去起一个 tRPC 客户端。
  * 默认 `undefined`（还没问到答案）—— 那正是首次渲染的形态，也是这一组既有
- * 用例的语境（所有落点都该出现）。 */
+ * 用例的语境（所有落点都该出现）。
+ *
+ * ⚠️ 桩的是**总表**那条 hook（`~/lib/data-location/use-runtime-format`）；单点徽标
+ * 不持有 IO，形态由调用方经 `format` 传 —— 不传就是「这一处不按形态收」，
+ * 这正是它在模型标签 / 工作流库 / 尺寸预设那些视图里的用法（那些用例不挂
+ * tRPC Provider，`useTRPC()` 会当场抛，见 #5452 的 CI 现场）。 */
 const runtimeFormat = vi.hoisted(() => ({ value: undefined as DataLocationRunFormat | undefined }));
 
-vi.mock("./hooks/use-runtime-format", () => ({
+vi.mock("~/lib/data-location/use-runtime-format", () => ({
   useRuntimeFormat: () => runtimeFormat.value,
 }));
 
@@ -142,30 +147,40 @@ describe("DataLocationOverview", () => {
 
 describe("DataLocationBadge 的运行形态（ISSUE #5450）", () => {
   it("分发形态下不画「项目代码库」那枚徽标 —— 用户手上那份包里没有代码库", () => {
-    runtimeFormat.value = "standalone";
-    const { container } = render(<DataLocationBadge id="size-presets-project" />);
+    const { container } = render(
+      <DataLocationBadge format="standalone" id="size-presets-project" />,
+    );
     expect(container.firstElementChild).toBeNull();
     expect(screen.queryByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeNull();
   });
 
   it("检出形态下照常画（`pnpm dev` 里 src/ 就在盘上）", () => {
-    runtimeFormat.value = "dev-checkout";
-    render(<DataLocationBadge id="size-presets-project" />);
+    render(<DataLocationBadge format="dev-checkout" id="size-presets-project" />);
     expect(screen.getByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeTruthy();
   });
 
-  it("形态还没问到（undefined）时照常画 —— 宁可多挂一枚，也不藏掉用户该看到的落点", () => {
-    runtimeFormat.value = undefined;
+  it("调用方不问形态（不传 format）时照常画 —— 散在各视图里的徽标走这条", () => {
     render(<DataLocationBadge id="mode-contract-project" />);
     expect(screen.getByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeTruthy();
   });
 
   it("与形态无关的落点在两种形态下都在", () => {
     for (const format of ["dev-checkout", "standalone"] as const) {
-      runtimeFormat.value = format;
-      const { unmount } = render(<DataLocationBadge id="app-database" />);
+      const { unmount } = render(<DataLocationBadge format={format} id="app-database" />);
       expect(screen.getByText(DATA_LOCATION_CATEGORIES.database.label)).toBeTruthy();
       unmount();
     }
+  });
+});
+
+describe("DataLocationBadge 不持有 IO（ISSUE #5452 的回归判据）", () => {
+  /* 徽标嵌在模型标签 / 模型适配 / 工作流库 / 模式契约 / 尺寸预设这些视图里，那些用例
+   * **不挂 `TRPCProvider`**。上一版在这里同步调 `useTRPC()`，五份用例全挂在
+   * `useTRPC() can only be used inside of a <TRPCProvider>` 上（GA pr-gate 的
+   * `test-gates` 红了 50 条）。这条用例就钉「没有 Provider 也能画」——
+   * 它红的方式是**抛错**，不是断言不符。 */
+  it("没有 TRPCProvider 也能渲染（提示级徽标不该要求整页挂 Provider）", () => {
+    expect(() => render(<DataLocationBadge id="model-adapter" />)).not.toThrow();
+    expect(screen.getByText(DATA_LOCATION_CATEGORIES.database.label)).toBeTruthy();
   });
 });

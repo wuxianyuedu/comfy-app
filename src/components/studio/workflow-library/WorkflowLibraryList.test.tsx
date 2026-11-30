@@ -13,12 +13,6 @@ import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 /* 列表行的封装状态读「模式契约生效注册表」（本机覆盖优先，ISSUE #4113）。
  * 这里用可变桩代替真查询，逐格写入要模拟的覆盖。 */
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
-/* 运行形态（ISSUE #5450）：这一屏里的「数据存放位置」徽标要问服务端「这是检出
- * 还是分发」。本文件判的是这一屏自己的行为，不为它起 tRPC 客户端；两态的画法
- * 由 `components/data-location/DataLocationBadge.test.tsx` 判。 */
-vi.mock("~/components/data-location/hooks/use-runtime-format", () => ({
-  useRuntimeFormat: () => "dev-checkout",
-}));
 
 vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
   useModeContracts: () => modeContractsStub,
