@@ -15,8 +15,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { runPnpmSync } from "../launcher-core/shell.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CARGO_LOCK = path.join(ROOT, "src-tauri", "Cargo.lock");
@@ -220,13 +220,13 @@ export function evaluateSbom(sbom) {
 
 /** 收集两侧依赖 → 组件表。 */
 function collect() {
-  const npmRaw = JSON.parse(
-    execFileSync("pnpm", ["licenses", "list", "--json"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  /* 由 Node 起 pnpm 一律走 shell.mjs 的唯一形态出口（硬规则 1 / #576）：
+   * Windows 上直接 spawn `pnpm` 会选中 Node 起不来的批处理形态。 */
+  const listed = runPnpmSync(["licenses", "list", "--json"], { cwd: ROOT });
+  if (!listed.ok) {
+    throw new Error(`pnpm licenses 读取失败：${listed.stderr || listed.error?.message || ""}`);
+  }
+  const npmRaw = JSON.parse(listed.stdout);
   const npmRows = flattenNpmLicenses(npmRaw);
   const cargoRows = withCachedCargoLicenses(
     parseCargoLock(fs.readFileSync(CARGO_LOCK, "utf8")),
