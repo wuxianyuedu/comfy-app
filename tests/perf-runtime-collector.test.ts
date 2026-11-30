@@ -105,3 +105,78 @@ describe("sanitizeRecords —— 采集批次过滤（#5195）", () => {
     expect(sanitizeRecords({ kind: "loaf" })).toEqual([]);
   });
 });
+
+describe("INP 与分位（#5195 工具增强）", () => {
+  const interactions = [
+    { kind: "interaction", at: 1, durationMs: 40, interactionId: 7, name: "click", view: "a" },
+    { kind: "interaction", at: 2, durationMs: 80, interactionId: 7, name: "click", view: "a" },
+    { kind: "interaction", at: 3, durationMs: 120, interactionId: 8, name: "keydown", view: "b" },
+    {
+      kind: "interaction",
+      at: 4,
+      durationMs: 30,
+      interactionId: 0,
+      name: "pointerdown",
+      view: "a",
+    },
+    {
+      kind: "loaf",
+      at: 5,
+      durationMs: 100,
+      blockingMs: 10,
+      scriptMs: 50,
+      styleLayoutMs: 10,
+      view: "a",
+      sourceUrls: [],
+    },
+    {
+      kind: "loaf",
+      at: 6,
+      durationMs: 300,
+      blockingMs: 100,
+      scriptMs: 200,
+      styleLayoutMs: 20,
+      view: "a",
+      sourceUrls: [],
+    },
+  ];
+
+  it("INP：按 interactionId 取每次交互最大时长后再取 P98", () => {
+    const summary = summarizeRecords(interactions);
+    expect(summary.inp?.interactions).toBe(3);
+    expect(summary.inp?.valueMs).toBe(120);
+    expect(summary.inp?.top.map((item) => item.durationMs)).toEqual([120, 80, 30]);
+  });
+
+  it("LoAF 分位：p50 / p95 取排序后的对应位置（三条 [100,200,300]）", () => {
+    const withThree = [
+      ...interactions,
+      {
+        kind: "loaf",
+        at: 7,
+        durationMs: 200,
+        blockingMs: 50,
+        scriptMs: 100,
+        styleLayoutMs: 10,
+        view: "a",
+        sourceUrls: [],
+      },
+    ];
+    const summary = summarizeRecords(withThree);
+    expect(summary.loafPercentiles).toEqual({ p50: 200, p95: 300 });
+  });
+
+  it("没有交互记录时 INP 为 null（不伪造读数）", () => {
+    expect(summarizeRecords([]).inp).toBeNull();
+    expect(summarizeRecords([]).loafPercentiles).toBeNull();
+  });
+
+  it("批次过滤接受 interaction，拒绝未知 kind", async () => {
+    const { sanitizeRecords } = await import("../src/app/api/perf/collect/route");
+    const out = sanitizeRecords([
+      { kind: "interaction", at: 1, durationMs: 40, interactionId: 7, name: "click" },
+      { kind: "nope", at: 2 },
+    ]);
+    expect(out.map((r) => r.kind)).toEqual(["interaction"]);
+  });
+});

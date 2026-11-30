@@ -21,6 +21,8 @@
  * - 永不抛错：任何采集 / 发送失败都只是少一条读数，不影响界面。
  */
 
+import { isPlainRecord } from "~/lib/is-record";
+
 export type PerfCollectMode = "full" | "off";
 
 /** 是否启用采集（纯函数，便于单测）。默认 dev 开、生产关；生产可用环境变量打开。
@@ -73,6 +75,15 @@ export type PerfRuntimeRecord =
     }
   | {
       at: number;
+      durationMs: number;
+      /** 交互分组键（INP 算法按「每次交互取最大事件时长」聚合；0 = 浏览器没给）。 */
+      interactionId: number;
+      kind: "interaction";
+      name: string;
+      view: string;
+    }
+  | {
+      at: number;
       kind: "heap";
       totalMb: number;
       usedMb: number;
@@ -106,6 +117,10 @@ function push(record: PerfRuntimeRecord): void {
   state.queue.push(record);
   if (state.queue.length > MAX_QUEUE) {
     state.queue.splice(0, state.queue.length - MAX_QUEUE);
+  }
+  /* 队列过半就提前发一批（长交互密集的窗口里，等 30s 会丢最旧的读数）。 */
+  if (state.queue.length >= MAX_QUEUE / 2) {
+    flush();
   }
 }
 
@@ -222,19 +237,36 @@ export function startPerfCollector(): void {
     "event",
     (entries) => {
       for (const entry of entries) {
-        if (entry.duration < 100) {
+        /* interactionId 是非标字段（Chromium 有、TS 标准库无）：按结构读，
+         * 不走类型断言（no-unsafe-type-assertion 会给窄化徽标）。 */
+        const interactionId =
+          isPlainRecord(entry) && typeof entry.interactionId === "number" ? entry.interactionId : 0;
+        /* >100ms 才进「慢交互」表（人读的排行）；16ms 起记录**全部**交互作为
+         * INP 的原料（INP = 每次交互取最大事件时长后的 P98，见 perf-report）。 */
+        if (entry.duration >= 100) {
+          push({
+            at: Math.round(entry.startTime),
+            durationMs: Math.round(entry.duration),
+            interactionId,
+            kind: "interaction",
+            name: entry.name,
+            view: currentView(),
+          });
           continue;
         }
-        push({
-          kind: "slow-event",
-          at: Math.round(entry.startTime),
-          name: entry.name,
-          durationMs: Math.round(entry.duration),
-          view: currentView(),
-        });
+        if (entry.duration >= 16) {
+          push({
+            at: Math.round(entry.startTime),
+            durationMs: Math.round(entry.duration),
+            interactionId,
+            kind: "interaction",
+            name: entry.name,
+            view: currentView(),
+          });
+        }
       }
     },
-    { durationThreshold: 100 },
+    { durationThreshold: 16 },
   );
 
   observe("resource", (entries) => {

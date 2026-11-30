@@ -17,13 +17,13 @@ pnpm perf:report --clear  # 清掉本次采集文件
 
 ## 采什么、为什么是这些
 
-| 通道                           | 读数                                                                      | 为什么值得看                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| LoAF（`long-animation-frame`） | 每帧 duration / blocking / **script vs style+layout 拆分** / 来源脚本 URL | 已实测出「长帧里 script 只占 ~10%、其余是样式/布局/绘制」这一类归因——直接决定优化往哪打 |
-| longtask                       | 长任务条数与按视图聚合                                                    | 定位「哪个页面/视图在制造长任务」                                                       |
-| event timing                   | 慢交互（>100ms 的 click/keydown…）                                        | 对应「切换页签、界面操作很容易掉帧」的手感                                              |
-| resource                       | 慢资源（>500ms）                                                          | 后端/接口层慢点                                                                         |
-| heap                           | 首末 usedJSHeapSize                                                       | 疑似泄漏的信号（配合长跑对比）                                                          |
+| 通道                           | 读数                                                                        | 为什么值得看                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| LoAF（`long-animation-frame`） | 每帧 duration / blocking / **script vs style+layout 拆分** / 来源脚本 URL   | 已实测出「长帧里 script 只占 ~10%、其余是样式/布局/绘制」这一类归因——直接决定优化往哪打 |
+| longtask                       | 长任务条数与按视图聚合                                                      | 定位「哪个页面/视图在制造长任务」                                                       |
+| event timing                   | 慢交互（>100ms 的 click/keydown…）+ 全部 ≥16ms 交互（INP 原料，报告算 P98） | 对应「切换页签、界面操作很容易掉帧」的手感；INP 是交互延迟的核心指标                    |
+| resource                       | 慢资源（>500ms）                                                            | 后端/接口层慢点                                                                         |
+| heap                           | 首末 usedJSHeapSize                                                         | 疑似泄漏的信号（配合长跑对比）                                                          |
 
 零新依赖：宿主是 Chromium（桌面壳 WebView2 / dev 浏览器），上面都是原生
 `PerformanceObserver`。`pnpm perf:trace`（一次性深度 trace）仍是按需取证的入口，
@@ -36,7 +36,8 @@ pnpm perf:report --clear  # 清掉本次采集文件
 - 落点：`log/current/perf/runtime.jsonl`（每次启动的运行目录随整包归档进
   `log/runs/<日期>/perf/`，`--all` 能看历史）。
 - 写端点：`/api/perf/collect`（同源闸 + 单批 ≤200 条 + 每行 ≤4KB 的边界）。
-- 汇总：`scripts/devtools/perf-report.mjs`（`summarizeRecords` 纯函数、有单测）。
+- 汇总：`scripts/devtools/perf-report.mjs`（`summarizeRecords` 纯函数、有单测）；报告含
+  LoAF 分位（p50/p95）与 **INP**（每次交互取最大事件时长后的 P98，web-vitals 近似口径）。
 
 ## 边界
 
