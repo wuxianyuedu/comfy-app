@@ -29,6 +29,8 @@
     "deps:install-ipv4": "node scripts/devtools/deps-install-ipv4.mjs",
     "deps:sync": "node scripts/devtools/deps-install-guard.mjs && pnpm install --frozen-lockfile && node scripts/next-types-clean.mjs",
     "deps:prune": "node scripts/devtools/prune-virtual-store.mjs",
+    "sbom:generate": "node scripts/devtools/license-sbom.mjs generate",
+    "license:check": "node scripts/devtools/license-sbom.mjs check",
     "format:check": "node scripts/gates/check-format.cjs --changed",
     "format:files": "node scripts/gates/format-files.mjs",
     "format:report": "node scripts/gates/check-format.cjs --report",
