@@ -43,6 +43,9 @@
 export const DECLARED_D0_STEPS = [
   "CHANGELOG 碎片",
   "待发段落的来源锚 ⇄ 条目归属",
+  /* 环境变量三面一致（ISSUE #5424）：`NEXT_PUBLIC_*` 是构建期内联，拼错只会恒
+   * undefined；schema / 示例 / 读取点此前没有判据核对。纯读文件、零网络。 */
+  "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
   "判据自身的数值 ⇄ 账同批",
   "被跟踪文字里的凭据形状",
   "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",

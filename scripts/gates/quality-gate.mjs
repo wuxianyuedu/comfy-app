@@ -194,6 +194,16 @@ export const GATES = {
     args: ["./check-deps-freshness.mjs"],
   },
   /**
+   * 环境变量三面一致（ISSUE #5424）：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、
+   * 每个键在 `.env.example` 有声明、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema。
+   * 与 `.githooks/pre-commit` 的 D0 那一步是同一个脚本、同一份判定（`pnpm check:all`
+   * 只是给没走钩子的入口一次完整验证机会）。
+   */
+  envContract: {
+    label: "Environment contract (env.js schema / .env.example / NEXT_PUBLIC readers)",
+    args: ["./check-env-contract.cjs"],
+  },
+  /**
    * **client chunk 体积预算**（ISSUE #1781，规范 §13.5.4）。
    *
    * **它不在 `all` 里**（`run: false`）：测量对象是 `next build` 的产物
