@@ -286,6 +286,70 @@ export function validateWorkflow(parsed) {
   return { issues, stats };
 }
 
+/**
+ * 在线那一趟的节点类存在性判据（#5428）：纯函数，只吃 object_info 的键集合与
+ * 前端专用节点白名单，不碰网络；CLI 负责取数并在没量到时如实跳过这一趟。
+ *
+ * 两种 RAW 形态都扫：顶层 nodes 与 definitions.subgraphs 里的 nodes —— 子图里的
+ * 节点类同样会在执行期按 object_info 校验，只扫顶层会漏。
+ *
+ * @param {unknown} parsed
+ * @param {ReadonlySet<string>} objectInfoKeys
+ * @param {ReadonlySet<string>} uiOnlyTypes
+ * @returns {Issue[]}
+ */
+export function checkNodeClasses(parsed, objectInfoKeys, uiOnlyTypes) {
+  const hasSeedWrapper = isPlainRecord(parsed) && isPlainRecord(parsed.rawJson);
+  const raw = hasSeedWrapper ? parsed.rawJson : parsed;
+  if (!isPlainRecord(raw) || !Array.isArray(raw.nodes)) {
+    return [];
+  }
+  /** @type {Set<string>} */
+  const types = new Set();
+  /** @param {Array<unknown>} nodes */
+  const collect = (nodes) => {
+    for (const node of nodes) {
+      if (isPlainRecord(node) && typeof node.type === "string" && node.type.trim() !== "") {
+        types.add(node.type);
+      }
+    }
+  };
+  collect(raw.nodes);
+  const defs = raw.definitions;
+  const subs = isPlainRecord(defs) ? defs.subgraphs : undefined;
+  const subList = Array.isArray(subs) ? subs : isPlainRecord(subs) ? Object.values(subs) : [];
+  for (const sub of subList) {
+    if (isPlainRecord(sub) && Array.isArray(sub.nodes)) {
+      collect(sub.nodes);
+    }
+  }
+  /** @type {Issue[]} */
+  const issues = [];
+  for (const type of [...types].sort()) {
+    if (objectInfoKeys.has(type)) {
+      continue;
+    }
+    if (uiOnlyTypes.has(type)) {
+      issues.push(
+        issue(
+          "warning",
+          "NODE_CLASS_UI_ONLY_ABSENT",
+          `节点类 ${type} 不在 object_info，但属于前端专用节点白名单，不按缺失记账。`,
+        ),
+      );
+    } else {
+      issues.push(
+        issue(
+          "error",
+          "NODE_CLASS_MISSING",
+          `节点类 ${type} 不在 object_info：未安装、改名或当前实例不可用。`,
+        ),
+      );
+    }
+  }
+  return issues;
+}
+
 /** 有 error 就算不过（warning 只提示）。 */
 /** @param {Report} report */
 export function hasErrors(report) {
