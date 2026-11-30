@@ -22,7 +22,12 @@ const { test, expect } = defineGateRepo({
   /* 判据复用门禁扫描面的共用读取（`walkForScan` / `readForScan` / `--staged` 短路器）。
    * 漏带这份的表现是脚本 exit 2，读起来像「判据自己坏了」。判决出口 `ci-log.mjs` 由
    * `copy` 之外的 require 路径解析，同 gates/ 目录下即可，不必显式拷。 */
-  copy: [{ from: "scripts/gates/gate-scan-read.cjs", to: "scripts/gates/gate-scan-read.cjs" }],
+  copy: [
+    { from: "scripts/gates/gate-scan-read.cjs", to: "scripts/gates/gate-scan-read.cjs" },
+    /* 剥注释是**唯一实现**（§12.18）：判据走类型剥离 import 这份 `.ts`，沙箱里没有它
+     * 就是 `Cannot find module` —— 看起来像判据坏了，实际是夹具少带一个文件。 */
+    { from: "tests/helpers/strip-comments.ts", to: "tests/helpers/strip-comments.ts" },
+  ],
   /* `--staged` 那两档的被测输入是**暂存区本身**，工作区必须是真 git 仓库。 */
   setup: (repo) => {
     repo.git("init", "-q");

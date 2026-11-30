@@ -33,7 +33,9 @@
  * ## 扫描面
  *
  * 源码只认 `src/**`（`.ts` / `.tsx`），**先剥注释再匹配** —— 注释里正在讨论被禁的
- * 写法（就像本文件头这一段），拿原文匹配就是自打自相（同 `tests/helpers/strip-comments`）。
+ * 写法（就像本文件头这一段），拿原文匹配就是自打自相。剥注释用唯一实现
+ * `tests/helpers/strip-comments.ts`（§12.18；本判据由 Node 直接跑，走类型剥离 import
+ * `.ts`，与 `scripts/gates/spawn-shell-scan.mjs` 同一条路）。
  * 用例与 stories 不在扫描面里：`*.test.ts(x)` 断言的正是这些类名，`*.stories.tsx`
  * 是设计页的展台、不进任何运行路径。
  *
@@ -51,6 +53,7 @@ const {
   walkForScan,
 } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
+const { stripComments } = require("../../tests/helpers/strip-comments.ts");
 
 const ROOT = process.cwd();
 const ARGS = new Set(process.argv.slice(2));
@@ -126,64 +129,6 @@ const MARK_USE_RE = new RegExp(
   String.raw`(?<![\w-])${SOFT_BG_TOKENS.map((t) => t.replaceAll("-", String.raw`\-`)).join("|")}(?![\/\w-])`,
   "g",
 );
-
-/**
- * 剥注释（与 `tests/helpers/strip-comments.ts` 同口径的轻量版）：块注释整段去掉、
- * 整行 `//` 去掉，字符串原样保留。判据只需要「别把注释里的类名算成代码」。
- */
-function stripComments(src) {
-  const out = [];
-  let inBlock = false;
-  let quote = null;
-  let blankBefore = true;
-  for (let i = 0; i < src.length; i += 1) {
-    const c = src[i];
-    const next = src[i + 1];
-    if (inBlock) {
-      if (c === "*" && next === "/") {
-        inBlock = false;
-        i += 1;
-      }
-      continue;
-    }
-    if (quote !== null) {
-      out.push(c);
-      if (c === "\\") {
-        i += 1;
-        if (i < src.length) {
-          out.push(src[i]);
-        }
-        continue;
-      }
-      if (c === quote) {
-        quote = null;
-      }
-      if (c === "\n") {
-        quote = null;
-      }
-      continue;
-    }
-    if (c === "/" && next === "*") {
-      inBlock = true;
-      i += 1;
-      continue;
-    }
-    if (c === "/" && next === "/" && blankBefore) {
-      while (i < src.length && src[i] !== "\n") {
-        i += 1;
-      }
-      out.push("\n");
-      blankBefore = true;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      quote = c;
-    }
-    out.push(c);
-    blankBefore = c === "\n" || (blankBefore && (c === " " || c === "\t"));
-  }
-  return out.join("");
-}
 
 /** 相对仓库根的 POSIX 路径。 */
 function relOf(abs) {
