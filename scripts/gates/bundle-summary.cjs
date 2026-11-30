@@ -36,7 +36,11 @@ const { readStartupGroup } = require("./bundle-startup-groups.cjs");
 function writeSummary(opts) {
   const { measure, readBaseline, kb, delta, totalsEnforced } = opts.deps;
   const env = opts.env ?? process.env;
-  const log = opts.log ?? ((line) => console.log(line));
+  const log =
+    opts.log ??
+    ((line) => {
+      console.log(line);
+    });
   const target = opts.summaryPath === undefined ? env.GITHUB_STEP_SUMMARY : opts.summaryPath;
   const now = measure();
   const base = readBaseline();
