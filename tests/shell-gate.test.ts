@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { countClippyWarnings, runRustLint } from "../scripts/gates/shell-gate-rust-lint.mjs";
 import {
   RUST_SOURCE_RE,
   SHELL_INPUT_RE,
@@ -30,6 +31,7 @@ import {
   findCargo,
   findCargoLookup,
   freshnessProblem,
+  linesFor,
   materializeCargoTestInputs,
   runGate,
   rustupCargoHomeValue,
@@ -878,6 +880,156 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
     );
     expect(cli.status).toBe(inProcess.exitCode);
     expect([0, 1]).toContain(cli.status);
+  });
+
+  /**
+   * Rust 静态面（fmt / clippy，ISSUE #5422）：判决顺序是
+   * `cargo test → fmt（硬闸）→ clippy（平台档读数 / 本地 deferred）→ 壳时效`。
+   * 这里注入的 `cargoRunner` 直接给 `lint` 结果，判的是「命中之后会走哪几格、
+   * 失败怎么归因」；真 cargo 的调用面在 `runCargoTest`（不在这一组花编译钱）。
+   */
+  describe("shell-gate —— Rust 静态面（fmt / clippy）", () => {
+    const rustOnly = ["src-tauri/src/lib.rs"];
+
+    it("cargo test 通过 + 平台档 clippy 有警告：四格齐全，警告档只念「不判红」", () => {
+      const r = runGate({
+        staged: rustOnly,
+        root: shellFixture("newer"),
+        cargoRunner: () => ({ code: 0, lint: { fmt: "ok", clippy: "warned", warnings: 23 } }),
+        mode: "base",
+      });
+      expect(r.exitCode).toBe(0);
+      expect(r.steps.map((s) => `${s.kind}:${s.state}`)).toEqual([
+        "cargo:ok",
+        "rustfmt:ok",
+        "clippy:warned",
+        "freshness:ok",
+      ]);
+      const text = linesFor(r)
+        .map((line) => line.text)
+        .join("\n");
+      expect(text).toContain("23 条警告");
+      expect(text).toContain("不判红");
+    });
+
+    it("本地档 clippy 默认 deferred，并把降档原因念出来", () => {
+      const r = runGate({
+        staged: rustOnly,
+        root: shellFixture("newer"),
+        cargoRunner: () => ({ code: 0, lint: { fmt: "ok", clippy: "deferred" } }),
+      });
+      expect(r.exitCode).toBe(0);
+      expect(r.steps.map((s) => `${s.kind}:${s.state}`)).toEqual([
+        "cargo:ok",
+        "rustfmt:ok",
+        "clippy:deferred",
+        "freshness:ok",
+      ]);
+      expect(
+        linesFor(r)
+          .map((line) => line.text)
+          .join("\n"),
+      ).toContain("跳过 cargo clippy");
+    });
+
+    it("fmt 失败：归因到 cargo fmt，不冒充 cargo test 红", () => {
+      const r = runGate({
+        staged: rustOnly,
+        root: shellFixture("newer"),
+        cargoRunner: () => ({ code: 1, phase: "fmt" }),
+      });
+      expect(r.exitCode).toBe(1);
+      expect(r.steps.map((s) => `${s.kind}:${s.state}`)).toEqual(["cargo:failed"]);
+      const text = linesFor(r)
+        .map((line) => line.text)
+        .join("\n");
+      expect(text).toContain("cargo fmt --check 失败");
+      expect(text).not.toContain("cargo test 失败");
+    });
+
+    it("clippy 失败：归因到 cargo clippy", () => {
+      const r = runGate({
+        staged: rustOnly,
+        root: shellFixture("newer"),
+        cargoRunner: () => ({ code: 1, phase: "clippy", warnings: 3 }),
+      });
+      expect(r.exitCode).toBe(1);
+      expect(r.steps.map((s) => `${s.kind}:${s.state}`)).toEqual(["cargo:failed"]);
+      expect(
+        linesFor(r)
+          .map((line) => line.text)
+          .join("\n"),
+      ).toContain("cargo clippy 失败");
+    });
+
+    it("警告计数取 `generated N warnings` 的最大值（lib test 那份是重复计数）", () => {
+      expect(
+        countClippyWarnings(
+          "warning: `app` (lib) generated 23 warnings\n" +
+            "warning: `app` (lib test) generated 16 warnings",
+        ),
+      ).toBe(23);
+      expect(countClippyWarnings("warning: a\nwarning: b\n")).toBe(2);
+    });
+
+    it("runRustLint：staged 档 fmt 通过即 deferred，clippy 一次都不跑", () => {
+      let clippyCalled = false;
+      const result = runRustLint({
+        cargo: "cargo",
+        root: ".",
+        mode: "staged",
+        env: {},
+        fmtRunner: () => ({ code: 0, aborted: false }),
+        clippyRunner: () => {
+          clippyCalled = true;
+          return { code: 0, aborted: false, warnings: 0 };
+        },
+      });
+      expect(result.lint).toEqual({ fmt: "ok", clippy: "deferred" });
+      expect(clippyCalled).toBe(false);
+    });
+
+    it("runRustLint：base 档 clippy 有警告 → warned 并带计数", () => {
+      const result = runRustLint({
+        cargo: "cargo",
+        root: ".",
+        mode: "base",
+        env: {},
+        fmtRunner: () => ({ code: 0, aborted: false }),
+        clippyRunner: () => ({ code: 0, aborted: false, warnings: 23 }),
+      });
+      expect(result.lint).toEqual({ fmt: "ok", clippy: "warned", warnings: 23 });
+    });
+
+    it("runRustLint：本地设 COMFY_SHELL_CLIPPY=1 时也会跑 clippy", () => {
+      const result = runRustLint({
+        cargo: "cargo",
+        root: ".",
+        mode: "staged",
+        env: { COMFY_SHELL_CLIPPY: "1" },
+        fmtRunner: () => ({ code: 0, aborted: false }),
+        clippyRunner: () => ({ code: 0, aborted: false, warnings: 0 }),
+      });
+      expect(result.lint).toEqual({ fmt: "ok", clippy: "ok", warnings: 0 });
+    });
+
+    it("runRustLint：fmt 失败即停（phase=fmt），clippy 不跑", () => {
+      let clippyCalled = false;
+      const result = runRustLint({
+        cargo: "cargo",
+        root: ".",
+        mode: "base",
+        env: {},
+        fmtRunner: () => ({ code: 1, aborted: false }),
+        clippyRunner: () => {
+          clippyCalled = true;
+          return { code: 0, aborted: false, warnings: 0 };
+        },
+      });
+      expect(result.code).toBe(1);
+      expect(result.phase).toBe("fmt");
+      expect(clippyCalled).toBe(false);
+    });
   });
 });
 

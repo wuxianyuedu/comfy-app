@@ -81,7 +81,13 @@ import process from "node:process";
 
 import { defaultShellExe, shellStaleWarning } from "../dev-launcher.mjs";
 import { abortedAdvice, runGateStep } from "../launcher-core/shell.mjs";
-import { findCargo, findCargoLookup } from "./shell-gate-cargo.mjs";
+import { findCargo, findCargoLookup, probesText } from "./shell-gate-cargo.mjs";
+import {
+  runRustLint,
+  rustLintFailureDetail,
+  rustLintLine,
+  rustLintSteps,
+} from "./shell-gate-rust-lint.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { changedFilesForBaseRef, reconcileSyntheticMergeFace } from "../lib/changed-scope.mjs";
 import { hostTripleFromCargoVersion, sidecarFileName } from "../sidecar-name.mjs";
@@ -460,17 +466,25 @@ export function missingLinuxSystemLibs({
  * 跑 cargo test。
  *
  * @param {{ platform?: NodeJS.Platform, pkgConfigProbe?: (mod: string) => boolean,
- *   cargoLookup?: () => { path: string | null, probes?: CargoProbe[] } }} [deps]
+ *   cargoLookup?: () => { path: string | null, probes?: CargoProbe[] },
+ *   mode?: "staged" | "base" }} [deps]
  *   全部可注入 —— 用例据此判「缺前提时 cargo 压根没跑」，不碰真机（ISSUE #3572）。
- * @returns {{code: number | null, probes?: CargoProbe[], missing?: string[]}}
+ *   `mode` 决定 Rust 静态面的档位：`base`（平台 PR）跑 clippy，`staged`（本地）默认
+ *   deferred 并念出来（ISSUE #5422；clippy 冷编译约 5 分钟，与 §13.5.25 的分档同源）。
+ * @returns {{code: number | null, probes?: CargoProbe[], missing?: string[],
+ *   phase?: "fmt" | "clippy", warnings?: number,
+ *   lint?: ReturnType<typeof runRustLint>["lint"]}}
  *   `code === null` = 找不到 cargo（由调用方给指路），此时**带上探针读数** ——
  *   那一句「找不到」必须说得出探了哪几处。
  *   `missing` = 探不到的系统库（前提没备齐，cargo **没跑**）。
+ *   `phase` = 非 0 码来自哪一格（fmt / clippy / 缺省 = cargo test）。
+ *   `lint` = Rust 静态面走过的格（只在 cargo test 通过后才出现）。
  */
 export function runCargoTest({
   platform = process.platform,
   pkgConfigProbe = defaultPkgConfigProbe,
   cargoLookup = findCargoLookup,
+  mode = "staged",
 } = {}) {
   const lookup = cargoLookup();
   const cargo = lookup.path;
@@ -518,7 +532,18 @@ export function runCargoTest({
     );
     return { code: 2 };
   }
-  return { code: r.status ?? 1 };
+  if ((r.status ?? 1) !== 0) {
+    return { code: r.status ?? 1 };
+  }
+
+  /* Rust 静态面（ISSUE #5422）：fmt 硬闸 + clippy（平台档读数 / 本地 deferred）。
+   * 判决顺序与档位口径收在 `shell-gate-rust-lint.mjs`（R5 900 行硬闸；拆法与
+   * `shell-gate-cargo.mjs` 同源）。`advice` = 超时/被杀时那一句「未校验 ≠ 红」。 */
+  const lint = runRustLint({ cargo, root: ROOT, mode });
+  if (lint.advice) {
+    process.stderr.write(`${lint.advice}\n`);
+  }
+  return { code: lint.code, phase: lint.phase, warnings: lint.warnings, lint: lint.lint };
 }
 
 /**
@@ -567,7 +592,10 @@ export function freshnessProblem(root = ROOT) {
  * `CARGO_HOME` 配着工具链的人只能猜（ISSUE #2293）。
  *
  * @typedef {{ kind: "cargo", state: "skipped" | "missing" | "prereq-missing" | "ok" | "failed",
- *   code?: number, probes?: CargoProbe[], missing?: string[] }
+ *   code?: number, probes?: CargoProbe[], missing?: string[],
+ *   phase?: "fmt" | "clippy", warnings?: number }
+ *   | { kind: "rustfmt", state: "ok" }
+ *   | { kind: "clippy", state: "ok" | "warned" | "deferred", warnings?: number }
  *   | { kind: "freshness", state: "ok" | "blocked" | "skipped", problem?: string }} GateStep
  */
 
@@ -582,7 +610,10 @@ export function freshnessProblem(root = ROOT) {
  * 注入只是让分支可测，出厂行为不变（§12.18，不再发明第二套）。
  *
  * @param {{staged?: string[], root?: string,
- *   cargoRunner?: () => ({code: number | null, probes?: CargoProbe[], missing?: string[]} | null),
+ *   cargoRunner?: (options?: {mode?: "staged" | "base"}) => ({
+ *     code: number | null, probes?: CargoProbe[], missing?: string[],
+ *     phase?: "fmt" | "clippy", warnings?: number,
+ *     lint?: ReturnType<typeof runRustLint>["lint"]} | null),
  *   mode?: "staged" | "base"}} [options]
  *   `mode` = `"staged"`（默认，本地那一跳）/ `"base"`（平台侧以 PR diff 为判决面）。
  *   `cargoRunner` 的 `null` = 这台机器上找不到 cargo（≈ `findCargoLookup().path === null`），
@@ -602,7 +633,7 @@ export function runGate({ staged, root = ROOT, cargoRunner = runCargoTest, mode 
   if (needsCargoTest) {
     /* `null` 与 `{code: null}` 都收：注入的 runner 可能什么都不给（老形态），
      * 出厂实现给的是后者（它才带得出探针读数）。 */
-    const got = cargoRunner() ?? { code: null };
+    const got = cargoRunner({ mode }) ?? { code: null };
     if (got.code === null) {
       steps.push({ kind: "cargo", state: "missing", probes: got.probes });
       /* `--base` 形态（平台侧）：这台机器上没有 cargo ⇒ **这一格没跑起来**（2），
@@ -619,12 +650,23 @@ export function runGate({ staged, root = ROOT, cargoRunner = runCargoTest, mode 
       return { exitCode: code, steps };
     }
     if (code !== 0) {
-      steps.push({ kind: "cargo", state: "failed", code });
+      steps.push({
+        kind: "cargo",
+        state: "failed",
+        code,
+        phase: got.phase,
+        warnings: got.warnings,
+      });
       // 顺序也是判据：编不过就不再往下判时效 —— 时效消息会把真因（Rust 侧编译/单测坏了）
       // 挤成第二行，而这两笔钱也不该一起花。
       return { exitCode: code, steps };
     }
     steps.push({ kind: "cargo", state: "ok" });
+    /* Rust 静态面（ISSUE #5422）：fmt 硬闸、clippy 读数/平台档。注入的 runner 不返回
+     * `lint`（老形态）时这三格不出现 —— 既有用例的步骤序列因此不变。 */
+    if (got.lint !== undefined) {
+      steps.push(...rustLintSteps(got.lint));
+    }
   } else {
     steps.push({ kind: "cargo", state: "skipped" });
   }
@@ -644,47 +686,6 @@ export function runGate({ staged, root = ROOT, cargoRunner = runCargoTest, mode 
   }
   steps.push({ kind: "freshness", state: "ok" });
   return { exitCode: 0, steps };
-}
-
-/**
- * 「找不到 cargo」那一句的取证段：**探了哪几处、每一处为什么没命中**。
- *
- * 只念结论的话，拿 `CARGO_HOME` 配着工具链的人（服务账号 / 容器 / 自托管 runner
- * 都长这样）除了猜没有别的路 —— 而真因往往就是「变量给了，PATH 没跟着长出来」
- * （ISSUE #2293 的平台现场：`.cnb.yml` 配了 `CARGO_HOME`，而 runner 的 PATH 是固定的）。
- * 探针为空（注入的 runner 什么都不给）时念一句「未取证」，不冒充「探过了」。
- *
- * @param {CargoProbe[] | undefined} probes
- * @returns {string} 每一行都以 8 个空格开头（与上下那几行同形）
- */
-function probesText(probes) {
-  if (!probes || probes.length === 0) {
-    return "        [取证] 这一跑没拿到探针读数（注入的 runner 不含它）。\n";
-  }
-  const label = {
-    hit: "命中",
-    absent: "不在",
-    unreadable: "读不了 / 目录里有这个名字而 `fs` 判它不在",
-    empty: "目录在，但没有那个名字",
-  };
-  const lines = probes.map(
-    (p) => `        · ${p.where}：${label[p.result]}${p.detail ? `（${p.detail}）` : ""}`,
-  );
-  const hint = probes.some((p) => p.result === "unreadable" && /fs/.test(String(p.detail ?? "")))
-    ? "        有落点在目录里**看得见那个名字、而 `fs` 判它不存在** —— 那是本判据被路径形态骗了" +
-      "（subst 出来的盘符 / 长路径前缀，见 probeCargoIn 的头注），不是没装工具链。\n" +
-      "        交叉确认一条：在这个目录里跑 `<cargo> --version`，能出版本号就说明判据该让一步。\n"
-    : probes.some((p) => p.result === "unreadable")
-      ? "        有落点「读不了」—— 那是权限问题，先查执行账号对那个目录的读权限，别再装一遍工具链。\n"
-      : probes.some((p) => p.where.startsWith("CARGO_HOME/bin") && p.result !== "hit")
-        ? "        CARGO_HOME 给了而这一处没命中：那个值下确实没有 bin/cargo，或平台的 PATH 没跟着它长出来。\n"
-        : "" +
-          "        PATH 与上面那几处（CARGO_HOME/bin、rustup 记着的 cargo_home/bin、" +
-          "~/.cargo/bin、~/.rustup/toolchains）全都没有 cargo —— 那是「没装 / 装在别处」，" +
-          "不是判据的路径形态问题。\n" +
-          "        装在别处就 `where cargo`（POSIX `which -a cargo`）核一次，把那个目录加进 PATH " +
-          "或设成 CARGO_HOME。\n";
-  return `        [取证] 探过这 ${probes.length} 处：\n${lines.join("\n")}\n${hint}`;
 }
 
 /**
@@ -727,9 +728,14 @@ export function linesFor(result, mode = "staged") {
             `而 cargo 缺系统库时退的是 101（**编译期**失败），与断言失败同码。`,
         });
       } else if (step.state === "failed") {
+        /* 失败归因必须分格（ISSUE #5422）：fmt / clippy / cargo test 三件事的出路不同，
+         * 一句笼统的「cargo test 失败」会让人去查一条根本没跑过的判据。 */
+        const detail =
+          rustLintFailureDetail(step) ??
+          "cargo test 失败 —— 它是壳侧 #[test] 唯一的执行者，先修再提";
         out.push({
           to: "err",
-          text: `[shell-gate] ✗ cargo test 失败（退出码 ${step.code}）—— 它是壳侧 #[test] 唯一的执行者，先修再提`,
+          text: `[shell-gate] ✗ ${detail}（退出码 ${step.code}）`,
         });
       } else if (step.state === "ok") {
         out.push({ to: "out", text: "  [ok] cargo test" });
@@ -739,6 +745,10 @@ export function linesFor(result, mode = "staged") {
           text: "  · 跳过 cargo test（只改了 conf / build.rs / 启动页，Rust 源码没动）",
         });
       }
+      continue;
+    }
+    if (step.kind === "rustfmt" || step.kind === "clippy") {
+      out.push(rustLintLine(step));
       continue;
     }
     if (step.state === "skipped") {
