@@ -23,6 +23,19 @@ const NETWORK_ERROR_TRANSLATIONS: Array<[RegExp, string]> = [
     /Unexpected token '?.<'?.*is not valid JSON/i,
     "服务返回了非预期内容（通常是应用服务正在重启或未就绪），请稍候重试",
   ],
+  /* **响应体是空的**（ISSUE #5450）：服务端回了 200/500，但正文一个字节都没有，
+   * 于是浏览器在 `res.json()` 里抛 `Unexpected end of JSON input`。这与上一条
+   * （回了 HTML 错误页）是同一族的两个方向，而原文对用户同样毫无信息量 ——
+   * 用户看到的是「自动保存失败：Failed to execute 'json' on 'Response':
+   * Unexpected end of JSON input」，据此既不知道该等还是该动。
+   *
+   * 为什么会空：请求打到的是一个**没有返回体**的上游（空响应 / 被中间层截断 /
+   * 连接在正文之前就断了）。给用户的动作与上一条一致 —— 稍候重试；真故障
+   * （库表缺失这类）在服务端日志里有完整 stack，面板里另有「完整错误」。 */
+  [
+    /Unexpected end of JSON input|Failed to execute 'json' on 'Response'/i,
+    "服务返回了空响应（通常是应用服务正在重启或未就绪），请稍候重试",
+  ],
   [/Failed to fetch|NetworkError|Load failed/i, "网络请求失败，请检查应用服务是否正在运行"],
   [
     /fetch failed|ECONNREFUSED|ECONNRESET|socket hang up/i,

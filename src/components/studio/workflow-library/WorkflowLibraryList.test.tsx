@@ -13,6 +13,7 @@ import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 /* 列表行的封装状态读「模式契约生效注册表」（本机覆盖优先，ISSUE #4113）。
  * 这里用可变桩代替真查询，逐格写入要模拟的覆盖。 */
 const modeContractsStub = vi.hoisted(() => ({ contracts: [] as Array<ModeContract> }));
+
 vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
   useModeContracts: () => modeContractsStub,
 }));

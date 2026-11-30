@@ -19,6 +19,16 @@
  *
  * 口径全部来自 `~/lib/data-location/data-locations`（登记本体的**唯一出处**），
  * 本件不持有任何落点字面量 —— 改落点时不需要碰界面。
+ *
+ * **这一个形态下不存在的落点直接不画**（ISSUE #5450）：`repo-file` 那几项落在项目
+ * 代码库里，standalone 分发（安装版 / 免安装版）的载荷里没有 `src/` —— 挂着徽标等于
+ * 让用户去自己的代码库里找一个不存在的东西。
+ *
+ * 形态由调用方经 `format` 传进来（ISSUE #5450 的修法）：本件**不持有任何 IO** ——
+ * 它嵌在模型标签、工作流库、尺寸预设等一大批**与形态无关**的视图里，在这里要一个
+ * tRPC hook（`useTRPC()`）等于让那些用例全挂
+ * （`useTRPC() can only be used inside of a <TRPCProvider>`）。`format` 省略 =
+ * 「这一处不按形态收」，与 `isDataLocationVisible(id)` 同口径：全部画出来。
  */
 
 import { Badge } from "~/components/ui/badge";
@@ -27,8 +37,10 @@ import { Icon } from "~/components/ui/icon";
 import {
   DATA_LOCATION_CATEGORIES,
   DATA_LOCATIONS,
+  isDataLocationVisible,
   type DataLocationCategory,
   type DataLocationId,
+  type DataLocationRunFormat,
 } from "~/lib/data-location/data-locations";
 import type { ReactNode } from "react";
 
@@ -71,8 +83,20 @@ const HOVER_DEEPEN: Record<DataLocationCategory, string> = {
  * 徽标**只画图标与类别名**，不带「存放位置」引导字，旁边也不再有说明段（ISSUE
  * #3625 reopen 的口径：徽标放在标题处，说明一律走悬浮气泡，界面上不留关于
  * 存放在哪的额外描述）—— 落点与迁移办法都在上面的悬浮说明里。
+ *
+ * `format` 省略时**不按形态收**（所有落点都画）：这是分布在一大批视图里的调用点的
+ * 常态，它们不关心形态，也不该为了一枚徽标去问服务端。
  */
-export function DataLocationBadge({ id }: { id: DataLocationId }) {
+export function DataLocationBadge({
+  format,
+  id,
+}: {
+  format?: DataLocationRunFormat;
+  id: DataLocationId;
+}) {
+  if (!isDataLocationVisible(id, format)) {
+    return null;
+  }
   const entry = DATA_LOCATIONS[id];
   const category = DATA_LOCATION_CATEGORIES[entry.category];
   return (
