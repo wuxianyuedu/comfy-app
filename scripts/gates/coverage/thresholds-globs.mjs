@@ -262,6 +262,15 @@ export const COVERAGE_THRESHOLDS = {
   },
   /* DOM 布局量测域（ISSUE #5131）：共享 ResizeObserver 的实测
    * 97.43/81.25/100/97.36（stmts/branches/funcs/lines），向下取整登记。 */
+  /* 运行时性能采集域（ISSUE #5195）：实测 14.47/13.55/5.55/14.47（stmts/branches/
+   * funcs/lines），向下取整登记 —— 采集器的 observer 回调体在真实浏览器里跑、
+   * 不进 node 档；可单测的开关判据与批次过滤已全绿（8 条）。新增可单测分支时抬档。 */
+  "src/lib/perf/**": {
+    lines: 14,
+    functions: 5,
+    statements: 14,
+    branches: 13,
+  },
   "src/lib/dom/**": {
     lines: 97,
     functions: 100,

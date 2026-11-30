@@ -1,0 +1,47 @@
+# 运行时性能采集（自动发现「哪里慢」）
+
+> 对应 ISSUE #5195（性能优化）的收官工具：前面几轮把静态面（memo 击穿 / O(n²) /
+> 轮询门控 / 序列化 / 切页签）扫净并修完之后，剩下的慢点只能**在真实使用中**才
+> 暴露。这套采集器在应用里常驻收集性能读数，`pnpm perf:report` 汇总成「哪里慢」。
+
+## 一句话
+
+dev 下应用**自动采集**（无需操作）；到 `pnpm perf:report` 看排行。
+
+```bash
+pnpm perf:report          # 本次运行的长动画帧 / 慢交互 / 慢资源 / 长任务 / 堆
+pnpm perf:report --all    # 连同历史运行（log/runs/*/perf/）
+pnpm perf:report --json   # 机器可读
+pnpm perf:report --clear  # 清掉本次采集文件
+```
+
+## 采什么、为什么是这些
+
+| 通道                           | 读数                                                                      | 为什么值得看                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| LoAF（`long-animation-frame`） | 每帧 duration / blocking / **script vs style+layout 拆分** / 来源脚本 URL | 已实测出「长帧里 script 只占 ~10%、其余是样式/布局/绘制」这一类归因——直接决定优化往哪打 |
+| longtask                       | 长任务条数与按视图聚合                                                    | 定位「哪个页面/视图在制造长任务」                                                       |
+| event timing                   | 慢交互（>100ms 的 click/keydown…）                                        | 对应「切换页签、界面操作很容易掉帧」的手感                                              |
+| resource                       | 慢资源（>500ms）                                                          | 后端/接口层慢点                                                                         |
+| heap                           | 首末 usedJSHeapSize                                                       | 疑似泄漏的信号（配合长跑对比）                                                          |
+
+零新依赖：宿主是 Chromium（桌面壳 WebView2 / dev 浏览器），上面都是原生
+`PerformanceObserver`。`pnpm perf:trace`（一次性深度 trace）仍是按需取证的入口，
+两者分工：**采集器负责「日常自动攒」，trace 负责「点名深挖」**。
+
+## 数据落在哪
+
+- 采集器：`src/lib/perf/runtime-collector.ts`（dev 默认开；生产默认关，
+  需要显式 `NEXT_PUBLIC_PERF_COLLECT=1` + `COMFYAPP_PERF_COLLECT=1` 才开）。
+- 落点：`log/current/perf/runtime.jsonl`（每次启动的运行目录随整包归档进
+  `log/runs/<日期>/perf/`，`--all` 能看历史）。
+- 写端点：`/api/perf/collect`（同源闸 + 单批 ≤200 条 + 每行 ≤4KB 的边界）。
+- 汇总：`scripts/devtools/perf-report.mjs`（`summarizeRecords` 纯函数、有单测）。
+
+## 边界
+
+- 采集是**旁路**：任何失败只少一条读数，不影响界面；有界队列（最多 400 条
+  待发）不会给页面加负担。
+- 不把遥测当生产默认：桌包用户不受影响，除非显式开开关。
+- 容器/无头环境的读数不代表桌面端 GPU 合成手感——那些仍要走真机
+  `chrome://tracing`/`pnpm perf:trace`。

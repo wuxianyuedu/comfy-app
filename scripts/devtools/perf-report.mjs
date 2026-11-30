@@ -1,0 +1,251 @@
+#!/usr/bin/env node
+// 运行时性能采集的汇总入口（`pnpm perf:report`，#5195）。
+//
+// 数据从哪来：应用里的 `src/lib/perf/runtime-collector.ts` 在真实使用中自动
+// 采集（longtask / LoAF 长动画帧 / 慢交互 / 慢资源 / 堆），按批 POST 到
+// `/api/perf/collect`，逐行追加到 `log/current/perf/runtime.jsonl`（每次启动的
+// 运行目录随整包归档进 `log/runs/<日期>/perf/`，所以 `--all` 能看历史运行）。
+//
+// 这个脚本只做一件事：把这些原始行**排序成「哪里慢」**——LoAF 按时长降序
+// （带 script / style+layout 拆分与来源 URL 归因），慢交互、慢资源、长任务、
+// 堆趋势各一张表。目的不是判红绿，而是给后续优化排期一份可引用的读数。
+//
+// 用法：
+//   pnpm perf:report            # 只看本次运行（log/current/perf）
+//   pnpm perf:report --all      # 连同历史运行（log/runs/*/perf）
+//   pnpm perf:report --json     # 机器可读
+//   pnpm perf:report --clear    # 清掉本次运行的采集文件（不动历史归档）
+//
+// 退出码：0 有读数 / 3 没找到采集文件（= 采集器没跑过，不是「没有慢点」）。
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const CURRENT_DIR = path.join(ROOT, "log", "current", "perf");
+const RUNS_DIR = path.join(ROOT, "log", "runs");
+
+/** 读 JSONL 文件为记录数组（坏行跳过，行内不含换行保证）。@param {string} file */
+/** @param {string} file @returns {Array<Record<string, unknown>>} */
+function readJsonl(file) {
+  const text = fs.readFileSync(file, "utf8");
+  const out = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && typeof parsed.kind === "string") {
+        out.push(parsed);
+      }
+    } catch {
+      /* 坏行跳过 */
+    }
+  }
+  return out;
+}
+
+/** 收集采集文件（本次运行 + 可选历史）。
+ *  @param {boolean} all
+ *  @returns {Array<string>} */
+function collectFiles(all) {
+  /** @type {Array<string>} */
+  const files = [];
+  /** @param {string} dir */
+  const listJsonl = (dir) => {
+    if (!fs.existsSync(dir)) {
+      return;
+    }
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith(".jsonl")) {
+        files.push(path.join(dir, name));
+      }
+    }
+  };
+  listJsonl(CURRENT_DIR);
+  if (all && fs.existsSync(RUNS_DIR)) {
+    for (const run of fs.readdirSync(RUNS_DIR)) {
+      listJsonl(path.join(RUNS_DIR, run, "perf"));
+    }
+  }
+  return files;
+}
+
+/**
+ * 把记录汇总成可读结论（纯函数，单测直接喂记录）。
+ * @param {Array<Record<string, unknown>>} records
+ * @returns {{
+ *   total: number,
+ *   loafTop: Array<{ at: number, durationMs: number, blockingMs: number, scriptMs: number, styleLayoutMs: number, view: string, sourceUrls: Array<string> }>,
+ *   slowEvents: Array<{ name: string, durationMs: number, view: string }>,
+ *   slowResources: Array<{ name: string, durationMs: number }>,
+ *   longtasksByView: Array<{ view: string, count: number, sumMs: number }>,
+ *   heap: { firstUsedMb: number, lastUsedMb: number } | null,
+ * }}
+ */
+export function summarizeRecords(records) {
+  /** @param {unknown} value @returns {number} */
+  const num = (value) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  /** @param {unknown} value @returns {string} */
+  const str = (value) => (typeof value === "string" ? value : "");
+
+  const loafTop = records
+    .filter((record) => record.kind === "loaf")
+    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .slice(0, 10)
+    .map((record) => ({
+      at: num(record.at),
+      durationMs: num(record.durationMs),
+      blockingMs: num(record.blockingMs),
+      scriptMs: num(record.scriptMs),
+      styleLayoutMs: num(record.styleLayoutMs),
+      view: str(record.view),
+      sourceUrls: Array.isArray(record.sourceUrls) ? record.sourceUrls.slice(0, 5).map(String) : [],
+    }));
+
+  const slowEvents = records
+    .filter((record) => record.kind === "slow-event")
+    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .slice(0, 10)
+    .map((record) => ({
+      name: str(record.name),
+      durationMs: num(record.durationMs),
+      view: str(record.view),
+    }));
+
+  const slowResources = records
+    .filter((record) => record.kind === "slow-resource")
+    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .slice(0, 10)
+    .map((record) => ({ name: str(record.name), durationMs: num(record.durationMs) }));
+
+  /** @type {Map<string, { view: string, count: number, sumMs: number }>} */
+  const byView = new Map();
+  for (const record of records) {
+    if (record.kind !== "longtask") {
+      continue;
+    }
+    const view = str(record.view) || "unknown";
+    const entry = byView.get(view) ?? { view, count: 0, sumMs: 0 };
+    entry.count += 1;
+    entry.sumMs += num(record.durationMs);
+    byView.set(view, entry);
+  }
+  const longtasksByView = [...byView.values()].sort((a, b) => b.sumMs - a.sumMs);
+
+  const heaps = records.filter((record) => record.kind === "heap");
+  const firstHeap = heaps.at(0);
+  const lastHeap = heaps.at(-1);
+  const heap =
+    firstHeap !== undefined && lastHeap !== undefined
+      ? {
+          firstUsedMb: num(firstHeap.usedMb),
+          lastUsedMb: num(lastHeap.usedMb),
+        }
+      : null;
+
+  return { total: records.length, loafTop, slowEvents, slowResources, longtasksByView, heap };
+}
+
+/** @param {ReturnType<typeof summarizeRecords>} summary */
+function printHuman(summary) {
+  /** @param {string} text */
+  const line = (text) => {
+    process.stdout.write(`${text}\n`);
+  };
+  line(`[perf:report] 采集记录 ${summary.total} 条`);
+  if (summary.total === 0) {
+    line("（采集器没有产出记录：应用没在采集开启的状态下用过）");
+    return;
+  }
+  if (summary.loafTop.length > 0) {
+    line("\n── 长动画帧 Top（LoAF：duration = script + style/layout + 渲染）──");
+    for (const item of summary.loafTop) {
+      line(
+        `  ${String(item.durationMs).padStart(5)}ms（blocking ${item.blockingMs}ms · script ${item.scriptMs}ms · style+layout ${item.styleLayoutMs}ms）· ${item.view} · ${item.sourceUrls[0] ?? "(无脚本归因)"}`,
+      );
+    }
+  }
+  if (summary.slowEvents.length > 0) {
+    line("\n── 慢交互 Top（event timing > 100ms）──");
+    for (const item of summary.slowEvents) {
+      line(`  ${String(item.durationMs).padStart(5)}ms · ${item.name} · ${item.view}`);
+    }
+  }
+  if (summary.slowResources.length > 0) {
+    line("\n── 慢资源 Top（> 500ms）──");
+    for (const item of summary.slowResources) {
+      line(`  ${String(item.durationMs).padStart(5)}ms · ${item.name}`);
+    }
+  }
+  if (summary.longtasksByView.length > 0) {
+    line("\n── 长任务按视图 ──");
+    for (const item of summary.longtasksByView) {
+      line(`  ${item.view}: ${item.count} 条 / 合计 ${item.sumMs}ms`);
+    }
+  }
+  if (summary.heap) {
+    line(
+      `\n── 堆：${summary.heap.firstUsedMb}MB → ${summary.heap.lastUsedMb}MB（首末采样，涨=可能泄漏）──`,
+    );
+  }
+}
+
+/** 是否作为脚本直接运行（被测试 import 时不执行 CLI —— 汇总器要能被单测喂数据）。 */
+function isMainModule() {
+  if (process.argv[1] === undefined) {
+    return false;
+  }
+  try {
+    return path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+  } catch {
+    return false;
+  }
+}
+
+/** CLI 入口（只在直接运行时执行）。 */
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(
+      "用法：pnpm perf:report [--all] [--json] [--clear]\n" +
+        "  采集数据来自 log/current/perf/runtime.jsonl（历史运行在 log/runs/*/perf/）\n",
+    );
+    process.exit(0);
+  }
+  if (args.includes("--clear")) {
+    const cleared = collectFiles(false);
+    for (const file of cleared) {
+      fs.rmSync(file);
+    }
+    process.stdout.write(
+      cleared.length > 0
+        ? `[perf:report] 已清掉本次运行 ${cleared.length} 份采集文件\n`
+        : "[perf:report] 本次运行还没有采集文件（无需清理）\n",
+    );
+    process.exit(0);
+  }
+  const files = collectFiles(args.includes("--all"));
+  if (files.length === 0) {
+    process.stderr.write(
+      "[perf:report] 没有找到采集文件 —— 采集器没跑过，不等于「没有慢点」。\n" +
+        "  先按常规用一会儿应用（dev 默认采集），再跑本命令。\n",
+    );
+    process.exit(3);
+  }
+  const records = files.flatMap((file) => readJsonl(file));
+  const summary = summarizeRecords(records);
+  if (args.includes("--json")) {
+    process.stdout.write(
+      `${JSON.stringify({ files: files.map((file) => path.relative(ROOT, file)), summary }, null, 1)}\n`,
+    );
+  } else {
+    printHuman(summary);
+  }
+  process.exit(0);
+}
+
+if (isMainModule()) {
+  main();
+}
