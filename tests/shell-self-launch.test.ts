@@ -135,7 +135,7 @@ describe("壳自编排：两个入口不许同时起两份编排", () => {
     // 残留只可能是壳被强杀留下的孤儿 —— 留着它会占着端口，表现为双击没反应。
     // 认亲是双判据（#3851）：「是某个壳起的」+「是**本检出**的壳起的」——
     // 多检出并行时只看前者会把别家正在跑的编排器当成残留误杀整树。
-    expect(branch).toContain("shell_launch::find_owned_orchestrator(&project_root)");
+    expect(branch).toContain("shell_launch::find_owned_orchestrator(project_root)");
     const shell = stripComments(read("src-tauri/src/shell_launch.rs"));
     expect(shell).toContain("process_env_is_owned(pid, project_root)");
     expect(shell).toContain("PROJECT_ROOT_ENV}={project_root}");
