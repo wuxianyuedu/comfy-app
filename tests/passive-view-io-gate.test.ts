@@ -100,6 +100,42 @@ export function W() {
     expect(r.output).toContain("OK");
   });
 
+  it('正控：`"use client"` 前隔着多行注释 / 行注释 / 空行，组件体里的取数照样判（序言那一路的边界）', () => {
+    /* 钉着 `hasUseClientDirective()`：指令序言按语法就是**开头那一串字符串字面量语句**，
+     * 注释与空行不打断它。这一格同时是「别再退回正则」的钉子 —— 「跳过前导注释」那根
+     * 正则带着块注释剥除的形状指纹，会被 `strip-comments-single-source` 判成内联副本
+     * （ISSUE #2969）。 */
+    const dir = sandbox({
+      "src/components/f/Badge.tsx": `/**
+ * 徽标：由调用方把结论传下来。
+ */
+// 一行行注释也允许
+"use client";
+
+export function Badge() {
+  const asked = useRuntimeFormat();
+  return <span>{String(asked)}</span>;
+}
+`,
+    });
+    const r = run(dir);
+    expect(r.code).toBe(1);
+    expect(r.output).toContain("src/components/f/Badge.tsx");
+  });
+
+  it('负控：`"use client"` 出现在别的语句之后就不是指令了（序言在第一个非字符串语句处结束）', () => {
+    const dir = sandbox({
+      "src/components/g/Badge.tsx": `export const marker = 1;
+"use client";
+export function Badge() {
+  const asked = useRuntimeFormat();
+  return <span>{String(asked)}</span>;
+}
+`,
+    });
+    expect(run(dir).code).toBe(0);
+  });
+
   it("负控：钩子挂在模块级 / 别处组件里时不判这个组件（判的是「组件体自己」）", () => {
     const dir = sandbox({
       "src/components/d/Pure.tsx": `${CLIENT}

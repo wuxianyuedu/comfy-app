@@ -24,3 +24,15 @@
   prop 时该用例当场红）。
   文档：`docs/standards/17-UI与逻辑分离.md` §17.3.1、`16-shadcn-ui与表单校验.md`
   「提示级组件自己取数」那一段与 `AGENTS.md` 硬规则 33。
+
+## Fixed
+
+- **`check-passive-view-io.cjs` 不再内联剥注释**（PR #5487 的 CI 现场）。判据初版拿
+  `/^\s*(?:\/[\s\S]*?\*\/\s*)?["']use client["']/` 扫全文找 `"use client"`，那根正则恰好
+  带着块注释剥除的形状指纹 —— `strip-comments-single-source` 的**形状面**当场判红
+  （`名字面之外又长出 1 份内联剥注释`，ISSUE #2969 立案的那一形）。
+  改走 AST 的**指令序言**：`hasUseClientDirective()` 逐个看 `sf.statements` 里的字符串
+  字面量语句，遇到第一个非字符串语句即收尾 —— 注释与空行天然不打断它，也就不必再自己剥一遍
+  （`tests/helpers/strip-comments.ts` 是「剥」的状态机，这里只是「判」序言，语义不同、换不了；
+  `SHAPE_LEDGER` 也不该为它开口子，那根串本来就不必存在）。
+  用例补两条边界：序言前隔着多行 / 行注释与空行照样认；序言被前面的语句打断后不再认。
