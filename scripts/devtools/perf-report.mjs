@@ -77,6 +77,7 @@ function collectFiles(all) {
  * @param {Array<Record<string, unknown>>} records
  * @returns {{
  *   total: number,
+ *   slowQueries: Array<{ at: number, durationMs: number, sql: string, caller: string }>,
  *   loafTop: Array<{ at: number, durationMs: number, blockingMs: number, scriptMs: number, styleLayoutMs: number, view: string, sourceUrls: Array<string> }>,
  *   slowEvents: Array<{ name: string, durationMs: number, view: string }>,
  *   slowResources: Array<{ name: string, durationMs: number }>,
@@ -172,6 +173,18 @@ export function summarizeRecords(records) {
         }
       : null;
 
+  /* 慢查询 Top（#5389）：按耗时降序取前 10，SQL 已在采集侧截断。 */
+  const slowQueries = records
+    .filter((record) => record.kind === "db-slow-query")
+    .sort((a, b) => num(b.durationMs) - num(a.durationMs))
+    .slice(0, 10)
+    .map((record) => ({
+      at: num(record.at),
+      durationMs: num(record.durationMs),
+      sql: str(record.sql),
+      caller: str(record.caller),
+    }));
+
   const loafDurations = records
     .filter((record) => record.kind === "loaf")
     .map((record) => num(record.durationMs))
@@ -202,6 +215,7 @@ export function summarizeRecords(records) {
 
   return {
     total: records.length,
+    slowQueries,
     loafTop,
     loafPercentiles,
     slowEvents,
@@ -222,6 +236,12 @@ function printHuman(summary) {
   if (summary.total === 0) {
     line("（采集器没有产出记录：应用没在采集开启的状态下用过）");
     return;
+  }
+  if (summary.slowQueries.length > 0) {
+    line("\n── 慢查询 Top（SQLite query > 阈值）──");
+    for (const item of summary.slowQueries) {
+      line(`  ${String(item.durationMs).padStart(5)}ms · ${item.sql} · ${item.caller}`);
+    }
   }
   if (summary.loafPercentiles !== null) {
     line(

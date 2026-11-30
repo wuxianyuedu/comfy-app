@@ -47,8 +47,11 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     loading: false,
     message: null,
     modeContracts: stubModeContracts(),
+    officialEditable: false,
+    officialSaving: false,
     reset: vi.fn(),
     save: vi.fn(() => Promise.resolve()),
+    saveOfficial: vi.fn(() => Promise.resolve()),
     saving: false,
     summary: [],
     selectedModel: "agnes-image",
@@ -74,17 +77,33 @@ describe("模型清单：分组树与「已配」标记", () => {
     expect(screen.getByText("视频")).toBeInTheDocument();
   });
 
-  it("概览里已配置适配器的模型标「已配」，没配的不标", () => {
+  it("概览里已配置适配器的模型标出来源（官方 / 云端），没配的不标", () => {
     current = baseController({
-      summary: [{ modes: ["T2I", "I2I"], name: "agnes-image" }],
+      summary: [
+        { cloud: true, modes: ["T2I"], name: "agnes-image", official: false },
+        { cloud: false, modes: ["I2I"], name: "nova-image", official: true },
+      ],
     });
     render(<ModelAdaptersView />);
-    /* 「已配」只出现一次（agnes-image 行内）；nova / sora 没有。 */
-    expect(screen.getAllByText("已配")).toHaveLength(1);
     const agnesRow = document.querySelector('[data-model="agnes-image"]');
-    expect(agnesRow?.textContent).toContain("已配");
+    expect(agnesRow?.textContent).toContain("云端");
     const novaRow = document.querySelector('[data-model="nova-image"]');
-    expect(novaRow?.textContent).not.toContain("已配");
+    expect(novaRow?.textContent).toContain("官方");
+    const soraRow = document.querySelector('[data-model="sora-video"]');
+    expect(soraRow?.textContent).not.toContain("官方");
+    expect(soraRow?.textContent).not.toContain("云端");
+  });
+
+  it("保存为官方预制只在开发检出出现（正式包藏起按钮）", () => {
+    current = baseController({ officialEditable: true });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("button", { name: "保存为官方预制" })).toBeInTheDocument();
+  });
+
+  it("正式包不渲染保存为官方预制按钮", () => {
+    current = baseController({ officialEditable: false });
+    render(<ModelAdaptersView />);
+    expect(screen.queryByRole("button", { name: "保存为官方预制" })).toBeNull();
   });
 
   it("点一个模型行回调 selectModel", async () => {

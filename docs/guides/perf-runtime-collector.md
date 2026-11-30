@@ -46,3 +46,16 @@ pnpm perf:report --clear  # 清掉本次采集文件
 - 不把遥测当生产默认：桌包用户不受影响，除非显式开开关。
 - 容器/无头环境的读数不代表桌面端 GPU 合成手感——那些仍要走真机
   `chrome://tracing`/`pnpm perf:trace`。
+
+## 服务端慢查询（#5389）
+
+浏览器侧读数之外，服务端 SQLite 查询也会自动计时：超过阈值的 query 记一条到
+`log/current/perf/db-slow-<时刻>.jsonl`（按次命名，随 `current/` 一起归档），
+`pnpm perf:report` 汇总出「慢查询 Top」（SQL 截断 + 耗时 + 调用点）。
+
+- 开关：**dev 默认开、生产默认关**，生产需显式 `COMFYAPP_DB_SLOW_QUERY=1`；
+  `COMFYAPP_DB_SLOW_QUERY=0` 强制关。不上遥测，只落本地日志。
+- 阈值：默认 100ms（`COMFYAPP_DB_SLOW_QUERY_MS` 可改）。只记截断后的 SQL
+  （最多 500 字符）、耗时与调用点，**不记绑定参数**（避免把 prompt / PII 写进日志）。
+- 旁路：写盘失败静默跳过；关闭时零逐查询开销。阈值解析 / 开关 / SQL 截断 /
+  调用点归因都是纯函数（`src/lib/perf/slow-query.ts`），有单测。

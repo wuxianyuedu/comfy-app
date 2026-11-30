@@ -88,12 +88,18 @@ const OFFLINE_STATS: ComfyStatsPayload = {
   ramTotal: 0,
 };
 
-let snapshot: ComfyStatsSnapshot = {
+/** 服务端快照（hydration 基准）：恒为「还没量过」那一档，身份稳定、不被轮询改写。
+ *  绝不能拿活动 `snapshot` 当服务端快照 —— 客户端在 hydration 前轮询已把它翻成
+ *  在线，而服务端 HTML 渲染的是离线首帧，两边对不上会触发 hydration mismatch
+ *  （#5397）。与 `comfy-queue-store` 的 `SERVER_SNAPSHOT` 同一形态。 */
+const SERVER_SNAPSHOT: ComfyStatsSnapshot = {
   stats: null,
   online: false,
   stale: false,
   crashed: false,
 };
+
+let snapshot: ComfyStatsSnapshot = SERVER_SNAPSHOT;
 
 /**
  * 订阅者集合。**每次订阅放一个独立包装对象**，而不是直接把回调塞进 Set：
@@ -359,9 +365,11 @@ export function getComfyStatsSnapshot(): ComfyStatsSnapshot {
   return snapshot;
 }
 
-/** 服务端快照：与首帧「还没量过」一致，按「无数据」渲染，不制造第三种状态。 */
+/** 服务端快照：与首帧「还没量过」一致，按「无数据」渲染，不制造第三种状态。
+ *  返回固定常量而不是活动 `snapshot`（#5397）：SSR 曾被客户端轮询提前翻成的在线态
+ *  污染，hydration 时两端首帧不一致。 */
 export function getComfyStatsServerSnapshot(): ComfyStatsSnapshot {
-  return snapshot;
+  return SERVER_SNAPSHOT;
 }
 
 /** 主动补一次（如页面回前台、用户点刷新）。 */
@@ -383,7 +391,7 @@ export function resetComfyStatsStoreForTest(): void {
   startingSince = null;
   verifying = false;
   crashed = false;
-  snapshot = { stats: null, online: false, stale: false, crashed: false };
+  snapshot = SERVER_SNAPSHOT;
 }
 
 /** 此刻的阶段与下一拍间隔（只给用例：把「按阶段给频率」这张表钉在用例里）。
