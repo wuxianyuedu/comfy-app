@@ -12,6 +12,7 @@ import { SidebarProvider } from "~/components/ui/sidebar";
 import { AppShell } from "./AppShell";
 import { ToastProvider } from "./ToastProvider";
 import { TopBar } from "./TopBar";
+import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
 
 /* jsdom 没有 `matchMedia`，而 `ui/sidebar` 的窄窗判据（`use-mobile` /
  * `use-narrow-nav`）在挂载时就要读它 —— 缺了会当场抛。桩只回答「不窄」：
@@ -39,7 +40,12 @@ if (typeof window.matchMedia !== "function") {
   });
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  /* 面板开关是模块级 zustand store（ISSUE #5420 起两处入口共用），cleanup 不会
+     复位它 —— 上一条用例点开面板后，下一条用例会被一个开着的 modal 抢走焦点。 */
+  useLaunchTimingsEntryStore.getState().closePanel();
+});
 
 /* `next-themes` 在测试里没有 Provider，`useTheme()` 会回落到默认上下文（点一下
  * 什么都不发生），断言不到「按当前档反向翻」。这里换成可观测的桩。 */
@@ -114,6 +120,18 @@ describe("TopBar", () => {
       "aria-haspopup",
       "menu",
     );
+  });
+
+  /* ISSUE #5420：入口落点为「侧边栏常驻」时，右上角菜单不再重复列「启动耗时」——
+     一个动作只留一个入口，两处都在会让用户以为是两个不同的面板。 */
+  it("入口落点为侧边栏常驻时，应用菜单里不再出现「启动耗时」项", async () => {
+    useLaunchTimingsEntryStore.getState().setPlacement("sidebar");
+    renderTopBar("home");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "应用菜单" }));
+    expect(screen.queryByRole("menuitem", { name: "启动耗时" })).toBeNull();
+    /* 复位，免得污染同文件后续用例。 */
+    useLaunchTimingsEntryStore.getState().setPlacement("menu");
   });
 
   it("全局搜索按钮回抛 onOpenSearch", () => {

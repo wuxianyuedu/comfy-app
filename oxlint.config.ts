@@ -98,6 +98,7 @@ function parseReactVersion(): string {
  *  `tests/store-selector-shape.test.ts` 会核清单完整性。 */
 const STORE_SELECTOR_HOOKS = [
   "useDebugStore",
+  "useLaunchTimingsEntryStore",
   "useLogCategoryStore",
   "useLogPanel",
   "useLogStore",

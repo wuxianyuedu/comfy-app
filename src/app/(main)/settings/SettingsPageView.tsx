@@ -45,7 +45,7 @@ export function SettingsPageView({
     () =>
       ({
         appearance: <AppearanceSection c={c} />,
-        /* 界面页签的行为（ISSUE #3623 / #3798）：独立标签页 / 共享标签页，按项配置；
+        /* 界面页签的行为（ISSUE #3623 / #3798）：切走保留 / 切走即关，按项配置；
            清单含设置与「UI 控件总览」这类不进侧栏的界面。它自己取数（配置面只有
            这一处读），故不吃 `c`。 */
         sidebar: <SidebarTabSection />,

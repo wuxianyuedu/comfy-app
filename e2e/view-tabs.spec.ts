@@ -77,7 +77,7 @@ test.describe("临时页签（侧栏）@critical", () => {
     await expect(page.getByRole("tablist", { name: "应用页签" })).toHaveCount(0);
   });
 
-  test("UI 控件总览与设置切走即关（ISSUE #5003：出厂共享标签页）", async ({ page }) => {
+  test("UI 控件总览与设置切走即关（ISSUE #5003：出厂切走即关）", async ({ page }) => {
     /* 两屏出厂都是 shared（ISSUE #5003 调整了 #3798 时代的独立档）：切走即关、
        不留在临时页签组里。历史是独立档，正好当「切走不关」的对照组。 */
     await openWorkspace(page);
