@@ -1,6 +1,7 @@
 /**
  * 模型适配器的「项目默认」（ISSUE #3951）：基线读取 / 生效档合并。
- * 运行期只读不写（ISSUE #5001），没有「保存为项目默认」的写入方可测。
+ * 写入只有一条显式通道「保存为官方预制」（ISSUE #5401）：开发检出可写、正式包
+ * 大声失败；下面为真读写临时根目录，一次也不碰真实检出。
  *
  * 全部走临时根目录，一次也不碰真实检出。
  */
@@ -15,6 +16,7 @@ import {
   mergeModelAdapterDefaultDocs,
   parseModelAdapterDefaults,
   readModelAdapterDefaultDocs,
+  saveModelAdaptersAsOfficial,
 } from "../src/lib/workshop/model-adapter-defaults.server";
 import bundledDefaultsJson from "../src/lib/workshop/model-adapter-defaults.json";
 
@@ -141,5 +143,65 @@ describe("effectiveModelAdaptersDoc", () => {
     );
     const eff = await effectiveModelAdaptersDoc("M1", docWith("SHOT", "y", "/mine"), root);
     expect(eff.endpointPath).toBe("/mine");
+  });
+});
+
+describe("saveModelAdaptersAsOfficial（#5401）", () => {
+  /** 造一个「开发检出」标记（判据是 scripts/dev-launcher.mjs 在不在）。 */
+  const makeDevCheckout = () => {
+    const launcher = path.join(root, "scripts", "dev-launcher.mjs");
+    fs.mkdirSync(path.dirname(launcher), { recursive: true });
+    fs.writeFileSync(launcher, "// 桩", "utf8");
+  };
+
+  it("按模型合并写入基线，只写这一条、其余模型原样保留", async () => {
+    makeDevCheckout();
+    fs.mkdirSync(path.dirname(defaultsFile()), { recursive: true });
+    fs.writeFileSync(
+      defaultsFile(),
+      JSON.stringify({ version: 1, models: { OTHER: docWith("T2I", "keep") } }),
+      "utf8",
+    );
+    const doc = docWith("I2I", "new-field");
+    const res = await saveModelAdaptersAsOfficial("M1", doc, root);
+    expect(res.relPath).toBe("src/lib/workshop/model-adapter-defaults.json");
+    expect(res.doc.adapters[0]?.inputs[0]?.field).toBe("new-field");
+    const onDisk = parseModelAdapterDefaults(
+      JSON.parse(fs.readFileSync(defaultsFile(), "utf8")) as unknown,
+    );
+    expect(Object.keys(onDisk).sort()).toEqual(["M1", "OTHER"]);
+    expect(onDisk.M1?.adapters[0]?.inputs[0]?.field).toBe("new-field");
+    expect(onDisk.OTHER?.adapters[0]?.inputs[0]?.field).toBe("keep");
+  });
+
+  it("正式包（无编排器）大声失败，不静默写盘", async () => {
+    await expect(saveModelAdaptersAsOfficial("M1", docWith("T2I", "x"), root)).rejects.toThrow(
+      /只在开发检出可用/,
+    );
+    expect(fs.existsSync(defaultsFile())).toBe(false);
+  });
+
+  it("内容相同就跳过写入（同内容重复保存不触发 Turbopack 重编译）", async () => {
+    makeDevCheckout();
+    await saveModelAdaptersAsOfficial("M1", docWith("T2I", "x"), root);
+    const before = fs.statSync(defaultsFile()).mtimeMs;
+    await saveModelAdaptersAsOfficial("M1", docWith("T2I", "x"), root);
+    expect(fs.statSync(defaultsFile()).mtimeMs).toBe(before);
+  });
+
+  it("写入前过归一化（坏条目丢弃），落盘的是归一化后的那份", async () => {
+    makeDevCheckout();
+    const res = await saveModelAdaptersAsOfficial(
+      "M1",
+      {
+        endpointPath: "",
+        adapters: [
+          { mode: "t2i", inputs: [{ type: "prompt", field: "p" }], outputField: "url" },
+          { mode: "BAD", inputs: [], outputField: "" },
+        ],
+      },
+      root,
+    );
+    expect(res.doc.adapters.map((a) => a.mode)).toEqual(["T2I"]);
   });
 });

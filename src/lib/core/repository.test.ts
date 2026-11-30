@@ -498,6 +498,60 @@ describe("WorkflowModelTagRepository", () => {
 /* ────────────────────────────── WorkflowTemplate ────────────────────────────── */
 
 describe("WorkflowTemplateRepository", () => {
+  it("ensureBuiltIns 幂等：按稳定 id 只补缺，不覆盖用户改名（#5377）", async () => {
+    seedUser(tdb, { id: "u1", email: "u1@test.dev" });
+    const seed = {
+      id: "builtin-t2i",
+      name: "内置工作流",
+      taskType: "T2I",
+      modes: ["T2I"],
+      defaultMode: "T2I",
+      rawJson: { nodes: [{ id: 1 }] },
+      paramMap: { source: { "mode:T2I": { prompt: "1::widget::value" } } },
+      workflowIO: { "1::widget::value": { type: "string" } },
+      positions: null,
+      hasRaw: true,
+      timeoutMs: null,
+    };
+    await workflowTemplateRepository.ensureBuiltIns("u1", [seed]);
+    await workflowTemplateRepository.ensureBuiltIns("u1", [seed]);
+    const rows = await workflowTemplateRepository.listByUser("u1");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: "builtin-t2i",
+      name: "内置工作流",
+      sourcePath: null,
+      hasRaw: true,
+    });
+    /* 用户改名后仍按稳定 id 认得这条固件，不会多出一条、也不把名字改回去。 */
+    await workflowTemplateRepository.update("builtin-t2i", { name: "用户改名" });
+    await workflowTemplateRepository.ensureBuiltIns("u1", [seed]);
+    const after = await workflowTemplateRepository.listByUser("u1");
+    expect(after.length).toBe(1);
+    expect(after[0]?.name).toBe("用户改名");
+  });
+
+  it("ensureBuiltIns 把按工作流超时折进 paramMap（#5378 预留）", async () => {
+    seedUser(tdb, { id: "u1", email: "u1@test.dev" });
+    await workflowTemplateRepository.ensureBuiltIns("u1", [
+      {
+        id: "builtin-timeout",
+        name: "带超时的工作流",
+        taskType: "T2I",
+        modes: ["T2I"],
+        defaultMode: "T2I",
+        rawJson: { nodes: [{ id: 1 }] },
+        paramMap: { source: { "mode:T2I": { prompt: "1::widget::value" } } },
+        workflowIO: {},
+        positions: null,
+        hasRaw: true,
+        timeoutMs: 900_000,
+      },
+    ]);
+    const row = await workflowTemplateRepository.findById("builtin-timeout");
+    expect(row?.paramMap).toMatchObject({ timeoutMs: 900_000 });
+  });
+
   it("createImported 落库字段可读回；setModelTags 整份覆盖关联", async () => {
     seedUser(tdb, { id: "u1", email: "u1@test.dev" });
     const created = await workflowTemplateRepository.createImported({

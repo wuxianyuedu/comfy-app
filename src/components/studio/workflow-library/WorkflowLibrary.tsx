@@ -208,8 +208,12 @@ export function WorkflowLibrary({
                 allModelTags={c.modelTags}
                 isBundleBusy={c.isBundleBusy}
                 isConvertBusy={c.isConvertBusy}
+                isExportBusy={c.isExportBusy}
                 isPublishBusy={c.isPublishBusy}
                 isResyncBusy={c.isResyncBusy}
+                onConvertToOfficial={(id, name) => {
+                  void c.handleConvertToOfficial(id, name);
+                }}
                 onConvertToOnline={(id, name) => {
                   void c.handleConvertToOnline(id, name);
                 }}
@@ -218,6 +222,9 @@ export function WorkflowLibrary({
                   void c.handleDownload(id, name);
                 }}
                 onEdit={c.handleEdit}
+                onExportForLocalEdit={(id, name) => {
+                  void c.handleExportForLocalEdit(id, name);
+                }}
                 onPatchModelTags={c.patchModelTags}
                 onPatchModes={c.patchModes}
                 onPatchParamMap={c.patchParamMap}

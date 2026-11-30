@@ -55,6 +55,7 @@ function parseReactVersion() {
 
 const STORE_SELECTOR_HOOKS = [
   "useDebugStore",
+  "useLaunchTimingsEntryStore",
   "useLogCategoryStore",
   "useLogPanel",
   "useLogStore",

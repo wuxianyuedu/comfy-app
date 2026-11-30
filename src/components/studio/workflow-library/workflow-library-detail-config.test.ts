@@ -19,7 +19,8 @@ describe("详情页签集合（#4963 说明页签）", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
     expect(keys).toContain("notes");
     expect(keys.indexOf("notes")).toBe(keys.indexOf("use") + 1);
-    expect(keys.indexOf("notes")).toBe(keys.indexOf("source") - 1);
+    expect(keys.indexOf("notes")).toBe(keys.indexOf("diff") - 1);
+    expect(keys.indexOf("diff")).toBe(keys.indexOf("source") - 1);
     expect(keys).not.toContain("params");
     expect(DEFAULT_DETAIL_TAB).toBe("canvas");
     expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
@@ -34,10 +35,10 @@ describe("详情页签集合（#4963 说明页签）", () => {
 
   it("App Mode 选引脚仅本地工作流可见（#5351）：在线 / 待载入行不出现", () => {
     const entries = [{ id: "prompt" }];
-    expect(visibleDetailTabs(entries, { source: "local" }).map((tab) => tab.key)).toContain(
+    expect(visibleDetailTabs(entries, { source: "disk" }).map((tab) => tab.key)).toContain(
       "appMode",
     );
-    expect(visibleDetailTabs(entries, { source: "online" }).map((tab) => tab.key)).not.toContain(
+    expect(visibleDetailTabs(entries, { source: "cloud" }).map((tab) => tab.key)).not.toContain(
       "appMode",
     );
     expect(

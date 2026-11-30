@@ -8,30 +8,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { HomePage, type RecentProject } from "./HomePage";
 
-/* 首页上另有两张只读卡（本机算力 / 模型概览），它们各自取数；本文件只关心
-   项目区，逐个换成静默桩。 */
-vi.mock("./hooks/use-comfy-readiness", () => ({
-  useComfyReadiness: () => ({
-    stats: null,
-    online: false,
-    connecting: false,
-    stale: false,
-    cudaVram: null,
-    smiVram: null,
-    ram: null,
-    degradedNote: "ComfyUI 未运行，显存/内存暂不可用",
-  }),
-}));
-vi.mock("./hooks/use-model-overview", () => ({
-  useModelOverview: () => ({
-    groups: [],
-    total: 0,
-    emptyFolderCount: 0,
-    loading: false,
-    error: null,
-  }),
-}));
-
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -130,5 +106,25 @@ describe("首页背景（极光光斑已撤）", () => {
     expect(band?.className).toContain("bg-linear-to-b");
     expect(band?.className).toContain("from-surface-1");
     expect(band?.getAttribute("style")).toBeNull();
+  });
+});
+
+describe("首页内容面（#5418：五块「没什么用」的区块已撤）", () => {
+  /* 判据取「这几块的字样一个都不许再出现」：它们是首页上曾经占掉大半屏的
+     快捷入口四联卡（新建画布 / 全链路工坊 / 模型库 / 工作流库）与两张状态卡
+     （本机算力 / 模型概览）。四张入口在侧栏一直有常驻入口，状态卡的数据在底部
+     状态栏与模型库各有一份 —— 摆在首页只是重复，把「接着做哪个项目」挤到折叠以下。
+     钉住它是因为「撤了又被人顺手加回来」不会有任何别的信号变红。 */
+  it("快捷入口卡与两张状态卡都不再渲染", () => {
+    const { container } = render(<HomePage recentProjects={[project()]} />);
+    const text = container.textContent ?? "";
+    /* 「新建画布」刻意不在这张 checklist 里：最近项目区的虚线卡叫「新建画布项目」，
+       它属于项目区、必须留着 —— 撤掉的是那张带副标题的**入口卡**（按可访问名判）。 */
+    for (const label of ["全链路工坊", "工作流库", "本机算力", "模型概览"]) {
+      expect(text).not.toContain(label);
+    }
+    expect(screen.queryByRole("button", { name: /^新建画布自由编排节点工作流/ })).toBeNull();
+    /* 反过来：项目区必须还在（撤的是入口与状态，不是首页本身）。 */
+    expect(text).toContain("最近项目");
   });
 });

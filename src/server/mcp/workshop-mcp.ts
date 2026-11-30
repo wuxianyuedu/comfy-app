@@ -16,6 +16,8 @@ import {
 } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
+import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
+import { logger } from "~/lib/core/logger";
 import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
 
@@ -298,7 +300,8 @@ export function buildWorkshopMcpServer(): McpServer {
     "workshop_set_storyboard",
     {
       title: "写入分镜",
-      description: "直接写入镜头数组（自动重算 prompt/negativePrompt）。",
+      description:
+        "直接写入镜头数组（自动重算 prompt/negativePrompt）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
@@ -306,7 +309,14 @@ export function buildWorkshopMcpServer(): McpServer {
         ),
       },
     },
-    async (args) => json(await orchestrator.setStoryboard(args.sessionId, args.shots)),
+    async (args) => {
+      /* 联动校验只提示不阻断（ISSUE #5333）：形状合法但字段之间不自洽时记可读 warn。 */
+      const warnings = storyboardFieldWarnings(args.shots);
+      if (warnings.length > 0) {
+        logger.warn(`workshop_set_storyboard 字段联动提示：${warnings.join("；")}`);
+      }
+      return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
+    },
   );
 
   server.registerTool(

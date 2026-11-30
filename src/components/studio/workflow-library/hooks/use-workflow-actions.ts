@@ -26,6 +26,11 @@ export type UseWorkflowActionsArgs = {
     RouterInputs["workflow"]["convertToOnline"],
     RouterOutputs["workflow"]["convertToOnline"]
   >;
+  /** 磁盘工作流转官方（#5394）。 */
+  convertOfficialMut: MutateAsyncLike<
+    RouterInputs["workflow"]["convertToOfficial"],
+    RouterOutputs["workflow"]["convertToOfficial"]
+  >;
   createMut: MutateAsyncLike<
     RouterInputs["workflow"]["create"],
     RouterOutputs["workflow"]["create"]
@@ -33,6 +38,11 @@ export type UseWorkflowActionsArgs = {
   deleteMut: MutateAsyncLike<
     RouterInputs["workflow"]["delete"],
     RouterOutputs["workflow"]["delete"]
+  >;
+  /** 「转本地编辑副本」的 mutation（#5341）。 */
+  exportMut: MutateAsyncLike<
+    RouterInputs["workflow"]["exportForLocalEdit"],
+    RouterOutputs["workflow"]["exportForLocalEdit"]
   >;
   load: () => Promise<void> | void;
   publishMut: MutateAsyncLike<
@@ -47,6 +57,8 @@ export type UseWorkflowActionsArgs = {
    *  （规范 16 §16.2.4.40）—— 这里只拿它的 `run`（忙标记 + 同步判重入一次给全）。 */
   runBundle: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runConvert: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
+  /** 「转本地编辑副本」的执行态（#5341）。 */
+  runExportLocal: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runPublish: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   runResync: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
   setActionError: (v: string) => void;
@@ -69,6 +81,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     runConvert,
     runResync,
     runPublish,
+    runExportLocal,
     setPendingLoading,
     setWorkflows,
     load,
@@ -77,7 +90,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     resyncMut,
     createMut,
     convertMut,
+    convertOfficialMut,
     publishMut,
+    exportMut,
   } = args;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -294,7 +309,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         const result = await runAsyncAction(() => convertMut.mutateAsync({ id }), {
           report,
           failureText: "转换失败",
-          successText: `已转为在线工作流：${name}`,
+          successText: `已转为云端工作流：${name}`,
         });
         if (result.ok) {
           void load();
@@ -302,6 +317,23 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
       });
     },
     [runConvert, convertMut, report, load],
+  );
+
+  /** 磁盘工作流转官方（#5394）：与转云端同为解除磁盘跟踪，origin 落 official。 */
+  const handleConvertToOfficial = useCallback(
+    async (id: string, name: string) => {
+      await runConvert(id, async () => {
+        const result = await runAsyncAction(() => convertOfficialMut.mutateAsync({ id }), {
+          report,
+          failureText: "转换失败",
+          successText: `已转为官方工作流：${name}`,
+        });
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [runConvert, convertOfficialMut, report, load],
   );
 
   /** 本地行推送到同名在线稳定版（#5338）：本地行原地不动，在线侧 find-or-create
@@ -321,6 +353,24 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
       });
     },
     [runPublish, publishMut, report, load],
+  );
+
+  /** 在线行一键转本地编辑副本（#5341）：复制语义 —— 在线行原地不动，落盘
+   *  ComfyUI 工作流目录新文件并建同名本地行（跟踪磁盘）。成功后刷新列表。 */
+  const handleExportForLocalEdit = useCallback(
+    async (id: string, name: string) => {
+      await runExportLocal(id, async () => {
+        const result = await runAsyncAction(() => exportMut.mutateAsync({ id }), {
+          report,
+          failureText: "转本地失败",
+          successText: `已转本地编辑副本：${name}（ComfyUI 工作流目录）`,
+        });
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [runExportLocal, exportMut, report, load],
   );
 
   /** 把磁盘上发现的一个文件经单文件导入
@@ -361,7 +411,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     downloadJson,
     resyncWorkflow,
     handleConvertToOnline,
+    handleConvertToOfficial,
     handlePublishToOnline,
+    handleExportForLocalEdit,
     handleLoadPending,
   };
 }

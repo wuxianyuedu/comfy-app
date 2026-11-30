@@ -22,6 +22,7 @@ import {
   deriveFormatFlags,
   deriveSyncFlags,
   isTechnicalName,
+  sourceOf,
   type WorkflowRow,
 } from "../workflow-library-config";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
@@ -30,9 +31,13 @@ import type { WorkflowImageInputPort } from "~/lib/comfyui/workflow-detail-raw";
 import { isPlainRecord } from "~/lib/is-record";
 
 export type WorkflowLibraryDetailActions = {
+  /** 磁盘转云端（原「转为在线」，#5394）。 */
   convert: () => void;
+  /** 磁盘转官方（#5394）。 */
+  convertOfficial: () => void;
   download: () => void;
   edit: () => void;
+  exportLocal: () => void;
   publish: () => void;
   remove: () => void;
   resync: () => void;
@@ -68,13 +73,17 @@ export type WorkflowLibraryDetailController = {
    *  换工作流时重置回该工作流的默认模式。 */
   activeMode: string | null;
   activeTab: DetailTab;
-  /** 「转为在线」进行中（按当前选中行判）。 */
-  busyConvert: boolean;
+  busyConvertCloud: boolean;
+  /** 「转为官方 / 转为云端」进行中（按当前选中行判，两者共用执行器）。 */
+  busyConvertOfficial: boolean;
   busyDownload: boolean;
+  busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
-  /** 仅本地工作流可转在线（在线 / 未载入占位行不可）。 */
-  canConvert: boolean;
+  canConvertCloud: boolean;
+  /** 仅磁盘工作流可转官方 / 云端（在线 / 未载入占位行不可）。 */
+  canConvertOfficial: boolean;
+  canExportLocal: boolean;
   canPublish: boolean;
   canResync: boolean;
   /** 画布预览那一份常驻实例是否该挂载（首次访问画布页签之后才为真）。
@@ -83,6 +92,12 @@ export type WorkflowLibraryDetailController = {
    *  默认页签就是画布页签（#5345），打开详情即挂载；一旦访问过就保持挂载
    *  （切回其它页签也不卸载），表单值与运行态才不会丢。 */
   canvasMounted: boolean;
+  /** 开发版本机覆盖按工作流超时（#5386）：仅 `NODE_ENV=development` 提供。
+   *  正式版不提供 —— 在线工作流的配置跟仓库走，仓库固件是权威。 */
+  devTimeout?: {
+    currentMs: number | null;
+    patch: (ms: number) => Promise<void>;
+  };
   errorMessage: string | undefined;
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
@@ -174,6 +189,7 @@ export function useWorkflowLibraryDetail(
     onPatchParamMap,
     isBundleBusy,
     isConvertBusy,
+    isExportBusy,
     isPublishBusy,
     isResyncBusy,
     onUse,
@@ -182,7 +198,9 @@ export function useWorkflowLibraryDetail(
     onDownload,
     onResync,
     onConvertToOnline,
+    onConvertToOfficial,
     onPublishToOnline,
+    onExportForLocalEdit,
   } = props;
 
   /* 默认页签 = `DETAIL_TABS` 的第一项（编辑对外参数，#5345）——「默认是哪个」
@@ -286,6 +304,26 @@ export function useWorkflowLibraryDetail(
     return isPlainRecord(raw) ? raw : {};
   }, [template]);
 
+  /* 开发版本机覆盖（#5386）：Next 在构建期把 NODE_ENV 内联成字面量，正式包里
+   * 这段分支会被消掉。写回走既有的 patchParamMap 整列透传，只替换 timeoutMs，
+   * 不抹掉对外参数连线 / 模式默认值 / 多参考图端点。 */
+  const devTimeout = useMemo(() => {
+    if (process.env.NODE_ENV !== "development") {
+      return undefined;
+    }
+    const raw = paramMap.timeoutMs;
+    const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
+    return {
+      currentMs,
+      patch: async (ms: number) => {
+        if (!workflow || !onPatchParamMap) {
+          return;
+        }
+        await onPatchParamMap(workflow.id, { ...paramMap, timeoutMs: ms });
+      },
+    };
+  }, [onPatchParamMap, paramMap, workflow]);
+
   /* 参考图装载「追加端口」的候选（#4405）：detailFull 从 rawJson 现算的
    * 全图图片族连线口；详情未到 / 旧缓存没有该字段时按空处理。 */
   const imageInputPorts = useMemo<Array<WorkflowImageInputPort>>(
@@ -342,6 +380,11 @@ export function useWorkflowLibraryDetail(
           onResync(workflow.id, workflow.name);
         }
       },
+      convertOfficial: () => {
+        if (workflow) {
+          onConvertToOfficial(workflow.id, workflow.name);
+        }
+      },
       convert: () => {
         if (workflow) {
           onConvertToOnline(workflow.id, workflow.name);
@@ -352,8 +395,24 @@ export function useWorkflowLibraryDetail(
           onPublishToOnline(workflow.id, workflow.name);
         }
       },
+      exportLocal: () => {
+        if (workflow) {
+          onExportForLocalEdit(workflow.id, workflow.name);
+        }
+      },
     }),
-    [workflow, onUse, onEdit, onDelete, onDownload, onResync, onConvertToOnline, onPublishToOnline],
+    [
+      workflow,
+      onUse,
+      onEdit,
+      onDelete,
+      onDownload,
+      onResync,
+      onConvertToOnline,
+      onConvertToOfficial,
+      onPublishToOnline,
+      onExportForLocalEdit,
+    ],
   );
 
   const metaEditor = useMemo<MetaEditorController>(
@@ -438,6 +497,7 @@ export function useWorkflowLibraryDetail(
     /* 画布预览那份常驻实例该不该挂载：当前正停在画布页签，或本工作流访问过画布
      *  页签（切回工坊封装也不卸载）。判据收在纯函数里，见 resolveCanvasMounted。 */
     canvasMounted: resolveCanvasMounted(activeTab, canvasVisitedFor, workflow?.id ?? null),
+    devTimeout,
     activeMode,
     setActiveMode,
     isLoading: isDetailLoading,
@@ -451,17 +511,23 @@ export function useWorkflowLibraryDetail(
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
-    canConvert: workflow?.source === "local",
-    /* 推送到在线（#5338）：与「转为在线」同域（仅本地行），但语义是复制而非移动。 */
-    canPublish: workflow?.source === "local",
+    canConvertOfficial: workflow !== null && sourceOf(workflow) === "disk",
+    canConvertCloud: workflow !== null && sourceOf(workflow) === "disk",
+    /* 推送到在线（#5338）：与「转为云端」同域（仅磁盘行），但语义是复制而非移动。 */
+    canPublish: workflow !== null && sourceOf(workflow) === "disk",
+    /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
+    canExportLocal:
+      workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official"),
     missing: syncFlags.missing,
     isTechnical: !!workflow && isTechnicalName(workflow.name),
     /* 真实声明的模式，不做兜底 —— 消费方与口径见 controller 类型上的说明。 */
     workflowModes: workflow?.modes ?? [],
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
-    busyConvert: !!workflow && isConvertBusy(workflow.id),
+    busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
+    busyConvertCloud: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
+    busyExport: !!workflow && isExportBusy(workflow.id),
     actions,
   };
 }

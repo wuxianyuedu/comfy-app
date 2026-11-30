@@ -7,6 +7,7 @@ import { TRPCError } from "@trpc/server";
 
 import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
+import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
 
 export const workflowDetailProcedures = {
@@ -21,6 +22,37 @@ export const workflowDetailProcedures = {
     }
     return { template };
   }),
+
+  /* 两份工作流 RAW 的结构化差异（ISSUE #5339）：服务端用 `diffWorkflowJson` 这一份
+   * 纯函数算好稀疏结果，前端只渲染 —— 不把两份数 MB 原件都送过线，也不另写一份 diff。
+   * `targetId` 省略且当前行是本地时，自动找同名在线行（与 publishToOnline 同一判据）。 */
+  diff: authedProcedure
+    .input(z.object({ id: z.string(), targetId: z.string().optional() }))
+    .query(async ({ ctx, input }) => {
+      const self = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!self) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+      }
+      const target = input.targetId
+        ? await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.targetId)
+        : self.sourcePath === null
+          ? null
+          : await workflowTemplateRepository.findOnlineTwinForUser(ctx.user.id, self.name);
+      if (input.targetId && !target) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "对比目标不存在" });
+      }
+      if (!target) {
+        return { diff: null, target: null };
+      }
+      return {
+        target: {
+          id: target.id,
+          name: target.name,
+          source: target.sourcePath === null ? "online" : "local",
+        },
+        diff: diffWorkflowJson(self.rawJson, target.rawJson),
+      };
+    }),
 
   /* GET /api/workflows/[id] —— 完整派生详情（从旧的 REST GET 处理器移植：
    * rawJson 重新导入、COMBO 解析、rawView、

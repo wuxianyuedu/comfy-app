@@ -23,9 +23,12 @@ export type SeedAdvancedFieldProps = {
 export function SeedAdvancedField({ value, onChange, disabled }: SeedAdvancedFieldProps) {
   return (
     <Disclosure
-      className="px-1 py-0.5"
+      /* 高级是参数区的次级控件：触发行按内容宽度，不铺满；展开的种子面板
+       * basis-full 独占一行，避免与「尺寸」挤在一起（ISSUE #5403）。 */
+      className="text-muted-foreground w-auto px-1 py-0.5"
       marker="chevron"
-      panelClassName="mt-1"
+      panelClassName="mt-2 basis-full"
+      rootClassName="flex flex-wrap items-center gap-2"
       trigger={<span className="text-muted-foreground text-xs font-medium">高级</span>}
     >
       <div className="flex items-center gap-2 text-xs">

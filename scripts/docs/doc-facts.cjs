@@ -49,6 +49,9 @@ const SCOPED_DOCS = [
   "docs/guides/feature-workflow-library-flow.md",
   "docs/guides/DEV-QUERIES.md",
   "docs/guides/PRODUCTION-GAPS.md",
+  /* 页面级 a11y 审计指南（ISSUE #5390）：里面的命令（`pnpm a11y:pages`）、落点
+   * （`log/e2e/a11y-pages-*.json`）与台账路径都来自源码，纳入校验。 */
+  "docs/guides/a11y-pages.md",
   "docs/guides/TESTING.md",
   "docs/guides/sync-after-pull.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名
@@ -74,6 +77,9 @@ const SCOPED_DOCS = [
    * （`log/profiles/`）、录制类别与浏览器安装前提都来自源码，漂了就会指着一个
    * 不存在的命令说「照这个录」—— 与 `ui-screenshot.md` 同类，纳入校验。 */
   "docs/guides/perf-trace.md",
+  /* 运行时性能采集（#5195）：指南里引用的 pnpm perf:report 与文件落点同样要
+   * 参与校验（与 perf-trace 同族：命令写在文档里，就必须真实存在）。 */
+  "docs/guides/perf-runtime-collector.md",
   /* comfy-cli 执行排障指南（ISSUE #4189）：里面写着的 setup 入口、执行链落点
    * （executor-cli / executor-cli-stream）、run 状态与日志文件名都来自源码，
    * 漂了就会指着一个不存在的文件排障 —— 与 `sync-after-pull.md` 同类，纳入校验。 */

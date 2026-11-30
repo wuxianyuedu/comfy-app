@@ -23,6 +23,7 @@ import { kickQueue } from "~/lib/comfyui/executor-continuation";
 import { hasExecutableWorkflow } from "~/lib/comfyui/execution-shape";
 import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
+import { resolveWorkflowTimeoutMs } from "~/lib/workflow/workflow-timeout";
 import { parseWorkflowIOMap, type WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { SizePresetTable } from "~/lib/media/size-presets";
@@ -112,6 +113,11 @@ export function buildWorkflowRunParams(
   });
   return {
     workflow: ctx.tpl.id,
+    /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */
+    timeoutMs: resolveWorkflowTimeoutMs({
+      workflowId: ctx.tpl.id,
+      paramMap: ctx.tpl.paramMap,
+    }),
     ...(values.prompt === undefined ? {} : { prompt: values.prompt }),
     ...(values.negativePrompt === undefined ? {} : { negative: values.negativePrompt }),
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),

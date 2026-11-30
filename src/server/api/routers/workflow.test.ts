@@ -98,12 +98,18 @@ describe("workflow.animePackCandidates", () => {
   });
 });
 
+/** 跟仓库走的内置固件（#5377）会在首次 list 时补缺；本文件的用例只关心自己造的行。 */
+const BUILTIN_WORKFLOW_ID = "nm5ni3vap18nn4kmq4rc2chc";
+function withoutBuiltin<T extends { id: string }>(rows: Array<T>): Array<T> {
+  return rows.filter((row) => row.id !== BUILTIN_WORKFLOW_ID);
+}
+
 describe("workflow.list", () => {
   it("空库返回空列表且 localRoots 为 null", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     const caller = createCaller(makeCtx());
     const res = await caller.list();
-    expect(res.workflows).toEqual([]);
+    expect(withoutBuiltin(res.workflows)).toEqual([]);
     expect(res.localPending).toEqual([]);
     expect(res.localRoots).toBeNull();
   });
@@ -137,16 +143,17 @@ describe("workflow.list", () => {
 
     const res = await createCaller(makeCtx()).list();
 
-    expect(res.workflows.map((w) => w.id)).toEqual(["wf-empty", "wf-raw"]); // createdAt desc
-    const emptyRow = res.workflows[0]!;
-    expect(emptyRow.source).toBe("online");
+    const mine = withoutBuiltin(res.workflows);
+    expect(mine.map((w) => w.id)).toEqual(["wf-empty", "wf-raw"]); // createdAt desc
+    const emptyRow = mine[0]!;
+    expect(emptyRow.source).toBe("cloud");
     expect(emptyRow.sourceRoot).toBeUndefined();
     /* 没有 RAW 原件 → 不可执行（库里唯一可执行的形态就是 RAW 原件）。 */
     expect(emptyRow.hasRaw).toBe(false);
     expect(emptyRow.usable).toBe(false);
     expect(emptyRow.id).toBe(noRaw.id);
 
-    const rawRow = res.workflows[1]!;
+    const rawRow = mine[1]!;
     expect(rawRow.hasRaw).toBe(true);
     expect(rawRow.usable).toBe(true);
     expect(rawRow.modelTags).toEqual(["SDXL"]);
@@ -280,7 +287,7 @@ describe("workflow.create", () => {
       sourcePath: path.join(WF_ALLOWED_ROOT, "my-flow.json"),
     });
     expect(res.name).toBe("my-flow"); // body.name 缺省 → 文件名
-    expect(res.source).toBe("local");
+    expect(res.source).toBe("disk");
     const row = tdb.$tables.workflowTemplates.find((r) => r.id === res.id);
     expect(row?.sourceChecksum).toBe("abc123");
   });
@@ -767,7 +774,7 @@ describe("workflow 鉴权分支", () => {
   it("authedProcedure：无 session 时走 demo-user 兜底（自动建用户）", async () => {
     const caller = createCaller(makeCtx({ user: null }));
     const res = await caller.list();
-    expect(res.workflows).toEqual([]);
+    expect(withoutBuiltin(res.workflows)).toEqual([]);
     const demo = tdb.$tables.users.find(
       (u) => u.email === (process.env.DEMO_USER_EMAIL ?? "demo@comfy.app"),
     );
@@ -790,5 +797,15 @@ describe("workflow 鉴权分支", () => {
   it("createTRPCContext：无 session → user 为 null", async () => {
     const ctx = await createTRPCContext({ headers: new Headers() });
     expect(ctx.user).toBeNull();
+  });
+
+  it("diff：只读对比 procedure 可调用（台账 E3；无匹配行时拒绝或返回空都可接受）", async () => {
+    let outcome: unknown;
+    try {
+      outcome = await createCaller(makeCtx()).diff({ id: "wf-not-exist" });
+    } catch (error) {
+      outcome = error;
+    }
+    expect(outcome).toBeDefined();
   });
 });

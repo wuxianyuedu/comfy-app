@@ -48,7 +48,7 @@ const GLOBAL_IDS: Array<WorkspaceView> = [
   "settings",
   /* UI 控件总览（#3726 / #3798）：开发者的基元对照页，紧跟设置（同族：全局工具屏、
      不进侧栏），同样在「工作流库」链路那组之前。切走关不关由配置面决定，
-     出厂默认「独立标签页」，与设置的「共享标签页」不同。 */
+     出厂默认「切走保留」，与设置的「切走即关」不同。 */
   "uiKit",
   "workflows",
   /* 这两个此前不在本清单里 —— 它们是「全局浮层入口」（`OVERLAY_NAV_ITEMS`），
@@ -106,14 +106,14 @@ describe("角色库入口（ISSUE #5009）", () => {
     expect(sidebarNavItems().map((i) => i.id)).toContain("characters");
   });
 
-  it("进配置面，且出厂是「独立标签页」（切走不关）", () => {
+  it("进配置面，且出厂是「切走保留」（切走不关）", () => {
     expect(configurableTabViews().map((i) => i.id)).toContain("characters");
     expect(isTransientView("characters", defaultSidebarTabConfig())).toBe(false);
   });
 });
 
 describe("风格库入口（ISSUE #5069）", () => {
-  it("侧栏与全局清单可见、已启用，且默认独立标签页", () => {
+  it("侧栏与全局清单可见、已启用，且默认切走保留", () => {
     const item = globalNavItems().find((i) => i.id === "style");
     expect(item).toBeDefined();
     expect(item?.label).toBe("风格库");
@@ -125,7 +125,7 @@ describe("风格库入口（ISSUE #5069）", () => {
 });
 
 describe("角色脸库入口（ISSUE #5087）", () => {
-  it("侧栏与全局清单可见、已启用，且默认独立标签页", () => {
+  it("侧栏与全局清单可见、已启用，且默认切走保留", () => {
     const item = globalNavItems().find((i) => i.id === "face");
     expect(item).toBeDefined();
     expect(item?.label).toBe("脸库");
@@ -137,7 +137,7 @@ describe("角色脸库入口（ISSUE #5087）", () => {
 });
 
 describe("服饰库与装饰库入口（ISSUE #5125 / #5126）", () => {
-  it("服饰库在侧栏与全局清单可见、已启用，且默认独立标签页", () => {
+  it("服饰库在侧栏与全局清单可见、已启用，且默认切走保留", () => {
     const item = globalNavItems().find((i) => i.id === "costumes");
     expect(item?.label).toBe("服饰库");
     expect(item?.enabled).toBe(true);
@@ -146,7 +146,7 @@ describe("服饰库与装饰库入口（ISSUE #5125 / #5126）", () => {
     expect(isTransientView("costumes", defaultSidebarTabConfig())).toBe(false);
   });
 
-  it("装饰库在侧栏与全局清单可见、已启用，且默认独立标签页", () => {
+  it("装饰库在侧栏与全局清单可见、已启用，且默认切走保留", () => {
     const item = globalNavItems().find((i) => i.id === "accessories");
     expect(item?.label).toBe("装饰库");
     expect(item?.enabled).toBe(true);
@@ -233,8 +233,8 @@ describe("瞬时页签与配置面（ISSUE #1784 / #3623 / #3798）", () => {
      而界面上不会有任何东西提示「这一页的规则变了」。所以逐项钉死 ——
      以后想把某屏改成切走即关，必须先来改这里并说明理由。
      ⚠️ 它断言的是**项目默认**那份配置下的行为（出厂即如此，用户改了是他自己的选择）。
-     出厂默认（sidebar-tab-defaults.json）：models / settings / uiKit 是共享标签页
-     （切走即关），其余是独立标签页。 */
+     出厂默认（sidebar-tab-defaults.json）：models / settings / uiKit 是切走即关
+     （切走即关），其余是切走保留。 */
   const TRANSIENT_IDS: Array<WorkspaceView> = ["models", "settings", "uiKit"];
 
   it("恰好这几项是瞬时页签（切走即关），其余都不是", () => {
@@ -248,7 +248,7 @@ describe("瞬时页签与配置面（ISSUE #1784 / #3623 / #3798）", () => {
       "canvas",
       "workshop",
       "console",
-      /* 模型适配 / 测试模型 / 模式契约出厂是独立标签页：切走不关。 */
+      /* 模型适配 / 测试模型 / 模式契约出厂是切走保留：切走不关。 */
       "model-adapters",
       "model-test",
       "mode-contract",
@@ -275,7 +275,7 @@ describe("瞬时页签与配置面（ISSUE #1784 / #3623 / #3798）", () => {
     const ids = configurableTabViews().map((item) => item.id);
     expect(ids).toContain("settings");
     expect(ids).toContain("uiKit");
-    /* 默认：设置 / 控件总览切走即关（共享）、测试模型切走不关（独立）；反过来
+    /* 默认：设置 / 控件总览切走即关、测试模型切走不关；反过来
        配一份就整体翻转 —— 证明没有藏在注册表里的第二份意见（旧实现里这两屏
        永远走写死的标记）。 */
     const defaults = defaultSidebarTabConfig();

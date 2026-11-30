@@ -20,8 +20,8 @@
  *
  *   1. {@link AppConfig} / {@link NodeEnv} 类型契约（`buildConfig()` 的产物形状）；
  *   2. **被复用变量**的类型化读取与默认值 —— `CONFIG_ENV_DEFAULTS` 导出的
- *      `COMFYUI_BASE_URL` / `COMFYAPP_PORT` 默认值，前端设置页与后端各自读
- *      `process.env` 时都从这里取（避免同一默认值在两侧漂移，规范 §12.14）；
+ *      `COMFYUI_BASE_URL` / `COMFYAPP_PORT` 默认值，被本文件的 schema 直接引用；
+ *      新增两侧共用的默认值时才从这里取（避免同一默认值在两侧漂移，规范 §12.14）；
  *   3. `features` 的开关型配置（`REAPER_ENABLED` / `DEBUG_MODE_DEFAULT`）——
  *      这两个变量的语义是「跑起来之后仍可能被读」的开关，与启动期固定的
  *      连接串不同，收在这里读是合适的。
@@ -226,10 +226,11 @@ function buildConfig(): AppConfig {
 }
 
 /**
- * 进程级配置单例。首次导入本模块即解析完成；后续所有读取走这个不可变对象。
+ * 进程级配置快照。首次导入本模块即解析完成；读取走这个不可变对象。
  *
- * 进程级单例：**只在真的需要「整棵配置树」时用**（当前唯一生产消费方是
- * `src/server/api/trpc.ts` 的 `t._config.isDev`）。只想知道某个变量的默认值时，
- * 用 {@link CONFIG_ENV_DEFAULTS}；只想读一个环境变量时，就地读 `process.env`。
+ * 当前没有生产消费方：`config` 只由本模块的类型契约自检与同域单测
+ * （`config.test.ts`）消费。需要某个默认值时用 {@link CONFIG_ENV_DEFAULTS}，
+ * 要读一个环境变量时就地读 `process.env` —— 不要为了「看起来集中」把新代码
+ * 迁来依赖这个单例（旧注释曾指向已移除的 `t._config.isDev` 消费方，ISSUE #5387）。
  */
 export const config: AppConfig = buildConfig();

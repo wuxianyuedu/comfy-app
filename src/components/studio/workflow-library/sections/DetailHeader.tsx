@@ -8,6 +8,8 @@ import {
   CloudUpload,
   Download,
   Edit3,
+  GitCompare,
+  Landmark,
   Plus,
   RefreshCw,
   Trash2,
@@ -17,6 +19,7 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
+import { Input } from "~/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { Spinner } from "~/components/ui/spinner";
 import { SourceTag } from "~/components/ui/source-tag";
@@ -28,31 +31,49 @@ import { ModelTagPicker } from "./MetaEditor";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
 
 type DetailHeaderProps = {
-  /** 「转为在线」进行中（本条工作流的转换请求在飞）。 */
-  busyConvert: boolean;
+  /** 「转为云端」进行中。 */
+  busyConvertCloud: boolean;
+  /** 「转为官方」进行中（本条工作流的转换请求在飞）。 */
+  busyConvertOfficial: boolean;
   busyDownload: boolean;
+  /** 「转本地」进行中（本条工作流的导出请求在飞，#5341）。 */
+  busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
-  /** 仅本地工作流可转在线；在线 / 未载入占位行不渲染该按钮。 */
-  canConvert: boolean;
+  canConvertCloud: boolean;
+  /** 仅磁盘工作流可转官方 / 云端；在线 / 未载入占位行不渲染这两个按钮。 */
+  canConvertOfficial: boolean;
+  /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
+  canExportLocal: boolean;
   /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
   canPublish: boolean;
   canResync: boolean;
+  /** 开发版本机覆盖入口（#5386）：仅 dev 由详情 controller 提供；正式版缺省。
+   *  `currentMs` 是本机库里的值（null = 没覆盖，实际用固件值）。 */
+  devTimeout?: {
+    currentMs: number | null;
+    patch: (ms: number) => Promise<void>;
+  };
   isTechnical: boolean;
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
   meta: MetaEditorController;
   missing: boolean;
-  onConvert: () => void;
+  onConvertCloud: () => void;
+  onConvertOfficial: () => void;
   onDelete: () => void;
   onDownload: () => void;
   onEdit: () => void;
+  /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
+  onExportForLocalEdit: () => void;
   onPublish: () => void;
   onResync: () => void;
+  /** 推送前先看差异（ISSUE #5339）：切到「对比」页签。 */
+  onShowDiff: () => void;
   onUpdateJson: () => void;
   onUse: () => void;
-  /** 仅在线工作流显示「更新」入口（本地工作流走「同步」）。 */
+  /** 仅云端 / 官方工作流显示「更新」入口（磁盘工作流走「同步」）。 */
   showUpdateJson: boolean;
   usable: boolean;
   workflow: WorkflowRow;
@@ -61,31 +82,72 @@ type DetailHeaderProps = {
 export function DetailHeader({
   workflow,
   usable,
-  canConvert,
+  canConvertOfficial,
+  canConvertCloud,
+  canExportLocal,
   canPublish,
   canResync,
   showUpdateJson,
   missing,
   isTechnical,
-  busyConvert,
+  busyConvertOfficial,
+  busyConvertCloud,
   busyDownload,
+  busyExport,
   busyPublish,
   busyResync,
   busyUpdateJson,
+  devTimeout,
   meta,
   onEdit,
   onResync,
   onDownload,
   onDelete,
-  onConvert,
+  onExportForLocalEdit,
+  onConvertOfficial,
+  onConvertCloud,
   onPublish,
+  onShowDiff,
   onUpdateJson,
   onUse,
 }: DetailHeaderProps) {
   /* 多模式时点击顶部模式徽标展开全部模式的小提示（问题：模式重复罗列，
    * 收敛到顶部一处）。 */
   const [showAllModes, setShowAllModes] = useState(false);
+  const [devTimeoutOpen, setDevTimeoutOpen] = useState(false);
+  const [devTimeoutDraft, setDevTimeoutDraft] = useState("");
+  const [devTimeoutError, setDevTimeoutError] = useState<string | null>(null);
   const modes = workflow.modes ?? [];
+
+  const openDevTimeout = (open: boolean) => {
+    setDevTimeoutOpen(open);
+    if (open) {
+      setDevTimeoutDraft(
+        devTimeout?.currentMs === null || devTimeout?.currentMs === undefined
+          ? ""
+          : String(Math.round(devTimeout.currentMs / 60_000)),
+      );
+      setDevTimeoutError(null);
+    }
+  };
+
+  const commitDevTimeout = async () => {
+    if (!devTimeout) {
+      return;
+    }
+    const minutes = Number(devTimeoutDraft);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setDevTimeoutError("请输入正数分钟");
+      return;
+    }
+    try {
+      await devTimeout.patch(Math.round(minutes * 60_000));
+      setDevTimeoutError(null);
+      setDevTimeoutOpen(false);
+    } catch {
+      setDevTimeoutError("保存失败，请重试");
+    }
+  };
 
   return (
     <div className="border-border-subtle border-b px-5 py-4">
@@ -165,6 +227,46 @@ export function DetailHeader({
               </Popover>
             </span>
             <SourceTag source={workflow.source} />
+            {devTimeout && (
+              <Hint
+                accessibleName
+                label="开发版可覆盖：写回本机库 paramMap.timeoutMs；正式版始终以仓库固件为准"
+                wrap
+              >
+                <Popover onOpenChange={openDevTimeout} open={devTimeoutOpen}>
+                  <PopoverTrigger
+                    render={<Button className="text-3xs h-auto gap-0 p-0" variant="ghost" />}
+                  >
+                    <span
+                      className="bg-subtle text-ink-faint rounded px-2 py-0.5"
+                      data-testid="dev-timeout-chip"
+                    >
+                      超时{" "}
+                      {devTimeout.currentMs === null
+                        ? "固件默认"
+                        : `${Math.round(devTimeout.currentMs / 60_000)}min`}
+                    </span>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="flex w-64 flex-col gap-2">
+                    <Input
+                      aria-label="超时（分钟）"
+                      min={1}
+                      onChange={(event) => {
+                        setDevTimeoutDraft(event.target.value);
+                      }}
+                      type="number"
+                      value={devTimeoutDraft}
+                    />
+                    <Button onClick={commitDevTimeout} size="sm">
+                      保存本机覆盖
+                    </Button>
+                    {devTimeoutError !== null && (
+                      <p className="text-destructive text-xs">{devTimeoutError}</p>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              </Hint>
+            )}
             {(workflow.modelTags ?? []).map((tag) => (
               <span
                 /* 边框走 `ring` 而不是 `border`：1px `border` 会把这枚胶囊的
@@ -243,25 +345,63 @@ export function DetailHeader({
               onClick={onResync}
             />
           )}
-          {/* 本地工作流一键转在线（ISSUE #4372）：解除磁盘跟踪，内容以库中当前
-              版本为准；磁盘原文件随之落入「未载入的本地工作流」区，可再次载入。 */}
-          {canConvert && (
+          {/* 在线行一键转本地编辑副本（#5341）：复制语义 —— 在线行原地不动，
+              落盘 ComfyUI 工作流目录新文件并建同名本地行；ComfyUI 里编辑后走
+              「↻ 同步」→「推送到在线」回写稳定版。 */}
+          {canExportLocal && (
             <ActionButton
-              disabled={busyConvert}
+              disabled={busyExport}
               icon={
-                busyConvert ? (
+                busyExport ? <Spinner className="size-3.5" /> : <Download className="size-3.5" />
+              }
+              label={busyExport ? "转本地中" : "转本地"}
+              onClick={onExportForLocalEdit}
+              title="转本地编辑副本：落盘到 ComfyUI 工作流目录并跟踪，在线稳定版原地不动"
+            />
+          )}
+          {/* 磁盘工作流转官方 / 云端（#5394）：两种在线形态都解除磁盘跟踪，
+              内容以库中当前版本为准；磁盘原文件落入「未载入的磁盘工作流」区。
+              旧「转为在线」按钮移除——它只覆盖一种形态且语义含糊。 */}
+          {canConvertOfficial && (
+            <ActionButton
+              disabled={busyConvertOfficial}
+              icon={
+                busyConvertOfficial ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Landmark className="size-3.5" />
+                )
+              }
+              label={busyConvertOfficial ? "转换中" : "转为官方"}
+              onClick={onConvertOfficial}
+              title="转为官方工作流：随应用预装类（origin=official），不再跟踪磁盘文件"
+            />
+          )}
+          {canConvertCloud && (
+            <ActionButton
+              disabled={busyConvertCloud}
+              icon={
+                busyConvertCloud ? (
                   <Spinner className="size-3.5" />
                 ) : (
                   <CloudUpload className="size-3.5" />
                 )
               }
-              label={busyConvert ? "转换中" : "转为在线"}
-              onClick={onConvert}
-              title="转为在线工作流：不再跟踪磁盘文件，原文件变为未载入状态"
+              label={busyConvertCloud ? "转换中" : "转为云端"}
+              onClick={onConvertCloud}
+              title="转为云端工作流：保存在用户数据库（origin=cloud），不再跟踪磁盘文件"
             />
           )}
           {/* 推送到同名在线稳定版（#5338）：复制语义 —— 本地行原地不动，在线侧
               find-or-create 并按 #4377 同步内容；没有同名在线行就建一条。 */}
+          {canPublish && (
+            <ActionButton
+              icon={<GitCompare className="size-3.5" />}
+              label="看差异"
+              onClick={onShowDiff}
+              title="推送前先看这次会改什么（节点增 / 删 / 改、widget 值与连线）"
+            />
+          )}
           {canPublish && (
             <ActionButton
               disabled={busyPublish}

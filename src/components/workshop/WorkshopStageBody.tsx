@@ -19,6 +19,7 @@ import { SCROLLBAR_VISIBLE_CLASSES } from "~/components/workshop/ScriptMarkdownE
 import { ScriptReviewButton } from "~/components/workshop/ScriptReviewButton";
 import { StageHint } from "~/components/workshop/StageHint";
 import { DraftIntegrityHint } from "~/components/workshop/DraftIntegrityHint";
+import { StageFrame } from "~/components/workshop/StageFrame";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
 import { useMarkdownHtml } from "~/components/workshop/hooks/use-markdown-html";
 
@@ -163,56 +164,57 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
   const scriptPreviewHtml = useMarkdownHtml(scriptMarkdown);
 
   return (
-    <div className="min-w-0">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="u-title-stage">{stageTitle}</h2>
-          <p className="text-muted-foreground mt-1 text-xs">{stageDesc}</p>
-        </div>
+    <StageFrame
+      description={stageDesc}
+      hint={
+        <>
+          {notice !== null && notice !== "" && (
+            <div className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs">
+              <Icon className="shrink-0" name="info" size={13} />
+              <span className="flex-1">{notice}</span>
+              <Button
+                className="hover:bg-destructive/15"
+                onClick={dismissNotice}
+                size="xs"
+                type="button"
+                variant="ghost"
+              >
+                关闭
+              </Button>
+            </div>
+          )}
+
+          {/* 另一个检出保存过内容时常驻这一条（ISSUE #5251）：采纳是显式动作，
+           * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
+          {serverChanged && (
+            <div
+              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs"
+              data-component="server-changed-hint"
+            >
+              <Icon className="shrink-0" name="info" size={13} />
+              <span className="flex-1">另一个检出已更新了服务端内容，当前草稿可能基于旧版本。</span>
+              <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
+                采纳服务端内容
+              </Button>
+              <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
+                忽略
+              </Button>
+            </div>
+          )}
+
+          {/* 草稿里有「读不懂但仍要留着」的元素时常驻这一条（台账 F13″）：
+           *  它不进 `notice` 那条通道 —— 那条是「刚发生了什么事」（新提示整条替换旧提示、
+           *  可关闭），而这是**数据的当前状态**，关掉就等于把脏数据藏回地毯下。 */}
+          <DraftIntegrityHint issues={integrity} onGoTo={setTab} />
+        </>
+      }
+      step={
         <span className="text-muted-foreground bg-subtle text-2xs shrink-0 rounded-full px-3 py-1">
           阶段 {stageIndex} / {STAGE_DEFS.length}
         </span>
-      </div>
-
-      {notice !== null && notice !== "" && (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs">
-          <Icon className="shrink-0" name="info" size={13} />
-          <span className="flex-1">{notice}</span>
-          <Button
-            className="hover:bg-destructive/15"
-            onClick={dismissNotice}
-            size="xs"
-            type="button"
-            variant="ghost"
-          >
-            关闭
-          </Button>
-        </div>
-      )}
-
-      {/* 另一个检出保存过内容时常驻这一条（ISSUE #5251）：采纳是显式动作，
-       * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
-      {serverChanged && (
-        <div
-          className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs"
-          data-component="server-changed-hint"
-        >
-          <Icon className="shrink-0" name="info" size={13} />
-          <span className="flex-1">另一个检出已更新了服务端内容，当前草稿可能基于旧版本。</span>
-          <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
-            采纳服务端内容
-          </Button>
-          <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
-            忽略
-          </Button>
-        </div>
-      )}
-
-      {/* 草稿里有「读不懂但仍要留着」的元素时常驻这一条（台账 F13″）：
-       *  它不进 `notice` 那条通道 —— 那条是「刚发生了什么事」（新提示整条替换旧提示、
-       *  可关闭），而这是**数据的当前状态**，关掉就等于把脏数据藏回地毯下。 */}
-      <DraftIntegrityHint issues={integrity} onGoTo={setTab} />
-
+      }
+      title={stageTitle}
+    >
       {/* ── Tab: Script ── */}
       {tab === "script" && (
         <div
@@ -491,6 +493,6 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
           />
         </StageBoundary>
       )}
-    </div>
+    </StageFrame>
   );
 }

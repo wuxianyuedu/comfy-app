@@ -85,17 +85,17 @@ export type WorkflowRow = {
    *  `WorkflowTemplate` 的 `modes` / `defaultMode` 两列。 */
   modes?: Array<string>;
   name: string;
+  /** 来源分类（#5394）："disk" = 跟踪磁盘文件（临时版）；"official" = 随仓库固件
+   *  种入的内置工作流；"cloud" = 存用户库的在线行；"local-pending" = 磁盘上有、
+   *  但还没导入过的占位行。前三分由 `sourcePath` + `origin` 推导。 */
+  origin?: "disk" | "official" | "cloud";
   /** 这条工作流的 `paramMap` JSON 列（对外参数落点 / 输出取值行）。
    *  权威类型在 `~/lib/workflow/workflow-param-map`：服务端路由入参与这里
    *  是**同一份**声明。此前这里是 `Record<string, string>`（一层 key →
    *  string），而库里真实落的是按模式归拢的三层结构 —— 声明与运行时不符，
    *  没有任何消费点按它读，只靠双跳断言抹平（ISSUE #1460）。 */
   paramMap?: WorkflowParamMap | null;
-  /** 分类："local" = 绑定磁盘上的文件；"online" = 粘贴导入；
-   *  "local-pending" = 磁盘上有、但还没导入过的占位行。
-   *  由有没有 `sourcePath` 推导（占位行走 `workflow-local-roots` 的
-   *  `LocalPendingRow`）。 */
-  source?: "local" | "online" | "local-pending";
+  source?: "disk" | "official" | "cloud" | "local-pending";
   sourceMtimeSec?: number | null;
   /** 导入来源在磁盘上的绝对路径。
    *  任何碰到真实文件的导入都会写它（来源本地的 ⤓ 载入
@@ -162,8 +162,16 @@ export function isTechnicalName(name: string): boolean {
  * 原先是组件内 4 个 useMemo（filteredWorkflows / pendingRows / sourceCounts /
  * typeCounts）。搬到这里后：规则可单测，视图只剩「取数据 → 渲染」。 */
 
-export type SourceFilter = "all" | "local" | "online";
+export type SourceFilter = "all" | "disk" | "official" | "cloud";
 export type TypeFilter = "all" | "image" | "video" | "audio";
+
+/** 来源三分的统一中文文案（#5394）：树分组 / 徽标 / 筛选页签 / 转换按钮共用一份，
+ *  不各写一份而漂移。disk = 磁盘临时版，official = 随仓库固件种入，cloud = 用户库。 */
+export const SOURCE_LABELS: Record<"disk" | "official" | "cloud", string> = {
+  disk: "磁盘",
+  official: "官方",
+  cloud: "云端",
+};
 
 /** 本地待载入项（磁盘扫描到但还没入库的工作流）。 */
 export type PendingRow = {
@@ -174,20 +182,26 @@ export type PendingRow = {
   sourcePath: string;
 };
 
-/** `source` 字段是服务端可选回填的，缺失时按有无 sourcePath 判定。
- *  `"local-pending"`（磁盘上有、还没导入）归入 `"local"`：它按定义就是本地来源，
- *  两态只给卡片标「未导入」。`workflows` 列表里不会出现这一档（占位行走独立
- *  `pending`），显式收拢是为了加档时筛选条件不会静默漏掉它。 */
-function sourceOf(workflow: WorkflowRow): "local" | "online" {
+/** 来源三分（#5394）：服务端已下发 `source`（disk/official/cloud），缺失时按
+ *  `sourcePath` + `origin` 本地兜底推导。`"local-pending"`（磁盘上有、还没导入）
+ *  归入 `disk`：它按定义就是磁盘来源，两态只给卡片标「未导入」。`workflows`
+ *  列表里不会出现这一档（占位行走独立 `pending`），显式收拢是为了加档时筛选
+ *  条件不会静默漏掉它。 */
+export function sourceOf(workflow: WorkflowRow): "disk" | "official" | "cloud" {
   if (workflow.source === "local-pending") {
-    return "local";
+    return "disk";
   }
-  return (
-    workflow.source ??
-    (workflow.sourcePath !== undefined && workflow.sourcePath !== null && workflow.sourcePath !== ""
-      ? "local"
-      : "online")
-  );
+  if (workflow.source === "disk" || workflow.source === "official" || workflow.source === "cloud") {
+    return workflow.source;
+  }
+  if (
+    workflow.sourcePath !== undefined &&
+    workflow.sourcePath !== null &&
+    workflow.sourcePath !== ""
+  ) {
+    return "disk";
+  }
+  return workflow.origin === "official" ? "official" : "cloud";
 }
 
 function categoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined {
@@ -220,15 +234,20 @@ export function filterWorkflows(
   });
 }
 
-/** 待载入行：切到「在线工作流」时不该出现本地待载入项；**类型 / 模型筛选激活时
+/** 待载入行：切到「官方 / 云端」时不该出现磁盘待载入项；**类型 / 模型筛选激活时
  *  同样隐藏**（#4465）—— 待载入项还没载入，没有 taskType / 模型标签，匹配不了
- *  具体分类（与计数口径同一套约定：`countBySource` 把它们计入 local、
+ *  具体分类（与计数口径同一套约定：`countBySource` 把它们计入 disk、
  *  `countByType` 只计入 all 不进具体类型页签）。列表与计数从此不打架。 */
 export function filterPending(
   pending: Array<PendingRow>,
   filters: { model: string; search: string; source: SourceFilter; type: TypeFilter },
 ): Array<PendingRow> {
-  if (filters.source === "online" || filters.type !== "all" || filters.model !== "all") {
+  if (
+    filters.source === "official" ||
+    filters.source === "cloud" ||
+    filters.type !== "all" ||
+    filters.model !== "all"
+  ) {
     return [];
   }
   const needle = normalizeNeedle(filters.search);
@@ -240,8 +259,9 @@ export function filterPending(
 
 export type SourceCounts = {
   all: number;
-  local: number;
-  online: number;
+  cloud: number;
+  disk: number;
+  official: number;
 };
 
 export type TypeCounts = {
@@ -251,15 +271,16 @@ export type TypeCounts = {
   video: number;
 };
 
-/** 来源页签计数。待载入项全部计入 local（它们本来就来自磁盘）。 */
+/** 来源页签计数。待载入项全部计入 disk（它们本来就来自磁盘）。 */
 export function countBySource(
   workflows: Array<WorkflowRow>,
   pending: Array<PendingRow>,
 ): SourceCounts {
   return {
     all: workflows.length + pending.length,
-    local: workflows.filter((workflow) => sourceOf(workflow) === "local").length + pending.length,
-    online: workflows.filter((workflow) => sourceOf(workflow) === "online").length,
+    disk: workflows.filter((workflow) => sourceOf(workflow) === "disk").length + pending.length,
+    official: workflows.filter((workflow) => sourceOf(workflow) === "official").length,
+    cloud: workflows.filter((workflow) => sourceOf(workflow) === "cloud").length,
   };
 }
 

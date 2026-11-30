@@ -24,6 +24,8 @@ import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { DetailBody, TabContentLoading } from "./sections/DetailBody";
 import { DetailHeader } from "./sections/DetailHeader";
 import { WorkflowNotesTab } from "./sections/WorkflowNotesTab";
+import { WorkflowDiffTab } from "./sections/WorkflowDiffTab";
+import { useWorkflowDiff } from "./hooks/use-workflow-diff";
 
 /** Tabs 的值来自 `DETAIL_TABS` 的 key；集合外的值忽略。 */
 function isDetailTab(value: unknown): value is DetailTab {
@@ -62,6 +64,7 @@ export function WorkflowLibraryDetailView({
     activeTab,
     setActiveTab,
     canvasMounted,
+    devTimeout,
     activeMode,
     setActiveMode,
     isLoading,
@@ -73,13 +76,17 @@ export function WorkflowLibraryDetailView({
     patchWorkflowIO,
     usable,
     canResync,
-    canConvert,
+    canConvertOfficial,
+    canConvertCloud,
+    canExportLocal,
     canPublish,
     missing,
     isTechnical,
     busyDownload,
+    busyExport,
     busyResync,
-    busyConvert,
+    busyConvertOfficial,
+    busyConvertCloud,
     busyPublish,
     actions,
   } = controller;
@@ -90,6 +97,8 @@ export function WorkflowLibraryDetailView({
   /* 在线工作流的「从 JSON 更新」（#4377）：弹窗开关 + 提交 / 断线报告。 */
   const updateJson = useWorkflowUpdateFromJson();
   const [updateJsonOpen, setUpdateJsonOpen] = useState(false);
+  /* 对比页签（ISSUE #5339）：差异由服务端纯函数算好，这里只取稀疏结果。 */
+  const diff = useWorkflowDiff(workflow?.id ?? "");
 
   /* #4463：断线报告属于「那一次更新」，不属于工作流 —— 切换选中工作流时
    * 清掉上一条的报告，B 的弹窗不再一打开就显示 A 的断线清单。 */
@@ -175,28 +184,38 @@ export function WorkflowLibraryDetailView({
     /* SAFETY: 类型断言已复核 */
     <div className="bg-panel-deep flex h-full flex-col overflow-hidden">
       <DetailHeader
-        busyConvert={busyConvert}
+        busyConvertCloud={busyConvertCloud}
+        busyConvertOfficial={busyConvertOfficial}
         busyDownload={busyDownload}
+        busyExport={busyExport}
         busyPublish={busyPublish}
         busyResync={busyResync}
         busyUpdateJson={updateJson.submitting}
-        canConvert={canConvert}
+        canConvertCloud={canConvertCloud}
+        canConvertOfficial={canConvertOfficial}
+        canExportLocal={canExportLocal}
         canPublish={canPublish}
         canResync={canResync}
+        devTimeout={devTimeout}
         isTechnical={isTechnical}
         meta={metaEditor}
         missing={missing}
-        onConvert={actions.convert}
+        onConvertCloud={actions.convert}
+        onConvertOfficial={actions.convertOfficial}
         onDelete={actions.remove}
         onDownload={actions.download}
         onEdit={actions.edit}
+        onExportForLocalEdit={actions.exportLocal}
         onPublish={actions.publish}
         onResync={actions.resync}
+        onShowDiff={() => {
+          setActiveTab("diff");
+        }}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);
         }}
         onUse={actions.use}
-        showUpdateJson={workflow.source === "online"}
+        showUpdateJson={canExportLocal}
         usable={usable}
         workflow={workflow}
       />
@@ -322,6 +341,18 @@ export function WorkflowLibraryDetailView({
             <WorkflowNotesTab notes={controller.notes} />
           )}
         </TabsContent>
+
+        {visibleKeys.includes("diff") && (
+          <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" value="diff">
+            <WorkflowDiffTab
+              diff={diff.diff?.diff}
+              error={diff.error}
+              loading={diff.loading}
+              onTargetChange={diff.setTargetId}
+              target={diff.diff?.target}
+            />
+          </TabsContent>
+        )}
 
         {(["reference", "source"] as const)
           .filter((tab) => visibleKeys.includes(tab))

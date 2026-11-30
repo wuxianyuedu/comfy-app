@@ -116,6 +116,54 @@ export function riskyStatements(statements) {
   return statements.filter((s) => !SAFE_STATEMENT.test(s));
 }
 
+/** drizzle 的 `delete from <表>;`。 */
+const DELETE_FROM_STATEMENT = /^delete from `?(?<table>[^`;]+)`?;?$/i;
+/** drizzle 的 `ALTER TABLE <表> ADD <列> …`（取表名与「带 DEFAULT」判据）。 */
+const ADD_COLUMN_STATEMENT = /^ALTER TABLE `(?<table>[^`]+)` ADD .*\bDEFAULT\b/i;
+
+/**
+ * 识别「falsy-0 加列」形态并给出**保数据等价语句**（#5368，ISSUE #5103 的
+ * 根因现场）：drizzle-kit 0.31 把 `.default(0)` 的 0 当成「没有默认值」，给
+ * 新列生成 `delete from <表>;` + `ALTER TABLE <表> ADD <列> … DEFAULT 0
+ * NOT NULL;` —— 先清表再加列。SQLite 支持**带常量默认值**的 NOT NULL 列
+ * 直接 ADD（存量行回填默认值），清表那一步是多余的：跳过 `delete from`、
+ * 单独执行同一批里的 ADD 即可保数据收敛。
+ *
+ * 识别条件（两个都要）：同批里有 `delete from <表>`，且**同一张表**的
+ * `ALTER TABLE … ADD …` 带 `DEFAULT`（不带默认值的 NOT NULL 列确实需要值，
+ * 不在此列，仍交人工）。
+ *
+ * @param {string[]} statements `pendingStatements` 的结果
+ * @returns {Array<{ table: string; alter: string }>} 可保数据的等价语句
+ */
+export function preservingSuggestions(statements) {
+  /** @type {Map<string, string>} 表名 → 可保数据的 ADD 语句 */
+  const adds = new Map();
+  for (const statement of statements) {
+    const m = ADD_COLUMN_STATEMENT.exec(statement.trim());
+    const table = m?.groups?.table;
+    if (table !== undefined) {
+      adds.set(table, statement.trim());
+    }
+  }
+  if (adds.size === 0) {
+    return [];
+  }
+  const out = [];
+  for (const statement of statements) {
+    const m = DELETE_FROM_STATEMENT.exec(statement.trim());
+    const table = m?.groups?.table;
+    if (table === undefined) {
+      continue;
+    }
+    const alter = adds.get(table);
+    if (alter !== undefined) {
+      out.push({ table, alter });
+    }
+  }
+  return out;
+}
+
 /**
  * 把「会丢数据」的语句翻成人话 —— 哪张表、哪一列、丢的是什么。
  *

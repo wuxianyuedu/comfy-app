@@ -32,7 +32,7 @@
 - 行为与验收：`isTransientView(view, config)` 只认**生效配置**（项目默认 + 本机覆盖），
   注册表不再写 `transient` 标记（ISSUE #3798）；不变式是「最多只有当前页可以是
   transient」（`withTransientPruned`）。画布 / 工坊这类有编辑态、跑长任务的视图
-  出厂**不得**设为共享标签页。项目页签的键是 `project:<id>`（`projectTabKey`），
+  出厂**不得**设为切走即关。项目页签的键是 `project:<id>`（`projectTabKey`），
   旧版「一项目多行页签」的存量数据解析时折叠为一条、不整份作废；切到某个项目
   页签时活跃项目跟着切（画布 / 工坊内部读写的是活跃项目）。
 - 落点：`src/lib/shell/shell-tabs-store.ts`、`src/components/studio/ShellTabs.tsx`、
@@ -128,8 +128,8 @@
   右上角开关切换的是应用全局主题
   （与设置页同源）；命令面板（⌘/Ctrl+K）「其他」组有「UI 控件总览」
   入口；工作区里以 `uiKit` 视图页签打开（ISSUE #3726）；页签档位按项配置
-  （ISSUE #3798），出厂默认自 #5003 起为「共享标签页」（切走即关）—— 反转了
-  #3798 当时「独立标签页、切走不关」的验收，结论记录见 ISSUE #5024。
+  （ISSUE #3798），出厂默认自 #5003 起为「切走即关」—— 反转了
+  #3798 当时「切走保留」的验收，结论记录见 ISSUE #5024。
   根节点自带**独立滚动容器**：工作区页签形态撑满父级
   高度（`fillHeight`），独立路由形态用视口档，两处都能用滚轮看到全部基元
   （ISSUE #3798 —— 此前内容被外层 `overflow-hidden` 裁掉、看不全）。
@@ -138,11 +138,11 @@
   `src/components/ui/ui-kit-gallery*.tsx`、`src/components/studio/CommandPalette.tsx`、
   `src/components/studio/WorkspaceViewStack.tsx`
 
-#### FR-WS-10 界面页签行为（独立 / 共享标签页，按项配置）
+#### FR-WS-10 界面页签行为（切走保留 / 切走即关，按项配置）
 
 - 状态：已上线
-- 需求：工作区的每个全局视图，点开后是**独立标签页**（常驻，切走不关）还是
-  **共享标签页**（切走即关，不在页签条上留位置），按项配置；配置落在 JSON 里，
+- 需求：工作区的每个全局视图，点开后是**切走保留**（常驻，切走不关）还是
+  **切走即关**（切走就关、不在页签条上留位置），按项配置；配置落在 JSON 里，
   并可在设置中修改（ISSUE #3623 / #3798）。非侧栏的常驻界面（设置、UI 控件总览）
   同样受这一份配置管 —— 入口在顶栏菜单 / 命令面板，不改变「行为该能配」这件事。
 - 行为与验收：配置面 = `configurableTabViews()`，即首页以外的**全部 17 个全局视图**
@@ -174,8 +174,10 @@
   秒数 · 占比」，按耗时降序点名 ≥0.1s 的前 3 行，其余段收进末行「其余 N 段共 X s」
   并给**墙钟合计**（随每次进度快照边等边刷新，进行中的段实时补时长并标注
   「（进行中）」；#4327：此前的 12 色密彩条分不清每段是什么，改逐行可读）；
-  应用内入口在**顶栏右上角应用菜单的「启动耗时」项**，点开独立的「启动耗时
-  时间线」弹窗（#4522：不再放在日志面板顶部，避免影响正常看日志）——弹窗内
+  应用内入口默认在**顶栏右上角应用菜单的「启动耗时」项**，点开独立的「启动耗时
+  时间线」弹窗（ISSUE #5420 起入口落点可配：在「设置 → 界面页签」里可选
+  **收进右上角菜单**（默认，老用户不变）或**侧边栏常驻**；两处入口共用同一份
+  面板状态，一个动作只留一个可见入口）（#4522：不再放在日志面板顶部，避免影响正常看日志）——弹窗内
   全部阶段按**开始顺序**铺成甘特式时间线（左缘 = 该段起点占合计、宽 = 该段
   时长占合计，并行段各占一行直接可读），行首徽标区分**前端 / 后端**（首页编译
   为前端侧，编排器与服务进程各阶段为后端侧），图例给两侧小计（并行段分别累计，
@@ -189,6 +191,8 @@
   `scripts/launcher-core/{startup-gates,shell-stage,dev-boot}.mjs`（分段计时）、
   `{{shell.splash}}`（逐行耗时分解渲染）、
   `src/components/studio/TopBar.tsx`（应用菜单入口）、
+  `src/components/studio/SidebarLaunchTimingsButton.tsx`（侧栏常驻入口，#5420）、
+  `src/components/studio/logs/launch-timings-entry-store.ts`（入口落点偏好，#5420）、
   `src/components/studio/logs/LaunchTimingsPanel.tsx`（应用内时间线面板）、
   `src/lib/shell/launch-timings.ts`（读数解析 + 前后端侧别归类）、
   `src/app/api/dev/launch-timings/route.ts`（应用内读数端点）
@@ -414,6 +418,32 @@
 - 落点：`src/server/api/routers/run.ts`、
   `src/components/studio/project-home/`
 
+#### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
+
+- 状态：已上线（ISSUE #5395）。
+- 需求：剧本阶段界面信息过载——AI 自主成片横条、右侧「缺失素材 / 生成模型 / 资源库」与剧本写作无关。参考
+  Arc Studio / Final Draft 的 Focus Mode：当前阶段只留所需面板，其余默认隐藏。
+- 行为与验收：① 剧本阶段默认只保留顶栏（项目身份 + 进度）、阶段轨道与中间剧本内容；
+  ② `RunControlBar` 与 `WorkshopAside` 在该阶段隐藏，网格同步退掉 308px 空列；
+  ③ 提供「显示完整视图 / 聚焦剧本」开关，纯视觉、不写草稿，隐藏的能力随时可取回；
+  ④ 其它五个阶段恒为全量视图，切换阶段自动恢复；⑤ 按硬规则 31 附真实运行截图（明暗两态）回帖。
+- 落点：`src/components/workshop/WorkshopPipeline.tsx`（`focused` 派生 + 两处条件渲染 +
+  网格列数分支），`src/components/workshop/script-stage-focus.test.ts`（源码契约）。
+
+#### FR-WP-13 共享阶段页框架 + 镜头生图商业化样板（ISSUE #5398）
+
+- 状态：已上线（ISSUE #5398）。
+- 需求：工坊 UX 参照 Arc Studio / Final Draft / Runway / Adobe 这类专业创作工具——强信息层级、
+  单一主 CTA、克制留白、上下文引导；先把镜头生图阶段做成样板，其余阶段按同一框架后续推广。
+- 行为与验收：① 新增纯展示外壳 `StageFrame`，统一标题 / 说明 / 段位胶囊 / 提示区 / 内容的层
+  级与 DOM 层数，六段共用且段级标题档位全工坊唯一；② 镜头生图工具栏收成「配置（模式 + 模型 +
+  模型适配）→ 参数（尺寸 + 折叠的高级）→ 唯一主 CTA（批量生图）」三层，主操作放在镜头列表之前；
+  ③「下一阶段」降为 ghost 并移到收尾行，与状态说明同级但不同权重；④ 空态保持引导文案与前置阶段
+  提示，不新增第二主操作；⑤ 六段生成逻辑、阶段名、提示文案、可访问名与现有测试契约不变。
+- 落点：`src/components/workshop/StageFrame.tsx`（纯展示）、`WorkshopStageBody.tsx`（套壳）、
+  `ShotStudioToolbar.tsx`（三层排布）、`ShotStudio.tsx`（收尾行与根布局）、
+  `workshop-heading-structure.test.ts`（段级档唯一位置改指外壳）。
+
 ---
 
 ## 5. 工作流库（FR-WF）
@@ -462,8 +492,8 @@
 - 需求：打开一条工作流的详情以页签组织，顺序即渲染顺序：
   **编辑对外参数**（默认）/ **IO 预览** / **画布**（原「实际使用」，#5351 改名）/
   **说明** / **源文件**（页签集合以 `DETAIL_TABS` 为准；「参考图装载」按是否配置
-  参考图槽位显隐，「App Mode 选引脚」仅本地工作流显示——选引脚要导出文件到
-  ComfyUI 用户工作流目录里操作，在线行是数据库稳定版不该被导出流程变成磁盘
+  参考图槽位显隐，「App Mode 选引脚」仅磁盘工作流显示——选引脚要导出文件到
+  ComfyUI 用户工作流目录里操作，在线行（官方 / 云端）是数据库稳定版不该被导出流程变成磁盘
   跟踪行，#5351）。源文件入口只保留页签内嵌查看器（头部按钮 #5351 删除，
   「下载」仍在头部）。
   「工坊封装」页签 #5345 起删除：执行流程测试与「测试模型」视图的统一入口重复
@@ -577,20 +607,23 @@
   `src/lib/comfyui/executor-cli.ts`、`src/lib/comfyui/executor-cli-stream.ts`、
   `src/lib/workflow/workflow-generate-input.ts`
 
-#### FR-WF-11 本地工作流一键转在线（原文件转未载入）
+#### FR-WF-11 磁盘工作流一键转官方 / 云端（原文件转未载入）
 
 - 状态：已上线
-- 需求：来源为「本地」的工作流（绑定磁盘文件）可一键转成在线工作流
-  （纯数据库保存，不再跟踪磁盘文件）；原有的本地磁盘文件随之变为
-  「未载入」状态，出现在左侧「未载入的本地工作流」区，可随时再次载入。
-- 行为与验收：详情面板仅当 `source === "local"` 时显示「转为在线」按钮；
-  点击后该行 `sourcePath` / `sourceMtime` / `sourceChecksum` 置空——
-  列表徽标由「本地」翻「在线」，磁盘原文件（不删除）因不再被任何行引用
-  而进入 localPending 未载入池。名称、工坊封装（paramMap / workflowIO）、
-  模式与模型标签、画布布局全部保留；内容以库中当前版本为准，**不重读
-  磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线的行
-  重复触发幂等（`converted: false`）。已知边界：转换后再「载入」同名原文件
-  会因 `(userId, name)` 唯一约束报「同名工作流已存在」，需先改名。
+- 需求：来源为「磁盘」的工作流（绑定磁盘文件、临时版）可一键转成两种在线
+  形态之一：**官方**（随应用预装、跟随仓库的固件，`origin=official`）或
+  **云端**（存用户数据库，`origin=cloud`）；两者都解除磁盘跟踪，原有的
+  磁盘文件随之变为「未载入」状态，出现在左侧「未载入的磁盘工作流」区，
+  可随时再次载入。原「转为在线」按钮已移除（语义含糊、只覆盖一种形态）。
+- 行为与验收：详情面板仅当 `source === "disk"` 时显示「转为官方」「转为
+  云端」两个按钮；点击后该行 `sourcePath` / `sourceMtime` / `sourceChecksum`
+  置空，并按目标写 `origin`——列表徽标由「磁盘」翻「官方 / 云端」，磁盘
+  原文件（不删除）因不再被任何行引用而进入 localPending 未载入池。名称、
+  工坊封装（paramMap / workflowIO）、模式与模型标签、画布布局全部保留；
+  内容以库中当前版本为准，**不重读磁盘文件**（避免覆盖编辑器里追加的
+  分组 / 便签 / 布局）。对已是在线的行重复触发幂等（`converted: false`）。
+  已知边界：转换后再「载入」同名原文件会因 `(userId, name)` 唯一约束报
+  「同名工作流已存在」，需先改名。
 - 落点：`src/server/api/routers/workflow-mutations.ts`（`convertToOnline`）、
   `src/components/studio/workflow-library/sections/DetailHeader.tsx`、
   `src/components/studio/workflow-library/hooks/use-workflow-actions.ts`
@@ -756,6 +789,94 @@
   `src/lib/core/repository-workflow-template.ts`（findOnlineTwinForUser /
   findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
   （`publishToOnline` / 本地导入幂等分支）、详情头部按钮（`DetailHeader`）。
+
+#### FR-WF-19 在线行一键转本地编辑副本
+
+- 状态：已上线
+- 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
+  同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
+  「推送到在线」回写（#5338 的闭环末段）。
+- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 exportForAppMode 的
+  ComfyAPP- 前缀命名与「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
+  逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
+  的本地行已存在 → 幂等改挂新文件。
+- 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、
+  详情头部按钮（`DetailHeader`，仅在线行）。
+
+#### FR-WF-20 两份工作流 JSON 的结构化差异对比（ISSUE #5339）
+
+- 状态：已上线（ISSUE #5339）。
+- 需求：推送更新前先看「这次会改什么」。rawJson 逐字落库、不做执行期互转；对比读两份原件。
+- 行为与验收：① 工作流详情新增「对比」页签，默认 A=当前行、B=同名在线稳定版（可手动指定目标 id）；
+  ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
+  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
+  ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
+  ⑤ 详情头部「推送到在线」旁提供「看差异」入口，与页签共用同一份 diff 口径。
+- 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
+  `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
+  复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
+  **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
+
+#### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
+
+- 状态：已上线（ISSUE #5148）。
+- 需求：MiniMax H3 文生图的 caption 扩写（TextGenerateV2）开着 thinking 时，单条出图从 ~1 分钟
+  涨到 5~11 分钟且极易撞执行超时；用户不该等跑一小时才发现。导入时就把钉死的高耗时参数提示出来。
+- 行为与验收：① 导入工作流（粘贴 JSON / 选文件 / 拖入 / 本地文件四条路径）时扫 RAW 与子图，
+  按 `inputs[].widget.name` ↔ `widgets_values[]` 配对；② 命中 TextGenerateV2 的 `thinking` 真值
+  或 `max_length >= 4096` 即在既有「导入提示：」黄条给一条中文警告；③ 纯函数扫描、不抛、不阻断导入；
+  ④ 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
+- 落点：`src/lib/comfyui/workflow-param-risks.ts`（唯一纯函数 + 用例）、
+  `src/lib/comfyui/importSource.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
+  `WorkflowImportPanel` 黄条。**不改** `COMFY_JOB_TIMEOUT_MS`（分档超时另见 ISSUE #5378）。
+
+#### FR-WF-22 在线工作流数据随仓库走（ISSUE #5377）
+
+- 状态：已上线（ISSUE #5377）。
+- 需求：关键默认在线工作流的 RAW 与配置此前只存在本机被 gitignore 的 `db.sqlite` 里，
+  thinking=false 这类性能修复随会话消失、别人检出拿不到。在线工作流要作为应用内内置工作流，
+  其对外参数连线、模式清单、每模式默认值、多参考图端点数据都随仓库走。
+- 行为与验收：① 一条或多条固件以 JSON 存在 `src/lib/workflow/builtin-workflows/`，编译期 import，
+  随代码走；② 固件读边界 + 一致性校验为纯函数，判 RAW / 对外参数连线 / 模式 / 默认值齐全且
+  caption 扩写 thinking 关闭；③ 工作流库首次读时按**稳定 id 补缺**：缺的才插，用户已改的名字
+  / 连线 / 默认值一律不动；④ 四类数据本就住在 `paramMap` / `workflowIO` 两列，整行固件带走即覆盖，
+  不另造 schema；⑤ 固件预留 `timeoutMs` 字段（分档超时见 ISSUE #5378）。
+- 落点：`src/lib/workflow/builtin-workflows/registry.ts`（唯一读边界与校验）、
+  `ensure.server.ts`（服务端一致性门 + 补种入口）、`WorkflowTemplateRepository.ensureBuiltIns`
+  （`onConflictDoNothing` 幂等）、`workflow.list` 读路径。产品口径沿用「工作流库唯一来源」，
+  不恢复旧的通用内置模板。
+
+#### FR-WF-23 按工作流独立配置执行超时（ISSUE #5378）
+
+- 状态：已上线（ISSUE #5378）。
+- 需求：全局 10min 执行超时对 MiniMax H3 这类 caption 扩写偏紧；单一全局值意味着为一条工作流
+  放宽会连带所有模型。超时要能按工作流独立配置，且在线工作流的配置随仓库走。
+- 行为与验收：① 优先级 **仓库固件 > 行内 `paramMap.timeoutMs` > 全局 `COMFY_JOB_TIMEOUT_MS`**，
+  固件值优先保证改仓库 JSON 即对已存在的老行生效（#5377 的「只补缺不覆盖」仍成立）；
+  ② 入队时（tRPC 生成 / 工坊成片编排）解析一次写进 `task.params.timeoutMs`，执行链不再回查模板；
+  ③ 正数有限毫秒才生效，0 / 负数 / NaN / Infinity / 字符串一律回退 10min；
+  ④ `--timeout` = 任务值/1000 秒（四舍五入），comfy-cli 看门狗 = 任务值 + 15min，WS 看门狗 = 任务值
+  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑见 FR-WF-24。
+- 落点：`src/lib/workflow/workflow-timeout.ts`（唯一解析纯函数）、`builtin-workflows/registry.ts`
+  的 `builtinTimeoutMsForId`、`generate.ts` 与 `workflow-run.server.ts` 的入队写值、
+  `executor-dispatch.ts` / `executor-cli.ts` / `executor-ws.ts` / `firstframe.ts` 的按任务取值，
+  `retry-policy.ts` 的 `firstFrameWaitFor` 派生。`LOCAL_TASK_TIMEOUT_MS`（UI 30min 安全阀）不动。
+
+#### FR-WF-24 开发版就地覆盖在线工作流超时（ISSUE #5386）
+
+- 状态：已上线（ISSUE #5386）。
+- 需求：正式版的用户侧配置跟仓库走（#5377/#5378）；开发版需要在工作流详情里临时改超时并写回本机库，
+  不必为试一个值去改仓库固件 JSON 并提交。
+- 行为与验收：① 仅 `NODE_ENV=development` 提供入口，正式构建（含桌包）不渲染、不可写；
+  ② 详情头部显示「超时 Nmin / 固件默认」胶囊，点开输入正整数分钟提交，写进本机库
+  `paramMap.timeoutMs`，整列透传（保留对外参数连线 / 模式默认值 / 多参考图端点）；
+  ③ 开发版优先级变为**行内 > 固件 > 全局**，非法值回落到固件 / 全局；正式版优先级不变（固件 > 行内 > 全局）；
+  ④ 入队解析一次写入 `task.params.timeoutMs`，执行链仍按任务取值、不回查模板；不改 DB schema、
+  不新增 tRPC 字段；⑤ 按硬规则 31 附真实运行截图（明暗两态）回帖到诉求单。
+- 落点：`src/lib/workflow/workflow-timeout.ts` 的 `nodeEnv` 注入位与 dev 分支、
+  `use-workflow-library-detail.ts` 的 `devTimeout`（复用 `patchParamMap`）、`DetailHeader.tsx`
+  的 dev-only 胶囊与弹层、`WorkflowLibraryDetailView.tsx` 透传。
 
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
@@ -1335,11 +1456,18 @@
   已配置的标「已配」）；同一时刻只显示一个模式的编辑卡（模式 chip 即切换
   页签）；删除模式要过二次确认；输入映射含「分辨率」统一输入（1k/2k/4k
   档位随请求下发，#3622）；保存成功后失效存档与概览查询（页签往返不丢
-  刚配的模式）。「模型适配」是全局瞬态视图。适配器另有**项目默认基线**（#3951）：
-  入库在 `src/lib/workshop/model-adapter-defaults.json`、跟代码走，运行期只读
-  不写（ISSUE #5001）；生效档 = 项目默认与 DB 存档**逐模式合并**（DB 同名模式压过、
-  端点路径 DB 非空优先）——编辑器播种、概览「已配」与工坊生成链路读的都是
-  生效档。
+  刚配的模式）。「模型适配」是全局瞬态视图。适配器另有**官方基线**（#3951）：
+  入库在 `src/lib/workshop/model-adapter-defaults.json`、跟代码走；生效档 =
+  官方基线与 DB 存档**逐模式合并**（DB 同名模式压过、端点路径 DB 非空优先）
+  ——编辑器播种、概览与工坊生成链路读的都是生效档。
+- 两种保存档（#5401，与工作流库「官方 / 云端」来源口径对齐）：
+  **保存适配器** = 用户编辑存档，落本机数据库（云端档，随库迁移）；
+  **保存为官方预制** = 开发期把当前草稿写进入库基线 `model-adapter-defaults.json`
+  （官方档，跟代码走、提交/发版才随包到别人机器）。官方预制**仅开发检出可写**
+  ——正式包不渲染这颗按钮，服务端写入入口在同情形下大声失败；写完界面提示
+  「记得随代码提交」。模型清单按来源标「官方 / 云端」（两档可同时有），
+  概览下发每模型的来源与 `officialEditable`。此前 #5001 撤掉的是「编辑即静默
+  写基线」那条隐式路径，本档是显式的开发期动作，不是回退。
 - 存放位置提示（#3625）：本页配置的适配器落在 `remoteModel` 表的
   `workshopAdapters` 列，页头挂「存放位置」徽标（数据库），悬浮说明给出落点与
   迁移办法（FR-ST-05）。
@@ -2097,7 +2225,7 @@
 - 需求：跨项目的二次元角色档案池，供动漫制作选角——侧栏「角色库」进入；
   竖版立绘网格 + 状态徽标（待生成 / 生成中 / 已就绪 / 失败）+ 关键词搜索
   （名字 / 原型 / 描述）+ 按特征标签筛选（多选取交集，标签带命中数角标）。
-- 行为与验收：① 侧栏「角色库」可点开，页头显示「角色库」，出厂为独立标签页
+- 行为与验收：① 侧栏「角色库」可点开，页头显示「角色库」，出厂为切走保留
   （切走不关）；② 关键词 / 标签 / 状态三维过滤可组合，结果实时收窄；
   ③ 空库给出「先预置角色」的引导与动作按钮，不是白屏；④ 卡片上**所有特征标签尽量完整展示**
   （自动换行，不再只露前几枚加 `+N`），原型 / 职业与名字同行，长名字不把职业挤掉；
@@ -2282,7 +2410,7 @@
 
 - 状态：已上线（#5125）
 - 需求：侧栏「服饰库」进入；服饰提示词可搜索、可多选（全选 / 清空）后批量入队。
-- 行为与验收：① 侧栏有「服饰库」入口且可点开（与脸库同族的全局视图，默认独立标签页）；
+- 行为与验收：① 侧栏有「服饰库」入口且可点开（与脸库同族的全局视图，默认切走保留）；
   ② 列表按名字 / 说明 / 提示词 / 标签模糊搜索，空词回全部；③ 每条显示名字、中文说明与标签；
   ④ 数据来自内置预设数组，不在本页再抄一份服饰词表；⑤ 默认选中第一条。
 - 落点：`src/components/studio/NavItems.tsx`、`LazyViews.tsx`、`WorkspaceViewStack.tsx`、
@@ -2317,7 +2445,7 @@
 
 - 状态：已上线（#5126）
 - 需求：侧栏「装饰库」进入；装饰提示词可搜索、可多选（全选 / 清空）后批量入队。
-- 行为与验收：① 侧栏有「装饰库」入口且可点开（默认独立标签页）；② 列表按名字 / 说明 /
+- 行为与验收：① 侧栏有「装饰库」入口且可点开（默认切走保留）；② 列表按名字 / 说明 /
   提示词 / 标签模糊搜索，空词回全部；③ 每条显示名字、中文说明与标签；④ 数据来自内置预设数组。
 - 落点：`src/components/studio/accessories/AccessoryLibrary.tsx` 与侧栏注册链（同 #5125）。
 

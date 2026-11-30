@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
@@ -39,11 +39,13 @@ import {
 import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
+import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarRowClose } from "./SidebarRowClose";
 import { useToast } from "./ToastProvider";
 import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
+import { startPerfCollector } from "~/lib/perf/runtime-collector";
 import { useTitleBarSlot } from "./TitleBarSlot";
 import { isTabClosable, type ViewTab } from "./workspace-tabs";
 import { ViewActionsProvider } from "./ViewActions";
@@ -407,6 +409,12 @@ export function AppShell({
    * P20 唯一出口 useHotkey，面板本身由 CommandPalette 渲染。 */
   /* 桌面壳里标题行（拖拽区 + 窗口按钮）由 `ShellTabs` 组装后经插槽交下来，
    * 落在本壳的内容列顶部（ISSUE #3807）；页签已退役到侧栏「临时页签」组（#4770）。 */
+  /* 运行时性能采集（#5195）：dev 默认开、生产默认关（NEXT_PUBLIC_PERF_COLLECT=1
+   * 显式打开）；startPerfCollector 是模块级单例，重复渲染不会重复起。采集是旁路，
+   * 任何异常都被它自己吞掉，不影响壳。 */
+  useEffect(() => {
+    startPerfCollector();
+  }, []);
   const titleBarTabs = useTitleBarTabsActive();
   const titleBarSlot = useTitleBarSlot();
   /* 桌面壳的 iframe 页签（ComfyUI 等）：随「临时页签」组在侧栏列出（ISSUE #4770）。
@@ -538,6 +546,10 @@ export function AppShell({
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+
+            {/* 启动耗时侧栏常驻入口（ISSUE #5420）：落点配成「侧边栏常驻」时显示，
+                与顶栏菜单里的那一项共用同一份时间线面板。默认不显示（收在右上角）。 */}
+            <SidebarLaunchTimingsButton />
 
             {/* 「项目」分组（拆成子组件 —— §12.13：右键菜单把本函数顶过 400 行闸；
                 内容与右键菜单的说明见 `SidebarProjectsGroup`）。 */}

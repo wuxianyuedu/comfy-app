@@ -13,7 +13,7 @@ import {
 import { isPlainRecord } from "~/lib/is-record";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
-import { eq, and, desc, isNull, sql, type SQL } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";
 
 /**
@@ -44,6 +44,7 @@ const LIST_ROW_COLUMNS = {
   taskType: workflowTemplate.taskType,
   modes: workflowTemplate.modes,
   defaultMode: workflowTemplate.defaultMode,
+  origin: workflowTemplate.origin,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
   hasRaw: workflowTemplate.hasRaw,
@@ -70,6 +71,22 @@ export type WorkflowTemplateSourceMeta = {
   id: string;
   sourceMtime: number | null;
   sourcePath: string | null;
+};
+
+/** 一条仓库侧内置工作流固件在仓储层的形状（不 import lib/workflow，避免
+ *  地基层反向依赖上层；字段由调用方从固件解析后传入）。 */
+export type BuiltinWorkflowSeedInput = {
+  defaultMode: string | null;
+  hasRaw: boolean;
+  id: string;
+  modes: Array<string>;
+  name: string;
+  paramMap: unknown;
+  positions: unknown;
+  rawJson: unknown;
+  taskType: string;
+  timeoutMs?: number | null;
+  workflowIO: unknown;
 };
 
 export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTemplate> {
@@ -191,6 +208,8 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     defaultMode?: string | null;
     modes?: Array<string>;
     name: string;
+    /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
+    origin?: "official" | "cloud";
     paramMap?: unknown;
     positions?: unknown;
     rawJson?: unknown;
@@ -217,12 +236,66 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         sourcePath: input.sourcePath ?? undefined,
         sourceChecksum: input.sourceChecksum ?? undefined,
         sourceMtime: input.sourceMtime ?? undefined,
+        origin: input.origin ?? "cloud",
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,
       })
       .returning();
     return firstRowRequired(rows, "工作流模板插入");
+  }
+
+  /** 补缺式内置工作流种子（ISSUE #5377，照 `skillRepository.ensureBuiltIns`）：
+   *  按稳定 id 查出已存在的，只插缺的，再挂 `onConflictDoNothing` 兜底并发冷启动。
+   *  **只补缺、不覆盖**：用户改过的连线 / 默认值 / 名字一律不动，否则每次启动都会
+   *  把作者当次的编辑冲掉。id 稳定 ⇒ 用户改名后仍认得这条固件，不会多出一条。 */
+  async ensureBuiltIns(
+    userId: string,
+    seeds: ReadonlyArray<BuiltinWorkflowSeedInput>,
+  ): Promise<void> {
+    if (seeds.length === 0) {
+      return;
+    }
+    const existing = await db
+      .select({ id: workflowTemplate.id })
+      .from(workflowTemplate)
+      .where(
+        and(
+          eq(workflowTemplate.userId, userId),
+          inArray(
+            workflowTemplate.id,
+            seeds.map((s) => s.id),
+          ),
+        ),
+      );
+    const known = new Set(existing.map((r) => r.id));
+    const missing = seeds.filter((s) => !known.has(s.id));
+    if (missing.length === 0) {
+      return;
+    }
+    await db
+      .insert(workflowTemplate)
+      .values(
+        missing.map((s) => ({
+          id: s.id,
+          userId,
+          name: s.name,
+          taskType: s.taskType,
+          modes: JSON.stringify(s.modes),
+          defaultMode: s.defaultMode ?? undefined,
+          /* 仓库固件 = 官方工作流（#5394）：与用户自建的云端行用 origin 分开。 */
+          origin: "official",
+          rawJson: s.rawJson,
+          paramMap:
+            s.timeoutMs === null || s.timeoutMs === undefined || !isPlainRecord(s.paramMap)
+              ? s.paramMap
+              : { ...s.paramMap, timeoutMs: s.timeoutMs },
+          workflowIO: s.workflowIO,
+          positions: s.positions ?? undefined,
+          hasRaw: s.hasRaw,
+        })),
+      )
+      .onConflictDoNothing();
   }
 
   async relinkSourcePath(

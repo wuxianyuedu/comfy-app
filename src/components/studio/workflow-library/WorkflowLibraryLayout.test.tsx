@@ -49,7 +49,8 @@ function headerRow(over: Partial<WorkflowRow> = {}): WorkflowRow {
     id: "wf-1",
     name: "image_z_image_int8_t2i",
     taskType: "T2I",
-    source: "local",
+    source: "disk",
+    origin: "disk",
     modes: ["T2I"],
     defaultMode: "T2I",
     modelTags: [],
@@ -66,42 +67,62 @@ function headerRow(over: Partial<WorkflowRow> = {}): WorkflowRow {
   };
 }
 
-function renderHeader(args: { modes?: Array<string>; source?: "local" | "online" } = {}) {
-  const row = headerRow({ source: args.source ?? "local" });
+function renderHeader(
+  args: {
+    devTimeout?: { currentMs: number | null; patch: (ms: number) => Promise<void> };
+    modes?: Array<string>;
+    source?: "disk" | "official" | "cloud";
+  } = {},
+) {
+  const row = headerRow({ source: args.source ?? "disk" });
   if (args.modes !== undefined) {
     row.modes = args.modes;
   }
   const onUpdateJson = vi.fn();
-  const onConvert = vi.fn();
+  const onConvertOfficial = vi.fn();
+  const onConvertCloud = vi.fn();
+  const patchDevTimeout = vi.fn(() => Promise.resolve());
   render(
     <DetailHeader
-      busyConvert={false}
+      busyConvertCloud={false}
+      busyConvertOfficial={false}
       busyDownload={false}
+      busyExport={false}
       busyPublish={false}
       busyResync={false}
       busyUpdateJson={false}
-      /* 与详情 hook 同一判据（workflow.source === "local"）：本文件只测头部
-         渲染对 canConvert 的响应，判据本身在 hook 侧。 */
-      canConvert={row.source === "local"}
-      canPublish={row.source === "local"}
+      canConvertCloud={row.source === "disk"}
+      /* 与详情 hook 同一判据（磁盘行才能转官方 / 云端）：本文件只测头部
+         渲染对 canConvert* 的响应，判据本身在 hook 侧。 */
+      canConvertOfficial={row.source === "disk"}
+      canExportLocal={row.source === "cloud" || row.source === "official"}
+      canPublish={row.source === "disk"}
       canResync={false}
+      devTimeout={
+        args.devTimeout === undefined
+          ? undefined
+          : { currentMs: args.devTimeout.currentMs, patch: patchDevTimeout }
+      }
       isTechnical={false}
       meta={meta}
       missing={false}
-      onConvert={onConvert}
+      onConvertCloud={onConvertCloud}
+      onConvertOfficial={onConvertOfficial}
       onDelete={vi.fn()}
       onDownload={vi.fn()}
       onEdit={vi.fn()}
+      onExportForLocalEdit={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
+      onShowDiff={vi.fn()}
       onUpdateJson={onUpdateJson}
       onUse={vi.fn()}
-      showUpdateJson={row.source === "online"}
+      showUpdateJson={row.source === "cloud" || row.source === "official"}
       usable
       workflow={row}
     />,
   );
-  return { onConvert, onUpdateJson };
+  return { onConvertOfficial, onConvertCloud, onUpdateJson, patchDevTimeout };
 }
 
 describe("详情头部：窄屏不丢按钮", () => {
@@ -146,51 +167,64 @@ describe("详情头部：窄屏不丢按钮", () => {
 });
 
 describe("详情头部：在线工作流的「更新」入口（#4377）", () => {
-  it("在线工作流显示「更新」按钮，点击打开更新弹窗", () => {
-    const { onUpdateJson } = renderHeader({ source: "online" });
+  it("云端工作流显示「更新」按钮，点击打开更新弹窗", () => {
+    const { onUpdateJson } = renderHeader({ source: "cloud" });
     fireEvent.click(screen.getByRole("button", { name: "更新" }));
     expect(onUpdateJson).toHaveBeenCalledTimes(1);
   });
 
-  it("本地工作流不显示「更新」按钮（本地走「同步」）", () => {
-    renderHeader({ source: "local" });
+  it("磁盘工作流不显示「更新」按钮（磁盘走「同步」）", () => {
+    renderHeader({ source: "disk" });
     expect(screen.queryByRole("button", { name: "更新" })).toBeNull();
   });
 });
 
-describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () => {
-  it("本地行显示「转为在线」按钮，点击触发转换回调", () => {
-    const { onConvert } = renderHeader({ source: "local" });
-    fireEvent.click(screen.getByRole("button", { name: "转为在线" }));
-    expect(onConvert).toHaveBeenCalledTimes(1);
+describe("详情头部：磁盘工作流转官方 / 云端（#5394）", () => {
+  it("磁盘行显示「转为官方」「转为云端」两个按钮，点击各触发对应回调", () => {
+    const { onConvertOfficial, onConvertCloud } = renderHeader({ source: "disk" });
+    fireEvent.click(screen.getByRole("button", { name: "转为官方" }));
+    fireEvent.click(screen.getByRole("button", { name: "转为云端" }));
+    expect(onConvertOfficial).toHaveBeenCalledTimes(1);
+    expect(onConvertCloud).toHaveBeenCalledTimes(1);
   });
 
-  it("在线行不渲染「转为在线」按钮", () => {
-    renderHeader({ source: "online" });
+  it("「转为在线」按钮已移除；官方 / 云端行也不渲染两个转换按钮", () => {
+    renderHeader({ source: "disk" });
     expect(screen.queryByRole("button", { name: "转为在线" })).toBeNull();
+    cleanup();
+    renderHeader({ source: "official" });
+    expect(screen.queryByRole("button", { name: "转为官方" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "转为云端" })).toBeNull();
   });
 
   it("转换进行中按钮禁用并显示「转换中」（防重复提交）", () => {
-    const row = headerRow({ source: "local" });
+    const row = headerRow({ source: "disk" });
     render(
       <DetailHeader
-        busyConvert
+        busyConvertCloud
+        busyConvertOfficial
         busyDownload={false}
+        busyExport={false}
         busyPublish={false}
         busyResync={false}
         busyUpdateJson={false}
-        canConvert
+        canConvertCloud
+        canConvertOfficial
+        canExportLocal
         canPublish
         canResync={false}
         isTechnical={false}
         meta={meta}
         missing={false}
-        onConvert={vi.fn()}
+        onConvertCloud={vi.fn()}
+        onConvertOfficial={vi.fn()}
         onDelete={vi.fn()}
         onDownload={vi.fn()}
         onEdit={vi.fn()}
+        onExportForLocalEdit={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
+        onShowDiff={vi.fn()}
         onUpdateJson={vi.fn()}
         onUse={vi.fn()}
         showUpdateJson={false}
@@ -200,7 +234,8 @@ describe("详情头部：本地工作流一键转在线（ISSUE #4372）", () =>
     );
     /* Spinner 自带「Loading」可访问文本，按钮名是「Loading 转换中」——
        按子串匹配文案本身，不钉死拼接顺序。 */
-    expect(screen.getByRole("button", { name: /转换中/ })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: /转换中/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /转换中/ })[0]).toBeDisabled();
   });
 });
 
@@ -517,5 +552,27 @@ describe("加载态占位的可访问名可区分（ISSUE #4516）", () => {
      * 这里按带收尾引号的整串比对，不会误伤新名）。 */
     expect(read("WorkflowLibraryList.tsx")).not.toContain('aria-label="正在加载工作流"');
     expect(read("WorkflowLibrary.tsx")).not.toContain('aria-label="正在加载工作流"');
+  });
+});
+
+describe("详情头部：开发版本机覆盖超时（ISSUE #5386）", () => {
+  it("正式版（无 devTimeout）不渲染超时覆盖入口", () => {
+    renderHeader();
+    expect(screen.queryByTestId("dev-timeout-chip")).toBeNull();
+  });
+
+  it("开发版显示当前值；提交分钟数走整列写回通道（不另造 DB 列）", async () => {
+    const { patchDevTimeout } = renderHeader({
+      devTimeout: { currentMs: 900_000, patch: () => Promise.resolve() },
+    });
+    const chip = screen.getByTestId("dev-timeout-chip");
+    expect(chip.textContent).toContain("15min");
+
+    await userEvent.click(chip);
+    const input = screen.getByLabelText("超时（分钟）");
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    await userEvent.click(screen.getByRole("button", { name: "保存本机覆盖" }));
+    expect(patchDevTimeout).toHaveBeenCalledWith(420_000);
   });
 });

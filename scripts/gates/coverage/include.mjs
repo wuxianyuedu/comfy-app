@@ -245,15 +245,13 @@ export const COVERAGE_INCLUDE = [
    *     那条必须有数字看着。 */
   "src/lib/media/output-layout.ts",
   "src/lib/media/artifact-root-migration.server.ts",
-  /* 首页「本机算力」卡带出的两个新出口：**两处同批**登记。
-   *   · `comfy-resource-metrics.ts` —— 显存/内存口径命名的唯一出处，状态栏与
-   *     首页卡都读它；它一旦漂移，两处消费点会同时变红（负向验证实测过），
-   *     所以这一层必须有数字看着。
-   *   · `LocalComputeCard.tsx` —— 「读不到数的三种情形」是这张卡的全部价值，
-   *     分支都在 jsdom 用例里走到位。
-   * 门槛取实测（两者单跑皆 100/100/100/100，见各自用例）。 */
+  /* 显存/内存口径命名的唯一出处（首页「本机算力」卡带出，卡片随 #5418 撤下后
+   * 这一层仍在场）：状态栏与其它读同一套指标的界面都读它；它一旦漂移，两处消费
+   * 点会同时变红（负向验证实测过），所以这一层必须有数字看着。
+   * 门槛取实测（单跑 100/100/100/100，见用例）。
+   * 「本机算力」卡（`LocalComputeCard.tsx`）随后随 #5418 从首页撤下并整份删除 ——
+   * 卡片没了，它的收集项与门槛同批撤掉，否则这里会留下一条指向不存在文件的条目。 */
   "src/components/studio/comfy-resource-metrics.ts",
-  "src/components/studio/LocalComputeCard.tsx",
   /* 体检清单 ⑦ 第四刀 · 产物读取口的归属（台账 A13）：
    *   · `media/output-access.ts` 是「这条产物能不能确定属于别人」的唯一判据。
    *     它按落点命名分三族（素材格 / 画布格走项目行、`films` 走出成片行、
@@ -270,12 +268,8 @@ export const COVERAGE_INCLUDE = [
    * 绕过（本机实测：同一份图，静态形状 200、带闸形状 401）。这一层不进覆盖率面，
    * 「闸有没有真的接到请求上」就没有任何数字会动；而它的失效形态是**零报错**。 */
   "src/proxy.ts",
-  /* 首页「模型概览」这一刀的两个新文件（**两处同批**登记）。
-   * `hooks/use-model-overview.ts` 刻意不登记：它只是把 tRPC 的一行结果转交给
-   * `deriveModelOverview`，判断力全在那个纯函数里 —— 给一行接线设门槛，
-   * 数字看着严格，实际什么都不守。 */
-  "src/components/studio/model-overview-derive.ts",
-  "src/components/studio/HomeModelOverview.tsx",
+  /* 首页「模型概览」那一刀的两个文件随 #5418 撤下（卡片从首页删除）：
+   * 收集项与门槛同批撤掉，留着就是两条指向不存在文件的登记。 */
   /* 侧栏「临时页签」组（ISSUE #4770，顶部页签条退役后的新家；**两处同批**登记）。
    * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不登记：
    * 规则与判据分别已在 `workspace-tabs.ts` 与壳的 derive 层有主，

@@ -23,6 +23,7 @@ import {
   describeRiskyChanges,
   describeSpawnFailure,
   pendingStatements,
+  preservingSuggestions,
   pushSchema,
   riskyStatements,
 } from "./db-push-core.mjs";
@@ -417,8 +418,18 @@ export function ensureSchemaCurrent(root, options = {}) {
      * forward），detail 这侧给同一批语句的人话版。 */
     const described = describeRiskyChanges(pending);
     const listing = described.length > 0 ? `：${described.join("；")}` : "";
+    /* 清表行数读数 + 保数据等价语句（#5368）：让「丢不丢得起」的决定有数字
+     * 可依，并对 falsy-0 加列形态给出「跳过 delete from、单独执行 ADD」的
+     * 保数据出口。两项都是读数，不改退码。 */
+    const counts = rowCountsForClearedTables(root, databaseUrl, pending);
+    const countSuffix = counts.length > 0 ? `（${counts.join("；")}）` : "";
+    const preserving = preservingSuggestions(pending);
+    const preservingSuffix =
+      preserving.length > 0
+        ? `。可保数据的等价语句（跳过清表、单独执行后重跑同步）：${preserving.map((p) => p.alter).join(" ")}`
+        : "";
     return notSynced(
-      `含「会丢数据」的语句 ${riskyStatements(pending).length} 条（删列 / 重建表）${listing}，启动链路不替你做这个决定`,
+      `含「会丢数据」的语句 ${riskyStatements(pending).length} 条（删列 / 重建表）${listing}${countSuffix}，启动链路不替你做这个决定${preservingSuffix}`,
     );
   }
 
@@ -457,6 +468,51 @@ export function ensureSchemaCurrent(root, options = {}) {
     writeSchemaFingerprint(root, databaseUrl, want);
   }
   return { state: "synced" };
+}
+
+/** 被 `delete from <表>` 波及的表当前行数（#5368 的「清表行数读数」）。
+ *  best-effort：库读不到 / 表不存在一律跳过（读数不是判据，不改退码）。
+ * @param {string} root
+ * @param {string | undefined} databaseUrl
+ * @param {string[]} statements
+ * @returns {string[]} 形如「task 当前 34 行」的读数行 */
+function rowCountsForClearedTables(root, databaseUrl, statements) {
+  const tables = [];
+  for (const statement of statements) {
+    const m = /^delete from `?(?<table>[^`;]+)`?;?$/i.exec(statement.trim());
+    const table = m?.groups?.table;
+    if (table !== undefined) {
+      tables.push(table);
+    }
+  }
+  if (tables.length === 0) {
+    return [];
+  }
+  const file = resolveSqlitePath(root, databaseUrl);
+  if (!fs.existsSync(file)) {
+    return [];
+  }
+  try {
+    const db = new DatabaseSync(file, { readOnly: true, open: true });
+    try {
+      const out = [];
+      for (const table of tables) {
+        try {
+          const row = db.prepare(`SELECT count(*) AS c FROM \`${table}\``).get();
+          if (row) {
+            out.push(`${table} 当前 ${Number(row.c ?? 0)} 行`);
+          }
+        } catch {
+          /* 表不存在 / 读不到 —— 跳过这一张 */
+        }
+      }
+      return out;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
 }
 
 /** 自动同步没成功的原因（给人看的一句话）。
