@@ -39,6 +39,8 @@ import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 import { isHttpUrl } from "~/lib/url-scheme";
 import { revealPathInFileManager } from "~/lib/shell/reveal-path";
 import { CPU_LIMIT_MODES } from "~/lib/comfyui/cpu-limit";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
+import type { DataLocationRunFormat } from "~/lib/data-location/data-locations";
 
 /** `save` 入参里**影响运行态判据**的那几项：路径 / 端口 / 启动参数 / 解释器。
  *
@@ -57,6 +59,21 @@ export const settingRouter = createTRPCRouter({
   get: authedProcedure.query(async () => {
     const settings = await getSettings();
     return { settings };
+  }),
+
+  /**
+   * 本次运行的**形态**（ISSUE #5450）：「这台机器上跑的是检出还是分发（standalone）」。
+   *
+   * 界面据此决定「哪些落点根本不存在」——例如「项目默认存在项目的 src/ 里」这一类，
+   * 分发形态下 src/ 不随包（`scripts/standalone-private-inputs.mjs` 的 `RUNTIME_SRC`
+   * 只放行运行期那几份），用户手上那份包里没有代码库可找、可迁，徽标就不该出现。
+   *
+   * 判据与「官方预制可不可写」**同一条**（`isDevCheckout`）—— 两处都是「源码在不在
+   * 手里」，各判各的必然漂移，而漂移的表现正是「正式包里露出一个只对检出成立的落点」。
+   * 服务端判（不靠前端探测 UI）：同一条事实只有一处来源。
+   */
+  runtimeFormat: authedProcedure.query((): { format: DataLocationRunFormat } => {
+    return { format: isDevCheckout() ? "dev-checkout" : "standalone" };
   }),
 
   /* PUT /api/settings —— 更新 */

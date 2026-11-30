@@ -174,6 +174,12 @@ vi.mock("~/lib/drizzle-studio/lifecycle", () => ({
   stopDrizzleStudio: studioStopMock,
   DRIZZLE_STUDIO_DEFAULT_PORT: 3210,
 }));
+/* 运行形态判据（ISSUE #5450）：`setting.runtimeFormat` 与「官方预制可不可写」同一条。
+ * 这里换成可注入的桩 —— 本文件判的是路由怎么回话，不该去盘上找 dev-launcher.mjs。 */
+const devCheckoutMock = vi.hoisted(() => vi.fn<() => boolean>(() => true));
+vi.mock("~/lib/shell/dev-checkout.server", () => ({
+  isDevCheckout: devCheckoutMock,
+}));
 vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
   ...(await importOriginal<typeof ComfyEmbedModule>()),
   probeComfyEmbeddable: probeMock,
@@ -244,6 +250,25 @@ describe("setting.get", () => {
   it("原样回服务端设置", async () => {
     const res = await createCaller(makeCtx()).get();
     expect(res.settings).toMatchObject({ comfyuiPort: 8188 });
+  });
+});
+
+// ──────────────────────────────── runtimeFormat ────────────────────────────────
+
+describe("setting.runtimeFormat —— 本次运行是检出还是分发（ISSUE #5450）", () => {
+  it("判据是 isDevCheckout：检出里没有 dev-launcher.mjs ⇒ standalone", async () => {
+    devCheckoutMock.mockReturnValue(false);
+    expect(await createCaller(makeCtx()).runtimeFormat()).toEqual({ format: "standalone" });
+  });
+
+  it("检出 ⇒ dev-checkout（`src/` 就在盘上，项目代码库那些落点成立）", async () => {
+    devCheckoutMock.mockReturnValue(true);
+    expect(await createCaller(makeCtx()).runtimeFormat()).toEqual({ format: "dev-checkout" });
+  });
+
+  it("形态只回一个值，不掺别的运行期事实（界面按它剔落点，判据要窄）", async () => {
+    devCheckoutMock.mockReturnValue(false);
+    expect(Object.keys(await createCaller(makeCtx()).runtimeFormat())).toEqual(["format"]);
   });
 });
 

@@ -10,15 +10,21 @@
  *
  * 落点那一句按等宽字体渲染（它是路径 / 表名这类标识符），迁移那一句是散文 ——
  * 两档字不混：前者是「东西在哪」，后者是「怎么操作」。
+ *
+ * 总表按**当前运行形态**铺（ISSUE #5450）：分发形态（standalone）下没有项目代码库，
+ * 那些落点连「怎么搬」都不成立 —— 整行不出现，也不留空节（`repo-file` 那几项在这里
+ * 不只是图标不该出现，是那一行本身就没有对象）。
  */
 
 import { SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import { listDataLocationGroups } from "~/lib/data-location/data-locations";
+import { useRuntimeFormat } from "~/lib/data-location/use-runtime-format";
 
 import { DataLocationBadge } from "./DataLocationBadge";
 
 export function DataLocationOverview() {
-  const groups = listDataLocationGroups();
+  const format = useRuntimeFormat();
+  const groups = listDataLocationGroups(format);
   return (
     <div className="flex flex-col gap-5">
       {groups.map((group) => (
@@ -28,7 +34,7 @@ export function DataLocationOverview() {
             {group.locations.map((location) => (
               <div className={`${SETTINGS_ROW_CLASS} flex flex-col gap-1.5`} key={location.id}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <DataLocationBadge id={location.id} />
+                  <DataLocationBadge format={format} id={location.id} />
                   <code className="text-ink/80 font-mono text-xs">{location.entry.target}</code>
                 </div>
                 <p className="text-muted-foreground text-2xs leading-relaxed">
