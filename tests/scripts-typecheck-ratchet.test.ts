@@ -265,6 +265,10 @@ describe("脚本档棘轮 —— 只降不升", () => {
     expect(code, output).toBe(1);
     expect(output).toContain("scripts/newborn.mjs TS6133");
     expect(output).toContain("新写的脚本零容忍");
+    /* 诊断位置直接给（ISSUE #5483）：失败输出必须含 `路径(行,列): error TSxxxx`，
+     * 读者不必再手跑一次 tsc + grep。 */
+    expect(output).toContain("scripts/newborn.mjs(1,");
+    expect(output).toContain("前 1 条诊断");
     rmSync(join(fixture, "scripts", "newborn.mjs"), { force: true });
   });
 
