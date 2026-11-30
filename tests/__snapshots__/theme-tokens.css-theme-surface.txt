@@ -98,6 +98,8 @@
 --color-seed-dice-stroke
 --color-seed-fixed
 --color-seed-step
+--color-selection-edge
+--color-selection-tone
 --color-shadow-strong
 --color-sidebar
 --color-sidebar-accent
