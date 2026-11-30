@@ -156,7 +156,7 @@ export function StoryboardPlanner(props: Props) {
       {(aiProgress || aiError) && (
         <div
           className={`rounded-lg px-3 py-2 text-xs ${
-            aiError ? "bg-destructive/10 text-destructive" : "bg-primary-soft/40 text-primary"
+            aiError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
           }`}
         >
           {aiError || aiProgress}

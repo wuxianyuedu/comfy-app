@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | storybook | bundleBudget | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
@@ -38,7 +38,7 @@ Extend / maintain - how to add a new gate:
     entry and it is enforced again.
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "storybook", "bundleBudget", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "storybook", "bundleBudget", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "all")]
   [string]$Mode = "all"
 )
 
@@ -122,6 +122,11 @@ $Blocks = @(
   # 远端引用陈旧只打 [未校验]、不阻断；刷新是人的动作 `git fetch`。
   @{ Name = "depsFreshness"; Label = "Dependency freshness (baseline vs origin/master + install sync)";
      Cmd = "node"; Args = @("scripts/gates/check-deps-freshness.mjs"); Run = $true }
+  # 环境变量三面一致（ISSUE #5424）：与 quality-gate.mjs 的 GATES.envContract 同批同步。
+  # 判 src/env.js 的 server/client ⇄ runtimeEnv 成对、每个键在 .env.example 有声明行、
+  # src/** 的 NEXT_PUBLIC_* 读取点在 client schema 里。纯读文件，零网络。
+  @{ Name = "envContract"; Label = "Environment contract (env.js schema / .env.example / NEXT_PUBLIC readers)";
+     Cmd = "node"; Args = @("scripts/gates/check-env-contract.cjs"); Run = $true }
   # client chunk 体积预算（ISSUE #1781，规范 §13.5.4）。与 quality-gate.mjs 的
   # GATES.bundleBudget 同批同步。Run=$false：测量对象是 `next build` 的产物，判据在
   # 一次构建之后才有结论，而构建是半分钟级 —— 把它塞进每一次「完整验证」是拿半分钟

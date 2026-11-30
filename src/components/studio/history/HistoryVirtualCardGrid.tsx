@@ -5,9 +5,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 
 import { useElementBox } from "~/components/ui/use-element-box";
+import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
 
 import { HistoryTaskCard } from "./HistoryTaskCard";
-import type { TaskItem } from "./history-types";
+import { resolveHistoryGridColumns } from "./history-list-derive";
+import type { HistoryColumnPreference, TaskItem } from "./history-types";
 
 /**
  * 历史卡片网格的行级虚拟化（队列/历史 11 FPS 排查的落地）：
@@ -32,6 +34,10 @@ const ANIMATE_OPTIONS = {
 } as const;
 
 export type HistoryCardGridProps = {
+  /** 每行显示几列（#5415）；窄屏由 `resolveHistoryGridColumns` 收敛。 */
+  columns: HistoryColumnPreference;
+  /** 悬停才显示错误条与底部动作排（实验）。 */
+  hoverReveal: boolean;
   isRetrying: (id: string) => boolean;
   isRowBusy: (id: string) => boolean;
   items: Array<TaskItem>;
@@ -51,6 +57,8 @@ export type HistoryCardGridProps = {
  *（task / 稳定回调 / 布尔）都按值相等，memo 才能真正挡住无效重渲染（§4.8）。
  */
 export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
+  columns,
+  hoverReveal,
   isRetrying,
   isRowBusy,
   items,
@@ -91,8 +99,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   );
 
   const width = box?.clientWidth ?? 0;
-  /* 与 HistoryList 的 `lg:grid-cols-2` 同档：窄屏单列、宽屏两列。 */
-  const cols = width >= 1024 ? 2 : 1;
+  const cols = resolveHistoryGridColumns(columns, width);
 
   const rows = useMemo(() => {
     const out: Array<Array<TaskItem>> = [];
@@ -119,6 +126,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   const renderCard = (task: TaskItem) => (
     <HistoryTaskCard
       busy={isRowBusy(task.id)}
+      hoverReveal={hoverReveal}
       key={task.id}
       onAddToLibrary={onAddToLibrary}
       onCancel={onCancel}
@@ -141,8 +149,18 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   } as const;
 
   if (!measured) {
+    /* 未量测（挂载首帧 / 无 ResizeObserver 的 jsdom）时全量渲染：
+     * auto 沿用响应式类，固定档直接按偏好铺列（宽度未知，不做收敛）。 */
     return (
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" ref={setRefs}>
+      <div
+        className={columns === "auto" ? "grid grid-cols-1 gap-3 lg:grid-cols-2" : "grid gap-3"}
+        ref={setRefs}
+        style={
+          columns === "auto"
+            ? undefined
+            : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
+        }
+      >
         {items.map(renderCard)}
       </div>
     );
@@ -172,7 +190,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
               top: 0,
               left: 0,
               width: "100%",
-              transform: `translateY(${vi.start}px)`,
+              transform: `translateY(${virtualRowOffset(vi.start, scrollMargin)}px)`,
             }}
           >
             {row.map(renderCard)}

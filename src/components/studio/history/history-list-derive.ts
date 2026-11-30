@@ -6,7 +6,7 @@ import { formatDurationMs } from "~/lib/time-format";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
 
 import { taskDurationMs } from "../queue/queue-monitor-config";
-import type { FilterKey, SortKey, TaskItem } from "./history-types";
+import type { FilterKey, HistoryColumnPreference, SortKey, TaskItem } from "./history-types";
 import { dateBucket } from "./history-utils";
 import { getOrCreate } from "~/lib/collections";
 
@@ -32,6 +32,27 @@ export function modelLabelOf(task: Pick<TaskItem, "modelName" | "workflowName">)
 /** 还有进行中（QUEUED / RUNNING）的任务吗——轮询与进行中 UI 的判据。 */
 export function hasActiveTasks(tasks: ReadonlyArray<Pick<TaskItem, "status">>): boolean {
   return tasks.some((task) => task.status === "QUEUED" || task.status === "RUNNING");
+}
+
+/**
+ * 历史卡片网格的实际列数。
+ *
+ * `auto` 沿用旧口径（≥1024 两列、否则一列）；固定档按可用宽度收敛 ——
+ * 4 列只在 ≥1280px 成立，1024~1279 最多 3 列，640~1023 最多 2 列。
+ * 未量测（width ≤ 0）时按一列渲染，等 ResizeObserver 给出宽度再重排。
+ */
+export function resolveHistoryGridColumns(
+  preference: HistoryColumnPreference,
+  width: number,
+): number {
+  if (preference === "auto") {
+    return width >= 1024 ? 2 : 1;
+  }
+  if (width <= 0) {
+    return 1;
+  }
+  const maxByWidth = width >= 1280 ? 4 : width >= 1024 ? 3 : width >= 640 ? 2 : 1;
+  return Math.min(preference, maxByWidth);
 }
 
 export type TaskGroup = {

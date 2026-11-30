@@ -250,7 +250,7 @@ export function CharacterDesigner({
       </ExitReminder>
 
       {/* 用一句话生成角色：独立区块 + 独立执行日志 */}
-      <div className="border-primary-soft bg-primary-soft/30 rounded-xl border p-3">
+      <div className="border-border bg-surface rounded-xl border p-3">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-primary flex items-center text-xs font-medium">
             <Icon className="mr-1" name="sparkles" size={13} />
@@ -372,7 +372,7 @@ export function CharacterDesigner({
                 />
                 <Hint label="用 LLM 补全外貌/服装/性格" wrap>
                   <Button
-                    className="border-primary-soft text-primary hover:bg-primary-soft h-auto rounded-md px-2 py-1"
+                    className="border-primary/40 text-primary hover:bg-primary-soft h-auto rounded-md px-2 py-1"
                     disabled={aiAction.isBusy(character.id) || gen.busy}
                     onClick={() => handleAICard(character)}
                     size="xs"

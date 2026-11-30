@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 import { HistoryDetailModal } from "./HistoryDetailModal";
+import { HistoryViewControls } from "./HistoryViewControls";
 import { HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
 /* 加入资产库弹窗（ISSUE #4868）：行上「加入资产库」打开；归属 / 分类选择 +
    入库 mutation 都在弹窗自己的逻辑里，列表只负责开与关。 */
@@ -29,7 +30,12 @@ import { pageHeaderTitle } from "../NavItems";
 import { ViewActions } from "../ViewActions";
 import { useHistoryList } from "./hooks/use-history-list";
 import type { ModelTestRetryPayload } from "./history-detail-derive";
-import { FILTERS, type SortKey, type TaskItem } from "./history-types";
+import {
+  FILTERS,
+  type HistoryColumnPreference,
+  type SortKey,
+  type TaskItem,
+} from "./history-types";
 
 /** 排序键的运行时判据：`SelectMenu` 只给字符串，合法档位就这两枚。 */
 function isSortKey(value: string): value is SortKey {
@@ -82,6 +88,11 @@ export function HistoryList({
   /* 「加入资产库」弹窗的目标行（ISSUE #4868）：open 那一刻的快照。 */
   const [libraryTask, setLibraryTask] = useState<TaskItem | null>(null);
 
+  /* 显示偏好（#5415）：列数与「悬停才显示错误 / 操作」。只在本屏存活，
+   * 不做持久化 —— 悬停那一档是待验证的实验。 */
+  const [columns, setColumns] = useState<HistoryColumnPreference>("auto");
+  const [hoverReveal, setHoverReveal] = useState(false);
+
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -120,38 +131,46 @@ export function HistoryList({
         </Button>
       </ViewActions>
 
-      {/* ── 状态筛选（分段 chip）──
+      {/* ── 状态筛选（分段 chip）+ 显示偏好 ──
           此前手搓 `<Button variant="ghost">`，选中档用 `bg-primary-solid text-primary-foreground` ——
           前者是 variant 轴取值、不是 className 类，样式表无此规则，选中项无底色、白字压页面底（ISSUE #1925）；
           计数徽标 `bg-subtle5` 同为不存在的类。
           现交给 ui/select-chip（全库唯一「一排选一个」实现）：aria-checked 驱动四层选中态，且自带同值 hover。 */}
-      <div aria-label="按状态筛选任务" className="mb-6 flex flex-wrap gap-2" role="radiogroup">
-        {FILTERS.map((filterOption) => {
-          const isActive = c.filter === filterOption.key;
-          const count = c.counts[filterOption.key] ?? 0;
-          return (
-            <SelectChip
-              className="gap-2"
-              key={filterOption.key}
-              onClick={() => {
-                c.switchFilter(filterOption.key);
-              }}
-              selected={isActive}
-              shape="pill"
-            >
-              {filterOption.tone && <StatusDot sizeClass="size-1.5" state={filterOption.tone} />}
-              <span>{filterOption.label}</span>
-              <span
-                /* 计数徽标：底色取当前字色淡底（bg-current/N），随语义 token 两态/两主题各自成立。
-                   α = 8% 是量出来的：0.15 时浅色未选中档对比度掉到 4.33（低于 WCAG AA 4.5）；
-                   0.08 时四组读数 6.56 / 4.75 / 6.91 / 5.15 全部达标。 */
-                className="text-3xs rounded-full bg-current/8 px-1.5 py-0.5 font-bold"
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div aria-label="按状态筛选任务" className="flex flex-wrap gap-2" role="radiogroup">
+          {FILTERS.map((filterOption) => {
+            const isActive = c.filter === filterOption.key;
+            const count = c.counts[filterOption.key] ?? 0;
+            return (
+              <SelectChip
+                className="gap-2"
+                key={filterOption.key}
+                onClick={() => {
+                  c.switchFilter(filterOption.key);
+                }}
+                selected={isActive}
+                shape="pill"
               >
-                {count}
-              </span>
-            </SelectChip>
-          );
-        })}
+                {filterOption.tone && <StatusDot sizeClass="size-1.5" state={filterOption.tone} />}
+                <span>{filterOption.label}</span>
+                <span
+                  /* 计数徽标：底色取当前字色淡底（bg-current/N），随语义 token 两态/两主题各自成立。
+                     α = 8% 是量出来的：0.15 时浅色未选中档对比度掉到 4.33（低于 WCAG AA 4.5）；
+                     0.08 时四组读数 6.56 / 4.75 / 6.91 / 5.15 全部达标。 */
+                  className="text-3xs rounded-full bg-current/8 px-1.5 py-0.5 font-bold"
+                >
+                  {count}
+                </span>
+              </SelectChip>
+            );
+          })}
+        </div>
+        <HistoryViewControls
+          columns={columns}
+          hoverReveal={hoverReveal}
+          onColumnsChange={setColumns}
+          onHoverRevealChange={setHoverReveal}
+        />
       </div>
 
       {c.loading ? (
@@ -191,6 +210,8 @@ export function HistoryList({
 
               {/* ── 任务列表 ── */}
               <HistoryVirtualCardGrid
+                columns={columns}
+                hoverReveal={hoverReveal}
                 isRetrying={c.isRetrying}
                 isRowBusy={c.isRowBusy}
                 items={group.items}

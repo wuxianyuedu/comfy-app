@@ -3,6 +3,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useCallback, useRef, useState } from "react";
 
+import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
+
 import { QueueRowLine } from "./QueueMonitorParts";
 import type { QueueRow } from "./queue-monitor-config";
 import type { QueueTaskParamRow } from "./queue-task-params";
@@ -120,7 +122,7 @@ export const QueueRowVirtualList = memo(function QueueRowVirtualList({
             data-index={vi.index}
             key={item.row.id}
             ref={virtualizer.measureElement}
-            style={{ transform: `translateY(${vi.start}px)` }}
+            style={{ transform: `translateY(${virtualRowOffset(vi.start, scrollMargin)}px)` }}
           >
             {renderRow(item)}
           </li>
