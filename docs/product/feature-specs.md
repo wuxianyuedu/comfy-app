@@ -414,6 +414,18 @@
 - 落点：`src/server/api/routers/run.ts`、
   `src/components/studio/project-home/`
 
+#### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
+
+- 状态：已上线（ISSUE #5395）。
+- 需求：剧本阶段界面信息过载——AI 自主成片横条、右侧「缺失素材 / 生成模型 / 资源库」与剧本写作无关。参考
+  Arc Studio / Final Draft 的 Focus Mode：当前阶段只留所需面板，其余默认隐藏。
+- 行为与验收：① 剧本阶段默认只保留顶栏（项目身份 + 进度）、阶段轨道与中间剧本内容；
+  ② `RunControlBar` 与 `WorkshopAside` 在该阶段隐藏，网格同步退掉 308px 空列；
+  ③ 提供「显示完整视图 / 聚焦剧本」开关，纯视觉、不写草稿，隐藏的能力随时可取回；
+  ④ 其它五个阶段恒为全量视图，切换阶段自动恢复；⑤ 按硬规则 31 附真实运行截图（明暗两态）回帖。
+- 落点：`src/components/workshop/WorkshopPipeline.tsx`（`focused` 派生 + 两处条件渲染 +
+  网格列数分支），`src/components/workshop/script-stage-focus.test.ts`（源码契约）。
+
 ---
 
 ## 5. 工作流库（FR-WF）
