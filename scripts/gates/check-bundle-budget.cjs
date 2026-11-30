@@ -101,9 +101,15 @@
  *   node scripts/gates/check-bundle-budget.cjs --enforce-totals
  *                                                 #   无视开发期暂撤，按现行判据硬档跑一次
  *                                                 #   （出正式版恢复前的自查口）
+ *   node scripts/gates/check-bundle-budget.cjs --summary
+ *                                                 #   ISSUE #5391：把读数写进 CI 摘要（不判定、不改基线）
+ *                                                 #   含「启动关键 chunk 分组」；有 $GITHUB_STEP_SUMMARY
+ *                                                 #   就追加一段，没有只打日志（本地 / CNB）。挂每日档，
+ *                                                 #   不进 PR 红灯（口径同 #4876 / #2634）
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { writeSummary } = require("./bundle-summary.cjs");
 const { runGateStep } = require("../launcher-core/shell.mjs");
 /** git 一次性读数的墙钟预算（#4679）：与 premerge-proof.mjs 现值同口径（30s 档）。 */
 const GIT_READ_BUDGET_MS = 30_000;
@@ -113,6 +119,7 @@ const crypto = require("node:crypto");
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
+const SUMMARY = ARGS.has("--summary");
 const UPDATE = ARGS.has("--update");
 const ALLOW_INCREASE = ARGS.has("--allow-increase");
 const BASELINE = path.join(__dirname, ".bundle-budget-baseline.json");
@@ -555,6 +562,15 @@ function main() {
   const fmt = (m) => `文件数 ${m.files} · raw ${kb(m.raw)} · gzip ${kb(m.gzip)}`;
   const line = `[bundle-budget] 当前：${fmt(now)}`;
 
+  /* --summary 是读数档：只写 CI 摘要 + 打日志，不判定、不改基线，恒退 0。
+   * 产物不存在时上面已跳过（那种形态连总量都量不到，摘要也无意义）。 */
+  if (SUMMARY) {
+    writeSummary({
+      deps: { measure, readBaseline, kb, delta, totalsEnforced: Boolean(TOTALS_ENFORCED) },
+    });
+    return 0;
+  }
+
   if (REPORT_ONLY) {
     console.log(line);
     console.log(
@@ -842,4 +858,10 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+/* 既可被 `node scripts/gates/check-bundle-budget.cjs` 直接跑，也可被 bundle-summary.cjs
+ * import 工具函数（量具只有一份，摘要与判定共用同一把尺 —— §12.12 不造孪生）。 */
+if (require.main === module) {
+  process.exit(main());
+}
+
+module.exports = { measure, readBaseline, kb, delta, BASELINE, CHUNKS_DIR };

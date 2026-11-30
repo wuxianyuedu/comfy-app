@@ -146,6 +146,17 @@ jobs:
           COMFY_CI_BUILD_CACHE: "1"
         run: node scripts/ci/ci-daily-build.mjs
 
+      # Bundle 读数写进 CI 摘要（ISSUE #5391，规范 §13.5.4）。**读数档、不判定**：
+      # 紧接生产构建，吃同一份 .next 产物，把总量净差 + 启动关键 chunk 分组 + 判据档位
+      # 写进 $GITHUB_STEP_SUMMARY，界面上直接看得见，不必翻构建日志。
+      # 不进 PR 红灯（口径同 #4876 的 E2E 分档 / #2634 的总量暂撤）：判据红不红仍由
+      # 上面「生产构建」里 check-bundle-budget 的默认档回答，这一步只加一个可见的读数。
+      # `if: always()`：即使生产构建失败也把已有的产物读数摆出来，给排障多一点现场。
+      - name: Bundle 体积读数（摘要，非判定）
+        timeout-minutes: 5
+        if: always()
+        run: node scripts/gates/check-bundle-budget.cjs --summary
+
       - name: ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）
         env:
           # 全量 lint 在这一格 OOM 过（runner 7GB RAM，V8 默认老生代上限约 2GB 不够）。
