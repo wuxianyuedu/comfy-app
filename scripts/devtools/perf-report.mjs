@@ -81,6 +81,8 @@ function collectFiles(all) {
  *   slowEvents: Array<{ name: string, durationMs: number, view: string }>,
  *   slowResources: Array<{ name: string, durationMs: number }>,
  *   longtasksByView: Array<{ view: string, count: number, sumMs: number }>,
+ *   inp: { valueMs: number, interactions: number, top: Array<{ durationMs: number, name: string, view: string }> } | null,
+ *   loafPercentiles: { p50: number, p95: number } | null,
  *   heap: { firstUsedMb: number, lastUsedMb: number } | null,
  * }}
  */
@@ -134,6 +136,59 @@ export function summarizeRecords(records) {
   }
   const longtasksByView = [...byView.values()].sort((a, b) => b.sumMs - a.sumMs);
 
+  /* INP（Interaction to Next Paint 的口径）：每次交互按 interactionId 取最大
+   * 事件时长，再对这些「每次交互的最长时长」取 P98（web-vitals 的近似算法）。
+   * 浏览器没给 interactionId（0）时按「1s 窗口 + 事件名」兜底分组。 */
+  const interactionGroups = new Map();
+  for (const record of records) {
+    if (record.kind !== "interaction") {
+      continue;
+    }
+    const duration = num(record.durationMs);
+    const rawId = num(record.interactionId);
+    const key =
+      rawId > 0
+        ? `id:${rawId}`
+        : `fallback:${str(record.name)}:${Math.floor(num(record.at) / 1000)}`;
+    const current = interactionGroups.get(key);
+    if (current === undefined || duration > current.durationMs) {
+      interactionGroups.set(key, {
+        durationMs: duration,
+        name: str(record.name),
+        view: str(record.view),
+      });
+    }
+  }
+  const perInteraction = [...interactionGroups.values()].sort(
+    (a, b) => b.durationMs - a.durationMs,
+  );
+  const p98Index = Math.max(0, Math.ceil(perInteraction.length * 0.02) - 1);
+  const inp =
+    perInteraction.length > 0
+      ? {
+          valueMs: perInteraction[p98Index].durationMs,
+          interactions: perInteraction.length,
+          top: perInteraction.slice(0, 5),
+        }
+      : null;
+
+  const loafDurations = records
+    .filter((record) => record.kind === "loaf")
+    .map((record) => num(record.durationMs))
+    .sort((a, b) => a - b);
+  /** @param {number} fraction @returns {number} */
+  const pick = (fraction) => {
+    if (loafDurations.length === 0) {
+      return 0;
+    }
+    const value =
+      loafDurations[
+        Math.min(loafDurations.length - 1, Math.floor(loafDurations.length * fraction))
+      ];
+    return value ?? 0;
+  };
+  const loafPercentiles = loafDurations.length > 0 ? { p50: pick(0.5), p95: pick(0.95) } : null;
+
   const heaps = records.filter((record) => record.kind === "heap");
   const firstHeap = heaps.at(0);
   const lastHeap = heaps.at(-1);
@@ -145,7 +200,16 @@ export function summarizeRecords(records) {
         }
       : null;
 
-  return { total: records.length, loafTop, slowEvents, slowResources, longtasksByView, heap };
+  return {
+    total: records.length,
+    loafTop,
+    loafPercentiles,
+    slowEvents,
+    slowResources,
+    longtasksByView,
+    inp,
+    heap,
+  };
 }
 
 /** @param {ReturnType<typeof summarizeRecords>} summary */
@@ -159,12 +223,25 @@ function printHuman(summary) {
     line("（采集器没有产出记录：应用没在采集开启的状态下用过）");
     return;
   }
+  if (summary.loafPercentiles !== null) {
+    line(
+      `\n── LoAF 分位：p50 ${summary.loafPercentiles.p50}ms · p95 ${summary.loafPercentiles.p95}ms ──`,
+    );
+  }
   if (summary.loafTop.length > 0) {
     line("\n── 长动画帧 Top（LoAF：duration = script + style/layout + 渲染）──");
     for (const item of summary.loafTop) {
       line(
         `  ${String(item.durationMs).padStart(5)}ms（blocking ${item.blockingMs}ms · script ${item.scriptMs}ms · style+layout ${item.styleLayoutMs}ms）· ${item.view} · ${item.sourceUrls[0] ?? "(无脚本归因)"}`,
       );
+    }
+  }
+  if (summary.inp !== null) {
+    line(
+      `\n── INP（每交互取最大事件时长 → P98）：${summary.inp.valueMs}ms（${summary.inp.interactions} 次交互）──`,
+    );
+    for (const item of summary.inp.top) {
+      line(`  ${String(item.durationMs).padStart(5)}ms · ${item.name} · ${item.view}`);
     }
   }
   if (summary.slowEvents.length > 0) {
