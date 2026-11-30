@@ -961,6 +961,12 @@ describe("新鲜度账：平台侧的第二个执行者（ISSUE #1979）", () =>
 const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["CHANGELOG 碎片", "node scripts/gates/check-changelog-fragments.cjs"],
   ["待发段落的来源锚 ⇄ 条目归属", "node scripts/gates/check-changelog-versions.cjs"],
+  /* 环境变量三面一致（ISSUE #5424）：`NEXT_PUBLIC_*` 是构建期内联，拼错不会报错、
+   * 只会恒 undefined；而 schema / 示例 / 读取点三面此前没有任何判据核对。纯读文件、零网络。 */
+  [
+    "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
+    "node scripts/gates/check-env-contract.cjs",
+  ],
   /* 「改了文档源就得同批带上镜像」这条已随 #3586 从 D0 摘除：镜像退出入库产物，
    * 既没有可配对的产物、也没有「同批带上」这个动作。摘除时同步改这里，是因为
    * 名单与钩子步骤逐字对账 —— 留一行等于给一个已不存在的判据挂空账。 */

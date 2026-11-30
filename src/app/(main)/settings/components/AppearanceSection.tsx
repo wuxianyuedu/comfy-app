@@ -519,7 +519,7 @@ function FontFileLoader({
       <div
         className={
           dragOver
-            ? "border-primary bg-primary-soft/40 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
+            ? "border-primary bg-primary/10 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
             : "border-border flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
         }
         onDragLeave={() => {

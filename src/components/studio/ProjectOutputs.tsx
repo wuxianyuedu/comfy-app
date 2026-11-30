@@ -5,6 +5,7 @@ import { taskStatusLabel } from "~/lib/task-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useElementBox } from "~/components/ui/use-element-box";
+import { virtualRowOffset } from "~/components/ui/virtual-row-offset";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Badge } from "~/components/ui/badge";
 import { PageHeader } from "~/components/ui/page-header";
@@ -221,7 +222,7 @@ function VirtualizedOutputGrid({
               display: "grid",
               gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
               gap: GAP,
-              transform: `translateY(${vi.start}px)`,
+              transform: `translateY(${virtualRowOffset(vi.start, scrollMargin)}px)`,
             }}
           >
             {row.items.map((output) => (

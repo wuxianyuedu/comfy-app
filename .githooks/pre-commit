@@ -224,6 +224,11 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 那才是这条账最贵的失效形态:归属被切成两半而两端都没写错)。
   # 成本实测:纯文本 + 只读 git,零网络,< 0.3s。
   run "待发段落的来源锚 ⇄ 条目归属" node scripts/gates/check-changelog-versions.cjs
+  # 环境变量的三面一致（ISSUE #5424）：`src/env.js` 的 server/client 键 ⇄ runtimeEnv
+  # 必须成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点必须
+  # 在 client schema 里。`NEXT_PUBLIC_*` 是构建期内联，拼错不会报错、只会恒 undefined。
+  # 为什么在 D0：纯读文件 + 正则，零网络、零子进程；而漂移必须在**引入它的那一笔**上拦。
+  run "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）" node scripts/gates/check-env-contract.cjs
   # 「改了 `SCOPED_DOCS` 的文档源，就必须同批带上 `docs/generated/**` 的镜像」
   # （check-doc-mirror-pairing.cjs）已于 #3586 退役：镜像产物退出入库产物（见
   # `docs/README.md` 的「生成文档」行），没东西可配对了。
@@ -476,7 +481,7 @@ run_group B "oxlint（零警告，范围见 package.json lint）" sh -c 'pnpm ru
 # 用例名 —— 那是「判据在场、跑的是 0 个用例」的门禁静默失效。启动器直接用 node
 # spawn vitest 的 ESM 入口（不经 cmd 层，上限回到 32767），并按预算分块，
 # **宁可多起一次也不丢用例**。`--maxWorkers=4`（只对**钩子里**成立：A(tsc)、B(oxlint)、
-# D(63 个判据脚本) 与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
+# D(64 个判据脚本) 与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
 # 现场不是用例红而是 `Failed to start forks worker / Timeout waiting for worker to
 # respond`；全量 `pnpm test` 仍是配置里的 8）随启动器一起搬过去了，口径见该脚本文件头。
 # ⚠️ 上面那句「D(N 个判据脚本)」的 N 由 `tests/doc-check-hook-wiring.test.ts` 核与钩子里
@@ -558,6 +563,10 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 主题色扫描（规范 03 §3.6.1）：「类型色例外」的豁免清单显式化；豁免后仍有
   # 未 token 化的写死色值即阻断（**硬闸**：存量已清零，无基线、无 --update）。
   run "主题色扫描" node scripts/gates/check-theme-colors.cjs
+  # 品牌浅底用法（规范 03 §3.6.5 / ISSUE #5433）：`check-theme-colors` 判「有没有写死色值」，
+  # 这条判「**用法**」—— `bg-primary-soft/30` 这种调淡的品牌浅底等于把品牌色当面用
+  # （#5405 的漏网形态：卡片整片紫、token 值判据却全绿）。硬闸，带 --staged。
+  run "品牌浅底用法(结构性表面不得用品牌色当面)" node scripts/gates/brand-soft-surface-uses.cjs --staged
   # ComfyUI 端口口径一致性（规范 §5）：分叉的表现不是「连不上」，而是静默连到另一个
   # 实例（现象是上传失败/端口漂移）。
   run "ComfyUI 端口口径一致性" node scripts/gates/check-comfyui-port-contract.cjs

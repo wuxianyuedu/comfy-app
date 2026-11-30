@@ -65,6 +65,9 @@ export const env = createEnv({
     /* 协作活动流的来源标签（ISSUE #5251）：由启动器从既有 handle 取值链算出后注入，
      * `COMFYAPP_DEV_HANDLE` 本身仍不进本文件、运行期不读。 */
     COMFYAPP_ACTIVITY_SOURCE: z.string().optional(),
+    /* 运行时性能采集的服务端接收开关（ISSUE #5195）：默认关，生产置 "1" 才接收
+     * 客户端批次；与客户端那枚 `NEXT_PUBLIC_PERF_COLLECT` 必须成对打开。 */
+    COMFYAPP_PERF_COLLECT: z.enum(["0", "1"]).optional(),
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     // 可观测性：日志级别（pino）；SENTRY_DSN 仅生产接入错误追踪时配置
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -78,6 +81,10 @@ export const env = createEnv({
    */
   client: {
     // 客户端变量这样声明：NEXT_PUBLIC_CLIENTVAR: z.string(),
+    /* 运行时性能采集的客户端开关（ISSUE #5195）：dev 默认开、生产默认关。
+     * `NEXT_PUBLIC_*` 由 Next 在构建期内联，拼错只会恒 undefined —— 所以它必须
+     * 在这里声明（`check-env-contract.cjs` 判读取点 ⇄ schema 成对）。 */
+    NEXT_PUBLIC_PERF_COLLECT: z.enum(["0", "1"]).optional(),
   },
 
   /**
@@ -91,6 +98,8 @@ export const env = createEnv({
     BETTER_AUTH_GITHUB_CLIENT_SECRET: process.env.BETTER_AUTH_GITHUB_CLIENT_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     COMFYAPP_ACTIVITY_SOURCE: process.env.COMFYAPP_ACTIVITY_SOURCE,
+    COMFYAPP_PERF_COLLECT: process.env.COMFYAPP_PERF_COLLECT,
+    NEXT_PUBLIC_PERF_COLLECT: process.env.NEXT_PUBLIC_PERF_COLLECT,
     NODE_ENV: process.env.NODE_ENV,
     LOG_LEVEL: process.env.LOG_LEVEL,
     SENTRY_DSN: process.env.SENTRY_DSN,

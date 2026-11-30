@@ -38,6 +38,26 @@ export const HISTORY_TASK_STATUSES = "SUCCEEDED,FAILED,CANCELLED";
 
 export type SortKey = "newest" | "oldest";
 
+/**
+ * 历史卡片「每行显示几个任务」的显示偏好。
+ * `auto` 保持按可用宽度的旧口径（宽屏两列 / 窄屏一列）；固定档在窄屏
+ * 由 `resolveHistoryGridColumns` 收敛到放得下的上限，避免挤成不可读。
+ */
+export type HistoryColumnPreference = "auto" | 1 | 2 | 3 | 4;
+
+/** 列数控件的选项与文案（视图与用例同一出处，别在别处再抄一份）。 */
+export const HISTORY_COLUMN_OPTIONS: ReadonlyArray<{
+  label: string;
+  short: string;
+  value: HistoryColumnPreference;
+}> = [
+  { short: "自动", value: "auto", label: "自动（按窗口宽度）" },
+  { short: "1", value: 1, label: "每行 1 个" },
+  { short: "2", value: 2, label: "每行 2 个" },
+  { short: "3", value: 3, label: "每行 3 个" },
+  { short: "4", value: 4, label: "每行 4 个" },
+];
+
 /** 任务详情（来自 tRPC task.detail 的完整输出）。 */
 export type TaskDetail = NonNullable<RouterOutputs["task"]["detail"]>;
 
