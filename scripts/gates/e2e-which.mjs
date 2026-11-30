@@ -36,6 +36,7 @@ export const SPEC_FACES = Object.freeze({
   "e2e/theme-token-consumers.spec.ts": ["主题 token 的消费方"],
   "e2e/appearance-steps.spec.ts": ["外观设置步骤"],
   "e2e/settings-view.spec.ts": ["设置页"],
+  "e2e/a11y-pages.spec.ts": ["关键页面 + 弹窗打开态的页面级 a11y（axe-core/playwright）"],
 });
 
 /** 改了这些公共地基，任何 spec 都可能受影响 —— 提示跑 @critical 而不是猜某一条。 */
