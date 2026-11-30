@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Bug, ChevronDown, Moon, Search, Settings, Sun, Timer } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -20,6 +19,8 @@ import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 
+import { useLaunchTimingsEntryHydrate } from "./logs/use-launch-timings-entry";
+import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
 import { LaunchTimingsPanel } from "./logs/LaunchTimingsPanel";
 import { NAV_ITEMS, type WorkspaceView } from "./NavItems";
 import { useDevtoolsLauncher } from "./use-devtools-launcher";
@@ -49,8 +50,12 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
      快捷键（⌘/Ctrl+Shift+I 与 F12）由 useDevtoolsLauncher 一并注册，
      判据与按钮同源，详见该文件。 */
   const devtools = useDevtoolsLauncher();
-  /* 启动耗时时间线面板（#4522）：独立于日志面板的查看入口，从应用菜单打开。 */
-  const [timingsOpen, setTimingsOpen] = useState(false);
+  /* 启动耗时时间线面板（#4522 / ISSUE #5422）：面板开关与入口落点都收在共享 store，
+     菜单项与侧栏项点开同一份面板。菜单项只在落点为 menu 时渲染。 */
+  useLaunchTimingsEntryHydrate();
+  const timingsOpen = useLaunchTimingsEntryStore((s) => s.panelOpen);
+  const setTimingsOpen = useLaunchTimingsEntryStore((s) => s.setPanelOpen);
+  const timingsPlacement = useLaunchTimingsEntryStore((s) => s.placement);
 
   /**
    * 一键翻深浅色。读 `resolvedTheme` 而非 `theme`：后者可能是 `"system"`，那样点一下会写成 system 而画面没变
@@ -142,16 +147,19 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
                   <Settings strokeWidth={1.8} />
                   设置
                 </DropdownMenuItem>
-                {/* 启动耗时时间线（#4522）：启动耗时的独立查看入口，不再挤在
-                  日志面板里影响看日志。 */}
-                <DropdownMenuItem
-                  onClick={() => {
-                    setTimingsOpen(true);
-                  }}
-                >
-                  <Timer strokeWidth={1.8} />
-                  启动耗时
-                </DropdownMenuItem>
+                {/* 启动耗时时间线（#4522 / #5420）：入口落点可配。收进右上角菜单时
+                  在这里渲染；选了「侧边栏常驻」后这一项撤掉、改由侧栏那颗按钮点开
+                  同一份面板（两侧共用 store 的 panelOpen，不会出现两个互不相干的开关）。 */}
+                {timingsPlacement === "menu" ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setTimingsOpen(true);
+                    }}
+                  >
+                    <Timer strokeWidth={1.8} />
+                    启动耗时
+                  </DropdownMenuItem>
+                ) : null}
                 {/* 开发者工具：排查渲染 / 脚本性能用。判据是**编译期**有没有
                   devtools feature，所以发布壳里这一项整个不渲染，而不是渲染出来
                   点一下报「未启用」。快捷键 ⌘/Ctrl+Shift+I 与 F12 同判据。 */}

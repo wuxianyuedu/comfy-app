@@ -17,6 +17,12 @@ import { gateProxyWithPragmas } from "~/lib/sqlite-pragmas";
 import { withSqliteTxGuard } from "~/lib/sqlite-tx-guard";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { sql } from "drizzle-orm";
+import { createDbSlowQueryLogger } from "~/lib/perf/db-slow-logger.server";
+import {
+  resolveDbSlowQueryEnabled,
+  resolveSlowQueryThreshold,
+  wrapProxyWithSlowQueryLogging,
+} from "~/lib/perf/slow-query";
 import * as schema from "./db/schema";
 
 /** Fallback DB file when `DATABASE_URL` carries no path (relative to CWD).
@@ -53,7 +59,25 @@ const nodeSqlite = (globalThis.__comfyNodeSqlite ??= openNodeSqlite(
 // instrumentation hook loads the film/repository graph. Gate the drizzle proxy
 // on the init promise instead: the module stays synchronous, while every query
 // still waits for WAL/foreign_keys (with the #1282 busy retry) before it runs.
-const gatedProxy = gateProxyWithPragmas(nodeSqlite);
+/* Slow-query observation (ISSUE #5389): wrap the raw callback BEFORE the
+ * PRAGMA gate so every query is timed. The logger is best-effort (dev on by
+ * default, production off unless COMFYAPP_DB_SLOW_QUERY=1) and never throws. */
+const slowQueryEnabled = resolveDbSlowQueryEnabled({
+  collectFlag: process.env.COMFYAPP_DB_SLOW_QUERY,
+  nodeEnv: env.NODE_ENV,
+});
+const slowQueryThresholdMs = resolveSlowQueryThreshold({
+  slowQueryMs: process.env.COMFYAPP_DB_SLOW_QUERY_MS,
+});
+const emitSlowQuery = createDbSlowQueryLogger({
+  thresholdMs: slowQueryThresholdMs,
+  isEnabled: slowQueryEnabled,
+});
+const timedProxy = wrapProxyWithSlowQueryLogging(nodeSqlite.proxy, emitSlowQuery, {
+  thresholdMs: slowQueryThresholdMs,
+  isEnabled: slowQueryEnabled,
+});
+const gatedProxy = gateProxyWithPragmas({ ...nodeSqlite, proxy: timedProxy });
 
 declare global {
   /* Dev-reload singleton keeps the existing global key `db` (renaming it would

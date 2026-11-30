@@ -170,7 +170,7 @@ export const workflowMutationProcedures = {
               paramMap: existing.paramMap,
               format: imported.format,
               sourcePath: imported.sourcePath,
-              source: imported.sourcePath ? "local" : "online",
+              source: imported.sourcePath ? "disk" : "cloud",
               warnings: undefined,
               hasPositions: !!existing.positions,
             };
@@ -198,7 +198,7 @@ export const workflowMutationProcedures = {
           paramMap: tpl.paramMap,
           format: imported.format,
           sourcePath: imported.sourcePath,
-          source: imported.sourcePath ? "local" : "online",
+          source: imported.sourcePath ? "disk" : "cloud",
           warnings: imported.warnings.length ? imported.warnings : undefined,
           hasPositions: !!imported.positions,
         };
@@ -671,8 +671,9 @@ export const workflowMutationProcedures = {
       });
     }),
 
-  /* POST /api/workflows/[id]/convert-to-online —— 本地工作流一键转在线（ISSUE #4372）。
-   * 只做「解除磁盘跟踪」这一件事：sourcePath / sourceMtime / sourceChecksum 置空。
+  /* POST /api/workflows/[id]/convert-to-online —— 磁盘工作流一键转云端（ISSUE #4372 / #5394）。
+   * 只做「解除磁盘跟踪」这一件事：sourcePath / sourceMtime / sourceChecksum 置空，
+   * origin 落 cloud（用户库在线行）。
    * list 出口按 `sourcePath === null` 判在线，该行随即归为在线；磁盘文件不再被
    * 任何行引用，自动落入 localPending（未载入池），再次载入即可找回。
    * 内容以库中当前版本为准，**不重读磁盘**：rawJson 里含用户在编辑器追加的
@@ -698,8 +699,35 @@ export const workflowMutationProcedures = {
           sourcePath: null,
           sourceMtime: null,
           sourceChecksum: null,
+          origin: "cloud",
         });
         /* 详情缓存 TTL 30s：不清的话转换后进详情仍会吃到按「本地」算的旧缓存。 */
+        invalidateWorkflowDetailCache(ctx.user.id, existing.id);
+        return { ok: true, converted: true };
+      });
+    }),
+
+  /* POST /api/workflows/[id]/convert-to-official —— 磁盘工作流一键转官方（#5394）。
+   * 与转云端同为「解除磁盘跟踪」，区别只在 origin=official：归到随仓库固件那类
+   * 在线工作流，与用户库自建的 cloud 行在树 / 徽标 / 筛选上分开。内容以库中当前
+   * 版本为准，不重读磁盘（同 convertToOnline 的理由）。 */
+  convertToOfficial: authedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      return workflowUpdateMutex.run(input.id, async () => {
+        const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+        if (!existing) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+        }
+        if (existing.sourcePath === null) {
+          return { ok: true, converted: false };
+        }
+        await workflowTemplateRepository.update(existing.id, {
+          sourcePath: null,
+          sourceMtime: null,
+          sourceChecksum: null,
+          origin: "official",
+        });
         invalidateWorkflowDetailCache(ctx.user.id, existing.id);
         return { ok: true, converted: true };
       });

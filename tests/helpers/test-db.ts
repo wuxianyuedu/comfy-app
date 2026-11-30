@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS taskLog (
 );
 CREATE TABLE IF NOT EXISTS workflowTemplate (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, taskType TEXT NOT NULL DEFAULT 'TXT2IMG',
-  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, paramMap TEXT, workflowIO TEXT,
+  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, origin TEXT NOT NULL DEFAULT 'cloud', paramMap TEXT, workflowIO TEXT,
   rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag (
@@ -616,6 +616,7 @@ export type SeedWorkflowTemplateInput = {
   modelTags?: Array<{ id: string; name: string; userId: string }>;
   modes?: string | null;
   name?: string;
+  origin?: "official" | "cloud";
   paramMap?: unknown;
   positions?: unknown;
   rawJson?: unknown;
@@ -646,6 +647,7 @@ export function seedWorkflowTemplate(_tdb: TestDb, input: SeedWorkflowTemplateIn
     workflowIO: input.workflowIO ?? null,
     modes: input.modes ?? "[]",
     defaultMode: input.defaultMode ?? null,
+    origin: input.origin ?? "cloud",
     sourcePath: input.sourcePath ?? null,
     sourceChecksum: input.sourceChecksum ?? null,
     sourceMtime: input.sourceMtime ?? null,

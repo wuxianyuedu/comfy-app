@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 工作区界面的页签行为分区（ISSUE #3623 / #3798）：每个界面点开后是**独立标签页**
- * （常驻，切走不关）还是**共享标签页**（切走即关），按项配置、落在 JSON 里。
+ * 工作区界面的页签行为分区（ISSUE #3623 / #3798）：每个界面点开后是**切走保留**
+ * （常驻，切走仍留着）还是**切走即关**（切走就关、不留页签），按项配置、落在 JSON 里。
  *
  * 清单取 `configurableTabViews()`（首页与未上线的占位项除外的**全局视图**），不只侧栏那几项：
  * 设置与 UI 控件总览虽然入口在顶栏菜单 / 命令面板，切走关不关同样是用户该能配的
@@ -20,6 +20,11 @@ import { Button } from "~/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import { configurableTabViews } from "~/components/studio/NavItems";
+import { useLaunchTimingsEntryHydrate } from "~/components/studio/logs/use-launch-timings-entry";
+import {
+  LAUNCH_TIMINGS_ENTRY_LABEL,
+  useLaunchTimingsEntryStore,
+} from "~/components/studio/logs/launch-timings-entry-store";
 import {
   SIDEBAR_TAB_MODE_LABEL,
   sidebarTabModeOf,
@@ -40,15 +45,20 @@ const FALLBACK_MODE: SidebarTabMode = "independent";
 export function SidebarTabSection() {
   const c = useSidebarTabSection();
   const items = configurableTabViews();
+  /* 启动耗时入口落点（ISSUE #5420）：本机偏好，与页签行为同住这一节。
+     挂载后从 localStorage 恢复（水合安全，见 use-launch-timings-entry）。 */
+  useLaunchTimingsEntryHydrate();
+  const timingsPlacement = useLaunchTimingsEntryStore((s) => s.placement);
+  const setTimingsPlacement = useLaunchTimingsEntryStore((s) => s.setPlacement);
 
   return (
     <SettingsCard>
       <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
         每个界面点开后是
-        <strong className="text-ink/80">独立标签页</strong>
-        （切走仍留着）还是
-        <strong className="text-ink/80">共享标签页</strong>
-        （切走即关，不在页签条上留位置），按项配置 —— 侧栏里的各项，以及从顶栏菜单、
+        <strong className="text-ink/80">切走保留</strong>
+        （切走后仍占一个页签）还是
+        <strong className="text-ink/80">切走即关</strong>
+        （切走就关、不在页签条上留位置），按项配置 —— 侧栏里的各项，以及从顶栏菜单、
         命令面板打开的「设置」「UI 控件总览」都在这份清单里。改动即时生效 —— 已经在开的
         页签按新规则在下次切换时生效。
       </p>
@@ -80,6 +90,25 @@ export function SidebarTabSection() {
         })}
       </ul>
 
+      {/* 启动耗时入口落点（ISSUE #5420）：收在右上角菜单（默认）或侧边栏常驻。
+          它是本机偏好、改一格即存，与上面逐项配置的保存通道不同（走 localStorage
+          而非 data/），故单独一行、不进「还原默认」（那枚只还原页签行为）。 */}
+      <div className={`${SETTINGS_ROW_CLASS} mt-3 flex items-start justify-between gap-4`}>
+        <div className="min-w-0">
+          <div className="text-ink/90 text-sm font-medium">启动耗时入口</div>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+            时间线面板的入口放哪：收进右上角应用菜单，或在侧边栏常驻一项。
+          </p>
+        </div>
+        <Choice
+          ariaLabel="启动耗时入口落点"
+          labels={LAUNCH_TIMINGS_ENTRY_LABEL}
+          onChange={setTimingsPlacement}
+          value={timingsPlacement}
+          values={["menu", "sidebar"]}
+        />
+      </div>
+
       {c.status && (
         <p className="bg-success/10 text-success-strong mt-3 rounded-lg px-3 py-2 text-xs">
           {c.status}
@@ -105,32 +134,39 @@ export function SidebarTabSection() {
   );
 }
 
-/** 两档行为的单选（药丸形态：方向键契约由 `RadioGroup` 基元下发）。 */
-function ModeChoice({
-  label,
-  value,
+/* 两档药丸单选（方向键契约由 `RadioGroup` 基元下发）。页签行为与「启动耗时入口」
+ * 两处共用这一份：显式传 `values` / `labels`，不靠默认值与类型断言（§05 禁断言）。
+ * `ariaLabel` 由调用方给 —— 两档所在行的语义不同，不能都叫「的页签行为」。 */
+function Choice<T extends string>({
+  ariaLabel,
+  labels,
   onChange,
+  values,
+  value,
 }: {
-  label: string;
-  onChange: (mode: SidebarTabMode) => void;
-  value: SidebarTabMode;
+  ariaLabel: string;
+  labels: Record<T, string>;
+  onChange: (mode: T) => void;
+  value: T;
+  values: readonly T[];
 }) {
   return (
     <RadioGroup
-      aria-label={`${label}的页签行为`}
+      aria-label={ariaLabel}
       /* `w-auto` 是必须的：基元自带 `w-full`，而这一行左边是文字、右边是两颗药丸 ——
          不把它收成内容宽，整行会被药丸占满、左侧文字被压成一字宽的竖列（实测截图）。 */
       className="flex w-auto shrink-0 gap-1"
       onValueChange={(raw) => {
-        /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按字面量收窄。 */
+        /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按传入值域收窄。 */
         const v: unknown = raw;
-        if (v === "independent" || v === "shared") {
-          onChange(v);
+        const hit = values.find((candidate) => candidate === v);
+        if (hit !== undefined) {
+          onChange(hit);
         }
       }}
       value={value}
     >
-      {(["independent", "shared"] as const).map((mode) => (
+      {values.map((mode) => (
         <RadioGroupItem
           key={mode}
           nativeButton
@@ -143,9 +179,30 @@ function ModeChoice({
           }
           value={mode}
         >
-          {SIDEBAR_TAB_MODE_LABEL[mode]}
+          {labels[mode]}
         </RadioGroupItem>
       ))}
     </RadioGroup>
+  );
+}
+
+/** 页签行为的两档单选（值域固定为 `SidebarTabMode`）。 */
+function ModeChoice({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  onChange: (mode: SidebarTabMode) => void;
+  value: SidebarTabMode;
+}) {
+  return (
+    <Choice
+      ariaLabel={`${label}的页签行为`}
+      labels={SIDEBAR_TAB_MODE_LABEL}
+      onChange={onChange}
+      value={value}
+      values={["independent", "shared"]}
+    />
   );
 }

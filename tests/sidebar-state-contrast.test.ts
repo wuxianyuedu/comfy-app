@@ -1,6 +1,6 @@
 /**
  * 侧栏导航项三态的可分辨性（ISSUE #1291）：`--sidebar-accent` 转发到 `--color-subtle`，浅色档搬到深色侧栏
- * （`--color-panel-deep` `#0f0f16`）时取 `#141419`，与底只差 **1.04:1**，且悬停与选中共用同一档底色 ⇒ 深色无反馈。
+ * （`--color-panel-deep` `#0f0f11`）时取 `#141419`，与底只差 **1.04:1**，且悬停与选中共用同一档底色 ⇒ 深色无反馈。
  * tsc/eslint/色值扫描都看不见（错的是两颗 token 的相对亮度），故必须真量对比度、量在编译产物上（Tailwind 会 tree-shake 未引用变量）。
  * 取值复用 `tests/helpers/theme-tokens.ts`；**别改回 `getComputedStyle`**：jsdom 不解析 `var()`，别名返回字面量。 */
 import { beforeAll, describe, expect, it } from "vitest";

@@ -157,7 +157,7 @@ export function ExtractToolbar({
   );
 
   return (
-    <div className="border-primary-soft bg-primary-soft/30 rounded-xl border p-3">
+    <div className="border-border bg-surface rounded-xl border p-3">
       <div className="mb-2 flex items-center gap-2">
         <span className="text-primary flex items-center text-xs font-medium">{title}</span>
       </div>

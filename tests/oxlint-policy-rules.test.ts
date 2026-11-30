@@ -5,7 +5,7 @@
  * #3157 起 eslint 已退役，这三条规则只住在判决配置里；router 面排除 `*.test.ts`、drizzle 面只覆盖 components/features。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -128,6 +128,7 @@ export default {
   },
 };
 `;
+  mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(probePath, body, "utf8");
 }
 

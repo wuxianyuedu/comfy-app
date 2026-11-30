@@ -38,6 +38,9 @@ vi.mock("~/trpc/react", () => ({
       workshopAdaptersSave: {
         mutationOptions: () => ({ mutationKey: ["llm", "workshopAdaptersSave"] }),
       },
+      workshopAdaptersSaveOfficial: {
+        mutationOptions: () => ({ mutationKey: ["llm", "workshopAdaptersSaveOfficial"] }),
+      },
       workshopAdaptersSummary: {
         queryOptions: () => ({ queryKey: ["llm", "workshopAdaptersSummary"] }),
         queryKey: () => ["llm", "workshopAdaptersSummary"],
@@ -70,7 +73,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
         return { data: adaptersByName[name], isLoading: false };
       }
       if (ns === "llm" && ep === "workshopAdaptersSummary") {
-        return { data: { models: [] }, isLoading: false };
+        return { data: { models: [], officialEditable: true }, isLoading: false };
       }
       return { data: undefined, isLoading: false };
     },
@@ -187,5 +190,56 @@ describe("useModelAdapters：保存后的缓存失效（#3622 评论 1）", () =
     });
     await expect.poll(() => result.current.selectedModel).toBe("sora-video");
     expect(result.current.draft).toEqual([]);
+  });
+});
+
+describe("useModelAdapters：保存为官方预制（#5401）", () => {
+  it("写官方基线后失效存档与概览查询，消息提示随代码提交", async () => {
+    adaptersByName["agnes-image"] = { endpointPath: "", adapters: [] };
+    const { result, invalidateSpy } = renderAdapters();
+    await expect.poll(() => result.current.candidates).toHaveLength(2);
+
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    await expect.poll(() => result.current.selectedModel).toBe("agnes-image");
+    act(() => {
+      result.current.addMode("T2I");
+    });
+
+    mutateAsync.mockResolvedValue({
+      doc: {
+        endpointPath: "",
+        adapters: [
+          { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+        ],
+      },
+      file: "/abs/src/lib/workshop/model-adapter-defaults.json",
+      relPath: "src/lib/workshop/model-adapter-defaults.json",
+    });
+    await act(async () => {
+      await result.current.saveOfficial();
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["llm", "workshopAdaptersGet", "agnes-image"],
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["llm", "workshopAdaptersSummary"],
+    });
+    expect(result.current.message?.kind).toBe("ok");
+    expect(result.current.message?.text).toContain("随代码提交");
+    /* 入参不带端点路径（与 DB 保存同口径）。 */
+    const call: unknown = mutateAsync.mock.calls[0]?.[0];
+    expect(call).toMatchObject({ name: "agnes-image" });
+    const hasEndpointKey = (value: unknown): boolean =>
+      value !== null && typeof value === "object" && "endpointPath" in value;
+    expect(hasEndpointKey(call)).toBe(false);
+  });
+
+  it("开发检出可读出 officialEditable（正式包藏按钮的判据来自服务端）", async () => {
+    const { result } = renderAdapters();
+    await expect.poll(() => result.current.candidates).toHaveLength(2);
+    expect(result.current.officialEditable).toBe(true);
   });
 });

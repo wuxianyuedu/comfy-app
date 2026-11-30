@@ -22,6 +22,7 @@ import {
   deriveFormatFlags,
   deriveSyncFlags,
   isTechnicalName,
+  sourceOf,
   type WorkflowRow,
 } from "../workflow-library-config";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
@@ -30,7 +31,10 @@ import type { WorkflowImageInputPort } from "~/lib/comfyui/workflow-detail-raw";
 import { isPlainRecord } from "~/lib/is-record";
 
 export type WorkflowLibraryDetailActions = {
+  /** 磁盘转云端（原「转为在线」，#5394）。 */
   convert: () => void;
+  /** 磁盘转官方（#5394）。 */
+  convertOfficial: () => void;
   download: () => void;
   edit: () => void;
   exportLocal: () => void;
@@ -69,14 +73,16 @@ export type WorkflowLibraryDetailController = {
    *  换工作流时重置回该工作流的默认模式。 */
   activeMode: string | null;
   activeTab: DetailTab;
-  /** 「转为在线」进行中（按当前选中行判）。 */
-  busyConvert: boolean;
+  busyConvertCloud: boolean;
+  /** 「转为官方 / 转为云端」进行中（按当前选中行判，两者共用执行器）。 */
+  busyConvertOfficial: boolean;
   busyDownload: boolean;
   busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
-  /** 仅本地工作流可转在线（在线 / 未载入占位行不可）。 */
-  canConvert: boolean;
+  canConvertCloud: boolean;
+  /** 仅磁盘工作流可转官方 / 云端（在线 / 未载入占位行不可）。 */
+  canConvertOfficial: boolean;
   canExportLocal: boolean;
   canPublish: boolean;
   canResync: boolean;
@@ -192,6 +198,7 @@ export function useWorkflowLibraryDetail(
     onDownload,
     onResync,
     onConvertToOnline,
+    onConvertToOfficial,
     onPublishToOnline,
     onExportForLocalEdit,
   } = props;
@@ -373,6 +380,11 @@ export function useWorkflowLibraryDetail(
           onResync(workflow.id, workflow.name);
         }
       },
+      convertOfficial: () => {
+        if (workflow) {
+          onConvertToOfficial(workflow.id, workflow.name);
+        }
+      },
       convert: () => {
         if (workflow) {
           onConvertToOnline(workflow.id, workflow.name);
@@ -397,6 +409,7 @@ export function useWorkflowLibraryDetail(
       onDownload,
       onResync,
       onConvertToOnline,
+      onConvertToOfficial,
       onPublishToOnline,
       onExportForLocalEdit,
     ],
@@ -498,18 +511,21 @@ export function useWorkflowLibraryDetail(
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
-    canConvert: workflow?.source === "local",
-    /* 推送到在线（#5338）：与「转为在线」同域（仅本地行），但语义是复制而非移动。 */
-    canPublish: workflow?.source === "local",
+    canConvertOfficial: workflow !== null && sourceOf(workflow) === "disk",
+    canConvertCloud: workflow !== null && sourceOf(workflow) === "disk",
+    /* 推送到在线（#5338）：与「转为云端」同域（仅磁盘行），但语义是复制而非移动。 */
+    canPublish: workflow !== null && sourceOf(workflow) === "disk",
     /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
-    canExportLocal: workflow?.source === "online",
+    canExportLocal:
+      workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official"),
     missing: syncFlags.missing,
     isTechnical: !!workflow && isTechnicalName(workflow.name),
     /* 真实声明的模式，不做兜底 —— 消费方与口径见 controller 类型上的说明。 */
     workflowModes: workflow?.modes ?? [],
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
-    busyConvert: !!workflow && isConvertBusy(workflow.id),
+    busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
+    busyConvertCloud: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
     busyExport: !!workflow && isExportBusy(workflow.id),
     actions,

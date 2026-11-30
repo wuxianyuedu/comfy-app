@@ -53,7 +53,8 @@ export function WorkflowDiffTab({
         </Button>
         {target !== null && target !== undefined && (
           <span className="text-ink-faint text-xs">
-            对比：{target.name}（{target.source === "online" ? "在线" : "本地"}）
+            对比：{target.name}（
+            {target.source === "official" ? "官方" : target.source === "cloud" ? "云端" : "磁盘"}）
           </span>
         )}
       </div>

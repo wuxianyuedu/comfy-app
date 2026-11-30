@@ -25,19 +25,31 @@ type WorkflowLibraryFiltersProps = {
   onModelFilterChange: (v: string) => void;
   onSourceFilterChange: (v: SourceFilter) => void;
   onTypeFilterChange: (v: TypeFilter) => void;
-  sourceCounts: { all: number; local: number; online: number };
+  sourceCounts: { all: number; cloud: number; disk: number; official: number };
   sourceFilter: SourceFilter;
   typeCounts: { all: number; audio: number; image: number; video: number };
   typeFilter: TypeFilter;
 };
 
 /* SAFETY: 类型断言已复核 */
-const SOURCE_OPTIONS = ["all", "local", "online"] as const;
+const SOURCE_OPTIONS = ["all", "disk", "official", "cloud"] as const;
 const SOURCE_LABELS: Record<SourceFilter, string> = {
   all: "全部来源",
-  local: "本地工作流",
-  online: "在线工作流",
+  disk: "磁盘工作流",
+  official: "官方工作流",
+  cloud: "云端工作流",
 };
+
+/** 来源页签计数：three-way（#5394），待载入项只算进磁盘。 */
+function sourceCount(
+  counts: WorkflowLibraryFiltersProps["sourceCounts"],
+  key: SourceFilter,
+): number {
+  if (key === "all") {
+    return counts.all;
+  }
+  return counts[key];
+}
 
 /* SAFETY: 类型断言已复核 */
 const TYPE_OPTIONS = ["all", "image", "video", "audio"] as const;
@@ -93,15 +105,7 @@ export function WorkflowLibraryFilters({
             key,
             <span className="flex items-center justify-between gap-2" key={key}>
               <span>{SOURCE_LABELS[key]}</span>
-              <CountBadge
-                count={
-                  key === "all"
-                    ? sourceCounts.all
-                    : key === "local"
-                      ? sourceCounts.local
-                      : sourceCounts.online
-                }
-              />
+              <CountBadge count={sourceCount(sourceCounts, key)} />
             </span>,
           ]),
         )}

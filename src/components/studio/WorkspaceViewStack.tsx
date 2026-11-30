@@ -65,8 +65,6 @@ export type WorkspaceViewStackProps = {
   /** 项目页签无活跃项目时，闸门的两个出口。 */
   onEnterProject: () => void;
   onExitProject: () => void;
-  /** 首页入口卡的跳转 —— 与 `onNavigate` 分开：首页把「再点首页」当空操作。 */
-  onHomeNavigate: (view: WorkspaceView) => void;
   /** 项目视图内部的跳转（项目主页的四张卡）。 */
   onNavigate: (view: WorkspaceView) => void;
   onNewProject: () => void;
@@ -98,7 +96,6 @@ type ViewRenderDeps = Pick<
   | "onDeleteProject"
   | "onEnterProject"
   | "onExitProject"
-  | "onHomeNavigate"
   | "onNavigate"
   | "onNewProject"
   | "onOpenCanvasProject"
@@ -122,7 +119,6 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     onDeleteProject,
     onEnterProject,
     onExitProject,
-    onHomeNavigate,
     onNavigate,
     onNewProject,
     onOpenCanvasProject,
@@ -140,7 +136,6 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
   if (view === "home") {
     return (
       <HomePage
-        onNavigate={onHomeNavigate}
         onNewProject={onNewProject}
         onOpenCanvasProject={onOpenCanvasProject}
         onOpenProject={onOpenProject}
@@ -318,7 +313,6 @@ export function WorkspaceViewStack({
   onOpenProject,
   onOpenCanvasProject,
   onNavigate,
-  onHomeNavigate,
   onShowAllProjects,
   onOpenComfyui,
   onUseWorkflow,
@@ -355,7 +349,6 @@ export function WorkspaceViewStack({
       onDeleteProject,
       onEnterProject,
       onExitProject,
-      onHomeNavigate,
       onNavigate,
       onNewProject,
       onOpenCanvasProject,
@@ -376,7 +369,6 @@ export function WorkspaceViewStack({
       onDeleteProject,
       onEnterProject,
       onExitProject,
-      onHomeNavigate,
       onNavigate,
       onNewProject,
       onOpenCanvasProject,

@@ -211,6 +211,9 @@ export function WorkflowLibrary({
                 isExportBusy={c.isExportBusy}
                 isPublishBusy={c.isPublishBusy}
                 isResyncBusy={c.isResyncBusy}
+                onConvertToOfficial={(id, name) => {
+                  void c.handleConvertToOfficial(id, name);
+                }}
                 onConvertToOnline={(id, name) => {
                   void c.handleConvertToOnline(id, name);
                 }}

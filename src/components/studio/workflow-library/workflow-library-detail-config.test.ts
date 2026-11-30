@@ -35,10 +35,10 @@ describe("详情页签集合（#4963 说明页签）", () => {
 
   it("App Mode 选引脚仅本地工作流可见（#5351）：在线 / 待载入行不出现", () => {
     const entries = [{ id: "prompt" }];
-    expect(visibleDetailTabs(entries, { source: "local" }).map((tab) => tab.key)).toContain(
+    expect(visibleDetailTabs(entries, { source: "disk" }).map((tab) => tab.key)).toContain(
       "appMode",
     );
-    expect(visibleDetailTabs(entries, { source: "online" }).map((tab) => tab.key)).not.toContain(
+    expect(visibleDetailTabs(entries, { source: "cloud" }).map((tab) => tab.key)).not.toContain(
       "appMode",
     );
     expect(

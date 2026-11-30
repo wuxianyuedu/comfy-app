@@ -7,7 +7,7 @@
  * 其余类别全关，避免默认规则制造噪声。跑完即删，不留缓存。
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -61,6 +61,7 @@ export function probeRules(
       jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
       rules,
     };
+    mkdirSync(CACHE_DIR, { recursive: true });
     writeFileSync(probeConfig, `export default ${JSON.stringify(body, null, 2)};\n`, "utf8");
 
     const fixtures: Array<string> = [];

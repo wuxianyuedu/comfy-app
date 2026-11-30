@@ -39,6 +39,7 @@ import {
 import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
+import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarRowClose } from "./SidebarRowClose";
@@ -545,6 +546,10 @@ export function AppShell({
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+
+            {/* 启动耗时侧栏常驻入口（ISSUE #5420）：落点配成「侧边栏常驻」时显示，
+                与顶栏菜单里的那一项共用同一份时间线面板。默认不显示（收在右上角）。 */}
+            <SidebarLaunchTimingsButton />
 
             {/* 「项目」分组（拆成子组件 —— §12.13：右键菜单把本函数顶过 400 行闸；
                 内容与右键菜单的说明见 `SidebarProjectsGroup`）。 */}

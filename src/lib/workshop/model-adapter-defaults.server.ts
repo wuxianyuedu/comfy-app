@@ -10,8 +10,10 @@
 //     DB 非空优先）—— 与模式契约「成品配置 → 本机覆盖逐模式压过」同一取向：
 //     本机改过的模式照常生效，没改过的模式吃到基线。
 //
-// 运行期**只读不写**（ISSUE #5001）：入库的 defaults 文件不是运行期写回目标，
-// 适配器改动落 DB 存档（`workshopAdaptersSave`）。
+// 写入只有一条显式通道（ISSUE #5401）：「保存为官方预制」——开发期把当前适配器
+// 写进入库基线，随后由人随代码提交；它不是用户编辑的自动落点。用户编辑照旧落
+// DB 存档（`workshopAdaptersSave`，云端那一档）；#5001 撤掉的是「编辑即静默写基线」
+// 那条隐式路径，本次补的是**显式、带开发检出闸、提示随代码提交**的预制写入。
 
 import "server-only";
 
@@ -20,6 +22,9 @@ import path from "node:path";
 
 import bundledModelAdapterDefaults from "./model-adapter-defaults.json";
 import { MODEL_ADAPTER_DEFAULTS_REL_PATH } from "./model-adapter-defaults-path";
+import { atomicWriteTextIfChanged } from "./atomic-write.server";
+import { errorText } from "~/lib/error-message";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { isRecord } from "~/lib/is-record";
 import { parseRemoteModelAdaptersDoc, type RemoteModelAdaptersDoc } from "./remote-model-adapter";
 
@@ -98,4 +103,46 @@ export async function effectiveModelAdaptersDoc(
   root: string = process.cwd(),
 ): Promise<RemoteModelAdaptersDoc> {
   return mergeModelAdapterDefaultDocs(name, dbDoc, await readModelAdapterDefaultDocs(root));
+}
+
+/**
+ * 把「当前编辑的适配器」写进入库的**官方预制**（`MODEL_ADAPTER_DEFAULTS_REL_PATH`，
+ * 跟代码走；ISSUE #5401）。与既有条目**按模型合并**（只写这一条，其余模型原样
+ * 保留）；写入前过 `parseRemoteModelAdaptersDoc` 归一化（与 DB 存档同一把尺）。
+ *
+ * 只有开发检出可以调：正式包没有源码可写，这格调用本身就是错用 —— 大声失败，
+ * 而不是静默写进某个不该写的地方。写完之后读取侧现读磁盘 ⇒ 不必重启即生效。
+ *
+ * @returns `doc` = 归一化后真正落盘的那份；`file` = 绝对路径；`relPath` =
+ *   仓库相对路径（界面提示「写进了哪个文件」用，绝对路径不适合直接示人）。
+ */
+export async function saveModelAdaptersAsOfficial(
+  name: string,
+  doc: RemoteModelAdaptersDoc,
+  root: string = process.cwd(),
+): Promise<{ doc: RemoteModelAdaptersDoc; file: string; relPath: string }> {
+  if (!isDevCheckout(root)) {
+    throw new Error(
+      "保存为官方预制只在开发检出可用（这份检出里没有 scripts/dev-launcher.mjs）——" +
+        "正式包里的适配器改动请留在「保存适配器」（只落本机数据库）。",
+    );
+  }
+  const normalized = parseRemoteModelAdaptersDoc(doc);
+  const file = path.join(/*turbopackIgnore: true*/ root, MODEL_ADAPTER_DEFAULTS_REL_PATH);
+  let existing: Record<string, RemoteModelAdaptersDoc> = {};
+  try {
+    existing = parseModelAdapterDefaults(JSON.parse(await fs.readFile(file, "utf8")) as unknown);
+  } catch {
+    // 文件不在 / 坏了都当「空基线」起写（首次保存走这一支）。
+  }
+  existing[name] = normalized;
+  const text = `${JSON.stringify({ version: 1, models: existing }, null, 2)}\n`;
+  try {
+    /* 内容相同就跳过（ISSUE #4253）：这份文件在 src/ 树内，每次写入都会
+     * 触发 Turbopack 增量重编译。 */
+    await atomicWriteTextIfChanged(file, text);
+  } catch (error) {
+    throw new Error(errorText(error, `官方预制写入失败（${file}）`), { cause: error });
+  }
+  return { doc: normalized, file, relPath: MODEL_ADAPTER_DEFAULTS_REL_PATH };
 }

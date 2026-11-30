@@ -146,7 +146,7 @@ describe("workflow.list", () => {
     const mine = withoutBuiltin(res.workflows);
     expect(mine.map((w) => w.id)).toEqual(["wf-empty", "wf-raw"]); // createdAt desc
     const emptyRow = mine[0]!;
-    expect(emptyRow.source).toBe("online");
+    expect(emptyRow.source).toBe("cloud");
     expect(emptyRow.sourceRoot).toBeUndefined();
     /* 没有 RAW 原件 → 不可执行（库里唯一可执行的形态就是 RAW 原件）。 */
     expect(emptyRow.hasRaw).toBe(false);
@@ -287,7 +287,7 @@ describe("workflow.create", () => {
       sourcePath: path.join(WF_ALLOWED_ROOT, "my-flow.json"),
     });
     expect(res.name).toBe("my-flow"); // body.name 缺省 → 文件名
-    expect(res.source).toBe("local");
+    expect(res.source).toBe("disk");
     const row = tdb.$tables.workflowTemplates.find((r) => r.id === res.id);
     expect(row?.sourceChecksum).toBe("abc123");
   });
