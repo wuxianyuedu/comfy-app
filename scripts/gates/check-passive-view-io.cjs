@@ -237,7 +237,9 @@ function scanTree(sf) {
         const callee = node.expression.getText(sf);
         hits.push({ line: at, hit: callee });
       }
-      ts.forEachChild(node, (child) => visit(child, node));
+      ts.forEachChild(node, (child) => {
+        visit(child, node);
+      });
     };
     visit(body.node, undefined);
     for (const h of hits) {
