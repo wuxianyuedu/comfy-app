@@ -27,10 +27,16 @@ export type AdapterCandidate = {
   name: string;
 };
 
-/** 概览条目：哪些模型配了适配器、各配了哪些模式（清单「已配」标记用）。 */
+/** 概览条目：哪些模型配了适配器、各配了哪些模式（清单「已配」标记用）。
+ *  official / cloud 是两种来源（ISSUE #5401，与工作流库「官方 / 云端」同一档）：
+ *  official = 入库基线（跟代码走），cloud = 本机 DB 存档。两者可同时为真。 */
 export type AdapterSummary = {
+  /** 本机 DB 存档里配了（云端用户编辑）。 */
+  cloud: boolean;
   modes: Array<string>;
   name: string;
+  /** 入库官方基线里配了（开发期预制，跟代码走）。 */
+  official: boolean;
 };
 
 export type ModelAdaptersController = {
@@ -44,9 +50,15 @@ export type ModelAdaptersController = {
   message: { kind: "ok" | "err"; text: string } | null;
   /** 模式契约注册表（每种模式的统一输入）。 */
   modeContracts: ReturnType<typeof useModeContracts>;
+  /** 当前检出能否写官方预制（正式包没有源码基线，藏起那颗按钮）。 */
+  officialEditable: boolean;
+  /** 保存为官方预制的忙碌位（与 DB 保存各自独立）。 */
+  officialSaving: boolean;
   /** 还原默认：丢弃本地草稿，回到服务端当前存档（ISSUE #3741）。 */
   reset: () => void;
   save: () => Promise<void>;
+  /** 把当前草稿写进入库官方基线（开发期显式动作，随代码提交才随包分发）。 */
+  saveOfficial: () => Promise<void>;
   saving: boolean;
   selectedModel: string;
   selectModel: (name: string) => void;
@@ -121,6 +133,10 @@ export function useModelAdapters(): ModelAdaptersController {
   }
 
   const saveMutation = useMutation(trpc.llm.workshopAdaptersSave.mutationOptions());
+  /* 保存为官方预制（ISSUE #5401）：写 `model-adapter-defaults.json`。忙碌位与
+   * DB 保存分开 —— 两颗按钮可以分别转圈；判据（isDevCheckout）在服务端。 */
+  const saveOfficialMutation = useMutation(trpc.llm.workshopAdaptersSaveOfficial.mutationOptions());
+  const officialBusy = useBusyAction();
 
   const selectModel = useCallback((name: string) => {
     setSelectedModel(name);
@@ -189,6 +205,41 @@ export function useModelAdapters(): ModelAdaptersController {
     }
   }, [selectedModel, draft, saveMutation, saveBusy, queryClient, trpc]);
 
+  /* 保存为官方预制（ISSUE #5401）：当前草稿写进入库基线，成为应用自带配置。
+   * 与「保存适配器」（落 DB = 云端）刻意分开：这颗按钮只在开发检出出现，
+   * 写完提示「随代码提交」—— 它不进用户库，要提交/发版才随包到别人机器。 */
+  const saveOfficial = useCallback(async () => {
+    if (!selectedModel) {
+      return;
+    }
+    setMessage(null);
+    try {
+      const saved = await officialBusy.run(() =>
+        saveOfficialMutation.mutateAsync({
+          name: selectedModel,
+          adapters: draft,
+        }),
+      );
+      /* 官方基线变了 ⇒ 生效档与概览（「官方」来源）跟着刷新。 */
+      await queryClient.invalidateQueries({
+        queryKey: trpc.llm.workshopAdaptersGet.queryKey({ name: selectedModel }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: trpc.llm.workshopAdaptersSummary.queryKey(),
+      });
+      setDraft(parseRemoteModeAdapters(saved.doc.adapters));
+      setMessage({
+        kind: "ok",
+        text: `已把 ${selectedModel} 的适配器存为官方预制（${saved.relPath}）· 记得随代码提交。`,
+      });
+    } catch (error) {
+      setMessage({
+        kind: "err",
+        text: errorMessage(error, "保存为官方预制失败"),
+      });
+    }
+  }, [selectedModel, draft, saveOfficialMutation, officialBusy, queryClient, trpc]);
+
   /* 还原默认（ISSUE #3741）：回到服务端当前存档——没有存档就是空草稿。 */
   const reset = useCallback(() => {
     setDraft(parseRemoteModeAdapters(adaptersQ.data?.adapters ?? []));
@@ -197,6 +248,9 @@ export function useModelAdapters(): ModelAdaptersController {
 
   return {
     candidates,
+    officialEditable: summaryQ.data?.officialEditable ?? false,
+    officialSaving: officialBusy.busy,
+    saveOfficial,
     loading: configQ.isLoading,
     modeContracts,
     draft,

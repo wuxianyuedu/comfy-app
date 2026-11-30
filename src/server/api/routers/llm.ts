@@ -35,7 +35,9 @@ import {
   effectiveModelAdaptersDoc,
   mergeModelAdapterDefaultDocs,
   readModelAdapterDefaultDocs,
+  saveModelAdaptersAsOfficial,
 } from "~/lib/workshop/model-adapter-defaults.server";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 
 /* workshopAdapters 文档的「读整份 → 合并 → 整份写回」按模型名串行化（ISSUE #3871）：
  * 「接口端点」（modelSave）与「模型适配」（workshopAdaptersSave）两处都基于各自
@@ -420,6 +422,41 @@ export const llmRouter = createTRPCRouter({
       });
     }),
 
+  /** 「保存为官方预制」（ISSUE #5401）：把当前编辑的适配器写进入库的
+   *  `model-adapter-defaults.json`，成为应用自带的官方基线（与工作流库的
+   *  「官方」来源同一档 —— 随代码走、每个检出与桌包都带）。
+   *
+   *  与「保存适配器」（落 DB = 云端用户存档）刻意分开：这是**开发期显式动作**，
+   *  只有开发检出可写（正式包大声失败，判据与出口在 `saveModelAdaptersAsOfficial`）；
+   *  写完现读即生效，不必重启。写入的提示要带「随代码提交」，因为它不进用户库。
+   *  端点路径与 `workshopAdaptersSave` 同口径：省略 = 取生效档现值。 */
+  workshopAdaptersSaveOfficial: authedProcedure
+    .input(
+      z.object({
+        endpointPath: z.string().optional(),
+        name: z.string().min(1),
+        adapters: z.array(adapterSchema),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const adapters = parseRemoteModeAdapters(
+        input.adapters.map((a) => ({ ...a, mode: a.mode.toUpperCase() })),
+      );
+      return workshopAdaptersMutex.run(input.name, async () => {
+        const effective = await effectiveModelAdaptersDoc(
+          input.name,
+          await remoteModelRepository.getWorkshopAdaptersDoc(input.name),
+        );
+        return saveModelAdaptersAsOfficial(input.name, {
+          endpointPath:
+            input.endpointPath === undefined
+              ? effective.endpointPath
+              : (input.endpointPath.trim() ?? ""),
+          adapters,
+        });
+      });
+    }),
+
   /** 各模型的适配器概览（哪些模型配了、各配了几个模式）——「模型适配」页
    *  的模型清单标「已配」用，免得逐模型拉全量存档。按**生效档**数（#3951）：
    *  项目默认（跟代码走）里配了的模型同样标「已配」—— 生成链路真的会用到它。 */
@@ -429,18 +466,31 @@ export const llmRouter = createTRPCRouter({
      * effectiveModelAdaptersDoc 都现读一次盘，模型数 = 完整读盘往返次数；
      * 合并本身零 IO，结果按 rows 原序拼回，归因仍靠模型名。 */
     const defaults = await readModelAdapterDefaultDocs();
-    const models: Array<{ modes: Array<string>; name: string }> = [];
+    /* 来源两档（ISSUE #5401，与工作流库「官方 / 云端」同一口径）：official =
+     * 入库基线里配了（跟代码走）；cloud = 本机 DB 存档里配了。生效档是两者
+     * 逐模式合并的结果，这里把两个来源分别下发，界面才能标出「这条适配器来自
+     * 哪一格」—— 此前只有「已配」一个总标，看不出官方预制在不在。 */
+    const models: Array<{
+      cloud: boolean;
+      modes: Array<string>;
+      name: string;
+      official: boolean;
+    }> = [];
     for (const row of rows) {
-      const doc = mergeModelAdapterDefaultDocs(
-        row.name,
-        parseAdaptersDocJson(row.workshopAdapters),
-        defaults,
-      );
+      const dbDoc = parseAdaptersDocJson(row.workshopAdapters);
+      const doc = mergeModelAdapterDefaultDocs(row.name, dbDoc, defaults);
       if (doc.adapters.length > 0) {
-        models.push({ modes: doc.adapters.map((a) => a.mode), name: row.name });
+        models.push({
+          cloud: dbDoc.adapters.length > 0,
+          modes: doc.adapters.map((a) => a.mode),
+          name: row.name,
+          official: (defaults[row.name]?.adapters.length ?? 0) > 0,
+        });
       }
     }
-    return { models };
+    /* 官方预制（跟代码走）只在开发检出可写：正式包没有源码基线，界面据此
+     * 藏起那颗按钮（ISSUE #5401）。判据与写入侧同一条 isDevCheckout，不各写一份。 */
+    return { models, officialEditable: isDevCheckout() };
   }),
 
   /* POST /api/llm/config —— 新建：update singleton config */

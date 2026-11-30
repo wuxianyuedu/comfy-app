@@ -49,6 +49,9 @@ const SCOPED_DOCS = [
   "docs/guides/feature-workflow-library-flow.md",
   "docs/guides/DEV-QUERIES.md",
   "docs/guides/PRODUCTION-GAPS.md",
+  /* 页面级 a11y 审计指南（ISSUE #5390）：里面的命令（`pnpm a11y:pages`）、落点
+   * （`log/e2e/a11y-pages-*.json`）与台账路径都来自源码，纳入校验。 */
+  "docs/guides/a11y-pages.md",
   "docs/guides/TESTING.md",
   "docs/guides/sync-after-pull.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名
