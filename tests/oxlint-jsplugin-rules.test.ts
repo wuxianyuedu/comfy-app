@@ -22,7 +22,7 @@
  * 本仓不传编译器 options，迁上来是纯空转且让全仓 lint 从 34s 涨到 64s（+80%）。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -153,6 +153,7 @@ export default {
   },
 };
 `;
+  mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(probePath, body, "utf8");
 }
 
