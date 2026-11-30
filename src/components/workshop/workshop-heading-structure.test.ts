@@ -42,7 +42,8 @@ describe("工坊屏的标题结构", () => {
    * 区块标题，本来就该走 `.u-title`。判据若要求它改档，就是逼人为了变绿去动不相干排版。
    */
   it("段级档 .u-title-stage 全工坊只用在一处，就是当前段的标题", () => {
-    const stageFile = readFileSync(`${dir}/WorkshopStageBody.tsx`, "utf8");
+    /* 段级档收在 StageFrame 这一处（ISSUE #5398），不再散在六段分发文件里。 */
+    const stageFile = readFileSync(`${dir}/StageFrame.tsx`, "utf8");
     expect([...stageFile.matchAll(/className="u-title-stage"/g)]).toHaveLength(1);
     expect(allText.match(/u-title-stage/g) ?? []).toHaveLength(1);
   });

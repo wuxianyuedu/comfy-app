@@ -4,6 +4,7 @@ import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { EmptyState } from "~/components/ui/empty-state";
+import { Button } from "~/components/ui/button";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useItemAction } from "~/components/ui/use-item-action";
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
@@ -393,7 +394,7 @@ export function ShotStudio({
   }
 
   return (
-    <div className="flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <ShotStudioToolbar
         batchBusy={batch.busy}
         batchReady={selectedCandidate !== null}
@@ -402,7 +403,6 @@ export function ShotStudio({
           void generateBatch();
         }}
         onModelSelectionChange={onModelSelectionChange}
-        onNextStage={onNextStage}
         onOpenModelAdapters={onOpenModelAdapters}
         onSeedChange={setSeedInput}
         onShotSizeChange={setShotSize}
@@ -481,12 +481,17 @@ export function ShotStudio({
         </div>
       )}
 
-      {shots.length > 0 && (
+      {/* 收尾行：状态与阶段导航同级但不同权重——导航是 ghost，真正的本段主操作在列表之上。 */}
+      <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <p className="text-muted-foreground text-2xs">
-          已生成 {doneCount}/{shots.length} 镜 —
-          图片会自动作为下一阶段「视频生成」的首帧;缺失镜头仍可回上一阶段补齐。
+          {shots.length > 0
+            ? `已生成 ${doneCount}/${shots.length} 镜 — 图片会自动作为下一阶段「视频生成」的首帧;缺失镜头仍可回上一阶段补齐。`
+            : "镜头就绪后可在上方批量出图。"}
         </p>
-      )}
+        <Button onClick={onNextStage} size="sm" variant="ghost">
+          下一阶段 →
+        </Button>
+      </div>
 
       {reviewShot !== null && (
         <ShotReviewDialog

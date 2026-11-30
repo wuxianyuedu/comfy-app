@@ -426,6 +426,20 @@
 - 落点：`src/components/workshop/WorkshopPipeline.tsx`（`focused` 派生 + 两处条件渲染 +
   网格列数分支），`src/components/workshop/script-stage-focus.test.ts`（源码契约）。
 
+#### FR-WP-13 共享阶段页框架 + 镜头生图商业化样板（ISSUE #5398）
+
+- 状态：已上线（ISSUE #5398）。
+- 需求：工坊 UX 参照 Arc Studio / Final Draft / Runway / Adobe 这类专业创作工具——强信息层级、
+  单一主 CTA、克制留白、上下文引导；先把镜头生图阶段做成样板，其余阶段按同一框架后续推广。
+- 行为与验收：① 新增纯展示外壳 `StageFrame`，统一标题 / 说明 / 段位胶囊 / 提示区 / 内容的层
+  级与 DOM 层数，六段共用且段级标题档位全工坊唯一；② 镜头生图工具栏收成「配置（模式 + 模型 +
+  模型适配）→ 参数（尺寸 + 折叠的高级）→ 唯一主 CTA（批量生图）」三层，主操作放在镜头列表之前；
+  ③「下一阶段」降为 ghost 并移到收尾行，与状态说明同级但不同权重；④ 空态保持引导文案与前置阶段
+  提示，不新增第二主操作；⑤ 六段生成逻辑、阶段名、提示文案、可访问名与现有测试契约不变。
+- 落点：`src/components/workshop/StageFrame.tsx`（纯展示）、`WorkshopStageBody.tsx`（套壳）、
+  `ShotStudioToolbar.tsx`（三层排布）、`ShotStudio.tsx`（收尾行与根布局）、
+  `workshop-heading-structure.test.ts`（段级档唯一位置改指外壳）。
+
 ---
 
 ## 5. 工作流库（FR-WF）
