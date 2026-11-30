@@ -29,6 +29,12 @@ vi.mock("./hooks/use-model-tags", () => ({
   }),
 }));
 
+/* 运行形态（ISSUE #5450）：标签库列表同款的那枚「数据存放位置」徽标要问服务端
+ * 「这是检出还是分发」。本文件判的是标签库计数与改名入口，不为它起 tRPC 客户端。 */
+vi.mock("~/components/data-location/hooks/use-runtime-format", () => ({
+  useRuntimeFormat: () => "dev-checkout",
+}));
+
 afterEach(() => {
   cleanup();
   renameTag.mockClear();

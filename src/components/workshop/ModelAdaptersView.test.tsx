@@ -16,6 +16,13 @@ import type { useModeContracts } from "./mode-contract/hooks/use-mode-contracts"
  * 工厂闭包在调用时才读它。 */
 let current: ModelAdaptersController;
 
+/* 运行形态（ISSUE #5450）：这一屏里的「数据存放位置」徽标要问服务端「这是检出
+ * 还是分发」。本文件判的是这一屏自己的行为，不为它起 tRPC 客户端；两态的画法
+ * 由 `components/data-location/DataLocationBadge.test.tsx` 判。 */
+vi.mock("~/components/data-location/hooks/use-runtime-format", () => ({
+  useRuntimeFormat: () => "dev-checkout",
+}));
+
 vi.mock("./hooks/use-model-adapters", () => ({
   useModelAdapters: () => current,
 }));

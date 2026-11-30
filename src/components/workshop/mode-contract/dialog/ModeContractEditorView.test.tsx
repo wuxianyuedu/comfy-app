@@ -10,6 +10,15 @@ import { derivedModeContract, type ModeContract } from "~/lib/workshop/model-mod
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import { ModeContractEditorView } from "./ModeContractEditorView";
 
+/* 运行形态（ISSUE #5450）：编辑器底下的两枚「数据存放位置」徽标要问服务端「这是
+ * 检出还是分发」。本文件判的是**布局**，不该为它起一个 tRPC 客户端（更不该因为缺
+ * `TRPCProvider` 就把整屏渲染炸掉）。这里把它固定成检出形态（项目代码库那枚徽标
+ * 在场），与徽标自己的用例（`components/data-location/DataLocationBadge.test.tsx`）
+ * 分工：那边判「不同形态画成什么样」。 */
+vi.mock("~/components/data-location/hooks/use-runtime-format", () => ({
+  useRuntimeFormat: () => "dev-checkout",
+}));
+
 afterEach(cleanup);
 
 /** 一个只填必要字段的控制器替身：本用例判的是**布局**，不是编辑行为。 */
