@@ -150,10 +150,10 @@ export function summarizeRecords(records) {
 
 /** @param {ReturnType<typeof summarizeRecords>} summary */
 function printHuman(summary) {
-  /** @type {(text: string) => void} */
-  const line = (text) =>
-    process.stdout.write(`${text}
-`);
+  /** @param {string} text */
+  const line = (text) => {
+    process.stdout.write(`${text}\n`);
+  };
   line(`[perf:report] 采集记录 ${summary.total} 条`);
   if (summary.total === 0) {
     line("（采集器没有产出记录：应用没在采集开启的状态下用过）");
