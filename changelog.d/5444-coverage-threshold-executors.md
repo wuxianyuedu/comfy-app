@@ -16,3 +16,11 @@
   （实测 67.85 / 72.38 / 67.85 / 54.78 → 目录级兜底 65/70/65/50）。
   口径不变：ISSUE #2669 否掉的是「整体百分比卡合并」，不是按子域登记的棘轮；
   登记处一条数字没动，`coverage.thresholds.autoUpdate` 仍然禁用。
+
+- **`tests/coverage-readout.test.ts` 不再写死登记处的条数**（同一张单）。
+  本条补的两条 glob 桶把登记处从 153 抬到 155，而那两个用例各自抄了一份 `153`
+  ⇒ PR 档「受影响用例」在 `tests/coverage-readout.test.ts` 上当场红（实测）。
+  用例现在只判「读得通、条目形态完整」，个数取自登记处本身；
+  条数该不该变另有执行者（D0 的 `check-coverage-subdomain-thresholds.cjs`）。
+  `docs/standards/11-测试与可观测性.md` §11.7 里那句「现在 config 有 153 条门槛」
+  同源，一并改成不抄数字。
