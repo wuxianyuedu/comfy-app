@@ -453,7 +453,14 @@ const BASE_CONFIG = defineConfig({
  *     （`text` / `json-summary` / `lcov` 三种 reporter 一个都没动），只是不拿它决定退码；
  *     `COMFY_COVERAGE_ENFORCE=1` 才按门槛判红（本地与 `pnpm check:all` 那一档用它，
  *     见 `scripts/gates/quality-gate.mjs` 的 `test` 条目与 `scripts/affected-tests/full-suite-run.mjs` 的
- *     `--enforce-coverage`）。
+ *     `--enforce-coverage`；**平台那两处也带它** —— GA 每日档的 `单元测试` 与
+ *     `oneshot-unit.yml` 的全量单测，ISSUE #5444，所以那批门槛有了自动执行者）。
+ * ⚠️ 「**有没有登记**」与「达没达到」是两件事，执行者也分开了（#5444）：
+ *   · 达没达到 ⇒ 要一份覆盖率数据，只能在全量那一档判（上面那条路）；
+ *   · 有没有登记 ⇒ 零数据依赖，`scripts/gates/check-coverage-subdomain-thresholds.cjs`
+ *     在 D0 判「`src/lib` 的每个子域都有桶、且整目录在 `coverage.include` 里」。
+ *     没有它的话，新增子域却不设门槛的那一笔要等到次日全量才可能红（甚至永远不红：
+ *     新子域的行碰巧都被别处覆盖到）。
  * ⚠️ **不许**在这里开 vitest 自带的 `coverage.thresholds.autoUpdate`：它会在跑的过程中
  *   改写本文件（业主点名「只能在专门 job 或本地跑，别在正常 gated run 里开」），
  *   那等于把「谁最近跑过一次覆盖率」变成改登记处的通道 —— 棘轮的每次上移都得是人签的账。

@@ -56,11 +56,11 @@ describe("画布执行日志的级别筛选 chip（ISSUE #1925）", () => {
       .getAllByRole("radio")
       .find((c) => c.getAttribute("aria-checked") === "true")!;
     for (const layer of [
-      "aria-checked:bg-primary-soft",
-      "aria-checked:text-primary-strong",
-      "aria-checked:border-primary",
+      "aria-checked:bg-selection-tone",
+      "aria-checked:text-ink",
+      "aria-checked:border-selection-edge",
       "aria-checked:font-semibold",
-      "aria-checked:hover:bg-primary-soft",
+      "aria-checked:hover:bg-selection-tone",
     ]) {
       expect(checked.className).toContain(layer);
     }

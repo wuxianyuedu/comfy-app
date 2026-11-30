@@ -41,9 +41,10 @@ export function WorkshopStageItem({
         // 两个调用处都把本件当通栏列表项用：内容贴左，
         // 不吃 `ui/button` 基类的 `justify-center`（与相邻入口条目对齐）。
         "flex h-auto items-center justify-start gap-3 rounded-xl px-4 py-3 font-normal",
-        isCurrent
-          ? "bg-primary/12 ring-primary/25 hover:bg-primary/20 ring-1"
-          : "bg-surface hover:bg-subtle",
+        /* 选中态 = 一圈品牌色框（`u-selection`）+ 中性行底（ISSUE #5405 第三轮 /
+           #5454）：此前是整块 `bg-primary/12`，深色档那层近黑紫把行内文字压得看不清。
+           行底保持与相邻行同一族的 `bg-surface`，只换框，悬停回落 `bg-subtle`。 */
+        isCurrent ? "u-selection bg-surface hover:bg-subtle" : "bg-surface hover:bg-subtle",
         className,
       )}
       onClick={onSelect}
@@ -53,19 +54,22 @@ export function WorkshopStageItem({
       <span
         className={cn(
           "grid size-9 place-items-center rounded-[11px] text-[15px] font-bold",
+          /* 当前段的序号徽章改「品牌色框 + 品牌色字」：它今天是一整枚实心紫底，
+             在深色档上正好压在用户圈出来的位置。框与行框同色，读起来是「这一段的
+             框里还圈着序号」，品牌语义一处也不丢（ISSUE #5405 第三轮 / #5454）。 */
           done
             ? "bg-success/80 text-white"
             : isCurrent
-              ? "bg-primary text-white"
+              ? "border-selection-edge text-primary-strong border"
               : "bg-elevated text-muted-foreground",
         )}
       >
         {done ? <Icon name="check" size={14} /> : ordinal}
       </span>
       <div className="leading-tight">
-        <div className={cn("text-[13.5px] font-semibold", isCurrent ? "text-primary" : "text-ink")}>
-          {label}
-        </div>
+        {/* 选中项的行内文字不再取品牌色：底色回到中性之后品牌语义由框与徽章承载，
+            文字留 `text-ink` 才有足够的可读性（`text-primary` 压深色中性底只有 3.83:1）。 */}
+        <div className="text-ink text-[13.5px] font-semibold">{label}</div>
         <div className={cn("text-2xs", done ? "text-success-strong" : "text-muted-foreground")}>
           {subtitle}
         </div>

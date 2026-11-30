@@ -56,6 +56,6 @@ describe("MultiSegmentPopover 的选中态", () => {
     expect(selected).toContain("data-pressed:");
     expect(selected).not.toContain("data-[state=");
     /* 高亮的实际观感仍与收口前逐字一致（换的只是属性名，不是样式本身）。 */
-    expect(selected).toContain("data-pressed:bg-primary/20");
+    expect(selected).toContain("data-pressed:bg-selection-tone");
   });
 });

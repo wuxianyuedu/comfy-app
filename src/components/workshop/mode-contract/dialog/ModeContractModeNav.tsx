@@ -76,8 +76,9 @@ export function ModeContractModeNav({
                     aria-checked={active}
                     className={cn(
                       "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+                      /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）。 */
                       active
-                        ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                        ? "u-selection text-ink hover:bg-subtle"
                         : "text-ink-muted hover:text-ink",
                     )}
                     /* `data-mode` 是给用例锚「这一行是哪条模式」的记号（按可访问名

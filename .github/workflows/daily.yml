@@ -191,7 +191,14 @@ jobs:
 
       - name: 单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）
         timeout-minutes: 45 # 对位 CNB `每日单元测试` 45m（内部墙钟预算 30m）
-        run: node scripts/affected-tests/full-suite-run.mjs
+        # `--enforce-coverage`：**目录级 / 文件级覆盖率棘轮在这一档判**（ISSUE #5444）。
+        # 此前这一活只有 `pnpm check:all`（按需，要人记得跑）一个执行者 —— 而 §18.6 的
+        # 「只升不降」在那条路上没有任何自动看守。口径没有变宽：ISSUE #2669 撤掉的是
+        # 「整体覆盖率百分比卡合并」，它否掉的是「无关文件改分母 / 删高覆盖模块反而红 /
+        # 诱导刷指标」；按目录与按文件登记的那批门槛本来就是棘轮，不是整体百分比。
+        # ⚠️ 这一档改红**次日**才可见（全量跑每天一次，§13.5.21），不是当次 ——
+        # 所以配了下面那条失败立案（`daily-failure-issue`）当天把它变成一张 CNB 单。
+        run: node scripts/affected-tests/full-suite-run.mjs --enforce-coverage
 
       # 环境证据（ISSUE #3333）：重格红成「子进程被信号打死 / 没有读数」时，OOM 定性
       # 此前只能停在「最大嫌疑」——内核的 OOM 行不会自己进 step 日志，而 Ubuntu
