@@ -491,10 +491,13 @@ export function armWatchdog(taskId: string, promptId: string) {
   if (existing) {
     clearTimeout(existing);
   }
-  const timer = setTimeout(() => {
-    fireAndForget(fail(taskId, promptId, "生成超时"), (e) => {
-      logger.warn(`[comfyui] ${errorText(e, `fail(${taskId}) 超时收口异常`)}`);
-    });
-  }, JOB_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => {
+      fireAndForget(fail(taskId, promptId, "生成超时"), (e) => {
+        logger.warn(`[comfyui] ${errorText(e, `fail(${taskId}) 超时收口异常`)}`);
+      });
+    },
+    s.taskTimeoutMs.get(taskId) ?? JOB_TIMEOUT_MS,
+  );
   s.timers.set(taskId, timer);
 }

@@ -483,6 +483,17 @@ describe("comfy-cli run 参数构造（#4189 / #4599）", () => {
     expect(args).not.toContain("--client-id");
   });
 
+  it("按工作流独立超时覆盖 --timeout（秒，四舍五入；#5378）", async () => {
+    const mod = await import("./executor-cli");
+    const args = mod.buildComfyCliRunArgs({
+      host: "127.0.0.1",
+      port: 8188,
+      timeoutMs: 900_000,
+      workflowFile: "wf.json",
+    });
+    expect(args[args.indexOf("--timeout") + 1]).toBe("900");
+  });
+
   it("outputNodeIds 逐个追加可重复的 --output-node-ids；缺省一个都不加", async () => {
     const mod = await import("./executor-cli");
     const base = mod.buildComfyCliRunArgs({

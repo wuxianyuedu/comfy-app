@@ -96,8 +96,10 @@ describe("首帧这一跳改读 DB（进程内订阅的最后一个消费者）"
     expect(firstframe).toMatch(/taskRepository\.findExecutionProgress/);
     expect(firstframe).toMatch(/isTerminalTaskStatus/);
     /* 等待节拍与次数收在 `~/lib/retry-policy` 的具名策略里：全库的「几次 /
-     * 多久」只在那一处定义（§16.2.4.49），这里不许再长一个字面量。 */
-    expect(firstframe).toMatch(/FIRST_FRAME_WAIT/);
+     * 多久」只在那一处定义（§16.2.4.49），这里不许再长一个字面量。
+     * #5378 后包络按任务超时派生（`firstFrameWaitFor`），缺省常量由它派生，
+     * 判据从「引用常量名」跟到「引用派生函数」，仍钉住「不在此处写字面量」。 */
+    expect(firstframe).toMatch(/firstFrameWaitFor/);
   });
 
   it("窄投影带 error 列：失败原因是用户可见出口，不能只报「失败了」", () => {

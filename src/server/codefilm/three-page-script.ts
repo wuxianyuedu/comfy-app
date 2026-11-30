@@ -8,14 +8,17 @@
  *  绝不 `eval`、不 `import()` 外来模块、不发网络请求。 */
 import * as THREE from "three";
 
-type Primitive = {
+/** 场景里的一个几何体（导出以纳入 API 文档，ISSUE #5380）。 */
+export type Primitive = {
   id: string;
   kind: "box" | "sphere";
   position: { x: number; y: number; z: number };
   size: { height: number; width: number };
 };
-type FrameCmd = { actorId: string; frame: number; pose: string; shotId: string };
-type Plan = {
+/** 某一帧对某个角色的姿态指令（导出以纳入 API 文档，ISSUE #5380）。 */
+export type FrameCmd = { actorId: string; frame: number; pose: string; shotId: string };
+/** 注入到浏览器端的渲染计划（导出以纳入 API 文档，ISSUE #5380）。 */
+export type Plan = {
   entities: Array<Primitive>;
   fps: number;
   frames: Array<FrameCmd>;

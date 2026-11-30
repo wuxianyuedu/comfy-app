@@ -118,6 +118,8 @@ describe("createWorkflowRunTask", () => {
     }
     expect(createdRaw.prompt).toBe("一只猫");
     expect(createdRaw.workflowName).toBe("库生图");
+    /* 按工作流独立超时（#5378）：工坊/成片入口与 tRPC 生成同一份口径。 */
+    expect(createdParams.timeoutMs).toBe(600_000);
     expect(createdParams.workflowInputs).toContainEqual({
       nodeId: "1",
       name: "prompt",

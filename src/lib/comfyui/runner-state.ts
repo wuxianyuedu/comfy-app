@@ -85,15 +85,21 @@ export type { Job, LogEntry, RawWorkflowOverride, RunnerState } from "./runner-s
  *  旧单例不会被补全，热重载后新字段就是 `undefined`——读它是 TypeError，写判据的
  *  地方则静默失效（`pendingDispatch` 与 `queuedEntries` 都是加过字段没升版的实例）。 */
 declare global {
-  var comfyRunner_v3: RunnerState | undefined;
+  var comfyRunner_v4: RunnerState | undefined;
 }
 
 export function state(): RunnerState {
   /* 单例里不再有 EventEmitter：进程内事件通道已随 ADR §14 D1 退役，执行进度的
    * 对外通道只剩 DB 行 + `/api/tasks/[id]/stream` 的轮询（§13-3C 单源化）。 */
-  globalThis.comfyRunner_v3 ??= createEmptyState();
+  globalThis.comfyRunner_v4 ??= createEmptyState();
 
-  return globalThis.comfyRunner_v3;
+  return globalThis.comfyRunner_v4;
+}
+
+/** 派发时记下任务的独立超时（ISSUE #5378）：WS 看门狗按 taskId 读它，
+ *  老任务 / 脏行没记过时仍用 {@link JOB_TIMEOUT_MS} 那一档。 */
+export function setTaskTimeoutMs(taskId: string, timeoutMs: number): void {
+  state().taskTimeoutMs.set(taskId, timeoutMs);
 }
 
 function callerLoc(): string {
@@ -452,6 +458,7 @@ export function claimSettle(taskId: string): boolean {
     clearTimeout(t);
   }
   s.timers.delete(taskId);
+  s.taskTimeoutMs.delete(taskId);
   return true;
 }
 

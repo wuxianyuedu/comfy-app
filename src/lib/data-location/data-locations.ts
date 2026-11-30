@@ -121,6 +121,7 @@ export type DataLocationId =
   | "user-account"
   | "workflow-library-db"
   | "workflow-library-disk"
+  | "workflow-library-repo"
   | "workshop-draft-browser"
   | "workshop-draft-server";
 
@@ -375,6 +376,14 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     migration:
       "工作流的原件在用户自己配的目录（LOCAL_WORKFLOWS_PATH / ComfyUI 的 workflows 目录）里：迁移要把那个目录整个拷过去，并在新机器重新指到同一目录，否则只有记录没有原件。",
     target: "LOCAL_WORKFLOWS_PATH / ComfyUI workflows 目录",
+  },
+  "workflow-library-repo": {
+    category: "repo-file",
+    kind: "workflow-library",
+    kindLabel: "工作流库",
+    migration:
+      "内置在线工作流的固件跟代码走：src/lib/workflow/builtin-workflows/ 里的 JSON 随检出/桌包分发，首次读库时按稳定 id 补缺；用户自己改过的连线与默认值不会被覆盖。",
+    target: "src/lib/workflow/builtin-workflows/ 下的 JSON 固件",
   },
   "workshop-draft-browser": {
     category: "browser-storage",

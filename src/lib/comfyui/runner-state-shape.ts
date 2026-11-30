@@ -55,6 +55,10 @@ export type Job = {
 
   taskId: string;
 
+  /** 按工作流独立超时的毫秒数（ISSUE #5378）：入队时解析后随任务行走，
+   *  CLI / 看门狗 / 首帧等候都按它派生；缺省回退全局 10min。 */
+  timeoutMs?: number;
+
   /** 工作流名（入队方从模板行带上）：执行日志要能独立说出「这次跑的是哪个
    *  工作流」—— 面板标题是客户端拼的，日志行才是可导出/回放的自包含现场。 */
   workflowName?: string;
@@ -169,6 +173,9 @@ export type RunnerState = {
    *  （缺失时说明任务来自上一次服务端生命周期。） */
   startedAt: Map<string, number>;
 
+  /** 各任务的独立超时毫秒数（ISSUE #5378）：派发时写入，WS 看门狗按 taskId 读。 */
+  taskTimeoutMs: Map<string, number>;
+
   timers: Map<string, NodeJS.Timeout>;
 
   ws: WebSocket | null;
@@ -209,6 +216,7 @@ export function createEmptyState(): RunnerState {
     finalized: new Set(),
     cancelling: new Set(),
     timers: new Map(),
+    taskTimeoutMs: new Map(),
     reconnectAttempts: 0,
     wsPathIndex: 0,
     executedWorkflow: new Map(),

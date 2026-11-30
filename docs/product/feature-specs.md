@@ -785,6 +785,51 @@
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
   **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
 
+#### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
+
+- 状态：已上线（ISSUE #5148）。
+- 需求：MiniMax H3 文生图的 caption 扩写（TextGenerateV2）开着 thinking 时，单条出图从 ~1 分钟
+  涨到 5~11 分钟且极易撞执行超时；用户不该等跑一小时才发现。导入时就把钉死的高耗时参数提示出来。
+- 行为与验收：① 导入工作流（粘贴 JSON / 选文件 / 拖入 / 本地文件四条路径）时扫 RAW 与子图，
+  按 `inputs[].widget.name` ↔ `widgets_values[]` 配对；② 命中 TextGenerateV2 的 `thinking` 真值
+  或 `max_length >= 4096` 即在既有「导入提示：」黄条给一条中文警告；③ 纯函数扫描、不抛、不阻断导入；
+  ④ 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
+- 落点：`src/lib/comfyui/workflow-param-risks.ts`（唯一纯函数 + 用例）、
+  `src/lib/comfyui/importSource.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
+  `WorkflowImportPanel` 黄条。**不改** `COMFY_JOB_TIMEOUT_MS`（分档超时另见 ISSUE #5378）。
+
+#### FR-WF-22 在线工作流数据随仓库走（ISSUE #5377）
+
+- 状态：已上线（ISSUE #5377）。
+- 需求：关键默认在线工作流的 RAW 与配置此前只存在本机被 gitignore 的 `db.sqlite` 里，
+  thinking=false 这类性能修复随会话消失、别人检出拿不到。在线工作流要作为应用内内置工作流，
+  其对外参数连线、模式清单、每模式默认值、多参考图端点数据都随仓库走。
+- 行为与验收：① 一条或多条固件以 JSON 存在 `src/lib/workflow/builtin-workflows/`，编译期 import，
+  随代码走；② 固件读边界 + 一致性校验为纯函数，判 RAW / 对外参数连线 / 模式 / 默认值齐全且
+  caption 扩写 thinking 关闭；③ 工作流库首次读时按**稳定 id 补缺**：缺的才插，用户已改的名字
+  / 连线 / 默认值一律不动；④ 四类数据本就住在 `paramMap` / `workflowIO` 两列，整行固件带走即覆盖，
+  不另造 schema；⑤ 固件预留 `timeoutMs` 字段（分档超时见 ISSUE #5378）。
+- 落点：`src/lib/workflow/builtin-workflows/registry.ts`（唯一读边界与校验）、
+  `ensure.server.ts`（服务端一致性门 + 补种入口）、`WorkflowTemplateRepository.ensureBuiltIns`
+  （`onConflictDoNothing` 幂等）、`workflow.list` 读路径。产品口径沿用「工作流库唯一来源」，
+  不恢复旧的通用内置模板。
+
+#### FR-WF-23 按工作流独立配置执行超时（ISSUE #5378）
+
+- 状态：已上线（ISSUE #5378）。
+- 需求：全局 10min 执行超时对 MiniMax H3 这类 caption 扩写偏紧；单一全局值意味着为一条工作流
+  放宽会连带所有模型。超时要能按工作流独立配置，且在线工作流的配置随仓库走。
+- 行为与验收：① 优先级 **仓库固件 > 行内 `paramMap.timeoutMs` > 全局 `COMFY_JOB_TIMEOUT_MS`**，
+  固件值优先保证改仓库 JSON 即对已存在的老行生效（#5377 的「只补缺不覆盖」仍成立）；
+  ② 入队时（tRPC 生成 / 工坊成片编排）解析一次写进 `task.params.timeoutMs`，执行链不再回查模板；
+  ③ 正数有限毫秒才生效，0 / 负数 / NaN / Infinity / 字符串一律回退 10min；
+  ④ `--timeout` = 任务值/1000 秒（四舍五入），comfy-cli 看门狗 = 任务值 + 15min，WS 看门狗 = 任务值
+  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑不在本单范围（后续单）。
+- 落点：`src/lib/workflow/workflow-timeout.ts`（唯一解析纯函数）、`builtin-workflows/registry.ts`
+  的 `builtinTimeoutMsForId`、`generate.ts` 与 `workflow-run.server.ts` 的入队写值、
+  `executor-dispatch.ts` / `executor-cli.ts` / `executor-ws.ts` / `firstframe.ts` 的按任务取值，
+  `retry-policy.ts` 的 `firstFrameWaitFor` 派生。`LOCAL_TASK_TIMEOUT_MS`（UI 30min 安全阀）不动。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
