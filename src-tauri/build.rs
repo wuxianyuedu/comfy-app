@@ -12,82 +12,80 @@ use std::path::PathBuf;
 ///    再被 cargo build 一并嵌进 app.exe。现在 frontendDist 改为只放启动页的
 ///    splash-assets，独立运行所需资源改由 build-desktop.mjs 直接落到资源目录。
 fn sync_splash_html() {
-  let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-  let src = manifest_dir.join("..").join("public").join("splash.html");
-  let assets_dir = manifest_dir.join("splash-assets");
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let src = manifest_dir.join("..").join("public").join("splash.html");
+    let assets_dir = manifest_dir.join("splash-assets");
 
-  if !src.is_file() {
-    return;
-  }
-  if let Err(e) = std::fs::create_dir_all(&assets_dir) {
-    println!("cargo:warning=无法创建 src-tauri/splash-assets：{}", e);
-    return;
-  }
-
-  let content = match std::fs::read(&src) {
-    Ok(c) => c,
-    Err(e) => {
-      println!("cargo:warning=无法读取 public/splash.html：{}", e);
-      return;
+    if !src.is_file() {
+        return;
     }
-  };
+    if let Err(e) = std::fs::create_dir_all(&assets_dir) {
+        println!("cargo:warning=无法创建 src-tauri/splash-assets：{}", e);
+        return;
+    }
 
-  // 两个目标（splash.html 与兜底 index.html）内容都与源文件一致时直接跳过，
-  // 避免每次都改动 mtime 触发无谓的重新编译。
-  let dst = assets_dir.join("splash.html");
-  let index = assets_dir.join("index.html");
-  let up_to_date = std::fs::read(&dst).map(|c| c == content).unwrap_or(false)
-    && std::fs::read(&index).map(|c| c == content).unwrap_or(false);
-  if up_to_date {
-    return;
-  }
+    let content = match std::fs::read(&src) {
+        Ok(c) => c,
+        Err(e) => {
+            println!("cargo:warning=无法读取 public/splash.html：{}", e);
+            return;
+        }
+    };
 
-  if let Err(e) = std::fs::write(&dst, &content) {
-    println!("cargo:warning=无法写入 splash-assets/splash.html：{}", e);
-  }
-  if let Err(e) = std::fs::write(&index, &content) {
-    println!("cargo:warning=无法写入 splash-assets/index.html：{}", e);
-  }
-  println!("cargo:rerun-if-changed=../public/splash.html");
+    // 两个目标（splash.html 与兜底 index.html）内容都与源文件一致时直接跳过，
+    // 避免每次都改动 mtime 触发无谓的重新编译。
+    let dst = assets_dir.join("splash.html");
+    let index = assets_dir.join("index.html");
+    let up_to_date = std::fs::read(&dst).map(|c| c == content).unwrap_or(false)
+        && std::fs::read(&index).map(|c| c == content).unwrap_or(false);
+    if up_to_date {
+        return;
+    }
+
+    if let Err(e) = std::fs::write(&dst, &content) {
+        println!("cargo:warning=无法写入 splash-assets/splash.html：{}", e);
+    }
+    if let Err(e) = std::fs::write(&index, &content) {
+        println!("cargo:warning=无法写入 splash-assets/index.html：{}", e);
+    }
+    println!("cargo:rerun-if-changed=../public/splash.html");
 }
 
 fn main() {
-  sync_splash_html();
+    sync_splash_html();
 
-  // 自 Tauri 2.11 起，远程源（web server 承载的 main 窗加载 http://127.0.0.1:*）
-  // 调用应用自建命令一律走 ACL，即使未配置 AppManifest 也会被强制解析并默认拒绝
-  // （tauri 变更 fix#15266，见 launch-and-build.md §5 症状表）。
-  // 这里声明全部应用命令，让 tauri-build 按 allow-<snake_case> 自动生成权限条目，
-  // 供 capabilities 按窗口/来源授权（splash 本地命令 + main 远程 open_comfyui_window）。
-  tauri_build::try_build(
-    tauri_build::Attributes::new().app_manifest(
-      tauri_build::AppManifest::new().commands(&[
-        // 用户界面（ComfyUI 页签）与壳**不同源**，属远程内容：本命令必须在
-        // AppManifest 里声明，远程源才可能拿到 allow-webview-frame 权限。
-        // 跨源 iframe 能否渲染由应用页自己的 CSP frame-src 决定
-        // （next.config.js，须放行 ComfyUI 的本地源），与本清单无关。
-        "allow_webview_frame",
-        "get_launch_status",
-        "get_app_url",
-        "get_launch_log",
-        // 启动页「服务端动态」：等待就绪窗口期里服务进程自己正在做什么
-        // （ISSUE #4431）。只读一份 Next 日志尾，启动页可常驻轮询而不必展开面板。
-        "get_server_activity",
-        // 断开那一刻读回「应用服务为什么结束」的那条记录（ISSUE #1915）。
-        // 消费方是**主窗口**的消息中心（远程源），因此必须在这里声明 ——
-        // 自 Tauri 2.11 起远程源调用应用自建命令一律走 ACL，未声明即被默认拒绝。
-        "get_app_service_exit",
-        "set_splash_compact",
-        // 启动页右上角的最小化 / 关闭（decorations: false 后唯一的窗口出口）：
-        // 按钮走自己的两个命令，不把 core:window 的整面命令授权给启动页。
-        "win_close",
-        "win_minimize",
-        "navigate_to_app",
-        "open_comfyui_window",
-        "activate_main_window",
-        "should_activate_on_launch",
-      ]),
-    ),
-  )
-  .expect("tauri build failed");
+    // 自 Tauri 2.11 起，远程源（web server 承载的 main 窗加载 http://127.0.0.1:*）
+    // 调用应用自建命令一律走 ACL，即使未配置 AppManifest 也会被强制解析并默认拒绝
+    // （tauri 变更 fix#15266，见 launch-and-build.md §5 症状表）。
+    // 这里声明全部应用命令，让 tauri-build 按 allow-<snake_case> 自动生成权限条目，
+    // 供 capabilities 按窗口/来源授权（splash 本地命令 + main 远程 open_comfyui_window）。
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            // 用户界面（ComfyUI 页签）与壳**不同源**，属远程内容：本命令必须在
+            // AppManifest 里声明，远程源才可能拿到 allow-webview-frame 权限。
+            // 跨源 iframe 能否渲染由应用页自己的 CSP frame-src 决定
+            // （next.config.js，须放行 ComfyUI 的本地源），与本清单无关。
+            "allow_webview_frame",
+            "get_launch_status",
+            "get_app_url",
+            "get_launch_log",
+            // 启动页「服务端动态」：等待就绪窗口期里服务进程自己正在做什么
+            // （ISSUE #4431）。只读一份 Next 日志尾，启动页可常驻轮询而不必展开面板。
+            "get_server_activity",
+            // 断开那一刻读回「应用服务为什么结束」的那条记录（ISSUE #1915）。
+            // 消费方是**主窗口**的消息中心（远程源），因此必须在这里声明 ——
+            // 自 Tauri 2.11 起远程源调用应用自建命令一律走 ACL，未声明即被默认拒绝。
+            "get_app_service_exit",
+            "set_splash_compact",
+            // 启动页右上角的最小化 / 关闭（decorations: false 后唯一的窗口出口）：
+            // 按钮走自己的两个命令，不把 core:window 的整面命令授权给启动页。
+            "win_close",
+            "win_minimize",
+            "navigate_to_app",
+            "open_comfyui_window",
+            "activate_main_window",
+            "should_activate_on_launch",
+        ]),
+    ))
+    .expect("tauri build failed");
 }
