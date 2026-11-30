@@ -35,7 +35,11 @@ import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { TreeChildren } from "~/components/ui/tree-rows";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { cn } from "~/lib/utils";
-import { useModelAdapters, type AdapterCandidate } from "./hooks/use-model-adapters";
+import {
+  useModelAdapters,
+  type AdapterCandidate,
+  type AdapterSummary,
+} from "./hooks/use-model-adapters";
 
 const MODE_GROUPS: Array<{
   category: "image" | "video" | "audio";
@@ -190,16 +194,16 @@ function ConstantRow({
  *  「已配」）。父行 = 模型用途，子行 = 模型（`aria-checked` 标当前）。 */
 function ModelNav({
   activeModel,
-  adaptedCountOf,
   candidates,
   onSelect,
+  sourceOf,
 }: {
   /** 当前选中的模型名（null / 空串 = 未选）。 */
   activeModel: string;
-  /** 该模型已配置的模式数（>0 标「已配」）。 */
-  adaptedCountOf: (name: string) => number;
   candidates: Array<AdapterCandidate>;
   onSelect: (name: string) => void;
+  /** 该模型的适配器概览（来自 summary）；无 = 没配过。 */
+  sourceOf: (name: string) => AdapterSummary | undefined;
 }) {
   /* 类别 → 是否展开。**初始全部展开**（把每个类别先表一次态），收起是「先看
      别的类别」的临时动作，默认折着等于把当前模型藏起来。 */
@@ -237,7 +241,7 @@ function ModelNav({
             <TreeChildren className="flex flex-col gap-0.5" depth={1}>
               {group.models.map((c) => {
                 const active = activeModel === c.name;
-                const adapted = adaptedCountOf(c.name) > 0;
+                const configured = sourceOf(c.name);
                 return (
                   /* 全名悬停提示走 `ui/hint`（P82：原生 title= 不走）——行名
                      truncate 后看不全，Hover 看全名是这一行的显性需求。 */
@@ -260,14 +264,14 @@ function ModelNav({
                       variant="ghost"
                     >
                       <span className="min-w-0 flex-1 truncate text-left">{c.name}</span>
-                      {adapted && (
+                      {configured && (
                         <span
                           className={cn(
                             "text-2xs shrink-0",
                             active ? "text-primary/70" : "text-ink-fainter",
                           )}
                         >
-                          已配
+                          {configured.official ? "官方" : "云端"}
                         </span>
                       )}
                     </Button>
@@ -417,6 +421,9 @@ export function ModelAdaptersView() {
     addMode,
     save,
     saving,
+    officialEditable,
+    officialSaving,
+    saveOfficial,
     reset,
     message,
     summary,
@@ -427,10 +434,7 @@ export function ModelAdaptersView() {
   /* 当前展示哪张适配卡（#3622：所有模式不再一条条堆叠，同一时刻只显示一个）。 */
   const [activeMode, setActiveMode] = React.useState<string | null>(null);
 
-  const adaptedCount = React.useMemo(
-    () => new Map(summary.map((s) => [s.name, s.modes.length])),
-    [summary],
-  );
+  const summaryByName = React.useMemo(() => new Map(summary.map((s) => [s.name, s])), [summary]);
 
   const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
 
@@ -484,9 +488,9 @@ export function ModelAdaptersView() {
             ) : (
               <ModelNav
                 activeModel={selectedModel}
-                adaptedCountOf={(name) => adaptedCount.get(name) ?? 0}
                 candidates={candidates}
                 onSelect={selectModel}
+                sourceOf={(name) => summaryByName.get(name)}
               />
             )}
           </nav>
@@ -591,6 +595,22 @@ export function ModelAdaptersView() {
                     主 CTA 档（h-auto px-4 py-2），与全站其余实心按钮同形。
                     「还原默认」（ISSUE #3741）回到服务端当前存档，与保存并列。 */}
                 <div className="mt-4 flex items-center justify-end gap-2">
+                  {/* 保存为官方预制（ISSUE #5401）：开发期把当前草稿写进入库基线，
+                      与「保存适配器」（落 DB = 云端用户存档）并列成两档。正式包里
+                      没有源码基线，服务端按 isDevCheckout 藏起这颗按钮 —— 藏与写
+                      同一条判据，不会出现「按钮在、点了却报错」。 */}
+                  {officialEditable && (
+                    <Button
+                      className="h-auto px-4 py-2"
+                      disabled={officialSaving || saving}
+                      onClick={() => {
+                        void saveOfficial();
+                      }}
+                      variant="outline"
+                    >
+                      {officialSaving ? "写入中…" : "保存为官方预制"}
+                    </Button>
+                  )}
                   <Button
                     className="h-auto px-4 py-2"
                     disabled={saving}
