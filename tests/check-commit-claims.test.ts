@@ -13,6 +13,15 @@ import { extractClaims } from "../scripts/gates/check-commit-claims.mjs";
 const { test, expect: repoExpect } = defineGateRepo({
   script: "gates/check-commit-claims.mjs",
   dirs: ["docs/standards", "src"],
+  /* 「被删路径的残余引用」那一格（ISSUE #5432）是**同目录的第二个模块**，由
+   * `check-commit-claims.mjs` 静态 import —— 夹具不自动带它（自动补齐只认
+   * `.cjs` / `.ts` 的 `require` 族，本模块是 `.mjs`）。 */
+  copy: [
+    {
+      from: "scripts/gates/claimed-file-retirement.mjs",
+      to: "scripts/gates/claimed-file-retirement.mjs",
+    },
+  ],
   workdir: "commit-claims",
   /* 夹具就绪后 `git init` 一个空仓库：本判据的被测输入就是**提交对象**
    * （树 / 信息 / diff 名单），没有提交历史它无从判起。 */
@@ -274,6 +283,112 @@ test("取不到那个提交 → 退出码 2（核对过程本身失败，与「�
   const { code, output } = repo.run(["--commit", "deadbeefdeadbeef"]);
   repoExpect(code).toBe(2);
   repoExpect(output).toContain("取不到要审的提交");
+});
+
+/* ── ⑩ 被删路径的残余引用（ISSUE #5432 / 规范 §11.23.5.2.2）─────────── */
+
+test("声称「连带退役」之后，树上还有人 import 被删的那份 → 红（#5432 现场）", ({ repo }) => {
+  /* 立案形状：11 份文件被删掉，而 `HomePage.tsx` 一行没改、仍然 import 其中两份，
+   * `vi.mock` 指着其中一份，覆盖率登记指着其中三份。提交说明里逐条写着
+   * 「连带退役」的五项，一项都没做。这里把它压到最小：删 `b.ts`、`c.ts` 仍 import 它。 */
+  repo.write("src/b.ts", "export const b = 1;\n");
+  repo.write("src/c.ts", 'import { b } from "./b";\nexport const c = b;\n');
+  commitAll(repo, "chore: 起点");
+
+  repo.git("rm", "-q", "src/b.ts");
+  commitAll(
+    repo,
+    "refactor(src): 撤掉 b\n\n## Removed\n\n- `src/a.ts`、`src/b.ts` 整份删除；覆盖率登记同批撤掉。",
+  );
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(1);
+  repoExpect(output).toContain("src/b.ts");
+  repoExpect(output).toContain("src/c.ts:1");
+  repoExpect(output).toContain("仍有引用");
+});
+
+test("声称退役、树上也确实没人引用了 → 绿", ({ repo }) => {
+  repo.write("src/b.ts", "export const b = 1;\n");
+  commitAll(repo, "chore: 起点");
+  repo.git("rm", "-q", "src/b.ts");
+  commitAll(repo, "refactor(src): 撤掉 b\n\n- `src/b.ts` 整份删除；登记同批撤掉。");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(0);
+  repoExpect(output).toContain("被删路径没有残余引用");
+});
+
+test("**没声称**的删除不查（判据只判提交信息里写过的那件事）", ({ repo }) => {
+  /* 这一格是「不新造通用扫描器」的判据面：删了文件、树上还有人 import，
+   * 但提交说明里一个字都没提「连带退役」⇒ 什么都不查。那一形由 `typecheck` /
+   * 死 mock 门禁 / `coverage-targets-exist` 各自的地盘兜（#5419 那次它们全在场且全红）。 */
+  repo.write("src/b.ts", "export const b = 1;\n");
+  repo.write("src/c.ts", 'import { b } from "./b";\nexport const c = b;\n');
+  commitAll(repo, "chore: 起点");
+  repo.git("rm", "-q", "src/b.ts");
+  commitAll(repo, "refactor(src): 收掉 b");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(0);
+  repoExpect(output).toContain("被删路径没有残余引用");
+});
+
+test("覆盖率登记那类「字符串里点名整条路径」也算引用", ({ repo }) => {
+  /* #5432 现场的第二处：`vitest.config.ts` 的门槛键还指着被删的文件 —— 它不在
+   * import 图上，`typecheck` 看不见它，`coverage-targets-exist` 才是它的执行者。
+   * 这一格判的就是「登记也算引用」。 */
+  repo.write("src/b.ts", "export const b = 1;\n");
+  repo.write("src/registry.ts", 'export const KEYS = ["src/b.ts"];\n');
+  commitAll(repo, "chore: 起点");
+  repo.git("rm", "-q", "src/b.ts");
+  commitAll(repo, "refactor(src): 撤掉 b\n\n- `src/b.ts` 整份删除；覆盖率登记同批撤掉。");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(1);
+  repoExpect(output).toContain("src/registry.ts:1");
+});
+
+test("`changelog.d/` 碎片点名被删路径是**应该的**，不算残余引用", ({ repo }) => {
+  /* 碎片就是「这次删了什么」的记录。把它读成残余引用，等于让判据罚掉合规的碎片
+   * （#5432 自己的碎片第 10 行就是那四份文件）。 */
+  repo.write("src/b.ts", "export const b = 1;\n");
+  commitAll(repo, "chore: 起点");
+  repo.git("rm", "-q", "src/b.ts");
+  repo.write("changelog.d/1-drop-b.md", "## Removed\n\n- `src/b.ts` 整份删除；登记同批撤掉。\n");
+  commitAll(repo, "refactor(src): 撤掉 b\n\n- `src/b.ts` 整份删除；登记同批撤掉。");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(0);
+  repoExpect(output).toContain("被删路径没有残余引用");
+});
+
+test("改名走的旧路径同样判（`R` 那一行的旧侧）", ({ repo }) => {
+  repo.write("src/b.ts", "export const b = 1;\n");
+  repo.write("src/c.ts", 'import { b } from "./b";\nexport const c = b;\n');
+  commitAll(repo, "chore: 起点");
+  repo.git("mv", "src/b.ts", "src/bb.ts");
+  commitAll(repo, "refactor(src): b 改名 b b\n\n- `src/b.ts` 整份删除并改名；引用同批改掉。");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD"]);
+  repoExpect(code).toBe(1);
+  repoExpect(output).toContain("src/c.ts:1");
+});
+
+test("`--json` 也带这一格的自足读数（消费方不必合流）", ({ repo }) => {
+  repo.write("src/b.ts", "export const b = 1;\n");
+  repo.write("src/c.ts", 'import { b } from "./b";\nexport const c = b;\n');
+  commitAll(repo, "chore: 起点");
+  repo.git("rm", "-q", "src/b.ts");
+  commitAll(repo, "refactor(src): 撤掉 b\n\n- `src/b.ts` 整份删除；登记同批撤掉。");
+
+  const { code, output } = repo.run(["HEAD~1..HEAD", "--json"]);
+  repoExpect(code).toBe(1);
+  const parsed: unknown = JSON.parse(output);
+  repoExpect(
+    isRecord(parsed) && isRecord(parsed.retirement) ? parsed.retirement.factsOk : null,
+  ).toBe(true);
+  repoExpect(JSON.stringify(parsed)).toContain("src/b.ts");
 });
 
 /* ── 纯函数：句式抽取（不碰 git，两种语序与「不出现」）───────────── */
