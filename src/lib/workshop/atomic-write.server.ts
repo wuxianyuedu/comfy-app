@@ -28,3 +28,22 @@ export async function atomicWriteText(file: string, text: string): Promise<void>
     throw error;
   }
 }
+
+/**
+ * 「内容相同就跳过」的原子写：目标文件在 `src/` 树内时，每次写入都会触发
+ * Turbopack 增量重编译——同内容重复保存不该再付一波重编译。
+ *
+ * @returns 是否真的写了（`false` = 与磁盘现值逐字节相同，跳过）。
+ */
+export async function atomicWriteTextIfChanged(file: string, text: string): Promise<boolean> {
+  try {
+    const current = await fs.readFile(file, "utf8");
+    if (current === text) {
+      return false;
+    }
+  } catch {
+    /* 读不到（不存在）→ 按「需要写」处理。 */
+  }
+  await atomicWriteText(file, text);
+  return true;
+}
