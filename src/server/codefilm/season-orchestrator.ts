@@ -16,7 +16,8 @@ import { checkSeason, seasonToEpisodes } from "~/lib/codefilm/season-contract";
 import type { SeasonContract } from "~/lib/codefilm/season-contract";
 import { assertSeasonOwner } from "~/server/api/routers/series-shared";
 
-type Context = Parameters<typeof assertSeasonOwner>[0];
+/** 整季编排的最小调用上下文（导出以纳入 API 文档，ISSUE #5380）。 */
+export type Context = Parameters<typeof assertSeasonOwner>[0];
 
 export type RenderSeasonInput = {
   ctx: Context;
