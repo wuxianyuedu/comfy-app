@@ -457,7 +457,7 @@ export function classifyIsMerged(v) {
  * 读 PR JSON 的判决字段（同样只读 `data.*`）。
  *
  * @param {{data?:{number?:number|string,mergeable_state?:string,blocked_on?:string,is_merged?:boolean,state?:string,title?:string,base?:{ref?:string}}} | null} json 解析结果
- * @returns {{number:number|null,mergeableState:string,blockedOn:string,isMerged:boolean,isMergedTri:"merged"|"not_merged"|"unknown",state:string,title:string,baseBranch:string,headSha:string,headBranch:string}} 归一后的字段
+ * @returns {{number:number|null,mergeableState:string,blockedOn:string,isMerged:boolean,isMergedTri:"merged"|"not_merged"|"unknown",state:string,title:string,baseBranch:string,headSha:string,headBranch:string,baseSha:string,hasPatches:boolean}} 归一后的字段
  *   `title` 是平台上这条 PR 的**现标题**（合并那一跳取 squash 标题要用它，ISSUE #2806）。
  *   `baseBranch` 是平台 `base.ref` 去 `refs/heads/` 后的分支名（ISSUE #3021：标题与
  *   diffstat 的区间跟它走，不跟本地 upstream）。缺键给空串，调用方按「取不到」处理。
@@ -466,6 +466,10 @@ export function classifyIsMerged(v) {
  *   平台在 `head.sha` 里留着源分支头那一笔（squash 改的只是主干那笔），缺键给空串。
  *   `headBranch` 是源分支名（`head.ref` 去 `refs/heads/`；清单截断时按它核对
  *   「落盘读数记的那条 PR 是不是这条分支的」—— 对 base 比会恒真，#3811）。
+ *   `baseSha` 是目标分支头的 sha（`--status` 的「这枚 PR 还有没有内容」要拿它去取
+ *   base 侧内容，ISSUE #5475）：缺键给空串 ⇒ 那格落「没有 base 读数」，不猜 HEAD。
+ *   `hasPatches` = 平台有没有在 PR 详情里带文件差异片段（`data.files`）：缺键按 false，
+ *   差异不在手上时那格只能落 `unknown`，不冒充「零内容」。
  */
 export function readPullVerdict(json) {
   /* 信封解包走单一出处（ISSUE #3060）：「data 缺了」与「拆错层」在这里分型。 */
@@ -484,6 +488,8 @@ export function readPullVerdict(json) {
     baseBranch: String(d.base?.ref ?? "").replace(/^refs\/heads\//, ""),
     headSha: String(d.head?.sha ?? ""),
     headBranch: String(d.head?.ref ?? "").replace(/^refs\/heads\//, ""),
+    baseSha: String(d.base?.sha ?? ""),
+    hasPatches: Array.isArray(d.files) && d.files.length > 0,
   };
 }
 
@@ -638,7 +644,7 @@ export function looksNewlineMangled(msg) {
  * ⚠️ 它**不**保证恒退 0：dry-run 免掉的是「执行写动作」，不免掉「报出阻塞」。正在
  * `master` 上、或缺 `changelog.d/` 碎片时照样退 1 —— 一个会藏掉阻塞事实的预览比不预览更糟。
  *
- * @param {{branch:string,sha:string,slug:string,adds:string[],hasMessage:boolean,merge:boolean,noCommit?:boolean,closeIssue?:boolean,asMerged?:number|null,cleanBranch?:boolean,reap?:boolean,handle?:string|null,claim?:number|null,release?:number|null,claims?:boolean,comment?:boolean,branches?:boolean,newIssue?:boolean,diagnose?:boolean,stageLog?:boolean,fetchIssue?:number|string|null,screenshotReply?:number|null,createBranch?:string|null,remote?:string|null,baseBranch?:string|null,prBodyFile?:boolean}} st 当前状态
+ * @param {{branch:string,sha:string,slug:string,adds:string[],hasMessage:boolean,merge:boolean,noCommit?:boolean,closeIssue?:boolean,asMerged?:number|null,cleanBranch?:boolean,reap?:boolean,handle?:string|null,claim?:number|null,release?:number|null,claims?:boolean,comment?:boolean,branches?:boolean,status?:boolean,newIssue?:boolean,diagnose?:boolean,stageLog?:boolean,fetchIssue?:number|string|null,screenshotReply?:number|null,createBranch?:string|null,remote?:string|null,baseBranch?:string|null,prBodyFile?:boolean}} st 当前状态
  * @returns {string[]} 逐条命令
  */
 export function planCommands(st) {
@@ -789,6 +795,13 @@ export function planCommands(st) {
     p.push(
       `cnb issues get-issue --repo ${st.slug} --number <n> -v（建后回读：标题 / 优先级 / 标签）`,
     );
+  }
+  /* 「这枚 PR 还有没有内容」（ISSUE #5475）：`--status` 那一格的两条读命令。平台侧
+   * 算出来的逐文件 patch + base 当前内容（`git show <base sha>:<路径>`）—— 两条都是读，
+   * 这条读数一次也不写平台、一次也不关单（关闭要人点名，硬规则 28 红线 ①）。 */
+  if (st.status) {
+    p.push(`cnb pulls list-pull-files --repo ${st.slug} --number <n> -v`);
+    p.push(`git show <base sha>:<文件>（逐文件取 base 当前内容，与平台给的 patch 比对）`);
   }
   p.push(`cnb build get-build-logs --repo ${st.slug} -v`);
   p.push(`cnb build get-build-status --repo ${st.slug} --sn <sn> -v`);
