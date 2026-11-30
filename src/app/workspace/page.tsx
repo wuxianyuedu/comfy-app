@@ -240,18 +240,6 @@ export default function WorkspacePage() {
     [handleOpenServerProject],
   );
 
-  const handleHomeNavigate = useCallback(
-    (view: WorkspaceView) => {
-      // 接受任何已注册的 WorkspaceView id；"home" 就是当前视图，
-      // 所以再点它是个空操作。
-      if (view === "home") {
-        return;
-      }
-      navigateTo(view);
-    },
-    [navigateTo],
-  );
-
   // HomePage "查看全部" → switch to the "项目" (works) tab.
   const handleShowAllProjects = useCallback(() => {
     navigateTo("works");
@@ -373,7 +361,6 @@ export default function WorkspacePage() {
             onDeleteProject={handleDeleteProject}
             onEnterProject={refreshActiveProject}
             onExitProject={exitProject}
-            onHomeNavigate={handleHomeNavigate}
             onNavigate={handleNavSelect}
             onNewProject={handleNewProject}
             onOpenCanvasProject={handleOpenCanvasProject}
