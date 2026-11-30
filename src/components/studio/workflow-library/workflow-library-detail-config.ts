@@ -61,7 +61,9 @@ export type WorkflowLibraryDetailProps = {
   isExportBusy: (id: string) => boolean;
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
-  /** 本地工作流一键转在线（ISSUE #4372）。 */
+  /** 磁盘工作流一键转官方（#5394）。 */
+  onConvertToOfficial: (id: string, name: string) => void;
+  /** 磁盘工作流一键转云端（ISSUE #4372 / #5394）。 */
   onConvertToOnline: (id: string, name: string) => void;
   onDelete: (id: string, name: string) => void;
   onDownload: (id: string, name: string) => void;
@@ -161,6 +163,7 @@ export function visibleDetailTabs(
       (tab.key !== "appMode" ||
         workflow === null ||
         workflow === undefined ||
+        workflow.source === "disk" ||
         workflow.source === "local"),
   );
 }

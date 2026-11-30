@@ -44,6 +44,7 @@ const LIST_ROW_COLUMNS = {
   taskType: workflowTemplate.taskType,
   modes: workflowTemplate.modes,
   defaultMode: workflowTemplate.defaultMode,
+  origin: workflowTemplate.origin,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
   hasRaw: workflowTemplate.hasRaw,
@@ -207,6 +208,8 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     defaultMode?: string | null;
     modes?: Array<string>;
     name: string;
+    /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
+    origin?: "official" | "cloud";
     paramMap?: unknown;
     positions?: unknown;
     rawJson?: unknown;
@@ -233,6 +236,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         sourcePath: input.sourcePath ?? undefined,
         sourceChecksum: input.sourceChecksum ?? undefined,
         sourceMtime: input.sourceMtime ?? undefined,
+        origin: input.origin ?? "cloud",
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,
@@ -279,6 +283,8 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
           taskType: s.taskType,
           modes: JSON.stringify(s.modes),
           defaultMode: s.defaultMode ?? undefined,
+          /* 仓库固件 = 官方工作流（#5394）：与用户自建的云端行用 origin 分开。 */
+          origin: "official",
           rawJson: s.rawJson,
           paramMap:
             s.timeoutMs === null || s.timeoutMs === undefined || !isPlainRecord(s.paramMap)

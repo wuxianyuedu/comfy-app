@@ -368,6 +368,11 @@ export const workflowTemplate = sqliteTable(
     taskType: text("taskType").notNull().default("TXT2IMG"),
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
+    /* 工作流来源分类（#5394）：disk = 跟踪磁盘文件（临时版），official = 随仓库
+     * 固件种入的内置工作流，cloud = 存用户库的在线工作流。有 sourcePath 时一律
+     * 归 disk；这一列只在在线行上区分 official / cloud。固件经 ensureBuiltIns
+     * 落库时写成 official，存量在线行默认 cloud。 */
+    origin: text("origin").notNull().default("cloud"),
     paramMap: text("paramMap", { mode: "json" }),
     workflowIO: text("workflowIO", { mode: "json" }),
     rawJson: text("rawJson", { mode: "json" }),

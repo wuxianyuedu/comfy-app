@@ -29,7 +29,7 @@ import {
 } from "~/lib/workflow/workflow-types";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { parseWorkflowParamMap } from "~/lib/workflow/workflow-param-map";
-import type { WorkflowListRow } from "~/lib/workflow/workflow-list-types";
+import { workflowOriginOf, type WorkflowListRow } from "~/lib/workflow/workflow-list-types";
 import { lastSegments } from "~/lib/path-display";
 import { ensureBuiltinWorkflows } from "~/lib/workflow/builtin-workflows/ensure.server";
 import {
@@ -310,7 +310,10 @@ export const workflowListProcedures = {
            * 路由只负责把它收窄，不在出口再抄一份声明（ISSUE #1460）。 */
           paramMap: parseWorkflowParamMap(list.paramMap),
           sourcePath: list.sourcePath,
-          source: list.sourcePath === null ? "online" : "local",
+          /* 来源三分（#5394）：有 sourcePath 即磁盘临时版；在线行按 origin 分
+           * 随仓库种入的 official 与存用户库的 cloud。 */
+          origin: workflowOriginOf(list),
+          source: workflowOriginOf(list),
           typeLabel: def?.label ?? list.taskType,
           typeCategory: def?.category ?? "image",
           typeDescription: def?.description ?? "",

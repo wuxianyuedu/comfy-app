@@ -1,0 +1,1 @@
+ALTER TABLE `workflowTemplate` ADD `origin` text DEFAULT 'cloud' NOT NULL;

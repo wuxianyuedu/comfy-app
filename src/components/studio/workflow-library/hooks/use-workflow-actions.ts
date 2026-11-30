@@ -26,6 +26,11 @@ export type UseWorkflowActionsArgs = {
     RouterInputs["workflow"]["convertToOnline"],
     RouterOutputs["workflow"]["convertToOnline"]
   >;
+  /** 磁盘工作流转官方（#5394）。 */
+  convertOfficialMut: MutateAsyncLike<
+    RouterInputs["workflow"]["convertToOfficial"],
+    RouterOutputs["workflow"]["convertToOfficial"]
+  >;
   createMut: MutateAsyncLike<
     RouterInputs["workflow"]["create"],
     RouterOutputs["workflow"]["create"]
@@ -85,6 +90,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     resyncMut,
     createMut,
     convertMut,
+    convertOfficialMut,
     publishMut,
     exportMut,
   } = args;
@@ -313,6 +319,23 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [runConvert, convertMut, report, load],
   );
 
+  /** 磁盘工作流转官方（#5394）：与转云端同为解除磁盘跟踪，origin 落 official。 */
+  const handleConvertToOfficial = useCallback(
+    async (id: string, name: string) => {
+      await runConvert(id, async () => {
+        const result = await runAsyncAction(() => convertOfficialMut.mutateAsync({ id }), {
+          report,
+          failureText: "转换失败",
+          successText: `已转为官方工作流：${name}`,
+        });
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [runConvert, convertOfficialMut, report, load],
+  );
+
   /** 本地行推送到同名在线稳定版（#5338）：本地行原地不动，在线侧 find-or-create
    *  并按 #4377 同步内容。成功后刷新列表（在线侧徽标出现 / 已存在时内容更新）；
    *  断线清单（broken）由详情视图的更新报告承载，这里只 toast 成败。 */
@@ -388,6 +411,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     downloadJson,
     resyncWorkflow,
     handleConvertToOnline,
+    handleConvertToOfficial,
     handlePublishToOnline,
     handleExportForLocalEdit,
     handleLoadPending,

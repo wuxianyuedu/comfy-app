@@ -124,7 +124,8 @@ describe("本地工作流一键转在线（ISSUE #4372）", () => {
 
     const after = await caller.list(undefined);
     const row = after.workflows.find((w) => w.id === id);
-    expect(row?.source).toBe("online");
+    expect(row?.source).toBe("cloud");
+    expect(row?.origin).toBe("cloud");
     const pending = after.localPending.find((p) => p.sourcePath === sourcePath);
     expect(pending?.name).toBe("转在线工作流");
   });
@@ -155,5 +156,42 @@ describe("本地工作流一键转在线（ISSUE #4372）", () => {
     const caller = createCaller(makeCtx());
     const env = await errorEnvelope(caller.convertToOnline({ id: "wf-other" }));
     expect(env.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("磁盘工作流一键转官方（#5394）", () => {
+  it("转换后解除磁盘跟踪、origin=official，列表归为官方", async () => {
+    const { id } = seedLocalWorkflow("wf-official", "转官方工作流");
+    const caller = createCaller(makeCtx());
+
+    const res = await caller.convertToOfficial({ id });
+    expect(res).toEqual({ ok: true, converted: true });
+
+    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
+    expect(row?.sourcePath).toBeNull();
+    expect(row?.sourceMtime).toBeNull();
+    expect(row?.sourceChecksum).toBeNull();
+    expect(row?.origin).toBe("official");
+    /* 内容列不动。 */
+    expect(row?.name).toBe("转官方工作流");
+    expect(row?.rawJson).toEqual(RAW);
+
+    const listRow = (await caller.list(undefined)).workflows.find((w) => w.id === id);
+    expect(listRow?.source).toBe("official");
+    expect(listRow?.origin).toBe("official");
+  });
+
+  it("已是在线的行重复转官方幂等（converted:false）", async () => {
+    const { id } = seedLocalWorkflow("wf-official-idem", "幂等官方工作流");
+    const caller = createCaller(makeCtx());
+    await caller.convertToOfficial({ id });
+    expect(await caller.convertToOfficial({ id })).toEqual({ ok: true, converted: false });
+  });
+
+  it("不存在的 id → NOT_FOUND", async () => {
+    const caller = createCaller(makeCtx());
+    expect((await errorEnvelope(caller.convertToOfficial({ id: "no-such" }))).code).toBe(
+      "NOT_FOUND",
+    );
   });
 });
