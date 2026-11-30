@@ -3,8 +3,12 @@ import {
   deriveFormatFlags,
   deriveLocalRootsHint,
   deriveSyncFlags,
+  countBySource,
   filterPending,
+  filterWorkflows,
   isTechnicalName,
+  SOURCE_LABELS,
+  sourceOf,
   type PendingRow,
   type WorkflowRow,
 } from "./workflow-library-config";
@@ -172,8 +176,9 @@ describe("filterPending 待载入行筛选（#4465）", () => {
     expect(filterPending(pending, { ...base, search: "alp" })).toEqual([pending[0]!]);
   });
 
-  it("切到「在线工作流」→ 本地待载入项整块隐藏（既有口径）", () => {
-    expect(filterPending(pending, { ...base, source: "online" })).toEqual([]);
+  it("切到「官方 / 云端」→ 磁盘待载入项整块隐藏（既有口径）", () => {
+    expect(filterPending(pending, { ...base, source: "official" })).toEqual([]);
+    expect(filterPending(pending, { ...base, source: "cloud" })).toEqual([]);
   });
 
   it("类型 / 模型筛选激活 → 待载入项隐藏（与计数口径一致：不进具体分类）", () => {
@@ -182,7 +187,51 @@ describe("filterPending 待载入行筛选（#4465）", () => {
     expect(filterPending(pending, { ...base, model: "z-Image" })).toEqual([]);
   });
 
-  it("来源=local 时待载入项保留（它们本来就来自磁盘）", () => {
-    expect(filterPending(pending, { ...base, source: "local" })).toEqual(pending);
+  it("来源=disk 时待载入项保留（它们本来就来自磁盘）", () => {
+    expect(filterPending(pending, { ...base, source: "disk" })).toEqual(pending);
+  });
+});
+
+describe("来源三分（#5394）：磁盘 / 官方 / 云端", () => {
+  const disk = makeRow({ id: "d", name: "disk-wf", source: "disk", sourcePath: "D:/w/d.json" });
+  const official = makeRow({
+    id: "o",
+    name: "official-wf",
+    source: "official",
+    origin: "official",
+  });
+  const cloud = makeRow({ id: "c", name: "cloud-wf", source: "cloud", origin: "cloud" });
+
+  it("sourceOf 按服务端 source 三分；缺省时按 sourcePath + origin 兜底", () => {
+    expect(sourceOf(disk)).toBe("disk");
+    expect(sourceOf(official)).toBe("official");
+    expect(sourceOf(cloud)).toBe("cloud");
+    expect(sourceOf(makeRow({ sourcePath: "D:/w/x.json" }))).toBe("disk");
+    expect(sourceOf(makeRow({ origin: "official" }))).toBe("official");
+    expect(sourceOf(makeRow())).toBe("cloud");
+    expect(sourceOf(makeRow({ source: "local-pending" }))).toBe("disk");
+  });
+
+  it("统一命名：磁盘 / 官方 / 云端（树、徽标、页签共用）", () => {
+    expect(SOURCE_LABELS).toEqual({ disk: "磁盘", official: "官方", cloud: "云端" });
+  });
+
+  it("countBySource 三分计数，待载入项只计入 disk", () => {
+    const pending: Array<PendingRow> = [{ id: "p", name: "p", sourcePath: "D:/w/p.json" }];
+    expect(countBySource([disk, official, cloud], pending)).toEqual({
+      all: 4,
+      disk: 2,
+      official: 1,
+      cloud: 1,
+    });
+  });
+
+  it("filterWorkflows 按三分来源筛选", () => {
+    const base = { model: "all", search: "", type: "all" } as const;
+    expect(filterWorkflows([disk, official, cloud], { ...base, source: "disk" })).toEqual([disk]);
+    expect(filterWorkflows([disk, official, cloud], { ...base, source: "official" })).toEqual([
+      official,
+    ]);
+    expect(filterWorkflows([disk, official, cloud], { ...base, source: "cloud" })).toEqual([cloud]);
   });
 });

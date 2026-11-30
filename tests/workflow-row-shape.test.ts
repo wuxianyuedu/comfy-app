@@ -59,9 +59,11 @@ describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460�
     expect(route).not.toContain(".toISOString()");
   });
 
-  it("`source` 是三档联合（占位行的 local-pending 在列）", () => {
+  it("`source` 是来源三分联合（磁盘 / 官方 / 云端 + 占位行的 local-pending）", () => {
     const code = readSource(CONFIG);
-    expect(code).toMatch(/"local"\s*\|\s*"online"\s*\|\s*"local-pending"/);
+    expect(code).toMatch(/"disk"\s*\|\s*"official"\s*\|\s*"cloud"\s*\|\s*"local-pending"/);
+    /* origin 是在线行区分官方 / 云端的标记，视图声明也要带上（#5394）。 */
+    expect(code).toMatch(/origin\?:\s*"disk"\s*\|\s*"official"\s*\|\s*"cloud";/);
   });
 
   it("`paramMap` 走权威类型，不再是一层 key → string", () => {

@@ -84,11 +84,15 @@ export type WorkflowListRow = {
   /** 一条工作流可以同时声明多个模式；为空时 UI 退回用 `[taskType]` 展示。 */
   modes: Array<string>;
   name: string;
+  /** 来源分类（#5394）：disk = 磁盘临时版，official = 随仓库固件种入的内置工作流，
+   *  cloud = 存用户库的在线行。有 `sourcePath` 时一律 disk，这一列只区分后两者。 */
+  origin: "disk" | "official" | "cloud";
   /** `paramMap` JSON 列，形状见 `WorkflowParamMap`。 */
   paramMap: WorkflowParamMap | null;
-  /** 分类：有 `sourcePath` 即 local，否则 online；`"local-pending"` 只出现在
-   *  「本地待导入」占位行上（`workflow-local-roots` 的 `LocalPendingRow`）。 */
-  source: "local" | "online" | "local-pending";
+  /** 分类：有 `sourcePath` 即 disk（原 local），否则按 origin 分 official / cloud；
+   *  `"local-pending"` 只出现在「本地待导入」占位行上（`workflow-local-roots` 的
+   *  `LocalPendingRow`）。 */
+  source: "disk" | "official" | "cloud" | "local-pending";
   /** 导入来源在磁盘上的绝对路径；在线行为 null。 */
   sourcePath: string | null;
   /** 该文件落在哪个已配置的 `LOCAL_WORKFLOWS_PATH`（原样路径）下。 */
@@ -102,3 +106,16 @@ export type WorkflowListRow = {
   workflowIO: WorkflowIOMap;
 } & DiskSyncFlags &
   ExecutionFlags;
+
+/** 列表行的来源三分（#5394）：有 sourcePath 即磁盘临时版；在线行按 origin
+ *  分随仓库固件种入的 official 与存用户库的 cloud。服务端出口与前端视图
+ *  共用这一份判据，不在两处各写一遍三元。 */
+export function workflowOriginOf(row: {
+  origin: string;
+  sourcePath: string | null;
+}): "disk" | "official" | "cloud" {
+  if (row.sourcePath !== null && row.sourcePath !== "") {
+    return "disk";
+  }
+  return row.origin === "official" ? "official" : "cloud";
+}

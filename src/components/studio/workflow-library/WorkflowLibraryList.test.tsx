@@ -327,10 +327,12 @@ describe("列表只单行显示（#4667）", () => {
     expect(screen.queryByText("特殊模型标签乙")).toBeNull();
   });
 
-  it("任务类型徽标保留在单行上（基本信息）", () => {
+  it("任务类型徽标保留在树叶子行上（基本信息；分组标题也显示同一文案）", () => {
     renderList({ workflows: [row({ name: "image_z_image_int8_t2i", taskType: "T2I" })] });
 
-    expect(screen.getByText("文生图")).toBeInTheDocument();
+    /* 树形化后「文生图」同时出现在分组标题与叶子行的类型徽标上，所以按行
+     * （treeitem）断言徽标仍在，而不是用全局单命中查询。 */
+    expect(screen.getByRole("treeitem").textContent).toContain("文生图");
   });
 });
 

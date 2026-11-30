@@ -175,8 +175,9 @@ describe("useWorkflowLibrary", () => {
     expect(result.current.pendingRows).toHaveLength(1);
     expect(result.current.sourceCounts).toEqual({
       all: 3,
-      local: 2,
-      online: 1,
+      cloud: 1,
+      disk: 2,
+      official: 0,
     });
     expect(result.current.typeCounts).toEqual({
       all: 3,

@@ -76,7 +76,8 @@ export function WorkflowLibraryDetailView({
     patchWorkflowIO,
     usable,
     canResync,
-    canConvert,
+    canConvertOfficial,
+    canConvertCloud,
     canExportLocal,
     canPublish,
     missing,
@@ -84,7 +85,8 @@ export function WorkflowLibraryDetailView({
     busyDownload,
     busyExport,
     busyResync,
-    busyConvert,
+    busyConvertOfficial,
+    busyConvertCloud,
     busyPublish,
     actions,
   } = controller;
@@ -182,13 +184,15 @@ export function WorkflowLibraryDetailView({
     /* SAFETY: 类型断言已复核 */
     <div className="bg-panel-deep flex h-full flex-col overflow-hidden">
       <DetailHeader
-        busyConvert={busyConvert}
+        busyConvertCloud={busyConvertCloud}
+        busyConvertOfficial={busyConvertOfficial}
         busyDownload={busyDownload}
         busyExport={busyExport}
         busyPublish={busyPublish}
         busyResync={busyResync}
         busyUpdateJson={updateJson.submitting}
-        canConvert={canConvert}
+        canConvertCloud={canConvertCloud}
+        canConvertOfficial={canConvertOfficial}
         canExportLocal={canExportLocal}
         canPublish={canPublish}
         canResync={canResync}
@@ -196,7 +200,8 @@ export function WorkflowLibraryDetailView({
         isTechnical={isTechnical}
         meta={metaEditor}
         missing={missing}
-        onConvert={actions.convert}
+        onConvertCloud={actions.convert}
+        onConvertOfficial={actions.convertOfficial}
         onDelete={actions.remove}
         onDownload={actions.download}
         onEdit={actions.edit}
@@ -210,7 +215,7 @@ export function WorkflowLibraryDetailView({
           setUpdateJsonOpen(true);
         }}
         onUse={actions.use}
-        showUpdateJson={workflow.source === "online"}
+        showUpdateJson={canExportLocal}
         usable={usable}
         workflow={workflow}
       />
