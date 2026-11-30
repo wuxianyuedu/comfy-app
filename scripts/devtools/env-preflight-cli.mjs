@@ -35,6 +35,7 @@ import { checkEnvFile, envInitHint, REQUIRED_ENV_KEYS } from "./env-preflight.mj
 const TAG = "[env:preflight]";
 
 /** 退码 → 人读标签（`undefined` 落「没量到」：没见过的码不许被读成 OK）。 */
+/** @type {Record<number, string>} */
 const EXIT_LABEL = { 0: "OK", 1: "缺", 2: "没量到" };
 const root = path.resolve(import.meta.dirname, "..", "..");
 

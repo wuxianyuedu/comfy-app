@@ -58,7 +58,7 @@ export const FIX_ACTIONS = [
     id: "hooks",
     title: "接回提交门槛（core.hooksPath=.githooks）",
     /** @param {string} root @returns {{ok: boolean, note: string}} */
-    run: (root) => {
+    run: (/** @type {string} */ root) => {
       const res = runGateStep(process.execPath, ["scripts/install-git-hooks.mjs"], {
         cwd: root,
         timeoutMs: 120_000,
@@ -69,7 +69,7 @@ export const FIX_ACTIONS = [
   {
     id: "env",
     title: "生成 / 补齐 .env",
-    run: (root) => {
+    run: (/** @type {string} */ root) => {
       const res = runGateStep(process.execPath, ["scripts/devtools/env-init.mjs"], {
         cwd: root,
         timeoutMs: 120_000,
@@ -80,7 +80,7 @@ export const FIX_ACTIONS = [
   {
     id: "python-venv",
     title: "准备 comfy-cli 的 Python venv",
-    run: (root) => {
+    run: (/** @type {string} */ root) => {
       const res = runPnpmSync(["exec", "node", "scripts/devtools/setup-comfy-cli-venv.mjs"], {
         cwd: root,
         timeoutMs: 900_000,

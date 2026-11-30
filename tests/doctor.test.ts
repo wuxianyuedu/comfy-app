@@ -70,14 +70,14 @@ describe("三态归一（`item` / `combineStates` / `countStates`）", () => {
 });
 
 describe("退码 → 三态的唯一翻译表", () => {
-  test.each([
+  test.for([
     [0, "ok"],
     [1, "missing"],
     [2, "unknown"],
     /* `null`（被信号打死 / 起不来）与别的码都不构成结论 —— 这一支最容易写成 `ok`。 */
     [null, "unknown"],
     [130, "unknown"],
-  ])("退出码 %s → %s", (code, state) => {
+  ] as const)("退出码 %s → %s", ([code, state]) => {
     expect(stateFromExitCode(code)).toBe(state);
   });
 });
@@ -207,12 +207,12 @@ describe("git hooks（硬规则 7 的接线面）", () => {
 });
 
 describe("检索 MCP（`agent:index` 的三档原样转出去）", () => {
-  test.each([
+  test.for([
     [0, "ok"],
     [1, "missing"],
     [2, "unknown"],
     [null, "unknown"],
-  ])("它的退出码 %s → %s", (code, state) => {
+  ] as const)("它的退出码 %s → %s", ([code, state]) => {
     expect(describeAgentIndex(code).state).toBe(state);
   });
 
