@@ -1687,10 +1687,16 @@
   地方（模型适配、模式契约编辑器、设置各分区、工作流库列表），悬浮说明里给出
   具体落点与迁移办法；④ 设置页「数据存放位置」分区按数据种类铺一张总表
   （每类数据一行，说清存在哪儿、迁移时怎么搬）；⑤ 本应用**不把数据托管到远端
-  服务**，所以登记表里没有「远端服务」这一类（不预置空转的位置）。
+  服务**，所以登记表里没有「远端服务」这一类（不预置空转的位置）；
+  ⑥ **只在某一运行形态下成立的落点，按形态收**（ISSUE #5450）：落在项目代码库里的
+  那几项（`repo-file` + `src/**`）登记了 `formats: ["dev-checkout"]` —— 免安装版 /
+  安装版（standalone 分发）的载荷里没有 `src/`（只有编译进产物的快照），那个形态下
+  徽标不画、总表不出行、也不留空节。形态由服务端给（`setting.runtimeFormat`，
+  与「官方预制可不可写」同一条 `isDevCheckout`），前端不自己探测。
 - 落点：`src/lib/data-location/data-locations.ts`、
   `src/components/data-location/`（徽标与总表）、
-  `src/app/(main)/settings/components/DataLocationSection.tsx`
+  `src/app/(main)/settings/components/DataLocationSection.tsx`、
+  `src/server/api/routers/setting.ts`（`runtimeFormat`）
 
 #### FR-ST-06 尺寸配置表（比例 × 分辨率）
 

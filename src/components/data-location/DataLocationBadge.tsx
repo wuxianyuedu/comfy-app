@@ -19,6 +19,10 @@
  *
  * 口径全部来自 `~/lib/data-location/data-locations`（登记本体的**唯一出处**），
  * 本件不持有任何落点字面量 —— 改落点时不需要碰界面。
+ *
+ * **这一个形态下不存在的落点直接不画**（ISSUE #5450）：`repo-file` 那几项落在项目
+ * 代码库里，standalone 分发（安装版 / 免安装版）的载荷里没有 `src/` —— 挂着徽标等于
+ * 让用户去自己的代码库里找一个不存在的东西。形态从 `useRuntimeFormat()` 取（服务端判）。
  */
 
 import { Badge } from "~/components/ui/badge";
@@ -27,10 +31,13 @@ import { Icon } from "~/components/ui/icon";
 import {
   DATA_LOCATION_CATEGORIES,
   DATA_LOCATIONS,
+  isDataLocationVisible,
   type DataLocationCategory,
   type DataLocationId,
 } from "~/lib/data-location/data-locations";
 import type { ReactNode } from "react";
+
+import { useRuntimeFormat } from "./hooks/use-runtime-format";
 
 /** 悬浮说明（ISSUE #3724）：单落点一行说完；多表落点按「表名：哪里用」逐行拆，
  * 不再挤成一句「A / B 表」。数据种类名与类别名徽标上已经有了，迁移话术对迁移
@@ -73,6 +80,10 @@ const HOVER_DEEPEN: Record<DataLocationCategory, string> = {
  * 存放在哪的额外描述）—— 落点与迁移办法都在上面的悬浮说明里。
  */
 export function DataLocationBadge({ id }: { id: DataLocationId }) {
+  const format = useRuntimeFormat();
+  if (!isDataLocationVisible(id, format)) {
+    return null;
+  }
   const entry = DATA_LOCATIONS[id];
   const category = DATA_LOCATION_CATEGORIES[entry.category];
   return (

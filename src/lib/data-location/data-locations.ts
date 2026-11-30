@@ -21,6 +21,13 @@
  *
  * `target` 与 `migration` 是**界面文案**（不是 Markdown）：落点那一句按等宽字体渲染，
  * 迁移那一句是一句能照着做的话，两者都不带反引号。
+ *
+ * **有的登记项只在某一类运行形态下成立**（ISSUE #5450）：免安装版 / 安装版（standalone
+ * 分发）里 **`src/` 不随包**，所以「项目默认存在项目的 `src/` 里」这类落点在那个形态下
+ * 根本不存在 —— 界面却照样挂着「项目代码库」那枚徽标，等于告诉用户「去你的代码库里找
+ * 这个文件」，而用户手上那份包里没有代码库（那一枚徽标正是 #5450 截图 2 圈出来的
+ * 东西）。形如有 `formats` 这一格的登记项，只在列出的形态里出现；没写这一格的
+ * （库 / 本机应用数据 / 本机磁盘 / 浏览器存储）在所有形态里都成立。
  */
 
 import { compareText } from "~/lib/ordered-set";
@@ -38,6 +45,21 @@ export type DataLocationCategory =
   | "database"
   | "local-disk"
   | "repo-file";
+
+/**
+ * 运行形态（ISSUE #5450）：「这台机器上跑的是哪一种应用」。
+ *
+ * 判据是**打包形态**，不是平台：`dev-checkout` 是在仓库检出里跑（`pnpm dev` /
+ * 启动器拉起的 dev server，`src/` 与 `data/` 都在盘上）；`standalone` 是分发形态
+ * （安装版的 `static/\**` 载荷、免安装版解压出来的那一份 —— 规范
+ * launch-and-build §7.7），载荷里**只有** `.next/` / `node_modules/` / `public/` /
+ * `scripts/` / `server.js`，`src/` 不在其中。
+ *
+ * 客户端侧怎么判见 `~/lib/shell/desktop-shell-client` 与设置页的
+ * `useRuntimeFormat`（那里读 `setting.runtimeFormat`，由服务端按可执行文件判）；
+ * 本模块只提供**纯数据**，不读任何运行期事实。
+ */
+export type DataLocationRunFormat = "dev-checkout" | "standalone";
 
 /** 一类存放位置的展示口径：图标 / 名称 / 徽标语义色。 */
 export type DataLocationCategoryInfo = {
@@ -76,6 +98,16 @@ export type DataKind =
 export type DataLocationEntry = {
   /** 存放位置类别（图标由这一层决定）。 */
   category: DataLocationCategory;
+  /**
+   * 这份落点在**哪些运行形态**下成立。省略 = 所有形态都成立（库 / 本机应用数据 /
+   * 本机磁盘 / 浏览器存储这四类与分发形态无关）。
+   *
+   * 目前唯一的取值是「`dev-checkout` 才成立」—— 也就是落点在项目代码库里的那几项
+   * （`repo-file` + `src/**`）。standalone 分发（安装版 / 免安装版）里 `src/` 不随包
+   * （`scripts/standalone-private-inputs.mjs` 的 `RUNTIME_SRC` 只放行运行期那几份），
+   * 那些文件只以「编译进产物的快照」形式存在，用户那边没有可迁移的副本（ISSUE #5450）。
+   */
+  formats?: Array<DataLocationRunFormat>;
   /** 这一份属于哪类数据。 */
   kind: DataKind;
   /** 数据种类的显示名。 */
@@ -263,6 +295,11 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
   },
   "mode-contract-project": {
     category: "repo-file",
+    /* 落点在项目代码库里（ISSUE #5450）：只有检出形态才有这份文件。
+     * standalone 分发里 src/ 不随包 —— 项目默认只以**编译进产物的快照**存在
+     * （model-mode-contract.ts 静态 import 的那份），没有可迁移的副本，界面也不该
+     * 再挂一枚「项目代码库」徽标（用户手上那份包里没有代码库）。 */
+    formats: ["dev-checkout"],
     kind: "mode-contract",
     kindLabel: "模式契约",
     migration:
@@ -311,6 +348,8 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
   },
   "sidebar-tab-project": {
     category: "repo-file",
+    /* 同上（ISSUE #5450）：standalone 里 src/ 不随包，只有编译进产物的快照。 */
+    formats: ["dev-checkout"],
     kind: "sidebar-tab",
     kindLabel: "侧栏页签行为",
     migration: "项目默认入库、跟代码走：迁移就是把这个文件一起提交，别的检出与桌包都是这一份。",
@@ -326,6 +365,9 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
   },
   "size-presets-project": {
     category: "repo-file",
+    /* 同上（ISSUE #5450）：standalone 里 src/ 不随包，只有编译进产物的那份基线
+     * （DEFAULT_SIZE_PRESET_TABLE，见 size-presets.ts 的 ISSUE #3948 注）。 */
+    formats: ["dev-checkout"],
     kind: "size-presets",
     kindLabel: "尺寸配置表",
     migration:
@@ -379,6 +421,10 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
   },
   "workflow-library-repo": {
     category: "repo-file",
+    /* 固件本身仍随包（编译进产物、首次读库时按 id 补缺），但**路径**不存在 ——
+     * 用户那边没有 src/lib/workflow/builtin-workflows/ 这个目录可看可迁，
+     * 所以这枚徽标只在检出形态出现（ISSUE #5450）。 */
+    formats: ["dev-checkout"],
     kind: "workflow-library",
     kindLabel: "工作流库",
     migration:
@@ -429,15 +475,37 @@ export function isDataLocationCategory(value: string): value is DataLocationCate
 }
 
 /**
+ * 这一份登记项在给定运行形态下成不成立（ISSUE #5450）。
+ *
+ * 判据只有一条：登记项的 `formats` 省略 = 所有形态都成立；写了就要求形态在列。
+ * `format` 为 `undefined`（还没问到答案，例如设置页首次渲染）时**一律按成立处理** ——
+ * 宁可短暂多挂一枚徽标，也不要因为「还没读到形态」把用户本来该看到的落点藏掉。
+ */
+export function isDataLocationVisible(id: DataLocationId, format?: DataLocationRunFormat): boolean {
+  const formats = DATA_LOCATIONS[id].formats;
+  if (formats === undefined || format === undefined) {
+    return true;
+  }
+  return formats.includes(format);
+}
+
+/**
  * 把登记本体按「数据种类」分组，供清单视图渲染。
  *
  * 分组顺序 = 种类名按当前区域设置的字典序（走 `~/lib/ordered-set` 的 `compareText`，
  * 别处不另写一份 `localeCompare`）；组内按落点类别名排 —— 同一类数据的那几行因此
  * 读起来是「同一个地方的不同份」，而不是随机顺序。
+ *
+ * `format` 是**运行形态**（ISSUE #5450）：不给则按「所有形态」摊开（没读到形态的
+ * 首次渲染走这条）；给了就把该形态下不成立的落点剔掉。整组被剔空的种类**整节不出现**
+ * —— 否则总表上会留一个只有标题、底下什么都没说的空节。
  */
-export function listDataLocationGroups(): Array<DataLocationGroup> {
+export function listDataLocationGroups(format?: DataLocationRunFormat): Array<DataLocationGroup> {
   const groups = new Map<DataKind, DataLocationGroup>();
   for (const id of Object.keys(DATA_LOCATIONS).filter(isDataLocationId)) {
+    if (!isDataLocationVisible(id, format)) {
+      continue;
+    }
     const entry = DATA_LOCATIONS[id];
     const existing = groups.get(entry.kind);
     if (existing === undefined) {

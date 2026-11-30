@@ -7,7 +7,10 @@ import {
   DATA_LOCATIONS,
   isDataLocationCategory,
   isDataLocationId,
+  isDataLocationVisible,
   listDataLocationGroups,
+  type DataLocationId,
+  type DataLocationRunFormat,
 } from "./data-locations";
 
 /**
@@ -89,5 +92,77 @@ describe("数据存放位置登记", () => {
     for (const id of Object.keys(DATA_LOCATIONS).filter(isDataLocationId)) {
       expect(DATA_LOCATIONS[id], `${id} 取不到登记项`).toBeDefined();
     }
+  });
+});
+
+/**
+ * 运行形态（ISSUE #5450）。
+ *
+ * 这一组钉的是**界面对用户说的那句话在分发形态下是不是假的**：免安装版 / 安装版
+ * （standalone）解出来的载荷里没有 `src/`，而「项目默认在 src/lib/… 那份 JSON 里」
+ * 这样的落点在那个形态下根本不存在 —— 界面却照样挂着「项目代码库」徽标，用户照着
+ * 去找，在他手上那个包里什么也找不到（#5450 的截图 2）。
+ */
+describe("数据存放位置的运行形态（ISSUE #5450）", () => {
+  /** 所有落在项目代码库里的登记项（`repo-file` 类别）。 */
+  const repoFileIds = Object.keys(DATA_LOCATIONS)
+    .filter(isDataLocationId)
+    .filter((id) => DATA_LOCATIONS[id].category === "repo-file");
+
+  /** 某一形态下真正会露出来的 id。 */
+  function visibleIds(format?: DataLocationRunFormat): Array<DataLocationId> {
+    return listDataLocationGroups(format).flatMap((group) => group.locations.map((one) => one.id));
+  }
+
+  it("落在项目代码库里的登记项，在 standalone 分发形态下全部不出现", () => {
+    const visible = new Set(visibleIds("standalone"));
+    for (const id of repoFileIds) {
+      expect(visible.has(id), `${id} 在 standalone 形态下不该出现`).toBe(false);
+    }
+  });
+
+  it("检出形态下它们照常出现（`pnpm dev` 里 src/ 就在盘上，用户真能找到那个文件）", () => {
+    const visible = new Set(visibleIds("dev-checkout"));
+    for (const id of repoFileIds) {
+      expect(visible.has(id), `${id} 在检出形态下应当出现`).toBe(true);
+    }
+  });
+
+  it("别的落点（库 / 本机应用数据 / 本机磁盘 / 浏览器存储）不受形态影响", () => {
+    const outsideRepo = Object.keys(DATA_LOCATIONS)
+      .filter(isDataLocationId)
+      .filter((id) => DATA_LOCATIONS[id].category !== "repo-file");
+    const checkout = new Set(visibleIds("dev-checkout"));
+    const standalone = new Set(visibleIds("standalone"));
+    for (const id of outsideRepo) {
+      expect(checkout.has(id), `${id} 在检出形态下丢了`).toBe(true);
+      expect(standalone.has(id), `${id} 在分发形态下丢了`).toBe(true);
+    }
+  });
+
+  it("形态未知（还没问到答案）时一律按成立处理 —— 宁可多挂一枚，也不藏掉用户该看到的落点", () => {
+    expect(visibleIds()).toEqual(visibleIds("dev-checkout"));
+    for (const id of Object.keys(DATA_LOCATIONS).filter(isDataLocationId)) {
+      expect(isDataLocationVisible(id), `${id} 在形态未知时被判成不可见`).toBe(true);
+    }
+  });
+
+  it("剔完之后不留空节：每个留下来的种类至少还有一个落点", () => {
+    for (const format of ["dev-checkout", "standalone"] as const) {
+      const groups = listDataLocationGroups(format);
+      expect(groups.length, `${format} 形态下一节都不剩`).toBeGreaterThan(0);
+      for (const group of groups) {
+        expect(group.locations.length, `${group.kind} 是一节空标题`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("`repo-file` 这一类在 standalone 的目录下彻底退场（不是只剩一枚孤零零的徽标）", () => {
+    const standaloneCategories = new Set(
+      listDataLocationGroups("standalone").flatMap((group) =>
+        group.locations.map((one) => one.entry.category),
+      ),
+    );
+    expect(standaloneCategories.has("repo-file")).toBe(false);
   });
 });

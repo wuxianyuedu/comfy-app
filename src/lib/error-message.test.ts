@@ -64,6 +64,28 @@ describe("网络层报错翻译", () => {
     );
   });
 
+  it("**空响应**翻译成可读文案（ISSUE #5450：自动保存失败 / 设置页加载失败 / 工作流列表加载失败三处同一原文）", () => {
+    /* 现场原文（浏览器对空正文调 `res.json()` 产出）：三处界面报的是同一句话，
+     * 对用户等于没说 —— 既不知道该等还是该动。 */
+    const e = new Error("Failed to execute 'json' on 'Response': Unexpected end of JSON input");
+    expect(errorMessage(e, "兜底")).toBe(
+      "服务返回了空响应（通常是应用服务正在重启或未就绪），请稍候重试",
+    );
+  });
+
+  it("只拿到 JSON.parse 那一半的原文也认（同一个成因的另一种报错形状）", () => {
+    expect(errorMessage(new Error("Unexpected end of JSON input"), "兜底")).toBe(
+      "服务返回了空响应（通常是应用服务正在重启或未就绪），请稍候重试",
+    );
+  });
+
+  it("带动作前缀时同样翻译（「自动保存失败：…」那一行就是 `errorText` 产出的）", () => {
+    const e = new Error("Failed to execute 'json' on 'Response': Unexpected end of JSON input");
+    expect(errorText(e, "自动保存失败")).toBe(
+      "自动保存失败：服务返回了空响应（通常是应用服务正在重启或未就绪），请稍候重试",
+    );
+  });
+
   it("Failed to fetch 翻译成网络提示", () => {
     expect(errorMessage(new TypeError("Failed to fetch"), "兜底")).toBe(
       "网络请求失败，请检查应用服务是否正在运行",

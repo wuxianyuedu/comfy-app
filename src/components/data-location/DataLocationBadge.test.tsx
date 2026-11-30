@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -10,11 +10,26 @@ import {
   isDataLocationId,
   type DataLocationCategory,
   type DataLocationId,
+  type DataLocationRunFormat,
 } from "~/lib/data-location/data-locations";
 
 import { TooltipProvider } from "../ui/tooltip";
 import { DataLocationBadge } from "./DataLocationBadge";
 import { DataLocationOverview } from "./DataLocationOverview";
+
+/* 运行形态（ISSUE #5450）由服务端过程给出，这里把它换成可注入的桩：
+ * 本文件判的是「徽标画成什么样」，不该为了一格形态去起一个 tRPC 客户端。
+ * 默认 `undefined`（还没问到答案）—— 那正是首次渲染的形态，也是这一组既有
+ * 用例的语境（所有落点都该出现）。 */
+const runtimeFormat = vi.hoisted(() => ({ value: undefined as DataLocationRunFormat | undefined }));
+
+vi.mock("./hooks/use-runtime-format", () => ({
+  useRuntimeFormat: () => runtimeFormat.value,
+}));
+
+beforeEach(() => {
+  runtimeFormat.value = undefined;
+});
 
 afterEach(cleanup);
 
@@ -110,5 +125,47 @@ describe("DataLocationOverview", () => {
     expect(container.querySelectorAll('[data-slot="tooltip-trigger"]').length).toBe(
       Object.keys(DATA_LOCATIONS).length,
     );
+  });
+
+  it("分发形态（standalone）下总表里没有项目代码库那一类（ISSUE #5450）", () => {
+    runtimeFormat.value = "standalone";
+    const { container } = render(wrap(<DataLocationOverview />));
+    expect(container.textContent).not.toContain(DATA_LOCATION_CATEGORIES["repo-file"].label);
+    for (const id of Object.keys(DATA_LOCATIONS).filter(isDataLocationId)) {
+      if (DATA_LOCATIONS[id].category !== "repo-file") {
+        continue;
+      }
+      expect(screen.queryByText(DATA_LOCATIONS[id].target), `${id} 落在了总表里`).toBeNull();
+    }
+  });
+});
+
+describe("DataLocationBadge 的运行形态（ISSUE #5450）", () => {
+  it("分发形态下不画「项目代码库」那枚徽标 —— 用户手上那份包里没有代码库", () => {
+    runtimeFormat.value = "standalone";
+    const { container } = render(<DataLocationBadge id="size-presets-project" />);
+    expect(container.firstElementChild).toBeNull();
+    expect(screen.queryByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeNull();
+  });
+
+  it("检出形态下照常画（`pnpm dev` 里 src/ 就在盘上）", () => {
+    runtimeFormat.value = "dev-checkout";
+    render(<DataLocationBadge id="size-presets-project" />);
+    expect(screen.getByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeTruthy();
+  });
+
+  it("形态还没问到（undefined）时照常画 —— 宁可多挂一枚，也不藏掉用户该看到的落点", () => {
+    runtimeFormat.value = undefined;
+    render(<DataLocationBadge id="mode-contract-project" />);
+    expect(screen.getByText(DATA_LOCATION_CATEGORIES["repo-file"].label)).toBeTruthy();
+  });
+
+  it("与形态无关的落点在两种形态下都在", () => {
+    for (const format of ["dev-checkout", "standalone"] as const) {
+      runtimeFormat.value = format;
+      const { unmount } = render(<DataLocationBadge id="app-database" />);
+      expect(screen.getByText(DATA_LOCATION_CATEGORIES.database.label)).toBeTruthy();
+      unmount();
+    }
   });
 });
