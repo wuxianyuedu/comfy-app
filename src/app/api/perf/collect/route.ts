@@ -19,7 +19,7 @@ import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
  */
 
 /** 允许的记录 kind（与客户端 `PerfRuntimeRecord` 同一套）。 */
-const KINDS = new Set(["longtask", "loaf", "slow-event", "slow-resource", "heap"]);
+const KINDS = new Set(["longtask", "loaf", "slow-event", "slow-resource", "heap", "interaction"]);
 const MAX_BATCH = 200;
 const MAX_LINE_CHARS = 4096;
 
