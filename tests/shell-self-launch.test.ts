@@ -597,13 +597,20 @@ describe("壳自编排：能自起的判据与真起得来", () => {
       /* collect 里那条 `not.toMatch(/let self_launch\s*=/)` 是本文件最脆的一格：
        * 旧写法 `source.slice(source.indexOf("fn collect("))` 一旦 `indexOf` 落空（改名、
        * 或这个闭包被抽走）就给 -1 ⇒ `slice(-1)` 只剩最后一个字符，而**下一个收尾标记也**
-       * `indexOf("\n  }\n")` 给 -1 ⇒ `slice(0, -1)` 是空串。空串上的反向断言恒真。
-       * 两个标记都必须先看得见，这条才有牙齿。 */
-      const collect = since(source, "fn collect(");
-      const collectCloser = collect.indexOf("\n  }\n");
+       * 给 -1 ⇒ `slice(0, -1)` 是空串。空串上的反向断言恒真。两个标记都必须先看得见。
+       *
+       * 收尾缩进**跟着 fn 行自己的缩进走**（ISSUE #5422 的 cargo fmt 把它从两空格
+       * 改成四空格；硬编码缩进会在格式化后落空）。同缩进的 `}` 就是该方法的收尾，
+       * 方法体内部的块都更深一层。 */
+      const collectStart = source.indexOf("fn collect(");
+      expect(collectStart, "找不到 collect 的起点").toBeGreaterThan(-1);
+      const collectLineStart = source.lastIndexOf("\n", collectStart) + 1;
+      const collectIndent = " ".repeat(collectStart - collectLineStart);
+      const collect = source.slice(collectStart);
+      const collectCloser = collect.indexOf(`\n${collectIndent}}\n`);
       expect(
         collectCloser,
-        "collect 里找不到两空格缩进的收尾 —— 空区间上的 not.toMatch 恒真，" +
+        "collect 里找不到与 fn 行同缩进的收尾 —— 空区间上的 not.toMatch 恒真，" +
           "「collect 不再自己重算 self_launch」就成了不判任何东西的一条绿",
       ).toBeGreaterThan(0);
       const collectBody = collect.slice(0, collectCloser);
