@@ -156,29 +156,16 @@ export function V() {
     expect(run(dir).code).toBe(1);
   });
 
-  it("结构性认下的站点逐条核『调的是哪个钩子』：同一份文件里新长出的取数点照旧红", () => {
-    /* 认下不是「这份文件免检」—— 免检清单正是会静默过期的那一类。这里跑**真判据**，
-     * 只把仓库那一份文件复制进沙箱：`expect` 里那个钩子被认下，多出来的那个照旧红。 */
-    const src = readFileSync(
-      path.resolve("src/components/data-location/DataLocationOverview.tsx"),
-      "utf8",
-    );
-    const dir = sandbox({
-      "src/components/data-location/DataLocationOverview.tsx": src,
-    });
-    expect(run(dir).code, "总表那一处结构性认下的登记丢了（它不该红）").toBe(0);
-
-    const dir2 = sandbox({
-      "src/components/data-location/DataLocationOverview.tsx": `${src}
-export function Second() {
-  const asked = useRuntimeFormat();
-  return <span>{asked}</span>;
-}
-`,
-    });
-    const r = run(dir2);
-    expect(r.code, "同一份文件里新长出的取数点被免检清单放过了").toBe(1);
-    expect(r.output).toContain("<Second>");
+  it("本期没有结构性认下的站点：`src/components/**` 里没有哪一处该持有取数", () => {
+    /* 出口（`EXEMPT_SITES`）留着是给「全目录只有这一处**必须**在这里取数」的形态的。今天一条
+     * 都没有 —— 形态由宿主容器（`src/app/**`，判据不扫它）取一次、经 prop 往下传。这条是那次
+     * 搬迁的回归判据：谁再把取数搬回展示件，要么判据红（站点）、要么这里红（有人加了登记而
+     * 没有说清为什么），两条都拦得住。 */
+    const src = readFileSync(path.resolve("scripts/gates/check-passive-view-io.cjs"), "utf8");
+    expect(src).toMatch(/const EXEMPT_SITES = \{/);
+    /* 登记形态是 `"<仓库相对路径>": { reason, expect: ["<组件>|<钩子>"] }` —— 出现即说明
+     * 有人认下了站点，那时这条用例要连同理由一起改（不是静默放行）。 */
+    expect(src).not.toMatch(/^ {2}"src\/components\/[^"]+": \{$/m);
   });
 
   it("`--report` 只盘点、不判失败（人的动作走单条脚本）", () => {

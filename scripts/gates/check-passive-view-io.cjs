@@ -85,13 +85,9 @@ const FIXTURE_SKIP = new Set(["tests/passive-view-io-gate.test.ts"]);
  * @type {Record<string, {reason: string, expect: string[]}>}
  */
 const EXEMPT_SITES = {
-  "src/components/data-location/DataLocationOverview.tsx": {
-    reason:
-      "「数据存放位置」总表：它**就是**按运行形态整段铺的那一层（`repo-file` 那几项在分发形态下整行不出现），" +
-      "形态这一份事实只能由它问服务端；单点徽标由它经可选 prop `format` 往下传，散在模型标签 / 工作流库 / " +
-      "尺寸预设里的调用点不传（「都画」口径），那些用例不挂 Provider 也能画（ISSUE #5450 / #5472）。",
-    expect: ["DataLocationOverview|useRuntimeFormat"],
-  },
+  /* 本期**一条都没有**：取数搬到宿主容器（`src/app/**` 那一层，判据不扫它）之后，
+   * `src/components/**` 里没有任何组件该持有它。这个出口留着是给「全目录只有这一处
+   * **必须**在这里取数」的形态 —— 登记时逐条写明理由，`--report` 会连理由一起打出来。 */
 };
 
 /** 内部取数钩子：出现即算「这个组件自己取数」。
