@@ -151,7 +151,11 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
                   在这里渲染；选了「侧边栏常驻」后这一项撤掉、改由侧栏那颗按钮点开
                   同一份面板（两侧共用 store 的 panelOpen，不会出现两个互不相干的开关）。 */}
                 {timingsPlacement === "menu" ? (
-                  <DropdownMenuItem onClick={() => setTimingsOpen(true)}>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setTimingsOpen(true);
+                    }}
+                  >
                     <Timer strokeWidth={1.8} />
                     启动耗时
                   </DropdownMenuItem>

@@ -58,15 +58,21 @@ export const useLaunchTimingsEntryStore = create<LaunchTimingsEntryState>((set, 
   hydrated: false,
   panelOpen: false,
   placement: DEFAULT_PLACEMENT,
-  closePanel: () => set({ panelOpen: false }),
+  closePanel: () => {
+    set({ panelOpen: false });
+  },
   hydrate: () => {
     if (get().hydrated) {
       return;
     }
     set({ hydrated: true, placement: readPlacement() });
   },
-  openPanel: () => set({ panelOpen: true }),
-  setPanelOpen: (open) => set({ panelOpen: open }),
+  openPanel: () => {
+    set({ panelOpen: true });
+  },
+  setPanelOpen: (open) => {
+    set({ panelOpen: open });
+  },
   setPlacement: (placement) => {
     set({ placement });
     writeStorageJson(STORAGE_KEY, placement);
