@@ -14,16 +14,24 @@
  * 总表按**当前运行形态**铺（ISSUE #5450）：分发形态（standalone）下没有项目代码库，
  * 那些落点连「怎么搬」都不成立 —— 整行不出现，也不留空节（`repo-file` 那几项在这里
  * 不只是图标不该出现，是那一行本身就没有对象）。
+ *
+ * ⚠️ 形态由调用方经 `format` 传进来（ISSUE #5472 / 规范 17 §17.3.1）：本件**不持有 IO**，
+ * 与 `DataLocationBadge` 同一条口径。要形态的那一步（`useRuntimeFormat()`）留在宿主
+ * 容器 `app/(main)/settings/components/DataLocationSection` 里 —— 组件体自己取数的
+ * 形状由 `check-passive-view-io.cjs` 硬闸拦，且本件被用例直接渲染时不挂 Provider，
+ * `useTRPC()` 会当场抛。`format` 省略 = 「这一处不按形态收」，与 `isDataLocationVisible`
+ * 同口径：全部画出来。
  */
 
 import { SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
-import { listDataLocationGroups } from "~/lib/data-location/data-locations";
-import { useRuntimeFormat } from "~/lib/data-location/use-runtime-format";
+import {
+  listDataLocationGroups,
+  type DataLocationRunFormat,
+} from "~/lib/data-location/data-locations";
 
 import { DataLocationBadge } from "./DataLocationBadge";
 
-export function DataLocationOverview() {
-  const format = useRuntimeFormat();
+export function DataLocationOverview({ format }: { format?: DataLocationRunFormat }) {
   const groups = listDataLocationGroups(format);
   return (
     <div className="flex flex-col gap-5">

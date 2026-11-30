@@ -11,12 +11,15 @@
  * 判据在服务端（`setting.runtimeFormat`，与「官方预制可不可写」同一条 `isDevCheckout`）：
  * 前端不自己探测 UI 推断「源码在不在手里」，那是同一件事的第二份实现。
  *
- * ⚠️ 本 hook **要 tRPC Provider**，所以调用点只有一个：按形态整段铺的总表
- * `DataLocationOverview`。散在各视图里的单点徽标（`DataLocationBadge`）**不持有 IO**
- * —— 它嵌在模型标签、工作流库、尺寸预设等一大批与形态无关的视图里，在那里要一个
- * `useTRPC()` 会让那些不挂 Provider 的用例当场抛
- * `useTRPC() can only be used inside of a <TRPCProvider>`（#5452 的 CI 现场）。
- * 单点徽标该不该收窄，由调用方按需把形态传进去；不问的调用点保持「都画」。
+ * ⚠️ 本 hook **要 tRPC Provider**，所以它只许留在宿主容器里，不许下到展示件。
+ * 今天唯一调用点是设置页的 `app/(main)/settings/components/DataLocationSection` ——
+ * 由它取一次形态、经 `format` 往下传给总表 `DataLocationOverview` 与各单点徽标
+ * （`DataLocationBadge`）。**展示件一律不持有 IO**：它们嵌在模型标签、工作流库、
+ * 尺寸预设等一大批与形态无关的视图里，在那里要一个 `useTRPC()` 会让那些不挂
+ * Provider 的用例当场抛 `useTRPC() can only be used inside of a <TRPCProvider>`
+ * （#5452 的 CI 现场）。单点徽标该不该收窄，由调用方按需把形态传进去；不问的
+ * 调用点保持「都画」。这条形状由 `scripts/gates/check-passive-view-io.cjs` 硬闸拦
+ * （规范 17 §17.3.1）。
  *
  * 归位在 `~/lib`（不是 `<feature>/hooks/`）按 §17.2 H2 与 §12.5.1：这枚 hook 不服务
  * 某一个视图，它只回读一份服务端事实，本文件之外谁要读都能复用。

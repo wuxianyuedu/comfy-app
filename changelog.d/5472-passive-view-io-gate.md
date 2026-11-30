@@ -14,5 +14,11 @@
   （正控 / 负控 / `--report` / 钩子与注册表接线）。
   边界明写在案：绕过形态一定存在（认哪些形状是白名单，不是「有没有取数」），
   不判 prop 该不该存在，不判宿主页（`src/app/**`）的取数。
+  **同批清掉存量那 1 处**：`DataLocationOverview` 在组件体里调 `useRuntimeFormat()`，
+  硬闸上线即判红。修法是把取数搬到宿主容器
+  `app/(main)/settings/components/DataLocationSection`（判据不扫 `src/app/**`），
+  总表降为纯展示件、收 `format?: DataLocationRunFormat`；行为侧回归补在
+  `DataLocationSection.test.tsx`（分发形态下项目代码库那一类整类不出现 —— 负控：不传
+  prop 时该用例当场红）。
   文档：`docs/standards/17-UI与逻辑分离.md` §17.3.1、`16-shadcn-ui与表单校验.md`
   「提示级组件自己取数」那一段与 `AGENTS.md` 硬规则 33。
