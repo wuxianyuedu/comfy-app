@@ -988,6 +988,14 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 源码里的具名常量与 scripts/gates/.gate-thresholds.json 对账，毫秒级，而它必须落在
    * 「改阈值那一笔」上 —— 挪去平台侧等于把红推给下一个动判据的人（同上一条的理由）。 */
   ["判据自身的数值 ⇄ 账同批", "node scripts/gates/check-gate-thresholds.cjs"],
+  /* 覆盖率门槛的**覆盖面**（ISSUE #5444）：`src/lib` 的每个子域都必须有门槛桶、且整目录
+   * 在 `coverage.include` 的收集面里。此前「有没有登记」这一步零执行者（判达没达到那档在
+   * 全量上，而全量不在 PR 档）。纯目录遍历 + 读三份纯数据表，毫秒级、零网络，
+   * 所以它落在 D0 —— 漂移必须在新子域**被提交的那一笔**上拦，而不是等次日全量。 */
+  [
+    "覆盖率门槛的覆盖面（每个 src/lib 子域都有桶，§18.6）",
+    "node scripts/gates/check-coverage-subdomain-thresholds.cjs",
+  ],
   /* 「把凭据写进被跟踪的文字」这一格此前没有执行者（ISSUE #2157）：硬规则 17 那两层防线
    * 都在产物层与日志层，而 `docs/**` / `.cnb.yml` / 夹具里落一个真 token 本地与平台都不红。
    * 存量实测 0 命中 ⇒ 直接做成硬闸，没有基线、没有 `--allow`；命中只点名位置与形状，不回显内容。 */

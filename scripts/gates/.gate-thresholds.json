@@ -123,6 +123,24 @@
       "why": "ui/ 定制标记的行号窗口（§16.8）：改它动的是命中面，不是「严/松」那一维。"
     },
     {
+      "file": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
+      "const": "MIN_BUCKETS",
+      "value": 50,
+      "unit": "个门槛桶",
+      "kind": "floor",
+      "strictness": "smaller-is-looser",
+      "why": "B 档地板（ISSUE #5444）：门槛表分片解析失灵时最容易退化成「0 个桶、每个子域都判红」，或退化成「读到空表就当没有要求」—— 两个方向都不构成结论。低于这个数按「没跑起来」退 2。"
+    },
+    {
+      "file": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
+      "const": "MIN_SUBDOMAINS",
+      "value": 10,
+      "unit": "个子域目录",
+      "kind": "floor",
+      "strictness": "smaller-is-looser",
+      "why": "B 档地板（同上）：`src/lib` 目录遍历失灵时同样会退化成「没有子域要查、全绿」。低于这个数按「没跑起来」退 2。"
+    },
+    {
       "file": "scripts/gates/check-on-demand-duties.cjs",
       "const": "MIN_DUTIES",
       "value": 5,
