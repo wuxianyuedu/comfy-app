@@ -507,6 +507,14 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
     name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
     tier: "daily",
   },
+  /* 上面这一格自 ISSUE #5444 起**同时判覆盖率门槛**（step 的命令带 `--enforce-coverage`）：
+   * §18.6 的「按目录 / 按文件登记的棘轮」从此有了自动执行者 —— 在此之前只有按需的
+   * `pnpm check:all` 会算它，而那是「要人记得跑」的档，不是出勤。
+   * ⚠️ **不为此加一格**：同一份脚本、同一个 step、同一个退码，拆开只会把「一条用例红」
+   * 与「门槛没达到」变成两条彼此独立的红，而它们本来就该由同一份读数回答
+   *（`full-suite-run.mjs` 的 `reportOnFailure` 就是为「红与覆盖率各自记账、但同一跑」写的）。
+   * 判据只认 step 名（`GA_STEP_RE`）⇒ 多登记一条会当场红（清单多一格），这也正是本账
+   * 要拦的那一形态：账上多一格与少一格同样是「账 ⇄ 事实」不一致。 */
   { name: "覆盖率报告（artifact；对位 CNB 的 `覆盖率上报` 格）", tier: "daily" },
   { name: "镜像漂移判据（CNB master vs GitHub master）", tier: "daily" },
   // ── ga-pr 档（执行者 = GA `.github/workflows/pr-gate.yml` 的 step，名字逐字，#3662）──

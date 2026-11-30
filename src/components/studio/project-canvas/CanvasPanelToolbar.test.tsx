@@ -14,16 +14,18 @@ describe("CanvasPanelToolbar 打开面板的那一枚（ISSUE #1925）", () => {
   it("选中档同时钉住悬停底色与字色（不会被 ghost 的默认悬停档改写）", () => {
     render(<CanvasPanelToolbar active="materials" floating onSelect={vi.fn()} />);
     const tokens = new Set(screen.getByRole("button", { name: "素材库" }).className.split(/\s+/));
-    expect(tokens.has("bg-primary/20")).toBe(true);
-    /* 关键的那两条：选中档自己带 hover 覆盖，且值就是常态值。 */
-    expect(tokens.has("hover:bg-primary/20")).toBe(true);
-    expect(tokens.has("hover:text-primary-strong")).toBe(true);
+    /* 选中档 = 一档很淡的品牌调底 + 中性字（#5454 起不再铺品牌色当底）；
+     * 关键的那一条仍在：选中档自己带 hover 覆盖，值就是常态值 —— 否则 ghost 的
+     * 默认 `hover:*` 会在划过时把它翻成灰底黑字。 */
+    expect(tokens.has("u-selection-tone")).toBe(true);
+    expect(tokens.has("text-ink")).toBe(true);
+    expect(tokens.has("hover:text-ink")).toBe(true);
   });
 
   it("未选中的那一枚不带选中态配色（区别仍读得出来）", () => {
     render(<CanvasPanelToolbar active="materials" floating onSelect={vi.fn()} />);
     const tokens = new Set(screen.getByRole("button", { name: "历史记录" }).className.split(/\s+/));
-    expect(tokens.has("bg-primary/20")).toBe(false);
+    expect(tokens.has("u-selection-tone")).toBe(false);
     expect(tokens.has("hover:bg-subtle")).toBe(true);
   });
 });

@@ -55,7 +55,7 @@ export function CanvasPanelToolbar({ active, onSelect, floating = true }: Canvas
                  而非单选 radio，所以不走 `SelectChip`，就地钉住悬停值。 */
               className={`group relative flex size-10 items-center justify-center rounded-xl transition-all duration-150 ${
                 isActive
-                  ? "bg-primary/20 text-primary-strong hover:bg-primary/20 hover:text-primary-strong shadow-primary/10 ring-primary/25 shadow-sm ring-1"
+                  ? "u-selection-tone text-ink hover:text-ink"
                   : "text-ink-muted hover:bg-subtle hover:text-ink-soft"
               }`}
               onClick={() => {

@@ -93,7 +93,7 @@ const LIST_BASE = "max-h-60 w-full overflow-y-auto outline-none";
  * 转 CSS 后靠 tailwind-merge 的属性族决胜——把 selected 写在 highlighted
  * 之后，两者同现时 selected 胜。 */
 const ITEM_BASE =
-  "flex cursor-default items-center gap-1.5 truncate rounded-sm px-2.5 py-1 text-xs text-ink-faint outline-none transition-colors data-highlighted:bg-surface-2 data-highlighted:text-ink-bright data-selected:bg-primary-500/20 data-selected:font-medium data-selected:text-primary-strong data-disabled:pointer-events-none data-disabled:opacity-50";
+  "flex cursor-default items-center gap-1.5 truncate rounded-sm px-2.5 py-1 text-xs text-ink-faint outline-none transition-colors data-highlighted:bg-surface-2 data-highlighted:text-ink-bright data-selected:bg-selection-tone data-selected:font-medium data-selected:text-ink data-disabled:pointer-events-none data-disabled:opacity-50";
 
 /** 浮层自动加宽的四条常量口径与 PR 之前一致（详见文件头注释）。 */
 const POPOVER_AUTO_MAX = 720;

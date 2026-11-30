@@ -1337,4 +1337,21 @@ describe("覆盖率门槛的档位与接线（ISSUE #2669）", () => {
     const cnb = readFileSync(join(ROOT, ".cnb.yml"), "utf8");
     expect(cnb).not.toContain("COMFY_COVERAGE_ENFORCE");
   });
+
+  it("每日档与单跑单测都带 `--enforce-coverage`：那批棘轮不许退回「只有按需档才算」（ISSUE #5444）", () => {
+    /* #5444 的现场：`check:all` 是**按需**档（要人记得跑），于是「按目录 / 按文件登记的
+     * 覆盖率棘轮」在出勤结构上等于没有执行者 —— 上一格判的是「谁在算」，这一格判的是
+     * 「自动那一跑真的算了没有」。
+     * 两处都要判（`.github/workflows/daily.yml` 与 `oneshot-unit.yml`）：后者与前者是
+     * 「跨档同形格」，摘一处等于两个 workflow 各自一份判据（#2081 那一族）。 */
+    const expected = "node scripts/affected-tests/full-suite-run.mjs --enforce-coverage";
+    for (const rel of [".github/workflows/daily.yml", ".github/workflows/oneshot-unit.yml"]) {
+      const text = readFileSync(join(ROOT, rel), "utf8");
+      expect(
+        text,
+        `${rel} 里跑全量的那一步丢了 --enforce-coverage —— ` +
+          "覆盖率棘轮会退回「只有按需的 check:all 才判」那个原病（ISSUE #5444）",
+      ).toContain(expected);
+    }
+  });
 });

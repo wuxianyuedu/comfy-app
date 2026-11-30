@@ -1,5 +1,5 @@
 /**
- * 侧栏选中态的**接线**判据（ISSUE #1291）：对比度在 `tests/sidebar-state-contrast.test.ts`，
+ * 侧栏选中态的**接线**判据（ISSUE #1291；形状在 #5454 改成「框」）：对比度在 `tests/sidebar-state-contrast.test.ts`，
  * 这里只管 `isActive` 是否真接到「选中档」。修复前 `isActive` 与 `hover` 共用
  * `data-active:bg-sidebar-accent`——prop 传得对，视觉却与「指针路过」无异，故必须由用例盯着。
  */
@@ -37,12 +37,19 @@ function renderButton(isActive: boolean): HTMLElement {
 }
 
 describe("侧栏导航项选中态接到选中档（ISSUE #1291）", () => {
-  it("选中时用 data-active:bg-sidebar-selected，而不是悬停档", () => {
+  it("选中时用一圈品牌色框（data-active 那条内阴影），不再铺选中底色", () => {
     const btn = renderButton(true);
-    expect(btn.className).toContain("data-active:bg-sidebar-selected");
-    // 反例：退回「选中 = 悬停同一档」时，两级状态在结构上就不可分辨 —— 这正是
-    // 修复前的形态（`data-active:bg-sidebar-accent`）。
+    /* #5454 起选中态的形状是「框」：`data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]`
+     * （规范 03 §3.6.6）。此前是 `data-active:bg-sidebar-selected` —— 中性表面的一档，
+     * 与悬停档在结构上分不开（那正是 #1291 修过一次的形态）。 */
+    expect(btn.className).toContain(
+      "data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
+    );
+    // 底色显式回到透明：选中行与相邻行同族，品牌语义只在框与指示条上。
+    expect(btn.className).toContain("data-active:bg-transparent");
+    // 反例：退回「选中 = 悬停同一档」时，两级状态在结构上就不可分辨。
     expect(btn.className).not.toContain("data-active:bg-sidebar-accent");
+    expect(btn.className).not.toContain("data-active:bg-sidebar-selected");
   });
 
   it("选中态带品牌色指示条（不靠颜色深浅单打独斗）", () => {

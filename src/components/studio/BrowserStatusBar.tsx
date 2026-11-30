@@ -395,9 +395,7 @@ export function BrowserStatusBar() {
         <Hint accessibleName label={`日志面板 (${isOpen ? "开" : "关"}) — Ctrl+Shift+L`}>
           <Button
             className={`text-2xs flex h-auto gap-1 rounded px-1.5 py-0.5 ${
-              isOpen
-                ? "bg-primary/20 text-primary-strong hover:bg-primary/25"
-                : "text-ink-muted hover:bg-subtle hover:text-ink"
+              isOpen ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"
             }`}
             onClick={toggleOpen}
             variant="ghost"

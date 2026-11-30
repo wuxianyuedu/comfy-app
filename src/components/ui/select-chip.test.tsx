@@ -14,7 +14,7 @@ function classesOf(el: HTMLElement): string {
 
 /**
  * 按**类名 token** 拆，不按子串包含判 —— 这是本仓库记过多次的一个坑
- * （见 `LogPanel.test.tsx` 的同一段注释）：`aria-checked:hover:bg-primary-soft`
+ * （见 `LogPanel.test.tsx` 的同一段注释）：`aria-checked:hover:bg-selection-tone`
  * 里**包含** `hover:bg-primary-soft` 这串字符，子串判据分不出「裸类」与
  * 「带变体前缀的类」，会把带前缀的当成裸类。 */
 function tokensOf(el: HTMLElement): Set<string> {
@@ -30,17 +30,20 @@ describe("SelectChip", () => {
     );
     const cls = classesOf(screen.getByTestId("chip"));
 
-    /* 选中态的四层：底色 / 字色 / 描边 / 字重 —— 任意一层失效仍读得出「选中」。 */
-    expect(cls).toContain("aria-checked:bg-primary-soft");
-    expect(cls).toContain("aria-checked:text-primary-strong");
-    expect(cls).toContain("aria-checked:border-primary");
+    /* 选中态的四层：底色 / 字色 / 描边 / 字重 —— 任意一层失效仍读得出「选中」。
+     * 底色与描边走**选中态专用**的那两颗 token（ISSUE #5405 第三轮 / #5454）：
+     * 品牌浅底 `bg-primary-soft` 当选中底会整枚发紫、11px 的字压在上面读不清，
+     * 用户的口径是「选中用紫色框就行」。字色回到中性的 `--color-ink`。 */
+    expect(cls).toContain("aria-checked:bg-selection-tone");
+    expect(cls).toContain("aria-checked:text-ink");
+    expect(cls).toContain("aria-checked:border-selection-edge");
     expect(cls).toContain("aria-checked:font-semibold");
 
     /* 关键的那一条：选中档自己带 hover 覆盖。
      * 它是**未选中档** `hover:bg-subtle hover:text-ink` 的选中版 —— 若少了它，
      * `outline` 变体的 `hover:*` 会在悬停时胜出。 */
-    expect(cls).toContain("aria-checked:hover:bg-primary-soft");
-    expect(cls).toContain("aria-checked:hover:text-primary-strong");
+    expect(cls).toContain("aria-checked:hover:bg-selection-tone");
+    expect(cls).toContain("aria-checked:hover:text-ink");
   });
 
   it("未选中档给出与选中档**不同**的悬停值（悬停不能长得像选中）", () => {
@@ -53,7 +56,7 @@ describe("SelectChip", () => {
      * 没有区别（`ui/toggle-group` 记过同一件事，见 §16.8 台账）。
      * 注意判的是裸 token：`aria-checked:hover:*` 是选中档自己的悬停、
      * 正是本次要的那一条，不能被这一断言误伤。 */
-    expect(tokens.has("hover:bg-primary-soft")).toBe(false);
+    expect(tokens.has("hover:bg-selection-tone")).toBe(false);
   });
 
   it("选中语义落到 aria-checked 上，且视觉与语义由同一个入参驱动", () => {
@@ -116,7 +119,7 @@ describe("SelectChip", () => {
     );
     const cls = classesOf(screen.getByTestId("chip"));
     expect(cls).toContain("bg-transparent");
-    expect(cls).not.toContain("aria-checked:bg-primary-soft");
+    expect(cls).not.toContain("aria-checked:bg-selection-tone");
   });
 
   it("调用处的 className 压得过形态档（cn 让调用处取胜）", () => {

@@ -78,9 +78,9 @@ export function AssetFolderTree({
       <Disclosure
         className={cn(
           "rounded-md pr-1 text-xs font-medium",
-          selected
-            ? "bg-primary-soft text-primary-strong"
-            : "text-ink-muted hover:bg-subtle hover:text-ink",
+          /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：目录树是密集列表，
+             每行铺一层品牌浅底读起来就是「一片紫」，而它只需要说清「当前选的是哪个目录」。 */
+          selected ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink",
         )}
         key={node.path}
         marker="chevron"
@@ -170,9 +170,7 @@ export function AssetFolderTree({
                   aria-current={selected ? "true" : undefined}
                   className={cn(
                     "h-auto w-full justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-semibold",
-                    selected
-                      ? "bg-primary-soft text-primary-strong hover:bg-primary-soft"
-                      : "text-ink hover:bg-subtle",
+                    selected ? "u-selection text-ink" : "text-ink hover:bg-subtle",
                   )}
                   data-category={cat.key}
                   onClick={() => {

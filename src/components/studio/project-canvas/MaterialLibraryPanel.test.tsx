@@ -131,7 +131,7 @@ describe("MaterialLibraryPanel 显示密度（ISSUE #1925）", () => {
     const grid = within(group).getByRole("radio", { name: "网格视图" });
     expect(grid).toHaveAttribute("aria-checked", "true");
     /* 旧形态只钉底色不钉字色 —— 这一条正是那个接缝的判据。 */
-    expect(grid.className).toContain("aria-checked:hover:text-primary-strong");
-    expect(grid.className).toContain("aria-checked:hover:bg-primary-soft");
+    expect(grid.className).toContain("aria-checked:hover:text-ink");
+    expect(grid.className).toContain("aria-checked:hover:bg-selection-tone");
   });
 });

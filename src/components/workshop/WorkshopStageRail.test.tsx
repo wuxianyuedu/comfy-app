@@ -82,13 +82,18 @@ describe("WorkshopStageRail 的结构", () => {
       );
     });
     expect(buttons[activeIndex]?.getAttribute("aria-current")).toBe("step");
-    expect(buttons[activeIndex]?.className).toContain("bg-primary/12");
+    /* 选中态是「一圈品牌色框」（ISSUE #5405 第三轮 / #5454）：行底与相邻行同族
+       （`bg-surface`），品牌语义只在框上 —— 整块品牌底的写法退场了，所以这里
+       判的是框，不是 `bg-primary/N`。 */
+    expect(buttons[activeIndex]?.className).toContain("u-selection");
+    expect(buttons[activeIndex]?.className).toContain("bg-surface");
+    expect(buttons[activeIndex]?.className).not.toContain("bg-primary");
     expect(buttons[pendingIndex]?.getAttribute("aria-current")).toBeNull();
     expect(buttons[pendingIndex]?.className).toContain("bg-surface");
-    // 徽章三态：完成段勾图标、未开始段序号、当前段品牌色底；等宽高只有一个出处
+    // 徽章三态：完成段勾图标、未开始段序号、当前段品牌色框；等宽高只有一个出处
     expect(badge(doneIndex)?.className).toContain("bg-success/80");
     expect(badge(pendingIndex)?.textContent).toBe(String(pendingIndex + 1));
-    expect(badge(activeIndex)?.className).toContain("bg-primary");
+    expect(badge(activeIndex)?.className).toContain("border-selection-edge");
     for (const cls of [badge(doneIndex)?.className ?? "", badge(pendingIndex)?.className ?? ""]) {
       expect(cls).toContain("size-9");
       expect(cls).not.toMatch(/\bh-9\b|\bw-9\b/);
