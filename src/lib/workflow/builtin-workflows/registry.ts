@@ -1,0 +1,143 @@
+/**
+ * 跟仓库走的内置工作流固件（ISSUE #5377）：纯数据 + 只读校验，不碰 IO / DB。
+ *
+ * 固件把整行在线工作流（RAW、paramMap、workflowIO、modes、默认模式、布局）收在仓库里，
+ * 这样性能修复（如 ISSUE #5148 关掉 caption 扩写 thinking）随代码走，而不是只停在本机
+ * 被 gitignore 的 db.sqlite 里。补种执行者走仓储层，本模块只提供可校验的种子。
+ */
+import { isRecord } from "~/lib/is-record";
+import { parseWorkflowIOMap } from "../workflow-io-types";
+import { parseWorkflowParamMap } from "../workflow-param-map";
+import { parseModesJson } from "../workflow-types";
+import firmware from "./minimax-h3-image-t2i.json";
+
+/** 一条内置工作流固件在仓储层的形状（字段与 workflowTemplate 行一一对应）。 */
+export type BuiltinWorkflowSeed = {
+  defaultMode: string | null;
+  hasRaw: boolean;
+  /** 稳定标识：补种按它判重，用户改名也不会丢身份。 */
+  id: string;
+  /** 固件清单键（日志与一致性读数里用）。 */
+  key: string;
+  modes: Array<string>;
+  name: string;
+  paramMap: unknown;
+  positions: unknown;
+  rawJson: unknown;
+  taskType: string;
+  /** 按工作流独立超时（ISSUE #5378）：null = 沿用全局档；正数 = 毫秒。 */
+  timeoutMs: number | null;
+  workflowIO: unknown;
+};
+
+/** 把 JSON 固件读成权威种子形状；畸形字段就地报错，不静默降级。 */
+export function parseBuiltinWorkflow(value: unknown): BuiltinWorkflowSeed {
+  if (!isRecord(value)) {
+    throw new Error("内置工作流固件不是对象");
+  }
+  const { id, key, name, taskType, defaultMode, rawJson, positions } = value;
+  if (
+    typeof id !== "string" ||
+    id === "" ||
+    typeof key !== "string" ||
+    key === "" ||
+    typeof name !== "string" ||
+    name === "" ||
+    typeof taskType !== "string" ||
+    taskType === ""
+  ) {
+    throw new Error("内置工作流固件缺少 id / key / name / taskType");
+  }
+  const paramMap = parseWorkflowParamMap(value.paramMap);
+  if (paramMap === null) {
+    throw new Error(`内置工作流固件 ${key} 的 paramMap 不合法`);
+  }
+  return {
+    id,
+    key,
+    name,
+    taskType,
+    modes: parseModesJson(value.modes),
+    defaultMode: typeof defaultMode === "string" ? defaultMode : null,
+    rawJson,
+    paramMap,
+    workflowIO: parseWorkflowIOMap(value.workflowIO),
+    positions: positions ?? null,
+    hasRaw: value.hasRaw === true,
+    timeoutMs: typeof value.timeoutMs === "number" ? value.timeoutMs : null,
+  };
+}
+
+/** 递归找 RAW（含子图）里所有 TextGenerateV2 的 thinking 槽位值。 */
+function captionThinkingValues(raw: unknown): Array<unknown> {
+  const values: Array<unknown> = [];
+  const visit = (node: unknown, depth: number): void => {
+    if (depth > 6 || !isRecord(node)) {
+      return;
+    }
+    if (
+      node.type === "TextGenerateV2" &&
+      Array.isArray(node.inputs) &&
+      Array.isArray(node.widgets_values)
+    ) {
+      /* widgets_values 只按「带 widget 的输入」顺序排列，inputs 数组里还夹着
+       * clip / image / audio 这些连线输入，不能直接用 inputs 的下标。 */
+      let widgetIndex = -1;
+      for (const input of node.inputs) {
+        if (!isRecord(input) || !isRecord(input.widget)) {
+          continue;
+        }
+        widgetIndex++;
+        if (input.widget.name === "thinking") {
+          values.push(node.widgets_values[widgetIndex]);
+          break;
+        }
+      }
+    }
+    if (Array.isArray(node.nodes)) {
+      for (const child of node.nodes) {
+        visit(child, depth + 1);
+      }
+    }
+    if (isRecord(node.definitions) && Array.isArray(node.definitions.subgraphs)) {
+      for (const subgraph of node.definitions.subgraphs) {
+        visit(subgraph, depth + 1);
+      }
+    }
+  };
+  visit(raw, 0);
+  return values;
+}
+
+/** 固件一致性校验：返回问题清单（空数组 = 可用）。只读、不抛。 */
+export function validateBuiltinWorkflow(seed: BuiltinWorkflowSeed): Array<string> {
+  const problems: Array<string> = [];
+  if (seed.modes.length === 0) {
+    problems.push(`${seed.key}：modes 为空`);
+  }
+  if (seed.defaultMode !== null && !seed.modes.includes(seed.defaultMode)) {
+    problems.push(`${seed.key}：defaultMode 不在 modes 里`);
+  }
+  if (!isRecord(seed.rawJson) || !Array.isArray(seed.rawJson.nodes)) {
+    problems.push(`${seed.key}：rawJson 没有 nodes 数组`);
+  }
+  if (!isRecord(seed.paramMap) || !isRecord(seed.paramMap.source)) {
+    problems.push(`${seed.key}：paramMap.source（对外参数连线）缺失`);
+  }
+  if (!isRecord(seed.workflowIO) || Object.keys(seed.workflowIO).length === 0) {
+    problems.push(`${seed.key}：workflowIO（模式默认值）为空`);
+  }
+  const thinking = captionThinkingValues(seed.rawJson);
+  if (thinking.length === 0 || thinking.some((v) => v === true || v === "true" || v === 1)) {
+    problems.push(`${seed.key}：caption 扩写 thinking 未关闭（ISSUE #5148 的性能修复丢失）`);
+  }
+  if (seed.timeoutMs !== null && (!Number.isFinite(seed.timeoutMs) || seed.timeoutMs <= 0)) {
+    problems.push(`${seed.key}：timeoutMs 必须是正数毫秒或 null`);
+  }
+  return problems;
+}
+
+/** 仓库固件的唯一清单（编译期 import，随代码走）。 */
+export const BUILTIN_WORKFLOWS: ReadonlyArray<BuiltinWorkflowSeed> = Object.freeze([
+  parseBuiltinWorkflow(firmware),
+]);

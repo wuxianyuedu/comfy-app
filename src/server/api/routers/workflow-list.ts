@@ -31,6 +31,7 @@ import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { parseWorkflowParamMap } from "~/lib/workflow/workflow-param-map";
 import type { WorkflowListRow } from "~/lib/workflow/workflow-list-types";
 import { lastSegments } from "~/lib/path-display";
+import { ensureBuiltinWorkflows } from "~/lib/workflow/builtin-workflows/ensure.server";
 import {
   findRootFor,
   getLocalWorkflowRoots,
@@ -95,6 +96,9 @@ export const workflowListProcedures = {
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.user.id;
+      /* 跟仓库走的内置工作流（ISSUE #5377）：首次读时按稳定 id 补缺，
+       * 只插缺的、不覆盖用户改过的连线与默认值（照技能种子的补缺口径）。 */
+      await ensureBuiltinWorkflows(userId);
       const whereConditions: Array<SQL> = [];
 
       if (input?.type !== undefined && input.type !== "") {
