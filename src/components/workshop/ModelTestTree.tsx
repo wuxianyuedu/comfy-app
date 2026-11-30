@@ -139,9 +139,9 @@ export function ModelTestTree({
           aria-checked={selected}
           className={cn(
             "h-auto w-full justify-start gap-1.5 rounded-md px-2 py-1.5 font-normal",
-            selected
-              ? "bg-primary-soft text-primary-strong hover:bg-primary-soft"
-              : "text-ink-muted hover:bg-subtle hover:text-ink",
+            /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：树是密集列表，
+               整行品牌浅底读起来就是「一片紫」。 */
+            selected ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink",
           )}
           data-model-value={entry.value}
           data-tree-key={node.key}

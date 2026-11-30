@@ -207,6 +207,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-overlay-z.cjs --staged # 浮层层级刻度硬闸（见 16 §16.2.5）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-theme-colors.cjs       # 主题色扫描**硬闸**：豁免（类型色例外 / 固定暗色清单）之外不得有未 token 化的写死色值（见 03 §3.6.1）
 ✅ node scripts/gates/brand-soft-surface-uses.cjs --staged # 品牌浅底用法**硬闸**：`bg-primary-soft/<n>` 这类调淡的品牌浅底任何文件都不许（当"面"用）；顶格的只许出现在登记过的记号文件里（见 03 §3.6.5）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/selection-tone-uses.cjs --staged # 选中态形状**硬闸**：选中态前缀后不许跟 `bg-primary*`（选中用框不用品牌底）；`bg-primary/N` 存量按文件挂账、只减不增（见 03 §3.6.6）
 ✅ node scripts/gates/check-comfyui-port-contract.cjs # ComfyUI 端口口径一致性（见 launch-and-build §5）
 ✅ node scripts/gates/check-inline-style.cjs --staged # 视图层不得动态注入 <style>（见 03 §3.5）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-code-duplication.cjs --staged # 跨文件重复块硬闸（见 12 §12.12）；`--staged` 见下 13.5.8.2

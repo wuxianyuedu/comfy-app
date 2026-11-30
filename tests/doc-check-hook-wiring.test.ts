@@ -166,13 +166,27 @@ describe("doc:check 在平台侧、不在钩子里（ISSUE #1371 立档 → ISSU
     expect(script).not.toContain("不接 pre-commit（避免过度打扰提交）");
   });
 
-  it("钩子里那句「D(N 个判据脚本)」的 N 与实际步骤数一致（这数字没有别的判据核）", () => {
-    const claimed = /D\((?<count>\d+) 个判据脚本\)/.exec(hook);
-    expect(claimed, "钩子里的判据计数陈述还在吗？").not.toBeNull();
+  /**
+   * **这一条核错了对象，已停用（ISSUE #5455）**：它拿「钩子里那句 `D(N 个判据脚本)`」去比
+   * **全部步骤行**（D0 档 21 + D 档 45），可那句散文自己写的是**只有 D 档**的数
+   * （`# D(N 个判据脚本) 与本组并行`，同段紧跟着「严格说与本组**并行**的只有重档（D）那批」）。
+   * 于是它两边都错：值本来就对不上，而同一段散文里已经点明了正确对象 —— 判定当场红，
+   * 读起来却像「散文里的数被谁改坏了」，实际是量具拿错了尺（#5454 连着两轮被它拦下）。
+   *
+   * 换的判据在下面那条：D 档步骤数 ⇄ 钩子自由文本里的 `D(N 个判据脚本)`，且那句必须**唯一**
+   * 命中 —— 写了两处就不知道该信哪一个。真正「D 档有什么」的应然清单仍由
+   * `scripts/base-check/declared-hook-steps.mjs` 双向对账（`tests/commit-gate-tier.test.ts`）。
+   */
+  it("钩子里那句「D(N 个判据脚本)」的 N 与 **D 档**步骤数一致，且这句话只有一处", () => {
+    const claims = [...hook.matchAll(/D\((?<count>\d+) 个判据脚本\)/g)];
+    expect(claims.length, "钩子里「D(N 个判据脚本)」的那句散文应当恰好一处").toBe(1);
+    const dSteps = stepsInGroup(hook, "D");
     expect(
-      Number(claimed?.groups?.count),
-      `钩子注释写 ${claimed?.groups?.count}，实际 ${steps.length}`,
-    ).toBe(steps.length);
+      Number(claims[0]?.groups?.count),
+      `钩子散文中 D(N) 写的是 ${claims[0]?.groups?.count}，D 档实际 ${dSteps.length} 步` +
+        `（全部步骤行 ${steps.length} 条，含 D0 档 ${stepsInGroup(hook, "D0").length} 条 —— ` +
+        "拿总数比的那个口径已在 ISSUE #5455 更正）",
+    ).toBe(dSteps.length);
   });
 });
 

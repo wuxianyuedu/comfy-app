@@ -489,12 +489,15 @@ run_group B "oxlint（零警告，范围见 package.json lint）" sh -c 'pnpm ru
 # 用例名 —— 那是「判据在场、跑的是 0 个用例」的门禁静默失效。启动器直接用 node
 # spawn vitest 的 ESM 入口（不经 cmd 层，上限回到 32767），并按预算分块，
 # **宁可多起一次也不丢用例**。`--maxWorkers=4`（只对**钩子里**成立：A(tsc)、B(oxlint)、
-# D(66 个判据脚本) 与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
+# D(45 个判据脚本) 与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
 # 现场不是用例红而是 `Failed to start forks worker / Timeout waiting for worker to
 # respond`；全量 `pnpm test` 仍是配置里的 8）随启动器一起搬过去了，口径见该脚本文件头。
-# ⚠️ 上面那句「D(N 个判据脚本)」的 N 由 `tests/doc-check-hook-wiring.test.ts` 核与钩子里
-# `run` 步骤的**总数**一致，而那个总数由 `scripts/base-check/declared-hook-steps.mjs` 自报
-# （本地档那批 + 重档那批）—— 新增判据只在注册表那一处登记，别在散文里再抄一个数。
+# ⚠️ 上面那句「D(N 个判据脚本)」的 N 由 `tests/doc-check-hook-wiring.test.ts` 核与
+# **D 档自己的**步骤数（`stepsInGroup(hook, "D")`）一致 —— 数的是本段说的那批（重档），
+# **不是**全部步骤行。拿总数比是个记过的错（#5454 连拦两轮：D0 与 D 一起加了两步，
+# 而那句散文本来就只描述 D 档），ISSUE #5455 把量具与散文对齐了。
+# 「D 档应该有哪些」的应然清单仍由 `scripts/base-check/declared-hook-steps.mjs` 双向对账
+# （`tests/commit-gate-tier.test.ts`）—— 新增判据只在注册表那一处登记。
 # 严格说与本组**并行**的只有重档（D）那批：本地档（D0）的几条在本组启动之前就串行跑完了
 # （见文件头那一档）。拿全量步骤数说并发面积是**偏保守**的那一侧 —— 它高估争抢，而低估
 # 争抢才会诱人去抬 `--maxWorkers`，那正是这一族事故（`Failed to start forks worker`）的方向。
@@ -575,6 +578,10 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 这条判「**用法**」—— `bg-primary-soft/30` 这种调淡的品牌浅底等于把品牌色当面用
   # （#5405 的漏网形态：卡片整片紫、token 值判据却全绿）。硬闸，带 --staged。
   run "品牌浅底用法(结构性表面不得用品牌色当面)" node scripts/gates/brand-soft-surface-uses.cjs --staged
+  # 选中态形状（规范 03 §3.6.6 / ISSUE #5405 第三轮、#5454）：上一条判「品牌浅底当不当面」，
+  # 这条判「选中态有没有拿品牌色当底」—— `aria-checked:bg-primary-soft`、`data-active:bg-primary/15`
+  # 这一族在深色档上就是用户贴的那块「看不清的紫」。硬闸，带 --staged；`bg-primary/N` 存量按文件挂账。
+  run "选中态形状(选中用框不用品牌底)" node scripts/gates/selection-tone-uses.cjs --staged
   # ComfyUI 端口口径一致性（规范 §5）：分叉的表现不是「连不上」，而是静默连到另一个
   # 实例（现象是上传失败/端口漂移）。
   run "ComfyUI 端口口径一致性" node scripts/gates/check-comfyui-port-contract.cjs

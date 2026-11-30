@@ -82,14 +82,14 @@ describe("AssetFolderTree —— 目录树视图", () => {
     expect(screen.getAllByRole("button", { name: /新建子目录/ }).length).toBeGreaterThanOrEqual(7);
   });
 
-  it("选中目录带高亮（bg-primary-soft）；选中分类根时目录不高亮", () => {
+  it("选中目录带高亮（u-selection）；选中分类根时目录不高亮", () => {
     const { unmount } = renderTree({ subdirPath: "少女" });
     const shaoNv = document.querySelector('[data-folder-path="少女"]');
-    expect(shaoNv?.parentElement?.className).toContain("bg-primary-soft");
+    expect(shaoNv?.parentElement?.className).toContain("u-selection");
     unmount();
     renderTree({ subdirPath: null });
     const characterRoot = document.querySelector('[data-category="character"]');
-    expect(characterRoot?.className).toContain("bg-primary-soft");
+    expect(characterRoot?.className).toContain("u-selection");
   });
 
   it("加载中给骨架（role=status），不出目录行", () => {
