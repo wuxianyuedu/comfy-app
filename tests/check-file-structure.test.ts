@@ -1252,8 +1252,11 @@ print("RESULT=" + json.dumps(namespace["decide_handoff"](${call})))
     expect(rust, "setup_standalone_runtime 那一处读不见了").toContain(
       `let launch_mode = ${READ}.unwrap_or_default();`,
     );
-    expect(rust, "拒绝回退 dev 的那处读不见了").toContain(
-      `matches!(${READ}.as_deref(), Ok("standalone"))`,
+    /* 去掉全部空白后再比：`cargo fmt` 会把这段 matches! 拆成多行、并在括号后
+     * 留缩进（ISSUE #5422 的全量格式化）；这条判据判的是「拒绝回退 dev 的那处读
+     * 还在不在」，不是空格与换行长什么样。 */
+    expect(rust.replaceAll(/\s+/g, ""), "拒绝回退 dev 的那处读不见了").toContain(
+      `matches!(${READ}.as_deref(), Ok("standalone"))`.replaceAll(/\s+/g, ""),
     );
     expect(
       rust.split(READ).length - 1,

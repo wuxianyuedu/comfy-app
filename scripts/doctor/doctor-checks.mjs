@@ -206,9 +206,10 @@ export function checkEnv(root, envVars = process.env) {
  */
 export function checkDatabase(root, probe) {
   const real = probe ?? realDatabaseProbe(root);
+  const tables = real.tables === "ready" || real.tables === "missing" ? real.tables : "unknown";
   const db = describeDatabase({
     exists: real.exists === true,
-    tables: /** @type {"ready" | "missing" | "unknown"} */ (real.tables ?? "unknown"),
+    tables,
     fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   const migrations = describeMigrations({
@@ -443,6 +444,35 @@ export function checkFreshness(root, run = checkDepsFreshness) {
 }
 
 /**
+ * `safely` 的返回值守卫：`thunk()` 的静态类型是 `unknown`，不能拿 `as` 断言进
+ * `DoctorItem`（`no-unsafe-type-assertion` 会拦）；按必需字段逐条收窄。
+ *
+ * @param {unknown} value
+ * @returns {value is import("./doctor-core.mjs").DoctorItem}
+ */
+function isDoctorItem(value) {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (
+    !("id" in value) ||
+    !("title" in value) ||
+    !("state" in value) ||
+    !("detail" in value) ||
+    !("next" in value)
+  ) {
+    return false;
+  }
+  return (
+    typeof value.id === "string" &&
+    typeof value.title === "string" &&
+    typeof value.state === "string" &&
+    typeof value.detail === "string" &&
+    Array.isArray(value.next)
+  );
+}
+
+/**
  * 一项一项跑：某一项自己抛了，**不许**把整份读数带走 —— 落 `unknown` 并把它的话带上。
  *
  * 为什么这一档是必需的：十项里有一半会起子进程 / 读文件，任何一项在别的机器上炸掉
@@ -456,9 +486,20 @@ export function checkFreshness(root, run = checkDepsFreshness) {
 async function safely(id, title, thunk) {
   try {
     const produced = await thunk();
-    return Array.isArray(produced)
-      ? produced
-      : [/** @type {import("./doctor-core.mjs").DoctorItem} */ (produced)];
+    if (Array.isArray(produced)) {
+      return produced;
+    }
+    if (isDoctorItem(produced)) {
+      return [produced];
+    }
+    return [
+      item({
+        id,
+        title,
+        state: "unknown",
+        detail: "这一项返回了无法识别的形状（既不是 DoctorItem 也不是数组）",
+      }),
+    ];
   } catch (error) {
     return [
       item({

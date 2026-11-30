@@ -49,6 +49,17 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  */
 
 /**
+ * 运行时态判定：取数层传进来的 `state` 静态类型是 `string`，先收窄再进
+ * `DoctorItem` —— 不用 `as` 断言（`no-unsafe-type-assertion` 会拦）。
+ *
+ * @param {string} value
+ * @returns {value is DoctorState}
+ */
+function isDoctorState(value) {
+  return value === "ok" || value === "missing" || value === "unknown";
+}
+
+/**
  * 建一项读数。**只做形状归一**，不改判定 —— `state` 必须是上面三种之一，
  * 传别的一律落 `unknown`（宁可报「没量到」也不许把没见过的态当成绿）。
  *
@@ -56,7 +67,7 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @returns {DoctorItem}
  */
 export function item({ id, title, state, detail = "", next = [] }) {
-  const known = Object.hasOwn(STATE_CODE, state) ? /** @type {DoctorState} */ (state) : "unknown";
+  const known = isDoctorState(state) ? state : "unknown";
   return {
     id,
     title,
@@ -138,7 +149,7 @@ export function stateFromExitCode(code) {
  * 注意 `broken` 在这里落 `missing`（要修），不是 `unknown`：报错是**它自己给的**，
  * 读数取到了，只是结论是坏的 —— 与「读不到」不是一回事。
  *
- * @param {"loaded" | "absent" | "broken"} kind
+ * @param {string} kind 取数层交上来的原始档（非法值落 `unknown`）
  * @returns {DoctorState}
  */
 export function stateFromNativeLoad(kind) {

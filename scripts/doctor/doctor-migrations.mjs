@@ -40,12 +40,10 @@ export function migrationFiles(root, env = process.env) {
   const override = env.COMFY_DB_MIGRATIONS_DIR;
   const dir = override ? path.resolve(root, override) : path.join(root, "drizzle");
   try {
-    /* 排序口径是应用序（文件名序）。`toSorted` 那条建议在这里做不到：它要求
-     * ES2023 的 lib，而本仓 tsconfig 的 `lib` 到 ES2022 —— 所以先展开一份、
-     * 就地排序（不改 `readdirSync` 的结果），并把「为什么不是 `toSorted`」写成
-     * 行内豁免，而不是在调用点重写一个排序。 */
+    /* 排序口径是应用序（文件名序）。`toSorted` 要求 ES2023 的 lib，而本仓
+     * tsconfig 的 `lib` 到 ES2022 —— 所以先展开一份、就地排序（不改
+     * `readdirSync` 的结果），不在调用点重写一个排序。 */
     const names = fs.readdirSync(dir).filter((f) => f.endsWith(".sql"));
-    // oxlint-disable-next-line unicorn/no-array-sort -- toSorted 需要 ES2023 lib，本仓 lib 到 ES2022
     return [...names].sort((a, b) => a.localeCompare(b));
   } catch {
     return [];
