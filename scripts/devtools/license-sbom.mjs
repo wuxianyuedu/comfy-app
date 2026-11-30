@@ -10,7 +10,7 @@
  * 判据只有这一份（硬规则 20）：纯函数给 CLI 与单测共用；CLI 只负责取数与落盘。
  * 用法：
  *   node scripts/devtools/license-sbom.mjs generate [--out <path>]
- *   node scripts/devtools/license-sbom.mjs check [--in <path>] [--json]
+ *   node scripts/devtools/license-sbom.mjs check    # 校验依赖（可给输入文件与开关）
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +49,7 @@ export const DENY_PATTERNS = [
 export const REVIEW_PATTERNS = [/^LGPL(?:V|\b|-)/i];
 
 /**
- * 许可证分类：allow / deny / unknown。SPDX 复合表达式（OR / WITH / 括号）按
+ * 许可证分类：allow / deny / unknown。SPDX 复合表达式按
  * 「任一段命中 deny 即 deny；否则任一段在白名单即 allow；否则 unknown」收窄，
  * 宁可 unknown 也不把不清楚的件判成可分发。
  * @param {unknown} raw
