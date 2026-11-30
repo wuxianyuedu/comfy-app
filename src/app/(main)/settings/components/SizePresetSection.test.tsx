@@ -29,13 +29,6 @@ vi.mock("~/components/studio/workflow-form/hooks/use-size-preset-table", () => (
   useSizePresetTable: () => controller.section,
 }));
 
-/* 运行形态（ISSUE #5450）：分区标题旁那两枚徽标里有「项目代码库」那枚，它要问
- * 服务端「这是检出还是分发」。本文件判的是**这一节长什么样**（检出形态下两枚都在），
- * 不为它起 tRPC 客户端；两态的行为由 `components/data-location/DataLocationBadge.test.tsx` 判。 */
-vi.mock("~/components/data-location/hooks/use-runtime-format", () => ({
-  useRuntimeFormat: () => "dev-checkout",
-}));
-
 import { SizePresetSection } from "./SizePresetSection";
 
 /* 本仓不在 setup 里注册 testing-library 的自动 cleanup（`globals: false`），

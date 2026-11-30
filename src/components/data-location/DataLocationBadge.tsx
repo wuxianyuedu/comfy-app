@@ -22,7 +22,13 @@
  *
  * **这一个形态下不存在的落点直接不画**（ISSUE #5450）：`repo-file` 那几项落在项目
  * 代码库里，standalone 分发（安装版 / 免安装版）的载荷里没有 `src/` —— 挂着徽标等于
- * 让用户去自己的代码库里找一个不存在的东西。形态从 `useRuntimeFormat()` 取（服务端判）。
+ * 让用户去自己的代码库里找一个不存在的东西。
+ *
+ * 形态由调用方经 `format` 传进来（ISSUE #5450 的修法）：本件**不持有任何 IO** ——
+ * 它嵌在模型标签、工作流库、尺寸预设等一大批**与形态无关**的视图里，在这里要一个
+ * tRPC hook（`useTRPC()`）等于让那些用例全挂
+ * （`useTRPC() can only be used inside of a <TRPCProvider>`）。`format` 省略 =
+ * 「这一处不按形态收」，与 `isDataLocationVisible(id)` 同口径：全部画出来。
  */
 
 import { Badge } from "~/components/ui/badge";
@@ -34,10 +40,9 @@ import {
   isDataLocationVisible,
   type DataLocationCategory,
   type DataLocationId,
+  type DataLocationRunFormat,
 } from "~/lib/data-location/data-locations";
 import type { ReactNode } from "react";
-
-import { useRuntimeFormat } from "./hooks/use-runtime-format";
 
 /** 悬浮说明（ISSUE #3724）：单落点一行说完；多表落点按「表名：哪里用」逐行拆，
  * 不再挤成一句「A / B 表」。数据种类名与类别名徽标上已经有了，迁移话术对迁移
@@ -78,9 +83,17 @@ const HOVER_DEEPEN: Record<DataLocationCategory, string> = {
  * 徽标**只画图标与类别名**，不带「存放位置」引导字，旁边也不再有说明段（ISSUE
  * #3625 reopen 的口径：徽标放在标题处，说明一律走悬浮气泡，界面上不留关于
  * 存放在哪的额外描述）—— 落点与迁移办法都在上面的悬浮说明里。
+ *
+ * `format` 省略时**不按形态收**（所有落点都画）：这是分布在一大批视图里的调用点的
+ * 常态，它们不关心形态，也不该为了一枚徽标去问服务端。
  */
-export function DataLocationBadge({ id }: { id: DataLocationId }) {
-  const format = useRuntimeFormat();
+export function DataLocationBadge({
+  format,
+  id,
+}: {
+  format?: DataLocationRunFormat;
+  id: DataLocationId;
+}) {
   if (!isDataLocationVisible(id, format)) {
     return null;
   }
