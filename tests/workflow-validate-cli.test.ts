@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkGraphIntegrity,
+  checkNodeClasses,
   checkRawShape,
   hasErrors,
   validateWorkflow,
@@ -218,5 +219,77 @@ describe("CLI 出口 runValidation", () => {
         stats: { nodeCount: 0, linkCount: 0, modes: [], resolvedParams: 0 },
       }),
     ).toBe(true);
+  });
+});
+
+describe("在线节点类存在性（#5428）", () => {
+  const uiOnly = new Set(["Bookmark (rgthree)"]);
+
+  it("object_info 键集合里没有的类报 error，前端专用白名单里的只报 warning", () => {
+    const workflow = raw({
+      nodes: [
+        { id: 1, type: "LoadImage", inputs: [], outputs: [] },
+        { id: 2, type: "NotInstalled", inputs: [], outputs: [] },
+        { id: 3, type: "Bookmark (rgthree)", inputs: [], outputs: [] },
+      ],
+      links: [],
+    });
+    const issues = checkNodeClasses(workflow, new Set(["LoadImage"]), uiOnly);
+    expect(issues.map((i) => [i.code, i.level])).toEqual([
+      ["NODE_CLASS_UI_ONLY_ABSENT", "warning"],
+      ["NODE_CLASS_MISSING", "error"],
+    ]);
+  });
+
+  it("子图里的节点类型一起扫，不漏执行期会校验的那部分", () => {
+    const workflow = raw({
+      nodes: [{ id: 1, type: "LoadImage", inputs: [], outputs: [] }],
+      links: [],
+      definitions: {
+        subgraphs: [{ id: "s", nodes: [{ id: 9, type: "SubOnly", inputs: [], outputs: [] }] }],
+      },
+    });
+    const issues = checkNodeClasses(workflow, new Set(["LoadImage"]), uiOnly);
+    expect(issues.map((i) => i.code)).toEqual(["NODE_CLASS_MISSING"]);
+    expect(issues[0]?.message).toContain("SubOnly");
+  });
+
+  it("注入键集合后 CLI 把在线 issue 合进报告，并带上 objectInfo 状态", () => {
+    const cap = capture();
+    const code = runValidation({
+      text: JSON.stringify(raw()),
+      file: "x.json",
+      json: true,
+      log: cap.log,
+      objectInfoKeys: new Set(["LoadImage"]),
+      objectInfoStatus: "已判（1 个节点类）",
+      uiOnlyTypes: uiOnly,
+    });
+    expect(code).toBe(1);
+    const parsed = parseObject(cap.lines.join("\n"));
+    expect(parsed.objectInfo).toBe("已判（1 个节点类）");
+    expect(parsed.issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: "NODE_CLASS_MISSING" })]),
+    );
+  });
+
+  it("没给键集合时逐字保持离线契约；没量到时只记账、不变红", () => {
+    const offline = capture();
+    expect(runValidation({ text: JSON.stringify(raw()), file: "x.json", log: offline.log })).toBe(
+      0,
+    );
+    expect(offline.lines.join("\n")).toContain("离线判据全过");
+
+    const stale = capture();
+    expect(
+      runValidation({
+        text: JSON.stringify(raw()),
+        file: "x.json",
+        log: stale.log,
+        objectInfoStatus: "没量到",
+      }),
+    ).toBe(0);
+    expect(stale.lines.join("\n")).toContain("没量到");
+    expect(stale.lines.join("\n")).not.toContain("NODE_CLASS_MISSING");
   });
 });

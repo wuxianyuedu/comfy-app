@@ -1,27 +1,52 @@
 /**
- * workflow:validate —— 工作流 JSON 离线校验 CLI（ISSUE #5411）。
+ * workflow:validate —— 工作流 JSON 校验 CLI（ISSUE #5411 / #5428）。
  *
- * 导入前在本地判「这份 RAW 能不能用」：RAW 形状、节点重复、断链、模式声明、
- * 对外参数落点。判据全在 `scripts/lib/workflow-validate.mjs`（纯函数、零依赖），
- * 这里只做「读文件 → 调用 → 打印 → 定退出码」，不复制任何判定（§12.12 / §12.20）。
+ * 默认仍是纯离线：RAW 形状、节点重复、断链、模式声明、对外参数落点，判据全在
+ * `scripts/lib/workflow-validate.mjs`，这里不复制任何判定（§12.12 / §12.20）。
+ * 额外给了 `--comfy-url` 时才跑第二趟在线判据：取 object_info 的键集合，
+ * 报出图里引用但不存在的节点类；前端专用节点白名单从现有模块按需导入，
+ * CLI 不重抄一份（#5428）。没量到 object_info 时落「没量到」，不判「都齐」，
+ * 也不因此变红。
  *
- * 用法：`pnpm workflow:validate <file.json> [--json]`
+ * 用法：`pnpm workflow:validate <file.json> [--json] [--comfy-url <url>]`
  * 退出码：0 = 无 error（warning 只提示）；1 = 有 error；2 = 用法错 / 读不到文件 / JSON 解析失败。
- *
- * 不联网、不写仓库文件：要查「缺哪些节点类」（object_info）是另一趟在线判据，
- * 本入口故意不带这个面，避免把离线工具变成网络工具。
  */
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-import { hasErrors, validateWorkflow } from "../lib/workflow-validate.mjs";
+import { checkNodeClasses, hasErrors, validateWorkflow } from "../lib/workflow-validate.mjs";
+
+/**
+ * 取 object_info 的键集合。只做取数与形状收窄，判据不在这里；
+ * 取不到 / 形状不对一律 null，由调用方落「没量到」（#5428）。
+ * @param {string} baseUrl
+ * @returns {Promise<ReadonlySet<string> | null>}
+ */
+async function fetchObjectInfoKeys(baseUrl) {
+  try {
+    const root = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+    const res = await fetch(new URL("api/object_info", root), {
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json();
+    if (typeof data !== "object" || data === null || Array.isArray(data)) {
+      return null;
+    }
+    return new Set(Object.keys(data));
+  } catch {
+    return null;
+  }
+}
 
 /** 人读报告：读数一行 + 每条 issue 一行。 */
 /**
  * @param {import("../lib/workflow-validate.mjs").Report} report
- * @param {{ file: string, log: (s: string) => void }} ctx
+ * @param {{ file: string, log: (s: string) => void, online: boolean }} ctx
  */
-function printHuman(report, { file, log }) {
+function printHuman(report, { file, log, online }) {
   const { nodeCount, linkCount, modes, resolvedParams } = report.stats;
   const errors = report.issues.filter((i) => i.level === "error").length;
   const warnings = report.issues.length - errors;
@@ -34,21 +59,29 @@ function printHuman(report, { file, log }) {
     log(`  [${item.level === "error" ? "错误" : "警告"}] ${item.code} · ${item.message}`);
   }
   if (report.issues.length === 0) {
-    log("  ✓ 离线判据全过（不含 ComfyUI 节点类存在性，那需要 object_info）。");
+    log(
+      online
+        ? "  ✓ 离线与在线判据全过（节点类按 object_info 已判）。"
+        : "  ✓ 离线判据全过（不含 ComfyUI 节点类存在性，那需要 object_info）。",
+    );
   }
 }
 
 /**
- * 跑一次校验。抽成函数便于用例直接喂 JSON 文本、不真起子进程。
+ * 跑一次校验。抽成函数便于用例直接喂 JSON 文本、不真起子进程；
+ * 在线那一趟的键集合与白名单由调用方注入，没给就逐字保持纯离线行为。
  *
- * @param {{ text: string, file?: string, json?: boolean, log?: (s: string) => void }} opts
- * @returns {number} 退出码（0/1）
+ * @param {{ text: string, file?: string, json?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string }} opts
+ * @returns {number} 退出码（0/1/2）
  */
 export function runValidation({
   text,
   file = "<stdin>",
   json = false,
   log = (s) => process.stdout.write(`${s}\n`),
+  objectInfoKeys = null,
+  uiOnlyTypes = new Set(),
+  objectInfoStatus = "未启用",
 }) {
   let parsed;
   try {
@@ -68,10 +101,17 @@ export function runValidation({
     return 2;
   }
   const report = validateWorkflow(parsed);
+  const online = objectInfoKeys !== null;
+  if (online) {
+    report.issues.push(...checkNodeClasses(parsed, objectInfoKeys, uiOnlyTypes));
+  }
   if (json) {
-    log(JSON.stringify({ file, ...report }, null, 2));
+    log(JSON.stringify({ file, objectInfo: objectInfoStatus, ...report }, null, 2));
   } else {
-    printHuman(report, { file, log });
+    if (objectInfoStatus === "没量到") {
+      log(`[workflow:validate] object_info 没量到，节点类存在性未判（不按「都齐」记账）。`);
+    }
+    printHuman(report, { file, log, online });
   }
   return hasErrors(report) ? 1 : 0;
 }
@@ -79,18 +119,45 @@ export function runValidation({
 /** @param {string[]} argv */
 async function main(argv) {
   const json = argv.includes("--json");
-  const positional = argv.filter((a) => a !== "--json");
-  if (positional.length !== 1 || argv.some((a) => a.startsWith("-") && a !== "--json")) {
+  /** @type {string | null} */
+  let comfyUrl = null;
+  /** @type {string[]} */
+  const positional = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === undefined) {
+      continue;
+    }
+    if (arg === "--json") {
+      continue;
+    }
+    if (arg === "--comfy-url") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("-")) {
+        process.stderr.write("--comfy-url 缺少取值\n");
+        return 2;
+      }
+      comfyUrl = value;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      positional.push(arg);
+      continue;
+    }
+    positional.push(arg);
+  }
+  if (positional.length !== 1) {
     process.stderr.write(
-      "用法：pnpm workflow:validate <file.json> [--json]\n" +
-        "  离线校验 ComfyUI RAW 工作流；不联网、不写仓库文件。\n" +
+      "用法：pnpm workflow:validate <file.json> [--json] [--comfy-url <url>]\n" +
+        "  离线校验 ComfyUI RAW 工作流；给了 --comfy-url 才补节点类存在性判据。\n" +
         "  退出码：0 全过 · 1 有错误 · 2 用法错或读不到文件。\n",
     );
     return 2;
   }
   const file = positional[0];
   if (file === undefined) {
-    process.stderr.write("用法：pnpm workflow:validate <file.json> [--json]\n");
+    process.stderr.write("用法：pnpm workflow:validate <file.json> [--json] [--comfy-url <url>]\n");
     return 2;
   }
   let text;
@@ -100,7 +167,29 @@ async function main(argv) {
     process.stderr.write(`[workflow:validate] 读不到文件：${file}\n`);
     return 2;
   }
-  return runValidation({ text, file, json });
+  /** @type {ReadonlySet<string> | null} */
+  let objectInfoKeys = null;
+  /** @type {string} */
+  let objectInfoStatus = "未启用";
+  if (comfyUrl !== null) {
+    objectInfoKeys = await fetchObjectInfoKeys(comfyUrl);
+    if (objectInfoKeys === null) {
+      objectInfoStatus = "没量到";
+    } else {
+      /* 白名单从现有模块按需导入（tsx 预载由 package.json 脚本提供），CLI 不重抄。 */
+      const { UI_ONLY_NODE_TYPES } = await import("~/lib/comfyui/raw-ui-only-nodes.ts");
+      objectInfoStatus = `已判（${objectInfoKeys.size} 个节点类）`;
+      return runValidation({
+        file,
+        json,
+        objectInfoKeys,
+        objectInfoStatus,
+        text,
+        uiOnlyTypes: UI_ONLY_NODE_TYPES,
+      });
+    }
+  }
+  return runValidation({ file, json, objectInfoKeys, objectInfoStatus, text });
 }
 
 /* 只在作为 CLI 直接运行时执行主流程；被 import 时仅暴露纯函数。 */
