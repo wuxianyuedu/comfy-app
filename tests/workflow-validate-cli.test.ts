@@ -2,7 +2,9 @@
  * 工作流 JSON 离线校验 CLI（ISSUE #5411）：判据纯函数 + 命令出口。
  * 判据只有一份，命令层只做读文件 / 打印 / 定退出码 —— 这里两层都钉。
  */
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +15,7 @@ import {
   hasErrors,
   validateWorkflow,
 } from "../scripts/lib/workflow-validate.mjs";
-import { runValidation } from "../scripts/devtools/workflow-validate.mjs";
+import { runValidation, runValidationBatch } from "../scripts/devtools/workflow-validate.mjs";
 
 /** 一份最小合法 RAW：两个节点、一条连线。 */
 function raw(overrides: Record<string, unknown> = {}) {
@@ -291,5 +293,91 @@ describe("在线节点类存在性（#5428）", () => {
     ).toBe(0);
     expect(stale.lines.join("\n")).toContain("没量到");
     expect(stale.lines.join("\n")).not.toContain("NODE_CLASS_MISSING");
+  });
+});
+
+describe("批量 / 目录模式（#5429）", () => {
+  /** 建一个临时目录，测试结束即删。 */
+  function tempDir() {
+    const dir = mkdtempSync(join(tmpdir(), "wf-validate-batch-"));
+    return {
+      dir,
+      cleanup: () => rmSync(dir, { recursive: true, force: true }),
+    };
+  }
+
+  it("多份汇总：通过 / 失败混合时退 1，人读输出逐份一行 + 汇总", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      writeFileSync(join(dir, "a.json"), JSON.stringify(raw()));
+      writeFileSync(join(dir, "b.json"), JSON.stringify(raw({ nodes: [] })));
+      const cap = capture();
+      expect(await runValidationBatch({ dir, log: cap.log })).toBe(1);
+      const text = cap.lines.join("\n");
+      expect(text).toContain("a.json · 错误 0");
+      expect(text).toContain("b.json · 错误 1");
+      expect(text).toContain("共 2 份 · 通过 1 · 失败 1");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("JSON 输出含逐份结果数组与汇总，不另造报告 schema", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      writeFileSync(join(dir, "a.json"), JSON.stringify(raw()));
+      const cap = capture();
+      expect(await runValidationBatch({ dir, json: true, log: cap.log })).toBe(0);
+      const parsed = parseObject(cap.lines.join("\n"));
+      expect(parsed.dir).toBe(dir);
+      expect(isRecord(parsed.summary) ? parsed.summary.total : undefined).toBe(1);
+      const files = Array.isArray(parsed.files) ? parsed.files : [];
+      expect(files).toHaveLength(1);
+      expect(isRecord(files[0]) && Array.isArray(files[0].issues)).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("非工作流 JSON 按 ROOT_NOT_OBJECT 如实报，不静默吞", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      /* 非对象 JSON（数组）走 ROOT_NOT_OBJECT；对象但缺 nodes 走 NODES_EMPTY，
+       * 这里要钉的是前者——明显不是工作流的那类 JSON。 */
+      writeFileSync(join(dir, "notes.json"), JSON.stringify([1, 2]));
+      const cap = capture();
+      expect(await runValidationBatch({ dir, log: cap.log })).toBe(1);
+      expect(cap.lines.join("\n")).toContain("ROOT_NOT_OBJECT");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("默认不递归；--recursive 才下钻子目录", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      const sub = join(dir, "sub");
+      mkdirSync(sub);
+      writeFileSync(join(sub, "inner.json"), JSON.stringify(raw()));
+      expect(await runValidationBatch({ dir, log: () => undefined })).toBe(2);
+      expect(await runValidationBatch({ dir, recursive: true, log: () => undefined })).toBe(0);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("空目录与不存在的目录都退 2，并说清是哪种", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      const empty = capture();
+      expect(await runValidationBatch({ dir, log: empty.log })).toBe(2);
+      expect(empty.lines.join("\n")).toContain("没有 JSON 文件");
+
+      const missing = capture();
+      expect(await runValidationBatch({ dir: join(dir, "nope"), log: missing.log })).toBe(2);
+      expect(missing.lines.join("\n")).toContain("目录不存在");
+    } finally {
+      cleanup();
+    }
   });
 });
