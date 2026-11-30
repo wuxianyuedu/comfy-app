@@ -31,6 +31,17 @@ const CONFIG = path.join(ROOT, ".gitleaks.toml");
 const TAG = "[secrets-history]";
 const DEFAULT_LIMIT = 20;
 
+/**
+ * 注入 runner 的形状（用例据此不碰真 gitleaks）：只要求 `error/status/stdout`
+ * 三项 —— 与 `spawnSync` 的返回兼容（`stdout` 带 encoding 时是 string，推断面
+ * 仍可能落到 Buffer）。
+ * @typedef {(bin: string, args: string[], options?: object) => {
+ *   error?: unknown,
+ *   status?: number | null,
+ *   stdout?: string | Buffer | null,
+ * }} Runner
+ */
+
 /** @param {string} bin @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
 function defaultRun(bin, args, options = {}) {
   return spawnSync(bin, args, {
@@ -61,13 +72,22 @@ export function summarizeFindings(findings) {
   return { total: rows.length, byRule, rows };
 }
 
+/** @param {unknown} error @returns {string | undefined} */
+function errorCode(error) {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = error.code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
 /**
  * 跑一次全历史扫描。返回三态：clean / findings / not-run（后者不构成结论）。
  * @param {{
  *   bin: string,
  *   root?: string,
  *   config?: string,
- *   run?: (bin: string, args: string[], options?: object) => {status?: number | null, stdout?: string | null, error?: {code?: string} | null},
+ *   run?: Runner,
  * }} input
  */
 export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaultRun }) {
@@ -90,7 +110,7 @@ export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaul
       { cwd: root },
     );
     if (
-      result?.error?.code === "ENOENT" ||
+      errorCode(result?.error) === "ENOENT" ||
       result?.status === null ||
       result?.status === undefined
     ) {
@@ -115,7 +135,7 @@ export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaul
   }
 }
 
-/** @param {(bin: string, args: string[], options?: object) => {status?: number | null, stdout?: string | null}} run */
+/** @param {Runner} run */
 function locateGitleaks(run = defaultRun) {
   const bin = process.env.GITLEAKS_BIN || "gitleaks";
   const result = run(bin, ["version"]);
@@ -173,12 +193,17 @@ function main() {
     console.log(`${TAG} ✓ 全历史 0 命中`);
     return 0;
   }
-  console.error(`${TAG} ✗ 命中 ${result.summary.total} 条（只列位置与规则名，不回显内容）：`);
-  for (const row of result.summary.rows.slice(0, limit)) {
+  const summary = result.summary;
+  if (summary === undefined) {
+    console.error(`${TAG} ✗ 命中读数缺失（判据内部形状不对，不冒结论）`);
+    return 2;
+  }
+  console.error(`${TAG} ✗ 命中 ${summary.total} 条（只列位置与规则名，不回显内容）：`);
+  for (const row of summary.rows.slice(0, limit)) {
     console.error(`  · ${row.commit} ${row.file}:${row.line} ${row.rule}`);
   }
-  if (result.summary.rows.length > limit) {
-    console.error(`${TAG}   另有 ${result.summary.rows.length - limit} 条未列出（--limit N 调大）`);
+  if (summary.rows.length > limit) {
+    console.error(`${TAG}   另有 ${summary.rows.length - limit} 条未列出（--limit N 调大）`);
   }
   console.error(
     `${TAG}   处置：真凭据先吊销，再按需决定是否重写历史；白名单只收「逐条核实为\n` +

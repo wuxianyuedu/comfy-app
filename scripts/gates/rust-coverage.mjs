@@ -28,7 +28,21 @@ const SRC_TAURI = path.join(ROOT, "src-tauri");
 const BASELINE = path.join(ROOT, "scripts/gates/.rust-coverage-baseline.json");
 const TAG = "[rust-coverage]";
 /* stable 上分支覆盖需要 nightly（`-Zcoverage-options=branch`）；棘轮只记账两项实测值。 */
-const KEYS = ["lines", "functions"];
+const KEYS = /** @type {const} */ (["lines", "functions"]);
+
+/**
+ * 覆盖率读数（与 cargo-llvm-cov `--summary-only` 的 totals 对应）。
+ * @typedef {{ branches: number | null, functions: number | null, lines: number | null }} CoverageSummary
+ */
+
+/**
+ * 注入 runner 的形状（用例据此不碰真 cargo）：与 `spawnSync` 的返回兼容。
+ * @typedef {(bin: string, args: string[], options?: object) => {
+ *   error?: unknown,
+ *   status?: number | null,
+ *   stdout?: string | Buffer | null,
+ * }} Runner
+ */
 
 /** @param {string} bin @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
 function defaultRun(bin, args, options = {}) {
@@ -41,22 +55,42 @@ function defaultRun(bin, args, options = {}) {
   });
 }
 
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isRecord(value) {
+  return typeof value === "object" && value !== null;
+}
+
 /**
  * 从 cargo-llvm-cov 的 `--json --summary-only` 里取行 / 函数 / 分支百分比。
  * 缺 `data[0].totals.lines.percent` 视为形状不对（返回 null，不猜 0）。
  * @param {unknown} json
+ * @returns {CoverageSummary | null}
  */
 export function parseCoverageSummary(json) {
-  const totals = json?.data?.[0]?.totals;
-  /** @param {string} key */
+  if (!isRecord(json)) {
+    return null;
+  }
+  const data = json.data;
+  if (!Array.isArray(data) || data.length === 0 || !isRecord(data[0])) {
+    return null;
+  }
+  const totals = data[0].totals;
+  if (!isRecord(totals)) {
+    return null;
+  }
+  /** @param {string} key @returns {number | null} */
   const percent = (key) => {
-    const value = totals?.[key]?.percent;
+    const entry = totals[key];
+    if (!isRecord(entry)) {
+      return null;
+    }
+    const value = entry.percent;
     return typeof value === "number" ? Math.round(value * 100) / 100 : null;
   };
   const summary = {
-    lines: percent("lines"),
-    functions: percent("functions"),
     branches: percent("branches"),
+    functions: percent("functions"),
+    lines: percent("lines"),
   };
   return summary.lines === null ? null : summary;
 }
@@ -64,7 +98,7 @@ export function parseCoverageSummary(json) {
 /**
  * 与基线比：任一项低于基线（容差 0.01 个点）即回退。
  * @param {Record<string, number> | null} baseline
- * @param {{lines: number | null, functions: number | null, branches: number | null}} current
+ * @param {CoverageSummary} current
  * @returns {string[]}
  */
 export function coverageProblems(baseline, current) {
@@ -86,7 +120,7 @@ export function coverageProblems(baseline, current) {
 /**
  * `--update` 的写回判据：允许首次记账；已有基线时只许升。
  * @param {Record<string, number> | null} baseline
- * @param {{lines: number | null, functions: number | null, branches: number | null}} current
+ * @param {CoverageSummary} current
  */
 export function updateVerdict(baseline, current) {
   if (baseline === null || typeof baseline !== "object") {
@@ -103,8 +137,9 @@ export function updateVerdict(baseline, current) {
  * @param {{
  *   cargo?: string,
  *   root?: string,
- *   run?: (bin: string, args: string[], options?: object) => {status?: number | null, error?: {code?: string} | null},
+ *   run?: Runner,
  * }} [input]
+ * @returns {{kind: "ok", summary: CoverageSummary} | {kind: "not-run", reason: string}}
  */
 export function runCoverage({ cargo = "cargo", root = SRC_TAURI, run = defaultRun } = {}) {
   const probe = run(cargo, ["llvm-cov", "--version"]);
@@ -159,7 +194,7 @@ function readBaseline(file = BASELINE) {
   }
 }
 
-/** @param {{lines: number | null, functions: number | null, branches: number | null}} summary */
+/** @param {{branches?: number | null, functions?: number | null, lines?: number | null}} summary */
 function formatLine(summary) {
   return KEYS.map((key) => `${key} ${summary[key] === null ? "?" : `${summary[key]}%`}`).join(
     " · ",
