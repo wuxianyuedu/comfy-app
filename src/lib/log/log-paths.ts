@@ -89,6 +89,9 @@ export const NEXTJS_LOG_DIR = path.join(LOG_CURRENT_DIR, "nextjs");
  */
 export const SERVICES_LOG_DIR = path.join(LOG_CURRENT_DIR, "services");
 
+/** 运行时性能采集（#5195）：固定名 `runtime.jsonl`（追加式 JSONL，归档随 current/ 走）。 */
+export const PERF_LOG_DIR = path.join(LOG_CURRENT_DIR, "perf");
+
 /** ComfyUI 通信层原始回执（trace）。 */
 export const COMFYUI_LOG_DIR = path.join(LOG_CURRENT_DIR, "comfyui");
 
