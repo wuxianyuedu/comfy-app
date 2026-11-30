@@ -1,0 +1,222 @@
+/**
+ * 工作流 JSON 离线校验 CLI（ISSUE #5411）：判据纯函数 + 命令出口。
+ * 判据只有一份，命令层只做读文件 / 打印 / 定退出码 —— 这里两层都钉。
+ */
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  checkGraphIntegrity,
+  checkRawShape,
+  hasErrors,
+  validateWorkflow,
+} from "../scripts/lib/workflow-validate.mjs";
+import { runValidation } from "../scripts/devtools/workflow-validate.mjs";
+
+/** 一份最小合法 RAW：两个节点、一条连线。 */
+function raw(overrides: Record<string, unknown> = {}) {
+  return {
+    nodes: [
+      { id: 1, type: "LoadImage", inputs: [], outputs: [{ links: [10] }] },
+      { id: 2, type: "SaveImage", inputs: [{ link: 10 }], outputs: [] },
+    ],
+    links: [[10, 1, 0, 2, 0, "IMAGE"]],
+    ...overrides,
+  };
+}
+
+/** JSON.parse 返回 any；先落 unknown 再用守卫收窄，避免 no-unsafe-* 一片。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseObject(text: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(text);
+  if (!isRecord(value)) {
+    throw new Error("期望 JSON 对象");
+  }
+  return value;
+}
+
+const capture = () => {
+  const lines: string[] = [];
+  return { lines, log: (s: string) => lines.push(s) };
+};
+
+describe("checkRawShape", () => {
+  it("根节点不是对象 → ROOT_NOT_OBJECT", () => {
+    const r = checkRawShape([]);
+    expect(r.raw).toBeNull();
+    expect(r.issues.map((i) => i.code)).toContain("ROOT_NOT_OBJECT");
+  });
+
+  it("API 格式（无 nodes）→ NODES_EMPTY，明确提示导出格式", () => {
+    const r = checkRawShape({ "3": { class_type: "KSampler" } });
+    expect(r.issues.map((i) => i.code)).toContain("NODES_EMPTY");
+    expect(r.issues[0]?.message).toContain("导出(工作流格式)");
+  });
+
+  it("节点缺 type → NODE_TYPE_MISSING", () => {
+    const r = checkRawShape({ nodes: [{ id: 1 }] });
+    expect(r.issues.map((i) => i.code)).toContain("NODE_TYPE_MISSING");
+  });
+
+  it("合法 RAW → 无问题且拿回 raw", () => {
+    const r = checkRawShape(raw());
+    expect(r.issues).toEqual([]);
+    expect(r.raw).not.toBeNull();
+  });
+});
+
+describe("checkGraphIntegrity", () => {
+  it("节点 id 重复 → NODE_ID_DUPLICATE", () => {
+    const r = raw({
+      nodes: [
+        { id: 1, type: "A" },
+        { id: 1, type: "B" },
+      ],
+      links: [],
+    });
+    expect(checkGraphIntegrity(r).map((i) => i.code)).toContain("NODE_ID_DUPLICATE");
+  });
+
+  it("连线指向不存在的目标节点 → LINK_DST_MISSING", () => {
+    const r = raw({ links: [[10, 1, 0, 999, 0, "IMAGE"]] });
+    expect(checkGraphIntegrity(r).map((i) => i.code)).toContain("LINK_DST_MISSING");
+  });
+
+  it("连线指向不存在的源节点 → LINK_SRC_MISSING", () => {
+    const r = raw({ links: [[10, 888, 0, 2, 0, "IMAGE"]] });
+    expect(checkGraphIntegrity(r).map((i) => i.code)).toContain("LINK_SRC_MISSING");
+  });
+
+  it("子图对象形态的连线也按子图作用域校验", () => {
+    const r = raw({
+      links: [],
+      definitions: {
+        subgraphs: [
+          {
+            id: "s1",
+            nodes: [{ id: 100, type: "Inner" }],
+            /* 和顶层同号但子图里没有 200 —— 该判悬空，不能被顶层节点 id 骗过去。 */
+            links: [{ id: 20, origin_id: 100, target_id: 200, type: "IMAGE" }],
+          },
+        ],
+      },
+    });
+    const codes = checkGraphIntegrity(r).map((i) => i.code);
+    expect(codes).toContain("LINK_DST_MISSING");
+    /* 作用域分开：子图那条带「子图 N」前缀，不会被顶层节点 id 骗过去。 */
+    expect(checkGraphIntegrity(r).some((i) => i.message.startsWith("子图 0 "))).toBe(true);
+  });
+
+  it("完整连线 → 无问题", () => {
+    expect(checkGraphIntegrity(raw())).toEqual([]);
+  });
+});
+
+describe("validateWorkflow 的契约层", () => {
+  it("defaultMode 不在 modes → DEFAULT_MODE_NOT_IN_MODES", () => {
+    const r = validateWorkflow(raw({ modes: ["T2I"], defaultMode: "I2I" }));
+    expect(r.issues.map((i) => i.code)).toContain("DEFAULT_MODE_NOT_IN_MODES");
+    expect(r.stats.modes).toEqual(["T2I"]);
+  });
+
+  it("paramMap 落点在 workflowIO 里不存在 → PARAM_TARGET_MISSING", () => {
+    const r = validateWorkflow(
+      raw({
+        paramMap: { source: { "mode:T2I": { prompt: "23::widget::replace" } } },
+        workflowIO: { "other::widget::x": { name: "x" } },
+      }),
+    );
+    expect(r.issues.map((i) => i.code)).toContain("PARAM_TARGET_MISSING");
+    expect(r.stats.resolvedParams).toBe(0);
+  });
+
+  it("落点存在 → 记入 resolvedParams，无问题", () => {
+    const r = validateWorkflow(
+      raw({
+        paramMap: { source: { "mode:T2I": { prompt: "23::widget::replace" } } },
+        workflowIO: { "23::widget::replace": { name: "prompt" } },
+      }),
+    );
+    expect(r.issues).toEqual([]);
+    expect(r.stats.resolvedParams).toBe(1);
+  });
+
+  it("普通 RAW 文件（没有 seed 元数据）只做结构层，不误报契约问题", () => {
+    const r = validateWorkflow(raw());
+    expect(r.issues).toEqual([]);
+    expect(r.stats.modes).toEqual([]);
+  });
+
+  it("真实仓库固件逐份过离线判据（回归：判据不能把在用工作流判红）", () => {
+    const text = readFileSync(
+      new URL("../src/lib/workflow/builtin-workflows/minimax-h3-image-t2i.json", import.meta.url),
+      "utf8",
+    );
+    const seed = parseObject(text);
+    const report = validateWorkflow(seed);
+    expect(report.issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(report.stats.nodeCount).toBeGreaterThan(0);
+    /* 固件带 seed 元数据，契约层至少判出已落点参数。 */
+    expect(report.stats.resolvedParams).toBeGreaterThan(0);
+  });
+});
+
+describe("CLI 出口 runValidation", () => {
+  it("全过 → 退出码 0，人读输出含读数", () => {
+    const cap = capture();
+    const code = runValidation({ text: JSON.stringify(raw()), log: cap.log });
+    expect(code).toBe(0);
+    expect(cap.lines.join("\n")).toContain("节点 2 · 连线 1");
+  });
+
+  it("有 error → 退出码 1，逐条念出错误码", () => {
+    const cap = capture();
+    const code = runValidation({
+      text: JSON.stringify(raw({ links: [[10, 1, 0, 999, 0, "IMAGE"]] })),
+      log: cap.log,
+    });
+    expect(code).toBe(1);
+    expect(cap.lines.join("\n")).toContain("LINK_DST_MISSING");
+  });
+
+  it("JSON 解析失败 → 退出码 2，不误报成工作流错误", () => {
+    const cap = capture();
+    expect(runValidation({ text: "{not json", log: cap.log })).toBe(2);
+    expect(cap.lines.join("\n")).toContain("JSON 解析失败");
+  });
+
+  it("--json 输出结构化报告，含 file / issues / stats", () => {
+    const cap = capture();
+    const code = runValidation({
+      text: JSON.stringify(raw()),
+      file: "x.json",
+      json: true,
+      log: cap.log,
+    });
+    expect(code).toBe(0);
+    const parsed = parseObject(cap.lines.join("\n"));
+    expect(parsed.file).toBe("x.json");
+    expect(parsed.issues).toEqual([]);
+    expect(isRecord(parsed.stats) ? parsed.stats.nodeCount : undefined).toBe(2);
+  });
+
+  it("hasErrors 只看 error，warning 不算失败", () => {
+    expect(hasErrors(validateWorkflow(raw()))).toBe(false);
+    expect(
+      hasErrors({
+        issues: [{ level: "warning", code: "X", message: "" }],
+        stats: { nodeCount: 0, linkCount: 0, modes: [], resolvedParams: 0 },
+      }),
+    ).toBe(false);
+    expect(
+      hasErrors({
+        issues: [{ level: "error", code: "X", message: "" }],
+        stats: { nodeCount: 0, linkCount: 0, modes: [], resolvedParams: 0 },
+      }),
+    ).toBe(true);
+  });
+});
