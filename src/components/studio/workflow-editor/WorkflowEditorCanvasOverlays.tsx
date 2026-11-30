@@ -83,7 +83,7 @@ export function IoEditModeBanner() {
  *  点击节点标记 / 取消挂载；装载计划按 image_0..N 规律自动接线。 */
 export function RefMountModeBanner({ count }: { count: number }) {
   return (
-    <div className="border-primary-soft bg-primary-soft/30 text-primary flex shrink-0 items-center justify-center gap-2 border-b px-4 py-1.5 text-xs font-medium">
+    <div className="border-primary/30 bg-primary/10 text-primary flex shrink-0 items-center justify-center gap-2 border-b px-4 py-1.5 text-xs font-medium">
       <span aria-hidden="true">🔗</span>
       <span>
         参考图挂载编辑：点击节点标记 / 取消多参考图挂载点（其 image_0..N 图片口按序自动接线）
