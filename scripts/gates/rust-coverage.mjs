@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+/**
+ * rust-coverage.mjs —— Rust 壳的测试覆盖率读数与棘轮（ISSUE #5482）。
+ *
+ * `cargo test` 证明「断言跑过了」，但不回答「哪些行被跑到」；TS 侧有
+ * `vitest --coverage` + 逐域门槛，Rust 侧此前没有任何覆盖账。本工具补这一格：
+ *
+ *   · 执行者用 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)
+ *     （官方 llvm-cov 的 cargo 封装）：`cargo llvm-cov --all-targets --locked
+ *     --json --summary-only`；需要 `llvm-tools-preview` 组件；
+ *   · 基线 `scripts/gates/.rust-coverage-baseline.json` 只许升不许降（与 §18.6
+ *     的覆盖率棘轮同口径）；`--update` 只把**未回退**的读数写回基线；
+ *   · 慢档按需：全量 instrumentation 编译是分钟量级，不进 pre-commit；工具缺失 /
+ *     解析不出时退 2（不构成结论），绝不把「没量到」冒充成「覆盖率达标」。
+ *
+ * 用法：
+ *   node scripts/gates/rust-coverage.mjs            # 与基线比对（基线缺失退 2）
+ *   node scripts/gates/rust-coverage.mjs --update   # 首次记账 / 收紧（只许升）
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import process from "node:process";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const SRC_TAURI = path.join(ROOT, "src-tauri");
+const BASELINE = path.join(ROOT, "scripts/gates/.rust-coverage-baseline.json");
+const TAG = "[rust-coverage]";
+/* stable 上分支覆盖需要 nightly（`-Zcoverage-options=branch`）；棘轮只记账两项实测值。 */
+const KEYS = ["lines", "functions"];
+
+/** @param {string} bin @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
+function defaultRun(bin, args, options = {}) {
+  return spawnSync(bin, args, {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 900_000,
+    maxBuffer: 64 * 1024 * 1024,
+    ...options,
+  });
+}
+
+/**
+ * 从 cargo-llvm-cov 的 `--json --summary-only` 里取行 / 函数 / 分支百分比。
+ * 缺 `data[0].totals.lines.percent` 视为形状不对（返回 null，不猜 0）。
+ * @param {unknown} json
+ */
+export function parseCoverageSummary(json) {
+  const totals = json?.data?.[0]?.totals;
+  /** @param {string} key */
+  const percent = (key) => {
+    const value = totals?.[key]?.percent;
+    return typeof value === "number" ? Math.round(value * 100) / 100 : null;
+  };
+  const summary = {
+    lines: percent("lines"),
+    functions: percent("functions"),
+    branches: percent("branches"),
+  };
+  return summary.lines === null ? null : summary;
+}
+
+/**
+ * 与基线比：任一项低于基线（容差 0.01 个点）即回退。
+ * @param {Record<string, number> | null} baseline
+ * @param {{lines: number | null, functions: number | null, branches: number | null}} current
+ * @returns {string[]}
+ */
+export function coverageProblems(baseline, current) {
+  if (baseline === null || typeof baseline !== "object") {
+    return ["基线不存在（先跑 --update 记账）"];
+  }
+  /** @type {string[]} */
+  const problems = [];
+  for (const key of KEYS) {
+    const base = baseline[key];
+    const cur = current[key];
+    if (typeof base === "number" && typeof cur === "number" && cur + 0.01 < base) {
+      problems.push(`${key} 回退：${base}% → ${cur}%`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * `--update` 的写回判据：允许首次记账；已有基线时只许升。
+ * @param {Record<string, number> | null} baseline
+ * @param {{lines: number | null, functions: number | null, branches: number | null}} current
+ */
+export function updateVerdict(baseline, current) {
+  if (baseline === null || typeof baseline !== "object") {
+    return { ok: true, reason: "首次记账" };
+  }
+  const problems = coverageProblems(baseline, current);
+  return problems.length === 0
+    ? { ok: true, reason: "未回退" }
+    : { ok: false, reason: problems.join("；") };
+}
+
+/**
+ * 跑一次覆盖率。三态：ok / not-run（后者不构成结论）。
+ * @param {{
+ *   cargo?: string,
+ *   root?: string,
+ *   run?: (bin: string, args: string[], options?: object) => {status?: number | null, error?: {code?: string} | null},
+ * }} [input]
+ */
+export function runCoverage({ cargo = "cargo", root = SRC_TAURI, run = defaultRun } = {}) {
+  const probe = run(cargo, ["llvm-cov", "--version"]);
+  if (probe?.status !== 0) {
+    return {
+      kind: "not-run",
+      reason:
+        "cargo-llvm-cov 不可用（cargo llvm-cov --version 非 0）。安装：\n" +
+        "  cargo install cargo-llvm-cov --locked\n" +
+        "  rustup component add llvm-tools-preview",
+    };
+  }
+  const report = path.join(os.tmpdir(), `comfyapp-rustcov-${process.pid}-${Date.now()}.json`);
+  try {
+    const result = run(
+      cargo,
+      [
+        "llvm-cov",
+        "--all-targets",
+        "--locked",
+        "--json",
+        "--summary-only",
+        "--output-path",
+        report,
+      ],
+      { cwd: root },
+    );
+    if (result?.status !== 0) {
+      return { kind: "not-run", reason: `cargo llvm-cov 退 ${String(result?.status)}` };
+    }
+    const summary = parseCoverageSummary(JSON.parse(fs.readFileSync(report, "utf8")));
+    return summary === null
+      ? { kind: "not-run", reason: "JSON 里没有 totals.lines.percent（形状变了）" }
+      : { kind: "ok", summary };
+  } catch (error) {
+    return {
+      kind: "not-run",
+      reason: `覆盖率跑不起来：${error instanceof Error ? error.message : String(error)}`,
+    };
+  } finally {
+    fs.rmSync(report, { force: true });
+  }
+}
+
+/** @param {string} file @returns {Record<string, number> | null} */
+function readBaseline(file = BASELINE) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {{lines: number | null, functions: number | null, branches: number | null}} summary */
+function formatLine(summary) {
+  return KEYS.map((key) => `${key} ${summary[key] === null ? "?" : `${summary[key]}%`}`).join(
+    " · ",
+  );
+}
+
+function main() {
+  const argv = new Set(process.argv.slice(2));
+  if (argv.has("--help") || argv.has("-h")) {
+    process.stdout.write(
+      "用法：node scripts/gates/rust-coverage.mjs [--update]\n" +
+        "  需要 cargo-llvm-cov 与 llvm-tools-preview；基线在 scripts/gates/.rust-coverage-baseline.json\n",
+    );
+    return 0;
+  }
+  const result = runCoverage();
+  if (result.kind === "not-run") {
+    console.error(`${TAG} ✗ 没跑起来：${result.reason}`);
+    return 2;
+  }
+  const summary = result.summary;
+  console.log(`${TAG} 实测：${formatLine(summary)}`);
+  const baseline = readBaseline();
+  if (argv.has("--update")) {
+    const verdict = updateVerdict(baseline, summary);
+    if (!verdict.ok) {
+      console.error(`${TAG} ✗ 拒绝 --update：棘轮只许升（${verdict.reason}）`);
+      return 1;
+    }
+    fs.writeFileSync(BASELINE, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
+    console.log(`${TAG} ✓ 基线已更新（${verdict.reason}）：${path.relative(ROOT, BASELINE)}`);
+    return 0;
+  }
+  if (baseline === null) {
+    console.error(
+      `${TAG} ✗ 基线未建立 —— 先跑 node scripts/gates/rust-coverage.mjs --update 记账。`,
+    );
+    return 2;
+  }
+  console.log(`${TAG} 基线：${formatLine(baseline)}`);
+  const problems = coverageProblems(baseline, summary);
+  if (problems.length > 0) {
+    console.error(`${TAG} ✗ 覆盖率回退：\n  ${problems.join("\n  ")}`);
+    return 1;
+  }
+  console.log(`${TAG} ✓ 未低于基线`);
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+  process.exit(main());
+}
