@@ -66,13 +66,20 @@ function headerRow(over: Partial<WorkflowRow> = {}): WorkflowRow {
   };
 }
 
-function renderHeader(args: { modes?: Array<string>; source?: "local" | "online" } = {}) {
+function renderHeader(
+  args: {
+    devTimeout?: { currentMs: number | null; patch: (ms: number) => Promise<void> };
+    modes?: Array<string>;
+    source?: "local" | "online";
+  } = {},
+) {
   const row = headerRow({ source: args.source ?? "local" });
   if (args.modes !== undefined) {
     row.modes = args.modes;
   }
   const onUpdateJson = vi.fn();
   const onConvert = vi.fn();
+  const patchDevTimeout = vi.fn(() => Promise.resolve());
   render(
     <DetailHeader
       busyConvert={false}
@@ -87,6 +94,11 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
       canExportLocal={row.source === "online"}
       canPublish={row.source === "local"}
       canResync={false}
+      devTimeout={
+        args.devTimeout === undefined
+          ? undefined
+          : { currentMs: args.devTimeout.currentMs, patch: patchDevTimeout }
+      }
       isTechnical={false}
       meta={meta}
       missing={false}
@@ -105,7 +117,7 @@ function renderHeader(args: { modes?: Array<string>; source?: "local" | "online"
       workflow={row}
     />,
   );
-  return { onConvert, onUpdateJson };
+  return { onConvert, onUpdateJson, patchDevTimeout };
 }
 
 describe("详情头部：窄屏不丢按钮", () => {
@@ -525,5 +537,27 @@ describe("加载态占位的可访问名可区分（ISSUE #4516）", () => {
      * 这里按带收尾引号的整串比对，不会误伤新名）。 */
     expect(read("WorkflowLibraryList.tsx")).not.toContain('aria-label="正在加载工作流"');
     expect(read("WorkflowLibrary.tsx")).not.toContain('aria-label="正在加载工作流"');
+  });
+});
+
+describe("详情头部：开发版本机覆盖超时（ISSUE #5386）", () => {
+  it("正式版（无 devTimeout）不渲染超时覆盖入口", () => {
+    renderHeader();
+    expect(screen.queryByTestId("dev-timeout-chip")).toBeNull();
+  });
+
+  it("开发版显示当前值；提交分钟数走整列写回通道（不另造 DB 列）", async () => {
+    const { patchDevTimeout } = renderHeader({
+      devTimeout: { currentMs: 900_000, patch: () => Promise.resolve() },
+    });
+    const chip = screen.getByTestId("dev-timeout-chip");
+    expect(chip.textContent).toContain("15min");
+
+    await userEvent.click(chip);
+    const input = screen.getByLabelText("超时（分钟）");
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    await userEvent.click(screen.getByRole("button", { name: "保存本机覆盖" }));
+    expect(patchDevTimeout).toHaveBeenCalledWith(420_000);
   });
 });

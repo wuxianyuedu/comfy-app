@@ -86,6 +86,12 @@ export type WorkflowLibraryDetailController = {
    *  默认页签就是画布页签（#5345），打开详情即挂载；一旦访问过就保持挂载
    *  （切回其它页签也不卸载），表单值与运行态才不会丢。 */
   canvasMounted: boolean;
+  /** 开发版本机覆盖按工作流超时（#5386）：仅 `NODE_ENV=development` 提供。
+   *  正式版不提供 —— 在线工作流的配置跟仓库走，仓库固件是权威。 */
+  devTimeout?: {
+    currentMs: number | null;
+    patch: (ms: number) => Promise<void>;
+  };
   errorMessage: string | undefined;
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
@@ -291,6 +297,26 @@ export function useWorkflowLibraryDetail(
     return isPlainRecord(raw) ? raw : {};
   }, [template]);
 
+  /* 开发版本机覆盖（#5386）：Next 在构建期把 NODE_ENV 内联成字面量，正式包里
+   * 这段分支会被消掉。写回走既有的 patchParamMap 整列透传，只替换 timeoutMs，
+   * 不抹掉对外参数连线 / 模式默认值 / 多参考图端点。 */
+  const devTimeout = useMemo(() => {
+    if (process.env.NODE_ENV !== "development") {
+      return undefined;
+    }
+    const raw = paramMap.timeoutMs;
+    const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
+    return {
+      currentMs,
+      patch: async (ms: number) => {
+        if (!workflow || !onPatchParamMap) {
+          return;
+        }
+        await onPatchParamMap(workflow.id, { ...paramMap, timeoutMs: ms });
+      },
+    };
+  }, [onPatchParamMap, paramMap, workflow]);
+
   /* 参考图装载「追加端口」的候选（#4405）：detailFull 从 rawJson 现算的
    * 全图图片族连线口；详情未到 / 旧缓存没有该字段时按空处理。 */
   const imageInputPorts = useMemo<Array<WorkflowImageInputPort>>(
@@ -458,6 +484,7 @@ export function useWorkflowLibraryDetail(
     /* 画布预览那份常驻实例该不该挂载：当前正停在画布页签，或本工作流访问过画布
      *  页签（切回工坊封装也不卸载）。判据收在纯函数里，见 resolveCanvasMounted。 */
     canvasMounted: resolveCanvasMounted(activeTab, canvasVisitedFor, workflow?.id ?? null),
+    devTimeout,
     activeMode,
     setActiveMode,
     isLoading: isDetailLoading,

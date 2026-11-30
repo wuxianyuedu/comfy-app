@@ -64,6 +64,7 @@ export function WorkflowLibraryDetailView({
     activeTab,
     setActiveTab,
     canvasMounted,
+    devTimeout,
     activeMode,
     setActiveMode,
     isLoading,
@@ -191,6 +192,7 @@ export function WorkflowLibraryDetailView({
         canExportLocal={canExportLocal}
         canPublish={canPublish}
         canResync={canResync}
+        devTimeout={devTimeout}
         isTechnical={isTechnical}
         meta={metaEditor}
         missing={missing}
