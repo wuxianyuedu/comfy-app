@@ -359,8 +359,11 @@ describe("批量 / 目录模式（#5429）", () => {
       const sub = join(dir, "sub");
       mkdirSync(sub);
       writeFileSync(join(sub, "inner.json"), JSON.stringify(raw()));
-      expect(await runValidationBatch({ dir, log: () => undefined })).toBe(2);
-      expect(await runValidationBatch({ dir, recursive: true, log: () => undefined })).toBe(0);
+      /* 输出用现成的捕获器接住，不写返回 void 的简写箭头，也不留空函数。 */
+      const ignored = capture();
+      expect(await runValidationBatch({ dir, log: ignored.log })).toBe(2);
+      const ignoredRecursive = capture();
+      expect(await runValidationBatch({ dir, recursive: true, log: ignoredRecursive.log })).toBe(0);
     } finally {
       cleanup();
     }

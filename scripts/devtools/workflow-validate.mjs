@@ -348,7 +348,7 @@ async function main(argv) {
     }
   }
   const online = await prepareOnline(comfyUrl);
-  if (targetStat !== null && targetStat.isDirectory()) {
+  if (targetStat?.isDirectory() === true) {
     return runValidationBatch({
       dir: target,
       json,
