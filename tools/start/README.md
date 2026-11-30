@@ -19,7 +19,7 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 | `storybook.ps1` | 起组件工作台 Storybook（http://127.0.0.1:6006），看 ui/ 组件形态与 a11y | `scripts/devtools/storybook.mjs` |
 | `tune-dev-drive.ps1` | 探测开发盘（ReFS / Dev Drive）红利：实测硬链接 / 块克隆 / 稀疏文件，给动作矩阵 | `scripts/dev-drive/dev-drive-tune.mjs`（指南 `docs/guides/dev-drive-refs.md`） |
 | `fetch-daily-shell.ps1` | 从 CNB 站内每日成品获取纯壳：下载 `ComfyAPP-shell.exe` → `src-tauri/target/release/app.exe`，展示同发的构建信息（构建时间 / commit / run / sha256 对账，#4056），缺快捷方式时补根目录 `Comfy APP.lnk` | `scripts/devtools/fetch-daily-shell.mjs` |
-
+| `doctor.ps1` | 开发期环境体检：十项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`），缺的那项附下一步；`-Fix` 做三件幂等的事（ISSUE #5448） | `scripts/doctor/doctor.mjs` |
 | `agent-index.ps1` | 建立本地代码索引（codegraph / zvec-grep），供 MCP 语义检索；双击无参默认 `--init`（ISSUE #4585） | `scripts/platform/agent-index.mjs` |
 
 ## 非 Windows 平台（同一件事的跨平台入口）
@@ -38,4 +38,5 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 | 初始化 `.env` | `run-local.ps1` | `pnpm env:init` |
 | 起组件工作台 | `storybook.ps1` | `pnpm storybook` |
 | 探测开发盘红利并调优 | `tune-dev-drive.ps1` | `pnpm dev:drive` |
+| 体检开发环境（十项三态 + 下一步） | `doctor.ps1` | `pnpm doctor` |
 | 获取每日纯壳并补齐快捷方式 | `fetch-daily-shell.ps1` | `pnpm fetch:daily-shell` |

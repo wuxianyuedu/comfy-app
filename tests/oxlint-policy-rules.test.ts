@@ -4,8 +4,7 @@
  * ② 现生成最小探针配置（`node_modules/.cache/`，跑完即删）；③ 仓外临时目录造正反样本，断言命中集合与文案逐字一致。
  * #3157 起 eslint 已退役，这三条规则只住在判决配置里；router 面排除 `*.test.ts`、drizzle 面只覆盖 components/features。
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,10 +12,8 @@ import { describe, expect, it } from "vitest";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 import oxlintConfig from "../oxlint.parity.config.mjs";
+import { probeConfigPath, runProbe, writeProbeConfig } from "./helpers/oxlint-probe";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const OXLINT_BIN = path.join(ROOT, "node_modules", "oxlint", "bin", "oxlint");
-const CACHE_DIR = path.join(ROOT, "node_modules", ".cache");
 const ROUTER_GLOB = "src/server/api/routers/**/*.ts";
 const ROUTER_TEST_EXCLUDE = "src/server/api/routers/**/*.test.ts";
 
@@ -40,19 +37,6 @@ function isOverride(value: unknown): value is Override {
     stringOrStrings(value.files) &&
     stringOrStrings(value.excludeFiles) &&
     (value.rules === undefined || isRecord(value.rules))
-  );
-}
-
-/** oxlint JSON 报告的 diagnostics 守卫（B5 清账）：filename / message 都可选串。 */
-function isDiagnostics(value: unknown): value is Array<{ filename?: string; message?: string }> {
-  return (
-    isUnknownArray(value) &&
-    value.every(
-      (d) =>
-        isRecord(d) &&
-        (d.filename === undefined || typeof d.filename === "string") &&
-        (d.message === undefined || typeof d.message === "string"),
-    )
   );
 }
 
@@ -107,7 +91,7 @@ function syntaxEntries(): Array<Record<string, unknown>> {
 }
 
 /** 在 `node_modules/.cache/` 写一份只含三条策略的最小探针配置（跑完即删）。 */
-function writeProbeConfig(probePath: string): void {
+function buildProbeConfig(probePath: string): void {
   const drizzleEntries = ruleEntries("eslint-js/no-restricted-imports", "src/components/**");
   const drizzleSetting: RuleSetting = ["error", ...drizzleEntries];
   const body = `// 本文件由 tests/oxlint-policy-rules.test.ts 每次运行现生成，勿手改。
@@ -128,43 +112,13 @@ export default {
   },
 };
 `;
-  mkdirSync(CACHE_DIR, { recursive: true });
-  writeFileSync(probePath, body, "utf8");
-}
-
-/** 跑一次 oxlint，返回「文件名 → 诊断文案」的映射。 */
-function runProbe(probeConfig: string, fixtures: Array<string>): Map<string, Array<string>> {
-  const r = spawnSync(
-    process.execPath,
-    [OXLINT_BIN, "--config", probeConfig, "-f", "json", ...fixtures],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
-  const out = r.stdout;
-  expect(out, `oxlint 没输出 JSON：${r.stderr}`).toBeTruthy();
-  const reportParsed: unknown = JSON.parse(out);
-  const diagnostics: unknown = isRecord(reportParsed) ? reportParsed.diagnostics : undefined;
-  if (!isDiagnostics(diagnostics)) {
-    throw new Error(`oxlint 的 JSON 报告形状变了：${out.slice(0, 200)}`);
-  }
-  const report = { diagnostics };
-  const map = new Map<string, Array<string>>();
-  for (const diag of report.diagnostics ?? []) {
-    const name = path.basename(diag.filename ?? "");
-    const list = map.get(name) ?? [];
-    list.push(diag.message ?? "");
-    map.set(name, list);
-  }
-  return map;
+  writeProbeConfig(probePath, body);
 }
 
 describe("① oxlint 侧真的会响：store selector / router / drizzle 三条全在", () => {
   it("正反样本按原口径命中，文案逐字不变", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "oxlint-policy-"));
-    const probeConfig = path.join(CACHE_DIR, "oxlint-policy-probe.config.mjs");
+    const probeConfig = probeConfigPath("oxlint-policy-probe.config.mjs");
     try {
       const samples: Record<string, string> = {
         "store-object.ts": "export const a = useShellTabs((s) => ({ tabs: s.tabs }));\n",
@@ -189,7 +143,7 @@ describe("① oxlint 侧真的会响：store selector / router / drizzle 三条�
         fixtures.push(file);
       }
 
-      writeProbeConfig(probeConfig);
+      buildProbeConfig(probeConfig);
       const hits = runProbe(probeConfig, fixtures);
 
       expect(hits.get("store-object.ts")).toEqual([storeSelectorMessage]);
