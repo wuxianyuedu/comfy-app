@@ -35,9 +35,16 @@
  *     `COVERAGE_THRESHOLDS` 永远原样在场；
  *   · 默认档把「交给 vitest 判定」的那一份摘空 ⇒ 用例全绿就退 0、**照常记账**，
  *     覆盖率报告（`text` / `json-summary` / `lcov`）一个都不少，这是「上报」那一半；
- *   · 要按门槛判红：`--enforce-coverage` 或 `COMFY_COVERAGE_ENFORCE=1`
- *     （`pnpm check:all` 的 `test` 条目就显式带它 —— 本地那一档仍是棘轮的执行者，
- *     「只升不降」得有人真的算，见 `scripts/gates/quality-gate.mjs`）。
+ *   · 要按门槛判红：`--enforce-coverage` 或 `COMFY_COVERAGE_ENFORCE=1`。
+ *
+ * ⚠️ **默认档不是「CI 的档」**（ISSUE #5444）：平台那两处（GA 每日档的 `单元测试`、
+ * `oneshot-unit.yml` 的全量单测）都显式带了 `--enforce-coverage` —— 于是 §18.6 的
+ * 「按目录 / 按文件登记的棘轮」第一次有了自动执行者（此前只有按需的 `pnpm check:all`）。
+ * 撤掉那条旗标 = 那批门槛退回「写在配置里、没人判」的原病，所以它由
+ * `tests/daily-tracks.test.ts` 与 `tests/no-platform-ci-config.test.ts` 双向钉住。
+ * 这条红**次日可见**（全量一天一次，§13.5.21），红了由 GA 的失败立案当天变成 CNB 单；
+ * 「新增子域有没有登记桶」这一小半另有零数据依赖的
+ * `scripts/gates/check-coverage-subdomain-thresholds.cjs` 守在 D0，不必等这一档。
  *
  * ⚠️ 这一档**不靠猜**「非零是不是覆盖率造成的」：默认档根本没有那个歧义 ——
  * 门槛不参与退码，非零就只用例红/崩负责，判决链比分类器短一截。

@@ -15,12 +15,19 @@ import {
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 describe("coverage-readout", () => {
-  it("登记处直接 import vitest.config.ts（单源、零正则），共 153 条对象", async () => {
+  /* 不写死条数（#5444）：这个用例要判的是「登记处读得通、条目形态对」，
+   * 而条数会随每次新增子域桶 / 逐文件桶变动 —— 写死它就等于每加一条门槛都要
+   * 改两个数字，改漏一处就是 PR 档里一条与缺陷无关的红（实测过一次）。
+   * 条数本身另有执行者：D0 的 scripts/gates/check-coverage-subdomain-thresholds.cjs
+   * 判「每个子域都有桶」，那份名单跟着 thresholds-*.mjs 走，不要求本用例也数一遍。 */
+  it("登记处直接 import vitest.config.ts（单源、零正则），条目逐条形态完整", async () => {
     const t = await readRegisteredThresholds();
-    expect(Object.keys(t).length).toBe(153);
+    expect(Object.keys(t).length).toBeGreaterThan(0);
     for (const v of Object.values(t)) {
       expect(typeof v.lines).toBe("number");
       expect(typeof v.branches).toBe("number");
+      expect(typeof v.statements).toBe("number");
+      expect(typeof v.functions).toBe("number");
     }
   });
 
@@ -65,7 +72,9 @@ describe("coverage-readout", () => {
       summaryPath: path.join(ROOT, "coverage", "definitely-not-there-2697.json"),
     });
     expect(r.state).toBe("no-report");
-    expect(r.registeredCount).toBe(153);
+    // 与登记处同一份真值（不另抄一个数字：抄一份就多一处会过期的读数）
+    const registered = await readRegisteredThresholds();
+    expect(r.registeredCount).toBe(Object.keys(registered).length);
     expect(r.rows).toEqual([]);
   });
 });

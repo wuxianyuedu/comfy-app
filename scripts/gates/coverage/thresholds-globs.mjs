@@ -248,6 +248,32 @@ export const COVERAGE_THRESHOLDS = {
     statements: 90,
     branches: 90,
   },
+  /* `app-settings` 子域（ISSUE #5444 的覆盖面判据第一次扫出来的缺口）：它是设置值
+   * 的唯一读写面 —— `index.ts` 是浏览器安全的键/默认值表，`app-settings.server.ts`
+   * 负责落盘与合并。此前整个子域**一个桶都没有**，于是「读盘失败回落到默认值」
+   * 「未知键被丢弃」这类分支写坏了不会有任何数字动。
+   * 门槛按实测（全量跑一次取子域聚合：lines 61.9 / statements 61.54 /
+   * functions 54.55 / branches 41.67）向下取整到 5 的倍数，只升不降（§18.6）。 */
+  "src/lib/app-settings/**": {
+    lines: 60,
+    functions: 50,
+    statements: 60,
+    branches: 40,
+  },
+  /* `comfyui` 子域（同上，ISSUE #5444）：执行链的地基（探测 / 拉起 / 派发 / 取消 /
+   * 终局收尾 / 心跳 / 工作流解析）。它此前只有 7 条**逐文件**桶（lifecycle 那三个 +
+   * `error-advice` 等），150 多份文件里绝大多数没有任何门槛 —— 而它恰恰是启动与执行
+   * 故障最集中的一层。这里补一条**目录级**桶兜底；逐文件桶仍在 `thresholds-files.mjs`
+   * 里对那几个关键文件单独判，两者不冲突（同一条记录命中多个桶时逐个判）。
+   * 门槛按实测（目录聚合：lines 67.85 / statements 67.85 / functions 72.38 /
+   * branches 54.78）向下取整到 5 的倍数 —— 零覆盖的那批文件是 E7 的欠账，
+   * 补上用例就往上抬，不许往下调（§18.6「只升不降」）。 */
+  "src/lib/comfyui/**": {
+    lines: 65,
+    functions: 70,
+    statements: 65,
+    branches: 50,
+  },
   // log/ 的分母含 `app-runtime-log`（ERROR 镜像，真写盘）与
   // `capture-streams.server`（instrumentation 挂钩）的未覆盖分支。
   /* 台账 E7：本目录的实测抬档（原 80/70/85/85 那一组是 E2 开门时的欠账记账位）。
