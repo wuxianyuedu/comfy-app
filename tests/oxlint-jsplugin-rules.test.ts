@@ -21,8 +21,7 @@
  * `react-hooks/config` 与 `gating` **不在**这份清单里：两引擎无 options 时均 0 诊断，
  * 本仓不传编译器 options，迁上来是纯空转且让全仓 lint 从 34s 涨到 64s（+80%）。
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -31,10 +30,9 @@ import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 import rulerConfig from "../oxlint.config.ts";
 import oxlintConfig from "../oxlint.parity.config.mjs";
+import { probeConfigPath, runProbe, writeProbeConfig } from "./helpers/oxlint-probe";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const OXLINT_BIN = path.join(ROOT, "node_modules", "oxlint", "bin", "oxlint");
-const CACHE_DIR = path.join(ROOT, "node_modules", ".cache");
 /** 两份配置里承接这两条规则的档位（glob 与判决配置的 TS 档逐字一致）。 */
 const TS_GLOB = "src/**/*.{ts,tsx,mts,cts}";
 const DEPRECATED_RULE = "react-js/no-deprecated";
@@ -79,19 +77,6 @@ function isConfigBlock(value: unknown): value is ConfigBlock {
   return pluginsOk && overridesOk;
 }
 
-/** oxlint JSON 报告的 diagnostics 守卫（B5 清账）：filename / message 都可选串。 */
-function isDiagnostics(value: unknown): value is Array<{ filename?: string; message?: string }> {
-  return (
-    isUnknownArray(value) &&
-    value.every(
-      (d) =>
-        isRecord(d) &&
-        (d.filename === undefined || typeof d.filename === "string") &&
-        (d.message === undefined || typeof d.message === "string"),
-    )
-  );
-}
-
 const parityParsed: unknown = oxlintConfig;
 const rulerParsed: unknown = rulerConfig;
 if (!isConfigBlock(parityParsed) || !isConfigBlock(rulerParsed)) {
@@ -125,7 +110,7 @@ function packageReactVersion(): string {
 /** 在 `node_modules/.cache/` 写一份只含这 2 条规则的最小探针配置（跑完即删）。
  *  这里只取 2 个别名是探针夹具的范围（§① 只考这两条规则）；
  *  「两份配置同一组别名」的整组合同在 §② 单独对拍，别在这里复用。 */
-function writeProbeConfig(probePath: string): void {
+function buildProbeConfig(probePath: string): void {
   const plugins = PARITY.jsPlugins ?? [];
   const used = plugins.filter(
     (plugin) => plugin.name === "react-js" || plugin.name === "nextjs-js",
@@ -153,43 +138,13 @@ export default {
   },
 };
 `;
-  mkdirSync(CACHE_DIR, { recursive: true });
-  writeFileSync(probePath, body, "utf8");
-}
-
-/** 跑一次 oxlint，返回「文件名 → 诊断文案」的映射。 */
-function runProbe(probeConfig: string, fixtures: Array<string>): Map<string, Array<string>> {
-  const r = spawnSync(
-    process.execPath,
-    [OXLINT_BIN, "--config", probeConfig, "-f", "json", ...fixtures],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
-  const out = r.stdout;
-  expect(out, `oxlint 没输出 JSON：${r.stderr}`).toBeTruthy();
-  const reportParsed: unknown = JSON.parse(out);
-  const diagnostics: unknown = isRecord(reportParsed) ? reportParsed.diagnostics : [];
-  if (!isDiagnostics(diagnostics)) {
-    throw new Error(`oxlint 的 JSON 报告形状变了：${out.slice(0, 200)}`);
-  }
-  const report = { diagnostics };
-  const map = new Map<string, Array<string>>();
-  for (const diag of report.diagnostics ?? []) {
-    const name = path.basename(diag.filename ?? "");
-    const list = map.get(name) ?? [];
-    list.push(diag.message ?? "");
-    map.set(name, list);
-  }
-  return map;
+  writeProbeConfig(probePath, body);
 }
 
 describe("① oxlint 侧真的会响：no-deprecated / no-location 两条全在", () => {
   it("正反样本按原口径命中，文案逐字不变", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "oxlint-jsplugin-"));
-    const probeConfig = path.join(CACHE_DIR, "oxlint-jsplugin-probe.config.mjs");
+    const probeConfig = probeConfigPath("oxlint-jsplugin-probe.config.mjs");
     try {
       const samples: Record<string, string> = {
         "find-dom-node.tsx": "export const a = () => React.findDOMNode(null);\n",
@@ -210,7 +165,7 @@ describe("① oxlint 侧真的会响：no-deprecated / no-location 两条全在"
         fixtures.push(file);
       }
 
-      writeProbeConfig(probeConfig);
+      buildProbeConfig(probeConfig);
       const hits = runProbe(probeConfig, fixtures);
 
       expect(hits.get("find-dom-node.tsx")).toEqual([DEPRECATED_MESSAGES["find-dom-node.tsx"]]);

@@ -97,16 +97,16 @@ describe("HistoryList 状态筛选（ISSUE #1925）", () => {
       .getAllByRole("radio")
       .find((el) => el.getAttribute("aria-checked") === "true")!;
     for (const layer of [
-      "aria-checked:bg-primary-soft",
-      "aria-checked:text-primary-strong",
-      "aria-checked:border-primary",
+      "aria-checked:bg-selection-tone",
+      "aria-checked:text-ink",
+      "aria-checked:border-selection-edge",
       "aria-checked:font-semibold",
     ]) {
       expect(checked.className).toContain(layer);
     }
     /* 悬停值必须钉回常态 —— 否则 Button 的默认悬停档会在划过时
      * 把「已选中」改写成别的东西（select-chip 存在的理由）。 */
-    expect(checked.className).toContain("aria-checked:hover:bg-primary-soft");
+    expect(checked.className).toContain("aria-checked:hover:bg-selection-tone");
   });
 });
 

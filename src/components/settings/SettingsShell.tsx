@@ -302,8 +302,11 @@ function SettingsSectionNav({
                       /* `h-6` 压过 `size="sm"` 的 `h-7`：这一列要的是行距紧凑的
                           目录树，不是按钮尺寸档（矮窗口下整列才放得下，#3495）。 */
                       "h-6 w-full justify-start rounded-lg px-3 text-sm font-medium",
+                      /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：设置左侧
+                         这一列是「目录树」，整行铺品牌浅底会与右侧内容区糊成一片紫，
+                         而「当前在哪一节」只需要一行框就说得清。 */
                       active
-                        ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                        ? "u-selection text-ink hover:bg-subtle"
                         : "text-ink-muted hover:text-ink",
                     )}
                     key={item.id}

@@ -198,6 +198,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-changelog-fragments.cjs
 ✅ node scripts/gates/check-changelog-versions.cjs # 待发段落的**来源锚** ⇄ 条目归属：锚写歪了 / 解析不出提交 / 同一 ISSUE 号跨锚分裂（见 §13.10.6）
 ✅ node scripts/gates/check-gate-thresholds.cjs # 判据自身的数值 ⇄ 账：把 R5 的 900、函数长度 400 这类阈值**调松而不同批改 `scripts/gates/.gate-thresholds.json`** 即红（方向逐条记，见下 §13.5.26）
+✅ node scripts/gates/check-coverage-subdomain-thresholds.cjs # 覆盖率门槛的**覆盖面**：`src/lib` 的每个子域都得有门槛桶、且整目录在 `coverage.include` 里；零覆盖率数据依赖，所以「新增子域该设门槛」不必等次日全量（ISSUE #5444，口径见 11 §11.7 末节 / 18 §18.6）
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
@@ -206,6 +207,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-overlay-z.cjs --staged # 浮层层级刻度硬闸（见 16 §16.2.5）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-theme-colors.cjs       # 主题色扫描**硬闸**：豁免（类型色例外 / 固定暗色清单）之外不得有未 token 化的写死色值（见 03 §3.6.1）
 ✅ node scripts/gates/brand-soft-surface-uses.cjs --staged # 品牌浅底用法**硬闸**：`bg-primary-soft/<n>` 这类调淡的品牌浅底任何文件都不许（当"面"用）；顶格的只许出现在登记过的记号文件里（见 03 §3.6.5）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/selection-tone-uses.cjs --staged # 选中态形状**硬闸**：选中态前缀后不许跟 `bg-primary*`（选中用框不用品牌底）；`bg-primary/N` 存量按文件挂账、只减不增（见 03 §3.6.6）
 ✅ node scripts/gates/check-comfyui-port-contract.cjs # ComfyUI 端口口径一致性（见 launch-and-build §5）
 ✅ node scripts/gates/check-inline-style.cjs --staged # 视图层不得动态注入 <style>（见 03 §3.5）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-code-duplication.cjs --staged # 跨文件重复块硬闸（见 12 §12.12）；`--staged` 见下 13.5.8.2

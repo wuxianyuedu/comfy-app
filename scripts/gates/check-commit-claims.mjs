@@ -75,6 +75,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
+import { auditBatch } from "./claimed-file-retirement.mjs";
+
 const ROOT = process.cwd();
 
 /**
@@ -708,6 +710,18 @@ function main(argv) {
   );
   const unverifiable = audits.flatMap((a) => a.rows.filter((r) => r.verdict === "unverifiable"));
 
+  /* ── 第二格：**被删路径的残余引用**（ISSUE #5432 / §11.23.5.2.2）──────────
+   *
+   * 与上面那三句句式**同一批提交、同一个入口、同一份执行者**，只是取证对象不同：
+   * 上面判「一句话是不是与树矛盾」，这一格判「一句『连带退役』的声称之后，
+   * 那棵树里还有谁在引用被删的那份文件」。它**不是**一条新的通用扫描器 ——
+   * 判与被判的两端都由提交信息自己给出（`claimed-file-retirement.mjs` 的文件头
+   * 写清了「为什么必须这样收窄」）。
+   *
+   * 三态与上面那一族逐字相同：判到 = 退 1、取不到事实 = 读数里说明（不改退码，
+   * 与 `unverifiable` 同档）、没有这类声称 = 什么都不查。 */
+  const retirement = auditBatch(process.cwd(), commits);
+
   if (JSON_OUT) {
     /* **`--json` 的输出是自足的一份**：结论（`contradicted` / `ok`）也在里面，
      * 消费方不必去把 stdout 与 stderr 合起来读 —— 那条路走不通（夹具与 shell 管道
@@ -716,16 +730,21 @@ function main(argv) {
       `${JSON.stringify(
         {
           commits: audits.length,
-          verdict: contradicted.length > 0 ? "contradicted" : "ok",
+          verdict: contradicted.length > 0 || retirement.rows.length > 0 ? "contradicted" : "ok",
           contradicted: contradicted.length,
           unverifiable: unverifiable.length,
+          /* 同一批提交上的第二格（ISSUE #5432）：被删路径的残余引用。 */
+          retirement: {
+            rows: retirement.rows,
+            factsOk: retirement.factsOk,
+          },
           audits,
         },
         null,
         2,
       )}\n`,
     );
-    return contradicted.length > 0 ? 1 : 0;
+    return contradicted.length > 0 || retirement.rows.length > 0 ? 1 : 0;
   }
 
   /* 人读的那一路一律把 `jsonOut` 传 `false` —— 它的第二参是「抑制输出」而不是
@@ -737,6 +756,16 @@ function main(argv) {
   }
   if (LIST_ONLY) {
     return 0;
+  }
+
+  const retirementMissed = !retirement.factsOk;
+  for (const row of retirement.rows) {
+    process.stderr.write(
+      `  ✘ ${row.target} 已被声称退役，而这棵树里还有 ${row.hits.length} 处引用\n`,
+    );
+    for (const hit of row.hits.slice(0, 3)) {
+      process.stderr.write(`      ${hit.file}:${hit.line}  ${hit.text}\n`);
+    }
   }
 
   if (contradicted.length > 0) {
@@ -755,7 +784,25 @@ function main(argv) {
       `[commit-claims] ${unverifiable.length} 处声明无从复算（脚本不在 / 取不到事实）—— 不构成「说反话」的证据\n`,
     );
   }
-  process.stdout.write(`[commit-claims] ${audits.length} 次提交的声明都与事实一致\n`);
+  if (retirement.rows.length > 0) {
+    process.stderr.write(
+      `[commit-claims] ${retirement.rows.length} 条「连带退役」的声称之后，树上仍有引用（规范 §11.23.5.2.2 / ISSUE #5432）：` +
+        `被删的那份文件还有人 import / 登记，删了等于没删。\n`,
+    );
+    return 1;
+  }
+  if (retirementMissed) {
+    process.stdout.write(
+      "[commit-claims] 「被删路径的残余引用」这一格没取到事实（不是「没有问题」）\n",
+    );
+  }
+  if (retirement.rows.length === 0 && !retirementMissed) {
+    process.stdout.write(
+      `[commit-claims] ${audits.length} 次提交的声明都与事实一致；被删路径没有残余引用\n`,
+    );
+  } else {
+    process.stdout.write(`[commit-claims] ${audits.length} 次提交的声明都与事实一致\n`);
+  }
   return 0;
 }
 

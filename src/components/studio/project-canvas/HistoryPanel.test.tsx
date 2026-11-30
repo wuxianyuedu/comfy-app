@@ -70,11 +70,11 @@ describe("HistoryPanel 类型筛选（ISSUE #1925）", () => {
       .getAllByRole("radio")
       .find((el) => el.getAttribute("aria-checked") === "true")!;
     for (const layer of [
-      "aria-checked:bg-primary-soft",
-      "aria-checked:text-primary-strong",
-      "aria-checked:border-primary",
+      "aria-checked:bg-selection-tone",
+      "aria-checked:text-ink",
+      "aria-checked:border-selection-edge",
       "aria-checked:font-semibold",
-      "aria-checked:hover:bg-primary-soft",
+      "aria-checked:hover:bg-selection-tone",
     ]) {
       expect(checked.className).toContain(layer);
     }
@@ -118,7 +118,7 @@ describe("HistoryPanel 显示密度（ISSUE #1925）", () => {
     const list = within(group).getByRole("radio", { name: "列表视图" });
     /* 这一屏的初始档是 `list`（见 use-history-panel 的初值）。 */
     expect(list).toHaveAttribute("aria-checked", "true");
-    expect(list.className).toContain("aria-checked:hover:text-primary-strong");
-    expect(list.className).toContain("aria-checked:hover:bg-primary-soft");
+    expect(list.className).toContain("aria-checked:hover:text-ink");
+    expect(list.className).toContain("aria-checked:hover:bg-selection-tone");
   });
 });

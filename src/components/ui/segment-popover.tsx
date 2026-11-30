@@ -65,10 +65,10 @@ export type SegmentSection<T extends string = string> = {
  *  顶掉、由内层 subgroup div 各自管横排与间距。 */
 const SECTION_GROUP_CLASS = "flex w-full flex-col items-stretch gap-2";
 
-/** ToggleGroupItem 的视觉档，与旧 `<Button variant="ghost" role="option">` 循环里的两态逐字对齐：`min-w-13 flex-col gap-1 rounded-md px-1.5 py-1.5 text-2xs`；未选 `text-ink-muted hover:bg-subtle hover:text-ink-bright`；已选 `bg-primary/20 text-ink-bright ring-primary/55`。
+/** ToggleGroupItem 的视觉档，与旧 `<Button variant="ghost" role="option">` 循环里的两态对齐：`min-w-13 flex-col gap-1 rounded-md px-1.5 py-1.5 text-2xs`；未选 `text-ink-muted hover:bg-subtle hover:text-ink-bright`；已选「一档很淡的品牌调底 + 品牌色描边 + 中性字」（ISSUE #5405 第三轮 / #5454：此前是 `bg-primary/20` 的品牌底，深色档上整格发紫、字发灰）。
  * base-ui Toggle 的选中态属性是 `data-pressed`（Radix 时代的 `data-[state=on]` 在 base-ui 上永不匹配、会让选中高亮整体消失，见 `@base-ui/react/toggle` 的 `ToggleDataAttributes`），由它取代旧的 `selected` 布尔类拼接。 */
 const ITEM_CLASS =
-  "nodrag nopan h-auto min-w-13 flex-col gap-1 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-2xs font-normal text-ink-muted hover:bg-subtle hover:text-ink-bright data-pressed:bg-primary/20 data-pressed:text-ink-bright data-pressed:ring-1 data-pressed:ring-primary/55 data-pressed:hover:bg-primary/20";
+  "nodrag nopan h-auto min-w-13 flex-col gap-1 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-2xs font-normal text-ink-muted hover:bg-subtle hover:text-ink-bright data-pressed:bg-selection-tone data-pressed:text-ink data-pressed:ring-1 data-pressed:ring-selection-edge data-pressed:hover:bg-selection-tone";
 
 /* 把内部的分组渲染器拆出来，让（可能较重的）子分组归并只在输入真正变化时重跑。
  *  此前的内联 `.map` 会在 CreatePanel 每敲一次键时重建 Map 与数组；

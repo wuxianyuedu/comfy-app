@@ -73,4 +73,9 @@ jobs:
 
       - name: 全量单测（cnb 同款判据一字不改）
         timeout-minutes: 45
-        run: node scripts/affected-tests/full-suite-run.mjs
+        # 与 daily.yml 的 `单元测试` 那一格**逐字相同**（同一份脚本长在两处就得同一份判据，
+        # 漂一份就是两个 workflow 各自一份 —— #2081 那一族；`tests/no-platform-ci-config.test.ts`
+        # 的「跨档同形格」判据双向钉住）。`--enforce-coverage` 的理由见 daily.yml 同位置那段
+        # 长注：目录级 / 文件级覆盖率棘轮从此有了自动执行者（ISSUE #5444），
+        # 单跑这一档与每日档同一口径，不因为「人手动点的」就少判一半。
+        run: node scripts/affected-tests/full-suite-run.mjs --enforce-coverage

@@ -12,9 +12,12 @@ const toggleVariants = cva(
         default: "bg-transparent",
         outline: "border border-input bg-transparent hover:bg-muted",
         /* 多选 chip（#3577）：default/outline 的选中态只是 bg-muted —— 暗色主题下
-         * 与未选的描边底色几乎同灰，「选中了和没选中根本看不出来」。chip 的
-         * 选中态改用品牌色描边 + 15% 品牌底，明暗两态都拉开一档。 */
-        chip: "border border-input bg-transparent hover:bg-muted data-pressed:border-primary data-pressed:bg-primary/15 data-pressed:text-foreground aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-foreground",
+         * 与未选的描边底色几乎同灰，「选中了和没选中根本看不出来」。chip 的选中态
+         * 改用品牌色描边 + 15% 品牌底，明暗两态都拉开一档。
+         * 此后（#5405 第三轮 / #5454）品牌底整体退场：选中只留**框**，底回到一档
+         * 很淡的品牌调（`--color-selection-tone`），字色回到中性 —— 一排里连选几枚
+         * 时不再连成一片紫，11px 的 chip 文字也不再压在紫底上。 */
+        chip: "border border-input bg-transparent hover:bg-muted data-pressed:border-selection-edge data-pressed:bg-selection-tone data-pressed:text-ink aria-pressed:border-selection-edge aria-pressed:bg-selection-tone aria-pressed:text-ink",
       },
       size: {
         default:

@@ -68,9 +68,9 @@ function RailEntryButton({
       aria-current={active ? "page" : undefined}
       className={cn(
         "h-auto w-full justify-start gap-3 rounded-xl px-4 py-2.5 font-normal",
-        active
-          ? "bg-primary/12 ring-primary/25 hover:bg-primary/20 ring-1"
-          : "bg-surface hover:bg-subtle",
+        /* 选中态 = 一圈品牌色框（`u-selection`）+ 中性行底：与工坊阶段条目同一份形状
+           （ISSUE #5405 第三轮 / #5454），整块品牌底的写法在这里一并退场。 */
+        active ? "u-selection bg-surface hover:bg-subtle" : "bg-surface hover:bg-subtle",
       )}
       onClick={() => {
         onSelect(entry.id);
@@ -80,20 +80,15 @@ function RailEntryButton({
       <span
         className={cn(
           "grid size-9 shrink-0 place-items-center rounded-xl",
-          active ? "bg-primary text-white" : "bg-elevated text-muted-foreground",
+          active
+            ? "border-selection-edge text-primary-strong border"
+            : "bg-elevated text-muted-foreground",
         )}
       >
         {entry.icon}
       </span>
       <span className="min-w-0 text-left leading-tight">
-        <span
-          className={cn(
-            "block truncate text-sm font-semibold",
-            active ? "text-primary" : "text-ink",
-          )}
-        >
-          {entry.label}
-        </span>
+        <span className="text-ink block truncate text-sm font-semibold">{entry.label}</span>
         <span className="text-muted-foreground text-2xs block truncate">{entry.subtitle}</span>
       </span>
     </Button>

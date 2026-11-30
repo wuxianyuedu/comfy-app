@@ -76,9 +76,7 @@ export function FilmStudioShotListPanel({
                 ) : (
                   <div
                     className={`text-3xs flex h-12 w-14 shrink-0 items-center justify-center rounded-md ${
-                      isSelected
-                        ? "bg-primary/10 text-primary-strong"
-                        : "bg-subtle text-ink-fainter"
+                      isSelected ? "u-selection text-ink" : "bg-subtle text-ink-fainter"
                     }`}
                   >
                     镜头缩略图

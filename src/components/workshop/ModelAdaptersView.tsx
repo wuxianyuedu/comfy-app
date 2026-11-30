@@ -265,8 +265,9 @@ function AdapterNav({
                         aria-checked={active}
                         className={cn(
                           "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+                          /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）。 */
                           active
-                            ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                            ? "u-selection text-ink hover:bg-subtle"
                             : "text-ink-muted hover:text-ink",
                         )}
                         /* `data-model` 是给用例锚「这一行是哪条模型」的记号（按可访问名
@@ -305,7 +306,7 @@ function AdapterNav({
                                 className={cn(
                                   "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2 py-1 text-xs font-medium",
                                   modeActive
-                                    ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                                    ? "u-selection text-ink hover:bg-subtle"
                                     : "text-ink-muted hover:text-ink",
                                 )}
                                 data-mode={a.mode}
