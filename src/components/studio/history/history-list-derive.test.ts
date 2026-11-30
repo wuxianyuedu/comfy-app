@@ -12,6 +12,7 @@ import {
   modeLabelOf,
   modelLabelOf,
   paginateGroups,
+  resolveHistoryGridColumns,
   sortTasks,
   taskDurationTextOf,
 } from "./history-list-derive";
@@ -261,5 +262,31 @@ describe("taskDurationTextOf（ISSUE #5115：历史耗时读数）", () => {
         finishedAt: new Date("2026-11-26T10:00:33.000Z"),
       }),
     ).toBe("33s");
+  });
+});
+
+describe("每行列数（#5415）", () => {
+  it("自动档保持旧口径：≥1024 两列，否则一列", () => {
+    expect(resolveHistoryGridColumns("auto", 0)).toBe(1);
+    expect(resolveHistoryGridColumns("auto", 800)).toBe(1);
+    expect(resolveHistoryGridColumns("auto", 1023)).toBe(1);
+    expect(resolveHistoryGridColumns("auto", 1024)).toBe(2);
+    expect(resolveHistoryGridColumns("auto", 1600)).toBe(2);
+  });
+
+  it("固定档按可用宽度收敛，窄屏不硬挤", () => {
+    // 4 列只在 ≥1280px 成立；1024~1279 最多 3 列；640~1023 最多 2 列。
+    expect(resolveHistoryGridColumns(4, 1600)).toBe(4);
+    expect(resolveHistoryGridColumns(4, 1279)).toBe(3);
+    expect(resolveHistoryGridColumns(4, 1024)).toBe(3);
+    expect(resolveHistoryGridColumns(4, 1023)).toBe(2);
+    expect(resolveHistoryGridColumns(4, 639)).toBe(1);
+    expect(resolveHistoryGridColumns(3, 900)).toBe(2);
+    expect(resolveHistoryGridColumns(2, 400)).toBe(1);
+  });
+
+  it("未量测（宽度为 0）时按一列占位，等 ResizeObserver 再重排", () => {
+    expect(resolveHistoryGridColumns(4, 0)).toBe(1);
+    expect(resolveHistoryGridColumns(1, 0)).toBe(1);
   });
 });

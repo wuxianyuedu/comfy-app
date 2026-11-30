@@ -28,6 +28,11 @@ import { QUEUED_STATUS_STYLE, STATUS_STYLE } from "./history-utils";
 type HistoryTaskCardProps = {
   /** 这一条的动作（输出目录 / 复制去重投）正在进行吗——按钮禁用态，判据在 controller。 */
   busy: boolean;
+  /**
+   * 悬停才显示错误条与底部动作排（#5415 的实验开关）。
+   * 开启后两组信息默认不可见；卡片高度不变，避免悬停时整行跳动。
+   */
+  hoverReveal: boolean;
   /** 「把这条的产物加入资产库」（ISSUE #4868）：打开归属 / 分类选择弹窗。 */
   onAddToLibrary: (task: TaskItem) => void;
   onCancel: (id: string) => void;
@@ -128,6 +133,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   progress,
   retrying,
   busy,
+  hoverReveal,
   onAddToLibrary,
   onOpenDetail,
   onCancel,
@@ -146,9 +152,20 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
    * 不再做成悬浮在主体旁的独立色块 —— 悬浮块抢视线且把卡片纵向中线打乱。 */
   const errorMessage = failed ? (task.error ?? "") : "";
   const showError = failed && errorMessage !== "";
+  /* 实验开关（#5415）：隐藏用 opacity 而不是 display:none —— 占位高度保留，
+   * 悬停 / 键盘聚焦时才淡入；否则悬停一张卡就会让虚拟列表整行重测、下方跳动。
+   * `pointer-events-none` 防止点到不可见的按钮；focus-within 让 Tab 也能唤出。
+   * 纯触屏兜底：隐藏类限定在 `@media (hover: hover)` —— Tailwind 的 `group-hover`
+   * 本身也编在同一媒体条件里，两边对称。触屏上这两条隐藏规则不存在，错误条与
+   * 按钮默认可见可点；否则 `pointer-events-none` + 没有 hover 会让整排永远点不到。
+   * 隐藏类是单类选择器，特异性低于揭示用的 `.group:hover`（两类），悬停仍胜出。 */
+  const revealCls = hoverReveal
+    ? "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+    : "";
   return (
     <div
       className="group bg-card hover:bg-subtle border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
+      data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
     >
       {/* 左缘状态短条：只与首行等高、颜色即状态语义（ISSUE #4630）——
@@ -257,11 +274,13 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           读起来像便签而不是警报；放在底部动作区之上，仍是「这条任务的内部信息」。
           折叠态把错误钳在两行内，让失败卡的折叠高度与成功卡一致（ISSUE #4665）。 */}
       {showError && (
-        <CardErrorBar
-          message={errorMessage}
-          suggestion={st.failureSuggestion?.(errorMessage) ?? null}
-          validationErrors={task.validationErrors}
-        />
+        <div className={revealCls}>
+          <CardErrorBar
+            message={errorMessage}
+            suggestion={st.failureSuggestion?.(errorMessage) ?? null}
+            validationErrors={task.validationErrors}
+          />
+        </div>
       )}
 
       {/* ── 底部动作区（ISSUE #4619）：与队列页同款的 日志 / 输出目录 / 复制去重投。
@@ -270,7 +289,12 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           动作区仍在同一条底线上（用户反馈 #4710 的「对不齐」）。
           间距拉开一档、悬停时图标随文字转主题色（ISSUE #4630 微交互）；
           lucide 图标走 currentColor，悬停变色只需作用在按钮字色上。 */}
-      <div className="border-border-subtle mt-auto flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
+      <div
+        className={cn(
+          "border-border-subtle mt-auto flex flex-wrap items-center gap-2 border-t px-4 py-1.5",
+          revealCls,
+        )}
+      >
         <Button
           aria-label="查看这一条的任务详情"
           className="text-ink-faint hover:text-primary-strong h-auto gap-1"

@@ -59,6 +59,7 @@ function renderCard(overrides: Partial<Parameters<typeof HistoryTaskCard>[0]> = 
   render(
     <HistoryTaskCard
       busy={false}
+      hoverReveal={false}
       onAddToLibrary={vi.fn()}
       onCancel={vi.fn()}
       onCopyForReprint={vi.fn()}
@@ -259,6 +260,61 @@ describe("HistoryTaskCard 错误提示条（ISSUE #4630 / #4665）", () => {
   it("失败但 error 为空串时不渲染空警示条", () => {
     renderCard({ task: { ...task, status: "FAILED", error: "" } });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("悬停才显示错误与操作（#5415 实验）", () => {
+  const failedTask: TaskItem = {
+    ...task,
+    status: "FAILED",
+    error: "这条应当失败",
+  };
+
+  it("开关关闭时错误条与动作排始终可见（不带 opacity-0）", () => {
+    renderCard({ task: failedTask });
+    expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
+    expect(screen.getByRole("alert").parentElement?.className ?? "").not.toContain("opacity-0");
+    const actions = screen
+      .getByRole("button", { name: "查看这一条的任务详情" })
+      .closest("div.border-t");
+    expect(actions?.className ?? "").not.toContain("opacity-0");
+  });
+
+  it("开启后两组信息默认透明、悬停 / 聚焦才淡入，且内容仍在 DOM（占位不删）", () => {
+    renderCard({ task: failedTask, hoverReveal: true });
+    expect(document.querySelector('[data-hover-reveal="true"]')).not.toBeNull();
+
+    const alertWrapper = screen.getByRole("alert").parentElement;
+    expect(alertWrapper?.className).toContain("opacity-0");
+    expect(alertWrapper?.className).toContain("pointer-events-none");
+    expect(alertWrapper?.className).toContain("group-hover:opacity-100");
+    expect(alertWrapper?.className).toContain("group-focus-within:opacity-100");
+
+    const actions = screen
+      .getByRole("button", { name: "查看这一条的任务详情" })
+      .closest("div.border-t");
+    expect(actions?.className).toContain("opacity-0");
+    expect(actions?.className).toContain("group-hover:opacity-100");
+    /* 隐藏是视觉层：按钮仍在 DOM 与无障碍树里，Tab 聚焦时 group-focus-within 唤出。 */
+    expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
+  });
+
+  it("纯触屏兜底：隐藏类限定在 hover 设备，触屏上错误条与按钮默认可见可点（#5415）", () => {
+    renderCard({ task: failedTask, hoverReveal: true });
+    const alertWrapper = screen.getByRole("alert").parentElement;
+    const actions = screen
+      .getByRole("button", { name: "查看这一条的任务详情" })
+      .closest("div.border-t");
+    for (const el of [alertWrapper, actions]) {
+      /* classList.contains 按完整 token 判：裸的隐藏类不存在 ⇒ 没有 hover 的设备
+       * 上这两条规则不生效，元素保持默认 opacity / pointer-events（可见可点）。 */
+      expect(el?.classList.contains("[@media(hover:hover)]:opacity-0")).toBe(true);
+      expect(el?.classList.contains("[@media(hover:hover)]:pointer-events-none")).toBe(true);
+      expect(el?.classList.contains("opacity-0")).toBe(false);
+      expect(el?.classList.contains("pointer-events-none")).toBe(false);
+      /* 揭示类仍在：支持 hover 的设备上行为不变。 */
+      expect(el?.classList.contains("group-hover:opacity-100")).toBe(true);
+    }
   });
 });
 

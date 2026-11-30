@@ -833,6 +833,13 @@
   `claimedAt → finishedAt`，旧行无 `claimedAt` 时退 `createdAt`（含排队时间，角标
   `title` 如实说明），未完 / 中断不显示空盒子；派生与格式与详情弹窗、队列页共用
   同一出口，读数为 `42s` / `2m17s` / `1h02m`。
+  显示偏好（#5415）：卡片网格支持「每行」选择 —— 自动（≥1024px 两列、否则一列）
+  与固定 1 / 2 / 3 / 4 列；固定档按可用宽度收敛（4 列需 ≥1280px，1024~1279
+  最多 3 列，640~1023 最多 2 列），默认自动。另有「悬停显示错误与按钮（实验）」
+  开关：开启后错误条与底部动作排默认透明，悬停或键盘聚焦到该卡时才淡入；
+  两者都保留占位高度，避免悬停时行高跳动 / 虚拟列表重测。隐藏规则限定在
+  `@media (hover: hover)`：纯触屏（无 hover）设备上错误条与按钮始终可见可点，
+  不会被 `pointer-events-none` 挡住；键盘聚焦走 focus-within 同样能唤出。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /

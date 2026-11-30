@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 
 import { FILTERS, HISTORY_TASK_STATUSES } from "./history-types";
@@ -80,7 +80,9 @@ describe("HistoryList 状态筛选（ISSUE #1925）", () => {
     const group = screen.getByRole("radiogroup", { name: "按状态筛选任务" });
     expect(group).toBeTruthy();
 
-    const radios = screen.getAllByRole("radio");
+    /* 本文件只判状态筛选那一排：显示偏好（每行列数）也是 radiogroup，
+     * 所以按容器收窄，别把两组单选混在一起数。 */
+    const radios = within(group).getAllByRole("radio");
     expect(radios).toHaveLength(FILTERS.length);
     // 当前筛选是 ALL —— 恰好一枚被勾选。
     const checked = radios.filter((el) => el.getAttribute("aria-checked") === "true");
@@ -90,7 +92,8 @@ describe("HistoryList 状态筛选（ISSUE #1925）", () => {
 
   it("选中档自带四层（底色 / 字色 / 描边 / 字重），不靠单一底色", () => {
     render(renderList());
-    const checked = screen
+    const group = screen.getByRole("radiogroup", { name: "按状态筛选任务" });
+    const checked = within(group)
       .getAllByRole("radio")
       .find((el) => el.getAttribute("aria-checked") === "true")!;
     for (const layer of [
