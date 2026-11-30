@@ -309,7 +309,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         const result = await runAsyncAction(() => convertMut.mutateAsync({ id }), {
           report,
           failureText: "转换失败",
-          successText: `已转为在线工作流：${name}`,
+          successText: `已转为云端工作流：${name}`,
         });
         if (result.ok) {
           void load();
