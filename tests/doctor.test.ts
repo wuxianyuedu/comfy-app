@@ -1,0 +1,342 @@
+/**
+ * `pnpm doctor` —— 开发期环境健康的汇总读数（ISSUE #5448）。
+ *
+ * 这份用例钉的是**判定层**（`scripts/doctor/doctor-core.mjs`）与**取数层**里那条
+ * 最容易静默的翻译（`stateFromNativeLoad` / `describeMcpServers` / `runChecks` 的
+ * 异常兜底）—— 三态 × 九项如果只有「ok 时是对的」，那么本单要治的那种静默会以
+ * 另一种形式回来：`没量到` 被折成 `ok`（假绿）或折成 `缺`（指的动）。
+ *
+ * 分层按 §11.1 / §11.2：判定是纯函数（逐支钉死），取数层的 IO 一律注入假读数 ——
+ * 这份用例**不真去读 `.env` / 库 / git**，也不起任何外部命令。
+ */
+import { describe, expect, test } from "vitest";
+
+import {
+  combineStates,
+  countStates,
+  describeAgentIndex,
+  describeDatabase,
+  describeDepsFreshness,
+  describeEnvPreflight,
+  describeHooksPath,
+  describeMcpServers,
+  describeMigrations,
+  describePythonVenv,
+  item,
+  STATE_CODE,
+  stateFromExitCode,
+  stateFromNativeLoad,
+} from "../scripts/doctor/doctor-core.mjs";
+import {
+  checkDatabase,
+  checkDependencies,
+  checkEnv,
+  checkHooks,
+  checkMcpServers,
+  checkToolchain,
+  runChecks,
+} from "../scripts/doctor/doctor-checks.mjs";
+
+describe("三态归一（`item` / `combineStates` / `countStates`）", () => {
+  test("没见过的态一律落 unknown —— 不许被当成绿，也不许被当成缺", () => {
+    expect(item({ id: "x", title: "t", state: "weird" }).state).toBe("unknown");
+    expect(item({ id: "x", title: "t", state: "OK" }).state).toBe("unknown");
+  });
+
+  test("`ok` 时把 `next` 清空：好的一项不该给下一步", () => {
+    expect(item({ id: "x", title: "t", state: "ok", next: ["多余"] }).next).toEqual([]);
+  });
+
+  test("汇总取最坏值：没量到压过缺压过 ok", () => {
+    expect(combineStates([{ state: "ok" }, { state: "missing" }])).toBe(1);
+    expect(combineStates([{ state: "missing" }, { state: "unknown" }])).toBe(2);
+    expect(combineStates([{ state: "ok" }, { state: "ok" }])).toBe(0);
+    /* 空集是 0，但九项永远非空 —— 这里钉的是「别把空集当成 2」。 */
+    expect(combineStates([])).toBe(0);
+  });
+
+  test("退码表与 `agent:index` 逐条对齐（0/1/2）", () => {
+    expect(STATE_CODE).toEqual({ ok: 0, missing: 1, unknown: 2 });
+  });
+
+  test("计数把未知态记进 unknown（不是漏掉）", () => {
+    expect(countStates([{ state: "ok" }, { state: "weird" }])).toEqual({
+      ok: 1,
+      missing: 0,
+      unknown: 1,
+      total: 2,
+    });
+  });
+});
+
+describe("退码 → 三态的唯一翻译表", () => {
+  test.each([
+    [0, "ok"],
+    [1, "missing"],
+    [2, "unknown"],
+    /* `null`（被信号打死 / 起不来）与别的码都不构成结论 —— 这一支最容易写成 `ok`。 */
+    [null, "unknown"],
+    [130, "unknown"],
+  ])("退出码 %s → %s", (code, state) => {
+    expect(stateFromExitCode(code)).toBe(state);
+  });
+});
+
+describe("原生件加载 → 三态（硬规则 9 点名的两个）", () => {
+  test("加载成功是 ok", () => {
+    expect(stateFromNativeLoad("loaded")).toBe("ok");
+  });
+
+  test("「不在树里」与「在但炸」都要动作，但**不是**没量到（报错是它自己给的）", () => {
+    expect(stateFromNativeLoad("absent")).toBe("missing");
+    expect(stateFromNativeLoad("broken")).toBe("missing");
+    expect(stateFromNativeLoad("weird" as "loaded")).toBe("unknown");
+  });
+});
+
+describe("`.env` 预检的翻译（判据仍在 env-preflight.mjs）", () => {
+  test("通过 ⇒ ok、无下一步", () => {
+    expect(describeEnvPreflight(null)).toEqual({
+      state: "ok",
+      detail: ".env 存在且必填项非空",
+      next: [],
+    });
+  });
+
+  test("不通过 ⇒ 缺，念它自己的第一行并给 env:init（不重写一份话术）", () => {
+    const described = describeEnvPreflight({
+      message: "\n\n找不到 /repo/.env —— 应用启动时必须读它。\n可行动作…",
+    });
+    expect(described.state).toBe("missing");
+    expect(described.detail).toContain("找不到");
+    expect(described.next.join(" ")).toContain("pnpm env:init");
+  });
+});
+
+describe("库与迁移账本", () => {
+  test("库文件不存在 ⇒ 缺，出口 db:push", () => {
+    const r = describeDatabase({
+      exists: false,
+      tables: "unknown",
+      fresh: { state: "unknown", detail: "" },
+    });
+    expect(r.state).toBe("missing");
+    expect(r.next.join(" ")).toContain("pnpm db:push");
+  });
+
+  test("指纹一致 ⇒ ok", () => {
+    const r = describeDatabase({
+      exists: true,
+      tables: "ready",
+      fresh: { state: "synced", detail: "指纹相符" },
+    });
+    expect(r.state).toBe("ok");
+  });
+
+  test("指纹不一致 ⇒ 缺（库落后于源码）", () => {
+    const r = describeDatabase({
+      exists: true,
+      tables: "ready",
+      fresh: { state: "outdated", detail: "指纹不一致" },
+    });
+    expect(r.state).toBe("missing");
+    expect(r.next.join(" ")).toContain("pnpm db:push");
+  });
+
+  test("判据失效（读不到指纹）⇒ **没量到**，不给 db:push —— 让人去 push 一个「不知道旧不旧」的库是无根据的动作", () => {
+    const r = describeDatabase({
+      exists: true,
+      tables: "ready",
+      fresh: { state: "unknown", detail: "库里没登记过 schema 指纹" },
+    });
+    expect(r.state).toBe("unknown");
+    expect(r.next).toEqual([]);
+  });
+
+  test("账本读数三态：都记过 = ok / 一条没跑 = 缺 / 读不到账本 = 缺", () => {
+    expect(describeMigrations({ files: 18, applied: 18 }).state).toBe("ok");
+    expect(describeMigrations({ files: 18, applied: 3 }).state).toBe("missing");
+    expect(describeMigrations({ files: 18, applied: null }).state).toBe("missing");
+  });
+
+  test("`drizzle/` 里没有迁移文件 ⇒ 没量到（这一格判不了，不冒充缺）", () => {
+    expect(describeMigrations({ files: 0, applied: null }).state).toBe("unknown");
+  });
+
+  test("取数层把「库不存在」与「账本读不到」分成两行两个下一步", () => {
+    const items = checkDatabase("/repo", {
+      exists: false,
+      tables: "unknown",
+      fresh: { state: "unknown", detail: "" },
+      files: 18,
+      applied: null,
+    });
+    expect(items.map((i: { id: string }) => i.id)).toEqual(["database", "migrations"]);
+    expect(items[0]?.next.join(" ")).toContain("db:push");
+    expect(items[1]?.next.join(" ")).toContain("db:migrate");
+  });
+});
+
+describe("git hooks（硬规则 7 的接线面）", () => {
+  test("指对了 ⇒ ok", () => {
+    expect(describeHooksPath(".githooks").state).toBe("ok");
+  });
+
+  test("没设 ⇒ 缺（新克隆的默认态）", () => {
+    expect(describeHooksPath(null).state).toBe("missing");
+    expect(describeHooksPath("").state).toBe("missing");
+  });
+
+  test("设成了别的 ⇒ 缺，且话术点出「跑的是别人那份」", () => {
+    const r = describeHooksPath("../other/.githooks");
+    expect(r.state).toBe("missing");
+    expect(r.detail).toContain("别人那份");
+  });
+
+  test("取数层：不在 git 检出里 ⇒ 没量到（不是缺）", () => {
+    const it = checkHooks("/repo", () => ({ ok: false, stdout: "" }));
+    expect(it.state).toBe("unknown");
+  });
+
+  test("取数层：`git config --get` 未设（退 1、stdout 空）⇒ 缺 —— 与「没量到」分开", () => {
+    const it = checkHooks("/repo", (args: Array<string>) =>
+      args.includes("--get") ? { ok: false, stdout: "" } : { ok: true, stdout: "true" },
+    );
+    expect(it.state).toBe("missing");
+  });
+});
+
+describe("检索 MCP（`agent:index` 的三档原样转出去）", () => {
+  test.each([
+    [0, "ok"],
+    [1, "missing"],
+    [2, "unknown"],
+    [null, "unknown"],
+  ])("它的退出码 %s → %s", (code, state) => {
+    expect(describeAgentIndex(code).state).toBe(state);
+  });
+
+  test("它报没就绪时给 --init 出口，并明说「空结果 ≠ 仓库里没有」", () => {
+    const r = describeAgentIndex(1);
+    expect(r.detail).toContain("仓库里没有");
+    expect(r.next.join(" ")).toContain("--init");
+  });
+});
+
+describe("依赖新鲜度（与 check:deps-freshness 同一条判据）", () => {
+  test("0 ⇒ ok", () => {
+    expect(describeDepsFreshness({ code: 0 }).state).toBe("ok");
+  });
+
+  test("「还没装」与「装得不对」都落缺，但下一步不同", () => {
+    expect(describeDepsFreshness({ code: 1, installState: "no-install" }).next.join(" ")).toContain(
+      "pnpm install",
+    );
+    expect(describeDepsFreshness({ code: 1, installState: "drift" }).next.join(" ")).toContain(
+      "pnpm deps:sync",
+    );
+  });
+
+  test("2（拿不到 git 状态）⇒ 没量到，不冒充缺", () => {
+    expect(describeDepsFreshness({ code: 2 }).state).toBe("unknown");
+  });
+});
+
+describe("python-venv 与 .mcp.json", () => {
+  test("venv 在 ⇒ ok；不在 ⇒ 缺并点名它生成 comfy-mcp 的 exe", () => {
+    expect(describePythonVenv({ exists: true }).state).toBe("ok");
+    const r = describePythonVenv({ exists: false, entry: "python-venv/x.exe" });
+    expect(r.state).toBe("missing");
+    expect(r.next.join(" ")).toContain("setup:comfy-cli-venv");
+  });
+
+  test("四个 server 都解析得到 ⇒ ok", () => {
+    const r = describeMcpServers({ declared: 4, resolved: ["a", "b", "c", "d"], absent: [] });
+    expect(r.state).toBe("ok");
+  });
+
+  test("有缺席 ⇒ 缺，逐条点名（不折成「全坏了」）", () => {
+    const r = describeMcpServers({
+      declared: 4,
+      resolved: ["a", "b"],
+      absent: [
+        { name: "codegraph", command: "codegraph", why: "PATH 上没有", next: "pnpm add -g x" },
+        { name: "zvec-grep", command: "zg", why: "PATH 上没有", next: "pnpm add -g y" },
+      ],
+    });
+    expect(r.state).toBe("missing");
+    expect(r.detail).toContain("codegraph");
+    expect(r.detail).toContain("zvec-grep");
+    expect(r.next).toHaveLength(2);
+  });
+
+  test("读不到 .mcp.json ⇒ 没量到（不是「没有 server」）", () => {
+    expect(describeMcpServers({ declared: 0, resolved: [], absent: [] }).state).toBe("unknown");
+  });
+
+  test("取数层：dlx 形态只判 pnpm 在、检出内路径按文件存在判、不联网", () => {
+    const it = checkMcpServers("/repo", {
+      readMcp: () => ({
+        mcpServers: {
+          codegraph: { command: "codegraph" },
+          context7: { command: "pnpm" },
+          "comfy-mcp": { command: "python-venv/comfy-cli/Scripts/comfy-mcp.exe" },
+        },
+      }),
+      /* 只有 `pnpm` 在 PATH 上 —— comfy-mcp 那个 exe 缺席、codegraph 缺席。 */
+      which: (name: string) => (name === "pnpm" ? "/usr/bin/pnpm" : null),
+      exists: () => false,
+    });
+    expect(it.state).toBe("missing");
+    expect(it.detail).toContain("codegraph");
+    expect(it.detail).toContain("comfy-mcp");
+    /* pnpm 在 ⇒ context7 不算缺席。 */
+    expect(it.detail).not.toContain("context7");
+  });
+});
+
+describe("取数层：单项失败不许带走整份读数", () => {
+  test("`runChecks` 里某一项抛了 ⇒ 那一项落没量到，其余照旧在", async () => {
+    const items = await runChecks("/repo", {
+      checks: {
+        "agent-index": () => {
+          throw new Error("探针自己炸了");
+        },
+      },
+    });
+    const agent = items.find((i: { id: string }) => i.id === "agent-index");
+    expect(agent?.state).toBe("unknown");
+    expect(agent?.detail).toContain("探针自己炸了");
+    /* 别的项还在（这里不钉它们的态 —— 那是环境，不是判据）。 */
+    expect(items.length).toBeGreaterThan(1);
+  });
+
+  test("工具链探测抛错 ⇒ 没量到而不是缺", () => {
+    const it = checkToolchain("/repo", () => {
+      throw new Error("corepack 不在");
+    });
+    expect(it.state).toBe("unknown");
+  });
+
+  test("依赖取数层：node_modules 不完整时 ⇒ 缺，出口是 install（这一支不依赖真装过）", async () => {
+    /* 取一个肯定没有 `node_modules` 的根：`checkNodeModules` 是既有判据（与启动器同一个
+     * 实现），这里只断言它「不完整 ⇒ 缺 + 出口是 install」，原生件那一支根本走不到。 */
+    const it = await checkDependencies("/definitely/not/a/checkout");
+    expect(it.id).toBe("deps");
+    expect(it.state).toBe("missing");
+    expect(it.next.join(" ")).toContain("pnpm install");
+  });
+});
+
+describe("`checkEnv` 只翻译 env-preflight 的结论", () => {
+  test("空 `.env` 目录里必填项为空 ⇒ 缺（判据是 env-preflight 自己那条）", () => {
+    const it = checkEnv("/definitely/not/a/checkout", {});
+    expect(it.state).toBe("missing");
+    expect(it.next.join(" ")).toContain("pnpm env:init");
+  });
+
+  test("`SKIP_ENV_VALIDATION` 下与 src/env.js 同口径 ⇒ ok", () => {
+    const it = checkEnv("/definitely/not/a/checkout", { SKIP_ENV_VALIDATION: "1" });
+    expect(it.state).toBe("ok");
+  });
+});
