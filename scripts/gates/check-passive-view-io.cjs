@@ -198,6 +198,24 @@ function componentBodies(sf) {
   return bodies;
 }
 
+/** 文件顶部的指令序言里有没有 `"use client"`。
+ *
+ *  走 AST 的 **prologue**（`sf.statements` 里连续的字符串字面量语句）而不是拿正则剥注释：
+ *  「跳过前导注释」那根正则带着块注释剥除的形状（`[\s\S]*?` 接星号斜线），会被
+ *  `tests/strip-comments-single-source` 当作内联副本点名（ISSUE #2969）—— 而这里
+ *  根本不是剥注释，语义不同、换不了共享件。用 prologue 判既准确又不留那根串。 */
+function hasUseClientDirective(sf) {
+  for (const stmt of sf.statements) {
+    if (!ts.isExpressionStatement(stmt) || !ts.isStringLiteral(stmt.expression)) {
+      break; /* 指令序言到此为止 */
+    }
+    if (stmt.expression.text === "use client") {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * 规则本体：只吃已解析的 `SourceFile`（共享颗粒度见 §13.5.8.2 第四笔账）。
  *
@@ -205,9 +223,8 @@ function componentBodies(sf) {
  * @returns {{line:number, component:string, rule:string, detail:string}[]}
  */
 function scanTree(sf) {
-  const text = sf.getFullText(sf);
   /* 没有 `"use client"` 的文件不判：那是服务端组件 / 纯逻辑件，取数在那里是定义。 */
-  if (!/^\s*(?:\/[\s\S]*?\*\/\s*)?["']use client["']/.test(text)) {
+  if (!hasUseClientDirective(sf)) {
     return [];
   }
   const sites = [];
