@@ -1,25 +1,16 @@
 "use client";
 
 import React from "react";
-import {
-  Activity,
-  BookOpen,
-  Box,
-  Image as ImageIcon,
-  LayoutTemplate,
-  Plus,
-  Video,
-} from "lucide-react";
+import { Activity, Image as ImageIcon, LayoutTemplate, Plus, Video } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { DocumentFrame } from "./ViewContainer";
-import { LocalComputeCard } from "./LocalComputeCard";
-import { HomeModelOverview } from "./HomeModelOverview";
-import type { WorkspaceView } from "./NavItems";
 
 /* ── 首页 —— Updream 风全屏仪表盘（对齐 Ardot） ─
-  深色主题首页：左侧栏导航（72px）+ 顶栏 + 极光背景；内容依次为标题、输入框+工具栏、快捷动作药丸、本机算力卡（在线/显存/内存）、最近项目栅格，极光光斑叠在所有内容之后。
+  深色主题首页：左侧栏导航（72px）+ 顶栏；内容只有一块「最近项目」区（继续大卡 + 小卡栅格 + 新建入口）。
+  快捷入口四联卡、「本机算力」与「模型概览」两张状态卡已撤（#5418）：首页要回答的只有「接着做哪个项目 / 起一个新的」，
+  那五块各自都有稳定的常驻入口（侧栏 / 底部状态栏 / 模型库），摆在首页只是重复。
   对齐 Ardot 设计规范：深色极光（#0a0a0f）+ 紫 #8B5CF6 强调。
 */
 
@@ -159,8 +150,6 @@ function ResumeProjectCard({
 }
 
 export type HomePageProps = {
-  /** 跳到一个工作区视图（模型 / 工作流 / 画布等） */
-  onNavigate?: (view: WorkspaceView) => void;
   onNewProject?: () => void;
   /** 打开一个画布项目（设为活跃 + 跳到项目主页）。 */
   onOpenCanvasProject?: (id: string) => void;
@@ -175,7 +164,6 @@ export function HomePage({
   recentProjects = [],
   onOpenProject,
   onOpenCanvasProject,
-  onNavigate,
   onShowAllProjects,
 }: HomePageProps) {
   /**
@@ -189,104 +177,26 @@ export function HomePage({
      `T | undefined`，与其在 JSX 里再判一遍，不如在这里落个名字。 */
   const resumeProject: RecentProject | undefined = recentProjects[0];
 
-  /* 快捷入口卡的数据源：`id` 显式标成 `WorkspaceView`，导航时直接用它，
-   *  不必在 onClick 里把宽字符串断言成视图名。 */
-  const shortcutCards: Array<{
-    desc: string;
-    icon: React.ReactNode;
-    id: WorkspaceView;
-    label: string;
-  }> = [
-    {
-      id: "canvas",
-      label: "新建画布",
-      desc: "自由编排节点工作流",
-      icon: <LayoutTemplate size={22} strokeWidth={1.8} />,
-    },
-    {
-      id: "workshop",
-      label: "全链路工坊",
-      desc: "剧本 → 分镜 → 成片",
-      icon: <BookOpen size={22} strokeWidth={1.8} />,
-    },
-    {
-      id: "models",
-      label: "模型库",
-      desc: "管理 Checkpoint / LoRA",
-      icon: <Box size={22} strokeWidth={1.8} />,
-    },
-    {
-      id: "workflows",
-      label: "工作流库",
-      desc: "导入和复用工作流",
-      icon: (
-        <svg
-          fill="none"
-          height="22"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="1.8"
-          viewBox="0 0 24 24"
-          width="22"
-        >
-          <rect height="7" rx="1.5" width="7" x="3" y="3" />
-          <rect height="7" rx="1.5" width="7" x="14" y="14" />
-          <path d="M10 6.5h4a3 3 0 013 3v4.5" />
-        </svg>
-      ),
-    },
-  ];
-
   return (
     <DocumentFrame
       backdrop={
         /* ── 顶部渐隐带（替代原先两团极光光斑）────────────────────
-           换掉不是审美偏好：那两团是 `mix-blend-screen` + 饱和色、**没有浅色回落**（浅色主题下右上角糊成一块粉，而首页是浅色态最常落的屏）；且首页已有标题、四个入口与两张状态卡，装饰性光斑压低内容可读性。
+           换掉不是审美偏好：那两团是 `mix-blend-screen` + 饱和色、**没有浅色回落**（浅色主题下右上角糊成一块粉，而首页是浅色态最常落的屏）；且首页内容一屏只有一块项目区，装饰性光斑压低内容可读性。
            新做法不给颜色、只给纵深（surface → canvas 单向渐隐），深浅两态同一份令牌。 */
         <div
           aria-hidden
           className="from-surface-1 pointer-events-none absolute inset-x-0 top-0 h-56 bg-linear-to-b to-transparent"
         />
       }
-      /* `pt-10`（而不是跟着欢迎区时代的 `py-16`）：上沿现在直接是四张入口卡，
-        64px 的顶留白在整条内容列之上等于又加回半块欢迎区。 */
+      /* `pt-10`：上沿现在直接是「最近项目」区，64px 的顶留白在整条内容列之上
+        等于又加回半块欢迎区。 */
       className="px-10 pt-10 pb-16"
       width="narrow"
     >
       {/* ── 主内容区 ────────────────────────
-          侧栏与顶栏由 `AppShell` 统一提供（壳负责「导航 + 工具条 + 滚动容器」，首页只管自己的内容）。此前这里的搜索框是 `<div>` 假实现（连 input 都不是）、铃铛与头像只弹 toast 占位，三者本轮一并移除；消息入口改由顶栏复用状态栏的 `MessageCenterButton`。 */}
-      {/* ── 快捷入口卡片 ──
-          原先这里还有一块「灵感从这里开始 + 用本地 AI 模型，自由创作图像、视频与专属模型」的欢迎区，移除理由只有一条：**它一个信息都不给**（标题是口号、副标题把四张卡片的说明重说一遍），却占掉首屏上沿约 150px（含下方 40px 间距）；首页整屏要回答的只有「继续哪个项目 / 开哪个入口」。 */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {shortcutCards.map((card) => (
-          <Button
-            className="group border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex h-auto flex-col items-start gap-2.5 rounded-2xl border p-4 text-left font-normal transition-all hover:shadow-lg hover:shadow-black/5 dark:shadow-black/10"
-            key={card.id}
-            onClick={() => onNavigate?.(card.id)}
-            variant="ghost"
-          >
-            <span className="bg-primary/10 text-primary-strong group-hover:bg-primary/15 flex size-10 items-center justify-center rounded-xl transition-colors">
-              {card.icon}
-            </span>
-            <div>
-              <p className="text-ink-bright text-sm font-medium">{card.label}</p>
-              <p className="text-ink-muted mt-0.5 text-xs">{card.desc}</p>
-            </div>
-          </Button>
-        ))}
-      </div>
-
-      {/* ── 本机状态：后端在不在线（算力） + 库里有没有东西（模型概览） ──
-                两张并一行：它们回答的是同一类问题的两半，上下堆会把注意力拆成两处，
-                也白白拉长首页。窄屏自然回落单列。 */}
-      <div className="mt-8 grid gap-3 lg:grid-cols-2">
-        <LocalComputeCard />
-        <HomeModelOverview />
-      </div>
-
-      {/* ── Recent Projects ── */}
-      <section className="mt-14">
+          侧栏与顶栏由 `AppShell` 统一提供（壳负责「导航 + 工具条 + 滚动容器」，首页只管自己的内容）。 */}
+      {/* ── 最近项目 ── */}
+      <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
           <Button

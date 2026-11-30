@@ -10,7 +10,7 @@ import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 /**
  * `studio/` 的第一个 story：`RequiredSummary` 吃一份 `WorkflowIOMap`（`~/lib/workflow/workflow-io-types` 的真实投影），算「必填几个 / 可选几个」。此前被归进「有数据依赖」那批，但那份依赖是**纯数据**（`Record<string, WorkflowIOEntry>`，没有 tRPC、没有运行期状态），所以不需要注入层，按真类型给一份形状对得上的 map 就够（而不是随便捏 `{ a: 1 }` 让组件渲染出 `必填 0 / 可选 0`）。
- * 这一组 story 因此也是「数据依赖」这个词的校准点：吃一个结构化入参不是数据依赖，吃一条 tRPC 链路 / 浏览器运行期才是（后者见 `LocalComputeCard` / `HomeModelOverview`）。
+ * 这一组 story 因此也是「数据依赖」这个词的校准点：吃一个结构化入参不是数据依赖，吃一条 tRPC 链路 / 浏览器运行期才是（后者见 `ErrorBoundary` 那一族）。
  */
 /* SAFETY: 类型断言已复核 */
 const ENTRY = {
