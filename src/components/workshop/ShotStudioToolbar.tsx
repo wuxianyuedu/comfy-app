@@ -42,8 +42,11 @@ export function ShotStudioToolbar({
   return (
     <div className="flex flex-col gap-3">
       {/* 第一层·配置：模式与模型决定走哪条生成通道（本地 ComfyUI / API 直连）。 */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-start gap-2">
+        {/* items-start + w-auto：级联选择器根容器默认 stretch 会把下拉拉满整行，
+            这里按内容宽度收成紧凑胶囊（ISSUE #5403）。 */}
         <ModelCascadeSelect
+          className="w-auto items-start"
           kind="image"
           onSelectionChange={onModelSelectionChange}
           selection={modelSelection}
@@ -60,7 +63,7 @@ export function ShotStudioToolbar({
       </div>
 
       {/* 第二层·参数：尺寸与高级种子。高级默认收起，只有需要微调时才展开。 */}
-      <div className="border-border-subtle flex flex-wrap items-center gap-3 border-t pt-3">
+      <div className="border-border-subtle flex flex-wrap items-start gap-3 border-t pt-3">
         {/* 不用 <label> 包住选择器：它内部会挂尺寸表配置弹窗，弹窗里的输入框
             会被 label 的点击行为抢焦点（弹窗开着、背后的下拉被一起触发）。 */}
         <div className="flex items-center gap-2 text-xs">
