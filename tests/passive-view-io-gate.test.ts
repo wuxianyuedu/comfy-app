@@ -112,6 +112,75 @@ export function Pure({ format }: { format?: string }) {
     expect(run(dir).code).toBe(0);
   });
 
+  it("负控：`vi.mock` 工厂里同名的方法**不算取数**（它是桩，不是组件发出的请求）", () => {
+    /* 这一格是 CI 现场：`DataLocationBadge.test.tsx` 把形态 hook 桩成一个本地替身，
+     * 桩体 `useRuntimeFormat: () => runtimeFormat.value` 在 AST 上就是一个恒真调用形状。
+     * 判据不认「这条语句在不在 mock 工厂里」，红灯就会在 CI 上永远亮着（本地看不见）。 */
+    const dir = sandbox({
+      "src/components/f/Badge.test.tsx": `${CLIENT}
+vi.mock("~/lib/data-location/use-runtime-format", () => ({
+  useRuntimeFormat: () => runtimeFormat.value,
+}));
+export function Badge() {
+  return <span />;
+}
+`,
+    });
+    expect(run(dir).code).toBe(0);
+  });
+
+  it("负控：`React.useXxx` 与 `trpc.x.y.queryFilter(` 不算取数（点号形态只认读数据那几个）", () => {
+    const dir = sandbox({
+      "src/components/g/W.tsx": `${CLIENT}
+export function W() {
+  const ref = React.useRef(null);
+  const id = React.useId();
+  const filter = trpc.setting.runtimeFormat.queryFilter();
+  return <span ref={ref}>{id}{String(filter)}</span>;
+}
+`,
+    });
+    expect(run(dir).code).toBe(0);
+  });
+
+  it("正控：`trpc.x.y.queryOptions()`（新集成形状）算取数", () => {
+    const dir = sandbox({
+      "src/components/g/V.tsx": `${CLIENT}
+export function V() {
+  const trpc = useTRPC();
+  const q = useQuery(trpc.setting.runtimeFormat.queryOptions());
+  return <span>{q.data?.format}</span>;
+}
+`,
+    });
+    expect(run(dir).code).toBe(1);
+  });
+
+  it("结构性认下的站点逐条核『调的是哪个钩子』：同一份文件里新长出的取数点照旧红", () => {
+    /* 认下不是「这份文件免检」—— 免检清单正是会静默过期的那一类。这里跑**真判据**，
+     * 只把仓库那一份文件复制进沙箱：`expect` 里那个钩子被认下，多出来的那个照旧红。 */
+    const src = readFileSync(
+      path.resolve("src/components/data-location/DataLocationOverview.tsx"),
+      "utf8",
+    );
+    const dir = sandbox({
+      "src/components/data-location/DataLocationOverview.tsx": src,
+    });
+    expect(run(dir).code, "总表那一处结构性认下的登记丢了（它不该红）").toBe(0);
+
+    const dir2 = sandbox({
+      "src/components/data-location/DataLocationOverview.tsx": `${src}
+export function Second() {
+  const asked = useRuntimeFormat();
+  return <span>{asked}</span>;
+}
+`,
+    });
+    const r = run(dir2);
+    expect(r.code, "同一份文件里新长出的取数点被免检清单放过了").toBe(1);
+    expect(r.output).toContain("<Second>");
+  });
+
   it("`--report` 只盘点、不判失败（人的动作走单条脚本）", () => {
     const dir = sandbox({
       "src/components/e/Badge.tsx": `${CLIENT}

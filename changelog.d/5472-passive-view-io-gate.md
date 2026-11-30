@@ -9,7 +9,9 @@
   判据扫 `src/components/**` 的 `"use client"` 文件，**组件体自己**出现
   `useTRPC()` / `useQuery(` / `use<X>Format()` 一族 / 裸 `fetch(` 即阻断；
   `check-ui-logic-separation` 的 S1/S3 判的是「视图文件里出现取数」，判不到这一格。
-  硬闸（无基线、无 `--update`），跑在 `.githooks/pre-commit` 的 D0 档，注册表
+  硬闸（无基线、无 `--update`），跑在 `.githooks/pre-commit` 的 D0 档；结构性认下的站点
+  （`EXEMPT_SITES`）逐条写明理由，认的是「哪一份文件的哪个组件调了哪个钩子」而不是
+  「这份文件免检」。注册表
   `scripts/base-check/declared-hook-steps.mjs` 同批登记；自测 `tests/passive-view-io-gate.test.ts`
   （正控 / 负控 / `--report` / 钩子与注册表接线）。
   边界明写在案：绕过形态一定存在（认哪些形状是白名单，不是「有没有取数」），

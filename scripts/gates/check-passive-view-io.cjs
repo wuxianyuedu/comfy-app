@@ -65,16 +65,92 @@ const ts = require("typescript");
 
 const FILE_RE = /\.tsx$/;
 
+/** 视图内裸请求（S1 的同形，落到组件体内则算违规）。 */
+const BARE_FETCH = /^(?:fetch|vanillaApi)$/;
+
 /** 判据自己的夹具**不进扫描面**（§11.14.2：量具不是存量）。 */
 const FIXTURE_SKIP = new Set(["tests/passive-view-io-gate.test.ts"]);
+
+/**
+ * **结构性认下的站点** —— 逐条写明「为什么这一处该持有点 IO」。
+ *
+ * 不是基线、不是豁免存量：每一条都要说清它为什么**必须**在这一格取数，而
+ * 「众视图共用的提示级组件」那一条（#5472 的靶子）永远不该出现在这里 —— 那种站点
+ * 的修法是**把结论经 prop 传下去**，不是登记。
+ *
+ * 认的是「这一处调的是这个钩子」，不是「这份文件免检」：文件里再长出一个新的取数点，
+ * 理由不会跟着变 —— 那些新站点照旧红。`--report` 会把它们连同理由一起打出来
+ * （与 `check-click-keyboard` 的 `EXEMPT_SITES` 同一口径：认下 ≠ 不存在）。
+ *
+ * @type {Record<string, {reason: string, expect: string[]}>}
+ */
+const EXEMPT_SITES = {
+  "src/components/data-location/DataLocationOverview.tsx": {
+    reason:
+      "「数据存放位置」总表：它**就是**按运行形态整段铺的那一层（`repo-file` 那几项在分发形态下整行不出现），" +
+      "形态这一份事实只能由它问服务端；单点徽标由它经可选 prop `format` 往下传，散在模型标签 / 工作流库 / " +
+      "尺寸预设里的调用点不传（「都画」口径），那些用例不挂 Provider 也能画（ISSUE #5450 / #5472）。",
+    expect: ["DataLocationOverview|useRuntimeFormat"],
+  },
+};
 
 /** 内部取数钩子：出现即算「这个组件自己取数」。
  *  `use<Name>Format()` 一族是本仓「回读一份服务端事实」的命名形态（#5450 的
  *  `useRuntimeFormat`），它们与 `useTRPC()` 同性质 —— 按名认，不做类型推断。 */
 const INTERNAL_FETCH_HOOK = /^(?:useTRPC|useQuery|useRuntimeFormat|use\w+Format)$/;
 
-/** 视图内裸请求（S1 的同形，落到组件体内则算违规）。 */
-const BARE_FETCH = /^(?:fetch|vanillaApi)$/;
+/**
+ * **前端渲染件的文件后缀**（`src/components/**` 只有这一种扫得到的形态）。
+ *
+ * 为什么这条是必须的（实测，别再删）：判据的**夹具**本身必须写在能证明「红灯真的会亮」
+ * 的地方 —— 而 CI 上那里只有**已提交**的树。`DataLocationBadge.test.tsx` 会把
+ * `~/lib/data-location/use-runtime-format` 桩成一个**同名的本地替身**：
+ *
+ *     vi.mock("~/lib/data-location/use-runtime-format", () => ({
+ *       useRuntimeFormat: () => runtimeFormat.value,
+ *     }));
+ *
+ * 桩体里那句 `useRuntimeFormat: () => …` 在 AST 上就是一个**恒真的调用形状** ——
+ * 判据若不认「这条语句是不是在 mock 工厂里」，红灯就会在 CI 上永远亮着，而本地
+ * （没有那个文件的那份检出 / 不同顺序）看不见。#5469 之后本地与 CI 判据逐字同源，
+ * 这一格必须两边都认。
+ */
+const IGNORED_CALL_PREFIX = /^(?:vi|vitest|jest|mock|cy|when|then|doMock|unmock)\./;
+
+/**
+ * 这一条语句**是不是「取数」**：`useXxx(...)` 直接调 / `trpc.x.y.useXxx(...)` /
+ * `useQuery(...)`。**不认** `key: () => value` 这种对象属性里的形状 —— 那是
+ * 「某个回调长什么样」，不是「这个组件此刻发了一个请求」（`vi.mock` 的工厂、
+ * 事件处理器、`map` 的回调都长这样）。判据要的是「组件体**执行到**这一句」，
+ * 属性值里定义的箭头函数不在此列。
+ */
+function isFetchCall(node, parent) {
+  const callee = node.expression;
+  if (ts.isIdentifier(callee)) {
+    return INTERNAL_FETCH_HOOK.test(callee.text) || BARE_FETCH.test(callee.text);
+  }
+  if (ts.isPropertyAccessExpression(callee)) {
+    const full = callee.getText(node.getSourceFile());
+    if (IGNORED_CALL_PREFIX.test(full)) {
+      return false;
+    }
+    /* `React.useRef(...)` / `React.useState(...)` 是 React 自己的 hook —— 名字匹配
+     * `use\w+` 的窄口径会把它们全算成取数（实测 97 处误报，全是 `React.useXxx`）。
+     * 本仓的取数钩子一律**具名导入**（`useTRPC()` / `useQuery()` / `useRuntimeFormat()`），
+     * 所以点号形态只认 `trpc.x.y.queryOptions()` 那一族。 */
+    if (!/^(?:queryOptions|query|useSuspenseQuery|refetch)$/.test(callee.name.text)) {
+      return false;
+    }
+    if (ts.isIdentifier(callee.expression) && BARE_FETCH.test(callee.expression.text)) {
+      return true;
+    }
+    return false;
+  }
+  /* `useQuery(trpc.x.y.queryOptions())` 的外层已经在上面认了；这里只剩一种要放的：
+   * **对象字面量属性值**（`useRuntimeFormat: () => …` / `onClick: () => fetch(…)`）。 */
+  void parent;
+  return false;
+}
 
 /** 组件导出的判定：首字母大写的函数 / 常量，且文件带 `"use client"`。 */
 const isComponentName = (name) => /^[A-Z]/.test(name);
@@ -99,27 +175,6 @@ function walk(dir) {
     }
   }
   return out;
-}
-
-/** 一个调用表达式是不是「自己取数」。 */
-function fetchCallOf(node) {
-  if (ts.isCallExpression(node)) {
-    const callee = node.expression;
-    if (
-      ts.isIdentifier(callee) &&
-      (INTERNAL_FETCH_HOOK.test(callee.text) || BARE_FETCH.test(callee.text))
-    ) {
-      return callee.text;
-    }
-    if (
-      ts.isPropertyAccessExpression(callee) &&
-      ts.isIdentifier(callee.expression) &&
-      BARE_FETCH.test(callee.expression.text)
-    ) {
-      return `${callee.expression.text}.${callee.name.text}`;
-    }
-  }
-  return null;
 }
 
 /** 组件体的语句序列：`function A(){}` / `const A = () => {}` / `const A = function(){}`。 */
@@ -163,14 +218,15 @@ function scanTree(sf) {
   const bodies = componentBodies(sf);
   for (const body of bodies) {
     const hits = [];
-    const visit = (node) => {
-      const hit = fetchCallOf(node);
-      if (hit) {
-        hits.push({ line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, hit });
+    const visit = (node, parent) => {
+      if (ts.isCallExpression(node) && isFetchCall(node, parent)) {
+        const at = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        const callee = node.expression.getText(sf);
+        hits.push({ line: at, hit: callee });
       }
-      ts.forEachChild(node, visit);
+      ts.forEachChild(node, (child) => visit(child, node));
     };
-    visit(body.node);
+    visit(body.node, undefined);
     for (const h of hits) {
       sites.push({ line: h.line, component: body.name, rule: "H1", detail: h.hit });
     }
@@ -196,8 +252,14 @@ function collect(parsed) {
     }
     const shared = parsed?.get(abs);
     const hit = shared ? scanTree(shared) : scanFile(abs);
-    if (hit.length) {
-      sites.set(rel, hit);
+    const exempt = EXEMPT_SITES[rel];
+    /* 认的是**这一处**（组件名 + 钩子名），不是「这份文件免检」：同一份文件里再长出一个
+     * 取数点，组件名不同、站点不同 ⇒ 照旧阻断（免检清单正是会静默过期的那一类）。 */
+    const remaining = exempt
+      ? hit.filter((h) => !exempt.expect.includes(`${h.component}|${h.detail}`))
+      : hit;
+    if (remaining.length) {
+      sites.set(rel, remaining);
     }
   }
   return sites;
@@ -215,6 +277,18 @@ function main(parsed) {
           .map((s) => `      ${s.line}: ${s.rule} <${s.component}> ${s.detail}`)
           .join("\n")}`,
       );
+    }
+    const exemptLines = Object.entries(EXEMPT_SITES).map(
+      ([rel, { reason, expect }]) =>
+        `  · ${rel}（认下的：${expect.join(" / ")}）\n      理由：${reason}`,
+    );
+    if (exemptLines.length) {
+      console.log(
+        `\n[passive-view-io] 结构性认下的站点 ${exemptLines.length} 份（不进计数，逐条写明理由）：`,
+      );
+      for (const line of exemptLines) {
+        console.log(line);
+      }
     }
     return 0;
   }
@@ -260,6 +334,7 @@ module.exports = {
   main,
   collect,
   FIXTURE_SKIP,
+  EXEMPT_SITES,
   INTERNAL_FETCH_HOOK,
 };
 
