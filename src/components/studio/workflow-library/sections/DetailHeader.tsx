@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   GitCompare,
+  Landmark,
   Plus,
   RefreshCw,
   Trash2,
@@ -30,8 +31,10 @@ import { ModelTagPicker } from "./MetaEditor";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
 
 type DetailHeaderProps = {
-  /** 「转为在线」进行中（本条工作流的转换请求在飞）。 */
-  busyConvert: boolean;
+  /** 「转为云端」进行中。 */
+  busyConvertCloud: boolean;
+  /** 「转为官方」进行中（本条工作流的转换请求在飞）。 */
+  busyConvertOfficial: boolean;
   busyDownload: boolean;
   /** 「转本地」进行中（本条工作流的导出请求在飞，#5341）。 */
   busyExport: boolean;
@@ -39,8 +42,9 @@ type DetailHeaderProps = {
   busyResync: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
-  /** 仅本地工作流可转在线；在线 / 未载入占位行不渲染该按钮。 */
-  canConvert: boolean;
+  canConvertCloud: boolean;
+  /** 仅磁盘工作流可转官方 / 云端；在线 / 未载入占位行不渲染这两个按钮。 */
+  canConvertOfficial: boolean;
   /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
   canExportLocal: boolean;
   /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
@@ -56,7 +60,8 @@ type DetailHeaderProps = {
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
   meta: MetaEditorController;
   missing: boolean;
-  onConvert: () => void;
+  onConvertCloud: () => void;
+  onConvertOfficial: () => void;
   onDelete: () => void;
   onDownload: () => void;
   onEdit: () => void;
@@ -68,7 +73,7 @@ type DetailHeaderProps = {
   onShowDiff: () => void;
   onUpdateJson: () => void;
   onUse: () => void;
-  /** 仅在线工作流显示「更新」入口（本地工作流走「同步」）。 */
+  /** 仅云端 / 官方工作流显示「更新」入口（磁盘工作流走「同步」）。 */
   showUpdateJson: boolean;
   usable: boolean;
   workflow: WorkflowRow;
@@ -77,14 +82,16 @@ type DetailHeaderProps = {
 export function DetailHeader({
   workflow,
   usable,
-  canConvert,
+  canConvertOfficial,
+  canConvertCloud,
   canExportLocal,
   canPublish,
   canResync,
   showUpdateJson,
   missing,
   isTechnical,
-  busyConvert,
+  busyConvertOfficial,
+  busyConvertCloud,
   busyDownload,
   busyExport,
   busyPublish,
@@ -97,7 +104,8 @@ export function DetailHeader({
   onDownload,
   onDelete,
   onExportForLocalEdit,
-  onConvert,
+  onConvertOfficial,
+  onConvertCloud,
   onPublish,
   onShowDiff,
   onUpdateJson,
@@ -351,21 +359,37 @@ export function DetailHeader({
               title="转本地编辑副本：落盘到 ComfyUI 工作流目录并跟踪，在线稳定版原地不动"
             />
           )}
-          {/* 本地工作流一键转在线（ISSUE #4372）：解除磁盘跟踪，内容以库中当前
-              版本为准；磁盘原文件随之落入「未载入的本地工作流」区，可再次载入。 */}
-          {canConvert && (
+          {/* 磁盘工作流转官方 / 云端（#5394）：两种在线形态都解除磁盘跟踪，
+              内容以库中当前版本为准；磁盘原文件落入「未载入的磁盘工作流」区。
+              旧「转为在线」按钮移除——它只覆盖一种形态且语义含糊。 */}
+          {canConvertOfficial && (
             <ActionButton
-              disabled={busyConvert}
+              disabled={busyConvertOfficial}
               icon={
-                busyConvert ? (
+                busyConvertOfficial ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Landmark className="size-3.5" />
+                )
+              }
+              label={busyConvertOfficial ? "转换中" : "转为官方"}
+              onClick={onConvertOfficial}
+              title="转为官方工作流：随应用预装类（origin=official），不再跟踪磁盘文件"
+            />
+          )}
+          {canConvertCloud && (
+            <ActionButton
+              disabled={busyConvertCloud}
+              icon={
+                busyConvertCloud ? (
                   <Spinner className="size-3.5" />
                 ) : (
                   <CloudUpload className="size-3.5" />
                 )
               }
-              label={busyConvert ? "转换中" : "转为在线"}
-              onClick={onConvert}
-              title="转为在线工作流：不再跟踪磁盘文件，原文件变为未载入状态"
+              label={busyConvertCloud ? "转换中" : "转为云端"}
+              onClick={onConvertCloud}
+              title="转为云端工作流：保存在用户数据库（origin=cloud），不再跟踪磁盘文件"
             />
           )}
           {/* 推送到同名在线稳定版（#5338）：复制语义 —— 本地行原地不动，在线侧

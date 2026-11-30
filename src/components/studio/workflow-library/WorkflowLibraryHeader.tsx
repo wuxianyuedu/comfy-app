@@ -28,7 +28,7 @@ type WorkflowLibraryHeaderProps = {
   onToggleAnimePack: () => void;
   onToggleImport: () => void;
   onTypeFilterChange: (v: TypeFilter) => void;
-  sourceCounts: { all: number; local: number; online: number };
+  sourceCounts: { all: number; cloud: number; disk: number; official: number };
   sourceFilter: SourceFilter;
   typeCounts: { all: number; audio: number; image: number; video: number };
   typeFilter: TypeFilter;

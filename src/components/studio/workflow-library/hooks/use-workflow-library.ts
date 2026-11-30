@@ -44,7 +44,9 @@ export type WorkflowLibraryController = {
   deleting: boolean;
   /* 弹层开关 */
   editingId: string | null;
-  /** 本地工作流一键转在线（ISSUE #4372）：解除磁盘跟踪，原文件变未载入。 */
+  /** 磁盘工作流一键转官方（#5394）：解除磁盘跟踪，origin=official。 */
+  handleConvertToOfficial: (id: string, name: string) => Promise<void>;
+  /** 磁盘工作流一键转云端（ISSUE #4372 / #5394）：解除磁盘跟踪，原文件变未载入。 */
   handleConvertToOnline: (id: string, name: string) => Promise<void>;
   handleDeleteClick: (id: string, name: string) => void;
   handleDownload: (id: string, name: string) => Promise<void>;
@@ -148,6 +150,7 @@ export function useWorkflowLibrary(
   const deleteMut = useMutation(trpc.workflow.delete.mutationOptions());
   const resyncMut = useMutation(trpc.workflow.resync.mutationOptions());
   const convertMut = useMutation(trpc.workflow.convertToOnline.mutationOptions());
+  const convertOfficialMut = useMutation(trpc.workflow.convertToOfficial.mutationOptions());
   const publishMut = useMutation(trpc.workflow.publishToOnline.mutationOptions());
   const exportMut = useMutation(trpc.workflow.exportForLocalEdit.mutationOptions());
 
@@ -340,6 +343,7 @@ export function useWorkflowLibrary(
     resyncMut,
     createMut,
     convertMut,
+    convertOfficialMut,
     publishMut,
     exportMut,
   });
@@ -471,6 +475,7 @@ export function useWorkflowLibrary(
     handleDownload: actions.downloadJson,
     handleResync: actions.resyncWorkflow,
     handleConvertToOnline: actions.handleConvertToOnline,
+    handleConvertToOfficial: actions.handleConvertToOfficial,
     handlePublishToOnline: actions.handlePublishToOnline,
     handleExportForLocalEdit: actions.handleExportForLocalEdit,
     handleLoadPending: actions.handleLoadPending,

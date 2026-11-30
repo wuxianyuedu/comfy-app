@@ -368,6 +368,7 @@ export const workflowTemplate = sqliteTable(
     taskType: text("taskType").notNull().default("TXT2IMG"),
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
+    origin: text("origin").notNull().default("cloud"),
     paramMap: text("paramMap", { mode: "json" }),
     workflowIO: text("workflowIO", { mode: "json" }),
     rawJson: text("rawJson", { mode: "json" }),
