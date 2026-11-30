@@ -5,8 +5,11 @@
 //（纯函数）；Workshop{Header,StageNav,StageBody,Aside}.tsx 纯展示。
 // 本文件只做：取 controller → 组合视图 → 挂载弹层。
 
+import { useState } from "react";
+
 import { AgentFab, AgentOverlay } from "~/components/workshop/AgentOverlay";
 import { WorkspaceFrame } from "~/components/studio/ViewContainer";
+import { Button } from "~/components/ui/button";
 import { useDraggablePosition } from "~/components/ui/use-draggable-position";
 import { useWorkshopAgent } from "~/components/workshop/hooks/use-workshop-agent";
 import { LLMProvider } from "~/components/workshop/LLMContext";
@@ -43,6 +46,12 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
   const controller = useWorkshopPipeline(
     tab === undefined ? undefined : { controlledTab: tab, onControlledTabChange: onTabChange },
   );
+
+  /* 剧本阶段聚焦（ISSUE #5395）：参考 Arc Studio / Final Draft 的 Focus Mode ——
+   * 当前阶段只留写作所需面板。纯视觉开关，不写草稿、不改阶段状态；其他阶段
+   * 恒为全量，随时可切回去访问被隐藏的全局块。 */
+  const [showFullInScript, setShowFullInScript] = useState(false);
+  const focused = controller.tab === "script" && !showFullInScript;
 
   // Agent 指挥助手：把 controller 的数据读写能力注入给 Agent hook。
   const agentHandlers: WorkshopAgentToolHandlers = {
@@ -101,7 +110,21 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
             title={controller.meta.title}
           />
 
-          <RunControlBar />
+          {controller.tab === "script" && (
+            <div className="flex justify-end px-6 pt-4">
+              <Button
+                onClick={() => {
+                  setShowFullInScript((prev) => !prev);
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                {showFullInScript ? "聚焦剧本" : "显示完整视图"}
+              </Button>
+            </div>
+          )}
+
+          {!focused && <RunControlBar />}
 
           {/* 三列：阶段轨道（固定列，不随内容挤压）+ 内容 + 右侧检查/素材。
             轨道原先是 grid 之上的一条全宽横条；现在它进网格作第一列，
@@ -111,8 +134,12 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
             className={cn(
               "grid grid-cols-1 gap-5 p-6",
               hideStageRail
-                ? "lg:grid-cols-[1fr_308px]"
-                : "lg:grid-cols-[var(--spacing-stage-rail)_1fr_308px]",
+                ? focused
+                  ? "lg:grid-cols-[1fr]"
+                  : "lg:grid-cols-[1fr_308px]"
+                : focused
+                  ? "lg:grid-cols-[var(--spacing-stage-rail)_1fr]"
+                  : "lg:grid-cols-[var(--spacing-stage-rail)_1fr_308px]",
             )}
           >
             {!hideStageRail && (
@@ -124,18 +151,20 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
               />
             )}
             <WorkshopStageBody controller={controller} />
-            <WorkshopAside
-              apiChannels={controller.apiChannels}
-              characterCount={controller.characters.length}
-              clipDoneCount={controller.clipDoneCount}
-              imageDoneCount={controller.imageDoneCount}
-              missing={controller.missing}
-              modelSelections={controller.modelSelections}
-              onGoScript={() => {
-                controller.setTab("script");
-              }}
-              onGoToStage={controller.setTab}
-            />
+            {!focused && (
+              <WorkshopAside
+                apiChannels={controller.apiChannels}
+                characterCount={controller.characters.length}
+                clipDoneCount={controller.clipDoneCount}
+                imageDoneCount={controller.imageDoneCount}
+                missing={controller.missing}
+                modelSelections={controller.modelSelections}
+                onGoScript={() => {
+                  controller.setTab("script");
+                }}
+                onGoToStage={controller.setTab}
+              />
+            )}
           </div>
         </div>
       </WorkspaceFrame>
