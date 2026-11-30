@@ -187,9 +187,26 @@ for (const [, k, l, f, s, b] of rows)
 
 只要某个域或只看目录级：把上面管道接 `grep "lib/core"` / `grep '/\*\*'`。
 门槛的**当前实测值**与**还差多少**由 `pnpm check:all` 的 `test` 条目给（它显式带
-`COMFY_COVERAGE_ENFORCE=1`，是这份登记处现在唯一会算退码的执行者；裸
-`pnpm test:coverage` 在默认档**不判**门槛，见 §11.7 末节，ISSUE #2669）；
-跑绿一次由 `node scripts/affected-tests/full-suite-run.mjs` 落账。
+`COMFY_COVERAGE_ENFORCE=1`；裸 `pnpm test:coverage` 在默认档**不判**门槛，见 §11.7 末节，
+ISSUE #2669）；跑绿一次由 `node scripts/affected-tests/full-suite-run.mjs` 落账。
+
+**执行者在哪（ISSUE #5444，出勤结构写清，别再拿「`check:all` 会判」当答案）**：
+
+| 判什么                     | 谁判                                                                                     | 什么时候可见 |
+| -------------------------- | ---------------------------------------------------------------------------------------- | ------------ |
+| 达没达到登记值（**数据**） | GA 每日档 `单元测试` / `oneshot-unit.yml` 的全量单测（都带 `--enforce-coverage`）         | **次日**（全量一天一次），红了当日由 GA 失败立案成单 |
+| 达没达到登记值（本地）     | `pnpm check:all` 的 `test` 条目（按需，`COMFY_COVERAGE_ENFORCE=1`）                       | 人跑的那一刻 |
+| 有没有**登记**（**形态**） | `.githooks/pre-commit` 的 D0：`check-coverage-subdomain-thresholds.cjs`                   | **当次提交** |
+
+第三行是这张表里唯一零覆盖率数据依赖的一条，也是「新增子域必须同批设门槛」这句话的
+机器形态：它判 `src/lib` 的**每个子域目录**是否被至少一个门槛桶命中、且整目录在
+`coverage.include` 的收集面里（只登记桶不进收集面 = 门槛在报告里没有对象，
+`ui/file-picker.tsx` 的前车之鉴）。两条反例都是它第一次跑时当场扫出来的存量：
+`src/lib/app-settings/**` 整个子域一个桶都没有、`src/lib/comfyui/**` 只有 7 条逐文件桶
+而 150 多份文件在面上无门槛 —— 那一批已按实测值补登（见 `thresholds-globs.mjs` 的注释）。
+
+> ⚠️ 别把「两个档分别判什么」合并成一句「CI 会判」：登记那一半是**当次**，数据那一半是
+> **次日**。把次日可见的东西写成「PR 会红」，下一个人就会以为漏了登记也能当场抓到。
 
 落地口径：
 
