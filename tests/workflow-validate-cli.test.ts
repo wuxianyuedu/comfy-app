@@ -302,7 +302,9 @@ describe("批量 / 目录模式（#5429）", () => {
     const dir = mkdtempSync(join(tmpdir(), "wf-validate-batch-"));
     return {
       dir,
-      cleanup: () => rmSync(dir, { recursive: true, force: true }),
+      cleanup: () => {
+        rmSync(dir, { recursive: true, force: true });
+      },
     };
   }
 
