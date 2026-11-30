@@ -325,6 +325,10 @@ const GA_DAILY_INFRA_STEPS: ReadonlyArray<string> = [
   "环境证据（失败时：dmesg 的 OOM 行 + 内存读数）",
   "检出（立案脚本在仓库里）",
   "装 Node（engines 下限 26.12.1；脚本只吃 node:*）",
+  /* ISSUE #5391：Bundle 读数写进 CI 摘要是**纯读数档**（恒退 0、不判定、不改基线），
+   * 与「环境证据」同族 —— 它不进门格总账（总账记的是会判成败的格）。判据红不红仍由
+   * 同档「生产构建」里的 check-bundle-budget 回答，这一步只把读数摆到摘要。 */
+  "Bundle 体积读数（摘要，非判定）",
 ];
 
 /**
