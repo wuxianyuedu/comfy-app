@@ -111,6 +111,7 @@ function resetRunnerState() {
   s.settled.clear();
   s.finalized.clear();
   s.lastLogPct.clear();
+  s.taskTimeoutMs.clear();
 }
 
 function logsOf(taskId: string): Array<string> {
@@ -305,6 +306,41 @@ describe("领取 → 提交（两种载荷都只交 comfy-cli）", () => {
     expect(state().pendingDispatch.has("t-raw")).toBe(true);
     expect(typeof state().startedAt.get("t-raw")).toBe("number");
     expect(logsOf("t-raw").some((m) => m.includes("任务已从队列领取"))).toBe(true);
+  });
+
+  it("params.timeoutMs 进 Job 并登记到看门狗（#5378）", async () => {
+    openWs();
+    const repo = fakeRepo({
+      claimNextQueued: vi.fn(() => Promise.resolve(["t-timeout"])),
+      findExecJob: vi.fn((): Promise<ExecJobRow> =>
+        Promise.resolve({
+          workflowName: "w",
+          execPayload: { nodes: [] },
+          params: { timeoutMs: 900_000 },
+        }),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "inline" });
+    expect(await mod.claimAndDispatchOnce()).toBe("t-timeout");
+    expect(cli.executeViaComfyCli).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: "t-timeout", timeoutMs: 900_000 }),
+    );
+    expect(state().taskTimeoutMs.get("t-timeout")).toBe(900_000);
+  });
+
+  it("老行没有 timeoutMs：回退全局 10min（#5378）", async () => {
+    openWs();
+    const repo = fakeRepo({
+      claimNextQueued: vi.fn(() => Promise.resolve(["t-legacy"])),
+      findExecJob: vi.fn((): Promise<ExecJobRow> =>
+        Promise.resolve({ workflowName: "w", execPayload: { nodes: [] }, params: {} }),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "inline" });
+    expect(await mod.claimAndDispatchOnce()).toBe("t-legacy");
+    expect(cli.executeViaComfyCli).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: "t-legacy", timeoutMs: 600_000 }),
+    );
   });
 
   it("params 里的 outputNodeIds 清洗后进 Job（部分执行，#4189）", async () => {

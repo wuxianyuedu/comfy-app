@@ -10,7 +10,8 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { artifactDiskPath } from "~/lib/media/output-paths";
-import { FIRST_FRAME_WAIT, backoffDelayMs } from "~/lib/retry-policy";
+import { firstFrameWaitFor, backoffDelayMs } from "~/lib/retry-policy";
+import { resolveTaskTimeoutMs } from "~/lib/workflow/workflow-timeout";
 import { isRecord } from "~/lib/is-record";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { taskRepository } from "../core/repository-task";
@@ -55,9 +56,13 @@ export async function synthesizeFirstFrame(opts: {
    * orchestrator 记账失败路径的 `cancelTask(taskId).catch(...)` 同形：尽力撤，
    * 撤不掉（任务已终态 / DB 撞锁）就让位，不掩盖原始错误。任务已 SUCCEEDED
    * 的上传失败不走这里（cancelTask 是条件更新，终态行本来就不会被改写）。 */
+  /* 首帧等候包络按这条任务自己的超时派生（ISSUE #5378）：入队时已把解析值
+   * 写进 params，这里读回即可，不回查模板（在队任务不受模板后续改动影响）。 */
+  const taskRow = await taskRepository.findById(taskId);
+  const timeoutMs = resolveTaskTimeoutMs(taskRow?.params);
   let localPath: string;
   try {
-    localPath = await waitForImage(taskId);
+    localPath = await waitForImage(taskId, timeoutMs);
   } catch (error) {
     await cancelTask(taskId).catch((cancelError: unknown) => {
       /* 补偿取消失败要看得见（ISSUE #4269，范式同 film orchestrator #4254）：
@@ -91,8 +96,9 @@ export async function synthesizeFirstFrame(opts: {
 // 进程，Next 这一侧永远等不到 `done` 帧——旧写法的表现是「文生视频」的第一跳
 // 挂满 5min 超时后整条失败。DB 行是两种宿主共同的收口源（SSE 自 3-C 起也走
 // 同一条），所以这里与 `/api/tasks/[id]/stream` 的轮询同形。
-async function waitForImage(taskId: string): Promise<string> {
-  for (let attempt = 0; attempt < FIRST_FRAME_WAIT.maxAttempts; attempt++) {
+async function waitForImage(taskId: string, timeoutMs: number): Promise<string> {
+  const wait = firstFrameWaitFor(timeoutMs);
+  for (let attempt = 0; attempt < wait.maxAttempts; attempt++) {
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const row = await taskRepository.findExecutionProgress(taskId);
     /* 行读不到 = 这一跳的任务已被删（用户清了历史）。不静默续等：那样只会
@@ -112,9 +118,7 @@ async function waitForImage(taskId: string): Promise<string> {
       return first.localPath;
     }
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-    await new Promise((resolve) =>
-      setTimeout(resolve, backoffDelayMs({ ...FIRST_FRAME_WAIT, attempt })),
-    );
+    await new Promise((resolve) => setTimeout(resolve, backoffDelayMs({ ...wait, attempt })));
   }
   throw new Error("首帧生成超时");
 }

@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => {
         : row;
     }),
     createTask: vi.fn(() => ({ taskId: "ff-task" })),
+    /* #5378：入队时把按工作流解析的超时写进 params，首帧等候读回它。 */
+    findById: vi.fn(() => ({ params: {} })),
     upload: vi.fn(() => ({ name: "ff_ff-task.png" })),
     readFile: vi.fn(() => Buffer.from("png-bytes")),
     /* #4222：等待失败路径的补偿取消。桩件收在句柄上，断言「失败必撤、成功不撤」。 */
@@ -41,7 +43,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("~/lib/core/repository-task", () => ({
-  taskRepository: { findExecutionProgress: mocks.progress },
+  taskRepository: { findExecutionProgress: mocks.progress, findById: mocks.findById },
 }));
 vi.mock("~/lib/workshop/workflow-run.server", () => ({
   createWorkflowRunTask: mocks.createTask,
@@ -73,6 +75,7 @@ const succeeded = (localPath: string | null): ProgressRow => ({
 beforeEach(() => {
   mocks.rows.length = 0;
   mocks.progress.mockClear();
+  mocks.findById.mockClear();
   mocks.upload.mockClear();
   mocks.readFile.mockClear();
   mocks.cancelTask.mockClear();

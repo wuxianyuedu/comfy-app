@@ -54,6 +54,7 @@ import {
   markDispatched,
   releaseDispatchSlot,
   resetLogsForRerun,
+  setTaskTimeoutMs,
   state,
   takeQueuedEntries,
   touchAndEvict,
@@ -64,6 +65,7 @@ import { connect } from "./executor-ws";
 import { finalizeFailure } from "./executor-finalize";
 import { registerQueueAnnounce, registerQueueKick } from "./executor-continuation";
 import { clampText, TASK_ERROR_MAX } from "../text-clamp";
+import { resolveTaskTimeoutMs } from "~/lib/workflow/workflow-timeout";
 /* 生图暂停闸的判据（纯函数，宿主本就加载同一模块）与领取类型同源导入。 */
 import {
   isImageTaskType,
@@ -298,6 +300,10 @@ async function claimAndDispatchOnceInner(options?: {
     }
 
     const paramsRaw = row.params;
+    /* 按工作流独立超时（ISSUE #5378）：入队时已解析并写进 params，这里只做
+     * 形状兜底（老行 / 脏行回退全局）。两份消费者（Job 与 WS 看门狗）同源。 */
+    const timeoutMs = resolveTaskTimeoutMs(paramsRaw);
+    setTaskTimeoutMs(taskId, timeoutMs);
     const overridesRaw = isRecord(paramsRaw) ? paramsRaw.workflowInputs : undefined;
     /* 参考图装载计划（#4376）：提交口已按 schema 收窄（端点 → 预设全量定义），
      * 这里只做库列的形状兜底——`params` 是 JSON 列，旧行 / 异常行形状不作保证；
@@ -321,6 +327,7 @@ async function claimAndDispatchOnceInner(options?: {
     );
     const job: Job = {
       taskId,
+      timeoutMs,
       workflowName: row.workflowName,
       rawJson: row.execPayload,
       overrides: Array.isArray(overridesRaw) ? overridesRaw : undefined,

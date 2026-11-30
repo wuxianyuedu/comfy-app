@@ -814,6 +814,22 @@
   （`onConflictDoNothing` 幂等）、`workflow.list` 读路径。产品口径沿用「工作流库唯一来源」，
   不恢复旧的通用内置模板。
 
+#### FR-WF-23 按工作流独立配置执行超时（ISSUE #5378）
+
+- 状态：已上线（ISSUE #5378）。
+- 需求：全局 10min 执行超时对 MiniMax H3 这类 caption 扩写偏紧；单一全局值意味着为一条工作流
+  放宽会连带所有模型。超时要能按工作流独立配置，且在线工作流的配置随仓库走。
+- 行为与验收：① 优先级 **仓库固件 > 行内 `paramMap.timeoutMs` > 全局 `COMFY_JOB_TIMEOUT_MS`**，
+  固件值优先保证改仓库 JSON 即对已存在的老行生效（#5377 的「只补缺不覆盖」仍成立）；
+  ② 入队时（tRPC 生成 / 工坊成片编排）解析一次写进 `task.params.timeoutMs`，执行链不再回查模板；
+  ③ 正数有限毫秒才生效，0 / 负数 / NaN / Infinity / 字符串一律回退 10min；
+  ④ `--timeout` = 任务值/1000 秒（四舍五入），comfy-cli 看门狗 = 任务值 + 15min，WS 看门狗 = 任务值
+  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑不在本单范围（后续单）。
+- 落点：`src/lib/workflow/workflow-timeout.ts`（唯一解析纯函数）、`builtin-workflows/registry.ts`
+  的 `builtinTimeoutMsForId`、`generate.ts` 与 `workflow-run.server.ts` 的入队写值、
+  `executor-dispatch.ts` / `executor-cli.ts` / `executor-ws.ts` / `firstframe.ts` 的按任务取值，
+  `retry-policy.ts` 的 `firstFrameWaitFor` 派生。`LOCAL_TASK_TIMEOUT_MS`（UI 30min 安全阀）不动。
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

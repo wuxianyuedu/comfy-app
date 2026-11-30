@@ -11,6 +11,7 @@ import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
  * 构造载荷与重试预检用的是**同一个** schema，这里只是把它接到 `.input()` 上。
  * 在它旁边再定义一份，就等于把那条通路重新拆成两边各写各的。 */
 import { generateInputSchema } from "~/lib/workflow/workflow-generate-input";
+import { resolveWorkflowTimeoutMs } from "~/lib/workflow/workflow-timeout";
 
 export const generateRouter = createTRPCRouter({
   /* POST /api/generate —— 新建 */
@@ -45,7 +46,12 @@ export const generateRouter = createTRPCRouter({
       type: taskType,
       prompt: data.prompt ?? "",
       negativePrompt: data.negative,
-      params: data,
+      /* 按工作流独立超时（ISSUE #5378）：入队时解析一次并随任务行走，
+       * 派发/看门狗只认 params.timeoutMs，不回查模板。 */
+      params: {
+        ...data,
+        timeoutMs: resolveWorkflowTimeoutMs({ workflowId: tpl.id, paramMap: tpl.paramMap }),
+      },
       workflowName,
       projectId,
       shotId,

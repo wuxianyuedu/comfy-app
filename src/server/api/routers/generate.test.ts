@@ -99,6 +99,21 @@ describe("generate.generate（工作流库工作流）", () => {
     expect(asRecord(row?.params)?.workflowInputs).toEqual([
       { nodeId: "1", name: "text", value: "a cat" },
     ]);
+    /* 按工作流独立超时（#5378）：非固件工作流用行内 paramMap，没配就回退 10min。 */
+    expect(asRecord(row?.params)?.timeoutMs).toBe(600_000);
+  });
+
+  it("固件工作流入队时把仓库里的独立超时写进 params（#5378）", async () => {
+    seedWorkflowTemplate(tdb, {
+      id: "nm5ni3vap18nn4kmq4rc2chc",
+      userId: "user-a",
+      name: "image_minimax_h3_image_t2i",
+      taskType: "T2I",
+      rawJson: RAW_WF,
+    });
+    const res = await createCaller(makeCtx()).generate({ workflow: "nm5ni3vap18nn4kmq4rc2chc" });
+    const row = tdb.$tables.tasks.find((t) => t.id === res.taskId);
+    expect(asRecord(row?.params)?.timeoutMs).toBe(900_000);
   });
 
   /**

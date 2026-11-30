@@ -141,3 +141,10 @@ export function validateBuiltinWorkflow(seed: BuiltinWorkflowSeed): Array<string
 export const BUILTIN_WORKFLOWS: ReadonlyArray<BuiltinWorkflowSeed> = Object.freeze([
   parseBuiltinWorkflow(firmware),
 ]);
+
+/** 按稳定 id 查固件里的独立超时（ISSUE #5378）：没有对应固件 / 固件未配置 ⇒ null。
+ *  入队解析时它优先于行内 paramMap，保证「改仓库 JSON 即对所有在线行生效」。 */
+export function builtinTimeoutMsForId(id: string): number | null {
+  const seed = BUILTIN_WORKFLOWS.find((workflow) => workflow.id === id);
+  return seed?.timeoutMs ?? null;
+}
