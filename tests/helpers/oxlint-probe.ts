@@ -1,10 +1,15 @@
 /**
- * tests/helpers/oxlint-probe.ts —— 「规则条目 ⇄ 真 oxlint 行为」的最小探针。
+ * tests/helpers/oxlint-probe.ts —— 「规则条目 ⇄ 真 oxlint 行为」的最小探针共享地基。
  *
  * #2777 / #3157 起 eslint 退役，判据的行为验证改由**真 CLI** 承担（此前用 eslint 的
  * `Linter` 跑最小片段）。做法：把入参规则写进临时配置、样本写进临时目录、跑一次
  * `oxlint -f json`，返回「文件名 → 诊断文案」。配置里只开 jsPlugin `eslint-js`、
  * 其余类别全关，避免默认规则制造噪声。跑完即删，不留缓存。
+ *
+ * 「配置住在仓库内 + 写前确保父目录存在 + 跑一次真 CLI」三件事只在这里写一次：
+ * 三处探针（本文件的 `probeRules`、`oxlint-policy-rules.test.ts`、
+ * `oxlint-jsplugin-rules.test.ts`）统一走 `probeConfigPath` / `writeProbeConfig` /
+ * `runProbe`，冷装 `.cache` 缺失时不会再各中一次。
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -27,9 +32,52 @@ function isDiagnostics(value: unknown): value is Array<{ filename?: string; mess
     )
   );
 }
+
 const OXLINT_BIN = path.join(ROOT, "node_modules", "oxlint", "bin", "oxlint");
 /** 探针配置必须住在仓库内：`jsPlugins` 的 specifier 按**配置所在目录**解析。 */
-const CACHE_DIR = path.join(ROOT, "node_modules", ".cache");
+export const CACHE_DIR = path.join(ROOT, "node_modules", ".cache");
+
+/** 探针配置的统一落点：只在仓库内 `.cache` 下，不许挪到仓外临时目录。 */
+export function probeConfigPath(name: string): string {
+  return path.join(CACHE_DIR, name);
+}
+
+/** 写探针配置：父目录不存在时先建（冷装检出的 `.cache` 还没生成），这一处只写一次。
+ *  `cacheDir` 只为隔离测试而留，生产调用点一律用默认的 `CACHE_DIR`。 */
+export function writeProbeConfig(
+  probePath: string,
+  body: string,
+  cacheDir: string = CACHE_DIR,
+): void {
+  mkdirSync(cacheDir, { recursive: true });
+  writeFileSync(probePath, body, "utf8");
+}
+
+/** 跑一次 oxlint，返回「文件名 → 诊断文案」的映射。 */
+export function runProbe(probeConfig: string, fixtures: Array<string>): Map<string, Array<string>> {
+  const r = spawnSync(
+    process.execPath,
+    [OXLINT_BIN, "--config", probeConfig, "-f", "json", ...fixtures],
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
+  );
+  if (!r.stdout) {
+    throw new Error(`oxlint 探针没输出 JSON（exit ${String(r.status)}）：${r.stderr}`);
+  }
+
+  const reportParsed: unknown = JSON.parse(r.stdout);
+  const diagnostics: unknown = isRecord(reportParsed) ? reportParsed.diagnostics : [];
+  if (!isDiagnostics(diagnostics)) {
+    throw new Error(`oxlint 探针的 JSON 报告形状变了：${r.stdout.slice(0, 200)}`);
+  }
+  const map = new Map<string, Array<string>>();
+  for (const diag of diagnostics) {
+    const name = path.basename(diag.filename ?? "");
+    const list = map.get(name) ?? [];
+    list.push(diag.message ?? "");
+    map.set(name, list);
+  }
+  return map;
+}
 
 /** 探针只判入参那几条，默认类别一律关掉。 */
 const OFF_CATEGORIES = {
@@ -54,15 +102,14 @@ export function probeRules(
   samples: Record<string, string>,
 ): Map<string, Array<string>> {
   const dir = mkdtempSync(path.join(tmpdir(), "oxlint-probe-"));
-  const probeConfig = path.join(CACHE_DIR, `${path.basename(dir)}.config.mjs`);
+  const probeConfig = probeConfigPath(`${path.basename(dir)}.config.mjs`);
   try {
     const body = {
       categories: OFF_CATEGORIES,
       jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
       rules,
     };
-    mkdirSync(CACHE_DIR, { recursive: true });
-    writeFileSync(probeConfig, `export default ${JSON.stringify(body, null, 2)};\n`, "utf8");
+    writeProbeConfig(probeConfig, `export default ${JSON.stringify(body, null, 2)};\n`);
 
     const fixtures: Array<string> = [];
     for (const [name, code] of Object.entries(samples)) {
@@ -71,29 +118,7 @@ export function probeRules(
       fixtures.push(file);
     }
 
-    const r = spawnSync(
-      process.execPath,
-      [OXLINT_BIN, "--config", probeConfig, "-f", "json", ...fixtures],
-      { cwd: ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
-    );
-    if (!r.stdout) {
-      throw new Error(`oxlint 探针没输出 JSON（exit ${String(r.status)}）：${r.stderr}`);
-    }
-
-    const reportParsed: unknown = JSON.parse(r.stdout);
-    const diagnostics: unknown = isRecord(reportParsed) ? reportParsed.diagnostics : [];
-    if (!isDiagnostics(diagnostics)) {
-      throw new Error(`oxlint 探针的 JSON 报告形状变了：${r.stdout.slice(0, 200)}`);
-    }
-    const report = { diagnostics };
-    const map = new Map<string, Array<string>>();
-    for (const diag of report.diagnostics ?? []) {
-      const name = path.basename(diag.filename ?? "");
-      const list = map.get(name) ?? [];
-      list.push(diag.message ?? "");
-      map.set(name, list);
-    }
-    return map;
+    return runProbe(probeConfig, fixtures);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(probeConfig, { force: true });
