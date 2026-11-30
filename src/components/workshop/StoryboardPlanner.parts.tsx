@@ -41,12 +41,15 @@ export function ShotRow({
   onUpdate,
   onRemove,
   onGenerate,
+  onToggleApproval,
 }: {
   characters: Array<Character>;
   generating: boolean;
   onGenerate: (shot: Shot) => void;
   onPolish?: () => void;
   onRemove: (id: string) => void;
+  /** 镜头级人工审批（FR-QA-03 ⑤）：`approved===false` 不进正式生图；缺省视为已批准。 */
+  onToggleApproval?: (id: string, approved: boolean) => void;
   onUpdate: (id: string, patch: Partial<Shot>) => void;
   /** 该镜头的 AI 提示词润色进行中 */
   polishBusy?: boolean;
@@ -69,17 +72,56 @@ export function ShotRow({
         <IndexDot index={shot.index} />
         <span className="text-muted-foreground text-xs">{shot.sceneHeading}</span>
         <ShotStatusBadge status={shot.status} />
-        <Button
-          aria-label="删除镜头"
-          className="text-muted-foreground hover:text-danger-strong ml-auto"
-          onClick={() => {
-            onRemove(shot.id);
-          }}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <Trash data-icon="inline-start" size={15} />
-        </Button>
+        {/* 镜头级人工审批（FR-QA-03 ⑤）：approved===false 不进正式生图；缺省视为已批准 */}
+        <div aria-label="镜头审批" className="ml-auto flex items-center gap-1.5" role="group">
+          <StatusBadge
+            className="text-3xs px-2 py-0.5"
+            dot={false}
+            label={shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审"}
+            status={
+              shot.approved === false ? "FAILED" : shot.approved === true ? "DONE" : "PENDING"
+            }
+          />
+          {onToggleApproval !== undefined && (
+            <>
+              <Button
+                aria-label={`批准镜头 ${shot.index}`}
+                className="h-auto rounded-lg px-2 py-1"
+                disabled={shot.approved === true}
+                onClick={() => {
+                  onToggleApproval(shot.id, true);
+                }}
+                size="xs"
+                variant="secondary"
+              >
+                批准
+              </Button>
+              <Button
+                aria-label={`驳回镜头 ${shot.index}`}
+                className="h-auto rounded-lg px-2 py-1"
+                disabled={shot.approved === false}
+                onClick={() => {
+                  onToggleApproval(shot.id, false);
+                }}
+                size="xs"
+                variant="secondary"
+              >
+                驳回
+              </Button>
+            </>
+          )}
+          <Button
+            aria-label="删除镜头"
+            className="text-muted-foreground hover:text-danger-strong"
+            onClick={() => {
+              onRemove(shot.id);
+            }}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <Trash data-icon="inline-start" size={15} />
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
