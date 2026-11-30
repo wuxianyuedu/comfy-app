@@ -8,7 +8,6 @@ use std::time::Duration;
 use tauri::{Manager, Wry};
 
 // ── 官方 first-party 插件 ──
-use tauri_plugin_process;
 use tauri_plugin_window_state::StateFlags as WindowStateFlags;
 
 // 保活服务的「脱离 job 拉起」中介：同一个 exe 的 CLI 形态（见模块头）。
@@ -218,6 +217,9 @@ impl AppState {
             .clone()
     }
 
+    /* release-only 使用者（`navigate_to_app` / `fallback_without_splash` 都在
+     * `#[cfg(not(debug_assertions))]` 里）：debug 档 clippy 看不见它们。 */
+    #[cfg_attr(debug_assertions, allow(dead_code))]
     fn set_app_url(&self, url: String) {
         *self
             .app_url
@@ -1502,7 +1504,11 @@ fn sidecar_died_within(grace: Duration) -> bool {
 ///
 /// 判据由 `standalone_payload_tests` 按**源码文本**核对（不在用例里引用这两个常量：
 /// 那样 debug 构建会因为 `cfg` 掉它们而编不过，`cargo test` 不带 `--release` 就红了）。
+/* release-only 使用者（`resolve_standalone_payload` 在 `#[cfg(not(debug_assertions))]` 里）：
+ * debug 档 clippy 看不见它们，按档位豁免；release 构建照常判未使用。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
 const SIDE_REL_RUNTIME_ENTRY: &str = "scripts/standalone-runtime.mjs";
+#[cfg_attr(debug_assertions, allow(dead_code))]
 const SIDE_REL_SERVER: &str = "server.js";
 
 /// standalone 载荷在资源目录里的落位（`spawn_sidecar` 需要的三件事）。
@@ -1829,6 +1835,9 @@ fn navigate_when_ready(handle: tauri::AppHandle, url: String) {
 /// 原先的判据是「资源有没有嵌进二进制」（`has_splash`），它看不见第二种形态，
 /// 于是这一类故障没有出口。这里把它接上：**启动页跑不起来**与**启动页不存在**
 /// 对用户是同一件事，走同一条路。
+/* release-only 使用者：`setup_standalone_runtime` / 主窗看护都在
+ * `#[cfg(not(debug_assertions))]` 里；debug 档 clippy 看不见它们。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
 fn fallback_without_splash(handle: &tauri::AppHandle) {
     #[cfg(not(debug_assertions))]
     {
@@ -2379,10 +2388,10 @@ fn build_window_state_plugin() -> tauri::plugin::TauriPlugin<Wry> {
         .build()
 }
 
-/// 壳层单实例保护已按检出隔离（src-tauri/src/single_instance.rs）：launcher
-/// （CreateMutexW）只保护「双击启动」这一层；当 app.exe 被直接拉起（standalone
-/// 双击、launcher 已退而壳还活着）时仍可能叠加窗口。把单实例下沉到壳进程，
-/// 二次实例在 run() 早期退出并通知首实例唤起主窗口。
+// 壳层单实例保护已按检出隔离（src-tauri/src/single_instance.rs）：launcher
+// （CreateMutexW）只保护「双击启动」这一层；当 app.exe 被直接拉起（standalone
+// 双击、launcher 已退而壳还活着）时仍可能叠加窗口。把单实例下沉到壳进程，
+// 二次实例在 run() 早期退出并通知首实例唤起主窗口。
 
 /// 托盘图标 id（应用退出时用同一 id 查回托盘对象）。
 const TRAY_ID: &str = "comfyapp-tray";
@@ -2939,6 +2948,7 @@ fn report_standalone_setup_failure(app: &tauri::AppHandle, error: &str) {
 ///      会占着端口 → 表现为双击没反应；
 ///   4. **最后起编排器**。**不留「命中的就跳过」的捷径**：两个 `app.exe` 同时
 ///      双击的场景已由 run() 早期的单实例判定拦下（第二个进程不建窗口就退出）。
+///
 /// `&AppHandle`（#4416 起 setup 闭包把本函数挪进后台线程）：签名从 `&mut App`
 /// 收窄到句柄 —— 本函数只经 `start_own_orchestrator` 用到它。
 fn start_self_orchestration(app: &tauri::AppHandle, project_root: &str) {
@@ -2951,7 +2961,7 @@ fn start_self_orchestration(app: &tauri::AppHandle, project_root: &str) {
         Some(shell_launch::startup_report_json(project_root, PHASE_NOTE)),
     );
     shell_launch::log_startup_report(project_root, PHASE_NOTE);
-    if let Some(pid) = shell_launch::find_owned_orchestrator(&project_root) {
+    if let Some(pid) = shell_launch::find_owned_orchestrator(project_root) {
         log::warn!("[ComfyAPP] 上一次运行遗留的编排器仍在跑（pid {pid}），先回收它再启动本次编排");
         /* 启动前的残留清理不在退出路径上：给完整的 REAPER_BUDGET。回收必须先于
          * 本次编排（遗留进程占着端口），等待因此是顺序必需的；这里把「要等多久、
@@ -3102,31 +3112,31 @@ fn bring_splash_to_front(splash: &tauri::WebviewWindow) {
     }
 }
 
-/// 为什么 main 窗上必须调 `disable_drag_drop_handler`：不调，应用内拖不进图片 /
-/// 工作流，而浏览器整窗打开同一个 ComfyUI 地址却是好的（ISSUE #616 的现场）。
-///
-/// 成因：宿主窗口默认挂着 **WebView2 的原生拖放处理器**（wry 的
-/// `drag_drop_handler_enabled`，默认 true；tauri 的
-/// `WebviewWindowBuilder::disable_drag_drop_handler` 的官方说明就是
-/// 「Disables the drag and drop handler. **This is required to use HTML5 drag and
-/// drop APIs on the frontend on Windows.**」）。它一接手，Chromium 就不再走自己
-/// 的拖放路径：`dragover` / `drop` **不派发到 DOM**，文件被换成 wry 的回调
-/// `on_drag_drop` —— 而本应用没有注册它，于是「拖进去一点反应都没有」。
-/// 页签里的 ComfyUI 完全靠 `drop` 事件的 `dataTransfer.files`，它自己并不知道
-/// 被壳托管着，所以看起来就是这个功能在应用里坏了（浏览器整窗打开没有这层壳，
-/// 因此正常——这条对照就是最好的判据）。
-///
-/// 为什么在**宿主**窗口上关：命中测试落在宿主那个 WebView（`main`）上，iframe
-/// 只是它内部的一块区域，被拖进来的文件由宿主这一层决定交给 DOM 还是交给原生
-/// 处理器。ComfyUI 自己的独立窗口（`open_comfyui_window` 建的 `comfyui` 窗）
-/// 不承载 iframe，保留默认。
-///
-/// 为什么可以放心关（本应用的壳侧**不消费**原生拖放）：窗口内没有一处需要原生
-/// 文件拖入——项目画布与工作流库的拖放都是页内拖元素（自定义 dataTransfer），
-/// 与文件拖入无关；壳侧也没有注册 `on_drag_drop`，`tauri://drag-drop` 事件
-/// 无人监听。关掉它是纯收益：DOM 恢复正常拖放语义，同时少一层原生处理器。
-/// **改回默认值 = 重新引入本缺陷**，门禁把它钉在
-/// `tests/comfyui-embed-csp.test.ts`（同族还有页签内嵌的 CSP 放行断言）。
+// 为什么 main 窗上必须调 `disable_drag_drop_handler`：不调，应用内拖不进图片 /
+// 工作流，而浏览器整窗打开同一个 ComfyUI 地址却是好的（ISSUE #616 的现场）。
+//
+// 成因：宿主窗口默认挂着 **WebView2 的原生拖放处理器**（wry 的
+// `drag_drop_handler_enabled`，默认 true；tauri 的
+// `WebviewWindowBuilder::disable_drag_drop_handler` 的官方说明就是
+// 「Disables the drag and drop handler. **This is required to use HTML5 drag and
+// drop APIs on the frontend on Windows.**」）。它一接手，Chromium 就不再走自己
+// 的拖放路径：`dragover` / `drop` **不派发到 DOM**，文件被换成 wry 的回调
+// `on_drag_drop` —— 而本应用没有注册它，于是「拖进去一点反应都没有」。
+// 页签里的 ComfyUI 完全靠 `drop` 事件的 `dataTransfer.files`，它自己并不知道
+// 被壳托管着，所以看起来就是这个功能在应用里坏了（浏览器整窗打开没有这层壳，
+// 因此正常——这条对照就是最好的判据）。
+//
+// 为什么在**宿主**窗口上关：命中测试落在宿主那个 WebView（`main`）上，iframe
+// 只是它内部的一块区域，被拖进来的文件由宿主这一层决定交给 DOM 还是交给原生
+// 处理器。ComfyUI 自己的独立窗口（`open_comfyui_window` 建的 `comfyui` 窗）
+// 不承载 iframe，保留默认。
+//
+// 为什么可以放心关（本应用的壳侧**不消费**原生拖放）：窗口内没有一处需要原生
+// 文件拖入——项目画布与工作流库的拖放都是页内拖元素（自定义 dataTransfer），
+// 与文件拖入无关；壳侧也没有注册 `on_drag_drop`，`tauri://drag-drop` 事件
+// 无人监听。关掉它是纯收益：DOM 恢复正常拖放语义，同时少一层原生处理器。
+// **改回默认值 = 重新引入本缺陷**，门禁把它钉在
+// `tests/comfyui-embed-csp.test.ts`（同族还有页签内嵌的 CSP 放行断言）。
 
 /// 把上一次运行记住的几何（尺寸 / 位置 / 最大化）套用到主窗。
 ///
