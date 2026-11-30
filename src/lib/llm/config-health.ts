@@ -7,7 +7,10 @@
  */
 import { isLoopbackBaseUrl, type LLMConfig } from "./types";
 
-export type LlmConfigTarget = Pick<LLMConfig, "baseUrl" | "model" | "provider">;
+export type LlmConfigTarget = Pick<LLMConfig, "baseUrl" | "model" | "provider"> & {
+  /** 生效密钥是否为空。未配过，或本机密钥文件与库里密文不匹配时都为空。 */
+  apiKey?: string | null;
+};
 
 /** 未配置生效模型：调用前就判掉，不发请求。 */
 export const ERR_NO_EFFECTIVE_MODEL =
@@ -16,6 +19,11 @@ export const ERR_NO_EFFECTIVE_MODEL =
 /** 401 / 403：密钥失效或无权限 —— 指到具体设置位置。 */
 export const ERR_AUTH_INVALID =
   "API Key 无效或未授权：请到「设置 → 远程模型」更新该供应商密钥，或确认该 Key 有此模型的调用权限后重试";
+
+/** 生效密钥为空时的 401/403：密钥文件与 db.sqlite 里的密文不配套（迁移常见），
+ *  上游只会回一句 Token not provided，这里给出用户有动作可做的出口。 */
+export const ERR_KEY_FILE_MISMATCH =
+  "未读到生效密钥：若刚迁移过 db.sqlite，请把 data/llm-secret.key 一起恢复到同一检出；否则到「设置 → 远程模型」重新录入该供应商的 API Key";
 
 /** 空模型 / 本地服务未启动 / 鉴权失败三类判据（纯函数，不读库、不发请求）。 */
 export type LlmProblemKind = "no-model" | "auth-invalid" | "local-down";
@@ -38,7 +46,7 @@ export function llmFailureMessage(input: {
 }): string {
   const { cfg } = input;
   if (input.status === 401 || input.status === 403) {
-    return `（${ERR_AUTH_INVALID}）`;
+    return `（${cfg.apiKey ? ERR_AUTH_INVALID : ERR_KEY_FILE_MISMATCH}）`;
   }
   const cause = errorDetail(input.error);
   const isLocal = cfg.provider === "local" || isLoopbackBaseUrl(cfg.baseUrl);

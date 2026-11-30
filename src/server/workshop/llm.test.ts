@@ -55,8 +55,14 @@ describe("completeWorkshopLLM 取消传播", () => {
     expect(safeFetchMock).not.toHaveBeenCalled();
 
     safeFetchMock.mockResolvedValue(new Response("unauthorized", { status: 403 }));
+    await expect(
+      completeWorkshopLLM({ ...cfg, apiKey: "sk-test" }, [{ role: "user", content: "ping" }]),
+    ).rejects.toThrow(/API Key 无效或未授权.*设置 → 远程模型/);
+
+    /* 密钥为空时 401 指向迁移出口，而不是泛化的「密钥无效」（#5469）。 */
+    safeFetchMock.mockResolvedValue(new Response("Token not provided", { status: 401 }));
     await expect(completeWorkshopLLM(cfg, [{ role: "user", content: "ping" }])).rejects.toThrow(
-      /API Key 无效或未授权.*设置 → 远程模型/,
+      /未读到生效密钥.*llm-secret\.key/,
     );
 
     safeFetchMock.mockRejectedValue(

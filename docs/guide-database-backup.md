@@ -119,7 +119,9 @@ pnpm db:backup
    copy \\other-pc\shared\db.sqlite .\db.sqlite
    ```
 
-5. **启动应用**。SQLite 会自动创建新的 WAL/SHM，schema 版本由
+5. **把对方的 `data/llm-secret.key` 一并复制到同一检出的 `data/` 目录**（与 `db.sqlite` 成对迁移）。库里存的是加密后的 API Key，解密钥匙只在这个 git-ignored 文件里；只搬库不搬钥匙时解密静默失败，远端模型调用一律 401「Token not provided」，设置页会提示「未读到生效密钥」。官方备份（`pnpm db:backup`）已把 `data/` 顶层文件一起归档，按它恢复即可。
+
+6. **启动应用**。SQLite 会自动创建新的 WAL/SHM，schema 版本由
    启动器的 `heal-db.cjs`（drizzle-kit push）保证兼容。
 
 ### 3.2 注意事项
@@ -135,10 +137,12 @@ pnpm db:backup
   重则像今天一样——WAL 本身已损坏，SQLite 尝试回放时报
   `database disk image is malformed`，把一份健康的主库也带崩。
 
-  **结论**：备份和迁移永远只操作 `db.sqlite` 一个文件。
+  **结论**：主库备份/迁移只需要 `db.sqlite` 一个文件；但**解密钥匙
+  `data/llm-secret.key` 必须与它成对迁移**，否则远端 API Key 全部解不开（见上面第 5 步）。
 - **版本兼容**：如果对方的 schema 比你本地代码新（多了列/表），启动时
   `heal-db` 会自动补列；如果对方 schema 比你旧，drizzle-kit push 会
   建新表/索引，不会删已有数据。
+- **远端模型密钥**：`data/llm-secret.key` 与 `db.sqlite` 里的密文是成对的一套；迁移时必须一起带，否则远端调用一律 401（见第 5 步）。
 - **认证与会话**：`account`/`session` 表里的 better-auth 凭据与机器的
   `AUTH_SECRET` 绑定。如果 `.env` 里的 `AUTH_SECRET` 和对方不同，
   迁移后需要重新登录（不影响工作流/模型等业务数据）。

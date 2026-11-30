@@ -143,7 +143,7 @@ export function stateFromExitCode(code) {
  * 注意 `broken` 在这里落 `missing`（要修），不是 `unknown`：报错是**它自己给的**，
  * 读数取到了，只是结论是坏的 —— 与「读不到」不是一回事。
  *
- * @param {string} kind
+ * @param {string} kind 原生件加载形态；未见过的字符串落 default ⇒ `unknown`
  * @returns {DoctorState}
  */
 export function stateFromNativeLoad(kind) {

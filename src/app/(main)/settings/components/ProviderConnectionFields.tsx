@@ -115,7 +115,7 @@ export function ProviderConnectionFields({
         hint={
           provider.hasApiKey
             ? "已保存密钥；留空保持不变，填新值则覆盖"
-            : "留空 = 该供应商不附带密钥（模型条目可另带自己的）"
+            : "未读到生效密钥：若刚迁移过 db.sqlite，请把 data/llm-secret.key 一起恢复；否则在此重新录入。留空 = 该供应商不附带密钥（模型条目可另带自己的）"
         }
         id="provider-detail-api-key"
         label="API Key"

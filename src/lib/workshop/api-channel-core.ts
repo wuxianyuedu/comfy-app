@@ -24,6 +24,7 @@ import {
   type ApiChannelStored,
   type ApiChannelsView,
 } from "./api-channel-shared";
+import { ERR_KEY_FILE_MISMATCH } from "~/lib/llm/config-health";
 import { errorText } from "~/lib/error-message";
 import { asRecord, isRecord } from "~/lib/is-record";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
@@ -186,13 +187,22 @@ export type UpstreamJsonReader = (res: Response) => Promise<unknown>;
 const defaultJsonReader: UpstreamJsonReader = (res) =>
   res.json().catch(() => ({})) as Promise<unknown>;
 
-/** 上游返回非 2xx 时统一的错误文案（截断响应体，避免把整页 HTML 灌进日志）。 */
-function upstreamError(label: string, status: number, payload: unknown): Error {
+/** 上游返回非 2xx 时统一的错误文案（截断响应体，避免把整页 HTML 灌进日志）。
+ *  `hasApiKey === false` 且 401/403 时补一句密钥失配出口（#5469）：上游只回
+ *  Token not provided，用户看不出是「没配」还是「密钥文件与 db.sqlite 不配套」。 */
+function upstreamError(
+  label: string,
+  status: number,
+  payload: unknown,
+  hasApiKey?: boolean,
+): Error {
   const detail = clampText(JSON.stringify(payload), {
     maxLength: INLINE_SNIPPET_MAX,
     marker: "",
   });
-  return new Error(`${label} (${status}): ${detail}`);
+  const hint =
+    hasApiKey === false && (status === 401 || status === 403) ? `（${ERR_KEY_FILE_MISMATCH}）` : "";
+  return new Error(`${label} (${status})${hint}: ${detail}`);
 }
 
 /** 按点分字段路径取一个字符串（适配器的 outputField；未指定/未命中返回 null）。 */
@@ -342,7 +352,7 @@ export async function callImageGeneration(
     status: res.status,
   });
   if (!res.ok) {
-    throw upstreamError("API 生图失败", res.status, payload);
+    throw upstreamError("API 生图失败", res.status, payload, Boolean(target.apiKey));
   }
   /* 适配器指定了结果字段：只认那个字段（不再做通配提取，避免取到无关的
    * 同名字段）。命中即返回，未命中回落通配提取——与既有行为一致。 */
@@ -418,7 +428,7 @@ export async function callVideoSubmit(
     status: res.status,
   });
   if (!res.ok) {
-    throw upstreamError("API 视频提交失败", res.status, payload);
+    throw upstreamError("API 视频提交失败", res.status, payload, Boolean(target.apiKey));
   }
   /* 适配器指定了产物字段：与生图同一口径 —— 命中即取，未命中回落通用提取。 */
   const picked = pickStringByPath(payload, options.outputField);
@@ -540,7 +550,7 @@ export async function callVideoPoll(
     status: res.status,
   });
   if (!res.ok) {
-    throw upstreamError("API 视频轮询失败", res.status, payload);
+    throw upstreamError("API 视频轮询失败", res.status, payload, Boolean(apiKey));
   }
   const mediaUrl = extractMediaUrl(payload);
   if (mediaUrl !== null) {

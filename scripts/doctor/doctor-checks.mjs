@@ -197,6 +197,14 @@ export function checkEnv(root, envVars = process.env) {
 }
 
 /**
+ * @param {string | undefined} value
+ * @returns {value is "ready" | "missing" | "unknown"}
+ */
+function isTableState(value) {
+  return value === "ready" || value === "missing" || value === "unknown";
+}
+
+/**
  * 第 5 + 6 项：库文件 / 表 / 指纹 / 迁移账本。
  *
  * @param {string} root
@@ -208,7 +216,7 @@ export function checkDatabase(root, probe) {
   const real = probe ?? realDatabaseProbe(root);
   const db = describeDatabase({
     exists: real.exists === true,
-    tables: real.tables ?? "unknown",
+    tables: isTableState(real.tables) ? real.tables : "unknown",
     fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   const migrations = describeMigrations({

@@ -100,6 +100,7 @@ export async function completeWorkshopLLM(
     });
   } catch (error) {
     const healthCfg = {
+      apiKey: cfg.apiKey,
       baseUrl: cfg.baseUrl,
       model: cfg.model,
       provider: isLoopbackBaseUrl(cfg.baseUrl) ? ("local" as const) : ("remote" as const),
@@ -112,6 +113,7 @@ export async function completeWorkshopLLM(
       res.status === 401 || res.status === 403
         ? llmFailureMessage({
             cfg: {
+              apiKey: cfg.apiKey,
               baseUrl: cfg.baseUrl,
               model: cfg.model,
               provider: isLoopbackBaseUrl(cfg.baseUrl) ? ("local" as const) : ("remote" as const),

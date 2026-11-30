@@ -12,6 +12,7 @@ import {
 } from "./config-health";
 
 const remote = {
+  apiKey: "sk-test",
   baseUrl: "https://api.example.com/v1",
   model: "agnes-2.5-pro",
   provider: "remote" as const,
@@ -32,6 +33,19 @@ describe("llmFailureMessage", () => {
     expect(msg).toContain("API Key 无效或未授权");
     expect(msg).toContain("设置 → 远程模型");
     expect(msg).toContain(ERR_AUTH_INVALID);
+  });
+
+  it("401 + 生效密钥为空 → 指到密钥文件失配与迁移出口（#5469）", () => {
+    const msg = llmFailureMessage({
+      cfg: { ...remote, apiKey: null },
+      status: 401,
+    });
+    expect(msg).not.toContain(ERR_AUTH_INVALID);
+    expect(msg).toContain("llm-secret.key");
+    expect(msg).toContain("重新录入");
+    expect(llmFailureMessage({ cfg: { ...remote, apiKey: "sk-x" }, status: 401 })).toContain(
+      ERR_AUTH_INVALID,
+    );
   });
 
   it("本地回环 + 连接被拒 → 本地服务未启动，不误报密钥失效", () => {
