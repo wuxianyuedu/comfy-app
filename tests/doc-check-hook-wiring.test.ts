@@ -1015,6 +1015,10 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
   ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
+  /* 视图层「组件体自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的提示级
+   * 组件里塞进取数，红的形态是**抛**而不是断言不符（#5452 的现场一次红了 50 条）。
+   * 与钩子 D0 块逐字对账 —— 新增一步就要在这里登记一行。 */
+  ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
   [
     "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
     "node scripts/devtools/storybook-check.mjs --changed",
