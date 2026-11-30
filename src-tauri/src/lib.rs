@@ -1,6 +1,6 @@
-use std::net::TcpStream;
 #[cfg(not(debug_assertions))]
 use std::net::TcpListener;
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -53,191 +53,222 @@ static SIDECAR_TERMINATED: AtomicBool = AtomicBool::new(false);
 /// 应用级状态：由 launcher 通过环境变量传入项目根目录，
 /// 启动页调用 get_launch_status / navigate_to_app 时使用。
 struct AppState {
-  project_root: Mutex<String>,
-  app_url: Mutex<String>,
-  /// 应用窗口是否已显示过。启动期 main 一直隐藏待命，只有首次显示才需要
-  /// 「不抢前台」处理（见 show_main_window_without_focus）。
-  shown: Mutex<bool>,
-  /// 是否允许把应用窗口顶到前台。默认 false：启动耗时期间用户可能已切到
-  /// 别的窗口，加载完成后突然抢焦点会把正在看的内容打断。由启动器按
-  /// COMFYAPP_FOREGROUND 控制；应用已在前台 / 用户主动唤起时不改配置直接放行。
-  foreground: Mutex<bool>,
-  /// 「窗口只显示到任务栏、用户还没看过」——**只用于退出时的一条诊断日志**。
-  /// ISSUE #3562 起不再驱动任何窗口动作：此前它对应一次任务栏闪烁请求，而闪烁
-  /// 被重复触发又从没有停止动作，用户看到的是后台莫名的红色高亮。
-  attention: Mutex<bool>,
-  /// 本次启动的「前端自动唤起前台」是否已被消费。
-  /// `COMFYAPP_FOREGROUND` 是进程级持久值，而 `useStartupForeground` 会在组件
-  /// 每次挂载时重问一次；不消费掉就是「页面一重挂就抢一次前台」（ISSUE #3562）。
-  startup_activation_consumed: Mutex<bool>,
-  /// 用户在启动期关闭了启动页（放弃本次启动）。壳进程随即整体退出；置位是
-  /// 为了在退出生效前的瞬间，拦住所有「把隐藏主窗显示出来」的后续路径
-  /// （页面加载完成的窗口交接、150s 安全网、就绪兜底导航），避免用户已经
-  /// 放弃的启动又把窗口弹出来。
-  abandoned: Mutex<bool>,
-  /// 窗口显示链路的运行期读数（ISSUE #3569）：**只做诊断，不参与前台判决**。
-  /// Win32 前台 / Z 序在 CI 里取不到，源码形态判据也看不出「交接完成后又被
-  /// 重放了几次」；这三个计数与对应日志把重放变成可机器读的信号，供壳冒烟
-  /// 脚本与人工排查取用（只读出口见 `window_show_diagnostics`）。
-  show_attempts: AtomicU32,
-  auto_show_skipped: AtomicU32,
-  focus_granted: AtomicU32,
-  /// 本次启动是不是 standalone 形态（壳自己拉起内嵌 server）。
-  ///
-  /// 值来自 `run()` 里那次 `ensure_launch_mode`（判据只在那一处），在建状态时
-  /// 就记下。存在的理由：standalone 的安装目录里「项目根为空」是常态，而
-  /// `get_launch_status` 原先把空根一律当成「环境问题」来报（要用户回检出启动 /
-  /// 去跑构建脚本），一次健康启动的启动页上因此满是指出错方向的段落。
-  standalone: Mutex<bool>,
-  /// 「应用窗口已经导航到应用页面」的一次性标记（ISSUE #3857）：启动页的
-  /// 探测 tick 在失败 3 秒后重试，`navigate_to_app` 可能被反复 invoke；每次
-  /// 都重新导航 + 新起两个看护线程。防重入口在壳侧，前端节流只是第二道。
-  navigated: AtomicBool,
-  /// 交换窗口失败后的「重导航循环」是否在跑（ISSUE #4328）：启动页 250ms
-  /// 轮询 `get_launch_status`，借此把「服务已就绪，正在加载应用…」翻成可见的
-  /// 失败/重试态，而不是无声地永远等下去。置位与清除都在 `spawn_renavigate`。
-  renavigating: AtomicBool,
+    project_root: Mutex<String>,
+    app_url: Mutex<String>,
+    /// 应用窗口是否已显示过。启动期 main 一直隐藏待命，只有首次显示才需要
+    /// 「不抢前台」处理（见 show_main_window_without_focus）。
+    shown: Mutex<bool>,
+    /// 是否允许把应用窗口顶到前台。默认 false：启动耗时期间用户可能已切到
+    /// 别的窗口，加载完成后突然抢焦点会把正在看的内容打断。由启动器按
+    /// COMFYAPP_FOREGROUND 控制；应用已在前台 / 用户主动唤起时不改配置直接放行。
+    foreground: Mutex<bool>,
+    /// 「窗口只显示到任务栏、用户还没看过」——**只用于退出时的一条诊断日志**。
+    /// ISSUE #3562 起不再驱动任何窗口动作：此前它对应一次任务栏闪烁请求，而闪烁
+    /// 被重复触发又从没有停止动作，用户看到的是后台莫名的红色高亮。
+    attention: Mutex<bool>,
+    /// 本次启动的「前端自动唤起前台」是否已被消费。
+    /// `COMFYAPP_FOREGROUND` 是进程级持久值，而 `useStartupForeground` 会在组件
+    /// 每次挂载时重问一次；不消费掉就是「页面一重挂就抢一次前台」（ISSUE #3562）。
+    startup_activation_consumed: Mutex<bool>,
+    /// 用户在启动期关闭了启动页（放弃本次启动）。壳进程随即整体退出；置位是
+    /// 为了在退出生效前的瞬间，拦住所有「把隐藏主窗显示出来」的后续路径
+    /// （页面加载完成的窗口交接、150s 安全网、就绪兜底导航），避免用户已经
+    /// 放弃的启动又把窗口弹出来。
+    abandoned: Mutex<bool>,
+    /// 窗口显示链路的运行期读数（ISSUE #3569）：**只做诊断，不参与前台判决**。
+    /// Win32 前台 / Z 序在 CI 里取不到，源码形态判据也看不出「交接完成后又被
+    /// 重放了几次」；这三个计数与对应日志把重放变成可机器读的信号，供壳冒烟
+    /// 脚本与人工排查取用（只读出口见 `window_show_diagnostics`）。
+    show_attempts: AtomicU32,
+    auto_show_skipped: AtomicU32,
+    focus_granted: AtomicU32,
+    /// 本次启动是不是 standalone 形态（壳自己拉起内嵌 server）。
+    ///
+    /// 值来自 `run()` 里那次 `ensure_launch_mode`（判据只在那一处），在建状态时
+    /// 就记下。存在的理由：standalone 的安装目录里「项目根为空」是常态，而
+    /// `get_launch_status` 原先把空根一律当成「环境问题」来报（要用户回检出启动 /
+    /// 去跑构建脚本），一次健康启动的启动页上因此满是指出错方向的段落。
+    standalone: Mutex<bool>,
+    /// 「应用窗口已经导航到应用页面」的一次性标记（ISSUE #3857）：启动页的
+    /// 探测 tick 在失败 3 秒后重试，`navigate_to_app` 可能被反复 invoke；每次
+    /// 都重新导航 + 新起两个看护线程。防重入口在壳侧，前端节流只是第二道。
+    navigated: AtomicBool,
+    /// 交换窗口失败后的「重导航循环」是否在跑（ISSUE #4328）：启动页 250ms
+    /// 轮询 `get_launch_status`，借此把「服务已就绪，正在加载应用…」翻成可见的
+    /// 失败/重试态，而不是无声地永远等下去。置位与清除都在 `spawn_renavigate`。
+    renavigating: AtomicBool,
 }
 
 impl AppState {
-  fn new(
-    project_root: String,
-    app_url: String,
-    foreground: bool,
-    standalone: bool,
-  ) -> Self {
-    Self {
-      project_root: Mutex::new(project_root),
-      app_url: Mutex::new(app_url),
-      shown: Mutex::new(false),
-      foreground: Mutex::new(foreground),
-      attention: Mutex::new(false),
-      startup_activation_consumed: Mutex::new(false),
-      show_attempts: AtomicU32::new(0),
-      auto_show_skipped: AtomicU32::new(0),
-      focus_granted: AtomicU32::new(0),
-      abandoned: Mutex::new(false),
-      standalone: Mutex::new(standalone),
-      navigated: AtomicBool::new(false),
-      renavigating: AtomicBool::new(false),
+    fn new(project_root: String, app_url: String, foreground: bool, standalone: bool) -> Self {
+        Self {
+            project_root: Mutex::new(project_root),
+            app_url: Mutex::new(app_url),
+            shown: Mutex::new(false),
+            foreground: Mutex::new(foreground),
+            attention: Mutex::new(false),
+            startup_activation_consumed: Mutex::new(false),
+            show_attempts: AtomicU32::new(0),
+            auto_show_skipped: AtomicU32::new(0),
+            focus_granted: AtomicU32::new(0),
+            abandoned: Mutex::new(false),
+            standalone: Mutex::new(standalone),
+            navigated: AtomicBool::new(false),
+            renavigating: AtomicBool::new(false),
+        }
     }
-  }
 
-  /// 标记「用户已放弃本次启动」并返回标记前的值（幂等：重复关闭启动页只记一次）。
-  fn mark_abandoned(&self) -> bool {
-    let mut abandoned = self.abandoned.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let was = *abandoned;
-    *abandoned = true;
-    was
-  }
-
-  fn is_abandoned(&self) -> bool {
-    *self.abandoned.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-  }
-
-  fn foreground(&self) -> bool {
-    *self.foreground.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-  }
-
-  /// 前端「本次启动要不要自动给前台」的**一次性**答复。
-  ///
-  /// 判据仍是 `foreground`，但只放行第一次：应用内页签切换 / 路由重挂 /
-  /// WebView 重载都会重新跑 `useStartupForeground`，若每次都返回 true，
-  /// 用户切到别的应用后会被一次次拉回来（ISSUE #3562）。壳在窗口交接那一刻
-  /// 已经按 `configured` 给过前台，前端这一跳只是补唤，消费掉不影响启动体验。
-  fn take_startup_activation(&self) -> bool {
-    if !self.foreground() {
-      return false;
+    /// 标记「用户已放弃本次启动」并返回标记前的值（幂等：重复关闭启动页只记一次）。
+    fn mark_abandoned(&self) -> bool {
+        let mut abandoned = self
+            .abandoned
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let was = *abandoned;
+        *abandoned = true;
+        was
     }
-    let mut consumed = self.startup_activation_consumed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if *consumed {
-      return false;
+
+    fn is_abandoned(&self) -> bool {
+        *self
+            .abandoned
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-    *consumed = true;
-    true
-  }
 
-  /// 标记应用窗口已显示过并返回「本次是否为首次显示」。
-  fn mark_shown(&self) -> bool {
-    let mut shown = self.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let first = !*shown;
-    *shown = true;
-    first
-  }
-
-  /// 应用窗口是否已经显示过（交接完成 / 安全网强制显示）。
-  ///
-  /// 用于给「主窗首帧看护」一个确定的退出界标（见 watch_main_first_paint）：
-  /// 窗口一旦显示出来，就不再往页面里注入加载占位——顺手注入的 `eval` 会在
-  /// 页面**就位之后**才执行，那一刻用户可能已经在用真界面了。
-  fn is_main_shown(&self) -> bool {
-    *self.shown.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-  }
-
-  fn set_attention(&self, value: bool) {
-    *self.attention.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = value;
-  }
-
-  fn take_attention(&self) -> bool {
-    let mut a = self.attention.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let had = *a;
-    *a = false;
-    had
-  }
-
-  fn project_root(&self) -> String {
-    self.project_root.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
-  }
-
-  fn app_url(&self) -> String {
-    self.app_url.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
-  }
-
-  fn set_app_url(&self, url: String) {
-    *self.app_url.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = url;
-  }
-
-  /// 重导航循环的置位 / 清除与读取（唯一写点是 `spawn_renavigate`）。
-  fn set_renavigating(&self, value: bool) {
-    self.renavigating.store(value, Ordering::SeqCst);
-  }
-
-  fn is_renavigating(&self) -> bool {
-    self.renavigating.load(Ordering::SeqCst)
-  }
-
-  fn is_standalone(&self) -> bool {
-    *self.standalone.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-  }
-
-  /// 进入一次「显示主窗」请求（含随后被早退拦下的那一次）。
-  fn note_show_attempt(&self) -> u32 {
-    self.show_attempts.fetch_add(1, Ordering::Relaxed) + 1
-  }
-
-  /// 自动交接被幂等早退拦下 —— 「交接完成后又被重放」唯一的机器读信号。
-  /// 壳冒烟脚本只要看交接完成后这个数还在不在涨即可，不必去猜 Win32 前台。
-  fn note_auto_show_skipped(&self) -> u32 {
-    let skipped = self.auto_show_skipped.fetch_add(1, Ordering::Relaxed) + 1;
-    log::info!(
-      "[ComfyAPP] window-show diagnostics: reason=already_shown skipped={} attempts={}",
-      skipped,
-      self.show_attempts.load(Ordering::Relaxed)
-    );
-    skipped
-  }
-
-  fn note_focus_granted(&self) -> u32 {
-    self.focus_granted.fetch_add(1, Ordering::Relaxed) + 1
-  }
-
-  fn window_show_snapshot(&self) -> WindowShowSnapshot {
-    WindowShowSnapshot {
-      attempts: self.show_attempts.load(Ordering::Relaxed),
-      auto_show_skipped: self.auto_show_skipped.load(Ordering::Relaxed),
-      focus_granted: self.focus_granted.load(Ordering::Relaxed),
+    fn foreground(&self) -> bool {
+        *self
+            .foreground
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-  }
+
+    /// 前端「本次启动要不要自动给前台」的**一次性**答复。
+    ///
+    /// 判据仍是 `foreground`，但只放行第一次：应用内页签切换 / 路由重挂 /
+    /// WebView 重载都会重新跑 `useStartupForeground`，若每次都返回 true，
+    /// 用户切到别的应用后会被一次次拉回来（ISSUE #3562）。壳在窗口交接那一刻
+    /// 已经按 `configured` 给过前台，前端这一跳只是补唤，消费掉不影响启动体验。
+    fn take_startup_activation(&self) -> bool {
+        if !self.foreground() {
+            return false;
+        }
+        let mut consumed = self
+            .startup_activation_consumed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *consumed {
+            return false;
+        }
+        *consumed = true;
+        true
+    }
+
+    /// 标记应用窗口已显示过并返回「本次是否为首次显示」。
+    fn mark_shown(&self) -> bool {
+        let mut shown = self
+            .shown
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let first = !*shown;
+        *shown = true;
+        first
+    }
+
+    /// 应用窗口是否已经显示过（交接完成 / 安全网强制显示）。
+    ///
+    /// 用于给「主窗首帧看护」一个确定的退出界标（见 watch_main_first_paint）：
+    /// 窗口一旦显示出来，就不再往页面里注入加载占位——顺手注入的 `eval` 会在
+    /// 页面**就位之后**才执行，那一刻用户可能已经在用真界面了。
+    fn is_main_shown(&self) -> bool {
+        *self
+            .shown
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn set_attention(&self, value: bool) {
+        *self
+            .attention
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = value;
+    }
+
+    fn take_attention(&self) -> bool {
+        let mut a = self
+            .attention
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let had = *a;
+        *a = false;
+        had
+    }
+
+    fn project_root(&self) -> String {
+        self.project_root
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    fn app_url(&self) -> String {
+        self.app_url
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set_app_url(&self, url: String) {
+        *self
+            .app_url
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = url;
+    }
+
+    /// 重导航循环的置位 / 清除与读取（唯一写点是 `spawn_renavigate`）。
+    fn set_renavigating(&self, value: bool) {
+        self.renavigating.store(value, Ordering::SeqCst);
+    }
+
+    fn is_renavigating(&self) -> bool {
+        self.renavigating.load(Ordering::SeqCst)
+    }
+
+    fn is_standalone(&self) -> bool {
+        *self
+            .standalone
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// 进入一次「显示主窗」请求（含随后被早退拦下的那一次）。
+    fn note_show_attempt(&self) -> u32 {
+        self.show_attempts.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// 自动交接被幂等早退拦下 —— 「交接完成后又被重放」唯一的机器读信号。
+    /// 壳冒烟脚本只要看交接完成后这个数还在不在涨即可，不必去猜 Win32 前台。
+    fn note_auto_show_skipped(&self) -> u32 {
+        let skipped = self.auto_show_skipped.fetch_add(1, Ordering::Relaxed) + 1;
+        log::info!(
+            "[ComfyAPP] window-show diagnostics: reason=already_shown skipped={} attempts={}",
+            skipped,
+            self.show_attempts.load(Ordering::Relaxed)
+        );
+        skipped
+    }
+
+    fn note_focus_granted(&self) -> u32 {
+        self.focus_granted.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    fn window_show_snapshot(&self) -> WindowShowSnapshot {
+        WindowShowSnapshot {
+            attempts: self.show_attempts.load(Ordering::Relaxed),
+            auto_show_skipped: self.auto_show_skipped.load(Ordering::Relaxed),
+            focus_granted: self.focus_granted.load(Ordering::Relaxed),
+        }
+    }
 }
 
 /// 默认开发 URL：端口经 `single_instance::resolve_app_port()` 解析
@@ -248,8 +279,8 @@ impl AppState {
 /// 只看环境变量就会按路径推导出另一个端口并导航过去，dev server 其实在 `.env`
 /// 写的那个端口上（ISSUE #821 的现场：启动页卡在「等 dev server」）。
 fn default_dev_url(host: &str) -> String {
-  // 入口停在根路径（#4957，随 #4881）：/ 即创作台，不再把地址拼成 /workspace。
-  format!("http://{}:{}/", host, single_instance::resolve_app_port())
+    // 入口停在根路径（#4957，随 #4881）：/ 即创作台，不再把地址拼成 /workspace。
+    format!("http://{}:{}/", host, single_instance::resolve_app_port())
 }
 
 /// 从项目根目录读取启动状态文件 run/launch-status.json。
@@ -273,73 +304,75 @@ fn default_dev_url(host: &str) -> String {
 /// 编排器的权威产物，这里只加字段不改写它的任何值；解析失败（不应发生）
 /// 时原样返回，不吞掉原始状态。
 fn inject_navigate_stalled(status: &str, stalled: bool) -> String {
-  if !stalled {
-    return status.to_string();
-  }
-  match serde_json::from_str::<serde_json::Value>(status) {
-    Ok(mut value) if value.is_object() => {
-      value["navigateStalled"] = serde_json::Value::Bool(true);
-      value.to_string()
+    if !stalled {
+        return status.to_string();
     }
-    _ => status.to_string(),
-  }
+    match serde_json::from_str::<serde_json::Value>(status) {
+        Ok(mut value) if value.is_object() => {
+            value["navigateStalled"] = serde_json::Value::Bool(true);
+            value.to_string()
+        }
+        _ => status.to_string(),
+    }
 }
 
 #[tauri::command]
 async fn get_launch_status(state: tauri::State<'_, AppState>) -> Result<String, String> {
-  let root = state.project_root();
-  if root.is_empty() {
-    // standalone 形态：安装目录里本来就没有检出，「没有状态文件」是设计如此，
-    // 不是环境问题。这一支必须走在 WARN 之前：启动页每 250ms 问一次，按「环境
-    // 问题」报会让一次健康启动刷出上千行同样的 WARN（实测 33 分钟 2MB），
-    // 而那段提示（回检出启动 / 去跑构建脚本）对装完双击的用户全是错的方向。
-    if state.is_standalone() {
-      return Ok(no_status_payload(
-        "",
-        "独立版由桌面壳直接拉起内嵌服务，没有编排器的状态文件；服务就绪后会自动进入应用。",
-      ));
-    }
-    // 项目根为空 = 壳推不出来：这不是「还没写」，壳写不进去就是因为没根。
-    // 返回结构化兜底（让启动页能说出原因）而不是 Err（Err 在页面上只是一句
-    // 无信息量的「读不到」）。
-    log::warn!("[ComfyAPP] get_launch_status: COMFYAPP_PROJECT_ROOT 为空，无法定位启动状态文件");
-    let searched = project_root_search_hint();
-    return Ok(no_status_payload(
-      "",
-      &format!(
-        "项目根未推导出来：壳找不到 run/launch-status.json。\
+    let root = state.project_root();
+    if root.is_empty() {
+        // standalone 形态：安装目录里本来就没有检出，「没有状态文件」是设计如此，
+        // 不是环境问题。这一支必须走在 WARN 之前：启动页每 250ms 问一次，按「环境
+        // 问题」报会让一次健康启动刷出上千行同样的 WARN（实测 33 分钟 2MB），
+        // 而那段提示（回检出启动 / 去跑构建脚本）对装完双击的用户全是错的方向。
+        if state.is_standalone() {
+            return Ok(no_status_payload(
+                "",
+                "独立版由桌面壳直接拉起内嵌服务，没有编排器的状态文件；服务就绪后会自动进入应用。",
+            ));
+        }
+        // 项目根为空 = 壳推不出来：这不是「还没写」，壳写不进去就是因为没根。
+        // 返回结构化兜底（让启动页能说出原因）而不是 Err（Err 在页面上只是一句
+        // 无信息量的「读不到」）。
+        log::warn!(
+            "[ComfyAPP] get_launch_status: COMFYAPP_PROJECT_ROOT 为空，无法定位启动状态文件"
+        );
+        let searched = project_root_search_hint();
+        return Ok(no_status_payload(
+            "",
+            &format!(
+                "项目根未推导出来：壳找不到 run/launch-status.json。\
          已按「环境变量 → exe 所在目录逐级上溯 → 当前目录逐级上溯」找过，没有一处像本检出\
          （认 package.json + scripts/dev-launcher.mjs）。{searched}\
          若是把 exe 复制到别处运行：检出不完整时请回到项目根的 src-tauri/target/release/ 启动；\
          独立模式（standalone）的产物请用 tools\\build\\build-standalone.ps1 构建。"
-      ),
-    ));
-  }
-  let path = shell_launch::status_file_path(&root);
-  // 同步文件 IO 挪进**阻塞线程池**（ISSUE #4335）：本命令被启动页 250ms 常驻
-  // 轮询，read_to_string 留在 async 命令体里就等于周期性占用 tokio worker 做
-  // 阻塞 IO。spawn_blocking 对调用方仍是异步等待；磁盘慢时最多占住一条阻塞
-  // 线程，worker 池不受影响。
-  let renavigating = state.is_renavigating();
-  tauri::async_runtime::spawn_blocking(move || match std::fs::read_to_string(&path) {
-    Ok(text) => Ok(inject_navigate_stalled(&text, renavigating)),
-    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-      // 编排器还没写（正常启动窗口期）或路径不对（环境问题）——两者都可能，
-      // 因此把判断所需的事实（应然路径 + 壳侧日志位置）一起给出去。
-      log::info!("[ComfyAPP] 启动状态文件尚未出现：{}", path.display());
-      Ok(no_status_payload(
-        &root,
-        &format!(
+            ),
+        ));
+    }
+    let path = shell_launch::status_file_path(&root);
+    // 同步文件 IO 挪进**阻塞线程池**（ISSUE #4335）：本命令被启动页 250ms 常驻
+    // 轮询，read_to_string 留在 async 命令体里就等于周期性占用 tokio worker 做
+    // 阻塞 IO。spawn_blocking 对调用方仍是异步等待；磁盘慢时最多占住一条阻塞
+    // 线程，worker 池不受影响。
+    let renavigating = state.is_renavigating();
+    tauri::async_runtime::spawn_blocking(move || match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(inject_navigate_stalled(&text, renavigating)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // 编排器还没写（正常启动窗口期）或路径不对（环境问题）——两者都可能，
+            // 因此把判断所需的事实（应然路径 + 壳侧日志位置）一起给出去。
+            log::info!("[ComfyAPP] 启动状态文件尚未出现：{}", path.display());
+            Ok(no_status_payload(
+                &root,
+                &format!(
           "启动状态文件尚未出现（{}）。若是刚双击启动，编排器写第一份状态前有 1~2 秒空档；\
            若持续为空，说明编排器没能起来 —— 先看壳侧编排链路日志。",
           path.display()
         ),
-      ))
-    }
-    Err(e) => Err(format!("无法读取启动状态文件：{} ({})", path.display(), e)),
-  })
-  .await
-  .map_err(|e| format!("启动状态读取任务失败：{e}"))?
+            ))
+        }
+        Err(e) => Err(format!("无法读取启动状态文件：{} ({})", path.display(), e)),
+    })
+    .await
+    .map_err(|e| format!("启动状态读取任务失败：{e}"))?
 }
 
 /// 构造「没有状态文件」时的兜底状态（形态与编排器写的那份同域 + 多两个字段）。
@@ -347,17 +380,17 @@ async fn get_launch_status(state: tauri::State<'_, AppState>) -> Result<String, 
 /// `progress` 保持 < 1 且 `error: false`（这是「还没到」不是「失败」）——
 /// 启动页据此继续显示等待动画，而不是把一次正常启动画成错误。
 fn no_status_payload(root: &str, reason: &str) -> String {
-  let launch_log = if root.is_empty() {
-    String::new()
-  } else {
-    shell_launch::launch_log_path(root).display().to_string()
-  };
-  let shell_log = if root.is_empty() {
-    String::new()
-  } else {
-    shell_launch::shell_log_path(root).display().to_string()
-  };
-  serde_json::json!({
+    let launch_log = if root.is_empty() {
+        String::new()
+    } else {
+        shell_launch::launch_log_path(root).display().to_string()
+    };
+    let shell_log = if root.is_empty() {
+        String::new()
+    } else {
+        shell_launch::shell_log_path(root).display().to_string()
+    };
+    serde_json::json!({
     "phase": "no-status-file",
     "progress": 0,
     "message": reason,
@@ -381,90 +414,95 @@ fn no_status_payload(root: &str, reason: &str) -> String {
 /// 与安全网还会继续空转。这里把「吞错」换成「读数 + 一次有界重试」——仍不因
 /// 关页失败反过来中止交接；两次都失败时 ERROR 留痕，现场可查。
 fn close_splash_window(handle: &tauri::AppHandle) {
-  for attempt in 1..=2 {
-    match handle.get_webview_window("splash") {
-      Some(splash) => match splash.close() {
-        Ok(()) => return,
-        Err(e) => {
-          log::warn!("[ComfyAPP] 关闭启动页失败（第 {attempt} 次）：{e:?}");
-          std::thread::sleep(Duration::from_millis(100));
+    for attempt in 1..=2 {
+        match handle.get_webview_window("splash") {
+            Some(splash) => match splash.close() {
+                Ok(()) => return,
+                Err(e) => {
+                    log::warn!("[ComfyAPP] 关闭启动页失败（第 {attempt} 次）：{e:?}");
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            },
+            // 已经不在了：目标达成。
+            None => return,
         }
-      },
-      // 已经不在了：目标达成。
-      None => return,
     }
-  }
-  log::error!("[ComfyAPP] 启动页关闭重试后仍失败：启动页可能残留（窗口可能正在销毁），现场见壳日志");
+    log::error!(
+        "[ComfyAPP] 启动页关闭重试后仍失败：启动页可能残留（窗口可能正在销毁），现场见壳日志"
+    );
 }
 
 /// 启动页检测到 ready 后，让 Rust 侧把「应用」窗口（main，隐藏）导航到真正的应用 URL。
 /// 启动页（splash）保持可见，直到 main 的页面真正加载完成（on_page_load Finished）才交换窗口。
 /// 这比前端直接 window.location 更可靠，可跨越 tauri:// 与 http:// 协议边界。
 #[tauri::command]
-fn navigate_to_app(state: tauri::State<'_, AppState>, app_handle: tauri::AppHandle) -> Result<(), String> {
-  /* 一次性防重入（ISSUE #3857）：启动页的探测 tick 失败 3 秒后重试，本命令可能
-   * 被反复 invoke；每次都重新导航（= 已加载页面整页重载）并新起两个看护线程。
-   * 壳侧先抢标记：抢到才执行；导航失败把标记还回去，前端的重试闸照常生效。 */
-  if state.navigated.swap(true, Ordering::SeqCst) {
-    log::info!("[ComfyAPP] navigate_to_app: 已导航过，跳过重复 invoke");
-    return Ok(());
-  }
-  let url = state.app_url();
-  log::info!("[ComfyAPP] navigate_to_app called with url: {}", url);
-  // 导航一发起，主窗画面就离开启动页；在应用画好首帧之前由探测持续注入加载占位，
-  // 避免这段时间露出 WebView2 空白 / 内嵌错误页（见 watch_main_first_paint）。
-  watch_main_first_paint(app_handle.clone(), true);
-  let parsed: tauri::Url = match url.parse() {
-    Ok(parsed) => parsed,
-    Err(e) => {
-      state.navigated.store(false, Ordering::SeqCst);
-      return Err(format!("非法 URL {}: {e}", url));
+fn navigate_to_app(
+    state: tauri::State<'_, AppState>,
+    app_handle: tauri::AppHandle,
+) -> Result<(), String> {
+    /* 一次性防重入（ISSUE #3857）：启动页的探测 tick 失败 3 秒后重试，本命令可能
+     * 被反复 invoke；每次都重新导航（= 已加载页面整页重载）并新起两个看护线程。
+     * 壳侧先抢标记：抢到才执行；导航失败把标记还回去，前端的重试闸照常生效。 */
+    if state.navigated.swap(true, Ordering::SeqCst) {
+        log::info!("[ComfyAPP] navigate_to_app: 已导航过，跳过重复 invoke");
+        return Ok(());
     }
-  };
-  if let Some(win) = app_handle.get_webview_window("main") {
-    if let Err(e) = win.navigate(parsed) {
-      state.navigated.store(false, Ordering::SeqCst);
-      return Err(format!("导航失败: {e:?}"));
-    }
-    log::info!("[ComfyAPP] navigate_to_app: navigation dispatched");
-  } else {
-    state.navigated.store(false, Ordering::SeqCst);
-    return Err("找不到应用窗口 main".to_string());
-  }
-
-  // 安全网：若 150s 内「应用」窗口仍未就绪（on_page_load 未触发，极端情况下后端可响应
-  // 但页面一直加载不出），强制显示主窗口并关闭启动页，避免用户永久卡在启动页。
-  let monitor = app_handle.clone();
-  std::thread::spawn(move || {
-    std::thread::sleep(std::time::Duration::from_secs(150));
-    let abandoned = monitor
-      .try_state::<AppState>()
-      .map(|s| s.is_abandoned())
-      .unwrap_or(false);
-    if abandoned {
-      // 用户已关闭启动页放弃本次启动，壳正在退出：不再把主窗显示出来。
-      return;
-    }
-    let splash_open = monitor.get_webview_window("splash").is_some();
-    let main_window = monitor.get_webview_window("main");
-    let main_hidden = match &main_window {
-      Some(m) => !m.is_visible().unwrap_or(false),
-      None => false,
+    let url = state.app_url();
+    log::info!("[ComfyAPP] navigate_to_app called with url: {}", url);
+    // 导航一发起，主窗画面就离开启动页；在应用画好首帧之前由探测持续注入加载占位，
+    // 避免这段时间露出 WebView2 空白 / 内嵌错误页（见 watch_main_first_paint）。
+    watch_main_first_paint(app_handle.clone(), true);
+    let parsed: tauri::Url = match url.parse() {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            state.navigated.store(false, Ordering::SeqCst);
+            return Err(format!("非法 URL {}: {e}", url));
+        }
     };
-    if splash_open && main_hidden {
-      // 强制交接：主窗可能还停在空白 / 错误页，先注入占位再显示，别把空白顶给用户
-      watch_main_first_paint(monitor.clone(), true);
-      if let Some(m) = &main_window {
-        // 此刻主窗页面要么没加载完、要么已是内嵌错误页：先恢复原生标题栏，
-        // 保证错误页上也有可点的关闭按钮（ISSUE #4696）；应用页面真正加载
-        // 成功后由 on_main_page_finished 交还给前端标题行。
-        show_native_title_bar_while_offline(m, "安全网强制交换");
-      }
-      show_main_window_without_focus(&monitor, false);
-      close_splash_window(&monitor);
+    if let Some(win) = app_handle.get_webview_window("main") {
+        if let Err(e) = win.navigate(parsed) {
+            state.navigated.store(false, Ordering::SeqCst);
+            return Err(format!("导航失败: {e:?}"));
+        }
+        log::info!("[ComfyAPP] navigate_to_app: navigation dispatched");
+    } else {
+        state.navigated.store(false, Ordering::SeqCst);
+        return Err("找不到应用窗口 main".to_string());
     }
-  });
-  Ok(())
+
+    // 安全网：若 150s 内「应用」窗口仍未就绪（on_page_load 未触发，极端情况下后端可响应
+    // 但页面一直加载不出），强制显示主窗口并关闭启动页，避免用户永久卡在启动页。
+    let monitor = app_handle.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(150));
+        let abandoned = monitor
+            .try_state::<AppState>()
+            .map(|s| s.is_abandoned())
+            .unwrap_or(false);
+        if abandoned {
+            // 用户已关闭启动页放弃本次启动，壳正在退出：不再把主窗显示出来。
+            return;
+        }
+        let splash_open = monitor.get_webview_window("splash").is_some();
+        let main_window = monitor.get_webview_window("main");
+        let main_hidden = match &main_window {
+            Some(m) => !m.is_visible().unwrap_or(false),
+            None => false,
+        };
+        if splash_open && main_hidden {
+            // 强制交接：主窗可能还停在空白 / 错误页，先注入占位再显示，别把空白顶给用户
+            watch_main_first_paint(monitor.clone(), true);
+            if let Some(m) = &main_window {
+                // 此刻主窗页面要么没加载完、要么已是内嵌错误页：先恢复原生标题栏，
+                // 保证错误页上也有可点的关闭按钮（ISSUE #4696）；应用页面真正加载
+                // 成功后由 on_main_page_finished 交还给前端标题行。
+                show_native_title_bar_while_offline(m, "安全网强制交换");
+            }
+            show_main_window_without_focus(&monitor, false);
+            close_splash_window(&monitor);
+        }
+    });
+    Ok(())
 }
 
 /// 让已显示的应用窗口回到前台并清掉任务栏提醒。
@@ -473,8 +511,8 @@ fn navigate_to_app(state: tauri::State<'_, AppState>, app_handle: tauri::AppHand
 /// 「不打断」策略：用户就是想看它。
 #[tauri::command]
 fn activate_main_window(app_handle: tauri::AppHandle) -> Result<(), String> {
-  show_main_window_without_focus(&app_handle, true);
-  Ok(())
+    show_main_window_without_focus(&app_handle, true);
+    Ok(())
 }
 
 /// 供前端在挂载时询问「应用窗口是否应自动给前台」。
@@ -489,7 +527,7 @@ fn activate_main_window(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// 「页面每重挂一次就抢一次前台」。
 #[tauri::command]
 fn should_activate_on_launch(state: tauri::State<'_, AppState>) -> bool {
-  state.take_startup_activation()
+    state.take_startup_activation()
 }
 
 /// 窗口显示链路的运行期读数（ISSUE #3569）：给排查与壳冒烟的**只读**诊断出口。
@@ -499,20 +537,20 @@ fn should_activate_on_launch(state: tauri::State<'_, AppState>) -> bool {
 /// Z 序读数去判。壳日志里另有一份退出汇总（见 `RunEvent::ExitRequested`）。
 #[derive(serde::Serialize)]
 struct WindowShowSnapshot {
-  attempts: u32,
-  auto_show_skipped: u32,
-  focus_granted: u32,
+    attempts: u32,
+    auto_show_skipped: u32,
+    focus_granted: u32,
 }
 
 #[tauri::command]
 fn window_show_diagnostics(state: tauri::State<'_, AppState>) -> WindowShowSnapshot {
-  state.window_show_snapshot()
+    state.window_show_snapshot()
 }
 
 /// 供启动页读取当前应用目标 URL，用于自主探测后端是否就绪。
 #[tauri::command]
 fn get_app_url(state: tauri::State<'_, AppState>) -> String {
-  state.app_url()
+    state.app_url()
 }
 
 /// 打开 webview 的开发者工具（DevTools）—— 排查渲染 / 脚本性能用。
@@ -528,12 +566,12 @@ fn get_app_url(state: tauri::State<'_, AppState>) -> String {
 #[cfg(feature = "devtools")]
 #[tauri::command]
 fn open_devtools(app_handle: tauri::AppHandle) -> Result<(), String> {
-  let Some(win) = app_handle.get_webview_window("main") else {
-    return Err("找不到应用窗口 main".to_string());
-  };
-  win.open_devtools();
-  log::info!("[ComfyAPP] devtools opened (feature devtools)");
-  Ok(())
+    let Some(win) = app_handle.get_webview_window("main") else {
+        return Err("找不到应用窗口 main".to_string());
+    };
+    win.open_devtools();
+    log::info!("[ComfyAPP] devtools opened (feature devtools)");
+    Ok(())
 }
 
 /// 未启用 `devtools` feature 时的存根：**始终存在、始终拒绝**。
@@ -543,7 +581,7 @@ fn open_devtools(app_handle: tauri::AppHandle) -> Result<(), String> {
 #[cfg(not(feature = "devtools"))]
 #[tauri::command]
 fn open_devtools(_app_handle: tauri::AppHandle) -> Result<(), String> {
-  Err("当前壳未启用 devtools（重编时加 --features devtools）".to_string())
+    Err("当前壳未启用 devtools（重编时加 --features devtools）".to_string())
 }
 
 /// 这个壳是否带调试能力（= 编译期有没有 `devtools` feature）。
@@ -553,7 +591,7 @@ fn open_devtools(_app_handle: tauri::AppHandle) -> Result<(), String> {
 /// `src/lib/shell/desktop-shell-client.ts` 的 `devtoolsAvailable()`。
 #[tauri::command]
 fn devtools_available() -> bool {
-  cfg!(feature = "devtools")
+    cfg!(feature = "devtools")
 }
 
 /// 本壳自己的窗口此刻是否握着前台（= 用户在启动期还没有让出前台）。
@@ -564,10 +602,9 @@ fn devtools_available() -> bool {
 ///
 /// 不区分是哪一个窗口：启动页 / 主窗 / 壳内 ComfyUI 页签，对用户都是「这个应用」。
 fn shell_owns_foreground(app: &tauri::AppHandle) -> bool {
-  app
-    .webview_windows()
-    .values()
-    .any(|win| win.is_focused().unwrap_or(false))
+    app.webview_windows()
+        .values()
+        .any(|win| win.is_focused().unwrap_or(false))
 }
 
 /// 把应用窗口（main）显示出来，并按需决定抢不抢前台。
@@ -596,122 +633,122 @@ fn shell_owns_foreground(app: &tauri::AppHandle) -> bool {
 /// 创建（首次 `show()` 走 `SW_SHOWNOACTIVATE`，不向前台要焦点），前台归属只按
 /// 上面三条判据在**显示之前**采样决定。
 fn show_main_window_without_focus(app: &tauri::AppHandle, request_focus: bool) {
-  let Some(win) = app.get_webview_window("main") else {
-    return;
-  };
-  let state = app.try_state::<AppState>();
-  let _ = state.as_ref().map(|s| s.note_show_attempt());
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let state = app.try_state::<AppState>();
+    let _ = state.as_ref().map(|s| s.note_show_attempt());
 
-  /* 自动交接只允许发生一次（ISSUE #3562）。
-   *
-   * 页面导航 Finished、150s 安全网、无启动页兜底都会走到这里，而窗口的
-   * `show()` 在 Windows 上是 SW_SHOW —— 对**已经可见**的窗口同样带激活语义、
-   * 会把它提到 Z 序最前。启动完成后任何一次重放，用户看到的就是「我切去别的
-   * 应用，几秒后它又弹出来盖住我正在用的窗口」。窗口显示过之后，显隐只归用户
-   * 操作：任务栏 / 托盘 / 二次启动（这些都带 request_focus = true）。 */
-  let already_shown = state.as_ref().map(|s| s.is_main_shown()).unwrap_or(false);
-  if already_shown && !request_focus {
-    // 计数 + 结构化日志都在 AppState 里：交接完成后每多一次都是「被重放」的证据。
-    let _ = state.as_ref().map(|s| s.note_auto_show_skipped());
-    return;
-  }
-
-  let first_show = state.as_ref().map(|s| s.mark_shown()).unwrap_or(false);
-  let configured = state.as_ref().map(|s| s.foreground()).unwrap_or(false);
-  /* 「用户手动让出前台」在采样这一刻就是「前台已经不是本壳的窗口了」。
-   *
-   * 采样必须早于下面任何窗口动作：`show()` 之后 Windows 可能自己把前台放给刚
-   * 冒出来的主窗（交接瞬间把主窗当「新窗口」放行），那时再问就分不清「用户还在
-   * 等」与「系统自己给的」——这条也正是复核进程（win32-window-focus.py）在窗口
-   * 显示**之后**才采样、因而只能给出「还回去」那套结论的原因。
-   *
-   * 「启动期一次都没拿到前台」（系统当时拒了 set_focus）同样算成让出：那种情形
-   * 下这里再 set_focus 也会被前台锁定拦下，给用户的结果与「只显示」一致。 */
-  let user_yielded = !shell_owns_foreground(app);
-  let activate = request_focus || configured || !user_yielded;
-
-  /* 首次显示这一刻才套用「上一次运行的窗口几何」（尺寸 / 位置 / 最大化）。
-   *
-   * 为什么不是让窗口状态插件在「窗口就绪」时套用（见 build_window_state_plugin
-   * 的 skip_initial_state）：插件的 `maximized` 分支是 `window.maximize()`，
-   * Windows 上它自带显示语义 —— 对一个**还该隐藏**的主窗调它，就是把窗口显示
-   * 出来（实测启动期整屏闪一下）。放在这一行则窗口本来就要显示，最大化不再有
-   * 副作用；而且位置 / 尺寸是在显示之前设好的，窗口一出现就在记忆的位置上，
-   * 不会先冒出来再挪。 */
-  if first_show {
-    apply_saved_main_window_state(&win);
-  }
-
-  /* 只对「确实需要改变可见状态」的那一档发窗口动作（ISSUE #3562）：已可见的
-   * 窗口再走一次 show 就是重复激活 + 重绘，托盘唤起因此发卡，还会把用户正在
-   * 用的应用盖住。最小化的窗口仍要先 unminimize（SW_RESTORE 自带显示语义），
-   * 之后不必再 show。 */
-  let minimized = win.is_minimized().unwrap_or(false);
-  let visible = win.is_visible().unwrap_or(false);
-  if minimized {
-    if let Err(e) = win.unminimize() {
-      log::warn!("[ComfyAPP] unminimize main window failed: {:?}", e);
+    /* 自动交接只允许发生一次（ISSUE #3562）。
+     *
+     * 页面导航 Finished、150s 安全网、无启动页兜底都会走到这里，而窗口的
+     * `show()` 在 Windows 上是 SW_SHOW —— 对**已经可见**的窗口同样带激活语义、
+     * 会把它提到 Z 序最前。启动完成后任何一次重放，用户看到的就是「我切去别的
+     * 应用，几秒后它又弹出来盖住我正在用的窗口」。窗口显示过之后，显隐只归用户
+     * 操作：任务栏 / 托盘 / 二次启动（这些都带 request_focus = true）。 */
+    let already_shown = state.as_ref().map(|s| s.is_main_shown()).unwrap_or(false);
+    if already_shown && !request_focus {
+        // 计数 + 结构化日志都在 AppState 里：交接完成后每多一次都是「被重放」的证据。
+        let _ = state.as_ref().map(|s| s.note_auto_show_skipped());
+        return;
     }
-  } else if !visible {
-    if let Err(e) = win.show() {
-      log::warn!("[ComfyAPP] show main window failed: {:?}", e);
-    }
-  }
 
-  let focused_after_show = win.is_focused().unwrap_or(false);
-  // 纯诊断状态：窗口曾以「不抢前台」的方式出现、用户还没看过（见 AppState）。
-  let keep_attention = !activate && !focused_after_show;
-  if let Some(s) = state.as_ref() {
-    s.set_attention(keep_attention);
-  }
+    let first_show = state.as_ref().map(|s| s.mark_shown()).unwrap_or(false);
+    let configured = state.as_ref().map(|s| s.foreground()).unwrap_or(false);
+    /* 「用户手动让出前台」在采样这一刻就是「前台已经不是本壳的窗口了」。
+     *
+     * 采样必须早于下面任何窗口动作：`show()` 之后 Windows 可能自己把前台放给刚
+     * 冒出来的主窗（交接瞬间把主窗当「新窗口」放行），那时再问就分不清「用户还在
+     * 等」与「系统自己给的」——这条也正是复核进程（win32-window-focus.py）在窗口
+     * 显示**之后**才采样、因而只能给出「还回去」那套结论的原因。
+     *
+     * 「启动期一次都没拿到前台」（系统当时拒了 set_focus）同样算成让出：那种情形
+     * 下这里再 set_focus 也会被前台锁定拦下，给用户的结果与「只显示」一致。 */
+    let user_yielded = !shell_owns_foreground(app);
+    let activate = request_focus || configured || !user_yielded;
 
-  if activate {
-    // 已经聚焦就不必再发一次前台请求；只有确实没拿到前台时才争取一次。
-    if !focused_after_show {
-      let _ = win.set_focus();
+    /* 首次显示这一刻才套用「上一次运行的窗口几何」（尺寸 / 位置 / 最大化）。
+     *
+     * 为什么不是让窗口状态插件在「窗口就绪」时套用（见 build_window_state_plugin
+     * 的 skip_initial_state）：插件的 `maximized` 分支是 `window.maximize()`，
+     * Windows 上它自带显示语义 —— 对一个**还该隐藏**的主窗调它，就是把窗口显示
+     * 出来（实测启动期整屏闪一下）。放在这一行则窗口本来就要显示，最大化不再有
+     * 副作用；而且位置 / 尺寸是在显示之前设好的，窗口一出现就在记忆的位置上，
+     * 不会先冒出来再挪。 */
+    if first_show {
+        apply_saved_main_window_state(&win);
     }
-    if win.is_focused().unwrap_or(false) {
-      /* 窗口真的到前台了：把可能残留的闪烁收掉。tao 的 Windows 实现里
-       * request_user_attention(None) = FlashWindowEx(FLASHW_STOP)；此前壳只请求
-       * 「闪 4 次」、从不停止，自动路径的重复显示还会一次次重新点燃它 ——
-       * 就是 #3562 里「后台莫名红色闪烁」。 */
-      let _ = win.request_user_attention(None);
-      if let Some(s) = state.as_ref() {
-        s.set_attention(false);
-        s.note_focus_granted();
-      }
-      log::info!(
-        "[ComfyAPP] main window activated \
+
+    /* 只对「确实需要改变可见状态」的那一档发窗口动作（ISSUE #3562）：已可见的
+     * 窗口再走一次 show 就是重复激活 + 重绘，托盘唤起因此发卡，还会把用户正在
+     * 用的应用盖住。最小化的窗口仍要先 unminimize（SW_RESTORE 自带显示语义），
+     * 之后不必再 show。 */
+    let minimized = win.is_minimized().unwrap_or(false);
+    let visible = win.is_visible().unwrap_or(false);
+    if minimized {
+        if let Err(e) = win.unminimize() {
+            log::warn!("[ComfyAPP] unminimize main window failed: {:?}", e);
+        }
+    } else if !visible {
+        if let Err(e) = win.show() {
+            log::warn!("[ComfyAPP] show main window failed: {:?}", e);
+        }
+    }
+
+    let focused_after_show = win.is_focused().unwrap_or(false);
+    // 纯诊断状态：窗口曾以「不抢前台」的方式出现、用户还没看过（见 AppState）。
+    let keep_attention = !activate && !focused_after_show;
+    if let Some(s) = state.as_ref() {
+        s.set_attention(keep_attention);
+    }
+
+    if activate {
+        // 已经聚焦就不必再发一次前台请求；只有确实没拿到前台时才争取一次。
+        if !focused_after_show {
+            let _ = win.set_focus();
+        }
+        if win.is_focused().unwrap_or(false) {
+            /* 窗口真的到前台了：把可能残留的闪烁收掉。tao 的 Windows 实现里
+             * request_user_attention(None) = FlashWindowEx(FLASHW_STOP)；此前壳只请求
+             * 「闪 4 次」、从不停止，自动路径的重复显示还会一次次重新点燃它 ——
+             * 就是 #3562 里「后台莫名红色闪烁」。 */
+            let _ = win.request_user_attention(None);
+            if let Some(s) = state.as_ref() {
+                s.set_attention(false);
+                s.note_focus_granted();
+            }
+            log::info!(
+                "[ComfyAPP] main window activated \
          (request={} configured={} user_yielded={} first={})",
-        request_focus,
-        configured,
-        user_yielded,
-        first_show
-      );
-    } else {
-      log::warn!(
-        "[ComfyAPP] main window shown, foreground request not granted \
+                request_focus,
+                configured,
+                user_yielded,
+                first_show
+            );
+        } else {
+            log::warn!(
+                "[ComfyAPP] main window shown, foreground request not granted \
          (request={} configured={} user_yielded={})",
-        request_focus,
-        configured,
-        user_yielded
-      );
-      if let Some(s) = state.as_ref() {
-        s.set_attention(true);
-      }
-      // 不再补闪烁：任务栏按钮与常驻托盘已经是稳定的「应用在这里」入口。
+                request_focus,
+                configured,
+                user_yielded
+            );
+            if let Some(s) = state.as_ref() {
+                s.set_attention(true);
+            }
+            // 不再补闪烁：任务栏按钮与常驻托盘已经是稳定的「应用在这里」入口。
+        }
+        return;
     }
-    return;
-  }
 
-  log::info!(
-    "[ComfyAPP] main window shown without stealing focus \
+    log::info!(
+        "[ComfyAPP] main window shown without stealing focus \
      (user_yielded={} focused_after_show={} first={})",
-    user_yielded,
-    focused_after_show,
-    first_show
-  );
-  // 不抢前台这一档不再请求任务栏闪烁（ISSUE #3562）：窗口安静地留在任务栏。
+        user_yielded,
+        focused_after_show,
+        first_show
+    );
+    // 不抢前台这一档不再请求任务栏闪烁（ISSUE #3562）：窗口安静地留在任务栏。
 }
 
 /// 桌面壳内打开 ComfyUI：把运行中的 ComfyUI 网页界面放进 Tauri 壳的独立
@@ -721,38 +758,38 @@ fn show_main_window_without_focus(app: &tauri::AppHandle, request_focus: bool) {
 /// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
 #[tauri::command]
 fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, String> {
-  let parsed: tauri::Url = url
-    .parse()
-    .map_err(|_| format!("非法 ComfyUI 地址：{}", url))?;
-  if !matches!(parsed.scheme(), "http" | "https") {
-    return Err(format!("仅支持 http(s) 地址：{}", url));
-  }
-  // 已有窗口：聚焦；目标地址变化则重新导航（重启可能换端口）。
-  if let Some(win) = app.get_webview_window("comfyui") {
-    let current = win.url().map(|u| u.to_string()).unwrap_or_default();
-    if current != url {
-      // 重新导航失败原先被 `let _` 吞掉：用户停在旧页且无任何提示（ISSUE #4348）。
-      if let Err(e) = win.navigate(parsed.clone()) {
-        log::warn!("[ComfyAPP] ComfyUI 窗口重新导航失败（仍停在旧页 {current}）：{e:?}");
-      }
+    let parsed: tauri::Url = url
+        .parse()
+        .map_err(|_| format!("非法 ComfyUI 地址：{}", url))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(format!("仅支持 http(s) 地址：{}", url));
     }
-    // 同主窗：最小化时 show() 不还原，先 unminimize 再显示/聚焦。
-    if win.is_minimized().unwrap_or(false) {
-      let _ = win.unminimize();
+    // 已有窗口：聚焦；目标地址变化则重新导航（重启可能换端口）。
+    if let Some(win) = app.get_webview_window("comfyui") {
+        let current = win.url().map(|u| u.to_string()).unwrap_or_default();
+        if current != url {
+            // 重新导航失败原先被 `let _` 吞掉：用户停在旧页且无任何提示（ISSUE #4348）。
+            if let Err(e) = win.navigate(parsed.clone()) {
+                log::warn!("[ComfyAPP] ComfyUI 窗口重新导航失败（仍停在旧页 {current}）：{e:?}");
+            }
+        }
+        // 同主窗：最小化时 show() 不还原，先 unminimize 再显示/聚焦。
+        if win.is_minimized().unwrap_or(false) {
+            let _ = win.unminimize();
+        }
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(format!("已在壳内打开 ComfyUI（{}）", url));
     }
-    let _ = win.show();
-    let _ = win.set_focus();
-    return Ok(format!("已在壳内打开 ComfyUI（{}）", url));
-  }
-  tauri::WebviewWindowBuilder::new(&app, "comfyui", tauri::WebviewUrl::External(parsed))
-    .title("ComfyUI")
-    .inner_size(1280.0, 800.0)
-    .min_inner_size(900.0, 600.0)
-    .center()
-    .resizable(true)
-    .build()
-    .map_err(|e| format!("打开 ComfyUI 窗口失败：{:?}", e))?;
-  Ok(format!("已在壳内打开 ComfyUI（{}）", url))
+    tauri::WebviewWindowBuilder::new(&app, "comfyui", tauri::WebviewUrl::External(parsed))
+        .title("ComfyUI")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(900.0, 600.0)
+        .center()
+        .resizable(true)
+        .build()
+        .map_err(|e| format!("打开 ComfyUI 窗口失败：{:?}", e))?;
+    Ok(format!("已在壳内打开 ComfyUI（{}）", url))
 }
 
 /// 「host:port 此刻能否在 1s 内建立 TCP 连接」（ISSUE #4213）。
@@ -763,21 +800,21 @@ fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, Str
 /// （`localhost` 会同时解析出 ::1 与 127.0.0.1，服务可能只绑其中一支，
 /// 见 ISSUE #4328）。
 fn tcp_probe(host: &str, port: u16) -> bool {
-  use std::net::ToSocketAddrs;
-  let Ok(addrs) = (host, port).to_socket_addrs() else {
-    return false;
-  };
-  // 逐个尝试**全部**解析地址（ISSUE #4328）：`localhost` 在 Windows 上常把 ::1
-  // 排在前面，而 dev server 只绑 127.0.0.1 —— 只试第一个地址会把「服务在 IPv4
-  // 上好好的」判成不可达，交换窗口被错误中止、启动页永远停在「服务已就绪」。
-  // 每个地址仍带 1s 超时（ISSUE #4213，不冻结主线程）；回环主机最多两个地址，
-  // 拒连是立即失败，最坏也就 2s。
-  for addr in addrs {
-    if TcpStream::connect_timeout(&addr, Duration::from_millis(1000)).is_ok() {
-      return true;
+    use std::net::ToSocketAddrs;
+    let Ok(addrs) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    // 逐个尝试**全部**解析地址（ISSUE #4328）：`localhost` 在 Windows 上常把 ::1
+    // 排在前面，而 dev server 只绑 127.0.0.1 —— 只试第一个地址会把「服务在 IPv4
+    // 上好好的」判成不可达，交换窗口被错误中止、启动页永远停在「服务已就绪」。
+    // 每个地址仍带 1s 超时（ISSUE #4213，不冻结主线程）；回环主机最多两个地址，
+    // 拒连是立即失败，最坏也就 2s。
+    for addr in addrs {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(1000)).is_ok() {
+            return true;
+        }
     }
-  }
-  false
+    false
 }
 
 /// 目标 URL 的 host:port 当前能否建立 TCP 连接。
@@ -785,16 +822,16 @@ fn tcp_probe(host: &str, port: u16) -> bool {
 /// 触发 on_page_load(Finished)，页面内嵌 Edge 错误页且 URL 仍是 http://，
 /// 单看事件参数无法区分加载成功与否，必须实际探测端口。
 fn url_reachable(url: &tauri::Url) -> bool {
-  let Some(host) = url.host_str() else {
-    return false;
-  };
-  if host.is_empty() {
-    return false;
-  }
-  match url.port_or_known_default() {
-    Some(port) => tcp_probe(host, port),
-    None => false,
-  }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.is_empty() {
+        return false;
+    }
+    match url.port_or_known_default() {
+        Some(port) => tcp_probe(host, port),
+        None => false,
+    }
 }
 
 /// [`tcp_probe`] 的**有界等待**形态（ISSUE #4336）：解析（`to_socket_addrs`）+
@@ -809,33 +846,33 @@ fn url_reachable(url: &tauri::Url) -> bool {
 /// 起不了线程（极端资源紧张）按「不可达」回答：调用方对 false 的处置
 /// （不交换窗口 / 进重导航循环）都是安全的重试，不会误判成「服务已就绪」。
 fn tcp_probe_bounded(host: &str, port: u16, budget: Duration) -> bool {
-  let (tx, rx) = std::sync::mpsc::channel();
-  let host = host.to_string();
-  let spawned = std::thread::Builder::new()
-    .name("comfyapp-tcp-probe".into())
-    .spawn(move || {
-      let _ = tx.send(tcp_probe(&host, port));
-    });
-  match spawned {
-    Ok(_) => rx.recv_timeout(budget).unwrap_or(false),
-    Err(_) => false,
-  }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let host = host.to_string();
+    let spawned = std::thread::Builder::new()
+        .name("comfyapp-tcp-probe".into())
+        .spawn(move || {
+            let _ = tx.send(tcp_probe(&host, port));
+        });
+    match spawned {
+        Ok(_) => rx.recv_timeout(budget).unwrap_or(false),
+        Err(_) => false,
+    }
 }
 
 /// [`tcp_probe_bounded`] 的 URL 形态：解析 host/port 后走同一探测。
 /// 后台线程里的调用点（重导航循环 / 就绪看护）继续用 [`url_reachable`]，
 /// 不必多付一线程；**主线程**调用点一律走这里（ISSUE #4336）。
 fn url_reachable_bounded(url: &tauri::Url, budget: Duration) -> bool {
-  let Some(host) = url.host_str() else {
-    return false;
-  };
-  if host.is_empty() {
-    return false;
-  }
-  match url.port_or_known_default() {
-    Some(port) => tcp_probe_bounded(host, port, budget),
-    None => false,
-  }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.is_empty() {
+        return false;
+    }
+    match url.port_or_known_default() {
+        Some(port) => tcp_probe_bounded(host, port, budget),
+        None => false,
+    }
 }
 
 /// main 窗口加载到错误页后的重导航循环：每 2s 探测一次应用地址，恢复可达后
@@ -844,62 +881,66 @@ fn url_reachable_bounded(url: &tauri::Url, budget: Duration) -> bool {
 static RENAVIGATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn spawn_renavigate(handle: tauri::AppHandle, url: tauri::Url) {
-  use std::sync::atomic::Ordering;
-  if RENAVIGATING.swap(true, Ordering::SeqCst) {
-    return;
-  }
-  // 置位给启动页看（ISSUE #4328）：循环期间启动页把「服务已就绪，正在加载
-  // 应用…」翻成可见的失败/重试态，不再无声地等。退出（成功 / 预算耗尽 /
-  // 启动页已关）时必须清除，状态才回到常规进度。
-  if let Some(s) = handle.try_state::<AppState>() {
-    s.set_renavigating(true);
-  }
-  std::thread::spawn(move || {
-    log::warn!("[ComfyAPP] 应用地址在交换窗口时不可达，进入重导航循环：{}", url);
-    // 2s × 90 ≈ 180s 预算（覆盖 150s 安全网）—— #2192 起统一走 poll_clock。
-    let mut clock = poll_clock::PollClock::new(Duration::from_secs(180), Duration::from_secs(2));
-    while !clock.expired() {
-      clock.tick();
-      // 启动页已关闭（安全网强制交换 / 用户退出）则无需再重试
-      if handle.get_webview_window("splash").is_none() {
-        break;
-      }
-      if url_reachable(&url) {
-        if let Some(m) = handle.get_webview_window("main") {
-          /* 恢复成功才离开循环；失败留读数并留在循环里等下一拍重试（#4425）：
-           * 此前 `let _` 吞掉结果还 break，恢复动作失败后主窗停在错误页，
-           * 只能等安全网强制交接（可能交的还是错误页）。 */
-          match m.navigate(url.clone()) {
-            Ok(_) => break,
-            Err(e) => log::warn!("[ComfyAPP] 重导航失败，下一拍重试：{e}"),
-          }
-        }
-      }
+    use std::sync::atomic::Ordering;
+    if RENAVIGATING.swap(true, Ordering::SeqCst) {
+        return;
     }
-    RENAVIGATING.store(false, Ordering::SeqCst);
+    // 置位给启动页看（ISSUE #4328）：循环期间启动页把「服务已就绪，正在加载
+    // 应用…」翻成可见的失败/重试态，不再无声地等。退出（成功 / 预算耗尽 /
+    // 启动页已关）时必须清除，状态才回到常规进度。
     if let Some(s) = handle.try_state::<AppState>() {
-      s.set_renavigating(false);
+        s.set_renavigating(true);
     }
-  });
+    std::thread::spawn(move || {
+        log::warn!(
+            "[ComfyAPP] 应用地址在交换窗口时不可达，进入重导航循环：{}",
+            url
+        );
+        // 2s × 90 ≈ 180s 预算（覆盖 150s 安全网）—— #2192 起统一走 poll_clock。
+        let mut clock =
+            poll_clock::PollClock::new(Duration::from_secs(180), Duration::from_secs(2));
+        while !clock.expired() {
+            clock.tick();
+            // 启动页已关闭（安全网强制交换 / 用户退出）则无需再重试
+            if handle.get_webview_window("splash").is_none() {
+                break;
+            }
+            if url_reachable(&url) {
+                if let Some(m) = handle.get_webview_window("main") {
+                    /* 恢复成功才离开循环；失败留读数并留在循环里等下一拍重试（#4425）：
+                     * 此前 `let _` 吞掉结果还 break，恢复动作失败后主窗停在错误页，
+                     * 只能等安全网强制交接（可能交的还是错误页）。 */
+                    match m.navigate(url.clone()) {
+                        Ok(_) => break,
+                        Err(e) => log::warn!("[ComfyAPP] 重导航失败，下一拍重试：{e}"),
+                    }
+                }
+            }
+        }
+        RENAVIGATING.store(false, Ordering::SeqCst);
+        if let Some(s) = handle.try_state::<AppState>() {
+            s.set_renavigating(false);
+        }
+    });
 }
 
 /// 去掉 ANSI 转义序列（ESC + 参数字节 + 字母终止符），PowerShell 日志里
 /// 可能写入颜色码，启动页日志面板只应显示纯文本。
 fn strip_ansi(text: &str) -> String {
-  let mut out = String::with_capacity(text.len());
-  let mut chars = text.chars();
-  while let Some(c) = chars.next() {
-    if c == '\u{1b}' {
-      for nc in chars.by_ref() {
-        if nc.is_ascii_alphabetic() {
-          break;
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            for nc in chars.by_ref() {
+                if nc.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
         }
-      }
-    } else {
-      out.push(c);
     }
-  }
-  out
+    out
 }
 
 /// 读文件尾部 `max_bytes` 字节：`seek` 到尾部再读，不整读文件。
@@ -908,100 +949,100 @@ fn strip_ansi(text: &str) -> String {
 /// `std::fs::read` 整文件读入的成本随历史线性变贵。返回
 /// `(字节, 是否发生了截断)`，截断时调用方照旧丢弃不完整的首行。
 fn read_tail_bytes(path: &std::path::Path, max_bytes: usize) -> Option<(Vec<u8>, bool)> {
-  use std::io::{Read, Seek, SeekFrom};
-  let mut file = std::fs::File::open(path).ok()?;
-  let len = file.metadata().ok()?.len() as usize;
-  let truncated = len > max_bytes;
-  let start = if truncated { len - max_bytes } else { 0 };
-  file.seek(SeekFrom::Start(start as u64)).ok()?;
-  let mut buf = Vec::with_capacity(len - start);
-  file.read_to_end(&mut buf).ok()?;
-  Some((buf, truncated))
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len() as usize;
+    let truncated = len > max_bytes;
+    let start = if truncated { len - max_bytes } else { 0 };
+    file.seek(SeekFrom::Start(start as u64)).ok()?;
+    let mut buf = Vec::with_capacity(len - start);
+    file.read_to_end(&mut buf).ok()?;
+    Some((buf, truncated))
 }
 
 /// 读取日志文件尾部：max_bytes 截断 + max_lines 限行，去 ANSI，失败返回 None。
 fn tail_log_file(path: &std::path::Path, max_bytes: usize, max_lines: usize) -> Option<String> {
-  let (data, truncated) = read_tail_bytes(path, max_bytes)?;
-  if data.is_empty() {
-    return Some(String::new());
-  }
-  let text = String::from_utf8_lossy(&data);
-  let plain = strip_ansi(&text);
-  let mut lines: Vec<&str> = plain
-    .lines()
-    .map(str::trim_end)
-    // PowerShell Transcript 会把每秒一次的健康检查超时原样灌进日志
-    //（PS>TerminatingError(...)），对「执行到哪一步」毫无信息量，直接滤掉
-    .filter(|l| !l.starts_with("PS>TerminatingError"))
-    .collect();
-  if truncated && !lines.is_empty() {
-    lines.remove(0); // 丢弃被截断的不完整首行
-  }
-  if lines.len() > max_lines {
-    lines = lines[lines.len() - max_lines..].to_vec();
-  }
-  Some(lines.join("\n"))
+    let (data, truncated) = read_tail_bytes(path, max_bytes)?;
+    if data.is_empty() {
+        return Some(String::new());
+    }
+    let text = String::from_utf8_lossy(&data);
+    let plain = strip_ansi(&text);
+    let mut lines: Vec<&str> = plain
+        .lines()
+        .map(str::trim_end)
+        // PowerShell Transcript 会把每秒一次的健康检查超时原样灌进日志
+        //（PS>TerminatingError(...)），对「执行到哪一步」毫无信息量，直接滤掉
+        .filter(|l| !l.starts_with("PS>TerminatingError"))
+        .collect();
+    if truncated && !lines.is_empty() {
+        lines.remove(0); // 丢弃被截断的不完整首行
+    }
+    if lines.len() > max_lines {
+        lines = lines[lines.len() - max_lines..].to_vec();
+    }
+    Some(lines.join("\n"))
 }
 
 /// 读取日志文件，只返回最后一个 `marker` 之后的尾部行。
 ///
 /// 找不到 marker 时退回普通 `tail_log_file` 行为，避免首次上线 marker 前日志空白。
 fn tail_log_file_since_marker(
-  path: &std::path::Path,
-  marker: &str,
-  max_bytes: usize,
-  max_lines: usize,
+    path: &std::path::Path,
+    marker: &str,
+    max_bytes: usize,
+    max_lines: usize,
 ) -> Option<String> {
-  // 只读尾部（ISSUE #4212）：本命令被启动页每 800ms 轮询、跑在主线程，整文件
-  // 读入的成本随历史线性变贵。会话标记若落在尾部窗口之前，max_bytes / max_lines
-  // 的双重截断会把结果收敛到同一条尾部；marker 在窗口内时照常精确命中。
-  let (data, truncated) = read_tail_bytes(path, max_bytes)?;
-  if data.is_empty() {
-    return Some(String::new());
-  }
-  let text = String::from_utf8_lossy(&data);
-  let plain = strip_ansi(&text);
-  let lines: Vec<&str> = plain
-    .lines()
-    .map(str::trim_end)
-    // PowerShell Transcript 会把每秒一次的健康检查超时原样灌进日志
-    //（PS>TerminatingError(...)），对「执行到哪一步」毫无信息量，直接滤掉
-    .filter(|l| !l.starts_with("PS>TerminatingError"))
-    .collect();
-
-  // 找最后一个会话标记；找不到时按原 tail_log_file 逻辑取尾部。
-  let start = lines
-    .iter()
-    .rposition(|l| l.contains(marker))
-    .map(|i| i + 1)
-    .unwrap_or_else(|| {
-      // 尾读的首行可能是被截断的残行（无 marker 锚定时没有别的方式丢掉它）。
-      let first = usize::from(truncated && !lines.is_empty());
-      let usable_len = lines.len() - first;
-      first + usable_len.saturating_sub(max_lines)
-    });
-
-  if start >= lines.len() {
-    return Some(String::new());
-  }
-  let mut selected = &lines[start..];
-  if selected.len() > max_lines {
-    selected = &selected[selected.len() - max_lines..];
-  }
-  let mut joined = selected.join("\n");
-  if joined.len() > max_bytes {
-    // 字节偏移回退到字符边界：日志正文含中文（3 字节/字），cut 落进多字节
-    // 字符中间时 `joined[cut..]` 会当场 panic（ISSUE #4212，启动页每 800ms
-    // 轮询这条命令）。
-    let mut cut = joined.len() - max_bytes;
-    while cut > 0 && !joined.is_char_boundary(cut) {
-      cut -= 1;
+    // 只读尾部（ISSUE #4212）：本命令被启动页每 800ms 轮询、跑在主线程，整文件
+    // 读入的成本随历史线性变贵。会话标记若落在尾部窗口之前，max_bytes / max_lines
+    // 的双重截断会把结果收敛到同一条尾部；marker 在窗口内时照常精确命中。
+    let (data, truncated) = read_tail_bytes(path, max_bytes)?;
+    if data.is_empty() {
+        return Some(String::new());
     }
-    // 从截断点向后找到第一个换行符，避免首行残缺
-    let next_newline = joined[cut..].find('\n').map(|i| cut + i + 1).unwrap_or(cut);
-    joined = joined[next_newline..].to_string();
-  }
-  Some(joined)
+    let text = String::from_utf8_lossy(&data);
+    let plain = strip_ansi(&text);
+    let lines: Vec<&str> = plain
+        .lines()
+        .map(str::trim_end)
+        // PowerShell Transcript 会把每秒一次的健康检查超时原样灌进日志
+        //（PS>TerminatingError(...)），对「执行到哪一步」毫无信息量，直接滤掉
+        .filter(|l| !l.starts_with("PS>TerminatingError"))
+        .collect();
+
+    // 找最后一个会话标记；找不到时按原 tail_log_file 逻辑取尾部。
+    let start = lines
+        .iter()
+        .rposition(|l| l.contains(marker))
+        .map(|i| i + 1)
+        .unwrap_or_else(|| {
+            // 尾读的首行可能是被截断的残行（无 marker 锚定时没有别的方式丢掉它）。
+            let first = usize::from(truncated && !lines.is_empty());
+            let usable_len = lines.len() - first;
+            first + usable_len.saturating_sub(max_lines)
+        });
+
+    if start >= lines.len() {
+        return Some(String::new());
+    }
+    let mut selected = &lines[start..];
+    if selected.len() > max_lines {
+        selected = &selected[selected.len() - max_lines..];
+    }
+    let mut joined = selected.join("\n");
+    if joined.len() > max_bytes {
+        // 字节偏移回退到字符边界：日志正文含中文（3 字节/字），cut 落进多字节
+        // 字符中间时 `joined[cut..]` 会当场 panic（ISSUE #4212，启动页每 800ms
+        // 轮询这条命令）。
+        let mut cut = joined.len() - max_bytes;
+        while cut > 0 && !joined.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        // 从截断点向后找到第一个换行符，避免首行残缺
+        let next_newline = joined[cut..].find('\n').map(|i| cut + i + 1).unwrap_or(cut);
+        joined = joined[next_newline..].to_string();
+    }
+    Some(joined)
 }
 
 /// 「项目根是怎么找的、找过哪些地方」一段可读的过程说明。
@@ -1012,17 +1053,16 @@ fn tail_log_file_since_marker(
 /// 而那句话正是用户当时**已经**在做的事（ISSUE #784 手验反馈：反复出现同一句提示、
 /// 每次都指回原点）。
 fn project_root_search_hint() -> String {
-  let mut parts: Vec<String> = Vec::new();
-  if let Ok(exe) = std::env::current_exe() {
-    parts.push(format!("exe 位置：{}", exe.display()));
-  }
-  if let Ok(cwd) = std::env::current_dir() {
-    parts.push(format!("当前目录：{}", cwd.display()));
-  }
-  parts.push(
-    "检出的标志是两个文件同时存在：package.json 与 scripts/dev-launcher.mjs".to_string(),
-  );
-  format!("（{}）", parts.join("；"))
+    let mut parts: Vec<String> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        parts.push(format!("exe 位置：{}", exe.display()));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        parts.push(format!("当前目录：{}", cwd.display()));
+    }
+    parts
+        .push("检出的标志是两个文件同时存在：package.json 与 scripts/dev-launcher.mjs".to_string());
+    format!("（{}）", parts.join("；"))
 }
 
 /// 一条日志都取不到时的「按顺序看这里」清单。
@@ -1034,53 +1074,55 @@ fn project_root_search_hint() -> String {
 /// `logHintLines()`（Node 侧 `src/lib/shell/launch-diagnostics.ts`）是同一份清单的
 /// Node 实现，两侧的候选路径必须一致 —— Node 侧的单测锁住那份。
 fn no_log_guidance(root: &str) -> String {
-  let mut lines = vec!["（暂无日志。）".to_string()];
-  if root.is_empty() {
-    lines.push("根因指向项目根：壳没能推导出项目根（三处候选都没命中本检出）。".to_string());
-    lines.push(project_root_search_hint());
-    lines.push(
-      "项目根是编排器路径、日志目录与端口推导的共同锚点；推不出来时上述路径全都无处可写。"
-        .to_string(),
-    );
-    return lines.join("\n");
-  }
-  lines.push(format!("项目根：{root}"));
-  lines.push("按顺序看这几处（存在哪份就先看哪份）：".to_string());
-  let candidates = [
-    (
-      "壳侧编排链路（壳自己写的，启动期最先有内容）",
-      shell_launch::launch_log_path(root),
-    ),
-    (
-      "壳日志（release）",
-      shell_launch::shell_log_path(root),
-    ),
-    (
-      "编排日志（编排器起来后才有）",
-      shell_launch::launcher_dir(root).join("dev-launcher.log"),
-    ),
-    (
-      "编排错误输出",
-      shell_launch::launcher_dir(root).join("dev-launcher-stderr.log"),
-    ),
-    ("启动状态文件", shell_launch::status_file_path(root)),
-  ];
-  let mut found = 0usize;
-  for (label, path) in candidates {
-    let exists = path.is_file();
-    if exists {
-      found += 1;
+    let mut lines = vec!["（暂无日志。）".to_string()];
+    if root.is_empty() {
+        lines.push("根因指向项目根：壳没能推导出项目根（三处候选都没命中本检出）。".to_string());
+        lines.push(project_root_search_hint());
+        lines.push(
+            "项目根是编排器路径、日志目录与端口推导的共同锚点；推不出来时上述路径全都无处可写。"
+                .to_string(),
+        );
+        return lines.join("\n");
     }
-    lines.push(format!("  {} {}：{}", if exists { "●" } else { "○" }, label, path.display()));
-  }
-  if found == 0 {
-    lines.push(
-      "以上一处都还没落地：说明壳侧编排还没走到写日志那一步。请重编壳后重试：\
+    lines.push(format!("项目根：{root}"));
+    lines.push("按顺序看这几处（存在哪份就先看哪份）：".to_string());
+    let candidates = [
+        (
+            "壳侧编排链路（壳自己写的，启动期最先有内容）",
+            shell_launch::launch_log_path(root),
+        ),
+        ("壳日志（release）", shell_launch::shell_log_path(root)),
+        (
+            "编排日志（编排器起来后才有）",
+            shell_launch::launcher_dir(root).join("dev-launcher.log"),
+        ),
+        (
+            "编排错误输出",
+            shell_launch::launcher_dir(root).join("dev-launcher-stderr.log"),
+        ),
+        ("启动状态文件", shell_launch::status_file_path(root)),
+    ];
+    let mut found = 0usize;
+    for (label, path) in candidates {
+        let exists = path.is_file();
+        if exists {
+            found += 1;
+        }
+        lines.push(format!(
+            "  {} {}：{}",
+            if exists { "●" } else { "○" },
+            label,
+            path.display()
+        ));
+    }
+    if found == 0 {
+        lines.push(
+            "以上一处都还没落地：说明壳侧编排还没走到写日志那一步。请重编壳后重试：\
        cd src-tauri && cargo build --release --features custom-protocol"
-        .to_string(),
-    );
-  }
-  lines.join("\n")
+                .to_string(),
+        );
+    }
+    lines.join("\n")
 }
 
 /// 启动编排器的日志在文件被占用时会回退改名，以 sentinel
@@ -1094,130 +1136,142 @@ fn no_log_guidance(root: &str) -> String {
 /// （ISSUE #4335）——常驻轮询叠加阻塞 IO 会周期性占用 async worker。
 #[tauri::command]
 async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, String> {
-  let root = state.project_root();
-  if root.is_empty() {
-    // 项目根为空时不再回一句「没设环境变量」：面板需要的是**能做点什么**，
-    // 而这里能说的是「壳推不出项目根」，以及唯一有效的动作（见 noLogGuidance
-    // 的同名分支）。返回文本而不是 Err —— 面板把两者都渲染成一行，但前者
-    // 至少把根因写出来了。
-    return Ok(no_log_guidance(""));
-  }
-  // 同步文件 IO（多份日志尾读 + 目录枚举）挪进**阻塞线程池**（ISSUE #4335）：
-  // 本命令被启动页 800ms 常驻轮询，留在外层 async 体里就等于周期性占用
-  // tokio worker 做阻塞 IO；对调用方这里仍是异步等待，主线程同样不沾。
-  tauri::async_runtime::spawn_blocking(move || collect_launch_log(&root))
-    .await
-    .map_err(|e| format!("启动日志读取任务失败：{e}"))?
+    let root = state.project_root();
+    if root.is_empty() {
+        // 项目根为空时不再回一句「没设环境变量」：面板需要的是**能做点什么**，
+        // 而这里能说的是「壳推不出项目根」，以及唯一有效的动作（见 noLogGuidance
+        // 的同名分支）。返回文本而不是 Err —— 面板把两者都渲染成一行，但前者
+        // 至少把根因写出来了。
+        return Ok(no_log_guidance(""));
+    }
+    // 同步文件 IO（多份日志尾读 + 目录枚举）挪进**阻塞线程池**（ISSUE #4335）：
+    // 本命令被启动页 800ms 常驻轮询，留在外层 async 体里就等于周期性占用
+    // tokio worker 做阻塞 IO；对调用方这里仍是异步等待，主线程同样不沾。
+    tauri::async_runtime::spawn_blocking(move || collect_launch_log(&root))
+        .await
+        .map_err(|e| format!("启动日志读取任务失败：{e}"))?
 }
 
 /// [`get_launch_log`] 的同步主体：多份日志尾读 + 目录枚举 + 拼面板文本。
 /// 只做 IO 与文本，不关心调用线程——由命令层决定跑在哪（ISSUE #4335 起
 /// 跑在阻塞线程池）。
 fn collect_launch_log(root: &str) -> Result<String, String> {
-  let log_dir = shell_launch::launcher_dir(root);
-  let mut sections: Vec<String> = Vec::new();
+    let log_dir = shell_launch::launcher_dir(root);
+    let mut sections: Vec<String> = Vec::new();
 
-  let dev_log = std::fs::read_to_string(log_dir.join("dev-launcher-current.txt"))
-    .ok()
-    .map(|s| s.trim().to_string())
-    .filter(|s| !s.is_empty() && std::path::Path::new(s).is_file())
-    .unwrap_or_else(|| log_dir.join("dev-launcher.log").to_string_lossy().into_owned());
-  let dev_log_name = std::path::Path::new(&dev_log)
-    .file_name()
-    .map(|s| s.to_string_lossy().into_owned())
-    .unwrap_or_else(|| "dev-launcher.log".to_string());
-  if let Some(tail) = tail_log_file(std::path::Path::new(&dev_log), 16 * 1024, 160) {
-    if !tail.trim().is_empty() {
-      sections.push(format!("─ 启动编排日志（{}）─\n{}", dev_log_name, tail));
+    let dev_log = std::fs::read_to_string(log_dir.join("dev-launcher-current.txt"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && std::path::Path::new(s).is_file())
+        .unwrap_or_else(|| {
+            log_dir
+                .join("dev-launcher.log")
+                .to_string_lossy()
+                .into_owned()
+        });
+    let dev_log_name = std::path::Path::new(&dev_log)
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "dev-launcher.log".to_string());
+    if let Some(tail) = tail_log_file(std::path::Path::new(&dev_log), 16 * 1024, 160) {
+        if !tail.trim().is_empty() {
+            sections.push(format!("─ 启动编排日志（{}）─\n{}", dev_log_name, tail));
+        }
     }
-  }
-  // 这份是追加不轮转的固定名文件，会累积历次启动。壳在每次启动时先往里写会话
-  // 标记，这里只取最后一个标记之后的行，保证面板只显示本次启动的 stderr。
-  if let Some(tail) = tail_log_file_since_marker(
-    &log_dir.join("dev-launcher-stderr.log"),
-    shell_launch::SESSION_START_MARKER,
-    4 * 1024,
-    60,
-  ) {
-    if !tail.trim().is_empty() {
-      sections.push(format!("─ 错误输出（dev-launcher-stderr.log）─\n{}", tail));
+    // 这份是追加不轮转的固定名文件，会累积历次启动。壳在每次启动时先往里写会话
+    // 标记，这里只取最后一个标记之后的行，保证面板只显示本次启动的 stderr。
+    if let Some(tail) = tail_log_file_since_marker(
+        &log_dir.join("dev-launcher-stderr.log"),
+        shell_launch::SESSION_START_MARKER,
+        4 * 1024,
+        60,
+    ) {
+        if !tail.trim().is_empty() {
+            sections.push(format!("─ 错误输出（dev-launcher-stderr.log）─\n{}", tail));
+        }
     }
-  }
-  // 壳自持日志（release 落 log/current/shell/shell.log；dev 由 launcher 重定向
-  // stderr，不产生此文件）。启动期壳的导航/看门狗/侧车诊断都经 log:: 打到这份
-  // 文件，正式版壳脱离 launcher（standalone 双击）崩溃时仍有可查日志。
-  let shell_log = shell_launch::shell_log_path(root);
-  // 同上：追加不轮转，靠会话标记只取本次启动的壳自持日志（dev 模式下这份文件
-  // 不产生，下面取不到标记会退回空切片，不影响其它段）。
-  if let Some(tail) = tail_log_file_since_marker(
-    &shell_log,
-    shell_launch::SESSION_START_MARKER,
-    8 * 1024,
-    120,
-  ) {
-    if !tail.trim().is_empty() {
-      sections.push(format!("─ 壳日志（log/current/shell/shell.log）─\n{}", tail));
+    // 壳自持日志（release 落 log/current/shell/shell.log；dev 由 launcher 重定向
+    // stderr，不产生此文件）。启动期壳的导航/看门狗/侧车诊断都经 log:: 打到这份
+    // 文件，正式版壳脱离 launcher（standalone 双击）崩溃时仍有可查日志。
+    let shell_log = shell_launch::shell_log_path(root);
+    // 同上：追加不轮转，靠会话标记只取本次启动的壳自持日志（dev 模式下这份文件
+    // 不产生，下面取不到标记会退回空切片，不影响其它段）。
+    if let Some(tail) = tail_log_file_since_marker(
+        &shell_log,
+        shell_launch::SESSION_START_MARKER,
+        8 * 1024,
+        120,
+    ) {
+        if !tail.trim().is_empty() {
+            sections.push(format!(
+                "─ 壳日志（log/current/shell/shell.log）─\n{}",
+                tail
+            ));
+        }
     }
-  }
-  // 服务自身的输出（Next dev server 原始 stdout/stderr）。**编排器日志答不了
-  // 「服务说了什么」**：dev server 的输出被 `spawnInGroup` 直接重定向成文件
-  // 描述符，没有 pipe、没有 tee，因此它既不进编排器 stdout、也就不在
-  // `[orchestrator] …` 那一路里。`▲ Next.js` 横幅、编译与路由日志、首次编译的
-  // 报错全在这两份文件里 —— 「启动卡在哪」的第一现场常常正是它们。
-  //
-  // 取**本次运行**的最新一份（按 mtime，不是文件名序，见 latest_prefixed_log）：
-  // current/ 每次运行结束整目录归档清空，因此该目录内的都属于本次运行。
-  let nextjs_dir = shell_launch::nextjs_log_dir(root);
-  for (label, prefix) in [
-    ("服务输出（Next.js stdout）", "nextjs-stdout-"),
-    ("服务错误输出（Next.js stderr）", "nextjs-stderr-"),
-  ] {
-    let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
-      continue;
-    };
-    if let Some(tail) = tail_log_file(&path, 12 * 1024, 120) {
-      if !tail.trim().is_empty() {
-        let name = path
-          .file_name()
-          .map(|s| s.to_string_lossy().into_owned())
-          .unwrap_or_else(|| prefix.to_string());
-        sections.push(format!("─ {}（log/current/nextjs/{}）─\n{}", label, name, tail));
-      }
+    // 服务自身的输出（Next dev server 原始 stdout/stderr）。**编排器日志答不了
+    // 「服务说了什么」**：dev server 的输出被 `spawnInGroup` 直接重定向成文件
+    // 描述符，没有 pipe、没有 tee，因此它既不进编排器 stdout、也就不在
+    // `[orchestrator] …` 那一路里。`▲ Next.js` 横幅、编译与路由日志、首次编译的
+    // 报错全在这两份文件里 —— 「启动卡在哪」的第一现场常常正是它们。
+    //
+    // 取**本次运行**的最新一份（按 mtime，不是文件名序，见 latest_prefixed_log）：
+    // current/ 每次运行结束整目录归档清空，因此该目录内的都属于本次运行。
+    let nextjs_dir = shell_launch::nextjs_log_dir(root);
+    for (label, prefix) in [
+        ("服务输出（Next.js stdout）", "nextjs-stdout-"),
+        ("服务错误输出（Next.js stderr）", "nextjs-stderr-"),
+    ] {
+        let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
+            continue;
+        };
+        if let Some(tail) = tail_log_file(&path, 12 * 1024, 120) {
+            if !tail.trim().is_empty() {
+                let name = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| prefix.to_string());
+                sections.push(format!(
+                    "─ {}（log/current/nextjs/{}）─\n{}",
+                    label, name, tail
+                ));
+            }
+        }
     }
-  }
-  // 壳侧的编排链路日志（`log/current/launcher/shell-launch.log`）：**这是启动期最先
-  // 有内容的一份**——它由壳自己落，不依赖编排器起来（编排器写的三份日志在
-  // 「壳已接手、编排器还没写」的窗口期全是空的，正是手验反馈里「暂时读不到
-  // 日志」的现场）。放在最后一段是因为它信息密度最高（启动报告 + 编排器输出）。
-  //
-  // 这份日志是追加写的，会累积历次启动。壳在每次启动时先写一行会话标记，
-  // 这里只取最后一个标记之后的行，保证面板只显示本次启动相关的内容。
-  let launch_log = shell_launch::launch_log_path(root);
-  if let Some(tail) = tail_log_file_since_marker(
-    &launch_log,
-    shell_launch::SESSION_START_MARKER,
-    16 * 1024,
-    200,
-  ) {
-    if !tail.trim().is_empty() {
-      sections.push(format!(
-        "─ 壳侧编排链路（log/current/launcher/shell-launch.log）─\n{}",
-        tail
-      ));
+    // 壳侧的编排链路日志（`log/current/launcher/shell-launch.log`）：**这是启动期最先
+    // 有内容的一份**——它由壳自己落，不依赖编排器起来（编排器写的三份日志在
+    // 「壳已接手、编排器还没写」的窗口期全是空的，正是手验反馈里「暂时读不到
+    // 日志」的现场）。放在最后一段是因为它信息密度最高（启动报告 + 编排器输出）。
+    //
+    // 这份日志是追加写的，会累积历次启动。壳在每次启动时先写一行会话标记，
+    // 这里只取最后一个标记之后的行，保证面板只显示本次启动相关的内容。
+    let launch_log = shell_launch::launch_log_path(root);
+    if let Some(tail) = tail_log_file_since_marker(
+        &launch_log,
+        shell_launch::SESSION_START_MARKER,
+        16 * 1024,
+        200,
+    ) {
+        if !tail.trim().is_empty() {
+            sections.push(format!(
+                "─ 壳侧编排链路（log/current/launcher/shell-launch.log）─\n{}",
+                tail
+            ));
+        }
     }
-  }
-  // 一条都没读到时，把壳在启动那一刻写下的报告附上（`startup_report()` 与
-  // 日志里那份同源）。原由：编排器写自己的 `launch-status.json` 时会把壳的快照
-  // （含 diagnostics.projectRoot 与这份报告）整份顶掉，而它写第一份日志之前，
-  // 磁盘上确实一份日志都没有 —— 那段窗口期里「这条日志读不到」的现场就只剩
-  // 这一份报告（项目根 / 编排脚本在不在 / 依赖门禁 / 端口 / 各日志路径）。
-  if sections.is_empty() {
-    let report = shell_launch::startup_report_section(root, "（读不到日志，这是壳接手时的快照）");
-    // 「没了」这一步必须给出**下一步做什么**，否则用户唯一能做的就是把屏幕
-    // 截图发出来（手验反馈正是如此）。
-    return Ok(format!("{}\n\n{}", report, no_log_guidance(root)));
-  }
-  Ok(sections.join("\n\n"))
+    // 一条都没读到时，把壳在启动那一刻写下的报告附上（`startup_report()` 与
+    // 日志里那份同源）。原由：编排器写自己的 `launch-status.json` 时会把壳的快照
+    // （含 diagnostics.projectRoot 与这份报告）整份顶掉，而它写第一份日志之前，
+    // 磁盘上确实一份日志都没有 —— 那段窗口期里「这条日志读不到」的现场就只剩
+    // 这一份报告（项目根 / 编排脚本在不在 / 依赖门禁 / 端口 / 各日志路径）。
+    if sections.is_empty() {
+        let report =
+            shell_launch::startup_report_section(root, "（读不到日志，这是壳接手时的快照）");
+        // 「没了」这一步必须给出**下一步做什么**，否则用户唯一能做的就是把屏幕
+        // 截图发出来（手验反馈正是如此）。
+        return Ok(format!("{}\n\n{}", report, no_log_guidance(root)));
+    }
+    Ok(sections.join("\n\n"))
 }
 
 /// 启动页「服务端动态」：等待服务就绪的窗口期里，**服务进程自己**正在做什么
@@ -1237,31 +1291,31 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
 /// 回**空串**——启动页据此把这一行收起，而不是显示一句空话。
 #[tauri::command]
 async fn get_server_activity(state: tauri::State<'_, AppState>) -> Result<String, String> {
-  let root = state.project_root();
-  if root.is_empty() {
-    return Ok(String::new());
-  }
-  // 与 get_launch_log 同一条理由：阻塞 IO 挪进阻塞线程池，不占 tokio worker。
-  tauri::async_runtime::spawn_blocking(move || collect_server_activity(&root))
-    .await
-    .map_err(|e| format!("服务动态读取任务失败：{e}"))?
+    let root = state.project_root();
+    if root.is_empty() {
+        return Ok(String::new());
+    }
+    // 与 get_launch_log 同一条理由：阻塞 IO 挪进阻塞线程池，不占 tokio worker。
+    tauri::async_runtime::spawn_blocking(move || collect_server_activity(&root))
+        .await
+        .map_err(|e| format!("服务动态读取任务失败：{e}"))?
 }
 
 /// [`get_server_activity`] 的同步主体：逐份日志尾读 + 倒序挑行。
 /// stdout 里挑不出（全是噪声 / 为空）再试 stderr——报错行同样是「在做什么」。
 fn collect_server_activity(root: &str) -> Result<String, String> {
-  let nextjs_dir = shell_launch::nextjs_log_dir(root);
-  for prefix in ["nextjs-stdout-", "nextjs-stderr-"] {
-    let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
-      continue;
-    };
-    if let Some(tail) = tail_log_file(&path, 8 * 1024, 80) {
-      if let Some(line) = shell_launch::latest_meaningful_server_line(&tail) {
-        return Ok(line);
-      }
+    let nextjs_dir = shell_launch::nextjs_log_dir(root);
+    for prefix in ["nextjs-stdout-", "nextjs-stderr-"] {
+        let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
+            continue;
+        };
+        if let Some(tail) = tail_log_file(&path, 8 * 1024, 80) {
+            if let Some(line) = shell_launch::latest_meaningful_server_line(&tail) {
+                return Ok(line);
+            }
+        }
     }
-  }
-  Ok(String::new())
+    Ok(String::new())
 }
 
 /// 读回「应用服务为什么结束」这条记录（ISSUE #1915）。
@@ -1282,7 +1336,7 @@ fn collect_server_activity(root: &str) -> Result<String, String> {
 /// 「没有原因可讲」这一正常状态。回 `Err` 会让界面把「没原因」显示成「接口挂了」。
 #[tauri::command]
 fn get_app_service_exit(state: tauri::State<'_, AppState>) -> Result<Option<String>, String> {
-  Ok(shell_launch::read_app_service_exit(&state.project_root()))
+    Ok(shell_launch::read_app_service_exit(&state.project_root()))
 }
 
 /// 读回「本检出的应用服务进程还活着吗」——**不经过应用服务自己**的进程外信号
@@ -1302,13 +1356,13 @@ fn get_app_service_exit(state: tauri::State<'_, AppState>) -> Result<Option<Stri
 /// （进程没了）与「暂时无响应」（进程在、忙）——后者不再把界面翻红。
 #[tauri::command]
 fn get_app_service_liveness(state: tauri::State<'_, AppState>) -> Result<Option<bool>, String> {
-  // 第一档读到结论就直接用：会话名单是编排器刚写下的当下事实，优先级恒在第二档
-  // 之前。两档在运行期互斥（起 sidecar 的形态没有编排器），按序只是把「谁更权威」
-  // 写明——万一将来出现两者并存的形态，这里不会静默换源。
-  if let Some(alive) = shell_launch::read_app_service_liveness(&state.project_root()) {
-    return Ok(Some(alive));
-  }
-  Ok(sidecar_liveness())
+    // 第一档读到结论就直接用：会话名单是编排器刚写下的当下事实，优先级恒在第二档
+    // 之前。两档在运行期互斥（起 sidecar 的形态没有编排器），按序只是把「谁更权威」
+    // 写明——万一将来出现两者并存的形态，这里不会静默换源。
+    if let Some(alive) = shell_launch::read_app_service_liveness(&state.project_root()) {
+        return Ok(Some(alive));
+    }
+    Ok(sidecar_liveness())
 }
 
 /// 第二档判据的数据面（ISSUE #4151）：壳手里的 sidecar 句柄在不在、死没死。
@@ -1319,15 +1373,17 @@ fn get_app_service_liveness(state: tauri::State<'_, AppState>) -> Result<Option<
 /// 这一档恒为「不知道」：`tauri dev` 走 prebuilt，第一档的会话文件已覆盖。
 #[cfg(not(debug_assertions))]
 fn sidecar_liveness() -> Option<bool> {
-  let slot = SIDECAR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-  let handle_pid = slot.as_ref().map(|child| child.pid());
-  let terminated = SIDECAR_TERMINATED.load(Ordering::Relaxed);
-  shell_launch::liveness_from_sidecar(handle_pid, terminated, shell_launch::pid_alive)
+    let slot = SIDECAR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let handle_pid = slot.as_ref().map(|child| child.pid());
+    let terminated = SIDECAR_TERMINATED.load(Ordering::Relaxed);
+    shell_launch::liveness_from_sidecar(handle_pid, terminated, shell_launch::pid_alive)
 }
 
 #[cfg(debug_assertions)]
 fn sidecar_liveness() -> Option<bool> {
-  None
+    None
 }
 
 /// 关闭窗口（默认启动页）。
@@ -1340,23 +1396,21 @@ fn sidecar_liveness() -> Option<bool> {
 /// `win_close` 探不到时给出「壳过期」的可见提示，见 docs/standards/07-日志系统.md §7.18.7）。
 #[tauri::command]
 fn win_close(app_handle: tauri::AppHandle) -> Result<(), String> {
-  let Some(win) = app_handle.get_webview_window("splash") else {
-    return Err("找不到启动页窗口 splash".to_string());
-  };
-  win
-    .close()
-    .map_err(|e| format!("关闭启动页窗口失败: {:?}", e))
+    let Some(win) = app_handle.get_webview_window("splash") else {
+        return Err("找不到启动页窗口 splash".to_string());
+    };
+    win.close()
+        .map_err(|e| format!("关闭启动页窗口失败: {:?}", e))
 }
 
 /// 最小化窗口（默认启动页）。语义与 `win_close` 成对，见其说明。
 #[tauri::command]
 fn win_minimize(app_handle: tauri::AppHandle) -> Result<(), String> {
-  let Some(win) = app_handle.get_webview_window("splash") else {
-    return Err("找不到启动页窗口 splash".to_string());
-  };
-  win
-    .minimize()
-    .map_err(|e| format!("最小化启动页窗口失败: {:?}", e))
+    let Some(win) = app_handle.get_webview_window("splash") else {
+        return Err("找不到启动页窗口 splash".to_string());
+    };
+    win.minimize()
+        .map_err(|e| format!("最小化启动页窗口失败: {:?}", e))
 }
 
 /// 启动页「收起 / 展开日志」时把窗口调到对应档位。
@@ -1366,32 +1420,32 @@ fn win_minimize(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// 就会露出空白或裁掉内容。展开日志后日志面板按窗口高度撑满，单行日志也才放得开。
 #[tauri::command]
 fn set_splash_compact(app_handle: tauri::AppHandle, compact: bool) -> Result<(), String> {
-  let Some(splash) = app_handle.get_webview_window("splash") else {
-    return Err("找不到启动页窗口 splash".to_string());
-  };
-  let requested = if compact {
-    SPLASH_WINDOW_SIZE
-  } else {
-    SPLASH_WINDOW_SIZE_EXPANDED
-  };
-  let (width, height) = clamp_to_monitor(&app_handle, requested);
-  splash
-    .set_size(tauri::LogicalSize::new(width, height))
-    .map_err(|e| format!("调整启动页尺寸失败: {:?}", e))?;
-  // 只调尺寸不挪位置，窗口左边缘会留在原地、看起来往右跑；重新居中一次。
-  let _ = splash.center();
-  Ok(())
+    let Some(splash) = app_handle.get_webview_window("splash") else {
+        return Err("找不到启动页窗口 splash".to_string());
+    };
+    let requested = if compact {
+        SPLASH_WINDOW_SIZE
+    } else {
+        SPLASH_WINDOW_SIZE_EXPANDED
+    };
+    let (width, height) = clamp_to_monitor(&app_handle, requested);
+    splash
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| format!("调整启动页尺寸失败: {:?}", e))?;
+    // 只调尺寸不挪位置，窗口左边缘会留在原地、看起来往右跑；重新居中一次。
+    let _ = splash.center();
+    Ok(())
 }
 
 /// 生产模式：挑一个空闲端口给 standalone server（避开固定端口冲突）
 #[cfg(not(debug_assertions))]
 fn pick_free_port() -> u16 {
-  if let Ok(listener) = TcpListener::bind("127.0.0.1:0") {
-    if let Ok(addr) = listener.local_addr() {
-      return addr.port();
+    if let Ok(listener) = TcpListener::bind("127.0.0.1:0") {
+        if let Ok(addr) = listener.local_addr() {
+            return addr.port();
+        }
     }
-  }
-  3100
+    3100
 }
 
 /// sidecar 可执行文件名：**按目标平台判据**，不写死 `node.exe`。
@@ -1404,11 +1458,11 @@ fn pick_free_port() -> u16 {
 /// 判据收在这一个函数里，与 scripts/build-desktop.mjs 的 sidecarFileName 同源。
 #[cfg(not(debug_assertions))]
 fn sidecar_binary_name() -> &'static str {
-  if cfg!(windows) {
-    "node.exe"
-  } else {
-    "node"
-  }
+    if cfg!(windows) {
+        "node.exe"
+    } else {
+        "node"
+    }
 }
 
 /// sidecar 端口重试次数与「拉起后多久没退算成功」的 grace（ISSUE #4347）。
@@ -1420,14 +1474,14 @@ const SIDECAR_START_GRACE: Duration = Duration::from_millis(1500);
 /// 等 sidecar 的启动 grace 窗口：窗口内 [`SIDECAR_TERMINATED`] 被置位 ⇒ 拉起即退。
 #[cfg(not(debug_assertions))]
 fn sidecar_died_within(grace: Duration) -> bool {
-  let grace_end = std::time::Instant::now() + grace;
-  while !SIDECAR_TERMINATED.load(Ordering::Relaxed) {
-    if std::time::Instant::now() >= grace_end {
-      return false;
+    let grace_end = std::time::Instant::now() + grace;
+    while !SIDECAR_TERMINATED.load(Ordering::Relaxed) {
+        if std::time::Instant::now() >= grace_end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
-    std::thread::sleep(Duration::from_millis(50));
-  }
-  true
+    true
 }
 
 /// 生产模式：以 Node sidecar 启动 Next standalone server，端口就绪后主窗口跳转。
@@ -1454,21 +1508,21 @@ const SIDE_REL_SERVER: &str = "server.js";
 /// standalone 载荷在资源目录里的落位（`spawn_sidecar` 需要的三件事）。
 #[cfg(not(debug_assertions))]
 struct StandalonePayload {
-  /// Node sidecar 二进制本体（资源根下的 `node[.exe]`）。
-  node: std::path::PathBuf,
-  /// 载荷根 = `resource_dir()/static`：`server.js` 与 `scripts/` 都在这一层，
-  /// 也是子进程的 `cwd`（应用里的运行期目录全按 cwd 解析）。
-  app_root: std::path::PathBuf,
-  /// 交给 sidecar 的参数：相对载荷根的形态。
-  target_arg: &'static str,
+    /// Node sidecar 二进制本体（资源根下的 `node[.exe]`）。
+    node: std::path::PathBuf,
+    /// 载荷根 = `resource_dir()/static`：`server.js` 与 `scripts/` 都在这一层，
+    /// 也是子进程的 `cwd`（应用里的运行期目录全按 cwd 解析）。
+    app_root: std::path::PathBuf,
+    /// 交给 sidecar 的参数：相对载荷根的形态。
+    target_arg: &'static str,
 }
 
 /// 载荷解析的结果：要么拿到可起的载荷，要么**已经**回退到 dev URL（调用方直接返回）。
 #[cfg(not(debug_assertions))]
 enum ResolvedPayload {
-  Ready(StandalonePayload),
-  /// 「没载荷但允许退回 dev server」这条分支已在函数内把应用地址设好，不再起 sidecar。
-  FellBackToDevUrl,
+    Ready(StandalonePayload),
+    /// 「没载荷但允许退回 dev server」这条分支已在函数内把应用地址设好，不再起 sidecar。
+    FellBackToDevUrl,
 }
 
 /// 解析 standalone 载荷的落位，并处理「载荷不全」这条失败路径。
@@ -1477,69 +1531,74 @@ enum ResolvedPayload {
 /// 「怎么起、输出谁读、退出怎么收」（§12.13：按职责切，而不是在长函数里加注释分段）。
 #[cfg(not(debug_assertions))]
 fn resolve_standalone_payload(
-  app: &tauri::AppHandle,
+    app: &tauri::AppHandle,
 ) -> Result<ResolvedPayload, Box<dyn std::error::Error>> {
-  let res_dir = app.path().resource_dir()?;
-  // 载荷落位只认打包配置这一份形态（实测生成的 installer.nsi 里的 File 指令）：
-  //   · `bundle.resources = ["static/"]` → `resource_dir()/static/**`，`server.js` 在那
-  //     一层；目录前缀被保留，不会被摊平到资源根。
-  //   · `bundle.externalBin = ["binaries/node"]` → `resource_dir()/node.exe`：打包器
-  //     剥掉目标三元组后缀，也**不留 `binaries/` 子目录**。旧代码拼的
-  //     `resource_dir()/binaries/node.exe` 在真安装目录里从来不存在（`/oname=node.exe`
-  //     就是证据），这是 standalone 形态一直没接通的第二个原因——第一个是那时候根本
-  //     没有装配者（`resources` 段是空的）。
-  let app_root = res_dir.join("static");
-  let node = res_dir.join(sidecar_binary_name());
-  // `Path::join` 在 Windows 上吃正斜杠，所以 exists() 判据与传给 sidecar 的参数
-  // 用**同一个**相对形态拼出来，不可能各写一份后漂开。
-  let server = app_root.join(SIDE_REL_SERVER);
-  let missing = format!(
+    let res_dir = app.path().resource_dir()?;
+    // 载荷落位只认打包配置这一份形态（实测生成的 installer.nsi 里的 File 指令）：
+    //   · `bundle.resources = ["static/"]` → `resource_dir()/static/**`，`server.js` 在那
+    //     一层；目录前缀被保留，不会被摊平到资源根。
+    //   · `bundle.externalBin = ["binaries/node"]` → `resource_dir()/node.exe`：打包器
+    //     剥掉目标三元组后缀，也**不留 `binaries/` 子目录**。旧代码拼的
+    //     `resource_dir()/binaries/node.exe` 在真安装目录里从来不存在（`/oname=node.exe`
+    //     就是证据），这是 standalone 形态一直没接通的第二个原因——第一个是那时候根本
+    //     没有装配者（`resources` 段是空的）。
+    let app_root = res_dir.join("static");
+    let node = res_dir.join(sidecar_binary_name());
+    // `Path::join` 在 Windows 上吃正斜杠，所以 exists() 判据与传给 sidecar 的参数
+    // 用**同一个**相对形态拼出来，不可能各写一份后漂开。
+    let server = app_root.join(SIDE_REL_SERVER);
+    let missing = format!(
     "standalone 载荷缺失：{:?}。两段装配都要在——beforeBuildCommand（scripts/build-desktop.mjs）\
      组装 src-tauri/static，tauri.conf.json 的 bundle.resources 把它装进资源目录",
     server
   );
-  if server.exists() {
-    // 运行目标按**内容**选：新载荷里有 `scripts/standalone-runtime.mjs` 就走它（由它装配
-    // 运行期 env——分发产物里没有 `.env`，见规范 §7.6；后续它还负责在
-    // `COMFY_EXECUTOR=host` 时拉起执行宿主），没有就退回直接起 `server.js`，兼容按旧
-    // 配置组装出来的载荷。判据是「文件在不在」，与 §1.5「按检出里有没有编排器」同取向。
-    //
-    // 交给它的参数必须是**相对载荷根**的形态，不能是绝对路径：Windows 上
-    // `std::env::current_exe()` 返回 `\\?\` 开头的 verbatim 路径，`resource_dir()` 由它
-    // 派生——Rust 自己处理这种路径完全正常（上面的 `exists()` 就判得对），但把这份字符串
-    // 当**参数**交给 node，node 会在 `\\?\F:` 处断开并报 `EISDIR: illegal operation on a
-    // directory, lstat 'F:'`。现场与根因完全连不上，而且这条只在真桌包形态下才走到
-    // （开发检出永远走 prebuilt 分支，所以它潜伏到本次实测才露头）。
-    let target_arg = if app_root.join(SIDE_REL_RUNTIME_ENTRY).exists() {
-      SIDE_REL_RUNTIME_ENTRY
-    } else {
-      SIDE_REL_SERVER
-    };
-    return Ok(ResolvedPayload::Ready(StandalonePayload {
-      node,
-      app_root,
-      target_arg,
-    }));
-  }
-  // 允许回退 dev 的模式判据：只认「显式 standalone」这一种拒绝回退的情形，所以判的是
-  // **缺省值**而不是整条字符串比较；启动模式的唯一读取点仍在 `setup_standalone_runtime`。
-  let refuses_dev_fallback =
-    matches!(std::env::var("COMFYAPP_LAUNCH_MODE").as_deref(), Ok("standalone"));
-  if refuses_dev_fallback {
-    // 显式 standalone 但资源缺失：必须报错，禁止悄悄回退 dev——否则「装的是独立版却
-    // 跑成 dev」会产生歧义行为。
-    return Err(missing.into());
-  }
-  // 默认/未显式指定：回退到 dev URL（launcher 的 prebuilt 分支会自己起 dev server），
-  // 避免「直接 cargo build --release（没跑 beforeBuildCommand）」让壳启动即 panic。
-  if let Ok(dev_url) = std::env::var("COMFYAPP_DEV_URL") {
-    log::warn!("[ComfyAPP] standalone server.js 缺失，回退到 dev URL: {}", dev_url);
-    if let Some(state) = app.try_state::<AppState>() {
-      state.set_app_url(dev_url);
+    if server.exists() {
+        // 运行目标按**内容**选：新载荷里有 `scripts/standalone-runtime.mjs` 就走它（由它装配
+        // 运行期 env——分发产物里没有 `.env`，见规范 §7.6；后续它还负责在
+        // `COMFY_EXECUTOR=host` 时拉起执行宿主），没有就退回直接起 `server.js`，兼容按旧
+        // 配置组装出来的载荷。判据是「文件在不在」，与 §1.5「按检出里有没有编排器」同取向。
+        //
+        // 交给它的参数必须是**相对载荷根**的形态，不能是绝对路径：Windows 上
+        // `std::env::current_exe()` 返回 `\\?\` 开头的 verbatim 路径，`resource_dir()` 由它
+        // 派生——Rust 自己处理这种路径完全正常（上面的 `exists()` 就判得对），但把这份字符串
+        // 当**参数**交给 node，node 会在 `\\?\F:` 处断开并报 `EISDIR: illegal operation on a
+        // directory, lstat 'F:'`。现场与根因完全连不上，而且这条只在真桌包形态下才走到
+        // （开发检出永远走 prebuilt 分支，所以它潜伏到本次实测才露头）。
+        let target_arg = if app_root.join(SIDE_REL_RUNTIME_ENTRY).exists() {
+            SIDE_REL_RUNTIME_ENTRY
+        } else {
+            SIDE_REL_SERVER
+        };
+        return Ok(ResolvedPayload::Ready(StandalonePayload {
+            node,
+            app_root,
+            target_arg,
+        }));
     }
-    return Ok(ResolvedPayload::FellBackToDevUrl);
-  }
-  Err(missing.into())
+    // 允许回退 dev 的模式判据：只认「显式 standalone」这一种拒绝回退的情形，所以判的是
+    // **缺省值**而不是整条字符串比较；启动模式的唯一读取点仍在 `setup_standalone_runtime`。
+    let refuses_dev_fallback = matches!(
+        std::env::var("COMFYAPP_LAUNCH_MODE").as_deref(),
+        Ok("standalone")
+    );
+    if refuses_dev_fallback {
+        // 显式 standalone 但资源缺失：必须报错，禁止悄悄回退 dev——否则「装的是独立版却
+        // 跑成 dev」会产生歧义行为。
+        return Err(missing.into());
+    }
+    // 默认/未显式指定：回退到 dev URL（launcher 的 prebuilt 分支会自己起 dev server），
+    // 避免「直接 cargo build --release（没跑 beforeBuildCommand）」让壳启动即 panic。
+    if let Ok(dev_url) = std::env::var("COMFYAPP_DEV_URL") {
+        log::warn!(
+            "[ComfyAPP] standalone server.js 缺失，回退到 dev URL: {}",
+            dev_url
+        );
+        if let Some(state) = app.try_state::<AppState>() {
+            state.set_app_url(dev_url);
+        }
+        return Ok(ResolvedPayload::FellBackToDevUrl);
+    }
+    Err(missing.into())
 }
 
 /// 生产模式：起内嵌 standalone server（sidecar）。
@@ -1552,69 +1611,71 @@ fn resolve_standalone_payload(
 /// false，界面退回「没有原因可讲」，不影响启动也不影响回收。
 #[cfg(not(debug_assertions))]
 fn spawn_sidecar(
-  app: &tauri::AppHandle,
-  project_root_for_exit: &str,
+    app: &tauri::AppHandle,
+    project_root_for_exit: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-  let payload = match resolve_standalone_payload(app)? {
-    ResolvedPayload::FellBackToDevUrl => return Ok(()),
-    ResolvedPayload::Ready(p) => p,
-  };
-  /* 防御性守卫（ISSUE #3857）：SIDECAR 槽位已有句柄时再 spawn 会把旧 child
-   * 覆盖成孤儿（kill_sidecar 只收得到最后一个）。现行唯一调用点在 setup 阶段
-   * 执行一次；真重复到这里说明别处出了错，拒绝覆盖而不是静默顶掉。 */
-  {
-    let slot = SIDECAR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if slot.is_some() {
-      return Err("sidecar 已在运行，拒绝重复拉起".into());
+    let payload = match resolve_standalone_payload(app)? {
+        ResolvedPayload::FellBackToDevUrl => return Ok(()),
+        ResolvedPayload::Ready(p) => p,
+    };
+    /* 防御性守卫（ISSUE #3857）：SIDECAR 槽位已有句柄时再 spawn 会把旧 child
+     * 覆盖成孤儿（kill_sidecar 只收得到最后一个）。现行唯一调用点在 setup 阶段
+     * 执行一次；真重复到这里说明别处出了错，拒绝覆盖而不是静默顶掉。 */
+    {
+        let slot = SIDECAR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_some() {
+            return Err("sidecar 已在运行，拒绝重复拉起".into());
+        }
     }
-  }
 
-  // 端口交接的 TOCTOU（ISSUE #4347）：pick_free_port 拿到端口即放手，到 node
-  // 真正 bind 之间可能被其它进程抢占——sidecar 因 EADDRINUSE 一类原因早夭，
-  // 一次启动就此失败。这里按「拉起后 grace 窗口内就退」判失败，换一个新端口
-  // 重试；重试救的是「可避免的失败」，三次都早退时维持单次失败的原有行为
-  // （Terminated 已记录，启动页按不可达处理，不挂死）。
-  for attempt in 1..=SIDECAR_PORT_ATTEMPTS {
-    SIDECAR_TERMINATED.store(false, Ordering::Relaxed);
-    let port = pick_free_port();
-    spawn_sidecar_attempt(app, &payload, port, project_root_for_exit)?;
+    // 端口交接的 TOCTOU（ISSUE #4347）：pick_free_port 拿到端口即放手，到 node
+    // 真正 bind 之间可能被其它进程抢占——sidecar 因 EADDRINUSE 一类原因早夭，
+    // 一次启动就此失败。这里按「拉起后 grace 窗口内就退」判失败，换一个新端口
+    // 重试；重试救的是「可避免的失败」，三次都早退时维持单次失败的原有行为
+    // （Terminated 已记录，启动页按不可达处理，不挂死）。
+    for attempt in 1..=SIDECAR_PORT_ATTEMPTS {
+        SIDECAR_TERMINATED.store(false, Ordering::Relaxed);
+        let port = pick_free_port();
+        spawn_sidecar_attempt(app, &payload, port, project_root_for_exit)?;
 
-    // grace 窗口：还活着 = 端口到手；窗口内就退 = 换端口重试。等待写在
-    // 启动页可见的状态里（ISSUE #4391）：setup 在主线程，grace 期间启动页的
-    // 轮询 IPC 会停摆，至少让用户看到「在等什么」。
-    if !sidecar_died_within(SIDECAR_START_GRACE) {
-      // 更新应用 URL，供启动页 ready 后导航（入口停在根路径，#4957）
-      let app_url = format!("http://127.0.0.1:{}/", port);
-      if let Some(state) = app.try_state::<AppState>() {
-        state.set_app_url(app_url);
-      }
-      return Ok(());
-    }
-    shell_launch::write_idle_status(
-      project_root_for_exit,
-      "shell-prepare",
-      &format!(
+        // grace 窗口：还活着 = 端口到手；窗口内就退 = 换端口重试。等待写在
+        // 启动页可见的状态里（ISSUE #4391）：setup 在主线程，grace 期间启动页的
+        // 轮询 IPC 会停摆，至少让用户看到「在等什么」。
+        if !sidecar_died_within(SIDECAR_START_GRACE) {
+            // 更新应用 URL，供启动页 ready 后导航（入口停在根路径，#4957）
+            let app_url = format!("http://127.0.0.1:{}/", port);
+            if let Some(state) = app.try_state::<AppState>() {
+                state.set_app_url(app_url);
+            }
+            return Ok(());
+        }
+        shell_launch::write_idle_status(
+            project_root_for_exit,
+            "shell-prepare",
+            &format!(
         "内嵌服务第 {attempt}/{SIDECAR_PORT_ATTEMPTS} 次拉起未成功（端口 {port} 可能被抢占），\
          正在换端口重试…"
       ),
-      None,
-    );
-    log::warn!(
-      "[ComfyAPP] sidecar 第 {attempt}/{SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出\
+            None,
+        );
+        log::warn!(
+            "[ComfyAPP] sidecar 第 {attempt}/{SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出\
        （端口 {port} 可能已被抢占，或载荷自身起不来），换新端口重试"
-    );
-  }
-  log::error!(
-    "[ComfyAPP] sidecar 连续 {SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出：维持单次失败的原有行为\
+        );
+    }
+    log::error!(
+        "[ComfyAPP] sidecar 连续 {SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出：维持单次失败的原有行为\
      （不挂死、不另立失败出口），原因见 run/app-service-exit.json 与上方 [sidecar] 日志"
-  );
+    );
 
-  // 注意：不再在此直接导航「应用」窗口。启动页（splash）会自行探测 sidecar 端口，
-  // 就绪后调用 navigate_to_app 命令把隐藏的 main 窗口导航到应用 URL；main 页面真正
-  // 加载完成（on_page_load Finished）时再由 setup 中注册的回调交换窗口。这样由启动页
-  // 统一编排，避免与启动页的探测重复导航导致应用被加载两次。
+    // 注意：不再在此直接导航「应用」窗口。启动页（splash）会自行探测 sidecar 端口，
+    // 就绪后调用 navigate_to_app 命令把隐藏的 main 窗口导航到应用 URL；main 页面真正
+    // 加载完成（on_page_load Finished）时再由 setup 中注册的回调交换窗口。这样由启动页
+    // 统一编排，避免与启动页的探测重复导航导致应用被加载两次。
 
-  Ok(())
+    Ok(())
 }
 
 /// 单次 sidecar 拉起：组命令 → spawn → 槽位 / Job 兜底 → 输出泵。`spawn` 失败
@@ -1622,81 +1683,83 @@ fn spawn_sidecar(
 /// 到手（ISSUE #4347 的重试编排在外层 [`spawn_sidecar`]）。
 #[cfg(not(debug_assertions))]
 fn spawn_sidecar_attempt(
-  app: &tauri::AppHandle,
-  payload: &StandalonePayload,
-  port: u16,
-  project_root_for_exit: &str,
+    app: &tauri::AppHandle,
+    payload: &StandalonePayload,
+    port: u16,
+    project_root_for_exit: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-  use tauri_plugin_shell::process::CommandEvent;
-  use tauri_plugin_shell::ShellExt;
+    use tauri_plugin_shell::process::CommandEvent;
+    use tauri_plugin_shell::ShellExt;
 
-  // 参数用**相对载荷根**的形态（根因见 `resolve_standalone_payload` 里那段 verbatim
-  // 路径的实测说明），`cwd` 给到载荷根，二者指向同一个文件。
-  //
-  // 直接执行 sidecar 二进制本身（不经 shell 解释器）：`Command::new` 在 shell 插件里是
-  // 「可执行 + 参数」语义，路径由资源目录给出，不需要 `sh -c` / `cmd /C` 这层间接 ——
-  // 少一层中转就少一个孤儿来源。
-  let (mut rx, child) = app
-    .shell()
-    .command(payload.node.to_string_lossy().to_string())
-    .args([payload.target_arg])
-    .env("PORT", port.to_string())
-    .env("HOSTNAME", "127.0.0.1")
-    // cwd = 载荷根（`server.js` 所在那一层），不是资源根：应用里的运行期目录
-    // （`log/` / `data/` / `public/generated/` / `db.sqlite`）全部按 `process.cwd()`
-    // 解析，而 Next 的 standalone server 启动即 `process.chdir(__dirname)`——两者必须
-    // 落在同一层，否则「server 写的库」和「入口要补的配置」是两个地方。
-    .current_dir(&payload.app_root)
-    .spawn()?;
-  let sidecar_pid = child.pid();
-  *SIDECAR.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(child);
-  // OS 级兜底（ISSUE #4165）：给 sidecar 这棵树也挂 KILL_ON_JOB_CLOSE job。
-  // 正常关窗走 kill_sidecar（插件 kill + reap 补刀）；壳被硬杀时那条链一步都
-  // 跑不了，由 OS 关闭壳持有的 job 句柄当场终止整棵树——与编排器那棵树
-  // （attach_kill_on_close_job）同构。standalone 不写会话锚点，下一次启动的
-  // 孤儿回收对它没有认亲方式，所以这一层必须在壳死当场生效。
-  shell_launch::attach_sidecar_kill_on_close_job(sidecar_pid);
+    // 参数用**相对载荷根**的形态（根因见 `resolve_standalone_payload` 里那段 verbatim
+    // 路径的实测说明），`cwd` 给到载荷根，二者指向同一个文件。
+    //
+    // 直接执行 sidecar 二进制本身（不经 shell 解释器）：`Command::new` 在 shell 插件里是
+    // 「可执行 + 参数」语义，路径由资源目录给出，不需要 `sh -c` / `cmd /C` 这层间接 ——
+    // 少一层中转就少一个孤儿来源。
+    let (mut rx, child) = app
+        .shell()
+        .command(payload.node.to_string_lossy().to_string())
+        .args([payload.target_arg])
+        .env("PORT", port.to_string())
+        .env("HOSTNAME", "127.0.0.1")
+        // cwd = 载荷根（`server.js` 所在那一层），不是资源根：应用里的运行期目录
+        // （`log/` / `data/` / `public/generated/` / `db.sqlite`）全部按 `process.cwd()`
+        // 解析，而 Next 的 standalone server 启动即 `process.chdir(__dirname)`——两者必须
+        // 落在同一层，否则「server 写的库」和「入口要补的配置」是两个地方。
+        .current_dir(&payload.app_root)
+        .spawn()?;
+    let sidecar_pid = child.pid();
+    *SIDECAR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(child);
+    // OS 级兜底（ISSUE #4165）：给 sidecar 这棵树也挂 KILL_ON_JOB_CLOSE job。
+    // 正常关窗走 kill_sidecar（插件 kill + reap 补刀）；壳被硬杀时那条链一步都
+    // 跑不了，由 OS 关闭壳持有的 job 句柄当场终止整棵树——与编排器那棵树
+    // （attach_kill_on_close_job）同构。standalone 不写会话锚点，下一次启动的
+    // 孤儿回收对它没有认亲方式，所以这一层必须在壳死当场生效。
+    shell_launch::attach_sidecar_kill_on_close_job(sidecar_pid);
 
-  // sidecar 的 stdout/stderr 必须有人读：shell 插件把输出投递到事件通道，
-  // 无人消费时管道写满会让 sidecar 静默卡死（表现为「服务一直不就绪」）。
-  // 落进壳日志，也正好补上 standalone 脱离 launcher 时的诊断通道。
-  // 事件循环里还要写「应用服务结束原因」，因此再取一份 project_root（外层那个
-  // 后面还要用）；move 闭包按值捕获，与 tauri 的 'static 要求一致。
-  let exit_root = project_root_for_exit.to_string();
-  tauri::async_runtime::spawn(async move {
-    while let Some(event) = rx.recv().await {
-      match event {
-        CommandEvent::Stdout(line) => {
-          log::info!("[sidecar] {}", String::from_utf8_lossy(&line).trim_end())
+    // sidecar 的 stdout/stderr 必须有人读：shell 插件把输出投递到事件通道，
+    // 无人消费时管道写满会让 sidecar 静默卡死（表现为「服务一直不就绪」）。
+    // 落进壳日志，也正好补上 standalone 脱离 launcher 时的诊断通道。
+    // 事件循环里还要写「应用服务结束原因」，因此再取一份 project_root（外层那个
+    // 后面还要用）；move 闭包按值捕获，与 tauri 的 'static 要求一致。
+    let exit_root = project_root_for_exit.to_string();
+    tauri::async_runtime::spawn(async move {
+        while let Some(event) = rx.recv().await {
+            match event {
+                CommandEvent::Stdout(line) => {
+                    log::info!("[sidecar] {}", String::from_utf8_lossy(&line).trim_end())
+                }
+                CommandEvent::Stderr(line) => {
+                    log::warn!("[sidecar] {}", String::from_utf8_lossy(&line).trim_end())
+                }
+                CommandEvent::Terminated(payload) => {
+                    log::info!("[sidecar] terminated: {:?}", payload.code);
+                    /* 壳亲眼看到它死了：把这一事实记给第二档探活判据（ISSUE #4151），此后
+                     * get_app_service_liveness 不再靠 PID 探测作答。写在事件回调里而不是
+                     * 别处：这个事件是壳内唯一「确定它已退出」的时刻。句柄留在槽位里——
+                     * 退出时 kill_sidecar 还要靠它回收作业内可能残留的孙辈进程。 */
+                    SIDECAR_TERMINATED.store(true, Ordering::Relaxed);
+                    /* 服务死的那一刻落盘（ISSUE #1692 的 sidecar 档）：探测那一格打的是服务
+                     * 自己的 HTTP，服务一不在就永远问不到「为什么没了」——答案只能由此刻
+                     * 还活着的壳写下（见 shell_launch::write_sidecar_exit_record）。写在事件回调里
+                     * 而不是别处：这个事件是唯一带着退出码的地方。落盘是同步文件 IO，
+                     * 挪进阻塞线程池（ISSUE #4393）——泵本身在 tokio worker 上，别让
+                     * 一次性小文件写占住 async 上下文。 */
+                    let exit_root = exit_root.clone();
+                    let code = payload.code;
+                    let reason = shell_launch::sidecar_exit_reason(payload.code);
+                    tauri::async_runtime::spawn_blocking(move || {
+                        shell_launch::write_sidecar_exit_record(&exit_root, code, &reason);
+                    });
+                }
+                _ => {}
+            }
         }
-        CommandEvent::Stderr(line) => {
-          log::warn!("[sidecar] {}", String::from_utf8_lossy(&line).trim_end())
-        }
-          CommandEvent::Terminated(payload) => {
-            log::info!("[sidecar] terminated: {:?}", payload.code);
-            /* 壳亲眼看到它死了：把这一事实记给第二档探活判据（ISSUE #4151），此后
-             * get_app_service_liveness 不再靠 PID 探测作答。写在事件回调里而不是
-             * 别处：这个事件是壳内唯一「确定它已退出」的时刻。句柄留在槽位里——
-             * 退出时 kill_sidecar 还要靠它回收作业内可能残留的孙辈进程。 */
-            SIDECAR_TERMINATED.store(true, Ordering::Relaxed);
-            /* 服务死的那一刻落盘（ISSUE #1692 的 sidecar 档）：探测那一格打的是服务
-             * 自己的 HTTP，服务一不在就永远问不到「为什么没了」——答案只能由此刻
-             * 还活着的壳写下（见 shell_launch::write_sidecar_exit_record）。写在事件回调里
-             * 而不是别处：这个事件是唯一带着退出码的地方。落盘是同步文件 IO，
-             * 挪进阻塞线程池（ISSUE #4393）——泵本身在 tokio worker 上，别让
-             * 一次性小文件写占住 async 上下文。 */
-            let exit_root = exit_root.clone();
-            let code = payload.code;
-            let reason = shell_launch::sidecar_exit_reason(payload.code);
-            tauri::async_runtime::spawn_blocking(move || {
-              shell_launch::write_sidecar_exit_record(&exit_root, code, &reason);
-            });
-          }
-        _ => {}
-      }
-    }
-  });
-  Ok(())
+    });
+    Ok(())
 }
 
 /// 启动页兜底：老版本 app.exe 编译时 src-tauri/static 里还没有 splash.html，
@@ -1705,52 +1768,52 @@ fn spawn_sidecar_attempt(
 /// 检测到资源缺失时改为轮询应用地址，就绪后直接导航，保证用户最终能看到界面。
 #[cfg(not(debug_assertions))]
 fn navigate_when_ready(handle: tauri::AppHandle, url: String) {
-  let parsed = match url.parse::<tauri::Url>() {
-    Ok(u) => u,
-    Err(e) => {
-      log::warn!("[ComfyAPP] 应用地址非法 {}：{}", url, e);
-      return;
-    }
-  };
-  let host = parsed.host_str().unwrap_or("127.0.0.1").to_string();
-  let port = parsed.port_or_known_default().unwrap_or(80);
-  // 启动页不可用，没有可保留的进度画面 —— 主窗会提前显示，因此占位就是这段时间
-  // 唯一的界面（见 watch_main_first_paint）。
-  watch_main_first_paint(handle.clone(), true);
+    let parsed = match url.parse::<tauri::Url>() {
+        Ok(u) => u,
+        Err(e) => {
+            log::warn!("[ComfyAPP] 应用地址非法 {}：{}", url, e);
+            return;
+        }
+    };
+    let host = parsed.host_str().unwrap_or("127.0.0.1").to_string();
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    // 启动页不可用，没有可保留的进度画面 —— 主窗会提前显示，因此占位就是这段时间
+    // 唯一的界面（见 watch_main_first_paint）。
+    watch_main_first_paint(handle.clone(), true);
 
-  std::thread::spawn(move || {
-    // 500ms × 240 ≈ 120s 预算 —— #2192 起统一走 poll_clock（每拍先 tick 再探测）。
-    let mut clock =
-      poll_clock::PollClock::new(Duration::from_secs(120), Duration::from_millis(500));
-    while !clock.expired() {
-      clock.tick();
-      if tcp_probe(host.as_str(), port) {
-        // 端口刚通时 HTTP 未必已能响应，稍等一下再导航 —— 这是就绪后的
-        // **沉降等待**，不是轮询拍（拍只有一种，在循环顶上）。
-        std::thread::sleep(Duration::from_millis(500));
-        if let Some(win) = handle.get_webview_window("main") {
-          if let Ok(target) = url.parse::<tauri::Url>() {
-            // 兜底导航失败原先被吞：主窗停在黑屏/旧页且无读数（ISSUE #4348）。
-            if let Err(e) = win.navigate(target) {
-              log::warn!("[ComfyAPP] 兜底导航到应用地址失败（{url}）：{e:?}");
+    std::thread::spawn(move || {
+        // 500ms × 240 ≈ 120s 预算 —— #2192 起统一走 poll_clock（每拍先 tick 再探测）。
+        let mut clock =
+            poll_clock::PollClock::new(Duration::from_secs(120), Duration::from_millis(500));
+        while !clock.expired() {
+            clock.tick();
+            if tcp_probe(host.as_str(), port) {
+                // 端口刚通时 HTTP 未必已能响应，稍等一下再导航 —— 这是就绪后的
+                // **沉降等待**，不是轮询拍（拍只有一种，在循环顶上）。
+                std::thread::sleep(Duration::from_millis(500));
+                if let Some(win) = handle.get_webview_window("main") {
+                    if let Ok(target) = url.parse::<tauri::Url>() {
+                        // 兜底导航失败原先被吞：主窗停在黑屏/旧页且无读数（ISSUE #4348）。
+                        if let Err(e) = win.navigate(target) {
+                            log::warn!("[ComfyAPP] 兜底导航到应用地址失败（{url}）：{e:?}");
+                        }
+                    }
+                }
+                // 启动页（splash）不可用，无窗口可交换：直接显示「应用」窗口并关闭黑屏 splash。
+                // 用户已放弃本次启动时止步——壳正在退出，别把主窗又显示出来。
+                let abandoned = handle
+                    .try_state::<AppState>()
+                    .map(|s| s.is_abandoned())
+                    .unwrap_or(false);
+                if !abandoned {
+                    show_main_window_without_focus(&handle, false);
+                    close_splash_window(&handle);
+                }
+                return;
             }
-          }
         }
-        // 启动页（splash）不可用，无窗口可交换：直接显示「应用」窗口并关闭黑屏 splash。
-        // 用户已放弃本次启动时止步——壳正在退出，别把主窗又显示出来。
-        let abandoned = handle
-          .try_state::<AppState>()
-          .map(|s| s.is_abandoned())
-          .unwrap_or(false);
-        if !abandoned {
-          show_main_window_without_focus(&handle, false);
-          close_splash_window(&handle);
-        }
-        return;
-      }
-    }
-    log::warn!("[ComfyAPP] 等待应用地址就绪超时：{}", url);
-  });
+        log::warn!("[ComfyAPP] 等待应用地址就绪超时：{}", url);
+    });
 }
 
 /// 启动页不可用时的**唯一兜底**：等应用地址就绪后直接导航并显示主窗。
@@ -1767,32 +1830,32 @@ fn navigate_when_ready(handle: tauri::AppHandle, url: String) {
 /// 于是这一类故障没有出口。这里把它接上：**启动页跑不起来**与**启动页不存在**
 /// 对用户是同一件事，走同一条路。
 fn fallback_without_splash(handle: &tauri::AppHandle) {
-  #[cfg(not(debug_assertions))]
-  {
-    let Some(state) = handle.try_state::<AppState>() else {
-      return;
-    };
-    let url = state.app_url();
-    if url.is_empty() {
-      /* 应用地址还没定：没有可导航的目标。正常路径下 `LaunchContext::collect()`
-       * 早已把它写进 AppState（prebuilt 的 `COMFYAPP_DEV_URL` / standalone 的
-       * sidecar 端口），这里落空只说明这次启动连地址都没解析出来。 */
-      log::warn!("[ComfyAPP] 启动页不可用，但应用地址尚未确定，无法回退导航");
-      return;
+    #[cfg(not(debug_assertions))]
+    {
+        let Some(state) = handle.try_state::<AppState>() else {
+            return;
+        };
+        let url = state.app_url();
+        if url.is_empty() {
+            /* 应用地址还没定：没有可导航的目标。正常路径下 `LaunchContext::collect()`
+             * 早已把它写进 AppState（prebuilt 的 `COMFYAPP_DEV_URL` / standalone 的
+             * sidecar 端口），这里落空只说明这次启动连地址都没解析出来。 */
+            log::warn!("[ComfyAPP] 启动页不可用，但应用地址尚未确定，无法回退导航");
+            return;
+        }
+        log::warn!(
+            "[ComfyAPP] 启动页不可用（资源缺失或 WebView 未生效），就绪后直接导航到 {}",
+            url
+        );
+        navigate_when_ready(handle.clone(), url);
     }
-    log::warn!(
-      "[ComfyAPP] 启动页不可用（资源缺失或 WebView 未生效），就绪后直接导航到 {}",
-      url
-    );
-    navigate_when_ready(handle.clone(), url);
-  }
-  #[cfg(debug_assertions)]
-  {
-    /* debug 构建（`pnpm tauri dev`）没有这条兜底：`navigate_when_ready` 只在
-     * release 编译，且那时启动页由 dev server 提供，不依赖内嵌资源。 */
-    let _ = handle;
-    log::warn!("[ComfyAPP] 启动页不可用（debug 构建没有「等就绪直接导航」这条兜底）");
-  }
+    #[cfg(debug_assertions)]
+    {
+        /* debug 构建（`pnpm tauri dev`）没有这条兜底：`navigate_when_ready` 只在
+         * release 编译，且那时启动页由 dev server 提供，不依赖内嵌资源。 */
+        let _ = handle;
+        log::warn!("[ComfyAPP] 启动页不可用（debug 构建没有「等就绪直接导航」这条兜底）");
+    }
 }
 
 /// 主窗首帧看护：在应用自己渲染出界面之前，**不让 WebView2 的空白首帧露出来**。
@@ -1823,66 +1886,69 @@ fn fallback_without_splash(handle: &tauri::AppHandle) {
 /// 判据是 **URL 离开 about:blank** 而不是「主窗可见」：主窗在 setup 时就已创建，
 /// `is_visible()` 在交接前后都是 false，拿它当界标会让探测提前退出。
 fn watch_main_first_paint(handle: tauri::AppHandle, mut stub_visible: bool) {
-  if handle.get_webview_window("main").is_none() {
-    return;
-  }
-  std::thread::spawn(move || {
-    // 预算 120s 不变（原 250ms × 480）；退避：前 40 拍（10s）每 250ms ——
-    // 首帧大多落在前几秒，别让用户多等 —— 之后 500ms（#2192 统一走 poll_clock）。
-    let mut clock = poll_clock::PollClock::with_backoff(
-      Duration::from_secs(120),
-      Duration::from_millis(PROBE_INTERVAL_MS),
-      40,
-      Duration::from_millis(500),
-    );
-    while !clock.expired() {
-      // 每拍先睡：这一条是首绘看护那次事故的结构性解法 —— 原来睡在循环底、
-      // 「URL 还不是应用地址」那一支 `continue` 会跳过它，480 次探测在微秒内
-      // 烧完（守着这件事的测试在 tests 段：first_paint_watch_never_spins_without_sleeping）。
-      clock.tick();
-      let Some(win) = handle.get_webview_window("main") else {
+    if handle.get_webview_window("main").is_none() {
         return;
-      };
-      if handle
-        .try_state::<AppState>()
-        .map(|s| s.is_abandoned())
-        .unwrap_or(false)
-      {
-        return;
-      }
-      if handle
-        .try_state::<AppState>()
-        .map(|s| s.is_main_shown())
-        .unwrap_or(false)
-      {
-        log::info!("[ComfyAPP] main window shown, first paint watch stops");
-        return;
-      }
-      let url = win.url().map(|u| u.to_string()).unwrap_or_default();
-      if !is_app_url(&url) {
-        // 这一支无需自睡：拍首的 `tick()` 在任何 `continue` 之前（#2192 之前的
-        // 事故现场：sleep 在循环底，这一支把它跳过，看护提前下班、占位再没机会贴上）。
-        continue;
-      }
-      if app_document_shown(&handle) {
-        log::info!("[ComfyAPP] main first paint observed, watch stops (url={})", url);
-        return;
-      }
-      // 占位只注入一次：eval 是**就位即执行**的，注入之后这次导航就算被错误页
-      // 顶掉也无所谓——页面里开着的重试定时器会把占位重新贴回来（见
-      // MAIN_LOADING_STUB_JS 里 setInterval 的注释）。
-      if stub_visible {
-        if let Err(e) = win.eval(MAIN_LOADING_STUB_JS) {
-          log::warn!("[ComfyAPP] main loading stub eval failed: {:?}", e);
-        }
-        stub_visible = false;
-      }
     }
-    log::warn!(
-      "[ComfyAPP] main first paint watch timed out ({}s), splash kept",
-      clock.budget_secs()
-    );
-  });
+    std::thread::spawn(move || {
+        // 预算 120s 不变（原 250ms × 480）；退避：前 40 拍（10s）每 250ms ——
+        // 首帧大多落在前几秒，别让用户多等 —— 之后 500ms（#2192 统一走 poll_clock）。
+        let mut clock = poll_clock::PollClock::with_backoff(
+            Duration::from_secs(120),
+            Duration::from_millis(PROBE_INTERVAL_MS),
+            40,
+            Duration::from_millis(500),
+        );
+        while !clock.expired() {
+            // 每拍先睡：这一条是首绘看护那次事故的结构性解法 —— 原来睡在循环底、
+            // 「URL 还不是应用地址」那一支 `continue` 会跳过它，480 次探测在微秒内
+            // 烧完（守着这件事的测试在 tests 段：first_paint_watch_never_spins_without_sleeping）。
+            clock.tick();
+            let Some(win) = handle.get_webview_window("main") else {
+                return;
+            };
+            if handle
+                .try_state::<AppState>()
+                .map(|s| s.is_abandoned())
+                .unwrap_or(false)
+            {
+                return;
+            }
+            if handle
+                .try_state::<AppState>()
+                .map(|s| s.is_main_shown())
+                .unwrap_or(false)
+            {
+                log::info!("[ComfyAPP] main window shown, first paint watch stops");
+                return;
+            }
+            let url = win.url().map(|u| u.to_string()).unwrap_or_default();
+            if !is_app_url(&url) {
+                // 这一支无需自睡：拍首的 `tick()` 在任何 `continue` 之前（#2192 之前的
+                // 事故现场：sleep 在循环底，这一支把它跳过，看护提前下班、占位再没机会贴上）。
+                continue;
+            }
+            if app_document_shown(&handle) {
+                log::info!(
+                    "[ComfyAPP] main first paint observed, watch stops (url={})",
+                    url
+                );
+                return;
+            }
+            // 占位只注入一次：eval 是**就位即执行**的，注入之后这次导航就算被错误页
+            // 顶掉也无所谓——页面里开着的重试定时器会把占位重新贴回来（见
+            // MAIN_LOADING_STUB_JS 里 setInterval 的注释）。
+            if stub_visible {
+                if let Err(e) = win.eval(MAIN_LOADING_STUB_JS) {
+                    log::warn!("[ComfyAPP] main loading stub eval failed: {:?}", e);
+                }
+                stub_visible = false;
+            }
+        }
+        log::warn!(
+            "[ComfyAPP] main first paint watch timed out ({}s), splash kept",
+            clock.budget_secs()
+        );
+    });
 }
 
 /// 应用退出时回收 sidecar 整棵进程树。
@@ -1900,15 +1966,18 @@ fn watch_main_first_paint(handle: tauri::AppHandle, mut stub_visible: bool) {
 /// 而不是在 Rust 里再写一遍平台分支。
 #[cfg(not(debug_assertions))]
 fn kill_sidecar(project_root: &str, deadline: std::time::Instant) {
-  let child = SIDECAR.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
-  let Some(child) = child else { return };
-  // 插件用的 sidecar pid：先记下来，交给统一回收做第二道。
-  let pid = child.pid();
-  match child.kill() {
-    Ok(()) => log::info!("[ComfyAPP] sidecar killed via shell plugin (pid {pid})"),
-    Err(e) => log::warn!("[ComfyAPP] sidecar kill via shell plugin failed: {e:?}"),
-  }
-  reap_process_tree(project_root, pid, deadline);
+    let child = SIDECAR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    let Some(child) = child else { return };
+    // 插件用的 sidecar pid：先记下来，交给统一回收做第二道。
+    let pid = child.pid();
+    match child.kill() {
+        Ok(()) => log::info!("[ComfyAPP] sidecar killed via shell plugin (pid {pid})"),
+        Err(e) => log::warn!("[ComfyAPP] sidecar kill via shell plugin failed: {e:?}"),
+    }
+    reap_process_tree(project_root, pid, deadline);
 }
 
 /// 用编排侧的统一回收补一刀（`scripts/reap-process.mjs`）。
@@ -1918,46 +1987,48 @@ fn kill_sidecar(project_root: &str, deadline: std::time::Instant) {
 /// POSIX 上退化成单杀」那条老路的翻版。
 #[cfg(not(debug_assertions))]
 fn reap_process_tree(project_root: &str, pid: u32, deadline: std::time::Instant) {
-  if pid == 0 {
-    return;
-  }
-  if project_root.is_empty() {
-    // standalone 分发形态（无检出，#4331）：`scripts/reap-process.mjs` 在分发
-    // 目录里不存在，统一回收那条路走不通。Windows 有 Job Object 的
-    // KILL_ON_JOB_CLOSE 兜底（壳死时 OS 收整棵树）；POSIX 没有等价物——
-    // 在这里补树回收，别让 node 之下的 next-server / executor host 残留成
-    // 孤儿继续占端口与日志句柄。
-    #[cfg(unix)]
-    reap_descendants_posix(pid);
-    return;
-  }
-  let script = std::path::Path::new(project_root)
-    .join("scripts")
-    .join("reap-process.mjs");
-  if !script.is_file() {
-    log::warn!(
-      "[ComfyAPP] 统一回收脚本不存在（{}），本次只靠 shell 插件回收 sidecar",
-      script.display()
-    );
-    return;
-  }
-  let mut command = std::process::Command::new("node");
-  command.arg(&script).arg(pid.to_string()).arg("--force");
-  #[cfg(windows)]
-  {
-    // 不弹控制台窗口（POSIX 上无此常量，故走 cfg 门控而不是运行时判据）。
-    use std::os::windows::process::CommandExt;
-    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-  }
-  /* 预算来自退出回收的共享截止时刻（ISSUE #4219），不再各发一个 10s。 */
-  let budget = deadline.saturating_duration_since(std::time::Instant::now());
-  match shell_launch::run_with_budget(command, budget) {
-    Ok(out) => log::info!(
-      "[ComfyAPP] sidecar 进程树统一回收：{}",
-      String::from_utf8_lossy(&out.stdout).trim()
-    ),
-    Err(e) => log::warn!("[ComfyAPP] 统一回收未能执行（{e}）；sidecar 可能残留，见 log/nextjs/"),
-  }
+    if pid == 0 {
+        return;
+    }
+    if project_root.is_empty() {
+        // standalone 分发形态（无检出，#4331）：`scripts/reap-process.mjs` 在分发
+        // 目录里不存在，统一回收那条路走不通。Windows 有 Job Object 的
+        // KILL_ON_JOB_CLOSE 兜底（壳死时 OS 收整棵树）；POSIX 没有等价物——
+        // 在这里补树回收，别让 node 之下的 next-server / executor host 残留成
+        // 孤儿继续占端口与日志句柄。
+        #[cfg(unix)]
+        reap_descendants_posix(pid);
+        return;
+    }
+    let script = std::path::Path::new(project_root)
+        .join("scripts")
+        .join("reap-process.mjs");
+    if !script.is_file() {
+        log::warn!(
+            "[ComfyAPP] 统一回收脚本不存在（{}），本次只靠 shell 插件回收 sidecar",
+            script.display()
+        );
+        return;
+    }
+    let mut command = std::process::Command::new("node");
+    command.arg(&script).arg(pid.to_string()).arg("--force");
+    #[cfg(windows)]
+    {
+        // 不弹控制台窗口（POSIX 上无此常量，故走 cfg 门控而不是运行时判据）。
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    /* 预算来自退出回收的共享截止时刻（ISSUE #4219），不再各发一个 10s。 */
+    let budget = deadline.saturating_duration_since(std::time::Instant::now());
+    match shell_launch::run_with_budget(command, budget) {
+        Ok(out) => log::info!(
+            "[ComfyAPP] sidecar 进程树统一回收：{}",
+            String::from_utf8_lossy(&out.stdout).trim()
+        ),
+        Err(e) => {
+            log::warn!("[ComfyAPP] 统一回收未能执行（{e}）；sidecar 可能残留，见 log/nextjs/")
+        }
+    }
 }
 
 /// POSIX（Linux/macOS）standalone 退出树回收（#4331）。
@@ -1976,121 +2047,125 @@ fn reap_process_tree(project_root: &str, pid: u32, deadline: std::time::Instant)
 /// 由下方用例直呼。
 #[cfg(all(unix, any(test, not(debug_assertions))))]
 fn reap_descendants_posix(leader: u32) {
-  const MAX_DEPTH: usize = 16;
-  const MAX_PIDS: usize = 256;
-  let mut tree: Vec<u32> = vec![leader];
-  let mut frontier = vec![leader];
-  for _ in 0..MAX_DEPTH {
-    if frontier.is_empty() || tree.len() >= MAX_PIDS {
-      break;
-    }
-    let mut next = Vec::new();
-    for pid in frontier.drain(..) {
-      for child in posix_child_pids(pid) {
-        if tree.len() >= MAX_PIDS {
-          break;
+    const MAX_DEPTH: usize = 16;
+    const MAX_PIDS: usize = 256;
+    let mut tree: Vec<u32> = vec![leader];
+    let mut frontier = vec![leader];
+    for _ in 0..MAX_DEPTH {
+        if frontier.is_empty() || tree.len() >= MAX_PIDS {
+            break;
         }
-        if !tree.contains(&child) {
-          tree.push(child);
-          next.push(child);
+        let mut next = Vec::new();
+        for pid in frontier.drain(..) {
+            for child in posix_child_pids(pid) {
+                if tree.len() >= MAX_PIDS {
+                    break;
+                }
+                if !tree.contains(&child) {
+                    tree.push(child);
+                    next.push(child);
+                }
+            }
         }
-      }
+        frontier = next;
     }
-    frontier = next;
-  }
-  for pid in tree.iter().rev() {
-    // SAFETY：kill(2) 只发信号，无内存安全前提；ESRCH（目标已退出）按已回收处理。
-    unsafe {
-      libc::kill(*pid as i32, libc::SIGKILL);
+    for pid in tree.iter().rev() {
+        // SAFETY：kill(2) 只发信号，无内存安全前提；ESRCH（目标已退出）按已回收处理。
+        unsafe {
+            libc::kill(*pid as i32, libc::SIGKILL);
+        }
     }
-  }
-  log::info!(
-    "[ComfyAPP] standalone POSIX 树回收：SIGKILL {} 个进程（含 leader {leader}）",
-    tree.len()
-  );
+    log::info!(
+        "[ComfyAPP] standalone POSIX 树回收：SIGKILL {} 个进程（含 leader {leader}）",
+        tree.len()
+    );
 }
 
 /// 某进程的直接子进程（尽力而为：读不到 = 视作没有子进程）。
 #[cfg(all(unix, any(test, not(debug_assertions))))]
 fn posix_child_pids(pid: u32) -> Vec<u32> {
-  #[cfg(target_os = "linux")]
-  {
-    let mut children = Vec::new();
-    if let Ok(entries) = std::fs::read_dir("/proc") {
-      for entry in entries.flatten() {
-        let Ok(child) = entry.file_name().to_string_lossy().parse::<u32>() else {
-          continue;
-        };
-        let Ok(status) = std::fs::read_to_string(entry.path().join("status")) else {
-          continue;
-        };
-        for line in status.lines() {
-          if let Some(rest) = line.strip_prefix("PPid:") {
-            if rest.trim().parse::<u32>() == Ok(pid) {
-              children.push(child);
+    #[cfg(target_os = "linux")]
+    {
+        let mut children = Vec::new();
+        if let Ok(entries) = std::fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let Ok(child) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                    continue;
+                };
+                let Ok(status) = std::fs::read_to_string(entry.path().join("status")) else {
+                    continue;
+                };
+                for line in status.lines() {
+                    if let Some(rest) = line.strip_prefix("PPid:") {
+                        if rest.trim().parse::<u32>() == Ok(pid) {
+                            children.push(child);
+                        }
+                        break;
+                    }
+                }
             }
-            break;
-          }
         }
-      }
+        children
     }
-    children
-  }
-  #[cfg(not(target_os = "linux"))]
-  {
-    match std::process::Command::new("pgrep").arg("-P").arg(pid.to_string()).output() {
-      Ok(out) => String::from_utf8_lossy(&out.stdout)
-        .split_whitespace()
-        .filter_map(|token| token.parse::<u32>().ok())
-        .collect(),
-      Err(_) => Vec::new(),
+    #[cfg(not(target_os = "linux"))]
+    {
+        match std::process::Command::new("pgrep")
+            .arg("-P")
+            .arg(pid.to_string())
+            .output()
+        {
+            Ok(out) => String::from_utf8_lossy(&out.stdout)
+                .split_whitespace()
+                .filter_map(|token| token.parse::<u32>().ok())
+                .collect(),
+            Err(_) => Vec::new(),
+        }
     }
-  }
 }
 
 #[cfg(all(unix, test))]
 mod standalone_posix_reap_tests {
-  use super::*;
+    use super::*;
 
-  /// #4331 的行为判据：standalone（无检出）退出时，POSIX 也要把 sidecar 的
-  /// 后代一起收走，而不是只杀 node leader。真起一棵 `sh → sleep` 的小树验证。
-  #[test]
-  fn posix_tree_reap_kills_descendants_not_just_leader() {
-    let marker_path =
-      std::env::temp_dir().join(format!("comfyapp-reap-test-{}.txt", std::process::id()));
-    let _ = std::fs::remove_file(&marker_path);
-    let script = format!("sleep 61 & echo $! > {}; wait", marker_path.display());
-    let mut leader = std::process::Command::new("sh")
-      .arg("-c")
-      .arg(&script)
-      .spawn()
-      .expect("spawn sh");
-    let leader_pid = leader.id();
-    // 等 sleep 子进程落地并写下自己的 pid（$! = 最后一个后台任务的 pid）。
-    let mut child_pid = 0u32;
-    for _ in 0..50 {
-      if let Ok(text) = std::fs::read_to_string(&marker_path) {
-        if let Ok(pid) = text.trim().parse::<u32>() {
-          child_pid = pid;
-          break;
+    /// #4331 的行为判据：standalone（无检出）退出时，POSIX 也要把 sidecar 的
+    /// 后代一起收走，而不是只杀 node leader。真起一棵 `sh → sleep` 的小树验证。
+    #[test]
+    fn posix_tree_reap_kills_descendants_not_just_leader() {
+        let marker_path =
+            std::env::temp_dir().join(format!("comfyapp-reap-test-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&marker_path);
+        let script = format!("sleep 61 & echo $! > {}; wait", marker_path.display());
+        let mut leader = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(&script)
+            .spawn()
+            .expect("spawn sh");
+        let leader_pid = leader.id();
+        // 等 sleep 子进程落地并写下自己的 pid（$! = 最后一个后台任务的 pid）。
+        let mut child_pid = 0u32;
+        for _ in 0..50 {
+            if let Ok(text) = std::fs::read_to_string(&marker_path) {
+                if let Ok(pid) = text.trim().parse::<u32>() {
+                    child_pid = pid;
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
-      }
-      std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    assert!(child_pid > 0, "sleep 子进程没起来（marker 未写出）");
+        assert!(child_pid > 0, "sleep 子进程没起来（marker 未写出）");
 
-    reap_descendants_posix(leader_pid);
-    let _ = leader.wait();
+        reap_descendants_posix(leader_pid);
+        let _ = leader.wait();
 
-    // leader 与后代都不在了（kill(pid, 0) 报 ESRCH = 返回 -1）。
-    std::thread::sleep(std::time::Duration::from_millis(200));
-    // SAFETY：kill(2) 只发信号。
-    unsafe {
-      assert_ne!(libc::kill(leader_pid as i32, 0), 0, "leader 仍存活");
-      assert_ne!(libc::kill(child_pid as i32, 0), 0, "后代 sleep 仍存活");
+        // leader 与后代都不在了（kill(pid, 0) 报 ESRCH = 返回 -1）。
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        // SAFETY：kill(2) 只发信号。
+        unsafe {
+            assert_ne!(libc::kill(leader_pid as i32, 0), 0, "leader 仍存活");
+            assert_ne!(libc::kill(child_pid as i32, 0), 0, "后代 sleep 仍存活");
+        }
+        let _ = std::fs::remove_file(&marker_path);
     }
-    let _ = std::fs::remove_file(&marker_path);
-  }
 }
 
 /// 该路径是否像一个「本检出」的项目根。
@@ -2104,7 +2179,7 @@ mod standalone_posix_reap_tests {
 /// 调用入口，因此**不再**作为判据 —— 判据绑在入口形态上，就会在换入口时又静默
 /// 失效一次）。
 fn looks_like_project_root(dir: &std::path::Path) -> bool {
-  dir.join("package.json").is_file() && dir.join("scripts").join("dev-launcher.mjs").is_file()
+    dir.join("package.json").is_file() && dir.join("scripts").join("dev-launcher.mjs").is_file()
 }
 
 /// 从某个起点向上找最近的检出根（含起点自身）。
@@ -2121,14 +2196,14 @@ fn looks_like_project_root(dir: &std::path::Path) -> bool {
 /// 正是 `looks_like_project_root` 上一条注释里踩过的坑。上溯的代价是每层两次
 /// `is_file`，而它只在启动时跑一次。
 fn find_project_root_from(start: &std::path::Path) -> Option<std::path::PathBuf> {
-  let mut dir = Some(start);
-  while let Some(current) = dir {
-    if looks_like_project_root(current) {
-      return Some(current.to_path_buf());
+    let mut dir = Some(start);
+    while let Some(current) = dir {
+        if looks_like_project_root(current) {
+            return Some(current.to_path_buf());
+        }
+        dir = current.parent();
     }
-    dir = current.parent();
-  }
-  None
+    None
 }
 
 /// 尝试从 launcher 传入的环境变量读取项目根目录；
@@ -2141,24 +2216,24 @@ fn find_project_root_from(start: &std::path::Path) -> Option<std::path::PathBuf>
 /// 「注入 → exe 位置 → cwd」：注入最权威，exe 位置与本检出绑定最紧（同一份 exe
 /// 不论从哪儿双击都认得出自己的检出），cwd 则是「壳被谁在哪儿拉起」的旁证。
 fn resolve_project_root() -> String {
-  if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-    if looks_like_project_root(std::path::Path::new(&root)) {
-      return root;
+    if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
+        if looks_like_project_root(std::path::Path::new(&root)) {
+            return root;
+        }
     }
-  }
-  if let Ok(exe) = std::env::current_exe() {
-    if let Some(dir) = exe.parent() {
-      if let Some(found) = find_project_root_from(dir) {
-        return found.to_string_lossy().to_string();
-      }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if let Some(found) = find_project_root_from(dir) {
+                return found.to_string_lossy().to_string();
+            }
+        }
     }
-  }
-  if let Ok(cwd) = std::env::current_dir() {
-    if let Some(found) = find_project_root_from(&cwd) {
-      return found.to_string_lossy().to_string();
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(found) = find_project_root_from(&cwd) {
+            return found.to_string_lossy().to_string();
+        }
     }
-  }
-  String::new()
+    String::new()
 }
 
 /// 把推导出的检出根**回填进自己的环境变量**，供「比它更早的读取点」使用。
@@ -2182,19 +2257,19 @@ fn resolve_project_root() -> String {
 static PROJECT_ROOT_PUBLISHED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
 
 fn publish_project_root_env(root: &str) {
-  if root.is_empty() {
-    return;
-  }
-  PROJECT_ROOT_PUBLISHED.get_or_init(|| {
-    if let Ok(existing) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-      if !existing.trim().is_empty() {
-        return; // 外部注入优先：不覆盖「谁起的壳」这条一手证据
-      }
+    if root.is_empty() {
+        return;
     }
-    // SAFETY：写入被 [`PROJECT_ROOT_PUBLISHED`] 收敛为至多一次（ISSUE #4346），
-    // 并发写不可能发生；首写处于启动期，此刻没有并发读环境变量的路径。
-    std::env::set_var("COMFYAPP_PROJECT_ROOT", root);
-  });
+    PROJECT_ROOT_PUBLISHED.get_or_init(|| {
+        if let Ok(existing) = std::env::var("COMFYAPP_PROJECT_ROOT") {
+            if !existing.trim().is_empty() {
+                return; // 外部注入优先：不覆盖「谁起的壳」这条一手证据
+            }
+        }
+        // SAFETY：写入被 [`PROJECT_ROOT_PUBLISHED`] 收敛为至多一次（ISSUE #4346），
+        // 并发写不可能发生；首写处于启动期，此刻没有并发读环境变量的路径。
+        std::env::set_var("COMFYAPP_PROJECT_ROOT", root);
+    });
 }
 
 /// 把壳自己的 exe 路径发布给下游（编排器 → dev server → 服务生命周期）。
@@ -2208,13 +2283,13 @@ fn publish_project_root_env(root: &str) {
 static SHELL_EXE_PUBLISHED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
 
 fn publish_shell_exe_env() {
-  SHELL_EXE_PUBLISHED.get_or_init(|| {
-    if let Ok(exe) = std::env::current_exe() {
-      // SAFETY：写入被 [`SHELL_EXE_PUBLISHED`] 收敛为至多一次（ISSUE #4346）；
-      // 首写处于启动期，此刻没有并发读环境变量的路径。
-      std::env::set_var("COMFYAPP_SHELL_EXE", exe);
-    }
-  });
+    SHELL_EXE_PUBLISHED.get_or_init(|| {
+        if let Ok(exe) = std::env::current_exe() {
+            // SAFETY：写入被 [`SHELL_EXE_PUBLISHED`] 收敛为至多一次（ISSUE #4346）；
+            // 首写处于启动期，此刻没有并发读环境变量的路径。
+            std::env::set_var("COMFYAPP_SHELL_EXE", exe);
+        }
+    });
 }
 
 /// 日志插件：开发模式走 stdout（launcher 已把 stderr 重定向进
@@ -2223,56 +2298,56 @@ fn publish_shell_exe_env() {
 /// launch-and-build.md §4 日志布局：按子系统分区，新增 shell 子系统）。
 #[cfg(not(debug_assertions))]
 fn build_log_plugin(project_root: &str) -> tauri::plugin::TauriPlugin<Wry> {
-  // 保留 stdout/stderr：launcher 下壳 stderr 被重定向进 dev-launcher-stderr.log；
-  // release（windows_subsystem）下无控制台，std 对无效 stdio 句柄静默丢弃，写之无害。
-  // 生产模式另落一份壳自持日志到 `log/current/shell/shell.log`——standalone 双击无
-  // launcher 重定向，壳若在 launcher 之外崩溃仍有日志可查（launch-and-build.md §4：
-  // 按子系统分区）。
-  //
-  // 这份日志**不能走插件的 Folder target**（#3574）：它把文件句柄一直攥到进程
-  // 退出，而 `current/` 会被编排器整目录清空（启动时的崩溃补做、退出时的收包）；
-  // 清空一发生，句柄就指向已删除的文件，此后所有写入静默丢失——壳日志冻在启动
-  // 头几行，navigate_to_app / 窗口交换等全程不可观测。改走自定义 fern 分发 +
-  // 按次开合的 [`shell_launch::ResilientShellLog`]：插件的总格式化管线原样生效
-  // （行形态不变），落盘换成每次按路径重开，目录被清了下一行自己重建。
-  // 大小上限见 `shell_launch::SHELL_LOG_MAX_BYTES`。
-  let mut targets = vec![
-    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
-    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stderr),
-  ];
-  if !project_root.is_empty() {
-    // fern 经 tauri-plugin-log 的 re-export 使用（`tauri_plugin_log::fern`），
-    // 与插件内部分发共用同一版本，不新增直接依赖。
-    targets.push(tauri_plugin_log::Target::new(
-      tauri_plugin_log::TargetKind::Dispatch(tauri_plugin_log::fern::Dispatch::new().chain(
-        tauri_plugin_log::fern::Output::writer(
-          Box::new(shell_launch::ResilientShellLog::new(shell_launch::shell_log_path(
-            project_root,
-          ))),
-          "\n",
-        ),
-      )),
-    ));
-  }
-  tauri_plugin_log::Builder::new()
-    .level(log::LevelFilter::Info)
-    .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
-    .targets(targets)
-    .build()
+    // 保留 stdout/stderr：launcher 下壳 stderr 被重定向进 dev-launcher-stderr.log；
+    // release（windows_subsystem）下无控制台，std 对无效 stdio 句柄静默丢弃，写之无害。
+    // 生产模式另落一份壳自持日志到 `log/current/shell/shell.log`——standalone 双击无
+    // launcher 重定向，壳若在 launcher 之外崩溃仍有日志可查（launch-and-build.md §4：
+    // 按子系统分区）。
+    //
+    // 这份日志**不能走插件的 Folder target**（#3574）：它把文件句柄一直攥到进程
+    // 退出，而 `current/` 会被编排器整目录清空（启动时的崩溃补做、退出时的收包）；
+    // 清空一发生，句柄就指向已删除的文件，此后所有写入静默丢失——壳日志冻在启动
+    // 头几行，navigate_to_app / 窗口交换等全程不可观测。改走自定义 fern 分发 +
+    // 按次开合的 [`shell_launch::ResilientShellLog`]：插件的总格式化管线原样生效
+    // （行形态不变），落盘换成每次按路径重开，目录被清了下一行自己重建。
+    // 大小上限见 `shell_launch::SHELL_LOG_MAX_BYTES`。
+    let mut targets = vec![
+        tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+        tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stderr),
+    ];
+    if !project_root.is_empty() {
+        // fern 经 tauri-plugin-log 的 re-export 使用（`tauri_plugin_log::fern`），
+        // 与插件内部分发共用同一版本，不新增直接依赖。
+        targets.push(tauri_plugin_log::Target::new(
+            tauri_plugin_log::TargetKind::Dispatch(tauri_plugin_log::fern::Dispatch::new().chain(
+                tauri_plugin_log::fern::Output::writer(
+                    Box::new(shell_launch::ResilientShellLog::new(
+                        shell_launch::shell_log_path(project_root),
+                    )),
+                    "\n",
+                ),
+            )),
+        ));
+    }
+    tauri_plugin_log::Builder::new()
+        .level(log::LevelFilter::Info)
+        .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
+        .targets(targets)
+        .build()
 }
 
 #[cfg(debug_assertions)]
 fn build_log_plugin(_project_root: &str) -> tauri::plugin::TauriPlugin<Wry> {
-  // dev 模式：壳日志由 launcher 把 stderr 重定向进 log/current/launcher/，无需壳自持文件。
-  // 时区同样固定 UseLocal（理由见 release 分支的注释）。
-  tauri_plugin_log::Builder::new()
-    .level(log::LevelFilter::Info)
-    .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
-    .targets([
-      tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
-      tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stderr),
-    ])
-    .build()
+    // dev 模式：壳日志由 launcher 把 stderr 重定向进 log/current/launcher/，无需壳自持文件。
+    // 时区同样固定 UseLocal（理由见 release 分支的注释）。
+    tauri_plugin_log::Builder::new()
+        .level(log::LevelFilter::Info)
+        .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
+        .targets([
+            tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+            tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stderr),
+        ])
+        .build()
 }
 
 /// 窗口状态插件要记忆 / 还原的维度。
@@ -2281,7 +2356,7 @@ fn build_log_plugin(_project_root: &str) -> tauri::plugin::TauriPlugin<Wry> {
 /// （见 `apply_saved_main_window_state`），这里分叉会出现「记得住、还原不回来」
 /// 这种最难查的形态。
 fn window_state_flags() -> WindowStateFlags {
-  WindowStateFlags::SIZE | WindowStateFlags::POSITION | WindowStateFlags::MAXIMIZED
+    WindowStateFlags::SIZE | WindowStateFlags::POSITION | WindowStateFlags::MAXIMIZED
 }
 
 /// 窗口状态持久化：记忆 main / comfyui 窗口的位置、尺寸与最大化，重启后还原。
@@ -2297,11 +2372,11 @@ fn window_state_flags() -> WindowStateFlags {
 /// 套用几何的位置改到建窗那一刻并由壳立刻收回隐藏态，见
 /// `apply_saved_main_window_state`。
 fn build_window_state_plugin() -> tauri::plugin::TauriPlugin<Wry> {
-  tauri_plugin_window_state::Builder::default()
-    .with_denylist(&["splash"])
-    .skip_initial_state("main")
-    .with_state_flags(window_state_flags())
-    .build()
+    tauri_plugin_window_state::Builder::default()
+        .with_denylist(&["splash"])
+        .skip_initial_state("main")
+        .with_state_flags(window_state_flags())
+        .build()
 }
 
 /// 壳层单实例保护已按检出隔离（src-tauri/src/single_instance.rs）：launcher
@@ -2318,19 +2393,16 @@ const TRAY_ID: &str = "comfyapp-tray";
 /// 每次关窗现读（设置保存后立即生效，不做缓存）；设置损坏时回落现状，
 /// 不让一份坏文件把「关窗」变成「关不掉」。
 fn close_keep_tray_enabled(root: &str) -> bool {
-  let path = std::path::Path::new(root)
-    .join("data")
-    .join("app-settings.json");
-  let Ok(raw) = std::fs::read_to_string(path) else {
-    return false;
-  };
-  serde_json::from_str::<serde_json::Value>(&raw)
-    .ok()
-    .and_then(|v| {
-      v.get("closeKeepTray")
-        .and_then(|value| value.as_bool())
-    })
-    .unwrap_or(false)
+    let path = std::path::Path::new(root)
+        .join("data")
+        .join("app-settings.json");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .and_then(|v| v.get("closeKeepTray").and_then(|value| value.as_bool()))
+        .unwrap_or(false)
 }
 
 /// 系统托盘：应用以「不抢前台」方式显示时，用户从任务栏点开过就不需要它，
@@ -2338,46 +2410,46 @@ fn close_keep_tray_enabled(root: &str) -> bool {
 /// 因此常驻一个最小托盘——左键单击把主窗口带回前台，右键给出显示/退出。
 /// 托盘是窗口的附属入口，不改变窗口关闭语义（关主窗即退出应用）。
 fn build_tray(app: &tauri::AppHandle) -> Result<(), String> {
-  use tauri::menu::{Menu, MenuItem};
-  use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-  let open_item = MenuItem::with_id(app, "open-main", "打开主界面", true, None::<&str>)
-    .map_err(|e| e.to_string())?;
-  let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)
-    .map_err(|e| e.to_string())?;
-  let menu = Menu::with_items(app, &[&open_item, &quit_item]).map_err(|e| e.to_string())?;
+    let open_item = MenuItem::with_id(app, "open-main", "打开主界面", true, None::<&str>)
+        .map_err(|e| e.to_string())?;
+    let quit_item =
+        MenuItem::with_id(app, "quit", "退出", true, None::<&str>).map_err(|e| e.to_string())?;
+    let menu = Menu::with_items(app, &[&open_item, &quit_item]).map_err(|e| e.to_string())?;
 
-  let Some(icon) = app.default_window_icon() else {
-    // 图标资源缺失（bundle icons 被改坏）只该让托盘缺位，不该让 setup 阶段的
-    // unwrap 把整个应用带走（ISSUE #4214；调用方本来就按 WARN 兜底）。
-    return Err("默认窗口图标缺失：请检查 tauri.conf.json 的 bundle.icons 配置".to_string());
-  };
+    let Some(icon) = app.default_window_icon() else {
+        // 图标资源缺失（bundle icons 被改坏）只该让托盘缺位，不该让 setup 阶段的
+        // unwrap 把整个应用带走（ISSUE #4214；调用方本来就按 WARN 兜底）。
+        return Err("默认窗口图标缺失：请检查 tauri.conf.json 的 bundle.icons 配置".to_string());
+    };
 
-  TrayIconBuilder::with_id(TRAY_ID)
-    .icon(icon.clone())
-    .tooltip("Comfy APP")
-    .menu(&menu)
-    .show_menu_on_left_click(false)
-    .on_menu_event(|app, event| match event.id().as_ref() {
-      "open-main" => show_main_window_without_focus(app, true),
-      "quit" => app.exit(0),
-      _ => {}
-    })
-    .on_tray_icon_event(|tray, event| {
-      // 只响应「单击左键后抬起」：双击会先产生一次单击，重复唤起无副作用。
-      if let TrayIconEvent::Click {
-        button: MouseButton::Left,
-        button_state: MouseButtonState::Up,
-        ..
-      } = event
-      {
-        show_main_window_without_focus(tray.app_handle(), true);
-      }
-    })
-    .build(app)
-    .map_err(|e| e.to_string())?;
-  log::info!("[ComfyAPP] tray icon created");
-  Ok(())
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon.clone())
+        .tooltip("Comfy APP")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open-main" => show_main_window_without_focus(app, true),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            // 只响应「单击左键后抬起」：双击会先产生一次单击，重复唤起无副作用。
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window_without_focus(tray.app_handle(), true);
+            }
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    log::info!("[ComfyAPP] tray icon created");
+    Ok(())
 }
 
 /// 启动页窗口尺寸（逻辑像素）：**窗口即内容**，不铺满屏幕。
@@ -2456,7 +2528,6 @@ const MAIN_LOADING_STUB_JS: &str = r#"
 })();
 "#;
 
-
 /// 让**应用自己**清掉注入的加载占位。
 ///
 /// 注入的开头开了一个每 400ms 重新贴一次占位的定时器（内嵌错误页会换掉整个
@@ -2465,17 +2536,17 @@ const MAIN_LOADING_STUB_JS: &str = r#"
 /// 固定在窗口上的标记），而清理代码只有一行，因此放在前端根布局里——
 /// 判据与调用点见 src/app/layout.tsx 的 clearLaunchLoadingStub。
 fn main_window_clear_loading_stub(win: &tauri::WebviewWindow, phase: &str) {
-  // 清理脚本用 concat! 分组拼出来，避免在源码里出现一行的超长字符串字面量
-  // （可读性差，且编辑器/格式化工具会把行折得看不出结构）。
-  let clear_js = concat!(
-    "try { if (window.__comfyappStubTimer) { ",
-    "clearInterval(window.__comfyappStubTimer); window.__comfyappStubTimer = 0; } ",
-    "var el = document.getElementById('__comfyapp_loading_stub'); ",
-    "if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}",
-  );
-  if let Err(e) = win.eval(clear_js) {
-    log::debug!("[ComfyAPP] clear loading stub failed at {}: {:?}", phase, e);
-  }
+    // 清理脚本用 concat! 分组拼出来，避免在源码里出现一行的超长字符串字面量
+    // （可读性差，且编辑器/格式化工具会把行折得看不出结构）。
+    let clear_js = concat!(
+        "try { if (window.__comfyappStubTimer) { ",
+        "clearInterval(window.__comfyappStubTimer); window.__comfyappStubTimer = 0; } ",
+        "var el = document.getElementById('__comfyapp_loading_stub'); ",
+        "if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}",
+    );
+    if let Err(e) = win.eval(clear_js) {
+        log::debug!("[ComfyAPP] clear loading stub failed at {}: {:?}", phase, e);
+    }
 }
 
 /// 探测主窗 URL 是否已经换成应用地址。
@@ -2484,45 +2555,45 @@ fn main_window_clear_loading_stub(win: &tauri::WebviewWindow, phase: &str) {
 /// 某个端口，换端口 / 换模式（standalone 自选端口）就会静默失效，而这里真正要
 /// 区分的只有「还没导航过去」与「已经在应用上了」两种。
 fn is_app_url(url: &str) -> bool {
-  url.starts_with("http://") || url.starts_with("https://")
+    url.starts_with("http://") || url.starts_with("https://")
 }
 
 /// 主窗是否已经渲染出应用文档（而不是空白 / 内嵌错误页）。
 fn app_document_shown(handle: &tauri::AppHandle) -> bool {
-  handle
-    .get_webview_window("main")
-    .map(|w| w.eval("1").is_ok())
-    .unwrap_or(false)
+    handle
+        .get_webview_window("main")
+        .map(|w| w.eval("1").is_ok())
+        .unwrap_or(false)
 }
 
 /// 按当前显示器可用区域收一次尺寸（不越界）。
 fn clamp_to_monitor(app: &tauri::AppHandle, size: (f64, f64)) -> (f64, f64) {
-  let (mut width, mut height) = size;
-  let Ok(Some(monitor)) = app.primary_monitor() else {
-    log::warn!("[ComfyAPP] primary monitor unavailable, keeping requested splash size");
-    return (width, height);
-  };
-  let scale = monitor.scale_factor();
-  let available = monitor.size().to_logical::<f64>(scale);
-  let max_width = (available.width - 48.0).max(640.0);
-  let max_height = (available.height - 48.0).max(480.0);
-  if width > max_width || height > max_height {
-    log::info!(
-      "[ComfyAPP] splash window clamped to monitor: {:.0}x{:.0} (available {:.0}x{:.0})",
-      width.min(max_width),
-      height.min(max_height),
-      available.width,
-      available.height
-    );
-  }
-  width = width.min(max_width);
-  height = height.min(max_height);
-  (width, height)
+    let (mut width, mut height) = size;
+    let Ok(Some(monitor)) = app.primary_monitor() else {
+        log::warn!("[ComfyAPP] primary monitor unavailable, keeping requested splash size");
+        return (width, height);
+    };
+    let scale = monitor.scale_factor();
+    let available = monitor.size().to_logical::<f64>(scale);
+    let max_width = (available.width - 48.0).max(640.0);
+    let max_height = (available.height - 48.0).max(480.0);
+    if width > max_width || height > max_height {
+        log::info!(
+            "[ComfyAPP] splash window clamped to monitor: {:.0}x{:.0} (available {:.0}x{:.0})",
+            width.min(max_width),
+            height.min(max_height),
+            available.width,
+            available.height
+        );
+    }
+    width = width.min(max_width);
+    height = height.min(max_height);
+    (width, height)
 }
 
 /// 启动页初始尺寸：紧凑的一条，受显示器约束（见 SPLASH_WINDOW_SIZE）。
 fn splash_window_size(app: &tauri::AppHandle) -> (f64, f64) {
-  clamp_to_monitor(app, SPLASH_WINDOW_SIZE)
+    clamp_to_monitor(app, SPLASH_WINDOW_SIZE)
 }
 
 /// 本次启动的形态：项目根、应用 URL、启动模式与前台开关。
@@ -2531,69 +2602,69 @@ fn splash_window_size(app: &tauri::AppHandle) -> (f64, f64) {
 /// （`launch_mode` 缺席才谈得上自编排；自编排又决定前台默认值），摊平写会让
 /// 「谁先谁后」只能靠阅读顺序维持。读环境变量这件事也在这里收口。
 struct LaunchContext {
-  project_root: String,
-  app_url: String,
-  /// 主窗「首帧看护」要不要注入加载占位：dev / prebuilt 下应用首帧必然晚于
-  /// 导航（要等 next dev 首编译），而 standalone 的内嵌 server 随壳一起就绪，
-  /// 注入占位只会白闪一下（见 `watch_main_first_paint`）。
-  /// 值由**已定好的**启动模式推导（`collect` 的入参），不再自己读环境变量。
-  expect_slow_first_paint: bool,
-  /// 本次是不是「双击壳」这条链路（= 没有人替壳做过编排决策）。
-  ///
-  /// 判据是 `COMFYAPP_PROJECT_ROOT` 缺席：它是**壳内所有编排决策的前置条件**
-  /// （端口推导、单实例按检出隔离、编排脚本与日志路径都以它为锚点），只有壳自己
-  /// 从 exe 位置推导出项目根时才会缺席 —— 那正是「双击 `target/release/app.exe`」。
-  /// 用它而不是「`COMFYAPP_LAUNCH_MODE` 缺席」，是因为那条环境变量**由壳自己写**
-  /// （`ensure_launch_mode`），拿一个自己刚写的值当「有没有外部注入者」的判据，
-  /// 等于把结论当前提。
-  self_launch: bool,
-  foreground: bool,
+    project_root: String,
+    app_url: String,
+    /// 主窗「首帧看护」要不要注入加载占位：dev / prebuilt 下应用首帧必然晚于
+    /// 导航（要等 next dev 首编译），而 standalone 的内嵌 server 随壳一起就绪，
+    /// 注入占位只会白闪一下（见 `watch_main_first_paint`）。
+    /// 值由**已定好的**启动模式推导（`collect` 的入参），不再自己读环境变量。
+    expect_slow_first_paint: bool,
+    /// 本次是不是「双击壳」这条链路（= 没有人替壳做过编排决策）。
+    ///
+    /// 判据是 `COMFYAPP_PROJECT_ROOT` 缺席：它是**壳内所有编排决策的前置条件**
+    /// （端口推导、单实例按检出隔离、编排脚本与日志路径都以它为锚点），只有壳自己
+    /// 从 exe 位置推导出项目根时才会缺席 —— 那正是「双击 `target/release/app.exe`」。
+    /// 用它而不是「`COMFYAPP_LAUNCH_MODE` 缺席」，是因为那条环境变量**由壳自己写**
+    /// （`ensure_launch_mode`），拿一个自己刚写的值当「有没有外部注入者」的判据，
+    /// 等于把结论当前提。
+    self_launch: bool,
+    foreground: bool,
 }
 
 impl LaunchContext {
-  /// 按「单实例 → 路径 → 环境」的顺序收集。
-  ///
-  /// 双击壳时编排由壳自己补：起 dev-launcher.mjs、等它把服务拉起来、再把主窗
-  /// 导航过去（见 `start_own_orchestrator`）。判据见 `self_launch` 字段。
-  /// **release 才做**：debug 下的壳归 `pnpm tauri dev` 管，那时 dev server 由
-  /// beforeDevCommand 起着，壳再抢一次编排就会两边争同一个端口。
-  ///
-  /// `self_launch` 由 `run()` 在**回填环境变量之前**捕获后传进来（见
-  /// `publish_project_root_env`）：判据是「本次双击有没有外部注入者」，
-  /// 而回填之后这个判据就永远为假了 —— 在 collect 里重算等于把判据变成常量。
-  ///
-  /// `launch_mode` 同样由调用方给：它此刻**已经定过**（`run()` 在建启动页之前
-  /// 调 `ensure_launch_mode`）。原先这里自己读环境变量，而那一轮读发生在写入之前，
-  /// 于是永远读到空串、`expect_slow_first_paint` 永远为真 —— standalone 也照注入
-  /// 占位，正是本字段注释说要避免的白闪。
-  fn collect(self_launch: bool, launch_mode: &str) -> Self {
-    let project_root = resolve_project_root();
-    // 回环主机写 127.0.0.1 不写 localhost（硬规则 20）：dev server 按显式
-    // `-H 127.0.0.1` 起在 IPv4 上，导航 URL 也用同一地址，别让壳自己拼出
-    // 一份「localhost」（会先解析成 ::1，见 tcp_probe 的 ISSUE #4328 注）。
-    // 生产模式在 spawn_sidecar 中更新为实际 sidecar 端口。
-    let app_url = std::env::var("COMFYAPP_DEV_URL")
-      .unwrap_or_else(|_| default_dev_url("127.0.0.1"));
-    if self_launch {
-      log::info!(
+    /// 按「单实例 → 路径 → 环境」的顺序收集。
+    ///
+    /// 双击壳时编排由壳自己补：起 dev-launcher.mjs、等它把服务拉起来、再把主窗
+    /// 导航过去（见 `start_own_orchestrator`）。判据见 `self_launch` 字段。
+    /// **release 才做**：debug 下的壳归 `pnpm tauri dev` 管，那时 dev server 由
+    /// beforeDevCommand 起着，壳再抢一次编排就会两边争同一个端口。
+    ///
+    /// `self_launch` 由 `run()` 在**回填环境变量之前**捕获后传进来（见
+    /// `publish_project_root_env`）：判据是「本次双击有没有外部注入者」，
+    /// 而回填之后这个判据就永远为假了 —— 在 collect 里重算等于把判据变成常量。
+    ///
+    /// `launch_mode` 同样由调用方给：它此刻**已经定过**（`run()` 在建启动页之前
+    /// 调 `ensure_launch_mode`）。原先这里自己读环境变量，而那一轮读发生在写入之前，
+    /// 于是永远读到空串、`expect_slow_first_paint` 永远为真 —— standalone 也照注入
+    /// 占位，正是本字段注释说要避免的白闪。
+    fn collect(self_launch: bool, launch_mode: &str) -> Self {
+        let project_root = resolve_project_root();
+        // 回环主机写 127.0.0.1 不写 localhost（硬规则 20）：dev server 按显式
+        // `-H 127.0.0.1` 起在 IPv4 上，导航 URL 也用同一地址，别让壳自己拼出
+        // 一份「localhost」（会先解析成 ::1，见 tcp_probe 的 ISSUE #4328 注）。
+        // 生产模式在 spawn_sidecar 中更新为实际 sidecar 端口。
+        let app_url =
+            std::env::var("COMFYAPP_DEV_URL").unwrap_or_else(|_| default_dev_url("127.0.0.1"));
+        if self_launch {
+            log::info!(
         "[ComfyAPP] no external launcher owns this process (COMFYAPP_PROJECT_ROOT absent): \
          the shell orchestrates the dev stack itself (single-exe double click, ISSUE #784)"
       );
+        }
+        // 是否允许启动完成时把应用窗口顶到前台。默认 false（不打断用户正在看的
+        // 内容：启动要几十秒，用户常已切去别处）；脚本 / 终端调用可注入
+        // COMFYAPP_FOREGROUND=1 覆盖。真正的「唤起」走壳自己的第二个进程
+        // （single_instance 的 focus 通道），见 docs/standards/launch-and-build.md §1.3。
+        let foreground = shell_launch::read_foreground_env()
+            .unwrap_or_else(shell_launch::decide_front_when_self_launched);
+        Self {
+            expect_slow_first_paint: launch_mode != "standalone",
+            project_root,
+            app_url,
+            self_launch,
+            foreground,
+        }
     }
-    // 是否允许启动完成时把应用窗口顶到前台。默认 false（不打断用户正在看的
-    // 内容：启动要几十秒，用户常已切去别处）；脚本 / 终端调用可注入
-    // COMFYAPP_FOREGROUND=1 覆盖。真正的「唤起」走壳自己的第二个进程
-    // （single_instance 的 focus 通道），见 docs/standards/launch-and-build.md §1.3。
-    let foreground = shell_launch::read_foreground_env()
-      .unwrap_or_else(shell_launch::decide_front_when_self_launched);
-    Self {
-      expect_slow_first_paint: launch_mode != "standalone",
-      project_root,
-      app_url,
-      self_launch,
-      foreground,
-    }
-  }
 }
 
 /// 推导项目根、回填给子进程，并回答「本次是不是双击壳」。
@@ -2604,13 +2675,13 @@ impl LaunchContext {
 /// （`single_instance::identity_root`）紧接着就要用，双击场景下这是唯一一次机会
 /// （见 `publish_project_root_env` 的注释）。
 fn claim_project_root_env() -> (String, bool) {
-  let resolved_root = resolve_project_root();
-  let self_launch = cfg!(not(debug_assertions))
-    && std::env::var("COMFYAPP_PROJECT_ROOT").is_err()
-    && !resolved_root.is_empty();
-  publish_project_root_env(&resolved_root);
-  publish_shell_exe_env();
-  (resolved_root, self_launch)
+    let resolved_root = resolve_project_root();
+    let self_launch = cfg!(not(debug_assertions))
+        && std::env::var("COMFYAPP_PROJECT_ROOT").is_err()
+        && !resolved_root.is_empty();
+    publish_project_root_env(&resolved_root);
+    publish_shell_exe_env();
+    (resolved_root, self_launch)
 }
 
 /// 同一检出的壳是否已经在前台跑着（§1.4 按检出单实例）。
@@ -2625,121 +2696,121 @@ fn claim_project_root_env() -> (String, bool) {
 /// 短路（ISSUE #1687），而启动页是声明式窗口、每个壳进程各建一份，那只壳于是
 /// 带着一模一样的启动页活了下来：一次双击出现两个启动窗口。
 fn another_instance_owns_this_checkout() -> bool {
-  if single_instance::another_instance_running() {
-    log::info!(
-      "[ComfyAPP] another instance of this checkout is running, focus requested and exiting \
+    if single_instance::another_instance_running() {
+        log::info!(
+            "[ComfyAPP] another instance of this checkout is running, focus requested and exiting \
        (this launch did not start a window; the running instance was brought to front)"
-    );
-    return true;
-  }
-  false
+        );
+        return true;
+    }
+    false
 }
 
 /// CLI 形态（保活拉起的中介）必须在**任何**壳初始化之前分叉出去：它只做一次
 /// CreateProcess 就退出，不该建窗口、不该认领单实例身份、也不该去拉编排器
 /// （见 `detached_spawn` 模块头）。分叉了就整进程退出。
 fn exit_if_cli_detached() {
-  if let Some(code) = detached_spawn::run_from_args() {
-    std::process::exit(code);
-  }
+    if let Some(code) = detached_spawn::run_from_args() {
+        std::process::exit(code);
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  exit_if_cli_detached();
-  let (resolved_root, self_launch) = claim_project_root_env();
+    exit_if_cli_detached();
+    let (resolved_root, self_launch) = claim_project_root_env();
 
-  /* 运行模式必须在**建启动页之前**定下来：启动页从建窗那一刻起每 250ms 问一次
-   * 状态，而定得太晚就只能按「项目根推不出来」回答（规范 §7.6 第 8 层）。 */
-  let launch_mode = shell_launch::ensure_launch_mode(&resolved_root);
+    /* 运行模式必须在**建启动页之前**定下来：启动页从建窗那一刻起每 250ms 问一次
+     * 状态，而定得太晚就只能按「项目根推不出来」回答（规范 §7.6 第 8 层）。 */
+    let launch_mode = shell_launch::ensure_launch_mode(&resolved_root);
 
-  // 按检出单实例（§1.4）：必须在建任何窗口之前判定。
-  if another_instance_owns_this_checkout() {
-    return;
-  }
-  let LaunchContext {
-    project_root,
-    app_url,
-    expect_slow_first_paint,
-    self_launch,
-    foreground,
-  } = LaunchContext::collect(self_launch, &launch_mode);
+    // 按检出单实例（§1.4）：必须在建任何窗口之前判定。
+    if another_instance_owns_this_checkout() {
+        return;
+    }
+    let LaunchContext {
+        project_root,
+        app_url,
+        expect_slow_first_paint,
+        self_launch,
+        foreground,
+    } = LaunchContext::collect(self_launch, &launch_mode);
 
-  // 先写本次启动的会话标记，日志面板随后据此只展示本次启动内容。
-  // 必须在 build_log_plugin 之前：该函数不依赖日志插件，直接写 shell-launch.log。
-  shell_launch::log_session_start(&project_root);
+    // 先写本次启动的会话标记，日志面板随后据此只展示本次启动内容。
+    // 必须在 build_log_plugin 之前：该函数不依赖日志插件，直接写 shell-launch.log。
+    shell_launch::log_session_start(&project_root);
 
-  let log_plugin = build_log_plugin(&project_root);
+    let log_plugin = build_log_plugin(&project_root);
 
-  let app = tauri::Builder::default()
-    .plugin(build_window_state_plugin())
-    .plugin(log_plugin)
-    // 应用自更新：设置页「检测更新 / 更新并重启」入口（见 app-update-client.ts）。
-    // 更新源与签名公钥在 tauri.conf.json 的 plugins.updater 配置；无有效端点时
-    // check() 会返回无更新，前端据此降级提示。
-    .plugin(tauri_plugin_updater::Builder::new().build())
-    // 进程重启：更新安装完成后调 relaunch 使新版本生效；也供「重启应用」按钮用。
-    .plugin(tauri_plugin_process::init())
-    // 子进程管理（standalone sidecar 的拉起与回收）：官方 shell 插件按平台
-    // 选择机制，跨平台回收不必自己写两套（见 spawn_sidecar / kill_sidecar）。
-    // 安全取向：**不把 shell 命令暴露给前端**（caps 里不授 shell:allow-execute /
-    // allow-spawn），只有壳内 Rust 代码经 ShellExt 使用，前端窗口拿不到执行能力。
-    .plugin(tauri_plugin_shell::init())
-    // 两份 project_root：一份进 AppState（命令与 sidecar 回收用），一份留给
-    // setup 闭包（自编排要按项目根拼编排脚本路径）。`clone` 是**必要的**——
-    // 上面那条 `let LaunchContext { project_root, .. } = ...` 把所有权拆出来了，
-    // 而 manage 会把它移进状态里，闭包再引用就是 use-after-move。
-    .manage(AppState::new(
-      project_root.clone(),
-      app_url,
-      foreground,
-      launch_mode == "standalone",
-    ))
-    .invoke_handler(tauri::generate_handler![
-      get_launch_status,
-      navigate_to_app,
-      get_app_url,
-      get_launch_log,
-      get_server_activity,
-      get_app_service_exit,
-      get_app_service_liveness,
-      set_splash_compact,
-      win_close,
-      win_minimize,
-      open_comfyui_window,
-      activate_main_window,
-      should_activate_on_launch,
-      window_show_diagnostics,
-      open_devtools,
-      devtools_available
-    ])
-    // setup 闭包要求 `'static`：它要活到应用退出，因此引用的局部变量必须**捕获
-    // 所有权**（`move`），否则 `expect_slow_first_paint` 这类按值传入的局部量会在
-    // 闭包借用检查时直接编译不过（`closure may outlive the current function`）。
-    .setup(move |app| {
-      startup_setup(
-        app,
-        &SetupParts {
-          expect_slow_first_paint,
-          launch_mode,
-          project_root,
-          self_launch,
-        },
-      );
-      Ok(())
-    })
-    .build(tauri::generate_context!())
-    .expect("error while building tauri application");
+    let app = tauri::Builder::default()
+        .plugin(build_window_state_plugin())
+        .plugin(log_plugin)
+        // 应用自更新：设置页「检测更新 / 更新并重启」入口（见 app-update-client.ts）。
+        // 更新源与签名公钥在 tauri.conf.json 的 plugins.updater 配置；无有效端点时
+        // check() 会返回无更新，前端据此降级提示。
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        // 进程重启：更新安装完成后调 relaunch 使新版本生效；也供「重启应用」按钮用。
+        .plugin(tauri_plugin_process::init())
+        // 子进程管理（standalone sidecar 的拉起与回收）：官方 shell 插件按平台
+        // 选择机制，跨平台回收不必自己写两套（见 spawn_sidecar / kill_sidecar）。
+        // 安全取向：**不把 shell 命令暴露给前端**（caps 里不授 shell:allow-execute /
+        // allow-spawn），只有壳内 Rust 代码经 ShellExt 使用，前端窗口拿不到执行能力。
+        .plugin(tauri_plugin_shell::init())
+        // 两份 project_root：一份进 AppState（命令与 sidecar 回收用），一份留给
+        // setup 闭包（自编排要按项目根拼编排脚本路径）。`clone` 是**必要的**——
+        // 上面那条 `let LaunchContext { project_root, .. } = ...` 把所有权拆出来了，
+        // 而 manage 会把它移进状态里，闭包再引用就是 use-after-move。
+        .manage(AppState::new(
+            project_root.clone(),
+            app_url,
+            foreground,
+            launch_mode == "standalone",
+        ))
+        .invoke_handler(tauri::generate_handler![
+            get_launch_status,
+            navigate_to_app,
+            get_app_url,
+            get_launch_log,
+            get_server_activity,
+            get_app_service_exit,
+            get_app_service_liveness,
+            set_splash_compact,
+            win_close,
+            win_minimize,
+            open_comfyui_window,
+            activate_main_window,
+            should_activate_on_launch,
+            window_show_diagnostics,
+            open_devtools,
+            devtools_available
+        ])
+        // setup 闭包要求 `'static`：它要活到应用退出，因此引用的局部变量必须**捕获
+        // 所有权**（`move`），否则 `expect_slow_first_paint` 这类按值传入的局部量会在
+        // 闭包借用检查时直接编译不过（`closure may outlive the current function`）。
+        .setup(move |app| {
+            startup_setup(
+                app,
+                &SetupParts {
+                    expect_slow_first_paint,
+                    launch_mode,
+                    project_root,
+                    self_launch,
+                },
+            );
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
 
-  app.run(handle_run_event);
+    app.run(handle_run_event);
 }
 
 /// setup 闭包捕获的运行期量（`move` 语义需要所有权，收成一个传递面）。
 struct SetupParts {
-  expect_slow_first_paint: bool,
-  launch_mode: String,
-  project_root: String,
-  self_launch: bool,
+    expect_slow_first_paint: bool,
+    launch_mode: String,
+    project_root: String,
+    self_launch: bool,
 }
 
 /// setup 闭包的本体（#4412/#4416 之后步骤增多，run() 越过 Rust 120 行硬闸——
@@ -2751,52 +2822,52 @@ struct SetupParts {
 /// 线程（#4416）：setup 在事件循环线程上执行，同步重活期间启动页的 IPC
 /// 轮询被同一阻塞消耗。
 fn startup_setup(app: &mut tauri::App, parts: &SetupParts) {
-  // 模式在 `run()` 里就定了（必须早于启动页存在），但那一刻 **log 插件还没装上**：
-  // 插件是 Builder 链上 `.plugin(log_plugin)` 之后才生效的，`setup` 是最早的
-  // 安全点。这一行是「本次启动按哪种形态跑」在日志里唯一的落点，别删。
-  log::info!("[ComfyAPP] launch mode={}", parts.launch_mode);
-  if let Err(e) = create_splash_window(app) {
-    report_window_setup_failure(app, &e.to_string());
-  }
-  setup_splash_window(app);
+    // 模式在 `run()` 里就定了（必须早于启动页存在），但那一刻 **log 插件还没装上**：
+    // 插件是 Builder 链上 `.plugin(log_plugin)` 之后才生效的，`setup` 是最早的
+    // 安全点。这一行是「本次启动按哪种形态跑」在日志里唯一的落点，别删。
+    log::info!("[ComfyAPP] launch mode={}", parts.launch_mode);
+    if let Err(e) = create_splash_window(app) {
+        report_window_setup_failure(app, &e.to_string());
+    }
+    setup_splash_window(app);
 
-  if parts.self_launch {
-    // 残留回收（find_owned_orchestrator + reap_pid，最坏 REAPER_BUDGET(10s)
-    // + drain）是同步重活，挪到后台线程（#4416）。编排器在线程里按
-    // 「回收残留 → 起自己的」顺序推进，与窗口创建无顺序依赖。
-    let handle = app.handle().clone();
-    let project_root = parts.project_root.clone();
-    std::thread::spawn(move || start_self_orchestration(&handle, &project_root));
-  }
+    if parts.self_launch {
+        // 残留回收（find_owned_orchestrator + reap_pid，最坏 REAPER_BUDGET(10s)
+        // + drain）是同步重活，挪到后台线程（#4416）。编排器在线程里按
+        // 「回收残留 → 起自己的」顺序推进，与窗口创建无顺序依赖。
+        let handle = app.handle().clone();
+        let project_root = parts.project_root.clone();
+        std::thread::spawn(move || start_self_orchestration(&handle, &project_root));
+    }
 
-  // ── 方向 B：启动页与「应用」窗口分离 ──
-  // 装配失败（WebView2 初始化失败等，#4329）与下面 standalone 装配失败同理：
-  // Err 不能冒到 Builder::build 的 expect——那是无声崩溃。接住并写状态文件，
-  // 壳继续跑着显示失败态（详见 report_window_setup_failure）。
-  if let Err(e) = wire_startup_windows(app, parts.expect_slow_first_paint) {
-    report_window_setup_failure(app, &e.to_string());
-  }
+    // ── 方向 B：启动页与「应用」窗口分离 ──
+    // 装配失败（WebView2 初始化失败等，#4329）与下面 standalone 装配失败同理：
+    // Err 不能冒到 Builder::build 的 expect——那是无声崩溃。接住并写状态文件，
+    // 壳继续跑着显示失败态（详见 report_window_setup_failure）。
+    if let Err(e) = wire_startup_windows(app, parts.expect_slow_first_paint) {
+        report_window_setup_failure(app, &e.to_string());
+    }
 
-  // standalone 载荷缺失/损坏（ISSUE #4214）：Err 不能冒到 Builder::build 的
-  // expect——那是无声崩溃（windows_subsystem 下无控制台、无启动页）。窗口此刻
-  // 已创建：把原因与修法写进启动页轮询得到的状态文件，壳继续跑着显示失败态。
-  // sidecar 拉起带固定的 grace 睡眠（成功路径 1.5s）与端口重试（4.5s），
-  // 同样是启动关键路径上的同步重活 —— 一并挪到后台线程（#4416）。
-  #[cfg(not(debug_assertions))]
-  {
-    let handle = app.handle().clone();
-    std::thread::spawn(move || {
-      if let Err(e) = setup_standalone_runtime(&handle) {
-        report_standalone_setup_failure(&handle, &e.to_string());
-      }
-    });
-  }
+    // standalone 载荷缺失/损坏（ISSUE #4214）：Err 不能冒到 Builder::build 的
+    // expect——那是无声崩溃（windows_subsystem 下无控制台、无启动页）。窗口此刻
+    // 已创建：把原因与修法写进启动页轮询得到的状态文件，壳继续跑着显示失败态。
+    // sidecar 拉起带固定的 grace 睡眠（成功路径 1.5s）与端口重试（4.5s），
+    // 同样是启动关键路径上的同步重活 —— 一并挪到后台线程（#4416）。
+    #[cfg(not(debug_assertions))]
+    {
+        let handle = app.handle().clone();
+        std::thread::spawn(move || {
+            if let Err(e) = setup_standalone_runtime(&handle) {
+                report_standalone_setup_failure(&handle, &e.to_string());
+            }
+        });
+    }
 
-  // 托盘是「窗口只在任务栏、用户又切走了」时的兜底唤起入口：创建失败
-  // （缺图标资源 / 系统限制）只记 WARN，绝不能让整个应用起不来。
-  if let Err(e) = build_tray(app.handle()) {
-    log::warn!("[ComfyAPP] tray icon not created: {:?}", e);
-  }
+    // 托盘是「窗口只在任务栏、用户又切走了」时的兜底唤起入口：创建失败
+    // （缺图标资源 / 系统限制）只记 WARN，绝不能让整个应用起不来。
+    if let Err(e) = build_tray(app.handle()) {
+        log::warn!("[ComfyAPP] tray icon not created: {:?}", e);
+    }
 }
 
 /// 启动页与「应用」主窗的装配（ISSUE #4214 顺带：`run()` 越过 Rust 函数长度
@@ -2808,15 +2879,15 @@ fn startup_setup(app: &mut tauri::App, parts: &SetupParts) {
 /// 导航到应用 URL，加载完成后由 create_main_window 里挂的回调交换窗口。
 /// 「关闭启动页 = 放弃启动」的处理器与看门狗也在这里挂。
 fn wire_startup_windows(
-  app: &mut tauri::App,
-  expect_slow_first_paint: bool,
+    app: &mut tauri::App,
+    expect_slow_first_paint: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-  create_main_window(app)?;
-  watch_main_first_paint(app.handle().clone(), expect_slow_first_paint);
+    create_main_window(app)?;
+    watch_main_first_paint(app.handle().clone(), expect_slow_first_paint);
 
-  install_splash_close_handler(app);
-  spawn_splash_watchdog(app);
-  Ok(())
+    install_splash_close_handler(app);
+    spawn_splash_watchdog(app);
+    Ok(())
 }
 
 /// 窗口装配失败的可见出口（#4329，与 `report_standalone_setup_failure` 同族）：
@@ -2825,16 +2896,16 @@ fn wire_startup_windows(
 /// 接住后把原因与修法写进启动页轮询得到的状态文件（启动页仍在时用户能看到失败态；
 /// 启动页也没建成时，至少落了壳日志，不再是「无声 panic」）。
 fn report_window_setup_failure(app: &tauri::App, error: &str) {
-  log::error!("[ComfyAPP] startup windows setup failed: {error}");
-  shell_launch::mark_launch_failed(
-    &app.state::<AppState>().project_root(),
-    &format!(
-      "应用窗口装配失败：{error}\n\
+    log::error!("[ComfyAPP] startup windows setup failed: {error}");
+    shell_launch::mark_launch_failed(
+        &app.state::<AppState>().project_root(),
+        &format!(
+            "应用窗口装配失败：{error}\n\
        常见原因是 WebView2 运行时缺失/损坏或窗口配置异常：请安装/修复 WebView2 Runtime \
        （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
        详见 log/current/shell/shell.log。"
-    ),
-  );
+        ),
+    );
 }
 
 /// standalone 装配失败的可见出口（ISSUE #4214）：Err 不能冒到 `Builder::build`
@@ -2842,15 +2913,15 @@ fn report_window_setup_failure(app: &tauri::App, error: &str) {
 /// 此刻已创建：把原因与修法写进启动页轮询得到的状态文件，壳继续跑着显示失败态。
 #[cfg(not(debug_assertions))]
 fn report_standalone_setup_failure(app: &tauri::AppHandle, error: &str) {
-  log::error!("[ComfyAPP] standalone runtime setup failed: {error}");
-  shell_launch::mark_launch_failed(
-    &app.state::<AppState>().project_root(),
-    &format!(
-      "standalone 运行时装配失败：{error}\n\
+    log::error!("[ComfyAPP] standalone runtime setup failed: {error}");
+    shell_launch::mark_launch_failed(
+        &app.state::<AppState>().project_root(),
+        &format!(
+            "standalone 运行时装配失败：{error}\n\
        请确认安装目录 resources/static/ 下的内嵌服务随包完整分发（重新安装/解压一次），\
        详见 log/current/shell/shell.log。"
-    ),
-  );
+        ),
+    );
 }
 
 /// 双击壳（唯一的启动入口形态）：承担原先 Python 启动器的那一段编排。
@@ -2871,36 +2942,34 @@ fn report_standalone_setup_failure(app: &tauri::AppHandle, error: &str) {
 /// `&AppHandle`（#4416 起 setup 闭包把本函数挪进后台线程）：签名从 `&mut App`
 /// 收窄到句柄 —— 本函数只经 `start_own_orchestrator` 用到它。
 fn start_self_orchestration(app: &tauri::AppHandle, project_root: &str) {
-  shell_launch::ensure_launch_mode(project_root);
-  const PHASE_NOTE: &str = "壳已接手（双击 app.exe）";
-  shell_launch::write_idle_status(
-    project_root,
-    "shell-prepare",
-    "桌面壳已接手启动编排，正在检查这个检出能不能自己起…",
-    Some(shell_launch::startup_report_json(project_root, PHASE_NOTE)),
-  );
-  shell_launch::log_startup_report(project_root, PHASE_NOTE);
-  if let Some(pid) = shell_launch::find_owned_orchestrator(&project_root) {
-    log::warn!(
-      "[ComfyAPP] 上一次运行遗留的编排器仍在跑（pid {pid}），先回收它再启动本次编排"
-    );
-    /* 启动前的残留清理不在退出路径上：给完整的 REAPER_BUDGET。回收必须先于
-     * 本次编排（遗留进程占着端口），等待因此是顺序必需的；这里把「要等多久、
-     * 在等谁」写进启动页可见的状态（ISSUE #4391）——主线程在等待期间无法
-     * 处理启动页的轮询 IPC，至少让用户看到的是解释而不是无解释的冻结。 */
+    shell_launch::ensure_launch_mode(project_root);
+    const PHASE_NOTE: &str = "壳已接手（双击 app.exe）";
     shell_launch::write_idle_status(
-      project_root,
-      "shell-prepare",
-      "发现上次运行遗留的编排器，正在回收（最多约 10 秒，完成后自动继续）…",
-      Some(shell_launch::startup_report_json(project_root, PHASE_NOTE)),
+        project_root,
+        "shell-prepare",
+        "桌面壳已接手启动编排，正在检查这个检出能不能自己起…",
+        Some(shell_launch::startup_report_json(project_root, PHASE_NOTE)),
     );
-    shell_launch::reap_pid(
-      project_root,
-      pid,
-      std::time::Instant::now() + shell_launch::REAPER_BUDGET,
-    );
-  }
-  start_own_orchestrator(app, project_root);
+    shell_launch::log_startup_report(project_root, PHASE_NOTE);
+    if let Some(pid) = shell_launch::find_owned_orchestrator(&project_root) {
+        log::warn!("[ComfyAPP] 上一次运行遗留的编排器仍在跑（pid {pid}），先回收它再启动本次编排");
+        /* 启动前的残留清理不在退出路径上：给完整的 REAPER_BUDGET。回收必须先于
+         * 本次编排（遗留进程占着端口），等待因此是顺序必需的；这里把「要等多久、
+         * 在等谁」写进启动页可见的状态（ISSUE #4391）——主线程在等待期间无法
+         * 处理启动页的轮询 IPC，至少让用户看到的是解释而不是无解释的冻结。 */
+        shell_launch::write_idle_status(
+            project_root,
+            "shell-prepare",
+            "发现上次运行遗留的编排器，正在回收（最多约 10 秒，完成后自动继续）…",
+            Some(shell_launch::startup_report_json(project_root, PHASE_NOTE)),
+        );
+        shell_launch::reap_pid(
+            project_root,
+            pid,
+            std::time::Instant::now() + shell_launch::REAPER_BUDGET,
+        );
+    }
+    start_own_orchestrator(app, project_root);
 }
 
 /// 自编排：由壳自己起 dev-launcher.mjs，并把「服务就绪」这一步接到启动页那条
@@ -2916,47 +2985,45 @@ fn start_self_orchestration(app: &tauri::AppHandle, project_root: &str) {
 /// 关键是别再犯旧行为那一步——把主窗导航到一个必然连不上的地址，等于把
 /// 「还在启动」说成「坏了」。
 fn start_own_orchestrator(app: &tauri::AppHandle, project_root: &str) {
-  if !shell_launch::can_self_launch(project_root) {
-    // 自编排是**唯一**的启动路径：这里起不来就没有第二条路可退。把原因与修法
-    // 写到启动页上（原先由 Python 启动器的 msgbox 承担这个出口），别让用户对着
-    // 一个停在「正在启动」的窗口猜。
-    shell_launch::mark_launch_failed(
-      project_root,
-      "找不到启动编排器（scripts/dev-launcher.mjs）或依赖未安装。\n\
+    if !shell_launch::can_self_launch(project_root) {
+        // 自编排是**唯一**的启动路径：这里起不来就没有第二条路可退。把原因与修法
+        // 写到启动页上（原先由 Python 启动器的 msgbox 承担这个出口），别让用户对着
+        // 一个停在「正在启动」的窗口猜。
+        shell_launch::mark_launch_failed(
+            project_root,
+            "找不到启动编排器（scripts/dev-launcher.mjs）或依赖未安装。\n\
        请确认 app.exe 位于项目根的 src-tauri/target/release/ 下，并先执行 pnpm install。",
-    );
-    return;
-  }
-  match shell_launch::spawn_orchestrator(app, project_root) {
-    Ok(()) => {
-      log::info!(
-        "[ComfyAPP] 壳已自行启动编排器（node scripts/dev-launcher.mjs --mode prebuilt），\
-         这份编排器随壳退出一起回收"
-      );
-      // 编排器已拉起、还没写第一份状态：把快照推进到这一档，启动页于是能说出
-      // 「在等谁」，而不是让用户对着「暂时读不到日志」猜。
-      shell_launch::write_idle_status(
-        project_root,
-        "shell-orchestrating",
-        "编排器已启动，正在等待本地服务就绪（诊断见「查看日志」）…",
-        None,
-      );
-      shell_launch::log_launch_line(project_root, "info", "编排器已拉起，等待它写第一份状态");
-      shell_launch::attach_kill_on_close_job();
+        );
+        return;
     }
-    Err(e) => {
-      log::warn!(
-        "[ComfyAPP] 壳自编排未能启动（{e}）；故障原因见本行之上的日志"
-      );
-      shell_launch::mark_launch_failed(
-        project_root,
-        &format!(
+    match shell_launch::spawn_orchestrator(app, project_root) {
+        Ok(()) => {
+            log::info!(
+                "[ComfyAPP] 壳已自行启动编排器（node scripts/dev-launcher.mjs --mode prebuilt），\
+         这份编排器随壳退出一起回收"
+            );
+            // 编排器已拉起、还没写第一份状态：把快照推进到这一档，启动页于是能说出
+            // 「在等谁」，而不是让用户对着「暂时读不到日志」猜。
+            shell_launch::write_idle_status(
+                project_root,
+                "shell-orchestrating",
+                "编排器已启动，正在等待本地服务就绪（诊断见「查看日志」）…",
+                None,
+            );
+            shell_launch::log_launch_line(project_root, "info", "编排器已拉起，等待它写第一份状态");
+            shell_launch::attach_kill_on_close_job();
+        }
+        Err(e) => {
+            log::warn!("[ComfyAPP] 壳自编排未能启动（{e}）；故障原因见本行之上的日志");
+            shell_launch::mark_launch_failed(
+                project_root,
+                &format!(
           "无法启动本地服务（node scripts/dev-launcher.mjs 未能拉起）：{e}\n\
            请确认已安装 Node.js / pnpm，详见 log/current/launcher/ 与 log/current/shell/shell.log。"
         ),
-      );
+            );
+        }
     }
-  }
 }
 
 /// 收二次启动的「唤起前台」事件，并把配置里的 splash 窗口收成「刚好装下内容」
@@ -2965,40 +3032,40 @@ fn start_own_orchestrator(app: &tauri::AppHandle, project_root: &str) {
 /// 尺寸为什么要收窄（ISSUE #412）：窗口即内容，启动期只在屏幕中央占一小块，
 /// 不铺满屏幕留出大片空白；展开日志时由页面调 set_splash_compact(false) 放大。
 fn setup_splash_window(app: &mut tauri::App) {
-  // 按检出单实例：等待二次启动实例发来的「唤起前台」事件（见 run() 早期
-  // 判定与 single_instance 模块注释）。
-  single_instance::spawn_focus_waiter(app.handle().clone());
+    // 按检出单实例：等待二次启动实例发来的「唤起前台」事件（见 run() 早期
+    // 判定与 single_instance 模块注释）。
+    single_instance::spawn_focus_waiter(app.handle().clone());
 
-  let Some(splash) = app.get_webview_window("splash") else {
-    return;
-  };
-  /* **只在显示器上限真的收窄了尺寸时才动窗口。**
+    let Some(splash) = app.get_webview_window("splash") else {
+        return;
+    };
+    /* **只在显示器上限真的收窄了尺寸时才动窗口。**
 
-   * 声明式窗口（tauri.conf.json 的 width/height/center）已经按同一档尺寸建好
-   * 并居中过，这里无条件再 `set_size` + `center()` 一次就是**第二次居中** ——
-   * 而两次居中的口径不同：配置那条按**客户区**居中，`center()` 用**外框**
-   * （resizable 窗口的不可见边框，本机 150% 缩放下一侧 11px）。实测
-   * 2560x1600：启动页 t=+0.25s 显示在 (722,602)，setup 执行到这一步时
-   * （t=+1.6s）被挪到 (711,595) —— 差值正是边框，用户看到的是「黑框出现
-   * 一会儿后自己挪了一下」。同一个坑在页面侧已经修过一次（见 splash.html
-   * 的 applyCompact 注释）：**不允许出现第二个人去摆这个窗口**。
-   *
-   * 尺寸也只有收窄这一种情形需要壳出手；不收窄时连 `set_size` 都不该调
-   * （同尺寸的 set_size 仍会走一次窗口重排）。 */
-  let requested = SPLASH_WINDOW_SIZE;
-  let (width, height) = splash_window_size(app.handle());
-  if (width, height) != requested {
-    log::info!(
-      "[ComfyAPP] splash size clamped to monitor: {:.0}x{:.0} (requested {:.0}x{:.0})",
-      width,
-      height,
-      requested.0,
-      requested.1
-    );
-    let _ = splash.set_size(tauri::LogicalSize::new(width, height));
-    let _ = splash.center();
-  }
-  bring_splash_to_front(&splash);
+    * 声明式窗口（tauri.conf.json 的 width/height/center）已经按同一档尺寸建好
+    * 并居中过，这里无条件再 `set_size` + `center()` 一次就是**第二次居中** ——
+    * 而两次居中的口径不同：配置那条按**客户区**居中，`center()` 用**外框**
+    * （resizable 窗口的不可见边框，本机 150% 缩放下一侧 11px）。实测
+    * 2560x1600：启动页 t=+0.25s 显示在 (722,602)，setup 执行到这一步时
+    * （t=+1.6s）被挪到 (711,595) —— 差值正是边框，用户看到的是「黑框出现
+    * 一会儿后自己挪了一下」。同一个坑在页面侧已经修过一次（见 splash.html
+    * 的 applyCompact 注释）：**不允许出现第二个人去摆这个窗口**。
+    *
+    * 尺寸也只有收窄这一种情形需要壳出手；不收窄时连 `set_size` 都不该调
+    * （同尺寸的 set_size 仍会走一次窗口重排）。 */
+    let requested = SPLASH_WINDOW_SIZE;
+    let (width, height) = splash_window_size(app.handle());
+    if (width, height) != requested {
+        log::info!(
+            "[ComfyAPP] splash size clamped to monitor: {:.0}x{:.0} (requested {:.0}x{:.0})",
+            width,
+            height,
+            requested.0,
+            requested.1
+        );
+        let _ = splash.set_size(tauri::LogicalSize::new(width, height));
+        let _ = splash.center();
+    }
+    bring_splash_to_front(&splash);
 }
 
 /// 启动页首次出现时把它带到前台。
@@ -3019,20 +3086,20 @@ fn setup_splash_window(app: &mut tauri::App) {
 /// `WS_EX_TOOLWINDOW`，闪烁却落在应用主窗的任务栏按钮上，用户读到的是「后台
 /// 莫名有个红色提醒」。
 fn bring_splash_to_front(splash: &tauri::WebviewWindow) {
-  // 声明式窗口（tauri.conf.json 的 windows[0]）默认已可见，但显式 `show()` 一次
-  // 更稳：某些窗口状态插件/系统还原会把首次显示推迟，未显示的窗口 set_focus 无意义。
-  if !splash.is_visible().unwrap_or(true) {
-    let _ = splash.show();
-  }
-  if let Err(e) = splash.set_focus() {
-    log::warn!("[ComfyAPP] splash set_focus failed: {:?}", e);
-    return;
-  }
-  if splash.is_focused().unwrap_or(false) {
-    log::info!("[ComfyAPP] splash window brought to front");
-  } else {
-    log::warn!("[ComfyAPP] splash window shown but foreground not granted");
-  }
+    // 声明式窗口（tauri.conf.json 的 windows[0]）默认已可见，但显式 `show()` 一次
+    // 更稳：某些窗口状态插件/系统还原会把首次显示推迟，未显示的窗口 set_focus 无意义。
+    if !splash.is_visible().unwrap_or(true) {
+        let _ = splash.show();
+    }
+    if let Err(e) = splash.set_focus() {
+        log::warn!("[ComfyAPP] splash set_focus failed: {:?}", e);
+        return;
+    }
+    if splash.is_focused().unwrap_or(false) {
+        log::info!("[ComfyAPP] splash window brought to front");
+    } else {
+        log::warn!("[ComfyAPP] splash window shown but foreground not granted");
+    }
 }
 
 /// 为什么 main 窗上必须调 `disable_drag_drop_handler`：不调，应用内拖不进图片 /
@@ -3075,15 +3142,15 @@ fn bring_splash_to_front(splash: &tauri::WebviewWindow) {
 /// 为什么不自己存一份几何：窗口几何是用户的偏好，插件已经记着（本机实测 main
 /// 记着 maximized + 1920x1200），再存一份就又多了一个事实源（§12.18）。
 fn apply_saved_main_window_state(win: &tauri::WebviewWindow) {
-  use tauri_plugin_window_state::WindowExt;
-  if let Err(e) = win.restore_state(window_state_flags()) {
-    log::warn!("[ComfyAPP] restore main window geometry failed: {:?}", e);
-  }
-  log::info!(
-    "[ComfyAPP] main window geometry restored (visible={} maximized={})",
-    win.is_visible().unwrap_or(false),
-    win.is_maximized().unwrap_or(false)
-  );
+    use tauri_plugin_window_state::WindowExt;
+    if let Err(e) = win.restore_state(window_state_flags()) {
+        log::warn!("[ComfyAPP] restore main window geometry failed: {:?}", e);
+    }
+    log::info!(
+        "[ComfyAPP] main window geometry restored (visible={} maximized={})",
+        win.is_visible().unwrap_or(false),
+        win.is_maximized().unwrap_or(false)
+    );
 }
 
 /// 创建隐藏待命的「应用」窗口（label="main"），并挂上「页面加载完成即交换窗口」回调。
@@ -3103,75 +3170,76 @@ fn apply_saved_main_window_state(win: &tauri::WebviewWindow) {
 /// 各项与原声明式配置逐项对齐；尺寸用 [`SPLASH_WINDOW_SIZE`]（不抄第二份，
 /// 见 `splash_window_size_matches_the_shell_constant` 那条判据）。
 fn create_splash_window(app: &mut tauri::App) -> tauri::Result<()> {
-  tauri::WebviewWindowBuilder::new(app, "splash", tauri::WebviewUrl::App("splash.html".into()))
-    .title("Comfy APP 启动中")
-    .inner_size(SPLASH_WINDOW_SIZE.0, SPLASH_WINDOW_SIZE.1)
-    .min_inner_size(480.0, 200.0)
-    .center()
-    .resizable(true)
-    .decorations(false)
-    .fullscreen(false)
-    // 原配置的 backgroundColor：深色底，避免建窗到首帧之间的白闪。
-    .background_color(tauri::window::Color(0x0A, 0x0A, 0x0F, 0xFF))
-    .build()?;
-  Ok(())
+    tauri::WebviewWindowBuilder::new(app, "splash", tauri::WebviewUrl::App("splash.html".into()))
+        .title("Comfy APP 启动中")
+        .inner_size(SPLASH_WINDOW_SIZE.0, SPLASH_WINDOW_SIZE.1)
+        .min_inner_size(480.0, 200.0)
+        .center()
+        .resizable(true)
+        .decorations(false)
+        .fullscreen(false)
+        // 原配置的 backgroundColor：深色底，避免建窗到首帧之间的白闪。
+        .background_color(tauri::window::Color(0x0A, 0x0A, 0x0F, 0xFF))
+        .build()?;
+    Ok(())
 }
 
 fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
-  let main_url: tauri::Url = "about:blank"
-    .parse()
-    .unwrap_or_else(|_| tauri::Url::parse(&default_dev_url("127.0.0.1")).unwrap());
-  let app_handle_for_page = app.handle().clone();
-  let _main_win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(main_url))
-    .title("Comfy APP")
-    .inner_size(1280.0, 800.0)
-    .min_inner_size(1024.0, 700.0)
-    .center()
-    .resizable(true)
-    .fullscreen(false)
-    // 关闭原生装饰：标题行由前端 ShellTabs / TitleBarTabs 接管，页签直接
-    // 显示在标题行（ISSUE #310 / #200），不再额外占用应用内区域。拖拽与
-    // 最小化/最大化/关闭由 window-controls-client 调 Tauri window API 补齐，
-    // 对应权限见 capabilities/{default,remote}.json。
-    .decorations(false)
-    .visible(false)
-    // 首次显示必须「不激活」：tao 对 focused(false) 的窗口在首次 show() 时走
-    // ShowWindow(SW_SHOWNOACTIVATE)（见 tao window_state.rs 的
-    // MARKER_DONT_FOCUS），窗口进任务栏但不向前台要焦点——否则交接瞬间
-    // show() 自带的激活语义会由 Windows 把前台放行给主窗，「不打断用户」
-    // 的策略在启动页关闭那一刻被架空（表现为双击启动完成后窗口弹到最前）。
-    // 显式唤起（托盘 / 二次启动 / 启动器判决给前台）仍走 set_focus()，
-    // 不受本标记影响。
-    .focused(false)
-    // 关掉 WebView2 的**原生拖放拦截**：不关，页签里的 ComfyUI 收不到 HTML5
-    // 拖放事件，图片/工作流拖进去毫无反应（浏览器整窗打开同一地址却正常）。
-    // 判据与查证方式见 `main_window_native_drag_disabled`（函数注释里写全了
-    // 「为什么 wry 的默认值是 true」与改回默认值的后果）。
-    .disable_drag_drop_handler()
-    .on_page_load(move |_win, payload| {
-      if payload.event() == tauri::webview::PageLoadEvent::Finished {
-        on_main_page_finished(&app_handle_for_page, payload.url().clone());
-      }
-    })
-    .build()?;
-  // 关主窗的语义由设置 `closeKeepTray` 决定（ISSUE #4680）：默认关窗即退出
-  //（RunEvent::Exit 里回收进程树）；勾选后关窗只隐藏主窗，应用与 ComfyUI
-  // 等后台服务继续运行，托盘图标保留——从托盘「打开主界面」恢复，托盘
-  // 菜单「退出」才真正退出。设置在关窗那一刻现读（保存后立即生效）。
-  let close_watch = _main_win.clone();
-  _main_win.on_window_event(move |event| {
-    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-      let root = close_watch.app_handle().state::<AppState>().project_root();
-      if close_keep_tray_enabled(&root) {
-        api.prevent_close();
-        let _ = close_watch.hide();
-        log::info!(
-          "[ComfyAPP] main window close requested: kept running in tray (closeKeepTray)"
-        );
-      }
-    }
-  });
-  Ok(())
+    let main_url: tauri::Url = "about:blank"
+        .parse()
+        .unwrap_or_else(|_| tauri::Url::parse(&default_dev_url("127.0.0.1")).unwrap());
+    let app_handle_for_page = app.handle().clone();
+    let _main_win =
+        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(main_url))
+            .title("Comfy APP")
+            .inner_size(1280.0, 800.0)
+            .min_inner_size(1024.0, 700.0)
+            .center()
+            .resizable(true)
+            .fullscreen(false)
+            // 关闭原生装饰：标题行由前端 ShellTabs / TitleBarTabs 接管，页签直接
+            // 显示在标题行（ISSUE #310 / #200），不再额外占用应用内区域。拖拽与
+            // 最小化/最大化/关闭由 window-controls-client 调 Tauri window API 补齐，
+            // 对应权限见 capabilities/{default,remote}.json。
+            .decorations(false)
+            .visible(false)
+            // 首次显示必须「不激活」：tao 对 focused(false) 的窗口在首次 show() 时走
+            // ShowWindow(SW_SHOWNOACTIVATE)（见 tao window_state.rs 的
+            // MARKER_DONT_FOCUS），窗口进任务栏但不向前台要焦点——否则交接瞬间
+            // show() 自带的激活语义会由 Windows 把前台放行给主窗，「不打断用户」
+            // 的策略在启动页关闭那一刻被架空（表现为双击启动完成后窗口弹到最前）。
+            // 显式唤起（托盘 / 二次启动 / 启动器判决给前台）仍走 set_focus()，
+            // 不受本标记影响。
+            .focused(false)
+            // 关掉 WebView2 的**原生拖放拦截**：不关，页签里的 ComfyUI 收不到 HTML5
+            // 拖放事件，图片/工作流拖进去毫无反应（浏览器整窗打开同一地址却正常）。
+            // 判据与查证方式见 `main_window_native_drag_disabled`（函数注释里写全了
+            // 「为什么 wry 的默认值是 true」与改回默认值的后果）。
+            .disable_drag_drop_handler()
+            .on_page_load(move |_win, payload| {
+                if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                    on_main_page_finished(&app_handle_for_page, payload.url().clone());
+                }
+            })
+            .build()?;
+    // 关主窗的语义由设置 `closeKeepTray` 决定（ISSUE #4680）：默认关窗即退出
+    //（RunEvent::Exit 里回收进程树）；勾选后关窗只隐藏主窗，应用与 ComfyUI
+    // 等后台服务继续运行，托盘图标保留——从托盘「打开主界面」恢复，托盘
+    // 菜单「退出」才真正退出。设置在关窗那一刻现读（保存后立即生效）。
+    let close_watch = _main_win.clone();
+    _main_win.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            let root = close_watch.app_handle().state::<AppState>().project_root();
+            if close_keep_tray_enabled(&root) {
+                api.prevent_close();
+                let _ = close_watch.hide();
+                log::info!(
+                    "[ComfyAPP] main window close requested: kept running in tray (closeKeepTray)"
+                );
+            }
+        }
+    });
+    Ok(())
 }
 
 /// main 窗口「加载完成」时的交接判定。
@@ -3191,10 +3259,10 @@ fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
 /// 自带最小化 / 关闭，窗口可正常关（关窗语义仍走 CloseRequested →
 /// closeKeepTray 那条路，与前端那颗关闭按钮同一出口）。
 fn show_native_title_bar_while_offline(win: &tauri::WebviewWindow, why: &str) {
-  match win.set_decorations(true) {
-    Ok(_) => log::warn!("[ComfyAPP] 已恢复原生标题栏（{why}）：错误页上也有可点的关闭按钮"),
-    Err(e) => log::warn!("[ComfyAPP] 恢复原生标题栏失败（{why}）: {e:?}"),
-  }
+    match win.set_decorations(true) {
+        Ok(_) => log::warn!("[ComfyAPP] 已恢复原生标题栏（{why}）：错误页上也有可点的关闭按钮"),
+        Err(e) => log::warn!("[ComfyAPP] 恢复原生标题栏失败（{why}）: {e:?}"),
+    }
 }
 
 /// 应用页面真正加载回来（Finished 且探测可达）→ 把标题行交还前端。
@@ -3202,71 +3270,71 @@ fn show_native_title_bar_while_offline(win: &tauri::WebviewWindow, why: &str) {
 /// 与 [`show_native_title_bar_while_offline`] 成对：错误态借出去的原生标题栏
 /// 不能常驻，否则应用恢复后会出现「原生条 + 前端标题行」两层。
 fn restore_custom_title_bar(win: &tauri::WebviewWindow, why: &str) {
-  if let Err(e) = win.set_decorations(false) {
-    log::debug!("[ComfyAPP] 交还前端标题行失败（{why}）: {e:?}");
-  }
+    if let Err(e) = win.set_decorations(false) {
+        log::debug!("[ComfyAPP] 交还前端标题行失败（{why}）: {e:?}");
+    }
 }
 
 fn on_main_page_finished(handle: &tauri::AppHandle, url: tauri::Url) {
-  let url_str = url.as_str();
-  log::info!("[ComfyAPP] main window Finished: {}", url_str);
-  if url_str.is_empty()
-    || url_str.starts_with("about:blank")
-    || url_str.starts_with("tauri://")
-    || url_str.starts_with("https://tauri.localhost")
-    || (!url_str.starts_with("http://") && !url_str.starts_with("https://"))
-  {
-    log::debug!("[ComfyAPP] ignoring initial/non-app page load");
-    return;
-  }
-  // 交接只在启动页还在时发生（ISSUE #3562）：启动完成后应用内的整页导航 /
-  // 重载同样会触发 Finished，再走一遍交接就会把已可见的主窗重新激活一次。
-  if handle.get_webview_window("splash").is_none() {
-    /* 交接完成后的再次加载（用户刷新 / 整页跳转）：页面不可达 = 眼前就是
-     * 内嵌错误页 —— 把原生标题栏还回来，错误页上也有可点的关闭按钮
-     * （ISSUE #4696）；可达 = 正常页面回来了，把标题行交还前端（若错误态
-     * 借过原生标题栏）。探测预算与下面交接那一步同口径（3s）。 */
-    if let Some(main) = handle.get_webview_window("main") {
-      if url_reachable_bounded(&url, Duration::from_millis(3000)) {
-        restore_custom_title_bar(&main, "应用页面已恢复可达");
-      } else {
-        show_native_title_bar_while_offline(&main, "交接后页面不可达（内嵌错误页）");
-      }
+    let url_str = url.as_str();
+    log::info!("[ComfyAPP] main window Finished: {}", url_str);
+    if url_str.is_empty()
+        || url_str.starts_with("about:blank")
+        || url_str.starts_with("tauri://")
+        || url_str.starts_with("https://tauri.localhost")
+        || (!url_str.starts_with("http://") && !url_str.starts_with("https://"))
+    {
+        log::debug!("[ComfyAPP] ignoring initial/non-app page load");
+        return;
     }
-    log::debug!("[ComfyAPP] window handover already done, ignoring page load");
-    return;
-  }
-  log::info!("[ComfyAPP] app page loaded, swapping windows");
-  // 用户已在启动期关闭启动页（放弃本次启动）：壳正在退出，别再把主窗显示出来
-  // （否则用户关闭后过一会儿窗口又自己冒出来）。
-  let abandoned = handle
-    .try_state::<AppState>()
-    .map(|s| s.is_abandoned())
-    .unwrap_or(false);
-  if abandoned {
-    log::info!("[ComfyAPP] launch abandoned by user, skip window swap");
-    return;
-  }
-  // 主线程（页面加载回调）不做可能无界阻塞的系统调用：解析 + 连接整体移出，
-  // 这里只做有上限的等待（ISSUE #4336）。预算 3s：正常回环探测瞬回，最坏
-  // 合法情形（两个地址各 1s 连接超时）也覆盖得住；只有 DNS 卡死才会等满，
-  // 那时按不可达交给重导航循环（它在后台线程用无界探测继续追）。
-  if !url_reachable_bounded(&url, Duration::from_millis(3000)) {
-    log::warn!("[ComfyAPP] swap aborted, app url unreachable: {}", url_str);
-    // 页面是内嵌错误页时占位会被导航冲掉：再补一次，直到重导航把真页面带回来
-    watch_main_first_paint(handle.clone(), true);
-    spawn_renavigate(handle.clone(), url);
-    return;
-  }
-  // 交接的这一刻就把占位清掉，别让它多压一帧真界面；应用侧在根布局挂载时
-  // 还会再清一次（两道都失败时占位最多自存 20s，见 MAIN_LOADING_STUB_JS）。
-  if let Some(main) = handle.get_webview_window("main") {
-    main_window_clear_loading_stub(&main, "swap");
-  }
-  // 启动期可能已过了几十秒，用户很可能切到了别的窗口：这里只把应用显示到
-  // 任务栏并做闪烁提醒，不把窗口顶到前台（见 show_main_window_without_focus）。
-  show_main_window_without_focus(handle, false);
-  close_splash_window(handle);
+    // 交接只在启动页还在时发生（ISSUE #3562）：启动完成后应用内的整页导航 /
+    // 重载同样会触发 Finished，再走一遍交接就会把已可见的主窗重新激活一次。
+    if handle.get_webview_window("splash").is_none() {
+        /* 交接完成后的再次加载（用户刷新 / 整页跳转）：页面不可达 = 眼前就是
+         * 内嵌错误页 —— 把原生标题栏还回来，错误页上也有可点的关闭按钮
+         * （ISSUE #4696）；可达 = 正常页面回来了，把标题行交还前端（若错误态
+         * 借过原生标题栏）。探测预算与下面交接那一步同口径（3s）。 */
+        if let Some(main) = handle.get_webview_window("main") {
+            if url_reachable_bounded(&url, Duration::from_millis(3000)) {
+                restore_custom_title_bar(&main, "应用页面已恢复可达");
+            } else {
+                show_native_title_bar_while_offline(&main, "交接后页面不可达（内嵌错误页）");
+            }
+        }
+        log::debug!("[ComfyAPP] window handover already done, ignoring page load");
+        return;
+    }
+    log::info!("[ComfyAPP] app page loaded, swapping windows");
+    // 用户已在启动期关闭启动页（放弃本次启动）：壳正在退出，别再把主窗显示出来
+    // （否则用户关闭后过一会儿窗口又自己冒出来）。
+    let abandoned = handle
+        .try_state::<AppState>()
+        .map(|s| s.is_abandoned())
+        .unwrap_or(false);
+    if abandoned {
+        log::info!("[ComfyAPP] launch abandoned by user, skip window swap");
+        return;
+    }
+    // 主线程（页面加载回调）不做可能无界阻塞的系统调用：解析 + 连接整体移出，
+    // 这里只做有上限的等待（ISSUE #4336）。预算 3s：正常回环探测瞬回，最坏
+    // 合法情形（两个地址各 1s 连接超时）也覆盖得住；只有 DNS 卡死才会等满，
+    // 那时按不可达交给重导航循环（它在后台线程用无界探测继续追）。
+    if !url_reachable_bounded(&url, Duration::from_millis(3000)) {
+        log::warn!("[ComfyAPP] swap aborted, app url unreachable: {}", url_str);
+        // 页面是内嵌错误页时占位会被导航冲掉：再补一次，直到重导航把真页面带回来
+        watch_main_first_paint(handle.clone(), true);
+        spawn_renavigate(handle.clone(), url);
+        return;
+    }
+    // 交接的这一刻就把占位清掉，别让它多压一帧真界面；应用侧在根布局挂载时
+    // 还会再清一次（两道都失败时占位最多自存 20s，见 MAIN_LOADING_STUB_JS）。
+    if let Some(main) = handle.get_webview_window("main") {
+        main_window_clear_loading_stub(&main, "swap");
+    }
+    // 启动期可能已过了几十秒，用户很可能切到了别的窗口：这里只把应用显示到
+    // 任务栏并做闪烁提醒，不把窗口顶到前台（见 show_main_window_without_focus）。
+    show_main_window_without_focus(handle, false);
+    close_splash_window(handle);
 }
 
 /// 启动页关闭 = 放弃本次启动，整个应用直接退出。
@@ -3278,27 +3346,27 @@ fn on_main_page_finished(handle: &tauri::AppHandle, url: tauri::Url) {
 /// 任务栏不再残留。
 /// 正常交接（壳自己关启动页）时主窗已经显示，走不到这条退出路径。
 fn install_splash_close_handler(app: &mut tauri::App) {
-  let handle_for_splash_close = app.handle().clone();
-  if let Some(splash_for_close) = app.get_webview_window("splash") {
-    splash_for_close.on_window_event(move |event| {
-      if let tauri::WindowEvent::CloseRequested { .. } = event {
-        let main_visible = handle_for_splash_close
-          .get_webview_window("main")
-          .map(|m| m.is_visible().unwrap_or(false))
-          .unwrap_or(false);
-        if main_visible {
-          return;
-        }
-        if let Some(state) = handle_for_splash_close.try_state::<AppState>() {
-          state.mark_abandoned();
-        }
-        log::info!(
+    let handle_for_splash_close = app.handle().clone();
+    if let Some(splash_for_close) = app.get_webview_window("splash") {
+        splash_for_close.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let main_visible = handle_for_splash_close
+                    .get_webview_window("main")
+                    .map(|m| m.is_visible().unwrap_or(false))
+                    .unwrap_or(false);
+                if main_visible {
+                    return;
+                }
+                if let Some(state) = handle_for_splash_close.try_state::<AppState>() {
+                    state.mark_abandoned();
+                }
+                log::info!(
           "[ComfyAPP] splash closed while main window hidden, exiting app (launch abandoned)"
         );
-        handle_for_splash_close.exit(0);
-      }
-    });
-  }
+                handle_for_splash_close.exit(0);
+            }
+        });
+    }
 }
 
 /// 启动页看门狗（仅 custom-protocol 构建）。
@@ -3312,62 +3380,67 @@ fn install_splash_close_handler(app: &mut tauri::App) {
 /// 导航回去，保证进度界面必然恢复。
 #[cfg(feature = "custom-protocol")]
 fn spawn_splash_watchdog(app: &mut tauri::App) {
-  let handle = app.handle().clone();
-  std::thread::spawn(move || {
-    // 等启动页创建并拿到基准 URL（= 配置解析出的内嵌资源地址）
-    // 100ms × 50 ≈ 5s 预算 —— #2192 起统一走 poll_clock。
-    let mut base: Option<tauri::Url> = None;
-    let mut base_clock =
-      poll_clock::PollClock::new(Duration::from_secs(5), Duration::from_millis(100));
-    while !base_clock.expired() {
-      base_clock.tick();
-      match handle.get_webview_window("splash") {
-        None => return, // 启动页已关闭（秒就绪），无需看门狗
-        Some(s) => {
-          if let Ok(u) = s.url() {
-            if u.as_str().ends_with("splash.html") {
-              base = Some(u);
-              break;
+    let handle = app.handle().clone();
+    std::thread::spawn(move || {
+        // 等启动页创建并拿到基准 URL（= 配置解析出的内嵌资源地址）
+        // 100ms × 50 ≈ 5s 预算 —— #2192 起统一走 poll_clock。
+        let mut base: Option<tauri::Url> = None;
+        let mut base_clock =
+            poll_clock::PollClock::new(Duration::from_secs(5), Duration::from_millis(100));
+        while !base_clock.expired() {
+            base_clock.tick();
+            match handle.get_webview_window("splash") {
+                None => return, // 启动页已关闭（秒就绪），无需看门狗
+                Some(s) => {
+                    if let Ok(u) = s.url() {
+                        if u.as_str().ends_with("splash.html") {
+                            base = Some(u);
+                            break;
+                        }
+                    }
+                }
             }
-          }
         }
-      }
-    }
-    let Some(splash_url) = base else {
-      /* 启动页的 WebView 没起来（现场：WebView2 建窗报 0x80070057 参数错误）：
-       * 窗口对象在、但 `url()` 永远是空 / about:blank，页面 JS 从不执行，于是
-       * 没人会调 `navigate_to_app`。此时再等下去也没有出口，改走「无启动页」
-       * 兜底（等应用端口就绪 → 导航主窗 → 显示主窗）。 */
-      log::warn!(
+        let Some(splash_url) = base else {
+            /* 启动页的 WebView 没起来（现场：WebView2 建窗报 0x80070057 参数错误）：
+             * 窗口对象在、但 `url()` 永远是空 / about:blank，页面 JS 从不执行，于是
+             * 没人会调 `navigate_to_app`。此时再等下去也没有出口，改走「无启动页」
+             * 兜底（等应用端口就绪 → 导航主窗 → 显示主窗）。 */
+            log::warn!(
         "[ComfyAPP] splash watchdog: base url not seen in 5s（启动页 WebView 未生效），回退到「无启动页」兜底"
       );
-      fallback_without_splash(&handle);
-      return;
-    };
-    log::info!("[ComfyAPP] splash watchdog: base url {}", splash_url);
-    // 1s × 300 ≈ 300s —— 漂移看护是常驻形的（窗口活着就要看），预算给满五分钟。
-    let mut drift_clock =
-      poll_clock::PollClock::new(Duration::from_secs(300), Duration::from_secs(1));
-    while !drift_clock.expired() {
-      drift_clock.tick();
-      let Some(s) = handle.get_webview_window("splash") else { return };
-      // 判据只有一条：当前 URL 不是内嵌的启动页地址。**必须排除「窗口已不可用」**
-      // ——url() 出错（窗口正在销毁）时不能当作「漂移了」再导航回去，否则交接
-      // 瞬间的关闭动作会被这条看门狗抢回去。
-      match s.url() {
-        Ok(cur) if cur == splash_url => {}
-        Ok(cur) => {
-          log::warn!("[ComfyAPP] splash watchdog: url drifted to {}, restoring", cur);
-          if let Err(e) = s.navigate(splash_url.clone()) {
-            log::warn!("[ComfyAPP] splash watchdog: restore failed: {:?}", e);
-          }
+            fallback_without_splash(&handle);
+            return;
+        };
+        log::info!("[ComfyAPP] splash watchdog: base url {}", splash_url);
+        // 1s × 300 ≈ 300s —— 漂移看护是常驻形的（窗口活着就要看），预算给满五分钟。
+        let mut drift_clock =
+            poll_clock::PollClock::new(Duration::from_secs(300), Duration::from_secs(1));
+        while !drift_clock.expired() {
+            drift_clock.tick();
+            let Some(s) = handle.get_webview_window("splash") else {
+                return;
+            };
+            // 判据只有一条：当前 URL 不是内嵌的启动页地址。**必须排除「窗口已不可用」**
+            // ——url() 出错（窗口正在销毁）时不能当作「漂移了」再导航回去，否则交接
+            // 瞬间的关闭动作会被这条看门狗抢回去。
+            match s.url() {
+                Ok(cur) if cur == splash_url => {}
+                Ok(cur) => {
+                    log::warn!(
+                        "[ComfyAPP] splash watchdog: url drifted to {}, restoring",
+                        cur
+                    );
+                    if let Err(e) = s.navigate(splash_url.clone()) {
+                        log::warn!("[ComfyAPP] splash watchdog: restore failed: {:?}", e);
+                    }
+                }
+                Err(e) => {
+                    log::debug!("[ComfyAPP] splash watchdog: url unavailable ({:?})", e);
+                }
+            }
         }
-        Err(e) => {
-          log::debug!("[ComfyAPP] splash watchdog: url unavailable ({:?})", e);
-        }
-      }
-    }
-  });
+    });
 }
 
 /// custom-protocol 关闭时（tauri dev）不需要看门狗：启动页由 dev server 提供，
@@ -3389,37 +3462,40 @@ fn spawn_splash_watchdog(_app: &mut tauri::App) {}
 /// `&AppHandle`（#4416 起 setup 闭包把本函数挪进后台线程）：sidecar 拉起与
 /// splash 资产检查都经 Manager trait，句柄即可，不再需要 `&mut App`。
 fn setup_standalone_runtime(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-  // 启动模式的**唯一读取点**就在本函数里（原先由 run() 读一次再传进来，于是
-  // 同一个环境变量在两处被解读，改一处判据就会悄悄分叉）。
-  let launch_mode = std::env::var("COMFYAPP_LAUNCH_MODE").unwrap_or_default();
-  if launch_mode == "standalone" {
-    // standalone（检出里没有编排器）：必须启动内嵌 server（缺失时 spawn_sidecar 会报错）。
-    // 项目根一并传下去：sidecar 终止时壳要用它落「应用服务结束原因」
-    // （ISSUE #1692）。standalone 下项目根可能就是空串（安装目录里没有检出），
-    // 那种情况记录写不出去——写侧按静默处理，界面退回「没有原因可讲」。
-    spawn_sidecar(
-      app,
-      &std::env::var("COMFYAPP_PROJECT_ROOT").unwrap_or_default(),
-    )?;
-  } else {
-    // prebuilt：壳直接加载 COMFYAPP_DEV_URL（由 dev-launcher.mjs 起 dev server），
-    // 不启动 standalone sidecar。
-    log::info!(
-      "[ComfyAPP] launch mode={:?}，跳过 standalone sidecar，使用 dev URL",
-      launch_mode
-    );
-  }
+    // 启动模式的**唯一读取点**就在本函数里（原先由 run() 读一次再传进来，于是
+    // 同一个环境变量在两处被解读，改一处判据就会悄悄分叉）。
+    let launch_mode = std::env::var("COMFYAPP_LAUNCH_MODE").unwrap_or_default();
+    if launch_mode == "standalone" {
+        // standalone（检出里没有编排器）：必须启动内嵌 server（缺失时 spawn_sidecar 会报错）。
+        // 项目根一并传下去：sidecar 终止时壳要用它落「应用服务结束原因」
+        // （ISSUE #1692）。standalone 下项目根可能就是空串（安装目录里没有检出），
+        // 那种情况记录写不出去——写侧按静默处理，界面退回「没有原因可讲」。
+        spawn_sidecar(
+            app,
+            &std::env::var("COMFYAPP_PROJECT_ROOT").unwrap_or_default(),
+        )?;
+    } else {
+        // prebuilt：壳直接加载 COMFYAPP_DEV_URL（由 dev-launcher.mjs 起 dev server），
+        // 不启动 standalone sidecar。
+        log::info!(
+            "[ComfyAPP] launch mode={:?}，跳过 standalone sidecar，使用 dev URL",
+            launch_mode
+        );
+    }
 
-  // 启动页资源缺失兜底（详见 navigate_when_ready 注释）：
-  // 老版本 app.exe 未嵌入 splash.html，窗口会 404 黑屏且无法自动跳转，
-  // 这里检测不到启动页就直接等应用地址就绪后导航，避免永久黑屏。
-  let has_splash = app.asset_resolver().get("splash.html".to_string()).is_some();
-  log::info!("[ComfyAPP] splash.html embedded: {}", has_splash);
-  if !has_splash {
-    log::warn!("[ComfyAPP] splash.html 未嵌入，启动页不可用，走「无启动页」兜底");
-    fallback_without_splash(app);
-  }
-  Ok(())
+    // 启动页资源缺失兜底（详见 navigate_when_ready 注释）：
+    // 老版本 app.exe 未嵌入 splash.html，窗口会 404 黑屏且无法自动跳转，
+    // 这里检测不到启动页就直接等应用地址就绪后导航，避免永久黑屏。
+    let has_splash = app
+        .asset_resolver()
+        .get("splash.html".to_string())
+        .is_some();
+    log::info!("[ComfyAPP] splash.html embedded: {}", has_splash);
+    if !has_splash {
+        log::warn!("[ComfyAPP] splash.html 未嵌入，启动页不可用，走「无启动页」兜底");
+        fallback_without_splash(app);
+    }
+    Ok(())
 }
 
 /// 应用运行期事件回调。
@@ -3428,30 +3504,30 @@ fn setup_standalone_runtime(app: &tauri::AppHandle) -> Result<(), Box<dyn std::e
 /// 的情形补一条日志，便于对照「双击了却没看到界面」的反馈。关窗即退出，不做
 /// 「最小化到托盘」。
 fn handle_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
-  match event {
-    tauri::RunEvent::Exit => {
-      let root = app.state::<AppState>().project_root();
-      /* 退出回收的**总预算**（ISSUE #4219）：编排器与 sidecar 两段回收串行，
-       * 各自独立预算的叠加会把关窗后的假死拉长到 20s 量级——共享同一个截止
-       * 时刻，后一段只拿剩余时间。 */
-      let exit_deadline = std::time::Instant::now() + Duration::from_secs(12);
-      // 先收自己起的编排器（它下面还挂着 dev server 整棵树），再收 standalone
-      // sidecar：前者是 dev/prebuilt 链路的根，后者只在内嵌 server 模式存在。
-      if shell_launch::is_owning() {
-        log::info!("[ComfyAPP] exiting, reaping the orchestrator started by this shell");
-        shell_launch::reap(&root, exit_deadline);
-      }
-      #[cfg(not(debug_assertions))]
-      kill_sidecar(&root, exit_deadline);
-    }
-    tauri::RunEvent::ExitRequested { code, .. } => {
-      /* 壳的退出码是「谁结束了这次启动」在壳侧唯一可靠的出口：prebuilt 链路里
-       * dev server 的退出码对三种成因完全一样（见 dev-launcher.mjs 的
-       * downstreamExitKind），而壳写下的这一行会随 stderr 进
-       * log/current/launcher/dev-launcher-stderr.log，启动器能据此把「壳自己退出」与
-       * 「壳被杀」分开。异常码（0 以外的）一律记 warn：正常路径是交接完成后
-       * 关主窗（code=None）与「关掉启动页 = 放弃启动」（exit(0)）。 */
-      match code {
+    match event {
+        tauri::RunEvent::Exit => {
+            let root = app.state::<AppState>().project_root();
+            /* 退出回收的**总预算**（ISSUE #4219）：编排器与 sidecar 两段回收串行，
+             * 各自独立预算的叠加会把关窗后的假死拉长到 20s 量级——共享同一个截止
+             * 时刻，后一段只拿剩余时间。 */
+            let exit_deadline = std::time::Instant::now() + Duration::from_secs(12);
+            // 先收自己起的编排器（它下面还挂着 dev server 整棵树），再收 standalone
+            // sidecar：前者是 dev/prebuilt 链路的根，后者只在内嵌 server 模式存在。
+            if shell_launch::is_owning() {
+                log::info!("[ComfyAPP] exiting, reaping the orchestrator started by this shell");
+                shell_launch::reap(&root, exit_deadline);
+            }
+            #[cfg(not(debug_assertions))]
+            kill_sidecar(&root, exit_deadline);
+        }
+        tauri::RunEvent::ExitRequested { code, .. } => {
+            /* 壳的退出码是「谁结束了这次启动」在壳侧唯一可靠的出口：prebuilt 链路里
+             * dev server 的退出码对三种成因完全一样（见 dev-launcher.mjs 的
+             * downstreamExitKind），而壳写下的这一行会随 stderr 进
+             * log/current/launcher/dev-launcher-stderr.log，启动器能据此把「壳自己退出」与
+             * 「壳被杀」分开。异常码（0 以外的）一律记 warn：正常路径是交接完成后
+             * 关主窗（code=None）与「关掉启动页 = 放弃启动」（exit(0)）。 */
+            match code {
         Some(c) if c != 0 => log::warn!(
           "[ComfyAPP] exiting with non-zero code {c} (kernel/user forced termination or startup failure)"
         ),
@@ -3475,9 +3551,9 @@ fn handle_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
         }
         _ => {}
       }
+        }
+        _ => {}
     }
-    _ => {}
-  }
 }
 
 /// `close_keep_tray_enabled` 的读数判据（ISSUE #4680）：只有设置里显式
@@ -3485,41 +3561,37 @@ fn handle_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
 /// 「关窗即退出」——一份坏设置不许把「关窗」变成「关不掉」。
 #[cfg(test)]
 mod close_keep_tray_tests {
-  use super::*;
+    use super::*;
 
-  fn write_settings(tag: &str, body: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
-      "comfyapp-close-tray-{tag}-{}",
-      std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("data")).unwrap();
-    std::fs::write(dir.join("data").join("app-settings.json"), body).unwrap();
-    dir.to_string_lossy().to_string()
-  }
+    fn write_settings(tag: &str, body: &str) -> String {
+        let dir =
+            std::env::temp_dir().join(format!("comfyapp-close-tray-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("data")).unwrap();
+        std::fs::write(dir.join("data").join("app-settings.json"), body).unwrap();
+        dir.to_string_lossy().to_string()
+    }
 
-  #[test]
-  fn keep_tray_requires_explicit_true() {
-    assert!(close_keep_tray_enabled(&write_settings(
-      "true",
-      r#"{"closeKeepTray": true}"#
-    )));
-    assert!(!close_keep_tray_enabled(&write_settings(
-      "false",
-      r#"{"closeKeepTray": false}"#
-    )));
-    assert!(!close_keep_tray_enabled(&write_settings(
-      "missing-key",
-      r#"{"comfyuiPath": "D:/x"}"#
-    )));
-    assert!(!close_keep_tray_enabled(&write_settings(
-      "broken",
-      "{ not json"
-    )));
-    assert!(!close_keep_tray_enabled(
-      "Z:/definitely-not-here-4680"
-    ));
-  }
+    #[test]
+    fn keep_tray_requires_explicit_true() {
+        assert!(close_keep_tray_enabled(&write_settings(
+            "true",
+            r#"{"closeKeepTray": true}"#
+        )));
+        assert!(!close_keep_tray_enabled(&write_settings(
+            "false",
+            r#"{"closeKeepTray": false}"#
+        )));
+        assert!(!close_keep_tray_enabled(&write_settings(
+            "missing-key",
+            r#"{"comfyuiPath": "D:/x"}"#
+        )));
+        assert!(!close_keep_tray_enabled(&write_settings(
+            "broken",
+            "{ not json"
+        )));
+        assert!(!close_keep_tray_enabled("Z:/definitely-not-here-4680"));
+    }
 }
 
 /// 项目根推导的回归测试（ISSUE #784 手验反馈）。
@@ -3531,115 +3603,123 @@ mod close_keep_tray_tests {
 /// `<tmp>/src-tauri/target/release/` 下，与规范 §1 的落位同形。
 #[cfg(test)]
 mod project_root_tests {
-  use super::*;
+    use super::*;
 
-  /// 造一个「假检出」：含 `package.json` 与 `scripts/dev-launcher.mjs`
-  /// （`looks_like_project_root` 认的两个标识）。
-  fn make_checkout(dir: &std::path::Path) {
-    std::fs::create_dir_all(dir.join("scripts")).unwrap();
-    std::fs::write(dir.join("package.json"), "{}").unwrap();
-    std::fs::write(dir.join("scripts").join("dev-launcher.mjs"), "").unwrap();
-  }
+    /// 造一个「假检出」：含 `package.json` 与 `scripts/dev-launcher.mjs`
+    /// （`looks_like_project_root` 认的两个标识）。
+    fn make_checkout(dir: &std::path::Path) {
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("package.json"), "{}").unwrap();
+        std::fs::write(dir.join("scripts").join("dev-launcher.mjs"), "").unwrap();
+    }
 
-  fn temp_root(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("comfyapp-projroot-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-  }
+    fn temp_root(tag: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("comfyapp-projroot-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
 
-  #[test]
-  fn walks_up_from_the_exe_directory_to_the_checkout_root() {
-    // 这一条就是 ISSUE #784 的现场：exe 在 `target/release` 下，
-    // 项目根在上溯三级的地方。只看同级 = 永远推不出来。
-    let tmp = temp_root("walk");
-    let checkout = tmp.join("checkout");
-    let release = checkout.join("src-tauri").join("target").join("release");
-    std::fs::create_dir_all(&release).unwrap();
-    make_checkout(&checkout);
+    #[test]
+    fn walks_up_from_the_exe_directory_to_the_checkout_root() {
+        // 这一条就是 ISSUE #784 的现场：exe 在 `target/release` 下，
+        // 项目根在上溯三级的地方。只看同级 = 永远推不出来。
+        let tmp = temp_root("walk");
+        let checkout = tmp.join("checkout");
+        let release = checkout.join("src-tauri").join("target").join("release");
+        std::fs::create_dir_all(&release).unwrap();
+        make_checkout(&checkout);
 
-    assert_eq!(
-      find_project_root_from(&release),
-      Some(checkout.clone()),
-      "从 exe 所在目录必须能上溯到检出根"
-    );
-    // 起点本身就是检出根时应原样返回（standalone 情形：exe 与检出同层）。
-    assert_eq!(find_project_root_from(&checkout), Some(checkout.clone()));
-    let _ = std::fs::remove_dir_all(&tmp);
-  }
+        assert_eq!(
+            find_project_root_from(&release),
+            Some(checkout.clone()),
+            "从 exe 所在目录必须能上溯到检出根"
+        );
+        // 起点本身就是检出根时应原样返回（standalone 情形：exe 与检出同层）。
+        assert_eq!(find_project_root_from(&checkout), Some(checkout.clone()));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
-  #[test]
-  fn returns_none_outside_any_checkout() {
-    // 反例必须真的返回 None：否则「随便哪个目录都能当项目根」，
-    // 编排器路径、日志目录、端口推导全都会指到无关位置。
-    let tmp = temp_root("none");
-    let stray = tmp.join("somewhere").join("else");
-    std::fs::create_dir_all(&stray).unwrap();
-    assert_eq!(find_project_root_from(&stray), None);
-    let _ = std::fs::remove_dir_all(&tmp);
-  }
+    #[test]
+    fn returns_none_outside_any_checkout() {
+        // 反例必须真的返回 None：否则「随便哪个目录都能当项目根」，
+        // 编排器路径、日志目录、端口推导全都会指到无关位置。
+        let tmp = temp_root("none");
+        let stray = tmp.join("somewhere").join("else");
+        std::fs::create_dir_all(&stray).unwrap();
+        assert_eq!(find_project_root_from(&stray), None);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
-  #[test]
-  fn needs_both_marker_files() {
-    // 两个标识缺一不可：只有 `scripts/` 的目录（比如某个工具仓库）
-    // 不能被当成检出 —— 认错了就会去它那儿找编排器与日志目录。
-    let tmp = temp_root("markers");
-    let half = tmp.join("half");
-    std::fs::create_dir_all(half.join("scripts")).unwrap();
-    std::fs::write(half.join("package.json"), "{}").unwrap();
-    assert_eq!(find_project_root_from(&half), None, "缺 dev-launcher.mjs 不算检出");
+    #[test]
+    fn needs_both_marker_files() {
+        // 两个标识缺一不可：只有 `scripts/` 的目录（比如某个工具仓库）
+        // 不能被当成检出 —— 认错了就会去它那儿找编排器与日志目录。
+        let tmp = temp_root("markers");
+        let half = tmp.join("half");
+        std::fs::create_dir_all(half.join("scripts")).unwrap();
+        std::fs::write(half.join("package.json"), "{}").unwrap();
+        assert_eq!(
+            find_project_root_from(&half),
+            None,
+            "缺 dev-launcher.mjs 不算检出"
+        );
 
-    make_checkout(&half);
-    assert_eq!(find_project_root_from(&half), Some(half.clone()));
-    let _ = std::fs::remove_dir_all(&tmp);
-  }
+        make_checkout(&half);
+        assert_eq!(find_project_root_from(&half), Some(half.clone()));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
-  #[test]
-  fn documented_entry_location_resolves_root_and_port() {
-    // 端到端复现用户现场：exe 就在规范 §1 的**唯一入口落位**
-    // （`<检出>/src-tauri/target/release/`）下。修好前这一步推出的是空串 ——
-    // 于是启动页写着「项目根未推导出来」并停在 0%，壳日志与状态文件全无去处。
-    let tmp = temp_root("e2e");
-    let checkout = tmp.join("comfy-app-t3");
-    let release = checkout.join("src-tauri").join("target").join("release");
-    std::fs::create_dir_all(&release).unwrap();
-    make_checkout(&checkout);
+    #[test]
+    fn documented_entry_location_resolves_root_and_port() {
+        // 端到端复现用户现场：exe 就在规范 §1 的**唯一入口落位**
+        // （`<检出>/src-tauri/target/release/`）下。修好前这一步推出的是空串 ——
+        // 于是启动页写着「项目根未推导出来」并停在 0%，壳日志与状态文件全无去处。
+        let tmp = temp_root("e2e");
+        let checkout = tmp.join("comfy-app-t3");
+        let release = checkout.join("src-tauri").join("target").join("release");
+        std::fs::create_dir_all(&release).unwrap();
+        make_checkout(&checkout);
 
-    let found = find_project_root_from(&release).expect("唯一入口的落位必须能推出检出根");
-    assert_eq!(found, checkout);
+        let found = find_project_root_from(&release).expect("唯一入口的落位必须能推出检出根");
+        assert_eq!(found, checkout);
 
-    // 项目根同时也是端口推导的锚点：推不出来时端口会落在与检出无关的值上，
-    // dev server 与启动页于是各自等一个不同的端口（「一直卡住」的另一半原因）。
-    let port = crate::single_instance::derive_app_port_for_root(&found.to_string_lossy());
-    assert!(
-      (3200..4000).contains(&port),
-      "推导端口必须落在约定区间，实际 {port}"
-    );
-    let _ = std::fs::remove_dir_all(&tmp);
-  }
+        // 项目根同时也是端口推导的锚点：推不出来时端口会落在与检出无关的值上，
+        // dev server 与启动页于是各自等一个不同的端口（「一直卡住」的另一半原因）。
+        let port = crate::single_instance::derive_app_port_for_root(&found.to_string_lossy());
+        assert!(
+            (3200..4000).contains(&port),
+            "推导端口必须落在约定区间，实际 {port}"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
-  #[test]
-  fn port_matches_node_side_for_same_root() {
-    // 与 Node 侧 scripts/app-port.mjs 的 derivePortFromPath 同输入同输出。
-    assert_eq!(crate::single_instance::derive_app_port_for_root("/x/comfy-app-t3"), 3723);
-  }
+    #[test]
+    fn port_matches_node_side_for_same_root() {
+        // 与 Node 侧 scripts/app-port.mjs 的 derivePortFromPath 同输入同输出。
+        assert_eq!(
+            crate::single_instance::derive_app_port_for_root("/x/comfy-app-t3"),
+            3723
+        );
+    }
 
-  #[test]
-  fn root_resolution_never_only_looks_at_one_level() {
-    // 形态判据（源码级）：`resolve_project_root` 必须经过上溯函数，
-    // 而不是回到「只看 `exe.parent()` 一层」的老写法。
-    let src = include_str!("lib.rs");
-    let body = &src[src.find("fn resolve_project_root()").unwrap()..];
-    let body = &body[..body.find("\n}\n").unwrap()];
-    assert!(
-      body.contains("find_project_root_from"),
-      "项目根推导必须逐级上溯：{body}"
-    );
-    assert!(
-      !body.contains("looks_like_project_root(dir)"),
-      "不得退回「只查 exe 同级目录」的写法：{body}"
-    );
-  }
+    #[test]
+    fn root_resolution_never_only_looks_at_one_level() {
+        // 形态判据（源码级）：`resolve_project_root` 必须经过上溯函数，
+        // 而不是回到「只看 `exe.parent()` 一层」的老写法。
+        let src = include_str!("lib.rs");
+        let body = &src[src.find("fn resolve_project_root()").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(
+            body.contains("find_project_root_from"),
+            "项目根推导必须逐级上溯：{body}"
+        );
+        assert!(
+            !body.contains("looks_like_project_root(dir)"),
+            "不得退回「只查 exe 同级目录」的写法：{body}"
+        );
+    }
 }
 
 /// standalone 载荷的路径判据回归（ISSUE #1216）。
@@ -3652,199 +3732,202 @@ mod project_root_tests {
 /// 下面钉的就是「壳拼的路径 == 打包器实际落的位置」这一条对应关系。
 #[cfg(test)]
 mod standalone_payload_tests {
-  // 这里不 `use super::*`：判据全部按 `include_str!` 的源码文本核对，release 专用的
-  // 函数与常量在 debug 构建里被 cfg 掉了，引进来只会得到一条 unused import。
+    // 这里不 `use super::*`：判据全部按 `include_str!` 的源码文本核对，release 专用的
+    // 函数与常量在 debug 构建里被 cfg 掉了，引进来只会得到一条 unused import。
 
-  /// 取 `include_str!("lib.rs")` 里从 `marker` 到下一个顶层 `}` 的源码片段
-  /// （与 `window_startup_tests::fn_body` 同一手法，认调用形态而不是裸标识符，
-  /// 否则命中自己的注释就成了永远通过）。
-  fn fn_body(marker: &str) -> String {
-    let src = include_str!("lib.rs");
-    let start = src.find(marker).unwrap_or_else(|| panic!("找不到 {marker}"));
-    let rest = &src[start..];
-    rest[..rest.find("\n}\n").unwrap()].to_string()
-  }
+    /// 取 `include_str!("lib.rs")` 里从 `marker` 到下一个顶层 `}` 的源码片段
+    /// （与 `window_startup_tests::fn_body` 同一手法，认调用形态而不是裸标识符，
+    /// 否则命中自己的注释就成了永远通过）。
+    fn fn_body(marker: &str) -> String {
+        let src = include_str!("lib.rs");
+        let start = src
+            .find(marker)
+            .unwrap_or_else(|| panic!("找不到 {marker}"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    }
 
-  /// sidecar 起进程这条路径现在拆成「编排（spawn_sidecar）+ 单次拉起
-  /// （spawn_sidecar_attempt）」两段——函数长度硬闸要求的拆分。路径判据要
-  /// 对整条路径负责，取两段拼接后的文本（属性落在哪一段都算数）。
-  fn sidecar_spawn_path() -> String {
-    fn_body("fn spawn_sidecar") + &fn_body("fn spawn_sidecar_attempt")
-  }
+    /// sidecar 起进程这条路径现在拆成「编排（spawn_sidecar）+ 单次拉起
+    /// （spawn_sidecar_attempt）」两段——函数长度硬闸要求的拆分。路径判据要
+    /// 对整条路径负责，取两段拼接后的文本（属性落在哪一段都算数）。
+    fn sidecar_spawn_path() -> String {
+        fn_body("fn spawn_sidecar") + &fn_body("fn spawn_sidecar_attempt")
+    }
 
-  #[test]
-  fn sidecar_and_payload_root_match_the_bundler_layout() {
-    // 落位判据在 `resolve_standalone_payload`（它回答「该不该起、起什么」），起进程与
-    // 收尾在 `spawn_sidecar`——两处都要钉：拆函数之后只盯一处，等于给「把路径拼回旧
-    // 写法」留了一条不会被发现的缝。
-    let resolve = fn_body("fn resolve_standalone_payload");
-    let spawn = sidecar_spawn_path();
-    assert!(
+    #[test]
+    fn sidecar_and_payload_root_match_the_bundler_layout() {
+        // 落位判据在 `resolve_standalone_payload`（它回答「该不该起、起什么」），起进程与
+        // 收尾在 `spawn_sidecar`——两处都要钉：拆函数之后只盯一处，等于给「把路径拼回旧
+        // 写法」留了一条不会被发现的缝。
+        let resolve = fn_body("fn resolve_standalone_payload");
+        let spawn = sidecar_spawn_path();
+        assert!(
       resolve.contains("res_dir.join(sidecar_binary_name())"),
       "sidecar 必须取资源根下的 node.exe / node（打包器剥掉三元组后缀、不留 binaries/ 子目录）：{resolve}"
     );
-    assert!(
-      !resolve.contains(r#".join("binaries")"#) && !spawn.contains(r#".join("binaries")"#),
-      "不许回退到 resource_dir()/binaries/<node> 那一拼法——那个位置在真安装目录里不存在"
-    );
-    assert!(
-      resolve.contains(r#"let app_root = res_dir.join("static");"#),
-      "载荷根必须锚在 bundle.resources 实际落点 resource_dir()/static：{resolve}"
-    );
-    assert!(
-      resolve.contains("app_root.join(SIDE_REL_SERVER)")
-        && resolve.contains("app_root.join(SIDE_REL_RUNTIME_ENTRY)"),
-      "两个运行目标的 exists() 判据都要从载荷根拼，且共用那两个相对常量：{resolve}"
-    );
-    assert!(
+        assert!(
+            !resolve.contains(r#".join("binaries")"#) && !spawn.contains(r#".join("binaries")"#),
+            "不许回退到 resource_dir()/binaries/<node> 那一拼法——那个位置在真安装目录里不存在"
+        );
+        assert!(
+            resolve.contains(r#"let app_root = res_dir.join("static");"#),
+            "载荷根必须锚在 bundle.resources 实际落点 resource_dir()/static：{resolve}"
+        );
+        assert!(
+            resolve.contains("app_root.join(SIDE_REL_SERVER)")
+                && resolve.contains("app_root.join(SIDE_REL_RUNTIME_ENTRY)"),
+            "两个运行目标的 exists() 判据都要从载荷根拼，且共用那两个相对常量：{resolve}"
+        );
+        assert!(
       spawn.contains(".args([payload.target_arg])")
         && !spawn.contains("target.to_string_lossy()"),
       "交给 sidecar 的参数只能是解析出的相对形态——绝对路径正是本次实测被 node 解析坏的那种：{spawn}"
     );
-    assert!(
+        assert!(
       spawn.contains(".current_dir(&payload.app_root)"),
       "cwd 必须是载荷根：Next 的 server 启动即 chdir 到自己所在层，两侧锚点不同会让库与日志落到两个地方：{spawn}"
     );
-    // 相对常量本身按**源码文本**核对（不在用例里引用常量：那样 debug 构建会因 `cfg`
-    // 掉 release 函数而编不过，`cargo test` 不带 `--release` 就红了）。带盘符或反斜杠的
-    // 绝对/verbatim 形态正是本次实测被 node 解析坏的那一种。
-    let src = include_str!("lib.rs");
-    assert!(
-      src.contains(r#"const SIDE_REL_RUNTIME_ENTRY: &str = "scripts/standalone-runtime.mjs";"#)
-        && src.contains(r#"const SIDE_REL_SERVER: &str = "server.js";"#),
-      "两个运行目标必须是相对载荷根的形态（正斜杠、无盘符）"
-    );
-    assert!(
-      resolve.contains("FellBackToDevUrl") && spawn.contains("FellBackToDevUrl"),
-      "「载荷缺失 + 允许回退 dev」这条分支要仍在解析侧与起进程两侧各自可见：{resolve}"
-    );
-  }
+        // 相对常量本身按**源码文本**核对（不在用例里引用常量：那样 debug 构建会因 `cfg`
+        // 掉 release 函数而编不过，`cargo test` 不带 `--release` 就红了）。带盘符或反斜杠的
+        // 绝对/verbatim 形态正是本次实测被 node 解析坏的那一种。
+        let src = include_str!("lib.rs");
+        assert!(
+            src.contains(
+                r#"const SIDE_REL_RUNTIME_ENTRY: &str = "scripts/standalone-runtime.mjs";"#
+            ) && src.contains(r#"const SIDE_REL_SERVER: &str = "server.js";"#),
+            "两个运行目标必须是相对载荷根的形态（正斜杠、无盘符）"
+        );
+        assert!(
+            resolve.contains("FellBackToDevUrl") && spawn.contains("FellBackToDevUrl"),
+            "「载荷缺失 + 允许回退 dev」这条分支要仍在解析侧与起进程两侧各自可见：{resolve}"
+        );
+    }
 
-  /// sidecar 这棵树也要有 OS 级硬杀兜底（ISSUE #4165）。
-  ///
-  /// 判据落在源码形态：「壳被硬杀」要任务管理器收掉 app.exe 才看得见，构建期一片绿。
-  /// 此前 §7.6 说的两条兜底里，`KILL_ON_JOB_CLOSE` job 只挂在编排器上——sidecar 这棵
-  /// 树没挂，壳被硬杀时内嵌 server 整棵成孤儿（且 standalone 不写会话锚点，下一次
-  /// 启动的孤儿回收认不出它）。钉住三件事：spawn_sidecar 起完就挂 job；job 两个旗标
-  /// 成对（KILL_ON_JOB_CLOSE 兜硬杀、BREAKAWAY_OK 保保活逃逸）；不启用插件的
-  /// process_group（它自建的 job 不带 BREAKAWAY_OK，会拦下保活服务的逃逸）。
-  #[test]
-  fn sidecar_tree_gets_its_own_kill_on_close_job() {
-    let spawn = sidecar_spawn_path();
-    assert!(
-      spawn.contains("shell_launch::attach_sidecar_kill_on_close_job(sidecar_pid)"),
-      "spawn_sidecar 必须在句柄入槽后给 sidecar 挂 KILL_ON_JOB_CLOSE job：{spawn}"
-    );
-    let launch = include_str!("shell_launch.rs");
-    assert!(
-      launch.contains("pub fn attach_sidecar_kill_on_close_job"),
-      "shell_launch 必须提供 sidecar 版挂 job 入口（与编排器同构）"
-    );
-    assert!(
-      launch.contains("JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK"),
-      "job 旗标必须成对：KILL_ON_JOB_CLOSE 兜硬杀，BREAKAWAY_OK 保保活逃逸"
-    );
-    // 判据看实现不看注释（与 vitest 侧 stripComments 同一取向）：doc 注释里正解释
-    // 「为什么不用插件的进程组开关」，不能让注释自己命中这条负控判据。
-    let launch_code = launch
-      .lines()
-      .map(|line| line.split("//").next().unwrap_or(""))
-      .collect::<Vec<&str>>()
-      .join("\n");
-    assert!(
+    /// sidecar 这棵树也要有 OS 级硬杀兜底（ISSUE #4165）。
+    ///
+    /// 判据落在源码形态：「壳被硬杀」要任务管理器收掉 app.exe 才看得见，构建期一片绿。
+    /// 此前 §7.6 说的两条兜底里，`KILL_ON_JOB_CLOSE` job 只挂在编排器上——sidecar 这棵
+    /// 树没挂，壳被硬杀时内嵌 server 整棵成孤儿（且 standalone 不写会话锚点，下一次
+    /// 启动的孤儿回收认不出它）。钉住三件事：spawn_sidecar 起完就挂 job；job 两个旗标
+    /// 成对（KILL_ON_JOB_CLOSE 兜硬杀、BREAKAWAY_OK 保保活逃逸）；不启用插件的
+    /// process_group（它自建的 job 不带 BREAKAWAY_OK，会拦下保活服务的逃逸）。
+    #[test]
+    fn sidecar_tree_gets_its_own_kill_on_close_job() {
+        let spawn = sidecar_spawn_path();
+        assert!(
+            spawn.contains("shell_launch::attach_sidecar_kill_on_close_job(sidecar_pid)"),
+            "spawn_sidecar 必须在句柄入槽后给 sidecar 挂 KILL_ON_JOB_CLOSE job：{spawn}"
+        );
+        let launch = include_str!("shell_launch.rs");
+        assert!(
+            launch.contains("pub fn attach_sidecar_kill_on_close_job"),
+            "shell_launch 必须提供 sidecar 版挂 job 入口（与编排器同构）"
+        );
+        assert!(
+            launch.contains("JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK"),
+            "job 旗标必须成对：KILL_ON_JOB_CLOSE 兜硬杀，BREAKAWAY_OK 保保活逃逸"
+        );
+        // 判据看实现不看注释（与 vitest 侧 stripComments 同一取向）：doc 注释里正解释
+        // 「为什么不用插件的进程组开关」，不能让注释自己命中这条负控判据。
+        let launch_code = launch
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or(""))
+            .collect::<Vec<&str>>()
+            .join("\n");
+        assert!(
       !launch_code.contains("set_process_group"),
       "sidecar 不得启用插件的进程组开关：插件自建的 job 不带 BREAKAWAY_OK，会拦下保活服务的 CREATE_BREAKAWAY_FROM_JOB"
     );
-  }
+    }
 
-  /// 「先定模式，再建启动页」这条顺序是桌包能不能**说对情况**的契约。
-  ///
-  /// 两层理由叠在一起（ISSUE #1216 实测的第六、七层）：
-  ///   · 不在这条链上写模式，standalone 分支读到空串就跳过 sidecar —— 装完双击
-  ///     永远停在启动页（第六层：真安装布局下项目根为空 → `self_launch` 为假 →
-  ///     只有 `start_self_orchestration` 里那次调用的话，没人写过模式）；
-  ///   · 写得太晚（原先在 setup 的 release 分支里，排在建窗之后）也一样坏：启动页
-  ///     从建窗那一刻起每 250ms 问一次状态，实测那 8 秒里它拿到的是「项目根推不出来
-  ///     = 你的检出有问题」，一次健康启动被指控成环境问题。
-  /// 判据落在源码顺序上：写点必须早于启动页存在的那一刻。
-  #[test]
-  fn launch_mode_is_decided_before_the_splash_ever_asks() {
-    let src = include_str!("lib.rs");
-    let write = src
-      .find("shell_launch::ensure_launch_mode(&resolved_root);")
-      .expect("run() 里必须在建启动页之前定一次运行模式");
-    let splash = src
-      .find("setup_splash_window(app);")
-      .expect("找不到启动页的创建点");
-    let read = src
-      .find("if let Err(e) = setup_standalone_runtime(app) {")
-      .expect("找不到 standalone 装配的调用点");
-    assert!(
+    /// 「先定模式，再建启动页」这条顺序是桌包能不能**说对情况**的契约。
+    ///
+    /// 两层理由叠在一起（ISSUE #1216 实测的第六、七层）：
+    ///   · 不在这条链上写模式，standalone 分支读到空串就跳过 sidecar —— 装完双击
+    ///     永远停在启动页（第六层：真安装布局下项目根为空 → `self_launch` 为假 →
+    ///     只有 `start_self_orchestration` 里那次调用的话，没人写过模式）；
+    ///   · 写得太晚（原先在 setup 的 release 分支里，排在建窗之后）也一样坏：启动页
+    ///     从建窗那一刻起每 250ms 问一次状态，实测那 8 秒里它拿到的是「项目根推不出来
+    ///     = 你的检出有问题」，一次健康启动被指控成环境问题。
+    /// 判据落在源码顺序上：写点必须早于启动页存在的那一刻。
+    #[test]
+    fn launch_mode_is_decided_before_the_splash_ever_asks() {
+        let src = include_str!("lib.rs");
+        let write = src
+            .find("shell_launch::ensure_launch_mode(&resolved_root);")
+            .expect("run() 里必须在建启动页之前定一次运行模式");
+        let splash = src
+            .find("setup_splash_window(app);")
+            .expect("找不到启动页的创建点");
+        let read = src
+            .find("if let Err(e) = setup_standalone_runtime(app) {")
+            .expect("找不到 standalone 装配的调用点");
+        assert!(
       write < splash && splash < read,
       "模式要早于启动页创建，启动页才可能问对；实测顺序：写 {write} / 建窗 {splash} / 读 {read}"
     );
-    // 模式判据只有一处（`ensure_launch_mode`）：状态里存的、首帧看护用的，
-    // 都从这一次决定的值派生，不许再有第二处自己推。
-    let collect = fn_body("fn collect(self_launch: bool, launch_mode: &str)");
-    assert!(
+        // 模式判据只有一处（`ensure_launch_mode`）：状态里存的、首帧看护用的，
+        // 都从这一次决定的值派生，不许再有第二处自己推。
+        let collect = fn_body("fn collect(self_launch: bool, launch_mode: &str)");
+        assert!(
       !collect.contains("COMFYAPP_LAUNCH_MODE"),
       "LaunchContext::collect 不得自己再读一次模式（它原先读在写入之前，永远读到空串）：{collect}"
     );
-  }
+    }
 
-  /// standalone 形态下「没有状态文件」是设计如此，不是环境问题（实测第七层）。
-  ///
-  /// 判据落在源码形态上：这条链走通之后，启动页仍会每 250ms 问一次状态，
-  /// 而**一次健康启动**里问到的每一轮都落在「项目根为空」那一支。旧写法把那一支
-  /// 当故障报（WARN + 让用户回检出 / 去跑构建脚本），于是：健康启动的画面上全是
-  /// 指错方向的段落，日志里 33 分钟刷了 2MB 同一条 WARN。
-  #[test]
-  fn standalone_reports_no_status_file_without_the_env_warning() {
-    let src = include_str!("lib.rs");
-    let status = fn_body("fn get_launch_status");
-    let standalone_first = status
-      .find("state.is_standalone()")
-      .expect("standalone 那一支必须存在：没有状态文件要按形态说明，而不是按故障报");
-    let warned = status
-      .find("COMFYAPP_PROJECT_ROOT 为空")
-      .expect("非 standalone 的项目根推导失败仍要报出来");
-    assert!(
-      standalone_first < warned,
-      "先判形态再报故障，否则 standalone 每轮轮询都会刷一条 WARN：{status}"
-    );
-    // 启动模式的判据不许在这里出现第二次：形态是建状态时从那次决定里带进来的。
-    assert!(
-      !status.contains("COMFYAPP_LAUNCH_MODE"),
-      "get_launch_status 不得自己再读一次启动模式（判据只有一处）：{status}"
-    );
+    /// standalone 形态下「没有状态文件」是设计如此，不是环境问题（实测第七层）。
+    ///
+    /// 判据落在源码形态上：这条链走通之后，启动页仍会每 250ms 问一次状态，
+    /// 而**一次健康启动**里问到的每一轮都落在「项目根为空」那一支。旧写法把那一支
+    /// 当故障报（WARN + 让用户回检出 / 去跑构建脚本），于是：健康启动的画面上全是
+    /// 指错方向的段落，日志里 33 分钟刷了 2MB 同一条 WARN。
+    #[test]
+    fn standalone_reports_no_status_file_without_the_env_warning() {
+        let src = include_str!("lib.rs");
+        let status = fn_body("fn get_launch_status");
+        let standalone_first = status
+            .find("state.is_standalone()")
+            .expect("standalone 那一支必须存在：没有状态文件要按形态说明，而不是按故障报");
+        let warned = status
+            .find("COMFYAPP_PROJECT_ROOT 为空")
+            .expect("非 standalone 的项目根推导失败仍要报出来");
+        assert!(
+            standalone_first < warned,
+            "先判形态再报故障，否则 standalone 每轮轮询都会刷一条 WARN：{status}"
+        );
+        // 启动模式的判据不许在这里出现第二次：形态是建状态时从那次决定里带进来的。
+        assert!(
+            !status.contains("COMFYAPP_LAUNCH_MODE"),
+            "get_launch_status 不得自己再读一次启动模式（判据只有一处）：{status}"
+        );
 
-    let manage = src
-      .find(".manage(AppState::new(")
-      .expect("找不到应用状态的装配点");
-    let manage_body = &src[manage..manage + 400];
-    assert!(
-      manage_body.contains(r#"launch_mode == "standalone""#),
-      "standalone 标记必须由那次决定直接带进状态，而不是别处再推一遍：{manage_body}"
-    );
-  }
+        let manage = src
+            .find(".manage(AppState::new(")
+            .expect("找不到应用状态的装配点");
+        let manage_body = &src[manage..manage + 400];
+        assert!(
+            manage_body.contains(r#"launch_mode == "standalone""#),
+            "standalone 标记必须由那次决定直接带进状态，而不是别处再推一遍：{manage_body}"
+        );
+    }
 
-  #[test]
-  fn conf_declares_the_resources_the_shell_looks_for() {
-    // 壳的判据与打包配置是一对：任何一侧单独改动都会把桌包变成「双击没反应」，
-    // 而这两处相距很远、改的时候谁也想不到对方。
-    let conf: String = include_str!("../tauri.conf.json")
-      .chars()
-      .filter(|c| !c.is_whitespace())
-      .collect();
-    assert!(
+    #[test]
+    fn conf_declares_the_resources_the_shell_looks_for() {
+        // 壳的判据与打包配置是一对：任何一侧单独改动都会把桌包变成「双击没反应」，
+        // 而这两处相距很远、改的时候谁也想不到对方。
+        let conf: String = include_str!("../tauri.conf.json")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        assert!(
       conf.contains(r#""resources":["static/"]"#),
       "tauri.conf.json 必须声明 bundle.resources = [\"static/\"]，与 spawn_sidecar 里的载荷根同形"
     );
-    assert!(
-      conf.contains(r#""externalBin":["binaries/node"]"#),
-      "sidecar 的声明处只此一份，判据与 scripts/build-desktop.mjs 的 sidecarFileName 同源"
-    );
-  }
+        assert!(
+            conf.contains(r#""externalBin":["binaries/node"]"#),
+            "sidecar 的声明处只此一份，判据与 scripts/build-desktop.mjs 的 sidecarFileName 同源"
+        );
+    }
 }
 
 /// 启动期窗口行为的回归测试。
@@ -3856,456 +3939,462 @@ mod standalone_payload_tests {
 /// 改回旧写法即在 `cargo test` 阶段被拦下。
 #[cfg(test)]
 mod window_startup_tests {
-  use super::*;
+    use super::*;
 
-  /// 取 `include_str!("lib.rs")` 里从 `marker` 到下一个顶层 `}` 的源码片段
-  /// （与 `root_resolution_never_only_looks_at_one_level` 同一手法）。
-  fn fn_body(marker: &str) -> String {
-    let src = include_str!("lib.rs");
-    let start = src.find(marker).unwrap_or_else(|| panic!("找不到 {marker}"));
-    let rest = &src[start..];
-    rest[..rest.find("\n}\n").unwrap()].to_string()
-  }
+    /// 取 `include_str!("lib.rs")` 里从 `marker` 到下一个顶层 `}` 的源码片段
+    /// （与 `root_resolution_never_only_looks_at_one_level` 同一手法）。
+    fn fn_body(marker: &str) -> String {
+        let src = include_str!("lib.rs");
+        let start = src
+            .find(marker)
+            .unwrap_or_else(|| panic!("找不到 {marker}"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    }
 
-  /// 内嵌错误页上必须有可点的关闭按钮（ISSUE #4696）：主窗是 `decorations: false`，
-  /// 关闭按钮原本由前端标题行提供，页面加载失败换成 WebView2 错误页时它就不在了。
-  /// 判据钉三条出口：① 错误态把原生标题栏借给主窗（`set_decorations(true)`）；
-  /// ② 应用页面恢复可达后必须交还（`set_decorations(false)`），别让原生条常驻；
-  /// ③ 安全网强制交换（主窗可能还停在错误页）同样要先借。三处少一处，用户就会
-  /// 再撞一次「看得见错误页、找不到关闭按钮」。
-  #[test]
-  fn error_page_always_leaves_a_visible_close_button() {
-    let offline = fn_body("fn show_native_title_bar_while_offline");
-    assert!(
-      offline.contains("set_decorations(true)"),
-      "错误态必须恢复原生标题栏（原生条自带关闭按钮）：{offline}"
-    );
-    let restore = fn_body("fn restore_custom_title_bar");
-    assert!(
-      restore.contains("set_decorations(false)"),
-      "应用恢复可达后必须交还前端标题行：{restore}"
-    );
-    let finished = fn_body("fn on_main_page_finished");
-    assert!(
-      finished.contains("show_native_title_bar_while_offline")
-        && finished.contains("restore_custom_title_bar"),
-      "交接后的再次加载要按可达性二选一（错误页借原生条 / 恢复后交还）：{finished}"
-    );
-    let navigate = fn_body("fn navigate_to_app");
-    assert!(
-      navigate.contains("show_native_title_bar_while_offline"),
-      "安全网强制交换前也要借原生标题栏（主窗可能停在错误页）：{navigate}"
-    );
-  }
+    /// 内嵌错误页上必须有可点的关闭按钮（ISSUE #4696）：主窗是 `decorations: false`，
+    /// 关闭按钮原本由前端标题行提供，页面加载失败换成 WebView2 错误页时它就不在了。
+    /// 判据钉三条出口：① 错误态把原生标题栏借给主窗（`set_decorations(true)`）；
+    /// ② 应用页面恢复可达后必须交还（`set_decorations(false)`），别让原生条常驻；
+    /// ③ 安全网强制交换（主窗可能还停在错误页）同样要先借。三处少一处，用户就会
+    /// 再撞一次「看得见错误页、找不到关闭按钮」。
+    #[test]
+    fn error_page_always_leaves_a_visible_close_button() {
+        let offline = fn_body("fn show_native_title_bar_while_offline");
+        assert!(
+            offline.contains("set_decorations(true)"),
+            "错误态必须恢复原生标题栏（原生条自带关闭按钮）：{offline}"
+        );
+        let restore = fn_body("fn restore_custom_title_bar");
+        assert!(
+            restore.contains("set_decorations(false)"),
+            "应用恢复可达后必须交还前端标题行：{restore}"
+        );
+        let finished = fn_body("fn on_main_page_finished");
+        assert!(
+            finished.contains("show_native_title_bar_while_offline")
+                && finished.contains("restore_custom_title_bar"),
+            "交接后的再次加载要按可达性二选一（错误页借原生条 / 恢复后交还）：{finished}"
+        );
+        let navigate = fn_body("fn navigate_to_app");
+        assert!(
+            navigate.contains("show_native_title_bar_while_offline"),
+            "安全网强制交换前也要借原生标题栏（主窗可能停在错误页）：{navigate}"
+        );
+    }
 
-  #[test]
-  fn splash_is_never_recentered_after_the_config_placed_it() {
-    // 现场（2560x1600，150% 缩放）：启动页 t=+0.25s 由声明式窗口显示在 (722,602)，
-    // 而 setup 到 t=+1.6s 才执行 —— 那里的 `set_size` + `center()` 是**第二次
-    // 居中**：配置那条按客户区算，`center()` 按外框算（一侧 11px 边框），
-    // 于是窗口在用户眼前挪到 (711,595)。
-    let body = fn_body("fn setup_splash_window");
-    let guard = body.find("!= requested").expect(
-      "尺寸没被显示器收窄时必须整段跳过窗口调整（重新居中 = 肉眼可见地挪一下）",
-    );
-    // 认**调用形态**（带接收者），不认裸标识符：本函数的注释里就写着 `set_size` /
-    // `center()` 这两个词，按裸词找会命中注释、把判据变成永远通过（第一版实测如此）。
-    let resize = body
-      .find("splash.set_size(")
-      .expect("收窄分支仍要能调尺寸");
-    let center = body.find("splash.center()").expect("收窄分支仍要能重新居中");
-    assert!(resize > guard, "set_size 必须在「收窄了」判断之后：{body}");
-    assert!(center > guard, "center() 必须在「收窄了」判断之后：{body}");
-  }
+    #[test]
+    fn splash_is_never_recentered_after_the_config_placed_it() {
+        // 现场（2560x1600，150% 缩放）：启动页 t=+0.25s 由声明式窗口显示在 (722,602)，
+        // 而 setup 到 t=+1.6s 才执行 —— 那里的 `set_size` + `center()` 是**第二次
+        // 居中**：配置那条按客户区算，`center()` 按外框算（一侧 11px 边框），
+        // 于是窗口在用户眼前挪到 (711,595)。
+        let body = fn_body("fn setup_splash_window");
+        let guard = body
+            .find("!= requested")
+            .expect("尺寸没被显示器收窄时必须整段跳过窗口调整（重新居中 = 肉眼可见地挪一下）");
+        // 认**调用形态**（带接收者），不认裸标识符：本函数的注释里就写着 `set_size` /
+        // `center()` 这两个词，按裸词找会命中注释、把判据变成永远通过（第一版实测如此）。
+        let resize = body.find("splash.set_size(").expect("收窄分支仍要能调尺寸");
+        let center = body
+            .find("splash.center()")
+            .expect("收窄分支仍要能重新居中");
+        assert!(resize > guard, "set_size 必须在「收窄了」判断之后：{body}");
+        assert!(center > guard, "center() 必须在「收窄了」判断之后：{body}");
+    }
 
-  #[test]
-  fn main_window_geometry_is_applied_at_the_handover_moment() {
-    // 现场：插件在「窗口就绪」时还原几何，其 `maximized` 分支 `window.maximize()`
-    // 在 Windows 上会把隐藏窗口显示出来 —— 实测 t=+2.7s 出现一个铺满屏幕的可见
-    // 主窗（(-11,-11,2582,1550)），95ms 后被建窗流程重新隐藏。
-    let plugin = fn_body("fn build_window_state_plugin");
-    assert!(
-      plugin.contains("skip_initial_state(\"main\")"),
-      "插件不得在窗口就绪时还原 main 的几何（maximize() 会把隐藏窗口显示出来）：{plugin}"
-    );
+    #[test]
+    fn main_window_geometry_is_applied_at_the_handover_moment() {
+        // 现场：插件在「窗口就绪」时还原几何，其 `maximized` 分支 `window.maximize()`
+        // 在 Windows 上会把隐藏窗口显示出来 —— 实测 t=+2.7s 出现一个铺满屏幕的可见
+        // 主窗（(-11,-11,2582,1550)），95ms 后被建窗流程重新隐藏。
+        let plugin = fn_body("fn build_window_state_plugin");
+        assert!(
+            plugin.contains("skip_initial_state(\"main\")"),
+            "插件不得在窗口就绪时还原 main 的几何（maximize() 会把隐藏窗口显示出来）：{plugin}"
+        );
 
-    let show = fn_body("fn show_main_window_without_focus");
-    assert!(
-      show.contains("if first_show {") && show.contains("apply_saved_main_window_state(&win)"),
-      "套用几何必须发生在「首次显示」这一刻：{show}"
-    );
+        let show = fn_body("fn show_main_window_without_focus");
+        assert!(
+            show.contains("if first_show {")
+                && show.contains("apply_saved_main_window_state(&win)"),
+            "套用几何必须发生在「首次显示」这一刻：{show}"
+        );
 
-    // 「提前套用 + 随后 hide 回去」这条绕法实测更差（maximize() 自身要跑几百
-    // 毫秒，窗口可见 379ms > 原缺陷的 95ms），不许再改回去。
-    let apply = fn_body("fn apply_saved_main_window_state");
-    assert!(
-      apply.contains("restore_state"),
-      "套用几何必须经窗口状态插件（不许自己再存一份几何）：{apply}"
-    );
-    assert!(
-      !apply.contains(".hide()"),
-      "不许用「先显示再藏回去」绕：maximize() 的显示窗口期实测 379ms，比原缺陷更久：{apply}"
-    );
-  }
+        // 「提前套用 + 随后 hide 回去」这条绕法实测更差（maximize() 自身要跑几百
+        // 毫秒，窗口可见 379ms > 原缺陷的 95ms），不许再改回去。
+        let apply = fn_body("fn apply_saved_main_window_state");
+        assert!(
+            apply.contains("restore_state"),
+            "套用几何必须经窗口状态插件（不许自己再存一份几何）：{apply}"
+        );
+        assert!(
+            !apply.contains(".hide()"),
+            "不许用「先显示再藏回去」绕：maximize() 的显示窗口期实测 379ms，比原缺陷更久：{apply}"
+        );
+    }
 
-  #[test]
-  fn splash_window_size_matches_the_shell_constant() {
-    // splash 改为程序化创建（#4412）后，尺寸的钉子从 tauri.conf.json 挪到建窗
-    // 代码：SPLASH_WINDOW_SIZE 是「显示器上限把尺寸收窄了才动窗口」的判断基准
-    // （见 setup_splash_window），建窗尺寸与它分叉，正常屏幕上就会退化成
-    // 「每次启动都白走一次调整」（= 挪一下）。
-    let create = fn_body("fn create_splash_window");
-    assert!(
-      create.contains(".inner_size(SPLASH_WINDOW_SIZE.0, SPLASH_WINDOW_SIZE.1)"),
-      "启动页建窗必须直接用 SPLASH_WINDOW_SIZE，不许再抄第二份尺寸常量：{create}"
-    );
-    assert!(
-      create.contains(r#"WebviewUrl::App("splash.html".into())"#),
-      "启动页 URL 必须是内嵌资源 splash.html（与原声明式配置同语义）：{create}"
-    );
+    #[test]
+    fn splash_window_size_matches_the_shell_constant() {
+        // splash 改为程序化创建（#4412）后，尺寸的钉子从 tauri.conf.json 挪到建窗
+        // 代码：SPLASH_WINDOW_SIZE 是「显示器上限把尺寸收窄了才动窗口」的判断基准
+        // （见 setup_splash_window），建窗尺寸与它分叉，正常屏幕上就会退化成
+        // 「每次启动都白走一次调整」（= 挪一下）。
+        let create = fn_body("fn create_splash_window");
+        assert!(
+            create.contains(".inner_size(SPLASH_WINDOW_SIZE.0, SPLASH_WINDOW_SIZE.1)"),
+            "启动页建窗必须直接用 SPLASH_WINDOW_SIZE，不许再抄第二份尺寸常量：{create}"
+        );
+        assert!(
+            create.contains(r#"WebviewUrl::App("splash.html".into())"#),
+            "启动页 URL 必须是内嵌资源 splash.html（与原声明式配置同语义）：{create}"
+        );
 
-    // 声明式窗口（app.windows）必须为空：config 建窗失败直达框架内部
-    // panic（无声崩溃），壳的失败上报链接不住它 —— splash 不得改回去（#4412）。
-    let conf: String = include_str!("../tauri.conf.json")
-      .chars()
-      .filter(|c| !c.is_whitespace())
-      .collect();
-    assert!(
-      !conf.contains(r#""label":"splash""#),
-      "splash 不得再走声明式建窗（config 建窗失败 = 框架 panic，#4412）：{conf}"
-    );
-  }
+        // 声明式窗口（app.windows）必须为空：config 建窗失败直达框架内部
+        // panic（无声崩溃），壳的失败上报链接不住它 —— splash 不得改回去（#4412）。
+        let conf: String = include_str!("../tauri.conf.json")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        assert!(
+            !conf.contains(r#""label":"splash""#),
+            "splash 不得再走声明式建窗（config 建窗失败 = 框架 panic，#4412）：{conf}"
+        );
+    }
 
-  #[test]
-  fn unavailable_splash_falls_back_to_navigate_when_ready() {
-    // 现场（2026-09-23）：WebView2 建启动页的 webview 失败（HRESULT
-    // 0x80070057「参数错误」），资源在（`has_splash == true`）但页面 JS 从不执行
-    // → 没人调 `navigate_to_app` → 主窗停在 `about:blank`（隐藏态没有任务栏图标，
-    // 从托盘唤起看到的就是白屏）。「资源存在性」这条判据看不见这种形态，因此
-    // 「启动页跑不起来」必须与「启动页不存在」走同一条兜底。
-    let watchdog = fn_body("fn spawn_splash_watchdog");
-    assert!(
-      watchdog.contains("base url not seen in 5s") && watchdog.contains("fallback_without_splash"),
-      "启动页 WebView 没起来时必须走「无启动页」兜底，而不是打一条日志就返回：{watchdog}"
-    );
+    #[test]
+    fn unavailable_splash_falls_back_to_navigate_when_ready() {
+        // 现场（2026-09-23）：WebView2 建启动页的 webview 失败（HRESULT
+        // 0x80070057「参数错误」），资源在（`has_splash == true`）但页面 JS 从不执行
+        // → 没人调 `navigate_to_app` → 主窗停在 `about:blank`（隐藏态没有任务栏图标，
+        // 从托盘唤起看到的就是白屏）。「资源存在性」这条判据看不见这种形态，因此
+        // 「启动页跑不起来」必须与「启动页不存在」走同一条兜底。
+        let watchdog = fn_body("fn spawn_splash_watchdog");
+        assert!(
+            watchdog.contains("base url not seen in 5s")
+                && watchdog.contains("fallback_without_splash"),
+            "启动页 WebView 没起来时必须走「无启动页」兜底，而不是打一条日志就返回：{watchdog}"
+        );
 
-    let setup = fn_body("fn setup_standalone_runtime");
-    assert!(
-      setup.contains("fallback_without_splash"),
-      "「资源缺失」与「WebView 没起来」必须共用同一条兜底：{setup}"
-    );
+        let setup = fn_body("fn setup_standalone_runtime");
+        assert!(
+            setup.contains("fallback_without_splash"),
+            "「资源缺失」与「WebView 没起来」必须共用同一条兜底：{setup}"
+        );
 
-    let fallback = fn_body("fn fallback_without_splash");
-    assert!(
+        let fallback = fn_body("fn fallback_without_splash");
+        assert!(
       fallback.contains("navigate_when_ready") && fallback.contains("app_url"),
       "兜底必须落到 navigate_when_ready（等应用就绪 → 导航主窗 → 显示主窗），并取到应用地址：{fallback}"
     );
-  }
+    }
 
-  /// 看护循环里每一条「本轮不判定」的路径都不可能跳过睡眠。
-  ///
-  /// 现场（standalone 实测）：日志在启动后 2 秒就出现「main first paint watch
-  /// timed out (120s), splash kept」——那句「120s」是假的，480 次探测在微秒内
-  /// 烧完了。根因是「主窗 URL 还不是应用地址」那一支 `continue` 跳过了循环底部
-  /// 的 `sleep`，而启动期的前几十秒**恰恰**都是这一支：看护在它最该在场的
-  /// 时刻已经下班，占位再没机会贴上去。
-  ///
-  /// #2192 把 sleep 收进 [`crate::poll_clock::PollClock::tick`] 并固定在**每拍
-  /// 最前**：`continue` 从结构上不可能再跳过它。这条测试钉住新不变量的三半：
-  /// ① 看护用的是统一拍（`tick()`）；② 拍在「URL 还不是应用地址」那一支
-  /// **之前**；③ 那一支里没有再塞一颗裸 `sleep`（半吊子回潮的形状）。
-  #[test]
-  fn first_paint_watch_never_spins_without_sleeping() {
-    let watch = fn_body("fn watch_main_first_paint");
-    let tick = watch
-      .find("clock.tick();")
-      .expect("看护循环没有用统一拍（poll_clock::PollClock::tick）");
-    let at = watch
-      .find("!is_app_url(&url)")
-      .expect("找不到「URL 还不是应用地址」那一支");
-    assert!(
-      tick < at,
-      "拍（tick）必须在这一支之前 —— continue 跳过它的事故就是从这里回来的：{watch}"
-    );
-    let rest = &watch[at..];
-    let branch = &rest[..rest
-      .find("continue;")
-      .expect("这一支的结尾是 continue，判据没命中时要跳过本轮")];
-    assert!(
-      !branch.contains("std::thread::sleep("),
-      "这一支不许再塞裸 sleep（统一拍之后它是冗余，且是回潮的形状）：{branch}"
-    );
-  }
+    /// 看护循环里每一条「本轮不判定」的路径都不可能跳过睡眠。
+    ///
+    /// 现场（standalone 实测）：日志在启动后 2 秒就出现「main first paint watch
+    /// timed out (120s), splash kept」——那句「120s」是假的，480 次探测在微秒内
+    /// 烧完了。根因是「主窗 URL 还不是应用地址」那一支 `continue` 跳过了循环底部
+    /// 的 `sleep`，而启动期的前几十秒**恰恰**都是这一支：看护在它最该在场的
+    /// 时刻已经下班，占位再没机会贴上去。
+    ///
+    /// #2192 把 sleep 收进 [`crate::poll_clock::PollClock::tick`] 并固定在**每拍
+    /// 最前**：`continue` 从结构上不可能再跳过它。这条测试钉住新不变量的三半：
+    /// ① 看护用的是统一拍（`tick()`）；② 拍在「URL 还不是应用地址」那一支
+    /// **之前**；③ 那一支里没有再塞一颗裸 `sleep`（半吊子回潮的形状）。
+    #[test]
+    fn first_paint_watch_never_spins_without_sleeping() {
+        let watch = fn_body("fn watch_main_first_paint");
+        let tick = watch
+            .find("clock.tick();")
+            .expect("看护循环没有用统一拍（poll_clock::PollClock::tick）");
+        let at = watch
+            .find("!is_app_url(&url)")
+            .expect("找不到「URL 还不是应用地址」那一支");
+        assert!(
+            tick < at,
+            "拍（tick）必须在这一支之前 —— continue 跳过它的事故就是从这里回来的：{watch}"
+        );
+        let rest = &watch[at..];
+        let branch = &rest[..rest
+            .find("continue;")
+            .expect("这一支的结尾是 continue，判据没命中时要跳过本轮")];
+        assert!(
+            !branch.contains("std::thread::sleep("),
+            "这一支不许再塞裸 sleep（统一拍之后它是冗余，且是回潮的形状）：{branch}"
+        );
+    }
 
-  /// 启动完成后抢不抢前台，只看一条：**用户在启动期有没有手动让出前台**。
-  ///
-  /// 现场（用户反馈）：只判「双击入口还在不在前台」那套判据，把「用户一直守在
-  /// 启动页前面等」也算进「可能已切走」，于是加载完成一律只把窗口丢进任务栏——
-  /// 用户看到的是「点了启动，窗口自己在后台待着」。反过来，他在这几十秒里切去
-  /// 别的窗口（**手动让出前台**）才是「别打断他」那一档。
-  ///
-  /// 判据必须是「**本壳的窗口**有没有握着前台」，而且**早于任何窗口动作采样**：
-  /// `show()` 之后 Windows 会把刚冒出来的主窗当成「新窗口」放行前台，那时再问
-  /// 就分不清「用户还在等」与「系统自己给的」——ISSUE #359 的复核进程踩的正是
-  /// 这一点。
-  #[test]
-  fn foreground_is_granted_unless_the_user_yielded_it() {
-    let show = fn_body("fn show_main_window_without_focus");
-    assert!(
-      show.contains("let activate = request_focus || configured || !user_yielded;"),
-      "缺「用户没让出前台就给前台」这一条：{show}"
-    );
-    assert!(
-      show.contains("let user_yielded = !shell_owns_foreground(app);"),
-      "「用户让出前台」必须由本壳窗口的前台归属回答：{show}"
-    );
-    let sampled = show.find("let user_yielded").expect("采样点不见了");
-    let shown = show.find("win.show()").expect("show() 不见了");
-    assert!(
-      sampled < shown,
-      "前台归属必须在显示之前采样（show() 之后系统自己会放行前台）：{show}"
-    );
+    /// 启动完成后抢不抢前台，只看一条：**用户在启动期有没有手动让出前台**。
+    ///
+    /// 现场（用户反馈）：只判「双击入口还在不在前台」那套判据，把「用户一直守在
+    /// 启动页前面等」也算进「可能已切走」，于是加载完成一律只把窗口丢进任务栏——
+    /// 用户看到的是「点了启动，窗口自己在后台待着」。反过来，他在这几十秒里切去
+    /// 别的窗口（**手动让出前台**）才是「别打断他」那一档。
+    ///
+    /// 判据必须是「**本壳的窗口**有没有握着前台」，而且**早于任何窗口动作采样**：
+    /// `show()` 之后 Windows 会把刚冒出来的主窗当成「新窗口」放行前台，那时再问
+    /// 就分不清「用户还在等」与「系统自己给的」——ISSUE #359 的复核进程踩的正是
+    /// 这一点。
+    #[test]
+    fn foreground_is_granted_unless_the_user_yielded_it() {
+        let show = fn_body("fn show_main_window_without_focus");
+        assert!(
+            show.contains("let activate = request_focus || configured || !user_yielded;"),
+            "缺「用户没让出前台就给前台」这一条：{show}"
+        );
+        assert!(
+            show.contains("let user_yielded = !shell_owns_foreground(app);"),
+            "「用户让出前台」必须由本壳窗口的前台归属回答：{show}"
+        );
+        let sampled = show.find("let user_yielded").expect("采样点不见了");
+        let shown = show.find("win.show()").expect("show() 不见了");
+        assert!(
+            sampled < shown,
+            "前台归属必须在显示之前采样（show() 之后系统自己会放行前台）：{show}"
+        );
 
-    let owns = fn_body("fn shell_owns_foreground");
-    assert!(
-      owns.contains("webview_windows()") && owns.contains("is_focused()"),
-      "前台归属按本壳窗口的 focused 判，不看进程名 / 句柄：{owns}"
-    );
-  }
+        let owns = fn_body("fn shell_owns_foreground");
+        assert!(
+            owns.contains("webview_windows()") && owns.contains("is_focused()"),
+            "前台归属按本壳窗口的 focused 判，不看进程名 / 句柄：{owns}"
+        );
+    }
 
-  /// ISSUE #3562 的三个现象（后台红色闪烁 / 反复抢前台 / 点图标发卡）同源：
-  /// 「显示窗口」被重复执行，且任务栏闪烁只请求、从不停止。Win32 前台在 CI 里
-  /// 取不到，这里按源码形态钉住四条不变量。
-  #[test]
-  fn window_show_is_idempotent_and_never_restarts_taskbar_flashing() {
-    let show = fn_body("fn show_main_window_without_focus");
+    /// ISSUE #3562 的三个现象（后台红色闪烁 / 反复抢前台 / 点图标发卡）同源：
+    /// 「显示窗口」被重复执行，且任务栏闪烁只请求、从不停止。Win32 前台在 CI 里
+    /// 取不到，这里按源码形态钉住四条不变量。
+    #[test]
+    fn window_show_is_idempotent_and_never_restarts_taskbar_flashing() {
+        let show = fn_body("fn show_main_window_without_focus");
 
-    // ① 自动路径只交接一次：窗口显示过之后再被调用必须早退。
-    assert!(
-      show.contains("if already_shown && !request_focus {"),
-      "自动显示路径必须一次性（页面导航 / 安全网重放会把窗口又顶到前面）：{show}"
-    );
-    // ② 已可见的窗口不再发窗口动作：SW_SHOW 对可见窗口同样带激活语义。
-    assert!(
-      show.contains("} else if !visible {"),
-      "只对隐藏窗口发 show 动作：{show}"
-    );
-    // ③ 不再请求闪烁，改为焦点到位时 FLASHW_STOP 收掉残留。
-    assert!(
-      !show.contains("UserAttentionType::Informational"),
-      "主窗不许再请求任务栏闪烁（#3562）：{show}"
-    );
-    assert!(
-      show.contains("request_user_attention(None)"),
-      "窗口到前台时必须主动停掉闪烁：{show}"
-    );
-    // ④ 前台请求只有一处，且前台归属仍早于任何窗口动作采样。
-    assert_eq!(
-      show.matches("win.set_focus()").count(),
-      1,
-      "前台请求只允许一处：{show}"
-    );
-    let sampled = show.find("let user_yielded").expect("采样点不见了");
-    let shown = show.find("win.show()").expect("窗口显示动作不见了");
-    assert!(sampled < shown, "前台归属必须早于窗口动作采样：{show}");
+        // ① 自动路径只交接一次：窗口显示过之后再被调用必须早退。
+        assert!(
+            show.contains("if already_shown && !request_focus {"),
+            "自动显示路径必须一次性（页面导航 / 安全网重放会把窗口又顶到前面）：{show}"
+        );
+        // ② 已可见的窗口不再发窗口动作：SW_SHOW 对可见窗口同样带激活语义。
+        assert!(
+            show.contains("} else if !visible {"),
+            "只对隐藏窗口发 show 动作：{show}"
+        );
+        // ③ 不再请求闪烁，改为焦点到位时 FLASHW_STOP 收掉残留。
+        assert!(
+            !show.contains("UserAttentionType::Informational"),
+            "主窗不许再请求任务栏闪烁（#3562）：{show}"
+        );
+        assert!(
+            show.contains("request_user_attention(None)"),
+            "窗口到前台时必须主动停掉闪烁：{show}"
+        );
+        // ④ 前台请求只有一处，且前台归属仍早于任何窗口动作采样。
+        assert_eq!(
+            show.matches("win.set_focus()").count(),
+            1,
+            "前台请求只允许一处：{show}"
+        );
+        let sampled = show.find("let user_yielded").expect("采样点不见了");
+        let shown = show.find("win.show()").expect("窗口显示动作不见了");
+        assert!(sampled < shown, "前台归属必须早于窗口动作采样：{show}");
 
-    let splash = fn_body("fn bring_splash_to_front");
-    assert!(
-      !splash.contains("UserAttentionType::Informational"),
-      "启动页拿不到前台时不许闪任务栏：{splash}"
-    );
-  }
+        let splash = fn_body("fn bring_splash_to_front");
+        assert!(
+            !splash.contains("UserAttentionType::Informational"),
+            "启动页拿不到前台时不许闪任务栏：{splash}"
+        );
+    }
 
-  /// 启动前台标记是进程级持久值，前端组件却会反复挂载：答复必须一次性。
-  #[test]
-  fn startup_foreground_is_consumed_only_once() {
-    let state = AppState::new(String::new(), String::new(), true, false);
-    assert!(state.take_startup_activation());
-    assert!(!state.take_startup_activation());
-    assert!(!state.take_startup_activation());
-    let background = AppState::new(String::new(), String::new(), false, false);
-    assert!(!background.take_startup_activation());
-  }
+    /// 启动前台标记是进程级持久值，前端组件却会反复挂载：答复必须一次性。
+    #[test]
+    fn startup_foreground_is_consumed_only_once() {
+        let state = AppState::new(String::new(), String::new(), true, false);
+        assert!(state.take_startup_activation());
+        assert!(!state.take_startup_activation());
+        assert!(!state.take_startup_activation());
+        let background = AppState::new(String::new(), String::new(), false, false);
+        assert!(!background.take_startup_activation());
+    }
 
-  /// 运行期读数是「交接完成后有没有被重放」唯一的机器读信号（ISSUE #3569）。
-  /// 计数与快照在这里测；「早退分支确实记了一次」由源码形态钉住 —— Win32
-  /// 窗口在单测里造不出来，而形态回退正是这一层最可能发生的回退方式。
-  #[test]
-  fn window_show_replays_are_counted_for_diagnostics() {
-    let state = AppState::new(String::new(), String::new(), false, false);
-    assert_eq!(state.note_show_attempt(), 1);
-    assert_eq!(state.note_show_attempt(), 2);
-    assert_eq!(state.note_auto_show_skipped(), 1);
-    assert_eq!(state.note_focus_granted(), 1);
-    let snap = state.window_show_snapshot();
-    assert_eq!(snap.attempts, 2);
-    assert_eq!(snap.auto_show_skipped, 1);
-    assert_eq!(snap.focus_granted, 1);
-    assert_eq!(state.window_show_snapshot().auto_show_skipped, 1);
+    /// 运行期读数是「交接完成后有没有被重放」唯一的机器读信号（ISSUE #3569）。
+    /// 计数与快照在这里测；「早退分支确实记了一次」由源码形态钉住 —— Win32
+    /// 窗口在单测里造不出来，而形态回退正是这一层最可能发生的回退方式。
+    #[test]
+    fn window_show_replays_are_counted_for_diagnostics() {
+        let state = AppState::new(String::new(), String::new(), false, false);
+        assert_eq!(state.note_show_attempt(), 1);
+        assert_eq!(state.note_show_attempt(), 2);
+        assert_eq!(state.note_auto_show_skipped(), 1);
+        assert_eq!(state.note_focus_granted(), 1);
+        let snap = state.window_show_snapshot();
+        assert_eq!(snap.attempts, 2);
+        assert_eq!(snap.auto_show_skipped, 1);
+        assert_eq!(snap.focus_granted, 1);
+        assert_eq!(state.window_show_snapshot().auto_show_skipped, 1);
 
-    let show = fn_body("fn show_main_window_without_focus");
-    assert!(
-      show.contains("note_show_attempt()"),
-      "每次进入显示链路都要记一次：{show}"
-    );
-    assert!(
-      show.contains("note_auto_show_skipped()"),
-      "自动交接早退必须记一次 skipped（重放的唯一机器读信号）：{show}"
-    );
-    assert!(
-      show.contains("note_focus_granted()"),
-      "前台真正到手要记一次：{show}"
-    );
-  }
+        let show = fn_body("fn show_main_window_without_focus");
+        assert!(
+            show.contains("note_show_attempt()"),
+            "每次进入显示链路都要记一次：{show}"
+        );
+        assert!(
+            show.contains("note_auto_show_skipped()"),
+            "自动交接早退必须记一次 skipped（重放的唯一机器读信号）：{show}"
+        );
+        assert!(
+            show.contains("note_focus_granted()"),
+            "前台真正到手要记一次：{show}"
+        );
+    }
 }
 
 #[cfg(test)]
 mod log_filter_tests {
-  use super::*;
+    use super::*;
 
-  fn temp_log(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-      "comfyapp-log-filter-{name}-{}",
-      std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.join("test.log")
-  }
+    fn temp_log(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("comfyapp-log-filter-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("test.log")
+    }
 
-  #[test]
-  fn tail_since_marker_returns_only_lines_after_last_marker() {
-    let path = temp_log("since-marker");
-    std::fs::write(
-      &path,
-      "[2026-09-22 11:00:00.000] [INFO] 旧的日志\n\
+    #[test]
+    fn tail_since_marker_returns_only_lines_after_last_marker() {
+        let path = temp_log("since-marker");
+        std::fs::write(
+            &path,
+            "[2026-09-22 11:00:00.000] [INFO] 旧的日志\n\
        === 启动会话开始（shell_pid: 1）===\n\
        [2026-09-22 11:01:00.000] [INFO] 上一次启动\n\
        === 启动会话开始（shell_pid: 2）===\n\
        [2026-09-23 04:15:00.000] [INFO] 本次启动\n",
-    )
-    .unwrap();
+        )
+        .unwrap();
 
-    let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 10).unwrap();
-    assert!(!tail.contains("旧的日志"), "不应包含最旧启动的日志：{tail}");
-    assert!(!tail.contains("上一次启动"), "不应包含上一次启动的日志：{tail}");
-    assert!(tail.contains("本次启动"), "必须包含本次启动的日志：{tail}");
-  }
+        let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 10).unwrap();
+        assert!(!tail.contains("旧的日志"), "不应包含最旧启动的日志：{tail}");
+        assert!(
+            !tail.contains("上一次启动"),
+            "不应包含上一次启动的日志：{tail}"
+        );
+        assert!(tail.contains("本次启动"), "必须包含本次启动的日志：{tail}");
+    }
 
-  #[test]
-  fn tail_since_marker_falls_back_to_plain_tail_when_no_marker() {
-    let path = temp_log("no-marker");
-    std::fs::write(
-      &path,
-      "[2026-09-22 11:00:00.000] [INFO] 第一行\n\
+    #[test]
+    fn tail_since_marker_falls_back_to_plain_tail_when_no_marker() {
+        let path = temp_log("no-marker");
+        std::fs::write(
+            &path,
+            "[2026-09-22 11:00:00.000] [INFO] 第一行\n\
        [2026-09-22 11:01:00.000] [INFO] 第二行\n",
-    )
-    .unwrap();
+        )
+        .unwrap();
 
-    let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 1).unwrap();
-    assert!(
-      !tail.contains("第一行"),
-      "无标记时应退回尾部截断：{tail}"
-    );
-    assert!(tail.contains("第二行"), "应保留最尾部的行：{tail}");
-  }
+        let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 1).unwrap();
+        assert!(!tail.contains("第一行"), "无标记时应退回尾部截断：{tail}");
+        assert!(tail.contains("第二行"), "应保留最尾部的行：{tail}");
+    }
 
-  #[test]
-  fn tail_since_marker_handles_empty_file() {
-    let path = temp_log("empty");
-    std::fs::write(&path, "").unwrap();
-    let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 10).unwrap();
-    assert!(tail.is_empty());
-  }
+    #[test]
+    fn tail_since_marker_handles_empty_file() {
+        let path = temp_log("empty");
+        std::fs::write(&path, "").unwrap();
+        let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 1024, 10).unwrap();
+        assert!(tail.is_empty());
+    }
 
-  #[test]
-  fn tail_since_marker_multibyte_truncation_does_not_panic() {
-    // 中文（3 字节/字）把字节截断点顶进多字节字符中间时，切片必须回退到
-    // 字符边界而不是 panic（ISSUE #4212：启动页每 800ms 轮询这条命令）。
-    let path = temp_log("multibyte-truncation");
-    let content = "中文日志行，包含多字节字符。\n".repeat(120);
-    std::fs::write(&path, &content).unwrap();
-    let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 64, 200);
-    assert!(tail.is_some());
-    let tail = tail.unwrap();
-    assert!(tail.contains("中文日志行") || tail.is_empty());
-  }
+    #[test]
+    fn tail_since_marker_multibyte_truncation_does_not_panic() {
+        // 中文（3 字节/字）把字节截断点顶进多字节字符中间时，切片必须回退到
+        // 字符边界而不是 panic（ISSUE #4212：启动页每 800ms 轮询这条命令）。
+        let path = temp_log("multibyte-truncation");
+        let content = "中文日志行，包含多字节字符。\n".repeat(120);
+        std::fs::write(&path, &content).unwrap();
+        let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 64, 200);
+        assert!(tail.is_some());
+        let tail = tail.unwrap();
+        assert!(tail.contains("中文日志行") || tail.is_empty());
+    }
 
-  #[test]
-  fn tail_since_marker_reads_only_tail_window() {
-    // 尾读模式：会话标记在尾部窗口之前时，结果应与「取尾部」一致，
-    // 且不得把窗口外的旧会话内容带回来（ISSUE #4212）。
-    let path = temp_log("tail-window");
-    let old = "旧会话日志行 很长的中文内容用来撑爆尾部窗口。\n".repeat(40);
-    let new = "新会话日志行 另一段中文内容同样很长。\n".repeat(40);
-    std::fs::write(&path, format!("=== 启动会话开始 ===\n{old}{new}")).unwrap();
-    let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 256, 200).unwrap();
-    assert!(tail.contains("新会话日志行"), "应包含新会话内容：{tail}");
-    assert!(!tail.contains("旧会话日志行"), "不得带回旧会话内容：{tail}");
-  }
+    #[test]
+    fn tail_since_marker_reads_only_tail_window() {
+        // 尾读模式：会话标记在尾部窗口之前时，结果应与「取尾部」一致，
+        // 且不得把窗口外的旧会话内容带回来（ISSUE #4212）。
+        let path = temp_log("tail-window");
+        let old = "旧会话日志行 很长的中文内容用来撑爆尾部窗口。\n".repeat(40);
+        let new = "新会话日志行 另一段中文内容同样很长。\n".repeat(40);
+        std::fs::write(&path, format!("=== 启动会话开始 ===\n{old}{new}")).unwrap();
+        let tail = tail_log_file_since_marker(&path, "=== 启动会话开始", 256, 200).unwrap();
+        assert!(tail.contains("新会话日志行"), "应包含新会话内容：{tail}");
+        assert!(!tail.contains("旧会话日志行"), "不得带回旧会话内容：{tail}");
+    }
 
-  #[test]
-  fn tcp_probe_judges_bound_and_closed_ports() {
-    // 监听中的端口可达；已释放的端口立即拒连（ISSUE #4213：探测带 1s 超时，
-    // 不再有无超时 connect 冻结主线程的形态）。
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let bound_port = listener.local_addr().unwrap().port();
-    assert!(tcp_probe("127.0.0.1", bound_port));
+    #[test]
+    fn tcp_probe_judges_bound_and_closed_ports() {
+        // 监听中的端口可达；已释放的端口立即拒连（ISSUE #4213：探测带 1s 超时，
+        // 不再有无超时 connect 冻结主线程的形态）。
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let bound_port = listener.local_addr().unwrap().port();
+        assert!(tcp_probe("127.0.0.1", bound_port));
 
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let closed_port = closed.local_addr().unwrap().port();
-    drop(closed);
-    assert!(!tcp_probe("127.0.0.1", closed_port));
-  }
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed_port = closed.local_addr().unwrap().port();
+        drop(closed);
+        assert!(!tcp_probe("127.0.0.1", closed_port));
+    }
 
-  #[test]
-  fn tcp_probe_reaches_ipv4_service_via_localhost() {
-    // ISSUE #4328 回归：dev server 只绑 127.0.0.1，而 `localhost` 常把 ::1
-    // 排在解析结果首位 —— 探测必须逐个尝试全部地址，只试第一个会把「服务在
-    // IPv4 上好好的」判成不可达，交换窗口被错误中止、启动页永远停在
-    // 「服务已就绪」。
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let bound_port = listener.local_addr().unwrap().port();
-    assert!(
-      tcp_probe("localhost", bound_port),
-      "只绑 127.0.0.1 的服务必须能经 localhost 探测到（试全部解析地址）"
-    );
-  }
+    #[test]
+    fn tcp_probe_reaches_ipv4_service_via_localhost() {
+        // ISSUE #4328 回归：dev server 只绑 127.0.0.1，而 `localhost` 常把 ::1
+        // 排在解析结果首位 —— 探测必须逐个尝试全部地址，只试第一个会把「服务在
+        // IPv4 上好好的」判成不可达，交换窗口被错误中止、启动页永远停在
+        // 「服务已就绪」。
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let bound_port = listener.local_addr().unwrap().port();
+        assert!(
+            tcp_probe("localhost", bound_port),
+            "只绑 127.0.0.1 的服务必须能经 localhost 探测到（试全部解析地址）"
+        );
+    }
 
-  #[test]
-  fn tcp_probe_bounded_answers_like_tcp_probe_within_budget() {
-    // 有界形态与直接探测**同判**（ISSUE #4336）：监听中的端口可达、已释放的
-    // 端口拒连即败。预算给足（2s）——正常回环探测（解析命中 hosts + 立即
-    // 连通/拒连）远用不满；「到点放手」由 recv_timeout 的上界保证，不是靠
-    // 探测自身守时。
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let bound_port = listener.local_addr().unwrap().port();
-    assert!(tcp_probe_bounded("127.0.0.1", bound_port, Duration::from_secs(2)));
+    #[test]
+    fn tcp_probe_bounded_answers_like_tcp_probe_within_budget() {
+        // 有界形态与直接探测**同判**（ISSUE #4336）：监听中的端口可达、已释放的
+        // 端口拒连即败。预算给足（2s）——正常回环探测（解析命中 hosts + 立即
+        // 连通/拒连）远用不满；「到点放手」由 recv_timeout 的上界保证，不是靠
+        // 探测自身守时。
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let bound_port = listener.local_addr().unwrap().port();
+        assert!(tcp_probe_bounded(
+            "127.0.0.1",
+            bound_port,
+            Duration::from_secs(2)
+        ));
 
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let closed_port = closed.local_addr().unwrap().port();
-    drop(closed);
-    assert!(!tcp_probe_bounded(
-      "127.0.0.1",
-      closed_port,
-      Duration::from_secs(2)
-    ));
-  }
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed_port = closed.local_addr().unwrap().port();
+        drop(closed);
+        assert!(!tcp_probe_bounded(
+            "127.0.0.1",
+            closed_port,
+            Duration::from_secs(2)
+        ));
+    }
 
-  #[test]
-  fn navigate_stalled_is_injected_only_when_set() {
-    // 注入是纯函数：置位时加字段、不改动编排器的既有值；未置位时原样返回。
-    let status = r#"{"phase":"dev-server-ready","progress":1,"ready":true}"#;
-    let untouched = inject_navigate_stalled(status, false);
-    assert_eq!(untouched, status);
+    #[test]
+    fn navigate_stalled_is_injected_only_when_set() {
+        // 注入是纯函数：置位时加字段、不改动编排器的既有值；未置位时原样返回。
+        let status = r#"{"phase":"dev-server-ready","progress":1,"ready":true}"#;
+        let untouched = inject_navigate_stalled(status, false);
+        assert_eq!(untouched, status);
 
-    let injected = inject_navigate_stalled(status, true);
-    let value: serde_json::Value = serde_json::from_str(&injected).unwrap();
-    assert_eq!(value["navigateStalled"], serde_json::Value::Bool(true));
-    assert_eq!(value["phase"], "dev-server-ready");
-    assert_eq!(value["ready"], serde_json::Value::Bool(true));
+        let injected = inject_navigate_stalled(status, true);
+        let value: serde_json::Value = serde_json::from_str(&injected).unwrap();
+        assert_eq!(value["navigateStalled"], serde_json::Value::Bool(true));
+        assert_eq!(value["phase"], "dev-server-ready");
+        assert_eq!(value["ready"], serde_json::Value::Bool(true));
 
-    // 非 JSON（不应发生）原样返回，不吞原始状态。
-    assert_eq!(inject_navigate_stalled("not-json", true), "not-json");
-  }
+        // 非 JSON（不应发生）原样返回，不吞原始状态。
+        assert_eq!(inject_navigate_stalled("not-json", true), "not-json");
+    }
 }

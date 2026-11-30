@@ -379,3 +379,47 @@ function errorCode(err) {
 function cargoExeName() {
   return process.platform === "win32" ? "cargo.exe" : "cargo";
 }
+
+/**
+ * 「找不到 cargo」那一句的取证段：**探了哪几处、每一处为什么没命中**。
+ *
+ * 只念结论的话，拿 `CARGO_HOME` 配着工具链的人（服务账号 / 容器 / 自托管 runner
+ * 都长这样）除了猜没有别的路 —— 而真因往往就是「变量给了，PATH 没跟着长出来」
+ * （ISSUE #2293 的平台现场：`.cnb.yml` 配了 `CARGO_HOME`，而 runner 的 PATH 是固定的）。
+ * 探针为空（注入的 runner 什么都不给）时念一句「未取证」，不冒充「探过了」。
+ *
+ * 为什么住在本模块：它渲染的正是 `findCargoLookup()` 交上来的 `CargoProbe[]`，
+ * 与「怎么找 cargo」是同一件事的两面；`shell-gate.mjs` 受 R5 900 行硬闸约束。
+ *
+ * @param {CargoProbe[] | undefined} probes
+ * @returns {string} 每一行都以 8 个空格开头（与上下那几行同形）
+ */
+export function probesText(probes) {
+  if (!probes || probes.length === 0) {
+    return "        [取证] 这一跑没拿到探针读数（注入的 runner 不含它）。\n";
+  }
+  const label = {
+    hit: "命中",
+    absent: "不在",
+    unreadable: "读不了 / 目录里有这个名字而 `fs` 判它不在",
+    empty: "目录在，但没有那个名字",
+  };
+  const lines = probes.map(
+    (p) => `        · ${p.where}：${label[p.result]}${p.detail ? `（${p.detail}）` : ""}`,
+  );
+  const hint = probes.some((p) => p.result === "unreadable" && /fs/.test(String(p.detail ?? "")))
+    ? "        有落点在目录里**看得见那个名字、而 `fs` 判它不存在** —— 那是本判据被路径形态骗了" +
+      "（subst 出来的盘符 / 长路径前缀，见 probeCargoIn 的头注），不是没装工具链。\n" +
+      "        交叉确认一条：在这个目录里跑 `<cargo> --version`，能出版本号就说明判据该让一步。\n"
+    : probes.some((p) => p.result === "unreadable")
+      ? "        有落点「读不了」—— 那是权限问题，先查执行账号对那个目录的读权限，别再装一遍工具链。\n"
+      : probes.some((p) => p.where.startsWith("CARGO_HOME/bin") && p.result !== "hit")
+        ? "        CARGO_HOME 给了而这一处没命中：那个值下确实没有 bin/cargo，或平台的 PATH 没跟着它长出来。\n"
+        : "" +
+          "        PATH 与上面那几处（CARGO_HOME/bin、rustup 记着的 cargo_home/bin、" +
+          "~/.cargo/bin、~/.rustup/toolchains）全都没有 cargo —— 那是「没装 / 装在别处」，" +
+          "不是判据的路径形态问题。\n" +
+          "        装在别处就 `where cargo`（POSIX `which -a cargo`）核一次，把那个目录加进 PATH " +
+          "或设成 CARGO_HOME。\n";
+  return `        [取证] 探过这 ${probes.length} 处：\n${lines.join("\n")}\n${hint}`;
+}

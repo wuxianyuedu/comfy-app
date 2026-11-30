@@ -63,11 +63,11 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 解析后的拉起请求。
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct SpawnRequest {
-  pub cmd: String,
-  pub args: Vec<String>,
-  pub cwd: Option<String>,
-  pub out: Option<String>,
-  pub err: Option<String>,
+    pub cmd: String,
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+    pub out: Option<String>,
+    pub err: Option<String>,
 }
 
 /// 解析 `--cmd <exe> [--arg <值>]… [--cwd <目录>] [--out <文件>] [--err <文件>]`。
@@ -76,46 +76,45 @@ pub struct SpawnRequest {
 /// 与空格的转义，而调用方（Node）手里本来就是 argv 数组，多一次拼接就多一处
 /// 「路径带空格 / 含引号」的失败面。
 pub fn parse_request(args: &[String]) -> Result<SpawnRequest, String> {
-  /// 取某个标志的取值（下一个位置）；缺值即调用方拼错了参数表。
-  fn take(args: &[String], i: usize, flag: &str) -> Result<String, String> {
-    args
-      .get(i + 1)
-      .cloned()
-      .ok_or_else(|| format!("{flag} 缺少取值"))
-  }
-
-  let mut req = SpawnRequest::default();
-  let mut i = 0;
-  while i < args.len() {
-    let flag = args[i].as_str();
-    match flag {
-      "--cmd" => {
-        req.cmd = take(args, i, flag)?;
-        i += 2;
-      }
-      "--arg" => {
-        req.args.push(take(args, i, flag)?);
-        i += 2;
-      }
-      "--cwd" => {
-        req.cwd = Some(take(args, i, flag)?);
-        i += 2;
-      }
-      "--out" => {
-        req.out = Some(take(args, i, flag)?);
-        i += 2;
-      }
-      "--err" => {
-        req.err = Some(take(args, i, flag)?);
-        i += 2;
-      }
-      other => return Err(format!("不认识的参数：{other}")),
+    /// 取某个标志的取值（下一个位置）；缺值即调用方拼错了参数表。
+    fn take(args: &[String], i: usize, flag: &str) -> Result<String, String> {
+        args.get(i + 1)
+            .cloned()
+            .ok_or_else(|| format!("{flag} 缺少取值"))
     }
-  }
-  if req.cmd.is_empty() {
-    return Err("缺少 --cmd：没有要拉起的可执行文件".to_string());
-  }
-  Ok(req)
+
+    let mut req = SpawnRequest::default();
+    let mut i = 0;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        match flag {
+            "--cmd" => {
+                req.cmd = take(args, i, flag)?;
+                i += 2;
+            }
+            "--arg" => {
+                req.args.push(take(args, i, flag)?);
+                i += 2;
+            }
+            "--cwd" => {
+                req.cwd = Some(take(args, i, flag)?);
+                i += 2;
+            }
+            "--out" => {
+                req.out = Some(take(args, i, flag)?);
+                i += 2;
+            }
+            "--err" => {
+                req.err = Some(take(args, i, flag)?);
+                i += 2;
+            }
+            other => return Err(format!("不认识的参数：{other}")),
+        }
+    }
+    if req.cmd.is_empty() {
+        return Err("缺少 --cmd：没有要拉起的可执行文件".to_string());
+    }
+    Ok(req)
 }
 
 /// 本次启动是不是 CLI 形态：是则执行并返回退出码，否则 `None`（继续正常的 GUI 启动）。
@@ -123,17 +122,17 @@ pub fn parse_request(args: &[String]) -> Result<SpawnRequest, String> {
 /// 调用点必须在 `run()` 的**最前面** —— CLI 形态不该建窗口、不该认领单实例身份、
 /// 也不该去拉编排器。
 pub fn run_from_args() -> Option<i32> {
-  let argv: Vec<String> = std::env::args().skip(1).collect();
-  if argv.first().map(String::as_str) != Some(MODE_FLAG) {
-    return None;
-  }
-  Some(match parse_request(&argv[1..]) {
-    Ok(req) => spawn_detached(&req),
-    Err(e) => {
-      eprintln!("error={e}");
-      1
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.first().map(String::as_str) != Some(MODE_FLAG) {
+        return None;
     }
-  })
+    Some(match parse_request(&argv[1..]) {
+        Ok(req) => spawn_detached(&req),
+        Err(e) => {
+            eprintln!("error={e}");
+            1
+        }
+    })
 }
 
 /// 建一次进程，成功返回 0 并打 `pid=`；失败返回 1 并把原因写 stderr。
@@ -143,98 +142,114 @@ pub fn run_from_args() -> Option<i32> {
 /// 这两种环境本来就没有 job 要逃（例如 `pnpm tauri dev`），去掉标志重试即可 ——
 /// 不把「环境里没有 job」变成拉起失败。
 fn spawn_detached(req: &SpawnRequest) -> i32 {
-  let attempt = |breakaway: bool| -> std::io::Result<std::process::Child> {
-    let mut command = Command::new(&req.cmd);
-    command.args(&req.args);
-    if let Some(cwd) = &req.cwd {
-      command.current_dir(cwd);
-    }
-    command.stdin(Stdio::null());
-    command.stdout(redirect(&req.out)?);
-    command.stderr(redirect(&req.err)?);
-    #[cfg(windows)]
-    {
-      use std::os::windows::process::CommandExt;
-      let mut flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
-      if breakaway {
-        flags |= CREATE_BREAKAWAY_FROM_JOB;
-      }
-      command.creation_flags(flags);
-    }
-    #[cfg(not(windows))]
-    {
-      let _ = breakaway;
-    }
-    command.spawn()
-  };
+    let attempt = |breakaway: bool| -> std::io::Result<std::process::Child> {
+        let mut command = Command::new(&req.cmd);
+        command.args(&req.args);
+        if let Some(cwd) = &req.cwd {
+            command.current_dir(cwd);
+        }
+        command.stdin(Stdio::null());
+        command.stdout(redirect(&req.out)?);
+        command.stderr(redirect(&req.err)?);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let mut flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
+            if breakaway {
+                flags |= CREATE_BREAKAWAY_FROM_JOB;
+            }
+            command.creation_flags(flags);
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = breakaway;
+        }
+        command.spawn()
+    };
 
-  match attempt(true) {
-    Ok(child) => {
-      println!("pid={}", child.id());
-      0
+    match attempt(true) {
+        Ok(child) => {
+            println!("pid={}", child.id());
+            0
+        }
+        Err(first) => match attempt(false) {
+            Ok(child) => {
+                println!("pid={}", child.id());
+                0
+            }
+            Err(second) => {
+                eprintln!(
+                    "error=拉起失败：{first}（去掉 {MODE_FLAG} 的脱离标志后仍失败：{second}）"
+                );
+                1
+            }
+        },
     }
-    Err(first) => match attempt(false) {
-      Ok(child) => {
-        println!("pid={}", child.id());
-        0
-      }
-      Err(second) => {
-        eprintln!("error=拉起失败：{first}（去掉 {MODE_FLAG} 的脱离标志后仍失败：{second}）");
-        1
-      }
-    },
-  }
 }
 
 /// 输出重定向：给了文件就写文件（沿用调用方的按次命名），没给就丢弃。
 fn redirect(path: &Option<String>) -> std::io::Result<Stdio> {
-  match path {
-    Some(p) => Ok(Stdio::from(std::fs::File::create(p)?)),
-    None => Ok(Stdio::null()),
-  }
+    match path {
+        Some(p) => Ok(Stdio::from(std::fs::File::create(p)?)),
+        None => Ok(Stdio::null()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-  use super::*;
+    use super::*;
 
-  fn argv(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| s.to_string()).collect()
-  }
+    fn argv(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
 
-  #[test]
-  fn parses_command_args_and_redirection() {
-    let req = parse_request(&argv(&[
-      "--cmd", "python.exe", "--arg", "-s", "--arg", "/x/main.py", "--cwd", "D:\\Comfy", "--out",
-      "o.log", "--err", "e.log",
-    ]))
-    .unwrap();
-    assert_eq!(req.cmd, "python.exe");
-    assert_eq!(req.args, vec!["-s", "/x/main.py"]);
-    assert_eq!(req.cwd.as_deref(), Some("D:\\Comfy"));
-    assert_eq!(req.out.as_deref(), Some("o.log"));
-    assert_eq!(req.err.as_deref(), Some("e.log"));
-  }
+    #[test]
+    fn parses_command_args_and_redirection() {
+        let req = parse_request(&argv(&[
+            "--cmd",
+            "python.exe",
+            "--arg",
+            "-s",
+            "--arg",
+            "/x/main.py",
+            "--cwd",
+            "D:\\Comfy",
+            "--out",
+            "o.log",
+            "--err",
+            "e.log",
+        ]))
+        .unwrap();
+        assert_eq!(req.cmd, "python.exe");
+        assert_eq!(req.args, vec!["-s", "/x/main.py"]);
+        assert_eq!(req.cwd.as_deref(), Some("D:\\Comfy"));
+        assert_eq!(req.out.as_deref(), Some("o.log"));
+        assert_eq!(req.err.as_deref(), Some("e.log"));
+    }
 
-  #[test]
-  fn keeps_values_that_look_like_flags() {
-    // 参数值本身可能是 `--out` 这类字面量：只按**位置**取值，不再二次解析。
-    let req = parse_request(&argv(&["--cmd", "a.exe", "--arg", "--out"])).unwrap();
-    assert_eq!(req.args, vec!["--out"]);
-  }
+    #[test]
+    fn keeps_values_that_look_like_flags() {
+        // 参数值本身可能是 `--out` 这类字面量：只按**位置**取值，不再二次解析。
+        let req = parse_request(&argv(&["--cmd", "a.exe", "--arg", "--out"])).unwrap();
+        assert_eq!(req.args, vec!["--out"]);
+    }
 
-  #[test]
-  fn rejects_missing_command_and_dangling_value() {
-    assert!(parse_request(&argv(&["--arg", "x"])).unwrap_err().contains("--cmd"));
-    assert!(parse_request(&argv(&["--cmd"])).unwrap_err().contains("缺少取值"));
-    assert!(parse_request(&argv(&["--cmd", "a.exe", "--nope", "x"]))
-      .unwrap_err()
-      .contains("不认识的参数"));
-  }
+    #[test]
+    fn rejects_missing_command_and_dangling_value() {
+        assert!(parse_request(&argv(&["--arg", "x"]))
+            .unwrap_err()
+            .contains("--cmd"));
+        assert!(parse_request(&argv(&["--cmd"]))
+            .unwrap_err()
+            .contains("缺少取值"));
+        assert!(parse_request(&argv(&["--cmd", "a.exe", "--nope", "x"]))
+            .unwrap_err()
+            .contains("不认识的参数"));
+    }
 
-  #[test]
-  fn mode_flag_is_not_treated_as_a_gui_launch() {
-    // 判据只认第一个参数：GUI 启动（空参数表）不返回退出码。
-    assert!(run_from_args().is_none());
-  }
+    #[test]
+    fn mode_flag_is_not_treated_as_a_gui_launch() {
+        // 判据只认第一个参数：GUI 启动（空参数表）不返回退出码。
+        assert!(run_from_args().is_none());
+    }
 }

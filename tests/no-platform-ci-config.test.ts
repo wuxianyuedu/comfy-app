@@ -386,6 +386,10 @@ const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
   "deb 档目录交回缓存步（#4513）",
   "保存 Tauri 的 Linux 系统依赖 deb 缓存（#4480）",
   "cargo 缓存",
+  /* Rust 静态面组件（ISSUE #5422）：与 apt 同一条 shell-face 触发面，只装
+   * `rustup component add clippy rustfmt`，一步也不判红 —— 判定在后面的
+   * 「重档静态判据」（shell-gate 的 --base 形态）。 */
+  "Rust clippy / rustfmt 组件（壳门禁的静态面，ISSUE #5422）",
   "恢复 node_modules 缓存（灰度）",
   "安装依赖",
   "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）",

@@ -600,6 +600,13 @@ jobs:
           path: /var/cache/apt/archives
           key: tauri-linux-apt-archives-v1
 
+      - name: Rust clippy / rustfmt 组件（壳门禁的静态面，ISSUE #5422）
+        # 与 apt 那几步同一条触发面：没碰壳不装组件。组件只在 shell-gate 的 --base
+        # 形态里用到，且只有 .rs 改动时才走到那一格（clippy 起步为读数档，
+        # 清零进度见 #5453）。
+        if: steps.shell-face.outputs.shell != 'false'
+        run: rustup component add clippy rustfmt
+
       - name: 重档静态判据（cnb 同款判据一字不改）
         # 「没判」那一档（缺 CNB_COMMIT 等前提）由脚本自己打结论行，外壳据此折成非红；
         # 有红 / 有缺件不折，红照样红（ISSUE #3102）。

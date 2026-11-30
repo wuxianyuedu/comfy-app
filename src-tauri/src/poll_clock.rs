@@ -22,111 +22,111 @@
 use std::time::{Duration, Instant};
 
 pub(crate) struct PollClock {
-  started: Instant,
-  /// 总墙钟预算；`None` = 常驻轮询（不过期）。
-  budget: Option<Duration>,
-  /// 快间隔（前 `fast_until` 拍）。
-  fast: Duration,
-  fast_until: u32,
-  /// 慢间隔（快段用完之后）。
-  slow: Duration,
-  /// 已 tick 过的拍数。
-  beats: u32,
+    started: Instant,
+    /// 总墙钟预算；`None` = 常驻轮询（不过期）。
+    budget: Option<Duration>,
+    /// 快间隔（前 `fast_until` 拍）。
+    fast: Duration,
+    fast_until: u32,
+    /// 慢间隔（快段用完之后）。
+    slow: Duration,
+    /// 已 tick 过的拍数。
+    beats: u32,
 }
 
 impl PollClock {
-  /// 固定间隔 + 墙钟预算（等外部状态就绪的最常见形状：间隔对这件事本来
-  /// 就是常数，收进来只为统一形状与预算语义）。
-  pub(crate) fn new(budget: Duration, interval: Duration) -> Self {
-    Self::with_backoff(budget, interval, u32::MAX, interval)
-  }
-
-  /// 两段退避 + 墙钟预算（退避不缩短预算 —— 与 Node 侧同一句语义）。
-  pub(crate) fn with_backoff(
-    budget: Duration,
-    fast: Duration,
-    fast_until: u32,
-    slow: Duration,
-  ) -> Self {
-    Self {
-      started: Instant::now(),
-      budget: Some(budget),
-      fast,
-      fast_until,
-      slow,
-      beats: 0,
+    /// 固定间隔 + 墙钟预算（等外部状态就绪的最常见形状：间隔对这件事本来
+    /// 就是常数，收进来只为统一形状与预算语义）。
+    pub(crate) fn new(budget: Duration, interval: Duration) -> Self {
+        Self::with_backoff(budget, interval, u32::MAX, interval)
     }
-  }
 
-  /// 常驻轮询（无预算）：等的是进程内标记（POSIX focus waiter），永不过期。
-  pub(crate) fn forever(interval: Duration) -> Self {
-    Self {
-      started: Instant::now(),
-      budget: None,
-      fast: interval,
-      fast_until: u32::MAX,
-      slow: interval,
-      beats: 0,
+    /// 两段退避 + 墙钟预算（退避不缩短预算 —— 与 Node 侧同一句语义）。
+    pub(crate) fn with_backoff(
+        budget: Duration,
+        fast: Duration,
+        fast_until: u32,
+        slow: Duration,
+    ) -> Self {
+        Self {
+            started: Instant::now(),
+            budget: Some(budget),
+            fast,
+            fast_until,
+            slow,
+            beats: 0,
+        }
     }
-  }
 
-  /// 睡过这一拍。**每拍恰好调用一次，且放在循环体最前**（见模块头：
-  /// 首绘看护那次事故的结构性解法）。
-  pub(crate) fn tick(&mut self) {
-    let interval = if self.beats < self.fast_until {
-      self.fast
-    } else {
-      self.slow
-    };
-    self.beats += 1;
-    std::thread::sleep(interval);
-  }
+    /// 常驻轮询（无预算）：等的是进程内标记（POSIX focus waiter），永不过期。
+    pub(crate) fn forever(interval: Duration) -> Self {
+        Self {
+            started: Instant::now(),
+            budget: None,
+            fast: interval,
+            fast_until: u32::MAX,
+            slow: interval,
+            beats: 0,
+        }
+    }
 
-  /// 预算用尽了吗（`forever` 恒为 false）。
-  pub(crate) fn expired(&self) -> bool {
-    self.budget
-      .map(|b| self.started.elapsed() >= b)
-      .unwrap_or(false)
-  }
+    /// 睡过这一拍。**每拍恰好调用一次，且放在循环体最前**（见模块头：
+    /// 首绘看护那次事故的结构性解法）。
+    pub(crate) fn tick(&mut self) {
+        let interval = if self.beats < self.fast_until {
+            self.fast
+        } else {
+            self.slow
+        };
+        self.beats += 1;
+        std::thread::sleep(interval);
+    }
 
-  /// 预算的秒数（给超时日志用；`forever` 恒 0）。
-  pub(crate) fn budget_secs(&self) -> u64 {
-    self.budget.map(|b| b.as_secs()).unwrap_or(0)
-  }
+    /// 预算用尽了吗（`forever` 恒为 false）。
+    pub(crate) fn expired(&self) -> bool {
+        self.budget
+            .map(|b| self.started.elapsed() >= b)
+            .unwrap_or(false)
+    }
+
+    /// 预算的秒数（给超时日志用；`forever` 恒 0）。
+    pub(crate) fn budget_secs(&self) -> u64 {
+        self.budget.map(|b| b.as_secs()).unwrap_or(0)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-  use super::*;
+    use super::*;
 
-  /// 退避不缩短预算：预算是墙钟，拍数减少只减少探测次数。
-  #[test]
-  fn backoff_keeps_wall_clock_budget() {
-    let mut clock = PollClock::with_backoff(
-      Duration::from_millis(50),
-      Duration::from_millis(1),
-      2,
-      Duration::from_millis(2),
-    );
-    let mut beats = 0;
-    while !clock.expired() {
-      clock.tick();
-      beats += 1;
-      // 防御：预算语义若坏成「按拍数判」，这里会烧满 u32 拍。
-      assert!(beats < 1000, "预算没有按墙钟生效");
+    /// 退避不缩短预算：预算是墙钟，拍数减少只减少探测次数。
+    #[test]
+    fn backoff_keeps_wall_clock_budget() {
+        let mut clock = PollClock::with_backoff(
+            Duration::from_millis(50),
+            Duration::from_millis(1),
+            2,
+            Duration::from_millis(2),
+        );
+        let mut beats = 0;
+        while !clock.expired() {
+            clock.tick();
+            beats += 1;
+            // 防御：预算语义若坏成「按拍数判」，这里会烧满 u32 拍。
+            assert!(beats < 1000, "预算没有按墙钟生效");
+        }
+        // 50ms 预算、1ms 快拍 ×2 + 2ms 慢拍：拍数必须远小于「全快拍」的 50。
+        assert!(beats < 50, "退避没有生效：{beats} 拍");
     }
-    // 50ms 预算、1ms 快拍 ×2 + 2ms 慢拍：拍数必须远小于「全快拍」的 50。
-    assert!(beats < 50, "退避没有生效：{beats} 拍");
-  }
 
-  /// forever 不过期（POSIX focus waiter 的形状：等的是进程内标记，永不过期）。
-  #[test]
-  fn forever_never_expires() {
-    let mut clock = PollClock::forever(Duration::from_millis(1));
-    for _ in 0..3 {
-      assert!(!clock.expired());
-      clock.tick();
+    /// forever 不过期（POSIX focus waiter 的形状：等的是进程内标记，永不过期）。
+    #[test]
+    fn forever_never_expires() {
+        let mut clock = PollClock::forever(Duration::from_millis(1));
+        for _ in 0..3 {
+            assert!(!clock.expired());
+            clock.tick();
+        }
+        assert_eq!(clock.budget_secs(), 0);
     }
-    assert_eq!(clock.budget_secs(), 0);
-  }
 }
