@@ -120,6 +120,21 @@ export function approvableShotIds(shots: ReadonlyArray<{ approved?: boolean; id:
   return { blocked, ids };
 }
 
+/**
+ * 镜头级人工审批写入（FR-QA-03 ⑤ / ISSUE #5216）：返回新数组、不改原对象、不触发
+ * 任何提示词重算；`approved===false` 驳回（不进正式生图）、`approved===true` 批准；
+ * 找不到 id 返回同内容的新数组。读取端判据仍是 `approvableShotIds`（缺省视为已批准）。
+ */
+export function setShotApproved<T extends { approved?: boolean; id: string }>(
+  shots: ReadonlyArray<T>,
+  shotId: string,
+  approved: boolean,
+): Array<T> {
+  const next = shots.map((shot) => (shot.id === shotId ? { ...shot, approved } : shot));
+  const found = shots.some((shot) => shot.id === shotId);
+  return found ? next : [...shots];
+}
+
 /** 草图预设：保留镜头比例，压到 0.25M 低分辨率（少算力），不另走一套工作流。 */
 export function previewSizeOf(params: unknown): SizeSpec {
   const size = toSizeSpec(asRecord(params)?.size);

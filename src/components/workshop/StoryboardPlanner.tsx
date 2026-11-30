@@ -40,6 +40,7 @@ export function StoryboardPlanner(props: Props) {
     polishBusyAll,
     polishOne,
     polishAll,
+    setShotApproved,
   } = planner;
 
   const idleCount = useMemo(
@@ -189,6 +190,7 @@ export function StoryboardPlanner(props: Props) {
                 void polishOne(shot);
               }}
               onRemove={planner.removeShot}
+              onToggleApproval={setShotApproved}
               onUpdate={planner.updateShot}
               polishBusy={polishIsBusy(shot.id)}
               /* 润色错误挂在**这一条**上（规范 16 §16.2.4.33）。 */
