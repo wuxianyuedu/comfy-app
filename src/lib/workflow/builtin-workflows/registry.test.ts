@@ -5,6 +5,7 @@ import { isRecord } from "~/lib/is-record";
 import firmware from "./minimax-h3-image-t2i.json";
 import {
   BUILTIN_WORKFLOWS,
+  builtinTimeoutMsForId,
   parseBuiltinWorkflow,
   validateBuiltinWorkflow,
   type BuiltinWorkflowSeed,
@@ -86,8 +87,10 @@ describe("内置工作流固件", () => {
     expect(() => parseBuiltinWorkflow(null)).toThrow("不是对象");
   });
 
-  it("timeoutMs 缺省为 null，负数判不一致（ISSUE #5378 预留）", () => {
-    expect(firstSeed().timeoutMs).toBeNull();
+  it("固件钉死 MiniMax H3 的独立超时，按稳定 id 可查（ISSUE #5378）", () => {
+    expect(firstSeed().timeoutMs).toBe(900_000);
+    expect(builtinTimeoutMsForId("nm5ni3vap18nn4kmq4rc2chc")).toBe(900_000);
+    expect(builtinTimeoutMsForId("unknown-id")).toBeNull();
     const bad = parseBuiltinWorkflow({ ...firmware, timeoutMs: -1 });
     expect(validateBuiltinWorkflow(bad)).toContainEqual(expect.stringContaining("timeoutMs"));
   });

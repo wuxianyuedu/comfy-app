@@ -11,6 +11,7 @@ import {
   backoffDelayMs,
   COMFY_JOB_TIMEOUT_MS,
   FIRST_FRAME_WAIT,
+  firstFrameWaitFor,
   SQLITE_PRAGMA_BOOT,
   WS_RECONNECT,
 } from "../src/lib/retry-policy";
@@ -47,6 +48,13 @@ describe("单任务执行超时与等候包络（ISSUE #5140）", () => {
     /* 数值锚：执行超时 10min，包络 11min（330 拍 × 2s）。 */
     expect(COMFY_JOB_TIMEOUT_MS).toBe(600_000);
     expect(FIRST_FRAME_WAIT.maxAttempts).toBe(330);
+  });
+
+  it("按工作流超时派生包络：仍是 +1 分钟，缺省派生值与常量逐位一致（#5378）", () => {
+    expect(firstFrameWaitFor(COMFY_JOB_TIMEOUT_MS)).toEqual(FIRST_FRAME_WAIT);
+    const custom = firstFrameWaitFor(900_000);
+    expect(custom.maxAttempts * custom.baseMs).toBeGreaterThanOrEqual(900_000 + 60_000);
+    expect(custom.maxAttempts).toBe(480);
   });
 });
 

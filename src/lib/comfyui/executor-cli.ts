@@ -215,8 +215,11 @@ export const cliProcs: Map<string, ChildProcess> = (globalThis.__comfyCliProcs_v
   ChildProcess
 >());
 
-/** 看门狗比单任务执行超时更宽一档（多出的 15 分钟留给 ComfyUI 收尾 / 队列排队）。 */
-const CLI_TIMEOUT_MS = COMFY_JOB_TIMEOUT_MS + 15 * 60 * 1000;
+/** 看门狗比单任务执行超时更宽一档（多出的 15 分钟留给 ComfyUI 收尾 / 队列排队）。
+ *  按工作流独立超时（ISSUE #5378）时以任务值为准，缺省仍是全局档。 */
+function cliWatchdogMs(timeoutMs: number | undefined): number {
+  return (timeoutMs ?? COMFY_JOB_TIMEOUT_MS) + 15 * 60 * 1000;
+}
 
 /** 清洗来自任务 `params` 列的 `outputNodeIds`（部分执行目标，comfy-cli
  *  v1.24.0 `--output-node-ids`）。库里那一列是历史数据，形状不作保证：
@@ -259,6 +262,7 @@ export function buildComfyCliRunArgs(options: {
   host: string;
   outputNodeIds?: ReadonlyArray<string>;
   port: number;
+  timeoutMs?: number;
   workflowFile: string;
 }): Array<string> {
   const args = [
@@ -277,7 +281,7 @@ export function buildComfyCliRunArgs(options: {
     String(options.port),
     "--no-notify",
     "--timeout",
-    String(Math.round(COMFY_JOB_TIMEOUT_MS / 1000)),
+    String(Math.round((options.timeoutMs ?? COMFY_JOB_TIMEOUT_MS) / 1000)),
   ];
   for (const id of options.outputNodeIds ?? []) {
     args.push("--output-node-ids", id);
@@ -446,7 +450,13 @@ export async function executeViaComfyCli(job: Job) {
 
   const py = comfyCliInterpreter(getSettingsSync().comfyCliPython);
   const outputNodeIds = sanitizeOutputNodeIds(job.outputNodeIds);
-  const args = buildComfyCliRunArgs({ host, outputNodeIds, port, workflowFile: tmpFile });
+  const args = buildComfyCliRunArgs({
+    host,
+    outputNodeIds,
+    port,
+    timeoutMs: job.timeoutMs,
+    workflowFile: tmpFile,
+  });
   if (outputNodeIds !== undefined) {
     /* 部分执行（comfy-cli v1.24.0）：只跑这些输出节点及其依赖子图 —— 调试时把
      * 大工作流拆成「只跑可疑输出分支」，快速二分故障在上游还是某条输出链路。 */
@@ -563,7 +573,7 @@ export async function executeViaComfyCli(job: Job) {
     fireAndForget(fail(taskId, promptId ?? "", "comfy-cli 执行超时（看门狗）"), (e) => {
       cliWarn(`[comfyui] ${sqliteAwareErrorText(e, `fail(${taskId}) 看门狗收口异常`)}`);
     });
-  }, CLI_TIMEOUT_MS);
+  }, cliWatchdogMs(job.timeoutMs));
 
   /* stdout / stderr 的流解析与 envelope 收口都收在 executor-cli-stream.ts：
    * 这些回调此前是内联闭包（合计约 240 行），捕获 promptId / patched /
