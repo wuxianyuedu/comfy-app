@@ -152,9 +152,9 @@ function ModelFolderNav({
               aria-current={active ? "true" : undefined}
               className={cn(
                 "h-auto w-full justify-between gap-2 rounded-lg px-3 py-1.5 text-sm font-medium",
-                active
-                  ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
-                  : "text-ink-muted hover:text-ink",
+                /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454），与设置页
+                   左侧那一列同一份形状。 */
+                active ? "u-selection text-ink hover:bg-subtle" : "text-ink-muted hover:text-ink",
               )}
               key={folder.type}
               onClick={() => {

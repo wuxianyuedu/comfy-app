@@ -108,7 +108,7 @@ describe("ResourceLibrary", () => {
 
     const grid = within(group).getByRole("radio", { name: "网格视图" });
     expect(grid).toHaveAttribute("aria-checked", "true");
-    expect(grid.className).toContain("aria-checked:hover:text-primary-strong");
+    expect(grid.className).toContain("aria-checked:hover:text-ink");
 
     fireEvent.click(within(group).getByRole("radio", { name: "列表视图" }));
     expect(within(group).getByRole("radio", { name: "列表视图" })).toHaveAttribute(

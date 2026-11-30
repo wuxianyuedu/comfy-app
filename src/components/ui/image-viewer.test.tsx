@@ -111,8 +111,8 @@ describe("ImageViewer", () => {
 
     /* 选中档自带与常态同值的悬停 —— 旧形态没钉字色，`ghost` 的
        `hover:text-foreground` 会在划过已选中那枚时翻掉它。 */
-    expect(fit.className).toContain("aria-checked:hover:text-primary-strong");
-    expect(fit.className).toContain("aria-checked:hover:bg-primary-soft");
+    expect(fit.className).toContain("aria-checked:hover:text-ink");
+    expect(fit.className).toContain("aria-checked:hover:bg-selection-tone");
 
     fireEvent.click(actual);
     expect(viewer.mode()).toBe("原始大小");

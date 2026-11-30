@@ -130,6 +130,8 @@
     "theme:check": "node scripts/gates/check-theme-colors.cjs",
     "theme:brand-soft": "node scripts/gates/brand-soft-surface-uses.cjs",
     "theme:brand-soft:report": "node scripts/gates/brand-soft-surface-uses.cjs --report",
+    "theme:selection": "node scripts/gates/selection-tone-uses.cjs",
+    "theme:selection:report": "node scripts/gates/selection-tone-uses.cjs --report",
     "doc:render": "node scripts/docs/render-doc-placeholders.cjs",
     "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
