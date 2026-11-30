@@ -89,8 +89,8 @@
      一圈发丝描边撑着；深色主题下更糟：`ui/input.tsx` 的 `dark:bg-input/30`
      （变体规则在产物里排在基础 utility 之后）**压掉**了调用点写的底色，于是
      深色下的输入框其实是一层「30% 描边色」叠在容器上。
-     取值：浅色 `#e4e7ef`（对卡片 1.20:1 / 对行 1.09:1）、深色 `#2e2e3a`
-     （对卡片 1.35:1 / 对行 1.15:1）—— 由 `tests/surface-ladder-contrast.test.ts`
+     取值：浅色 `#e4e7ef`（对卡片 1.20:1 / 对行 1.09:1）、深色 `#2e2e31`
+     （对卡片 1.33:1 / 对行 1.14:1）—— 由 `tests/surface-ladder-contrast.test.ts`
      从编译产物真量（下限：卡片 1.10 / 行 1.08，浅色档的压缩来自 AA：控件再深
      一档，弱文字 `#6b6b76` 就不够 4.5:1）。 */
   --color-surface-2: #e2e5ee;
@@ -114,12 +114,12 @@
      `--color-surface-1` **同值**（#f7f8fa）、深色档与卡片只差 1.02:1 —— 于是
      「指针划过」在卡片上看不出任何变化，可点性等于没有提示。
      取值方向与上面同一句话：**离页面底再远一档**（浅色更深、深色更亮）。
-     浅色 `#eceef4`（对卡片 1.10:1，且弱文字仍过 AA 4.54:1）/ 深色 `#1f1f2b`
+     浅色 `#eceef4`（对卡片 1.10:1，且弱文字仍过 AA 4.54:1）/ 深色 `#1f1f22`
      （对卡片 1.11:1）—— 真量与下限见 `tests/surface-ladder-contrast.test.ts`。 */
   --color-subtle: #eceef4;
   /* 描边这一档（ISSUE #3520，浅色主题的「卡片在白底上没有边」）：
      此前浅色 `#ececf1` 落在白色页面上只有 ≈1.05:1 —— 卡片、输入框、行、chip 的边
-     全都看不见（深色档 `#26262e` 对卡片 1.19:1，本来就看得见）。
+     全都看不见（深色档 `#262628` 对卡片 1.21:1，本来就看得见）。
      加深到 `#e2e4ec` 后：对卡片 1.20:1、对页面 1.27:1（真量与下限见
      `tests/surface-ladder-contrast.test.ts`）。**三档表面底色一个都没动** ——
      浅色色板的总落差只有 0.19，把阶梯重排会撞上「行上的弱文字不过 AA」那条
@@ -204,7 +204,7 @@
   --color-seed-dice-stroke: #9a9aad; /* 随机值（骰子描边），两态同值 */
   --color-seed-dice-pip: #ededf2; /* 随机值（骰面点），两态同值 */
   /* 光晕（halo）专用档。**必须两态**，这一条是量出来的：把两个候选各压到
-     实际背景上算对比（α=0.8，浅色 bar = `--color-panel` #ffffff / 深色 #14141a）——
+     实际背景上算对比（α=0.8，浅色 bar = `--color-panel` #ffffff / 深色 #141416）——
        浅色档：基准色 2.53 / 2.51 / 4.11  vs  400 档浅彩 1.71 / 1.51 / 2.23
        深色档：基准色 4.07 / 4.09 / 2.78  vs  400 档浅彩 6.47 / 7.37 / 4.74
      （依次为 success / warning / danger）。⇒ 单一取值的「浅彩档」在**某一态必然偏弱**：
@@ -439,15 +439,15 @@
 
 /* Dark mode overrides — utilities reference these CSS vars, so they respond to .dark */
 .dark {
-  --color-bg: #0a0a0f;
-  --color-surface: #16161c;
-  --color-surface-0: #0a0a0f;
-  --color-surface-1: #16161c;
-  --color-surface-2: #2e2e3a;
-  --color-surface-row: #24242f;
+  --color-bg: #0a0a0b;
+  --color-surface: #151518;
+  --color-surface-0: #0a0a0b;
+  --color-surface-1: #151518;
+  --color-surface-2: #2e2e31;
+  --color-surface-row: #232326;
   --color-scrim: rgb(0 0 0 / 0.7); /* 模态遮罩（见 @theme 里那颗 token 的说明）*/
-  --color-subtle: #1f1f2b;
-  --color-border: #26262e;
+  --color-subtle: #1f1f22;
+  --color-border: #262628;
   --color-border-subtle: rgb(255 255 255 / 0.06);
   --color-ink: #ededf2;
   --color-primary-soft: #251d40;
@@ -456,8 +456,8 @@
   --color-primary-500: #8d50e2;
   --color-primary-600: #7a3fd0;
   /* ── immersive / editor surface overrides（同上方的 surface 组）── */
-  --color-canvas: #0a0a0f; /* 画布/工作区背景 */
-  --color-port-surface: #0b0b10; /* 端口圆点的载体色：节点内层面板（深色） */
+  --color-canvas: #0a0a0b; /* 画布/工作区背景 */
+  --color-port-surface: #0b0b0d; /* 端口圆点的载体色：节点内层面板（深色） */
   --color-edge-hub-dot: #ffffff; /* 连线中点圆点 */
   --color-port-halo-ring: rgb(255 255 255 / 0.5); /* 端口内圈高光（强档） */
   --color-port-halo-ring-weak: rgb(255 255 255 / 0.25); /* 端口内圈高光（常规档） */
@@ -470,22 +470,22 @@
   --color-canvas-ruler-ink: rgb(203 213 225 / 0.85); /* 画布标尺文字 */
   --color-canvas-ruler-shadow:
     0 0 3px rgb(10 10 15 / 0.95), 0 0 1px rgb(10 10 15 / 0.95); /* 标尺文字描边 */
-  --color-canvas-deep: #0f0f14; /* 输入控件/深面板底 */
+  --color-canvas-deep: #0f0f11; /* 输入控件/深面板底 */
   --color-canvas-minimap-mask: rgb(0 0 0 / 0.78); /* 小地图非视口遮罩 */
   --color-canvas-grid-dot: rgb(255 255 255 / 0.22); /* 画布点阵底纹 */
   /* 网格线深档 = 原写死色相（slate-400），深色主题下像素不变；α 见 `@theme` 的说明。 */
   --color-canvas-grid-line: rgb(148 163 184);
-  --color-panel: #14141a; /* 面板/顶栏/浮层 */
-  --color-panel-deep: #0f0f16; /* 侧栏/页脚 */
-  /* 深色档取到「确实看得出」的档位：`#0f0f16` 侧栏底上的两级状态。
+  --color-panel: #141416; /* 面板/顶栏/浮层 */
+  --color-panel-deep: #0f0f11; /* 侧栏/页脚 */
+  /* 深色档取到「确实看得出」的档位：`#0f0f11` 侧栏底上的两级状态。
      悬停只表达「指针在这儿」，选中表达「当前在这一项」，所以选中比悬停再深一档
-     （相对侧栏底 1.35:1 → 1.88:1）。取值与判据见 `@theme` 里那段说明。 */
-  --color-nav-hover: #2a2a37; /* 导航项悬停底 */
-  --color-nav-selected: #40404f; /* 导航项选中底 */
-  --color-card: #16161c; /* 卡片/下拉浮层 */
-  /* 节点表面改**灰**：此前 #16161e 与画布底 #0a0a0f 几乎同深，节点框在暗色下
-     看不出边界（用户口径：「和黑色背景相比有些看不清」）。 */
-  --color-node: #2b2b36; /* 节点表面/option */
+     （相对侧栏底 1.32:1 → 1.83:1）。取值与判据见 `@theme` 里那段说明。 */
+  --color-nav-hover: #2a2a2d; /* 导航项悬停底 */
+  --color-nav-selected: #404043; /* 导航项选中底 */
+  --color-card: #151518; /* 卡片/下拉浮层 */
+  /* 节点表面改中性灰：此前 #16161e 与画布底 #0a0a0f 几乎同深，节点框在暗色下
+     看不出边界（用户口径：「和黑色背景相比有些看不清」）；#5406 又收掉蓝紫偏移。 */
+  --color-node: #2b2b2e; /* 节点表面/option */
   --color-node-accent: #1e1a2e; /* 节点强调底 */
   --color-overlay-accent-surface: #241f38; /* 浮层（chip/徽标）强调底 */
   --color-chip-type-image-bg: #1e1a2e; /* 类型 chip 载体底：IMAGE/MASK（= 原写死值） */
@@ -493,7 +493,7 @@
   /* seed 模式图标的深底档：设计稿原本就是深色面板上的这两颗值（浅底档见 `@theme`）。 */
   --color-seed-fixed: #ff6b6b; /* 固定值 */
   --color-seed-step: #67e89d; /* 递增 / 递减 */
-  --color-border-strong: #26262e; /* 强边框/分隔线 */
+  --color-border-strong: #262628; /* 强边框/分隔线 */
   --color-ink-bright: #ededf2; /* 主文字 */
   --color-ink-field: #e5e7eb; /* 输入控件文字 */
   --color-ink-strong: #e4e4e7; /* 连接高亮文字 */
@@ -519,12 +519,12 @@
   --color-encap-pending: #fbbf24; /* 未配置对外参数的文字档 */
   --color-warning: #f59e0b; /* 警告 */
   /* 光晕的深色档：这一态基准色本身偏暗（success #5be3c4 尚可、warning #f59e0b /
-     destructive 在 #14141a 上只有 4.09 / 2.78），400 档浅彩实测更高（7.37 / 4.74）。
+     destructive 在 #141416 上只有 4.09 / 2.78），400 档浅彩实测更高（7.37 / 4.74）。
      两态取值与算法见 `@theme` 里那一段。 */
   --color-glow-success: #34d399;
   --color-glow-warning: #fbbf24;
   --color-glow-danger: #fb7185;
-  --color-glow-brand: #b79bff; /* 深色档用浅彩（压 #14141a 有 7.99，旧值 6.74）*/
+  --color-glow-brand: #b79bff; /* 深色档用浅彩（压 #141416 有 8.01，旧值 6.74）*/
   --color-amber: #ffb553; /* 琥珀强调 */
   --color-accent-soft: #ff8ac4; /* accent */
   --color-on-accent-soft: #2b0a18; /* 亮粉实心底上的深墨字：primary-strong 压它只有 1.06（ISSUE #3768） */
@@ -1032,7 +1032,7 @@ textarea::-webkit-scrollbar {
   }
   /* 页签选中态（当前打开的那一页）。
      为什么不是「换个背景色」就完事：暗色下标题行的底是 `--color-panel-deep`
-     （#0f0f16），而原先选中态给的是 `bg-canvas`（#0a0a0f）—— **比底还暗**，
+     （#0f0f11），而原先选中态给的是 `bg-canvas`（#0a0a0b）—— **比底还暗**，
      与未选中只差一档文字色，实测肉眼分不出哪张是当前页。所以选中态同时给
      「更亮的表面」+「顶部一条品牌色条」，两条通道一起表达，不靠颜色深浅单打。
      做成一个类而不是在两个组件里各写一遍：同一条标题行横条里并列着
@@ -1311,7 +1311,7 @@ textarea::-webkit-scrollbar {
   /* `--color-card` 不在这里桥接：它是 `@theme` 里的项目 token（唯一事实来源），
      在 inline 块再挂一次会**静默顶掉**前者（inline 不发射变量、层内靠后获胜）——
      与 ISSUE #672 删掉的 primary / accent / muted / border 四行同一个形状。
-     实测今天两值相同（浅 #ffffff、深 #16161c），删它零视觉变化；留着则是
+     实测今天两值相同（浅 #ffffff、深 #151518），删它零视觉变化；留着则是
      「改 `--color-card` 改不动」。`bg-card` 照样编得出来，来源就是那颗项目 token。 */
   --color-foreground: var(--foreground);
   --color-background: var(--background);
