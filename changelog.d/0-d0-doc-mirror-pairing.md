@@ -21,7 +21,8 @@
   同批 ⇒ 放行、只改镜像 ⇒ 不判、不在 `SCOPED_DOCS` 里 ⇒ 不判、删源/改名 ⇒ 同样要同批、
   暂存为空 ⇒ 说「没有什么可判」而不是「已通过」）+ 两条接线（这一步在钩子里在场；
   映射只有一处）。夹具用 `createGateRepo()` —— 这条判据的被测输入就是暂存区本身。
-- 注册表面同步：钩子 `D(N 个判据脚本)` 的 N、`tests/commit-gate-tier.test.ts` 的总数与
+- 注册表面同步：`scripts/base-check/declared-hook-steps.mjs`（钩子散文里的计数陈述已随
+  #5473 删掉）、`tests/commit-gate-tier.test.ts` 的总数与
   本地档边界、`tests/doc-check-hook-wiring.test.ts` 的 `FORM_PREPASS` 名单、
   §13.1 清单那一行，四处一并改（少任何一处都是一条静默漂移）。那几句引用旧条数的散文
   改成不写数字的形态 —— 数字由 `localTierLabels()` 现取，正文抄一份就是第二次脱钩的起点。

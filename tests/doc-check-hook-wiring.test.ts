@@ -173,20 +173,25 @@ describe("doc:check 在平台侧、不在钩子里（ISSUE #1371 立档 → ISSU
    * 于是它两边都错：值本来就对不上，而同一段散文里已经点明了正确对象 —— 判定当场红，
    * 读起来却像「散文里的数被谁改坏了」，实际是量具拿错了尺（#5454 连着两轮被它拦下）。
    *
-   * 换的判据在下面那条：D 档步骤数 ⇄ 钩子自由文本里的 `D(N 个判据脚本)`，且那句必须**唯一**
-   * 命中 —— 写了两处就不知道该信哪一个。真正「D 档有什么」的应然清单仍由
-   * `scripts/base-check/declared-hook-steps.mjs` 双向对账（`tests/commit-gate-tier.test.ts`）。
+   * 换的判据（ISSUE #5473 起）**不再比数**：散文里不许出现 `D(<数字> 个判据脚本)` 这个形态。
+   * 同一个数是「散文（人读）」与「钩子步骤行（机器算）」两处的主人，任何一侧增删一步判据
+   * 都要人工同步一次；而这条散文在并行分支上必然冲突，冲突又正落在钩子自己身上
+   * （`git merge` 解不干净、`check-pending-merge-loss.mjs` 判「整份取一侧」）。
+   * 所以那个数只留一个主人：钩子的 `run` 步骤行本身，散文改成指向本判据。
+   * 这比「判等于实测值」更强也更省维护（#5454 / #5455 的现场都证明这个数跟不上）。
+   * 真正「D 档有什么」的应然清单仍由 `scripts/base-check/declared-hook-steps.mjs`
+   * 双向对账（`tests/commit-gate-tier.test.ts`）—— 新增判据只在注册表那一处登记。
    */
-  it("钩子里那句「D(N 个判据脚本)」的 N 与 **D 档**步骤数一致，且这句话只有一处", () => {
-    const claims = [...hook.matchAll(/D\((?<count>\d+) 个判据脚本\)/g)];
-    expect(claims.length, "钩子里「D(N 个判据脚本)」的那句散文应当恰好一处").toBe(1);
-    const dSteps = stepsInGroup(hook, "D");
+  it("钩子散文里**不写** D 档判据个数（那个数只能有一个主人）", () => {
+    const claims = [...hook.matchAll(/个判据脚本/g)];
     expect(
-      Number(claims[0]?.groups?.count),
-      `钩子散文中 D(N) 写的是 ${claims[0]?.groups?.count}，D 档实际 ${dSteps.length} 步` +
-        `（全部步骤行 ${steps.length} 条，含 D0 档 ${stepsInGroup(hook, "D0").length} 条 —— ` +
-        "拿总数比的那个口径已在 ISSUE #5455 更正）",
-    ).toBe(dSteps.length);
+      claims.length,
+      "钩子散文里又出现「N 个判据脚本」这个形态了 —— 那个数只该有钩子的 `run` 步骤行一个主人，" +
+        "写进散文就要人工同步两处、且在并行分支上必冲突（ISSUE #5473）。" +
+        "这条散文改成指向 tests/doc-check-hook-wiring.test.ts 即可，不要在注释里写数",
+    ).toBe(0);
+    /* 正控：D 档的步骤行确实在（否则上面那条会因为「一个字都没解析出来」而白绿）。 */
+    expect(stepsInGroup(hook, "D").length).toBeGreaterThan(0);
   });
 });
 

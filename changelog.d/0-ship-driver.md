@@ -99,7 +99,8 @@
 - **不注册进 `.gate-executor-ledger.json` / `.declaration-readers.json` / 钩子步骤。**
   它是驱动器不是判据：不带 `check-` / `report-` 前缀、不在钩子的 gate-chain 步骤位上，
   所以那三条台账判据扫不到它，也就**不该**登记它（登记 `onDemand` 会连带要求
-  `.on-demand-duties.json` 同批改一行，进钩子步骤会连带要求改 `D(N 个判据脚本)` 计数）。
+  `.on-demand-duties.json` 同批改一行，进钩子步骤会连带要求改 D 档的步骤计数陈述 ——
+  `#5473` 起钩子散文已不写这个数，只需在 `scripts/base-check/declared-hook-steps.mjs` 登记）。
 - **不碰 `--force`、不改历史、不删远端分支。**
 - **没有**顺手复活 `check-branch-guard.cjs` 那两个自 #623 起没有调用者的服务端形态
   （`--pr-check` / `--merge-commit`）。阶段 0 确实是它们该在的位置，但那会把
