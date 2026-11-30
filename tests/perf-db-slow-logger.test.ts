@@ -89,7 +89,9 @@ describe("createDbSlowQueryLogger —— 落盘口径", () => {
       sink,
       now: () => new Date("2026-11-30T12:00:00.000Z"),
     });
-    expect(() => log(rec(200))).not.toThrow();
+    expect(() => {
+      log(rec(200));
+    }).not.toThrow();
   });
 
   it("同一 logger 内文件名稳定", () => {
