@@ -418,7 +418,7 @@ const DIAG_RE = /^(?<rel>.+?)\((?<line>\d+),(?:\d+)\): error (?<code>TS\d+):/;
  * @param {string} output
  */
 function parseOutput(output) {
-  /** @type {{rel: string, code: string, line: number}[]} */
+  /** @type {{rel: string, code: string, line: number, raw: string}[]} */
   const diags = [];
   /** @type {string[]} */
   const listed = [];
@@ -434,6 +434,9 @@ function parseOutput(output) {
         rel: (m.groups?.rel ?? "").replaceAll("\\", "/"),
         code: m.groups?.code ?? "",
         line: Number(m.groups?.line ?? 0),
+        /* 原始诊断行（`路径(行,列): error TSxxxx: 消息`）—— 失败时直接给位置，
+         * 读者不必再手跑一次 tsc + grep（ISSUE #5483）。 */
+        raw: line,
       });
       continue;
     }
@@ -728,19 +731,37 @@ function main(io = {}) {
   }
 
   const grows = [];
+  /** @type {Set<string>} 只收「这一跑新增」的 (文件, TS 码)：诊断列表按它过滤，
+   * 存量格子的位置不刷屏（ISSUE #5483）。 */
+  const growKeys = new Set();
   for (const [rel, codes] of Object.entries(cur.files)) {
     for (const [code, n] of Object.entries(codes)) {
       const base = baseline.files?.[rel]?.[code] ?? 0;
       if (n > base) {
         grows.push(`    · ${rel} ${code}: 基线 ${base} → 当前 ${n}（新增 ${n - base} 处）`);
+        growKeys.add(`${rel}\u0000${code}`);
       }
     }
   }
   if (grows.length) {
+    /* 失败时直接给前若干条位置（ISSUE #5483）：只报「新增 N 处」的话，读者还要
+     * 再手跑一次 tsc + grep 才知道改哪一行。只展开**新增**格子的诊断，存量不刷屏；
+     * 行号只在这里给人看，不进账本（tally 的键仍是 `(文件, TS 码)`）。 */
+    const shown = judged.filter((d) => growKeys.has(`${toRel(d.rel)}\u0000${d.code}`)).slice(0, 20);
+    const locationLines =
+      shown.length === 0
+        ? ""
+        : `\n${TAG}   前 ${shown.length} 条诊断（共 ${judged.length} 条）：\n${shown
+            .map((d) => `      ${d.raw}`)
+            .join("\n")}${
+            judged.length > shown.length
+              ? `\n${TAG}   另有 ${judged.length - shown.length} 条未展开（--report 给逐文件计数）`
+              : ""
+          }`;
     console.error(
       `${TAG} ✗ 脚本档新增类型错误 / 死代码（ISSUE #2524 / 规范 §13.5.14）：\n${grows.join(
         "\n",
-      )}\n${TAG}   这一档的面是全量 \`**/*.mjs\`，**新写的脚本零容忍**（基线里没有的格子就是新增）。\n${TAG}   修法是把它写干净（补 JSDoc 类型 / 加守卫 / 删死声明），**不许用 \`--update\`** 把\n${TAG}   新增的格子登记成「已知」；确实改不动的，请单独立单、在评审里写清理由，\n${TAG}   再由那张单决定怎么处理，而不是在这里抬账。`,
+      )}${locationLines}\n${TAG}   这一档的面是全量 \`**/*.mjs\`，**新写的脚本零容忍**（基线里没有的格子就是新增）。\n${TAG}   修法是把它写干净（补 JSDoc 类型 / 加守卫 / 删死声明），**不许用 \`--update\`** 把\n${TAG}   新增的格子登记成「已知」；确实改不动的，请单独立单、在评审里写清理由，\n${TAG}   再由那张单决定怎么处理，而不是在这里抬账。`,
     );
     return 1;
   }

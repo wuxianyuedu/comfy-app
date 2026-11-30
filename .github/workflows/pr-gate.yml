@@ -602,8 +602,8 @@ jobs:
 
       - name: Rust clippy / rustfmt 组件（壳门禁的静态面，ISSUE #5422）
         # 与 apt 那几步同一条触发面：没碰壳不装组件。组件只在 shell-gate 的 --base
-        # 形态里用到，且只有 .rs 改动时才走到那一格（clippy 起步为读数档，
-        # 清零进度见 #5453）。
+        # 形态里用到，且只有 .rs 改动时才走到那一格（clippy 以 `-D warnings` 跑，
+        # 23 条存量已在 ISSUE #5453 清零）。
         if: steps.shell-face.outputs.shell != 'false'
         run: rustup component add clippy rustfmt
 
