@@ -177,7 +177,7 @@ describe("快照与背压", () => {
     /* `useSyncExternalStore` 在 hydration 时拿 `getServerSnapshot()` 对齐服务端 HTML。
      * 它必须永远是 SSR 首帧那一份「无数据」快照（stats:null / online:false /
      * stale:false / crashed:false），不能返回会被轮询翻成在线的活动 `snapshot` ——
-     * 否则首页 LocalComputeCard 的「离线 → 在线」会在首帧触发 hydration mismatch。 */
+     * 否则读这份快照的视图（状态栏 / 本机算力那一类「离线 → 在线」）会在首帧触发 hydration mismatch。 */
     expect(getComfyStatsServerSnapshot()).toEqual({
       stats: null,
       online: false,
