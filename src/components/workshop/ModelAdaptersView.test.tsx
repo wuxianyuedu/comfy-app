@@ -117,8 +117,8 @@ describe("模型清单：分组树与「已配」标记", () => {
   });
 });
 
-describe("模式编辑卡：同一时刻只显示一个（chip 即页签）", () => {
-  it("多模式草稿只渲染当前激活那一张卡，点 chip 切换", async () => {
+describe("模式编辑卡：同一时刻只显示一个（左栏模式行即页签）", () => {
+  it("多模式草稿只渲染当前激活那一张卡，点左栏模式行切换", async () => {
     const user = userEvent.setup();
     current = baseController({
       draft: [
@@ -140,7 +140,7 @@ describe("模式编辑卡：同一时刻只显示一个（chip 即页签）", ()
     expect(screen.getByRole("heading", { name: /文生图/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /单图生视频/ })).not.toBeInTheDocument();
 
-    /* 点「单图生视频」chip → 卡切过去。 */
+    /* 点左栏「单图生视频」模式行 → 卡切过去。 */
     await user.click(screen.getByRole("radio", { name: /单图生视频/ }));
     expect(screen.getByRole("heading", { name: /单图生视频/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /文生图/ })).not.toBeInTheDocument();
@@ -157,8 +157,55 @@ describe("模式编辑卡：同一时刻只显示一个（chip 即页签）", ()
   });
 });
 
+describe("模式进树（ISSUE #5401）：右栏不再有 chip 排", () => {
+  /** 两模式草稿：文生图 + 单图生视频。 */
+  const twoModeDraft: Array<RemoteModeAdapter> = [
+    { mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" },
+    { mode: "I2V", inputs: [{ type: "image", field: "image" }], outputField: "" },
+  ];
+
+  it("撤掉右栏「支持的工坊模式」那一排：模式行只在左栏树里", () => {
+    current = baseController({ draft: twoModeDraft });
+    render(<ModelAdaptersView />);
+    /* #5401：那一段的可见名（SectionLabel）与 chip 组都下线了。 */
+    expect(screen.queryByText("支持的工坊模式")).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "选择要编辑的模式" })).toBeNull();
+    /* 模式行改成挂在左栏模型树的 `data-mode` 行上。 */
+    expect(document.querySelector('[data-mode="T2I"]')).not.toBeNull();
+    expect(document.querySelector('[data-mode="I2V"]')).not.toBeNull();
+  });
+
+  it("模式行的身份是模式码（data-mode），可访问名是中文标签", () => {
+    current = baseController({ draft: twoModeDraft });
+    render(<ModelAdaptersView />);
+    expect(document.querySelector('[data-mode="T2I"]')?.textContent).toContain("文生图");
+    expect(screen.getByRole("radio", { name: /文生图/ })).toBeInTheDocument();
+  });
+
+  it("模式行只挂在选中的模型下：未选中的模型不展开模式子层", () => {
+    current = baseController({ draft: twoModeDraft, selectedModel: "nova-image" });
+    render(<ModelAdaptersView />);
+    /* 选中的 nova-image 下有模式行；agnes-image 折着 —— 不出现第二份。 */
+    expect(document.querySelectorAll('[data-mode="T2I"]')).toHaveLength(1);
+  });
+
+  it("「＋ 添加模式」跟着模式子层走（左栏，不在右栏）", () => {
+    current = baseController({ draft: twoModeDraft });
+    render(<ModelAdaptersView />);
+    const addTrigger = screen.getByLabelText("添加模式");
+    /* 触发点落在左栏导航树里 —— 用最近的可访问名容器判归属。 */
+    expect(addTrigger.closest('[aria-label="选择要配置的模型"]')).not.toBeNull();
+  });
+
+  it("还没配任何模式时，右栏空态指向左栏那条下拉", () => {
+    current = baseController({ draft: [] });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText(/在左侧这条模型下点「＋ 添加模式」/)).toBeInTheDocument();
+  });
+});
+
 describe("删除模式：二次确认", () => {
-  it("点 chip 的 ✕ 先弹确认，确认后才从草稿里摘掉", async () => {
+  it("点左栏模式行的 ✕ 先弹确认，确认后才从草稿里摘掉", async () => {
     const user = userEvent.setup();
     const setDraft = vi.fn<Dispatch<SetStateAction<Array<RemoteModeAdapter>>>>();
     current = baseController({

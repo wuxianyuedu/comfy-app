@@ -8,6 +8,9 @@
 // 模式 chip 即切换页签；③ 删除模式走二次确认。
 // ISSUE #3631：端点路径整格撤出本页 —— 它是模型级配置，与模式无关，且已在
 // 「设置 → 远程模型」的接口端点下拉配置过（#3656）；本页只管字段映射与产物提取。
+// ISSUE #5401：左栏收成**一棵树**（模型 → 已选模式），「支持的工坊模式」不再是右栏
+// 一排 chip —— 平铺 chip 把右栏顶掉一截、且与模型树各说各话；现在模型行下面直接挂它的
+// 模式行，选中哪条就编辑哪条，注入与新建都落在这一处（点模式行 = 切到它的编辑卡）。
 
 import React from "react";
 
@@ -40,15 +43,6 @@ import {
   type AdapterCandidate,
   type AdapterSummary,
 } from "./hooks/use-model-adapters";
-
-const MODE_GROUPS: Array<{
-  category: "image" | "video" | "audio";
-  label: string;
-}> = [
-  { category: "image", label: "图像" },
-  { category: "video", label: "视频" },
-  { category: "audio", label: "音频" },
-];
 
 /** 左栏模型树的分组（候选只有 image / video 两类；chat 不参与工坊生图视频）。 */
 const MODEL_KIND_GROUPS: Array<{ kind: "image" | "video"; label: string }> = [
@@ -189,19 +183,35 @@ function ConstantRow({
   );
 }
 
-/** 左栏的模型导航：一棵竖向的树（与模式契约的 `ModeContractModeNav` 同一形态，
- *  #3622：候选多了平铺 chip 会乱，按图像 / 视频分组、可折叠、已配置的模型标
- *  「已配」）。父行 = 模型用途，子行 = 模型（`aria-checked` 标当前）。 */
-function ModelNav({
+/** 左栏的导航树：**模型 → 已选模式**两层（ISSUE #5401）。
+ *
+ *  第一层与模式契约的 `ModeContractModeNav` 同一形态（`Disclosure` + `TreeChildren`
+ *  缩进引导线），第二层挂该模型 draft 里已配置的模式行 —— 选中哪条就编辑哪条。
+ *  「支持的工坊模式」此前是右栏一排 chip（+ 删除 ✕ + 添加下拉），#5401 把它整排撤掉：
+ *  模式是「这条模型的子项」，放进树里才不会与模型清单各说各话，右栏也就整块留给编辑卡。
+ *  增删仍然都在这一层：模式行右侧 ✕ 走二次确认，添加走模型组末尾那条常驻下拉。 */
+function AdapterNav({
+  activeMode,
   activeModel,
   candidates,
-  onSelect,
+  draft,
+  onAddMode,
+  onRemoveMode,
+  onSelectMode,
+  onSelectModel,
   sourceOf,
 }: {
+  /** 当前编辑的模式码（null = 未点选，回落 draft 第一份）。 */
+  activeMode: string | null;
   /** 当前选中的模型名（null / 空串 = 未选）。 */
   activeModel: string;
   candidates: Array<AdapterCandidate>;
-  onSelect: (name: string) => void;
+  /** 当前模型的适配器草稿（= 树里第二层的那些行）。 */
+  draft: Array<RemoteModeAdapter>;
+  onAddMode: (mode: string) => void;
+  onRemoveMode: (mode: string) => void;
+  onSelectMode: (mode: string) => void;
+  onSelectModel: (name: string) => void;
   /** 该模型的适配器概览（来自 summary）；无 = 没配过。 */
   sourceOf: (name: string) => AdapterSummary | undefined;
 }) {
@@ -216,6 +226,10 @@ function ModelNav({
     [candidates],
   );
   const categoryExpansion = useExpansionSet(Object.fromEntries(groups.map((g) => [g.kind, true])));
+
+  /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉。 */
+  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
+  const usedModes = React.useMemo(() => new Set(draft.map((a) => a.mode)), [draft]);
 
   return (
     /* 一排模型里只有一个能选中 —— 单选语义（`role="radiogroup"` / `radio`），
@@ -243,39 +257,105 @@ function ModelNav({
                 const active = activeModel === c.name;
                 const configured = sourceOf(c.name);
                 return (
-                  /* 全名悬停提示走 `ui/hint`（P82：原生 title= 不走）——行名
-                     truncate 后看不全，Hover 看全名是这一行的显性需求。 */
-                  <Hint key={c.name} label={c.name}>
-                    <Button
-                      aria-checked={active}
-                      className={cn(
-                        "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
-                        active
-                          ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
-                          : "text-ink-muted hover:text-ink",
-                      )}
-                      /* `data-model` 是给用例锚「这一行是哪条模型」的记号（按可访问名
-                         找会随文案变，name 才是身份）。 */
-                      data-model={c.name}
-                      onClick={() => {
-                        onSelect(c.name);
-                      }}
-                      role="radio"
-                      variant="ghost"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-left">{c.name}</span>
-                      {configured && (
-                        <span
-                          className={cn(
-                            "text-2xs shrink-0",
-                            active ? "text-primary/70" : "text-ink-fainter",
-                          )}
-                        >
-                          {configured.official ? "官方" : "云端"}
-                        </span>
-                      )}
-                    </Button>
-                  </Hint>
+                  <div className="flex flex-col gap-0.5" key={c.name}>
+                    {/* 全名悬停提示走 `ui/hint`（P82：原生 title= 不走）——行名
+                       truncate 后看不全，Hover 看全名是这一行的显性需求。 */}
+                    <Hint label={c.name}>
+                      <Button
+                        aria-checked={active}
+                        className={cn(
+                          "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+                          active
+                            ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                            : "text-ink-muted hover:text-ink",
+                        )}
+                        /* `data-model` 是给用例锚「这一行是哪条模型」的记号（按可访问名
+                           找会随文案变，name 才是身份）。 */
+                        data-model={c.name}
+                        onClick={() => {
+                          onSelectModel(c.name);
+                        }}
+                        role="radio"
+                        variant="ghost"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-left">{c.name}</span>
+                        {configured && (
+                          <span
+                            className={cn(
+                              "text-2xs shrink-0",
+                              active ? "text-primary/70" : "text-ink-fainter",
+                            )}
+                          >
+                            {configured.official ? "官方" : "云端"}
+                          </span>
+                        )}
+                      </Button>
+                    </Hint>
+
+                    {/* 第二层：这个模型已配置的模式。**只在选中的模型上展开** ——
+                       未选中的模型折着，左栏才不会变成一屏两层的长树。 */}
+                    {active && (
+                      <TreeChildren className="flex flex-col gap-0.5" depth={2}>
+                        {draft.map((a) => {
+                          const modeActive = activeMode === a.mode;
+                          return (
+                            <div className="inline-flex items-center gap-0.5" key={a.mode}>
+                              <Button
+                                aria-checked={modeActive}
+                                className={cn(
+                                  "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-2 py-1 text-xs font-medium",
+                                  modeActive
+                                    ? "bg-primary-soft text-primary-strong hover:bg-primary-soft hover:text-primary-strong"
+                                    : "text-ink-muted hover:text-ink",
+                                )}
+                                data-mode={a.mode}
+                                onClick={() => {
+                                  onSelectMode(a.mode);
+                                }}
+                                role="radio"
+                                variant="ghost"
+                              >
+                                <span className="min-w-0 flex-1 truncate text-left">
+                                  {modeLabel(a.mode)}
+                                </span>
+                                <span className="text-2xs shrink-0 font-mono opacity-60">
+                                  {a.mode}
+                                </span>
+                              </Button>
+                              {/* 删除模式走二次确认（#3622）：✕ 只记下「待删谁」。 */}
+                              <Button
+                                aria-label={`删除模式 ${modeLabel(a.mode)}`}
+                                className="text-muted-foreground/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
+                                onClick={() => {
+                                  onRemoveMode(a.mode);
+                                }}
+                                size="icon-xs"
+                                variant="ghost"
+                              >
+                                ✕
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        {/* 添加模式仍走工作流库同款的紧凑下拉（ISSUE #3741 / #5401）：
+                            选中即挂一条模式行并切到它。 */}
+                        <SelectMenu
+                          aria-label="添加模式"
+                          className="w-full justify-start rounded-lg border-dashed px-2 py-1 text-xs"
+                          labels={Object.fromEntries(availableModes.map((t) => [t.code, t.label]))}
+                          onChange={(code) => {
+                            onAddMode(code);
+                            onSelectMode(code);
+                          }}
+                          options={availableModes
+                            .map((t) => t.code)
+                            .filter((c) => !usedModes.has(c))}
+                          placeholder="＋ 添加模式"
+                          value=""
+                        />
+                      </TreeChildren>
+                    )}
+                  </div>
                 );
               })}
             </TreeChildren>
@@ -429,16 +509,14 @@ export function ModelAdaptersView() {
     summary,
   } = controller;
 
-  /* 删除模式的二次确认（#3622）：chip 上的 ✕ 只记下「待删谁」，真删在确认弹窗里。 */
+  /* 删除模式的二次确认（#3622）：左栏模式行的 ✕ 只记下「待删谁」，真删在确认弹窗里。 */
   const [pendingRemove, setPendingRemove] = React.useState<string | null>(null);
   /* 当前展示哪张适配卡（#3622：所有模式不再一条条堆叠，同一时刻只显示一个）。 */
   const [activeMode, setActiveMode] = React.useState<string | null>(null);
 
   const summaryByName = React.useMemo(() => new Map(summary.map((s) => [s.name, s])), [summary]);
 
-  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
-
-  /* 未点选 chip 时回落第一份草稿（新选模型 / 删掉激活模式后都有得看）。 */
+  /* 未点选模式行时回落第一份草稿（新选模型 / 删掉激活模式后都有得看）。 */
   const current = draft.find((a) => a.mode === activeMode) ?? draft[0] ?? null;
 
   const updateAdapter = (
@@ -467,10 +545,10 @@ export function ModelAdaptersView() {
         {/* 两栏分屏（与模式契约同一外壳，ISSUE #1870 同款）：左 = 模型树，右 = 当前模型
             的适配编辑区，两栏各自滚动。`min-h-0` 让两栏都能在自己的滚动条里收缩。 */}
         <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-          {/* 左栏：模型树（自己的滚动条，不推正文）。 */}
+          {/* 左栏：模型 → 模式 的导航树（自己的滚动条，不推正文）。 */}
           <nav
             aria-label="选择要配置的模型"
-            className="custom-scrollbar w-48 shrink-0 overflow-y-auto pb-2"
+            className="custom-scrollbar w-56 shrink-0 overflow-y-auto pb-2"
           >
             <SectionLabel>选择要配置的模型</SectionLabel>
             {loading ? (
@@ -486,10 +564,17 @@ export function ModelAdaptersView() {
                 回来为它配置各模式的输入输出。
               </p>
             ) : (
-              <ModelNav
+              <AdapterNav
+                activeMode={activeMode}
                 activeModel={selectedModel}
                 candidates={candidates}
-                onSelect={selectModel}
+                draft={draft}
+                onAddMode={addMode}
+                onRemoveMode={(mode) => {
+                  setPendingRemove(mode);
+                }}
+                onSelectMode={setActiveMode}
+                onSelectModel={selectModel}
                 sourceOf={(name) => summaryByName.get(name)}
               />
             )}
@@ -506,68 +591,13 @@ export function ModelAdaptersView() {
                 {/* 端点路径不在这页（#3631）：它是模型级配置，与模式无关，且已在
                     「设置 → 远程模型」的接口端点下拉配置过 —— 这里只管字段映射。 */}
 
-                {/* 支持的工坊模式：chip 即页签（点一枚切到它的编辑卡）。 */}
-                <section>
-                  <SectionLabel hint="同一时刻只显示一个模式的编辑卡，点 chip 切换">
-                    支持的工坊模式
-                  </SectionLabel>
-                  <div
-                    aria-label="选择要编辑的模式"
-                    className="flex flex-wrap items-center gap-1.5"
-                    role="radiogroup"
-                  >
-                    {draft.map((a) => (
-                      <span className="inline-flex items-center" key={a.mode}>
-                        <SelectChip
-                          className="pr-1.5"
-                          onClick={() => {
-                            setActiveMode(a.mode);
-                          }}
-                          selected={current?.mode === a.mode}
-                          shape="pill"
-                          title={a.mode}
-                        >
-                          {modeLabel(a.mode)}
-                        </SelectChip>
-                        <Button
-                          aria-label={`删除模式 ${modeLabel(a.mode)}`}
-                          className="text-muted-foreground/60 hover:text-danger-strong -ml-0.5 hover:bg-transparent"
-                          onClick={() => {
-                            setPendingRemove(a.mode);
-                          }}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          ✕
-                        </Button>
-                      </span>
-                    ))}
-                    {/* 添加模式走工作流库同款的紧凑下拉（ISSUE #3741）：不再整版摊开。
-                        选中即挂一枚新 chip，下拉回到「＋ 添加模式」的占位态。 */}
-                    <SelectMenu
-                      aria-label="添加模式"
-                      className="w-auto rounded-full border-dashed px-3 py-1 text-xs"
-                      labels={Object.fromEntries(
-                        availableModes.map((t) => [
-                          t.code,
-                          `${MODE_GROUPS.find((g) => g.category === t.category)?.label ?? ""} · ${t.label}`,
-                        ]),
-                      )}
-                      onChange={(code) => {
-                        addMode(code);
-                        setActiveMode(code);
-                      }}
-                      options={availableModes.map((t) => t.code)}
-                      placeholder="＋ 添加模式"
-                      value=""
-                    />
-                  </div>
-                </section>
-
+                {/* 「支持的工坊模式」不再在这一栏（ISSUE #5401）：模式行挂在左栏
+                    模型树下，这一栏整块留给当前模式的编辑卡。 */}
                 {/* 当前模式的适配编辑卡：同一时刻只渲染一份（#3622）。 */}
                 {current === null ? (
                   <p className="text-muted-foreground mt-4 text-sm">
-                    还没有配置任何模式 —— 点「＋ 添加模式」为它配第一个模式的字段映射。
+                    还没有配置任何模式 —— 在左侧这条模型下点「＋ 添加模式」，
+                    为它配第一个模式的字段映射。
                   </p>
                 ) : (
                   <AdapterCard
