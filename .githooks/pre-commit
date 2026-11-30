@@ -489,13 +489,14 @@ run_group B "oxlint（零警告，范围见 package.json lint）" sh -c 'pnpm ru
 # 用例名 —— 那是「判据在场、跑的是 0 个用例」的门禁静默失效。启动器直接用 node
 # spawn vitest 的 ESM 入口（不经 cmd 层，上限回到 32767），并按预算分块，
 # **宁可多起一次也不丢用例**。`--maxWorkers=4`（只对**钩子里**成立：A(tsc)、B(oxlint)、
-# D(45 个判据脚本) 与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
+# D 档（重档）与本组并行，再按 `vitest.config.ts` 的 8 起 forks 就会抢不过来 ——
 # 现场不是用例红而是 `Failed to start forks worker / Timeout waiting for worker to
 # respond`；全量 `pnpm test` 仍是配置里的 8）随启动器一起搬过去了，口径见该脚本文件头。
-# ⚠️ 上面那句「D(N 个判据脚本)」的 N 由 `tests/doc-check-hook-wiring.test.ts` 核与
-# **D 档自己的**步骤数（`stepsInGroup(hook, "D")`）一致 —— 数的是本段说的那批（重档），
-# **不是**全部步骤行。拿总数比是个记过的错（#5454 连拦两轮：D0 与 D 一起加了两步，
-# 而那句散文本来就只描述 D 档），ISSUE #5455 把量具与散文对齐了。
+# ⚠️ 这份散文**不写数**，D 档有几条由 `tests/doc-check-hook-wiring.test.ts` 从步骤行现算
+# （`stepsInGroup(hook, "D")`；数的是本段说的那批重档、**不是**全部步骤行）—— 写数等于
+# 每次增删判据都要人工同步两处，而这条散文在并行分支上必然冲突、`git merge` 又解不干净
+# （ISSUE #5473）。拿总数比是个记过的错（#5454 连拦两轮：D0 与 D 一起加了两步，而那段
+# 散文本来就只描述 D 档），ISSUE #5455 把量具与散文对齐；#5473 让那个数只剩一个主人。
 # 「D 档应该有哪些」的应然清单仍由 `scripts/base-check/declared-hook-steps.mjs` 双向对账
 # （`tests/commit-gate-tier.test.ts`）—— 新增判据只在注册表那一处登记。
 # 严格说与本组**并行**的只有重档（D）那批：本地档（D0）的几条在本组启动之前就串行跑完了
