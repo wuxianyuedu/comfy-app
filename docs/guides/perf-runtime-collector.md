@@ -32,7 +32,8 @@ pnpm perf:report --clear  # 清掉本次采集文件
 ## 数据落在哪
 
 - 采集器：`src/lib/perf/runtime-collector.ts`（dev 默认开；生产默认关，
-  需要显式 `NEXT_PUBLIC_PERF_COLLECT=1` + `COMFYAPP_PERF_COLLECT=1` 才开）。
+  需要显式 `NEXT_PUBLIC_PERF_COLLECT=1` + `COMFYAPP_PERF_COLLECT=1` 才开；
+  两枚都在 `src/env.js` 有 schema、在 `.env.example` 有声明行）。
 - 落点：`log/current/perf/runtime.jsonl`（每次启动的运行目录随整包归档进
   `log/runs/<日期>/perf/`，`--all` 能看历史）。
 - 写端点：`/api/perf/collect`（同源闸 + 单批 ≤200 条 + 每行 ≤4KB 的边界）。
