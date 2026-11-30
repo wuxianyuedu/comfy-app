@@ -208,7 +208,7 @@ export function checkDatabase(root, probe) {
   const real = probe ?? realDatabaseProbe(root);
   const db = describeDatabase({
     exists: real.exists === true,
-    tables: /** @type {"ready" | "missing" | "unknown"} */ (real.tables ?? "unknown"),
+    tables: real.tables ?? "unknown",
     fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   const migrations = describeMigrations({
@@ -442,6 +442,11 @@ export function checkFreshness(root, run = checkDepsFreshness) {
   });
 }
 
+/** @param {unknown} v @returns {v is import("./doctor-core.mjs").DoctorItem} */
+function isDoctorItem(v) {
+  return typeof v === "object" && v !== null && "id" in v && "title" in v && "state" in v;
+}
+
 /**
  * 一项一项跑：某一项自己抛了，**不许**把整份读数带走 —— 落 `unknown` 并把它的话带上。
  *
@@ -456,9 +461,13 @@ export function checkFreshness(root, run = checkDepsFreshness) {
 async function safely(id, title, thunk) {
   try {
     const produced = await thunk();
-    return Array.isArray(produced)
-      ? produced
-      : [/** @type {import("./doctor-core.mjs").DoctorItem} */ (produced)];
+    if (Array.isArray(produced)) {
+      return produced;
+    }
+    if (isDoctorItem(produced)) {
+      return [produced];
+    }
+    return [item({ id, title, state: "unknown", detail: "取数结果形状不对" })];
   } catch (error) {
     return [
       item({

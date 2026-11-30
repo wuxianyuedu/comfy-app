@@ -48,6 +48,11 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @property {string[]} next 可执行下一步（`ok` 时为空）
  */
 
+/** @param {string} state @returns {state is DoctorState} */
+function isDoctorState(state) {
+  return Object.hasOwn(STATE_CODE, state);
+}
+
 /**
  * 建一项读数。**只做形状归一**，不改判定 —— `state` 必须是上面三种之一，
  * 传别的一律落 `unknown`（宁可报「没量到」也不许把没见过的态当成绿）。
@@ -56,7 +61,7 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @returns {DoctorItem}
  */
 export function item({ id, title, state, detail = "", next = [] }) {
-  const known = Object.hasOwn(STATE_CODE, state) ? /** @type {DoctorState} */ (state) : "unknown";
+  const known = isDoctorState(state) ? state : "unknown";
   return {
     id,
     title,
@@ -138,7 +143,7 @@ export function stateFromExitCode(code) {
  * 注意 `broken` 在这里落 `missing`（要修），不是 `unknown`：报错是**它自己给的**，
  * 读数取到了，只是结论是坏的 —— 与「读不到」不是一回事。
  *
- * @param {"loaded" | "absent" | "broken"} kind
+ * @param {string} kind
  * @returns {DoctorState}
  */
 export function stateFromNativeLoad(kind) {
@@ -192,7 +197,7 @@ export function describeEnvPreflight(problem) {
  * 指纹读不到（`unknown`）落 `unknown` 态 —— 那是判据失效，不是「库是旧的」，
  * 与 `probeSchemaFresh` 自己那条口径逐字一致。
  *
- * @param {{ exists: boolean, tables: "ready" | "missing" | "unknown", fresh: { state: string, detail: string } }} probe
+ * @param {{ exists: boolean, tables: string, fresh: { state: string, detail: string } }} probe
  * @returns {{ state: DoctorState, detail: string, next: string[] }}
  */
 export function describeDatabase(probe) {
