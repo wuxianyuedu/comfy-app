@@ -90,7 +90,7 @@ describe("原生件加载 → 三态（硬规则 9 点名的两个）", () => {
   test("「不在树里」与「在但炸」都要动作，但**不是**没量到（报错是它自己给的）", () => {
     expect(stateFromNativeLoad("absent")).toBe("missing");
     expect(stateFromNativeLoad("broken")).toBe("missing");
-    expect(stateFromNativeLoad("weird" as "loaded")).toBe("unknown");
+    expect(stateFromNativeLoad("weird")).toBe("unknown");
   });
 });
 

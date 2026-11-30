@@ -49,6 +49,14 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  */
 
 /**
+ * @param {string} value
+ * @returns {value is DoctorState}
+ */
+function isDoctorState(value) {
+  return typeof value === "string" && Object.hasOwn(STATE_CODE, value);
+}
+
+/**
  * 建一项读数。**只做形状归一**，不改判定 —— `state` 必须是上面三种之一，
  * 传别的一律落 `unknown`（宁可报「没量到」也不许把没见过的态当成绿）。
  *
@@ -56,7 +64,7 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @returns {DoctorItem}
  */
 export function item({ id, title, state, detail = "", next = [] }) {
-  const known = Object.hasOwn(STATE_CODE, state) ? /** @type {DoctorState} */ (state) : "unknown";
+  const known = isDoctorState(state) ? state : "unknown";
   return {
     id,
     title,
@@ -138,7 +146,7 @@ export function stateFromExitCode(code) {
  * 注意 `broken` 在这里落 `missing`（要修），不是 `unknown`：报错是**它自己给的**，
  * 读数取到了，只是结论是坏的 —— 与「读不到」不是一回事。
  *
- * @param {"loaded" | "absent" | "broken"} kind
+ * @param {string} kind 原生件加载形态；未见过的字符串落 default ⇒ `unknown`
  * @returns {DoctorState}
  */
 export function stateFromNativeLoad(kind) {

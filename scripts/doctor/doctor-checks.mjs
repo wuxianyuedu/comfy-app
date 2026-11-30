@@ -197,6 +197,14 @@ export function checkEnv(root, envVars = process.env) {
 }
 
 /**
+ * @param {string | undefined} value
+ * @returns {value is "ready" | "missing" | "unknown"}
+ */
+function isTableState(value) {
+  return value === "ready" || value === "missing" || value === "unknown";
+}
+
+/**
  * 第 5 + 6 项：库文件 / 表 / 指纹 / 迁移账本。
  *
  * @param {string} root
@@ -208,7 +216,7 @@ export function checkDatabase(root, probe) {
   const real = probe ?? realDatabaseProbe(root);
   const db = describeDatabase({
     exists: real.exists === true,
-    tables: /** @type {"ready" | "missing" | "unknown"} */ (real.tables ?? "unknown"),
+    tables: isTableState(real.tables) ? real.tables : "unknown",
     fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   const migrations = describeMigrations({
@@ -443,6 +451,20 @@ export function checkFreshness(root, run = checkDepsFreshness) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {value is import("./doctor-core.mjs").DoctorItem}
+ */
+function isDoctorItem(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    "state" in value &&
+    "title" in value
+  );
+}
+
+/**
  * 一项一项跑：某一项自己抛了，**不许**把整份读数带走 —— 落 `unknown` 并把它的话带上。
  *
  * 为什么这一档是必需的：十项里有一半会起子进程 / 读文件，任何一项在别的机器上炸掉
@@ -456,9 +478,7 @@ export function checkFreshness(root, run = checkDepsFreshness) {
 async function safely(id, title, thunk) {
   try {
     const produced = await thunk();
-    return Array.isArray(produced)
-      ? produced
-      : [/** @type {import("./doctor-core.mjs").DoctorItem} */ (produced)];
+    return Array.isArray(produced) ? produced : isDoctorItem(produced) ? [produced] : [];
   } catch (error) {
     return [
       item({

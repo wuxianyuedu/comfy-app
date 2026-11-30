@@ -460,7 +460,7 @@ describe("completeLLM（一次性补全）", () => {
 
   it("非 2xx：401/403 附「API Key 无效」提示并截断响应片段", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: "unauthorized" }, { status: 401 }));
-    await expect(completeLLM(CFG({ provider: "remote" }), [])).rejects.toThrow(
+    await expect(completeLLM(CFG({ provider: "remote", apiKey: "sk-test" }), [])).rejects.toThrow(
       /LLM 请求失败 \(401\).*API Key 无效/,
     );
 
