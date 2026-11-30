@@ -48,12 +48,9 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @property {string[]} next 可执行下一步（`ok` 时为空）
  */
 
-/**
- * @param {string} value
- * @returns {value is DoctorState}
- */
-function isDoctorState(value) {
-  return typeof value === "string" && Object.hasOwn(STATE_CODE, value);
+/** @param {string} state @returns {state is DoctorState} */
+function isDoctorState(state) {
+  return Object.hasOwn(STATE_CODE, state);
 }
 
 /**
@@ -200,7 +197,7 @@ export function describeEnvPreflight(problem) {
  * 指纹读不到（`unknown`）落 `unknown` 态 —— 那是判据失效，不是「库是旧的」，
  * 与 `probeSchemaFresh` 自己那条口径逐字一致。
  *
- * @param {{ exists: boolean, tables: "ready" | "missing" | "unknown", fresh: { state: string, detail: string } }} probe
+ * @param {{ exists: boolean, tables: string, fresh: { state: string, detail: string } }} probe
  * @returns {{ state: DoctorState, detail: string, next: string[] }}
  */
 export function describeDatabase(probe) {

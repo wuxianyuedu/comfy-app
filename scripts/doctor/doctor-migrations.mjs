@@ -42,8 +42,8 @@ export function migrationFiles(root, env = process.env) {
   try {
     /* 排序口径是应用序（文件名序）。`toSorted` 那条建议在这里做不到：它要求
      * ES2023 的 lib，而本仓 tsconfig 的 `lib` 到 ES2022 —— 所以先展开一份、
-     * 就地排序（不改 `readdirSync` 的结果），并把「为什么不是 `toSorted`」写成
-     * 行内豁免，而不是在调用点重写一个排序。 */
+     * 就地排序（不改 `readdirSync` 的结果）。此处不写行内豁免：判据已不再对
+     * 这一形态报警，留着就是死豁免。 */
     const names = fs.readdirSync(dir).filter((f) => f.endsWith(".sql"));
     return [...names].sort((a, b) => a.localeCompare(b));
   } catch {

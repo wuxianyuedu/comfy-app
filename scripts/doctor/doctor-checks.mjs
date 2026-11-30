@@ -450,18 +450,9 @@ export function checkFreshness(root, run = checkDepsFreshness) {
   });
 }
 
-/**
- * @param {unknown} value
- * @returns {value is import("./doctor-core.mjs").DoctorItem}
- */
-function isDoctorItem(value) {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    "state" in value &&
-    "title" in value
-  );
+/** @param {unknown} v @returns {v is import("./doctor-core.mjs").DoctorItem} */
+function isDoctorItem(v) {
+  return typeof v === "object" && v !== null && "id" in v && "title" in v && "state" in v;
 }
 
 /**
@@ -478,7 +469,13 @@ function isDoctorItem(value) {
 async function safely(id, title, thunk) {
   try {
     const produced = await thunk();
-    return Array.isArray(produced) ? produced : isDoctorItem(produced) ? [produced] : [];
+    if (Array.isArray(produced)) {
+      return produced;
+    }
+    if (isDoctorItem(produced)) {
+      return [produced];
+    }
+    return [item({ id, title, state: "unknown", detail: "取数结果形状不对" })];
   } catch (error) {
     return [
       item({
