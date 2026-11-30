@@ -165,6 +165,24 @@ function ledgerDuties(overrides: { extra?: Array<DutyRow> } = {}): {
         fact: { kind: "gate-not-in-all", gate: "mirrorAttendance" },
         executor: "pnpm check:mirror-attendance",
       },
+      {
+        /* 同上：跟着真 `quality-gate.mjs` 的 `secretsHistory`（`run: false`）走
+         * （ISSUE #5481）。全历史扫描与本次提交无关、且要外部 gitleaks 二进制。 */
+        id: "secrets-history",
+        name: "Git 全历史凭据扫描",
+        notInHook: "全历史扫描与本次提交无关，且要外部 gitleaks 二进制",
+        fact: { kind: "gate-not-in-all", gate: "secretsHistory" },
+        executor: "node scripts/gates/check-secrets-history.mjs",
+      },
+      {
+        /* 同上：跟着真 `quality-gate.mjs` 的 `rustCoverage`（`run: false`）走
+         * （ISSUE #5482）。instrumentation 全量编译是分钟量级。 */
+        id: "rust-coverage",
+        name: "Rust 覆盖率读数 + 棘轮",
+        notInHook: "instrumentation 全量编译是分钟量级",
+        fact: { kind: "gate-not-in-all", gate: "rustCoverage" },
+        executor: "node scripts/gates/rust-coverage.mjs",
+      },
       ...(overrides.extra ?? []),
     ],
   };

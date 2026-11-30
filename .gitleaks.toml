@@ -1,0 +1,27 @@
+title = "ComfyAPP gitleaks policy"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "测试夹具里的示例密钥 / 占位（逐条核实：均为测试断言用的假值，不是可用凭据）"
+paths = [
+  '''^tests/ci-build-readout\.test\.ts$''',
+  '''^tests/check-tracked-secrets\.test\.ts$''',
+  '''^src/lib/core/pino-contract\.test\.ts$''',
+  '''^src/lib/comfyui/trace\.test\.ts$''',
+]
+
+[[allowlists]]
+description = "CI 锁的 key 名（probe-2363-b-stage，不是凭据）与空的 LLM_API_KEY 示例行"
+regexes = [
+  '''probe-2363-b-stage''',
+  '''LLM_API_KEY=''',
+]
+
+[[allowlists]]
+description = "历史提交里已改掉的两处非凭据：SILENT_PROBE_KEY 是符号键（该行后续已改）；空的 LLM_API_KEY 示例（值本来就是空）"
+commits = [
+  "d2b8d8cbb1c1f591bf3d770311f9ba373c5cf6c8",
+  "0f80e38b8a0b99eab6f630a67335d0f697f3708f",
+]
