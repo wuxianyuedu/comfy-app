@@ -31,6 +31,7 @@
     "deps:prune": "node scripts/devtools/prune-virtual-store.mjs",
     "sbom:generate": "node scripts/devtools/license-sbom.mjs generate",
     "license:check": "node scripts/devtools/license-sbom.mjs check",
+    "diag:pack": "node scripts/devtools/diag-pack.mjs",
     "format:check": "node scripts/gates/check-format.cjs --changed",
     "format:files": "node scripts/gates/format-files.mjs",
     "format:report": "node scripts/gates/check-format.cjs --report",
