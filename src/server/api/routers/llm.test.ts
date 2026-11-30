@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RemoteModelAdaptersDoc } from "~/lib/workshop/remote-model-adapter";
 
-const { llmServer, contracts, defaults, workshopLlm } = vi.hoisted(() => ({
+const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => ({
   llmServer: {
     getConfigForClient: vi.fn(() => ({
       provider: "remote",
@@ -51,6 +51,16 @@ const { llmServer, contracts, defaults, workshopLlm } = vi.hoisted(() => ({
     /* 概览走预读基线 + 纯合并；测试里默认基线为空，DB 存档原样透传。 */
     readModelAdapterDefaultDocs: vi.fn(() => Promise.resolve({})),
     mergeModelAdapterDefaultDocs: vi.fn((_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc),
+    saveModelAdaptersAsOfficial: vi.fn((_name: string, doc: RemoteModelAdaptersDoc) =>
+      Promise.resolve({
+        doc,
+        file: "src/lib/workshop/model-adapter-defaults.json",
+        relPath: "src/lib/workshop/model-adapter-defaults.json",
+      }),
+    ),
+  },
+  shell: {
+    isDevCheckout: vi.fn(() => true),
   },
 }));
 
@@ -81,6 +91,10 @@ vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
   effectiveModelAdaptersDoc: defaults.effectiveModelAdaptersDoc,
   readModelAdapterDefaultDocs: defaults.readModelAdapterDefaultDocs,
   mergeModelAdapterDefaultDocs: defaults.mergeModelAdapterDefaultDocs,
+  saveModelAdaptersAsOfficial: defaults.saveModelAdaptersAsOfficial,
+}));
+vi.mock("~/lib/shell/dev-checkout.server", () => ({
+  isDevCheckout: shell.isDevCheckout,
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
@@ -626,7 +640,9 @@ describe("workshopAdapters —— 适配器形状与大写归一", () => {
     });
     seedRemoteModel(tdb, { name: "bare-model" });
     const res = await caller().workshopAdaptersSummary();
-    expect(res.models).toEqual([{ modes: ["T2I", "I2I"], name: "agnes-image" }]);
+    expect(res.models).toEqual([
+      { cloud: true, modes: ["T2I", "I2I"], name: "agnes-image", official: false },
+    ]);
   });
 
   it("概览对整批模型只读一次基线文件（#5199），结果仍按模型名逐条对号", async () => {
@@ -657,6 +673,92 @@ describe("workshopAdapters —— 适配器形状与大写归一", () => {
     await caller().workshopAdaptersGet({ name: "gpt-x" });
     expect(get).toHaveBeenCalledWith("gpt-x");
     get.mockRestore();
+  });
+});
+
+describe("workshopAdaptersSaveOfficial —— 保存为官方预制（#5401）", () => {
+  it("mode 归一成大写后写官方基线；端点省略取生效档现值", async () => {
+    const get = vi
+      .spyOn(remoteModelRepository, "getWorkshopAdaptersDoc")
+      /* SAFETY: 类型断言已复核 */
+      .mockResolvedValue({ endpointPath: "/v1/from-db", adapters: [] });
+    await caller().workshopAdaptersSaveOfficial({
+      name: "gpt-x",
+      adapters: [{ mode: "txt2img", inputs: [{ type: "prompt", field: "prompt" }] }],
+    });
+    const passed = defaults.saveModelAdaptersAsOfficial.mock.calls[0]?.[1];
+    expect(passed?.adapters[0]?.mode).toBe("TXT2IMG");
+    expect(passed?.endpointPath).toBe("/v1/from-db");
+    get.mockRestore();
+  });
+
+  it("显式 endpointPath 覆盖生效档现值（与 DB 保存同口径）", async () => {
+    await caller().workshopAdaptersSaveOfficial({
+      name: "gpt-x",
+      endpointPath: "/custom",
+      adapters: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }] }],
+    });
+    const passed = defaults.saveModelAdaptersAsOfficial.mock.calls[0]?.[1];
+    expect(passed?.endpointPath).toBe("/custom");
+  });
+
+  it("inputs 空数组 → BAD_REQUEST，不写官方基线", async () => {
+    expect(
+      await codeOf(
+        caller().workshopAdaptersSaveOfficial({
+          name: "gpt-x",
+          adapters: [{ mode: "T2I", inputs: [] }],
+        }),
+      ),
+    ).toBe("BAD_REQUEST");
+    expect(defaults.saveModelAdaptersAsOfficial).not.toHaveBeenCalled();
+  });
+});
+
+describe("workshopAdaptersSummary —— 来源两档（#5401）", () => {
+  it("下发 officialEditable（开发检出可写），并给每条模型标出官方 / 云端来源", async () => {
+    seedRemoteModel(tdb, {
+      name: "cloud-only",
+      workshopAdapters: {
+        endpointPath: "",
+        adapters: [{ mode: "T2I", inputs: [{ type: "prompt", field: "p" }], outputField: "" }],
+      },
+    });
+    defaults.readModelAdapterDefaultDocs.mockResolvedValue({
+      "official-only": {
+        endpointPath: "",
+        adapters: [{ mode: "I2I", inputs: [{ type: "image", field: "i" }], outputField: "" }],
+      },
+    });
+    defaults.mergeModelAdapterDefaultDocs.mockImplementation((name: string, dbDoc) =>
+      name === "official-only"
+        ? {
+            endpointPath: "",
+            adapters: [{ mode: "I2I", inputs: [{ type: "image", field: "i" }], outputField: "" }],
+          }
+        : dbDoc,
+    );
+    seedRemoteModel(tdb, { name: "official-only" });
+
+    const res = await caller().workshopAdaptersSummary();
+    expect(res.officialEditable).toBe(true);
+    expect(res.models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "cloud-only", cloud: true, official: false }),
+        expect.objectContaining({ name: "official-only", cloud: false, official: true }),
+      ]),
+    );
+    defaults.readModelAdapterDefaultDocs.mockResolvedValue({});
+    defaults.mergeModelAdapterDefaultDocs.mockImplementation(
+      (_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc,
+    );
+  });
+
+  it("正式包下发 officialEditable=false（界面据此藏起官方预制按钮）", async () => {
+    shell.isDevCheckout.mockReturnValue(false);
+    const res = await caller().workshopAdaptersSummary();
+    expect(res.officialEditable).toBe(false);
+    shell.isDevCheckout.mockReturnValue(true);
   });
 });
 
