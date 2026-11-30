@@ -47,12 +47,12 @@ import { cnbJson } from "./ship-exec.mjs";
  * hunk 头（两个 @ 包起来的那一行）与上下文行（空格开头）不参与：这一格判的是「这一侧改了什么」。
  * 行的形状是 `{file, side: "add" | "del", text}`（与 `readPullFileDiffs` 产出的同一份）。
  *
- * **返回类型不写成内联字面量**（`{file, side:"add"|"del", text}[]`）：本仓 typescript 的
- * CLI 在解析 JSDoc 时会把它切断（TS1003，只在 `tsc -p tsconfig.scripts.json` 报），
- * 而编辑器一侧看不出来 —— 所以形状只由下面那只数组的 `@type` 承担。
+ * 返回类型必须窄到 `"add" | "del"`（不是宽 `string`）：调用点要拿它去比「这一行 base 上
+ * 还有没有」，而 `lines` 的声明形状本来就是这两个取值 —— 在产生值的那一侧说清楚，
+ * 消费点就不必再写一处「比原类型更窄」的断言（那正是 `no-unsafe-type-assertion` 判的形态）。
  *
  * @param {unknown} patch 平台给的 `data[].patch` 原文（可能缺失 / 为 null）
- * @returns {Array<{file:string, side:string, text:string}> | null} 认不出 ⇒ null（没有结论）
+ * @returns {Array<{file:string, side:"add"|"del", text:string}> | null} 认不出 ⇒ null（没有结论）
  */
 export function parsePatchTouchedLines(patch) {
   if (typeof patch !== "string" || patch.trim() === "") {
@@ -114,7 +114,7 @@ export function readPullFileDiffs(json) {
     files.push({
       filename,
       path: repoPathOf(rec),
-      lines: /** @type {{file:string, side:"add"|"del", text:string}[]} */ (touched),
+      lines: touched,
     });
   }
   return { ok: true, files, noPatch, note: null };
