@@ -156,7 +156,7 @@ export function ContractInputCatalog({
           ))}
 
           {adding ? (
-            <div className="border-primary-soft bg-primary-soft/20 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2">
+            <div className="border-primary/30 bg-primary/8 flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2">
               <Input
                 autoFocus
                 onChange={textHandler(setDraftName)}
