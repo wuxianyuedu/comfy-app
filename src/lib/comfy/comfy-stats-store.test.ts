@@ -173,19 +173,27 @@ describe("快照与背压", () => {
     expect(getComfyStatsSnapshot().stats?.vramUsed).toBe(5 * GIB);
   });
 
-  it("服务端快照与客户端快照同一个对象：SSR 首帧不制造第三种状态", () => {
-    /* `getComfyStatsServerSnapshot` 只在 React 走 SSR 时被调用（jsdom 那一路不会），
-     * 所以这条判的不是行数而是它的契约：必须与 `getComfyStatsSnapshot()` **同一身份**
-     * —— `useSyncExternalStore` 按 `Object.is` 判等，服务端渲染返回一份新对象会让
-     * hydration 之后立刻再渲染一次；而未观测过时它就是「无数据」那一档
-     * （`stats:null / online:false / stale:false`），不能凭空造出「离线」或「连接中」。 */
-    expect(getComfyStatsServerSnapshot()).toBe(getComfyStatsSnapshot());
+  it("服务端快照恒为「还没量过」那一档，不受客户端轮询影响（#5397）", async () => {
+    /* `useSyncExternalStore` 在 hydration 时拿 `getServerSnapshot()` 对齐服务端 HTML。
+     * 它必须永远是 SSR 首帧那一份「无数据」快照（stats:null / online:false /
+     * stale:false / crashed:false），不能返回会被轮询翻成在线的活动 `snapshot` ——
+     * 否则首页 LocalComputeCard 的「离线 → 在线」会在首帧触发 hydration mismatch。 */
     expect(getComfyStatsServerSnapshot()).toEqual({
       stats: null,
       online: false,
       stale: false,
       crashed: false,
     });
+    const server = getComfyStatsServerSnapshot();
+    expect(getComfyStatsServerSnapshot()).toBe(server); // 身份稳定，不制造第三种状态
+
+    /* 关键回归：客户端先拉到在线数据，服务端基准仍不变。 */
+    subscribeComfyStats(noop);
+    fetchMock.mockResolvedValueOnce(onlineStats());
+    await refreshComfyStats();
+    expect(getComfyStatsSnapshot().online).toBe(true);
+    expect(getComfyStatsServerSnapshot()).toBe(server);
+    expect(getComfyStatsServerSnapshot().online).toBe(false);
   });
 
   it("迟到的旧回包被丢弃：只认最新一次观测", async () => {
