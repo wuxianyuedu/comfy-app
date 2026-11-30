@@ -81,6 +81,10 @@ const COVERED_LOCALLY: Record<string, string> = {
    * 「拒涨⇒红且不写回基线」并调 `expectActionableRefusal` 判出路。
    */
   ".scripts-typecheck-baseline.json": "tests/scripts-typecheck-ratchet.test.ts",
+  /* Rust 覆盖率棘轮（ISSUE #5482）：判定要跑全量 instrumentation 编译（分钟量级），
+   * 沙箱不是那五步的形状；「回退即拒、--update 只许升」由
+   * `tests/rust-coverage.test.ts` 的 `updateVerdict` 用例覆盖。 */
+  ".rust-coverage-baseline.json": "tests/rust-coverage.test.ts",
 };
 
 /**

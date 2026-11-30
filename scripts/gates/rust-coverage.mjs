@@ -194,6 +194,18 @@ function readBaseline(file = BASELINE) {
   }
 }
 
+/**
+ * `--update` 拒涨时的红话（唯一出处；CLI 与用例共用，保证「出路」真的被念出来）。
+ * @param {string} reason
+ * @returns {string}
+ */
+export function updateRefusalMessage(reason) {
+  return (
+    `${TAG} ✗ 拒绝 --update：棘轮只许升（${reason}）。\n` +
+    `  回退先修代码，再跑 --update 记账；不要用 --update 把回退写进基线。`
+  );
+}
+
 /** @param {{branches?: number | null, functions?: number | null, lines?: number | null}} summary */
 function formatLine(summary) {
   return KEYS.map((key) => `${key} ${summary[key] === null ? "?" : `${summary[key]}%`}`).join(
@@ -221,7 +233,7 @@ function main() {
   if (argv.has("--update")) {
     const verdict = updateVerdict(baseline, summary);
     if (!verdict.ok) {
-      console.error(`${TAG} ✗ 拒绝 --update：棘轮只许升（${verdict.reason}）`);
+      console.error(updateRefusalMessage(verdict.reason));
       return 1;
     }
     fs.writeFileSync(BASELINE, `${JSON.stringify(summary, null, 2)}\n`, "utf8");

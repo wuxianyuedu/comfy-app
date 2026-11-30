@@ -8,6 +8,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { expectActionableRefusal } from "./helpers/ratchet-refusal";
+
 type RunResult = {
   error?: { code?: string } | null;
   status?: number | null;
@@ -23,6 +25,7 @@ type Gate = {
     reason?: string;
     summary?: Summary;
   };
+  updateRefusalMessage: (reason: string) => string;
   updateVerdict: (
     baseline: Record<string, number> | null,
     current: Summary,
@@ -38,7 +41,13 @@ function isGate(value: unknown): value is Gate {
   }
   const keys = new Set(Object.keys(value));
   return (
-    ["coverageProblems", "parseCoverageSummary", "runCoverage", "updateVerdict"] as const
+    [
+      "coverageProblems",
+      "parseCoverageSummary",
+      "runCoverage",
+      "updateVerdict",
+      "updateRefusalMessage",
+    ] as const
   ).every((key) => keys.has(key));
 }
 
@@ -121,5 +130,12 @@ describe("rust-coverage", () => {
     });
     expect(result.kind).toBe("not-run");
     expect(result.reason).toContain("cargo-llvm-cov");
+  });
+
+  it("--update 拒涨的红话给出上涨态里可执行的下一步", () => {
+    expectActionableRefusal(
+      gate.updateRefusalMessage("lines 回退：60% → 52.16%"),
+      "rust-coverage.mjs",
+    );
   });
 });
