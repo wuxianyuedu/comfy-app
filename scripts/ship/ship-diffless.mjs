@@ -44,10 +44,15 @@ import { cnbJson } from "./ship-exec.mjs";
  *
  * 只认两种行首：`+` 与 `-`。`---` / `+++` 两个文件头行要排除（它们在 hunk 之外，
  * 且都以那两种符号开头 —— 不排除的话每个文件都会凭空多出两行「内容」）。
- * `@@ … @@` 与上下文行（` ` 开头）不参与：这一格判的是「这一侧改了什么」。
+ * hunk 头（两个 @ 包起来的那一行）与上下文行（空格开头）不参与：这一格判的是「这一侧改了什么」。
+ * 行的形状是 `{file, side: "add" | "del", text}`（与 `readPullFileDiffs` 产出的同一份）。
+ *
+ * **返回类型不写成内联字面量**（`{file, side:"add"|"del", text}[]`）：本仓 typescript 的
+ * CLI 在解析 JSDoc 时会把它切断（TS1003，只在 `tsc -p tsconfig.scripts.json` 报），
+ * 而编辑器一侧看不出来 —— 所以形状只由下面那只数组的 `@type` 承担。
  *
  * @param {unknown} patch 平台给的 `data[].patch` 原文（可能缺失 / 为 null）
- * @returns {{file:string, side:"add"|"del", text:string}[] | null} 认不出（缺 patch / 不是字符串）⇒ null（= 没有结论）
+ * @returns {Array<{file:string, side:string, text:string}> | null} 认不出 ⇒ null（没有结论）
  */
 export function parsePatchTouchedLines(patch) {
   if (typeof patch !== "string" || patch.trim() === "") {
@@ -106,7 +111,11 @@ export function readPullFileDiffs(json) {
       }
       continue;
     }
-    files.push({ filename, path: repoPathOf(rec), lines: touched });
+    files.push({
+      filename,
+      path: repoPathOf(rec),
+      lines: /** @type {{file:string, side:"add"|"del", text:string}[]} */ (touched),
+    });
   }
   return { ok: true, files, noPatch, note: null };
 }
