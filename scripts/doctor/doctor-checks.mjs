@@ -206,10 +206,9 @@ export function checkEnv(root, envVars = process.env) {
  */
 export function checkDatabase(root, probe) {
   const real = probe ?? realDatabaseProbe(root);
-  const tables = real.tables === "ready" || real.tables === "missing" ? real.tables : "unknown";
   const db = describeDatabase({
     exists: real.exists === true,
-    tables,
+    tables: real.tables ?? "unknown",
     fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   const migrations = describeMigrations({
@@ -443,33 +442,9 @@ export function checkFreshness(root, run = checkDepsFreshness) {
   });
 }
 
-/**
- * `safely` 的返回值守卫：`thunk()` 的静态类型是 `unknown`，不能拿 `as` 断言进
- * `DoctorItem`（`no-unsafe-type-assertion` 会拦）；按必需字段逐条收窄。
- *
- * @param {unknown} value
- * @returns {value is import("./doctor-core.mjs").DoctorItem}
- */
-function isDoctorItem(value) {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  if (
-    !("id" in value) ||
-    !("title" in value) ||
-    !("state" in value) ||
-    !("detail" in value) ||
-    !("next" in value)
-  ) {
-    return false;
-  }
-  return (
-    typeof value.id === "string" &&
-    typeof value.title === "string" &&
-    typeof value.state === "string" &&
-    typeof value.detail === "string" &&
-    Array.isArray(value.next)
-  );
+/** @param {unknown} v @returns {v is import("./doctor-core.mjs").DoctorItem} */
+function isDoctorItem(v) {
+  return typeof v === "object" && v !== null && "id" in v && "title" in v && "state" in v;
 }
 
 /**
@@ -492,14 +467,7 @@ async function safely(id, title, thunk) {
     if (isDoctorItem(produced)) {
       return [produced];
     }
-    return [
-      item({
-        id,
-        title,
-        state: "unknown",
-        detail: "这一项返回了无法识别的形状（既不是 DoctorItem 也不是数组）",
-      }),
-    ];
+    return [item({ id, title, state: "unknown", detail: "取数结果形状不对" })];
   } catch (error) {
     return [
       item({

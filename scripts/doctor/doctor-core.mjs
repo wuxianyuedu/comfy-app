@@ -48,15 +48,9 @@ export const STATE_LABEL = { ok: "ok", missing: "缺", unknown: "没量到" };
  * @property {string[]} next 可执行下一步（`ok` 时为空）
  */
 
-/**
- * 运行时态判定：取数层传进来的 `state` 静态类型是 `string`，先收窄再进
- * `DoctorItem` —— 不用 `as` 断言（`no-unsafe-type-assertion` 会拦）。
- *
- * @param {string} value
- * @returns {value is DoctorState}
- */
-function isDoctorState(value) {
-  return value === "ok" || value === "missing" || value === "unknown";
+/** @param {string} state @returns {state is DoctorState} */
+function isDoctorState(state) {
+  return Object.hasOwn(STATE_CODE, state);
 }
 
 /**
@@ -149,7 +143,7 @@ export function stateFromExitCode(code) {
  * 注意 `broken` 在这里落 `missing`（要修），不是 `unknown`：报错是**它自己给的**，
  * 读数取到了，只是结论是坏的 —— 与「读不到」不是一回事。
  *
- * @param {string} kind 取数层交上来的原始档（非法值落 `unknown`）
+ * @param {string} kind
  * @returns {DoctorState}
  */
 export function stateFromNativeLoad(kind) {
@@ -203,7 +197,7 @@ export function describeEnvPreflight(problem) {
  * 指纹读不到（`unknown`）落 `unknown` 态 —— 那是判据失效，不是「库是旧的」，
  * 与 `probeSchemaFresh` 自己那条口径逐字一致。
  *
- * @param {{ exists: boolean, tables: "ready" | "missing" | "unknown", fresh: { state: string, detail: string } }} probe
+ * @param {{ exists: boolean, tables: string, fresh: { state: string, detail: string } }} probe
  * @returns {{ state: DoctorState, detail: string, next: string[] }}
  */
 export function describeDatabase(probe) {
