@@ -19,6 +19,10 @@ describe("core 骨架的单一事实源（ISSUE #568）", () => {
     // 裁决本身要写在文件里：下一个人得知道「为什么这里是契约而不是收口」
     expect(src).toContain("不承诺");
     expect(src).toContain("CONFIG_ENV_DEFAULTS");
+    /* ISSUE #5387：旧注释把「唯一生产消费方」钉在具体文件上，消费方重构移除后
+     * 就变成过期陈述。注释里不许再声称某个具体生产消费方存在。 */
+    expect(src).not.toMatch(/唯一生产消费方/);
+    expect(src).not.toMatch(/前端设置页与后端各自读/);
   });
 
   it("可直接读到的默认值与 schema 默认值同源（不是各写一遍）", () => {
