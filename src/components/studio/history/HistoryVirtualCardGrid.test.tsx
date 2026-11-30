@@ -29,10 +29,15 @@ function tasks(count: number): Array<TaskItem> {
   }));
 }
 
-function renderGrid(count: number) {
+function renderGrid(
+  count: number,
+  overrides: Partial<Parameters<typeof HistoryVirtualCardGrid>[0]> = {},
+) {
   const noop = vi.fn();
   return render(
     <HistoryVirtualCardGrid
+      columns="auto"
+      hoverReveal={false}
       isRetrying={() => false}
       isRowBusy={() => false}
       items={tasks(count)}
@@ -45,6 +50,7 @@ function renderGrid(count: number) {
       onRemove={noop}
       onRetry={noop}
       progressMap={{}}
+      {...overrides}
     />,
   );
 }
@@ -67,5 +73,11 @@ describe("HistoryVirtualCardGrid（大列表不挂 FLIP）", () => {
   it("未量测时（jsdom 尺寸为 0）全量渲染兜底，不把列表渲染成空白", () => {
     const view = renderGrid(12);
     expect(view.container.querySelectorAll('[class*="grid-cols"]').length).toBeGreaterThan(0);
+  });
+
+  it("固定列数档在未量测时也按偏好铺列（#5415）", () => {
+    const view = renderGrid(3, { columns: 3 });
+    const grid = view.container.querySelector<HTMLElement>("[style*='grid-template-columns']");
+    expect(grid?.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
   });
 });
