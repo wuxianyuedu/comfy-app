@@ -176,7 +176,7 @@ describe("storage 已有页签 → 挂载后恢复激活视图（ISSUE #4562）"
 });
 
 describe("侧栏项的页签行为由配置面决定（ISSUE #3623）", () => {
-  it("配置说「模型」是共享标签页时：切走它就退场", async () => {
+  it("配置说「模型」是切走即关时：切走它就退场", async () => {
     configMock.config = { models: "shared" };
     render(createElement(Probe));
     await expect.poll(() => latest !== null).toBe(true);
@@ -189,7 +189,7 @@ describe("侧栏项的页签行为由配置面决定（ISSUE #3623）", () => {
     expect(latest?.tabs.map((tab) => tab.view)).toEqual(["home", "history"]);
   });
 
-  it("配置说「模型」是独立标签页时：切走它仍留着", async () => {
+  it("配置说「模型」是切走保留时：切走它仍留着", async () => {
     configMock.config = { models: "independent" };
     render(createElement(Probe));
     await expect.poll(() => latest !== null).toBe(true);

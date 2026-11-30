@@ -45,7 +45,7 @@ describe("项目默认（跟代码走的那份）", () => {
     }
   });
 
-  it("模型 / 设置 / UI 控件总览出厂是共享标签页，其余是独立标签页", () => {
+  it("模型 / 设置 / UI 控件总览出厂是切走即关，其余是切走保留", () => {
     const config = projectSidebarTabConfig();
     expect(config.models).toBe("shared");
     expect(config.settings).toBe("shared");
@@ -99,8 +99,8 @@ describe("差集化：只落盘真改过的那几项", () => {
 });
 
 describe("界面文案", () => {
-  it("两档各有一个名字（独立 / 共享）", () => {
-    expect(SIDEBAR_TAB_MODE_LABEL.independent).toBe("独立标签页");
-    expect(SIDEBAR_TAB_MODE_LABEL.shared).toBe("共享标签页");
+  it("两档各有一个名字（切走保留 / 切走即关）", () => {
+    expect(SIDEBAR_TAB_MODE_LABEL.independent).toBe("切走保留");
+    expect(SIDEBAR_TAB_MODE_LABEL.shared).toBe("切走即关");
   });
 });
