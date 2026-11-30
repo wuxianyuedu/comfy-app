@@ -2002,6 +2002,8 @@ unsafe fn read_owned_env_from_process(
 /// 环境块读取的上限与块大小（#4426）：上限 1MB——正常环境块到不了这个量级，
 /// 顶到上限按「读不完整」判负并落 WARN（宁可少回收，不误杀）。
 const ENV_BLOCK_MAX_BYTES: usize = 1024 * 1024;
+/* Windows-only 使用点（Job Object 环境块读取的按块循环）；非 Windows 构建看不见它。 */
+#[cfg_attr(not(windows), allow(dead_code))]
 const ENV_BLOCK_CHUNK_BYTES: usize = 32 * 1024;
 
 /// 按块读目标进程的环境块原始字节，直到双 NUL 终止符（#4426）。
