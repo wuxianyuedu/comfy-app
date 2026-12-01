@@ -1,0 +1,544 @@
+{
+  "why": "`@ts-nocheck` 的逐份台账（规范 §13.5.14 / ISSUE #5445）。立案现场：这条指令是 `--  <理由>` 之外唯一一条「新增即豁免」的通道 —— 写一行，整份文件从类型判决面上消失，不红、不计数、不需要理由；实测 103 份里 97 份写了理由、6 份光秃，而两者在判据眼里没有区别。判据 scripts/gates/check-ts-nocheck-ledger.cjs 双向对账：清单外新增 ⇒ 红、台账里有而源码里没有 ⇒ 红、任一条目没有可读理由 ⇒ 红。",
+  "whyNotCount": "这里**不记份数**：份数是读数，由判据每次从 `scripts/` + `tests/` 现算（`parseNocheck`）；记进台账就是第二份会漂的副本（§13.5.14.1 的 `face` 字段一天被 8 个人各改一次的现场）。",
+  "kindVocabulary": "kind 只用来回答「这份文件属于哪一类、退出条件是什么」：`判据执行者`（它们读 JSON、算差集，最受益于类型，优先升档）/ `纯 Node 宿主`（由 scripts/*.mjs 直接 node 起来，无 import 消费方）/ `一次性工具`（本批复核决定删或留，同 #5441 那一族）。它**不参与**判据的判决，只作收敛时的路由。",
+  "whyPerEntry": "每条的 reason 是**判断**，不写「历史遗留」这类占位说法（判据按 MIN_REASON_CHARS 与占位词表拦）。它与源码那一行 `// @ts-nocheck -- <原因>` 必须同源：源码那次收敛了、台账还留着旧理由，等于这张表开始说假话。",
+  "files": [
+    {
+      "path": "scripts/affected-tests/affected-launch-duration-order.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/affected-launch-full-run.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/affected-launch-isolated-timing.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/affected-launch-noise-reporter.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/affected-launch-segments.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/affected-launch-spawn.mjs",
+      "kind": "判据执行者",
+      "reason": "与它原来所在的 `run-affected-tests.mjs` 同一条口径：提交门槛脚本、"
+    },
+    {
+      "path": "scripts/affected-tests/run-affected-tests.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/affected-tests/suspended-gate-tests.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**（同 `run-affected-tests.mjs` 口径）。"
+    },
+    {
+      "path": "scripts/affected-tests/vitest-projects.cjs",
+      "kind": "判据执行者",
+      "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
+    },
+    {
+      "path": "scripts/build/build-executor-host.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "build-time script: runs outside the Next module graph"
+    },
+    {
+      "path": "scripts/db/heal-db.cjs",
+      "kind": "一次性工具",
+      "reason": "自愈脚本（被 Sync-DatabaseSchema 调用）：SQLite 重建流程里的对象形状由 drizzle-kit 运行时决定，无一等类型"
+    },
+    {
+      "path": "scripts/devtools/repair-imports.cjs",
+      "kind": "一次性工具",
+      "reason": "一次性修复脚本:按 tsc TS2307 输出自动探测断链 import 的正确深度"
+    },
+    {
+      "path": "scripts/devtools/smoke-executor-host-standalone.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "build-time script: runs outside the Next module graph"
+    },
+    {
+      "path": "scripts/devtools/storybook-check.mjs",
+      "kind": "判据执行者",
+      "reason": "故事文件的枚举来源门禁（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/docs/doc-facts.cjs",
+      "kind": "纯 Node 宿主",
+      "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
+    },
+    {
+      "path": "scripts/docs/render-doc-placeholders.cjs",
+      "kind": "纯 Node 宿主",
+      "reason": "`pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）"
+    },
+    {
+      "path": "scripts/docs/typedoc-run.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "typedoc 的「跑 + 验 + 重试」唯一实现（`pnpm run docs` 与 `docs:check` 共用）"
+    },
+    {
+      "path": "scripts/gates/brand-soft-surface-uses.cjs",
+      "kind": "判据执行者",
+      "reason": "品牌浅底用法的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.5）"
+    },
+    {
+      "path": "scripts/gates/bundle-startup-groups.cjs",
+      "kind": "判据执行者",
+      "reason": "启动关键 chunk 分组读数（供 check-bundle-budget.cjs --summary 调用）"
+    },
+    {
+      "path": "scripts/gates/bundle-summary.cjs",
+      "kind": "判据执行者",
+      "reason": "bundle 读数写进 CI 摘要（供 check-bundle-budget.cjs --summary 调用，ISSUE #5391）"
+    },
+    {
+      "path": "scripts/gates/check-a11y-rules.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-allow-builds.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：依赖构建脚本与 allowBuilds 对账（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-annotate-consumer.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:`ctx.annotate` 的**消费方**在场(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-app-port-vectors.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
+    },
+    {
+      "path": "scripts/gates/check-app-version.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：版本号三处同步（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-barrel-heavy-deps.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:barrel 不得把重依赖拖进入口静态图(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-branch-guard.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:master 分支提交守卫(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-bundle-budget.cjs",
+      "kind": "判据执行者",
+      "reason": "bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）"
+    },
+    {
+      "path": "scripts/gates/check-changelog-fragments.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:CHANGELOG 碎片门禁(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-changelog-versions.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:待发段落的来源锚 ⇄ 条目归属(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-circular-deps.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:模块循环依赖扫描(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-click-keyboard.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-code-duplication.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-comfyui-port-contract.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：ComfyUI 端口口径一致性（供 .githooks/pre-commit 与 CI 调用）"
+    },
+    {
+      "path": "scripts/gates/check-comment-language.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:注释语言棘轮(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
+      "kind": "判据执行者",
+      "reason": "覆盖率门槛的**覆盖面**判据（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
+    },
+    {
+      "path": "scripts/gates/check-cp936-glyphs.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:CP936 字形登记判据(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-dead-exports.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:零消费导出扫描(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-declaration-readers.cjs",
+      "kind": "判据执行者",
+      "reason": "声明 ⇄ 读者的判据（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-dependency-audit.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：依赖漏洞扫描（供 check:all 调用，判据见下方注释）"
+    },
+    {
+      "path": "scripts/gates/check-doc-gate-refs.cjs",
+      "kind": "判据执行者",
+      "reason": "`doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表"
+    },
+    {
+      "path": "scripts/gates/check-doc-references.cjs",
+      "kind": "判据执行者",
+      "reason": "`pnpm doc:check` 的唯一实现：判的是文档里的引用 ⇄ 权威源，输入是同目录的事实表"
+    },
+    {
+      "path": "scripts/gates/check-docs-api.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:API 文档生成与自检(由平台侧 .cnb.yml 每日档调用,ISSUE #2231/#2537)"
+    },
+    {
+      "path": "scripts/gates/check-env-contract.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：环境变量契约（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
+    },
+    {
+      "path": "scripts/gates/check-file-structure.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:文件命名/组织硬规则(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-form-field-wiring.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-format.cjs",
+      "kind": "判据执行者",
+      "reason": "oxfmt 格式判据(判定型;执行者 = .githooks/pre-commit 的 D0(带 --staged)、GA .github/workflows/pr-gate.yml 的两格(带 --changed 的改动面档 + 不带旗标的全量档) 与 pnpm check:all(带 --changed),盘点出口 pnpm format:report(全量档只出清单))"
+    },
+    {
+      "path": "scripts/gates/check-function-length.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:函数长度扫描(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-gate-executors.cjs",
+      "kind": "判据执行者",
+      "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-gate-flag-claims.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-gate-repo-boilerplate.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:门禁自测的手搓临时仓库样板(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-import-alias.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:import 别名统一(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-infra-file-size.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:基础设施层文件长度硬闸(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-inline-style.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：视图层不得动态注入 <style>（供 .githooks/pre-commit 与 CI 调用）"
+    },
+    {
+      "path": "scripts/gates/check-non-null-assertions.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:非空断言 `!` 硬闸(供 .githooks/pre-commit 与聚合档调用)"
+    },
+    {
+      "path": "scripts/gates/check-on-demand-duties.cjs",
+      "kind": "判据执行者",
+      "reason": "「不进钩子的按需档 ⇄ 执行者」的双向判据（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-overlay-z.cjs",
+      "kind": "判据执行者",
+      "reason": "浮层层级刻度棘轮（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-passive-view-io.cjs",
+      "kind": "判据执行者",
+      "reason": "视图层「无 IO 组件」的传参面判据（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-react-updater-purity.cjs",
+      "kind": "判据执行者",
+      "reason": "React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-reformat-only.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-rust-function-length.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:Rust 壳函数长度扫描(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-scripts-typecheck.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：脚本档（`**/*.mjs`）的 tsc 判决面棘轮（供 .githooks/pre-commit 与聚合档调用）"
+    },
+    {
+      "path": "scripts/gates/check-server-bare-fetch.cjs",
+      "kind": "判据执行者",
+      "reason": "服务端出网收口判据（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-soft-assertions.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:软断言(expect.soft)的使用面(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-standalone-contents.cjs",
+      "kind": "判据执行者",
+      "reason": "构建产物护栏（供 CI 在 `pnpm build` 之后调用）"
+    },
+    {
+      "path": "scripts/gates/check-task-meta-consumer.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:`ctx.task.meta` 写下的数据**有读的人在**(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-concurrency.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:并发档位（it.concurrent / describe.concurrent）的使用面(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-environment.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-inventory.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:用例存量一致性(磁盘 ⇄ vitest.config.ts 的收集面,供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-it-each.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:`it.each` 存量棘轮与新增拦截(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-single-clock.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：测试层「一个用例一把时钟」（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-test-sleep.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:测试层裸 sleep 的用量(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-todo.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:`test.todo` 的**消费方**在场(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-test-waitfor.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:测试层 waitFor / expect.poll 的边界(供 .githooks/pre-commit 的 D 组调用)"
+    },
+    {
+      "path": "scripts/gates/check-theme-colors.cjs",
+      "kind": "判据执行者",
+      "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
+    },
+    {
+      "path": "scripts/gates/check-title-bar-clearance.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:标题行(页签栏)让位硬规则(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-ts-duplicate-keys.cjs",
+      "kind": "判据执行者",
+      "reason": "同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/check-tsc-artifact-hint.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：组 A 失败时的定性提示（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-tsc-diagnostic-executors.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：类型层「声明 ⇄ 执行者」的判定档（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-type-assertion-executor.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:类型层断言的**执行者**在场(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-ui-customizations.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:ui/ 定制标记与台账一致性(供 .githooks/pre-commit 调用)"
+    },
+    {
+      "path": "scripts/gates/check-ui-logic-separation.cjs",
+      "kind": "判据执行者",
+      "reason": "UI/逻辑分离判据（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-ui-primitives.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-void-floats.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
+    },
+    {
+      "path": "scripts/gates/check-write-origin-gate.cjs",
+      "kind": "判据执行者",
+      "reason": "写端点同源闸覆盖判据（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/file-size-proximity.cjs",
+      "kind": "判据执行者",
+      "reason": "门槛脚本共用件:文件规模「临近硬闸」的提醒读数(被两把尺寸闸共用,自己不判成败)"
+    },
+    {
+      "path": "scripts/gates/file-structure-rules.cjs",
+      "kind": "判据执行者",
+      "reason": "结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)"
+    },
+    {
+      "path": "scripts/gates/gate-ast-read.cjs",
+      "kind": "判据执行者",
+      "reason": "门禁扫描面的共用「读取 + 解析」（被 scripts/check-*.cjs 调用，自己不判成败）"
+    },
+    {
+      "path": "scripts/gates/premerge-timing.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
+      "path": "scripts/gates/run-ast-gates.cjs",
+      "kind": "判据执行者",
+      "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/gates/selection-tone-uses.cjs",
+      "kind": "判据执行者",
+      "reason": "选中态形状的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.6）"
+    },
+    {
+      "path": "scripts/gates/theme-color-exemptions.cjs",
+      "kind": "判据执行者",
+      "reason": "主题色判据的**豁免声明层**(供 check-theme-colors.cjs 与用例 import)"
+    },
+    {
+      "path": "scripts/launcher-core/standalone-runtime-env.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "纯 Node 宿主模块（launcher-core），不进 Next 的模块图"
+    },
+    {
+      "path": "scripts/next-types-clean.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "build-time script: runs outside the Next module graph"
+    },
+    {
+      "path": "scripts/platform/agent-film.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "对外 CLI 入口：一次跑到底的编排，读 tRPC 回包（形状由服务端路由决定）"
+    },
+    {
+      "path": "scripts/standalone-runtime.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
+    },
+    {
+      "path": "scripts/storybook-checks/coverage-ledger.mjs",
+      "kind": "判据执行者",
+      "reason": "纯函数台账（与 scripts/devtools/storybook-check.mjs 同款：本仓的门禁脚本"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-engine.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-exempt-files.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的**按文件豁免表**（EXEMPT_FILES）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p1-p37.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P1 ~ P37（四种基本元素 / 浏览器能力地基 / 结构件 / 挂钩与生命周期 / lib 固化小工具）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p38-p58.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P38 ~ P58（元素几何 / 客户端边界 / 帧调度 / 复制反馈 / 入参收窄 …）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P59 ~ P66（事件收口 / 分页 / 节流 / 忙碌位 / 轮询 …）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P67 ~ P86（ui 层自身 / 表单与 token / 服务端出口 / 近几批接上的基元）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p87.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P87（整块容器自带 backdrop-blur）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p88.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P88（视图层 host 元素用原生 `title=`）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的**声明合并层**（规则表 RULES 与扫描面/豁免的重导出）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-scope.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的**扫描面与豁免层**（扫描根 / 目录与文件豁免 / 档位 / 硬闸清单）"
+    }
+  ],
+  "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"
+}
