@@ -94,7 +94,7 @@ export function ModelCascadeSelect({
       {candidates.length === 0 && !catalog.loading ? (
         <p className="text-muted-foreground bg-subtle rounded-lg px-3 py-2 text-xs leading-relaxed">
           {kind === "chat"
-            ? "还没有可用的文本模型 —— 在「测试模型」页配置本地 / 远端文本模型，或在设置页勾选候选。"
+            ? "还没有可用的文本模型 —— 到「设置 → 远程模型」启用一个已配置的文本模型（如 agnes-2.5-flash），或在「测试模型」页配置本地 / 远端文本模型。"
             : `当前模式（${mode}）下没有可用模型 —— 换个模式，或先在「模型适配」给远端模型配置该模式的适配器；本地工作流需在工作流库声明支持该模式。`}
         </p>
       ) : (

@@ -5,6 +5,7 @@ import {
   channelProviderLabel,
   channelSelectionDisplayValue,
   parseChannelOption,
+  effectiveModelError,
   resolveChannelSelection,
 } from "./channel-options";
 
@@ -30,6 +31,14 @@ describe("channel-options 通道编解码", () => {
       const { channel, model } = parseChannelOption(value);
       expect(channelOptionValue(channel, model)).toBe(value);
     }
+  });
+});
+
+describe("没有生效文本模型的门禁（#5471）", () => {
+  it("空模型名给出可行动提示；选中或全局配置有效时不拦", () => {
+    expect(effectiveModelError("", makeConfig({ model: "" }))).toContain("设置 → 远程模型");
+    expect(effectiveModelError("", makeConfig({ model: "agnes-2.5-flash" }))).toBeNull();
+    expect(effectiveModelError("remote::agnes-2.5-flash", null)).toBeNull();
   });
 });
 

@@ -16,6 +16,7 @@ import {
   channelOptionValue,
   channelProviderLabel,
   channelSelectionDisplayValue,
+  effectiveModelError,
   parseChannelOption,
   resolveChannelSelection,
 } from "~/lib/workshop/channel-options";
@@ -68,6 +69,12 @@ export function ScriptGenerator({ meta, onMetaChange, onScriptChange }: Props) {
     }
     if (!config) {
       openSettings();
+      return;
+    }
+    /* 没有生效模型时不要带空 model 发请求（#5471）：就地给出可行动提示。 */
+    const missing = effectiveModelError(genSel, config);
+    if (missing !== null) {
+      setAiError(missing);
       return;
     }
     // 生成剧本可独立于全局配置选 本地/远端 模型：genSel 为空则沿用全局 config。
