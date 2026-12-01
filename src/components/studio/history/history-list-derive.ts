@@ -6,7 +6,14 @@ import { formatDurationMs } from "~/lib/time-format";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
 
 import { taskDurationMs } from "../queue/queue-monitor-config";
-import type { FilterKey, HistoryColumnPreference, SortKey, TaskItem } from "./history-types";
+import {
+  HISTORY_GRID_GAP_PX,
+  HISTORY_MIN_CARD_WIDTH_PX,
+  type FilterKey,
+  type HistoryColumnPreference,
+  type SortKey,
+  type TaskItem,
+} from "./history-types";
 import { dateBucket } from "./history-utils";
 import { getOrCreate } from "~/lib/collections";
 
@@ -37,9 +44,11 @@ export function hasActiveTasks(tasks: ReadonlyArray<Pick<TaskItem, "status">>): 
 /**
  * 历史卡片网格的实际列数。
  *
- * `auto` 沿用旧口径（≥1024 两列、否则一列）；固定档按可用宽度收敛 ——
- * 4 列只在 ≥1280px 成立，1024~1279 最多 3 列，640~1023 最多 2 列。
- * 未量测（width ≤ 0）时按一列渲染，等 ResizeObserver 给出宽度再重排。
+ * `auto` 沿用旧口径（≥1024 两列、否则一列）；固定档按「可用宽度能放下几张
+ * `HISTORY_MIN_CARD_WIDTH_PX` 宽的卡」收敛，而不是拍一组与容器无关的断点：
+ * 历史页的 `wide` 容器上限 1200px（内宽约 1136），旧断点要求 4 列 ≥1280 ——
+ * 永远达不到，选了「每行 4」也只出 3（用户反馈）。改成按卡宽推算后 4 列在真实
+ * 容器内就能成立；宽度越窄自动降到放得下的列数。未量测（width ≤ 0）按一列占位。
  */
 export function resolveHistoryGridColumns(
   preference: HistoryColumnPreference,
@@ -51,7 +60,10 @@ export function resolveHistoryGridColumns(
   if (width <= 0) {
     return 1;
   }
-  const maxByWidth = width >= 1280 ? 4 : width >= 1024 ? 3 : width >= 640 ? 2 : 1;
+  const maxByWidth = Math.max(
+    1,
+    Math.floor((width + HISTORY_GRID_GAP_PX) / (HISTORY_MIN_CARD_WIDTH_PX + HISTORY_GRID_GAP_PX)),
+  );
   return Math.min(preference, maxByWidth);
 }
 

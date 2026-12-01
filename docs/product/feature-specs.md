@@ -954,13 +954,15 @@
   `claimedAt → finishedAt`，旧行无 `claimedAt` 时退 `createdAt`（含排队时间，角标
   `title` 如实说明），未完 / 中断不显示空盒子；派生与格式与详情弹窗、队列页共用
   同一出口，读数为 `42s` / `2m17s` / `1h02m`。
-  显示偏好（#5415）：卡片网格支持「每行」选择 —— 自动（≥1024px 两列、否则一列）
-  与固定 1 / 2 / 3 / 4 列；固定档按可用宽度收敛（4 列需 ≥1280px，1024~1279
-  最多 3 列，640~1023 最多 2 列），默认自动。另有「悬停显示错误与按钮（实验）」
-  开关：开启后错误条与底部动作排默认透明，悬停或键盘聚焦到该卡时才淡入；
-  两者都保留占位高度，避免悬停时行高跳动 / 虚拟列表重测。隐藏规则限定在
-  `@media (hover: hover)`：纯触屏（无 hover）设备上错误条与按钮始终可见可点，
-  不会被 `pointer-events-none` 挡住；键盘聚焦走 focus-within 同样能唤出。
+  显示偏好（#5415）：卡片网格的「每行」是一条 **1–4 的滑动条**（档位点标出四档，
+  当前值由滑块位置表达），旁边一枚「自动」chip（按窗口宽度：≥1024 两列、否则一列），
+  默认自动。固定档按「能放下几张最小卡」收敛（单卡最小 250px + 间距 12px，故 4 列需约
+  ≥1036px；历史页 `wide` 容器内宽约 1136 能放下 4 列），而不是与容器无关的固定断点。
+  另有「悬停显示错误与按钮（实验）」开关：开启后错误条与
+  底部动作排默认**收起**（`grid-rows-[0fr]`，不占位、不留空白），悬停或键盘聚焦到该卡时
+  才展开（`grid-rows-[1fr]`，带高度过渡）；收起只发生在支持 hover 的设备上
+  （`@media (hover: hover)`），纯触屏始终展开、按钮可见可点；键盘聚焦走 focus-within
+  同样能唤出，内容全程留在 DOM 与无障碍树里。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /

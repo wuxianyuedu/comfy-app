@@ -1,13 +1,12 @@
 /**
- * 历史列表显示偏好小组件（#5415）：每行列数 + 悬停显示开关。
+ * 历史列表显示偏好小组件（#5415）：每行列数（滑动条）+ 悬停显示开关。
  * 判的是「控件的选择语义与回调」——列数如何收敛在 `history-list-derive.test.ts`，
  * 悬停怎么作用在 `HistoryTaskCard.test.tsx`。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { HISTORY_COLUMN_OPTIONS } from "./history-types";
 import { HistoryViewControls } from "./HistoryViewControls";
 
 afterEach(cleanup);
@@ -30,22 +29,51 @@ function renderControls(overrides: Partial<Parameters<typeof HistoryViewControls
   return { onColumnsChange, onHoverRevealChange };
 }
 
-describe("每行列数控件（#5415）", () => {
-  it("五档单选，当前档以 aria-checked 表达", () => {
-    renderControls();
-    const group = screen.getByRole("radiogroup", { name: "每行显示任务数" });
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(HISTORY_COLUMN_OPTIONS.length);
-    const checked = radios.filter((el) => el.getAttribute("aria-checked") === "true");
-    expect(checked).toHaveLength(1);
-    expect(checked[0]?.getAttribute("aria-label")).toBe("自动（按窗口宽度）");
-    expect(group).toBeTruthy();
+/** 滑块的真正控件是 base-ui 塞在 thumb 里的隐藏 `<input type="range">`（thumb 在无布局的
+ *  happy-dom 里带 visibility:hidden，`getByRole("slider")` 会按无障碍树跳过它）—— 直接取它判
+ *  aria 与键盘，口径与真浏览器一致。 */
+function sliderInput(): HTMLInputElement {
+  const el = document.querySelector('input[type="range"]');
+  if (!(el instanceof HTMLInputElement)) {
+    throw new Error("滑块的 input[type=range] 未渲染");
+  }
+  return el;
+}
+
+describe("每行列数控件（#5415，滑动条）", () => {
+  it("是 1..4 的滑块，aria 读数反映当前列数，并挂了可访问名", () => {
+    renderControls({ columns: 4 });
+    const input = sliderInput();
+    /* 原生 range 用 min/max 属性表达范围、aria-valuenow 表达当前值。 */
+    expect(input.min).toBe("1");
+    expect(input.max).toBe("4");
+    expect(input.getAttribute("aria-valuenow")).toBe("4");
+    /* 可访问名走 aria-labelledby → 那枚 sr-only 文案。 */
+    const labelId = input.getAttribute("aria-labelledby");
+    expect(labelId).toBe("history-columns-label");
+    expect(document.getElementById(labelId ?? "")?.textContent).toBe("每行显示任务数");
   });
 
-  it("点固定档把数字偏好交给上层", async () => {
-    const { onColumnsChange } = renderControls();
-    await userEvent.click(screen.getByRole("radio", { name: "每行 3 个" }));
+  it("键盘右移一档把新的列数交给上层", () => {
+    const { onColumnsChange } = renderControls({ columns: 2 });
+    fireEvent.keyDown(sliderInput(), { key: "ArrowRight" });
     expect(onColumnsChange).toHaveBeenCalledWith(3);
+  });
+
+  it("「自动」是一枚单选 chip，点击把 auto 交给上层", async () => {
+    const { onColumnsChange } = renderControls({ columns: 3 });
+    const auto = screen.getByRole("radio", { name: "自动（按窗口宽度）" });
+    expect(auto.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(auto);
+    expect(onColumnsChange).toHaveBeenCalledWith("auto");
+  });
+
+  it("当前是自动时，自动 chip 勾选、滑块停在默认位（两列）", () => {
+    renderControls({ columns: "auto" });
+    expect(
+      screen.getByRole("radio", { name: "自动（按窗口宽度）" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(sliderInput().getAttribute("aria-valuenow")).toBe("2");
   });
 });
 

@@ -270,50 +270,57 @@ describe("悬停才显示错误与操作（#5415 实验）", () => {
     error: "这条应当失败",
   };
 
-  it("开关关闭时错误条与动作排始终可见（不带 opacity-0）", () => {
+  /** 错误条 / 动作排外面那层「收起栅格」（错误条的祖先两层、动作排的祖先两层）。 */
+  function revealGridOf(el: Element | null | undefined): Element | null {
+    return el?.parentElement?.parentElement ?? null;
+  }
+
+  const detailButton = () => screen.getByRole("button", { name: "查看这一条的任务详情" });
+
+  it("开关关闭时不收起（没有 grid-rows 收起类），两组信息始终展开", () => {
     renderCard({ task: failedTask });
     expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
-    expect(screen.getByRole("alert").parentElement?.className ?? "").not.toContain("opacity-0");
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className ?? "").not.toContain("opacity-0");
+    const errorGrid = revealGridOf(screen.getByRole("alert"));
+    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
+    for (const el of [errorGrid, actionsGrid]) {
+      /* 关档时收起类整串是空的 ⇒ 没有 grid-rows-[0fr]，始终展开。 */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(false);
+      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
+    }
   });
 
-  it("开启后两组信息默认透明、悬停 / 聚焦才淡入，且内容仍在 DOM（占位不删）", () => {
+  it("开启后默认收起（0 高度、无空白），悬停 / 聚焦才展开，内容仍在 DOM", () => {
     renderCard({ task: failedTask, hoverReveal: true });
     expect(document.querySelector('[data-hover-reveal="true"]')).not.toBeNull();
 
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    expect(alertWrapper?.className).toContain("opacity-0");
-    expect(alertWrapper?.className).toContain("pointer-events-none");
-    expect(alertWrapper?.className).toContain("group-hover:opacity-100");
-    expect(alertWrapper?.className).toContain("group-focus-within:opacity-100");
-
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className).toContain("opacity-0");
-    expect(actions?.className).toContain("group-hover:opacity-100");
-    /* 隐藏是视觉层：按钮仍在 DOM 与无障碍树里，Tab 聚焦时 group-focus-within 唤出。 */
+    const errorGrid = revealGridOf(screen.getByRole("alert"));
+    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
+    for (const el of [errorGrid, actionsGrid]) {
+      /* 只在支持 hover 的设备上收起到 0fr（真压到 0 高度 ⇒ 不留空白）； */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
+      /* 骨架是展开的（触屏/焦点走到时可见），悬停 / 聚焦再展开。 */
+      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
+      expect(el?.classList.contains("group-hover:grid-rows-[1fr]")).toBe(true);
+      expect(el?.classList.contains("group-focus-within:grid-rows-[1fr]")).toBe(true);
+      /* 0fr 必须配 min-h-0 + overflow-hidden，否则 grid 项的 min-height:auto 压不下去。 */
+      expect(el?.firstElementChild?.classList.contains("min-h-0")).toBe(true);
+      expect(el?.firstElementChild?.classList.contains("overflow-hidden")).toBe(true);
+    }
+    /* 内容仍在 DOM 与无障碍树里：Tab 聚焦按钮时 focus-within 能把它唤出。 */
     expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
   });
 
-  it("纯触屏兜底：隐藏类限定在 hover 设备，触屏上错误条与按钮默认可见可点（#5415）", () => {
+  it("纯触屏兜底：收起只发生在 hover 设备，触屏上两组信息保持展开（#5415）", () => {
     renderCard({ task: failedTask, hoverReveal: true });
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    for (const el of [alertWrapper, actions]) {
-      /* classList.contains 按完整 token 判：裸的隐藏类不存在 ⇒ 没有 hover 的设备
-       * 上这两条规则不生效，元素保持默认 opacity / pointer-events（可见可点）。 */
-      expect(el?.classList.contains("[@media(hover:hover)]:opacity-0")).toBe(true);
-      expect(el?.classList.contains("[@media(hover:hover)]:pointer-events-none")).toBe(true);
-      expect(el?.classList.contains("opacity-0")).toBe(false);
-      expect(el?.classList.contains("pointer-events-none")).toBe(false);
-      /* 揭示类仍在：支持 hover 的设备上行为不变。 */
-      expect(el?.classList.contains("group-hover:opacity-100")).toBe(true);
+    for (const el of [
+      revealGridOf(screen.getByRole("alert")),
+      revealGridOf(detailButton().closest("div.border-t")),
+    ]) {
+      /* classList.contains 按完整 token 判：裸的 grid-rows-[0fr] 不存在 ⇒ 没带媒体
+       * 条件的收起不会发生，触屏（hover:none）上保持 base 的 grid-rows-[1fr] 展开。 */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
+      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
+      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
     }
   });
 });
