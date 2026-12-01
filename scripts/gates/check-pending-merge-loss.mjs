@@ -98,6 +98,10 @@ export function mergeHeads() {
   return rev.split(/\s+/).filter(Boolean);
 }
 
+/* 整份取一侧要求「退回面」够大：HEAD→结果的改动行数 ≥ 该比例 × HEAD 侧（merge-base→HEAD）
+ * 总改动行数；改写冲突恰好等于某一侧那 ~2~5 行而 HEAD 侧别处改动仍在，不误报（ISSUE #5554）。 */
+export const PENDING_MERGE_LOSS_REVERT_RATIO = 0.5;
+
 /**
  * 扫一次「待提交的合并」：返回疑似整份取一侧的文件清单。
  *
@@ -107,6 +111,7 @@ export function mergeHeads() {
  * @param {{source?: string}} [input] `prepare-commit-msg` 的 `$2`。
  * @returns {{ok: true, lost: string[]} | {ok: false, reason: string}}
  */
+
 export function scanPendingMerge({ source = "" } = {}) {
   // ① amend / cherry-pick / revert：父提交不从 MERGE_HEAD 来，不判。
   if (source === "commit") {
@@ -217,10 +222,50 @@ export function scanPendingMerge({ source = "" } = {}) {
       blobAt: (older) => blob.get(`${older}:${f}`) ?? null,
     });
     if (hit) {
-      lost.push(f);
+      /* ② 加改动量下界（ISSUE #5554）：只看 blob 形状相同会在改写冲突上误报。
+       * 真正「整份取一侧」= HEAD 侧改动在结果里**全都不见了**、退回面接近 HEAD 侧全部改动；
+       * 改写冲突解出来恰好等于某一侧 + HEAD 侧别处改动仍在，改动面与 HEAD 侧同量级，放行。
+       * 取不到数stat（浅克隆 / 取证失败）保守按命中，不伪装绿、不降级放行。 */
+      const reverted = numstatTotal(atHead, result);
+      const headSide = numstatTotal(atBase ?? base, atHead);
+      const amountOk =
+        reverted !== null && headSide !== null
+          ? reverted >= PENDING_MERGE_LOSS_REVERT_RATIO * headSide
+          : true;
+      if (amountOk) {
+        lost.push(f);
+      }
     }
   }
   return { ok: true, lost };
+}
+
+/**
+ * `git diff --numstat --no-renames a b` 的增删行数之和（两 blob 之间只一份文件）；取不到给 null。
+ *
+ * @param {string} fromSha @param {string} toSha
+ * @returns {number | null}
+ */
+function numstatTotal(fromSha, toSha) {
+  const out = git(["diff", "--numstat", "--no-renames", fromSha, toSha]);
+  if (out === null || out === undefined) {
+    return null;
+  }
+  let total = 0;
+  for (const line of String(out).split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
+    const [added, deleted] = line.split("\t");
+    /* 两 blob 之间只有一份文件；numstat 路径是 `<A sha> => <B sha>`，不需要 path 过滤。 */
+    /* 二进制行 numstat 是 `-\t-`：不计行，但不当成「没改动」。 */
+    if (added === "-" || deleted === "-") {
+      total += 1;
+      continue;
+    }
+    total += (Number(added) || 0) + (Number(deleted) || 0);
+  }
+  return total;
 }
 
 /**
