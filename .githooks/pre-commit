@@ -392,13 +392,21 @@ fi
 grep -E '^── ' "$LOGD/D0.log" | sed 's/^/  [ok] /'
 
 # ── A/B：类型 + lint（判据独立，并行；沿用 package.json 的 lint 白名单与零警告口径）──
+# ⚠️ **默认档下组 A 与组 B 都是 skipped**（ISSUE #5569）：下面那两行 `run_group` 与跑过的
+# 形态一字不差，`COMFY_HEAVY_GATES` 未设时它们走 `run_group()` 的档位开关、只落一个
+# `.skip` 标记就返回 —— 读代码的人极容易读成「提交时会跑 tsc / lint」。
+# B 组（lint）今天的**唯一执行者**是平台 PR 档那格 `ESLint 零警告`（ISSUE #5551 加回
+# GA `pr-gate.yml`）与每日档，A 组（tsc）是平台 `类型检查` 格 + 推送那一跳的复算；
+# 本地要它们真的跑：`COMFY_HEAVY_GATES=1 git commit …` 或 `pnpm check:all`。
+# 这句是被 `tests/commit-gate-tier.test.ts` 钉住的（「默认档跳过的档位必须在本行上方说出来」）：
+# 把开关改成默认跑、或把这句删掉，都会在那里当场红。
 # lint 的**扫描范围（白名单目录）与参数**收在 package.json 的 `lint` 脚本里 ——
 # 门禁、`pnpm lint`、CI 共用同一份，不在这里再抄一遍目录清单（抄一遍就会漂移；
 # 范围与规则面见 oxlint.parity.config.mjs 顶部那节）。#3157 起 eslint 已退役，
 # `lint` 只剩 oxlint 一档（`--deny-warnings`），不再有第二份缓存与指纹失效那一步。
 # 死 disable 指令那一格（ISSUE #3438）固化在判决配置的 options 里，与这里同一条链。
 run_group A "tsc --noEmit" sh -c 'pnpm exec tsc --noEmit'
-run_group B "oxlint（零警告，范围见 package.json lint）" sh -c 'pnpm run lint'
+run_group B "oxlint（零警告；默认档 skipped，唯一执行者是平台 ESLint 零警告 格）" sh -c 'pnpm run lint'
 
 # ── C：结构守护测试（固定清单 + 本次改动牵扯到的用例）──────────────────────
 # ⚠️ **2026-10-20 起这一组本地不再执行**：执行者先是 `.cnb.yml` 的 `受影响用例` 一格
