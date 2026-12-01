@@ -127,6 +127,16 @@ const REGISTERED: Array<Registration> = [
       "读数三形 / `--root` 缺值退 2 / 红不短路）不分平台，始终在判",
   },
   {
+    file: "tests/ship-preflight-merge-state.test.ts",
+    guard: 'process.platform === "win32"',
+    count: 3,
+    tier: "platform",
+    why:
+      "三条依赖 tar 解包接线的用例（ISSUE #5611）：`withTarStub()` 建的是无扩展名 sh shim，" +
+      "Windows 上 `spawnSync` 按 PATHEXT 解析不到它、落到系统 tar.exe 解出空树；" +
+      "同文件其余 4 条（树造不出来 / 冲突 / --dry-run / 基线取不到）不分平台，始终在判",
+  },
+  {
     file: "tests/ship-merge-state.test.ts",
     guard: "!hasBase",
     count: 1,
