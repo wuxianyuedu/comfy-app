@@ -24,6 +24,9 @@ import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
  * ship 不重抄一份「怎么读 COMFY_PREMERGE_TIMEOUT_MS」—— 抄了就会漂。 */
 import { recomputeTimeoutMs } from "../gates/premerge-proof.mjs";
 
+/** 二进制档（`git archive` 的 tar 流）的输出上限：本仓实测 79MB，留一档余量。 */
+const BINARY_MAX_BUFFER = 512 * 1024 * 1024;
+
 /**
  * 一次外部命令的结果。`stderr` 是**必需**字段，不是可选（见 `makeRunner`）。
  *
@@ -32,6 +35,8 @@ import { recomputeTimeoutMs } from "../gates/premerge-proof.mjs";
  * @property {string} stdout 标准输出原文
  * @property {string} stderr 标准错误原文
  * @property {string | null} error spawn 层错误码（如 `ENOENT`），没有时为 null
+ * @property {Buffer} [stdoutBytes] `opts.encoding === "buffer"` 时才在：stdout 的**原字节**
+ *   （目前唯一的消费者是 `git archive` 的 tar 流 —— 按 utf8 解一趟就再也回不去了，ISSUE #5560）
  */
 
 /**
@@ -117,6 +122,25 @@ export function commitBudgetMs(env = process.env) {
  *   执行函数。第三个入参只用来**叠加**环境变量与按调用放宽墙钟预算
  *   （`git push` 那一跳带 {@link pushBudgetMs}，其余维持 180s），不是替换环境。
  */
+/**
+ * 一次外部命令的选项（`makeRunner` 的第三参）。
+ *
+ * `encoding: "buffer"` ⇒ 结果里带 `stdoutBytes`（`git archive` 那一类二进制流，
+ * ISSUE #5560）。这一格收成一个 typedef，是为了让**调用方按形参签名的兼容**成立：
+ * 只给 `{timeoutMs}` 的调用点、与只给 `{encoding}` 的调用点，在结构化类型下都与
+ * 「三个都给」的签名兼容（内联字面量形态下它们互不兼容，实测 tsc 当场红）。
+ *
+ * @typedef {{
+ *   env?: Record<string, string>,
+ *   timeoutMs?: number,
+ *   encoding?: "utf8" | "buffer",
+ * }} RunnerOpts
+ */
+
+/**
+ * @param {string} cwd
+ * @returns {(cmd: string, args: string[], opts?: RunnerOpts) => ExecResult}
+ */
 export function makeRunner(cwd) {
   return (cmd, args, opts = {}) => {
     const inv = cmd === "cnb" ? cnbSpawn(args) : { command: cmd, args };
@@ -139,6 +163,11 @@ export function makeRunner(cwd) {
       timeoutMs: opts.timeoutMs ?? 180_000,
       echo: false,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
+      ...(opts.encoding === undefined ? {} : { encoding: opts.encoding }),
+      /* `git archive` 那一流是**整棵树**：本仓实测 79MB，而 `spawnSync` 的缺省上限是
+       * 1MB —— 超限的形态不是抛错，是 `status: null`（看起来像「命令没跑成」，实为
+       * 「输出太大」）。只在二进制档抬，文本档的既有预算一字不动。 */
+      ...(opts.encoding === "buffer" ? { maxBuffer: BINARY_MAX_BUFFER } : {}),
     });
     // 这里刻意保留 ||：error.code 可能是空串，那时要念 error 本身。
     const err = r.error
@@ -149,6 +178,7 @@ export function makeRunner(cwd) {
       stdout: r.stdout || "",
       stderr: r.stderr || "",
       error: err,
+      ...(opts.encoding === "buffer" ? { stdoutBytes: r.stdoutBytes } : {}),
     };
   };
 }

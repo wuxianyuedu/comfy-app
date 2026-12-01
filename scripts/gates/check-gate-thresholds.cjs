@@ -45,7 +45,11 @@ const { execFileSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
 
-const ROOT = path.resolve(__dirname, "../..");
+/* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
+ * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
+const { resolveGateRoot } = require("./gate-root.cjs");
+
+const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
 const LEDGER_REL = "scripts/gates/.gate-thresholds.json";
 /** 自证的下限：账少于这个条数就是提取或账本身坏了，而不是「大家都对齐了」。 */
 const MIN_ENTRIES = 15;
@@ -345,7 +349,7 @@ function scanJudgeFiles() {
 }
 
 function readLedger() {
-  return JSON.parse(fs.readFileSync(path.join(__dirname, ".gate-thresholds.json"), "utf8")).entries;
+  return JSON.parse(fs.readFileSync(path.join(ROOT, LEDGER_REL), "utf8")).entries;
 }
 
 /**
@@ -379,7 +383,7 @@ function main(argv = process.argv.slice(2)) {
   const args = new Set(argv);
   const REPORT_ONLY = args.has("--report");
   const AS_JSON = args.has("--json");
-  if (!fs.existsSync(path.join(__dirname, ".gate-thresholds.json"))) {
+  if (!fs.existsSync(path.join(ROOT, LEDGER_REL))) {
     process.stdout.write(
       `[gate-thresholds] 读不到账 ${LEDGER_REL} ⇒ 这一格没有结论（不是「一致」）\n`,
     );
