@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Hint } from "~/components/ui/hint";
 import { Icon } from "~/components/ui/icon";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -9,6 +9,8 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ExtractToolbar } from "~/components/workshop/ExtractToolbar";
 import { useStoryboardPlanner, type Props } from "./useStoryboardPlanner";
 import { ShotRow } from "./StoryboardPlanner.parts";
+import { ShotReviewPanel } from "./ShotReviewPanel";
+import { useShotReview } from "./hooks/use-shot-review";
 
 export function StoryboardPlanner(props: Props) {
   const { shots, scenes, characters, styles, onGenerate, generating, progressByShot } = props;
@@ -42,6 +44,17 @@ export function StoryboardPlanner(props: Props) {
     polishAll,
     setShotApproved,
   } = planner;
+
+  /* 帧级评审的选中镜头：默认第一镜；新增/删除后由读到 shots 的求值得出。 */
+  const [reviewShotId, setReviewShotId] = useState<string | null>(null);
+  const selectedReviewId = shots.some((shot) => shot.id === reviewShotId)
+    ? reviewShotId
+    : (shots[0]?.id ?? null);
+  const review = useShotReview({
+    onShotsChange: props.onShotsChange,
+    shotId: selectedReviewId,
+    shots,
+  });
 
   const idleCount = useMemo(
     () => shots.filter((shot) => shot.status === "idle" || shot.status === "failed").length,
@@ -201,6 +214,14 @@ export function StoryboardPlanner(props: Props) {
             />
           ))}
         </div>
+      )}
+      {shots.length > 0 && selectedReviewId !== null && (
+        <ShotReviewPanel
+          c={review}
+          onSelect={setReviewShotId}
+          selectedId={selectedReviewId}
+          shots={shots}
+        />
       )}
       {/* 清空确认走非阻塞弹窗（ISSUE #3771）：原生 confirm() 在内嵌浏览器里
           未被处置会以 0 CPU 卡死同源渲染进程（连 splash.html 都冻结）。 */}
