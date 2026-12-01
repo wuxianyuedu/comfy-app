@@ -75,7 +75,7 @@ function firstRun(result: { out: string }): LedgerRun {
   return run;
 }
 
-/** 临时仓库（真的 `git init`）—— 账本落点由 `git rev-parse --show-toplevel` 定（`.tmp/timing/`，规范 §12.8.7）。 */
+/** 临时仓库（真的 `git init`）—— 账本落点由 `git rev-parse --show-toplevel` 定（`.tmp/timing/`，规范 §12.8.8）。 */
 const tmpDirs: Array<string> = [];
 afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
@@ -114,7 +114,7 @@ describe("pre-commit 耗时账：记账与读账", () => {
     );
     expect(wrote.code).toBe(0);
     expect(wrote.out).toContain("已记录本次耗时");
-    /* 账本**在 `.tmp/timing/` 下**，不在仓库根、也不在 `.git/` —— 「不入库 + 不跨检出污染」的落点判据（规范 §12.8.7）。 */
+    /* 账本**在 `.tmp/timing/` 下**，不在仓库根、也不在 `.git/` —— 「不入库 + 不跨检出污染」的落点判据（规范 §12.8.8）。 */
     const ledger = join(repo, ".tmp", "timing", "comfy-precommit-timing.jsonl");
     expect(existsSync(ledger)).toBe(true);
     expect(existsSync(join(repo, "comfy-precommit-timing.jsonl"))).toBe(false);

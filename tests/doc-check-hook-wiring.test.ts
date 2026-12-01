@@ -1005,6 +1005,14 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 都在产物层与日志层，而 `docs/**` / `.cnb.yml` / 夹具里落一个真 token 本地与平台都不红。
    * 存量实测 0 命中 ⇒ 直接做成硬闸，没有基线、没有 `--allow`；命中只点名位置与形状，不回显内容。 */
   ["被跟踪文字里的凭据形状", "node scripts/gates/check-tracked-secrets.cjs --staged"],
+  /* `@ts-nocheck` 是全仓唯一一条「新增即豁免」的通道（ISSUE #5445 / 规范 §13.5.14）：
+   * 写一行，整份文件从类型判决面上消失，不红、不计数、不需要理由。本步双向对账
+   * （清单外新增 / 台账里有而源码里没有 / 理由不可读），纯读文件 + 正则、零网络、
+   * 零子进程；豁免要在**引入它的那一笔**上被拦。 */
+  [
+    "`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）",
+    "node scripts/gates/check-ts-nocheck-ledger.cjs --staged",
+  ],
   [
     "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",
     "node scripts/freshness/freshness-gate.mjs",

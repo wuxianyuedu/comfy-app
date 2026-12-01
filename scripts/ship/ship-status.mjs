@@ -55,6 +55,7 @@ import {
   readPullVerdict,
 } from "./ship-core.mjs";
 import { readShipResult } from "./ship-result.mjs";
+import { pullLifecycleNote, pullLifecycleOf, pullLifecycleText } from "./ship-pull-lifecycle.mjs";
 import { toShipBuildState } from "./ship-poll.mjs";
 import { cnbJson } from "./ship-exec.mjs";
 import { scanPullPages } from "./ship-scan.mjs";
@@ -92,7 +93,12 @@ export function parseStatusTarget(raw) {
  *   isMergedTri: "merged"|"not_merged"|"unknown",
  *   mergeable: "conflict"|"mergeable"|"unknown",
  *   ciState: "green"|"red"|"cancelled"|"running"|"unknown"|"no-build"|"not-read",
+ *   pullState?: "open"|"closed"|"merged"|"unknown",
+ *   pullLifecycle?: "open"|"closed-unmerged"|"merged"|"unknown",
  * }} s 各格读数（`ciState` 的 `no-build` = 按 sha 没解析到 build；`not-read` = 状态取不到）
+ *   `pullLifecycle` 是 PR 的**生命周期**三态（ISSUE #5458）：`closed-unmerged` =
+ *   已关闭且没合并，这一条**不许**再念绿、也不许念「CI 在等」—— 它已经没有下一跑了。
+ *   缺省（老调用形状 / 不传）时按「open」读，与引入这一格之前的行为逐字一致。
  * @returns {number} `CODE` 之一
  */
 export function statusExitCode(s) {
@@ -100,6 +106,15 @@ export function statusExitCode(s) {
     /* 没找到 PR：窗口取满 ⇒ 「没提过 PR」是正面事实（退 1 提醒，与 --branches 同判）；
      * 扫到上界 / 清单没答 ⇒ 没取到，不是没提过（退 2）。 */
     return s.windowComplete ? CODE.RED : CODE.NOT_RUN;
+  }
+  /* 生命周期先于 CI 收口（ISSUE #5458）：关掉没合的 PR 没有「CI 在等 / CI 绿」这回事，
+   * 拿它的历史读数去念绿会把「已放弃」读成「已交付」。 */
+  const lifecycle = s.pullLifecycle ?? "open";
+  if (lifecycle === "unknown") {
+    return CODE.NOT_RUN;
+  }
+  if (lifecycle === "closed-unmerged") {
+    return CODE.NOT_RUN;
   }
   if (s.isMergedTri === "unknown") {
     /* #3059：is_merged 缺键不按 false 读 ⇒ 没有结论。 */
@@ -471,8 +486,9 @@ export function runStatus(ctx) {
       pv = verdict;
     }
   }
+  const lifecycle = pullLifecycleOf(pv);
   log(
-    `${TAG} PR：#${pv.number} · state=${pv.state} · is_merged=${
+    `${TAG} PR：#${pv.number} · state=${pv.state} · lifecycle=${lifecycle} · is_merged=${
       pv.isMergedTri === "merged" ? "true" : pv.isMergedTri === "not_merged" ? "false" : "缺键"
     } · mergeable_state=${pv.mergeableState}${pv.blockedOn ? ` · blocked_on=${pv.blockedOn}` : ""} · ${pv.title.slice(0, 60)}`,
   );
@@ -490,6 +506,40 @@ export function runStatus(ctx) {
       isMergedTri: pv.isMergedTri,
       mergeable,
       ciState: "no-build",
+      pullLifecycle: lifecycle,
+    });
+  }
+
+  /* 已关闭、没合并 ⇒ 没有「CI 在跑」这回事（ISSUE #5458）：按下文那一跑念出来的
+   * 历史读数会在一条已放弃的 PR 上念成「绿」或「在跑」，那是把「已放弃」读成「已交付」。
+   * 所以 CI 这一格整段跳过，只念生命周期与出口。 */
+  if (lifecycle === "closed-unmerged") {
+    log(`${TAG} PR：${pullLifecycleText(lifecycle)} ⇒ 不再读 CI（这一条没有下一跑）。`);
+    log(`${TAG} PR：${pullLifecycleNote(lifecycle)}`);
+    readoutIssues(run, log, slug, {
+      number: pv.number,
+      title: pv.title,
+      isMerged: pv.isMergedTri === "merged",
+    });
+    readoutLastRun(log, root, ctx.currentArgv ?? [], ctx.readLastRun);
+    return statusExitCode({
+      pullFound: true,
+      windowComplete: true,
+      isMergedTri: pv.isMergedTri,
+      mergeable,
+      ciState: "not-read",
+      pullLifecycle: lifecycle,
+    });
+  }
+  if (lifecycle === "unknown") {
+    log(`${TAG} PR：${pullLifecycleNote(lifecycle)}`);
+    return statusExitCode({
+      pullFound: true,
+      windowComplete: true,
+      isMergedTri: pv.isMergedTri,
+      mergeable,
+      ciState: "not-read",
+      pullLifecycle: lifecycle,
     });
   }
 
@@ -586,5 +636,6 @@ export function runStatus(ctx) {
     isMergedTri: pv.isMergedTri,
     mergeable,
     ciState,
+    pullLifecycle: lifecycle,
   });
 }

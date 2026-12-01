@@ -12,32 +12,1544 @@
   "entrypoints": {
     "check-deps-freshness.mjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "只判「这次提交有没有动依赖面」那一小档（输入面收窄；未触发即退 0、零输出）。这一形不代表整条判据在开工前跑过 —— 立案现场（ISSUE #2385 / #2530）就是有人把它读成了全部。",
-        "executors": [".githooks/pre-commit"]
+        "executors": [
+          ".githooks/pre-commit"
+        ]
       },
       {
-        "flags": ["--json"],
+        "flags": [
+          "--json"
+        ],
         "judges": "同一个全档判定，换成机器读的输出：由 `pnpm ship` 阶段 0 取 `code` / `installDrift.state` / `envBroken` 念一行，并把结论并进退出码三态。",
-        "executors": ["scripts/ship/ship-preflight.mjs"]
+        "executors": [
+          "scripts/ship/ship-preflight.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "硬规则 25 那句「开工前跑一次」那一档：②（分叉点基准的依赖漂移）+ ③（装了没装对）全判，不收窄输入面。",
-        "executors": ["package.json", "scripts/gates/quality-gate.mjs"]
+        "executors": [
+          "package.json",
+          "scripts/gates/quality-gate.mjs"
+        ]
       }
     ],
     "check-dead-exports.cjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "输入面收窄那一档：只在本次提交动了地基层时扫全树（本地提交档与 CI 的重档预演同一形）。",
-        "executors": [".githooks/pre-commit", "scripts/ci/ci-heavy-gates.mjs"]
+        "executors": [
+          ".githooks/pre-commit",
+          "scripts/ci/ci-heavy-gates.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "整档扫，不收窄 —— 2026-11-05 起由 GA `pr-gate.yml` 的「重档静态判据」job 执行（`ci-heavy-gates.mjs` 剥掉 `--staged` 就是这一形）；`.cnb.yml` 里只留恢复用的原文注释，台账靠它核这一形的命令形状。",
-        "executors": [".cnb.yml"]
+        "executors": [
+          ".cnb.yml"
+        ]
       }
     ]
+  },
+  "notGates": {
+    "affected-graph.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-carrier-flags.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-changed-list.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-duration-order.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-file-list.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-file-timing-report.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-full-run.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-isolated-timing.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-junit-io.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-junit.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-load-retry.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-log-budget.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-noise-reporter.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-per-file-rerun.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-rerun-report.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-retry-scope.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-retry-verdict.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-scope-advice.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-segments.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-spawn.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launch-wallclock.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-launcher-hygiene.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-patch-coverage.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "affected-tests.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "agent-film.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "agent-index.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "app-data-backup.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "app-data-dir.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "app-port.mjs": {
+      "what": "应用端口解析（两条链路的口径源）",
+      "why": "口径实现件，被启动器与门禁共同 import"
+    },
+    "app-service-exit.mjs": {
+      "what": "应用服务退出码的口径实现",
+      "why": "口径实现件"
+    },
+    "artifact-run.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "base-check.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "branch-clean.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "build-desktop.mjs": {
+      "what": "桌面打包链的编排者",
+      "why": "打包编排；它跑的那些判据各自在判据表里"
+    },
+    "build-executor-host.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "bundle-startup-groups.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "bundle-summary.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "chained-steps.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "changed-scope.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "changelog-entry.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "checkout-status.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-actionlint.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-affected-tests.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-attribute.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-autofix-duties.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-build-cache-slot.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-build-classify.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-build-print.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-build-readout.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-bundle-escalation-core.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cache-slot.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cnb-attachment.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-code-scanning-triage-model.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-code-scanning-triage-platform.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-code-scanning-triage.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-console-encoding.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-container-plan.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-coverage-report.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cp936-exit.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cp936-glyphs.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cp936-write.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-daily-build.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-daily-bundle-escalation.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-daily-failure-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependabot-triage-model.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependabot-triage-platform.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependabot-triage.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-model.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-dependency-update-pr.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-deps-face.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-env-probe.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-daily-bundle-escalation.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-daily-failure-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-desktop-relay.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-dispatch.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-failure-logs.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-logs-on-demand.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-logs-relay.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-trigger-map.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-attendance.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-callback.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-placeholder.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-readout.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-title.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-gate-names.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-mirror-master.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-mirror-push.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-verdict-chain.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-verdict-decide.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-verdict-logs.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-verdict-read.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-verdict-request.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-heavy-gates.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-image-identity.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-image-plan.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-incremental-gates.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-install-deadline.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-install-deps.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-load.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-log.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-drift.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-egress-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-failure-report.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-hosted-await.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-lfs-push.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-payload.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-push-verify.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-recipe.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-remote-guard.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-retry-policy.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-mirror-wire-budget.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-nsis-tool-probe.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-pr-failure-issue.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-print-log-chunk.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-probe-lock-readout.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-run-tool.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-shell-face.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-slot-apply.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-step-verdict.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-token-scopes.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser-fetch.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser-reach.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser-root.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser-seed.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-pnpm.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-python.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-toolchain-selfcheck.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-tree-readout.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-worktree-deps.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "claimed-file-retirement.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "cli-arg-contract.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "cnb-fields.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "command-echo.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "corepack.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "coverage-ledger.mjs": {
+      "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "coverage-readout.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "cva-variant-source.mjs": {
+      "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "daily-run.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-backup-core.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-backup.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-inspect.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-legacy-sweep.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-migrate.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-push-core.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-push.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-schema-state.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-sync.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "db-unique-sweep.mjs": {
+      "what": "数据库运维零件（建表 / 迁移 / 备份 / 自愈），入口是 pnpm db:* 与启动链路的 schema 同步阶段",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "declared-hook-steps.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dependency-face.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "deps-diff.mjs": {
+      "what": "锁文件分析的实现与命令行入口，由 pnpm 脚本与依赖链判断消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "deps-install-guard.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "deps-install-ipv4.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "deps-triage.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-boot.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-drive-bench.mjs": {
+      "what": "开发期驱动工具（驱动应用做一次性动作），由人手动跑",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-drive-levers.mjs": {
+      "what": "开发期驱动工具（驱动应用做一次性动作），由人手动跑",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-drive-probe.mjs": {
+      "what": "开发期驱动工具（驱动应用做一次性动作），由人手动跑",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-drive-tune.mjs": {
+      "what": "开发期驱动工具（驱动应用做一次性动作），由人手动跑",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-handle.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-launcher-session.mjs": {
+      "what": "启动会话锚点（心跳文件）的读写",
+      "why": "会话机制实现件，被启动器与端口回收判据共同 import"
+    },
+    "dev-launcher.mjs": {
+      "what": "全平台唯一的启动编排者（launch-and-build §3.3）",
+      "why": "编排器：端口 / 缓存指纹 / 回收语义都在这里，它不判门禁"
+    },
+    "dev-log.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev-shell-update.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dev.mjs": {
+      "what": "开发服务器入口（pnpm dev 的编排者）",
+      "why": "启动编排：判据在它调起的那些门禁里，它自己不判"
+    },
+    "diag-pack.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "diff-cli.mjs": {
+      "what": "锁文件分析的实现与命令行入口，由 pnpm 脚本与依赖链判断消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dir-size.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "dns-check.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-facts.cjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-reading-map.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-stale-scan.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-toc.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "docs-api-input-closure.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doctor-checks.mjs": {
+      "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doctor-core.mjs": {
+      "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doctor-deps.mjs": {
+      "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doctor-migrations.mjs": {
+      "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doctor.mjs": {
+      "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "downstream-exit.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "downstream.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "e2e-run-playwright.mjs": {
+      "what": "E2E 执行辅助，由 playwright 配置与 e2e 用例消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "e2e-run.mjs": {
+      "what": "E2E 执行辅助，由 playwright 配置与 e2e 用例消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "e2e-schema-preflight.mjs": {
+      "what": "E2E 执行辅助，由 playwright 配置与 e2e 用例消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "e2e-which.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "env-init.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "env-preflight-cli.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "env-preflight.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "eslint-gate-canary.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "execution-chain-files.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "executor-host-spawn.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "executor-host.mjs": {
+      "what": "执行器宿主的构建入口（把运行时图预编译进产物）",
+      "why": "构建动作，由 build-desktop 链路调起"
+    },
+    "executor-mode.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "fetch-daily-shell.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "file-size-proximity.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "file-structure-rules.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "fixed-gate-input-faces.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "fixed-structural-tests.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "force-ipv4-dns.cjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "format-files.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "freshness-ledger-sync.mjs": {
+      "what": "新鲜度账的读写实现（一份实现多处调），由各跑法脚本与 freshness-gate.mjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "freshness-ledger-write.mjs": {
+      "what": "新鲜度账的读写实现（一份实现多处调），由各跑法脚本与 freshness-gate.mjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "freshness-ledger.mjs": {
+      "what": "新鲜度账的读写实现（一份实现多处调），由各跑法脚本与 freshness-gate.mjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "full-suite-run.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "gate-ast-read.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "gate-chain-scripts.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "gate-run.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "gate-scan-read.cjs": {
+      "what": "门禁共用的扫描读取器（暂存清单 / 目录遍历 / 条件短路）",
+      "why": "共享实现件：被几十份判据 require，它自己不判任何东西"
+    },
+    "gate-tier-summary.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "gates-which.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "generate-api-docs.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "generate-docs.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "git-dir-literal-scan.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "git-dir.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "git-name-status.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "git-ref.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "heal-db.cjs": {
+      "what": "数据库表结构自愈（Drizzle push 失败后补列 / 补索引）",
+      "why": "被启动链路的 schema 同步阶段按名字调起（dev-launcher.mjs → launcher-core），是一段**动作**不是判据：它改表结构，判成败的是 drizzle push 自己的退出码"
+    },
+    "hook-steps.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "include.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "inspect-runtime.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "install-git-hooks.mjs": {
+      "what": "postinstall 挂接 .githooks（写 core.hooksPath）",
+      "why": "安装动作，被 package.json 的 postinstall 调起"
+    },
+    "intentional-empty-commit.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "junit-readout-diag.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "launcher-closure.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "license-sbom.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "lock-diff.mjs": {
+      "what": "锁文件分析的实现与命令行入口，由 pnpm 脚本与依赖链判断消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "log.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "logs.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "merge-changelog-fragments.mjs": {
+      "what": "把 changelog.d 的碎片并入 CHANGELOG.md（发版 / 整理时的一次动作）",
+      "why": "改文件的一次动作，由人手动跑；碎片**形态**的判据是 check-changelog-fragments.cjs（D0 组），那条才是判据"
+    },
+    "merge-state-report.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "merged-side-loss-core.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "merged-side-loss-git.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "misc-ops.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "module-graph.mjs": {
+      "what": "门禁共用的模块图读取器（去注释 / 抽 import / 解说明符 / 列模块）",
+      "why": "共享实现件：被 lib-node-only-scan.mjs 与 check-unreachable-imports.cjs 同时 import，它自己不判任何东西"
+    },
+    "next-bin.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "next-types-clean.mjs": {
+      "what": "Next 类型生成的清理动作",
+      "why": "一次性动作，由构建链或人手动调起"
+    },
+    "node-engines.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "node-runner.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "orchestrator.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "package-bin-entry.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "package-desktop-portable.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "perf-report.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "perf-trace.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "port-reap.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "precommit-timing.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "preflight.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "premerge-proof.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "premerge-timing.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "procs.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "progress-heartbeat.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "prune-virtual-store.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "publish-bundle-cli.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "publish-desktop-bundle.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "python-probe.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "qoder-ignore.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "quality-gate-shared.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "quality-gate.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ready-wait.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "reap-process.mjs": {
+      "what": "进程树回收的命令行入口（硬规则 3）",
+      "why": "动作入口：被启动器与 Rust 壳按名字调起，回收是否成功由调用方判"
+    },
+    "reformat-per-commit.mjs": {
+      "what": "格式化相关的实现件，由 check-format.cjs 与 reformat 入口消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "reformat-preview-range.mjs": {
+      "what": "格式化相关的实现件，由 check-format.cjs 与 reformat 入口消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "reformat-scan-core.mjs": {
+      "what": "格式化相关的实现件，由 check-format.cjs 与 reformat 入口消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "render-lock-diff.mjs": {
+      "what": "锁文件分析的实现与命令行入口，由 pnpm 脚本与依赖链判断消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "run-affected-tests.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "run-tests.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "run.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "runtime-heal.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "screenshot.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "server-timings.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "session-report.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "setup-comfy-cli-venv.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "sha-shape.mjs": {
+      "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell-gate-cargo.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell-gate-rust-lint.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell-ops.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell-smoke.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell-stage.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "shell.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-args.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-branches.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-build.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-claim-rules.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-claim.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-cleanup.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-close.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-codes.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-comment.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-core.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-diagnose.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-diffless.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-exec.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-fetch-issue.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-find-issues.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-freshness.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-ga-logs-cnb.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-ga-logs-on-demand.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-gh-logs.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-gh-prs.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-issue-edit.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-issue-io.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-issue-new.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-local.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-mode.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-platform.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-poll.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-pr-body.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-preflight-d0.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-preflight.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-pull-body.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-pull-lifecycle.mjs": {
+      "what": "PR 生命周期三态（打开 / 关了没合 / 关了且合了）的折叠判据（ISSUE #5458）",
+      "why": "实现件：被 ship-branches.mjs 与 ship 的读数路径 import，它自己没有判决出口 —— 判成败的是 ship 的终态（build 的 data.status 与 PR 的 is_merged 两个原值）"
+    },
+    "ship-pull-reuse.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-reap.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-release.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-result.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-scan.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-screenshot-reply.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-stage-log.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-push-failure.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-stage.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-standalone.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-status.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-ticket.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-title.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "sidecar-name.mjs": {
+      "what": "sidecar 命名的单一口径",
+      "why": "口径实现件，被构建链 import"
+    },
+    "sleep-guard.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "smoke-executor-host-standalone.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "snapshot-argv.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "snapshot-link.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "spawn-shell-scan.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "splash-assets.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "standalone-dev-artifacts.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "standalone-link-repair.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "standalone-private-inputs.mjs": {
+      "what": "standalone 产物的减法（剔除开发机私有输入，硬规则 17）",
+      "why": "构建期动作，被 pnpm build 收尾调起；数产物的判据是 check-standalone-contents.cjs"
+    },
+    "standalone-runtime-env.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "standalone-runtime.mjs": {
+      "what": "standalone 运行时文件的清单定义",
+      "why": "清单实现件，被产物减法与数产物的判据共同 import"
+    },
+    "start.mjs": {
+      "what": "生产启动入口（pnpm start 的编排者）",
+      "why": "启动编排，同 dev.mjs"
+    },
+    "startup-gates.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "story-surface.mjs": {
+      "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "storybook-assets.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "storybook-check-cli.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "storybook.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "suspended-gate-tests.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "sync-attribution.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "target-prune.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "tauri-tools-cache.mjs": {
+      "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "test-affected.mjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "theme-color-exemptions.cjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-files.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-globs.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "thresholds-ui.mjs": {
+      "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "timeline.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "tw4.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "typedoc-run.mjs": {
+      "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-engine.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-exempt-files.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p1-p37.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p38-p58.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p59-p66.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p67-p86.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p87.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p88.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-scope.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "verdict.mjs": {
+      "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "version-set.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "vitest-projects.cjs": {
+      "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "wait-for-ship.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "workflow-validate.mjs": {
+      "what": "工作流 JSON 的校验（两种同名副本：devtools/ 与 lib/）",
+      "why": "实现件：被工作流读写路径 import，校验结果由调用方决定成败 —— 它自己不判门禁；两份同名副本在账上塌成一条（台账键是 basename）"
+    },
+    "worktree-add.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "worktree-remove.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "worktree.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    }
   }
 }

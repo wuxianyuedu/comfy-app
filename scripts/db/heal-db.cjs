@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @ts-nocheck
+// @ts-nocheck -- 自愈脚本（被 Sync-DatabaseSchema 调用）：SQLite 重建流程里的对象形状由 drizzle-kit 运行时决定，无一等类型
 // DB schema 自愈脚本（被 scripts/dev-launcher.ps1 的 Sync-DatabaseSchema 调用）。
 //
 // 背景：drizzle-kit push 在 SQLite 上对「已有表需要变更」会走「建临时表 __new_X → 拷贝

@@ -202,6 +202,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-coverage-subdomain-thresholds.cjs # 覆盖率门槛的**覆盖面**：`src/lib` 的每个子域都得有门槛桶、且整目录在 `coverage.include` 里；零覆盖率数据依赖，所以「新增子域该设门槛」不必等次日全量（ISSUE #5444，口径见 11 §11.7 末节 / 18 §18.6）
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
+✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）
@@ -247,6 +248,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 面大时它还会在起 vitest **之前**打一段读数（这次多大 / 哪一刀最值 / 拆开估算剩多少），
    # 那是「把大改动拆小」那条建议的执行者；**纯提示、不改变退出码**（见下 13.5.8.2 第七笔账）
 ✅ node scripts/gates/check-circular-deps.cjs --staged # 模块循环依赖硬闸（见 12 §12.7）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-unreachable-imports.cjs --staged # 断链 import 硬闸（见 12 §12.7.1，ISSUE #5441）
 ✅ node scripts/gates/check-barrel-heavy-deps.cjs   # 入口静态图上不许有重依赖（见 12 §12.19 / 02 §2.9）
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
 ✅ node scripts/gates/check-gate-flag-claims.cjs  # 翻闸删掉的 `--update` / `--strict` 不许还在被人教着跑（见下 13.5.16）
@@ -7333,6 +7335,33 @@ editor 的 TS 服务报 `ts(2783)`），判据只能落在源码形态上。收�
 **实测量产为 0**（落地时全仓 0 处；读数由它自己每次打印，见上），所以按**硬闸**落、不走棘轮，
 并接进 D 组「TS 重复属性判定」。`--with-tests` 不进判定档：测试里的重复多半是有意夹具。
 
+**第五个方向：⑤「不是判据」也要有名字**（ISSUE #5441）。前面四个方向判的都是「被判成判据的
+那些有没有主」，它们的盲区是**没被判成判据**的那一类 —— 而这条盲区的边界此前只由**散文**画：
+文件头那句「一次性工具（`repair-imports.cjs` / `heal-db.cjs`）」就是全部依据。立案现场：
+`scripts/devtools/repair-imports.cjs` 自称「一次性修复脚本」，实际跑 `tsc --noEmit`、解析
+`TS2307`、试四候选深度、**选中真实存在的那个再改写** —— 那是一套完整的判定 + 自动修，
+只因名字不叫 `check-` 又不在门禁链上，就同时逃过 ① 与名字族兜底；它自己带 `@ts-nocheck`，
+于是 `tsconfig.scripts.json` 那一档也一个字不报。**两份账上都不存在的东西，没有任何判据会发现它。**
+
+处置分两层，**判据只落第二层**：
+
+- **退役那份脚本**：判定归 §12.7.1 的 `check-unreachable-imports.cjs`（只报不改，接在 D 组）；
+  **改写没有自动化执行者** —— 一次性的那轮做完了，要长期做属于新能力，先立单（硬规则 29）。
+- **扩登记面，不扩判定面**：`scripts/` 下每份 `.cjs` / `.mjs` 只要不在判据表里，就必须在
+  `.gate-executor-ledger.json` 的 `notGates` 里登记「它是什么 + 为什么不是判据」。
+  它是**存量的一整张**（落地时 372 份逐条点过名），判定档是**增量**：新出现又没交代身份 ⇒ 红；
+  孤儿条目（文件已删）或「登记了却其实在判据表里」⇒ 也红（与 `onDemand` 那半边同一条反向判据）。
+
+**为什么不做成「把 ① 扩到全目录」**：全目录三百多份里绝大多数是模块件（`affected-tests/**`
+被判决链 import、`launcher-core/**` 是启动编排的实现件），逼它们各自答「我的执行者是谁」=
+制造噪音，而噪音会让人整条规则都不看（本文件第一段的理由）。**为什么不再要求「每条登记指得出
+一个落点」**：实测 372 份里 152 份指不出（由同目录入口 import 而不被门禁链或用例按名字调起），
+判它会误报一片 —— 一条判据只回答一个它真答得准的问题。
+
+用例在 `tests/gate-executors.test.ts` 的 ⑤ 那组（未登记 ⇒ 红并点名、登记了就绿、孤儿 ⇒ 红、
+「登记了却在判据表里」⇒ 红、真实仓库那张账与目录此刻一致），另有一条接替面的用例在
+`tests/check-unreachable-imports.test.ts`（含反向验证：把落点补上，红转绿）。
+
 **同一族的第二条教训：几条同形的账必须能被分开**（PR #1547）。`freshness-gate.mjs` 现在判
 **三份同形的账**（全量 e2e / 全量单测 + 覆盖率 / 产物级护栏，见 §11.8 的对照表），而「同形」这件事
 本身带来了一个新的静默失效面：把 A 档的绿抄进 B 档的账，**账面上完全正常** —— 日期合法、人名合法、
@@ -7796,6 +7825,69 @@ argv 必须与钩子逐字一致，`heavyGateRegistryProblems()` 在开跑前先
 ⚠️ 夹具必须**是它自己的 git 顶层**（`git init` + `git add -A`，`runCheck()` 在每次起判据前
 同步一次）：否则判据走「没按入库清单筛」那一档、面取磁盘原值，「入库的 N 份」这条读数
 就没有对象（实测 1 failed）。
+
+##### 13.5.14.2 `@ts-nocheck` 的逐份台账（ISSUE #5445）
+
+**立案现场**：`scripts/**` + `tests/**` 里有一批文件以 `// @ts-nocheck` 开头，整份从**类型
+判决面**上摘掉。`check-scripts-typecheck.cjs`（§13.5.14.1）知道这件事，但它管的是「还剩多少条
+tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**，于是它在那个读数里根本不可见。
+立案时实测：**103 份**带这条指令，其中 **97 份**写了理由、**6 份光秃**，而两者在判据眼里
+没有区别。其中 `check-doc-references.cjs`（`pnpm doc:check` 的唯一实现，AGENTS 硬规则 1
+点名的执行者）与 `render-doc-placeholders.cjs`（`pnpm doc:render` 的执行者）都在光秃那 6 份里
+—— **判据执行者自己不在类型判决面上，且没写理由**。
+
+**为什么它值一条判据**：本仓所有静态门禁都以「棘轮只降不升 / 新增零容忍」为口径（死导出、
+文件长度、函数长度、lint 规则、注释语言、脚本类型面皆是），而 `@ts-nocheck` 是唯一一条
+**新增即豁免、且由写它的人自己决定**的通道：写一行，那份文件从今天起不进类型面，**不红、
+不计数、不需要理由**。它不是理论风险 —— §13.5.14.1 记的「`ci-daily-build.mjs` 躺着两处死声明、
+`tsc --noEmit` 全绿」正是这一格的历史现场，而 `@ts-nocheck` 比**没被 import 到**更彻底：
+它连「被 import 进主 program」这条唯一入口也一并掐掉了。
+
+**这一档判什么**（`node scripts/gates/check-ts-nocheck-ledger.cjs`，退 0 / 1 / 2 = 过 / 阻断 / 没结论）：
+
+| 方向                     | 判据                                                                                         | 不做会怎样                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **清单外新增**           | 源码里有 `@ts-nocheck`、台账 `scripts/gates/.ts-nocheck-baseline.json` 里没有它 ⇒ 红         | 「写一行就生效」的通道原样留着，这就是本单要关的那一格                             |
+| **台账陈旧（双向拦）**   | 台账里有、源码里已经没有了 ⇒ 红                                                              | 收紧一份却把条目留着，这张表就开始说假话，而它此后不会再有任何一次机会被发现（同 `check-eslint-exemptions.cjs` 判陈旧豁免那条理由） |
+| **逐条必须有理由**       | 源码那一行的 `-- <原因>` 与台账的 `reason` 都要过下限（12 字）且不是占位说法                | 「历史遗留」说的是「这件事还没有答案」，而这一格要的正是答案                       |
+
+三条口径各有一处**刻意**：
+
+- **台账里不记份数**。份数是**读数**（`parseNocheck` 每次现算），写进台账就是第二份会漂的
+  副本 —— §13.5.14.1 的 `face` 字段 2026-11-01 一天里被 8 个人各改一次（#2939…#2955）就是
+  这个形状。账本只记**判断**：这份文件属于哪一类（`kind`：判据执行者 / 纯 Node 宿主 /
+  一次性工具，用来回答「退出条件是什么」）、以及它凭什么还进不了类型面。
+- **判据自己的落点不进扫描面**（`SELF_FILES`）。判据被拷进临时夹具时那一份自己就带着
+  `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」—— 不剔的话每一次夹具跑都多出一份
+  「清单外新增」，与「这条判据自己是不是干净」根本不是一件事。同目录依赖
+  `gate-scan-read.cjs` 由 `copyGateDeps()` 自动带进夹具，同一条口径。
+- **理由只判长度那一档对纯 ASCII 让路**：`scripts/build/*` 那批紧挨着「会被
+  `next-code-frame` 渲染到」的构建期模块（§12.4.6 的 ASCII 例外），英文一句
+  `build-time script: runs outside the Next module graph` 已经是完整回答。
+
+**执行者**（`check-gate-executors.cjs` 认的那一份，本文不抄）：`.githooks/pre-commit` 的 **D0**
+那一步「`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）」、`pnpm check:all` 的
+`tsNocheckLedger` 一项（`quality-gate.mjs` 与 `quality-gate.ps1` **两侧同批登记** ——
+这一档最初只落在 `.mjs` 一侧，`tests/ps1-consistency.test.ts` 的「两侧门禁名集合一致」当场判红，
+因为只登记一侧的后果是 Windows 上 `-Mode tsNocheckLedger` 报「参数不在可选集合内」而 Linux
+上 `check:all` 悄悄多跑一档，两侧谁都没有别的东西会红）、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」
+（钩子 D0 那一步还要在 `scripts/base-check/declared-hook-steps.mjs` 的 `DECLARED_D0_STEPS` 登记，
+否则 `tests/commit-gate-tier.test.ts` 的双向对账会红 —— 与 `.ps1` 那一侧同属「新增一步要同批改
+哪几处」那张名单）。**为什么在 D0**：
+纯读文件 + 正则、零网络零子进程（实测 < 0.3s），而豁免必须在**引入它的那一笔**上被拦 ——
+挪到平台侧就是让下一个动那个文件的人替它付账（同 `check-tracked-secrets` 的 D0 理由）。
+人在本地想单跑：`node scripts/gates/check-ts-nocheck-ledger.cjs`；`--staged` 只收窄**消息面**
+（新增 / 理由按暂存面过滤），**陈旧那一向仍然全量判** —— 删掉源码的提交不带台账一起收敛，
+这张表从那一刻起就在说假话。
+
+**`--update` 只做加法**：它把**有理由**的新增收进台账，光秃的当场拒绝并**退 1**（「拒绝登记」
+退 0 的语义是「额度已收到」，而一份也没进账 —— 那是假绿）。陈旧条目的清理是判断（删了？
+改名了？），让脚本自己删就是「手改一下就把额度腾出来」的另一条通道。
+
+规则自测：`tests/ts-nocheck-ledger.test.ts`（18 条）—— 纯判决（`judge` / `reasonDefect` /
+`parseNocheck` / `narrowToStaged` 四支各喂夹具）与临时夹具检出里的真子进程（新增红 / 陈旧红 /
+台账缺失退 2 / JSON 坏退 2 / 面为空退 2 / `--report` 不参与退码 / `--update` 只加不减且
+拒退 0），外加一条**真仓正控**（本仓台账今天必须对得上）。
 
 #### 13.5.15 依赖构建脚本 ⇄ `allowBuilds` 对账（`node scripts/gates/check-allow-builds.cjs`）
 
@@ -9124,6 +9216,42 @@ CI 往返）。现在由 `base-check/hook-steps.mjs` 的 `STAGED_TO_FULL_TREE` �
 - `ci-heavy-gates.mjs` 的退出码三态与 `base-check` / `premerge` 逐字同口径：
   `0` 全绿 / `1` 有档红 / `2` **有档没跑起来**(127 哨兵) —— 把 127 并进「红」就等于宣布
   判据判出失败，而事实是它没判(§13.6.2)。
+
+**2026-12-01 的一次回摆：全量 lint 回到 PR 档（ISSUE #5551）。** 上面那张表里 B 组那一格
+（「平台 `ESLint 零警告` 格是唯一执行者，#4904 起」）执行者是**每日档**——而那是撤档时的
+结论，它有一个**会过期**的前提：撤出 PR 的理由是「起一堆子进程，并行 PR 下墙钟读数不可信」，
+那份读数是 **eslint + `eslint-plugin-boundaries`** 时代的（节点侧 256~274s、挂满过 20m 与
+8640s 两条上限；#4904 诊断出大头是 boundaries 插件按 `boundaries/elements` 给每个文件建
+整棵依赖图，占规则执行时间 ~90%）。`#3157` 起 lint 是 oxlint 单档，那笔成本不复存在。
+
+代价是实打实的两次现身：#5539 与 #5551 两条存量红都是**在 master 上活到下一次每日跑**
+才被看见——「判据在场、执行者只在每日档」让红在合入那一刻不可能被看见，暴露窗口最长 24h。
+#5551 的期望写的就是这一格：「要么把全量 lint 加回 PR 档（成本实测 18s 量级，尚未核）」。
+现在核过了：
+
+| 项 | 读数（2026-12-01，本机 8 核） |
+| --- | --- |
+| `pnpm run lint` 墙钟 | **20s**（oxlint 自报 `18.8s on 3375 files`, 399 rules, 8 threads） |
+| 落在哪个 job | GA `pr-gate.yml` 的 `typecheck-db-format`（**已装好依赖**的那一格） |
+| 新增的装机成本 | 0（不新增 `pnpm install`、不新增 job） |
+| 预算 | `timeout-minutes: 30`（与每日档同名 step 同值）+ `NODE_OPTIONS=--max-old-space-size=4096`（同每日档的 OOM 处置） |
+
+§13.5.30 三条门槛逐条评过：**确定性**（结论只由这份树决定，负载只影响多久、不影响红不红）、
+**快**（20s 量级，远低于那条「全仓 ESLint 121s 属 L2」的参照）、**本地可复现**
+（`pnpm run lint`，与平台逐字同一份）。
+
+**每日档那一格不摘。** 两处判的是两件事：PR 档判「这个 PR 能不能合入」，每日档判「今天的
+master 全量健康」（每日那一跑还在跑生产构建 / 全量 E2E / 全量单测，lint 留在同一条链上
+是它的读数之一）。这不是重复判定，就像 `类型检查` 同时出现在 PR 与本地 A 组里也不是。
+
+**登记面同批改了四处**（少一处就会出现「档位说一套、配置做另一套」）：
+① GA `pr-gate.yml` 的 `typecheck-db-format` job 新增该 step；
+② `GATE_TIER_LEDGER` 的 `ga-pr` 段新增一条（双向对账要求：GA PR 侧跑的每一格都要有一席）；
+③ `PR_MOVED_TO_DAILY` **摘掉** `ESLint 零警告` 那一行（那张表的约束是「PR 清单不许再有它」，
+摘档之后那句话是假的——**不许再把它加回去**）；
+④ `.cnb.yml` 里 `COMFYAPP_CI_GATES` 那段注释补明「它为什么不在本站 PR 清单里」。
+判据 `tests/no-platform-ci-config.test.ts` 的四条（门格总账双向相等 / ga-pr 无「跑了没人记」/
+撤档格在 GA 每日档仍有执行者 / PR 清单 ⇄ 每日档那对）全部照旧，一处登记面漏改就当场红。
 
 **换来的是什么，要说清楚**：红仍然可以被本地提交（那正是这一刀要的效果），但**推不出去**——
 推送那一跳就是原来的提交那一跳的判据面；平台是第二层 ⇒ **「PR 跑绿才合并」从今往后是纪律而不是习惯**
@@ -10707,8 +10835,23 @@ branch-first，与「这条 PR 本来没改标题」在屏幕上长得不一样�
    派生 CI）/ `4` CI 无终态（排队 / 在跑超预算 / 签名断流，PR 可合并）/ `5` 关键读数缺失
    （`mergeable_state` / `is_merged` / `state` 缺键、回读没跑起来、基线取不到）/ `6` 守卫
    拦住这一跳（本节 #2250 那格与 #2812 漂移守卫，原退 `2`）/ `7` 本地前置不成立
-   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）。行为变更逐条登记在
-   `changelog.d/3083-ship-conflict-visibility.md`。
+   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）/ `8` **push 被远端 ref
+   抢先**（`! [rejected] … (fetch first)` / `(non-fast-forward)`，ISSUE #5490）。行为变更逐条
+   登记在 `changelog.d/3083-ship-conflict-visibility.md`。
+
+   `8` 与 `3` 同族：**改动本身没有问题，是树外面先动了**。push 那一跳被远端抢先时，`git push`
+   根本没走完，pre-push 的合并前复算红不红与这句话无关 —— 旧形状把它折进 `1` 并念一句
+   「pre-push 的合并前复算没放行」，读起来像「我的代码有问题」，而事实常常是**另一个并发
+   会话刚往同一条 ref 推过一笔**（#5490 现场：同一份检出被多个会话共享，一轮里撞三次）。
+   分型由 `ship-push-failure.mjs` 的 `classifyPushFailure` 给（`non_fast_forward` 一支，优先级排在
+   `remote` 之后、`hook` 之前 —— 每条对应「终止原因在哪一跳」），落码由 `ship-local.mjs` 的
+   `pushFailureCode` 给，主链与 `--rerun-ci` 两个调用点共用这一份。**出口只引导、不做动作**：
+   `git fetch <远端> && git merge <远端>/<分支>`（或 `rebase`）再 push —— 要不要把人家的补笔
+   并进来是人判，脚本一次也不自动 pull / rebase（与本节冲突出口同一条口径）。
+   同一处还补了一条**读数**（`probeRemoteRef` / `remoteRefMovedLine`）：push 被拒之后现读一次
+   远端同一 ref（`git ls-remote`）与本地跟踪引用（上次看到的那一笔）比一比，两者不同就念一句
+   「这条 ref 的远端顶端已经是另一笔」—— 本地跟踪引用天然是**上次 fetch 时的**事实，它落后于
+   远端正是 ref 冲突的成因；读数取不到就一个字不说，不编。
 3. **阶段化进度输出**（唯一出处 `scripts/ship/ship-stage.mjs`）：预检通过 / 分支推送 /
    新建或复用 PR（PR 号 + **平台回读**的标题）/ 等 CI（构建号）/ 冲突（PR 号 + 冲突面）/
    合并（squash + 合并提交 sha + 目标分支）/ 关单（issue 号 + 回读 state/state_reason）/
@@ -12019,6 +12162,22 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 **判据**：`tests/ship-branches.test.ts` —— 三种结论各一、裸名不匹配、窗口截断只影响取不到的那些、
 `--branches --merge` 同行不退到主流程，并反向钉住「一次也不写 ref」（`branch -D` / `git push` /
 `merge-pull` 一条都不许出现在调用清单里）。
+
+**落地的反面：PR 已关闭、没合并**（ISSUE #5458）。`is_merged=false` 这一格过去把两种状态压成
+同一个读数 —— 「还开着、在等 CI」与「已经关掉、不再有下一跑」。两者的下一动作**相反**：
+前者等绿了合并，后者别再当工作。折法只有一份实现（`scripts/ship/ship-pull-lifecycle.mjs`
+的 `pullLifecycleOf`，`--status` / `--branches` / `ship:branch-clean` 三处都 import 它）：
+`is_merged === true` ⇒ `merged`；`state === "closed"` 且没合 ⇒ `closed-unmerged`；其余 ⇒ `open`
+（`is_merged` 缺键 ⇒ `unknown`，按 #3059 不猜）。**这不是第二条落地判据**：`landed` 仍只由
+`is_merged === true` 给出，本条只回答「这条 PR 还在不在工作」。
+
+`closed-unmerged` 的现场（#5451 的 `pr-5451`）：平台删分支那道钩子对**有 PR 记录**的分支一律拒，
+吐回的是 `Not allow delete branch … cause it has active pull request.` / 「存在打开的 Pull Request」——
+与 `state=closed` 直接矛盾。这条报错在平台侧，改不了；本仓能做的是**不再把这样一条读成交付**：
+`--status` 对它不读 CI、不念绿（退 `2` 而不是 `0`，历史 build 的 `success` 是参考读数，
+不是「这一条要合」的证据），并当场念出真实出口。**「关掉一张误建的 PR 再清分支」这条路走不通**，
+要真收掉那条 ref，得先重开这张 PR 再合并，或在平台上以合并以外的方式收掉它的记录 ——
+这一点写在这里，是因为下一个人一定会再撞一次。
 
 **删的执行面**（ISSUE #5166）：`pnpm ship:branch-clean <分支名> [--yes]` 把上面这条读数接上删除 ——
 落地判据仍是 `branchLandingRows` 的 PR `is_merged`（窗口没取到退 2、未合并退 1），

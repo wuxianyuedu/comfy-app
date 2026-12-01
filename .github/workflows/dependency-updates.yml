@@ -1,0 +1,78 @@
+# 依赖升级候选（镜像档，ISSUE #5425）—— 每周一次，给**双锁面**（pnpm + cargo）出升级候选 PR
+#
+# 为什么是这一格而不是 GitHub 原生的 Dependabot version updates：页面上那个开关（或
+# `Create dependabot.yml` 生成器）产出的 PR **只落在镜像仓**，而开发流（issue / PR /
+# `pnpm ship` / 合并）全在 CNB。镜像仓是单向跟住的（`ci-github-mirror-push.mjs --master`
+# 按 `--force` 把 CNB 的 master 推过去），谁也不会把镜像仓的 PR 合并回 CNB —— 那样的
+# 候选 PR 是死信。所以这一格**只当判据与开单的前半段**：检出 → 算候选 → 用
+# `scripts/ci/ci-dependency-update-pr.mjs` 走镜像令牌在 **CNB 源库**开 PR，形如
+# `chore/deps-<组>-<日期>`；合入仍走 CNB 自己的门禁（`automerge` 概念在这里不存在）。
+#
+# 与 `renovate.json` 的关系：`renovate.json` 是**分组口径的唯一出处**，这一格直接读它
+# （`packageRules[].groupName` / `matchManagers`），不另立第二套分组表。
+#
+# 排班：北京 04:00 = UTC 20:00 —— 与 03:00 的 Dependabot 巡检、02:00 的 code scanning
+# 巡检错开一小时，也避开 01:00 的每日单测那一档。
+#
+# 触发：每周定时 + 手动。刻意**不挂 push / PR 触发**：这一格要写分支与 PR，PR 触发器
+# 在 PR 上再开新 PR 会自我放大。
+#
+# 权限只给两项：读代码（检出）与 issue: write —— 后者是让**内置 GITHUB_TOKEN 建的那条
+# 「没能开 PR」的单**有落点（这一格红的时候必须有人看得见，不能只红在 run 列表里）。
+# **不写镜像仓的代码**：分支与 PR 一律用镜像令牌在 CNB 侧开。
+#
+# `uses:` 版本口径同 pr-gate.yml 文件头（有 v7 上 v7；pnpm/action-setup 最新只到 v6）。
+name: Dependency updates (mirror)
+
+on:
+  schedule:
+    - cron: "0 20 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependency-updates
+  # 不掐旧跑：同一组候选跑两遍只会互相覆盖分支，白烧 runner。
+  cancel-in-progress: false
+
+env:
+  CNB_API_ENDPOINT: "https://api.cnb.cool"
+  CNB_REPO_SLUG: "moon-read/comfy-app-t3"
+  GITHUB_MIRROR_REPO: "wuxianyuedu/comfy-app"
+
+jobs:
+  candidates:
+    runs-on: ubuntu-26.04
+    # 冷装（pnpm install --frozen-lockfile）+ 两次 outdated 查询 + 一次推分支需 20m 余量；
+    # 冷装实测 8m 上下，cargo 侧不装依赖（只跑 cargo update 改锁）。
+    timeout-minutes: 30
+    steps:
+      - name: 检出
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: 装 pnpm（版本取 package.json 的 packageManager）
+        uses: pnpm/action-setup@v6
+
+      - name: 装 Node（与 engines 同一条线）
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: 装依赖（`pnpm outdated` 要按 lockfile 判「装了没装对」）
+        run: pnpm install --frozen-lockfile
+
+      - name: 算候选并在 CNB 开候选 PR
+        env:
+          # 镜像令牌：推 refs / 开 PR 全在 CNB（`repo-code:rw` + `repo-pr:rw`）。
+          CNB_TOKEN: ${{ secrets.CNB_MIRROR_TOKEN }}
+          # 内置 token 只用于「没配令牌」时建一条可见的单。
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/ci/ci-dependency-update-pr.mjs

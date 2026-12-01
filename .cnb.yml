@@ -335,8 +335,16 @@
       schema⇄迁移等价=tests/db-migrate-equivalence.test.ts
     # 恢复动作照旧三步：`.gates` 里取消注释 → 名字挪回 `GATES` → 从本清单删掉。
     # `ESLint 零警告` 现在的落点：它是台上唯一真的会挂满预算的静态判据
-    # （起一堆子进程，并行 PR 下墙钟读数不可信，§13.5.21），执行者换成
-    # `.daily-gates` 里的 `每日 ESLint 零警告`，判据一字未改（`pnpm run lint`，同一个脚本）。
+    # （eslint 时代起一堆子进程，并行 PR 下墙钟读数不可信，§13.5.21），执行者换成
+    # GA `daily.yml` 里的 `每日 ESLint 零警告`，判据一字未改（`pnpm run lint`，同一个脚本）。
+    # ⚠️ **ISSUE #5551：全量 lint 又回到 PR 档了**（GA `pr-gate.yml` 的
+    # `typecheck-db-format` job，那一格叫 `ESLint 零警告（cnb 同款判据一字不改：…）`）。
+    # 上面「挂满预算」那句话的前提是 **eslint + `eslint-plugin-boundaries`**（按
+    # elements 表给每个文件建整棵依赖图，占规则执行时间 ~90%，#4904 的诊断读数）；
+    # `#3157` 起 lint 是 oxlint 单档，2026-12-01 本机实测 `pnpm run lint` **20s**
+    # （`18.8s on 3375 files / 8 threads`）⇒ 撤档的因果没有了，档位跟着回来。
+    # 每日档那一格**不动**：PR 档判「这个 PR 能不能合」，每日档判「今天的 master 全量健康」。
+    # 所以本清单里它仍然在（停用登记说的是「CNB 这条 PR 主列没有它」，那件事没变）。
     # 当初给恢复动作立的**两条条件**，到这一批都成立，逐条给出处：
     #
     # 当初给恢复动作立的**两条条件**均已成立，机制照旧有效：CP936 转码层
@@ -371,6 +379,13 @@
     # 判据本体是 `tests/db-migrate-equivalence.test.ts`（这件事的**唯一**判据）。
     # 恢复动作：名字从这份清单摘掉 → 从 `COMFYAPP_CI_GATES_ELSEWHERE` 删掉那一行 →
     # 删掉 GA 那一步 → 从 `GATE_TIER_LEDGER` 的 PR 段删掉同名条目。
+    #
+    # ⚠️ **`ESLint 零警告` 不在上面这份清单、也不在下面的 `ELSEWHERE` 里**（ISSUE #5551）：
+    # 它的执行者是 GA `pr-gate.yml` 的 `typecheck-db-format` job 里那一格，
+    # 而这份 `COMFYAPP_CI_GATES` 登记的是**这一条 pull_request build 自己的 stage** ——
+    # 本站 PR 主列自 #3378 起只剩「站内回读 GA 结论 + 红了立案」。
+    # 它的档位归属（`ga-pr`）与「每日档仍有一格」两条一起登记在
+    # `tests/no-platform-ci-config.test.ts` 的 `GATE_TIER_LEDGER`，那里是唯一出处。
     COMFYAPP_CI_GATES: >-
       GA 回调结论回读, 格式化提交分离, 零消费导出, schema⇄迁移等价
     # master 合并复核那条流水线（push 档）自己的 stage 清单 —— 第三份，按档登记。

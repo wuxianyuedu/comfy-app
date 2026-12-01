@@ -264,6 +264,42 @@ const DAILY_YML = ".github/workflows/daily.yml" as const;
 /** GA workflow 的 steps 在 6 空格缩进层（`jobs.<id>.steps`）。 */
 const GA_STEP_RE = /^ {6}- name: (?<name>.+?)[ \t]*$/gm;
 
+/** 已被 YAML 解析过的那份 workflow 里，某个 step 名在**原文**里的写法（解析器把引号剥掉了，原文有）。 */
+const QUOTED_STEP_NAME_RE = /^ {6}- name: (?<quote>["'])(?<name>[^"'\n]*?)\k<quote>[ \t]*$/gm;
+
+/**
+ * YAML **单引号 / 双引号字符串**形态的 step 名 ⇒ 解析出来的值。
+ *
+ * 为什么需要它：这一族判据按文本行取 step 名，而 step 名有两种合法写法 ——
+ * 裸标量（`- name: UI/逻辑分离`）与带引号的字符串。**以反引号开头的名字只能写带引号那一种**：
+ * 裸标量以保留字符开头会让整份 workflow 无法解析（PR #5537 的现场：新加那格写成
+ * `` - name: `@ts-nocheck` 台账 `` ⇒ `Plain value cannot start with reserved character`，
+ * GA 侧一行都跑不起来）。而带引号时**取值 ≠ 原文**（引号是语法，不进值）——
+ * 不归一的话，`GA_STEP_RE` 取到的是 `'`@ts-nocheck` 台账'`（连引号一起），
+ * 与门格总账 / `gaPrGateSteps()` 认的那个名字逐字不等 ⇒ 一对本该相同的名字被判成缺一格。
+ *
+ * ⚠️ 这不是「第二份清单」：清单仍只有一处 —— workflow 文件本身；这里只把**同一份原文**
+ * 的两种合法写法归一成同一个值（§12.18 的口径是「不抄第二份」，不是「不许读同一份两次」）。
+ *
+ * @param line 原文那一行（含 `- name:` 前缀）
+ * @returns 引号形态下的值；不是引号形态 ⇒ `null`（调用方回落原文）
+ */
+function stepNameValue(line: string): string | null {
+  const m = QUOTED_STEP_NAME_RE.exec(line);
+  return m?.groups?.name ?? null;
+}
+
+/** 从一段 workflow 原文里取出 step 名（引号形态归一成值，裸标量原样）。 */
+function stepNames(text: string): Array<string> {
+  const out: Array<string> = [];
+  for (const m of text.matchAll(GA_STEP_RE)) {
+    const raw = m.groups?.name ?? "";
+    const line = m[0] ?? "";
+    out.push(stepNameValue(line) ?? raw);
+  }
+  return out;
+}
+
 /**
  * GA workflow 里某个 job 的块原文（从 `  <id>:` 行起，到下一个 2 空格缩进的非空行为止 ——
  * 那要么是下一个 job，要么是挂在它头上的注释段）；取不到给 null。
@@ -287,7 +323,7 @@ function gaJobBlock(file: string, jobId: string): string | null {
  */
 function gaDailyJobSteps(): Array<string> {
   const block = gaJobBlock(DAILY_YML, "daily") ?? "";
-  return [...block.matchAll(GA_STEP_RE)].map((m) => m.groups?.name ?? "");
+  return stepNames(block);
 }
 
 /**
@@ -295,7 +331,7 @@ function gaDailyJobSteps(): Array<string> {
  * 改 step 名必须同批改 `DAILY_GATE_EXECUTORS` 与总账）。
  */
 function gaDailySteps(): Array<string> {
-  return [...readFileAt(ROOT, DAILY_YML).matchAll(GA_STEP_RE)].map((m) => m.groups?.name ?? "");
+  return stepNames(readFileAt(ROOT, DAILY_YML));
 }
 
 /** GA workflow 里某个 step 的块原文（从 `- name:` 行起到下一个 step 为止）；取不到给 null。 */
@@ -409,9 +445,9 @@ const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
  * @returns {string[]} 逐字 step 名（重复的 job 同名 step 会在这里重复出现，判据侧用集合）
  */
 function gaPrGateSteps(): Array<string> {
-  return [...readFileAt(ROOT, PR_GATE_YML).matchAll(GA_STEP_RE)]
-    .map((m) => m.groups?.name ?? "")
-    .filter((name) => !GA_PR_INFRA_STEPS.includes(name));
+  return stepNames(readFileAt(ROOT, PR_GATE_YML)).filter(
+    (name) => !GA_PR_INFRA_STEPS.includes(name),
+  );
 }
 
 /** 读仓库内文件（相对路径），集中一处方便阅读。 */
@@ -437,9 +473,14 @@ const PACKAGE_YML = ".github/workflows/package-desktop.yml" as const;
  */
 const PR_MOVED_TO_DAILY: Array<[string, string, string, string]> = [
   ["浏览器安装", "每日浏览器安装", "scripts/ci/ci-toolchain-selfcheck.mjs", "--playwright-only"],
-  /* `ESLint 零警告` 是**另一条理由**（起一堆子进程而非节点事实）：它挂满过 8640s 与 20m，红的地方不是这次改动违规而是这台机腾不出核。
-   * 同一张表接住它，因为要判的东西逐字相同：PR 清单不许再有、GA 每日档必须有一格、点的是 `pnpm run lint`（口径见 `package.json` 的 `lint` 与 `oxlint.parity.config.mjs` 顶部）。 */
-  ["ESLint 零警告", "每日 ESLint 零警告", "pnpm run lint", ""],
+  /* ⚠️ `ESLint 零警告` 曾在这张表里（2026-10-19 撤到每日档），**ISSUE #5551 已把它摘掉** ——
+   * 全量 lint 回到了 PR 档（GA `pr-gate.yml` 的 `typecheck-db-format` job），表约束的
+   * 「PR 清单不许再有」当场变成假话。撤档的前提条件消失是**判据面**的事：
+   * 2026-10-19 那份读数（节点侧 256~274s、挂满 20m 与 8640s）是 eslint 时代的数，
+   * `#3157` 起 lint 是 oxlint 单档，#4904 诊断出的大头（boundaries 插件建整棵依赖图，
+   * 占规则执行时间 ~90%）随 eslint 退役一并消失，实测 20s。两处都留着不是重复判定：
+   * PR 档判「这个 PR 能不能合」，每日档判「今天的 master 全量健康」。
+   * ⚠️ 所以**不许**把它加回本表 —— 加回意味着「PR 清单不许再有它」，而它现在就在那里。 */
   /* `新鲜度账` 是**第三种理由**（ISSUE #2300 主体分权）：PR 上下文读的是**主干的账**（`FRESHNESS_TRACKS[*].subject` 三档都是 `master`，权威副本在 `ci/freshness-ledger`）。
    * 它判的是「机器 / 主干怎么被调度」，不是某次 PR 的缺陷；第四元组留空（不共用脚本、无分档参数），GA 那格的差别在 env（`COMFY_CI_SUBJECT`），env 不在比较面里。 */
   ["新鲜度账", "每日新鲜度账", "scripts/freshness/freshness-gate.mjs", ""],
@@ -557,6 +598,18 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "CHANGELOG 碎片", tier: "ga-pr" },
   { name: "主题色扫描", tier: "ga-pr" },
   { name: "UI/逻辑分离", tier: "ga-pr" },
+  /* ISSUE #5445：GA 的 PR 侧新增的那一格（执行者 `scripts/gates/check-ts-nocheck-ledger.cjs`）。
+   * `@ts-nocheck` 是全仓唯一「新增即豁免」的通道，判据必须在引入它的那一笔上拦住 ——
+   * 本地在 pre-commit 的 D0、平台在 GA 的 PR job，两处同一个入口。 */
+  { name: "`@ts-nocheck` 台账", tier: "ga-pr" },
+  /* ISSUE #5551：**全量 lint 回到 PR 档**（2026-10-19 撤到每日档 → 2026-12-01 撤回来）。
+   * 它此前只在 `daily.yml` 的同名 step 上跑 ⇒ 任何 PR 合入前都没有全量 lint 判决面，
+   * 暴露窗口最长 24h（#5539 / #5551 是同一根因的两次现身）。
+   * ⚠️ 与每日档那一条**不是重复登记**：名字空间不同（这边是 GA step 名、那边是 CNB
+   * 逻辑名经 `DAILY_GATE_EXECUTORS` 映射），两档判的也是两件事 —— PR 档判「这个 PR
+   * 能不能合」，每日档判「今天的 master 全量健康」。撤档的前提消失（oxlint 单档，实测 20s）
+   * 不等于把每日那一格摘掉。 */
+  { name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）", tier: "ga-pr" },
   { name: "lib Node-only 声明（cnb 同款判据一字不改）", tier: "ga-pr" },
   { name: "oxfmt 格式（cnb 同款判据一字不改；基线 = CNB_PULL_REQUEST_TARGET_SHA）", tier: "ga-pr" },
   {
@@ -3073,7 +3126,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 顺序是判据的一部分：预置跑在 `pnpm tauri build` 之后等于没有，那一刻 bundler
      * 已经自己去撞那条下载预算了。 */
     const packageYml = readFileSync(path.join(ROOT, PACKAGE_YML), "utf8");
-    const steps = [...packageYml.matchAll(GA_STEP_RE)].map((m) => m.groups?.name ?? "");
+    const steps = stepNames(packageYml);
     const buildAt = steps.findIndex((n) => n.startsWith("桌面成品构建"));
     expect(
       buildAt,
@@ -3632,6 +3685,33 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     }
   });
 
+  /**
+   * step 名的两种合法写法必须取出**同一个值**（PR #5537 的现场）。
+   *
+   * 这一档治的是「对账两边读同一份文件、却读出两个不同的名字」那一形：裸标量原样取出，
+   * 带引号的字符串**要剥引号**。真实事故是新增那一格写成
+   * `` - name: `@ts-nocheck` 台账 `` —— 以反引号开头的裸标量是 YAML 保留字符，
+   * **整份 workflow 解析失败**（GA 侧一行都跑不起来，而这一族判据按文本取名字，照旧全绿）；
+   * 改成带引号之后又暴露出第二层：不剥引号时取到的是 `'`@ts-nocheck` 台账'`，
+   * 与门格总账认的那个名字逐字不等 ⇒ 同一格被判成「缺一格」。
+   *
+   * 正控：引号形态与裸标量形态取出同一个值；负控：名字本身一个字都没被改写。
+   */
+  it("step 名取法：引号形态剥引号、裸标量原样（PR #5537）", () => {
+    const quoted = stepNames("      - name: '`@ts-nocheck` 台账'\n        run: node x.cjs\n");
+    const plain = stepNames("      - name: UI/逻辑分离\n        run: node x.cjs\n");
+    expect(quoted, "带引号的 step 名没有剥掉引号 —— 与总账登记的名字逐字不等").toEqual([
+      "`@ts-nocheck` 台账",
+    ]);
+    expect(plain, "裸标量的 step 名不该被改动").toEqual(["UI/逻辑分离"]);
+    /* 负控：这条判据读的就是真实工作流 —— 那一格在 `pr-gate.yml` 里必须真的叫这个名字，
+     * 否则上一条测的只是一段自造的字符串。 */
+    expect(
+      new Set(gaPrGateSteps()).has("`@ts-nocheck` 台账"),
+      "pr-gate.yml 里取不到「`@ts-nocheck` 台账」这一格 —— 形状判据的负控没对上真实文件",
+    ).toBe(true);
+  });
+
   it("ga-pr 档：GA 的 PR 侧没有「跑了没人记」的格（ISSUE #3662）", () => {
     /* 这一条是 #3662 的承重：**GA 的 PR 侧跑的每一格都要在总账里有一席**，
      * 且豁免名单是显式的（`GA_PR_INFRA_STEPS`）—— 「悄悄加一个不判红也不立案的 step」
@@ -3650,9 +3730,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBeGreaterThan(0);
     /* 前提设施豁免名单里的名字**必须真在文件里**：豁免名单写了一个已经不存在的
      * step 名 ⇒ 它会静默变成「什么都豁免不掉」的隐形偏移。 */
-    const present = new Set(
-      [...readFileAt(ROOT, PR_GATE_YML).matchAll(GA_STEP_RE)].map((m) => m.groups?.name ?? ""),
-    );
+    const present = new Set(stepNames(readFileAt(ROOT, PR_GATE_YML)));
     for (const infra of GA_PR_INFRA_STEPS) {
       expect(
         present.has(infra),

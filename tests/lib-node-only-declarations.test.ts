@@ -185,12 +185,16 @@ function isReport(value: unknown): value is Report {
   );
 }
 
-/** 跑一次可达性分析（实现收在 `scripts/gates/lib-node-only-scan.mjs`，本用例不复制一份）。 */
+/** 跑一次可达性分析（实现收在 `scripts/gates/scan/lib-node-only-scan.mjs`，本用例不复制一份）。 */
 function scan(): Report {
-  const out = execFileSync(process.execPath, ["scripts/gates/lib-node-only-scan.mjs", "--json"], {
-    cwd: REPO_ROOT,
-    encoding: "utf8",
-  });
+  const out = execFileSync(
+    process.execPath,
+    ["scripts/gates/scan/lib-node-only-scan.mjs", "--json"],
+    {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    },
+  );
   const parsed: unknown = JSON.parse(out);
   if (!isReport(parsed)) {
     throw new Error("lib-node-only-scan 的 JSON 报告形状变了 —— 重读脚本再改这份守卫");

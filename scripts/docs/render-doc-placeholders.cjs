@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @ts-nocheck
+// @ts-nocheck -- `pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）
 /**
  * render-doc-placeholders.cjs — 生成「原文」文档（pnpm doc:render）
  *

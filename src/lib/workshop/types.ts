@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { isPlainRecord } from "~/lib/is-record";
 import { shotReviewSchema } from "./shot-review";
+import { videoQcReadingSchema } from "./video-qc";
 
 /* 整条流水线的项目元数据。 */
 export type ProjectMeta = {
@@ -395,6 +396,8 @@ export const shotInputSchema = z
     approved: z.boolean().optional(),
     /** 帧级评审记录（ISSUE #5502）：结论 / 原因模板 / 锚点批注；可选，老数据不破。 */
     review: shotReviewSchema.optional(),
+    /** 生视频质检读数（ISSUE #5504）：外部评测写入，缺项按「没量到」。 */
+    videoQC: videoQcReadingSchema.optional(),
     /** 低草图预览地址（ISSUE #5216）：正式生图前的廉价试错层，失败不影响正式出图。 */
     previewUrl: z.string().optional(),
     motion: optionalEnum(MOTION_LEVELS), // 运动强度（I2V）

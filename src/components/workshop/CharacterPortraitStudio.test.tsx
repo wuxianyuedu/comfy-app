@@ -65,6 +65,18 @@ afterEach(() => {
   clockMock.mockClear();
 });
 
+describe("缺 positivePrompt 的旧草稿（ISSUE #5527）", () => {
+  it("缺字段按空提示词渲染，不抛 TypeError", () => {
+    /* 不经 schema.parse：模拟脚本/旧草稿写入的缺字段对象。 */
+    /* schema.transform 总会补空串，所以用运行时删除模拟真正缺字段的旧数据。 */
+    const legacy: typeof character = { ...character };
+    Reflect.deleteProperty(legacy, "positivePrompt");
+    expect(() =>
+      render(<CharacterPortraitStudio character={legacy} portrait={portrait([])} />),
+    ).not.toThrow();
+  });
+});
+
 describe("CharacterPortraitStudio 生成日志时刻（#5317）", () => {
   it("逐行时刻经 formatClock 统一出口输出", () => {
     renderStudio([log(123, "开始")]);

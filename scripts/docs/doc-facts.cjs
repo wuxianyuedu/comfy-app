@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @ts-nocheck
+// @ts-nocheck -- 文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里
 /**
  * doc-facts.cjs — 文档引用事实提取共享模块（供 doc:check / doc:render 复用）
  *
