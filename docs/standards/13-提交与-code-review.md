@@ -11555,8 +11555,8 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   （「声明写得出来不算数，读的人在跑才算」，§11.23）。
 
   ```bash
-  pnpm check:premerge                 # 三段全跑，人眼看的报告
-  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（与默认逐字相同）
+  pnpm check:premerge                 # 三段全跑，人眼看的报告（手动默认跑全套）
+  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（手动与默认逐字相同；pre-push hook 自带 --light，不会出现 --full）
   pnpm check:premerge --json          # 机器可读（逐段给结论）
   pnpm check:premerge --skip-claims   # PR 里还没写合并信息时
   pnpm check:premerge --only=base     # 只跑一段（排查用）
@@ -11565,6 +11565,11 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   认不出的旗标**退 2 并点名**（ISSUE #2764）：拼错的旗标既不生效也不报错的那些年里，
   「我加了全套那一档」这句话没有任何依据 —— 2 的读法是「这一跳没有结论」，不是「跑过了且绿」。
   `--full` 与 `--light` 同时给同样退 2（两个方向的口号同时出现时，入口不替人挑档）。
+  **本地 pre-push 默认轻档（改判：本地不跑重档，重档放 CI）**：`.githooks/pre-push` 设
+  `COMFY_PREMERGE_LIGHT=1`，`premerge-proof.mjs` 据此给 `premerge-check.mjs` 追加 `--light`，
+  只跑本地形态档那几条（钩子调用形态 `node scripts/gates/premerge-proof.mjs "$1" "$2" <"$refs_in"`
+  不变）；跳过的重档由 `premerge-check` 逐组点名，**不算「全套凭证」**；重档仍在平台 PR 流水线
+  与每日兜底；要在本机跑全套用 `pnpm check:premerge --full`。
 
   **执行者不再是「人的记性」：这一跳现在挂在 push 上**（`.githooks/pre-push` →
   `scripts/gates/premerge-proof.mjs`）。本地看不到平台侧那次 squash 合并，而 push 是本地最后一个

@@ -30,6 +30,11 @@ command -v git-lfs >/dev/null 2>&1 || {
 }
 git lfs pre-push "$@" <"$refs_in" || exit $?
 
+# 本地 pre-push 只跑**轻档**（本地形态档），不在本机跑重档；重档交平台 PR 流水线 / CI
+# （硬规则 6 改判：本地不跑重档，重档放 CI；跳过的重档由 premerge-check 点名，不算「全套凭证」）。
+# `premerge-proof.mjs` 读这个 env 后给 `premerge-check.mjs` 追加 `--light`；钩子调用形态不变。
+export COMFY_PREMERGE_LIGHT=1
+
 # ── 合并前的固定动作（退 1 = 复算红了，退 2 = 没法复算，两者都不放行本次 push）──
 #
 # `"$1" "$2"` 是 git 给的「远端名 + 远端 URL」：推向镜像仓库 / 第三方备份远端时，
