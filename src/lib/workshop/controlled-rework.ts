@@ -360,6 +360,32 @@ export function planRework(input: ReworkInput): ReworkPlan {
 }
 
 /**
+ * 把 `ReworkPlan.versionInput` 摊成 `recordVersion`（content-version-store）入参；
+ * 未给 `newVersionId`（versionInput=null）→ null。纯函数；不写库。
+ */
+export function reworkVersionRecord(plan: ReworkPlan): {
+  entityId: string;
+  kind: ContentKind;
+  parentVersion?: number;
+  reason: string;
+  snapshot: unknown;
+} | null {
+  const versionInput = plan.versionInput;
+  if (versionInput === null) {
+    return null;
+  }
+  return {
+    entityId: versionInput.entityId,
+    kind: versionInput.kind,
+    ...(versionInput.parentVersion === undefined
+      ? {}
+      : { parentVersion: versionInput.parentVersion }),
+    reason: versionInput.reason,
+    snapshot: versionInput.snapshot,
+  };
+}
+
+/**
  * 把 `ReworkPlan` 落成新版本（复用 `appendVersion`）；不改原版本栈，不抹历史。
  * `versionInput` 为 null（未给 newVersionId）或 appendVersion 判据不通过 → 原样返回入参副本。
  */
