@@ -1299,6 +1299,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-pull-lifecycle.mjs": {
+      "what": "PR 生命周期三态（打开 / 关了没合 / 关了且合了）的折叠判据（ISSUE #5458）",
+      "why": "实现件：被 ship-branches.mjs 与 ship 的读数路径 import，它自己没有判决出口 —— 判成败的是 ship 的终态（build 的 data.status 与 PR 的 is_merged 两个原值）"
+    },
     "ship-pull-reuse.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
