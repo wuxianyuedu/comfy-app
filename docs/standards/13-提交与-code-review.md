@@ -202,6 +202,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-coverage-subdomain-thresholds.cjs # 覆盖率门槛的**覆盖面**：`src/lib` 的每个子域都得有门槛桶、且整目录在 `coverage.include` 里；零覆盖率数据依赖，所以「新增子域该设门槛」不必等次日全量（ISSUE #5444，口径见 11 §11.7 末节 / 18 §18.6）
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
+✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）
@@ -7824,6 +7825,63 @@ argv 必须与钩子逐字一致，`heavyGateRegistryProblems()` 在开跑前先
 ⚠️ 夹具必须**是它自己的 git 顶层**（`git init` + `git add -A`，`runCheck()` 在每次起判据前
 同步一次）：否则判据走「没按入库清单筛」那一档、面取磁盘原值，「入库的 N 份」这条读数
 就没有对象（实测 1 failed）。
+
+##### 13.5.14.2 `@ts-nocheck` 的逐份台账（ISSUE #5445）
+
+**立案现场**：`scripts/**` + `tests/**` 里有一批文件以 `// @ts-nocheck` 开头，整份从**类型
+判决面**上摘掉。`check-scripts-typecheck.cjs`（§13.5.14.1）知道这件事，但它管的是「还剩多少条
+tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**，于是它在那个读数里根本不可见。
+立案时实测：**103 份**带这条指令，其中 **97 份**写了理由、**6 份光秃**，而两者在判据眼里
+没有区别。其中 `check-doc-references.cjs`（`pnpm doc:check` 的唯一实现，AGENTS 硬规则 1
+点名的执行者）与 `render-doc-placeholders.cjs`（`pnpm doc:render` 的执行者）都在光秃那 6 份里
+—— **判据执行者自己不在类型判决面上，且没写理由**。
+
+**为什么它值一条判据**：本仓所有静态门禁都以「棘轮只降不升 / 新增零容忍」为口径（死导出、
+文件长度、函数长度、lint 规则、注释语言、脚本类型面皆是），而 `@ts-nocheck` 是唯一一条
+**新增即豁免、且由写它的人自己决定**的通道：写一行，那份文件从今天起不进类型面，**不红、
+不计数、不需要理由**。它不是理论风险 —— §13.5.14.1 记的「`ci-daily-build.mjs` 躺着两处死声明、
+`tsc --noEmit` 全绿」正是这一格的历史现场，而 `@ts-nocheck` 比**没被 import 到**更彻底：
+它连「被 import 进主 program」这条唯一入口也一并掐掉了。
+
+**这一档判什么**（`node scripts/gates/check-ts-nocheck-ledger.cjs`，退 0 / 1 / 2 = 过 / 阻断 / 没结论）：
+
+| 方向                     | 判据                                                                                         | 不做会怎样                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **清单外新增**           | 源码里有 `@ts-nocheck`、台账 `scripts/gates/.ts-nocheck-baseline.json` 里没有它 ⇒ 红         | 「写一行就生效」的通道原样留着，这就是本单要关的那一格                             |
+| **台账陈旧（双向拦）**   | 台账里有、源码里已经没有了 ⇒ 红                                                              | 收紧一份却把条目留着，这张表就开始说假话，而它此后不会再有任何一次机会被发现（同 `check-eslint-exemptions.cjs` 判陈旧豁免那条理由） |
+| **逐条必须有理由**       | 源码那一行的 `-- <原因>` 与台账的 `reason` 都要过下限（12 字）且不是占位说法                | 「历史遗留」说的是「这件事还没有答案」，而这一格要的正是答案                       |
+
+三条口径各有一处**刻意**：
+
+- **台账里不记份数**。份数是**读数**（`parseNocheck` 每次现算），写进台账就是第二份会漂的
+  副本 —— §13.5.14.1 的 `face` 字段 2026-11-01 一天里被 8 个人各改一次（#2939…#2955）就是
+  这个形状。账本只记**判断**：这份文件属于哪一类（`kind`：判据执行者 / 纯 Node 宿主 /
+  一次性工具，用来回答「退出条件是什么」）、以及它凭什么还进不了类型面。
+- **判据自己的落点不进扫描面**（`SELF_FILES`）。判据被拷进临时夹具时那一份自己就带着
+  `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」—— 不剔的话每一次夹具跑都多出一份
+  「清单外新增」，与「这条判据自己是不是干净」根本不是一件事。同目录依赖
+  `gate-scan-read.cjs` 由 `copyGateDeps()` 自动带进夹具，同一条口径。
+- **理由只判长度那一档对纯 ASCII 让路**：`scripts/build/*` 那批紧挨着「会被
+  `next-code-frame` 渲染到」的构建期模块（§12.4.6 的 ASCII 例外），英文一句
+  `build-time script: runs outside the Next module graph` 已经是完整回答。
+
+**执行者**（`check-gate-executors.cjs` 认的那一份，本文不抄）：`.githooks/pre-commit` 的 **D0**
+那一步「`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）」、`pnpm check:all` 的
+`tsNocheckLedger` 一项、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」。**为什么在 D0**：
+纯读文件 + 正则、零网络零子进程（实测 < 0.3s），而豁免必须在**引入它的那一笔**上被拦 ——
+挪到平台侧就是让下一个动那个文件的人替它付账（同 `check-tracked-secrets` 的 D0 理由）。
+人在本地想单跑：`node scripts/gates/check-ts-nocheck-ledger.cjs`；`--staged` 只收窄**消息面**
+（新增 / 理由按暂存面过滤），**陈旧那一向仍然全量判** —— 删掉源码的提交不带台账一起收敛，
+这张表从那一刻起就在说假话。
+
+**`--update` 只做加法**：它把**有理由**的新增收进台账，光秃的当场拒绝并**退 1**（「拒绝登记」
+退 0 的语义是「额度已收到」，而一份也没进账 —— 那是假绿）。陈旧条目的清理是判断（删了？
+改名了？），让脚本自己删就是「手改一下就把额度腾出来」的另一条通道。
+
+规则自测：`tests/ts-nocheck-ledger.test.ts`（18 条）—— 纯判决（`judge` / `reasonDefect` /
+`parseNocheck` / `narrowToStaged` 四支各喂夹具）与临时夹具检出里的真子进程（新增红 / 陈旧红 /
+台账缺失退 2 / JSON 坏退 2 / 面为空退 2 / `--report` 不参与退码 / `--update` 只加不减且
+拒退 0），外加一条**真仓正控**（本仓台账今天必须对得上）。
 
 #### 13.5.15 依赖构建脚本 ⇄ `allowBuilds` 对账（`node scripts/gates/check-allow-builds.cjs`）
 

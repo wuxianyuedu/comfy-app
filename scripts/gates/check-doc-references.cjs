@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @ts-nocheck
+// @ts-nocheck -- `pnpm doc:check` 的唯一实现：判的是文档里的引用 ⇄ 权威源，输入是同目录的事实表
 /**
  * check-doc-references.cjs — 文档引用一致性校验（pnpm doc:check）
  *

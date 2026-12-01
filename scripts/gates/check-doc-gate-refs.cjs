@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @ts-nocheck
+// @ts-nocheck -- `doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表
 /**
  * check-doc-gate-refs.cjs — 「文档怎么引用门禁」那三条判据（由 check-doc-references.cjs 调用）
  *
