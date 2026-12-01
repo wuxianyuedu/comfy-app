@@ -3,25 +3,19 @@
 /**
  * VideoViewer —— 「把一个视频看全」的通用出口（规范 16 §16.2.4.21：媒体渲染复用 `MediaThumbnail`）。
  * 用法：`<ViewableVideo>` 缩略图 + 点开，或受控 `<VideoViewer>`。
- * 播放 / 进度 / 音量 / 全屏都交给系统原生控件，本组件只负责「给足画布 + 标题 / 尺寸 / 时长读数 +
- * 统一关闭出口」（Esc / 点遮罩 / 右上角 ✕ 都走 `ui/dialog`）。
+ * 外壳（弹窗 / 头部 / 缩放工具 / 画布 / 底部提示）与图片查看器共用 `MediaViewerFrame`；
+ * 播放 / 进度 / 音量 / 全屏仍交给系统原生控件，本文件只决定「标题 / 元数据 / 里面放哪个视频」。
  * 刻意不做剪辑、转码、逐帧步进与播放列表：那是编辑器，不是查看器（与 `ui/image-viewer` 同一取舍）。
  */
 
 import { useState } from "react";
-import { Film, Maximize2, Minus, Play, Plus, X } from "lucide-react";
+import { Film, Play } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
-import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
-import { SelectChip } from "~/components/ui/select-chip";
-import { useMediaZoomPan } from "~/components/ui/use-media-zoom-pan";
+import { MediaViewerFrame } from "~/components/ui/media-viewer-frame";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
 import { formatDurationMs } from "~/lib/time-format";
-
-/** 画布内单边留白（px）：视频不贴边，也参与「适应窗口」的可视区折算（与图片查看器同口径）。 */
-const VIEWPORT_PADDING = 16;
 
 /** 弹窗尺寸：贴视口但留出四周余量。视频以「完整画面」为先，宽度上限给到 1800px。 */
 const VIEWER_POPUP_WIDTH = "w-[min(96vw,1800px)]";
@@ -72,19 +66,6 @@ export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps)
     });
   };
 
-  /* 缩放 / 滚轮 / 拖拽与图片查看器共用 `use-media-zoom-pan`：滚轮锚点、滚动位置对齐、
-   * 拖拽节流都不是第二份。视频多一层「没放大时不接管指针」，保证点击画面仍能播放 / 暂停。 */
-  const {
-    contentRef,
-    dragEnabled,
-    handlePointerCancel,
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp,
-    scrollerRef,
-    zoom,
-  } = useMediaZoomPan({ naturalSize: meta?.size ?? null, padding: VIEWPORT_PADDING });
-
   if (src === null || src === "") {
     return null;
   }
@@ -92,170 +73,58 @@ export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps)
   const title = firstText(label, alt) ?? "视频查看";
   const sizeText = meta?.size ? `${meta.size.width} × ${meta.size.height}` : null;
   const durationText = formatDurationMs(meta?.durationMs ?? null);
-  /* 尺寸未知时先按「不超过可视区」显示，读到自然尺寸再切成像素尺寸（与图片查看器同口径）。 */
-  const mediaStyle = meta?.size
-    ? {
-        width: Math.round(meta.size.width * zoom.scale),
-        height: Math.round(meta.size.height * zoom.scale),
-      }
-    : undefined;
-  const mediaClass =
-    mediaStyle === undefined
-      ? "block max-h-full max-w-full rounded-lg"
-      : "block max-h-none max-w-none rounded-lg";
-  const modeLabel =
-    zoom.mode === "fit" ? "适应窗口" : zoom.mode === "actual" ? "原始大小" : "自定义缩放";
 
   return (
-    <Dialog
-      onOpenChange={(next) => {
-        if (!next) onClose();
+    <MediaViewerFrame
+      bodyHeightClass={VIEWER_BODY_HEIGHT}
+      description="视频查看器：原生控件可播放、拖动进度与全屏；可缩放、拖拽平移，按 Esc 关闭"
+      footerHint="原生控件：播放 / 进度 / 音量 / 全屏 · 滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 / 原始大小"
+      footerRight="静音打开，可在控件里开声音 · Esc 关闭"
+      icon={<Film aria-hidden="true" size={15} />}
+      label={title}
+      meta={
+        durationText === null ? undefined : (
+          <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">{durationText}</span>
+        )
+      }
+      naturalSize={meta?.size ?? null}
+      onClose={onClose}
+      popupClassName={VIEWER_POPUP_WIDTH}
+      renderMedia={({ scale }) => {
+        /* 尺寸未知时先按「不超过可视区」显示，读到自然尺寸再切成像素尺寸（与图片查看器同口径）。 */
+        const style = meta?.size
+          ? {
+              width: Math.round(meta.size.width * scale),
+              height: Math.round(meta.size.height * scale),
+            }
+          : undefined;
+        return (
+          <MediaThumbnail
+            alt={alt}
+            as="video"
+            autoPlay
+            className={
+              style === undefined
+                ? "block max-h-full max-w-full rounded-lg"
+                : "block max-h-none max-w-none rounded-lg"
+            }
+            controls
+            draggable={false}
+            fallback={VIDEO_FALLBACK}
+            muted
+            onDurationChange={(event) => {
+              capture(event.currentTarget);
+            }}
+            onLoad={capture}
+            preload="auto"
+            src={src}
+            style={style}
+          />
+        );
       }}
-      open
-    >
-      <DialogContent
-        className="bg-transparent p-0 ring-0"
-        data-slot="video-viewer"
-        popupClassName={VIEWER_POPUP_WIDTH}
-        showCloseButton={false}
-      >
-        <div
-          className={`border-border bg-panel flex flex-col overflow-hidden rounded-2xl border ${VIEWER_BODY_HEIGHT}`}
-        >
-          <div className="border-border-subtle flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <Film aria-hidden="true" className="text-ink-muted shrink-0" size={15} />
-              <Hint label={title}>
-                <DialogTitle className="text-ink min-w-0 truncate text-sm font-semibold">
-                  {title}
-                </DialogTitle>
-              </Hint>
-              {sizeText !== null && (
-                <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">{sizeText}</span>
-              )}
-              {durationText !== null && (
-                <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">
-                  {durationText}
-                </span>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                aria-label="缩小"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomOut}
-                size="icon-sm"
-                title="缩小"
-                variant="ghost"
-              >
-                <Minus data-icon="inline-start" size={14} />
-              </Button>
-              <span
-                className="text-ink-muted text-2xs w-12 text-center tabular-nums"
-                data-testid="video-viewer-percent"
-              >
-                {zoom.percent}%
-              </span>
-              <Button
-                aria-label="放大"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomIn}
-                size="icon-sm"
-                title="放大"
-                variant="ghost"
-              >
-                <Plus data-icon="inline-start" size={14} />
-              </Button>
-              {/* 缩放档位「一排里选一个」走 SelectChip（与图片查看器同一形态）。 */}
-              <div aria-label="缩放档位" className="flex items-center gap-0.5" role="radiogroup">
-                <SelectChip
-                  className="gap-1 px-2 py-1"
-                  onClick={zoom.fit}
-                  selected={zoom.mode === "fit"}
-                  shape="compact"
-                >
-                  适应窗口
-                </SelectChip>
-                <SelectChip
-                  className="gap-1 px-2 py-1"
-                  onClick={zoom.actualSize}
-                  selected={zoom.mode === "actual"}
-                  shape="compact"
-                >
-                  <Maximize2 data-icon="inline-start" size={11} />
-                  原始大小
-                </SelectChip>
-              </div>
-              <Button
-                aria-label="关闭"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={onClose}
-                size="icon-sm"
-                title="关闭"
-                variant="ghost"
-              >
-                <X data-icon="inline-start" size={15} />
-              </Button>
-            </div>
-          </div>
-
-          {/* 画布：视频完整显示（`object-contain`）并由原生控件接管播放 / 进度 / 音量 / 全屏；
-              放大 / 拖拽 / 滚轮见共用 hook（`use-media-zoom-pan`）。 */}
-          <div
-            className={`bg-canvas-deep relative min-h-0 flex-1 touch-none overflow-auto overscroll-contain ${
-              dragEnabled ? "cursor-grab active:cursor-grabbing" : ""
-            }`}
-            data-testid="video-viewer-canvas"
-            onDoubleClick={zoom.toggleFitActual}
-            onPointerCancel={handlePointerCancel}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            ref={scrollerRef}
-          >
-            <div
-              className="flex h-max min-h-full w-max min-w-full items-center justify-center"
-              data-testid="video-viewer-content"
-              ref={contentRef}
-              style={{ padding: VIEWPORT_PADDING }}
-            >
-              <MediaThumbnail
-                alt={alt}
-                as="video"
-                autoPlay
-                className={mediaClass}
-                controls
-                draggable={false}
-                fallback={VIDEO_FALLBACK}
-                muted
-                onDurationChange={(event) => {
-                  capture(event.currentTarget);
-                }}
-                onLoad={capture}
-                preload="auto"
-                src={src}
-                style={mediaStyle}
-              />
-            </div>
-          </div>
-
-          <div className="border-border-subtle text-ink-fainter text-2xs flex h-8 shrink-0 items-center justify-between gap-3 border-t px-4">
-            <span className="truncate">
-              原生控件：播放 / 进度 / 音量 / 全屏 · 滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 /
-              原始大小
-            </span>
-            <span className="shrink-0" data-testid="video-viewer-mode">
-              {modeLabel}
-            </span>
-            <span className="shrink-0">静音打开，可在控件里开声音 · Esc 关闭</span>
-          </div>
-        </div>
-
-        <DialogDescription className="sr-only">
-          视频查看器：原生控件可播放、拖动进度与全屏；可缩放、拖拽平移，按 Esc 关闭
-        </DialogDescription>
-      </DialogContent>
-    </Dialog>
+      sizeText={sizeText}
+      testId="video-viewer"
+    />
   );
 }
 

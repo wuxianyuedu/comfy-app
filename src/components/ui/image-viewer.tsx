@@ -2,23 +2,18 @@
 
 /**
  * ImageViewer —— 「把一张图看全」的通用出口（规范 16 §16.2.3；缩略图 / 失败兜底复用 §16.2.4.21 的 `MediaThumbnail`）。用法：`<ViewableImage>` 缩略图 + 点开，或受控 `<ImageViewer>`。
- * 滚轮缩放以光标为锚点；拖拽期间只改 transform、松手才写滚动偏移（逐帧写 `scrollLeft` 是主线程滚动，大图 120Hz 明显卡顿）。1:1 直接按像素给宽高，不用 `transform: scale`；Esc / 遮罩 / 关闭走 `ui/dialog`。
+ * 外壳（弹窗 / 头部 / 缩放工具 / 画布 / 底部提示）与视频查看器共用 `MediaViewerFrame`；
+ * 本文件只决定「标题 / 元数据 / 里面放哪张图」。1:1 直接按像素给宽高，不用 `transform: scale`。
  * 刻意不做旋转 / 翻转 / 下载与相邻图切换：那是另一件事，塞进来会变成半成品编辑器。
  */
 
 import { useState } from "react";
-import { Maximize2, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { ZoomIn } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
-import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
-import { SelectChip } from "~/components/ui/select-chip";
-import { useMediaZoomPan } from "~/components/ui/use-media-zoom-pan";
+import { MediaViewerFrame } from "~/components/ui/media-viewer-frame";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
-
-/** 画布内单边留白（px）：图片不贴边，也参与「适应窗口」的可视区折算。 */
-const VIEWPORT_PADDING = 16;
 
 /** 弹窗尺寸：贴视口但留出四周余量，且不挡住底部状态栏。
  *  上限给足（2400×1300）：宽屏 / 4K 下 1400×880 会在两侧留出大片死区、
@@ -49,188 +44,57 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
   } | null>(null);
   const natural = loaded?.src === src ? loaded.size : null;
 
-  /* 缩放 / 滚轮 / 拖拽的交互全部共用 `use-media-zoom-pan`（视频查看器是同一份）；
-   * 本文件只保留「画布长什么样、工具栏怎么排」。 */
-  const {
-    contentRef,
-    dragEnabled,
-    handlePointerCancel,
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp,
-    scrollerRef,
-    zoom,
-  } = useMediaZoomPan({ naturalSize: natural, padding: VIEWPORT_PADDING });
-  const naturalWidth = natural?.width ?? null;
-  const naturalHeight = natural?.height ?? null;
-
   if (src === null || src === "") {
     return null;
   }
 
   const title = firstText(label, alt) ?? "图片查看";
-  /* 尺寸未知（解码中）时先按「不超过可视区」显示，读到自然尺寸再切成像素尺寸
-   * —— 直接按 1:1 渲染会让大图在第一帧撑出容器，看着像抖了一下。 */
-  const mediaStyle =
-    naturalWidth !== null && naturalHeight !== null
-      ? {
-          width: Math.round(naturalWidth * zoom.scale),
-          height: Math.round(naturalHeight * zoom.scale),
-        }
-      : undefined;
-  const mediaClass =
-    mediaStyle === undefined
-      ? "block max-h-full max-w-full object-contain select-none"
-      : "block max-h-none max-w-none select-none";
-  const modeLabel =
-    zoom.mode === "fit" ? "适应窗口" : zoom.mode === "actual" ? "原始大小" : "自定义缩放";
+  const sizeText = natural ? `${natural.width} × ${natural.height}` : null;
 
   return (
-    <Dialog
-      onOpenChange={(next) => {
-        if (!next) onClose();
+    <MediaViewerFrame
+      bodyHeightClass={VIEWER_BODY_HEIGHT}
+      description="图片查看器：可缩放、拖拽平移，按 Esc 关闭"
+      footerHint="滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 / 原始大小"
+      footerRight="Esc 关闭"
+      icon={<ZoomIn aria-hidden="true" size={15} />}
+      label={title}
+      naturalSize={natural}
+      onClose={onClose}
+      popupClassName={VIEWER_POPUP_WIDTH}
+      renderMedia={({ scale }) => {
+        /* 尺寸未知（解码中）时先按「不超过可视区」显示，读到自然尺寸再切成像素尺寸
+         * —— 直接按 1:1 渲染会让大图在第一帧撑出容器，看着像抖了一下。 */
+        const style = natural
+          ? {
+              width: Math.round(natural.width * scale),
+              height: Math.round(natural.height * scale),
+            }
+          : undefined;
+        return (
+          <MediaThumbnail
+            alt={alt}
+            className={
+              style === undefined
+                ? "block max-h-full max-w-full object-contain select-none"
+                : "block max-h-none max-w-none select-none"
+            }
+            draggable={false}
+            fallback={<span className="text-ink-fainter text-xs">图片不可用</span>}
+            onLoad={(media) => {
+              const size = readNaturalSize(media);
+              if (size) {
+                setLoaded({ src, size });
+              }
+            }}
+            src={src}
+            style={style}
+          />
+        );
       }}
-      open
-    >
-      <DialogContent
-        className="bg-transparent p-0 ring-0"
-        data-slot="image-viewer"
-        popupClassName={VIEWER_POPUP_WIDTH}
-        showCloseButton={false}
-      >
-        <div
-          className={`border-border bg-panel flex flex-col overflow-hidden rounded-2xl border ${VIEWER_BODY_HEIGHT}`}
-        >
-          <div className="border-border-subtle flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <ZoomIn aria-hidden="true" className="text-ink-muted shrink-0" size={15} />
-              <Hint label={title}>
-                <DialogTitle className="text-ink min-w-0 truncate text-sm font-semibold">
-                  {title}
-                </DialogTitle>
-              </Hint>
-              {naturalWidth !== null && naturalHeight !== null && (
-                <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">
-                  {naturalWidth} × {naturalHeight}
-                </span>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                aria-label="缩小"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomOut}
-                size="icon-sm"
-                title="缩小"
-                variant="ghost"
-              >
-                <Minus data-icon="inline-start" size={14} />
-              </Button>
-              <span
-                className="text-ink-muted text-2xs w-12 text-center tabular-nums"
-                data-testid="image-viewer-percent"
-              >
-                {zoom.percent}%
-              </span>
-              <Button
-                aria-label="放大"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomIn}
-                size="icon-sm"
-                title="放大"
-                variant="ghost"
-              >
-                <Plus data-icon="inline-start" size={14} />
-              </Button>
-              {/* 缩放档位「一排里选一个」走 SelectChip（规范 16 §16.2.4.75）。旧形态手搓三元 + `bg-surface-2`，且没钉字色悬停，`ghost` 的 `hover:text-foreground` 会把已选中那枚字色翻回未选中档。
-                  注意 `zoom.mode` 还有第三种 `manual`（滚轮 / ± 按钮缩出来的自由倍数）—— 那时两枚都不选中，正是单选组「可以都不选」的合法状态（双击画布会收回前两档）。 */}
-              <div aria-label="缩放档位" className="flex items-center gap-0.5" role="radiogroup">
-                <SelectChip
-                  className="gap-1 px-2 py-1"
-                  onClick={zoom.fit}
-                  selected={zoom.mode === "fit"}
-                  shape="compact"
-                >
-                  适应窗口
-                </SelectChip>
-                <SelectChip
-                  className="gap-1 px-2 py-1"
-                  onClick={zoom.actualSize}
-                  selected={zoom.mode === "actual"}
-                  shape="compact"
-                >
-                  <Maximize2 data-icon="inline-start" size={11} />
-                  原始大小
-                </SelectChip>
-              </div>
-              <Button
-                aria-label="关闭"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={onClose}
-                size="icon-sm"
-                title="关闭"
-                variant="ghost"
-              >
-                <X data-icon="inline-start" size={15} />
-              </Button>
-            </div>
-          </div>
-
-          {/* 画布：双击切换适应窗口 / 原始大小；滚轮与拖拽见上方 handler。 */}
-          <div
-            className={`bg-canvas-deep relative min-h-0 flex-1 touch-none overflow-auto overscroll-contain ${
-              dragEnabled ? "cursor-grab active:cursor-grabbing" : ""
-            }`}
-            data-testid="image-viewer-canvas"
-            onDoubleClick={zoom.toggleFitActual}
-            onPointerCancel={handlePointerCancel}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            ref={scrollerRef}
-          >
-            {/* 内层用 `w-max min-w-full h-max min-h-full` + 居中：图比可视区小时
-                居中显示，比可视区大时内层恰好等于图宽/高，`justify-center` 不再
-                产生偏移（经典 flex 居中会裁掉溢出内容的左/上边缘）。 */}
-            <div
-              className="flex h-max min-h-full w-max min-w-full items-center justify-center"
-              data-testid="image-viewer-content"
-              ref={contentRef}
-              style={{ padding: VIEWPORT_PADDING }}
-            >
-              <MediaThumbnail
-                alt={alt}
-                className={mediaClass}
-                draggable={false}
-                fallback={<span className="text-ink-fainter text-xs">图片不可用</span>}
-                onLoad={(media) => {
-                  const size = readNaturalSize(media);
-                  if (size) {
-                    setLoaded({ src, size });
-                  }
-                }}
-                src={src}
-                style={mediaStyle}
-              />
-            </div>
-          </div>
-
-          <div className="border-border-subtle text-ink-fainter text-2xs flex h-8 shrink-0 items-center justify-between gap-3 border-t px-4">
-            <span className="truncate">
-              滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 / 原始大小
-            </span>
-            <span className="shrink-0" data-testid="image-viewer-mode">
-              {modeLabel}
-            </span>
-          </div>
-        </div>
-
-        <DialogDescription className="sr-only">
-          图片查看器：可缩放、拖拽平移，按 Esc 关闭
-        </DialogDescription>
-      </DialogContent>
-    </Dialog>
+      sizeText={sizeText}
+      testId="image-viewer"
+    />
   );
 }
 
