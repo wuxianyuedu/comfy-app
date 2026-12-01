@@ -49,7 +49,13 @@
   `auditNotGates()` 把 `onDemand` 算进「它在账上」的第三张表，孤儿判定按文件真身
   （`scripts/**`）而不是判据表比，屏幕上那一格念的也是台账在册条数
   （`tests/gate-executors.test.ts` 同一口径改齐）。
-- 栅栏那一格跟着涨：`check-gate-executors.cjs` 新写的 `gateArgsScripts()` / `auditNotGates()`
-  签名把这条声明的份数从 80 抬到 91，`scripts/gates/.tsc-diagnostic-executors.json` 的
-  `gate-executor-claim` 基线按实测值手工改成 91（这一步刻意不给 `--update`：上涨的意思是
-  「多了一处没人回答过的声明」，让一个旗标替人回答，这条判据就当场作废）。
+- **类型层台账的基线补到实测**（`scripts/gates/.tsc-diagnostic-executors.json` 的
+  `gate-executor-claim.baseline["scripts/gates/check-gate-executors.cjs"]`：80 → 91）。
+  上一轮 `check-gate-executors.cjs` 新增 11 处 JSDoc / 类型注解（`gateArgsScripts()` 与
+  `auditNotGates()` 的第三个入参族），而「声明行零增量」那条判据要**手工**改基线 ——
+  `--update` 只许降不许升（让旗标替人回答，这条判据就当场作废）。这一条的执行者是
+  `.githooks/pre-commit` 的 D 组「类型层声明 ⇄ 执行者」步，本地默认档不跑它；
+  兜住它的是 GA `pr-gate` 的「固定结构用例」格（`tests/tsc-diagnostic-executors.test.ts`
+  在 C 组固定清单里，真仓上把判据跑一遍），本轮红的就是这一格。
+  新增的 11 处声明都已逐条核过：它们由 `check-gate-executors.cjs` 自己的
+  `checkGateExecutors()` 读者收进 tsc 判决面，执行者是 `判据执行者台账` 那一格（§13.5.12）。
