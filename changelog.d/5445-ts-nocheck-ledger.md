@@ -15,3 +15,8 @@
   reserved character \``），GA 侧因此一行都跑不起来，`受影响用例`/`固定结构用例` 两格的
   失败是它的下游而不是自身读数。改成带引号的字符串形态（`` - name: '`@ts-nocheck` 台账' ``），
   名字逐字不变（门格总账 / `GA_STEP_RE` 仍认同一格）。
+
+- 两侧门禁清单同批补上这一档：`pnpm check:all` 的 `tsNocheckLedger`（`quality-gate.mjs`）与
+  Windows 双击入口的 `-Mode tsNocheckLedger`（`quality-gate.ps1` 的 `$Blocks` + `ValidateSet`）
+  是**同一份判定的两个入口**，只写一侧时 `tests/ps1-consistency.test.ts` 的「两侧门禁名集合
+  一致」会红（PR #5537 的 CI 现场）。
