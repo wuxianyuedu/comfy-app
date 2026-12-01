@@ -619,7 +619,7 @@
 - [ ] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段** + `allowBuilds` 手工清单疑漏 `sharp`。证据：`pnpm-workspace.yaml`（grep packages = 0）；`pnpm-lock.yaml:12198`。
 - [ ] **C6 生产 CSP 仍 `'unsafe-inline'`**，无 nonce/hash / `object-src 'none'` / `upgrade-insecure-requests` / `report-uri`。证据：`next.config.js:109-112`。
 - [ ] **C7 未关 `poweredByHeader`**；`typescript.ignoreBuildErrors:true`。证据：`next.config.js`（0 命中）/ `:17-19`。
-- [ ] **C8 `shadcn` CLI 错放 `dependencies`**。证据：`package.json:83`。
+- [ ] **C8 `shadcn` CLI 声明却无人 import；依赖分组待判**。证据：`package.json` `devDependencies` 含 `"shadcn": "^4.22.1"`（实际在 devDependencies，非 `dependencies`）；`grep -rn "from \"shadcn\"" src/ tests/ scripts/ tools/` → 0 命中；此前「无机器判据」由 `pnpm deps:unused`（knip，ISSUE #5423）补读。原记「错放 `dependencies`、package.json:83」与实际不符。shadcn 移 prod/dev 是判断，不在本单硬改。
 - [x] **D1 日志无轮转无上限 —— 已闭合，且台账原描述本身是过时的（ISSUE #1611 阶段三 D 段盘点）**。
       **主通道**在 ISSUE #1326 就闭环了：一次启动一份文件（`<来源>-<YYYYMMDD-HHmmss>.log`）+ `pruneRuntimeLogFiles` 每来源留 20 份 + 用例 + 规范 07 §7.29 写明 ——
       台账那句「固定名 `app-runtime.log` 纯 append」说的**不是**主通道。
