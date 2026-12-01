@@ -272,65 +272,27 @@ describe("HistoryTaskCard 错误提示条（ISSUE #4630 / #4665）", () => {
   });
 });
 
-describe("悬停才显示错误与操作（#5415 实验）", () => {
+describe("悬停才显示错误与操作（#5415 / #5607）", () => {
   const failedTask: TaskItem = {
     ...task,
     status: "FAILED",
     error: "这条应当失败",
   };
 
-  /** 错误条 / 动作排外面那层「收起栅格」（错误条的祖先两层、动作排的祖先两层）。 */
-  function revealGridOf(el: Element | null | undefined): Element | null {
-    return el?.parentElement?.parentElement ?? null;
-  }
-
-  const detailButton = () => screen.getByRole("button", { name: "查看这一条的任务详情" });
-
-  it("开关关闭时不收起（没有 grid-rows 收起类），两组信息始终展开", () => {
+  it("开关关闭时两组信息在卡片流内，始终可见", () => {
     renderCard({ task: failedTask });
     expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
-    const errorGrid = revealGridOf(screen.getByRole("alert"));
-    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
-    for (const el of [errorGrid, actionsGrid]) {
-      /* 关档时收起类整串是空的 ⇒ 没有 grid-rows-[0fr]，始终展开。 */
-      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(false);
-      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
-    }
+    expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeInTheDocument();
   });
 
-  it("开启后默认收起（0 高度、无空白），悬停 / 聚焦才展开，内容仍在 DOM", () => {
+  it("开关开启后收进覆盖面板，内容仍在 DOM 与无障碍树里", () => {
     renderCard({ task: failedTask, hoverReveal: true });
-    expect(document.querySelector('[data-hover-reveal="true"]')).not.toBeNull();
-
-    const errorGrid = revealGridOf(screen.getByRole("alert"));
-    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
-    for (const el of [errorGrid, actionsGrid]) {
-      /* 只在支持 hover 的设备上收起到 0fr（真压到 0 高度 ⇒ 不留空白）； */
-      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
-      /* 骨架是展开的（触屏/焦点走到时可见），悬停 / 聚焦再展开。 */
-      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
-      expect(el?.classList.contains("group-hover:grid-rows-[1fr]")).toBe(true);
-      expect(el?.classList.contains("group-focus-within:grid-rows-[1fr]")).toBe(true);
-      /* 0fr 必须配 min-h-0 + overflow-hidden，否则 grid 项的 min-height:auto 压不下去。 */
-      expect(el?.firstElementChild?.classList.contains("min-h-0")).toBe(true);
-      expect(el?.firstElementChild?.classList.contains("overflow-hidden")).toBe(true);
-    }
-    /* 内容仍在 DOM 与无障碍树里：Tab 聚焦按钮时 focus-within 能把它唤出。 */
+    const panel = document.querySelector('[data-hover-panel="true"]');
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
-  });
-
-  it("纯触屏兜底：收起只发生在 hover 设备，触屏上两组信息保持展开（#5415）", () => {
-    renderCard({ task: failedTask, hoverReveal: true });
-    for (const el of [
-      revealGridOf(screen.getByRole("alert")),
-      revealGridOf(detailButton().closest("div.border-t")),
-    ]) {
-      /* classList.contains 按完整 token 判：裸的 grid-rows-[0fr] 不存在 ⇒ 没带媒体
-       * 条件的收起不会发生，触屏（hover:none）上保持 base 的 grid-rows-[1fr] 展开。 */
-      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
-      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
-      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
-    }
   });
 });
 
@@ -408,6 +370,27 @@ describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反
     expect(screen.queryByLabelText("参考图")).toBeNull();
     expect(screen.queryByText(/^尺寸 /)).toBeNull();
     expect(screen.queryByText(/^时长 /)).toBeNull();
+  });
+});
+
+describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
+  it("悬停档把错误条与动作排收进绝对定位面板，卡片占位不随悬停变化", () => {
+    renderCard({ hoverReveal: true });
+    const root = document.querySelector<HTMLElement>('[data-hover-reveal="true"]');
+    expect(root?.className).not.toContain("grid-rows-[0fr]");
+    expect(root?.className).toContain("overflow-visible");
+
+    const panel = document.querySelector<HTMLElement>('[data-hover-panel="true"]');
+    expect(panel?.className).toContain("absolute");
+    expect(panel?.className).toContain("top-full");
+    expect(panel?.className).toContain("opacity-0");
+    expect(panel?.className).toContain("group-hover:opacity-100");
+    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeTruthy();
+  });
+
+  it("常规档不挂覆盖层，动作排仍在卡片流内", () => {
+    renderCard({ hoverReveal: false });
+    expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
   });
 });
 
