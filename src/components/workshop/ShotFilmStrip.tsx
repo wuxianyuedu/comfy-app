@@ -29,10 +29,13 @@ function isReviewed(shot: Shot): boolean {
  *（没有「当前镜头」概念，语义是导航动作，不挂 `aria-selected`）与假进度（帧底那根条只表达状态，百分比在镜头卡里给真数）。
  */
 export function ShotFilmStrip({
+  layout = "strip",
   shots,
   onJump,
   selectedId,
 }: {
+  /** 版式：`strip` = 一排横向胶片带；`grid` = 铺满左列的镜头板（缩略图 + 状态标题）。 */
+  layout?: "strip" | "grid";
   /** 跳到某一镜（由调用处决定是滚动定位还是同时展开那张卡）。 */
   onJump: (shot: Shot) => void;
   /** 选中某一镜（ISSUE #5324）：给了才渲染选中态，不给仍是纯导航胶片带。 */
@@ -67,66 +70,104 @@ export function ShotFilmStrip({
         </span>
       </div>
 
-      {/* 横向滚动条走 `.custom-scrollbar`（globals.css 里那份），不自绘滚动条 */}
-      <div className="custom-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+      {/* 横向滚动条走 `.custom-scrollbar`（globals.css 里那份），不自绘滚动条。
+          `grid` 版式是镜头板：按可用宽度自动铺列，缩略图用 16:9，扫描面积大得多。 */}
+      <div
+        className={
+          layout === "grid"
+            ? "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2"
+            : "custom-scrollbar flex gap-1.5 overflow-x-auto pb-1"
+        }
+      >
         {shots.map((shot) => {
           const frame = shotFrameView(shot.status);
           const heading = shot.sceneHeading?.trim();
-          return (
+          const frameButton = (
+            <Button
+              aria-label={`跳到镜头 ${formatShotIndex(shot.index)}${heading ? ` · ${heading}` : ""} · ${frame.label}`}
+              aria-selected={selectedId === undefined ? undefined : selectedId === shot.id}
+              className={
+                layout === "grid"
+                  ? `relative aspect-video w-full overflow-hidden rounded-lg border p-0 transition-colors${
+                      selectedId === shot.id
+                        ? " border-primary ring-primary/40 ring-2"
+                        : shot.status === "failed"
+                          ? " border-destructive/50 bg-destructive/10"
+                          : " border-border bg-subtle hover:bg-surface-2"
+                    }`
+                  : // 固定尺寸 + 不收缩：一帧被压扁，整条带子的对齐就没了。
+                    // `p-0` 把按钮内边距让给封面；状态条贴在底边，不参与布局。
+                    `relative size-16 shrink-0 overflow-hidden rounded-lg border p-0 transition-colors${
+                      selectedId === shot.id
+                        ? " border-primary ring-primary/40 ring-2"
+                        : shot.status === "failed"
+                          ? " border-destructive/50 bg-destructive/10"
+                          : " border-border bg-subtle hover:bg-surface-2"
+                    }`
+              }
+              onClick={() => {
+                onJump(shot);
+              }}
+              type="button"
+              variant="ghost"
+            >
+              {shot.imageUrl !== undefined && shot.imageUrl !== "" ? (
+                <MediaThumbnail alt="" className="size-full object-cover" src={shot.imageUrl} />
+              ) : (
+                /* 还没有成图：给出镜号本身，而不是一个灰块 —— 空帧也要说得出
+                   「这是第几镜、还没出图」。 */
+                <span className="text-ink-fainter flex size-full items-center justify-center text-sm tabular-nums">
+                  {formatShotIndex(shot.index)}
+                </span>
+              )}
+
+              {/* 镜角标：有封面时盖在图上，仍要能看出是第几镜 */}
+              {shot.imageUrl !== undefined && shot.imageUrl !== "" && (
+                <span className="text-4xs absolute top-0.5 left-0.5 rounded bg-black/60 px-1 leading-4 text-white tabular-nums">
+                  {formatShotIndex(shot.index)}
+                </span>
+              )}
+
+              {isReviewed(shot) && (
+                <Badge
+                  aria-hidden
+                  className="pointer-events-none absolute top-0.5 right-0.5"
+                  size="xs"
+                  tone="success"
+                >
+                  已评审
+                </Badge>
+              )}
+
+              <span aria-hidden className={`absolute inset-x-0 bottom-0 h-1 ${frame.barClass}`} />
+            </Button>
+          );
+
+          return layout === "grid" ? (
+            <div className="flex min-w-0 flex-col gap-1" key={shot.id}>
+              <Hint
+                label={`#${formatShotIndex(shot.index)} ${heading || displayValue(null)} · ${frame.label}`}
+              >
+                {frameButton}
+              </Hint>
+              {/* 镜头板标题：镜号 + 状态，空帧也能一眼扫出「哪一镜还没出图 / 挂了」。 */}
+              <div className="flex items-baseline justify-between gap-1 px-0.5">
+                <span className="text-ink-bright text-2xs truncate tabular-nums">
+                  #{formatShotIndex(shot.index)}
+                </span>
+                <span
+                  className={`text-2xs shrink-0 ${shot.status === "failed" ? "text-destructive" : "text-ink-fainter"}`}
+                >
+                  {frame.label}
+                </span>
+              </div>
+            </div>
+          ) : (
             <Hint
               key={shot.id}
               label={`#${formatShotIndex(shot.index)} ${heading || displayValue(null)} · ${frame.label}`}
             >
-              <Button
-                aria-label={`跳到镜头 ${formatShotIndex(shot.index)}${heading ? ` · ${heading}` : ""} · ${frame.label}`}
-                aria-selected={selectedId === undefined ? undefined : selectedId === shot.id}
-                className={
-                  // 固定尺寸 + 不收缩：一帧被压扁，整条带子的对齐就没了。
-                  // `p-0` 把按钮内边距让给封面；状态条贴在底边，不参与布局。
-                  `relative size-16 shrink-0 overflow-hidden rounded-lg border p-0 transition-colors${
-                    selectedId === shot.id
-                      ? " border-primary ring-primary/40 ring-2"
-                      : shot.status === "failed"
-                        ? " border-destructive/50 bg-destructive/10"
-                        : " border-border bg-subtle hover:bg-surface-2"
-                  }`
-                }
-                onClick={() => {
-                  onJump(shot);
-                }}
-                type="button"
-                variant="ghost"
-              >
-                {shot.imageUrl !== undefined && shot.imageUrl !== "" ? (
-                  <MediaThumbnail alt="" className="size-full object-cover" src={shot.imageUrl} />
-                ) : (
-                  /* 还没有成图：给出镜号本身，而不是一个灰块 —— 空帧也要说得出
-                     「这是第几镜、还没出图」。 */
-                  <span className="text-ink-fainter flex size-full items-center justify-center text-sm tabular-nums">
-                    {formatShotIndex(shot.index)}
-                  </span>
-                )}
-
-                {/* 镜角标：有封面时盖在图上，仍要能看出是第几镜 */}
-                {shot.imageUrl !== undefined && shot.imageUrl !== "" && (
-                  <span className="text-4xs absolute top-0.5 left-0.5 rounded bg-black/60 px-1 leading-4 text-white tabular-nums">
-                    {formatShotIndex(shot.index)}
-                  </span>
-                )}
-
-                {isReviewed(shot) && (
-                  <Badge
-                    aria-hidden
-                    className="pointer-events-none absolute top-0.5 right-0.5"
-                    size="xs"
-                    tone="success"
-                  >
-                    已评审
-                  </Badge>
-                )}
-
-                <span aria-hidden className={`absolute inset-x-0 bottom-0 h-1 ${frame.barClass}`} />
-              </Button>
+              {frameButton}
             </Hint>
           );
         })}

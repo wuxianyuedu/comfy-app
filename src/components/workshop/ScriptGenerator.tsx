@@ -109,10 +109,12 @@ export function ScriptGenerator({ meta, onMetaChange, onScriptChange }: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* ── 项目信息（类型 / 基调 / 梗概，供生成时参考）── */}
+      {/* ── 项目信息（类型 / 基调 / 梗概，供生成时参考）──
+          本项目信息卡常驻在 340px 右栏（剧本阶段），字段一律纵向堆叠：
+          `sm:grid-cols-2` 按视口断点分列，在窄栏里只会把每个字段再压成一半。 */}
       <section className="border-border bg-surface rounded-xl border p-4">
         <h3 className="u-title mb-3">项目信息</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <FormField label="类型" labelClassName="text-muted-foreground mb-1 text-xs">
             {(field) => (
               <SelectMenu
@@ -167,13 +169,15 @@ export function ScriptGenerator({ meta, onMetaChange, onScriptChange }: Props) {
 
       {/* ── 生成剧本 ── */}
       <section className="border-border bg-surface rounded-xl border p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-primary u-title flex items-center">
-            <Icon className="mr-1.5" name="sparkles" size={14} />
-            生成剧本
-          </h3>
-          {/* 与角色卡一致：本次生成可独立选择 本地 / 远端 的哪个模型（#4834 统一级联） */}
+        <h3 className="text-primary u-title flex items-center whitespace-nowrap">
+          <Icon className="mr-1.5" name="sparkles" size={14} />
+          生成剧本
+        </h3>
+        {/* 与角色卡一致：本次生成可独立选择 本地 / 远端 的哪个模型（#4834 统一级联）。
+            模型选择单独占一行：它与标题并排时会被 340px 右栏压成逐字竖排。 */}
+        <div className="mt-2">
           <ModelCascadeSelect
+            emptyHint="short"
             kind="chat"
             onSelectionChange={(next) => {
               const candidate = chatCatalog.resolveCandidate(next.model);

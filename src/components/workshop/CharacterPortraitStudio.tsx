@@ -112,6 +112,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
         {/* 模型选择（#4834 统一级联）：定妆照只出「文生图」一档模式；候选含
             本地工作流（按模型标签显示）与远端 API 模型，生成时按候选分流。 */}
         <ModelCascadeSelect
+          emptyHint="short"
           kind="image"
           modes={["T2I"]}
           onSelectionChange={onModelSelectionChange}

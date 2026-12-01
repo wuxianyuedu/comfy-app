@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ExtractToolbar } from "~/components/workshop/ExtractToolbar";
 import { useStoryboardPlanner, type Props } from "./useStoryboardPlanner";
-import { ShotRow } from "./StoryboardPlanner.parts";
+import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
 import { ShotReviewPanel } from "./ShotReviewPanel";
 import { useShotReview } from "./hooks/use-shot-review";
 import { ContentVersionPanel } from "./ContentVersionPanel";
@@ -64,12 +64,17 @@ export function StoryboardPlanner(props: Props) {
 
   return (
     <div className="flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="u-title">
-          分镜规划
-          <span className="text-muted-foreground">({shots.length})</span>
-        </h3>
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h3 className="u-title">
+            分镜规划
+            <span className="text-muted-foreground">({shots.length})</span>
+          </h3>
+          <p className="text-muted-foreground mt-1 text-xs">
+            左侧选择镜头，右侧编辑景别、描述与提示词；审批通过后才会进入正式生图。
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button
             className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
             disabled={scenes.length === 0 || aiBusy}
@@ -140,6 +145,7 @@ export function StoryboardPlanner(props: Props) {
         extractDisabled={!hasScript}
         extractDisabledReason="未获取到剧本文本(在「剧本」阶段编写后可提取)。仍可用「外部导入」载入分镜脚本或角色卡文件。"
         logStage="character"
+        modelEmptyHint="short"
         onChannelValueChange={setExtractChannelValue}
         onExtract={() => {
           void handleExtract();
@@ -185,41 +191,66 @@ export function StoryboardPlanner(props: Props) {
           variant="hint"
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          {shots.map((shot) => (
-            <ShotRow
-              characters={characters}
-              key={shot.id}
-              onPolish={() => {
-                void polishOne(shot);
-              }}
-              onRemove={planner.removeShot}
-              onToggleApproval={setShotApproved}
-              onUpdate={planner.updateShot}
-              polishBusy={polishIsBusy(shot.id)}
-              /* 润色错误挂在**这一条**上（规范 16 §16.2.4.33）。 */
-              polishError={planner.polishErrors.get(shot.id)}
-              shot={shot}
-              styles={styles}
-            />
-          ))}
-        </div>
-      )}
-      {shots.length > 0 && selectedReviewId !== null && (
         <>
-          <ShotReviewPanel
-            c={review}
-            onSelect={setReviewShotId}
-            selectedId={selectedReviewId}
-            shots={shots}
-          />
-          {selectedShot !== null && (
-            <ContentVersionPanel
-              c={versions}
-              currentSnapshot={selectedShot}
-              entityId={selectedShot.id}
-              kind="shot"
-            />
+          {/* 主从双栏：左侧镜头列表回答「有哪几镜、各自到哪一步」，右侧只编辑选中镜。 */}
+          <div className="grid min-w-0 gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
+            <aside aria-label="镜头列表" className="min-w-0">
+              <div className="border-border bg-surface rounded-xl border p-2">
+                <div className="text-muted-foreground text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
+                  <span>镜头</span>
+                  <span className="tabular-nums">{shots.length}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  {shots.map((shot) => (
+                    <ShotListRow
+                      key={shot.id}
+                      onSelect={() => {
+                        setReviewShotId(shot.id);
+                      }}
+                      selected={selectedReviewId === shot.id}
+                      shot={shot}
+                    />
+                  ))}
+                </div>
+              </div>
+            </aside>
+            <div className="min-w-0">
+              {selectedShot !== null && (
+                <ShotRow
+                  characters={characters}
+                  key={selectedShot.id}
+                  onPolish={() => {
+                    void polishOne(selectedShot);
+                  }}
+                  onRemove={planner.removeShot}
+                  onToggleApproval={setShotApproved}
+                  onUpdate={planner.updateShot}
+                  polishBusy={polishIsBusy(selectedShot.id)}
+                  /* 润色错误挂在**这一条**上（规范 16 §16.2.4.33）。 */
+                  polishError={planner.polishErrors.get(selectedShot.id)}
+                  shot={selectedShot}
+                  styles={styles}
+                />
+              )}
+            </div>
+          </div>
+          {selectedReviewId !== null && (
+            <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+              <ShotReviewPanel
+                c={review}
+                onSelect={setReviewShotId}
+                selectedId={selectedReviewId}
+                shots={shots}
+              />
+              {selectedShot !== null && (
+                <ContentVersionPanel
+                  c={versions}
+                  currentSnapshot={selectedShot}
+                  entityId={selectedShot.id}
+                  kind="shot"
+                />
+              )}
+            </div>
           )}
         </>
       )}

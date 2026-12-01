@@ -12,6 +12,7 @@ import { Button } from "~/components/ui/button";
 import { FormField } from "~/components/ui/form-field";
 import { Input } from "~/components/ui/input";
 import { Disclosure } from "~/components/ui/disclosure";
+import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { AttributeMultiSelect } from "~/components/workshop/AttributeMultiSelect";
 import { useCharacterLoraOptions } from "./hooks/use-character-lora-options";
 import { CHARACTER_ATTRIBUTES, type AttributeOptionSet } from "~/lib/workshop/character-options";
@@ -131,6 +132,264 @@ function CharacterLoraBinding({
   );
 }
 
+/** 左列的角色行：缩略图 / 名字 / 一句描述，负责「当前在编辑谁」与快速切换。
+ *  纯展示 + 回调，不取数。 */
+function CharacterListRow({
+  character,
+  index,
+  onSelect,
+  selected,
+}: {
+  character: Character;
+  index: number;
+  onSelect: () => void;
+  selected: boolean;
+}) {
+  const summary = [character.ageGender, character.costume]
+    .map((part) => part?.trim() ?? "")
+    .filter((part) => part !== "")
+    .join(" · ");
+  const portraitUrl = character.portraitUrl?.trim() ?? "";
+  return (
+    <Button
+      aria-current={selected ? "true" : undefined}
+      aria-label={`选择角色 ${character.name || "未命名角色"}`}
+      className={[
+        "flex h-auto w-full items-center justify-start gap-2.5 rounded-lg border px-2 py-2 text-left font-normal transition-colors",
+        selected
+          ? "border-primary bg-primary-soft/60"
+          : "border-transparent hover:bg-subtle focus-visible:border-border",
+      ].join(" ")}
+      onClick={onSelect}
+      type="button"
+      variant="ghost"
+    >
+      {portraitUrl === "" ? (
+        <span className="bg-subtle text-ink-faint text-2xs grid size-10 shrink-0 place-items-center rounded-md tabular-nums">
+          {String(index).padStart(2, "0")}
+        </span>
+      ) : (
+        <MediaThumbnail
+          alt=""
+          className="border-border size-10 shrink-0 rounded-md border object-cover"
+          src={portraitUrl}
+        />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="text-ink block truncate text-xs font-medium">
+          {character.name || "未命名角色"}
+        </span>
+        <span className="text-muted-foreground text-2xs block truncate">
+          {summary || "待补充角色描述"}
+        </span>
+      </span>
+    </Button>
+  );
+}
+
+type CharacterCardEditorProps = {
+  aiBusy: boolean;
+  character: Character;
+  genBusy: boolean;
+  index: number;
+  loraFiles: Array<string>;
+  lorasLoading: boolean;
+  onPolish: () => void;
+  onRemove: () => void;
+  onUpdate: (patch: Partial<Character>) => void;
+  portrait?: CharacterPortraitContext;
+  styles: Array<StyleRef>;
+};
+
+/** 右列的角色编辑器：只渲染当前选中的角色，字段按语义分组。
+ *  从主组件切出（§12.13 函数长度闸），不取数、不写库。 */
+function CharacterCardEditor({
+  aiBusy,
+  character,
+  genBusy,
+  index,
+  loraFiles,
+  lorasLoading,
+  onPolish,
+  onRemove,
+  onUpdate,
+  portrait,
+  styles,
+}: CharacterCardEditorProps) {
+  return (
+    <section className="border-border bg-surface min-w-0 rounded-xl border">
+      <div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <IndexDot index={index} />
+        <input
+          aria-label="角色名"
+          className="text-ink hover:border-border focus:border-primary min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none"
+          onChange={(event) => {
+            onUpdate({ name: event.target.value });
+          }}
+          placeholder="角色名"
+          value={character.name}
+        />
+        <Hint label="用 LLM 补全外貌/服装/性格" wrap>
+          <Button
+            className="border-primary/40 text-primary hover:bg-primary-soft h-auto rounded-md px-2 py-1"
+            disabled={aiBusy || genBusy}
+            onClick={onPolish}
+            size="xs"
+            variant="outline"
+          >
+            {aiBusy ? (
+              "…"
+            ) : (
+              <>
+                <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={12} />
+                AI 润色
+              </>
+            )}
+          </Button>
+        </Hint>
+        <CharacterReviewButton character={character} />
+        <Button
+          aria-label="删除角色"
+          className="text-muted-foreground hover:text-danger-strong"
+          onClick={onRemove}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <Trash data-icon="inline-start" size={16} />
+        </Button>
+      </div>
+
+      <div className="p-4">
+        {/* 角色卡 = 角色描述 + 定妆照（#4834）：描述字段统一在「角色描述」一组，
+            生成出的提示词与定妆照在下面各自成块。 */}
+        <p className="text-muted-foreground text-2xs">角色描述</p>
+        <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
+          <Field
+            label="年龄/性别"
+            onChange={(value) => {
+              onUpdate({ ageGender: value });
+            }}
+            placeholder="25岁 女性"
+            value={character.ageGender}
+          />
+
+          {/* 服装 / 外貌特征 / 性格 / 气质 / 风格 —— 穷举式多选下拉 */}
+          <AttributeMultiSelect
+            groups={attrSet("costume").groups}
+            label={attrSet("costume").label}
+            onChange={(items) => {
+              onUpdate({ costume: joinAttr(items) });
+            }}
+            placeholder="如：唐装、风衣…"
+            value={splitAttr(character.costume)}
+          />
+          <AttributeMultiSelect
+            groups={attrSet("appearance").groups}
+            label={attrSet("appearance").label}
+            onChange={(items) => {
+              onUpdate({ appearance: joinAttr(items) });
+            }}
+            placeholder="如：短发、双眼皮…"
+            value={splitAttr(character.appearance)}
+          />
+          <AttributeMultiSelect
+            groups={attrSet("personality").groups}
+            label={attrSet("personality").label}
+            onChange={(items) => {
+              onUpdate({ personality: joinAttr(items) });
+            }}
+            placeholder="如：冷静、开朗…"
+            value={splitAttr(character.personality)}
+          />
+          <AttributeMultiSelect
+            groups={attrSet("temperament").groups}
+            label={attrSet("temperament").label}
+            onChange={(items) => {
+              onUpdate({ temperament: joinAttr(items) });
+            }}
+            placeholder="如：清冷孤傲、知性…"
+            value={splitAttr(character.temperament)}
+          />
+          <AttributeMultiSelect
+            groups={attrSet("styleTags").groups}
+            label={attrSet("styleTags").label}
+            onChange={(items) => {
+              onUpdate({ styleTags: items });
+            }}
+            placeholder="如：厚涂、国风…"
+            value={character.styleTags ?? []}
+          />
+        </div>
+
+        {/* 关联的风格技能 */}
+        <div className="mt-3">
+          <span className="text-muted-foreground mb-1 block text-xs">艺术风格（Skill）</span>
+          <SelectMenu
+            className="border-border! bg-subtle! text-sm"
+            labels={Object.fromEntries(
+              styles.map((style) => [style.slug, `${style.icon} ${style.name}`]),
+            )}
+            onChange={(value) => {
+              onUpdate({ skillSlug: value || undefined });
+            }}
+            options={styles.map((style) => style.slug)}
+            placeholder="不指定（使用风格标签）"
+            value={character.skillSlug ?? ""}
+          />
+        </div>
+
+        {/* 绑定 LoRA（FR-QA-02③ · #2622）：值在提交时落到工作流的
+            「lora-name」契约口（LoraLoader 的 lora_name）；工作流没连
+            该口 → unmatched 提示，用其图内 LoRA 配置。 */}
+        <CharacterLoraBinding
+          character={character}
+          loraFiles={loraFiles}
+          lorasLoading={lorasLoading}
+          update={(id, patch) => {
+            if (id === character.id) {
+              onUpdate(patch);
+            }
+          }}
+        />
+
+        {/* 生成出的提示词预览：默认折叠 —— 它是派生读数，不占主编辑区；
+            展开后能看到正向与负向两份最终提示词。 */}
+        <Disclosure
+          className="text-muted-foreground mt-3 text-xs font-medium"
+          marker="caret"
+          trigger="生成提示词预览（自动合成）"
+        >
+          <div className="bg-subtle mt-1.5 rounded-lg p-3">
+            <p className="text-muted-foreground text-2xs mb-1">正向提示词</p>
+            <p className="text-ink/80 text-xs leading-relaxed wrap-break-word">
+              {character.positivePrompt || "填写角色信息后自动生成…"}
+            </p>
+            {character.negativePrompt && (
+              <p className="text-muted-foreground/70 mt-2 text-xs leading-relaxed wrap-break-word">
+                <span className="font-medium">负向：</span>
+                {character.negativePrompt}
+              </p>
+            )}
+          </div>
+        </Disclosure>
+
+        {/* 定妆照：按上方提示词生成 / 导入，多次结果留作候选供挑选 */}
+        {portrait && <CharacterPortraitStudio character={character} portrait={portrait} />}
+
+        {/* 表演参考（ISSUE #5325）：视频类参照，AI run 也会生成；人可在界面看 / 替换 / 清空 */}
+        <CharacterPerformanceRef
+          character={character}
+          onUpdate={(id, patch) => {
+            if (id === character.id) {
+              onUpdate(patch);
+            }
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 export function CharacterDesigner({
   characters,
   styles,
@@ -140,6 +399,10 @@ export function CharacterDesigner({
   portrait,
 }: Props) {
   const [brief, setBrief] = React.useState("");
+  /* 主从双栏的选中项：缺省第一张角色卡；新增角色后自动切到新卡，删除后回落到新的第一张。 */
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const selectedCharacter =
+    characters.find((character) => character.id === selectedId) ?? characters[0] ?? null;
   const { config, openSettings } = useLLM();
   /* 文本模型级联（#4834）：一句话生成 / AI 润色共用 genSel 一个选择；
    * 候选与测试模型页同一份，存储格式仍是通道值（local::<m> | remote::<m>）。 */
@@ -213,11 +476,17 @@ export function CharacterDesigner({
   }
 
   function remove(id: string) {
-    onCharactersChange(characters.filter((character) => character.id !== id));
+    const next = characters.filter((character) => character.id !== id);
+    onCharactersChange(next);
+    if (selectedId === id) {
+      setSelectedId(next[0]?.id ?? null);
+    }
   }
 
   function add() {
-    onCharactersChange([...characters, newCharacter()]);
+    const created = newCharacter();
+    onCharactersChange([...characters, created]);
+    setSelectedId(created.id);
   }
 
   return (
@@ -226,21 +495,24 @@ export function CharacterDesigner({
        的 `[data-exit-reminder]:has(~ [data-dirty])`），这里只负责把信号摆出来 ——
        组件本身零状态、零定时器（详见 `ui/use-exit-reminder` 的文件头）。 */
     <div className="flex-col gap-4" {...exitReminderSignal(characters.length > 0)}>
-      <div className="flex items-center justify-between">
-        <h3 className="u-title">
-          角色设计
-          <span className="text-muted-foreground">({characters.length})</span>
-        </h3>
-        <div className="flex gap-2">
-          <Button
-            className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
-            onClick={add}
-            size="xs"
-            variant="outline"
-          >
-            + 新建角色
-          </Button>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="u-title">
+            角色设计
+            <span className="text-muted-foreground">({characters.length})</span>
+          </h3>
+          <p className="text-muted-foreground mt-1 text-xs">
+            左侧选择角色，右侧编辑形象、特征与参考；提示词会随字段自动合成。
+          </p>
         </div>
+        <Button
+          className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+          onClick={add}
+          size="xs"
+          variant="outline"
+        >
+          + 新建角色
+        </Button>
       </div>
 
       {/* 提示条是 `[data-dirty]` 的**后继兄弟** —— 选择器用的是 `~`，
@@ -249,106 +521,111 @@ export function CharacterDesigner({
         切走这一阶段后这里的角色会被清空，需要先导出或复制保留。
       </ExitReminder>
 
-      {/* 用一句话生成角色：独立区块 + 独立执行日志 */}
-      <div className="border-border bg-surface rounded-xl border p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-primary flex items-center text-xs font-medium">
-            <Icon className="mr-1" name="sparkles" size={13} />
-            用一句话生成角色
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ModelCascadeSelect
-            kind="chat"
-            onSelectionChange={(next) => {
-              const candidate = chatCatalog.resolveCandidate(next.model);
-              setGenSel(
-                channelOptionValue(candidate?.local === false ? "remote" : "local", next.model),
-              );
-            }}
-            selection={{ mode: "", model: parseChannelOption(genSelectValue).model }}
-          />
-          <input
-            onChange={textHandler(setBrief)}
-            value={brief}
-            /* Enter 触发 AI 生成（Shift+Enter 不触发）；生成中不响应。 */
-            {...enterCommit({
-              onCommit: () => {
-                if (!gen.busy) {
-                  void handleAIGenerate();
-                }
-              },
-              excludeShift: true,
-            })}
-            className="border-border bg-bg focus:border-primary flex-1 rounded-lg border px-3 py-2 text-sm outline-none"
-            placeholder="例如：一位穿唐装的白发剑客，气质孤傲"
-          />
-          <Button
-            className="h-auto rounded-lg px-3 py-2"
-            disabled={!brief.trim() || gen.busy}
-            onClick={handleAIGenerate}
-            size="xs"
-            variant="primary-solid"
-          >
-            {gen.busy ? "生成中…" : "AI 生成"}
-          </Button>
-        </div>
-        {/* 一句话生成角色的执行日志（模型调用过程/原文/成功/失败，独立展示不与提取区混杂） */}
-        {(gen.busy || genProgress || genStatus || genError) && (
-          <div className="mt-2">
-            {gen.busy && (
-              <p className="text-primary text-xs">
-                {genProgress
-                  ? "正在生成角色…"
-                  : `正在调用 ${channelProviderLabel(genEffective.provider)} · ${
-                      genEffective.model || "当前配置"
-                    } 生成角色…`}
-              </p>
-            )}
-            {gen.busy && genProgress && (
-              <Disclosure
-                className="text-primary bg-bg/60 text-2xs rounded-lg px-3 py-2"
-                defaultOpen
-                marker="caret"
-                trigger="生成过程"
-              >
-                <pre className="text-muted-foreground text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
-                  {genProgress}
-                </pre>
-              </Disclosure>
-            )}
-            {genStatus && !genError && <p className="text-primary mt-1 text-xs">{genStatus}</p>}
-            {genError && (
-              <p className="bg-destructive/10 text-destructive mt-1 rounded-lg px-3 py-2 text-xs">
-                {genError}
-              </p>
-            )}
+      {/* 快速创建：一句话生成 / 从剧本提取，两块并列；有角色之后也不收起来
+          （继续加人是最常见的动作）。 */}
+      <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+        <div className="border-border bg-surface rounded-xl border p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-primary flex items-center text-xs font-medium">
+              <Icon className="mr-1" name="sparkles" size={13} />
+              用一句话生成角色
+            </p>
           </div>
-        )}
-      </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ModelCascadeSelect
+              emptyHint="short"
+              kind="chat"
+              onSelectionChange={(next) => {
+                const candidate = chatCatalog.resolveCandidate(next.model);
+                setGenSel(
+                  channelOptionValue(candidate?.local === false ? "remote" : "local", next.model),
+                );
+              }}
+              selection={{ mode: "", model: parseChannelOption(genSelectValue).model }}
+            />
+            <input
+              onChange={textHandler(setBrief)}
+              value={brief}
+              /* Enter 触发 AI 生成（Shift+Enter 不触发）；生成中不响应。 */
+              {...enterCommit({
+                onCommit: () => {
+                  if (!gen.busy) {
+                    void handleAIGenerate();
+                  }
+                },
+                excludeShift: true,
+              })}
+              className="border-border bg-bg focus:border-primary min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm outline-none"
+              placeholder="例如：一位穿唐装的白发剑客，气质孤傲"
+            />
+            <Button
+              className="h-auto rounded-lg px-3 py-2"
+              disabled={!brief.trim() || gen.busy}
+              onClick={handleAIGenerate}
+              size="xs"
+              variant="primary-solid"
+            >
+              {gen.busy ? "生成中…" : "AI 生成"}
+            </Button>
+          </div>
+          {/* 一句话生成角色的执行日志（模型调用过程/原文/成功/失败，独立展示不与提取区混杂） */}
+          {(gen.busy || genProgress || genStatus || genError) && (
+            <div className="mt-2">
+              {gen.busy && (
+                <p className="text-primary text-xs">
+                  {genProgress
+                    ? "正在生成角色…"
+                    : `正在调用 ${channelProviderLabel(genEffective.provider)} · ${
+                        genEffective.model || "当前配置"
+                      } 生成角色…`}
+                </p>
+              )}
+              {gen.busy && genProgress && (
+                <Disclosure
+                  className="text-primary bg-bg/60 text-2xs rounded-lg px-3 py-2"
+                  defaultOpen
+                  marker="caret"
+                  trigger="生成过程"
+                >
+                  <pre className="text-muted-foreground text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
+                    {genProgress}
+                  </pre>
+                </Disclosure>
+              )}
+              {genStatus && !genError && <p className="text-primary mt-1 text-xs">{genStatus}</p>}
+              {genError && (
+                <p className="bg-destructive/10 text-destructive mt-1 rounded-lg px-3 py-2 text-xs">
+                  {genError}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
-      {/* 从剧本提取角色：独立区块，分组下拉（工具/本地/远端）+ 提取 */}
-      <ExtractToolbar
-        busy={extractBusy}
-        channelValue={extractChannelValue}
-        errorText={extractError}
-        executionLog={extractionLog}
-        extractDisabled={!hasScript}
-        extractDisabledReason="未获取到剧本文本(在「剧本」阶段编写后可提取)。仍可用「外部导入」载入角色卡 JSON 或人物清单。"
-        logStage="character"
-        onChannelValueChange={(value) => {
-          setExtractChannelValue(value);
-        }}
-        onExtract={() => {
-          void handleExtract();
-        }}
-        onImportFile={(file) => {
-          void handleImportFile(file);
-        }}
-        progressText={extractProgress}
-        statusText={extractStatus}
-        title="从剧本提取角色"
-      />
+        {/* 从剧本提取角色：独立区块，分组下拉（工具/本地/远端）+ 提取 */}
+        <ExtractToolbar
+          busy={extractBusy}
+          channelValue={extractChannelValue}
+          errorText={extractError}
+          executionLog={extractionLog}
+          extractDisabled={!hasScript}
+          extractDisabledReason="未获取到剧本文本(在「剧本」阶段编写后可提取)。仍可用「外部导入」载入角色卡 JSON 或人物清单。"
+          logStage="character"
+          modelEmptyHint="short"
+          onChannelValueChange={(value) => {
+            setExtractChannelValue(value);
+          }}
+          onExtract={() => {
+            void handleExtract();
+          }}
+          onImportFile={(file) => {
+            void handleImportFile(file);
+          }}
+          progressText={extractProgress}
+          statusText={extractStatus}
+          title="从剧本提取角色"
+        />
+      </div>
 
       {characters.length === 0 ? (
         <EmptyState
@@ -357,160 +634,52 @@ export function CharacterDesigner({
           variant="hint"
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          {characters.map((character, i) => (
-            <div className="border-border bg-surface rounded-xl border p-4" key={character.id}>
-              <div className="mb-3 flex items-center gap-2">
-                <IndexDot index={i + 1} />
-                <input
-                  className="text-ink hover:border-border focus:border-primary flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-medium outline-none"
-                  onChange={(event) => {
-                    update(character.id, { name: event.target.value });
-                  }}
-                  placeholder="角色名"
-                  value={character.name}
-                />
-                <Hint label="用 LLM 补全外貌/服装/性格" wrap>
-                  <Button
-                    className="border-primary/40 text-primary hover:bg-primary-soft h-auto rounded-md px-2 py-1"
-                    disabled={aiAction.isBusy(character.id) || gen.busy}
-                    onClick={() => handleAICard(character)}
-                    size="xs"
-                    variant="outline"
-                  >
-                    {aiAction.isBusy(character.id) ? (
-                      "…"
-                    ) : (
-                      <>
-                        <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={12} />
-                        AI 润色
-                      </>
-                    )}
-                  </Button>
-                </Hint>
-                <CharacterReviewButton character={character} />
-                <Button
-                  aria-label="删除角色"
-                  className="text-muted-foreground hover:text-danger-strong"
-                  onClick={() => {
-                    remove(character.id);
-                  }}
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <Trash data-icon="inline-start" size={16} />
-                </Button>
+        /* 主从双栏：左侧角色列表负责总览与切换，右侧只编辑当前选中项。 */
+        <div className="grid min-w-0 gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
+          <aside aria-label="角色列表" className="min-w-0">
+            <div className="border-border bg-surface rounded-xl border p-2">
+              <div className="text-muted-foreground text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
+                <span>角色</span>
+                <span className="tabular-nums">{characters.length}</span>
               </div>
-
-              {/* 角色卡 = 角色描述 + 定妆照（#4834）：两块各自有小节标题；
-                  定妆照块由卡片尾部的 CharacterPortraitStudio 承担（自带标题）。 */}
-              <p className="text-muted-foreground text-2xs mt-1">角色描述</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label="年龄/性别"
-                  onChange={(value) => {
-                    update(character.id, { ageGender: value });
-                  }}
-                  placeholder="25岁 女性"
-                  value={character.ageGender}
-                />
-
-                {/* 服装 / 外貌特征 / 性格 / 气质 / 风格 —— 穷举式多选下拉 */}
-                <AttributeMultiSelect
-                  groups={attrSet("costume").groups}
-                  label={attrSet("costume").label}
-                  onChange={(items) => {
-                    update(character.id, { costume: joinAttr(items) });
-                  }}
-                  placeholder="如：唐装、风衣…"
-                  value={splitAttr(character.costume)}
-                />
-                <AttributeMultiSelect
-                  groups={attrSet("appearance").groups}
-                  label={attrSet("appearance").label}
-                  onChange={(items) => {
-                    update(character.id, { appearance: joinAttr(items) });
-                  }}
-                  placeholder="如：短发、双眼皮…"
-                  value={splitAttr(character.appearance)}
-                />
-                <AttributeMultiSelect
-                  groups={attrSet("personality").groups}
-                  label={attrSet("personality").label}
-                  onChange={(items) => {
-                    update(character.id, { personality: joinAttr(items) });
-                  }}
-                  placeholder="如：冷静、开朗…"
-                  value={splitAttr(character.personality)}
-                />
-                <AttributeMultiSelect
-                  groups={attrSet("temperament").groups}
-                  label={attrSet("temperament").label}
-                  onChange={(items) => {
-                    update(character.id, { temperament: joinAttr(items) });
-                  }}
-                  placeholder="如：清冷孤傲、知性…"
-                  value={splitAttr(character.temperament)}
-                />
-                <AttributeMultiSelect
-                  groups={attrSet("styleTags").groups}
-                  label={attrSet("styleTags").label}
-                  onChange={(items) => {
-                    update(character.id, { styleTags: items });
-                  }}
-                  placeholder="如：厚涂、国风…"
-                  value={character.styleTags ?? []}
-                />
+              <div className="flex flex-col gap-1">
+                {characters.map((character, index) => (
+                  <CharacterListRow
+                    character={character}
+                    index={index + 1}
+                    key={character.id}
+                    onSelect={() => {
+                      setSelectedId(character.id);
+                    }}
+                    selected={selectedCharacter?.id === character.id}
+                  />
+                ))}
               </div>
-
-              {/* 关联的风格技能 */}
-              <div className="mt-2">
-                <span className="text-muted-foreground mb-1 block text-xs">艺术风格（Skill）</span>
-                <SelectMenu
-                  className="border-border! bg-subtle! text-sm"
-                  labels={Object.fromEntries(
-                    styles.map((style) => [style.slug, `${style.icon} ${style.name}`]),
-                  )}
-                  onChange={(value) => {
-                    update(character.id, { skillSlug: value || undefined });
-                  }}
-                  options={styles.map((style) => style.slug)}
-                  placeholder="不指定（使用风格标签）"
-                  value={character.skillSlug ?? ""}
-                />
-              </div>
-
-              {/* 绑定 LoRA（FR-QA-02③ · #2622）：值在提交时落到工作流的
-                  「lora-name」契约口（LoraLoader 的 lora_name）；工作流没连
-                  该口 → unmatched 提示，用其图内 LoRA 配置。 */}
-              <CharacterLoraBinding
-                character={character}
+            </div>
+          </aside>
+          <div className="min-w-0">
+            {selectedCharacter !== null && (
+              <CharacterCardEditor
+                aiBusy={aiAction.isBusy(selectedCharacter.id)}
+                character={selectedCharacter}
+                genBusy={gen.busy}
+                index={characters.indexOf(selectedCharacter) + 1}
                 loraFiles={loraFiles}
                 lorasLoading={lorasLoading}
-                update={update}
+                onPolish={() => {
+                  void handleAICard(selectedCharacter);
+                }}
+                onRemove={() => {
+                  remove(selectedCharacter.id);
+                }}
+                onUpdate={(patch) => {
+                  update(selectedCharacter.id, patch);
+                }}
+                portrait={portrait}
+                styles={styles}
               />
-
-              {/* 生成出的提示词预览 */}
-              <div className="bg-subtle mt-3 rounded-lg p-3">
-                <p className="text-muted-foreground mb-1 text-xs font-medium">生成提示词预览</p>
-                <p className="text-ink/80 text-xs leading-relaxed wrap-break-word">
-                  {character.positivePrompt || "填写角色信息后自动生成…"}
-                </p>
-                {character.negativePrompt && (
-                  <p className="text-muted-foreground/70 mt-2 text-xs leading-relaxed wrap-break-word">
-                    <span className="font-medium">负向：</span>
-                    {character.negativePrompt}
-                  </p>
-                )}
-              </div>
-
-              {/* 定妆照：按上方提示词生成 / 导入，多次结果留作候选供挑选 */}
-              {portrait && <CharacterPortraitStudio character={character} portrait={portrait} />}
-
-              {/* 表演参考（ISSUE #5325）：视频类参照，AI run 也会生成；人可在界面看 / 替换 / 清空 */}
-              <CharacterPerformanceRef character={character} onUpdate={update} />
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       )}
     </div>

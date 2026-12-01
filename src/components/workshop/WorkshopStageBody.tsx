@@ -19,6 +19,7 @@ import { SCROLLBAR_VISIBLE_CLASSES } from "~/components/workshop/ScriptMarkdownE
 import { ScriptReviewButton } from "~/components/workshop/ScriptReviewButton";
 import { StageHint } from "~/components/workshop/StageHint";
 import { DraftIntegrityHint } from "~/components/workshop/DraftIntegrityHint";
+import { Disclosure } from "~/components/ui/disclosure";
 import { StageFrame } from "~/components/workshop/StageFrame";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
 import { useMarkdownHtml } from "~/components/workshop/hooks/use-markdown-html";
@@ -107,6 +108,9 @@ function StagePrereqHint({
 /**
  * 剧本阶段那一段：草稿有内容就展示、没有就给「新建 / 导入」入口（含拖拽投放区）。
  * 切出来的是**版面**这一层，数据与动作全由宿主的 controller 透传（§12.13 函数长度闸）。
+ *
+ * 版式（专业编剧工具的形状）：左侧按阅读版心展示剧本，右侧固定一栏放项目信息与
+ * 剧本工具。空态与已有内容共用同一副骨架，切换时版面不跳。
  */
 function ScriptStage({
   meta,
@@ -130,69 +134,87 @@ function ScriptStage({
   | "scriptDropZone"
   | "openScriptEditor"
 >) {
+  /* 正文字数（去空白字符）：读库/读草稿都是既有状态，这里只派生展示读数。 */
+  const scriptChars = React.useMemo(
+    () => scriptMarkdown.replaceAll(/\s+/g, "").length,
+    [scriptMarkdown],
+  );
+  const hasScript = scriptMarkdown.trim().length > 0;
+
   return (
-    <>
-      <div
-        className={[
-          scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : "",
-        ].join(" ")}
-        onDragEnter={scriptDropZone.onDragEnter}
-        onDragLeave={scriptDropZone.onDragLeave}
-        onDragOver={scriptDropZone.onDragOver}
-        onDrop={scriptDropZone.onDrop}
-      >
-        {/* 拖拽进行中的提示条（#4827）：随文档流插在内容上方 —— 沿工作流库列表
-         * 投放区的既有形状（outline 高亮 + 提示条），不造绝对定位覆盖层：
-         * 那是 overlay-z 刻度（§16.2.5）与空态卡判据（P75）都要管的形状，
-         * 投放区也用不着（drop 直接落在本页内容上）。 */}
-        {scriptDropZone.active && (
-          <p className="border-info/30 bg-info/10 text-info-strong mb-4 rounded-xl border px-3 py-1.5 text-center text-xs">
-            松开导入剧本（.md / .txt）
-          </p>
-        )}
-        {/* 品牌渐变每屏只一处：下面「编辑剧本 / 新建剧本」两颗处在互斥分支上，同时只会渲染一个 —— 这个互斥是载荷性的，别在同一段再加第二颗。 */}
-        {scriptMarkdown.trim() ? (
-          /* ── 已有剧本内容：直接展示 ── */
-          <section className="border-border bg-surface rounded-2xl border p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-ink u-title">剧本内容</h3>
-              <div className="flex items-center gap-2">
+    <div
+      className={[scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : ""].join(
+        " ",
+      )}
+      onDragEnter={scriptDropZone.onDragEnter}
+      onDragLeave={scriptDropZone.onDragLeave}
+      onDragOver={scriptDropZone.onDragOver}
+      onDrop={scriptDropZone.onDrop}
+    >
+      {/* 拖拽进行中的提示条（#4827）：随文档流插在内容上方 —— 沿工作流库列表
+       * 投放区的既有形状（outline 高亮 + 提示条），不造绝对定位覆盖层：
+       * 那是 overlay-z 刻度（§16.2.5）与空态卡判据（P75）都要管的形状，
+       * 投放区也用不着（drop 直接落在本页内容上）。 */}
+      {scriptDropZone.active && (
+        <p className="border-info/30 bg-info/10 text-info-strong mb-4 rounded-xl border px-3 py-1.5 text-center text-xs">
+          松开导入剧本（.md / .txt）
+        </p>
+      )}
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          {hasScript ? (
+            /* ── 已有剧本内容：阅读版心 + 固定工具栏 ── */
+            <section className="border-border bg-surface flex min-w-0 flex-col rounded-2xl border">
+              <div className="border-border flex flex-wrap items-center gap-2 border-b px-5 py-3">
+                <h3 className="u-title">剧本内容</h3>
+                <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-0.5 tabular-nums">
+                  约 {scriptChars} 字
+                </span>
                 {scenes.length > 0 && (
-                  <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
+                  <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-0.5">
                     场景 {scenes.length}
                   </span>
                 )}
-                {/* 剧本评审闭环入口（FR-QA-07 ④ · #2478）：改写成功把新剧本喂回编辑器。 */}
-                <ScriptReviewButton onScriptRevised={setScriptMarkdown} />
-                <Button
-                  className="px-4"
-                  onClick={openScriptEditor}
-                  type="button"
-                  variant="primary-solid"
-                >
-                  编辑剧本
-                </Button>
+                <div className="ml-auto flex items-center gap-2">
+                  {/* 剧本评审闭环入口（FR-QA-07 ④ · #2478）：改写成功把新剧本喂回编辑器。 */}
+                  <ScriptReviewButton onScriptRevised={setScriptMarkdown} />
+                  {/* 品牌渐变每屏只一处：与空态的「新建剧本」处在互斥分支上。 */}
+                  <Button
+                    className="px-4"
+                    onClick={openScriptEditor}
+                    type="button"
+                    variant="primary-solid"
+                  >
+                    编辑剧本
+                  </Button>
+                </div>
               </div>
-            </div>
-            <div
-              className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg text-ink-subtle max-h-120 rounded-xl p-4 text-sm leading-7`}
-              dangerouslySetInnerHTML={{
-                __html: scriptPreviewHtml,
-              }}
-            />
-          </section>
-        ) : (
-          <>
-            {/* ── 暂无剧本：提供新建/导入入口 ── */}
-            <section className="border-border bg-surface rounded-2xl border p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* 阅读版心：正文行宽收在 70~76 字符，长剧本也按「一页纸」居中，
+                  不再横向铺满整屏（行宽过宽会明显降低阅读速度）。 */}
+              <div
+                className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 max-h-[calc(100vh-19rem)] min-h-80 overflow-y-auto p-6`}
+              >
+                <div
+                  className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
+                  dangerouslySetInnerHTML={{
+                    __html: scriptPreviewHtml,
+                  }}
+                />
+              </div>
+            </section>
+          ) : (
+            /* ── 暂无剧本：新建 / 导入 + 流程指引 ── */
+            <section className="border-border bg-surface rounded-2xl border p-6">
+              <div className="mx-auto flex max-w-2xl flex-col gap-5">
                 <div>
-                  <h3 className="text-ink u-title">新建剧本</h3>
-                  <p className="text-muted-foreground mt-1 text-[11.5px]">
-                    可直接编写 markdown 剧本，或导入本地 .md / .txt 文件（也可直接把文件拖到本页）。
+                  <h3 className="u-title">新建剧本</h3>
+                  <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+                    可直接编写 markdown 剧本，或导入本地 .md / .txt 文件 ——
+                    也可以把文件直接拖到本页。 右侧「剧本工具」还能用一句话灵感生成完整剧本。
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     className="bg-subtle text-ink hover:bg-surface-2 px-4"
                     onClick={scriptPicker.open}
@@ -211,24 +233,38 @@ function ScriptStage({
                   </Button>
                   <FilePicker {...scriptPicker.inputProps} />
                 </div>
+                {/* 三步流程：让空态直接回答「写完之后会怎样」，而不是一块空卡片。 */}
+                <ol className="text-muted-foreground text-2xs grid gap-2 leading-relaxed sm:grid-cols-3">
+                  <li className="border-border bg-bg/40 rounded-lg border px-3 py-2">
+                    <span className="text-ink block font-medium">1 · 写剧本</span>
+                    编写 / 导入完整剧本，自动解析场景。
+                  </li>
+                  <li className="border-border bg-bg/40 rounded-lg border px-3 py-2">
+                    <span className="text-ink block font-medium">2 · 提取角色与分镜</span>
+                    在后续阶段从剧本提取角色卡与镜头序列。
+                  </li>
+                  <li className="border-border bg-bg/40 rounded-lg border px-3 py-2">
+                    <span className="text-ink block font-medium">3 · 生成画面</span>
+                    镜头提示词自动带入生图与视频阶段。
+                  </li>
+                </ol>
               </div>
             </section>
+          )}
+        </div>
 
-            {/* ── 剧本工具（智能辅助）── */}
-            <section className="border-border bg-surface mt-5 rounded-2xl border p-5">
-              <h3 className="text-ink u-title mb-3">剧本工具</h3>
-              <StageBoundary label="剧本工具">
-                <LazyScriptGenerator
-                  meta={meta}
-                  onMetaChange={setMeta}
-                  onScriptChange={setScriptMarkdown}
-                />
-              </StageBoundary>
-            </section>
-          </>
-        )}
+        {/* 右栏固定：项目信息 + 剧本工具。已有剧本时仍然可用（改类型 / 重写剧本）。 */}
+        <aside aria-label="剧本工具" className="min-w-0">
+          <StageBoundary label="剧本工具">
+            <LazyScriptGenerator
+              meta={meta}
+              onMetaChange={setMeta}
+              onScriptChange={setScriptMarkdown}
+            />
+          </StageBoundary>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -344,7 +380,6 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
     generateShot,
     generating,
     goToFilm,
-    imageDoneCount,
     isScriptEditorOpen,
     markRendered,
     meta,
@@ -394,8 +429,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "character" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
-            <h3 className="text-ink u-title mb-3">角色工具</h3>
+          {/* 不再套「角色工具」外层卡片：角色卡自己就是主从双栏，外层再包一层
+              只会形成双边框、并把标题层级压成「工具 → 设计」两级。 */}
+          <div className="mt-4 min-w-0">
             <StageBoundary label="角色工具">
               <LazyCharacterDesigner
                 characters={characters}
@@ -417,7 +453,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </section>
+          </div>
         </>
       )}
 
@@ -425,21 +461,8 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "storyboard" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <div className="mt-4 flex justify-end">
-            <Button
-              className="text-ink bg-subtle hover:bg-surface-2 h-auto rounded-xl px-6 py-3 text-sm font-semibold"
-              onClick={() => {
-                setTab("shots");
-              }}
-              type="button"
-              variant="ghost"
-            >
-              下一阶段 →
-            </Button>
-          </div>
-
-          <section className="border-border bg-surface mt-5 rounded-2xl border p-5">
-            <h3 className="text-ink u-title mb-3">分镜工具</h3>
+          {/* 分镜自己就是主从双栏；「下一阶段」收进阶段头部，不再悬浮在卡片之间。 */}
+          <div className="mt-4 min-w-0">
             <StageBoundary label="分镜工具">
               <LazyStoryboardPlanner
                 characters={characters}
@@ -458,7 +481,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </section>
+          </div>
         </>
       )}
 
@@ -466,13 +489,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "shots" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-ink u-title">生图工具</h3>
-              <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
-                图 {imageDoneCount}/{shots.length}
-              </span>
-            </div>
+          {/* 生图阶段自带「工具栏 + 镜头板 + 检查器」；外层不再包卡、不再写第二份计数
+              （统计在工具栏里与主操作同区）。 */}
+          <div className="mt-4 min-w-0">
             <StageBoundary label="生图工具">
               <LazyShotStudio
                 characters={characters}
@@ -495,7 +514,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </section>
+          </div>
         </>
       )}
 
@@ -631,8 +650,25 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
    * 才下载（规范 §12.19 —— 静态 import 会把两者拖进入口的静态图）。 */
   const scriptPreviewHtml = useMarkdownHtml(scriptMarkdown);
 
+  /* 段级主操作：分镜拆完后直接进「镜头生图」。放在阶段头部右端，与阶段胶囊同排。 */
+  const stageActions =
+    tab === "storyboard" ? (
+      <Button
+        className="h-auto rounded-lg px-4 py-2"
+        onClick={() => {
+          setTab("shots");
+        }}
+        size="sm"
+        type="button"
+        variant="primary-solid"
+      >
+        下一阶段 →
+      </Button>
+    ) : undefined;
+
   return (
     <StageFrame
+      actions={stageActions}
       description={stageDesc}
       hint={
         <>
@@ -653,15 +689,16 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
           )}
 
           {/* 另一个检出保存过内容时常驻这一条（ISSUE #5251）：采纳是显式动作，
-           * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
+           * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。
+           * 版式上收成一行状态条：差异明细默认折叠，避免一条提示吃掉半屏。 */}
           {serverChanged && (
             <div
-              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex flex-col gap-2 rounded-xl border px-4 py-2.5 text-xs"
+              className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-xl border px-3 py-2 text-xs"
               data-component="server-changed-hint"
             >
-              <div className="flex flex-1 items-center gap-2">
+              <div className="flex flex-1 flex-wrap items-center gap-2">
                 <Icon className="shrink-0" name="info" size={13} />
-                <span className="flex-1">
+                <span className="min-w-0 flex-1">
                   另一个检出已更新了服务端内容，当前草稿可能基于旧版本。
                 </span>
                 <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
@@ -673,14 +710,20 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
               </div>
               {/* 采纳前给出可读差异，避免盲选（ISSUE #5530）；只展示统计，不自动采纳。 */}
               {serverChangedSummary.length > 0 && (
-                <ul
-                  className="mt-1.5 ml-5 flex list-disc flex-col gap-0.5"
-                  data-component="server-changed-summary"
+                <Disclosure
+                  className="text-warning-strong/90 text-2xs mt-1 ml-5"
+                  marker="caret"
+                  trigger={`差异明细（${serverChangedSummary.length} 项）`}
                 >
-                  {serverChangedSummary.map((row) => (
-                    <li key={row}>{row}</li>
-                  ))}
-                </ul>
+                  <ul
+                    className="mt-1 ml-4 flex list-disc flex-col gap-0.5"
+                    data-component="server-changed-summary"
+                  >
+                    {serverChangedSummary.map((row) => (
+                      <li key={row}>{row}</li>
+                    ))}
+                  </ul>
+                </Disclosure>
               )}
             </div>
           )}

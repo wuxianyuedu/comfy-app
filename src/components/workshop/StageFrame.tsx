@@ -7,6 +7,8 @@
 import type { ReactNode } from "react";
 
 export type StageFrameProps = {
+  /** 头部主操作（如「下一阶段」）：与阶段胶囊同排、标题右侧。 */
+  actions?: ReactNode;
   /** 阶段内容；各段自己决定主 CTA 与空态。 */
   children: ReactNode;
   /** 段说明（来自 stage-config 的 STAGE_TITLES[tab].desc）。 */
@@ -19,17 +21,22 @@ export type StageFrameProps = {
   title: string;
 };
 
-export function StageFrame({ children, description, hint, step, title }: StageFrameProps) {
+export function StageFrame({ actions, children, description, hint, step, title }: StageFrameProps) {
   return (
     <div className="min-w-0">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <div className="min-w-0">
+      {/* 头部一行回答三个问题：这是哪一步、还剩几步、下一步做什么。
+          主操作与胶囊同排靠右，不悬浮在内容卡片之间。 */}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h2 className="u-title-stage">{title}</h2>
           {description === undefined ? null : (
-            <p className="text-muted-foreground mt-1 text-xs">{description}</p>
+            <p className="text-muted-foreground mt-1 max-w-3xl text-xs">{description}</p>
           )}
         </div>
-        {step}
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          {step}
+        </div>
       </div>
       {hint}
       {children}

@@ -8,6 +8,7 @@ import { FormField } from "~/components/ui/form-field";
 import type { Shot, Character, StyleRef } from "~/lib/workshop/types";
 import { SHOT_TYPES, SHOT_TYPE_LABELS } from "~/lib/workshop/types";
 import { Button } from "~/components/ui/button";
+import { Disclosure } from "~/components/ui/disclosure";
 import { StatusBadge } from "~/components/ui/status-badge";
 
 import { IndexDot } from "~/components/workshop/IndexDot";
@@ -24,6 +25,56 @@ export function ShotStatusBadge({ status }: { status: Shot["status"] }) {
       label={SHOT_STATUS_LABEL[status]}
       status={status}
     />
+  );
+}
+
+/** 左列的镜头行：镜号 / 场次标题 / 景别与提示词状态 / 审批状态。
+ *  只负责「选哪一镜」与总览，可编辑字段全在右列检查器（ShotRow）。 */
+export function ShotListRow({
+  onSelect,
+  selected,
+  shot,
+}: {
+  onSelect: () => void;
+  selected: boolean;
+  shot: Shot;
+}) {
+  const approvalLabel =
+    shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审";
+  const approvalStatus =
+    shot.approved === false ? "FAILED" : shot.approved === true ? "DONE" : "PENDING";
+  return (
+    <Button
+      aria-current={selected ? "true" : undefined}
+      aria-label={`选择镜头 ${String(shot.index).padStart(2, "0")} ${shot.sceneHeading || ""}`.trim()}
+      className={[
+        "flex h-auto w-full items-center justify-start gap-2 rounded-lg border px-2 py-2 text-left font-normal transition-colors",
+        selected
+          ? "border-primary bg-primary-soft/60"
+          : "border-transparent hover:bg-subtle focus-visible:border-border",
+      ].join(" ")}
+      onClick={onSelect}
+      type="button"
+      variant="ghost"
+    >
+      <span className="text-muted-foreground bg-subtle text-2xs grid size-8 shrink-0 place-items-center rounded-md tabular-nums">
+        {String(shot.index).padStart(2, "0")}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="text-ink block truncate text-xs font-medium">
+          {shot.sceneHeading || `镜头 ${shot.index}`}
+        </span>
+        <span className="text-muted-foreground text-2xs block truncate">
+          {SHOT_TYPE_LABELS[shot.shotType]} · {shot.prompt.trim() ? "提示词已就绪" : "提示词待生成"}
+        </span>
+      </span>
+      <StatusBadge
+        className="text-3xs shrink-0 px-1.5 py-0.5"
+        dot={false}
+        label={approvalLabel}
+        status={approvalStatus}
+      />
+    </Button>
   );
 }
 
@@ -195,27 +246,35 @@ export function ShotRow({
         </div>
       )}
 
-      {/* Prompt preview */}
+      {/* Prompt preview：派生读数默认折叠，主编辑区留给描述与角色；润色入口放在
+          触发行右侧（始终可见），错误与关联角色留在面板外。 */}
       <div className="bg-subtle mt-3 rounded-lg p-3">
-        <p className="text-muted-foreground mb-1 flex items-center justify-between text-xs font-medium">
-          生图提示词
-          {onPolish && (
-            <Hint label="用模型润色为更有画面感的提示词" wrap>
-              <Button
-                className="text-primary hover:bg-primary/10 text-3xs h-auto rounded px-1.5 py-0.5"
-                disabled={polishBusy}
-                onClick={onPolish}
-                size="xs"
-                variant="ghost"
-              >
-                {polishBusy === true ? "润色中…" : "✨ AI 润色"}
-              </Button>
-            </Hint>
-          )}
-        </p>
-        <p className="text-ink/80 text-xs leading-relaxed wrap-break-word">
-          {shot.prompt || "填写描述后自动生成…"}
-        </p>
+        <Disclosure
+          className="text-muted-foreground text-xs font-medium"
+          marker="caret"
+          panelClassName="basis-full"
+          rootClassName="flex flex-wrap items-center gap-2"
+          trailing={
+            onPolish && (
+              <Hint label="用模型润色为更有画面感的提示词" wrap>
+                <Button
+                  className="text-primary hover:bg-primary/10 text-3xs h-auto rounded px-1.5 py-0.5"
+                  disabled={polishBusy}
+                  onClick={onPolish}
+                  size="xs"
+                  variant="ghost"
+                >
+                  {polishBusy === true ? "润色中…" : "✨ AI 润色"}
+                </Button>
+              </Hint>
+            )
+          }
+          trigger="生图提示词（自动合成）"
+        >
+          <p className="text-ink/80 mt-1 text-xs leading-relaxed wrap-break-word">
+            {shot.prompt || "填写描述后自动生成…"}
+          </p>
+        </Disclosure>
         {polishError !== undefined && polishError !== null && polishError !== "" && (
           <p className="text-danger-strong text-2xs mt-1">{polishError}</p>
         )}

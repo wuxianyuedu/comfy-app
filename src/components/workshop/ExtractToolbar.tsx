@@ -80,6 +80,8 @@ type ExtractToolbarProps = {
   /** 传了环节名（character / storyboard）就提供「历史」入口：按需拉取
    * log/workshop/ 里落盘的历史日志（跨刷新 / 重启可回看）。 */
   logStage?: GenerationLogStage;
+  /** 无文本模型候选时提示的详略（窄栏用 short）。 */
+  modelEmptyHint?: "full" | "short";
   onChannelValueChange: (value: string) => void;
   onExtract: () => void;
   /** 外部导入文件回调(.md/.txt/.json) */
@@ -109,6 +111,7 @@ export function ExtractToolbar({
   logStage,
   extractDisabled = false,
   extractDisabledReason,
+  modelEmptyHint,
 }: ExtractToolbarProps) {
   /* 外部导入选择器：隐藏 input + 选完复位收进`ui/file-picker`。 */
   const importPicker = useFilePicker({
@@ -163,6 +166,7 @@ export function ExtractToolbar({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ModelCascadeSelect
+          emptyHint={modelEmptyHint}
           kind="chat"
           onSelectionChange={(next) => {
             const candidate = chatCatalog.resolveCandidate(next.model);
