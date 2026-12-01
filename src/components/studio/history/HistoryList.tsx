@@ -139,7 +139,7 @@ export function HistoryList({
       {/* #5606：筛选 / 显示偏好这一行不跟着列表滚走。负边距把背景铺到文档列的
           左右内边距上，滚动时下面经过的卡片不会从缝里透出来。 */}
       <div
-        className="bg-canvas sticky top-0 z-40 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 px-4 pt-3 pb-3 sm:-mx-8 sm:px-8"
+        className="bg-canvas z-canvas-max sticky top-0 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 px-4 pt-3 pb-3 sm:-mx-8 sm:px-8"
         data-sticky-filters="true"
       >
         <div aria-label="按状态筛选任务" className="flex flex-wrap gap-2" role="radiogroup">

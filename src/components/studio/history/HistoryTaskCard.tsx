@@ -283,7 +283,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
     <div
       className={cn(
         "group bg-card hover:bg-subtle border-border-subtle relative flex flex-col rounded-xl border transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25",
-        hoverReveal ? "overflow-visible hover:z-20 focus-within:z-20" : "overflow-hidden",
+        hoverReveal ? "overflow-visible hover:z-base focus-within:z-base" : "overflow-hidden",
       )}
       data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
@@ -428,7 +428,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           卡片自身占位不变。两档共用同一份 errorBar / actionBar JSX。 */}
       {hoverReveal ? (
         <div
-          className="bg-card border-border-subtle pointer-events-none absolute inset-x-0 top-full z-30 rounded-b-xl border-t opacity-0 shadow-xl shadow-black/25 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none"
+          className="bg-card border-border-subtle z-canvas-ui pointer-events-none absolute inset-x-0 top-full rounded-b-xl border-t opacity-0 shadow-xl shadow-black/25 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none"
           data-hover-panel="true"
         >
           {errorBar}
