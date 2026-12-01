@@ -334,12 +334,15 @@ export function runCommitStage(ctx) {
      * 输出非空 = 那条路径与 HEAD 还有差异 ⇒ 它没进这一笔。不核对就放过去，代价是推一条
      * 缺内容的分支、白跑一轮 CI，而屏幕上写着「已提交过」。
      *
-     * 为什么按路径限定而不是解析 porcelain：路径会按 `core.quotePath` 转义（本仓 docs
-     * 有中文文件名），与 `--add` 原值逐字对不上；这里只看输出空不空，转义形态无关紧要
-     * —— 与下面 #3602 那格同一个理由、同一手法。 */
+     * 这一处**带 `-z`**（而不是像下面 #3602 那格登记成 `core.quotePath` 豁免）：`-z`
+     * 是同一台机器上更强的那一档 —— 输出里的路径**永远**是原样形态，没有转义与「这个
+     * 引号是文件名自带的还是 git 加的」这个歧义，所以「输出空不空」与「第 N 条是哪条」
+     * 两句判断都不再依赖宿主机配置。判据（`tests/git-path-quoting.test.ts`）只认 `-z`
+     * 或 `-c core.quotePath=false` 这两种形状，豁免清单是留给**只看退出码**那类调用的，
+     * 不该用来兜住一处「以后可能被拿去做逐条比对」的调用。 */
     if (modes.verify) {
       const outside = opt.adds.filter((a) => {
-        const r = run("git", ["status", "--porcelain", "--", a]);
+        const r = run("git", ["status", "--porcelain", "-z", "--", a]);
         return r.status !== 0 || r.stdout.trim() !== "";
       });
       if (outside.length > 0) {

@@ -1089,8 +1089,8 @@ describe("runCommitStage：--add 的暂存面是封闭的（#3597）", () => {
     expect(got).toEqual({ stop: false, codes: [CODE.GREEN] });
     /* 只核对、不提交：一次 `git add` / `git commit` 都不许发。 */
     expect(calls).toEqual([
-      "git status --porcelain -- src/a.ts",
-      "git status --porcelain -- changelog.d/5489-x.md",
+      "git status --porcelain -z -- src/a.ts",
+      "git status --porcelain -z -- changelog.d/5489-x.md",
     ]);
     expect(logs.join("\n")).toContain("--add 核对：点名的 2 个路径已全部在 HEAD 里");
   });
