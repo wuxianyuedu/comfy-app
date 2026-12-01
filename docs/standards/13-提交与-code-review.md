@@ -7622,14 +7622,24 @@ node scripts/gates/check-tsc-diagnostic-executors.cjs --update   # 把基线收�
 **刻意不做的事**（都写进判据的文件头了）：
 
 - **不跑第二遍 tsc** —— 那份钱由 `check:base:batch` 付（§13.6.2）。
+  ⚠️ **但这条判据自己不在那批复算面上**（ISSUE #5583）：`check:base:batch` 待复算的面从钩子里取
+  （`resolveMergeBatch`），台阶是 `base-check/hook-steps.mjs` 的两张名单 —— `PLATFORM_ONLY_IN_BASE`
+  （平台已有执行者 ⇒ 本地不收）与 `STAGED_TO_FULL_TREE`（剥旗标后判全仓 ⇒ 照收）。这一步两个都没登记，
+  所以它**在**默认复算批里：合并前那一跳会敲它。别把「它不在平台上」读成「合并前也没人敲」
+  —— 反过来的误读才是 #5583 的现场：`tests/tsc-diagnostic-executors.test.ts` 确实在 C 组固定清单里、
+  门禁链确实跑它，可平台 PR 档逐格都拉不到它，于是「基线被别的分支抬高」只在合进 `master` 之后才显形。
 - **不判「某处声明该不该有」** —— 收益判断，要实测（同 §11.23.4）。
 - **不做「暂存里有 `scripts/*.mjs` 而没动台账 ⇒ 提示重新自证」** —— 改任何一个脚本都会命中，
   会立刻退化成一条天天响的提示，人只会去绕开它（§11.18.4「会误报的判据活不过一次评审」）。
 
-规则自测：`tests/tsc-diagnostic-executors.test.ts`（进 C 组固定清单，19 条）——
+规则自测：`tests/tsc-diagnostic-executors.test.ts`（进 C 组固定清单，条数以文件自己为准）——
 该拦的（涨了 / 落点扫不到声明 / 关键词没了 / 姊妹索引缺 id / 两处 reader 不一致 /
 字段不全 / 缺 baseline / id 重复 / 台账读不出 / 空表 / 对侧读不到 / `--update` 涨）与该放的
-（降了只提示 / 声明行识别不吃夹具字符串 / 真仓判绿）每一档各一条执行者。
+（降了只提示 / 声明行识别不吃夹具字符串 / 真仓判绿）每一档各一条执行者，外加两格**执行面的漏洞面**
+（ISSUE #5583）：① `base-check/hook-steps.mjs` 里这张判据的标签**不在** `PLATFORM_ONLY_IN_BASE`
+  ⇒ 合并前复算批收得到它；② 平台 PR 档的每一格（`.github/workflows/pr-gate.yml`）**都没有**
+  「按改动面收窄」的分支把这条判据摘出去 —— 「零增量」判的是全仓声明基线，而「别人的分支把它抬上去」
+  从不出现在任何一次 PR 的改动面上，所以它只能落在跑到全仓的那些格里。
 
 ##### 13.5.14.1 脚本档判决面的**范围口径**：未被 import 的 `.mjs`（ISSUE #2524）
 
