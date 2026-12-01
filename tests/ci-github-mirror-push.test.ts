@@ -423,6 +423,53 @@ describe("纯函数", () => {
     expect(explainRemoteProbeFailure("remote: Repository access blocked")).toContain("身份够不到");
   });
 
+  it.for([
+    {
+      label: "现场原话（括号里是 failed）",
+      reason: "failed",
+      text:
+        " ! [remote rejected]       HEAD -> cnb-pr-5537 (failed)\n" +
+        "error: failed to push some refs to 'https://wuxianyuedu/comfy-app.git'",
+    },
+    {
+      label: "pre-receive hook 拒绝",
+      reason: "pre-receive hook declined",
+      text: " ! [remote rejected] HEAD -> cnb-pr-5537 (pre-receive hook declined)",
+    },
+    {
+      label: "分支保护拒绝",
+      reason: "protected branch hook declined",
+      text: " ! [remote rejected] HEAD -> cnb-pr-5537 (protected branch hook declined)",
+    },
+  ])(
+    "explainRemoteProbeFailure：remote rejected 念出这一条 ref 被拒 + 括号原因 + 查 ruleset（$label）",
+    ({ reason, text }) => {
+      const readout = explainRemoteProbeFailure(text);
+      expect(readout).toContain("这一条 ref 被拒");
+      expect(readout).toContain(reason);
+      expect(readout).toContain("ruleset");
+      expect(readout).toContain("cnb-pr-*");
+      /* 下一动作从三选一收成一选一：不再让人去那台机器上 ls-remote / dry-run。 */
+      expect(readout).not.toContain("现场拿真值在本地");
+    },
+  );
+
+  it("explainRemoteProbeFailure：没有括号原因词也不退回三选一", () => {
+    const readout = explainRemoteProbeFailure(" ! [remote rejected] HEAD -> cnb-pr-5537");
+    expect(readout).toContain("这一条 ref 被拒");
+    expect(readout).toContain("没带括号原因词");
+    expect(readout).not.toContain("现场拿真值在本地");
+  });
+
+  it("explainRemoteProbeFailure：5xx 瞬时那一族不吞进 ref 被拒，仍走通用兜底", () => {
+    /* 服务端瞬时错与 ruleset 拦截的下一动作不同（重试 vs 查保护规则），不许混成一族。 */
+    const readout = explainRemoteProbeFailure(
+      "remote: Internal Server Error\n ! [remote rejected] HEAD -> cnb-pr-5537 (failed)",
+    );
+    expect(readout).toContain("现场拿真值在本地");
+    expect(readout).not.toContain("这一条 ref 被拒");
+  });
+
   it("gitTimeoutFor：网络两跳各给一个数，本地那跳不限", () => {
     expect(gitTimeoutFor(["ls-remote", "https://github.com/x/y"])).toBe(REMOTE_READ_TIMEOUT_MS);
     /* 推送那一跳的参数表以 `-c core.hooksPath=` 开头 ⇒ 子命令不在 args[0] 上。按 args[0] 判
