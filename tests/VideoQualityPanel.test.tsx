@@ -83,4 +83,37 @@ describe("VideoQualityPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "仅重跑失败镜" }));
     expect(called).toBe(1);
   });
+
+  it("单镜受控返修（ISSUE #5506）：每个返修项给 rerun/local-redraw/upscale/reseed/swap-model；回调 kind+shotId", () => {
+    const shots = [
+      shot("a", {
+        videoQC: {
+          distortionScore: 0.5,
+          durationSec: 3,
+          expectedSec: 3,
+          firstFrameHashMatches: true,
+          flickerScore: 0.1,
+          hasClip: true,
+          identityScore: 0.95,
+          motionAlignment: 0.95,
+        },
+      }),
+    ];
+    const seen: Array<[string, string]> = [];
+    render(
+      <VideoQualityPanel
+        onRework={(kind, id) => {
+          seen.push([kind, id]);
+        }}
+        shots={shots}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "单镜重跑" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "局部重绘" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "放大修复" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "换 seed 重出" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "换模型保留构图" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "局部重绘" }));
+    expect(seen).toEqual([["local-redraw", "a"]]);
+  });
 });
