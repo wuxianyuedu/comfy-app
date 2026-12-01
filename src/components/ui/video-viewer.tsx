@@ -3,18 +3,17 @@
 /**
  * VideoViewer —— 「把一个视频看全」的通用出口（规范 16 §16.2.4.21：媒体渲染复用 `MediaThumbnail`）。
  * 用法：`<ViewableVideo>` 缩略图 + 点开，或受控 `<VideoViewer>`。
- * 播放 / 进度 / 音量 / 全屏都交给系统原生控件，本组件只负责「给足画布 + 标题 / 尺寸 / 时长读数 +
- * 统一关闭出口」（Esc / 点遮罩 / 右上角 ✕ 都走 `ui/dialog`）。
+ * 外壳（弹窗 / 头部 / 缩放工具 / 画布 / 底部提示）与图片查看器共用 `MediaViewerFrame`；
+ * 播放 / 进度 / 音量 / 全屏仍交给系统原生控件，本文件只决定「标题 / 元数据 / 里面放哪个视频」。
  * 刻意不做剪辑、转码、逐帧步进与播放列表：那是编辑器，不是查看器（与 `ui/image-viewer` 同一取舍）。
  */
 
 import { useState } from "react";
-import { Film, Play, X } from "lucide-react";
+import { Film, Play } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
-import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
+import { MediaViewerFrame } from "~/components/ui/media-viewer-frame";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
 import { formatDurationMs } from "~/lib/time-format";
 
@@ -76,81 +75,56 @@ export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps)
   const durationText = formatDurationMs(meta?.durationMs ?? null);
 
   return (
-    <Dialog
-      onOpenChange={(next) => {
-        if (!next) onClose();
+    <MediaViewerFrame
+      bodyHeightClass={VIEWER_BODY_HEIGHT}
+      description="视频查看器：原生控件可播放、拖动进度与全屏；可缩放、拖拽平移，按 Esc 关闭"
+      footerHint="原生控件：播放 / 进度 / 音量 / 全屏 · 滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 / 原始大小"
+      footerRight="静音打开，可在控件里开声音 · Esc 关闭"
+      icon={<Film aria-hidden="true" size={15} />}
+      label={title}
+      meta={
+        durationText === null ? undefined : (
+          <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">{durationText}</span>
+        )
+      }
+      naturalSize={meta?.size ?? null}
+      onClose={onClose}
+      popupClassName={VIEWER_POPUP_WIDTH}
+      renderMedia={({ scale }) => {
+        /* 尺寸未知时先按「不超过可视区」显示，读到自然尺寸再切成像素尺寸（与图片查看器同口径）。 */
+        const style = meta?.size
+          ? {
+              width: Math.round(meta.size.width * scale),
+              height: Math.round(meta.size.height * scale),
+            }
+          : undefined;
+        return (
+          <MediaThumbnail
+            alt={alt}
+            as="video"
+            autoPlay
+            className={
+              style === undefined
+                ? "block max-h-full max-w-full rounded-lg"
+                : "block max-h-none max-w-none rounded-lg"
+            }
+            controls
+            draggable={false}
+            fallback={VIDEO_FALLBACK}
+            muted
+            onDurationChange={(event) => {
+              capture(event.currentTarget);
+            }}
+            onLoad={capture}
+            preload="auto"
+            src={src}
+            style={style}
+          />
+        );
       }}
-      open
-    >
-      <DialogContent
-        className="bg-transparent p-0 ring-0"
-        data-slot="video-viewer"
-        popupClassName={VIEWER_POPUP_WIDTH}
-        showCloseButton={false}
-      >
-        <div
-          className={`border-border bg-panel flex flex-col overflow-hidden rounded-2xl border ${VIEWER_BODY_HEIGHT}`}
-        >
-          <div className="border-border-subtle flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <Film aria-hidden="true" className="text-ink-muted shrink-0" size={15} />
-              <Hint label={title}>
-                <DialogTitle className="text-ink min-w-0 truncate text-sm font-semibold">
-                  {title}
-                </DialogTitle>
-              </Hint>
-              {sizeText !== null && (
-                <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">{sizeText}</span>
-              )}
-              {durationText !== null && (
-                <span className="text-ink-fainter text-2xs shrink-0 tabular-nums">
-                  {durationText}
-                </span>
-              )}
-            </div>
-            <Button
-              aria-label="关闭"
-              className="text-ink-muted hover:text-ink shrink-0 rounded-md"
-              onClick={onClose}
-              size="icon-sm"
-              title="关闭"
-              variant="ghost"
-            >
-              <X data-icon="inline-start" size={15} />
-            </Button>
-          </div>
-
-          {/* 画布：视频完整显示（`object-contain`）并由原生控件接管播放 / 进度 / 音量 / 全屏。 */}
-          <div className="bg-canvas-deep relative flex min-h-0 flex-1 items-center justify-center p-4">
-            <MediaThumbnail
-              alt={alt}
-              as="video"
-              autoPlay
-              className="max-h-full max-w-full rounded-lg"
-              controls
-              draggable={false}
-              fallback={VIDEO_FALLBACK}
-              muted
-              onDurationChange={(event) => {
-                capture(event.currentTarget);
-              }}
-              onLoad={capture}
-              preload="auto"
-              src={src}
-            />
-          </div>
-
-          <div className="border-border-subtle text-ink-fainter text-2xs flex h-8 shrink-0 items-center justify-between gap-3 border-t px-4">
-            <span className="truncate">原生控件：播放 / 进度 / 音量 / 全屏</span>
-            <span className="shrink-0">静音打开，可在控件里开声音 · Esc 关闭</span>
-          </div>
-        </div>
-
-        <DialogDescription className="sr-only">
-          视频查看器：原生控件可播放、拖动进度与全屏，按 Esc 关闭
-        </DialogDescription>
-      </DialogContent>
-    </Dialog>
+      sizeText={sizeText}
+      testId="video-viewer"
+    />
   );
 }
 
