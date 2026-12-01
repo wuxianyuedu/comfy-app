@@ -51,18 +51,29 @@ import { isTabClosable, type ViewTab } from "./workspace-tabs";
 import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
-/* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽）：
+/* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
+ * #5566 折叠档收成图标方形）：
  * 展开态是 size-7 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
  * 28px 胶片会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐。折叠态改成
- * 铺满按钮（inset-0 / size-full），图标回到按钮中心，与裸图标同列。悬停 / 聚焦时
- * 底片**只向右**拉宽（w calc(100%+8px)，left 保持 0 不动）——左缘钉在按钮左缘，
- * 不往左扩盖住轨左缘那条「当前打开页签」指示条（data-active:before）。图标用
- * justify-start + pl-2 固定在按钮内容盒（x=8+8=16 起），悬浮前后**位置不变**，
- * 不随底片拉宽居中右移；关闭钮贴拉宽底片的右缘，两者不相交。按钮本身有 relative
- * 可承载 absolute；折叠态打开项显式开 overflow-visible 并藏掉名称，免得扩出的底片
- * 被按钮裁掉 / 名称从轨里漏出来。 */
+ * 一枚与按钮**等大的方形**（居中 + size-8），图标回到按钮中心，与裸图标同列。
+ * 悬停时那枚方形**只向右**长 8px（w calc(100%+8px)，left 保持 0 不动，不往左扩盖住
+ * 轨左缘那条「当前打开页签」指示条 data-active:before）；选中框画在这块底上
+ * （`OPEN_TAB_ACTIVE_SHADOW_CLASS`），于是「框」与「底」是同一个视觉对象，拉宽时
+ * 一起变宽。按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible
+ * 并藏掉名称，免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width] duration-150 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:inset-0 group-data-[collapsible=icon]:size-full group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:pl-2 group-data-[collapsible=icon]:rounded-[inherit] group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+
+/* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
+ * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`
+ * 整个盖掉，只剩左缘一条 —— 就是这单的现场）。把框挂到底上，它与底同生同灭、
+ * 悬停拉宽时一起变宽。
+ * 选择器的两处讲究都是实测出来的：①要用 `data-[active]:`，裸的 `[data-active]:`
+ * 会被编译成 `:is(data-active)`（把方括号当元素名，永不命中）；②`group-data-[…]:`
+ * 要排在前面，这样折叠档这条才排到变体里 `data-active:shadow`（同一组、后出现者
+ * 胜）之后，展开态继续由变体负责、这块底在展开态不画框。 */
+const OPEN_TAB_ACTIVE_SHADOW_CLASS =
+  "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]";
 
 /** 侧栏底部「项目」分组里列出的一条项目（只需 id + 展示名）。 */
 export type SidebarProject = {
@@ -210,7 +221,13 @@ function SidebarProjectsGroup({
                           {openProjectTabs.length > 0 ? (
                             /* 打开态（与上方导航项同款）：图标落进品牌色浅底胶片，
                                读起来是「这个项目的界面开着」。 */
-                            <span className={OPEN_TAB_GLYPH_CLASS} data-open-state="true">
+                            <span
+                              className={cn(
+                                OPEN_TAB_GLYPH_CLASS,
+                                insideProject && project.id === activeProjectId && "shadow-none",
+                              )}
+                              data-open-state="true"
+                            >
                               <ProjectGlyph />
                             </span>
                           ) : (
@@ -511,7 +528,23 @@ export function AppShell({
                                （`primary-soft`，明暗两态自有值），读起来是「这一页在用」，
                                不再像「有通知」的角点。与「当前在这页」的选中指示条
                                （侧栏 `data-active`）是两个维度，互不替代。 */
-                            <span className={OPEN_TAB_GLYPH_CLASS} data-open-state="true">
+                            <span
+                              className={cn(
+                                OPEN_TAB_GLYPH_CLASS,
+                                /* 选中那一项的框画在这块底上（#5566）：折叠档的底不铺满
+                                   按钮，画在按钮上的框会与它错开半圈；悬停时底还是那块底，
+                                   框跟着一起变宽，不必再补 `shadow-none`。 */
+                                active === item.id && OPEN_TAB_ACTIVE_SHADOW_CLASS,
+                              )}
+                              /* 选中框的类挂在底上，判据也被搬到这一层（#5566）：
+                                 `SidebarMenuButton` 的 `isActive` 只落成**按钮自己**的
+                                 `data-active`，不会往 render 出来的子元素上转发，所以这里
+                                 按同一个条件显式标一遍。 */
+                              data-active={
+                                active === item.id && item.id !== "home" ? "" : undefined
+                              }
+                              data-open-state="true"
+                            >
                               {item.icon}
                             </span>
                           ) : (
