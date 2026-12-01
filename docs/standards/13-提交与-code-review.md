@@ -7839,7 +7839,10 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 
 **执行者**（`check-gate-executors.cjs` 认的那一份，本文不抄）：`.githooks/pre-commit` 的 **D0**
 那一步「`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）」、`pnpm check:all` 的
-`tsNocheckLedger` 一项、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」。**为什么在 D0**：
+`tsNocheckLedger` 一项（`quality-gate.mjs` 与 `quality-gate.ps1` **两侧同批登记** ——
+这一档最初只落在 `.mjs` 一侧，`tests/ps1-consistency.test.ts` 的「两侧门禁名集合一致」当场判红，
+因为只登记一侧的后果是 Windows 上 `-Mode tsNocheckLedger` 报「参数不在可选集合内」而 Linux
+上 `check:all` 悄悄多跑一档，两侧谁都没有别的东西会红）、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」。**为什么在 D0**：
 纯读文件 + 正则、零网络零子进程（实测 < 0.3s），而豁免必须在**引入它的那一笔**上被拦 ——
 挪到平台侧就是让下一个动那个文件的人替它付账（同 `check-tracked-secrets` 的 D0 理由）。
 人在本地想单跑：`node scripts/gates/check-ts-nocheck-ledger.cjs`；`--staged` 只收窄**消息面**
