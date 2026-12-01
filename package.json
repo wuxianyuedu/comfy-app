@@ -111,6 +111,7 @@
     "storybook:build": "node scripts/devtools/storybook.mjs build",
     "doc:check": "node scripts/gates/check-doc-references.cjs",
     "doc:stale-scan": "node scripts/docs/doc-stale-scan.mjs",
+    "code:dup-candidates": "node scripts/gates/check-code-duplication.cjs --candidates",
     "ci:attribute": "node scripts/ci/ci-attribute.mjs",
     "version:set": "node scripts/devtools/version-set.mjs",
     "dns:check": "node scripts/devtools/dns-check.mjs",

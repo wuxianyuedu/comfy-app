@@ -108,6 +108,33 @@ describe("agent:index —— codegraph 的就绪读哪里", () => {
     expect(probe.verdict).toBe("unknown");
     expect(renderProbe(probe).join("\n")).toContain("pnpm add -g @colbymchenry/codegraph");
   });
+
+  /* ISSUE #5446 A：**缺席的两种形状出口不同**，折成一句话就会把人送去跑一条走不到的路。
+   * 「工具不在」的出口是装（`pnpm install` 修不好它，它不在依赖里）；「读数解析不了」的
+   * 出口是读它自己那段原话。判据仍是三态不变（这一档仍是 `unknown` / 退 2）。 */
+  test("缺席形状分开：工具不在 PATH 标 `missing-tool`，解析不了不标", () => {
+    const missing = probeCodegraph(fakeRun({ missing: true, code: null, stdout: "", stderr: "" }));
+    expect(missing.absence).toBe("missing-tool");
+    const garbage = probeCodegraph(
+      fakeRun({ missing: false, code: 0, stdout: "Not initialized\n", stderr: "" }),
+    );
+    expect(garbage.absence).toBeUndefined();
+  });
+
+  test("「工具不在」那一档的话术**不提 --init**（那条路在此刻根本走不到）", () => {
+    const lines = renderProbe(
+      probeCodegraph(fakeRun({ missing: true, code: null, stdout: "", stderr: "" })),
+    ).join("\n");
+    expect(lines).toContain("不在 PATH");
+    expect(lines).not.toContain("--init");
+  });
+
+  test("「解析不了」那一档的话术**不指向装**（先读它自己的原话，别装第二遍）", () => {
+    const lines = renderProbe(
+      probeCodegraph(fakeRun({ missing: false, code: 0, stdout: "Not initialized\n", stderr: "" })),
+    ).join("\n");
+    expect(lines).toContain("读数取不到");
+  });
 });
 
 describe("agent:index —— zvec-grep 的就绪读哪里", () => {
@@ -143,6 +170,7 @@ describe("agent:index —— zvec-grep 的就绪读哪里", () => {
   test("命令不在 PATH ⇒ 没取到读数，且给出装法", () => {
     const probe = probeZvec(fakeRun({ missing: true, code: null, stdout: "", stderr: "" }));
     expect(probe.verdict).toBe("unknown");
+    expect(probe.absence).toBe("missing-tool");
     expect(renderProbe(probe).join("\n")).toContain("pnpm add -g @zvec/zvec-grep");
   });
 });
@@ -176,6 +204,28 @@ describe("agent:index —— 入口本身", () => {
     expect(code).toBe(0);
     expect(output).toContain("--init");
     expect(output).toContain("0 = 两个工具都报就绪");
+  });
+
+  test("默认跑那一屏里，缺席话术与装法成对出现（不伪造「工具都在」的前提）", () => {
+    /* 端到端只断言**这一屏自身的自洽**：说「工具不在」就必须同时给出装法，
+     * 说「没就绪」就必须同时给出 `--init` —— 两句永远成对（ISSUE #5446 A 的分叉）。
+     * 不断言跑在这台机器上时是哪一档：钉了就等于要求「本机必须没装工具」。 */
+    const { code, output } = run([]);
+    expect([0, 1, 2]).toContain(code);
+    const missing = output.includes("工具不在场");
+    const notReady = output.includes("报**没就绪**");
+    /* 两种终止结论互斥（都不成立时是「解析不了」那第三档）。 */
+    expect(Number(missing && notReady)).toBe(0);
+    /* 成对性用「取反后不得单独出现」来表达：漏配的那一句会把它自己那一项变成 true。 */
+    expect({ 缺席却说不出装法: missing && !output.includes("pnpm add -g") }).toEqual({
+      缺席却说不出装法: false,
+    });
+    expect({ 缺席却不提判据不成立: missing && !output.includes("第一道判据不成立") }).toEqual({
+      缺席却不提判据不成立: false,
+    });
+    expect({ 没就绪却不说下一步: notReady && !output.includes("--init") }).toEqual({
+      没就绪却不说下一步: false,
+    });
   });
 
   test("默认跑（只读诊断）：两个工具各出一组读数，退出码只在 0/1/2 里", () => {
