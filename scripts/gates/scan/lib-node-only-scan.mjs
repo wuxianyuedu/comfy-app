@@ -16,16 +16,27 @@
  *      同源；那边的入口是「所有 use client 文件」，这里的入口**多一个
  *      `src/lib` 自身**，覆盖「视图层还没接上、lib 内部先串起来」的中间态。
  *
+ * 「去注释 / 抽 import / 解说明符 / 列模块」四件事**不在本文件里实现**：同一条口径
+ * 还被断链判定（`scripts/gates/check-unreachable-imports.cjs`）用着，抄第二份就是
+ * 第二套 tsconfig 解析口径。共享层是 `scripts/gates/scan/module-graph.mjs`。
+ *
  * 用法：
- *   node scripts/gates/lib-node-only-scan.mjs            # 人读报告
- *   node scripts/gates/lib-node-only-scan.mjs --json     # 机器读（供契约测试）
- *   node scripts/gates/lib-node-only-scan.mjs --strict   # 有发现即非零退出（CI）
+ *   node scripts/gates/scan/lib-node-only-scan.mjs            # 人读报告
+ *   node scripts/gates/scan/lib-node-only-scan.mjs --json     # 机器读（供契约测试）
+ *   node scripts/gates/scan/lib-node-only-scan.mjs --strict   # 有发现即非零退出（CI）
  */
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..");
+import {
+  listModules,
+  parseImports,
+  resolveLocal as resolveLocalModule,
+  stripComments,
+} from "./module-graph.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const SRC = path.join(ROOT, "src");
 
 /** Node 内建模块名（评测口径与 `tests/client-bundle-node-builtins.test.ts` 一致）。 */
@@ -35,84 +46,15 @@ const NODE_BUILTINS =
 /** 第二类声明后缀（§18.4）：同一领域的服务端拆件。 */
 const SERVER_SUFFIX = ".server.ts";
 
-/** 去注释（口径与 `tests/helpers/strip-comments.ts` 同形；这份是台账里登记的存量副本）。
- *
- * @param {string} src
- * @returns {string}
- */
-function stripComments(src) {
-  return src.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
-}
-
-/** 抽出模块的 import 列表（值导入与 type-only 分开标注）。
- *
- * @param {string} src
- * @returns {Array<{ clause: string, spec: string }>}
- */
-function parseImports(src) {
-  /** @type {Array<{ clause: string, spec: string }>} */
-  const out = [];
-  const fromRe = /import\s+(?<clause>[\s\S]*?)\s+from\s+["'](?<spec>[^"']+)["']/g;
-  let m;
-  while ((m = fromRe.exec(src))) {
-    /* 两个命名组都是正则要求成立的（`from` 与引号内说明符都在模式里），
-     * 默认值只是把这件事写给类型检查器 —— 不是运行期分支。 */
-    const clause = m.groups?.clause ?? "";
-    const spec = m.groups?.spec ?? "";
-    out.push({ clause: clause.replaceAll(/\s+/g, " ").trim(), spec });
-  }
-  const bareRe = /(?:^|\n)\s*import\s+["'](?<spec>[^"']+)["']/g;
-  while ((m = bareRe.exec(src))) {
-    const spec = m.groups?.spec ?? "";
-    out.push({ clause: "", spec });
-  }
-  return out;
-}
-
-/** 把一个说明符解到磁盘上的模块；解不出（外部包 / 不存在）回 `null`。
+/**
+ * 说明符解析：语义在 `scan/module-graph.mjs`（一条口径、两处消费）。
  *
  * @param {string} fromFile
  * @param {string} spec
  * @returns {string | null}
  */
 function resolveLocal(fromFile, spec) {
-  let base;
-  if (spec.startsWith("~/") || spec.startsWith("@/")) {
-    base = path.join(SRC, spec.slice(2));
-  } else if (spec.startsWith(".")) {
-    base = path.resolve(path.dirname(fromFile), spec);
-  } else {
-    return null;
-  }
-  const candidates = [
-    base,
-    `${base}.ts`,
-    `${base}.tsx`,
-    path.join(base, "index.ts"),
-    path.join(base, "index.tsx"),
-  ];
-  return candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile()) ?? null;
-}
-
-/** 递归列出 `dir` 下的非测试 `.ts` / `.tsx`。
- *
- * @param {string} dir
- * @param {string[]} [out]
- * @returns {string[]}
- */
-function listModules(dir, out = []) {
-  for (const name of fs.readdirSync(dir)) {
-    const full = path.join(dir, name);
-    if (fs.statSync(full).isDirectory()) {
-      listModules(full, out);
-      continue;
-    }
-    if (!/\.(?:ts|tsx)$/.test(name) || /\.test\.(?:ts|tsx)$/.test(name)) {
-      continue;
-    }
-    out.push(full);
-  }
-  return out;
+  return resolveLocalModule(fromFile, spec, SRC);
 }
 
 /** 相对仓库根、正斜杠形态的路径（判据与读数都用这一形）。

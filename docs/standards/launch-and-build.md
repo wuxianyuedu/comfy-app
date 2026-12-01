@@ -936,7 +936,7 @@ throw，由 dev-launcher 把结论写进 `run/launch-status.json`（启动页显
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | `check-format.cjs`                                                                               | `win32 ? "pnpm.cmd" : "pnpm"` 后 `spawnSync`                                   | `runPnpmSync()`（唯一出口），失败时打印 `error.code` + **实际命令** + `pnpm check:toolchain` |
 | `check-reformat-only.cjs`                                                                        | 同上（prettier 兜底档），判据模块与格式棘轮**各写一份**平台分叉                | 同上；`entry` 档起的是当前 Node 运行时（无平台分叉），只有兜底档走 `runPnpmSync()`           |
-| `check-app-port-vectors.cjs` / `repair-imports.cjs` / `heal-db.cjs`                              | `execSync("pnpm exec tsc …")` / `spawnSync("cmd", ["/c", "pnpm", …])`          | 同上（`cmd /c` 那版在 POSIX 上等于**什么都不做**：`cmd` 根本不存在）                         |
+| `check-app-port-vectors.cjs` / `heal-db.cjs`                                                     | `execSync("pnpm exec tsc …")` / `spawnSync("cmd", ["/c", "pnpm", …])`          | 同上（`cmd /c` 那版在 POSIX 上等于**什么都不做**：`cmd` 根本不存在）                         |
 | `db-push.mjs` / `quality-gate.mjs` / `run-tests.mjs` / `generate-docs.mjs` / `build-desktop.mjs` | 各自 `whichCommand("pnpm")` 后裸 `spawn`（拿到的是**文件**，不是**命令形态**） | 同上：`runPnpmSync()` / `pnpmInvocation()`（后者连宿主前缀一起给，`.ps1` 形态才起得来）      |
 
 **唯一出口是 `shell.mjs` 的 `pnpmInvocation()` + `runPnpmSync()`**：前者解决「服务怎么起」
@@ -950,13 +950,15 @@ throw，由 dev-launcher 把结论写进 `run/launch-status.json`（启动页显
 > （`tests/dev-launcher-toolchain-gate.test.ts`）：
 > `scripts/**` 里出现 `pnpm.cmd` 字面量、按平台三元拼可执行名、或**裸起一个 pnpm**
 > 而没有复用 `pnpmInvocation` / `runPnpmSync`，即失败。它不靠一张会漂移的文件清单
-> ——新增脚本自动落在判据内（这正是 `repair-imports.cjs` / `heal-db.cjs` 被它当场
-> 抓出来的原因）。
+> ——新增脚本自动落在判据内（这正是 `heal-db.cjs` 被它当场抓出来的原因；
+> `repair-imports.cjs` 那份一次性脚本已随 ISSUE #5441 退役，判定归
+> §12.7.1 的 `check-unreachable-imports.cjs`，改写没有自动化执行者）。
 
 > **`.cjs` 门禁怎么复用 ESM 判据**：判据模块是 ESM，`.cjs` 里 `require()` 拿不到它，
 > 用 `await import()` —— 那件事让整个脚本变异步，因此 `check-format.cjs` /
-> `check-reformat-only.cjs` / `heal-db.cjs` 的主逻辑收进 `async function main()`，
-> `repair-imports.cjs` 同理。薄壳式的 `loadShell()` 只加载一次，加载失败时以非零码
+> `check-reformat-only.cjs` / `heal-db.cjs` / `check-unreachable-imports.cjs`
+> 的主逻辑都收进 `async function main()`。薄壳式的 `loadShell()` /
+> `loadModuleGraph()` 只加载一次，加载失败时以非零码
 > 退出并指出缺的是哪个模块（门禁的「加载失败」不许表现为「判定通过」）。
 
 #### 2.1.8 Node 下限：声明必须被**每个依赖自己声明的**范围接受
@@ -4084,7 +4086,7 @@ sidecar」两种不同形态的失败。
 | comfy-cli 的 Python venv（建 / 升级 / 节流，#2197 前只有 Windows 侧）                                                           | `scripts/devtools/setup-comfy-cli-venv.ps1`（薄壳 → 调用 .mjs）                                         | `scripts/devtools/setup-comfy-cli-venv.mjs`（`pnpm setup:comfy-cli-venv`；解释器下限唯一定义在 `scripts/ci/ci-env-probe.mjs` 的 `PYTHON_MIN_VERSION`）                                                                                                                                                                  |
 | 节点镜像的操作计划（造镜像 / 装进宿主机 / 钉身份，装机提速）                                                                    | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并给出读数）                                      | `scripts/ci/ci-image-plan.mjs`（`pnpm ci:image-plan`，契约测试 `tests/ci-image-plan.test.ts`）                                                                                                                                                                                                                          |
 | `pnpm` 可用性自检与修复（工具链门禁的独立入口）                                                                                 | `scripts/devtools/prepare-local-run.ps1`（第 2/3 步）                                                   | `scripts/gates/check-pnpm-available.mjs`（`pnpm check:toolchain`）                                                                                                                                                                                                                                                      |
-| `src/lib` 的 Node-only 声明与可达性（规范 §18.4）                                                                               | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并执行）                                          | `scripts/gates/lib-node-only-scan.mjs`（`node scripts/gates/lib-node-only-scan.mjs`，契约测试 `tests/lib-node-only-declarations.test.ts`）                                                                                                                                                                              |
+| `src/lib` 的 Node-only 声明与可达性（规范 §18.4）                                                                               | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并执行）                                          | `scripts/gates/scan/lib-node-only-scan.mjs`（`node scripts/gates/scan/lib-node-only-scan.mjs`，契约测试 `tests/lib-node-only-declarations.test.ts`）                                                                                                                                                                              |
 | UI 基元复用棘轮（规范 16 §16.2.3）                                                                                              | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并执行）                                          | `scripts/gates/check-ui-primitives.cjs`（`pnpm ui:primitives`，契约测试 `tests/check-ui-primitives.test.ts`）                                                                                                                                                                                                           |
 | 浮层层级刻度棘轮（规范 16 §16.2.5）                                                                                             | `scripts/devtools/prepare-local-run.ps1`（跑门禁链时一并执行）                                          | `scripts/gates/check-overlay-z.cjs`（`pnpm ui:overlay-z`，契约测试 `tests/check-overlay-z.test.ts`）                                                                                                                                                                                                                    |
 | oxfmt 格式棘轮（规范 §13.5 / ISSUE #575 第 9 项；执行者 2026-10 起在平台侧，§13.5.1.1）                                         | `scripts/gates/quality-gate.ps1`（`-Mode format`）/ 平台侧 `.cnb.yml` 的「oxfmt 格式」                  | `scripts/gates/check-format.cjs`（`pnpm format:ratchet`，契约测试 `tests/check-format.test.ts`）                                                                                                                                                                                                                        |
