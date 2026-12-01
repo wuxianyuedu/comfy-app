@@ -58,6 +58,71 @@ describe("标题形态合规：违规形状逐条红", () => {
   });
 });
 
+describe("pickTitle 的 fallback 一档：--no-commit 那一跳的 --message* 去处（ISSUE #5489）", () => {
+  /** 按 `git log …` 的两种调用给不同输出的假执行者（与真实现同形，不重写判据）。 */
+  const runWith =
+    (subjects: Array<string>, head: string) => (_cmd: string, args: Array<string>) => {
+      const isHead = args.includes("-1");
+      const wanted = args.some((a) => a.includes("..HEAD"));
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: isHead ? head : wanted ? subjects.join("\n") : "",
+      };
+    };
+
+  it("分支自带那笔提交在 ⇒ 兜底不抢，标题仍取自 branch-first", () => {
+    const t = pickTitle({
+      run: runWith(["fix(cli): 分支自带那笔"], ""),
+      log: () => undefined,
+      baseRef: "origin/master",
+      fallback: "fix(cli): 从提交信息兜的",
+    });
+    expect(t.source).toBe("branch-first");
+    expect(t.title).toBe("fix(cli): 分支自带那笔");
+  });
+
+  it("推导落到 head / none ⇒ 兜底接上，来源报 fallback（读者看得出这一句是垫的）", () => {
+    /* 分支上只剩合并节点 ⇒ subjects 空、HEAD 是合并那一行。 */
+    const t = pickTitle({
+      run: runWith([], "Merge branch 'master' into feat/x"),
+      log: () => undefined,
+      baseRef: "origin/master",
+      fallback: "fix(cli): 从提交信息兜的",
+    });
+    expect(t).toEqual({ title: "fix(cli): 从提交信息兜的", source: "fallback" });
+
+    const none = pickTitle({
+      run: runWith([], ""),
+      log: () => undefined,
+      baseRef: null,
+      fallback: "fix(cli): 从提交信息兜的",
+    });
+    expect(none).toEqual({ title: "fix(cli): 从提交信息兜的", source: "fallback" });
+  });
+
+  it("--title 仍是权威：兜底排在它之后", () => {
+    const t = pickTitle({
+      run: runWith([], ""),
+      log: () => undefined,
+      baseRef: null,
+      explicit: "fix(cli): 人给的标题",
+      fallback: "fix(cli): 从提交信息兜的",
+    });
+    expect(t).toEqual({ title: "fix(cli): 人给的标题", source: "flag" });
+  });
+
+  it("没给 fallback ⇒ 行为与从前逐字相同（落到 head 那一档）", () => {
+    const t = pickTitle({
+      run: runWith([], "fix(cli): HEAD 那一笔"),
+      log: () => undefined,
+      baseRef: null,
+    });
+    expect(t).toEqual({ title: "fix(cli): HEAD 那一笔", source: "head" });
+  });
+});
+
 describe("pickTitle 的接线：违规当场退 2，不往下走", () => {
   const fakeRun = () => ({ stdout: "任意标题行", status: 0, stderr: "", error: null });
 

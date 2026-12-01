@@ -34,6 +34,7 @@ import {
 } from "./ship-core.mjs";
 import { failedStageNames, fetchBuildStatus, resolveBuildSn } from "../ci/ci-build-readout.mjs";
 import { readBuildVerdict } from "./ship-build.mjs";
+import { noCommitModes } from "./ship-args.mjs";
 import { pushBudgetMs, safeRead, short } from "./ship-exec.mjs";
 import { reportStage } from "./ship-stage.mjs";
 /* 「这一笔是刻意的空提交」不靠猜索引 —— 由被触发的两条 D0 判据认这个说出来的旗标
@@ -125,6 +126,39 @@ export function noCommitOutsideHeadReading({ unstagedModified, untracked }) {
     "[ship] --no-commit：以下改动不在 HEAD 里、平台不会看到（本次跳过提交段，不会替你提交）：",
     ...paths.map((p) => `[ship]   · ${p}`),
     "[ship]   若这些改动属于这一笔，先自己提交它们再重跑；否则保持工作区原样。",
+  ];
+}
+
+/**
+ * 跳过提交段那一跳的**形态读数**（ISSUE #5489）—— `--status` 与阶段 0 共用这一份。
+ *
+ * 为什么要有这一行：跳过提交段之后，「HEAD 是这一笔提交出来的」这条事实在屏幕上
+ * 只剩一句「已由我自己提交过」，而这句话是谁说的、脚本核过没有，读者分不出。三态
+ * 各自说清「这一跳到底替人干了什么」，并指名那两枚旗标各自的去处（不然「我给的
+ * `--message-file` 去哪了」在整块屏幕上没有落点）。
+ *
+ * 只念不判（退码由执行段给）：阶段 0 的时刻还不知道 `--add` 那几条路径在不在 HEAD，
+ * 这一行只报**形态**；核对结论在提交段（`runCommitStage`）打。
+ *
+ * @param {{adds?: string[], message?: string|null, messageFile?: string|null}} opt 解析结果
+ * @returns {string[]} 读数行（调用方没带 `--no-commit` 时不该调这一格）
+ */
+export function noCommitModeReading(opt) {
+  const { override, verify } = noCommitModes(opt);
+  const parts = [];
+  parts.push(
+    verify
+      ? `--add 的 ${(opt.adds ?? []).length} 个路径将在提交段被**核对**（是否都已全在 HEAD 里；不代提交）`
+      : "没给 --add ⇒ 这一跳不核对任何路径",
+  );
+  parts.push(
+    override
+      ? "--message / --message-file 不用于提交（没有提交段），只在该分支取不到提交说明时兜 PR 标题"
+      : "没给 --message* ⇒ PR 标题全部取自分支相对基线的提交说明",
+  );
+  return [
+    "[ship] --no-commit 形态：HEAD 已由人自己提交过 ⇒ 提交段整段跳过（不 git add、不 git commit）",
+    ...parts.map((p) => `[ship]   · ${p}`),
   ];
 }
 
@@ -283,10 +317,53 @@ export function runCommitStage(ctx) {
    * 长得一样），所以由人点名跳过，脚本不去猜。与 #3602 那条豁免（给 `--add` 且点名
    * 全部干净 ⇒ 跳过）并存：那条是「逐个点名证明干净」，这条是「人声明没有要提交的」。 */
   if (opt.noCommit === true) {
+    const modes = noCommitModes(opt);
     log(
       "[ship] --no-commit：这一笔已由我自己提交过 ⇒ 跳过提交段，不看工作树，HEAD 原样进推送段" +
         "（树上若挂着别的会话的常驻脏文件，不属于这一跳，保持原样）。",
     );
+    /* `--message*` 在这一跳的唯一去处是**标题兜底**（ISSUE #5489）：念出来，否则
+     * 「我给的提交信息去哪了」在屏幕上没有任何落点，人会以为它进了历史。 */
+    if (modes.override) {
+      log(
+        "[ship]   --message / --message-file：提交段已跳过 ⇒ 这枚不用于提交，" +
+          "只在该分支取不到提交说明时给 PR 标题兜底（标题仍优先取自分支相对基线的提交说明）。",
+      );
+    }
+    /* `--add` 在这一跳的唯一执行者是**核对**（ISSUE #5489）：逐条按路径限定问 git，
+     * 输出非空 = 那条路径与 HEAD 还有差异 ⇒ 它没进这一笔。不核对就放过去，代价是推一条
+     * 缺内容的分支、白跑一轮 CI，而屏幕上写着「已提交过」。
+     *
+     * 这一处**带 `-z`**（而不是像下面 #3602 那格登记成 `core.quotePath` 豁免）：`-z`
+     * 是同一台机器上更强的那一档 —— 输出里的路径**永远**是原样形态，没有转义与「这个
+     * 引号是文件名自带的还是 git 加的」这个歧义，所以「输出空不空」与「第 N 条是哪条」
+     * 两句判断都不再依赖宿主机配置。判据（`tests/git-path-quoting.test.ts`）只认 `-z`
+     * 或 `-c core.quotePath=false` 这两种形状，豁免清单是留给**只看退出码**那类调用的，
+     * 不该用来兜住一处「以后可能被拿去做逐条比对」的调用。 */
+    if (modes.verify) {
+      const outside = opt.adds.filter((a) => {
+        const r = run("git", ["status", "--porcelain", "-z", "--", a]);
+        return r.status !== 0 || r.stdout.trim() !== "";
+      });
+      if (outside.length > 0) {
+        log(
+          "[ship] --no-commit 与 --add 同行时，--add 说的是「这些路径已全部在 HEAD 里」" +
+            "（我核对，不代提交）—— 下面这些还不是：",
+        );
+        for (const a of outside) {
+          log(`[ship]   · ${a}`);
+        }
+        log(
+          "[ship] 两条出口：先把它们自己提交掉再重跑（推荐），或去掉 --add 只走跳过提交段。" +
+            "就这么推上去，平台看到的 HEAD 里没有这部分改动（" +
+            `${codeTag(CODE.NOT_RUN)}）。`,
+        );
+        return { stop: true, codes: [CODE.NOT_RUN] };
+      }
+      log(
+        `[ship]   --add 核对：点名的 ${opt.adds.length} 个路径已全部在 HEAD 里（没代提交，只核对了这一点）。`,
+      );
+    }
     return { stop: false, codes: [CODE.GREEN] };
   }
   /* 「本次点名的改动是否已经全部在 HEAD」——#3602。逐条**按路径限定**问 git status：

@@ -30,10 +30,18 @@ pnpm ship --add src/a.ts --allow-staged   # --add 的暂存面默认封闭：ind
 pnpm ship --no-commit                     # 「这一笔我自己已经提交（甚至已推送）过 ⇒ 跳过提交段、
                                           # 不看工作树，HEAD 原样进推送段」（#3619/#3676）—— 纯合并
                                           # 那一跳（--mode auto --no-commit）靠它免掉重报 --add；
-                                          # 与 --add / --message / --message-file / --allow-staged
-                                          # 任一同行退 2（没有提交段，那些旗标没有对象）；
                                           # HEAD 之外若有未暂存 / 未跟踪改动，阶段 0 逐条点名
                                           # 「不在 HEAD 里、平台不会看到」（读数、不拦）
+pnpm ship --no-commit --add src/a.ts      # 核对形态（#5489）：--add 在这一跳只有「核对」这个
+                                          # 执行者 —— 逐条查是不是已全在 HEAD 里，不在的当场
+                                          # 退 2（不代提交）。「我说提交过了、它其实没进」的
+                                          # 代价是推一条缺内容的分支、白跑一轮 CI
+pnpm ship --no-commit --message-file .git/msg.txt
+                                          # 标题兜底形态（#5489）：提交段已跳过 ⇒ 提交信息不
+                                          # 进历史，只在该分支取不到提交说明时垫 PR 标题
+                                          # （标题仍优先取自分支自带那笔提交）
+                                          # 只有 --allow-staged 在这一跳恒退 2（暂存面不看，
+                                          # 没有可放行的对象）；三态判定只有一处：`noCommitModes`
 pnpm ship                    # 到「CI 出终态 + 打印下一动作」为止
 pnpm ship --merge            # CI 绿了才合并（squash）
 pnpm ship --merge --close-issue --clean-branch   # 合上之后关单、并把**这一次那条**分支收掉
@@ -421,7 +429,7 @@ pnpm ship --reap                 # 这一轮结束时收掉本检出**端口上�
 | 这次提交的形态红（预报）      | 阶段 0 的 D0 预跑（ISSUE #3200）：清单从 `.githooks/pre-commit` 的 D0 组解析（单一出处，不抄第二份），每步按原样命令起、红不短路 ⇒ 所有红一次报齐落 `1` 停手（与提交钩子同权）；清单取不到 ⇒ 跳过不冒充结论；跳过条件各念一行（`--add` / dry-run / 依赖没就绪 / 旗标关），暂存面为空静默；双付明说（`--no-preflight-d0` 关）   |
 | 这一笔会带进哪些文件（#3597） | 提交段自己读一次 `git diff --cached --name-only -z` 并比对 `--add` 点名集合（`ship-local.mjs` 的 `classifyStagedSurface`）：点名之外还有已暂存文件 ⇒ 退 `2` 并逐个点名；`--allow-staged` 才放行。没给 `--add` 时不判（暂存面本来就由调用方负责）                                                                               |
 | 合并前固定动作三段            | `.githooks/pre-push` → `premerge-proof.mjs`，落一份机器本地证明                                                                                                                                                                                                                                                                |
-| 「这条红是我的还是主干的」    | `scripts/gates/base-check.mjs`（CI 红时它会点名这个入口，不自己归因）                                                                                                                                                                                                                                                                |
+| 「这条红是我的还是主干的」    | `scripts/gates/base-check.mjs`（CI 红时它会点名这个入口，不自己归因）                                                                                                                                                                                                                                                          |
 | 流水线终态                    | 平台 build 的 `data.status`                                                                                                                                                                                                                                                                                                    |
 | CI 红在哪一格、失败行是什么   | `pnpm ship --diagnose [sn]`（只读取回；取数/归一只有 `ci-build-readout.mjs` 一份实现，归因仍归 `base-check.mjs`）                                                                                                                                                                                                              |
 | 绿跑里某一格念了什么          | `pnpm ship --stage-log [<sn>] <格名\|格 id>`（只读；按格名逐字反查，认不出/命中多格退 2 且列出候选，不替你挑一格；与 `--diagnose` 共用同一份取数与「按 sha 归属」）                                                                                                                                                            |

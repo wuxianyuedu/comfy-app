@@ -42,7 +42,12 @@ import {
 import { HANDLE_SOURCES } from "../platform/dev-handle.mjs";
 import { DEV_HANDLE_ENV_KEY, issueAuthoring, ticketReading } from "./ship-ticket.mjs";
 import { logInstanceReading } from "./ship-reap.mjs";
-import { noCommitOutsideHeadReading, parsePorcelain, staleBaseReading } from "./ship-local.mjs";
+import {
+  noCommitModeReading,
+  noCommitOutsideHeadReading,
+  parsePorcelain,
+  staleBaseReading,
+} from "./ship-local.mjs";
 import { envInitHint } from "../devtools/env-preflight.mjs";
 
 /**
@@ -314,6 +319,11 @@ export async function runPreflightStage(ctx) {
    * 不在 HEAD 里、平台也看不到。逐条点名，避免「本地已修、平台仍红」的白跑一轮。
    * 只念不拦，也不改提交段的语义（是否阻断另议）。 */
   if (opt.noCommit === true) {
+    /* 形态先行（ISSUE #5489）：这一跳替人干了什么、那两枚旗标各自去哪 —— 逐条点名，
+     * 免得「已由我自己提交过」这句唯一的事实被读成「脚本核对过了」。 */
+    for (const line of noCommitModeReading(opt)) {
+      log(line);
+    }
     for (const line of noCommitOutsideHeadReading({ unstagedModified, untracked })) {
       log(line);
     }
