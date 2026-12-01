@@ -143,8 +143,17 @@ export { realRunGit, realSleep, runGitWithRetry };
 /* 纯拼装切出去之后仍从这里转出，用例与调用方的导入面不用动（见该模块「为什么单独一份」）。 */
 export { dispatchPayload };
 
-/* LFS 那一族搬去 `ci-mirror-lfs-push.mjs`（#3146 的 900 行闸）；仍从这里转出，导入面不用改。 */
-export { lfsObjectIdPushArgs, lfsPushArgs, parseLfsObjectIds } from "./ci-mirror-lfs-push.mjs";
+/* LFS 那一族搬去 `ci-mirror-lfs-push.mjs`（#3146 的 900 行闸）；仍从这里转出，导入面不用改。
+ * `MIRROR_REMOTE_NAME` / `lfsLockVerifyOff` 是 #5534 补的两件：那一跳的目标只能是具名
+ * remote（裸 URL 派生不出 remote 名，git-lfs 发不出 batch 请求），锁校验跟着同一条 `-c` 关掉。 */
+export {
+  lfsLockVerifyOff,
+  lfsObjectIdPushArgs,
+  lfsPushArgs,
+  MIRROR_REMOTE_NAME,
+  parseLfsObjectIds,
+  pushLfsObjects,
+} from "./ci-mirror-lfs-push.mjs";
 
 /* 这几件实现搬去 `ci-mirror-failure-report.mjs`（#3106 的 900 行闸）；仍从这里转出，导入面不用改。 */
 export {
