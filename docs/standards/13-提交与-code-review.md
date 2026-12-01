@@ -10799,8 +10799,23 @@ branch-first，与「这条 PR 本来没改标题」在屏幕上长得不一样�
    派生 CI）/ `4` CI 无终态（排队 / 在跑超预算 / 签名断流，PR 可合并）/ `5` 关键读数缺失
    （`mergeable_state` / `is_merged` / `state` 缺键、回读没跑起来、基线取不到）/ `6` 守卫
    拦住这一跳（本节 #2250 那格与 #2812 漂移守卫，原退 `2`）/ `7` 本地前置不成立
-   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）。行为变更逐条登记在
-   `changelog.d/3083-ship-conflict-visibility.md`。
+   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）/ `8` **push 被远端 ref
+   抢先**（`! [rejected] … (fetch first)` / `(non-fast-forward)`，ISSUE #5490）。行为变更逐条
+   登记在 `changelog.d/3083-ship-conflict-visibility.md`。
+
+   `8` 与 `3` 同族：**改动本身没有问题，是树外面先动了**。push 那一跳被远端抢先时，`git push`
+   根本没走完，pre-push 的合并前复算红不红与这句话无关 —— 旧形状把它折进 `1` 并念一句
+   「pre-push 的合并前复算没放行」，读起来像「我的代码有问题」，而事实常常是**另一个并发
+   会话刚往同一条 ref 推过一笔**（#5490 现场：同一份检出被多个会话共享，一轮里撞三次）。
+   分型由 `ship-push-failure.mjs` 的 `classifyPushFailure` 给（`non_fast_forward` 一支，优先级排在
+   `remote` 之后、`hook` 之前 —— 每条对应「终止原因在哪一跳」），落码由 `ship-local.mjs` 的
+   `pushFailureCode` 给，主链与 `--rerun-ci` 两个调用点共用这一份。**出口只引导、不做动作**：
+   `git fetch <远端> && git merge <远端>/<分支>`（或 `rebase`）再 push —— 要不要把人家的补笔
+   并进来是人判，脚本一次也不自动 pull / rebase（与本节冲突出口同一条口径）。
+   同一处还补了一条**读数**（`probeRemoteRef` / `remoteRefMovedLine`）：push 被拒之后现读一次
+   远端同一 ref（`git ls-remote`）与本地跟踪引用（上次看到的那一笔）比一比，两者不同就念一句
+   「这条 ref 的远端顶端已经是另一笔」—— 本地跟踪引用天然是**上次 fetch 时的**事实，它落后于
+   远端正是 ref 冲突的成因；读数取不到就一个字不说，不编。
 3. **阶段化进度输出**（唯一出处 `scripts/ship/ship-stage.mjs`）：预检通过 / 分支推送 /
    新建或复用 PR（PR 号 + **平台回读**的标题）/ 等 CI（构建号）/ 冲突（PR 号 + 冲突面）/
    合并（squash + 合并提交 sha + 目标分支）/ 关单（issue 号 + 回读 state/state_reason）/
