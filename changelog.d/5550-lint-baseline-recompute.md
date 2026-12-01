@@ -49,3 +49,7 @@
   `auditNotGates()` 把 `onDemand` 算进「它在账上」的第三张表，孤儿判定按文件真身
   （`scripts/**`）而不是判据表比，屏幕上那一格念的也是台账在册条数
   （`tests/gate-executors.test.ts` 同一口径改齐）。
+- 栅栏那一格跟着涨：`check-gate-executors.cjs` 新写的 `gateArgsScripts()` / `auditNotGates()`
+  签名把这条声明的份数从 80 抬到 91，`scripts/gates/.tsc-diagnostic-executors.json` 的
+  `gate-executor-claim` 基线按实测值手工改成 91（这一步刻意不给 `--update`：上涨的意思是
+  「多了一处没人回答过的声明」，让一个旗标替人回答，这条判据就当场作废）。
