@@ -21,6 +21,7 @@ import { branchLandingRows, fetchPullsForBranches, readLocalRefs } from "../ship
 import { CODE, parseSlug } from "../ship/ship-core.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 import { cleanBranch } from "../ship/ship-platform.mjs";
+import { pullLifecycleNote, pullLifecycleOf } from "../ship/ship-pull-lifecycle.mjs";
 
 /**
  * 纯判断：这一条允许不允许进入删除那一步。
@@ -93,6 +94,16 @@ export function runBranchClean({ run, log, slug, remote = "origin", name, confir
     } · is_merged=${row?.isMerged === null || row?.isMerged === undefined ? "?" : String(row.isMerged)}` +
       ` · 远端=${row?.remote ? "在" : "无"}${current ? " · ← 当前检出占着" : ""}`,
   );
+  /* 关闭未合并的 PR（#5458）：落地判定与「这份改动还有没有下一动作」是两件事。
+   * 后者在 `decideBranchClean` 里**不改判**（那是「合没合」的判据，一个字不动），
+   * 但要在读数旁说清真实出口 —— 平台的删分支钩子会拒，退 1 的红不是「再等 CI」。 */
+  const lifecycle = row?.pr ? pullLifecycleOf(row) : "unknown";
+  if (row?.pr) {
+    const note = pullLifecycleNote(lifecycle);
+    if (note) {
+      log(`[branch-clean] PR #${row.pr} 生命周期：${lifecycle} —— ${note}`);
+    }
+  }
   const plan = decideBranchClean({ verdict: row?.verdict ?? null, confirmed, current });
   if (!plan.act) {
     log(`[branch-clean] ${plan.reason}${confirmed ? "" : "（只读，一条也没删）"}`);

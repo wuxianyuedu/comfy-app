@@ -135,13 +135,17 @@ export function copyGateDeps(
    *  路径允许 `/`：`changed-scope.mjs` 依赖链伸进 `scripts/base-check/` 与 `launcher-core/`，只认平铺名会让沙箱 import 时炸。
    *  也认 `../` 开头：判据脚本归入 `scripts/<域>/` 子目录后（#3930），跨域依赖长成了 `../ci/ci-log.mjs` 这一族。
    *  `.ts` 也要认（ISSUE #4601）：launcher-core 的 `shell.mjs` 静态 import `src/lib/process/executable-resolve.ts`
-   *  （Node 26 类型擦除让它能跑），判据沙箱若不把 .ts 依赖链一起搬进去，shell.mjs 在沙箱里起不来。 */
+   *  （Node 26 类型擦除让它能跑），判据沙箱若不把 .ts 依赖链一起搬进去，shell.mjs 在沙箱里起不来。
+   *  `.` 号也要认**子目录**（ISSUE #5441）：`import("./scan/module-graph.mjs")` 的说明符里带 `/`，
+   *  而此前那条正则把路径写成「最后一段不含 `/`」，于是带子目录的相对说明符一个也匹配不到；
+   *  缺件的读数是 `MODULE_NOT_FOUND`，看起来像判据坏了。目录拷由 `copy` 逐文件落盘（`sources`
+   *  索引是「basename → 真源」，目录本身不是模块）。 */
   const DEP_RES = [
-    /require\w*\(\s*"(?<dep>\.{1,2}\/[\w./-]+\.(?:c|m)?(?:js|ts))"\s*\)/g,
+    /require\w*\(\s*"(?<dep>\.{1,2}\/(?:[\w.-]+\/)*[\w.-]+\.(?:c|m)?(?:js|ts))"\s*\)/g,
     /* `[^;]*?` 不排换行：shell.mjs 的 import 块是多行的（`import {\n…\n} from "…ts"`），
      * 按 `[^;\n]` 写会整条漏掉（ISSUE #4601 的 GA 红正是这一形）。 */
-    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+"(?<dep>\.{1,2}\/[\w./-]+\.(?:c|m)?(?:js|ts))"/g,
-    /(?:^|\n)\s*import\s+"(?<dep>\.{1,2}\/[\w./-]+\.(?:c|m)?(?:js|ts))"/g,
+    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+"(?<dep>\.{1,2}\/(?:[\w.-]+\/)*[\w.-]+\.(?:c|m)?(?:js|ts))"/g,
+    /(?:^|\n)\s*import\s+"(?<dep>\.{1,2}\/(?:[\w.-]+\/)*[\w.-]+\.(?:c|m)?(?:js|ts))"/g,
   ];
   /* pending 带**各自所在目录**：spec 相对「当前被扫文件」解析，不是相对入口——
    * 平铺布局下两者恒等价，#3930 的子目录布局下按入口解析会把

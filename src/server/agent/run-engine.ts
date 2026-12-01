@@ -122,7 +122,7 @@ function actionLabel(action: RunAction): string {
 }
 
 /** 动作 → 完成后要 gate / 推进到的阶段。 */
-function gateStageFor(action: RunAction): ProductionStage | null {
+export function gateStageFor(action: RunAction): ProductionStage | null {
   switch (action.kind) {
     case "generate_script":
     case "review_script":
@@ -140,7 +140,11 @@ function gateStageFor(action: RunAction): ProductionStage | null {
     case "review_shots": {
       return "shots";
     }
-    case "render_videos":
+    case "render_videos": {
+      /* 生视频后独立停点（ISSUE #5504）：先过质检 / 片段审批，再进成片合成。
+       * 与 render_film 的 "render" 分开，三个停点才各自可控。 */
+      return "video";
+    }
     case "render_film": {
       return "render";
     }

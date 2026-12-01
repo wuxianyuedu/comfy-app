@@ -99,14 +99,37 @@ const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
  * 覆盖面必须是**事实**算出来的，不是名字猜出来的。
  *
  * 为什么不按「目录里的所有 .cjs/.mjs」一刀切：`scripts/` 里还有编排器
- * （`dev.mjs` / `build-desktop.mjs` / `dev-launcher.mjs`）、一次性工具
- * （`repair-imports.cjs` / `heal-db.cjs`）与 `*.ps1` 入口 —— 它们不是判据，逼它们
- * 「要么进钩子要么登记」等于制造噪音，而噪音会让人整条规则都不看（同 §12.16 的教训）。
- * 用「门禁链里被按名字调起」这条事实把它们分开，比维护一份「哪些文件是判据」的
- * 手工名单可靠 —— 手工名单会随改名 / 搬目录静默失效。
+ * （`dev.mjs` / `build-desktop.mjs` / `dev-launcher.mjs`）与 `*.ps1` 入口 ——
+ * 它们不是判据，逼它们「要么进钩子要么登记」等于制造噪音，而噪音会让人整条规则
+ * 都不看（同 §12.16 的教训）。用「门禁链里被按名字调起」这条事实把它们分开，
+ * 比维护一份「哪些文件是判据」的手工名单可靠 —— 手工名单会随改名 / 搬目录静默失效。
+ *
+ * **⑤「不是判据」也要有名字**（ISSUE #5441）：此前这一节写着
+ * 「一次性工具（`repair-imports.cjs` / `heal-db.cjs`）」，而 `repair-imports.cjs`
+ * 实际是一整套**判定 + 改写**（跑 tsc、解析 `TS2307`、改写 import），只因它名字
+ * 不叫 `check-` 又不在链上，就同时逃过 ① 与名字族兜底 —— **一份有判决能力的东西
+ * 在两张账上都不存在**。那份脚本已退役（判定归 `check-unreachable-imports.cjs`，
+ * 改写无人接手）。
+ *
+ * 修法不是「把 ① 扩到全目录」：全目录三百多份里绝大多数是模块件（`affected-tests/**`
+ * 被判决链 import、`launcher-core/**` 是启动编排的实现件），逼它们各自答「我的执行者
+ * 是谁」等于制造噪音 —— 而噪音会让人整条规则都不看（§12.16，也是本节第一段的理由）。
+ * 扩的是**登记面**：`scripts/` 下每份 `.cjs` / `.mjs` 只要**不在**判据表里，就必须在
+ * `.gate-executor-ledger.json` 的 `notGates` 里登记「它是什么 + 为什么不是判据」。
+ * 那份表是**存量的一整张**（落地时 372 份逐条点过名），判定档是**增量**：登记册里
+ * 没有的新文件 ⇒ 红。删文件 / 改名后留下的孤儿条目 ⇒ 也红（与 `onDemand` 同一条
+ * 反向判据）。登记在上、扫描在下，两者差出来的就是「新出现又没交代身份」的那一份。
+ *
+ * 为什么不要求每条登记「指得出被谁用」：实测 372 份里 152 份指不出（`ci/**` 的
+ * 分段模块、`ship/**` 的实现件、`affected-tests/**` 的判决链零件，它们由同目录的
+ * 入口 import，而不是被门禁链或 `tests/**` 按名字调起）。把「指得出」做成硬闸
+ * = 把 152 份正确的东西判红，那是**判据造出来的噪音**，而噪音会让人整条规则都不看
+ * （§12.16）。所以这里只判「有没有交代身份」这一件事 —— 它是 #5441 的真实缺口：
+ * 一份脚本**在哪张账上都不存在**时，没有任何人会发现它。
  *
  * 不去递归子目录（`launcher-core/**` 是启动编排的实现件，不是判据；它们的执行者是
- * `dev-launcher.mjs`，另一条线）。
+ * `dev-launcher.mjs`，另一条线）。⑤ 的登记面**是**递归的（域子目录之后顶层平铺不是事实），
+ * 这就是它与 ①② 的分界：判的深度不同，扫的面可以不同。
  */
 const GATE_NAME_PREFIXES = [
   "check-",
@@ -293,11 +316,15 @@ function isEntrypointEntries(v) {
  * 条目字段按**可缺**声明：这份 JSON 是**入库的手写台账**，缺一栏就是一句判红的话
  * （「那一形没写它判的是什么」/「一个执行者都没写」），不是崩溃点。
  *
- * @returns {{onDemand: Record<string, {why: string, who: string}>, entrypoints: Record<string, Array<{flags?: string[], judges?: string, executors?: string[]}> | null | undefined> | null | undefined>}}
+ * `notGates`（ISSUE #5441）是第三张表：`scripts/` 下**不是判据**的脚本，逐条写
+ * 「它是什么 + 为什么不是判据」。它的存在把「哪些文件不是判据」从散文举例变成可指出的
+ * 位置 —— 散文推不出判据，一句登记推得出（而且删文件 / 改名时那句会跟着失效）。
+ *
+ * @returns {{onDemand: Record<string, {what: string, why: string}>, entrypoints: Record<string, Array<{flags?: string[], judges?: string, executors?: string[]}> | null | undefined> | null | undefined, notGates: Record<string, {what: string, why: string}>}}
  */
 function readLedger() {
   if (!fs.existsSync(LEDGER)) {
-    return { onDemand: {}, entrypoints: {} };
+    return { onDemand: {}, entrypoints: {}, notGates: {} };
   }
   /* `parsed` 是手写 JSON 的 `JSON.parse` 产物（无 schema），下面 `?? {}` 是「这份台账
    * 还没有那一半」的出口，不是多余条件。 */
@@ -312,9 +339,21 @@ function readLedger() {
       entrypoints[script] = isEntrypointEntries(entries) ? entries : undefined;
     }
   }
+  /* `notGates` 的形状判据与 onDemand 同族：值必须是记录、`what` / `why` 都是非空串，
+   * 否则落到「缺」上 —— 缺的那条由下面的 ⑤ 照原样报出来（不在这里崩）。 */
+  /** @type {Record<string, {what: string, why: string}>} */
+  const notGates = {};
+  if (isRecord(parsed.notGates)) {
+    for (const [script, entry] of Object.entries(parsed.notGates)) {
+      if (isRecord(entry) && typeof entry.what === "string" && typeof entry.why === "string") {
+        notGates[script] = { what: entry.what, why: entry.why };
+      }
+    }
+  }
   return {
     onDemand: parsed.onDemand ?? {},
     entrypoints,
+    notGates,
   };
 }
 
@@ -514,6 +553,57 @@ function checkEntrypoints(entrypoints, names) {
   return { problems, forms };
 }
 
+/**
+ * ⑤ 的两条判据（ISSUE #5441），都是**双向**的：
+ *
+ *   ① **覆盖**：`scripts/` 下每份 `.cjs` / `.mjs`，要么在判据表里，要么在 `notGates`
+ *      里有一句登记。漏的那份就是「在两张账上都不存在」的那个形态 —— 本案的现场。
+ *   ② **孤儿**：登记了但文件已不存在（改名 / 删除了没摘条目）、或登记了但它其实
+ *      在判据表里（「不是判据」这句话已不成立）⇒ 红。与 `onDemand` 那半边同一条
+ *      反向判据：台账是账，不是赦免名单。
+ *
+ * 刻意**不**在这条判据里加第三种判定（「它有落点吗」）：372 份里有 152 份由同目录
+ * 的入口 import、不被门禁链或用例按名字调起，判它会误报一片（理由见文件头 ⑤ 那段）。
+ * 一条判据只回答一个它真答得准的问题。
+ *
+ * @param {Record<string, {what: string, why: string}>} notGates
+ * @param {Array<[string, string]>} allScriptRels `[basename, scripts/ 下相对路径]`
+ * @param {string[]} gateNames 判据表的 basename 清单
+ * @returns {{problems: string[], registered: number}}
+ */
+function auditNotGates(notGates, allScriptRels, gateNames) {
+  const problems = [];
+  const gateSet = new Set(gateNames);
+  const allNames = new Set(allScriptRels.map(([n]) => n));
+  for (const [name, rel] of allScriptRels) {
+    if (gateSet.has(name) || Object.hasOwn(notGates, name)) {
+      continue;
+    }
+    problems.push(
+      `「scripts/${rel}」既不在判据表里，也没在 scripts/gates/.gate-executor-ledger.json ` +
+        `的 notGates 里登记「它是什么 + 为什么不是判据」—— ` +
+        `散文举例推不出判据（ISSUE #5441 的立案现场：一份「判定 + 改写」的脚本被一句` +
+        `「一次性工具」放过了整张账）。要么接进门禁链 / 换个判据名字，要么登记。`,
+    );
+  }
+  for (const name of Object.keys(notGates)) {
+    if (gateSet.has(name)) {
+      problems.push(
+        `台账 notGates 登记了「${name}」，但它其实在判据表里（有执行者或名字在判据族）—— ` +
+          `「不是判据」这句话已经不成立，把它从 notGates 摘掉`,
+      );
+      continue;
+    }
+    if (!allNames.has(name)) {
+      problems.push(
+        `台账 notGates 登记了「${name}」，但 scripts/ 下没有这个脚本 —— ` +
+          `脚本改名 / 删除后要把条目一并摘掉`,
+      );
+    }
+  }
+  return { problems, registered: Object.keys(notGates).length };
+}
+
 /* ── 主流程 ──────────────────────────────────────────────────── */
 
 const ledger = readLedger();
@@ -557,7 +647,29 @@ const names = gateFileRels.map(([n]) => n).sort();
 }
 
 const problems = [];
-const report = { judgeWithExecutor: [], judgeOrphaned: [], reportClaiming: [] };
+const report = {
+  judgeWithExecutor: [],
+  judgeOrphaned: [],
+  reportClaiming: [],
+  notGatesUnregistered: [],
+};
+
+/* ⑤ 的扫描面：`scripts/` 下**每一个** `.cjs` / `.mjs`（不含 `node_modules` 与点目录）。
+ * 与上面 `gateFileRels` 的区别是「不按判据口径过滤」—— 正是没被过滤掉的那些要交代自己是谁。
+ * 递归进子目录：判据归入域子目录之后（#3930），顶层平铺不再是事实。 */
+const allScriptRels = (function collectAll(dir, prefix = "") {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${e.name}` : e.name;
+    if (e.isDirectory()) {
+      if (e.name === "__pycache__" || e.name === "node_modules" || e.name.startsWith(".")) continue;
+      out.push(...collectAll(path.join(dir, e.name), rel));
+    } else if (e.isFile() && /\.(?:cjs|mjs)$/.test(e.name)) {
+      out.push([e.name, rel]);
+    }
+  }
+  return out;
+})(scriptsDir);
 
 for (const name of names) {
   const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name)), "utf8");
@@ -598,6 +710,8 @@ for (const name of names) {
   }
 }
 
+// ⑤ 的扫描面见下方 `notGateAudit`（口径在「扫描面」一节，与 ① 的分界写在注释里）。
+
 // 台账反向：登记了却不存在的脚本 ⇒ 红（防「改名后留下孤儿条目」）
 for (const key of Object.keys(ledger.onDemand)) {
   if (!names.includes(key)) {
@@ -612,6 +726,11 @@ for (const key of Object.keys(ledger.onDemand)) {
  * 放在反向核对之后、`--update` 之前 —— 它报的每一条都指得回台账那一处。 */
 const entryAudit = checkEntrypoints(ledger.entrypoints, names);
 problems.push(...entryAudit.problems);
+
+/* ⑤ 「不是判据」的那张表（ISSUE #5441）：核对**登记面覆盖了没有**（全目录减去判据表）
+ * 与**孤儿条目**两向。这条判据只答「每份脚本都在某张账上吗」—— 那是本案的真缺口。 */
+const notGateAudit = auditNotGates(ledger.notGates, allScriptRels, names);
+problems.push(...notGateAudit.problems);
 
 if (UPDATE) {
   const next = { onDemand: {} };

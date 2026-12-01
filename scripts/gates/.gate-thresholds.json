@@ -60,6 +60,42 @@
       "why": "逐行重合比例下限；注释记着「碰巧都用 zod 校验」这类结构相似只有 0.2~0.3。"
     },
     {
+      "file": "scripts/gates/check-code-duplication.cjs",
+      "const": "CANDIDATE_MIN_LINES",
+      "value": 20,
+      "unit": "行",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "候选面（--candidates）的入场行数。它比孪生的 MIN_LINES 松是有意的：这一档要抓的常常是短文件（一份 40 行的常量表被抄了三处）。它只决定「谁进候选清单」，不进任何阻断判定 ⇒ 只报不拦（ISSUE #5446 B）。"
+    },
+    {
+      "file": "scripts/gates/check-code-duplication.cjs",
+      "const": "CANDIDATE_MIN_SIMILARITY",
+      "value": 0.35,
+      "unit": "比例",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "候选带的下沿（逐行重合）。上沿就是孪生的 MIN_SIMILARITY —— 两条线之间那一档才是候选面。只报不拦。"
+    },
+    {
+      "file": "scripts/gates/check-code-duplication.cjs",
+      "const": "CANDIDATE_MIN_JACCARD",
+      "value": 0.5,
+      "unit": "比例",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "标识符集合的 Jaccard 下限：判「是不是同一件事」看的是这个有上界的比例，不是「共享了几个」（后者在同一族文件上是伪读数）。实测全仓 1220 份 ≥20 行文件：≥0.25 是 4162 对、≥0.4 是 657 对、≥0.5 是 54 对 —— 定 0.5 是为了「一屏能过完」而不是「完整」。只报不拦。"
+    },
+    {
+      "file": "scripts/gates/check-code-duplication.cjs",
+      "const": "CANDIDATE_MIN_SHARED",
+      "value": 6,
+      "unit": "个",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "共享标识符的绝对下限（兜 Jaccard 那一档）：20 行的文件共享 5 个词也够比例，但那可能只是同一套骨架行。只报不拦。"
+    },
+    {
       "file": "scripts/gates/check-comment-language.cjs",
       "const": "ENGLISH_WORDS_THRESHOLD",
       "value": 3,

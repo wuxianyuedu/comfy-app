@@ -11,6 +11,8 @@ import { useStoryboardPlanner, type Props } from "./useStoryboardPlanner";
 import { ShotRow } from "./StoryboardPlanner.parts";
 import { ShotReviewPanel } from "./ShotReviewPanel";
 import { useShotReview } from "./hooks/use-shot-review";
+import { ContentVersionPanel } from "./ContentVersionPanel";
+import { useContentVersions } from "./hooks/use-content-versions";
 
 export function StoryboardPlanner(props: Props) {
   const { shots, scenes, characters, styles } = props;
@@ -54,6 +56,11 @@ export function StoryboardPlanner(props: Props) {
     shotId: selectedReviewId,
     shots,
   });
+  const versions = useContentVersions();
+  const selectedShot = useMemo(
+    () => shots.find((shot) => shot.id === selectedReviewId) ?? null,
+    [selectedReviewId, shots],
+  );
 
   return (
     <div className="flex-col gap-4">
@@ -199,12 +206,22 @@ export function StoryboardPlanner(props: Props) {
         </div>
       )}
       {shots.length > 0 && selectedReviewId !== null && (
-        <ShotReviewPanel
-          c={review}
-          onSelect={setReviewShotId}
-          selectedId={selectedReviewId}
-          shots={shots}
-        />
+        <>
+          <ShotReviewPanel
+            c={review}
+            onSelect={setReviewShotId}
+            selectedId={selectedReviewId}
+            shots={shots}
+          />
+          {selectedShot !== null && (
+            <ContentVersionPanel
+              c={versions}
+              currentSnapshot={selectedShot}
+              entityId={selectedShot.id}
+              kind="shot"
+            />
+          )}
+        </>
       )}
       {/* 清空确认走非阻塞弹窗（ISSUE #3771）：原生 confirm() 在内嵌浏览器里
           未被处置会以 0 CPU 卡死同源渲染进程（连 splash.html 都冻结）。 */}

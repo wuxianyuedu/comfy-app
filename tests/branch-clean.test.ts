@@ -109,6 +109,15 @@ describe("runBranchClean 的执行链", () => {
     expect(h.calls.some((c) => c.includes("-D"))).toBe(false);
   });
 
+  it("关闭未合并的 PR ⇒ 仍不删，并把「平台不许删还有 PR 记录的分支」念出来（#5458）", () => {
+    const h = harness({ merged: false });
+    expect(runBranchClean({ ...ctx, ...h, confirmed: true })).toBe(1);
+    const text = h.lines.join("\n");
+    expect(text).toContain("生命周期：closed-unmerged");
+    expect(text).toContain("平台不允许删还有 PR 记录的分支");
+    expect(h.calls.some((c) => c.includes("--delete"))).toBe(false);
+  });
+
   it("没取到 PR 窗口不冒充「没合并」", () => {
     const h = harness({ merged: null, hasPr: false, windowIncomplete: true });
     expect(runBranchClean({ ...ctx, ...h, confirmed: true })).toBe(2);

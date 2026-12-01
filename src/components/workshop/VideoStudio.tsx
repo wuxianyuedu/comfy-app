@@ -2,6 +2,7 @@
 import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { EmptyState } from "~/components/ui/empty-state";
+import { VideoQualityPanel, hasBlockingQcFailure } from "./VideoQualityPanel";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import type { Shot } from "~/lib/workshop/types";
@@ -352,6 +353,7 @@ export function VideoStudio({
         </Button>
         <Button
           className="text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
+          disabled={hasBlockingQcFailure(shots)}
           onClick={onNextStage}
           size="xs"
           variant="secondary"
@@ -391,6 +393,7 @@ export function VideoStudio({
         </div>
       )}
 
+      {shots.length > 0 && <VideoQualityPanel shots={shots} />}
       {shots.length > 0 && (
         <p className="text-muted-foreground text-2xs">
           已完成 {doneCount}/{shots.length} 片段 —

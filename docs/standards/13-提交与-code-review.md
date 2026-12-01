@@ -247,6 +247,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 面大时它还会在起 vitest **之前**打一段读数（这次多大 / 哪一刀最值 / 拆开估算剩多少），
    # 那是「把大改动拆小」那条建议的执行者；**纯提示、不改变退出码**（见下 13.5.8.2 第七笔账）
 ✅ node scripts/gates/check-circular-deps.cjs --staged # 模块循环依赖硬闸（见 12 §12.7）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-unreachable-imports.cjs --staged # 断链 import 硬闸（见 12 §12.7.1，ISSUE #5441）
 ✅ node scripts/gates/check-barrel-heavy-deps.cjs   # 入口静态图上不许有重依赖（见 12 §12.19 / 02 §2.9）
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
 ✅ node scripts/gates/check-gate-flag-claims.cjs  # 翻闸删掉的 `--update` / `--strict` 不许还在被人教着跑（见下 13.5.16）
@@ -7333,6 +7334,33 @@ editor 的 TS 服务报 `ts(2783)`），判据只能落在源码形态上。收�
 **实测量产为 0**（落地时全仓 0 处；读数由它自己每次打印，见上），所以按**硬闸**落、不走棘轮，
 并接进 D 组「TS 重复属性判定」。`--with-tests` 不进判定档：测试里的重复多半是有意夹具。
 
+**第五个方向：⑤「不是判据」也要有名字**（ISSUE #5441）。前面四个方向判的都是「被判成判据的
+那些有没有主」，它们的盲区是**没被判成判据**的那一类 —— 而这条盲区的边界此前只由**散文**画：
+文件头那句「一次性工具（`repair-imports.cjs` / `heal-db.cjs`）」就是全部依据。立案现场：
+`scripts/devtools/repair-imports.cjs` 自称「一次性修复脚本」，实际跑 `tsc --noEmit`、解析
+`TS2307`、试四候选深度、**选中真实存在的那个再改写** —— 那是一套完整的判定 + 自动修，
+只因名字不叫 `check-` 又不在门禁链上，就同时逃过 ① 与名字族兜底；它自己带 `@ts-nocheck`，
+于是 `tsconfig.scripts.json` 那一档也一个字不报。**两份账上都不存在的东西，没有任何判据会发现它。**
+
+处置分两层，**判据只落第二层**：
+
+- **退役那份脚本**：判定归 §12.7.1 的 `check-unreachable-imports.cjs`（只报不改，接在 D 组）；
+  **改写没有自动化执行者** —— 一次性的那轮做完了，要长期做属于新能力，先立单（硬规则 29）。
+- **扩登记面，不扩判定面**：`scripts/` 下每份 `.cjs` / `.mjs` 只要不在判据表里，就必须在
+  `.gate-executor-ledger.json` 的 `notGates` 里登记「它是什么 + 为什么不是判据」。
+  它是**存量的一整张**（落地时 372 份逐条点过名），判定档是**增量**：新出现又没交代身份 ⇒ 红；
+  孤儿条目（文件已删）或「登记了却其实在判据表里」⇒ 也红（与 `onDemand` 那半边同一条反向判据）。
+
+**为什么不做成「把 ① 扩到全目录」**：全目录三百多份里绝大多数是模块件（`affected-tests/**`
+被判决链 import、`launcher-core/**` 是启动编排的实现件），逼它们各自答「我的执行者是谁」=
+制造噪音，而噪音会让人整条规则都不看（本文件第一段的理由）。**为什么不再要求「每条登记指得出
+一个落点」**：实测 372 份里 152 份指不出（由同目录入口 import 而不被门禁链或用例按名字调起），
+判它会误报一片 —— 一条判据只回答一个它真答得准的问题。
+
+用例在 `tests/gate-executors.test.ts` 的 ⑤ 那组（未登记 ⇒ 红并点名、登记了就绿、孤儿 ⇒ 红、
+「登记了却在判据表里」⇒ 红、真实仓库那张账与目录此刻一致），另有一条接替面的用例在
+`tests/check-unreachable-imports.test.ts`（含反向验证：把落点补上，红转绿）。
+
 **同一族的第二条教训：几条同形的账必须能被分开**（PR #1547）。`freshness-gate.mjs` 现在判
 **三份同形的账**（全量 e2e / 全量单测 + 覆盖率 / 产物级护栏，见 §11.8 的对照表），而「同形」这件事
 本身带来了一个新的静默失效面：把 A 档的绿抄进 B 档的账，**账面上完全正常** —— 日期合法、人名合法、
@@ -12019,6 +12047,22 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 **判据**：`tests/ship-branches.test.ts` —— 三种结论各一、裸名不匹配、窗口截断只影响取不到的那些、
 `--branches --merge` 同行不退到主流程，并反向钉住「一次也不写 ref」（`branch -D` / `git push` /
 `merge-pull` 一条都不许出现在调用清单里）。
+
+**落地的反面：PR 已关闭、没合并**（ISSUE #5458）。`is_merged=false` 这一格过去把两种状态压成
+同一个读数 —— 「还开着、在等 CI」与「已经关掉、不再有下一跑」。两者的下一动作**相反**：
+前者等绿了合并，后者别再当工作。折法只有一份实现（`scripts/ship/ship-pull-lifecycle.mjs`
+的 `pullLifecycleOf`，`--status` / `--branches` / `ship:branch-clean` 三处都 import 它）：
+`is_merged === true` ⇒ `merged`；`state === "closed"` 且没合 ⇒ `closed-unmerged`；其余 ⇒ `open`
+（`is_merged` 缺键 ⇒ `unknown`，按 #3059 不猜）。**这不是第二条落地判据**：`landed` 仍只由
+`is_merged === true` 给出，本条只回答「这条 PR 还在不在工作」。
+
+`closed-unmerged` 的现场（#5451 的 `pr-5451`）：平台删分支那道钩子对**有 PR 记录**的分支一律拒，
+吐回的是 `Not allow delete branch … cause it has active pull request.` / 「存在打开的 Pull Request」——
+与 `state=closed` 直接矛盾。这条报错在平台侧，改不了；本仓能做的是**不再把这样一条读成交付**：
+`--status` 对它不读 CI、不念绿（退 `2` 而不是 `0`，历史 build 的 `success` 是参考读数，
+不是「这一条要合」的证据），并当场念出真实出口。**「关掉一张误建的 PR 再清分支」这条路走不通**，
+要真收掉那条 ref，得先重开这张 PR 再合并，或在平台上以合并以外的方式收掉它的记录 ——
+这一点写在这里，是因为下一个人一定会再撞一次。
 
 **删的执行面**（ISSUE #5166）：`pnpm ship:branch-clean <分支名> [--yes]` 把上面这条读数接上删除 ——
 落地判据仍是 `branchLandingRows` 的 PR `is_merged`（窗口没取到退 2、未合并退 1），
