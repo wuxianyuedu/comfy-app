@@ -11,6 +11,12 @@
  * 分组表（§12.12 同口径）。改分组 = 改 `renovate.json` 一处，这一层跟着变。
  */
 
+/* `unknown` 收窄成宽松对象视图的唯一出口是 `~/lib/is-record` 的 `asRecord`（全库 9 份
+ * 同形实现的收口，§12.18 复用优先）—— 这里不另写一份。它的返回值可能为 `null`，
+ * 所以下面一律读 `Record<string, unknown>` 的 `?.字段` 而不是做类型断言：
+ * `typescript/no-unsafe-type-assertion` 与 `no-unsafe-*` 一族要的正是这个形状。 */
+import { asRecord } from "../../src/lib/is-record.ts";
+
 /**
  * pnpm 侧的分组键（读 `renovate.json` 的 `matchManagers: ["npm"]` 那几个 groupName）。
  *
@@ -80,13 +86,11 @@ export function beijingDate(now = new Date()) {
  * @returns {"dev" | "prod"}
  */
 export function depKindOf(row) {
-  const dependents = /** @type {{dependents?: unknown}} */ (row ?? {}).dependents;
+  const dependents = asRecord(row)?.dependents;
   if (!Array.isArray(dependents)) {
     return "prod";
   }
-  const types = dependents.map((entry) =>
-    String(/** @type {{type?: unknown}} */ (entry ?? {}).type ?? ""),
-  );
+  const types = dependents.map((entry) => String(asRecord(entry)?.type ?? ""));
   return types.includes("devDependencies") && !types.includes("dependencies") ? "dev" : "prod";
 }
 
@@ -107,9 +111,9 @@ export function npmCandidates(raw) {
   /** @type {NpmCandidate[]} */
   const out = [];
   for (const [name, row] of Object.entries(raw)) {
-    const record = /** @type {{current?: unknown, latest?: unknown}} */ (row ?? {});
-    const current = String(record.current ?? "").trim();
-    const target = String(record.latest ?? "").trim();
+    const record = asRecord(row);
+    const current = String(record?.current ?? "").trim();
+    const target = String(record?.latest ?? "").trim();
     if (current === "" || target === "" || current === target) {
       continue;
     }
@@ -155,8 +159,8 @@ export function cargoCandidates(output) {
     if (!m?.groups) {
       continue;
     }
-    const { from, to, name } = /** @type {{from: string, to: string, name: string}} */ (m.groups);
-    if (from === to) {
+    const { from, to, name } = m.groups;
+    if (from === undefined || to === undefined || name === undefined || from === to) {
       continue;
     }
     out.push({ name, current: from, target: to });
