@@ -150,6 +150,16 @@
         "gate": "lintRecompute"
       },
       "executor": "按需召唤 `pnpm check:lint:recompute`（quality-gate run:false）。命令从 `package.json` 的 `lint` 现读、原样交 `base-check --json` 判归属；`--no-baseline` 只量本检出。它是读数不是闸：不 fix、不 fetch、不改判据"
+    },
+    {
+      "id": "lint-recompute-ledger",
+      "name": "全量 lint 两侧复算（判据执行者台账里的那一条）",
+      "notInHook": "同上一行：它是**判定型**脚本（三态退码），所以按 §13.5.12 的口径登记在 .gate-executor-ledger.json 的 onDemand 里，而不是「不是判据」的 notGates —— 两处登记的是同一件事的两个面，缺一面就是「账面说有主、事实没人跑」",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "recompute-lint.mjs"
+      },
+      "executor": "按需召唤 `pnpm check:lint:recompute`（`node scripts/gates/recompute-lint.mjs`；`--no-baseline` 只量本检出）"
     }
   ]
 }

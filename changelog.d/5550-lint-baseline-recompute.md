@@ -21,8 +21,21 @@
 
 ## Fixed
 
-- 无（本条只加读数入口，不改任何判据、不改扫描面）。顺带记下两条本轮实测的存量问题，
+- 本轮 GA 与平台两侧的红都在下面三条里（同一件事的三个面）。顺带记下两条本轮实测的存量问题，
   已分别立案：`#5569`（`base-check` 的判据执行器没有 `maxBuffer`，判据输出超 1MB 时
   `ENOBUFS` 被归一成 127「找不到模块」，**红被读成没跑起来**）、`#5573`
   （`package.json` 的扫描面把根目录 `*.config.*` 静默丢了，`next.config.js:48` 那条
   死豁免一旦被真正扫到，三处执行者会同时退 1）。
+- CI 侧那一条红（`判据执行者台账`）：`quality-gate.mjs` 的 `lintRecompute` 原先写
+  `args: ["check:lint:recompute"]`（pnpm 脚本名），而 `gate-chain-scripts.cjs` 只从
+  `args:` 里收 `scripts/<x>` 的 basename ⇒ 这份判据在门禁链的账上**根本不存在**。
+  两处后果同时成立：台账先按「有执行者」判红（它连注释里的脚本名都收），
+  而真正的问题是链上看不见它。`args` 改成 `["./recompute-lint.mjs"]`（与
+  `quality-gate.ps1` 那一行逐字对齐，两条入口跑的是同一条命令）。
+- 同一轮补上两处漏登记：`.gate-executor-ledger.json` 里它登记在 `notGates`（「不是判据」）
+  —— 它是判定型（三态退码），按 §13.5.12 该登记在 `onDemand`；
+  `.on-demand-duties.json` 补 `lint-recompute-ledger` 这一行，让按需档索引双向对上。
+- `check-gate-executors.cjs` 取准一条事实：`hasExecutor()` 是基名子串匹配、而它的文本面
+  含 `quality-gate.mjs` 全文，于是 gate 表上写了 `run: false` 的那一档也被算成「有执行者」，
+  「登记按需召唤」与它并存时必然误报。现在 gate 表 `run: false` 且 `args` 真点中这份脚本的
+  项走「按需召唤」那一支（`gateArgsScripts()`），两边空口的仍照旧报红。

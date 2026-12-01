@@ -671,6 +671,48 @@ const allScriptRels = (function collectAll(dir, prefix = "") {
   return out;
 })(scriptsDir);
 
+/* 「按需召唤」那一格的第二道事实来源：`quality-gate.mjs` 的 gate 表里 `run: false` 的项。
+ *
+ * 为什么要它（ISSUE #5550 首次跑 CI 时的那条红）：`referenced` 是**基名子串**匹配，
+ * 而 `hasExecutor()` 的文本面里就含 `quality-gate.mjs` 全文 —— 于是**任何**在 gate 表上
+ * 露过名字的脚本都「有执行者」，哪怕它那一格写着 `run: false`（`pnpm check:all` 根本不跑它）。
+ * 那句报红（「已登记按需召唤，但它其实有执行者」）在那一形上必然是误报，照着它摘登记
+ * 只会把「谁按需跑它」这一行答案一起丢掉。
+ *
+ * 口径不变、只是把事实取准：gate 表 `run: false` 的项**不是执行者**（它按定义不进 `all`），
+ * 所以登记与它并存是**正确**状态——条件是那一条的 `args` 里真点了这份脚本的路径
+ * （`gateArgsScripts()`）。两边都不许空口：`run: false` 而 `args` 点不中它 ⇒ 仍按「过期负债」报红。 */
+function gateArgsScripts() {
+  const file = path.join(ROOT, "scripts/gates/quality-gate.mjs");
+  if (!fs.existsSync(file)) {
+    return new Set();
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const out = new Set();
+  const start = text.indexOf("const GATES = {");
+  if (start === -1) {
+    return out;
+  }
+  const seg = text.slice(start);
+  /** 每一项的表头位置，用来切出「这一项自己的文本」。 */
+  const heads = [...seg.matchAll(/^ {2}(?<name>[A-Za-z0-9_]+):\s*\{/gm)].map((m) => ({
+    at: m.index ?? 0,
+  }));
+  for (let i = 0; i < heads.length; i += 1) {
+    const body = seg.slice(heads[i].at, heads[i + 1]?.at ?? seg.length);
+    if (!/run:\s*false/.test(body)) {
+      continue;
+    }
+    const args = /args:\s*\[(?<args>[^\]]*)\]/.exec(body);
+    for (const m of (args?.groups?.args ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
+      out.add(m[0].split("/").pop() ?? "");
+    }
+  }
+  return out;
+}
+
+const onDemandByGate = gateArgsScripts();
+
 for (const name of names) {
   const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name)), "utf8");
   const judge = hasExit(src);
@@ -678,7 +720,11 @@ for (const name of names) {
   const registered = Object.hasOwn(ledger.onDemand, name);
 
   if (judge) {
-    if (referenced) {
+    if (referenced && registered && onDemandByGate.has(name)) {
+      /* 「登记为按需召唤」+「gate 表 run:false 那一格点的就是它」= 账实相符。
+       * 它不是「有执行者」的那种负债，所以走这一支而不是下面那条报红。 */
+      report.judgeOrphaned.push(name);
+    } else if (referenced) {
       report.judgeWithExecutor.push(name);
       // ③ 双向：有执行者却仍登记 ⇒ 台账是过期负债
       if (registered) {
