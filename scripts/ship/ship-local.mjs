@@ -25,13 +25,8 @@
  * @typedef {(cmd: string, args: string[], opts?: {env?: Record<string,string>, timeoutMs?: number}) => {status: number, stdout: string, stderr: string, error: string | null}} PlatformRun
  */
 
-import {
-  CODE,
-  classifyPushFailure,
-  codeTag,
-  looksNewlineMangled,
-  readProof,
-} from "./ship-core.mjs";
+import { CODE, codeTag, looksNewlineMangled, readProof } from "./ship-core.mjs";
+import { classifyPushFailure, pushRejectedKind } from "./ship-push-failure.mjs";
 import { failedStageNames, fetchBuildStatus, resolveBuildSn } from "../ci/ci-build-readout.mjs";
 import { readBuildVerdict } from "./ship-build.mjs";
 import { noCommitModes } from "./ship-args.mjs";
@@ -55,14 +50,108 @@ import { EMPTY_COMMIT_ENV } from "../platform/intentional-empty-commit.mjs";
  *
  * @param {{status: number, stdout: string, stderr: string, error: string | null} | null | undefined} result
  *   `makeRunner` 的 ExecResult（取不到执行结果的调用方给 null，照旧走原话分型）
+ * @param {{remote?: string | null, branch?: string | null, aheadCount?: number | null}} [ctx]
+ *   ref 冲突话术要的三件事实（远端名 / 分支名 / 远端领先几笔），由 {@link refReadout} 现读；
+ *   取不到就念占位写法，不猜
  * @returns {string} 给人看的下一动作
  */
-export function pushFailureNote(result) {
+export function pushFailureNote(result, ctx) {
   if (result?.error === "ETIMEDOUT") {
     /* 单一模板串，不用 `+` 拼接（与 `abortedAdvice` 同一条 prefer-template 口径）。 */
     return `git push 在墙钟预算处被砍（ETIMEDOUT）—— pre-push 的合并前复算是分钟级的（§13.6.2.1），这一跳是**测量没发生**，不是复算红。push 预算已随 \`COMFY_PREMERGE_TIMEOUT_MS\` 自动放宽；仍被砍就再抬它，或前台直接 \`git push\` 重试，别急着归因代码。`;
   }
-  return classifyPushFailure(result?.stdout, result?.stderr).note;
+  return classifyPushFailure(result?.stdout, result?.stderr, ctx).note;
+}
+
+/**
+ * push 被拒时那一跳的**退码**：ref 冲突（远端抢先）是「树之外的原因」，与判据红分开。
+ *
+ * 为什么必须分码（ISSUE #5490）：同一份检出被多个并发会话共享时，`! [rejected] …
+ * (fetch first)` 与「pre-push 复算真的红了」在旧形状里落同一个 `1`，而屏幕上那句
+ * 「复算没放行」读起来像「我的代码有问题」—— 事实是另一个会话刚往同一条 ref 推过一笔。
+ * `3 CONFLICT` 已经开过这一类（PR 与 base 冲突，平台不派生 CI），ref 冲突与它同族：
+ * **改动本身没问题，是树外面先动了**。所以给一枚独立的码，而不是把 `1` 再解释一遍。
+ *
+ * @param {{status: number, stdout: string, stderr: string, error: string | null} | null | undefined} result
+ *   `makeRunner` 的 ExecResult（ETIMEDOUT 那一形不是 ref 冲突，仍落红）
+ * @param {{remote?: string | null, branch?: string | null, aheadCount?: number | null}} [ctx]
+ * @returns {number} `CODE.PUSH_REJECTED`（ref 冲突）或 `CODE.RED`（其余）
+ */
+export function pushFailureCode(result, ctx) {
+  if (result?.error === "ETIMEDOUT") {
+    return CODE.RED;
+  }
+  return pushRejectedKind(classifyPushFailure(result?.stdout, result?.stderr, ctx))
+    ? CODE.PUSH_REJECTED
+    : CODE.RED;
+}
+
+/**
+ * push 被拒之后，把「远端同一 ref **现在**是什么样」现读一次（ISSUE #5490）。
+ *
+ * 为什么要有这一格：正文里更根本的那条期望是「**并发会话共享一份检出**这件事本身没有
+ * 判据（谁在推、推到哪条 ref、几时推的）；第二个人接着推之前，ship 至少要念一句『这条
+ * ref 的远端顶端与本地上次看到的不一样』」。而本地跟踪引用天然是**上次 fetch 时的**事实，
+ * 它落后于远端正是 ref 冲突的成因 —— 所以这一格在 push 失败之后用 `git ls-remote` 问
+ * **远端当前**那一笔，与本地跟踪引用（上次看到的那笔）比一下：两者不同 ⇒ 念一句
+ * 「本地的远端跟踪引用是旧的，远端已经是另一笔了」。
+ *
+ * **它只念读数、不做判断**：不 fetch、不改 ref、不据此决定退码（退码只由 push 的原话
+ * 分型给），也不自动 pull / rebase —— 要不要把远端那几笔并进来是人判（与 §13.6 冲突
+ * 出口同一条口径）。读数取不到（远端不可达 / 输出认不出）⇒ 两个字段都是 null，不编。
+ *
+ * @param {(cmd: string, args: string[]) => {status: number, stdout: string}} run 注入的执行器
+ * @param {{remote: string | null, branch: string}} ctx
+ * @returns {{aheadCount: number | null, remoteSha: string | null, trackedSha: string | null}}
+ *   `aheadCount` = 远端比本地多几笔（`git rev-list --left-right --count` 的右段）；
+ *   两笔 sha 取不到对应的一半时为 null
+ */
+export function probeRemoteRef(run, { remote, branch }) {
+  const empty = { aheadCount: null, remoteSha: null, trackedSha: null };
+  if (!remote) {
+    return empty;
+  }
+  const tracked = run("git", ["rev-parse", "--verify", `refs/remotes/${remote}/${branch}`]);
+  const trackedSha = tracked.status === 0 ? tracked.stdout.trim() || null : null;
+  const ls = run("git", ["ls-remote", "--heads", remote, `refs/heads/${branch}`]);
+  const remoteSha = ls.status === 0 ? String(ls.stdout).trim().split(/\s+/)[0] || null : null;
+  const counted = run("git", [
+    "rev-list",
+    "--left-right",
+    "--count",
+    `refs/heads/${branch}...refs/remotes/${remote}/${branch}`,
+  ]);
+  const behind =
+    counted.status === 0 ? Number(String(counted.stdout).trim().split(/\s+/)[1]) : Number.NaN;
+  return {
+    aheadCount: Number.isInteger(behind) ? behind : null,
+    remoteSha,
+    trackedSha,
+  };
+}
+
+/**
+ * ref 冲突的**补一句读数**：本地跟踪引用与远端当前那一笔不一样时念出来（ISSUE #5490）。
+ *
+ * 分成一句单独的话而不是塞进 {@link pushFailureNote}：后者是「下一动作」，这里是
+ * 「当时那两笔 sha 各是什么」—— 一条读数、一条出口，读的人不必在一句话里拆两件事。
+ * 两笔有一笔取不到、或本来就相同 ⇒ 一个字也不说（不冒充读数）。
+ *
+ * @param {{aheadCount: number | null, remoteSha: string | null, trackedSha: string | null}} probe
+ *   {@link probeRemoteRef} 的读数
+ * @param {{remote: string | null, branch: string}} ctx
+ * @returns {string | null} 念这一行的正文（不含 `[ship]` 前缀）；没读数时 null
+ */
+export function remoteRefMovedLine(probe, { remote, branch }) {
+  const { remoteSha, trackedSha } = probe;
+  if (!remote || !remoteSha || !trackedSha || remoteSha === trackedSha) {
+    return null;
+  }
+  return (
+    `这条 ref 的远端顶端是 ${short(remoteSha)}，而本地跟踪引用（refs/remotes/${remote}/${branch}）` +
+    `还停在 ${short(trackedSha)} —— 两份读数不一致，说明本地这份检出看到的不是远端现在那一笔` +
+    "（并发会话往同一条 ref 推过东西）。并哪几笔进来是人判，脚本不自动 pull / rebase。"
+  );
 }
 
 /**
@@ -538,9 +627,22 @@ export function runPushStage(ctx) {
   relay(ps);
   if (ps.status !== 0) {
     /* 分型按 push 原话（ISSUE #2825）：远端 128 与钩子拒绝的修法完全不同，不再固定猜 premerge。
-     * 预算砍（ETIMEDOUT）另有尸检行（ISSUE #4753），不落进「看原话定因」的 unknown。 */
-    log(`[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps)}`);
-    return { stop: true, codes: [CODE.RED] };
+     * 预算砍（ETIMEDOUT）另有尸检行（ISSUE #4753），不落进「看原话定因」的 unknown。
+     * ref 冲突（远端抢先）单独一枚码（ISSUE #5490）：它不是判据红，先现读一次远端 ref
+     * 把「本地看到的是旧的那一笔」念出来，再按分型给码。 */
+    const ctx = { remote: up.remote, branch };
+    const probe = probeRemoteRef(run, ctx);
+    log(
+      `[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps, {
+        ...ctx,
+        aheadCount: probe.aheadCount,
+      })}`,
+    );
+    const moved = remoteRefMovedLine(probe, ctx);
+    if (moved) {
+      log(`[ship]   ${moved}`);
+    }
+    return { stop: true, codes: [pushFailureCode(ps, ctx)] };
   }
   /* 「走到哪了」第二格（ISSUE #3083）：sha 现读一次 —— 预检钉的那笔在 commit 段之后
    * 已经前进，进度行报的是「推上去的那笔」，不是阶段 0 抬头的快照。 */
@@ -645,7 +747,8 @@ export function rerunCiPreReadout({ run, log, slug, cnbOk, headSha }) {
  * 返回的是三态结论（与 `--diagnose` 那一路同口径）：由 `ship.mjs` 直接 `finish([...])`。
  *
  * @param {{up:{remote:string|null}, branch:string, root:string, log:(s:string)=>void, run:PlatformRun, relay:(r:{stdout:string,stderr?:string})=>void, opt:{dryRun:boolean}, slug?:string|null, cnbOk?:boolean}} ctx
- * @returns {number} 三态结论（GREEN / RED / NOT_RUN）
+ * @returns {number} 三态结论（GREEN / RED / NOT_RUN；push 被远端 ref 抢先时是
+ *   `PUSH_REJECTED`，ISSUE #5490 —— 树之外的原因，与「判据红」分开）
  */
 export function runRerunCiStage(ctx) {
   const { up, branch, log, run, relay, opt, slug = null, cnbOk = false } = ctx;
@@ -697,9 +800,22 @@ export function runRerunCiStage(ctx) {
   const ps = run("git", ["push", "-u", up.remote, branch], { timeoutMs: pushBudgetMs() });
   relay(ps);
   if (ps.status !== 0) {
-    /* 同上（ISSUE #2825）：rerun 那一跳也不固定猜 premerge，按原话分型；预算砍另有尸检行。 */
-    log(`[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps)}`);
-    return CODE.RED;
+    /* 同上（ISSUE #2825）：rerun 那一跳也不固定猜 premerge，按原话分型；预算砍另有尸检行。
+     * ref 冲突与主链同码（ISSUE #5490）：这一跳被远端抢先时，重跑 CI 的意图根本没送达，
+     * 落成「判据红」会让人去翻一份没跑过的复算。 */
+    const ctx = { remote: up.remote, branch };
+    const probe = probeRemoteRef(run, ctx);
+    log(
+      `[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps, {
+        ...ctx,
+        aheadCount: probe.aheadCount,
+      })}`,
+    );
+    const moved = remoteRefMovedLine(probe, ctx);
+    if (moved) {
+      log(`[ship]   ${moved}`);
+    }
+    return pushFailureCode(ps, ctx);
   }
   const sha = run("git", ["rev-parse", "HEAD"]).stdout.trim();
   log(`[ship] ✓ 已在 ${branch} 推一个空提交（${short(sha)}）触发新 build`);

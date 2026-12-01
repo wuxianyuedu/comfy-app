@@ -12,8 +12,8 @@
  *   - `2` 没跑起来（**泛化兜底**：执行者不在、cnb 缺席、cancelled、用法错…未细分项）；
  *   - `2` 及以上这一族统称「没跑起来家族」—— 合码时**压过** `1`，`1` 压过 `0`
  *     （与 premerge-check.mjs / base-check.mjs 的三态同口径，2 的压栈语义不变）。
- *   - `3`–`7` 是 ship 对「没跑起来」的细分：CI / 合并自动化可以照旧按「非零即不过」
- *     消费；人看退码直接定位是哪一类。
+ *   - `3`–`8` 是 ship 对「没跑起来」与「树之外的原因」的细分：CI / 合并自动化可以
+ *     照旧按「非零即不过」消费；人看退码直接定位是哪一类。
  *
  * 码表（与 CODE_TABLE 一一对应，对账测试锁死）：
  *   0 GREEN            走到终态且事实为绿
@@ -24,6 +24,7 @@
  *   5 READOUT_MISSING  关键读数缺失（mergeable_state 缺键 / 回读没跑起来 / 基线取不到）
  *   6 GUARD_REFUSED    守卫拦住这一跳（已随 PR 落地 #2250 / 跑期内分支被切换 #2812）
  *   7 PREFLIGHT        本地前置不成立（非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装）
+ *   8 PUSH_REJECTED    push 被远端 ref 抢先（fetch first / non-fast-forward）—— 不是判据红
  */
 
 /**
@@ -38,6 +39,7 @@ export const CODE = {
   READOUT_MISSING: 5,
   GUARD_REFUSED: 6,
   PREFLIGHT: 7,
+  PUSH_REJECTED: 8,
 };
 
 /**
@@ -94,6 +96,12 @@ export const CODE_TABLE = Object.freeze([
     name: "PREFLIGHT",
     semantics: "本地前置不成立（非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装）",
     next: "按预检念的缺什么补什么，再重跑",
+  },
+  {
+    code: CODE.PUSH_REJECTED,
+    name: "PUSH_REJECTED",
+    semantics: "push 被远端 ref 抢先（fetch first / non-fast-forward）—— 树之外的原因，不是判据红",
+    next: "git fetch <远端> && git merge <远端>/<分支>（或 rebase）→ git push → 重跑 pnpm ship",
   },
 ]);
 
