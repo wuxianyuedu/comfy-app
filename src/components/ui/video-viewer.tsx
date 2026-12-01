@@ -123,8 +123,8 @@ export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps)
           {/* 画布：视频完整显示（`object-contain`）并由原生控件接管播放 / 进度 / 音量 / 全屏。 */}
           <div className="bg-canvas-deep relative flex min-h-0 flex-1 items-center justify-center p-4">
             <MediaThumbnail
-              as="video"
               alt={alt}
+              as="video"
               autoPlay
               className="max-h-full max-w-full rounded-lg"
               controls
@@ -169,10 +169,10 @@ export type ViewableVideoProps = {
   className?: string;
   /** 加载失败兜底（透传 `MediaThumbnail`）；缺省用「视频不可用」占位。 */
   fallback?: MediaFallback;
-  /** 循环播放；默认 true。 */
-  loop?: boolean;
   /** 查看器标题；缺省用 `alt`。 */
   label?: string;
+  /** 循环播放；默认 true。 */
+  loop?: boolean;
   src?: string | null;
   /** 缩略图上的提示文案（鼠标悬停）。 */
   title?: string;
@@ -209,8 +209,8 @@ export function ViewableVideo({
         variant="ghost"
       >
         <MediaThumbnail
-          as="video"
           alt={alt}
+          as="video"
           autoPlay={autoPlay}
           className={className}
           draggable={false}
