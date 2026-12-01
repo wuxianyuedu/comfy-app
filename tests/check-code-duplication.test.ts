@@ -86,6 +86,105 @@ describe("check-code-duplication.cjs（跨文件重复门禁）", () => {
     expect(output).toContain("100.0%");
   });
 
+  /* ── `--candidates`：孪生阈值**够不到**那一档（ISSUE #5446 B）────────────────
+   *
+   * 要抓的形状是「同一件事被两处各写一份，而且写得还不太一样」—— 逐行重合落在
+   * 35%~75% 之间。这一档**只出候选、恒退 0**：候选带天然带误报，定性归人
+   * （与 `pnpm doc:stale-scan` 同一条纪律，§12.18 末句）。 */
+  /* 真实的候选形态（实测照 `src/app/loading.tsx` ⇄ `src/app/workspace/loading.tsx`
+   * 那一对：47% 逐行重合、69% 标识符重合）：**同一套词汇与骨架，排布换了**。
+   * 这形状够不到硬闸的 75%，所以它是硬闸的盲区 —— 候选面必须看得见它。
+   * 夹具行数不能压到 20 行以下：那是候选面的入场门槛（`CANDIDATE_MIN_LINES`）。 */
+  const CANDIDATE_A = `import { TaskPanel } from "~/components/task/TaskPanel";
+
+const TASK_QUEUED = "queued";
+const TASK_RUNNING = "running";
+const TASK_FAILED = "failed";
+const TASK_PENDING = "pending";
+const TASK_DONE = "done";
+
+export default function TaskA({ taskId }) {
+  return (
+    <TaskPanel taskId={taskId}>
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
+        <span className="text-muted-foreground text-xs">{TASK_QUEUED}</span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+        <div className="border-border-strong bg-panel-deep rounded-2xl border p-3">
+          {TASK_RUNNING}
+        </div>
+      </div>
+      {TASK_FAILED}
+    </TaskPanel>
+  );
+}
+`;
+  const CANDIDATE_B = `import { TaskPanel } from "~/components/task/TaskPanel";
+
+const TASK_QUEUED = "排队中";
+const TASK_RUNNING = "进行中";
+const TASK_FAILED = "失败";
+const TASK_SUCCEEDED = "成功";
+const TASK_SKIPPED = "跳过";
+
+export default function TaskB({ taskId }) {
+  return (
+    <TaskPanel taskId={taskId}>
+      <div className="bg-panel-deep flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border p-3">
+        <span className="text-muted-foreground text-xs">{TASK_RUNNING}</span>
+      </div>
+      <div className="flex h-11 shrink-0 items-center gap-2 px-3">
+        {TASK_QUEUED}
+      </div>
+      {TASK_FAILED}
+      {TASK_SUCCEEDED}
+      {TASK_SKIPPED}
+    </TaskPanel>
+  );
+}
+`;
+
+  test("--candidates：同一套领域词、排布换了 ⇒ 进候选清单，但不判红", ({ repo }) => {
+    repo.write("src/queue-a.tsx", CANDIDATE_A);
+    repo.write("src/queue-b.tsx", CANDIDATE_B);
+    const hard = repo.run([]);
+    expect(hard.code).toBe(0); // 硬闸阈值够不到（<75%）：这一档正是它的盲区
+    const soft = repo.run(["--candidates"]);
+    expect(soft.code).toBe(0); // 候选档恒退 0
+    expect(soft.output).toContain("src/queue-a.tsx");
+    expect(soft.output).toContain("src/queue-b.tsx");
+    expect(soft.output).toContain("标识符重合");
+  });
+
+  test("--candidates：零命中不报错、不判红（不是「没有候选」的反面证明）", ({ repo }) => {
+    writeModule(repo, "src/a.ts", 30, "alpha");
+    writeModule(repo, "src/b.ts", 30, "beta");
+    const { code, output } = repo.run(["--candidates"]);
+    expect(code).toBe(0);
+    expect(output).toContain("（无）");
+    expect(output).toContain("不判红");
+  });
+
+  test("--candidates：story 文件不进候选面（两份 story 结构相同不是「同一件事被重写」）", ({
+    repo,
+  }) => {
+    const shared = ["CanvasShell", "StoryObj", "Meta", "Button", "title", "component"];
+    const build = (mark: string) =>
+      `${shared.map((id, i) => `const ${id}${mark}${i} = ${i};`).join("\n")}\n`;
+    repo.write("src/x.stories.tsx", build("X"));
+    repo.write("src/y.stories.tsx", build("Y"));
+    const { output } = repo.run(["--candidates"]);
+    expect(output).toContain("（无）");
+  });
+
+  test("--candidates 不进钩子的判红路径：两者同时在场时 --candidates 优先且不判红", ({ repo }) => {
+    writeModule(repo, "src/a.ts", 80, "x");
+    writeTwin(repo, "src/b.ts", "src/a.ts");
+    const both = repo.run(["--report", "--candidates"]);
+    expect(both.code).toBe(0);
+    expect(both.output).toContain("不判红");
+  });
+
   /* 硬闸：没有基线、也没有 --update / --strict 通道 —— 孪生对的存量已清零后，
    * 棘轮那两层只剩开销，还留了一个「手改基线把新孪生对登记成已知存量」的口子。 */
   test("硬闸：--update 不写任何基线文件", ({ repo }) => {
