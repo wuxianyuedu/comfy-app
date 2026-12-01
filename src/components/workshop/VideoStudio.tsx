@@ -154,7 +154,7 @@ async function reworkOneImpl(
       reason: `${reworkKindLabel(kind)} 返修产物`,
       snapshot: {
         ...shot,
-        ...(opts.overrides === undefined ? {} : opts.overrides),
+        ...opts.overrides,
         ...(opts.region === undefined ? {} : { region: opts.region }),
         ...(result.outputUrl === null ? {} : { clipUrl: result.outputUrl }),
         ...(result.newTaskId === null
