@@ -557,6 +557,10 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "CHANGELOG 碎片", tier: "ga-pr" },
   { name: "主题色扫描", tier: "ga-pr" },
   { name: "UI/逻辑分离", tier: "ga-pr" },
+  /* ISSUE #5445：GA 的 PR 侧新增的那一格（执行者 `scripts/gates/check-ts-nocheck-ledger.cjs`）。
+   * `@ts-nocheck` 是全仓唯一「新增即豁免」的通道，判据必须在引入它的那一笔上拦住 ——
+   * 本地在 pre-commit 的 D0、平台在 GA 的 PR job，两处同一个入口。 */
+  { name: "`@ts-nocheck` 台账", tier: "ga-pr" },
   { name: "lib Node-only 声明（cnb 同款判据一字不改）", tier: "ga-pr" },
   { name: "oxfmt 格式（cnb 同款判据一字不改；基线 = CNB_PULL_REQUEST_TARGET_SHA）", tier: "ga-pr" },
   {
