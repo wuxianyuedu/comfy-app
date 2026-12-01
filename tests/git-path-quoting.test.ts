@@ -149,14 +149,14 @@ const EXEMPT: Array<{ count: number; file: string; why: string }> = [
   },
   {
     file: "scripts/ship/ship-local.mjs",
-    count: 2,
+    count: 1,
     why:
-      "两处都是 `git status --porcelain -- <单条 --add 路径>`，判法逐字相同：`addIsClean()` " +
-      "（#3602）与 `--no-commit` 那一跳的核对（#5489）" +
+      "那一处是 #3602 的 `git status --porcelain -- <单条 --add 路径>`：`addIsClean()` " +
       "**只看输出空不空**（空 = 这条路径与 HEAD 一致），从不解析路径本身，也不拿它去和 " +
-      "`opt.adds` 逐字比对 —— 转义形态与结论无关。理由写在 `ship-local.mjs` 那两段注释里；" +
+      "`opt.adds` 逐字比对 —— 转义形态与结论无关。理由写在 `ship-local.mjs` 那段注释里；" +
       "给这一处硬加 `-c core.quotePath=false` 只是让判据变绿，反而把「为什么它不需要守卫」" +
-      "藏起来了。登记在此，是为了让下一处**真要读路径**的 `status` 调用仍然当场红。",
+      "藏起来了。登记在此，是为了让下一处**真要读路径**的 `status` 调用仍然当场红 —— " +
+      "同一文件里 `--no-commit` 那一处核对（#5489）就是这么处理的：它带 `-z`，不占豁免。",
   },
 ];
 
