@@ -289,42 +289,54 @@ async function stage(
 }
 
 describe("阶段 0 接线：合并态复算（ISSUE #5560）", () => {
-  it("接线本身：判据在合并态那棵树上跑，红就落 1 停手、并转发判据自己的原话", async () => {
-    if (!ranThisCase()) {
-      return;
-    }
-    /* 这一格钉的是**接线**（真绿 / 真红两条判据各自成立的形态由
-     * `ship-merge-state.test.ts` 的真树那一组量）。这里只看：树造了、判据按
-     * `--root <快照>` 在合并态那棵树上跑了、红的那条原话被转发了。 */
-    const { text, calls } = await stage();
-    expect(text).toContain("合并态复算红");
-    expect(calls.some((c) => c.includes("merge-tree --write-tree origin/master HEAD"))).toBe(true);
-  });
+  /* ISSUE #5611：依赖 tar 解包的三条在 Windows 上必红 —— `withTarStub()` 写的是
+   * **无扩展名** sh shim，`spawnSync("tar")` 按 PATHEXT 解析不到它、落到系统
+   * tar.exe 解出空树（快照「没结论」）。只跳这三条；其余接线用例在 Windows 照跑，
+   * Linux/macOS 与 CI 仍覆盖全部。 */
+  it.skipIf(process.platform === "win32")(
+    "接线本身：判据在合并态那棵树上跑，红就落 1 停手、并转发判据自己的原话",
+    async () => {
+      if (!ranThisCase()) {
+        return;
+      }
+      /* 这一格钉的是**接线**（真绿 / 真红两条判据各自成立的形态由
+       * `ship-merge-state.test.ts` 的真树那一组量）。这里只看：树造了、判据按
+       * `--root <快照>` 在合并态那棵树上跑了、红的那条原话被转发了。 */
+      const { text, calls } = await stage();
+      expect(text).toContain("合并态复算红");
+      expect(calls.some((c) => c.includes("merge-tree --write-tree origin/master HEAD"))).toBe(
+        true,
+      );
+    },
+  );
 
-  it("真红：把合并态里的台账换成一版陈旧豁免 ⇒ 落 1 停手并给出「先 merge 再修」", async () => {
-    if (!ranThisCase()) {
-      return;
-    }
-    /* 合并态里那份台账换成一版「陈旧豁免」：判据自己会为它退 1（夹具脚本在 /
-     * 台账里没有它）。台账由 `git cat-file` 那一跳交出，夹具树按它铺。 */
-    const staleLedger = `${JSON.stringify(
-      {
-        why: "负控夹具",
-        whyNotCount: "负控夹具",
-        files: [{ path: "scripts/gates/check-format.cjs", reason: "这条豁免早就不在了" }],
-      },
-      null,
-      2,
-    )}\n`;
-    const { res, text } = await stage({
-      blobs: { "scripts/gates/.ts-nocheck-baseline.json": staleLedger },
-    });
-    expect(res.action).toBe("finish");
-    expect(res.codes).toContain(CODE.RED);
-    /* 判据在合并态那棵树上退 1 ⇒ 阶段 0 落红停手，并给出「先 merge 再修」的出口。 */
-    expect(text).toContain("条红");
-    expect(text).toContain("git merge origin/master");
-  });
+  it.skipIf(process.platform === "win32")(
+    "真红：把合并态里的台账换成一版陈旧豁免 ⇒ 落 1 停手并给出「先 merge 再修」",
+    async () => {
+      if (!ranThisCase()) {
+        return;
+      }
+      /* 合并态里那份台账换成一版「陈旧豁免」：判据自己会为它退 1（夹具脚本在 /
+       * 台账里没有它）。台账由 `git cat-file` 那一跳交出，夹具树按它铺。 */
+      const staleLedger = `${JSON.stringify(
+        {
+          why: "负控夹具",
+          whyNotCount: "负控夹具",
+          files: [{ path: "scripts/gates/check-format.cjs", reason: "这条豁免早就不在了" }],
+        },
+        null,
+        2,
+      )}\n`;
+      const { res, text } = await stage({
+        blobs: { "scripts/gates/.ts-nocheck-baseline.json": staleLedger },
+      });
+      expect(res.action).toBe("finish");
+      expect(res.codes).toContain(CODE.RED);
+      /* 判据在合并态那棵树上退 1 ⇒ 阶段 0 落红停手，并给出「先 merge 再修」的出口。 */
+      expect(text).toContain("条红");
+      expect(text).toContain("git merge origin/master");
+    },
+  );
 
   it("树造不出来（老 git / 取到 129）⇒ 念「不可测 / 没有结论」，**且不改这一轮的结论**", async () => {
     if (!ranThisCase()) {
@@ -354,17 +366,20 @@ describe("阶段 0 接线：合并态复算（ISSUE #5560）", () => {
     expect(res.codes).not.toContain(CODE.RED);
   });
 
-  it("快照目录用完即删：每抛一次 ship 不留一个临时目录", async () => {
-    if (!ranThisCase()) {
-      return;
-    }
-    const { snapshotDirs } = await stage();
-    expect(snapshotDirs.length).toBeGreaterThan(0);
-    for (const dir of snapshotDirs) {
-      expect(dir).toContain("comfy-ship-merge-state-");
-      expect(existsSync(dir)).toBe(false);
-    }
-  });
+  it.skipIf(process.platform === "win32")(
+    "快照目录用完即删：每抛一次 ship 不留一个临时目录",
+    async () => {
+      if (!ranThisCase()) {
+        return;
+      }
+      const { snapshotDirs } = await stage();
+      expect(snapshotDirs.length).toBeGreaterThan(0);
+      for (const dir of snapshotDirs) {
+        expect(dir).toContain("comfy-ship-merge-state-");
+        expect(existsSync(dir)).toBe(false);
+      }
+    },
+  );
 
   it("--dry-run ⇒ 只念计划：一条 merge-tree 都不发", async () => {
     if (!ranThisCase()) {
