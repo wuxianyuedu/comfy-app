@@ -25,7 +25,14 @@ import { HISTORY_GRID_GAP_PX, type HistoryColumnPreference, type TaskItem } from
  */
 
 const GAP_PX = HISTORY_GRID_GAP_PX;
-const CARD_ROW_ESTIMATE_PX = 210;
+/**
+ * 行高估计按悬停档取实测值（#5605）：常规档动作排在卡内（实测 242px），
+ * 悬停档收成覆盖面板（实测 151px）。旧值 210px 在 4 列悬停档每行多算 59px，
+ * 未滚到的行累积成组尾空块。实测口径与 #5607 的覆盖层一致。
+ */
+export function estimateHistoryRowHeight(hoverReveal: boolean): number {
+  return hoverReveal ? 151 : 242;
+}
 /** 超过这个条数就不接 FLIP 观察器（规范 02 §2.7 的「大子树动 layout」边界）。 */
 const ANIMATE_MAX_ITEMS = 30;
 const ANIMATE_OPTIONS = {
@@ -117,7 +124,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollEl,
-    estimateSize: () => CARD_ROW_ESTIMATE_PX,
+    estimateSize: () => estimateHistoryRowHeight(hoverReveal),
     overscan: 3,
     gap: GAP_PX,
     scrollMargin,
