@@ -8,6 +8,9 @@ export type TaskItem = {
   cover: string | null;
   coverIsCover?: boolean;
   createdAt: string;
+  /** 视频时长短标签（如 `6s` / `150 帧`）—— task.list 与 `task-card-meta` 同一派生；
+   *  没记时长时为 null，卡片不显示这一格，不臆造。 */
+  durationText?: string | null;
   error?: string | null;
   finishedAt?: string | null;
   id: string;
@@ -18,6 +21,10 @@ export type TaskItem = {
   negativePrompt?: string | null;
   params?: Record<string, unknown> | null;
   prompt: string;
+  /** 本次任务实际用到的参考图文件名（去重保序），与详情弹窗同一份派生。 */
+  referenceImages?: Array<string> | null;
+  /** 尺寸短标签（如 `1:1 · 1MP` / `1920×1080`），读不到为 null。 */
+  sizeText?: string | null;
   status: string;
   type: string;
   /** 结构化的 ComfyUI /prompt 校验错误，

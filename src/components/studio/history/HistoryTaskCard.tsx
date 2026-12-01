@@ -18,6 +18,7 @@ import { ProgressBar } from "~/components/ui/progress-bar";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { isVideo } from "~/lib/media/media";
+import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { clampPct } from "~/lib/progress";
 import { cn } from "~/lib/utils";
 
@@ -152,6 +153,10 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
    * 不再做成悬浮在主体旁的独立色块 —— 悬浮块抢视线且把卡片纵向中线打乱。 */
   const errorMessage = failed ? (task.error ?? "") : "";
   const showError = failed && errorMessage !== "";
+  /* 列表接口随行带来的三项元数据（同时用于详情弹窗的同一派生口径）。 */
+  const referenceImages = task.referenceImages ?? [];
+  const sizeText = task.sizeText ?? null;
+  const durationText = task.durationText ?? null;
   /* 实验开关（#5415 / 用户反馈）：非悬停时把错误条与底部动作排**收起**（不留空白），
    * 悬停 / 键盘聚焦到卡片时才展开。用 `grid-rows-[0fr] → [1fr]` 过渡（0 高度 ↔ 自然
    * 高度）：内容仍留在 DOM 且可聚焦，Tab / focus-within 能唤出，读屏也读得到。
@@ -201,8 +206,9 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           </span>
         </div>
 
-        {/* ── 缩略图 + 提示词：同排等高（都 h-24），上下缘对齐（用户反馈 #4710）。 */}
-        <div className="flex items-stretch gap-3">
+        {/* ── 产物缩略图 + 右侧信息列：参考图在上、提示词在中、尺寸/时长在下。
+            提示词定高压到 h-16（用户反馈：视频任务要腾出参考图的位置）。 */}
+        <div className="flex items-start gap-3">
           {/* 缩略图（头像）：失败项加红色描边；点开走图片查看器（看大图），
               详情入口与它分开放在底部动作区（用户反馈：点图不该弹任务详情）。 */}
           <div
@@ -249,23 +255,56 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               <div className="border-info/40 pointer-events-none absolute inset-0 rounded-xl border border-dashed" />
             )}
           </div>
-          {/* 提示词背景框：定高 + 块内滚动，长提示词不再撑开卡片；右上角展开
-              按钮点开大弹窗看全文（用户反馈 #4710）。 */}
-          <div className="bg-canvas border-border-subtle relative h-24 min-w-0 flex-1 rounded-lg border">
-            <p className="custom-scrollbar text-ink-strong h-full overflow-y-auto px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap">
-              {task.prompt || "（无提示词）"}
-            </p>
-            <Button
-              aria-label="展开查看完整提示词"
-              className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 h-auto rounded-md p-1"
-              onClick={() => {
-                setPromptOpen(true);
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Maximize2 aria-hidden data-icon="inline-start" size={12} />
-            </Button>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {/* 参考图（用户反馈：视频生成有参考图也要在卡片上直接看到，放在提示词上方）。
+                最多铺三张，多余的用 +N 明说；每张都走同一个可放大查看器。 */}
+            {referenceImages.length > 0 && (
+              <div aria-label="参考图" className="flex min-w-0 items-center gap-1.5">
+                {referenceImages.slice(0, 3).map((name) => (
+                  <span
+                    className="border-border-subtle bg-panel-deep size-10 shrink-0 overflow-hidden rounded-md border"
+                    key={name}
+                  >
+                    <ViewableImage
+                      alt={`参考图 ${name}`}
+                      className="h-full w-full object-cover"
+                      label={`参考图 ${name}`}
+                      src={mediaPreviewUrl(name)}
+                    />
+                  </span>
+                ))}
+                {referenceImages.length > 3 && (
+                  <span className="text-ink-fainter text-3xs shrink-0">
+                    +{referenceImages.length - 3}
+                  </span>
+                )}
+              </div>
+            )}
+            {/* 提示词背景框：定高 h-16 + 块内滚动，长提示词不再撑开卡片；
+                右上角展开按钮点开大弹窗看全文（用户反馈 #4710）。 */}
+            <div className="bg-canvas border-border-subtle relative h-16 min-w-0 rounded-lg border">
+              <p className="custom-scrollbar text-ink-strong h-full overflow-y-auto px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap">
+                {task.prompt || "（无提示词）"}
+              </p>
+              <Button
+                aria-label="展开查看完整提示词"
+                className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 h-auto rounded-md p-1"
+                onClick={() => {
+                  setPromptOpen(true);
+                }}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <Maximize2 aria-hidden data-icon="inline-start" size={12} />
+              </Button>
+            </div>
+            {/* 尺寸与视频时长（用户反馈：不用点详情就能看到）。缺哪项就不显示哪项。 */}
+            {(sizeText !== null || durationText !== null) && (
+              <div className="text-ink-faint text-3xs flex min-w-0 flex-wrap items-center gap-x-2.5">
+                {sizeText !== null && <span className="truncate">尺寸 {sizeText}</span>}
+                {durationText !== null && <span>时长 {durationText}</span>}
+              </div>
+            )}
           </div>
         </div>
       </div>

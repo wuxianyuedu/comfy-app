@@ -963,10 +963,17 @@
   才展开（`grid-rows-[1fr]`，带高度过渡）；收起只发生在支持 hover 的设备上
   （`@media (hover: hover)`），纯触屏始终展开、按钮可见可点；键盘聚焦走 focus-within
   同样能唤出，内容全程留在 DOM 与无障碍树里。
+  卡片元数据（用户反馈）：有参考图的任务（含单图生视频 / 图生图）把参考图铺在**提示词上方**，
+  最多三张、多余的折叠成 `+N`，每张走同一个可放大查看器；提示词框定高从 h-24 压到 **h-16**
+  （仍块内滚动 + 全文弹窗），腾出的位置给参考图。尺寸与视频时长作为一行短标签直接可读
+  （`1:1 · 1MP` / `1920×1080` / `6s` / `150 帧`），缺哪项就不显示哪项，不臆造。
+  三项派生收在 `src/lib/history/task-card-meta.ts`，`task.list` 与详情弹窗共用同一份；
+  `duration` 是秒数，`frames` 有 fps 才换算成秒，否则如实报帧数。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /
-  `buildModelTestRetryPayload`）、
+  `buildModelTestRetryPayload`）、`src/lib/history/task-card-meta.ts`（参考图 / 尺寸 / 时长派生）、
+  `src/server/api/routers/task.ts`（`task.list` 随行返回三项元数据）、
   `src/components/workshop/hooks/use-model-test.ts`（`applyReprintPrefill` +
   预填兜底层）、`src/app/workspace/page.tsx`（一次性载荷过页签栈）
 

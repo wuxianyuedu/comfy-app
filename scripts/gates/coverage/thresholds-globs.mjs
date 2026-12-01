@@ -180,6 +180,15 @@ export const COVERAGE_THRESHOLDS = {
     statements: 100,
     branches: 90,
   },
+  /* 历史卡片元数据域（R14 同批登记）：参考图 / 尺寸 / 视频时长的纯派生。
+   * 数值取 `pnpm exec vitest run --coverage src/lib/history` 实测
+   * 97.61 / 100 / 97.7 / 88.65 向下取整到 5 的倍数（§18.6），只升不降。 */
+  "src/lib/history/**": {
+    lines: 95,
+    functions: 100,
+    statements: 95,
+    branches: 85,
+  },
   // `src/server/film/**` 随迁入首次纳入覆盖率门槛（此前它不在
   // `coverage.include` 里，整个服务端编排块**零门槛**）。数值取实测值
   // 向下取整到 5 的倍数（35.12/28.9/53.33/34.4），只升不降。

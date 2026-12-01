@@ -332,9 +332,9 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 文本自身在块内纵向滚动。 */
     expect(promptEl.className).toContain("overflow-y-auto");
     expect(promptEl.className).toContain("text-xs");
-    /* 背景框定高（h-24）、有底色，字号从 sm 降到 xs。 */
+    /* 背景框定高（h-16：留出参考图的位置）、有底色，字号从 sm 降到 xs。 */
     const box = promptEl.parentElement;
-    expect(box?.className).toContain("h-24");
+    expect(box?.className).toContain("h-16");
     expect(box?.className).toContain("bg-canvas");
   });
 
@@ -342,7 +342,7 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     renderCard({ task: { ...task, prompt: "" } });
     const placeholder = screen.getByText("（无提示词）");
     expect(placeholder.className).toContain("overflow-y-auto");
-    expect(placeholder.parentElement?.className).toContain("h-24");
+    expect(placeholder.parentElement?.className).toContain("h-16");
   });
 
   it("提示词右上角有展开按钮，点开大弹窗看全文", async () => {
@@ -364,6 +364,41 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 行容器不许 flex-wrap：此前有时一行有时两行就是它。 */
     expect(model.parentElement?.className).toContain("whitespace-nowrap");
     expect(model.parentElement?.className).not.toContain("flex-wrap");
+  });
+});
+
+describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反馈）", () => {
+  it("有参考图时在提示词上方铺出来，尺寸与时长同卡直接可读", () => {
+    renderCard({
+      task: {
+        ...task,
+        type: "I2V",
+        referenceImages: ["ref-1.png"],
+        sizeText: "16:9 · 1080p",
+        durationText: "6s",
+      },
+    });
+
+    const strip = screen.getByLabelText("参考图");
+    const prompt = screen.getByText("一只猫");
+    /* 参考图在上、提示词在下（DOM 顺序即视觉顺序，不要靠绝对定位反着摆）。 */
+    expect(strip.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("尺寸 16:9 · 1080p")).toBeTruthy();
+    expect(screen.getByText("时长 6s")).toBeTruthy();
+  });
+
+  it("超过三张参考图时折叠成 +N，不把卡片撑成一条长带", () => {
+    renderCard({
+      task: { ...task, referenceImages: ["a.png", "b.png", "c.png", "d.png", "e.png"] },
+    });
+    expect(screen.getByText("+2")).toBeTruthy();
+  });
+
+  it("没有参考图 / 尺寸 / 时长时不渲染这些格子", () => {
+    renderCard();
+    expect(screen.queryByLabelText("参考图")).toBeNull();
+    expect(screen.queryByText(/^尺寸 /)).toBeNull();
+    expect(screen.queryByText(/^时长 /)).toBeNull();
   });
 });
 
