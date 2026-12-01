@@ -39,6 +39,9 @@ describe("没有生效文本模型的门禁（#5471）", () => {
     expect(effectiveModelError("", makeConfig({ model: "" }))).toContain("设置 → 远程模型");
     expect(effectiveModelError("", makeConfig({ model: "agnes-2.5-flash" }))).toBeNull();
     expect(effectiveModelError("remote::agnes-2.5-flash", null)).toBeNull();
+    /* 提取会话初值是裸通道名，回落全局模型，不该被误判成没模型。 */
+    expect(effectiveModelError("local", makeConfig({ model: "llama3" }))).toBeNull();
+    expect(effectiveModelError("remote::", makeConfig({ model: "llama3" }))).toBeNull();
   });
 });
 
