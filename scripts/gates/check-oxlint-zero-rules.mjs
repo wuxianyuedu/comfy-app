@@ -41,6 +41,8 @@
  *   0 = 清单内规则 0 命中；1 = 有回潮（逐条列 `文件:行:列`）；2 = **没跑起来**
  *   （oxlint 起不来 / 输出不是 JSON / 全仓档一份文件都没扫到）——「没跑起来」
  *   排在红前面：环境不可信时红与绿都不构成结论。
+ *   扫描后还会核对 `number_of_files` 与输入面份数：少扫一份就退 2（ISSUE #5578：
+ *   输入面点名了文件却没真正进扫描时，「0 命中」是「没扫到」的 0，不许冒充绿）。
  *
  *   `--staged` 只取本次暂存的新增 / 修改 / 重命名文件：它不是全仓档的替代，而是把
  *   「新文件带回禁用形态」这一格提前到提交时拦。暂存面没有可扫文件时按输入面跳过；
@@ -333,9 +335,23 @@ function stagedSourcePaths() {
     console.error(`[没跑起来] 读不到暂存文件清单：${reason.trim()}`);
     process.exit(2);
   }
-  return String(res.stdout ?? "")
+  return filterStagedSourcePaths(String(res.stdout ?? ""));
+}
+
+/**
+ * 暂存清单原文（`git diff --cached --name-only --diff-filter=ACMR -z` 的 stdout）
+ * → 可交给 oxlint 的源码路径。
+ *
+ * 收成纯函数是为了可单测（#5578：暂存快检必须证明「新增文件整文件进了扫描」，
+ * 而不是靠一次真实提交去验）；过滤口径只有 `STAGED_EXTENSIONS` 一份。
+ *
+ * @param {string} raw `-z` 分隔的清单原文
+ * @returns {string[]}
+ */
+export function filterStagedSourcePaths(raw) {
+  return raw
     .split("\0")
-    .filter((file) => STAGED_EXTENSIONS.has(path.extname(file).toLowerCase()));
+    .filter((file) => file !== "" && STAGED_EXTENSIONS.has(path.extname(file).toLowerCase()));
 }
 
 /**
@@ -413,6 +429,17 @@ function main() {
     process.exit(2);
   }
   const files = typeof report.number_of_files === "number" ? report.number_of_files : 0;
+  /* 输入面对账（#5578）：`number_of_files` 是**真正扫到**的份数。输入面点名了 N 份
+   * 而它只扫了 M < N 份 ⇒ 有路径没进扫描（忽略规则 / 扩展名 / 配置拒绝），此时
+   * 「0 命中」是「没扫到」的 0 —— 按「没跑起来」退 2，不许冒充绿。 */
+  const requestedFiles = staged ? stagedPaths.length : paths.length;
+  if (requestedFiles > 0 && files < requestedFiles) {
+    console.error(
+      `[没跑起来] oxlint 只扫了 ${files} 份文件，而输入面有 ${requestedFiles} 份 —— ` +
+        "有路径没有被真正扫描（忽略规则 / 扩展名 / 配置），「0 命中」不成立。",
+    );
+    process.exit(2);
+  }
   if (!staged && paths.length === 0 && files === 0) {
     console.error("[没跑起来] 全仓档扫到 0 份文件 —— 「一条都没判」不许读成「0 命中」。");
     process.exit(2);
