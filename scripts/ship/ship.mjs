@@ -238,6 +238,10 @@
  *                                              #   CI 终态与轮询同一份分类器，红不深挖（那是 --diagnose）；
  *                                              #   退码 0 绿/已合并 · 1 CI红或没提过PR · 2 没结论 ·
  *                                              #   3 冲突 · 4 CI 无终态。一次也不写平台，与显式动作同行退 2
+ *                                              #   PR 生命周期三态（merged / closed-unmerged / open，
+ *                                              #   ISSUE #5458）：`closed-unmerged` 不读 CI、不念绿（退 2）——
+ *                                              #   一条已关闭没合并的 PR 没有「下一跑」，它的历史绿读数
+ *                                              #   不是交付证据（判据一份：`ship-pull-lifecycle.mjs`）
  *   pnpm ship --result                         # 只读：本机 .git/ship-result.json 的状态快照 + 事件时间线
  *                                              #   （ISSUE #3923；--result=json 出原始 JSON）。后台跑 ship 时
  *                                              #   轮询它取「走到哪了 / 结论」，不 sleep + grep 运行日志
