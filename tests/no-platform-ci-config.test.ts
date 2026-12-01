@@ -473,9 +473,14 @@ const PACKAGE_YML = ".github/workflows/package-desktop.yml" as const;
  */
 const PR_MOVED_TO_DAILY: Array<[string, string, string, string]> = [
   ["浏览器安装", "每日浏览器安装", "scripts/ci/ci-toolchain-selfcheck.mjs", "--playwright-only"],
-  /* `ESLint 零警告` 是**另一条理由**（起一堆子进程而非节点事实）：它挂满过 8640s 与 20m，红的地方不是这次改动违规而是这台机腾不出核。
-   * 同一张表接住它，因为要判的东西逐字相同：PR 清单不许再有、GA 每日档必须有一格、点的是 `pnpm run lint`（口径见 `package.json` 的 `lint` 与 `oxlint.parity.config.mjs` 顶部）。 */
-  ["ESLint 零警告", "每日 ESLint 零警告", "pnpm run lint", ""],
+  /* ⚠️ `ESLint 零警告` 曾在这张表里（2026-10-19 撤到每日档），**ISSUE #5551 已把它摘掉** ——
+   * 全量 lint 回到了 PR 档（GA `pr-gate.yml` 的 `typecheck-db-format` job），表约束的
+   * 「PR 清单不许再有」当场变成假话。撤档的前提条件消失是**判据面**的事：
+   * 2026-10-19 那份读数（节点侧 256~274s、挂满 20m 与 8640s）是 eslint 时代的数，
+   * `#3157` 起 lint 是 oxlint 单档，#4904 诊断出的大头（boundaries 插件建整棵依赖图，
+   * 占规则执行时间 ~90%）随 eslint 退役一并消失，实测 20s。两处都留着不是重复判定：
+   * PR 档判「这个 PR 能不能合」，每日档判「今天的 master 全量健康」。
+   * ⚠️ 所以**不许**把它加回本表 —— 加回意味着「PR 清单不许再有它」，而它现在就在那里。 */
   /* `新鲜度账` 是**第三种理由**（ISSUE #2300 主体分权）：PR 上下文读的是**主干的账**（`FRESHNESS_TRACKS[*].subject` 三档都是 `master`，权威副本在 `ci/freshness-ledger`）。
    * 它判的是「机器 / 主干怎么被调度」，不是某次 PR 的缺陷；第四元组留空（不共用脚本、无分档参数），GA 那格的差别在 env（`COMFY_CI_SUBJECT`），env 不在比较面里。 */
   ["新鲜度账", "每日新鲜度账", "scripts/freshness/freshness-gate.mjs", ""],
@@ -597,6 +602,14 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
    * `@ts-nocheck` 是全仓唯一「新增即豁免」的通道，判据必须在引入它的那一笔上拦住 ——
    * 本地在 pre-commit 的 D0、平台在 GA 的 PR job，两处同一个入口。 */
   { name: "`@ts-nocheck` 台账", tier: "ga-pr" },
+  /* ISSUE #5551：**全量 lint 回到 PR 档**（2026-10-19 撤到每日档 → 2026-12-01 撤回来）。
+   * 它此前只在 `daily.yml` 的同名 step 上跑 ⇒ 任何 PR 合入前都没有全量 lint 判决面，
+   * 暴露窗口最长 24h（#5539 / #5551 是同一根因的两次现身）。
+   * ⚠️ 与每日档那一条**不是重复登记**：名字空间不同（这边是 GA step 名、那边是 CNB
+   * 逻辑名经 `DAILY_GATE_EXECUTORS` 映射），两档判的也是两件事 —— PR 档判「这个 PR
+   * 能不能合」，每日档判「今天的 master 全量健康」。撤档的前提消失（oxlint 单档，实测 20s）
+   * 不等于把每日那一格摘掉。 */
+  { name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）", tier: "ga-pr" },
   { name: "lib Node-only 声明（cnb 同款判据一字不改）", tier: "ga-pr" },
   { name: "oxfmt 格式（cnb 同款判据一字不改；基线 = CNB_PULL_REQUEST_TARGET_SHA）", tier: "ga-pr" },
   {
