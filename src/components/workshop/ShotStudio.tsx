@@ -117,6 +117,34 @@ function useAutoFillPrompts(
  * 在本地 ComfyUI 链或配置的 API 通道上生成每镜图片，写回 Shot.imageUrl
  * 供视频 stage / FinalComposer 消费。
  */
+/** 远端模型直连（#4834 / I2I #5470）：与本地工作流分支分开，保持 ShotStudio 主函数
+ *  不越过 400 行硬闸。I2I 只传可访问 URL 整组 `images`，不传单 `image`（上游两者同时收到会 500）。 */
+async function generateRemoteShot(input: {
+  characters: Array<Character>;
+  modelSelection: ModelSelection;
+  seedInput: string;
+  selectedCandidate: { name: string };
+  shot: Shot;
+  shotSize: ShotSizeState;
+}): Promise<string> {
+  const { characters, modelSelection, selectedCandidate, seedInput, shot, shotSize } = input;
+  const mode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
+  const referenceUrls = mode === "I2I" ? remoteReferenceUrls(shot, characters) : [];
+  return apiGenerateImage({
+    prompt: shot.prompt,
+    negative: shot.negativePrompt || undefined,
+    size:
+      shot.params.size !== undefined && shot.params.size !== ""
+        ? paramString(shot.params.size, shotSizeToParam(shotSize))
+        : shotSizeToParam(shotSize),
+    model: selectedCandidate.name,
+    mode,
+    ...(referenceUrls.length > 0 ? { images: referenceUrls } : {}),
+    seed: resolveSeed(seedInput),
+    ...shotSizeToRelay(shotSize),
+  });
+}
+
 export function ShotStudio({
   shots,
   scenes,
@@ -306,27 +334,13 @@ export function ShotStudio({
         await runLocalTask(shot.id, taskId);
         return taskId;
       }
-      /* 远端模型（#4834）：按级联选中的模型 + 模式直连（适配器字段映射在
-       * 服务端翻译）；种子两种通道都带（远端请求体本就承接 seed）。
-       * I2I（#5470）：远端不认 ComfyUI 输入目录里的文件名，按可直接访问的
-       * URL / data URL 传整组参考图（`images`），不传单 `image` —— 上游
-       * 同时收到两者会报 500。 */
-      const remoteMode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
-      const referenceUrls = remoteMode === "I2I" ? remoteReferenceUrls(shot, characters) : [];
-      const url = await apiGenerateImage({
-        prompt: shot.prompt,
-        negative: shot.negativePrompt || undefined,
-        size:
-          shot.params.size !== undefined && shot.params.size !== ""
-            ? paramString(shot.params.size, shotSizeToParam(shotSize))
-            : shotSizeToParam(shotSize),
-        model: selectedCandidate.name,
-        mode: remoteMode,
-        ...(referenceUrls.length > 0 ? { images: referenceUrls } : {}),
-        seed: resolveSeed(seedInput),
-        /* 远端通道认「宽高比 + 百万像素」：分辨率档也换算成实际总像素再下发
-         * （透传"1k" 这类档位名对远端没有意义）。 */
-        ...shotSizeToRelay(shotSize),
+      const url = await generateRemoteShot({
+        shot,
+        characters,
+        selectedCandidate,
+        modelSelection,
+        shotSize,
+        seedInput,
       });
       patchShot(shot.id, { status: "done", imageUrl: url });
       return null;
