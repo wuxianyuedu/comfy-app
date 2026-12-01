@@ -88,6 +88,23 @@ export function pushBudgetMs(env = process.env) {
 }
 
 /**
+ * `git commit` 一跳的墙钟预算（ISSUE #5585）。
+ *
+ * 与 push 同族：ship 的执行器曾给所有命令统一 180s，而 pre-commit 的 D0 形态档
+ * 在慢机上实测 322~381s（快机 11~17s），于是 `spawnSync` 把还在跑钩子的 commit
+ * 连同钩子整棵砍掉 —— `status: null` 被读成 `-1`，ship 误报「提交被门槛拦下」。
+ * 那是**测量没发生**，不是判据红。钩子自己没有总预算，所以这里给这一跳单独的
+ * 上限：默认 600s，慢机可用 `COMFY_PRECOMMIT_TIMEOUT_MS` 抬（与复算预算同一个
+ * 解析器，非法值回落默认）。判据一条不松绑，仍由 pre-commit 原样跑。
+ *
+ * @param {Record<string, string | undefined>} [env] 环境变量（缺省读本进程的）
+ * @returns {number} 毫秒
+ */
+export function commitBudgetMs(env = process.env) {
+  return recomputeTimeoutMs(env?.COMFY_PRECOMMIT_TIMEOUT_MS) ?? 600_000;
+}
+
+/**
  * 造一个「跑外部命令」的执行者（测试里整体替换掉）。
  *
  * ⚠️ **`stderr` 必须一起带回来**：`git commit` 被 pre-commit 拦下时，钩子把全部
