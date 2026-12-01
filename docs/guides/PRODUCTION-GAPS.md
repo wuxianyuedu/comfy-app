@@ -599,7 +599,7 @@
 - [ ] **B6 `externalBin` 仅 Windows-msvc 一份 node（89MB 入库）**，跨平台出包不可行。证据：`src-tauri/tauri.conf.json:54-56`。
 - [ ] **B7 无 panic hook / 错误全 `String` 化**，前端无法按错误码分支。证据：`src-tauri/Cargo.toml:28-47`（无 thiserror/anyhow）。
 - [ ] **B8 退出无二次确认 / 无 `prevent_close`**。证据：`src-tauri/src/lib.rs:1384-1410`。
-- [ ] **C1 依赖漏洞扫描与自动提单已在场；仍缺 license 合规 / SBOM / 自动升级**（ISSUE #4312 事实性漂移修正）。
+- [ ] **C1 依赖漏洞扫描与自动提单已在场；自动升级配置已就位（启用待平台身份，#5425）；仍缺 license 合规 / SBOM**（ISSUE #4312 事实性漂移修正）。
       **已在场（证据）**：GitHub 镜像仓 Dependabot + CodeQL 在跑；`.github/workflows/dependabot-triage.yml`
       （ISSUE #4168）每日 UTC 19:00 把 Dependabot open 告警按依赖聚合成 CNB 单（实现 `scripts/ci/ci-dependabot-triage.mjs`），
       `.github/workflows/code-scanning-triage.yml` 每日 UTC 18:00 同法聚 code scanning 告警（实现
@@ -607,7 +607,11 @@
       CNB #4307/#4308/#4310/#4311 即 triage 档自动建出的 `dependabot` 单。
       另 `scripts/gates/check-dependency-audit.mjs`（`pnpm audit` 棘轮，ISSUE #1331）是按需档，
       不在定时任务里。
-      **仍开放**：license 合规、SBOM、自动升级（renovate）—— 对 `.github/` 与 `scripts/` 做 renovate / sbom / license 合规 三项检索均为 0 命中。
+      **自动升级配置已就位（ISSUE #5425）**：`renovate.json` 落仓根，口径 = 每周一次
+      （Asia/Shanghai，周一 05:00 前）· devDeps / prod / tauri 非 major 分组 · major 单独 ·
+      Cargo（src-tauri，Cargo.toml + Cargo.lock）单独成组 · `automerge: false`（合入仍走
+      CNB 门禁）。**启用仍需平台侧 Renovate 身份/权限**（读仓库 + 读写 PR / checks）——
+      这是外部输入，剩余步骤记在 #5425。**仍开放**：license 合规、SBOM（#5409）。
       原条目「全仓 renovate/dependabot/audit/sbom = 0」写于上述能力落地前，已过期（docs/README.md §8.4 状态类漂移）。
 - [ ] **C2 `minimumReleaseAge: 0`** 关闭投毒版本时间窗。证据：`pnpm-workspace.yaml:6`。
 - [ ] **C3 `.env.production` / `.env.development` 未被忽略**（仅 `.env` + `.env*.local`）。证据：`.gitignore:37-38` vs `next.config.js:50`。（已修：`.gitignore` 改为 `.env.*` + `!.env.example`）
