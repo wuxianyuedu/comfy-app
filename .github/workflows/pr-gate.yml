@@ -223,7 +223,7 @@ jobs:
       - name: UI/逻辑分离
         run: node scripts/gates/check-ui-logic-separation.cjs
 
-      - name: `@ts-nocheck` 台账
+      - name: "`@ts-nocheck` 台账"
         run: node scripts/gates/check-ts-nocheck-ledger.cjs
 
       - name: 失败时上传诊断产物
