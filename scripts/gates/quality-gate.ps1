@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
