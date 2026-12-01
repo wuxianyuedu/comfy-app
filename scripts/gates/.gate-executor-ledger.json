@@ -1550,6 +1550,10 @@
     "worktree.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "recompute-lint.mjs": {
+      "what": "全量 lint 的两侧复算读数入口（ISSUE #5550）：命令从 package.json 的 lint 现读、本检出真跑一次、基线侧整条交 base-check --json 判归属",
+      "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。两侧都按**包脚本名**（check:lint:recompute）点名，不让 Args 栏里出现 `scripts/<x>` 的字面路径 —— 那会让 gate-chain-scripts 把它认成链上判据。口径见规范 §13.5.45"
     }
   }
 }
