@@ -141,7 +141,7 @@ export const PLATFORM_ONLY_IN_BASE = {
    * 规则执行时间花在 `eslint-plugin-boundaries`：它按 `boundaries/elements` 元素表
    * 为每个文件构建整棵项目依赖图（命令行 `-A` 只压诊断、插件照跑，实测 384s 不省）。
    * 平台侧同格 30m 预算内可付；摘掉后本地 pre-push 不再跑这条全仓 lint。 */
-  "oxlint（零警告，范围见 package.json lint）":
+  "oxlint（零警告；默认档 skipped，唯一执行者是平台 ESLint 零警告 格）":
     "平台 `ESLint 零警告` 格跑同一份 `pnpm run lint`（SECTION 13.5.25 的验真：本地与平台判同一件事），覆盖面不丢。#4904 诊断：boundaries 插件占规则执行时间 ~90%（src 面去掉它 309s→28s），本地两侧各 246–343s 只推高复算墙钟。",
 };
 

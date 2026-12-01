@@ -3,8 +3,17 @@ import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { EmptyState } from "~/components/ui/empty-state";
 import { VideoQualityPanel, hasBlockingQcFailure } from "./VideoQualityPanel";
-import { planRework, selectReworkTargets } from "~/lib/workshop/controlled-rework";
+import {
+  planRework,
+  selectReworkTargets,
+  reworkKindLabel,
+  type ReworkKind,
+} from "~/lib/workshop/controlled-rework";
+import { recordReworkVersion } from "~/lib/workshop/controlled-rework-store";
+import { getContentVersionSnapshot } from "~/lib/workshop/content-version-store";
+import { versionStackOf } from "~/lib/workshop/content-version";
 import { nextId } from "~/lib/unique-id";
+import { ReworkRegionPicker } from "./ReworkRegionPicker";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import type { Shot } from "~/lib/workshop/types";
@@ -87,6 +96,49 @@ type ReworkDeps = {
  * 判据走 controlled-rework：不覆盖原产物、产出新任务 + parentId 可追溯、参数继承原快照；
  * 实际生成复用既有 generateClip 任务链，原任务 / 原产物只读、不被改写。
  */
+/**
+ * 单镜受控返修（ISSUE #5506）：指定动作。
+ * `local-redraw` 的 `region` 归一 0~1；`reseed`/`swap-model` 的 overrides 只动 seed/model、保留构图/参考图/模式；
+ * 不覆盖原产物；先 `planRework` → `recordReworkVersion` 落 G-QA-VER 新版本 → 复用 `generate`。
+ */
+async function reworkOneImpl(
+  deps: ReworkDeps,
+  shot: Shot,
+  kind: ReworkKind,
+  opts: {
+    overrides?: Record<string, unknown>;
+    reason?: string;
+    region?: { height: number; width: number; x: number; y: number };
+  } = {},
+): Promise<void> {
+  const { onNotice, generate } = deps;
+  const originalVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
+    0,
+  )?.version;
+  const plan = planRework({
+    kind,
+    shotId: shot.id,
+    originalTaskId: shot.taskId ?? null,
+    originalSnapshot: shot,
+    newTaskId: nextId("rework-"),
+    newVersionId: nextId("ver-rework-"),
+    createdAt: new Date().toISOString(),
+    reason: opts.reason ?? reworkKindLabel(kind),
+    scope: "single-shot",
+    entityId: shot.id,
+    ...(originalVersion === undefined ? {} : { originalVersion }),
+    ...(opts.overrides === undefined ? {} : { overrides: opts.overrides }),
+    ...(opts.region === undefined ? {} : { region: opts.region }),
+  });
+  recordReworkVersion(plan);
+  if (shot.clipStatus !== "running") {
+    await generate(shot);
+  }
+  onNotice(
+    `受控返修：${reworkKindLabel(kind)}「${shot.id}」；不覆盖原产物，已落新任务 + G-QA-VER 版本`,
+  );
+}
+
 async function reworkFailedOnlyImpl(deps: ReworkDeps): Promise<void> {
   const { shots, onNotice, runBatch, generate } = deps;
   const failedShots = shots.filter(isReworkFailedShot);
@@ -109,11 +161,17 @@ async function reworkFailedOnlyImpl(deps: ReworkDeps): Promise<void> {
       originalTaskId: shot.taskId ?? null,
       originalSnapshot: shot,
       newTaskId: nextId("rework-"),
+      newVersionId: nextId("ver-rework-"),
       createdAt: new Date().toISOString(),
       reason: "仅重跑失败镜",
       scope: "failed-only",
+      entityId: shot.id,
     }),
   );
+  /* 不覆盖原产物：每个返修产物落 G-QA-VER 新版本（父=原版本），不抹历史。 */
+  for (const plan of plans) {
+    recordReworkVersion(plan);
+  }
   await runBatch(() =>
     runWithConcurrency(targets, WORKSHOP_BATCH_CONCURRENCY, async (shot) => {
       if (shot.clipStatus === "running") {
@@ -124,6 +182,41 @@ async function reworkFailedOnlyImpl(deps: ReworkDeps): Promise<void> {
   );
   onNotice(
     `受控返修：${plans.length} 镜仅重跑失败镜；不覆盖原产物，原任务 parentId 可追溯（新任务/原任务变体口径见返修面板）`,
+  );
+}
+
+/** 局部重绘框选区（ISSUE #5506）：渲染 `ReworkRegionPicker`；不发起 IO。 */
+function ReworkRegionPickerSlot({
+  onClose,
+  onConfirmRegion,
+  shotId,
+  shots,
+}: {
+  onClose: () => void;
+  onConfirmRegion: (
+    shot: Shot,
+    region: { height: number; width: number; x: number; y: number },
+  ) => void;
+  shotId: string | null;
+  shots: Array<Shot>;
+}) {
+  if (shotId === null) {
+    return null;
+  }
+  const shot = shots.find((item) => item.id === shotId);
+  const src = shot?.clipUrl ?? shot?.imageUrl ?? "";
+  if (shot === undefined || src === "") {
+    return null;
+  }
+  return (
+    <ReworkRegionPicker
+      alt={shot.id}
+      onCancel={onClose}
+      onConfirm={(region) => {
+        onConfirmRegion(shot, region);
+      }}
+      src={src}
+    />
   );
 }
 
@@ -152,6 +245,16 @@ export function VideoStudio({
   /* 批处理的忙碌位走唯一出口（规范 16 §16.2.4.71）：复位此前写在循环之后，
    * 循环里抛错就永远停在「批处理中」。 */
   const batch = useBusyAction();
+  /* 局部重绘框选：哪一镜在画矩形（ISSUE #5506 local-redraw region）。 */
+  const [regionPickerShotId, setRegionPickerShotId] = React.useState<string | null>(null);
+
+  /* 受控返修共享依赖（不持有额外 IO）。 */
+  const reworkDeps: ReworkDeps = {
+    shots,
+    onNotice,
+    runBatch: (fn) => batch.run(fn),
+    generate: generateClip,
+  };
 
   /* 生成期轮询的页签门控（ISSUE #4598）：轮询循环是跨渲染的 async 函数，
    * 读不到渲染期的 context 值——可见性走 ref（effect 内同步，不渲染期写 ref）。 */
@@ -456,17 +559,34 @@ export function VideoStudio({
 
       {shots.length > 0 && (
         <VideoQualityPanel
+          onRework={(kind, shotId) => {
+            const shot = shots.find((item) => item.id === shotId);
+            if (shot === undefined) {
+              return;
+            }
+            if (kind === "local-redraw") {
+              setRegionPickerShotId(shot.id);
+              return;
+            }
+            void reworkOneImpl(reworkDeps, shot, kind);
+          }}
           onReworkFailed={() => {
-            void reworkFailedOnlyImpl({
-              shots,
-              onNotice,
-              runBatch: (fn) => batch.run(fn),
-              generate: generateClip,
-            });
+            void reworkFailedOnlyImpl(reworkDeps);
           }}
           shots={shots}
         />
       )}
+      <ReworkRegionPickerSlot
+        onClose={() => {
+          setRegionPickerShotId(null);
+        }}
+        onConfirmRegion={(shot, region) => {
+          setRegionPickerShotId(null);
+          void reworkOneImpl(reworkDeps, shot, "local-redraw", { region, reason: "局部重绘" });
+        }}
+        shotId={regionPickerShotId}
+        shots={shots}
+      />
       {shots.length > 0 && (
         <p className="text-muted-foreground text-2xs">
           已完成 {doneCount}/{shots.length} 片段 —

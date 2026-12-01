@@ -199,7 +199,10 @@ overrides:
   #     验证面：`pnpm run lint` 真跑 eslint 10 的 config-array 匹配、`pnpm why` 对齐到
   #       新版本且旧 major 一支不动、`pnpm audit --json` 复算、受影响固定清单用例。
   'minimatch@10': '11.0.1'
-  'glob@13': '14.0.2'
+  # `glob@13` → 14.0.2 → 14.0.6（GHSA-qxr8-q827-836c，ISSUE #5565）：`ignore` patterns
+  # 缺少 `braceExpandMax` 限制（medium，受影响 >=13.0.5 <=14.0.5）；取 registry 给的
+  # **最小可达修复版** `14.0.6`，不顺手升 major。
+  'glob@13': '14.0.6'
   # 安全修复（ISSUE #5564，GHSA-ghv9-86vm-4v8m，critical）：cross-spawn 在 Windows
   # 派生 .bat/.cmd 时未转义参数，可造成命令注入；受影响区间 >=7.0.0 <7.1.0，
   # 首修版 7.1.0。它是传递依赖（eslint > execa 与 @modelcontextprotocol/sdk 都声明

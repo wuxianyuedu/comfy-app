@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, TestRunner } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, TestRunner, vi } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
@@ -88,6 +88,10 @@ import {
   splitStagedNames,
   staleBaseReading,
 } from "../scripts/ship/ship-local.mjs";
+import {
+  renderLocalSyncConclusionLines,
+  syncLocalTrunkAfterMerge,
+} from "../scripts/ship/ship-sync.mjs";
 /* 旗标层单独一份（ISSUE #2491）：这一族的用例读的是「命令行长什么样」，不是「执行者给了什么读数」。 */
 import {
   flagConflicts,
@@ -12271,5 +12275,99 @@ describe("noCommitOutsideHeadReading：HEAD 之外改动面的纯函数读数（
     expect(lines[2]).toContain("src/b.ts");
     expect(lines[3]).toContain("??.md");
     expect(lines.join("\n")).toContain("平台不会看到");
+  });
+});
+
+describe("本地同步结论按真实结果分岔（ISSUE #5559）", () => {
+  type SyncResult = { error: string | null; status: number; stderr: string; stdout: string };
+
+  /** 按 git 子命令派发的假执行器；只回答 checkout / pull。 */
+  function makeSyncRun(rows: Partial<Record<"checkout" | "pull", Partial<SyncResult>>> = {}) {
+    const calls: Array<Array<string>> = [];
+    const run = (_cmd: string, args: Array<string>) => {
+      calls.push(args);
+      const key = args[0] === "checkout" || args[0] === "pull" ? args[0] : null;
+      const row = key === null ? undefined : rows[key];
+      return {
+        status: row?.status ?? 0,
+        stdout: row?.stdout ?? "",
+        stderr: row?.stderr ?? "",
+        error: row?.error ?? null,
+      };
+    };
+    return { calls, run };
+  }
+
+  it("checkout + pull 都成功 ⇒ 才念「已同步」", () => {
+    const { calls, run } = makeSyncRun();
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result).toEqual({ ok: true, reason: null });
+    expect(calls).toEqual([
+      ["checkout", "master"],
+      ["pull", "--ff-only", "origin", "master"],
+    ]);
+    expect(
+      renderLocalSyncConclusionLines({
+        ...result,
+        remote: "origin",
+        trunk: "master",
+        cleanBranch: true,
+      }).join("\n"),
+    ).toContain("本地 master 已同步");
+  });
+
+  it("pull 退 128 ⇒ 念「未同步」+ git 原话 + 出口，绝不再说「已同步」", () => {
+    const { run } = makeSyncRun({
+      pull: { status: 128, stderr: "fatal: Not possible to fast-forward, aborting.\n" },
+    });
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("fatal: Not possible to fast-forward");
+
+    const text = renderLocalSyncConclusionLines({
+      ...result,
+      remote: "origin",
+      trunk: "master",
+      cleanBranch: true,
+    }).join("\n");
+    expect(text).toContain("本地 master **未同步**");
+    expect(text).toContain("fatal: Not possible to fast-forward");
+    expect(text).toContain("git reset --hard origin/master");
+    /* 这一条就是 #5559 的现场：上一行 exit 128、下一行还在说「已同步」。 */
+    expect(text).not.toContain("已同步");
+  });
+
+  it("checkout 失败 ⇒ 不 pull 错误分支，结论同样是「未同步」", () => {
+    const { calls, run } = makeSyncRun({
+      checkout: { status: 1, stderr: "error: local changes would be overwritten\n" },
+    });
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("checkout master 失败");
+    expect(calls).toEqual([["checkout", "master"]]);
+
+    const text = renderLocalSyncConclusionLines({
+      ...result,
+      remote: "origin",
+      trunk: "master",
+      cleanBranch: false,
+    }).join("\n");
+    expect(text).toContain("本地 master **未同步**");
+    expect(text).not.toContain("已同步");
   });
 });
