@@ -352,6 +352,30 @@ export const GATES = {
     args: ["deps:unused"],
     run: false,
   },
+  /**
+   * 全量 lint 的**两侧复算**（ISSUE #5550）：命令从 `package.json` 的 `lint` 现读、
+   * 原样交 `base-check --json` 判归属，回答的是「这条 lint 红是谁的」。
+   *
+   * **它不在 `all` 里**（`run: false`）：本检出一遍全量 lint 约 17s，基线侧还要建一次
+   * 快照再跑一遍 —— 那是排障开销，不是编辑循环该付的。它是**读数不是闸**：不 fix、
+   * 不 fetch、不改判据；`base-check` 只在本检出红时才量基线，所以基线侧常报
+   * `unchecked`（没量过），那一格不许被读成绿。
+   *
+   * **`args` 写的是脚本本体而不是 `pnpm` 脚本名**（ISSUE #5550 首次跑 CI 时的那条红）：
+   * 这一格既是「`pnpm check:all --mode lintRecompute` 跑什么」，也是
+   * `check-gate-executors.cjs` 认「这份判据有没有执行者」的**唯一事实来源**
+   * （`gate-chain-scripts.cjs` 只从 `args:` 里收 `scripts/<x>` 的 basename）。写成
+   * `["check:lint:recompute"]` 等于这份判据**在门禁链上不存在**：按需召唤的登记被判成
+   * 「有执行者」（那条判据连注释里的脚本名都收，`run: false` 也拦不住它），
+   * 而真正的问题是另一样 —— 链上看不见它。两种写法跑同一条命令
+   * （`package.json` 的 `check:lint:recompute` 就是 `node scripts/gates/recompute-lint.mjs`），
+   * 所以这里换成显式形态，与 `quality-gate.ps1` 的 `Args` 那一行逐字对齐。
+   */
+  lintRecompute: {
+    label: "Full lint recompute (this checkout + clean baseline attribution)",
+    args: ["./recompute-lint.mjs"],
+    run: false,
+  },
 };
 
 /**

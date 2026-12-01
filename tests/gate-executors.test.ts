@@ -398,8 +398,17 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
       /* 按 **basename** 去重：台账的键是 basename，而两个域里有同名文件（实测
        * `workflow-validate.mjs` 就有一对）—— 不去重会多算一份，读成「账少了一条」。 */
       .filter((n, i, list) => list.indexOf(n) === i);
+    /* 判据表是**两张**：链上 / 名字族认出的那些，以及 `onDemand`（「它是判据，只是不进钩子」）。
+     * 少算第二张时，一份按 §13.5.12 登记为按需召唤的判据会被数进「非判据脚本」，
+     * 于是这条断言要求 notGates 为它留一条 —— 而它按定义不该在那里（ISSUE #5550）。 */
+    const onDemandNames = new Set(isRecord(ledger.onDemand) ? Object.keys(ledger.onDemand) : []);
     const gates = new Set(
-      all.filter((n) => chainScripts().includes(n) || GATE_PREFIXES.some((p) => n.startsWith(p))),
+      all.filter(
+        (n) =>
+          chainScripts().includes(n) ||
+          GATE_PREFIXES.some((p) => n.startsWith(p)) ||
+          onDemandNames.has(n),
+      ),
     );
     const registered = Object.keys(ledger.notGates);
     expect(
