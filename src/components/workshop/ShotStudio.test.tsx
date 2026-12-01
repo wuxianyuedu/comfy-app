@@ -296,6 +296,29 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     expect(mockedStart).not.toHaveBeenCalled();
   });
 
+  it("远端 I2I：把镜头参考图整组作为 images 下发，不传单 image（#5470）", async () => {
+    const user = userEvent.setup();
+    renderStudio({
+      selection: { mode: "I2I", model: "gpt-image-2" },
+      shots: [
+        makeShot({
+          prompt: "a cat",
+          referenceImages: ["https://example.com/a.png", "https://example.com/b.png"],
+        }),
+      ],
+    });
+    mockedApiGenerateImage.mockResolvedValue("/api/generated/remote.png");
+
+    await user.click(screen.getByRole("button", { name: "生成此镜头" }));
+    await expect.poll(() => mockedApiGenerateImage).toHaveBeenCalled();
+    const request = mockedApiGenerateImage.mock.calls[0]?.[0];
+    expect(request).toMatchObject({
+      mode: "I2I",
+      images: ["https://example.com/a.png", "https://example.com/b.png"],
+    });
+    expect(request).not.toHaveProperty("image");
+  });
+
   it("进行中且有本机任务 id 的镜头显示「取消」，点击接 onCancelShot", () => {
     const { onCancelShot } = renderStudio({
       shots: [

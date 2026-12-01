@@ -159,6 +159,29 @@ function unifiedImageInputs(req: ApiImageRequest): Partial<Record<WorkshopInputT
   };
 }
 
+/** 按点分路径写字段（#5470）：适配器的 `field` 可以是 `extra_body.image`
+ *  这类厂商嵌套路径（agnes 的图生图只认 `extra_body.image` 数组）。 */
+function setAdapterField(body: Record<string, unknown>, field: string, value: unknown): void {
+  const parts = field.split(".");
+  let cursor: Record<string, unknown> = body;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const part = parts[i] ?? "";
+    const next = cursor[part];
+    if (!isRecord(next)) {
+      cursor[part] = {};
+    }
+    const nested = cursor[part];
+    if (!isRecord(nested)) {
+      return;
+    }
+    cursor = nested;
+  }
+  const last = parts.at(-1);
+  if (last !== undefined && last !== "") {
+    cursor[last] = value;
+  }
+}
+
 /** 按请求体里带的适配器把统一输入翻译成上游字段。 */
 function bodyFromAdapter(
   adapter: RemoteModeAdapter,
@@ -169,14 +192,14 @@ function bodyFromAdapter(
   const body: Record<string, unknown> = {};
   /* 固定值字段（#3590）先落：同名字段让输入映射赢 —— 当次给的值比写死的更具体。 */
   for (const { field, value } of adapter.constants ?? []) {
-    body[field] = value;
+    setAdapterField(body, field, value);
   }
   for (const { type, field } of adapter.inputs) {
     const value = unified[type];
     if (value === undefined || value === "") {
       continue;
     }
-    body[field] = value;
+    setAdapterField(body, field, value);
   }
   if (model) {
     body.model = model;

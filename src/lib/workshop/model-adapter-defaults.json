@@ -1,4 +1,29 @@
 {
   "version": 1,
-  "models": {}
+  "models": {
+    "agnes-image-2.5-flash": {
+      "adapters": [
+        {
+          "mode": "T2I",
+          "inputs": [
+            { "type": "prompt", "field": "prompt" },
+            { "type": "aspect-ratio", "field": "ratio" },
+            { "type": "resolution", "field": "size" }
+          ],
+          "outputField": ""
+        },
+        {
+          "mode": "I2I",
+          "inputs": [
+            { "type": "prompt", "field": "prompt" },
+            { "type": "images", "field": "extra_body.image" },
+            { "type": "aspect-ratio", "field": "ratio" },
+            { "type": "resolution", "field": "size" }
+          ],
+          "outputField": ""
+        }
+      ],
+      "endpointPath": ""
+    }
+  }
 }

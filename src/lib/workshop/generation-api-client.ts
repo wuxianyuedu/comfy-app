@@ -353,6 +353,29 @@ const REFERENCE_UPLOAD_CACHE_MAX = 32;
  *  上传；单张失败不拖垮整次生成 —— 跳过并计入 `failedCount`，由调用方决定
  *  是否提示（降级不得静默，规范 10 §10.3.1）。上限 16 张（#4355，与契约默认
  *  槽位数一致）。没有可用的参考图 → 空数组，调用方不给这个口。 */
+/**
+ * 远端 API 通道的参考图（#5470）：与本地通道不同，远端不能直接读 ComfyUI
+ * 输入目录里的文件名，只收可访问 URL / data URL。镜头级参考图优先，留空回落
+ * 出场角色的定妆照；根相对路径补全当前站点 origin（本机 localhost 地址对远端
+ * 不可达时，调用方应改用可公开访问的地址或 data URL）。
+ */
+export function remoteReferenceUrls(shot: Shot, characters: Array<Character>): Array<string> {
+  const picked =
+    shot.referenceImages && shot.referenceImages.length > 0
+      ? shot.referenceImages
+      : shot.characterIds
+          .map((id) => characters.find((c) => c.id === id)?.portraitUrl)
+          .filter((url): url is string => typeof url === "string" && url !== "");
+  return picked
+    .filter((url) => /^(?:data:|https?:|\/)/.test(url))
+    .slice(0, 8)
+    .map((url) =>
+      url.startsWith("/") && typeof window !== "undefined"
+        ? `${window.location.origin}${url}`
+        : url,
+    );
+}
+
 export async function prepareShotReferences(
   shot: Shot,
   characters: Array<Character>,

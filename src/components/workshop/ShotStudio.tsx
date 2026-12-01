@@ -18,6 +18,7 @@ import {
   WORKSHOP_BATCH_CONCURRENCY,
   LOCAL_TASK_TIMEOUT_MS,
   prepareShotReferences,
+  remoteReferenceUrls,
   startLocalGenerate,
   withGenerationAttribution,
   observeTaskUntilSettled,
@@ -306,7 +307,12 @@ export function ShotStudio({
         return taskId;
       }
       /* 远端模型（#4834）：按级联选中的模型 + 模式直连（适配器字段映射在
-       * 服务端翻译）；种子两种通道都带（远端请求体本就承接 seed）。 */
+       * 服务端翻译）；种子两种通道都带（远端请求体本就承接 seed）。
+       * I2I（#5470）：远端不认 ComfyUI 输入目录里的文件名，按可直接访问的
+       * URL / data URL 传整组参考图（`images`），不传单 `image` —— 上游
+       * 同时收到两者会报 500。 */
+      const remoteMode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
+      const referenceUrls = remoteMode === "I2I" ? remoteReferenceUrls(shot, characters) : [];
       const url = await apiGenerateImage({
         prompt: shot.prompt,
         negative: shot.negativePrompt || undefined,
@@ -315,7 +321,8 @@ export function ShotStudio({
             ? paramString(shot.params.size, shotSizeToParam(shotSize))
             : shotSizeToParam(shotSize),
         model: selectedCandidate.name,
-        mode: modelSelection.mode === "" ? "T2I" : modelSelection.mode,
+        mode: remoteMode,
+        ...(referenceUrls.length > 0 ? { images: referenceUrls } : {}),
         seed: resolveSeed(seedInput),
         /* 远端通道认「宽高比 + 百万像素」：分辨率档也换算成实际总像素再下发
          * （透传"1k" 这类档位名对远端没有意义）。 */
