@@ -104,232 +104,290 @@ function StagePrereqHint({
   );
 }
 
-export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
-  const {
-    /* 任务归属：这一屏的生成要落到哪个项目（镜头号在每条生成路径上现取） */
-    activeProjectId,
-    tab,
-    setTab,
-    stageIndex,
-    stageTitle,
-    stageDesc,
-    prereq,
-    meta,
-    setMeta,
-    scriptMarkdown,
-    setScriptMarkdown,
-    scenes,
-    characters,
-    setCharacters,
-    shots,
-    setShots,
-    styles,
-    modelSelections,
-    setModelSelection,
-    imageDoneCount,
-    clipDoneCount,
-    generating,
-    shotProgress,
-    characterExtract,
-    characterExtractActions,
-    storyboardExtract,
-    storyboardExtractActions,
-    characterPortrait,
-    characterPortraitActions,
-    isScriptEditorOpen,
-    notice,
-    integrity,
-    serverChanged,
-    serverChangedSummary,
-    adoptServerProduction,
-    dismissServerChanged,
-    rendered,
-    generateShot,
-    openScriptEditor,
-    closeScriptEditor,
-    saveScriptEditor,
-    openModelAdapters,
-    markRendered,
-    goToFilm,
-    dismissNotice,
-    showNotice,
-    cancelShotTask,
-  } = controller;
-
-  /* 本地剧本文件导入（#4827）：「导入剧本」按钮与拖拽投放区两个入口共用的
-   * 漏斗，收在子 hook（§12.13 函数长度）。 */
-  const { scriptPicker, scriptDropZone } = useScriptImport({ setScriptMarkdown, showNotice });
-
-  /* 剧本预览的 HTML 按需渲染：`marked` + `dompurify` 只在这一屏真的显示剧本时
-   * 才下载（规范 §12.19 —— 静态 import 会把两者拖进入口的静态图）。 */
-  const scriptPreviewHtml = useMarkdownHtml(scriptMarkdown);
-
+/**
+ * 剧本阶段那一段：草稿有内容就展示、没有就给「新建 / 导入」入口（含拖拽投放区）。
+ * 切出来的是**版面**这一层，数据与动作全由宿主的 controller 透传（§12.13 函数长度闸）。
+ */
+function ScriptStage({
+  meta,
+  setMeta,
+  scriptMarkdown,
+  setScriptMarkdown,
+  scenes,
+  scriptPreviewHtml,
+  scriptPicker,
+  scriptDropZone,
+  openScriptEditor,
+}: Pick<
+  WorkshopStageViewProps,
+  | "meta"
+  | "setMeta"
+  | "scriptMarkdown"
+  | "setScriptMarkdown"
+  | "scenes"
+  | "scriptPreviewHtml"
+  | "scriptPicker"
+  | "scriptDropZone"
+  | "openScriptEditor"
+>) {
   return (
-    <StageFrame
-      description={stageDesc}
-      hint={
-        <>
-          {notice !== null && notice !== "" && (
-            <div className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs">
-              <Icon className="shrink-0" name="info" size={13} />
-              <span className="flex-1">{notice}</span>
-              <Button
-                className="hover:bg-destructive/15"
-                onClick={dismissNotice}
-                size="xs"
-                type="button"
-                variant="ghost"
-              >
-                关闭
-              </Button>
-            </div>
-          )}
-
-          {/* 另一个检出保存过内容时常驻这一条（ISSUE #5251）：采纳是显式动作，
-           * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
-          {serverChanged && (
-            <div
-              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex flex-col gap-2 rounded-xl border px-4 py-2.5 text-xs"
-              data-component="server-changed-hint"
-            >
-              <div className="flex flex-1 items-center gap-2">
-                <Icon className="shrink-0" name="info" size={13} />
-                <span className="flex-1">
-                  另一个检出已更新了服务端内容，当前草稿可能基于旧版本。
-                </span>
-                <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
-                  采纳服务端内容
-                </Button>
-                <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
-                  忽略
+    <>
+      <div
+        className={[
+          scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : "",
+        ].join(" ")}
+        onDragEnter={scriptDropZone.onDragEnter}
+        onDragLeave={scriptDropZone.onDragLeave}
+        onDragOver={scriptDropZone.onDragOver}
+        onDrop={scriptDropZone.onDrop}
+      >
+        {/* 拖拽进行中的提示条（#4827）：随文档流插在内容上方 —— 沿工作流库列表
+         * 投放区的既有形状（outline 高亮 + 提示条），不造绝对定位覆盖层：
+         * 那是 overlay-z 刻度（§16.2.5）与空态卡判据（P75）都要管的形状，
+         * 投放区也用不着（drop 直接落在本页内容上）。 */}
+        {scriptDropZone.active && (
+          <p className="border-info/30 bg-info/10 text-info-strong mb-4 rounded-xl border px-3 py-1.5 text-center text-xs">
+            松开导入剧本（.md / .txt）
+          </p>
+        )}
+        {/* 品牌渐变每屏只一处：下面「编辑剧本 / 新建剧本」两颗处在互斥分支上，同时只会渲染一个 —— 这个互斥是载荷性的，别在同一段再加第二颗。 */}
+        {scriptMarkdown.trim() ? (
+          /* ── 已有剧本内容：直接展示 ── */
+          <section className="border-border bg-surface rounded-2xl border p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-ink u-title">剧本内容</h3>
+              <div className="flex items-center gap-2">
+                {scenes.length > 0 && (
+                  <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
+                    场景 {scenes.length}
+                  </span>
+                )}
+                {/* 剧本评审闭环入口（FR-QA-07 ④ · #2478）：改写成功把新剧本喂回编辑器。 */}
+                <ScriptReviewButton onScriptRevised={setScriptMarkdown} />
+                <Button
+                  className="px-4"
+                  onClick={openScriptEditor}
+                  type="button"
+                  variant="primary-solid"
+                >
+                  编辑剧本
                 </Button>
               </div>
-              {/* 采纳前给出可读差异，避免盲选（ISSUE #5530）；只展示统计，不自动采纳。 */}
-              {serverChangedSummary.length > 0 && (
-                <ul
-                  className="mt-1.5 ml-5 flex list-disc flex-col gap-0.5"
-                  data-component="server-changed-summary"
-                >
-                  {serverChangedSummary.map((row) => (
-                    <li key={row}>{row}</li>
-                  ))}
-                </ul>
-              )}
             </div>
-          )}
-
-          {/* 草稿里有「读不懂但仍要留着」的元素时常驻这一条（台账 F13″）：
-           *  它不进 `notice` 那条通道 —— 那条是「刚发生了什么事」（新提示整条替换旧提示、
-           *  可关闭），而这是**数据的当前状态**，关掉就等于把脏数据藏回地毯下。 */}
-          <DraftIntegrityHint issues={integrity} onGoTo={setTab} />
-        </>
-      }
-      step={
-        <span className="text-muted-foreground bg-subtle text-2xs shrink-0 rounded-full px-3 py-1">
-          阶段 {stageIndex} / {STAGE_DEFS.length}
-        </span>
-      }
-      title={stageTitle}
-    >
-      {/* ── Tab: Script ── */}
-      {tab === "script" && (
-        <div
-          className={[
-            scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : "",
-          ].join(" ")}
-          onDragEnter={scriptDropZone.onDragEnter}
-          onDragLeave={scriptDropZone.onDragLeave}
-          onDragOver={scriptDropZone.onDragOver}
-          onDrop={scriptDropZone.onDrop}
-        >
-          {/* 拖拽进行中的提示条（#4827）：随文档流插在内容上方 —— 沿工作流库列表
-           * 投放区的既有形状（outline 高亮 + 提示条），不造绝对定位覆盖层：
-           * 那是 overlay-z 刻度（§16.2.5）与空态卡判据（P75）都要管的形状，
-           * 投放区也用不着（drop 直接落在本页内容上）。 */}
-          {scriptDropZone.active && (
-            <p className="border-info/30 bg-info/10 text-info-strong mb-4 rounded-xl border px-3 py-1.5 text-center text-xs">
-              松开导入剧本（.md / .txt）
-            </p>
-          )}
-          {/* 品牌渐变每屏只一处：下面「编辑剧本 / 新建剧本」两颗处在互斥分支上，同时只会渲染一个 —— 这个互斥是载荷性的，别在同一段再加第二颗。 */}
-          {scriptMarkdown.trim() ? (
-            /* ── 已有剧本内容：直接展示 ── */
+            <div
+              className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg text-ink-subtle max-h-120 rounded-xl p-4 text-sm leading-7`}
+              dangerouslySetInnerHTML={{
+                __html: scriptPreviewHtml,
+              }}
+            />
+          </section>
+        ) : (
+          <>
+            {/* ── 暂无剧本：提供新建/导入入口 ── */}
             <section className="border-border bg-surface rounded-2xl border p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-ink u-title">剧本内容</h3>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-ink u-title">新建剧本</h3>
+                  <p className="text-muted-foreground mt-1 text-[11.5px]">
+                    可直接编写 markdown 剧本，或导入本地 .md / .txt 文件（也可直接把文件拖到本页）。
+                  </p>
+                </div>
                 <div className="flex items-center gap-2">
-                  {scenes.length > 0 && (
-                    <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
-                      场景 {scenes.length}
-                    </span>
-                  )}
-                  {/* 剧本评审闭环入口（FR-QA-07 ④ · #2478）：改写成功把新剧本喂回编辑器。 */}
-                  <ScriptReviewButton onScriptRevised={setScriptMarkdown} />
+                  <Button
+                    className="bg-subtle text-ink hover:bg-surface-2 px-4"
+                    onClick={scriptPicker.open}
+                    type="button"
+                    variant="ghost"
+                  >
+                    导入剧本
+                  </Button>
                   <Button
                     className="px-4"
                     onClick={openScriptEditor}
                     type="button"
                     variant="primary-solid"
                   >
-                    编辑剧本
+                    新建剧本
                   </Button>
+                  <FilePicker {...scriptPicker.inputProps} />
                 </div>
               </div>
-              <div
-                className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg text-ink-subtle max-h-120 rounded-xl p-4 text-sm leading-7`}
-                dangerouslySetInnerHTML={{
-                  __html: scriptPreviewHtml,
-                }}
-              />
             </section>
-          ) : (
-            <>
-              {/* ── 暂无剧本：提供新建/导入入口 ── */}
-              <section className="border-border bg-surface rounded-2xl border p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-ink u-title">新建剧本</h3>
-                    <p className="text-muted-foreground mt-1 text-[11.5px]">
-                      可直接编写 markdown 剧本，或导入本地 .md / .txt
-                      文件（也可直接把文件拖到本页）。
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      className="bg-subtle text-ink hover:bg-surface-2 px-4"
-                      onClick={scriptPicker.open}
-                      type="button"
-                      variant="ghost"
-                    >
-                      导入剧本
-                    </Button>
-                    <Button
-                      className="px-4"
-                      onClick={openScriptEditor}
-                      type="button"
-                      variant="primary-solid"
-                    >
-                      新建剧本
-                    </Button>
-                    <FilePicker {...scriptPicker.inputProps} />
-                  </div>
-                </div>
-              </section>
 
-              {/* ── 剧本工具（智能辅助）── */}
-              <section className="border-border bg-surface mt-5 rounded-2xl border p-5">
-                <h3 className="text-ink u-title mb-3">剧本工具</h3>
-                <StageBoundary label="剧本工具">
-                  <LazyScriptGenerator
-                    meta={meta}
-                    onMetaChange={setMeta}
-                    onScriptChange={setScriptMarkdown}
-                  />
-                </StageBoundary>
-              </section>
-            </>
-          )}
-        </div>
+            {/* ── 剧本工具（智能辅助）── */}
+            <section className="border-border bg-surface mt-5 rounded-2xl border p-5">
+              <h3 className="text-ink u-title mb-3">剧本工具</h3>
+              <StageBoundary label="剧本工具">
+                <LazyScriptGenerator
+                  meta={meta}
+                  onMetaChange={setMeta}
+                  onScriptChange={setScriptMarkdown}
+                />
+              </StageBoundary>
+            </section>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * 六个 stage 与剧本编辑器各一段 JSX：从 `WorkshopStageBody` 切出来的是**版面**这一层
+ * （§12.13 函数长度闸 —— 切完之后宿主只剩取值、提示条与分派）。
+ * 参数是解构后的 controller 成员，宿主原样透传：这里一次也不取数据、不判 IO。
+ */
+type WorkshopStageViewProps = {
+  activeProjectId: WorkshopPipelineController["activeProjectId"];
+  cancelShotTask: WorkshopPipelineController["cancelShotTask"];
+  characterExtract: WorkshopPipelineController["characterExtract"];
+  characterExtractActions: WorkshopPipelineController["characterExtractActions"];
+  characterPortrait: WorkshopPipelineController["characterPortrait"];
+  characterPortraitActions: WorkshopPipelineController["characterPortraitActions"];
+  characters: WorkshopPipelineController["characters"];
+  clipDoneCount: WorkshopPipelineController["clipDoneCount"];
+  closeScriptEditor: WorkshopPipelineController["closeScriptEditor"];
+  generateShot: WorkshopPipelineController["generateShot"];
+  generating: WorkshopPipelineController["generating"];
+  goToFilm: WorkshopPipelineController["goToFilm"];
+  imageDoneCount: WorkshopPipelineController["imageDoneCount"];
+  isScriptEditorOpen: boolean;
+  markRendered: WorkshopPipelineController["markRendered"];
+  meta: WorkshopPipelineController["meta"];
+  modelSelections: WorkshopPipelineController["modelSelections"];
+  openModelAdapters: WorkshopPipelineController["openModelAdapters"];
+  openScriptEditor: WorkshopPipelineController["openScriptEditor"];
+  prereq: WorkshopPipelineController["prereq"];
+  rendered: WorkshopPipelineController["rendered"];
+  saveScriptEditor: WorkshopPipelineController["saveScriptEditor"];
+  scenes: WorkshopPipelineController["scenes"];
+  scriptDropZone: ReturnType<typeof useScriptImport>["scriptDropZone"];
+  scriptMarkdown: WorkshopPipelineController["scriptMarkdown"];
+  scriptPicker: ReturnType<typeof useScriptImport>["scriptPicker"];
+  scriptPreviewHtml: string;
+  setCharacters: WorkshopPipelineController["setCharacters"];
+  setMeta: WorkshopPipelineController["setMeta"];
+  setModelSelection: WorkshopPipelineController["setModelSelection"];
+  setScriptMarkdown: WorkshopPipelineController["setScriptMarkdown"];
+  setShots: WorkshopPipelineController["setShots"];
+  setTab: WorkshopPipelineController["setTab"];
+  shotProgress: WorkshopPipelineController["shotProgress"];
+  shots: WorkshopPipelineController["shots"];
+  showNotice: WorkshopPipelineController["showNotice"];
+  storyboardExtract: WorkshopPipelineController["storyboardExtract"];
+  storyboardExtractActions: WorkshopPipelineController["storyboardExtractActions"];
+  styles: WorkshopPipelineController["styles"];
+  tab: WorkshopPipelineController["tab"];
+};
+
+const STAGE_VIEW_KEYS = [
+  "activeProjectId",
+  "cancelShotTask",
+  "characterExtract",
+  "characterExtractActions",
+  "characterPortrait",
+  "characterPortraitActions",
+  "characters",
+  "clipDoneCount",
+  "closeScriptEditor",
+  "generateShot",
+  "generating",
+  "goToFilm",
+  "imageDoneCount",
+  "isScriptEditorOpen",
+  "markRendered",
+  "meta",
+  "modelSelections",
+  "openModelAdapters",
+  "openScriptEditor",
+  "prereq",
+  "rendered",
+  "saveScriptEditor",
+  "scenes",
+  "scriptDropZone",
+  "scriptMarkdown",
+  "scriptPicker",
+  "setCharacters",
+  "setMeta",
+  "setModelSelection",
+  "setScriptMarkdown",
+  "setShots",
+  "setTab",
+  "scriptPreviewHtml",
+  "shotProgress",
+  "shots",
+  "showNotice",
+  "storyboardExtract",
+  "storyboardExtractActions",
+  "styles",
+  "tab",
+] as const satisfies ReadonlyArray<keyof WorkshopStageViewProps>;
+
+/** 宿主那一侧的解构清单（判据「宿主不再逐字段解构」的锚点）。 */
+export type WorkshopStageViewDeps = Pick<WorkshopStageViewProps, (typeof STAGE_VIEW_KEYS)[number]>;
+
+/**
+ * 六个 stage 与剧本编辑器的 JSX 宿主。**纯版面**：controller 成员原样往下传，
+ * 自己不取值、不判 IO（视图层零取数，规范 §17）。
+ */
+export function WorkshopStageViews(props: WorkshopStageViewDeps) {
+  const {
+    activeProjectId,
+    cancelShotTask,
+    characterExtract,
+    characterExtractActions,
+    characterPortrait,
+    characterPortraitActions,
+    characters,
+    clipDoneCount,
+    closeScriptEditor,
+    generateShot,
+    generating,
+    goToFilm,
+    imageDoneCount,
+    isScriptEditorOpen,
+    markRendered,
+    meta,
+    modelSelections,
+    openModelAdapters,
+    openScriptEditor,
+    prereq,
+    rendered,
+    saveScriptEditor,
+    scenes,
+    scriptDropZone,
+    scriptMarkdown,
+    scriptPicker,
+    scriptPreviewHtml,
+    setCharacters,
+    setMeta,
+    setModelSelection,
+    setScriptMarkdown,
+    setShots,
+    setTab,
+    shotProgress,
+    shots,
+    showNotice,
+    storyboardExtract,
+    storyboardExtractActions,
+    styles,
+    tab,
+  } = props;
+
+  return (
+    <>
+      {tab === "script" && (
+        <ScriptStage
+          meta={meta}
+          openScriptEditor={openScriptEditor}
+          scenes={scenes}
+          scriptDropZone={scriptDropZone}
+          scriptMarkdown={scriptMarkdown}
+          scriptPicker={scriptPicker}
+          scriptPreviewHtml={scriptPreviewHtml}
+          setMeta={setMeta}
+          setScriptMarkdown={setScriptMarkdown}
+        />
       )}
 
       {/* ── Tab: Character ── */}
@@ -509,6 +567,181 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
           />
         </StageBoundary>
       )}
+    </>
+  );
+}
+
+export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
+  const {
+    /* 任务归属：这一屏的生成要落到哪个项目（镜头号在每条生成路径上现取） */
+    activeProjectId,
+    tab,
+    setTab,
+    stageIndex,
+    stageTitle,
+    stageDesc,
+    prereq,
+    meta,
+    setMeta,
+    scriptMarkdown,
+    setScriptMarkdown,
+    scenes,
+    characters,
+    setCharacters,
+    shots,
+    setShots,
+    styles,
+    modelSelections,
+    setModelSelection,
+    imageDoneCount,
+    clipDoneCount,
+    generating,
+    shotProgress,
+    characterExtract,
+    characterExtractActions,
+    storyboardExtract,
+    storyboardExtractActions,
+    characterPortrait,
+    characterPortraitActions,
+    isScriptEditorOpen,
+    notice,
+    integrity,
+    serverChanged,
+    serverChangedSummary,
+    adoptServerProduction,
+    dismissServerChanged,
+    rendered,
+    generateShot,
+    openScriptEditor,
+    closeScriptEditor,
+    saveScriptEditor,
+    openModelAdapters,
+    markRendered,
+    goToFilm,
+    dismissNotice,
+    showNotice,
+    cancelShotTask,
+  } = controller;
+
+  /* 本地剧本文件导入（#4827）：「导入剧本」按钮与拖拽投放区两个入口共用的
+   * 漏斗，收在子 hook（§12.13 函数长度）。 */
+  const { scriptPicker, scriptDropZone } = useScriptImport({ setScriptMarkdown, showNotice });
+
+  /* 剧本预览的 HTML 按需渲染：`marked` + `dompurify` 只在这一屏真的显示剧本时
+   * 才下载（规范 §12.19 —— 静态 import 会把两者拖进入口的静态图）。 */
+  const scriptPreviewHtml = useMarkdownHtml(scriptMarkdown);
+
+  return (
+    <StageFrame
+      description={stageDesc}
+      hint={
+        <>
+          {notice !== null && notice !== "" && (
+            <div className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs">
+              <Icon className="shrink-0" name="info" size={13} />
+              <span className="flex-1">{notice}</span>
+              <Button
+                className="hover:bg-destructive/15"
+                onClick={dismissNotice}
+                size="xs"
+                type="button"
+                variant="ghost"
+              >
+                关闭
+              </Button>
+            </div>
+          )}
+
+          {/* 另一个检出保存过内容时常驻这一条（ISSUE #5251）：采纳是显式动作，
+           * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
+          {serverChanged && (
+            <div
+              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex flex-col gap-2 rounded-xl border px-4 py-2.5 text-xs"
+              data-component="server-changed-hint"
+            >
+              <div className="flex flex-1 items-center gap-2">
+                <Icon className="shrink-0" name="info" size={13} />
+                <span className="flex-1">
+                  另一个检出已更新了服务端内容，当前草稿可能基于旧版本。
+                </span>
+                <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
+                  采纳服务端内容
+                </Button>
+                <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
+                  忽略
+                </Button>
+              </div>
+              {/* 采纳前给出可读差异，避免盲选（ISSUE #5530）；只展示统计，不自动采纳。 */}
+              {serverChangedSummary.length > 0 && (
+                <ul
+                  className="mt-1.5 ml-5 flex list-disc flex-col gap-0.5"
+                  data-component="server-changed-summary"
+                >
+                  {serverChangedSummary.map((row) => (
+                    <li key={row}>{row}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* 草稿里有「读不懂但仍要留着」的元素时常驻这一条（台账 F13″）：
+           *  它不进 `notice` 那条通道 —— 那条是「刚发生了什么事」（新提示整条替换旧提示、
+           *  可关闭），而这是**数据的当前状态**，关掉就等于把脏数据藏回地毯下。 */}
+          <DraftIntegrityHint issues={integrity} onGoTo={setTab} />
+        </>
+      }
+      step={
+        <span className="text-muted-foreground bg-subtle text-2xs shrink-0 rounded-full px-3 py-1">
+          阶段 {stageIndex} / {STAGE_DEFS.length}
+        </span>
+      }
+      title={stageTitle}
+    >
+      {/* 六个 stage 与剧本编辑器的版面在 `WorkshopStageViews` 里，
+          这里只把 controller 的成员原样递下去（§12.13 函数长度闸）。 */}
+      <WorkshopStageViews
+        activeProjectId={activeProjectId}
+        cancelShotTask={cancelShotTask}
+        characterExtract={characterExtract}
+        characterExtractActions={characterExtractActions}
+        characterPortrait={characterPortrait}
+        characterPortraitActions={characterPortraitActions}
+        characters={characters}
+        clipDoneCount={clipDoneCount}
+        closeScriptEditor={closeScriptEditor}
+        generateShot={generateShot}
+        generating={generating}
+        goToFilm={goToFilm}
+        imageDoneCount={imageDoneCount}
+        isScriptEditorOpen={isScriptEditorOpen}
+        markRendered={markRendered}
+        meta={meta}
+        modelSelections={modelSelections}
+        openModelAdapters={openModelAdapters}
+        openScriptEditor={openScriptEditor}
+        prereq={prereq}
+        rendered={rendered}
+        saveScriptEditor={saveScriptEditor}
+        scenes={scenes}
+        scriptDropZone={scriptDropZone}
+        scriptMarkdown={scriptMarkdown}
+        scriptPicker={scriptPicker}
+        scriptPreviewHtml={scriptPreviewHtml}
+        setCharacters={setCharacters}
+        setMeta={setMeta}
+        setModelSelection={setModelSelection}
+        setScriptMarkdown={setScriptMarkdown}
+        setShots={setShots}
+        setTab={setTab}
+        shotProgress={shotProgress}
+        shots={shots}
+        showNotice={showNotice}
+        storyboardExtract={storyboardExtract}
+        storyboardExtractActions={storyboardExtractActions}
+        styles={styles}
+        tab={tab}
+      />
     </StageFrame>
   );
 }
