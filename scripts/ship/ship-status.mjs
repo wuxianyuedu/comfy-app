@@ -58,6 +58,7 @@ import { readShipResult } from "./ship-result.mjs";
 import { toShipBuildState } from "./ship-poll.mjs";
 import { cnbJson } from "./ship-exec.mjs";
 import { scanPullPages } from "./ship-scan.mjs";
+import { DIFFLESS_TEXT, readPullDiffless } from "./ship-diffless.mjs";
 
 /** 本格输出行的前缀（带旗标名，不与主流程的阶段行混排）。 */
 const TAG = "[ship] --status";
@@ -207,6 +208,60 @@ function readoutIssues(run, log, slug, pr) {
 }
 
 /**
+ * 「这枚 PR 还有没有内容」那一格（ISSUE #5475 / 规范 §13.6.5）。
+ *
+ * 为什么要有它：同一张诉求被两条分支各做一遍之后，其中一边先合，另一边就退化成
+ * **零内容的 PR** —— 它在平台上与「真在等人合并」长得一模一样（`open` + `conflict` +
+ * `处理人:` 标签），于是下一个人会再解一次同一处冲突。这条读数此前只能靠手敲
+ * `git diff base...head` 再逐文件对照，而那条路在 squash 拓扑下还会给出错的结论。
+ *
+ * 判据本体在 `ship-diffless.mjs`（平台算的逐文件 patch ⇄ base 当前内容），本格只做
+ * 「要不要问、问到之后怎么念」。**一次也不关单**：关闭是取舍动作（硬规则 28 红线 ①），
+ * 这里只把出口印出来。
+ *
+ * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
+ * @param {(line:string)=>void} log 输出通道
+ * @param {string} slug 仓库（`组织/仓库`）
+ * @param {{number:number|null, baseSha:string, isMerged:boolean, hasPatches:boolean}} pr PR 读数
+ * @returns {void} 只念行；这一格是读数，不参与退码
+ */
+function readoutDiffless(run, log, slug, pr) {
+  if (pr.number === null || pr.isMerged) {
+    /* 已合并的 PR 不适用（合进去了就是有内容）；号取不到时下一条读数也没有对象。 */
+    return;
+  }
+  if (!pr.hasPatches) {
+    /* 平台这次没给 `files` 片段 ⇒ 差异不在手上。**不冒充「零内容」**，如实念没结论。 */
+    log(`${TAG} 内容：平台这次没给 PR 的文件列表 ⇒ 这一格没有结论（不等于零内容）。`);
+    return;
+  }
+  if (!pr.baseSha) {
+    log(`${TAG} 内容：PR 读数里没有 base sha（缺键）⇒ 这一格没有结论（不拿空内容当零内容）。`);
+    return;
+  }
+  const got = readPullDiffless({ run, slug, number: pr.number, baseSha: pr.baseSha });
+  const text = DIFFLESS_TEXT[got.verdict] ?? DIFFLESS_TEXT.unknown;
+  log(
+    `${TAG} 内容：${got.verdict} · ${text}` +
+      `（可比对改动 ${got.found + got.missing} 行 · base 上找不到 ${got.missing} 行）`,
+  );
+  if (got.note) {
+    log(`${TAG} 内容：${got.note}`);
+  }
+  if (got.verdict === "diffless") {
+    /* 把逐文件读数念出来（哪个文件、几行、其中几行 base 上找不到）—— 「零内容」这个结论
+     * 只有看见那几行数才可信。 */
+    for (const f of got.files) {
+      log(`  ${TAG} 内容：${f.filename} · ${f.lines} 行改动 · base 上找不到 ${f.missing} 行`);
+    }
+    log(
+      `${TAG} 内容：下一动作是**取舍**（脚本不代做，硬规则 28 红线 ①）：若这份改动已被基线等价覆盖，` +
+        `关闭它并说明依据（\`cnb pulls patch-pull\` 或以关闭理由代替合并）；若还有该保留的差异，先解冲突再继续。`,
+    );
+  }
+}
+
+/**
  * 本地「上一次 ship」的落盘读数（#3206 那份事实源）—— 直接替掉
  * 「grep 自己重定向的日志」那个习惯的一半：结论行与走到哪，都在盘上。
  *
@@ -283,6 +338,9 @@ export function runStatus(ctx) {
     log(`${TAG}   cnb pulls get-pull / list-pulls --repo ${slug} -v（PR 存在与合并态）`);
     log(
       `${TAG}   cnb build get-build-logs / get-build-status [-stage] -v（CI 终态，与轮询同一份分类）`,
+    );
+    log(
+      `${TAG}   cnb pulls list-pull-files -v + git show <base sha>:<文件>（这枚 PR 还有没有内容）`,
     );
     log(
       `${TAG}   cnb issues get-issue -v（标题认领形态的单子状态）+ 读 .git/ship-result.json（上一次跑）`,
@@ -509,6 +567,12 @@ export function runStatus(ctx) {
     number: pv.number,
     title: pv.title,
     isMerged: pv.isMergedTri === "merged",
+  });
+  readoutDiffless(run, log, slug, {
+    number: pv.number,
+    baseSha: pv.baseSha,
+    isMerged: pv.isMergedTri === "merged",
+    hasPatches: pv.hasPatches,
   });
   readoutLastRun(log, root, ctx.currentArgv ?? [], ctx.readLastRun);
 

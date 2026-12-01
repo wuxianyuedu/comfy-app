@@ -59,6 +59,9 @@ impl PollClock {
     }
 
     /// 常驻轮询（无预算）：等的是进程内标记（POSIX focus waiter），永不过期。
+    /* 使用者 `spawn_focus_waiter` 在 `#[cfg(not(windows))]` 分支；Windows 档
+     * clippy 看不见它，按平台豁免（非 Windows 构建照常判未使用）。 */
+    #[cfg_attr(windows, allow(dead_code))]
     pub(crate) fn forever(interval: Duration) -> Self {
         Self {
             started: Instant::now(),

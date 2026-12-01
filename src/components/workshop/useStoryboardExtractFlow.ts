@@ -16,7 +16,11 @@ import {
   parseShotDrafts,
 } from "~/lib/workshop/script-parse";
 import type { ShotEntry } from "~/lib/workshop/script-parse";
-import { parseChannelOption, type ExtractChannel } from "~/lib/workshop/channel-options";
+import {
+  effectiveModelError,
+  parseChannelOption,
+  type ExtractChannel,
+} from "~/lib/workshop/channel-options";
 import {
   useExtractSession,
   type ExtractSession,
@@ -114,6 +118,12 @@ export function useStoryboardExtractFlow(input: {
     }
     if (!config) {
       openSettings();
+      return;
+    }
+    /* 没有生效文本模型时不发空 model 请求（#5471）。 */
+    const missing = effectiveModelError(extractChannelValue, config);
+    if (missing !== null) {
+      setExtractState({ error: missing });
       return;
     }
     setExtractState({

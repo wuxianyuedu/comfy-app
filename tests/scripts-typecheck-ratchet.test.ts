@@ -265,6 +265,10 @@ describe("脚本档棘轮 —— 只降不升", () => {
     expect(code, output).toBe(1);
     expect(output).toContain("scripts/newborn.mjs TS6133");
     expect(output).toContain("新写的脚本零容忍");
+    /* 诊断位置直接给（ISSUE #5483）：失败输出必须含 `路径(行,列): error TSxxxx`，
+     * 读者不必再手跑一次 tsc + grep。 */
+    expect(output).toContain("scripts/newborn.mjs(1,");
+    expect(output).toContain("前 1 条诊断");
     rmSync(join(fixture, "scripts", "newborn.mjs"), { force: true });
   });
 
@@ -404,20 +408,54 @@ describe("真仓的账本 ⇄ 真仓的面（这一档唯一会随全仓漂移�
     return /(?<prefix>[A-Za-z0-9_-]*canary-)/.exec(src)?.groups?.prefix ?? null;
   }
 
-  it("同跑兄弟件那一格：canary 的临时样本认得出，别的残留不认进去", () => {
+  /**
+   * canary 的**根级临时配置文件**名前缀（`oxlint.canary-sabotage-<stamp>.mjs`）——
+   * 同样从它源码里对账取回。它落仓库根，不在 `scripts/lint-canary-…/` 目录里，
+   * 所以目录前缀那一格豁免不到它（ISSUE #5499 的并发红）。
+   */
+  function canarySabotageFilePrefix(): string | null {
+    const src = readFileSync(join(REPO_ROOT, "scripts", "gates", "eslint-gate-canary.mjs"), "utf8");
+    const marker = 'SABOTAGE_FILE_PREFIX = "';
+    const at = src.indexOf(marker);
+    if (at === -1) {
+      return null;
+    }
+    const rest = src.slice(at + marker.length);
+    const end = rest.indexOf('"');
+    return end === -1 ? null : rest.slice(0, end);
+  }
+
+  /** 前缀里只有字母数字点划；正则里只需转义点（不引通用 escaper）。 */
+  function sabotagePattern(prefix: string): RegExp {
+    const dot = String.raw`\.`;
+    return new RegExp(`^${prefix.split(".").join(dot)}[^/]+${dot}mjs$`);
+  }
+
+  it("同跑兄弟件那一格：canary 的临时样本与根级临时配置认得出，别的残留不认进去", () => {
     const prefix = canaryScratchPrefix();
     expect(
       prefix,
       "认不出 canary 的临时样本目录前缀 ⇒ 这一格的豁免口径与它漂了，两边要一起改",
     ).not.toBeNull();
-    if (prefix === null) {
+    const sabotagePrefix = canarySabotageFilePrefix();
+    expect(
+      sabotagePrefix,
+      "认不出 canary 的根级临时配置文件名前缀 ⇒ 这一格的豁免口径与它漂了，两边要一起改",
+    ).not.toBeNull();
+    if (prefix === null || sabotagePrefix === null) {
       return;
     }
     const scratch = new RegExp(`^scripts/${prefix}[^/]*/`);
     expect(scratch.test(`scripts/${prefix}151192-1793363720066/node-global.mjs`)).toBe(true);
+    /* 根级临时配置：并发块里它正躺在仓库根（清理归 canary 自己 finally）。 */
+    const sabotage = sabotagePattern(sabotagePrefix);
+    expect(sabotage.test(`${sabotagePrefix}151192-1793363720066.mjs`)).toBe(true);
     /* 反向的两条：同名的入库脚本目录、与 canary 落在 `tests/` 那一半，都不许被豁免掉。 */
     expect(scratch.test("scripts/stray-scratch/node-global.mjs")).toBe(false);
     expect(scratch.test(`tests/${prefix}151192-1793363720066/x.mjs`)).toBe(false);
+    /* 根级配置的豁免只认「根、.mjs、无子目录」：别处的同名文件不是它。 */
+    expect(sabotage.test(`docs/${sabotagePrefix}151192-1793363720066.mjs`)).toBe(false);
+    expect(sabotage.test(`${sabotagePrefix}151192-1793363720066.txt`)).toBe(false);
   });
 
   it("账本里没有「判了多少份」那一格（面是现算的，不是记账记出来的）", () => {
@@ -445,14 +483,20 @@ describe("真仓的账本 ⇄ 真仓的面（这一档唯一会随全仓漂移�
       prefix,
       "认不出 canary 的临时样本目录前缀 ⇒ 这一格的豁免口径与它漂了，两边要一起改",
     ).not.toBeNull();
-    if (prefix === null) {
+    const sabotagePrefix = canarySabotageFilePrefix();
+    expect(
+      sabotagePrefix,
+      "认不出 canary 的根级临时配置文件名前缀 ⇒ 这一格的豁免口径与它漂了，两边要一起改",
+    ).not.toBeNull();
+    if (prefix === null || sabotagePrefix === null) {
       return;
     }
     const scratch = new RegExp(`^scripts/${prefix}[^/]*/`);
-    const strays = untracked.filter((p) => !scratch.test(p));
+    const sabotage = sabotagePattern(sabotagePrefix);
+    const strays = untracked.filter((p) => !scratch.test(p) && !sabotage.test(p));
     if (strays.length !== untracked.length) {
       console.log(
-        `[scripts-typecheck-ratchet] 面外 ${untracked.length} 份里 ${untracked.length - strays.length} 份是同跑的 eslint canary 临时样本（由它自己 finally 清理）⇒ 不计入下面那条`,
+        `[scripts-typecheck-ratchet] 面外 ${untracked.length} 份里 ${untracked.length - strays.length} 份是同跑的 eslint canary 临时样本/根级配置（由它自己 finally 清理）⇒ 不计入下面那条`,
       );
     }
     expect(

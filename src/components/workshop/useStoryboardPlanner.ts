@@ -12,6 +12,7 @@ import { useItemAction } from "~/components/ui/use-item-action";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import type { Shot, Scene, Character, StyleRef } from "~/lib/workshop/types";
 import { buildShotPrompt, buildShotNegative, mergeParams } from "~/lib/workshop/prompt-builder";
+import { setShotApproved as applyShotApproved } from "~/lib/workshop/storyboard-quality";
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { runWithConcurrency } from "~/lib/async-pool";
 import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
@@ -159,6 +160,12 @@ export function useStoryboardPlanner(props: Props) {
 
   function removeShot(id: string) {
     onShotsChange(shots.filter((shot) => shot.id !== id));
+  }
+
+  /* 镜头级人工审批（FR-QA-03 ⑤）：只翻 `approved` 一个键，**不经 `updateShot`**——
+   * 不走 `recompute()`，避免重建提示词覆盖用户手改；写回走既有 `onShotsChange`，不新增 IO。 */
+  function setShotApproved(id: string, approved: boolean) {
+    onShotsChange(applyShotApproved(shots, id, approved));
   }
 
   /* 清空走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生 `confirm()`
@@ -336,6 +343,7 @@ export function useStoryboardPlanner(props: Props) {
     importFromScript,
     updateShot,
     removeShot,
+    setShotApproved,
     clearShots,
     clearConfirmOpen,
     confirmClearShots,

@@ -936,7 +936,7 @@ describe("窗口显示幂等与任务栏闪烁（ISSUE #3562）", () => {
     expect(show).toContain("request_user_attention(None)");
     const splash = rust.slice(
       rust.indexOf("fn bring_splash_to_front"),
-      rust.indexOf("/// 为什么 main 窗上必须调"),
+      rust.indexOf("// 为什么 main 窗上必须调"),
     );
     expect(splash).not.toContain("UserAttentionType::Informational");
   });

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Shanghai",
+  "schedule": ["before 5am on monday"],
+  "rangeStrategy": "replace",
+  "rebaseWhen": "conflicted",
+  "automerge": false,
+  "separateMajorMinor": true,
+  "packageRules": [
+    {
+      "description": "pnpm devDependencies · 非 major 一组（ISSUE #5425；major 由 separateMajorMinor 单独出 PR）",
+      "matchDepTypes": ["devDependencies"],
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "pnpm devDependencies (non-major)"
+    },
+    {
+      "description": "pnpm 生产依赖 · 非 major 一组",
+      "matchDepTypes": ["dependencies"],
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "pnpm dependencies (non-major)"
+    },
+    {
+      "description": "tauri 族（npm @tauri-apps/*）单独一组；放在 dev/prod 之后覆盖 groupName",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@tauri-apps/*"],
+      "groupName": "tauri (npm)"
+    },
+    {
+      "description": "Rust 壳单独一组：Cargo.toml / Cargo.lock 的大 diff 不混进 pnpm 组（双锁面之一）",
+      "matchManagers": ["cargo"],
+      "groupName": "cargo (src-tauri)"
+    }
+  ]
+}

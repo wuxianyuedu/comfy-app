@@ -72,6 +72,7 @@ import {
 import {
   addPathKey,
   classifyStagedSurface,
+  noCommitModeReading,
   noCommitOutsideHeadReading,
   pushFailureNote,
   runCommitStage,
@@ -83,11 +84,13 @@ import {
 /* 旗标层单独一份（ISSUE #2491）：这一族的用例读的是「命令行长什么样」，不是「执行者给了什么读数」。 */
 import {
   flagConflicts,
+  noCommitModes,
   parseArgs,
   parseIssueNumberToken,
   singleActionSettled,
 } from "../scripts/ship/ship-args.mjs";
 import { pushBudgetMs } from "../scripts/ship/ship-exec.mjs";
+import { noCommitTitleFallback } from "../scripts/ship/ship-title.mjs";
 import {
   buildPullBody,
   capDiffstat,
@@ -1057,6 +1060,100 @@ describe("runCommitStage：--add 的暂存面是封闭的（#3597）", () => {
     const line = logs.join("\n");
     expect(line).toContain("--no-commit：这一笔已由我自己提交过");
     expect(line).toContain("HEAD 原样进推送段");
+  });
+
+  it("#5489：--no-commit + --add ⇒ 核对面：点名的路径都已在 HEAD 里就放行（不代提交）", () => {
+    const logs: Array<string> = [];
+    const calls: Array<string> = [];
+    const run = (cmd: string, args: Array<string>) => {
+      calls.push([cmd, ...args].join(" "));
+      /* 空输出 = 这条路径与 HEAD 逐字一致（`git status --porcelain -- <路径>` 的判法）。 */
+      return { error: null, status: 0, stderr: "", stdout: "" };
+    };
+    const got = runCommitStage({
+      opt: {
+        message: null,
+        messageFile: null,
+        adds: ["src/a.ts", "changelog.d/5489-x.md"],
+        allowStaged: false,
+        noCommit: true,
+      },
+      root: "/tmp/nowhere",
+      staged: [],
+      unstagedModified: [],
+      untracked: [],
+      log: (s: string) => logs.push(s),
+      run,
+      relay: () => undefined,
+    });
+    expect(got).toEqual({ stop: false, codes: [CODE.GREEN] });
+    /* 只核对、不提交：一次 `git add` / `git commit` 都不许发。 */
+    expect(calls).toEqual([
+      "git status --porcelain -z -- src/a.ts",
+      "git status --porcelain -z -- changelog.d/5489-x.md",
+    ]);
+    expect(logs.join("\n")).toContain("--add 核对：点名的 2 个路径已全部在 HEAD 里");
+  });
+
+  it("#5489：--no-commit + --add 而那条路径还在工作树里 ⇒ 退 2 并逐条点名（不代提交）", () => {
+    const logs: Array<string> = [];
+    const calls: Array<string> = [];
+    const run = (cmd: string, args: Array<string>) => {
+      const line = [cmd, ...args].join(" ");
+      calls.push(line);
+      /* 第一条干净、第二条还有差异（「我说提交过了，它其实没进」）。 */
+      const dirty = line.endsWith("-- src/b.ts");
+      return { error: null, status: 0, stderr: "", stdout: dirty ? " M src/b.ts\n" : "" };
+    };
+    const got = runCommitStage({
+      opt: {
+        message: null,
+        messageFile: null,
+        adds: ["src/a.ts", "src/b.ts"],
+        allowStaged: false,
+        noCommit: true,
+      },
+      root: "/tmp/nowhere",
+      staged: [],
+      unstagedModified: ["src/b.ts"],
+      untracked: [],
+      log: (s: string) => logs.push(s),
+      run,
+      relay: () => undefined,
+    });
+    expect(got).toEqual({ stop: true, codes: [CODE.NOT_RUN] });
+    const line = logs.join("\n");
+    expect(line).toContain("还不是");
+    expect(line).toContain("· src/b.ts");
+    expect(line).not.toContain("· src/a.ts");
+    /* 出口两条都念出来：自己提交（推荐）或去掉 --add。 */
+    expect(line).toContain("先把它们自己提交掉再重跑");
+    expect(calls.some((c) => c.startsWith("git add"))).toBe(false);
+    expect(calls.some((c) => c.startsWith("git commit"))).toBe(false);
+  });
+
+  it("#5489：--no-commit + --message-file ⇒ 念一行「不用于提交，只兜标题」", () => {
+    const logs: Array<string> = [];
+    const got = runCommitStage({
+      opt: {
+        message: null,
+        messageFile: ".git/msg.txt",
+        adds: [],
+        allowStaged: false,
+        noCommit: true,
+      },
+      root: "/tmp/nowhere",
+      staged: [],
+      unstagedModified: [],
+      untracked: [],
+      log: (s: string) => logs.push(s),
+      run: () => {
+        throw new Error("跳过提交段 = 一次 git 伸手都没有");
+      },
+      relay: () => undefined,
+    });
+    expect(got).toEqual({ stop: false, codes: [CODE.GREEN] });
+    expect(logs.join("\n")).toContain("提交段已跳过 ⇒ 这枚不用于提交");
   });
 
   it("`scripts/lib` 那种前缀不许把 `scripts/libfoo.ts` 也算进来", () => {
@@ -5262,6 +5359,12 @@ describe("readPullVerdict：字段缺省时不抛，缺键走 unknown 三态（I
       headSha: "",
       /* 源分支名（--status 清单截断时按它核对落盘读数那条 PR）：缺键给空串。 */
       headBranch: "",
+      /* 目标分支头的 sha（ISSUE #5475，「这枚 PR 还有没有内容」要拿它取 base 侧内容）：
+       * 缺键给空串 ⇒ 调用方按「没有 base 读数」收，不猜 HEAD。 */
+      baseSha: "",
+      /* 平台「是否在 PR 详情里带了文件差异片段」：缺键按 false —— 差异不在手上时
+       * 那格只能落 unknown，不冒充「零内容」。 */
+      hasPatches: false,
     });
     expect(
       readPullVerdict({
@@ -5582,6 +5685,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
       prBodyFile: true,
       fetchIssue: 3965,
       screenshotReply: 5191,
+      status: true,
     })) {
       const m = /^cnb (?<module>\w+) (?<tool>[\w-]+)/.exec(line);
       if (m) {
@@ -9239,7 +9343,10 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     }
   });
 
-  it("#3619/#3676：--no-commit 与 --add 同行 ⇒ 退 2（提交段才有的对象，矛盾当场点名）", async () => {
+  it("#5489：--no-commit 与 --allow-staged 同行仍退 2（唯一还矛盾的组合：没有可放行的对象）", async () => {
+    /* #5489 之前 `--add` 也在这条红线上；现在它有了执行者（核对面），只剩
+     * `--allow-staged` 恒矛盾 —— 它给的是「`--add` 点名的暂存面放行」，而这一跳
+     * 不看暂存面。 */
     const { tmpRoot, gitDir } = proofRoot("no-commit-clash");
     try {
       const heard: Array<string> = [];
@@ -9250,13 +9357,13 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
         log: (s: string) => heard.push(s),
         probeCnb: () => true,
         resolveGitDir: () => gitDir,
-        args: ["--no-commit", "--add", "src/a.ts"],
+        args: ["--no-commit", "--add", "src/a.ts", "--allow-staged"],
       });
       expect(code).toBe(CODE.NOT_RUN);
       const all = heard.join("\n");
       expect(all).toContain("--no-commit 说的是");
-      expect(all).toContain("--add");
-      expect(all).toContain("两件矛盾");
+      expect(all).toContain("--allow-staged");
+      expect(all).toContain("没有可放行的对象");
       /* 矛盾在进任何阶段之前就点名：一条 git / cnb 命令都不该发。 */
       expect(base.calls).toEqual([]);
     } finally {
@@ -11681,6 +11788,93 @@ describe("staleBaseReading：基线混有已 squash 落地的旧提交（ISSUE #
     /* SAFETY: 类型断言已复核 —— 判据对非字符串输入的宽容度在此钉住。 */
     expect(staleBaseReading(null).lines).toEqual([]);
     expect(staleBaseReading(undefined).landed).toEqual([]);
+  });
+});
+
+describe("noCommitModes：跳过提交段那一跳的三种用法（ISSUE #5489）", () => {
+  it("裸给 ⇒ 最窄那一档（override / verify 都关）", () => {
+    expect(noCommitModes({ adds: [] })).toEqual({ override: false, verify: false, plain: true });
+    expect(noCommitModes({ adds: [], message: null, messageFile: null }).plain).toBe(true);
+  });
+
+  it("--add ⇒ 核对形态；--message / --message-file ⇒ 标题兜底；两者可同时在场", () => {
+    expect(noCommitModes({ adds: ["src/a.ts"] })).toEqual({
+      override: false,
+      verify: true,
+      plain: false,
+    });
+    expect(noCommitModes({ adds: [], message: "fix: x" })).toEqual({
+      override: true,
+      verify: false,
+      plain: false,
+    });
+    expect(noCommitModes({ adds: [], messageFile: ".git/msg.txt" }).override).toBe(true);
+    expect(noCommitModes({ adds: ["src/a.ts"], messageFile: ".git/msg.txt" })).toEqual({
+      override: true,
+      verify: true,
+      plain: false,
+    });
+  });
+
+  it("空串也算「给了」（命令行上的一次显式动作不许被静默当成没给）", () => {
+    expect(noCommitModes({ adds: [], message: "" }).override).toBe(true);
+  });
+
+  it("#5489：冲突面只剩 --allow-staged；--add / --message* 不再被判矛盾", () => {
+    const base = {
+      unknown: [],
+      modeBad: [],
+      only: null,
+      adds: ["src/a.ts"],
+      addMultiBad: [],
+      noCommit: true,
+      message: null,
+      messageFile: null,
+      closeIssueBad: [],
+      asMergedBad: [],
+      asMerged: null,
+      closeIssue: false,
+      findIssues: null,
+      findState: null,
+      findStateBad: [],
+      findLabel: null,
+    };
+    expect(flagConflicts({ ...base, allowStaged: false })).toEqual([]);
+    expect(
+      flagConflicts({ ...base, adds: [], messageFile: ".git/msg.txt", allowStaged: false }),
+    ).toEqual([]);
+    const clash = flagConflicts({ ...base, allowStaged: true });
+    expect(clash.join("\n")).toContain("--allow-staged");
+    expect(clash.join("\n")).toContain("没有可放行的对象");
+  });
+
+  it("noCommitTitleFallback：只在 --no-commit 在场时给，且只取首行", () => {
+    expect(noCommitTitleFallback({ message: "fix(cli): x" })).toBeNull();
+    expect(noCommitTitleFallback({ noCommit: true, message: "fix(cli): x" })).toBe("fix(cli): x");
+    expect(
+      noCommitTitleFallback({ noCommit: true, message: "\n  fix(cli): 首行\n正文第二行" }),
+    ).toBe("fix(cli): 首行");
+    expect(noCommitTitleFallback({ noCommit: true, message: "   " })).toBeNull();
+    /* --message-file 走注入的读入口：读不到（null）⇒ 没有兜底，不编一个标题。 */
+    expect(
+      noCommitTitleFallback({ noCommit: true, messageFile: ".git/msg.txt" }, () => "fix: 文件"),
+    ).toBe("fix: 文件");
+    expect(
+      noCommitTitleFallback({ noCommit: true, messageFile: ".git/msg.txt" }, () => null),
+    ).toBeNull();
+  });
+
+  it("noCommitModeReading：两条旗标各自的去处逐条点名（免得被读成「脚本核对过了」）", () => {
+    const plain = noCommitModeReading({ adds: [] }).join("\n");
+    expect(plain).toContain("提交段整段跳过");
+    expect(plain).toContain("没给 --add ⇒ 这一跳不核对任何路径");
+    expect(plain).toContain("PR 标题全部取自分支相对基线的提交说明");
+
+    const both = noCommitModeReading({ adds: ["a.ts", "b.ts"], messageFile: ".git/m.txt" }).join(
+      "\n",
+    );
+    expect(both).toContain("2 个路径将在提交段被**核对**");
+    expect(both).toContain("不用于提交（没有提交段）");
   });
 });
 

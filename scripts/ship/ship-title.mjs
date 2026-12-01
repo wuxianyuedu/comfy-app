@@ -34,18 +34,34 @@ import { CODE } from "./ship-codes.mjs";
  *
  * 念出口排在返回**之前**：标题坏了要当场看得见，而不是等 squash 落进历史再回头读 log。
  *
+ * **`--no-commit` + `--message*` 是「兜底」，不是「指定」**（ISSUE #5489）：那一跳没有
+ * 提交段，提交信息去不了历史，留给它的唯一去处就是在分支取不到说明时垫底。所以它排
+ * branch-first 推导**之后** —— 排前面就等于「悄悄把标题换成一句提交信息」，而那条分支
+ * 明明带着自己那笔提交。这一档只在推导落到 `head` / `none` 时才生效，来源报 `fallback`，
+ * 读者一眼看得出这一句是垫的。
+ *
  * @param {{
  *   run: (cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult,
  *   log: (s:string)=>void,
  *   baseRef: string | null,
  *   explicit?: string | null,
  *   platform?: string | null,
+ *   fallback?: string | null,
  * }} ctx
  *   `platform` 是平台上这条 PR 的现标题（只有合并那一跳回读得到，建 PR 时没有；
- *   给了它，它排在 branch-first 推导之前，ISSUE #2806）
- * @returns {{title:string,source:string}} 标题与它的来源
+ *   给了它，它排在 branch-first 推导之前，ISSUE #2806）；
+ *   `fallback` 是 `--no-commit` 那一跳 `--message*` 的去处（垫底，见上）
+ * @returns {{title:string,source:"flag"|"platform"|"branch-first"|"head"|"fallback"|"none"}} 标题与它的来源
  */
-export function pickTitle({ run, log, baseRef, explicit = null, platform = null }) {
+export function pickTitle({
+  run,
+  log,
+  baseRef,
+  explicit = null,
+  platform = null,
+  fallback = null,
+}) {
+  const fbRaw = fallback;
   const subjects = baseRef
     ? run("git", [
         "log",
@@ -56,7 +72,19 @@ export function pickTitle({ run, log, baseRef, explicit = null, platform = null 
       ]).stdout.split("\n")
     : [];
   const head = run("git", ["log", "-1", "--pretty=%s"]).stdout.trim();
-  const t = deriveTitle({ subjects, head, explicit, platform });
+  /** @type {{title:string, source:"flag"|"platform"|"branch-first"|"head"|"fallback"|"none"}} */
+  let t = deriveTitle({ subjects, head, explicit, platform });
+  /* 兜底只在「推导没落到有内容的那一档」时接上：`head` 是分支上只剩合并节点时的退路，
+   * `none` 是两处都没有 —— 这两档正是「人给的提交信息」最该垫上去的位置。 */
+  const fb = String(fbRaw ?? "").trim();
+  if (fb && (t.source === "head" || t.source === "none")) {
+    const replaced = t.source;
+    t = { title: fb, source: "fallback" };
+    log(
+      `[ship] 分支取不到提交说明（${replaced}）⇒ PR 标题改用 --no-commit 那一跳给的 --message* 兜底` +
+        "（它没有进历史，只是标题）。",
+    );
+  }
   log(
     `[ship] 标题取自 ${t.source}${baseRef ? `（比的是 ${baseRef}..HEAD）` : ""}：${
       t.title || "(空)"
@@ -103,6 +131,32 @@ const TITLE_TYPES = [
 const TITLE_SHAPE_RE = new RegExp(
   `^(?:\\[WIP\\]\\s*)?(?:${TITLE_TYPES.join("|")})(?:\\([^)]*\\))?:\\s?\\S`,
 );
+
+/**
+ * `--no-commit` 那一跳 `--message*` 的去处（ISSUE #5489）—— PR / squash 标题的兜底。
+ *
+ * 提交段跳过 ⇒ 提交信息去不了历史，它在整条链上唯一还剩的用处就是「分支取不到说明
+ * 时垫一句」。**只在 `--no-commit` 在场时返回**：正常那一跳 `--message*` 是提交信息
+ * 本位，把它同时当标题兜底会让「分支自带那笔提交」被一句提交信息顶掉（#2806 那一族
+ * 的反向）。
+ *
+ * 多行信息取首行：标题是一行，整段多行提交说明塞进标题会带出换行。
+ *
+ * @param {{noCommit?:boolean, message?:string|null, messageFile?:string|null}} opt 解析结果
+ * @param {(file:string)=>string|null} [read] 读 `--message-file` 的实现（注入以便单测）
+ * @returns {string|null} 标题兜底原文；不适用时 null
+ */
+export function noCommitTitleFallback(opt, read = undefined) {
+  if (opt.noCommit !== true) {
+    return null;
+  }
+  const raw = opt.messageFile && read ? read(opt.messageFile) : (opt.message ?? null);
+  const first = String(raw ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)[0];
+  return first ? first : null;
+}
 
 /**
  * 标题形态违规清单（**纯函数**：空数组 = 合规）。

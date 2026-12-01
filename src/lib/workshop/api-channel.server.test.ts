@@ -23,6 +23,7 @@ vi.mock("~/lib/core/repository", () => ({
   },
 }));
 
+import { isRecord } from "~/lib/is-record";
 import { generateImageViaApi } from "./api-channel.server";
 
 /** 一条远端模型行（测试里只给判据关心的格子）。 */
@@ -55,18 +56,29 @@ function headerValue(init: RequestInit | undefined, key: string): string {
   return h[key] ?? "";
 }
 
+/** fetch init.body 在本仓调用点恒为 JSON 字符串；脏输入按空对象处理。 */
+function parseBody(body: BodyInit | null | undefined): Record<string, unknown> {
+  if (typeof body !== "string") {
+    return {};
+  }
+  const parsed: unknown = JSON.parse(body);
+  return isRecord(parsed) ? parsed : {};
+}
+
 /** 打桩 fetch：每次调用的端点与 Authorization 记进捕获数组，恒回 200 + URL 载荷。 */
 function captureFetch(): {
-  calls: Array<{ authorization: string; endpoint: string }>;
+  calls: Array<{ authorization: string; body: Record<string, unknown>; endpoint: string }>;
   fetchMock: Mock;
 } {
-  const calls: Array<{ authorization: string; endpoint: string }> = [];
+  const calls: Array<{ authorization: string; body: Record<string, unknown>; endpoint: string }> =
+    [];
   const fetchMock: Mock = vi.fn(
     (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       calls.push({
         authorization: headerValue(init, "Authorization"),
         endpoint:
           typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
+        body: parseBody(init?.body),
       });
       return Promise.resolve(
         new Response(JSON.stringify({ url: "https://cdn/x.png" }), { status: 200 }),
@@ -103,6 +115,29 @@ describe("generateImageViaApi：按名解析的连接参数折算（ISSUE #3778�
     expect(calls[0]).toMatchObject({
       authorization: "Bearer sk-provider",
       endpoint: "https://api.example.com/v1/images/generations",
+    });
+  });
+
+  it("I2I 适配器把参考图组映射到嵌套的 extra_body.image（#5470）", async () => {
+    repo.list.mockResolvedValue([modelRow()]);
+    repo.findById.mockResolvedValue({ apiKey: "sk-provider", baseUrl: "https://api.example.com" });
+    repo.getWorkshopAdaptersDoc.mockResolvedValue({
+      endpointPath: "",
+      adapters: [
+        { mode: "I2I", inputs: [{ type: "images", field: "extra_body.image" }], outputField: "" },
+      ],
+    });
+    const { calls, fetchMock } = captureFetch();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await generateImageViaApi({
+      images: ["https://example.com/a.png", "https://example.com/b.png"],
+      model: "agnes-image-2.5-flash",
+      mode: "I2I",
+      prompt: "p",
+    });
+    expect(calls[0]?.body).toMatchObject({
+      extra_body: { image: ["https://example.com/a.png", "https://example.com/b.png"] },
     });
   });
 

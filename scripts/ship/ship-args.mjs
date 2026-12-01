@@ -129,8 +129,19 @@ export function parseIssueNumberToken(token) {
  * 跳过提交段、不看工作树」—— **说出来的判定**，不由脚本去猜树上哪些脏文件是谁的
  * （并行检出的工作区里，别人的脏文件与我的在 porcelain 里长得一样，没有可靠判据）。
  * 典型场景：改动已全部在 HEAD、只差 push / 等 CI / 合并的那几跳（含 `--mode auto`
- * 的纯合并一跳）。与提交段才有的对象矛盾：`--add` / `--message` / `--message-file` /
- * `--allow-staged` 任一在场 ⇒ 退 2（没有提交段，它们没有对象），执行层当场点名。
+ * 的纯合并一跳）。
+ *
+ * 它有三种用法，差别只在**那几枚旗标还开不开口**（ISSUE #5489 —— 此前只认最窄的一种，
+ * 于是「提交段跳过，但提交信息还想给 PR 标题兜个底」这件事没有形状，只能退回手敲
+ * `git commit`）：三态由 `noCommitModes` 判，别在调用点再判第二遍。
+ *   · 裸 `--no-commit`：HEAD 原样进推送段，提交段才有的旗标一律退 2（没有对象）；
+ *   · `+ --add`：**核对面** —— 逐条问 `git status`「这些路径是不是已经全在 HEAD 里」，
+ *     不在 HEAD 的当场点名退 2（那条路是「我说提交过了 / 而它其实没进」，把它当
+ *     「跳过提交段」放过去，推上去的分支就会少这一笔，白跑一轮 CI）；
+ *   · `+ --message` / `--message-file`：**PR 标题 / 正文的兜底**（标题仍取自分支相对
+ *     基线的提交说明，它只在取不到时垫底，见 `pickTitle` 的 `explicit`），念一行
+ *     「提交段已跳过 ⇒ 这枚不用于提交」；
+ *   · `--allow-staged` 在跳过那一跳恒退 2（暂存面根本不看，没有可放行的对象）。
  *
  * **`--status [<PR号|分支名>]`**（ISSUE #3811）：只读状态查询口。目标可选：缺省 =
  * 当前分支（在主干上时回落「上一次跑的 PR」，来源念出来）；`#3804` / `3804` = PR 号；
@@ -634,6 +645,38 @@ export function parseArgs(argv) {
 }
 
 /**
+ * 「提交段跳过」那一跳的三种用法（ISSUE #5489）—— **唯一判定处**。
+ *
+ * 背景：`--no-commit` 说过的事实是「**这一笔的提交已经发生过**」，而 #5489 之前
+ * 它被实现成「跳过提交段」这一个动作，于是提交段才有的旗标一律被判成矛盾。实测
+ * 后果是这条路没有形状：已经自己 `git commit` 过、只想给 PR 标题兜一句、或只想让
+ * 脚本核一遍「这些路径真的都在 HEAD 里」时，只能退回手敲 `git commit` 再跑
+ * `--no-commit` —— 那正是 §12.20 说「同一串手工命令被敲到第二次就该有名字」的形态。
+ *
+ *   · `override`：给了 `--message` / `--message-file` ⇒ 提交信息**不用于提交**
+ *     （没有提交段），只给 PR 标题 / 正文兜底；标题仍优先取自分支相对基线的提交说明
+ *     （`pickTitle` 的 `explicit` 排在 branch-first 推导之后）。
+ *   · `verify`：给了 `--add` ⇒ 逐条核对「点名的路径是不是已经全在 HEAD 里」，
+ *     不在 HEAD 的当场点名退 2。**这个核对是 `--add` 在这一跳唯一的执行者** ——
+ *     没有它，`--add` 就只是一句没人执行的声明，而「我说提交过了、它其实没进」
+ *     的代价是推一条缺内容的分支、白跑一轮 CI。
+ *   · `plain`：两样都没给 ⇒ 最窄的那一档，HEAD 原样进推送段。
+ *
+ * 三态互不排斥：`--add` 与 `--message-file` 可以同时给（核对 + 标题兜底）。
+ *
+ * @param {{adds?:string[], message?:string|null, messageFile?:string|null}} opt 解析结果（用到的那几个字段）
+ * @returns {{override:boolean, verify:boolean, plain:boolean}} 三态
+ */
+export function noCommitModes(opt) {
+  const adds = opt.adds ?? [];
+  /* 空串也算「给了」：`--message ""` 是人在命令行上的一次显式动作，静默当成没给
+   * 会让「我以为兜了标题」与「其实没兜」在屏幕上长得一样（与 `hasMessage` 的判法同源）。 */
+  const override = (opt.message ?? null) !== null || (opt.messageFile ?? null) !== null;
+  const verify = adds.length > 0;
+  return { override, verify, plain: !override && !verify };
+}
+
+/**
  * 旗标组合的**合法性**判 —— main 进阶段前的最后一道命令行闸（纯函数，只拼读数行，
  * 不摸世界）。搬进这一份的理由：它判的全部是「命令行长什么样」（哪几枚旗标不能同时
  * 在场、哪枚的值不像号），与 `parseArgs` 是同一层；叠在 `ship.mjs` 里时那一层被顶过
@@ -696,22 +739,25 @@ export function flagConflicts(opt) {
     );
     return lines;
   }
-  /* `--no-commit`（ISSUE #3619 / #3676）说的是「这一笔我自己已经提交过 ⇒ 跳过提交段、
-   * 不看工作树」；而 `--add` / `--message` / `--message-file` / `--allow-staged` 都是
-   * **提交段才有的对象** —— 没有提交段它们就没有执行者，收下任何一枚都会让人以为
-   * 「声明过某件事」，而实际什么都没发生（与上面 `--allow-staged` 单独出现同一纪律）。 */
+  /* 跳过提交段那一跳的冲突面（ISSUE #3619 / #3676，ISSUE #5489 收窄到只剩一档）：
+   * `--allow-staged` 是**唯一**恒矛盾的 —— 它给的是「`--add` 点名的暂存面放行」，
+   * 而这一跳根本不看暂存面，没有可放行的对象。
+   *
+   * `--add` / `--message*` 在 #5489 之前也一并退 2，结果「已经自己提交过、只想给 PR
+   * 标题兜一句」这条路没有形状（实测在 PR #5487 上四次退回手敲 `git commit`）。现在
+   * 它们各有执行者：`--add` ⇒ 核对面（`verifyAddsInHead`，运行期查）、`--message*` ⇒
+   * PR 标题兜底（`pickTitle` 的 `explicit`）。三态的判定只有一处：`noCommitModes`。 */
   if (opt.noCommit === true) {
-    const clash = [
-      opt.adds.length > 0 ? "--add" : null,
-      opt.message !== null && opt.message !== undefined ? "--message" : null,
-      opt.messageFile !== null && opt.messageFile !== undefined ? "--message-file" : null,
-      opt.allowStaged === true ? "--allow-staged" : null,
-    ].filter(Boolean);
-    if (clash.length > 0) {
+    if (opt.allowStaged === true) {
       lines.push(
-        `[ship] [ERROR] --no-commit 说的是「这一笔已由我自己提交过 ⇒ 跳过提交段」，` +
-          `而 ${clash.join(" / ")} 是提交段才有的对象 ⇒ 两件矛盾（${codeTag(CODE.NOT_RUN)}）。` +
-          "要嘛删掉 --no-commit 走正常提交段，要嘛去掉那几枚旗标、让 HEAD 原样进推送段。",
+        `[ship] [ERROR] --no-commit 说的是「这一笔已由我自己提交过 ⇒ 跳过提交段、不看暂存面」，` +
+          `而 --allow-staged 是给 --add 那一格放行用的 ⇒ 没有可放行的对象（${codeTag(
+            CODE.NOT_RUN,
+          )}）。`,
+      );
+      lines.push(
+        "[ship] 要嘛删掉 --no-commit 走正常提交段，要嘛去掉 --allow-staged。" +
+          "（--add / --message* 在这一跳是允许的：前者核对「是否真的都在 HEAD 里」，后者兜 PR 标题。）",
       );
       return lines;
     }

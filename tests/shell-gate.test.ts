@@ -891,7 +891,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
   describe("shell-gate —— Rust 静态面（fmt / clippy）", () => {
     const rustOnly = ["src-tauri/src/lib.rs"];
 
-    it("cargo test 通过 + 平台档 clippy 有警告：四格齐全，警告档只念「不判红」", () => {
+    it("clippy 退出 0 却带警告（异常形态）：四格齐全，警告行念「检查 --cap-lints」", () => {
       const r = runGate({
         staged: rustOnly,
         root: shellFixture("newer"),
@@ -908,8 +908,8 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       const text = linesFor(r)
         .map((line) => line.text)
         .join("\n");
-      expect(text).toContain("23 条警告");
-      expect(text).toContain("不判红");
+      expect(text).toContain("23 条警告但退出 0");
+      expect(text).toContain("--cap-lints");
     });
 
     it("本地档 clippy 默认 deferred，并把降档原因念出来", () => {

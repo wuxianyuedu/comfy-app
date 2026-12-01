@@ -599,7 +599,7 @@
 - [ ] **B6 `externalBin` 仅 Windows-msvc 一份 node（89MB 入库）**，跨平台出包不可行。证据：`src-tauri/tauri.conf.json:54-56`。
 - [ ] **B7 无 panic hook / 错误全 `String` 化**，前端无法按错误码分支。证据：`src-tauri/Cargo.toml:28-47`（无 thiserror/anyhow）。
 - [ ] **B8 退出无二次确认 / 无 `prevent_close`**。证据：`src-tauri/src/lib.rs:1384-1410`。
-- [ ] **C1 依赖漏洞扫描与自动提单已在场；仍缺 license 合规 / SBOM / 自动升级**（ISSUE #4312 事实性漂移修正）。
+- [ ] **C1 依赖漏洞扫描、自动提单与自动升级候选已在场；仍缺 license 合规 / SBOM**（ISSUE #4312 事实性漂移修正）。
       **已在场（证据）**：GitHub 镜像仓 Dependabot + CodeQL 在跑；`.github/workflows/dependabot-triage.yml`
       （ISSUE #4168）每日 UTC 19:00 把 Dependabot open 告警按依赖聚合成 CNB 单（实现 `scripts/ci/ci-dependabot-triage.mjs`），
       `.github/workflows/code-scanning-triage.yml` 每日 UTC 18:00 同法聚 code scanning 告警（实现
@@ -607,7 +607,17 @@
       CNB #4307/#4308/#4310/#4311 即 triage 档自动建出的 `dependabot` 单。
       另 `scripts/gates/check-dependency-audit.mjs`（`pnpm audit` 棘轮，ISSUE #1331）是按需档，
       不在定时任务里。
-      **仍开放**：license 合规、SBOM、自动升级（renovate）—— 对 `.github/` 与 `scripts/` 做 renovate / sbom / license 合规 三项检索均为 0 命中。
+      **自动升级候选已在场（ISSUE #5425）**：`.github/workflows/dependency-updates.yml`
+      每周一次（北京 04:00，UTC 20:00 周一）跑 `scripts/ci/ci-dependency-update-pr.mjs` —— 算
+      `pnpm outdated` 与 `cargo update --dry-run` 的候选，按仓库根 `renovate.json` 的分组口径
+      分桶（devDeps / prod / tauri(npm) / cargo），用 GitHub secret `CNB_MIRROR_TOKEN` 在
+      **CNB 源库**开 `chore/deps-<组>-<日期>` 分支与候选 PR。**不自动合并**（合入走 CNB 门禁
+      与 `pnpm ship`），`renovate.json` 的 `automerge: false` 同一口径。
+      为什么不用镜像仓的 Dependabot version updates 开关：那边的 PR 落镜像仓，而镜像单向跟住
+      CNB（`--force` 推 master），合不回源库 ⇒ 候选是死信。**前置**：镜像仓要配一枚
+      `CNB_MIRROR_TOKEN`（CNB 侧 `repo-code:rw` + `repo-pr:rw`，可复用现有 `CNB_ISSUE_TOKEN`）；
+      缺它时那一格会退 1 并用内置 `GITHUB_TOKEN` 在镜像仓开一条可见的单。**仍开放**：
+      license 合规、SBOM（#5409）。
       原条目「全仓 renovate/dependabot/audit/sbom = 0」写于上述能力落地前，已过期（docs/README.md §8.4 状态类漂移）。
 - [ ] **C2 `minimumReleaseAge: 0`** 关闭投毒版本时间窗。证据：`pnpm-workspace.yaml:6`。
 - [ ] **C3 `.env.production` / `.env.development` 未被忽略**（仅 `.env` + `.env*.local`）。证据：`.gitignore:37-38` vs `next.config.js:50`。（已修：`.gitignore` 改为 `.env.*` + `!.env.example`）
@@ -615,7 +625,7 @@
 - [ ] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段** + `allowBuilds` 手工清单疑漏 `sharp`。证据：`pnpm-workspace.yaml`（grep packages = 0）；`pnpm-lock.yaml:12198`。
 - [ ] **C6 生产 CSP 仍 `'unsafe-inline'`**，无 nonce/hash / `object-src 'none'` / `upgrade-insecure-requests` / `report-uri`。证据：`next.config.js:109-112`。
 - [ ] **C7 未关 `poweredByHeader`**；`typescript.ignoreBuildErrors:true`。证据：`next.config.js`（0 命中）/ `:17-19`。
-- [ ] **C8 `shadcn` CLI 错放 `dependencies`**。证据：`package.json:83`。
+- [ ] **C8 `shadcn` CLI 声明却无人 import；依赖分组待判**。证据：`package.json` `devDependencies` 含 `"shadcn": "^4.22.1"`（实际在 devDependencies，非 `dependencies`）；`grep -rn "from \"shadcn\"" src/ tests/ scripts/ tools/` → 0 命中；此前「无机器判据」由 `pnpm deps:unused`（knip，ISSUE #5423）补读。原记「错放 `dependencies`、package.json:83」与实际不符。shadcn 移 prod/dev 是判断，不在本单硬改。
 - [x] **D1 日志无轮转无上限 —— 已闭合，且台账原描述本身是过时的（ISSUE #1611 阶段三 D 段盘点）**。
       **主通道**在 ISSUE #1326 就闭环了：一次启动一份文件（`<来源>-<YYYYMMDD-HHmmss>.log`）+ `pruneRuntimeLogFiles` 每来源留 20 份 + 用例 + 规范 07 §7.29 写明 ——
       台账那句「固定名 `app-runtime.log` 纯 append」说的**不是**主通道。

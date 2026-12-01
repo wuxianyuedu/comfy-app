@@ -165,10 +165,14 @@
  *                                              #  说出来的判定（ISSUE #3619 / #3676）：并行检出的
  *                                              #  工作树上挂着别的会话的常驻脏文件，「哪些是我的」
  *                                              #  没有可靠判据，由人点名跳过，脚本不去猜。
- *                                              #  与 --add / --message / --message-file /
- *                                              #  --allow-staged 任一同行 ⇒ 退 2（没有提交段，
- *                                              #  那些旗标没有对象）。纯合并那一跳
- *                                              #  （--mode auto --no-commit）靠它免掉重报 --add。
+ *                                              #  纯合并那一跳（--mode auto --no-commit）靠它
+ *                                              #  免掉重报 --add。三态见 `noCommitModes`：
+ *                                              #  裸给 = 最窄；`--add` = **核对**这些路径是不是
+ *                                              #  已全在 HEAD 里（不在则退 2，不代提交）；
+ *                                              #  `--message*` = 提交段已跳过 ⇒ 只在该分支取不到
+ *                                              #  提交说明时兜 PR 标题。只有 `--allow-staged`
+ *                                              #  恒退 2（暂存面不看，没有可放行的对象）
+ *                                              #  （ISSUE #3619 / #3676 / #5489）。
  *                                              #  HEAD 之外的未暂存 / 未跟踪改动在阶段 0
  *                                              #  逐条点名「不在 HEAD 里、平台不会看到」（读数不拦）。
  *   pnpm ship --title "…"                      # 覆盖标题（默认取分支第一笔非常规提交）
@@ -299,6 +303,7 @@ import { createOrReusePull, reportVerdict } from "./ship-platform.mjs";
 import { pollUntilTerminal } from "./ship-poll.mjs";
 import { startProgress } from "../gates/progress-heartbeat.mjs";
 import { runCommitStage, runPushStage } from "./ship-local.mjs";
+import { noCommitTitleFallback } from "./ship-title.mjs";
 import { runPreflightStage } from "./ship-preflight.mjs";
 import { runGhLogsOnRed } from "./ship-gh-logs.mjs";
 import { runStandaloneAction } from "./ship-standalone.mjs";
@@ -733,6 +738,7 @@ async function runFlow(deps, tmpFiles) {
         baseRef,
         baseBranch,
         explicitTitle: opt.title,
+        titleFallback: noCommitTitleFallback(opt),
         handle,
         prBody,
       });

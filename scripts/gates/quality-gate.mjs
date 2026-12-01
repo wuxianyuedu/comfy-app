@@ -228,6 +228,31 @@ export const GATES = {
     run: false,
   },
   /**
+   * Git **全历史**的凭据形状扫描（ISSUE #5481）。
+   *
+   * 与 `check-tracked-secrets` 互补：那一条只看**当前被跟踪的文本**与暂存面，一个
+   * 真 token 提交后删掉就看不见了。`run: false`：全历史扫描（本仓约 3800 笔 /
+   * 160MB / 27s）与本次提交无关，且要外部 gitleaks 二进制；工具缺失时脚本退 2
+   * （不构成结论），绝不冒充「全历史干净」。
+   */
+  secretsHistory: {
+    label: "Git history secret scan (gitleaks, full history; redacted positions only)",
+    args: ["./check-secrets-history.mjs"],
+    run: false,
+  },
+  /**
+   * Rust 壳的测试覆盖率读数 + 棘轮（ISSUE #5482）。
+   *
+   * `run: false`：instrumentation 全量编译是分钟量级（与 §18.6 的覆盖率棘轮同口径，
+   * 但 TS 侧的 `vitest --coverage` 覆盖不到 Rust）。基线在
+   * `scripts/gates/.rust-coverage-baseline.json`，`--update` 只许升。
+   */
+  rustCoverage: {
+    label: "Rust shell coverage readout + ratchet (cargo-llvm-cov; lines/functions)",
+    args: ["./rust-coverage.mjs"],
+    run: false,
+  },
+  /**
    * **合并前的固定动作**（规范 §13.6.2；ISSUE #1611 拍板）。
    *
    * **它不在 `all` 里**（`run: false`）：平台侧是 **squash 合并**、那一步**不跑本地
@@ -301,6 +326,18 @@ export const GATES = {
   premerge: {
     label: "Pre-merge fixed action (base recompute + commit claims + merge side loss)",
     args: ["./premerge-check.mjs"],
+    run: false,
+  },
+  /**
+   * 未使用依赖 / src 未引用文件 / 幽灵依赖（knip）只读盘点（规范 §12.16 / §12.18）。
+   *
+   * **它不在 `all` 里**（`run: false`）：全仓扫描、首阶段只出读数不判红，
+   * 不进每次提交；与 `check-dead-exports`（地基层值导出零消费硬闸）互补，不替代。
+   * 不自动删除；清单收窄到可信后再谈未使用依赖棘轮。
+   */
+  depsUnused: {
+    label: "Unused dependencies / unreferenced files / unlisted imports (knip read-only)",
+    args: ["deps:unused"],
     run: false,
   },
 };

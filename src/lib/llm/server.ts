@@ -251,29 +251,35 @@ export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMCon
  */
 export async function getConfigForClient() {
   const cfg = await getLLMConfig();
-  // 重新从 DB 组装：本地候选(字符串) + 远端表条目(对象)，避免 getLLMConfig 的
-  // 内部对象化丢失「本地/远端」的类型区分。
-  const row = await llmConfigRepository.findSingleton();
-  let extra: Array<string | RemoteModelEntry> = [];
-  if (row) {
-    const split = splitExtraModels(asRecord(row)?.extraModels);
-    const remoteRows = await remoteModelRepository.list();
-    const providerRows = await llmProviderRepository.list();
-    /* 停用的模型不下发给客户端（工坊下拉 / 设置页都不该出现它）；历史遗留
-     * （providerId 为空）的行照旧下发，迁移在供应商列表那一侧做。 */
-    const tableEntries: Array<RemoteModelEntry> = remoteRows
-      .filter((r) => r.enabled)
-      .map((r) => entryFromRemoteRow(r, providerRows));
-    // 读取层兜底归并：`remoteModel` 表里若存着指向本机回环、且不带 apiKey 的条目，
-    // 那是「本地 ollama 被错存成了远端」，折回本地候选字符串下发 —— 工坊下拉与设置页
-    // 因此不会再把它挂「远端」小标。
-    const folded = foldRemoteToLocal(
-      [...tableEntries, ...split.remoteEntries],
-      split.localNames,
-      row.baseUrl,
-    );
-    extra = [...folded.localNames, ...folded.remoteEntries];
-  }
+  /* 重新从 DB 组装：本地候选(字符串) + 远端表条目(对象)，避免 getLLMConfig 的
+   * 内部对象化丢失「本地/远端」的类型区分。
+   *
+   * 两条来源**各自独立读取**（ISSUE #5440）：远端候选住在 `remoteModel` 表里，与
+   * `llmConfig` 那张单例行毫无关系。此前整段包在 `if (row)` 里，于是 `findSingleton()`
+   * 按字面量 `id = 'singleton'` 取不到行（历史 / 手写 / 迁移写出的是别的 id）时，
+   * `extraModels` 恒为 `[]` 且一声不响 —— 「模型适配」页的候选清单整页空态，而服务端
+   * 其余读数（`workshopAdaptersSummary` / `providersGet`）全绿。一行配置行的 id 写偏，
+   * 不该顺手把另一张表的数据一起吞掉。 */
+  const [row, remoteRows, providerRows] = await Promise.all([
+    llmConfigRepository.findSingleton(),
+    remoteModelRepository.list(),
+    llmProviderRepository.list(),
+  ]);
+  const split = splitExtraModels(asRecord(row)?.extraModels);
+  /* 停用的模型不下发给客户端（工坊下拉 / 设置页都不该出现它）；历史遗留
+   * （providerId 为空）的行照旧下发，迁移在供应商列表那一侧做。 */
+  const tableEntries: Array<RemoteModelEntry> = remoteRows
+    .filter((r) => r.enabled)
+    .map((r) => entryFromRemoteRow(r, providerRows));
+  // 读取层兜底归并：`remoteModel` 表里若存着指向本机回环、且不带 apiKey 的条目，
+  // 那是「本地 ollama 被错存成了远端」，折回本地候选字符串下发 —— 工坊下拉与设置页
+  // 因此不会再把它挂「远端」小标。配置行缺席时回环判定退化为「无全局 baseUrl」。
+  const folded = foldRemoteToLocal(
+    [...tableEntries, ...split.remoteEntries],
+    split.localNames,
+    row?.baseUrl,
+  );
+  const extra: Array<string | RemoteModelEntry> = [...folded.localNames, ...folded.remoteEntries];
   const cfgSafe: LLMConfig = { ...cfg };
   delete cfgSafe.apiKey;
   const extraSafe = extra.map((e) =>
