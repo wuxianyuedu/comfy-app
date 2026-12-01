@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import {
   reworkFormLabel,
   reworkKindLabel,
+  REWORK_KINDS,
   type ReworkKind,
 } from "~/lib/workshop/controlled-rework";
 import { reworkQueue, type QcItem } from "~/lib/workshop/video-qc";
@@ -25,6 +26,11 @@ const CODE_LABEL: Record<QcItem["code"], string> = {
 
 type Props = {
   /**
+   * 单镜受控返修（ISSUE #5506）：按动作回调 `kind` + `shotId`。
+   * 单镜重跑 / 局部重绘 / 放大修复 / 换 seed / 换模型保留构图；本组件不发起 IO。
+   */
+  onRework?: (kind: ReworkKind, shotId: string) => void;
+  /**
    * 受控返修入口（ISSUE #5506）：点击「仅重跑失败镜」时回调。
    * 本组件不发起 IO；不传则不渲染按钮。返修不覆盖原产物，由调用方走既有任务/版本链。
    */
@@ -33,7 +39,7 @@ type Props = {
 };
 
 /** 对每个返修项默认提供的受控返修动作（新任务 / 原任务变体口径见 controlled-rework）。 */
-const REWORK_KINDS_FOR_QC: Array<ReworkKind> = ["rerun", "local-redraw", "upscale"];
+const REWORK_KINDS_FOR_QC: Array<ReworkKind> = [...REWORK_KINDS];
 
 /** 一处口径：镜头 → 质检读数 → 返修队列，面板与放行判据共用。 */
 function queueOf(shots: Array<Shot>) {
@@ -50,7 +56,7 @@ function queueOf(shots: Array<Shot>) {
   );
 }
 
-export function VideoQualityPanel({ shots, onReworkFailed }: Props) {
+export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
   const queue = queueOf(shots);
   const failed = new Map(queue.failed.map((item) => [item.shotId, item.codes]));
 
@@ -77,6 +83,23 @@ export function VideoQualityPanel({ shots, onReworkFailed }: Props) {
               <span className="text-muted-foreground">
                 {item.codes.map((code) => CODE_LABEL[code]).join(" / ")}
               </span>
+              {onRework !== undefined && (
+                <span className="flex flex-wrap items-center gap-1">
+                  {REWORK_KINDS_FOR_QC.map((kind) => (
+                    <Button
+                      key={kind}
+                      onClick={() => {
+                        onRework(kind, item.shotId);
+                      }}
+                      size="xs"
+                      type="button"
+                      variant="outline"
+                    >
+                      {reworkKindLabel(kind)}
+                    </Button>
+                  ))}
+                </span>
+              )}
             </li>
           ))}
         </ul>
