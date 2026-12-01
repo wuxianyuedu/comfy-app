@@ -98,6 +98,10 @@ export function mergeHeads() {
   return rev.split(/\s+/).filter(Boolean);
 }
 
+/* 整份取一侧要求「退回面」够大：HEAD→结果的改动行数 ≥ 该比例 × HEAD 侧（merge-base→HEAD）
+ * 总改动行数；改写冲突恰好等于某一侧那 ~2~5 行而 HEAD 侧别处改动仍在，不误报（ISSUE #5554）。 */
+export const PENDING_MERGE_LOSS_REVERT_RATIO = 0.5;
+
 /**
  * 扫一次「待提交的合并」：返回疑似整份取一侧的文件清单。
  *
@@ -107,10 +111,6 @@ export function mergeHeads() {
  * @param {{source?: string}} [input] `prepare-commit-msg` 的 `$2`。
  * @returns {{ok: true, lost: string[]} | {ok: false, reason: string}}
  */
-
-/* 整份取一侧要求「退回面」够大：HEAD→结果的改动行数 ≥ 该比例 × HEAD 侧（merge-base→HEAD）
- * 总改动行数；改写冲突恰好等于某一侧那 ~2~5 行而 HEAD 侧别处改动仍在，不误报（ISSUE #5554）。 */
-export const PENDING_MERGE_LOSS_REVERT_RATIO = 0.5;
 
 export function scanPendingMerge({ source = "" } = {}) {
   // ① amend / cherry-pick / revert：父提交不从 MERGE_HEAD 来，不判。
