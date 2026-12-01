@@ -191,8 +191,10 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     /* #5040：不再是右上角盖图标的 top-0.5/right-0.5，改为垂直居中靠右缘外移。 */
     expect(close.className).not.toContain("group-data-[collapsible=icon]:top-0.5");
     expect(close.className).toContain("group-data-[collapsible=icon]:top-1/2");
-    /* #5059：贴住悬浮**只向右**拉宽的胶片右缘（right-[-8px]），图标固定在左半，不相交。 */
-    expect(close.className).toContain("group-data-[collapsible=icon]:right-[-8px]");
+    /* #5059：贴住悬浮**只向右**拉宽的胶片右缘；#5566 之后不写死负偏移 —— 关闭钮
+     * 用 `right-0` + `translate-x-full` 走出按钮右缘，底拉宽到哪儿它跟到哪儿。 */
+    expect(close.className).toContain("group-data-[collapsible=icon]:right-0");
+    expect(close.className).toContain("group-data-[collapsible=icon]:translate-x-full");
     expect(close.className).toContain("group-data-[collapsible=icon]:size-3");
     /* #5059：关闭钮比底片拉宽晚 100ms 淡入，节奏是「底片先展开、按钮再落位」。 */
     expect(close.className).toContain("group-data-[collapsible=icon]:delay-100");
@@ -207,11 +209,13 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expectCollapsedContext();
     const glyph = document.querySelector('[data-open-state="true"]');
     expect(glyph, "打开态项应有胶片").not.toBeNull();
-    /* 折叠态胶片 absolute 铺满按钮（inset-0 / size-full），图标回到按钮中心，
-     * 不再用 28px 胶片在 16px 内容盒里 overflow 推右 6px。 */
+    /* 折叠态胶片 absolute 居中、与按钮同宽（size-8，即 32px），图标回到按钮中心，
+     * 不再用 28px 胶片在 16px 内容盒里 overflow 推右 6px。#5566 之前它是 `inset-0`
+     * 铺满按钮 —— 那让底比选中框大一圈，悬停向右长 8px 还会把框整个盖掉。 */
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:absolute");
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:inset-0");
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-full");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-8");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:left-1/2");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:top-1/2");
     /* #5059 反馈：悬浮 / 聚焦时底片**只向右**拉宽，左缘保持 0 与轨对齐，
      * 不往左扩盖住按钮左侧那条「当前打开页签」指示条（data-active:before）。 */
     expect(glyph!.className).not.toContain(
@@ -237,24 +241,27 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expectCollapsedContext();
     const glyph = document.querySelector('[data-open-state="true"]');
     expect(glyph, "打开态项应有胶片").not.toBeNull();
-    /* 左缘保持 0 / inset-0：不往左扩，才不会盖住当前页签指示条（left-0 的伪元素）。 */
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:inset-0");
+    /* 左缘钉住（居中那枚方形）：不往左扩，才不会盖住当前页签指示条（left-0 的伪元素）。 */
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:left-1/2");
     expect(glyph!.className).not.toContain(
       "group-hover/menu-item:group-data-[collapsible=icon]:-left-2",
     );
     expect(glyph!.className).not.toContain(
       "group-focus-within/menu-item:group-data-[collapsible=icon]:-left-2",
     );
-    /* 只改宽度：动画面也不含 left，免得哪天又偷偷加回左移。 */
-    expect(glyph!.className).toContain("transition-[width]");
-    /* 图标固定在按钮内容盒左侧（justify-start + pl-2），悬浮拉宽前后位置不变，
-     * 不被拉宽的底片带着居中右移，才不会撞上右侧的关闭钮。 */
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:justify-start");
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:pl-2");
+    /* 只改宽度（#5566 起连框一起动，多一档 box-shadow）：动画面也不含 left，
+     * 免得哪天又偷偷加回左移。 */
+    expect(glyph!.className).toContain("transition-[width,box-shadow]");
+    /* 图标随底一起居中（translate 居中 + flex 居中）：拉宽只改宽度，图标位置不动，
+     * 不会被带着右移去撞关闭钮。 */
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:-translate-x-1/2");
+    expect(glyph!.className).toContain("items-center");
+    expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:pl-2");
     const close = screen.getByRole("button", { name: "关闭 模型 页签" });
-    /* 关闭钮贴拉宽底片右缘（right-[-8px]），不压在图标上（不回 right-0 与图标重叠）。 */
-    expect(close.className).toContain("group-data-[collapsible=icon]:right-[-8px]");
-    expect(close.className).not.toContain("group-data-[collapsible=icon]:right-0");
+    /* 关闭钮贴在拉宽底片右缘之外（#5566：`right-0` + `translate-x-full`），
+     * 不再压在 32px 方形里跟图标抢位置。 */
+    expect(close.className).toContain("group-data-[collapsible=icon]:translate-x-full");
+    expect(close.className).not.toContain("group-data-[collapsible=icon]:right-[-8px]");
   });
 
   it("折叠态打开项放开按钮 overflow 并隐藏名称，拉宽胶片不被裁、文字不漏出轨外（#5059）", () => {
@@ -272,6 +279,43 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(label, "名称 span 应存在").toBeDefined();
     /* 视觉上藏掉，但必须保留可访问名 —— 折叠态仍要能被读屏器/E2E 按名称定位。 */
     expect(label!.className).toContain("group-data-[collapsible=icon]:sr-only");
+  });
+
+  it("折叠态选中框画在打开态底上：底不铺满按钮，框与底同宽（#5566）", () => {
+    renderShell({
+      active: "models",
+      tabs: tabsOf("models"),
+      defaultSidebarOpen: false,
+    });
+    expectCollapsedContext();
+    const glyph = document.querySelector<HTMLElement>('[data-open-state="true"]');
+    expect(glyph, "打开态项应有胶片").not.toBeNull();
+    /* 这一档的底不再 `inset-0` 铺满按钮（32px），而是与展开态对齐的方形 ——
+     * 铺满时底会比框大一圈、悬停向右长 8px 还会把框整个盖掉（#5566 的现场）。 */
+    expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:inset-0");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-8");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:left-1/2");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:top-1/2");
+    /* 选中框挂在这块底上，且带 `data-active` 属性判据 —— 后者必须写在底自己身上：
+     * `SidebarMenuButton` 的 `isActive` 只落成按钮的 `data-active`，不往子元素转发。 */
+    expect(glyph!.className).toContain(
+      "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
+    );
+    expect(glyph!.dataset.active).toBe("");
+  });
+
+  it("折叠态未选中项不挂 data-active，也就不画框（#5566 的负控）", () => {
+    renderShell({
+      active: "home",
+      tabs: tabsOf("home", "models"),
+      defaultSidebarOpen: false,
+    });
+    expectCollapsedContext();
+    const glyph = screen
+      .getByRole("button", { name: "模型" })
+      .querySelector<HTMLElement>('[data-open-state="true"]');
+    expect(glyph, "打开态项应有胶片").not.toBeNull();
+    expect(glyph!.dataset.active).toBeUndefined();
   });
 
   it("折叠态点关闭按钮仍走 pointerdown → onCloseViewTab（链路不回退）", () => {

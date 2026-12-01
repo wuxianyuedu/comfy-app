@@ -44,12 +44,14 @@ export function SidebarRowClose({
         "opacity-0 transition-opacity",
         hover,
         "focus-visible:opacity-100",
-        /* 折叠态（图标轨）：关闭按钮垂直居中、贴在紫色胶片右缘（#5059）——
-         * 底片悬浮时**只向右**拉宽 8px 到轨右缘（左缘不动，不挡左侧「当前打开页签」
-         * 指示条），图标固定在按钮内容盒左侧不随底片移动；关闭钮右移贴住拉宽底片的
-         * 右缘（right-[-8px]），落在图标右侧的空白处，两者不相交。气泡起点在轨右缘
-         * 之外，与关闭钮不再相交；pointerdown 关页签的链路不变。 */
-        "group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:right-[-8px]",
+        /* 折叠态（图标轨）：关闭按钮垂直居中、贴着底片右缘（#5059）——底片悬浮时
+         * **只向右**长 8px（左缘不动，不挡左侧「当前打开页签」指示条）。
+         * #5566：折叠档的底不铺满按钮了（见 `OPEN_TAB_GLYPH_CLASS`），它是居中的那一枚
+         * 方形、悬停再向右长 8px。方形与按钮同宽 ⇒ 拉宽后的右缘正好是按钮右缘，所以取
+         * `right-0`＋`translate-x-full`（跟着关闭钮自己那 -50% 的居中位移走），不再用
+         * 写死的负偏移去猜底有多宽；按钮宽与胶片尺寸任一改动都不会让它落空。 */
+        "group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:right-0",
+        "group-data-[collapsible=icon]:translate-x-full",
         "group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:size-3",
         /* #5059：折叠态先让底片拉宽（150ms），关闭按钮再淡入（延迟 100ms），
          * 视觉上是「底片展开出一块位置，然后关闭按钮落进去」。 */
