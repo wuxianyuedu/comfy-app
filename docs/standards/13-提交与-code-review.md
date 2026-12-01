@@ -10669,6 +10669,30 @@ question 可能永不定案，实现里让回答与流断开赛跑，先到者�
 机制层 `scripts/ship/ship-preflight-d0.mjs`、接线 `scripts/ship/ship-preflight.mjs`；
 清单漂移由 `tests/ship-preflight-d0.test.ts` 对真钩子钉住。
 
+**阶段 0 还有一格「合并态复算」：一处登记的清单，在合出来的那棵树上过不过**（ISSUE #5560）。
+立案现场是 #5548：并行两支各改 `scripts/gates/.ts-nocheck-baseline.json`，本地把
+`origin/master` 并进源分支得到的那棵树 `check-ts-nocheck-ledger.cjs` 退 0、台账与源分支
+逐字节相同，而平台合成的合并态上同一份判据红在「台账是旧的」—— 这类清单的每一格是
+「路径 ⇄ 分类 ⇄ 理由」的三元组，两边在**文本**上不冲突、在**语义**上互相撤销时，git 一声不响。
+所以推送前由 ship 主动造那棵树：`git merge-tree --write-tree <基线> HEAD`（**只读**：不建
+worktree、不动工作区与暂存区、不写任何 ref），把这一簇登记过的清单换成合并态的版本铺到一份
+临时快照上（基线树 + 合并态的清单，跑完即删），再用 `--root <快照>` 跑**既有判据** ——
+红不红只看判据自己的退出码，ship 一次也不判（硬规则 28 红线 ③）。
+判据面登记在 `scripts/ship/ship-merge-state.mjs` 的 `MERGE_STATE_GATES`，入表三条缺一不可：
+① 判的是一份「一处登记、人人改同一行」的清单；② 判据纯读文件、秒级（这一格每轮 ship 都跑）；
+③ 判据认 `--root`（`scripts/gates/gate-root.cjs` 是那半句的唯一解析，缺值退 2 不许猜一个根）。
+今天入表两条：`check-ts-nocheck-ledger.cjs`（台账）与 `check-gate-thresholds.cjs`（阈值账）。
+三种读数各走各的路：**判据在合并态上退 1 ⇒ 落 `1` 停手**（那是提交钩子看不见、只有平台
+看得见的红，下一动作是 `git merge <基线>` 把合并态解出来再按判据原话修清单）；
+**不可测 ⇒ 念出来、但不动这一轮的结论**（老 git 没有 `--write-tree` / 基线取不到 /
+与基线有冲突建不出树 / 快照装配失败 / 判据自己退 2）：它答的是「我量不出来」，
+把它压成 `NOT_RUN` 会让一次本来全绿的 push 变成「没跑起来」，甚至盖掉后面真正红的那一格
+（§13.5.25 的「降档永远要被读出来」是同一条口径：读得出来，但不冒充结论）。
+**它刻意不量 HEAD 那一侧** —— 本地树「绿」正是 #5548 骗人的那个读数，拿它做对照只会把
+一大批本来就在本检出上绿的判据拉进来。判据与接线由 `tests/ship-merge-state.test.ts`
+（真仓库 + 真合并态：台账换成一版陈旧豁免必须红）与
+`tests/ship-preflight-merge-state.test.ts`（红 / 不可测 / 用完即删 / dry-run 不发音）钉住。
+
 **`git commit` 那一跳有单独的墙钟预算（ISSUE #5585）。** 与 push 同族（#4753）：ship 的
 执行器曾给所有命令统一 180s，而 D0 形态档在慢机上实测 322~381s（快机 11~17s），
 于是 `spawnSync` 把还在跑钩子的 commit 连同钩子整棵砍掉、`status: null` 被读成 `exit -1`
