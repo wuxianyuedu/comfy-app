@@ -71,6 +71,28 @@ describe("档位：注册表与边界", () => {
     const missing = [...localTierLabels()].filter((l) => !labels.has(l));
     expect(missing).toEqual([]);
   });
+
+  /* #5595：8 条全库扫描判据挪出串行 D0，但一条都没离开钩子 / 注册表。 */
+  it("慢机 323s 的 8 条扫描判据在 D 组、不在本地档，且仍全量在场", () => {
+    const moved = [
+      "CHANGELOG 碎片",
+      "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
+      "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",
+      "UI/逻辑分离硬闸",
+      "地基层零消费导出(硬闸)",
+      "视图层自己取数的硬闸",
+      "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
+      "import 别名统一(~ 前缀)",
+    ];
+    const tier = localTierLabels();
+    const all = new Set(DECLARED_STEPS);
+    const hooks = new Set(readHookSteps().map((s) => s.label));
+    for (const label of moved) {
+      expect(tier.has(label), `${label} 又回到每次提交都跑的 D0`).toBe(false);
+      expect(all.has(label), `${label} 已从注册表消失`).toBe(true);
+      expect(hooks.has(label), `${label} 已从钩子消失`).toBe(true);
+    }
+  });
 });
 
 describe("档位：跳过必须被说出来", () => {
