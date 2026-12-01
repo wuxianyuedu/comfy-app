@@ -11555,8 +11555,8 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   （「声明写得出来不算数，读的人在跑才算」，§11.23）。
 
   ```bash
-  pnpm check:premerge                 # 三段全跑，人眼看的报告
-  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（与默认逐字相同）
+  pnpm check:premerge                 # 三段全跑，人眼看的报告（手动默认跑全套）
+  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（手动与默认逐字相同；pre-push hook 自带 --light，不会出现 --full）
   pnpm check:premerge --json          # 机器可读（逐段给结论）
   pnpm check:premerge --skip-claims   # PR 里还没写合并信息时
   pnpm check:premerge --only=base     # 只跑一段（排查用）
@@ -11565,6 +11565,11 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   认不出的旗标**退 2 并点名**（ISSUE #2764）：拼错的旗标既不生效也不报错的那些年里，
   「我加了全套那一档」这句话没有任何依据 —— 2 的读法是「这一跳没有结论」，不是「跑过了且绿」。
   `--full` 与 `--light` 同时给同样退 2（两个方向的口号同时出现时，入口不替人挑档）。
+  **本地 pre-push 默认轻档（改判：本地不跑重档，重档放 CI）**：`.githooks/pre-push` 设
+  `COMFY_PREMERGE_LIGHT=1`，`premerge-proof.mjs` 据此给 `premerge-check.mjs` 追加 `--light`，
+  只跑本地形态档那几条（钩子调用形态 `node scripts/gates/premerge-proof.mjs "$1" "$2" <"$refs_in"`
+  不变）；跳过的重档由 `premerge-check` 逐组点名，**不算「全套凭证」**；重档仍在平台 PR 流水线
+  与每日兜底；要在本机跑全套用 `pnpm check:premerge --full`。
 
   **执行者不再是「人的记性」：这一跳现在挂在 push 上**（`.githooks/pre-push` →
   `scripts/gates/premerge-proof.mjs`）。本地看不到平台侧那次 squash 合并，而 push 是本地最后一个
@@ -13574,3 +13579,37 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
 - **已知局限**：合成 merge 的凭证在 GA 侧只到「`payload.head_sha` 命中 `HEAD`」这一层，
   **不等于**逐字核对检出树 == `payload.merge_tree` —— 那一格本就是 `ci-mirror-recipe.mjs`
   的职责（#4300），本条不重判，只在读数里点名它的身份。
+
+#### 13.5.45 全量 lint 的「两侧复算」：一条只读入口，三道静默假结论（ISSUE #5550）
+
+**单子问的那句话**：`origin/master` 上全量 lint 红不红、红在哪一批。这个读数人手敲
+要过三道坑，每一道都**给出一份看起来像结论的东西**：
+
+| # | 坑 | 读数长什么样 | 为什么不构成结论 |
+| - | -- | ------------ | ---------------- |
+| ① | 沿脚本名把 `pnpm run lint` 交给 `base-check.mjs` | 两侧都 `127` | `base-check` 的执行层只认 `node` / `pnpm` / 裸名三种形态，**不做 PATH 解析**（命令本身就是判据）；`spawnSync pnpm` 在 POSIX 上也未必起得来 |
+| ② | 沿钩子标签点名（`oxlint（零警告，范围见 package.json lint）`） | `钩子里没有标签 …` | 那一条是 `run_group`、不是 `run`，不在 `readHookSteps` 的解析面里 |
+| ③ | 指望 `base-check` 给出基线侧读数 | `current-green（origin/master 未跑）` | 它**只在本检出红时才量基线**（既有语义，正确且不该改）⇒「本检出绿 + 基线红」那一形永远拿不到基线读数，而 #5550 问的正是它 |
+
+**落地**：`scripts/gates/recompute-lint.mjs`（`pnpm check:lint:recompute`）。它把三件事按
+既有口径接起来，**一条判据都不另立**：
+
+- 命令从 `package.json` 的 `lint` **现读**并只剥一层 `pnpm run <下一跳>` 转发 ——
+  扫描面的唯一出处在那里，本入口不抄、也**不改写**（改一个参数就是改判据）。
+- 可执行件经 `resolveCommandInvocation(…, { mjsBinRoot })` 解析（Windows 上那跳 `.cmd`
+  垫片，ISSUE #5535），预算经 `gateStepBudgetMs()`（与 `base-check` 的判据执行器同一
+  解析器），`maxBuffer` 显式抬到 64MB（仓内惯例）。
+- 基线那一侧**整条交给** `base-check.mjs --json`，归属判据仍是它那五态；它报的
+  `current-green` 在本入口**降成 `unchecked`** ——「没量过」与「量了且绿」在屏幕上必须
+  长得不一样（与 §13.6.2 的 `inconclusive` 同一口径）。
+- 本检出那一侧只报退出码与末尾 4 行；`spawn` 自己失败（`ENOBUFS` / `ENOENT`）落
+  `did-not-run` 而不是红 —— 红与「没跑起来」在退出码上常常同形，这一格不许混。
+
+**它不进钩子**（`quality-gate.mjs` 的 `lintRecompute` 是 `run: false`，并登记在
+`.on-demand-duties.json` 的 `lint-recompute`）：本检出一遍约 17s，基线侧还要建一次快照
+再跑一遍 —— 那是排障开销，不是编辑循环该付的。它是**读数不是闸**：不 fix、不 fetch、
+不改判据。
+
+**本轮顺带记下的两条存量问题**（各自单独立案，不在本条处置）：#5569 `base-check` 的判据
+执行器没有 `maxBuffer`（判据输出超 1MB 时 `ENOBUFS` 被归一成 `127 找不到模块` ⇒
+**红被读成没跑起来**）；#5573 `package.json` 的扫描面把根目录 `*.config.*` 静默丢了。

@@ -274,14 +274,19 @@ describe("每行列数（#5415）", () => {
     expect(resolveHistoryGridColumns("auto", 1600)).toBe(2);
   });
 
-  it("固定档按可用宽度收敛，窄屏不硬挤", () => {
-    // 4 列只在 ≥1280px 成立；1024~1279 最多 3 列；640~1023 最多 2 列。
+  it("固定档按「能放下几张最小卡」收敛，窄屏不硬挤", () => {
+    /* 卡最小 250px、间距 12：4 列需 ≥ 4*250+3*12 = 1036px。
+     * 历史页 wide 容器内宽约 1136 ⇒ 4 列放得下（旧断点 1280 永远达不到）。 */
     expect(resolveHistoryGridColumns(4, 1600)).toBe(4);
-    expect(resolveHistoryGridColumns(4, 1279)).toBe(3);
+    expect(resolveHistoryGridColumns(4, 1136)).toBe(4); // wide 容器内宽
+    expect(resolveHistoryGridColumns(4, 1036)).toBe(4); // 恰好 4 列的临界
+    expect(resolveHistoryGridColumns(4, 1035)).toBe(3); // 差 1px 收敛到 3
     expect(resolveHistoryGridColumns(4, 1024)).toBe(3);
-    expect(resolveHistoryGridColumns(4, 1023)).toBe(2);
-    expect(resolveHistoryGridColumns(4, 639)).toBe(1);
-    expect(resolveHistoryGridColumns(3, 900)).toBe(2);
+    expect(resolveHistoryGridColumns(4, 900)).toBe(3);
+    expect(resolveHistoryGridColumns(4, 700)).toBe(2);
+    expect(resolveHistoryGridColumns(4, 560)).toBe(2);
+    expect(resolveHistoryGridColumns(4, 500)).toBe(1);
+    expect(resolveHistoryGridColumns(3, 900)).toBe(3);
     expect(resolveHistoryGridColumns(2, 400)).toBe(1);
   });
 

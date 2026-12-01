@@ -40,6 +40,9 @@
  * 预算（非法值退 2 并点名），或在飞的改动走 `pnpm check:premerge --light` 把判定交给
  * 平台（跳过的重档会被念出来，不构成全套凭证）。两条出口都不伪造绿。
  *
+ * 本地轻档：`.githooks/pre-push` 设 `COMFY_PREMERGE_LIGHT=1`（改判：本地不跑重档，重档放 CI），
+ * 本进程据此给 `premerge-check.mjs` 追加 `--light`；600s 预算只罩实际要跑的那批（轻档更小）。
+ *
  * 用法：由 `.githooks/pre-push` 调用，stdin 是 git 给的 ref 行
  *      `<local-ref> <local-sha> <remote-ref> <remote-sha>`；也可手工喂同一份输入复现。
  */
@@ -596,9 +599,13 @@ export function runFromStdin(stdinText, pushUrl = null) {
    * 路径上付；绿的那条路径仍然只跑一次）。
    * `COMFY_PREMERGE_TRIGGER=pre-push`（ISSUE #4520）：让耗时账分得清「push 自动触发的
    * 复算」与「手工跑的那次」—— 两者的负载与可比性不同，账上不分就会被混着比。 */
+  /* 本地 pre-push 轻档（硬规则 6 改判：本地不跑重档，重档放 CI）：
+   * `COMFY_PREMERGE_LIGHT=1` 时给 `premerge-check` 追加 `--light`，
+   * 跳过的重档由 `premerge-check` 逐组点名，不算「全套凭证」。 */
+  const lightRecompute = process.env.COMFY_PREMERGE_LIGHT === "1";
   const run = runQuiet(
     "premerge-check.mjs",
-    ["--json"],
+    lightRecompute ? ["--json", "--light"] : ["--json"],
     {
       COMFY_PREMERGE_TRIGGER: "pre-push",
     },

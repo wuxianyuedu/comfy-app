@@ -103,6 +103,15 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
     expect(document.querySelector('[data-slot="image-viewer"]')).not.toBeNull();
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
+
+  it("视频封面点开走统一视频查看器，而不是任务详情（#5556）", async () => {
+    const { onOpenDetail } = renderCard({
+      task: { ...task, cover: "/api/generated/t1/clip.mp4" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "查看视频：任务产物" }));
+    expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
 });
 
 describe("HistoryTaskCard memo（ISSUE #4559）", () => {
@@ -270,50 +279,57 @@ describe("悬停才显示错误与操作（#5415 实验）", () => {
     error: "这条应当失败",
   };
 
-  it("开关关闭时错误条与动作排始终可见（不带 opacity-0）", () => {
+  /** 错误条 / 动作排外面那层「收起栅格」（错误条的祖先两层、动作排的祖先两层）。 */
+  function revealGridOf(el: Element | null | undefined): Element | null {
+    return el?.parentElement?.parentElement ?? null;
+  }
+
+  const detailButton = () => screen.getByRole("button", { name: "查看这一条的任务详情" });
+
+  it("开关关闭时不收起（没有 grid-rows 收起类），两组信息始终展开", () => {
     renderCard({ task: failedTask });
     expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
-    expect(screen.getByRole("alert").parentElement?.className ?? "").not.toContain("opacity-0");
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className ?? "").not.toContain("opacity-0");
+    const errorGrid = revealGridOf(screen.getByRole("alert"));
+    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
+    for (const el of [errorGrid, actionsGrid]) {
+      /* 关档时收起类整串是空的 ⇒ 没有 grid-rows-[0fr]，始终展开。 */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(false);
+      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
+    }
   });
 
-  it("开启后两组信息默认透明、悬停 / 聚焦才淡入，且内容仍在 DOM（占位不删）", () => {
+  it("开启后默认收起（0 高度、无空白），悬停 / 聚焦才展开，内容仍在 DOM", () => {
     renderCard({ task: failedTask, hoverReveal: true });
     expect(document.querySelector('[data-hover-reveal="true"]')).not.toBeNull();
 
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    expect(alertWrapper?.className).toContain("opacity-0");
-    expect(alertWrapper?.className).toContain("pointer-events-none");
-    expect(alertWrapper?.className).toContain("group-hover:opacity-100");
-    expect(alertWrapper?.className).toContain("group-focus-within:opacity-100");
-
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className).toContain("opacity-0");
-    expect(actions?.className).toContain("group-hover:opacity-100");
-    /* 隐藏是视觉层：按钮仍在 DOM 与无障碍树里，Tab 聚焦时 group-focus-within 唤出。 */
+    const errorGrid = revealGridOf(screen.getByRole("alert"));
+    const actionsGrid = revealGridOf(detailButton().closest("div.border-t"));
+    for (const el of [errorGrid, actionsGrid]) {
+      /* 只在支持 hover 的设备上收起到 0fr（真压到 0 高度 ⇒ 不留空白）； */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
+      /* 骨架是展开的（触屏/焦点走到时可见），悬停 / 聚焦再展开。 */
+      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
+      expect(el?.classList.contains("group-hover:grid-rows-[1fr]")).toBe(true);
+      expect(el?.classList.contains("group-focus-within:grid-rows-[1fr]")).toBe(true);
+      /* 0fr 必须配 min-h-0 + overflow-hidden，否则 grid 项的 min-height:auto 压不下去。 */
+      expect(el?.firstElementChild?.classList.contains("min-h-0")).toBe(true);
+      expect(el?.firstElementChild?.classList.contains("overflow-hidden")).toBe(true);
+    }
+    /* 内容仍在 DOM 与无障碍树里：Tab 聚焦按钮时 focus-within 能把它唤出。 */
     expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
   });
 
-  it("纯触屏兜底：隐藏类限定在 hover 设备，触屏上错误条与按钮默认可见可点（#5415）", () => {
+  it("纯触屏兜底：收起只发生在 hover 设备，触屏上两组信息保持展开（#5415）", () => {
     renderCard({ task: failedTask, hoverReveal: true });
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    for (const el of [alertWrapper, actions]) {
-      /* classList.contains 按完整 token 判：裸的隐藏类不存在 ⇒ 没有 hover 的设备
-       * 上这两条规则不生效，元素保持默认 opacity / pointer-events（可见可点）。 */
-      expect(el?.classList.contains("[@media(hover:hover)]:opacity-0")).toBe(true);
-      expect(el?.classList.contains("[@media(hover:hover)]:pointer-events-none")).toBe(true);
-      expect(el?.classList.contains("opacity-0")).toBe(false);
-      expect(el?.classList.contains("pointer-events-none")).toBe(false);
-      /* 揭示类仍在：支持 hover 的设备上行为不变。 */
-      expect(el?.classList.contains("group-hover:opacity-100")).toBe(true);
+    for (const el of [
+      revealGridOf(screen.getByRole("alert")),
+      revealGridOf(detailButton().closest("div.border-t")),
+    ]) {
+      /* classList.contains 按完整 token 判：裸的 grid-rows-[0fr] 不存在 ⇒ 没带媒体
+       * 条件的收起不会发生，触屏（hover:none）上保持 base 的 grid-rows-[1fr] 展开。 */
+      expect(el?.classList.contains("[@media(hover:hover)]:grid-rows-[0fr]")).toBe(true);
+      expect(el?.classList.contains("grid-rows-[0fr]")).toBe(false);
+      expect(el?.classList.contains("grid-rows-[1fr]")).toBe(true);
     }
   });
 });
@@ -325,9 +341,9 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 文本自身在块内纵向滚动。 */
     expect(promptEl.className).toContain("overflow-y-auto");
     expect(promptEl.className).toContain("text-xs");
-    /* 背景框定高（h-24）、有底色，字号从 sm 降到 xs。 */
+    /* 背景框定高（h-16：留出参考图的位置）、有底色，字号从 sm 降到 xs。 */
     const box = promptEl.parentElement;
-    expect(box?.className).toContain("h-24");
+    expect(box?.className).toContain("h-16");
     expect(box?.className).toContain("bg-canvas");
   });
 
@@ -335,7 +351,7 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     renderCard({ task: { ...task, prompt: "" } });
     const placeholder = screen.getByText("（无提示词）");
     expect(placeholder.className).toContain("overflow-y-auto");
-    expect(placeholder.parentElement?.className).toContain("h-24");
+    expect(placeholder.parentElement?.className).toContain("h-16");
   });
 
   it("提示词右上角有展开按钮，点开大弹窗看全文", async () => {
@@ -357,6 +373,41 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 行容器不许 flex-wrap：此前有时一行有时两行就是它。 */
     expect(model.parentElement?.className).toContain("whitespace-nowrap");
     expect(model.parentElement?.className).not.toContain("flex-wrap");
+  });
+});
+
+describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反馈）", () => {
+  it("有参考图时在提示词上方铺出来，尺寸与时长同卡直接可读", () => {
+    renderCard({
+      task: {
+        ...task,
+        type: "I2V",
+        referenceImages: ["ref-1.png"],
+        sizeText: "16:9 · 1080p",
+        durationText: "6s",
+      },
+    });
+
+    const strip = screen.getByLabelText("参考图");
+    const prompt = screen.getByText("一只猫");
+    /* 参考图在上、提示词在下（DOM 顺序即视觉顺序，不要靠绝对定位反着摆）。 */
+    expect(strip.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("尺寸 16:9 · 1080p")).toBeTruthy();
+    expect(screen.getByText("时长 6s")).toBeTruthy();
+  });
+
+  it("超过三张参考图时折叠成 +N，不把卡片撑成一条长带", () => {
+    renderCard({
+      task: { ...task, referenceImages: ["a.png", "b.png", "c.png", "d.png", "e.png"] },
+    });
+    expect(screen.getByText("+2")).toBeTruthy();
+  });
+
+  it("没有参考图 / 尺寸 / 时长时不渲染这些格子", () => {
+    renderCard();
+    expect(screen.queryByLabelText("参考图")).toBeNull();
+    expect(screen.queryByText(/^尺寸 /)).toBeNull();
+    expect(screen.queryByText(/^时长 /)).toBeNull();
   });
 });
 

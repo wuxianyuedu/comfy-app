@@ -74,6 +74,7 @@
     "check:scripts-types": "node scripts/gates/check-scripts-typecheck.cjs",
     "check:all": "node scripts/gates/quality-gate.mjs",
     "check:deps-freshness": "node scripts/gates/check-deps-freshness.mjs",
+    "check:lint:recompute": "node scripts/gates/recompute-lint.mjs",
     "check:oxlint-zero-rules": "node scripts/gates/check-oxlint-zero-rules.mjs",
     "check:freshness": "node scripts/freshness/freshness-gate.mjs --ledger",
     "check:daily-attendance": "node scripts/gates/check-daily-attendance.mjs",

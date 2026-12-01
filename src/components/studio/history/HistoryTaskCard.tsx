@@ -2,8 +2,8 @@ import { memo, useState } from "react";
 import { ChevronDown, Copy, FileText, FolderOpen, FolderPlus, Maximize2 } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { ValidationErrorList } from "~/components/ui/validation-error-list";
 import { Button } from "~/components/ui/button";
 import {
@@ -18,6 +18,7 @@ import { ProgressBar } from "~/components/ui/progress-bar";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { isVideo } from "~/lib/media/media";
+import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { clampPct } from "~/lib/progress";
 import { cn } from "~/lib/utils";
 
@@ -152,16 +153,21 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
    * 不再做成悬浮在主体旁的独立色块 —— 悬浮块抢视线且把卡片纵向中线打乱。 */
   const errorMessage = failed ? (task.error ?? "") : "";
   const showError = failed && errorMessage !== "";
-  /* 实验开关（#5415）：隐藏用 opacity 而不是 display:none —— 占位高度保留，
-   * 悬停 / 键盘聚焦时才淡入；否则悬停一张卡就会让虚拟列表整行重测、下方跳动。
-   * `pointer-events-none` 防止点到不可见的按钮；focus-within 让 Tab 也能唤出。
-   * 纯触屏兜底：隐藏类限定在 `@media (hover: hover)` —— Tailwind 的 `group-hover`
-   * 本身也编在同一媒体条件里，两边对称。触屏上这两条隐藏规则不存在，错误条与
-   * 按钮默认可见可点；否则 `pointer-events-none` + 没有 hover 会让整排永远点不到。
-   * 隐藏类是单类选择器，特异性低于揭示用的 `.group:hover`（两类），悬停仍胜出。 */
-  const revealCls = hoverReveal
-    ? "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+  /* 列表接口随行带来的三项元数据（同时用于详情弹窗的同一派生口径）。 */
+  const referenceImages = task.referenceImages ?? [];
+  const sizeText = task.sizeText ?? null;
+  const durationText = task.durationText ?? null;
+  /* 实验开关（#5415 / 用户反馈）：非悬停时把错误条与底部动作排**收起**（不留空白），
+   * 悬停 / 键盘聚焦到卡片时才展开。用 `grid-rows-[0fr] → [1fr]` 过渡（0 高度 ↔ 自然
+   * 高度）：内容仍留在 DOM 且可聚焦，Tab / focus-within 能唤出，读屏也读得到。
+   * 只在支持 hover 的设备上收起（`@media (hover:hover)`）—— 纯触屏没有悬停动作，
+   * 骨架保持展开（base `grid-rows-[1fr]`），否则永远展不开、按钮点不到。
+   * `min-h-0 overflow-hidden` 是 0fr 真压到 0 高度的前提：grid 项的 min-height 默认
+   * 是 auto，不设 0 就压不下去，空白照样留着。 */
+  const revealGridCls = hoverReveal
+    ? "grid grid-rows-[1fr] transition-[grid-template-rows] duration-200 [@media(hover:hover)]:grid-rows-[0fr] group-hover:grid-rows-[1fr] group-focus-within:grid-rows-[1fr] motion-reduce:transition-none"
     : "";
+  const revealClipCls = hoverReveal ? "min-h-0 overflow-hidden" : "";
   return (
     <div
       className="group bg-card hover:bg-subtle border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
@@ -200,8 +206,9 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           </span>
         </div>
 
-        {/* ── 缩略图 + 提示词：同排等高（都 h-24），上下缘对齐（用户反馈 #4710）。 */}
-        <div className="flex items-stretch gap-3">
+        {/* ── 产物缩略图 + 右侧信息列：参考图在上、提示词在中、尺寸/时长在下。
+            提示词定高压到 h-16（用户反馈：视频任务要腾出参考图的位置）。 */}
+        <div className="flex items-start gap-3">
           {/* 缩略图（头像）：失败项加红色描边；点开走图片查看器（看大图），
               详情入口与它分开放在底部动作区（用户反馈：点图不该弹任务详情）。 */}
           <div
@@ -211,12 +218,12 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           >
             {task.cover !== null && task.cover !== "" ? (
               isVideo(task.cover) ? (
-                /* 视频仍按视频渲染：图片查看器只服务静态图。 */
-                <MediaThumbnail
-                  alt=""
-                  autoPlay
+                /* 视频同样点开走统一查看器（原生控件播放 / 进度 / 全屏），
+                   卡片里只留循环预览。 */
+                <ViewableVideo
+                  alt="任务产物"
                   className="h-full w-full object-cover"
-                  loop
+                  label="任务产物"
                   src={task.cover}
                 />
               ) : (
@@ -248,23 +255,56 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               <div className="border-info/40 pointer-events-none absolute inset-0 rounded-xl border border-dashed" />
             )}
           </div>
-          {/* 提示词背景框：定高 + 块内滚动，长提示词不再撑开卡片；右上角展开
-              按钮点开大弹窗看全文（用户反馈 #4710）。 */}
-          <div className="bg-canvas border-border-subtle relative h-24 min-w-0 flex-1 rounded-lg border">
-            <p className="custom-scrollbar text-ink-strong h-full overflow-y-auto px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap">
-              {task.prompt || "（无提示词）"}
-            </p>
-            <Button
-              aria-label="展开查看完整提示词"
-              className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 h-auto rounded-md p-1"
-              onClick={() => {
-                setPromptOpen(true);
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Maximize2 aria-hidden data-icon="inline-start" size={12} />
-            </Button>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {/* 参考图（用户反馈：视频生成有参考图也要在卡片上直接看到，放在提示词上方）。
+                最多铺三张，多余的用 +N 明说；每张都走同一个可放大查看器。 */}
+            {referenceImages.length > 0 && (
+              <div aria-label="参考图" className="flex min-w-0 items-center gap-1.5">
+                {referenceImages.slice(0, 3).map((name) => (
+                  <span
+                    className="border-border-subtle bg-panel-deep size-10 shrink-0 overflow-hidden rounded-md border"
+                    key={name}
+                  >
+                    <ViewableImage
+                      alt={`参考图 ${name}`}
+                      className="h-full w-full object-cover"
+                      label={`参考图 ${name}`}
+                      src={mediaPreviewUrl(name)}
+                    />
+                  </span>
+                ))}
+                {referenceImages.length > 3 && (
+                  <span className="text-ink-fainter text-3xs shrink-0">
+                    +{referenceImages.length - 3}
+                  </span>
+                )}
+              </div>
+            )}
+            {/* 提示词背景框：定高 h-16 + 块内滚动，长提示词不再撑开卡片；
+                右上角展开按钮点开大弹窗看全文（用户反馈 #4710）。 */}
+            <div className="bg-canvas border-border-subtle relative h-16 min-w-0 rounded-lg border">
+              <p className="custom-scrollbar text-ink-strong h-full overflow-y-auto px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap">
+                {task.prompt || "（无提示词）"}
+              </p>
+              <Button
+                aria-label="展开查看完整提示词"
+                className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 h-auto rounded-md p-1"
+                onClick={() => {
+                  setPromptOpen(true);
+                }}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <Maximize2 aria-hidden data-icon="inline-start" size={12} />
+              </Button>
+            </div>
+            {/* 尺寸与视频时长（用户反馈：不用点详情就能看到）。缺哪项就不显示哪项。 */}
+            {(sizeText !== null || durationText !== null) && (
+              <div className="text-ink-faint text-3xs flex min-w-0 flex-wrap items-center gap-x-2.5">
+                {sizeText !== null && <span className="truncate">尺寸 {sizeText}</span>}
+                {durationText !== null && <span>时长 {durationText}</span>}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -274,12 +314,14 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           读起来像便签而不是警报；放在底部动作区之上，仍是「这条任务的内部信息」。
           折叠态把错误钳在两行内，让失败卡的折叠高度与成功卡一致（ISSUE #4665）。 */}
       {showError && (
-        <div className={revealCls}>
-          <CardErrorBar
-            message={errorMessage}
-            suggestion={st.failureSuggestion?.(errorMessage) ?? null}
-            validationErrors={task.validationErrors}
-          />
+        <div className={revealGridCls}>
+          <div className={revealClipCls}>
+            <CardErrorBar
+              message={errorMessage}
+              suggestion={st.failureSuggestion?.(errorMessage) ?? null}
+              validationErrors={task.validationErrors}
+            />
+          </div>
         </div>
       )}
 
@@ -289,119 +331,118 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           动作区仍在同一条底线上（用户反馈 #4710 的「对不齐」）。
           间距拉开一档、悬停时图标随文字转主题色（ISSUE #4630 微交互）；
           lucide 图标走 currentColor，悬停变色只需作用在按钮字色上。 */}
-      <div
-        className={cn(
-          "border-border-subtle mt-auto flex flex-wrap items-center gap-2 border-t px-4 py-1.5",
-          revealCls,
-        )}
-      >
-        <Button
-          aria-label="查看这一条的任务详情"
-          className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-          onClick={() => {
-            onOpenDetail(task.id);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          <Maximize2 aria-hidden className="size-3" data-icon="inline-start" />
-          详情
-        </Button>
-        <Button
-          aria-label="查看这一条的执行日志"
-          className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-          onClick={() => {
-            onOpenLog(task);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          <FileText aria-hidden className="size-3" data-icon="inline-start" />
-          日志
-        </Button>
-        {terminal ? (
-          <>
+      <div className={cn("mt-auto", revealGridCls)}>
+        <div className={revealClipCls}>
+          <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
             <Button
-              aria-label="打开这一条的输出目录"
+              aria-label="查看这一条的任务详情"
               className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-              disabled={busy}
               onClick={() => {
-                onOpenFolder(task);
+                onOpenDetail(task.id);
               }}
               size="xs"
               variant="ghost"
             >
-              <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
-              输出目录
+              <Maximize2 aria-hidden className="size-3" data-icon="inline-start" />
+              详情
             </Button>
             <Button
-              aria-label="复制这一条的提交内容，回画布改完再投一次"
+              aria-label="查看这一条的执行日志"
               className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-              disabled={busy}
               onClick={() => {
-                onCopyForReprint(task);
+                onOpenLog(task);
               }}
               size="xs"
               variant="ghost"
             >
-              <Copy aria-hidden className="size-3" data-icon="inline-start" />
-              复制去重投
+              <FileText aria-hidden className="size-3" data-icon="inline-start" />
+              日志
             </Button>
-            {/* 加入资产库（ISSUE #4868）：与「复制去重投」同排 —— 都是「把这条
+            {terminal ? (
+              <>
+                <Button
+                  aria-label="打开这一条的输出目录"
+                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  disabled={busy}
+                  onClick={() => {
+                    onOpenFolder(task);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
+                  输出目录
+                </Button>
+                <Button
+                  aria-label="复制这一条的提交内容，回画布改完再投一次"
+                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  disabled={busy}
+                  onClick={() => {
+                    onCopyForReprint(task);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  <Copy aria-hidden className="size-3" data-icon="inline-start" />
+                  复制去重投
+                </Button>
+                {/* 加入资产库（ISSUE #4868）：与「复制去重投」同排 —— 都是「把这条
                 的结果沉淀出去」的动作；弹窗里选归属 / 分类，参数随行快照。 */}
-            <Button
-              aria-label="把这一条的产物加入资产库"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-              disabled={busy}
-              onClick={() => {
-                onAddToLibrary(task);
-              }}
-              size="xs"
-              variant="ghost"
-            >
-              <FolderPlus aria-hidden className="size-3" data-icon="inline-start" />
-              加入资产库
-            </Button>
-          </>
-        ) : null}
-        {/* 取消 / 重试 / 删除挪到**右下角**（用户反馈 #4710）；重试对成功与失败
+                <Button
+                  aria-label="把这一条的产物加入资产库"
+                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  disabled={busy}
+                  onClick={() => {
+                    onAddToLibrary(task);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  <FolderPlus aria-hidden className="size-3" data-icon="inline-start" />
+                  加入资产库
+                </Button>
+              </>
+            ) : null}
+            {/* 取消 / 重试 / 删除挪到**右下角**（用户反馈 #4710）；重试对成功与失败
             都给 —— 成功卡的「重试」语义是「再跑一次」。 */}
-        <div className="ml-auto flex items-center gap-1.5">
-          {st.isActive && (
-            <Button
-              className="h-auto rounded-lg px-2.5 py-1"
-              onClick={() => {
-                onCancel(task.id);
-              }}
-              size="xs"
-              variant="warning"
-            >
-              取消
-            </Button>
-          )}
-          {(failed || task.status === "SUCCEEDED") && (
-            <Button
-              className="border-primary/40 text-primary-strong hover:bg-primary/10 h-auto rounded-lg border px-2.5 py-1"
-              disabled={retrying}
-              onClick={() => {
-                onRetry(task);
-              }}
-              size="xs"
-              variant="ghost"
-            >
-              {retrying ? "提交中…" : "↻ 重试"}
-            </Button>
-          )}
-          <Button
-            className="text-ink-faint hover:text-danger-strong h-auto rounded-lg px-2.5 py-1"
-            onClick={() => {
-              onRemove(task.id);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            删除
-          </Button>
+            <div className="ml-auto flex items-center gap-1.5">
+              {st.isActive && (
+                <Button
+                  className="h-auto rounded-lg px-2.5 py-1"
+                  onClick={() => {
+                    onCancel(task.id);
+                  }}
+                  size="xs"
+                  variant="warning"
+                >
+                  取消
+                </Button>
+              )}
+              {(failed || task.status === "SUCCEEDED") && (
+                <Button
+                  className="border-primary/40 text-primary-strong hover:bg-primary/10 h-auto rounded-lg border px-2.5 py-1"
+                  disabled={retrying}
+                  onClick={() => {
+                    onRetry(task);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  {retrying ? "提交中…" : "↻ 重试"}
+                </Button>
+              )}
+              <Button
+                className="text-ink-faint hover:text-danger-strong h-auto rounded-lg px-2.5 py-1"
+                onClick={() => {
+                  onRemove(task.id);
+                }}
+                size="xs"
+                variant="ghost"
+              >
+                删除
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
 
