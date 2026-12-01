@@ -10659,6 +10659,16 @@ question 可能永不定案，实现里让回答与流断开赛跑，先到者�
 机制层 `scripts/ship/ship-preflight-d0.mjs`、接线 `scripts/ship/ship-preflight.mjs`；
 清单漂移由 `tests/ship-preflight-d0.test.ts` 对真钩子钉住。
 
+**`git commit` 那一跳有单独的墙钟预算（ISSUE #5585）。** 与 push 同族（#4753）：ship 的
+执行器曾给所有命令统一 180s，而 D0 形态档在慢机上实测 322~381s（快机 11~17s），
+于是 `spawnSync` 把还在跑钩子的 commit 连同钩子整棵砍掉、`status: null` 被读成 `exit -1`
+—— ship 误报「提交被门槛拦下」，而钩子里没有任何一条判据红了。那是**测量没发生**，
+不是结论。现在 commit 预算默认 600s，慢机可用 `COMFY_PRECOMMIT_TIMEOUT_MS` 抬
+（与复算预算同一个解析器，非法值回落默认）；空提交那一跳同口径。判据一条未松绑，
+pre-commit 原样跑，超预算仍按 `exit -1` 如实报「没跑起来」。实现收在
+`scripts/ship/ship-exec.mjs` 的 `commitBudgetMs()`，接线在 `ship-local.mjs`；
+用例 `tests/ship.test.ts` 钉住默认值、环境变量抬高 / 回落与「commit 调用确实传了预算」。
+
 **`--add` 是封闭暂存面：点名之外不许有「顺便」进提交的文件**（ISSUE #3597）。
 `--add <路径>` 的语义是「这一笔的提交面 = 我点名的这些」，但 `git commit` 吃的是**整个
 index** —— 两步之间没有收口时，任何在调用 ship **之前**就已经暂存的文件都会随本次提交

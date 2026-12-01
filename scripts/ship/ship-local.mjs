@@ -30,7 +30,7 @@ import { classifyPushFailure, pushRejectedKind } from "./ship-push-failure.mjs";
 import { failedStageNames, fetchBuildStatus, resolveBuildSn } from "../ci/ci-build-readout.mjs";
 import { readBuildVerdict } from "./ship-build.mjs";
 import { noCommitModes } from "./ship-args.mjs";
-import { pushBudgetMs, safeRead, short } from "./ship-exec.mjs";
+import { commitBudgetMs, pushBudgetMs, safeRead, short } from "./ship-exec.mjs";
 import { reportStage } from "./ship-stage.mjs";
 /* 「这一笔是刻意的空提交」不靠猜索引 —— 由被触发的两条 D0 判据认这个说出来的旗标
  * （唯一生产者就是下面这一格，口径在 `intentional-empty-commit.mjs`，ISSUE #2354）。 */
@@ -580,7 +580,7 @@ export function runCommitStage(ctx) {
      * 工作区点名为「提交完忘了删」的信号 —— 少建一个文件，就少一处会忘的地方）。
      * ⚠️ 「多行不会被破坏」只保证**这一跳**：更外层的 `pnpm run` 已经把 argv 里的
      * 真换行改写成字面量 `\n` 了，那一格由上面 `looksNewlineMangled` 拦下。 */
-    const cm = run("git", ["commit", `--message=${msg}`]);
+    const cm = run("git", ["commit", `--message=${msg}`], { timeoutMs: commitBudgetMs() });
     relay(cm);
     if (cm.status !== 0) {
       log(
@@ -790,7 +790,10 @@ export function runRerunCiStage(ctx) {
     cnbOk,
     headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
   });
-  const cm = run("git", ["commit", "--allow-empty", `--message=${msg}`], { env });
+  const cm = run("git", ["commit", "--allow-empty", `--message=${msg}`], {
+    env,
+    timeoutMs: commitBudgetMs(),
+  });
   relay(cm);
   if (cm.status !== 0) {
     log(`[ship] 空提交失败（exit ${cm.status}）。`);

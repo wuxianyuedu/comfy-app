@@ -93,7 +93,7 @@ import {
   parseIssueNumberToken,
   singleActionSettled,
 } from "../scripts/ship/ship-args.mjs";
-import { pushBudgetMs } from "../scripts/ship/ship-exec.mjs";
+import { commitBudgetMs, pushBudgetMs } from "../scripts/ship/ship-exec.mjs";
 import { noCommitTitleFallback } from "../scripts/ship/ship-title.mjs";
 import {
   buildPullBody,
@@ -1066,6 +1066,17 @@ describe("push 预算随复算预算走 + 预算砍的尸检行（ISSUE #4753）
     expect(pushBudgetMs({ COMFY_PREMERGE_TIMEOUT_MS: "1000" })).toBe(780_000);
   });
 
+  it("commitBudgetMs：默认 600s —— 慢机 D0 的 322~381s 不再被 180s 砍", () => {
+    expect(commitBudgetMs({})).toBe(600_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: undefined })).toBe(600_000);
+  });
+
+  it("commitBudgetMs：可用 COMFY_PRECOMMIT_TIMEOUT_MS 抬，非法值回落默认", () => {
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "900000" })).toBe(900_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "abc" })).toBe(600_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "1000" })).toBe(600_000);
+  });
+
   it("pushFailureNote：预算砍（ETIMEDOUT）给尸检话术 —— 测量没发生，不是复算红", () => {
     const note = pushFailureNote({ status: -1, stdout: "", stderr: "", error: "ETIMEDOUT" });
     expect(note).toContain("ETIMEDOUT");
@@ -1119,7 +1130,9 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
   function makeCtx(opts: { adds: Array<string>; dirty: Dirty; staged?: Array<string> }) {
     const logs: Array<string> = [];
     const calls: Array<string> = [];
-    const run = (cmd: string, args: Array<string>) => {
+    const optsSeen: Array<{ timeoutMs?: number } | undefined> = [];
+    const run = (cmd: string, args: Array<string>, runOpts?: { timeoutMs?: number }) => {
+      optsSeen.push(runOpts);
       calls.push([cmd, ...args].join(" "));
       if (cmd === "git" && args[0] === "status") {
         /* 按路径限定查询：输出非空 = 这条路径还有可提交的差异。 */
@@ -1157,7 +1170,7 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
       run,
       relay: () => undefined,
     };
-    return { calls, logs, ctx };
+    return { calls, logs, ctx, optsSeen };
   }
 
   it("点名全在 HEAD + 树上有他人脏文件 ⇒ 跳过提交段（不发起 commit、不碰 git add），树上的改动被读出来", () => {
@@ -1207,6 +1220,18 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
     const line = logs.join("\n");
     expect(line).toContain("已全部在 HEAD");
     expect(line).not.toContain("另有");
+  });
+
+  it("git commit 带单独的墙钟预算（#5585）：慢机 D0 不被 180s 砍", () => {
+    const { calls, ctx, optsSeen } = makeCtx({
+      adds: ["src/a.ts"],
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+    runCommitStage(ctx);
+    const commitIdx = calls.findIndex((c) => c.startsWith("git commit"));
+    expect(commitIdx).toBeGreaterThanOrEqual(0);
+    expect(optsSeen[commitIdx]?.timeoutMs).toBe(commitBudgetMs(process.env));
+    expect(optsSeen[commitIdx]?.timeoutMs).toBeGreaterThan(180_000);
   });
 });
 
