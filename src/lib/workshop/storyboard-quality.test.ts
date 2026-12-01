@@ -9,6 +9,7 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
   previewSizeOf,
+  setShotApproved,
 } from "./storyboard-quality";
 
 describe("characterIdsOf", () => {
@@ -82,6 +83,42 @@ describe("approvableShotIds", () => {
     expect(
       approvableShotIds([{ approved: false, id: "a" }, { id: "b" }, { approved: true, id: "c" }]),
     ).toEqual({ blocked: ["a"], ids: ["b", "c"] });
+  });
+});
+
+describe("setShotApproved", () => {
+  it("只翻 approved 一个键，返回新数组、不改原对象、不动其他镜头", () => {
+    const original = [
+      { id: "a", prompt: "手改的提示词" },
+      { approved: false, id: "b", prompt: "另一镜" },
+    ];
+    const next = setShotApproved(original, "a", false);
+    expect(next).not.toBe(original);
+    expect(next[0]).toEqual({ approved: false, id: "a", prompt: "手改的提示词" });
+    expect(next[1]).toBe(original[1]);
+    /* 原数组与原对象不被改写 */
+    expect(original[0]).toEqual({ id: "a", prompt: "手改的提示词" });
+    expect(original[1]?.approved).toBe(false);
+  });
+
+  it("approved=true 可撤销驳回", () => {
+    const original = [{ approved: false, id: "a" }];
+    expect(setShotApproved(original, "a", true)).toEqual([{ approved: true, id: "a" }]);
+  });
+
+  it("找不到 id 返回同内容的新数组（不改原数组）", () => {
+    const original = [{ id: "a" }];
+    const next = setShotApproved(original, "ghost", false);
+    expect(next).toEqual(original);
+    expect(next).not.toBe(original);
+    expect(original).toEqual([{ id: "a" }]);
+  });
+
+  it("与 approvableShotIds 串联：驳回进 blocked、批准回到 ids", () => {
+    const shots = [{ id: "a" }, { id: "b" }];
+    const rejected = setShotApproved(shots, "a", false);
+    expect(approvableShotIds(rejected)).toEqual({ blocked: ["a"], ids: ["b"] });
+    expect(approvableShotIds(setShotApproved(rejected, "a", true)).blocked).toEqual([]);
   });
 });
 

@@ -12,10 +12,9 @@
  *
  *   · `cargo fmt --check` 是**硬闸**：落地前 Rust 侧从未格式化过（7 个文件、245 处
  *     diff），这一次全量 `cargo fmt` 之后它才有意义 —— 格式漂移不再靠人看。
- *   · `cargo clippy --all-targets --locked` 的起步形态是**读数**：23 条警告照打、
- *     不参与判定（`COMFY_SHELL_CLIPPY_DENY=1` 才加 `-D warnings`）。清零清单与
- *     「翻到硬闸」的验收在 ISSUE #5453 —— 降档必须被读出来，所以门禁日志里那行
- *     写的是「这一格今天不判红」，不是「通过」。
+ *   · `cargo clippy --all-targets --locked -- -D warnings` 是**硬闸**：23 条警告已在
+ *     ISSUE #5453 清零。本地形态档默认不跑 clippy（冷编译约 5 分钟），要跑设
+ *     `COMFY_SHELL_CLIPPY=1`；deferred 那行会被念出来（降档必须被读出来）。
  *
  * 触发面不在这里：只有 `src-tauri/src/*.rs` 有改动时 `shell-gate.mjs` 才会调过来；
  * clippy 冷编译约 5 分钟，所以本地形态档默认不跑 clippy（平台 PR 的 Rust 格跑），
@@ -82,8 +81,8 @@ export function runRustFmt({ cargo, root, timeoutMs = 120_000 }) {
 /**
  * 跑 `cargo clippy --all-targets --locked`。
  *
- * `denyWarnings` 为 true 时追加 `-- -D warnings`（清零完成后的硬闸形态；
- * 当前只由 `COMFY_SHELL_CLIPPY_DENY=1` 打开）。
+ * `denyWarnings` 为 true 时追加 `-- -D warnings`（`runRustLint` 总是打开它：
+ * 警告即失败是这一格的默认硬闸形态）。
  *
  * @param {{cargo: string, root: string, denyWarnings: boolean, timeoutMs?: number}} input
  * @returns {{code: number, aborted: boolean, warnings: number, advice?: string}}
@@ -152,7 +151,7 @@ export function runRustLint({
   const clippy = clippyRunner({
     cargo,
     root,
-    denyWarnings: env.COMFY_SHELL_CLIPPY_DENY === "1",
+    denyWarnings: true,
   });
   if (clippy.aborted || clippy.code !== 0) {
     return {
@@ -207,8 +206,8 @@ export function rustLintFailureDetail(step) {
 }
 
 /**
- * 渲染静态面走过的格（rustfmt / clippy）。读数档不许写成「通过」——
- * 警告那一行明写「这一格今天不判红」，清零清单在 ISSUE #5453。
+ * 渲染静态面走过的格（rustfmt / clippy）。`warned` 是异常形态：`-D warnings`
+ * 已是默认，clippy 退出 0 却报告警告说明 `--cap-lints` / 输出解析出了偏差。
  * @param {{kind: "rustfmt" | "clippy", state: string, warnings?: number}} step
  * @returns {{to: "out" | "err", text: string}}
  */
@@ -222,7 +221,7 @@ export function rustLintLine(step) {
   if (step.state === "warned") {
     return {
       to: "out",
-      text: `  · cargo clippy：${step.warnings ?? 0} 条警告（这一格今天不判红 —— 清零清单见 #5453；清零后翻 -D warnings）`,
+      text: `  · cargo clippy：${step.warnings ?? 0} 条警告但退出 0（异常形态：检查 --cap-lints / 输出解析；-D warnings 已是默认）`,
     };
   }
   return {

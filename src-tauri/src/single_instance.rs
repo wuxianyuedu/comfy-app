@@ -175,11 +175,6 @@ pub fn fnv1a32(bytes: &[u8]) -> u32 {
     h
 }
 
-/// 按检出路径推导应用端口（`resolve_app_port` 的第 ② 步，见模块注释的多语言约定）。
-pub fn derive_app_port() -> u16 {
-    derive_app_port_for_root(&identity_root())
-}
-
 /// 规范化检出路径：转正斜杠 + 转小写 + 去尾斜杠（跨四语言约定，§1.1）。
 /// 本函数**不做**路径解析（不像 Node 的 path.resolve / Python 的 abspath
 /// 会拼 cwd）——绝对路径原样处理，保证同一检出恒定同端口，与

@@ -24,6 +24,7 @@
 //!      的单实例保护要在窗口创建之前判定，那时还找不到编排器）；
 //!   3. **启动失败的人类可见出口**：原先靠启动器的 msgbox，现在由启动页面板 +
 //!      日志面板承担（见 `mark_launch_failed`）。
+//!
 //! 编排本身仍是 `scripts/dev-launcher.mjs` 那一份唯一实现 —— 本模块只回答
 //! 「起什么、怎么起、怎么回收、认亲判据是什么」。
 //!
@@ -315,6 +316,8 @@ pub fn clear_session_anchor(project_root: &str) {
 /// `OnceLock` 的初始化，至多执行一次——「启动期单线程」从注释里的假设变成
 /// 结构保证；setup 阶段（runtime 已装配）再调本函数也只是读缓存，不再有
 /// 第二次写环境变量。
+/* release-only 使用者：`ensure_launch_mode` 的 release 分支；debug 版本不引用它。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
 static LAUNCH_MODE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 #[cfg(not(debug_assertions))]
@@ -670,6 +673,7 @@ pub const APP_SERVICE_EXIT_FILE: &str = "app-service-exit.json";
 /// 结论**，编出来会把故障说成正常（被信号杀掉时 `Terminated` 本就没有退出码）。
 /// 退出事实的取舍——信号优先于退出码、两者都拿不到就说拿不到——在读取侧统一做，
 /// 这里只如实带上壳知道的那一项。
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub fn write_sidecar_exit_record(project_root: &str, code: Option<i32>, reason: &str) -> bool {
     if project_root.is_empty() {
         return false;
@@ -750,9 +754,9 @@ pub fn read_app_service_exit(project_root: &str) -> Option<String> {
 /// 数秒，期间**所有**请求（含探活）都排不上队——进程活得好好的，HTTP 探活却连续超时
 /// （ISSUE #4140 的现场）。「还能不能应答」只能问服务本身，所以这条信号永远带着被测
 /// 进程的忙闲；要让**离线判定**不被它牵着走，必须有一个不经过该进程的信号。壳正是
-/// 那个旁证人：编排器（launcher）是壳的子进程，它把本次启动的进程树（`launcher_pid`
-/// + `child_pids`）写进 `run/launcher-session.json`，壳读这份文件、逐个查 PID 存活，
-/// 完全不经过 dev server 的任何线程。
+/// 那个旁证人：编排器（launcher）是壳的子进程，它把本次启动的进程树
+/// （`launcher_pid` + `child_pids`）写进 `run/launcher-session.json`，壳读这份文件、
+/// 逐个查 PID 存活，完全不经过 dev server 的任何线程。
 ///
 /// ## 返回语义（三态，`None` 不是错误）
 ///
@@ -839,6 +843,7 @@ fn liveness_from_pids(pids: &[u32], probe: impl Fn(u32) -> bool) -> Option<bool>
 ///   不构成误读）。
 ///
 /// 探活函数注入：与第一档同一取向，判据纯函数化，测试不必真起进程。
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub fn liveness_from_sidecar(
     handle_pid: Option<u32>,
     terminated: bool,
@@ -890,6 +895,7 @@ pub(crate) fn pid_alive(pid: u32) -> bool {
 /// 与 Node 侧 `describeDownstreamExit` 同一个取向：**只陈述这一次具体是什么结束的**，
 /// 不替用户下结论——「是崩溃还是被顶掉」要看退出码之外的东西，而这里手上只有退出码
 /// 这一个事实。
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub fn sidecar_exit_reason(code: Option<i32>) -> String {
     match code {
         Some(c) => format!("内嵌服务（standalone server）已终止，退出码 {c}"),
@@ -1046,6 +1052,8 @@ fn append_bytes(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 /// 壳自持日志的大小上限：超过即整份重建（丢旧保新，等效插件 Folder target 的
 /// KeepOne 轮转）。设防的是「壳长开数日 + 编排器转发日志把文件推到无界」，
 /// 不是常规路径——`current/` 每次运行结束会被归档清空，正常情况下远到不了这里。
+/* release-only 使用者：`lib.rs::build_log_plugin`（`#[cfg(not(debug_assertions))]`）。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub const SHELL_LOG_MAX_BYTES: u64 = 40 * 1024 * 1024;
 
 /// 编排链路日志（shell-launch.log）的大小上限：超过即整份重建（丢旧保新），
@@ -1250,10 +1258,14 @@ fn write_shell_log_bytes(
 /// 落盘走 [`LineLog`] 的专用写线程（ISSUE #4334）：日志可能从 tokio worker
 /// （sidecar / 编排器输出泵）里发出，同步文件 IO 会在慢盘 / 高频输出时把 worker
 /// 拖住——这里 `write()` 只入队，真正的 stat / 轮转 / 写盘都在写线程里。
+/* release-only 使用者：`lib.rs::build_log_plugin`（`#[cfg(not(debug_assertions))]`）；
+ * debug 档 clippy 看不见那个构造点，按档位豁免（release 构建照常判未使用）。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub struct ResilientShellLog {
     sink: LineLog,
 }
 
+#[cfg_attr(debug_assertions, allow(dead_code))]
 impl ResilientShellLog {
     /// 按默认大小上限（[`SHELL_LOG_MAX_BYTES`]）建一个写入器。
     pub fn new(path: std::path::PathBuf) -> Self {
@@ -1808,17 +1820,19 @@ fn assign_kill_on_close_job(pid: u32, what: &str) -> Option<usize> {
                 return None;
             }
         };
-        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        info.BasicLimitInformation = JOBOBJECT_BASIC_LIMIT_INFORMATION {
-            /* KILL_ON_JOB_CLOSE：壳消失（含被硬杀）时 job 关闭即终止整棵树 —— 编排器
-             * / sidecar 崩溃后不留孤儿的 OS 级兜底。
-             *
-             * BREAKAWAY_OK 是它的**必要配对**：保活服务（keepAlive 的服务）必须能逃出
-             * 这个 job，否则「应用退出后不关闭」在 Windows 上不成立（job 成员身份在
-             * 创建时继承，壳一退即被连带终止）。少了这一位，子进程带
-             * `CREATE_BREAKAWAY_FROM_JOB` 创建会被直接拒（ERROR_ACCESS_DENIED），
-             * 只能退回「跟着壳一起被杀」。申请脱离的那一半见 `detached_spawn`。 */
-            LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+        let info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+            BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
+                /* KILL_ON_JOB_CLOSE：壳消失（含被硬杀）时 job 关闭即终止整棵树 —— 编排器
+                 * / sidecar 崩溃后不留孤儿的 OS 级兜底。
+                 *
+                 * BREAKAWAY_OK 是它的**必要配对**：保活服务（keepAlive 的服务）必须能逃出
+                 * 这个 job，否则「应用退出后不关闭」在 Windows 上不成立（job 成员身份在
+                 * 创建时继承，壳一退即被连带终止）。少了这一位，子进程带
+                 * `CREATE_BREAKAWAY_FROM_JOB` 创建会被直接拒（ERROR_ACCESS_DENIED），
+                 * 只能退回「跟着壳一起被杀」。申请脱离的那一半见 `detached_spawn`。 */
+                LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+                ..Default::default()
+            },
             ..Default::default()
         };
         let size = std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32;
@@ -1987,7 +2001,10 @@ unsafe fn read_owned_env_from_process(
 
 /// 环境块读取的上限与块大小（#4426）：上限 1MB——正常环境块到不了这个量级，
 /// 顶到上限按「读不完整」判负并落 WARN（宁可少回收，不误杀）。
+/* Windows-only 使用点（Job Object 环境块读取）；非 Windows 构建看不见它们。 */
+#[cfg_attr(not(windows), allow(dead_code))]
 const ENV_BLOCK_MAX_BYTES: usize = 1024 * 1024;
+#[cfg_attr(not(windows), allow(dead_code))]
 const ENV_BLOCK_CHUNK_BYTES: usize = 32 * 1024;
 
 /// 按块读目标进程的环境块原始字节，直到双 NUL 终止符（#4426）。
@@ -2919,12 +2936,22 @@ mod tests {
             read_app_service_exit(root).is_none(),
             "还没写过时必须是 None"
         );
-        assert!(write_sidecar_exit_record(
-            root,
-            Some(2),
-            "内嵌服务已终止，退出码 2"
-        ));
-        let raw = std::fs::read_to_string(app_service_exit_path(root)).unwrap();
+        /* 写方是 Node 侧（`scripts/app-service-exit.mjs`）与壳的旁证记录；
+         * Rust 只负责读原文，测试直接落一份同形文件。 */
+        let record = serde_json::json!({
+          "at": "2026-12-01 00:00:00.000",
+          "kind": "sidecar",
+          "code": 2,
+          "signal": serde_json::Value::Null,
+          "reason": "内嵌服务已终止，退出码 2",
+          "port": serde_json::Value::Null,
+          "runId": serde_json::Value::Null,
+        })
+        .to_string();
+        let path = app_service_exit_path(root);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &record).unwrap();
+        let raw = std::fs::read_to_string(&path).unwrap();
         assert_eq!(read_app_service_exit(root).unwrap(), raw.trim());
         assert!(read_app_service_exit("").is_none(), "项目根为空回 None");
         let _ = std::fs::remove_dir_all(&dir);

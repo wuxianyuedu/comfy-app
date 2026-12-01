@@ -330,6 +330,13 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   run "服务端出网收口(裸 fetch 硬闸)" node scripts/gates/check-server-bare-fetch.cjs
   # 地基层(src/lib + src/trpc)的零消费值导出（规范 §12.16）：硬闸 —— 存量已清零。
   run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
+  # 视图层「自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的
+  # 提示级组件（徽标 / 图标 / 小标签）里塞进取数，红的形态是**抛**而不是断言不符 ——
+  # #5452 的现场是 `DataLocationBadge` 里调了一次 `useTRPC()`，五份不挂 `TRPCProvider`
+  # 的用例 50 条全挂在 `useTRPC() can only be used inside of a <TRPCProvider>` 上。
+  # 硬闸：命中即阻断，无基线、无 `--update`；`"use client"` 之外的文件不判
+  # （服务端组件 / 纯逻辑件里取数是定义）。
+  run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
   # 故事文件的枚举来源（规范 16 §16.2.3.2 / §11.8）：`cva()` 返回的是函数，
   # 运行时没有 `.variants` —— 写成 `Object.keys(xVariants.variants.轴)` 时 tsc 会红，
   # 而 Storybook 在**加载期**抛 `Cannot read properties of undefined`（侧栏有故事、

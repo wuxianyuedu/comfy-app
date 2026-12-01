@@ -5262,6 +5262,12 @@ describe("readPullVerdict：字段缺省时不抛，缺键走 unknown 三态（I
       headSha: "",
       /* 源分支名（--status 清单截断时按它核对落盘读数那条 PR）：缺键给空串。 */
       headBranch: "",
+      /* 目标分支头的 sha（ISSUE #5475，「这枚 PR 还有没有内容」要拿它取 base 侧内容）：
+       * 缺键给空串 ⇒ 调用方按「没有 base 读数」收，不猜 HEAD。 */
+      baseSha: "",
+      /* 平台「是否在 PR 详情里带了文件差异片段」：缺键按 false —— 差异不在手上时
+       * 那格只能落 unknown，不冒充「零内容」。 */
+      hasPatches: false,
     });
     expect(
       readPullVerdict({
@@ -5582,6 +5588,7 @@ describe("planCommands：dry-run 打印的就是真跑时会执行的同一份 a
       prBodyFile: true,
       fetchIssue: 3965,
       screenshotReply: 5191,
+      status: true,
     })) {
       const m = /^cnb (?<module>\w+) (?<tool>[\w-]+)/.exec(line);
       if (m) {

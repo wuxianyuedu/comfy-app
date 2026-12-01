@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
@@ -38,7 +38,7 @@ Extend / maintain - how to add a new gate:
     entry and it is enforced again.
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "storybook", "bundleBudget", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "all")]
   [string]$Mode = "all"
 )
 
@@ -134,6 +134,14 @@ $Blocks = @(
   # （形态 C 兜底），所以这条更准确地说是一份**按需入口**。
   @{ Name = "bundleBudget"; Label = "Bundle size budget (client chunk gzip total + file count ratchet)";
      Cmd = "node"; Args = @("scripts/gates/check-bundle-budget.cjs"); Run = $false }
+  # Git 全历史凭据扫描（ISSUE #5481）：与 quality-gate.mjs 的 GATES.secretsHistory 同批同步。
+  # Run=$false：全历史扫描与本次提交无关、且要外部 gitleaks 二进制。
+  @{ Name = "secretsHistory"; Label = "Git history secret scan (gitleaks, full history; redacted positions only)";
+     Cmd = "node"; Args = @("scripts/gates/check-secrets-history.mjs"); Run = $false }
+  # Rust 覆盖率读数 + 棘轮（ISSUE #5482）：与 quality-gate.mjs 的 GATES.rustCoverage 同批同步。
+  # Run=$false：instrumentation 全量编译是分钟量级。
+  @{ Name = "rustCoverage"; Label = "Rust shell coverage readout + ratchet (cargo-llvm-cov; lines/functions)";
+     Cmd = "node"; Args = @("scripts/gates/rust-coverage.mjs"); Run = $false }
   # **每日那一跑的出勤**（ISSUE #2114，规范 §13.5.23）。与 quality-gate.mjs 的
   # GATES.dailyAttendance 同批同步。Run=$false：判据要上网问平台（一次 get-build-logs +
   # 逐格详情），把网络请求放进「每次完整验证」是另一回事 —— §13.5.13 同口径：判据自身

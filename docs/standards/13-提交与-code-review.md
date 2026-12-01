@@ -193,6 +193,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ pnpm exec tsc --noEmit
 ✅ pnpm run lint
 ✅ node scripts/gates/check-ui-logic-separation.cjs   # 视图层 IO 硬闸（命中即阻断，见 17）
+✅ node scripts/gates/check-passive-view-io.cjs --staged # 视图层「组件体自己取数」硬闸：众视图共用的提示级组件（徽标 / 图标 / 小标签）里调 `useTRPC()` / `useQuery(` / `use<X>Format()` / 裸 `fetch(` 即红（#5472；规范 17 §17.3.1）。`check-ui-logic-separation` 判的是「视图文件里出现取数」，判不到「组件体自己另开一条通道」
 ✅ node scripts/gates/check-write-origin-gate.cjs   # 写端点同源闸覆盖硬闸：带 POST/PUT/DELETE/PATCH 的 REST 路由必须过 `~/server/lib/same-origin` 的统一同源出口（#4723；跨站「简单请求」不经 preflight，鉴权在单用户模式不构成边界）
 ✅ node scripts/gates/check-server-bare-fetch.cjs   # 服务端出网收口硬闸：src/server、src/app/api 与声明服务端身份的 src/lib 模块内出现绕过 safeFetch 的裸 `fetch(` 即红（#4724；safeFetch 本体不在扫描面）
 ✅ node scripts/gates/check-changelog-fragments.cjs
@@ -12005,6 +12006,41 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 删与两边回读直接复用 `ship-platform.mjs` 的 `cleanBranch`，当前检出占着分支时删前
 `checkout --detach <sha>` 并打出恢复线；不带 `--yes` 只念判定，一次不删，显式拒绝批量。
 判据在 `tests/branch-clean.test.ts`。
+
+#### 13.6.5.1 「这枚 PR 还有没有内容」判的是平台算出来的差异，不是三点 diff、也不是单号（ISSUE #5475）
+
+**立案现场**：同一张诉求被两条分支各做一遍（#5433 / #5437 的「品牌浅底用法」登记同时落在
+`pr-5451` 与 `#5447` 两条线上），其中一边先合之后，另一边退化成**零内容的 PR** —— 平台上
+`state=open`、`mergeable_state=conflict`、`处理人:` 标签还挂着，与「真在等人合并」的那一类
+**逐字相同**。上一个人靠手敲 `git diff base...head` 再逐文件对照才看出「解完等于没解」。
+
+**判据换成什么**：`pulls list-pull-files` 的 `data[].patch` —— 那是**平台自己算出来**的、这枚 PR
+相对 base 的逐处增删行。把每一处增 / 删行拿去 base 的**当前内容**里逐行找，全部找得到 ⇒
+合进去不会改变任何文件。这个观测对象与分支拓扑无关、与提交信息无关、与 squash 与否无关。
+
+**三个看着像判据、其实不是的**：
+
+| 那个判据                                       | 它实际答的是什么         | 为什么不能用                                                                                                                    |
+| ---------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `git diff base...head` 归零                    | 「这条分支自己改了什么」 | squash 拓扑下**永远非空**（同 §13.6.5 那张表）；拿它当证据会得**相反**的结论                                                   |
+| 提交信息里的 `(#N)` 已被 master 的其它提交处置 | 人对单子的阅读           | 机器判不出来；且在同一号被两条线各做一半时**恰好错**（#5475 现场就是这个形状）                                                  |
+| `mergeable_state=conflict`                     | 「两边都改了同一处」     | 零内容 PR 的冲突面**正是**「两边都做了」—— 它读起来像「工作还在路上」，实际是「已经没活了」                                     |
+
+**三态（缺一不可）**：`diffless`（每一处改动 base 上都有）/ `has-content`（至少一处没有，**正面事实**）/
+`unknown`（没拿到清单 / 平台没给 patch 的二进制与超大 diff / base 侧读不到那个文件 —— **不是结论**）。
+压栈口径同 §13.6.4：`unknown` 压过 `has-content`、`has-content` 压过 `diffless`。
+
+**形状坑（实测，都进用例钉住了）**：`filename` 是**去掉目录的裸文件名**
+（`pre-commit` 而不是 `.githooks/pre-commit`），仓库内路径只出现在 `blob_url` 的
+`/-/blob/<sha>/<path>` 段里 —— 拿裸名去 `git show` 每次都 `path does not exist`，
+于是每一枚 PR 都落 `unknown`，而那条读数与「没有结论」长得一模一样
+（这正是 §12.20 那条「新驱动器要拿它自己跑一遍」的又一次现场）。
+
+**入口与边界**：`pnpm ship --status` 那一屏（`scripts/ship/ship-diffless.mjs`）。
+它**一次也不关单** —— 关闭是取舍动作（硬规则 28 红线 ①），这一格只把结论与出口印出来。
+
+**判据**：`tests/ship-diffless.test.ts`（三态各一、文件头两行不算改动、base 读不到不许回空数组、
+一次写动作都不发）。
 
 ### 13.7 换行符与提交噪声（LF，对齐主规范 §11.2）
 

@@ -481,6 +481,15 @@
       "kind": "report",
       "strictness": "n/a",
       "why": "体积账的 git 一次性读数预算（#4679）：只封「锁竞争/杀软扫描时无限等」，不是阻断阈值——归因读数拿不到就按「没量到」说话。"
+    },
+    {
+      "file": "scripts/gates/check-secrets-history.mjs",
+      "const": "DEFAULT_LIMIT",
+      "value": 20,
+      "unit": "条",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "命中列表的默认展示条数（--limit 可调）：改它只动输出长度，不参与判定。"
     }
   ],
   "$notCovered": {
