@@ -7,6 +7,62 @@ import { asRecord } from "~/lib/is-record";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 
+/**
+ * 本地 ↔ 服务端草稿的可读差异摘要（ISSUE #5530）：只比用户能判断的几大块，
+ * 不把逐字符 diff 倒给用户。纯函数、零 IO，两端都可直接用。
+ */
+export function describeDraftDifference(
+  local: WorkshopDraftDto | null,
+  server: WorkshopDraftDto | null,
+): Array<string> {
+  if (local === null || server === null) {
+    return ["有一侧没有草稿内容"];
+  }
+  const rows: Array<string> = [];
+  /* 剧本不同：先报字数，再报是否真的不同。 */
+  if (local.scriptMarkdown !== server.scriptMarkdown) {
+    rows.push(
+      `剧本：不同（本机 ${local.scriptMarkdown.length} 字 / 服务端 ${server.scriptMarkdown.length} 字）`,
+    );
+  }
+  /* 区块对比：稳定序列化比对——条数一样但内容被改过也要报出来。 */
+  const sections: Array<[label: string, unit: string, a: Array<unknown>, b: Array<unknown>]> = [
+    ["角色卡", "张", local.characters, server.characters],
+    ["场景分镜", "条", local.scenes, server.scenes],
+    ["镜头", "条", local.shots, server.shots],
+  ];
+  for (const [label, unit, a, b] of sections) {
+    if (stableJson(a) === stableJson(b)) {
+      continue;
+    }
+    if (a.length === b.length) {
+      rows.push(`${label}：内容不同`);
+    } else {
+      rows.push(`${label}：本机 ${a.length}${unit} / 服务端 ${b.length}${unit}`);
+    }
+  }
+  const localImages = local.shots.filter((s) => !!s.imageUrl).length;
+  const serverImages = server.shots.filter((s) => !!s.imageUrl).length;
+  if (localImages !== serverImages) {
+    rows.push(`已出图镜头：本机 ${localImages} 张 / 服务端 ${serverImages} 张`);
+  }
+  return rows.length > 0 ? rows : ["两侧内容一致，可能只是保存时间不同，无需采纳"];
+}
+
+/** 键序无关的稳定序列化，用于内容级比对（ISSUE #5530）。 */
+function stableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableJson(item)).join(",")}]`;
+  }
+  const entries = Object.entries(value)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(",")}}`;
+}
+
 /** 与 use-workshop-pipeline 中 localStorage WorkshopDraft 对齐的线上结构。 */
 export type WorkshopDraftDto = {
   characters: Array<Character>;

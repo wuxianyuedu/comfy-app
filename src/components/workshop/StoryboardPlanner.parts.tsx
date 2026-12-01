@@ -9,12 +9,10 @@ import type { Shot, Character, StyleRef } from "~/lib/workshop/types";
 import { SHOT_TYPES, SHOT_TYPE_LABELS } from "~/lib/workshop/types";
 import { Button } from "~/components/ui/button";
 import { StatusBadge } from "~/components/ui/status-badge";
-import { ProgressBar } from "~/components/ui/progress-bar";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
+
 import { IndexDot } from "~/components/workshop/IndexDot";
 import { Textarea } from "~/components/ui/textarea";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
-import type { ShotProgress } from "./useStoryboardPlanner";
 
 /* 镜头状态标签 —— 配色与文案都走与 ShotStudio 同一处（此前两处各写一份
  * 逐字相同的 map，改状态色要点两遍名；规范 16 §16.2.4.5）。 */
@@ -33,19 +31,14 @@ export function ShotRow({
   shot,
   characters,
   styles,
-  progressByShot,
-  generating,
   polishBusy,
   polishError,
   onPolish,
   onUpdate,
   onRemove,
-  onGenerate,
   onToggleApproval,
 }: {
   characters: Array<Character>;
-  generating: boolean;
-  onGenerate: (shot: Shot) => void;
   onPolish?: () => void;
   onRemove: (id: string) => void;
   /** 镜头级人工审批（FR-QA-03 ⑤）：`approved===false` 不进正式生图；缺省视为已批准。 */
@@ -55,7 +48,6 @@ export function ShotRow({
   polishBusy?: boolean;
   /** 该镜头润色失败的文案（错误挂在**这一条**上，规范 16 §16.2.4.33）。 */
   polishError?: string | null;
-  progressByShot?: ShotProgress;
   shot: Shot;
   styles: Array<StyleRef>;
 }) {
@@ -63,9 +55,6 @@ export function ShotRow({
     const characterIds = new Set(shot.characterIds);
     return characters.filter((character) => characterIds.has(character.id));
   }, [characters, shot.characterIds]);
-  /* 本镜头的实时生成进度（ComfyUI 当前节点 + 百分比）。 */
-  const progress = progressByShot?.[shot.id];
-  const progressLabel = progress?.label;
   return (
     <div className="border-border bg-surface rounded-xl border p-4">
       <div className="mb-2 flex items-center gap-2">
@@ -238,48 +227,8 @@ export function ShotRow({
         )}
       </div>
 
-      {/* 节点上的实时生成进度：ComfyUI 当前节点 + 百分比。ComfyUI 还没报
-          进度（`pct` 未定义）时是**不确定态**，不是 0% —— 此前 `?? 0`
-          把它画成空条，看起来像「卡住没动」。 */}
-      {shot.status === "running" && (
-        <div aria-live="polite" className="mt-2">
-          <ProgressBar
-            label={
-              progressLabel !== undefined && progressLabel !== ""
-                ? `正在执行 ${progressLabel}`
-                : "正在生成…"
-            }
-            value={progress?.pct ?? null}
-          />
-        </div>
-      )}
-
-      {/* Generate button */}
-      <Button
-        className="mt-2 h-auto w-full rounded-lg py-2"
-        disabled={shot.status === "running" || generating || !shot.prompt}
-        onClick={() => {
-          onGenerate(shot);
-        }}
-        size="xs"
-        variant="primary-solid"
-      >
-        {shot.status === "running"
-          ? progressByShot?.[shot.id]
-            ? `生成中 ${progressByShot[shot.id]?.pct ?? 0}%`
-            : "生成中…"
-          : shot.status === "done"
-            ? "重新生成"
-            : "生成此镜头"}
-      </Button>
-
-      {shot.imageUrl !== undefined && shot.imageUrl !== "" && (
-        <MediaThumbnail
-          alt={shot.sceneHeading}
-          className="border-border mt-2 w-full rounded-lg border"
-          src={shot.imageUrl}
-        />
-      )}
+      {/* 分镜阶段只管提示词与编辑（#5528）：出图统一在「镜头生图」页签完成，
+          这里不再渲染生成按钮 / 进度 / 图片，避免两处语义重复与画面挤占。 */}
     </div>
   );
 }
