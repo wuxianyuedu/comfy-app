@@ -9,6 +9,7 @@ import { Input } from "~/components/ui/input";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Textarea } from "~/components/ui/textarea";
 import { downloadText } from "~/lib/browser-io";
+import { textHandler } from "~/lib/form-props";
 import {
   REJECTION_REASONS,
   VERDICT_LABEL,
@@ -127,20 +128,20 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
         />
         <Input
           className="w-20"
-          onChange={(e) => setFrame(e.target.value)}
+          onChange={textHandler(setFrame)}
           placeholder="帧号"
           type="number"
           value={frame}
         />
         <Input
           className="w-24"
-          onChange={(e) => setTimecode(e.target.value)}
+          onChange={textHandler(setTimecode)}
           placeholder="时间码"
           value={timecode}
         />
         <Input
           className="min-w-40 flex-1"
-          onChange={(e) => setDialogue(e.target.value)}
+          onChange={textHandler(setDialogue)}
           placeholder="关联台词"
           value={dialogue}
         />
@@ -156,9 +157,7 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
         />
         <Input
           className="min-w-48 flex-1"
-          onChange={(e) => {
-            setReason(e.target.value);
-          }}
+          onChange={textHandler(setReason)}
           placeholder="驳回 / 返修原因（必填）"
           value={reason}
         />
@@ -167,9 +166,7 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
       <div className="mt-2 flex gap-2">
         <Textarea
           className="min-h-16 flex-1"
-          onChange={(e) => {
-            setBody(e.target.value);
-          }}
+          onChange={textHandler(setBody)}
           placeholder="批注内容：圈点的问题、要改什么、落到哪一帧"
           value={body}
         />

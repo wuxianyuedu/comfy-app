@@ -17,6 +17,7 @@ import {
   type ShotAnnotation,
   type ShotReviewVerdict,
 } from "~/lib/workshop/shot-review";
+import { nextId } from "~/lib/unique-id";
 import type { Shot } from "~/lib/workshop/types";
 
 export type ShotReviewController = {
@@ -72,7 +73,7 @@ export function useShotReview({
   const add = useCallback<ShotReviewController["add"]>(
     ({ anchor, assignee, author = "本机", body, reasonCode }) => {
       const createdAt = new Date().toISOString();
-      const id = `ann-${createdAt}-${Math.random().toString(36).slice(2, 8)}`;
+      const id = nextId("ann-");
       commit(
         addAnnotation(review, {
           anchor: anchor ?? {},
