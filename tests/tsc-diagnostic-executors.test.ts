@@ -214,6 +214,50 @@ test("② 声明行数涨上去 → 阻断，且出口必须是**人写得下的
   expectActionableRefusal(output, "check-tsc-diagnostic-executors.cjs");
 });
 
+/* ── ④ 执行面的漏洞面（ISSUE #5583）──────────────────────────── */
+
+/* 这一组判的不是台账形状，是**这条判据自己会不会在合并前被敲** —— 而 #5583 的现场正是
+ * 「台账、钩子、C 组固定清单全都在，合并进 master 之后才发现基线被别的分支抬高了」。
+ *
+ * 为什么这两条读文本、不读台账：判的对象是**别处**的两份配置（合并前复算的收窄名单、
+ * 平台 PR 档的 job 面），import 图追不到它们，而它们漂了的表现不是红 —— 是
+ * **这条判据在那一跳上静默缺席**，与它要拦的病（声明没人敲）逐字同形。 */
+const REPO_ROOT = process.cwd();
+const HOOK_STEPS_MODULE = path.join(REPO_ROOT, "scripts", "base-check", "hook-steps.mjs");
+const PR_GATE = path.join(REPO_ROOT, ".github", "workflows", "pr-gate.yml");
+/** 门禁链里这一步的标签 —— 与 `.githooks/pre-commit` 的 `run "…"` 行逐字。 */
+const HOOK_LABEL = "类型层声明 ⇄ 执行者（tsc 判决面，§13.5.14）";
+
+test("④ 合并前复算批收得到这条判据（它不在「平台已有执行者」那张收窄名单里）", () => {
+  const src = readFileSync(HOOK_STEPS_MODULE, "utf8");
+  const start = src.indexOf("export const PLATFORM_ONLY_IN_BASE");
+  expect(
+    start,
+    `在 ${path.basename(HOOK_STEPS_MODULE)} 里找不到 PLATFORM_ONLY_IN_BASE`,
+  ).toBeGreaterThan(-1);
+  const end = src.indexOf("\n};", start);
+  expect(
+    end,
+    "PLATFORM_ONLY_IN_BASE 的收尾找不到 —— 这张表改过形状，重读判据再改这份用例",
+  ).toBeGreaterThan(-1);
+  /* 名单里写的是**键 = 标签**（`resolveMergeBatch` 按 `s.label in PLATFORM_ONLY_IN_BASE` 判）。
+   * 这条判据的平台执行者在复合档里，而复合档只是**读同一份钩子注册表** —— 登记进这张表就等于
+   * 把「合并前那一跳」也一起摘掉，那正是 #5583 的根因。 */
+  expect(src.slice(start, end)).not.toContain(HOOK_LABEL);
+});
+
+test("④ 平台 PR 档的每一格都不按改动面把它摘出去（零增量判的是全仓基线）", () => {
+  const workflow = readFileSync(PR_GATE, "utf8");
+  const hits = workflow
+    .split("\n")
+    .filter((line) => line.includes("tsc-diagnostic") || line.includes(HOOK_LABEL));
+  expect(
+    hits,
+    "platform-face: pr-gate.yml 里出现了这一步 —— 登记它之前先答「哪一种改动面能把它拉进跑」：\n" +
+      "零增量判的是全仓声明基线，而「别的分支把某个文件的声明行抬高」从不在任何一次 PR 的改动面上",
+  ).toEqual([]);
+});
+
 test("② 声明行数降下去 → 不阻断，但提示收紧基线", ({ repo }) => {
   repo.write("scripts/gates/check-type-assertion-executor.cjs", DECL.repeat(10)); // 30 行
   writeBoth(repo, {
