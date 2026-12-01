@@ -1,0 +1,89 @@
+/**
+ * 生视频质检（ISSUE #5504）：可量化项按阈值判，缺读数落「没量到」不冒充通过；
+ * 失败项进返修队列，只有人放行才进成片合成。判据纯函数，CLI / 视图共用。
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  evaluateVideoQc,
+  hasQcFailure,
+  reworkQueue,
+  type VideoQcReading,
+} from "~/lib/workshop/video-qc";
+
+const reading = (over: Partial<VideoQcReading> = {}): VideoQcReading => ({
+  durationSec: 3,
+  expectedSec: 3,
+  hasClip: true,
+  ...over,
+});
+
+describe("视频质检阈值", () => {
+  it("时长偏差、首帧、身份、闪烁、畸变、运动符合度逐项判", () => {
+    const report = evaluateVideoQc(
+      reading({
+        firstFrameHashMatches: false,
+        identityScore: 0.4,
+        flickerScore: 0.8,
+        distortionScore: 0.7,
+        motionAlignment: 0.3,
+      }),
+    );
+    expect(report.items.map((item) => item.code)).toEqual([
+      "FIRST_FRAME_MISMATCH",
+      "IDENTITY_DRIFT",
+      "FLICKER",
+      "DISTORTION",
+      "MOTION_MISMATCH",
+    ]);
+    expect(report.items.every((item) => item.level === "error")).toBe(true);
+    expect(hasQcFailure(report)).toBe(true);
+  });
+
+  it("全达标时报告为空，可进合成", () => {
+    const report = evaluateVideoQc(
+      reading({
+        firstFrameHashMatches: true,
+        identityScore: 0.95,
+        flickerScore: 0.05,
+        distortionScore: 0.02,
+        motionAlignment: 0.9,
+      }),
+    );
+    expect(report.items).toEqual([]);
+    expect(hasQcFailure(report)).toBe(false);
+  });
+
+  it("缺读数 / 没出片段落「没量到」，不判通过也不判失败", () => {
+    const report = evaluateVideoQc({ hasClip: false });
+    expect(report.unmeasured.length).toBeGreaterThan(0);
+    expect(report.items).toEqual([]);
+    expect(hasQcFailure(report)).toBe(false);
+  });
+});
+
+describe("返修队列", () => {
+  it("按镜头收集失败项，没量到也单列提示，不混成通过", () => {
+    const rows = [
+      {
+        id: "a",
+        reading: reading({ firstFrameHashMatches: false }),
+      },
+      {
+        id: "b",
+        reading: reading({
+          distortionScore: 0.02,
+          firstFrameHashMatches: true,
+          flickerScore: 0.02,
+          identityScore: 0.95,
+          motionAlignment: 0.95,
+        }),
+      },
+      { id: "c", reading: { hasClip: false } },
+    ];
+    const queue = reworkQueue(rows);
+    expect(queue.failed.map((item) => item.shotId)).toEqual(["a"]);
+    expect(queue.unmeasured).toEqual(["c"]);
+    expect(queue.passed).toEqual(["b"]);
+  });
+});
