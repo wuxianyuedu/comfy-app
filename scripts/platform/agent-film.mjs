@@ -15,7 +15,7 @@
 //
 // 纯逻辑（parseArgs / build*Call / superjson 解析 / 轮询状态机）都单独导出，便于离线单测；
 // 真实网络只在 main() 里发生，`--dry-run` 只打印将要发出的请求。
-// @ts-nocheck
+// @ts-nocheck -- 对外 CLI 入口：一次跑到底的编排，读 tRPC 回包（形状由服务端路由决定）
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
