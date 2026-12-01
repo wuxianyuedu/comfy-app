@@ -90,7 +90,7 @@ export function ReworkRegionPicker({
         <MediaThumbnail alt={alt ?? ""} className="block w-full" src={src} />
         {region !== null && ready && (
           <div
-            className="border-primary bg-primary/10 pointer-events-none absolute border-2"
+            className="border-primary pointer-events-none absolute border-2"
             style={{
               left: `${region.x * 100}%`,
               top: `${region.y * 100}%`,
