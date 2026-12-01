@@ -144,7 +144,7 @@ async function reworkOneImpl(
   }
   const result = await generate(shot);
   /* 返修**产物**版本：在不覆盖原产物前提下，产物作为新版本追加（父=返修请求版本）。 */
-  if (result !== undefined && result.ok) {
+  if (result?.ok === true) {
     const parentVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
       0,
     )?.version;
@@ -165,7 +165,7 @@ async function reworkOneImpl(
     });
   }
   onNotice(
-    `受控返修：${reworkKindLabel(kind)}「${shot.id}」；不覆盖原产物，已落新任务 + G-QA-VER 返修请求版本${result !== undefined && result.ok ? " + 返修产物版本" : ""}`,
+    `受控返修：${reworkKindLabel(kind)}「${shot.id}」；不覆盖原产物，已落新任务 + G-QA-VER 返修请求版本${result?.ok === true ? " + 返修产物版本" : ""}`,
   );
 }
 
