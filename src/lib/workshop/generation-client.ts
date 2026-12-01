@@ -727,6 +727,7 @@ export {
   pollVideoUntilDone,
   prepareLocalInputImage,
   prepareShotReferences,
+  remoteReferenceUrls,
   type ApiVideoSubmitResult,
   type RelayDebugSink,
 } from "./generation-api-client";
