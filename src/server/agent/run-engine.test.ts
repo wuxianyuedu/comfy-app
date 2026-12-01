@@ -108,7 +108,7 @@ import {
   scriptDigestOf,
   type ProductionRun,
 } from "~/lib/production/run-types";
-import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
+import { advanceRunLoop, gateStageFor, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -835,5 +835,12 @@ describe("advanceRunLoop · render_film 等待挂 film 终态（#4223）", () =>
     const run = normalizeProductionRun((await readRow())!.run);
     expect(run.status).toBe("failed");
     expect(run.error).toContain("影片已终止");
+  });
+});
+
+describe("审批停点：生视频后独立一格（ISSUE #5504）", () => {
+  it("render_videos 停在 video，render_film 才停在 render", () => {
+    expect(gateStageFor({ kind: "render_videos", shotIds: ["a"] })).toBe("video");
+    expect(gateStageFor({ kind: "render_film" })).toBe("render");
   });
 });
