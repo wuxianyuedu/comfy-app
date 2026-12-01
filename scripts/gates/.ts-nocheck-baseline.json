@@ -60,11 +60,6 @@
       "reason": "自愈脚本（被 Sync-DatabaseSchema 调用）：SQLite 重建流程里的对象形状由 drizzle-kit 运行时决定，无一等类型"
     },
     {
-      "path": "scripts/devtools/repair-imports.cjs",
-      "kind": "一次性工具",
-      "reason": "一次性修复脚本:按 tsc TS2307 输出自动探测断链 import 的正确深度"
-    },
-    {
       "path": "scripts/devtools/smoke-executor-host-standalone.mjs",
       "kind": "纯 Node 宿主",
       "reason": "build-time script: runs outside the Next module graph"
@@ -418,6 +413,11 @@
       "path": "scripts/gates/check-ui-primitives.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
+    },
+    {
+      "path": "scripts/gates/check-unreachable-imports.cjs",
+      "kind": "判据执行者",
+      "reason": "旧版结构断链 import 的判据（ISSUE #5441 接替 repair-imports）：读 tsc 输出与模块图，无类型消费方"
     },
     {
       "path": "scripts/gates/check-void-floats.cjs",
