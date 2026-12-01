@@ -33,12 +33,10 @@ import path from "node:path";
 import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { isFullSha, shortString, RECIPE_SHORT_LEN } from "../lib/sha-shape.mjs";
 
 /** 仓根（GA runner 上 = 检出目录；本地自查 = 本检出根）。git 子进程只在这里跑。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
-
-/** 40 位十六进制 sha 的判定（base / head / tree 共用同一把尺）。 */
-const SHA_RE = /^[0-9a-f]{40}$/i;
 
 /** 退出码两态：`0` 配方已打印（含跳过核对）、`1` 树不一致 / 本地 tree 取不到。 */
 export const CODE = Object.freeze({ OK: 0, MISMATCH: 1 });
@@ -46,15 +44,14 @@ export const CODE = Object.freeze({ OK: 0, MISMATCH: 1 });
 /**
  * sha 的配方短形式：40 位取前 8 位；其余非空原样；空缺席。
  *
+ * **形状判定只有一份**（`scripts/lib/sha-shape.mjs`，ISSUE #5427）；本函数只负责把
+ * 通用短形式（12 位）收成配方日志用的 8 位 —— 两个长度各有各的读者，别合并。
+ *
  * @param {unknown} sha 环境里来的 sha 原值
  * @returns {string}
  */
 export function shortSha(sha) {
-  const s = String(sha ?? "").trim();
-  if (s === "") {
-    return "缺席";
-  }
-  return SHA_RE.test(s) ? s.slice(0, 8) : s;
+  return shortString(sha, RECIPE_SHORT_LEN);
 }
 
 /**
@@ -85,13 +82,13 @@ export function verifyTree({ mergeTree = "", localTree = "" } = {}) {
   const actual = String(localTree ?? "")
     .trim()
     .toLowerCase();
-  if (!SHA_RE.test(expected)) {
+  if (!isFullSha(expected)) {
     return {
       mode: "skipped",
       note: "payload 未带 merge_tree（老 payload / 手动档）⇒ 只打印配方，不核对",
     };
   }
-  if (!SHA_RE.test(actual)) {
+  if (!isFullSha(actual)) {
     return {
       mode: "mismatch",
       note: `本地 tree 取不到（${actual === "" ? "空" : actual}）⇒ 检出失败的那一跑不能当作同一棵树放行`,
@@ -135,7 +132,7 @@ function runGit(args) {
 export function localTreeSha(git = runGit) {
   const r = git(["rev-parse", "HEAD^{tree}"]);
   const out = r.stdout.trim();
-  return r.code === 0 && SHA_RE.test(out) ? out : "";
+  return r.code === 0 && isFullSha(out) ? out : "";
 }
 
 /**

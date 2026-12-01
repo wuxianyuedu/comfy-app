@@ -39,7 +39,9 @@ import path from "node:path";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
 import { exitCodeFromTermination } from "./ci-cp936-exit.mjs";
+import { renderTreeReadout, treeIdentity } from "./ci-tree-readout.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
+import { isFullSha } from "../lib/sha-shape.mjs";
 
 const NOT_RUN_EXIT = 2;
 const USAGE =
@@ -197,8 +199,6 @@ function faceGlobsOf(faceFile) {
   }
 }
 
-const SHORT_SHA = 12;
-
 /**
  * 这棵树当前 `HEAD` 的 sha（读数尽力而为；取不到回 `null`）。
  *
@@ -212,46 +212,48 @@ function headShaOf(cwd) {
     echo: false, // 树读数，回显不得混进 stdout
   });
   const sha = String(res.stdout ?? "").trim();
-  return res.status === 0 && /^[0-9a-f]{40}$/i.test(sha) ? sha : null;
+  return isFullSha(sha) ? sha.toLowerCase() : null;
 }
 
 /**
- * @param {string} sha
- * @returns {string}
- */
-function shortSha(sha) {
-  return sha.slice(0, SHORT_SHA);
-}
-
-/**
- * 「这一跑读的是哪棵树」的读数（ISSUE #3041 跟笔）。
+ * 树指纹（`HEAD^{tree}`）：合成 merge 与源分支顶端 sha 必然不同，而「判的是不是同一份
+ * 内容」只有 tree 说得清（ISSUE #4300 的配方格就是拿它在 GA 侧对账）。
  *
- * 平台 PR 档检出的是**合成合并预览**（`HEAD` = 目标分支 ⊕ 本 PR），`CNB_COMMIT` 才是
- * 本 PR 的顶端。两者不同时，`tsc` 报错的行号属于**合并后的树** —— 目标分支那一段别人
- * 的提交把同一份文件的行号挪过，拿 PR 顶端逐行核对必然对不上（#2990 的六条就是这样）。
- * 读数把这两个 sha 与它们的等否念出来，报错行号归谁就不用再推一遍。
+ * @param {string} cwd 本次调用的工作目录
+ * @returns {string} 40 位，取不到回空串
+ */
+function headTreeShaOf(cwd) {
+  const res = runGateStep("git", ["rev-parse", "HEAD^{tree}"], {
+    cwd,
+    timeoutMs: 30_000,
+    echo: false,
+  });
+  const sha = String(res.stdout ?? "").trim();
+  return isFullSha(sha) ? sha.toLowerCase() : "";
+}
+
+/**
+ * 「这一跑读的是哪棵树」的读数（ISSUE #3041 起笔，#5427 补齐三方对账）。
+ *
+ * 平台 PR 档检出的是**合成合并预览**，`CNB_COMMIT` 才是源分支顶端；GA 的镜像档上
+ * `CNB_COMMIT` 根本不注入，于是这条读数过去只能写「非平台检出」—— 把所有 GA 跑都
+ * 读成「本地 / 非平台」，读者拿它核 PR 顶端时没有任何抓手（#5427：前一笔提交红、
+ * 后一笔已修，而判决面把它读成「PR 的红」）。
+ *
+ * 三方 sha 与关系的判定全在 `ci-tree-readout.mjs`（纯函数，另有单测），这里只负责
+ * 取数：`HEAD` 与 tree 来自本地 git，其余来自环境（`pr-gate.yml` 的配方 step 注入）。
  *
  * @param {string} cwd 本次调用的工作目录（被判的那棵树）
- * @param {Record<string, string | undefined>} env 进程环境（`CNB_COMMIT` 由平台注入）
+ * @param {Record<string, string | undefined>} env 进程环境
  * @returns {string}
  */
 function treeReadoutOf(cwd, env) {
   const head = headShaOf(cwd);
-  if (head === null) {
-    return "读取的树：HEAD 取不到（报错行号属于哪一棵无法自证）";
-  }
-  const cnb = String(env.CNB_COMMIT ?? "").trim();
-  if (cnb === "") {
-    return `读取的树：HEAD ${shortSha(head)}（非平台检出：报错行号属于这棵树）`;
-  }
-  if (cnb.toLowerCase() === head.toLowerCase()) {
-    return `读取的树：HEAD ${shortSha(head)}（= CNB_COMMIT，报错行号属于本 SHA）`;
-  }
-  const label = /^[0-9a-f]{40}$/i.test(cnb) ? shortSha(cnb) : cnb;
-  return (
-    `读取的树：HEAD ${shortSha(head)} · CNB_COMMIT ${label}` +
-    `（≠ HEAD：平台合成合并预览，报错行号属于合并后的树，别拿 PR 顶端逐行对照）`
-  );
+  return renderTreeReadout({
+    head: head ?? "",
+    tree: head === null ? "" : headTreeShaOf(cwd),
+    id: treeIdentity(env),
+  });
 }
 
 /**
