@@ -91,6 +91,11 @@ function log(line) {
 
 /**
  * 跑一条命令，返回 stdout+stderr 与退码（不抛错：非零本身就是读数）。
+ *
+ * 参数一律走数组、**不开 shell**（`spawn-shell-scan.mjs` 那条判据守的就是这件事）：
+ * `git` / `cargo` / `pnpm` 都是原生可执行文件，Windows 上 `git` / `pnpm` 也以 `.exe` /
+ * `.CMD` 垫片的方式在 `PATH` 上被 Node 直起 —— 不开 shell 是为了不让参数被二次解释。
+ *
  * @param {string} command 命令
  * @param {string[]} args 参数
  * @param {string} cwd 工作目录
@@ -100,7 +105,6 @@ function run(command, args, cwd) {
   const done = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
-    shell: process.platform === "win32",
     timeout: 10 * 60_000,
   });
   return {
