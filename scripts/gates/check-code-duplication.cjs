@@ -32,9 +32,22 @@
  * 判据口径与阈值一字未改，只把「有存量、逐批治理」那一层皮收掉：
  * **新增一对孪生即阻断**，修法只有「抽共享模块」一条。
  *
+ * ── `--candidates`：孪生阈值**够不到**那一档的候选读数(ISSUE #5446 B) ──
+ *
+ * 上面的 75% 逐行口径能抓「整份复制」，抓不住「同一段能力被两处各写一份、而且写得
+ * 还不太一样」(A14 那次三份字面量表就是这一形)。那一档本轮**只出候选、不判红**：
+ * 形状对齐 `scripts/docs/doc-stale-scan.mjs`(只给候选 + 行号 + 命中数，定性归人读语境)。
+ *
+ * 为什么并进本脚本而不是新写一个扫描器：同一件事(「两处像到该看一眼」)已经有这一个
+ * 执行者(硬规则 24 末句)；两个阈值只是同一份归一化 + 同一对文件循环上的两条线。
+ *
+ * **不判红**是个判断，不是偷懒：候选的口径(共享标识符 ≥N 且相似度落在阈值以下)
+ * 误报天然就多 —— 「碰巧都用 zod」那一族正好落在候选带里。判红只留给已经确定的形态。
+ *
  * 用法:
- *   node scripts/gates/check-code-duplication.cjs           # 检查(硬闸:命中即退 1)
- *   node scripts/gates/check-code-duplication.cjs --report  # 只出清单不判失败(盘点用)
+ *   node scripts/gates/check-code-duplication.cjs             # 检查(硬闸:命中即退 1)
+ *   node scripts/gates/check-code-duplication.cjs --report    # 只出清单不判失败(盘点用)
+ *   node scripts/gates/check-code-duplication.cjs --candidates # 只出阈值以下的候选(零命中退 0，不判红)
  *   --staged(钩子用)仅当暂存改动落在扫描面(`src/**`)内才扫，口径见 §13.5.8.2
  */
 const fs = require("node:fs");
@@ -45,12 +58,13 @@ const { gateFail, gatePass } = require("../ci/ci-log.mjs");
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
+const CANDIDATES = ARGS.has("--candidates");
 const STAGED = ARGS.has("--staged");
 
 /** 扫描范围：应用源码。 */
 const SCAN_DIR = "src";
 
-if (STAGED && !REPORT_ONLY) {
+if (STAGED && !REPORT_ONLY && !CANDIDATES) {
   skipUnlessStagedTouches({ roots: [SCAN_DIR], tag: "[duplication]" });
 }
 const SOURCE_EXT = /\.(?:ts|tsx)$/;
@@ -64,6 +78,41 @@ const SOURCE_EXT = /\.(?:ts|tsx)$/;
  *    「碰巧都用 zod 校验」这类结构相似只有 0.2~0.3。 */
 const MIN_LINES = 60;
 const MIN_SIMILARITY = 0.75;
+
+/* ── 候选带(只给 `--candidates`，不判红) ──────────────────────────
+ *
+ * 命中的是**硬闸够不到的那一档**：两份实现「像到值得看一眼」，但逐行重合落在
+ * `MIN_SIMILARITY` 以下 —— A14 那次三份字面量表的形状(同一件事各写一份，字面不同)。
+ *
+ * · `CANDIDATE_MIN_LINES` 比 `MIN_LINES` 松：这一档要抓的常常是**短文件**
+ *   (一份 40 行的常量表被抄了三处)，而硬闸必须≥60 行才能免于「小文件互刷比例」。
+ * · `CANDIDATE_MIN_SIMILARITY` 0.35 是实测的下界：「碰巧都用 zod」那类结构相似
+ *   只有 0.2~0.3(见上面 `MIN_SIMILARITY` 那段读数)，0.35 把噪声挡在外面。
+ * 判「是不是同一件事」用的是**标识符集合的 Jaccard 系数**，不是「共享了几个」—— 后者
+ * 在同一族文件上是个伪读数：实测 `accessory-presets-head.ts` 与 `-neck.ts` 共享 155 个
+ * 标识符、行文本却只有 44% 对得上（它们共用一整套配饰词表，说的是两件事）。
+ * **「共享得多」与「说的是同一件事」不是一回事**，所以门槛落在一个有上界的比例上：
+ *   · `CANDIDATE_MIN_JACCARD` 0.5 —— 两份标识符集合要有一半重叠；
+ *   · `CANDIDATE_MIN_SHARED` 再兜一道绝对下限 —— 20 行的文件共享 6 个词也够比例，
+ *     但那可能只是同一套骨架行。
+ *
+ * **三条阈值都是在真树上量的**（写在这里，免得下一个人凭感觉调）：本仓 `src/**` 1220 份
+ * ≥20 行的非测试非 story 文件，逐行重合落在 0.35~0.75 的候选带上 ——
+ * Jaccard ≥0.25 是 4162 对、≥0.4 是 657 对、≥0.5 是 **54 对**、≥0.6 是 35 对。
+ * 0.25 那一档几乎全是 `ui/**` 里长得像的组件对，读不出价值；54 对刚好是一屏能过完的量。
+ *
+ * **stories 不在候选面上**（硬闸面上仍按 `isTestFile` 那一条口径）：两份 story 结构相同
+ * 是常态（都套 `Meta` / `StoryObj` / 同一个 `CanvasShell`），而那永远不是「同一件事被
+ * 重写了一份」。实测把它留着，54 对里的前十几名全是 story 对。
+ *
+ * 三条都**不判红**：候选带天然带误报（「碰巧都用 zod」那一族正好落在里面），定性归人。 */
+const CANDIDATE_MIN_LINES = 20;
+const CANDIDATE_MIN_SIMILARITY = 0.35;
+const CANDIDATE_MIN_JACCARD = 0.5;
+const CANDIDATE_MIN_SHARED = 6;
+
+/** 候选面的额外排除：story 文件（理由见上）。 */
+const isStoryFile = (rel) => /\.stories\.[cm]?[jt]sx?$/.test(rel);
 
 /** 测试/快照不算重复源：用例之间大量雷同是正常的。
  *
@@ -133,8 +182,13 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
   if (isTestFile(rel)) {
     continue;
   }
+  if (CANDIDATES && isStoryFile(rel)) {
+    continue;
+  }
   const lines = normalizedLines(fs.readFileSync(abs, "utf8"));
-  if (lines.length < MIN_LINES) {
+  /* 硬闸面按 `MIN_LINES` 收；候选面要更松那一档，所以 `--candidates` 时整份收下来，
+   * 收窄的活交给下面两条循环各自的门槛(同一份归一化、同一份文件清单，不建第二套)。 */
+  if (lines.length < (CANDIDATES ? CANDIDATE_MIN_LINES : MIN_LINES)) {
     continue;
   }
   files.push({ rel, lines, set: new Set(lines) });
@@ -157,23 +211,106 @@ function similarity(a, b) {
   };
 }
 
+/* 标识符族：从归一化后的行里抽 `foo.bar(` / `const foo` 这类词根。
+ *
+ * 只用来回答一个问题 —— 「这两份文件说的是不是同一件事」。行文本可能被改名、改格式，
+ * 但共用一整套标识符(`createTask` / `jobId` / `queued`)说明它们围着同一个领域转。 */
+const IDENTIFIER = /(?<id>[A-Za-z_$][\w$]{2,})/g;
+
+/**
+ * 一份文件里出现过的标识符集合(去重后交给集合运算)。
+ *
+ * @param {string[]} lines
+ * @returns {Set<string>}
+ */
+function identifiersOf(lines) {
+  const out = new Set();
+  for (const line of lines) {
+    for (const m of line.matchAll(IDENTIFIER)) {
+      out.add(m.groups.id);
+    }
+  }
+  return out;
+}
+
+/**
+ * 两份文件的标识符重合度（Jaccard：交集 / 并集，天然带 0~1 上界）。
+ *
+ * @param {Set<string>} a
+ * @param {Set<string>} b
+ * @returns {{shared: string[], jaccard: number}}
+ */
+function identityOverlap(a, b) {
+  const shared = [...a].filter((id) => b.has(id));
+  const union = new Set([...a, ...b]).size;
+  return { shared, jaccard: union === 0 ? 0 : shared.length / union };
+}
+
 const twins = [];
+const candidates = [];
 for (let i = 0; i < files.length; i++) {
   for (let j = i + 1; j < files.length; j++) {
-    const { ratio, hits, total } = similarity(files[i], files[j]);
-    if (ratio < MIN_SIMILARITY) {
+    const a = files[i];
+    const b = files[j];
+    const { ratio, hits, total } = similarity(a, b);
+    const pair = [a.rel, b.rel].sort();
+    if (ratio >= MIN_SIMILARITY) {
+      twins.push({ a: pair[0], b: pair[1], ratio, hits, total });
       continue;
     }
-    const pair = [files[i].rel, files[j].rel].sort();
-    twins.push({ a: pair[0], b: pair[1], ratio, hits, total });
+    if (!CANDIDATES || ratio < CANDIDATE_MIN_SIMILARITY) {
+      continue;
+    }
+    const { shared, jaccard } = identityOverlap(identifiersOf(a.lines), identifiersOf(b.lines));
+    if (jaccard < CANDIDATE_MIN_JACCARD || shared.length < CANDIDATE_MIN_SHARED) {
+      continue;
+    }
+    candidates.push({
+      a: pair[0],
+      b: pair[1],
+      ratio,
+      hits,
+      total,
+      shared: shared.length,
+      jaccard,
+      /* 样本只留前几个：候选是给人读的线索，不是一份要逐个过完的清单。
+       * 排序后再截，否则样本随 Set 的插入顺序漂 —— 同一份树两次跑出两行读数。 */
+      sample: shared.toSorted().slice(0, 5),
+    });
   }
 }
 twins.sort((x, y) => y.ratio - x.ratio || (x.a + x.b).localeCompare(y.a + y.b));
+candidates.sort((x, y) => y.jaccard - x.jaccard || y.ratio - x.ratio);
 
 /* ── 报告 / 判定 ────────────────────────────────────────── */
 
 const listLine = (t) =>
   `  · ${t.a}\n    ⇄ ${t.b}\n    ${(t.ratio * 100).toFixed(1)}%（${t.hits}/${t.total} 行可对应）`;
+
+if (CANDIDATES) {
+  /* 候选档：**只出读数、恒退 0**。零命中不报错(可能是框架名、也可能是真没重复)，
+   * 定性归人读语境 —— 与 `pnpm doc:stale-scan` 同一条纪律(§12.18 末句)。 */
+  console.log(
+    `[duplication] 候选（逐行重合 ${CANDIDATE_MIN_SIMILARITY * 100}%~${MIN_SIMILARITY * 100}%、` +
+      `标识符重合 ≥${CANDIDATE_MIN_JACCARD * 100}% 且 ≥${CANDIDATE_MIN_SHARED} 个）：${candidates.length} 对`,
+  );
+  console.log(
+    candidates.length
+      ? candidates
+          .map(
+            (c) =>
+              `  · ${c.a}\n    ⇄ ${c.b}\n    ${(c.ratio * 100).toFixed(1)}%（${c.hits}/${c.total} 行可对应）` +
+              ` · 标识符重合 ${(c.jaccard * 100).toFixed(0)}%（${c.shared} 个，如 ${c.sample.join(" / ")}）`,
+          )
+          .join("\n")
+      : "  （无）",
+  );
+  console.log(
+    "[duplication] --candidates 模式：只出候选 + 行数 + 命中数，不判红、不自动改。" +
+      "「这是不是同一件事」机器判不了，定性归人（§12.18 末句）。",
+  );
+  process.exit(0);
+}
 
 if (REPORT_ONLY) {
   console.log(
