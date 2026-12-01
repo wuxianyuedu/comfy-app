@@ -24,6 +24,7 @@ import {
   type ExtractChannel,
   channelProviderLabel,
   channelSelectionDisplayValue,
+  effectiveModelError,
   resolveChannelSelection,
 } from "~/lib/workshop/channel-options";
 import {
@@ -114,6 +115,12 @@ export function useCharacterExtractFlow(input: {
     }
     if (!config) {
       openSettings();
+      return;
+    }
+    /* 没有生效文本模型时不发空 model 请求（#5471）。 */
+    const missing = effectiveModelError(extractChannelValue, config);
+    if (missing !== null) {
+      cacheExtractPatch({ error: missing });
       return;
     }
     cacheExtractPatch({

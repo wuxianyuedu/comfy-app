@@ -47,6 +47,23 @@ export function channelSelectionDisplayValue(value: string, config: LLMConfigVie
     : "";
 }
 
+/** 没有生效文本模型时的可行动提示（#5471）：UI 下拉里 all agnes chat 默认
+ *  enabled=0 会被过滤掉，此时生成/提取不能带着空模型名发请求。 */
+export const ERR_NO_EFFECTIVE_CHAT_MODEL =
+  "没有可用的文本模型：到「设置 → 远程模型」启用一个已配置的文本模型（如 agnes-2.5-flash），或在「测试模型」页配置本地 / 远端文本模型";
+
+/** 生成 / 角色提取 / 分镜提取共用的门禁：没选中也没全局生效模型 ⇒ 返回提示，调用处就地展示。 */
+export function effectiveModelError(value: string, config: LLMConfigView | null): string | null {
+  /* 裸通道值（"local" / "remote"，提取会话初值）或显式空模型都回落全局配置 —
+   * 与未手选（空串）同义；只有两处都没有模型才提示。 */
+  const explicitModel = value.includes("::") ? parseChannelOption(value).model : "";
+  const model = explicitModel === "" ? (config?.model ?? "") : explicitModel;
+  if (model.trim() === "") {
+    return ERR_NO_EFFECTIVE_CHAT_MODEL;
+  }
+  return null;
+}
+
 /** provider → 中文标签，供提示与成功状态统一口径 */
 export function channelProviderLabel(provider: LLMProviderType): string {
   return provider === "local" ? "本地" : "远端";
