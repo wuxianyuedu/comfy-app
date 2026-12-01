@@ -72,7 +72,12 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
       "groups",
       "availableModes",
     ]);
-    expectMemo(source("src/components/workshop/StoryboardPlanner.tsx"), ["idleCount"]);
+    /* 分镜规划那一屏的出图入口统一收到「镜头生图」页签了（#5528），那颗「批量生成
+     * (idleCount)」按钮连同它逐镜头 filter 的派生一起退役 —— 这里改判**它不许再回来**：
+     * 逐镜头 filter 的裸算一旦重回这一屏，就是这条守卫当初要拦的那一形。 */
+    const planner = source("src/components/workshop/StoryboardPlanner.tsx");
+    expect(planner).not.toMatch(/shots\.filter\(/);
+    expect(planner).not.toMatch(/idleCount/);
   });
 
   it("C 档重叠的三处 includes 换成 Set 查表", () => {
