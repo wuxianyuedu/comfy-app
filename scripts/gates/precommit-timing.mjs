@@ -24,7 +24,7 @@
  * 归启动编排者），与开发者机器上的钩子耗时不是同一件事。
  *
  * 落在 `<检出根>/.tmp/timing/comfy-precommit-timing.jsonl`（JSONL，一次一行，追加写）。
- * `.tmp/` 是本机作业目录（`.gitignore`、规范 §12.8.7），`timing/` 归钩子/门禁耗时账
+ * `.tmp/` 是本机作业目录（`.gitignore`、规范 §12.8.8），`timing/` 归钩子/门禁耗时账
  * —— 与 premerge 那份账（`premerge-timing.mjs`）同一个子目录。
  *
  * ── 它不是门禁 ───────────────────────────────────────────────────────────
@@ -110,7 +110,7 @@ export function cFileXmlName(dir, chunkId, attempt) {
  * 原处不留转口：留一个「看起来还在这儿」的再导出，下一次就有人 import 那一层空的。 */
 
 /**
- * 账本目录：`<检出根>/.tmp/timing/`（本机作业目录，规范 §12.8.7：按生产者分目录）。
+ * 账本目录：`<检出根>/.tmp/timing/`（本机作业目录，规范 §12.8.8：按生产者分目录）。
  *
  * @param {string | null} repoRoot
  * @returns {string | null}
