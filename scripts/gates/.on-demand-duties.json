@@ -62,6 +62,16 @@
       "executor": "按需召唤 + 硬闸（node scripts/tw4/tw4-spacing-canonical.mjs --check，待改写处数须为 0、命中即退 1；同上已删基线）"
     },
     {
+      "id": "deps-unused",
+      "name": "未使用依赖 / src 未引用文件 / 幽灵依赖（knip 只读清单）",
+      "notInHook": "全仓扫描；首阶段只出读数不判红，不进 pre-commit / check:all；与 check-dead-exports 互补",
+      "fact": {
+        "kind": "gate-not-in-all",
+        "gate": "depsUnused"
+      },
+      "executor": "按需召唤 `pnpm deps:unused` 或 `pnpm check:all --mode depsUnused`（quality-gate run:false；knip --include files,dependencies,unlisted --no-exit-code）；清单收窄到可信后再谈未使用依赖棘轮"
+    },
+    {
       "id": "commit-claims-vs-facts",
       "name": "提交信息里的声明 ⇄ 那次提交的事实",
       "notInHook": "**本地钩子连形态都看不到**：声明说的是某一次提交的树（「§x.y 照旧保留」），而丢失发生在**平台侧 squash** 那一刻（实测 ad81a912 / bdabd26f / b9bedd37 在 master 上都是单亲，信息里却带 Merge 字样）。判据必须手上有那次提交的事实",
