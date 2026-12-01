@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Hint } from "~/components/ui/hint";
 import { Icon } from "~/components/ui/icon";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -13,7 +13,7 @@ import { ShotReviewPanel } from "./ShotReviewPanel";
 import { useShotReview } from "./hooks/use-shot-review";
 
 export function StoryboardPlanner(props: Props) {
-  const { shots, scenes, characters, styles, onGenerate, generating, progressByShot } = props;
+  const { shots, scenes, characters, styles } = props;
   const planner = useStoryboardPlanner(props);
   const {
     aiBusy,
@@ -36,7 +36,6 @@ export function StoryboardPlanner(props: Props) {
     clearConfirmOpen,
     confirmClearShots,
     cancelClearShots,
-    generateAll,
     polishIsBusy,
     polishAnyBusy,
     polishBusyAll,
@@ -55,11 +54,6 @@ export function StoryboardPlanner(props: Props) {
     shotId: selectedReviewId,
     shots,
   });
-
-  const idleCount = useMemo(
-    () => shots.filter((shot) => shot.status === "idle" || shot.status === "failed").length,
-    [shots],
-  );
 
   return (
     <div className="flex-col gap-4">
@@ -126,15 +120,7 @@ export function StoryboardPlanner(props: Props) {
               </Button>
             </>
           )}
-          <Button
-            className="h-auto rounded-lg px-3 py-1.5"
-            disabled={idleCount === 0 || generating}
-            onClick={generateAll}
-            size="xs"
-            variant="primary-solid"
-          >
-            {generating ? "生成中…" : `批量生成 (${idleCount})`}
-          </Button>
+          {/* 出图统一在「镜头生图」页签完成（#5528），这里不再放批量生成。 */}
         </div>
       </div>
 
@@ -196,9 +182,7 @@ export function StoryboardPlanner(props: Props) {
           {shots.map((shot) => (
             <ShotRow
               characters={characters}
-              generating={generating}
               key={shot.id}
-              onGenerate={onGenerate}
               onPolish={() => {
                 void polishOne(shot);
               }}
@@ -208,7 +192,6 @@ export function StoryboardPlanner(props: Props) {
               polishBusy={polishIsBusy(shot.id)}
               /* 润色错误挂在**这一条**上（规范 16 §16.2.4.33）。 */
               polishError={planner.polishErrors.get(shot.id)}
-              progressByShot={progressByShot}
               shot={shot}
               styles={styles}
             />

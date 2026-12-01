@@ -140,6 +140,7 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
     notice,
     integrity,
     serverChanged,
+    serverChangedSummary,
     adoptServerProduction,
     dismissServerChanged,
     rendered,
@@ -188,17 +189,32 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
            * 不自动覆盖用户正在编辑的草稿；忽略只是收起提示，不写库。 */}
           {serverChanged && (
             <div
-              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs"
+              className="border-warning/30 bg-warning/10 text-warning-strong mb-4 flex flex-col gap-2 rounded-xl border px-4 py-2.5 text-xs"
               data-component="server-changed-hint"
             >
-              <Icon className="shrink-0" name="info" size={13} />
-              <span className="flex-1">另一个检出已更新了服务端内容，当前草稿可能基于旧版本。</span>
-              <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
-                采纳服务端内容
-              </Button>
-              <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
-                忽略
-              </Button>
+              <div className="flex flex-1 items-center gap-2">
+                <Icon className="shrink-0" name="info" size={13} />
+                <span className="flex-1">
+                  另一个检出已更新了服务端内容，当前草稿可能基于旧版本。
+                </span>
+                <Button onClick={adoptServerProduction} size="xs" type="button" variant="outline">
+                  采纳服务端内容
+                </Button>
+                <Button onClick={dismissServerChanged} size="xs" type="button" variant="ghost">
+                  忽略
+                </Button>
+              </div>
+              {/* 采纳前给出可读差异，避免盲选（ISSUE #5530）；只展示统计，不自动采纳。 */}
+              {serverChangedSummary.length > 0 && (
+                <ul
+                  className="mt-1.5 ml-5 list-disc space-y-0.5"
+                  data-component="server-changed-summary"
+                >
+                  {serverChangedSummary.map((row) => (
+                    <li key={row}>{row}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
