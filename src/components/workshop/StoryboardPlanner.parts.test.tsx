@@ -31,6 +31,8 @@ function renderRow(shot: Shot, onToggleApproval?: (id: string, approved: boolean
   render(
     <ShotRow
       characters={[]}
+      generating={false}
+      onGenerate={vi.fn()}
       onRemove={vi.fn()}
       onToggleApproval={onToggleApproval}
       onUpdate={onUpdate}
@@ -43,14 +45,6 @@ function renderRow(shot: Shot, onToggleApproval?: (id: string, approved: boolean
 
 afterEach(() => {
   cleanup();
-});
-
-describe("分镜阶段只显示提示词（ISSUE #5528）", () => {
-  it("不渲染出图按钮，也不渲染镜头图", () => {
-    render(<ShotRowShell shot={makeShot({ imageUrl: "/api/generated/1.png" })} />);
-    expect(screen.queryByRole("button", { name: /生成此镜头|重新生成/ })).toBeNull();
-    expect(document.querySelector("img")).toBeNull();
-  });
 });
 
 describe("ShotRow 镜头级人工审批", () => {
@@ -101,11 +95,22 @@ describe("ShotRow 镜头级人工审批", () => {
   });
 });
 
+/* 分镜阶段只显示提示词与编辑，不渲染镜头图（ISSUE #5528）；出图在「镜头生图」页签完成。 */
+describe("ShotRow 不渲染镜头图", () => {
+  it("有 imageUrl 也不渲染 <img>，保留生成按钮", () => {
+    render(<ShotRowShell shot={makeShot({ imageUrl: "/api/generated/1.png" })} />);
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("button", { name: /生成此镜头|重新生成/ })).not.toBeNull();
+  });
+});
+
 /* 仅渲染徽标的轻壳，避免每条都重复传全套 props。 */
 function ShotRowShell({ shot }: { shot: Shot }) {
   return (
     <ShotRow
       characters={[]}
+      generating={false}
+      onGenerate={vi.fn()}
       onRemove={vi.fn()}
       onToggleApproval={vi.fn()}
       onUpdate={vi.fn()}

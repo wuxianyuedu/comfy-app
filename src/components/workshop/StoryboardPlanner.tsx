@@ -15,7 +15,7 @@ import { ContentVersionPanel } from "./ContentVersionPanel";
 import { useContentVersions } from "./hooks/use-content-versions";
 
 export function StoryboardPlanner(props: Props) {
-  const { shots, scenes, characters, styles } = props;
+  const { shots, scenes, characters, styles, onGenerate, generating, progressByShot } = props;
   const planner = useStoryboardPlanner(props);
   const {
     aiBusy,
@@ -38,6 +38,7 @@ export function StoryboardPlanner(props: Props) {
     clearConfirmOpen,
     confirmClearShots,
     cancelClearShots,
+    generateAll,
     polishIsBusy,
     polishAnyBusy,
     polishBusyAll,
@@ -60,6 +61,11 @@ export function StoryboardPlanner(props: Props) {
   const selectedShot = useMemo(
     () => shots.find((shot) => shot.id === selectedReviewId) ?? null,
     [selectedReviewId, shots],
+  );
+
+  const idleCount = useMemo(
+    () => shots.filter((shot) => shot.status === "idle" || shot.status === "failed").length,
+    [shots],
   );
 
   return (
@@ -127,7 +133,15 @@ export function StoryboardPlanner(props: Props) {
               </Button>
             </>
           )}
-          {/* 出图统一在「镜头生图」页签完成（#5528），这里不再放批量生成。 */}
+          <Button
+            className="h-auto rounded-lg px-3 py-1.5"
+            disabled={idleCount === 0 || generating}
+            onClick={generateAll}
+            size="xs"
+            variant="primary-solid"
+          >
+            {generating ? "生成中…" : `批量生成 (${idleCount})`}
+          </Button>
         </div>
       </div>
 
@@ -189,7 +203,9 @@ export function StoryboardPlanner(props: Props) {
           {shots.map((shot) => (
             <ShotRow
               characters={characters}
+              generating={generating}
               key={shot.id}
+              onGenerate={onGenerate}
               onPolish={() => {
                 void polishOne(shot);
               }}
@@ -199,6 +215,7 @@ export function StoryboardPlanner(props: Props) {
               polishBusy={polishIsBusy(shot.id)}
               /* 润色错误挂在**这一条**上（规范 16 §16.2.4.33）。 */
               polishError={planner.polishErrors.get(shot.id)}
+              progressByShot={progressByShot}
               shot={shot}
               styles={styles}
             />
