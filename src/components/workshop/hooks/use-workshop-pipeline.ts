@@ -184,6 +184,8 @@ export type WorkshopPipelineController = {
   scriptMarkdown: string;
   /** 服务端被别的检出更新过 —— 视图据此显示常驻提示（ISSUE #5251）。 */
   serverChanged: boolean;
+  /** 本机 ↔ 服务端草稿的可读差异（ISSUE #5530），采纳前给用户看。 */
+  serverChangedSummary: Array<string>;
 
   setCharacters: React.Dispatch<React.SetStateAction<Array<Character>>>;
   setMeta: React.Dispatch<React.SetStateAction<ProjectMeta>>;
@@ -414,6 +416,7 @@ export function useWorkshopPipeline(
     persistNow,
     restoreSettledRef,
     serverChanged,
+    serverChangedSummary,
     settleRestore,
     stageRef,
   } = useWorkshopProductionSync({
@@ -688,6 +691,7 @@ export function useWorkshopPipeline(
     isScriptEditorOpen,
     notice,
     serverChanged,
+    serverChangedSummary,
     integrity,
 
     characterExtract,

@@ -31,8 +31,6 @@ function renderRow(shot: Shot, onToggleApproval?: (id: string, approved: boolean
   render(
     <ShotRow
       characters={[]}
-      generating={false}
-      onGenerate={vi.fn()}
       onRemove={vi.fn()}
       onToggleApproval={onToggleApproval}
       onUpdate={onUpdate}
@@ -45,6 +43,14 @@ function renderRow(shot: Shot, onToggleApproval?: (id: string, approved: boolean
 
 afterEach(() => {
   cleanup();
+});
+
+describe("分镜阶段只显示提示词（ISSUE #5528）", () => {
+  it("不渲染出图按钮，也不渲染镜头图", () => {
+    render(<ShotRowShell shot={makeShot({ imageUrl: "/api/generated/1.png" })} />);
+    expect(screen.queryByRole("button", { name: /生成此镜头|重新生成/ })).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
+  });
 });
 
 describe("ShotRow 镜头级人工审批", () => {
@@ -100,8 +106,6 @@ function ShotRowShell({ shot }: { shot: Shot }) {
   return (
     <ShotRow
       characters={[]}
-      generating={false}
-      onGenerate={vi.fn()}
       onRemove={vi.fn()}
       onToggleApproval={vi.fn()}
       onUpdate={vi.fn()}

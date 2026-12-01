@@ -64,7 +64,11 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
   /* 模型候选（#4834 统一级联）：按选中模型分流本地工作流 / 远端 API 两条通道。 */
   const catalog = useModelCatalog("image", modelSelection.mode);
   const selectedCandidate = catalog.resolveCandidate(modelSelection.model);
-  const hasPrompt = !!character.positivePrompt.trim();
+  /* 旧草稿 / 外部写入的角色可能没有 positivePrompt（ISSUE #5527）：缺字段按空串，
+   * 只是「不可生成」，不许把整段打挂。 */
+  const positivePrompt =
+    typeof character.positivePrompt === "string" ? character.positivePrompt : "";
+  const hasPrompt = positivePrompt.trim() !== "";
   const canGenerate =
     hasPrompt && !session.busy && !session.importing && selectedCandidate !== null;
 

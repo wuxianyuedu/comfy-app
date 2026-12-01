@@ -20,7 +20,8 @@
 import React from "react";
 
 import { beginStaleRun } from "~/lib/stale-run";
-import { pushServerDraft } from "~/lib/workshop/draft-sync-client";
+import { fetchServerDraft, pushServerDraft } from "~/lib/workshop/draft-sync-client";
+import { describeDraftDifference } from "~/lib/workshop/draft-sync-shared";
 import { writeWorkshopDraft as writeDraft, type WorkshopDraft } from "~/lib/workshop/draft-store";
 import {
   buildProductionPayload,
@@ -74,6 +75,8 @@ export type WorkshopProductionSync = {
   restoreSettledRef: React.RefObject<boolean>;
   /** 服务端被别的检出更新过（stale 读数）；给视图常驻提示用（ISSUE #5251）。 */
   serverChanged: boolean;
+  /** 本机 ↔ 服务端草稿的可读差异（ISSUE #5530）；没读到服务端内容时为空。 */
+  serverChangedSummary: Array<string>;
   /** 草稿镜像对账落定时调（放行写穿）。 */
   settleRestore: () => void;
   /** 当前阶段的 ref 镜像（卸载兜底时读最新值）。 */
@@ -108,6 +111,7 @@ export function useWorkshopProductionSync(
   const productionBaseAtRef = React.useRef<string | undefined>(undefined);
   /* 另一个检出写过库（ISSUE #5251）：只做提示与显式采纳，不自动覆盖本机编辑。 */
   const [serverChanged, setServerChanged] = React.useState(false);
+  const [serverChangedSummary, setServerChangedSummary] = React.useState<Array<string>>([]);
   const guardRef = React.useRef<ReturnType<typeof beginStaleRun> | null>(null);
   React.useEffect(() => {
     guardRef.current = beginStaleRun();
@@ -165,6 +169,14 @@ export function useWorkshopProductionSync(
         /* stale 不阻断窄写入（#5147 语义保留），只把「别人也改过」摆到台面上。 */
         onStale: () => {
           setServerChanged(true);
+          /* 取回服务端那份算可读差异，避免「采纳/忽略」变成盲选（#5530）。 */
+          const projectId = activeProjectRef.current;
+          if (projectId !== null && projectId !== "") {
+            void fetchServerDraft(projectId).then((serverDraft) => {
+              const summary = describeDraftDifference(latestDraftRef.current, serverDraft);
+              setServerChangedSummary(summary);
+            });
+          }
         },
       }).then((result) => {
         if (result !== "failed") {
@@ -261,10 +273,12 @@ export function useWorkshopProductionSync(
       guard.commit(() => {
         if (!production) {
           setServerChanged(false);
+          setServerChangedSummary([]);
           return;
         }
         applyProduction(production, activeId);
         setServerChanged(false);
+        setServerChangedSummary([]);
         setNotice("已采纳服务端最新内容");
       });
     });
@@ -272,6 +286,7 @@ export function useWorkshopProductionSync(
 
   const dismissServerChanged = React.useCallback(() => {
     setServerChanged(false);
+    setServerChangedSummary([]);
   }, []);
 
   return {
@@ -283,6 +298,7 @@ export function useWorkshopProductionSync(
     renderedRef,
     restoreSettledRef,
     serverChanged,
+    serverChangedSummary,
     settleRestore,
     stageRef,
   };
