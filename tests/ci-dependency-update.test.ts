@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { asRecord } from "~/lib/is-record";
+
 import {
   beijingDate,
   blockedIssueBody,
@@ -79,6 +81,19 @@ describe("pnpm 侧候选（npmCandidates）", () => {
     expect(majorOf("")).toBe("");
     expect(npmCandidates(null)).toEqual([]);
   });
+
+  it("行不是对象、dependents 的元素不是对象时按 prod 算（收窄不吃 any）", () => {
+    /* `JSON.parse` 出来的东西是 `any`：`null` 行、字符串行、`dependents` 里塞了
+     * 非对象元素 —— 三种形状都必须走到「认不出就按 prod」那条主路，而不是抛。
+     * 这三条钉的是 `asRecord()` 收窄之后的形状（ISSUE #5539）。 */
+    expect(depKindOf(null)).toBe("prod");
+    expect(depKindOf("not-an-object")).toBe("prod");
+    expect(depKindOf({ dependents: [null, "devDependencies", { type: "devDependencies" }] })).toBe(
+      "dev",
+    );
+    expect(depKindOf({ dependents: "devDependencies" })).toBe("prod");
+    expect(npmCandidates({ lodash: null, semver: "1.0.0" })).toEqual([]);
+  });
 });
 
 describe("cargo 侧候选（cargoCandidates）", () => {
@@ -100,6 +115,16 @@ describe("cargo 侧候选（cargoCandidates）", () => {
   it("不是 Updating 形状的行一条都不认（不猜）", () => {
     expect(cargoCandidates("Adding x v1.0.0\nDownloaded y v2.0.0")).toEqual([]);
     expect(cargoCandidates("")).toEqual([]);
+  });
+
+  it("命名组取不到（正则改了 / 组名对不上）时跳过而不是产出 undefined", () => {
+    /* 命名组的字段在 TS 侧是可选的（`m.groups?.name` 可能缺席）；旧实现用一次
+     * 对象整体类型断言把这条路封死，现在改成逐字段判空 —— 这条钉「缺席就跳过」，
+     * 免得下一次改正则时悄悄推出 `{ name: undefined }` 这种候选（ISSUE #5539）。 */
+    expect(cargoCandidates("    Updating serde v1.0.200 -> v1.0.219")).toEqual([
+      { name: "serde", current: "1.0.200", target: "1.0.219" },
+    ]);
+    expect(cargoCandidates("    Updating  -> ")).toEqual([]);
   });
 });
 
@@ -127,20 +152,13 @@ describe("分组（groupCandidates）", () => {
     // tauri 族不许落进 dev/prod 组（壳与前端共用一套 IPC 契约，要一起抬）。
     const prodNames = (groups[1]?.candidates ?? []).map((item) => item.name);
     expect(prodNames).toEqual(["a"]);
-    const renovate: unknown = JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8"));
-    const packageRules: Array<unknown> =
-      renovate !== null &&
-      typeof renovate === "object" &&
-      "packageRules" in renovate &&
-      Array.isArray(renovate.packageRules)
-        ? renovate.packageRules
-        : [];
-    const groupNames = packageRules.map((rule) => {
-      if (rule !== null && typeof rule === "object" && "groupName" in rule) {
-        return typeof rule.groupName === "string" ? rule.groupName : undefined;
-      }
-      return undefined;
-    });
+    /* `JSON.parse` 返回 `any` ⇒ 先收成宽松对象视图再取字段：读的是「truthy 对象视图」
+     * 这个唯一出口（`~/lib/is-record` 的 `asRecord`），不是往 any 上直接查成员
+     * （`no-unsafe-member-access` / `no-unsafe-assignment` 要的正是这个形状）。 */
+    const renovate = asRecord(JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8")));
+    const packageRules = renovate?.packageRules;
+    const ruleList: unknown[] = Array.isArray(packageRules) ? packageRules : [];
+    const groupNames = ruleList.map((rule) => asRecord(rule)?.groupName);
     for (const group of groups) {
       expect(groupNames).toContain(group.groupName);
     }

@@ -210,6 +210,18 @@ export const GATES = {
     args: ["./check-env-contract.cjs"],
   },
   /**
+   * `@ts-nocheck` 的台账（ISSUE #5445，规范 §13.5.14）：双向对账 + 逐条理由。
+   *
+   * 与 `envContract` 同一形态 —— 钩子 D0 里那一步的同一份判定，`pnpm check:all` 只是给
+   * 没走钩子的入口一次完整验证机会。它**不吃类型数据**（纯读文件 + 正则，< 0.3s），
+   * 判的是「谁有权不进类型判决面」，与 `typecheck` / `check:scripts-types` 判的
+   * 「还剩多少条红」是两本账（不合并的理由见判据文件头）。
+   */
+  tsNocheckLedger: {
+    label: "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)",
+    args: ["./check-ts-nocheck-ledger.cjs"],
+  },
+  /**
    * **client chunk 体积预算**（ISSUE #1781，规范 §13.5.4）。
    *
    * **它不在 `all` 里**（`run: false`）：测量对象是 `next build` 的产物

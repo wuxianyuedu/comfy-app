@@ -11,6 +11,12 @@
  * 分组表（§12.12 同口径）。改分组 = 改 `renovate.json` 一处，这一层跟着变。
  */
 
+/* `unknown` 收窄成宽松对象视图的唯一出口是 `~/lib/is-record` 的 `asRecord`（全库 9 份
+ * 同形实现的收口，§12.18 复用优先）—— 这里不另写一份。它的返回值可能为 `null`，
+ * 所以下面一律读 `Record<string, unknown>` 的 `?.字段` 而不是做类型断言：
+ * `typescript/no-unsafe-type-assertion` 与 `no-unsafe-*` 一族要的正是这个形状。 */
+import { asRecord } from "../../src/lib/is-record.ts";
+
 /**
  * pnpm 侧的分组键（读 `renovate.json` 的 `matchManagers: ["npm"]` 那几个 groupName）。
  *
@@ -70,23 +76,6 @@ export function beijingDate(now = new Date()) {
 }
 
 /**
- * 未知值 → 普通对象（非对象 / null → 空对象），不做类型断言。
- * @param {unknown} value
- * @returns {Record<string, unknown>}
- */
-function asRec(value) {
-  if (typeof value !== "object" || value === null) {
-    return {};
-  }
-  /** @type {Record<string, unknown>} */
-  const out = {};
-  for (const [key, val] of Object.entries(value)) {
-    out[key] = val;
-  }
-  return out;
-}
-
-/**
  * `pnpm outdated --format json` 的一项是不是「devDependencies」。
  *
  * pnpm 的 JSON 形态里没有直接的 depType 字段，但 `dependents` 是它的反查面：
@@ -97,11 +86,11 @@ function asRec(value) {
  * @returns {"dev" | "prod"}
  */
 export function depKindOf(row) {
-  const dependents = asRec(row).dependents;
+  const dependents = asRecord(row)?.dependents;
   if (!Array.isArray(dependents)) {
     return "prod";
   }
-  const types = dependents.map((entry) => String(asRec(entry).type ?? ""));
+  const types = dependents.map((entry) => String(asRecord(entry)?.type ?? ""));
   return types.includes("devDependencies") && !types.includes("dependencies") ? "dev" : "prod";
 }
 
@@ -122,9 +111,9 @@ export function npmCandidates(raw) {
   /** @type {NpmCandidate[]} */
   const out = [];
   for (const [name, row] of Object.entries(raw)) {
-    const record = asRec(row);
-    const current = String(record.current ?? "").trim();
-    const target = String(record.latest ?? "").trim();
+    const record = asRecord(row);
+    const current = String(record?.current ?? "").trim();
+    const target = String(record?.latest ?? "").trim();
     if (current === "" || target === "" || current === target) {
       continue;
     }
@@ -170,10 +159,8 @@ export function cargoCandidates(output) {
     if (!m?.groups) {
       continue;
     }
-    const from = m.groups.from ?? "";
-    const to = m.groups.to ?? "";
-    const name = m.groups.name ?? "";
-    if (from === to) {
+    const { from, to, name } = m.groups;
+    if (from === undefined || to === undefined || name === undefined || from === to) {
       continue;
     }
     out.push({ name, current: from, target: to });

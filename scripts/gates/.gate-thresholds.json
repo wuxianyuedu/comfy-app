@@ -526,6 +526,15 @@
       "kind": "report",
       "strictness": "n/a",
       "why": "命中列表的默认展示条数（--limit 可调）：改它只动输出长度，不参与判定。"
+    },
+    {
+      "file": "scripts/gates/check-ts-nocheck-ledger.cjs",
+      "const": "MIN_REASON_CHARS",
+      "value": 12,
+      "unit": "字",
+      "kind": "threshold",
+      "strictness": "smaller-is-stricter",
+      "why": "`@ts-nocheck` 豁免理由的下限（ISSUE #5445 / §13.5.14.2）：调小就是把「历史遗留」这类占位说法放回来，而这一格要的正是答案。纯 ASCII 的理由只跳过长度这一档（构建期模块的英文一句已经完整），占位词表与光秃两项对它们照旧成立。"
     }
   ],
   "$notCovered": {
