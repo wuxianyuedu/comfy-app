@@ -12078,6 +12078,22 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 `--branches --merge` 同行不退到主流程，并反向钉住「一次也不写 ref」（`branch -D` / `git push` /
 `merge-pull` 一条都不许出现在调用清单里）。
 
+**落地的反面：PR 已关闭、没合并**（ISSUE #5458）。`is_merged=false` 这一格过去把两种状态压成
+同一个读数 —— 「还开着、在等 CI」与「已经关掉、不再有下一跑」。两者的下一动作**相反**：
+前者等绿了合并，后者别再当工作。折法只有一份实现（`scripts/ship/ship-pull-lifecycle.mjs`
+的 `pullLifecycleOf`，`--status` / `--branches` / `ship:branch-clean` 三处都 import 它）：
+`is_merged === true` ⇒ `merged`；`state === "closed"` 且没合 ⇒ `closed-unmerged`；其余 ⇒ `open`
+（`is_merged` 缺键 ⇒ `unknown`，按 #3059 不猜）。**这不是第二条落地判据**：`landed` 仍只由
+`is_merged === true` 给出，本条只回答「这条 PR 还在不在工作」。
+
+`closed-unmerged` 的现场（#5451 的 `pr-5451`）：平台删分支那道钩子对**有 PR 记录**的分支一律拒，
+吐回的是 `Not allow delete branch … cause it has active pull request.` / 「存在打开的 Pull Request」——
+与 `state=closed` 直接矛盾。这条报错在平台侧，改不了；本仓能做的是**不再把这样一条读成交付**：
+`--status` 对它不读 CI、不念绿（退 `2` 而不是 `0`，历史 build 的 `success` 是参考读数，
+不是「这一条要合」的证据），并当场念出真实出口。**「关掉一张误建的 PR 再清分支」这条路走不通**，
+要真收掉那条 ref，得先重开这张 PR 再合并，或在平台上以合并以外的方式收掉它的记录 ——
+这一点写在这里，是因为下一个人一定会再撞一次。
+
 **删的执行面**（ISSUE #5166）：`pnpm ship:branch-clean <分支名> [--yes]` 把上面这条读数接上删除 ——
 落地判据仍是 `branchLandingRows` 的 PR `is_merged`（窗口没取到退 2、未合并退 1），
 删与两边回读直接复用 `ship-platform.mjs` 的 `cleanBranch`，当前检出占着分支时删前

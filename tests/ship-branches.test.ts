@@ -317,6 +317,31 @@ describe("main()：--branches 只读，且一次也不删", () => {
     expect(f.calls.some((c) => /branch -[dD]/.test(c))).toBe(false);
   });
 
+  it("关闭未合并的 PR ⇒ 逐条念生命周期，并说清平台那条钩子为什么拒删（#5458）", async () => {
+    const closedUnmerged = {
+      ...pull(5451, "pr-5451", false),
+      state: "closed",
+    };
+    const f = branchesMainIo({
+      pulls: [closedUnmerged],
+      branchList: "master\tm1\npr-5451\tx1\n",
+    });
+    const code = await main({
+      args: ["--branches"],
+      env: {},
+      run: f.run,
+      log: (l: string) => f.log.push(l),
+    });
+    /* 落地判定一个字没改：没合并仍然是「别删」（退 1 的提醒）。 */
+    expect(code).toBe(CODE.RED);
+    const text = f.log.join("\n");
+    expect(text).toContain("PR=已关闭、未合并");
+    expect(text).toContain("已关闭且没合并");
+    expect(text).toContain("#5458");
+    /* 读数仍是一次也不删。 */
+    expect(f.calls.some((c) => /branch -[dD]/.test(c))).toBe(false);
+  });
+
   it("与显式动作同行 ⇒ 退 2，且一次平台请求都不发（读数不许被推断成动作）", async () => {
     const f = branchesMainIo({ pulls: [], branchList: "master\tm1\n" });
     const code = await main({

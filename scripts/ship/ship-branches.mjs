@@ -40,6 +40,7 @@
 import { cnbJson } from "./ship-exec.mjs";
 import { asArray } from "./ship-build.mjs";
 import { CODE, pullRecordForBranch } from "./ship-core.mjs";
+import { pullLifecycleOf, pullLifecycleText } from "./ship-pull-lifecycle.mjs";
 
 /**
  * 防失控上限（ISSUE #3058）：**不是**取数窗口的目标大小 —— 正常终止只看平台形状
@@ -371,8 +372,13 @@ export function runBranches(ctx) {
   );
   for (const r of rows) {
     const pr = r.pr ? `#${r.pr}` : "无 PR";
+    /* 生命周期只是**读数**（ISSUE #5458）：`landed` 仍只由 `is_merged === true` 给出。
+     * 它补的是另一件事 —— 「关闭未合并」与「还开着在等」在 `is_merged=false` 上长得
+     * 一模一样，而两者的下一动作相反（前者别再当工作、后者等 CI）。 */
+    const lifecycle = r.pr ? pullLifecycleOf(r) : "unknown";
     log(
       `  ${r.verdict.padEnd(18)} ${VERDICT_TEXT[r.verdict]} · ${r.name} · ${pr} is_merged=${r.isMerged === null ? "?" : String(r.isMerged)}` +
+        ` PR=${r.pr ? pullLifecycleText(lifecycle) : "—"}` +
         ` merged_by=${r.mergedBy ? "有" : "无"} 远端=${r.remote ? "在" : "无"}${
           r.current ? " · ← 当前分支" : ""
         } (sha ${r.sha.slice(0, 8)})`,
@@ -398,6 +404,20 @@ export function runBranches(ctx) {
   if (blind.length > 0) {
     log("[ship] 有分支落在窗口外 ⇒ 「我没取到」不等于「它没合并」，按没结论收（退 2）。");
     return CODE.NOT_RUN;
+  }
+  const closedUnmerged = rows.filter((r) => r.pr && pullLifecycleOf(r) === "closed-unmerged");
+  if (closedUnmerged.length > 0) {
+    /* #5458 的现场：这些 PR 已关闭且没合并，平台那条钩子**不许删它们的分支**
+     * （报错说的是「有打开的 PR」，与 `state=closed` 直接矛盾）。所以这里不冒充
+     * 「可删」，把真实出口念出来 —— 否则「关掉一张误建的 PR 再清分支」这条路
+     * 会被读成「还没合并、等等就能删」。 */
+    log(
+      `[ship] 其中 ${closedUnmerged.length} 条的 PR **已关闭且没合并**（${closedUnmerged
+        .map((r) => r.name)
+        .join(" / ")}）⇒ 分支不许删，也不是「等工作」：` +
+        "平台不允许删还有 PR 记录的分支（关闭未合并的 PR 会一直占着那条 ref；" +
+        "报错原话是「有打开的 Pull Request」，与 state=closed 矛盾 —— ISSUE #5458）。",
+    );
   }
   if (open.length > 0) {
     log("[ship] 有分支的 PR 没合并或不存在 ⇒ 那些条不许删（退 1 是提醒，不是失败）。");
