@@ -198,7 +198,7 @@ function reportPullConflict({ run, log, slug, number, baseRef, via }) {
  *   frags: string[],
  *   baseRef: string | null,
  *   baseBranch: string | null,
- *   explicitTitle?: string | null,
+ *   explicitTitle?: string | null, titleFallback?: string | null,
  *   handle?: string | null,
  *   prBody?: string | null,
  * }} ctx
@@ -314,6 +314,7 @@ export function createOrReusePull(ctx) {
     log,
     baseRef: baseForDiff,
     explicit: explicitTitle,
+    fallback: ctx.titleFallback,
   });
   if (!title) {
     log(
@@ -522,7 +523,7 @@ export function reportVerdict(ctx) {
  *   up: Upstream,
  *   merge: boolean,
  *   buildState: "green"|"red"|"cancelled"|"running"|"unknown",
- *   explicitTitle?: string | null,
+ *   explicitTitle?: string | null, titleFallback?: string | null,
  *   branch?: string | null,
  *   landed?: {title: string, sha: string, verified: boolean} | null,
  *   cleanBranch?: boolean,
@@ -550,10 +551,8 @@ export function mergeAndVerify(ctx) {
     /* 一份「落进主干的那一行」的快照，由本函数在**验真之后**填。
      * 传不传都行（不传就是没人要这份读数），所以老的调用形状不会坏。 */
     landed = null,
-    /* 同上：不传按「没要清理」念，与旗标默认关的口径一致。 */
     cleanBranch = false,
-    /* preflight 钉住的分支名（见 JSDoc）：不传则跳过合并前的漂移复核。 */
-    branch = null,
+    branch = null /* preflight 钉住的分支名（见 JSDoc）：不传则跳过漂移复核。 */,
   } = ctx;
   if (!merge) {
     log("[ship] 未给 --merge ⇒ 停在判决处。合并是显式动作。");
@@ -667,6 +666,7 @@ export function mergeAndVerify(ctx) {
     baseRef: baseForTitle,
     explicit: explicitTitle,
     platform: platformTitle,
+    fallback: ctx.titleFallback,
   });
   if (!title) {
     log(

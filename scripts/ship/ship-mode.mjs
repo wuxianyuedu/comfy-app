@@ -31,6 +31,7 @@
 import readline from "node:readline";
 
 import { cleanBranch, mergeAndVerify } from "./ship-platform.mjs";
+import { noCommitTitleFallback } from "./ship-title.mjs";
 import { closeIssues } from "./ship-close.mjs";
 
 /** 模式词表（唯一出处；`ship-args.mjs` 与文档都从这里取）。 */
@@ -140,7 +141,9 @@ export function makeStdinConfirm(io = {}) {
  *   run: (cmd: string, args: string[]) => import("./ship-exec.mjs").ExecResult,
  *   log: (s: string) => void,
  *   want: (phase: string) => boolean,
- *   opt: { merge: boolean, closeIssue: boolean, closeIssueNumbers: number[], cleanBranch: boolean, asMerged: number | null, title: string | null },
+ *   opt: { merge: boolean, closeIssue: boolean, closeIssueNumbers: number[], cleanBranch: boolean,
+ *     asMerged: number | null, title: string | null, noCommit?: boolean, message?: string | null,
+ *     messageFile?: string | null },
  *   modeConfirm: boolean,
  *   confirmStep: (label: string, detail?: string) => Promise<boolean>,
  *   confirmSkipped: string[],
@@ -208,6 +211,7 @@ export async function runFinalStages(ctx) {
           merge: opt.merge,
           buildState,
           explicitTitle: opt.title,
+          titleFallback: noCommitTitleFallback(opt),
           /* preflight 钉住的分支名：合并前第二道漂移复核要用。 */
           branch,
           landed,
