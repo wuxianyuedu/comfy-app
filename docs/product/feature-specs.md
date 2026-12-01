@@ -942,8 +942,9 @@
   与「复制去重投」：后者把该次提交的**全部参数**折成 JSON 复制到剪贴板
   （ISSUE #4769）——载荷形状 `{ mode, inputs }`（模式码 + 模式契约口 → 值），
   与详情弹窗的「工坊参数」表同一套派生；粘贴侧是测试模型的 JSON 输入模式
-  （FR-LM-07）。缩略图点开走图片查看器（原尺寸 / 缩放 / 拖拽），视频仍按视频
-  渲染；「详情」是独立按钮，点图不再弹任务详情。
+  （FR-LM-07）。缩略图点开走统一查看器：图片进图片查看器（原尺寸 / 缩放 / 拖拽），
+  视频进视频查看器（原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长）；
+  「详情」是独立按钮，点图不再弹任务详情。
   行级动作还有「重试」（#4841 起为**带参预填**，防误触）：点击不再直接复投，
   而是取详情 + 模式契约、按 `buildModelTestRetryPayload` 折成载荷
   （`{ mode, inputs, sourceTaskId, workflowId? }`），工作区带到「测试模型」页——
@@ -974,7 +975,8 @@
 - 需求：任务详情在历史列表内的弹窗查看（产物网格 + 参数表 +
   comfy-cli 原始输出 + 打开目录）。
 - 行为与验收：详情是弹窗不是独立路由（「在这里点开就显示详情」）；
-  产物行带 `localPath` / `mediaType` / seed / 宽高，每张产物都可点开看大图；
+  产物行带 `localPath` / `mediaType` / seed / 宽高，每张产物都可点开查看
+  （图片进图片查看器看大图，视频进应用内统一视频查看器）；
   `raw-cli` 是 comfy-cli 完整原始输出（排障用，不加工）；
   打开目录走 FR-OP-05 的闸门（`setting.revealPath`，不依赖协议助手）。
   参数按来源分块：**工坊参数**按该任务模式的生效契约口枚举（配置里删掉的口
@@ -2178,6 +2180,8 @@
   ④ 空库给出「先去历史加入资产」的引导，不是白屏。
   ⑤ 内容区用**不封顶**档（`width="full"`，#5002）：左侧目录树贴齐页面内容区左边距
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
+  ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
+  （原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，Esc 关闭）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-04）、
@@ -2206,7 +2210,9 @@
 - 行为与验收：① 入库时把 `task.params` 原样快照进 `asset.params`；
   ② 资产详情弹窗把快照折成可读参数表（已知键译名、未知键保底原样）；
   ③ 「复制参数 JSON」把同一份快照送进剪贴板（与历史「复制去重投」同语义）；
-  ④ 无参数的资产（如手工上传）如实显示「缺生成参数」，不编造。
+  ④ 无参数的资产（如手工上传）如实显示「缺生成参数」，不编造；
+  ⑤ 详情左侧预览与资产卡同口径：图片点开进图片查看器，视频点开进应用内
+  统一视频查看器（原生控件播放 / 进度 / 音量 / 全屏）。
 - 落点：`src/server/api/routers/asset.ts`（`asset.detail`）、
   `src/components/studio/assets/AssetDetailModal.tsx`、
   `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）

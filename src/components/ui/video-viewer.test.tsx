@@ -1,0 +1,136 @@
+/** 通用视频查看器的契约（ISSUE #5556）：看全一个视频这件事只允许一处实现。
+ * 用例钉的是「用户能拿到什么」而不是内部状态：标题 / 原始像素尺寸 / 时长、原生播放控件、
+ * 统一关闭出口、失败兜底，以及缩略图是按钮（键盘可达）且调用处已判定的视频不被后缀推翻。
+ * happy-dom 不会真的去加载媒体：用例自己把 `videoWidth` / `videoHeight` / `duration`
+ * 打上去再触发 `loadeddata` / `durationchange`，这正是真实浏览器里读到的那两个时刻。 */
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { VideoViewer, ViewableVideo } from "./video-viewer";
+
+afterEach(cleanup);
+
+const SRC = "https://example.test/result.mp4";
+
+/** 模拟视频元数据到达，并把尺寸 / 时长交给组件。 */
+function emitMetadata(
+  container: HTMLElement,
+  {
+    width = 1280,
+    height = 720,
+    duration = 5,
+  }: { duration?: number; height?: number; width?: number } = {},
+) {
+  const video = container.querySelector("video");
+  expect(video, "画布里应当有一个 video").not.toBeNull();
+  Object.defineProperty(video, "videoWidth", { value: width, configurable: true });
+  Object.defineProperty(video, "videoHeight", { value: height, configurable: true });
+  Object.defineProperty(video, "duration", { value: duration, configurable: true });
+  fireEvent.loadedData(video!);
+  fireEvent.durationChange(video!);
+}
+
+function viewerSlot(): HTMLElement | null {
+  return document.querySelector('[data-slot="video-viewer"]');
+}
+
+describe("VideoViewer", () => {
+  it("src 为 null 时什么都不渲染（调用处用它表达「关着」）", () => {
+    const { container } = render(<VideoViewer onClose={() => undefined} src={null} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("渲染原生播放控件，并默认静音自动播放（浏览器自动播放策略下仍能起播）", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const video = viewerSlot()?.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video!.controls).toBe(true);
+    expect(video!.autoplay).toBe(true);
+    expect(video!.muted).toBe(true);
+    expect(video!.getAttribute("preload")).toBe("auto");
+  });
+
+  it("头部给标题、原始像素尺寸与时长（读自元数据到达后的元素）", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    expect(screen.getByText("运行结果")).not.toBeNull();
+
+    emitMetadata(viewerSlot()!, { width: 1920, height: 1080, duration: 65 });
+    expect(viewerSlot()!.textContent).toContain("1920 × 1080");
+    expect(viewerSlot()!.textContent).toContain("1m05s");
+  });
+
+  it("时长未知时只显示尺寸，不画空盒子", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    emitMetadata(viewerSlot()!, { duration: Number.NaN });
+    expect(viewerSlot()!.textContent).toContain("1280 × 720");
+    expect(viewerSlot()!.textContent).not.toContain("NaN");
+  });
+
+  it("关闭按钮是显式的统一出口", () => {
+    const onClose = vi.fn();
+    render(<VideoViewer onClose={onClose} src={SRC} />);
+    fireEvent.click(within(viewerSlot()!).getByLabelText("关闭"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("视频加载失败时给兜底文案，不画黑屏", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const video = viewerSlot()!.querySelector("video")!;
+    fireEvent.error(video);
+    expect(viewerSlot()!.textContent).toContain("视频不可用");
+  });
+
+  it("label 优先于 alt，都没有时回退到通用文案", () => {
+    const labelled = render(
+      <VideoViewer alt="封面" label="最终成片" onClose={() => undefined} src={SRC} />,
+    );
+    expect(labelled.getByText("最终成片")).not.toBeNull();
+    cleanup();
+
+    render(<VideoViewer onClose={() => undefined} src={SRC} />);
+    expect(screen.getByText("视频查看")).not.toBeNull();
+  });
+});
+
+describe("ViewableVideo", () => {
+  it("默认只渲染视频缩略图（循环静音预览），点一下才出现查看器", () => {
+    const view = render(<ViewableVideo alt="结果视频" src={SRC} />);
+    const thumb = view.container.querySelector("video");
+    expect(thumb).not.toBeNull();
+    expect(thumb!.autoplay).toBe(true);
+    expect(thumb!.loop).toBe(true);
+    expect(viewerSlot()).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "查看视频：结果视频" }));
+    expect(viewerSlot()).not.toBeNull();
+  });
+
+  it("关闭查看器后缩略图还在（查看器不吞掉触发布局）", () => {
+    render(<ViewableVideo alt="结果视频" src={SRC} />);
+    fireEvent.click(screen.getByRole("button", { name: "查看视频：结果视频" }));
+    fireEvent.click(within(viewerSlot()!).getByLabelText("关闭"));
+    expect(viewerSlot()).toBeNull();
+    expect(document.querySelector("video")).not.toBeNull();
+  });
+
+  it("缩略图是按钮，键盘可达（Enter 能打开查看器）", async () => {
+    const user = userEvent.setup();
+    render(<ViewableVideo alt="结果视频" src={SRC} />);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "查看视频：结果视频" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(viewerSlot()).not.toBeNull();
+  });
+
+  it("调用处已判定的视频不被后缀推翻（ComfyUI 会把视频帧存成 .png）", () => {
+    const view = render(<ViewableVideo alt="结果视频" src="https://example.test/frame.png" />);
+    expect(view.container.querySelector("video")).not.toBeNull();
+    expect(view.container.querySelector("img")).toBeNull();
+  });
+
+  it("没有 src 时整块不渲染", () => {
+    const view = render(<ViewableVideo alt="x" src={null} />);
+    expect(view.container.innerHTML).toBe("");
+  });
+});

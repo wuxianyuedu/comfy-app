@@ -115,6 +115,10 @@ export const NO_STORY_REASON = new Map([
     "view-tab-active.tsx",
     "页签可见性的 Context Provider（#4598）：无 DOM 形态，判据在 use-interval.test.ts 与 ViewActions.test.tsx（同 use-*.ts「只测不看」的口径）",
   ],
+  [
+    "video-viewer.tsx",
+    "查看器要真实可播放的视频源才有东西看；`.storybook/assets/` 只生成静态图（见 `.storybook/data-sources.tsx` 的 media 值源），story 只能摆一个永远失败的壳。行为判据在 video-viewer.test.tsx，视觉验收走历史页真实视频产物的截图",
+  ],
 ]);
 
 /**

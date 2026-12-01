@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import { Folder, X } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { isVideo } from "~/lib/media/media";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -328,16 +328,14 @@ export function HistoryDetailModal({
                           className="group border-border-subtle relative overflow-hidden rounded-xl border"
                           key={img.localPath}
                         >
-                          {/* 任务详情里的每一张产物都可以点开看大图（原始大小 /
- 缩放 / 拖拽平移）—— 缩略图是方形的`object-cover`，
- 看不到整张图，此前也没有任何放大入口。视频仍按视频
- 渲染（`ViewableImage` 的查看器只服务图片）。 */}
+                          {/* 任务详情里的每一张产物都可以点开查看（图片走
+ 缩放 / 拖拽平移；视频走原生控件的播放器）—— 缩略图是方形的
+ `object-cover`，看不到完整画面，此前视频也没有任何放大入口。 */}
                           {isVideo(img.localPath) ? (
-                            <MediaThumbnail
-                              alt=""
-                              autoPlay
+                            <ViewableVideo
+                              alt="任务产物"
                               className="h-44 w-full object-cover"
-                              loop
+                              label={`任务产物 ${index + 1}`}
                               src={img.localPath}
                             />
                           ) : (

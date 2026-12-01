@@ -3,6 +3,7 @@
 /* 资产卡渲染优化回归（ISSUE #5198）：memo 包裹 + 回调上报 id。 */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { AssetCard } from "./AssetCard";
 import type { AssetListItem } from "./hooks/use-asset-library";
@@ -46,5 +47,17 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     expect(onRemove).toHaveBeenCalledWith(asset.id);
     fireEvent.click(screen.getByLabelText(`移动 ${asset.name} 到其他目录`));
     expect(onMove).toHaveBeenCalledWith(asset.id);
+  });
+
+  it("视频资产点开走统一视频查看器（#5556）", async () => {
+    const videoAsset = {
+      ...asset,
+      localPath: "/api/assets/clip.mp4",
+      mediaType: "video",
+    } satisfies AssetListItem & { createdAt: string };
+    render(<AssetCard asset={videoAsset} onOpenDetail={() => undefined} onRemove={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: `查看视频：${asset.name}` }));
+    expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
   });
 });

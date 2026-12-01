@@ -10,8 +10,8 @@ import { memo } from "react";
 import { FileText, FolderInput, Music, Settings2, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 
@@ -63,12 +63,10 @@ export const AssetCard = memo(function AssetCard({
             无预览
           </span>
         ) : isVideo ? (
-          <MediaThumbnail
+          <ViewableVideo
             alt={asset.name}
-            autoPlay
             className="h-full w-full object-cover"
-            loop
-            muted
+            label={asset.name}
             src={asset.localPath}
           />
         ) : asset.mediaType === "image" ? (
