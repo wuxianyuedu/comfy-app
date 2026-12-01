@@ -127,10 +127,20 @@ describe("分组（groupCandidates）", () => {
     // tauri 族不许落进 dev/prod 组（壳与前端共用一套 IPC 契约，要一起抬）。
     const prodNames = (groups[1]?.candidates ?? []).map((item) => item.name);
     expect(prodNames).toEqual(["a"]);
-    const renovate = JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8"));
-    const groupNames = (renovate.packageRules ?? []).map(
-      (rule: { groupName?: string }) => rule.groupName,
-    );
+    const renovate: unknown = JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8"));
+    const packageRules: Array<unknown> =
+      renovate !== null &&
+      typeof renovate === "object" &&
+      "packageRules" in renovate &&
+      Array.isArray(renovate.packageRules)
+        ? renovate.packageRules
+        : [];
+    const groupNames = packageRules.map((rule) => {
+      if (rule !== null && typeof rule === "object" && "groupName" in rule) {
+        return typeof rule.groupName === "string" ? rule.groupName : undefined;
+      }
+      return undefined;
+    });
     for (const group of groups) {
       expect(groupNames).toContain(group.groupName);
     }

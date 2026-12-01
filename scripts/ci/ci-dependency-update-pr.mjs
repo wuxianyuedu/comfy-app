@@ -435,7 +435,7 @@ export async function main(io) {
   }
   const failures = results
     .filter(({ result }) => !result.ok)
-    .map(({ result }) => /** @type {{detail: string}} */ (result).detail);
+    .map(({ result }) => (result.ok ? "" : result.detail));
   if (failures.length > 0) {
     log(`[deps] 失败 ${String(failures.length)} 组：`);
     for (const detail of failures) {

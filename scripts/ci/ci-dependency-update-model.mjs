@@ -70,6 +70,23 @@ export function beijingDate(now = new Date()) {
 }
 
 /**
+ * 未知值 → 普通对象（非对象 / null → 空对象），不做类型断言。
+ * @param {unknown} value
+ * @returns {Record<string, unknown>}
+ */
+function asRec(value) {
+  if (typeof value !== "object" || value === null) {
+    return {};
+  }
+  /** @type {Record<string, unknown>} */
+  const out = {};
+  for (const [key, val] of Object.entries(value)) {
+    out[key] = val;
+  }
+  return out;
+}
+
+/**
  * `pnpm outdated --format json` 的一项是不是「devDependencies」。
  *
  * pnpm 的 JSON 形态里没有直接的 depType 字段，但 `dependents` 是它的反查面：
@@ -80,13 +97,11 @@ export function beijingDate(now = new Date()) {
  * @returns {"dev" | "prod"}
  */
 export function depKindOf(row) {
-  const dependents = /** @type {{dependents?: unknown}} */ (row ?? {}).dependents;
+  const dependents = asRec(row).dependents;
   if (!Array.isArray(dependents)) {
     return "prod";
   }
-  const types = dependents.map((entry) =>
-    String(/** @type {{type?: unknown}} */ (entry ?? {}).type ?? ""),
-  );
+  const types = dependents.map((entry) => String(asRec(entry).type ?? ""));
   return types.includes("devDependencies") && !types.includes("dependencies") ? "dev" : "prod";
 }
 
@@ -107,7 +122,7 @@ export function npmCandidates(raw) {
   /** @type {NpmCandidate[]} */
   const out = [];
   for (const [name, row] of Object.entries(raw)) {
-    const record = /** @type {{current?: unknown, latest?: unknown}} */ (row ?? {});
+    const record = asRec(row);
     const current = String(record.current ?? "").trim();
     const target = String(record.latest ?? "").trim();
     if (current === "" || target === "" || current === target) {
@@ -155,7 +170,9 @@ export function cargoCandidates(output) {
     if (!m?.groups) {
       continue;
     }
-    const { from, to, name } = /** @type {{from: string, to: string, name: string}} */ (m.groups);
+    const from = m.groups.from ?? "";
+    const to = m.groups.to ?? "";
+    const name = m.groups.name ?? "";
     if (from === to) {
       continue;
     }
