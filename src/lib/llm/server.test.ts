@@ -36,7 +36,7 @@ import {
   llmProviderRepository,
   remoteModelRepository,
 } from "~/lib/core/repository-user";
-import { getTestDb, seedRemoteModel } from "../../../tests/helpers/test-db";
+import { getTestDb, insertRawLlmConfigRow, seedRemoteModel } from "../../../tests/helpers/test-db";
 import { z } from "zod";
 
 const tdb = getTestDb();
@@ -334,6 +334,39 @@ describe("getConfigForClient", () => {
 
     const out = await getConfigForClient();
     expect(out.extraModels).toEqual(["misplaced"]);
+  });
+
+  it("llmConfig 一行都没有时，远端表条目照样下发（ISSUE #5440 复现）", async () => {
+    /* 复现的是「整页空态」：先把 `llmConfig` 清空，只留 `remoteModel` 表里那条启用的
+     * 远端模型。修复前 `extraModels` 恒为 `[]` —— 模型适配页据此派生候选清单，
+     * 于是空态，而服务端其余读数全绿、一声不响。 */
+    const out = await getConfigForClient();
+    expect(out.extraModels).toEqual([]);
+
+    seedRemoteModel(tdb, { name: "tbl-remote", baseUrl: "https://t/v1", kind: "image" });
+    const withRemote = await getConfigForClient();
+    expect(withRemote.extraModels).toEqual([
+      {
+        name: "tbl-remote",
+        baseUrl: "https://t/v1",
+        kind: "image",
+        providerId: null,
+        hasApiKey: false,
+      },
+    ]);
+  });
+
+  it("llmConfig 行的 id 不是 singleton 时，远端表条目照样下发（ISSUE #5440）", async () => {
+    /* 同一件事的另一形态：表里**有一行**，但 id 是历史 / 手写 / 迁移写出的别的值
+     * （`findSingleton()` 按字面量 `id = 'singleton'` 取，取不到）。修复前那一行存在
+     * 与否决定远端候选的生死，而这与 `remoteModel` 表毫无关系。 */
+    // 仓储只会写 "singleton"，这种形态只能直接种行。
+    insertRawLlmConfigRow("1");
+    seedRemoteModel(tdb, { name: "tbl-remote", baseUrl: "https://t/v1" });
+
+    const out = await getConfigForClient();
+    const names = out.extraModels.map((e) => (typeof e === "string" ? e : e.name));
+    expect(names).toContain("tbl-remote");
   });
 });
 

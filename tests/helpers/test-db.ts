@@ -594,6 +594,29 @@ function encryptSeedLlmKey(plain: string | null | undefined): string | null {
   return encryptLlmKey(plain);
 }
 
+/**
+ * 直接往 `llmConfig` 插一行指定 id 的配置（不合规形态的夹具）。
+ *
+ * 仓储只会写 `id = "singleton"`（`upsertSingleton` 的 `findSingleton` 也按这个字面量读），
+ * 而**历史 / 手写 / 迁移**会在那张表里留下别的 id。要复现那一形态（ISSUE #5440：一行 id
+ * 写偏就让「模型适配」页整页空态），夹具必须造得出「表里有行、但读侧取不到」的状态 ——
+ * 走仓储造不出来。
+ */
+export function insertRawLlmConfigRow(id: string, over: { extraModels?: unknown } = {}): void {
+  insertInto("llmConfig", {
+    id,
+    provider: "local",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "",
+    extraModels: over.extraModels === undefined ? null : JSON.stringify(over.extraModels),
+    apiKey: null,
+    temperature: 0.7,
+    temperatureByTask: null,
+    maxTokens: 2048,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 export function seedUser(
   _tdb: TestDb,
   input: { email: string; id: string; name?: string | null },
