@@ -10,8 +10,13 @@
   副本），只记每份属于哪一类与它凭什么还进不了类型面。
 
 - 同一轮修掉一处**让整份 `pr-gate.yml` 解析失败**的写法（PR #5537 的 CI 现场）：
-  新加那一格的 step 名以反引号开头（`` - name: `@ts-nocheck` 台账 ``），而**以反引号开头的
-  裸标量是 YAML 的保留字符** ⇒ 整份 workflow 不可解析（`Plain value cannot start with
-  reserved character \``），GA 侧因此一行都跑不起来，`受影响用例`/`固定结构用例` 两格的
-  失败是它的下游而不是自身读数。改成带引号的字符串形态（`` - name: '`@ts-nocheck` 台账' ``），
-  名字逐字不变（门格总账 / `GA_STEP_RE` 仍认同一格）。
+  新加那一格的名字以反引号开头，而**以反引号开头的裸标量是 YAML 的保留字符** ⇒ 整份
+  workflow 不可解析（`Plain value cannot start with reserved character`），GA 侧因此一行都
+  跑不起来，`受影响用例`/`固定结构用例` 两格的失败是它的下游而不是自身读数。改成带引号的
+  字符串形态，名字逐字不变（门格总账 / `GA_STEP_RE` 仍认同一格）。
+
+- 新增一步要同批改的**另一处登记**（PR #5543 的 CI 现场同一格）：钩子的 D0 多一步，
+  `scripts/base-check/declared-hook-steps.mjs` 的 `DECLARED_D0_STEPS` 就得跟着登记，
+  否则 `tests/commit-gate-tier.test.ts` 的双向对账会点名「钩子里有而注册表里没有」，
+  外带「D0 名单不是同一批」与步骤总数差一条两条。这条登记与 `.ps1` 那份同属一类：
+  判据在，登记没跟上。
