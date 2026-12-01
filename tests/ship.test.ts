@@ -11266,6 +11266,18 @@ describe("ship --status：目标解析与退码映射（ISSUE #3811）", () => {
     expect(statusExitCode({ ...base, ciState: "cancelled" as const })).toBe(CODE.CI_PENDING);
     expect(statusExitCode({ ...base, ciState: "no-build" as const })).toBe(CODE.CI_PENDING);
     expect(statusExitCode({ ...base, ciState: "not-read" as const })).toBe(CODE.NOT_RUN);
+    /* 生命周期先于 CI 收口（#5458）：关闭未合并的 PR 拿它的历史绿读数念绿 = 把
+     * 「已放弃」读成「已交付」；缺键也不猜。不传 `pullLifecycle`（老调用形状）时
+     * 与引入这一格之前逐字一致（按 open 读）。 */
+    expect(
+      statusExitCode({
+        ...base,
+        ciState: "green" as const,
+        pullLifecycle: "closed-unmerged" as const,
+      }),
+    ).toBe(CODE.NOT_RUN);
+    expect(statusExitCode({ ...base, pullLifecycle: "unknown" as const })).toBe(CODE.NOT_RUN);
+    expect(statusExitCode({ ...base, pullLifecycle: "merged" as const })).toBe(CODE.GREEN);
     /* 分支没提过 PR：窗口取满是正面事实（退 1 提醒），扫到上界是没取到（退 2）。 */
     expect(
       statusExitCode({ ...base, pullFound: false, windowComplete: true, ciState: "not-read" }),
@@ -11528,6 +11540,41 @@ describe("ship --status：只读状态口整链（ISSUE #3811，假执行者）"
     const code = await runMain(f, ["--status", "3810"]);
     expect(code).toBe(CODE.CI_PENDING);
     expect(f.log.join("\n")).toContain("CI：在跑");
+  });
+
+  it("关闭未合并的 PR ⇒ 2（没有结论）：不再读 CI、不念绿，出口念「它没有下一跑」（#5458）", async () => {
+    /* 现场（#5451）：`state=closed` + `is_merged=false`，而它的历史 build 是绿的 ——
+     * 照旧念绿会把「已放弃」读成「已交付」。 */
+    const closedUnmerged = {
+      status: 200,
+      data: {
+        ...OPEN_PULL.data,
+        state: "closed",
+        is_merged: false,
+        mergeable_state: "mergeable",
+      },
+    };
+    const f = statusIo({
+      pull: closedUnmerged,
+      builds: [
+        {
+          sn: "cnb-old1",
+          sha: "d02ec96364d5f3713b77c91b0d3fe789878f1747",
+          event: "pull_request",
+          createTime: "2026-11-14T10:00:00Z",
+        },
+      ],
+      buildStatus: GREEN_STATUS,
+    });
+    const code = await runMain(f, ["--status", "3810"]);
+    const text = f.log.join("\n");
+    expect(code).toBe(CODE.NOT_RUN);
+    expect(text).toContain("lifecycle=closed-unmerged");
+    expect(text).toContain("已关闭、未合并");
+    expect(text).not.toContain("CI：绿");
+    /* 那条 build 读数的命令一次也没发出去 —— 不是「念了但被覆盖」。 */
+    expect(f.calls.some((c) => c.includes("get-build-logs"))).toBe(false);
+    expect(f.calls.some((c) => c.includes("get-build-status"))).toBe(false);
   });
 
   it("分支名目标：清单窗口取满且没命中 ⇒ 1（没提过 PR，与 --branches 同判）", async () => {
