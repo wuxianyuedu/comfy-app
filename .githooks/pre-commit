@@ -619,6 +619,12 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 模块循环依赖（规范 12.7）：环的症状是「import 顺序变了就 undefined is not a
   # function」，排查成本极高，因此把「无环」做成**硬闸**（存量已清零）。
   run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
+  # 断链 import（规范 12.7.1 / ISSUE #5441）：说明符指向仓库内、磁盘上没有落点。
+  # 这一格此前由 scripts/devtools/repair-imports.cjs 兜着 —— 那份脚本自称「一次性」，
+  # 实际是一整套「跑 tsc → 解析 TS2307 → 改写 import」，于是它既不在类型判决面
+  # （自己带 @ts-nocheck），也不在门禁链的盘点里。现在判定归这条判据（只报不改），
+  # 改写没有自动化执行者（要的话先立单评估）。与循环依赖同一套模块图解析口径。
+  run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   # 入口包的**重依赖静态可达性**（规范 §12.19 / 02 §2.9）：barrel 里转出一个吃
   # `@xyflow/react` 的模块，而入口静态 import 那个 barrel —— 两件都正常，合起来就是
   # 首屏多下载一整个画布引擎，且**没有任何既有判据会红**（实测入口静态可达 692 个模块、

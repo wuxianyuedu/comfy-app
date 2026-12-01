@@ -76,7 +76,10 @@ const LEDGER: Array<string> = [
    *  而「剥注释」是拆得最干净的那一块（不回答「算不算违规」）。
    *  它仍是纯 Node 门禁层，不能 import TS 那份 helper。 */
   "scripts/ui-primitives/ui-primitives-engine.cjs",
-  "scripts/gates/lib-node-only-scan.mjs",
+  /* ISSUE #5441：扫描器搬进 `scripts/gates/scan/` 之后，它自己的那份副本也没了 ——
+   * `stripComments` 收进 `scripts/gates/scan/module-graph.mjs`（断链判定与它共用）。
+   * 同一份模块图口径在 `module-graph.mjs` 里仍是一份实现，所以那里继续登记。 */
+  "scripts/gates/scan/module-graph.mjs",
   // —— 视图层守卫用例里的那一型（就是 NAIVE 台账点名的缺陷形状）——
   "src/components/studio/workflow-editor/fit-viewport-source-guard.test.ts",
   "src/components/studio/workflow-editor/workflow-canvas-io-isolation-guard.test.ts",
