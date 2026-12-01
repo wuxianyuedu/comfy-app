@@ -13364,3 +13364,54 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
   `changelog.d/4300-ci-recipe-merge-tree.md`。
 
 ---
+
+---
+
+#### 13.5.44 「读取的树」补齐三方 sha 对账：判的是哪棵树，与 PR 头部提交是什么关系（ISSUE #5427，2026-12-01）
+
+- **单子问的那句话**：一条分支**前一笔提交红、后一笔已修**，而判决面把它读成「PR 的红」。
+  现场：GA `pr-gate` 的 `typecheck-db-format` 报出两处 `TS2307`（`HomePage.tsx` 的
+  `./LocalComputeCard` / `./HomeModelOverview`），而分支上 `604e7f738` 就删了那两张卡、
+  `d13a67e73` 清掉了死 mock、`0226e6a23` 补上了 import —— 本地在 `0226e6a23` 上
+  `tsc --noEmit` 无输出，三份用例 17 条全绿。
+- **病灶不在「检出错了树」，在「读数让人读错」**：`[ci-run-tool]` 那一行过去只有一条
+  解释路径 —— 见得到 `CNB_COMMIT` 就念它，见不到就写死「**非平台检出**」。而 GA 的
+  PR 档**从来不注入 `CNB_COMMIT`**（它是 CNB 平台的变量），于是每一个 GA 跑都被归进
+  「本地 / 非平台」那一桶。读者拿这句话去核 PR 顶端时没有任何抓手，只能自己推 ——
+  而推出来的第一个结论（「改完了却没重跑 CI」）恰好是错的。
+
+  | 场 | 谁给的 | 是什么 |
+  | --- | --- | --- |
+  | 检出 `HEAD` | 本地 git | 镜像格推过来、CNB 侧判的那一笔 |
+  | `tree` | 本地 git | `HEAD^{tree}` —— 合成 merge 与源分支顶端 sha 必然不同，**内容**是否同一只有它说得清 |
+  | `run` | `MIRROR_RUN_SHA`（`github.sha`） | 这跑**名义上**判的那笔；`repository_dispatch` 上它落镜像仓 master HEAD |
+  | `PR 顶端` | `MIRROR_PR_HEAD_SHA`（payload 的 `cnb_commit`，回退 `CNB_COMMIT`） | 源分支顶端 |
+  | 合成 merge | `MIRROR_MERGE_SHA` / `MIRROR_BATCH_SHA` | 派发时钉的那一笔；命中 `HEAD` 即「这棵树就是该判的」 |
+
+- **落地的三件事**：
+
+  | 面 | 动作 |
+  | --- | --- |
+  | 读数 | 新增 `scripts/ci/ci-tree-readout.mjs`（纯函数：三方归一 / 关系判定 / 单行渲染），`ci-run-tool.mjs` 只负责取数。单行形如 `读取的树：HEAD … · tree … · run …（≠ HEAD：名义只认这一笔） · PR 顶端 …（= 源分支顶端… ｜ ≠ 源分支顶端… ｜ 关系不可判定…）` |
+  | 接线 | `.github/workflows/pr-gate.yml` 四个门禁 job 的配方 step **显式**注入三枚 sha。GITHUB_ENV 与 process.env 不是同一层 —— 顶层 `env` 写的东西只有作为**步骤级 env** 出现时才真进得去（对照「重档静态判据」那格对 `CNB_COMMIT` 的写法） |
+  | 收口 | `scripts/lib/sha-shape.mjs`：sha 形状与短形式的**唯一**定义点（`ci-run-tool` / `ci-mirror-recipe` 此前各写一份） |
+
+- **三条边界（都是刻意的）**：
+  1. **名义 sha 不参与「PR 顶端」那一栏的判定**：`github.sha` 的真实语义是「触发这一跑的
+     分支 HEAD」，`repository_dispatch` 上它**恒**落镜像仓 master —— 拿它当 PR 顶端会印出
+     `PR 顶端 <master>(≠ 源分支顶端 <master>)` 这种自相矛盾的一句（首版就这么错了，被
+     夹具当场照出来）。
+  2. **认不出关系就不下结论**：三方都对不上时直说「判的不是 PR 顶端，别把红读成 PR 的红」，
+     不猜一个归属。没有结论比一个假的归属好 —— 后者会变成一句可被引用的错事实。
+  3. **不改 checkout 的 `ref`**（单子给的另一个选项）：GA 侧检出的**就是** CNB 判的那笔
+     合成 merge，按 `CNB_PULL_REQUEST_HEAD_SHA` 改检出源分支顶端，等于让 GA 与 CNB 判两棵
+     不同的树 —— 那正是 #4300 用 `merge_tree` 指纹在防的事。所以这一批只动**读数**。
+- **逐笔对账**：`scripts/lib/sha-shape.mjs`（新）/ `scripts/ci/ci-tree-readout.mjs`（新）/
+  `scripts/ci/ci-run-tool.mjs`（`treeReadoutOf` 改调新模块 + `sha-shape`）/
+  `scripts/ci/ci-mirror-recipe.mjs`（`SHA_RE` / `shortSha` 改调 `sha-shape`）/
+  `.github/workflows/pr-gate.yml`（四处配方 step 的三枚 sha）/
+  `tests/ci-run-tool-readout.test.ts`（8 条：三方逐字 / 全缺席 / 命中 / 合成 merge / 老形态
+  `CNB_COMMIT` / glob 三条）/ `changelog.d/5427-ci-tree-readout-three-sha.md` / 本节。
+- **已知局限**：合成 merge 的凭证在 GA 侧只到「`payload.head_sha` 命中 `HEAD`」这一层，
+  **不等于**逐字核对检出树 == `payload.merge_tree` —— 那一格本就是 `ci-mirror-recipe.mjs`
+  的职责（#4300），本条不重判，只在读数里点名它的身份。

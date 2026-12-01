@@ -156,6 +156,14 @@ jobs:
           MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || '' }}
           MIRROR_HEAD_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
           MIRROR_MERGE_TREE: ${{ github.event.client_payload.merge_tree || '' }}
+          # ISSUE #5427：这三枚就是下面 `env` 顶层那段注释里说的「快照」，**必须显式传**。
+          # 后面每一格（`类型检查` 等）都经 `ci-run-tool.mjs` 打一行「读取的树」，它要拿
+          # 检出 HEAD 去对「PR 顶端 / 名义 sha」—— 三个值都从 payload / 上下文来，而
+          # GITHUB_ENV 与 process.env 不是同一层：顶层写的那几枚只有作为**步骤级 env**
+          # 出现时才真进得去（对照 `重档静态判据` 那格对 `CNB_COMMIT` 的写法）。
+          MIRROR_PR_HEAD_SHA: ${{ github.event.client_payload.cnb_commit || '' }}
+          MIRROR_RUN_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
+          MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
         run: node scripts/ci/ci-mirror-recipe.mjs
 
       - name: 装 Node（engines 下限 26.12.1；镜像预装只到 24，必须显式）
@@ -249,6 +257,14 @@ jobs:
           MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || '' }}
           MIRROR_HEAD_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
           MIRROR_MERGE_TREE: ${{ github.event.client_payload.merge_tree || '' }}
+          # ISSUE #5427：这三枚就是下面 `env` 顶层那段注释里说的「快照」，**必须显式传**。
+          # 后面每一格（`类型检查` 等）都经 `ci-run-tool.mjs` 打一行「读取的树」，它要拿
+          # 检出 HEAD 去对「PR 顶端 / 名义 sha」—— 三个值都从 payload / 上下文来，而
+          # GITHUB_ENV 与 process.env 不是同一层：顶层写的那几枚只有作为**步骤级 env**
+          # 出现时才真进得去（对照 `重档静态判据` 那格对 `CNB_COMMIT` 的写法）。
+          MIRROR_PR_HEAD_SHA: ${{ github.event.client_payload.cnb_commit || '' }}
+          MIRROR_RUN_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
+          MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
         run: node scripts/ci/ci-mirror-recipe.mjs
 
       - name: 装 pnpm（按 package.json 的 packageManager 钉死版）
@@ -344,6 +360,14 @@ jobs:
           MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || '' }}
           MIRROR_HEAD_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
           MIRROR_MERGE_TREE: ${{ github.event.client_payload.merge_tree || '' }}
+          # ISSUE #5427：这三枚就是下面 `env` 顶层那段注释里说的「快照」，**必须显式传**。
+          # 后面每一格（`类型检查` 等）都经 `ci-run-tool.mjs` 打一行「读取的树」，它要拿
+          # 检出 HEAD 去对「PR 顶端 / 名义 sha」—— 三个值都从 payload / 上下文来，而
+          # GITHUB_ENV 与 process.env 不是同一层：顶层写的那几枚只有作为**步骤级 env**
+          # 出现时才真进得去（对照 `重档静态判据` 那格对 `CNB_COMMIT` 的写法）。
+          MIRROR_PR_HEAD_SHA: ${{ github.event.client_payload.cnb_commit || '' }}
+          MIRROR_RUN_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
+          MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
         run: node scripts/ci/ci-mirror-recipe.mjs
 
       - name: 装 pnpm（按 package.json 的 packageManager 钉死版）
@@ -427,6 +451,14 @@ jobs:
           MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || '' }}
           MIRROR_HEAD_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
           MIRROR_MERGE_TREE: ${{ github.event.client_payload.merge_tree || '' }}
+          # ISSUE #5427：这三枚就是下面 `env` 顶层那段注释里说的「快照」，**必须显式传**。
+          # 后面每一格（`类型检查` 等）都经 `ci-run-tool.mjs` 打一行「读取的树」，它要拿
+          # 检出 HEAD 去对「PR 顶端 / 名义 sha」—— 三个值都从 payload / 上下文来，而
+          # GITHUB_ENV 与 process.env 不是同一层：顶层写的那几枚只有作为**步骤级 env**
+          # 出现时才真进得去（对照 `重档静态判据` 那格对 `CNB_COMMIT` 的写法）。
+          MIRROR_PR_HEAD_SHA: ${{ github.event.client_payload.cnb_commit || '' }}
+          MIRROR_RUN_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}
+          MIRROR_MERGE_SHA: ${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || '' }}
         run: node scripts/ci/ci-mirror-recipe.mjs
 
       - name: 装 pnpm（按 package.json 的 packageManager 钉死版）
