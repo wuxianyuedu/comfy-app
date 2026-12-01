@@ -182,6 +182,34 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(lines.join("\n")).toContain("已等");
   });
 
+  it("未终态那一眼也念出「已等 / 预算」（ISSUE #5544）", async () => {
+    /* 现场（cnb-gri-1k8o7ekf2）：同一句「尚未跑到结论判定」连打几十行，
+     * 看的人分不出自己走到 70m 预算的哪一段。未终态那一行因此与终态共用
+     * 同一个读数函数 waitedLabel()，一眼就能读出「已等 Nm / 预算 Mm」。 */
+    const lines: string[] = [];
+    let ticks = 0;
+    const code = await main({
+      argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({ data: [{ context: CTX, state: "pending" }] }),
+      /* 时钟：前两眼停在预算内（读出「未终态」），第三眼到顶收工。
+       * 预算 1ms 时「预算内」= 0，所以这里自己给时刻、不用 freshExpiredNow。 */
+      now: () => {
+        ticks += 1;
+        return ticks < 3 ? 0 : 60_000;
+      },
+      sleep: () => undefined,
+      log: collect(lines),
+    });
+    expect(code).toBe(2);
+    const waiting = lines.filter((line) => line.includes("未终态"));
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const line of waiting) {
+      expect(line).toContain("已等");
+      expect(line).toContain("预算");
+    }
+  });
+
   it("--json 给机器可读的一行结论", async () => {
     const lines: string[] = [];
     await main({

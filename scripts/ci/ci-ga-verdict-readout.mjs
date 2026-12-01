@@ -197,6 +197,23 @@ export function errorLogsHint(pr) {
 }
 
 /**
+ * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
+ *
+ * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
+ * 未终态那一支原先只打一句同文，读的人在 70m 预算里看不到自己走到哪一段，
+ * 只能数行数 —— 而行数不是答案（间隔里有失败退避那一支，长度并不相等）。
+ *
+ * @param {number} nowMs 当前时刻
+ * @param {number} deadlineMs 预算到顶的时刻
+ * @param {number} budgetMs 总预算
+ * @returns {string} 形如 `已等 3m / 预算 70m`
+ */
+export function waitedLabel(nowMs, deadlineMs, budgetMs) {
+  const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
+  return `已等 ${waitedMin}m / 预算 ${Math.round(budgetMs / 60_000)}m`;
+}
+
+/**
  * 主流程：站内短轮询，直到拿到终态或预算到顶。
  *
  * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void}} io
@@ -293,9 +310,9 @@ export async function main(io = {}) {
     const code = verdictFromStatus(status);
     if (code !== CODE.NO_FACT || now() >= deadline) {
       /* 「没判过」那一档要能把「等了多久、预算多少」念出来（#3593）：
-       * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。 */
-      const waitedMin = Math.round(Math.max(0, now() - (deadline - budgetMs)) / 60_000);
-      const waited = `已等 ${waitedMin}m / 预算 ${Math.round(budgetMs / 60_000)}m`;
+       * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
+       * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
+      const waited = waitedLabel(now(), deadline, budgetMs);
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）`;
@@ -318,12 +335,17 @@ export async function main(io = {}) {
     }
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
      * 判定」那一格——排队 / 启动中。这正是「GA 侧已经跑完、CNB 侧还没有结果」
-     * 体感的来源之一（ISSUE #3924）：把话说全，别让「(空)」被读成判据坏了。 */
+     * 体感的来源之一（ISSUE #3924）：把话说全，别让「(空)」被读成判据坏了。
+     * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：70m 预算下这条每 10s
+     * 打一行、同文重复 ⇒ 读的人看不到自己在预算的哪一段，只能数行数；
+     * 行数也不是答案——每一步的间隔不同（含失败退避那一支）。 */
     const waiting =
       status.state === ""
         ? "回调 build 已建档、尚未跑到结论判定（排队/启动中）"
         : `state=${status.state}`;
-    log(`[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态），继续等`);
+    log(
+      `[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态，${waitedLabel(now(), deadline, budgetMs)}），继续等`,
+    );
     // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
     await sleep(Math.min(pollMs, Math.max(0, deadline - now())));
   }
