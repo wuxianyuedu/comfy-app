@@ -978,7 +978,11 @@
   （仍块内滚动 + 全文弹窗），腾出的位置给参考图。尺寸与视频时长作为一行短标签直接可读
   （`1:1 · 1MP` / `1920×1080` / `6s` / `150 帧`），缺哪项就不显示哪项，不臆造。
   三项派生收在 `src/lib/history/task-card-meta.ts`，`task.list` 与详情弹窗共用同一份；
-  `duration` 是秒数，`frames` 有 fps 才换算成秒，否则如实报帧数。
+  `duration` 是秒数，`frames` 有 fps 才换算成秒，否则如实报帧数。视频任务的口径再补一层
+  （#5615）：单图生视频的输入图落在 `params.firstFrame`，历史卡片把首 / 尾帧也算参考图
+  （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
+  `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
+  及同名 workflowInputs。读不到仍不臆造。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /

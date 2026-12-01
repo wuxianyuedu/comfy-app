@@ -129,6 +129,9 @@ export const taskRouter = createTRPCRouter({
           const referenceImages = deriveReferenceImageNames({
             params: task.params,
             referenceImages: task.referenceImages,
+            /* 单图生视频的输入图落在 `firstFrame`（VideoStudio.tsx），
+               历史卡片要把它当参考图显示（#5615）。 */
+            includeFrames: true,
           });
           const sizeText = deriveSizeText(task.params);
           const durationText = deriveDurationText(task.params);

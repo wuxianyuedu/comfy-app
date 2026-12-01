@@ -39,6 +39,15 @@ describe("deriveReferenceImageNames", () => {
   it("没有参考图时返回空数组", () => {
     expect(deriveReferenceImageNames({ params: { prompt: "一只猫" } })).toEqual([]);
   });
+
+  it("历史卡片档把视频首 / 尾帧当参考图，详情档保持原语义（#5615）", () => {
+    const params = { firstFrame: "first.png", lastFrame: "last.png" };
+    expect(deriveReferenceImageNames({ params, includeFrames: true })).toEqual([
+      "first.png",
+      "last.png",
+    ]);
+    expect(deriveReferenceImageNames({ params })).toEqual([]);
+  });
 });
 
 describe("deriveSizeText", () => {
@@ -75,6 +84,14 @@ describe("deriveSizeText", () => {
     );
     expect(deriveSizeText({ prompt: "无尺寸" })).toBeNull();
   });
+
+  it("视频任务常见的 size / video_size 形态也读得到（#5615）", () => {
+    expect(deriveSizeText({ video_size: { width: 1920, height: 1080 } })).toBe("1920×1080");
+    expect(deriveSizeText({ workflowInputs: [{ name: "size", value: "1080p" }] })).toBe(
+      "size 1080p",
+    );
+    expect(deriveSizeText({ image_size: "1024x1024" })).toBe("1024x1024");
+  });
 });
 
 describe("deriveDurationText", () => {
@@ -87,6 +104,14 @@ describe("deriveDurationText", () => {
   it("只有帧数时：有 fps 换算成秒，没有就报帧数", () => {
     expect(deriveDurationText({ frames: 150, fps: 25 })).toBe("6s");
     expect(deriveDurationText({ workflowInputs: [{ name: "frames", value: 120 }] })).toBe("120 帧");
+  });
+
+  it("视频任务常见的 durationSec / durationMs / videoDuration 形态也读得到（#5615）", () => {
+    expect(deriveDurationText({ durationSec: 8 })).toBe("8s");
+    expect(deriveDurationText({ durationMs: 6500 })).toBe("6.5s");
+    expect(deriveDurationText({ workflowInputs: [{ name: "videoDuration", value: "5秒" }] })).toBe(
+      "5秒",
+    );
   });
 
   it("没有时长信息返回 null", () => {
