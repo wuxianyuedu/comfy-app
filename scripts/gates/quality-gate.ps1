@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
@@ -38,7 +38,7 @@ Extend / maintain - how to add a new gate:
     entry and it is enforced again.
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "all")]
   [string]$Mode = "all"
 )
 
@@ -162,6 +162,11 @@ $Blocks = @(
   # 出口：`pnpm check:mirror-attendance` / `-Mode mirrorAttendance`。
   @{ Name = "mirrorAttendance"; Label = "GitHub mirror push attendance (did the mirror cell actually push + dispatch)";
      Cmd = "node"; Args = @("scripts/gates/check-mirror-attendance.mjs"); Run = $false }
+  # 未使用依赖 / src 未引用文件 / 幽灵依赖（knip）只读盘点。与 quality-gate.mjs 的
+  # GATES.depsUnused 同批同步。Run=$false：全仓扫描、首阶段只出读数不判红，
+  # 不进每次提交；与 check-dead-exports 互补，不自动删除。
+  @{ Name = "depsUnused"; Label = "Unused dependencies / unreferenced files / unlisted imports (knip read-only)";
+     Cmd = "pnpm"; Args = @("deps:unused"); Run = $false }
   # **合并前的固定动作**（规范 §13.6.2；ISSUE #1611 拍板）。与 quality-gate.mjs 的
   # GATES.premerge 同批同步。Run=$false：平台侧 squash 合并不跑本地钩子、#623 之后
   # 也无 CI 兜底，所以「我的分支绿 → master 绿」那一跳的三条判据（复算这一批 /

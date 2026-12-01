@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "next.config.js",
+        "src/app/**/{page,route,layout}.tsx",
+        "src/app/**/{page,route,layout}.ts",
+        "scripts/**/*.mjs",
+        "scripts/**/*.cjs",
+        "e2e/**/*.ts",
+        ".storybook/**/*.{ts,tsx}",
+        "tools/**/*.{mjs,cjs,ts}",
+        "*.config.{js,mjs,cjs,ts}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,js}",
+        "scripts/**/*.{mjs,cjs,ts}",
+        "e2e/**/*.ts",
+        ".storybook/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "tools/**/*.{mjs,cjs,ts}"
+      ],
+      "ignore": [
+        "docs/generated/**",
+        "docs/api/**",
+        ".next/**",
+        "src-tauri/target/**",
+        "log/**",
+        ".tmp/**"
+      ]
+    }
+  }
+}

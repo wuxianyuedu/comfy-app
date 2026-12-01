@@ -183,6 +183,16 @@ function ledgerDuties(overrides: { extra?: Array<DutyRow> } = {}): {
         fact: { kind: "gate-not-in-all", gate: "rustCoverage" },
         executor: "node scripts/gates/rust-coverage.mjs",
       },
+      {
+        /* 同上：跟着真 `quality-gate.mjs` 的 `depsUnused`（`run: false`）走
+         * （ISSUE #5423）。knip 全仓扫描、首阶段只出读数不判红。 */
+        id: "deps-unused",
+        name: "未使用依赖 / src 未引用文件 / 幽灵依赖（knip 只读清单）",
+        notInHook:
+          "全仓扫描；首阶段只出读数不判红，不进 pre-commit / check:all；与 check-dead-exports 互补",
+        fact: { kind: "gate-not-in-all", gate: "depsUnused" },
+        executor: "pnpm deps:unused 或 pnpm check:all --mode depsUnused",
+      },
       ...(overrides.extra ?? []),
     ],
   };
