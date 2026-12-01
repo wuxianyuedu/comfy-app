@@ -433,9 +433,9 @@ export async function main(io) {
       );
     }
   }
-  const failures = results
-    .filter(({ result }) => !result.ok)
-    .map(({ result }) => /** @type {{detail: string}} */ (result).detail);
+  /* 判别式联合按 `ok` 收窄（不是断言）：`filter` 不带守卫时元素仍是两支的并集，
+   * 直接断言成失败支正是 `no-unsafe-type-assertion` 要拦的形态。 */
+  const failures = results.flatMap(({ result }) => (result.ok ? [] : [result.detail]));
   if (failures.length > 0) {
     log(`[deps] 失败 ${String(failures.length)} 组：`);
     for (const detail of failures) {
