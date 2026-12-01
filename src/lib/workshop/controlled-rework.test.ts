@@ -6,9 +6,10 @@
 import { describe, expect, it } from "vitest";
 
 import { appendVersion, type ContentVersion } from "./content-version";
-import { isUnknownArray } from "../is-record";
+import { isPlainRecord, isUnknownArray } from "../is-record";
 import {
   appendReworkVersion,
+  reworkVersionRecord,
   batchChangeOnlyTouches,
   planRework,
   preservedConstraintsIntact,
@@ -390,5 +391,27 @@ describe("导出报告 · 返修入口可读 + JSON/CSV", () => {
     expect(lines[0]).toContain("parentId");
     expect(lines[1]).toContain("true");
     expect(csv).toContain('"含,逗号 ""引号"""'); // CSV 转义
+  });
+
+  it("reworkVersionRecord：versionInput→recordVersion 入参；未给 newVersionId→null；纯函数不写库", () => {
+    const plan = planRework(
+      baseInput({
+        newVersionId: "v",
+        originalVersion: 2,
+        entityId: "shot-1",
+        reason: "返修",
+        overrides: { seed: 9 },
+      }),
+    );
+    const rec = reworkVersionRecord(plan);
+    expect(rec).toMatchObject({
+      entityId: "shot-1",
+      kind: "shot",
+      parentVersion: 2,
+      reason: "返修",
+    });
+    expect(isPlainRecord(rec?.snapshot) ? rec.snapshot.seed : null).toBe(9);
+    expect(plan.versionInput?.snapshot).toEqual(rec?.snapshot);
+    expect(reworkVersionRecord(planRework(baseInput()))).toBeNull();
   });
 });
