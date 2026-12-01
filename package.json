@@ -41,7 +41,7 @@
     "format:ratchet": "node scripts/gates/check-format.cjs",
     "format:reformat-guard": "node scripts/gates/check-reformat-only.cjs",
     "lint": "pnpm run lint:oxlint",
-    "lint:oxlint": "oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests scripts e2e tools .storybook *.config.{js,mjs,cjs,ts}",
+    "lint:oxlint": "oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests scripts e2e tools .storybook ./*.config.{js,mjs,cjs,ts}",
     "lint:fix": "pnpm run lint:oxlint -- --fix",
     "postinstall": "node scripts/install-git-hooks.mjs",
     "preview": "node scripts/start.mjs",
