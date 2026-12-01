@@ -122,7 +122,19 @@ export function shouldRetryGitFailure(text) {
  * （实测 `cnb-61a-1k6d4na5o` 的 `stage-endStages-2`：`Failed to connect to github.com
  * port 443 after 21114 ms`）。
  *
- * 这一函数**不改变退码** —— 三种都落「前提没落地」，改的只是下一动作能不能被照着做。
+ * 第四支是 #5546 补的：`remote rejected` 说明网络 / 仓库 / 身份三层都已通（能拿到这一句
+ * 就等于「ls-remote 已通」—— 自 #3252 起这一格不再先探活、第一刀就是内容推送），拒的是
+ * **这条 PR 专属的 ref**。最常见的一形是 GitHub 侧分支保护 / ruleset 挡 `--force` 推
+ * `cnb-pr-*`，另一形是令牌只有 `contents: read` 粒度；两者在 stderr 里都是
+ * `[remote rejected] <ref> (<原因词>)`。原因词就在那对括号里，是这一形唯一不需要登录
+ * 那台机器就能读到的细分线索，必须**原样**带出来，并把下一动作从「三选一」收成「查
+ * ruleset / 分支保护是否覆盖 cnb-pr-*」这一件。
+ *
+ * 判据顺序即语义：egress / 仓库不存在 / 身份够不到三族在前，命中它们就不是 ref 被拒；
+ * 5xx 那一族交给 {@link isTransientRemoteFailure}（重试决策那一层），也不在这里念成
+ * 保护规则 —— 服务端瞬时错与 ruleset 拦截的下一动作完全不同，混成一族会把人带错层。
+ *
+ * 这一函数**不改变退码** —— 四种都落「前提没落地」，改的只是下一动作能不能被照着做。
  *
  * @param {string} text `ls-remote` 的 stdout + stderr（未脱敏）
  * @returns {string} 一句中文读数
@@ -136,6 +148,15 @@ export function explainRemoteProbeFailure(text) {
   }
   if (/repository access blocked|not accessible|deploy key/i.test(text)) {
     return "这枚令牌的身份够不到目标仓库（fine-grained PAT 须把该仓库列进仓库访问范围）";
+  }
+  if (/\[remote rejected\]/i.test(text) && !isTransientRemoteFailure(text)) {
+    /* 原因词取第一行 `[remote rejected] <ref> (<reason>)`：后面的 `error: failed to push
+     * some refs` 是 git 的收尾句，不是拒绝原因。读不到括号时也不退回「三选一」。 */
+    const reason = /\[remote rejected\][^\n]*\((?<reason>[^)]+)\)/i
+      .exec(text)
+      ?.groups?.reason?.trim();
+    const detail = reason ? `括号里的原因：${reason}` : "这一行没带括号原因词，看下面原话";
+    return `推得进仓库、但这一条 ref 被拒（remote rejected；${detail}）⇒ 下一动作只做一件：去 GitHub 仓库 Settings / Branches / Rules（rulesets）查分支保护 / ruleset 是否覆盖 cnb-pr-*；别在本地反复 git ls-remote / git push --dry-run（那台机器不在你手上）`;
   }
   return "推送被拒且不属于上面几类 ⇒ 现场拿真值在本地 `git ls-remote` / `git push --dry-run` 各定一次值（仓库在不在 / 令牌活不活 / 保护规则拦不拦）";
 }
