@@ -2,6 +2,7 @@
  * 工坊写侧 schema ⇄ 消费侧类型：派生后「同一枚输入同读数」的判据（台账 E4 的形状，ISSUE #2499）。病是 `Character` / `Shot` interface 与 MCP 写侧 schema 各写一遍、加字段谁也不红，却喂同一条草稿；类型现由 `z.output` 派生。
  * ① 同读数：最小合法输入过 schema 后，「缺省补值」与「键根本不出现」分得清（后者是草稿 JSON 的形状）。② 该不同的那一半：可选键在派生类型里必须可选（`{ motion?: … }`），而非「必带、值可 undefined」—— 后者正是 #2499 那 25 处 tsc 错根因，运行时 parse 完全同形，只有 `tsc` 看得见（`expectTypeOf` 借 `tsc` 当执行者）。
  * 另判 `createdAt` 默认值下沉后 SDK 的 JSON Schema 仍是可选字段，否则外部 agent 被要求自己造时间戳（`.default()` 只在解析时生效）。
+ * ③ 读写拆分（ISSUE #5536）：读侧 `characterSchema` / `shotSchema` 保留提示词，写侧 `*InputSchema` 仍强制清空（服务端重算）。
  */
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as z4mini from "zod/v4-mini";
@@ -9,7 +10,9 @@ import * as z4mini from "zod/v4-mini";
 import {
   characterInputSchema,
   characterPortraitInputSchema,
+  characterSchema,
   shotInputSchema,
+  shotSchema,
   type Character,
   type CharacterPortrait,
   type MotionLevel,
@@ -76,6 +79,33 @@ describe("工坊写侧 schema ⇄ 派生类型：同读数且可选性方向一�
     const [portrait] = withPortrait.portraits ?? [];
     expect(typeof portrait?.createdAt).toBe("number");
     expect(portrait?.createdAt ?? 0).toBeGreaterThan(0);
+  });
+
+  it("读侧保留提示词，写侧仍强制清空（ISSUE #5536）", () => {
+    const character = { id: "c1", name: "阿岚", positivePrompt: "KEEP", negativePrompt: "N" };
+    const readCharacter = characterSchema.parse(character);
+    expect(readCharacter.positivePrompt).toBe("KEEP");
+    expect(readCharacter.negativePrompt).toBe("N");
+
+    const writeCharacter = characterInputSchema.parse(character);
+    expect(writeCharacter.positivePrompt).toBe("");
+    expect(writeCharacter.negativePrompt).toBe("");
+
+    const shot = { id: "s1", index: 0, prompt: "KEEP", negativePrompt: "N" };
+    const readShot = shotSchema.parse(shot);
+    expect(readShot.prompt).toBe("KEEP");
+    expect(readShot.negativePrompt).toBe("N");
+
+    const writeShot = shotInputSchema.parse(shot);
+    expect(writeShot.prompt).toBe("");
+    expect(writeShot.negativePrompt).toBe("");
+  });
+
+  it("读侧缺省提示词补空串（老草稿不破，ISSUE #5536）", () => {
+    expect(characterSchema.parse({ id: "c1", name: "阿岚" }).positivePrompt).toBe("");
+    expect(characterSchema.parse({ id: "c1", name: "阿岚" }).negativePrompt).toBe("");
+    expect(shotSchema.parse({ id: "s1", index: 0 }).prompt).toBe("");
+    expect(shotSchema.parse({ id: "s1", index: 0 }).negativePrompt).toBe("");
   });
 
   it("派生类型里可选键是可选（不是必带 + undefined）—— 25 处 tsc 错的根因", () => {
