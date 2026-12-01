@@ -6,6 +6,11 @@ import { taskRepository, workflowModelTagRepository } from "~/lib/core/repositor
 import { logger } from "~/lib/core/logger";
 import { errorMessage, errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
+import {
+  deriveDurationText,
+  deriveReferenceImageNames,
+  deriveSizeText,
+} from "~/lib/history/task-card-meta";
 import { taskDirFromLocalPath } from "~/lib/media/output-paths";
 import { cancelTask as cancelExecutorTask } from "~/lib/comfyui/enqueue";
 import { isVideo, kindOf } from "~/lib/media/media-kind";
@@ -119,6 +124,14 @@ export const taskRouter = createTRPCRouter({
         const modelNameByTemplate = new Map(tagRows.map((row) => [row.templateId, row.name]));
         return tasks.map((task) => {
           const p = asRecord(task.params) ?? {};
+          /* 卡片「一眼可见」的三项元数据（用户反馈）：参考图 / 尺寸 / 视频时长。
+           * 与详情弹窗共用 `task-card-meta` 同一份派生，列表不再只给提示词和封面。 */
+          const referenceImages = deriveReferenceImageNames({
+            params: task.params,
+            referenceImages: task.referenceImages,
+          });
+          const sizeText = deriveSizeText(task.params);
+          const durationText = deriveDurationText(task.params);
           const checkpoint = typeof p.checkpoint === "string" ? p.checkpoint : null;
           const templateId = typeof p.workflow === "string" ? p.workflow : null;
           const cover = task.images[0]?.localPath ?? null;
@@ -145,6 +158,9 @@ export const taskRouter = createTRPCRouter({
             queuePosition: task.status === "QUEUED" ? (queuedPositions.get(task.id) ?? null) : null,
             cover,
             checkpoint,
+            referenceImages,
+            sizeText,
+            durationText,
             mediaType: inferMediaType(cover, coverMediaType, task.type),
             videoPath,
             projectId: task.projectId ?? null,

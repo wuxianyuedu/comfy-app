@@ -105,6 +105,11 @@ const DOMAINS = [
    * `src/app/api/feedback/export/`，界面在 `src/components/feedback/`。 */
   "feedback",
   "film",
+  /* 历史列表卡的元数据域（用户反馈：参考图 / 尺寸 / 视频时长要直接看到）：
+   * 列表接口与详情弹窗共用的纯派生 —— 不是 `core`（不碰仓储 / SQL），
+   * 也不是 `comfyui`（不碰执行链）；放在 `components/studio/history` 里
+   * 又会让服务端 router 反向依赖 UI 层，所以独立成域并同批登记覆盖率门槛。 */
+  "history",
   "llm",
   "log",
   "media",
