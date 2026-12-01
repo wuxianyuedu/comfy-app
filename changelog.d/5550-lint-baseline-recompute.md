@@ -14,6 +14,9 @@
   `quality-gate.ps1` 的 `lintRecompute`（`Run = $false`）是第四处 —— 两侧门禁名集合由
   `tests/ps1-consistency.test.ts` 对账，只改 `.mjs` 会让 Windows 双击入口在按名字点名时
   报「参数不在可选集合内」，而两侧谁都不会红（PR #5582 的第二轮 GA 就是红在这一条上）。
+- `.gate-executor-ledger.json` 的 `notGates` 里那条 `recompute-lint.mjs` 已摘掉：它同时又被
+  登记成「有执行者」（`quality-gate.mjs` 的 `lintRecompute`），而 `check-gate-executors.cjs`
+  双向拦这两张表 —— 「不是判据」这句话已经自相矛盾（GA 的重档静态判据就是红在这一条上）。
 - 用例 `tests/gates-recompute-lint.test.ts`（17 条）：钉住「命令从 package.json 现读
   且剥一层转发」「扫描面原样交出去（不做花括号展开）」「`ENOBUFS` / `ENOENT` 这类
   spawn 失败落 `did-not-run` 而不是红」「`base-check` 的 `current-green` 降成
@@ -39,3 +42,10 @@
   含 `quality-gate.mjs` 全文，于是 gate 表上写了 `run: false` 的那一档也被算成「有执行者」，
   「登记按需召唤」与它并存时必然误报。现在 gate 表 `run: false` 且 `args` 真点中这份脚本的
   项走「按需召唤」那一支（`gateArgsScripts()`），两边空口的仍照旧报红。
+- 并发的另一路把口径改成了「两侧都按包脚本名点名」，于是这份判据在**门禁链**上彻底看不见
+  （`gate-chain-scripts.cjs` 只收 `scripts/<x>` 字面路径），账上唯一的落点是 `onDemand` ——
+  而 `check-gate-executors.cjs` 那两条判据当时都还不认它：⑤ 只看「判据表 ∪ notGates」，
+  反向那条只认门禁链那张表。两条同时在说同一件事的两半，中间那一格没人认。现在
+  `auditNotGates()` 把 `onDemand` 算进「它在账上」的第三张表，孤儿判定按文件真身
+  （`scripts/**`）而不是判据表比，屏幕上那一格念的也是台账在册条数
+  （`tests/gate-executors.test.ts` 同一口径改齐）。

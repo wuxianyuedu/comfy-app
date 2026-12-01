@@ -175,8 +175,12 @@ $Blocks = @(
   # 全量 lint 的两侧复算（ISSUE #5550）。与 quality-gate.mjs 的 GATES.lintRecompute
   # 同批同步。Run=$false：本检出一遍全量 lint 约 17s、基线侧还要建快照再跑一遍 ——
   # 那是排障开销，不是编辑循环该付的。它是读数不是闸：不 fix、不 fetch、不改判据。
+  # ⚠️ 这里走**包脚本名**而不是 `scripts/gates/recompute-lint.mjs` 的字面路径：`Args`
+  # 栏里出现 `scripts/<x>` 会让 `gate-chain-scripts.cjs` 把这份入口认成「门禁链上的
+  # 判据」，而它是读数入口、不是判据（台账在 `.gate-executor-ledger.json` 的
+  # notGates）。两侧口径必须一致 —— `.mjs` 侧写的也是 `args: ["check:lint:recompute"]`。
   @{ Name = "lintRecompute"; Label = "Full lint recompute (this checkout + clean baseline attribution)";
-     Cmd = "node"; Args = @("scripts/gates/recompute-lint.mjs"); Run = $false }
+     Cmd = "pnpm"; Args = @("check:lint:recompute"); Run = $false }
   # **合并前的固定动作**（规范 §13.6.2；ISSUE #1611 拍板）。与 quality-gate.mjs 的
   # GATES.premerge 同批同步。Run=$false：平台侧 squash 合并不跑本地钩子、#623 之后
   # 也无 CI 兜底，所以「我的分支绿 → master 绿」那一跳的三条判据（复算这一批 /
