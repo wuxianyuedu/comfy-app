@@ -25,6 +25,8 @@ import {
   type VersionInput,
 } from "./content-version";
 import { isPlainRecord, isUnknownArray } from "../is-record";
+import { compareText } from "../ordered-set";
+import { clamp } from "~/lib/clamp";
 
 /** 受控返修动作。 */
 export const REWORK_KINDS = ["rerun", "local-redraw", "upscale", "reseed", "swap-model"] as const;
@@ -189,10 +191,11 @@ function asSnapshot(raw: unknown): ReworkParamSnapshot {
 }
 
 function clamp01(value: number): number {
+  // 非有限数按 0 处理；夹取复用 ~/lib/clamp（不手写 Math.min/max）。
   if (!Number.isFinite(value)) {
     return 0;
   }
-  return Math.min(1, Math.max(0, value));
+  return clamp(value, 0, 1);
 }
 
 function normalizeRegion(
@@ -207,10 +210,6 @@ function normalizeRegion(
     width: clamp01(region.width),
     height: clamp01(region.height),
   };
-}
-
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function stableStringify(value: unknown): string {
