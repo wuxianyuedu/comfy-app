@@ -141,12 +141,18 @@ function relay(lines, res) {
  * 所以这里不拿退出码当结论；JSON 解析失败 / 字段缺失才算「没取到读数」。
  *
  * @param {typeof runTool} [run] 取数方式（用例注入用；缺省就是真的去跑命令）
- * @returns {{id: "codegraph", verdict: "ready" | "not-ready" | "unknown", data?: Record<string, unknown>, res: ReturnType<typeof runTool>, reason?: string}}
+ * @returns {{id: "codegraph", verdict: "ready" | "not-ready" | "unknown", absence?: "missing-tool", data?: Record<string, unknown>, res: ReturnType<typeof runTool>, reason?: string}}
  */
 export function probeCodegraph(run = runTool) {
   const res = run("codegraph", ["status", "-j"]);
   if (res.missing) {
-    return { id: "codegraph", verdict: "unknown", res, reason: "命令不在 PATH 里" };
+    return {
+      id: "codegraph",
+      verdict: "unknown",
+      absence: "missing-tool",
+      res,
+      reason: "命令不在 PATH 里",
+    };
   }
   /** @type {unknown} */
   let parsed;
@@ -181,12 +187,18 @@ export function probeCodegraph(run = runTool) {
  * 归到「没结论」，把它说的话原样转出来让人看。
  *
  * @param {typeof runTool} [run] 取数方式（用例注入用；缺省就是真的去跑命令）
- * @returns {{id: "zg", verdict: "ready" | "not-ready" | "unknown", res: ReturnType<typeof runTool>, reason?: string}}
+ * @returns {{id: "zg", verdict: "ready" | "not-ready" | "unknown", absence?: "missing-tool", res: ReturnType<typeof runTool>, reason?: string}}
  */
 export function probeZvec(run = runTool) {
   const res = run("zg", ["status", "--check-ready"]);
   if (res.missing) {
-    return { id: "zg", verdict: "unknown", res, reason: "命令不在 PATH 里" };
+    return {
+      id: "zg",
+      verdict: "unknown",
+      absence: "missing-tool",
+      res,
+      reason: "命令不在 PATH 里",
+    };
   }
   if (res.code === 0) {
     return { id: "zg", verdict: "ready", res };
@@ -236,7 +248,7 @@ const VERDICT_CODE = { ready: 0, "not-ready": 1, unknown: 2 };
 /**
  * 把一个探针读数渲染成人读的几行。
  *
- * @param {{id: string, verdict: "ready" | "not-ready" | "unknown", data?: Record<string, unknown>, res: ReturnType<typeof runTool>, reason?: string}} probe
+ * @param {{id: string, verdict: "ready" | "not-ready" | "unknown", absence?: "missing-tool", data?: Record<string, unknown>, res: ReturnType<typeof runTool>, reason?: string}} probe
  * @returns {string[]}
  */
 export function renderProbe(probe) {
@@ -266,7 +278,20 @@ export function renderProbe(probe) {
     lines.push(`   · ${probe.reason}`);
   }
   if (probe.verdict === "unknown") {
-    lines.push(`   · 装法（若它确实没装）：${tool.install} · MCP 面：${tool.mcp}`);
+    /* 两种缺席的**出口不同**（ISSUE #5446 A）：
+     *  · 工具不在 PATH ⇒ 装工具（`pnpm install` 修不好它，它不在依赖里）；
+     *  · 工具在、读数解析不了 ⇒ 去读它自己那段原话，别按「没装」去装第二遍。
+     * 折成同一句话的后果：新检出的人照「没就绪」去 `--init`，而那条路根本走不到。 */
+    if (probe.absence === "missing-tool") {
+      lines.push(
+        `   · 它不在 PATH 里 —— 本入口修不好这一档（装完再跑一次本入口）：${tool.install}`,
+        `   · 装好之后的 MCP 面：${tool.mcp}`,
+      );
+    } else {
+      lines.push(
+        `   · 它在，但读数取不到 —— 先看它自己下面那段原话；装法（确认没装才用）：${tool.install}`,
+      );
+    }
     if (probe.id === "codegraph") {
       relay(lines, probe.res);
     }
@@ -309,21 +334,39 @@ function report(probes, opts = {}) {
   }
   const total = combineVerdicts(probes);
   const state = total === 0 ? "ok" : total === 1 ? "red" : "skip";
+  const missingTools = probes.filter((p) => p.absence === "missing-tool").map((p) => p.id);
   out.push(
     `${TAG} 结论：${
       state === "ok"
         ? "两个工具都报就绪 —— 这两条检索通道现在可用"
         : state === "red"
           ? "有工具明确报**没就绪** —— 现在不能把它的空结果当「仓库里没有」"
-          : "**没取到读数**（工具不在 / 输出解析不了）—— 这一档不是绿，也不是「索引坏了」"
+          : missingTools.length > 0
+            ? `**工具不在场**（${missingTools.join(" / ")} 不在 PATH 里）—— 这一档不是绿，` +
+              "**也不是「索引坏了」**：检索面直接缺席，不是「返回空」"
+            : "**没取到读数**（输出解析不了）—— 这一档不是绿，也不是「索引坏了」"
     }`,
     `${TAG} 边界：索引只是导航加速，不替代 Grep / Read 复核，也不替代门禁（硬规则 24：查不到 ≠ 不存在）。`,
   );
-  if (total !== 0) {
+  /* 下一步**按这一跑实际缺什么来念**（ISSUE #5446 A：三种缺席的出口不同，折成一句
+   * 就会把人送去跑一条走不到的路）：
+   *  · 工具不在 ⇒ 装（本入口修不好，硬规则 26 那条 `pnpm install` 也修不好它）；
+   *  · 工具在、没建索引 ⇒ `--init`；
+   *  · 工具在、读数解析不了 ⇒ 读它自己那段原话，本入口不猜。 */
+  if (missingTools.length > 0) {
     out.push(
-      `${TAG} 下一步：\`pnpm agent:index --init\` 把没建的索引就地建起来（zvec-grep 的 embedding provider 仍由人决定）；` +
-        "工具本身不在 PATH 就先按上面那行装法装上。",
+      `${TAG} 下一步：先把 ${missingTools.join(" / ")} 装上（装法见上，一条 \`pnpm add -g …\`）；` +
+        "**本次检索面缺席 ⇒ 复用优先（硬规则 24）的第一道判据不成立**，" +
+        "要下「没有现成实现」的结论只能用 Grep / Read 复核，并把查过哪些面写下来。",
     );
+  }
+  if (total === 1) {
+    out.push(
+      `${TAG} 下一步：\`pnpm agent:index --init\` 把没建的索引就地建起来（zvec-grep 的 embedding provider 仍由人决定）。`,
+    );
+  }
+  if (state === "skip" && missingTools.length === 0) {
+    out.push(`${TAG} 下一步：读上面各工具自己的原话；本入口不替你猜它挂在哪一步。`);
   }
   for (const line of out) {
     process.stdout.write(`${line}\n`);
@@ -344,7 +387,9 @@ function initialize(before) {
     if (p.verdict !== "not-ready") {
       if (p.verdict === "unknown") {
         process.stdout.write(
-          `${TAG} ${p.id}：没取到读数，不试着建索引（先把工具装好 / 让输出可解析，见下面那份诊断）\n`,
+          p.absence === "missing-tool"
+            ? `${TAG} ${p.id}：工具不在 PATH 里，建索引这一跳走不到 —— 先装它（见下面那份诊断里的装法），再跑一次本入口\n`
+            : `${TAG} ${p.id}：读不到它的状态，不试着建索引（先让它能回答 \`status\`，见下面那份诊断）\n`,
         );
       } else {
         process.stdout.write(`${TAG} ${p.id}：已经报就绪，不再动它\n`);
