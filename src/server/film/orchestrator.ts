@@ -15,7 +15,7 @@ import {
 } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
-import { characterListInputSchema, isProjectType } from "~/lib/workshop/types";
+import { characterListSchema, isProjectType } from "~/lib/workshop/types";
 import type { Shot } from "~/lib/workshop/types";
 import { asRecord } from "~/lib/is-record";
 import { cancelTask } from "~/lib/comfyui/enqueue";
@@ -484,8 +484,9 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
   const framesPerShot = input.framesPerShot ?? 49;
 
   /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，
-   * 用写侧 schema 收一遍再喂归一器；脏数据当没有绑定，不打断建片。 */
-  const parsedCharacters = characterListInputSchema.safeParse(row?.characters);
+   * 用**读侧** schema 收一遍再喂归一器（保留持久化的提示词；写侧 schema 会把
+   * 提示词强制清空，ISSUE #5536）；脏数据当没有绑定，不打断建片。 */
+  const parsedCharacters = characterListSchema.safeParse(row?.characters);
   const characters = parsedCharacters.success ? parsedCharacters.data : [];
 
   const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => ({
