@@ -127,8 +127,9 @@ $Blocks = @(
   # src/** 的 NEXT_PUBLIC_* 读取点在 client schema 里。纯读文件，零网络。
   @{ Name = "envContract"; Label = "Environment contract (env.js schema / .env.example / NEXT_PUBLIC readers)";
      Cmd = "node"; Args = @("scripts/gates/check-env-contract.cjs"); Run = $true }
-  # `@ts-nocheck` 的台账（ISSUE #5445，规范 §13.5.14）：与 quality-gate.mjs 的
-  # GATES.tsNocheckLedger 同批同步。双向对账 + 逐条理由，纯读文件、零网络。
+  # `@ts-nocheck` 台账（ISSUE #5445，规范 §13.5.14）：与 quality-gate.mjs 的
+  # GATES.tsNocheckLedger 同批同步（两侧门禁名集合由 ps1-consistency.test.ts 对账）。
+  # 双向对账 + 逐条理由；纯读文件 + 正则，与钩子 D0 那一步同一份判定。
   @{ Name = "tsNocheckLedger"; Label = "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)";
      Cmd = "node"; Args = @("scripts/gates/check-ts-nocheck-ledger.cjs"); Run = $true }
   # client chunk 体积预算（ISSUE #1781，规范 §13.5.4）。与 quality-gate.mjs 的
