@@ -112,6 +112,11 @@ const UNUSED_DISABLE_MESSAGE = "Unused oxlint-disable directive";
  * checkJs 判决面里），它不许反过来把 Node 全局判出来 —— 关停要真的生效。 */
 const NO_UNDEF_SRC = "export const home = process.env.HOME;\n";
 
+/** 临时配置文件名前缀（落仓库根：jsPlugins 按配置所在目录解析；`finally` 清理）。
+ * `tests/scripts-typecheck-ratchet.test.ts` 的「同跑兄弟件」口径从本文件源码取它 ——
+ * 并发块里这份临时配置正合法地躺在根上，不许被它的 strays 判据当成残留。 */
+const SABOTAGE_FILE_PREFIX = "oxlint.canary-sabotage-";
+
 let SABOTAGE = "";
 /** `--sabotage` 用的临时配置路径（落在仓库根：jsPlugins 按配置所在目录解析）。 */
 let SABOTAGE_CONFIG = "";
@@ -197,7 +202,7 @@ function main() {
        * severity 时 CLI allow 覆盖不过去）。改用临时配置：在仓库根 import 基准
        * 配置、追加一条关掉目标规则的 override —— 落点必须是仓库根，否则
        * `jsPlugins` 的包名从配置文件所在目录解析不到。跑完 `finally` 里删掉。 */
-      SABOTAGE_CONFIG = path.join(ROOT, `oxlint.canary-sabotage-${stamp}.mjs`);
+      SABOTAGE_CONFIG = path.join(ROOT, `${SABOTAGE_FILE_PREFIX}${stamp}.mjs`);
       fs.writeFileSync(
         SABOTAGE_CONFIG,
         [
