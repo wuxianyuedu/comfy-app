@@ -1,6 +1,7 @@
-/** 通用视频查看器的契约（ISSUE #5556）：看全一个视频这件事只允许一处实现。
+/** 通用视频查看器的契约（ISSUE #5556 / #5616）：看全一个视频这件事只允许一处实现。
  * 用例钉的是「用户能拿到什么」而不是内部状态：标题 / 原始像素尺寸 / 时长、原生播放控件、
- * 统一关闭出口、失败兜底，以及缩略图是按钮（键盘可达）且调用处已判定的视频不被后缀推翻。
+ * 缩放（档位 / ± / 滚轮 / 双击）与放大后的拖拽平移、统一关闭出口、失败兜底，以及缩略图
+ * 是按钮（键盘可达）且调用处已判定的视频不被后缀推翻。
  * happy-dom 不会真的去加载媒体：用例自己把 `videoWidth` / `videoHeight` / `duration`
  * 打上去再触发 `loadeddata` / `durationchange`，这正是真实浏览器里读到的那两个时刻。 */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -9,7 +10,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VideoViewer, ViewableVideo } from "./video-viewer";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const SRC = "https://example.test/result.mp4";
 
@@ -90,6 +94,107 @@ describe("VideoViewer", () => {
 
     render(<VideoViewer onClose={() => undefined} src={SRC} />);
     expect(screen.getByText("视频查看")).not.toBeNull();
+  });
+});
+
+describe("VideoViewer 缩放与平移（ISSUE #5616）", () => {
+  function videoCanvas(): HTMLDivElement {
+    const el = viewerSlot()?.querySelector('[data-testid="video-viewer-canvas"]');
+    if (!(el instanceof HTMLDivElement)) {
+      throw new Error("video-viewer-canvas 应当是一个 div");
+    }
+    return el;
+  }
+  function percent(): string {
+    return screen.getByTestId("video-viewer-percent").textContent?.trim() ?? "";
+  }
+  function mode(): string {
+    return screen.getByTestId("video-viewer-mode").textContent?.trim() ?? "";
+  }
+
+  it("默认按 100% / 适应窗口打开", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    expect(percent()).toBe("100%");
+    expect(mode()).toBe("适应窗口");
+  });
+
+  it("放大 / 缩小按钮改的是同一个百分比", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    fireEvent.click(screen.getByLabelText("放大"));
+    expect(percent()).toBe("125%");
+    expect(mode()).toBe("自定义缩放");
+
+    fireEvent.click(screen.getByLabelText("缩小"));
+    expect(percent()).toBe("100%");
+  });
+
+  it("「适应窗口」与「原始大小」是单选一组，各自可回到", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const group = screen.getByRole("radiogroup", { name: "缩放档位" });
+    const fit = within(group).getByRole("radio", { name: "适应窗口" });
+    const actual = within(group).getByRole("radio", { name: "原始大小" });
+    expect(fit).toHaveAttribute("aria-checked", "true");
+    expect(actual).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(actual);
+    expect(mode()).toBe("原始大小");
+    expect(percent()).toBe("100%");
+    expect(actual).toHaveAttribute("aria-checked", "true");
+    expect(fit).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(fit);
+    expect(mode()).toBe("适应窗口");
+  });
+
+  it("双击画布在适应窗口与原始大小之间切换", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    fireEvent.doubleClick(videoCanvas());
+    expect(mode()).toBe("原始大小");
+    fireEvent.doubleClick(videoCanvas());
+    expect(mode()).toBe("适应窗口");
+  });
+
+  it("滚轮向上放大、向下缩小（需要已知自然尺寸）", () => {
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const canvas = videoCanvas();
+    /* 尺寸未知时滚轮不拦（与图片查看器同一前置条件）。 */
+    fireEvent.wheel(canvas, { deltaY: -100 });
+    expect(percent()).toBe("100%");
+
+    emitMetadata(viewerSlot()!, { width: 1280, height: 720 });
+    fireEvent.wheel(canvas, { deltaY: -100 });
+    expect(percent()).toBe("125%");
+    fireEvent.wheel(canvas, { deltaY: 100 });
+    expect(percent()).toBe("100%");
+  });
+
+  it("放大后拖拽平移：拖动期只改 transform，松手才落到滚动偏移", () => {
+    const frames: Array<FrameRequestCallback> = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    emitMetadata(viewerSlot()!, { width: 1280, height: 720 });
+    const canvas = videoCanvas();
+    const content = screen.getByTestId("video-viewer-content");
+    canvas.scrollLeft = 100;
+    canvas.scrollTop = 50;
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 180, clientY: 190 });
+    expect(content.style.transform).toBe("");
+    frames.at(-1)?.(0);
+    expect(content.style.transform).toBe("translate3d(-20px, -10px, 0)");
+    expect(canvas.scrollLeft).toBe(100);
+    expect(canvas.scrollTop).toBe(50);
+
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    expect(canvas.scrollLeft).toBe(120);
+    expect(canvas.scrollTop).toBe(60);
+    expect(content.style.transform).toBe("");
   });
 });
 
