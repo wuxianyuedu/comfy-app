@@ -8,9 +8,12 @@
   `run_group` 的 argv、`base-check` 只在本检出红时才量基线（于是「本检出绿 + 基线红」
   那一形拿不到基线读数）。`base-check` 报的 `current-green` 在这里被如实降成
   `unchecked`（**没量过 ≠ 绿**）。
-- 同批登记三处：`package.json` 的 `check:lint:recompute`、`quality-gate.mjs` 的
+- 同批登记四处：`package.json` 的 `check:lint:recompute`、`quality-gate.mjs` 的
   `lintRecompute`（`run: false`）、`.on-demand-duties.json` 的 `lint-recompute` ——
   三份互核由 `check-on-demand-duties.cjs` 双向核对。
+  `quality-gate.ps1` 的 `lintRecompute`（`Run = $false`）是第四处 —— 两侧门禁名集合由
+  `tests/ps1-consistency.test.ts` 对账，只改 `.mjs` 会让 Windows 双击入口在按名字点名时
+  报「参数不在可选集合内」，而两侧谁都不会红（PR #5582 的第二轮 GA 就是红在这一条上）。
 - 用例 `tests/gates-recompute-lint.test.ts`（17 条）：钉住「命令从 package.json 现读
   且剥一层转发」「扫描面原样交出去（不做花括号展开）」「`ENOBUFS` / `ENOENT` 这类
   spawn 失败落 `did-not-run` 而不是红」「`base-check` 的 `current-green` 降成
