@@ -49,7 +49,6 @@
   `auditNotGates()` 把 `onDemand` 算进「它在账上」的第三张表，孤儿判定按文件真身
   （`scripts/**`）而不是判据表比，屏幕上那一格念的也是台账在册条数
   （`tests/gate-executors.test.ts` 同一口径改齐）。
-
 - **类型层台账的基线补到实测**（`scripts/gates/.tsc-diagnostic-executors.json` 的
   `gate-executor-claim.baseline["scripts/gates/check-gate-executors.cjs"]`：80 → 91）。
   上一轮 `check-gate-executors.cjs` 新增 11 处 JSDoc / 类型注解（`gateArgsScripts()` 与
