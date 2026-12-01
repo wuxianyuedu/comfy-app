@@ -202,14 +202,41 @@ async function reworkFailedOnlyImpl(deps: ReworkDeps): Promise<void> {
   for (const plan of plans) {
     recordReworkVersion(plan);
   }
+  /* 逐镜捕获真实产物；`results` 与 `targets` 对齐。 */
+  const results: Array<GenerateClipResult | null> = targets.map(() => null);
   await runBatch(() =>
-    runWithConcurrency(targets, WORKSHOP_BATCH_CONCURRENCY, async (shot) => {
+    runWithConcurrency(targets, WORKSHOP_BATCH_CONCURRENCY, async (shot, index) => {
       if (shot.clipStatus === "running") {
         return;
       }
-      await generate(shot);
+      const result = await generate(shot);
+      results[index] = result ?? null;
     }),
   );
+  /* 返修**产物**版本：与 `reworkOneImpl` 同口径，不覆盖原产物、不抹历史。 */
+  for (let index = 0; index < targets.length; index += 1) {
+    const shot = targets[index];
+    const result = results[index];
+    if (shot === undefined || result?.ok !== true) {
+      continue;
+    }
+    const parentVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
+      0,
+    )?.version;
+    recordVersion({
+      kind: "shot",
+      entityId: shot.id,
+      reason: "仅重跑失败镜 返修产物",
+      snapshot: {
+        ...shot,
+        ...(result.outputUrl === null ? {} : { clipUrl: result.outputUrl }),
+        ...(result.newTaskId === null
+          ? {}
+          : { taskId: result.newTaskId, clipTaskId: result.newTaskId }),
+      },
+      ...(parentVersion === undefined ? {} : { parentVersion }),
+    });
+  }
   onNotice(
     `受控返修：${plans.length} 镜仅重跑失败镜；不覆盖原产物，原任务 parentId 可追溯（新任务/原任务变体口径见返修面板）`,
   );
