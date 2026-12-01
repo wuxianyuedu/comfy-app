@@ -182,6 +182,76 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
     expect(output).toContain("check-already-deleted.cjs");
   });
 
+  /* ── ⑤ notGates（ISSUE #5441）：不是判据的脚本也要有名字 ──────────
+   * 立案现场：`scripts/devtools/repair-imports.cjs` 自称「一次性」、名字不叫 `check-`、
+   * 又不在门禁链上 —— 于是一份「跑 tsc + 解析 TS2307 + 改写 import」的东西在两张账上
+   * 都不存在。这组用例守的就是那个洞：全目录里**没进判据表**的每一份，都要在
+   * `notGates` 里有一句登记。 */
+  test("⑤ 没进判据表、也没登记 notGates 的脚本 ⇒ 红并点名", ({ repo }) => {
+    repo.write(
+      "scripts/devtools/repair-probe.cjs",
+      `#!/usr/bin/env node\n// @ts-nocheck -- 探针（自称一次性）\nconsole.log("probe");\n`,
+    );
+    const { code, output } = repo.run();
+    expect(code, "两份账上都没有的脚本必须阻断").toBe(1);
+    expect(output).toContain("repair-probe.cjs");
+    expect(output).toContain("notGates");
+  });
+
+  test("⑤ 登记了 notGates 就放行（同一份脚本，补一句话就不再红）", ({ repo }) => {
+    repo.write(
+      "scripts/devtools/repair-probe.cjs",
+      `#!/usr/bin/env node\n// @ts-nocheck -- 探针（自称一次性）\nconsole.log("probe");\n`,
+    );
+    repo.write(
+      "scripts/gates/.gate-executor-ledger.json",
+      JSON.stringify({
+        onDemand: {
+          /* 夹具里的被测判据没有执行者来源（临时区不建钩子 / package.json / tests），
+           * 它登记成按需召唤是这套夹具的既有形状，与 ⑤ 无关。 */
+          "check-gate-executors.cjs": { why: "夹具里的被测判据", who: "探针" },
+        },
+        notGates: {
+          /* 夹具自动补齐的两份共享读取器也要登记 —— 它们是这个临时区里「不是判据」的全部。 */
+          "gate-chain-scripts.cjs": { what: "门禁链扫描口径", why: "共享实现件" },
+          "gate-scan-read.cjs": { what: "暂存清单读取", why: "共享实现件" },
+          "repair-probe.cjs": { what: "探针", why: "一次性工具，不是判据" },
+        },
+      }),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  test("⑤ notGates 的孤儿条目（脚本已不存在）⇒ 红", ({ repo }) => {
+    repo.write(
+      "scripts/gates/.gate-executor-ledger.json",
+      JSON.stringify({
+        notGates: { "already-deleted.cjs": { what: "探针", why: "探针" } },
+      }),
+    );
+    const { code, output } = repo.run();
+    expect(code, "改了名 / 删了文件要把条目摘掉").toBe(1);
+    expect(output).toContain("already-deleted.cjs");
+  });
+
+  test("⑤ notGates 登记了但它在判据表里 ⇒ 红（「不是判据」这句话不成立）", ({ repo }) => {
+    /* 判据表的成员：`check-gate-executors.cjs` 由 `setup` 拷进临时区，它的名字在判据族里，
+     * 无论有没有执行者都**在判据表里**。把它也登记成 notGates ⇒ 两句自相矛盾的话。 */
+    repo.write(
+      "scripts/gates/.gate-executor-ledger.json",
+      JSON.stringify({
+        onDemand: {
+          "check-gate-executors.cjs": { why: "夹具里的被测判据，没有执行者来源", who: "探针" },
+        },
+        notGates: { "check-gate-executors.cjs": { what: "探针", why: "探针" } },
+      }),
+    );
+    const { code, output } = repo.run();
+    expect(code, "已进判据表的不许再登记成「不是判据」").toBe(1);
+    expect(output).toContain("这句话已经不成立");
+  });
+
   test("`--report` 只盘点、不判失败（供排批次用）", ({ repo }) => {
     repo.write(
       "scripts/check-probe-orphan.cjs",
@@ -302,6 +372,40 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
       // 名字不在「无执行者 / 报告型自称在跑」这两份点名清单里 ⇒ 已被认作判据且执行者在场。
       expect(output.includes(name), `${name} 不该被点名`).toBe(false);
     }
+  });
+
+  test("⑤ 真实仓库那份 notGates 覆盖了 scripts/ 下所有非判据脚本（ISSUE #5441）", () => {
+    /* 这一条不搭临时区：它判的是**本仓库那张账**。判据自己也在真仓库上跑（D 组），
+     * 所以这里守的是「账与目录此刻一致」—— 新加一份脚本、或删一份没摘条目，当场红。 */
+    const output = runInRepo([]);
+    expect(output).not.toContain("notGates");
+    const ledger: unknown = JSON.parse(
+      readFileSync(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"), "utf8"),
+    );
+    if (!isRecord(ledger) || !isRecord(ledger.notGates)) {
+      throw new Error("台账形状不对（缺 notGates）");
+    }
+    /* 判据不再靠散文举例认「不是判据」：那张表在册的条数与目录里「非判据脚本」的份数
+     * 必须对得上，而不是「文档里说了几个名字」。判据自己（`runInRepo`）已经把不一致
+     * 报成红了，这里再独立数一遍，防止那条判定被改成恒绿。 */
+    /* 递归枚举要排掉点目录与 `node_modules`：`scripts/.gates-*` 一类本机探针目录
+     * 不是脚本，而判据自己的口径同样排它们 —— 两边不一致会读出假差。 */
+    const all = readdirSync(join(REPO_ROOT, "scripts"), { recursive: true })
+      .map(String)
+      .filter((n) => !n.split(/[\\/]/).some((seg) => seg.startsWith(".") || seg === "node_modules"))
+      .filter((n) => /\.(?:cjs|mjs)$/.test(n))
+      .map((n) => n.split(/[\\/]/).pop() ?? "")
+      /* 按 **basename** 去重：台账的键是 basename，而两个域里有同名文件（实测
+       * `workflow-validate.mjs` 就有一对）—— 不去重会多算一份，读成「账少了一条」。 */
+      .filter((n, i, list) => list.indexOf(n) === i);
+    const gates = new Set(
+      all.filter((n) => chainScripts().includes(n) || GATE_PREFIXES.some((p) => n.startsWith(p))),
+    );
+    const registered = Object.keys(ledger.notGates);
+    expect(
+      all.filter((n) => !gates.has(n)).length,
+      "「非判据脚本」的份数 = notGates 在册条数（缺一条或孤儿一条都会差）",
+    ).toBe(registered.length);
   });
 
   test("只作散文举例 / 被 import 的脚本不算判据（步骤位置口径）", () => {
