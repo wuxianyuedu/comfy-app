@@ -122,7 +122,9 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
         <SelectMenu
           className="w-auto min-w-48"
           labels={labels}
-          onChange={(value) => onSelect(value)}
+          onChange={(value) => {
+            onSelect(value);
+          }}
           options={shots.map((shot) => shot.id)}
           value={selectedId ?? ""}
         />
@@ -151,7 +153,9 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
         <SelectMenu
           className="w-auto min-w-40"
           labels={Object.fromEntries(REJECTION_REASONS.map((r) => [r.code, r.label]))}
-          onChange={(value) => setReasonCode(value)}
+          onChange={(value) => {
+            setReasonCode(value);
+          }}
           options={REJECTION_REASONS.map((r) => r.code)}
           value={reasonCode}
         />
