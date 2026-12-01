@@ -42,7 +42,6 @@ import {
   classifyBranchDeleteRefusal,
   classifyIsMerged,
   classifyPrMergeable,
-  classifyPushFailure,
   codeTag,
   combineShipCodes,
   conflictAdviceLines,
@@ -59,6 +58,8 @@ import {
   readPullVerdict,
   resolveUpstream,
 } from "../scripts/ship/ship-core.mjs";
+/* push 失败的分型跟着「git 吐回什么原话」动，住在自己那份里（ISSUE #5490 拆出来的）。 */
+import { classifyPushFailure } from "../scripts/ship/ship-push-failure.mjs";
 import {
   findLandedPull,
   findMergedPullForBranch,
@@ -74,7 +75,10 @@ import {
   classifyStagedSurface,
   noCommitModeReading,
   noCommitOutsideHeadReading,
+  probeRemoteRef,
+  pushFailureCode,
   pushFailureNote,
+  remoteRefMovedLine,
   runCommitStage,
   runPushStage,
   runRerunCiStage,
@@ -328,11 +332,11 @@ describe("combineShipCodes：2 压过 1", () => {
 });
 
 describe("ISSUE #3083：码表对账 —— 出口散落了谁的码，这条先红", () => {
-  it("CODE 与 CODE_TABLE 一一对应：0–7 连续、名字唯一、每个码都有语义与下一步", () => {
+  it("CODE 与 CODE_TABLE 一一对应：0–8 连续、名字唯一、每个码都有语义与下一步", () => {
     /* 用户拍板「看到退码就知道是什么问题」：这张表是码↔语义的唯一出处
      * （`scripts/ship/ship-codes.mjs`），后续新增出口若绕开它写魔数、或加了码不补
      * 语义行，这条先红 —— 不许出现「有码没名字」或「两码同名」。 */
-    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     const names = CODE_TABLE.map((r) => r.name);
     expect(new Set(names).size).toBe(names.length);
     for (const [key, value] of Object.entries(CODE)) {
@@ -797,7 +801,12 @@ describe("classifyPushFailure：push 失败按原话分型，不固定猜 premer
       root: "/tmp/nowhere",
       resolveDir: () => null,
       log: (s: string) => logs.push(s),
-      run: () => {
+      /* 远端 404 之后仍会现读一次远端 ref（ISSUE #5490 的读数格）：那一跳不是 push，
+       * 所以这一格只数 `push` 那一次；读数命令一律答「取不到」，不参与这一条的判据。 */
+      run: (_cmd: string, args: Array<string>) => {
+        if (args[0] !== "push") {
+          return { status: 1, stdout: "", stderr: "", error: null };
+        }
         pushed += 1;
         return { status: 128, stdout: "", stderr: REMOTE_404_STDERR, error: null };
       },
@@ -810,6 +819,232 @@ describe("classifyPushFailure：push 失败按原话分型，不固定猜 premer
     expect(line).toContain("push 失败（exit 128）");
     expect(line).toContain("远端拒了");
     expect(line).not.toContain("多半是 pre-push");
+  });
+});
+
+describe("push 被远端 ref 抢先：ref 冲突单独一枚码，不再念成判据红（ISSUE #5490）", () => {
+  /* 现场逐字读数（PR #5487 那一轮，同一份检出被多个并发会话共享）：git 吐回来的前两行是
+   *   `! [rejected]        feat/x -> feat/x (fetch first)`
+   *   `error: failed to push some refs to 'https://cnb.cool/…'`
+   * 旧形状落 CODE.RED 并念「pre-push 的合并前复算没放行」—— 而 push 根本没走完，
+   * 那句话读起来像「我的代码有问题」，事实是另一个会话刚往同一条 ref 推过一笔。 */
+  const REJECTED_STDERR = [
+    " ! [rejected]        feat/x -> feat/x (fetch first)",
+    "error: failed to push some refs to 'https://cnb.cool/moon-read/comfy-app-t3'",
+    "hint: Updates were rejected because the remote contains work that you do not",
+    "hint: have locally. This is usually caused by another repository pushing to",
+    "hint: the same ref.",
+  ].join("\n");
+
+  it("fetch first 现场 ⇒ non_fast_forward，且明说「不是判据红」并给并/变基两条出口", () => {
+    const got = classifyPushFailure("", REJECTED_STDERR, {
+      remote: "origin",
+      branch: "feat/x",
+      aheadCount: 1,
+    });
+    expect(got.kind).toBe("non_fast_forward");
+    expect(got.note).toContain("不是判据红");
+    expect(got.note).toContain("远端 origin/feat/x");
+    expect(got.note).toContain("1 笔");
+    expect(got.note).toContain("git fetch origin && git merge origin/feat/x");
+    expect(got.note).toContain("git rebase origin/feat/x");
+    /* 旧话术把人引去查一条没执行的门禁，这一形里一个字都不许再出现。 */
+    expect(got.note).not.toContain("复算没放行");
+  });
+
+  it("non-fast-forward / stale info / [remote rejected] 三种指纹都认", () => {
+    for (const line of [
+      " ! [rejected]        master -> master (non-fast-forward)",
+      " ! [rejected]        feat/x -> feat/x (stale info)",
+      " ! [remote rejected] feat/x -> feat/x (failed to update ref)",
+    ]) {
+      expect(classifyPushFailure("", line).kind, line).toBe("non_fast_forward");
+    }
+  });
+
+  it("ctx 缺事实时念占位写法，不猜一个远端名（与 conflictAdviceLines 同一条口径）", () => {
+    const got = classifyPushFailure("", REJECTED_STDERR);
+    expect(got.kind).toBe("non_fast_forward");
+    expect(got.note).toContain("git fetch <远端> && git merge <远端>/<分支>");
+    /* 笔数取不到时照实念 `?`，不拿 `0` 顶（`0 笔` 会读成「远端其实没多东西」）。 */
+    expect(got.note).toContain("? 笔");
+  });
+
+  it("钩子真拒（只有 [pre-push] 抬头、没有 rejected 行）仍判 hook，没被 ref 分型抢走", () => {
+    const got = classifyPushFailure(
+      "",
+      "[pre-push] ✗ 合并前复算红了，本次 push 不放行：\n      · tsc --noEmit",
+    );
+    expect(got.kind).toBe("hook");
+  });
+
+  it("远端 404 与 ref 冲突同时在场（钩子放行后仍连不上）⇒ 仍判 remote", () => {
+    const got = classifyPushFailure(
+      "",
+      ["remote: Repository Not Found.", REJECTED_STDERR].join("\n"),
+    );
+    expect(got.kind).toBe("remote");
+  });
+
+  it("pushFailureCode：ref 冲突 ⇒ 8 PUSH_REJECTED；其余失败仍是 1 RED", () => {
+    expect(pushFailureCode({ status: 1, stdout: "", stderr: REJECTED_STDERR, error: null })).toBe(
+      CODE.PUSH_REJECTED,
+    );
+    expect(pushFailureCode({ status: 128, stdout: "", stderr: "", error: "ETIMEDOUT" })).toBe(
+      CODE.RED,
+    );
+    expect(
+      pushFailureCode({ status: 1, stdout: "", stderr: "[pre-push] ✗ 复算红了", error: null }),
+    ).toBe(CODE.RED);
+    /* 码表里是「没跑起来」那一族（≥2），所以它在合码时压过 1 —— 「树之外的原因」不该
+     * 被一句「另有事实红了」盖掉。 */
+    expect(combineShipCodes([CODE.RED, CODE.PUSH_REJECTED])).toBe(CODE.PUSH_REJECTED);
+    expect(codeTag(CODE.PUSH_REJECTED)).toBe("退 8 PUSH_REJECTED");
+  });
+
+  it("接线判据：runPushStage 的 ref 冲突落 8，并念出「本地看到的是旧的那一笔」", () => {
+    const logs: Array<string> = [];
+    const ctx = {
+      up: { remote: "origin" },
+      branch: "fix/x",
+      root: "/tmp/nowhere",
+      resolveDir: () => null,
+      log: (s: string) => logs.push(s),
+      run: (_cmd: string, args: Array<string>) => {
+        if (args[0] === "push") {
+          return { status: 1, stdout: "", stderr: REJECTED_STDERR, error: null };
+        }
+        if (args[0] === "ls-remote") {
+          return {
+            status: 0,
+            stdout: "dd16e1903aaaabbbbccccddddeeeeffff00001111\trefs/heads/fix/x",
+            stderr: "",
+            error: null,
+          };
+        }
+        if (args[0] === "rev-parse") {
+          return {
+            status: 0,
+            stdout: "c0d1043a9aaaabbbbccccddddeeeeffff00002222",
+            stderr: "",
+            error: null,
+          };
+        }
+        /* rev-list --left-right --count：左 1 / 右 1（远端比本地多一笔） */
+        return { status: 0, stdout: "1\t1", stderr: "", error: null };
+      },
+      relay: () => undefined,
+    };
+    const got = runPushStage(ctx);
+    expect(got.codes).toEqual([CODE.PUSH_REJECTED]);
+    const line = logs.join("\n");
+    expect(line).toContain("不是判据红");
+    expect(line).toContain("远端比本地多 1 笔");
+    expect(line).toContain("refs/remotes/origin/fix/x");
+    expect(line).not.toContain("复算没放行");
+  });
+
+  it("接线判据：runRerunCiStage 的 ref 冲突同样落 8（重跑意图根本没送达）", () => {
+    const logs: Array<string> = [];
+    const ctx = {
+      up: { remote: "origin" },
+      branch: "fix/x",
+      root: "/tmp/nowhere",
+      log: (s: string) => logs.push(s),
+      opt: { dryRun: false },
+      slug: null,
+      cnbOk: false,
+      run: (_cmd: string, args: Array<string>) => {
+        if (args[0] === "commit") {
+          return { status: 0, stdout: "", stderr: "", error: null };
+        }
+        if (args[0] === "push") {
+          return { status: 1, stdout: "", stderr: REJECTED_STDERR, error: null };
+        }
+        /* 读 ref 的那几条一律答「取不到」：这一条判的是退码，不是读数。 */
+        return { status: 1, stdout: "", stderr: "", error: null };
+      },
+      relay: () => undefined,
+    };
+    expect(runRerunCiStage(ctx)).toBe(CODE.PUSH_REJECTED);
+  });
+});
+
+describe("probeRemoteRef / remoteRefMovedLine：并发会话共享检出时把两笔 sha 念出来（ISSUE #5490）", () => {
+  /** 一份按 argv 派发的假执行器：只回答这三条读 ref 的命令。 */
+  const makeRun = (table: Record<string, { status?: number; stdout: string }>) => {
+    return (_cmd: string, args: Array<string>) => {
+      const key =
+        args[0] === "rev-parse" ? "rev-parse" : args[0] === "ls-remote" ? "ls-remote" : "rev-list";
+      const row = table[key] ?? { status: 1, stdout: "" };
+      return { status: row.status ?? 0, stdout: row.stdout, stderr: "", error: null };
+    };
+  };
+
+  it("三件读数都取得到：远端 sha / 跟踪引用 sha / 远端多几笔", () => {
+    const probe = probeRemoteRef(
+      makeRun({
+        "ls-remote": { stdout: "dd16e1903\trefs/heads/fix/x" },
+        "rev-parse": { stdout: "c0d1043a9" },
+        "rev-list": { stdout: "1\t3" },
+      }),
+      { remote: "origin", branch: "fix/x" },
+    );
+    expect(probe).toEqual({ aheadCount: 3, remoteSha: "dd16e1903", trackedSha: "c0d1043a9" });
+  });
+
+  it("远端不可达 / 命令失败 ⇒ 三个字段都是 null（读数没发生，不编）", () => {
+    const probe = probeRemoteRef(makeRun({}), { remote: "origin", branch: "fix/x" });
+    expect(probe).toEqual({ aheadCount: null, remoteSha: null, trackedSha: null });
+    /* 推不出远端名时连命令都不起。 */
+    let called = 0;
+    expect(
+      probeRemoteRef(
+        () => {
+          called += 1;
+          return { status: 0, stdout: "" };
+        },
+        { remote: null, branch: "fix/x" },
+      ),
+    ).toEqual({ aheadCount: null, remoteSha: null, trackedSha: null });
+    expect(called).toBe(0);
+  });
+
+  it("两份 sha 不一致 ⇒ 念一句「本地跟踪引用是旧的」；一致或取不到 ⇒ 一个字不说", () => {
+    const moved = remoteRefMovedLine(
+      { aheadCount: 1, remoteSha: "dd16e1903", trackedSha: "c0d1043a9" },
+      { remote: "origin", branch: "fix/x" },
+    );
+    /* `short()` 是 9 位，两笔 sha 各念一段就够认人。 */
+    expect(moved).toContain("dd16e190");
+    expect(moved).toContain("c0d1043a");
+    expect(moved).toContain("refs/remotes/origin/fix/x");
+    /* 只念读数、不说要不要并 —— 并哪几笔进来是人判。 */
+    expect(moved).toContain("脚本不自动 pull / rebase");
+    expect(
+      remoteRefMovedLine(
+        { aheadCount: 1, remoteSha: "dd16e1903", trackedSha: "dd16e1903" },
+        { remote: "origin", branch: "fix/x" },
+      ),
+    ).toBeNull();
+    expect(
+      remoteRefMovedLine(
+        { aheadCount: null, remoteSha: null, trackedSha: null },
+        {
+          remote: "origin",
+          branch: "fix/x",
+        },
+      ),
+    ).toBeNull();
+    expect(
+      remoteRefMovedLine(
+        { aheadCount: null, remoteSha: "dd16e1903", trackedSha: "c0d1043a9" },
+        {
+          remote: null,
+          branch: "fix/x",
+        },
+      ),
+    ).toBeNull();
   });
 });
 

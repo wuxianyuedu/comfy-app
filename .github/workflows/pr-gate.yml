@@ -324,6 +324,35 @@ jobs:
 
       - name: lib Node-only 声明（cnb 同款判据一字不改）
         run: node scripts/ci/ci-run-tool.mjs vitest run tests/lib-node-only-declarations.test.ts
+      - name: ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）
+        # ISSUE #5551：**全量 lint 回到 PR 档**。它此前只在 GA 每日档
+        # （`daily.yml` 的同名 step，北京时间 01:37）跑，于是任何 PR 在合入前都**没有**
+        # 全量 lint 判决面 —— 暴露窗口最长 24h。#5539 / #5551 是同一根因的两次现身：
+        # 存量红在 master 上活到下一次每日跑才被看见。
+        #
+        # 为什么它现在**可以**进 PR 档（§13.5.30 三条门槛逐条评过，#5551 的读数）：
+        #   · **确定性** —— 结论由这份树决定（同一份 `oxlint.parity.config.mjs`、同一份
+        #     `package.json` 的 `lint` 脚本）。它不读墙钟、不读平台事实；负载只影响
+        #     **多久**，不影响「红不红」。
+        #   · **快** —— `#3157` 起 lint 是 oxlint **单档**，2026-12-01 本机实测
+        #     `pnpm run lint` **20s**（oxlint 自己报 `18.8s on 3375 files / 8 threads`）。
+        #     当初把它撤出 PR 的那份读数（节点侧 256~274s、挂满过 20m 与 8640s 两条上限）
+        #     是 **eslint 时代**的数：`eslint-plugin-boundaries` 按 elements 表给每个文件
+        #     建整棵依赖图，占规则执行时间 ~90%（#4904 诊断）。插件随 eslint 一并退役之后
+        #     那笔成本不复存在 ⇒ 撤档的前提条件消失了，不是「放宽了门槛」。
+        #   · **本地可复现** —— 一条命令 `pnpm run lint`，与平台逐字同一份。
+        #
+        # 它落在**已经装好依赖**的这一格里（`typecheck-db-format`），不新增一次
+        # `pnpm install`、也不新增一个 job ⇒ PR 关键路径只多 20s 量级。
+        # 留在**每日档**（`daily.yml` 那格不动）：那一档判的是「今天的 master 全量健康」，
+        # 与「这个 PR 能不能合」是两件事，两处都留着不是重复判定。
+        env:
+          # 全量 lint 曾在每日那一格 OOM 过（runner 7GB RAM，V8 默认老生代上限约 2GB 不够）。
+          # 只抬本 step 的堆上限，不动全局 env —— 其余 step 用不上，改了反而掩盖别处的
+          # 内存回归信号。与 `daily.yml` 同名 step 同一个值。
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        timeout-minutes: 30 # 与 `daily.yml` 同名 step 同预算（卡死要在自己的名字上报）
+        run: pnpm run lint
 
       - name: 失败时上传诊断产物
         if: failure()

@@ -34,6 +34,10 @@ const MODEL_SOURCE = readFileSync(
   path.join(ROOT, "scripts", "ci", "ci-dependency-update-model.mjs"),
   "utf8",
 );
+const PR_SOURCE = readFileSync(
+  path.join(ROOT, "scripts", "ci", "ci-dependency-update-pr.mjs"),
+  "utf8",
+);
 
 describe("pnpm 侧候选（npmCandidates）", () => {
   const raw = {
@@ -221,6 +225,24 @@ describe("实现约束", () => {
     expect(permissions).toContain("issues: write");
     expect(permissions).not.toContain("contents: write");
     expect(permissions).not.toContain("pull-requests: write");
+  });
+
+  /* ISSUE #5535：删掉 `shell:` 之后「Windows 上起得来」这件事必须有另一个答案。
+   * 判据钉两层：
+   *   ① 编排层 `run()` 走 `resolveCommandInvocation` 并**给出检出根**（那只开关才会
+   *      去问 `node_modules/.bin` 里那份垫片指向哪儿）；
+   *   ② 整个文件里**一处 `shell` 选项都没有** —— 修 EINVAL 的办法不是把 shell 加回来
+   *      （那是 `spawn-shell-scan.mjs` 明令禁止的形态：DEP0190 + 参数不转义）。
+   * 反向复算：把 `mjsBinRoot` 摘掉，① 当场红；把 `shell: true` 加回去，② 当场红。 */
+  it("run() 经 resolveCommandInvocation 解析命令形态，且给出检出根（ISSUE #5535）", () => {
+    expect(PR_SOURCE).toContain("resolveCommandInvocation(");
+    expect(PR_SOURCE).toContain("mjsBinRoot: ROOT");
+  });
+
+  it("编排层不开 shell（修 EINVAL 不许靠 shell: true）", () => {
+    /* 只判选项键：正文里出现 `shell` 这个词（比如注释讲「不开 shell」）不算违例。 */
+    const shellOption = /^\s*shell\s*:/m.exec(PR_SOURCE);
+    expect(shellOption).toBeNull();
   });
 
   it("workflow 走镜像令牌开 PR（源库侧），不是内置 token", () => {

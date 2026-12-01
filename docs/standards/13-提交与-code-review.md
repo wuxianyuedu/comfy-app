@@ -7867,7 +7867,13 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 
 **执行者**（`check-gate-executors.cjs` 认的那一份，本文不抄）：`.githooks/pre-commit` 的 **D0**
 那一步「`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）」、`pnpm check:all` 的
-`tsNocheckLedger` 一项、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」。**为什么在 D0**：
+`tsNocheckLedger` 一项（`quality-gate.mjs` 与 `quality-gate.ps1` **两侧同批登记** ——
+这一档最初只落在 `.mjs` 一侧，`tests/ps1-consistency.test.ts` 的「两侧门禁名集合一致」当场判红，
+因为只登记一侧的后果是 Windows 上 `-Mode tsNocheckLedger` 报「参数不在可选集合内」而 Linux
+上 `check:all` 悄悄多跑一档，两侧谁都没有别的东西会红）、GA `pr-gate.yml` 静态格的「`@ts-nocheck` 台账」
+（钩子 D0 那一步还要在 `scripts/base-check/declared-hook-steps.mjs` 的 `DECLARED_D0_STEPS` 登记，
+否则 `tests/commit-gate-tier.test.ts` 的双向对账会红 —— 与 `.ps1` 那一侧同属「新增一步要同批改
+哪几处」那张名单）。**为什么在 D0**：
 纯读文件 + 正则、零网络零子进程（实测 < 0.3s），而豁免必须在**引入它的那一笔**上被拦 ——
 挪到平台侧就是让下一个动那个文件的人替它付账（同 `check-tracked-secrets` 的 D0 理由）。
 人在本地想单跑：`node scripts/gates/check-ts-nocheck-ledger.cjs`；`--staged` 只收窄**消息面**
@@ -9210,6 +9216,42 @@ CI 往返）。现在由 `base-check/hook-steps.mjs` 的 `STAGED_TO_FULL_TREE` �
 - `ci-heavy-gates.mjs` 的退出码三态与 `base-check` / `premerge` 逐字同口径：
   `0` 全绿 / `1` 有档红 / `2` **有档没跑起来**(127 哨兵) —— 把 127 并进「红」就等于宣布
   判据判出失败，而事实是它没判(§13.6.2)。
+
+**2026-12-01 的一次回摆：全量 lint 回到 PR 档（ISSUE #5551）。** 上面那张表里 B 组那一格
+（「平台 `ESLint 零警告` 格是唯一执行者，#4904 起」）执行者是**每日档**——而那是撤档时的
+结论，它有一个**会过期**的前提：撤出 PR 的理由是「起一堆子进程，并行 PR 下墙钟读数不可信」，
+那份读数是 **eslint + `eslint-plugin-boundaries`** 时代的（节点侧 256~274s、挂满过 20m 与
+8640s 两条上限；#4904 诊断出大头是 boundaries 插件按 `boundaries/elements` 给每个文件建
+整棵依赖图，占规则执行时间 ~90%）。`#3157` 起 lint 是 oxlint 单档，那笔成本不复存在。
+
+代价是实打实的两次现身：#5539 与 #5551 两条存量红都是**在 master 上活到下一次每日跑**
+才被看见——「判据在场、执行者只在每日档」让红在合入那一刻不可能被看见，暴露窗口最长 24h。
+#5551 的期望写的就是这一格：「要么把全量 lint 加回 PR 档（成本实测 18s 量级，尚未核）」。
+现在核过了：
+
+| 项 | 读数（2026-12-01，本机 8 核） |
+| --- | --- |
+| `pnpm run lint` 墙钟 | **20s**（oxlint 自报 `18.8s on 3375 files`, 399 rules, 8 threads） |
+| 落在哪个 job | GA `pr-gate.yml` 的 `typecheck-db-format`（**已装好依赖**的那一格） |
+| 新增的装机成本 | 0（不新增 `pnpm install`、不新增 job） |
+| 预算 | `timeout-minutes: 30`（与每日档同名 step 同值）+ `NODE_OPTIONS=--max-old-space-size=4096`（同每日档的 OOM 处置） |
+
+§13.5.30 三条门槛逐条评过：**确定性**（结论只由这份树决定，负载只影响多久、不影响红不红）、
+**快**（20s 量级，远低于那条「全仓 ESLint 121s 属 L2」的参照）、**本地可复现**
+（`pnpm run lint`，与平台逐字同一份）。
+
+**每日档那一格不摘。** 两处判的是两件事：PR 档判「这个 PR 能不能合入」，每日档判「今天的
+master 全量健康」（每日那一跑还在跑生产构建 / 全量 E2E / 全量单测，lint 留在同一条链上
+是它的读数之一）。这不是重复判定，就像 `类型检查` 同时出现在 PR 与本地 A 组里也不是。
+
+**登记面同批改了四处**（少一处就会出现「档位说一套、配置做另一套」）：
+① GA `pr-gate.yml` 的 `typecheck-db-format` job 新增该 step；
+② `GATE_TIER_LEDGER` 的 `ga-pr` 段新增一条（双向对账要求：GA PR 侧跑的每一格都要有一席）；
+③ `PR_MOVED_TO_DAILY` **摘掉** `ESLint 零警告` 那一行（那张表的约束是「PR 清单不许再有它」，
+摘档之后那句话是假的——**不许再把它加回去**）；
+④ `.cnb.yml` 里 `COMFYAPP_CI_GATES` 那段注释补明「它为什么不在本站 PR 清单里」。
+判据 `tests/no-platform-ci-config.test.ts` 的四条（门格总账双向相等 / ga-pr 无「跑了没人记」/
+撤档格在 GA 每日档仍有执行者 / PR 清单 ⇄ 每日档那对）全部照旧，一处登记面漏改就当场红。
 
 **换来的是什么，要说清楚**：红仍然可以被本地提交（那正是这一刀要的效果），但**推不出去**——
 推送那一跳就是原来的提交那一跳的判据面；平台是第二层 ⇒ **「PR 跑绿才合并」从今往后是纪律而不是习惯**
@@ -10793,8 +10835,23 @@ branch-first，与「这条 PR 本来没改标题」在屏幕上长得不一样�
    派生 CI）/ `4` CI 无终态（排队 / 在跑超预算 / 签名断流，PR 可合并）/ `5` 关键读数缺失
    （`mergeable_state` / `is_merged` / `state` 缺键、回读没跑起来、基线取不到）/ `6` 守卫
    拦住这一跳（本节 #2250 那格与 #2812 漂移守卫，原退 `2`）/ `7` 本地前置不成立
-   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）。行为变更逐条登记在
-   `changelog.d/3083-ship-conflict-visibility.md`。
+   （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装，原退 `1`/`2`）/ `8` **push 被远端 ref
+   抢先**（`! [rejected] … (fetch first)` / `(non-fast-forward)`，ISSUE #5490）。行为变更逐条
+   登记在 `changelog.d/3083-ship-conflict-visibility.md`。
+
+   `8` 与 `3` 同族：**改动本身没有问题，是树外面先动了**。push 那一跳被远端抢先时，`git push`
+   根本没走完，pre-push 的合并前复算红不红与这句话无关 —— 旧形状把它折进 `1` 并念一句
+   「pre-push 的合并前复算没放行」，读起来像「我的代码有问题」，而事实常常是**另一个并发
+   会话刚往同一条 ref 推过一笔**（#5490 现场：同一份检出被多个会话共享，一轮里撞三次）。
+   分型由 `ship-push-failure.mjs` 的 `classifyPushFailure` 给（`non_fast_forward` 一支，优先级排在
+   `remote` 之后、`hook` 之前 —— 每条对应「终止原因在哪一跳」），落码由 `ship-local.mjs` 的
+   `pushFailureCode` 给，主链与 `--rerun-ci` 两个调用点共用这一份。**出口只引导、不做动作**：
+   `git fetch <远端> && git merge <远端>/<分支>`（或 `rebase`）再 push —— 要不要把人家的补笔
+   并进来是人判，脚本一次也不自动 pull / rebase（与本节冲突出口同一条口径）。
+   同一处还补了一条**读数**（`probeRemoteRef` / `remoteRefMovedLine`）：push 被拒之后现读一次
+   远端同一 ref（`git ls-remote`）与本地跟踪引用（上次看到的那一笔）比一比，两者不同就念一句
+   「这条 ref 的远端顶端已经是另一笔」—— 本地跟踪引用天然是**上次 fetch 时的**事实，它落后于
+   远端正是 ref 冲突的成因；读数取不到就一个字不说，不编。
 3. **阶段化进度输出**（唯一出处 `scripts/ship/ship-stage.mjs`）：预检通过 / 分支推送 /
    新建或复用 PR（PR 号 + **平台回读**的标题）/ 等 CI（构建号）/ 冲突（PR 号 + 冲突面）/
    合并（squash + 合并提交 sha + 目标分支）/ 关单（issue 号 + 回读 state/state_reason）/

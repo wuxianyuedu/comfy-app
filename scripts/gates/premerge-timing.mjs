@@ -13,7 +13,7 @@
  * ── 形态（与 precommit-timing 同一口径，两处共有的理由只写一次）──────────
  *
  * 落在 `<检出根>/.tmp/timing/comfy-premerge-timing.jsonl`（JSONL，一次一行，追加写）。
- * `.tmp/` 是本机作业目录（`.gitignore`、规范 §12.8.7），`timing/` 归钩子/门禁耗时账。
+ * `.tmp/` 是本机作业目录（`.gitignore`、规范 §12.8.8），`timing/` 归钩子/门禁耗时账。
  * 为什么不入库、也不放 `log/`、为什么**不是门禁**（记账失败只往 stderr 说一句、
  * 绝不影响退出码）：逐字同 §13.5.8.3 那段 —— 那里的理由是这一族共有的，本文件不抄。
  *
@@ -40,7 +40,7 @@ const SUMMARY_TOP = 5;
 /** 读账侧默认看最近多少次（与 precommit-timing 同一口径）。 */
 const DEFAULT_LAST = 10;
 
-/** 账本在 `.tmp/` 下的子目录（规范 §12.8.7：按生产者分目录）。 */
+/** 账本在 `.tmp/` 下的子目录（规范 §12.8.8：按生产者分目录）。 */
 const TIMING_SUBDIR = [".tmp", "timing"];
 
 /** 账本文件名。 */

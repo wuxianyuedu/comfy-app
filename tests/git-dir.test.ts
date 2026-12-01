@@ -111,7 +111,7 @@ describe("resolveGitDir：三种检出形态", () => {
   });
 });
 
-describe("resolveRepoRoot：工作树根（`.tmp/` 作业目录的落点，规范 §12.8.7）", () => {
+describe("resolveRepoRoot：工作树根（`.tmp/` 作业目录的落点，规范 §12.8.8）", () => {
   it("普通检出 ⇒ 仓库根本身", () => {
     expect(norm(resolveRepoRoot(repo))).toBe(norm(repo));
   });
