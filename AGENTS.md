@@ -236,7 +236,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    `cargo test` 自己的输出为准）；同一触发面还跑 `cargo fmt --check` 与
    `cargo clippy -- -D warnings`（都是硬闸，ISSUE #5422 / #5453）；
    触发面与 mtime 边界见规范 §11.10.4。
-6. **不在 `master` 上直接提交，一切变更走分支 + PR**（ISSUE #492）：两层防线 = 平台**分支保护设置**（拦 push、放行 PR 合并）+ `.githooks/pre-commit` 开头的组 0「master 分支提交守卫」`scripts/gates/check-branch-guard.cjs`（拦本地提交）。**判据是 HEAD 父提交数**：`master` 上 ≤ 1 = 直连主干阻断，> 1 = PR 合并放行（只查分支名会把合并一起拦掉）。`check-branch-guard.cjs` 的 `--pr-check` / `--merge-commit` 两个服务端形态由仓库根 `.cnb.yml` 调用（§13.5.3）——**它取自源分支、跑的是另一份清单**，不能替代本地这一层。**平台层禁用 `git create-branch-lock`**（锁整分支写入会把 PR 合并一起拦死）。误提交到本地 `master` 时：`git branch feat/<描述>` → `git reset --hard origin/master` → `git checkout feat/<描述>` → 推送开 PR。三种拓扑回归见 §13.6.1。**推送那一跳有机器执行者**：`.githooks/pre-push` 在 HEAD 或上游引用变动时自动跑 `pnpm check:premerge`（证明写 `.git/comfy-premerge-proof.json` 不入库，同仓并行检出不许互相作证），口径与边界见 §13.6.2.1。**这一跳默认跑全套**（复算那一批的边界由 `localTierLabels()` 从钩子文本取，不另立名单）；要减到只跑本地形态档那几条用 `pnpm check:premerge --light`（它会打印跳过了几条重档——降档永远要被读出来），`--full` 是这套默认的显式写法。
+6. **不在 `master` 上直接提交，一切变更走分支 + PR**（ISSUE #492）：两层防线 = 平台**分支保护设置**（拦 push、放行 PR 合并）+ `.githooks/pre-commit` 开头的组 0「master 分支提交守卫」`scripts/gates/check-branch-guard.cjs`（拦本地提交）。**判据是 HEAD 父提交数**：`master` 上 ≤ 1 = 直连主干阻断，> 1 = PR 合并放行（只查分支名会把合并一起拦掉）。`check-branch-guard.cjs` 的 `--pr-check` / `--merge-commit` 两个服务端形态由仓库根 `.cnb.yml` 调用（§13.5.3）——**它取自源分支、跑的是另一份清单**，不能替代本地这一层。**平台层禁用 `git create-branch-lock`**（锁整分支写入会把 PR 合并一起拦死）。误提交到本地 `master` 时：`git branch feat/<描述>` → `git reset --hard origin/master` → `git checkout feat/<描述>` → 推送开 PR。三种拓扑回归见 §13.6.1。**推送那一跳有机器执行者**：`.githooks/pre-push` 在 HEAD 或上游引用变动时自动跑 `pnpm check:premerge`（证明写 `.git/comfy-premerge-proof.json` 不入库，同仓并行检出不许互相作证），口径与边界见 §13.6.2.1。**这一跳本地只跑轻档**（改判：本地不跑重档，重档放 CI；hook `.githooks/pre-push` 设 `COMFY_PREMERGE_LIGHT=1`，`premerge-proof.mjs` 据此给 `premerge-check.mjs` 追加 `--light`，只跑本地形态档那几条；复算那一批的边界由 `localTierLabels()` 从钩子文本取，不另立名单；**降档永远要被读出来**：跳过的重档由 `premerge-check` 逐组点名，不算「全套凭证」）；重档仍在平台 PR 流水线与每日兜底；要在本机手动跑全套用 `pnpm check:premerge --full`（`--full` 与 `--light` 互斥，同给退 2；`pnpm check:premerge --light` 手动轻档同口径）。
 7. **提交必须通过 `.githooks/pre-commit`，而这一档现在是「形态档」**（分支守卫 + **形态前置档
    D0**：判「这次提交自身的形态」那几条，串行跑完再进其余档，见 §13.5.8.2.1）。
    **tsc / eslint / 其余静态判据默认不在每次提交上跑**（ISSUE #2022 / 规范
@@ -262,8 +262,8 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    runner 上**不成立**（逐条读数见规范 §13.5.41）。账面以门格总账的 **ga-pr 段**为准
    （ISSUE #3662：此前总账只认三份清单，GA 的 PR job 一处都不在 ⇒ 「记成 retired 却仍在
    PR 上跑」对判据隐形）。
-   **兜底分两层**：`pnpm check:premerge` 在推送那一跳复算 `base` 段（干净快照上的全仓判据），
-   平台是第二层。**PR 上在场哪几格以 `.cnb.yml` 的
+   **兜底分两层**：pre-push 在推送那一跳复算 `base` 段（本地轻档；手动 `pnpm check:premerge`
+   或 `--full` 跑干净快照上的全仓判据），平台是第二层且重档都在平台。**PR 上在场哪几格以 `.cnb.yml` 的
    `COMFYAPP_CI_GATES` 为准，每日那一跑以 `COMFYAPP_CI_DAILY_GATES` 为准——本文不抄格名**
    （抄一份格名就会第二次脱钩：`ESLint 零警告` 已在 2026-10-19 从 PR 撤到每日档，
    判据一字未改，改的只是执行者）。
