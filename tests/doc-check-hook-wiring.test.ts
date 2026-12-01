@@ -978,17 +978,7 @@ describe("新鲜度账：平台侧的第二个执行者（ISSUE #1979）", () =>
  * 判五件：D0 可解析；名单逐条在 D0、命令逐字；不许无声变长 / 换序；D0 与 D 不相交、等待点在 `run_group A` 前；读不到退出码即拦下。
  */
 const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
-  ["CHANGELOG 碎片", "node scripts/gates/check-changelog-fragments.cjs"],
   ["待发段落的来源锚 ⇄ 条目归属", "node scripts/gates/check-changelog-versions.cjs"],
-  /* 环境变量三面一致（ISSUE #5424）：`NEXT_PUBLIC_*` 是构建期内联，拼错不会报错、
-   * 只会恒 undefined；而 schema / 示例 / 读取点三面此前没有任何判据核对。纯读文件、零网络。 */
-  [
-    "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
-    "node scripts/gates/check-env-contract.cjs",
-  ],
-  /* 「改了文档源就得同批带上镜像」这条已随 #3586 从 D0 摘除：镜像退出入库产物，
-   * 既没有可配对的产物、也没有「同批带上」这个动作。摘除时同步改这里，是因为
-   * 名单与钩子步骤逐字对账 —— 留一行等于给一个已不存在的判据挂空账。 */
   /* 「把判据自己的阈值调松」此前没有任何一格会红（ISSUE #2156）：它不读代码、只把
    * 源码里的具名常量与 scripts/gates/.gate-thresholds.json 对账，毫秒级，而它必须落在
    * 「改阈值那一笔」上 —— 挪去平台侧等于把红推给下一个动判据的人（同上一条的理由）。 */
@@ -1013,29 +1003,14 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
     "`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）",
     "node scripts/gates/check-ts-nocheck-ledger.cjs --staged",
   ],
-  [
-    "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",
-    "node scripts/freshness/freshness-gate.mjs",
-  ],
-  ["UI/逻辑分离硬闸", "node scripts/gates/check-ui-logic-separation.cjs"],
   /* 写端点同源闸 / 服务端出网收口（#4723 / #4724，#3904 子项）：均为硬闸、全量扫、
    * 毫秒级；进 D0 让每一次提交都过这两道安全闸。 */
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
-  ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
-  /* 视图层「组件体自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的提示级
-   * 组件里塞进取数，红的形态是**抛**而不是断言不符（#5452 的现场一次红了 50 条）。
-   * 与钩子 D0 块逐字对账 —— 新增一步就要在这里登记一行。 */
-  ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
-  [
-    "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
-    "node scripts/devtools/storybook-check.mjs --changed",
-  ],
   ["产品版本号三处同步(D7)", "node scripts/gates/check-app-version.cjs"],
   ["ui/ 定制标记与台账（§16.8）", "node scripts/gates/check-ui-customizations.cjs"],
   ["跨平台动作对照(.ps1⇄.mjs)", "node scripts/gates/check-ps1-consistency.mjs"],
   ["端口推导跨语言一致性", "node scripts/gates/check-app-port-vectors.cjs"],
-  ["import 别名统一(~ 前缀)", "node scripts/gates/check-import-alias.cjs --staged"],
   [
     "依赖新鲜度（只判动了依赖面的提交，§13.5.13）",
     "node scripts/gates/check-deps-freshness.mjs --staged",
@@ -1058,6 +1033,28 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 已清零规则集的提交前置快检（ISSUE #3585）：同一份 ZERO_RULES 探针，输入面换成
    * 本次暂存源码；全仓 155s 档仍留在 D 组。放在格式之后，维持「毫秒级先出、贵者殿后」。 */
   ["已清零 oxlint 规则集（暂存面快检）", "node scripts/gates/check-oxlint-zero-rules.mjs --staged"],
+];
+
+/* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
+ * 慢机实测合计 323s，留在 D0 等于每一次提交都付满整组墙钟；推送/CI 仍执行。 */
+const MOVED_TO_D: ReadonlyArray<readonly [string, string]> = [
+  ["CHANGELOG 碎片", "node scripts/gates/check-changelog-fragments.cjs"],
+  [
+    "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
+    "node scripts/gates/check-env-contract.cjs",
+  ],
+  [
+    "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",
+    "node scripts/freshness/freshness-gate.mjs",
+  ],
+  ["UI/逻辑分离硬闸", "node scripts/gates/check-ui-logic-separation.cjs"],
+  ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
+  ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
+  [
+    "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
+    "node scripts/devtools/storybook-check.mjs --changed",
+  ],
+  ["import 别名统一(~ 前缀)", "node scripts/gates/check-import-alias.cjs --staged"],
 ];
 
 describe("D0 形态前置档：串行的那一条线（钩子重构 1）", () => {
@@ -1101,6 +1098,16 @@ describe("D0 形态前置档：串行的那一条线（钩子重构 1）", () =>
       "两个组里都有这一步 ⇒ 白付一遍，而 `$LOGD/steps.ms` 里会出现两个同名标签，" +
         "账本上那一步的读数是两次之和（读起来像「这条判据变慢了」）",
     ).toEqual([]);
+  });
+
+  it.for(MOVED_TO_D)("%s 在 D 组里且命令逐字一致（#5595）", ([label, cmd]) => {
+    expect(
+      d0.some((s) => s.label === label),
+      `${label} 又回到每次提交都跑的串行 D0 —— 慢机上 323s 的账会重新出现`,
+    ).toBe(false);
+    const hit = d.find((s) => s.label === label);
+    expect(hit, `${label} 从钩子里消失了 —— 挪档不许变成删判据`).toBeDefined();
+    expect(hit?.cmd, `${label} 的命令被改了 —— 挪档只换执行时机`).toBe(cmd);
   });
 
   it("D0 的等待点排在 `run_group A` 之前（这一档存在的全部理由）", () => {

@@ -59,11 +59,12 @@ describe("parseD0RunLines：清单的单一出处是真钩子（漂移钉，ISSU
     const { steps, closed } = parseD0RunLines(hookText);
     expect(closed).toBe(true);
     expect(steps.length).toBeGreaterThan(0);
-    /* 按命令认，不按标签认（标签是给人读的，会改写）。这三类是 #3200 正文点名的最小面。 */
+    /* 按命令认，不按标签认（标签是给人读的，会改写）。#3200 正文点名的 CHANGELOG 碎片
+     * 已按 #5595 挪到 D 组（慢机 31s 的全库扫描），D0 仍留这三条秒级形态判据。 */
     const scripts = steps.map((s) => s.argv[1]);
     expect(scripts).toContain("scripts/gates/check-format.cjs");
     expect(scripts).toContain("scripts/gates/check-infra-file-size.cjs");
-    expect(scripts).toContain("scripts/gates/check-changelog-fragments.cjs");
+    expect(scripts).toContain("scripts/gates/check-app-version.cjs");
     /* 按空白拆的前提：每一步都是 `node scripts/<名> [旗标…]`，没有带引号的参数。 */
     for (const s of steps) {
       expect(s.argv[0]).toBe("node");

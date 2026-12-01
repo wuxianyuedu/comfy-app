@@ -349,7 +349,7 @@ export function gateStepBudgetMs(env = process.env) {
  * @param {string[]} [args]
  * @param {{ cwd?: string, env?: NodeJS.ProcessEnv,
  *           timeoutMs?: number, stdio?: import("node:child_process").StdioOptions,
- *           maxBuffer?: number, echo?: boolean,
+ *           maxBuffer?: number, echo?: boolean, encoding?: "utf8" | "buffer",
  *           input?: string }} [options] `echo` 缺省 true
  *   （跑之前留一行命令行证据）；**聚合子进程输出做机器解析的调用点**（premerge
  *   的 --json、base-check 的逐段读数、ship 的 cnb JSON）给 `echo: false`——
@@ -359,6 +359,7 @@ export function gateStepBudgetMs(env = process.env) {
  * @returns {{ ok: boolean, status: number | null, signal: NodeJS.Signals | null,
  *             error: NodeJS.ErrnoException | null, errorCode: string | null,
  *             timedOut: boolean, timeoutMs: number, stdout: string, stderr: string,
+ *             stdoutBytes: Buffer, stderrBytes: Buffer,
  *             outcome: "ran" | "aborted", command: string, args: string[] }}
  */
 export function runGateStep(
@@ -372,17 +373,24 @@ export function runGateStep(
     maxBuffer,
     echo = true,
     input,
+    encoding = "utf8",
   } = {},
 ) {
   // 回显与真正 spawn 的是同一个 (command, args)：跑起来之前先留一行证据。
   if (echo) {
     echoCommandLine(command, args);
   }
-  const result = /** @type {import("node:child_process").SpawnSyncReturns<string>} */ (
+  /* 二进制档（`encoding: "buffer"`）下 `stdout` / `stderr` 是 `Buffer` —— 那份断言只对
+   * 文本档成立，所以两种形态分开收窄（ISSUE #5560 加的那一档见下条注释）。 */
+  const result = /** @type {import("node:child_process").SpawnSyncReturns<string | Buffer>} */ (
     spawnSync(command, args, {
       cwd,
       env,
-      encoding: "utf8",
+      /* `encoding: "buffer"`（ISSUE #5560）：`git archive` 那一类**二进制** stdout 被按
+       * utf8 解一次就再也回不去了（实测：解出来的 tar 连 `tar` 自己都认不出）。这一档
+       * 缺省仍是 `"utf8"`，与从前逐字一致；`stdout` / `stderr` 在下面统一 `String(…)`，
+       * 缓冲区按 utf8 读回 —— 文本消费者看到的字节一字不变。 */
+      encoding: encoding === "buffer" ? "buffer" : "utf8",
       timeout: timeoutMs,
       windowsHide: true,
       shell: false,
@@ -398,9 +406,20 @@ export function runGateStep(
    * `ErrnoException`（ENOENT / ETIMEDOUT…）——按 Node 文档收窄一次。 */
   const spawnError = /** @type {NodeJS.ErrnoException | undefined} */ (result.error);
   const errorCode = spawnError?.code ?? null;
+  /* 二进制档：stdout / stderr 是 `Buffer`。两路都挂 `text`（utf8 读回，文本消费者的
+   * 既有读数一字不变）与 `bytes`（原字节，只给真要字节的那一处用 —— 目前是
+   * `git archive` 的 tar 流）。挂在自己的返回值上而不是改 `stdout` 的类型：几十个
+   * 调用点都在把 `stdout` 当字符串用，改类型等于同时改它们。 */
+  /**
+   * @param {string | Buffer | null | undefined} v
+   * @returns {Buffer}
+   */
+  const asBytes = (v) => (typeof v === "string" ? Buffer.from(v, "utf8") : (v ?? Buffer.alloc(0)));
   return {
     ok: result.status === 0,
     status: result.status ?? null,
+    stdoutBytes: asBytes(result.stdout),
+    stderrBytes: asBytes(result.stderr),
     signal: result.signal ?? null,
     error: result.error ?? null,
     errorCode,

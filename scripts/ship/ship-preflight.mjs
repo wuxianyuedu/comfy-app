@@ -26,7 +26,7 @@
  * 有的要把累积的 `codes` 交给 `finish` 收口、dry-run 又走自己那一条。把
  * 「哪个出口怎么收尾」留在装配层，本文件一次也不打印「结论」。
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
@@ -39,6 +39,14 @@ import {
   preRunD0Steps,
   selectPreRunSteps,
 } from "./ship-preflight-d0.mjs";
+import {
+  MERGE_STATE_GATES,
+  decideMergeStateRecheck,
+  formatMergeStateLine,
+  materializeMergeSnapshot,
+  mergeStateTree,
+  runMergeStateGates,
+} from "./ship-merge-state.mjs";
 import { HANDLE_SOURCES } from "../platform/dev-handle.mjs";
 import { DEV_HANDLE_ENV_KEY, issueAuthoring, ticketReading } from "./ship-ticket.mjs";
 import { logInstanceReading } from "./ship-reap.mjs";
@@ -498,6 +506,83 @@ export async function runPreflightStage(ctx) {
     }
   } else if (d0.why !== null) {
     log(formatD0PreRunLine({ failures: 0, total: 0, ms: 0, skippedLine: d0.why }));
+  }
+
+  /* ── 合并态复算（ISSUE #5560）：「一处登记、人人改同一行」的那份清单，过不过 ──
+   * #5548 的现场：本地把基线并进分支得到的那棵树全绿，而平台合成的合并态红在
+   * 「台账是旧的」—— 台账的每一格是「路径 ⇄ 分类 ⇄ 理由」的三元组，两边在文本上
+   * 不冲突、在语义上互相撤销时 git 一声不响。这一格把**合出来的那棵树**造出来
+   * （`git merge-tree --write-tree`，只读：不建 worktree、不动工作区、不改 ref），
+   * 只把这一簇清单换成合并态的版本，跑既有判据 —— 红不红只看判据自己的退出码。
+   * 判据面登记在 `ship-merge-state.mjs` 的 `MERGE_STATE_GATES`（不在这里抄第二份）。 */
+  const mergeRecheck = decideMergeStateRecheck({ dryRun: opt.dryRun, baseRef });
+  if (!mergeRecheck.run) {
+    log(
+      formatMergeStateLine({
+        failures: 0,
+        total: 0,
+        ms: 0,
+        skippedLine: mergeRecheck.why,
+        why: null,
+        base: baseRef ?? "(取不到)",
+      }),
+    );
+  }
+  if (mergeRecheck.run) {
+    const tree = mergeStateTree(run, { baseRef });
+    const snapshot = tree.ok
+      ? materializeMergeSnapshot(run, { baseRef, tree: tree.tree, gates: MERGE_STATE_GATES })
+      : { ok: /** @type {const} */ (false), why: tree.why };
+    if (snapshot.ok) {
+      try {
+        const merged = runMergeStateGates({
+          gates: MERGE_STATE_GATES,
+          dir: snapshot.dir,
+          run,
+          relay,
+          log,
+        });
+        log(
+          formatMergeStateLine({
+            failures: merged.failures.length,
+            total: MERGE_STATE_GATES.length,
+            ms: merged.ms,
+            skippedLine: null,
+            why: null,
+            base: baseRef,
+          }),
+        );
+        if (merged.failures.length > 0) {
+          /* 判据自己退 1 = 它在合并态上**真的红了** ⇒ 落 RED 停手（这一格唯一的存在理由）。
+           * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）⇒ **不压码**，
+           * 与下面「不可测」同一条口径：量不出来不改变这一轮的结论。 */
+          const red = merged.failures.some((f) => f.status === 1);
+          if (red) {
+            codes.push(CODE.RED);
+            return { action: "finish", codes };
+          }
+        } else {
+          codes.push(CODE.GREEN);
+        }
+      } finally {
+        rmSync(snapshot.dir, { recursive: true, force: true });
+      }
+    } else {
+      /* ⚠️ 这一格**不压码**：它答的是「我量不出来」，而量不出来不该改变这一轮的结论 ——
+       * 把它压成 `NOT_RUN` 会让一次 push 从「全绿」变成「没跑起来」（甚至盖掉后面
+       * 真正红的那一格，§13.5.25 的「本地产出凭证」同理）。降档永远要被读出来，
+       * 所以读数行照念「没有结论」；**红**才压 `RED`（矩阵那半格是这一格唯一的存在理由）。 */
+      log(
+        formatMergeStateLine({
+          failures: 0,
+          total: 0,
+          ms: 0,
+          skippedLine: null,
+          why: snapshot.why,
+          base: baseRef,
+        }),
+      );
+    }
   }
 
   return {
