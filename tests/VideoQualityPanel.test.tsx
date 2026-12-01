@@ -2,7 +2,7 @@
  * 生视频质检面板行为（ISSUE #5504）：返修项阻断「去合成」由父级判据给出，
  * 没量到只提示不阻断；面板只渲染来自纯判据的读数。
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { hasBlockingQcFailure, VideoQualityPanel } from "~/components/workshop/VideoQualityPanel";
@@ -49,5 +49,38 @@ describe("VideoQualityPanel", () => {
     expect(screen.getByText("返修")).toBeTruthy();
     expect(screen.getByText("肢体畸变")).toBeTruthy();
     expect(hasBlockingQcFailure(shots)).toBe(true);
+  });
+
+  it("受控返修（ISSUE #5506）：失败时可读返修动作 + 新任务/变体口径；有回调才给「仅重跑失败镜」", () => {
+    const shots = [
+      shot("a", {
+        videoQC: {
+          distortionScore: 0.5,
+          durationSec: 3,
+          expectedSec: 3,
+          firstFrameHashMatches: true,
+          flickerScore: 0.1,
+          hasClip: true,
+          identityScore: 0.95,
+          motionAlignment: 0.95,
+        },
+      }),
+    ];
+    const { rerender } = render(<VideoQualityPanel shots={shots} />);
+    expect(screen.getByText(/返修动作 单镜重跑 \/ 局部重绘 \/ 放大修复/)).toBeTruthy();
+    expect(screen.getByText(/不覆盖原产物/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "仅重跑失败镜" })).toBeNull();
+
+    let called = 0;
+    rerender(
+      <VideoQualityPanel
+        onReworkFailed={() => {
+          called += 1;
+        }}
+        shots={shots}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "仅重跑失败镜" }));
+    expect(called).toBe(1);
   });
 });

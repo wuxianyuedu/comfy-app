@@ -3,6 +3,8 @@ import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { EmptyState } from "~/components/ui/empty-state";
 import { VideoQualityPanel, hasBlockingQcFailure } from "./VideoQualityPanel";
+import { planRework, selectReworkTargets } from "~/lib/workshop/controlled-rework";
+import { nextId } from "~/lib/unique-id";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import type { Shot } from "~/lib/workshop/types";
@@ -309,6 +311,56 @@ export function VideoStudio({
     );
   }
 
+  /** 镜头是否处于可返修失败态（失败 / 无产物 / 质检不过）。 */
+  function isReworkFailed(shot: Shot): boolean {
+    const hasClip = shot.clipStatus === "done" && Boolean(shot.clipUrl);
+    return shot.clipStatus === "failed" || !hasClip || hasBlockingQcFailure([shot]);
+  }
+
+  /**
+   * 受控返修（ISSUE #5506 G-QA-REDO）：仅重跑失败镜。
+   * 判据走 controlled-rework：不覆盖原产物、产出新任务 + parentId 可追溯、参数继承原快照；
+   * 实际生成复用既有 generateClip 任务链，原任务 / 原产物只读、不被改写。
+   */
+  async function reworkFailedOnly() {
+    const failedShots = shots.filter(isReworkFailed);
+    if (failedShots.length === 0) {
+      onNotice("没有可返修的失败镜");
+      return;
+    }
+    const targetIds = selectReworkTargets(
+      "failed-only",
+      shots.map((shot) => ({ id: shot.id, failed: isReworkFailed(shot) })),
+    );
+    const targets = targetIds
+      .map((id) => shots.find((shot) => shot.id === id))
+      .filter((shot): shot is Shot => shot !== undefined);
+    /* 先产出受控返修计划（纯函数，不改原 shot）；真实新任务交由 generateClip。 */
+    const plans = targets.map((shot) =>
+      planRework({
+        kind: "rerun",
+        shotId: shot.id,
+        originalTaskId: shot.taskId ?? null,
+        originalSnapshot: shot,
+        newTaskId: nextId("rework-"),
+        createdAt: new Date().toISOString(),
+        reason: "仅重跑失败镜",
+        scope: "failed-only",
+      }),
+    );
+    await batch.run(() =>
+      runWithConcurrency(targets, WORKSHOP_BATCH_CONCURRENCY, async (shot) => {
+        if (shot.clipStatus === "running") {
+          return;
+        }
+        await generateClip(shot);
+      }),
+    );
+    onNotice(
+      `受控返修：${plans.length} 镜仅重跑失败镜；不覆盖原产物，原任务 parentId 可追溯（新任务/原任务变体口径见返修面板）`,
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {/* 模型选择（#4834 统一级联）：先选模式（文生视频 / 图生视频…）再选模型；
@@ -393,7 +445,14 @@ export function VideoStudio({
         </div>
       )}
 
-      {shots.length > 0 && <VideoQualityPanel shots={shots} />}
+      {shots.length > 0 && (
+        <VideoQualityPanel
+          onReworkFailed={() => {
+            void reworkFailedOnly();
+          }}
+          shots={shots}
+        />
+      )}
       {shots.length > 0 && (
         <p className="text-muted-foreground text-2xs">
           已完成 {doneCount}/{shots.length} 片段 —
