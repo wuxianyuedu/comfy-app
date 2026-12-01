@@ -18,8 +18,8 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { useCopyResult } from "~/components/ui/use-copy-feedback";
 import { isPlainRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
@@ -74,12 +74,10 @@ export function AssetDetailModal({
             <div className="flex w-full shrink-0 flex-col gap-2 sm:w-2/5">
               <div className="bg-panel-deep aspect-square w-full overflow-hidden rounded-xl">
                 {asset.mediaType === "video" ? (
-                  <MediaThumbnail
+                  <ViewableVideo
                     alt={asset.name}
-                    autoPlay
                     className="h-full w-full object-cover"
-                    loop
-                    muted
+                    label={asset.name}
                     src={asset.localPath}
                   />
                 ) : asset.mediaType === "image" ? (

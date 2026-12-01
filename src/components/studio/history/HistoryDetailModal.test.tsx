@@ -4,7 +4,7 @@
  * 与工作流参数（pin 名 prompt / positive_prompt）两条来路都要命中。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 
 import { HistoryDetailModal } from "./HistoryDetailModal";
@@ -151,6 +151,43 @@ describe("HistoryDetailModal 纯查看（#4841）", () => {
     expect(screen.getByText("产物")).toBeTruthy();
     expect(screen.getByText("打开目录")).toBeTruthy();
     expect(screen.getByText("下载工作流")).toBeTruthy();
+  });
+});
+
+describe("HistoryDetailModal 视频产物（ISSUE #5556）", () => {
+  const DETAIL_WITH_VIDEO: TaskDetail = {
+    ...TASK_DETAIL_BASE,
+    images: [
+      {
+        id: "img-1",
+        taskId: "t-1",
+        localPath: "/api/generated/t-1/clip_0.mp4",
+        mediaType: "video",
+        seed: null,
+        width: 1280,
+        height: 720,
+        isCover: false,
+        sortIndex: 0,
+        humanRating: null,
+        isFavorite: false,
+      },
+    ],
+  };
+
+  it("视频产物点开走统一视频查看器（原生控件），关闭后网格还在", () => {
+    renderModal(DETAIL_WITH_VIDEO);
+    fireEvent.click(screen.getByRole("button", { name: "查看视频：任务产物 1" }));
+
+    const slot = document.querySelector('[data-slot="video-viewer"]');
+    if (!(slot instanceof HTMLElement)) {
+      throw new Error("任务详情里的视频产物应当能打开统一视频查看器");
+    }
+    expect(slot.textContent).toContain("任务产物 1");
+    expect(slot.querySelector("video")?.controls).toBe(true);
+
+    fireEvent.click(within(slot).getByLabelText("关闭"));
+    expect(document.querySelector('[data-slot="video-viewer"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "查看视频：任务产物 1" })).toBeTruthy();
   });
 });
 

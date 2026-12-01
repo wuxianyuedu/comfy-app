@@ -2,8 +2,8 @@ import { memo, useState } from "react";
 import { ChevronDown, Copy, FileText, FolderOpen, FolderPlus, Maximize2 } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { ValidationErrorList } from "~/components/ui/validation-error-list";
 import { Button } from "~/components/ui/button";
 import {
@@ -211,12 +211,12 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           >
             {task.cover !== null && task.cover !== "" ? (
               isVideo(task.cover) ? (
-                /* 视频仍按视频渲染：图片查看器只服务静态图。 */
-                <MediaThumbnail
-                  alt=""
-                  autoPlay
+                /* 视频同样点开走统一查看器（原生控件播放 / 进度 / 全屏），
+                   卡片里只留循环预览。 */
+                <ViewableVideo
+                  alt="任务产物"
                   className="h-full w-full object-cover"
-                  loop
+                  label="任务产物"
                   src={task.cover}
                 />
               ) : (

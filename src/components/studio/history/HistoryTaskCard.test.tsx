@@ -103,6 +103,15 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
     expect(document.querySelector('[data-slot="image-viewer"]')).not.toBeNull();
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
+
+  it("视频封面点开走统一视频查看器，而不是任务详情（#5556）", async () => {
+    const { onOpenDetail } = renderCard({
+      task: { ...task, cover: "/api/generated/t1/clip.mp4" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "查看视频：任务产物" }));
+    expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
 });
 
 describe("HistoryTaskCard memo（ISSUE #4559）", () => {
