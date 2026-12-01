@@ -227,8 +227,11 @@ describe("接线：钩子与注册表", () => {
     );
   });
 
-  it("D0 注册表里有它（钩子里的每一行都要在应然清单里，否则双向对账会红）", async () => {
-    const { DECLARED_D0_STEPS } = await import("../scripts/base-check/declared-hook-steps.mjs");
-    expect(DECLARED_D0_STEPS).toContain("视图层自己取数的硬闸");
+  it("注册表里有它（钩子里的每一行都要在应然清单里，否则双向对账会红）", async () => {
+    const { DECLARED_D0_STEPS, DECLARED_STEPS } =
+      await import("../scripts/base-check/declared-hook-steps.mjs");
+    /* #5595：这条全库扫描从串行 D0 挪到 D 组，判据与钩子步骤行都没变。 */
+    expect(DECLARED_STEPS).toContain("视图层自己取数的硬闸");
+    expect(DECLARED_D0_STEPS).not.toContain("视图层自己取数的硬闸");
   });
 });

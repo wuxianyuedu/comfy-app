@@ -211,10 +211,6 @@ run_group() {
 run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   set -e
   . "$COMFY_TIMING_SH"
-  # CHANGELOG.md 的 [Unreleased] 是「人人都改同一处」的文件,并行分支必然冲突;
-  # 改为一件变更一个 changelog.d/ 碎片(见规范 13.10.5)后,这里守住碎片的文件名与
-  # 段落标题口径——碎片写歪了会在发版并入时才暴露,那时已难追溯。
-  run "CHANGELOG 碎片" node scripts/gates/check-changelog-fragments.cjs
   # 待发段落([Unreleased])的**来源锚** ⇄ 条目归属(规范 §13.10.6)。
   # 上一行只管碎片**形态**(文件名 / 段落标题),不管它们被并到哪儿 —— 于是「并入没
   # 走完」是一种静默形态:被后一条推翻的旧条目留在 [Unreleased] 里(实测还在),
@@ -224,11 +220,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 那才是这条账最贵的失效形态:归属被切成两半而两端都没写错)。
   # 成本实测:纯文本 + 只读 git,零网络,< 0.3s。
   run "待发段落的来源锚 ⇄ 条目归属" node scripts/gates/check-changelog-versions.cjs
-  # 环境变量的三面一致（ISSUE #5424）：`src/env.js` 的 server/client 键 ⇄ runtimeEnv
-  # 必须成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点必须
-  # 在 client schema 里。`NEXT_PUBLIC_*` 是构建期内联，拼错不会报错、只会恒 undefined。
-  # 为什么在 D0：纯读文件 + 正则，零网络、零子进程；而漂移必须在**引入它的那一笔**上拦。
-  run "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）" node scripts/gates/check-env-contract.cjs
   # 「改了 `SCOPED_DOCS` 的文档源，就必须同批带上 `docs/generated/**` 的镜像」
   # （check-doc-mirror-pairing.cjs）已于 #3586 退役：镜像产物退出入库产物（见
   # `docs/README.md` 的「生成文档」行），没东西可配对了。
@@ -280,54 +271,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 为什么在 D0：纯读文件 + 正则，零网络、零子进程，实测 < 0.3s；而豁免要在
   # **引入它的那一笔**上被拦 —— 挪到平台侧就是让下一个动那个文件的人替它付账。
   run "`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
-  # 为什么它在这一档而不是 D：本机那份账里 6 次红有 **3 次**是这一条拦下的（它判的是
-  # 「这次提交欠哪一档的账」，读的正是暂存面，不依赖任何别的组的结论），而它在 D 组排得
-  # 很后面 —— 付满 C 组的墙钟之后才知道自己今天还欠一次 e2e。
-  # 每一档按需档都要**有主**（规范 §11.8 / §13.5.4）。本步判「每一登记档都有一条新鲜度
-  # 记录，且写清谁 / 什么时候 / 按哪条命令复核的」（`scripts/.<档>-freshness.json`）——
-  # 它**不跑**那些档（起 webServer / 全量单测 / next build 会与钩子里的 A/B/C/D 抢资源），
-  # 只判「这一档上次被实证跑绿是什么时候」这件事有人回答过。
-  #
-  # ⚠️⚠️ **2026-10-19 起这一步只打读数、不再要求本地当天自证**（用户口径：「新鲜度都不要
-  #   本地跑，都 CI 跑」）。机制是数据不是开关：`FRESHNESS_TRACKS[*].ciStage` 非空 ⇒
-  #   「今天必须有凭证」那一层整层跳过，执行者是 GA `daily.yml` 的对应 step
-  #   （#3504 起每日档整条在 GitHub Actions 上跑）。
-  #   **这个豁免只在「那一格真的每天在跑」时成立** —— 由
-  #   `tests/no-platform-ci-config.test.ts` 判「每个非空 `ciStage` 的执行者 step
-  #   都必须真的在 GA `daily.yml` 里」（格名 ⇄ step 名登记在
-  #   `scripts/ci/ci-ga-trigger-map.mjs` 的 `DAILY_GATE_EXECUTORS`；旧的
-  #   `COMFYAPP_CI_DAILY_GATES` 机制随 #3504 退役）；没有那一条，「本地不拦」就
-  #   悄悄变成「谁都不跑」，而两边都是绿的（§11.23 那一族最坏的那种）。
-  #   仍然照旧判的是**账面的形状**（`who` / `how` / `verifiedAt` / `trackedBy` 抄混）：
-  #   撤掉的是「必须跑」，不是让读数可以假。将来任何一档失去平台侧执行者时，
-  #   把它的 `ciStage` 清空就回到本地拦截 —— 那几支判据现在也由合成档打着，
-  #   不会因为此刻三档都豁免而悄悄死掉。
-  #
-  # 「每档都有主」那一层有**三档**（ISSUE #1282 起逐档接上）：平台流水线删掉（ISSUE #623）
-  # 之后一直没有执行者的两条判定档 —— **全量单测 + 覆盖率**与**产物级护栏**，
-  # 以及**全量 e2e**。它们此前只写在 §13.5.3 的欠账表里（「按需手动跑」），
-  # 而那句话没有任何东西在守。
-  #   三档的形状由 `FRESHNESS_TRACKS` 的数据决定，判据一份实现，且现在**三档同形**：
-  #   · 全量 e2e —— 吃 `src/` `e2e/` `playwright.config.ts` `next.config.js` `pnpm-lock.yaml`：
-  #     当天动过这些面就必须今天证一次；没动过以七天为宽限。
-  #     （它以前是「按本地日历日、不看面」那一档 —— 于是本检出 17 次提交里 6 次红有 3 次
-  #     是一笔只动 `.githooks/` 或文档的提交欠一次全量 e2e，而那次跑与不跑结论都不变。
-  #     口径与那一格的现场见 §11.8。）
-  #   · 全量单测 + 覆盖率 / 产物级护栏 —— 十分钟量级、**没必要每天都跑**，同样按
-  #     「**改了就当天跑**」判（吃 `src/`+`tests/` / 产物链那几个文件）。
-  #     ⚠️ 上面那格的 ⚠️⚠️ 把这一条的**执行者**改走了：那两档（连同 e2e）现在登记着
-  #     `ciStage`，这一层今天只打读数；这套口径本身没被删 —— 清空 `ciStage` 就回来，
-  #     而那几支判据由合成档打着（不会因为此刻三档都豁免而悄悄死掉）。
-  #   出路每档都是两条：跑一次（跑绿即记），或记一条写明理由的账 —— `--skip "<理由>"`
-  #   是「今天故意不跑」（只替当天作证），`--dirty "<理由>"` 是「这次改动不吃这一档」
-  #   （那是可被今天的提交**驳倒**的事实声明）。
-  # 占位理由一律被拦（豁免不是绕过）；账文件还没入库时只提醒、不阻断（平台侧 squash 合并
-  # 不跑本地钩子，硬规则 6）。
-  run "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）" node scripts/freshness/freshness-gate.mjs
-  # UI 与逻辑分离硬闸(规范 17)。S* 存量已清零(ISSUE #1811 收尾时从棘轮翻上来):
-  # 视图层出现裸 fetch / vanillaApi.* / tRPC hook 即阻断 —— 没有基线、没有
-  # `--update`，也就不存在「借余量偷偷新增」那条路。H1/H2 本来就是硬规则。
-  run "UI/逻辑分离硬闸" node scripts/gates/check-ui-logic-separation.cjs
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
@@ -336,27 +279,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 的 src/lib 模块内出现绕过 safeFetch 的裸 fetch( 即阻断（safeFetch 本体不在扫描面）
   # —— 出网必须走 scheme / 内网与元数据 / 逐跳重定向的统一判据。硬闸，无基线、无豁免。
   run "服务端出网收口(裸 fetch 硬闸)" node scripts/gates/check-server-bare-fetch.cjs
-  # 地基层(src/lib + src/trpc)的零消费值导出（规范 §12.16）：硬闸 —— 存量已清零。
-  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
-  # 视图层「自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的
-  # 提示级组件（徽标 / 图标 / 小标签）里塞进取数，红的形态是**抛**而不是断言不符 ——
-  # #5452 的现场是 `DataLocationBadge` 里调了一次 `useTRPC()`，五份不挂 `TRPCProvider`
-  # 的用例 50 条全挂在 `useTRPC() can only be used inside of a <TRPCProvider>` 上。
-  # 硬闸：命中即阻断，无基线、无 `--update`；`"use client"` 之外的文件不判
-  # （服务端组件 / 纯逻辑件里取数是定义）。
-  run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
-  # 故事文件的枚举来源（规范 16 §16.2.3.2 / §11.8）：`cva()` 返回的是函数，
-  # 运行时没有 `.variants` —— 写成 `Object.keys(xVariants.variants.轴)` 时 tsc 会红，
-  # 而 Storybook 在**加载期**抛 `Cannot read properties of undefined`（侧栏有故事、
-  # 画布一片空白）。判据还顺带核「手写清单没漏档」——首轮就这么漏了
-  # `icon-sm` / `icon-lg` 两档（实测 46 处调用）。
-  # 故事面的三件事（规范 16 §16.2.3.8）：`title` 缺了 Storybook 按路径自动生成条目
-  # （落在侧栏哪个分组取决于推导规则）、真组件没接上（画布上摆的是适配件或别的
-  # 东西）与同目录两套分组前缀（分组靠人写 title 维系，没有任何东西会告诉你漂了）。
-  # 第四件「必填 props 没给 args」只判 `--changed`（本次暂存的故事文件）—— 存量里
-  # 有一批正当形态（值在 render 里给 / 受控开关由 story 持有 / 注入层的 sourceName
-  # 就是它的 args），逐条白名单会变成第二份赦免名单，所以口径是「只挡新增」。
-  run "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）" node scripts/devtools/storybook-check.mjs --changed
   # 产品版本号三处同步（ISSUE #1611 阶段三 D7）。同一个版本号手抄在 package.json /
   # src-tauri/tauri.conf.json / src-tauri/Cargo.toml 三处，而这**不是**「改名麻烦」——
   # tauri.conf.json 的版本在**编译期**内嵌进壳，也是 tauri-plugin-updater 判「更新新旧」
@@ -381,11 +303,6 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 端口推导的跨语言一致性（规范 §1.1）：四侧（Node / PowerShell / Python / Rust）读
   # 同一份共享校验向量 tests/fixtures/app-port-vectors.json，任一侧漂移即在此拦下。
   run "端口推导跨语言一致性" node scripts/gates/check-app-port-vectors.cjs
-  # import 别名统一（规范 §12.2 / §16.2）：本仓库的别名约定是 `~` 前缀，但
-  # tsconfig.json 的 paths 里同时留着 `@/*`（脚手架的历史项）—— 于是 `@/` 也能编译、
-  # 也能跑，没有任何反馈，漂移面积自己变大。`shadcn add` 生成的组件默认写 `@/`
-  # （§16.3 已点名），src/components/ui/ 因此是重灾区。
-  run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
   # 依赖新鲜度（§13.5.13）：只在**你动了依赖面**时判（`--staged`）——
   # 「远端改了库、你还在旧的上面干活」这一档此前没有任何执行者，本轮补上。
   # 全量判会天天红（远端引用普遍陈旧，而刷新人 fetch 是人的动作），每次提交都拿它拦人
@@ -988,6 +905,50 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 的唯一理由是「防回潮判据没有别的自动执行者」：本组整体只在重档那一跑
   # （`COMFY_HEAVY_GATES=1` / `pnpm check:all`）里付，默认提交档整组跳过。
   # 提交时那一格由上方 D0 的 `--staged` 快检承担：只扫本次暂存源码，不是这里的全仓档。
+  # ── 从 D0 挪出的全库扫描判据（ISSUE #5595）：命令一字未改，只换执行档位。
+  # 它们判的仍是「这次提交自身的形态」，但慢机上单条几十秒，串行放进 D0 会让
+  # 每次提交付满整组墙钟（本机实测 8 条合计 323s）；推送那一跳的 check:premerge
+  # 与平台重档照旧跑它们（§13.5.25），判据一条没删、没松。
+  # CHANGELOG.md 的 [Unreleased] 是「人人都改同一处」的文件,并行分支必然冲突;
+  # 改为一件变更一个 changelog.d/ 碎片(见规范 13.10.5)后,这里守住碎片的文件名与
+  # 段落标题口径——碎片写歪了会在发版并入时才暴露,那时已难追溯。
+  run "CHANGELOG 碎片" node scripts/gates/check-changelog-fragments.cjs
+  # 环境变量的三面一致（ISSUE #5424）：`src/env.js` 的 server/client 键 ⇄ runtimeEnv
+  # 必须成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点必须
+  # 在 client schema 里。`NEXT_PUBLIC_*` 是构建期内联，拼错不会报错、只会恒 undefined。
+  # 纯读文件 + 正则，零网络、零子进程；漂移要在引入它的那一笔上被看见，推送前仍会跑。
+  run "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）" node scripts/gates/check-env-contract.cjs
+  # 每一档按需档都要**有主**（规范 §11.8 / §13.5.4）。本步判「每一登记档都有一条新鲜度
+  # 记录，且写清谁 / 什么时候 / 按哪条命令复核的」（`scripts/.<档>-freshness.json`）——
+  # 它**不跑**那些档，只判「这一档上次被实证跑绿是什么时候」这件事有人回答过。
+  # 三档现在是 `ciStage` 交给 GA daily 跑，本地这一层只打读数、不要求当天自证；
+  # 仍然照旧判的是**账面的形状**（`who` / `how` / `verifiedAt` / `trackedBy` 抄混）。
+  run "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）" node scripts/freshness/freshness-gate.mjs
+  # UI 与逻辑分离硬闸(规范 17)。S* 存量已清零(ISSUE #1811 收尾时从棘轮翻上来):
+  # 视图层出现裸 fetch / vanillaApi.* / tRPC hook 即阻断 —— 没有基线、没有
+  # `--update`，也就不存在「借余量偷偷新增」那条路。H1/H2 本来就是硬规则。
+  run "UI/逻辑分离硬闸" node scripts/gates/check-ui-logic-separation.cjs
+  # 地基层(src/lib + src/trpc)的零消费值导出（规范 §12.16）：硬闸 —— 存量已清零。
+  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
+  # 视图层「自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的
+  # 提示级组件（徽标 / 图标 / 小标签）里塞进取数，红的形态是**抛**而不是断言不符 ——
+  # #5452 的现场是 `DataLocationBadge` 里调了一次 `useTRPC()`，五份不挂 `TRPCProvider`
+  # 的用例 50 条全挂在 `useTRPC() can only be used inside of a <TRPCProvider>` 上。
+  # 硬闸：命中即阻断，无基线、无 `--update`；`"use client"` 之外的文件不判
+  # （服务端组件 / 纯逻辑件里取数是定义）。
+  run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
+  # 故事文件的枚举来源（规范 16 §16.2.3.2 / §11.8）：`cva()` 返回的是函数，
+  # 运行时没有 `.variants` —— 写成 `Object.keys(xVariants.variants.轴)` 时 tsc 会红，
+  # 而 Storybook 在**加载期**抛 `Cannot read properties of undefined`（侧栏有故事、
+  # 画布一片空白）。判据还顺带核「手写清单没漏档」——首轮就这么漏了
+  # `icon-sm` / `icon-lg` 两档（实测 46 处调用）。「必填 props 的 args」只判
+  # `--changed` 的新增，白名单会变成第二份赦免名单，所以口径是「只挡新增」。
+  run "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）" node scripts/devtools/storybook-check.mjs --changed
+  # import 别名统一（规范 §12.2 / §16.2）：本仓库的别名约定是 `~` 前缀，但
+  # tsconfig.json 的 paths 里同时留着 `@/*`（脚手架的历史项）—— 于是 `@/` 也能编译、
+  # 也能跑，没有任何反馈，漂移面积自己变大。`shadcn add` 生成的组件默认写 `@/`
+  # （§16.3 已点名），src/components/ui/ 因此是重灾区。
+  run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
   run "已清零 oxlint 规则集（41 条全仓 0 命中）" node scripts/gates/check-oxlint-zero-rules.mjs
 '
 
