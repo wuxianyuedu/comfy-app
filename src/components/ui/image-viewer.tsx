@@ -6,7 +6,7 @@
  * 刻意不做旋转 / 翻转 / 下载与相邻图切换：那是另一件事，塞进来会变成半成品编辑器。
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Maximize2, Minus, Plus, X, ZoomIn } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -14,11 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/compone
 import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
 import { SelectChip } from "~/components/ui/select-chip";
-import { useElementBox } from "~/components/ui/use-element-box";
-import { clampZoomScale, useImageZoom, ZOOM_STEP } from "~/components/ui/use-image-zoom";
-import { readElementBox } from "~/lib/dom-rect";
+import { useMediaZoomPan } from "~/components/ui/use-media-zoom-pan";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
-import { onNextFrame, type CancelNextFrame } from "~/lib/next-frame";
 
 /** 画布内单边留白（px）：图片不贴边，也参与「适应窗口」的可视区折算。 */
 const VIEWPORT_PADDING = 16;
@@ -52,179 +49,20 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
   } | null>(null);
   const natural = loaded?.src === src ? loaded.size : null;
 
-  /* 画布（滚动容器）既用来量可视区，也用来改滚动偏移，两者必须指向同一个元素。元素存 `ref`
-   * 而不是 `state`（往下要写它的 `scrollLeft` / `scrollTop`）；「元素挂上没有」由 `useElementBox`
-   * 的读数派生（`box !== null`），effect 依赖是元素本身而不是「弹窗开了没有」（规范 16 §16.2.4.12）。 */
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const [boxRef, box] = useElementBox();
-  const setScroller = useCallback(
-    (el: HTMLDivElement | null) => {
-      scrollerRef.current = el;
-      boxRef(el);
-    },
-    [boxRef],
-  );
-  const scrollerReady = box !== null;
-
-  /* 可视区尺寸取矩形（`box.width` / `box.height`）而不是 `clientWidth` / `clientHeight`：后者不含
-   * 滚动条，会与「适应窗口」构成正反馈环（算尺寸 → 溢出 → 出现滚动条 → 视口变小 → …抖动）。
-   * 矩形是布局尺寸，滚动条出现与否都不改它，适应尺寸因此收敛到「无滚动条」的不动点。 */
-  const zoom = useImageZoom({
-    naturalSize: natural,
-    viewportWidth: box ? box.width : null,
-    viewportHeight: box ? box.height : null,
-    padding: VIEWPORT_PADDING,
-  });
+  /* 缩放 / 滚轮 / 拖拽的交互全部共用 `use-media-zoom-pan`（视频查看器是同一份）；
+   * 本文件只保留「画布长什么样、工具栏怎么排」。 */
+  const {
+    contentRef,
+    dragEnabled,
+    handlePointerCancel,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    scrollerRef,
+    zoom,
+  } = useMediaZoomPan({ naturalSize: natural, padding: VIEWPORT_PADDING });
   const naturalWidth = natural?.width ?? null;
   const naturalHeight = natural?.height ?? null;
-
-  /* 缩放后要落到的滚动位置。**不能在 setState 之后立刻写** —— 那一刻 DOM
-   * 里还是旧尺寸，写进去会被旧的内容范围夹掉。存下来、等这一轮渲染提交完
-   * 再由 effect 应用（`scale` 表示它属于哪一轮，避免残留值被下一轮误用）。 */
-  const pendingScrollRef = useRef<{
-    left: number;
-    scale: number;
-    top: number;
-  } | null>(null);
-
-  /* 滚轮处理挂在原生监听上（而不是 React 的 `onWheel`）：React 对 wheel
-   * 用 passive 监听，`preventDefault` 会被忽略（缩放的同时容器还在滚）。
-   * 回调里读的值一律走 ref —— 监听只挂一次，不能闭包住首帧的 state。 */
-  const zoomRef = useRef(zoom);
-  const scaleRef = useRef(zoom.scale);
-  useEffect(() => {
-    zoomRef.current = zoom;
-    scaleRef.current = zoom.scale;
-  });
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el || naturalWidth === null || naturalHeight === null) {
-      return;
-    }
-
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const current = scaleRef.current;
-      const next = clampNext(current, event.deltaY < 0);
-      if (next === current) {
-        return;
-      }
-      const rect = readElementBox(el);
-      if (!rect) {
-        return;
-      }
-      const offsetX = event.clientX - rect.left;
-      const offsetY = event.clientY - rect.top;
-      /* 光标下的**内容坐标**保持不变：新滚动位置 = 该内容坐标 × 缩放比 − 光标在视口里的偏移。 */
-      const ratio = next / current;
-      pendingScrollRef.current = {
-        scale: next,
-        left: (el.scrollLeft + offsetX) * ratio - offsetX,
-        top: (el.scrollTop + offsetY) * ratio - offsetY,
-      };
-      scaleRef.current = next;
-      zoomRef.current.scaleTo(next);
-    };
-
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-    };
-  }, [scrollerReady, naturalWidth, naturalHeight]);
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    const pending = pendingScrollRef.current;
-    if (!el || pending?.scale !== zoom.scale) {
-      return;
-    }
-    pendingScrollRef.current = null;
-    el.scrollLeft = pending.left;
-    el.scrollTop = pending.top;
-  }, [scrollerReady, zoom.scale]);
-
-  /* 拖拽平移：拖动期间只改内层 transform，松手才落到滚动偏移。逐帧写 `scrollLeft` / `scrollTop`
-   * 是主线程滚动（每帧重新布局 + 绘制，大图 120Hz 下卡顿）；拖拽实质只是把已画好的内容挪位置，
-   * 交给合成器即可。松手一次性写回，滚动条仍如实反映位置；指针捕获保证移出容器后仍收到事件。 */
-  const innerRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{
-    dx: number;
-    dy: number;
-    pointerId: number;
-    scrollLeft: number;
-    scrollTop: number;
-    startX: number;
-    startY: number;
-  } | null>(null);
-  /* 本帧是否已排过一次写入（同一帧内的多个 pointermove 合并成一次）。 */
-  const panFrameRef = useRef<CancelNextFrame | null>(null);
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const el = scrollerRef.current;
-    if (event.button !== 0 || !el) {
-      return;
-    }
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      scrollLeft: el.scrollLeft,
-      scrollTop: el.scrollTop,
-      dx: 0,
-      dy: 0,
-    };
-    /* 拖拽期间把内层提为合成层（松手即撤），免得每帧重新栅格化整张图。 */
-    if (innerRef.current) {
-      innerRef.current.style.willChange = "transform";
-    }
-    if (typeof el.setPointerCapture === "function") {
-      el.setPointerCapture(event.pointerId);
-    }
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag) {
-      return;
-    }
-    drag.dx = event.clientX - drag.startX;
-    drag.dy = event.clientY - drag.startY;
-    if (panFrameRef.current) {
-      return;
-    }
-    panFrameRef.current = onNextFrame(() => {
-      panFrameRef.current = null;
-      const inner = innerRef.current;
-      const current = dragRef.current;
-      if (!inner || !current) {
-        return;
-      }
-      inner.style.transform = `translate3d(${current.dx}px, ${current.dy}px, 0)`;
-    });
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    const el = scrollerRef.current;
-    const drag = dragRef.current;
-    /* 先撤 transform 再写滚动偏移：两件事在同一帧里完成，浏览器只重绘一次；
-     * 反过来会先看到「内容弹回原位」再「滚到位」的闪动。 */
-    if (innerRef.current) {
-      innerRef.current.style.transform = "";
-      innerRef.current.style.willChange = "";
-    }
-    if (el && drag) {
-      el.scrollLeft = drag.scrollLeft - drag.dx;
-      el.scrollTop = drag.scrollTop - drag.dy;
-    }
-    if (drag && el && typeof el.releasePointerCapture === "function") {
-      el.releasePointerCapture(event.pointerId);
-    }
-    dragRef.current = null;
-  };
-
-  /* 卸载时撤掉可能还排着的那一帧（弹窗在拖拽中被关掉）。 */
-  useEffect(() => () => panFrameRef.current?.(), []);
 
   if (src === null || src === "") {
     return null;
@@ -341,14 +179,16 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
 
           {/* 画布：双击切换适应窗口 / 原始大小；滚轮与拖拽见上方 handler。 */}
           <div
-            className="bg-canvas-deep relative min-h-0 flex-1 cursor-grab touch-none overflow-auto overscroll-contain active:cursor-grabbing"
+            className={`bg-canvas-deep relative min-h-0 flex-1 touch-none overflow-auto overscroll-contain ${
+              dragEnabled ? "cursor-grab active:cursor-grabbing" : ""
+            }`}
             data-testid="image-viewer-canvas"
             onDoubleClick={zoom.toggleFitActual}
-            onPointerCancel={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            ref={setScroller}
+            ref={scrollerRef}
           >
             {/* 内层用 `w-max min-w-full h-max min-h-full` + 居中：图比可视区小时
                 居中显示，比可视区大时内层恰好等于图宽/高，`justify-center` 不再
@@ -356,7 +196,7 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
             <div
               className="flex h-max min-h-full w-max min-w-full items-center justify-center"
               data-testid="image-viewer-content"
-              ref={innerRef}
+              ref={contentRef}
               style={{ padding: VIEWPORT_PADDING }}
             >
               <MediaThumbnail
@@ -377,7 +217,9 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
           </div>
 
           <div className="border-border-subtle text-ink-fainter text-2xs flex h-8 shrink-0 items-center justify-between gap-3 border-t px-4">
-            <span className="truncate">滚轮缩放 · 按住拖拽平移 · 双击切换适应窗口 / 原始大小</span>
+            <span className="truncate">
+              滚轮缩放 · 放大后拖拽平移 · 双击切换适应窗口 / 原始大小
+            </span>
             <span className="shrink-0" data-testid="image-viewer-mode">
               {modeLabel}
             </span>
@@ -390,12 +232,6 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
       </DialogContent>
     </Dialog>
   );
-}
-
-/** 按滚轮方向算下一个倍数（夹取口径与 hook 内同一份）。 */
-function clampNext(current: number, zoomIn: boolean): number {
-  const factor = zoomIn ? ZOOM_STEP : 1 / ZOOM_STEP;
-  return clampZoomScale(current * factor);
 }
 
 /**
