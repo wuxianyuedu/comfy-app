@@ -62,6 +62,7 @@ import {
   prTitle,
 } from "./ci-dependency-update-model.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
+import { resolveCommandInvocation } from "../../src/lib/process/executable-resolve.ts";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 该写的没写成 / `2` 没拿到读数）。 */
 export const CODE = { DONE: 0, WRITE_FAILED: 1, NO_FACT: 2 };
@@ -92,9 +93,13 @@ function log(line) {
 /**
  * 跑一条命令，返回 stdout+stderr 与退码（不抛错：非零本身就是读数）。
  *
- * 参数一律走数组、**不开 shell**（`spawn-shell-scan.mjs` 那条判据守的就是这件事）：
- * `git` / `cargo` / `pnpm` 都是原生可执行文件，Windows 上 `git` / `pnpm` 也以 `.exe` /
- * `.CMD` 垫片的方式在 `PATH` 上被 Node 直起 —— 不开 shell 是为了不让参数被二次解释。
+ * 参数一律走数组、**不开 shell**（`spawn-shell-scan.mjs` 那条判据守的就是这件事）。
+ * 而「不开 shell 怎么在 Windows 上起得动」由 `resolveCommandInvocation` 的
+ * `mjsBinRoot` 那一跳回答（ISSUE #5535）：`pnpm` / `git` 在 Windows 上命中的是
+ * `.CMD` 垫片 —— Node 直起批处理是 `EINVAL`（规范 §2.1.1 的实测，与 Node 版本无关），
+ * 所以先问 `node_modules/.bin` 里那份垫片「它指向哪儿」，拿到包真身的 JS 入口就用
+ * `process.execPath` 起。解析不到（`cargo` 这类原生可执行文件、或在 PATH 上的 git）
+ * 就照原样起这个名字 —— **不退回 `shell: true`**。
  *
  * @param {string} command 命令
  * @param {string[]} args 参数
@@ -102,7 +107,11 @@ function log(line) {
  * @returns {{status: number, output: string}}
  */
 function run(command, args, cwd) {
-  const done = spawnSync(command, args, {
+  const invocation = resolveCommandInvocation(command, args, {
+    probeArgs: [],
+    mjsBinRoot: ROOT,
+  });
+  const done = spawnSync(invocation.command, invocation.args, {
     cwd,
     encoding: "utf8",
     timeout: 10 * 60_000,

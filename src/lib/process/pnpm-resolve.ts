@@ -316,6 +316,112 @@ export function pnpmJsInvocation({
   return null;
 }
 
+/** `.bin` 垫片的三种形态（pnpm / npm 摆出来的一族）：无扩展名 shim、`.cmd`、`.ps1`。
+ *  探 {@link binEntryOf} 只看这三种 —— 别的扩展名不是「包 CLI 垫片」的形态。 */
+const BIN_SHIM_EXTS: ReadonlyArray<string> = ["", ".cmd", ".ps1"];
+
+/**
+ * 「这个命令名在 `<root>/node_modules/.bin` 里归谁」—— 是包 CLI 就给它的 JS 入口。
+ *
+ * 判据分两层，**在盘上的事实在前、名字的形状在后**：
+ *   ① 盘上存在 `<binDir>/<名字>(|.cmd|.ps1)` 且那一份**申报了目标**
+ *      （`# cmd-shim-target=` 或垫片里那行 `%~dp0` / `$basedir`）⇒ 才认它是垫片，
+ *      再取目标；
+ *   ② 盘上没有垫片时，看名字**是不是一条相对说明符**（`./` / `../` / 三平台绝对路径）
+ *      —— 那样它才可能指到本仓的一份 JS 入口（`scripts/ci/…mjs` 这种「自己就是入口」
+ *      的调用），此时同样交给 `process.execPath`。
+ *
+ * 为什么 ② 要带「相对说明符」这个形状条件：只看「`.bin` 里没有同名文件」就交给 node，
+ * 会让 `git` / `cargo` 这类**原生可执行文件**（顺手带 `.ts` / `.js` 后缀时）被当成
+ * 脚本起，错误从「起不来」变成「跑了个错的东西」。
+ *
+ * 两层都拿不到 ⇒ `null`，调用方照原样起这个名字。**刻意不退回 `shell: true`**：
+ * 那是 `spawn-shell-scan.mjs` 明令禁止的形态（DEP0190 + 参数不转义），而「起不来」
+ * 至少是一条读得懂的 `EINVAL`。
+ *
+ * @param file 命令名（`pnpm` / `git` / `.\scripts\x.mjs`）
+ * @param root 检出根（`<root>/node_modules/.bin` 会被问一次）
+ * @returns 包真身的 JS 入口绝对路径，或 `null`
+ */
+export function binEntryOf(file: string, root: string): string | null {
+  const binDir = path.join(root, "node_modules", ".bin");
+  for (const ext of BIN_SHIM_EXTS) {
+    const target = readShimTarget(path.join(binDir, file + ext));
+    if (target !== null) {
+      return target;
+    }
+  }
+  if (!isProjectRelativeSpecifier(file)) {
+    return null;
+  }
+  const target = path.resolve(root, file);
+  return isFile(target) ? target : null;
+}
+
+/** 这个名字会不会「指着本仓里的一个文件」（而不是 PATH 上的一条可执行文件）。 */
+function isProjectRelativeSpecifier(file: string): boolean {
+  return /^\.{1,2}[/\\]/.test(file) || path.isAbsolute(file);
+}
+
+/**
+ * 一份垫片申报的目标（`# cmd-shim-target=<绝对路径>`，或垫片里那行 `%~dp0` / `$basedir`）。
+ *
+ * 与 `scripts/lib/package-bin-entry.mjs` 的同名判据**同一口径、同一取法**（那边是
+ * `.mjs` 侧的唯一出处，这里是 TS 侧；跨宿主叶子链只允许单方向 import，而这一侧
+ * 不能 import 那边）。两处由 `tests/bin-entry-parity.test.ts` 对拍：同一批夹具树交给
+ * 两边，结论必须逐条相同 —— 谁先漂谁当场红。
+ *
+ * @param shimPath 垫片的绝对路径
+ * @returns 目标文件的绝对路径（**必须存在**），或 `null`
+ */
+function readShimTarget(shimPath: string): string | null {
+  if (!isFile(shimPath)) {
+    return null;
+  }
+  let text: string;
+  try {
+    text = fs.readFileSync(shimPath, "utf8");
+  } catch {
+    /* 读不了（权限 / 半写状态）与「没有申报」同归 `null`：调用方只认「起不起得来」。 */
+    return null;
+  }
+  const declared = /^# cmd-shim-target=(?<target>\S.*)$/m.exec(text)?.groups?.target;
+  if (declared !== undefined) {
+    const abs = path.resolve(declared.trim());
+    if (isFile(abs)) {
+      return abs;
+    }
+  }
+  return shimTargetFromBody(text, path.dirname(shimPath));
+}
+
+/** 垫片正文里那行「可执行位 + 目标」—— 申报缺席时的第二层（见 {@link readShimTarget}）。 */
+function shimTargetFromBody(text: string, here: string): string | null {
+  for (const raw of text.match(/"[^"]+"/g) ?? []) {
+    const token = raw.slice(1, -1).trim();
+    const isCmd = token.includes("%~dp0");
+    const isSh = token.includes("$basedir");
+    if (!isCmd && !isSh) {
+      continue;
+    }
+    const rel = isCmd ? token.split("%~dp0").pop() : token.replace(/^\$basedir(?:_win)?/, "");
+    if (rel === undefined || rel === "") {
+      continue;
+    }
+    /* 前导分隔符必须先剥：`%~dp0\..\…` 切出来带着反斜杠，而 `path.resolve` 会把
+     * 以反斜杠开头的路径当**盘根相对**（指到别的卷上去，于是所有垫片都解析不到）。 */
+    const target = path.resolve(here, rel.replace(/^[/\\]+/, "").replaceAll("\\", path.sep));
+    const base = path.basename(target).toLowerCase();
+    if (base === "node" || base === "node.exe") {
+      continue;
+    }
+    if (isFile(target)) {
+      return target;
+    }
+  }
+  return null;
+}
+
 export type ResolvedInvocation = {
   /** 完整参数（宿主参数在前）。 */
   args: Array<string>;
@@ -369,6 +475,15 @@ function resetInvocationCacheEntry(
   invocationCache.set(key, entry);
 }
 
+/** `resolveCommandInvocation()` 的选项：{@link WhichCommandOptions} 再加一枚
+ *  「垫片名字先在 `.bin` 里问一次」的开关（{@link CommandInvocationOptions.mjsBinRoot}）。 */
+export type CommandInvocationOptions = WhichCommandOptions & {
+  /** `<root>/node_modules/.bin` 的**检出根**；给了它就先问「这个垫片名字归谁」
+   *  （{@link resolveBinEntryByName} 同一解法），拿到包真身的 JS 入口就用
+   *  `process.execPath` 起 —— 全平台同一条路、`shell: false` 恒定。 */
+  mjsBinRoot?: string;
+};
+
 /**
  * 把一行「用户想跑的命令」解析成这台机器上真能起得来的形态。
  *
@@ -410,8 +525,22 @@ export function resolveCommandInvocation(
     platform = process.platform,
     probe = realUsabilityProbe,
     probeArgs = ["--version"],
-  }: WhichCommandOptions = {},
+    mjsBinRoot,
+  }: CommandInvocationOptions = {},
 ): ResolvedInvocation {
+  /* 「这个垫片名字归谁」那一跳（ISSUE #5535）：给了检出根就先问 `.bin` 里那份垫片
+   * **指向哪儿**，拿到 JS 入口就用 `process.execPath` 起。这一步必须排在 PATH 扫描
+   * **之前** —— Windows 上 `pnpm` / `git` 命中 .cmd 垫片时，原样交出去就是
+   * `EINVAL`，而仓里那条唯一解法（`scripts/lib/package-bin-entry.mjs` 的
+   * `resolveBinEntryByName`）本来就是问垫片自己。解析不到 ⇒ 照原路往下走。 */
+  const jsEntry = mjsBinRoot === undefined ? null : binEntryOf(file, mjsBinRoot);
+  if (jsEntry !== null) {
+    return {
+      command: process.execPath,
+      args: [jsEntry, ...args],
+      resolved: true,
+    };
+  }
   /* 只缓存「默认环境 + 默认探针 + 当前平台」的生产形态（ISSUE #4201）：
    * 注入 env / probe / platform 的调用方（测试、特殊宿主）结论各不相同，
    * 不进缓存，行为与旧版逐字一致。 */
