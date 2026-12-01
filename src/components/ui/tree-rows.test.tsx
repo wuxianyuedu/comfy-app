@@ -8,9 +8,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   TREE_INDENT_RAIL,
   TREE_INDENT_STEP,
+  TREE_STICKY_HEADER_SIZE,
   TreeChildren,
   TreeRow,
   indentClass,
+  stickyTreeHeaderClass,
 } from "./tree-rows";
 
 afterEach(cleanup);
@@ -29,6 +31,33 @@ describe("indentClass", () => {
 
   it("再深一层仍是同一档（树的阶梯只有一个值）", () => {
     expect(indentClass(3)).toBe(indentClass(1));
+  });
+});
+
+describe("stickyTreeHeaderClass（ISSUE #5622）", () => {
+  it("一级钉在滚动区顶、二级叠在一级下沿（两级各一个 top 档）", () => {
+    const first = stickyTreeHeaderClass(0, "bg-surface");
+    const second = stickyTreeHeaderClass(1, "bg-surface");
+    expect(first).toContain("sticky");
+    expect(first).toContain("top-0");
+    expect(second).toContain("sticky");
+    /* 二级的偏移必须正好是一级的高度，否则深树里两级会互相盖住。 */
+    expect(second).toContain("top-8");
+    expect(TREE_STICKY_HEADER_SIZE).toBe("h-8");
+  });
+
+  it("层级越深 z 越低（二级不盖住一级），且叶子行不吸顶", () => {
+    const first = stickyTreeHeaderClass(0, "bg-surface");
+    const second = stickyTreeHeaderClass(1, "bg-surface");
+    expect(Number(/z-(?<level>\d+)/.exec(first)?.groups?.level)).toBeGreaterThan(
+      Number(/z-(?<level>\d+)/.exec(second)?.groups?.level),
+    );
+    expect(stickyTreeHeaderClass(2, "bg-surface")).toBe("");
+  });
+
+  it("底色由调用处给（卡片 / 页面 / 侧栏各不同），且两级都带上", () => {
+    expect(stickyTreeHeaderClass(0, "bg-canvas")).toContain("bg-canvas");
+    expect(stickyTreeHeaderClass(1, "bg-panel-deep")).toContain("bg-panel-deep");
   });
 });
 

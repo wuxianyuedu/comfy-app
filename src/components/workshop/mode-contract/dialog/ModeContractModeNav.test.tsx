@@ -108,6 +108,31 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
 });
 
 /**
+ * 第三刀：**类别父行吸顶**（ISSUE #5622）。某一类的模式一多，往下滚就看不到类别名，
+ * 屏幕最上方那几行模式看不出属于哪一类 —— 判据落在父行带吸顶形态、底色盖得住滚动内容。
+ */
+describe("类别父行吸顶（ISSUE #5622）", () => {
+  it("每个类别父行都是 sticky top-0，且带页面底（滚过去的模式行不会透出来）", () => {
+    render(<ModeContractModeNav {...navProps()} />);
+    for (const group of contractModeTree()) {
+      const cls = categoryTrigger(group.label).className;
+      expect(cls).toContain("sticky");
+      expect(cls).toContain("top-0");
+      expect(cls).toContain("bg-canvas");
+    }
+  });
+
+  it("模式行不吸顶（只有类别父行钉住）", () => {
+    const { container } = render(<ModeContractModeNav {...navProps()} />);
+    const rows = [...container.querySelectorAll("[data-mode]")];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.className).not.toContain("sticky");
+    }
+  });
+});
+
+/**
  * 第二刀：**每一类可折叠**。判据落在折叠本身，不锁样式：① 每类都有开关（`aria-expanded` 可变）且默认展开（默认折着等于把当前模式藏起来）；
  * ② 收起一类只动那一类；③ 收起是**折叠**不是**移除**：面板留在 DOM 带 `hidden="until-found"`（保住「浏览器页内查找自动展开命中内容」的语义）。
  */

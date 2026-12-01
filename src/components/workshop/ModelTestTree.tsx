@@ -20,7 +20,7 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { StatusDot } from "~/components/ui/status-dot";
-import { TreeChildren } from "~/components/ui/tree-rows";
+import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
@@ -177,6 +177,10 @@ export function ModelTestTree({
     return (
       <Disclosure
         className={cn(
+          /* 分组头吸顶（ISSUE #5622）：一级钉在显示区顶、二级叠在一级下沿 ——
+             长分组滚下去之后仍读得出这一片项目属于哪个用途 / 模式。底色取卡片底
+             （本件的外壳恒为 `SectionCard`），否则滚过去的行会从标签下面透出来。 */
+          stickyTreeHeaderClass(depth, "bg-surface"),
           "rounded-md px-2 py-1.5 hover:bg-subtle",
           depth === 0 ? "text-ink text-xs font-semibold" : "text-ink-muted text-xs font-medium",
         )}
@@ -234,11 +238,10 @@ export function ModelTestTree({
           还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。
         </p>
       ) : (
-        <div
-          aria-label="用途 / 模式 / 模型树"
-          className="min-h-0 flex-1 overflow-y-auto pr-0.5"
-          role="radiogroup"
-        >
+        /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，
+           `overflow-y-auto` 只是给吸顶分组头造了一个**不会滚动的 scrollport** ——
+           钉住的标签就永远钉不住。滚动交给页面那一层，吸顶相对页面滚动区生效。 */
+        <div aria-label="用途 / 模式 / 模型树" className="pr-0.5" role="radiogroup">
           {tree.map((node) => renderBranch(node, 0))}
         </div>
       )}

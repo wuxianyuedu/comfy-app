@@ -201,20 +201,50 @@ describe("ModelTestTree", () => {
   });
 });
 
-/* ISSUE #4978（取代 #4983 的「随内容走」档——两者口径相反，按派发者对 #4978 的
- * 明确口径执行）：左栏卡片占满窗口可用高度，树形容器填满卡片剩余高度并独立
- * 滚动——min-h-0 flex-1 打底、overflow-y-auto 收滚动、不设固定 max-h 上限。
- * 谁把内部滚动摘掉或把固定 max-h 加回来就红。 */
-describe("树形容器的高度契约（ISSUE #4978）", () => {
-  it("容器填满卡片剩余高度并独立滚动：min-h-0 flex-1 + overflow-y-auto，无固定 max-h", () => {
+/* ISSUE #5622（沿用 #4997 的静态栏口径）：左栏不再是滚动容器，所以树容器也
+ * **不自建滚动** —— 自建的 `overflow-y-auto` 在当前布局里高度 = 内容高、并不滚动，
+ * 只会给吸顶分组头造一个不动的 scrollport（标签永远钉不住）。滚动交给页面那一层。 */
+describe("树容器不自建滚动（ISSUE #4997 静态栏口径 / #5622）", () => {
+  it("容器没有 overflow-y-auto / min-h-0 / flex-1：滚动发生在页面那一层", () => {
     renderTree();
     const container = document.querySelector('[aria-label="用途 / 模式 / 模型树"]');
     expect(container).not.toBeNull();
     const cls = container?.className ?? "";
-    expect(cls).toContain("min-h-0");
-    expect(cls).toContain("flex-1");
-    expect(cls).toContain("overflow-y-auto");
+    expect(cls).not.toContain("overflow-y-auto");
+    expect(cls).not.toContain("min-h-0");
+    expect(cls).not.toContain("flex-1");
     expect(cls).not.toContain("max-h-");
+  });
+});
+
+/* ISSUE #5622：某一级分组下的条目较多时，滚下去之后仍要读得出屏幕最上方那片
+ * 项目属于哪个用途 / 哪个模式 —— 分级头（一级 / 二级）吸顶，二级叠在一级下沿。 */
+describe("分组头吸顶（ISSUE #5622）", () => {
+  it("一级 / 二级分组头是 sticky，二级的 top 正好是一级的高度", () => {
+    renderTree();
+    const triggerOf = (key: string): Element => {
+      const anchor = document.querySelector(`[data-tree-key="${key}"]`);
+      const trigger = anchor?.closest('[data-slot="disclosure-trigger"]');
+      if (trigger === null || trigger === undefined) {
+        throw new Error(`找不到 ${key} 的分组头`);
+      }
+      return trigger;
+    };
+    const first = triggerOf("kind:image");
+    const second = triggerOf("kind:image:T2I");
+
+    expect(first.className).toContain("sticky");
+    expect(first.className).toContain("top-0");
+    expect(second.className).toContain("sticky");
+    expect(second.className).toContain("top-8");
+    /* 底色得跟自己所在卡片一致，否则滚过去的行会从标签下面透出来。 */
+    expect(first.className).toContain("bg-surface");
+  });
+
+  it("叶子行不吸顶（只有分组头钉住）", () => {
+    renderTree();
+    const leaf = screen.getByRole("radio", { name: /agnes-image/ });
+    expect(leaf.className).not.toContain("sticky");
   });
 });
 
