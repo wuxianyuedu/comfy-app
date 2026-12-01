@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { defineGateRepo, describe, expectGateRan, type GateRepo } from "./helpers/gate-repo";
 import { expect as vExpect, test as pureTest } from "vitest";
-import { isRecord } from "~/lib/is-record";
+import { asRecord, isRecord } from "~/lib/is-record";
 
 const SCRIPT_REL = "gates/check-ts-nocheck-ledger.cjs";
 
@@ -38,23 +38,69 @@ type JudgeModule = {
 
 const REASON_OK = "提交门槛脚本：无类型消费方，tsc 面在 src/**";
 
-/** 运行时收窄：判据模块导出了四个函数（不做 `as JudgeModule` 断言）。 */
-function isJudgeModule(value: unknown): value is JudgeModule {
-  return (
-    isRecord(value) &&
-    typeof value.judge === "function" &&
-    typeof value.narrowToStaged === "function" &&
-    typeof value.parseNocheck === "function" &&
-    typeof value.reasonDefect === "function"
-  );
-}
-
 /** `.cjs` 判据用 `createRequire` 拿；加载失败**抛**出去不吞（吞了就是把「判据没跑起来」读成「台账干净」）。 */
 const loaded: unknown = createRequire(__filename)(join(process.cwd(), "scripts", SCRIPT_REL));
-if (!isJudgeModule(loaded)) {
-  throw new Error("判据模块的出口不是一个对象");
+/** 判据模块必须有的四个出口（`JudgeModule` 的键）。 */
+const EXPORT_NAMES = ["judge", "narrowToStaged", "parseNocheck", "reasonDefect"] as const;
+
+/**
+ * 「这四个出口都是函数」的**类型守卫**。
+ *
+ * 这是本条唯一需要新增的地基：`Function` 与 `JudgeModule["judge"]` 之间没有能写的
+ * `as`（`no-unsafe-type-assertion` 会当场拦），但**守卫里的 `typeof` 收窄不算断言**
+ * —— 那是 tsc 自己做的收窄。predicate 逐字段写出来，所以「判据改了导出名、少了一口」
+ * 在调用处就是编译期红；运行期的「不是函数」是本函数的 `throw`。
+ *
+ * 此前这里是 `loaded as unknown as JudgeModule`（`#5551` 记的两处之一）：它既没核
+ * 形状、也没核类型，判据改了名只会以 `TypeError: mod.judge is not a function` 的
+ * 形式骂到用例层，归因跑到实现侧去。
+ * @param {Record<string, unknown>} record 判据模块的出口面
+ * @returns {record is JudgeModule} 四个出口都是函数时为真
+ */
+function isJudgeModule(record: Record<string, unknown>): record is JudgeModule {
+  for (const key of EXPORT_NAMES) {
+    if (typeof record[key] !== "function") {
+      return false;
+    }
+  }
+  return true;
 }
-const mod = loaded;
+
+/**
+ * 把判据模块的出口核成 `JudgeModule`，核不过就抛（**不吞**：吞了就是把「判据没跑起来」
+ * 读成「台账干净」，与本文件要钉的三条静默降级同族）。
+ *
+ * `isRecord` 那一半复用 `~/lib/is-record` 的唯一出口（§12.18）。
+ * @param {unknown} value `createRequire` 拿回来的整个模块对象
+ * @returns {JudgeModule} 已核过的出口面
+ */
+function takeJudgeModule(value: unknown): JudgeModule {
+  if (!isRecord(value)) {
+    throw new Error("判据模块的出口不是一个对象");
+  }
+  if (!isJudgeModule(value)) {
+    const missing = EXPORT_NAMES.filter((key) => typeof value[key] !== "function");
+    throw new Error(`判据模块缺出口：${missing.join(" / ")}`);
+  }
+  return value;
+}
+
+const mod = takeJudgeModule(loaded);
+
+/* 取出面那一层的护栏：真实模块上面被核过一次（`mod` 就是它），下面两条钉「核不过要
+ * 抛」。没有这两条的话，`isJudgeModule` 判成什么都不影响任何用例 —— 一段没人读的守卫
+ * 与没有守卫是一回事（§12.16 零消费导出的同一条道理）。 */
+pureTest("取出面：缺一口 ⇒ 抛并点名缺的是哪个", () => {
+  const { judge, narrowToStaged, parseNocheck } = mod;
+  vExpect(() => takeJudgeModule({ judge, narrowToStaged, parseNocheck })).toThrow(
+    /缺出口：reasonDefect/,
+  );
+});
+
+pureTest("取出面：出口不是函数 / 整个模块不是对象 ⇒ 抛", () => {
+  vExpect(() => takeJudgeModule({ ...mod, judge: "not-a-function" })).toThrow(/缺出口：judge/);
+  vExpect(() => takeJudgeModule("not-an-object")).toThrow(/不是一个对象/);
+});
 
 describe("纯判决：三个方向 + 理由判据", () => {
   pureTest("台账与事实相符 ⇒ 三个方向都空", () => {
@@ -246,14 +292,14 @@ test("--update 只做加法：把**有理由**的新增收进台账，光秃的�
   const first = repo.run(["--update"]);
   expectGateRan(first);
   repoExpect(first.output).toContain("拒绝登记 scripts/bare.mjs");
-  const ledgerRaw: unknown = JSON.parse(repo.read("scripts/gates/.ts-nocheck-baseline.json"));
-  const files: Array<unknown> =
-    isRecord(ledgerRaw) && Array.isArray(ledgerRaw.files) ? ledgerRaw.files : [];
-  const paths = files
-    .filter((f): f is { path: string } => isRecord(f) && typeof f.path === "string")
-    .map((f) => f.path);
-  repoExpect(paths).toContain("scripts/ok.mjs");
-  repoExpect(paths).not.toContain("scripts/bare.mjs");
+  /* `JSON.parse` 返回 `any`；断言成 `{files: Array<{path:string}>}` 是「从 any 断言」
+   * （2 处里第 2 处，ISSUE #5551）。改走 `asRecord()` 收窄 + 逐元素取 `path`：
+   * 台账形状变了就是 `undefined[]`，下面两条断言当场红，归因留在本用例。 */
+  const ledger = asRecord(JSON.parse(repo.read("scripts/gates/.ts-nocheck-baseline.json")));
+  const ledgerFiles: unknown[] = Array.isArray(ledger?.files) ? ledger.files : [];
+  const ledgerPaths = ledgerFiles.map((entry) => asRecord(entry)?.path);
+  repoExpect(ledgerPaths).toContain("scripts/ok.mjs");
+  repoExpect(ledgerPaths).not.toContain("scripts/bare.mjs");
 });
 
 test("真仓正控：本仓库的台账与事实相符（这一档今天不该红）", () => {
