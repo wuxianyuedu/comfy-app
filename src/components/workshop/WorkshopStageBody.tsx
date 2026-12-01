@@ -207,7 +207,7 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
               {/* 采纳前给出可读差异，避免盲选（ISSUE #5530）；只展示统计，不自动采纳。 */}
               {serverChangedSummary.length > 0 && (
                 <ul
-                  className="mt-1.5 ml-5 list-disc space-y-0.5"
+                  className="mt-1.5 ml-5 flex list-disc flex-col gap-0.5"
                   data-component="server-changed-summary"
                 >
                   {serverChangedSummary.map((row) => (
