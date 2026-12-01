@@ -21,12 +21,15 @@ import {
   gitTimeoutFor,
   isEgressFailure,
   LFS_FAILURE_KINDS,
+  lfsLockVerifyOff,
   lfsObjectIdPushArgs,
   lfsPushArgs,
+  MIRROR_REMOTE_NAME,
   mirrorRefFor,
   parseLfsObjectIds,
   parseLfsObjectCount,
   pushArgs,
+  pushLfsObjects,
   renderMirrorSummary,
   resolveContext,
   resolveMasterContext,
@@ -236,24 +239,125 @@ describe("纯函数", () => {
     expect(args.indexOf("-c")).toBeLessThan(args.indexOf("push"));
   });
 
-  it("lfsPushArgs：第二跳同样不带本仓钩子、不带 --all（增量由 git-lfs 自己对账）", () => {
-    /* 文件头第 9 条：`git lfs push <url> HEAD` 只推「HEAD 可达且远端还没有」的对象 ——
-     * `--all` 会把存量历史全部重推计一次带宽，免费档 1 GiB/月 经不起这个。 */
-    const args = lfsPushArgs("https://example.invalid/x.git");
-    expect(args.slice(0, 2)).toEqual(["-c", "core.hooksPath="]);
+  it("lfsPushArgs：目标是具名 remote（不是裸 URL）、不带本仓钩子、不带 --all", () => {
+    /* 文件头第 9 条：`git lfs push <remote> HEAD` 只推「HEAD 可达且远端还没有」的对象 ——
+     * `--all` 会把存量历史全部重推计一次带宽，免费档 1 GiB/月 经不起这个。
+     * 第 11 条（ISSUE #5534）：目标必须是**具名 remote** —— 裸 URL 派生不出 remote 名，
+     * git-lfs 因此发不出 batch 请求（现场：`missing protocol: ""` + 锁 API 那句）。 */
+    const args = lfsPushArgs(MIRROR_REMOTE_NAME);
     expect(args.indexOf("-c")).toBeLessThan(args.indexOf("lfs"));
     expect(args).toEqual([
       "-c",
       "core.hooksPath=",
+      "-c",
+      lfsLockVerifyOff(MIRROR_REMOTE_NAME),
       "lfs",
       "push",
-      "https://example.invalid/x.git",
+      MIRROR_REMOTE_NAME,
       "HEAD",
     ]);
     expect(args).not.toContain("--all");
+    /* 目标那一格不许是 URL：那一形正是 #5534 的现场（`missing protocol: ""`）。 */
+    expect(args).not.toContain("https://");
     /* 超时档位：lfs 与内容推送同量级（对象可以有几 MB），必须吃 PUSH_TIMEOUT_MS 而不是不限时。 */
     expect(gitSubcommand(args)).toBe("lfs");
     expect(gitTimeoutFor(args)).toBe(PUSH_TIMEOUT_MS);
+  });
+
+  it("lfsLockVerifyOff：键按 remote 名收口，不是全局的 lfs.locksverify", () => {
+    /* git-lfs 3.x 的键形态是 `lfs.<remote>.locksverify`。同一个键它也接受不带 remote 段的
+     * `lfs.locksverify`，但那是**全局**语义 —— 与「只影响这一次调用」的纪律对不上。 */
+    expect(lfsLockVerifyOff("comfy-mirror")).toBe("lfs.comfy-mirror.locksverify=false");
+    expect(lfsLockVerifyOff("comfy-mirror")).not.toBe("lfs.locksverify=false");
+  });
+
+  /* ── ISSUE #5534：LFS 那一跳的目标只能是具名 remote ─────────────────────────── */
+
+  it("pushLfsObjects：先挂 remote、按名字推、收尾拆掉（三条 git 调用都在）", async () => {
+    const calls: string[][] = [];
+    const out = await pushLfsObjects({
+      log: () => undefined,
+      prefix: "mirror",
+      remote: MIRROR_REMOTE_NAME,
+      runGit: (args: string[]) => {
+        calls.push(args);
+        return { code: 0, stderr: "", stdout: "" };
+      },
+      runGitWithRetry: (args: string[]) => {
+        calls.push(args);
+        return Promise.resolve({ attempts: 1, code: 0, stderr: "", stdout: "" });
+      },
+      sanitize: (text: string) => text,
+      sleep: () => Promise.resolve(),
+      token: "tok",
+      url: "https://oauth2:tok@example.invalid/x.git",
+    });
+    expect(out.code).toBe(0);
+    /* 挂：先拆后挂（上一跑的残留），URL 带凭据但只进 remote 配置、不进日志。 */
+    expect(calls[0]).toEqual(["remote", "remove", MIRROR_REMOTE_NAME]);
+    expect(calls[1]).toEqual([
+      "remote",
+      "add",
+      MIRROR_REMOTE_NAME,
+      "https://oauth2:tok@example.invalid/x.git",
+    ]);
+    /* 推：目标是 remote 名，不是 URL。 */
+    expect(calls[2]).toContain(MIRROR_REMOTE_NAME);
+    expect(calls[2]?.join(" ")).not.toContain("https://");
+    /* 拆：成功也要拆 —— 别把带凭据的 remote 配置留给同一工作区的下一段。 */
+    expect(calls.at(-1)).toEqual(["remote", "remove", MIRROR_REMOTE_NAME]);
+  });
+
+  it("pushLfsObjects：推失败也照样拆 remote（收尾不受退码影响）", async () => {
+    const calls: string[][] = [];
+    const out = await pushLfsObjects({
+      log: () => undefined,
+      prefix: "mirror",
+      remote: MIRROR_REMOTE_NAME,
+      runGit: (args: string[]) => {
+        calls.push(args);
+        return { code: 0, stderr: "", stdout: "" };
+      },
+      runGitWithRetry: (args: string[]) => {
+        calls.push(args);
+        return Promise.resolve({ attempts: 1, code: 128, stderr: "Connection reset", stdout: "" });
+      },
+      sanitize: (text: string) => text,
+      sleep: () => Promise.resolve(),
+      token: "tok",
+      url: "https://oauth2:tok@example.invalid/x.git",
+    });
+    expect(out.code).not.toBe(0);
+    expect(calls.at(-1)).toEqual(["remote", "remove", MIRROR_REMOTE_NAME]);
+  });
+
+  it("pushLfsObjects：remote 挂不上 ⇒ 交账并给这一形专属的下一动作（不回退裸 URL）", async () => {
+    const calls: string[][] = [];
+    const heard: string[] = [];
+    const out = await pushLfsObjects({
+      log: (line: string) => heard.push(line),
+      prefix: "mirror",
+      remote: MIRROR_REMOTE_NAME,
+      runGit: (args: string[]) => {
+        calls.push(args);
+        return args[0] === "remote" && args[1] === "add"
+          ? { code: 128, stderr: "fatal: could not create work tree dir", stdout: "" }
+          : { code: 0, stderr: "", stdout: "" };
+      },
+      runGitWithRetry: () => {
+        throw new Error("不该走到推送：remote 都没挂上，裸 URL 那一形正是 #5534 的现场");
+      },
+      sanitize: (text: string) => text,
+      sleep: () => Promise.resolve(),
+      token: "tok",
+      url: "https://oauth2:tok@example.invalid/x.git",
+    });
+    expect(out.code).not.toBe(0);
+    expect(out.failure?.kind).toBe("REMOTE_ATTACH");
+    expect(out.failure?.next).toContain("git remote add");
+    /* 一次推送都没发起 —— 不许静默回退到裸 URL（那正是这次的根因形态）。 */
+    expect(calls.filter((c) => c.includes("push"))).toHaveLength(0);
+    expect(heard.join("\n")).toContain("git remote add");
   });
 
   it("explainLfsPushFailure：四族失败各有明确话术，不静默降级", () => {
@@ -559,7 +663,7 @@ describe("纯函数", () => {
     /* 反控制：LFS 只有 60s 预算，若把首刀也裁到 60s，一次「慢但正常」的对象上传会被掐死。
      * 这里用假时钟钉死剩余量，逐次记下传给 git 执行器的超时参数。 */
     const seen: Array<{ timeout?: number } | undefined> = [];
-    const result = await runGitWithRetry(lfsPushArgs("https://example.invalid/x.git"), {
+    const result = await runGitWithRetry(lfsPushArgs(MIRROR_REMOTE_NAME), {
       budgetMs: LFS_PUSH_RETRY_BUDGET_MS,
       label: "LFS 推送",
       log: () => undefined,
@@ -673,7 +777,7 @@ describe("纯函数", () => {
       },
       sleep: () => Promise.resolve(),
     });
-    const args = lfsPushArgs("https://example.invalid/x.git");
+    const args = lfsPushArgs(MIRROR_REMOTE_NAME);
     const retried = await runGitWithRetry(
       args,
       ctx("batch response: Fatal error: Server error &{...}s(MISSING) from HTTP 502"),
@@ -754,7 +858,7 @@ describe("纯函数", () => {
       },
       sleep: () => Promise.resolve(),
     });
-    const args = lfsPushArgs("https://example.invalid/x.git");
+    const args = lfsPushArgs(MIRROR_REMOTE_NAME);
     const retried = await runGitWithRetry(
       args,
       ctx("batch response: dial tcp 20.205.243.166:443: connectex: A connection attempt failed"),
@@ -1104,6 +1208,8 @@ describe("runMirror（git 与 fetch 全假件）", () => {
   ) {
     const pushes: Array<Array<string>> = [];
     const lfsPushes: Array<Array<string>> = [];
+    /* `remote add` / `remote remove` 那一对（ISSUE #5534 的挂与拆）。 */
+    const remoteConfigCalls: Array<Array<string>> = [];
     const lfsLists: Array<Array<string>> = [];
     const titleCalls: Array<Array<string>> = [];
     const calls: Array<{ bodyText: string; init: RequestInit; url: string }> = [];
@@ -1115,6 +1221,13 @@ describe("runMirror（git 与 fetch 全假件）", () => {
     const lfsSeq = opts.lfsResults ? [...opts.lfsResults] : null;
     const lfsListSeq = opts.lfsListResults ? [...opts.lfsListResults] : null;
     const runGit = (args: Array<string>) => {
+      /* LFS 那一跳的目标是**具名 remote**（ISSUE #5534）：它先 `remote add` 挂上、收尾
+       * `remote remove` 拆掉。这两条必须在这里分流掉 —— 否则 `remote add <名> <url>` 会
+       * 落进下面的内容推送分支，`pushes` / `lfsPushes` 两个账本全被这条记错。 */
+      if (args[0] === "remote") {
+        remoteConfigCalls.push(args);
+        return { code: 0, stdout: "", stderr: "" };
+      }
       if (args[0] === "ls-remote") {
         remoteCalls += 1;
         const head = remoteSeq?.shift();
@@ -1253,6 +1366,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       io,
       pushes,
       lfsPushes,
+      remoteConfigCalls,
       lfsLists,
       calls,
       heard,
@@ -1264,7 +1378,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
   }
 
   it("推成 + 204 ⇒ 退 0；push 用 --force 打到专属 ref；payload 与请求一致", async () => {
-    const { io, pushes, lfsPushes, calls, heard, written } = harness();
+    const { io, pushes, lfsPushes, remoteConfigCalls, calls, heard, written } = harness();
     const code = await runMirror(io);
     expect(code).toBe(CODE.OK);
     /* 派发成功 ⇒ 给回读格留 `dispatched: true`（#3148：它据此知道「值得等」）。 */
@@ -1286,12 +1400,25 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       true,
     );
     expect(heard.some((l) => l.includes("已推") && l.includes("已派发"))).toBe(true);
-    /* 第二跳 LFS：同一条认证路径、不带 --all（增量由 git-lfs 自己对账，文件头第 9 条）。 */
+    /* 第二跳 LFS：同一条认证路径、不带 --all（增量由 git-lfs 自己对账，文件头第 9 条）；
+     * 目标只能是具名 remote —— 裸 URL 派生不出 remote 名，git-lfs 会发不出 batch 请求
+     * （ISSUE #5534 的现场：`missing protocol: ""` + 锁 API 那句）。URL 现在落在
+     * `remote add` 那一跳上，凭据路径没变。 */
     expect(lfsPushes).toHaveLength(1);
     expect(lfsPushes[0]?.slice(0, 2)).toEqual(["-c", "core.hooksPath="]);
     expect(lfsPushes[0]).toContain("lfs");
-    expect(lfsPushes[0]).toContain(buildPushUrl(DEFAULT_REPO, TOKEN));
+    expect(lfsPushes[0]).toContain(MIRROR_REMOTE_NAME);
+    expect(lfsPushes[0]?.join(" ")).not.toContain("https://");
     expect(lfsPushes[0]).not.toContain("--all");
+    const addedRemote = remoteConfigCalls.find((a) => a[1] === "add");
+    expect(addedRemote).toEqual([
+      "remote",
+      "add",
+      MIRROR_REMOTE_NAME,
+      buildPushUrl(DEFAULT_REPO, TOKEN),
+    ]);
+    /* 收尾必拆：带凭据的 remote 配置不许留给同一工作区的下一段。 */
+    expect(remoteConfigCalls.at(-1)).toEqual(["remote", "remove", MIRROR_REMOTE_NAME]);
     expect(heard.some((l) => l.includes("LFS 推送：通"))).toBe(true);
   });
 
@@ -1457,19 +1584,23 @@ describe("runMirror（git 与 fetch 全假件）", () => {
   /* ── ISSUE #3138：ref 枚举不到时按对象 OID 回退（话术里那条出口要有实现） ────── */
 
   it("lfsObjectIdPushArgs：清单非空才有参数表，空清单返回 null（回退没有对象）", () => {
-    expect(lfsObjectIdPushArgs("https://example.invalid/x.git", [])).toBeNull();
-    const args = lfsObjectIdPushArgs("https://example.invalid/x.git", ["a".repeat(64)]);
+    expect(lfsObjectIdPushArgs(MIRROR_REMOTE_NAME, [])).toBeNull();
+    const args = lfsObjectIdPushArgs(MIRROR_REMOTE_NAME, ["a".repeat(64)]);
     expect(args).toEqual([
       "-c",
       "core.hooksPath=",
+      "-c",
+      lfsLockVerifyOff(MIRROR_REMOTE_NAME),
       "lfs",
       "push",
       "--object-id",
-      "https://example.invalid/x.git",
+      MIRROR_REMOTE_NAME,
       "a".repeat(64),
     ]);
-    /* 同样不带本仓钩子（回退那一跳也走别人的仓库）。 */
+    /* 同样不带本仓钩子（回退那一跳也走别人的仓库）；目标同样是具名 remote
+     * （回退换的是「推哪些对象」，不换「往哪发」，ISSUE #5534）。 */
     expect(args?.indexOf("-c")).toBeLessThan(args?.indexOf("lfs") ?? -1);
+    expect(args).not.toContain("https://");
   });
 
   it("parseLfsObjectIds：只认 64 位 hex 首列，去重保序", () => {
@@ -1579,7 +1710,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
     expect(total).toBeLessThanOrEqual(LFS_PUSH_RETRY_BUDGET_MS);
     expect(LFS_PUSH_RETRY_BUDGET_MS - total).toBeGreaterThanOrEqual(RETRY_MIN_ATTEMPT_MS);
     /* 首刀不裁超时：60s 预算不许把一次「慢但正常」的 LFS 上传掐死。 */
-    expect(gitTimeoutFor(lfsPushArgs("https://example.invalid/x.git"))).toBe(PUSH_TIMEOUT_MS);
+    expect(gitTimeoutFor(lfsPushArgs(MIRROR_REMOTE_NAME))).toBe(PUSH_TIMEOUT_MS);
   });
 
   it("LFS egress 重试耗尽 ⇒ 小结带重试次数与最终错因，退 1", async () => {
