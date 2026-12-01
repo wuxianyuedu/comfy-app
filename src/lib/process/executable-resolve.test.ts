@@ -548,6 +548,113 @@ describe("pnpmInvocation：优先跑包真身的 JS 入口（ISSUE #2562）", ()
 });
 
 /**
+ * `mjsBinRoot`：命令名先在 `node_modules/.bin` 里问一次「这份垫片指向哪儿」（ISSUE #5535）。
+ *
+ * 现场：`.github/workflows/dependency-updates.yml` 那一格在 Windows 开发机上照跑一次，
+ * 每条 `pnpm …` / `git …` 都是 `EINVAL` —— 因为 `run()` 删掉 `shell: true` 之后
+ * 直接把命令名交给了 `spawn`，而 Windows 上 `pnpm` 命中的是 `.cmd` 批处理垫片
+ * （Node 起批处理必然 `EINVAL`，规范 §2.1.1 的实测，与 Node 版本无关）。
+ *
+ * 这几条钉三件事：
+ *   ① 垫片说了它归谁 ⇒ 交 `process.execPath` + 那个入口（**全平台同一条路**）；
+ *   ② 声明缺席时读垫片正文里那行 `%~dp0` / `$basedir`（同一个坑的第二层）；
+ *   ③ 原生可执行文件（`.bin` 里没有它）照原样起 —— 不许被当成脚本喂给 node。
+ */
+describe("resolveCommandInvocation：垫片名字先问 .bin（ISSUE #5535）", () => {
+  /** 造一棵「有 `node_modules/.bin`」的检出树，返回根。 */
+  function makeRoot(): string {
+    const root = freshDir();
+    fs.mkdirSync(path.join(root, "node_modules", ".bin"), { recursive: true });
+    return root;
+  }
+
+  /** 造一份包真身 + 指向它的垫片（三种形态都摆出来，与 pnpm 摆出来的一致）。 */
+  function makeShimChain(root: string, name: string, opts: { declare: boolean }) {
+    const pkgDir = path.join(root, "node_modules", name);
+    fs.mkdirSync(pkgDir, { recursive: true });
+    const entry = path.join(pkgDir, "cli.js");
+    writeExec(entry, 'process.stdout.write("ok");\n');
+    const binDir = path.join(root, "node_modules", ".bin");
+    const declareLine = opts.declare ? `# cmd-shim-target=${entry}\n` : "";
+    fs.writeFileSync(
+      path.join(binDir, name),
+      `#!/bin/sh\n${declareLine}basedir=$(dirname "$0")\nexec node "$basedir/../${name}/cli.js" "$@"\n`,
+    );
+    fs.writeFileSync(
+      path.join(binDir, `${name}.cmd`),
+      `@ECHO off\r\n"%~dp0\\node.exe" "%~dp0\\..\\${name}\\cli.js" %*\r\n`,
+    );
+    return { entry, binDir };
+  }
+
+  it("垫片申报了目标：交 process.execPath + 入口，命令名与参数一个字节不改写", () => {
+    const root = makeRoot();
+    const { entry } = makeShimChain(root, "committool", { declare: true });
+    const r = resolveCommandInvocation("committool", ["outdated", "--format", "json"], {
+      env: { PATH: "" },
+      platform: "win32",
+      probeArgs: [],
+      mjsBinRoot: root,
+    });
+    expect(r.command).toBe(process.execPath);
+    expect(r.args).toEqual([entry, "outdated", "--format", "json"]);
+    expect(r.resolved).toBe(true);
+  });
+
+  it("申报缺席：读垫片正文那行 %~dp0 / $basedir（同一个坑的第二层）", () => {
+    const root = makeRoot();
+    const { entry } = makeShimChain(root, "committool", { declare: false });
+    const r = resolveCommandInvocation("committool", ["-v"], {
+      env: { PATH: "" },
+      platform: "win32",
+      probeArgs: [],
+      mjsBinRoot: root,
+    });
+    expect(r.args).toEqual([entry, "-v"]);
+  });
+
+  it("裸名字 .bin 里没有：照原样起（cargo / PATH 上的 git 不许被当成脚本）", () => {
+    const root = makeRoot();
+    const dir = freshDir();
+    writeExec(path.join(dir, "cargo"), "#!/bin/sh\nexit 0\n");
+    const r = resolveCommandInvocation("cargo", ["update", "--dry-run"], {
+      env: { PATH: dir },
+      platform: "linux",
+      probeArgs: [],
+      mjsBinRoot: root,
+    });
+    expect(r.command).toBe(path.join(dir, "cargo"));
+    expect(r.args).toEqual(["update", "--dry-run"]);
+  });
+
+  it("相对说明符（./scripts/x.mjs）：直接交 node，不给 PATH 扫描留机会", () => {
+    const root = makeRoot();
+    fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+    const script = path.join(root, "scripts", "step.mjs");
+    fs.writeFileSync(script, "process.stdout.write('ok');\n");
+    const r = resolveCommandInvocation("./scripts/step.mjs", ["--dry-run"], {
+      env: { PATH: "" },
+      platform: "win32",
+      probeArgs: [],
+      mjsBinRoot: root,
+    });
+    expect(r.command).toBe(process.execPath);
+    expect(r.args).toEqual([script, "--dry-run"]);
+  });
+
+  it("不给 mjsBinRoot：行为与过去逐字相同（别的调用方不受影响）", () => {
+    const root = makeRoot();
+    makeShimChain(root, "committool", { declare: true });
+    const r = resolveCommandInvocation("committool", [], {
+      env: { PATH: "" },
+      platform: "linux",
+      probeArgs: [],
+    });
+    expect(r).toEqual({ command: "committool", args: [], resolved: false });
+  });
+});
+
+/**
  * 解析结果**不跨调用共享**（ISSUE #3327）。
  *
  * 此前模块级 `Map` 把每次解析的产物写进同一张表，另一次「按名字查」的调用会把它读回来：
