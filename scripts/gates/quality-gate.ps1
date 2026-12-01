@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | lintRecompute | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
@@ -38,7 +38,7 @@ Extend / maintain - how to add a new gate:
     entry and it is enforced again.
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "lintRecompute", "all")]
   [string]$Mode = "all"
 )
 
@@ -172,6 +172,11 @@ $Blocks = @(
   # 不进每次提交；与 check-dead-exports 互补，不自动删除。
   @{ Name = "depsUnused"; Label = "Unused dependencies / unreferenced files / unlisted imports (knip read-only)";
      Cmd = "pnpm"; Args = @("deps:unused"); Run = $false }
+  # 全量 lint 的两侧复算（ISSUE #5550）。与 quality-gate.mjs 的 GATES.lintRecompute
+  # 同批同步。Run=$false：本检出一遍全量 lint 约 17s、基线侧还要建快照再跑一遍 ——
+  # 那是排障开销，不是编辑循环该付的。它是读数不是闸：不 fix、不 fetch、不改判据。
+  @{ Name = "lintRecompute"; Label = "Full lint recompute (this checkout + clean baseline attribution)";
+     Cmd = "node"; Args = @("scripts/gates/recompute-lint.mjs"); Run = $false }
   # **合并前的固定动作**（规范 §13.6.2；ISSUE #1611 拍板）。与 quality-gate.mjs 的
   # GATES.premerge 同批同步。Run=$false：平台侧 squash 合并不跑本地钩子、#623 之后
   # 也无 CI 兜底，所以「我的分支绿 → master 绿」那一跳的三条判据（复算这一批 /
