@@ -465,6 +465,16 @@ const shotBaseSchema = z.object({
   axisSide: optionalEnum(["left", "right"]).describe(
     "机位在轴线哪一侧：left / right；同一场须保持一致，相邻镜分属两侧会越轴",
   ),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：动作节拍（画面动作层级描述）；缺省不参与导出核对。 */
+  actionBeat: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：台词时间码（对白入轨时间）；缺省不参与导出核对。 */
+  dialogueTiming: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：BGM情绪 / 音效情绪；缺省不参与导出核对。 */
+  soundMood: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头备注；缺省不参与导出核对。 */
+  notes: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
+  cameraFocalLength: z.number().optional(),
   /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
    *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
   clipTaskId: z.string().optional(),
