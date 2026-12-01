@@ -65,6 +65,10 @@
   不是「什么都不用跑」。
 - **依赖版本可能落后于远端**（别人升过库、你还在旧的上面干活）→ 先跑
   `pnpm check:deps-freshness`，再读 `docs/guides/sync-after-pull.md`；判据口径见 §13.5.13。
+- **全量 lint 红了想知道是「谁的」**（本检出引入 / 主干基线自带）→ 跑
+  `pnpm check:lint:recompute`：命令从 `package.json` 的 `lint` 现读、整条交
+  `base-check --json` 判归属；`--no-baseline` 只量本检出。基线侧报 `unchecked` 是
+  「**没量过**」（`base-check` 只在本检出红时才量基线），不是「基线也绿」。口径见 §13.5.45。
 - 跨文件检索 / 代码图谱查询（`codegraph`、`zvec-grep` 两个本地只读 MCP，声明见 `.mcp.json`）→
   用法、安装与索引前提、输入输出与失败语义**只有一份出处**：project Skill
   [`.qoder/skills/code-navigation/SKILL.md`](.qoder/skills/code-navigation/SKILL.md)，本文件不重抄。

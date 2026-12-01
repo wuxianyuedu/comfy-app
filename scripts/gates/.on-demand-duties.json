@@ -140,6 +140,16 @@
         "gate": "rustCoverage"
       },
       "executor": "按需召唤（node scripts/gates/rust-coverage.mjs；--update 只许升）"
+    },
+    {
+      "id": "lint-recompute",
+      "name": "全量 lint 的两侧复算（本检出 + 干净基线）",
+      "notInHook": "本检出一次全量 lint ~17s、基线侧还要建快照并再跑一遍；它回答的是「这条红是谁的」，属人工排障，不进 pre-commit / check:all",
+      "fact": {
+        "kind": "gate-not-in-all",
+        "gate": "lintRecompute"
+      },
+      "executor": "按需召唤 `pnpm check:lint:recompute`（quality-gate run:false）。命令从 `package.json` 的 `lint` 现读、原样交 `base-check --json` 判归属；`--no-baseline` 只量本检出。它是读数不是闸：不 fix、不 fetch、不改判据"
     }
   ]
 }

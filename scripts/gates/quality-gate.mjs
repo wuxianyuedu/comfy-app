@@ -352,6 +352,20 @@ export const GATES = {
     args: ["deps:unused"],
     run: false,
   },
+  /**
+   * 全量 lint 的**两侧复算**（ISSUE #5550）：命令从 `package.json` 的 `lint` 现读、
+   * 原样交 `base-check --json` 判归属，回答的是「这条 lint 红是谁的」。
+   *
+   * **它不在 `all` 里**（`run: false`）：本检出一遍全量 lint 约 17s，基线侧还要建一次
+   * 快照再跑一遍 —— 那是排障开销，不是编辑循环该付的。它是**读数不是闸**：不 fix、
+   * 不 fetch、不改判据；`base-check` 只在本检出红时才量基线，所以基线侧常报
+   * `unchecked`（没量过），那一格不许被读成绿。
+   */
+  lintRecompute: {
+    label: "Full lint recompute (this checkout + clean baseline attribution)",
+    args: ["check:lint:recompute"],
+    run: false,
+  },
 };
 
 /**
