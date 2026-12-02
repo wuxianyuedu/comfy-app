@@ -180,7 +180,7 @@ describe("changed-scope —— 改动面怎么读", () => {
       runGit,
     });
     expect(calls.some((args) => args.includes("diff") && args.at(-1) === "HEAD")).toBe(false);
-    expect(calls.some((args) => args[0] === "ls-files")).toBe(false);
+    expect(calls.some((args) => args.includes("ls-files"))).toBe(false);
   });
 
   it("resolveChangedFiles 合起来：PR 档三点、改名两侧都在面里", () => {

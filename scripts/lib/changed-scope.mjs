@@ -493,7 +493,10 @@ function workingTreeFiles(deps = {}) {
     consume(cached.stdout);
     consume(worktree.stdout);
   }
-  const untracked = gitRun(["ls-files", "--others", "--exclude-standard"], deps);
+  const untracked = gitRun(
+    ["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"],
+    deps,
+  );
   if (!untracked.ok) {
     return { ok: false, reason: "读不到未跟踪文件清单（git ls-files 失败）" };
   }
