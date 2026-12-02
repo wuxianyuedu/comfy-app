@@ -71,6 +71,9 @@ export type WorkflowLibraryCanvasProps = {
   contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
   /** 契约条目表 —— 闸门（`isValidConnection`）按它判类型。 */
   entries: ReadonlyArray<ParamEntry>;
+  /** 隐藏左右两列（未配置模式，#5658）：没有模式时落点无处归属、不能连线，
+   *  两列只是空壳。默认 false —— 只读消费方与既有调用保持三列。 */
+  hideSideColumns?: boolean;
   /** 宿主运行卡片（含表单与生成按钮）。 */
   host: React.ReactNode;
   io: WorkflowIOMap | null;
@@ -158,16 +161,22 @@ function useCanvasBackdropSize(box: ElementBox | null): {
  *  （切模式换掉同高的候选口）不会重算，新端点登记不上且**静默**（连
  *  `onConnectEnd` 都不回调）。清单是拼出来的字符串，纯重渲染不会发重算请求。
  */
-function useHandleInventoryRefresh(inventory: string) {
+function useHandleInventoryRefresh(inventory: string, hideSideColumns: boolean) {
   const updateNodeInternals = useUpdateNodeInternals();
   const applied = useRef(inventory);
+  const appliedHidden = useRef(hideSideColumns);
   useEffect(() => {
-    if (applied.current === inventory) {
+    if (applied.current === inventory && appliedHidden.current === hideSideColumns) {
       return;
     }
     applied.current = inventory;
-    updateNodeInternals([LIB_NODE_PARAMS, LIB_NODE_HOST, LIB_NODE_OUTPUTS]);
-  }, [inventory, updateNodeInternals]);
+    appliedHidden.current = hideSideColumns;
+    /* 只对真实挂载的节点重算：隐藏两列时点名不存在的节点会在 React Flow 里
+     *  静默丢失更新，宿主端点清单却确实变了（#5658）。 */
+    updateNodeInternals(
+      hideSideColumns ? [LIB_NODE_HOST] : [LIB_NODE_PARAMS, LIB_NODE_HOST, LIB_NODE_OUTPUTS],
+    );
+  }, [inventory, hideSideColumns, updateNodeInternals]);
 }
 
 export function WorkflowLibraryCanvas(props: WorkflowLibraryCanvasProps) {
@@ -195,6 +204,7 @@ function WorkflowLibraryCanvasInner({
   onConnect,
   onConnectOutput,
   onDeleteWire,
+  hideSideColumns = false,
   host,
   sizeFromReference = false,
   onSizeFromReferenceChange,
@@ -212,7 +222,7 @@ function WorkflowLibraryCanvasInner({
     () => handleInventoryOf(paramCards, outputCards, io, canWire),
     [paramCards, outputCards, io, canWire],
   );
-  useHandleInventoryRefresh(handleInventory);
+  useHandleInventoryRefresh(handleInventory, hideSideColumns);
   /* 当前在画布上点选中的映射线（用于「删除选中线」按钮与计数提示，并驱动选中
    *  高亮）。挂在 React Flow 之外：由 `onEdgeClick` 写入、点击空白由 `onPaneClick`
    *  清空；透传给 `useLibraryWireFlow`，在派生边时给命中的边注入高亮描边。 */
@@ -264,6 +274,7 @@ function WorkflowLibraryCanvasInner({
     entries,
     paramsNode,
     hostNode,
+    hideSideColumns,
     outputsNode,
     connect: onConnect,
     connectOutput: onConnectOutput,
@@ -289,9 +300,9 @@ function WorkflowLibraryCanvasInner({
   }, []);
   const handleInit = useCallback(
     (instance: ReactFlowInstance) => {
-      void instance.fitView(libraryFitViewOptions()).then(markFitted, markFitted);
+      void instance.fitView(libraryFitViewOptions(hideSideColumns)).then(markFitted, markFitted);
     },
-    [markFitted],
+    [hideSideColumns, markFitted],
   );
   /* 兜底：`fitView()` 在极少数路径上可能不 resolve（没有 panZoom 实例等）。
    *  定时器只负责「别让画布卡在不可见」，不参与缩放口径。 */
@@ -341,7 +352,7 @@ function WorkflowLibraryCanvasInner({
 
   /* 首帧 fitView 跑在 0×0 容器上（画布挂载时视图整棵隐藏）会算出退化视口，
    * 且此后没人重算 —— 容器首次量到真实尺寸时补一次（ISSUE #4579）。 */
-  useRefitOnFirstRealSize(rf, containerBox, markFitted);
+  useRefitOnFirstRealSize(rf, containerBox, markFitted, hideSideColumns);
 
   /* 派生出来的边同步进 React Flow：不同步则库内新拖的线永远进不了画布
    * （写入成功，用户却看到「松手线就消失」）。依赖是 `flow.defaultEdges`

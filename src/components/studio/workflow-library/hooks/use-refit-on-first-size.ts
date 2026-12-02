@@ -27,6 +27,7 @@ export function useRefitOnFirstRealSize(
   rf: Pick<ReactFlowInstance, "fitView">,
   box: ElementBox | null,
   onFitted: () => void,
+  hideSideColumns = false,
 ): void {
   const seenRealSize = useRef(false);
   useEffect(() => {
@@ -34,6 +35,6 @@ export function useRefitOnFirstRealSize(
       return;
     }
     seenRealSize.current = true;
-    void rf.fitView(libraryFitViewOptions()).then(onFitted, onFitted);
-  }, [box, rf, onFitted]);
+    void rf.fitView(libraryFitViewOptions(hideSideColumns)).then(onFitted, onFitted);
+  }, [box, rf, onFitted, hideSideColumns]);
 }

@@ -304,13 +304,13 @@ export function WorkflowCanvasNodePreview({
     >
       {/* ── edit 模式：参数连线画布（三列 React Flow） ── */}
       {viewMode === "edit" && effectiveMode === null && onPatchParamMap !== undefined && (
-        /* 未配置模式的提示（ISSUE #4550）：落点必须归属一个模式，没有模式时
-         *  拖线被拒是**正常**的（写入无归属），但此前连一句说明都没有 —— 用户
-         *  只看到「拖了没反应」。这里给一句可操作的出口，不阻断浏览（卡片与
-         *  表单照常可见）。只读消费方（无 onPatchParamMap）不提示。 */
+        /* 未配置模式的提示（ISSUE #4550 / #5658）：落点必须归属一个模式，没有
+         *  模式时两列无处归属、连线被拒 —— 现在连两列都不渲染，只留这句可操作
+         *  的出口（过去两列空摆着、拖线没反应）。只读消费方（无 onPatchParamMap）
+         *  不提示，但仍按 hasMode 收窄两列。 */
         <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
-          这条工作流还没有配置模式，参数落点暂不能连线（落点必须归属一个模式）。
-          到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里拖卡片圆点连线。
+          这条工作流还没有配置模式，对外输入 / 输出暂不显示（落点必须归属一个模式）。
+          到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里就能看到两列并拖卡片圆点连线。
         </p>
       )}
       {viewMode === "edit" && notice !== null && (
@@ -327,6 +327,9 @@ export function WorkflowCanvasNodePreview({
              「这一行不收这个口子」，而卡片列明明画着它。 */
           contractStatusById={contractStatusById}
           entries={paramEntries}
+          /* 未配置模式（#5658）：两列无处归属、不能连线，连空壳都不显示。
+           * 只读消费方同样收窄 —— 空壳对只读的人也是误导。 */
+          hideSideColumns={effectiveMode === null}
           host={
             <LibraryHostCard
               form={
