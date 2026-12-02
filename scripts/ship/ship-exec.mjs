@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 import { gitScratchPath, resolveGitDir } from "../lib/git-dir.mjs";
 import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
@@ -35,6 +36,12 @@ const BINARY_MAX_BUFFER = 512 * 1024 * 1024;
  * @property {string} stdout 标准输出原文
  * @property {string} stderr 标准错误原文
  * @property {string | null} error spawn 层错误码（如 `ENOENT`），没有时为 null
+ * @property {boolean} [timedOut] 这一跳是不是被 ship 自己的墙钟预算砍掉的
+ *   （ISSUE #5579：`status=null` 不许再被读成「门槛拦下」）。
+ * @property {string} [commitOutcome] `git commit` 专用：`committed` /
+ *   `timeout_committed` / `timed_out` / `gate_failed` / `spawn_error`。
+ * @property {string} [headBefore] `git commit` 前的 HEAD（提交段回读事实用）。
+ * @property {string} [headAfter] 结束时的 HEAD（预算到点时判「是否已落地」）。
  * @property {Buffer} [stdoutBytes] `opts.encoding === "buffer"` 时才在：stdout 的**原字节**
  *   （目前唯一的消费者是 `git archive` 的 tar 流 —— 按 utf8 解一趟就再也回不去了，ISSUE #5560）
  */
@@ -137,12 +144,121 @@ export function commitBudgetMs(env = process.env) {
  * }} RunnerOpts
  */
 
+/** `git commit` 受控执行器的落点与「回收 + 回读 HEAD」余量（ISSUE #5579）。 */
+const COMMIT_HELPER_PATH = fileURLToPath(new URL("run-commit.mjs", import.meta.url));
+const COMMIT_HELPER_GRACE_MS = 60_000;
+
+/**
+ * 从执行器 stdout 里取最后一行 JSON（钩子输出可能混在前面，按行倒序找）。
+ * @param {string} text
+ * @returns {Record<string, unknown> | null}
+ */
+function parseCommitHelperResult(text) {
+  const lines = String(text ?? "")
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "");
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (line === undefined) {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed && typeof parsed === "object" && typeof parsed.outcome === "string") {
+        return parsed;
+      }
+    } catch {
+      /* 不是 JSON 行：继续向前找。 */
+    }
+  }
+  return null;
+}
+
+/**
+ * `git commit` 走受控执行器（ISSUE #5579）：`spawnSync` 的 timeout 只杀直接子进程，
+ * pre-commit 钩子会继续跑完并可能让提交实际落地。执行器自己拿 pid、到点按
+ * `kill-process-tree` 回收整棵树，并回读 HEAD 给出 `outcome`：
+ *   · `committed` / `timeout_committed` ⇒ 提交已在 HEAD 上；
+ *   · `timed_out` ⇒ 预算到点、已回收、HEAD 未前进（NOT_RUN，不是门槛红）；
+ *   · `gate_failed` ⇒ 钩子真的拦下（RED）。
+ *
+ * @param {string} cwd
+ * @param {string[]} args
+ * @param {RunnerOpts} opts
+ * @returns {ExecResult | null} 没有 `--message=` 时返回 null（调用方走普通路径）
+ */
+function runCommitViaHelper(cwd, args, opts) {
+  const messageArg = args.find((arg) => arg.startsWith("--message="));
+  if (messageArg === undefined) {
+    return null;
+  }
+  const message = messageArg.slice("--message=".length);
+  const budget = opts.timeoutMs ?? commitBudgetMs();
+  const headBefore = runGateStep("git", ["rev-parse", "HEAD"], {
+    cwd,
+    echo: false,
+    env: opts.env ? { ...process.env, ...opts.env } : process.env,
+  }).stdout.trim();
+  const result = runGateStep(process.execPath, [COMMIT_HELPER_PATH], {
+    cwd,
+    timeoutMs: budget + COMMIT_HELPER_GRACE_MS,
+    echo: false,
+    env: {
+      ...process.env,
+      ...opts.env,
+      SHIP_COMMIT_MESSAGE_B64: Buffer.from(message, "utf8").toString("base64"),
+      SHIP_COMMIT_TIMEOUT_MS: String(budget),
+    },
+  });
+  const parsed = parseCommitHelperResult(result.stdout);
+  const headAfter = parsed?.headAfter
+    ? String(parsed.headAfter)
+    : runGateStep("git", ["rev-parse", "HEAD"], { cwd, echo: false }).stdout.trim();
+  const parsedOutcome = typeof parsed?.outcome === "string" ? parsed.outcome : null;
+  const outcome =
+    parsedOutcome ??
+    (result.timedOut
+      ? headAfter !== "" && headAfter !== headBefore
+        ? "timeout_committed"
+        : "timed_out"
+      : "spawn_error");
+  const timedOut = outcome === "timed_out" || outcome === "timeout_committed";
+  const status =
+    outcome === "committed" || outcome === "timeout_committed"
+      ? 0
+      : outcome === "gate_failed"
+        ? Number.parseInt(String(parsed?.status ?? 1), 10) || 1
+        : -1;
+  return {
+    status,
+    stdout: String(parsed?.stdout ?? result.stdout ?? ""),
+    stderr: String(parsed?.stderr ?? result.stderr ?? ""),
+    error:
+      outcome === "timed_out" || outcome === "timeout_committed"
+        ? "ETIMEDOUT"
+        : outcome === "spawn_error"
+          ? String(parsed?.error ?? "COMMIT_HELPER_NO_RESULT")
+          : null,
+    timedOut,
+    commitOutcome: outcome,
+    headBefore,
+    headAfter,
+  };
+}
+
 /**
  * @param {string} cwd
  * @returns {(cmd: string, args: string[], opts?: RunnerOpts) => ExecResult}
  */
 export function makeRunner(cwd) {
   return (cmd, args, opts = {}) => {
+    if (cmd === "git" && args[0] === "commit") {
+      const viaHelper = runCommitViaHelper(cwd, args, opts);
+      if (viaHelper !== null) {
+        return viaHelper;
+      }
+    }
     const inv = cmd === "cnb" ? cnbSpawn(args) : { command: cmd, args };
     if (!inv) {
       return {
@@ -178,6 +294,7 @@ export function makeRunner(cwd) {
       stdout: r.stdout || "",
       stderr: r.stderr || "",
       error: err,
+      timedOut: r.timedOut === true,
       ...(opts.encoding === "buffer" ? { stdoutBytes: r.stdoutBytes } : {}),
     };
   };
