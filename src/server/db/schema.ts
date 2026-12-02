@@ -369,9 +369,7 @@ export const workflowTemplate = sqliteTable(
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
     origin: text("origin").notNull().default("cloud"),
-    /* 是否启用（#5676）：停用的工作流不进 workflow.list（选用界面的统一出口），
-     * 也拒绝按 id 直接执行；工作流库管理页用 includeDisabled 仍可见可恢复。
-     * 默认 true —— 存量行 migrate 后自动启用，不影响已有配置。 */
+    /* 启用态（#5676）：停用行不进 workflow.list、拒绝执行；默认 true（存量自动启用）。 */
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     paramMap: text("paramMap", { mode: "json" }),
     workflowIO: text("workflowIO", { mode: "json" }),
@@ -394,15 +392,10 @@ export const workflowTemplate = sqliteTable(
     // workflow.list 的 listForUser：按 userId 过滤 + createdAt desc 排序。仅有
     // userId 单列索引时仍需整段临时 B-tree 排序；复合索引让有序扫描走索引。
     index("wt_user_created_idx").on(t.userId, t.createdAt),
-    // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线 = 数据库
-    // 稳定版、同名唯一，本地行不受名字约束（同名双轨）——但这个约束的库级闸
-    // 做不了，与上面 task 表那条同一条先例：drizzle-kit 0.31 的 SQLite push 用
-    // pragma_index_list/info 收集索引，**读不到 WHERE 子句**，partial index 在
-    // 它眼里永远是无条件索引 ⇒ 每次 push 都 DROP+CREATE、两次不收敛（实测，
-    // 建了会让 pnpm db:push 永久红）。该索引由 db-unique-sweep.mjs 的
-    // ensureWorkflowTemplateNameUniqIndex 在 push / migrate / 启动自动同步成功
-    // 之后幂等创建（IF NOT EXISTS + 旧全量形态替换）；双击重复导入的防重改由
-    // 内容校验和幂等承接（workflow-mutations 本地导入分支）。
+    // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线同名唯一、
+    // 本地行不受名字约束（同名双轨），但 drizzle-kit 0.31 的 push 读不到 WHERE，
+    // partial index 每次都 DROP+CREATE 不收敛。该索引改由 db-unique-sweep.mjs 在
+    // push/migrate/启动后幂等创建；重复导入防重靠内容校验和（workflow-mutations）。
   ],
 );
 

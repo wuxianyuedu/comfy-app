@@ -271,7 +271,9 @@ export function DetailHeader({
               aria-label={`${enabled ? "停用" : "启用"}工作流 ${workflow.name}`}
               checked={enabled}
               disabled={busyToggleEnabled}
-              onCheckedChange={(checked) => onToggleEnabled(checked)}
+              onCheckedChange={(checked) => {
+                onToggleEnabled(checked);
+              }}
               size="sm"
             />
             {!enabled && (
