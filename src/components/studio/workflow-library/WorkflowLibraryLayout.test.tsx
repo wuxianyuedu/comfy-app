@@ -71,6 +71,7 @@ function headerRow(over: Partial<WorkflowRow> = {}): WorkflowRow {
 function renderHeader(
   args: {
     devTimeout?: { currentMs: number | null; patch: (ms: number) => Promise<void> };
+    enabled?: boolean;
     modes?: Array<string>;
     source?: "disk" | "official" | "cloud";
   } = {},
@@ -89,6 +90,7 @@ function renderHeader(
       busyExport={false}
       busyPublish={false}
       busyResync={false}
+      busyToggleEnabled={false}
       busyUpdateJson={false}
       /* 与详情 hook 同一判据（磁盘行才能另存为官方版）：本文件只测头部
          渲染对 canConvertOfficial 的响应，判据本身在 hook 侧。 */
@@ -101,6 +103,7 @@ function renderHeader(
           ? undefined
           : { currentMs: args.devTimeout.currentMs, patch: patchDevTimeout }
       }
+      enabled={args.enabled ?? true}
       isTechnical={false}
       meta={meta}
       missing={false}
@@ -111,8 +114,8 @@ function renderHeader(
       onExportForLocalEdit={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
+      onToggleEnabled={vi.fn()}
       onUpdateJson={onUpdateJson}
-      onUse={vi.fn()}
       showUpdateJson={row.source === "cloud" || row.source === "official"}
       usable
       workflow={row}
@@ -217,11 +220,13 @@ describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）"
         busyExport={false}
         busyPublish={false}
         busyResync={false}
+        busyToggleEnabled={false}
         busyUpdateJson={false}
         canConvertOfficial
         canExportLocal
         canPublish
         canResync={false}
+        enabled
         isTechnical={false}
         meta={meta}
         missing={false}
@@ -232,8 +237,8 @@ describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）"
         onExportForLocalEdit={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
+        onToggleEnabled={vi.fn()}
         onUpdateJson={vi.fn()}
-        onUse={vi.fn()}
         showUpdateJson={false}
         usable
         workflow={row}
@@ -243,6 +248,69 @@ describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）"
        按子串匹配文案本身，不钉死拼接顺序。 */
     expect(screen.getAllByRole("button", { name: /存为中/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /存为中/ })[0]).toBeDisabled();
+  });
+});
+
+describe("详情头部：启用开关与导入画布下线（#5675 / #5676）", () => {
+  it("「导入画布」按钮已移除，头部不再有该入口", () => {
+    renderHeader({ source: "disk" });
+    expect(screen.queryByRole("button", { name: "导入画布" })).toBeNull();
+    const header = readFileSync(path.resolve(__dirname, "sections/DetailHeader.tsx"), "utf8");
+    expect(header).not.toContain("导入画布");
+    expect(header).not.toContain("onUse");
+  });
+
+  it("启用开关默认开；停用态显示「已停用」徽标", () => {
+    renderHeader({ source: "disk" });
+    expect(screen.getByRole("switch", { name: /停用工作流/ }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(screen.queryByText("已停用")).toBeNull();
+    cleanup();
+
+    renderHeader({ source: "disk", enabled: false });
+    expect(screen.getByRole("switch", { name: /启用工作流/ }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(screen.getByText("已停用")).toBeTruthy();
+  });
+
+  it("点击开关把目标态传给 onToggleEnabled", () => {
+    const row = headerRow({ source: "disk" });
+    const onToggleEnabled = vi.fn();
+    render(
+      <DetailHeader
+        busyConvertOfficial={false}
+        busyDownload={false}
+        busyExport={false}
+        busyPublish={false}
+        busyResync={false}
+        busyToggleEnabled={false}
+        busyUpdateJson={false}
+        canConvertOfficial={false}
+        canExportLocal={false}
+        canPublish={false}
+        canResync={false}
+        enabled
+        isTechnical={false}
+        meta={meta}
+        missing={false}
+        onConvertOfficial={vi.fn()}
+        onDelete={vi.fn()}
+        onDownload={vi.fn()}
+        onEdit={vi.fn()}
+        onExportForLocalEdit={vi.fn()}
+        onPublish={vi.fn()}
+        onResync={vi.fn()}
+        onToggleEnabled={onToggleEnabled}
+        onUpdateJson={vi.fn()}
+        showUpdateJson={false}
+        usable
+        workflow={row}
+      />,
+    );
+    fireEvent.click(screen.getByRole("switch", { name: /停用工作流/ }));
+    expect(onToggleEnabled).toHaveBeenCalledWith(false);
   });
 });
 

@@ -82,6 +82,13 @@ describe("deriveFormatFlags 格式标志推导", () => {
     });
   });
 
+  it("停用行即使服务端给了 usable=true 也不复活（#5676）", () => {
+    expect(deriveFormatFlags(makeRow({ enabled: false, hasRaw: true, usable: true }))).toEqual({
+      hasRaw: true,
+      usable: false,
+    });
+  });
+
   it("服务端没给 usable 时按 hasRaw 回填", () => {
     expect(deriveFormatFlags(makeRow({ hasRaw: true }))).toEqual({
       hasRaw: true,

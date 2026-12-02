@@ -72,6 +72,8 @@ export type WorkflowRow = {
    *  这条链接悄悄挪了位置。其余情况为 null。 */
   diskRenamed?: boolean;
   diskRenamedTo?: string | null;
+  /** 是否启用（#5676）：关闭后所有选用界面拿不到它，也拒绝执行。 */
+  enabled?: boolean;
   /** RAW 原件列有没有内容 —— **只用于如实标注**，不判可执行性（见下 `usable`）。 */
   hasRaw?: boolean;
   id: string;
@@ -108,7 +110,7 @@ export type WorkflowRow = {
    *  旧导入）。 */
   sourceRoot?: string | null;
   taskType: string;
-  /** 这条工作流有没有可执行内容 —— **RAW 原件有内容即可**。
+  /** 这条工作流有没有可执行内容 —— **启用 且 RAW 原件有内容**。
    *  RAW 由 comfy-cli 直接执行（它按节点类定义做权威转换）。 */
   usable?: boolean;
   /** 用户维护的对外 IO，由 GET /api/workflows 下发。
@@ -118,15 +120,17 @@ export type WorkflowRow = {
 
 /** 解析「这条工作流可执行吗、RAW 原件在不在」。
  *
- *  **可用性判据 = RAW 原件有内容**（`usable`，服务端富化时已按同一份口径算好）。
- *  服务端没带 `hasRaw` / `usable` 的老路径（早期导入兼容）按「列表里出现了这一行
- *  = 有内容」处理 —— 库里的每一行都是从 RAW 原件导入的。 */
+ *  **可用性判据 = 启用 且 RAW 原件有内容**（`usable`，服务端富化时已按同一份口径
+ *  算好）。服务端没带 `hasRaw` / `usable` 的老路径（早期导入兼容）按「列表里出现
+ *  了这一行 = 有内容」处理 —— 但 `enabled === false` 是硬闸：即使老路径没带
+ *  `usable`，也不能把停用行「复活」成可用（#5676）。 */
 export function deriveFormatFlags(row: WorkflowRow): {
   hasRaw: boolean;
   usable: boolean;
 } {
   const hasRaw = row.hasRaw ?? true;
-  return { hasRaw, usable: row.usable ?? hasRaw };
+  const enabled = row.enabled !== false;
+  return { hasRaw, usable: enabled && (row.usable ?? hasRaw) };
 }
 
 /* 把四个手动同步字段聚合成 UI 用的布尔量。

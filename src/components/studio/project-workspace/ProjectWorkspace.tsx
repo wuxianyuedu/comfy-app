@@ -33,14 +33,10 @@ import {
 } from "./project-sections";
 
 export type ProjectWorkspaceProps = {
-  /** 工作流库「使用」动作的一次性载荷消费：进画布分区放完节点后清掉。 */
-  onConsumePendingWorkflow: () => void;
   /** 删除本项目（上层负责：删本地+服务端、关页签、刷新活跃项目）。 */
   onDeleteProject: (projectId: string) => void;
   /** 旧的视图级跳转入口（项目主页入口卡 / 状态卡「去工坊继续」）—— 上层翻译成分区。 */
   onNavigate: (view: WorkspaceView) => void;
-  /** 工作流库「使用」动作的一次性载荷：进画布分区时放一个 workflow 节点。 */
-  pendingWorkflow: { id: string; name: string; taskType: string } | null;
   /** 当前项目 id —— 页签绑定的那一个（多项目页签同场时各渲染各的，不读全局活跃）。 */
   projectId: string;
   projectName: string;
@@ -56,8 +52,6 @@ export function ProjectWorkspace({
   projectName,
   onNavigate,
   onDeleteProject,
-  pendingWorkflow,
-  onConsumePendingWorkflow,
 }: ProjectWorkspaceProps) {
   const toast = useToast();
   /* 左列表的阶段状态与项目主页同一份 production 派生（概览分区自己也取一份，
@@ -123,12 +117,7 @@ export function ProjectWorkspace({
     }
     switch (key) {
       case "canvas": {
-        return (
-          <ProjectCanvas
-            onConsumePending={onConsumePendingWorkflow}
-            pendingWorkflow={pendingWorkflow}
-          />
-        );
+        return <ProjectCanvas />;
       }
       case "film": {
         return <FilmStudio />;

@@ -57,7 +57,8 @@ export type WorkflowLibraryDetailActions = {
   publish: () => void;
   remove: () => void;
   resync: () => void;
-  use: () => void;
+  /** 切换当前工作流的启用态（#5676）。 */
+  toggleEnabled: (enabled: boolean) => void;
 };
 
 /** 类型 / 模型编辑器的派生数据与动作（规范 17 §17.2 第②层）。 */
@@ -95,6 +96,8 @@ export type WorkflowLibraryDetailController = {
   busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
+  /** 启用开关请求在飞（#5676）。 */
+  busyToggleEnabled: boolean;
   /** 仅磁盘工作流可另存为官方版（在线 / 未载入占位行不可）。 */
   canConvertOfficial: boolean;
   canExportLocal: boolean;
@@ -112,6 +115,8 @@ export type WorkflowLibraryDetailController = {
     currentMs: number | null;
     patch: (ms: number) => Promise<void>;
   };
+  /** 当前工作流是否启用（#5676）；未选中时按启用处理。 */
+  enabled: boolean;
   errorMessage: string | undefined;
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
@@ -208,7 +213,8 @@ export function useWorkflowLibraryDetail(
     isExportBusy,
     isPublishBusy,
     isResyncBusy,
-    onUse,
+    isToggleEnabledBusy,
+    onToggleEnabled,
     onEdit,
     onDelete,
     onDownload,
@@ -381,14 +387,10 @@ export function useWorkflowLibraryDetail(
 
   const actions = useMemo<WorkflowLibraryDetailActions>(
     () => ({
-      use: () => {
-        if (!workflow) {
-          return;
+      toggleEnabled: (enabled: boolean) => {
+        if (workflow) {
+          void onToggleEnabled?.(workflow.id, enabled);
         }
-        onUse(workflow.id, {
-          name: workflow.name,
-          taskType: workflow.taskType,
-        });
       },
       edit: () => {
         if (workflow) {
@@ -433,7 +435,7 @@ export function useWorkflowLibraryDetail(
     }),
     [
       workflow,
-      onUse,
+      onToggleEnabled,
       onEdit,
       onDelete,
       onDownload,
@@ -532,6 +534,8 @@ export function useWorkflowLibraryDetail(
     setActiveMode,
     isLoading: isDetailLoading,
     errorMessage: detailQuery.error?.message,
+    /** 未选中工作流时按启用处理（空态不显示「已停用」）。 */
+    enabled: workflow?.enabled !== false,
     workflowIO,
     storedIO,
     ioSource,
@@ -555,6 +559,7 @@ export function useWorkflowLibraryDetail(
     workflowModes: workflow?.modes ?? [],
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
+    busyToggleEnabled: !!workflow && (isToggleEnabledBusy?.(workflow.id) ?? false),
     busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
     busyExport: !!workflow && isExportBusy(workflow.id),

@@ -49,12 +49,8 @@ const WorkflowCanvasEditor = dynamic(
  * 源文件、操作入口）。按规范 17 §17.2 ④，状态与规则在 hooks/use-workflow-library、
  * 筛选与计数在 workflow-library-config；本文件只取 controller → 传视图 → 挂弹层。
  */
-export function WorkflowLibrary({
-  onUse,
-}: {
-  onUse?: (id: string, meta?: { name: string; taskType: string }) => void;
-}) {
-  const c = useWorkflowLibrary(onUse);
+export function WorkflowLibrary() {
+  const c = useWorkflowLibrary();
 
   /* 详情打开耗时的记账口（ISSUE #4580）：在「选中一条工作流」的点击处理器里
    * 取时刻，详情数据落定时由视图消费（子界面打开：工作流详情·<名称>）。
@@ -211,6 +207,7 @@ export function WorkflowLibrary({
                 isExportBusy={c.isExportBusy}
                 isPublishBusy={c.isPublishBusy}
                 isResyncBusy={c.isResyncBusy}
+                isToggleEnabledBusy={c.isToggleEnabledBusy}
                 onConvertToOfficial={(id, name) => {
                   void c.handleConvertToOfficial(id, name);
                 }}
@@ -235,7 +232,7 @@ export function WorkflowLibrary({
                 onResync={(id, name) => {
                   void c.handleResync(id, name);
                 }}
-                onUse={c.handleUse}
+                onToggleEnabled={(id, enabled) => c.handleToggleEnabled(id, enabled)}
                 openedAtRef={detailOpenedAtRef}
                 workflow={c.selectedRow}
               />

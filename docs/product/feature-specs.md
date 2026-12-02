@@ -301,13 +301,14 @@
 - 落点：`src/components/studio/hooks/use-sidebar-projects.ts`、
   `use-open-server-project.ts`
 
-#### FR-CV-05 从工作流库「使用」落到当前项目画布
+#### FR-CV-05 从工作流库落到当前项目画布（入口已下线）
 
-- 状态：已上线
-- 需求：在工作流库点「使用」→ 该工作流作为节点落到当前打开的项目画布。
-- 行为与验收：跳转不丢「待落下工作流」意图（经 workspace 的
-  pending 状态中转，而非 URL 参数）；落点后即选中可编辑。
-- 落点：`src/app/workspace/page.tsx`（`handleUseWorkflow`）
+- 状态：**已下线（#5675）**
+- 需求：原「在工作流库点『导入画布』→ 该工作流作为节点落到当前项目画布」的
+  入口已从详情头部移除，整条 `pendingCanvasWorkflow` 载荷链一并删除（不留零消费
+  孤儿）。画布仍可通过右键菜单新建 workflow 节点、再从节点上选用工作流。
+- 行为与验收：工作流库详情头部不再出现「导入画布」；页面侧不再有一次性
+  pending 载荷跳转。画布自身的节点创建与工作流选择不受影响。
 
 #### FR-CV-06 项目内资源库视图
 
@@ -903,6 +904,23 @@
 - 落点：`src/lib/workflow/workflow-timeout.ts` 的 `nodeEnv` 注入位与 dev 分支、
   `use-workflow-library-detail.ts` 的 `devTimeout`（复用 `patchParamMap`）、`DetailHeader.tsx`
   的 dev-only 胶囊与弹层、`WorkflowLibraryDetailView.tsx` 透传。
+
+#### FR-WF-25 工作流启用 / 停用开关（ISSUE #5676）
+
+- 状态：已上线（#5676）。
+- 需求：给工作流加启用开关；关闭后该工作流**无法使用**，**其他界面也无法选用**。
+- 行为与验收：① `workflowTemplate.enabled` 布尔列，默认 `true`（存量行迁移后自动启用）；
+  ② 详情头部 `<Switch>` 切换，`setEnabled` 只翻这一列，不碰 RAW / 连线 / 模式 / 磁盘文件；
+  ③ **统一出口在服务端 `workflow.list`** —— 默认只返启用行，工作流库管理页显式
+  `includeDisabled: true` 才看得到停用行并重新开启（仿 `skill.list` 的 `includeInactive`）；
+  ④ 绕过 list 的按 id 直接执行（generate / 工坊运行 / 角色库 / 系列生成）由
+  `hasExecutableWorkflow` 一次收口：停用行返回 false、报前置条件失败；
+  ⑤ 行下发 `enabled`，`deriveFormatFlags` 的 `usable` 合成按「启用且 RAW 有内容」，
+  停用行即使带 `usable=true` 也不复活；⑥ 历史任务按已落库 id 取详情，不受开关影响。
+- 落点：`src/server/db/schema.ts`（`workflowTemplate.enabled`）、`drizzle/0018_*.sql`、
+  `src/server/api/routers/workflow-list.ts`（默认过滤 + `includeDisabled`）、
+  `workflow-mutations.ts`（`setEnabled`）、`src/lib/comfyui/execution-shape.ts`（执行硬闸）、
+  `sections/DetailHeader.tsx`（开关 + 已停用徽标）。
 
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
@@ -1556,7 +1574,9 @@
 - 行为与验收：工作区侧栏全局项「测试模型」（瞬态页签，`navId=model-test`）。
   用途分图片 / 视频 / 对话（#4080；音频等通道接入后再加页签）。
   左栏的用途 / 模式 / 模型合并成**一棵就地展开的树**（#4916 / #4952）：默认按用途
-  （用途 → 模式 → 模型，对话无模式层），可切按来源 / 按模型且偏好本地持久化；
+  （用途 → 模式 → 模型 → 来源，对话无模式层），可切按来源 / 按模型且偏好本地持久化；
+  同一模型同一模式下按来源再分目录，磁盘 / 官方 / 云端工作流互不覆盖；候选只显示
+  **模型名**，不显示工作流名，未绑定模型标签的工作流不进入测试候选。
   点叶子一次回填用途 / 模式 / 模型三态，树的分组节点保留「N 模型」与「N 生成中」
   读数。模型候选分**本地 / 远端**两类显示（#4080）：本地 = 设置「本地模型」（Ollama）
   的候选（extraModels 里的字符串条目，只能做对话测试）；远端 = 「远程模型」条目
@@ -1609,7 +1629,8 @@
   拦下，不发起生成；解析成功自动切回统一输入，填进去的参数可见）。提示词框
   高度有上限、超长内容在框内滚动，不再把整页撑出滚动条；左栏候选树内容
   未溢出时可滚动也不应发生（ISSUE #5091）。「按来源」布局与「按用途」同款
-  层级镜像：本地 / 远端 → 图片 / 视频 → 用途 → 模式 → 模型，各来源带数量角标（ISSUE #5092）。
+  分组为磁盘 / 官方 / 云端 / 远端 / 本地，组内保留用途 → 模式 → 模型；
+  「按模型」布局为模型 → 模式 → 来源 → 模型叶，各来源带数量角标（ISSUE #5092 / #5670）。
   **生成中的模型在左栏可见**（ISSUE #4838）：运行态按格隔离、多模型可同时
   测试，全部格的生成中状态聚合成一份索引（`summarizeGeneratingSessions`）——
   用途页签对该用途下生成中的模型**去重**计数（「N 生成中」徽标）、模式列表

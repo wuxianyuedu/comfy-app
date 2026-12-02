@@ -13,6 +13,7 @@ import { errorMessage, errorText } from "~/lib/error-message";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import { useTRPC } from "~/trpc/react";
 import { useItemAction } from "~/components/ui/use-item-action";
+import { runAsyncAction } from "~/lib/async-action";
 
 import { useToast } from "../../ToastProvider";
 import {
@@ -57,13 +58,15 @@ export type WorkflowLibraryController = {
   handleLoadPending: (pending: PendingRow) => Promise<void>;
   handlePublishToOnline: (id: string, name: string) => Promise<void>;
   handleResync: (id: string, name: string) => Promise<void>;
-  handleUse: (id: string, meta?: { name: string; taskType: string }) => void;
+  /** 切换启用态（#5676）：禁用后该工作流在所有选用界面消失。 */
+  handleToggleEnabled: (id: string, enabled: boolean) => Promise<void>;
   importState: ReturnType<typeof useWorkflowImport>;
   isBundleBusy: (id: string) => boolean;
   isConvertBusy: (id: string) => boolean;
   isExportBusy: (id: string) => boolean;
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
+  isToggleEnabledBusy: (id: string) => boolean;
   /* 动作 */
   load: () => void;
   /* 错误：列表拉取失败（重新拉取成功即消失） */
@@ -126,18 +129,20 @@ export type WorkflowLibraryController = {
 };
 
 /** 列表数据与全部交互状态 —— 见文件头注释的分层说明。 */
-export function useWorkflowLibrary(
-  onUse?: (id: string, meta?: { name: string; taskType: string }) => void,
-): WorkflowLibraryController {
+export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
+  /* 管理页看全量（含停用行），否则关掉后就没法再开启（#5676）。 */
   const listQ = useQuery(
-    trpc.workflow.list.queryOptions(undefined, {
-      refetchOnWindowFocus: false,
-      staleTime: 30_000,
-    }),
+    trpc.workflow.list.queryOptions(
+      { includeDisabled: true },
+      {
+        refetchOnWindowFocus: false,
+        staleTime: 30_000,
+      },
+    ),
   );
   const tagsQ = useQuery(
     trpc.workflowModel.list.queryOptions(undefined, {
@@ -152,6 +157,7 @@ export function useWorkflowLibrary(
   const convertMut = useMutation(trpc.workflow.convertToOnline.mutationOptions());
   const convertOfficialMut = useMutation(trpc.workflow.convertToOfficial.mutationOptions());
   const publishMut = useMutation(trpc.workflow.publishToOnline.mutationOptions());
+  const setEnabledMut = useMutation(trpc.workflow.setEnabled.mutationOptions());
   const exportMut = useMutation(trpc.workflow.exportForLocalEdit.mutationOptions());
 
   const [workflows, setWorkflows] = useState<Array<WorkflowRow>>([]);
@@ -322,6 +328,7 @@ export function useWorkflowLibrary(
   const convertAction = useItemAction();
   const publishAction = useItemAction();
   const exportLocalAction = useItemAction();
+  const toggleEnabledAction = useItemAction();
   /* 只写不读：载入中的标志目前只由 `useWorkflowActions` 的 finally 清理，
    * 视图尚未渲染它（保持本次「只搬不改」）。保留是为了不丢掉这条状态通道。 */
   const [pendingLoading, setPendingLoading] = useState<Record<string, boolean>>({});
@@ -388,11 +395,30 @@ export function useWorkflowLibrary(
     setPendingDelete(null);
   }, []);
 
-  const handleUse = useCallback(
-    (id: string, meta?: { name: string; taskType: string }) => {
-      onUse?.(id, meta);
+  /* 切换启用态（#5676）：成功后把本地行同步为新值，并失效 list / detail 缓存
+   * —— 其它选用界面下次取数就看不到（或重新看得到）这一行。 */
+  const handleToggleEnabled = useCallback(
+    async (id: string, enabled: boolean) => {
+      await toggleEnabledAction.run(id, async () => {
+        const result = await runAsyncAction(() => setEnabledMut.mutateAsync({ id, enabled }), {
+          report: setActionError,
+          failureText: enabled ? "启用失败" : "停用失败",
+          successText: enabled ? "已启用工作流" : "已停用工作流，所有选用界面不再提供",
+        });
+        if (result.ok) {
+          setWorkflows((prev) =>
+            prev.map((row) =>
+              row.id === id ? { ...row, enabled, usable: enabled && row.usable } : row,
+            ),
+          );
+          await queryClient.invalidateQueries({
+            queryKey: trpc.workflow.list.queryKey(),
+          });
+          load();
+        }
+      });
     },
-    [onUse],
+    [toggleEnabledAction, setEnabledMut, setActionError, setWorkflows, queryClient, trpc, load],
   );
 
   const handleDeleteClick = useCallback((id: string, name: string) => {
@@ -457,6 +483,7 @@ export function useWorkflowLibrary(
     isConvertBusy: convertAction.isBusy,
     isExportBusy: exportLocalAction.isBusy,
     isPublishBusy: publishAction.isBusy,
+    isToggleEnabledBusy: toggleEnabledAction.isBusy,
     pendingLoading,
     actionError,
     loadError: listQ.error
@@ -470,7 +497,7 @@ export function useWorkflowLibrary(
     load,
     refresh,
     loadModelTags,
-    handleUse,
+    handleToggleEnabled,
     handleDeleteClick,
     handleDownload: actions.downloadJson,
     handleResync: actions.resyncWorkflow,

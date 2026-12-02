@@ -548,6 +548,24 @@ export const workflowMutationProcedures = {
       });
     }),
 
+  /* 启用 / 停用（#5676）：只翻 enabled 一列，不碰 rawJson / 连线 / 模式。
+   * 与 delete 同一把 keyed mutex，避免与进行中的「读 → 改 → 写」交错。 */
+  setEnabled: authedProcedure
+    .input(z.object({ id: z.string().min(1), enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      return workflowUpdateMutex.run(input.id, async () => {
+        const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+        if (!existing) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+        }
+        const template = await workflowTemplateRepository.update(input.id, {
+          enabled: input.enabled,
+        });
+        invalidateWorkflowDetailCache(ctx.user.id, input.id);
+        return { ok: true, enabled: template.enabled, template };
+      });
+    }),
+
   /* POST /api/workflows/[id]/resync —— 新建 */
   resync: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);

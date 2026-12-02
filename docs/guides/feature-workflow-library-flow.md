@@ -70,9 +70,10 @@ flowchart TD
 1. **只认 ComfyUI 的原始工作流格式（RAW）**：同一条模板行的 `rawJson` 列存的就是
    它，导入什么就逐字落什么，**入库不做任何格式互转**。执行时交 `comfyui-cli`
    做权威 UI→API 转换（按节点类定义，顺带展开子图）。所以「能不能跑」=
-   **`rawJson` 列有内容**（判据唯一出处 `src/lib/comfyui/execution-shape.ts` 的
-   `hasExecutableWorkflow()`）；API 格式（「导出(API格式)」）不是本应用支持的
-   导入形态。
+   **启用 且 `rawJson` 列有内容**（判据唯一出处 `src/lib/comfyui/execution-shape.ts`
+   的 `hasExecutableWorkflow()`，#5676 起含启用态）；停用的工作流不进
+   `workflow.list`（选用界面统一出口），管理页用 `includeDisabled` 仍可恢复。
+   API 格式（「导出(API格式)」）不是本应用支持的导入形态。
 2. **磁盘 ↔ 库是「跟踪」关系而非拷贝**：来自本地文件的工作流记住 `sourcePath`，
    文件变了可同步回来；库删了不动磁盘文件。
 3. **「对外参数」是契约，不是工作流的能力**：契约口一律常驻（提示词 / 负向提示词 /

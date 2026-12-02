@@ -58,7 +58,6 @@ export type WorkspaceViewStackProps = {
   activeView: WorkspaceView;
   /** 一次性预填载荷消费完的回调（#4841）：测试模型视图落定后清工作区的 pending state。 */
   onConsumeModelTestRetry: () => void;
-  onConsumePendingWorkflow: () => void;
   onConsumeSettingsSection: () => void;
   /** 删除一个项目（项目页内左列表底部的危险入口；上层删本地+服务端并关页签）。 */
   onDeleteProject: (projectId: string) => void;
@@ -73,11 +72,9 @@ export type WorkspaceViewStackProps = {
   onOpenComfyui: () => void;
   onOpenProject: (id: string) => void;
   /** 历史页「重试」折好的带参载荷（#4841）：工作区带到测试模型页预填 ——
-   *  与 `pendingCanvasWorkflow` 同款的一次性载荷，落定后由 `onConsume…` 清。 */
+   *  一次性载荷，落定后由 `onConsume…` 清。 */
   onReprintToModelTest: (payload: ModelTestRetryPayload) => void;
   onShowAllProjects: () => void;
-  onUseWorkflow: (id: string, meta?: { name: string; taskType: string }) => void;
-  pendingCanvasWorkflow: { id: string; name: string; taskType: string } | null;
   pendingModelTestRetry: ModelTestRetryPayload | null;
   /** 最近项目（项目主页取名字用）。 */
   recentProjects: Array<RecentProject>;
@@ -91,7 +88,6 @@ export type WorkspaceViewStackProps = {
 type ViewRenderDeps = Pick<
   WorkspaceViewStackProps,
   | "onConsumeModelTestRetry"
-  | "onConsumePendingWorkflow"
   | "onConsumeSettingsSection"
   | "onDeleteProject"
   | "onEnterProject"
@@ -103,8 +99,6 @@ type ViewRenderDeps = Pick<
   | "onOpenProject"
   | "onReprintToModelTest"
   | "onShowAllProjects"
-  | "onUseWorkflow"
-  | "pendingCanvasWorkflow"
   | "pendingModelTestRetry"
   | "recentProjects"
   | "settingsSection"
@@ -114,7 +108,6 @@ type ViewRenderDeps = Pick<
 function renderView(deps: ViewRenderDeps, tab: ViewTab) {
   const {
     onConsumeModelTestRetry,
-    onConsumePendingWorkflow,
     onConsumeSettingsSection,
     onDeleteProject,
     onEnterProject,
@@ -126,8 +119,6 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     onOpenProject,
     onReprintToModelTest,
     onShowAllProjects,
-    onUseWorkflow,
-    pendingCanvasWorkflow,
     pendingModelTestRetry,
     recentProjects,
     settingsSection,
@@ -152,10 +143,8 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     case "project": {
       return (
         <ProjectWorkspace
-          onConsumePendingWorkflow={onConsumePendingWorkflow}
           onDeleteProject={onDeleteProject}
           onNavigate={onNavigate}
-          pendingWorkflow={pendingCanvasWorkflow}
           projectId={tab.projectId ?? ""}
           projectName={recentProjects.find((p) => p.id === tab.projectId)?.name ?? "未命名项目"}
         />
@@ -244,7 +233,7 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     }
 
     case "workflows": {
-      return <WorkflowLibrary onUse={onUseWorkflow} />;
+      return <WorkflowLibrary />;
     }
 
     case "console": {
@@ -315,9 +304,6 @@ export function WorkspaceViewStack({
   onNavigate,
   onShowAllProjects,
   onOpenComfyui,
-  onUseWorkflow,
-  onConsumePendingWorkflow,
-  pendingCanvasWorkflow,
   onDeleteProject,
   settingsSection,
   onConsumeSettingsSection,
@@ -344,7 +330,6 @@ export function WorkspaceViewStack({
   const deps = useMemo<ViewRenderDeps>(
     () => ({
       onConsumeModelTestRetry,
-      onConsumePendingWorkflow,
       onConsumeSettingsSection,
       onDeleteProject,
       onEnterProject,
@@ -356,15 +341,12 @@ export function WorkspaceViewStack({
       onOpenProject,
       onReprintToModelTest,
       onShowAllProjects,
-      onUseWorkflow,
-      pendingCanvasWorkflow,
       pendingModelTestRetry,
       recentProjects,
       settingsSection,
     }),
     [
       onConsumeModelTestRetry,
-      onConsumePendingWorkflow,
       onConsumeSettingsSection,
       onDeleteProject,
       onEnterProject,
@@ -376,8 +358,6 @@ export function WorkspaceViewStack({
       onOpenProject,
       onReprintToModelTest,
       onShowAllProjects,
-      onUseWorkflow,
-      pendingCanvasWorkflow,
       pendingModelTestRetry,
       recentProjects,
       settingsSection,
