@@ -279,6 +279,7 @@ describe("runEnsureLaunch —— 保活拉起遇端口被占：识别、中止�
     vi.mocked(spawnManaged).mockReturnValue({ child: fakeManagedChild(4321) });
     const { getComfyRuntimeSnapshot } = await import("./status");
     const snapshot: ComfyRuntimeSnapshot = {
+      commandLine: null,
       running: true,
       pid: 97_356,
       port: 8188,
@@ -342,6 +343,7 @@ describe("launchBoundMode —— 异步 spawn 失败走 error 事件（ISSUE #42
     });
     const { getComfyRuntimeSnapshot } = await import("./status");
     vi.mocked(getComfyRuntimeSnapshot).mockResolvedValue({
+      commandLine: null,
       running: false,
       pid: null,
       port: null,
