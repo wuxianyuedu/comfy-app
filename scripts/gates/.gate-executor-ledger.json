@@ -1127,6 +1127,10 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "run-commit.mjs": {
+      "what": "pnpm ship 的提交执行器（git commit 的受控 spawn / 预算到点回收进程树 / 回读 HEAD 给出 outcome），由 ship-exec.mjs 的 makeRunner 调起",
+      "why": "效应层零件：没有自己的判决，只执行 git commit 并回报 outcome；红绿仍由 pre-commit 钩子的退出码与 HEAD 事实决定（ship-local.mjs 只按 outcome 分型）。"
+    },
     "run-tests.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

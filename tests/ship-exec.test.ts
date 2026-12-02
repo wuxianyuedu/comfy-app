@@ -3,9 +3,13 @@
  * 对象：start-build 真起一跑时输出里必有 `sn`，而 403 / scope 不足那一族 cnb 照旧退 0 —— 只看退出码
  * 那条红就静默了。委托口与探针口都靠它。
  */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { buildSnFromOutput } from "../scripts/ship/ship-exec.mjs";
+import { buildSnFromOutput, makeRunner } from "../scripts/ship/ship-exec.mjs";
 
 describe("buildSnFromOutput：start-build 的 sn 回读", () => {
   it("三种在场形状都读得回（无 -v 的紧凑输出 / JSON / key=value）", () => {
@@ -29,5 +33,31 @@ describe("buildSnFromOutput：start-build 的 sn 回读", () => {
   it("sn 不在场时，别处出现的 cnb 字样不带偏（只认 sn 键的取值）", () => {
     /* 日志里有仓库名、链接等 cnb 字样，但没有 sn 键 ⇒ null。 */
     expect(buildSnFromOutput("repo: moon-read/comfy-app-t3 at https://cnb.cool/...")).toBeNull();
+  });
+});
+
+describe("makeRunner：git commit 走受控执行器（#5579）", () => {
+  it("成功提交 ⇒ status 0 + commitOutcome=committed（HEAD 前进）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ship-runner-commit-"));
+    try {
+      execFileSync("git", ["-C", dir, "init", "-q"]);
+      execFileSync("git", ["-C", dir, "config", "user.email", "test@example.com"]);
+      execFileSync("git", ["-C", dir, "config", "user.name", "Test"]);
+      execFileSync("git", ["-C", dir, "config", "core.autocrlf", "false"]);
+      writeFileSync(join(dir, "a.txt"), "one\n", "utf8");
+      execFileSync("git", ["-C", dir, "add", "a.txt"]);
+
+      const result = makeRunner(dir)("git", ["commit", "--message=test: runner"], {
+        timeoutMs: 20_000,
+      });
+      expect(result.commitOutcome).toBe("committed");
+      expect(result.status).toBe(0);
+      expect(result.headAfter).not.toBe(result.headBefore);
+      expect(
+        execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      ).toBe(result.headAfter);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
   });
 });
