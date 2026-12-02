@@ -53,6 +53,7 @@ const catalogCandidates: Array<TestCandidate> = [
       modelTags: ["z-image"],
       modes: ["T2I", "I2I"],
       name: "z-image 生图工作流",
+      source: "disk",
     },
   },
   { baseUrl: "https://api.example.com", kind: "image", local: false, name: "gpt-image-2" },

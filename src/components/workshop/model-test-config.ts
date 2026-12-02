@@ -369,15 +369,13 @@ export function candidateValue(candidate: TestCandidate): string {
     : candidate.name;
 }
 
-/** 工作流候选的模型显示名（#4080 评论 17）：用户认知里的「模型名」是工作流库
- *  「管理模型」挂的模型标签（如 z-image），不是工作流文件名 —— 优先取第一个
- *  非空标签；没挂标签的工作流退回工作流名。 */
+/** 工作流候选的模型显示名：只认「管理模型」挂的模型标签。
+ *  未配置模型的工作流不是可测模型，返回空串并由候选过滤挡下。 */
 export function candidateModelName(candidate: TestCandidate): string {
   if (candidate.workflow === undefined) {
     return candidate.name;
   }
-  const tag = candidate.workflow.modelTags.find((t) => t.trim() !== "");
-  return tag === undefined ? candidate.workflow.name : tag.trim();
+  return candidate.workflow.modelTags.find((tag) => tag.trim() !== "")?.trim() ?? "";
 }
 
 /** 候选的显示文案：工作流候选显示**模型名**（#4080 评论 17）；未完成工坊封装
@@ -390,18 +388,13 @@ export function candidateLabel(candidate: TestCandidate): string {
   return candidate.workflow.encapsulationReady ? base : `${base}（未封装）`;
 }
 
-/** 下拉选项的显示名索引：同名模型用工作流名消歧。 */
+/** 下拉选项的显示名索引：同名模型仍只显示模型名，来源由树目录承担消歧。 */
 export function buildCandidateLabels(
   candidates: ReadonlyArray<TestCandidate>,
 ): Record<string, string> {
   const labels: Record<string, string> = {};
-  const seen = new Map<string, number>();
   for (const candidate of candidates) {
-    const base = candidateLabel(candidate);
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    labels[candidateValue(candidate)] =
-      count === 0 ? base : `${base} · ${candidate.workflow?.name ?? candidate.name}`;
+    labels[candidateValue(candidate)] = candidateLabel(candidate);
   }
   return labels;
 }
@@ -429,6 +422,9 @@ export function testCandidatesForKind(
 ): Array<TestCandidate> {
   return entries.filter((e) => {
     if (e.name === "" && e.workflow === undefined) {
+      return false;
+    }
+    if (e.workflow !== undefined && candidateModelName(e) === "") {
       return false;
     }
     if (e.local) {

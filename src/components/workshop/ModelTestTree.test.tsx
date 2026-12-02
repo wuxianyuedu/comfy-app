@@ -13,19 +13,30 @@ import type { ModelTreeEntry } from "./model-test-tree";
 const entries: Array<ModelTreeEntry> = [
   {
     kind: "image",
-    label: "z-image · 工作流A",
+    label: "z-image",
     local: true,
     mode: "T2I",
     modelName: "z-image",
+    source: "disk",
     value: "wf::1",
   },
   {
     kind: "image",
-    label: "z-image · 工作流B",
+    label: "z-image",
     local: true,
     mode: "I2I",
     modelName: "z-image",
+    source: "official",
     value: "wf::2",
+  },
+  {
+    kind: "image",
+    label: "z-image",
+    local: true,
+    mode: "T2I",
+    modelName: "z-image",
+    source: "cloud",
+    value: "wf::3",
   },
   {
     kind: "image",
@@ -33,6 +44,7 @@ const entries: Array<ModelTreeEntry> = [
     local: false,
     mode: "T2I",
     modelName: "agnes-image",
+    source: "remote",
     value: "agnes",
   },
   {
@@ -41,6 +53,7 @@ const entries: Array<ModelTreeEntry> = [
     local: false,
     mode: "T2I",
     modelName: "dual-model",
+    source: "remote",
     value: "dual",
   },
   {
@@ -49,6 +62,7 @@ const entries: Array<ModelTreeEntry> = [
     local: false,
     mode: "I2I",
     modelName: "dual-model",
+    source: "remote",
     value: "dual",
   },
   {
@@ -57,6 +71,7 @@ const entries: Array<ModelTreeEntry> = [
     local: false,
     mode: "T2V",
     modelName: "nova-video",
+    source: "remote",
     value: "nova",
   },
   {
@@ -65,6 +80,7 @@ const entries: Array<ModelTreeEntry> = [
     local: true,
     mode: "",
     modelName: "minimax_h3",
+    source: "local",
     value: "minimax_h3",
   },
 ];
@@ -103,57 +119,61 @@ describe("ModelTestTree", () => {
     /* 不再有「选择要测试的模型…」下拉触发器：树就在页面上。 */
     expect(screen.queryByRole("button", { name: "选择要测试的模型" })).toBeNull();
 
-    await userEvent.setup().click(screen.getByRole("radio", { name: /z-image · 工作流A/ }));
+    const diskLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskLeaf === null) {
+      throw new Error("找不到磁盘来源叶子");
+    }
+    await userEvent.setup().click(diskLeaf);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith("image", "T2I", "wf::1");
-    /* 点完叶子树仍在页面上，不会像浮层那样收起。 */
-    expect(screen.getByRole("radio", { name: /z-image · 工作流A/ })).toBeInTheDocument();
+    /* 叶子只显示模型名与来源，不显示工作流名；点完树仍在页面上。 */
+    expect(document.querySelector('[data-model-value="wf::1"]')).toBeInTheDocument();
+    expect(screen.queryByText(/工作流A|工作流B/)).toBeNull();
   });
 
-  it("按来源布局：本地 / 远端 → 用途 → 模式 → 模型，叶子回填自己的三态", async () => {
+  it("按来源布局：磁盘 / 官方 / 云端 / 远端 / 本地 → 用途 → 模式 → 模型", async () => {
     const { onSelect } = renderTree({ currentMode: "T2I" });
     await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
 
-    expect(screen.getByText("本地模型")).toBeInTheDocument();
-    expect(screen.getByText("远端模型")).toBeInTheDocument();
-    /* 与按用途同构的层级锚点：来源前缀 + 用途 + 模式；视频也在层级里。 */
-    expect(document.querySelector('[data-tree-key="source:local:kind:image"]')).not.toBeNull();
+    for (const source of ["disk", "official", "cloud", "remote", "local"]) {
+      expect(document.querySelector(`[data-tree-key="source:${source}"]`)).not.toBeNull();
+    }
+    expect(document.querySelector('[data-tree-key="source:disk:kind:image"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="source:remote:kind:video"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="source:remote:kind:image:I2I"]')).not.toBeNull();
 
     /* dual 配了 T2I / I2I：每个模式组各列一次，同组内同取值不重复。 */
     expect(screen.getAllByRole("radio", { name: /dual-model/ })).toHaveLength(2);
-    expect(document.querySelectorAll('[data-tree-key^="leaf:source:remote:image:"]')).toHaveLength(
-      3,
-    );
 
     /* 点图像编辑组里的 dual，回填叶子自己的模式，不受当前页 T2I 影响。 */
-    const i2iLeaf = document.querySelector('[data-tree-key="leaf:source:remote:image:I2I:dual"]');
-    if (i2iLeaf === null) {
+    const i2iLeaf = document.querySelectorAll('[data-model-value="dual"]')[1];
+    if (i2iLeaf === null || i2iLeaf === undefined) {
       throw new Error("来源布局里找不到图像编辑模式下的 dual 叶子");
     }
     await userEvent.setup().click(i2iLeaf);
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "dual");
   });
 
-  it("按模型布局：模型名 → 模式（模式直接可选，没有第三层重复条目）", async () => {
+  it("按模型布局：模型 → 模式 → 来源 → 模型叶，同模式多来源都保留", async () => {
     const { onSelect } = renderTree();
     await userEvent.setup().click(screen.getByRole("radio", { name: "按模型" }));
 
-    /* 模型组与其下两个模式都在（data-tree-key 是稳定锚，不随文案变）。 */
-    expect(document.querySelector('[data-tree-key="model:l::z-image"]')).not.toBeNull();
-    expect(document.querySelector('[data-tree-key="model:l::z-image:T2I"]')).not.toBeNull();
-    expect(document.querySelector('[data-tree-key="model:l::z-image:I2I"]')).not.toBeNull();
+    expect(document.querySelector('[data-tree-key="model:z-image"]')).not.toBeNull();
+    expect(document.querySelector('[data-tree-key="model:z-image:T2I"]')).not.toBeNull();
+    expect(document.querySelector('[data-tree-key="model:z-image:I2I"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-tree-key="model:z-image:I2I:source:official"]'),
+    ).not.toBeNull();
 
-    /* 模式节点自己带取值、可直接点选；树里不再有重复的模型名叶子。 */
-    const modeLeaf = document.querySelector('[data-model-value="wf::2"]');
-    if (modeLeaf === null) {
-      throw new Error("模型布局里找不到 mode 叶子");
+    const officialLeaf = document.querySelector('[data-model-value="wf::2"]');
+    if (officialLeaf === null) {
+      throw new Error("模型布局里找不到官方来源叶子");
     }
-    expect(modeLeaf.textContent).toContain("图像编辑");
-    expect(screen.queryByRole("radio", { name: /z-image · 工作流B/ })).toBeNull();
+    expect(officialLeaf.textContent).toContain("z-image");
+    expect(officialLeaf.textContent).toContain("官方");
+    expect(screen.queryByText(/工作流A|工作流B/)).toBeNull();
 
-    await userEvent.setup().click(modeLeaf);
+    await userEvent.setup().click(officialLeaf);
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "wf::2");
   });
 
@@ -172,11 +192,11 @@ describe("ModelTestTree", () => {
     });
     const agnesLeaf = screen.getByRole("radio", { name: /agnes-image/ });
     expect(agnesLeaf.getAttribute("aria-checked")).toBe("true");
-    const otherLeaf = screen.getByRole("radio", { name: /z-image · 工作流A/ });
-    expect(otherLeaf.getAttribute("aria-checked")).toBe("false");
+    const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
+    expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
-    /* 「用途」组和它下面的「文生图」组各有一枚「1 生成中」（同一取值按组去重）。 */
-    expect(screen.getAllByText("1 生成中")).toHaveLength(2);
+    /* 用途 / 模式 / 模型 / 来源四层各有一枚「1 生成中」（同一取值按组去重）。 */
+    expect(screen.getAllByText("1 生成中")).toHaveLength(4);
   });
 
   it("布局偏好写入本地存储，重挂后恢复", async () => {
@@ -186,8 +206,8 @@ describe("ModelTestTree", () => {
 
     cleanup();
     renderTree();
-    expect(screen.getByText("本地模型")).toBeInTheDocument();
-    expect(document.querySelector('[data-tree-key="source:local:kind:image"]')).not.toBeNull();
+    expect(document.querySelector('[data-tree-key="source:disk"]')).not.toBeNull();
+    expect(document.querySelector('[data-tree-key="source:disk:kind:image"]')).not.toBeNull();
   });
 
   it("取数中显示骨架屏", () => {
