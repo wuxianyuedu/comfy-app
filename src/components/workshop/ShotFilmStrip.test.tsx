@@ -139,4 +139,28 @@ describe("ShotFilmStrip", () => {
     render(<ShotFilmStrip onJump={vi.fn()} shots={[pending]} />);
     expect(screen.queryByText("已评审")).toBeNull();
   });
+
+  it("grid 版式：每镜一张卡片带状态标题，点击与选中态与胶片带同口径", () => {
+    const onJump = vi.fn<(shot: Shot) => void>();
+    render(
+      <ShotFilmStrip
+        layout="grid"
+        onJump={onJump}
+        selectedId="b"
+        shots={[shot({ index: 1, id: "a" }), shot({ index: 2, id: "b", status: "failed" })]}
+      />,
+    );
+
+    /* 卡片数仍等于镜头数（版式变化不改这条硬判据）。 */
+    expect(screen.getAllByRole("button", { name: /^跳到镜头/ })).toHaveLength(2);
+    /* 每张卡片下面都有「#镜号 + 状态」标题，空帧也扫得出哪一镜没出图 / 挂了。 */
+    expect(screen.getByText("#01")).toBeTruthy();
+    expect(screen.getByText("#02")).toBeTruthy();
+    expect(screen.getByText("失败")).toBeTruthy();
+
+    const selected = screen.getByRole("button", { name: /跳到镜头 02/ });
+    expect(selected).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(selected);
+    expect(onJump.mock.calls[0]?.[0].id).toBe("b");
+  });
 });

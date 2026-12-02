@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Shot } from "~/lib/workshop/types";
-import { ShotRow } from "./StoryboardPlanner.parts";
+import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
 
 function makeShot(patch: Partial<Shot> = {}): Shot {
   return {
@@ -98,6 +98,36 @@ describe("ShotRow 镜头级人工审批", () => {
     expect(screen.queryByRole("button", { name: "批准镜头 1" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "驳回镜头 1" })).not.toBeInTheDocument();
     expect(screen.getByText("待审")).toBeInTheDocument();
+  });
+});
+
+describe("ShotListRow 镜头列表行", () => {
+  it("渲染镜号 / 场次 / 景别 / 审批状态，并可点击选中", () => {
+    const onSelect = vi.fn();
+    render(
+      <ShotListRow
+        onSelect={onSelect}
+        selected={false}
+        shot={makeShot({ index: 2, sceneHeading: "场景2 · 夜", shotType: "close" })}
+      />,
+    );
+
+    const row = screen.getByRole("button", { name: "选择镜头 02 场景2 · 夜" });
+    expect(row).toHaveTextContent("02");
+    expect(row).toHaveTextContent("场景2 · 夜");
+    expect(row).toHaveTextContent("近景");
+    expect(row).toHaveTextContent("待审");
+    expect(row).not.toHaveAttribute("aria-current");
+
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("选中态走 aria-current；提示词未就绪时给出状态文案", () => {
+    render(<ShotListRow onSelect={vi.fn()} selected shot={makeShot({ prompt: "" })} />);
+    const row = screen.getByRole("button", { name: /选择镜头 01/ });
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(row).toHaveTextContent("提示词待生成");
   });
 });
 
