@@ -22,12 +22,11 @@ import {
 } from "./hooks/use-schema-sync-status";
 import { useSchemaSyncPush } from "./hooks/use-schema-sync-push";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
-import { comfyQueueNotice, useComfyQueue, type ComfyQueueView } from "./hooks/use-comfy-queue";
+
 import { Hint } from "~/components/ui/hint";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { useToast } from "~/components/studio/ToastProvider";
-import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { fmtBytes } from "~/lib/format-bytes";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { StatusDot } from "~/components/ui/status-dot";
@@ -181,38 +180,9 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
 }
 
 /**
- * ComfyUI 排队 / 当前执行那一格（数据源 `use-comfy-queue`）：文案由 `comfyQueueNotice`
- * 纯函数判定。用户盯着画布转圈时最想知道的四件事 —— 前面堵着几个、当前跑了多久、跑的
- * 哪个工作流与模型 —— 此前只散在日志面板里，耗时更是从未暴露。
- */
-function ComfyQueueItem({ view }: { view: ComfyQueueView }) {
-  const notice = comfyQueueNotice(view);
-  if (notice === null) {
-    return null;
-  }
-  const detailLines = notice.title.split("\n");
-  return (
-    <Popover>
-      <PopoverTrigger className="text-ink-soft hover:bg-subtle inline-flex max-w-40 cursor-pointer items-center gap-1 rounded px-1 py-0.5 tabular-nums">
-        <span className="truncate">{notice.text}</span>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 text-xs" side="top">
-        <div className="flex flex-col gap-1">
-          {detailLines.map((line, i) => (
-            <span className="text-ink-soft leading-relaxed" key={i}>
-              {line}
-            </span>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/**
  * 「应用服务上一次为什么结束」那一格（`useDevServerStatus` 的 `exitNotice`）：这句是用户唯一
  * 想问的（ISSUE #1692），故占一格可见文字而不塞进 hover —— 悬停不是可发现的动作。排版只放
- * 一句原因（`why`），细节与「现在该做什么」留给 `title`：这格弹性，旁边还有排队信息共存。
+ * 一句原因（`why`），细节与「现在该做什么」留给 `title`：这格弹性，旁边还有其他状态提示共存。
  */
 function DevServerExitItem({ notice }: { notice: AppServiceExitNotice | null }) {
   if (notice === null) {
@@ -309,7 +279,6 @@ export function BrowserStatusBar() {
     unprobedMs: devServer.unprobedMs,
   });
   const schemaSync = useSchemaSyncStatus();
-  const comfyQueue = useComfyQueue();
   // 非主应用页签（内嵌 ComfyUI 等 iframe 页签）时整体隐藏：状态栏是固定悬浮层，
   // 盖住窗口最底下 24px——iframe 页面自绘的底部控件（运行操作栏下缘、扩展面板）
   // 恰好落在这一条里，浏览器整窗打开时它们是完整可见的，页签里却被压住，形成
@@ -332,12 +301,9 @@ export function BrowserStatusBar() {
         <AddressItem host={host} pathname={pathname} />
       </div>
 
-      {/* ── 第 2 区：ComfyUI 排队/运行信息（弹性，左对齐） ── */}
+      {/* ── 第 2 区：服务异常提示 / 同步状态（弹性，左对齐） ── */}
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        {/* 服务刚出过事时，原因优先于排队信息占位：排队信息此刻本来也拿不到
-            （它同样要问服务），而原因正是用户唯一想知道的。 */}
         <DevServerExitItem notice={devServer.exitNotice} />
-        <ComfyQueueItem view={comfyQueue} />
         <SchemaSyncItem status={schemaSync} />
       </div>
 
