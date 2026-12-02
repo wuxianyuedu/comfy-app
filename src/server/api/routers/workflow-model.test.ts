@@ -41,24 +41,31 @@ beforeEach(() => {
 });
 
 describe("list / create —— 按用户隔离与幂等", () => {
-  it("列表只返回自己的标签", async () => {
+  /** 内置标签随 list 补种（#5695）；只用户标签的断言先滤掉内置组。 */
+  function userTags(tags: Array<{ builtIn: boolean; name: string }>): Array<string> {
+    return tags.filter((tag) => !tag.builtIn).map((tag) => tag.name);
+  }
+
+  it("列表只返回自己的标签，并补种应用内置标签", async () => {
     await workflowModelTagRepository.upsertByName("user-a", "动漫");
     await workflowModelTagRepository.upsertByName("user-b", "写实");
     const res = await asA().list();
-    expect(res.tags.map((t) => t.name)).toEqual(["动漫"]);
+    expect(userTags(res.tags)).toEqual(["动漫"]);
+    expect(res.tags.find((tag) => tag.name === "MiniMax H3 Image")?.builtIn).toBe(true);
+    expect(res.builtinEditable).toBe(true);
   });
 
   it("同名重复创建只有一行（路由不因为幂等而报错）", async () => {
     const first = await asA().create({ name: "SDXL" });
     const second = await asA().create({ name: "SDXL" });
     expect(second.tag.id).toBe(first.tag.id);
-    expect((await asA().list()).tags).toHaveLength(1);
+    expect(userTags((await asA().list()).tags)).toHaveLength(1);
   });
 
   it("名字空白或超长 → BAD_REQUEST，不落库", async () => {
     expect(await envelope(asA().create({ name: "   " }))).toBe("BAD_REQUEST");
     expect(await envelope(asA().create({ name: "x".repeat(65) }))).toBe("BAD_REQUEST");
-    expect((await asA().list()).tags).toHaveLength(0);
+    expect(userTags((await asA().list()).tags)).toHaveLength(0);
   });
 });
 
@@ -81,8 +88,12 @@ describe("rename —— 三种拒绝各一个码", () => {
   it("改成「别人已有的名字」应当放行 —— 唯一约束是 (userId, name)，不该被别人的标签挡", async () => {
     const res = await asA().rename({ oldName: "古风", newName: "赛博" });
     expect(res.renamed).toBe(true);
-    expect((await asA().list()).tags.map((t) => t.name)).toEqual(["赛博"]);
-    expect((await asB().list()).tags.map((t) => t.name)).toEqual(["赛博"]);
+    expect((await asA().list()).tags.filter((tag) => !tag.builtIn).map((tag) => tag.name)).toEqual([
+      "赛博",
+    ]);
+    expect((await asB().list()).tags.filter((tag) => !tag.builtIn).map((tag) => tag.name)).toEqual([
+      "赛博",
+    ]);
   });
 
   it("三种情形给出三个不同的码（界面据此才分得开「不存在 / 重名 / 成功」）", async () => {
@@ -101,7 +112,9 @@ describe("rename —— 三种拒绝各一个码", () => {
   it("正常改名 → renamed:true 且落库", async () => {
     const res = await asA().rename({ oldName: "古风", newName: "水墨" });
     expect(res.renamed).toBe(true);
-    expect((await asA().list()).tags.map((t) => t.name)).toEqual(["水墨"]);
+    expect((await asA().list()).tags.filter((tag) => !tag.builtIn).map((tag) => tag.name)).toEqual([
+      "水墨",
+    ]);
   });
 });
 
@@ -123,6 +136,35 @@ describe("delete —— 幂等且不越权", () => {
   it("删自己的 → deleted:true 且行没了", async () => {
     await asA().create({ name: "临时" });
     expect((await asA().delete({ name: "临时" })).deleted).toBe(true);
-    expect((await asA().list()).tags).toHaveLength(0);
+    expect((await asA().list()).tags.filter((tag) => !tag.builtIn)).toHaveLength(0);
+  });
+});
+
+describe("应用内置标签（#5695）", () => {
+  it("list 自动补种内置标签；create 同名返回内置行", async () => {
+    const listed = await asA().list();
+    const builtin = listed.tags.find((tag) => tag.name === "MiniMax H3 Image");
+    expect(builtin?.builtIn).toBe(true);
+
+    const created = await asA().create({ name: "MiniMax H3 Image" });
+    expect(created.tag.builtIn).toBe(true);
+    expect(created.tag.id).toBe(builtin?.id);
+  });
+
+  it("内置标签不可改名、不可删除", async () => {
+    await asA().list();
+    expect(await envelope(asA().rename({ oldName: "MiniMax H3 Image", newName: "改掉" }))).toBe(
+      "PRECONDITION_FAILED",
+    );
+    expect(await envelope(asA().delete({ name: "MiniMax H3 Image" }))).toBe("PRECONDITION_FAILED");
+    expect((await asA().list()).tags.find((tag) => tag.name === "MiniMax H3 Image")?.builtIn).toBe(
+      true,
+    );
+  });
+
+  it("addBuiltin 对已存在的内置名幂等返回", async () => {
+    const res = await asA().addBuiltin({ name: "MiniMax H3 Image" });
+    expect(res.added).toBe(false);
+    expect(res.tag?.builtIn).toBe(true);
   });
 });

@@ -3,12 +3,26 @@ import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { workflowModelTagRepository } from "~/lib/core/repository";
 import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
+import { errorText } from "~/lib/error-message";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
+import {
+  addBuiltinModelTag,
+  ensureBuiltinModelTags,
+  readBuiltinModelTagNames,
+} from "~/lib/workflow/builtin-model-tags.server";
 
 export const workflowModelRouter = createTRPCRouter({
-  /* GET /api/workflow-models —— 读：tag library */
+  /* GET /api/workflow-models —— 读：tag library（先补种应用内置标签） */
   list: authedProcedure.query(async ({ ctx }) => {
+    const builtinNames = await readBuiltinModelTagNames();
+    await ensureBuiltinModelTags(ctx.user.id, builtinNames);
     const tags = await workflowModelTagRepository.listByUser(ctx.user.id);
-    return { tags };
+    const builtinSet = new Set(builtinNames);
+    return {
+      tags: tags.map((tag) => ({ ...tag, builtIn: builtinSet.has(tag.name) })),
+      /* 判据与写入侧同一条 isDevCheckout：正式包没有源码可写，那颗入口跟着隐藏。 */
+      builtinEditable: isDevCheckout(),
+    };
   }),
 
   /* POST /api/workflow-models —— 新建：create tag (idempotent) */
@@ -16,7 +30,8 @@ export const workflowModelRouter = createTRPCRouter({
     .input(z.object({ name: z.string().trim().min(1).max(64) }))
     .mutation(async ({ ctx, input }) => {
       const tag = await workflowModelTagRepository.upsertByName(ctx.user.id, input.name);
-      return { tag };
+      const builtinNames = await readBuiltinModelTagNames();
+      return { tag: { ...tag, builtIn: builtinNames.includes(tag.name) } };
     }),
 
   /* PATCH /api/workflow-models —— 局部更新：rename tag */
@@ -37,6 +52,16 @@ export const workflowModelRouter = createTRPCRouter({
       );
       if (!existing) {
         throw new TRPCError({ code: "NOT_FOUND", message: "标签不存在" });
+      }
+      const builtinNames = await readBuiltinModelTagNames();
+      if (builtinNames.includes(input.oldName)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "应用内置标签不可改名（随代码库发布）",
+        });
+      }
+      if (builtinNames.includes(input.newName)) {
+        throw new TRPCError({ code: "CONFLICT", message: "该名称是应用内置标签，不能占用" });
       }
       const collision = await workflowModelTagRepository.findByUserAndName(
         ctx.user.id,
@@ -60,6 +85,30 @@ export const workflowModelRouter = createTRPCRouter({
       return { ok: true, renamed: true, tag };
     }),
 
+  /* POST /api/workflow-models/add-builtin —— 开发版专用：把名字写进入库的
+   * 内置注册表（`src/lib/workflow/builtin-model-tags.json`）并补种。
+   *  正式包没有源码可写 ⇒ PRECONDITION_FAILED（与 isDevCheckout 同一条判据）。 */
+  addBuiltin: authedProcedure
+    .input(z.object({ name: z.string().trim().min(1).max(64) }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        const result = await addBuiltinModelTag({ userId: ctx.user.id, name: input.name });
+        const tags = await workflowModelTagRepository.listByUser(ctx.user.id);
+        const builtinSet = new Set(result.names);
+        const found = tags.find((tag) => tag.name === input.name.trim());
+        return {
+          ...result,
+          tag: found === undefined ? null : { ...found, builtIn: builtinSet.has(found.name) },
+        };
+      } catch (error) {
+        const message = errorText(error, "增加内置模型失败");
+        throw new TRPCError({
+          code: message.includes("只在开发检出") ? "PRECONDITION_FAILED" : "CONFLICT",
+          message,
+        });
+      }
+    }),
+
   /* DELETE /api/workflow-models —— 删除：delete tag (idempotent) */
   delete: authedProcedure
     .input(z.object({ name: z.string().trim().min(1) }))
@@ -67,6 +116,13 @@ export const workflowModelRouter = createTRPCRouter({
       const existing = await workflowModelTagRepository.findByUserAndName(ctx.user.id, input.name);
       if (!existing) {
         return { ok: true, deleted: false };
+      }
+      const builtinNames = await readBuiltinModelTagNames();
+      if (builtinNames.includes(input.name)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "应用内置标签不可删除（随代码库发布）",
+        });
       }
       await workflowModelTagRepository.deleteById(existing.id);
       return { ok: true, deleted: true };

@@ -257,6 +257,7 @@ export function WorkflowLibrary() {
 
       {c.showModelManager && (
         <ModelTagManager
+          builtinEditable={c.modelTagBuiltinEditable}
           initialTags={c.modelTags}
           onChanged={c.loadModelTags}
           onClose={() => {

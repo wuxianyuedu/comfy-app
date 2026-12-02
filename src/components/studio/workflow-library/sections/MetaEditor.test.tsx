@@ -13,8 +13,8 @@ afterEach(cleanup);
 
 function metaStub(over: Partial<MetaEditorController> = {}): MetaEditorController {
   const tags: Array<ModelTagSummary> = [
-    { id: "t1", name: "z-image", count: 1, modeBindings: [] },
-    { id: "t2", name: "wan2.2", count: 0, modeBindings: [] },
+    { id: "t1", name: "z-image", builtIn: false, count: 1, modeBindings: [] },
+    { id: "t2", name: "wan2.2", builtIn: false, count: 0, modeBindings: [] },
   ];
   return {
     modes: ["T2I"],
