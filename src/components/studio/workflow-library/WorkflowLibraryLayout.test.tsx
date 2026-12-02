@@ -379,7 +379,8 @@ describe("编辑对外参数：模式可切换 / 必填可分 / 不再有手动�
     const canvas = read("WorkflowLibraryCanvas.tsx");
     /* 不再用 `<ReactFlow fitView>` 的「全部节点」口径（背景板会把缩放带偏）。 */
     expect(canvas).not.toMatch(/^\s*fitView$/m);
-    expect(canvas).toContain("libraryFitViewOptions()");
+    /* #5658：未配置模式时只按宿主节点 fitView —— 调用带参，故不钉死空括号。 */
+    expect(canvas).toContain("libraryFitViewOptions(hideSideColumns)");
     /* 首帧不画：`fitted` 之前画布不可见；fit 落地后显形。 */
     expect(canvas).toMatch(/fitted \? "" : "invisible"/);
     expect(canvas).toContain('data-fitted={fitted ? "true" : "false"}');

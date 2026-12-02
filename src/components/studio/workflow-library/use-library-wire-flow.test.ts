@@ -8,6 +8,7 @@ import {
   deriveLibraryEdges,
   handleInventoryOf,
   LAYOUT_SIZING,
+  libraryFitViewOptions,
 } from "./hooks/use-library-wire-flow";
 import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-library-param-cards";
 import {
@@ -117,6 +118,24 @@ describe("buildLibraryNodes — 首帧尺寸的声明方式", () => {
     expect(backdrop.height).toBeGreaterThan(0);
     expect(backdrop.initialWidth).toBeUndefined();
     expect(backdrop.initialHeight).toBeUndefined();
+  });
+
+  it("未配置模式时只留背景板 + 宿主，两列不进节点集合（#5658）", () => {
+    const hidden = buildLibraryNodes(LAYOUT_SIZING, undefined, true);
+    expect(hidden.map((node) => node.id)).toEqual([LIB_NODE_BACKDROP, LIB_NODE_HOST]);
+    /* 宿主仍是 initial* 声明（隐藏两列不改变它的尺寸口径）。 */
+    const host = hidden.find((node) => node.id === LIB_NODE_HOST)!;
+    expect(host.initialWidth).toBe(LAYOUT_SIZING.hostWidth);
+    expect(host.width).toBeUndefined();
+  });
+
+  it("fitView 目标跟着可见节点收窄：隐藏两列时只按宿主缩放（#5658）", () => {
+    expect(libraryFitViewOptions().nodes.map((item) => item.id)).toEqual([
+      LIB_NODE_PARAMS,
+      LIB_NODE_HOST,
+      LIB_NODE_OUTPUTS,
+    ]);
+    expect(libraryFitViewOptions(true).nodes.map((item) => item.id)).toEqual([LIB_NODE_HOST]);
   });
 });
 
