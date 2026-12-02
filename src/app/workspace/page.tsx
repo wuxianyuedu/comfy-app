@@ -118,26 +118,15 @@ export default function WorkspacePage() {
     });
   }, [refreshActiveProject]);
 
-  // ── 设置后，无限画布接收这条工作流并为它放一个
-  //    `kind="workflow"` 节点（来自工作流库的「使用」动作）。
-  const [pendingCanvasWorkflow, setPendingCanvasWorkflow] = useState<{
-    id: string;
-    name: string;
-    taskType: string;
-  } | null>(null);
-
   /* 传给 WorkspaceViewStack 的回调一律 useCallback 稳定（ISSUE #5343）：视图栈
    * 里每一屏的 renderView 都吃这些 props，现造的箭头每次父渲染换引用，会把
    * 所有已打开页签的 props 全刷一遍，与打开时刻 context 的变更叠加放大重渲。 */
-  const consumePendingWorkflow = useCallback(() => {
-    setPendingCanvasWorkflow(null);
-  }, []);
   const exitProject = useCallback(() => {
     navigateTo("home");
   }, [navigateTo]);
 
-  /* 历史页「重试」的带参载荷（#4841）：一次性 state，与 pendingCanvasWorkflow
-   * 同款 —— 折好后切到「测试模型」页签，由该视图落定后消费并回调清空。 */
+  /* 历史页「重试」的带参载荷（#4841）：一次性 state —— 折好后切到「测试模型」
+   * 页签，由该视图落定后消费并回调清空。 */
   const [pendingModelTestRetry, setPendingModelTestRetry] = useState<ModelTestRetryPayload | null>(
     null,
   );
@@ -261,20 +250,6 @@ export default function WorkspacePage() {
     [handleOpenServerProject],
   );
 
-  // 从工作流库「使用」一条工作流 → 跳到无限画布
-  // 并把该工作流作为节点放到当前打开的项目上。
-  const handleUseWorkflow = useCallback(
-    (id: string, meta?: { name: string; taskType: string }) => {
-      setPendingCanvasWorkflow({
-        id,
-        name: meta?.name ?? "",
-        taskType: meta?.taskType ?? "",
-      });
-      navigateTo("canvas");
-    },
-    [navigateTo],
-  );
-
   /**
    * 「+」菜单里能开的视图：入口兜底——侧栏刻意不列项目内六视图，ProjectTabBar 退役后没有
    * 这里它们就 unreachable。项目类视图只在已有活跃项目时放出（没有项目点了也只会落到
@@ -356,7 +331,6 @@ export default function WorkspacePage() {
             activeKey={activeViewKey}
             activeView={viewMode}
             onConsumeModelTestRetry={consumeModelTestRetry}
-            onConsumePendingWorkflow={consumePendingWorkflow}
             onConsumeSettingsSection={consumeSettingsSection}
             onDeleteProject={handleDeleteProject}
             onEnterProject={refreshActiveProject}
@@ -368,8 +342,6 @@ export default function WorkspacePage() {
             onOpenProject={handleOpenProject}
             onReprintToModelTest={handleReprintToModelTest}
             onShowAllProjects={handleShowAllProjects}
-            onUseWorkflow={handleUseWorkflow}
-            pendingCanvasWorkflow={pendingCanvasWorkflow}
             pendingModelTestRetry={pendingModelTestRetry}
             recentProjects={recentProjects}
             settingsSection={pendingSettingsSection}

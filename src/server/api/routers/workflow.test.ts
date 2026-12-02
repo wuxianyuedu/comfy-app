@@ -160,6 +160,58 @@ describe("workflow.list", () => {
     expect(rawRow.id).toBe(withRaw.id);
   });
 
+  it("停用工作流默认不出现在 list，管理页 includeDisabled 才可见（#5676）", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-on",
+      userId: "user-a",
+      name: "Enabled One",
+      createdAt: new Date(1000),
+    });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-off",
+      userId: "user-a",
+      name: "Disabled One",
+      enabled: false,
+      createdAt: new Date(2000),
+    });
+    const caller = createCaller(makeCtx());
+
+    const normal = await caller.list();
+    const ids = withoutBuiltin(normal.workflows).map((w) => w.id);
+    expect(ids).toEqual(["wf-on"]);
+
+    const managed = await caller.list({ includeDisabled: true });
+    const managedRows = withoutBuiltin(managed.workflows);
+    expect(managedRows.map((w) => w.id)).toEqual(["wf-off", "wf-on"]);
+    const off = managedRows.find((w) => w.id === "wf-off")!;
+    expect(off.enabled).toBe(false);
+    /* 停用行的 usable 必须为 false —— 客户端兜底不能把它复活。 */
+    expect(off.usable).toBe(false);
+  });
+
+  it("setEnabled 只翻启用列，不碰 RAW / 连线 / 模式（#5676）", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-1",
+      userId: "user-a",
+      name: "One",
+      modes: '["T2I"]',
+      defaultMode: "T2I",
+      rawJson: { nodes: [{ id: "1", type: "KSampler" }] },
+    });
+    const caller = createCaller(makeCtx());
+
+    const off = await caller.setEnabled({ id: "wf-1", enabled: false });
+    expect(off.enabled).toBe(false);
+    expect(off.template.modes).toBe('["T2I"]');
+    expect(off.template.defaultMode).toBe("T2I");
+    expect(off.template.rawJson).toEqual({ nodes: [{ id: "1", type: "KSampler" }] });
+
+    const on = await caller.setEnabled({ id: "wf-1", enabled: true });
+    expect(on.enabled).toBe(true);
+  });
+
   it("type 过滤命中任务类型", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     seedWorkflowTemplate(tdb, {
