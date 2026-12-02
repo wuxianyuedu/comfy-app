@@ -134,6 +134,8 @@ const UPSTREAM_SERVICE_ADDRESS: Record<string, string> = {
     "本机 ComfyUI 的中断口（`client.ts` 的 `interrupt()`）。停止当前执行是它的进程内状态，本应用没有等价实现。",
   "/api/object_info":
     "本机 ComfyUI 的节点类型清单（`raw.ts` 拉整份 object_info 做注册表镜像）。它是 ComfyUI 启动后扫描自定义节点的结果。",
+  "/api/object_info/*":
+    "本机 ComfyUI 的单类节点定义（`${comfyBase()}/api/object_info/${encodeURIComponent(classType)}`，`raw.ts` 的 fetchObjectInfoClass，ISSUE #5641 详情按类拉取）。尾段是 class_type，归上游的路由形状；与全量 `/api/object_info` 登记成两条是因为通配段不是前缀豁免。",
   "/api/models":
     "本机 ComfyUI 的模型目录口（`client.ts` 按 folder 列模型，`${comfyBase()}/api/models[/<folder>]`）。",
   "/api/models/*":
