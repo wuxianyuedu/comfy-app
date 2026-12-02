@@ -199,6 +199,31 @@ describe("ModelTestTree", () => {
     expect(screen.getAllByText("1 生成中")).toHaveLength(4);
   });
 
+  it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {
+    renderTree();
+    const textOf = (key: string) =>
+      document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
+    /* 图片用途 = z-image / agnes-image / dual-model 三个模型（z-image 的三份
+     * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
+    expect(textOf("kind:image")).toContain("3 模型");
+    expect(textOf("kind:image:T2I")).toContain("3 模型");
+    /* 模型组 = 1；它下面的磁盘来源组 = 1 条工作流。 */
+    expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
+    expect(textOf("kind:image:T2I:model:z-image:source:disk")).toContain("1 工作流");
+    expect(textOf("kind:image:T2I:model:z-image:source:cloud")).toContain("1 工作流");
+  });
+
+  it("按来源布局：来源目录数工作流，其下用途组数模型（#5712）", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
+    const textOf = (key: string) =>
+      document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
+    expect(textOf("source:disk")).toContain("1 工作流");
+    expect(textOf("source:disk:kind:image")).toContain("1 模型");
+    /* 远端来源里是 API 模型：agnes + dual + nova（dual 的两模式只算一个）。 */
+    expect(textOf("source:remote")).toContain("3 模型");
+  });
+
   it("布局偏好写入本地存储，重挂后恢复", async () => {
     renderTree();
     await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
