@@ -21,6 +21,7 @@
 
 import { useState } from "react";
 
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import {
@@ -136,18 +137,34 @@ export function ProviderDetail({
   return (
     <div className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="u-title truncate">供应商详情</h3>
-        <Button
-          className="text-muted-foreground hover:text-danger-strong text-2xs h-auto shrink-0 rounded px-2 py-0.5"
-          onClick={() => {
-            setConfirmDelete(true);
-          }}
-          size="xs"
-          variant="outline"
-        >
-          删除供应商
-        </Button>
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="u-title truncate">供应商详情</h3>
+          {provider.builtIn && (
+            <Badge size="xs" tone="primary">
+              预置
+            </Badge>
+          )}
+        </div>
+        {!provider.builtIn && (
+          <Button
+            className="text-muted-foreground hover:text-danger-strong text-2xs h-auto shrink-0 rounded px-2 py-0.5"
+            onClick={() => {
+              setConfirmDelete(true);
+            }}
+            size="xs"
+            variant="outline"
+          >
+            删除供应商
+          </Button>
+        )}
       </div>
+
+      {provider.builtIn && (
+        <p className="text-muted-foreground text-2xs mb-3 leading-relaxed">
+          预置供应商：在下方填好 API Key 即可使用；Base URL 与模型清单随应用预置，
+          升级时只补缺、不会覆盖你的密钥 / 启停 / 改名。模型可以停用，供应商本身不可删除。
+        </p>
+      )}
 
       <ProviderConnectionFields
         error={error}

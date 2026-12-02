@@ -336,6 +336,47 @@ export class RemoteModelRepository {
     return rows.map(decryptRemoteRow);
   }
 
+  /** 预置模型补种（ISSUE #5660）：只插入缺行，撞 id / 名字唯一索引时静默不动。
+   *  返回是否真的插入了新行（调用方据此决定要不要把 id/name 记入本轮已存在集合）。
+   *  `apiKey` 不在这里写：预置模型不带密钥，供应商级密钥由用户配置。 */
+  async insertBuiltIn(input: {
+    apiFormat: string | null;
+    capabilities: Array<string> | null;
+    contextWindow: number | null;
+    enabled: boolean;
+    id: string;
+    inputTypes: Array<string> | null;
+    kind: string;
+    maxOutputTokens: number | null;
+    name: string;
+    outputTypes: Array<string> | null;
+    providerId: string;
+    reasoningLevels: Array<string> | null;
+    reasoningParamMapping: unknown;
+  }): Promise<boolean> {
+    const rows = await db
+      .insert(remoteModel)
+      .values({
+        id: input.id,
+        providerId: input.providerId,
+        name: input.name,
+        kind: input.kind,
+        apiFormat: input.apiFormat,
+        contextWindow: input.contextWindow,
+        maxOutputTokens: input.maxOutputTokens,
+        inputTypes: input.inputTypes,
+        outputTypes: input.outputTypes,
+        capabilities: input.capabilities,
+        reasoningLevels: input.reasoningLevels,
+        reasoningParamMapping: input.reasoningParamMapping,
+        enabled: input.enabled,
+        smartConfig: true,
+      })
+      .onConflictDoNothing()
+      .returning({ id: remoteModel.id });
+    return rows.length > 0;
+  }
+
   /** 按名查找单个远端模型；不存在返回 null（apiKey 已解密）。 */
   async findByName(name: string): Promise<RemoteModel | null> {
     const rows = await db.select().from(remoteModel).where(eq(remoteModel.name, name)).limit(1);
@@ -595,6 +636,28 @@ export class LlmProviderRepository {
   async findById(id: string): Promise<LlmProvider | null> {
     const rows = await db.select().from(llmProvider).where(eq(llmProvider.id, id)).limit(1);
     return rows[0] ? decryptProviderRow(rows[0]) : null;
+  }
+
+  /** 预置供应商补种（ISSUE #5660）：只插入缺行，撞 id / 名字唯一索引时静默不动。
+   *  不写 apiKey —— 预置供应商的密钥由用户在设置页配置。 */
+  async insertBuiltIn(input: {
+    apiFormat: string;
+    baseUrl: string;
+    id: string;
+    name: string;
+  }): Promise<boolean> {
+    const rows = await db
+      .insert(llmProvider)
+      .values({
+        id: input.id,
+        name: input.name,
+        baseUrl: input.baseUrl,
+        apiFormat: input.apiFormat,
+        apiKey: null,
+      })
+      .onConflictDoNothing()
+      .returning({ id: llmProvider.id });
+    return rows.length > 0;
   }
 
   async save(input: LlmProviderInput): Promise<LlmProvider> {
