@@ -4,7 +4,7 @@ import { formatClock } from "~/lib/time-format";
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { FileText, Lock } from "lucide-react";
+import { FileText, FolderGit2, Lock } from "lucide-react";
 import { useLogPanel } from "./logs/LogProvider";
 import { MessageCenterButton } from "~/components/message-center/MessageCenterButton";
 import { FeedbackButton } from "~/components/feedback/FeedbackButton";
@@ -33,6 +33,7 @@ import { StatusDot } from "~/components/ui/status-dot";
 import { Button } from "~/components/ui/button";
 import { displayValue } from "~/lib/display-value";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
+import type { DevCheckoutIdentity } from "~/lib/shell/dev-checkout-identity";
 
 /* ── Tauri 窗口底部状态栏：地址 + 系统资源（显存/内存）+ 帧率 + 应用服务状态 ──
    资源来自 ComfyUI `/system_stats`（经 `/api/comfy/stats` 代理）；右侧那格判**应用服务
@@ -196,6 +197,48 @@ function DevServerExitItem({ notice }: { notice: AppServiceExitNotice | null }) 
 }
 
 /**
+ * 状态栏最左的「运行目录」格（ISSUE #5683）：同时开多个实例（不同检出 / worktree）时，
+ * 界面上没有任何一处说得清这个窗口跑的是哪份代码 —— 窗口标题是壳的固定文案，地址栏
+ * 只有端口，靠端口反推目录是做不到的事。这里常驻目录名，悬停给完整路径、点击复制。
+ *
+ * 只画**开发检出**（`checkout` 为 `null` 的 standalone 分发整格不渲染）：安装版没有
+ * 「多个检出」这回事，本机路径也不该出现在界面上。
+ */
+function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
+  const toast = useToast();
+  const copied = useFlashState();
+  const copyPath = useCopyFeedback({
+    onSuccess: () => {
+      copied.flash();
+    },
+    onFailure: () => {
+      toast.error(copyFailureText("目录路径"));
+    },
+  });
+  return (
+    <Hint label={copied.on ? "已复制到剪贴板" : `${checkout.root}（点击复制完整路径）`}>
+      {/* 与地址栏同一档：视图层不手写 <button>（UI 基元棘轮 P1）；字号显式 text-3xs，
+          图标用 size-[10px] 类而不是 size 属性（Button 基类会给无 size- 类的 svg 兜底 16px）。 */}
+      <Button
+        className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto max-w-40 justify-start gap-1 rounded px-1 py-0.5 font-normal"
+        onClick={() => {
+          copyPath(checkout.root);
+        }}
+        variant="ghost"
+      >
+        <FolderGit2 className="text-ink-fainter size-[10px] shrink-0" />
+        <span className="text-ink-fainter shrink-0">
+          <span className="value-tick" key={copied.on ? "copied" : "dir"}>
+            {copied.on ? "已复制" : "目录"}
+          </span>
+        </span>
+        <span className="truncate">{checkout.name}</span>
+      </Button>
+    </Hint>
+  );
+}
+
+/**
  * 状态栏第 1 区的地址（ISSUE #4810）：桌面壳里没有浏览器那种「点地址栏全选复制」，
  * 用户要把当前页带到系统浏览器打开时无从下手，所以这一格本身是「点击复制」按钮 ——
  * 把点击那一刻的完整地址（含查询串）写进剪贴板。反馈与 `ShellTabs` 的「复制地址」
@@ -296,7 +339,12 @@ export function BrowserStatusBar() {
       aria-label="底部状态栏"
       className="border-border bg-panel text-ink-muted z-toast text-2xs fixed right-0 bottom-0 left-0 flex h-6 items-center gap-3 border-t px-3"
     >
-      {/* ── 第 1 区：地址栏（固定宽度，点击复制完整地址到剪贴板） ── */}
+      {/* ── 第 1 区：运行目录（只在开发检出画）+ 地址栏（固定宽度，点击复制完整地址） ── */}
+      {devServer.checkout !== null && (
+        <div className="shrink-0">
+          <CheckoutDirItem checkout={devServer.checkout} />
+        </div>
+      )}
       <div className="w-42.5 shrink-0">
         <AddressItem host={host} pathname={pathname} />
       </div>

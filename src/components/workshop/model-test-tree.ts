@@ -4,6 +4,7 @@
 // ModelTestTree.tsx，跨用途取数在 hooks/use-model-test-tree.ts（复用
 // useTestCatalog，不另立第二份取数口径）。
 
+import type { WorkshopWorkflowSource } from "~/lib/workshop/generation-client";
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 
 import {
@@ -30,13 +31,24 @@ export const MODEL_TREE_LAYOUTS: ReadonlyArray<{
   { id: "model", label: "按模型" },
 ];
 
+/** 树里的来源目录：工作流三档 + 本地 Ollama + 远端 API 模型。 */
+export type ModelTreeSource = WorkshopWorkflowSource | "local" | "remote";
+
+const TREE_SOURCES: ReadonlyArray<{ id: ModelTreeSource; label: string }> = [
+  { id: "disk", label: "磁盘" },
+  { id: "official", label: "官方" },
+  { id: "cloud", label: "云端" },
+  { id: "remote", label: "远端" },
+  { id: "local", label: "本地" },
+];
+
 /** 树里的一片叶子 = 「某用途下、某模式可测的一个候选」。取值空间与测试页
  *  下拉一致（模型名 / `wf::<工作流id>`，见 candidateValue）；同一个候选支持
  *  多个模式时会展开成多片叶子（对应「用途 + 模式 + 模型」一格一份的会话）。 */
 export type ModelTreeEntry = {
   /** 用途（图片 / 视频 / 对话）。 */
   kind: ModelTestKind;
-  /** 显示名（模型标签 / 工作流名消歧后）。 */
+  /** 显示名（模型标签；未封装时附状态后缀）。 */
   label: string;
   /** 本地（工作流 / Ollama）还是远端（设置页 API 条目）。 */
   local: boolean;
@@ -44,17 +56,21 @@ export type ModelTreeEntry = {
   mode: string;
   /** 模型名（工作流候选 = 挂的模型标签）——「按模型」布局的聚合键。 */
   modelName: string;
+  /** 来源目录；同一模型同一模式可同时有磁盘 / 官方 / 云端多片叶子。 */
+  source: ModelTreeSource;
   /** 候选取值（candidateValue）。 */
   value: string;
 };
 
 /** 该用途下「按声明 / 适配器可测」的生成类模式码（顺序 = 工作流类型注册表）。 */
 function generativeModeCodes(kind: ModelTestKind): Array<string> {
-  return ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative && t.category === kind).map((t) => t.code);
+  return ALL_WORKFLOW_TYPES.filter((type) => type.isGenerative && type.category === kind).map(
+    (type) => type.code,
+  );
 }
 
 function workflowTypeLabel(code: string): string {
-  return ALL_WORKFLOW_TYPES.find((t) => t.code === code)?.label ?? code;
+  return ALL_WORKFLOW_TYPES.find((type) => type.code === code)?.label ?? code;
 }
 
 /** 装配一个用途的树条目：工作流候选按 modes 声明展开（与模式收窄同一条判据
@@ -75,8 +91,9 @@ export function modelTreeEntriesForKind(args: {
       label: candidateLabel(candidate),
       local: candidate.local,
       modelName: candidateModelName(candidate),
+      source: candidate.workflow?.source ?? (candidate.local ? "local" : "remote"),
       value: candidateValue(candidate),
-    };
+    } satisfies Omit<ModelTreeEntry, "mode">;
     if (candidate.workflow !== undefined) {
       for (const code of generativeModeCodes(kind)) {
         if (workflowSupportsMode(candidate.workflow, code)) {
@@ -110,6 +127,7 @@ export type ModelTreeNode = {
   local?: boolean;
   mode?: string;
   modelName?: string;
+  source?: ModelTreeSource;
 };
 
 function leafNode(entry: ModelTreeEntry, key: string): ModelTreeNode {
@@ -134,34 +152,89 @@ function dedupeLeaves(
   return nodes;
 }
 
-/** 用途 → 模式 → 叶子这一层是「按用途」与「按来源」共用的子树（对话没有模式层，
- *  叶直接挂在用途下）。keyPrefix 是布局前缀：按用途传空串，按来源传
- *  `source:<local|remote>:` —— 两档的 key 空间不撞，展开态与用例锚点各走各的。 */
+function sourceLabel(source: ModelTreeSource): string {
+  return TREE_SOURCES.find((item) => item.id === source)?.label ?? source;
+}
+
+/** 一组同来源候选的叶子；keyPrefix 已包含布局与父路径，避免不同布局撞键。 */
+function buildSourceNode(
+  source: ModelTreeSource,
+  entries: ReadonlyArray<ModelTreeEntry>,
+  keyPrefix: string,
+): ModelTreeNode {
+  return {
+    children: dedupeLeaves(entries, (entry) => `leaf:${keyPrefix}${source}:${entry.value}`),
+    key: `${keyPrefix}source:${source}`,
+    label: sourceLabel(source),
+    source,
+  };
+}
+
+function buildSourceNodes(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  keyPrefix: string,
+): Array<ModelTreeNode> {
+  return TREE_SOURCES.flatMap((source) => {
+    const sourceEntries = entries.filter((entry) => entry.source === source.id);
+    return sourceEntries.length === 0 ? [] : [buildSourceNode(source.id, sourceEntries, keyPrefix)];
+  });
+}
+
+/** 同一父节点下按模型名聚合，再在模型下按来源分目录。 */
+function buildModelNodes(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  keyPrefix: string,
+): Array<ModelTreeNode> {
+  const groups = new Map<string, Array<ModelTreeEntry>>();
+  for (const entry of entries) {
+    const list = groups.get(entry.modelName);
+    if (list === undefined) {
+      groups.set(entry.modelName, [entry]);
+    } else {
+      list.push(entry);
+    }
+  }
+  return [...groups.entries()].flatMap(([modelName, groupEntries]) => {
+    const first = groupEntries[0];
+    if (first === undefined) {
+      return [];
+    }
+    const modelKey = `${keyPrefix}model:${modelName}`;
+    return [
+      {
+        children: buildSourceNodes(groupEntries, `${modelKey}:`),
+        key: modelKey,
+        kind: first.kind,
+        label: modelName,
+        modelName,
+      } satisfies ModelTreeNode,
+    ];
+  });
+}
+
+/** 用途 → 模式 → 模型 → 来源；对话没有模式层，模型直接挂在用途下。 */
 function buildKindNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
 ): Array<ModelTreeNode> {
   const nodes: Array<ModelTreeNode> = [];
   for (const kind of MODEL_TEST_KINDS) {
-    const kindEntries = entries.filter((e) => e.kind === kind);
+    const kindEntries = entries.filter((entry) => entry.kind === kind);
     if (kindEntries.length === 0) {
       continue;
     }
     const kindKey = `${keyPrefix}kind:${kind}`;
     const children: Array<ModelTreeNode> =
       kind === "chat"
-        ? dedupeLeaves(kindEntries, (e) => `leaf:${keyPrefix}chat:${e.value}`)
+        ? buildModelNodes(kindEntries, `${kindKey}:`)
         : generativeModeCodes(kind).flatMap((code) => {
-            const modeEntries = kindEntries.filter((e) => e.mode === code);
+            const modeEntries = kindEntries.filter((entry) => entry.mode === code);
             if (modeEntries.length === 0) {
               return [];
             }
             return [
               {
-                children: dedupeLeaves(
-                  modeEntries,
-                  (e) => `leaf:${keyPrefix}${kind}:${code}:${e.value}`,
-                ),
+                children: buildModelNodes(modeEntries, `${kindKey}:${code}:`),
                 key: `${kindKey}:${code}`,
                 kind,
                 label: workflowTypeLabel(code),
@@ -174,93 +247,75 @@ function buildKindNodes(
   return nodes;
 }
 
-function buildKindTree(entries: ReadonlyArray<ModelTreeEntry>): Array<ModelTreeNode> {
-  return buildKindNodes(entries, "");
-}
-
-/** 来源组：本地 / 远端各自按用途 → 模式 → 模型展开，与「按用途」同构。
- *  同一「模型 × 模式」在一组内只列一次（dedupeLeaves 的既有去重口径）；
- *  多模式候选在每个支持的模式组各列一次，和按用途档一致。 */
-function buildSourceGroup(
-  local: boolean,
-  label: string,
-  entries: ReadonlyArray<ModelTreeEntry>,
-): ModelTreeNode {
-  const sourceKey = `source:${local ? "local" : "remote"}`;
-  return {
-    children: buildKindNodes(
-      entries.filter((e) => e.local === local),
-      `${sourceKey}:`,
-    ),
-    key: sourceKey,
-    label,
-    local,
-  };
-}
-
-/** 「按来源」= 本地 / 远端两组，组内仍是用途 → 模式 → 模型。叶子自带用途与
- *  模式，选中时直接取叶子三态；旧「本地 / 远端 → 模型」平铺布局那种按当前页
- *  状态解析模式的做法随平铺一起取消。 */
+/** 「按来源」= 磁盘 / 官方 / 云端 / 远端 / 本地，组内仍是用途 → 模式 → 模型。 */
 function buildSourceTree(entries: ReadonlyArray<ModelTreeEntry>): Array<ModelTreeNode> {
-  return [
-    buildSourceGroup(true, "本地模型", entries),
-    buildSourceGroup(false, "远端模型", entries),
-  ].filter((node) => node.children.length > 0);
+  return TREE_SOURCES.flatMap((source) => {
+    const sourceEntries = entries.filter((entry) => entry.source === source.id);
+    if (sourceEntries.length === 0) {
+      return [];
+    }
+    const sourceKey = `source:${source.id}`;
+    return [
+      {
+        children: buildKindNodes(sourceEntries, `${sourceKey}:`),
+        key: sourceKey,
+        label: source.label,
+        source: source.id,
+      } satisfies ModelTreeNode,
+    ];
+  });
 }
 
+/** 「按模型」= 模型 → 模式 → 来源 → 模型叶；同名本地 / 远端候选归入同一模型组。 */
 function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<ModelTreeNode> {
-  /* 聚合键带来源：远端模型名与工作流模型标签撞名时各自成组，不混树。 */
   const groups = new Map<string, Array<ModelTreeEntry>>();
   for (const entry of entries) {
-    const groupKey = `${entry.local ? "l" : "r"}::${entry.modelName}`;
-    const list = groups.get(groupKey);
+    const list = groups.get(entry.modelName);
     if (list === undefined) {
-      groups.set(groupKey, [entry]);
+      groups.set(entry.modelName, [entry]);
     } else {
       list.push(entry);
     }
   }
-  const nodes: Array<ModelTreeNode> = [];
-  for (const [groupKey, groupEntries] of groups) {
+  return [...groups.entries()].flatMap(([modelName, groupEntries]) => {
     const first = groupEntries[0];
     if (first === undefined) {
-      continue;
+      return [];
     }
-    const modelKey = `model:${groupKey}`;
-    const children: Array<ModelTreeNode> =
-      first.kind === "chat"
-        ? dedupeLeaves(groupEntries, (e) => `leaf:${modelKey}:${e.value}`)
-        : generativeModeCodes(first.kind).flatMap((code) => {
-            const modeEntries = groupEntries.filter((e) => e.mode === code);
-            const only = modeEntries[0];
-            if (only === undefined) {
-              return [];
-            }
-            /* 同一「模型 × 模式」只有一条候选（#5082）：模式节点本身就是可点
-             * 的叶子，不再套一层重复显示模型名的第三层。多出同键候选时只取
-             * 第一条，装配层本就不该产生重复（见 dedupeLeaves 的同款口径）。 */
-            return [
-              {
-                children: [],
-                entry: only,
-                key: `${modelKey}:${code}`,
-                kind: first.kind,
-                label: workflowTypeLabel(code),
-                mode: code,
-                modelName: first.modelName,
-              } satisfies ModelTreeNode,
-            ];
-          });
-    nodes.push({
-      children,
-      key: modelKey,
-      kind: first.kind,
-      label: first.modelName,
-      local: first.local,
-      modelName: first.modelName,
+    const modelKey = `model:${modelName}`;
+    const chatEntries = groupEntries.filter((entry) => entry.kind === "chat");
+    const modeNodes = ALL_WORKFLOW_TYPES.filter((type) => type.isGenerative).flatMap((type) => {
+      if (type.category === "audio") {
+        return [];
+      }
+      const modeEntries = groupEntries.filter((entry) => entry.mode === type.code);
+      if (modeEntries.length === 0) {
+        return [];
+      }
+      return [
+        {
+          children: buildSourceNodes(modeEntries, `${modelKey}:${type.code}:`),
+          key: `${modelKey}:${type.code}`,
+          kind: type.category,
+          label: type.label,
+          mode: type.code,
+          modelName,
+        } satisfies ModelTreeNode,
+      ];
     });
-  }
-  return nodes;
+    return [
+      {
+        children: [
+          ...modeNodes,
+          ...(chatEntries.length === 0 ? [] : buildSourceNodes(chatEntries, `${modelKey}:chat:`)),
+        ],
+        key: modelKey,
+        kind: first.kind,
+        label: modelName,
+        modelName,
+      } satisfies ModelTreeNode,
+    ];
+  });
 }
 
 /** 按布局把条目组树。三种布局共用同一份条目，只是分组维度不同。 */
@@ -274,5 +329,5 @@ export function buildModelTree(
   if (layout === "model") {
     return buildModelNameTree(entries);
   }
-  return buildKindTree(entries);
+  return buildKindNodes(entries, "");
 }

@@ -94,8 +94,7 @@ export type ModelTestController = {
   /** 取消当前格（用途 + 模式 + 模型）的生成（#3949 需求 5 / #4080 评论 12）：
    *  中断等待与轮询，界面落「已取消生成」。 */
   cancelGenerate: (key?: string) => void;
-  /** 下拉选项值 → 显示名（#4080 评论 17：工作流候选显示**模型名**——工作流上
-   *  挂的模型标签；同一模型挂在多个工作流上时用工作流名消歧）。 */
+  /** 下拉选项值 → 显示名：工作流候选只显示挂载的模型标签，同名候选由树来源目录消歧。 */
   candidateLabels: Record<string, string>;
   /** 当前格的候选模型（按当前模式收窄：远端只列配了该模式适配器的；
    *  工作流候选按 modes 声明判支持）。 */
@@ -351,9 +350,9 @@ export function useTestCatalog(args: {
       modeTabsForKind(
         kind,
         adaptersByModelQ.data ?? EMPTY_ADAPTERS_BY_MODEL,
-        workflowCandidates.flatMap((c) => (c.workflow === undefined ? [] : [c.workflow])),
+        candidates.flatMap((c) => (c.workflow === undefined ? [] : [c.workflow])),
       ),
-    [kind, adaptersByModelQ.data, workflowCandidates],
+    [kind, adaptersByModelQ.data, candidates],
   );
 
   /* 模式收窄（ISSUE #3778 问题 3）：远端候选只保留配了当前模式适配器的 ——
@@ -624,9 +623,7 @@ export function useModelTest(): ModelTestController {
     return { ...base, ...pickWorkshopInputValues(reprintPrefill.inputs) };
   }, [activeSession.values, mode, workflowDefaults, workflowDefaultsReady, reprintPrefill]);
 
-  /* 下拉显示名（#4080 评论 17）：工作流候选显示**模型名**（工作流上挂的模型
-   * 标签，如 z-image），不是工作流文件名；同一模型挂在多个工作流上时，后
-   * 出现的用工作流名消歧；没挂标签的退工作流名。 */
+  /* 下拉只显示模型标签；同名候选由左栏树的来源目录区分，无标签工作流已在候选过滤阶段移除。 */
   const candidateLabels = useMemo(() => buildCandidateLabels(modeCandidates), [modeCandidates]);
 
   const setKind = useCallback(

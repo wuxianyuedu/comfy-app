@@ -3,10 +3,9 @@
 // ── 测试模型的页面树（ISSUE #4952）────────────────────────────────────────
 // 「用途 / 模式 / 模型」三大项在左栏合并成一棵就地展开的树，不再藏在模型下拉
 // 浮层里（#4916 只把下拉做成了树，页面结构没变）。三种布局共用同一份条目：
-// - 按用途：用途 → 模式 → 模型（对话没有模式层，叶直接挂）
-// - 按来源：本地模型 / 远端模型 → 用途 → 模式 → 模型（与按用途同构，只是先按
-//   来源分开；对话没有模式层；叶子自带三态，选中不再按当前页解析模式）
-// - 按模型：模型名 → 模式 → 可测条目（同一模型挂多个工作流时在此分开）
+// - 按用途：用途 → 模式 → 模型 → 来源（对话没有模式层）
+// - 按来源：磁盘 / 官方 / 云端 / 远端 / 本地 → 用途 → 模式 → 模型
+// - 按模型：模型名 → 模式 → 来源 → 模型叶（同模型同模式的多工作流都保留）
 // 折叠交互与 a11y 交给 Disclosure（§16.2.4.13），缩进与引导线走 TreeChildren
 // （§16.2.4.39）；树构建在 model-test-tree.ts、取数在 hooks/use-model-test-tree.ts，
 // 本文件只管交互与渲染（§17 第③层：不出现 fetch / api.*）。
@@ -19,6 +18,7 @@ import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
+import { SourceTag } from "~/components/ui/source-tag";
 import { StatusDot } from "~/components/ui/status-dot";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -156,18 +156,13 @@ export function ModelTestTree({
             {node.label}
           </TruncatedText>
           {generatingModels.has(entry.value) && <GeneratingBadge />}
-          {/* 「按来源」布局整组同源，行上不再重复标。 */}
-          {layout !== "source" && (
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-1.5 py-0.5 text-2xs",
-                entry.local
-                  ? "bg-subtle text-muted-foreground"
-                  : "bg-primary-soft text-primary-strong",
-              )}
-            >
-              {entry.local ? "本地" : "远端"}
-            </span>
+          {/* 来源目录已经承担分组；行上保留同一枚语义标签，便于快速扫读。 */}
+          {entry.source === "remote" || entry.source === "local" ? (
+            <Badge size="pill-md" tone="neutral">
+              {entry.source === "remote" ? "远端" : "本地"}
+            </Badge>
+          ) : (
+            <SourceTag source={entry.source} />
           )}
         </Button>
       );

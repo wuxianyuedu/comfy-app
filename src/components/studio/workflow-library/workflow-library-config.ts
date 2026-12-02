@@ -4,6 +4,7 @@
  */
 
 import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
+import { compareText } from "~/lib/ordered-set";
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
 import { getWorkflowType, normalizeTaskType } from "~/lib/workflow/workflow-types";
 import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
@@ -303,6 +304,122 @@ export function countByType(workflows: Array<WorkflowRow>, pending: Array<Pendin
     }
   }
   return counts;
+}
+
+/* ── 两个落点各自装了什么工作流（列表头那两枚徽标旁的一行简述）──────
+ *
+ * 列表头挂着两枚「数据存放位置」徽标：本机磁盘（LOCAL_WORKFLOWS_PATH /
+ * ComfyUI workflows 目录）与数据库（workflowTemplate 表）。徽标只答「存在
+ * 哪儿」，不答「里面是什么」—— 用户要判断「我该往哪边找」，还得先扫一遍整棵树。
+ * 这一层把每个落点里的工作流**按用途**（模式码的中文名，与树里「按用途」那
+ * 一档同一套口径）分堆，给出「共 N 个 · 文生图 6 · 图像编辑 2」这样一行简述。
+ *
+ * 归口与 `DATA_LOCATIONS` 的登记一一对应：
+ * - **本机磁盘** = 磁盘来源（`source` 为 disk）：原件在用户自己配的目录里。
+ * - **数据库** = 库里的记录（`source` 为 cloud / official）：两者都落在
+ *   workflowTemplate 表里（official 是随固件种进去的），所以合在一处。
+ *
+ * 未载入的磁盘工作流（`local-pending`）**不进这一层**：它们还没有 taskType，
+ * 也就归不进任何用途；它们另有「未载入的磁盘工作流（N）」那一区块在报数。 */
+
+/** 一个用途下有多少个工作流。 */
+export type WorkflowKindUsage = {
+  /** 这一堆有多少个。 */
+  count: number;
+  /** 用途标签（模式码的中文名，如「文生图」；认不出的自定义码原样显示）。 */
+  label: string;
+};
+
+/** 一个落点里的工作流概况。 */
+export type StorageUsage = {
+  /**
+   * 用途明细：按条数降序；**条数相同**的那几堆按当前区域设置的字典序排
+   * （走 `~/lib/ordered-set` 的 `compareText`，与树里「按用途」那一档同一口径）。
+   * 那条次序随运行环境的 ICU 而变（同条数之间谁在前不逐字固定）—— 所以断言它
+   * 时只断言「条数降序 + 同条数那几堆是谁」。
+   */
+  kinds: Array<WorkflowKindUsage>;
+  /** 这一落点里一共有多少个工作流。 */
+  total: number;
+};
+
+/** 两个落点各自的概况。 */
+export type StorageUsageByLocation = {
+  /** 数据库（workflowTemplate 表：云端 + 官方）。 */
+  database: StorageUsage;
+  /** 本机磁盘（用户自己配的目录里的原件）。 */
+  disk: StorageUsage;
+};
+
+/** 一行简述里最多列几个用途（其余折成「另 N 类」）。 */
+const USAGE_KINDS_IN_LINE = 3;
+
+/** 把某一堆工作流按用途分堆（同一用途合成一条）。 */
+function usageOf(rows: Array<WorkflowRow>): StorageUsage {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    /* 用途取模式码的中文名（与树里「按用途」那一档同一套口径）；没有 / 认不出的
+     * 码一律算「未标注」—— 自定义码原样显示（用户自己的码不该被抹掉）。 */
+    const raw = (row.taskType ?? "").trim();
+    /* 码先归一（大小写不敏感）再取中文名：库里写的是规范码（`T2I`），但历史行
+     * 与外部写入可能带小写（`t2i`）—— 不归一的话标签会退化成裸码。 */
+    const label = raw === "" ? "未标注" : modeLabel(normalizeTaskType(raw));
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const kinds = [...counts.entries()]
+    .map(([label, count]) => ({ count, label }))
+    .sort((left, right) =>
+      right.count === left.count ? compareText(left.label, right.label) : right.count - left.count,
+    );
+  return { kinds, total: rows.length };
+}
+
+/**
+ * 两个落点各自装了什么工作流（列表头那两行简述的数据来源）。
+ *
+ * 归口见上方注释：磁盘 = 磁盘来源那一档；数据库 = 库里的记录（云端 + 官方）。
+ */
+export function storageUsageByLocation(workflows: Array<WorkflowRow>): StorageUsageByLocation {
+  const diskRows: Array<WorkflowRow> = [];
+  const databaseRows: Array<WorkflowRow> = [];
+  for (const workflow of workflows) {
+    const source = sourceOf(workflow);
+    if (source === "disk") {
+      diskRows.push(workflow);
+      continue;
+    }
+    databaseRows.push(workflow);
+  }
+  return {
+    database: usageOf(databaseRows),
+    disk: usageOf(diskRows),
+  };
+}
+
+/**
+ * 把一个落点的概况收成**一行**（列表头那一行显示的短句）。
+ *
+ * 形如「共 12 个 · 文生图 6 · 图像编辑 2 · 文生视频 1 · 另 2 类」—— 前
+ * `maxKinds` 个用途按条数列出，其余折成「另 N 类」；一行放不下时视图侧会截断，
+ * 完整明细走悬浮提示（不靠原生 title，见 ui/hint 的口径）。
+ */
+export function formatStorageUsage(usage: StorageUsage, maxKinds = USAGE_KINDS_IN_LINE): string {
+  if (usage.total === 0) {
+    return "暂无工作流";
+  }
+  const head = `共 ${usage.total} 个`;
+  const shown = usage.kinds.slice(0, maxKinds);
+  const parts = shown.map((kind) => `${kind.label} ${kind.count}`);
+  const rest = usage.kinds.length - shown.length;
+  if (rest > 0) {
+    parts.push(`另 ${rest} 类`);
+  }
+  return [head, ...parts].join(" · ");
+}
+
+/** 完整明细（悬浮提示里那份）：用途逐条列全，不折「另 N 类」。 */
+export function formatStorageUsageDetail(usage: StorageUsage): string {
+  return formatStorageUsage(usage, Number.MAX_SAFE_INTEGER);
 }
 
 /** 模式码 → 中文标签（标准任务类型）；未知码原样显示，兼容历史自定义值。 */
