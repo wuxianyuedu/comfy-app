@@ -54,6 +54,7 @@ import {
   defaultModeForKind,
   defaultSizeValues,
   modeTabsForKind,
+  MODEL_TEST_WORKFLOWS_QUERY_KEY,
   pickWorkshopInputValues,
   randomPromptFor,
   relayDebugRow,
@@ -277,7 +278,7 @@ export function useTestCatalog(args: {
    * 的第二种形态。与工坊「生成资源」下拉同一份来源（fetchWorkshopWorkflows）
    * —— 工坊里配置了哪些工作流，测试页就能测哪些，两处不会各说各话。 */
   const workflowsQ = useQuery({
-    queryKey: ["workshop", "workflows", "model-test"],
+    queryKey: MODEL_TEST_WORKFLOWS_QUERY_KEY,
     queryFn: fetchWorkshopWorkflows,
   });
   const workflowCandidates = useMemo<Array<TestCandidate>>(() => {

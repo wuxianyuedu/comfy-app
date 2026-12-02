@@ -13,18 +13,25 @@ import dynamic from "next/dynamic";
 import { Boxes, Compass, History } from "lucide-react";
 
 import { Skeleton } from "~/components/ui/skeleton";
+import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
+import { requestWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
-import { MODEL_TEST_KIND_LABELS, type ModelTestKind } from "./model-test-config";
+import {
+  MODEL_TEST_KIND_LABELS,
+  type ModelTestKind,
+  type UnencapsulatedWorkflow,
+} from "./model-test-config";
 import { ModelTestInputCard } from "./ModelTestInputCard";
 import { ModelTestTree } from "./ModelTestTree";
 import { SectionCard } from "./ModelTestSectionCard";
 import { useModelTest } from "./hooks/use-model-test";
 import { useModelTestTree } from "./hooks/use-model-test-tree";
+import { useUnencapsulatedWorkflows } from "./hooks/use-unencapsulated-workflows";
 import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
 import { ModelTestRunHistory } from "./ModelTestRunHistory";
 import { classifyModelTestError } from "./model-test-runs";
@@ -83,10 +90,13 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
 function LeftColumn({
   c,
   tree,
+  unencapsulated,
 }: {
   c: ModelTestController;
   /** 树形条目的装配（跨三种用途；ISSUE #4916 / #4952）。 */
   tree: ReturnType<typeof useModelTestTree>;
+  /** 当前用途下未完成工坊封装、因而不可测的工作流（#5713）。 */
+  unencapsulated: Array<UnencapsulatedWorkflow>;
 }) {
   /* 树叶自带「用途 + 模式 + 模型」路径语义：选中即一次回填页面三态。
    * setKind 会重置模型与模式，顺序必须 kind → mode → model；后两步拿到的
@@ -106,6 +116,10 @@ function LeftColumn({
     /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
      * 高度随内容，底部空隙由页面既有内边距给。 */
     <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64">
+      {/* 未封装工作流不进候选树（#5713），但用户需要知道「为什么少了几条」以及
+          到哪里补：提示放在树上方（树很长，放下面会被滚出视野），逐条给
+          「去封装」直达入口，点击切到工作流库并选中该条。 */}
+      <ModelTestUnencapsulatedNotice onOpen={requestWorkflowOpen} workflows={unencapsulated} />
       <SectionCard icon={<Boxes />} title="用途 / 模式 / 模型">
         {c.loading || tree.loading ? (
           /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
@@ -152,6 +166,7 @@ export function ModelTestView({
   pendingReprint?: ModelTestRetryPayload | null;
 }) {
   const c = useModelTest();
+  const unencapsulated = useUnencapsulatedWorkflows(c.kind);
   /* 选中的本地工作流声明「尺寸取自首图」时，尺寸口不可配置（工坊链路本就不下发
    * 尺寸值），改为只读展示第一张参考图的实际像素。远端通道没有工作流声明，不受影响。 */
   const sizeFromReference =
@@ -230,7 +245,7 @@ export function ModelTestView({
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* ── 左栏：用途 / 模式 / 模型 一棵树（拆成子组件 —— §12.13；
             空态与「生成中」徽标的说明见 `LeftColumn`）── */}
-        <LeftColumn c={c} tree={treeCatalog} />
+        <LeftColumn c={c} tree={treeCatalog} unencapsulated={unencapsulated} />
 
         {/* ── 中栏 + 右栏包一层（ISSUE #4978）：左栏在窄窗口下也侧立吸附，
             不再参与堆叠；右栏窄窗口落到表单下方，xl 起仍三栏并排。 ── */}

@@ -33,6 +33,10 @@ import {
 export const MODEL_TEST_KINDS = ["image", "video", "chat"] as const;
 export type ModelTestKind = (typeof MODEL_TEST_KINDS)[number];
 
+/** 工坊工作流清单的查询键（测试模型候选与「未封装工作流」提示共用同一份
+ *  缓存；#5713 收口，避免两处各写一份字面量而漂移）。 */
+export const MODEL_TEST_WORKFLOWS_QUERY_KEY = ["workshop", "workflows", "model-test"] as const;
+
 export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   image: "图片",
   video: "视频",
@@ -388,6 +392,27 @@ export function candidateLabel(candidate: TestCandidate): string {
   return candidate.workflow.encapsulationReady ? base : `${base}（未封装）`;
 }
 
+/** 未完成工坊封装、因而当前不可测的工作流（#5713）：不进候选树，但页面上给
+ *  「去工作流库封装」的直达入口。只列挂了模型标签的行 —— 没挂标签的工作流
+ *  即使封装完成也不是可测模型，不把两类不可用混在一起。 */
+export type UnencapsulatedWorkflow = { id: string; name: string };
+
+export function unencapsulatedWorkflowsForKind(
+  kind: ModelTestKind,
+  workflows: ReadonlyArray<WorkshopWorkflowOption>,
+): Array<UnencapsulatedWorkflow> {
+  if (kind === "chat") {
+    return [];
+  }
+  return workflows.flatMap((workflow) => {
+    if (workflow.category !== kind || workflow.encapsulationReady) {
+      return [];
+    }
+    const name = workflow.modelTags.find((tag) => tag.trim() !== "")?.trim() ?? "";
+    return name === "" ? [] : [{ id: workflow.id, name }];
+  });
+}
+
 /** 下拉选项的显示名索引：同名模型仍只显示模型名，来源由树目录承担消歧。 */
 export function buildCandidateLabels(
   candidates: ReadonlyArray<TestCandidate>,
@@ -425,6 +450,11 @@ export function testCandidatesForKind(
       return false;
     }
     if (e.workflow !== undefined && candidateModelName(e) === "") {
+      return false;
+    }
+    /* 未完成工坊封装的工作流不可测（#5713）：选择阶段就隐藏，而不是让用户
+     * 填完参数、点生成才收到「还没有完成工坊封装」。 */
+    if (e.workflow !== undefined && !e.workflow.encapsulationReady) {
       return false;
     }
     if (e.local) {

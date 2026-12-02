@@ -738,19 +738,15 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     expect(tabs.find((t) => t.mode === "I2I")?.modelCount).toBe(0);
   });
 
-  it("未封装的工作流点生成被拦下，不发起本地任务", async () => {
+  it("未封装工作流不进候选（#5713）：不可选中，也就到不了生成入口", () => {
     workflowsData = [{ ...WF_IMAGE, encapsulationReady: false }];
     const { result } = renderModelTest();
-    act(() => {
-      result.current.selectModel("wf::wf-1");
-    });
-    act(() => {
-      result.current.patchValue("prompt", "测试提示词");
-    });
-    await act(async () => {
-      await result.current.generate();
-    });
-    expect(result.current.error).toContain("工坊封装");
+    /* 远端配置候选照常可用；未封装的工作流被候选过滤挡在树外。 */
+    expect(result.current.candidates.map((candidate) => candidate.name)).toEqual(["agnes-image"]);
+    expect(result.current.candidates.some((candidate) => candidate.workflow !== undefined)).toBe(
+      false,
+    );
+    expect(result.current.kindCandidateCount).toBe(1);
     expect(startLocalGenerateMock).not.toHaveBeenCalled();
   });
 
