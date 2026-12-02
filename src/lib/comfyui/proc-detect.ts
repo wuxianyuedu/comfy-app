@@ -45,12 +45,43 @@ export async function findPidForMainPy(mainPy: string): Promise<number | null> {
 }
 
 export type PidLookup = {
+  /** 命中进程的命令行原文（Windows 的 CommandLine / POSIX 的 ps args）。
+   *  只作展示与归属取证，不参与任何判据；查询失败或未命中时为 null。 */
+  commandLine?: string | null;
   /** 查询本身失败（超时 / powershell 无法启动等）：结果不可信，
    *  「pid=null」不能作为「进程不存在」的证据。 */
   failed: boolean;
   /** 命中的进程 PID；未命中为 null。 */
   pid: number | null;
 };
+
+/** Windows WMI 查询输出（`PID` + 换行 + `CommandLine`）→ PidLookup。
+ *  抽成纯函数让「命令行有没有被带出来」可被直接断言（§11.2）。 */
+export function parseWin32PidLookup(out: string): PidLookup {
+  const lines = out.trim().split(/\r?\n/);
+  const pid = Number.parseInt(lines[0] ?? "", 10);
+  if (Number.isNaN(pid)) {
+    return { pid: null, failed: false, commandLine: null };
+  }
+  const commandLine = lines.slice(1).join("\n").trim();
+  return { pid, failed: false, commandLine: commandLine === "" ? null : commandLine };
+}
+
+/** POSIX `ps -eo pid,args` 的一行 → PidLookup；该行不含目标路径时返回 null。
+ *  `normalized` 为已归一化的目标（小写、斜杠统一）。 */
+export function parsePsPidLookupLine(line: string, normalized: string): PidLookup | null {
+  if (!line.toLowerCase().includes(normalized)) {
+    return null;
+  }
+  const trimmed = line.trim();
+  const pidStr = trimmed.split(/\s+/)[0] ?? "";
+  const pid = Number.parseInt(pidStr, 10);
+  if (Number.isNaN(pid)) {
+    return null;
+  }
+  const commandLine = trimmed.slice(pidStr.length).trim();
+  return { pid, failed: false, commandLine: commandLine === "" ? null : commandLine };
+}
 
 /**
  * findPidForMainPy 的区分版：把「确认不存在」（failed=false, pid=null）与
@@ -64,7 +95,7 @@ export type PidLookup = {
  */
 export async function findPidForMainPyDetailed(mainPy: string): Promise<PidLookup> {
   if (!mainPy) {
-    return { pid: null, failed: false };
+    return { pid: null, failed: false, commandLine: null };
   }
   // 规范化路径用于命令行匹配（Windows 大小写不敏感）
   const normalized = mainPy.replaceAll(/[\\/]+/g, "/").toLowerCase();
@@ -84,40 +115,39 @@ export async function findPidForMainPyDetailed(mainPy: string): Promise<PidLooku
       //     冷启动高负载下直接顶到超时。`-Filter` 交给 WMI 仓储层过滤后，
       //     只有命中 `Name LIKE 'python%'` 的少数进程被物化。
       const safeMain = normalized.replaceAll("'", "''");
+      /* 同时取出 CommandLine 原文（展示「当前实例由什么命令启动」用，不参与判据）。
+       * 仍保持三条老坑的写法：整条只用单引号、WQL 定界符走 [char]34、反斜杠走
+       * [char]92、过滤下推到 WMI。输出用换行分隔 PID 与命令行，解析见下方。 */
       const ps =
         `$q=[char]34; ` +
         `Get-CimInstance Win32_Process -Filter ('Name LIKE '+$q+'python%'+$q) -ErrorAction SilentlyContinue | ` +
         `Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Replace([string][char]92,'/').Contains('${safeMain}') } | ` +
-        `Select-Object -First 1 -ExpandProperty ProcessId`;
+        `Select-Object -First 1 ProcessId, CommandLine | ` +
+        `ForEach-Object { [string]$_.ProcessId + [char]10 + [string]$_.CommandLine }`;
       const { ok, out } = await execFilePTried(
         "powershell.exe",
         ["-NoProfile", "-NonInteractive", "-Command", ps],
         10_000,
       );
       if (!ok) {
-        return { pid: null, failed: true };
+        return { pid: null, failed: true, commandLine: null };
       }
-      const pid = Number.parseInt(out.trim().split(/\r?\n/)[0] ?? "", 10);
-      return { pid: Number.isNaN(pid) ? null : pid, failed: false };
+      return parseWin32PidLookup(out);
     }
     // POSIX：ps 输出包含 main.py 的行 → 提取 PID
     const { ok, out } = await execFilePTried("ps", ["-eo", "pid,args"]);
     if (!ok) {
-      return { pid: null, failed: true };
+      return { pid: null, failed: true, commandLine: null };
     }
     for (const line of out.split("\n")) {
-      const ll = line.toLowerCase();
-      if (ll.includes(normalized)) {
-        const pidStr = line.trim().split(/\s+/)[0];
-        const pid = Number.parseInt(pidStr ?? "", 10);
-        if (!Number.isNaN(pid)) {
-          return { pid, failed: false };
-        }
+      const parsed = parsePsPidLookupLine(line, normalized);
+      if (parsed !== null) {
+        return parsed;
       }
     }
-    return { pid: null, failed: false };
+    return { pid: null, failed: false, commandLine: null };
   } catch {
-    return { pid: null, failed: true };
+    return { pid: null, failed: true, commandLine: null };
   }
 }
 

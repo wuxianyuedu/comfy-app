@@ -16,6 +16,8 @@ import {
   findListeningPortViaProc,
   parseNetstatListeningPort,
   parseProcNetTcpListeners,
+  parsePsPidLookupLine,
+  parseWin32PidLookup,
   socketInodesOfPid,
 } from "./proc-detect";
 
@@ -109,5 +111,43 @@ describe("Windows 命令行探测的口径", () => {
     expect(parseNetstatListeningPort("", 1)).toBeNull();
     expect(parseNetstatListeningPort("garbage\n\n  \n", 1)).toBeNull();
     expect(parseNetstatListeningPort("TCP 127.0.0.1:1", 1)).toBeNull();
+  });
+});
+
+/* ── 命令行原文采集（#5647）──
+ * 侧栏 ComfyUI 页要显示「当前实例由什么命令启动」，解析层必须把 CommandLine /
+ * ps args 一起带出来；抽成纯函数后这里可直接断言，不需要真实进程表。 */
+describe("进程命令行原文采集", () => {
+  it("Windows WMI 输出：PID 与 CommandLine 分行，命令行按原样带回", () => {
+    const cmd = String.raw`"D:\Comfy\ComfyUI\.venv\Scripts\python.exe" "D:\Comfy\ComfyUI\main.py" --port 8188 --enable-cors-header`;
+    expect(parseWin32PidLookup(`4321\r\n${cmd}`)).toEqual({
+      pid: 4321,
+      failed: false,
+      commandLine: cmd,
+    });
+  });
+
+  it("Windows 输出没有命令行时 commandLine 为 null（不编造）", () => {
+    expect(parseWin32PidLookup("4321")).toEqual({ pid: 4321, failed: false, commandLine: null });
+    expect(parseWin32PidLookup("")).toEqual({ pid: null, failed: false, commandLine: null });
+  });
+
+  it("POSIX ps 行：PID 之后的 args 整段即命令行原文", () => {
+    expect(
+      parsePsPidLookupLine(
+        "  5566 /usr/bin/python3 /opt/ComfyUI/main.py --port 8188",
+        "/opt/comfyui/main.py",
+      ),
+    ).toEqual({
+      pid: 5566,
+      failed: false,
+      commandLine: "/usr/bin/python3 /opt/ComfyUI/main.py --port 8188",
+    });
+  });
+
+  it("POSIX 行不含目标路径时返回 null（不匹配就不认作命中）", () => {
+    expect(
+      parsePsPidLookupLine("  5566 /usr/bin/python3 /other/main.py", "/opt/comfyui/main.py"),
+    ).toBeNull();
   });
 });

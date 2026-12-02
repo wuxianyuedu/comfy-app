@@ -11,6 +11,8 @@ import type { LogSessionMeta } from "~/lib/log/log-sessions";
 /** 本页消费的运行态四态（与 `setting.comfyStatus` 出口逐字段一致）。 */
 export type ComfyRuntimeStatus = {
   base: string | null;
+  /** 当前实例的命令行原文（展示「由什么命令启动」用，未命中为 null）。 */
+  commandLine: string | null;
   /** 库里**已保存**的 ComfyUI 路径（`setting.comfyuiPath`）——本页只读展示。
    *
    *  启动动作按这一行拉起，所以它必须写在页上：用户若刚在设置页改了路径**没保存**，
@@ -64,6 +66,8 @@ export function comfyDotState(
  * `comfyStatusText` 由这里拼出，**不在视图里另拼一遍**（§12.12）。
  */
 export type ComfyStatusParts = {
+  /** 当前实例的命令行原文（单独一行展示，不并入读屏状态句）。 */
+  commandLine: string | null;
   /** 主文案（运行中即「ComfyUI 运行中」）；读屏与肉眼同一句。 */
   lead: string;
   /** 运行中的访问地址（已去掉括号），无地址时为 null。 */
@@ -81,18 +85,19 @@ export function comfyStatusParts(
       lead: "ComfyUI 运行中",
       url: status.base !== null && status.base !== "" ? status.base : null,
       via: status.via !== null && status.via !== "" ? status.via : null,
+      commandLine: status.commandLine,
     };
   }
   if (flags.stopping || status?.stopping === true) {
-    return { lead: "ComfyUI 关闭中…", url: null, via: null };
+    return { lead: "ComfyUI 关闭中…", url: null, via: null, commandLine: null };
   }
   if (flags.starting || status?.starting === true) {
-    return { lead: "ComfyUI 正在启动…", url: null, via: null };
+    return { lead: "ComfyUI 正在启动…", url: null, via: null, commandLine: null };
   }
   if (status?.probing === true) {
-    return { lead: "ComfyUI 状态检测中…", url: null, via: null };
+    return { lead: "ComfyUI 状态检测中…", url: null, via: null, commandLine: null };
   }
-  return { lead: "ComfyUI 未运行", url: null, via: null };
+  return { lead: "ComfyUI 未运行", url: null, via: null, commandLine: null };
 }
 
 /**

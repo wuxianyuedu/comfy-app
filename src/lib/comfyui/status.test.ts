@@ -246,6 +246,28 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     expect(snap.source).toBe("port");
     expect(snap.port).toBe(8188);
   });
+
+  it("端口-only 场景补取命令行：进程表命中时带出 CommandLine（#5647）", async () => {
+    vi.mocked(getSettingsSync).mockReturnValue(settingsWith(String.raw`C:\Comfy`, 8188));
+    vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
+      pid: 4321,
+      failed: false,
+      commandLine: String.raw`"D:\Comfy\python.exe" "D:\Comfy\main.py" --port 8188`,
+    });
+    const snap = await getComfyRuntimeSnapshot({ force: true });
+    expect(snap.source).toBe("port");
+    expect(snap.commandLine).toContain("main.py");
+  });
+
+  it("端口-only 但进程表定位不到：命令行留 null，不编造（#5647）", async () => {
+    vi.mocked(getSettingsSync).mockReturnValue(settingsWith(String.raw`C:\Comfy`, 8188));
+    vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+    const snap = await getComfyRuntimeSnapshot({ force: true });
+    expect(snap.source).toBe("port");
+    expect(snap.commandLine).toBeNull();
+  });
 });
 
 describe("配置端口抢跑 — 不让 Get-NetTCPConnection 一个人占满首屏", () => {
@@ -556,24 +578,28 @@ describe("didQueryProcTable — 区分「查过没命中」与「根本没查」
   });
 });
 
-/* ── 配置端口已应答：跳过整条进程表判据链（ISSUE #553）───────────────
- * 一个只认 localhost 的实例如果**真的**在跑，它监听的端口已经把这个事实
- * 答出来了。此时再去枚举 Win32_Process 与 uv 托管目录，换来的是同一句
- * 「在跑」，代价却是冷启动高负载下的秒级等待——而这正是「启动一次要等很久」
- * 里最不该付的那一段。反过来，端口上没人应答才是「没在跑」的主场景，
- * 进程表与端口扫描此时必须照跑（否则外部实例的端口偏移会被漏掉）。
+/* ── 配置端口已应答：判「在跑」+ 补取命令行（ISSUE #553 / #5647）────
+ * 端口应答已经把「在跑」答出来了，不必再用进程表去判「在不在」——那条快路径
+ * 的语义不变。但 #5647 起界面要显示「当前实例由什么命令启动」，所以这里会
+ * 额外查一次进程表取命令行原文（用户确认接受这个延迟代价；TTL 吸收重复问）。
+ * 「结论不被权威端口查询拖慢」仍由下面「配置端口抢跑」那一组守着。
  */
-describe("配置端口已应答 → 直接判「在跑」，不再枚举进程表", () => {
-  it("端口有人应答即命中，且一次进程表查询都不发", async () => {
+describe("配置端口已应答 → 判「在跑」并补取命令行", () => {
+  it("端口有人应答即命中，并额外查进程表带出命令行（#5647）", async () => {
     vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
+      pid: 4321,
+      failed: false,
+      commandLine: String.raw`"C:\Comfy\python.exe" "C:\Comfy\main.py"`,
+    });
     const snap = await getComfyRuntimeSnapshot({ force: true });
     expect(snap.running).toBe(true);
     expect(snap.port).toBe(8188);
     expect(snap.source).toBe("port");
     expect(snap.unverified).toBe(false);
-    // 「端口有人应答」是比进程表更强的证据，不必再问一遍进程
-    expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
-    expect(collectComfyPythonCandidates).not.toHaveBeenCalled();
+    // #5647：额外查进程表只为取命令行，不改变「在跑」的结论
+    expect(snap.commandLine).toContain("main.py");
+    expect(findPidForMainPyDetailed).toHaveBeenCalled();
     // 上层据此把「没命中」坐实成「未运行」是安全的：这次结论不是「没得查」
     expect(snap.didQueryProcTable).toBe(true);
   });

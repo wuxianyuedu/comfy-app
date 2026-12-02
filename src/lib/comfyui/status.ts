@@ -55,6 +55,8 @@ import { logger } from "~/lib/core/logger";
 
 /** 进程/端口事实的快照：拿不到就都为空。 */
 export type ComfyRuntimeSnapshot = {
+  /** 命中进程的命令行原文（展示「当前实例由什么命令启动」用，不参与判据）。 */
+  commandLine: string | null;
   /** 本次是否**真的查过**进程表。
    *
    *  与 `unverified` 不同：`unverified` 只说「没有一条事实可信」，而 0 条候选
@@ -123,6 +125,7 @@ function emptySnapshot(): ComfyRuntimeSnapshot {
     pid: null,
     port: null,
     via: null,
+    commandLine: null,
     unverified: false,
     didQueryProcTable: false,
     source: null,
@@ -277,6 +280,57 @@ async function resolvePortFast(
   return authoritative;
 }
 
+/**
+ * 组装 ComfyUI 进程的查询候选（配置解释器 / setup 登记启动器 / 环境反查）。
+ * 「按进程判在不在」与「端口-only 时补取命令行」共用这一份，避免两处各写一遍漂移（§12.12）。
+ */
+function comfyLookupCandidates(comfyuiPath: string): Array<{ cmd: string; via: string }> {
+  const plan = resolveComfyLaunchPlan(comfyuiPath);
+  const classify = classifyComfyInstall(comfyuiPath);
+  const registered = readRegisteredLauncher(classify.instanceRoot ?? comfyuiPath);
+  const candidates: Array<{ cmd: string; via: string }> = [];
+  if (registered !== null) {
+    candidates.push({ cmd: registered, via: "setup 中登记的启动器" });
+  }
+  if (!("error" in plan)) {
+    for (const cmd of launcherCommandCandidates(plan.cmd)) {
+      candidates.push({ cmd, via: "配置路径的解释器" });
+    }
+  }
+  for (const c of collectComfyPythonCandidates(classify.instanceRoot ?? comfyuiPath)) {
+    candidates.push({ cmd: c.exe, via: c.via });
+  }
+  return candidates;
+}
+
+/**
+ * 端口-only 场景补取命令行：配置端口上有人应答、但快照没有进程 PID 时，
+ * 用与「按进程判在不在」相同的候选链查一次进程表，命中即返回命令行原文。
+ * 查不到 / 查询失败都返回 null（UI 如实显示「未知」，不编造）。
+ */
+async function findCommandLineForPortOnly(comfyuiPath: string): Promise<string | null> {
+  if (!comfyuiPath) {
+    return null;
+  }
+  const plan = resolveComfyLaunchPlan(comfyuiPath);
+  const cmds: Array<string> = [];
+  if (!("error" in plan)) {
+    cmds.push(plan.mainPy);
+  }
+  for (const c of comfyLookupCandidates(comfyuiPath)) {
+    if (!cmds.includes(c.cmd)) {
+      cmds.push(c.cmd);
+    }
+  }
+  const lookups = await Promise.all(cmds.map((cmd) => findPidForMainPyDetailed(cmd)));
+  for (const lookup of lookups) {
+    if (lookup.commandLine) {
+      return lookup.commandLine;
+    }
+  }
+  return null;
+}
+
 async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntimeSnapshot> {
   const settings = getSettingsSync();
 
@@ -289,6 +343,8 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
       pid: bound,
       port,
       via: "本应用启动的进程",
+      /* bound 是本进程亲手 spawn 的：解释器与参数就是设置里的配置，无需查进程表取证。 */
+      commandLine: null,
       unverified: false,
       didQueryProcTable: true,
       source: "bound",
@@ -311,11 +367,16 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
   const configuredPort = configuredPortOf(settings);
   const configuredPortUp = (await probeComfyAtPort(configuredPort)) !== null;
   if (configuredPortUp) {
+    /* 端口-only 场景：用户要在界面上看到「当前实例由什么命令启动」，这里额外
+     * 查一次进程表取命令行（用户确认接受这一延迟代价；TTL 缓存会吸收重复问）。
+     * 拿不到就如实留 null，UI 显示「未知」，不编造。 */
+    const commandLine = await findCommandLineForPortOnly(comfyuiPath);
     return {
       running: true,
       pid: null,
       port: configuredPort,
       via: "配置端口上的实例",
+      commandLine,
       unverified: false,
       didQueryProcTable: true,
       source: "port",
@@ -365,6 +426,7 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
         pid: lookup.pid,
         port: await resolvePortFast(lookup.pid, configuredPort, configuredPortUp),
         via: "配置路径的实例",
+        commandLine: lookup.commandLine ?? null,
         unverified: false,
         didQueryProcTable: true,
         source: "process",
@@ -375,27 +437,10 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
     }
   }
 
-  // 3) 启动器形态：Comfy Desktop 的 standalone-env 由 uv 启动，命令行里没有
-  //    main.py（步骤 2 必然落空）；先试 setup 登记的启动器，再试解释器候选。
-  const classify = classifyComfyInstall(comfyuiPath);
-  const registered = readRegisteredLauncher(classify.instanceRoot ?? comfyuiPath);
-  const candidates: Array<{ cmd: string; via: string }> = [];
-  if (registered !== null) {
-    candidates.push({ cmd: registered, via: "setup 中登记的启动器" });
-  }
-  if (!("error" in plan)) {
-    for (const cmd of launcherCommandCandidates(plan.cmd)) {
-      candidates.push({ cmd, via: "配置路径的解释器" });
-    }
-  }
-  // 4) 环境反查兜底：Comfy Desktop 的 standalone-env 常由 uv 的托管解释器
-  //    创建（解释器落在 `%LOCALAPPDATA%\uv\python\cpython-*`），步骤 3 按
-  //    「实例根下的解释器路径」查表必然落空。这里顺着 `standalone-env\pyvenv.cfg`
-  //    的 home/executable 找到真正在跑的解释器，再补一遍 uv 托管目录
-  //    （见 env-python.ts）。命中即 source=any，仍不等 HTTP。
-  for (const c of collectComfyPythonCandidates(classify.instanceRoot ?? comfyuiPath)) {
-    candidates.push({ cmd: c.exe, via: c.via });
-  }
+  // 3) 启动器形态 + 4) 环境反查兜底：Comfy Desktop 的 standalone-env 由 uv 启动，
+  //    命令行里没有 main.py（步骤 2 必然落空）。候选链与端口-only 补取命令行那一路
+  //    共用 comfyLookupCandidates()，避免两处各写一遍漂移（§12.12）。
+  const candidates = comfyLookupCandidates(comfyuiPath);
 
   /* 候选**并发**查进程表，而不是一个个 await 串起来。
    *
@@ -426,6 +471,7 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
         // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         port: await resolvePortFast(lookup.pid, configuredPort, configuredPortUp),
         via: candidate.via,
+        commandLine: lookup.commandLine ?? null,
         unverified: false,
         didQueryProcTable: true,
         source: snapshotSourceFor(candidate.via),

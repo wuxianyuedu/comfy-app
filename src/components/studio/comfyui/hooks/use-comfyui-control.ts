@@ -292,6 +292,7 @@ export function useComfyuiControl() {
           base: status.base ?? null,
           port: status.port,
           via: status.via ?? null,
+          commandLine: status.commandLine ?? null,
           /* 库里已保存的路径（服务端 `comfyStatus` 一直有这一格，此前视图没收）：
            * 它是启动动作**实际会用的那一条**，写在页上让「改了没保存」当场可见。 */
           path: status.path,

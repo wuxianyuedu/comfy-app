@@ -76,6 +76,7 @@ const running = {
   base: "http://127.0.0.1:8188",
   port: 8188,
   via: "配置路径的实例",
+  commandLine: String.raw`"D:\ComfyUI\.venv\Scripts\python.exe" "D:\ComfyUI\main.py" --port 8188`,
   path: String.raw`D:\ComfyUI`,
 };
 
@@ -120,6 +121,24 @@ describe("ComfyuiControlView", () => {
     expect(start.className).not.toContain("bg-primary-500");
   });
 
+  it("运行中：显示启动命令行原文（#5647），单独一行且可整段选中", () => {
+    render(<ComfyuiControlView c={controller({ status: running })} />);
+    const line = screen.getByText(/启动命令：/);
+    expect(line.textContent).toContain(String.raw`"D:\ComfyUI\.venv\Scripts\python.exe"`);
+    expect(line.textContent).toContain("main.py");
+    expect(line.className).toContain("break-all");
+    expect(line.className).toContain("select-all");
+  });
+
+  it("运行中但进程表定位不到命令行时如实显示「未知」（#5647）", () => {
+    render(
+      <ComfyuiControlView
+        c={controller({ status: { ...running, via: "配置端口上的实例", commandLine: null } })}
+      />,
+    );
+    expect(screen.getByText(/启动命令：未知/)).toBeInTheDocument();
+  });
+
   it("运行中：绿点呼吸 + 文案加粗、地址等宽降亮（ISSUE #4631）", () => {
     const { container } = render(<ComfyuiControlView c={controller({ status: running })} />);
     const dot = container.querySelector('[data-slot="status-dot"]');
@@ -148,6 +167,7 @@ describe("ComfyuiControlView", () => {
             probing: true,
             stopping: false,
             base: null,
+            commandLine: null,
             port: 0,
             via: null,
             path: String.raw`D:\ComfyUI`,
