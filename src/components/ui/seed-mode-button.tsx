@@ -136,7 +136,12 @@ export function SeedModeButton({
       <PopoverTrigger
         render={
           <Button
-            className="nodrag nopan border-border-strong bg-canvas-deep text-ink-soft hover:bg-canvas-deep hover:border-primary/40 hover:text-ink-bright focus-visible:border-primary/40 text-2xs h-auto shrink-0 gap-1 rounded-md px-2 py-0 font-medium"
+            /* 高度与 `NumberField` 步进器同刻度（28px）：`h-auto` + `py-0` 时这颗
+               chip 只有 17px 高（`text-2xs` 字号 11px × 行高 1.5 + 2px 边框），
+               与左边 28px 的步进器并排就是「一高一矮」，也正是 #5665 里
+               「控件后行为那块高度偏小、文字几乎贴边」的现场 —— 字号 11px 的
+               字腔上下只剩 3px，看着像被裁掉了。`px-2` 保证左右各 8px 内边距。 */
+            className="nodrag nopan border-border-strong bg-canvas-deep text-ink-soft hover:bg-canvas-deep hover:border-primary/40 hover:text-ink-bright focus-visible:border-primary/40 text-2xs h-7 shrink-0 items-center gap-1 rounded-md px-2 font-medium"
             variant="outline"
           />
         }
