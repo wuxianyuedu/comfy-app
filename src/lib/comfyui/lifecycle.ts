@@ -39,7 +39,7 @@ import {
   type LaunchHost,
 } from "./lifecycle-launch";
 import { resolveComfyLaunchPlan } from "./launch-path";
-import { findPidForMainPy } from "./proc-detect";
+import { findPidForMainPyDetailed } from "./proc-detect";
 import {
   getComfyRuntimeSnapshot,
   resetComfyRuntimeSnapshot,
@@ -211,18 +211,28 @@ export async function stopComfyUiProcess(): Promise<{
     : { error: "未配置 comfyuiPath" };
 
   // 1) 握着 bound 子进程句柄 → 以其 PID 为准（最可靠，不猜）。
-  // 2) 没握句柄但 ComfyUI 仍在跑 → 到 OS 进程表按 main.py 定位 PID，
-  //    覆盖 keepAlive（保活实例无 st.child）与「应用退出重启后接管上一会话
-  //    保活实例」两种场景（globalThis 状态已被新进程清空）。
+  // 2) 没有句柄（保活 / 重启后接管）→ **首选进程级快照**：它与状态面板同一判据，
+  //    覆盖 uv / Comfy Desktop 形态，且区分「查询失败」与「查过没命中」；关键是
+  //    不依赖 HTTP 应答——实例正忙导致 /system_stats 超时时仍能定位到 PID（#5646）。
+  // 3) 快照也没定位到 → 按配置路径 main.py 兜底（用区分失败的详细版）。
   let child = st.child;
-  // findPidForMainPy 以 null 表示「未找到」，与 child?.pid 的 undefined 归一
   let pid: number | null = child?.pid ?? null;
+  const snap = await getComfyRuntimeSnapshot({ force: true });
+  if (pid === null && snap.running && snap.pid !== null) {
+    pid = snap.pid;
+    child = undefined;
+  }
+  /* HTTP 探测只用于「关完没关掉」的确认与 foreign-running 的说法，不再当
+   * 「要不要去查进程表」的闸门（#5646：实例忙时 1.5s 超时会误报「未在运行」）。 */
   const stillUp = await probeComfyUi(1500);
+  let lookupFailed = false;
   if (pid === null && stillUp !== null && !("error" in plan)) {
-    pid = await findPidForMainPy(plan.mainPy);
-    if (pid !== null) {
+    const lookup = await findPidForMainPyDetailed(plan.mainPy);
+    if (lookup.pid !== null) {
+      pid = lookup.pid;
       child = undefined;
     } // 无句柄，仅用定位到的 PID
+    lookupFailed = lookup.failed;
   }
   const stopDecision = decideStop({
     hasChild: !!child,
@@ -238,6 +248,16 @@ export async function stopComfyUiProcess(): Promise<{
       })
     ) {
       st.stoppingAt = undefined;
+    }
+    /* 查询失败（机器繁忙 / PowerShell 超时）不是「外部实例」的证据：
+     * 快照的 unverified 与详细版的 failed 都表示「没查到」不代表「没有」，
+     * 这时回报「不是本应用启动的」只会把锅甩给用户（#5646）。 */
+    if (stillUp !== null && (snap.unverified || lookupFailed)) {
+      return {
+        ok: false,
+        detail:
+          "进程表查询失败（机器繁忙或权限不足），无法定位 ComfyUI 进程；请稍后重试关闭，或在 ComfyUI 自己的终端手动关闭",
+      };
     }
     if (stopDecision.kind !== "foreign-running") {
       markComfyNotRunningProven();
@@ -627,6 +647,10 @@ export async function ensureComfyUiReady(
   if (opts.manual === true) {
     resetComfyRuntimeSnapshot();
     resetComfyUiStatus();
+    /* 用户重新点了启动 ⇒ 上一次「关闭」的意图作废。接管快路径不会走
+     * launch*Mode 里那句 stopRequested=false，不清的话 watcher 会把这个实例
+     * 之后的真实退出误记成「用户主动关闭」（#5646）。 */
+    st.stopRequested = false;
     /* 用户明确要求拉起：运行态**从这一刻起**就在变，通知挂在 reset 之后才对
      * （与关闭那条同一条顺序约束：先失效、再通知，收到通知的人重问时吃不到旧缓存）。 */
     noteComfyStartRequested();
