@@ -189,16 +189,21 @@ overrides:
   #       不受影响），typedoc 用 `patchedDependencies` 打一处最小补丁换成等价的
   #       `match(f, partial)`（`patches/typedoc@0.28.20.patch`）。typedoc 升级到已支持
   #       minimatch 11 的版本后，删掉这条 patch。
+  #       11.0.1 → 11.0.8（ISSUE #5724，GHSA-cf2h-pxjq-68xw high / GHSA-hqmv-qgp3-jx75
+  #       medium）：11.0.1 落在 `>=11.0.0,<=11.0.6`，锁里另有自然解析的 11.0.5 落在两条
+  #       区间交集。取 registry 给的**最小可达修复版** 11.0.8；同时补 `minimatch@11`
+  #       键覆盖自然解析的 11.x（只覆 @10 会漏掉 11.0.5）。
   #     · glob 13.0.6 → 14.0.2（#1244013，AbortSignal 取消后仍继续遍历文件系统，
   #       `>=9.0.0 <=14.0.1`）。消费方 `@sentry/bundler-plugins@11.9.0` 扫 sourcemap；
   #       14 与 13 的 dependencies / exports / engines 逐项相同。
-  #     ⚠️ **两条键都必须带 major**：锁里同时有 `minimatch@3.1.5`（eslint-plugin-import /
+  #     ⚠️ **三条键都必须带 major**：锁里同时有 `minimatch@3.1.5`（eslint-plugin-import /
   #       jsx-a11y / react / glob@7）与 `glob@7.2.3`（rimraf / flat-cache），它们都**不在**
-  #       这两条 advisory 的区间内；不带 major 的全局 override 会把它们顶到 11 / 14 上
+  #       这些 advisory 的区间内；不带 major 的全局 override 会把它们顶到 11 / 14 上
   #       （`brace-expansion@1` / `@5` 双键就是为同一个形状写的）。
   #     验证面：`pnpm run lint` 真跑 eslint 10 的 config-array 匹配、`pnpm why` 对齐到
   #       新版本且旧 major 一支不动、`pnpm audit --json` 复算、受影响固定清单用例。
-  'minimatch@10': '11.0.1'
+  'minimatch@10': '11.0.8'
+  'minimatch@11': '11.0.8'
   # `glob@13` → 14.0.2 → 14.0.6（GHSA-qxr8-q827-836c，ISSUE #5565）：`ignore` patterns
   # 缺少 `braceExpandMax` 限制（medium，受影响 >=13.0.5 <=14.0.5）；取 registry 给的
   # **最小可达修复版** `14.0.6`，不顺手升 major。
