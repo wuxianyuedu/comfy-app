@@ -5,6 +5,15 @@
  */
 import { z } from "zod";
 
+import {
+  groupQcReports,
+  type QcItem as BaseQcItem,
+  type QcQueue,
+  type QcReport as BaseQcReport,
+} from "./qc-report";
+
+export { hasQcFailure } from "./qc-report";
+
 /** 阈值（可配置的起点；后续进策略层，不在视图里各写一份）。 */
 export const VIDEO_QC_THRESHOLDS = {
   distortionMax: 0.1,
@@ -26,23 +35,16 @@ export const videoQcReadingSchema = z.looseObject({
 });
 export type VideoQcReading = z.infer<typeof videoQcReadingSchema>;
 
-export type QcItem = {
-  code:
-    | "DISTORTION"
-    | "DURATION_MISMATCH"
-    | "FIRST_FRAME_MISMATCH"
-    | "FLICKER"
-    | "IDENTITY_DRIFT"
-    | "MOTION_MISMATCH";
-  detail: string;
-  level: "error";
-};
+export type VideoQcCode =
+  | "DISTORTION"
+  | "DURATION_MISMATCH"
+  | "FIRST_FRAME_MISMATCH"
+  | "FLICKER"
+  | "IDENTITY_DRIFT"
+  | "MOTION_MISMATCH";
 
-export type QcReport = {
-  items: Array<QcItem>;
-  /** 没量到的项：既不绿灯也不红灯，给可读出口让人去补评测。 */
-  unmeasured: Array<string>;
-};
+export type QcItem = BaseQcItem<VideoQcCode>;
+export type QcReport = BaseQcReport<VideoQcCode>;
 
 const NAMES: Record<QcItem["code"], string> = {
   DISTORTION: "肢体畸变",
@@ -121,29 +123,9 @@ export function evaluateVideoQc(input: unknown): QcReport {
   return { items, unmeasured };
 }
 
-/** 有失败项才算不过；只有「没量到」时不阻断，但要给人补评测的出口。 */
-export function hasQcFailure(report: QcReport): boolean {
-  return report.items.length > 0;
-}
-
-/** 逐镜汇总返修队列：failed / unmeasured / passed 三档互斥。 */
-export function reworkQueue(rows: ReadonlyArray<{ id: string; reading: unknown }>): {
-  failed: Array<{ codes: Array<QcItem["code"]>; shotId: string }>;
-  passed: Array<string>;
-  unmeasured: Array<string>;
-} {
-  const failed: Array<{ codes: Array<QcItem["code"]>; shotId: string }> = [];
-  const unmeasured: Array<string> = [];
-  const passed: Array<string> = [];
-  for (const row of rows) {
-    const report = evaluateVideoQc(row.reading);
-    if (hasQcFailure(report)) {
-      failed.push({ codes: report.items.map((item) => item.code), shotId: row.id });
-    } else if (report.unmeasured.length > 0) {
-      unmeasured.push(row.id);
-    } else {
-      passed.push(row.id);
-    }
-  }
-  return { failed, passed, unmeasured };
+/** 逐镜汇总返修队列：failed / unmeasured / passed 三档互斥（出口与一致性门禁共用）。 */
+export function reworkQueue(
+  rows: ReadonlyArray<{ id: string; reading: unknown }>,
+): QcQueue<VideoQcCode> {
+  return groupQcReports(rows.map((row) => ({ id: row.id, report: evaluateVideoQc(row.reading) })));
 }
