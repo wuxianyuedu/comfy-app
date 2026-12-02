@@ -5,7 +5,7 @@
  *  hook 接收原始状态 setter + trpc mutation，返回稳定回调；组件只留状态与 JSX。
  *  归位 hooks/（规范 17 §17.2 ②）。`setImportErr` 改名 `setActionError`：它承接
  *  动作失败（删除/下载/同步/载入），按 §17.5.4 走「只有用户重试才清」的通道。 */
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTRPC, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
@@ -20,6 +20,17 @@ import type { WorkflowRow } from "../workflow-library-config";
 export type MutateAsyncLike<TInput, TOutput> = {
   mutateAsync: (input: TInput) => Promise<TOutput>;
 };
+
+/** 转本地同名冲突对话状态（ISSUE #5659）。 */
+export type LocalConflict = RouterOutputs["workflow"]["localConflicts"]["conflicts"][number];
+export type LocalConflictDialogState = {
+  conflicts: Array<LocalConflict>;
+  id: string;
+  name: string;
+};
+
+/** 转本地冲突处理选择。 */
+export type LocalConflictChoice = "cancel" | "overwrite" | "rename";
 
 export type UseWorkflowActionsArgs = {
   convertMut: MutateAsyncLike<
@@ -97,6 +108,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [conflictDialog, setConflictDialog] = useState<LocalConflictDialogState | null>(null);
 
   /* 反馈通道适配：**成功静默**（这一批动作大多刷新列表即可见，
    * 再弹一句是噪声），失败走 toast（规范 16 §16.2.4.30）。 */
@@ -356,11 +368,19 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [runPublish, publishMut, report, load],
   );
 
-  /** 在线行一键转本地编辑副本（#5341）：复制语义 —— 在线行原地不动，落盘
-   *  ComfyUI 工作流目录新文件并建同名本地行（跟踪磁盘）。成功后刷新列表。 */
+  /** 在线行一键转本地编辑副本（#5341 + ISSUE #5659）：复制语义 —— 在线行原地不动。
+   *  先查同名本地磁盘行：有冲突则打开差异对比弹窗（不无脑转本地、不覆盖原有内容）；
+   *  无冲突保持原有转本地行为。 */
   const handleExportForLocalEdit = useCallback(
     async (id: string, name: string) => {
       await runExportLocal(id, async () => {
+        const check = await queryClient.fetchQuery(
+          trpc.workflow.localConflicts.queryOptions({ id }),
+        );
+        if (check.hasConflicts) {
+          setConflictDialog({ conflicts: check.conflicts, id, name });
+          return;
+        }
         const result = await runAsyncAction(() => exportMut.mutateAsync({ id }), {
           report,
           failureText: "转本地失败",
@@ -371,8 +391,38 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         }
       });
     },
-    [runExportLocal, exportMut, report, load],
+    [runExportLocal, queryClient, trpc, exportMut, report, load],
   );
+
+  /** 冲突窗口三分支：取消 / 覆盖既有本地行 / 另存为新名（不覆盖、不重复）。 */
+  const resolveConflict = useCallback(
+    async (choice: LocalConflictChoice) => {
+      const dialog = conflictDialog;
+      setConflictDialog(null);
+      if (dialog === null || choice === "cancel") {
+        return;
+      }
+      await runExportLocal(dialog.id, async () => {
+        const result = await runAsyncAction(
+          () => exportMut.mutateAsync({ id: dialog.id, mode: choice }),
+          {
+            report,
+            failureText: "转本地失败",
+            successText:
+              choice === "overwrite"
+                ? `已覆盖本地同名工作流：${dialog.name}`
+                : `已另存为新名转本地：${dialog.name}`,
+          },
+        );
+        if (result.ok) {
+          void load();
+        }
+      });
+    },
+    [conflictDialog, runExportLocal, exportMut, report, load],
+  );
+
+  const closeConflict = useCallback(() => setConflictDialog(null), []);
 
   /** 把磁盘上发现的一个文件经单文件导入
    *  路由载入 DB（唯一受支持的本地导入流程）。 */
@@ -416,5 +466,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     handlePublishToOnline,
     handleExportForLocalEdit,
     handleLoadPending,
+    /** 转本地同名冲突对话状态 + 三分支处理（ISSUE #5659）。 */
+    conflictDialog,
+    resolveConflict,
+    closeConflict,
   };
 }

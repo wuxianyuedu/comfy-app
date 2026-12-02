@@ -27,6 +27,7 @@ import {
   type WorkflowRow,
 } from "../workflow-library-config";
 import { useWorkflowActions } from "./use-workflow-actions";
+import type { LocalConflictChoice, LocalConflictDialogState } from "./use-workflow-actions";
 import { useWorkflowImport } from "./use-workflow-import";
 
 /** 列表首次拉取超过这个时长仍未返回，就认为「等太久了」：视图据此把
@@ -39,8 +40,11 @@ export type WorkflowLibraryController = {
   /* 忙碌标志（由 `useItemAction` 给：id + 「这一条忙不忙」的判据） */
   bundleBusy: string | null;
   cancelDelete: () => void;
+  closeConflict: () => void;
   closeImport: () => void;
   confirmDelete: (id: string) => Promise<void>;
+  /** 转本地同名冲突对话（ISSUE #5659）。 */
+  conflictDialog: LocalConflictDialogState | null;
   deleting: boolean;
   /* 弹层开关 */
   editingId: string | null;
@@ -99,6 +103,7 @@ export type WorkflowLibraryController = {
   /** 过滤后的本地待载入项。 */
   pendingRows: Array<PendingRow>;
   refresh: () => void;
+  resolveConflict: (choice: LocalConflictChoice) => Promise<void>;
   resyncBusy: string | null;
   /* 筛选 / 搜索状态 */
   search: string;
@@ -479,6 +484,10 @@ export function useWorkflowLibrary(
     handlePublishToOnline: actions.handlePublishToOnline,
     handleExportForLocalEdit: actions.handleExportForLocalEdit,
     handleLoadPending: actions.handleLoadPending,
+    /* 转本地同名冲突对话（ISSUE #5659）。 */
+    conflictDialog: actions.conflictDialog,
+    resolveConflict: actions.resolveConflict,
+    closeConflict: actions.closeConflict,
     handleEdit,
     handleEditorClose,
     patchModes: actions.patchModes,
