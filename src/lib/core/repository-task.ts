@@ -6,10 +6,17 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import { isRecord } from "~/lib/is-record";
-import { task, taskImage, type Task, type TaskImage } from "~/server/db/schema";
+import {
+  task,
+  taskImage,
+  type Task,
+  type TaskImage,
+  workflowModelTag,
+  workflowModelTagToWorkflowTemplate,
+} from "~/server/db/schema";
 import { NotFoundError } from "./errors";
 import { DrizzleRepository, type TaskWithCover } from "./repository-base";
-import { eq, and, gte, inArray, notInArray, desc, asc, sql, count } from "drizzle-orm";
+import { exists, or, eq, and, gte, inArray, notInArray, desc, asc, sql, count } from "drizzle-orm";
 import { createTaskRepoImpl, type TaskRepoImpl } from "./repository-task-impl";
 import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { isTerminalTaskStatus, TERMINAL_TASK_STATUSES } from "~/lib/task-state";
@@ -147,7 +154,18 @@ async function attachImages<R extends { id: string }>(
 
 /** listByUser / countByUser 共用的过滤条件（同一口径，别两处各写一套）。
  *  过滤值空串与缺省同义 = 不加该条件（查询参数可能出现空串）。 */
-function taskListWhere(userId: string, opts?: { projectId?: string; statusList?: Array<string> }) {
+function taskListWhere(
+  userId: string,
+  opts?: {
+    dateFrom?: string;
+    dateTo?: string;
+    projectId?: string;
+    q?: string;
+    statusList?: Array<string>;
+  },
+) {
+  const keyword = opts?.q?.trim() ?? "";
+  const activityAt = sql`coalesce(${task.finishedAt}, ${task.claimedAt}, ${task.createdAt})`;
   return and(
     eq(task.userId, userId),
     opts?.projectId !== undefined && opts.projectId !== ""
@@ -155,6 +173,39 @@ function taskListWhere(userId: string, opts?: { projectId?: string; statusList?:
       : undefined,
     opts?.statusList !== undefined && opts.statusList.length > 0
       ? inArray(task.status, opts.statusList)
+      : undefined,
+    /* 关键词（#5706）：提示词 / 工作流名 / 模型标签名任一命中。用 instr(lower())
+     * 而不是 LIKE —— 用户输入里的 % / _ 不该被当通配符。 */
+    keyword === ""
+      ? undefined
+      : or(
+          sql`instr(lower(${task.prompt}), lower(${keyword})) > 0`,
+          sql`instr(lower(${task.workflowName}), lower(${keyword})) > 0`,
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(workflowModelTagToWorkflowTemplate)
+              .innerJoin(
+                workflowModelTag,
+                eq(workflowModelTagToWorkflowTemplate.workflowModelTag, workflowModelTag.id),
+              )
+              .where(
+                and(
+                  eq(
+                    workflowModelTagToWorkflowTemplate.workflowTemplate,
+                    sql`json_extract(${task.params}, '$.workflow')`,
+                  ),
+                  sql`instr(lower(${workflowModelTag.name}), lower(${keyword})) > 0`,
+                ),
+              ),
+          ),
+        ),
+    /* 日期范围（#5706）：按最近活动时刻过滤，与卡片排序 / 日期分组同一列。 */
+    opts?.dateFrom !== undefined && opts.dateFrom !== ""
+      ? sql`${activityAt} >= ${opts.dateFrom}`
+      : undefined,
+    opts?.dateTo !== undefined && opts.dateTo !== ""
+      ? sql`${activityAt} <= ${opts.dateTo}`
       : undefined,
   );
 }
@@ -168,7 +219,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  只数行数，不拉行。 */
   async countByUser(
     userId: string,
-    opts?: { projectId?: string; statusList?: Array<string> },
+    opts?: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
   ): Promise<number> {
     const rows = await db
       .select({ count: sql<number>`count(*)` })
@@ -181,7 +238,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  与 listByUser 同一套过滤）——不是「已拉取的行」的计数。 */
   async countByStatusByUser(
     userId: string,
-    opts?: { projectId?: string; statusList?: Array<string> },
+    opts?: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
     /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
      *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
     since?: Date,
@@ -206,7 +269,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  返回的 `total` 由分组求和得到，与单独的 count(*) 逐字等价。 */
   async countStatusesWithToday(
     userId: string,
-    opts: { projectId?: string; statusList?: Array<string> },
+    opts: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
     todayStart: Date,
   ): Promise<{
     statusCounts: Record<string, number>;
@@ -381,8 +450,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts: {
+      dateFrom?: string;
+      dateTo?: string;
       includeImages: true;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;
@@ -391,8 +463,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts?: {
+      dateFrom?: string;
+      dateTo?: string;
       includeImages?: boolean;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;
@@ -401,8 +476,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts?: {
+      dateFrom?: string;
+      dateTo?: string;
       includeImages?: boolean;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;

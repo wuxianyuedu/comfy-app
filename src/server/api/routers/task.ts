@@ -65,8 +65,13 @@ export const taskRouter = createTRPCRouter({
            * 即仓储层的 skip）；响应带 hasMore / scanned，media 过滤的截断对
            * 调用方可见。 */
           cursor: z.number().int().min(0).optional().default(0),
+          /** 日期范围（#5706）：按最近活动时刻过滤；ISO 日期时间。 */
+          dateFrom: z.string().datetime().optional(),
+          dateTo: z.string().datetime().optional(),
           projectId: z.string().optional(),
           media: z.enum(["image", "video", "audio"]).optional(),
+          /** 关键词（#5706）：提示词 / 工作流名 / 模型标签名，大小写不敏感。 */
+          q: z.string().max(200).optional(),
           status: z.string().optional(),
           /** 计数口径（#5076）：与行过滤解耦。历史页按状态筛选时行只取该状态，
            *  角标仍需各档全量 —— 传终态全集；不传则与 `status` 同口径（既有调用方不变）。 */
@@ -104,7 +109,10 @@ export const taskRouter = createTRPCRouter({
 
       const scanOnce = async (skip: number, take: number) => {
         const tasks = await taskRepository.listByUser(ctx.user.id, {
+          dateFrom: input.dateFrom,
+          dateTo: input.dateTo,
           projectId: input.projectId ?? undefined,
+          q: input.q,
           take,
           skip,
           statusList: statusList ?? undefined,
@@ -180,7 +188,13 @@ export const taskRouter = createTRPCRouter({
        * 计数）：与列表同一套过滤（状态 / 项目），只数行数不拉行。media 过滤
        * 是内存判据，不进这个 SQL 计数——带 media 筛选时前端的总数显示退回
        * 「已加载」口径。 */
-      const countFilter = { projectId: input.projectId, statusList: countStatusList };
+      const countFilter = {
+        dateFrom: input.dateFrom,
+        dateTo: input.dateTo,
+        projectId: input.projectId,
+        q: input.q,
+        statusList: countStatusList,
+      };
       /* 今日零点按本机时区算，与队列页卡片此前用 `createdAt.toDateString()` 的
        * 「今天」同一口径。按状态分组的服务端计数不受 take 截断影响。 */
       const todayStart = new Date();

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   activityAtOf,
   countByStatus,
+  dateRangeStart,
   emptyStateText,
   filterTasks,
   groupByDate,
@@ -49,6 +50,31 @@ describe("filterTasks", () => {
 
   it("无命中返回空数组", () => {
     expect(filterTasks(tasks, "CANCELLED")).toEqual([]);
+  });
+});
+
+describe("dateRangeStart（#5706）", () => {
+  /* 用本地时区构造「今天」：预设档的边界是本机零点，不是 UTC 零点
+   * （历史卡片的时间分组与用户看钟表的直觉同一口径）。 */
+  const now = new Date(2026, 11, 3, 15, 30, 0, 0);
+
+  it("all 不限时间", () => {
+    expect(dateRangeStart("all", now)).toBeNull();
+  });
+
+  it("today 取本机今天零点", () => {
+    expect(dateRangeStart("today", now)).toBe(new Date(2026, 11, 3).toISOString());
+  });
+
+  it("7d / 30d 含今天（今天 + 前 6 / 前 29 天）", () => {
+    expect(dateRangeStart("7d", now)).toBe(new Date(2026, 10, 27).toISOString());
+    expect(dateRangeStart("30d", now)).toBe(new Date(2026, 10, 4).toISOString());
+  });
+
+  it("跨月 / 跨年由日期运算处理，不手减毫秒", () => {
+    expect(dateRangeStart("7d", new Date(2027, 0, 3, 9, 0))).toBe(
+      new Date(2026, 11, 28).toISOString(),
+    );
   });
 });
 

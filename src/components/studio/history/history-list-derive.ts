@@ -11,6 +11,7 @@ import {
   HISTORY_MIN_CARD_WIDTH_PX,
   type FilterKey,
   type HistoryColumnPreference,
+  type HistoryDateRange,
   type SortKey,
   type TaskItem,
 } from "./history-types";
@@ -85,6 +86,22 @@ export function filterTasks(tasks: Array<TaskItem>, filter: FilterKey): Array<Ta
  */
 export function activityAtOf(task: TaskItem): string {
   return task.finishedAt ?? task.claimedAt ?? task.createdAt;
+}
+
+/** 日期筛选起点（#5706）：按最近活动时刻；`all` 不限。`7d` / `30d` 含今天
+ *  （今天 + 前 6 / 前 29 天），与服务端 `>= dateFrom` 的下界同一口径。 */
+export function dateRangeStart(range: HistoryDateRange, now: Date = new Date()): string | null {
+  if (range === "all") {
+    return null;
+  }
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (range === "7d") {
+    start.setDate(start.getDate() - 6);
+  } else if (range === "30d") {
+    start.setDate(start.getDate() - 29);
+  }
+  return start.toISOString();
 }
 
 /**
