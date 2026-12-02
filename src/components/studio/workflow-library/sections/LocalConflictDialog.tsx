@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
+import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import {
   Table,
   TableBody,
@@ -75,7 +76,7 @@ export function LocalConflictDialog({
             （不覆盖、不丢内容）或<strong>取消</strong>。默认不覆盖。
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[55vh] overflow-y-auto">
+        <div className={`${EMBEDDED_SCROLL_MAX_HEIGHT} overflow-y-auto`}>
           {conflicts.length === 0 ? (
             <p className="text-muted-foreground text-sm">未发现配置差异。</p>
           ) : (
