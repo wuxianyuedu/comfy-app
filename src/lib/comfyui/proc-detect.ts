@@ -44,6 +44,59 @@ export async function findPidForMainPy(mainPy: string): Promise<number | null> {
   return (await findPidForMainPyDetailed(mainPy)).pid;
 }
 
+/**
+ * 找出**所有**运行指定 main.py 的进程 PID（多实例场景，#5654）。
+ *
+ * 与 `findPidForMainPyDetailed` 的区别：详细版只取首条命中（状态快照够用），
+ * 本函数返回全部命中，供「关闭」逐一回收，避免只杀一个、另一个继续应答。
+ * 查询失败时返回空数组 —— 调用方不得据此断言「没有进程」。
+ */
+export async function findPidsForMainPy(mainPy: string): Promise<Array<number>> {
+  if (!mainPy) {
+    return [];
+  }
+  const normalized = mainPy.replaceAll(/[\\/]+/g, "/").toLowerCase();
+  try {
+    if (process.platform === "win32") {
+      const safeMain = normalized.replaceAll("'", "''");
+      const ps =
+        `$q=[char]34; ` +
+        `Get-CimInstance Win32_Process -Filter ('Name LIKE '+$q+'python%'+$q) -ErrorAction SilentlyContinue | ` +
+        `Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Replace([string][char]92,'/').Contains('${safeMain}') } | ` +
+        `Select-Object -ExpandProperty ProcessId`;
+      const { ok, out } = await execFilePTried(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", ps],
+        10_000,
+      );
+      if (!ok) {
+        return [];
+      }
+      return out
+        .split(/\r?\n/)
+        .map((line) => Number.parseInt(line.trim(), 10))
+        .filter((pid) => Number.isInteger(pid) && pid > 0);
+    }
+    const { ok, out } = await execFilePTried("ps", ["-eo", "pid,args"]);
+    if (!ok) {
+      return [];
+    }
+    const pids: Array<number> = [];
+    for (const line of out.split("\n")) {
+      if (!line.toLowerCase().includes(normalized)) {
+        continue;
+      }
+      const pid = Number.parseInt(line.trim().split(/\s+/)[0] ?? "", 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        pids.push(pid);
+      }
+    }
+    return pids;
+  } catch {
+    return [];
+  }
+}
+
 export type PidLookup = {
   /** 命中进程的命令行原文（Windows 的 CommandLine / POSIX 的 ps args）。
    *  只作展示与归属取证，不参与任何判据；查询失败或未命中时为 null。 */

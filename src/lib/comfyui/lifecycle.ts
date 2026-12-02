@@ -39,7 +39,7 @@ import {
   type LaunchHost,
 } from "./lifecycle-launch";
 import { resolveComfyLaunchPlan } from "./launch-path";
-import { findPidForMainPyDetailed } from "./proc-detect";
+import { findPidForMainPyDetailed, findPidsForMainPy } from "./proc-detect";
 import {
   getComfyRuntimeSnapshot,
   resetComfyRuntimeSnapshot,
@@ -279,14 +279,22 @@ export async function stopComfyUiProcess(): Promise<{
   // 回收整棵进程树（AGENTS 硬规则 3）：Windows taskkill /T /F，POSIX 杀进程组。
   // 平台判据集中在 kill-process-tree，这里不再自己摸 process.platform —— 旧实现
   // 的 POSIX 分支只单杀 leader，python 子进程会残留成孤儿锁端口（实测复现）。
-  // detached 取实际拉起方式：bound（本进程 spawn）为 false；keepAlive 的 POSIX
-  // 分支是 `spawn({detached:true})`（组长），无句柄的接管场景也按 guard 时的
-  // 标记传 —— 只有传对它才能命中 `kill(-pid)` 的进程组路径。
-  const kill = await killProcessTree({
-    pid,
-    detached: st.childDetached === true,
-  });
-  appendRuntimeLog(`[stop] 回收进程树：${kill.via}`);
+  // detached 只在 `ps` 拿不到 PGID 时作兜底提示（见 kill-process-tree 的
+  // planPosixKill）：POSIX 的组路径由 OS 回答的 PGID 决定，不靠这个布尔猜。
+  // bound 是普通 spawn（false）；保活 / 接管场景本进程没有句柄 ⇒ undefined。
+  /* 多实例（#5654）：除已定位的那个 PID 外，把所有匹配当前配置 main.py 的
+   * 进程一并回收。bound / 快照定位到的 PID 也在同一集合里（Set 去重），
+   * 避免只杀首条命中、另一个继续占着端口让界面卡在「已发送但仍在响应」。 */
+  const matched = "error" in plan ? [] : await findPidsForMainPy(plan.mainPy);
+  const targets = new Set<number>([pid, ...matched]);
+  for (const target of targets) {
+    // oxlint-disable-next-line no-await-in-loop -- 逐个回收，顺序执行避免互相踩进程表查询
+    const kill = await killProcessTree({
+      pid: target,
+      detached: st.childDetached === true,
+    });
+    appendRuntimeLog(`[stop] 回收进程树（pid=${target}）：${kill.via}`);
+  }
   if (st.child === child) {
     st.child = undefined;
     st.childDetached = undefined;

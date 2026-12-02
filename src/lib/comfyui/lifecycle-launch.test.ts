@@ -317,6 +317,14 @@ describe("runEnsureLaunch —— 保活拉起遇端口被占：识别、中止�
     // 关键：没有为「接管」再 spawn 第二个进程
     expect(vi.mocked(spawnManaged)).toHaveBeenCalledTimes(1);
     expect(notes.join("\n")).toContain("转为等待该实例就绪");
+    /* #5655：端口冲突秒退的那次拉起已经写过会话起点，必须收口；接管成功后
+     * 再写一条新的移交起点，否则下一次对账 / 提示会读到失败实例。 */
+    expect(host.markSessionEnd).toHaveBeenCalledWith({
+      advice: null,
+      detail: "port-conflict",
+      reason: "本次拉起的进程因端口被占用而秒退",
+    });
+    expect(host.markSessionStart).toHaveBeenCalled();
   });
 });
 

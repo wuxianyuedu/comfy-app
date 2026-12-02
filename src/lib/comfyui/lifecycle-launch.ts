@@ -311,6 +311,14 @@ export async function runEnsureLaunch(input: {
     /* 端口被占：占着端口的极可能就是另一个 ComfyUI 实例（上一会话的保活移交 /
      * 外部启动）。与其把「启动失败」甩给排队任务，不如转去等那个实例就绪 ——
      * 就绪判定与接管复用同一条路径。只转一次：再失败就如实回报。 */
+    /* #5655：这次拉起的进程在 L447 已经写了会话起点，但它因端口冲突秒退了。
+     * 不把这次会话收口，下一次接管就会把它当成「仍在保活」的那一轮，
+     * 移交提示与退出尾部都会读错对象。 */
+    host.markSessionEnd({
+      advice: null,
+      detail: "port-conflict",
+      reason: "本次拉起的进程因端口被占用而秒退",
+    });
     note("配置端口已被其他实例占用，转为等待该实例就绪…");
     return waitForExistingInstanceReady({
       host,
@@ -733,6 +741,9 @@ export function ensureKeepAliveWatchOnAdoption(input: {
   if ("error" in plan) {
     return;
   }
+  /* #5655：本轮接管的是上一会话的实例，记一条新的移交起点。否则最新会话标记
+   * 还停在端口冲突秒退的那次失败拉起上，对账与移交提示都会读错对象。 */
+  host.markSessionStart({ pid: null, mode: "keepAlive" });
   startKeepAliveWatch({
     host,
     mainPy: plan.mainPy,
