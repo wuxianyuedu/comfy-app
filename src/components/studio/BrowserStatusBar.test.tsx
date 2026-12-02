@@ -128,6 +128,9 @@ function devServer(over: Partial<DevServerStatusViewModel> = {}): DevServerStatu
     /* 停表那一段（这一拍之前没人在探测的毫秒数）。夹具给 0 = 每一拍都在探，
      * 于是恢复那条不会多出一行「没有探测」的标注。 */
     unprobedMs: 0,
+    /* 运行目录那一格（ISSUE #5683）：默认给 null = standalone 分发 / 还没探到，
+     * 整格不渲染。开发检出的那一条由下面的专项用例显式给值。 */
+    checkout: null,
     ...over,
   };
 }
@@ -385,5 +388,46 @@ describe("BrowserStatusBar 地址区字号与锁图标尺寸（ISSUE #4883）", 
     expect(lock).not.toBeNull();
     /* 关键是带 size- 类：Button 基类只兜底「无 size- 类的 svg」，带上它就避开 size-4。 */
     expect(lock).toHaveClass("size-[10px]");
+  });
+});
+
+describe("BrowserStatusBar 运行目录（ISSUE #5683）", () => {
+  /* 同时开多个实例（不同检出 / worktree）时，状态栏最左那一格说明「这个窗口跑的是
+   * 哪份代码」：显示目录名、悬停给完整路径、点击复制。standalone 分发整格不画。 */
+  it("开发检出：显示目录名，点击把完整路径写进剪贴板", async () => {
+    const user = userEvent.setup();
+    const written: string[] = [];
+    Object.defineProperty(window.navigator, "clipboard", {
+      value: {
+        writeText: vi.fn((text: string) => {
+          written.push(text);
+          return Promise.resolve();
+        }),
+      },
+      configurable: true,
+    });
+    renderBar(
+      viewModel(),
+      60,
+      devServer({
+        checkout: {
+          name: "comfy-app-t3-branch1",
+          root: String.raw`G:\ComfyAPP\comfy-app-t3-branch1`,
+        },
+      }),
+    );
+
+    const cell = screen.getByRole("button", { name: /目录.*comfy-app-t3-branch1/ });
+    await user.click(cell);
+
+    /* 复制是异步的（`useCopyFeedback` 内部 await），等的是**值**不是 DOM ⇒ `expect.poll`（§11.14.3）。 */
+    await expect.poll(() => written).toEqual([String.raw`G:\ComfyAPP\comfy-app-t3-branch1`]);
+  });
+
+  it("standalone 分发（checkout 为 null）：整格不渲染，不留半截标签", () => {
+    renderBar(viewModel(), 60, devServer({ checkout: null }));
+
+    expect(screen.queryByRole("button", { name: /目录/ })).toBeNull();
+    expect(screen.queryByText("目录")).toBeNull();
   });
 });
