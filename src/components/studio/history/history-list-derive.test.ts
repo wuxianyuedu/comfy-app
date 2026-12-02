@@ -13,7 +13,6 @@ import {
   modelLabelOf,
   paginateGroups,
   resolveHistoryGridColumns,
-  sortTasks,
   taskDurationTextOf,
 } from "./history-list-derive";
 import type { TaskItem } from "./history-types";
@@ -49,32 +48,6 @@ describe("filterTasks", () => {
 
   it("无命中返回空数组", () => {
     expect(filterTasks(tasks, "CANCELLED")).toEqual([]);
-  });
-});
-
-describe("sortTasks", () => {
-  const tasks = [task("old", "SUCCEEDED", daysAgo(3)), task("new", "SUCCEEDED", daysAgo(0))];
-
-  it("newest 时间倒序", () => {
-    expect(sortTasks(tasks, "newest").map((t) => t.id)).toEqual(["new", "old"]);
-  });
-
-  it("oldest 时间正序", () => {
-    expect(sortTasks(tasks, "oldest").map((t) => t.id)).toEqual(["old", "new"]);
-  });
-
-  it("不改入参（返回新数组）", () => {
-    const input = [...tasks];
-    sortTasks(input, "newest");
-    expect(input.map((t) => t.id)).toEqual(["old", "new"]);
-  });
-
-  it("按最近活动时刻排序：完成过的旧任务排在没有完成时刻的新任务之前（#5076）", () => {
-    const rows = [
-      { ...task("submitted-now", "SUCCEEDED", daysAgo(1)) },
-      { ...task("finished-now", "SUCCEEDED", daysAgo(3)), finishedAt: daysAgo(0) },
-    ];
-    expect(sortTasks(rows, "newest").map((t) => t.id)).toEqual(["finished-now", "submitted-now"]);
   });
 });
 

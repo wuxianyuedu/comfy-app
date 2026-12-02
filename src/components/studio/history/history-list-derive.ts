@@ -1,6 +1,7 @@
 // ── 历史记录列表：派生计算（规范 17 §17.2 第①层：纯函数，无 React）──────────
-// 筛选 / 排序 / 状态计数 / 日期分组 / 分页裁剪——纯函数、可直接单测，
-// 这五条规则是「历史记录怎么看」的全部业务。
+// 筛选 / 状态计数 / 日期分组 / 分页裁剪——纯函数、可直接单测，这四条规则是
+// 「历史记录怎么看」的全部业务。排序不在这里（#5701）：它必须与分页 cursor
+// 在同一服务端 ORDER BY 上，前端只消费已排好的行。
 
 import { formatDurationMs } from "~/lib/time-format";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
@@ -11,7 +12,6 @@ import {
   HISTORY_MIN_CARD_WIDTH_PX,
   type FilterKey,
   type HistoryColumnPreference,
-  type SortKey,
   type TaskItem,
 } from "./history-types";
 import { dateBucket } from "./history-utils";
@@ -98,15 +98,6 @@ export function taskDurationTextOf(task: {
   finishedAt?: Date | string | null;
 }): string | null {
   return formatDurationMs(taskDurationMs(task));
-}
-
-/** 排序：newest 时间倒序，oldest 时间正序。返回新数组，不改入参。 */
-export function sortTasks(tasks: Array<TaskItem>, sort: SortKey): Array<TaskItem> {
-  return [...tasks].sort((taskA, taskB) => {
-    const da = new Date(activityAtOf(taskA)).getTime();
-    const db = new Date(activityAtOf(taskB)).getTime();
-    return sort === "newest" ? db - da : da - db;
-  });
 }
 
 /** 各状态计数：ALL 为总数，其余按 status 累加。 */
