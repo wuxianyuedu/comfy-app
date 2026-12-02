@@ -14,8 +14,10 @@
  * 两步的代价与触发面不同，所以**分开条件**，不是一揽子：
  *   · `cargo test` 只在暂存改动里有 `src-tauri/src/*.rs` 时跑 —— 实测本机冷 430s /
  *     暖 40s（用例本身只跑 0.07s，钱全在编译），只改 conf 或启动页时不必付；
- *   · 时效判据对四类输入都判（`tauri.conf.json` / `build.rs` / `src/` / `splash-assets/`），
- *     它们任何一处变了而 exe 没跟着重编，就是硬规则 5 说的那个状态。
+ *   · 时效判据对五类输入都判（`tauri.conf.json` / `build.rs` / `src/` / `splash-assets/` /
+ *     `icons/`），它们任何一处变了而 exe 没跟着重编，就是硬规则 5 说的那个状态 ——
+ *     图标也在内（#5642）：应用图标由 tauri-build 嵌进 exe 的资源段，只换图片不重编
+ *     = 跑旧二进制（还是旧图标）。
  *
  * 时效判据**复用** `dev-launcher.mjs` 的 `shellStaleWarning()`（§12.18，不写第二份比
  * 时间戳的逻辑）。它原本只在启动时打一条 WARN；这里升级为「本次提交改了壳 → 阻断」。
@@ -115,8 +117,9 @@ export {
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
 
-/** 会改变壳二进制内容的四类输入（与 `shellStaleWarning` 的 targets 同集合）。 */
-export const SHELL_INPUT_RE = /^src-tauri\/(?:tauri\.conf\.json|build\.rs|src\/|splash-assets\/)/;
+/** 会改变壳二进制内容的五类输入（与 `shellStaleWarning` 的 targets 同集合）。 */
+export const SHELL_INPUT_RE =
+  /^src-tauri\/(?:tauri\.conf\.json|build\.rs|src\/|splash-assets\/|icons\/)/;
 /** Rust 源码（决定要不要付 `cargo test` 那笔编译钱）。 */
 export const RUST_SOURCE_RE = /^src-tauri\/src\/.*\.rs$/;
 
