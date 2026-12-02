@@ -11,6 +11,7 @@
 
 import { useMemo } from "react";
 
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Hint } from "~/components/ui/hint";
@@ -97,9 +98,16 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
                     {/* 只显示必要内容（#3618）：窄列里塞 Base URL 必然截断成「已…」，
                         第二行改念启停读数 —— 右上角那个总数（不分启停）一并撤掉。 */}
                     <span className="min-w-0 flex-1">
-                      <TruncatedText className="text-ink block truncate text-sm">
-                        {provider.name}
-                      </TruncatedText>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <TruncatedText className="text-ink block min-w-0 truncate text-sm">
+                          {provider.name}
+                        </TruncatedText>
+                        {provider.builtIn && (
+                          <Badge className="shrink-0" size="xs" tone="primary">
+                            预置
+                          </Badge>
+                        )}
+                      </span>
                       <Hint
                         label={`${owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}${provider.hasApiKey ? " · 已配密钥" : ""}`}
                       >

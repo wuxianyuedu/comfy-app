@@ -117,6 +117,7 @@ beforeEach(() => {
         baseUrl: "https://blank.example",
         apiFormat: "chat-completions",
         hasApiKey: false,
+        builtIn: true,
       },
     ],
     refetch: vi.fn(),
@@ -152,5 +153,11 @@ describe("LlmRemoteSection 供应商卡片（#3618）", () => {
     renderSection();
     expect(screen.getByText(/暂无模型/)).toBeInTheDocument();
     expect(screen.getByText(/已启用 1\/2 · 已配密钥/)).toBeInTheDocument();
+  });
+
+  it("代码库预置的供应商带「预置」标记（#5660）", () => {
+    renderSection();
+    expect(screen.getByText("空白供应商")).toBeInTheDocument();
+    expect(screen.getByText("预置")).toBeInTheDocument();
   });
 });
