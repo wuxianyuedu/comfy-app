@@ -107,21 +107,38 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     return wf?.userId === userId ? wf : null;
   }
 
-  /** 同名**在线**行（sourcePath IS NULL，#5338）：「推送到在线稳定版」的
-   *  find-or-create 用它找双轨的在线一侧。partial index 保证同一用户最多一条。 */
-  async findOnlineTwinForUser(userId: string, name: string): Promise<WorkflowTemplate | null> {
+  /** 同名**在线**行（sourcePath IS NULL，#5338）：找双轨的在线一侧。
+   *  `origin` 可选：推送到在线稳定版 / 另存为官方版各有自己的目标来源，
+   *  不传时保持旧行为（任意在线行，供兼容调用点）。 */
+  async findOnlineTwinForUser(
+    userId: string,
+    name: string,
+    origin?: "official" | "cloud",
+  ): Promise<WorkflowTemplate | null> {
+    const conditions = [
+      eq(workflowTemplate.userId, userId),
+      eq(workflowTemplate.name, name),
+      isNull(workflowTemplate.sourcePath),
+    ];
+    if (origin !== undefined) {
+      conditions.push(eq(workflowTemplate.origin, origin));
+    }
     const rows = await db
       .select()
       .from(workflowTemplate)
-      .where(
-        and(
-          eq(workflowTemplate.userId, userId),
-          eq(workflowTemplate.name, name),
-          isNull(workflowTemplate.sourcePath),
-        ),
-      )
+      .where(and(...conditions))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  /** 同名工作流的**全部版本**（磁盘 / 官方 / 云端；#5634）：对比页签要在
+   *  同名变体之间切换，不能只找「在线稳定版」一条。调用方按 id 排除自己。 */
+  async findSameNameForUser(userId: string, name: string): Promise<Array<WorkflowTemplate>> {
+    return db
+      .select()
+      .from(workflowTemplate)
+      .where(and(eq(workflowTemplate.userId, userId), eq(workflowTemplate.name, name)))
+      .orderBy(desc(workflowTemplate.createdAt));
   }
 
   /** 同内容校验和的已入库行（#5338）：本地文件导入的**双击幂等**承接

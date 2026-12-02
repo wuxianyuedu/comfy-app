@@ -7,6 +7,7 @@ import { TRPCError } from "@trpc/server";
 
 import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
+import { workflowOriginOf } from "~/lib/workflow/workflow-list-types";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
 
@@ -23,9 +24,16 @@ export const workflowDetailProcedures = {
     return { template };
   }),
 
-  /* 两份工作流 RAW 的结构化差异（ISSUE #5339）：服务端用 `diffWorkflowJson` 这一份
-   * 纯函数算好稀疏结果，前端只渲染 —— 不把两份数 MB 原件都送过线，也不另写一份 diff。
-   * `targetId` 省略且当前行是本地时，自动找同名在线行（与 publishToOnline 同一判据）。 */
+  /* 两份工作流 RAW 的结构化差异（ISSUE #5339 / #5634）：服务端用
+   * `diffWorkflowJson` 这一份纯函数算好稀疏结果，前端只渲染 —— 不把两份数 MB
+   * 原件都送过线，也不另写一份 diff。
+   *
+   * 对比的**主场景是同名变体**（磁盘 / 官方 / 云端）：返回全部同名版本供页签
+   * 切换；`targetId` 省略时按当前行来源挑一个最相关的默认目标：
+   *   disk → official → cloud（开发版先对内置版，再对稳定版）
+   *   official → cloud → disk（内置版对稳定版 / 开发版）
+   *   cloud → official → disk（稳定版对内置版 / 开发版）
+   * 显式 `targetId` 仍允许跨名对比（老调用点 / 手工指定）。 */
   diff: authedProcedure
     .input(z.object({ id: z.string(), targetId: z.string().optional() }))
     .query(async ({ ctx, input }) => {
@@ -33,23 +41,47 @@ export const workflowDetailProcedures = {
       if (!self) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
       }
-      const target = input.targetId
-        ? await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.targetId)
-        : self.sourcePath === null
-          ? null
-          : await workflowTemplateRepository.findOnlineTwinForUser(ctx.user.id, self.name);
-      if (input.targetId && !target) {
+      const sameName = await workflowTemplateRepository.findSameNameForUser(ctx.user.id, self.name);
+      const variants = sameName
+        .filter((row) => row.id !== self.id)
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          source: workflowOriginOf(row),
+        }));
+      const byId = new Map(sameName.map((row) => [row.id, row]));
+      let target = input.targetId === undefined ? null : (byId.get(input.targetId) ?? null);
+      if (input.targetId !== undefined && target === null) {
+        /* 跨名对比也允许：目标不在同名集合里时按 id 再查一次。 */
+        target = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.targetId);
+      }
+      if (input.targetId !== undefined && target === null) {
         throw new TRPCError({ code: "NOT_FOUND", message: "对比目标不存在" });
       }
-      if (!target) {
-        return { diff: null, target: null };
+      if (target === null && variants.length > 0) {
+        const selfSource = workflowOriginOf(self);
+        const preference =
+          selfSource === "disk"
+            ? (["official", "cloud", "disk"] as const)
+            : selfSource === "official"
+              ? (["cloud", "disk", "official"] as const)
+              : (["official", "disk", "cloud"] as const);
+        const preferred = preference.find((source) =>
+          variants.some((variant) => variant.source === source),
+        );
+        const defaultVariant = variants.find((variant) => variant.source === preferred);
+        target = defaultVariant === undefined ? null : (byId.get(defaultVariant.id) ?? null);
+      }
+      if (target === null) {
+        return { diff: null, target: null, variants };
       }
       return {
         target: {
           id: target.id,
           name: target.name,
-          source: target.sourcePath === null ? "online" : "local",
+          source: workflowOriginOf(target),
         },
+        variants,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
       };
     }),

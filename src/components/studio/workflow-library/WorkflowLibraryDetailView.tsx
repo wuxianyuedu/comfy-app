@@ -77,7 +77,6 @@ export function WorkflowLibraryDetailView({
     usable,
     canResync,
     canConvertOfficial,
-    canConvertCloud,
     canExportLocal,
     canPublish,
     missing,
@@ -86,7 +85,6 @@ export function WorkflowLibraryDetailView({
     busyExport,
     busyResync,
     busyConvertOfficial,
-    busyConvertCloud,
     busyPublish,
     actions,
   } = controller;
@@ -184,14 +182,12 @@ export function WorkflowLibraryDetailView({
     /* SAFETY: 类型断言已复核 */
     <div className="bg-panel-deep flex h-full flex-col overflow-hidden">
       <DetailHeader
-        busyConvertCloud={busyConvertCloud}
         busyConvertOfficial={busyConvertOfficial}
         busyDownload={busyDownload}
         busyExport={busyExport}
         busyPublish={busyPublish}
         busyResync={busyResync}
         busyUpdateJson={updateJson.submitting}
-        canConvertCloud={canConvertCloud}
         canConvertOfficial={canConvertOfficial}
         canExportLocal={canExportLocal}
         canPublish={canPublish}
@@ -200,7 +196,6 @@ export function WorkflowLibraryDetailView({
         isTechnical={isTechnical}
         meta={metaEditor}
         missing={missing}
-        onConvertCloud={actions.convert}
         onConvertOfficial={actions.convertOfficial}
         onDelete={actions.remove}
         onDownload={actions.download}
@@ -350,6 +345,7 @@ export function WorkflowLibraryDetailView({
               loading={diff.loading}
               onTargetChange={diff.setTargetId}
               target={diff.diff?.target}
+              variants={diff.variants}
             />
           </TabsContent>
         )}

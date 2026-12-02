@@ -1,0 +1,102 @@
+/**
+ * 本地工作流「另存为在线版本」的唯一实现（#5634）。
+ *
+ * 三种在线动作共用这一份复制语义：
+ *   · 「转为云端」/「推送到在线」→ 同名 cloud 行 find-or-create；
+ *   · 「转为官方」→ 同名 official 行 find-or-create；
+ *   · 两条路径都**不改动本地行**（sourcePath / mtime / checksum 原样保留），
+ *     官方 / 云端只是「内置版 / 稳定版」快照，磁盘行继续跟踪文件。
+ *
+ * 已存在同名在线行时走 #4377 的 remap（在线行的落点 / IO 底稿尽量保留，消失
+ * 端口摘线并上报），rawJson / positions / 模式以本地行为准；不存在时新建并
+ * 逐字拷贝封装底稿。模型标签不拷（在线版本的标签自行管理）。
+ */
+import "server-only";
+
+import { TRPCError } from "@trpc/server";
+
+import { workflowTemplateRepository } from "~/lib/core/repository";
+import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
+import { isPlainRecord } from "~/lib/is-record";
+import type { WorkflowTemplate } from "~/server/db/schema";
+
+import { remapForUpdate, type BrokenWire } from "./workflow-update-remap";
+import { parseModesJson } from "./workflow-types";
+
+type OnlineCopyOrigin = "official" | "cloud";
+
+type OnlineCopyResult = {
+  /** 更新已有在线行时，新图里消失的端口线（与 #4377 同一份上报）。 */
+  broken?: Array<BrokenWire>;
+  created: boolean;
+  droppedIOKeys?: Array<string>;
+  template: WorkflowTemplate;
+  twinId: string;
+};
+
+/** 把一条本地行复制成同名在线行；本地行由调用方保证 sourcePath 非空。 */
+export async function copyLocalWorkflowToOnline(input: {
+  existing: WorkflowTemplate;
+  origin: OnlineCopyOrigin;
+  userId: string;
+}): Promise<OnlineCopyResult> {
+  const { existing, origin, userId } = input;
+  if (existing.sourcePath === null) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "这条工作流不是本地行，没有可另存为在线版本的磁盘来源",
+    });
+  }
+  if (!isPlainRecord(existing.rawJson)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "这条本地工作流没有 RAW 原件，无法另存为在线版本",
+    });
+  }
+
+  const twin = await workflowTemplateRepository.findOnlineTwinForUser(
+    userId,
+    existing.name,
+    origin,
+  );
+  if (twin) {
+    const remap = remapForUpdate({
+      paramMap: twin.paramMap,
+      workflowIO: twin.workflowIO,
+      oldRawJson: twin.rawJson,
+      newRawJson: existing.rawJson,
+    });
+    const updated = await workflowTemplateRepository.update(twin.id, {
+      rawJson: existing.rawJson,
+      positions: existing.positions,
+      paramMap: remap.paramMap,
+      workflowIO: remap.workflowIO,
+      taskType: existing.taskType,
+      modes: existing.modes,
+      defaultMode: existing.defaultMode,
+    });
+    invalidateWorkflowDetailCache(userId, twin.id);
+    return {
+      created: false,
+      twinId: twin.id,
+      template: updated,
+      broken: remap.broken,
+      droppedIOKeys: remap.droppedIOKeys,
+    };
+  }
+
+  const created = await workflowTemplateRepository.createImported({
+    userId,
+    name: existing.name,
+    taskType: existing.taskType,
+    rawJson: existing.rawJson,
+    positions: existing.positions,
+    paramMap: existing.paramMap,
+    workflowIO: existing.workflowIO,
+    modes: parseModesJson(existing.modes),
+    defaultMode: existing.defaultMode,
+    origin,
+  });
+  invalidateWorkflowDetailCache(userId, created.id);
+  return { created: true, twinId: created.id, template: created };
+}

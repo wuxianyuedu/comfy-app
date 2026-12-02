@@ -73,15 +73,13 @@ export type WorkflowLibraryDetailController = {
    *  换工作流时重置回该工作流的默认模式。 */
   activeMode: string | null;
   activeTab: DetailTab;
-  busyConvertCloud: boolean;
-  /** 「转为官方 / 转为云端」进行中（按当前选中行判，两者共用执行器）。 */
+  /** 「转为官方」进行中（按当前选中行判）。 */
   busyConvertOfficial: boolean;
   busyDownload: boolean;
   busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
-  canConvertCloud: boolean;
-  /** 仅磁盘工作流可转官方 / 云端（在线 / 未载入占位行不可）。 */
+  /** 仅磁盘工作流可另存为官方版（在线 / 未载入占位行不可）。 */
   canConvertOfficial: boolean;
   canExportLocal: boolean;
   canPublish: boolean;
@@ -512,8 +510,7 @@ export function useWorkflowLibraryDetail(
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
     canConvertOfficial: workflow !== null && sourceOf(workflow) === "disk",
-    canConvertCloud: workflow !== null && sourceOf(workflow) === "disk",
-    /* 推送到在线（#5338）：与「转为云端」同域（仅磁盘行），但语义是复制而非移动。 */
+    /* 推送到在线（#5338）：云端的复制入口（仅磁盘行）；「转为官方」是另一条同名快照。 */
     canPublish: workflow !== null && sourceOf(workflow) === "disk",
     /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
     canExportLocal:
@@ -525,7 +522,6 @@ export function useWorkflowLibraryDetail(
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
     busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
-    busyConvertCloud: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
     busyExport: !!workflow && isExportBusy(workflow.id),
     actions,

@@ -1,11 +1,12 @@
 /**
- * 本地工作流一键转在线（ISSUE #4372）的行为契约。转换 = 解除磁盘跟踪
- * （sourcePath / sourceMtime / sourceChecksum 置空），内容以库中当前版本为准：
- * 1) 本地行转换后三字段置空，名称 / rawJson / 工坊封装等其余列原样保留；
- * 2) 转换后 `workflow.list` 里该行归为「在线」，磁盘原文件落入 localPending
- *    （未载入池）—— 这正是用户诉求「原有的本地工作流变为未载入状态」的判据；
- * 3) 已是在线的行重复转换幂等（converted:false，不写库）；
- * 4) 不存在的 id / 他人（越权）行 → NOT_FOUND。
+ * 本地工作流「另存为在线版本」的行为契约（#5634，原 #4372 / #5394）。
+ *
+ * 复制语义：本地行原地不动（继续跟踪磁盘文件），同名在线行 find-or-create：
+ * 1) 转云端 / 转官方都新建对应 origin 的在线行，本地行 sourcePath 原样保留；
+ * 2) 磁盘文件仍被本地行引用 ⇒ 不再落入 localPending（对比「移动」语义的回归）；
+ * 3) 重复转换只更新同 origin 的在线行，不重复建行；
+ * 4) 官方 / 云端两种在线形态可以同名并存（磁盘 + 官方 + 云端三行）；
+ * 5) 已是在线行 / 不存在 / 越权行的出口不变（converted:false / NOT_FOUND）。
  * 全部走真 router + 内存 SQLite（tests/helpers/test-db），目录推导用真实
  * deriveComfyuiWorkflowsDir（临时目录搭出 ComfyUI/user/default/workflows 布局）。
  */
@@ -86,6 +87,7 @@ function seedLocalWorkflow(id: string, name: string) {
     taskType: "T2I",
     modes: '["T2I"]',
     rawJson: RAW,
+    paramMap: { "source.mode:T2I": { prompt: "1:1" } },
     sourcePath,
     sourceMtime: 1000,
     sourceChecksum: "oldchecksum",
@@ -93,58 +95,123 @@ function seedLocalWorkflow(id: string, name: string) {
   return { id, sourcePath };
 }
 
-describe("本地工作流一键转在线（ISSUE #4372）", () => {
-  it("本地行转换：解除磁盘跟踪，其余列原样保留", async () => {
-    const { id } = seedLocalWorkflow("wf-1", "本地工作流");
+function rowsOfName(name: string) {
+  return tdb.$tables.workflowTemplates.filter((row) => row.name === name);
+}
+
+describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
+  it("复制语义：本地行保留磁盘跟踪，另建云端行", async () => {
+    const { id, sourcePath } = seedLocalWorkflow("wf-1", "本地工作流");
     const caller = createCaller(makeCtx());
 
     const res = await caller.convertToOnline({ id });
-    expect(res).toEqual({ ok: true, converted: true });
+    expect(res.ok).toBe(true);
+    expect(res.converted).toBe(true);
+    expect(res.created).toBe(true);
+    expect(res.twinId).not.toBe(id);
 
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
-    expect(row?.sourcePath).toBeNull();
-    expect(row?.sourceMtime).toBeNull();
-    expect(row?.sourceChecksum).toBeNull();
-    /* 内容与工坊封装相关的列一律不动。 */
-    expect(row?.name).toBe("本地工作流");
-    expect(row?.rawJson).toEqual(RAW);
-    expect(row?.taskType).toBe("T2I");
-    expect(row?.modes).toBe('["T2I"]');
+    const all = rowsOfName("本地工作流");
+    expect(all).toHaveLength(2);
+    const local = all.find((row) => row.id === id);
+    expect(local?.sourcePath).toBe(sourcePath);
+    expect(local?.sourceMtime).toBe(1000);
+    expect(local?.sourceChecksum).toBe("oldchecksum");
+    const cloud = all.find((row) => row.id !== id);
+    expect(cloud?.sourcePath).toBeNull();
+    expect(cloud?.origin).toBe("cloud");
+    expect(cloud?.rawJson).toEqual(RAW);
+    expect(cloud?.paramMap).toEqual({ "source.mode:T2I": { prompt: "1:1" } });
+    expect(cloud?.modes).toBe('["T2I"]');
   });
 
-  it("转换后该行在列表里归为在线，磁盘原文件落入未载入池（localPending）", async () => {
-    const { id, sourcePath } = seedLocalWorkflow("wf-2", "转在线工作流");
+  it("转换后列表同时保留磁盘行与云端行，磁盘文件不再落入未载入池", async () => {
+    const { id, sourcePath } = seedLocalWorkflow("wf-2", "转云端工作流");
     const caller = createCaller(makeCtx());
-
-    /* 转换前：文件被该行引用，不在未载入池。 */
-    const before = await caller.list(undefined);
-    expect(before.localPending.some((p) => p.sourcePath === sourcePath)).toBe(false);
 
     await caller.convertToOnline({ id });
 
     const after = await caller.list(undefined);
-    const row = after.workflows.find((w) => w.id === id);
-    expect(row?.source).toBe("cloud");
-    expect(row?.origin).toBe("cloud");
-    const pending = after.localPending.find((p) => p.sourcePath === sourcePath);
-    expect(pending?.name).toBe("转在线工作流");
+    const localRow = after.workflows.find((w) => w.id === id);
+    expect(localRow?.source).toBe("disk");
+    const cloudRow = after.workflows.find((w) => w.name === "转云端工作流" && w.id !== id);
+    expect(cloudRow?.source).toBe("cloud");
+    expect(after.localPending.some((p) => p.sourcePath === sourcePath)).toBe(false);
   });
 
-  it("已是在线的行重复转换幂等（不写库）", async () => {
-    const { id } = seedLocalWorkflow("wf-3", "幂等工作流");
+  it("重复转换只更新同一条云端行（不重复建行）", async () => {
+    const { id } = seedLocalWorkflow("wf-3", "幂等云端工作流");
     const caller = createCaller(makeCtx());
+    const first = await caller.convertToOnline({ id });
+    const second = await caller.convertToOnline({ id });
+
+    expect(first.created).toBe(true);
+    expect(second.created).toBe(false);
+    expect(second.twinId).toBe(first.twinId);
+    expect(rowsOfName("幂等云端工作流")).toHaveLength(2);
+  });
+});
+
+describe("本地工作流另存为官方版（#5394 / #5634）", () => {
+  it("复制语义：本地行保留，官方行 origin=official", async () => {
+    const { id, sourcePath } = seedLocalWorkflow("wf-official", "转官方工作流");
+    const caller = createCaller(makeCtx());
+
+    const res = await caller.convertToOfficial({ id });
+    expect(res.ok).toBe(true);
+    expect(res.converted).toBe(true);
+    expect(res.created).toBe(true);
+
+    const all = rowsOfName("转官方工作流");
+    expect(all).toHaveLength(2);
+    expect(all.find((row) => row.id === id)?.sourcePath).toBe(sourcePath);
+    const official = all.find((row) => row.id !== id);
+    expect(official?.sourcePath).toBeNull();
+    expect(official?.origin).toBe("official");
+
+    const list = (await caller.list(undefined)).workflows.filter((w) => w.name === "转官方工作流");
+    expect(list.map((row) => row.source).sort()).toEqual(["disk", "official"]);
+  });
+
+  it("官方 / 云端同名三行并存（磁盘 + 官方 + 云端）", async () => {
+    const { id } = seedLocalWorkflow("wf-three", "三态工作流");
+    const caller = createCaller(makeCtx());
+
+    await caller.convertToOfficial({ id });
     await caller.convertToOnline({ id });
 
-    const res = await caller.convertToOnline({ id });
-    expect(res).toEqual({ ok: true, converted: false });
+    const all = rowsOfName("三态工作流");
+    expect(all).toHaveLength(3);
+    expect(all.filter((row) => row.id === id)).toHaveLength(1);
+    /* origin 只能和「在线行」一起读：本地行的 origin 列留着导入时的 default，
+     * 真正判来源的是 sourcePath 是否为空。 */
+    const online = all.filter((row) => row.sourcePath === null);
+    expect(online.filter((row) => row.origin === "official")).toHaveLength(1);
+    expect(online.filter((row) => row.origin === "cloud")).toHaveLength(1);
+    expect(all.filter((row) => row.sourcePath !== null)).toHaveLength(1);
+  });
+
+  it("已是在线的行重复转换幂等（converted:false）", async () => {
+    const { id } = seedLocalWorkflow("wf-online-idem", "幂等在线工作流");
+    const caller = createCaller(makeCtx());
+    await caller.convertToOfficial({ id });
+    const official = rowsOfName("幂等在线工作流").find((row) => row.id !== id);
+    const officialId = typeof official?.id === "string" ? official.id : "";
+
+    expect(await caller.convertToOfficial({ id: officialId })).toEqual({
+      ok: true,
+      converted: false,
+    });
   });
 
   it("不存在的 id → NOT_FOUND", async () => {
     const caller = createCaller(makeCtx());
-    const env = await errorEnvelope(caller.convertToOnline({ id: "no-such-wf" }));
-    expect(env.code).toBe("NOT_FOUND");
+    expect((await errorEnvelope(caller.convertToOfficial({ id: "no-such" }))).code).toBe(
+      "NOT_FOUND",
+    );
   });
+});
 
+describe("转换的鉴权与幂等边界", () => {
   it("他人（越权）的行同样 NOT_FOUND", async () => {
     seedUser(tdb, { id: "user-b", email: "b@test.dev" });
     seedWorkflowTemplate(tdb, {
@@ -154,43 +221,10 @@ describe("本地工作流一键转在线（ISSUE #4372）", () => {
       sourcePath: path.join(workflowsDir, "other.json"),
     });
     const caller = createCaller(makeCtx());
-    const env = await errorEnvelope(caller.convertToOnline({ id: "wf-other" }));
-    expect(env.code).toBe("NOT_FOUND");
-  });
-});
-
-describe("磁盘工作流一键转官方（#5394）", () => {
-  it("转换后解除磁盘跟踪、origin=official，列表归为官方", async () => {
-    const { id } = seedLocalWorkflow("wf-official", "转官方工作流");
-    const caller = createCaller(makeCtx());
-
-    const res = await caller.convertToOfficial({ id });
-    expect(res).toEqual({ ok: true, converted: true });
-
-    const row = tdb.$tables.workflowTemplates.find((r) => r.id === id);
-    expect(row?.sourcePath).toBeNull();
-    expect(row?.sourceMtime).toBeNull();
-    expect(row?.sourceChecksum).toBeNull();
-    expect(row?.origin).toBe("official");
-    /* 内容列不动。 */
-    expect(row?.name).toBe("转官方工作流");
-    expect(row?.rawJson).toEqual(RAW);
-
-    const listRow = (await caller.list(undefined)).workflows.find((w) => w.id === id);
-    expect(listRow?.source).toBe("official");
-    expect(listRow?.origin).toBe("official");
-  });
-
-  it("已是在线的行重复转官方幂等（converted:false）", async () => {
-    const { id } = seedLocalWorkflow("wf-official-idem", "幂等官方工作流");
-    const caller = createCaller(makeCtx());
-    await caller.convertToOfficial({ id });
-    expect(await caller.convertToOfficial({ id })).toEqual({ ok: true, converted: false });
-  });
-
-  it("不存在的 id → NOT_FOUND", async () => {
-    const caller = createCaller(makeCtx());
-    expect((await errorEnvelope(caller.convertToOfficial({ id: "no-such" }))).code).toBe(
+    expect((await errorEnvelope(caller.convertToOnline({ id: "wf-other" }))).code).toBe(
+      "NOT_FOUND",
+    );
+    expect((await errorEnvelope(caller.convertToOfficial({ id: "wf-other" }))).code).toBe(
       "NOT_FOUND",
     );
   });
