@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
+import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 
 import {
@@ -12,6 +13,9 @@ import {
   RELAY_INPUT_TYPES,
   assembleImageRequest,
   assembleVideoRequest,
+  buildCandidateLabels,
+  candidateLabel,
+  candidateModelName,
   contractTestRows,
   controlForInputType,
   defaultModeForKind,
@@ -25,7 +29,25 @@ import {
   testCandidatesForKind,
   workflowIdFromCandidateValue,
   type ModelTestValues,
+  type TestCandidate,
 } from "./model-test-config";
+
+const taggedWorkflow: TestCandidate & { workflow: WorkshopWorkflowOption } = {
+  baseUrl: null,
+  kind: "image",
+  local: true,
+  name: "磁盘工作流名",
+  workflow: {
+    category: "image",
+    encapsulationReady: true,
+    id: "wf-tagged",
+    modelTags: ["z-image"],
+    modes: ["T2I"],
+    name: "磁盘工作流名",
+    source: "disk",
+    taskType: "T2I",
+  },
+};
 
 describe("workflowIdFromCandidateValue（#4834 取值反查）", () => {
   it("wf::<id> 解出工作流 id；模型名与空串一律回空串", () => {
@@ -36,21 +58,56 @@ describe("workflowIdFromCandidateValue（#4834 取值反查）", () => {
 });
 
 describe("testCandidatesForKind", () => {
-  const entries = [
+  const entries: Array<TestCandidate> = [
     { baseUrl: "https://a/v1", kind: "image", name: "agnes-image", local: false },
     { baseUrl: "https://a/v1", kind: "video", name: "agnes-video", local: false },
     { baseUrl: "https://a/v1", kind: "chat", name: "agnes-3.0", local: false },
     { baseUrl: null, kind: "image", name: "无址条目", local: false },
     { baseUrl: null, kind: "chat", name: "qwen3-8b", local: true },
+    taggedWorkflow,
+    {
+      ...taggedWorkflow,
+      name: "未配置工作流",
+      workflow: { ...taggedWorkflow.workflow, id: "wf-empty", modelTags: [" ", ""] },
+    },
   ];
 
   it("按 kind 过滤；无名条目丢弃；本地候选只进对话（#4080）", () => {
-    expect(testCandidatesForKind("image", entries).map((c) => c.name)).toEqual(["agnes-image"]);
+    expect(testCandidatesForKind("image", entries).map((c) => c.name)).toEqual([
+      "agnes-image",
+      "磁盘工作流名",
+    ]);
     expect(testCandidatesForKind("video", entries).map((c) => c.name)).toEqual(["agnes-video"]);
     expect(testCandidatesForKind("chat", entries).map((c) => c.name)).toEqual([
       "agnes-3.0",
       "qwen3-8b",
     ]);
+  });
+
+  it("未绑定模型标签的工作流不进测试候选", () => {
+    expect(
+      testCandidatesForKind("image", entries)
+        .map((candidate) => candidate.workflow?.id)
+        .filter((id) => id !== undefined),
+    ).toEqual(["wf-tagged"]);
+  });
+});
+
+describe("测试模型显示名", () => {
+  const workflow = taggedWorkflow.workflow;
+
+  it("只显示模型标签，不拿工作流名消歧或兜底", () => {
+    expect(candidateModelName(taggedWorkflow)).toBe("z-image");
+    expect(candidateLabel(taggedWorkflow)).toBe("z-image");
+    expect(
+      buildCandidateLabels([
+        taggedWorkflow,
+        { ...taggedWorkflow, workflow: { ...workflow, id: "wf-cloud", source: "cloud" } },
+      ]),
+    ).toEqual({ "wf::wf-tagged": "z-image", "wf::wf-cloud": "z-image" });
+    expect(
+      candidateModelName({ ...taggedWorkflow, workflow: { ...workflow, modelTags: [] } }),
+    ).toBe("");
   });
 });
 
@@ -285,6 +342,7 @@ describe("modeTabsForKind / defaultModeForKind", () => {
           modelTags: [],
           modes: ["T2I", "T2I"],
           name: "本地工作流",
+          source: "disk",
           taskType: "T2I",
         },
       ],

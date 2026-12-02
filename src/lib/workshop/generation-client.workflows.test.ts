@@ -35,6 +35,18 @@ describe("fetchWorkshopWorkflows —— 两种返回形状都认（ISSUE #4119�
     expect(out[0]).toMatchObject({ id: "wf-1", name: "生图工作流", category: "image" });
   });
 
+  it("携带工作流来源：磁盘优先，其次官方 / 云端", async () => {
+    query.mockResolvedValue({
+      workflows: [
+        row({ id: "wf-disk", source: "disk", sourcePath: "C:/wf/disk.json" }),
+        row({ id: "wf-official", source: "official" }),
+        row({ id: "wf-cloud", source: "cloud" }),
+      ],
+    });
+    const out = await fetchWorkshopWorkflows();
+    expect(out.map((option) => option.source)).toEqual(["disk", "official", "cloud"]);
+  });
+
   it("早期裸数组形状 ⇒ 照常解析（兼容不回退）", async () => {
     query.mockResolvedValue([row({ id: "wf-2", typeCategory: "video" })]);
     const out = await fetchWorkshopWorkflows();
