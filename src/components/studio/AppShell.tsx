@@ -519,9 +519,9 @@ export function AppShell({
                               "group-data-[collapsible=icon]:overflow-visible",
                           )}
                           disabled={!enabled}
-                          /* 首页不参与选中变色（Issue #4813）：它是常驻落点，
-                             不像其它页签那样用高亮表达「当前在这页」。 */
-                          isActive={active === item.id && item.id !== "home"}
+                          /* 首页与其它导航项同一口径（#5689）：当前就停在这一页时
+                             要有选中态，不再把首页排除在外。 */
+                          isActive={active === item.id}
                           onClick={() => {
                             if (enabled) {
                               onSelect(item.id);
@@ -546,9 +546,7 @@ export function AppShell({
                                  `SidebarMenuButton` 的 `isActive` 只落成**按钮自己**的
                                  `data-active`，不会往 render 出来的子元素上转发，所以这里
                                  按同一个条件显式标一遍。 */
-                              data-active={
-                                active === item.id && item.id !== "home" ? "" : undefined
-                              }
+                              data-active={active === item.id ? "" : undefined}
                               data-open-state="true"
                             >
                               {item.icon}
