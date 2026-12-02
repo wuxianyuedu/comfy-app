@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 /**
  * hook → 卡片 的**接线**回归（ISSUE #5699）：服务端 `task.list` 一直在下发
  * `referenceImages` / `sizeText` / `durationText`，卡片也一直在渲染这三列 ——
