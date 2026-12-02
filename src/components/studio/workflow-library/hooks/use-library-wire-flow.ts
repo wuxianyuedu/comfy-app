@@ -55,6 +55,8 @@ export type LibraryWireFlowArgs = {
   connectOutput?: (outputIoKey: string, targetIoKey: string) => void;
   /** 契约条目表（闸门判「这个口接受什么类型的端口」，与自动落点同一份）。 */
   entries: ReadonlyArray<ParamEntry>;
+  /** 隐藏左右两列（未配置模式，#5658）：只留宿主节点，边也不派生。 */
+  hideSideColumns?: boolean;
   hostNode: LibraryNodeContent["host"];
   io: WorkflowIOMap | null | undefined;
   outputsNode: LibraryNodeContent["outputs"];
@@ -107,6 +109,7 @@ export function useLibraryWireFlow({
   entries,
   paramsNode,
   hostNode,
+  hideSideColumns = false,
   outputsNode,
   connect,
   connectOutput,
@@ -154,8 +157,9 @@ export function useLibraryWireFlow({
         backdropWidth !== undefined && backdropHeight !== undefined
           ? { width: backdropWidth, height: backdropHeight }
           : undefined,
+        hideSideColumns,
       ),
-    [backdropWidth, backdropHeight],
+    [backdropWidth, backdropHeight, hideSideColumns],
   );
   /* 边的**集合**跟随派生：改落点、恢复默认、换模式后新线要能进画布；只在挂载时
    *  派生一次的话，写入成功的线永远进不了画布（「松手线就消失」，ISSUE #355 复审）。
@@ -264,17 +268,20 @@ export const LIBRARY_CONTENT_NODE_IDS = [LIB_NODE_PARAMS, LIB_NODE_HOST, LIB_NOD
 /** 首帧 fitView 的内边距（与既有的 `fitViewOptions` 同值）。 */
 export const LIBRARY_FIT_PADDING = 0.08;
 
-/** 首帧定向 fitView 的入参：**只按三列内容节点**缩放。
+/** 首帧定向 fitView 的入参：**只按实际存在的内容节点**缩放。
  *  默认 fitView 按全部节点的并集包围盒缩放，背景板（`LIB_NODE_BACKDROP`）在两个
  *  方向都大于视口，三列会被缩成面板中间一小团（ISSUE #596 的另一面）。
  *  `nodes` 只给 id，避免把节点对象复制成第二份事实。
- */
-export function libraryFitViewOptions(): {
+ *
+ *  未配置模式时两列被隐藏（#5658）：fitView 只认宿主节点 —— 若仍点名不存在的
+ *  列，React Flow 会把它们算进包围盒（或忽略后给出错缩放），宿主卡片就不居中。 */
+export function libraryFitViewOptions(hideSideColumns = false): {
   nodes: Array<{ id: string }>;
   padding: number;
 } {
+  const ids = hideSideColumns ? [LIB_NODE_HOST] : LIBRARY_CONTENT_NODE_IDS;
   return {
-    nodes: LIBRARY_CONTENT_NODE_IDS.map((id) => ({ id })),
+    nodes: ids.map((id) => ({ id })),
     padding: LIBRARY_FIT_PADDING,
   };
 }
@@ -286,6 +293,7 @@ export function libraryFitViewOptions(): {
 export function buildLibraryNodes(
   sizing: LayoutSizing,
   backdropSize?: { height: number; width: number },
+  hideSideColumns = false,
 ): Array<Node> {
   const at = layoutLibraryNodes(sizing);
   const extent = libraryBackdropSize(sizing, {
@@ -326,9 +334,16 @@ export function buildLibraryNodes(
       connectable: false,
       data: {},
     },
-    contentNode(LIB_NODE_PARAMS, LIB_NODE_TYPES.libParams, sizing.paramsWidth),
+    /* 未配置模式（#5658）：两列的落点无处归属、不能连线，显示只是空壳 + 误导。
+     *  这里就不产出节点（而不是 opacity-0）：fitView / handle 清单 / 边派生都按
+     *  真实节点集合走，藏起来的节点不该参与任何几何与交互。 */
+    ...(hideSideColumns
+      ? []
+      : [contentNode(LIB_NODE_PARAMS, LIB_NODE_TYPES.libParams, sizing.paramsWidth)]),
     contentNode(LIB_NODE_HOST, LIB_NODE_TYPES.libHost, sizing.hostWidth),
-    contentNode(LIB_NODE_OUTPUTS, LIB_NODE_TYPES.libOutputs, sizing.outputsWidth),
+    ...(hideSideColumns
+      ? []
+      : [contentNode(LIB_NODE_OUTPUTS, LIB_NODE_TYPES.libOutputs, sizing.outputsWidth)]),
   ];
 }
 
