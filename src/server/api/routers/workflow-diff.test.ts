@@ -44,6 +44,18 @@ beforeEach(async () => {
       sourcePath: "C:/wf/same.json",
       origin: "cloud",
     },
+    /* 同名的第二条磁盘行（重复导入 / 重链的现场）：它也不该出现在对比 chip 里
+     * —— 同来源互比只会是「0 差异」的自我对比（#5682）。 */
+    {
+      id: "wf-disk-2",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_DISK,
+      hasRaw: true,
+      sourcePath: "C:/wf/same-copy.json",
+      origin: "cloud",
+    },
     {
       id: "wf-official",
       userId: "user-a",
@@ -68,13 +80,42 @@ beforeEach(async () => {
 });
 
 describe("workflow.diff 同名变体", () => {
-  it("返回全部同名其他版本（不含自己），磁盘行默认对官方版", async () => {
+  it("返回全部同名其他版本（不含自己、也不含同来源的磁盘副本），磁盘行默认对官方版", async () => {
     const result = await caller().diff({ id: "wf-disk" });
     expect(result.variants?.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
     expect(result.variants?.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();
+  });
+
+  it("只剩另一条同来源的磁盘行 → variants 为空、target/diff 为空（#5682）", async () => {
+    await tdb.insert(workflowTemplate).values([
+      {
+        id: "wf-pure-disk-a",
+        userId: "user-a",
+        name: "纯磁盘同名",
+        taskType: "T2I",
+        rawJson: RAW_DISK,
+        hasRaw: true,
+        sourcePath: "C:/wf/a.json",
+        origin: "cloud",
+      },
+      {
+        id: "wf-pure-disk-b",
+        userId: "user-a",
+        name: "纯磁盘同名",
+        taskType: "T2I",
+        rawJson: RAW_DISK,
+        hasRaw: true,
+        sourcePath: "C:/wf/b.json",
+        origin: "cloud",
+      },
+    ]);
+    const result = await caller().diff({ id: "wf-pure-disk-a" });
+    expect(result.variants).toEqual([]);
+    expect(result.target).toBeNull();
+    expect(result.diff).toBeNull();
   });
 
   it("官方行默认对云端版；云端行默认对官方版", async () => {

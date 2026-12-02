@@ -42,8 +42,12 @@ export const workflowDetailProcedures = {
         throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
       }
       const sameName = await workflowTemplateRepository.findSameNameForUser(ctx.user.id, self.name);
+      /* 对比的是**其他来源**的同名版本（#5682）：同名磁盘行可能有多条（重复导入 /
+       * 重链），同源之间互比只会得到「0 差异」的自我对比；在线行本身唯一。
+       * 显式 targetId 仍允许指定任意同名行（老调用点 / 手工跨名对比）。 */
+      const selfSource = workflowOriginOf(self);
       const variants = sameName
-        .filter((row) => row.id !== self.id)
+        .filter((row) => row.id !== self.id && workflowOriginOf(row) !== selfSource)
         .map((row) => ({
           id: row.id,
           name: row.name,
@@ -59,13 +63,13 @@ export const workflowDetailProcedures = {
         throw new TRPCError({ code: "NOT_FOUND", message: "对比目标不存在" });
       }
       if (target === null && variants.length > 0) {
-        const selfSource = workflowOriginOf(self);
+        /* 默认目标只看其他来源（同来源已在 variants 里排除）。 */
         const preference =
           selfSource === "disk"
-            ? (["official", "cloud", "disk"] as const)
+            ? (["official", "cloud"] as const)
             : selfSource === "official"
-              ? (["cloud", "disk", "official"] as const)
-              : (["official", "disk", "cloud"] as const);
+              ? (["cloud", "disk"] as const)
+              : (["official", "disk"] as const);
         const preferred = preference.find((source) =>
           variants.some((variant) => variant.source === source),
         );
