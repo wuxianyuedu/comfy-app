@@ -33,6 +33,19 @@ const GAP_PX = HISTORY_GRID_GAP_PX;
 export function estimateHistoryRowHeight(hoverReveal: boolean): number {
   return hoverReveal ? 151 : 242;
 }
+/**
+ * 悬停档的**行级**提层（用户反馈：展开面板被下一行盖住）。
+ *
+ * 虚拟化的每一行是 `position:absolute + transform:translateY`，`transform`
+ * 自带一个层叠上下文：卡片身上的 `hover:z-base` 被困在本行内，跨不过下一行
+ * 那个同样带 transform 的兄弟。所以提层必须落在**行 div** 上（同级相对网格
+ * 容器比较，`z-base` 这档就够，不进视口刻度，规范 16 §16.2.5）。鼠标悬停与
+ * 键盘聚焦的面板都要盖住下方格子，两态都得提。
+ *
+ * 导出是为了让单测钉住这层契约：jsdom 尺寸为 0 恒走未量测兜底，量测分支里的
+ * 行 div 渲染不出来，只能直接断言这份常量。
+ */
+export const HOVER_REVEAL_ROW_Z_CLASS = "hover:z-base focus-within:z-base";
 /** 超过这个条数就不接 FLIP 观察器（规范 02 §2.7 的「大子树动 layout」边界）。 */
 const ANIMATE_MAX_ITEMS = 30;
 const ANIMATE_OPTIONS = {
@@ -194,6 +207,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
         }
         return (
           <div
+            className={cn(hoverReveal && HOVER_REVEAL_ROW_Z_CLASS)}
             data-index={vi.index}
             key={row[0]?.id ?? vi.key}
             ref={virtualizer.measureElement}

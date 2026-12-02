@@ -388,6 +388,28 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
     expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeTruthy();
   });
 
+  it("悬停档展开面板与卡片拼成完整圆角矩形，且背景/边框连续（用户反馈：层级遮挡 + 圆角割裂）", () => {
+    renderCard({ hoverReveal: true });
+    const root = document.querySelector<HTMLElement>('[data-hover-reveal="true"]');
+    const rootClasses = root?.className.split(" ") ?? [];
+    /* 卡片 hover 时去掉底部圆角与底边框，面板才接得上——否则上半圆角、下半直角。 */
+    expect(rootClasses).toContain("hover:rounded-b-none");
+    expect(rootClasses).toContain("focus-within:rounded-b-none");
+    expect(rootClasses).toContain("hover:border-b-0");
+    expect(rootClasses).toContain("focus-within:border-b-0");
+
+    const panel = document.querySelector<HTMLElement>('[data-hover-panel="true"]');
+    /* 面板补左右/下三边边框（顶部由 actionBar 的 border-t 分隔），外扩 1px 与卡片
+     * 边框对齐；背景跟随 group hover，避免上半 subtle、下半 card 的色差。 */
+    const panelClasses = panel?.className.split(" ") ?? [];
+    expect(panelClasses).toContain("border-x");
+    expect(panelClasses).toContain("border-b");
+    expect(panelClasses).toContain("-inset-x-px");
+    expect(panelClasses).toContain("group-hover:bg-subtle");
+    expect(panelClasses).toContain("group-focus-within:bg-subtle");
+    expect(panelClasses).not.toContain("border-t");
+  });
+
   it("常规档不挂覆盖层，动作排仍在卡片流内", () => {
     renderCard({ hoverReveal: false });
     expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
