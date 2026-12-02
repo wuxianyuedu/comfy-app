@@ -325,6 +325,19 @@ describe("接线在位（判据要有人跑，也要有人守那条线）", () =
     expect(ledger).toContain('".githooks/pre-push"');
   });
 
+  it("本地 pre-push 只跑轻档：钩子设 COMFY_PREMERGE_LIGHT=1，proof 据此追加 --light（#5576）", () => {
+    expect(hook).toMatch(/^export COMFY_PREMERGE_LIGHT=1$/m);
+    const proof = readFileSync("scripts/gates/premerge-proof.mjs", "utf8");
+    expect(proof).toContain("process.env.COMFY_PREMERGE_LIGHT");
+    expect(proof).toMatch(/lightRecompute\s*\?\s*\["--json", "--light"\]\s*:\s*\["--json"\]/);
+  });
+
+  it("轻档跳过的重档必须被念出来，不算「全套凭证」（#5576）", () => {
+    const check = readFileSync("scripts/gates/premerge-check.mjs", "utf8");
+    expect(check).toContain("--light：本段只复算本地档那几条，跳过");
+    expect(check).toContain("这一跳不构成全套凭证");
+  });
+
   it("复算子进程带上触发来源（COMFY_PREMERGE_TRIGGER=pre-push），耗时账才分得清 push 触发与手工跑（ISSUE #4520）", () => {
     const proof = readFileSync("scripts/gates/premerge-proof.mjs", "utf8");
     expect(proof).toContain('COMFY_PREMERGE_TRIGGER: "pre-push"');
