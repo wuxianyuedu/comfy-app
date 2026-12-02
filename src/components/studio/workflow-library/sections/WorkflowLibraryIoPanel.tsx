@@ -19,6 +19,7 @@ import {
   type WorkflowIOMap,
 } from "~/components/studio/workflow-io";
 import { RequiredSummary } from "~/components/studio/RequiredSummary";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { MultiModeSelect } from "~/components/ui/multi-mode-select";
@@ -29,6 +30,7 @@ import {
   withIOLabel,
   withModeOverride,
 } from "~/lib/workflow/workflow-io-edit";
+import type { WorkflowIOSource } from "~/lib/workflow/workflow-io-effective";
 import { modeLabel } from "../workflow-library-config";
 import { isPlainRecord } from "~/lib/is-record";
 
@@ -37,6 +39,8 @@ export type WorkflowLibraryIoPanelProps = {
   activeMode: string | null;
   /** 工作流的默认模式码（选择模式的初值；可为空串）。 */
   defaultMode: string;
+  /** 生效 IO 来源（#5666）：App Mode（`extra.linearData`）或应用内勾选。 */
+  ioSource: WorkflowIOSource;
   /** 工作流**真实声明**的模式（不做 `[taskType]` 兜底）—— 与编辑器 IO 面板同一
    *  口径：没配就是没配，如实显示「还没有配置模式」并给就地选模式的入口。 */
   modes: Array<string>;
@@ -82,6 +86,7 @@ export function WorkflowLibraryIoPanel({
   modes,
   defaultMode,
   activeMode,
+  ioSource,
   onActiveModeChange,
   onModesChange,
   onPatchWorkflowIO,
@@ -245,8 +250,13 @@ export function WorkflowLibraryIoPanel({
           <span className="bg-subtle text-ink-soft text-3xs rounded-full px-1.5 py-px font-mono">
             {Object.keys(previewIO).length}
           </span>
+          <Badge size="xs" tone={ioSource === "appMode" ? "primary" : "neutral"}>
+            {ioSource === "appMode" ? "App Mode 配置" : "应用内配置"}
+          </Badge>
           <span className="text-ink-faint text-2xs truncate">
-            在这里调整显隐 / 默认值 / 必填 / 显示名，改动即时保存
+            {ioSource === "appMode"
+              ? "引脚以工作流 App Mode 为准；这里只调显示名 / 必填 / 默认值"
+              : "在这里调整显隐 / 默认值 / 必填 / 显示名，改动即时保存"}
           </span>
         </div>
         {hasModeOverrides && (
@@ -296,7 +306,9 @@ export function WorkflowLibraryIoPanel({
       <div className="nodrag nopan text-ink-bright min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {Object.keys(previewIO).length === 0 ? (
           <div className="border-border-strong bg-subtle text-ink-muted text-2xs rounded-lg border border-dashed px-3 py-4 text-center leading-relaxed">
-            这条工作流还没有暴露任何 IO —— 请在编辑器里勾选参数后再来这里调整。
+            {ioSource === "appMode"
+              ? "工作流里的 App Mode 选择没有匹配到当前图的节点 —— 请检查 App Mode 勾选，或「↻ 同步」源文件后再看。"
+              : "这条工作流还没有暴露任何 IO —— 请在编辑器里勾选参数后再来这里调整。"}
           </div>
         ) : modes.length === 0 ? (
           /* 与编辑器 IO 面板同一句提示（ISSUE #3800）：没配模式如实说，出路是
@@ -317,16 +329,20 @@ export function WorkflowLibraryIoPanel({
              * 拖到某一行的前 / 后即改原始列并重编 displayOrder，即时落库。
              * 组合参数块（尺寸 / 视频）压着多个 ioKey，第 4 参带整组 key，
              * 走组变换整体搬移；只搬代表键会表现为「拖完又弹回原处」。 */
-            onReorder={(fromKey, targetKey, position, fromKeys) => {
-              commit(
-                fromKeys !== undefined && fromKeys.length > 1
-                  ? withIOGroupReordered(draft, fromKeys, targetKey, position)
-                  : withIOReordered(draft, fromKey, targetKey, position),
-              );
-            }}
+            onReorder={
+              ioSource === "inApp"
+                ? (fromKey, targetKey, position, fromKeys) => {
+                    commit(
+                      fromKeys !== undefined && fromKeys.length > 1
+                        ? withIOGroupReordered(draft, fromKeys, targetKey, position)
+                        : withIOReordered(draft, fromKey, targetKey, position),
+                    );
+                  }
+                : undefined
+            }
             onRequiredChange={handleRequiredChange}
             onSeedModeChange={handleSeedModeChange}
-            onVisibilityChange={handleVisibilityChange}
+            onVisibilityChange={ioSource === "inApp" ? handleVisibilityChange : undefined}
             seedModes={seedModes}
             showHiddenInMode
             showOutputs
@@ -338,7 +354,9 @@ export function WorkflowLibraryIoPanel({
 
       <div className="border-border-strong text-ink-muted text-3xs shrink-0 border-t px-3 py-1.5">
         <span className="opacity-80">
-          点击变量名称即可重命名；👁 按当前模式保留可见性；「必填 / 可选」切换是否在运行时强校验。
+          {ioSource === "appMode"
+            ? "点击变量名称即可重命名；「必填 / 可选」切换是否在运行时强校验；引脚集合以 App Mode 为准。"
+            : "点击变量名称即可重命名；👁 按当前模式保留可见性；「必填 / 可选」切换是否在运行时强校验。"}
         </span>
         <RequiredSummary io={previewIO} mode={effectiveMode} />
       </div>

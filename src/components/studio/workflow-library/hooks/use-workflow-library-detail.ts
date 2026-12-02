@@ -26,6 +26,10 @@ import {
   type WorkflowRow,
 } from "../workflow-library-config";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
+import {
+  resolveEffectiveWorkflowIO,
+  type WorkflowIOSource,
+} from "~/lib/workflow/workflow-io-effective";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import type { WorkflowImageInputPort } from "~/lib/comfyui/workflow-detail-raw";
 import { isPlainRecord } from "~/lib/is-record";
@@ -100,6 +104,8 @@ export type WorkflowLibraryDetailController = {
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
   imageInputPorts: Array<WorkflowImageInputPort>;
+  /** 生效 IO 来源（#5666）：App Mode（`extra.linearData`）或应用内勾选。 */
+  ioSource: WorkflowIOSource;
   isLoading: boolean;
   /** 名字是 ComfyUI 默认技术名（纯小写 + 下划线），改用等宽字体更易读。 */
   isTechnical: boolean;
@@ -329,12 +335,20 @@ export function useWorkflowLibraryDetail(
     [enrichedQuery.data],
   );
 
-  /* IO 预览页签的落库底稿：与 paramMap 同源（轻量 template 直读 DB 列）。
-   * 富化后的 workflowIO 只用于显示，不能拿去整列写回（见 storedIO 类型说明）。 */
-  const storedIO = useMemo<Record<string, unknown>>(() => {
-    const raw = template?.workflowIO;
-    return isPlainRecord(raw) ? raw : {};
-  }, [template]);
+  /** IO 预览页签的落库底稿：与 paramMap 同源（轻量 template 直读 DB 列）。
+   *  富化后的 workflowIO 只用于显示，不能拿去整列写回（见 storedIO 类型说明）。
+   *  App Mode 为准时（#5666）底稿是**映射后的**暴露面 —— 引脚来自
+   *  `extra.linearData`，同名条目的作者元数据从库里保留；否则仍是原始 DB 列。 */
+  const ioResolution = useMemo(
+    () =>
+      resolveEffectiveWorkflowIO({
+        rawJson: template?.rawJson,
+        workflowIO: template?.workflowIO,
+      }),
+    [template?.rawJson, template?.workflowIO],
+  );
+  const ioSource = ioResolution.source;
+  const storedIO = useMemo<Record<string, unknown>>(() => ({ ...ioResolution.io }), [ioResolution]);
 
   const formatFlags = useMemo(
     () => (workflow ? deriveFormatFlags(workflow) : { hasRaw: false, usable: false }),
@@ -502,6 +516,7 @@ export function useWorkflowLibraryDetail(
     errorMessage: detailQuery.error?.message,
     workflowIO,
     storedIO,
+    ioSource,
     paramMap,
     imageInputPorts,
     /* note 说明已从 detailFull 富化好，直接透出（空值兜底空数组）。 */

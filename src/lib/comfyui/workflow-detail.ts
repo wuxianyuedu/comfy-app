@@ -30,7 +30,8 @@ import {
 import { cacheJson, cacheDel, cacheDelPrefix, cachePeek } from "~/lib/server-cache";
 import { isRecord } from "~/lib/is-record";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
-import { parseWorkflowIOMap, type IOParamSlot } from "~/lib/workflow/workflow-io-types";
+import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
+import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { parseWorkflowParamMap, type WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
 import { createObjectInfoResolvers } from "~/lib/comfyui/workflow-detail-combo";
 import { inferIsMultiline } from "~/lib/comfyui/types";
@@ -360,15 +361,15 @@ async function buildWorkflowDetailJson(input: {
   // 用户挑出来的暴露集合：哪些节点参数 / widget / 输出被暴露成工作流的
   // 对外输入输出。（ioKey 是 `${nodeId}::${kind}::${name}`；
   // 见画布编辑器的 IO 编辑模式。）
-  /* 列边界在这里过一道 `parseWorkflowIOMap`：它把历史列里那个 `modes` 键
-   * （与工作流级的 `WorkflowTemplate.modes` 同名、含义完全不同）归一到
-   * `modeOverrides`——下游 `enrichWorkflowIO` 与客户端都只读后者。
-   * 少了这一步，同一个 JSON 列就会被两处各按各的名字读。 */
+  /* 生效 IO：App Mode 优先（rawJson 的 `extra.linearData`），没有选择时才用
+   * 应用内勾选的 workflowIO。解析口径只有一份（#5666）：历史列里的 `modes` 键
+   * 也在解析层归一成 `modeOverrides`，下游不各读各的名字。 */
+  const effectiveIO = resolveEffectiveWorkflowIO({
+    rawJson: tpl.rawJson,
+    workflowIO: tpl.workflowIO,
+  });
   /* SAFETY: 类型断言已复核 */
-  const workflowIORaw = parseWorkflowIOMap(asRecord(tpl.workflowIO) ?? {}) as Record<
-    string,
-    WorkflowIORawEntry
-  >;
+  const workflowIORaw = effectiveIO.io as Record<string, WorkflowIORawEntry>;
 
   const nodeTitleById: Record<string, string> = {};
   for (const n of nodes) {

@@ -26,26 +26,23 @@ describe("详情页签集合（#4963 说明页签）", () => {
     expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
   });
 
-  it("App Mode 选引脚页签跟在 IO 预览之后、画布之前（#5053）", () => {
+  it("App Mode 不再是独立页签（#5666）：没有 appMode 项，IO 预览紧跟参考图装载、在画布之前", () => {
     const keys = DETAIL_TABS.map((tab) => tab.key);
-    expect(keys.indexOf("appMode")).toBe(keys.indexOf("io") + 1);
-    expect(keys.indexOf("appMode")).toBe(keys.indexOf("use") - 1);
-    expect(DETAIL_TABS.find((tab) => tab.key === "appMode")?.label).toBe("App Mode 选引脚");
+    expect(keys).not.toContain("appMode");
+    expect(keys.indexOf("io")).toBe(keys.indexOf("reference") + 1);
+    expect(keys.indexOf("io")).toBe(keys.indexOf("use") - 1);
   });
 
-  it("App Mode 选引脚仅本地工作流可见（#5351）：在线 / 待载入行不出现", () => {
+  it("页签可见子集只按参考图槽位裁剪，App Mode 来源不影响页签集合", () => {
     const entries = [{ id: "prompt" }];
-    expect(visibleDetailTabs(entries, { source: "disk" }).map((tab) => tab.key)).toContain(
-      "appMode",
-    );
-    expect(visibleDetailTabs(entries, { source: "cloud" }).map((tab) => tab.key)).not.toContain(
-      "appMode",
-    );
-    expect(
-      visibleDetailTabs(entries, { source: "local-pending" }).map((tab) => tab.key),
-    ).not.toContain("appMode");
-    /* 未带 workflow（只读消费方 / 测试）只判参考图门控，appMode 原样在场。 */
-    expect(visibleDetailTabs(entries).map((tab) => tab.key)).toContain("appMode");
+    expect(visibleDetailTabs(entries).map((tab) => tab.key)).toEqual([
+      "canvas",
+      "io",
+      "use",
+      "notes",
+      "diff",
+      "source",
+    ]);
   });
 
   it("说明页签恒可见（不像参考图装载那样按槽位显隐）", () => {

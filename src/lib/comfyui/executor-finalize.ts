@@ -40,6 +40,7 @@ import { taskOutputDir, taskOutputUrl } from "~/lib/media/output-paths";
 import { taxonomyFrom, type ArtifactTaxonomy } from "~/lib/media/artifact-taxonomy";
 import { isRecord } from "~/lib/is-record";
 import { getWorkflowType, parseModesJson } from "~/lib/workflow/workflow-types";
+import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { fetchHistoryEntry, traceComfyQueue, type ComfyHistoryEntry } from "./executor-history";
 import { historyTraceSummary, historyOutputKeys, trace } from "./trace";
 import { kickQueue } from "./executor-continuation";
@@ -211,7 +212,7 @@ async function loadWorkshopMeta(
   modelName: string | null;
   modeName: string | null;
   modes: Array<string>;
-  /** 工作流 IO 勾选（编辑 IO / App Mode 都写这一列），用来判哪些节点算产物。 */
+  /** 生效 IO 暴露面（App Mode 优先、应用内勾选兜底），用来判哪些节点算产物。 */
   workflowIO: unknown;
 } | null> {
   if (userId === null || templateId === null || templateId === "") {
@@ -231,7 +232,12 @@ async function loadWorkshopMeta(
       modelName: tagRows[0]?.name ?? null,
       modeName: modeCode === null ? null : (getWorkflowType(modeCode)?.label ?? null),
       modes: parseModesJson(tpl.modes),
-      workflowIO: tpl.workflowIO,
+      /* 与详情 / 入队同一份解析（#5666）：App Mode 选中的引脚也要参与
+       * 「哪些节点算产物」，不能只认应用内勾选那一列。 */
+      workflowIO: resolveEffectiveWorkflowIO({
+        rawJson: tpl.rawJson,
+        workflowIO: tpl.workflowIO,
+      }).io,
     };
   } catch {
     return null;

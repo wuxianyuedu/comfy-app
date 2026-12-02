@@ -493,10 +493,10 @@
 - 状态：已上线
 - 需求：打开一条工作流的详情以页签组织，顺序即渲染顺序：
   **编辑对外参数**（默认）/ **IO 预览** / **画布**（原「实际使用」，#5351 改名）/
-  **说明** / **源文件**（页签集合以 `DETAIL_TABS` 为准；「参考图装载」按是否配置
-  参考图槽位显隐，「App Mode 选引脚」仅磁盘工作流显示——选引脚要导出文件到
-  ComfyUI 用户工作流目录里操作，在线行（官方 / 云端）是数据库稳定版不该被导出流程变成磁盘
-  跟踪行，#5351）。源文件入口只保留页签内嵌查看器（头部按钮 #5351 删除，
+  **说明** / **对比** / **源文件**（页签集合以 `DETAIL_TABS` 为准；「参考图装载」
+  按是否配置参考图槽位显隐）。App Mode 不再有独立页签（#5666）：引脚选择自动
+  从 rawJson 的 `extra.linearData` 读取，来源徽标在「IO 预览」里显示。
+  源文件入口只保留页签内嵌查看器（头部按钮 #5351 删除，
   「下载」仍在头部）。
   「工坊封装」页签 #5345 起删除：执行流程测试与「测试模型」视图的统一入口重复
   （废弃）；必填 / 可选与落点状态并入「编辑对外参数」的卡片头。
@@ -754,26 +754,37 @@
   `src/lib/llm/prompts.ts`（翻译 system prompt）、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
-#### FR-WF-16 详情「App Mode 选引脚」页签（原生 builder 选暴露面）
+#### FR-WF-16 App Mode 作为 IO 主配置（自动判定来源）
 
 - 状态：已上线
-- 需求：在工作流库详情用 ComfyUI 原生前端的 App Mode builder 勾选要暴露的输入 / 输出引脚
-  （ISSUE #5053）；显示名 / 必填 / seed 行为 / 按模式覆盖等元数据仍全部留在应用内编辑器
-  （IO 预览与编辑器），编辑器内既有勾选方式保留，两通道并存。
-- 行为与验收：详情在「IO 预览」后新增「App Mode 选引脚」页签，显示源文件是否在、文件里
-  有无 `extra.linearData` 选择、输入输出计数与原生前端地址。无源文件时可将当前 rawJson
-  导出为 ComfyUI 用户工作流目录里的新文件（`ComfyAPP-` 前缀，缺根 `id` 时补 UUID，已存在
-  则报冲突、**绝不覆盖**），并按导入链登记 `sourcePath` / 校验和 / mtime；有源文件时可按
-  工作流根 `id` 深链在复用页签中打开原生前端。用户在原生界面进 App Mode 勾选并 Ctrl+S 后，
-  点「读回引脚选择」从源文件取 `extra.linearData`，按节点图把输入判为 widget / param、
-  输出取首槽位名，映射成 `workflowIO` 暴露面并落库；幸存引脚保留显示名 / 必填 / seed /
-  模式覆盖 / 排序等元数据，图里找不到的引用逐条计入跳过并提示，不静默丢。图编辑仍以应用
-  DB 的 rawJson 为准，不做原生图回灌。
-- 落点：`src/lib/workflow/workflow-app-mode.ts`（纯映射）、
-  `src/server/api/routers/workflow-app-mode.ts`（`appModeInfo` / `exportForAppMode` /
-  `applyAppModeSelection`，与既有并发写共用同一把锁）、
-  `src/components/studio/workflow-library/sections/WorkflowLibraryAppModePanel.tsx`、
-  `src/components/studio/workflow-library/hooks/use-app-mode-actions.ts`、
+- 需求（#5666）：工作流文件里的 ComfyUI App Mode 引脚选择
+  （`extra.linearData`）是 IO 暴露面的**第一事实源**；没有这份选择时才回落到
+  应用内勾选的 `workflowIO`。不再需要把工作流导出成副本、在原生前端勾选后再
+  手动「读回」。
+- 行为与验收：
+  - 读取侧统一调 `resolveEffectiveWorkflowIO`：`linearData` 的 inputs / outputs
+    任一非空 ⇒ 来源判为 **App Mode**，按节点图映射成暴露面（输入按 `inputs[]`
+    判 widget / param，输出取首槽位名，ioKey 与编辑器 `toggleIO` 同拼法）；
+    两者都空或字段缺失 ⇒ 来源判为**应用内配置**，原样使用 `workflowIO`。
+  - 同名条目的显示名 / 必填 / seed / 模式默认值 / 排序等作者元数据从
+    `workflowIO` 原样保留（不因自动映射丢失）；App Mode 决定暴露面 ⇒ 历史
+    `modeOverrides.visible=false` 被摘掉，避免把 App Mode 选中的引脚又藏起来。
+  - 「IO 预览」页签头部显示来源徽标（**App Mode 配置** / **应用内配置**）。
+    App Mode 模式下不提供显隐眼睛与拖拽排序，保留显示名 / 必填 / 默认值 / seed
+    等参数级编辑；空态按来源给对应说明。
+  - 详情富化、`prepareWorkflowRun` 入队、`executor-finalize` 产物节点判定用同一份
+    解析结果，不出现「预览按 App Mode、运行还按旧勾选」。
+  - 详情不再有「App Mode 选引脚」页签；`exportForAppMode` / `appModeInfo` /
+    `applyAppModeSelection` 与面板 / hook 一并删除，不再有手动导入链路。
+  - 验收：导入一份已在 ComfyUI 里配过 App Mode 的工作流，不点任何「读回」，
+    IO 预览即显示这些引脚并标「App Mode 配置」；删掉 `linearData` 后回落到应用内
+    勾选并标「应用内配置」；作者改名 / 必填 / 模式默认值在两者间切换后仍保留。
+- 落点：`src/lib/workflow/workflow-io-effective.ts`（来源解析唯一实现）、
+  `src/lib/workflow/workflow-app-mode.ts`（linearData 纯映射）、
+  `src/lib/comfyui/workflow-detail.ts`（详情富化）、
+  `src/lib/workshop/workflow-run.server.ts`、`src/lib/comfyui/executor-finalize.ts`、
+  `src/components/studio/workflow-library/hooks/use-workflow-library-detail.ts`、
+  `src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
 #### FR-WF-18 在线 / 本地同名双轨与「推送到在线」
@@ -804,8 +815,8 @@
 - 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
   同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
   「推送到在线」回写（#5338 的闭环末段）。
-- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 exportForAppMode 的
-  ComfyAPP- 前缀命名与「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
+- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 ComfyAPP- 前缀命名与
+  「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
   逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
   的本地行已存在 → 幂等改挂新文件。
 - 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、

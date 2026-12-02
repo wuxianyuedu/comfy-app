@@ -24,12 +24,10 @@ export const DETAIL_TABS = [
    * 拆成独立页签。轻面板：不牵画布引擎，与「源文件」同族。 */
   { key: "reference", label: "参考图装载" },
   /* IO 预览：不进编辑器就能改显隐 / 默认值 / 必填 / 显示名（ISSUE #3632）。
-   * 与「编辑对外参数」相邻 —— 两者都是对外参数配置，只是后者要拉画布引擎。 */
+   * 与「编辑对外参数」相邻 —— 两者都是对外参数配置，只是后者要拉画布引擎。
+   * 生效来源由 `resolveEffectiveWorkflowIO` 判定：App Mode（`extra.linearData`）
+   * 优先，没有时才用应用内勾选（#5666）；页签内显示来源徽标。 */
   { key: "io", label: "IO 预览" },
-  /* App Mode 选引脚：在 ComfyUI 原生前端里用 App Mode builder 勾选要暴露的
-   * 输入 / 输出，读回 workflowIO。与 IO 预览同族（对外参数配置），轻面板：
-   * 不拉画布引擎，只带一条状态查询与导出 / 打开 / 读回三个动作。 */
-  { key: "appMode", label: "App Mode 选引脚" },
   /* 画布（#5351，原「实际使用」）：同一份画布预览的 use 视图模式——逐契约口
    * 填值 + ▶ 生成 + 看结果。 */
   { key: "use", label: "画布" },
@@ -146,24 +144,12 @@ export function hasReferenceSlots(entries: ReadonlyArray<{ id: string }>): boole
   return entries.some((entry) => referenceSlotOf(entry.id) >= 0);
 }
 
-/** 详情页签栏的**可见子集**，两条门控（其余页签原样、顺序不变）：
- *  ① 未启用参考图装载的工作流不出现「参考图装载」页签（含其内容面板）；
- *  ② 「App Mode 选引脚」仅**本地**工作流可见（#5351）：选引脚要导出文件到
- *     ComfyUI 用户工作流目录里操作，在线行是数据库稳定版，不该被导出流程
- *     悄悄变成磁盘跟踪行——要选引脚先走本地。
- *  `workflow` 缺省（只读消费方 / 既有测试）时只判①——门控②要求调用方**明确**
- *  给出非本地来源才隐藏，缺省不构成「在线」的证据。 */
+/** 详情页签栏的**可见子集**：未启用参考图装载的工作流不出现该页签
+ *  （含其内容面板），其余页签原样、顺序不变。
+ *  App Mode 不再有独立页签（#5666）：引脚选择自动从 rawJson 的
+ *  `extra.linearData` 读取，来源徽标在「IO 预览」里显示。 */
 export function visibleDetailTabs(
   entries: ReadonlyArray<{ id: string }>,
-  workflow?: { source?: string } | null,
 ): Array<(typeof DETAIL_TABS)[number]> {
-  return DETAIL_TABS.filter(
-    (tab) =>
-      (tab.key !== "reference" || hasReferenceSlots(entries)) &&
-      (tab.key !== "appMode" ||
-        workflow === null ||
-        workflow === undefined ||
-        workflow.source === "disk" ||
-        workflow.source === "local"),
-  );
+  return DETAIL_TABS.filter((tab) => tab.key !== "reference" || hasReferenceSlots(entries));
 }
