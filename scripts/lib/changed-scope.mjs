@@ -440,10 +440,79 @@ export function confirmEmptyChangeFace(deps = {}) {
 }
 
 /**
+ * 暂存 / 未暂存 / 未跟踪的本地改动面（ISSUE #5628）。
+ *
+ * `resolveChangedFiles` 原本只读 `<基线>...HEAD`（已提交的那批）。可 `--changed`
+ * 最常被调用的时机恰恰是**提交之前**（`pnpm format:check` / `pnpm check:all`）：
+ * 那时改动还在 index / 工作区里，已提交区间是零 diff，判据会报「0 个改动文件」并跳过。
+ * 这一档把本地面补上：`git diff HEAD` 同时覆盖暂存与未暂存（含改名两侧），
+ * `git ls-files --others --exclude-standard` 补未跟踪的新文件。
+ *
+ * 平台侧（PR / CI）工作区是干净的，这一档读到空集，判决面与从前逐字相同。
+ * 读不到（git 失败 / 不是检出）⇒ `{ok:false}` 交给调用方 fail-closed，不许把
+ * 「读不到」当成「没有未提交改动」。
+ *
+ * @param {{cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}}} [deps]
+ * @returns {{ok: true, files: string[], renamedFrom: string[]} | {ok: false, reason: string}}
+ */
+function workingTreeFiles(deps = {}) {
+  /** @type {Set<string>} */
+  const paths = new Set();
+  /** @type {Set<string>} */
+  const renamedFrom = new Set();
+  /** @param {string} stdout */
+  const consume = (stdout) => {
+    const parsed = changedPathsFromNameStatus(stdout);
+    for (const p of parsed.paths) {
+      paths.add(p);
+    }
+    for (const p of parsed.renamedFrom) {
+      renamedFrom.add(p);
+    }
+  };
+  /* HEAD 存在时一条命令同时覆盖 index 与工作区；初始提交（还没有 HEAD）那一档
+   * `git diff HEAD` 会失败，退回「index vs 空树」+「工作区 vs index」两条。 */
+  const tracked = gitRun(
+    ["-c", "core.quotePath=false", "diff", "--name-status", "-M", "HEAD"],
+    deps,
+  );
+  if (tracked.ok) {
+    consume(tracked.stdout);
+  } else {
+    const cached = gitRun(
+      ["-c", "core.quotePath=false", "diff", "--cached", "--name-status", "-M"],
+      deps,
+    );
+    const worktree = gitRun(["-c", "core.quotePath=false", "diff", "--name-status", "-M"], deps);
+    if (!cached.ok || !worktree.ok) {
+      return {
+        ok: false,
+        reason: "读不到暂存 / 未暂存改动面（git diff 失败；先确认这是完整的 git 检出）",
+      };
+    }
+    consume(cached.stdout);
+    consume(worktree.stdout);
+  }
+  const untracked = gitRun(
+    ["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"],
+    deps,
+  );
+  if (!untracked.ok) {
+    return { ok: false, reason: "读不到未跟踪文件清单（git ls-files 失败）" };
+  }
+  for (const line of untracked.stdout.split(/\r?\n/)) {
+    if (line !== "") {
+      paths.add(line);
+    }
+  }
+  return { ok: true, files: [...paths], renamedFrom: [...renamedFrom] };
+}
+
+/**
  * 按环境选基线、取出这次的改动面。
  *
- * @param {{env?: Record<string, string | undefined>, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null}} [deps]
- * @returns {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}}
+ * @param {{env?: Record<string, string | undefined>, cwd?: string, runGit?: (args: string[], cwd: string) => {ok: boolean, stdout: string}, fallbackRef?: string | null, includeWorkingTree?: boolean}} [deps]
+ * @returns {{ok: true, files: string[], renamedFrom: string[], via: string, workingTreeCount?: number} | {ok: false, reason: string}}
  */
 export function resolveChangedFiles(deps = {}) {
   const base = resolveBaseRef(deps);
@@ -454,10 +523,27 @@ export function resolveChangedFiles(deps = {}) {
   if (!got.ok) {
     return { ok: false, reason: got.reason };
   }
+  let files = got.files;
+  let renamedFrom = got.renamedFrom;
+  let via = base.via;
+  let workingTreeCount;
+  if (deps.includeWorkingTree === true) {
+    const local = workingTreeFiles(deps);
+    if (!local.ok) {
+      return { ok: false, reason: local.reason };
+    }
+    workingTreeCount = local.files.length;
+    files = [...new Set([...files, ...local.files])];
+    renamedFrom = [...new Set([...renamedFrom, ...local.renamedFrom])];
+    if (workingTreeCount > 0) {
+      via = `${via} + 工作区（暂存/未暂存/未跟踪 ${workingTreeCount} 个）`;
+    }
+  }
   return {
     ok: true,
-    files: got.files,
-    renamedFrom: got.renamedFrom,
-    via: base.via,
+    files,
+    renamedFrom,
+    via,
+    ...(workingTreeCount === undefined ? {} : { workingTreeCount }),
   };
 }
