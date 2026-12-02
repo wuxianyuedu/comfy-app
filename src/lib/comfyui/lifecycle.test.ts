@@ -51,6 +51,7 @@ vi.mock("./desktop-instance", () => ({
 }));
 vi.mock("./proc-detect", () => ({
   findPidForMainPy: vi.fn().mockResolvedValue(null),
+  findPidsForMainPy: vi.fn().mockResolvedValue([]),
   findPidListeningPort: vi.fn().mockResolvedValue(null),
   findPidForMainPyDetailed: vi.fn().mockResolvedValue({ pid: null, failed: false }),
 }));
@@ -549,6 +550,34 @@ describe("关闭流程 — 进程树回收判据", () => {
       (await import("./status")).resetComfyRuntimeSnapshot();
     },
   );
+
+  it("多实例：所有匹配 main.py 的进程都被回收（#5654）", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { findPidsForMainPy } = await import("./proc-detect");
+    const { probeComfyBase } = await import("./client");
+
+    vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:8188");
+    /* 先定位到一个 PID 让流程进入杀树分支，再让「所有匹配 PID」返回两个：
+     * 旧实现只杀首条命中，另一个继续应答。 */
+    const { findPidForMainPyDetailed } = await import("./proc-detect");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: 4321, failed: false });
+    vi.mocked(findPidsForMainPy).mockResolvedValue([4321, 4322]);
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    await stopComfyUiProcess();
+
+    expect(findPidsForMainPy).toHaveBeenCalled();
+    // POSIX 向两个目标都发了 SIGTERM；win32 由 taskkill 收口（exec 已桩）。
+    expect(
+      process.platform === "win32" ||
+        processKillSpy.mock.calls.filter((c) => c[1] === "SIGTERM").length >= 2,
+    ).toBe(true);
+    processKillSpy.mockRestore();
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+    vi.mocked(findPidsForMainPy).mockResolvedValue([]);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+  });
 
   it("HTTP 探测超时但快照定位到 PID → 仍然杀树，不误报「未在运行」（#5646）", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
