@@ -287,11 +287,11 @@ export function HistoryDetailModal({
       <DialogContent
         aria-label="任务详情"
         className="bg-transparent p-0 ring-0"
-        popupClassName="max-w-[1120px]"
+        popupClassName="max-w-280"
         showCloseButton={false}
       >
         <div
-          className={`border-border bg-surface flex ${OVERLAY_MAX_HEIGHT} w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border`}
+          className={`border-border bg-surface flex ${OVERLAY_MAX_HEIGHT} w-full max-w-280 flex-col overflow-hidden rounded-2xl border`}
         >
           <DetailHeader
             actions={actions}

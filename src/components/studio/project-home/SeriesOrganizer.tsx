@@ -184,7 +184,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                 c.createSeason(c.seriesId, newSeason.trim());
                 setNewSeason("");
               }}
-              variant="primary-solid"
+              variant="outline"
             >
               新建季
             </Button>
@@ -268,7 +268,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                 c.createEpisode(c.seasonId, newEpisode.trim());
                 setNewEpisode("");
               }}
-              variant="primary-solid"
+              variant="outline"
             >
               新建集
             </Button>
@@ -284,7 +284,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                     c.assignCurrentProject(c.episodeId);
                   }
                 }}
-                variant="primary-solid"
+                variant="outline"
               >
                 把当前项目归入此集
               </Button>
@@ -317,7 +317,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                       c.batchGenerateSeason(genWorkflow);
                     }
                   }}
-                  variant="primary-solid"
+                  variant="primary"
                 >
                   {c.batchGenerating ? "提交中…" : "整季生成"}
                 </Button>
