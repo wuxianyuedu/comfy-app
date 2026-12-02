@@ -84,15 +84,22 @@ function launcherTargetNames(): Array<string> {
 describe("桌面壳提交门禁的触发面（§11.10.4 / 硬规则 5）", () => {
   it("没碰壳的改动：两问都是 false，这一步什么都不做", () => {
     expect(
-      decide(["src/lib/x.ts", "docs/standards/11-测试与可观测性.md", "src-tauri/icons/a.png"]),
+      decide([
+        "src/lib/x.ts",
+        "docs/standards/11-测试与可观测性.md",
+        "src-tauri/capabilities/x.json",
+      ]),
     ).toEqual({ touchesShell: false, needsCargoTest: false });
   });
 
-  it("只改 conf / 启动页：判时效，但不付 cargo test 那笔编译钱", () => {
+  it("只改 conf / 启动页 / 图标：判时效，但不付 cargo test 那笔编译钱", () => {
     for (const file of [
       "src-tauri/tauri.conf.json",
       "src-tauri/build.rs",
       "src-tauri/splash-assets/index.html",
+      /* 图标是编译期内嵌输入（#5642）：应用图标由 tauri-build 嵌进 exe 的资源段，
+       * 只换图片不重编 = 跑旧二进制（还是旧图标）。 */
+      "src-tauri/icons/32x32.png",
     ]) {
       expect(decide([file]), file).toEqual({
         touchesShell: true,
@@ -108,9 +115,8 @@ describe("桌面壳提交门禁的触发面（§11.10.4 / 硬规则 5）", () =>
     });
   });
 
-  it("形状边界：壳输入的四种名字之外都不算（icons / capabilities / Cargo 都不在判据集合里）", () => {
+  it("形状边界：壳输入的五种名字之外都不算（capabilities / Cargo 都不在判据集合里）", () => {
     for (const notShell of [
-      "src-tauri/icons/icon.png",
       "src-tauri/capabilities/default.json",
       "src-tauri/Cargo.toml",
       "src-tauri/src-not-rs/x.txt",
@@ -126,13 +132,14 @@ describe("桌面壳提交门禁的触发面（§11.10.4 / 硬规则 5）", () =>
     // 这一步比时间戳，而时间戳由 launcher 那侧定义；两份清单一旦漂移，就会出现
     // 「launcher 说壳旧了，提交门禁却放行」这类两头都对不上的状态。
     expect(launcherTargetNames()).toEqual(
-      ["build.rs", "splash-assets", "src", "tauri.conf.json"].sort(),
+      ["build.rs", "icons", "splash-assets", "src", "tauri.conf.json"].sort(),
     );
     const covered = [
       "src-tauri/tauri.conf.json",
       "src-tauri/build.rs",
       "src-tauri/src/lib.rs",
       "src-tauri/splash-assets/splash.html",
+      "src-tauri/icons/icon.ico",
     ];
     for (const f of covered) {
       expect(SHELL_INPUT_RE.test(f), f).toBe(true);
