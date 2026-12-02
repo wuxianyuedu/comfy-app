@@ -1120,7 +1120,6 @@ describe("useModelTest：JSON 输入模式（ISSUE #4769）", () => {
             prompt: "历史那次的提示词",
             seed: "731030653625918",
             "aspect-ratio": "1:1 (Square)",
-            "not-a-type": "应被忽略",
           },
         }),
       );
@@ -1134,8 +1133,50 @@ describe("useModelTest：JSON 输入模式（ISSUE #4769）", () => {
     expect(applied?.["aspect-ratio"]).toBe("1:1 (Square)");
     expect(result.current.values.prompt).toBe("历史那次的提示词");
     expect(result.current.values.seed).toBe("731030653625918");
-    /* 认不得的键不进表单值（类型收窄在 controller，视图不吃脏键）。 */
-    expect("not-a-type" in result.current.values).toBe(false);
+  });
+
+  it("部分丢弃：逐键列出原因，默认不写回；确认后才按已识别参数应用（#5710）", () => {
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    const json = JSON.stringify({
+      mode: "T2I",
+      inputs: {
+        prompt: "已知参数保留",
+        seede: "123",
+        duration: "5",
+        seed: 42,
+        negative: "   ",
+      },
+    });
+    let res: ReturnType<typeof result.current.applyJsonValues> | undefined;
+    act(() => {
+      res = result.current.applyJsonValues(json);
+    });
+    /* 只丢一部分：ok:false 但带着折好的候选值；逐键原因覆盖四类。 */
+    expect(res?.ok).toBe(false);
+    const partial = res !== undefined && !res.ok && "values" in res ? res : null;
+    if (partial === null) {
+      throw new Error("部分丢弃应返回带 values 的确认态");
+    }
+    expect(partial.issues).toEqual([
+      { key: "seede", reason: "unknown" },
+      { key: "duration", reason: "unsupported" },
+      { key: "seed", reason: "invalid-type" },
+      { key: "negative", reason: "empty" },
+    ]);
+    expect(partial.values.prompt).toBe("已知参数保留");
+    /* 默认不写回：表单与反馈位都不动（不能静默成功）。 */
+    expect(result.current.values.prompt ?? "").toBe("");
+    expect(result.current.error).toBeNull();
+
+    let confirmed: ReturnType<typeof result.current.applyJsonValues> | undefined;
+    act(() => {
+      confirmed = result.current.applyJsonValues(json, { allowPartial: true });
+    });
+    expect(confirmed?.ok).toBe(true);
+    expect(result.current.values.prompt).toBe("已知参数保留");
   });
 
   it("applyJsonValues：非法 JSON / 缺 inputs → ok:false，错误落当前格反馈位，表单不动", () => {

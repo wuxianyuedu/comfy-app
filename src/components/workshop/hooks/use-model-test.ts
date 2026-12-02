@@ -40,7 +40,7 @@ import {
 import { useModelTestReprint } from "./use-model-test-reprint";
 import { useRequestPreview } from "./use-model-test-request-preview";
 import { useReferenceImageGroup } from "./use-reference-image-group";
-import { useApplyJsonValues } from "./use-model-test-json";
+import { useApplyJsonValues, type JsonApplyResult } from "./use-model-test-json";
 import { useOpenResultInBrowser } from "./use-open-result-in-browser";
 import { useModelTestRuns } from "../model-test-runs";
 
@@ -82,12 +82,10 @@ export type ModelTestController = {
   adapters: Array<RemoteModeAdapter>;
   /** 追加若干张参考图（读成 data URL 后落组；上限 8 张）。 */
   addReferenceImages: (files: Array<File>) => Promise<void>;
-  /** 解析并应用一段 JSON（ISSUE #4769：历史「复制去重投」的载荷）。合法 →
-   *  写回当前格表单值并返回合并后的值（调用方同一次点击里接着生成）；
-   *  非法 → 错误落当前格反馈位，返回 ok:false。 */
-  applyJsonValues: (
-    json: string,
-  ) => { ok: true; values: ModelTestValues } | { error: string; ok: false };
+  /** 解析并应用一段 JSON（ISSUE #4769 / #5710）：合法 → 写回当前格表单值并
+   *  返回合并后的值；只丢一部分 → 返回被忽略的键与候选值、**不写回**，
+   *  视图确认后以 `allowPartial` 再调一次；完全不可用 → 错误落当前格反馈位。 */
+  applyJsonValues: (json: string, options?: { allowPartial?: boolean }) => JsonApplyResult;
   /** 应用历史页「重试」的带参预填（#4841）：按任务模式切模式页签，能对上
    *  候选时预选同款工作流；契约口值进预填层。 */
   applyReprintPrefill: (payload: ModelTestRetryPayload) => void;
@@ -776,6 +774,8 @@ export function useModelTest(): ModelTestController {
   const { applyJsonValues } = useApplyJsonValues({
     values,
     activeKeyRef,
+    inputRows,
+    mode,
     patchSession,
     onApplied: dropReprintPrefill,
   });
