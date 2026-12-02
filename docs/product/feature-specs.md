@@ -1687,6 +1687,14 @@
   「条目自己的 → 所属供应商的」折算（#3501 起两者以供应商为单位，模型行
   两格为空是常态）—— 模型在但两处都没填地址时给**定向**报错（点名模型），
   不再套「通道未配置」的通用文案。
+- 模型测试增强（ISSUE #5719 / #5720 / #5721）：
+  - 对话回复可复制；图片 / 视频可直接下载并保留系统浏览器打开；请求详情可复制
+    无密钥、已沿用截断策略的 JSON；复制失败有可读提示。
+  - 对话测试支持系统提示词、Temperature、Top P、最大 Token；参数进入请求预览、
+    运行记录与 A/B 对比；支持保存 / 应用 / 删除预设和恢复默认；不支持的系统消息 /
+    Temperature / Top P / 最大 Token 能力显式禁用并说明；不传 `systemPrompt` 时行为不变。
+  - 中栏输入与右栏结果固定重复当前模型名、来源与模式；长名截断并保留 tooltip；
+    可点击返回左树定位；JSON 模式下身份仍保留；切换模型同步更新。
 - 落点：`src/components/workshop/ModelTestView.tsx`、
   `src/components/workshop/hooks/use-model-test.ts`、
   `src/components/workshop/model-test-config.ts`、

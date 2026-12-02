@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 const { safeFetchMock } = vi.hoisted(() => ({
-  safeFetchMock: vi.fn<(url: string, init: { signal?: AbortSignal }) => Promise<Response>>(),
+  safeFetchMock:
+    vi.fn<(url: string, init: { body?: string; signal?: AbortSignal }) => Promise<Response>>(),
 }));
 
 vi.mock("~/lib/network/outbound-url-core", () => ({ safeFetch: safeFetchMock }));
@@ -10,6 +11,7 @@ vi.mock("~/lib/core/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+import { isRecord } from "~/lib/is-record";
 import { completeWorkshopLLM } from "./llm";
 
 const cfg = {
@@ -71,6 +73,30 @@ describe("completeWorkshopLLM 取消传播", () => {
     await expect(completeWorkshopLLM(cfg, [{ role: "user", content: "ping" }])).rejects.toThrow(
       /本地模型服务未启动.*Ollama/,
     );
+  });
+
+  it("不支持采样能力时省略 temperature / top_p / max_tokens", async () => {
+    safeFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: "pong" } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await completeWorkshopLLM(
+      {
+        ...cfg,
+        supportsMaxTokens: false,
+        supportsTemperature: false,
+        supportsTopP: false,
+        topP: 0.5,
+      },
+      [{ role: "user", content: "ping" }],
+    );
+    const rawBody: unknown = JSON.parse(safeFetchMock.mock.calls[0]?.[1].body ?? "{}");
+    const body = isRecord(rawBody) ? rawBody : {};
+    expect(body.temperature).toBeUndefined();
+    expect(body.top_p).toBeUndefined();
+    expect(body.max_tokens).toBeUndefined();
   });
 
   it("成功响应仍按原形状返回回复文本", async () => {
