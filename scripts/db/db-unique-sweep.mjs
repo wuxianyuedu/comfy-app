@@ -6,7 +6,9 @@
 //   · season (seriesId, seasonNumber)
 //   · episode (seasonId, episodeNumber)
 // 以及 #3934/#3937 收口的两组：
-//   · workflowTemplate (userId, name)
+//   · workflowTemplate (userId, name) —— ⚠️ 只对**在线行**成立（#5338 起本地
+//     磁盘行不受名字约束，「在线稳定版 + 本地同名双轨」是刻意允许的形态，
+//     #5679 把这一段收窄到 sourcePath IS NULL 的行）；
 //   · account (providerId, accountId, userId)
 // 存量库里若已有重复行，`drizzle-kit push` 的 `CREATE UNIQUE INDEX` 会直接失败，
 // 所以清洗必须排在 push **之前**（`db-push.mjs` 调用）。
@@ -191,18 +193,27 @@ export function sweepDuplicateRowsForUniqueIndexes(
 
     // ⑥ 同用户同名工作流模板（#3934）：保留最早一行，删后到的
     //    （标签关联随外键级联清理）。
+    //    ⚠️ **只对在线行去重**（#5679）：本地磁盘行（sourcePath 非空）不受名字
+    //    约束 —— 「在线稳定版 + 本地同名双轨」是 #5338 刻意允许的形态（本地行
+    //    跟着用户自己的磁盘文件走，在线行是稳定版）。这一段此前不区分来源，
+    //    会把同名磁盘行连坐删掉 —— 那等于替用户删了磁盘上的工作流记录。
     if (hasTable(db, "workflowTemplate")) {
       const r = db
         .prepare(
           `DELETE FROM workflowTemplate
-           WHERE rowid > (
-             SELECT MIN(w2.rowid) FROM workflowTemplate AS w2
-             WHERE w2.userId = workflowTemplate.userId AND w2.name = workflowTemplate.name
-           )`,
+           WHERE sourcePath IS NULL
+             AND rowid > (
+               SELECT MIN(w2.rowid) FROM workflowTemplate AS w2
+               WHERE w2.userId = workflowTemplate.userId
+                 AND w2.name = workflowTemplate.name
+                 AND w2.sourcePath IS NULL
+             )`,
         )
         .run();
       if (r.changes > 0) {
-        forward(`[db:unique-sweep] ✓ 工作流模板：删 ${r.changes} 行同名重复（各保留最早一行）\n`);
+        forward(
+          `[db:unique-sweep] ✓ 工作流模板：删 ${r.changes} 行同名重复（各保留最早一行，仅在线行）\n`,
+        );
       }
       summary.deleted += Number(r.changes);
     }
