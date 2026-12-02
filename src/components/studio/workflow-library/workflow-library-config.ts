@@ -328,7 +328,12 @@ export type WorkflowKindUsage = {
 
 /** 一个落点里的工作流概况。 */
 export type StorageUsage = {
-  /** 用途明细（按条数降序；条数相同按标签名排序）。 */
+  /**
+   * 用途明细：按条数降序；**条数相同**的那几堆按当前区域设置的字典序排
+   * （走 `~/lib/ordered-set` 的 `compareText`，与树里「按用途」那一档同一口径）。
+   * 那条次序随运行环境的 ICU 而变（同条数之间谁在前不逐字固定）—— 所以断言它
+   * 时只断言「条数降序 + 同条数那几堆是谁」。
+   */
   kinds: Array<WorkflowKindUsage>;
   /** 这一落点里一共有多少个工作流。 */
   total: number;

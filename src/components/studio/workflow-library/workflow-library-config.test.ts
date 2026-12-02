@@ -247,6 +247,12 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
   const official = (id: string, taskType: string) =>
     makeRow({ id, name: id, taskType, source: "official", origin: "official" });
 
+  /* 条数相同的用途之间按**当前区域设置**的字典序排（`compareText`）—— 那条顺序
+   * 随运行环境的 ICU 而变（本机中文拼音序 ≠ CI 机码位序），所以这里只断言「条数
+   * 降序 + 同条数那几堆是谁」，不断言同条数之间的先后。 */
+  const labelsOf = (kinds: Array<{ count: number; label: string }>) =>
+    kinds.map((kind) => kind.label).sort();
+
   it("磁盘归磁盘、库里那两份（云端 + 官方）归数据库", () => {
     const usage = storageUsageByLocation([
       disk("d1", "T2I"),
@@ -256,24 +262,25 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
     expect(usage.disk.total).toBe(1);
     expect(usage.database.total).toBe(2);
     expect(usage.disk.kinds).toEqual([{ count: 1, label: "文生图" }]);
-    expect(usage.database.kinds).toEqual([
-      { count: 1, label: "文生视频" },
-      { count: 1, label: "文生图" },
-    ]);
+    expect(labelsOf(usage.database.kinds)).toEqual(["文生图", "文生视频"]);
   });
 
-  it("用途按条数降序；条数相同按用途名排序", () => {
+  it("用途按条数降序；条数相同的那几堆各算一堆", () => {
     const usage = storageUsageByLocation([
       cloud("a", "T2I"),
       cloud("b", "T2I"),
       cloud("c", "I2I"),
       cloud("d", "T2V"),
     ]);
-    expect(usage.database.kinds).toEqual([
-      { count: 2, label: "文生图" },
-      { count: 1, label: "图像编辑" },
-      { count: 1, label: "文生视频" },
-    ]);
+    /* 条数多的那堆排在前面 —— 这一条与区域设置无关。 */
+    expect(usage.database.kinds[0]).toEqual({ count: 2, label: "文生图" });
+    expect(usage.database.kinds.slice(1)).toEqual(
+      expect.arrayContaining([
+        { count: 1, label: "图像编辑" },
+        { count: 1, label: "文生视频" },
+      ]),
+    );
+    expect(usage.database.kinds).toHaveLength(3);
   });
 
   it("码先归一：大小写不同的同一个码算同一类（t2i 与 T2I）", () => {
@@ -286,26 +293,26 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
       makeRow({ id: "x", name: "x", taskType: "", source: "cloud", origin: "cloud" }),
       makeRow({ id: "y", name: "y", taskType: "MY-CUSTOM", source: "cloud", origin: "cloud" }),
     ]);
-    expect(usage.database.kinds).toEqual([
-      { count: 1, label: "未标注" },
-      { count: 1, label: "MY-CUSTOM" },
-    ]);
+    expect(labelsOf(usage.database.kinds)).toEqual(["MY-CUSTOM", "未标注"]);
+    expect(usage.database.kinds.every((kind) => kind.count === 1)).toBe(true);
   });
 
   it("一行简述：总数 + 前三类用途，其余折成「另 N 类」", () => {
+    /* 各堆条数各不相同 ⇒ 顺序与区域设置无关，逐字可断言。 */
     const usage = storageUsageByLocation([
       cloud("a", "T2I"),
       cloud("b", "T2I"),
       cloud("c", "T2I"),
-      cloud("d", "I2I"),
-      cloud("e", "T2V"),
-      cloud("f", "Upscale"),
-      cloud("g", "Inpaint"),
+      cloud("d", "T2I"),
+      cloud("e", "I2I"),
+      cloud("f", "I2I"),
+      cloud("g", "I2I"),
+      cloud("h", "T2V"),
+      cloud("i", "T2V"),
+      cloud("j", "Upscale"),
     ]);
-    /* 同条数按用途名排序（走 ordered-set 的 compareText）⇒ 顺序是
-     * 超分放大 / 局部重绘 / 图像编辑 / 文生视频。 */
     expect(formatStorageUsage(usage.database)).toBe(
-      "共 7 个 · 文生图 3 · 超分放大 1 · 局部重绘 1 · 另 2 类",
+      "共 10 个 · 文生图 4 · 图像编辑 3 · 文生视频 2 · 另 1 类",
     );
   });
 
@@ -316,13 +323,16 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
       cloud("a", "T2I"),
       cloud("b", "T2I"),
       cloud("c", "T2I"),
-      cloud("d", "I2I"),
-      cloud("e", "T2V"),
-      cloud("f", "Upscale"),
-      cloud("g", "Inpaint"),
+      cloud("d", "T2I"),
+      cloud("e", "I2I"),
+      cloud("f", "I2I"),
+      cloud("g", "I2I"),
+      cloud("h", "T2V"),
+      cloud("i", "T2V"),
+      cloud("j", "Upscale"),
     ]);
     expect(formatStorageUsageDetail(usage.database)).toBe(
-      "共 7 个 · 文生图 3 · 超分放大 1 · 局部重绘 1 · 图像编辑 1 · 文生视频 1",
+      "共 10 个 · 文生图 4 · 图像编辑 3 · 文生视频 2 · 超分放大 1",
     );
   });
 });
