@@ -4,11 +4,13 @@
 // 另一组（ISSUE #4195）：「另一张环回卡」跨源探活的 CORS 回显，只放行「回环主机 +
 // 与本服务同端口」的来源。
 
+import path from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
-import { GET, loopbackCorsHeaders } from "./route";
+import { GET, checkoutIdentity, loopbackCorsHeaders } from "./route";
 
 beforeEach(() => {
   process.env.COMFYAPP_RUN_ID = "a1b2c3";
@@ -62,6 +64,40 @@ describe("GET /api/dev/server-id — 跨源探活的 CORS 放行（ISSUE #4195�
   it("同源调用（无 Origin 头）照常应答", async () => {
     const data = await get();
     expect(data.bootId).not.toBe("");
+  });
+});
+
+describe("GET /api/dev/server-id — 运行目录（ISSUE #5683）", () => {
+  /* 多实例同时开着时，前端只有这一条通道能问出「这个窗口跑的是哪份代码」。
+   * 判据在服务端一处（`isDevCheckout()`），前端不自己猜形态。 */
+  it("开发检出：回 checkoutRoot / checkoutName，name 取目录名", async () => {
+    const raw: unknown = await GET(new Request(URL_)).json();
+    if (!isRecord(raw)) {
+      throw new Error("响应体不是对象");
+    }
+    /* 单测跑在仓库检出里 ⇒ `isDevCheckout(process.cwd())` 为真，两个字段都该是字符串。 */
+    expect(typeof raw.checkoutRoot).toBe("string");
+    expect(typeof raw.checkoutName).toBe("string");
+    expect(raw.checkoutRoot).not.toBe("");
+    expect(raw.checkoutName).not.toBe("");
+  });
+
+  it("checkoutIdentity：standalone 分发回 null（没有「多个检出」这回事，路径不该出现）", () => {
+    expect(checkoutIdentity(String.raw`C:\app\standalone`, false)).toEqual({
+      checkoutRoot: null,
+      checkoutName: null,
+    });
+  });
+
+  it("checkoutIdentity：开发检出取目录名，路径按原样回", () => {
+    /* 用 `path.resolve` 造路径，不在断言里写死 `G:\…`：`checkoutIdentity` 取的是
+     * `path.basename(root)`（平台语义），写死 Windows 形态在 Linux 上会把整条路径
+     * 当成目录名 —— 这条用例要判的是「取目录名」这件事，不是某一台机器的盘符。 */
+    const root = path.resolve("/repo/comfy-app-t3-branch1");
+    expect(checkoutIdentity(root, true)).toEqual({
+      checkoutRoot: root,
+      checkoutName: "comfy-app-t3-branch1",
+    });
   });
 });
 

@@ -1,5 +1,8 @@
+import path from "node:path";
+
 import { NextResponse } from "next/server";
 
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { getServerBootId, getServerRunId } from "~/lib/shell/dev-server-id";
 
 export const runtime = "nodejs";
@@ -69,15 +72,36 @@ function requestServerPort(request: Request): string {
 }
 
 /**
+ * 这份进程的**检出身份**（开发检出才有）：目录名 + 完整路径。
+ *
+ * 放这条端点而不是新开一条：它回答的本来就是「这个进程是谁」（bootId / runId），
+ * 而「跑的是哪个目录」是同一类事实、同一份轮询就够（底部状态栏每 2s 探一次）。
+ * 判据仍是 `isDevCheckout()` 一处 —— standalone 分发回 `null`，那时没有「多个
+ * 检出」这回事，本机路径也不该出现在界面上。
+ */
+export function checkoutIdentity(
+  root: string,
+  devCheckout: boolean,
+): { checkoutName: string | null; checkoutRoot: string | null } {
+  if (!devCheckout) {
+    return { checkoutName: null, checkoutRoot: null };
+  }
+  return { checkoutName: path.basename(root), checkoutRoot: root };
+}
+
+/**
  * 端点：GET /api/dev/server-id —— 回 bootId（「真正重启」的权威信号，区分网络抖动与真重启）
  * 与本次启动 runId（launcher 产出，消息中心按「每一次启动」分组；须与 bootId 同一次探测回来，
  * 否则刚恢复时会拿旧 runId 盖错组）。拿不到 runId 给 null（没走 launcher），不编值。
+ * 另回 checkoutRoot / checkoutName（检出形态才有，见 {@link checkoutIdentity}）。
  */
 export function GET(request: Request) {
+  const root = process.cwd();
   return NextResponse.json(
     {
       bootId: getServerBootId(),
       runId: getServerRunId(),
+      ...checkoutIdentity(root, isDevCheckout(root)),
     },
     {
       headers: loopbackCorsHeaders(request.headers.get("origin"), requestServerPort(request)),

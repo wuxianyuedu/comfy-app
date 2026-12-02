@@ -6,10 +6,16 @@
 // 这里只做「取事实 → 调判据」的接线，便于 renderHook 断言。
 
 import { deriveDevServerStatus, type DevServerStatus } from "~/lib/shell/dev-server-status";
+import type { DevCheckoutIdentity } from "~/lib/shell/dev-checkout-identity";
 
 import { useDevServerLiveness } from "./use-dev-server-liveness";
 
 export type DevServerStatusViewModel = {
+  /**
+   * 这份进程跑的是**哪个检出**（开发检出才有；standalone 为 null）。
+   * 多个实例同时开着时，底部状态栏靠它说清「这个窗口是哪份代码」（ISSUE #5683）。
+   */
+  checkout: DevCheckoutIdentity | null;
   /**
    * 当前是哪一次**启动**（launcher 的 runId）。
    * 消息中心用它把历史消息按「每一次启动」分组，并标出哪一组是当前这一次
@@ -46,6 +52,7 @@ export function useDevServerStatus(): DevServerStatusViewModel {
     processAlive,
     everOnline,
     currentRunId,
+    checkout,
     unprobedMs,
   } = useDevServerLiveness();
   const derived = deriveDevServerStatus({
@@ -68,6 +75,7 @@ export function useDevServerStatus(): DevServerStatusViewModel {
     lastExitAt,
     processIsNew,
     currentRunId,
+    checkout,
     unprobedMs,
   };
 }
