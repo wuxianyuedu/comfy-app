@@ -115,18 +115,25 @@ export function WidgetControl({
       ) : null;
 
       if (compact) {
-        /* 步进器封顶 180px：4 位整数仍放得下（8.0 + 两个按钮 ≈ 150px），
-         * 余下的卡片宽度留给标签列，避免「宽度 / 高度 / 步数」被截断。 */
+        /* 步进器封顶 180px、但不封底（ISSUE #5665）：「min-w-30」把下限写死在
+         * 120px，而 `NumberField` 自己就有 2×24px 按钮 + 1ch 输入下限 —— 两者
+         * 叠加会让「步进器 + chip」在窄行里溢出容器（seed 的 15 位数正是这么被
+         * 挤掉末尾、`＋` 顶着圆角的）。这里只留上限与 `min-w-0`（允许 flex 把
+         * 它压到自己的下限），`shrink-0` 的 chip 才是不能被压的那一个。 */
         return (
-          <div className="flex items-center gap-1.5">
-            <div className="max-w-45 min-w-30">{stepper}</div>
+          <div className="flex items-center gap-2">
+            <div className="max-w-45 min-w-0 flex-1">{stepper}</div>
             {seedButton}
           </div>
         );
       }
+      /* 宽版同样包一层可压缩的槽位：`flex-1 + min-w-0` 不定下限，让「chip 定宽、
+       * 步进器吃剩余」成为分配规则 —— 这一层对**所有**数值行都成立，不然
+       * 「seed 行能压缩、普通数值行还是 180px 死宽」又是一种新的不一致。
+       * 间距 8px 与同一行的 chip / 下拉触发器对齐。 */
       return (
-        <div className={isSeed ? "mt-1 flex items-center gap-1.5" : "mt-1"}>
-          <div className={isSeed ? "flex-1" : undefined}>{stepper}</div>
+        <div className="mt-1 flex items-center gap-2">
+          <div className="min-w-0 flex-1">{stepper}</div>
           {seedButton}
         </div>
       );
@@ -136,9 +143,15 @@ export function WidgetControl({
       /* value 是 unknown：开关态只收一次真值，下面五处统一用它。 */
       const on = Boolean(value);
       return (
+        /* 高度**显式**写在 `h-` 上、且 `h-auto` 不能出现（ISSUE #5665）：此前
+           compact 档写 `h-[28px]`、宽版写 `h-7.5`（30px），两档都比同一列里的
+           文本输入（`inputCls` 的 `p-2.5` + 11px 正文 ≈ 40px）、下拉（28px）矮，
+           于是「开启 / 关闭」那一行在列里永远凹进去一块。现在统一 32px：
+           比下拉高 4px（它里面还套着一颗 14px 的开关轨道，30px 会贴着上下边框）、
+           与同类布尔行同高，`h-auto` 会把这个刻度让给内容撑高 —— 本行不许撑高。 */
         <Button
           aria-checked={value === true}
-          className={`nodrag nopan bg-canvas-deep hover:bg-surface-2 ${compact ? "h-[28px] px-2.5" : "mt-1 h-7.5 px-3"} w-full justify-between rounded-md text-xs ${
+          className={`nodrag nopan bg-canvas-deep hover:bg-surface-2 ${compact ? "h-8 px-2.5" : "mt-1 h-8 px-3"} w-full justify-between rounded-md text-xs ${
             on ? "text-success-strong" : "text-ink-muted"
           } ${missingRequired ? "ring-destructive/50 ring-1" : ""}`}
           disabled={disabled}
@@ -174,8 +187,11 @@ export function WidgetControl({
       return (
         <div className={compact ? "" : "mt-1"}>
           <Button
+            /* 上传按钮同样是**刻度**（ISSUE #5665 的同一条：`h-auto` + `py-0.5` 的
+             形态会让按钮只有 14~17px 高、文字几乎贴边）：两档都钉 32px，宽版
+             用 `py-1.5` 撑出内边距，不再靠 `h-auto` 让字号自己决定高度。 */
             className={`nodrag nopan bg-canvas-deep hover:bg-surface-2 text-ink-soft hover:text-ink-bright text-2xs gap-1.5 rounded-md px-2.5 ${
-              compact ? "h-[28px] w-full" : "h-auto py-1.5"
+              compact ? "h-8 w-full" : "h-8 py-1.5"
             } ${missingRequired ? "ring-destructive/50 ring-1" : ""}`}
             disabled={disabled || uploading}
             onClick={onPickFile}

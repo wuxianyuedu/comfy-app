@@ -185,8 +185,12 @@ export function WorkflowIoPreviewPanel({
     }
   }, [effectiveMode, workflowIO, ioApi]);
 
+  /* `h-6`（24px）而不是 `py-0.5 + h-auto`：11px 字 + 上下各 2px 内边距 + 2px 边框
+   *  只有 18.5px，与同一行的「选择模式」下拉（24px）、关闭按钮（24px）并排时明显
+   *  矮一截，字也几乎贴着边框 —— 这是 #5665「类似这种 ui 显示没对齐或者按钮高度
+   *  过小」的同一类。钉成整数刻度后整行同高。 */
   const tabClass = (active: boolean) =>
-    `shrink-0 rounded-md border px-1.5 py-0.5 text-2xs transition-colors ${
+    `h-6 shrink-0 rounded-md border px-1.5 text-2xs transition-colors ${
       active
         ? "border-info/50 bg-info/15 text-info-strong"
         : "border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright"
@@ -217,7 +221,10 @@ export function WorkflowIoPreviewPanel({
           {hasModeOverrides && (
             <Hint label={`把模式「${modeLabel(effectiveMode ?? "")}」的全部参数恢复到通用默认值`}>
               <Button
-                className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs h-auto rounded-md px-1.5 py-0.5"
+                /* 与同一行右侧的关闭按钮（`size="icon-xs"` = 24px）同刻度：
+                   `h-auto + py-0.5` 撑出 18.5px，两颗按钮在标题行里一高一矮、
+                   11px 的文字几乎贴着上下边框（ISSUE #5665 的同一条）。 */
+                className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs h-6 rounded-md px-1.5"
                 onClick={resetActiveModeOverrides}
                 size="xs"
                 variant="outline"
@@ -244,7 +251,7 @@ export function WorkflowIoPreviewPanel({
             <span className="flex shrink-0 items-center gap-0.5" key={code}>
               <Hint label={code}>
                 <Button
-                  className={`${tabClass(effectiveMode === code)} h-auto`}
+                  className={tabClass(effectiveMode === code)}
                   onClick={() => {
                     setActiveMode(code);
                   }}

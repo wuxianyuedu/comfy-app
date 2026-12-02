@@ -229,8 +229,12 @@ export function WorkflowLibraryIoPanel({
     return map;
   }, [previewIO, effectiveMode]);
 
+  /* `h-6` 而不是 `py-1 + h-auto`：11px 正文字高 16.5px 时，`py-1` 撑出来的是
+   *  24.5px 的**小数**高度，同一行里并排的几枚页签各自的文字高度细化值不同，
+   *  取整方向就不同 —— 实测会出现「这枚 25px、那枚 24px」的 1px 错位。钉成整数
+   *  刻度后，页签行与右侧「选择模式」下拉（`size="xs"` = 24px）同高。 */
   const tabClass = (active: boolean) =>
-    `shrink-0 rounded-md border px-2 py-1 text-2xs transition-colors ${
+    `h-6 shrink-0 rounded-md border px-2 text-2xs transition-colors ${
       active
         ? "border-info/50 bg-info/15 text-info-strong"
         : "border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright"
@@ -252,7 +256,10 @@ export function WorkflowLibraryIoPanel({
         {hasModeOverrides && (
           <Hint label={`把模式「${modeLabel(effectiveMode ?? "")}」的全部参数恢复到通用默认值`}>
             <Button
-              className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs h-auto shrink-0 rounded-md px-1.5 py-0.5"
+              /* 与面板里其余小按钮同一刻度（24px）：`h-auto + py-0.5` 时这颗按
+                 11px 字撑出 18.5px，旁边 `/api` 徽标行里的 chip 一并变矮，整条
+                 标题行看着参差不齐（ISSUE #5665 的同一条）。 */
+              className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs h-6 shrink-0 rounded-md px-1.5"
               onClick={handleReset}
               size="xs"
               variant="outline"
@@ -272,7 +279,7 @@ export function WorkflowLibraryIoPanel({
         {modes.map((code) => (
           <Hint key={code} label={code}>
             <Button
-              className={`${tabClass(effectiveMode === code)} h-auto`}
+              className={tabClass(effectiveMode === code)}
               onClick={() => {
                 onActiveModeChange(code);
               }}
