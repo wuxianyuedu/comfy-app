@@ -397,6 +397,9 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
     expect(rootClasses).toContain("focus-within:rounded-b-none");
     expect(rootClasses).toContain("hover:border-b-0");
     expect(rootClasses).toContain("focus-within:border-b-0");
+    /* 悬停/焦点时紫色边框高亮，面板同色衔接。 */
+    expect(rootClasses).toContain("hover:border-primary");
+    expect(rootClasses).toContain("focus-within:border-primary");
 
     const panel = document.querySelector<HTMLElement>('[data-hover-panel="true"]');
     /* 面板补左右/下三边边框（顶部由 actionBar 的 border-t 分隔），外扩 1px 与卡片
@@ -407,6 +410,8 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
     expect(panelClasses).toContain("-inset-x-px");
     expect(panelClasses).toContain("group-hover:bg-subtle");
     expect(panelClasses).toContain("group-focus-within:bg-subtle");
+    expect(panelClasses).toContain("group-hover:border-primary");
+    expect(panelClasses).toContain("group-focus-within:border-primary");
     expect(panelClasses).not.toContain("border-t");
   });
 
