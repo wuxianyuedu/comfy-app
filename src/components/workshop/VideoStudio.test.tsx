@@ -54,6 +54,7 @@ const catalogCandidates: Array<TestCandidate> = [
       modelTags: ["wan-video"],
       modes: ["T2V", "I2V"],
       name: "wan-video 视频工作流",
+      source: "disk",
     },
   },
   { baseUrl: "https://api.example.com", kind: "video", local: false, name: "kling-2" },

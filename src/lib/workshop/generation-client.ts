@@ -142,6 +142,9 @@ export async function fetchTaskSnapshot(taskId: string): Promise<TaskSnapshot | 
  *  工坊按当前阶段只展示对应类别下的工作流。 */
 export type WorkshopWorkflowCategory = "image" | "video";
 
+/** 工作流库来源：磁盘临时版 / 官方固件 / 用户云端存档。 */
+export type WorkshopWorkflowSource = "disk" | "official" | "cloud";
+
 /** 工作流库里的一个可选工作流（工坊「生成资源」下拉用）。 */
 export type WorkshopWorkflowOption = {
   /** 服务端富化的内容类别（image / video / audio；未知按 image 处理）。 */
@@ -157,6 +160,8 @@ export type WorkshopWorkflowOption = {
   /** 工作流库落库的 paramMap（含落点线与尺寸来源声明）——测试页据此判断
    *  「尺寸是否由首张参考图决定」，与封装页读同一份事实。 */
   paramMap?: Record<string, unknown>;
+  /** 工作流库来源；测试模型树据此区分磁盘 / 官方 / 云端。 */
+  source: WorkshopWorkflowSource;
   taskType?: string;
 };
 
@@ -192,6 +197,16 @@ function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption 
     paramMap: isPlainRecord(row.paramMap) ? row.paramMap : null,
     mode: typeof mode === "string" ? mode : null,
   }).ready;
+  /* 有磁盘路径的一律是临时版；在线行再按官方 / 云端分档。
+   * 老载荷缺 source 时用 origin 兜底，默认与工作流库一致落云端。 */
+  const source: WorkshopWorkflowSource =
+    typeof row.sourcePath === "string" && row.sourcePath !== ""
+      ? "disk"
+      : row.source === "disk" || row.source === "official" || row.source === "cloud"
+        ? row.source
+        : row.origin === "official"
+          ? "official"
+          : "cloud";
   return {
     id,
     name,
@@ -200,6 +215,7 @@ function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption 
     modes,
     modelTags,
     encapsulationReady,
+    source,
     ...(isPlainRecord(row.paramMap) ? { paramMap: row.paramMap } : {}),
   };
 }

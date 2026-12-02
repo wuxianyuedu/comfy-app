@@ -1,5 +1,4 @@
-// 树形菜单纯构建的行为测试（ISSUE #4916）：三种布局的分组、多模式候选的叶子
-// 展开与同值去重；「按来源」按本地 / 远端分组后仍按用途 → 模式 → 模型展开。
+// 树形菜单纯构建的行为测试：三种布局的分组、多模式候选的叶子展开与同值去重。
 import { describe, expect, it } from "vitest";
 
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
@@ -18,6 +17,7 @@ function workflowCand(
   name: string,
   kind: "image" | "video",
   modes: Array<string>,
+  source: WorkshopWorkflowOption["source"],
 ): TestCandidate {
   const workflow: WorkshopWorkflowOption = {
     category: kind,
@@ -26,6 +26,7 @@ function workflowCand(
     modelTags: [name],
     modes,
     name: `工作流 ${id}`,
+    source,
     taskType: modes[0],
   };
   return { baseUrl: null, kind, local: true, name, workflow };
@@ -35,16 +36,14 @@ describe("modelTreeEntriesForKind", () => {
   it("工作流候选按 modes 声明展开成多片叶子", () => {
     const entries = modelTreeEntriesForKind({
       adaptersByModel: undefined,
-      candidates: [workflowCand("wf1", "z-image", "image", ["T2I", "I2I"])],
+      candidates: [workflowCand("wf1", "z-image", "image", ["T2I", "I2I"], "disk")],
       kind: "image",
     });
-    expect(entries.map((e) => [e.value, e.mode])).toEqual([
+    expect(entries.map((entry) => [entry.value, entry.mode])).toEqual([
       ["wf::wf1", "T2I"],
       ["wf::wf1", "I2I"],
     ]);
-    expect(entries[0]?.label).toBe("z-image");
-    expect(entries[0]?.modelName).toBe("z-image");
-    expect(entries[0]?.local).toBe(true);
+    expect(entries[0]).toMatchObject({ label: "z-image", modelName: "z-image", source: "disk" });
   });
 
   it("远端候选按已配适配器展开，注册表之外的模式码不进树", () => {
@@ -56,7 +55,8 @@ describe("modelTreeEntriesForKind", () => {
       candidates: [remote("agnes", "image")],
       kind: "image",
     });
-    expect(entries.map((e) => e.mode)).toEqual(["T2I", "I2I"]);
+    expect(entries.map((entry) => entry.mode)).toEqual(["T2I", "I2I"]);
+    expect(entries.every((entry) => entry.source === "remote")).toBe(true);
   });
 
   it("对话候选没有模式维度：一条候选一片叶子（mode 为空串）", () => {
@@ -72,6 +72,7 @@ describe("modelTreeEntriesForKind", () => {
         local: false,
         mode: "",
         modelName: "minimax_h3",
+        source: "remote",
         value: "minimax_h3",
       },
     ]);
@@ -82,19 +83,30 @@ describe("buildModelTree", () => {
   const entries: Array<ModelTreeEntry> = [
     {
       kind: "image",
-      label: "z-image · 工作流 wf1",
+      label: "z-image",
       local: true,
       mode: "T2I",
       modelName: "z-image",
+      source: "disk",
       value: "wf::wf1",
     },
     {
       kind: "image",
-      label: "z-image · 工作流 wf2",
+      label: "z-image",
       local: true,
       mode: "I2I",
       modelName: "z-image",
+      source: "official",
       value: "wf::wf2",
+    },
+    {
+      kind: "image",
+      label: "z-image",
+      local: true,
+      mode: "T2I",
+      modelName: "z-image",
+      source: "cloud",
+      value: "wf::wf3",
     },
     {
       kind: "image",
@@ -102,6 +114,7 @@ describe("buildModelTree", () => {
       local: false,
       mode: "T2I",
       modelName: "agnes-image",
+      source: "remote",
       value: "agnes",
     },
     {
@@ -110,6 +123,7 @@ describe("buildModelTree", () => {
       local: false,
       mode: "T2V",
       modelName: "nova-video",
+      source: "remote",
       value: "nova",
     },
     {
@@ -118,108 +132,89 @@ describe("buildModelTree", () => {
       local: true,
       mode: "",
       modelName: "minimax_h3",
+      source: "local",
       value: "minimax_h3",
     },
   ];
 
-  it("按用途：用途 → 模式 → 模型；对话直接挂模型叶", () => {
+  it("按用途：用途 → 模式 → 模型 → 来源，对话没有模式层", () => {
     const tree = buildModelTree("kind", entries);
-    expect(tree.map((n) => n.label)).toEqual(["图片", "视频", "对话"]);
+    expect(tree.map((node) => node.label)).toEqual(["图片", "视频", "对话"]);
     const image = tree[0];
-    expect(image?.children.map((n) => n.label)).toEqual(["文生图", "图像编辑"]);
+    expect(image?.children.map((node) => node.label)).toEqual(["文生图", "图像编辑"]);
     const t2i = image?.children[0];
-    expect(t2i?.children.map((n) => n.entry?.value)).toEqual(["wf::wf1", "agnes"]);
+    expect(t2i?.children.map((node) => node.label)).toEqual(["z-image", "agnes-image"]);
+    const zImage = t2i?.children[0];
+    expect(zImage?.children.map((node) => node.label)).toEqual(["磁盘", "云端"]);
+    expect(zImage?.children.map((node) => node.children[0]?.entry?.value)).toEqual([
+      "wf::wf1",
+      "wf::wf3",
+    ]);
     const chat = tree[2];
-    expect(chat?.children[0]?.entry?.value).toBe("minimax_h3");
+    expect(chat?.children[0]?.label).toBe("minimax_h3");
+    expect(chat?.children[0]?.children[0]?.children[0]?.entry?.value).toBe("minimax_h3");
   });
 
-  it("按来源：本地 / 远端各自按用途 → 模式 → 模型展开，与按用途同构", () => {
+  it("按来源：磁盘 / 官方 / 云端 / 远端 / 本地各自按用途与模式展开", () => {
     const tree = buildModelTree("source", entries);
-    expect(tree.map((n) => n.label)).toEqual(["本地模型", "远端模型"]);
-
-    const localGroup = tree[0];
-    expect(localGroup?.key).toBe("source:local");
-    expect(localGroup?.local).toBe(true);
-    expect(localGroup?.children.map((n) => n.label)).toEqual(["图片", "对话"]);
-    const localImage = localGroup?.children[0];
-    expect(localImage?.key).toBe("source:local:kind:image");
-    expect(localImage?.children.map((n) => n.label)).toEqual(["文生图", "图像编辑"]);
-    expect(localImage?.children[0]?.key).toBe("source:local:kind:image:T2I");
-    expect(localImage?.children[0]?.children.map((n) => n.entry?.value)).toEqual(["wf::wf1"]);
-    expect(localImage?.children[1]?.children.map((n) => n.entry?.value)).toEqual(["wf::wf2"]);
-    /* 对话没有模式层：叶直接挂在用途下。 */
-    expect(localGroup?.children[1]?.children[0]?.entry?.value).toBe("minimax_h3");
-
-    const remoteGroup = tree[1];
-    expect(remoteGroup?.key).toBe("source:remote");
-    expect(remoteGroup?.local).toBe(false);
-    /* 视频与图片同口径镜像，不只图片有模式层。 */
-    expect(remoteGroup?.children.map((n) => n.label)).toEqual(["图片", "视频"]);
-    const remoteImage = remoteGroup?.children[0];
-    expect(remoteImage?.children.map((n) => n.label)).toEqual(["文生图"]);
-    expect(remoteImage?.children[0]?.children[0]?.entry?.value).toBe("agnes");
-    const remoteVideo = remoteGroup?.children[1];
-    expect(remoteVideo?.children.map((n) => n.label)).toEqual(["文生视频"]);
-    expect(remoteVideo?.children[0]?.children[0]?.entry?.value).toBe("nova");
-  });
-
-  it("按来源：多模式候选在每个模式组各列一次，同模式组内同取值不重复", () => {
-    const withDup: Array<ModelTreeEntry> = [
-      ...entries,
-      {
-        kind: "image",
-        label: "agnes-image",
-        local: false,
-        mode: "I2I",
-        modelName: "agnes-image",
-        value: "agnes",
-      },
-      {
-        kind: "image",
-        label: "agnes-image（重复条目）",
-        local: false,
-        mode: "I2I",
-        modelName: "agnes-image",
-        value: "agnes",
-      },
-    ];
-    const tree = buildModelTree("source", withDup);
-    const remoteImage = tree[1]?.children[0];
-    expect(remoteImage?.children.map((n) => n.label)).toEqual(["文生图", "图像编辑"]);
-    expect(remoteImage?.children[0]?.children.map((n) => n.entry?.value)).toEqual(["agnes"]);
-    expect(remoteImage?.children[1]?.children.map((n) => n.entry?.value)).toEqual(["agnes"]);
+    expect(tree.map((node) => node.label)).toEqual(["磁盘", "官方", "云端", "远端", "本地"]);
+    const disk = tree[0];
+    expect(disk?.key).toBe("source:disk");
+    expect(disk?.children.map((node) => node.label)).toEqual(["图片"]);
+    expect(
+      disk?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
+    ).toBe("wf::wf1");
+    const official = tree[1];
+    expect(official?.children[0]?.children[0]?.label).toBe("图像编辑");
+    expect(
+      official?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
+    ).toBe("wf::wf2");
+    const remoteGroup = tree[3];
+    expect(remoteGroup?.children.map((node) => node.label)).toEqual(["图片", "视频"]);
+    expect(
+      remoteGroup?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
+    ).toBe("agnes");
   });
 
   it("按来源：没有候选的来源组不出现", () => {
     const tree = buildModelTree(
       "source",
-      entries.filter((e) => e.local),
+      entries.filter((entry) => entry.source === "remote"),
     );
-    expect(tree.map((n) => n.label)).toEqual(["本地模型"]);
+    expect(tree.map((node) => node.label)).toEqual(["远端"]);
   });
 
-  it("按模型：模型名 → 模式（模式即叶子，无第三层）；来源不同的同名模型不混组", () => {
-    const withClash: Array<ModelTreeEntry> = [
+  it("按模型：模型 → 模式 → 来源，同模型同模式的多来源都保留", () => {
+    const withRemoteClash: Array<ModelTreeEntry> = [
       ...entries,
       {
         kind: "image",
-        label: "z-image（远端）",
+        label: "z-image",
         local: false,
         mode: "T2I",
         modelName: "z-image",
+        source: "remote",
         value: "z-image-remote",
       },
     ];
-    const tree = buildModelTree("model", withClash);
-    const zImageGroups = tree.filter((n) => n.label === "z-image");
-    expect(zImageGroups).toHaveLength(2);
-    const localZ = zImageGroups.find((n) => n.local === true);
-    expect(localZ?.children.map((n) => n.label)).toEqual(["文生图", "图像编辑"]);
-    /* 模式节点自己就是叶子（带 entry、无 children），不再套一层重复模型名。 */
-    expect(localZ?.children.every((n) => n.children.length === 0 && n.entry !== undefined)).toBe(
-      true,
-    );
-    expect(localZ?.children[0]?.entry?.value).toBe("wf::wf1");
-    expect(localZ?.children[1]?.entry?.value).toBe("wf::wf2");
+    const tree = buildModelTree("model", withRemoteClash);
+    const zImageGroups = tree.filter((node) => node.label === "z-image");
+    expect(zImageGroups).toHaveLength(1);
+    const zImage = zImageGroups[0];
+    expect(zImage?.children.map((node) => node.label)).toEqual(["文生图", "图像编辑"]);
+    const t2i = zImage?.children[0];
+    expect(t2i?.children.map((node) => node.label)).toEqual(["磁盘", "云端", "远端"]);
+    expect(t2i?.children.map((node) => node.children[0]?.entry?.value)).toEqual([
+      "wf::wf1",
+      "wf::wf3",
+      "z-image-remote",
+    ]);
+  });
+
+  it("按模型：同来源同模式同取值只出现一次", () => {
+    const tree = buildModelTree("model", [...entries, entries[0]!]);
+    const zImage = tree.find((node) => node.label === "z-image");
+    const disk = zImage?.children[0]?.children.find((node) => node.label === "磁盘");
+    expect(disk?.children).toHaveLength(1);
   });
 });

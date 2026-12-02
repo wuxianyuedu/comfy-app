@@ -673,7 +673,8 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     category: "image",
     modes: ["T2I"],
     taskType: "T2I",
-    modelTags: [],
+    modelTags: ["workflow-image"],
+    source: "disk",
     encapsulationReady: true,
   };
 
@@ -929,20 +930,23 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     });
   });
 
-  it("工作流候选显示模型名（模型标签）而非工作流名；同标签多工作流用工作流名消歧（#4080 评论 17）", () => {
+  it("工作流候选只显示模型名；同标签不追加工作流名，无标签工作流被过滤", () => {
     workflowsData = [
       { ...WF_IMAGE, name: "image_z_image_int8_t2i", modelTags: ["z-image"] },
       { ...WF_IMAGE, id: "wf-3", name: "image_z_image_v2", modelTags: ["z-image"] },
       { ...WF_IMAGE, id: "wf-4", name: "image_no_tag", modelTags: [] },
     ];
     const { result } = renderModelTest();
-    /* 下拉显示名：模型标签优先；同标签多工作流用工作流名消歧；无标签退工作流名。 */
     expect(result.current.candidateLabels).toEqual({
       "agnes-image": "agnes-image",
       "wf::wf-1": "z-image",
-      "wf::wf-3": "z-image · image_z_image_v2",
-      "wf::wf-4": "image_no_tag",
+      "wf::wf-3": "z-image",
     });
+    expect(
+      result.current.candidates.flatMap((candidate) =>
+        candidate.workflow === undefined ? [] : [candidate.workflow.id],
+      ),
+    ).toEqual(["wf-1", "wf-3"]);
   });
 
   it("切换模型保留各自已填参数（#4080 评论 19）", () => {
@@ -1226,7 +1230,8 @@ describe("useModelTest：历史「重试」的带参预填（#4841）", () => {
     category: "image",
     modes: ["T2I"],
     taskType: "T2I",
-    modelTags: [],
+    modelTags: ["workflow-image"],
+    source: "disk",
     encapsulationReady: true,
   };
   const REPRINT: ModelTestRetryPayload = {
