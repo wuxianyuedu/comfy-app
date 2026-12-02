@@ -114,6 +114,38 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
   });
 });
 
+describe("HistoryTaskCard 产物数量角标（#5702）", () => {
+  it("多产物显示「N 张」角标；单产物不显示", () => {
+    renderCard({
+      task: {
+        ...task,
+        cover: "/api/generated/t1/a.png",
+        mediaType: "image",
+        outputCount: 3,
+      },
+    });
+    expect(screen.getByLabelText("共 3 个产物")).toHaveTextContent("3 张");
+    cleanup();
+
+    renderCard({
+      task: { ...task, cover: "/api/generated/t1/a.png", mediaType: "image", outputCount: 1 },
+    });
+    expect(screen.queryByLabelText(/共 \d+ 个产物/)).toBeNull();
+  });
+
+  it("视频任务按个计数（视频行不显示「张」）", () => {
+    renderCard({
+      task: {
+        ...task,
+        cover: "/api/generated/t1/clip.mp4",
+        mediaType: "video",
+        outputCount: 2,
+      },
+    });
+    expect(screen.getByLabelText("共 2 个产物")).toHaveTextContent("2 个");
+  });
+});
+
 describe("HistoryTaskCard memo（ISSUE #4559）", () => {
   /* 「静止卡短路」本身是 React.memo 的框架契约；这里锁的是**我们的决定**：
      这张卡必须保持 memo 包裹。摘掉它，配合每 1.5s 换拍的进度源，

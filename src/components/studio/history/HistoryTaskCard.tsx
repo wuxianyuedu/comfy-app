@@ -157,6 +157,15 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   const referenceImages = task.referenceImages ?? [];
   const sizeText = task.sizeText ?? null;
   const durationText = task.durationText ?? null;
+  /* 产物数量（#5702）：task.images 已随列表装载，卡片只读行数做角标；
+   * 单产物不显示，多产物才在封面右上角标「N 张 / N 个」。 */
+  const outputCount = task.outputCount ?? 0;
+  const outputUnit =
+    task.mediaType === "video" ||
+    task.mediaType === "audio" ||
+    (task.mediaType === undefined && task.cover !== null && isVideo(task.cover))
+      ? "个"
+      : "张";
   /* 实验开关（#5415 / #5607 用户反馈）：悬停展开的**内容不改卡片占位**。
    * 旧做法用 `grid-rows-[0fr] → [1fr]` 在卡内展开，行高跟着变；现在错误条与
    * 动作排收进一个绝对定位面板，悬停 / 键盘聚焦时盖在卡片下方的格子之上。
@@ -353,6 +362,16 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             ) : (
               <span className="text-ink-fainter flex size-full items-center justify-center text-xs">
                 {failed ? "失败" : "无图"}
+              </span>
+            )}
+            {/* 多产物数量角标（#5702）：只读列表已装载的 images 行数，不新增请求。
+                单产物不显示；点角标与点封面一样穿透到查看器。 */}
+            {outputCount > 1 && (
+              <span
+                aria-label={`共 ${outputCount} 个产物`}
+                className="bg-canvas-deep/85 text-ink-bright text-2xs pointer-events-none absolute top-1 right-1 rounded-full px-1.5 py-0.5 tabular-nums"
+              >
+                {outputCount} {outputUnit}
               </span>
             )}
             {/* 进行中：底部进度条（卡片下缘的一条装饰条：无轨道底色、方角，

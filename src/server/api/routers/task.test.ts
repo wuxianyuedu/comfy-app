@@ -290,7 +290,37 @@ describe("task.list", () => {
     expect(img.mediaType).toBe("image");
     expect(img.progress).toBe(1);
     expect(img.error).toBeNull();
+    expect(img.outputCount).toBe(1);
     expect(res.tasks[1]!.mediaType).toBe("video"); // taskType "T2V" → /2V$/ 兜底
+    expect(res.tasks[1]!.outputCount).toBe(1);
+  });
+
+  it("outputCount 来自已装载的 task.images 行数：多图 / 多视频都按个计数（#5702）", async () => {
+    seedTask(tdb, {
+      id: "task-multi-image",
+      userId: "user-a",
+      images: [
+        COVER("img-a", "/generated/multi/a.png"),
+        { ...COVER("img-b", "/generated/multi/b.png"), isCover: false, sortIndex: 1 },
+        { ...COVER("img-c", "/generated/multi/c.png"), isCover: false, sortIndex: 2 },
+      ],
+    });
+    seedTask(tdb, {
+      id: "task-multi-video",
+      userId: "user-a",
+      type: "T2V",
+      images: [
+        COVER("vid-a", "/generated/multi/a.mp4", "video"),
+        {
+          ...COVER("vid-b", "/generated/multi/b.mp4", "video"),
+          isCover: false,
+          sortIndex: 1,
+        },
+      ],
+    });
+    const res = await createCaller(makeCtx()).list({});
+    expect(res.tasks.find((task) => task.id === "task-multi-image")?.outputCount).toBe(3);
+    expect(res.tasks.find((task) => task.id === "task-multi-video")?.outputCount).toBe(2);
   });
 
   it("视频不排在首位时 videoPath 仍指到那个文件（cover / mediaType 都答不了这一列）", async () => {
