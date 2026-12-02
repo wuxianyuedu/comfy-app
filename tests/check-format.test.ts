@@ -598,10 +598,9 @@ describe("oxfmt 格式判据 --changed 改动面档", () => {
     expect(r.output).not.toContain("[ok] oxfmt 格式");
   });
 
-  test("只判已提交的改动：未提交的脏文件不在改动面（提交那一刻由 --staged 判）", ({ repo }) => {
-    /* 这是 `git diff <基线>...HEAD` 的定义边界，不是漏洞：改动面档跑在 push/CI
-     * 那两跳上，那里的一切都已提交；提交瞬间的干净由 `--staged` 档背书。
-     * 钉住它，防止将来有人把「未提交」悄悄混进改动面造成两档重复判。 */
+  test("未跟踪的脏文件也进改动面（#5628：提交前 `format:check` 要有对象）", ({ repo }) => {
+    /* 旧口径只读 `<基线>...HEAD`，于是「改完还没 git add」时它报 0 个改动文件并跳过。
+     * 现在改动面 = 已提交区间 ∪ 暂存 / 未暂存 / 未跟踪；这条钉住未跟踪那一档。 */
     repo.write("src/lib/keep.ts", CLEAN);
     repo.git("add", "-A");
     repo.commit("clean-baseline");
@@ -610,7 +609,47 @@ describe("oxfmt 格式判据 --changed 改动面档", () => {
     const r = repo.run(["--changed"], {
       env: { CNB_PULL_REQUEST_TARGET_SHA: base },
     });
-    expect(r.code).toBe(0);
-    expect(r.output).toContain("未触及扫描面");
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("src/lib/fresh.ts");
+    expect(r.output).toContain("未暂存 / 未跟踪");
+  });
+
+  test("已暂存但未提交的脏文件也进改动面（#5628）", ({ repo }) => {
+    repo.write("src/lib/keep.ts", CLEAN);
+    repo.git("add", "-A");
+    repo.commit("clean-baseline");
+    const base = gitSha(repo.dir);
+    repo.write("src/lib/staged.ts", DIRTY);
+    repo.git("add", "src/lib/staged.ts");
+    const r = repo.run(["--changed"], {
+      env: { CNB_PULL_REQUEST_TARGET_SHA: base },
+    });
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("src/lib/staged.ts");
+  });
+
+  test("已跟踪文件的未暂存改动也进改动面（#5628）", ({ repo }) => {
+    repo.write("src/lib/keep.ts", CLEAN);
+    repo.git("add", "-A");
+    repo.commit("clean-baseline");
+    const base = gitSha(repo.dir);
+    repo.write("src/lib/keep.ts", DIRTY);
+    const r = repo.run(["--changed"], {
+      env: { CNB_PULL_REQUEST_TARGET_SHA: base },
+    });
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("src/lib/keep.ts");
+  });
+
+  test("本地改动全是干净的 ⇒ 判过（不因「有改动」就报红）", ({ repo }) => {
+    repo.write("src/lib/keep.ts", CLEAN);
+    repo.git("add", "-A");
+    repo.commit("clean-baseline");
+    const base = gitSha(repo.dir);
+    repo.write("src/lib/clean-new.ts", CLEAN);
+    const r = repo.run(["--changed"], {
+      env: { CNB_PULL_REQUEST_TARGET_SHA: base },
+    });
+    expect(r.code, r.output).toBe(0);
   });
 });
