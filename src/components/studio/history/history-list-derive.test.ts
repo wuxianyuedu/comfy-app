@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   activityAtOf,
   countByStatus,
+  detailErrorText,
   emptyStateText,
   filterTasks,
   groupByDate,
   hasActiveTasks,
+  listErrorText,
   modeLabelOf,
   modelLabelOf,
   paginateGroups,
@@ -293,5 +295,27 @@ describe("每行列数（#5415）", () => {
   it("未量测（宽度为 0）时按一列占位，等 ResizeObserver 再重排", () => {
     expect(resolveHistoryGridColumns(4, 0)).toBe(1);
     expect(resolveHistoryGridColumns(1, 0)).toBe(1);
+  });
+});
+
+describe("失败档文案（#5697）：失败 ≠ 没有记录 / ≠ 不存在", () => {
+  it("列表读取失败：给重试出口，不说「暂无任务记录」", () => {
+    const text = listErrorText(false);
+    expect(text.title).not.toContain("暂无");
+    expect(text.title).toContain("失败");
+    expect(text.hint).toContain("重试");
+  });
+
+  it("服务不可达：文案点名本地服务，并把出口指向 ComfyUI 页", () => {
+    const text = listErrorText(true);
+    expect(text.title).toContain("本地服务");
+    expect(text.hint).toContain("ComfyUI");
+  });
+
+  it("详情失败与确实不存在分开", () => {
+    expect(detailErrorText(false).title).toContain("失败");
+    expect(detailErrorText(false).hint).toContain("重试");
+    expect(detailErrorText(true).title).toContain("不存在");
+    expect(detailErrorText(true).hint).not.toContain("重试");
   });
 });

@@ -179,3 +179,45 @@ export function emptyStateText(
     hint: "切换到「全部」可查看所有任务。",
   };
 }
+
+/**
+ * 列表**读取失败**的文案（ISSUE #5697）：与「真的没有记录」分开。
+ *
+ * 此前失败与空记录落进同一个分支（`filteredCount === 0` ⇒ 「暂无任务记录」），
+ * 用户分不清「没生成过」与「没读到」—— 前者不用管，后者得重试。现在失败有自己的
+ * 一档文案与出口（重试），空态只留给「确实没有」。
+ *
+ * `unreachable` = 这次失败是**服务不可达**（本地服务退出 / 连接被拒），
+ * 那一句要额外把出口指向「去 ComfyUI 页」（启动 / 关闭与运行状态都在那里）。
+ */
+export function listErrorText(unreachable: boolean): { hint: string; title: string } {
+  if (unreachable) {
+    return {
+      title: "本地服务未响应，读不到任务记录",
+      hint: "应用服务可能已退出或正在重启。恢复后点「重试」；要启动 / 检查后端，去「ComfyUI」页。",
+    };
+  }
+  return {
+    title: "读取任务记录失败",
+    hint: "这次请求没成功。点「重试」再读一次；已读到的内容仍在下面。",
+  };
+}
+
+/**
+ * 详情**读取失败**的文案（ISSUE #5697）：失败 ≠ 不存在。
+ *
+ * 此前两者共用一句「未找到任务。」—— 请求失败也被说成「这条任务没了」，用户
+ * 以为记录被删了。现在分开：失败给「重试」，确实不存在才说「不存在」。
+ */
+export function detailErrorText(missing: boolean): { hint: string; title: string } {
+  if (missing) {
+    return {
+      title: "任务不存在",
+      hint: "这条任务记录已被删除，或不属于当前用户。",
+    };
+  }
+  return {
+    title: "读取任务详情失败",
+    hint: "这次请求没成功。点「重试」再读一次。",
+  };
+}

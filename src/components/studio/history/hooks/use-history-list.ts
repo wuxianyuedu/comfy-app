@@ -8,6 +8,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+/* 失败文案与「这是不是服务不可达」（#5697）：两处都走 `~/lib/error-message`
+   —— 文案翻译与网络层判据共用一份词表，不在历史页另写一套正则。 */
+import { errorCode, errorMessage, isNetworkError } from "~/lib/error-message";
 /* 取消走集中出口（`task-cancel-client`）：这里此前自己挂了一份
  * `useMutation(trpc.task.cancel.mutationOptions())`，于是「取消失败怎么提示」在历史面板与画布
  * 面板各说一套（§12.14 端点收口）。取消的服务端语义见 ADR §14 D2。 */
@@ -78,16 +81,27 @@ export type HistoryListController = {
    *  key 为 FilterKey 或任务 status。 */
   counts: Record<string, number>;
   detail: TaskDetail | null;
+  /** 详情读取失败（与「不存在」分开，#5697）：null = 没失败。 */
+  detailError: string | null;
   detailId: string | null;
   detailLoading: boolean;
+  /** 详情确实不存在（服务端答 NOT_FOUND）—— 与「读取失败」分开（#5697）。 */
+  detailMissing: boolean;
   /** 空态文案（区分「一条都没有」与「当前筛选下没有」）。 */
   empty: { hint: string; title: string };
   filter: FilterKey;
   filteredCount: number;
+  /** 已经读到过数据吗（#5697）：刷新失败时为 true ⇒ 走「保留旧数据 + 轻提示」那一档，
+   *  不整页替换成错误态（用户上下文不丢）。 */
+  hasLoadedTasks: boolean;
   /** 「这一条在重试吗」的判据（收在 `useItemAction` 里，视图不再自己比较）。 */
   isRetrying: (id: string) => boolean;
   /** 这一条的动作（输出目录 / 复制去重投）正在进行吗。 */
   isRowBusy: (id: string) => boolean;
+  /** 列表读取失败（#5697）：null = 没失败。有它就不该说「暂无任务记录」。 */
+  listError: string | null;
+  /** 这次失败是**服务不可达**（本地服务退出 / 连接被拒）—— 出口要指向 ComfyUI 页。 */
+  listUnreachable: boolean;
   loading: boolean;
   /** 正在拉取下一页（滚动到底自动加载的请求在飞）。 */
   loadingMore: boolean;
@@ -112,7 +126,11 @@ export type HistoryListController = {
   /** 「重试」= 带参回到测试模型的统一输入（#4841）：用户确认后点「生成」
    *  才真正重跑，不再直接复投。 */
   retry: (task: TaskItem) => Promise<void>;
+  /** 重试读取详情（#5697）：失败态的出口。 */
+  retryDetail: () => void;
   retryingId: string | null;
+  /** 重试读取列表（#5697）：失败态的出口 —— 重新读一次，筛选与已加载页都不丢。 */
+  retryList: () => void;
   setSort: (sort: SortKey) => void;
   sort: SortKey;
   switchFilter: (filter: FilterKey) => void;
@@ -196,6 +214,22 @@ export function useHistoryList(args: {
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
+  /* ── 读取失败 ≠ 没有记录（ISSUE #5697）──────────────────────────────
+   * 此前失败与空记录落进同一分支（`filteredCount === 0` ⇒ 「暂无任务记录」），
+   * 用户分不清「没生成过」与「没读到」。这里把失败单独分一档：
+   *   · `listError` = 这次请求失败的文案（null = 没失败）；
+   *   · `listUnreachable` = 失败是**服务不可达**（本地服务退出 / 连接被拒）——
+   *     那一档的出口要指向「去 ComfyUI 页」，而不是让用户反复点重试；
+   *   · 「刷新失败但已读到过数据」时不整页替换：旧数据留在下面，上面给一条
+   *     轻提示（用户上下文不丢）。 */
+  const listError = tasksQ.isError ? errorMessage(tasksQ.error, "读取任务记录失败") : null;
+  const listUnreachable = tasksQ.isError ? isNetworkError(tasksQ.error) : false;
+  /** 已经读到过数据吗（刷新失败时为 true ⇒ 走「保留旧数据 + 轻提示」那一档）。 */
+  const hasLoadedTasks = tasksQ.data !== undefined;
+  const retryList = useCallback(() => {
+    void tasksQ.refetch();
+  }, [tasksQ]);
+
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: trpc.task.list.queryKey() });
   }, [queryClient, trpc]);
@@ -217,6 +251,14 @@ export function useHistoryList(args: {
      open 清空逻辑不再需要本地镜像 state。 */
   const detail = detailQ.isSuccess ? detailQ.data : null;
   const detailLoading = detailQ.isPending;
+  /* 详情失败与「不存在」分开（ISSUE #5697）：此前两者共用一句「未找到任务。」——
+     请求失败也被说成「这条任务没了」，用户以为记录被删了。失败给「重试」，
+     确实不存在（服务端 NOT_FOUND）才说「不存在」。 */
+  const detailError = detailQ.isError ? errorMessage(detailQ.error, "读取任务详情失败") : null;
+  const detailMissing = detailQ.isError && errorCode(detailQ.error) === "NOT_FOUND";
+  const retryDetail = useCallback(() => {
+    void detailQ.refetch();
+  }, [detailQ]);
   /* 参数可读名要按工作流 IO 的作者标签查 —— 任务行里只存了 pin 名
    *（`replace` / `aspect_ratio` / `megapixels`），那是 ComfyUI 的程序名。
    * 必须用 `workflow.detailFull`：它把落库的「勾选了哪个 pin」富化成带 label
@@ -480,6 +522,14 @@ export function useHistoryList(args: {
     loadingMore: tasksQ.isFetchingNextPage,
     canLoadMore,
     empty,
+    /* 失败档（#5697）：失败 ≠ 没有记录。 */
+    listError,
+    listUnreachable,
+    hasLoadedTasks,
+    retryList,
+    detailError,
+    detailMissing,
+    retryDetail,
     progressMap,
     retryingId: retryAction.busyId,
     isRetrying,
