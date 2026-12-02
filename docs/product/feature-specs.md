@@ -2521,3 +2521,64 @@
 - 行为与验收：与 FR-CO-03 逐条一致；两页共用 `useResearchLibrary` + `ResearchLibraryView`
   - `ResearchResultCard`，不新造第二套（规范 12 §12.12 / 硬规则 20）。
 - 落点：`src/components/studio/accessories/AccessoryLibrary.tsx`、`src/components/studio/research/**`。
+
+## 24. 团队化架构（FR-TM）
+
+> 路线裁决见 [team-architecture-roadmap.md](team-architecture-roadmap.md)。本域全部 `计划中`：
+> 「行为与验收」是本阶段拆实施单时的判据，未落地前不宣称能力在场。
+
+#### FR-TM-01 本机单用户与团队形态边界、阶段化迁移路线
+
+- 状态：计划中
+- 需求：明确本机形态是主干、团队形态是分阶段迁移目标；先质量、再团队、最后规模。
+- 行为与验收：`docs/product/team-architecture-roadmap.md` §1–§3 给出边界表与三阶段路径；
+  §6「不做」明确云同步在阶段 ③ 前不启动；路线变更同批改本篇与 catalog（README §5）。
+- 落点：`docs/product/team-architecture-roadmap.md`、`docs/product/feature-catalog.md` §2.24。
+
+#### FR-TM-02 本机形态内先行能力：评审包导出 / 导入意见、项目打包
+
+- 状态：计划中
+- 需求：不引入多用户即可在团队间交换评审意见与整个项目包。
+- 行为与验收：导出评审包含镜头 / 审批 / 批注，导入意见可回读且不覆盖原产物；
+  项目包导入导出复用既有项目 / 资产出口，不另起一套序列化；每项拆独立实施单后再改状态。
+- 落点：`docs/product/team-architecture-roadmap.md` §3（阶段 ①）；实施单另立。
+
+#### FR-TM-03 RBAC 六角色与对象级权限
+
+- 状态：计划中
+- 需求：导演 / 编剧 / 美术 / 后期 / 制片 / 观察者六角色，按项目 / 系列与对象授权。
+- 行为与验收：角色矩阵与对象级授权表在团队基础阶段单列；无角色不能读 / 写越权对象；
+  与 G-BOARD 看板只读 controller（§17）不重复实现权限。
+- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+
+#### FR-TM-04 审批权限、操作审计日志、AI 改动变更单同通道
+
+- 状态：计划中
+- 需求：审批权限与操作留痕可追溯；AI 改动变更单写进既有审计 / 历史通道，不另建日志体系。
+- 行为与验收：每次落地改动可查改了哪些对象、旧值 / 新值、runId、审批人；审计条目与
+  变更单同一出口，可一键回滚（与 G-QA-VER 联动）。
+- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+
+#### FR-TM-05 分享链接有效期 / 水印 / 下载权限
+
+- 状态：计划中
+- 需求：分享链接可设有效期、水印与是否允许下载。
+- 行为与验收：过期链接不可访问；水印与下载开关对同一对象在分享侧与审计侧读数一致。
+- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+
+#### FR-TM-06 共享存储与项目包导入导出
+
+- 状态：计划中
+- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离。
+- 行为与验收：同一资产在不同项目包中只存一份；导出包可校验完整性；权限隔离与 FR-TM-03
+  同一判据；云同步不在本条范围内。
+- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+
+#### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
+
+- 状态：计划中
+- 需求：节点池 / 多 GPU / 优先级 / 配额 / 夜间批量 / 低清→高清 / 成本估算。
+- 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
+  成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
+- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+
