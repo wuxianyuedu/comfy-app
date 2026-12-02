@@ -25,6 +25,31 @@ export function indentClass(depth = 0): string {
 }
 
 /**
+ * 分组头的吸顶档（ISSUE #5622）：滚动时钉在显示区顶部，长分组滚过去之后仍读得出
+ * 这一片项目属于哪一类。**两级共用一个高度**——一级钉在滚动区顶、二级叠在一级下沿，
+ * 高度各写一份就会在深树里错位（§16.2.4.39「同一件事只允许一处实现」）。
+ */
+export const TREE_STICKY_HEADER_SIZE = "h-8";
+
+/** 二级头的 `top` 档（= 一级头的高度），与 `TREE_STICKY_HEADER_SIZE` 同源。 */
+const TREE_STICKY_SECOND_LEVEL_TOP = "top-8";
+
+/**
+ * 第 `depth` 层分组头的吸顶 class（一级 = 0、二级 = 1）；更深的层是叶子行，不吸顶。
+ * `surface` 是这一层要盖住滚动内容的底色：卡片 / 页面 / 侧栏的底各不相同，由调用处给
+ * （写死一颗 token 等于把某一块的底色搬到别处）。底色必须不透明，否则滚过去的行会透出来。
+ */
+export function stickyTreeHeaderClass(depth: number, surface: string): string {
+  if (depth === 0) {
+    return cn("sticky top-0 z-20", TREE_STICKY_HEADER_SIZE, surface);
+  }
+  if (depth === 1) {
+    return cn("sticky z-10", TREE_STICKY_SECOND_LEVEL_TOP, TREE_STICKY_HEADER_SIZE, surface);
+  }
+  return "";
+}
+
+/**
  * 子行集合的容器 —— 一颗「有父行」的子树。它替代每层手写的 `{expanded && <div className="ml-3 border-l-2 …">}`：只在子行真属于某条父行时渲染，缩进档与引导线一次给全。
  * `className` 承载调用处特有的间隔与底色，不动缩进档（§16.2.4.2 第 9 条：验收标准是渲染结果不变）。
  */

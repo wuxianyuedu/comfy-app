@@ -9,7 +9,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
-import { TreeChildren } from "~/components/ui/tree-rows";
+import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { contractModeTree } from "../mode-contract-config";
@@ -45,7 +45,13 @@ export function ModeContractModeNav({
         const open = categoryExpansion.isExpanded(group.category);
         return (
           <Disclosure
-            className="hover:text-ink mb-3 gap-1 px-2 text-sm font-semibold"
+            /* 类别父行吸顶（ISSUE #5622）：长类别的模式清单滚下去之后，仍看得出
+               这一片模式属于哪一类。底色取页面底（左栏 `nav` 自己是滚动容器，
+               页面底是 `bg-canvas`），否则滚过去的模式行会从标签下面透出来。 */
+            className={cn(
+              stickyTreeHeaderClass(0, "bg-canvas"),
+              "hover:text-ink mb-3 gap-1 px-2 text-sm font-semibold",
+            )}
             key={group.category}
             marker="caret"
             onOpenChange={() => {

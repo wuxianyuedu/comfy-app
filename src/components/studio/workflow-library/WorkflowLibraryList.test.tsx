@@ -337,6 +337,26 @@ describe("列表只单行显示（#4667）", () => {
   });
 });
 
+/* ISSUE #5622：分组下的工作流一多，滚下去就看不到分组名 —— 分组头吸顶，
+ * 底色要跟侧栏一致（`bg-panel-deep`），否则滚过去的行会从标签下面透出来。 */
+describe("分组头吸顶（ISSUE #5622）", () => {
+  it("分组头是 sticky top-0，且带侧栏底", () => {
+    renderList({ workflows: [row(), row({ id: "wf-2", name: "第二个工作流" })] });
+    const trigger = document.querySelector('[data-slot="disclosure-trigger"]');
+    expect(trigger).not.toBeNull();
+    const cls = trigger?.className ?? "";
+    expect(cls).toContain("sticky");
+    expect(cls).toContain("top-0");
+    expect(cls).toContain("bg-panel-deep");
+  });
+
+  it("工作流行不吸顶（只有分组头钉住）", () => {
+    renderList({ workflows: [row()] });
+    const item = screen.getByRole("treeitem");
+    expect(item.className).not.toContain("sticky");
+  });
+});
+
 describe("搜索清空钮（ISSUE #5058）", () => {
   it("有输入时出现清空钮，点击回调 onSearchChange(空串)", async () => {
     const onSearchChange = vi.fn();

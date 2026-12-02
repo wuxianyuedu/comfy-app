@@ -17,7 +17,7 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { TreeChildren } from "~/components/ui/tree-rows";
+import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { SourceTag } from "~/components/ui/source-tag";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
@@ -121,6 +121,10 @@ export function WorkflowLibraryList({
     return (
       <Disclosure
         className={cn(
+          /* 分组头吸顶（ISSUE #5622）：来源 / 用途分组下的工作流一多，滚下去之后
+             仍看得出这一片属于哪一组。底色取侧栏底（`bg-panel-deep`），否则滚过去
+             的行会从标签下面透出来。 */
+          stickyTreeHeaderClass(depth, "bg-panel-deep"),
           "rounded-md px-2 py-1.5 hover:bg-subtle",
           depth === 0 ? "text-ink text-xs font-semibold" : "text-ink-muted text-xs font-medium",
         )}
