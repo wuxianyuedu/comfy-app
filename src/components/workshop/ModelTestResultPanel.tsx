@@ -149,8 +149,16 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
   }, [autoscroll, logs]);
   return (
     <div
+      /* 流式日志是 live log（#5711）：role="log" + polite 让读屏只播报**新增行**；
+       * aria-relevant="additions" 明确排除「改写 / 删除历史行」的播报 —— 逐行
+       * key 稳定、React 只追加，历史行不会被整屏重读。关掉自动滚动只停 scrollTo，
+       * 不改 live 语义、也不移焦点（用户的上翻位置不被抢走）。 */
+      aria-label="执行日志"
+      aria-live="polite"
+      aria-relevant="additions"
       className="border-border bg-surface-1 max-h-72 overflow-y-auto rounded-lg border"
       ref={boxRef}
+      role="log"
     >
       {rows.map(({ entry, index, clock }) => (
         <div

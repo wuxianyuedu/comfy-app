@@ -1708,6 +1708,12 @@
   - 执行日志卡头部有「自动滚动」勾选框，默认开启：开启时新日志到达即滚到底部；
     关掉后日志照常刷新、视图停在用户翻到的位置，不被拉回底部。
     组件测试：`src/components/workshop/ModelTestResultPanel.test.tsx`。
+  - 实时播报（#5711）：日志容器是 `role="log"` + `aria-live="polite"` +
+    `aria-relevant="additions"` 的活区 —— 只播报新增行，历史行不重读；关掉
+    自动滚动只停滚动跟随，不改 live 语义、不抢焦点。生成失败 `role="alert"`
+    （assertive）立即打断；「已取消」与成功 / 一般通知 `role="status"`（polite），
+    不冒充错误抢读。组件测试：`ModelTestLiveRegions.test.tsx` 与
+    `ModelTestResultPanel.test.tsx`。
   - 本地工作流任务入队后（会话按格登记任务 id），日志卡头部出现「大屏查看」
     按钮，点击打开与队列 / 历史记录**同一份**执行日志大屏（`QueueTaskLogModal`：
     级别筛选 / 虚拟列表 / 加宽收窄 / 查看完整输出，SSE 回放全量历史）；远端
