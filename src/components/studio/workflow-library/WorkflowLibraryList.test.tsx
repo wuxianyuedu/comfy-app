@@ -111,6 +111,14 @@ describe("未载入的本地工作流：只有右侧按钮能载入", () => {
     expect(onLoadPending).not.toHaveBeenCalled();
   });
 
+  it("已有工作流时，未载入项仍显示（不被树挤到看不见）", () => {
+    renderList({ workflows: [row()], pendingRows: [pending] });
+
+    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
+    expect(screen.getByText(pending.name)).toBeInTheDocument();
+  });
+
   it("点击右侧「载入」按钮才载入该行", () => {
     const onLoadPending = vi.fn();
     renderList({ pendingRows: [pending], onLoadPending });

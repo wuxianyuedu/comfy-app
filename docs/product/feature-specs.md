@@ -609,24 +609,28 @@
   `src/lib/comfyui/executor-cli.ts`、`src/lib/comfyui/executor-cli-stream.ts`、
   `src/lib/workflow/workflow-generate-input.ts`
 
-#### FR-WF-11 磁盘工作流一键转官方 / 云端（原文件转未载入）
+#### FR-WF-11 磁盘工作流另存为官方 / 云端快照（复制语义）
 
-- 状态：已上线
-- 需求：来源为「磁盘」的工作流（绑定磁盘文件、临时版）可一键转成两种在线
-  形态之一：**官方**（随应用预装、跟随仓库的固件，`origin=official`）或
-  **云端**（存用户数据库，`origin=cloud`）；两者都解除磁盘跟踪，原有的
-  磁盘文件随之变为「未载入」状态，出现在左侧「未载入的磁盘工作流」区，
-  可随时再次载入。原「转为在线」按钮已移除（语义含糊、只覆盖一种形态）。
-- 行为与验收：详情面板仅当 `source === "disk"` 时显示「转为官方」「转为
-  云端」两个按钮；点击后该行 `sourcePath` / `sourceMtime` / `sourceChecksum`
-  置空，并按目标写 `origin`——列表徽标由「磁盘」翻「官方 / 云端」，磁盘
-  原文件（不删除）因不再被任何行引用而进入 localPending 未载入池。名称、
-  工坊封装（paramMap / workflowIO）、模式与模型标签、画布布局全部保留；
-  内容以库中当前版本为准，**不重读磁盘文件**（避免覆盖编辑器里追加的
-  分组 / 便签 / 布局）。对已是在线的行重复触发幂等（`converted: false`）。
-  已知边界：转换后再「载入」同名原文件会因 `(userId, name)` 唯一约束报
-  「同名工作流已存在」，需先改名。
-- 落点：`src/server/api/routers/workflow-mutations.ts`（`convertToOnline`）、
+- 状态：已上线（#5634 改语义）
+- 需求：来源为「磁盘」的工作流（绑定磁盘文件、开发版）可另存为两种在线
+  形态：**官方**（随应用预装、跟随仓库的固件，`origin=official`）或
+  **云端**（存用户数据库，`origin=cloud`）。两者都是**复制语义**：本地行
+  原地不动、继续跟踪磁盘文件，官方 / 云端只是同名快照；同一名字可以同时
+  出现磁盘 + 官方 + 云端三行，供「对比」页签切换。
+- 行为与验收：详情面板仅当 `source === "disk"` 时显示「转为官方」；云端快照走
+  「推送到在线」（两者共用同一套复制实现）。点击后按目标 origin 做同名在线行
+  **find-or-create**：
+  - 无同名在线行 → 新建并逐字拷贝 rawJson / positions / paramMap /
+    workflowIO / 模式 / 默认模式；模型标签不拷；
+  - 已有同名在线行 → 走 #4377 同一套 remap（在线行落点 / IO 底稿尽量保留，
+    消失端口摘线并上报），rawJson / positions / 模式以本地行为准。
+  本地行的 `sourcePath` / `sourceMtime` / `sourceChecksum` **保持原样**，
+  磁盘文件仍是已载入状态（不会落入 localPending）。内容以库中当前版本为准，
+  **不重读磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线
+  的行重复触发幂等（`converted: false`）；本地行没有 RAW 原件时 `BAD_REQUEST`。
+- 落点：`src/server/api/routers/workflow-mutations.ts`（`convertToOnline` /
+  `convertToOfficial`）、`src/lib/workflow/workflow-copy-to-online.server.ts`
+  （复制语义唯一实现，与 `publishToOnline` 共用）、
   `src/components/studio/workflow-library/sections/DetailHeader.tsx`、
   `src/components/studio/workflow-library/hooks/use-workflow-actions.ts`
 
@@ -783,10 +787,10 @@
     自动应用白名单（#5358：删索引不丢用户数据）。
   - 双击重复导入的防重改由**内容校验和**承接：本地文件导入时同校验和的行已存在
     → 幂等返回既有行（#3934 的原目的不靠名字）。
-  - 「推送到在线」（详情头部，仅本地行）：同名在线行存在 → 走 #4377 同一套 remap
-    （在线行的落点 / IO 底稿尽量保留，消失端口摘线并上报），rawJson / positions
-    以本地行为准；不存在 → 新建在线行并逐字拷贝封装底稿（paramMap / workflowIO /
-    模式），模型标签不拷。
+  - 「推送到在线」（详情头部，仅本地行）：目标是同名 **cloud** 行（官方行不参与，
+    #5634）——存在 → 走 #4377 同一套 remap（在线行的落点 / IO 底稿尽量保留，
+    消失端口摘线并上报），rawJson / positions 以本地行为准；不存在 → 新建在线行
+    并逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷。
 - 落点：`src/server/db/schema.ts`（partial index）、
   `src/lib/core/repository-workflow-template.ts`（findOnlineTwinForUser /
   findBySourceChecksum）、`src/server/api/routers/workflow-mutations.ts`
@@ -805,15 +809,19 @@
 - 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、
   详情头部按钮（`DetailHeader`，仅在线行）。
 
-#### FR-WF-20 两份工作流 JSON 的结构化差异对比（ISSUE #5339）
+#### FR-WF-20 同名工作流（磁盘 / 官方 / 云端）结构化差异对比（ISSUE #5339 / #5634）
 
-- 状态：已上线（ISSUE #5339）。
-- 需求：推送更新前先看「这次会改什么」。rawJson 逐字落库、不做执行期互转；对比读两份原件。
-- 行为与验收：① 工作流详情新增「对比」页签，默认 A=当前行、B=同名在线稳定版（可手动指定目标 id）；
+- 状态：已上线（ISSUE #5339；#5634 扩展到三来源同名）。
+- 需求：推送 / 另存前先看「这次会改什么」，主要场景是**同名工作流**在
+  磁盘 / 官方 / 云端之间的差异。rawJson 逐字落库、不做执行期互转；对比读两份原件。
+- 行为与验收：① 工作流详情「对比」页签返回当前行的全部同名其他版本
+  （`variants`：磁盘 / 官方 / 云端），横排成可点选的 chip；当前行是磁盘时
+  默认对官方版，官方默认对云端，云端默认对官方（没有则依次回落）；
   ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
   ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
   ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 详情头部「推送到在线」旁提供「看差异」入口，与页签共用同一份 diff 口径。
+  ⑤ 详情头部「对比」入口对所有来源可见，与页签共用同一份 diff 口径；
+  ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`

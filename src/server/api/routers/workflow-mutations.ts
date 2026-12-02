@@ -30,6 +30,7 @@ import {
 } from "~/lib/workflow/workflow-types";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
+import { copyLocalWorkflowToOnline } from "~/lib/workflow/workflow-copy-to-online.server";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import path from "node:path";
@@ -671,18 +672,16 @@ export const workflowMutationProcedures = {
       });
     }),
 
-  /* POST /api/workflows/[id]/convert-to-online —— 磁盘工作流一键转云端（ISSUE #4372 / #5394）。
-   * 只做「解除磁盘跟踪」这一件事：sourcePath / sourceMtime / sourceChecksum 置空，
-   * origin 落 cloud（用户库在线行）。
-   * list 出口按 `sourcePath === null` 判在线，该行随即归为在线；磁盘文件不再被
-   * 任何行引用，自动落入 localPending（未载入池），再次载入即可找回。
-   * 内容以库中当前版本为准，**不重读磁盘**：rawJson 里含用户在编辑器追加的
-   * 分组 / 便签 / 坐标，重读会把这些编辑丢掉（「同步」才是以文件为事实源的入口）。 */
+  /* POST /api/workflows/[id]/convert-to-online —— 磁盘工作流另存为云端版（#4372 / #5394 / #5634）。
+   * 复制语义：本地行**原地不动**（继续跟踪磁盘文件），同名 cloud 在线行
+   * find-or-create；在线侧已有则按 #4377 的 remap 同步内容。内容以库中当前版本
+   * 为准，**不重读磁盘**（rawJson 里含用户在编辑器追加的分组 / 便签 / 坐标，
+   * 重读会把这些编辑丢掉；「同步」才是以文件为事实源的入口）。 */
   convertToOnline: authedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      /* 与 update / resync 同一把 keyed mutex（#4460）：解除磁盘跟踪与进行中的
-       * 读改写互斥，避免转换与保存 / 同步并发时把 sourcePath 写回。 */
+      /* 与 update / resync 同一把 keyed mutex（#4460）：复制与进行中的读改写
+       * 互斥，避免转换与保存 / 同步并发时读到半截。 */
       return workflowUpdateMutex.run(input.id, async () => {
         const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
         if (!existing) {
@@ -695,22 +694,24 @@ export const workflowMutationProcedures = {
         if (existing.sourcePath === null) {
           return { ok: true, converted: false };
         }
-        await workflowTemplateRepository.update(existing.id, {
-          sourcePath: null,
-          sourceMtime: null,
-          sourceChecksum: null,
+        const result = await copyLocalWorkflowToOnline({
+          existing,
           origin: "cloud",
+          userId: ctx.user.id,
         });
-        /* 详情缓存 TTL 30s：不清的话转换后进详情仍会吃到按「本地」算的旧缓存。 */
-        invalidateWorkflowDetailCache(ctx.user.id, existing.id);
-        return { ok: true, converted: true };
+        return {
+          ok: true,
+          converted: true,
+          created: result.created,
+          twinId: result.twinId,
+        };
       });
     }),
 
-  /* POST /api/workflows/[id]/convert-to-official —— 磁盘工作流一键转官方（#5394）。
-   * 与转云端同为「解除磁盘跟踪」，区别只在 origin=official：归到随仓库固件那类
-   * 在线工作流，与用户库自建的 cloud 行在树 / 徽标 / 筛选上分开。内容以库中当前
-   * 版本为准，不重读磁盘（同 convertToOnline 的理由）。 */
+  /* POST /api/workflows/[id]/convert-to-official —— 磁盘工作流另存为官方版（#5394 / #5634）。
+   * 与转云端同为复制语义，区别只在目标 origin=official：归到随仓库固件那类
+   * 在线工作流，与用户库自建的 cloud 行在树 / 徽标 / 筛选上分开。本地行继续
+   * 留在磁盘列表；官方行只是它的「内置版」快照。 */
   convertToOfficial: authedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
@@ -722,24 +723,26 @@ export const workflowMutationProcedures = {
         if (existing.sourcePath === null) {
           return { ok: true, converted: false };
         }
-        await workflowTemplateRepository.update(existing.id, {
-          sourcePath: null,
-          sourceMtime: null,
-          sourceChecksum: null,
+        const result = await copyLocalWorkflowToOnline({
+          existing,
           origin: "official",
+          userId: ctx.user.id,
         });
-        invalidateWorkflowDetailCache(ctx.user.id, existing.id);
-        return { ok: true, converted: true };
+        return {
+          ok: true,
+          converted: true,
+          created: result.created,
+          twinId: result.twinId,
+        };
       });
     }),
 
-  /* POST /api/workflows/[id]/publish-to-online —— 本地行推送到同名在线稳定版
-   * （#5338）。双轨模型：本地行原地不动（继续跟踪磁盘），在线行 find-or-create：
-   *   · 已有同名在线行 → 走 #4377 的同一套 remap（在线行的落点 / IO 底稿保留，
-   *     消失端口摘线并上报），rawJson / positions 以本地行当前内容为准；
-   *   · 没有 → 建一条在线行，逐字拷贝本地行的内容与封装底稿（paramMap /
-   *     workflowIO / 模式），模型标签不拷（在线稳定版的标签自行管理）。
-   * 在线同名唯一由 partial index 保证；并发推送撞索引时如实报 409。 */
+  /* POST /api/workflows/[id]/publish-to-online —— 本地行推送到同名云端稳定版
+   * （#5338 / #5634）。复制语义与「转为云端」共用 `copyLocalWorkflowToOnline`：
+   * 本地行原地不动（继续跟踪磁盘），同名 **cloud** 在线行 find-or-create；
+   * 已有则按 #4377 的 remap 同步内容（消失端口摘线并上报），没有则新建并逐字
+   * 拷贝封装底稿。官方行不是这条动作的目标：同名 official 存在时照样新建
+   * cloud 行，两种在线形态各管各的。 */
   publishToOnline: authedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
@@ -754,53 +757,19 @@ export const workflowMutationProcedures = {
             message: "在线工作流本身就是稳定版，无需推送；本地工作流才有「推送到在线」",
           });
         }
-        if (!existing.rawJson || !isPlainRecord(existing.rawJson)) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "这条本地工作流没有 RAW 原件，无法推送",
-          });
-        }
-        const twin = await workflowTemplateRepository.findOnlineTwinForUser(
-          ctx.user.id,
-          existing.name,
-        );
-        if (twin) {
-          /* 双轨在线侧已存在：#4377 同一套 remap（连线尽量保持、断线上报）。 */
-          const remap = remapForUpdate({
-            paramMap: twin.paramMap,
-            workflowIO: twin.workflowIO,
-            oldRawJson: twin.rawJson,
-            newRawJson: existing.rawJson,
-          });
-          const updated = await workflowTemplateRepository.update(twin.id, {
-            rawJson: existing.rawJson,
-            paramMap: remap.paramMap,
-            workflowIO: remap.workflowIO,
-            positions: existing.positions,
-          });
-          invalidateWorkflowDetailCache(ctx.user.id, twin.id);
-          return {
-            created: false,
-            twinId: twin.id,
-            template: updated,
-            broken: remap.broken,
-            droppedIOKeys: remap.droppedIOKeys,
-          };
-        }
-        const created = await workflowTemplateRepository.createImported({
+        const result = await copyLocalWorkflowToOnline({
+          existing,
+          origin: "cloud",
           userId: ctx.user.id,
-          name: existing.name,
-          taskType: existing.taskType,
-          rawJson: existing.rawJson,
-          positions: existing.positions,
-          paramMap: existing.paramMap,
-          workflowIO: existing.workflowIO,
-          /* 库内 modes 列是 JSON 文本；建行入参要数组，空列落 []。 */
-          modes: parseModesColumn(existing.modes),
-          defaultMode: existing.defaultMode,
         });
-        invalidateWorkflowDetailCache(ctx.user.id, created.id);
-        return { created: true, twinId: created.id, template: created };
+        return {
+          created: result.created,
+          twinId: result.twinId,
+          template: result.template,
+          ...(result.broken === undefined
+            ? {}
+            : { broken: result.broken, droppedIOKeys: result.droppedIOKeys ?? [] }),
+        };
       });
     }),
 

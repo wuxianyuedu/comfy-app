@@ -228,6 +228,42 @@ export function WorkflowLibraryList({
       )}
 
       <div className="flex-1 overflow-y-auto px-1.5 py-1.5">
+        {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
+            就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
+        {pendingRows.length > 0 && (
+          <div className="border-info/25 bg-info/4 mb-2 rounded-xl border border-dashed p-2.5">
+            <p className="text-info-strong text-3xs mb-2 flex items-center gap-1.5 font-medium">
+              <StatusDot sizeClass="size-1.5" state="probing" />
+              未载入的磁盘工作流（{pendingRows.length}）
+            </p>
+            <ul className="flex flex-col gap-1">
+              {pendingRows.map((pending) => {
+                const loadingPending = pendingLoading[pending.id] === true;
+                return (
+                  <li key={pending.id}>
+                    <div className="border-border-subtle bg-subtle flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2">
+                      <Hint label={pending.name}>
+                        <span className="text-ink-strong text-2xs truncate">{pending.name}</span>
+                      </Hint>
+                      <Hint label={`载入「${pending.name}」`} wrap>
+                        <Button
+                          className="text-3xs h-auto shrink-0 gap-1 rounded-md px-2 py-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={loadingPending}
+                          onClick={() => onLoadPending?.(pending)}
+                          variant="info"
+                        >
+                          <Download className="size-3" data-icon="inline-start" />
+                          {loadingPending ? "载入中…" : "载入"}
+                        </Button>
+                      </Hint>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
         {empty && loading ? (
           <ul aria-label="正在加载工作流列表" className="flex flex-col gap-1">
             {[1, 2, 3, 4, 5, 6, 7].map((row) => (
@@ -296,40 +332,6 @@ export function WorkflowLibraryList({
         ) : (
           <div aria-label="工作流树" className="flex flex-col gap-0.5" role="tree">
             {tree.map((node) => renderBranch(node, 0))}
-          </div>
-        )}
-
-        {pendingRows.length > 0 && (
-          <div className="border-info/25 bg-info/4 mt-3 mb-3 rounded-xl border border-dashed p-2.5">
-            <p className="text-info-strong text-3xs mb-2 flex items-center gap-1.5 font-medium">
-              <StatusDot sizeClass="size-1.5" state="probing" />
-              未载入的磁盘工作流
-            </p>
-            <ul className="flex flex-col gap-1">
-              {pendingRows.map((pending) => {
-                const loadingPending = pendingLoading[pending.id] === true;
-                return (
-                  <li key={pending.id}>
-                    <div className="border-border-subtle bg-subtle flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2">
-                      <Hint label={pending.name}>
-                        <span className="text-ink-strong text-2xs truncate">{pending.name}</span>
-                      </Hint>
-                      <Hint label={`载入「${pending.name}」`} wrap>
-                        <Button
-                          className="text-3xs h-auto shrink-0 gap-1 rounded-md px-2 py-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={loadingPending}
-                          onClick={() => onLoadPending?.(pending)}
-                          variant="info"
-                        >
-                          <Download className="size-3" data-icon="inline-start" />
-                          {loadingPending ? "载入中…" : "载入"}
-                        </Button>
-                      </Hint>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
           </div>
         )}
       </div>

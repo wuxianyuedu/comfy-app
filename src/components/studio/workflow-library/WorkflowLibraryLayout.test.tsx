@@ -80,20 +80,17 @@ function renderHeader(
   }
   const onUpdateJson = vi.fn();
   const onConvertOfficial = vi.fn();
-  const onConvertCloud = vi.fn();
   const patchDevTimeout = vi.fn(() => Promise.resolve());
   render(
     <DetailHeader
-      busyConvertCloud={false}
       busyConvertOfficial={false}
       busyDownload={false}
       busyExport={false}
       busyPublish={false}
       busyResync={false}
       busyUpdateJson={false}
-      canConvertCloud={row.source === "disk"}
-      /* 与详情 hook 同一判据（磁盘行才能转官方 / 云端）：本文件只测头部
-         渲染对 canConvert* 的响应，判据本身在 hook 侧。 */
+      /* 与详情 hook 同一判据（磁盘行才能另存为官方版）：本文件只测头部
+         渲染对 canConvertOfficial 的响应，判据本身在 hook 侧。 */
       canConvertOfficial={row.source === "disk"}
       canExportLocal={row.source === "cloud" || row.source === "official"}
       canPublish={row.source === "disk"}
@@ -106,7 +103,6 @@ function renderHeader(
       isTechnical={false}
       meta={meta}
       missing={false}
-      onConvertCloud={onConvertCloud}
       onConvertOfficial={onConvertOfficial}
       onDelete={vi.fn()}
       onDownload={vi.fn()}
@@ -122,7 +118,7 @@ function renderHeader(
       workflow={row}
     />,
   );
-  return { onConvertOfficial, onConvertCloud, onUpdateJson, patchDevTimeout };
+  return { onConvertOfficial, onUpdateJson, patchDevTimeout };
 }
 
 describe("详情头部：窄屏不丢按钮", () => {
@@ -179,36 +175,33 @@ describe("详情头部：在线工作流的「更新」入口（#4377）", () =>
   });
 });
 
-describe("详情头部：磁盘工作流转官方 / 云端（#5394）", () => {
-  it("磁盘行显示「转为官方」「转为云端」两个按钮，点击各触发对应回调", () => {
-    const { onConvertOfficial, onConvertCloud } = renderHeader({ source: "disk" });
+describe("详情头部：磁盘工作流另存为官方版（#5394 / #5634）", () => {
+  it("磁盘行显示「转为官方」，点击触发回调；云端走「推送到在线」", () => {
+    const { onConvertOfficial } = renderHeader({ source: "disk" });
     fireEvent.click(screen.getByRole("button", { name: "转为官方" }));
-    fireEvent.click(screen.getByRole("button", { name: "转为云端" }));
     expect(onConvertOfficial).toHaveBeenCalledTimes(1);
-    expect(onConvertCloud).toHaveBeenCalledTimes(1);
+    /* 转云端与推送到在线同义（#5634 起两者都是复制语义）⇒ 只保留后者。 */
+    expect(screen.queryByRole("button", { name: "转为云端" })).toBeNull();
   });
 
-  it("「转为在线」按钮已移除；官方 / 云端行也不渲染两个转换按钮", () => {
+  it("「转为在线」按钮已移除；官方 / 云端行不渲染官方转换按钮", () => {
     renderHeader({ source: "disk" });
     expect(screen.queryByRole("button", { name: "转为在线" })).toBeNull();
     cleanup();
     renderHeader({ source: "official" });
     expect(screen.queryByRole("button", { name: "转为官方" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "转为云端" })).toBeNull();
   });
 
   it("转换进行中按钮禁用并显示「转换中」（防重复提交）", () => {
     const row = headerRow({ source: "disk" });
     render(
       <DetailHeader
-        busyConvertCloud
         busyConvertOfficial
         busyDownload={false}
         busyExport={false}
         busyPublish={false}
         busyResync={false}
         busyUpdateJson={false}
-        canConvertCloud
         canConvertOfficial
         canExportLocal
         canPublish
@@ -216,7 +209,6 @@ describe("详情头部：磁盘工作流转官方 / 云端（#5394）", () => {
         isTechnical={false}
         meta={meta}
         missing={false}
-        onConvertCloud={vi.fn()}
         onConvertOfficial={vi.fn()}
         onDelete={vi.fn()}
         onDownload={vi.fn()}

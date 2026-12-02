@@ -5,7 +5,6 @@
 
 import { useState } from "react";
 import {
-  CloudUpload,
   Download,
   Edit3,
   GitCompare,
@@ -31,8 +30,6 @@ import { ModelTagPicker } from "./MetaEditor";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
 
 type DetailHeaderProps = {
-  /** 「转为云端」进行中。 */
-  busyConvertCloud: boolean;
   /** 「转为官方」进行中（本条工作流的转换请求在飞）。 */
   busyConvertOfficial: boolean;
   busyDownload: boolean;
@@ -42,8 +39,7 @@ type DetailHeaderProps = {
   busyResync: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
-  canConvertCloud: boolean;
-  /** 仅磁盘工作流可转官方 / 云端；在线 / 未载入占位行不渲染这两个按钮。 */
+  /** 仅磁盘工作流可另存为官方版；在线 / 未载入占位行不渲染。 */
   canConvertOfficial: boolean;
   /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
   canExportLocal: boolean;
@@ -60,7 +56,6 @@ type DetailHeaderProps = {
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
   meta: MetaEditorController;
   missing: boolean;
-  onConvertCloud: () => void;
   onConvertOfficial: () => void;
   onDelete: () => void;
   onDownload: () => void;
@@ -83,7 +78,6 @@ export function DetailHeader({
   workflow,
   usable,
   canConvertOfficial,
-  canConvertCloud,
   canExportLocal,
   canPublish,
   canResync,
@@ -91,7 +85,6 @@ export function DetailHeader({
   missing,
   isTechnical,
   busyConvertOfficial,
-  busyConvertCloud,
   busyDownload,
   busyExport,
   busyPublish,
@@ -105,7 +98,6 @@ export function DetailHeader({
   onDelete,
   onExportForLocalEdit,
   onConvertOfficial,
-  onConvertCloud,
   onPublish,
   onShowDiff,
   onUpdateJson,
@@ -359,8 +351,8 @@ export function DetailHeader({
               title="转本地编辑副本：落盘到 ComfyUI 工作流目录并跟踪，在线稳定版原地不动"
             />
           )}
-          {/* 磁盘工作流转官方 / 云端（#5394）：两种在线形态都解除磁盘跟踪，
-              内容以库中当前版本为准；磁盘原文件落入「未载入的磁盘工作流」区。
+          {/* 磁盘工作流另存为官方 / 云端（#5394 / #5634）：复制语义 ——
+              本地行原地不动、继续跟踪磁盘文件，官方 / 云端只是同名快照。
               旧「转为在线」按钮移除——它只覆盖一种形态且语义含糊。 */}
           {canConvertOfficial && (
             <ActionButton
@@ -374,34 +366,17 @@ export function DetailHeader({
               }
               label={busyConvertOfficial ? "转换中" : "转为官方"}
               onClick={onConvertOfficial}
-              title="转为官方工作流：随应用预装类（origin=official），不再跟踪磁盘文件"
+              title="另存为官方版：同名 official 行 find-or-create；本地行继续跟踪磁盘文件，官方行只是内置版快照"
             />
           )}
-          {canConvertCloud && (
-            <ActionButton
-              disabled={busyConvertCloud}
-              icon={
-                busyConvertCloud ? (
-                  <Spinner className="size-3.5" />
-                ) : (
-                  <CloudUpload className="size-3.5" />
-                )
-              }
-              label={busyConvertCloud ? "转换中" : "转为云端"}
-              onClick={onConvertCloud}
-              title="转为云端工作流：保存在用户数据库（origin=cloud），不再跟踪磁盘文件"
-            />
-          )}
-          {/* 推送到同名在线稳定版（#5338）：复制语义 —— 本地行原地不动，在线侧
-              find-or-create 并按 #4377 同步内容；没有同名在线行就建一条。 */}
-          {canPublish && (
-            <ActionButton
-              icon={<GitCompare className="size-3.5" />}
-              label="看差异"
-              onClick={onShowDiff}
-              title="推送前先看这次会改什么（节点增 / 删 / 改、widget 值与连线）"
-            />
-          )}
+          {/* 同名对比（#5339 / #5634）：任何来源都能看 —— 对比页签会列出磁盘 /
+              官方 / 云端的同名版本供切换；没有同名版本时页签如实说明。 */}
+          <ActionButton
+            icon={<GitCompare className="size-3.5" />}
+            label="对比"
+            onClick={onShowDiff}
+            title="查看与同名工作流（磁盘 / 官方 / 云端）的差异：节点增 / 删 / 改、widget 值与连线"
+          />
           {canPublish && (
             <ActionButton
               disabled={busyPublish}
