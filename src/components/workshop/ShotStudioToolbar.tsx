@@ -88,7 +88,7 @@ export function ShotStudioToolbar({
             已成图 {doneCount}/{totalCount}
           </span>
           {busyCount > 0 && (
-            <span className="bg-primary-soft text-primary text-2xs rounded-full px-2.5 py-1 tabular-nums">
+            <span className="bg-info/15 text-info-strong text-2xs rounded-full px-2.5 py-1 tabular-nums">
               生成中 {busyCount}
             </span>
           )}

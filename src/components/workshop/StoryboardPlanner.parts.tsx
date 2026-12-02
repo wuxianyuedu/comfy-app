@@ -50,7 +50,7 @@ export function ShotListRow({
       className={[
         "flex h-auto w-full items-center justify-start gap-2 rounded-lg border px-2 py-2 text-left font-normal transition-colors",
         selected
-          ? "border-primary bg-primary-soft/60"
+          ? "u-selection bg-surface hover:bg-subtle"
           : "border-transparent hover:bg-subtle focus-visible:border-border",
       ].join(" ")}
       onClick={onSelect}
