@@ -1050,6 +1050,9 @@
   （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
+  视频卡片默认**静态封面**（#5705）：不自动播放、不循环，虚拟列表视口外的
+  视频不会解码；点开统一查看器后由用户主动播放。减少动态效果用户同样不需要
+  额外停止入口。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /

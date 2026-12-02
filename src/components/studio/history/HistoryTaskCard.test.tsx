@@ -112,6 +112,15 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
     expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
+
+  it("视频卡片默认静态封面：不自动播放、不循环（#5705）", () => {
+    renderCard({ task: { ...task, cover: "/api/generated/t1/clip.mp4" } });
+    const video = document.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video?.autoplay).toBe(false);
+    expect(video?.loop).toBe(false);
+    expect(video?.paused).toBe(true);
+  });
 });
 
 describe("HistoryTaskCard memo（ISSUE #4559）", () => {
