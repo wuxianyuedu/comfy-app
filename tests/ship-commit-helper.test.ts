@@ -100,7 +100,8 @@ async function processGone(pid: number, budgetMs = 5000): Promise<boolean> {
     } catch {
       return true;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 轮询等到进程真的退出（确定性等待，不是无意义 sleep）
+    // sleep-ok: 轮询等钩子子进程真的退出（进程已死立即返回；不是等固定时长，也不是赌时间）
+    // oxlint-disable-next-line no-await-in-loop -- 同上，确定性轮询
     await new Promise((resolveWait) => {
       setTimeout(resolveWait, 100);
     });

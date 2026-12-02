@@ -18,7 +18,11 @@ import process from "node:process";
 const DEFAULT_TIMEOUT_MS = 600_000;
 const DEFAULT_KILL_GRACE_MS = 10_000;
 
-/** 读正整数的环境变量；非法 / 缺省回落默认。 */
+/**
+ * @param {string} name 环境变量名
+ * @param {number} fallback 缺省 / 非法值回落
+ * @returns {number} 毫秒
+ */
 function envMs(name, fallback) {
   const raw = process.env[name] ?? "";
   const n = Number.parseInt(raw, 10);
@@ -43,6 +47,7 @@ function head() {
   }
 }
 
+/** @param {Record<string, unknown>} payload */
 function emit(payload) {
   process.stdout.write(`${JSON.stringify(payload)}\n`);
 }
@@ -79,6 +84,7 @@ let timingOut = false;
 /** @type {NodeJS.Timeout | undefined} */
 let timer;
 
+/** @param {Record<string, unknown>} payload */
 function finish(payload) {
   if (settled) {
     return;
@@ -111,13 +117,15 @@ timer = setTimeout(async () => {
     reapVia = `回收失败：${error instanceof Error ? error.message : String(error)}`;
   }
   /* 给 close / taskkill 一个短窗口；拿不到也照样回读 HEAD 下结论。 */
-  await new Promise((resolve) => {
+  /** @type {Promise<void>} */
+  const closed = new Promise((resolve) => {
     const done = () => {
       resolve();
     };
     child.once("close", done);
     setTimeout(done, KILL_GRACE_MS);
   });
+  await closed;
   const headAfter = head();
   const committed = headAfter !== "" && headAfter !== headBefore;
   finish({
