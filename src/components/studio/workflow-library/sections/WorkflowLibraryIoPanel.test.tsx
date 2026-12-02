@@ -30,7 +30,7 @@ const stored = {
   },
 };
 
-function setup() {
+function setup(ioSource: "appMode" | "inApp" = "inApp") {
   const onPatchWorkflowIO = vi.fn().mockResolvedValue(undefined);
   const onActiveModeChange = vi.fn();
   const onModesChange = vi.fn();
@@ -38,6 +38,7 @@ function setup() {
     <WorkflowLibraryIoPanel
       activeMode="t2i"
       defaultMode="t2i"
+      ioSource={ioSource}
       modes={["t2i", "i2v"]}
       onActiveModeChange={onActiveModeChange}
       onModesChange={onModesChange}
@@ -84,6 +85,7 @@ describe("工作流库 IO 预览页签（ISSUE #3632）", () => {
       <WorkflowLibraryIoPanel
         activeMode="t2i"
         defaultMode="t2i"
+        ioSource="inApp"
         modes={["t2i"]}
         onActiveModeChange={vi.fn()}
         onModesChange={vi.fn()}
@@ -93,6 +95,19 @@ describe("工作流库 IO 预览页签（ISSUE #3632）", () => {
       />,
     );
     expect(screen.getByText(/还没有暴露任何 IO/)).toBeInTheDocument();
+  });
+
+  it("App Mode 配置时显示来源徽标，并说明引脚以 App Mode 为准（#5666）", () => {
+    setup("appMode");
+    expect(screen.getByText("App Mode 配置")).toBeInTheDocument();
+    expect(screen.queryByText("应用内配置")).toBeNull();
+    expect(screen.getByText(/引脚以工作流 App Mode 为准/)).toBeInTheDocument();
+  });
+
+  it("应用内配置时显示对应来源徽标（#5666）", () => {
+    setup("inApp");
+    expect(screen.getByText("应用内配置")).toBeInTheDocument();
+    expect(screen.queryByText("App Mode 配置")).toBeNull();
   });
 });
 
@@ -121,6 +136,7 @@ describe("IO 预览页签与编辑器同形（ISSUE #3800）", () => {
       <WorkflowLibraryIoPanel
         activeMode={null}
         defaultMode=""
+        ioSource="inApp"
         modes={[]}
         onActiveModeChange={vi.fn()}
         onModesChange={vi.fn()}
@@ -169,6 +185,7 @@ describe("IO 预览草稿随服务端事实源重播种（#4458）", () => {
       <WorkflowLibraryIoPanel
         activeMode="t2i"
         defaultMode="t2i"
+        ioSource="inApp"
         modes={["t2i"]}
         onActiveModeChange={vi.fn()}
         onModesChange={vi.fn()}
@@ -201,6 +218,7 @@ describe("IO 预览草稿随服务端事实源重播种（#4458）", () => {
       <WorkflowLibraryIoPanel
         activeMode="t2i"
         defaultMode="t2i"
+        ioSource="inApp"
         modes={["t2i"]}
         onActiveModeChange={vi.fn()}
         onModesChange={vi.fn()}

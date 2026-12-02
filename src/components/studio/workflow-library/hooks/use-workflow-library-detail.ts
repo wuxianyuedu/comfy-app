@@ -26,9 +26,25 @@ import {
   type WorkflowRow,
 } from "../workflow-library-config";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
+import {
+  resolveEffectiveWorkflowIO,
+  type WorkflowIOSource,
+} from "~/lib/workflow/workflow-io-effective";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import type { WorkflowImageInputPort } from "~/lib/comfyui/workflow-detail-raw";
 import { isPlainRecord } from "~/lib/is-record";
+
+/**
+ * 「存为官方版 / 存为在线版」两颗按钮是否可见（#5664）。
+ *
+ * 两条都是**开发期维护**入口：把磁盘工作流复制成同名快照（SQLite INSERT/UPDATE，
+ * 磁盘原文件一个字节不动）。正式分发包里没有源码基线可供这类快照操作，故只在
+ * 开发构建显示。判据收在纯函数里便于单测；`process.env.NODE_ENV` 由 Next 在构建
+ * 期内联成字面量，正式包这一步会被消掉（与同文件 `devTimeout` 同款）。
+ */
+export function snapshotActionsVisibleToDev(nodeEnv: string | undefined = process.env.NODE_ENV) {
+  return nodeEnv === "development";
+}
 
 export type WorkflowLibraryDetailActions = {
   /** 磁盘转云端（原「转为在线」，#5394）。 */
@@ -41,7 +57,8 @@ export type WorkflowLibraryDetailActions = {
   publish: () => void;
   remove: () => void;
   resync: () => void;
-  use: () => void;
+  /** 切换当前工作流的启用态（#5676）。 */
+  toggleEnabled: (enabled: boolean) => void;
 };
 
 /** 类型 / 模型编辑器的派生数据与动作（规范 17 §17.2 第②层）。 */
@@ -79,6 +96,8 @@ export type WorkflowLibraryDetailController = {
   busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
+  /** 启用开关请求在飞（#5676）。 */
+  busyToggleEnabled: boolean;
   /** 仅磁盘工作流可另存为官方版（在线 / 未载入占位行不可）。 */
   canConvertOfficial: boolean;
   canExportLocal: boolean;
@@ -96,10 +115,14 @@ export type WorkflowLibraryDetailController = {
     currentMs: number | null;
     patch: (ms: number) => Promise<void>;
   };
+  /** 当前工作流是否启用（#5676）；未选中时按启用处理。 */
+  enabled: boolean;
   errorMessage: string | undefined;
   /** 图里全部 IMAGE / MASK 连线输入口（含未暴露的张量口，#4405）——
    *  参考图装载「追加端口」的候选。详情未排空时为空数组。 */
   imageInputPorts: Array<WorkflowImageInputPort>;
+  /** 生效 IO 来源（#5666）：App Mode（`extra.linearData`）或应用内勾选。 */
+  ioSource: WorkflowIOSource;
   isLoading: boolean;
   /** 名字是 ComfyUI 默认技术名（纯小写 + 下划线），改用等宽字体更易读。 */
   isTechnical: boolean;
@@ -190,7 +213,8 @@ export function useWorkflowLibraryDetail(
     isExportBusy,
     isPublishBusy,
     isResyncBusy,
-    onUse,
+    isToggleEnabledBusy,
+    onToggleEnabled,
     onEdit,
     onDelete,
     onDownload,
@@ -302,6 +326,12 @@ export function useWorkflowLibraryDetail(
     return isPlainRecord(raw) ? raw : {};
   }, [template]);
 
+  /* 「存为官方 / 在线版」（#5664）：两条都是**开发期维护**入口 —— 把磁盘
+   * 工作流复制成同名快照（SQLite INSERT/UPDATE，磁盘原文件一个字节不动）。
+   * 正式分发包里没有源码基线可供这类快照操作，两颗按钮随 can* 恒 false 不渲染。
+   * 判据走纯函数（可单测），NODE_ENV 由 Next 构建期内联、正式包分支被消掉。 */
+  const canSnapshotToOnline = snapshotActionsVisibleToDev();
+
   /* 开发版本机覆盖（#5386）：Next 在构建期把 NODE_ENV 内联成字面量，正式包里
    * 这段分支会被消掉。写回走既有的 patchParamMap 整列透传，只替换 timeoutMs，
    * 不抹掉对外参数连线 / 模式默认值 / 多参考图端点。 */
@@ -329,12 +359,20 @@ export function useWorkflowLibraryDetail(
     [enrichedQuery.data],
   );
 
-  /* IO 预览页签的落库底稿：与 paramMap 同源（轻量 template 直读 DB 列）。
-   * 富化后的 workflowIO 只用于显示，不能拿去整列写回（见 storedIO 类型说明）。 */
-  const storedIO = useMemo<Record<string, unknown>>(() => {
-    const raw = template?.workflowIO;
-    return isPlainRecord(raw) ? raw : {};
-  }, [template]);
+  /** IO 预览页签的落库底稿：与 paramMap 同源（轻量 template 直读 DB 列）。
+   *  富化后的 workflowIO 只用于显示，不能拿去整列写回（见 storedIO 类型说明）。
+   *  App Mode 为准时（#5666）底稿是**映射后的**暴露面 —— 引脚来自
+   *  `extra.linearData`，同名条目的作者元数据从库里保留；否则仍是原始 DB 列。 */
+  const ioResolution = useMemo(
+    () =>
+      resolveEffectiveWorkflowIO({
+        rawJson: template?.rawJson,
+        workflowIO: template?.workflowIO,
+      }),
+    [template?.rawJson, template?.workflowIO],
+  );
+  const ioSource = ioResolution.source;
+  const storedIO = useMemo<Record<string, unknown>>(() => ({ ...ioResolution.io }), [ioResolution]);
 
   const formatFlags = useMemo(
     () => (workflow ? deriveFormatFlags(workflow) : { hasRaw: false, usable: false }),
@@ -349,14 +387,10 @@ export function useWorkflowLibraryDetail(
 
   const actions = useMemo<WorkflowLibraryDetailActions>(
     () => ({
-      use: () => {
-        if (!workflow) {
-          return;
+      toggleEnabled: (enabled: boolean) => {
+        if (workflow) {
+          void onToggleEnabled?.(workflow.id, enabled);
         }
-        onUse(workflow.id, {
-          name: workflow.name,
-          taskType: workflow.taskType,
-        });
       },
       edit: () => {
         if (workflow) {
@@ -401,7 +435,7 @@ export function useWorkflowLibraryDetail(
     }),
     [
       workflow,
-      onUse,
+      onToggleEnabled,
       onEdit,
       onDelete,
       onDownload,
@@ -500,8 +534,11 @@ export function useWorkflowLibraryDetail(
     setActiveMode,
     isLoading: isDetailLoading,
     errorMessage: detailQuery.error?.message,
+    /** 未选中工作流时按启用处理（空态不显示「已停用」）。 */
+    enabled: workflow?.enabled !== false,
     workflowIO,
     storedIO,
+    ioSource,
     paramMap,
     imageInputPorts,
     /* note 说明已从 detailFull 富化好，直接透出（空值兜底空数组）。 */
@@ -509,9 +546,10 @@ export function useWorkflowLibraryDetail(
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
-    canConvertOfficial: workflow !== null && sourceOf(workflow) === "disk",
-    /* 推送到在线（#5338）：云端的复制入口（仅磁盘行）；「转为官方」是另一条同名快照。 */
-    canPublish: workflow !== null && sourceOf(workflow) === "disk",
+    /* 存为官方版（#5394 / #5664）：开发版专属的复制入口（仅磁盘行）。 */
+    canConvertOfficial: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
+    /* 存为在线版（#5338 / #5664）：同上，磁盘行 → 同名 cloud 快照。 */
+    canPublish: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
     /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
     canExportLocal:
       workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official"),
@@ -521,6 +559,7 @@ export function useWorkflowLibraryDetail(
     workflowModes: workflow?.modes ?? [],
     busyDownload: !!workflow && isBundleBusy(workflow.id),
     busyResync: !!workflow && isResyncBusy(workflow.id),
+    busyToggleEnabled: !!workflow && (isToggleEnabledBusy?.(workflow.id) ?? false),
     busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
     busyPublish: !!workflow && isPublishBusy(workflow.id),
     busyExport: !!workflow && isExportBusy(workflow.id),

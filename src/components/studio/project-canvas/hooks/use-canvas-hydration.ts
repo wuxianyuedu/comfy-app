@@ -37,10 +37,6 @@ import { useToast } from "~/components/studio/ToastProvider";
 type PlaceFlowFn = Parameters<typeof placeCanvasNode>[0]["flow"]["screenToFlowPosition"];
 
 export type UseCanvasHydrationDeps = {
-  onConsumePending?: () => void;
-  /** 设置后（来自工作区「工作流库 → 使用」动作）画布会为这条工作流往当前
-   *  打开的项目里放一个 `kind="workflow"` 节点。 */
-  pendingWorkflow?: { id: string; name: string; taskType: string } | null;
   requestFitView: () => void;
   screenToFlowPosition: PlaceFlowFn;
   setEdges: (edges: Edge[]) => void;
@@ -114,8 +110,6 @@ function materializeProductionShots(
 /** 挂载水合：返回「是否仍在加载」（画布据此渲染骨架）。 */
 export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
   const {
-    onConsumePending,
-    pendingWorkflow,
     requestFitView,
     screenToFlowPosition,
     setEdges,
@@ -160,27 +154,8 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
           );
         }
 
-        /* 从工作流库「使用」跳转回来时，pendingWorkflow 在挂载时就
-         * 已传入。project 加载 effect 会覆盖 nodes，因此必须在这里把新节点合并进
-         * baseNodes，否则原来的独立 effect 临时放置的节点会被 setNodes(baseNodes)
-         * 覆盖掉，导致用户只看到已有节点被聚焦。 */
         const baseNodes = proj.nodes ?? [];
         let nextNodes = baseNodes;
-        if (pendingWorkflow) {
-          /* 落点四步走唯一出口（规范 16 §16.2.4.38）：这里没有落点信息，
-           * 由出口的 `viewportCenter()` 给视口中心。 */
-          nextNodes = placeCanvasNode({
-            nodes: baseNodes,
-            flow: { screenToFlowPosition },
-            data: {
-              ...defaultData("workflow"),
-              workflowId: pendingWorkflow.id,
-              workflowName: pendingWorkflow.name,
-              workflowTaskType: pendingWorkflow.taskType,
-            },
-          });
-          onConsumePending?.();
-        }
         const prod = await fetchProduction(proj.id);
         nextNodes = materializeProductionShots(nextNodes, prod, screenToFlowPosition);
         /* 全部落库结果的落地收进一处：卸载后不写（发起时快照纪律，§08 8.9③）。 */

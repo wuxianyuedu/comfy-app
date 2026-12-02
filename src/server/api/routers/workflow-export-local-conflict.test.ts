@@ -170,6 +170,33 @@ describe("exportForLocalEdit mode（#5659）", () => {
     expect(tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length).toBe(before);
   });
 
+  it("并发两个同名在线来源转本地：只有一个成功，不产生两条磁盘行", async () => {
+    seedWorkflowTemplate(tdb, {
+      id: "cloud-1",
+      userId: "user-a",
+      name: "x",
+      rawJson: RAW,
+      sourcePath: null,
+    });
+    seedWorkflowTemplate(tdb, {
+      id: "cloud-2",
+      userId: "user-a",
+      name: "x",
+      rawJson: RAW,
+      sourcePath: null,
+    });
+    const results = await Promise.allSettled([
+      caller().exportForLocalEdit({ id: "cloud-1" }),
+      caller().exportForLocalEdit({ id: "cloud-2" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    expect(results.filter((r) => r.status === "rejected").length).toBe(1);
+    const localDiskRows = tdb.$tables.workflowTemplates.filter(
+      (r) => r.userId === "user-a" && r.name === "x" && r.sourcePath !== null,
+    );
+    expect(localDiskRows.length).toBe(1);
+  });
+
   it("rename：另存为唯一新名，不覆盖既有本地行", async () => {
     seedWorkflowTemplate(tdb, {
       id: "cloud-1",
@@ -185,13 +212,43 @@ describe("exportForLocalEdit mode（#5659）", () => {
       rawJson: RAW,
       sourcePath: path.join(workDir, "x.json"),
     });
+    seedWorkflowTemplate(tdb, {
+      id: "disk-2",
+      userId: "user-a",
+      name: "x (2)",
+      rawJson: RAW,
+      sourcePath: path.join(workDir, "x-2.json"),
+    });
     const res = await caller().exportForLocalEdit({ id: "cloud-1", mode: "rename" });
     expect(res.created).toBe(true);
-    expect(res.template.name).toBe("x (2)");
+    expect(res.template.name).toBe("x (3)");
     const sameName = tdb.$tables.workflowTemplates.filter(
       (r) => r.userId === "user-a" && r.name === "x",
     );
     expect(sameName.some((r) => r.sourcePath === null)).toBe(true); // 在线源还在
-    expect(tdb.$tables.workflowTemplates.some((r) => r.name === "x (2)")).toBe(true);
+    expect(tdb.$tables.workflowTemplates.some((r) => r.name === "x (3)")).toBe(true);
+  });
+
+  it("rename：同 checksum 也不吞掉显式另存为新名", async () => {
+    const target = path.join(workDir, "ComfyAPP-cloud-1-x (2).json");
+    seedWorkflowTemplate(tdb, {
+      id: "cloud-1",
+      userId: "user-a",
+      name: "x",
+      rawJson: RAW,
+      sourcePath: null,
+    });
+    seedWorkflowTemplate(tdb, {
+      id: "disk-1",
+      userId: "user-a",
+      name: "x",
+      rawJson: RAW,
+      sourcePath: path.join(workDir, "x.json"),
+      sourceChecksum: `checksum-${target}`,
+    });
+    const res = await caller().exportForLocalEdit({ id: "cloud-1", mode: "rename" });
+    expect(res.created).toBe(true);
+    expect(res.template.name).toBe("x (2)");
+    expect(tdb.$tables.workflowTemplates.filter((r) => r.name === "x (2)").length).toBe(1);
   });
 });

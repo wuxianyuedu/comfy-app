@@ -301,13 +301,14 @@
 - 落点：`src/components/studio/hooks/use-sidebar-projects.ts`、
   `use-open-server-project.ts`
 
-#### FR-CV-05 从工作流库「使用」落到当前项目画布
+#### FR-CV-05 从工作流库落到当前项目画布（入口已下线）
 
-- 状态：已上线
-- 需求：在工作流库点「使用」→ 该工作流作为节点落到当前打开的项目画布。
-- 行为与验收：跳转不丢「待落下工作流」意图（经 workspace 的
-  pending 状态中转，而非 URL 参数）；落点后即选中可编辑。
-- 落点：`src/app/workspace/page.tsx`（`handleUseWorkflow`）
+- 状态：**已下线（#5675）**
+- 需求：原「在工作流库点『导入画布』→ 该工作流作为节点落到当前项目画布」的
+  入口已从详情头部移除，整条 `pendingCanvasWorkflow` 载荷链一并删除（不留零消费
+  孤儿）。画布仍可通过右键菜单新建 workflow 节点、再从节点上选用工作流。
+- 行为与验收：工作流库详情头部不再出现「导入画布」；页面侧不再有一次性
+  pending 载荷跳转。画布自身的节点创建与工作流选择不受影响。
 
 #### FR-CV-06 项目内资源库视图
 
@@ -493,10 +494,10 @@
 - 状态：已上线
 - 需求：打开一条工作流的详情以页签组织，顺序即渲染顺序：
   **编辑对外参数**（默认）/ **IO 预览** / **画布**（原「实际使用」，#5351 改名）/
-  **说明** / **源文件**（页签集合以 `DETAIL_TABS` 为准；「参考图装载」按是否配置
-  参考图槽位显隐，「App Mode 选引脚」仅磁盘工作流显示——选引脚要导出文件到
-  ComfyUI 用户工作流目录里操作，在线行（官方 / 云端）是数据库稳定版不该被导出流程变成磁盘
-  跟踪行，#5351）。源文件入口只保留页签内嵌查看器（头部按钮 #5351 删除，
+  **说明** / **对比** / **源文件**（页签集合以 `DETAIL_TABS` 为准；「参考图装载」
+  按是否配置参考图槽位显隐）。App Mode 不再有独立页签（#5666）：引脚选择自动
+  从 rawJson 的 `extra.linearData` 读取，来源徽标在「IO 预览」里显示。
+  源文件入口只保留页签内嵌查看器（头部按钮 #5351 删除，
   「下载」仍在头部）。
   「工坊封装」页签 #5345 起删除：执行流程测试与「测试模型」视图的统一入口重复
   （废弃）；必填 / 可选与落点状态并入「编辑对外参数」的卡片头。
@@ -531,7 +532,9 @@
 - 行为与验收：参数编辑在「编辑对外参数」页签的画布上做（落点 ↔ 端口）；
   IO 映射含节点内建 IO；改动即时进 `workflowTemplate` 行。工作流**没有配置
   模式**时参数落点不能连线是正常口径（落点必须归属一个模式），页签画布上方
-  给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用。
+  给一句可操作的提示（到编辑器「编辑 IO」配置模式，#4550），不静默禁用；
+  此时「对外参数 / 对外输出参数」两列**不渲染**（#5658）—— 落点无处归属，
+  两列只是不能连线的空壳，配置模式后自动恢复；中间的工作流表单与提示照常显示。
   尺寸卡可显式声明「使用首张参考图尺寸」（按模式存在 `paramMap.sizeSource.mode:<模式>`）：
   开启后尺寸卡不接受落点连线，工坊与测试界面不再提供尺寸选择器，尺寸区只读展示
   第一张参考图的实际像素；提交不下发尺寸值，也不把「尺寸未连线」报成配置缺失。
@@ -617,17 +620,19 @@
   **云端**（存用户数据库，`origin=cloud`）。两者都是**复制语义**：本地行
   原地不动、继续跟踪磁盘文件，官方 / 云端只是同名快照；同一名字可以同时
   出现磁盘 + 官方 + 云端三行，供「对比」页签切换。
-- 行为与验收：详情面板仅当 `source === "disk"` 时显示「转为官方」；云端快照走
-  「推送到在线」（两者共用同一套复制实现）。点击后按目标 origin 做同名在线行
-  **find-or-create**：
+- 行为与验收：两颗快照入口统一命名「存为官方版」/「存为在线版」（从前叫
+  「转为官方」/「推送到在线」，#5664），位置紧挨；两者共用同一套复制实现，
+  且**仅开发构建可见**（正式分发包没有源码基线，controller 用 `NODE_ENV` 内联
+  收口，与 `devTimeout` 同款）。详情面板还要求 `source === "disk"`。点击后按
+  目标 origin 做同名在线行 **find-or-create**：
   - 无同名在线行 → 新建并逐字拷贝 rawJson / positions / paramMap /
     workflowIO / 模式 / 默认模式；模型标签不拷；
   - 已有同名在线行 → 走 #4377 同一套 remap（在线行落点 / IO 底稿尽量保留，
     消失端口摘线并上报），rawJson / positions / 模式以本地行为准。
-  本地行的 `sourcePath` / `sourceMtime` / `sourceChecksum` **保持原样**，
-  磁盘文件仍是已载入状态（不会落入 localPending）。内容以库中当前版本为准，
-  **不重读磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线
-  的行重复触发幂等（`converted: false`）；本地行没有 RAW 原件时 `BAD_REQUEST`。
+    本地行的 `sourcePath` / `sourceMtime` / `sourceChecksum` **保持原样**，
+    磁盘文件仍是已载入状态（不会落入 localPending）。内容以库中当前版本为准，
+    **不重读磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线
+    的行重复触发幂等（`converted: false`）；本地行没有 RAW 原件时 `BAD_REQUEST`。
 - 落点：`src/server/api/routers/workflow-mutations.ts`（`convertToOnline` /
   `convertToOfficial`）、`src/lib/workflow/workflow-copy-to-online.server.ts`
   （复制语义唯一实现，与 `publishToOnline` 共用）、
@@ -752,29 +757,40 @@
   `src/lib/llm/prompts.ts`（翻译 system prompt）、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
-#### FR-WF-16 详情「App Mode 选引脚」页签（原生 builder 选暴露面）
+#### FR-WF-16 App Mode 作为 IO 主配置（自动判定来源）
 
 - 状态：已上线
-- 需求：在工作流库详情用 ComfyUI 原生前端的 App Mode builder 勾选要暴露的输入 / 输出引脚
-  （ISSUE #5053）；显示名 / 必填 / seed 行为 / 按模式覆盖等元数据仍全部留在应用内编辑器
-  （IO 预览与编辑器），编辑器内既有勾选方式保留，两通道并存。
-- 行为与验收：详情在「IO 预览」后新增「App Mode 选引脚」页签，显示源文件是否在、文件里
-  有无 `extra.linearData` 选择、输入输出计数与原生前端地址。无源文件时可将当前 rawJson
-  导出为 ComfyUI 用户工作流目录里的新文件（`ComfyAPP-` 前缀，缺根 `id` 时补 UUID，已存在
-  则报冲突、**绝不覆盖**），并按导入链登记 `sourcePath` / 校验和 / mtime；有源文件时可按
-  工作流根 `id` 深链在复用页签中打开原生前端。用户在原生界面进 App Mode 勾选并 Ctrl+S 后，
-  点「读回引脚选择」从源文件取 `extra.linearData`，按节点图把输入判为 widget / param、
-  输出取首槽位名，映射成 `workflowIO` 暴露面并落库；幸存引脚保留显示名 / 必填 / seed /
-  模式覆盖 / 排序等元数据，图里找不到的引用逐条计入跳过并提示，不静默丢。图编辑仍以应用
-  DB 的 rawJson 为准，不做原生图回灌。
-- 落点：`src/lib/workflow/workflow-app-mode.ts`（纯映射）、
-  `src/server/api/routers/workflow-app-mode.ts`（`appModeInfo` / `exportForAppMode` /
-  `applyAppModeSelection`，与既有并发写共用同一把锁）、
-  `src/components/studio/workflow-library/sections/WorkflowLibraryAppModePanel.tsx`、
-  `src/components/studio/workflow-library/hooks/use-app-mode-actions.ts`、
+- 需求（#5666）：工作流文件里的 ComfyUI App Mode 引脚选择
+  （`extra.linearData`）是 IO 暴露面的**第一事实源**；没有这份选择时才回落到
+  应用内勾选的 `workflowIO`。不再需要把工作流导出成副本、在原生前端勾选后再
+  手动「读回」。
+- 行为与验收：
+  - 读取侧统一调 `resolveEffectiveWorkflowIO`：`linearData` 的 inputs / outputs
+    任一非空 ⇒ 来源判为 **App Mode**，按节点图映射成暴露面（输入按 `inputs[]`
+    判 widget / param，输出取首槽位名，ioKey 与编辑器 `toggleIO` 同拼法）；
+    两者都空或字段缺失 ⇒ 来源判为**应用内配置**，原样使用 `workflowIO`。
+  - 同名条目的显示名 / 必填 / seed / 模式默认值 / 排序等作者元数据从
+    `workflowIO` 原样保留（不因自动映射丢失）；App Mode 决定暴露面 ⇒ 历史
+    `modeOverrides.visible=false` 被摘掉，避免把 App Mode 选中的引脚又藏起来。
+  - 「IO 预览」页签头部显示来源徽标（**App Mode 配置** / **应用内配置**）。
+    App Mode 模式下不提供显隐眼睛与拖拽排序，保留显示名 / 必填 / 默认值 / seed
+    等参数级编辑；空态按来源给对应说明。
+  - 详情富化、`prepareWorkflowRun` 入队、`executor-finalize` 产物节点判定用同一份
+    解析结果，不出现「预览按 App Mode、运行还按旧勾选」。
+  - 详情不再有「App Mode 选引脚」页签；`exportForAppMode` / `appModeInfo` /
+    `applyAppModeSelection` 与面板 / hook 一并删除，不再有手动导入链路。
+  - 验收：导入一份已在 ComfyUI 里配过 App Mode 的工作流，不点任何「读回」，
+    IO 预览即显示这些引脚并标「App Mode 配置」；删掉 `linearData` 后回落到应用内
+    勾选并标「应用内配置」；作者改名 / 必填 / 模式默认值在两者间切换后仍保留。
+- 落点：`src/lib/workflow/workflow-io-effective.ts`（来源解析唯一实现）、
+  `src/lib/workflow/workflow-app-mode.ts`（linearData 纯映射）、
+  `src/lib/comfyui/workflow-detail.ts`（详情富化）、
+  `src/lib/workshop/workflow-run.server.ts`、`src/lib/comfyui/executor-finalize.ts`、
+  `src/components/studio/workflow-library/hooks/use-workflow-library-detail.ts`、
+  `src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
-#### FR-WF-18 在线 / 本地同名双轨与「推送到在线」
+#### FR-WF-18 在线 / 本地同名双轨与「存为在线版」
 
 - 状态：已上线
 - 需求：在线行 = 数据库里的稳定版、本地行 = 跟踪磁盘文件的开发版，两者允许同名；
@@ -787,7 +803,7 @@
     自动应用白名单（#5358：删索引不丢用户数据）。
   - 双击重复导入的防重改由**内容校验和**承接：本地文件导入时同校验和的行已存在
     → 幂等返回既有行（#3934 的原目的不靠名字）。
-  - 「推送到在线」（详情头部，仅本地行）：目标是同名 **cloud** 行（官方行不参与，
+  - 「存为在线版」（详情头部，仅本地行、仅开发构建）：目标是同名 **cloud** 行（官方行不参与，
     #5634）——存在 → 走 #4377 同一套 remap（在线行的落点 / IO 底稿尽量保留，
     消失端口摘线并上报），rawJson / positions 以本地行为准；不存在 → 新建在线行
     并逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷。
@@ -801,12 +817,22 @@
 - 状态：已上线
 - 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
   同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
-  「推送到在线」回写（#5338 的闭环末段）。
-- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 exportForAppMode 的
-  ComfyAPP- 前缀命名与「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
-  逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
-  的本地行已存在 → 幂等改挂新文件。
-- 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、
+  「存为在线版」回写（#5338 的闭环末段）。
+- 行为与验收：
+  - 复制语义——在线行原地不动；新本地行逐字拷贝封装底稿
+    （paramMap / workflowIO / 模式），模型标签不拷；同内容校验和的本地行已存在
+    → 幂等改挂新文件。
+  - 转本地前先检查本机同名磁盘行（sourcePath 非空，排除自身）；有冲突弹出差异窗口，
+    展示任务类型 / 模式、对外参数、连线 / 输出、paramMap 关键配置、RAW 摘要差异；
+    用户明确选择「覆盖 / 另存为新名 / 取消」，默认不覆盖、不无脑重复落盘（#5659）。
+  - 服务端 `workflow.localConflicts` 返回同名本地行与差异；`exportForLocalEdit`
+    的 `mode` 缺省 `block`，同名本地行返回 CONFLICT；`overwrite` 更新既有本地行，
+    不创建第二条同名磁盘行；`rename` 生成不重复的新名（`name (n)`）。
+  - 落盘文件沿用 ComfyAPP- 前缀命名；默认不覆盖；仅在用户明确选择「覆盖」时覆盖
+    既有本地文件 / 行；同名在线行不参与本地冲突判定，不影响磁盘行。
+- 落点：`src/server/api/routers/workflow-mutations.ts`（`localConflicts` /
+  `exportForLocalEdit`）、`src/lib/workflow/workflow-local-diff.ts`、
+  `src/lib/workflow/workflow-name-conflict.ts`、`LocalConflictDialog`、
   详情头部按钮（`DetailHeader`，仅在线行）。
 
 #### FR-WF-20 同名工作流（磁盘 / 官方 / 云端）结构化差异对比（ISSUE #5339 / #5634）
@@ -820,12 +846,13 @@
   ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
   ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
   ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 详情头部「对比」入口对所有来源可见，与页签共用同一份 diff 口径；
+  ⑤ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
+  （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
   ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
-  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
   **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
 
 #### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
@@ -887,6 +914,23 @@
 - 落点：`src/lib/workflow/workflow-timeout.ts` 的 `nodeEnv` 注入位与 dev 分支、
   `use-workflow-library-detail.ts` 的 `devTimeout`（复用 `patchParamMap`）、`DetailHeader.tsx`
   的 dev-only 胶囊与弹层、`WorkflowLibraryDetailView.tsx` 透传。
+
+#### FR-WF-25 工作流启用 / 停用开关（ISSUE #5676）
+
+- 状态：已上线（#5676）。
+- 需求：给工作流加启用开关；关闭后该工作流**无法使用**，**其他界面也无法选用**。
+- 行为与验收：① `workflowTemplate.enabled` 布尔列，默认 `true`（存量行迁移后自动启用）；
+  ② 详情头部 `<Switch>` 切换，`setEnabled` 只翻这一列，不碰 RAW / 连线 / 模式 / 磁盘文件；
+  ③ **统一出口在服务端 `workflow.list`** —— 默认只返启用行，工作流库管理页显式
+  `includeDisabled: true` 才看得到停用行并重新开启（仿 `skill.list` 的 `includeInactive`）；
+  ④ 绕过 list 的按 id 直接执行（generate / 工坊运行 / 角色库 / 系列生成）由
+  `hasExecutableWorkflow` 一次收口：停用行返回 false、报前置条件失败；
+  ⑤ 行下发 `enabled`，`deriveFormatFlags` 的 `usable` 合成按「启用且 RAW 有内容」，
+  停用行即使带 `usable=true` 也不复活；⑥ 历史任务按已落库 id 取详情，不受开关影响。
+- 落点：`src/server/db/schema.ts`（`workflowTemplate.enabled`）、`drizzle/0018_*.sql`、
+  `src/server/api/routers/workflow-list.ts`（默认过滤 + `includeDisabled`）、
+  `workflow-mutations.ts`（`setEnabled`）、`src/lib/comfyui/execution-shape.ts`（执行硬闸）、
+  `sections/DetailHeader.tsx`（开关 + 已停用徽标）。
 
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
@@ -1540,7 +1584,9 @@
 - 行为与验收：工作区侧栏全局项「测试模型」（瞬态页签，`navId=model-test`）。
   用途分图片 / 视频 / 对话（#4080；音频等通道接入后再加页签）。
   左栏的用途 / 模式 / 模型合并成**一棵就地展开的树**（#4916 / #4952）：默认按用途
-  （用途 → 模式 → 模型，对话无模式层），可切按来源 / 按模型且偏好本地持久化；
+  （用途 → 模式 → 模型 → 来源，对话无模式层），可切按来源 / 按模型且偏好本地持久化；
+  同一模型同一模式下按来源再分目录，磁盘 / 官方 / 云端工作流互不覆盖；候选只显示
+  **模型名**，不显示工作流名，未绑定模型标签的工作流不进入测试候选。
   点叶子一次回填用途 / 模式 / 模型三态，树的分组节点保留「N 模型」与「N 生成中」
   读数。模型候选分**本地 / 远端**两类显示（#4080）：本地 = 设置「本地模型」（Ollama）
   的候选（extraModels 里的字符串条目，只能做对话测试）；远端 = 「远程模型」条目
@@ -1593,7 +1639,8 @@
   拦下，不发起生成；解析成功自动切回统一输入，填进去的参数可见）。提示词框
   高度有上限、超长内容在框内滚动，不再把整页撑出滚动条；左栏候选树内容
   未溢出时可滚动也不应发生（ISSUE #5091）。「按来源」布局与「按用途」同款
-  层级镜像：本地 / 远端 → 图片 / 视频 → 用途 → 模式 → 模型，各来源带数量角标（ISSUE #5092）。
+  分组为磁盘 / 官方 / 云端 / 远端 / 本地，组内保留用途 → 模式 → 模型；
+  「按模型」布局为模型 → 模式 → 来源 → 模型叶，各来源带数量角标（ISSUE #5092 / #5670）。
   **生成中的模型在左栏可见**（ISSUE #4838）：运行态按格隔离、多模型可同时
   测试，全部格的生成中状态聚合成一份索引（`summarizeGeneratingSessions`）——
   用途页签对该用途下生成中的模型**去重**计数（「N 生成中」徽标）、模式列表
@@ -1673,6 +1720,41 @@
   `src/components/workshop/hooks/workflow-model-test.ts`（onTaskId 上抛）、
   `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId）、
   `src/lib/workshop/task-log-progress.ts`
+
+#### FR-LM-09 代码库预置供应商 / 模型
+
+- 状态：已上线
+- 需求（#5660）：远端模型分两种来源——**代码库预置**与**用户配置（存数据库）**。
+  预置项按供应商组织（一套 Base URL / 接口格式 + 名下模型清单）随应用发布，
+  用户只需要填一个 API Key 就能用；不再要求每次手工添加供应商与模型。
+- 行为与验收：
+  - 注册表是唯一出处（`src/lib/llm/builtin-providers.ts`）：每家供应商声明
+    `id` / 名称 / Base URL / 接口格式与模型清单（用途、窗口、输出上限、输入 /
+    输出类型、推理等级与参数映射）。写库之前先自检（id 与名称大小写不敏感唯一、
+    Base URL 必须是 http/https、接口格式与用途在白名单内），不一致直接抛
+    「预置供应商注册表不一致：…」，不静默跳过。
+  - **稳定 id 前缀就是「预置」的判据**：供应商 `builtin:provider:<slug>`、
+    模型 `builtin:model:<供应商>:<模型名>`；不新增数据库列。视图层
+    `providerView` / `modelView` 据此给出 `builtIn` 布尔。
+  - 首次读供应商列表（`providersGet`）时补种（`ensureBuiltinProviders`）：
+    **只补缺、不覆盖**——稳定 id 已存在（用户改过 Base URL / 配过密钥 /
+    停用过模型）⇒ 不动；与用户已有供应商大小写不敏感重名 ⇒ 跳过该供应商
+    及其模型，绝不把预置模型塞进用户配置；模型重名（大小写不敏感）同理跳过。
+    历史遗留无供应商模型先迁入「默认供应商」（FR-LM-01），再补种预置，
+    两者不互相抢行。反复读幂等；写操作返回状态时不重复补种。
+  - 预置供应商不可删除（删除接口拒绝并提示「不需要时停用其下模型即可」），
+    预置模型不可删除（可停用、可改窗口 / 能力等运行参数）；模型行与供应商
+    卡片 / 详情带「预置」标记，删除入口隐藏，详情给出「填 API Key 即可用」
+    的说明。
+  - 验收：空库首次打开「远程模型」即列出预置供应商（Agnes / OpenAI /
+    Anthropic / DeepSeek）及各自模型；只需在供应商详情填 API Key 后
+    「测试连接 / 测试生成」可用；第二次打开不产生重复行；用户先建同名
+    供应商时以用户配置为准、不出现第二份；预置供应商删除被拒、其模型可停用。
+- 落点：`src/lib/llm/builtin-providers.ts`、
+  `src/lib/llm/builtin-providers.server.ts`、`src/lib/core/repository-user.ts`
+  （`insertBuiltIn`）、`src/server/api/routers/llm.ts`、
+  `src/app/(main)/settings/components/LlmRemoteSection.tsx`、
+  `ProviderDetail.tsx`、`ProviderModelRow.tsx`
 
 ---
 
@@ -2600,4 +2682,3 @@
 - 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
   成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
 - 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
-

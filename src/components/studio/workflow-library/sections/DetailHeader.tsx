@@ -1,26 +1,17 @@
 "use client";
 
 // 详情面板头部：标题 + 元信息 chip 行 + 类型/模型编辑器 + 操作按钮组。
-// 纯展示；「导入画布」与右上角按钮同款式。
+// 纯展示；右上角按钮组同款式。
 
 import { useState } from "react";
-import {
-  Download,
-  Edit3,
-  GitCompare,
-  Landmark,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Upload,
-  UploadCloud,
-} from "lucide-react";
+import { Download, Edit3, Landmark, RefreshCw, Trash2, Upload, UploadCloud } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { Spinner } from "~/components/ui/spinner";
+import { Switch } from "~/components/ui/switch";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { modeLabel } from "../workflow-library-config";
@@ -30,20 +21,22 @@ import { ModelTagPicker } from "./MetaEditor";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
 
 type DetailHeaderProps = {
-  /** 「转为官方」进行中（本条工作流的转换请求在飞）。 */
+  /** 「存为官方版」进行中（本条工作流的转换请求在飞）。 */
   busyConvertOfficial: boolean;
   busyDownload: boolean;
   /** 「转本地」进行中（本条工作流的导出请求在飞，#5341）。 */
   busyExport: boolean;
   busyPublish: boolean;
   busyResync: boolean;
+  /** 启用开关进行中（写库请求在飞，#5676）。 */
+  busyToggleEnabled: boolean;
   /** 「从 JSON 更新」进行中（仅在线工作流有该入口）。 */
   busyUpdateJson: boolean;
-  /** 仅磁盘工作流可另存为官方版；在线 / 未载入占位行不渲染。 */
+  /** 仅磁盘工作流可存为官方版；在线 / 未载入占位行不渲染。 */
   canConvertOfficial: boolean;
   /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
   canExportLocal: boolean;
-  /** 推送到在线稳定版（#5338）：复制语义，同域仅本地行。 */
+  /** 存为在线稳定版（#5338 / #5664）：复制语义，同域仅本地行。 */
   canPublish: boolean;
   canResync: boolean;
   /** 开发版本机覆盖入口（#5386）：仅 dev 由详情 controller 提供；正式版缺省。
@@ -52,6 +45,8 @@ type DetailHeaderProps = {
     currentMs: number | null;
     patch: (ms: number) => Promise<void>;
   };
+  /** 工作流是否启用（#5676）：关闭后所有选用界面都拿不到它。 */
+  enabled: boolean;
   isTechnical: boolean;
   /** 类型 / 模型编辑器（含多模式与模型标签），渲染在头部内。 */
   meta: MetaEditorController;
@@ -64,10 +59,9 @@ type DetailHeaderProps = {
   onExportForLocalEdit: () => void;
   onPublish: () => void;
   onResync: () => void;
-  /** 推送前先看差异（ISSUE #5339）：切到「对比」页签。 */
-  onShowDiff: () => void;
+  /** 切换启用态（#5676）：禁用后本工作流在所有选用界面消失。 */
+  onToggleEnabled: (enabled: boolean) => void;
   onUpdateJson: () => void;
-  onUse: () => void;
   /** 仅云端 / 官方工作流显示「更新」入口（磁盘工作流走「同步」）。 */
   showUpdateJson: boolean;
   usable: boolean;
@@ -77,6 +71,7 @@ type DetailHeaderProps = {
 export function DetailHeader({
   workflow,
   usable,
+  enabled,
   canConvertOfficial,
   canExportLocal,
   canPublish,
@@ -86,6 +81,7 @@ export function DetailHeader({
   isTechnical,
   busyConvertOfficial,
   busyDownload,
+  busyToggleEnabled,
   busyExport,
   busyPublish,
   busyResync,
@@ -99,9 +95,8 @@ export function DetailHeader({
   onExportForLocalEdit,
   onConvertOfficial,
   onPublish,
-  onShowDiff,
+  onToggleEnabled,
   onUpdateJson,
-  onUse,
 }: DetailHeaderProps) {
   /* 多模式时点击顶部模式徽标展开全部模式的小提示（问题：模式重复罗列，
    * 收敛到顶部一处）。 */
@@ -270,8 +265,24 @@ export function DetailHeader({
                 {tag}
               </span>
             ))}
+            {/* 启用开关（#5676）：关闭后本工作流不出现在任何「选用工作流」界面，
+              也拒绝按 id 直接执行；工作流库管理页仍可见、可重新开启。 */}
+            <Switch
+              aria-label={`${enabled ? "停用" : "启用"}工作流 ${workflow.name}`}
+              checked={enabled}
+              disabled={busyToggleEnabled}
+              onCheckedChange={(checked) => {
+                onToggleEnabled(checked);
+              }}
+              size="sm"
+            />
+            {!enabled && (
+              <span className="bg-warning/12 text-warning-strong text-3xs rounded px-1.5 py-0.5">
+                已停用
+              </span>
+            )}
             {/* 两列都为空时提前标注，而不是等用户点了「生成」才报错。
-                正常导入不会落到这里：raw 与 api 地位同等，任一列有内容即可执行。 */}
+              正常导入不会落到这里：raw 与 api 地位同等，任一列有内容即可执行。 */}
             {!usable && (
               <span className="bg-destructive/12 text-destructive text-3xs rounded px-1.5 py-0.5">
                 无可执行内容
@@ -298,14 +309,7 @@ export function DetailHeader({
           className="ml-auto flex flex-wrap items-center justify-end gap-2"
           data-testid="detail-actions"
         >
-          <ActionButton
-            disabled={!usable}
-            icon={<Plus className="size-3.5" />}
-            label="导入画布"
-            onClick={onUse}
-            title={usable ? "把该工作流导入项目画布" : "当前工作流没有工作流(RAW)原件，无法生成"}
-          />
-          {/* 模型标签绑定：与导入画布同款描边样式，点开多选管理 */}
+          {/* 模型标签绑定：与其余按钮同款描边样式，点开多选管理 */}
           <ModelTagPicker meta={meta} />
           <ActionButton
             /* 主操作唯一实心（#5058）：对一条工作流做得最多的动作是进编辑器，
@@ -351,9 +355,10 @@ export function DetailHeader({
               title="转本地编辑副本：落盘到 ComfyUI 工作流目录并跟踪，在线稳定版原地不动"
             />
           )}
-          {/* 磁盘工作流另存为官方 / 云端（#5394 / #5634）：复制语义 ——
-              本地行原地不动、继续跟踪磁盘文件，官方 / 云端只是同名快照。
-              旧「转为在线」按钮移除——它只覆盖一种形态且语义含糊。 */}
+          {/* 磁盘工作流存为官方 / 在线快照（#5394 / #5634 / #5664）：两条都是
+              **复制语义** —— 本地行原地不动、继续跟踪磁盘文件，官方 / 在线只是
+              同名快照；两颗按钮紧挨着，命名同形便于对照。仅开发版可见（controller
+              用 NODE_ENV 内联收口，正式包两颗都不渲染）。旧「转为在线」按钮已移除。 */}
           {canConvertOfficial && (
             <ActionButton
               disabled={busyConvertOfficial}
@@ -364,19 +369,11 @@ export function DetailHeader({
                   <Landmark className="size-3.5" />
                 )
               }
-              label={busyConvertOfficial ? "转换中" : "转为官方"}
+              label={busyConvertOfficial ? "存为中" : "存为官方版"}
               onClick={onConvertOfficial}
-              title="另存为官方版：同名 official 行 find-or-create；本地行继续跟踪磁盘文件，官方行只是内置版快照"
+              title="存为官方版：同名 official 行 find-or-create；本地磁盘行原样保留，官方行只是内置版快照"
             />
           )}
-          {/* 同名对比（#5339 / #5634）：任何来源都能看 —— 对比页签会列出磁盘 /
-              官方 / 云端的同名版本供切换；没有同名版本时页签如实说明。 */}
-          <ActionButton
-            icon={<GitCompare className="size-3.5" />}
-            label="对比"
-            onClick={onShowDiff}
-            title="查看与同名工作流（磁盘 / 官方 / 云端）的差异：节点增 / 删 / 改、widget 值与连线"
-          />
           {canPublish && (
             <ActionButton
               disabled={busyPublish}
@@ -387,9 +384,9 @@ export function DetailHeader({
                   <UploadCloud className="size-3.5" />
                 )
               }
-              label={busyPublish ? "推送中" : "推送到在线"}
+              label={busyPublish ? "存为中" : "存为在线版"}
               onClick={onPublish}
-              title="推送到同名在线稳定版：本地行原地不动，在线侧无则新建、有则按连线保持口径同步"
+              title="存为在线版：同名 cloud 行 find-or-create；本地磁盘行原样保留，在线行只是稳定版快照"
             />
           )}
           <ActionButton

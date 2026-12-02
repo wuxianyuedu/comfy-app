@@ -369,7 +369,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   );
 
   /** 在线行一键转本地编辑副本（#5341 + ISSUE #5659）：复制语义 —— 在线行原地不动。
-   *  先查同名本地磁盘行：有冲突则打开差异对比弹窗（不无脑转本地、不覆盖原有内容）；
+   *  先查同名本地磁盘行：有冲突则打开差异对比弹窗，由用户选择取消 / 覆盖 / 另存为新名；
    *  无冲突保持原有转本地行为。 */
   const handleExportForLocalEdit = useCallback(
     async (id: string, name: string) => {
@@ -411,7 +411,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
             successText:
               choice === "overwrite"
                 ? `已覆盖本地同名工作流：${dialog.name}`
-                : `已另存为新名转本地：${dialog.name}`,
+                : "已另存为新名转本地",
           },
         );
         if (result.ok) {

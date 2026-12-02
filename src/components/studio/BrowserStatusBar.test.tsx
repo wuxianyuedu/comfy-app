@@ -1,6 +1,6 @@
 // 状态栏视图的可见行为：断言用户能看到什么，不断言内部 state/hook 调用细节
 // （规范 11.2 行为测试优先）。依赖 useComfyReadiness（指标）/ useDevServerStatus
-// （应用服务那一格）/ useFps（FPS 归属）/ useSchemaSyncStatus、useComfyQueue
+// （应用服务那一格）/ useFps（FPS 归属）/ useSchemaSyncStatus
 // （两个周期源），逐个换桩。
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 
 import { BrowserStatusBar } from "./BrowserStatusBar";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import type * as ComfyQueueModule from "./hooks/use-comfy-queue";
+
 import type { ComfyStatusViewModel } from "./hooks/use-comfy-readiness";
 import type * as FpsModule from "./hooks/use-fps";
 import type * as SchemaSyncModule from "./hooks/use-schema-sync-status";
@@ -25,8 +25,8 @@ vi.mock("./hooks/use-fps", async (importOriginal) => {
   const actual = await importOriginal<typeof FpsModule>();
   return { ...actual, useFps: fpsMock };
 });
-/* 状态栏还挂着 schema 同步与队列两个周期源（各自有专用用例），这里换桩 ——
- * 不换则每条用例都真发两笔请求，撞 `localhost:3000` 的 ECONNREFUSED，并在拆窗
+/* 状态栏还挂着 schema 同步周期源（有专用用例），这里换桩 ——
+ * 不换则每条用例都真发请求，撞 `localhost:3000` 的 ECONNREFUSED，并在拆窗
  * 时把这些在飞请求打成 AbortError 噪声（ISSUE #2458：噪声来自别的文件）。 */
 vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
   const actual = await importOriginal<typeof SchemaSyncModule>();
@@ -36,20 +36,6 @@ vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
       phase: "ready",
       detail: null,
       canPush: false,
-    }),
-  };
-});
-vi.mock("./hooks/use-comfy-queue", async (importOriginal) => {
-  const actual = await importOriginal<typeof ComfyQueueModule>();
-  return {
-    ...actual,
-    useComfyQueue: (): ComfyQueueModule.ComfyQueueView => ({
-      online: false,
-      comfy: { running: 0, pending: 0 },
-      running: null,
-      queued: 0,
-      elapsedMs: null,
-      syncedAt: null,
     }),
   };
 });

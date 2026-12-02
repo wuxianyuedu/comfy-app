@@ -24,7 +24,8 @@ import { hasExecutableWorkflow } from "~/lib/comfyui/execution-shape";
 import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
 import { resolveWorkflowTimeoutMs } from "~/lib/workflow/workflow-timeout";
-import { parseWorkflowIOMap, type WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { SizePresetTable } from "~/lib/media/size-presets";
 import { buildEncapsulatedInputs, type WorkshopExposedValues } from "./workflow-encapsulation";
@@ -69,7 +70,12 @@ export async function prepareWorkflowRun(
   }
   const modes = parseModesJson(tpl.modes);
   const mode = tpl.defaultMode ?? tpl.taskType ?? modes[0] ?? null;
-  const io = parseWorkflowIOMap(tpl.workflowIO);
+  /* 生效 IO：App Mode 优先、应用内勾选兜底（#5666）。入队这一跳就与详情 /
+   * 执行收口同一口径，避免「预览按 App Mode、运行还按旧 workflowIO」。 */
+  const { io } = resolveEffectiveWorkflowIO({
+    rawJson: tpl.rawJson,
+    workflowIO: tpl.workflowIO,
+  });
   /* COMBO 候选（aspect_ratio / size-resolution / size-multiple）的唯一权威是
    * ComfyUI 的 object_info，保存工作流时不可能落库。服务端此前直接用库里那份
    * 无 options 的 IO → 派值落成短标签 → ComfyUI 静默回落第一个候选。这里借

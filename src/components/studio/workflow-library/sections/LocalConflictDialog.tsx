@@ -56,7 +56,8 @@ export function LocalConflictDialog({
           <DialogTitle>本地已存在同名工作流</DialogTitle>
           <DialogDescription>
             磁盘已有同名「{name}」。转本地前请对比两份配置差异，明确选择：
-            <strong>覆盖</strong>既有本地（保留差异、不产生第二条）、<strong>另存为新名</strong>
+            <strong>覆盖</strong>既有本地（不产生第二条；明确确认后覆盖）、
+            <strong>另存为新名</strong>
             （不覆盖、不丢内容）或<strong>取消</strong>。默认不覆盖。
           </DialogDescription>
         </DialogHeader>

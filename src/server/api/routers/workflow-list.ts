@@ -91,6 +91,9 @@ export const workflowListProcedures = {
           type: z.string().optional(),
           category: z.string().optional(),
           model: z.string().optional(),
+          /* 工作流库管理页传 true 才能看到已停用的行并重新开启（#5676）；
+           * 其余所有「选用工作流」的消费方不传，默认只拿到启用的。 */
+          includeDisabled: z.boolean().optional(),
         })
         .optional(),
     )
@@ -100,6 +103,11 @@ export const workflowListProcedures = {
        * 只插缺的、不覆盖用户改过的连线与默认值（照技能种子的补缺口径）。 */
       await ensureBuiltinWorkflows(userId);
       const whereConditions: Array<SQL> = [];
+      /* 停用的工作流不进任何选用界面（#5676）——统一出口就在 list。
+       * 管理页显式 includeDisabled 才看得到，否则关掉后无法再开启。 */
+      if (input?.includeDisabled !== true) {
+        whereConditions.push(eq(workflowTemplate.enabled, true));
+      }
 
       if (input?.type !== undefined && input.type !== "") {
         whereConditions.push(eq(workflowTemplate.taskType, normalizeTaskType(input.type)));

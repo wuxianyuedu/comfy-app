@@ -141,8 +141,8 @@ CREATE TABLE IF NOT EXISTS taskLog (
 );
 CREATE TABLE IF NOT EXISTS workflowTemplate (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, taskType TEXT NOT NULL DEFAULT 'TXT2IMG',
-  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, origin TEXT NOT NULL DEFAULT 'cloud', paramMap TEXT, workflowIO TEXT,
-  rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
+  modes TEXT NOT NULL DEFAULT '[]', defaultMode TEXT, origin TEXT NOT NULL DEFAULT 'cloud', enabled INTEGER NOT NULL DEFAULT 1,
+  paramMap TEXT, workflowIO TEXT, rawJson TEXT, hasRaw INTEGER, positions TEXT, sourcePath TEXT, sourceChecksum TEXT, sourceMtime INTEGER, createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflowModelTag (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, name TEXT NOT NULL, createdAt TEXT NOT NULL
@@ -635,6 +635,8 @@ export function seedUser(
 export type SeedWorkflowTemplateInput = {
   createdAt?: Date;
   defaultMode?: string | null;
+  /** 是否启用（#5676），缺省 true。传 false 造「已停用」行。 */
+  enabled?: boolean;
   id?: string;
   modelTags?: Array<{ id: string; name: string; userId: string }>;
   modes?: string | null;
@@ -671,6 +673,7 @@ export function seedWorkflowTemplate(_tdb: TestDb, input: SeedWorkflowTemplateIn
     modes: input.modes ?? "[]",
     defaultMode: input.defaultMode ?? null,
     origin: input.origin ?? "cloud",
+    enabled: input.enabled ?? true,
     sourcePath: input.sourcePath ?? null,
     sourceChecksum: input.sourceChecksum ?? null,
     sourceMtime: input.sourceMtime ?? null,

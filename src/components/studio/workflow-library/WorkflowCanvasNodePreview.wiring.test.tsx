@@ -186,9 +186,9 @@ describe("库内映射编辑", () => {
     expect(parseParamMapping(next).manualByMode).toEqual({});
   });
 
-  it("有模式 → 卡片可连线；没有模式 → 不可（写入无归属）且给出提示", () => {
-    /* 落点覆盖必须归属一个模式 —— 没有模式时写入是无归属的空操作，卡片不给拖
-     *  （`canWire=false`）。判据：卡片列的提示文案。 */
+  it("有模式 → 卡片可连线；没有模式 → 两列不显示、不可连线且给出提示（#4550 / #5658）", () => {
+    /* 落点覆盖必须归属一个模式 —— 没有模式时写入是无归属的空操作，两列无处归属，
+     *  连空壳都不显示（#5658）；提示给出可操作的出口。 */
     const { unmount } = renderPreview({});
     expect(screen.getByText("对外参数 · 拖圆点改落点")).toBeTruthy();
     unmount();
@@ -204,7 +204,10 @@ describe("库内映射编辑", () => {
         workflowName="无模式工作流"
       />,
     );
-    expect(screen.getByText("对外参数")).toBeTruthy();
+    /* 两列整体不渲染（不是 opacity-0 空壳）：宿主表单与提示仍在。 */
+    expect(screen.queryByText(/^对外参数/)).toBeNull();
+    expect(screen.queryByLabelText("对外输出参数")).toBeNull();
+    expect(screen.getByText("无模式工作流")).toBeTruthy();
     /* 无模式不再是静默禁用（ISSUE #4550）：一句可操作的说明就摆在画布上方。 */
     expect(screen.getByText(/还没有配置模式/)).toBeTruthy();
     expect(screen.getByText(/编辑 IO/)).toBeTruthy();

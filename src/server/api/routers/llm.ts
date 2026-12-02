@@ -16,6 +16,8 @@ import {
   resolveMediaEndpointPath,
 } from "~/lib/llm/provider-types";
 import { EXTRA_BODY_TEXT_MAX, isExtraBodyJsonObject } from "~/lib/llm/extra-body";
+import { isBuiltinModelId, isBuiltinProviderId } from "~/lib/llm/builtin-providers";
+import { ensureBuiltinProviders } from "~/lib/llm/builtin-providers.server";
 import { isHttpUrl } from "~/lib/url-scheme";
 import {
   llmProviderRepository,
@@ -132,6 +134,8 @@ function providerView(p: LlmProvider) {
     baseUrl: p.baseUrl,
     apiFormat: p.apiFormat,
     hasApiKey: typeof p.apiKey === "string" && p.apiKey !== "",
+    /** 代码库预置（ISSUE #5660）：稳定 id 前缀判定，不新增数据库列。 */
+    builtIn: isBuiltinProviderId(p.id),
   };
 }
 
@@ -151,6 +155,7 @@ function modelView(m: RemoteModel, providers: ReadonlyArray<LlmProvider>) {
     name: m.name,
     kind: m.kind,
     enabled: m.enabled,
+    builtIn: isBuiltinModelId(m.id),
     baseUrl: m.baseUrl,
     apiFormat: resolveApiFormat(m.apiFormat, provider?.apiFormat),
     endpointPath: isMediaEndpointKind(m.kind)
@@ -171,11 +176,20 @@ function modelView(m: RemoteModel, providers: ReadonlyArray<LlmProvider>) {
   };
 }
 
-/** 供应商 + 模型全量视图（每条写操作都回这一份，前端不必自己拼状态）。 */
-async function readProviderState() {
+/** 供应商 + 模型全量视图（每条写操作都回这一份，前端不必自己拼状态）。
+ *
+ *  `ensureBuiltins` 只在 `providersGet`（读）那一跳默认打开（ISSUE #5660）：写操作
+ *  返回状态时不重复补种，既少几条 INSERT，也让写路径的返回值只反映用户配置。
+ *  界面每次写操作之后都会 refetch `providersGet`，补种仍会发生。 */
+async function readProviderState(options: { ensureBuiltins?: boolean } = {}) {
   /* 历史遗留模型先归入默认供应商：这一步幂等，且必须在 list 之前 ——
-   * 否则首次打开设置页会看到一组「无主」模型，用户不知道该挂到哪个供应商下。 */
+   * 否则首次打开设置页会看到一组「无主」模型，用户不知道该挂到哪个供应商下。
+   * 也必须排在预置补种**之前**：迁移会取「已有供应商里的第一个」当默认供应商，
+   * 预置先落库的话孤儿模型会被挂到 Agnes 名下（而不是「默认供应商」）。 */
   await llmProviderRepository.ensureLegacyProvider();
+  if (options.ensureBuiltins !== false) {
+    await ensureBuiltinProviders();
+  }
   const [providers, models] = await Promise.all([
     llmProviderRepository.list(),
     remoteModelRepository.list(),
@@ -289,15 +303,21 @@ export const llmRouter = createTRPCRouter({
   /** 新建 / 更新供应商；返回全量视图（前端不必自己拼状态）。 */
   providerSave: authedProcedure.input(providerInputSchema).mutation(async ({ input }) => {
     await llmProviderRepository.save(input);
-    return readProviderState();
+    return readProviderState({ ensureBuiltins: false });
   }),
 
   /** 删除供应商及其名下模型。 */
   providerDelete: authedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ input }) => {
+      if (isBuiltinProviderId(input.id)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "预置供应商不可删除；不需要时停用其下模型即可",
+        });
+      }
       await llmProviderRepository.delete(input.id);
-      return readProviderState();
+      return readProviderState({ ensureBuiltins: false });
     }),
 
   /** 新建 / 更新供应商下的一条模型。 */
@@ -314,7 +334,7 @@ export const llmRouter = createTRPCRouter({
      * 合并好的整份 doc 折进 saveModel 的同一条 INSERT/UPDATE。 */
     if (input.endpointPath === undefined) {
       await remoteModelRepository.saveModel(input);
-      return readProviderState();
+      return readProviderState({ ensureBuiltins: false });
     }
     await workshopAdaptersMutex.run(input.name.trim(), async () => {
       const doc = await remoteModelRepository.getWorkshopAdaptersDoc(input.name.trim());
@@ -327,15 +347,21 @@ export const llmRouter = createTRPCRouter({
       const merged = endpointPath === doc.endpointPath ? doc : { ...doc, endpointPath };
       await remoteModelRepository.saveModel(input, { workshopAdapters: merged });
     });
-    return readProviderState();
+    return readProviderState({ ensureBuiltins: false });
   }),
 
   /** 删除一条模型。 */
   modelDelete: authedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ input }) => {
+      if (isBuiltinModelId(input.id)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "预置模型不可删除；不需要时停用即可",
+        });
+      }
       await remoteModelRepository.deleteModel(input.id);
-      return readProviderState();
+      return readProviderState({ ensureBuiltins: false });
     }),
 
   /** 启用 / 停用一条模型（停用的模型不下发给工坊下拉）。 */
@@ -343,7 +369,7 @@ export const llmRouter = createTRPCRouter({
     .input(z.object({ enabled: z.boolean(), id: z.string().min(1) }))
     .mutation(async ({ input }) => {
       await remoteModelRepository.setEnabled(input.id, input.enabled);
-      return readProviderState();
+      return readProviderState({ ensureBuiltins: false });
     }),
 
   /** 模式契约注册表：每种模式的统一输入。

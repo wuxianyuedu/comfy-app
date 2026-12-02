@@ -12,9 +12,10 @@
  * `fs.writeFile`、`fs.rename`、`fs.rm`、`unlink`、`appendFile` 等 ——
  * 违反者必须在 Code Review 拦下。
  *
- * 唯一新增写路径（例外）：`workflowAppModeProcedures.exportForAppMode` 以
- * `ComfyAPP-` 前缀**新建**文件供 App Mode 选引脚使用，绝不改写既有文件；
- * 这条写入由 procedure 自己承担，本扫描器仍然只读。
+ * 目录里的写入不经过本扫描器：需要落盘副本的入口（在线行转本地编辑副本等）
+ * 由路由自己以 `ComfyAPP-` 前缀**新建**文件、绝不改写既有文件；本扫描器只读。
+ * App Mode 选引脚的导出 / 读回链路已删除（#5666）—— 引脚选择直接从工作流
+ * rawJson 的 `extra.linearData` 读取，不再需要导出副本。
  *
  * `scanLocalWorkflowChecksums` 返回一份 `{absPath, checksum}` 清单，
  * 供路由层的「改名后重新挂接」流程使用。checksum 与

@@ -104,15 +104,8 @@ const PRO_OPTIONS = { hideAttribution: true };
 const INITIAL_NODES: Array<FlowNode> = [];
 const INITIAL_EDGES: Array<Edge> = [];
 
-type ProjectCanvasProps = {
-  onConsumePending?: () => void;
-  /** 设置后（来自工作区「工作流库 → 使用」动作）画布会为这条工作流
-   *  往当前打开的项目里放一个 `kind="workflow"` 节点。 */
-  pendingWorkflow?: { id: string; name: string; taskType: string } | null;
-};
-
 /* ── 内层画布（必须在 ReactFlowProvider 里） ── */
-function CanvasInner({ pendingWorkflow, onConsumePending }: ProjectCanvasProps) {
+function CanvasInner() {
   const toast = useToast();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -194,8 +187,6 @@ function CanvasInner({ pendingWorkflow, onConsumePending }: ProjectCanvasProps) 
   /* 挂载水合抽到 use-canvas-hydration（#4235）：编排 + 失败收口 + 卸载守卫在那边
    * 一处内聚，这里只留接线。 */
   const hydrating = useCanvasHydration({
-    onConsumePending,
-    pendingWorkflow,
     requestFitView,
     screenToFlowPosition,
     setEdges,
@@ -464,10 +455,10 @@ function CanvasInner({ pendingWorkflow, onConsumePending }: ProjectCanvasProps) 
 }
 
 /* ── Public component ── */
-export function ProjectCanvas(props: ProjectCanvasProps) {
+export function ProjectCanvas() {
   return (
     <ReactFlowProvider>
-      <CanvasInner {...props} />
+      <CanvasInner />
     </ReactFlowProvider>
   );
 }

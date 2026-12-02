@@ -260,8 +260,19 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       ...patch,
     } as never);
 
-  it("providersGet 空库：两份清单都是空数组（历史遗留迁移跑过也不造假数据）", async () => {
-    expect(await caller().providersGet()).toEqual({ providers: [], models: [] });
+  it("providersGet 空库：先补种代码库预置供应商（用户配置仍为空）", async () => {
+    /* #5660：空库第一次读会补种预置供应商 / 模型；它们不是用户配置，
+     * builtIn=true，用户只需填 API Key。 */
+    const state = await caller().providersGet();
+    expect(state.providers.map((p) => p.name)).toEqual([
+      "Agnes",
+      "OpenAI",
+      "Anthropic",
+      "DeepSeek",
+    ]);
+    expect(state.providers.every((p) => p.builtIn)).toBe(true);
+    expect(state.models.every((m) => m.builtIn)).toBe(true);
+    expect(state.models.length).toBeGreaterThan(0);
   });
 
   it("providerSave 新建 / 更新：回全量视图，密钥只报 hasApiKey，落库密文", async () => {
@@ -355,8 +366,8 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect(tdb.$tables.remoteModels[0]!.enabled).toBe(0);
 
     const deleted = await caller().modelDelete({ id: modelId });
-    expect(deleted.models).toEqual([]);
-    expect((await caller().providersGet()).models).toEqual([]);
+    expect(deleted.models.filter((m) => !m.builtIn)).toEqual([]);
+    expect((await caller().providersGet()).models.filter((m) => !m.builtIn)).toEqual([]);
   });
 
   it("图像行的接口端点：下拉值落模型级适配器存档、白名单外回落默认第一项（#3656）", async () => {
@@ -419,13 +430,12 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
   it("模型指向已删除的供应商：生效格式回落 OpenAI 兼容，不因孤儿行报错（#3517）", async () => {
     seedRemoteModel(tdb, { name: "orphan", providerId: "gone" });
     const state = await caller().providersGet();
-    expect(state.models).toEqual([
-      expect.objectContaining({
-        name: "orphan",
-        providerId: "gone",
-        apiFormat: "chat-completions",
-      }),
-    ]);
+    expect(state.models.find((m) => m.name === "orphan")).toMatchObject({
+      name: "orphan",
+      providerId: "gone",
+      apiFormat: "chat-completions",
+      builtIn: false,
+    });
   });
 
   it("modelSave 的 zod 闸：缺 providerId / 空名 / 0 窗口 / 未知用途 / 未知输入类型都 BAD_REQUEST", async () => {
@@ -464,14 +474,66 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect(after.models.map((m) => m.name)).toEqual(["owned-by-keep"]);
   });
 
+  it("预置补种幂等：重复读不会多出行，用户的密钥 / 启停不被覆盖（#5660）", async () => {
+    const first = await caller().providersGet();
+    const provider = first.providers.find((p) => p.id === "builtin:provider:agnes");
+    const model = first.models.find((m) => m.id === "builtin:model:agnes:agnes-2.5-flash");
+    expect(provider?.builtIn).toBe(true);
+    expect(model?.builtIn).toBe(true);
+
+    await caller().providerSave({
+      id: provider!.id,
+      name: provider!.name,
+      baseUrl: provider!.baseUrl,
+      apiKey: "sk-preset",
+    });
+    await caller().modelToggle({ id: model!.id, enabled: false });
+
+    const second = await caller().providersGet();
+    expect(second.providers.map((p) => p.id)).toEqual(first.providers.map((p) => p.id));
+    expect(second.models.map((m) => m.id)).toEqual(first.models.map((m) => m.id));
+    expect(second.providers.find((p) => p.id === provider!.id)?.hasApiKey).toBe(true);
+    expect(second.models.find((m) => m.id === model!.id)?.enabled).toBe(false);
+  });
+
+  it("同名用户供应商优先：不重复种预置供应商，也不往用户行下塞预置模型（#5660）", async () => {
+    await caller().providerSave({
+      name: "Agnes",
+      baseUrl: "https://user.example",
+    });
+    const state = await caller().providersGet();
+    const agnes = state.providers.filter((p) => p.name.toLowerCase() === "agnes");
+    expect(agnes).toHaveLength(1);
+    expect(agnes[0]?.builtIn).toBe(false);
+    expect(state.models.some((m) => m.providerId === agnes[0]?.id)).toBe(false);
+  });
+
+  it("预置供应商 / 模型不可删除；模型可停用（#5660）", async () => {
+    const state = await caller().providersGet();
+    const provider = state.providers.find((p) => p.id === "builtin:provider:openai");
+    const model = state.models.find((m) => m.id === "builtin:model:openai:gpt-4.1");
+    expect(provider).toBeDefined();
+    expect(model).toBeDefined();
+
+    expect(await codeOf(caller().providerDelete({ id: provider!.id }))).toBe("PRECONDITION_FAILED");
+    expect(await codeOf(caller().modelDelete({ id: model!.id }))).toBe("PRECONDITION_FAILED");
+    expect(
+      (await caller().modelToggle({ id: model!.id, enabled: false })).models.find(
+        (m) => m.id === model!.id,
+      )?.enabled,
+    ).toBe(false);
+  });
+
   it("providersGet 先把历史遗留模型迁进「默认供应商」再回读", async () => {
     seedRemoteModel(tdb, { name: "legacy" });
     const state = await caller().providersGet();
-    expect(state.providers.map((p) => p.name)).toEqual(["默认供应商"]);
-    expect(state.models).toHaveLength(1);
-    expect(state.models[0]).toMatchObject({
+    const userProviders = state.providers.filter((p) => !p.builtIn);
+    const userModels = state.models.filter((m) => !m.builtIn);
+    expect(userProviders.map((p) => p.name)).toEqual(["默认供应商"]);
+    expect(userModels).toHaveLength(1);
+    expect(userModels[0]).toMatchObject({
       name: "legacy",
-      providerId: state.providers[0]!.id,
+      providerId: userProviders[0]!.id,
       enabled: true,
       hasApiKey: false,
     });

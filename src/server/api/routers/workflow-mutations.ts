@@ -9,8 +9,6 @@ import { db } from "~/lib/db";
 import { errorMessage } from "~/lib/error-message";
 import { authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 import { logger } from "~/server/lib/logger";
-import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 
 import { workflowModelTagRepository, workflowTemplateRepository } from "~/lib/core/repository";
 import { KeyedAsyncMutex } from "~/lib/async-mutex";
@@ -29,16 +27,15 @@ import {
   VALID_TASK_TYPE_CODES,
 } from "~/lib/workflow/workflow-types";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { workflowLocalDiff, type LocalWorkflowSnapshot } from "~/lib/workflow/workflow-local-diff";
-import { isLocalDiskWorkflowName, uniqueWorkflowName } from "~/lib/workflow/workflow-name-conflict";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 import { copyLocalWorkflowToOnline } from "~/lib/workflow/workflow-copy-to-online.server";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import path from "node:path";
 
-import { getLocalWorkflowRoots, isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
+import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 import { uniqueConflict } from "./unique-conflict";
+import { findLocalConflicts, runExportForLocalEdit } from "./workflow-export-local-edit";
 
 /* 保存同一工作流的并发写按模板 id 串行化（ISSUE #3870）：positions / rawJson
  * （groups / notes）的合并都基于「本次读到的 existing」，两个页签 / 自动保存
@@ -75,13 +72,6 @@ function isPositionMap(value: unknown): value is Record<string, [number, number]
   );
 }
 
-/** 库内 modes 列（JSON 文本，空列 "[]"）→ 数组（建行入参形状）。
- *  形状不符按空清单处理 —— 推送建行时宁可少带模式，不带进坏数据。 */
-function parseModesColumn(value: unknown): Array<string> {
-  const parsed: unknown = typeof value === "string" && value !== "" ? JSON.parse(value) : value;
-  return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
-}
-
 /**
  * 两个导入分支共用的 name 归一（#4049）：trim、空串回落 fallback、上限与
  * 入参 schema 的 200 对齐——此前本地导入分支不截断、粘贴 JSON 分支静默截 80
@@ -104,19 +94,6 @@ function resolveImportedTaskType(raw: string | undefined | null): string {
     logger.info(`[workflow] Unknown taskType "${taskType}", allowing as custom type`);
   }
   return taskType;
-}
-
-/** 把存库列抽成可比快照（ISSUE #5659）。 */
-function snapshotOf(t: WorkflowTemplate): LocalWorkflowSnapshot {
-  return {
-    defaultMode: t.defaultMode,
-    modes: parseModesColumn(t.modes),
-    name: t.name,
-    paramMap: t.paramMap,
-    rawJson: t.rawJson,
-    taskType: t.taskType,
-    workflowIO: parseWorkflowIOMap(t.workflowIO),
-  };
 }
 
 export const workflowMutationProcedures = {
@@ -563,6 +540,24 @@ export const workflowMutationProcedures = {
       });
     }),
 
+  /* 启用 / 停用（#5676）：只翻 enabled 一列，不碰 rawJson / 连线 / 模式。
+   * 与 delete 同一把 keyed mutex，避免与进行中的「读 → 改 → 写」交错。 */
+  setEnabled: authedProcedure
+    .input(z.object({ id: z.string().min(1), enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      return workflowUpdateMutex.run(input.id, async () => {
+        const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
+        if (!existing) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
+        }
+        const template = await workflowTemplateRepository.update(input.id, {
+          enabled: input.enabled,
+        });
+        invalidateWorkflowDetailCache(ctx.user.id, input.id);
+        return { ok: true, enabled: template.enabled, template };
+      });
+    }),
+
   /* POST /api/workflows/[id]/resync —— 新建 */
   resync: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
@@ -790,31 +785,16 @@ export const workflowMutationProcedures = {
 
   /* POST /api/workflows/[id]/export-for-local-edit —— 在线行一键转本地编辑副本
    * （#5341）。复制语义：在线行原地不动；把 rawJson 写为 ComfyUI 用户工作流目录
-   * 里的新文件（ComfyAPP- 前缀命名与「绝不覆盖」铁律沿用 exportForAppMode 的
-   * 既有先例，§5.7），再按导入链登记 sourcePath / 校验和 / mtime 建一条同名
-   * 本地行（#5338 起同名双轨可行）。此后 ComfyUI 里编辑 → diskDirty → 「↻ 同步」
-   * → 「推送到在线」回写稳定版。封装底稿（paramMap / workflowIO / 模式）逐字
-   * 拷贝自在线行；模型标签不拷。文件名已存在时不覆盖，如实报 CONFLICT。 */
+   * 里的文件（ComfyAPP- 前缀命名，§5.7），再按导入链登记 sourcePath / 校验和 /
+   * mtime。此后 ComfyUI 里编辑 → diskDirty → 「↻ 同步」→「推送到在线」回写稳定版。
+   * 封装底稿（paramMap / workflowIO / 模式）逐字拷贝自在线行；模型标签不拷。
+   * 同名磁盘行先返回差异，默认不覆盖；仅显式 `overwrite` 覆盖既有本地行，
+   * `rename` 另存为唯一新名，不无脑产生第二条同名磁盘行（ISSUE #5659）。 */
   /** 转本地前查同名冲突（ISSUE #5659）：本地磁盘行（sourcePath 非空）同名、
    *  排除自己；返回每条的既有本地行 + 与转本地来源的配置差异，给差异窗口过目。 */
   localConflicts: authedProcedure
     .input(z.object({ id: z.string() }))
-    .query(async ({ ctx, input }) => {
-      const source = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
-      if (!source) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
-      }
-      const nameKey = source.name.trim();
-      const sameName = await workflowTemplateRepository.findSameNameForUser(ctx.user.id, nameKey);
-      const sourceSnap = snapshotOf(source);
-      const conflicts = sameName
-        .filter((row) => row.id !== source.id && isLocalDiskWorkflowName(row, nameKey))
-        .map((row) => ({
-          template: row,
-          diff: workflowLocalDiff(snapshotOf(row), sourceSnap),
-        }));
-      return { name: nameKey, conflicts, hasConflicts: conflicts.length > 0 };
-    }),
+    .query(async ({ ctx, input }) => findLocalConflicts(ctx.user.id, input.id)),
 
   exportForLocalEdit: authedProcedure
     .input(
@@ -825,138 +805,13 @@ export const workflowMutationProcedures = {
         mode: z.enum(["block", "overwrite", "rename"]).optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      return workflowUpdateMutex.run(input.id, async () => {
-        const template = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
-        if (!template) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
-        }
-        if (template.sourcePath !== null) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "本地工作流已跟踪磁盘文件，无需转副本",
-          });
-        }
-        if (!isPlainRecord(template.rawJson) || !isUnknownArray(template.rawJson.nodes)) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "这条工作流没有 RAW 原件，无法导出",
-          });
-        }
-        const roots = getLocalWorkflowRoots();
-        const rootDir = roots[0];
-        if (rootDir === undefined) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "未找到 ComfyUI 用户工作流目录：请先在设置里配置 ComfyUI 路径",
-          });
-        }
-        /* ── 转本地同名冲突（ISSUE #5659）──
-         * 本机磁盘工作流允许同名（原全量唯一索引已 partial 化），因此必须在应用层
-         * 收口：默认 `block` 有同名本地行就拒绝；`overwrite` 更新既有本地行（不再
-         * 落第二条同名）；`rename` 另存为唯一新名。同 checksum 幂等仍保留。 */
-        const mode = input.mode ?? "block";
-        const nameKey = template.name.trim();
-        const sameNameRows = await workflowTemplateRepository.findSameNameForUser(
-          ctx.user.id,
-          nameKey,
-        );
-        const localTwins = sameNameRows.filter(
-          (row) => row.id !== template.id && isLocalDiskWorkflowName(row, nameKey),
-        );
-
-        let finalName = nameKey;
-        let overwriteTarget: WorkflowTemplate | null = null;
-        if (mode === "rename") {
-          const taken = sameNameRows.filter((row) => row.id !== template.id).map((row) => row.name);
-          finalName = uniqueWorkflowName(nameKey, taken);
-        } else if (mode === "overwrite") {
-          overwriteTarget = localTwins[0] ?? null;
-        } else if (localTwins.length > 0) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: `本地已存在同名工作流「${nameKey}」——请选择覆盖 / 另存为新名 / 取消（不无脑重复落盘）`,
-          });
-        }
-
-        /* 文件名与 exportForAppMode 同一份拼法：前缀让导出副本在用户工作流目录里
-         * 一眼可辨，id 短码防同名相撞。overwrite 时优先写回既有本地文件。 */
-        const idShort = template.id.replaceAll(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "wf";
-        const safeName =
-          finalName
-            .replaceAll(/[:*?"<>|\s/]+/g, "_")
-            .replaceAll(/^_+|_+$/g, "")
-            .slice(0, 40) || "workflow";
-        const fileName = `ComfyAPP-${idShort}-${safeName}.json`;
-        const target = overwriteTarget?.sourcePath ?? path.join(rootDir, fileName);
-        if (overwriteTarget === null && existsSync(target)) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: `目标文件已存在（${fileName}）——导出不覆盖既有文件，请先处理同名文件`,
-          });
-        }
-        const text = JSON.stringify(template.rawJson, null, 2);
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, text, "utf8");
-        const imported = await importFromLocalPath(target, {
-          defaultName: finalName,
-        });
-
-        /* overwrite：更新既有本地行指向本次来源，不创建第二条同名。 */
-        if (overwriteTarget !== null) {
-          await workflowTemplateRepository.update(overwriteTarget.id, {
-            name: finalName,
-            taskType: template.taskType,
-            rawJson: template.rawJson,
-            positions: template.positions,
-            paramMap: template.paramMap,
-            workflowIO: template.workflowIO,
-            modes: serializeModesJson(parseModesColumn(template.modes)),
-            defaultMode: template.defaultMode ?? "",
-            sourcePath: imported.sourcePath,
-            sourceChecksum: imported.sourceChecksum,
-            sourceMtime: imported.sourceMtime,
-          });
-          invalidateWorkflowDetailCache(ctx.user.id, overwriteTarget.id);
-          const updated = await workflowTemplateRepository.findByIdForUser(
-            ctx.user.id,
-            overwriteTarget.id,
-          );
-          return { created: false, template: updated ?? overwriteTarget, fileName };
-        }
-
-        /* 同内容校验和的本地行已存在 → 幂等：改挂新文件并返回既有行，不落第二条。 */
-        if (imported.sourceChecksum) {
-          const existing = await workflowTemplateRepository.findBySourceChecksum(
-            ctx.user.id,
-            imported.sourceChecksum,
-          );
-          if (existing) {
-            await workflowTemplateRepository.update(existing.id, {
-              sourcePath: imported.sourcePath,
-              sourceChecksum: imported.sourceChecksum,
-              sourceMtime: imported.sourceMtime,
-            });
-            invalidateWorkflowDetailCache(ctx.user.id, existing.id);
-            return { created: false, template: existing, fileName };
-          }
-        }
-        const created = await workflowTemplateRepository.createImported({
+    .mutation(async ({ ctx, input }) =>
+      workflowUpdateMutex.run(input.id, () =>
+        runExportForLocalEdit({
+          id: input.id,
+          mode: input.mode,
           userId: ctx.user.id,
-          name: finalName,
-          taskType: template.taskType,
-          rawJson: template.rawJson,
-          positions: template.positions,
-          paramMap: template.paramMap,
-          workflowIO: template.workflowIO,
-          modes: parseModesColumn(template.modes),
-          defaultMode: template.defaultMode,
-          sourcePath: imported.sourcePath,
-          sourceChecksum: imported.sourceChecksum,
-          sourceMtime: imported.sourceMtime,
-        });
-        invalidateWorkflowDetailCache(ctx.user.id, created.id);
-        return { created: true, template: created, fileName };
-      });
-    }),
+        }),
+      ),
+    ),
 };

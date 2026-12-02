@@ -45,6 +45,9 @@ const LIST_ROW_COLUMNS = {
   modes: workflowTemplate.modes,
   defaultMode: workflowTemplate.defaultMode,
   origin: workflowTemplate.origin,
+  /* #5676：启用态随行下发，供详情头开关与列表停用徽标使用；「能否选用」的
+   *  默认过滤在 workflow.list 的 where 里，不在这里（管理页要能看全量）。 */
+  enabled: workflowTemplate.enabled,
   paramMap: workflowTemplate.paramMap,
   workflowIO: workflowTemplate.workflowIO,
   hasRaw: workflowTemplate.hasRaw,
@@ -134,10 +137,13 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   /** 同名工作流的**全部版本**（磁盘 / 官方 / 云端；#5634）：对比页签要在
    *  同名变体之间切换，不能只找「在线稳定版」一条。调用方按 id 排除自己。 */
   async findSameNameForUser(userId: string, name: string): Promise<Array<WorkflowTemplate>> {
+    const nameKey = name.trim();
     return db
       .select()
       .from(workflowTemplate)
-      .where(and(eq(workflowTemplate.userId, userId), eq(workflowTemplate.name, name)))
+      .where(
+        and(eq(workflowTemplate.userId, userId), sql`trim(${workflowTemplate.name}) = ${nameKey}`),
+      )
       .orderBy(desc(workflowTemplate.createdAt));
   }
 

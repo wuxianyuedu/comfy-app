@@ -160,6 +160,58 @@ describe("workflow.list", () => {
     expect(rawRow.id).toBe(withRaw.id);
   });
 
+  it("停用工作流默认不出现在 list，管理页 includeDisabled 才可见（#5676）", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-on",
+      userId: "user-a",
+      name: "Enabled One",
+      createdAt: new Date(1000),
+    });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-off",
+      userId: "user-a",
+      name: "Disabled One",
+      enabled: false,
+      createdAt: new Date(2000),
+    });
+    const caller = createCaller(makeCtx());
+
+    const normal = await caller.list();
+    const ids = withoutBuiltin(normal.workflows).map((w) => w.id);
+    expect(ids).toEqual(["wf-on"]);
+
+    const managed = await caller.list({ includeDisabled: true });
+    const managedRows = withoutBuiltin(managed.workflows);
+    expect(managedRows.map((w) => w.id)).toEqual(["wf-off", "wf-on"]);
+    const off = managedRows.find((w) => w.id === "wf-off")!;
+    expect(off.enabled).toBe(false);
+    /* 停用行的 usable 必须为 false —— 客户端兜底不能把它复活。 */
+    expect(off.usable).toBe(false);
+  });
+
+  it("setEnabled 只翻启用列，不碰 RAW / 连线 / 模式（#5676）", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "wf-1",
+      userId: "user-a",
+      name: "One",
+      modes: '["T2I"]',
+      defaultMode: "T2I",
+      rawJson: { nodes: [{ id: "1", type: "KSampler" }] },
+    });
+    const caller = createCaller(makeCtx());
+
+    const off = await caller.setEnabled({ id: "wf-1", enabled: false });
+    expect(off.enabled).toBe(false);
+    expect(off.template.modes).toBe('["T2I"]');
+    expect(off.template.defaultMode).toBe("T2I");
+    expect(off.template.rawJson).toEqual({ nodes: [{ id: "1", type: "KSampler" }] });
+
+    const on = await caller.setEnabled({ id: "wf-1", enabled: true });
+    expect(on.enabled).toBe(true);
+  });
+
   it("type 过滤命中任务类型", async () => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
     seedWorkflowTemplate(tdb, {
@@ -400,6 +452,57 @@ describe("workflow.detailFull", () => {
     expect((await caller.detailFull({ id: "df-bust" })).name).toBe("V1");
     // 顶栏「🔄 强制重载」的唯一实现路径就是这个入参被转给了 lib。
     expect((await caller.detailFull({ id: "df-bust", bust: true })).name).toBe("V2");
+  });
+
+  it("App Mode 优先（#5666）：rawJson 有 extra.linearData 时，workflowIO 为空也返回映射后的引脚", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "df-appmode",
+      userId: "user-a",
+      rawJson: {
+        nodes: [
+          {
+            id: 1,
+            type: "KSampler",
+            inputs: [
+              { name: "seed", widget: { name: "seed" } },
+              { name: "model", link: 2 },
+            ],
+            outputs: [{ name: "LATENT" }],
+          },
+        ],
+        extra: {
+          linearData: {
+            inputs: [
+              ["root:1:seed", "seed"],
+              ["root:1:model", "model"],
+            ],
+            outputs: ["1"],
+          },
+        },
+      },
+      workflowIO: null,
+    });
+    const detail = await createCaller(makeCtx()).detailFull({ id: "df-appmode" });
+    expect(Object.keys(detail.workflowIO).sort()).toEqual([
+      "1::output::LATENT",
+      "1::param::model",
+      "1::widget::seed",
+    ]);
+  });
+
+  it("应用内兜底（#5666）：没有 linearData 时仍用库里的 workflowIO", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "df-inapp",
+      userId: "user-a",
+      rawJson: { nodes: [{ id: 1, type: "KSampler", outputs: [{ name: "LATENT" }] }] },
+      workflowIO: {
+        "1::output::LATENT": { direction: "output", kind: "output", nodeId: "1", name: "LATENT" },
+      },
+    });
+    const detail = await createCaller(makeCtx()).detailFull({ id: "df-inapp" });
+    expect(Object.keys(detail.workflowIO)).toEqual(["1::output::LATENT"]);
   });
 });
 

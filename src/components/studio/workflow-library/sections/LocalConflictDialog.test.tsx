@@ -26,6 +26,7 @@ function makeConflict(): LocalConflict {
     sourcePath: "C:/wf/image_minimax_h3_image_t2i.json",
     sourceChecksum: null,
     sourceMtime: null,
+    enabled: true,
     createdAt: new Date(0),
   };
   return {
