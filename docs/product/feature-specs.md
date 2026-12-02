@@ -1671,6 +1671,41 @@
   `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId）、
   `src/lib/workshop/task-log-progress.ts`
 
+#### FR-LM-09 代码库预置供应商 / 模型
+
+- 状态：已上线
+- 需求（#5660）：远端模型分两种来源——**代码库预置**与**用户配置（存数据库）**。
+  预置项按供应商组织（一套 Base URL / 接口格式 + 名下模型清单）随应用发布，
+  用户只需要填一个 API Key 就能用；不再要求每次手工添加供应商与模型。
+- 行为与验收：
+  - 注册表是唯一出处（`src/lib/llm/builtin-providers.ts`）：每家供应商声明
+    `id` / 名称 / Base URL / 接口格式与模型清单（用途、窗口、输出上限、输入 /
+    输出类型、推理等级与参数映射）。写库之前先自检（id 与名称大小写不敏感唯一、
+    Base URL 必须是 http/https、接口格式与用途在白名单内），不一致直接抛
+    「预置供应商注册表不一致：…」，不静默跳过。
+  - **稳定 id 前缀就是「预置」的判据**：供应商 `builtin:provider:<slug>`、
+    模型 `builtin:model:<供应商>:<模型名>`；不新增数据库列。视图层
+    `providerView` / `modelView` 据此给出 `builtIn` 布尔。
+  - 首次读供应商列表（`providersGet`）时补种（`ensureBuiltinProviders`）：
+    **只补缺、不覆盖**——稳定 id 已存在（用户改过 Base URL / 配过密钥 /
+    停用过模型）⇒ 不动；与用户已有供应商大小写不敏感重名 ⇒ 跳过该供应商
+    及其模型，绝不把预置模型塞进用户配置；模型重名（大小写不敏感）同理跳过。
+    历史遗留无供应商模型先迁入「默认供应商」（FR-LM-01），再补种预置，
+    两者不互相抢行。反复读幂等；写操作返回状态时不重复补种。
+  - 预置供应商不可删除（删除接口拒绝并提示「不需要时停用其下模型即可」），
+    预置模型不可删除（可停用、可改窗口 / 能力等运行参数）；模型行与供应商
+    卡片 / 详情带「预置」标记，删除入口隐藏，详情给出「填 API Key 即可用」
+    的说明。
+  - 验收：空库首次打开「远程模型」即列出预置供应商（Agnes / OpenAI /
+    Anthropic / DeepSeek）及各自模型；只需在供应商详情填 API Key 后
+    「测试连接 / 测试生成」可用；第二次打开不产生重复行；用户先建同名
+    供应商时以用户配置为准、不出现第二份；预置供应商删除被拒、其模型可停用。
+- 落点：`src/lib/llm/builtin-providers.ts`、
+  `src/lib/llm/builtin-providers.server.ts`、`src/lib/core/repository-user.ts`
+  （`insertBuiltIn`）、`src/server/api/routers/llm.ts`、
+  `src/app/(main)/settings/components/LlmRemoteSection.tsx`、
+  `ProviderDetail.tsx`、`ProviderModelRow.tsx`
+
 ---
 
 ## 13. 设置（FR-ST）

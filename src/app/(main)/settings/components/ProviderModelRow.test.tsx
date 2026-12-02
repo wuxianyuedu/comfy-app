@@ -31,6 +31,7 @@ function isModelView(v: unknown): v is ProviderModelView {
     typeof v.id === "string" &&
     typeof v.name === "string" &&
     typeof v.enabled === "boolean" &&
+    typeof v.builtIn === "boolean" &&
     typeof v.apiFormat === "string" &&
     typeof v.contextWindow === "number" &&
     typeof v.maxOutputTokens === "number"
@@ -45,6 +46,7 @@ function modelFixture(kind: "chat" | "image" | "video" = "chat"): ProviderModelV
     name: "agnes-3.0-flash",
     kind,
     enabled: false,
+    builtIn: false,
     baseUrl: null,
     apiFormat: "chat-completions",
     /* #3656：图像 / 视频行念生效端点路径（modelView 已按用途回落第一项） */
@@ -87,7 +89,10 @@ function isRowUsage(v: unknown): v is UsageTestDialogs {
   return isRecord(v) && typeof v.openUsageTest === "function";
 }
 
-function renderRow(kind: "chat" | "image" | "video" = "chat") {
+function renderRow(
+  kind: "chat" | "image" | "video" = "chat",
+  patch: Partial<ProviderModelView> = {},
+) {
   const toggleModel = vi.fn().mockResolvedValue({ ok: true });
   const deleteModel = vi.fn().mockResolvedValue({ ok: true });
   const p: unknown = { busy: false, toggleModel, deleteModel };
@@ -101,7 +106,7 @@ function renderRow(kind: "chat" | "image" | "video" = "chat") {
   render(
     <ProviderModelRow
       d={d}
-      model={modelFixture(kind)}
+      model={{ ...modelFixture(kind), ...patch }}
       onAction={onAction}
       p={p}
       provider={provider}
@@ -146,5 +151,11 @@ describe("ProviderModelRow（#3618）", () => {
     renderRow("video");
     expect(screen.getByText(/视频端点 \/v1\/videos/)).toBeInTheDocument();
     expect(screen.queryByText(/Chat Completions/)).toBeNull();
+  });
+
+  it("预置模型带「预置」标记且没有删除入口（#5660）", () => {
+    renderRow("chat", { builtIn: true });
+    expect(screen.getByText("预置")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /移除模型/ })).toBeNull();
   });
 });

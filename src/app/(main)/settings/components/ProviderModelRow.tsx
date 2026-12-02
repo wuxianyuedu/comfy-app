@@ -79,6 +79,11 @@ export function ProviderModelRow({
             <Badge size="xs" tone="neutral">
               {REMOTE_MODEL_KIND_LABELS[kind]}
             </Badge>
+            {model.builtIn && (
+              <Badge size="xs" tone="primary">
+                预置
+              </Badge>
+            )}
             {!model.enabled && (
               <Badge size="xs" tone="warning">
                 已停用
@@ -144,19 +149,21 @@ export function ProviderModelRow({
             编辑
           </Button>
         </Hint>
-        <Hint label="移除该模型（即时保存）">
-          <Button
-            aria-label={`移除模型 ${model.name}`}
-            className="text-muted-foreground hover:text-danger-strong"
-            onClick={() => {
-              void onAction(p.deleteModel(model.id));
-            }}
-            size="icon-xs"
-            variant="ghost"
-          >
-            ✕
-          </Button>
-        </Hint>
+        {!model.builtIn && (
+          <Hint label="移除该模型（即时保存）">
+            <Button
+              aria-label={`移除模型 ${model.name}`}
+              className="text-muted-foreground hover:text-danger-strong"
+              onClick={() => {
+                void onAction(p.deleteModel(model.id));
+              }}
+              size="icon-xs"
+              variant="ghost"
+            >
+              ✕
+            </Button>
+          </Hint>
+        )}
       </div>
     </div>
   );
