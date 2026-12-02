@@ -10,7 +10,7 @@ vi.mock("@formkit/auto-animate/react", () => ({
   useAutoAnimate: () => [animateRef, vi.fn()],
 }));
 
-const { HistoryVirtualCardGrid, estimateHistoryRowHeight } =
+const { HistoryVirtualCardGrid, estimateHistoryRowHeight, HOVER_REVEAL_ROW_Z_CLASS } =
   await import("./HistoryVirtualCardGrid");
 
 afterEach(() => {
@@ -64,6 +64,16 @@ describe("estimateHistoryRowHeight（#5605）", () => {
   it("按悬停档取实测行高，不再用 210px 估计在 4 列悬停档每行多算 59px", () => {
     expect(estimateHistoryRowHeight(true)).toBe(151);
     expect(estimateHistoryRowHeight(false)).toBe(242);
+  });
+});
+
+describe("悬停档的行级提层（用户反馈：展开面板被下一行盖住）", () => {
+  it("提层落在行 div 而非只落在卡片——transform 创建层叠上下文，卡片 z-index 跨不过兄弟行", () => {
+    const classes = HOVER_REVEAL_ROW_Z_CLASS.split(" ");
+    expect(classes).toContain("hover:z-base");
+    expect(classes).toContain("focus-within:z-base");
+    /* 用刻度类名，不写裸数字（规范 16 §16.2.5 浮层层级硬闸）。 */
+    expect(HOVER_REVEAL_ROW_Z_CLASS).not.toMatch(/z-\d/);
   });
 });
 
