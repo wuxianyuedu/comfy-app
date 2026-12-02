@@ -10,7 +10,7 @@
  */
 import { isRecord } from "~/lib/is-record";
 import { union, uniqueSorted } from "~/lib/ordered-set";
-import { fetchObjectInfo } from "~/lib/comfyui/raw";
+import { fetchObjectInfo, fetchObjectInfoClasses } from "~/lib/comfyui/raw";
 import { localModelFileNames } from "~/lib/models";
 import { modelFoldersForField } from "~/lib/model-types";
 
@@ -54,7 +54,7 @@ const comboOptionsFromSpec = (spec: unknown): Array<string> | undefined => {
  *    · `multilineForClassField` —— STRING 输入是否声明了
  *      `{"multiline": true}`（多行文本框的**类型事实**，见 types.ts 的
  *      `inferIsMultiline`）。 */
-export function createObjectInfoResolvers(): {
+export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
   comboOptionsForClassField: (
     classType: string | undefined,
     field: string,
@@ -68,7 +68,11 @@ export function createObjectInfoResolvers(): {
   let _comboObjectInfo: Awaited<ReturnType<typeof fetchObjectInfo>> | undefined;
   const ensureObjectInfo = async () => {
     if (_comboObjectInfo === undefined) {
-      _comboObjectInfo = await fetchObjectInfo();
+      /* 有类名集合就只拉用到的 class（ISSUE #5641），否则沿用全量入口。 */
+      _comboObjectInfo =
+        classTypes === undefined
+          ? await fetchObjectInfo()
+          : await fetchObjectInfoClasses(classTypes);
     }
     return _comboObjectInfo;
   };
