@@ -147,6 +147,42 @@ describe("changed-scope —— 改动面怎么读", () => {
     expect(got.reason).toContain("没跑起来");
   });
 
+  it("includeWorkingTree：已提交区间 ∪ 暂存 / 未暂存 / 未跟踪（#5628）", () => {
+    const { runGit } = fakeGit({
+      "diff abc123...HEAD": { ok: true, stdout: "M\tsrc/a.ts\n" },
+      "diff HEAD": {
+        ok: true,
+        stdout: "M\tsrc/b.ts\nR100\told.ts\tnew.ts\n",
+      },
+      "ls-files": { ok: true, stdout: "src/new.ts\n" },
+    });
+    const got = resolveChangedFiles({
+      env: { CNB_PULL_REQUEST_TARGET_SHA: "abc123" },
+      includeWorkingTree: true,
+      runGit,
+    });
+    expect(got.ok).toBe(true);
+    if (!got.ok) {
+      throw new Error(got.reason);
+    }
+    expect(got.files).toEqual(["src/a.ts", "src/b.ts", "old.ts", "new.ts", "src/new.ts"]);
+    expect(got.renamedFrom).toEqual(["old.ts"]);
+    expect(got.workingTreeCount).toBe(4);
+    expect(got.via).toContain("+ 工作区");
+  });
+
+  it("默认不读工作区（平台 / 受影响用例的口径一字不变）", () => {
+    const { runGit, calls } = fakeGit({
+      "diff abc123...HEAD": { ok: true, stdout: "M\tsrc/a.ts\n" },
+    });
+    resolveChangedFiles({
+      env: { CNB_PULL_REQUEST_TARGET_SHA: "abc123" },
+      runGit,
+    });
+    expect(calls.some((args) => args.includes("diff") && args.at(-1) === "HEAD")).toBe(false);
+    expect(calls.some((args) => args[0] === "ls-files")).toBe(false);
+  });
+
   it("resolveChangedFiles 合起来：PR 档三点、改名两侧都在面里", () => {
     const { runGit } = fakeGit({
       "diff abc123...HEAD": {

@@ -106,6 +106,8 @@
  *   node scripts/gates/check-format.cjs             # 全库检查(硬闸:命中即退 1) —— 裸调用的硬闸语义;
  *                                           #   平台侧 `pr-gate.yml` 也跑这一档(ISSUE #3291)
  *   node scripts/gates/check-format.cjs --changed   # 只判改动面 ∩ GLOBS —— 平台侧改动面格与 check:all 用这一档
+ *                                           #   本地还并入暂存 / 未暂存 / 未跟踪（ISSUE #5628）；
+ *                                           #   平台工作区干净时与「只读已提交区间」逐字相同
  *   node scripts/gates/check-format.cjs --report    # 只出清单不判失败(盘点用,照旧全库)
  *   node scripts/gates/check-format.cjs --staged    # 判暂存面(人的动作:提交前自查)
  *                                           #   合并态(MERGE_HEAD 在场)下暂存面 = 相对第一父的
@@ -340,7 +342,11 @@ function mergeInProgress() {
  */
 function changedFaceOrExit() {
   const { resolveChangedFiles } = require("../lib/changed-scope.mjs");
-  const changed = resolveChangedFiles({ cwd: ROOT });
+  /* `includeWorkingTree: true`（ISSUE #5628）：`--changed` 最常见的调用时机是
+   * 提交之前（`pnpm format:check` / `pnpm check:all`），那时改动还在 index / 工作区；
+   * 只读 `<基线>...HEAD` 会报「0 个改动文件」并跳过。平台侧工作区干净，这一档
+   * 读到空集，判决面与从前逐字相同。 */
+  const changed = resolveChangedFiles({ cwd: ROOT, includeWorkingTree: true });
   if (!changed.ok) {
     console.error(
       `[format] 改动面没算出来：${changed.reason}\n` +
@@ -727,19 +733,26 @@ function main() {
      * 改名两侧都收都在 `changed-scope.mjs` 那一份里，这里不抄第二份，§12.18）。 */
     const changed = changedFaceOrExit();
     const hits = changed.files.filter(isChangedFaceFile);
+    const localNote =
+      changed.workingTreeCount === undefined || changed.workingTreeCount === 0
+        ? ""
+        : `\n[format]   其中 ${changed.workingTreeCount} 个来自暂存 / 未暂存 / 未跟踪（提交前自查口径；平台侧工作区干净时这一项为 0）。`;
     if (!hits.length) {
       console.log(
-        `[format] ✓ 本次改动未触及扫描面（${changed.files.length} 个改动文件中 0 个在 oxfmt 靶子内，基线：${changed.via}），跳过。`,
+        `[format] ✓ 本次改动未触及扫描面（${changed.files.length} 个改动文件中 0 个在 oxfmt 靶子内，基线：${changed.via}），跳过。${localNote}`,
       );
       process.exit(0);
+    }
+    if (localNote !== "") {
+      console.log(localNote.trimStart());
     }
     const entry = resolveOxfmtEntry();
     if (!entry) {
       entryMissing();
     }
-    /* 只看**已提交**的改动（`git diff <基线>...HEAD` 的定义边界）：没提交的新文件
-     * 不在面里，它们由 pre-commit 的 `--staged` 档在提交那一刻判 —— 两档合起来
-     * 才是完整的一条链，单独哪一档都不许被读成「全量」。 */
+    /* 改动面 = 已提交区间 ∪ 本地暂存 / 未暂存 / 未跟踪（ISSUE #5628）：提交前的
+     * `format:check` 与 `check:all` 也要有对象；平台侧工作区干净时与旧口径逐字相同。
+     * 提交那一刻的「index ⇄ 工作区一致」仍由 pre-commit 的 `--staged` 档把关。 */
     judge(collectUnformattedFiles(entry, hits), "改动面");
     return;
   }
