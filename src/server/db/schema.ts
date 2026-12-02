@@ -369,6 +369,10 @@ export const workflowTemplate = sqliteTable(
     modes: text("modes").notNull().default("[]"),
     defaultMode: text("defaultMode"),
     origin: text("origin").notNull().default("cloud"),
+    /* 是否启用（#5676）：停用的工作流不进 workflow.list（选用界面的统一出口），
+     * 也拒绝按 id 直接执行；工作流库管理页用 includeDisabled 仍可见可恢复。
+     * 默认 true —— 存量行 migrate 后自动启用，不影响已有配置。 */
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     paramMap: text("paramMap", { mode: "json" }),
     workflowIO: text("workflowIO", { mode: "json" }),
     rawJson: text("rawJson", { mode: "json" }),

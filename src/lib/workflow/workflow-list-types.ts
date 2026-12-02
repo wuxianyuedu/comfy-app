@@ -38,6 +38,7 @@ export type DiskSyncFlags = {
 /** 可执行性标记：`hasRaw` 是「RAW 原件列有没有内容」，`usable` 由它推出。
  *  导出理由与 `DiskSyncFlags` 同一处（typedoc 收不进未导出的被引用类型）。 */
 export type ExecutionFlags = {
+  enabled: boolean;
   hasRaw: boolean;
   usable: boolean;
 };

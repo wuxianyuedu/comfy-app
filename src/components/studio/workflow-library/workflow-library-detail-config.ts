@@ -61,6 +61,8 @@ export type WorkflowLibraryDetailProps = {
   isExportBusy: (id: string) => boolean;
   isPublishBusy: (id: string) => boolean;
   isResyncBusy: (id: string) => boolean;
+  /** 启用开关的请求是否在飞（由父级 `useItemAction` 给）。 */
+  isToggleEnabledBusy?: (id: string) => boolean;
   /** 磁盘工作流一键转官方（#5394）。 */
   onConvertToOfficial: (id: string, name: string) => void;
   /** 磁盘工作流一键转云端（ISSUE #4372 / #5394）。 */
@@ -83,7 +85,8 @@ export type WorkflowLibraryDetailProps = {
   /** 本地行推送到同名在线稳定版（#5338）：复制语义，本地行原地不动。 */
   onPublishToOnline: (id: string, name: string) => void;
   onResync: (id: string, name: string) => void;
-  onUse: (id: string, meta?: { name: string; taskType: string }) => void;
+  /** 切换启用态（#5676）：禁用后该工作流在所有选用界面消失。 */
+  onToggleEnabled?: (id: string, enabled: boolean) => Promise<void>;
   /** 详情打开耗时的记账口（ISSUE #4580）：父级在「选中一条工作流」那一刻写入
    *  `performance.now()`，详情数据落定时由视图消费并清回 null。可缺省 —— 测试
    *  夹具与不记账的挂载点不带。 */

@@ -75,6 +75,7 @@ export function WorkflowLibraryDetailView({
     sourceData,
     patchWorkflowIO,
     usable,
+    enabled,
     canResync,
     canConvertOfficial,
     canExportLocal,
@@ -84,6 +85,7 @@ export function WorkflowLibraryDetailView({
     busyDownload,
     busyExport,
     busyResync,
+    busyToggleEnabled,
     busyConvertOfficial,
     busyPublish,
     actions,
@@ -187,12 +189,14 @@ export function WorkflowLibraryDetailView({
         busyExport={busyExport}
         busyPublish={busyPublish}
         busyResync={busyResync}
+        busyToggleEnabled={busyToggleEnabled}
         busyUpdateJson={updateJson.submitting}
         canConvertOfficial={canConvertOfficial}
         canExportLocal={canExportLocal}
         canPublish={canPublish}
         canResync={canResync}
         devTimeout={devTimeout}
+        enabled={enabled}
         isTechnical={isTechnical}
         meta={metaEditor}
         missing={missing}
@@ -203,10 +207,10 @@ export function WorkflowLibraryDetailView({
         onExportForLocalEdit={actions.exportLocal}
         onPublish={actions.publish}
         onResync={actions.resync}
+        onToggleEnabled={actions.toggleEnabled}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);
         }}
-        onUse={actions.use}
         showUpdateJson={canExportLocal}
         usable={usable}
         workflow={workflow}
