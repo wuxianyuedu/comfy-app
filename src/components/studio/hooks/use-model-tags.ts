@@ -20,7 +20,11 @@ const SNAPSHOT_KEY_SEP = "\u0000";
 export type TagItem = ModelTagSummary;
 
 export type ModelTagsController = {
+  /** 开发版专用：把草稿名写进入库的内置注册表（#5695）。 */
+  addBuiltinTag: () => Promise<void>;
   addTag: () => Promise<void>;
+  /** 当前检出能不能写内置注册表（判断与写入侧同一条 isDevCheckout）。 */
+  builtinEditable: boolean;
   busy: boolean;
   /** 取消待确认的删除（ConfirmDialog 的关闭侧，ISSUE #3771）。 */
   cancelDeleteTag: () => void;
@@ -55,13 +59,19 @@ export function mergeTagSnapshots(local: Array<TagItem>, snapshot: Array<TagItem
 }
 
 export type UseModelTagsOptions = {
+  /** 开发检出才显示「增加内置模型」入口（服务端 list 的 builtinEditable）。 */
+  builtinEditable?: boolean;
   /** 父组件的缓存快照（首次渲染的种子值）。 */
   initialTags: Array<TagItem>;
   /** 任一写操作成功后回调，让父组件刷新自己的列表。 */
   onChanged?: () => void;
 };
 
-export function useModelTags({ initialTags, onChanged }: UseModelTagsOptions): ModelTagsController {
+export function useModelTags({
+  initialTags,
+  onChanged,
+  builtinEditable = false,
+}: UseModelTagsOptions): ModelTagsController {
   const [tags, setTags] = useState<Array<TagItem>>(initialTags);
   const [draft, setDraft] = useState("");
   /* 忙碌位走唯一出口（规范 16 §16.2.4.71）。 */
@@ -127,6 +137,33 @@ export function useModelTags({ initialTags, onChanged }: UseModelTagsOptions): M
     /* `addTag` 的签名是 `Promise<void>`：结果本身没有下游用途
      *（失败已经落在 `error` 上），所以显式丢弃 —— 不留一个没人读的返回值。 */
     void result;
+  }, [draft, refresh, onChanged, errors, addBusy]);
+
+  /* 开发版专用入口：同一份草稿，写到入库的内置注册表（#5695）。
+   * 服务端自己会再判一次 isDevCheckout（正式包大声失败），这里只负责调用。 */
+  const addBuiltinTag = useCallback(async () => {
+    const name = draft.trim();
+    if (!name) {
+      return;
+    }
+    errors.clear(null);
+    await addBusy.run(() =>
+      runAsyncAction(
+        async () => {
+          const d = await vanillaApi.workflowModel.addBuiltin.mutate({ name });
+          if (!d.tag) {
+            throw new Error("增加内置模型失败");
+          }
+          setDraft("");
+          await refresh();
+          onChanged?.();
+        },
+        {
+          report: errors.report(null),
+          failureText: "增加内置模型失败",
+        },
+      ),
+    );
   }, [draft, refresh, onChanged, errors, addBusy]);
 
   /* 删除走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生
@@ -217,7 +254,9 @@ export function useModelTags({ initialTags, onChanged }: UseModelTagsOptions): M
     draft,
     setDraft,
     busy: addBusy.busy,
+    builtinEditable,
     errors,
+    addBuiltinTag,
     addTag,
     deleteTag,
     pendingDelete,

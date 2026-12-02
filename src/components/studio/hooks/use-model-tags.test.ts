@@ -15,6 +15,7 @@ vi.mock("~/trpc/vanilla", () => ({
     workflowModel: {
       list: { query: vi.fn() },
       create: { mutate: vi.fn() },
+      addBuiltin: { mutate: vi.fn() },
       delete: { mutate: vi.fn() },
       rename: { mutate: vi.fn() },
     },
@@ -37,13 +38,14 @@ const vanilla = {
   workflowModel: {
     list: { query: mockOf(vanillaApi.workflowModel.list.query) },
     create: { mutate: mockOf(vanillaApi.workflowModel.create.mutate) },
+    addBuiltin: { mutate: mockOf(vanillaApi.workflowModel.addBuiltin.mutate) },
     delete: { mutate: mockOf(vanillaApi.workflowModel.delete.mutate) },
     rename: { mutate: mockOf(vanillaApi.workflowModel.rename.mutate) },
   },
 };
 
 function tag(name: string, count = 0): TagItem {
-  return { id: `id-${name}`, name, count, modeBindings: [] };
+  return { id: `id-${name}`, name, builtIn: false, count, modeBindings: [] };
 }
 
 const SERVER_TAGS = [tag("z-image", 2), tag("wan2.2", 1)];
@@ -52,6 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vanilla.workflowModel.list.query.mockResolvedValue({ tags: SERVER_TAGS });
   vanilla.workflowModel.create.mutate.mockResolvedValue({ tag: tag("new") });
+  vanilla.workflowModel.addBuiltin.mutate.mockResolvedValue({ tag: tag("builtin") });
   vanilla.workflowModel.delete.mutate.mockResolvedValue({
     ok: true,
     deleted: true,
@@ -160,6 +163,24 @@ describe("useModelTags", () => {
     });
     expect(result.current.errors.get(null)).toBe("标签名过长");
     expect(result.current.busy).toBe(false);
+  });
+
+  it("addBuiltinTag：写内置注册表成功后清空草稿、刷新并回调（#5695）", async () => {
+    const onChanged = vi.fn();
+    const { result } = renderHook(() =>
+      useModelTags({ builtinEditable: true, initialTags: [], onChanged }),
+    );
+    expect(result.current.builtinEditable).toBe(true);
+    act(() => {
+      result.current.setDraft("  FLUX.1  ");
+    });
+    await act(async () => {
+      await result.current.addBuiltinTag();
+    });
+    expect(vanilla.workflowModel.addBuiltin.mutate).toHaveBeenCalledWith({ name: "FLUX.1" });
+    expect(result.current.draft).toBe("");
+    await expect.poll(() => result.current.tags.map((t) => t.name)).toEqual(["z-image", "wan2.2"]);
+    expect(onChanged).toHaveBeenCalled();
   });
 
   it("deleteTag：未绑定的标签直接删，不挂待确认态", async () => {

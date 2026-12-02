@@ -85,6 +85,8 @@ export type WorkflowLibraryController = {
    * 于是空态只能说「还没有工作流」——用户看到的是「工作流全没了」。 */
   localRootsHint: string | null;
   modelFilter: string;
+  /** 当前检出能否增加应用内置标签（开发检出为 true，#5695）。 */
+  modelTagBuiltinEditable: boolean;
   /** 模型标签（用于模型筛选页签；含模式占用明细，ISSUE #4102）。 */
   modelTags: Array<ModelTagSummary>;
   /** 持久化模型标签绑定。返回 `null` = 成功，否则为失败文案（弹窗就地展示）。 */
@@ -451,6 +453,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     sourceCounts,
     typeCounts,
     modelTags,
+    modelTagBuiltinEditable: tagsQ.data?.builtinEditable ?? false,
     search,
     setSearch,
     sourceFilter,

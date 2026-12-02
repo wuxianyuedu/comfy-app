@@ -203,6 +203,17 @@ export class WorkflowModelTagRepository extends DrizzleRepository<WorkflowModelT
     return names.map((name) => idByName.get(name)).filter((id): id is string => id !== undefined);
   }
 
+  /** 补种一条应用内置标签（#5695）：稳定 id 由调用方给，撞唯一索引即 no-op。
+   *  `true` = 本次真的插入了；`false` = 已存在（含并发抢到）。 */
+  async insertBuiltIn(input: { id: string; name: string; userId: string }): Promise<boolean> {
+    const rows = await db
+      .insert(workflowModelTag)
+      .values(input)
+      .onConflictDoNothing()
+      .returning({ id: workflowModelTag.id });
+    return rows.length > 0;
+  }
+
   async findByUserAndName(userId: string, name: string): Promise<{ id: string } | null> {
     const rows = await db
       .select({ id: workflowModelTag.id })

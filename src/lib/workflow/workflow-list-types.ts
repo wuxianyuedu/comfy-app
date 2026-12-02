@@ -59,6 +59,8 @@ export type ModelTagModeBinding = {
  *  `modeBindings` 是「模式 → 占用工作流」明细 —— 标签库界面按**模式数**计数
  *  并逐模式悬停显示占用者（ISSUE #4102，不再显示「几个工作流」）。 */
 export type ModelTagSummary = {
+  /** 应用内置（随代码库发布，不可改名 / 删除，#5695）。 */
+  builtIn: boolean;
   count: number;
   id: string;
   modeBindings: Array<ModelTagModeBinding>;

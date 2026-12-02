@@ -590,8 +590,17 @@
   标签库按「配置了几个模式」计数（不再显示「几个工作流」），悬停模式
   胶囊显示占用它的工作流名与本地/在线来源；「已落点 X/Y 个契约口」的计数
   随工坊封装页签删除（#5345），落点状态改由详情卡片列的连线与徽标表达。
+  标签分两类（#5695）：**应用内置**（`src/lib/workflow/builtin-model-tags.json`
+  注册表里的名称，随代码库发布）与**用户编辑**（本机数据库）。读列表时按用户
+  补种缺失的内置标签（名称大小写不敏感判重，已有同名标签不插第二条）；列表
+  返回 `builtIn` 与 `builtinEditable`。界面按「应用内置 / 用户编辑」分组，
+  内置行带「内置」徽标、不可改名 / 删除（服务端 rename / delete 同批拒绝）；
+  开发检出多一枚「增加内置」入口，把当前名称原子写入注册表并补种，正式包
+  （无 `scripts/dev-launcher.mjs`）大声拒绝且入口隐藏。
 - 落点：`src/server/api/routers/workflow-mutations.ts`、
   `src/server/api/routers/workflow-model.ts`、
+  `src/lib/workflow/builtin-model-tags.ts`、
+  `src/lib/workflow/builtin-model-tags.server.ts`、
   `src/components/studio/ModelTagManager.tsx`、
   `src/components/studio/workflow-library/sections/MetaEditor.tsx`
 

@@ -14,12 +14,20 @@ import { TooltipProvider } from "~/components/ui/tooltip";
  * 请求层由 use-model-tags.test.ts / workflow-model.test.ts 覆盖。 */
 const renameTag = vi.fn(() => Promise.resolve(true));
 vi.mock("./hooks/use-model-tags", () => ({
-  useModelTags: ({ initialTags }: { initialTags: Array<TagItem> }) => ({
+  useModelTags: ({
+    initialTags,
+    builtinEditable,
+  }: {
+    builtinEditable?: boolean;
+    initialTags: Array<TagItem>;
+  }) => ({
     tags: initialTags,
     errors: new Map(),
     renameTag,
     deleteTag: vi.fn(),
     addTag: vi.fn(),
+    addBuiltinTag: vi.fn(),
+    builtinEditable: builtinEditable ?? false,
     busy: false,
     draft: "",
     setDraft: vi.fn(),
@@ -38,6 +46,7 @@ const tags: Array<TagItem> = [
   {
     id: "tag-1",
     name: "z-image",
+    builtIn: false,
     count: 2,
     modeBindings: [
       { mode: "T2I", workflowName: "image_z_image_int8_t2i", local: true },
@@ -45,13 +54,18 @@ const tags: Array<TagItem> = [
       { mode: "T2V", workflowName: "image_wan_online", local: false },
     ],
   },
-  { id: "tag-2", name: "未用标签", count: 0, modeBindings: [] },
+  { id: "tag-2", name: "未用标签", builtIn: false, count: 0, modeBindings: [] },
 ];
 
-function renderManager() {
+function renderManager(options: { builtinEditable?: boolean; tags?: Array<TagItem> } = {}) {
   return render(
     <TooltipProvider delay={0}>
-      <ModelTagManager initialTags={tags} onChanged={() => undefined} onClose={() => undefined} />
+      <ModelTagManager
+        builtinEditable={options.builtinEditable}
+        initialTags={options.tags ?? tags}
+        onChanged={() => undefined}
+        onClose={() => undefined}
+      />
     </TooltipProvider>,
   );
 }
@@ -77,6 +91,34 @@ describe("ModelTagManager（标签库按模式计数，ISSUE #4102）", () => {
     expect(await screen.findByText("「image_wan_online」· 在线工作流")).toBeTruthy();
     await user.hover(screen.getByText("文生图"));
     expect(await screen.findByText("「image_z_image_int8_t2i」· 本地工作流")).toBeTruthy();
+  });
+});
+
+describe("ModelTagManager — 应用内置 / 用户编辑分组（#5695）", () => {
+  const builtinTag: TagItem = {
+    id: "tag-builtin",
+    name: "MiniMax H3 Image",
+    builtIn: true,
+    count: 0,
+    modeBindings: [],
+  };
+
+  it("内置标签归入「应用内置」组：带「内置」徽标，没有改名 / 删除入口", () => {
+    renderManager({ tags: [...tags, builtinTag] });
+    expect(screen.getAllByText("应用内置").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("用户编辑").length).toBeGreaterThan(0);
+    expect(screen.getByText("MiniMax H3 Image")).toBeTruthy();
+    expect(screen.getByText("内置")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "重命名 MiniMax H3 Image" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "删除 MiniMax H3 Image" })).toBeNull();
+  });
+
+  it("开发检出才显示「增加内置」入口", () => {
+    const view = renderManager({ builtinEditable: true, tags: [...tags, builtinTag] });
+    expect(screen.getByRole("button", { name: "增加内置" })).toBeTruthy();
+    view.unmount();
+    renderManager({ builtinEditable: false, tags: [...tags, builtinTag] });
+    expect(screen.queryByRole("button", { name: "增加内置" })).toBeNull();
   });
 });
 
