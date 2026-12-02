@@ -382,6 +382,8 @@ export type ComfyStatusFacts = {
   probe: string | null;
   /** 进程级快照（见 comfyui/status.ts）。 */
   snap: {
+    /** 命中进程的命令行原文（展示用，不参与判据）。 */
+    commandLine?: string | null;
     /** 本次是否**真的查过**进程表（0 条候选时「没命中」不构成「未运行」证据）。 */
     didQueryProcTable: boolean;
     pid: number | null;
@@ -401,6 +403,8 @@ export type ComfyStatusFacts = {
 
 export type ComfyStatusVerdict = {
   base: string | null;
+  /** 当前实例的命令行原文（展示用，未命中为 null）。 */
+  commandLine: string | null;
   pid?: number | undefined;
   port?: number | null;
   /** 探测仍在进行 / 事实不可信：UI 显示「检测中…」而不是先报「未运行」。 */
@@ -427,6 +431,7 @@ export function deriveComfyUiStatus(facts: ComfyStatusFacts): ComfyStatusVerdict
       pid: snap.pid ?? fallbackPid,
       port: snap.port ?? null,
       via: snap.via,
+      commandLine: snap.commandLine ?? null,
     };
   }
 
@@ -442,6 +447,7 @@ export function deriveComfyUiStatus(facts: ComfyStatusFacts): ComfyStatusVerdict
       pid: snap.pid ?? undefined,
       port,
       via: snap.via,
+      commandLine: snap.commandLine ?? null,
     };
   }
 
@@ -456,6 +462,7 @@ export function deriveComfyUiStatus(facts: ComfyStatusFacts): ComfyStatusVerdict
       pid: snap.pid ?? undefined,
       port: null,
       via: snap.via,
+      commandLine: snap.commandLine ?? null,
     };
   }
 
@@ -478,6 +485,7 @@ export function deriveComfyUiStatus(facts: ComfyStatusFacts): ComfyStatusVerdict
     pid: fallbackPid,
     port: null,
     via: null,
+    commandLine: null,
   };
 }
 

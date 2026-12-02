@@ -1286,6 +1286,9 @@
   启动日志逐行的 `[out]` / `[err]` 是标准输出 / 标准错误**流标记**、不代表是否
   出错（INFO 级日志也可能走 stderr），界面常驻一行释义；每行写入时间戳可
   一键隐藏 / 显示，隐藏只改展示、不改落盘原文与滚动跟随。
+  运行中状态区另起一行显示当前实例的**启动命令行原文**（解释器 + main.py +
+  参数），用于判断实例归属与排查端口占用；端口-only 且进程表定位不到时如实
+  显示「未知」，不编造（#5647）。
 - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
   `src/components/studio/logs/RuntimeLogBox.tsx`、
   `src/lib/comfyui/client.ts`（`freeComfyMemory`）

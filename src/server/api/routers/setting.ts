@@ -166,6 +166,8 @@ export const settingRouter = createTRPCRouter({
        * 「端口监听中」；via 说明这个实例是怎么起来的（排查「不是我起的」）。 */
       port: status.port ?? settings.comfyuiPort,
       via: status.via ?? null,
+      /* 当前实例的命令行原文（展示「由什么命令启动」用；未命中为 null）。 */
+      commandLine: status.commandLine ?? null,
       autoStart: settings.comfyuiAutoStart,
       path: settings.comfyuiPath,
     };

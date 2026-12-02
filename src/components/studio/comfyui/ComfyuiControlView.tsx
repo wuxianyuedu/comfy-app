@@ -110,6 +110,17 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               {statusParts.url}
             </span>
           )}
+          {/* #5647：当前实例的启动命令行（含解释器与 main.py 路径）——「是谁启动的」
+              要能看到证据。端口-only 且进程表定位不到时如实显示「未知」，不编造。 */}
+          {running ? (
+            <Hint label="当前 ComfyUI 实例的启动命令行">
+              <span className="text-ink-faint pl-4 font-mono text-xs break-all select-all">
+                {statusParts.commandLine
+                  ? `启动命令：${statusParts.commandLine}`
+                  : "启动命令：未知（进程表未能定位该实例）"}
+              </span>
+            </Hint>
+          ) : null}
           <div className={STATUS_ACTIONS_CLASS}>
             {/* 「打开查看 / 在浏览器打开」是运行中的主行动。按钮权重随运行态走
                 （ISSUE #4872）：运行中 / 探测中是紫色实心（探测中允许点一下，
