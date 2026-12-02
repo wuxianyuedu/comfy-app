@@ -90,7 +90,7 @@
 | FR-WF-05 | 工作流参数与 IO 编辑（paramMap / workflowIO）                                                                                                             | 已上线                                                                   |
 | FR-WF-06 | 磁盘跟踪（校验和重链 / diskDirty / diskMissing）                                                                                                          | 已上线                                                                   |
 | FR-WF-07 | 就地运行（画布页签，单一入口；#5345 删工坊封装流程测试入口）                                                                                              | 已上线                                                                   |
-| FR-WF-08 | 模式与模型标签（modes / defaultMode / 标签库 / resync）                                                                                                   | 已上线                                                                   |
+| FR-WF-08 | 模式与模型标签（modes / defaultMode / 标签库；应用内置与用户编辑两类 / resync）                                                                          | 已上线                                                                   |
 | FR-WF-09 | 详情 IO 预览页签（库内改显隐 / 默认值 / 必填 / 显示名）                                                                                                   | 已上线                                                                   |
 | FR-WF-10 | 调试运行（只跑到指定输出，comfy-cli 部分执行）                                                                                                            | 已上线                                                                   |
 | FR-WF-11 | 磁盘工作流另存为官方 / 云端快照（复制语义，本地行保留；同名三来源可并存）                                                                                  | 已上线（#5634 改语义）                                                   |
