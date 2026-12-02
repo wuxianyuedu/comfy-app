@@ -145,6 +145,47 @@ describe("未载入的本地工作流：只有右侧按钮能载入", () => {
   });
 });
 
+// 列表头那两枚「数据存放位置」徽标各带一行简述（#5686）：徽标只答「存在哪儿」，
+// 这一行答「里面是什么」—— 每个落点里的工作流按用途分堆后的条数，用户据此
+// 判断该往哪边找，不必先扫一遍整棵树。
+describe("列表头：两个落点各带一行「里面是什么」的简述", () => {
+  it("本机磁盘那行只数磁盘来源，数据库那行数库里那两份（云端 + 官方）", () => {
+    renderList({
+      workflows: [
+        row({
+          id: "d1",
+          name: "磁盘一",
+          taskType: "T2I",
+          source: "disk",
+          sourcePath: "D:/w/a.json",
+        }),
+        row({
+          id: "d2",
+          name: "磁盘二",
+          taskType: "T2I",
+          source: "disk",
+          sourcePath: "D:/w/b.json",
+        }),
+        row({ id: "c1", name: "云端一", taskType: "T2V", source: "cloud", origin: "cloud" }),
+        row({ id: "o1", name: "官方一", taskType: "T2V", source: "official", origin: "official" }),
+      ],
+    });
+
+    /* 两枚徽标还在（徽标仍只说落点，不说内容）。 */
+    expect(screen.getByText("本机磁盘")).toBeInTheDocument();
+    expect(screen.getByText("数据库")).toBeInTheDocument();
+    /* 各自一行简述：磁盘 2 个文生图；库里 2 个文生视频。 */
+    expect(screen.getByText("共 2 个 · 文生图 2")).toBeInTheDocument();
+    expect(screen.getByText("共 2 个 · 文生视频 2")).toBeInTheDocument();
+  });
+
+  it("一个都没有时那一行说「暂无工作流」，不悬空", () => {
+    renderList({ workflows: [] });
+
+    expect(screen.getAllByText("暂无工作流")).toHaveLength(2);
+  });
+});
+
 // 整片列表侧栏是拖入 JSON 的投放区 —— 拖动中要有「松开即可」的提示，
 // 读取失败也要在这片区域给出可见原因（否则用户只会觉得「拖了没反应」）。
 describe("列表侧栏的拖入导入提示", () => {

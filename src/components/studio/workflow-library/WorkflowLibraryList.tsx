@@ -6,8 +6,12 @@ import { AlertTriangle, Download, Search, X } from "lucide-react";
 import {
   deriveFormatFlags,
   deriveSyncFlags,
+  formatStorageUsage,
+  formatStorageUsageDetail,
   isTechnicalName,
+  storageUsageByLocation,
   type PendingRow,
+  type StorageUsage,
   type WorkflowRow,
 } from "./workflow-library-config";
 import { Hint } from "~/components/ui/hint";
@@ -21,6 +25,7 @@ import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { SourceTag } from "~/components/ui/source-tag";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
+import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { EmptyState } from "~/components/ui/empty-state";
 import { StatusDot } from "~/components/ui/status-dot";
 import { ListBadge } from "~/components/ui/list-badge";
@@ -40,6 +45,27 @@ const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
 function readStoredLayout(): WorkflowTreeLayoutId {
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
   return WORKFLOW_TREE_LAYOUTS.find((layout) => layout.id === raw)?.id ?? "source";
+}
+
+/**
+ * 一枚「数据存放位置」徽标 + 一行「里面是什么」的简述（#5686）。
+ *
+ * 徽标的悬浮说明给的是**落点**（目录 / 表名），这一行给的是**内容概况**
+ * （共几个、按用途怎么分）—— 两句合起来才是「我该往哪边找」。一行放不下时
+ * 文字截断，完整明细走悬浮提示（用 `ui/hint`，不写原生 title）。
+ */
+function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsage }) {
+  const summary = formatStorageUsage(usage);
+  return (
+    <p className="flex min-w-0 items-center gap-1.5">
+      <DataLocationBadge id={id} />
+      <Hint label={formatStorageUsageDetail(usage)}>
+        <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate">
+          {summary}
+        </TruncatedText>
+      </Hint>
+    </p>
+  );
 }
 
 type WorkflowLibraryListProps = {
@@ -95,6 +121,8 @@ export function WorkflowLibraryList({
   /* 展开表态（键 = 节点 key）。缺键默认展开：折叠是「先看别的」的临时动作。 */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const tree = useMemo(() => buildWorkflowTree(layout, workflows), [layout, workflows]);
+  /* 两个落点各自装了什么（#5686）：徽标旁那两行简述的数据来源。 */
+  const usage = useMemo(() => storageUsageByLocation(workflows), [workflows]);
 
   const setLayout = (next: WorkflowTreeLayoutId) => {
     setLayoutState(next);
@@ -188,9 +216,12 @@ export function WorkflowLibraryList({
             </Button>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <DataLocationBadge id="workflow-library-disk" />
-          <DataLocationBadge id="workflow-library-db" />
+        {/* 两枚「数据存放位置」徽标各带一行简述（#5686）：徽标只答「存在哪儿」，
+            这一行答「里面是什么」—— 每个落点里的工作流按用途分堆后的条数，
+            用户据此判断该往哪边找，不必先扫一遍整棵树。 */}
+        <div className="mt-2 flex flex-col gap-1">
+          <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
+          <StorageUsageLine id="workflow-library-db" usage={usage.database} />
         </div>
       </div>
 

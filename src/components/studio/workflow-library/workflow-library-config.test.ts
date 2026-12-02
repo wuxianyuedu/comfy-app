@@ -6,9 +6,12 @@ import {
   countBySource,
   filterPending,
   filterWorkflows,
+  formatStorageUsage,
+  formatStorageUsageDetail,
   isTechnicalName,
   SOURCE_LABELS,
   sourceOf,
+  storageUsageByLocation,
   type PendingRow,
   type WorkflowRow,
 } from "./workflow-library-config";
@@ -233,5 +236,93 @@ describe("来源三分（#5394）：磁盘 / 官方 / 云端", () => {
       official,
     ]);
     expect(filterWorkflows([disk, official, cloud], { ...base, source: "cloud" })).toEqual([cloud]);
+  });
+});
+
+describe("两个落点各自装了什么工作流（#5686）", () => {
+  const disk = (id: string, taskType: string) =>
+    makeRow({ id, name: id, taskType, source: "disk", sourcePath: `D:/w/${id}.json` });
+  const cloud = (id: string, taskType: string) =>
+    makeRow({ id, name: id, taskType, source: "cloud", origin: "cloud" });
+  const official = (id: string, taskType: string) =>
+    makeRow({ id, name: id, taskType, source: "official", origin: "official" });
+
+  it("磁盘归磁盘、库里那两份（云端 + 官方）归数据库", () => {
+    const usage = storageUsageByLocation([
+      disk("d1", "T2I"),
+      cloud("c1", "T2I"),
+      official("o1", "T2V"),
+    ]);
+    expect(usage.disk.total).toBe(1);
+    expect(usage.database.total).toBe(2);
+    expect(usage.disk.kinds).toEqual([{ count: 1, label: "文生图" }]);
+    expect(usage.database.kinds).toEqual([
+      { count: 1, label: "文生视频" },
+      { count: 1, label: "文生图" },
+    ]);
+  });
+
+  it("用途按条数降序；条数相同按用途名排序", () => {
+    const usage = storageUsageByLocation([
+      cloud("a", "T2I"),
+      cloud("b", "T2I"),
+      cloud("c", "I2I"),
+      cloud("d", "T2V"),
+    ]);
+    expect(usage.database.kinds).toEqual([
+      { count: 2, label: "文生图" },
+      { count: 1, label: "图像编辑" },
+      { count: 1, label: "文生视频" },
+    ]);
+  });
+
+  it("码先归一：大小写不同的同一个码算同一类（t2i 与 T2I）", () => {
+    const usage = storageUsageByLocation([cloud("a", "t2i"), cloud("b", "T2I")]);
+    expect(usage.database.kinds).toEqual([{ count: 2, label: "文生图" }]);
+  });
+
+  it("没有 taskType 的行算「未标注」；认不出的自定义码原样显示", () => {
+    const usage = storageUsageByLocation([
+      makeRow({ id: "x", name: "x", taskType: "", source: "cloud", origin: "cloud" }),
+      makeRow({ id: "y", name: "y", taskType: "MY-CUSTOM", source: "cloud", origin: "cloud" }),
+    ]);
+    expect(usage.database.kinds).toEqual([
+      { count: 1, label: "未标注" },
+      { count: 1, label: "MY-CUSTOM" },
+    ]);
+  });
+
+  it("一行简述：总数 + 前三类用途，其余折成「另 N 类」", () => {
+    const usage = storageUsageByLocation([
+      cloud("a", "T2I"),
+      cloud("b", "T2I"),
+      cloud("c", "T2I"),
+      cloud("d", "I2I"),
+      cloud("e", "T2V"),
+      cloud("f", "Upscale"),
+      cloud("g", "Inpaint"),
+    ]);
+    /* 同条数按用途名排序（走 ordered-set 的 compareText）⇒ 顺序是
+     * 超分放大 / 局部重绘 / 图像编辑 / 文生视频。 */
+    expect(formatStorageUsage(usage.database)).toBe(
+      "共 7 个 · 文生图 3 · 超分放大 1 · 局部重绘 1 · 另 2 类",
+    );
+  });
+
+  it("空落点说「暂无工作流」；明细那份不折「另 N 类」", () => {
+    const empty = storageUsageByLocation([]);
+    expect(formatStorageUsage(empty.disk)).toBe("暂无工作流");
+    const usage = storageUsageByLocation([
+      cloud("a", "T2I"),
+      cloud("b", "T2I"),
+      cloud("c", "T2I"),
+      cloud("d", "I2I"),
+      cloud("e", "T2V"),
+      cloud("f", "Upscale"),
+      cloud("g", "Inpaint"),
+    ]);
+    expect(formatStorageUsageDetail(usage.database)).toBe(
+      "共 7 个 · 文生图 3 · 超分放大 1 · 局部重绘 1 · 图像编辑 1 · 文生视频 1",
+    );
   });
 });
