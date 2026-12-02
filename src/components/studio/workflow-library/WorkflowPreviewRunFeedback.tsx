@@ -1,13 +1,17 @@
 "use client";
 
 /* ── 运行的内联反馈条（挂在预览底部，两种视图模式通用）──
- * 进度条 / 结果图 / 失败原因 / 素材上传提示 / 缺参提醒。
- * 结果图、失败原因与缺参提醒只在「实际使用」页签显示 —— 编辑对外参数是
+ * 进度条 / 结果产物 / 失败原因 / 素材上传提示 / 缺参提醒。
+ * 结果产物、失败原因与缺参提醒只在「实际使用」页签显示 —— 编辑对外参数是
  * 配置界面，不应展示上一次运行的结果与错误。 */
+
+import { Download, ExternalLink } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { ViewableVideo } from "~/components/ui/video-viewer";
 import { ProgressBar } from "~/components/ui/progress-bar";
+import type { SavedOutput } from "~/lib/workshop/api-channel-shared";
 
 import type { Phase } from "./hooks/use-generation-runner";
 
@@ -18,7 +22,7 @@ type Props = {
   onDismissUploadNotice: () => void;
   pct: number;
   phase: Phase;
-  resultUrl: string | null;
+  results: Array<SavedOutput>;
   running: boolean;
   /** 素材上传的可见出口：ComfyUI 未运行 / 正在启动 / 启动超时都落在这里。
    *  上传位自身没有错误区，只记 console 用户看不到任何原因（ISSUE #345）。 */
@@ -27,11 +31,77 @@ type Props = {
   workflowName: string;
 };
 
+function resultLabel(kind: SavedOutput["kind"]): string {
+  if (kind === "video") {
+    return "视频";
+  }
+  if (kind === "audio") {
+    return "音频";
+  }
+  if (kind === "other") {
+    return "其他";
+  }
+  return "图片";
+}
+
+function ResultCard({ output, workflowName }: { output: SavedOutput; workflowName: string }) {
+  const label = `${workflowName} · ${resultLabel(output.kind)}产物`;
+  return (
+    <div className="border-border-strong bg-surface-1 flex w-full max-w-md flex-col gap-2 rounded-lg border p-2">
+      {output.kind === "image" && (
+        <ViewableImage
+          alt={label}
+          className="max-h-56 w-auto max-w-full rounded-md object-contain"
+          label={label}
+          src={output.url}
+        />
+      )}
+      {output.kind === "video" && (
+        <ViewableVideo
+          alt={label}
+          className="max-h-56 w-full rounded-md object-contain"
+          label={label}
+          src={output.url}
+        />
+      )}
+      {output.kind === "audio" && (
+        <div className="flex flex-col gap-1">
+          <p className="text-ink-muted text-xs">{label}</p>
+          {/* oxlint-disable-next-line jsx_a11y/media-has-caption -- 生成音频无字幕轨，提供原生控件即可播放 */}
+          <audio className="w-full" controls preload="metadata" src={output.url} />
+        </div>
+      )}
+      {output.kind === "other" && <p className="text-ink-muted text-xs break-all">{output.url}</p>}
+      <div className="flex items-center gap-3 text-xs">
+        <a
+          className="text-primary hover:text-primary/80 inline-flex items-center gap-1"
+          download
+          href={output.url}
+          rel="noreferrer"
+          target="_blank"
+        >
+          <Download aria-hidden="true" size={12} />
+          下载
+        </a>
+        <a
+          className="text-ink-muted hover:text-ink inline-flex items-center gap-1"
+          href={output.url}
+          rel="noreferrer"
+          target="_blank"
+        >
+          <ExternalLink aria-hidden="true" size={12} />
+          打开原始产物
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function WorkflowPreviewRunFeedback({
   phase,
   pct,
   nodeLabel,
-  resultUrl,
+  results,
   workflowName,
   viewMode,
   running,
@@ -39,6 +109,14 @@ export function WorkflowPreviewRunFeedback({
   uploadNotice,
   onDismissUploadNotice,
 }: Props) {
+  const visibleResults = viewMode === "use" ? results : [];
+  const grouped = {
+    image: visibleResults.filter((item) => item.kind === "image"),
+    video: visibleResults.filter((item) => item.kind === "video"),
+    audio: visibleResults.filter((item) => item.kind === "audio"),
+    other: visibleResults.filter((item) => item.kind === "other"),
+  };
+
   return (
     <>
       {/* ── 进度条（两种模式通用，running 时显示） ── */}
@@ -61,26 +139,40 @@ export function WorkflowPreviewRunFeedback({
         </div>
       )}
 
-      {/* ── 运行结果图（只在「实际使用」页签显示；编辑对外参数是配置界面，
-            不应展示上一次运行的结果图） ── */}
-      {resultUrl !== null && resultUrl !== "" && viewMode === "use" && (
-        <div className="w-95">
-          <p className="text-ink-faint text-2xs mb-1">运行结果</p>
-          {/* 缩略图盒子只有 380px 宽，看细节得点开通用查看器
-              （原始大小 / 缩放 / 拖拽平移，见 `ui/image-viewer`）。 */}
-          <ViewableImage
-            alt="运行结果"
-            className="border-border w-full rounded-xl border"
-            label={`${workflowName} · 运行结果`}
-            src={resultUrl}
-          />
+      {/* ── 运行结果（只在「实际使用」页签显示；编辑对外参数是配置界面） ── */}
+      {visibleResults.length > 0 && (
+        <div className="flex w-full max-w-95 flex-col gap-3">
+          {(["image", "video", "audio", "other"] as const).map((kind) => {
+            const items = grouped[kind];
+            if (items.length === 0) {
+              return null;
+            }
+            return (
+              <div className="flex flex-col gap-2" key={kind}>
+                <p className="text-ink-faint text-2xs">
+                  {resultLabel(kind)}产物（{items.length}）
+                </p>
+                <div className="flex flex-col gap-2">
+                  {items.map((output) => (
+                    <ResultCard
+                      key={`${output.kind}:${output.url}`}
+                      output={output}
+                      workflowName={workflowName}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* ── 错误提示（只在「实际使用」页签显示；编辑对外参数是配置界面，
-            不应展示上一次运行的执行错误） ── */}
+      {/* ── 错误提示（只在「实际使用」页签显示） ── */}
       {phase.kind === "failed" && viewMode === "use" && (
-        <div className="border-destructive/20 bg-destructive/8 text-destructive text-2xs w-95 rounded-lg border px-3 py-2 leading-relaxed">
+        <div
+          className="border-destructive/20 bg-destructive/8 text-destructive text-2xs w-95 rounded-lg border px-3 py-2 leading-relaxed"
+          role="alert"
+        >
           {phase.message}
         </div>
       )}

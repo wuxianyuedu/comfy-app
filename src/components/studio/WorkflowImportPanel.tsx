@@ -11,6 +11,7 @@
  *  完全受父级控制 —— 所有面板状态住在 `useWorkflowImport` 并经 `state` 传入，
  *  好让拖放预填路径（`handlePickedFile`）能在面板打开前填同样的字段。 */
 import { useMemo } from "react";
+import { downloadText } from "~/lib/browser-io";
 import { textHandler } from "~/lib/form-props";
 
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
@@ -48,7 +49,12 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
     importErr,
     importWarn,
     dropErr,
-    handlePickedFile,
+    handlePickedFiles,
+    batchStrategy,
+    setBatchStrategy,
+    batchResults,
+    batchRunning,
+    cancelBatch,
     panelDragActive,
     onPanelDragOver,
     onPanelDragEnter,
@@ -62,8 +68,9 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
   const pickerProps = useMemo(() => ({ "aria-label": "选择工作流 JSON 文件" }), []);
   const importPicker = useFilePicker({
     accept: ".json,.workflow,application/json",
-    onPick: (file) => {
-      void handlePickedFile(file);
+    multiple: true,
+    onPick: (_file, files) => {
+      void handlePickedFiles([...files]);
     },
     inputProps: pickerProps,
   });
@@ -140,11 +147,11 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
             <div className="border-border-strong border-primary/30 rounded-xl border border-dashed p-3">
               <p className="text-ink-soft text-xs leading-relaxed">
                 把 ComfyUI 导出的 <code className="font-mono">.json</code>{" "}
-                拖到本面板任意位置，或点下方按钮选择文件。仅支持
+                拖到本面板任意位置，或点下方按钮选择多个文件。仅支持
                 <span className="text-ink-bright font-medium">「导出(工作流格式)」的 RAW JSON</span>
                 ——API 格式不受支持（转成可执行图由 ComfyUI 在运行时完成）。
               </p>
-              <div className="mt-2">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button
                   className="border-border-strong text-ink-soft hover:border-primary/40 hover:text-primary h-auto rounded-lg px-3 py-1.5"
                   onClick={importPicker.open}
@@ -154,6 +161,23 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
                   选择文件…
                 </Button>
                 <FilePicker {...importPicker.inputProps} />
+                <label className="text-ink-faint text-xs">
+                  同名策略
+                  <select
+                    className="border-border-strong bg-subtle text-ink-soft ml-2 rounded-md border px-2 py-1 text-xs"
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === "skip" || v === "rename" || v === "overwrite") {
+                        setBatchStrategy(v);
+                      }
+                    }}
+                    value={batchStrategy}
+                  >
+                    <option value="rename">自动加后缀</option>
+                    <option value="skip">跳过</option>
+                    <option value="overwrite">覆盖确认（安全副本）</option>
+                  </select>
+                </label>
               </div>
             </div>
 
@@ -176,11 +200,20 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
 
             {/* 文件入口（拖入 / 选择）失败的可读原因，与粘贴路径的 importErr 分开两条。 */}
             {dropErr !== null && dropErr !== "" && (
-              <p className="text-destructive text-xs">⚠ {dropErr}</p>
+              <p className="text-destructive text-xs" role="alert">
+                ⚠ {dropErr}
+              </p>
             )}
-            {importErr !== "" && <p className="text-destructive text-xs">{importErr}</p>}
+            {importErr !== "" && (
+              <p className="text-destructive text-xs" role="alert">
+                {importErr}
+              </p>
+            )}
             {importWarn.length > 0 && (
-              <div className="border-warning/30 bg-warning/6 text-warning-strong rounded-md border p-2 text-xs">
+              <div
+                className="border-warning/30 bg-warning/6 text-warning-strong rounded-md border p-2 text-xs"
+                role="status"
+              >
                 <p className="font-medium">导入提示：</p>
                 <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
                   {importWarn.map((warning, i) => (
@@ -189,19 +222,83 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
                 </ul>
               </div>
             )}
+            {(batchRunning || batchResults.length > 0) && (
+              <div className="border-border rounded-md border p-2 text-xs" role="status">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium">
+                    批量导入{batchRunning ? "进行中…" : "结果"}
+                    {batchRunning ? "（可取消）" : ""}
+                  </p>
+                  {batchResults.length > 0 && !batchRunning && (
+                    <div className="flex gap-1">
+                      <Button
+                        onClick={() => {
+                          const text = batchResults
+                            .map((r) => `[${r.status}] ${r.file} -> ${r.name}: ${r.message}`)
+                            .join("\n");
+                          void navigator.clipboard?.writeText(text);
+                        }}
+                        size="sm"
+                        variant="outline"
+                      >
+                        复制结果
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          downloadText(
+                            JSON.stringify(batchResults, null, 2),
+                            "workflow-batch-import.json",
+                            "application/json",
+                          );
+                        }}
+                        size="sm"
+                        variant="outline"
+                      >
+                        下载结果
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {batchResults.map((r, i) => (
+                    <li
+                      className={
+                        r.status === "success"
+                          ? "text-success"
+                          : r.status === "failed"
+                            ? "text-destructive"
+                            : "text-ink-faint"
+                      }
+                      key={`${r.file}-${i}`}
+                    >
+                      [{r.status}] {r.file} → {r.name}：{r.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           <div className="mt-4 flex justify-end gap-2">
+            {batchRunning && (
+              <Button
+                className="h-auto rounded-lg px-4 py-2"
+                onClick={cancelBatch}
+                variant="outline"
+              >
+                取消批量导入
+              </Button>
+            )}
             <Button
               className="border-border-strong text-ink-soft hover:bg-subtle h-auto rounded-lg px-4 py-2"
               onClick={onClose}
               variant="outline"
             >
-              取消
+              关闭
             </Button>
             <Button
               className="h-auto rounded-lg px-4 py-2"
-              disabled={importing}
+              disabled={importing || batchRunning}
               onClick={onImport}
               variant="primary-solid"
             >

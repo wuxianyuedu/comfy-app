@@ -6,14 +6,16 @@
 // 排不下时整组换行（根容器 `flex-wrap`）。筛选组单独包一层 `flex-nowrap`，
 // 组内换行会让「来源 / 类型 / 模型」落在三行、动作组跟错位。
 
-import { FolderInput, Sparkles } from "lucide-react";
+import { ArrowUpDown, FolderInput, Sparkles } from "lucide-react";
 
 import { pageHeaderTitle } from "../NavItems";
 import { Button } from "~/components/ui/button";
+import { SelectMenu } from "~/components/ui/select-menu";
 import { CustomNodesSettings } from "./CustomNodesSettings";
 import { WorkflowLibraryFilters } from "./WorkflowLibraryFilters";
 import {
   HEADER_ACTION_OUTLINE_BTN,
+  type SortBy,
   type SourceFilter,
   type TypeFilter,
 } from "./workflow-library-config";
@@ -24,15 +26,40 @@ type WorkflowLibraryHeaderProps = {
   modelTags: Array<ModelTagCount>;
   onManageModels: () => void;
   onModelFilterChange: (v: string) => void;
+  onSortByChange: (v: SortBy) => void;
+  onSortDirToggle: () => void;
   onSourceFilterChange: (v: SourceFilter) => void;
   onToggleAnimePack: () => void;
   onToggleImport: () => void;
   onTypeFilterChange: (v: TypeFilter) => void;
+  sortBy: SortBy;
+  sortDir: "asc" | "desc";
   sourceCounts: { all: number; cloud: number; disk: number; official: number };
   sourceFilter: SourceFilter;
   typeCounts: { all: number; audio: number; image: number; video: number };
   typeFilter: TypeFilter;
 };
+
+const SORT_OPTIONS: Array<SortBy> = [
+  "createdAt",
+  "updatedAt",
+  "recentRun",
+  "name",
+  "source",
+  "taskType",
+];
+const SORT_LABELS: Record<SortBy, string> = {
+  createdAt: "创建时间",
+  updatedAt: "更新时间",
+  recentRun: "最近运行",
+  name: "名称",
+  source: "来源",
+  taskType: "模式",
+};
+
+function isSortBy(value: string): value is SortBy {
+  return Object.hasOwn(SORT_LABELS, value);
+}
 
 export function WorkflowLibraryHeader({
   onToggleAnimePack,
@@ -47,6 +74,10 @@ export function WorkflowLibraryHeader({
   onModelFilterChange,
   modelTags,
   onManageModels,
+  sortBy,
+  sortDir,
+  onSortByChange,
+  onSortDirToggle,
 }: WorkflowLibraryHeaderProps) {
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-2.5">
@@ -74,6 +105,28 @@ export function WorkflowLibraryHeader({
           typeCounts={typeCounts}
           typeFilter={typeFilter}
         />
+        <SelectMenu
+          className="w-auto min-w-28 shrink-0 gap-x-1 rounded-full px-3 py-1 text-xs"
+          labels={Object.fromEntries(SORT_OPTIONS.map((key) => [key, SORT_LABELS[key]]))}
+          onChange={(v) => {
+            if (isSortBy(v)) {
+              onSortByChange(v);
+            }
+          }}
+          options={SORT_OPTIONS}
+          popoverMinWidth={140}
+          value={sortBy}
+        />
+        <Button
+          aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
+          className="border-border-strong text-ink-strong hover:bg-subtle h-auto shrink-0 rounded-full px-2 py-1.5 text-xs"
+          onClick={onSortDirToggle}
+          title={sortDir === "asc" ? "当前升序，点击切换为降序" : "当前降序，点击切换为升序"}
+          variant="outline"
+        >
+          <ArrowUpDown aria-hidden="true" size={13} />
+          <span className="ml-1">{sortDir === "asc" ? "升序" : "降序"}</span>
+        </Button>
       </div>
 
       <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">

@@ -9,7 +9,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { errorMessage, errorText } from "~/lib/error-message";
+import { listWorkflowRuns } from "~/lib/workflow/workflow-run-store";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import { useTRPC } from "~/trpc/react";
 import { useItemAction } from "~/components/ui/use-item-action";
@@ -23,6 +25,7 @@ import {
   filterPending,
   filterWorkflows,
   type PendingRow,
+  type SortBy,
   type SourceFilter,
   type TypeFilter,
   type WorkflowRow,
@@ -43,6 +46,7 @@ export type WorkflowLibraryController = {
   cancelDelete: () => void;
   closeConflict: () => void;
   closeImport: () => void;
+  closeOnlineCopyConfirm: () => void;
   confirmDelete: (id: string) => Promise<void>;
   /** 转本地同名冲突对话（ISSUE #5659）。 */
   conflictDialog: LocalConflictDialogState | null;
@@ -89,10 +93,23 @@ export type WorkflowLibraryController = {
    * 于是空态只能说「还没有工作流」——用户看到的是「工作流全没了」。 */
   localRootsHint: string | null;
   modelFilter: string;
-  /** 当前检出能否增加应用内置标签（开发检出为 true，#5695）。 */
   modelTagBuiltinEditable: boolean;
   /** 模型标签（用于模型筛选页签；含模式占用明细，ISSUE #4102）。 */
   modelTags: Array<ModelTagSummary>;
+  /** 发布/转官方同名覆盖确认（#5732）。 */
+  onlineCopyConfirm: {
+    action: "convert" | "convertOfficial" | "publish";
+    diff: import("~/lib/workflow/workflow-json-diff").WorkflowJsonDiff | null;
+    id: string;
+    name: string;
+    origin: "official" | "cloud";
+    target: {
+      id: string;
+      name: string;
+      origin: "official" | "cloud";
+      updatedAt?: Date | string | null;
+    };
+  } | null;
   /** 持久化模型标签绑定。返回 `null` = 成功，否则为失败文案（弹窗就地展示）。 */
   patchModelTags: (id: string, names: Array<string>) => Promise<string | null>;
   /** 持久化工作流类型（modes + defaultMode，defaultMode 回写 taskType）。 */
@@ -109,6 +126,7 @@ export type WorkflowLibraryController = {
   pendingRows: Array<PendingRow>;
   refresh: () => void;
   resolveConflict: (choice: LocalConflictChoice) => Promise<void>;
+  resolveOnlineCopyConfirm: (strategy: "overwrite" | "create-new") => Promise<void>;
   resyncBusy: string | null;
   /* 筛选 / 搜索状态 */
   search: string;
@@ -120,11 +138,15 @@ export type WorkflowLibraryController = {
   setSearch: (value: string) => void;
   setSelectedId: (id: string | null) => void;
   setShowModelManager: (value: boolean) => void;
+  setSortBy: (value: SortBy) => void;
+  setSortDir: (value: "asc" | "desc") => void;
   setSourceFilter: (value: SourceFilter) => void;
   setTypeFilter: (value: TypeFilter) => void;
   showAnimePack: boolean;
   showImport: boolean;
   showModelManager: boolean;
+  sortBy: SortBy;
+  sortDir: "asc" | "desc";
   sourceCounts: ReturnType<typeof countBySource>;
   sourceFilter: SourceFilter;
   toggleAnimePack: () => void;
@@ -171,9 +193,37 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
   const [search, setSearch] = useState("");
 
+  const SORT_BY_KEY = "workflow-library-sort-by:v1";
+  const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [modelFilter, setModelFilter] = useState<string>("all");
+  const [sortBy, setSortByState] = useState<SortBy>(() => {
+    const raw = readStorageItem(SORT_BY_KEY);
+    if (
+      raw === "createdAt" ||
+      raw === "updatedAt" ||
+      raw === "recentRun" ||
+      raw === "name" ||
+      raw === "source" ||
+      raw === "taskType"
+    ) {
+      return raw;
+    }
+    return "createdAt";
+  });
+  const [sortDir, setSortDirState] = useState<"asc" | "desc">(() => {
+    const raw = readStorageItem(SORT_DIR_KEY);
+    return raw === "asc" || raw === "desc" ? raw : "desc";
+  });
+  const setSortBy = useCallback((value: SortBy) => {
+    setSortByState(value);
+    writeStorageItem(SORT_BY_KEY, value);
+  }, []);
+  const setSortDir = useCallback((value: "asc" | "desc") => {
+    setSortDirState(value);
+    writeStorageItem(SORT_DIR_KEY, value);
+  }, []);
 
   const [showModelManager, setShowModelManager] = useState(false);
   /* 漫剧推荐包面板（#5265）：与导入弹窗分开的独立入口，避免打开时被弹窗遮住。 */
@@ -291,16 +341,24 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
 
   const modelTags = useMemo(() => (tagsQ.data?.tags ?? []) as Array<ModelTagSummary>, [tagsQ.data]);
 
-  const filteredWorkflows = useMemo(
-    () =>
-      filterWorkflows(workflows, {
-        source: sourceFilter,
-        type: typeFilter,
-        model: modelFilter,
-        search,
-      }),
-    [workflows, search, sourceFilter, typeFilter, modelFilter],
-  );
+  const filteredWorkflows = useMemo(() => {
+    const lastRunAt: Record<string, number> = {};
+    for (const run of listWorkflowRuns()) {
+      const ts = run.startedAt;
+      if (!Number.isFinite(ts)) continue;
+      const prev = lastRunAt[run.workflowId] ?? 0;
+      if (ts > prev) lastRunAt[run.workflowId] = ts;
+    }
+    return filterWorkflows(workflows, {
+      source: sourceFilter,
+      type: typeFilter,
+      model: modelFilter,
+      search,
+      sortBy,
+      sortDir,
+      lastRunAt,
+    });
+  }, [workflows, search, sourceFilter, typeFilter, modelFilter, sortBy, sortDir]);
 
   const pendingRows = useMemo(
     () =>
@@ -362,7 +420,11 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     exportMut,
   });
 
-  const importState = useWorkflowImport({ createMut, load });
+  const importState = useWorkflowImport({
+    createMut,
+    existingNames: workflows.map((w) => w.name),
+    load,
+  });
 
   /* 绑定保存后同批刷新标签库清单（ISSUE #4102）：绑定 / 解绑会改变标签的
    * 模式占用明细与计数，标签库弹窗与「全部模型」筛选读的是同一条
@@ -467,6 +529,10 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setTypeFilter,
     modelFilter,
     setModelFilter,
+    sortBy,
+    setSortBy,
+    sortDir,
+    setSortDir,
     selectedId,
     selectedRow,
     setSelectedId,
@@ -518,6 +584,10 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     conflictDialog: actions.conflictDialog,
     resolveConflict: actions.resolveConflict,
     closeConflict: actions.closeConflict,
+    /* 发布/转官方同名覆盖确认（#5732）。 */
+    onlineCopyConfirm: actions.onlineCopyConfirm,
+    resolveOnlineCopyConfirm: actions.resolveOnlineCopyConfirm,
+    closeOnlineCopyConfirm: actions.closeOnlineCopyConfirm,
     handleEdit,
     handleEditorClose,
     patchModes: actions.patchModes,

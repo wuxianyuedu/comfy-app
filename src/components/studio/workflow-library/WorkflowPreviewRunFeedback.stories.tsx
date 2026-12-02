@@ -8,6 +8,11 @@ import type { Phase } from "~/components/studio/workflow-library/hooks/use-gener
  * `use-generation-runner` 五档状态机投影。核心是交叉判据：进度条两种模式通用；
  * 结果图 / 失败原因 / 缺参提醒只在 `viewMode="use"` 显示（编辑页签是配置界面）；`uploadNotice` 是素材上传的可见出口（ISSUE #345）。
  */
+const SAMPLE_IMAGE = {
+  kind: "image" as const,
+  url: "/storybook-assets/sample-landscape.svg",
+};
+
 const PHASES: Record<string, Phase> = {
   idle: { kind: "idle" },
   starting: { kind: "starting" },
@@ -17,7 +22,7 @@ const PHASES: Record<string, Phase> = {
     node: { id: "3", label: "K采样器", value: 3, max: 8 },
   },
   runningNoNode: { kind: "running", pct: 17 },
-  done: { kind: "done", imageUrl: "/storybook-assets/sample-landscape.svg" },
+  done: { kind: "done", results: [SAMPLE_IMAGE] },
   failed: {
     kind: "failed",
     message: "缺参：模型文件 sd_xl_base_1.0.safetensors 不在本机",
@@ -38,7 +43,7 @@ const MATRIX_ROWS: ReadonlyArray<readonly [string, Phase]> = [
       node: { id: "3", label: "K采样器", value: 3, max: 8 },
     },
   ],
-  ["done", { kind: "done", imageUrl: "/storybook-assets/sample-landscape.svg" }],
+  ["done", { kind: "done", results: [SAMPLE_IMAGE] }],
   [
     "failed",
     {
@@ -55,7 +60,7 @@ const meta = {
     phase: PHASES.running,
     pct: 42,
     nodeLabel: "K采样器",
-    resultUrl: null,
+    results: [],
     workflowName: "角色一致性 · 三视图",
     viewMode: "use",
     running: true,
@@ -81,14 +86,14 @@ export const RunningWithoutNodeLabel: Story = {
   args: { phase: PHASES.runningNoNode, nodeLabel: null, pct: 17 },
 };
 
-/** 完成：结果图挂在反馈条里（只有 use 模式会走到这条）。 */
+/** 完成：结果产物挂在反馈条里（只有 use 模式会走到这条）。 */
 export const Done: Story = {
   args: {
     phase: PHASES.done,
     pct: 100,
     running: false,
     nodeLabel: null,
-    resultUrl: "/storybook-assets/sample-landscape.svg",
+    results: [SAMPLE_IMAGE],
   },
 };
 
@@ -135,7 +140,7 @@ export const ViewModeMatrix: Story = {
                   nodeLabel={key === "running" ? "K采样器" : null}
                   pct={key === "running" ? 42 : key === "done" ? 100 : 0}
                   phase={phase}
-                  resultUrl={key === "done" ? "/storybook-assets/sample-landscape.svg" : null}
+                  results={key === "done" ? [SAMPLE_IMAGE] : []}
                   running={key === "running"}
                   viewMode={viewMode}
                 />
