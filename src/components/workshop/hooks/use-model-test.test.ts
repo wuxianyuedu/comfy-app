@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
+import type { ModelTestRun } from "../model-test-runs";
 import { isRecord } from "~/lib/is-record";
 import type { TaskWatchHandlers, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
@@ -1405,5 +1406,42 @@ describe("useModelTest：生成中读数接线（ISSUE #4838）", () => {
     expect(result.current.generatingByKind.chat).toBe(0);
     /* 视图侧按「缺键 = 0」消费（`?? 0`）：全格结束后键整个不在，同口径判。 */
     expect(result.current.generatingByMode["chat::"] ?? 0).toBe(0);
+  });
+});
+
+describe("运行记录「按此参数重跑」（#5715）", () => {
+  it("只恢复用途 / 模式 / 模型与参数到表单，不发起上游调用", () => {
+    const { result } = renderModelTest();
+    const run: ModelTestRun = {
+      durationMs: 1200,
+      error: null,
+      id: "run-1",
+      kind: "image",
+      mode: "T2I",
+      model: "agnes-image",
+      referenceImages: ["data:image/png;base64,older"],
+      result: { kind: "image", url: "https://img.example/old.png" },
+      sessionKey: "image::T2I::agnes-image",
+      startedAt: 1,
+      status: "succeeded",
+      values: { prompt: "历史提示词", seed: "42" },
+    };
+
+    act(() => {
+      result.current.restoreRun(run);
+    });
+
+    expect(result.current.kind).toBe("image");
+    expect(result.current.mode).toBe("T2I");
+    expect(result.current.selectedModel).toBe("agnes-image");
+    expect(result.current.values.prompt).toBe("历史提示词");
+    expect(result.current.values.seed).toBe("42");
+    /* 参考图不静默跟随；提示里说清「确认后点生成」。 */
+    expect(result.current.referenceImages).toEqual([]);
+    expect(result.current.notice?.text).toContain("参数已恢复");
+    expect(result.current.notice?.text).toContain("生成");
+    /* 零上游调用：恢复不是重跑。 */
+    expect(apiGenerateImageMock).not.toHaveBeenCalled();
+    expect(startLocalGenerateMock).not.toHaveBeenCalled();
   });
 });

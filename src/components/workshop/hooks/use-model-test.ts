@@ -38,11 +38,12 @@ import {
   type ModelTestSession,
 } from "./use-model-test-generate";
 import { useModelTestReprint } from "./use-model-test-reprint";
+import { useModelTestRestoreRun } from "./use-model-test-restore-run";
 import { useRequestPreview } from "./use-model-test-request-preview";
 import { useReferenceImageGroup } from "./use-reference-image-group";
 import { useApplyJsonValues } from "./use-model-test-json";
 import { useOpenResultInBrowser } from "./use-open-result-in-browser";
-import { useModelTestRuns } from "../model-test-runs";
+import { useModelTestRuns, type ModelTestRun } from "../model-test-runs";
 
 import { useTRPC, useTRPCClient, type RouterInputs } from "~/trpc/react";
 
@@ -162,6 +163,8 @@ export type ModelTestController = {
   /** 当前格的响应读数（真实调用回来了什么）：与「请求」分区显示
    *  （#4080 评论 13）。 */
   responseRows: Array<ApiCallDebugRow>;
+  /** 运行记录「按此参数重跑」（#5715）：只恢复参数到表单并提示确认，不发起生成。 */
+  restoreRun: (run: ModelTestRun) => void;
   /** 最近一次成功产物（当前格）。 */
   result: ModelTestResult;
   /** 当前格最近运行记录（最多 30 条），用于摘要与参数对比。 */
@@ -598,7 +601,14 @@ export function useModelTest(): ModelTestController {
     setModeState,
     workflowsReady,
   });
-
+  const { restoreRun } = useModelTestRestoreRun({
+    dropReprintPrefill,
+    patchSession,
+    referenceGroup,
+    setKindState,
+    setModeState,
+    setSelectedModel,
+  });
   /* 表单值随格走（#4080 评论 19）：测试界面不关闭时，切模型不丢已填参数。
    * 没填过的格：本地工作流候选回落**工作流在该模式下的默认值**（ISSUE #4633），
    * 其余回落该用途/模式的最常用档。
@@ -883,6 +893,7 @@ export function useModelTest(): ModelTestController {
     randomizePrompt,
     reprintPrefill,
     applyReprintPrefill,
+    restoreRun,
     result: activeSession.result,
     values,
   };
