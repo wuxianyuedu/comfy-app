@@ -828,11 +828,21 @@
 - 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
   同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
   「存为在线版」回写（#5338 的闭环末段）。
-- 行为与验收：复制语义——在线行原地不动；落盘文件沿用 ComfyAPP- 前缀命名与
-  「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
-  逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
-  的本地行已存在 → 幂等改挂新文件。
-- 落点：`src/server/api/routers/workflow-mutations.ts`（`exportForLocalEdit`）、
+- 行为与验收：
+  - 复制语义——在线行原地不动；新本地行逐字拷贝封装底稿
+    （paramMap / workflowIO / 模式），模型标签不拷；同内容校验和的本地行已存在
+    → 幂等改挂新文件。
+  - 转本地前先检查本机同名磁盘行（sourcePath 非空，排除自身）；有冲突弹出差异窗口，
+    展示任务类型 / 模式、对外参数、连线 / 输出、paramMap 关键配置、RAW 摘要差异；
+    用户明确选择「覆盖 / 另存为新名 / 取消」，默认不覆盖、不无脑重复落盘（#5659）。
+  - 服务端 `workflow.localConflicts` 返回同名本地行与差异；`exportForLocalEdit`
+    的 `mode` 缺省 `block`，同名本地行返回 CONFLICT；`overwrite` 更新既有本地行，
+    不创建第二条同名磁盘行；`rename` 生成不重复的新名（`name (n)`）。
+  - 落盘文件沿用 ComfyAPP- 前缀命名；默认不覆盖；仅在用户明确选择「覆盖」时覆盖
+    既有本地文件 / 行；同名在线行不参与本地冲突判定，不影响磁盘行。
+- 落点：`src/server/api/routers/workflow-mutations.ts`（`localConflicts` /
+  `exportForLocalEdit`）、`src/lib/workflow/workflow-local-diff.ts`、
+  `src/lib/workflow/workflow-name-conflict.ts`、`LocalConflictDialog`、
   详情头部按钮（`DetailHeader`，仅在线行）。
 
 #### FR-WF-20 同名工作流（磁盘 / 官方 / 云端）结构化差异对比（ISSUE #5339 / #5634）

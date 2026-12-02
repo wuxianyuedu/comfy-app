@@ -14,6 +14,7 @@ import { AnimeWorkflowPackPanel } from "./sections/AnimeWorkflowPackPanel";
 import { WorkflowLibraryHeader } from "./WorkflowLibraryHeader";
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
 import { WorkflowLibraryDetail } from "./WorkflowLibraryDetail";
+import { LocalConflictDialog } from "./sections/LocalConflictDialog";
 import { useWorkflowLibrary } from "./hooks/use-workflow-library";
 
 /**
@@ -100,6 +101,22 @@ export function WorkflowLibrary() {
         }}
         pendingDelete={c.pendingDelete}
       />
+
+      {/* 转本地同名冲突差异对比窗口（ISSUE #5659）。 */}
+      {c.conflictDialog !== null && (
+        <LocalConflictDialog
+          conflicts={c.conflictDialog.conflicts}
+          name={c.conflictDialog.name}
+          onCancel={c.closeConflict}
+          onOverwrite={() => {
+            void c.resolveConflict("overwrite");
+          }}
+          onRename={() => {
+            void c.resolveConflict("rename");
+          }}
+          open
+        />
+      )}
 
       {/* 动作失败提示：只有用户点「重试」才消失（§17.5.4），
        *  否则防抖期内的后台拉取一成功就会把它吞掉。 */}
