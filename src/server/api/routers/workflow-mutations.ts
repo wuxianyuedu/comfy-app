@@ -775,8 +775,8 @@ export const workflowMutationProcedures = {
 
   /* POST /api/workflows/[id]/export-for-local-edit —— 在线行一键转本地编辑副本
    * （#5341）。复制语义：在线行原地不动；把 rawJson 写为 ComfyUI 用户工作流目录
-   * 里的新文件（ComfyAPP- 前缀命名与「绝不覆盖」铁律沿用 exportForAppMode 的
-   * 既有先例，§5.7），再按导入链登记 sourcePath / 校验和 / mtime 建一条同名
+   * 里的新文件（ComfyAPP- 前缀命名与「绝不覆盖」铁律沿用既有的导出副本约定，
+   * §5.7），再按导入链登记 sourcePath / 校验和 / mtime 建一条同名
    * 本地行（#5338 起同名双轨可行）。此后 ComfyUI 里编辑 → diskDirty → 「↻ 同步」
    * → 「推送到在线」回写稳定版。封装底稿（paramMap / workflowIO / 模式）逐字
    * 拷贝自在线行；模型标签不拷。文件名已存在时不覆盖，如实报 CONFLICT。 */
@@ -808,7 +808,7 @@ export const workflowMutationProcedures = {
             message: "未找到 ComfyUI 用户工作流目录：请先在设置里配置 ComfyUI 路径",
           });
         }
-        /* 文件名与 exportForAppMode 同一份拼法：前缀让导出副本在用户工作流目录里
+        /* 文件名与导出副本同一份拼法：前缀让导出副本在用户工作流目录里
          * 一眼可辨，id 短码防同名相撞。 */
         const idShort = template.id.replaceAll(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "wf";
         const safeName =

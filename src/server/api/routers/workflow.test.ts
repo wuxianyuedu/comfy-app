@@ -401,6 +401,57 @@ describe("workflow.detailFull", () => {
     // 顶栏「🔄 强制重载」的唯一实现路径就是这个入参被转给了 lib。
     expect((await caller.detailFull({ id: "df-bust", bust: true })).name).toBe("V2");
   });
+
+  it("App Mode 优先（#5666）：rawJson 有 extra.linearData 时，workflowIO 为空也返回映射后的引脚", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "df-appmode",
+      userId: "user-a",
+      rawJson: {
+        nodes: [
+          {
+            id: 1,
+            type: "KSampler",
+            inputs: [
+              { name: "seed", widget: { name: "seed" } },
+              { name: "model", link: 2 },
+            ],
+            outputs: [{ name: "LATENT" }],
+          },
+        ],
+        extra: {
+          linearData: {
+            inputs: [
+              ["root:1:seed", "seed"],
+              ["root:1:model", "model"],
+            ],
+            outputs: ["1"],
+          },
+        },
+      },
+      workflowIO: null,
+    });
+    const detail = await createCaller(makeCtx()).detailFull({ id: "df-appmode" });
+    expect(Object.keys(detail.workflowIO).sort()).toEqual([
+      "1::output::LATENT",
+      "1::param::model",
+      "1::widget::seed",
+    ]);
+  });
+
+  it("应用内兜底（#5666）：没有 linearData 时仍用库里的 workflowIO", async () => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+    seedWorkflowTemplate(tdb, {
+      id: "df-inapp",
+      userId: "user-a",
+      rawJson: { nodes: [{ id: 1, type: "KSampler", outputs: [{ name: "LATENT" }] }] },
+      workflowIO: {
+        "1::output::LATENT": { direction: "output", kind: "output", nodeId: "1", name: "LATENT" },
+      },
+    });
+    const detail = await createCaller(makeCtx()).detailFull({ id: "df-inapp" });
+    expect(Object.keys(detail.workflowIO)).toEqual(["1::output::LATENT"]);
+  });
 });
 
 describe("workflow.subgraph", () => {
