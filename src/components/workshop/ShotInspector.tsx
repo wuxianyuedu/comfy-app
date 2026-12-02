@@ -110,23 +110,26 @@ export function ShotInspector({
   return (
     <aside
       aria-label={`镜头 ${formatShotIndex(shot.index)} 属性`}
-      className="border-border bg-surface flex min-w-0 flex-col gap-2 rounded-xl border p-3"
+      className="border-border bg-surface flex min-w-0 flex-col gap-2 rounded-xl border p-3 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto"
       data-component="workshop-shot-inspector"
     >
       <div className="mb-0.5 flex items-center gap-2">
-        <span className="text-ink-bright text-xs font-semibold tabular-nums">
+        <span className="text-ink-bright shrink-0 text-xs font-semibold tabular-nums">
           #{formatShotIndex(shot.index)}
         </span>
-        <TruncatedText className="text-muted-foreground truncate text-xs">
+        <TruncatedText className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
           {shot.sceneHeading}
         </TruncatedText>
         <StatusBadgePrimitive
-          className="text-3xs px-2 py-0.5"
+          className="text-3xs shrink-0 px-2 py-0.5"
           dot={false}
           label={SHOT_STATUS_LABEL[shot.status]}
           status={shot.status}
         />
-        <span className="text-faint text-3xs ml-auto">{channelLabel}</span>
+        {/* shrink-0 + nowrap：此前没有这两条，窄列里「未选模型」会被压成逐字竖排。 */}
+        <span className="text-faint bg-subtle text-3xs shrink-0 rounded px-1.5 py-0.5 whitespace-nowrap">
+          {channelLabel}
+        </span>
       </div>
 
       <Disclosure
@@ -154,13 +157,25 @@ export function ShotInspector({
               ? `时长 ${shot.duration}s`
               : "时长未定"}
         </p>
+        {/* 画面在前、提示词在后：这一段里「现在长什么样」比「改了哪几个字」更该先看到。 */}
+        {shot.imageUrl !== undefined && shot.imageUrl !== "" ? (
+          <MediaThumbnail
+            alt={shot.sceneHeading}
+            className="border-border bg-bg mb-2 max-h-56 w-full rounded-lg border object-contain"
+            src={shot.imageUrl}
+          />
+        ) : (
+          <div className="border-border bg-bg text-ink-fainter text-2xs mb-2 grid aspect-video w-full place-items-center rounded-lg border border-dashed">
+            {shot.status === "running" ? "生成中…" : "尚未生成画面"}
+          </div>
+        )}
         <Textarea
-          className="field-sizing-normal border-border bg-bg text-ink placeholder:text-muted-foreground focus-visible:border-primary min-h-0 rounded-md px-2 py-1.5 text-xs"
+          className="field-sizing-normal border-border bg-bg text-ink placeholder:text-muted-foreground focus-visible:border-primary max-h-56 min-h-0 overflow-y-auto rounded-md px-2 py-1.5 text-xs"
           onChange={(event) => {
             onPromptChange(shot.id, event.target.value);
           }}
           placeholder="生图提示词（自动预填自分镜与角色卡，可手动修改）"
-          rows={3}
+          rows={4}
           value={shot.prompt}
         />
         {error !== undefined && error !== "" && (
@@ -170,13 +185,6 @@ export function ShotInspector({
           >
             {error}
           </Alert>
-        )}
-        {shot.imageUrl !== undefined && shot.imageUrl !== "" && (
-          <MediaThumbnail
-            alt={shot.sceneHeading}
-            className="border-border mt-2 max-h-64 w-auto rounded-lg border"
-            src={shot.imageUrl}
-          />
         )}
       </Disclosure>
 

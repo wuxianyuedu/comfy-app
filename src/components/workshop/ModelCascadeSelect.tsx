@@ -27,6 +27,7 @@ export type ModelSelection = { mode: string; model: string };
 
 export function ModelCascadeSelect({
   className,
+  emptyHint = "full",
   kind,
   modes,
   onSelectionChange,
@@ -34,6 +35,8 @@ export function ModelCascadeSelect({
   selection,
 }: {
   className?: string;
+  /** 无候选时的提示详略：窄栏（右栏 / 工具栏）用 `short`，避免一段说明吃掉半屏。 */
+  emptyHint?: "full" | "short";
   kind: ModelTestKind;
   /** 只显示这些模式（如定妆照只出「文生图」）；缺省 = 该用途全部生成类模式。 */
   modes?: ReadonlyArray<string>;
@@ -94,8 +97,12 @@ export function ModelCascadeSelect({
       {candidates.length === 0 && !catalog.loading ? (
         <p className="text-muted-foreground bg-subtle rounded-lg px-3 py-2 text-xs leading-relaxed">
           {kind === "chat"
-            ? "还没有可用的文本模型 —— 到「设置 → 远程模型」启用一个已配置的文本模型（如 agnes-2.5-flash），或在「测试模型」页配置本地 / 远端文本模型。"
-            : `当前模式（${mode}）下没有可用模型 —— 换个模式，或先在「模型适配」给远端模型配置该模式的适配器；本地工作流需在工作流库声明支持该模式。`}
+            ? emptyHint === "short"
+              ? "还没有可用的文本模型 —— 先在「设置 → 远程模型」或「测试模型」页启用一个。"
+              : "还没有可用的文本模型 —— 到「设置 → 远程模型」启用一个已配置的文本模型（如 agnes-2.5-flash），或在「测试模型」页配置本地 / 远端文本模型。"
+            : emptyHint === "short"
+              ? `当前模式（${mode}）下没有可用模型 —— 换个模式，或先在「模型适配」配置该模式。`
+              : `当前模式（${mode}）下没有可用模型 —— 换个模式，或先在「模型适配」给远端模型配置该模式的适配器；本地工作流需在工作流库声明支持该模式。`}
         </p>
       ) : (
         <SelectMenu

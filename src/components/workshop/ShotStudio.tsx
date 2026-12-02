@@ -189,6 +189,10 @@ export function ShotStudio({
     () => shots.filter((s) => s.imageUrl !== undefined && s.imageUrl !== "").length,
     [shots],
   );
+  const failedCount = React.useMemo(
+    () => shots.filter((s) => s.status === "failed").length,
+    [shots],
+  );
   const pending = React.useMemo(
     () =>
       shots.filter(
@@ -419,6 +423,9 @@ export function ShotStudio({
       <ShotStudioToolbar
         batchBusy={batch.busy}
         batchReady={selectedCandidate !== null}
+        busyCount={busyCount}
+        doneCount={doneCount}
+        failedCount={failedCount}
         modelSelection={modelSelection}
         onGenerateBatch={() => {
           void generateBatch();
@@ -430,6 +437,7 @@ export function ShotStudio({
         pendingCount={pending.length}
         seedInput={seedInput}
         shotSize={shotSize}
+        totalCount={shots.length}
       />
       {shots.length === 0 ? (
         <EmptyState
@@ -438,11 +446,12 @@ export function ShotStudio({
           variant="hint"
         />
       ) : (
-        /* 镜头列表 + 属性检查器（ISSUE #5324）：左列胶片条负责选镜与看状态，
+        /* 镜头板 + 属性检查器（ISSUE #5324）：左列用可扫的镜头板总览进度，
          * 右列检查器承载选中镜头的全部可编辑属性，按语义分区折叠。 */
-        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+        <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-2">
             <ShotFilmStrip
+              layout="grid"
               onJump={(shot) => {
                 setSelectedShotId(shot.id);
               }}
@@ -450,7 +459,7 @@ export function ShotStudio({
               shots={shots}
             />
             <p className="text-muted-foreground text-2xs">
-              点选镜头查看与编辑属性；胶片条上的状态条显示成图 / 失败 / 评审进度。
+              点选镜头查看与编辑属性；镜头板上的状态条显示成图 / 失败 / 评审进度。
             </p>
           </div>
           {selectedShot !== null && (
