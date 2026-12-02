@@ -619,17 +619,19 @@
   **云端**（存用户数据库，`origin=cloud`）。两者都是**复制语义**：本地行
   原地不动、继续跟踪磁盘文件，官方 / 云端只是同名快照；同一名字可以同时
   出现磁盘 + 官方 + 云端三行，供「对比」页签切换。
-- 行为与验收：详情面板仅当 `source === "disk"` 时显示「转为官方」；云端快照走
-  「推送到在线」（两者共用同一套复制实现）。点击后按目标 origin 做同名在线行
-  **find-or-create**：
+- 行为与验收：两颗快照入口统一命名「存为官方版」/「存为在线版」（从前叫
+  「转为官方」/「推送到在线」，#5664），位置紧挨；两者共用同一套复制实现，
+  且**仅开发构建可见**（正式分发包没有源码基线，controller 用 `NODE_ENV` 内联
+  收口，与 `devTimeout` 同款）。详情面板还要求 `source === "disk"`。点击后按
+  目标 origin 做同名在线行 **find-or-create**：
   - 无同名在线行 → 新建并逐字拷贝 rawJson / positions / paramMap /
     workflowIO / 模式 / 默认模式；模型标签不拷；
   - 已有同名在线行 → 走 #4377 同一套 remap（在线行落点 / IO 底稿尽量保留，
     消失端口摘线并上报），rawJson / positions / 模式以本地行为准。
-  本地行的 `sourcePath` / `sourceMtime` / `sourceChecksum` **保持原样**，
-  磁盘文件仍是已载入状态（不会落入 localPending）。内容以库中当前版本为准，
-  **不重读磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线
-  的行重复触发幂等（`converted: false`）；本地行没有 RAW 原件时 `BAD_REQUEST`。
+    本地行的 `sourcePath` / `sourceMtime` / `sourceChecksum` **保持原样**，
+    磁盘文件仍是已载入状态（不会落入 localPending）。内容以库中当前版本为准，
+    **不重读磁盘文件**（避免覆盖编辑器里追加的分组 / 便签 / 布局）。对已是在线
+    的行重复触发幂等（`converted: false`）；本地行没有 RAW 原件时 `BAD_REQUEST`。
 - 落点：`src/server/api/routers/workflow-mutations.ts`（`convertToOnline` /
   `convertToOfficial`）、`src/lib/workflow/workflow-copy-to-online.server.ts`
   （复制语义唯一实现，与 `publishToOnline` 共用）、
@@ -776,7 +778,7 @@
   `src/components/studio/workflow-library/hooks/use-app-mode-actions.ts`、
   `src/components/studio/workflow-library/workflow-library-detail-config.ts`（`DETAIL_TABS`）
 
-#### FR-WF-18 在线 / 本地同名双轨与「推送到在线」
+#### FR-WF-18 在线 / 本地同名双轨与「存为在线版」
 
 - 状态：已上线
 - 需求：在线行 = 数据库里的稳定版、本地行 = 跟踪磁盘文件的开发版，两者允许同名；
@@ -789,7 +791,7 @@
     自动应用白名单（#5358：删索引不丢用户数据）。
   - 双击重复导入的防重改由**内容校验和**承接：本地文件导入时同校验和的行已存在
     → 幂等返回既有行（#3934 的原目的不靠名字）。
-  - 「推送到在线」（详情头部，仅本地行）：目标是同名 **cloud** 行（官方行不参与，
+  - 「存为在线版」（详情头部，仅本地行、仅开发构建）：目标是同名 **cloud** 行（官方行不参与，
     #5634）——存在 → 走 #4377 同一套 remap（在线行的落点 / IO 底稿尽量保留，
     消失端口摘线并上报），rawJson / positions 以本地行为准；不存在 → 新建在线行
     并逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷。
@@ -803,7 +805,7 @@
 - 状态：已上线
 - 需求：想修改在线稳定版的人，先把它落盘为 ComfyUI 用户工作流目录里的文件并建
   同名本地行（跟踪磁盘），在 ComfyUI 原生界面编辑后经「↻ 同步」取回，再
-  「推送到在线」回写（#5338 的闭环末段）。
+  「存为在线版」回写（#5338 的闭环末段）。
 - 行为与验收：复制语义——在线行原地不动；落盘文件沿用 exportForAppMode 的
   ComfyAPP- 前缀命名与「绝不覆盖」铁律（同名文件已存在报 CONFLICT）；新本地行
   逐字拷贝封装底稿（paramMap / workflowIO / 模式），模型标签不拷；同内容校验和
@@ -822,12 +824,13 @@
   ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
   ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
   ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 详情头部「对比」入口对所有来源可见，与页签共用同一份 diff 口径；
+  ⑤ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
+  （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
   ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
-  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` + 头部按钮。
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
   **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
 
 #### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
@@ -2637,4 +2640,3 @@
 - 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
   成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
 - 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
-
