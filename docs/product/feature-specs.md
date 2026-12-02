@@ -1050,8 +1050,15 @@
   （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
+  多选与批量（#5704）：卡片左上角原生勾选框；工具条提供「选择已加载 / 选择当前
+  筛选结果 / 清除选择」。批量动作删除记录（只删记录、不删磁盘文件）、加入资产库、
+  复制参数（一次写 JSON 数组到剪贴板）、打开输出目录；选择集合按任务 id 跨页保持，
+  刷新不丢。结果条汇总成功数与失败项（逐条点名），失败项保持选中可直接重试；
+  勾选框与批量按钮均为原生可聚焦控件，键盘可完成选择与操作。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
+  `src/components/studio/history/HistoryTaskCard.tsx`、
+  `src/components/studio/assets/AddToAssetLibraryDialog.tsx`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /
   `buildModelTestRetryPayload`）、`src/lib/history/task-card-meta.ts`（参考图 / 尺寸 / 时长派生）、
   `src/server/api/routers/task.ts`（`task.list` 随行返回三项元数据）、

@@ -85,8 +85,8 @@ export function HistoryList({
     };
   }, [canLoadMore, loadingMore, loadMore]);
 
-  /* 「加入资产库」弹窗的目标行（ISSUE #4868）：open 那一刻的快照。 */
-  const [libraryTask, setLibraryTask] = useState<TaskItem | null>(null);
+  /* 「加入资产库」弹窗的目标（ISSUE #4868 / 批量 #5704）：open 那一刻的快照。 */
+  const [libraryTasks, setLibraryTasks] = useState<Array<TaskItem>>([]);
 
   /* 显示偏好（#5415）：列数与「悬停才显示错误 / 操作」。只在本屏存活，
    * 不做持久化 —— 悬停那一档是待验证的实验。 */
@@ -178,6 +178,115 @@ export function HistoryList({
         />
       </div>
 
+      {/* 批量选择与操作（#5704）：选择集合按 id 跨页保持；动作只编排既有单条出口。 */}
+      {c.filteredCount > 0 && (
+        <div aria-label="批量选择与操作" className="mb-3 flex flex-wrap items-center gap-2">
+          <Button
+            className="border-border text-ink-faint hover:text-ink-bright h-auto rounded-lg px-2.5 py-1"
+            onClick={c.selection.selectLoaded}
+            size="xs"
+            variant="outline"
+          >
+            选择已加载
+          </Button>
+          <Button
+            className="border-border text-ink-faint hover:text-ink-bright h-auto rounded-lg px-2.5 py-1"
+            onClick={c.selection.selectFiltered}
+            size="xs"
+            variant="outline"
+          >
+            选择当前筛选结果
+          </Button>
+          {c.selection.count > 0 && (
+            <span className="text-ink-muted text-2xs tabular-nums">
+              已选 {c.selection.count} 条
+            </span>
+          )}
+          {c.selection.count > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                disabled={c.batch.busy}
+                onClick={() => {
+                  setLibraryTasks(c.tasks.filter((task) => c.selection.ids.has(task.id)));
+                }}
+                size="xs"
+                variant="outline"
+              >
+                加入资产库
+              </Button>
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                disabled={c.batch.busy}
+                onClick={() => {
+                  void c.batch.copySelected();
+                }}
+                size="xs"
+                variant="outline"
+              >
+                复制参数
+              </Button>
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                disabled={c.batch.busy}
+                onClick={() => {
+                  void c.batch.openFolders();
+                }}
+                size="xs"
+                variant="outline"
+              >
+                打开输出目录
+              </Button>
+              <Button
+                className="text-danger-strong h-auto rounded-lg px-2.5 py-1"
+                disabled={c.batch.busy}
+                onClick={c.batch.removeSelected}
+                size="xs"
+                variant="ghost"
+              >
+                删除记录
+              </Button>
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                disabled={c.batch.busy}
+                onClick={c.selection.clear}
+                size="xs"
+                variant="ghost"
+              >
+                清除选择
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 批量结果（#5704）：成功数与失败项逐条点名；失败项仍保持选中，可直接重试。 */}
+      {c.batch.report !== null && (
+        <div
+          className="border-border bg-subtle text-ink-muted mb-4 rounded-lg border px-3 py-2 text-xs"
+          role="status"
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              批量{c.batch.report.action}：成功 {c.batch.report.ok} 条；失败{" "}
+              {c.batch.report.failed.length} 条
+            </span>
+            {c.batch.report.failed.length > 0 && (
+              <span className="text-ink-faint">失败项已保持选中，可直接重试</span>
+            )}
+          </div>
+          {c.batch.report.failed.length > 0 && (
+            <ul className="text-danger-strong mt-1 list-disc pl-5">
+              {c.batch.report.failed.map((failure) => (
+                <li key={failure.id}>
+                  {failure.name}：{failure.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {c.loading ? (
         /* 骨架屏（ISSUE #4749）：与任务卡同形的占位条。 */
         <div aria-label="加载中" className="flex flex-col gap-3" role="status">
@@ -219,8 +328,11 @@ export function HistoryList({
                 hoverReveal={hoverReveal}
                 isRetrying={c.isRetrying}
                 isRowBusy={c.isRowBusy}
+                isSelected={c.selection.isSelected}
                 items={group.items}
-                onAddToLibrary={setLibraryTask}
+                onAddToLibrary={(task) => {
+                  setLibraryTasks([task]);
+                }}
                 onCancel={c.cancel}
                 onCopyForReprint={c.copyForReprint}
                 onOpenDetail={c.openDetail}
@@ -228,6 +340,7 @@ export function HistoryList({
                 onOpenLog={c.openLog}
                 onRemove={c.remove}
                 onRetry={c.retry}
+                onToggleSelected={c.selection.toggle}
                 progressMap={c.progressMap}
               />
             </section>
@@ -265,12 +378,24 @@ export function HistoryList({
         onClose={c.closeDetail}
         workflowIO={c.workflowIO}
       />
-      {/* 加入资产库弹窗（ISSUE #4868）：按行上的「加入资产库」打开。 */}
+      {/* 加入资产库弹窗（ISSUE #4868 / 批量 #5704）：单行或选中多条共用。 */}
       <AddToAssetLibraryDialog
-        onClose={() => {
-          setLibraryTask(null);
+        onBatchResult={(result) => {
+          c.batch.noteResult({
+            action: "加入资产库",
+            failed: result.failed.map((failure) => ({
+              id: failure.taskId,
+              message: failure.message,
+              name: failure.taskName,
+            })),
+            ok: result.ok,
+          });
         }}
-        task={libraryTask}
+        onClose={() => {
+          setLibraryTasks([]);
+        }}
+        task={libraryTasks.length === 1 ? libraryTasks[0]! : null}
+        tasks={libraryTasks.length > 1 ? libraryTasks : null}
       />
       {/* 执行日志弹窗（ISSUE #4619）：与队列页同款，按行上的「日志」打开。 */}
       <QueueTaskLogModal onClose={c.closeLog} task={c.logTarget} />
@@ -284,6 +409,16 @@ export function HistoryList({
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除任务记录"
+      />
+      {/* 批量删除（#5704）：只删记录、不删磁盘文件；失败项保持选中可重试。 */}
+      <ConfirmDialog
+        confirmLabel="删除记录"
+        danger
+        description="只删除任务记录，不会从磁盘删除已生成的文件；失败的记录会保持选中，可重试。"
+        onClose={c.batch.cancelDelete}
+        onConfirm={c.batch.confirmDelete}
+        open={c.batch.pendingDelete}
+        title={`删除 ${c.selection.count} 条任务记录`}
       />
     </DocumentFrame>
   );

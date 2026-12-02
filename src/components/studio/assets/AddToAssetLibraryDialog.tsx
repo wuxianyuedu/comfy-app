@@ -36,28 +36,45 @@ import {
 import { type AssetCandidate, useAddToAssetLibrary } from "./hooks/use-asset-library";
 import type { TaskItem } from "../history/history-types";
 
+export type AssetBatchResult = {
+  failed: Array<{ message: string; taskId: string; taskName: string }>;
+  ok: number;
+};
+
 export function AddToAssetLibraryDialog({
   candidate = null,
+  onBatchResult,
   onClose,
   task = null,
   taskId = null,
+  tasks = null,
 }: {
   /** 调研页（脸库 / 风格库）的远端生图结果；与 task / taskId 二选一。 */
   candidate?: AssetCandidate | null;
+  /** 批量入库结果（历史页多选）；逐条失败明细交回调用方汇总。 */
+  onBatchResult?: (result: AssetBatchResult) => void;
   onClose: () => void;
   task?: TaskItem | null;
   /** 只拿到本地任务号的落点（调研页本地通道）用它，不必伪造整行 TaskItem。 */
   taskId?: string | null;
+  /** 批量入库的任务（#5704）；非空时优先于单任务 / 候选。 */
+  tasks?: Array<TaskItem> | null;
 }) {
   const projects = useSidebarProjects();
-  const { addFromCandidate, addToLibrary, pending } = useAddToAssetLibrary(onClose);
+  const { addManyToLibrary, addFromCandidate, addToLibrary, pending } =
+    useAddToAssetLibrary(onClose);
+  const [batchPending, setBatchPending] = useState(false);
   const [scope, setScope] = useState<AssetScopeKey>("public");
   const [projectId, setProjectId] = useState<string>("");
   const [category, setCategory] = useState<AssetCategoryKey>(candidate?.category ?? "reference");
   const [subdir, setSubdir] = useState<string>("");
 
+  const batchTasks = tasks ?? [];
+  const batchMode = batchTasks.length > 0;
   const activeProject = projects.find((p) => p.id === projectId) ?? null;
-  const target = task ?? candidate ?? (taskId === null ? null : { id: taskId });
+  const target = batchMode
+    ? batchTasks[0]!
+    : (task ?? candidate ?? (taskId === null ? null : { id: taskId }));
   const canSubmit =
     target !== null && (scope === "public" || (projectId !== "" && activeProject !== null));
 
@@ -71,6 +88,26 @@ export function AddToAssetLibraryDialog({
       category,
       subdir: subdir.trim(),
     };
+    if (batchMode) {
+      setBatchPending(true);
+      void (async () => {
+        const result = await addManyToLibrary({
+          ...shared,
+          taskIds: batchTasks.map((item) => item.id),
+        });
+        setBatchPending(false);
+        onBatchResult?.({
+          failed: result.failed.map((failure) => ({
+            ...failure,
+            taskName:
+              batchTasks.find((item) => item.id === failure.taskId)?.workflowName ?? failure.taskId,
+          })),
+          ok: result.ok,
+        });
+        onClose();
+      })();
+      return;
+    }
     if (candidate !== null) {
       void addFromCandidate({ ...candidate, ...shared });
       return;
@@ -97,7 +134,11 @@ export function AddToAssetLibraryDialog({
         <DialogHeader>
           <DialogTitle>加入资产库</DialogTitle>
           <DialogDescription>
-            {target === null ? "" : "把这次生成的产物沉淀为可复用资产，连同完整生成参数一并保存。"}
+            {target === null
+              ? ""
+              : batchMode
+                ? `把选中的 ${batchTasks.length} 条任务产物沉淀为可复用资产，连同完整生成参数一并保存；逐条汇总成败。`
+                : "把这次生成的产物沉淀为可复用资产，连同完整生成参数一并保存。"}
           </DialogDescription>
         </DialogHeader>
 
@@ -213,12 +254,16 @@ export function AddToAssetLibraryDialog({
           </Button>
           <Button
             className="h-auto rounded-lg px-4 py-1.5"
-            disabled={!canSubmit || pending}
+            disabled={!canSubmit || pending || batchPending}
             onClick={submit}
             size="xs"
           >
             <FolderPlus aria-hidden data-icon="inline-start" size={14} />
-            {pending ? "入库中…" : "加入资产库"}
+            {pending || batchPending
+              ? "入库中…"
+              : batchMode
+                ? `加入资产库（${batchTasks.length} 条）`
+                : "加入资产库"}
           </Button>
         </div>
       </DialogContent>

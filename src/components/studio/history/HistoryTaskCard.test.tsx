@@ -68,14 +68,33 @@ function renderCard(overrides: Partial<Parameters<typeof HistoryTaskCard>[0]> = 
       onOpenLog={vi.fn()}
       onRemove={vi.fn()}
       onRetry={vi.fn()}
+      onToggleSelected={vi.fn()}
       progress={0}
       retrying={false}
+      selected={false}
       task={task}
       {...overrides}
     />,
   );
   return { onOpenDetail };
 }
+
+describe("HistoryTaskCard 批量选择（#5704）", () => {
+  it("勾选框是原生可聚焦控件：点击 / 键盘切换走 onToggleSelected", async () => {
+    const onToggleSelected = vi.fn();
+    renderCard({ onToggleSelected, selected: false });
+    const checkbox = screen.getByRole("checkbox", { name: /选择任务/ });
+    checkbox.focus();
+    expect(checkbox).toHaveFocus();
+    await userEvent.click(checkbox);
+    expect(onToggleSelected).toHaveBeenCalledWith("t-1");
+  });
+
+  it("selected=true 时勾选框呈选中态", () => {
+    renderCard({ selected: true });
+    expect(screen.getByRole("checkbox", { name: /选择任务/ })).toBeChecked();
+  });
+});
 
 describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看大图、详情走按钮）", () => {
   it("详情按钮是原生按钮：Enter 也能打开任务详情", async () => {

@@ -6,6 +6,7 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { ViewableVideo } from "~/components/ui/video-viewer";
 import { ValidationErrorList } from "~/components/ui/validation-error-list";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -46,10 +47,14 @@ type HistoryTaskCardProps = {
   onOpenLog: (task: TaskItem) => void;
   onRemove: (id: string) => void;
   onRetry: (task: TaskItem) => void;
+  /** 切换这一条的批量选择（#5704）。 */
+  onToggleSelected: (id: string) => void;
   /** 进行中任务的模拟进度（0-100）。 */
   progress: number;
   /** 重试请求是否进行中（按钮禁用态）。 */
   retrying: boolean;
+  /** 这一条是否被批量选中（#5704）。 */
+  selected: boolean;
   task: TaskItem;
 };
 
@@ -135,6 +140,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   retrying,
   busy,
   hoverReveal,
+  selected,
   onAddToLibrary,
   onOpenDetail,
   onCancel,
@@ -143,6 +149,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   onOpenLog,
   onOpenFolder,
   onCopyForReprint,
+  onToggleSelected,
 }: HistoryTaskCardProps) {
   const st = STATUS_STYLE[task.status] ?? QUEUED_STATUS_STYLE;
   const terminal =
@@ -283,6 +290,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
     <div
       className={cn(
         "group bg-card hover:bg-subtle border-border-subtle relative flex flex-col rounded-xl border transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-lg hover:shadow-black/5 focus-within:border-primary dark:hover:shadow-black/25",
+        selected && "border-primary/50 ring-primary/20 ring-1",
         hoverReveal
           ? "overflow-visible hover:z-base focus-within:z-base hover:rounded-b-none focus-within:rounded-b-none hover:border-b-0 focus-within:border-b-0"
           : "overflow-hidden",
@@ -370,6 +378,16 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             {task.status === "QUEUED" && (
               <div className="border-info/40 pointer-events-none absolute inset-0 rounded-xl border border-dashed" />
             )}
+            {/* 批量选择（#5704）：放在缩略图最上层，键盘 Tab 可达；点它只切换选择，
+                不触发缩略图的查看器。 */}
+            <Checkbox
+              aria-label={`选择任务 ${task.workflowName}`}
+              checked={selected}
+              className="bg-canvas-deep/85 z-base absolute top-2 left-2"
+              onCheckedChange={() => {
+                onToggleSelected(task.id);
+              }}
+            />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {/* 参考图（用户反馈：视频生成有参考图也要在卡片上直接看到，放在提示词上方）。
