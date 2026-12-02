@@ -11,6 +11,7 @@
  *   ⑤ RAW 图差异（节点数 + class_type 多重集合）。
  */
 import { jsonEquals } from "~/lib/production/json-equals";
+import { clampText } from "~/lib/text-clamp";
 
 /** 同名工作流的可比快照（取自存库列；不要求完整，缺字段按缺省处理）。 */
 export type LocalWorkflowSnapshot = {
@@ -89,7 +90,7 @@ function readable(value: unknown): string {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   try {
     const text = JSON.stringify(value);
-    return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+    return clampText(text, { maxLength: 120 });
   } catch {
     return "（不可读）";
   }

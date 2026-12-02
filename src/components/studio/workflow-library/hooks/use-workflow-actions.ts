@@ -422,7 +422,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [conflictDialog, runExportLocal, exportMut, report, load],
   );
 
-  const closeConflict = useCallback(() => setConflictDialog(null), []);
+  const closeConflict = useCallback(() => {
+    setConflictDialog(null);
+  }, []);
 
   /** 把磁盘上发现的一个文件经单文件导入
    *  路由载入 DB（唯一受支持的本地导入流程）。 */

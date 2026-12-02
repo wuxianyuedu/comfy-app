@@ -15,6 +15,15 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { displayValue } from "~/lib/display-value";
 import type { WorkflowDiffCategory, WorkflowDiffEntry } from "~/lib/workflow/workflow-local-diff";
 
 import type { LocalConflict } from "../hooks/use-workflow-actions";
@@ -50,7 +59,12 @@ export function LocalConflictDialog({
   open,
 }: LocalConflictDialogProps) {
   return (
-    <Dialog onOpenChange={(next) => !next && onCancel()} open={open}>
+    <Dialog
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
+      open={open}
+    >
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>本地已存在同名工作流</DialogTitle>
@@ -105,30 +119,33 @@ export function LocalConflictDialog({
 
 function DiffTable({ entries }: { entries: Array<WorkflowDiffEntry> }) {
   return (
-    <table className="w-full text-xs">
-      <thead>
-        <tr className="text-muted-foreground border-b text-left">
-          <th className="py-1 pr-2">分类</th>
-          <th className="py-1 pr-2">变更</th>
-          <th className="py-1 pr-2">位置</th>
-          <th className="py-1 pr-2">本地</th>
-          <th className="py-1">转本地来源</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow className="text-muted-foreground text-left">
+          <TableHead className="py-1 pr-2">分类</TableHead>
+          <TableHead className="py-1 pr-2">变更</TableHead>
+          <TableHead className="py-1 pr-2">位置</TableHead>
+          <TableHead className="py-1 pr-2">本地</TableHead>
+          <TableHead className="py-1">转本地来源</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {entries.map((entry, index) => (
-          <tr
-            className="border-b align-top last:border-0"
-            key={`${entry.category}-${entry.key}-${index}`}
-          >
-            <td className="py-1 pr-2 whitespace-nowrap">{categoryLabel(entry.category)}</td>
-            <td className="py-1 pr-2 whitespace-nowrap">{entry.change}</td>
-            <td className="py-1 pr-2 break-all">{entry.key}</td>
-            <td className="text-muted-foreground py-1 pr-2 break-all">{entry.left ?? "—"}</td>
-            <td className="text-muted-foreground py-1 break-all">{entry.right ?? "—"}</td>
-          </tr>
+          <TableRow className="align-top" key={`${entry.category}-${entry.key}-${index}`}>
+            <TableCell className="py-1 pr-2 whitespace-nowrap">
+              {categoryLabel(entry.category)}
+            </TableCell>
+            <TableCell className="py-1 pr-2 whitespace-nowrap">{entry.change}</TableCell>
+            <TableCell className="py-1 pr-2 break-all">{entry.key}</TableCell>
+            <TableCell className="text-muted-foreground py-1 pr-2 break-all">
+              {displayValue(entry.left)}
+            </TableCell>
+            <TableCell className="text-muted-foreground py-1 break-all">
+              {displayValue(entry.right)}
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
