@@ -41,7 +41,8 @@ export function WorkflowDiffTab({
           <p className="text-ink-faint text-xs">读取同名版本中…</p>
         ) : variants.length === 0 ? (
           <p className="text-ink-faint text-xs">
-            没有其他同名版本可对比。先把本地工作流转为官方 / 云端，或在另一来源导入同名工作流。
+            没有其他同名版本可对比（同来源的副本不参与对比）。先把本地工作流转为官方 /
+            云端，或在另一来源导入同名工作流。
           </p>
         ) : (
           <div aria-label="选择对比目标" className="flex flex-wrap gap-2" role="radiogroup">
