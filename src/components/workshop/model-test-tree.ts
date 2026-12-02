@@ -194,16 +194,21 @@ function buildModelNodes(
       list.push(entry);
     }
   }
-  return [...groups.entries()].map(([modelName, groupEntries]) => {
-    const first = groupEntries[0]!;
+  return [...groups.entries()].flatMap(([modelName, groupEntries]) => {
+    const first = groupEntries[0];
+    if (first === undefined) {
+      return [];
+    }
     const modelKey = `${keyPrefix}model:${modelName}`;
-    return {
-      children: buildSourceNodes(groupEntries, `${modelKey}:`),
-      key: modelKey,
-      kind: first.kind,
-      label: modelName,
-      modelName,
-    } satisfies ModelTreeNode;
+    return [
+      {
+        children: buildSourceNodes(groupEntries, `${modelKey}:`),
+        key: modelKey,
+        kind: first.kind,
+        label: modelName,
+        modelName,
+      } satisfies ModelTreeNode,
+    ];
   });
 }
 
@@ -272,8 +277,11 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
       list.push(entry);
     }
   }
-  return [...groups.entries()].map(([modelName, groupEntries]) => {
-    const first = groupEntries[0]!;
+  return [...groups.entries()].flatMap(([modelName, groupEntries]) => {
+    const first = groupEntries[0];
+    if (first === undefined) {
+      return [];
+    }
     const modelKey = `model:${modelName}`;
     const chatEntries = groupEntries.filter((entry) => entry.kind === "chat");
     const modeNodes = ALL_WORKFLOW_TYPES.filter((type) => type.isGenerative).flatMap((type) => {
@@ -295,16 +303,18 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
         } satisfies ModelTreeNode,
       ];
     });
-    return {
-      children: [
-        ...modeNodes,
-        ...(chatEntries.length === 0 ? [] : buildSourceNodes(chatEntries, `${modelKey}:chat:`)),
-      ],
-      key: modelKey,
-      kind: first.kind,
-      label: modelName,
-      modelName,
-    } satisfies ModelTreeNode;
+    return [
+      {
+        children: [
+          ...modeNodes,
+          ...(chatEntries.length === 0 ? [] : buildSourceNodes(chatEntries, `${modelKey}:chat:`)),
+        ],
+        key: modelKey,
+        kind: first.kind,
+        label: modelName,
+        modelName,
+      } satisfies ModelTreeNode,
+    ];
   });
 }
 
