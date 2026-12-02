@@ -4,13 +4,18 @@ import userEvent from "@testing-library/user-event";
 
 import { QueueFloatingPanel } from "./QueueFloatingPanel";
 import type { ComfyQueueView } from "../hooks/use-comfy-queue";
+import type * as ComfyQueueModule from "../hooks/use-comfy-queue";
 import { MAIN_TAB_ID } from "~/lib/shell/shell-tabs-store";
 
+type ShellTabState = { activeTabId: string };
+
 const queueMock = vi.hoisted(() => vi.fn());
-const shellTabMock = vi.hoisted(() => vi.fn());
+const shellTabMock = vi.hoisted(() =>
+  vi.fn<(selector: (s: ShellTabState) => unknown) => unknown>(),
+);
 
 vi.mock("../hooks/use-comfy-queue", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../hooks/use-comfy-queue")>();
+  const actual = await importOriginal<typeof ComfyQueueModule>();
   return {
     ...actual,
     useComfyQueue: queueMock,
@@ -19,7 +24,7 @@ vi.mock("../hooks/use-comfy-queue", async (importOriginal) => {
 
 vi.mock("~/lib/shell/shell-tabs-store", () => ({
   MAIN_TAB_ID: "main",
-  useShellTabs: (selector: (s: { activeTabId: string }) => unknown) => shellTabMock(selector),
+  useShellTabs: (selector: (s: ShellTabState) => unknown) => shellTabMock(selector),
 }));
 
 afterEach(() => {
