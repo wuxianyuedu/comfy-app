@@ -4,6 +4,8 @@
 // 另一组（ISSUE #4195）：「另一张环回卡」跨源探活的 CORS 回显，只放行「回环主机 +
 // 与本服务同端口」的来源。
 
+import path from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
@@ -88,8 +90,12 @@ describe("GET /api/dev/server-id — 运行目录（ISSUE #5683）", () => {
   });
 
   it("checkoutIdentity：开发检出取目录名，路径按原样回", () => {
-    expect(checkoutIdentity(String.raw`G:\ComfyAPP\comfy-app-t3-branch1`, true)).toEqual({
-      checkoutRoot: String.raw`G:\ComfyAPP\comfy-app-t3-branch1`,
+    /* 用 `path.resolve` 造路径，不在断言里写死 `G:\…`：`checkoutIdentity` 取的是
+     * `path.basename(root)`（平台语义），写死 Windows 形态在 Linux 上会把整条路径
+     * 当成目录名 —— 这条用例要判的是「取目录名」这件事，不是某一台机器的盘符。 */
+    const root = path.resolve("/repo/comfy-app-t3-branch1");
+    expect(checkoutIdentity(root, true)).toEqual({
+      checkoutRoot: root,
       checkoutName: "comfy-app-t3-branch1",
     });
   });

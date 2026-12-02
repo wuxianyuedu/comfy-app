@@ -434,9 +434,8 @@ describe("BrowserStatusBar 运行目录（ISSUE #5683）", () => {
     const cell = screen.getByRole("button", { name: /目录.*comfy-app-t3-branch1/ });
     await user.click(cell);
 
-    await waitFor(() => {
-      expect(written).toEqual([String.raw`G:\ComfyAPP\comfy-app-t3-branch1`]);
-    });
+    /* 复制是异步的（`useCopyFeedback` 内部 await），等的是**值**不是 DOM ⇒ `expect.poll`（§11.14.3）。 */
+    await expect.poll(() => written).toEqual([String.raw`G:\ComfyAPP\comfy-app-t3-branch1`]);
   });
 
   it("standalone 分发（checkout 为 null）：整格不渲染，不留半截标签", () => {
