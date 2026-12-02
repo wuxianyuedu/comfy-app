@@ -394,8 +394,10 @@ export const workflowTemplate = sqliteTable(
     index("wt_user_created_idx").on(t.userId, t.createdAt),
     // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线同名唯一、
     // 本地行不受名字约束（同名双轨），但 drizzle-kit 0.31 的 push 读不到 WHERE，
-    // partial index 每次都 DROP+CREATE 不收敛。该索引改由 db-unique-sweep.mjs 在
-    // push/migrate/启动后幂等创建；重复导入防重靠内容校验和（workflow-mutations）。
+    // partial index 每次都 DROP+CREATE 不收敛。**线上也没有这张索引**：在线行的
+    // 同名唯一靠 db-unique-sweep.mjs 的第 ⑥ 步在 push/migrate 时删重（只删在线行，
+    // 本地磁盘行不连坐，#5679）+ 写入侧的事务内查重；重复导入防重另靠内容校验和
+    // （workflow-mutations）。
   ],
 );
 
