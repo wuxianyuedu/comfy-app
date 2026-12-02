@@ -52,17 +52,23 @@ import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
- * #5566 折叠档收成图标方形）：
+ * #5566 折叠档收成图标方形、#5649 折叠档不再变大）：
  * 展开态是 size-7 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
- * 28px 胶片会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐。折叠态改成
- * 一枚与按钮**等大的方形**（居中 + size-8），图标回到按钮中心，与裸图标同列。
- * 悬停时那枚方形**只向右**长 8px（w calc(100%+8px)，left 保持 0 不动，不往左扩盖住
- * 轨左缘那条「当前打开页签」指示条 data-active:before）；选中框画在这块底上
- * （`OPEN_TAB_ACTIVE_SHADOW_CLASS`），于是「框」与「底」是同一个视觉对象，拉宽时
- * 一起变宽。按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible
+ * 胶片若参与流内排版会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐 ——
+ * 所以折叠态把它**绝对定位**到按钮中心（absolute + left-1/2 + translate），图标回到按钮
+ * 中心，与裸图标同列。
+ * 尺寸两档都取 size-7（28px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
+ * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。28px 的胶片居中在 32px 的按钮里，
+ * 左右各让出 2px —— 左缘那 2px 留给「当前页」粗竖线（`data-active:before`，见 `ui/sidebar`
+ * 的菜单按钮变体）：胶片不再铺满按钮把竖线整条盖住，收起时竖线照样看得见。
+ * 悬停时那枚方形向右长 8px（w calc(100%+8px)）：胶片以按钮中心为锚，居中生长 4px，
+ * 左缘那 2px 会被压住 —— 竖线因此由 `ui/sidebar` 那一档抬到胶片之上
+ * （`group-data-[collapsible=icon]:before:z-10`），悬停时竖线也始终可读。
+ * 选中框画在这块底上（`OPEN_TAB_ACTIVE_SHADOW_CLASS`），于是「框」与「底」是同一个视觉对象，
+ * 拉宽时一起变宽。按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible
  * 并藏掉名称，免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
 
 /* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
  * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`
