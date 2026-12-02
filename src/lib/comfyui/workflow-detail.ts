@@ -223,6 +223,8 @@ function parsePositionsColumn(value: unknown): Record<string, [number, number]> 
  *  `sourcePath` / `sourceChanged` / `sourceMissing` 由调用方（re-import 判定）
  *  算好后传入 —— 本函数只管转换，不碰磁盘。 */
 async function buildWorkflowDetailJson(input: {
+  /** 工作流实际涉及的节点类（ISSUE #5641）：按类拉取控件顺序，不走全量 object_info。 */
+  classTypes?: ReadonlyArray<string>;
   comboOptionsForClassField: (
     classType: string | undefined,
     field: string,
@@ -240,6 +242,7 @@ async function buildWorkflowDetailJson(input: {
 }): Promise<string> {
   const {
     tpl,
+    classTypes,
     comboOptionsForClassField,
     comboOptionsForFieldName,
     multilineForClassField,
@@ -291,6 +294,7 @@ async function buildWorkflowDetailJson(input: {
     raw,
     comboOptionsForClassField,
     multilineForClassField,
+    classTypes,
   );
 
   /* 稀疏的原始节点元数据 —— 只够画布编辑器渲染 OUTPUT 端口条、
@@ -539,6 +543,29 @@ export function invalidateWorkflowDetailCache(userId: string, id: string): void 
   cacheDelPrefix(`sg:${userId}:${id}:`);
 }
 
+/** 工作流实际涉及的节点类集合（ISSUE #5641）：详情构建只按这些类请求定义，
+ *  不再为一张小工作流下载整个 object_info。raw 节点的 `type` 是类名；
+ *  viewGraph 的 `class_type` 覆盖 API 格式与子图 wrapper 的 UUID。 */
+function collectWorkflowClassTypes(raw: ReturnType<typeof asRawWorkflow>): Array<string> {
+  const classes = new Set<string>();
+  if (raw && Array.isArray(raw.nodes)) {
+    for (const node of raw.nodes) {
+      if (typeof node?.type === "string" && node.type !== "") {
+        classes.add(node.type);
+      }
+    }
+    /* 子图内部节点也带 type（RawNode 同构）：展开详情时同样需要它们的控件定义。 */
+    for (const def of Object.values(raw.definitions?.subgraphs ?? {})) {
+      for (const node of def?.nodes ?? []) {
+        if (typeof node?.type === "string" && node.type !== "") {
+          classes.add(node.type);
+        }
+      }
+    }
+  }
+  return [...classes];
+}
+
 export async function buildWorkflowDetailFull(
   userId: string,
   id: string,
@@ -546,16 +573,9 @@ export async function buildWorkflowDetailFull(
 ): Promise<WorkflowDetailFull> {
   const cacheKey = `wf:${userId}:${id}`;
 
-  /* COMBO 候选值解析器。ComfyUI 的 COMBO widget
-   * （unet_name / clip_name / vae_name / ckpt_name 等）在原始 JSON 里
-   * **不带**候选清单 —— 唯一权威来源是 /api/object_info。解析器每次请求取一次
-   * （fetchObjectInfo 自身缓存 5 分钟，且 ComfyUI 不可达时降级为 null），
-   * 把 `classType + 字段名` 解析成候选数组，让项目画布表单与子图封装节点能渲染
-   * 真正的 <select>，而不是自由文本输入框。
-   * 缺失 / 不可达 → undefined → 优雅回落到普通文本控件。
-   * 实现落在 workflow-detail-combo.ts。 */
-  const { comboOptionsForClassField, comboOptionsForFieldName, multilineForClassField } =
-    createObjectInfoResolvers();
+  /* COMBO 候选 / 多行解析器：在 tpl 加载后按下述类名集合构造 —— 只请求工作流
+   * 实际用到的节点类（ISSUE #5641），不再为一次详情打开下载整个 object_info。
+   * 解析器是懒的（首次查询才 fetch），所以放在热路径之后不影响命中速度。 */
 
   /* ?_bust=1 查询参数强制内存 LRU 被
    *  bypassed (deleted + re-built) so the 顶栏 🔄 强制重载按钮 can pull
@@ -656,6 +676,14 @@ export async function buildWorkflowDetailFull(
     }
   }
 
+  /* 只按这张工作流实际涉及的节点类拉取定义（ISSUE #5641）：raw.nodes 的 type
+   * 与子图内部节点的 type 都收进来，一次详情构建因此只走十几次小请求，而不是
+   * 一次 ~5MB 的全量 object_info 下载。resolvers 懒 fetch，放在 autoSync 之后
+   * 保证用的是同步后的最新 rawJson。 */
+  const classTypes = collectWorkflowClassTypes(asRawWorkflow(tpl.rawJson));
+  const { comboOptionsForClassField, comboOptionsForFieldName, multilineForClassField } =
+    createObjectInfoResolvers(classTypes);
+
   /* 下面的转换是纯的（只依赖 tpl.graph / tpl.rawJson / tpl.positions，
    * 它们在两次写入之间不会变），因此按 user+id 缓存**已序列化**的 JSON 字符串，
    * 反复打开原样返回。
@@ -665,6 +693,7 @@ export async function buildWorkflowDetailFull(
   const detailJson = await cacheJson(cacheKey, 30_000, () =>
     buildWorkflowDetailJson({
       tpl,
+      classTypes,
       comboOptionsForClassField,
       comboOptionsForFieldName,
       multilineForClassField,
@@ -734,9 +763,17 @@ export async function buildSubgraphDetail(
   /* 子图转换只依赖 tpl.rawJson（两次写入之间不变），因此按 user+id+uid 缓存
    * 已序列化的 JSON 字符串。TTL 比顶层 detail 长 —— 子图变得比整份工作流
    * less often. */
-  /* 本路由只用到 object_info 解析器的「声明型多行」查询（子图内部节点的
-   *  STRING 是否 `{"multiline": true}`）；COMBO 候选仍由顶层详情路由负责。 */
-  const { multilineForClassField } = createObjectInfoResolvers();
+  /* 子图只用到 object_info 的「声明型多行」查询（子图内部节点的 STRING 是否
+   *  `{"multiline": true}`）；COMBO 候选仍由顶层详情路由负责。
+   *  ISSUE #5641：只按子图内部节点的类拉取定义，不下载全量 object_info。 */
+  const subgraphClasses = [
+    ...new Set(
+      (sub.nodes ?? [])
+        .map((node) => node.type)
+        .filter((t): t is string => typeof t === "string" && t !== ""),
+    ),
+  ];
+  const { multilineForClassField } = createObjectInfoResolvers(subgraphClasses);
 
   const detailJson = await cacheJson(cacheKey, 120_000, async () => {
     /* 哨兵连线索引 + 内部节点图转换 + 边界栏杆，全都在

@@ -381,6 +381,84 @@ export function fetchObjectInfo(): Promise<ObjectInfo | null> {
   return _objectInfoInflight;
 }
 
+/* 按类拉取节点定义（ISSUE #5641）：一张工作流只用到少量 class_type，
+ * `fetchObjectInfo()` 却固定下载整个节点目录（实测 ~5MB / 10s），把首次详情打开
+ * 拖到十余秒。这里按类请求 `/api/object_info/{class}`（单类实测 ~1KB / 57ms），
+ * 并**复用同一条 HTTP/缓存地基**：5 分钟正缓存、30s 失败负缓存、在途去重；
+ * 拼装出的 `ObjectInfo` 与全量响应同形状，因此下游解析器零改动即可消费。 */
+const _objectInfoClassCache = new Map<string, { at: number; def: ObjectInfoClassDef }>();
+const _objectInfoClassFailedAt = new Map<string, number>();
+const _objectInfoClassInflight = new Map<string, Promise<ObjectInfoClassDef | null>>();
+
+export function fetchObjectInfoClass(classType: string): Promise<ObjectInfoClassDef | null> {
+  if (classType === "") {
+    return Promise.resolve(null);
+  }
+  const cached = _objectInfoClassCache.get(classType);
+  if (cached && Date.now() - cached.at < 5 * 60_000) {
+    return Promise.resolve(cached.def);
+  }
+  const failedAt = _objectInfoClassFailedAt.get(classType);
+  if (failedAt !== undefined && Date.now() - failedAt < 30_000) {
+    return Promise.resolve(null);
+  }
+  let inflight = _objectInfoClassInflight.get(classType);
+  if (inflight === undefined) {
+    inflight = fetchObjectInfoClassOnce(classType).finally(() => {
+      _objectInfoClassInflight.delete(classType);
+    });
+    _objectInfoClassInflight.set(classType, inflight);
+  }
+  return inflight;
+}
+
+async function fetchObjectInfoClassOnce(classType: string): Promise<ObjectInfoClassDef | null> {
+  try {
+    const res = await fetch(`${comfyBase()}/api/object_info/${encodeURIComponent(classType)}`, {
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      _objectInfoClassFailedAt.set(classType, Date.now());
+      return null;
+    }
+    const parsed = z.looseObject({}).safeParse(await res.json());
+    if (!parsed.success) {
+      _objectInfoClassFailedAt.set(classType, Date.now());
+      return null;
+    }
+    /* SAFETY: 类型断言已复核 —— 外层只校验「是对象」，内部字段由读取点按形态兜底。 */
+    const def = parsed.data as ObjectInfoClassDef;
+    _objectInfoClassCache.set(classType, { at: Date.now(), def });
+    return def;
+  } catch {
+    _objectInfoClassFailedAt.set(classType, Date.now());
+    return null;
+  }
+}
+
+/**
+ * 按工作流实际涉及的节点类拼出一份 `ObjectInfo`（与全量响应同形状）。
+ * 逐类并发 + 在途去重；某一类拿不到就缺一项（调用点按缺失降级），不让一类失败
+ * 拖垮整张工作流。空类集合直接返回空表，不触发任何请求。
+ */
+export async function fetchObjectInfoClasses(
+  classTypes: ReadonlyArray<string>,
+): Promise<ObjectInfo | null> {
+  const unique = [...new Set(classTypes.filter((name) => name !== ""))];
+  if (unique.length === 0) {
+    return {};
+  }
+  const defs = await Promise.all(unique.map((name) => fetchObjectInfoClass(name)));
+  const info: ObjectInfo = {};
+  unique.forEach((name, index) => {
+    const def = defs[index];
+    if (def !== null && def !== undefined) {
+      info[name] = def;
+    }
+  });
+  return Object.keys(info).length > 0 ? info : null;
+}
+
 async function fetchObjectInfoOnce(): Promise<ObjectInfo | null> {
   try {
     const res = await fetch(`${comfyBase()}/api/object_info`, {
@@ -547,8 +625,13 @@ const FALLBACK_WIDGETS: Record<string, Array<string>> = {
  *  画布之前只按 raw 节点 `inputs[]` 里的 `widget` 标记配对控件值，
  *  而 ComfyUI **默认不会把未「转成输入」的控件写进 inputs[]** —— 于是
  *  CLIPTextEncode 的提示词、各类 Loader 的模型名整段丢失，节点上一个参数都不显示。 */
-export async function fetchWidgetOrderTable(): Promise<Record<string, Array<string>>> {
-  const info = await fetchObjectInfo();
+export async function fetchWidgetOrderTable(
+  classTypes?: ReadonlyArray<string>,
+): Promise<Record<string, Array<string>>> {
+  /* 给了类名集合就按类拉取（ISSUE #5641），只请求工作流实际用到的 class；
+   * 没给则保持旧的全量入口（其它调用点与既有测试不破）。 */
+  const info =
+    classTypes === undefined ? await fetchObjectInfo() : await fetchObjectInfoClasses(classTypes);
   const table: Record<string, Array<string>> = {};
   if (info) {
     for (const [clsName, def] of Object.entries(info)) {

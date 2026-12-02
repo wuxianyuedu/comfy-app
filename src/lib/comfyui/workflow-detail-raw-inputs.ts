@@ -467,6 +467,9 @@ export async function buildRawInputs(
     classType: string | undefined,
     field: string,
   ) => Promise<boolean | undefined>,
+  /** 工作流实际涉及的 class_type 集合（ISSUE #5641）：给了就按类拉取控件顺序，
+   *  不再为一张小工作流下载整个 object_info；缺省走全量入口。 */
+  classTypes?: ReadonlyArray<string>,
 ): Promise<{
   rawInputsById: Record<string, Array<RawInputEntry>>;
   sizeById: Record<string, [number, number]>;
@@ -489,7 +492,7 @@ export async function buildRawInputs(
    * 拿不到表也只是退回旧逻辑，不会拖慢。 */
   let widgetOrderTable: Record<string, Array<string>> | null = null;
   const ensureWidgetOrderTable = async (): Promise<Record<string, Array<string>>> => {
-    widgetOrderTable ??= await fetchWidgetOrderTable();
+    widgetOrderTable ??= await fetchWidgetOrderTable(classTypes);
     return widgetOrderTable;
   };
   /* 子图边界 pin 的作者名（wrapper 槽位别名 → 作者业务名），供 wrapper 分支
