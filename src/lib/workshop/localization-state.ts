@@ -1,19 +1,12 @@
 /**
- * 本地化工作流数据层（ISSUE #5512 / G-LOCAL / #5486）：语言状态机与源台词单一事实源纯函数。
+ * 本地化工作流数据层（ISSUE #5512 / G-LOCAL / #5486）：语言状态机纯函数。
  *
  *   ① 语言状态流：`localizationFlow` + `localizationAdvance`（源 → 翻译 → 校对 → 配音 →
- *      字幕 → 交付；每步有负责人与时间，推进非法时给可读提示）；
- *   ② 源语言台词：`sourceDialogueOf`（复用 `animatic.audioDialogueTracks`，源语言台词是
- *      唯一事实源，翻译 / 配音 / 字幕都从它派生）。
+ *      字幕 → 交付；每步有负责人与时间，推进非法时给可读提示）。
  *
- * 纯函数口径：只吃数据、吐状态 / 行数组，不碰 IO、DB、时钟；外部翻译结果以导入方式进入，
- * 不新增翻译运行时。
+ * 纯函数口径：只吃数据、吐状态，不碰 IO、DB、时钟；外部翻译结果以导入方式进入，
+ * 不新增翻译运行时；源语言台词单一事实源的消费方由后续切片接线。
  */
-import {
-  audioDialogueTracks,
-  type AudioDialogueTrack,
-  type AudioShotInput,
-} from "./audio-timeline";
 
 /** 本地化中心语言流转步骤（顺序即事实流；source 是唯一事实源，其余是按语言状态流转）。 */
 export const LOCALIZATION_FLOW_STEPS = [
@@ -71,12 +64,4 @@ export function localizationAdvance(
     reason: valid ? undefined : `当前状态 ${current.step} 不能推进到 ${step}`,
     valid,
   };
-}
-
-/**
- * 源语言台词分轨：源语言是唯一事实源，翻译 / 配音 / 字幕全部从这里派生；
- * 返回空表示源台词还没有落（可再接 TTS / 外部导入）。
- */
-export function sourceDialogueOf(shots: ReadonlyArray<AudioShotInput>): Array<AudioDialogueTrack> {
-  return audioDialogueTracks(shots);
 }
