@@ -12,6 +12,7 @@ import { LogProvider } from "~/components/studio/logs/LogProvider";
 import { LogPanel } from "~/components/studio/logs/LogPanel";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 import { BrowserStatusBar } from "~/components/studio/BrowserStatusBar";
+import { QueueFloatingPanel } from "~/components/studio/queue/QueueFloatingPanel";
 import { UpdateCheckProvider } from "~/components/update-check/UpdateCheckProvider";
 import { CodeUpdateWatcher } from "~/components/code-update/CodeUpdateWatcher";
 import { AppearanceBootstrap } from "~/components/AppearanceBootstrap";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                   {children}
                   <LogPanel />
                   <BrowserStatusBar />
+                  <QueueFloatingPanel />
                   {/* 消息中心全屏面板：由状态栏铃铛按钮切换 open；空态时不渲染 */}
                   <MessageCenterPanel />
                   {/* 运行期「本地更新需重启」检测：轮询 + Ctrl+Shift+U 手动，
