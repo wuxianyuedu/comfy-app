@@ -104,7 +104,7 @@ import {
   clearComfyManualStop,
   clearComfyAutoStartFailure,
 } from "./lifecycle";
-import { findPidForMainPy, findPidForMainPyDetailed, findPidListeningPort } from "./proc-detect";
+import { findPidForMainPyDetailed, findPidListeningPort } from "./proc-detect";
 import { getSettingsSync } from "../app-settings/app-settings.server";
 import { DEFAULTS, type AppSettings } from "../app-settings";
 
@@ -286,7 +286,7 @@ describe("getComfyUiStatus — 状态三态组合", () => {
     vi.mocked(spawnManaged).mockReturnValue({
       child: fakeManagedChild(98_765),
     });
-    vi.mocked(findPidForMainPy).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
     const pending = ensureComfyUiReady({ manual: true, timeoutMs: 250 });
     /* 等 `starting` 落位 —— 条件轮询（规范 §11.14）而不是「睡一拍再断状态」：
      * 落位即返回，落不了位时打出的是**当时的状态快照**而不是一句「超时」。 */
@@ -324,7 +324,7 @@ describe("getComfyUiStatus — 状态三态组合", () => {
     vi.mocked(spawnManaged).mockReturnValue({
       child: fakeManagedChild(98_765),
     });
-    vi.mocked(findPidForMainPy).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
     const failed = await ensureComfyUiReady({ manual: true, timeoutMs: 250 });
     expect(failed.ok).toBe(false);
 
@@ -495,14 +495,14 @@ describe("关闭流程 — 进程树回收判据", () => {
      * true 即可；仍保持局部（其余用例要真实的 kill 语义）。 */
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
     const { stopComfyUiProcess } = await import("./lifecycle");
-    const { findPidForMainPy } = await import("./proc-detect");
+    const { findPidForMainPyDetailed } = await import("./proc-detect");
 
     // 造「无句柄但仍在跑」场景：探测可达 + 进程表定位到 PID。
     // probeComfyUi 走的是 probeComfyBase（按次探测，无会话缓存），不是
     // resolveComfyBase——mock 后者探测依旧为 null，流程会提前按「未在运行」收口。
     const { probeComfyBase } = await import("./client");
     vi.mocked(probeComfyBase).mockResolvedValueOnce("http://127.0.0.1:8188");
-    vi.mocked(findPidForMainPy).mockResolvedValueOnce(4321);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValueOnce({ pid: 4321, failed: false });
     const r = await stopComfyUiProcess();
 
     // 平台分支收进期望值（no-conditional-expect）：win32 走 kill-process-tree 的整树
@@ -524,14 +524,14 @@ describe("关闭流程 — 进程树回收判据", () => {
       /* 同上：pid 是桩值（5566），真发 SIGTERM 可能打到 runner 上的无关进程。 */
       const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
       const { stopComfyUiProcess } = await import("./lifecycle");
-      const { findPidForMainPy } = await import("./proc-detect");
+      const { findPidForMainPyDetailed } = await import("./proc-detect");
       const { probeComfyBase } = await import("./client");
 
       // 本文件各用例共享同一个 mock 模块实例：常驻 mock 会把「恒可达」泄漏给
       // 后面的用例（探测类断言全部翻转），所以用完必须复位 —— 与本文件其余
       // 用例的收尾约定一致（见上方「配置端口应答」一例）。
       vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:8188");
-      vi.mocked(findPidForMainPy).mockResolvedValue(5566);
+      vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: 5566, failed: false });
 
       await stopComfyUiProcess();
 
@@ -544,11 +544,54 @@ describe("关闭流程 — 进程树回收判据", () => {
 
       processKillSpy.mockRestore();
       vi.mocked(probeComfyBase).mockResolvedValue(null);
-      vi.mocked(findPidForMainPy).mockResolvedValue(null);
+      vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
       (await import("./client")).resetComfyBase();
       (await import("./status")).resetComfyRuntimeSnapshot();
     },
   );
+
+  it("HTTP 探测超时但快照定位到 PID → 仍然杀树，不误报「未在运行」（#5646）", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { findPidForMainPyDetailed } = await import("./proc-detect");
+    const { probeComfyBase } = await import("./client");
+
+    /* 复现用户现场：实例正忙 / 加载模型导致 /system_stats 1.5s 超时（HTTP 恒不可达），
+     * 但进程级快照仍能从进程表定位到 PID —— 旧实现以 stillUp 为闸门，直接回报
+     * 「未在运行」而进程还在，关闭按钮形同虚设。 */
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: 7788, failed: false });
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    const r = await stopComfyUiProcess();
+
+    expect(r.detail).not.toContain("未在运行");
+    // POSIX 必须向定位到的 PID 真发信号；win32 由 taskkill 收口（exec 已被桩）。
+    expect(process.platform === "win32" || processKillSpy.mock.calls.length > 0).toBe(true);
+    processKillSpy.mockRestore();
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+  });
+
+  it("进程表查询失败时不甩锅给用户（不报「不是本应用启动的」）（#5646）", async () => {
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { findPidForMainPyDetailed } = await import("./proc-detect");
+    const { probeComfyBase } = await import("./client");
+
+    /* HTTP 通着（实例在跑），但 PowerShell 进程表查询超时：快照 unverified=true。
+     * 这时回报「不是本应用启动的，请自己关」是错的——它明明是本应用保活下来的。 */
+    vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: true });
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    const r = await stopComfyUiProcess();
+
+    expect(r.ok).toBe(false);
+    expect(r.detail).toContain("进程表查询失败");
+    expect(r.detail).not.toContain("不是本应用");
+
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+  });
 
   it("目标已不在运行 → 返回 ok=true 且 detail 明确「未在运行」（不给假失败）", async () => {
     const { stopComfyUiProcess } = await import("./lifecycle");
@@ -600,7 +643,7 @@ describe("getComfyUiStatus 的 TTL 缓存（#346）", () => {
     vi.mocked(spawnManaged).mockReturnValue({
       child: fakeManagedChild(98_766),
     });
-    vi.mocked(findPidForMainPy).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
 
     const pending = ensureComfyUiReady({ manual: true, timeoutMs: 250 });
     /* 同上：等 `starting` 落位用条件轮询（规范 §11.14）。 */
@@ -795,7 +838,7 @@ describe("启动等待期不闪回「未运行」（ISSUE #442）", () => {
     vi.mocked(spawnManaged).mockReturnValue({
       child: fakeManagedChild(98_765),
     });
-    vi.mocked(findPidForMainPy).mockResolvedValue(null);
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
     vi.mocked(getSettingsSync).mockReturnValue(autoStartSettings);
 
     const pending = ensureComfyUiReady({ manual: true, timeoutMs: 250 });
