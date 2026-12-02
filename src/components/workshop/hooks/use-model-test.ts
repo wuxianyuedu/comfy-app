@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readFileAsDataUrl } from "~/lib/file-io";
 import { runAsyncAction } from "~/lib/async-action";
+import { errorMessage } from "~/lib/error-message";
 import {
   chatFallbackGroupForCurrentModel,
   effectiveProviderType,
@@ -62,6 +63,7 @@ import {
   workflowPreviewBody,
   workflowSupportsMode,
   type AdaptersByModel,
+  type ModelTestCatalogErrors,
   type ModelTestInputRow,
   type ModelTestKind,
   type ModelTestValues,
@@ -99,6 +101,11 @@ export type ModelTestController = {
   /** 当前格的候选模型（按当前模式收窄：远端只列配了该模式适配器的；
    *  工作流候选按 modes 声明判支持）。 */
   candidates: Array<TestCandidate>;
+  /** 候选三份来源（配置 / 工作流 / 契约）的失败读数（#5709）：全 null = 都成功。
+   *  非 null 时视图显示部分失败提示 + 重试，不把失败读成「还没有模型」。 */
+  catalogErrors: ModelTestCatalogErrors;
+  /** 候选取数的重试在途（按钮显示「重试中…」）。 */
+  catalogRetrying: boolean;
   clearRuns: () => void;
   /** 最近一次生成的失败文案（空 = 没失败）。 */
   error: string | null;
@@ -164,6 +171,9 @@ export type ModelTestController = {
   responseRows: Array<ApiCallDebugRow>;
   /** 最近一次成功产物（当前格）。 */
   result: ModelTestResult;
+  /** 重新取候选三份来源（#5709）：失败 / 部分失败后的重试入口。
+   *  保留当前用途、模式与选中模型，不重置表单。 */
+  retryCatalog: () => void;
   /** 当前格最近运行记录（最多 30 条），用于摘要与参数对比。 */
   runs: ReturnType<typeof useModelTestRuns>["runs"];
   selectedModel: string;
@@ -203,11 +213,18 @@ export function useTestCatalog(args: {
   adaptersByModel: AdaptersByModel | undefined;
   candidates: Array<TestCandidate>;
   contract: Parameters<typeof contractTestRows>[0];
+  /** 三份候选来源（配置 / 工作流 / 契约）各自的失败读数（#5709）：全 null =
+   *  本轮都成功；非 null 时视图给错误或部分失败提示 + 重试，不冒充空态。 */
+  errors: ModelTestCatalogErrors;
   inputRows: Array<ModelTestInputRow>;
   kindCandidateCount: number;
   loading: boolean;
   modeCandidates: Array<TestCandidate>;
   modeTabs: Array<ModeTab>;
+  /** 重新取这三份读数（保留当前用途 / 模式 / 选中模型，不重置表单）。 */
+  retry: () => void;
+  /** 重试请求在途（按钮据此显示「重试中…」）。 */
+  retrying: boolean;
   /** 工作流候选清单的查询是否已 settle（成功 / 失败）：重试预填的「预选同款
    *  工作流」等它到位再补，不能拿「已有若干候选」当就绪判据 —— 配置型候选
    *  先于工作流清单到达时，长度非空但工作流候选还缺。 */
@@ -311,6 +328,39 @@ export function useTestCatalog(args: {
     return rows.find((c) => c.mode === mode) ?? null;
   }, [contractsQ.data, mode]);
 
+  /* 三份来源的失败读数（#5709）：候选是并集，任何一份失败都要让调用方看得见
+   * —— 此前失败只表现为「候选少了几条」，与小屏配置为空长得一样。错误文案
+   * 走 errorMessage（网络层原文翻成人话），不把 Failed to fetch 直接端上去。 */
+  const errors = useMemo<ModelTestCatalogErrors>(
+    () => ({
+      config: configQ.isError
+        ? `模型配置读取失败：${errorMessage(configQ.error, "未知错误")}`
+        : null,
+      contracts: contractsQ.isError
+        ? `模式契约读取失败：${errorMessage(contractsQ.error, "未知错误")}`
+        : null,
+      workflows: workflowsQ.isError
+        ? `本地工作流清单未加载：${errorMessage(workflowsQ.error, "未知错误")}`
+        : null,
+    }),
+    [
+      configQ.error,
+      configQ.isError,
+      contractsQ.error,
+      contractsQ.isError,
+      workflowsQ.error,
+      workflowsQ.isError,
+    ],
+  );
+  const retrying = configQ.isFetching || contractsQ.isFetching || workflowsQ.isFetching;
+  const retry = useCallback(() => {
+    /* 三份一起重取：候选是并集，只补其中一份仍可能留下不完整清单；已成功的
+     * 那份顺带刷新一次，成本可忽略。 */
+    void configQ.refetch();
+    void contractsQ.refetch();
+    void workflowsQ.refetch();
+  }, [configQ, contractsQ, workflowsQ]);
+
   /* 统一输入行：顺序 = 契约口的顺序；必备标记来自契约；承接状态来自通道
    * 集合。工作流候选（#4080 评论 4）按本地 ComfyUI 通道的承接集合判「未承接」，
    * 远端候选按 API 中继的集合。契约读数未到时退兜底行，表单不至于闪空。 */
@@ -394,11 +444,14 @@ export function useTestCatalog(args: {
     adaptersByModel: adaptersByModelQ.data,
     candidates,
     contract,
+    errors,
     inputRows,
     kindCandidateCount,
     loading: configQ.isLoading || workflowsQ.isLoading,
     modeCandidates,
     modeTabs,
+    retry,
+    retrying,
     selectedCandidate,
     workflowsReady: workflowsQ.isSuccess || workflowsQ.isError,
   };
@@ -571,14 +624,24 @@ export function useModelTest(): ModelTestController {
     adaptersByModel,
     candidates,
     contract,
+    errors: catalogErrorsRaw,
     inputRows,
     kindCandidateCount,
     loading,
     modeCandidates,
     modeTabs,
+    retry: retryCatalog,
+    retrying: catalogRetrying,
     selectedCandidate,
     workflowsReady,
   } = useTestCatalog({ kind, mode, selectedModel, trpc });
+
+  /* 对话用途不用工作流候选（#4080）：工作流清单失败与对话页无关，不往这一页
+   * 的提示里塞；图片 / 视频页照常显示。 */
+  const catalogErrors = useMemo<ModelTestCatalogErrors>(
+    () => (kind === "chat" ? { ...catalogErrorsRaw, workflows: null } : catalogErrorsRaw),
+    [catalogErrorsRaw, kind],
+  );
 
   /* 本地工作流候选的模式默认值与就绪位（#4633）：详情没 settle 前不摆通用默认。 */
   const { workflowDefaults, workflowDefaultsReady } = useWorkflowModeDefaults(
@@ -839,6 +902,8 @@ export function useModelTest(): ModelTestController {
 
   return {
     candidates: modeCandidates,
+    catalogErrors,
+    catalogRetrying,
     runs: runHistory.runs,
     clearRuns: runHistory.clearRuns,
     candidateLabels,
@@ -884,6 +949,7 @@ export function useModelTest(): ModelTestController {
     reprintPrefill,
     applyReprintPrefill,
     result: activeSession.result,
+    retryCatalog,
     values,
   };
 }

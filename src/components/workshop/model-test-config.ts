@@ -39,6 +39,17 @@ export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   chat: "对话",
 };
 
+/**
+ * 候选目录的三份取数各自的失败读数（#5709）：null = 这份查询本轮没失败。
+ * 候选是「配置 + 本地工作流 + 模式契约」的并集，任何一份失败都不能被读成
+ * 「真的没有候选」—— 视图按它显示错误 / 部分失败与重试。
+ */
+export type ModelTestCatalogErrors = {
+  config: string | null;
+  contracts: string | null;
+  workflows: string | null;
+};
+
 /** 提示词的常用随机样本（ISSUE #3742：随机按钮从这里取）。 */
 export const PROMPT_PRESETS = [
   "一只柯基犬在草地上奔跑，阳光明媚，毛发细节丰富，照片级真实感",

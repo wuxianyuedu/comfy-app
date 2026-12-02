@@ -20,6 +20,7 @@ import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import { MODEL_TEST_KIND_LABELS, type ModelTestKind } from "./model-test-config";
+import { ModelTestCatalogNotice } from "./ModelTestCatalogNotice";
 import { ModelTestInputCard } from "./ModelTestInputCard";
 import { ModelTestTree } from "./ModelTestTree";
 import { SectionCard } from "./ModelTestSectionCard";
@@ -102,6 +103,11 @@ function LeftColumn({
     c.selectModel(value);
   };
 
+  /* 条目为空时区分「没取到」与「真的没有候选」（#5709）：前者给错误态 +
+   * 重试，后者才是「去设置页添加」的引导。 */
+  const treeHasError =
+    tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
+
   return (
     /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
      * 高度随内容，底部空隙由页面既有内边距给。 */
@@ -115,15 +121,25 @@ function LeftColumn({
             ))}
           </div>
         ) : tree.entries.length === 0 ? (
-          <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs leading-relaxed">
-            {c.kind === "chat"
-              ? "还没有可测的对话模型 —— 本地模型到「设置 → 本地模型」添加 Ollama 候选；远端模型到「设置 → 远程模型」添加用途为 文本 的条目。"
-              : `还没有可测的模型 —— 本地模型到工作流库导入${
-                  c.kind === "image" ? "生图" : "视频"
-                }工作流（工坊封装就绪后出现在这里）；远端模型到「设置 → 远程模型」添加并启用用途为 ${
-                  c.kind === "image" ? "图像" : "视频"
-                } 的条目。`}
-          </p>
+          treeHasError ? (
+            <ModelTestCatalogNotice
+              compact
+              errors={tree.errors}
+              onRetry={tree.retry}
+              retrying={tree.retrying}
+              tone="danger"
+            />
+          ) : (
+            <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs leading-relaxed">
+              {c.kind === "chat"
+                ? "还没有可测的对话模型 —— 本地模型到「设置 → 本地模型」添加 Ollama 候选；远端模型到「设置 → 远程模型」添加用途为 文本 的条目。"
+                : `还没有可测的模型 —— 本地模型到工作流库导入${
+                    c.kind === "image" ? "生图" : "视频"
+                  }工作流（工坊封装就绪后出现在这里）；远端模型到「设置 → 远程模型」添加并启用用途为 ${
+                    c.kind === "image" ? "图像" : "视频"
+                  } 的条目。`}
+            </p>
+          )
         ) : (
           <ModelTestTree
             className="min-h-0 flex-1 text-sm"
@@ -204,10 +220,24 @@ export function ModelTestView({
   /* 页面树的条目装配（ISSUE #4916 / #4952）：跨三种用途取候选、按可测模式
      展开成条目；生成中徽标由 generatingModels 集合驱动（#4838 同一读数）。 */
   const treeCatalog = useModelTestTree();
+  /* 还有候选可用时的「部分失败」提示（#5709）：左栏的错误态只在一条候选都
+   * 没有时出现，这里负责「配置 / 工作流 / 契约缺了一份，但已加载的能用」。 */
+  const catalogHasError =
+    c.catalogErrors.config !== null ||
+    c.catalogErrors.contracts !== null ||
+    c.catalogErrors.workflows !== null;
 
   return (
     <DocumentFrame className="flex flex-col gap-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5" width="full">
       <PageHeader srTitle={pageHeaderTitle("model-test")} />
+
+      {catalogHasError && treeCatalog.entries.length > 0 && (
+        <ModelTestCatalogNotice
+          errors={c.catalogErrors}
+          onRetry={c.retryCatalog}
+          retrying={c.catalogRetrying}
+        />
+      )}
 
       {/* 历史页「重试」带来的预填提示（#4841）：亮出来源任务，说清下一步是
           「点生成才算重试」；用户改任意输入后预填层退场，这条也随之消失。 */}
