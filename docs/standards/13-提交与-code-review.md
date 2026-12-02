@@ -10721,15 +10721,31 @@ worktree、不动工作区与暂存区、不写任何 ref），把这一簇登�
 （真仓库 + 真合并态：台账换成一版陈旧豁免必须红）与
 `tests/ship-preflight-merge-state.test.ts`（红 / 不可测 / 用完即删 / dry-run 不发音）钉住。
 
-**`git commit` 那一跳有单独的墙钟预算（ISSUE #5585）。** 与 push 同族（#4753）：ship 的
-执行器曾给所有命令统一 180s，而 D0 形态档在慢机上实测 322~381s（快机 11~17s），
-于是 `spawnSync` 把还在跑钩子的 commit 连同钩子整棵砍掉、`status: null` 被读成 `exit -1`
-—— ship 误报「提交被门槛拦下」，而钩子里没有任何一条判据红了。那是**测量没发生**，
-不是结论。现在 commit 预算默认 600s，慢机可用 `COMFY_PRECOMMIT_TIMEOUT_MS` 抬
-（与复算预算同一个解析器，非法值回落默认）；空提交那一跳同口径。判据一条未松绑，
-pre-commit 原样跑，超预算仍按 `exit -1` 如实报「没跑起来」。实现收在
-`scripts/ship/ship-exec.mjs` 的 `commitBudgetMs()`，接线在 `ship-local.mjs`；
-用例 `tests/ship.test.ts` 钉住默认值、环境变量抬高 / 回落与「commit 调用确实传了预算」。
+**`git commit` 那一跳有单独的墙钟预算，且「预算到点」与「门槛拦下」是两件事
+（ISSUE #5585 / #5579）。** 与 push 同族（#4753）：ship 的执行器曾给所有命令统一
+180s，而 D0 形态档在慢机上实测 322~381s（快机 11~17s）。commit 预算默认 600s，
+慢机可用 `COMFY_PRECOMMIT_TIMEOUT_MS` 抬（与复算预算同一个解析器，非法值回落默认）；
+空提交那一跳同口径。判据一条未松绑，pre-commit 原样跑。
+
+更要紧的是**超时之后怎么收口**（#5579 的现场）：`spawnSync` 的 timeout 只杀直接
+子进程（`git`），pre-commit 钩子会继续跑完、提交可能**实际落地**，而 `status=null`
+被读成 `-1` ⇒ ship 报「提交被门槛拦下」，HEAD 却已经前进。现在 `git commit` 统一
+经受控执行器 `scripts/ship/run-commit.mjs`：它用异步 spawn 拿到 pid，到点按硬规则 3
+的唯一入口（`kill-process-tree` / `reap-process.mjs`）**回收整棵树**，再回读 HEAD：
+
+- HEAD 前进 ⇒ `timeout_committed`：念「提交实际落地」并继续（不是红）；
+- HEAD 未前进 ⇒ `timed_out`：念「预算到点、已回收、HEAD 未前进」，落 `NOT_RUN`
+  （退 2，**不是**门槛红；拿不到测量 ≠ 测量结果是红的）；
+- 钩子真退非 0 且 HEAD 没动 ⇒ `gate_failed`：仍按原样念「提交被门槛拦下」并退 1；
+- 执行器没给出可读结果 ⇒ `NOT_RUN`，不冒充门槛红。
+
+`ship-exec.mjs` 的 `makeRunner` 对 `git commit` 做这一跳的分流（调用形状不变，
+测试注入的 `run` 仍看到 `git commit`）；`ship-local.mjs` 的
+`classifyCommitBudgetTimeout()` 只负责「先回读 HEAD、再下结论」。实现收在
+`scripts/ship/run-commit.mjs` 与 `commitBudgetMs()`；用例
+`tests/ship-commit-helper.test.ts`（真 git / 真钩子：成功 / 钩子红 / 超时回收整树）、
+`tests/ship-exec.test.ts`（执行器分流）与 `tests/ship.test.ts`（三态分类与
+HEAD 回读）钉住这一形。
 
 **`--add` 是封闭暂存面：点名之外不许有「顺便」进提交的文件**（ISSUE #3597）。
 `--add <路径>` 的语义是「这一笔的提交面 = 我点名的这些」，但 `git commit` 吃的是**整个

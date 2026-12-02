@@ -1134,7 +1134,22 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
    * 提交（甚至 amend 过）。旧的「树上有任何改动就进提交段」在这一形态下把已提交
    * 的工作堵死在本地：`git add` 全是空操作，钩子在空暂存面上判红。 */
   type Dirty = Record<string, string>;
-  function makeCtx(opts: { adds: Array<string>; dirty: Dirty; staged?: Array<string> }) {
+  function makeCtx(opts: {
+    adds: Array<string>;
+    /** 覆盖 `git commit` 的返回（#5579 的超时 / 门槛 / 落地三态）。 */
+    commit?: {
+      commitOutcome?: string;
+      error: string | null;
+      headAfter?: string;
+      headBefore?: string;
+      status: number;
+      stderr?: string;
+      stdout?: string;
+      timedOut?: boolean;
+    };
+    dirty: Dirty;
+    staged?: Array<string>;
+  }) {
     const logs: Array<string> = [];
     const calls: Array<string> = [];
     const optsSeen: Array<{ timeoutMs?: number } | undefined> = [];
@@ -1161,7 +1176,17 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
         return { error: null, status: 0, stderr: "", stdout: "065c2fb79f\n" };
       }
       if (cmd === "git" && args[0] === "commit") {
-        return { error: null, status: 0, stderr: "", stdout: "" };
+        const c = opts.commit ?? { status: 0, error: null };
+        return {
+          status: c.status,
+          stdout: c.stdout ?? "",
+          stderr: c.stderr ?? "",
+          error: c.error,
+          ...(c.timedOut === undefined ? {} : { timedOut: c.timedOut }),
+          ...(c.commitOutcome === undefined ? {} : { commitOutcome: c.commitOutcome }),
+          ...(c.headBefore === undefined ? {} : { headBefore: c.headBefore }),
+          ...(c.headAfter === undefined ? {} : { headAfter: c.headAfter }),
+        };
       }
       return { error: null, status: 0, stderr: "", stdout: "" };
     };
@@ -1239,6 +1264,94 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
     expect(commitIdx).toBeGreaterThanOrEqual(0);
     expect(optsSeen[commitIdx]?.timeoutMs).toBe(commitBudgetMs(process.env));
     expect(optsSeen[commitIdx]?.timeoutMs).toBeGreaterThan(180_000);
+  });
+
+  it("预算到点且 HEAD 未前进 ⇒ NOT_RUN + 独立念「预算到点」，不念成门槛拦下（#5579）", () => {
+    const { ctx, logs } = makeCtx({
+      adds: ["src/a.ts"],
+      commit: {
+        status: -1,
+        error: "ETIMEDOUT",
+        stderr: "[pre-commit] 0 master 分支提交守卫",
+        timedOut: true,
+        commitOutcome: "timed_out",
+        headBefore: "065c2fb79f",
+        headAfter: "065c2fb79f",
+      },
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+
+    expect(runCommitStage(ctx)).toEqual({ stop: true, codes: [CODE.NOT_RUN] });
+    const line = logs.join("\n");
+    expect(line).toContain("提交段预算到点");
+    expect(line).toContain("已回收 git commit");
+    expect(line).toContain("不是门槛拦下");
+    expect(line).not.toContain("提交被门槛拦下");
+  });
+
+  it("预算到点但 HEAD 已前进 ⇒ 念「提交实际落地」并继续（#5579）", () => {
+    const { ctx, logs } = makeCtx({
+      adds: ["src/a.ts"],
+      commit: {
+        status: 0,
+        error: "ETIMEDOUT",
+        timedOut: true,
+        commitOutcome: "timeout_committed",
+        headBefore: "065c2fb79f",
+        headAfter: "abc1234def",
+      },
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+
+    expect(runCommitStage(ctx)).toEqual({ stop: false, codes: [CODE.GREEN] });
+    const line = logs.join("\n");
+    expect(line).toContain("HEAD 已前进");
+    expect(line).toContain("提交实际落地");
+    expect(line).not.toContain("提交被门槛拦下");
+  });
+
+  it("预算到点但执行器没给 outcome ⇒ 仍回读 HEAD 再下结论（#5579）", () => {
+    const { ctx, logs } = makeCtx({
+      adds: ["src/a.ts"],
+      commit: {
+        status: -1,
+        error: "ETIMEDOUT",
+        timedOut: true,
+        headBefore: "065c2fb79f",
+        headAfter: "abc1234def",
+      },
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+
+    expect(runCommitStage(ctx)).toEqual({ stop: false, codes: [CODE.GREEN] });
+    expect(logs.join("\n")).toContain("提交实际落地");
+  });
+
+  it("钩子真的拦下（gate_failed）⇒ 仍是 RED，并保留原因（#5579）", () => {
+    const { ctx, logs } = makeCtx({
+      adds: ["src/a.ts"],
+      commit: {
+        status: 1,
+        error: null,
+        stderr: "[pre-commit] ✗ 组 C 失败",
+        commitOutcome: "gate_failed",
+      },
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+
+    expect(runCommitStage(ctx)).toEqual({ stop: true, codes: [CODE.RED] });
+    expect(logs.join("\n")).toContain("提交被门槛拦下（exit 1）");
+  });
+
+  it("执行器没给出可读结果（spawn_error）⇒ NOT_RUN，不冒充门槛红（#5579）", () => {
+    const { ctx, logs } = makeCtx({
+      adds: ["src/a.ts"],
+      commit: { status: -1, error: "COMMIT_HELPER_NO_RESULT", commitOutcome: "spawn_error" },
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+
+    expect(runCommitStage(ctx)).toEqual({ stop: true, codes: [CODE.NOT_RUN] });
+    expect(logs.join("\n")).toContain("没有给出可读结果");
   });
 });
 

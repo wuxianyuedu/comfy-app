@@ -22,7 +22,7 @@
 /**
  * 一次 `run` 的最小形状（与 `ship.mjs` 注入的那份同源，不在此重新定义判据）。
  * `stderr` 必给（`makeRunner` 的承诺：钩子把原因写在 stderr 侧，吞了就是「只剩一句没理由的红」）。
- * @typedef {(cmd: string, args: string[], opts?: {env?: Record<string,string>, timeoutMs?: number}) => {status: number, stdout: string, stderr: string, error: string | null}} PlatformRun
+ * @typedef {(cmd: string, args: string[], opts?: {env?: Record<string,string>, timeoutMs?: number}) => {status: number, stdout: string, stderr: string, error: string | null, timedOut?: boolean, commitOutcome?: string, headBefore?: string, headAfter?: string}} PlatformRun
  */
 
 import { CODE, codeTag, looksNewlineMangled, readProof } from "./ship-core.mjs";
@@ -580,9 +580,24 @@ export function runCommitStage(ctx) {
      * 工作区点名为「提交完忘了删」的信号 —— 少建一个文件，就少一处会忘的地方）。
      * ⚠️ 「多行不会被破坏」只保证**这一跳**：更外层的 `pnpm run` 已经把 argv 里的
      * 真换行改写成字面量 `\n` 了，那一格由上面 `looksNewlineMangled` 拦下。 */
+    const headBefore = run("git", ["rev-parse", "HEAD"]).stdout.trim();
     const cm = run("git", ["commit", `--message=${msg}`], { timeoutMs: commitBudgetMs() });
     relay(cm);
-    if (cm.status !== 0) {
+    if (cm.commitOutcome === "timeout_committed") {
+      classifyCommitBudgetTimeout({ cm, headBefore, run, log });
+      return { stop: false, codes: [CODE.GREEN] };
+    } else if (cm.commitOutcome === "timed_out" || cm.timedOut === true) {
+      const verdict = classifyCommitBudgetTimeout({ cm, headBefore, run, log });
+      return verdict === "committed"
+        ? { stop: false, codes: [CODE.GREEN] }
+        : { stop: true, codes: [CODE.NOT_RUN] };
+    } else if (cm.status !== 0) {
+      if (cm.commitOutcome === "spawn_error") {
+        log(
+          `[ship] 提交执行器没有给出可读结果（${cm.error ?? "未知"}）⇒ 这一格没有测量，不是门槛红（NOT_RUN）。`,
+        );
+        return { stop: true, codes: [CODE.NOT_RUN] };
+      }
       log(
         `[ship] 提交被门槛拦下（exit ${cm.status}）。钩子的原话在上面，**不要**用 --no-verify 换一条干净历史。`,
       );
@@ -593,6 +608,44 @@ export function runCommitStage(ctx) {
     log("[ship] 工作树干净 ⇒ 跳过提交这一段。");
   }
   return { stop: false, codes: [CODE.GREEN] };
+}
+
+/**
+ * 提交段「预算到点」的唯一口径（ISSUE #5579）：**先回读 HEAD，再下结论**。
+ *
+ * ship 自己的墙钟预算与 pre-commit 钩子的执行速度是两件事：预算到点时钩子可能
+ * 还在跑，甚至已经把提交落地。`spawnSync` 的 `status=null` 不许再被读成「钩子
+ * 拦下」。这里按 HEAD 是否前进分两型：
+ *   · 前进 ⇒ 提交实际落地（timeout_committed，GREEN 继续）；
+ *   · 未前进 ⇒ 预算到点且进程树已回收（timed_out，NOT_RUN）。
+ *
+ * @param {{
+ *   cm: {status:number, error:string|null, timedOut?:boolean, headBefore?:string, headAfter?:string},
+ *   headBefore: string,
+ *   run: PlatformRun,
+ *   log: (s:string)=>void,
+ * }} input
+ * @returns {"committed" | "not_run"}
+ */
+function classifyCommitBudgetTimeout({ cm, headBefore, run, log }) {
+  const headAfter =
+    cm.headAfter !== undefined && cm.headAfter !== ""
+      ? cm.headAfter
+      : run("git", ["rev-parse", "HEAD"]).stdout.trim();
+  const moved = headAfter !== "" && headAfter !== headBefore;
+  const budgetSec = Math.round(commitBudgetMs() / 1000);
+  if (moved) {
+    log(
+      `[ship] 提交段预算到点（${budgetSec}s），但 HEAD 已前进（${short(headBefore)} → ${short(headAfter)}）` +
+        " —— 提交实际落地，不是门槛拦下。钩子输出可能不完整，以 HEAD 为准。",
+    );
+    return "committed";
+  }
+  log(
+    `[ship] 提交段预算到点（${budgetSec}s）⇒ 已回收 git commit 及其钩子，HEAD 未前进（${short(headAfter) || "?"}）。` +
+      " 这是 NOT_RUN（拿不到测量 ≠ 判据红），不是门槛拦下；稍后可 `git log -1` 再核一次。",
+  );
+  return "not_run";
 }
 
 /**
@@ -783,19 +836,31 @@ export function runRerunCiStage(ctx) {
   }
   /* 前置读数（ISSUE #3341）排在空提交**之前**：归属的是「当前这笔」的 build ——
    * 提交之后 sha 已变，按新 sha 归属不到任何东西，读数就永远空转了。 */
+  const headBefore = run("git", ["rev-parse", "HEAD"]).stdout.trim();
   rerunCiPreReadout({
     run,
     log,
     slug,
     cnbOk,
-    headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
+    headSha: headBefore,
   });
   const cm = run("git", ["commit", "--allow-empty", `--message=${msg}`], {
     env,
     timeoutMs: commitBudgetMs(),
   });
   relay(cm);
-  if (cm.status !== 0) {
+  if (cm.commitOutcome === "timeout_committed") {
+    classifyCommitBudgetTimeout({ cm, headBefore, run, log });
+  } else if (cm.commitOutcome === "timed_out" || cm.timedOut === true) {
+    const verdict = classifyCommitBudgetTimeout({ cm, headBefore, run, log });
+    return verdict === "committed" ? CODE.GREEN : CODE.NOT_RUN;
+  } else if (cm.status !== 0) {
+    if (cm.commitOutcome === "spawn_error") {
+      log(
+        `[ship] 空提交执行器没有给出可读结果（${cm.error ?? "未知"}）⇒ 这一格没有测量（NOT_RUN）。`,
+      );
+      return CODE.NOT_RUN;
+    }
     log(`[ship] 空提交失败（exit ${cm.status}）。`);
     return CODE.RED;
   }
