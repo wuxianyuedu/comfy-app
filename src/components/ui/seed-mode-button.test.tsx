@@ -56,3 +56,23 @@ describe("SeedModeButton", () => {
     expect(screen.queryByText("递减值")).toBeNull();
   });
 });
+
+describe("SeedModeButton 刻度（ISSUE #5665）", () => {
+  it("触发器与步进器同高（h-7 = 28px），不再由 11px 字自己撑成 17px", () => {
+    render(<SeedModeButton mode="fixed" onPick={noop} />);
+    const trigger = screen.getByTitle(/控件后行为/);
+    /* 用户现场：「控件后行为那块高度偏小、固定值文本几乎紧贴着边框」。根因是
+       `h-auto + py-0` —— 17px 的盒子里塞 11px 字，字腔上下只剩 3px。 */
+    expect(trigger.className).toMatch(/\bh-7\b/);
+    expect(trigger.className).not.toMatch(/\bh-auto\b/);
+    /* `py-*` 一并去掉：高度由刻度给，再叠内边距会把盒子顶到 28px 以上，
+       又会与左边 28px 的步进器错开。 */
+    expect(trigger.className).not.toMatch(/\bpy-/);
+  });
+
+  it("左右内边距 8px，文字不贴边框", () => {
+    render(<SeedModeButton mode="fixed" onPick={noop} />);
+    const trigger = screen.getByTitle(/控件后行为/);
+    expect(trigger.className).toMatch(/\bpx-2\b/);
+  });
+});

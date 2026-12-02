@@ -194,9 +194,6 @@ export function WorkflowLibraryDetailView({
         onExportForLocalEdit={actions.exportLocal}
         onPublish={actions.publish}
         onResync={actions.resync}
-        onShowDiff={() => {
-          setActiveTab("diff");
-        }}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);
         }}

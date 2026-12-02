@@ -524,9 +524,15 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
  * 一档），用户的反馈是「选中别整块染底」。现在底**不铺**，改用一圈紫色选中框
  * （`--color-selection-edge` 的内阴影）+ 既有那枚品牌指示条 —— 两件事都只回答「当前在哪一项」，
  * 不再与「这块区域的底色」混在一起。悬停照旧铺 `--sidebar-accent`：指针落在选中项上时
- * 底色回到悬停档，框仍在（`not-hover:` 只让位给**更淡**的那一档，不撤框）。 */
+ * 底色回到悬停档，框仍在（`not-hover:` 只让位给**更淡**的那一档，不撤框）。
+ *
+ * 图标档（`collapsible=icon`）里指示条要抬到内容之上（#5649）：这一档的按钮是 32px 方形，
+ * 「打开态胶片」（studio/AppShell 的 `OPEN_TAB_GLYPH_CLASS`）绝对定位居中、悬停时向右长
+ * 8px，会压住画在按钮 left-0 的指示条 —— 收起时那枚「当前页」粗竖线因此整条看不见。
+ * 指示条**不外移**（外移会被 `SidebarContent` 图标档的 `overflow-hidden` 裁掉），改为在
+ * 这一档把它抬到胶片之上（`z-10`）：竖线仍答「当前在哪一项」，胶片仍答「这一页开着」。 */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-transparent data-active:text-ink data-active:font-medium data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)] before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-primary-strong before:opacity-0 before:transition-opacity data-active:before:opacity-100 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  "peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-transparent data-active:text-ink data-active:font-medium data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)] before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-primary-strong before:opacity-0 before:transition-opacity data-active:before:opacity-100 group-data-[collapsible=icon]:before:z-10 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
     variants: {
       variant: {

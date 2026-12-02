@@ -79,13 +79,25 @@ export function NumberField({
   }, [value, step, clampToStep, onChange]);
 
   return (
+    /* `h-7 box-border` 是**刻度**，不是美术：步进器就是 28px 高的一行 —— 与
+       `SelectMenu` 触发器（`py-1.5` + `text-xs` = 28px）、`SeedModeButton`
+       的 chip 同高，一行里并排时顶边与底边都对齐。此前不写高度，盒子由
+       「input `h-6`」与「按钮 `size-6`」自己撑成 26px（再加 1px 边框：
+       画布节点上被 `h-[28px]` 撑高、两侧按钮居中落在 26px 盒里 → 与邻居
+       chip 错开 1px；表单里则整体矮 2px）。
+       `box-border` 不能省：`* { box-sizing: content-box }` 的宿主里 h-7 会变成
+       28px 内容 + 2px 边框 = 30px，那颗「＋ 按钮」就压不住容器右缘了。 */
     <div
-      className={`nodrag nopan border-border-strong bg-subtle flex items-center gap-0 rounded-lg border transition-opacity ${
+      className={`nodrag nopan border-border-strong bg-subtle box-border flex h-7 items-center gap-0 rounded-lg border transition-opacity ${
         disabled ? "pointer-events-none opacity-40" : ""
       } ${className ?? ""}`}
     >
       <Button
-        className="text-ink-muted hover:text-ink-bright active:text-ink size-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
+        /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
+           现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
+           「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
+           `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
+        className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
         disabled={disabled || value <= min}
         onMouseDown={(event) => {
           event.preventDefault();
@@ -126,13 +138,22 @@ export function NumberField({
             currentTarget.blur();
           },
         })}
-        className={`text-ink-bright h-6 min-w-9 flex-1 [appearance:textfield] bg-transparent py-0 font-mono text-xs outline-none disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+        /* `min-w-0` 是**溢出判据**，`min-w-9` 正是反例：flex 子项的自动最小宽度
+           是 `auto`，`min-width: 36px` 时 15 位 seed（`731030653625918`，等宽字体
+           实测 108px）会把输入区撑破容器 —— 值看不见末尾、`＋` 被挤出圆角。
+           撑不破之后再让 `1ch` 兜住「输入框不能被压没」（`min-w-9` 的下限意图
+           由它在 flex 分配之后保住）。 */
+        className={`text-ink-bright min-w-[1ch] flex-1 [appearance:textfield] bg-transparent py-0 font-mono text-xs outline-none disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
           align === "left" ? "text-left" : "text-center"
         }`}
         disabled={disabled}
       />
       <Button
-        className="text-ink-muted hover:text-ink-bright active:text-ink size-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
+        /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
+           现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
+           「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
+           `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
+        className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
         disabled={disabled || value >= max}
         onMouseDown={(event) => {
           event.preventDefault();

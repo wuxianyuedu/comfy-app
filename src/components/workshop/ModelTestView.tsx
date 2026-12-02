@@ -49,7 +49,6 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
   return (
     <SectionCard
       className="flex-1 items-center justify-center py-10"
-      hint="与工坊生成走同一条通道"
       icon={<Compass />}
       title="选择一个模型开始测试"
     >
@@ -58,10 +57,6 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
           <Compass className="size-7" />
         </span>
         <span className="mt-2 text-base font-semibold">三步跑通一次真实调用</span>
-        <span className="text-muted-foreground max-w-md text-xs leading-relaxed">
-          当前「{kindLabel}」用途下共有 {c.kindCandidateCount}{" "}
-          个候选模型；选中后这里会展开统一输入表单。
-        </span>
       </div>
       <ol className="mt-2 flex w-full max-w-md flex-col gap-2">
         {steps.map((step, i) => (
@@ -111,7 +106,7 @@ function LeftColumn({
     /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
      * 高度随内容，底部空隙由页面既有内边距给。 */
     <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64">
-      <SectionCard hint="布局可切换" icon={<Boxes />} title="用途 / 模式 / 模型">
+      <SectionCard icon={<Boxes />} title="用途 / 模式 / 模型">
         {c.loading || tree.loading ? (
           /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
           <div aria-label="加载中" className="flex flex-col gap-2" role="status">

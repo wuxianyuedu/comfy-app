@@ -34,6 +34,18 @@ import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import type { WorkflowImageInputPort } from "~/lib/comfyui/workflow-detail-raw";
 import { isPlainRecord } from "~/lib/is-record";
 
+/**
+ * 「存为官方版 / 存为在线版」两颗按钮是否可见（#5664）。
+ *
+ * 两条都是**开发期维护**入口：把磁盘工作流复制成同名快照（SQLite INSERT/UPDATE，
+ * 磁盘原文件一个字节不动）。正式分发包里没有源码基线可供这类快照操作，故只在
+ * 开发构建显示。判据收在纯函数里便于单测；`process.env.NODE_ENV` 由 Next 在构建
+ * 期内联成字面量，正式包这一步会被消掉（与同文件 `devTimeout` 同款）。
+ */
+export function snapshotActionsVisibleToDev(nodeEnv: string | undefined = process.env.NODE_ENV) {
+  return nodeEnv === "development";
+}
+
 export type WorkflowLibraryDetailActions = {
   /** 磁盘转云端（原「转为在线」，#5394）。 */
   convert: () => void;
@@ -308,6 +320,12 @@ export function useWorkflowLibraryDetail(
     return isPlainRecord(raw) ? raw : {};
   }, [template]);
 
+  /* 「存为官方 / 在线版」（#5664）：两条都是**开发期维护**入口 —— 把磁盘
+   * 工作流复制成同名快照（SQLite INSERT/UPDATE，磁盘原文件一个字节不动）。
+   * 正式分发包里没有源码基线可供这类快照操作，两颗按钮随 can* 恒 false 不渲染。
+   * 判据走纯函数（可单测），NODE_ENV 由 Next 构建期内联、正式包分支被消掉。 */
+  const canSnapshotToOnline = snapshotActionsVisibleToDev();
+
   /* 开发版本机覆盖（#5386）：Next 在构建期把 NODE_ENV 内联成字面量，正式包里
    * 这段分支会被消掉。写回走既有的 patchParamMap 整列透传，只替换 timeoutMs，
    * 不抹掉对外参数连线 / 模式默认值 / 多参考图端点。 */
@@ -524,9 +542,10 @@ export function useWorkflowLibraryDetail(
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
-    canConvertOfficial: workflow !== null && sourceOf(workflow) === "disk",
-    /* 推送到在线（#5338）：云端的复制入口（仅磁盘行）；「转为官方」是另一条同名快照。 */
-    canPublish: workflow !== null && sourceOf(workflow) === "disk",
+    /* 存为官方版（#5394 / #5664）：开发版专属的复制入口（仅磁盘行）。 */
+    canConvertOfficial: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
+    /* 存为在线版（#5338 / #5664）：同上，磁盘行 → 同名 cloud 快照。 */
+    canPublish: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
     /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
     canExportLocal:
       workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official"),

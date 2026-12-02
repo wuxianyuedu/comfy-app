@@ -13,6 +13,7 @@ import { stripComments } from "../../../../tests/helpers/strip-comments";
 import type { WorkflowRow } from "./workflow-library-config";
 import type { MetaEditorController } from "./hooks/use-workflow-library-detail";
 import { DetailHeader } from "./sections/DetailHeader";
+import { DETAIL_TABS } from "./workflow-library-detail-config";
 
 import { normalizeControlFlow } from "../../../../tests/helpers/source-shape";
 
@@ -110,7 +111,6 @@ function renderHeader(
       onExportForLocalEdit={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
-      onShowDiff={vi.fn()}
       onUpdateJson={onUpdateJson}
       onUse={vi.fn()}
       showUpdateJson={row.source === "cloud" || row.source === "official"}
@@ -175,24 +175,40 @@ describe("详情头部：在线工作流的「更新」入口（#4377）", () =>
   });
 });
 
-describe("详情头部：磁盘工作流另存为官方版（#5394 / #5634）", () => {
-  it("磁盘行显示「转为官方」，点击触发回调；云端走「推送到在线」", () => {
+describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）", () => {
+  it("两颗快照按钮同形命名、紧挨着；点击各触发对应回调", () => {
     const { onConvertOfficial } = renderHeader({ source: "disk" });
-    fireEvent.click(screen.getByRole("button", { name: "转为官方" }));
+    const official = screen.getByRole("button", { name: "存为官方版" });
+    const online = screen.getByRole("button", { name: "存为在线版" });
+    fireEvent.click(official);
     expect(onConvertOfficial).toHaveBeenCalledTimes(1);
-    /* 转云端与推送到在线同义（#5634 起两者都是复制语义）⇒ 只保留后者。 */
-    expect(screen.queryByRole("button", { name: "转为云端" })).toBeNull();
+    /* 命名同形（存为 X 版），位置紧挨：两者之间没有别的按钮。 */
+    const all = [...screen.getByTestId("detail-actions").querySelectorAll("button")];
+    expect(all.findIndex((button) => button === official) + 1).toBe(
+      all.findIndex((button) => button === online),
+    );
+    /* 旧的两种形态与旧名都已移除。 */
+    for (const old of ["转为官方", "推送到在线", "转为在线", "转为云端"]) {
+      expect(screen.queryByRole("button", { name: old })).toBeNull();
+    }
   });
 
-  it("「转为在线」按钮已移除；官方 / 云端行不渲染官方转换按钮", () => {
+  it("头部「对比」按钮已移除（与常驻对比页签重复，#5664）", () => {
     renderHeader({ source: "disk" });
-    expect(screen.queryByRole("button", { name: "转为在线" })).toBeNull();
-    cleanup();
-    renderHeader({ source: "official" });
-    expect(screen.queryByRole("button", { name: "转为官方" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "对比" })).toBeNull();
+    const view = readFileSync(path.resolve(__dirname, "WorkflowLibraryDetailView.tsx"), "utf8");
+    expect(view).not.toContain("onShowDiff");
+    /* 对比页签仍常驻，是唯一入口。 */
+    expect(DETAIL_TABS.some((tab) => tab.key === "diff")).toBe(true);
   });
 
-  it("转换进行中按钮禁用并显示「转换中」（防重复提交）", () => {
+  it("官方 / 云端行不渲染快照按钮", () => {
+    renderHeader({ source: "official" });
+    expect(screen.queryByRole("button", { name: "存为官方版" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "存为在线版" })).toBeNull();
+  });
+
+  it("存为进行中按钮禁用并显示「存为中」（防重复提交）", () => {
     const row = headerRow({ source: "disk" });
     render(
       <DetailHeader
@@ -216,7 +232,6 @@ describe("详情头部：磁盘工作流另存为官方版（#5394 / #5634）", 
         onExportForLocalEdit={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
-        onShowDiff={vi.fn()}
         onUpdateJson={vi.fn()}
         onUse={vi.fn()}
         showUpdateJson={false}
@@ -224,10 +239,10 @@ describe("详情头部：磁盘工作流另存为官方版（#5394 / #5634）", 
         workflow={row}
       />,
     );
-    /* Spinner 自带「Loading」可访问文本，按钮名是「Loading 转换中」——
+    /* Spinner 自带「Loading」可访问文本，按钮名是「Loading 存为中」——
        按子串匹配文案本身，不钉死拼接顺序。 */
-    expect(screen.getAllByRole("button", { name: /转换中/ }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: /转换中/ })[0]).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: /存为中/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /存为中/ })[0]).toBeDisabled();
   });
 });
 
