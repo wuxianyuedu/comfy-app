@@ -945,7 +945,7 @@
   （ISSUE #4769）——载荷形状 `{ mode, inputs }`（模式码 + 模式契约口 → 值），
   与详情弹窗的「工坊参数」表同一套派生；粘贴侧是测试模型的 JSON 输入模式
   （FR-LM-07）。缩略图点开走统一查看器：图片进图片查看器（原尺寸 / 缩放 / 拖拽），
-  视频进视频查看器（原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长）；
+  视频进视频查看器（原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，可缩放 / 拖拽平移）；
   「详情」是独立按钮，点图不再弹任务详情。
   行级动作还有「重试」（#4841 起为**带参预填**，防误触）：点击不再直接复投，
   而是取详情 + 模式契约、按 `buildModelTestRetryPayload` 折成载荷
@@ -957,17 +957,37 @@
   `claimedAt → finishedAt`，旧行无 `claimedAt` 时退 `createdAt`（含排队时间，角标
   `title` 如实说明），未完 / 中断不显示空盒子；派生与格式与详情弹窗、队列页共用
   同一出口，读数为 `42s` / `2m17s` / `1h02m`。
-  显示偏好（#5415）：卡片网格支持「每行」选择 —— 自动（≥1024px 两列、否则一列）
-  与固定 1 / 2 / 3 / 4 列；固定档按可用宽度收敛（4 列需 ≥1280px，1024~1279
-  最多 3 列，640~1023 最多 2 列），默认自动。另有「悬停显示错误与按钮（实验）」
-  开关：开启后错误条与底部动作排默认透明，悬停或键盘聚焦到该卡时才淡入；
-  两者都保留占位高度，避免悬停时行高跳动 / 虚拟列表重测。隐藏规则限定在
-  `@media (hover: hover)`：纯触屏（无 hover）设备上错误条与按钮始终可见可点，
-  不会被 `pointer-events-none` 挡住；键盘聚焦走 focus-within 同样能唤出。
+  显示偏好（#5415）：卡片网格的「每行」是一条 **1–4 的滑动条**（档位点标出四档，
+  当前值由滑块位置表达），旁边一枚「自动」chip（按窗口宽度：≥1024 两列、否则一列），
+  默认自动。固定档按「能放下几张最小卡」收敛（单卡最小 250px + 间距 12px，故 4 列需约
+  ≥1036px；历史页 `wide` 容器内宽约 1136 能放下 4 列），而不是与容器无关的固定断点。
+  另有「悬停显示错误与按钮（实验）」开关：开启后错误条与
+  底部动作排默认**收起**（`grid-rows-[0fr]`，不占位、不留空白），悬停或键盘聚焦到该卡时
+  才展开（`grid-rows-[1fr]`，带高度过渡）；收起只发生在支持 hover 的设备上
+  （`@media (hover: hover)`），纯触屏始终展开、按钮可见可点；键盘聚焦走 focus-within
+  同样能唤出，内容全程留在 DOM 与无障碍树里。
+  历史列表的几何与交互（用户反馈）：文档列改用不封顶宽度档（`width="full"`，保留左右内边距），
+  宽屏 4 列时网格吃满可用宽度，不再被 `wide` 的 1200px 封顶在两侧留白（#5604）。
+  虚拟行高估计按悬停档取实测值——常规档 242px、悬停档 151px；旧值 210px 在 4 列悬停档
+  每行多算 59px，累积成组尾空块（#5605）。状态筛选 / 显示偏好那一行独立 `sticky top-0`，
+  负边距把不透明背景铺到左右内边距，滚动时不被卡片从缝里穿过（#5606）。
+  悬停显示错误与按钮时不再撑高卡片：错误条 + 动作排收进绝对定位面板，悬停 / 键盘聚焦时
+  以不透明背景盖住下方格子，卡片本体高度固定 151px；两档共用同一份 JSX（#5607）。
+  卡片元数据（用户反馈）：有参考图的任务（含单图生视频 / 图生图）把参考图铺在**提示词上方**，
+  最多三张、多余的折叠成 `+N`，每张走同一个可放大查看器；提示词框定高从 h-24 压到 **h-16**
+  （仍块内滚动 + 全文弹窗），腾出的位置给参考图。尺寸与视频时长作为一行短标签直接可读
+  （`1:1 · 1MP` / `1920×1080` / `6s` / `150 帧`），缺哪项就不显示哪项，不臆造。
+  三项派生收在 `src/lib/history/task-card-meta.ts`，`task.list` 与详情弹窗共用同一份；
+  `duration` 是秒数，`frames` 有 fps 才换算成秒，否则如实报帧数。视频任务的口径再补一层
+  （#5615）：单图生视频的输入图落在 `params.firstFrame`，历史卡片把首 / 尾帧也算参考图
+  （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
+  `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
+  及同名 workflowInputs。读不到仍不臆造。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /
-  `buildModelTestRetryPayload`）、
+  `buildModelTestRetryPayload`）、`src/lib/history/task-card-meta.ts`（参考图 / 尺寸 / 时长派生）、
+  `src/server/api/routers/task.ts`（`task.list` 随行返回三项元数据）、
   `src/components/workshop/hooks/use-model-test.ts`（`applyReprintPrefill` +
   预填兜底层）、`src/app/workspace/page.tsx`（一次性载荷过页签栈）
 
@@ -978,7 +998,7 @@
   comfy-cli 原始输出 + 打开目录）。
 - 行为与验收：详情是弹窗不是独立路由（「在这里点开就显示详情」）；
   产物行带 `localPath` / `mediaType` / seed / 宽高，每张产物都可点开查看
-  （图片进图片查看器看大图，视频进应用内统一视频查看器）；
+  （图片进图片查看器看大图，视频进应用内统一视频查看器，可缩放 / 拖拽平移）；
   `raw-cli` 是 comfy-cli 完整原始输出（排障用，不加工）；
   打开目录走 FR-OP-05 的闸门（`setting.revealPath`，不依赖协议助手）。
   参数按来源分块：**工坊参数**按该任务模式的生效契约口枚举（配置里删掉的口
@@ -2188,7 +2208,7 @@
   ⑤ 内容区用**不封顶**档（`width="full"`，#5002）：左侧目录树贴齐页面内容区左边距
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
   ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
-  （原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，Esc 关闭）。
+  （原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，可缩放 / 拖拽平移，Esc 关闭）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-04）、
@@ -2219,7 +2239,7 @@
   ③ 「复制参数 JSON」把同一份快照送进剪贴板（与历史「复制去重投」同语义）；
   ④ 无参数的资产（如手工上传）如实显示「缺生成参数」，不编造；
   ⑤ 详情左侧预览与资产卡同口径：图片点开进图片查看器，视频点开进应用内
-  统一视频查看器（原生控件播放 / 进度 / 音量 / 全屏）。
+  统一视频查看器（原生控件播放 / 进度 / 音量 / 全屏，可缩放 / 拖拽平移）。
 - 落点：`src/server/api/routers/asset.ts`（`asset.detail`）、
   `src/components/studio/assets/AssetDetailModal.tsx`、
   `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）

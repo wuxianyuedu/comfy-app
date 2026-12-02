@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import type { PortraitLogEntry } from "~/lib/workshop/character-portrait";
-import { characterInputSchema } from "~/lib/workshop/types";
+import { characterSchema } from "~/lib/workshop/types";
 import { CharacterPortraitStudio, type CharacterPortraitContext } from "./CharacterPortraitStudio";
 import { DEFAULT_SHOT_SIZE } from "./shot-size-config";
 import { formatClock } from "~/lib/time-format";
@@ -24,7 +24,9 @@ vi.mock("~/components/ui/media-thumbnail", () => ({ MediaThumbnail: () => null }
 
 const log = (ts: number, text: string): PortraitLogEntry => ({ ts, level: "info", text });
 
-const character = characterInputSchema.parse({ id: "c1", name: "测试角色", positivePrompt: "p" });
+/* 读侧 schema：这是持久化角色形状（写侧 `characterInputSchema` 会把提示词清空，
+ * 这里要的是带 `positivePrompt` 的真实 fixture，ISSUE #5536）。 */
+const character = characterSchema.parse({ id: "c1", name: "测试角色", positivePrompt: "p" });
 
 function portrait(logEntries: Array<PortraitLogEntry>): CharacterPortraitContext {
   return {

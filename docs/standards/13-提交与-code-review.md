@@ -6741,6 +6741,19 @@ ISSUE #2240 那一刀）。原先那一档**不带清单** ⇒ `affected-tests.m
 `tests/doc-check-hook-wiring.test.ts` 钉住（顺序也是决定：本机账里真拦下过提交的那两条排最前，
 让最可能用到的结论最早到），往串行档加一条必须过人的眼。
 
+**2026-12-01 的成员回摆（ISSUE #5595）：串行档只留秒级判据。** 8 条全库扫描判据
+（CHANGELOG 碎片 / 环境变量契约 / 每档都有主 / UI-逻辑分离 / 零消费导出 / 视图层取数 /
+故事面 / import 别名）在慢机上单条 10~72s、合计约 323s，而同一档在快机上是 11~17s；
+把它们放进串行 D0，等于每一次提交都付满整组墙钟，而 §13.5.24 的口径正是「钩子慢过
+5 分钟，人就用 `--no-verify`」。这 8 条**原样移到 D 组**（命令一字未改），
+推送那一跳的 `check:premerge` 与平台重档照旧执行，判据一条没删、没松；
+D0 缩到约 40s。`scripts/base-check/declared-hook-steps.mjs` 的两个名单同批移动
+（只挪钩子不挪注册表会被双向对账当场点名），`tests/commit-gate-tier.test.ts`
+钉住「这 8 条不在本地档、但仍在钩子与注册表里」，`tests/ship-preflight-d0.test.ts`
+按命令认 D0 最小面时不再点名已挪走的 `check-changelog-fragments.cjs`。
+把 `git commit` 的墙钟预算抬到 600s（#5585）只是「测量没发生」那一格的兜底，
+**不是**让提交变慢的理由。
+
 **五处容易做错的细节（每一处都是本轮当场踩到或量到的）**：
 
 - **代价一律取稳态读数**。第一次跑那批全库扫描会撞冷文件缓存：同一份
@@ -7622,14 +7635,24 @@ node scripts/gates/check-tsc-diagnostic-executors.cjs --update   # 把基线收�
 **刻意不做的事**（都写进判据的文件头了）：
 
 - **不跑第二遍 tsc** —— 那份钱由 `check:base:batch` 付（§13.6.2）。
+  ⚠️ **但这条判据自己不在那批复算面上**（ISSUE #5583）：`check:base:batch` 待复算的面从钩子里取
+  （`resolveMergeBatch`），台阶是 `base-check/hook-steps.mjs` 的两张名单 —— `PLATFORM_ONLY_IN_BASE`
+  （平台已有执行者 ⇒ 本地不收）与 `STAGED_TO_FULL_TREE`（剥旗标后判全仓 ⇒ 照收）。这一步两个都没登记，
+  所以它**在**默认复算批里：合并前那一跳会敲它。别把「它不在平台上」读成「合并前也没人敲」
+  —— 反过来的误读才是 #5583 的现场：`tests/tsc-diagnostic-executors.test.ts` 确实在 C 组固定清单里、
+  门禁链确实跑它，可平台 PR 档逐格都拉不到它，于是「基线被别的分支抬高」只在合进 `master` 之后才显形。
 - **不判「某处声明该不该有」** —— 收益判断，要实测（同 §11.23.4）。
 - **不做「暂存里有 `scripts/*.mjs` 而没动台账 ⇒ 提示重新自证」** —— 改任何一个脚本都会命中，
   会立刻退化成一条天天响的提示，人只会去绕开它（§11.18.4「会误报的判据活不过一次评审」）。
 
-规则自测：`tests/tsc-diagnostic-executors.test.ts`（进 C 组固定清单，19 条）——
+规则自测：`tests/tsc-diagnostic-executors.test.ts`（进 C 组固定清单，条数以文件自己为准）——
 该拦的（涨了 / 落点扫不到声明 / 关键词没了 / 姊妹索引缺 id / 两处 reader 不一致 /
 字段不全 / 缺 baseline / id 重复 / 台账读不出 / 空表 / 对侧读不到 / `--update` 涨）与该放的
-（降了只提示 / 声明行识别不吃夹具字符串 / 真仓判绿）每一档各一条执行者。
+（降了只提示 / 声明行识别不吃夹具字符串 / 真仓判绿）每一档各一条执行者，外加两格**执行面的漏洞面**
+（ISSUE #5583）：① `base-check/hook-steps.mjs` 里这张判据的标签**不在** `PLATFORM_ONLY_IN_BASE`
+  ⇒ 合并前复算批收得到它；② 平台 PR 档的每一格（`.github/workflows/pr-gate.yml`）**都没有**
+  「按改动面收窄」的分支把这条判据摘出去 —— 「零增量」判的是全仓声明基线，而「别人的分支把它抬上去」
+  从不出现在任何一次 PR 的改动面上，所以它只能落在跑到全仓的那些格里。
 
 ##### 13.5.14.1 脚本档判决面的**范围口径**：未被 import 的 `.mjs`（ISSUE #2524）
 
@@ -9152,7 +9175,7 @@ D0(形态前置) 21.2s**，而**钩子总墙钟的中位是 346.6s、p90 894.9s*
 
 | 档                     | 内容                                                                                                                           | 现在由谁执行                                                                                                                                                                                                                                                                                                                                                                                                               | 实测                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 组 0 + **D0**          | 分支守卫 + 这次提交**自身的形态**(CHANGELOG 碎片 / 来源锚 / 新鲜度账 / UI-逻辑分离 / 零消费导出 / R9-R12 / 依赖面 / 长度硬闸…) | `.githooks/pre-commit`(默认)                                                                                                                                                                                                                                                                                                                                                                                               | **28.3s**(一次实测墙钟；**入选那几条的条数不写在这里**——出处是钩子里 `run_group D0` 那一块与 `localTierLabels()`) |
+| 组 0 + **D0**          | 分支守卫 + 这次提交**自身的秒级形态**(来源锚 / 判据数值 / 覆盖率登记 / 凭据 / `@ts-nocheck` / 写端点 / 出网 / 版本号 / ui 台账 / 跨平台 / 端口 / 依赖面 / 长度 / 格式 / oxlint…；#5595 把 8 条全库扫描挪进 D 组) | `.githooks/pre-commit`(默认)                                                                                                                                                                                                                                                                                                                                                                                               | **28.3s**(一次实测墙钟；**入选那几条的条数不写在这里**——出处是钩子里 `run_group D0` 那一块与 `localTierLabels()`) |
 | A `tsc`                | 类型检查                                                                                                                       | **pre-push**（`check:premerge` 的 `base` 段在合并快照上复算）+ 平台 `类型检查` 格(既有)                                                                                                                                                                                                                                                                                                                                    | 节点侧 125.9s                                                                                                     |
 | B `oxlint`             | 零警告（#4896 起本地标签跟随执行器改名；平台格名 `ESLint 零警告` 是稳定标识，不改）                                            | **平台 `ESLint 零警告` 格**（唯一执行者，#4904 起；本地 pre-push 复算批不再收，登记在 `PLATFORM_ONLY_IN_BASE`）。判据仍是同一份 `pnpm run lint`、同一扫描面（§13.5.25 的旧内容验真对本地与平台同判那件事）                                                                                                                                                                                                                 | 节点侧 256~274s（30m 预算内）                                                                                     |
 | C 单测                 | 受影响用例（增量层）                                                                                                           | **GA `pr-gate.yml` 的 `受影响用例` 一格**（2026-10-20 起；CNB 侧那一格 2026-11-02 随 #3052 撤掉，**GA 侧这一格仍在**——读数见 §13.5.41；入口 `scripts/ci/ci-affected-tests.mjs` → `run-affected-tests.mjs`，改动面由 `COMFY_AFFECTED_CHANGED` 传入，走**同一条判决链**，并发按 `ci-load.mjs` 收敛）；全量在节点上归 `每日单元测试`（**不在 PR 档**：并行 PR 会让带超时的读数不可信，且它跑绿要刷「整档凭证」，见 §13.5.21） | 本地两个执行者（C 组 / pre-push 的 `unitTests` 段）2026-10-20 双双撤销，原因见下面那段                            |
@@ -9194,6 +9217,21 @@ CI 往返）。现在由 `base-check/hook-steps.mjs` 的 `STAGED_TO_FULL_TREE` �
   判据在 `tests/gate-tier-summary.test.ts`（三种档位形态 + 一次「钩子改了名」的变异）；
   **挪去平台的组（C）不进「降档」那句**，它单独念一句「本地不再执行、执行者是平台那一格」，
   因为混在「组 A B C D」里会被读成「下一台机器上还会跑」。
+- **「跳过」也要在**读代码的**第一眼**看得见（ISSUE #5569）**：上面那句收尾读数是**运行期的**，
+  它落在滚动输出里；而 `run_group A` / `run_group B` 那两行 `run_group` 的**文本形态与
+  「跑了」一字不差**，读钩子的人（以及写「提交时会跑 lint」那句话的人）会把它读成
+  「提交时已判过」。于是 `.githooks/pre-commit` 里那两行**正上方**有一段散文明说
+  「默认档下组 A 与组 B 都是 skipped」，并把**当前真正的执行者**点出来（B 组 = 平台
+  `ESLint 零警告` 格 + 每日档，A 组 = 平台 `类型检查` 格 + 推送那一跳的复算），
+  B 组标签自己也带上这件事（`oxlint（零警告；默认档 skipped…）`—— 标签是
+  `gate-tier-summary.cjs` 与 `PLATFORM_ONLY_IN_BASE` 共用的**唯一入口名**，它比散文多活一处）。
+  判据 `tests/commit-gate-tier.test.ts` 判三件，各挡一个失效形态：开关仍在场且**排在 A/B 之前**
+  （拆掉开关 = 没人拍板地改了业主口径）、开关与 `run_group A` 之间那段散文必须含
+  「默认档…skipped」（删散文 = 回到「读代码看不出来」）、B 组标签含 `skipped`
+  且它在 `PLATFORM_ONLY_IN_BASE` 里有**同名键**（改标签不同批改登记表 = 一条豁免指向空处）。
+  两条都做过负控（删那句话 / 摘掉标签 / 只改一侧的键，各自当场红）。
+  这是**读数补可见性**，不是新增执行者：判据、执行者、档位口径一个字都没动。
+
 - 推送那一跳(`.githooks/pre-push` → `pnpm check:premerge`)**默认跑 `base` 段复算**
   （干净快照上的全仓判据）+ 提交信息声明 + 合并丢一侧。想只推本地档那几条、把其余交给平台：
   `--light`，它会打印跳过了几条重档；两处「本地档是哪几条」共用 `localTierLabels()`
@@ -10659,6 +10697,40 @@ question 可能永不定案，实现里让回答与流断开赛跑，先到者�
 机制层 `scripts/ship/ship-preflight-d0.mjs`、接线 `scripts/ship/ship-preflight.mjs`；
 清单漂移由 `tests/ship-preflight-d0.test.ts` 对真钩子钉住。
 
+**阶段 0 还有一格「合并态复算」：一处登记的清单，在合出来的那棵树上过不过**（ISSUE #5560）。
+立案现场是 #5548：并行两支各改 `scripts/gates/.ts-nocheck-baseline.json`，本地把
+`origin/master` 并进源分支得到的那棵树 `check-ts-nocheck-ledger.cjs` 退 0、台账与源分支
+逐字节相同，而平台合成的合并态上同一份判据红在「台账是旧的」—— 这类清单的每一格是
+「路径 ⇄ 分类 ⇄ 理由」的三元组，两边在**文本**上不冲突、在**语义**上互相撤销时，git 一声不响。
+所以推送前由 ship 主动造那棵树：`git merge-tree --write-tree <基线> HEAD`（**只读**：不建
+worktree、不动工作区与暂存区、不写任何 ref），把这一簇登记过的清单换成合并态的版本铺到一份
+临时快照上（基线树 + 合并态的清单，跑完即删），再用 `--root <快照>` 跑**既有判据** ——
+红不红只看判据自己的退出码，ship 一次也不判（硬规则 28 红线 ③）。
+判据面登记在 `scripts/ship/ship-merge-state.mjs` 的 `MERGE_STATE_GATES`，入表三条缺一不可：
+① 判的是一份「一处登记、人人改同一行」的清单；② 判据纯读文件、秒级（这一格每轮 ship 都跑）；
+③ 判据认 `--root`（`scripts/gates/gate-root.cjs` 是那半句的唯一解析，缺值退 2 不许猜一个根）。
+今天入表两条：`check-ts-nocheck-ledger.cjs`（台账）与 `check-gate-thresholds.cjs`（阈值账）。
+三种读数各走各的路：**判据在合并态上退 1 ⇒ 落 `1` 停手**（那是提交钩子看不见、只有平台
+看得见的红，下一动作是 `git merge <基线>` 把合并态解出来再按判据原话修清单）；
+**不可测 ⇒ 念出来、但不动这一轮的结论**（老 git 没有 `--write-tree` / 基线取不到 /
+与基线有冲突建不出树 / 快照装配失败 / 判据自己退 2）：它答的是「我量不出来」，
+把它压成 `NOT_RUN` 会让一次本来全绿的 push 变成「没跑起来」，甚至盖掉后面真正红的那一格
+（§13.5.25 的「降档永远要被读出来」是同一条口径：读得出来，但不冒充结论）。
+**它刻意不量 HEAD 那一侧** —— 本地树「绿」正是 #5548 骗人的那个读数，拿它做对照只会把
+一大批本来就在本检出上绿的判据拉进来。判据与接线由 `tests/ship-merge-state.test.ts`
+（真仓库 + 真合并态：台账换成一版陈旧豁免必须红）与
+`tests/ship-preflight-merge-state.test.ts`（红 / 不可测 / 用完即删 / dry-run 不发音）钉住。
+
+**`git commit` 那一跳有单独的墙钟预算（ISSUE #5585）。** 与 push 同族（#4753）：ship 的
+执行器曾给所有命令统一 180s，而 D0 形态档在慢机上实测 322~381s（快机 11~17s），
+于是 `spawnSync` 把还在跑钩子的 commit 连同钩子整棵砍掉、`status: null` 被读成 `exit -1`
+—— ship 误报「提交被门槛拦下」，而钩子里没有任何一条判据红了。那是**测量没发生**，
+不是结论。现在 commit 预算默认 600s，慢机可用 `COMFY_PRECOMMIT_TIMEOUT_MS` 抬
+（与复算预算同一个解析器，非法值回落默认）；空提交那一跳同口径。判据一条未松绑，
+pre-commit 原样跑，超预算仍按 `exit -1` 如实报「没跑起来」。实现收在
+`scripts/ship/ship-exec.mjs` 的 `commitBudgetMs()`，接线在 `ship-local.mjs`；
+用例 `tests/ship.test.ts` 钉住默认值、环境变量抬高 / 回落与「commit 调用确实传了预算」。
+
 **`--add` 是封闭暂存面：点名之外不许有「顺便」进提交的文件**（ISSUE #3597）。
 `--add <路径>` 的语义是「这一笔的提交面 = 我点名的这些」，但 `git commit` 吃的是**整个
 index** —— 两步之间没有收口时，任何在调用 ship **之前**就已经暂存的文件都会随本次提交
@@ -11555,8 +11627,8 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   （「声明写得出来不算数，读的人在跑才算」，§11.23）。
 
   ```bash
-  pnpm check:premerge                 # 三段全跑，人眼看的报告
-  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（与默认逐字相同）
+  pnpm check:premerge                 # 三段全跑，人眼看的报告（手动默认跑全套）
+  pnpm check:premerge --full          # 同上；「全套」这一档的显式写法（手动与默认逐字相同；pre-push hook 自带 --light，不会出现 --full）
   pnpm check:premerge --json          # 机器可读（逐段给结论）
   pnpm check:premerge --skip-claims   # PR 里还没写合并信息时
   pnpm check:premerge --only=base     # 只跑一段（排查用）
@@ -11565,6 +11637,11 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
   认不出的旗标**退 2 并点名**（ISSUE #2764）：拼错的旗标既不生效也不报错的那些年里，
   「我加了全套那一档」这句话没有任何依据 —— 2 的读法是「这一跳没有结论」，不是「跑过了且绿」。
   `--full` 与 `--light` 同时给同样退 2（两个方向的口号同时出现时，入口不替人挑档）。
+  **本地 pre-push 默认轻档（改判：本地不跑重档，重档放 CI）**：`.githooks/pre-push` 设
+  `COMFY_PREMERGE_LIGHT=1`，`premerge-proof.mjs` 据此给 `premerge-check.mjs` 追加 `--light`，
+  只跑本地形态档那几条（钩子调用形态 `node scripts/gates/premerge-proof.mjs "$1" "$2" <"$refs_in"`
+  不变）；跳过的重档由 `premerge-check` 逐组点名，**不算「全套凭证」**；重档仍在平台 PR 流水线
+  与每日兜底；要在本机跑全套用 `pnpm check:premerge --full`。
 
   **执行者不再是「人的记性」：这一跳现在挂在 push 上**（`.githooks/pre-push` →
   `scripts/gates/premerge-proof.mjs`）。本地看不到平台侧那次 squash 合并，而 push 是本地最后一个
@@ -13574,3 +13651,37 @@ master / PR 里」对账，截图这一格成了纯口头凭证。
 - **已知局限**：合成 merge 的凭证在 GA 侧只到「`payload.head_sha` 命中 `HEAD`」这一层，
   **不等于**逐字核对检出树 == `payload.merge_tree` —— 那一格本就是 `ci-mirror-recipe.mjs`
   的职责（#4300），本条不重判，只在读数里点名它的身份。
+
+#### 13.5.45 全量 lint 的「两侧复算」：一条只读入口，三道静默假结论（ISSUE #5550）
+
+**单子问的那句话**：`origin/master` 上全量 lint 红不红、红在哪一批。这个读数人手敲
+要过三道坑，每一道都**给出一份看起来像结论的东西**：
+
+| # | 坑 | 读数长什么样 | 为什么不构成结论 |
+| - | -- | ------------ | ---------------- |
+| ① | 沿脚本名把 `pnpm run lint` 交给 `base-check.mjs` | 两侧都 `127` | `base-check` 的执行层只认 `node` / `pnpm` / 裸名三种形态，**不做 PATH 解析**（命令本身就是判据）；`spawnSync pnpm` 在 POSIX 上也未必起得来 |
+| ② | 沿钩子标签点名（`oxlint（零警告，范围见 package.json lint）`） | `钩子里没有标签 …` | 那一条是 `run_group`、不是 `run`，不在 `readHookSteps` 的解析面里 |
+| ③ | 指望 `base-check` 给出基线侧读数 | `current-green（origin/master 未跑）` | 它**只在本检出红时才量基线**（既有语义，正确且不该改）⇒「本检出绿 + 基线红」那一形永远拿不到基线读数，而 #5550 问的正是它 |
+
+**落地**：`scripts/gates/recompute-lint.mjs`（`pnpm check:lint:recompute`）。它把三件事按
+既有口径接起来，**一条判据都不另立**：
+
+- 命令从 `package.json` 的 `lint` **现读**并只剥一层 `pnpm run <下一跳>` 转发 ——
+  扫描面的唯一出处在那里，本入口不抄、也**不改写**（改一个参数就是改判据）。
+- 可执行件经 `resolveCommandInvocation(…, { mjsBinRoot })` 解析（Windows 上那跳 `.cmd`
+  垫片，ISSUE #5535），预算经 `gateStepBudgetMs()`（与 `base-check` 的判据执行器同一
+  解析器），`maxBuffer` 显式抬到 64MB（仓内惯例）。
+- 基线那一侧**整条交给** `base-check.mjs --json`，归属判据仍是它那五态；它报的
+  `current-green` 在本入口**降成 `unchecked`** ——「没量过」与「量了且绿」在屏幕上必须
+  长得不一样（与 §13.6.2 的 `inconclusive` 同一口径）。
+- 本检出那一侧只报退出码与末尾 4 行；`spawn` 自己失败（`ENOBUFS` / `ENOENT`）落
+  `did-not-run` 而不是红 —— 红与「没跑起来」在退出码上常常同形，这一格不许混。
+
+**它不进钩子**（`quality-gate.mjs` 的 `lintRecompute` 是 `run: false`，并登记在
+`.on-demand-duties.json` 的 `lint-recompute`）：本检出一遍约 17s，基线侧还要建一次快照
+再跑一遍 —— 那是排障开销，不是编辑循环该付的。它是**读数不是闸**：不 fix、不 fetch、
+不改判据。
+
+**本轮顺带记下的两条存量问题**（各自单独立案，不在本条处置）：#5569 `base-check` 的判据
+执行器没有 `maxBuffer`（判据输出超 1MB 时 `ENOBUFS` 被归一成 `127 找不到模块` ⇒
+**红被读成没跑起来**）；#5573 `package.json` 的扫描面把根目录 `*.config.*` 静默丢了。

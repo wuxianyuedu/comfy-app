@@ -9,7 +9,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { needsTypeAware } from "../scripts/gates/check-oxlint-zero-rules.mjs";
+import {
+  filterStagedSourcePaths,
+  needsTypeAware,
+} from "../scripts/gates/check-oxlint-zero-rules.mjs";
 
 const SCRIPT = "scripts/gates/check-oxlint-zero-rules.mjs";
 
@@ -143,6 +146,61 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
     }
   });
 
+  /**
+   * 暂存面快检（ISSUE #5578）：本地 D0 的 `--staged` 曾对新增文件给出假绿，
+   * 平台全仓档才判出 3 处 `perfectionist` 排序违例。这里钉两件事：
+   * ① 输入面过滤不能把新增 `.tsx` 丢掉（纯函数）；
+   * ② 用 `GIT_INDEX_FILE` 临时索引真实暂存一份违例文件，`--staged` 必须整文件判红。
+   * 临时索引不碰本检出真实 index；夹具落在 `tests/__tmp-5578-*`（gitignored，`-f` 强加）。
+   */
+  it("输入面过滤只收源码扩展名，新增 .tsx 不会被丢", () => {
+    expect(filterStagedSourcePaths("src/a.tsx\0docs/b.md\0scripts/c.mjs\0")).toEqual([
+      "src/a.tsx",
+      "scripts/c.mjs",
+    ]);
+  });
+
+  it("暂存面：新增文件的排序违例必须判红（整文件扫描，ISSUE #5578）", { timeout: 120_000 }, () => {
+    const fixtureDir = mkdtempSync(path.join(process.cwd(), "tests", "__tmp-5578-"));
+    const fixtureAbs = path.join(fixtureDir, "probe.tsx");
+    const fixtureRel = path.relative(process.cwd(), fixtureAbs).replaceAll("\\", "/");
+    const indexDir = mkdtempSync(path.join(tmpdir(), "oxlint-staged-index-"));
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(indexDir, "index") };
+    try {
+      writeFileSync(
+        fixtureAbs,
+        [
+          "export type Probe = {",
+          "  loop: number;",
+          "  label: number;",
+          "};",
+          "",
+          "export function ProbeView({ alt, as }: { alt: string; as: string }) {",
+          "  return <div as={as} alt={alt} />;",
+          "}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      const git = (args: string[]) =>
+        spawnSync("git", args, { cwd: process.cwd(), env, encoding: "utf8" });
+      const tree = git(["read-tree", "HEAD"]);
+      expect(tree.status, tree.stderr).toBe(0);
+      const add = git(["add", "-f", "--", fixtureRel]);
+      expect(add.status, add.stderr).toBe(0);
+
+      const r = spawnSync(process.execPath, [SCRIPT, "--staged"], { encoding: "utf8", env });
+      expect(r.status, `stdout: ${r.stdout}\nstderr: ${r.stderr}`).toBe(1);
+      const out = `${r.stdout}${r.stderr}`;
+      expect(out).toContain("perfectionist(sort-jsx-props)");
+      expect(out).toContain("perfectionist(sort-object-types)");
+      expect(out).toContain(fixtureRel);
+    } finally {
+      rmSync(fixtureDir, { recursive: true, force: true });
+      rmSync(indexDir, { recursive: true, force: true });
+    }
+  });
+
   it("用法错：--staged 与显式路径同时给必须退 2，不能静默二选一", () => {
     const r = spawnSync(process.execPath, [SCRIPT, "--staged", "src/example.ts"], {
       encoding: "utf8",
@@ -165,6 +223,9 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
       expect(r.status, `stderr: ${r.stderr ?? ""}`).toBe(0);
       const probe = readFileSync("node_modules/.cache/oxlint-zero-rules.config.mjs", "utf8");
       expect(probe).toContain('plugins: ["import", "react", "typescript", "unicorn"]');
+      // perfectionist 是 jsPlugin：specifier 必须在场（缺了 oxlint 会配置失败退 2，
+      // 但这条断言把「插件真的被写进探针」钉在行为之外的另一面，ISSUE #5578）。
+      expect(probe).toContain("eslint-plugin-perfectionist");
       // jsPlugins 的名字不进 plugins 数组（写进去反而 Unknown plugin，实测）。
       expect(probe).not.toContain('"perfectionist"]');
     },

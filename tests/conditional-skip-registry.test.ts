@@ -117,6 +117,35 @@ const REGISTERED: Array<Registration> = [
       "建不出来时这一向不判，junction 形态与清理三态始终在判",
   },
   {
+    file: "tests/ship-merge-state.test.ts",
+    guard: 'process.platform === "win32"',
+    count: 1,
+    tier: "platform",
+    why:
+      "那一组是「真仓库 + 真合并态」的证据（造树要 `git merge-tree --write-tree` ≥ 2.38、" +
+      "解基线树要 `tar` 在位），Windows 节点上两样都可能不在；同文件其余 6 条（登记面不许漂 / " +
+      "读数三形 / `--root` 缺值退 2 / 红不短路）不分平台，始终在判",
+  },
+  {
+    file: "tests/ship-preflight-merge-state.test.ts",
+    guard: 'process.platform === "win32"',
+    count: 3,
+    tier: "platform",
+    why:
+      "三条依赖 tar 解包接线的用例（ISSUE #5611）：`withTarStub()` 建的是无扩展名 sh shim，" +
+      "Windows 上 `spawnSync` 按 PATHEXT 解析不到它、落到系统 tar.exe 解出空树；" +
+      "同文件其余 4 条（树造不出来 / 冲突 / --dry-run / 基线取不到）不分平台，始终在判",
+  },
+  {
+    file: "tests/ship-merge-state.test.ts",
+    guard: "!hasBase",
+    count: 1,
+    tier: "env",
+    why:
+      "`origin/master` 取不到时没有合并态的两端可比（裸克隆 / 未 fetch 的检出）；" +
+      "这是「这台机器上量不出来」，不是「合并态没问题」—— 同文件那 6 条不分基线的仍在判",
+  },
+  {
     file: "tests/cross-platform-launcher.test.ts",
     guard: 'process.platform === "win32"',
     count: 1,

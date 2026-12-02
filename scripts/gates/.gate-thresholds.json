@@ -535,6 +535,25 @@
       "kind": "threshold",
       "strictness": "smaller-is-stricter",
       "why": "`@ts-nocheck` 豁免理由的下限（ISSUE #5445 / §13.5.14.2）：调小就是把「历史遗留」这类占位说法放回来，而这一格要的正是答案。纯 ASCII 的理由只跳过长度这一档（构建期模块的英文一句已经完整），占位词表与光秃两项对它们照旧成立。"
+    },
+    {
+      "file": "scripts/gates/recompute-lint.mjs",
+      "const": "MAX_BUFFER",
+      "value": 64,
+      "unit": "MB",
+      "kind": "floor",
+      "strictness": "smaller-is-riskier",
+      "group": "spawn-maxbuffer",
+      "why": "判据子进程的 stdout/stderr 上限（64MB，仓内惯例见 check-oxlint-zero-rules.cjs）。**这是地板不是阈值**：调小会重演「输出撑爆 ⇒ ENOBUFS ⇒ 红被归一成 127 找不到模块」那一形（ISSUE #5569 的现场：935,280 字节的诊断在 1MB 缺省下就是这样丢的）。"
+    },
+    {
+      "file": "scripts/gates/recompute-lint.mjs",
+      "const": "BASELINE_SLACK_MS",
+      "value": 5,
+      "unit": "分钟",
+      "kind": "report",
+      "strictness": "smaller-is-riskier",
+      "why": "基线那一侧在 gateStepBudgetMs() 之上再给的余量（建快照 + 链依赖 + 两侧各跑一遍）。只影响「跑得完跑不完」，不判红绿：超时也落 did-not-run（没跑起来），不冒充判据红。"
     }
   ],
   "$notCovered": {

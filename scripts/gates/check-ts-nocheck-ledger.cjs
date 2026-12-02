@@ -55,9 +55,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { readStagedPaths } = require("./gate-scan-read.cjs");
+/* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
+ * 复算这一条 —— #5548 的现场就是「本地这棵树绿、平台合并态红」）。解析只有一份实现。 */
+const { resolveGateRoot } = require("./gate-root.cjs");
 
 const TAG = "[ts-nocheck-ledger]";
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
 const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
@@ -86,6 +89,9 @@ const SELF_FILES = new Set([
   /* 判据的同目录依赖：它由 `copyGateDeps()` 自动带进夹具，同样带着 `@ts-nocheck`。
    * 它不是「被豁免的业务脚本」，是被测对象的一部分 —— 与本判据自己同一条口径。 */
   "scripts/gates/gate-scan-read.cjs",
+  /* `--root` 的解析（ISSUE #5560）：判据被指到别的树上时同样要读它，而它是 `.cjs`、
+   * 同样随 `copyGateDeps()` 进夹具 —— 与本判据自己同一条口径。 */
+  "scripts/gates/gate-root.cjs",
 ]);
 
 /** 理由的下限：短到「历史遗留」这种词都过不去。 */

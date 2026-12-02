@@ -569,14 +569,26 @@ function checkEntrypoints(entrypoints, names) {
  * @param {Record<string, {what: string, why: string}>} notGates
  * @param {Array<[string, string]>} allScriptRels `[basename, scripts/ 下相对路径]`
  * @param {string[]} gateNames 判据表的 basename 清单
+ * @param {Record<string, {why: string, who: string}>} onDemand 判据表的「按需召唤」条目
  * @returns {{problems: string[], registered: number}}
  */
-function auditNotGates(notGates, allScriptRels, gateNames) {
+function auditNotGates(notGates, allScriptRels, gateNames, onDemand) {
   const problems = [];
   const gateSet = new Set(gateNames);
   const allNames = new Set(allScriptRels.map(([n]) => n));
   for (const [name, rel] of allScriptRels) {
     if (gateSet.has(name) || Object.hasOwn(notGates, name)) {
+      continue;
+    }
+    /* 第三张表：判据表的 `onDemand`（「它是判据，只是不在钩子里」）。
+     *
+     * 没有这一句时，一份「按 §13.5.12 登记为按需召唤」的判据会同时落进两条红：
+     * ⑤ 说它「哪张账上都不存在」（它不在判据表、也不该在 notGates —— 它是判定型），
+     * 而反向那条说「登记了但 scripts 下没有这份判据脚本」（它确实不在判据表里）。
+     * 两条都在说同一件事的两半，而中间那一格没人认。ISSUE #5550 的现场就是这一形：
+     * `recompute-lint.mjs` 是读数入口、按包脚本名点名（于是链上看不见它）、
+     * 却有三态退码（于是 notGates 也不许收它）—— 唯一的合法落点就是 onDemand。 */
+    if (Object.hasOwn(onDemand, name)) {
       continue;
     }
     problems.push(
@@ -671,6 +683,48 @@ const allScriptRels = (function collectAll(dir, prefix = "") {
   return out;
 })(scriptsDir);
 
+/* 「按需召唤」那一格的第二道事实来源：`quality-gate.mjs` 的 gate 表里 `run: false` 的项。
+ *
+ * 为什么要它（ISSUE #5550 首次跑 CI 时的那条红）：`referenced` 是**基名子串**匹配，
+ * 而 `hasExecutor()` 的文本面里就含 `quality-gate.mjs` 全文 —— 于是**任何**在 gate 表上
+ * 露过名字的脚本都「有执行者」，哪怕它那一格写着 `run: false`（`pnpm check:all` 根本不跑它）。
+ * 那句报红（「已登记按需召唤，但它其实有执行者」）在那一形上必然是误报，照着它摘登记
+ * 只会把「谁按需跑它」这一行答案一起丢掉。
+ *
+ * 口径不变、只是把事实取准：gate 表 `run: false` 的项**不是执行者**（它按定义不进 `all`），
+ * 所以登记与它并存是**正确**状态——条件是那一条的 `args` 里真点了这份脚本的路径
+ * （`gateArgsScripts()`）。两边都不许空口：`run: false` 而 `args` 点不中它 ⇒ 仍按「过期负债」报红。 */
+function gateArgsScripts() {
+  const file = path.join(ROOT, "scripts/gates/quality-gate.mjs");
+  if (!fs.existsSync(file)) {
+    return new Set();
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const out = new Set();
+  const start = text.indexOf("const GATES = {");
+  if (start === -1) {
+    return out;
+  }
+  const seg = text.slice(start);
+  /** 每一项的表头位置，用来切出「这一项自己的文本」。 */
+  const heads = [...seg.matchAll(/^ {2}(?<name>[A-Za-z0-9_]+):\s*\{/gm)].map((m) => ({
+    at: m.index ?? 0,
+  }));
+  for (let i = 0; i < heads.length; i += 1) {
+    const body = seg.slice(heads[i].at, heads[i + 1]?.at ?? seg.length);
+    if (!/run:\s*false/.test(body)) {
+      continue;
+    }
+    const args = /args:\s*\[(?<args>[^\]]*)\]/.exec(body);
+    for (const m of (args?.groups?.args ?? "").matchAll(/[A-Za-z0-9_./-]+\.(?:cjs|mjs)/g)) {
+      out.add(m[0].split("/").pop() ?? "");
+    }
+  }
+  return out;
+}
+
+const onDemandByGate = gateArgsScripts();
+
 for (const name of names) {
   const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name)), "utf8");
   const judge = hasExit(src);
@@ -678,7 +732,11 @@ for (const name of names) {
   const registered = Object.hasOwn(ledger.onDemand, name);
 
   if (judge) {
-    if (referenced) {
+    if (referenced && registered && onDemandByGate.has(name)) {
+      /* 「登记为按需召唤」+「gate 表 run:false 那一格点的就是它」= 账实相符。
+       * 它不是「有执行者」的那种负债，所以走这一支而不是下面那条报红。 */
+      report.judgeOrphaned.push(name);
+    } else if (referenced) {
       report.judgeWithExecutor.push(name);
       // ③ 双向：有执行者却仍登记 ⇒ 台账是过期负债
       if (registered) {
@@ -712,9 +770,22 @@ for (const name of names) {
 
 // ⑤ 的扫描面见下方 `notGateAudit`（口径在「扫描面」一节，与 ① 的分界写在注释里）。
 
-// 台账反向：登记了却不存在的脚本 ⇒ 红（防「改名后留下孤儿条目」）
+/* 台账反向：登记了却不存在的脚本 ⇒ 红（防「改名后留下孤儿条目」）。
+ *
+ * 「存在」按 **`scripts/**` 下真有这份文件**判，不按判据表的 basename 判（ISSUE #5550）：
+ * 这个循环紧着 ⑤ 的反向判据（同名的不在表里、也不在 `notGates` 里 ⇒ 红），两条判据要在
+ * —「文件在不在」— 这**同一件事**上同义。此前它比的是 `names`（判据表），于是 ⑤ 允许
+ * 一条「既不在判据表、也不在 notGates」的脚本存在（`recompute-lint.mjs` 这个读数入口就在
+ * 那一格：两侧按包脚本名点名、链上看不见它、按 §13.5.12 登记为按需召唤），
+ * 而这里要它**必须**在判据表里 —— 两句话只能满足一句，任何一组登记都会红其中一条。 */
+const allScriptNames = new Set(allScriptRels.map(([n]) => n));
+/* 「还存不存在」按 `scripts/**` 判，不按判据表的 basename 判（ISSUE #5550）：
+ * 判据表是**两张** —— 门禁链 ∪ 名字族那一张，与 `onDemand`（「它是判据，只是不进钩子」）那一张。
+ * ⑤ 的两条判据认的就是这两张之和（不在两张里 ⇒ 要交代身份），所以这里的「存在」必须同义：
+ * 只比门禁链那一张时，一份按 §13.5.12 登记为按需召唤的判据会同时落进两条相反的红
+ * （⑤ 说它哪张账上都不存在、这里说它登记了却不在判据表里），而两条都在说同一件事的两半。 */
 for (const key of Object.keys(ledger.onDemand)) {
-  if (!names.includes(key)) {
+  if (!allScriptNames.has(key)) {
     problems.push(
       `台账登记了「${key}」，但 scripts/ 下没有这个判据脚本 —— ` +
         `脚本改名 / 删除后要把台账条目一并摘掉`,
@@ -729,7 +800,7 @@ problems.push(...entryAudit.problems);
 
 /* ⑤ 「不是判据」的那张表（ISSUE #5441）：核对**登记面覆盖了没有**（全目录减去判据表）
  * 与**孤儿条目**两向。这条判据只答「每份脚本都在某张账上吗」—— 那是本案的真缺口。 */
-const notGateAudit = auditNotGates(ledger.notGates, allScriptRels, names);
+const notGateAudit = auditNotGates(ledger.notGates, allScriptRels, names, ledger.onDemand);
 problems.push(...notGateAudit.problems);
 
 if (UPDATE) {
@@ -784,10 +855,15 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
+/* 「按需召唤」念的是**台账在册条数**，不是 `judgeOrphaned` 的个数（ISSUE #5550）：
+ * 后者是「有 process.exit 却没执行者」那一支，而一份按 §13.5.12 登记在 `onDemand` 的判据
+ * 只要 gate 表 `run: false` 那一格点的是它（`gateArgsScripts()`），它就走「账实相符」那一支、
+ * 不进 `judgeOrphaned` —— 两句话是同一件事的两半，而屏幕上这一格问的是账。
+ * 用例 `tests/gate-executors.test.ts` 拿台账在册条数比这句话，比的就是这个口径。 */
 console.log(
   `判据执行者台账：${names.length} 份判据脚本 —— ` +
     `判定型有执行者 ${report.judgeWithExecutor.length}、` +
-    `按需召唤 ${report.judgeOrphaned.length}、` +
+    `按需召唤 ${Object.keys(ledger.onDemand).length}、` +
     `入口级登记 ${Object.keys(ledger.entrypoints).length} 份 ${entryAudit.forms} 形、` +
     `报告型自称在跑 0 ✓${vanishedNote(vanishedTests)}`,
 );

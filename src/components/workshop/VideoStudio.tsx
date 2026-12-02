@@ -3,6 +3,17 @@ import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { EmptyState } from "~/components/ui/empty-state";
 import { VideoQualityPanel, hasBlockingQcFailure } from "./VideoQualityPanel";
+import {
+  planRework,
+  selectReworkTargets,
+  reworkKindLabel,
+  type ReworkKind,
+} from "~/lib/workshop/controlled-rework";
+import { recordReworkVersion } from "~/lib/workshop/controlled-rework-store";
+import { getContentVersionSnapshot, recordVersion } from "~/lib/workshop/content-version-store";
+import { versionStackOf } from "~/lib/workshop/content-version";
+import { nextId } from "~/lib/unique-id";
+import { ReworkRegionPicker } from "./ReworkRegionPicker";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import type { Shot } from "~/lib/workshop/types";
@@ -66,6 +77,206 @@ const FPS_OPTIONS = ["8", "12", "16", "24"];
  * 本地通道跑 ComfyUI img2video/txt2video 工作流；API 通道中转到配置的端点
  *（同步 URL 或异步任务）。结果写回 Shot.clipUrl，供成片合成。
  */
+
+/** 生成结果（ISSUE #5506：返修产物版本用）。 */
+export type GenerateClipResult = {
+  newTaskId: string | null;
+  ok: boolean;
+  outputUrl: string | null;
+};
+
+/** 镜头是否处于可返修失败态（失败 / 无产物 / 质检不过）。 */
+function isReworkFailedShot(shot: Shot): boolean {
+  const hasClip = shot.clipStatus === "done" && Boolean(shot.clipUrl);
+  return shot.clipStatus === "failed" || !hasClip || hasBlockingQcFailure([shot]);
+}
+
+type ReworkDeps = {
+  generate: (shot: Shot) => Promise<GenerateClipResult | void>;
+  onNotice: (message: string) => void;
+  runBatch: (fn: () => Promise<void>) => Promise<void>;
+  shots: Array<Shot>;
+};
+
+/**
+ * 受控返修（ISSUE #5506 G-QA-REDO）：仅重跑失败镜。
+ * 判据走 controlled-rework：不覆盖原产物、产出新任务 + parentId 可追溯、参数继承原快照；
+ * 实际生成复用既有 generateClip 任务链，原任务 / 原产物只读、不被改写。
+ */
+/**
+ * 单镜受控返修（ISSUE #5506）：指定动作。
+ * `local-redraw` 的 `region` 归一 0~1；`reseed`/`swap-model` 的 overrides 只动 seed/model、保留构图/参考图/模式；
+ * 不覆盖原产物；先 `planRework` → `recordReworkVersion` 落 G-QA-VER 新版本 → 复用 `generate`。
+ */
+async function reworkOneImpl(
+  deps: ReworkDeps,
+  shot: Shot,
+  kind: ReworkKind,
+  opts: {
+    overrides?: Record<string, unknown>;
+    reason?: string;
+    region?: { height: number; width: number; x: number; y: number };
+  } = {},
+): Promise<void> {
+  const { onNotice, generate } = deps;
+  const originalVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
+    0,
+  )?.version;
+  const plan = planRework({
+    kind,
+    shotId: shot.id,
+    originalTaskId: shot.taskId ?? null,
+    originalSnapshot: shot,
+    newTaskId: nextId("rework-"),
+    newVersionId: nextId("ver-rework-"),
+    createdAt: new Date().toISOString(),
+    reason: opts.reason ?? reworkKindLabel(kind),
+    scope: "single-shot",
+    entityId: shot.id,
+    ...(originalVersion === undefined ? {} : { originalVersion }),
+    ...(opts.overrides === undefined ? {} : { overrides: opts.overrides }),
+    ...(opts.region === undefined ? {} : { region: opts.region }),
+  });
+  recordReworkVersion(plan); // 返修请求版本（父=原版本）
+  if (shot.clipStatus === "running") {
+    onNotice(`受控返修：${reworkKindLabel(kind)}「${shot.id}」已落返修版本；生成中`);
+    return;
+  }
+  const result = await generate(shot);
+  /* 返修**产物**版本：在不覆盖原产物前提下，产物作为新版本追加（父=返修请求版本）。 */
+  if (result?.ok === true) {
+    const parentVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
+      0,
+    )?.version;
+    recordVersion({
+      kind: "shot",
+      entityId: shot.id,
+      reason: `${reworkKindLabel(kind)} 返修产物`,
+      snapshot: {
+        ...shot,
+        ...opts.overrides,
+        ...(opts.region === undefined ? {} : { region: opts.region }),
+        ...(result.outputUrl === null ? {} : { clipUrl: result.outputUrl }),
+        ...(result.newTaskId === null
+          ? {}
+          : { taskId: result.newTaskId, clipTaskId: result.newTaskId }),
+      },
+      ...(parentVersion === undefined ? {} : { parentVersion }),
+    });
+  }
+  onNotice(
+    `受控返修：${reworkKindLabel(kind)}「${shot.id}」；不覆盖原产物，已落新任务 + G-QA-VER 返修请求版本${result?.ok === true ? " + 返修产物版本" : ""}`,
+  );
+}
+
+async function reworkFailedOnlyImpl(deps: ReworkDeps): Promise<void> {
+  const { shots, onNotice, runBatch, generate } = deps;
+  const failedShots = shots.filter(isReworkFailedShot);
+  if (failedShots.length === 0) {
+    onNotice("没有可返修的失败镜");
+    return;
+  }
+  const targetIds = selectReworkTargets(
+    "failed-only",
+    shots.map((shot) => ({ id: shot.id, failed: isReworkFailedShot(shot) })),
+  );
+  const targets = targetIds
+    .map((id) => shots.find((shot) => shot.id === id))
+    .filter((shot): shot is Shot => shot !== undefined);
+  /* 先产出受控返修计划（纯函数，不改原 shot）；真实新任务交由 generate。 */
+  const plans = targets.map((shot) =>
+    planRework({
+      kind: "rerun",
+      shotId: shot.id,
+      originalTaskId: shot.taskId ?? null,
+      originalSnapshot: shot,
+      newTaskId: nextId("rework-"),
+      newVersionId: nextId("ver-rework-"),
+      createdAt: new Date().toISOString(),
+      reason: "仅重跑失败镜",
+      scope: "failed-only",
+      entityId: shot.id,
+    }),
+  );
+  /* 不覆盖原产物：每个返修产物落 G-QA-VER 新版本（父=原版本），不抹历史。 */
+  for (const plan of plans) {
+    recordReworkVersion(plan);
+  }
+  /* 逐镜捕获真实产物；`results` 与 `targets` 对齐。 */
+  const results: Array<GenerateClipResult | null> = targets.map(() => null);
+  await runBatch(() =>
+    runWithConcurrency(targets, WORKSHOP_BATCH_CONCURRENCY, async (shot, index) => {
+      if (shot.clipStatus === "running") {
+        return;
+      }
+      const result = await generate(shot);
+      results[index] = result ?? null;
+    }),
+  );
+  /* 返修**产物**版本：与 `reworkOneImpl` 同口径，不覆盖原产物、不抹历史。 */
+  for (let index = 0; index < targets.length; index += 1) {
+    const shot = targets[index];
+    const result = results[index];
+    if (shot === undefined || result?.ok !== true) {
+      continue;
+    }
+    const parentVersion = versionStackOf(getContentVersionSnapshot().versions, "shot", shot.id).at(
+      0,
+    )?.version;
+    recordVersion({
+      kind: "shot",
+      entityId: shot.id,
+      reason: "仅重跑失败镜 返修产物",
+      snapshot: {
+        ...shot,
+        ...(result.outputUrl === null ? {} : { clipUrl: result.outputUrl }),
+        ...(result.newTaskId === null
+          ? {}
+          : { taskId: result.newTaskId, clipTaskId: result.newTaskId }),
+      },
+      ...(parentVersion === undefined ? {} : { parentVersion }),
+    });
+  }
+  onNotice(
+    `受控返修：${plans.length} 镜仅重跑失败镜；不覆盖原产物，原任务 parentId 可追溯（新任务/原任务变体口径见返修面板）`,
+  );
+}
+
+/** 局部重绘框选区（ISSUE #5506）：渲染 `ReworkRegionPicker`；不发起 IO。 */
+function ReworkRegionPickerSlot({
+  onClose,
+  onConfirmRegion,
+  shotId,
+  shots,
+}: {
+  onClose: () => void;
+  onConfirmRegion: (
+    shot: Shot,
+    region: { height: number; width: number; x: number; y: number },
+  ) => void;
+  shotId: string | null;
+  shots: Array<Shot>;
+}) {
+  if (shotId === null) {
+    return null;
+  }
+  const shot = shots.find((item) => item.id === shotId);
+  const src = shot?.clipUrl ?? shot?.imageUrl ?? "";
+  if (shot === undefined || src === "") {
+    return null;
+  }
+  return (
+    <ReworkRegionPicker
+      alt={shot.id}
+      onCancel={onClose}
+      onConfirm={(region) => {
+        onConfirmRegion(shot, region);
+      }}
+      src={src}
+    />
+  );
+}
+
 export function VideoStudio({
   shots,
   modelSelection,
@@ -91,6 +302,16 @@ export function VideoStudio({
   /* 批处理的忙碌位走唯一出口（规范 16 §16.2.4.71）：复位此前写在循环之后，
    * 循环里抛错就永远停在「批处理中」。 */
   const batch = useBusyAction();
+  /* 局部重绘框选：哪一镜在画矩形（ISSUE #5506 local-redraw region）。 */
+  const [regionPickerShotId, setRegionPickerShotId] = React.useState<string | null>(null);
+
+  /* 受控返修共享依赖（不持有额外 IO）。 */
+  const reworkDeps: ReworkDeps = {
+    shots,
+    onNotice,
+    runBatch: (fn) => batch.run(fn),
+    generate: generateClip,
+  };
 
   /* 生成期轮询的页签门控（ISSUE #4598）：轮询循环是跨渲染的 async 函数，
    * 读不到渲染期的 context 值——可见性走 ref（effect 内同步，不渲染期写 ref）。 */
@@ -134,8 +355,9 @@ export function VideoStudio({
    *
    * 安全阀走 `observeTaskUntilSettled` 的无响应看门狗（#4597）：进展帧续期，
    * 连续 30 分钟静默才触发；触发时先查任务真值对账——其实已成功就采纳产物。 */
-  function runLocalTask(shotId: string, taskId: string): Promise<void> {
-    return new Promise<void>((resolve) => {
+  function runLocalTask(shotId: string, taskId: string): Promise<GenerateClipResult> {
+    return new Promise<GenerateClipResult>((resolve) => {
+      let outputUrl: string | null = null;
       observeTaskUntilSettled({
         taskId,
         timeoutMs: LOCAL_TASK_TIMEOUT_MS,
@@ -146,6 +368,7 @@ export function VideoStudio({
           /* 只收视频产物（#4596）：「排除图片」会把后到的 audio/other 产物
            * 覆盖进 clipUrl，进而污染成片合成的镜头素材。 */
           if (isWantedOutput("video", out)) {
+            outputUrl = out.url;
             patchShot(shotId, { clipUrl: out.url });
           }
         },
@@ -157,7 +380,7 @@ export function VideoStudio({
           if (!r.ok) {
             setShotError(shotId, r.message ?? "视频生成失败");
           }
-          resolve();
+          resolve({ ok: r.ok, newTaskId: taskId, outputUrl });
         },
         onIdleTimeout: (snapshot) => {
           const out =
@@ -167,18 +390,22 @@ export function VideoStudio({
           if (out) {
             flushProgress(shotId, 100);
             patchShot(shotId, { clipStatus: "done", clipUrl: out.url });
-          } else {
+            outputUrl = out.url;
+            resolve({ ok: true, newTaskId: taskId, outputUrl });
+            return;
+          }
+          {
             patchShot(shotId, { clipStatus: "failed" });
             setShotError(shotId, "任务超时（30 分钟无进展）");
           }
-          resolve();
+          resolve({ ok: outputUrl !== null, newTaskId: taskId, outputUrl });
         },
       });
     });
   }
 
   /** 轮询异步 API 视频任务直到 resolve 或超时（约 10 分钟）。 */
-  async function pollApiVideo(shotId: string, remoteTaskId: string): Promise<void> {
+  async function pollApiVideo(shotId: string, remoteTaskId: string): Promise<GenerateClipResult> {
     const deadline = Date.now() + 10 * 60 * 1000;
     let consecutiveErrors = 0;
     while (Date.now() < deadline) {
@@ -204,34 +431,35 @@ export function VideoStudio({
         if (consecutiveErrors >= API_VIDEO_POLL_MAX_CONSECUTIVE_ERRORS) {
           patchShot(shotId, { clipStatus: "failed" });
           setShotError(shotId, errorText(error, `API 视频轮询连续失败 ${consecutiveErrors} 次`));
-          return;
+          return { ok: false, newTaskId: remoteTaskId, outputUrl: null };
         }
         continue;
       }
       if (r.url !== undefined && r.url !== "") {
         patchShot(shotId, { clipStatus: "done", clipUrl: r.url });
-        return;
+        return { ok: true, newTaskId: remoteTaskId, outputUrl: r.url };
       }
       if (!r.pending) {
         patchShot(shotId, { clipStatus: "failed" });
         setShotError(shotId, "API 视频任务已结束但未返回视频");
-        return;
+        return { ok: false, newTaskId: remoteTaskId, outputUrl: null };
       }
     }
     patchShot(shotId, { clipStatus: "failed" });
     setShotError(shotId, "API 视频任务轮询超时");
+    return { ok: false, newTaskId: remoteTaskId, outputUrl: null };
   }
 
-  async function generateClip(shot: Shot): Promise<void> {
+  async function generateClip(shot: Shot): Promise<GenerateClipResult> {
     const prompt = videoPrompt(shot);
     if (!prompt.trim()) {
       setShotError(shot.id, "提示词为空,请先回上一阶段补全镜头信息");
-      return;
+      return { ok: false, newTaskId: null, outputUrl: null };
     }
     /* 门禁放在入口（#4834）：没选模型不带空 workflow id 去拉详情。 */
     if (selectedCandidate === null) {
       setShotError(shot.id, "请先选择视频模型（先选模式：文生视频 / 图生视频…，再选模型）");
-      return;
+      return { ok: false, newTaskId: null, outputUrl: null };
     }
     setShotError(shot.id, undefined);
     patchShot(shot.id, { clipStatus: "running" });
@@ -251,46 +479,49 @@ export function VideoStudio({
         });
         if (submit.url !== undefined && submit.url !== "") {
           patchShot(shot.id, { clipStatus: "done", clipUrl: submit.url });
-        } else if (submit.remoteTaskId !== undefined && submit.remoteTaskId !== "") {
-          await pollApiVideo(shot.id, submit.remoteTaskId);
+          return { ok: true, newTaskId: submit.remoteTaskId ?? null, outputUrl: submit.url };
         }
-      } else {
-        /* 本地模型 = 工作流库工作流（`wf::<id>`）：走本地 ComfyUI 链路。 */
-        const localWorkflowId = selectedCandidate.workflow.id;
-        // 生成出的图片 → ComfyUI 输入目录，好让 LoadImage 节点能用它。
-        const inputImage =
-          shot.imageUrl !== undefined && shot.imageUrl !== ""
-            ? await prepareLocalInputImage(shot.imageUrl)
-            : undefined;
-        /* 封装口径暴露 提示词 / 尺寸 / 首帧 / 时长，其余走工作流默认值。 */
-        const built = await buildLibraryWorkflowInput(localWorkflowId, {
-          prompt,
-          negativePrompt: shot.negativePrompt || undefined,
-          ...(inputImage !== undefined && inputImage !== "" ? { firstFrame: inputImage } : {}),
-          ...(typeof shot.duration === "number" && shot.duration > 0
-            ? { duration: shot.duration }
-            : {}),
-          frames,
-        });
-        /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
-         * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */
-        const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
-        if (unmatchedWarning !== null && unmatchedWarning !== "") {
-          onNotice(unmatchedWarning);
+        if (submit.remoteTaskId !== undefined && submit.remoteTaskId !== "") {
+          return await pollApiVideo(shot.id, submit.remoteTaskId);
         }
-        const input: GenerateInput = built.input;
-
-        const taskId = await startLocalGenerate(
-          withGenerationAttribution(input, { projectId, shotId: shot.id }),
-        );
-        /* 任务 id 随草稿持久化：刷新 / 切页签后重挂载，控制器按它恢复失联任务
-         * （与生图阶段的 taskId 同一机制）。 */
-        patchShot(shot.id, { clipTaskId: taskId });
-        await runLocalTask(shot.id, taskId);
+        return { ok: false, newTaskId: null, outputUrl: null };
       }
+      /* 本地模型 = 工作流库工作流（`wf::<id>`）：走本地 ComfyUI 链路。 */
+      const localWorkflowId = selectedCandidate.workflow.id;
+      // 生成出的图片 → ComfyUI 输入目录，好让 LoadImage 节点能用它。
+      const inputImage =
+        shot.imageUrl !== undefined && shot.imageUrl !== ""
+          ? await prepareLocalInputImage(shot.imageUrl)
+          : undefined;
+      /* 封装口径暴露 提示词 / 尺寸 / 首帧 / 时长，其余走工作流默认值。 */
+      const built = await buildLibraryWorkflowInput(localWorkflowId, {
+        prompt,
+        negativePrompt: shot.negativePrompt || undefined,
+        ...(inputImage !== undefined && inputImage !== "" ? { firstFrame: inputImage } : {}),
+        ...(typeof shot.duration === "number" && shot.duration > 0
+          ? { duration: shot.duration }
+          : {}),
+        frames,
+      });
+      /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
+       * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */
+      const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
+      if (unmatchedWarning !== null && unmatchedWarning !== "") {
+        onNotice(unmatchedWarning);
+      }
+      const input: GenerateInput = built.input;
+
+      const taskId = await startLocalGenerate(
+        withGenerationAttribution(input, { projectId, shotId: shot.id }),
+      );
+      /* 任务 id 随草稿持久化：刷新 / 切页签后重挂载，控制器按它恢复失联任务
+       * （与生图阶段的 taskId 同一机制）。 */
+      patchShot(shot.id, { clipTaskId: taskId });
+      return await runLocalTask(shot.id, taskId);
     } catch (error: unknown) {
       patchShot(shot.id, { clipStatus: "failed" });
       setShotError(shot.id, errorMessage(error, "视频生成失败"));
+      return { ok: false, newTaskId: null, outputUrl: null };
     }
   }
 
@@ -393,7 +624,36 @@ export function VideoStudio({
         </div>
       )}
 
-      {shots.length > 0 && <VideoQualityPanel shots={shots} />}
+      {shots.length > 0 && (
+        <VideoQualityPanel
+          onRework={(kind, shotId) => {
+            const shot = shots.find((item) => item.id === shotId);
+            if (shot === undefined) {
+              return;
+            }
+            if (kind === "local-redraw") {
+              setRegionPickerShotId(shot.id);
+              return;
+            }
+            void reworkOneImpl(reworkDeps, shot, kind);
+          }}
+          onReworkFailed={() => {
+            void reworkFailedOnlyImpl(reworkDeps);
+          }}
+          shots={shots}
+        />
+      )}
+      <ReworkRegionPickerSlot
+        onClose={() => {
+          setRegionPickerShotId(null);
+        }}
+        onConfirmRegion={(shot, region) => {
+          setRegionPickerShotId(null);
+          void reworkOneImpl(reworkDeps, shot, "local-redraw", { region, reason: "局部重绘" });
+        }}
+        shotId={regionPickerShotId}
+        shots={shots}
+      />
       {shots.length > 0 && (
         <p className="text-muted-foreground text-2xs">
           已完成 {doneCount}/{shots.length} 片段 —

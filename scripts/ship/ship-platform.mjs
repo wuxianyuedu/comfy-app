@@ -48,7 +48,7 @@ import { findLandedPull, openScanReadout, scanPullPages } from "./ship-scan.mjs"
 import { PR_ALREADY_OPEN_ERRCODE, readCreatedPullNumber } from "./ship-pull-reuse.mjs";
 import { planCreateBody, updatePullBodyOnReuse, updatePullTitleOnReuse } from "./ship-pr-body.mjs";
 import { diffBaseRef, pickTitle } from "./ship-title.mjs";
-import { syncLocalTrunkAfterMerge } from "./ship-local.mjs";
+import { renderLocalSyncConclusionLines, syncLocalTrunkAfterMerge } from "./ship-sync.mjs";
 import { cnbJson, short } from "./ship-exec.mjs";
 import { reportConflictStage, reportStage } from "./ship-stage.mjs";
 import { DEV_HANDLE_ENV_KEY, handlerLabel } from "./ship-ticket.mjs";
@@ -773,16 +773,12 @@ export function mergeAndVerify(ctx) {
     landed.sha = mergeSha;
     landed.verified = true;
   }
-  /* 本地同步跟 PR 的实际 base 走（#4450）：实现见 `ship-local.mjs` 的 syncLocalTrunkAfterMerge。 */
-  syncLocalTrunkAfterMerge({ run, log, remote, trunk: trunkBranch || "master" });
-  /* 那句边界声明按**这一跳实际做了什么**来说：`--clean-branch` 落地之前它是事实，
-   * 落地之后如果还照原样念，就成了「在这一轮里被自己的下一行推翻」的声明 ——
-   * 形态与 `check-commit-claims.mjs` 治的那一类相同，只是它落在运行期输出里、照不到。 */
-  log(
-    cleanBranch
-      ? "[ship] 本地 master 已同步。远端分支交给下一段（--clean-branch）收。"
-      : "[ship] 本地 master 已同步。远端分支**没删**（这一跳没要 --clean-branch）。",
-  );
+  /* 本地同步跟 PR 的实际 base 走（#4450）：结论行按**这次同步的真实结果**分岔
+   *（ISSUE #5559），实现见 `ship-sync.mjs`；合并验真的结论不依赖这一步。 */
+  const trunk = trunkBranch || "master";
+  const localSync = syncLocalTrunkAfterMerge({ run, log, remote, trunk });
+  for (const line of renderLocalSyncConclusionLines({ ...localSync, remote, trunk, cleanBranch }))
+    log(line);
   return CODE.GREEN;
 }
 

@@ -97,7 +97,7 @@ export function HistoryList({
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
       className="px-4 pt-4 pb-6 sm:px-8 sm:pt-5 sm:pb-8"
-      width="wide"
+      width="full"
     >
       {/* ── Header：标题与侧栏 / 页签同一个出处（`pageHeaderTitle`）。
              这一屏**没有** `viewLabel`：此前页头写「历史记录」，与侧栏 / 页签的
@@ -136,7 +136,12 @@ export function HistoryList({
           前者是 variant 轴取值、不是 className 类，样式表无此规则，选中项无底色、白字压页面底（ISSUE #1925）；
           计数徽标 `bg-subtle5` 同为不存在的类。
           现交给 ui/select-chip（全库唯一「一排选一个」实现）：aria-checked 驱动四层选中态，且自带同值 hover。 */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      {/* #5606：筛选 / 显示偏好这一行不跟着列表滚走。负边距把背景铺到文档列的
+          左右内边距上，滚动时下面经过的卡片不会从缝里透出来。 */}
+      <div
+        className="bg-canvas z-canvas-max sticky top-0 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 px-4 pt-3 pb-3 sm:-mx-8 sm:px-8"
+        data-sticky-filters="true"
+      >
         <div aria-label="按状态筛选任务" className="flex flex-wrap gap-2" role="radiogroup">
           {FILTERS.map((filterOption) => {
             const isActive = c.filter === filterOption.key;

@@ -10,7 +10,8 @@ vi.mock("@formkit/auto-animate/react", () => ({
   useAutoAnimate: () => [animateRef, vi.fn()],
 }));
 
-const { HistoryVirtualCardGrid } = await import("./HistoryVirtualCardGrid");
+const { HistoryVirtualCardGrid, estimateHistoryRowHeight } =
+  await import("./HistoryVirtualCardGrid");
 
 afterEach(() => {
   cleanup();
@@ -58,6 +59,13 @@ function renderGrid(
 function mountedRefCalls(): number {
   return animateRef.mock.calls.filter(([el]) => el !== null).length;
 }
+
+describe("estimateHistoryRowHeight（#5605）", () => {
+  it("按悬停档取实测行高，不再用 210px 估计在 4 列悬停档每行多算 59px", () => {
+    expect(estimateHistoryRowHeight(true)).toBe(151);
+    expect(estimateHistoryRowHeight(false)).toBe(242);
+  });
+});
 
 describe("HistoryVirtualCardGrid（大列表不挂 FLIP）", () => {
   it("超过 30 张卡时不把 animate ref 挂到列表上", () => {

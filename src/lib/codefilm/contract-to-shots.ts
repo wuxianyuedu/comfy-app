@@ -3,7 +3,9 @@
  * 合同是「代码」，Shot 是工坊与 production.shots 既有的真值形状。这一层只做形状
  * 翻译，不写库、不调 LLM、不碰 task 表 —— 落库由调用方（P1 的 orchestrator）负责。
  *
- * 输出保持 `shotInputSchema` 的形状：调用方可直接交给 `shotListInputSchema.parse`。 */
+ * 输出保持 `shotSchema` 的形状：调用方逐条过 `shotSchema.parse`（读侧 / 持久化
+ * schema，保留 prompt / negativePrompt；写侧 `shotInputSchema` 会把提示词强制清空，
+ * 不能用来接这一层，ISSUE #5536）。 */
 import type { CodeFilmContract } from "./contract-schema";
 import { expandKeyframes } from "./keyframe-expander";
 import { buildShotPrompt, CODEFILM_NEGATIVE_PROMPT } from "./contract-to-runs";

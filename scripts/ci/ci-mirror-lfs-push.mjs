@@ -33,6 +33,33 @@
  * `Connection was reset` 一次 0.3s ⇒ **6s 就交账**。现在整档（主路径 + 可能的回退）
  * 共用 `LFS_PUSH_RETRY_BUDGET_MS` = 60s、至多 5 次；常量与取法在
  * `ci-mirror-retry-policy.mjs`。**两跳共用一个窗口**，不各领一份叠成 120s。
+ *
+ * ## 第 11 条：目标只能用**具名 remote**，不能是裸 URL（ISSUE #5534）
+ *
+ * 现场（`cnb-qtc-1k8o156vd` 的 `GitHub master 镜像` 格）：refs 推通了，LFS 那一跳一直是
+ * 通用失败，原文两行 ——
+ *   `Remote "<url>" does not support the Git LFS locking API.` +
+ *   `missing protocol: ""`（或 `EOF`）。
+ *
+ * 根因：`git lfs push <url> HEAD` 里那个 `<url>` 是**裸 URL**，而 git-lfs 从这个 URL
+ * 派生不出 remote 名（`lfs/<url>.locksverify` 那一条配置的键里 remote 段是空串，
+ * 见它自己打出来的 `git config lfs..locksverify false`）。派生不出 ⇒ 它回退到
+ * 「拿本地 remote 去匹配这个 URL」，匹配不上就**一次 batch 请求都发不出去**：
+ * 锁 API 那句 + `missing protocol: ""` 合起来说的是「我不知道该往哪发」，
+ * 不是「GitHub 不支持锁」。本地用裸路径裸 URL 逐条复现过（见
+ * `tests/ci-github-mirror-push.test.ts` 的那一组）：同一个仓库、同一批对象，
+ * 换成具名 remote 一次就通、对象确实落到远端；继续用裸 URL 重试多少次都同形。
+ *
+ * 所以这一跳**先挂一枚一次性 remote**（{@link MIRROR_REMOTE_NAME}，URL 带凭据）再按
+ * 名字推，收尾必拆（{@link detachMirrorRemote}）。顺带还落了第 12 条：锁 API 显式关掉。
+ *
+ * ## 第 12 条：`lfs.locksverify=false`（同一条现场的回声）
+ *
+ * git-lfs 自己给的下一动作就是这一条 —— 仓库没开 LFS 锁 API（或本格只用 `push`
+ * 那一面）时它只打一句提醒，但那句提醒混在真失败里读起来像根因。显式关掉之后
+ * 「锁 API 不支持」就不会再出现在这一格的日志里，真失败那一行才看得见。
+ * 键的形态是 `lfs.<remote 名>.locksverify`（git-lfs 3.x 按 remote 名收口），
+ * 加在同一枚 `-c` 上，同样不落盘。
  */
 import { classifyLfsPushFailure, parseLfsObjectCount } from "./ci-mirror-failure-report.mjs";
 import { LFS_PUSH_MAX_ATTEMPTS, LFS_PUSH_RETRY_BUDGET_MS } from "./ci-mirror-retry-policy.mjs";
@@ -41,18 +68,45 @@ import { LFS_PUSH_MAX_ATTEMPTS, LFS_PUSH_RETRY_BUDGET_MS } from "./ci-mirror-ret
 const CODE = { FAIL: 1, OK: 0 };
 
 /**
- * 第二跳（LFS 对象推送）的完整参数表（文件头第 9 条）。
+ * 这一跳挂的那枚一次性 remote 名（文件头第 11 条）。
+ *
+ * 为什么不用 `origin` / `mirror` 那类「顺手」的名字：平台检出里可能根本没有 remote，
+ * 也可能有一个与本格无关的 `origin`（属于本仓，不是镜像仓）。名字专属就不会撞上，
+ * 而收尾要拆掉它 —— `pnpm deps:guard` 之外，任何「改了检出状态却没收尾」的东西
+ * 都会在下一次跑里变成难认的读数。
+ */
+export const MIRROR_REMOTE_NAME = "comfy-mirror";
+
+/**
+ * 第二跳（LFS 对象推送）的完整参数表（文件头第 9 / 11 / 12 条）。
  *
  * 与 {@link pushArgs} 同一纪律：`-c core.hooksPath=` 不带本仓钩子（pre-push 那一条
- * 对「在镜像仓写对象」没有管辖权）。**不带 `--all`**：`git lfs push <url> HEAD` 的语义
+ * 对「在镜像仓写对象」没有管辖权）。**不带 `--all`**：`git lfs push <remote> HEAD` 的语义
  * 是「HEAD 可达且远端还没有的对象」—— 增量由 git-lfs 自己按 LFS API 对账，存量历史
  * 不重复计带宽。`HEAD` 本地可解析（PR 事件上是平台合成的 merge 提交，工作区跑的就是它）。
  *
- * @param {string} url 带凭据的推送 URL（与内容推送同一条认证路径）
+ * 目标参数是**具名 remote** 而不是 URL（文件头第 11 条）：裸 URL 派生不出 remote 名，
+ * git-lfs 因此发不出 batch 请求。`lfs.locksverify=false` 跟着同一条 `-c` 走（第 12 条）。
+ *
+ * @param {string} remote 已挂好的 remote 名（{@link MIRROR_REMOTE_NAME}）
  * @returns {string[]} git 参数表
  */
-export function lfsPushArgs(url) {
-  return ["-c", "core.hooksPath=", "lfs", "push", url, "HEAD"];
+export function lfsPushArgs(remote) {
+  return ["-c", "core.hooksPath=", "-c", lfsLockVerifyOff(remote), "lfs", "push", remote, "HEAD"];
+}
+
+/**
+ * 「关掉这一枚 remote 的 LFS 锁校验」的那条 `-c` 配置（文件头第 12 条）。
+ *
+ * git-lfs 3.x 的键按 remote 名收口：`lfs.<remote>.locksverify`。同一个键它也接受
+ * 不带 remote 段的 `lfs.locksverify`，但那是**全局**语义、与我们「只影响这一次调用」
+ * 的纪律对不上；带 remote 名的形态才只落在这一枚 remote 上。
+ *
+ * @param {string} remote remote 名
+ * @returns {string} `lfs.<remote>.locksverify=false`
+ */
+export function lfsLockVerifyOff(remote) {
+  return `lfs.${remote}.locksverify=false`;
 }
 
 /**
@@ -67,15 +121,28 @@ export function lfsPushArgs(url) {
  *
  * 清单为空 ⇒ 返回 `null`：那时没有可推的对象，回退本身没有对象，交账仍按原失败。
  *
- * @param {string} url 带凭据的推送 URL（与内容推送同一条认证路径）
+ * 目标同样只能是**具名 remote**（文件头第 11 条）—— 回退换的是「推哪些对象」，
+ * 不换「往哪发」；裸 URL 那一形在这一条上也同样发不出 batch 请求。
+ *
+ * @param {string} remote 已挂好的 remote 名（{@link MIRROR_REMOTE_NAME}）
  * @param {string[]} oids 对象 OID 清单（非空）
  * @returns {string[] | null} git 参数表；清单为空时为 `null`
  */
-export function lfsObjectIdPushArgs(url, oids) {
+export function lfsObjectIdPushArgs(remote, oids) {
   if (oids.length === 0) {
     return null;
   }
-  return ["-c", "core.hooksPath=", "lfs", "push", "--object-id", url, ...oids];
+  return [
+    "-c",
+    "core.hooksPath=",
+    "-c",
+    lfsLockVerifyOff(remote),
+    "lfs",
+    "push",
+    "--object-id",
+    remote,
+    ...oids,
+  ];
 }
 
 /**
@@ -105,6 +172,55 @@ export function parseLfsObjectIds(text) {
 }
 
 /**
+ * 挂上那一枚一次性 remote（文件头第 11 条）。
+ *
+ * 先拆后挂：上一跑的异常退出可能留下同名的 remote（平台池的容器一般不跨跑复用，但
+ * 「不会留下」是推断，「先拆一次」是判据）。`--force` 的 `add` 不覆盖已存在的同名 remote，
+ * 所以这一步不能省。
+ *
+ * @param {{label: string, log: (line: string) => void, prefix: string, remote: string,
+ *   runGit: Function, sanitize: (text: string, secret: string) => string, token: string,
+ *   url: string}} ctx
+ * @returns {{ok: true, note: string} | {ok: false, note: string}} 挂上了没有 + 一句读数
+ */
+export function attachMirrorRemote(ctx) {
+  const { label, log, prefix, remote, runGit, sanitize, token, url } = ctx;
+  runGit(["remote", "remove", remote]);
+  const added = runGit(["remote", "add", remote, url]);
+  if (added.code === 0) {
+    return {
+      ok: true,
+      note: `LFS 目标改成具名 remote \`${remote}\`（裸 URL 派生不出 remote 名，git-lfs 会发不出 batch 请求）`,
+    };
+  }
+  const text = sanitize(`${added.stdout}\n${added.stderr}`, token).trim();
+  log(
+    `[${prefix}] ${label}\`git remote add ${remote}\` 失败（exit ${String(added.code)}）：${text || "（没读到原话）"}`,
+  );
+  return { ok: false, note: `挂不上 remote \`${remote}\` ⇒ 这一跳没有可发的目标` };
+}
+
+/**
+ * 拆掉那一枚一次性 remote（文件头第 11 条）。
+ *
+ * **无条件跑**（成功失败都跑）：它写的是检出状态，不收尾就会留给下一段（同一工作区里
+ * 后续步骤）一个带凭据的 remote 配置 —— 那是硬规则 17 在意的那一类残留。
+ * 拆不掉只记一行，不改退码：这一步不是判据。
+ *
+ * @param {{log: (line: string) => void, prefix: string, remote: string, runGit: Function}} ctx
+ * @returns {void}
+ */
+export function detachMirrorRemote(ctx) {
+  const { log, prefix, remote, runGit } = ctx;
+  const removed = runGit(["remote", "remove", remote]);
+  if (removed.code !== 0) {
+    log(
+      `[${prefix}] 收尾：\`git remote remove ${remote}\` 没成功（exit ${String(removed.code)}）—— 这一格不改退码，但那份带凭据的 remote 配置还在检出里，下一段步骤要看一眼`,
+    );
+  }
+}
+
+/**
  * 内容推送成功后那一跳：把 LFS 对象也送过去（文件头第 9 条）。
  *
  * 失败 ⇒ `CODE.FAIL`，由调用方**不派发**：refs 已在而对象不在，GitHub 侧 checkout
@@ -115,9 +231,10 @@ export function parseLfsObjectIds(text) {
  * @param {{log: (line: string) => void, prefix: string, runGit: Function,
  *   sleep: (ms: number) => Promise<void>, token: string, url: string,
  *   runGitWithRetry: Function, sanitize: (text: string, secret: string) => string,
- *   maxAttempts?: number}} ctx
+ *   maxAttempts?: number, remote?: string}} ctx
  *   `maxAttempts` 是尝试上限覆盖：托管机实验的 once 档传 1（ISSUE #3346，三跳各只试一次）；
- *   缺省 {@link LFS_PUSH_MAX_ATTEMPTS}
+ *   缺省 {@link LFS_PUSH_MAX_ATTEMPTS}。`remote` 是要挂的那枚 remote 名，缺省
+ *   {@link MIRROR_REMOTE_NAME}；挂不上（或拆不掉）只记读数，不改这一跳的判据
  * @returns {Promise<{attempts: number, code: number, elapsedMs: number,
  *   failure: ReturnType<typeof classifyLfsPushFailure> | null, objects: string | null,
  *   retriedByObjectId: boolean}>}
@@ -135,11 +252,87 @@ export async function pushLfsObjects(ctx) {
     runGitWithRetry,
     sanitize,
     maxAttempts: attemptsCap = LFS_PUSH_MAX_ATTEMPTS,
+    remote = MIRROR_REMOTE_NAME,
   } = ctx;
   const startedAt = Date.now();
+  /* 第 11 条：目标只是具名 remote。挂不上就如实说「这一跳没有可发的目标」并交账 ——
+   * 继续拿裸 URL 推只会把同一句 `missing protocol` 再念一遍（那正是 #5534 的现场）。 */
+  const attached = attachMirrorRemote({
+    label: "LFS 推送：",
+    log,
+    prefix,
+    remote,
+    runGit,
+    sanitize,
+    token,
+    url,
+  });
+  if (!attached.ok) {
+    return {
+      attempts: 0,
+      code: CODE.FAIL,
+      elapsedMs: Date.now() - startedAt,
+      /* 这一形没有 git-lfs 原话（连 remote 都没挂上），别塞给 `classifyLfsPushFailure`
+       * 让它按「其他」念一句「看上一行 git-lfs 原话」—— 上一行是我们自己的读数，
+       * 不是 git-lfs 的话。直接给这一形专属的类别与下一动作。 */
+      failure: {
+        evidence: attached.note.slice(0, 160),
+        kind: "REMOTE_ATTACH",
+        label: "LFS 目标 remote 挂不上",
+        next: `这一跳得先挂一枚具名 remote（\`git remote add ${remote} <url>\`）才能发出 batch 请求（裸 URL 派生不出 remote 名，见 ci-mirror-lfs-push.mjs 文件头第 11 条）⇒ 上面那一行是 \`git remote add\` 的原话，按它查（检出是不是只读 / \`.git\` 是不是不存在 / 同名 remote 拆不掉）`,
+        short: "查 `git remote add` 那一行的原话（重试无用）",
+      },
+      objects: null,
+      retriedByObjectId: false,
+    };
+  }
+  log(`[${prefix}] ${attached.note}`);
+  try {
+    return await runLfsPushAttempts({
+      attemptsCap,
+      log,
+      prefix,
+      remote,
+      runGit,
+      runGitWithRetry,
+      sanitize,
+      sleep,
+      startedAt,
+      token,
+    });
+  } finally {
+    /* 收尾必跑（第 11 条）：成功失败都拆，别把带凭据的 remote 配置留给同一工作区的下一段。 */
+    detachMirrorRemote({ log, prefix, remote, runGit });
+  }
+}
+
+/**
+ * `pushLfsObjects` 的主体：主路径 + 可能的 `--object-id` 回退（拆成一个函数只为一件事 ——
+ * remote 的挂与拆要成对，而主体里有多条提前 `return`；`try/finally` 才保证拆得掉）。
+ *
+ * @param {{attemptsCap: number, log: (line: string) => void, prefix: string, remote: string,
+ *   runGit: Function, runGitWithRetry: Function, sanitize: (text: string, secret: string) => string,
+ *   sleep: (ms: number) => Promise<void>, startedAt: number, token: string}} ctx
+ * @returns {Promise<{attempts: number, code: number, elapsedMs: number,
+ *   failure: ReturnType<typeof classifyLfsPushFailure> | null, objects: string | null,
+ *   retriedByObjectId: boolean}>}
+ */
+async function runLfsPushAttempts(ctx) {
+  const {
+    attemptsCap,
+    log,
+    prefix,
+    remote,
+    runGit,
+    runGitWithRetry,
+    sanitize,
+    sleep,
+    startedAt,
+    token,
+  } = ctx;
   /** 整档（主路径 + 可能的 --object-id 回退）还剩下多少预算：两跳共用一份，不各领一份。 */
   const budgetLeft = () => Math.max(0, LFS_PUSH_RETRY_BUDGET_MS - (Date.now() - startedAt));
-  const lfs = await runGitWithRetry(lfsPushArgs(url), {
+  const lfs = await runGitWithRetry(lfsPushArgs(remote), {
     budgetMs: budgetLeft(),
     label: "LFS 推送",
     log,
@@ -170,7 +363,7 @@ export async function pushLfsObjects(ctx) {
       "--long",
     ]);
     const oids = listed.code === 0 ? parseLfsObjectIds(sanitize(listed.stdout, token)) : [];
-    const fallbackArgs = lfsObjectIdPushArgs(url, oids);
+    const fallbackArgs = lfsObjectIdPushArgs(remote, oids);
     if (fallbackArgs === null) {
       log(
         `[${prefix}] LFS 推送：本地 ref 枚举不到，且 \`git lfs ls-files --long\` 也读不到对象 OID（exit ${String(listed.code)}）⇒ 回退没有对象，按原失败交账`,

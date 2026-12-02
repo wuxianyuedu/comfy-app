@@ -3,10 +3,11 @@
  * 最贵的失效是读错字段却不报错：`status:200` 当终态、并行会话挑错 build、「没列表」≠「没我这条」（ISSUE #2027 实测）。
  * 故负控制各留一条；新增组第一步问 `getCurrentTest()?.result?.state` —— vitest 5 的 `-t` 不跳未命中用例体，`passed` 里混着没断言过的绿。
  */
+import { spawnSync } from "node:child_process";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, TestRunner } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, TestRunner, vi } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
@@ -18,6 +19,8 @@ type FakeResult = {
   status: number;
   stderr: string;
   stdout: string;
+  /** 二进制档（`encoding: "buffer"`）的原字节 —— `git archive` 的 tar 流走这一路（ISSUE #5560）。 */
+  stdoutBytes?: Buffer;
 };
 
 /** `check-deps-freshness.mjs --json` 的「一致」读数（阶段 0 读它，见 ISSUE #2390）。 */
@@ -85,6 +88,10 @@ import {
   splitStagedNames,
   staleBaseReading,
 } from "../scripts/ship/ship-local.mjs";
+import {
+  renderLocalSyncConclusionLines,
+  syncLocalTrunkAfterMerge,
+} from "../scripts/ship/ship-sync.mjs";
 /* 旗标层单独一份（ISSUE #2491）：这一族的用例读的是「命令行长什么样」，不是「执行者给了什么读数」。 */
 import {
   flagConflicts,
@@ -93,7 +100,7 @@ import {
   parseIssueNumberToken,
   singleActionSettled,
 } from "../scripts/ship/ship-args.mjs";
-import { pushBudgetMs } from "../scripts/ship/ship-exec.mjs";
+import { commitBudgetMs, pushBudgetMs } from "../scripts/ship/ship-exec.mjs";
 import { noCommitTitleFallback } from "../scripts/ship/ship-title.mjs";
 import {
   buildPullBody,
@@ -1066,6 +1073,17 @@ describe("push 预算随复算预算走 + 预算砍的尸检行（ISSUE #4753）
     expect(pushBudgetMs({ COMFY_PREMERGE_TIMEOUT_MS: "1000" })).toBe(780_000);
   });
 
+  it("commitBudgetMs：默认 600s —— 慢机 D0 的 322~381s 不再被 180s 砍", () => {
+    expect(commitBudgetMs({})).toBe(600_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: undefined })).toBe(600_000);
+  });
+
+  it("commitBudgetMs：可用 COMFY_PRECOMMIT_TIMEOUT_MS 抬，非法值回落默认", () => {
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "900000" })).toBe(900_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "abc" })).toBe(600_000);
+    expect(commitBudgetMs({ COMFY_PRECOMMIT_TIMEOUT_MS: "1000" })).toBe(600_000);
+  });
+
   it("pushFailureNote：预算砍（ETIMEDOUT）给尸检话术 —— 测量没发生，不是复算红", () => {
     const note = pushFailureNote({ status: -1, stdout: "", stderr: "", error: "ETIMEDOUT" });
     expect(note).toContain("ETIMEDOUT");
@@ -1119,7 +1137,9 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
   function makeCtx(opts: { adds: Array<string>; dirty: Dirty; staged?: Array<string> }) {
     const logs: Array<string> = [];
     const calls: Array<string> = [];
-    const run = (cmd: string, args: Array<string>) => {
+    const optsSeen: Array<{ timeoutMs?: number } | undefined> = [];
+    const run = (cmd: string, args: Array<string>, runOpts?: { timeoutMs?: number }) => {
+      optsSeen.push(runOpts);
       calls.push([cmd, ...args].join(" "));
       if (cmd === "git" && args[0] === "status") {
         /* 按路径限定查询：输出非空 = 这条路径还有可提交的差异。 */
@@ -1157,7 +1177,7 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
       run,
       relay: () => undefined,
     };
-    return { calls, logs, ctx };
+    return { calls, logs, ctx, optsSeen };
   }
 
   it("点名全在 HEAD + 树上有他人脏文件 ⇒ 跳过提交段（不发起 commit、不碰 git add），树上的改动被读出来", () => {
@@ -1207,6 +1227,18 @@ describe("runCommitStage：--add 点名的改动已全部在 HEAD ⇒ 跳过提�
     const line = logs.join("\n");
     expect(line).toContain("已全部在 HEAD");
     expect(line).not.toContain("另有");
+  });
+
+  it("git commit 带单独的墙钟预算（#5585）：慢机 D0 不被 180s 砍", () => {
+    const { calls, ctx, optsSeen } = makeCtx({
+      adds: ["src/a.ts"],
+      dirty: { "src/a.ts": " M src/a.ts" },
+    });
+    runCommitStage(ctx);
+    const commitIdx = calls.findIndex((c) => c.startsWith("git commit"));
+    expect(commitIdx).toBeGreaterThanOrEqual(0);
+    expect(optsSeen[commitIdx]?.timeoutMs).toBe(commitBudgetMs(process.env));
+    expect(optsSeen[commitIdx]?.timeoutMs).toBeGreaterThan(180_000);
   });
 });
 
@@ -8288,6 +8320,8 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     status: number;
     stderr: string;
     stdout: string;
+    /** 二进制档（`encoding: "buffer"`）的原字节 —— `git archive` 的 tar 流走这一路。 */
+    stdoutBytes?: Buffer;
   };
 
   /** 现场形状。 */
@@ -8310,6 +8344,12 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     frags?: Array<string>;
     /** 当前顶端那一笔的 subject（`log -1 --pretty=%s`）—— 默认给一个合并节点形状。 */
     headSubject?: string;
+    /**
+     * 合并态复算那一格（ISSUE #5560）怎么答。默认 `"clean"`：`merge-tree` 给一棵树、
+     * 快照装配得出来、两条登记过的判据在那棵树上退 0 —— 也就是「假定它是绿的」。
+     * `"no-git"` 演「这台机器的 git 没有 `--write-tree`」那一形（退 129 ⇒ 念「不可测」）。
+     */
+    mergeState?: "clean" | "no-git";
     /** 直接覆盖 `git status --porcelain` 的返回（喂非默认形状，见 #2073 那格）。 */
     porcelain?: string;
     /** `show-ref --verify` 查得到那个 ref（--branch 那一跳的「名字已被占用」形态）。 */
@@ -8320,6 +8360,13 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     /** HEAD 的上游（`git rev-parse --abbrev-ref --symbolic-full-name @{u}`）。 */
     upstream?: string | null;
   };
+
+  /** 一份合法的空 tar（只需造一次：`tar -c -T /dev/null` 常量输出）。 */
+  let emptyTarCache: Buffer | null = null;
+  function EMPTY_TAR(): Buffer {
+    emptyTarCache ??= spawnSync("tar", ["-c", "-T", "/dev/null"]).stdout ?? Buffer.alloc(0);
+    return emptyTarCache;
+  }
 
   /**
    * 造一个 git / cnb / node 的替身，并**记录每一次调用**。
@@ -8422,6 +8469,30 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
        * 所以夹具要答那份形状：只回一句 "OK" 会被读成「读数不完整」（`unknown` ⇒ 落 2）。 */
       if (cmd === "node" && key.includes("check-deps-freshness")) {
         return ok(FRESH_OK);
+      }
+      /* 合并态复算那一格（ISSUE #5560）：夹具**树造不出来**（老 git 的形态）⇒ 它落
+       * 「没跑起来」家族，既不念成红也不念成绿。这一段要显式给 —— 缺了它 `merge-tree`
+       * 会落到后面某条通用分支上拿到 0，ship 接着去 `git archive` 一棵不存在的树，
+       * 而这一格和那些用例要钉的东西无关。 */
+      /* 合并态复算那一格（ISSUE #5560）：默认**绿**（树造得出来、装配得起来、判据退 0）。
+       * 「没跑起来」那一条只由点名 `mergeState: "no-git"` 的用例演 —— 让它成为默认会让
+       * 每一条碰阶段 0 的用例都压一个 `NOT_RUN`，那与它们要钉的东西无关。 */
+      if (cmd === "git" && key.startsWith("merge-tree")) {
+        return env.mergeState === "no-git"
+          ? { status: 129, stdout: "", stderr: "unknown option `write-tree'", error: null }
+          : ok(`${"c".repeat(40)}\n`);
+      }
+      if (cmd === "git" && key.startsWith("archive")) {
+        /* 合法的空归档（`tar -c -T /dev/null` 的字节）—— 二进制档要真字节，空串会被
+         * `tar -x` 判成「这不是归档」（exit 2）。 */
+        return { ...ok(""), stdoutBytes: EMPTY_TAR() };
+      }
+      if (cmd === "git" && key.startsWith("cat-file blob")) {
+        return ok("{}");
+      }
+      /* 快照上那两条判据：`--root <快照>` 是它们的唯一输入面。 */
+      if (cmd === "node" && key.includes("--root")) {
+        return ok("");
       }
       /* ── 整链形状（`chain: true` 才答）───────────────────────────
        * 默认不答，是为了不惊动已有那些用例：它们中好几条判的正是「建 PR 那一跳的
@@ -8636,7 +8707,22 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     const { tmpRoot, gitDir } = proofRoot("chain-clean");
     try {
       const heard: Array<string> = [];
-      const { run, calls } = fake({ chain: true });
+      const fakeRun = fake({ chain: true });
+      /* 合并态复算那一跳要一条**真 tar 流**（`runGateStep` 的二进制档直接把它喂给
+       * `tar -x`），而假执行者给不出字节 —— 这一跳换成真 `git archive` 一段空归档，
+       * 其余仍走假执行者（这一格钉的是整链的顺序，不是复算本身）。 */
+      const emptyTar = spawnSync("tar", ["-c", "-T", "/dev/null"], { cwd: tmpRoot });
+      const run = (cmd: string, args: Array<string>) =>
+        cmd === "git" && args.join(" ").startsWith("archive")
+          ? {
+              status: 0,
+              stdout: "",
+              stderr: "",
+              error: null,
+              stdoutBytes: emptyTar.stdout ?? Buffer.alloc(0),
+            }
+          : fakeRun.run(cmd, args);
+      const { calls } = fakeRun;
       const code = await main({
         root: tmpRoot,
         run,
@@ -9146,13 +9232,15 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
         commitStatus: 1,
         commitStderr: "[pre-commit] ✗ 组 C 失败",
       });
+      const heard: string[] = [];
       const code = await main({
         root: tmpRoot,
         run,
-        log: () => undefined,
+        log: (l: string) => heard.push(l),
         probeCnb: () => true,
         args: ['--message=第一行\n\n正文带换行与 "引号" 和 `反引号`'],
       });
+      console.log("HEARD", heard.join("\n"));
       expect(code).toBe(CODE.RED);
       const commitCall = calls.find((c) => c.startsWith("git commit"));
       expect(commitCall, "没调到 git commit").toBeTruthy();
@@ -10087,14 +10175,26 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
             };
           }
           if (cmd === "git" && key.includes("merge-tree")) {
-            /* 真实形状：退 1 = 有冲突；stdout = tree OID + 逐行文件名 + 空行 + informational。 */
-            return {
-              status: 1,
-              stdout:
-                "a6348597d63a8c5d94c0f1b98f20da0aebce55c6\nsrc/a.ts\nsrc/b.ts\n\nAuto-merging src/a.ts\nCONFLICT (content): Merge conflict in src/a.ts\n",
-              stderr: "",
-              error: null,
-            };
+            /* 两个调用点问的是**同一个命令的两种形态**，答的却是两件事：
+             *   · 合并态复算（ISSUE #5560）：`merge-tree --write-tree <基线> HEAD` ——
+             *     它问「合并态那棵树造不造得出」；这里答「造得出」；
+             *   · 冲突面探测（`ship-stage.mjs`）：同一个命令 + `--name-only`（还带
+             *     `-c core.quotePath=false`）—— 它问「哪些文件在打架」；这里答 2 个。
+             * 真实形状：退 1 = 有冲突；stdout = tree OID + 逐行文件名 + 空行 + informational。 */
+            return args[0] === "merge-tree"
+              ? {
+                  status: 0,
+                  stdout: `${"c".repeat(40)}\n`,
+                  stderr: "",
+                  error: null,
+                }
+              : {
+                  status: 1,
+                  stdout:
+                    "a6348597d63a8c5d94c0f1b98f20da0aebce55c6\nsrc/a.ts\nsrc/b.ts\n\nAuto-merging src/a.ts\nCONFLICT (content): Merge conflict in src/a.ts\n",
+                  stderr: "",
+                  error: null,
+                };
           }
           return base.run(cmd, args);
         };
@@ -12175,5 +12275,99 @@ describe("noCommitOutsideHeadReading：HEAD 之外改动面的纯函数读数（
     expect(lines[2]).toContain("src/b.ts");
     expect(lines[3]).toContain("??.md");
     expect(lines.join("\n")).toContain("平台不会看到");
+  });
+});
+
+describe("本地同步结论按真实结果分岔（ISSUE #5559）", () => {
+  type SyncResult = { error: string | null; status: number; stderr: string; stdout: string };
+
+  /** 按 git 子命令派发的假执行器；只回答 checkout / pull。 */
+  function makeSyncRun(rows: Partial<Record<"checkout" | "pull", Partial<SyncResult>>> = {}) {
+    const calls: Array<Array<string>> = [];
+    const run = (_cmd: string, args: Array<string>) => {
+      calls.push(args);
+      const key = args[0] === "checkout" || args[0] === "pull" ? args[0] : null;
+      const row = key === null ? undefined : rows[key];
+      return {
+        status: row?.status ?? 0,
+        stdout: row?.stdout ?? "",
+        stderr: row?.stderr ?? "",
+        error: row?.error ?? null,
+      };
+    };
+    return { calls, run };
+  }
+
+  it("checkout + pull 都成功 ⇒ 才念「已同步」", () => {
+    const { calls, run } = makeSyncRun();
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result).toEqual({ ok: true, reason: null });
+    expect(calls).toEqual([
+      ["checkout", "master"],
+      ["pull", "--ff-only", "origin", "master"],
+    ]);
+    expect(
+      renderLocalSyncConclusionLines({
+        ...result,
+        remote: "origin",
+        trunk: "master",
+        cleanBranch: true,
+      }).join("\n"),
+    ).toContain("本地 master 已同步");
+  });
+
+  it("pull 退 128 ⇒ 念「未同步」+ git 原话 + 出口，绝不再说「已同步」", () => {
+    const { run } = makeSyncRun({
+      pull: { status: 128, stderr: "fatal: Not possible to fast-forward, aborting.\n" },
+    });
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("fatal: Not possible to fast-forward");
+
+    const text = renderLocalSyncConclusionLines({
+      ...result,
+      remote: "origin",
+      trunk: "master",
+      cleanBranch: true,
+    }).join("\n");
+    expect(text).toContain("本地 master **未同步**");
+    expect(text).toContain("fatal: Not possible to fast-forward");
+    expect(text).toContain("git reset --hard origin/master");
+    /* 这一条就是 #5559 的现场：上一行 exit 128、下一行还在说「已同步」。 */
+    expect(text).not.toContain("已同步");
+  });
+
+  it("checkout 失败 ⇒ 不 pull 错误分支，结论同样是「未同步」", () => {
+    const { calls, run } = makeSyncRun({
+      checkout: { status: 1, stderr: "error: local changes would be overwritten\n" },
+    });
+    const result = syncLocalTrunkAfterMerge({
+      run,
+      log: vi.fn(),
+      remote: "origin",
+      trunk: "master",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("checkout master 失败");
+    expect(calls).toEqual([["checkout", "master"]]);
+
+    const text = renderLocalSyncConclusionLines({
+      ...result,
+      remote: "origin",
+      trunk: "master",
+      cleanBranch: false,
+    }).join("\n");
+    expect(text).toContain("本地 master **未同步**");
+    expect(text).not.toContain("已同步");
   });
 });

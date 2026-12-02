@@ -30,7 +30,7 @@ import { classifyPushFailure, pushRejectedKind } from "./ship-push-failure.mjs";
 import { failedStageNames, fetchBuildStatus, resolveBuildSn } from "../ci/ci-build-readout.mjs";
 import { readBuildVerdict } from "./ship-build.mjs";
 import { noCommitModes } from "./ship-args.mjs";
-import { pushBudgetMs, safeRead, short } from "./ship-exec.mjs";
+import { commitBudgetMs, pushBudgetMs, safeRead, short } from "./ship-exec.mjs";
 import { reportStage } from "./ship-stage.mjs";
 /* 「这一笔是刻意的空提交」不靠猜索引 —— 由被触发的两条 D0 判据认这个说出来的旗标
  * （唯一生产者就是下面这一格，口径在 `intentional-empty-commit.mjs`，ISSUE #2354）。 */
@@ -580,7 +580,7 @@ export function runCommitStage(ctx) {
      * 工作区点名为「提交完忘了删」的信号 —— 少建一个文件，就少一处会忘的地方）。
      * ⚠️ 「多行不会被破坏」只保证**这一跳**：更外层的 `pnpm run` 已经把 argv 里的
      * 真换行改写成字面量 `\n` 了，那一格由上面 `looksNewlineMangled` 拦下。 */
-    const cm = run("git", ["commit", `--message=${msg}`]);
+    const cm = run("git", ["commit", `--message=${msg}`], { timeoutMs: commitBudgetMs() });
     relay(cm);
     if (cm.status !== 0) {
       log(
@@ -790,7 +790,10 @@ export function runRerunCiStage(ctx) {
     cnbOk,
     headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
   });
-  const cm = run("git", ["commit", "--allow-empty", `--message=${msg}`], { env });
+  const cm = run("git", ["commit", "--allow-empty", `--message=${msg}`], {
+    env,
+    timeoutMs: commitBudgetMs(),
+  });
   relay(cm);
   if (cm.status !== 0) {
     log(`[ship] 空提交失败（exit ${cm.status}）。`);
@@ -827,26 +830,4 @@ export function runRerunCiStage(ctx) {
   );
   log("[ship]   稍后用 pnpm ship --diagnose 看这一跑的结果。");
   return CODE.GREEN;
-}
-
-/**
- * 合并验真后的本地同步（#4450）：checkout / pull 跟 PR 的实际 base 走，不写死
- * master——栈式 PR / 换默认分支时切错分支会把验真后的本地状态落到错误基线上。
- * 两步各留一行失败读数：合并验真的结论不变，但「本地没同步成」要可见。
- *
- * @param {{run: PlatformRun, log: (line: string) => void, remote: string, trunk: string}} io
- */
-export function syncLocalTrunkAfterMerge({ run, log, remote, trunk }) {
-  const checkoutResult = run("git", ["checkout", trunk]);
-  if (checkoutResult.status !== 0) {
-    log(
-      `[ship] 本地同步：checkout ${trunk} 没跑起来（exit ${checkoutResult.status}）——合并验真结论不变`,
-    );
-  }
-  const pullResult = run("git", ["pull", "--ff-only", remote, trunk]);
-  if (pullResult.status !== 0) {
-    log(
-      `[ship] 本地同步：pull ${remote}/${trunk} 没跑起来（exit ${pullResult.status}）——合并验真结论不变`,
-    );
-  }
 }

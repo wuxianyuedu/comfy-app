@@ -1,8 +1,17 @@
 "use client";
 
 // 生视频质检面板（ISSUE #5504）：纯展示 + ui/ 基元，判据来自 ~/lib/workshop/video-qc。
+// 受控返修恢复（ISSUE #5506 G-QA-REDO）：返修入口只做可读 + 回调，不在本组件发起 IO；
+// 不覆盖原产物 / 新任务 vs 变体 的判据来自 ~/lib/workshop/controlled-rework。
 
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import {
+  reworkFormLabel,
+  reworkKindLabel,
+  REWORK_KINDS,
+  type ReworkKind,
+} from "~/lib/workshop/controlled-rework";
 import { reworkQueue, type QcItem } from "~/lib/workshop/video-qc";
 import type { Shot } from "~/lib/workshop/types";
 
@@ -16,8 +25,21 @@ const CODE_LABEL: Record<QcItem["code"], string> = {
 };
 
 type Props = {
+  /**
+   * 单镜受控返修（ISSUE #5506）：按动作回调 `kind` + `shotId`。
+   * 单镜重跑 / 局部重绘 / 放大修复 / 换 seed / 换模型保留构图；本组件不发起 IO。
+   */
+  onRework?: (kind: ReworkKind, shotId: string) => void;
+  /**
+   * 受控返修入口（ISSUE #5506）：点击「仅重跑失败镜」时回调。
+   * 本组件不发起 IO；不传则不渲染按钮。返修不覆盖原产物，由调用方走既有任务/版本链。
+   */
+  onReworkFailed?: () => void;
   shots: Array<Shot>;
 };
+
+/** 对每个返修项默认提供的受控返修动作（新任务 / 原任务变体口径见 controlled-rework）。 */
+const REWORK_KINDS_FOR_QC: Array<ReworkKind> = [...REWORK_KINDS];
 
 /** 一处口径：镜头 → 质检读数 → 返修队列，面板与放行判据共用。 */
 function queueOf(shots: Array<Shot>) {
@@ -34,7 +56,7 @@ function queueOf(shots: Array<Shot>) {
   );
 }
 
-export function VideoQualityPanel({ shots }: Props) {
+export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
   const queue = queueOf(shots);
   const failed = new Map(queue.failed.map((item) => [item.shotId, item.codes]));
 
@@ -61,6 +83,23 @@ export function VideoQualityPanel({ shots }: Props) {
               <span className="text-muted-foreground">
                 {item.codes.map((code) => CODE_LABEL[code]).join(" / ")}
               </span>
+              {onRework !== undefined && (
+                <span className="flex flex-wrap items-center gap-1">
+                  {REWORK_KINDS_FOR_QC.map((kind) => (
+                    <Button
+                      key={kind}
+                      onClick={() => {
+                        onRework(kind, item.shotId);
+                      }}
+                      size="xs"
+                      type="button"
+                      variant="outline"
+                    >
+                      {reworkKindLabel(kind)}
+                    </Button>
+                  ))}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -69,6 +108,22 @@ export function VideoQualityPanel({ shots }: Props) {
         <p className="text-danger-strong mt-2 text-xs">
           存在质检返修项，「去合成」已停用，先处理上面的镜头再进成片合成。
         </p>
+      )}
+      {queue.failed.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          {/* 受控返修（ISSUE #5506）：不覆盖原产物；新任务 vs 原任务变体口径见 controlled-rework。 */}
+          <span className="text-muted-foreground">
+            返修动作 {REWORK_KINDS_FOR_QC.map((kind) => reworkKindLabel(kind)).join(" / ")}
+          </span>
+          <span className="text-muted-foreground">
+            {reworkFormLabel("variant")}不覆盖原产物；{reworkFormLabel("new-task")}生成新任务可追溯
+          </span>
+          {onReworkFailed !== undefined && (
+            <Button onClick={onReworkFailed} size="sm" type="button" variant="outline">
+              仅重跑失败镜
+            </Button>
+          )}
+        </div>
       )}
       {queue.unmeasured.length > 0 && (
         <p className="text-muted-foreground mt-2 text-xs">

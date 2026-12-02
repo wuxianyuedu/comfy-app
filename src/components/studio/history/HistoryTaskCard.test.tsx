@@ -272,58 +272,27 @@ describe("HistoryTaskCard 错误提示条（ISSUE #4630 / #4665）", () => {
   });
 });
 
-describe("悬停才显示错误与操作（#5415 实验）", () => {
+describe("悬停才显示错误与操作（#5415 / #5607）", () => {
   const failedTask: TaskItem = {
     ...task,
     status: "FAILED",
     error: "这条应当失败",
   };
 
-  it("开关关闭时错误条与动作排始终可见（不带 opacity-0）", () => {
+  it("开关关闭时两组信息在卡片流内，始终可见", () => {
     renderCard({ task: failedTask });
     expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
-    expect(screen.getByRole("alert").parentElement?.className ?? "").not.toContain("opacity-0");
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className ?? "").not.toContain("opacity-0");
+    expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeInTheDocument();
   });
 
-  it("开启后两组信息默认透明、悬停 / 聚焦才淡入，且内容仍在 DOM（占位不删）", () => {
+  it("开关开启后收进覆盖面板，内容仍在 DOM 与无障碍树里", () => {
     renderCard({ task: failedTask, hoverReveal: true });
-    expect(document.querySelector('[data-hover-reveal="true"]')).not.toBeNull();
-
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    expect(alertWrapper?.className).toContain("opacity-0");
-    expect(alertWrapper?.className).toContain("pointer-events-none");
-    expect(alertWrapper?.className).toContain("group-hover:opacity-100");
-    expect(alertWrapper?.className).toContain("group-focus-within:opacity-100");
-
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    expect(actions?.className).toContain("opacity-0");
-    expect(actions?.className).toContain("group-hover:opacity-100");
-    /* 隐藏是视觉层：按钮仍在 DOM 与无障碍树里，Tab 聚焦时 group-focus-within 唤出。 */
+    const panel = document.querySelector('[data-hover-panel="true"]');
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
-  });
-
-  it("纯触屏兜底：隐藏类限定在 hover 设备，触屏上错误条与按钮默认可见可点（#5415）", () => {
-    renderCard({ task: failedTask, hoverReveal: true });
-    const alertWrapper = screen.getByRole("alert").parentElement;
-    const actions = screen
-      .getByRole("button", { name: "查看这一条的任务详情" })
-      .closest("div.border-t");
-    for (const el of [alertWrapper, actions]) {
-      /* classList.contains 按完整 token 判：裸的隐藏类不存在 ⇒ 没有 hover 的设备
-       * 上这两条规则不生效，元素保持默认 opacity / pointer-events（可见可点）。 */
-      expect(el?.classList.contains("[@media(hover:hover)]:opacity-0")).toBe(true);
-      expect(el?.classList.contains("[@media(hover:hover)]:pointer-events-none")).toBe(true);
-      expect(el?.classList.contains("opacity-0")).toBe(false);
-      expect(el?.classList.contains("pointer-events-none")).toBe(false);
-      /* 揭示类仍在：支持 hover 的设备上行为不变。 */
-      expect(el?.classList.contains("group-hover:opacity-100")).toBe(true);
-    }
   });
 });
 
@@ -334,9 +303,9 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 文本自身在块内纵向滚动。 */
     expect(promptEl.className).toContain("overflow-y-auto");
     expect(promptEl.className).toContain("text-xs");
-    /* 背景框定高（h-24）、有底色，字号从 sm 降到 xs。 */
+    /* 背景框定高（h-16：留出参考图的位置）、有底色，字号从 sm 降到 xs。 */
     const box = promptEl.parentElement;
-    expect(box?.className).toContain("h-24");
+    expect(box?.className).toContain("h-16");
     expect(box?.className).toContain("bg-canvas");
   });
 
@@ -344,7 +313,7 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     renderCard({ task: { ...task, prompt: "" } });
     const placeholder = screen.getByText("（无提示词）");
     expect(placeholder.className).toContain("overflow-y-auto");
-    expect(placeholder.parentElement?.className).toContain("h-24");
+    expect(placeholder.parentElement?.className).toContain("h-16");
   });
 
   it("提示词右上角有展开按钮，点开大弹窗看全文", async () => {
@@ -366,6 +335,62 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 行容器不许 flex-wrap：此前有时一行有时两行就是它。 */
     expect(model.parentElement?.className).toContain("whitespace-nowrap");
     expect(model.parentElement?.className).not.toContain("flex-wrap");
+  });
+});
+
+describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反馈）", () => {
+  it("有参考图时在提示词上方铺出来，尺寸与时长同卡直接可读", () => {
+    renderCard({
+      task: {
+        ...task,
+        type: "I2V",
+        referenceImages: ["ref-1.png"],
+        sizeText: "16:9 · 1080p",
+        durationText: "6s",
+      },
+    });
+
+    const strip = screen.getByLabelText("参考图");
+    const prompt = screen.getByText("一只猫");
+    /* 参考图在上、提示词在下（DOM 顺序即视觉顺序，不要靠绝对定位反着摆）。 */
+    expect(strip.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("尺寸 16:9 · 1080p")).toBeTruthy();
+    expect(screen.getByText("时长 6s")).toBeTruthy();
+  });
+
+  it("超过三张参考图时折叠成 +N，不把卡片撑成一条长带", () => {
+    renderCard({
+      task: { ...task, referenceImages: ["a.png", "b.png", "c.png", "d.png", "e.png"] },
+    });
+    expect(screen.getByText("+2")).toBeTruthy();
+  });
+
+  it("没有参考图 / 尺寸 / 时长时不渲染这些格子", () => {
+    renderCard();
+    expect(screen.queryByLabelText("参考图")).toBeNull();
+    expect(screen.queryByText(/^尺寸 /)).toBeNull();
+    expect(screen.queryByText(/^时长 /)).toBeNull();
+  });
+});
+
+describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
+  it("悬停档把错误条与动作排收进绝对定位面板，卡片占位不随悬停变化", () => {
+    renderCard({ hoverReveal: true });
+    const root = document.querySelector<HTMLElement>('[data-hover-reveal="true"]');
+    expect(root?.className).not.toContain("grid-rows-[0fr]");
+    expect(root?.className).toContain("overflow-visible");
+
+    const panel = document.querySelector<HTMLElement>('[data-hover-panel="true"]');
+    expect(panel?.className).toContain("absolute");
+    expect(panel?.className).toContain("top-full");
+    expect(panel?.className).toContain("opacity-0");
+    expect(panel?.className).toContain("group-hover:opacity-100");
+    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeTruthy();
+  });
+
+  it("常规档不挂覆盖层，动作排仍在卡片流内", () => {
+    renderCard({ hoverReveal: false });
+    expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
   });
 });
 

@@ -10,7 +10,12 @@ import { spawnSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-import { localTierLabels, readHookSteps } from "../scripts/base-check/hook-steps.mjs";
+import {
+  PLATFORM_ONLY_IN_BASE,
+  groupSteps,
+  localTierLabels,
+  readHookSteps,
+} from "../scripts/base-check/hook-steps.mjs";
 import {
   DECLARED_D0_STEPS,
   DECLARED_STEPS,
@@ -71,6 +76,28 @@ describe("档位：注册表与边界", () => {
     const missing = [...localTierLabels()].filter((l) => !labels.has(l));
     expect(missing).toEqual([]);
   });
+
+  /* #5595：8 条全库扫描判据挪出串行 D0，但一条都没离开钩子 / 注册表。 */
+  it("慢机 323s 的 8 条扫描判据在 D 组、不在本地档，且仍全量在场", () => {
+    const moved = [
+      "CHANGELOG 碎片",
+      "环境变量契约（env.js ⇄ .env.example ⇄ NEXT_PUBLIC 读取点）",
+      "每档都有主（新鲜度账：e2e / 全量单测 / 产物三档自证）",
+      "UI/逻辑分离硬闸",
+      "地基层零消费导出(硬闸)",
+      "视图层自己取数的硬闸",
+      "故事面（title / 接上真组件 / 分组一致 / 必填 props 的 args）",
+      "import 别名统一(~ 前缀)",
+    ];
+    const tier = localTierLabels();
+    const all = new Set(DECLARED_STEPS);
+    const hooks = new Set(readHookSteps().map((s) => s.label));
+    for (const label of moved) {
+      expect(tier.has(label), `${label} 又回到每次提交都跑的 D0`).toBe(false);
+      expect(all.has(label), `${label} 已从注册表消失`).toBe(true);
+      expect(hooks.has(label), `${label} 已从钩子消失`).toBe(true);
+    }
+  });
 });
 
 describe("档位：跳过必须被说出来", () => {
@@ -89,6 +116,67 @@ describe("档位：跳过必须被说出来", () => {
     expect(readFileSync(path.join(ROOT, "scripts/gates/gate-tier-summary.cjs"), "utf8")).toMatch(
       /本次提交本地\*\*没跑\*\*：/,
     );
+  });
+
+  /**
+   * ISSUE #5569：默认档下 A/B 是 **skipped**，而那两行 `run_group` 的文本形态与「跑了」
+   * 一字不差 —— 读钩子的人（以及写「提交时会跑 lint」这句话的文档）会把它们读成
+   * 「提交时已判过」。收尾那句「本地没跑：组 A B」是**读数**，落在滚动输出里，
+   * 不是任何人读代码的第一眼会看到的地方。
+   *
+   * 所以这条钉的是「一眼可见」这个性质本身，钉在**档位开关所管辖的那两行之上**：
+   * ① 档位开关在场（哨兵），② 那两行**上方**有一段散文明说默认档 skipped，
+   * ③ B 组标签自己也带这个事实（标签是 `gate-tier-summary` 与 `PLATFORM_ONLY_IN_BASE`
+   * 共用的入口名 —— 它比散文多活一处）。三条各挡一个失效形态：拆掉开关 = 默认跑重档
+   * （没人拍板地改了业主口径）、删散文 = 回到「读代码看不出来」、标签摘掉 = 只剩一处死角。
+   */
+  it("默认档跳过的 A/B 组必须在钩子里一眼看得见（ISSUE #5569）", () => {
+    /* 取「档位开关」那句到「A/B 组启动」那一段：这正是读代码的人看这两行时的上下文，
+     * 而不是全文任意位置（全文 `toContain` 会被别处的散文蒙过去 —— §13.5.12 那一族）。 */
+    const switchAt = hookText.indexOf('"${COMFY_HEAVY_GATES:-0}" != "1"');
+    expect(switchAt, "钩子里解析不出档位开关 ⇒ 这条断言没有对象").toBeGreaterThan(-1);
+    const heavyAt = Math.max(hookText.indexOf("run_group A "), hookText.indexOf("run_group B "));
+    expect(heavyAt, "钩子里解析不出 A/B 组的 run_group 行").toBeGreaterThan(-1);
+    expect(switchAt, "档位开关必须排在 A/B 组之前（排在后面就管不着它们）").toBeLessThan(heavyAt);
+
+    /* ② 开关与 `run_group A` 之间的那段散文，必须明说「默认档 … skipped」。 */
+    const prose = hookText.slice(switchAt, heavyAt);
+    expect(prose).toMatch(/默认档[^\n]*skipped/);
+    /* ① 开关那一行本身也仍然在（散文不是它的替身）。 */
+    expect(hookText).toContain("COMFY_HEAVY_GATES");
+
+    /* ③ B 组的标签自带这件事：标签是 `gate-tier-summary.cjs` 与 `PLATFORM_ONLY_IN_BASE`
+     * 共用的唯一入口名，散文改了标签还在 —— 反过来也一样。 */
+    const bLine = hookText.split("\n").find((l) => l.startsWith("run_group B "));
+    expect(bLine, "钩子里读不到 `run_group B` 那一行").toBeTruthy();
+    expect(bLine).toContain("skipped");
+    /* 而那两行**都还是 run_group 形态**（这条与下一条用例互为正反：这里判「还在」，
+     * 下一条判「不许把它挪进 `run` 面让解析器当成每次都跑」）。 */
+    expect(hookText).toMatch(/^run_group A "/m);
+  });
+
+  it("`PLATFORM_ONLY_IN_BASE` 的键 ⇄ B 组标签同名（改标签必须同批改登记表）", () => {
+    /* B 组是 `run_group` 形态，标签就是它在 `PLATFORM_ONLY_IN_BASE`（「平台已判、不进本地
+     * 复算批」的登记表）里的键。任一侧改名而不动另一侧，留下的是一条**指向空处的豁免**：
+     * 表面上是「这一条已经交给平台了」，实际上那个名字在钩子里一个字都对不上。
+     * `tests/base-check.test.ts` 判的是「登记的条目在钩子里真在」—— 判的是同一件事，
+     * 但它是**遍历登记表**（改钩子标签的那一笔未必选得到它）。#5569 改的正是这个标签本身，
+     * 所以这里从**钩子那一侧**反查一次，让改名那一笔当场显形。 */
+    const bLine = hookText.split("\n").find((l) => l.startsWith("run_group B "));
+    const label = /^run_group B "(?<label>[^"]+)"/.exec(bLine ?? "")?.groups?.label;
+    expect(label, "钩子里读不到 B 组的标签").toBeTruthy();
+    expect(
+      Object.hasOwn(PLATFORM_ONLY_IN_BASE, label ?? ""),
+      `B 组标签「${label}」在 PLATFORM_ONLY_IN_BASE 里没有同名的键 —— 改了标签却没同批改登记表` +
+        `（那份表的键就是这里的标签，对不上就等于一条豁免指向空处）。现有键：${Object.keys(
+          PLATFORM_ONLY_IN_BASE,
+        ).join(" / ")}`,
+    ).toBe(true);
+    /* 另一头也要在：登记的是「本地不跑」，所以它必须真能解析出 `pnpm run lint`。 */
+    expect(
+      new Map(groupSteps().map((s) => [s.label, s.argv.join(" ")] as const)).get(label ?? ""),
+      `「${label}」必须仍在钩子的 A/B 面里`,
+    ).toContain("run lint");
   });
 
   it("四组重档仍然以 run_group 形态在场（A/B/C/D 一条都没被搬走）", () => {

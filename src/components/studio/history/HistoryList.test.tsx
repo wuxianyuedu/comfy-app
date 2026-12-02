@@ -67,6 +67,25 @@ function renderList() {
  * 于是无底色、白字压页面底色；计数徽标 `bg-subtle5` 同源不存在。
  * 钉三件事：① 不再出现这两个幽灵类名；② 筛选项走 ui/select-chip 的 aria-checked 选中态；
  * ③ 状态圆点颜色来自语义 tone，不是 FilterDef 里写死的类名字面量。 */
+describe("HistoryList 文档列几何（#5604 / #5606）", () => {
+  it("用不封顶宽度档，网格吃满可用宽度（#5604）", () => {
+    render(renderList());
+    const column = document.querySelector<HTMLElement>(
+      '[data-view-container="document"] [data-document-scroll] > div',
+    );
+    expect(column?.className).toContain("max-w-none");
+  });
+
+  it("筛选 / 显示偏好这一行独立吸顶，背景铺满左右内边距（#5606）", () => {
+    render(renderList());
+    const sticky = screen.getByLabelText("按状态筛选任务").parentElement;
+    expect(sticky?.dataset.stickyFilters).toBe("true");
+    expect(sticky?.className).toContain("sticky");
+    expect(sticky?.className).toContain("top-0");
+    expect(sticky?.className).toContain("-mx-4");
+  });
+});
+
 describe("HistoryList 状态筛选（ISSUE #1925）", () => {
   it("不再使用那两个不存在的类名", () => {
     render(renderList());

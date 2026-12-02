@@ -240,6 +240,10 @@ pnpm ship --reap                 # 这一轮结束时收掉本检出**端口上�
    `push 失败（exit -1）`—— 看起来像宿主杀进程，其实与宿主无关。现在 push 预算 =
    `COMFY_PREMERGE_TIMEOUT_MS`（钩子同一解析器，默认 600s）+ 180s LFS/网络余量；
    仍遇 `ETIMEDOUT` 就再抬预算，或前台直接 `git push` 重试。
+   **`git commit` 那一跳同样有单独预算（ISSUE #5585）**：默认 600s，慢机可用
+   `COMFY_PRECOMMIT_TIMEOUT_MS` 抬（非法值回落默认）；D0 在慢机上 322~381s，旧的
+   180s 把钩子连同 commit 砍成 `exit -1`，看着像「提交被门槛拦下」，其实是测量没发生。
+   空提交那一跳同口径；判据一条没松，pre-commit 原样跑。
 6. **分支的两头：建可以代做，名字不行；删必须点名。** `--branch <名字>` 只补「动 ref」那半件事（在 `master` / 游离 HEAD 上才建，已在同名分支上
    是幂等，名字撞了已存在的 ref 就退 `2` 而不是覆盖，当前在**另一条**分支上也停 —— 它不在
    分支之间搬工作树）。**它不从 issue 号或提交信息里造名字**：名字是判断。
@@ -431,6 +435,7 @@ pnpm ship --reap                 # 这一轮结束时收掉本检出**端口上�
 | 提交门槛                      | `.githooks/pre-commit`（由 `git commit` 触发；阶段 0 只预跑它的 D0 只读子集）                                                                                                                                                                                                                                                  |
 | 这次提交的形态红（预报）      | 阶段 0 的 D0 预跑（ISSUE #3200）：清单从 `.githooks/pre-commit` 的 D0 组解析（单一出处，不抄第二份），每步按原样命令起、红不短路 ⇒ 所有红一次报齐落 `1` 停手（与提交钩子同权）；清单取不到 ⇒ 跳过不冒充结论；跳过条件各念一行（`--add` / dry-run / 依赖没就绪 / 旗标关），暂存面为空静默；双付明说（`--no-preflight-d0` 关）   |
 | 这一笔会带进哪些文件（#3597） | 提交段自己读一次 `git diff --cached --name-only -z` 并比对 `--add` 点名集合（`ship-local.mjs` 的 `classifyStagedSurface`）：点名之外还有已暂存文件 ⇒ 退 `2` 并逐个点名；`--allow-staged` 才放行。没给 `--add` 时不判（暂存面本来就由调用方负责）                                                                               |
+| 一处登记的清单在**合并态**上过不过（#5560） | 阶段 0 的合并态复算（`ship-merge-state.mjs` 的 `MERGE_STATE_GATES`）：`git merge-tree --write-tree <基线> HEAD` 造树（只读、不建 worktree），把那几份清单换成合并态的版本铺到临时快照上，用 `--root <快照>` 跑既有判据 —— 红只看判据退出码；红 ⇒ 落 `1` 停手，不可测 ⇒ 落「没跑起来」家族（不念成红也不念成绿） |
 | 合并前固定动作三段            | `.githooks/pre-push` → `premerge-proof.mjs`，落一份机器本地证明                                                                                                                                                                                                                                                                |
 | 「这条红是我的还是主干的」    | `scripts/gates/base-check.mjs`（CI 红时它会点名这个入口，不自己归因）                                                                                                                                                                                                                                                          |
 | 流水线终态                    | 平台 build 的 `data.status`                                                                                                                                                                                                                                                                                                    |

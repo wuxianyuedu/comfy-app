@@ -65,6 +65,10 @@
   不是「什么都不用跑」。
 - **依赖版本可能落后于远端**（别人升过库、你还在旧的上面干活）→ 先跑
   `pnpm check:deps-freshness`，再读 `docs/guides/sync-after-pull.md`；判据口径见 §13.5.13。
+- **全量 lint 红了想知道是「谁的」**（本检出引入 / 主干基线自带）→ 跑
+  `pnpm check:lint:recompute`：命令从 `package.json` 的 `lint` 现读、整条交
+  `base-check --json` 判归属；`--no-baseline` 只量本检出。基线侧报 `unchecked` 是
+  「**没量过**」（`base-check` 只在本检出红时才量基线），不是「基线也绿」。口径见 §13.5.45。
 - 跨文件检索 / 代码图谱查询（`codegraph`、`zvec-grep` 两个本地只读 MCP，声明见 `.mcp.json`）→
   用法、安装与索引前提、输入输出与失败语义**只有一份出处**：project Skill
   [`.qoder/skills/code-navigation/SKILL.md`](.qoder/skills/code-navigation/SKILL.md)，本文件不重抄。
@@ -236,7 +240,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    `cargo test` 自己的输出为准）；同一触发面还跑 `cargo fmt --check` 与
    `cargo clippy -- -D warnings`（都是硬闸，ISSUE #5422 / #5453）；
    触发面与 mtime 边界见规范 §11.10.4。
-6. **不在 `master` 上直接提交，一切变更走分支 + PR**（ISSUE #492）：两层防线 = 平台**分支保护设置**（拦 push、放行 PR 合并）+ `.githooks/pre-commit` 开头的组 0「master 分支提交守卫」`scripts/gates/check-branch-guard.cjs`（拦本地提交）。**判据是 HEAD 父提交数**：`master` 上 ≤ 1 = 直连主干阻断，> 1 = PR 合并放行（只查分支名会把合并一起拦掉）。`check-branch-guard.cjs` 的 `--pr-check` / `--merge-commit` 两个服务端形态由仓库根 `.cnb.yml` 调用（§13.5.3）——**它取自源分支、跑的是另一份清单**，不能替代本地这一层。**平台层禁用 `git create-branch-lock`**（锁整分支写入会把 PR 合并一起拦死）。误提交到本地 `master` 时：`git branch feat/<描述>` → `git reset --hard origin/master` → `git checkout feat/<描述>` → 推送开 PR。三种拓扑回归见 §13.6.1。**推送那一跳有机器执行者**：`.githooks/pre-push` 在 HEAD 或上游引用变动时自动跑 `pnpm check:premerge`（证明写 `.git/comfy-premerge-proof.json` 不入库，同仓并行检出不许互相作证），口径与边界见 §13.6.2.1。**这一跳默认跑全套**（复算那一批的边界由 `localTierLabels()` 从钩子文本取，不另立名单）；要减到只跑本地形态档那几条用 `pnpm check:premerge --light`（它会打印跳过了几条重档——降档永远要被读出来），`--full` 是这套默认的显式写法。
+6. **不在 `master` 上直接提交，一切变更走分支 + PR**（ISSUE #492）：两层防线 = 平台**分支保护设置**（拦 push、放行 PR 合并）+ `.githooks/pre-commit` 开头的组 0「master 分支提交守卫」`scripts/gates/check-branch-guard.cjs`（拦本地提交）。**判据是 HEAD 父提交数**：`master` 上 ≤ 1 = 直连主干阻断，> 1 = PR 合并放行（只查分支名会把合并一起拦掉）。`check-branch-guard.cjs` 的 `--pr-check` / `--merge-commit` 两个服务端形态由仓库根 `.cnb.yml` 调用（§13.5.3）——**它取自源分支、跑的是另一份清单**，不能替代本地这一层。**平台层禁用 `git create-branch-lock`**（锁整分支写入会把 PR 合并一起拦死）。误提交到本地 `master` 时：`git branch feat/<描述>` → `git reset --hard origin/master` → `git checkout feat/<描述>` → 推送开 PR。三种拓扑回归见 §13.6.1。**推送那一跳有机器执行者**：`.githooks/pre-push` 在 HEAD 或上游引用变动时自动跑 `pnpm check:premerge`（证明写 `.git/comfy-premerge-proof.json` 不入库，同仓并行检出不许互相作证），口径与边界见 §13.6.2.1。**这一跳本地只跑轻档**（改判：本地不跑重档，重档放 CI；hook `.githooks/pre-push` 设 `COMFY_PREMERGE_LIGHT=1`，`premerge-proof.mjs` 据此给 `premerge-check.mjs` 追加 `--light`，只跑本地形态档那几条；复算那一批的边界由 `localTierLabels()` 从钩子文本取，不另立名单；**降档永远要被读出来**：跳过的重档由 `premerge-check` 逐组点名，不算「全套凭证」）；重档仍在平台 PR 流水线与每日兜底；要在本机手动跑全套用 `pnpm check:premerge --full`（`--full` 与 `--light` 互斥，同给退 2；`pnpm check:premerge --light` 手动轻档同口径）。
 7. **提交必须通过 `.githooks/pre-commit`，而这一档现在是「形态档」**（分支守卫 + **形态前置档
    D0**：判「这次提交自身的形态」那几条，串行跑完再进其余档，见 §13.5.8.2.1）。
    **tsc / eslint / 其余静态判据默认不在每次提交上跑**（ISSUE #2022 / 规范
@@ -262,8 +266,8 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    runner 上**不成立**（逐条读数见规范 §13.5.41）。账面以门格总账的 **ga-pr 段**为准
    （ISSUE #3662：此前总账只认三份清单，GA 的 PR job 一处都不在 ⇒ 「记成 retired 却仍在
    PR 上跑」对判据隐形）。
-   **兜底分两层**：`pnpm check:premerge` 在推送那一跳复算 `base` 段（干净快照上的全仓判据），
-   平台是第二层。**PR 上在场哪几格以 `.cnb.yml` 的
+   **兜底分两层**：pre-push 在推送那一跳复算 `base` 段（本地轻档；手动 `pnpm check:premerge`
+   或 `--full` 跑干净快照上的全仓判据），平台是第二层且重档都在平台。**PR 上在场哪几格以 `.cnb.yml` 的
    `COMFYAPP_CI_GATES` 为准，每日那一跑以 `COMFYAPP_CI_DAILY_GATES` 为准——本文不抄格名**
    （抄一份格名就会第二次脱钩：`ESLint 零警告` 已在 2026-10-19 从 PR 撤到每日档，
    判据一字未改，改的只是执行者）。
@@ -468,6 +472,9 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     （终态只认两个原值、confirm 的跳过必须被读出来且不是「已执行」）。用法见
     `scripts/ship/ship.mjs` 文件头与 §13.6。
     单子那一格（碎片挂在哪个号、提单人 / 处理人 / 参与人、优先级）见硬规则 14 与 §13.10.8–13。
+    `git commit` 那一跳的墙钟预算单独由 `COMFY_PRECOMMIT_TIMEOUT_MS` 决定（默认 600s，
+    #5585）——慢机 D0 的 322~381s 不再被执行器的 180s 误砍成「提交被门槛拦下」；
+    判据一条没松，pre-commit 原样跑。
 
 29. **发现任何问题当场建单，动手前先有自己的单**（§13.10.9 / ISSUE #2243）：会话 / 评审 /
     排障里读到的**缺陷 / 坑 / 不规范 / 可优化点 / 漏洞 / bug**，一律当场

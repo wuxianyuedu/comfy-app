@@ -193,6 +193,17 @@ function ledgerDuties(overrides: { extra?: Array<DutyRow> } = {}): {
         fact: { kind: "gate-not-in-all", gate: "depsUnused" },
         executor: "pnpm deps:unused 或 pnpm check:all --mode depsUnused",
       },
+      {
+        /* 同上：跟着真 `quality-gate.mjs` 的 `lintRecompute`（`run: false`）走
+         * （ISSUE #5550）。本检出一遍全量 lint ~17s、基线侧还要建快照再跑一遍，
+         * 那是排障开销 ⇒ **按需入口**而不是 `all` 的一档。 */
+        id: "lint-recompute",
+        name: "全量 lint 的两侧复算（本检出 + 干净基线）",
+        notInHook:
+          "本检出一次全量 lint ~17s、基线侧还要建快照并再跑一遍；它回答的是「这条红是谁的」，属人工排障",
+        fact: { kind: "gate-not-in-all", gate: "lintRecompute" },
+        executor: "pnpm check:lint:recompute（--no-baseline 只量本检出）",
+      },
       ...(overrides.extra ?? []),
     ],
   };

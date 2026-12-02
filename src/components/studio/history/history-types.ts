@@ -8,6 +8,9 @@ export type TaskItem = {
   cover: string | null;
   coverIsCover?: boolean;
   createdAt: string;
+  /** 视频时长短标签（如 `6s` / `150 帧`）—— task.list 与 `task-card-meta` 同一派生；
+   *  没记时长时为 null，卡片不显示这一格，不臆造。 */
+  durationText?: string | null;
   error?: string | null;
   finishedAt?: string | null;
   id: string;
@@ -18,6 +21,10 @@ export type TaskItem = {
   negativePrompt?: string | null;
   params?: Record<string, unknown> | null;
   prompt: string;
+  /** 本次任务实际用到的参考图文件名（去重保序），与详情弹窗同一份派生。 */
+  referenceImages?: Array<string> | null;
+  /** 尺寸短标签（如 `1:1 · 1MP` / `1920×1080`），读不到为 null。 */
+  sizeText?: string | null;
   status: string;
   type: string;
   /** 结构化的 ComfyUI /prompt 校验错误，
@@ -45,18 +52,18 @@ export type SortKey = "newest" | "oldest";
  */
 export type HistoryColumnPreference = "auto" | 1 | 2 | 3 | 4;
 
-/** 列数控件的选项与文案（视图与用例同一出处，别在别处再抄一份）。 */
-export const HISTORY_COLUMN_OPTIONS: ReadonlyArray<{
-  label: string;
-  short: string;
-  value: HistoryColumnPreference;
-}> = [
-  { short: "自动", value: "auto", label: "自动（按窗口宽度）" },
-  { short: "1", value: 1, label: "每行 1 个" },
-  { short: "2", value: 2, label: "每行 2 个" },
-  { short: "3", value: 3, label: "每行 3 个" },
-  { short: "4", value: 4, label: "每行 4 个" },
-];
+/** 每行列数的取值范围（滑动条的 min / max，步长 1）。列数控件的档位点也从这组值派生。 */
+export const HISTORY_COLUMN_MIN = 1;
+export const HISTORY_COLUMN_MAX = 4;
+
+/** 卡片网格的列间距（px）：列数收敛（`resolveHistoryGridColumns`）与真实 CSS gap
+ *  同源，避免「算列数用的 gap」和「铺列用的 gap」两处漂移。 */
+export const HISTORY_GRID_GAP_PX = 12;
+
+/** 单卡最小可读宽度（px）：缩略图 96 + 间距 12 + 提示词框下限 ~114 + 卡内边距 ~28。
+ *  固定列数按「能放下几张这样宽的卡」收敛，而不是拍一组与容器无关的断点 ——
+ *  历史页 `wide` 容器上限 1200px（内宽约 1136），旧断点要求 4 列 ≥1280 永远达不到。 */
+export const HISTORY_MIN_CARD_WIDTH_PX = 250;
 
 /** 任务详情（来自 tRPC task.detail 的完整输出）。 */
 export type TaskDetail = NonNullable<RouterOutputs["task"]["detail"]>;

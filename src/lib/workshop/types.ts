@@ -293,45 +293,62 @@ export const characterPortraitInputSchema = z.object({
     .default(() => Date.now()),
 });
 
-/** 一份能产出 ComfyUI 提示词的角色设定。 */
-export const characterInputSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    ageGender: z.string().default(""), // 年龄/性别
-    appearance: z.string().default(""), // 外貌特征
-    costume: z.string().default(""), // 服装
-    personality: z.string().default(""), // 性格
-    temperament: z.string().default(""), // 气质
-    styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
-    skillSlug: z.string().optional(), // 关联的画风 Skill
-    /** 定妆照候选（多次生成 / 外部导入累积，供挑选；上限见 character-portrait.ts）。
-     *  存在角色本身而非独立表 —— 角色随草稿 JSON 列一起持久化，新增字段无需迁移。 */
-    portraits: z.array(characterPortraitInputSchema).optional(),
-    /** 已选定的定妆照（portraits 里的一张），后续分镜图以此作为参考图。 */
-    portraitUrl: z.string().optional(),
-    /** 角色表演参考视频（ISSUE #5296）：定妆照动画化的短参照（开口/转头/眨眼/呼吸 + 声音），
-     *  后续镜头优先以此为表演锚点；失败或没配视频工作流时留空，回落定妆照。 */
-    performanceUrl: z
-      .string()
-      .optional()
-      .describe("角色表演参考视频地址（开口/转头/眨眼/呼吸的短参照）；留空回落定妆照"),
-    params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
-    /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
-     *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的
-     *  lora_name）；没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
-    loraName: z.string().optional(),
-    /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底；只连 lora-name 不连
-     *  lora-strength 口时本值不生效）。 */
-    loraStrength: z.number().optional(),
-    /** 角色声音绑定（ISSUE #5213）：逐镜配音沿用此音色 / 方言 / 语速，镜头可覆写。 */
-    voice: voiceBindingSchema.optional(),
-  })
-  .transform((character) => ({
-    ...character,
-    positivePrompt: "",
-    negativePrompt: "",
-  }));
+/** 写读两侧共用的角色字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
+const characterBaseSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  ageGender: z.string().default(""), // 年龄/性别
+  appearance: z.string().default(""), // 外貌特征
+  costume: z.string().default(""), // 服装
+  personality: z.string().default(""), // 性格
+  temperament: z.string().default(""), // 气质
+  styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
+  skillSlug: z.string().optional(), // 关联的画风 Skill
+  /** 定妆照候选（多次生成 / 外部导入累积，供挑选；上限见 character-portrait.ts）。
+   *  存在角色本身而非独立表 —— 角色随草稿 JSON 列一起持久化，新增字段无需迁移。 */
+  portraits: z.array(characterPortraitInputSchema).optional(),
+  /** 已选定的定妆照（portraits 里的一张），后续分镜图以此作为参考图。 */
+  portraitUrl: z.string().optional(),
+  /** 角色表演参考视频（ISSUE #5296）：定妆照动画化的短参照（开口/转头/眨眼/呼吸 + 声音），
+   *  后续镜头优先以此为表演锚点；失败或没配视频工作流时留空，回落定妆照。 */
+  performanceUrl: z
+    .string()
+    .optional()
+    .describe("角色表演参考视频地址（开口/转头/眨眼/呼吸的短参照）；留空回落定妆照"),
+  params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
+  /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
+   *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的
+   *  lora_name）；没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
+  loraName: z.string().optional(),
+  /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底；只连 lora-name 不连
+   *  lora-strength 口时本值不生效）。 */
+  loraStrength: z.number().optional(),
+  /** 角色声音绑定（ISSUE #5213）：逐镜配音沿用此音色 / 方言 / 语速，镜头可覆写。 */
+  voice: voiceBindingSchema.optional(),
+});
+
+/**
+ * 读侧 / 持久化角色形状（ISSUE #5536）：与写侧共用字段，但**保留**
+ * `positivePrompt` / `negativePrompt`（缺省补空串）。
+ *
+ * 拆开的理由：写侧契约故意把提示词清空（由服务端重算），而 `Character` 又是
+ * 持久化草稿的类型 —— 此前两者共用一份 output schema，`characterInputSchema.parse`
+ * 的「写侧清空」被当成了 `Character` 的语义，调用方传进来的提示词被静默丢弃。
+ */
+export const characterSchema = characterBaseSchema.extend({
+  positivePrompt: z.string().default(""),
+  negativePrompt: z.string().default(""),
+});
+
+/**
+ * MCP 写侧角色入参契约：提示词由服务端 `rebuildCharacterPrompts` 重算，
+ * 输入里带什么都不信 ⇒ 输出强制空串（#5536 只拆形状，不放开写侧直写提示词）。
+ */
+export const characterInputSchema = characterBaseSchema.transform((character) => ({
+  ...character,
+  positivePrompt: "",
+  negativePrompt: "",
+}));
 
 /** 跨镜五锚（ISSUE #5304）：光照 / 服装 / 时段 / 地理 / 音床，逐字复制防漂移；
  *  全部可选，留空 = 这一项不参与核对，老草稿不破。显式列字段而非 z.record(z.string())，
@@ -344,130 +361,157 @@ export const shotAnchorsSchema = z.object({
   wardrobe: z.string().optional(),
 });
 
-/** 一个分镜镜头，对应一次图片生成任务（之后还会对应一段视频片段）。 */
-export const shotInputSchema = z
-  .object({
-    id: z.string().min(1),
-    index: z.number().int(), // 镜号
-    sceneId: z.string().default(""), // 来源场景
-    sceneHeading: z.string().default(""),
-    /**
-     * 景别走**既有归一器**（脏值落默认档，不原样落库）。
-     *
-     * 为什么不写 `z.unknown().transform(normalizeShotType)`：MCP 的入参校验发生在
-     * SDK 从 zod 推出的 **JSON Schema** 上，`z.unknown()` 在那里是「非可选」，
-     * 于是「模型压根没给景别」这种最常见的情况会在边界直接被拒
-     * （实测 `expected nonoptional, received undefined at shots[0].shotType`）。
-     * `.default()` 才同时在两层成立：JSON Schema 里是带 default 的可选字段，
-     * zod 侧缺值先补默认再交给归一器。
-     */
-    shotType: z
-      .string()
-      .default(DEFAULT_SHOT_TYPE)
-      .transform((value) => normalizeShotType(value)),
-    description: z.string().default(""), // 画面描述
-    characterIds: stringList.default([]), // 关联角色
-    skillSlug: z.string().optional(), // 风格 Skill
-    status: z.enum(SHOT_STATUSES).default("idle"),
-    taskId: z.string().optional(),
-    imageUrl: z.string().optional(),
-    /** 镜头级参考图（#4355）：首张为主图，其余按序落其余参考图槽；上限 16 张
-     *  （超出按序截断，UI 侧同样限 16）。留空 = 回落「出场角色的定妆照」
-     *  （既有口径，见 feature-workshop-flow.md §4）。`.optional()` 收在**最外层**
-     *  （transform 之后）：输出类型里这个键保持可选，旧的对象字面量不破。 */
-    referenceImages: stringList.transform((value) => value.slice(0, 16)).optional(),
-    /** 参考图职责（ISSUE #5298）：与 referenceImages 逐槽对应；一张图只负责一件事
-     *  （identity / texture / background / wardrobe / prop）。缺省或脏值一律按 identity，
-     *  老草稿的字符串列表不破；上限仍为 16。 */
-    referenceRoles: z
-      .array(z.enum(["background", "identity", "prop", "texture", "wardrobe"]))
-      .transform((value) => value.slice(0, 16))
-      .optional()
-      .describe(
-        "每张参考图的职责，与 referenceImages 逐槽对应；取值 identity/texture/background/wardrobe/prop，缺项按 identity",
-      ),
-    // ── 视频生成计划 ──
-    dialogue: z.string().optional(), // 对白 / 字幕文本
-    /** 逐镜声音覆写（ISSUE #5213）：覆盖出场角色的声音绑定。 */
-    voice: voiceBindingSchema.optional(),
-    /** 逐镜配音产物地址（ISSUE #5213）：TTS 链路回写，成片合成混入对白轨。 */
-    audioUrl: z.string().optional(),
-    /** 镜头级审批（ISSUE #5216）：显式 false = 未批准，正式生图跳过；缺省 = 沿用旧行为（已批准）。 */
-    approved: z.boolean().optional(),
-    /** 帧级评审记录（ISSUE #5502）：结论 / 原因模板 / 锚点批注；可选，老数据不破。 */
-    review: shotReviewSchema.optional(),
-    /** 生视频质检读数（ISSUE #5504）：外部评测写入，缺项按「没量到」。 */
-    videoQC: videoQcReadingSchema.optional(),
-    /** 低草图预览地址（ISSUE #5216）：正式生图前的廉价试错层，失败不影响正式出图。 */
-    previewUrl: z.string().optional(),
-    motion: optionalEnum(MOTION_LEVELS), // 运动强度（I2V）
-    duration: z.number().optional(), // 镜头时长（秒）
-    transition: optionalEnum(TRANSITIONS), // 与下一镜的转场
-    clipStatus: optionalEnum(SHOT_STATUSES),
-    clipUrl: z.string().optional(), // 生成的视频片段地址
-    /** 生成选段（ISSUE #5299）：一段生成里可保留多个可用选段，成片合成按第一段裁剪；
-     *  留空 = 用整段，老数据不破。 */
-    segments: z
-      .array(
-        z.object({
-          end: z.number().positive(),
-          purpose: z.string().max(80).optional(),
-          start: z.number().nonnegative(),
-        }),
-      )
-      .transform((value) => value.slice(0, 16))
-      .optional()
-      .describe(
-        "生成选段列表（最多 16）：每项 start 起点秒、end 终点秒（须大于 start）、purpose 用途；成片只取第一段，留空用整段",
-      ),
-    /** 跨镜五锚（ISSUE #5304）：相邻镜同一锚逐字复制，漂移只提示不阻断。 */
-    anchors: shotAnchorsSchema
-      .optional()
-      .describe(
-        "跨镜五锚（light/wardrobe/timeOfDay/geography/ambience）：相邻镜同一锚须逐字复制，留空不参与核对",
-      ),
-    /** 跨镜接力（ISSUE #5212）：从这一镜的尾帧抽图当本镜首帧；留空 = 用定稿图。
-     *  只在服务端建片时消费，用户手改不会破坏已有片段。 */
-    continuityFromShotId: z.string().optional(),
-    /** 机位覆盖（ISSUE #5297）：引用一条已成立的基础动作片段，换机位重拍同一动作；
-     *  留空 = 常规逐镜生成。与 `continuityFromShotId`（时间接续）分工不同。 */
-    coverageFromShotId: z
-      .string()
-      .optional()
-      .describe(
-        "基础动作镜的 id（须本片已有片段且排在本镜之前）；换机位重拍同一动作，与尾帧接力互斥",
-      ),
-    /** 覆盖机位预设：wide / low / foreground；缺省由工作流自身机位决定。 */
-    coveragePreset: optionalEnum(["foreground", "low", "wide"]).describe(
-      "覆盖机位预设：wide（更宽）/ low（低角度）/ foreground（前景遮挡）",
+/** 写读两侧共用的镜头字段（提示词不在其中：写侧由服务端重算，读侧单独补齐）。 */
+const shotBaseSchema = z.object({
+  id: z.string().min(1),
+  index: z.number().int(), // 镜号
+  sceneId: z.string().default(""), // 来源场景
+  sceneHeading: z.string().default(""),
+  /**
+   * 景别走**既有归一器**（脏值落默认档，不原样落库）。
+   *
+   * 为什么不写 `z.unknown().transform(normalizeShotType)`：MCP 的入参校验发生在
+   * SDK 从 zod 推出的 **JSON Schema** 上，`z.unknown()` 在那里是「非可选」，
+   * 于是「模型压根没给景别」这种最常见的情况会在边界直接被拒
+   * （实测 `expected nonoptional, received undefined at shots[0].shotType`）。
+   * `.default()` 才同时在两层成立：JSON Schema 里是带 default 的可选字段，
+   * zod 侧缺值先补默认再交给归一器。
+   */
+  shotType: z
+    .string()
+    .default(DEFAULT_SHOT_TYPE)
+    .transform((value) => normalizeShotType(value)),
+  description: z.string().default(""), // 画面描述
+  characterIds: stringList.default([]), // 关联角色
+  skillSlug: z.string().optional(), // 风格 Skill
+  status: z.enum(SHOT_STATUSES).default("idle"),
+  taskId: z.string().optional(),
+  imageUrl: z.string().optional(),
+  /** 镜头级参考图（#4355）：首张为主图，其余按序落其余参考图槽；上限 16 张
+   *  （超出按序截断，UI 侧同样限 16）。留空 = 回落「出场角色的定妆照」
+   *  （既有口径，见 feature-workshop-flow.md §4）。`.optional()` 收在**最外层**
+   *  （transform 之后）：输出类型里这个键保持可选，旧的对象字面量不破。 */
+  referenceImages: stringList.transform((value) => value.slice(0, 16)).optional(),
+  /** 参考图职责（ISSUE #5298）：与 referenceImages 逐槽对应；一张图只负责一件事
+   *  （identity / texture / background / wardrobe / prop）。缺省或脏值一律按 identity，
+   *  老草稿的字符串列表不破；上限仍为 16。 */
+  referenceRoles: z
+    .array(z.enum(["background", "identity", "prop", "texture", "wardrobe"]))
+    .transform((value) => value.slice(0, 16))
+    .optional()
+    .describe(
+      "每张参考图的职责，与 referenceImages 逐槽对应；取值 identity/texture/background/wardrobe/prop，缺项按 identity",
     ),
-    /** 画面方向（ISSUE #5308）：toward-left / toward-right，写死视线方向，相邻镜相反给越轴提示。 */
-    screenDirection: optionalEnum(["toward-left", "toward-right"]).describe(
-      "画面里主体的方向：toward-right（画左朝右）/ toward-left（画右朝左）；相邻镜相反会越轴",
+  // ── 视频生成计划 ──
+  dialogue: z.string().optional(), // 对白 / 字幕文本
+  /** 逐镜声音覆写（ISSUE #5213）：覆盖出场角色的声音绑定。 */
+  voice: voiceBindingSchema.optional(),
+  /** 逐镜配音产物地址（ISSUE #5213）：TTS 链路回写，成片合成混入对白轨。 */
+  audioUrl: z.string().optional(),
+  /** 镜头级审批（ISSUE #5216）：显式 false = 未批准，正式生图跳过；缺省 = 沿用旧行为（已批准）。 */
+  approved: z.boolean().optional(),
+  /** 帧级评审记录（ISSUE #5502）：结论 / 原因模板 / 锚点批注；可选，老数据不破。 */
+  review: shotReviewSchema.optional(),
+  /** 生视频质检读数（ISSUE #5504）：外部评测写入，缺项按「没量到」。 */
+  videoQC: videoQcReadingSchema.optional(),
+  /** 低草图预览地址（ISSUE #5216）：正式生图前的廉价试错层，失败不影响正式出图。 */
+  previewUrl: z.string().optional(),
+  motion: optionalEnum(MOTION_LEVELS), // 运动强度（I2V）
+  duration: z.number().optional(), // 镜头时长（秒）
+  transition: optionalEnum(TRANSITIONS), // 与下一镜的转场
+  clipStatus: optionalEnum(SHOT_STATUSES),
+  clipUrl: z.string().optional(), // 生成的视频片段地址
+  /** 生成选段（ISSUE #5299）：一段生成里可保留多个可用选段，成片合成按第一段裁剪；
+   *  留空 = 用整段，老数据不破。 */
+  segments: z
+    .array(
+      z.object({
+        end: z.number().positive(),
+        purpose: z.string().max(80).optional(),
+        start: z.number().nonnegative(),
+      }),
+    )
+    .transform((value) => value.slice(0, 16))
+    .optional()
+    .describe(
+      "生成选段列表（最多 16）：每项 start 起点秒、end 终点秒（须大于 start）、purpose 用途；成片只取第一段，留空用整段",
     ),
-    /** 轴线侧（ISSUE #5308）：left / right，相邻镜分属两侧给越轴提示。 */
-    axisSide: optionalEnum(["left", "right"]).describe(
-      "机位在轴线哪一侧：left / right；同一场须保持一致，相邻镜分属两侧会越轴",
+  /** 跨镜五锚（ISSUE #5304）：相邻镜同一锚逐字复制，漂移只提示不阻断。 */
+  anchors: shotAnchorsSchema
+    .optional()
+    .describe(
+      "跨镜五锚（light/wardrobe/timeOfDay/geography/ambience）：相邻镜同一锚须逐字复制，留空不参与核对",
     ),
-    /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
-     *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
-    clipTaskId: z.string().optional(),
-    params: z.unknown().optional().transform(paramsObject),
-  })
-  .transform((shot) => ({ ...shot, prompt: "", negativePrompt: "" }));
+  /** 跨镜接力（ISSUE #5212）：从这一镜的尾帧抽图当本镜首帧；留空 = 用定稿图。
+   *  只在服务端建片时消费，用户手改不会破坏已有片段。 */
+  continuityFromShotId: z.string().optional(),
+  /** 机位覆盖（ISSUE #5297）：引用一条已成立的基础动作片段，换机位重拍同一动作；
+   *  留空 = 常规逐镜生成。与 `continuityFromShotId`（时间接续）分工不同。 */
+  coverageFromShotId: z
+    .string()
+    .optional()
+    .describe(
+      "基础动作镜的 id（须本片已有片段且排在本镜之前）；换机位重拍同一动作，与尾帧接力互斥",
+    ),
+  /** 覆盖机位预设：wide / low / foreground；缺省由工作流自身机位决定。 */
+  coveragePreset: optionalEnum(["foreground", "low", "wide"]).describe(
+    "覆盖机位预设：wide（更宽）/ low（低角度）/ foreground（前景遮挡）",
+  ),
+  /** 画面方向（ISSUE #5308）：toward-left / toward-right，写死视线方向，相邻镜相反给越轴提示。 */
+  screenDirection: optionalEnum(["toward-left", "toward-right"]).describe(
+    "画面里主体的方向：toward-right（画左朝右）/ toward-left（画右朝左）；相邻镜相反会越轴",
+  ),
+  /** 轴线侧（ISSUE #5308）：left / right，相邻镜分属两侧给越轴提示。 */
+  axisSide: optionalEnum(["left", "right"]).describe(
+    "机位在轴线哪一侧：left / right；同一场须保持一致，相邻镜分属两侧会越轴",
+  ),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：动作节拍（画面动作层级描述）；缺省不参与导出核对。 */
+  actionBeat: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：台词时间码（对白入轨时间）；缺省不参与导出核对。 */
+  dialogueTiming: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：BGM情绪 / 音效情绪；缺省不参与导出核对。 */
+  soundMood: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头备注；缺省不参与导出核对。 */
+  notes: z.string().optional(),
+  /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
+  cameraFocalLength: z.number().optional(),
+  /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
+   *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
+  clipTaskId: z.string().optional(),
+  params: z.unknown().optional().transform(paramsObject),
+});
+
+/** 读侧 / 持久化镜头形状（ISSUE #5536）：保留 `prompt` / `negativePrompt`（缺省补空串）。 */
+export const shotSchema = shotBaseSchema.extend({
+  prompt: z.string().default(""),
+  negativePrompt: z.string().default(""),
+});
+
+/** MCP 写侧镜头入参契约（提示词由服务端 `rebuildShotPrompts` 重算，输入里带什么都不信）。 */
+export const shotInputSchema = shotBaseSchema.transform((shot) => ({
+  ...shot,
+  prompt: "",
+  negativePrompt: "",
+}));
 
 /** 一份角色卡数组（MCP `workshop_set_characters` 的入参形状）。 */
 export const characterListInputSchema = z.array(characterInputSchema);
 /** 一份镜头数组（MCP `workshop_set_storyboard` 的入参形状）。 */
 export const shotListInputSchema = z.array(shotInputSchema);
+/** 读侧 / 持久化的角色卡数组（保留提示词，ISSUE #5536）。 */
+export const characterListSchema = z.array(characterSchema);
 
-/* ── 消费侧类型：由写侧 schema 派生，不再另写一份声明 ─────────────────
+/* ── 消费侧类型：由**读侧** schema 派生，不再另写一份声明 ─────────────────
  *
  * 两份互不引用的声明加一个字段时谁也不红，而它们喂的是同一条草稿（MCP 写入 /
  * 画布 / 仓储 / 草稿镜像）—— 于是「类型层漂移编译期看不见、运行时才炸」
  * （ISSUE #2499）。这里让 schema 成为唯一事实：类型由 `z.output` 派生，
  * 字段语义见上面 schema 内的注释。
+ *
+ * 从读侧 `characterSchema` / `shotSchema` 派生而不是写侧（ISSUE #5536）：
+ * `Character` / `Shot` 是**持久化草稿**的形状，提示词必须保留；写侧 schema 的
+ * 空串是 MCP 入参策略（服务端重算），不是这个类型的语义。
  */
-export type Character = z.output<typeof characterInputSchema>;
+export type Character = z.output<typeof characterSchema>;
 export type CharacterPortrait = z.output<typeof characterPortraitInputSchema>;
-export type Shot = z.output<typeof shotInputSchema>;
+export type Shot = z.output<typeof shotSchema>;
