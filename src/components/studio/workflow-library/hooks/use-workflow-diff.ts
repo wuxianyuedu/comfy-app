@@ -9,12 +9,20 @@ import { useTRPC, type RouterOutputs } from "~/trpc/react";
 
 type DiffResult = RouterOutputs["workflow"]["diff"];
 
+export type WorkflowDiffVariant = {
+  id: string;
+  name: string;
+  source: "disk" | "official" | "cloud";
+};
+
 export type WorkflowDiffController = {
   diff: DiffResult | undefined;
   error: string | null;
   loading: boolean;
   setTargetId: (id: string | undefined) => void;
   targetId: string | undefined;
+  /** 同名工作流的全部其他版本（磁盘 / 官方 / 云端，#5634）。 */
+  variants: Array<WorkflowDiffVariant> | undefined;
 };
 
 export function useWorkflowDiff(id: string): WorkflowDiffController {
@@ -38,5 +46,6 @@ export function useWorkflowDiff(id: string): WorkflowDiffController {
     loading: query.isPending,
     setTargetId,
     targetId,
+    variants: query.data?.variants,
   };
 }

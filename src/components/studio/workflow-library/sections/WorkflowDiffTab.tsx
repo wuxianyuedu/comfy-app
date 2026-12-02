@@ -1,19 +1,22 @@
 "use client";
 
-/** 两份工作流的结构化差异视图（ISSUE #5339）：只渲染服务端算好的稀疏结果。 */
-import { useState } from "react";
-
+/** 两份工作流的结构化差异视图（ISSUE #5339 / #5634）：只渲染服务端算好的稀疏结果。
+ *  对比主场景是**同名变体**（磁盘 / 官方 / 云端）：目标由同名版本横排切换，
+ *  不再要求用户手输 id。 */
 import {
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
 } from "~/components/ui/accordion";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { SelectChip } from "~/components/ui/select-chip";
 import type { RouterOutputs } from "~/trpc/react";
 
+import { SOURCE_LABELS } from "../workflow-library-config";
+
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
+type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
+type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 
 export function WorkflowDiffTab({
   diff,
@@ -21,48 +24,52 @@ export function WorkflowDiffTab({
   error,
   loading,
   onTargetChange,
+  variants,
 }: {
   diff: Diff | null | undefined;
   error: string | null;
   loading: boolean;
   onTargetChange: (id: string | undefined) => void;
-  target: { id: string; name: string; source: string } | null | undefined;
+  target: Target | null | undefined;
+  variants: Array<Variant> | undefined;
 }) {
-  const [draft, setDraft] = useState("");
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-ink-muted text-xs">对比目标工作流 id（留空 = 同名在线稳定版）</p>
-        <Input
-          aria-label="对比目标 id"
-          className="w-72"
-          onChange={(e) => {
-            setDraft(e.target.value);
-          }}
-          placeholder="留空自动找同名在线行"
-          value={draft}
-        />
-        <Button
-          onClick={() => {
-            onTargetChange(draft.trim() === "" ? undefined : draft.trim());
-          }}
-          size="xs"
-          variant="outline"
-        >
-          应用
-        </Button>
+      <div className="flex flex-col gap-2">
+        <p className="text-ink-muted text-xs">同名工作流（磁盘 / 官方 / 云端）：</p>
+        {variants === undefined ? (
+          <p className="text-ink-faint text-xs">读取同名版本中…</p>
+        ) : variants.length === 0 ? (
+          <p className="text-ink-faint text-xs">
+            没有其他同名版本可对比。先把本地工作流转为官方 / 云端，或在另一来源导入同名工作流。
+          </p>
+        ) : (
+          <div aria-label="选择对比目标" className="flex flex-wrap gap-2" role="radiogroup">
+            {variants.map((variant) => (
+              <SelectChip
+                key={variant.id}
+                onClick={() => {
+                  onTargetChange(variant.id);
+                }}
+                selected={target?.id === variant.id}
+                shape="pill"
+              >
+                {SOURCE_LABELS[variant.source]} · {variant.name}
+              </SelectChip>
+            ))}
+          </div>
+        )}
         {target !== null && target !== undefined && (
-          <span className="text-ink-faint text-xs">
-            对比：{target.name}（
-            {target.source === "official" ? "官方" : target.source === "cloud" ? "云端" : "磁盘"}）
-          </span>
+          <p className="text-ink-faint text-xs">
+            当前对比：{target.name}（{SOURCE_LABELS[target.source]}）
+          </p>
         )}
       </div>
 
       {error !== null && <p className="text-destructive text-xs">{error}</p>}
       {loading && <p className="text-ink-muted text-xs">读取差异中…</p>}
-      {!loading && diff === null && (
-        <p className="text-ink-muted text-xs">没有可对比的目标（当前行没有同名在线稳定版）。</p>
+      {!loading && diff === null && variants !== undefined && variants.length > 0 && (
+        <p className="text-ink-muted text-xs">没有可对比的目标（同名版本没有可读内容）。</p>
       )}
       {diff !== undefined && diff !== null && (
         <Accordion defaultValue={["nodes"]} multiple>

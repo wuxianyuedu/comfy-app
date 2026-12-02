@@ -89,6 +89,39 @@ describe("publishToOnline —— 本地推送到同名在线稳定版（#5338）
     expect(local?.sourcePath).toBe("C:/wf/x.json");
   });
 
+  it("同名官方行存在时仍新建云端行，不覆盖官方版（#5634）", async () => {
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-local",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_B,
+      hasRaw: true,
+      sourcePath: "C:/wf/x.json",
+    });
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-official",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_A,
+      hasRaw: true,
+      sourcePath: null,
+      origin: "official",
+    });
+
+    const result = await caller().publishToOnline({ id: "wf-local" });
+    expect(result.created).toBe(true);
+    const rows = await tdb.select().from(workflowTemplate);
+    expect(rows).toHaveLength(3);
+    /* 官方行原样不动。 */
+    expect(rows.find((r) => r.id === "wf-official")?.rawJson).toEqual(RAW_A);
+    /* 新云端行拿到本地内容。 */
+    const cloud = rows.find((r) => r.id !== "wf-local" && r.id !== "wf-official");
+    expect(cloud?.origin).toBe("cloud");
+    expect(cloud?.rawJson).toEqual(RAW_B);
+  });
+
   it("在线行调用 → PRECONDITION_FAILED（在线本身就是稳定版）", async () => {
     await tdb.insert(workflowTemplate).values({
       id: "wf-online",

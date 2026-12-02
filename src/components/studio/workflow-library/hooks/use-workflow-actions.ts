@@ -301,15 +301,15 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [toast, load, runResync, resyncMut, report],
   );
 
-  /** 本地工作流一键转在线（ISSUE #4372）：解除磁盘跟踪，内容以库中当前版本
-   *  为准；成功后刷新列表 —— 徽标翻「在线」，磁盘原文件落入「未载入」区。 */
+  /** 本地工作流另存为云端版（#4372 / #5634）：复制语义 —— 本地行继续跟踪磁盘，
+   *  同名 cloud 行 find-or-create；成功后刷新列表，磁盘 / 云端两行并存。 */
   const handleConvertToOnline = useCallback(
     async (id: string, name: string) => {
       await runConvert(id, async () => {
         const result = await runAsyncAction(() => convertMut.mutateAsync({ id }), {
           report,
-          failureText: "转换失败",
-          successText: `已转为云端工作流：${name}`,
+          failureText: "转云端失败",
+          successText: `已另存为云端版：${name}（本地行保留）`,
         });
         if (result.ok) {
           void load();
@@ -319,14 +319,15 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [runConvert, convertMut, report, load],
   );
 
-  /** 磁盘工作流转官方（#5394）：与转云端同为解除磁盘跟踪，origin 落 official。 */
+  /** 本地工作流另存为官方版（#5394 / #5634）：与转云端同为复制语义，
+   *  目标 origin 落 official；本地行继续留在磁盘列表。 */
   const handleConvertToOfficial = useCallback(
     async (id: string, name: string) => {
       await runConvert(id, async () => {
         const result = await runAsyncAction(() => convertOfficialMut.mutateAsync({ id }), {
           report,
-          failureText: "转换失败",
-          successText: `已转为官方工作流：${name}`,
+          failureText: "转官方失败",
+          successText: `已另存为官方版：${name}（本地行保留）`,
         });
         if (result.ok) {
           void load();
