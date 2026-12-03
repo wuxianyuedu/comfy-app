@@ -45,6 +45,8 @@ const SYNC_INTERVAL_MS = 5000;
 const SEARCH_DEBOUNCE_MS = 250;
 
 export type CharacterLibraryController = {
+  /** 并入一批角色 id（全选当前筛选 / Shift 范围）。 */
+  addCharacterSelection: (ids: ReadonlyArray<string>) => void;
   /** 单条取消正在生成的角色任务（只对有 taskId 的生成中行生效）。 */
   cancelOne: (id: string) => Promise<void>;
   /** 取消删除（ConfirmDialog 的关闭侧）。 */
@@ -94,6 +96,8 @@ export type CharacterLibraryController = {
   /** 生成历史在取数中。 */
   historyLoading: boolean;
   /** 当前角色是否正在取消任务（防连点判据，视图不自己记 id）。 */
+  /** 反选当前筛选结果（集合外的选中保留）。 */
+  invertCharacterSelection: (ids: ReadonlyArray<string>) => void;
   isCancelBusy: (id: string) => boolean;
   /** 角色行（列表接口的形状）。 */
   items: Array<CharacterListItem>;
@@ -164,8 +168,10 @@ function useCharacterSelections() {
   const selectedCharacterIdSet = useMemo(() => new Set(characters.selected), [characters.selected]);
 
   return {
+    addManyCharacters: characters.addMany,
     clearCharacterSelection: characters.clear,
     clearPortraitSelection: portraits.clear,
+    invertCharacters: characters.invert,
     selectedCharacterIdSet,
     selectedCharacterIds: characters.selected,
     selectedPortraitUrls: portraits.selected,
@@ -279,10 +285,11 @@ export function useCharacterLibrary(): CharacterLibraryController {
   const trpc = useTRPC();
   const toast = useToast();
   const queryClient = useQueryClient();
-
   const {
+    addManyCharacters,
     clearCharacterSelection,
     clearPortraitSelection,
+    invertCharacters,
     selectedCharacterIdSet,
     selectedCharacterIds,
     selectedPortraitUrls,
@@ -568,8 +575,7 @@ export function useCharacterLibrary(): CharacterLibraryController {
     return result.ok;
   }, [invalidateList, regenerateMut, toast, workflows]);
 
-  /* ── 生成中角色的确定性轮询（P12：统一走 useInterval）：没有生成中角色时
-   * run 直接返回；轮询随页签隐藏自动暂停，回来时按 immediate 补跑一拍。 ── */
+  /* ── 生成中角色的确定性轮询（P12：useInterval）；页签隐藏自动暂停。 ── */
   const generating = (listQ.data?.statusCounts.generating ?? 0) > 0;
   const generatingRef = useRef(false);
   useEffect(() => {
@@ -585,13 +591,11 @@ export function useCharacterLibrary(): CharacterLibraryController {
     },
     { ms: SYNC_INTERVAL_MS },
   );
-
   const toggleTag = useCallback((tag: string) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   }, []);
-
   const { openDetail, openRemove } = useCharacterDialogActions(
     clearPortraitSelection,
     setDetailId,
@@ -645,6 +649,8 @@ export function useCharacterLibrary(): CharacterLibraryController {
     seed,
     seeding: seedMut.isPending,
     selectedCharacterIdSet,
+    addCharacterSelection: addManyCharacters,
+    invertCharacterSelection: invertCharacters,
     clearTags: () => {
       setSelectedTags([]);
     },

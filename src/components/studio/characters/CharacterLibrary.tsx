@@ -8,7 +8,7 @@
  * 网格：竖版立绘卡。取数与业务规则在 `useCharacterLibrary`，本文件只做组合与
  * 弹层编排（规范 17 §17.2 第④层）。
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Gauge, History, RefreshCw, Search, Sparkles, UserPlus, Users, Wand2 } from "lucide-react";
 
 import { DocumentFrame } from "~/components/studio/ViewContainer";
@@ -28,7 +28,7 @@ import { CharacterGenerateDialog } from "./CharacterGenerateDialog";
 import { CharacterSeedDialog } from "./CharacterSeedDialog";
 import { CHARACTER_STATUS_FILTERS } from "./character-status";
 import { useCharacterLibrary } from "./hooks/use-character-library";
-import { buildTagChips } from "./tag-chips";
+import { CharacterBulkBar } from "./CharacterBulkBar";
 import { CharacterTagFilter } from "./CharacterTagFilter";
 
 /** 详情候选删除确认（从页面函数拆出，守住函数长度硬闸）。 */
@@ -116,6 +116,24 @@ export function CharacterLibrary() {
   const [editOpen, setEditOpen] = useState(false);
   /** 选择模式：勾选后卡片出现 checkbox，批量生图只对选中角色入队。 */
   const [selectingCharacters, setSelectingCharacters] = useState(false);
+  /* Shift 范围选择的锚点（#5815）：只记上一次点过的卡，不引发重渲染。 */
+  const selectionAnchorRef = useRef<string | null>(null);
+  const handleToggleCharacter = (id: string, shiftKey = false) => {
+    const ids = c.items.map((item) => item.id);
+    const anchor = selectionAnchorRef.current;
+    if (shiftKey && anchor !== null) {
+      const from = ids.indexOf(anchor);
+      const to = ids.indexOf(id);
+      if (from !== -1 && to !== -1) {
+        const [start, end] = from <= to ? [from, to] : [to, from];
+        c.addCharacterSelection(ids.slice(start, end + 1));
+        selectionAnchorRef.current = id;
+        return;
+      }
+    }
+    c.toggleCharacterSelection(id);
+    selectionAnchorRef.current = id;
+  };
   /** 详情候选删除的 ConfirmDialog 开关（沿用角色库的非阻塞确认纪律）。 */
   const [portraitDeleteOpen, setPortraitDeleteOpen] = useState(false);
 
@@ -173,11 +191,6 @@ export function CharacterLibrary() {
     [c.statusCounts],
   );
 
-  /** 标签筛选行：分面前 N 名 ∪ 已选中（选中的即便这轮计数为 0 也要能取消）。 */
-  const tagChips = useMemo(
-    () => buildTagChips(c.tagFacets, c.selectedTags),
-    [c.tagFacets, c.selectedTags],
-  );
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -285,6 +298,20 @@ export function CharacterLibrary() {
         </div>
       </div>
 
+      {selectingCharacters ? (
+        <CharacterBulkBar
+          onClear={c.clearCharacterSelection}
+          onInvert={() => {
+            c.invertCharacterSelection(c.items.map((item) => item.id));
+          }}
+          onSelectAll={() => {
+            c.addCharacterSelection(c.items.map((item) => item.id));
+          }}
+          selectedCount={c.selectedCharacterIds.length}
+          visibleCount={c.items.length}
+        />
+      ) : null}
+
       {/* ── 质量问题提示条：批量打分后发现低分立绘 ── */}
       {c.flaggedCount !== null && c.flaggedCount > 0 ? (
         <QualityWarning
@@ -298,10 +325,10 @@ export function CharacterLibrary() {
 
       {/* ── 标签筛选行（多选 AND；默认折叠 + 可检索， #5816）── */}
       <CharacterTagFilter
-        chips={tagChips}
         onClear={c.clearTags}
         onToggle={c.toggleTag}
         selectedTags={c.selectedTags}
+        tagFacets={c.tagFacets}
       />
 
       <p className="text-ink-fainter text-2xs mb-3">
@@ -345,7 +372,7 @@ export function CharacterLibrary() {
               onCancelGeneration={c.cancelOne}
               onOpenDetail={c.openDetail}
               onRemove={c.openRemove}
-              onToggleSelection={c.toggleCharacterSelection}
+              onToggleSelection={handleToggleCharacter}
               selected={c.selectedCharacterIdSet.has(item.id)}
               selectionMode={selectingCharacters}
             />
