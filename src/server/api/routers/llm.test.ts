@@ -188,7 +188,6 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
     expect(
       await codeOf(
         caller().configSave({
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的值：zod 闸必须拦下（线上 JSON 载荷绕得过编译期类型，绕不过这道闸）
           provider: "azure" as never,
         }),
       ),
@@ -251,7 +250,6 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
     expect(
       await codeOf(
         caller().configSave({
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的键：zod 闸必须拦下（线上载荷可绕过编译期类型）
           temperatureByTask: {
             translate: 0.9,
           } as never,
@@ -279,7 +277,6 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
 
 describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501）", () => {
   const saveProvider = (patch: Record<string, unknown> = {}) =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 用例故意用宽松 patch 造各种入参
     caller().providerSave({
       name: "Agnes",
       baseUrl: "https://platform.agnes-ai.com",
@@ -480,7 +477,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       { capabilities: ["telepathy"] },
       { reasoningParamMapping: { param: "x", values: { low: 1 } } },
     ]) {
-      // oxlint-disable-next-line no-await-in-loop, typescript/no-unsafe-type-assertion -- 逐轮 await 保顺序；故意喂非法入参
+      // oxlint-disable-next-line no-await-in-loop -- 逐轮 await 保顺序
       expect(await codeOf(caller().modelSave({ ...base, ...patch } as never))).toBe("BAD_REQUEST");
     }
     expect(tdb.$tables.remoteModels).toEqual([]);
