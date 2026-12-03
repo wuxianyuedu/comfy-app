@@ -107,6 +107,7 @@ function viewModel(over: Partial<ComfyStatusViewModel> = {}): ComfyStatusViewMod
     online,
     connecting: false,
     stale: false,
+    cpuPct: 32,
     cudaVram: { used: 2 * GIB, total: 8 * GIB, pct: 25 },
     smiVram: null,
     ram: { used: 16 * GIB, total: 32 * GIB, pct: 50 },
@@ -159,48 +160,14 @@ function renderBar(
   );
 }
 
-describe("BrowserStatusBar 指标显隐与降级", () => {
-  it("已就绪且仅有 ComfyUI 口径：显示 CUDA 显存与内存，不渲染 nvidia-smi 空项", () => {
-    renderBar(viewModel());
-
-    expect(screen.getByText("显存·ComfyUI")).toBeInTheDocument();
-    expect(screen.queryByText("显存")).toBeNull();
-    expect(screen.getByText("内存")).toBeInTheDocument();
-  });
-
-  it("双口径同时可用：nvidia-smi 与 ComfyUI 两项并列且有可读标签", async () => {
-    const user = userEvent.setup();
+describe("BrowserStatusBar 资源指标已迁出", () => {
+  it("状态栏不再渲染显存 / 内存资源区（迁到执行总控悬浮面板）", () => {
     renderBar(viewModel({ smiVram: { used: 3 * GIB, total: 12 * GIB, pct: 25 } }));
 
-    /* 原生 title= 撤干净：口径说明走 <Hint>，悬停后文案落在 tooltip 浮层里。 */
-    expect(screen.getByText("显存")).not.toHaveAttribute("title");
-    await user.hover(screen.getByText("显存"));
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tooltip-content"]')).toBeInTheDocument();
-    });
-    expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain(
-      "nvidia-smi 物理专用显存",
-    );
-    expect(screen.getByText("显存·ComfyUI")).toBeInTheDocument();
-  });
-
-  it("ComfyUI 未运行：占用条隐藏但降级提示可见，且状态栏不再为它单列一格", () => {
-    renderBar(
-      viewModel({
-        online: false,
-        connecting: false,
-        cudaVram: null,
-        smiVram: null,
-        ram: null,
-        degradedNote: "ComfyUI 未运行，显存/内存暂不可用",
-      }),
-    );
-
+    expect(screen.queryByText("显存")).toBeNull();
     expect(screen.queryByText("显存·ComfyUI")).toBeNull();
     expect(screen.queryByText("内存")).toBeNull();
-    expect(screen.getByText("ComfyUI 未运行，显存/内存暂不可用")).toBeInTheDocument();
-    // 「显存/内存不可用」已经等于「ComfyUI 没启动」，不再重复一格的连接态。
-    expect(screen.queryByLabelText(/ComfyUI 未连接/)).toBeNull();
+    expect(screen.queryByText("ComfyUI 未运行，显存/内存暂不可用")).toBeNull();
   });
 
   it("那一格显示的是应用服务状态，而不是 ComfyUI 连接态", () => {
