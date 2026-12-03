@@ -336,7 +336,7 @@ export function HistoryList({
         onClose={() => {
           setLibraryTasks([]);
         }}
-        task={libraryTasks.length === 1 ? libraryTasks[0]! : null}
+        task={libraryTasks.length === 1 ? (libraryTasks[0] ?? null) : null}
         tasks={libraryTasks.length > 1 ? libraryTasks : null}
       />
       {/* 执行日志弹窗（ISSUE #4619）：与队列页同款，按行上的「日志」打开。 */}

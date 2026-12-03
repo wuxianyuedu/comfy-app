@@ -21,6 +21,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 import { SelectChip } from "~/components/ui/select-chip";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
 import { cn } from "~/lib/utils";
@@ -63,7 +64,7 @@ export function AddToAssetLibraryDialog({
   const projects = useSidebarProjects();
   const { addManyToLibrary, addFromCandidate, addToLibrary, pending } =
     useAddToAssetLibrary(onClose);
-  const [batchPending, setBatchPending] = useState(false);
+  const batchLock = useReentrancyLock();
   const [scope, setScope] = useState<AssetScopeKey>("public");
   const [projectId, setProjectId] = useState<string>("");
   const [category, setCategory] = useState<AssetCategoryKey>(candidate?.category ?? "reference");
@@ -73,7 +74,7 @@ export function AddToAssetLibraryDialog({
   const batchMode = batchTasks.length > 0;
   const activeProject = projects.find((p) => p.id === projectId) ?? null;
   const target = batchMode
-    ? batchTasks[0]!
+    ? (batchTasks[0] ?? null)
     : (task ?? candidate ?? (taskId === null ? null : { id: taskId }));
   const canSubmit =
     target !== null && (scope === "public" || (projectId !== "" && activeProject !== null));
@@ -89,22 +90,28 @@ export function AddToAssetLibraryDialog({
       subdir: subdir.trim(),
     };
     if (batchMode) {
-      setBatchPending(true);
+      if (!batchLock.tryEnter()) {
+        return;
+      }
       void (async () => {
-        const result = await addManyToLibrary({
-          ...shared,
-          taskIds: batchTasks.map((item) => item.id),
-        });
-        setBatchPending(false);
-        onBatchResult?.({
-          failed: result.failed.map((failure) => ({
-            ...failure,
-            taskName:
-              batchTasks.find((item) => item.id === failure.taskId)?.workflowName ?? failure.taskId,
-          })),
-          ok: result.ok,
-        });
-        onClose();
+        try {
+          const result = await addManyToLibrary({
+            ...shared,
+            taskIds: batchTasks.map((item) => item.id),
+          });
+          onBatchResult?.({
+            failed: result.failed.map((failure) => ({
+              ...failure,
+              taskName:
+                batchTasks.find((item) => item.id === failure.taskId)?.workflowName ??
+                failure.taskId,
+            })),
+            ok: result.ok,
+          });
+          onClose();
+        } finally {
+          batchLock.exit();
+        }
       })();
       return;
     }
@@ -254,12 +261,12 @@ export function AddToAssetLibraryDialog({
           </Button>
           <Button
             className="h-auto rounded-lg px-4 py-1.5"
-            disabled={!canSubmit || pending || batchPending}
+            disabled={!canSubmit || pending}
             onClick={submit}
             size="xs"
           >
             <FolderPlus aria-hidden data-icon="inline-start" size={14} />
-            {pending || batchPending
+            {pending
               ? "入库中…"
               : batchMode
                 ? `加入资产库（${batchTasks.length} 条）`

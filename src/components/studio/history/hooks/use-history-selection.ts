@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { useQueryClient } from "@tanstack/react-query";
 
 import { errorText } from "~/lib/error-message";
+import { copyFailureText } from "~/components/ui/use-copy-feedback";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import type { useTRPC } from "~/trpc/react";
 
@@ -204,7 +205,7 @@ export function useHistorySelection(args: {
       } else {
         for (const task of selectedTasks) {
           if (copiedIds.includes(task.id)) {
-            failed.push({ id: task.id, message: "剪贴板不可用", name: task.workflowName });
+            failed.push({ id: task.id, message: copyFailureText(), name: task.workflowName });
           }
         }
       }
