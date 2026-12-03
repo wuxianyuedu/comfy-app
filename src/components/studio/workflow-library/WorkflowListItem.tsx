@@ -1,6 +1,7 @@
 import { Pin, Star } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import { Hint } from "~/components/ui/hint";
 import { ListBadge } from "~/components/ui/list-badge";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
@@ -50,18 +51,24 @@ export function WorkflowListItem({
   tabIndex = -1,
   level = 1,
   favorite = false,
+  batchSelected = false,
+  onToggleBatch,
+  selectionMode = false,
   onToggleFavorite,
   pinned = false,
   onTogglePin,
 }: {
+  batchSelected?: boolean;
   favorite?: boolean;
   level?: number;
   onClick: () => void;
+  onToggleBatch?: () => void;
   onToggleFavorite?: () => void;
   onTogglePin?: () => void;
   pinned?: boolean;
   sameNameCount: number;
   selected: boolean;
+  selectionMode?: boolean;
   tabIndex?: number;
   workflow: WorkflowRow;
 }) {
@@ -98,6 +105,19 @@ export function WorkflowListItem({
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
+          {selectionMode && (
+            <Checkbox
+              aria-label={`选择工作流 ${workflow.name}`}
+              checked={batchSelected}
+              className="shrink-0"
+              onCheckedChange={() => {
+                onToggleBatch?.();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+              }}
+            />
+          )}
           {onTogglePin && (
             <Button
               aria-label={pinned ? `取消置顶 ${workflow.name}` : `置顶 ${workflow.name}`}

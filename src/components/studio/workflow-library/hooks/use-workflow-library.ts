@@ -34,6 +34,7 @@ import { useWorkflowActions } from "./use-workflow-actions";
 import type { LocalConflictChoice, LocalConflictDialogState } from "./use-workflow-actions";
 import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { useWorkflowImport } from "./use-workflow-import";
+import { useWorkflowBatch } from "./use-workflow-batch";
 
 /** 列表首次拉取超过这个时长仍未返回，就认为「等太久了」：视图据此把
  *  「加载中」换成可重试的提示，而不是让用户对着空列表猜（见 hook 内注释）。 */
@@ -42,6 +43,17 @@ export const LIST_STALL_MS = 8000;
 export type WorkflowLibraryController = {
   /* 错误：动作失败（不会自动消失） */
   actionError: string | null;
+  /* 批量动作（#5733）：选择集 + 逐条汇总成败的批量编排 */
+  batchApplyTags: (tagNames: ReadonlyArray<string>) => Promise<void>;
+  batchBusy: boolean;
+  batchClearSelection: () => void;
+  batchDeleteSelected: () => Promise<void>;
+  batchDownloadManifest: (format: "json" | "txt") => void;
+  batchSelectedIds: ReadonlySet<string>;
+  batchSelectedRows: Array<WorkflowRow>;
+  batchSelectMany: (ids: ReadonlyArray<string>) => void;
+  batchSetEnabled: (enabled: boolean) => Promise<void>;
+  batchToggleSelected: (id: string) => void;
   /* 忙碌标志（由 `useItemAction` 给：id + 「这一条忙不忙」的判据） */
   bundleBusy: string | null;
   cancelDelete: () => void;
@@ -411,12 +423,21 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     [actions, tagsQ],
   );
 
+  const batch = useWorkflowBatch({
+    applyEnabled: (id, enabled) => setEnabledMut.mutateAsync({ id, enabled }).then(() => undefined),
+    patchTags: patchModelTagsAndRefreshTags,
+    reload: load,
+    remove: (id) => deleteMut.mutateAsync({ id }).then(() => undefined),
+    rows: workflows,
+    setRows: setWorkflows,
+    toast,
+  });
+
   /** 重试：由发起动作的一方清 actionError（§17.5.4）。 */
   const refresh = useCallback(() => {
     setActionError(null);
     load();
   }, [load]);
-
   const toggleImport = useCallback(() => {
     /* 打开走 openImport（清陈旧告警 / 错误，#4457）；关闭保持原语义。 */
     if (importState.showImport) {
@@ -460,12 +481,10 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     },
     [toggleEnabledAction, setEnabledMut, setActionError, setWorkflows, queryClient, trpc, load],
   );
-
   const handleDeleteClick = useCallback((id: string, name: string) => {
     setPendingDelete({ id, name });
     setSelectedId((current) => (current === id ? null : current));
   }, []);
-
   const handleEdit = useCallback((id: string) => {
     setEditingId(id);
   }, []);
@@ -519,6 +538,16 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     importState,
     pendingDelete,
     deleting,
+    batchApplyTags: batch.applyTags,
+    batchBusy: batch.busy,
+    batchClearSelection: batch.clear,
+    batchDeleteSelected: batch.deleteSelected,
+    batchDownloadManifest: batch.downloadManifest,
+    batchSelectMany: batch.selectMany,
+    batchSelectedIds: batch.selectedIds,
+    batchSelectedRows: batch.selectedRows,
+    batchSetEnabled: batch.setEnabled,
+    batchToggleSelected: batch.toggleSelected,
     cancelDelete,
     confirmDelete: actions.handleDelete,
     bundleBusy: bundleAction.busyId,
