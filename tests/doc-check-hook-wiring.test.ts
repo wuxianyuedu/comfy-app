@@ -1041,6 +1041,11 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 已清零规则集的提交前置快检（ISSUE #3585）：同一份 ZERO_RULES 探针，输入面换成
    * 本次暂存源码；全仓 155s 档仍留在 D 组。放在格式之后，维持「毫秒级先出、贵者殿后」。 */
   ["已清零 oxlint 规则集（暂存面快检）", "node scripts/gates/check-oxlint-zero-rules.mjs --staged"],
+  /* 函数长度判据进 D0（#5821）：此前只在 D 组与平台 static-gates 那一格跑 —— 本地默认档
+   * 一次提交都不判它，于是「把某个函数写长」第一次被看见是在平台 CI（#5697 的现场）。
+   * 它判的是**这次提交自身的形态**（暂存面里那些文件里的函数有多长），合 D0 第①条口径；
+   * 成本靠 `--staged` 增量档压住（只扫这次改动的那几份文件，本机 0.33s）。 */
+  ["函数长度(硬闸，>400 行即阻断)", "node scripts/gates/check-function-length.cjs --staged"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
