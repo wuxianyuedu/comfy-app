@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, type ReactNode } from "react";
+import { memo, useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   Activity,
   AlertCircle,
@@ -26,6 +26,7 @@ import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { displayValue } from "~/lib/display-value";
 import { formatDurationMs } from "~/lib/progress";
@@ -34,7 +35,12 @@ import { isTerminalTaskStatus, taskStatusLabel } from "~/lib/task-state";
 import type { RouterOutputs } from "~/trpc/react";
 
 import type { QueueRow, QueueStats, QueueStatusFilter } from "./queue-monitor-config";
-import { queueTaskDurationMs } from "./queue-monitor-config";
+import {
+  QUEUE_STATUS_FILTER_OPTIONS,
+  promptSummary,
+  queueTaskDurationMs,
+  shortTaskId,
+} from "./queue-monitor-config";
 import { runningRequestRow, type QueueTaskParamRow } from "./queue-task-params";
 
 /** 分区标题（h2）。图标是装饰，读屏靠文字本身。 */
@@ -52,116 +58,212 @@ export function SectionHeading({ id, children }: { children: ReactNode; id: stri
 
 export function QueueOverview({
   hasMore,
+  loadedCount,
+  loadingMore,
   matchedCount,
+  onLoadMore,
   onSearchChange,
   onStatusChange,
   search,
   stats,
   statusFilter,
+  total,
 }: {
   hasMore: boolean;
+  loadedCount: number;
+  loadingMore: boolean;
   matchedCount: number;
+  onLoadMore: () => void;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: QueueStatusFilter) => void;
   search: string;
   stats: QueueStats;
   statusFilter: QueueStatusFilter;
+  total: number | null;
 }) {
   const metrics = [
     {
       chip: "bg-info/10 text-info-strong",
+      filter: "running" as const,
       icon: Activity,
       label: "运行中",
+      title: "当前运行中的任务数（全量）",
       value: stats.running,
     },
     {
       chip: "bg-warning/10 text-warning-strong",
+      filter: "queued" as const,
       icon: ListOrdered,
       label: "排队中",
+      title: "当前排队中的任务数（全量）",
       value: stats.queued,
     },
     {
       chip: "bg-success/10 text-success-strong",
+      filter: "succeeded" as const,
       icon: CheckCircle2,
       label: "今日完成",
+      title: "今日完成的任务数（从今日 0 点起统计）",
       value: stats.succeededToday,
     },
     {
       chip: "bg-destructive/10 text-danger-strong",
+      filter: "failed" as const,
       icon: AlertCircle,
-      label: "失败",
+      label: "今日失败",
+      title: "今日失败的任务数（从今日 0 点起统计，不含取消）",
       value: stats.failedToday,
     },
   ] as const;
+  const radioGroupRef = useRef<HTMLDivElement | null>(null);
+  const selectedIndex = Math.max(
+    0,
+    QUEUE_STATUS_FILTER_OPTIONS.findIndex((option) => option.value === statusFilter),
+  );
+  const moveRadio = useCallback(
+    (nextIndex: number) => {
+      const option = QUEUE_STATUS_FILTER_OPTIONS[nextIndex];
+      if (!option) return;
+      onStatusChange(option.value);
+      const radios = radioGroupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+      radios?.[nextIndex]?.focus();
+    },
+    [onStatusChange],
+  );
+  const onRadioKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+      const last = QUEUE_STATUS_FILTER_OPTIONS.length - 1;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        moveRadio(index >= last ? 0 : index + 1);
+        return;
+      }
+      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        moveRadio(index <= 0 ? last : index - 1);
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        moveRadio(0);
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        moveRadio(last);
+      }
+    },
+    [moveRadio],
+  );
+  const trimmedSearch = search.trim();
+  const totalLabel =
+    total === null ? `已加载 ${loadedCount} 条` : `已加载 ${loadedCount} / ${total} 条`;
+  const unmatchedLoaded = total === null ? 0 : Math.max(0, total - loadedCount);
   return (
     <>
-      <div className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <FieldLabel className="sr-only" htmlFor="queue-search">
-            搜索已加载的任务
-          </FieldLabel>
-          <Search
-            aria-hidden
-            className="text-ink-faint pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            className="bg-surface-1 pl-9"
-            id="queue-search"
-            onChange={(event) => {
-              onSearchChange(event.currentTarget.value);
-            }}
-            placeholder="搜索工作流、提示词、模型或任务 ID"
-            type="search"
-            value={search}
-          />
-        </div>
-        <div aria-label="按任务状态筛选" className="flex flex-wrap gap-1.5" role="radiogroup">
-          {(
-            [
-              ["all", "全部"],
-              ["active", "进行中"],
-              ["terminal", "已结束"],
-            ] as const
-          ).map(([value, label]) => (
-            <SelectChip
-              key={value}
-              onClick={() => {
-                onStatusChange(value);
+      <div className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <FieldLabel className="sr-only" htmlFor="queue-search">
+              搜索已加载的任务
+            </FieldLabel>
+            <Search
+              aria-hidden
+              className="text-ink-faint pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            />
+            <Input
+              aria-describedby="queue-search-scope"
+              className="bg-surface-1 pl-9"
+              id="queue-search"
+              onChange={(event) => {
+                onSearchChange(event.currentTarget.value);
               }}
-              selected={statusFilter === value}
-              shape="segment"
-            >
-              {label}
-            </SelectChip>
-          ))}
+              placeholder={`搜索已加载任务（${totalLabel}）：工作流、提示词、模型或任务 ID`}
+              type="search"
+              value={search}
+            />
+          </div>
+          <div
+            aria-label="按任务状态筛选"
+            className="flex flex-wrap gap-1.5"
+            ref={radioGroupRef}
+            role="radiogroup"
+          >
+            {QUEUE_STATUS_FILTER_OPTIONS.map((option, index) => {
+              const selected = statusFilter === option.value;
+              const fallbackIndex =
+                statusFilter === "active" || statusFilter === "terminal" ? 0 : selectedIndex;
+              return (
+                <SelectChip
+                  key={option.value}
+                  onClick={() => {
+                    onStatusChange(option.value);
+                  }}
+                  onKeyDown={(event) => {
+                    onRadioKeyDown(event, index);
+                  }}
+                  selected={selected}
+                  shape="segment"
+                  tabIndex={selected || index === fallbackIndex ? 0 : -1}
+                >
+                  {option.label}
+                </SelectChip>
+              );
+            })}
+          </div>
         </div>
+        <p className="text-ink-faint text-xs" id="queue-search-scope" role="status">
+          {trimmedSearch === ""
+            ? `搜索范围：${totalLabel}。搜索只匹配已加载任务；未加载任务请先加载更多。`
+            : `已加载任务中匹配 ${matchedCount} 条（${totalLabel}）${hasMore ? `；还有未加载任务${unmatchedLoaded > 0 ? ` ${unmatchedLoaded} 条` : ""}，可加载后再搜` : ""}`}
+        </p>
+        {trimmedSearch !== "" && matchedCount === 0 && hasMore ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-ink-muted text-xs">
+              当前已加载范围内未命中，可能在未加载任务中。
+            </span>
+            <Button
+              className="h-auto rounded-lg px-2.5 py-1"
+              disabled={loadingMore}
+              onClick={onLoadMore}
+              size="xs"
+              variant="outline"
+            >
+              {loadingMore ? "加载中…" : "加载更多后再搜索"}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
-      {search.trim() === "" ? null : (
-        <p className="text-ink-faint text-xs" role="status">
-          已加载任务中匹配 {matchedCount} 条{hasMore ? "；更早的任务可继续加载后再搜索" : ""}
-        </p>
-      )}
-
       <div aria-label="队列概览" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {metrics.map(({ chip, icon: Icon, label, value }) => (
-          <div
-            className="border-border bg-card flex items-center gap-3.5 rounded-2xl border p-4"
-            key={label}
-          >
-            <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${chip}`}
+        {metrics.map(({ chip, filter, icon: Icon, label, title, value }) => {
+          const selected = statusFilter === filter;
+          return (
+            <button
+              aria-label={`${label} ${String(value)}，点击按${label}筛选`}
+              aria-pressed={selected}
+              className={`border-border bg-card flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-colors ${selected ? "border-primary/40 bg-primary/5" : "hover:border-border-strong"}`}
+              key={label}
+              onClick={() => {
+                onStatusChange(filter);
+              }}
+              title={title}
+              type="button"
             >
-              <Icon aria-hidden className="size-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="text-ink-bright block text-[22px] leading-none font-bold tabular-nums">
-                {String(value)}
+              <span
+                className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${chip}`}
+              >
+                <Icon aria-hidden className="size-4" />
               </span>
-              <span className="text-ink-faint mt-1 block text-xs">{label}</span>
-            </span>
-          </div>
-        ))}
+              <span className="min-w-0">
+                <span className="text-ink-bright block text-[22px] leading-none font-bold tabular-nums">
+                  {String(value)}
+                </span>
+                <span className="text-ink-faint mt-1 block text-xs">{label}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </>
   );
@@ -236,29 +338,39 @@ const EMPTY_PARAM_ROWS: Array<QueueTaskParamRow> = [];
 export const QueueRowLine = memo(function QueueRowLine({
   row,
   leading,
+  etaText,
   isBusy,
   onCancel,
   onCopy,
   onMoveUp,
+  onMoveToPosition,
+  onRetry,
+  onSelect,
   onOpenFolder,
   onOpenLog,
   onToggleParams,
   paramRows,
   paramsExpanded,
   paramsLoading,
+  selected = false,
 }: {
+  etaText?: string;
   isBusy: (id: string) => boolean;
   leading?: string;
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
+  onMoveToPosition?: (row: QueueRow, position: number) => void;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
+  onRetry?: (row: QueueRow) => void;
+  onSelect?: (id: string) => void;
   onToggleParams?: (id: string) => void;
   paramRows: Array<QueueTaskParamRow>;
   paramsExpanded: boolean;
   paramsLoading: boolean;
   row: QueueRow;
+  selected?: boolean;
 }) {
   const busy = isBusy(row.id);
   const shownParamRows = paramsExpanded ? paramRows : EMPTY_PARAM_ROWS;
@@ -266,27 +378,76 @@ export const QueueRowLine = memo(function QueueRowLine({
   return (
     <div className="flex flex-col gap-1 py-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {onSelect ? (
+          <input
+            aria-label={`选择任务 ${row.workflowName}`}
+            checked={selected}
+            className="accent-primary size-4 shrink-0"
+            onChange={() => {
+              onSelect(row.id);
+            }}
+            type="checkbox"
+          />
+        ) : null}
+        {leading ? (
+          <span className="text-ink-faint w-14 shrink-0 text-xs tabular-nums">{leading}</span>
+        ) : null}
         <span className="text-ink-faint w-16 shrink-0 text-xs tabular-nums">
-          {/* 水合安全口径（ISSUE #4852）：挂载前渲染稳定占位，挂载后再算相对时间。 */}
-          {leading ?? (
-            <TimeAgo fallback="时间未知" value={(row.finishedAt ?? row.createdAt).getTime()} />
-          )}
+          <TimeAgo fallback="时间未知" value={(row.finishedAt ?? row.createdAt).getTime()} />
         </span>
+        <span className="text-ink-fainter text-3xs shrink-0 font-mono" title={row.id}>
+          {shortTaskId(row.id)}
+        </span>
+        {etaText ? (
+          <span className="text-ink-faint text-2xs shrink-0 tabular-nums" title={etaText}>
+            {etaText}
+          </span>
+        ) : null}
+        {terminal ? (
+          row.cover ? (
+            <a
+              className="border-border bg-canvas-deep relative block size-10 shrink-0 overflow-hidden rounded-md border"
+              href={row.cover}
+              rel="noreferrer"
+              target="_blank"
+              title={row.outputCount > 1 ? `查看产物（共 ${row.outputCount} 个）` : "查看产物"}
+            >
+              <MediaThumbnail className="h-full w-full object-cover" src={row.cover} />
+              {row.outputCount > 1 ? (
+                <span className="text-3xs absolute right-0 bottom-0 rounded-tl bg-black/60 px-1 text-white">
+                  {row.outputCount}
+                </span>
+              ) : null}
+            </a>
+          ) : (
+            <span className="border-border text-ink-fainter text-3xs flex size-10 shrink-0 items-center justify-center rounded-md border border-dashed">
+              无产物
+            </span>
+          )
+        ) : null}
         {queueTaskDurationMs(row) === null ? null : (
           <span className="text-ink-faint text-2xs tabular-nums">
             耗时 {formatDurationMs(queueTaskDurationMs(row) ?? 0)}
           </span>
         )}
-        <TruncatedText className="text-ink min-w-0 flex-1 basis-40 truncate text-sm">
-          {displayValue(row.workflowName)}
-        </TruncatedText>
+        <div className="min-w-0 flex-1 basis-48">
+          <TruncatedText className="text-ink block truncate text-sm">
+            {displayValue(row.workflowName)}
+          </TruncatedText>
+          {(() => {
+            const summary = promptSummary(row.prompt);
+            return summary ? (
+              <TruncatedText className="text-ink-faint text-2xs block truncate">
+                {summary}
+              </TruncatedText>
+            ) : null;
+          })()}
+        </div>
         {row.modelName !== null && row.modelName !== "" ? (
           <span className="bg-subtle text-ink-muted text-2xs max-w-40 truncate rounded-full px-2 py-0.5">
             {row.modelName}
           </span>
         ) : null}
-        {/* 提示词只在展开的参数表里完整显示一遍（#5074）：行头再摆一份
-            截断摘要既重复又看不全。 */}
         {terminal ? <StatusBadge label={taskStatusLabel(row.status)} status={row.status} /> : null}
         {row.error !== null && row.error !== "" ? (
           <TruncatedText className="text-danger-strong min-w-0 basis-full truncate text-xs">
@@ -333,22 +494,56 @@ export const QueueRowLine = memo(function QueueRowLine({
           {/* 只有真正排队中的行能调顺序：运行中 / 终态没有这个按钮，服务端也
               只认 QUEUED —— 两侧同判，不会因为竞态把「提前」当成成功。 */}
           {row.status === "QUEUED" ? (
-            <Button
-              aria-label="把这一条提前到队首"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-              disabled={busy}
-              onClick={() => {
-                onMoveUp(row);
-              }}
-              size="xs"
-              variant="ghost"
-            >
-              <ArrowUp aria-hidden className="size-3" data-icon="inline-start" />
-              {busy ? "处理中" : "提前"}
-            </Button>
+            <>
+              <Button
+                aria-label="把这一条提前到队首"
+                className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                disabled={busy}
+                onClick={() => {
+                  onMoveUp(row);
+                }}
+                size="xs"
+                variant="ghost"
+              >
+                <ArrowUp aria-hidden className="size-3" data-icon="inline-start" />
+                {busy ? "处理中" : "提前"}
+              </Button>
+              {onMoveToPosition ? (
+                <Button
+                  aria-label="将这一条移动到指定位置"
+                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  disabled={busy}
+                  onClick={() => {
+                    const raw = window.prompt("移动到第几位？（1 为队首）", "1");
+                    if (raw === null) return;
+                    const target = Number(raw.trim());
+                    if (!Number.isInteger(target) || target < 1) return;
+                    onMoveToPosition(row, target);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  移到…
+                </Button>
+              ) : null}
+            </>
           ) : null}
           {terminal ? (
             <>
+              {row.status === "FAILED" && onRetry ? (
+                <Button
+                  aria-label="重试这一条失败任务"
+                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  disabled={busy}
+                  onClick={() => {
+                    onRetry(row);
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  重试
+                </Button>
+              ) : null}
               <Button
                 aria-label="打开这一条的输出目录"
                 className="text-ink-faint hover:text-primary-strong h-auto gap-1"

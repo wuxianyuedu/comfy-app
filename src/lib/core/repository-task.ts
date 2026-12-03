@@ -511,45 +511,82 @@ export class TaskRepository extends DrizzleRepository<Task> {
   }
 
   /**
-   * 把一条排队任务提前到队首：只改 sortOrder，不动 createdAt（提交时刻是历史事实）。
-   *
-   * 守卫只认 userId + QUEUED，刻意不叠 owner —— 重排是 Next 侧的**用户动作**，
-   * host 片的行照样要能排。先读队首与目标两条小查询，再发**单条条件 UPDATE**：
-   * 若读与写之间该行已被领取循环领走，条件更新影响 0 行，如实回 not-queued，
-   * 上层据此告诉用户「这条已开跑，无法调整」。不 renumber 其余行，避开读改写
-   * 竞态；写入队首 sortOrder - 1 保证它独占队首，同值仍由 createdAt / id 决胜。
+   * 重排排队任务：默认提前到队首；传 targetPosition（1-based）时移动到指定位置。
+   * 只改 sortOrder，不动 createdAt。守卫只认 userId + QUEUED。
    */
+  async reorderQueuedForUser(
+    userId: string,
+    id: string,
+    targetPosition?: number,
+  ): Promise<"moved" | "already-first" | "not-queued"> {
+    const rows = await db
+      .select({ id: task.id, sortOrder: task.sortOrder })
+      .from(task)
+      .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
+      .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
+    const fromIndex = rows.findIndex((row) => row.id === id);
+    if (fromIndex === -1) return "not-queued";
+    const desired =
+      targetPosition === undefined ? 0 : Math.max(0, Math.min(rows.length - 1, targetPosition - 1));
+    if (fromIndex === desired) return "already-first";
+
+    const without = rows.filter((row) => row.id !== id);
+    const prev = without[desired - 1];
+    const next = without[desired];
+    let nextSortOrder: number;
+    if (!prev && next) {
+      nextSortOrder = next.sortOrder - 1;
+    } else if (prev && !next) {
+      nextSortOrder = prev.sortOrder + 1;
+    } else if (prev && next) {
+      nextSortOrder =
+        next.sortOrder - prev.sortOrder > 1
+          ? prev.sortOrder + 1
+          : prev.sortOrder + (next.sortOrder - prev.sortOrder) / 2;
+      if (!(nextSortOrder > prev.sortOrder && nextSortOrder < next.sortOrder)) {
+        // 间隙不足时整体重排，保持目标相对顺序。
+        const reordered = [...without];
+        reordered.splice(desired, 0, rows[fromIndex]!);
+        await db.transaction(async (tx) => {
+          for (let i = 0; i < reordered.length; i += 1) {
+            // oxlint-disable-next-line no-await-in-loop -- 事务内顺序写入，保证 sortOrder 连续
+            await tx
+              .update(task)
+              .set({ sortOrder: i + 1 })
+              .where(
+                and(
+                  eq(task.id, reordered[i]!.id),
+                  eq(task.userId, userId),
+                  eq(task.status, "QUEUED"),
+                ),
+              );
+          }
+        });
+        const stillQueued = await db
+          .select({ id: task.id })
+          .from(task)
+          .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
+          .limit(1);
+        return stillQueued.length > 0 ? "moved" : "not-queued";
+      }
+    } else {
+      nextSortOrder = rows[fromIndex]!.sortOrder;
+    }
+
+    const updated = await db
+      .update(task)
+      .set({ sortOrder: nextSortOrder })
+      .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
+      .returning({ id: task.id });
+    return updated.length > 0 ? "moved" : "not-queued";
+  }
+
+  /** 兼容旧调用：提前到队首。 */
   async reorderQueuedToFrontForUser(
     userId: string,
     id: string,
   ): Promise<"moved" | "already-first" | "not-queued"> {
-    const targets = await db
-      .select({ id: task.id })
-      .from(task)
-      .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .limit(1);
-    if (targets.length === 0) {
-      return "not-queued";
-    }
-    const heads = await db
-      .select({ id: task.id, sortOrder: task.sortOrder })
-      .from(task)
-      .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id))
-      .limit(1);
-    const head = heads[0];
-    if (head === undefined) {
-      return "not-queued";
-    }
-    if (head.id === id) {
-      return "already-first";
-    }
-    const updated = await db
-      .update(task)
-      .set({ sortOrder: head.sortOrder - 1 })
-      .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .returning({ id: task.id });
-    return updated.length > 0 ? "moved" : "not-queued";
+    return this.reorderQueuedForUser(userId, id, 1);
   }
 
   async updateStatusForUser(
@@ -574,6 +611,28 @@ export class TaskRepository extends DrizzleRepository<Task> {
     }
     const rows = await db.update(task).set(data).where(eq(task.id, id)).returning();
     return firstRowOfExisting(rows, `任务不存在: ${id}`);
+  }
+
+  /** #5780：标记原任务已重试（仅记录关联，不改变终态）。 */
+  async markRetriedForUser(userId: string, id: string, retryTaskId: string): Promise<void> {
+    const existing = await this.findByIdForUser(userId, id);
+    if (!existing) {
+      throw new NotFoundError(`任务不存在: ${id}`);
+    }
+    const base =
+      isRecord(existing.params) && !Array.isArray(existing.params)
+        ? { ...(existing.params as Record<string, unknown>) }
+        : {};
+    await db
+      .update(task)
+      .set({
+        params: {
+          ...base,
+          retriedAt: new Date().toISOString(),
+          retriedTaskId: retryTaskId,
+        },
+      })
+      .where(and(eq(task.id, id), eq(task.userId, userId)));
   }
 
   async findByIdWithImages(id: string) {

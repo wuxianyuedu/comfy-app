@@ -130,7 +130,36 @@ export function recentWithin(
   return rows.slice(0, limit);
 }
 
-export type QueueStatusFilter = "active" | "all" | "terminal";
+/** #5779：状态筛选细分到失败/成功/取消/排队/运行，保留原三档兼容。 */
+export type QueueStatusFilter =
+  | "active"
+  | "all"
+  | "cancelled"
+  | "failed"
+  | "queued"
+  | "running"
+  | "succeeded"
+  | "terminal";
+
+export const QUEUE_STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: QueueStatusFilter;
+}> = [
+  { label: "全部", value: "all" },
+  { label: "排队中", value: "queued" },
+  { label: "运行中", value: "running" },
+  { label: "已完成", value: "succeeded" },
+  { label: "失败", value: "failed" },
+  { label: "已取消", value: "cancelled" },
+];
+
+export function isQueueStatusFilter(value: string): value is QueueStatusFilter {
+  return (
+    QUEUE_STATUS_FILTER_OPTIONS.some((option) => option.value === value) ||
+    value === "active" ||
+    value === "terminal"
+  );
+}
 
 /** 搜索只匹配已加载行；状态筛选交给服务端分页，避免「筛到了但没加载」的假空态。 */
 export function searchQueueRows(rows: ReadonlyArray<QueueRow>, query: string): Array<QueueRow> {
@@ -318,4 +347,38 @@ export function filterRowsByModelSelection(
       row.modelName === entry.label ||
       row.workflowName === entry.label,
   );
+}
+
+/** #5777：任务短码，给同工作流批量任务一个稳定可辨识标识。 */
+export function shortTaskId(id: string): string {
+  return id.length <= 8 ? id : id.slice(0, 8);
+}
+
+/** #5777：提示词摘要，用于行头快速区分同工作流任务。 */
+export function promptSummary(prompt: string | null | undefined, limit = 24): string | null {
+  const text = (prompt ?? "").replaceAll(/\s+/g, " ").trim();
+  if (text === "") return null;
+  return text.length <= limit ? text : `${text.slice(0, limit)}…`;
+}
+
+/** #5783：从已完成任务估算平均耗时，样本不足返回 null。 */
+export function averageTerminalDurationMs(rows: ReadonlyArray<QueueRow>): number | null {
+  const durations = rows
+    .filter((row) => row.status === "SUCCEEDED")
+    .map((row) => queueTaskDurationMs(row))
+    .filter((ms): ms is number => ms !== null && ms > 0);
+  if (durations.length === 0) return null;
+  const total = durations.reduce((sum, ms) => sum + ms, 0);
+  return Math.round(total / durations.length);
+}
+
+/** #5783：排队 ETA（估算）。paused/running unknown 时由调用方决定文案。 */
+export function estimateQueuedWaitMs(
+  position: number | null,
+  averageMs: number | null,
+  runningRemainingMs: number | null,
+): number | null {
+  if (position === null || averageMs === null) return null;
+  const ahead = Math.max(0, position - 1);
+  return ahead * averageMs + Math.max(0, runningRemainingMs ?? averageMs);
 }

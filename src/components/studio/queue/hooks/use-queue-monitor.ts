@@ -54,6 +54,11 @@ const QUEUE_PAGE_SIZE = 60;
 const QUEUE_STATUS_QUERY: Record<QueueStatusFilter, string | undefined> = {
   active: "QUEUED,RUNNING",
   all: undefined,
+  cancelled: "CANCELLED",
+  failed: "FAILED",
+  queued: "QUEUED",
+  running: "RUNNING",
+  succeeded: "SUCCEEDED",
   terminal: "SUCCEEDED,FAILED,CANCELLED",
 };
 
@@ -67,6 +72,7 @@ export type RunningCardView = {
   progressValue: number | null;
   /** 平均速度（`12.58 it/s`）；步数或耗时拿不到时「—」。 */
   rateText: string;
+  remainingMs: number | null;
   remainingText: string;
   startedAt: number;
   /** 采样步数（`553/8196`）；progressNode 没带时「—」。 */
@@ -75,11 +81,18 @@ export type RunningCardView = {
 };
 
 export type QueueMonitorController = {
-  cancel: (id: string, label: string) => Promise<void>;
+  batchCancel: () => Promise<void>;
+  batchMoveToFront: () => Promise<void>;
+  batchRetryFailed: () => Promise<void>;
+  cancel: (id: string, label: string, status?: string) => Promise<void>;
   cancelAllBusy: boolean;
   cancelAllOpen: boolean;
+  cancelConfirm: { id: string; label: string; status: string } | null;
+  clearSelection: () => void;
   closeCancelAll: () => void;
+  closeCancelConfirm: () => void;
   closeLog: () => void;
+  confirmCancel: () => Promise<void>;
   confirmCancelAll: () => Promise<void>;
   copyForReprint: (row: QueueRow) => Promise<void>;
   detailLoading: boolean;
@@ -94,6 +107,7 @@ export type QueueMonitorController = {
   loadMore: () => void;
   logRow: QueueTaskLogTarget | null;
   matchedCount: number;
+  moveToPosition: (row: QueueRow, targetPosition: number) => Promise<void>;
   moveUp: (row: QueueRow) => Promise<void>;
   online: boolean;
   openFolder: (row: QueueRow) => Promise<void>;
@@ -106,7 +120,9 @@ export type QueueMonitorController = {
   refresh: (showFeedback?: boolean) => void;
   refreshError: string | null;
   refreshing: boolean;
+  requestCancel: (id: string, label: string, status: string) => void;
   requestCancelAll: () => void;
+  retry: (row: QueueRow) => Promise<void>;
   running: RunningCardView | null;
   runningDetail: Pick<
     NonNullable<RouterOutputs["task"]["detail"]>,
@@ -116,15 +132,294 @@ export type QueueMonitorController = {
   runningRows: Array<QueueRow>;
   runningSettled: ReturnType<typeof useTaskLogStream>["settled"];
   search: string;
+  selectAllLoaded: (ids: Array<string>) => void;
+  selectedIds: Set<string>;
   setSearch: (value: string) => void;
   setStatusFilter: (value: QueueStatusFilter) => void;
   stats: QueueStats;
   statusFilter: QueueStatusFilter;
   toggleExpanded: (id: string) => void;
   togglePause: () => void;
+  toggleSelect: (id: string) => void;
   total: number | null;
   waitingCount: number;
 };
+
+function useQueueBatchActions({
+  action,
+  loadedRows,
+  refresh,
+  reorderM,
+  report,
+  retryM,
+}: {
+  action: ReturnType<typeof useItemAction>;
+  loadedRows: Array<QueueRow>;
+  refresh: (showFeedback?: boolean) => void;
+  reorderM: { mutateAsync: (args: { id: string; targetPosition?: number }) => Promise<unknown> };
+  report: ActionReport;
+  retryM: { mutateAsync: (args: { id: string }) => Promise<unknown> };
+}) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const selectedSet = useMemo(() => {
+    const visible = new Set(loadedRows.map((row) => row.id));
+    const next = new Set<string>();
+    for (const id of selectedIds) {
+      if (visible.has(id)) next.add(id);
+    }
+    return next;
+  }, [loadedRows, selectedIds]);
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const selectAllLoaded = useCallback((ids: Array<string>) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+  }, []);
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+  const batchCancel = useCallback(async () => {
+    const ids = loadedRows
+      .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
+      .map((row) => row.id);
+    if (ids.length === 0) return;
+    if (!window.confirm(`将取消 ${ids.length} 条排队任务，取消后不可恢复。确认继续？`)) return;
+    await action.run(null, async () => {
+      let ok = 0;
+      let fail = 0;
+      for (const id of ids) {
+        // oxlint-disable-next-line no-await-in-loop -- 批量取消逐条汇报
+        const result = await runAsyncAction(() => cancelTask(id), {
+          report: () => undefined,
+          failureText: "取消失败",
+        });
+        if (result.ok) ok += 1;
+        else fail += 1;
+      }
+      report(fail === 0 ? "ok" : "err", `批量取消完成：成功 ${ok} 条，失败 ${fail} 条`);
+      clearSelection();
+      refresh();
+    });
+  }, [action, clearSelection, loadedRows, refresh, report, selectedSet]);
+  const batchMoveToFront = useCallback(async () => {
+    const ids = loadedRows
+      .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
+      .map((row) => row.id);
+    if (ids.length === 0) return;
+    await action.run(null, async () => {
+      let ok = 0;
+      let fail = 0;
+      for (const id of [...ids].reverse()) {
+        // oxlint-disable-next-line no-await-in-loop -- 保持相对顺序逐条移动
+        const result = await runAsyncAction(() => reorderM.mutateAsync({ id, targetPosition: 1 }), {
+          report: () => undefined,
+          failureText: "移动失败",
+        });
+        if (result.ok) ok += 1;
+        else fail += 1;
+      }
+      report(fail === 0 ? "ok" : "err", `批量提前完成：成功 ${ok} 条，失败 ${fail} 条`);
+      clearSelection();
+      refresh();
+    });
+  }, [action, clearSelection, loadedRows, refresh, reorderM, report, selectedSet]);
+  const batchRetryFailed = useCallback(async () => {
+    const ids = loadedRows
+      .filter((row) => selectedSet.has(row.id) && row.status === "FAILED")
+      .map((row) => row.id);
+    if (ids.length === 0) return;
+    await action.run(null, async () => {
+      let ok = 0;
+      let fail = 0;
+      for (const id of ids) {
+        // oxlint-disable-next-line no-await-in-loop -- 批量重试逐条汇报
+        const result = await runAsyncAction(() => retryM.mutateAsync({ id }), {
+          report: () => undefined,
+          failureText: "重试失败",
+        });
+        if (result.ok) ok += 1;
+        else fail += 1;
+      }
+      report(fail === 0 ? "ok" : "err", `批量重试完成：成功 ${ok} 条，失败 ${fail} 条`);
+      clearSelection();
+      refresh();
+    });
+  }, [action, clearSelection, loadedRows, refresh, report, retryM, selectedSet]);
+
+  return {
+    batchCancel,
+    batchMoveToFront,
+    batchRetryFailed,
+    clearSelection,
+    selectAllLoaded,
+    selectedSet,
+    toggleSelect,
+  };
+}
+
+function useQueueAuxActions({
+  action,
+  buckets,
+  detailQ,
+  expandedId,
+  isTabActive,
+  refresh,
+  reorderM,
+  report,
+  retryM,
+  running,
+  setLogRow,
+  trpc,
+}: {
+  action: ReturnType<typeof useItemAction>;
+  buckets: ReturnType<typeof bucketQueueRows>;
+  detailQ: { data?: unknown };
+  expandedId: string | null;
+  isTabActive: boolean;
+  refresh: (showFeedback?: boolean) => void;
+  reorderM: { mutateAsync: (args: { id: string; targetPosition?: number }) => Promise<unknown> };
+  report: ActionReport;
+  retryM: { mutateAsync: (args: { id: string }) => Promise<unknown> };
+  running: RunningCardView | null;
+  setLogRow: (row: QueueTaskLogTarget | null) => void;
+  trpc: ReturnType<typeof useTRPC>;
+}) {
+  const runningId = running?.id ?? buckets.running[0]?.id ?? null;
+  const runningDetail = (
+    expandedId !== null && expandedId === runningId ? (detailQ.data ?? null) : null
+  ) as Pick<
+    NonNullable<RouterOutputs["task"]["detail"]>,
+    "id" | "modelName" | "params" | "prompt" | "status" | "workflowName"
+  > | null;
+  const runningLogStream = useTaskLogStream(
+    expandedId !== null && expandedId === runningId ? runningId : null,
+  );
+  const [cancelAllOpen, setCancelAllOpen] = useState(false);
+  const confirmCancelAll = useCallback(async () => {
+    setCancelAllOpen(false);
+    await action.run(null, async () => {
+      let outcome: Awaited<ReturnType<typeof cancelAllTasks>> | null = null;
+      await runAsyncAction(
+        async () => {
+          outcome = await cancelAllTasks();
+          return outcome;
+        },
+        {
+          report,
+          failureText: "取消全部失败，请稍后重试",
+          successText: () => {
+            if (outcome === null) return "已发送取消全部请求";
+            const { cancelled, failed } = outcome;
+            return failed === 0
+              ? `已取消 ${String(cancelled)} 条任务`
+              : `已取消 ${String(cancelled)} 条，${String(failed)} 条未能取消（详见执行日志）`;
+          },
+        },
+      );
+      refresh();
+    });
+  }, [action, refresh, report]);
+  const requestCancelAll = useCallback(() => {
+    setCancelAllOpen(true);
+  }, []);
+  const closeCancelAll = useCallback(() => {
+    setCancelAllOpen(false);
+  }, []);
+  const moveUp = useCallback(
+    async (row: QueueRow) => {
+      await action.run(row.id, async () => {
+        await runAsyncAction(() => reorderM.mutateAsync({ id: row.id }), {
+          report,
+          failureText: `提前「${row.workflowName}」失败，请稍后重试`,
+        });
+        refresh();
+      });
+    },
+    [action, refresh, report, reorderM],
+  );
+  const moveToPosition = useCallback(
+    async (row: QueueRow, targetPosition: number) => {
+      await action.run(row.id, async () => {
+        await runAsyncAction(() => reorderM.mutateAsync({ id: row.id, targetPosition }), {
+          report,
+          failureText: `移动「${row.workflowName}」失败，请稍后重试`,
+          successText: (result: { detail?: string; ok?: boolean }) =>
+            result.ok ? (result.detail ?? "") : result.detail || "这条任务已无法调整顺序",
+        });
+        refresh();
+      });
+    },
+    [action, refresh, report, reorderM],
+  );
+  const retry = useCallback(
+    async (row: QueueRow) => {
+      await action.run(row.id, async () => {
+        await runAsyncAction(() => retryM.mutateAsync({ id: row.id }), {
+          report,
+          failureText: `重试「${row.workflowName}」失败，请稍后重试`,
+          successText: "已重新入队，原任务已标记为已重试",
+        });
+        refresh();
+      });
+    },
+    [action, refresh, report, retryM],
+  );
+  const pauseQ = useQuery(
+    trpc.generationControl.pauseState.queryOptions(undefined, { enabled: isTabActive }),
+  );
+  const setPausedM = useMutation(
+    trpc.generationControl.setPaused.mutationOptions({
+      onSuccess: () => {
+        void pauseQ.refetch();
+      },
+    }),
+  );
+  const togglePause = useCallback(() => {
+    const next = !(pauseQ.data?.paused ?? false);
+    void runAsyncAction(() => setPausedM.mutateAsync({ paused: next }), {
+      report,
+      successText: next ? "已暂停：当前任务跑完后不再领取新的生图任务" : "已恢复：按队列序继续生成",
+      failureText: next ? "暂停失败，请稍后重试" : "恢复失败，请稍后重试",
+    });
+  }, [pauseQ.data, setPausedM, report]);
+  const isBusy = useCallback((id: string) => action.isBusy(id), [action]);
+  const openLog = useCallback(
+    (task: QueueTaskLogTarget) => {
+      setLogRow(task);
+    },
+    [setLogRow],
+  );
+  const closeLog = useCallback(() => {
+    setLogRow(null);
+  }, [setLogRow]);
+  return {
+    cancelAllBusy: action.isBusy(null),
+    cancelAllOpen,
+    closeCancelAll,
+    closeLog,
+    confirmCancelAll,
+    isBusy,
+    moveToPosition,
+    moveUp,
+    openLog,
+    pauseBusy: setPausedM.isPending,
+    paused: pauseQ.data?.paused ?? false,
+    requestCancelAll,
+    retry,
+    runningDetail,
+    runningLogStream,
+    togglePause,
+  };
+}
 
 /** 队列与运行的全部逻辑。容器与视图只消费这一份 controller。 */
 export function useQueueMonitor(): QueueMonitorController {
@@ -313,6 +608,7 @@ export function useQueueMonitor(): QueueMonitorController {
       modelText: task.model ?? "未能从本次工作流里识别",
       nodeText: task.nodeType ?? "尚未回报节点",
       elapsedText: runningElapsedText(queue.elapsedMs),
+      remainingMs,
       remainingText: remainingText(remainingMs),
       progressPct: task.progress,
       progressValue: task.progressValue,
@@ -322,19 +618,46 @@ export function useQueueMonitor(): QueueMonitorController {
     };
   }, [queue.elapsedMs, queue.running]);
 
-  const cancel = useCallback(
-    async (id: string, label: string) => {
-      await action.run(id, async () => {
-        await runAsyncAction(() => cancelTask(id), {
-          report,
-          failureText: `取消「${label}」失败，请稍后重试`,
-          successText: "已发送取消请求",
-        });
-        /* 失败也要刷新：用户可能已在别处把它取消了，界面不该继续显示排队中。 */
-        refresh();
+  const [cancelConfirm, setCancelConfirm] = useState<{
+    id: string;
+    label: string;
+    status: string;
+  } | null>(null);
+  const requestCancel = useCallback((id: string, label: string, status: string) => {
+    setCancelConfirm({ id, label, status });
+  }, []);
+  const closeCancelConfirm = useCallback(() => {
+    setCancelConfirm(null);
+  }, []);
+  const confirmCancel = useCallback(async () => {
+    const target = cancelConfirm;
+    if (!target) return;
+    setCancelConfirm(null);
+    await action.run(target.id, async () => {
+      await runAsyncAction(() => cancelTask(target.id), {
+        report,
+        failureText: `取消「${target.label}」失败，请稍后重试`,
+        successText: "已发送取消请求",
       });
+      refresh();
+    });
+  }, [action, cancelConfirm, refresh, report]);
+  const reorderM = useMutation(trpc.task.reorder.mutationOptions());
+  const retryM = useMutation(trpc.task.retry.mutationOptions());
+  const {
+    batchCancel,
+    batchMoveToFront,
+    batchRetryFailed,
+    clearSelection,
+    selectAllLoaded,
+    selectedSet,
+    toggleSelect,
+  } = useQueueBatchActions({ action, loadedRows, refresh, reorderM, report, retryM });
+  const cancel = useCallback(
+    async (id: string, label: string, status = "QUEUED") => {
+      requestCancel(id, label, status);
     },
-    [action, refresh, report],
+    [requestCancel],
   );
 
   const openFolder = useCallback(
@@ -373,92 +696,42 @@ export function useQueueMonitor(): QueueMonitorController {
   /* ===== 以下为并行开发线合入的整表动作 / 就地详情（master 侧能力）===== */
 
   /* 运行中那条的详情与就地日志：只在展开运行时那条时才取 / 订阅。 */
-  const runningId = running?.id ?? buckets.running[0]?.id ?? null;
-  const runningDetail =
-    expandedId !== null && expandedId === runningId ? (detailQ.data ?? null) : null;
-  const runningLogStream = useTaskLogStream(
-    expandedId !== null && expandedId === runningId ? runningId : null,
-  );
-
-  /* 取消全部：整表动作，用 null 作用域的同一把重入锁；部分失败如实报数。 */
-  const [cancelAllOpen, setCancelAllOpen] = useState(false);
-  const confirmCancelAll = useCallback(async () => {
-    setCancelAllOpen(false);
-    await action.run(null, async () => {
-      let outcome: Awaited<ReturnType<typeof cancelAllTasks>> | null = null;
-      await runAsyncAction(
-        async () => {
-          outcome = await cancelAllTasks();
-          return outcome;
-        },
-        {
-          report,
-          failureText: "取消全部失败，请稍后重试",
-          successText: () => {
-            if (outcome === null) {
-              return "已发送取消全部请求";
-            }
-            const { cancelled, failed } = outcome;
-            return failed === 0
-              ? `已取消 ${String(cancelled)} 条任务`
-              : `已取消 ${String(cancelled)} 条，${String(failed)} 条未能取消（详见执行日志）`;
-          },
-        },
-      );
-      refresh();
-    });
-  }, [action, refresh, report]);
-  const requestCancelAll = useCallback(() => {
-    setCancelAllOpen(true);
-  }, []);
-  const closeCancelAll = useCallback(() => {
-    setCancelAllOpen(false);
-  }, []);
-
-  /* 排队任务提前执行：服务端只发一条条件 UPDATE，已开跑如实回报。 */
-  const reorderM = useMutation(trpc.task.reorder.mutationOptions());
-  const moveUp = useCallback(
-    async (row: QueueRow) => {
-      await action.run(row.id, async () => {
-        await runAsyncAction(() => reorderM.mutateAsync({ id: row.id }), {
-          report,
-          failureText: `提前「${row.workflowName}」失败，请稍后重试`,
-        });
-        refresh();
-      });
-    },
-    [action, refresh, report, reorderM],
-  );
-
-  /* 生图暂停 / 恢复（状态落库，重启不丢）。 */
-  const pauseQ = useQuery(
-    trpc.generationControl.pauseState.queryOptions(undefined, { enabled: isTabActive }),
-  );
-  const setPausedM = useMutation(
-    trpc.generationControl.setPaused.mutationOptions({
-      onSuccess: () => {
-        void pauseQ.refetch();
-      },
-    }),
-  );
-  const togglePause = useCallback(() => {
-    const next = !(pauseQ.data?.paused ?? false);
-    void runAsyncAction(() => setPausedM.mutateAsync({ paused: next }), {
-      report,
-      successText: next ? "已暂停：当前任务跑完后不再领取新的生图任务" : "已恢复：按队列序继续生成",
-      failureText: next ? "暂停失败，请稍后重试" : "恢复失败，请稍后重试",
-    });
-  }, [pauseQ.data, setPausedM, report]);
-
-  const isBusy = useCallback((id: string) => action.isBusy(id), [action]);
-  const openLog = useCallback((task: QueueTaskLogTarget) => {
-    setLogRow(task);
-  }, []);
-  const closeLog = useCallback(() => {
-    setLogRow(null);
-  }, []);
-
+  const {
+    cancelAllBusy,
+    cancelAllOpen,
+    closeCancelAll,
+    closeLog,
+    confirmCancelAll,
+    isBusy,
+    moveToPosition,
+    moveUp,
+    openLog,
+    pauseBusy,
+    paused,
+    requestCancelAll,
+    retry,
+    runningDetail,
+    runningLogStream,
+    togglePause,
+  } = useQueueAuxActions({
+    action,
+    buckets,
+    detailQ,
+    expandedId,
+    isTabActive,
+    refresh,
+    reorderM,
+    report,
+    retryM,
+    running,
+    setLogRow,
+    trpc,
+  });
   return {
+    batchCancel,
+    batchMoveToFront,
+    batchRetryFailed,
+    clearSelection,
     online: queue.online,
     running,
     runningRows: buckets.running,
@@ -498,18 +771,27 @@ export function useQueueMonitor(): QueueMonitorController {
     statusFilter,
     setStatusFilter,
     cancel,
+    cancelConfirm,
+    closeCancelConfirm,
+    confirmCancel,
+    requestCancel,
     openFolder,
     copyForReprint,
     moveUp,
-    paused: pauseQ.data?.paused ?? false,
-    pauseBusy: setPausedM.isPending,
+    moveToPosition,
+    retry,
+    paused,
+    pauseBusy,
     togglePause,
     cancelAllOpen,
-    cancelAllBusy: action.isBusy(null),
+    cancelAllBusy,
     confirmCancelAll,
     requestCancelAll,
     closeCancelAll,
     openLog,
     closeLog,
+    selectAllLoaded,
+    selectedIds: selectedSet,
+    toggleSelect,
   };
 }

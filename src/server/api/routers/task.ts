@@ -322,23 +322,63 @@ export const taskRouter = createTRPCRouter({
   }),
 
   /**
-   * 把一条排队任务提前到队首：只认归属用户 + QUEUED，不叠 owner（host 片的行
-   * 也要能排）。单条条件 UPDATE 与领取语句在 SQLite 上原子互斥，行若在请求
-   * 期间已被领走则影响 0 行 —— 如实回 ok:false + 人话原因，不假装调整成功。
-   * 运行中 / 终态一律不动。
+   * 调整排队任务顺序：默认提前到队首，也可指定 targetPosition（1-based）。
+   * 只认归属用户 + QUEUED；行若已被领走则如实回 ok:false。
    */
-  reorder: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    const outcome = await taskRepository.reorderQueuedToFrontForUser(ctx.user.id, input.id);
-    if (outcome === "moved") {
-      return { ok: true, detail: "已提前到队首，下一轮就轮到它" };
+  reorder: authedProcedure
+    .input(z.object({ id: z.string(), targetPosition: z.number().int().min(1).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const outcome = await taskRepository.reorderQueuedForUser(
+        ctx.user.id,
+        input.id,
+        input.targetPosition,
+      );
+      if (outcome === "moved") {
+        return {
+          ok: true,
+          detail:
+            input.targetPosition === undefined
+              ? "已提前到队首，下一轮就轮到它"
+              : `已移动到第 ${String(input.targetPosition)} 位`,
+        };
+      }
+      if (outcome === "already-first") {
+        return {
+          ok: true,
+          detail: input.targetPosition === undefined ? "这条已经在队首了" : "这条已经在目标位置了",
+        };
+      }
+      logger.warn(
+        `[task.reorder] 未能调整顺序（已开跑 / 不属于当前用户 / 不存在）：taskId=${input.id}`,
+      );
+      return { ok: false, detail: "这条已开跑或已结束，无法调整顺序" };
+    }),
+
+  /** #5780：失败任务重试 —— 复制原任务参数新建排队任务，并标记原任务已重试。 */
+  retry: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const task = await taskRepository.findByIdWithImages(input.id);
+    if (task?.userId !== ctx.user.id) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
     }
-    if (outcome === "already-first") {
-      return { ok: true, detail: "这条已经在队首了" };
+    if (task.status !== "FAILED") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败任务可以重试" });
     }
-    logger.warn(
-      `[task.reorder] 未能调整顺序（已开跑 / 不属于当前用户 / 不存在）：taskId=${input.id}`,
-    );
-    return { ok: false, detail: "这条已开跑或已结束，无法调整顺序" };
+    const params = asRecord(task.params) ?? {};
+    const created = await taskRepository.createQueued({
+      userId: ctx.user.id,
+      type: task.type,
+      prompt: task.prompt,
+      negativePrompt: task.negativePrompt,
+      params,
+      workflowName: task.workflowName,
+      workflowSnapshot: task.workflowSnapshot ?? undefined,
+      projectId: task.projectId ?? null,
+      shotId: task.shotId ?? null,
+      referenceImages: task.referenceImages ?? undefined,
+      parentId: task.id,
+    });
+    await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
+    return { ok: true, newTaskId: created.id };
   }),
 
   /** 打开产物目录：返回 comfyapp:// 深链（协议未注册时的引导见 openTaskFolder）。 */
