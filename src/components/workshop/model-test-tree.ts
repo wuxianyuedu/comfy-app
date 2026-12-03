@@ -4,6 +4,7 @@
 // ModelTestTree.tsx，跨用途取数在 hooks/use-model-test-tree.ts（复用
 // useTestCatalog，不另立第二份取数口径）。
 
+import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
 import type { WorkshopWorkflowSource } from "~/lib/workshop/generation-client";
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 
@@ -363,4 +364,57 @@ export function buildModelTree(
     return buildModelNameTree(entries);
   }
   return buildKindNodes(entries, "");
+}
+
+/* ── 搜索 / 收藏 / 最近使用（#5717）────────────────────────────────────── */
+
+/** 即时搜索：模型名片段、来源（中英文）、用途（中文 / 码）任一命中。 */
+export function filterModelTreeEntries(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  query: string,
+): Array<ModelTreeEntry> {
+  const keyword = normalizeNeedle(query);
+  if (keyword === "") {
+    return [...entries];
+  }
+  return entries.filter((entry) => {
+    const sourceLabel =
+      TREE_SOURCES.find((item) => item.id === entry.source)?.label ?? entry.source;
+    /* 命中字段是域决定（模型名 / 显示名 / 用途 / 来源，中英文都收）；归一化与
+     * 大小写不敏感判决走 ~/lib/list-filter 的唯一出口（P13）。 */
+    return matchesNeedle(
+      keyword,
+      `${entry.modelName} ${entry.label} ${entry.kind} ${MODEL_TEST_KIND_LABELS[entry.kind]} ${entry.source} ${sourceLabel}`,
+    );
+  });
+}
+
+/** 本地存储里的模型名清单（坏数据 / 非字符串一律丢弃，不抛）。 */
+export function modelNameListFromStorage(raw: string | null): Array<string> {
+  if (raw === null) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((item): item is string => typeof item === "string" && item !== "");
+  } catch {
+    return [];
+  }
+}
+
+/** 收藏开关：已在列表里则移除，否则追加（保持插入顺序）。 */
+export function toggleModelName(list: ReadonlyArray<string>, name: string): Array<string> {
+  return list.includes(name) ? list.filter((item) => item !== name) : [...list, name];
+}
+
+/** 最近使用：移到最前、去重、只保留最近 `limit` 个。 */
+export function pushRecentModel(
+  list: ReadonlyArray<string>,
+  name: string,
+  limit = 6,
+): Array<string> {
+  return [name, ...list.filter((item) => item !== name)].slice(0, limit);
 }

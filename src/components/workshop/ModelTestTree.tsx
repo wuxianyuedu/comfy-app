@@ -12,10 +12,12 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import { Search, Star, Trash2 } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
+import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { SourceTag } from "~/components/ui/source-tag";
@@ -25,13 +27,18 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
+import { normalizeNeedle } from "~/lib/list-filter";
 import { cn } from "~/lib/utils";
 
 import type { ModelTestKind } from "./model-test-config";
 import {
   buildModelTree,
+  filterModelTreeEntries,
   MODEL_TREE_LAYOUTS,
+  modelNameListFromStorage,
   modelTreeCountOf,
+  pushRecentModel,
+  toggleModelName,
   type ModelTreeEntry,
   type ModelTreeLayoutId,
   type ModelTreeNode,
@@ -39,6 +46,9 @@ import {
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:model-test:tree-layout";
+/** 收藏 / 最近使用的本地持久化键（#5717）。 */
+const FAVORITES_STORAGE_KEY = "comfyapp:model-test:tree-favorites";
+const RECENT_STORAGE_KEY = "comfyapp:model-test:tree-recent";
 
 function readStoredLayout(): ModelTreeLayoutId {
   /* 存取走 ~/lib/browser-storage 的收口（P25 硬闸：视图层不自写 localStorage）；
@@ -101,8 +111,72 @@ export function ModelTestTree({
   /* 展开表态（键 = 节点 key）。缺键的默认值 = 展开（与「模式契约」的模式导航
    * 同一口径：折叠是「先看别的」的临时动作，默认折着等于把候选藏起来）。 */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  /* 搜索 / 收藏 / 最近使用（#5717）：全部本地状态 + browser-storage 持久化，
+   * 不改候选协议。 */
+  const [query, setQuery] = useState("");
+  const [favorites, setFavorites] = useState<Array<string>>(() =>
+    modelNameListFromStorage(readStorageItem(FAVORITES_STORAGE_KEY)),
+  );
+  const [recent, setRecent] = useState<Array<string>>(() =>
+    modelNameListFromStorage(readStorageItem(RECENT_STORAGE_KEY)),
+  );
 
-  const tree = useMemo(() => buildModelTree(layout, entries), [layout, entries]);
+  const tree = useMemo(() => {
+    const searching = normalizeNeedle(query) !== "";
+    if (searching) {
+      /* 搜索时不摆收藏 / 最近组：只留命中路径，避免同一模型在页面上出现两次。 */
+      return buildModelTree(layout, filterModelTreeEntries(entries, query));
+    }
+    const favoriteSet = new Set(favorites);
+    /* 收藏优先：已收藏的不再重复进「最近使用」组，保证同一模型只有一个入口。 */
+    const recentOnly = recent.filter((name) => !favoriteSet.has(name));
+    const recentSet = new Set(recentOnly);
+    const pinnedNames = new Set([...favoriteSet, ...recentSet]);
+    const pinnedEntries = entries.filter((entry) => pinnedNames.has(entry.modelName));
+    const restEntries = entries.filter((entry) => !pinnedNames.has(entry.modelName));
+    const groups: Array<ModelTreeNode> = [];
+    const favoriteEntries = pinnedEntries.filter((entry) => favoriteSet.has(entry.modelName));
+    if (favoriteEntries.length > 0) {
+      groups.push({
+        children: buildModelTree(layout, favoriteEntries),
+        key: "pin:favorites",
+        label: "收藏",
+      });
+    }
+    const recentEntries = pinnedEntries.filter((entry) => recentSet.has(entry.modelName));
+    if (recentEntries.length > 0) {
+      groups.push({
+        children: buildModelTree(layout, recentEntries),
+        key: "pin:recent",
+        label: "最近使用",
+      });
+    }
+    return [...groups, ...buildModelTree(layout, restEntries)];
+  }, [entries, favorites, layout, query, recent]);
+
+  const selectedEntry = useMemo(
+    () =>
+      entries.find(
+        (entry) =>
+          entry.value === selectedValue && entry.kind === currentKind && entry.mode === currentMode,
+      ),
+    [currentKind, currentMode, entries, selectedValue],
+  );
+  const selectedFavorite =
+    selectedEntry !== undefined && favorites.includes(selectedEntry.modelName);
+
+  const toggleSelectedFavorite = () => {
+    if (selectedEntry === undefined) {
+      return;
+    }
+    const next = toggleModelName(favorites, selectedEntry.modelName);
+    setFavorites(next);
+    writeStorageItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+  };
+  const clearRecent = () => {
+    setRecent([]);
+    writeStorageItem(RECENT_STORAGE_KEY, "[]");
+  };
 
   /* 单选组的 roving tabindex（#5714）：整棵树只有一个 Tab 停点 —— 当前选中的
    * 叶子；没有选中（或选中的叶子在折叠组里）时落在第一片可见叶子上。 */
@@ -133,9 +207,13 @@ export function ModelTestTree({
     writeStorageItem(LAYOUT_STORAGE_KEY, next);
   };
 
-  /* 三种布局的叶子都自带用途 / 模式 / 取值：点一次就把三态一起回填。 */
+  /* 三种布局的叶子都自带用途 / 模式 / 取值：点一次就把三态一起回填。
+   * 同时把模型记进「最近使用」（本地持久化，按真实选择更新）。 */
   const handleLeafClick = (entry: ModelTreeEntry) => {
     onSelect(entry.kind, entry.mode, entry.value);
+    const next = pushRecentModel(recent, entry.modelName);
+    setRecent(next);
+    writeStorageItem(RECENT_STORAGE_KEY, JSON.stringify(next));
   };
 
   /* 单选组方向键（#5714，APG radio group）：四向 + Home / End 在**可见叶子**
@@ -172,7 +250,10 @@ export function ModelTestTree({
       return;
     }
     nextRadio.focus();
-    handleLeafClick(nextEntry);
+    /* 方向键只回填三态，不改写「最近使用」：它在每次选择后会把该模型提到置顶组，
+     * 树随即重排、刚聚焦的叶子被卸载（#5714 的焦点跟随契约当场断掉）。「最近使用」
+     * 记录的是点选（handleLeafClick 里的那一路）。 */
+    onSelect(nextEntry.kind, nextEntry.mode, nextEntry.value);
   };
 
   /* 递归渲染：分组节点 = Disclosure（chevron + 计数），叶子 = 可选按钮。
@@ -269,6 +350,55 @@ export function ModelTestTree({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
+      {/* 搜索 / 收藏 / 最近使用（#5717）：置顶定位，不改候选协议；搜索命中的
+          路径自然展开（树由过滤后的条目重建）。 */}
+      <div className="relative">
+        <Search
+          aria-hidden
+          className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+        />
+        <Input
+          aria-label="搜索模型"
+          className="bg-surface-1 h-8 pl-8 text-xs"
+          onChange={(event) => {
+            setQuery(event.target.value);
+          }}
+          placeholder="搜索模型、来源、用途…"
+          value={query}
+        />
+      </div>
+      {(selectedEntry !== undefined || recent.length > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {selectedEntry !== undefined && (
+            <Button
+              aria-label={selectedFavorite ? "取消收藏当前模型" : "收藏当前模型"}
+              className="text-2xs h-auto px-2 py-1"
+              onClick={toggleSelectedFavorite}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              <Star
+                className={cn("size-3", selectedFavorite && "fill-current")}
+                data-icon="inline-start"
+              />
+              {selectedFavorite ? "取消收藏" : "收藏当前模型"}
+            </Button>
+          )}
+          {recent.length > 0 && (
+            <Button
+              className="text-2xs h-auto px-2 py-1"
+              onClick={clearRecent}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              <Trash2 className="size-3" data-icon="inline-start" />
+              清除最近使用
+            </Button>
+          )}
+        </div>
+      )}
       {/* 布局切换：三种布局共用同一份条目（#4916），就地挂在树上方。 */}
       <div aria-label="切换树形布局" className="flex flex-wrap gap-1.5" role="radiogroup">
         {MODEL_TREE_LAYOUTS.map((l) => (
@@ -292,7 +422,9 @@ export function ModelTestTree({
         </div>
       ) : tree.length === 0 ? (
         <p className="text-muted-foreground px-2 py-1.5 text-xs leading-relaxed">
-          还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。
+          {normalizeNeedle(query) === ""
+            ? "还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。"
+            : "没有匹配的模型 —— 换个关键词或清空搜索。"}
         </p>
       ) : (
         /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，
