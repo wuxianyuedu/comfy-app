@@ -11,10 +11,13 @@ const mocks = vi.hoisted(() => {
   const copy = vi.fn();
   const generate = vi.fn();
   const selectAll = vi.fn();
+  const selectVisible = vi.fn();
+  const setPromptNote = vi.fn();
   const setQuery = vi.fn();
   const togglePreset = vi.fn();
   const presets = [
     {
+      category: "first",
       description: "第一件服饰",
       id: "first",
       local: true,
@@ -23,6 +26,7 @@ const mocks = vi.hoisted(() => {
       tags: ["甲"],
     },
     {
+      category: "second",
       description: "第二件服饰",
       id: "second",
       local: false,
@@ -42,6 +46,7 @@ const mocks = vi.hoisted(() => {
     modelSelection: { mode: "T2I", model: "wf::1" },
     notice: "",
     prompt: "prefix, first prompt",
+    promptNote: "",
     query: "",
     results: {} as Record<
       string,
@@ -53,9 +58,11 @@ const mocks = vi.hoisted(() => {
       }
     >,
     selectAll,
+    selectVisible,
     selectedIds: ["first", "second"],
     selectedPresets: presets,
     setModelSelection: vi.fn(),
+    setPromptNote,
     setQuery,
     togglePreset,
   };
@@ -67,6 +74,8 @@ const mocks = vi.hoisted(() => {
     generate,
     presets,
     selectAll,
+    selectVisible,
+    setPromptNote,
     setQuery,
     togglePreset,
   };
@@ -153,5 +162,43 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     const dialog = screen.getByTestId("add-to-library");
     expect(dialog.dataset.candidate).toBe("https://example.test/b.png");
     expect(dialog.dataset.taskId).toBe("");
+  });
+
+  it("可选分类 / 制作流程 / 补充提示词只在配置打开时生效", () => {
+    const effectConfig = {
+      ...config,
+      allowPromptNote: true,
+      category: "effect" as const,
+      groupOf: (preset: { category: string }) => preset.category,
+      groups: [
+        { key: "all", label: "全部" },
+        { key: "first", label: "第一类" },
+        { key: "second", label: "第二类" },
+      ],
+      itemLabel: "特效",
+      processSteps: [
+        { description: "挑选预设", title: "选特效" },
+        { description: "补充方向", title: "定方向" },
+      ],
+      view: "effects" as const,
+    };
+    render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
+
+    expect(screen.getByText("选特效")).toBeTruthy();
+    expect(screen.getByText("定方向")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "按特效分类筛选" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "选择特效：乙服饰" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "第一类" }));
+    expect(screen.getByRole("button", { name: "选择特效：甲服饰" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "选择特效：乙服饰" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "全选" }));
+    expect(mocks.selectVisible).toHaveBeenCalledWith(["first"]);
+
+    fireEvent.change(screen.getByLabelText("补充提示词（镜头 / 材质 / 节奏 / 配色）"), {
+      target: { value: "侧视，橙红" },
+    });
+    expect(mocks.setPromptNote).toHaveBeenCalledWith("侧视，橙红");
   });
 });

@@ -25,9 +25,11 @@ import { FormField } from "~/components/ui/form-field";
 import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { PageHeader } from "~/components/ui/page-header";
+import { SelectChip } from "~/components/ui/select-chip";
 import { Textarea } from "~/components/ui/textarea";
 import { Toggle } from "~/components/ui/toggle";
 import { cn } from "~/lib/utils";
+import type { AssetCategoryKey } from "~/components/studio/assets/asset-categories";
 
 import type {
   ResearchLibraryConfig,
@@ -36,12 +38,20 @@ import type {
 import type { ResearchPreset } from "./research-preset-types";
 
 export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibraryConfig<P> & {
-  /** 资产库分类（服饰 / 装饰都归 character）。 */
-  category: "character" | "style" | "scene";
+  /** 可选的用户补充词输入；只在本页需要「镜头 / 材质 / 节奏」时打开。 */
+  allowPromptNote?: boolean;
+  /** 资产库分类（服饰 / 装饰归 character，特效归 effect）。 */
+  category: AssetCategoryKey;
   /** 底部说明。 */
   footnote: string;
-  /** 一行预设的称呼，如「服饰」「装饰」。 */
+  /** 预设 → 分类键；与 `groups` 同时出现时才按分类过滤。 */
+  groupOf?: (preset: P) => string;
+  /** 分类筛选标签；缺省 = 不分栏。 */
+  groups?: ReadonlyArray<{ key: string; label: string }>;
+  /** 一行预设的称呼，如「服饰」「装饰」「特效」。 */
   itemLabel: string;
+  /** 2D 特效等页面的制作流程说明；缺省不渲染。 */
+  processSteps?: ReadonlyArray<{ description: string; title: string }>;
   /** 搜索框占位文案。 */
   searchPlaceholder: string;
   /** 侧栏标题用的视图 id。 */
@@ -89,6 +99,13 @@ export function ResearchLibraryView<P extends ResearchPreset>({
   controller: ResearchLibraryController<P>;
 }) {
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
+  const groups = config.groups ?? [];
+  const [group, setGroup] = useState("all");
+  const visible =
+    groups.length === 0 || group === "all" || config.groupOf === undefined
+      ? c.filtered
+      : c.filtered.filter((preset) => config.groupOf?.(preset) === group);
+  const selectedVisible = visible.filter((preset) => c.selectedIds.includes(preset.id));
 
   const addToLibrary = (result: Parameters<typeof buildResearchLibraryTarget>[0]) => {
     setLibraryTarget(buildResearchLibraryTarget(result, config.category));
@@ -102,8 +119,49 @@ export function ResearchLibraryView<P extends ResearchPreset>({
     >
       <PageHeader srTitle={pageHeaderTitle(config.view)} />
 
+      {config.processSteps !== undefined && config.processSteps.length > 0 ? (
+        <ol
+          aria-label={`${config.itemLabel}制作流程`}
+          className="border-border bg-subtle/30 mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-5"
+        >
+          {config.processSteps.map((step, index) => (
+            <li className="flex min-w-0 items-start gap-2" key={step.title}>
+              <span className="bg-subtle text-primary-strong text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-semibold tabular-nums">
+                {index + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="text-ink block text-xs font-medium">{step.title}</span>
+                <span className="text-muted-foreground text-2xs mt-0.5 block leading-snug">
+                  {step.description}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
       <div className="flex flex-col gap-5 lg:flex-row">
         <aside className="w-full shrink-0 lg:w-72">
+          {groups.length > 0 ? (
+            <div
+              aria-label={`按${config.itemLabel}分类筛选`}
+              className="mb-2 flex flex-wrap gap-1.5"
+              role="radiogroup"
+            >
+              {groups.map((item) => (
+                <SelectChip
+                  key={item.key}
+                  onClick={() => {
+                    setGroup(item.key);
+                  }}
+                  selected={group === item.key}
+                  shape="pill"
+                >
+                  {item.label}
+                </SelectChip>
+              ))}
+            </div>
+          ) : null}
           <div className="relative">
             <Search
               aria-hidden="true"
@@ -121,12 +179,19 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           </div>
           <div className="text-muted-foreground my-2 flex items-center justify-between text-xs">
             <span>
-              已选 {c.selectedIds.length} / {c.filtered.length} 种{config.itemLabel}
+              已选 {c.selectedIds.length} / {config.presets.length} 种{config.itemLabel}
+              {groups.length > 0
+                ? `（本类 ${String(selectedVisible.length)} / ${String(visible.length)}）`
+                : ""}
             </span>
             <span className="flex gap-2">
               <Button
                 className="h-auto p-0 text-xs"
                 onClick={() => {
+                  if (groups.length > 0 && c.selectVisible !== undefined) {
+                    c.selectVisible(visible.map((preset) => preset.id));
+                    return;
+                  }
                   c.selectAll();
                 }}
                 variant="ghost"
@@ -147,12 +212,12 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           <div
             className={cn("flex flex-col gap-1 overflow-y-auto pr-1", EMBEDDED_SCROLL_MAX_HEIGHT)}
           >
-            {c.filtered.length === 0 && (
+            {visible.length === 0 && (
               <p className="text-muted-foreground text-xs">
-                没有匹配的{config.itemLabel}，试试别的关键词。
+                没有匹配的{config.itemLabel}，试试别的关键词或分类。
               </p>
             )}
-            {c.filtered.map((preset) => (
+            {visible.map((preset) => (
               <PresetRow
                 key={preset.id}
                 label={config.itemLabel}
@@ -189,6 +254,22 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 复制提示词
               </Button>
             </div>
+
+            {config.allowPromptNote === true && c.setPromptNote !== undefined ? (
+              <FormField label="补充提示词（镜头 / 材质 / 节奏 / 配色）">
+                {(a11y) => (
+                  <Textarea
+                    {...a11y}
+                    onChange={(event) => {
+                      c.setPromptNote?.(event.target.value);
+                    }}
+                    placeholder="例如：侧视镜头、橙红余烬、慢速上升、深色背景、透明边缘"
+                    rows={2}
+                    value={c.promptNote ?? ""}
+                  />
+                )}
+              </FormField>
+            ) : null}
 
             <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
               {() => <Textarea readOnly rows={5} value={c.prompt} />}

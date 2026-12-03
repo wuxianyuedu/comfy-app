@@ -29,6 +29,7 @@ import {
   ComfyuiControl,
   CostumeLibraryView,
   ConsoleView,
+  EffectsLibraryView,
   FaceLibraryView,
   ModeContractView,
   ModelAdaptersView,
@@ -193,6 +194,10 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
 
     case "accessories": {
       return <AccessoryLibraryView />;
+    }
+
+    case "effects": {
+      return <EffectsLibraryView />;
     }
 
     case "comfyui": {
