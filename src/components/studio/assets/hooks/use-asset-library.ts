@@ -171,23 +171,26 @@ export function useAssetLibrary(): AssetLibraryController {
         toast.error("项目资产请在项目内从历史页加入；公共资产可直接上传");
         return;
       }
-      let ok = 0;
-      const failures: Array<string> = [];
-      for (const file of files) {
-        try {
-          const dataUrl = await readFileAsDataUrl(file);
-          await uploadMutation.mutateAsync({
-            category,
-            dataUrl,
-            fileName: file.name,
-            scope: "public",
-            ...(subdirPath === null ? {} : { subdir: subdirPath }),
-          });
-          ok += 1;
-        } catch (error) {
-          failures.push(`${file.name}：${errorText(error, "上传失败")}`);
-        }
-      }
+      /* 各文件互不依赖：并行上传，失败逐条收集（顺序失败不挡其余文件）。 */
+      const results = await Promise.all(
+        files.map(async (file) => {
+          try {
+            const dataUrl = await readFileAsDataUrl(file);
+            await uploadMutation.mutateAsync({
+              category,
+              dataUrl,
+              fileName: file.name,
+              scope: "public",
+              ...(subdirPath === null ? {} : { subdir: subdirPath }),
+            });
+            return null;
+          } catch (error) {
+            return `${file.name}：${errorText(error, "上传失败")}`;
+          }
+        }),
+      );
+      const ok = results.filter((failure) => failure === null).length;
+      const failures = results.filter((failure) => failure !== null);
       refresh();
       if (ok > 0) {
         toast.info(`已上传 ${String(ok)} 个文件到「${assetCategoryLabel(category)}」`);
