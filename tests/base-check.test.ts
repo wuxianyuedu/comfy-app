@@ -1168,9 +1168,17 @@ describe("base-check --base —— 合并前面从钩子现算（不抄第二份
       expect(argv, `${label} 应在合并前复算面里`).toBeDefined();
       /* 剥旗标后判的是全仓：argv 里不再有 --staged，脚本本体逐字不变。 */
       expect(argv).not.toContain("--staged");
-      expect(argv?.join(" ")).toContain(
-        label === "UI 基元复用棘轮" ? "check-ui-primitives.cjs" : "check-overlay-z.cjs",
-      );
+      /* 每条登记项对应哪一个脚本：逐条点名，不许「不是 A 就是 B」那种二元默认
+       * （#5830：登记表从 2 条长到 6 条，二元默认会把新条目的脚本名判错）。 */
+      const EXPECTED_SCRIPT: Record<string, string> = {
+        "UI 基元复用棘轮": "check-ui-primitives.cjs",
+        浮层层级刻度硬闸: "check-overlay-z.cjs",
+        "断链 import(硬闸)": "check-unreachable-imports.cjs",
+        "地基层零消费导出(硬闸)": "check-dead-exports.cjs",
+        视图层自己取数的硬闸: "check-passive-view-io.cjs",
+        "import 别名统一(~ 前缀)": "check-import-alias.cjs",
+      };
+      expect(argv?.join(" ")).toContain(EXPECTED_SCRIPT[label] ?? label);
     }
   });
 
