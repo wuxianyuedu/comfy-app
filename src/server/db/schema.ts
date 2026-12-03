@@ -481,6 +481,7 @@ export const llmProvider = sqliteTable(
     apiFormat: text("apiFormat").notNull().default("chat-completions"),
     /** 供应商级密钥；密文(enc:v1:...)或历史明文。模型条目可另带自己的密钥。 */
     apiKey: text("apiKey"),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

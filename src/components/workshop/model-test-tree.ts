@@ -214,10 +214,18 @@ function buildSourceNodes(
   });
 }
 
-/** 同一父节点下按模型名聚合，再在模型下按来源分目录。 */
+/**
+ * 同一父节点下按模型名聚合，再在模型下按来源分目录。
+ *
+ * `collapseSingleSource`（#5891）：按用途布局里来源不是分类维度、只给同模型的
+ * 多来源变体消歧；只有一个来源时这层没有信息量，且子叶与父模型同名，于是出现
+ * 「对话 › agnes-2.5-flash › 远端 › agnes-2.5-flash」这种重复层。此时直接把叶子
+ * 挂到模型节点下。按来源布局的来源层是骨架，调用方传 false 保留。
+ */
 function buildModelNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
+  collapseSingleSource: boolean,
 ): Array<ModelTreeNode> {
   const groups = new Map<string, Array<ModelTreeEntry>>();
   for (const entry of entries) {
@@ -234,6 +242,18 @@ function buildModelNodes(
       return [];
     }
     const modelKey = `${keyPrefix}model:${modelName}`;
+    const sources = new Set(groupEntries.map((entry) => entry.source));
+    if (collapseSingleSource && sources.size === 1) {
+      return [
+        {
+          children: dedupeLeaves(groupEntries, (entry) => `leaf:${modelKey}:${entry.value}`),
+          key: modelKey,
+          kind: first.kind,
+          label: modelName,
+          modelName,
+        } satisfies ModelTreeNode,
+      ];
+    }
     return [
       {
         children: buildSourceNodes(groupEntries, `${modelKey}:`),
@@ -246,10 +266,15 @@ function buildModelNodes(
   });
 }
 
-/** 用途 → 模式 → 模型 → 来源；对话没有模式层，模型直接挂在用途下。 */
+/**
+ * 用途 → 模式 → 模型 → 来源（单来源且本布局按用途时折叠来源层）；
+ * 对话没有模式层，模型直接挂在用途下。
+ * `collapseSingleSource` 由布局入口给：按用途 = true、按来源 = false。
+ */
 function buildKindNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
+  collapseSingleSource: boolean,
 ): Array<ModelTreeNode> {
   const nodes: Array<ModelTreeNode> = [];
   for (const kind of MODEL_TEST_KINDS) {
@@ -260,7 +285,7 @@ function buildKindNodes(
     const kindKey = `${keyPrefix}kind:${kind}`;
     const children: Array<ModelTreeNode> =
       kind === "chat"
-        ? buildModelNodes(kindEntries, `${kindKey}:`)
+        ? buildModelNodes(kindEntries, `${kindKey}:`, collapseSingleSource)
         : generativeModeCodes(kind).flatMap((code) => {
             const modeEntries = kindEntries.filter((entry) => entry.mode === code);
             if (modeEntries.length === 0) {
@@ -268,7 +293,7 @@ function buildKindNodes(
             }
             return [
               {
-                children: buildModelNodes(modeEntries, `${kindKey}:${code}:`),
+                children: buildModelNodes(modeEntries, `${kindKey}:${code}:`, collapseSingleSource),
                 key: `${kindKey}:${code}`,
                 kind,
                 label: workflowTypeLabel(code),
@@ -291,7 +316,7 @@ function buildSourceTree(entries: ReadonlyArray<ModelTreeEntry>): Array<ModelTre
     const sourceKey = `source:${source.id}`;
     return [
       {
-        children: buildKindNodes(sourceEntries, `${sourceKey}:`),
+        children: buildKindNodes(sourceEntries, `${sourceKey}:`, false),
         key: sourceKey,
         label: source.label,
         source: source.id,
@@ -363,7 +388,8 @@ export function buildModelTree(
   if (layout === "model") {
     return buildModelNameTree(entries);
   }
-  return buildKindNodes(entries, "");
+  /* 按用途布局：来源是派生分组而非分类骨架，单来源时折叠（#5891）。 */
+  return buildKindNodes(entries, "", true);
 }
 
 /* ── 搜索 / 收藏 / 最近使用（#5717）────────────────────────────────────── */
