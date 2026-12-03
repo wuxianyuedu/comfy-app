@@ -16,8 +16,10 @@ import {
 } from "~/lib/workshop/generation-client";
 import type { SavedOutput } from "~/lib/workshop/api-channel-shared";
 import {
+  appendWorkflowRunOutput,
   failWorkflowRun,
   latestRunForWorkflow,
+  normalizeWorkflowRunResults,
   patchWorkflowRun,
   type WorkflowRunSource,
 } from "~/lib/workflow/workflow-run-store";
@@ -55,8 +57,8 @@ export function watchWorkflowRun(taskId: string, handlers: WorkflowRunHandlers):
       handlers.onLog(taskId, entry);
     },
     onOutput: (output) => {
-      if (output.kind === "image" && output.url) {
-        patchWorkflowRun(taskId, { resultUrl: output.url });
+      if (output.url) {
+        appendWorkflowRunOutput(taskId, output);
       }
       handlers.onOutput(taskId, output);
     },
@@ -112,11 +114,8 @@ export function useWorkflowRunResume({
     /* 恢复路径也要**同步登记表**：done / failed 的恢复不该反过来改写状态，
      * 只有「还在跑」那一支要继续写（进度与终态由 watchWorkflowRun 负责）。 */
     if (run.status === "done") {
-      if (run.resultUrl !== undefined && run.resultUrl !== "") {
-        handlersRef.current.onOutput(run.taskId, {
-          url: run.resultUrl,
-          kind: "image",
-        });
+      for (const output of normalizeWorkflowRunResults(run)) {
+        handlersRef.current.onOutput(run.taskId, output);
       }
       handlersRef.current.onSettled(run.taskId, { ok: true });
       return;

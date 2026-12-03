@@ -113,7 +113,7 @@ export type RemoteModelEntry = {
   apiFormat?: LlmApiFormat | null;
   apiKey?: string | null;
   baseUrl?: string | null;
-  /** 模型能力（#3501）：structured-output / native-web-search / system-messages。 */
+  /** 模型能力（#3501）：structured-output / native-web-search / system-messages / temperature / top-p / max-tokens。 */
   capabilities?: Array<string> | null;
   /** 上下文窗口（token，#3501）。 */
   contextWindow?: number | null;

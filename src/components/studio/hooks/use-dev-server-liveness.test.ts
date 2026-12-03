@@ -61,8 +61,14 @@ function stubFetch({
   runId = "a1b2c3",
   currentRunId = "run-new",
   record = EXIT_RECORD,
+  checkout = {
+    checkoutRoot: "/repo/comfy-app-t3-branch1",
+    checkoutName: "comfy-app-t3-branch1",
+  },
 }: {
   bootId?: string;
+  /** 探活应答里的检出身份；`null` = standalone 分发（字段为 null）。 */
+  checkout?: { checkoutName: string | null; checkoutRoot: string | null } | null;
   currentRunId?: string | null;
   record?: unknown;
   runId?: string | null;
@@ -74,7 +80,8 @@ function stubFetch({
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.includes("/api/dev/server-id")) {
         calls.serverId += 1;
-        return new Response(JSON.stringify({ bootId, runId }), { status: 200 });
+        const identity = checkout ?? { checkoutRoot: null, checkoutName: null };
+        return new Response(JSON.stringify({ bootId, runId, ...identity }), { status: 200 });
       }
       if (url.includes("/api/dev/last-exit")) {
         calls.lastExit += 1;
@@ -228,6 +235,74 @@ describe("useDevServerLiveness：当前是哪一次启动（runId）", () => {
 
     await expect.poll(() => result.current.probeOk).toBe(true);
     expect(result.current.currentRunId).toBeNull();
+  });
+});
+
+describe("useDevServerLiveness：这个窗口跑的是哪个检出（ISSUE #5683）", () => {
+  /* 同时开多个实例时，界面上没有任何一处说得清「这个窗口是哪份代码」。身份与
+   * bootId / runId 同一条应答回来 —— 它是同一个进程级事实，不另开请求。 */
+  it("探测成功即带上检出身份（目录名 + 完整路径）", async () => {
+    stubFetch({
+      checkout: {
+        checkoutRoot: String.raw`G:\ComfyAPP\comfy-app-t3-branch1`,
+        checkoutName: "comfy-app-t3-branch1",
+      },
+    });
+    const { result } = renderHook(() => useDevServerLiveness());
+
+    await expect.poll(() => result.current.probeOk).toBe(true);
+    expect(result.current.checkout).toEqual({
+      name: "comfy-app-t3-branch1",
+      root: String.raw`G:\ComfyAPP\comfy-app-t3-branch1`,
+    });
+  });
+
+  it("standalone 分发（端点回 null）→ null，界面整格不画", async () => {
+    stubFetch({ checkout: null });
+    const { result } = renderHook(() => useDevServerLiveness());
+
+    await expect.poll(() => result.current.probeOk).toBe(true);
+    expect(result.current.checkout).toBeNull();
+  });
+
+  it("字段残缺（只有路径没有名字 / 空串）→ null，不当成身份用", async () => {
+    stubFetch({ checkout: { checkoutRoot: String.raw`G:\x`, checkoutName: "" } });
+    const { result } = renderHook(() => useDevServerLiveness());
+
+    await expect.poll(() => result.current.probeOk).toBe(true);
+    expect(result.current.checkout).toBeNull();
+  });
+
+  it("服务断开时**留住**上一次的身份（那一格不该因为抖一下就消失）", async () => {
+    let serverOk = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        if (urlOf(input).includes("/api/dev/server-id")) {
+          if (!serverOk) {
+            throw new Error("probe timeout");
+          }
+          return new Response(
+            JSON.stringify({
+              bootId: "b1",
+              runId: "a1b2c3",
+              checkoutRoot: String.raw`G:\repo\checkout-a`,
+              checkoutName: "checkout-a",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ record: null, currentRunId: "run-new" }), {
+          status: 200,
+        });
+      }),
+    );
+    const { result } = renderHook(() => useDevServerLiveness());
+    await expect.poll(() => result.current.checkout?.name).toBe("checkout-a");
+
+    serverOk = false;
+    await expect.poll(() => result.current.probeOk).toBe(false);
+    expect(result.current.checkout?.name).toBe("checkout-a");
   });
 });
 

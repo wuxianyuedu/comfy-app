@@ -51,7 +51,7 @@ function OutputCard({
   const isVideoOut = c?.mediaType === "video";
   return (
     <Button
-      className={`group relative h-auto overflow-hidden rounded-2xl border text-left font-normal transition-all hover:shadow-lg hover:shadow-black/6 dark:shadow-black/30 ${
+      className={`group relative h-auto overflow-hidden rounded-2xl border text-left font-normal transition-[border-color,box-shadow] hover:shadow-lg hover:shadow-black/6 dark:shadow-black/30 ${
         active
           ? "border-primary-500/70 ring-primary-500/40 ring-1"
           : "border-border-strong hover:border-ink-fainter"

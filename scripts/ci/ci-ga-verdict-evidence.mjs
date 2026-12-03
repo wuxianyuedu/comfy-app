@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * `ci-ga-verdict-evidence.mjs` —— 回读格**开跑前的第一问**：这一跑到底派发没派发。
+ *
+ * ## 它补的是哪一格（ISSUE #5807 的第二个诉求）
+ *
+ * `GA 回调结论回读` 等的是「GA 那边的判据跑完、把结论送回来」。而 GA 那一跑是
+ * **镜像格**（`GitHub 镜像同步（平台池）`）推过去并派发的 —— 推送 / LFS / 派发
+ * 任意一跳失败，GitHub 侧就永远不会有 run，回调也就永远不会来。那种情况下
+ * 回读格**等的是一个不存在的东西**：现象与「GA 跑得慢」逐字相同（status 一直缺席），
+ * 于是一直挂到预算用完才判「没判过」。派发者原话：「我们等的是 GA 执行结果，
+ * 需要检测推送镜像是否成功，如果推送镜像失败了就不要再等结果了。」
+ *
+ * ## 为什么不能读 `mirror-dispatch.json`
+ *
+ * 同一个机制在**自托管主列**上存在过（ISSUE #3148）：镜像格把结论落进工作区的
+ * `.comfy-ci/mirror-dispatch.json`，回读格读它，一秒不轮询。但镜像格自 #3418 起
+ * 挪去了**另一条流水线**（`pull_request` 事件下的第二条，「平台池」那条），
+ * 工作区不与 `质量门禁` 这条共用 —— 那个文件在回读格这里**永远不存在**。
+ * 「落盘给下一格读」这条路在 `质量门禁` 里没有对象，只能换成**读平台的事后读数**：
+ * 同一个 PR 自己的构建历史里，那条平台池流水线的镜像格跑成了什么样。
+ *
+ * ## 判据只认正文里那几句原话
+ *
+ * 用的仍是 `check-mirror-attendance.mjs` 那**一份**形状判据（`readMirrorCell` →
+ * `classifyMirrorText`）：镜像格的成功句是 `✓ 已推 … · 已派发 …`，失败各有各的原话。
+ * 这里不写第二份分类（§12.12），只把它的结果折成回读格要问的那三件事：
+ *
+ *   · `dispatched` —— 镜像格明确写「已推 + 已派发」⇒ 派发发生，按预算等结果；
+ *   · `failed`     —— 镜像格念得出失败形状（egress / 令牌 / LFS / 派发被拒 / 前提没配齐）
+ *                     ⇒ 本跑**不会**有 GA 那一跑，立刻收工（不再等）；
+ *   · `unknown`    —— 那一跑还没起来 / 正文取不到 / 这一跑里没有那一格 ⇒ **什么都不改**：
+ *                     预算照旧跑满，行为与本模块上线前逐字相同。
+ *
+ * ## 只读、只提前收工，不改任何判决
+ *
+ * 它一次也不发网络请求、不写任何状态、不改三态退码的含义：`failed` 那一档仍然
+ * 折成 `NO_FACT`（「没判过」），只是**不再把预算花完**才说这句话 —— 而 fail-closed
+ * 方向一个字没动（没等到结论就不许合）。取不到读数时退化成「照旧等」，所以本模块
+ * 自己坏掉也不会把一条本来能等到结论的跑提前判红。
+ *
+ * @module scripts/ci/ci-ga-verdict-evidence — 「上游派发发生了没有」的平台事后读数
+ */
+import path from "node:path";
+
+import { asArray } from "../ship/ship-build.mjs";
+import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
+import { cnbRecords } from "../platform/cnb-fields.mjs";
+import { readMirrorCell } from "../gates/check-mirror-attendance.mjs";
+
+/** 本仓检出根（`scripts/` 的上一层）—— 缺省执行者在这里起 `cnb`，不靠继承的工作目录。 */
+const DEFAULT_ROOT = path.resolve(import.meta.dirname, "../..");
+
+/** 该事件的构建列表里最多往回翻几页找「这一跑自己的镜像格」。 */
+export const EVIDENCE_MAX_PAGES = 3;
+
+/** 每页几条（与 `resolveBuildSn` 同口径的清单大小）。 */
+export const EVIDENCE_PAGE_SIZE = 100;
+
+/**
+ * 从 `eventUrl` 里认 PR 号（`…/pulls/5803` 与旧形态 `…/pull/5803` 都认）。
+ *
+ * 与 `ci-pr-failure-issue.mjs` 的 `prIidFromUrl` 同一形状；这里不 import 它是为了
+ * 让本模块只依赖「平台读数」三件（`cnb-fields` / `readout` / `attendance`），
+ * 不牵进失败立案那一族的话术与写链。
+ *
+ * @param {unknown} url 平台给的 `eventUrl`
+ * @returns {number | null} PR 号；认不出时 null
+ */
+export function prNumberFromEventUrl(url) {
+  const m = /\/pulls?\/(?<pr>\d+)/.exec(String(url ?? ""));
+  if (!m?.groups?.pr) {
+    return null;
+  }
+  const n = Number(m.groups.pr);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * 在构建列表里认「本 PR 的那条平台池流水线」。
+ *
+ * 同一条 `pull_request` 事件下，`.cnb.yml` 现在有**两条**流水线：`质量门禁`（本格所在）
+ * 与 `GitHub 镜像同步（平台池）`。列表里两者 `event` 相同、都指向同一个 `eventUrl`，
+ * 分不开 —— 所以这里**不挑某一跑**，按新→旧逐跑读那一格：哪一跑有
+ * `GitHub 镜像同步` 这一格、且念得出结论，就用哪一跑。两条流水线各跑各的，镜像是
+ * 派发的那一条，读数取最新那次判断（`readMirrorCell` 已经按格名精确匹配）。
+ *
+ * @param {Array<Record<string, unknown>>} records 列表里的记录（新→旧）
+ * @param {number} pr 本 PR 号
+ * @returns {Array<string>} 候选 sn（新→旧）
+ */
+export function mirrorCandidateSns(records, pr) {
+  const out = [];
+  for (const rec of Array.isArray(records) ? records : []) {
+    if (prNumberFromEventUrl(rec?.eventUrl) !== pr) {
+      continue;
+    }
+    const sn = String(rec?.sn ?? "");
+    if (sn !== "") {
+      out.push(sn);
+    }
+  }
+  return out;
+}
+
+/**
+ * 读「本跑到底派发了没有」。**取不到读数不是错**（见模块头：那一档退化成照旧等）。
+ *
+ * @param {object} io
+ * @param {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} [io.run] 执行者
+ *   （缺省按检出根起 `cnb`）；显式传 null 时**不取证**，直接回 `null`
+ * @param {string} io.slug 仓库路径
+ * @param {number} io.pr 本 PR 号
+ * @param {(line: string) => void} [io.log] 读数通道（只念，不改结论）
+ * @returns {{state: "dispatched" | "failed" | "unknown", shape: string, evidence: string,
+ *   sn: string, note: string} | null} 三态读数（`null` = 没有执行者，不取证）；
+ *   `unknown` 的 `note` 说清「为什么只能等下去」
+ */
+export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
+  if (run === null || !Number.isInteger(pr) || pr <= 0) {
+    return null;
+  }
+  const exec = run ?? makeRunner(DEFAULT_ROOT);
+  /** @param {string} note @returns {{state: "unknown", shape: string, evidence: string, sn: string, note: string}} */
+  const unknown = (note) => ({
+    state: /** @type {"unknown"} */ ("unknown"),
+    shape: "",
+    evidence: "",
+    sn: "",
+    note,
+  });
+  /** 候选：本 PR 的 `pull_request` 构建，新→旧。 */
+  const candidates = collectCandidateSns({ run: exec, pr, slug });
+  if (candidates === null) {
+    return unknown("构建列表取不到（`cnb` 不可用 / 平台没答）⇒ 无法判断派发发生没发生");
+  }
+  if (candidates.length === 0) {
+    return unknown("构建列表里没有本 PR 的 pull_request 构建 ⇒ 无法判断派发发生没发生");
+  }
+  /** 逐跑读那一格：第一次读到明确结论就停（`present` / 任一失败形状）。 */
+  for (const sn of candidates) {
+    const cell = readMirrorCell(exec, slug, sn);
+    if (cell.shape === "present") {
+      return {
+        state: "dispatched",
+        shape: cell.shape,
+        evidence: cell.evidence,
+        sn,
+        note: `镜像格 ${sn} 已推并已派发 ⇒ GA 侧会起跑，按预算等结论`,
+      };
+    }
+    if (cell.shape === "no-cell" || cell.shape === "unreadable") {
+      log(
+        `[ga-readout] 取证：构建 ${sn} 上没有可读的镜像格读数（${cell.shape}${cell.evidence ? ` · ${cell.evidence}` : ""}）⇒ 继续往下翻`,
+      );
+      continue;
+    }
+    return {
+      state: "failed",
+      shape: cell.shape,
+      evidence: cell.evidence,
+      sn,
+      note: `镜像格 ${sn} 的读数是「${cell.shape}」⇒ 派发没发生`,
+    };
+  }
+  return unknown(
+    `本 PR 的 ${candidates.length} 跑里都读不到镜像格的正文读数 ⇒ 无法判断派发发生没发生`,
+  );
+}
+
+/**
+ * 翻页取本 PR 的候选 sn（新→旧、去重保序）。
+ *
+ * @param {{run: (cmd: string, args: string[]) => any, slug: string, pr: number}} io
+ * @returns {Array<string> | null} 候选；一页都取不到时 null（= 没跑起来）
+ */
+function collectCandidateSns({ run, slug, pr }) {
+  /** @type {string[]} */
+  const out = [];
+  let sawPage = false;
+  for (let page = 1; page <= EVIDENCE_MAX_PAGES; page += 1) {
+    const res = cnbJson(run, [
+      "build",
+      "get-build-logs",
+      "--repo",
+      slug,
+      "--event",
+      "pull_request",
+      "--page",
+      String(page),
+      "--page-size",
+      String(EVIDENCE_PAGE_SIZE),
+      "-v",
+    ]);
+    const list = res ? asArray(res.json) : null;
+    if (!list) {
+      break;
+    }
+    sawPage = true;
+    if (list.length === 0) {
+      break;
+    }
+    for (const sn of mirrorCandidateSns(cnbRecords(list), pr)) {
+      if (!out.includes(sn)) {
+        out.push(sn);
+      }
+    }
+    /* 找到过「本 PR 的构建」就够了：一条 PR 事件下两条流水线，它们的 createTime
+     * 几乎同刻，翻下去的收益是零（更旧的页只会是更早的推送）。 */
+    if (out.length > 0) {
+      break;
+    }
+    if (list.length < EVIDENCE_PAGE_SIZE) {
+      break;
+    }
+  }
+  return sawPage ? out : null;
+}
+
+/**
+ * 把三态读数折成一句给日志看的话（`--json` 那一档仍只吐机器读数，不走它）。
+ *
+ * @param {{state: "dispatched" | "failed" | "unknown", shape: string, evidence: string,
+ *   sn: string, note: string}} evidence 取证读数（非 null；null 表示没取证，调用方自己跳过）
+ * @returns {string[]} 逐行（含下一动作）
+ */
+export function renderDispatchEvidence(evidence) {
+  if (evidence.state === "dispatched") {
+    return [`[ga-readout] 取证：${evidence.note}`];
+  }
+  if (evidence.state === "failed") {
+    return [
+      `[ga-readout] 取证：${evidence.note}（形状=${evidence.shape}）`,
+      ...(evidence.evidence ? [`[ga-readout]   镜像格原话：${evidence.evidence}`] : []),
+      "[ga-readout] ⇒ 不再等 GA 结论：推送镜像失败时 GitHub 侧根本不会有 run，回调永远不会来；",
+      "[ga-readout]   这种等的不是结果，是等一个不存在的东西（exit 2 = 没判过，不是判红）。",
+      "[ga-readout]   下一动作：修镜像格那一跳（形状见 `pnpm check:mirror-attendance --hours 2 --json`），修好后重跑本 PR。",
+    ];
+  }
+  return [`[ga-readout] 取证：${evidence.note} ⇒ 照旧按预算等结论（不改任何结论）`];
+}

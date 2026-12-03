@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
@@ -122,5 +122,33 @@ describe("LogsCard 的日志时刻（#5290）", () => {
     expect(clockMock).toHaveBeenCalledTimes(2);
     view.rerender(<LogsCard logs={logs} />);
     expect(clockMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("LogsCard 的实时播报（#5711）", () => {
+  it("日志容器是 polite 的 log 活区，只播报新增行（历史行保留、不重写）", () => {
+    const view = render(<LogsCard logs={[line("第一条", 1)]} />);
+    const log = screen.getByRole("log", { name: "执行日志" });
+    expect(log).toHaveAttribute("aria-live", "polite");
+    expect(log).toHaveAttribute("aria-relevant", "additions");
+    expect(within(log).getByText("第一条")).toBeTruthy();
+
+    view.rerender(<LogsCard logs={[line("第一条", 1), line("第二条", 2)]} />);
+    /* 新增行进同一个 log 活区；历史行原样保留 —— 读屏只收到「追加」。 */
+    expect(within(log).getByText("第二条")).toBeTruthy();
+    expect(within(log).getByText("第一条")).toBeTruthy();
+    expect(scrollToMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("关掉自动滚动：新行仍进活区，但不抢滚动与焦点（用户阅读位置不被拉走）", () => {
+    const view = render(<LogsCard logs={[line("第一条", 1)]} />);
+    fireEvent.click(screen.getByText("自动滚动"));
+    view.rerender(<LogsCard logs={[line("第一条", 1), line("第二条", 2)]} />);
+
+    const log = screen.getByRole("log", { name: "执行日志" });
+    expect(within(log).getByText("第二条")).toBeTruthy();
+    /* 挂载时滚过一次；关掉后追加不再 scrollTo。 */
+    expect(scrollToMock).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(log);
   });
 });

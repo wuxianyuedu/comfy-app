@@ -112,6 +112,11 @@ export function shellStaleWarning(shellExe, root = process.cwd()) {
     path.join(root, "src-tauri", "build.rs"),
     path.join(root, "src-tauri", "src"),
     path.join(root, "src-tauri", "splash-assets"),
+    /* 图标同样是编译期内嵌输入（#5642）：应用图标由 tauri-build 嵌进 exe 的资源段，
+       只换图片不重编 = 跑旧二进制（还是旧图标）。这一项必须与提交门禁的
+       `SHELL_INPUT_RE` 同集合 —— 两份清单漂移就会出现「launcher 说壳旧了、
+       提交门禁却放行」这种两头对不上的状态。 */
+    path.join(root, "src-tauri", "icons"),
   ];
   let newest = 0;
   for (const target of targets) {

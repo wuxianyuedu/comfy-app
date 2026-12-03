@@ -12,6 +12,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInterval } from "~/components/ui/use-interval";
 import { devServerProbeUrl } from "~/lib/shell/dev-server-probe-url";
+import {
+  readDevCheckoutIdentity,
+  type DevCheckoutIdentity,
+} from "~/lib/shell/dev-checkout-identity";
 import { isPlainRecord } from "~/lib/is-record";
 import { withTimeoutResult } from "~/lib/with-timeout";
 import { readAppServiceProcessAlive } from "~/lib/shell/desktop-shell-client";
@@ -51,6 +55,13 @@ const LAST_RESTART_KEY = "devServer.lastRestartAt";
 const LAST_BOOT_ID_KEY = "devServer.lastBootId";
 
 export type DevServerLiveness = {
+  /**
+   * 这份进程跑的是**哪个检出**（目录名 + 完整路径）；`null` = standalone 分发
+   * 或端点还没答过。多个实例同时开着时，底部状态栏靠它说清「这个窗口是哪份代码」。
+   * 与 `currentRunId` 同口径：**只在探测成功时更新**，断开那一刻留住上次值
+   * （那一格不能因为服务抖一下就消失）。
+   */
+  checkout: DevCheckoutIdentity | null;
   /** 连续失败拍数（未达门槛时说明它正在积累）；探通一次即归零。 */
   consecutiveFailures: number;
   /**
@@ -151,12 +162,17 @@ function writeSession(key: string, value: string): void {
 }
 
 type ProbeResult =
-  | { bootId: string; ok: true; runId: string | null }
+  | {
+      bootId: string;
+      checkout: DevCheckoutIdentity | null;
+      ok: true;
+      runId: string | null;
+    }
   /** 服务**应答了**，但这条端点不在编译图里（404 = 陈旧路由表的签名，
    *  与启动器 `classifyProbe` 的 `route-404` 同一判据）。 */
-  | { bootId: null; ok: false; routeTableStale: true; runId: null }
+  | { bootId: null; checkout: null; ok: false; routeTableStale: true; runId: null }
   /** 网络层失败 / 非 404 的错误码：服务此刻不可达（或答不上来）。 */
-  | { bootId: null; ok: false; routeTableStale: false; runId: null };
+  | { bootId: null; checkout: null; ok: false; routeTableStale: false; runId: null };
 
 /** 单次探测：读取 dev server 当前 bootId 与**本次启动**的 runId。三种结局分得开：
  * 2xx = 进程在；404 = 进程在但端点没进路由表（陈旧路由表 / Turbopack 会话级失效，正解是重启）；
@@ -181,19 +197,20 @@ async function probeBootId(): Promise<ProbeResult> {
         ok: false,
         bootId: null,
         runId: null,
+        checkout: null,
         routeTableStale: res.status === 404,
       };
     }
-    /* 响应体是外部 JSON：先确认是对象再读 bootId / runId；非对象按「没有字段」
-     *  处理（与旧代码读到 undefined 的回包结局一致）。 */
+    /* 响应体是外部 JSON：先确认是对象再读 bootId / runId / 检出身份；非对象按
+     *  「没有字段」处理（与旧代码读到 undefined 的回包结局一致）。 */
     const payload: unknown = await res.json();
     const data: Record<string, unknown> = isPlainRecord(payload) ? payload : {};
     const runId = typeof data.runId === "string" && data.runId.length > 0 ? data.runId : null;
     return typeof data.bootId === "string" && data.bootId.length > 0
-      ? { ok: true, bootId: data.bootId, runId }
-      : { ok: false, bootId: null, runId: null, routeTableStale: false };
+      ? { ok: true, bootId: data.bootId, runId, checkout: readDevCheckoutIdentity(data) }
+      : { ok: false, bootId: null, runId: null, checkout: null, routeTableStale: false };
   } catch {
-    return { ok: false, bootId: null, runId: null, routeTableStale: false };
+    return { ok: false, bootId: null, runId: null, checkout: null, routeTableStale: false };
   }
 }
 
@@ -225,6 +242,9 @@ export function useDevServerLiveness(): DevServerLiveness {
   /* 当前是哪一次启动（runId）。**失败不清空**：断开那一刻要给「正在死的这次启动」
    * 盖戳，而那时端点已经问不到了（见 `DevServerLiveness.currentRunId`）。 */
   const [currentRunId, setCurrentRunId] = useState<string | null>(null);
+  /* 「这个窗口是哪份代码」（见 `DevServerLiveness.checkout`）。同样失败不清空：
+   * 状态栏那一格不该因为服务抖一下就消失、再回来。 */
+  const [checkout, setCheckout] = useState<DevCheckoutIdentity | null>(null);
   /* 已就哪个 bootId 取过原因：轮询每 2s 一次，没有它就等于每拍都打一次这个端点。 */
   const exitFetchedForBootIdRef = useRef<string | null>(null);
   /* 「这一拍之前没人在探测的那一段」（见 DevServerLiveness.unprobedMs）。存的是
@@ -301,6 +321,7 @@ export function useDevServerLiveness(): DevServerLiveness {
      * 新组而不是旧组（若分成两次请求就会盖错）。 */
     if (result.ok) {
       setCurrentRunId(result.runId);
+      setCheckout(result.checkout);
     }
 
     if (result.ok) {
@@ -395,6 +416,7 @@ export function useDevServerLiveness(): DevServerLiveness {
     consecutiveFailures,
     everOnline,
     currentRunId,
+    checkout,
     unprobedMs,
   };
 }

@@ -10,8 +10,8 @@
 // （§16.2.4.39）；树构建在 model-test-tree.ts、取数在 hooks/use-model-test-tree.ts，
 // 本文件只管交互与渲染（§17 第③层：不出现 fetch / api.*）。
 
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -24,12 +24,14 @@ import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
+import { isKeyIn } from "~/lib/keyboard";
 import { cn } from "~/lib/utils";
 
 import type { ModelTestKind } from "./model-test-config";
 import {
   buildModelTree,
   MODEL_TREE_LAYOUTS,
+  modelTreeCountOf,
   type ModelTreeEntry,
   type ModelTreeLayoutId,
   type ModelTreeNode,
@@ -55,14 +57,6 @@ export function GeneratingBadge({ className, count }: { className?: string; coun
       {count === undefined ? "生成中" : `${count} 生成中`}
     </Badge>
   );
-}
-
-/** 节点下的叶子总数（分组节点的右侧计数徽标）。 */
-function leafCount(node: ModelTreeNode): number {
-  if (node.entry !== undefined) {
-    return 1;
-  }
-  return node.children.reduce((sum, child) => sum + leafCount(child), 0);
 }
 
 /** 该节点子树里正在生成的**不同取值**数（分组节点的「N 生成中」徽标）。 */
@@ -110,6 +104,27 @@ export function ModelTestTree({
 
   const tree = useMemo(() => buildModelTree(layout, entries), [layout, entries]);
 
+  /* 单选组的 roving tabindex（#5714）：整棵树只有一个 Tab 停点 —— 当前选中的
+   * 叶子；没有选中（或选中的叶子在折叠组里）时落在第一片可见叶子上。 */
+  const groupRef = useRef<HTMLDivElement | null>(null);
+  /* 本次渲染的叶子顺序（DOM 顺序）：方向键据此从当前叶子推进到下一片。
+   * 普通渲染期数组（不是 state）—— 它在事件发生前已填满，不触发额外渲染。 */
+  const leavesInOrder: Array<ModelTreeEntry> = [];
+  const selectedVisible = useMemo(() => {
+    const matches = (entry: ModelTreeEntry) =>
+      entry.value === selectedValue && entry.kind === currentKind && entry.mode === currentMode;
+    const walk = (node: ModelTreeNode): boolean => {
+      if (node.entry !== undefined) {
+        return matches(node.entry);
+      }
+      if (!(expanded[node.key] ?? true)) {
+        return false;
+      }
+      return node.children.some(walk);
+    };
+    return tree.some(walk);
+  }, [tree, expanded, selectedValue, currentKind, currentMode]);
+
   const setLayout = (next: ModelTreeLayoutId) => {
     setLayoutState(next);
     /* 换布局 = 换键空间，旧表态不作数。写失败（隐私模式 / 配额）只当本次
@@ -123,6 +138,43 @@ export function ModelTestTree({
     onSelect(entry.kind, entry.mode, entry.value);
   };
 
+  /* 单选组方向键（#5714，APG radio group）：四向 + Home / End 在**可见叶子**
+   * 之间移动并同时选中（选择跟随焦点）。分组展开 / 折叠按钮不在 `[role=radio]`
+   * 集合里，仍按 Tab 顺序可达；方向键不抢它们的焦点。 */
+  const handleLeafKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const handledKeys = ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "Home", "End"];
+    if (!isKeyIn(event.key, handledKeys)) {
+      return;
+    }
+    const group = groupRef.current;
+    if (group === null) {
+      return;
+    }
+    const radios = [...group.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const index = radios.indexOf(event.currentTarget);
+    if (index === -1) {
+      return;
+    }
+    event.preventDefault();
+    let nextIndex: number;
+    if (isKeyIn(event.key, ["Home"])) {
+      nextIndex = 0;
+    } else if (isKeyIn(event.key, ["End"])) {
+      nextIndex = radios.length - 1;
+    } else if (isKeyIn(event.key, ["ArrowDown", "ArrowRight"])) {
+      nextIndex = (index + 1) % radios.length;
+    } else {
+      nextIndex = (index - 1 + radios.length) % radios.length;
+    }
+    const nextEntry = leavesInOrder[nextIndex];
+    const nextRadio = radios[nextIndex];
+    if (nextEntry === undefined || nextRadio === undefined) {
+      return;
+    }
+    nextRadio.focus();
+    handleLeafClick(nextEntry);
+  };
+
   /* 递归渲染：分组节点 = Disclosure（chevron + 计数），叶子 = 可选按钮。
      普通函数（非组件）递归，避免内联组件每轮重挂。 */
   const renderBranch = (node: ModelTreeNode, depth: number): ReactNode => {
@@ -132,6 +184,10 @@ export function ModelTestTree({
          那一片，与页面的会话格对得上。 */
       const selected =
         entry.value === selectedValue && entry.kind === currentKind && entry.mode === currentMode;
+      leavesInOrder.push(entry);
+      /* roving tabindex（#5714）：选中叶子是唯一 Tab 停点；没有可见选中时
+       * 第一片可见叶子兜底，保证 Tab 能一次进入树。 */
+      const tabIndex = selected || (!selectedVisible && leavesInOrder.length === 1) ? 0 : -1;
       /* 叶子是密集列表行：用 11px 具名档（text-2xs），否则长模型名（如
        * MiniMax H3 Image）在侧栏里会被截成省略号（#5082）。 */
       return (
@@ -149,7 +205,9 @@ export function ModelTestTree({
           onClick={() => {
             handleLeafClick(entry);
           }}
+          onKeyDown={handleLeafKeyDown}
           role="radio"
+          tabIndex={tabIndex}
           variant="ghost"
         >
           <TruncatedText className="text-2xs min-w-0 flex-1 truncate text-left">
@@ -169,6 +227,10 @@ export function ModelTestTree({
     }
     const open = expanded[node.key] ?? true;
     const running = generatingCount(node, generatingModels);
+    /* 计数口径按节点角色分开（#5712）：模型 / 模式 / 用途组数**不同模型名**，
+     * 来源组数工作流变体 —— 同一模型挂磁盘 / 官方 / 云端三条工作流时，模型组
+     * 显示 1，来源组显示各自的 1 工作流，不再把来源副本当成多个模型。 */
+    const nodeCount = modelTreeCountOf(node);
     return (
       <Disclosure
         className={cn(
@@ -193,7 +255,7 @@ export function ModelTestTree({
             </TruncatedText>
             {running > 0 && <GeneratingBadge count={running} />}
             <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
-              {leafCount(node)}
+              {nodeCount.count} {nodeCount.unit}
             </span>
           </span>
         }
@@ -236,7 +298,7 @@ export function ModelTestTree({
         /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，
            `overflow-y-auto` 只是给吸顶分组头造了一个**不会滚动的 scrollport** ——
            钉住的标签就永远钉不住。滚动交给页面那一层，吸顶相对页面滚动区生效。 */
-        <div aria-label="用途 / 模式 / 模型树" className="pr-0.5" role="radiogroup">
+        <div aria-label="用途 / 模式 / 模型树" className="pr-0.5" ref={groupRef} role="radiogroup">
           {tree.map((node) => renderBranch(node, 0))}
         </div>
       )}

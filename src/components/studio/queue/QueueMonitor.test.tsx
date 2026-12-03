@@ -44,6 +44,7 @@ function row(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): QueueRo
     claimedAt: null,
     queuePosition: over.queuePosition ?? null,
     cover: null,
+    outputCount: 1,
     checkpoint: null,
     referenceImages: [],
     sizeText: null,

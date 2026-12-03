@@ -126,7 +126,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
         >
           {config.processSteps.map((step, index) => (
             <li className="flex min-w-0 items-start gap-2" key={step.title}>
-              <span className="bg-primary-soft text-primary-strong text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-semibold tabular-nums">
+              <span className="bg-subtle text-primary-strong text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-semibold tabular-nums">
                 {index + 1}
               </span>
               <span className="min-w-0">

@@ -137,10 +137,13 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
   /** 同名工作流的**全部版本**（磁盘 / 官方 / 云端；#5634）：对比页签要在
    *  同名变体之间切换，不能只找「在线稳定版」一条。调用方按 id 排除自己。 */
   async findSameNameForUser(userId: string, name: string): Promise<Array<WorkflowTemplate>> {
+    const nameKey = name.trim();
     return db
       .select()
       .from(workflowTemplate)
-      .where(and(eq(workflowTemplate.userId, userId), eq(workflowTemplate.name, name)))
+      .where(
+        and(eq(workflowTemplate.userId, userId), sql`trim(${workflowTemplate.name}) = ${nameKey}`),
+      )
       .orderBy(desc(workflowTemplate.createdAt));
   }
 
@@ -226,6 +229,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
 
   async createImported(input: {
     defaultMode?: string | null;
+    enabled?: boolean;
     modes?: Array<string>;
     name: string;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
@@ -257,6 +261,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         sourceChecksum: input.sourceChecksum ?? undefined,
         sourceMtime: input.sourceMtime ?? undefined,
         origin: input.origin ?? "cloud",
+        enabled: input.enabled ?? true,
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,

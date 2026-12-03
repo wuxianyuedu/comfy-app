@@ -45,7 +45,7 @@ export const CharacterCard = memo(function CharacterCard({
 }: CharacterCardProps) {
   return (
     <div
-      className="group bg-card border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
+      className="group bg-card border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
       data-character-id={character.id}
     >
       {/* ── 竖版缩略图（3:4，与立绘生成尺寸同族）── */}
