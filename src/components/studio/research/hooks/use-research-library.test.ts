@@ -12,7 +12,7 @@ import { useResearchLibrary } from "./use-research-library";
 import type { ResearchPreset } from "../research-preset-types";
 
 const mocks = vi.hoisted(() => ({
-  apiGenerateImage: vi.fn(),
+  apiGenerateImage: vi.fn<(req: { prompt: string }) => Promise<string>>(),
   buildLibraryWorkflowInput: vi.fn(),
   cancelTask: vi.fn(),
   observeTaskUntilSettled: vi.fn(),
@@ -140,5 +140,25 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
       await result.current.cancelOne("first");
     });
     expect(mockedCancel).not.toHaveBeenCalled();
+  });
+
+  it("结构化生成参数进入提示词并随结果保存快照", async () => {
+    const sequenceConfig = {
+      ...config,
+      generationSuffix: (params: Readonly<Record<string, string>>) =>
+        `sprite sheet ${params.frames ?? "8"} frames`,
+    };
+    const { result } = renderHook(() => useResearchLibrary(sequenceConfig));
+    act(() => {
+      result.current.setGenerationParam("frames", "16");
+      result.current.setModelSelection({ mode: "T2I", model: "remote-model" });
+    });
+    expect(result.current.prompt).toContain("sprite sheet 16 frames");
+    await act(async () => {
+      await result.current.generate();
+    });
+    const request = mocks.apiGenerateImage.mock.calls[0]?.[0];
+    expect(request?.prompt).toContain("sprite sheet 16 frames");
+    expect(result.current.results.first?.generationParams).toEqual({ frames: "16" });
   });
 });

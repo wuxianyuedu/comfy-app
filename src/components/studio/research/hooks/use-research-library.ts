@@ -34,6 +34,8 @@ import { apiGenerateImage } from "~/lib/workshop/generation-api-client";
 /** 一格生成结果；本地通道带 taskId，远端通道带入库所需的提示词 / 模型名（#5114）。 */
 export type ResearchResult = {
   error?: string;
+  /** 生成本次结果时使用的结构化参数快照（序列帧等扩展用）。 */
+  generationParams?: Record<string, string>;
   modelName?: string;
   negativePrompt?: string;
   prompt?: string;
@@ -47,6 +49,8 @@ export type ResearchLibraryConfig<P extends ResearchPreset> = {
   buildPrompt: (preset: P) => string;
   /** 勾选为空时的提示文案。 */
   emptyHint: string;
+  /** 结构化生成参数 → 附加到每条提示词的约束（序列帧等扩展用）。 */
+  generationSuffix?: (params: Readonly<Record<string, string>>) => string;
   /** 负向词（全库统一口径，由各页出口传入）。 */
   negative: () => string;
   /** 本页全部预设（顺序即界面顺序）。 */
@@ -63,8 +67,14 @@ function withPromptNote(base: string, note: string): string {
   return trimmed === "" ? base : `${base}, ${trimmed}`;
 }
 
+function composePrompt(base: string, note: string, suffix: string): string {
+  return withPromptNote(withPromptNote(base, note), suffix);
+}
+
 async function generateOne<P extends ResearchPreset>(input: {
   config: ResearchLibraryConfig<P>;
+  generationParams: Record<string, string>;
+  generationSuffix: string;
   modelName: string;
   onDisposer: (taskId: string, dispose: () => void) => void;
   onPending: (taskId: string) => void;
@@ -72,8 +82,18 @@ async function generateOne<P extends ResearchPreset>(input: {
   promptNote: string;
   workflowId: string;
 }): Promise<ResearchResult> {
-  const { config, modelName, onDisposer, onPending, preset, promptNote, workflowId } = input;
-  const prompt = withPromptNote(config.buildPrompt(preset), promptNote);
+  const {
+    config,
+    generationParams,
+    generationSuffix,
+    modelName,
+    onDisposer,
+    onPending,
+    preset,
+    promptNote,
+    workflowId,
+  } = input;
+  const prompt = composePrompt(config.buildPrompt(preset), promptNote, generationSuffix);
   const negative = config.negative();
   if (workflowId !== "") {
     const built = await buildLibraryWorkflowInput(workflowId, {
@@ -84,10 +104,10 @@ async function generateOne<P extends ResearchPreset>(input: {
     /* 先把 taskId 落到那一格，等待产物期间也能单条取消（与脸库 / 风格库同口径）。 */
     onPending(taskId);
     const url = await observeLibraryImageTask(taskId, onDisposer);
-    return { status: "done", taskId, url };
+    return { generationParams, status: "done", taskId, url };
   }
   const url = await apiGenerateImage({ mode: "T2I", model: modelName, negative, prompt });
-  return { modelName, negativePrompt: negative, prompt, status: "done", url };
+  return { generationParams, modelName, negativePrompt: negative, prompt, status: "done", url };
 }
 
 /** 视图只依赖这一组状态与动作；各页传进来的 controller 是它的实现。 */
@@ -98,6 +118,8 @@ export type ResearchLibraryController<P extends ResearchPreset> = {
   filtered: ReadonlyArray<P>;
   generate: () => Promise<void>;
   generating: boolean;
+  /** 结构化生成参数；仅使用扩展控件的库提供。 */
+  generationParams?: Readonly<Record<string, string>>;
   modelSelection: ModelSelection;
   notice: string;
   prompt: string;
@@ -110,6 +132,8 @@ export type ResearchLibraryController<P extends ResearchPreset> = {
   selectedPresets: ReadonlyArray<P>;
   /** 只选当前可见的一组（分类筛选后用）；缺省时调用方回落到 `selectAll`。 */
   selectVisible?: (ids: ReadonlyArray<string>) => void;
+  /** 设置结构化生成参数；仅使用扩展控件的库提供。 */
+  setGenerationParam?: (key: string, value: string) => void;
   setModelSelection: (selection: ModelSelection) => void;
   setPromptNote?: (value: string) => void;
   setQuery: (query: string) => void;
@@ -122,6 +146,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const selection = useLibrarySelection<string>(first === undefined ? [] : [first.id]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
   const [promptNote, setPromptNote] = useState("");
+  const [generationParams, setGenerationParams] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, ResearchResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -129,6 +154,10 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const disposers = useRef<Map<string, () => void>>(new Map());
   const cancelled = useRef<Set<string>>(new Set());
 
+  const setGenerationParam = useCallback((key: string, value: string) => {
+    setGenerationParams((prev) => ({ ...prev, [key]: value }));
+  }, []);
+  const generationSuffix = config.generationSuffix?.(generationParams) ?? "";
   const catalog = useModelCatalog("image", "T2I");
   const filtered = useMemo(
     () => searchResearchPresets(query, config.presets),
@@ -141,9 +170,9 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const prompt = useMemo(
     () =>
       selectedPresets
-        .map((preset) => withPromptNote(config.buildPrompt(preset), promptNote))
+        .map((preset) => composePrompt(config.buildPrompt(preset), promptNote, generationSuffix))
         .join("\n"),
-    [config, promptNote, selectedPresets],
+    [config, generationSuffix, promptNote, selectedPresets],
   );
   const copy = useCopyFeedback();
 
@@ -187,9 +216,11 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     }
     disposers.current.clear();
     const workflowId = workflowIdFromCandidateValue(modelSelection.model);
+    const paramsSnapshot = { ...generationParams };
+    const suffixSnapshot = config.generationSuffix?.(paramsSnapshot) ?? "";
     const nextResults: Record<string, ResearchResult> = {};
     for (const preset of chosen) {
-      nextResults[preset.id] = { status: "pending" };
+      nextResults[preset.id] = { generationParams: paramsSnapshot, status: "pending" };
     }
     setResults(nextResults);
     try {
@@ -197,13 +228,19 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
         try {
           const result = await generateOne({
             config,
+            generationParams: paramsSnapshot,
+            generationSuffix: suffixSnapshot,
             modelName: candidate.name,
             onDisposer: (taskId, dispose) => {
               disposers.current.set(taskId, dispose);
             },
             onPending: (taskId) => {
               if (!cancelled.current.has(preset.id)) {
-                patchResult(preset.id, { status: "pending", taskId });
+                patchResult(preset.id, {
+                  generationParams: paramsSnapshot,
+                  status: "pending",
+                  taskId,
+                });
               }
             },
             preset,
@@ -225,7 +262,15 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     } finally {
       setGenerating(false);
     }
-  }, [catalog, config, modelSelection.model, patchResult, promptNote, selectedPresets]);
+  }, [
+    catalog,
+    config,
+    generationParams,
+    modelSelection.model,
+    patchResult,
+    promptNote,
+    selectedPresets,
+  ]);
 
   /** 单条取消只对本地工作流通道生效（远端通道没有可取消的任务行）。 */
   const cancelOne = useCallback(
@@ -267,6 +312,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     filtered,
     generate,
     generating,
+    generationParams,
     modelSelection,
     notice,
     prompt,
@@ -277,6 +323,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     selectVisible: selection.selectAll,
     selectedIds: selection.selected,
     selectedPresets,
+    setGenerationParam,
     setModelSelection,
     setPromptNote,
     setQuery,

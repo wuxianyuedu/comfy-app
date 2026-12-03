@@ -2755,14 +2755,16 @@
 
 #### FR-EF-02 2D 特效完整生产流程
 
-- 状态：已上线（#5826）
+- 状态：已上线（#5826 / #5849）
 - 需求：从选特效到成品入库的闭环，而不是只给一份静态提示词表。
-- 行为与验收：① 五步流程条：选特效 → 定方向 → 生成关键帧 → 对比挑图 → 沉淀资产；
+- 行为与验收：① 五步流程条：选特效 → 定方向 → 生成序列帧 → 对比挑图 → 沉淀资产；
   ② 支持补充镜头 / 材质 / 节奏 / 配色，并进入最终提示词；③ 可复制完整提示词；
-  ④ 选支持 T2I 的模型批量生成，本地通道逐条取消，远端通道禁用并说明；
-  ⑤ 结果可逐条预览 / 取消，并可重新生成。
+  ④ 序列帧支持 4 / 8 / 16 / 24 帧、4 / 6 / 8 列、8 / 12 / 16 / 24 FPS 与循环，
+  非法帧列组合自动回退 4 列；⑤ 选支持 T2I 的模型批量生成精灵图，本地通道逐条取消，
+  远端通道禁用并说明；⑥ 结果卡显示网格、帧信息并支持下载精灵图。
 - 落点：`src/components/studio/research/ResearchLibraryView.tsx`、
-  `src/components/studio/research/hooks/use-research-library.ts`。
+  `src/components/studio/research/hooks/use-research-library.ts`、
+  `src/components/studio/effects/effect-sequence.ts`、`SpriteSheetPreview.tsx`。
 
 #### FR-EF-03 成品入库「特效」分类
 
