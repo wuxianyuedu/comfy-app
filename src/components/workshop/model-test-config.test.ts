@@ -22,6 +22,7 @@ import {
   defaultSizeValues,
   fallbackTestRows,
   modeTabsForKind,
+  modelTestIdentity,
   randomPromptFor,
   serializeModelTestJson,
   sizeSpecToValues,
@@ -54,6 +55,32 @@ describe("workflowIdFromCandidateValue（#4834 取值反查）", () => {
     expect(workflowIdFromCandidateValue("wf::wf-9")).toBe("wf-9");
     expect(workflowIdFromCandidateValue("gpt-image-2")).toBe("");
     expect(workflowIdFromCandidateValue("")).toBe("");
+  });
+});
+
+describe("modelTestIdentity", () => {
+  it("同一身份包含用途、模式、模型名与来源，工作流来源可区分", () => {
+    expect(
+      modelTestIdentity({
+        candidateLabels: { "wf::wf-tagged": "z-image" },
+        kind: "image",
+        mode: "T2I",
+        selectedCandidate: taggedWorkflow,
+        selectedModel: "wf::wf-tagged",
+      }),
+    ).toBe("图片 · T2I · z-image · 磁盘");
+  });
+
+  it("对话无模式层，未选模型时明确提示", () => {
+    expect(
+      modelTestIdentity({
+        candidateLabels: {},
+        kind: "chat",
+        mode: "",
+        selectedCandidate: null,
+        selectedModel: "",
+      }),
+    ).toBe("未选择模型");
   });
 });
 
