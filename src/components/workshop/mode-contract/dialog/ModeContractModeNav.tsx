@@ -5,8 +5,6 @@
 // 为什么树（ISSUE #1870）：22 枚模式平铺成 chip 占三四行还折行；折叠三层各归各的出口 —— `useExpansionSet`（状态）/
 // `Disclosure`（交互 + a11y，§16.2.4.13/.17/.39）/ `TreeChildren`（缩进 + 引导线）。默认全部展开；展开集合是本组件自己的交互状态。
 
-import { useRef } from "react";
-
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -38,23 +36,21 @@ export function ModeContractModeNav({
   const categoryExpansion = useExpansionSet(
     Object.fromEntries(groups.map((g) => [g.category, true])),
   );
-  const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
   const modeOrder = groups.flatMap((group) => group.modes.map((mode) => mode.code));
   const focusableMode = activeMode ?? modeOrder[0] ?? null;
   const visibleModeOrder = () =>
-    modeOrder.filter((code) => {
-      const button = buttonRefs.current.get(code);
-      return (
-        button !== undefined &&
-        button.isConnected &&
-        !button.hidden &&
-        button.closest("[hidden]") === null &&
-        button.getAttribute("aria-hidden") !== "true"
-      );
-    });
+    [...document.querySelectorAll<HTMLElement>('[data-slot="button"][data-mode]')]
+      .filter(
+        (button) =>
+          button.isConnected &&
+          !button.hidden &&
+          button.closest("[hidden]") === null &&
+          button.getAttribute("aria-hidden") !== "true",
+      )
+      .map((button) => button.dataset.mode ?? "");
   const focusMode = (code: string) => {
     onSelect(code);
-    buttonRefs.current.get(code)?.focus();
+    document.querySelector<HTMLElement>(`[data-slot="button"][data-mode="${code}"]`)?.focus();
   };
   const handleKeyDown = (event: SimpleKeyEvent, current: string) => {
     const order = visibleModeOrder();
@@ -146,13 +142,7 @@ export function ModeContractModeNav({
                         handleKeyDown(event, t.code);
                       },
                     )}
-                    ref={(node) => {
-                      if (node === null) {
-                        buttonRefs.current.delete(t.code);
-                      } else {
-                        buttonRefs.current.set(t.code, node);
-                      }
-                    }}
+                    // `data-mode` / `data-slot` 供键盘事件按 DOM 读取，不写入 render-time ref。
                     role="radio"
                     tabIndex={focusableMode === t.code ? 0 : -1}
                     variant="ghost"
