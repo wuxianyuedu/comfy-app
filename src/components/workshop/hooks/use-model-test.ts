@@ -1,35 +1,31 @@
 "use client";
 
 // ── 工坊「测试模型能力」：逻辑层（规范 17 §17.2 第②层）──────────────────────
-// 候选模型来自设置页配置（configGet）+ 工作流库（工作流提供的图片/视频模型，
-// #4080 评论 4），适配器来自「模型适配」注册表；生成动作走**工坊同款通道**
-// （对话 #4080 / 本地工作流 #4080 评论 4 / 图片视频中继）。
-// 运行态按「用途 + 模式 + 模型」一格一份（ModelTestSession，#4080 评论 12）：
-// 状态 / 请求读数 / 执行日志 / 产物互相隔离，切走再切回各看各的，不同模型
-// 可以同时测试。视图（ModelTestView）只渲染 + 上抛，不出现 fetch / api.*。
+// 候选来自配置 / 工作流库，运行态按「用途 + 模式 + 模型」一格一份；视图只渲染。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readFileAsDataUrl } from "~/lib/file-io";
 import { runAsyncAction } from "~/lib/async-action";
-import { errorMessage } from "~/lib/error-message";
+import { errorText } from "~/lib/error-message";
 import {
   chatFallbackGroupForCurrentModel,
   effectiveProviderType,
   isChatModelKind,
   splitExtraModels,
 } from "~/lib/llm/types";
+import { parseCapabilities } from "~/lib/llm/provider-types";
 import { isRecord } from "~/lib/is-record";
 import {
   fetchWorkshopWorkflows,
   type TaskLogEntry,
   type WorkshopWorkflowOption,
 } from "~/lib/workshop/generation-client";
-import { debugBodyOf } from "~/lib/workshop/api-channel-shared";
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
+import { deriveLocalPreviewRow } from "./model-test-preview";
 
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
@@ -44,6 +40,9 @@ import { useReferenceImageGroup } from "./use-reference-image-group";
 import { useApplyJsonValues } from "./use-model-test-json";
 import { useOpenResultInBrowser } from "./use-open-result-in-browser";
 import { useModelTestRuns } from "../model-test-runs";
+import type { ChatParameterPreset } from "./use-model-test-chat-presets";
+import { useModelTestChatParameters } from "./use-model-test-chat-parameters";
+import { useModelTestSessionMutators } from "./use-model-test-session";
 
 import { useTRPC, useTRPCClient, type RouterInputs } from "~/trpc/react";
 
@@ -57,12 +56,11 @@ import {
   modeTabsForKind,
   pickWorkshopInputValues,
   randomPromptFor,
-  relayDebugRow,
   summarizeGeneratingSessions,
   testCandidatesForKind,
-  workflowPreviewBody,
   workflowSupportsMode,
   type AdaptersByModel,
+  type ChatParameters,
   type ModelTestCatalogErrors,
   type ModelTestInputRow,
   type ModelTestKind,
@@ -84,6 +82,7 @@ export type ModelTestController = {
   adapters: Array<RemoteModeAdapter>;
   /** 追加若干张参考图（读成 data URL 后落组；上限 8 张）。 */
   addReferenceImages: (files: Array<File>) => Promise<void>;
+  applyChatPreset: (id: string) => void;
   /** 解析并应用一段 JSON（ISSUE #4769：历史「复制去重投」的载荷）。合法 →
    *  写回当前格表单值并返回合并后的值（调用方同一次点击里接着生成）；
    *  非法 → 错误落当前格反馈位，返回 ok:false。 */
@@ -106,7 +105,10 @@ export type ModelTestController = {
   catalogErrors: ModelTestCatalogErrors;
   /** 候选取数的重试在途（按钮显示「重试中…」）。 */
   catalogRetrying: boolean;
+  chatParameters: ChatParameters;
+  chatPresets: Array<ChatParameterPreset>;
   clearRuns: () => void;
+  deleteChatPreset: (id: string) => void;
   /** 最近一次生成的失败文案（空 = 没失败）。 */
   error: string | null;
   /** 生成动作：按适配器映射收集统一输入并发起一次真实调用（消耗额度）。
@@ -117,6 +119,7 @@ export type ModelTestController = {
     key?: string,
     valuesOverride?: ModelTestValues,
     referenceImagesOverride?: Array<string>,
+    chatParametersOverride?: ChatParameters,
   ) => Promise<void>;
   /** 当前格是否在生成中。 */
   generating: boolean;
@@ -149,6 +152,7 @@ export type ModelTestController = {
   /** 用系统默认浏览器打开产物原链（ISSUE #3791）—— 桌面壳内 target=_blank
    *  外链会被壳的 shell ACL 拦下，统一走服务端 openExternal（免重编壳）。 */
   openResultInBrowser: (url: string) => Promise<void>;
+  patchChatParameter: <K extends keyof ChatParameters>(key: K, value: ChatParameters[K]) => void;
   /** 局部更新表单值（文本 / 档位）。 */
   patchValue: (type: keyof ModelTestValues, value: string) => void;
   /** 批量更新表单值（尺寸下拉一次写回四个键）。 */
@@ -166,6 +170,7 @@ export type ModelTestController = {
   /** 当前格的请求行：本地提交 + 实际请求（#3949 需求 8 / #3995 / 评论 13：
    *  生成后保留，仅徽标翻转）。 */
   requestRows: Array<ApiCallDebugRow>;
+  resetChatParameters: () => void;
   /** 当前格的响应读数（真实调用回来了什么）：与「请求」分区显示
    *  （#4080 评论 13）。 */
   responseRows: Array<ApiCallDebugRow>;
@@ -176,6 +181,9 @@ export type ModelTestController = {
   retryCatalog: () => void;
   /** 当前格最近运行记录（最多 30 条），用于摘要与参数对比。 */
   runs: ReturnType<typeof useModelTestRuns>["runs"];
+  saveChatPreset: (name: string) => void;
+  /** 当前选中的候选（模型 / 工作流），用于展示来源与能力。 */
+  selectedCandidate: TestCandidate | null;
   selectedModel: string;
   /** 选中的工作流候选（#4080 评论 4）；null = 选中的是远端 / Ollama 模型或未选。 */
   selectedWorkflow: WorkshopWorkflowOption | null;
@@ -251,6 +259,7 @@ export function useTestCatalog(args: {
         name: e.name,
         kind: e.kind ?? "",
         baseUrl: e.baseUrl ?? null,
+        capabilities: parseCapabilities(e.capabilities ?? []),
         local: false,
       })),
     ];
@@ -328,20 +337,12 @@ export function useTestCatalog(args: {
     return rows.find((c) => c.mode === mode) ?? null;
   }, [contractsQ.data, mode]);
 
-  /* 三份来源的失败读数（#5709）：候选是并集，任何一份失败都要让调用方看得见
-   * —— 此前失败只表现为「候选少了几条」，与小屏配置为空长得一样。错误文案
-   * 走 errorMessage（网络层原文翻成人话），不把 Failed to fetch 直接端上去。 */
+  /* 三份来源的失败读数（#5709）：文案经 errorText 翻成人话。 */
   const errors = useMemo<ModelTestCatalogErrors>(
     () => ({
-      config: configQ.isError
-        ? `模型配置读取失败：${errorMessage(configQ.error, "未知错误")}`
-        : null,
-      contracts: contractsQ.isError
-        ? `模式契约读取失败：${errorMessage(contractsQ.error, "未知错误")}`
-        : null,
-      workflows: workflowsQ.isError
-        ? `本地工作流清单未加载：${errorMessage(workflowsQ.error, "未知错误")}`
-        : null,
+      config: configQ.isError ? errorText(configQ.error, "模型配置读取失败") : null,
+      contracts: contractsQ.isError ? errorText(contractsQ.error, "模式契约读取失败") : null,
+      workflows: workflowsQ.isError ? errorText(workflowsQ.error, "本地工作流清单未加载") : null,
     }),
     [
       configQ.error,
@@ -493,59 +494,7 @@ function useWorkflowModeDefaults(
   return { workflowDefaults, workflowDefaultsReady };
 }
 
-/** 「本地提交」行的派生本体（ISSUE #3995）：对话 / 本地工作流 / API 中继
- * 三条通道各给一行；工作流候选在封装后升级为带 workflowInputs 落点清单的
- * 实况行（submissionRow 由调用点覆盖本行）。纯派生，无 React。 */
-function deriveLocalPreviewRow(args: {
-  buildBodies: (values: ModelTestValues) => ReturnType<typeof buildRequestBodies>;
-  kind: ModelTestKind;
-  mode: string;
-  selectedCandidate: TestCandidate | null;
-  selectedModel: string;
-  values: ModelTestValues;
-}): ApiCallDebugRow | null {
-  const { buildBodies, kind, mode, selectedCandidate, selectedModel, values } = args;
-  if (selectedModel === "") {
-    return null;
-  }
-  /* 对话测试（#4080）：本地提交行带模型与提示词，端点在生成后由响应行给出。 */
-  if (kind === "chat") {
-    return {
-      body: debugBodyOf({
-        kind: "chat",
-        model: selectedModel,
-        prompt: values.prompt?.trim() ?? "",
-      }),
-      durationMs: null,
-      endpoint: "chat/completions",
-      excerpt: null,
-      ok: true,
-      phase: "relay" as const,
-      status: null,
-    };
-  }
-  const workflow = selectedCandidate?.workflow;
-  if (workflow !== undefined) {
-    return {
-      body: debugBodyOf({
-        kind,
-        debug: true,
-        workflow: workflow.name,
-        mode,
-        ...workflowPreviewBody(values),
-      }),
-      durationMs: null,
-      endpoint: "generate.generate（本地 ComfyUI）",
-      excerpt: null,
-      ok: true,
-      phase: "relay" as const,
-      status: null,
-    };
-  }
-  const { imageBody, videoBody } = buildBodies(values);
-  return relayDebugRow(kind, imageBody ?? videoBody ?? {});
-}
-
+// 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
 export function useModelTest(): ModelTestController {
   const trpc = useTRPC();
   const [kind, setKindState] = useState<ModelTestKind>("image");
@@ -569,27 +518,15 @@ export function useModelTest(): ModelTestController {
   });
   const activeSession = sessions[activeKey] ?? emptyModelTestSession();
 
-  const patchSession = useCallback((key: string, patch: Partial<ModelTestSession>) => {
-    setSessions((prev) => {
-      const base = prev[key] ?? emptyModelTestSession();
-      return { ...prev, [key]: { ...base, ...patch } };
-    });
-  }, []);
-  const appendResponseRows = useCallback((key: string, rows: ReadonlyArray<ApiCallDebugRow>) => {
-    if (rows.length === 0) {
-      return;
-    }
-    setSessions((prev) => {
-      const base = prev[key] ?? emptyModelTestSession();
-      return { ...prev, [key]: { ...base, responseRows: [...base.responseRows, ...rows] } };
-    });
-  }, []);
-  const appendTaskLog = useCallback((key: string, entry: TaskLogEntry) => {
-    setSessions((prev) => {
-      const base = prev[key] ?? emptyModelTestSession();
-      return { ...prev, [key]: { ...base, taskLogs: [...base.taskLogs, entry].slice(-300) } };
-    });
-  }, []);
+  const { appendResponseRows, appendTaskLog, patchSession } =
+    useModelTestSessionMutators(setSessions);
+  const chat = useModelTestChatParameters({
+    activeChatParameters: activeSession.chatParameters,
+    activeKey,
+    activeKeyRef,
+    patchSession,
+  });
+  // 响应行 / 任务日志追加见 use-model-test-session.ts。
   /* 每格自己的取消句柄（#4080 评论 12）：取消只中止那一格的任务。 */
   const cancelControllersRef = useRef<Map<string, AbortController>>(new Map());
   const setCancelController = useCallback((key: string, controller: AbortController | null) => {
@@ -636,8 +573,7 @@ export function useModelTest(): ModelTestController {
     workflowsReady,
   } = useTestCatalog({ kind, mode, selectedModel, trpc });
 
-  /* 对话用途不用工作流候选（#4080）：工作流清单失败与对话页无关，不往这一页
-   * 的提示里塞；图片 / 视频页照常显示。 */
+  /* 对话用途不用工作流候选（#4080），不把工作流失败塞进提示。 */
   const catalogErrors = useMemo<ModelTestCatalogErrors>(
     () => (kind === "chat" ? { ...catalogErrorsRaw, workflows: null } : catalogErrorsRaw),
     [catalogErrorsRaw, kind],
@@ -649,9 +585,7 @@ export function useModelTest(): ModelTestController {
     mode,
   );
 
-  /* 历史页「重试」的带参预填（#4841）收在 useModelTestReprint（§12.13：主
-   * hook 越过文件长度硬闸，按职责拆子 hook）——预填兜底层、应用动作与
-   * 「工作流清单 settle 后补选同款工作流」都在那边；这里只接线。 */
+  /* 历史「重试」预填（#4841）收在 useModelTestReprint；这里只接线。 */
   const { reprintPrefill, dropReprintPrefill, applyReprintPrefill } = useModelTestReprint({
     candidates,
     referenceGroup,
@@ -662,17 +596,8 @@ export function useModelTest(): ModelTestController {
     workflowsReady,
   });
 
-  /* 表单值随格走（#4080 评论 19）：测试界面不关闭时，切模型不丢已填参数。
-   * 没填过的格：本地工作流候选回落**工作流在该模式下的默认值**（ISSUE #4633），
-   * 其余回落该用途/模式的最常用档。
-   * 工作流候选的详情没 settle（成功 / 失败）前**不摆任何默认**（#4633 评论 2：
-   * 打开瞬间先摆通用「1:1 / 1k」、详情到了再跳成工作流默认，界面闪一下）——
-   * 表单留空一瞬，等详情到位一次性播工作流默认；查询失败也算 settle，回落
-   * 通用默认，不至于永远空着。
-   * 兜底再叠一层历史「重试」的预填（#4841）：只在「当前模式 = 载荷模式」且
-   * 会话还没写值时叠加 —— 用户切走模式或写入了任何一格即视为接管，预填让位。
-   * 预填放兜底层而不是写进会话，是为了换模型不丢：重试时用户常要换个模型
-   * 再跑，写进某一格会在切换后消失。 */
+  /* 表单值随格走（#4080）：会话已写值优先；否则播工作流默认（#4633）或通用档，
+   * 最后叠历史「重试」预填（#4841，仅在当前模式且会话为空时）。 */
   const values = useMemo(() => {
     const base =
       Object.keys(activeSession.values).length > 0
@@ -696,9 +621,7 @@ export function useModelTest(): ModelTestController {
       const nextMode = defaultModeForKind(next);
       setModeState(nextMode);
       referenceGroup.reset();
-      /* 运行态按格隔离（#4080 评论 12）：切用途不删别的格的状态，
-       * 当前格显示它自己的（没有就是空态）。表单值随格走（评论 19）：
-       * 新格由播种效应以该模式的最常用档初始化。 */
+      /* 运行态按格隔离（#4080）：切用途不删别的格的状态。 */
     },
     [referenceGroup],
   );
@@ -808,6 +731,7 @@ export function useModelTest(): ModelTestController {
     [kind, mode, referenceGroup.images, selectedModel],
   );
 
+  const chatParameters = activeSession.chatParameters;
   /* 生成动作（对话 #4080 / 本地工作流 #4080 评论 4 / 图片视频中继三条通道
    * 的编排）收在 useModelTestGenerate（§12.13 拆分），只编排不另判。 */
   const { generate: generateSession } = useModelTestGenerate({
@@ -824,12 +748,23 @@ export function useModelTest(): ModelTestController {
     patchSession,
     appendResponseRows,
     appendTaskLog,
+    chatParameters,
     setCancelController,
     values,
   });
   const generate = useCallback(
-    (key?: string, valuesOverride?: ModelTestValues, referenceImagesOverride?: Array<string>) =>
-      generateSession(key ?? activeKeyRef.current, valuesOverride, referenceImagesOverride),
+    (
+      key?: string,
+      valuesOverride?: ModelTestValues,
+      referenceImagesOverride?: Array<string>,
+      chatParametersOverride?: ChatParameters,
+    ) =>
+      generateSession(
+        key ?? activeKeyRef.current,
+        valuesOverride,
+        referenceImagesOverride,
+        chatParametersOverride,
+      ),
     [generateSession],
   );
 
@@ -879,13 +814,14 @@ export function useModelTest(): ModelTestController {
     () =>
       deriveLocalPreviewRow({
         buildBodies,
+        chatParameters,
         kind,
         mode,
         selectedCandidate,
         selectedModel,
         values,
       }),
-    [buildBodies, kind, mode, selectedCandidate, selectedModel, values],
+    [buildBodies, chatParameters, kind, mode, selectedCandidate, selectedModel, values],
   );
   /* 当前格的请求行 = 本地提交 + 实际请求（#4080 评论 13：生成后保留，仅徽标
    * 翻转；实际请求来自该格会话的 dry-run 读数）。 */
@@ -934,6 +870,7 @@ export function useModelTest(): ModelTestController {
     openBusy,
     openResultInBrowser,
     loading,
+    selectedCandidate,
     selectedModel,
     selectedWorkflow: selectedCandidate?.workflow ?? null,
     taskLogs: activeSession.taskLogs,
@@ -948,6 +885,7 @@ export function useModelTest(): ModelTestController {
     randomizePrompt,
     reprintPrefill,
     applyReprintPrefill,
+    ...chat,
     result: activeSession.result,
     retryCatalog,
     values,

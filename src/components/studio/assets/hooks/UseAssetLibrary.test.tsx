@@ -150,4 +150,29 @@ describe("useAddToAssetLibrary — 写后失效 asset.list 缓存（ISSUE #4935�
     expect(invalidateSpy).toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledOnce();
   });
+
+  it("批量入库逐条汇总成败，失败不阻断后续；有成功才失效一次列表缓存（#5704）", async () => {
+    trpcMocks.createFromTaskMutationFn.mockImplementation((input: { taskId: string }) =>
+      input.taskId === "bad"
+        ? Promise.reject(new Error("boom"))
+        : Promise.resolve({ created: 1, skipped: 0, duplicated: 0 }),
+    );
+    const onDone = vi.fn();
+    const { result } = renderHook(() => useAddToAssetLibrary(onDone), { wrapper });
+
+    const outcome = await act(async () =>
+      result.current.addManyToLibrary({
+        category: "scene",
+        scope: "public",
+        taskIds: ["ok-1", "bad", "ok-2"],
+      }),
+    );
+
+    expect(outcome).toMatchObject({ ok: 2 });
+    expect(outcome.failed).toHaveLength(1);
+    expect(outcome.failed[0]?.taskId).toBe("bad");
+    expect(outcome.failed[0]?.message).toContain("boom");
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+  });
 });

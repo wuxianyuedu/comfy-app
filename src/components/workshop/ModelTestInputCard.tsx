@@ -1,16 +1,22 @@
 "use client";
 
-import { Info, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Info, LocateFixed, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { Textarea } from "~/components/ui/textarea";
 import { FormField } from "~/components/ui/form-field";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { cn } from "~/lib/utils";
-import { serializeModelTestJson, type ModelTestControl } from "./model-test-config";
+import {
+  modelTestIdentity,
+  serializeModelTestJson,
+  type ModelTestControl,
+} from "./model-test-config";
 import { InputRow } from "./ModelTestInputRow";
+import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
 import { ModelTestProgressPanel } from "./ModelTestProgressPanel";
 import { ModelTestSizeField } from "./ModelTestSizeField";
 import { ReferenceImageField, RequiredBadge } from "./ReferenceImageField";
@@ -24,6 +30,7 @@ export function ModelTestInputCard({
   cancelled,
   jsonMode,
   jsonText,
+  onLocateModel,
   setJsonMode,
   setJsonText,
   sizeFromReference,
@@ -32,6 +39,7 @@ export function ModelTestInputCard({
   cancelled: boolean;
   jsonMode: boolean;
   jsonText: string;
+  onLocateModel?: () => void;
   setJsonMode: (value: boolean) => void;
   setJsonText: (value: string) => void;
   sizeFromReference: boolean;
@@ -40,13 +48,35 @@ export function ModelTestInputCard({
   const mappedTypes = new Set<WorkshopInputType>(
     (selectedAdapter?.inputs ?? []).map((row) => row.type),
   );
+  const identity = modelTestIdentity({
+    candidateLabels: c.candidateLabels,
+    kind: c.kind,
+    mode: c.mode,
+    selectedCandidate: c.selectedCandidate,
+    selectedModel: c.selectedModel,
+  });
 
   return (
     <SectionCard
+      actions={
+        onLocateModel === undefined ? undefined : (
+          <Hint label={identity}>
+            <Button
+              aria-label="返回左树定位当前模型"
+              className="h-auto px-2 py-1"
+              onClick={onLocateModel}
+              size="sm"
+              variant="ghost"
+            >
+              <LocateFixed className="size-3.5" data-icon="inline-start" />
+            </Button>
+          </Hint>
+        )
+      }
       className="flex-1"
-      hint="与工坊生成走同一份模式契约"
+      hint={jsonMode ? "JSON 输入 · 与工坊生成走同一份模式契约" : "与工坊生成走同一份模式契约"}
       icon={<SlidersHorizontal />}
-      title={jsonMode ? "JSON 输入" : "统一输入"}
+      title={<TruncatedText className="truncate">{identity}</TruncatedText>}
     >
       <div aria-label="输入方式" className="flex flex-wrap gap-2" role="radiogroup">
         <SelectChip
@@ -197,6 +227,7 @@ export function ModelTestInputCard({
           })}
         </div>
       )}
+      {c.kind === "chat" && <ModelTestChatParameterControls c={c} />}
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button

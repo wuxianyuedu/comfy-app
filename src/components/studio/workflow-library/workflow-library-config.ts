@@ -111,6 +111,8 @@ export type WorkflowRow = {
    *  旧导入）。 */
   sourceRoot?: string | null;
   taskType: string;
+  /** 服务端富化的可读类型名（用于搜索/展示）。 */
+  typeLabel?: string;
   /** 这条工作流有没有可执行内容 —— **启用 且 RAW 原件有内容**。
    *  RAW 由 comfy-cli 直接执行（它按节点类定义做权威转换）。 */
   usable?: boolean;
@@ -169,6 +171,7 @@ export function isTechnicalName(name: string): boolean {
 
 export type SourceFilter = "all" | "disk" | "official" | "cloud";
 export type TypeFilter = "all" | "image" | "video" | "audio";
+export type SortBy = "createdAt" | "updatedAt" | "name" | "source" | "taskType" | "recentRun";
 
 /** 来源三分的统一中文文案（#5394）：树分组 / 徽标 / 筛选页签 / 转换按钮共用一份，
  *  不各写一份而漂移。disk = 磁盘临时版，official = 随仓库固件种入，cloud = 用户库。 */
@@ -217,14 +220,17 @@ function categoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined
 export function filterWorkflows(
   workflows: Array<WorkflowRow>,
   filters: {
+    lastRunAt?: Record<string, number>;
     model: string;
     search: string;
+    sortBy?: SortBy;
+    sortDir?: "asc" | "desc";
     source: SourceFilter;
     type: TypeFilter;
   },
 ): Array<WorkflowRow> {
   const needle = normalizeNeedle(filters.search);
-  return workflows.filter((workflow) => {
+  const filtered = workflows.filter((workflow) => {
     if (filters.source !== "all" && sourceOf(workflow) !== filters.source) {
       return false;
     }
@@ -234,8 +240,56 @@ export function filterWorkflows(
     if (filters.model !== "all" && workflow.modelTags?.includes(filters.model) !== true) {
       return false;
     }
-    /* 本域只搜名称（不搜路径 / 标签）—— 归一化与命中判决走出口。 */
-    return matchesNeedle(needle, workflow.name);
+    if (!needle) return true;
+    const ioHay: Array<string> = [];
+    for (const entry of Object.values(workflow.workflowIO ?? {})) {
+      if (entry.label) ioHay.push(entry.label);
+      if (entry.name) ioHay.push(entry.name);
+      if (entry.nodeTitle) ioHay.push(entry.nodeTitle);
+      if (entry.classType) ioHay.push(entry.classType);
+      if (entry.type) ioHay.push(entry.type);
+      for (const opt of entry.options ?? []) ioHay.push(opt);
+    }
+    const hay = [
+      workflow.name,
+      workflow.sourcePath ?? "",
+      workflow.sourceRoot ?? "",
+      ...(workflow.modelTags ?? []),
+      workflow.taskType ?? "",
+      workflow.typeLabel ?? "",
+      ...ioHay,
+    ]
+      .join("\n")
+      .toLowerCase();
+    return hay.includes(needle);
+  });
+  const sortBy = filters.sortBy ?? "createdAt";
+  const sortDir =
+    filters.sortDir ??
+    (sortBy === "name" || sortBy === "source" || sortBy === "taskType" ? "asc" : "desc");
+  const dir = sortDir === "asc" ? 1 : -1;
+  return [...filtered].sort((a, b) => {
+    const cmpText = (x: string, y: string) => x.localeCompare(y, "zh-CN");
+    if (sortBy === "name") return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
+    if (sortBy === "source")
+      return dir * cmpText(sourceOf(a), sourceOf(b)) || a.id.localeCompare(b.id);
+    if (sortBy === "taskType")
+      return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
+    if (sortBy === "recentRun") {
+      const av = filters.lastRunAt?.[a.id] ?? 0;
+      const bv = filters.lastRunAt?.[b.id] ?? 0;
+      return dir * (av - bv) || a.id.localeCompare(b.id);
+    }
+    if (sortBy === "updatedAt") {
+      const av =
+        a.diskMtimeSec ?? a.sourceMtimeSec ?? Math.floor(new Date(a.createdAt).getTime() / 1000);
+      const bv =
+        b.diskMtimeSec ?? b.sourceMtimeSec ?? Math.floor(new Date(b.createdAt).getTime() / 1000);
+      return dir * (av - bv) || a.id.localeCompare(b.id);
+    }
+    const av = new Date(a.createdAt).getTime();
+    const bv = new Date(b.createdAt).getTime();
+    return dir * (av - bv) || a.id.localeCompare(b.id);
   });
 }
 

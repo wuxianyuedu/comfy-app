@@ -5,15 +5,17 @@ import { describe, expect, it } from "vitest";
 import {
   activityAtOf,
   countByStatus,
+  dateRangeStart,
+  detailErrorText,
   emptyStateText,
   filterTasks,
   groupByDate,
   hasActiveTasks,
+  listErrorText,
   modeLabelOf,
   modelLabelOf,
   paginateGroups,
   resolveHistoryGridColumns,
-  sortTasks,
   taskDurationTextOf,
 } from "./history-list-derive";
 import type { TaskItem } from "./history-types";
@@ -52,29 +54,28 @@ describe("filterTasks", () => {
   });
 });
 
-describe("sortTasks", () => {
-  const tasks = [task("old", "SUCCEEDED", daysAgo(3)), task("new", "SUCCEEDED", daysAgo(0))];
+describe("dateRangeStart（#5706）", () => {
+  /* 用本地时区构造「今天」：预设档的边界是本机零点，不是 UTC 零点
+   * （历史卡片的时间分组与用户看钟表的直觉同一口径）。 */
+  const now = new Date(2026, 11, 3, 15, 30, 0, 0);
 
-  it("newest 时间倒序", () => {
-    expect(sortTasks(tasks, "newest").map((t) => t.id)).toEqual(["new", "old"]);
+  it("all 不限时间", () => {
+    expect(dateRangeStart("all", now)).toBeNull();
   });
 
-  it("oldest 时间正序", () => {
-    expect(sortTasks(tasks, "oldest").map((t) => t.id)).toEqual(["old", "new"]);
+  it("today 取本机今天零点", () => {
+    expect(dateRangeStart("today", now)).toBe(new Date(2026, 11, 3).toISOString());
   });
 
-  it("不改入参（返回新数组）", () => {
-    const input = [...tasks];
-    sortTasks(input, "newest");
-    expect(input.map((t) => t.id)).toEqual(["old", "new"]);
+  it("7d / 30d 含今天（今天 + 前 6 / 前 29 天）", () => {
+    expect(dateRangeStart("7d", now)).toBe(new Date(2026, 10, 27).toISOString());
+    expect(dateRangeStart("30d", now)).toBe(new Date(2026, 10, 4).toISOString());
   });
 
-  it("按最近活动时刻排序：完成过的旧任务排在没有完成时刻的新任务之前（#5076）", () => {
-    const rows = [
-      { ...task("submitted-now", "SUCCEEDED", daysAgo(1)) },
-      { ...task("finished-now", "SUCCEEDED", daysAgo(3)), finishedAt: daysAgo(0) },
-    ];
-    expect(sortTasks(rows, "newest").map((t) => t.id)).toEqual(["finished-now", "submitted-now"]);
+  it("跨月 / 跨年由日期运算处理，不手减毫秒", () => {
+    expect(dateRangeStart("7d", new Date(2027, 0, 3, 9, 0))).toBe(
+      new Date(2026, 11, 28).toISOString(),
+    );
   });
 });
 
@@ -293,5 +294,27 @@ describe("每行列数（#5415）", () => {
   it("未量测（宽度为 0）时按一列占位，等 ResizeObserver 再重排", () => {
     expect(resolveHistoryGridColumns(4, 0)).toBe(1);
     expect(resolveHistoryGridColumns(1, 0)).toBe(1);
+  });
+});
+
+describe("失败档文案（#5697）：失败 ≠ 没有记录 / ≠ 不存在", () => {
+  it("列表读取失败：给重试出口，不说「暂无任务记录」", () => {
+    const text = listErrorText(false);
+    expect(text.title).not.toContain("暂无");
+    expect(text.title).toContain("失败");
+    expect(text.hint).toContain("重试");
+  });
+
+  it("服务不可达：文案点名本地服务，并把出口指向 ComfyUI 页", () => {
+    const text = listErrorText(true);
+    expect(text.title).toContain("本地服务");
+    expect(text.hint).toContain("ComfyUI");
+  });
+
+  it("详情失败与确实不存在分开", () => {
+    expect(detailErrorText(false).title).toContain("失败");
+    expect(detailErrorText(false).hint).toContain("重试");
+    expect(detailErrorText(true).title).toContain("不存在");
+    expect(detailErrorText(true).hint).not.toContain("重试");
   });
 });

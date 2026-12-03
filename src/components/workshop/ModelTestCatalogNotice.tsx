@@ -45,7 +45,7 @@ export function ModelTestCatalogNotice({
         <p className="font-semibold">
           {tone === "danger" ? "候选模型没有加载出来" : "部分数据没加载出来"}
         </p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+        <ul className="mt-1 list-disc pl-4">
           {lines.map((line) => (
             <li key={line}>{line}</li>
           ))}

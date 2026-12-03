@@ -29,6 +29,19 @@ function durationText(ms: number): string {
 }
 
 const VALUE_PREVIEW_MAX = 160;
+const CHAT_PARAMETER_KEYS = ["maxTokens", "systemPrompt", "temperature", "topP"] as const;
+
+function isChatParameterKey(key: string): key is (typeof CHAT_PARAMETER_KEYS)[number] {
+  return (CHAT_PARAMETER_KEYS as ReadonlyArray<string>).includes(key);
+}
+
+function parameterValue(run: ModelTestRun, key: string): string | undefined {
+  if (isChatParameterKey(key)) {
+    const value = run.chatParameters?.[key];
+    return value === undefined ? undefined : String(value);
+  }
+  return isWorkshopInputType(key) ? run.values[key] : undefined;
+}
 
 function valueText(value: string | undefined): string {
   if (value === undefined || value === "") {
@@ -82,7 +95,12 @@ export function ModelTestRunHistory({
   }, [runs, selected]);
   const parameterKeys = useMemo(
     () =>
-      unique(compared.flatMap((run) => Object.keys(run.values).filter(isWorkshopInputType))).sort(),
+      unique(
+        compared.flatMap((run) => [
+          ...Object.keys(run.values).filter(isWorkshopInputType),
+          ...(run.chatParameters === undefined ? [] : CHAT_PARAMETER_KEYS),
+        ]),
+      ).sort(),
     [compared],
   );
   /* 每行的展示时刻在行数据里派生一次：列表带轮询刷新，逐行 new Date + Intl
@@ -92,9 +110,14 @@ export function ModelTestRunHistory({
     [runs],
   );
   const { changedCount, referenceImagesDiffer } = useMemo(() => {
-    const changedParameters = parameterKeys.filter(
-      (key) => (compared[0]?.values[key] ?? "") !== (compared[1]?.values[key] ?? ""),
-    ).length;
+    const first = compared[0];
+    const second = compared[1];
+    const changedParameters =
+      first === undefined || second === undefined
+        ? 0
+        : parameterKeys.filter(
+            (key) => (parameterValue(first, key) ?? "") !== (parameterValue(second, key) ?? ""),
+          ).length;
     const referencesDiffer = !sameReferenceImages(
       compared[0]?.referenceImages,
       compared[1]?.referenceImages,
@@ -158,7 +181,10 @@ export function ModelTestRunHistory({
             </span>
             <span className="text-ink text-xs font-medium tabular-nums">{clock}</span>
             <span className="text-muted-foreground text-2xs tabular-nums">
-              {durationText(run.durationMs)} · {Object.keys(run.values).length} 项参数
+              {durationText(run.durationMs)} ·{" "}
+              {Object.keys(run.values).length +
+                (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
+              项参数
               {run.referenceImages.length > 0
                 ? ` · ${String(run.referenceImages.length)} 张参考图`
                 : ""}
@@ -202,8 +228,10 @@ export function ModelTestRunHistory({
               </TableHeader>
               <TableBody>
                 {parameterKeys.map((key) => {
-                  const rawA = compared[0]?.values[key];
-                  const rawB = compared[1]?.values[key];
+                  const rawA =
+                    compared[0] === undefined ? undefined : parameterValue(compared[0], key);
+                  const rawB =
+                    compared[1] === undefined ? undefined : parameterValue(compared[1], key);
                   const a = valueText(rawA);
                   const b = valueText(rawB);
                   return (

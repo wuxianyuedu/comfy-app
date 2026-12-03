@@ -19,7 +19,7 @@ import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
-import { MODEL_TEST_KIND_LABELS, type ModelTestKind } from "./model-test-config";
+import { MODEL_TEST_KIND_LABELS, modelTestIdentity, type ModelTestKind } from "./model-test-config";
 import { ModelTestCatalogNotice } from "./ModelTestCatalogNotice";
 import { ModelTestInputCard } from "./ModelTestInputCard";
 import { ModelTestTree } from "./ModelTestTree";
@@ -111,7 +111,10 @@ function LeftColumn({
   return (
     /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
      * 高度随内容，底部空隙由页面既有内边距给。 */
-    <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64">
+    <aside
+      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64"
+      id="model-test-left-column"
+    >
       <SectionCard icon={<Boxes />} title="用途 / 模式 / 模型">
         {c.loading || tree.loading ? (
           /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
@@ -216,6 +219,13 @@ export function ModelTestView({
   };
 
   const hasModel = c.selectedModel !== "";
+  const identity = modelTestIdentity({
+    candidateLabels: c.candidateLabels,
+    kind: c.kind,
+    mode: c.mode,
+    selectedCandidate: c.selectedCandidate,
+    selectedModel: c.selectedModel,
+  });
 
   /* 页面树的条目装配（ISSUE #4916 / #4952）：跨三种用途取候选、按可测模式
      展开成条目；生成中徽标由 generatingModels 集合驱动（#4838 同一读数）。 */
@@ -277,6 +287,11 @@ export function ModelTestView({
                     cancelled={cancelled}
                     jsonMode={jsonMode}
                     jsonText={jsonText}
+                    onLocateModel={() => {
+                      document
+                        .getElementById("model-test-left-column")
+                        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    }}
                     setJsonMode={setJsonMode}
                     setJsonText={setJsonText}
                     sizeFromReference={sizeFromReference}
@@ -292,7 +307,12 @@ export function ModelTestView({
                     generating={c.generating}
                     onClear={c.clearRuns}
                     onRetry={(run) => {
-                      void c.generate(run.sessionKey, run.values, run.referenceImages);
+                      void c.generate(
+                        run.sessionKey,
+                        run.values,
+                        run.referenceImages,
+                        run.chatParameters,
+                      );
                     }}
                     runs={c.runs.filter(
                       (run) => run.sessionKey === `${c.kind}::${c.mode}::${c.selectedModel}`,
@@ -309,6 +329,7 @@ export function ModelTestView({
               <ModelTestResultPanel
                 c={c}
                 excerptPretty={excerptPretty}
+                identity={identity}
                 onExcerptPretty={setExcerptPretty}
               />
             )}
