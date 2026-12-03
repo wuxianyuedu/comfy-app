@@ -76,14 +76,15 @@ describe.for([
     const inHook = readFileSync(join(REPO_ROOT, ".githooks", "pre-commit"), "utf8").includes(
       basename(script),
     );
-    if (inHook) {
-      expect(hits.length, `${basename(script)} 已在钩子里 ⇒ 台账的按需档必须撤掉`).toBe(0);
-      return;
-    }
+    /* 断言不写成 if/else 两支（`vitest/no-conditional-expect` 判红）：要多少条台账命中
+     * 本身是一个数，先说清它、再断言一次。 */
+    const expectedHits = inHook ? 0 : 1;
     expect(
       hits.length,
-      `台账里没有 ${basename(script)} —— 不进钩子的判据必须登记` +
-        "「为什么不能进钩子」与「谁按需跑」，否则它就是零执行者（规范 §13.5.12）",
-    ).toBe(1);
+      inHook
+        ? `${basename(script)} 已在钩子里 ⇒ 台账的按需档必须撤掉`
+        : `台账里没有 ${basename(script)} —— 不进钩子的判据必须登记` +
+            "「为什么不能进钩子」与「谁按需跑」，否则它就是零执行者（规范 §13.5.12）",
+    ).toBe(expectedHits);
   });
 });
