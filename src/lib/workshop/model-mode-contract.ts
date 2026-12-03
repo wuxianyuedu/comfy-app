@@ -110,8 +110,23 @@ export function modeContractInputLabel(type: ModeContractInputType): string {
 /** 自定义口的简单类型（文本 / 图片 / 数字）。 */
 export type ModeContractCustomKind = ExposedCustomKind;
 
-/** 一条自定义口的定义：id（含类型与序号）+ 作者填的展示名。 */
+/** 自定义口的可选配置（默认值 / 范围 / 枚举 / 提示文案，ISSUE #5752）。
+ *  字段全部可选：只有 `{ id, kind, label }` 的旧契约照常可读可写。 */
+export type ModeContractCustomConfig = {
+  defaultValue?: string;
+  help?: string;
+  max?: number;
+  maxLength?: number;
+  min?: number;
+  options?: Array<string>;
+  placeholder?: string;
+  step?: number;
+};
+
+/** 一条自定义口的定义：id（含类型与序号）+ 作者填的展示名 + 可选配置。 */
 export type ModeContractCustomInput = {
+  /** 可选配置（默认值 / 范围 / 枚举 / 帮助文案）。 */
+  config?: ModeContractCustomConfig;
   /** 契约口 id（`custom-<类型>-<序号>`；序号在契约内不与其它自定义口重复）。 */
   id: ModeContractInputId;
   /** 简单类型（恒与 id 里编的类型一致 —— 归一化时以 id 为准）。 */
@@ -462,7 +477,7 @@ export function modeContractSignature(contract: ModeContract): string {
      * （区域设置排序只有那一处实现，规范 16 §16.2.4.55）。 */
     customInputs: [...(contract.customInputs ?? [])]
       .sort((a, b) => compareText(a.id, b.id))
-      .map((def) => ({ id: def.id, kind: def.kind, label: def.label })),
+      .map((def) => ({ config: def.config ?? null, id: def.id, kind: def.kind, label: def.label })),
   });
 }
 /** 校验并归一化一份注册表（去重、剔非法口、模式大写）。
@@ -523,6 +538,39 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
   return out;
 }
 
+/** 解析自定义口的可选配置（ISSUE #5752）：逐个字段校验，非法字段丢弃；
+ *  范围颠倒时整份配置不认（宁可退回最小可用形态，也不把矛盾约束传给下游）。 */
+function parseCustomConfig(raw: unknown): ModeContractCustomConfig | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const out: ModeContractCustomConfig = {};
+  for (const key of ["defaultValue", "help", "placeholder"] as const) {
+    const value = raw[key];
+    if (typeof value === "string" && value.trim() !== "") {
+      out[key] = value;
+    }
+  }
+  for (const key of ["max", "maxLength", "min", "step"] as const) {
+    const value = raw[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      out[key] = value;
+    }
+  }
+  if (Array.isArray(raw.options)) {
+    const options = raw.options.filter(
+      (value): value is string => typeof value === "string" && value.trim() !== "",
+    );
+    if (options.length > 0) {
+      out.options = [...new Set(options)];
+    }
+  }
+  if (out.min !== undefined && out.max !== undefined && out.min > out.max) {
+    return undefined;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** 解析一份契约里的自定义口定义（非法项丢弃）。
  *
  *  类型以 **id 里编的那个**为准：`kind` 字段只是落库后便于人读的冗余，被篡改时
@@ -546,7 +594,7 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
     if (out.some((def) => def.id === id)) {
       continue;
     }
-    out.push({ id, label, kind });
+    out.push({ config: parseCustomConfig(rec.config), id, label, kind });
   }
   return out;
 }
@@ -557,6 +605,8 @@ function parseCustomInputs(raw: unknown): Array<ModeContractCustomInput> {
  *  模式契约注册表。若各读各的，同一页面上两个页签会列出不同的口（ISSUE #596
  *  的「对外参数显示不一致」就是这么来的）。 */
 export type ContractEntryDisplay = {
+  /** 自定义口的可选配置（默认值 / 范围 / 枚举 / 提示），预览据此渲染。 */
+  config?: ModeContractCustomConfig;
   control: "text" | "size" | "image" | "duration" | "number";
   id: string;
   label: string;
@@ -630,6 +680,7 @@ export function modeContractEntries(
 export function contractToStatusEntries(contract: ModeContract): Array<ContractEntryDisplay> {
   const customInputs = contract.customInputs;
   return contract.inputs.map((type) => ({
+    config: customInputs?.find((def) => def.id === type)?.config,
     id: type,
     // 带序号的参考图口展示为「参考图 2」（与 exposedParamsForMode 的命名一致）
     label: modeContractInputIdLabel(type, customInputs),

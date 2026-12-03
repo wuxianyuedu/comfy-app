@@ -49,4 +49,43 @@ describe("契约表单预览（#5748）", () => {
     fireEvent.click(screen.getByRole("button", { name: "远端模型" }));
     expect(screen.queryByText("仅本地工作流可用")).toBeNull();
   });
+
+  it("数字口按配置显示默认值与范围", () => {
+    const draft = withInputs(derivedModeContract("T2I"), {
+      inputs: ["custom-number-1"],
+      customInputs: [
+        {
+          config: { defaultValue: "5", help: "1 到 10", max: 10, min: 1 },
+          id: "custom-number-1",
+          kind: "number",
+          label: "步数",
+        },
+      ],
+    });
+    render(<ContractFormPreview draft={draft} />);
+    const input = screen.getByLabelText("步数");
+    expect(input.getAttribute("value")).toBe("5");
+    expect(input.getAttribute("min")).toBe("1");
+    expect(input.getAttribute("max")).toBe("10");
+    expect(screen.getByText(/范围 1–10/)).toBeTruthy();
+    expect(screen.getByText("1 到 10")).toBeTruthy();
+  });
+
+  it("枚举口渲染成选项而不是自由文本", () => {
+    const draft = withInputs(derivedModeContract("T2I"), {
+      inputs: ["custom-text-1"],
+      customInputs: [
+        {
+          config: { options: ["写实", "水彩"] },
+          id: "custom-text-1",
+          kind: "text",
+          label: "风格",
+        },
+      ],
+    });
+    render(<ContractFormPreview draft={draft} />);
+    expect(screen.getByText("写实")).toBeTruthy();
+    expect(screen.getByText("水彩")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "风格" })).toBeNull();
+  });
 });
