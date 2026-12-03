@@ -48,9 +48,31 @@ function stubController(
     nextReferenceImageId: draft !== null && draft.inputs.length > 0 ? null : "reference-image",
     save: vi.fn(() => Promise.resolve()),
     resetToDefault: vi.fn(() => Promise.resolve()),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: false,
+    canRedo: false,
+    lastChange: null,
+    applyToModes: vi.fn(() => Promise.resolve()),
+    resetModes: vi.fn(() => Promise.resolve()),
+    importContracts: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
+
+describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
+  it("编辑区显示历史与 JSON 区块，且撤销默认禁用", () => {
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { canUndo: false, canRedo: false })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    expect(screen.getByText("历史（本次会话）")).toBeTruthy();
+    expect(screen.getByText("JSON / 导入导出")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "撤销" }).hasAttribute("disabled")).toBe(true);
+  });
+});
 
 describe("自动保存实时播报与重试", () => {
   it("saving / saved / saveError 落在 live region / alert", () => {
