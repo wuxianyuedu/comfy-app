@@ -197,6 +197,18 @@ describe("HistoryDetailModal 纯查看（#4841）", () => {
     expect(screen.getByText("打开目录")).toBeTruthy();
     expect(screen.getByText("下载工作流")).toBeTruthy();
   });
+
+  it("产物下载链接键盘聚焦可见：focus-visible / focus-within 都有可见形态（#5703）", () => {
+    renderModal(DETAIL_WITH_IMAGE);
+    const download = screen.getByRole("link", { name: "下载" });
+    /* 默认透明只为不挡缩略图；键盘 Tab 到它（或焦点在卡片内）时必须显现。 */
+    expect(download.className).toContain("opacity-0");
+    expect(download.className).toContain("group-focus-within:opacity-100");
+    expect(download.className).toContain("focus-visible:opacity-100");
+    expect(download.className).toContain("focus-visible:ring-2");
+    /* 触屏 / 无 hover 环境默认可见，不要求用户先悬停。 */
+    expect(download.className).toContain("[@media(hover:none)]:opacity-100");
+  });
 });
 
 describe("HistoryDetailModal 视频产物（ISSUE #5556）", () => {

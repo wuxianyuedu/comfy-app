@@ -1054,11 +1054,15 @@
   （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
+  详情产物网格的「下载 / 下载视频」链接默认透明，键盘 `focus-visible` /
+  卡片内 `focus-within` 时立即可见并带焦点框；触屏 / 无 hover 环境默认可见
+  （#5703）。
   视频卡片默认**静态封面**（#5705）：不自动播放、不循环，虚拟列表视口外的
   视频不会解码；点开统一查看器后由用户主动播放。减少动态效果用户同样不需要
   额外停止入口。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
+  `src/components/studio/history/HistoryDetailModal.tsx`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /
   `buildModelTestRetryPayload`）、`src/lib/history/task-card-meta.ts`（参考图 / 尺寸 / 时长派生）、
   `src/server/api/routers/task.ts`（`task.list` 随行返回三项元数据）、
