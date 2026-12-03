@@ -55,12 +55,27 @@ import {
 import { PAGE_SIZE, useSimulatedProgress } from "../history-utils";
 import { useStableHistoryTasks } from "./use-stable-history-tasks";
 import { useHistoryRefresh } from "./use-history-refresh";
+import { useHistorySelection } from "./use-history-selection";
+import type { HistoryBatchReport } from "./use-history-selection";
 import { useTRPC } from "~/trpc/react";
 
 /** 空 IO 表：引用恒定（未查到工作流时沿用同一个对象，不每次渲染造新的）。 */
 const EMPTY_WORKFLOW_IO: WorkflowIOMap = {};
 
 export type HistoryListController = {
+  /** 批量动作（#5704）：全部只编排既有单条出口，不复制删除 / 入库 / 复制实现。 */
+  batch: {
+    busy: boolean;
+    cancelDelete: () => void;
+    confirmDelete: () => Promise<void>;
+    copySelected: () => Promise<void>;
+    /** 批量入库的结果由弹窗交回，这里统一记结果并保留失败项选中（#5704）。 */
+    noteResult: (report: HistoryBatchReport) => void;
+    openFolders: () => Promise<void>;
+    pendingDelete: boolean;
+    removeSelected: () => void;
+    report: HistoryBatchReport | null;
+  };
   cancel: (id: string) => Promise<void>;
   /** 取消删除（ConfirmDialog 的关闭侧，ISSUE #3771）。 */
   cancelRemove: () => void;
@@ -127,6 +142,17 @@ export type HistoryListController = {
   retryingId: string | null;
   /** 重试读取列表（#5697）：失败态的出口 —— 重新读一次，筛选与已加载页都不丢。 */
   retryList: () => void;
+  /** 选择模型（#5704）：跨页保持，刷新不丢；批量动作只作用于已加载行。 */
+  selection: {
+    clear: () => void;
+    count: number;
+    ids: ReadonlySet<string>;
+    isSelected: (id: string) => boolean;
+    keepOnly: (ids: Array<string>) => void;
+    selectFiltered: () => void;
+    selectLoaded: () => void;
+    toggle: (id: string) => void;
+  };
   setSort: (sort: SortKey) => void;
   sort: SortKey;
   switchFilter: (filter: FilterKey) => void;
@@ -276,6 +302,7 @@ export function useHistoryList(args: {
    * 过滤兜底，不再对已加载行二次排序 —— 否则跨页会重排已可见卡片、日期分组
    * 与滚动锚点跟着跳。 */
   const filtered = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
+
   /* 状态枚上的计数用服务端的 GROUP BY（真实总数，不是「已拉取的行」的计数，
    * ISSUE #5009 反馈：历史有多少就显示多少）；首页未到时退回已拉取行的计数。
    * ALL = 终态任务总数。 */
@@ -308,9 +335,7 @@ export function useHistoryList(args: {
 
   const deleteTask = useMutation(trpc.task.delete.mutationOptions());
 
-  /* 反馈通道：成功走 info（一句陈述，不是庆祝）、失败走 error。收口前「取消失败，请稍后重试」
-   * 等引导文案写死、网络层原文（ECONNREFUSED / Failed to fetch）被丢弃；现统一走 ~/lib/async-action 的 errorMessage。
-   * 成功侧用 successText 陈述句；「取消失败」保留可执行动作（稍后重试）。 */
+  /* 反馈通道：成功 info、失败 error，文案统一走 ~/lib/async-action 的 errorMessage。 */
   const report: ActionReport = useCallback(
     (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
     [toast],
@@ -328,10 +353,7 @@ export function useHistoryList(args: {
     [refresh, report],
   );
 
-  /* 删除走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生 `confirm()`
-   * 是同步对话框 —— 在内嵌浏览器（IAB）里弹出后若无人处置，同源渲染进程的
-   * 主线程会以 0 CPU 整体卡死（连无应用 JS 的 splash.html 都冻结）。这里只
-   * 记下待删目标，由视图挂 ConfirmDialog 承接确认。 */
+  /* 删除走非阻塞确认弹窗（#3771）：原生 confirm() 在 IAB 里可冻结渲染进程。 */
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const remove = useCallback((id: string) => {
     setRemoveTarget(id);
@@ -377,12 +399,7 @@ export function useHistoryList(args: {
     );
   }, [deleteTask, detailId, filter, removeTarget, report, queryClient, trpc]);
 
-  /* 「重试」= 带参回到输入面（#4841）：取详情 + 模式契约，按「复制去重投」
-   * 同一份派生（buildModelTestRetryPayload）折成预填载荷，交给工作区带到
-   * 「测试模型」页切模式页签 + 预填统一输入；用户确认后点「生成」才真正
-   * 重跑。原先的直复投（task.retry 原样新建 QUEUED 行）已从历史页撤走 ——
-   * 误触一次就是一次真实生成（额度 / 本地队列都被占用）；该端点唯一的
-   * 消费方就是历史页直调，已随 #4841 一并退役（台账 E3′ 不留无消费方口）。 */
+  /* 重试 = 折成带参预填载荷交给「测试模型」，用户确认后点生成才真正重跑（#4841）。 */
   const retry = useCallback(
     async (task: TaskItem) => {
       await retryAction.run(task.id, async () => {
@@ -414,11 +431,7 @@ export function useHistoryList(args: {
     [onReprintToModelTest, queryClient, report, retryAction, trpc],
   );
 
-  /* ── 行级动作：输出目录 / 复制去重投 / 执行日志（ISSUE #4619）──────────────
-   *  与队列页同一份实现（同一出口、同一文案）：目录走 `revealTaskFolder`、
-   *  日志复用队列的弹窗组件。复制的载荷自 #4769 起是全量参数 JSON
-   *  （`buildReprintPayload`，与详情弹窗同一套派生）。忙标记收在
-   *  `useItemAction`，与重试互不干扰（可以边重试边看日志）。 */
+  /* 行级动作（#4619）：目录 / 复制 / 日志都复用队列页同一份实现。 */
   const rowAction = useItemAction();
   const copyText = useCopyResult();
 
@@ -474,6 +487,19 @@ export function useHistoryList(args: {
     [copyText, queryClient, report, rowAction, trpc],
   );
 
+  /* 多选与批量（#5704）收在 useHistorySelection：只编排既有单条出口。 */
+  const { batch, selection } = useHistorySelection({
+    copyText,
+    deleteTask,
+    detailId,
+    filtered,
+    listInput,
+    queryClient,
+    setDetailId,
+    tasks,
+    trpc,
+  });
+
   /* 日志弹窗的目标行：openLog 那一刻的快照（与队列页同一理由——轮询换对象
    * 身份不该重挂弹窗、重订 SSE）。 */
   const [logTarget, setLogTarget] = useState<QueueTaskLogTarget | null>(null);
@@ -519,6 +545,8 @@ export function useHistoryList(args: {
     retryingId: retryAction.busyId,
     isRetrying,
     isRowBusy,
+    batch,
+    selection,
     logTarget,
     detailId,
     detail,
