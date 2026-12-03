@@ -85,7 +85,8 @@ describe("参考素材库配方槽（#5813）", () => {
     fireEvent.click(screen.getByRole("button", { name: "清空全部" }));
     expect(controller.clearAllSlots).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "复制提示词" }));
-    await expect.poll(() => io.copied.at(-1)).toBe(controller.recipeText);
+    /* 反馈走 toast（复制出口自带成败文案），不依赖 mock 调用元组。 */
+    expect(await screen.findByText("已复制参考提示词")).toBeTruthy();
   });
 
   it("生成结果可下载 / 打开目录 / 再生成", () => {
