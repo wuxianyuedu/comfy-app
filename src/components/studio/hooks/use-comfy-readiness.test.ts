@@ -70,6 +70,15 @@ describe("useComfyReadiness（数据形态折叠）", () => {
     expect(result.current.degradedNote).toContain("未运行");
   });
 
+  it("CPU 独立于 ComfyUI 显存/内存：后端离线时仍可显示", () => {
+    stubStats(false, { ...OFFLINE, cpuUsage: 37 });
+    const { result } = renderHook(() => useComfyReadiness());
+
+    expect(result.current.cpuPct).toBe(37);
+    expect(result.current.cudaVram).toBeNull();
+    expect(result.current.ram).toBeNull();
+  });
+
   it("连接已建立但首个采样未回来：connecting，占用条暂不显示也不报未连接", () => {
     stubStats(true, null);
     const { result } = renderHook(() => useComfyReadiness());

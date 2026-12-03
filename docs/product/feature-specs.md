@@ -105,10 +105,13 @@
 #### FR-WS-08 全局状态面（消息中心 / 浏览器状态栏）
 
 - 状态：已上线
-- 需求：全局挂载消息中心与状态栏，承载应用级提示与连接状态。
+- 需求：全局挂载消息中心与状态栏，承载应用级提示与连接状态；系统资源读数
+  （CPU / 显存 / 内存）由右下角「执行总控」悬浮面板承载。
 - 行为与验收：两者挂在根布局、不随视图卸载；不承载业务交互
-  （业务提示走各视图内的 toast / 错误条）。
-- 落点：`src/app/layout.tsx`（`MessageCenterPanel` / `BrowserStatusBar`）
+  （业务提示走各视图内的 toast / 错误条）；底部状态栏不再显示显存/内存，
+  悬浮按钮显示 CPU，展开面板显示 CPU / 显存 / 显存·ComfyUI / 内存。
+- 落点：`src/app/layout.tsx`（`MessageCenterPanel` / `BrowserStatusBar`）、
+  `src/components/studio/queue/QueueFloatingPanel.tsx`、`src/lib/comfy/cpu-usage.ts`
 
 #### FR-WS-09 UI 控件总览页（/ui-kit）
 

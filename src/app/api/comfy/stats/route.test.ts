@@ -7,7 +7,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSystemStats = vi.fn<() => Promise<unknown>>();
 const getComfyRuntimeSnapshot = vi.fn<() => Promise<unknown>>();
+const sampleCpuUsage = vi.fn<() => number | undefined>(() => undefined);
 
+vi.mock("~/lib/comfy/cpu-usage", () => ({
+  sampleCpuUsage: () => sampleCpuUsage(),
+}));
 vi.mock("~/lib/comfyui/client", () => ({
   getSystemStats: () => getSystemStats(),
 }));
@@ -18,6 +22,8 @@ vi.mock("~/lib/comfyui/status", () => ({
 beforeEach(() => {
   getSystemStats.mockReset();
   getComfyRuntimeSnapshot.mockReset();
+  sampleCpuUsage.mockReset();
+  sampleCpuUsage.mockReturnValue(undefined);
   // 默认「进程也不在」：只有专门验回落的用例才需要覆盖它。
   getComfyRuntimeSnapshot.mockResolvedValue({ running: false });
 });
@@ -40,6 +46,23 @@ describe("GET /api/comfy/stats", () => {
     });
     // 这一拍根本不该去查进程表（HTTP 已经给出结论）
     expect(getComfyRuntimeSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("带上主机 CPU 占用率，ComfyUI 离线也保留", async () => {
+    sampleCpuUsage.mockReturnValueOnce(37);
+    getSystemStats.mockResolvedValueOnce(null);
+    getComfyRuntimeSnapshot.mockResolvedValueOnce({ running: false });
+    const { GET } = await import("./route");
+    await expect((await GET()).json()).resolves.toEqual({
+      online: false,
+      cpuUsage: 37,
+      processAlive: false,
+      vramUsed: 0,
+      vramFree: 0,
+      vramTotal: 0,
+      ramUsed: 0,
+      ramTotal: 0,
+    });
   });
 
   it("空对象不算「离线」： `{}` 是「采到了但没字段」，仍走在线档", async () => {
