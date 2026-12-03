@@ -18,8 +18,9 @@ const trpcStub = {
       },
       queryKey: () => ["asset", "list"],
     },
-    detail: { queryOptions: () => ({ queryKey: ["asset", "detail"] }) },
+    createFromUpload: { mutationOptions: () => ({ mutationKey: ["asset", "createFromUpload"] }) },
     delete: { mutationOptions: () => ({ mutationKey: ["asset", "delete"] }) },
+    detail: { queryOptions: () => ({ queryKey: ["asset", "detail"] }) },
   },
 };
 const toast = { info: vi.fn(), error: vi.fn(), success: vi.fn() };

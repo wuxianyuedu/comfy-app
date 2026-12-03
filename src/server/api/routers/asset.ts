@@ -66,6 +66,9 @@ function remoteImageExtension(contentType: string): string {
 /** 远端生图结果的最大可接受体积（20MB；防止把超大外链拉进本机）。 */
 const REMOTE_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 
+/** 上传 data URL 的字符上限：20MB 二进制按 base64 约 27.96MB 字符，留一点余量。 */
+const UPLOAD_DATA_URL_MAX_CHARS = 28 * 1024 * 1024;
+
 export const assetRouter = createTRPCRouter({
   /** 列表：归属 / 分类 / 媒体类型 / 关键词 / 目录前缀过滤。目录树角标走 `folderTree`。 */
   list: authedProcedure
@@ -334,6 +337,70 @@ export const assetRouter = createTRPCRouter({
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "资产入库失败" });
       }
       return { created, skipped: total - created - duplicated, duplicated };
+    }),
+
+  /**
+   * 从资产库空态 / 工具栏直接上传本地文件（#5810）：只收图片，客户端把文件
+   * 读成 data URL 送进来（桌面壳没有 multiplex 上传端点），服务端按与
+   * createFromUrl 相同的目录与大小判据落盘。生成参数快照为空（用户不是在
+   * 重生成一条任务，而是在补一份参考素材）。
+   */
+  createFromUpload: authedProcedure
+    .input(
+      z.object({
+        category: categorySchema,
+        dataUrl: z.string().max(UPLOAD_DATA_URL_MAX_CHARS),
+        fileName: z.string().min(1).max(200),
+        projectId: z.string().optional(),
+        scope: scopeSchema,
+        subdir: z.string().max(120).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.scope === "project" && (input.projectId === undefined || input.projectId === "")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "项目资产必须指定所属项目" });
+      }
+      const match = /^data:(?<mime>image\/[a-z0-9.+-]+);base64,(?<data>[A-Za-z0-9+/=\s]+)$/i.exec(
+        input.dataUrl,
+      );
+      if (match === null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "只支持上传图片文件" });
+      }
+      const contentType = match.groups?.mime ?? "";
+      const extension = extForMime(contentType);
+      if (extension === null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "不支持的图片格式" });
+      }
+      const buffer = Buffer.from(match.groups?.data ?? "", "base64");
+      if (buffer.byteLength === 0 || buffer.byteLength > REMOTE_IMAGE_MAX_BYTES) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "图片大小不合法（上限 20 MB）" });
+      }
+      const id = createId();
+      const storedUrl = await writeBufferIntoAssetStore(buffer, id, extension);
+      const baseName = input.fileName
+        .replace(/\.[^.]+$/, "")
+        .trim()
+        .slice(0, 120);
+      const rows = await assetRepository.createMany([
+        {
+          category: input.category,
+          id,
+          localPath: storedUrl,
+          mediaType: assetMediaTypeOf(storedUrl),
+          name: baseName === "" ? "未命名资产" : baseName,
+          negativePrompt: null,
+          params: null,
+          projectId: input.scope === "project" ? (input.projectId ?? null) : null,
+          prompt: null,
+          scope: input.scope,
+          sourceTaskId: null,
+          subdir: input.subdir ?? null,
+          userId: ctx.user.id,
+          workflowName: null,
+        },
+      ]);
+      firstRowRequired(rows, "资产入库");
+      return { created: 1, duplicated: 0, skipped: 0 };
     }),
 
   /**

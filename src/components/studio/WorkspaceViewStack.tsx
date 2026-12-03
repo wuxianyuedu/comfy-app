@@ -186,7 +186,13 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     }
 
     case "assets": {
-      return <AssetLibraryView />;
+      return (
+        <AssetLibraryView
+          onOpenHistory={() => {
+            onNavigate("history");
+          }}
+        />
+      );
     }
 
     case "referenceLibrary": {

@@ -96,7 +96,7 @@ export const ConsoleView = lazyView("console", () =>
 );
 
 /* 资产库（ISSUE #4868）：公共 / 项目资产 + 分类 + 完整生成参数，与历史同族的全局视图。 */
-export const AssetLibraryView = lazyView("assets", () =>
+export const AssetLibraryView = lazyView<{ onOpenHistory?: () => void }>("assets", () =>
   import("~/components/studio/assets/AssetLibrary").then((mod) => mod.AssetLibrary),
 );
 

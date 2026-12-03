@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 
 import type { AssetLibraryController } from "./hooks/use-asset-library";
@@ -67,6 +67,8 @@ function baseLibraryController(): AssetLibraryController {
     size: "standard",
     subdirPath: null,
     switchCategory: vi.fn(),
+    uploadFiles: vi.fn(() => Promise.resolve()),
+    uploading: false,
   };
 }
 
@@ -130,6 +132,29 @@ describe("AssetLibrary —— 目录树版式（ISSUE #4943）", () => {
     foldersController = baseFoldersController();
     render(libraryView());
     expect(screen.getByText("资产库还是空的")).toBeTruthy();
+  });
+
+  it("空态给上传与去历史入口；项目档只留去历史（#5810）", () => {
+    const onOpenHistory = vi.fn();
+    libraryController = baseLibraryController();
+    foldersController = baseFoldersController();
+    const { rerender } = render(
+      <ToastProvider>
+        <AssetLibrary onOpenHistory={onOpenHistory} />
+      </ToastProvider>,
+    );
+    expect(screen.getAllByRole("button", { name: "上传文件" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "去历史页挑结果" }));
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+
+    libraryController = { ...baseLibraryController(), scope: "project" };
+    rerender(
+      <ToastProvider>
+        <AssetLibrary onOpenHistory={onOpenHistory} />
+      </ToastProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "上传文件" })).toBeNull();
+    expect(screen.getByText("项目资产请从历史页加入")).toBeTruthy();
   });
 });
 

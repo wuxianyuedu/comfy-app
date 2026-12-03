@@ -481,3 +481,42 @@ describe("asset.createFromUrl —— 远端结果入库", () => {
     expect(rows.items[0]?.prompt).toBe("火焰爆发特效");
   });
 });
+
+describe("asset.createFromUpload —— 本地图片上传（#5810）", () => {
+  const pngDataUrl = `data:image/png;base64,${Buffer.from([1, 2, 3]).toString("base64")}`;
+
+  it("公共上传：按当前分类落行，文件名成为资产名", async () => {
+    const res = await caller().createFromUpload({
+      category: "reference",
+      dataUrl: pngDataUrl,
+      fileName: "雨夜参考.png",
+      scope: "public",
+    });
+    expect(res).toEqual({ created: 1, duplicated: 0, skipped: 0 });
+    const rows = await caller().list({ scope: "public", category: "reference" });
+    expect(rows.items).toHaveLength(1);
+    expect(rows.items[0]?.name).toBe("雨夜参考");
+    expect(rows.items[0]?.mediaType).toBe("image");
+    expect(rows.items[0]?.subdir).toBeNull();
+  });
+
+  it("非图片 data URL 与项目档缺 projectId 都被拒绝", async () => {
+    await expect(
+      caller().createFromUpload({
+        category: "reference",
+        dataUrl: "data:text/plain;base64,QQ==",
+        fileName: "note.txt",
+        scope: "public",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      caller().createFromUpload({
+        category: "reference",
+        dataUrl: pngDataUrl,
+        fileName: "参考.png",
+        scope: "project",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
