@@ -49,14 +49,16 @@
 #      这两条**明知同属「形态」这一族**也刻意留在 D 里：贵的判据放在并行档里是**免费**的
 #      （反正墙钟由 C 决定），挪进串行前置档就是给每一次绿提交加税。
 #
-#      ⚠️ **档位不是唯一的问题，「本地跑不跑」才是**（#5824）：推送那一跳走的是 **light
-#      档**（只跑 D0 那几条）⇒ 留在 D 组的判据**本地一次都不跑**，红只能等平台 CI 那一
-#      次往返才现形。所以「能不能增量跑」比「贵不贵」更要紧：七条本来就带 `--staged`
-#      的增量判据（标题行让位 / UI 基元复用 / 品牌浅底 / 选中态形状 / 内联样式注入 /
-#      跨文件重复块 / 模块循环依赖）本机实测单条 **0.6~1.9s**（暂存面命中时；不命中面
-#      时只付起进程那份钱 ≈0.3s）⇒ 整组步之和从 15.4s 变 **≈27s**（命中 src 时），
-#      只碰文档 / 碎片时 ≈13s（本机实测 2026-12-03）。这是**拿绿档换红档**的取舍，
-#      数字写在这里是为了下一个人别把它当成免费午餐。
+#      ⚠️ **档位不是唯一的问题，「本地跑不跑」才是**（#5824 / #5830）：推送那一跳走的是
+#      **light 档**（只跑 D0 那几条）⇒ 留在 D 组的判据**本地一次都不跑**，红只能等平台
+#      CI 那一次往返才现形。所以「能不能增量跑」比「贵不贵」更要紧：带 `--staged` 的
+#      增量判据（标题行让位 / UI 基元复用 / 品牌浅底 / 选中态形状 / 内联样式注入 /
+#      跨文件重复块 / 模块循环依赖 / 断链 import / 格式化提交分离 / 浮层层级刻度 /
+#      地基层零消费导出 / 视图层自己取数 / import 别名统一 / AST 判据聚合）本机实测
+#      单条 **0.6~6.1s**（暂存面命中时；不命中面时只付起进程那份钱 ≈0.3s）⇒ 整组
+#      步之和从 15.4s 变 **≈28s**（暂存面命中 src 时）、**≈20s**（只碰文档 / 碎片时），
+#      七条最贵的面面都碰时最坏约 47s（本机实测 2026-12-03）。这是**拿绿档换红档**的
+#      取舍，数字写在这里是为了下一个人别把它当成免费午餐。
 #
 # 「墙钟其实由 C 组决定」这件事不是本档的新发现，那份基线快照已经用 9 个样本量过并写成
 # 结论（含「动 D 组省不了墙钟」那句推论）—— 本档新增的只有**红的那几次**那一格：
@@ -409,6 +411,25 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   run "内联样式注入" node scripts/gates/check-inline-style.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
   run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
+  # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
+  # D 组里剩下的、带 `--staged` 的判据**全部**搬进来（`--changed` 的「故事面」留在
+  # D 组：它的改动面语义不同 —— 含本地未暂存 / 未跟踪，提交那一刻判的不是「这次
+  # 提交」，且它要起 storybook）。
+  # 本机实测单条（暂存面命中时，中位）：格式化提交与行为改动分离 6.05s /
+  # AST 判据聚合 4.65s / 断链 import 2.60s / 地基层零消费导出 2.10s /
+  # 视图层自己取数 1.99s / import 别名统一 1.17s / 浮层层级刻度 0.78s。
+  # 两条最贵的也搬：前者判的是「这次提交有没有把真实改动埋进几百个文件的重排里」
+  # （blame 永久失真，squash 之后没有补救机会），后者一份解析判 6 条硬规则 ——
+  # 拆成 6 条各起一次进程反而更贵。
+  # 代价：D0 组步之和 ≈47s（暂存面命中 src 时）、≈15s（只碰文档 / 碎片时）。
+  # 换来的是这些形态红在**提交那一刻**就现形，不必等平台 CI 那一趟往返。
+  run "AST 判据聚合（6 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
+  run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
+  run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
+  run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
+  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
+  run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
+  run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
 '
 
 # 立刻等这一组 —— 它存在的全部意义就是「在 A/B/C 启动之前先拿到结论」；往下继续并行
@@ -532,7 +553,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 覆盖，只认 `simpleKeyHandler(...)` 这个出口（§16.2.4.57）；结构性站点在
   # `EXEMPT_SITES` 里逐条写理由，`--report` 会把它们打出来（豁免是「认下这一档」，
   # 不是「这一档不存在」）。
-  run "AST 判据聚合（6 条共享一次解析）" node scripts/gates/run-ast-gates.cjs --staged
   # 脚本档的类型层（规范 §13.5.14 / ISSUE #2524）：主 `tsconfig.json` 的 include 里
   # 有 `**/*.cjs` / `**/*.js` 却**没有 `**/*.mjs`** —— 于是一份从未被 import 的脚本
   # 整个不在判决面上（实测 210 份非点目录 `.mjs` 里只有 169 份在场），它的类型错误与
@@ -580,7 +600,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 实际是一整套「跑 tsc → 解析 TS2307 → 改写 import」，于是它既不在类型判决面
   # （自己带 @ts-nocheck），也不在门禁链的盘点里。现在判定归这条判据（只报不改），
   # 改写没有自动化执行者（要的话先立单评估）。与循环依赖同一套模块图解析口径。
-  run "断链 import(硬闸)" node scripts/gates/check-unreachable-imports.cjs --staged
   # 入口包的**重依赖静态可达性**（规范 §12.19 / 02 §2.9）：barrel 里转出一个吃
   # `@xyflow/react` 的模块，而入口静态 import 那个 barrel —— 两件都正常，合起来就是
   # 首屏多下载一整个画布引擎，且**没有任何既有判据会红**（实测入口静态可达 692 个模块、
@@ -611,7 +630,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 「重排独占一条」这种正确形态被自己的护栏判成夹带，红得与本次改动无关（现场：
   # PR #2990 的 cnb-kf6-1k6bvdese）。与 `已知基线失败登记·自证` 同族，按
   # `base-check/hook-steps.mjs` 的 `CHANGED_SCOPED` 换判决面：`--range <基线>..HEAD`。
-  run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   # 翻闸删掉的旗标（`--update` / `--strict`）不许还在被人教着跑（规范 §13.5.16）：
   # 翻硬闸会删掉那两个旗标与基线，而「谁还在说跑那条命令」此前**没有任何判据**——
   # #1845 是人工 grep 一遍清掉 8 处，并把「翻闸时顺手 grep 旧旗标」写成一个**动作**，
@@ -639,7 +657,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 浮层层级刻度（规范 §16.2.5）：Z1/Z2/Z3 三条同为硬闸（刻度之外的裸数字档存量也已
   # 清零，ISSUE #1811 收尾时从棘轮翻上来）。z-index 写错的表现是「时灵时不灵」
   # ——jsdom 不做层叠与命中测试，单测全绿也照样复现，所以判据只能落在源码形态上。
-  run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
   # src 非空断言 `!` 硬闸（存量已清零）：判据走 TypeScript AST (ts.isNonNullExpression),
   # 不用正则,避免误伤 `!==` / `!x` / 注释里的 `!`。扫描范围是整个 src。
   # 合法例外只有一条道：脚本里的 LEGIT_SITES 逐条登记「下标结构上必然存在」
@@ -977,14 +994,12 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # `--update`，也就不存在「借余量偷偷新增」那条路。H1/H2 本来就是硬规则。
   run "UI/逻辑分离硬闸" node scripts/gates/check-ui-logic-separation.cjs
   # 地基层(src/lib + src/trpc)的零消费值导出（规范 §12.16）：硬闸 —— 存量已清零。
-  run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
   # 视图层「自己取数」硬闸（规范 17 §17.3.1，ISSUE #5472）：众视图共用的
   # 提示级组件（徽标 / 图标 / 小标签）里塞进取数，红的形态是**抛**而不是断言不符 ——
   # #5452 的现场是 `DataLocationBadge` 里调了一次 `useTRPC()`，五份不挂 `TRPCProvider`
   # 的用例 50 条全挂在 `useTRPC() can only be used inside of a <TRPCProvider>` 上。
   # 硬闸：命中即阻断，无基线、无 `--update`；`"use client"` 之外的文件不判
   # （服务端组件 / 纯逻辑件里取数是定义）。
-  run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
   # 故事文件的枚举来源（规范 16 §16.2.3.2 / §11.8）：`cva()` 返回的是函数，
   # 运行时没有 `.variants` —— 写成 `Object.keys(xVariants.variants.轴)` 时 tsc 会红，
   # 而 Storybook 在**加载期**抛 `Cannot read properties of undefined`（侧栏有故事、
@@ -996,7 +1011,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # tsconfig.json 的 paths 里同时留着 `@/*`（脚手架的历史项）—— 于是 `@/` 也能编译、
   # 也能跑，没有任何反馈，漂移面积自己变大。`shadcn add` 生成的组件默认写 `@/`
   # （§16.3 已点名），src/components/ui/ 因此是重灾区。
-  run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
   run "已清零 oxlint 规则集（41 条全仓 0 命中）" node scripts/gates/check-oxlint-zero-rules.mjs
 '
 
