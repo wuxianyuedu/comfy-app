@@ -258,4 +258,16 @@ describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
     const badge = container.querySelector('[data-usage="2 条工作流 · 1 个模型"]');
     expect(badge?.textContent).toBe("3");
   });
+
+  it("Ctrl 点击多选后出现批量操作，不改动当前选中", () => {
+    const onBatchApply = vi.fn<(modes: ReadonlyArray<string>) => void>();
+    render(<ModeContractModeNav {...navProps()} onBatchApply={onBatchApply} />);
+    const rows = screen.getAllByRole("radio");
+    fireEvent.click(rows[0]!, { ctrlKey: true });
+    fireEvent.click(rows[1]!, { ctrlKey: true });
+    expect(screen.getByText(/已选 2 个/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "批量应用当前契约" }));
+    expect(onBatchApply).toHaveBeenCalledTimes(1);
+    expect(onBatchApply.mock.calls[0]?.[0].length).toBe(2);
+  });
 });

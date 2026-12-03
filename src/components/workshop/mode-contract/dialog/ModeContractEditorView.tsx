@@ -30,8 +30,10 @@ import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { ContractFormPreview } from "./ContractFormPreview";
+import { ContractHistoryControls } from "./ContractHistoryControls";
 import { ContractImpactPanel } from "./ContractImpactPanel";
 import { ContractInputCatalog } from "./ContractInputCatalog";
+import { ContractJsonPanel } from "./ContractJsonPanel";
 import { ContractRequiredToggle } from "../ContractRequiredBadge";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 
@@ -79,6 +81,12 @@ export function ModeContractEditorView({
           <SectionLabel>选择要配置的模式</SectionLabel>
           <ModeContractModeNav
             activeMode={mode}
+            onBatchApply={(modes) => {
+              void controller.applyToModes(modes);
+            }}
+            onBatchReset={(modes) => {
+              void controller.resetModes(modes);
+            }}
             onSelect={controller.selectMode}
             storedCustomized={(code) =>
               isModeContractCustomized(code, stored, controller.configured)
@@ -239,6 +247,8 @@ function ModeContractDraftPanel({
       {/* 保存前就能看到「改这一口会坏谁 / 这一口长什么样」（#5747 / #5748）。 */}
       <ContractImpactPanel configured={configured} draft={draft} usage={usage} />
       <ContractFormPreview draft={draft} />
+      <ContractHistoryControls controller={controller} />
+      <ContractJsonPanel controller={controller} />
 
       {/* 输出类别不再是契约的一格（ISSUE #4072）：模式本身已按类别区分
           （左栏就按类别分组），再让用户为每个模式挑一次是重复选择。 */}
