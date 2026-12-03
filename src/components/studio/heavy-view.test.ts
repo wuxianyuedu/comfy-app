@@ -35,8 +35,8 @@ describe("isHeavyView — 默认降级 + 显式例外", () => {
     }
   });
 
-  it("#5196 六个新增资源库视图纳入降级（复现原缺陷）", () => {
-    /* 这六个正是 #4878 之后才落地、漏进白名单的视图；旧实现下它们切走仍
+  it("#5196 新增资源库视图纳入降级（复现原缺陷）", () => {
+    /* 这些正是 #4878 之后才落地、漏进白名单的视图；旧实现下它们切走仍
      * 全量渲染，这条用例在旧代码上必红。 */
     const added: Array<WorkspaceView> = [
       "assets",
@@ -45,6 +45,7 @@ describe("isHeavyView — 默认降级 + 显式例外", () => {
       "face",
       "costumes",
       "accessories",
+      "effects",
     ];
     for (const view of added) {
       expect(isHeavyView(view), `${view} 应降级`).toBe(true);

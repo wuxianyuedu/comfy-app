@@ -131,6 +131,11 @@ export const AccessoryLibraryView = lazyView("accessories", () =>
   import("~/components/studio/accessories/AccessoryLibrary").then((mod) => mod.AccessoryLibrary),
 );
 
+/* 特效库（#5826）：CG / 游戏 / 2D 特效预设；复用 research 域的生成与入库链路。 */
+export const EffectsLibraryView = lazyView("effects", () =>
+  import("~/components/studio/effects/EffectsLibrary").then((mod) => mod.EffectsLibrary),
+);
+
 /* ── 项目内分区（一项目一页签后由项目页容器按需拉起） ── */
 
 /* 资源库：整页素材管理（分类 / 搜索 / 上传 / 删除），与画布那块抽屉同源取数。 */

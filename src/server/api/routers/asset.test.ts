@@ -466,4 +466,18 @@ describe("asset.createFromUrl —— 远端结果入库", () => {
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
+
+  it("特效分类可入库并从「特效」分类读回", async () => {
+    const res = await caller().createFromUrl({
+      category: "effect",
+      prompt: "火焰爆发特效",
+      scope: "public",
+      sourceUrl: "https://example.com/effect.png",
+    });
+    expect(res).toEqual({ created: 1, duplicated: 0, skipped: 0 });
+    const rows = await caller().list({ scope: "public", category: "effect" });
+    expect(rows.items).toHaveLength(1);
+    expect(rows.items[0]?.category).toBe("effect");
+    expect(rows.items[0]?.prompt).toBe("火焰爆发特效");
+  });
 });

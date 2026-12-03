@@ -23,6 +23,7 @@ import {
   Settings,
   Shirt,
   Smile,
+  Sparkles,
   Terminal,
   Users,
 } from "lucide-react";
@@ -35,7 +36,7 @@ import {
 
 /**
  * 共享的导航注册表 —— 侧栏 / 顶部标题 / 命令面板 / 项目内切换器的唯一事实来源。三个分区：全局项（`globalNavItems`，十二件项目无关的事；控制台跑仓库级脚本、设置读写应用级配置、模型适配/测试模型/模式契约读写全局配置、UI 控件总览是开发者的基元对照页，故都该能开能关）；项目页签（`projectTabs`，只在项目界面顶部的标签栏出现，脱离项目无意义）；项目入口（`PROJECTS_ENTRY`，侧栏底部「项目」分组）。
- * 全局项共十三件，但侧栏只列十一件（`sidebarNavItems`）：设置与 UI 控件总览撤出侧栏（设置的入口在顶栏应用菜单、控件总览的入口在命令面板）。「全局的 / 侧栏列不列」是两个独立属性；而「切走关不关」不再写在注册表里 —— 每个全局视图（首页除外）都在「设置 → 界面页签」的配置面里逐项配，见 `configurableTabViews` 与 `~/lib/shell/sidebar-tab-behavior`（ISSUE #3798）。
+ * 全局项见下方注册表；侧栏只列其中的常驻页面（`sidebarNavItems`）：设置与 UI 控件总览撤出侧栏（设置的入口在顶栏应用菜单、控件总览的入口在命令面板）。「全局的 / 侧栏列不列」是两个独立属性；而「切走关不关」不再写在注册表里 —— 每个全局视图（首页除外）都在「设置 → 界面页签」的配置面里逐项配，见 `configurableTabViews` 与 `~/lib/shell/sidebar-tab-behavior`（ISSUE #3798）。
  * 历史教训：此前用 `visibleNavItems(active)` 按「首页 vs 非首页」切换项目页签显隐，导致点非首页视图时画布/工坊复现、点首页又消失；现改为「按分区归属」一次性决定，显隐不随当前视图漂移。
  */
 export type WorkspaceView =
@@ -50,6 +51,7 @@ export type WorkspaceView =
   | "face"
   | "costumes"
   | "accessories"
+  | "effects"
   | "works"
   | "workshop"
   | "library"
@@ -186,6 +188,14 @@ export const NAV_ITEMS: Array<NavItem> = [
     label: "装饰库",
     enabled: true,
     icon: <Gem size={22} strokeWidth={1.8} />,
+  },
+  {
+    /* 特效库（#5826）：CG / 游戏 / 2D 特效预设，首期打通 2D 关键帧与贴图的
+     * 批量生成 + 入库闭环；与服饰 / 装饰同属 research 域，复用同一套链路。 */
+    id: "effects",
+    label: "特效库",
+    enabled: true,
+    icon: <Sparkles size={22} strokeWidth={1.8} />,
   },
   {
     id: "history",

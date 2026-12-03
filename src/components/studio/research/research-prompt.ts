@@ -28,10 +28,10 @@ export function buildResearchNegative(): string {
 }
 
 /** 搜索：名字 / 说明 / 标签 / 提示词任一命中（大小写不敏感，归一化走唯一出口）。 */
-export function searchResearchPresets(
+export function searchResearchPresets<P extends ResearchPreset>(
   query: string,
-  presets: ReadonlyArray<ResearchPreset>,
-): Array<ResearchPreset> {
+  presets: ReadonlyArray<P>,
+): Array<P> {
   const needle = normalizeNeedle(query);
   if (needle === "") {
     return [...presets];

@@ -2615,6 +2615,42 @@
   - `ResearchResultCard`，不新造第二套（规范 12 §12.12 / 硬规则 20）。
 - 落点：`src/components/studio/accessories/AccessoryLibrary.tsx`、`src/components/studio/research/**`。
 
+## 22. 特效库（FR-EF）
+
+> CG / 游戏 / 2D 特效的检索与关键帧生产层（#5826）。首期只做 2D 特效：
+> 从预设到提示词、批量生成、挑图、入库形成闭环；序列帧与合成层后续在同一条链路上扩展。
+
+#### FR-EF-01 侧栏特效库与 2D 分类
+
+- 状态：已上线（#5826）
+- 需求：侧栏「特效库」进入；66 条 2D 特效预设按 11 个门类筛选，可搜索、可多选。
+- 行为与验收：① 侧栏有「特效库」入口且可点开（默认切走保留）；② 分类标签含
+  「全部 + 元素 / 能量 / 战斗打击 / 天气环境 / 粒子抽象 / 转场与 UI / 风格化 /
+  后处理 / 魔法自然 / 游戏反馈 / CG 合成」；③ 每条显示名称、中文说明与标签；
+  ④ 全选只作用于当前分类筛选结果。
+- 落点：`src/components/studio/effects/EffectsLibrary.tsx`、
+  `src/components/studio/effects/effect-presets.ts`、侧栏注册链。
+
+#### FR-EF-02 2D 特效完整生产流程
+
+- 状态：已上线（#5826）
+- 需求：从选特效到成品入库的闭环，而不是只给一份静态提示词表。
+- 行为与验收：① 五步流程条：选特效 → 定方向 → 生成关键帧 → 对比挑图 → 沉淀资产；
+  ② 支持补充镜头 / 材质 / 节奏 / 配色，并进入最终提示词；③ 可复制完整提示词；
+  ④ 选支持 T2I 的模型批量生成，本地通道逐条取消，远端通道禁用并说明；
+  ⑤ 结果可逐条预览 / 取消，并可重新生成。
+- 落点：`src/components/studio/research/ResearchLibraryView.tsx`、
+  `src/components/studio/research/hooks/use-research-library.ts`。
+
+#### FR-EF-03 成品入库「特效」分类
+
+- 状态：已上线（#5826）
+- 需求：特效生成结果一键加入资产库，分类默认「特效」，与既有资产同一条入库链路。
+- 行为与验收：① 资产库分类新增「特效」（八分类）；② 本地通道走任务快照，
+  远端通道保留提示词 / 模型 / 负向词等元数据；③ 归属 / 子目录弹窗复用现有实现。
+- 落点：`src/components/studio/assets/asset-categories.ts`、
+  `src/components/studio/assets/ResearchResultCard.tsx`。
+
 ## 24. 团队化架构（FR-TM）
 
 > 路线裁决见 [team-architecture-roadmap.md](team-architecture-roadmap.md)。本域全部 `计划中`：
@@ -2626,7 +2662,7 @@
 - 需求：明确本机形态是主干、团队形态是分阶段迁移目标；先质量、再团队、最后规模。
 - 行为与验收：`docs/product/team-architecture-roadmap.md` §1–§3 给出边界表与三阶段路径；
   §6「不做」明确云同步在阶段 ③ 前不启动；路线变更同批改本篇与 catalog（README §5）。
-- 落点：`docs/product/team-architecture-roadmap.md`、`docs/product/feature-catalog.md` §2.24。
+- 落点：`docs/product/team-architecture-roadmap.md`、`docs/product/feature-catalog.md` §2.25。
 
 #### FR-TM-02 本机形态内先行能力：评审包导出 / 导入意见、项目打包
 

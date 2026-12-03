@@ -58,16 +58,22 @@ function errorMessage(error: unknown): string {
 }
 
 /** 单条生成：本地走工作流任务观察，远端直接取图；错误由调用处收进那一格。 */
+function withPromptNote(base: string, note: string): string {
+  const trimmed = note.trim();
+  return trimmed === "" ? base : `${base}, ${trimmed}`;
+}
+
 async function generateOne<P extends ResearchPreset>(input: {
   config: ResearchLibraryConfig<P>;
   modelName: string;
   onDisposer: (taskId: string, dispose: () => void) => void;
   onPending: (taskId: string) => void;
   preset: P;
+  promptNote: string;
   workflowId: string;
 }): Promise<ResearchResult> {
-  const { config, modelName, onDisposer, onPending, preset, workflowId } = input;
-  const prompt = config.buildPrompt(preset);
+  const { config, modelName, onDisposer, onPending, preset, promptNote, workflowId } = input;
+  const prompt = withPromptNote(config.buildPrompt(preset), promptNote);
   const negative = config.negative();
   if (workflowId !== "") {
     const built = await buildLibraryWorkflowInput(workflowId, {
@@ -95,12 +101,17 @@ export type ResearchLibraryController<P extends ResearchPreset> = {
   modelSelection: ModelSelection;
   notice: string;
   prompt: string;
+  /** 用户补充词（镜头 / 材质 / 节奏等）；既有库不传时保持空串。 */
+  promptNote?: string;
   query: string;
   results: Record<string, ResearchResult>;
   selectAll: () => void;
   selectedIds: ReadonlyArray<string>;
   selectedPresets: ReadonlyArray<P>;
+  /** 只选当前可见的一组（分类筛选后用）；缺省时调用方回落到 `selectAll`。 */
+  selectVisible?: (ids: ReadonlyArray<string>) => void;
   setModelSelection: (selection: ModelSelection) => void;
+  setPromptNote?: (value: string) => void;
   setQuery: (query: string) => void;
   togglePreset: (id: string) => void;
 };
@@ -110,6 +121,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const first = config.presets[0];
   const selection = useLibrarySelection<string>(first === undefined ? [] : [first.id]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
+  const [promptNote, setPromptNote] = useState("");
   const [results, setResults] = useState<Record<string, ResearchResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -127,8 +139,11 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     return config.presets.filter((preset) => selected.has(preset.id));
   }, [config.presets, selection.selected]);
   const prompt = useMemo(
-    () => selectedPresets.map(config.buildPrompt).join("\n"),
-    [config.buildPrompt, selectedPresets],
+    () =>
+      selectedPresets
+        .map((preset) => withPromptNote(config.buildPrompt(preset), promptNote))
+        .join("\n"),
+    [config, promptNote, selectedPresets],
   );
   const copy = useCopyFeedback();
 
@@ -192,6 +207,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
               }
             },
             preset,
+            promptNote,
             workflowId,
           });
           if (!cancelled.current.has(preset.id)) {
@@ -209,7 +225,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     } finally {
       setGenerating(false);
     }
-  }, [catalog, config, modelSelection.model, patchResult, selectedPresets]);
+  }, [catalog, config, modelSelection.model, patchResult, promptNote, selectedPresets]);
 
   /** 单条取消只对本地工作流通道生效（远端通道没有可取消的任务行）。 */
   const cancelOne = useCallback(
@@ -254,12 +270,15 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     modelSelection,
     notice,
     prompt,
+    promptNote,
     query,
     results,
     selectAll,
+    selectVisible: selection.selectAll,
     selectedIds: selection.selected,
     selectedPresets,
     setModelSelection,
+    setPromptNote,
     setQuery,
     togglePreset,
   };

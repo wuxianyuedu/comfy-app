@@ -12,6 +12,7 @@ export const ASSET_CATEGORIES = [
   { key: "storyboard", label: "分镜" },
   { key: "style", label: "风格" },
   { key: "character", label: "角色" },
+  { key: "effect", label: "特效" },
   { key: "document", label: "文档" },
   { key: "music", label: "音乐" },
 ] as const;

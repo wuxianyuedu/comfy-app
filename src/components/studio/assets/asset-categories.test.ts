@@ -13,9 +13,10 @@ import {
 } from "./asset-categories";
 
 describe("assetCategoryLabel / assetScopeLabel", () => {
-  it("七个分类的键都有展示名", () => {
-    expect(ASSET_CATEGORIES).toHaveLength(7);
+  it("八个分类的键都有展示名", () => {
+    expect(ASSET_CATEGORIES).toHaveLength(8);
     expect(assetCategoryLabel("reference")).toBe("参考素材");
+    expect(assetCategoryLabel("effect")).toBe("特效");
     expect(assetCategoryLabel("music")).toBe("音乐");
   });
 

@@ -39,9 +39,9 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "project",
   "canvas",
   "models",
-  /* 七个沉淀型资源库页（ISSUE #5331 / #5335）：此前六个既有库没登记，存过这些
-   * 页签后 parseWorkspaceTabs 会整份丢弃，navigateTo 也被静默收敛 —— 漏一项的
-   * 后果不是报错，而是「开得了、恢复不了」。七个一并登记，唯一口径即这份表。 */
+  /* 八个沉淀型资源库页（ISSUE #5331 / #5335 / #5826）：此前既有库没登记，存过
+   * 这些页签后 parseWorkspaceTabs 会整份丢弃，navigateTo 也被静默收敛 —— 漏一项
+   * 的后果不是报错，而是「开得了、恢复不了」。统一登记，唯一口径即这份表。 */
   "assets",
   "referenceLibrary",
   "characters",
@@ -49,6 +49,7 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "face",
   "costumes",
   "accessories",
+  "effects",
   "works",
   "workshop",
   "library",
