@@ -10,12 +10,14 @@ import { useState } from "react";
 import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
+import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import {
   isContractInputLabelTaken,
+  type ModeContractCustomConfig,
   type ModeContractCustomInput,
   type ModeContractCustomKind,
   type ModeContractInputType,
@@ -32,8 +34,12 @@ type ContractInputCatalogProps = {
   customInputs: ReadonlyArray<ModeContractCustomInput>;
   /** 本契约已经有的口（判断「已添加」）。 */
   inputs: ReadonlyArray<string>;
-  /** 新增一个自定义口（名 + 类型）。 */
-  onAddCustom: (label: string, kind: ModeContractCustomKind) => void;
+  /** 新增一个自定义口（名 + 类型 + 可选配置）。 */
+  onAddCustom: (
+    label: string,
+    kind: ModeContractCustomKind,
+    config?: ModeContractCustomConfig,
+  ) => void;
   /** 点一个预制口（`reference-image` 由调用方换成下一个参考图槽）。 */
   onAddPredefined: (type: ModeContractInputType) => void;
   /** 从契约里移除一个自定义口（定义一并移除）。 */
@@ -53,17 +59,53 @@ export function ContractInputCatalog({
   const [adding, setAdding] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftKind, setDraftKind] = useState<ModeContractCustomKind>("text");
+  const [draftDefault, setDraftDefault] = useState("");
+  const [draftHelp, setDraftHelp] = useState("");
+  const [draftMax, setDraftMax] = useState("");
+  const [draftMin, setDraftMin] = useState("");
+  const [draftOptions, setDraftOptions] = useState("");
   const catalog = contractInputCatalog(inputs);
 
   const nameConflict = isContractInputLabelTaken(draftName, inputs, customInputs);
+  const numberOr = (raw: string): number | undefined => {
+    const value = Number(raw);
+    return raw.trim() !== "" && Number.isFinite(value) ? value : undefined;
+  };
   const submitCustom = () => {
     const name = draftName.trim();
     if (!name || nameConflict) {
       return;
     }
-    onAddCustom(name, draftKind);
-    setDraftName("");
+    const config: ModeContractCustomConfig = {};
+    if (draftDefault.trim()) {
+      config.defaultValue = draftDefault.trim();
+    }
+    if (draftHelp.trim()) {
+      config.help = draftHelp.trim();
+    }
+    const max = numberOr(draftMax);
+    if (max !== undefined) {
+      config.max = max;
+    }
+    const min = numberOr(draftMin);
+    if (min !== undefined) {
+      config.min = min;
+    }
+    const options = draftOptions
+      .split(/[,，]/u)
+      .map((option) => option.trim())
+      .filter(Boolean);
+    if (options.length > 0) {
+      config.options = [...new Set(options)];
+    }
+    onAddCustom(name, draftKind, Object.keys(config).length > 0 ? config : undefined);
     setAdding(false);
+    setDraftDefault("");
+    setDraftHelp("");
+    setDraftMax("");
+    setDraftMin("");
+    setDraftName("");
+    setDraftOptions("");
   };
 
   return (
@@ -199,6 +241,50 @@ export function ContractInputCatalog({
                   </Hint>
                 ))}
               </div>
+              <Disclosure
+                className="text-muted-foreground hover:text-ink text-xs"
+                marker="chevron"
+                panelClassName="mt-2 flex flex-wrap gap-2"
+                trigger={<>可选配置</>}
+              >
+                <Input
+                  aria-label="默认值"
+                  className="h-7 w-32 text-xs"
+                  onChange={textHandler(setDraftDefault)}
+                  placeholder="默认值"
+                  value={draftDefault}
+                />
+                <Input
+                  aria-label="最小值"
+                  className="h-7 w-24 text-xs"
+                  onChange={textHandler(setDraftMin)}
+                  placeholder="最小值"
+                  type="number"
+                  value={draftMin}
+                />
+                <Input
+                  aria-label="最大值"
+                  className="h-7 w-24 text-xs"
+                  onChange={textHandler(setDraftMax)}
+                  placeholder="最大值"
+                  type="number"
+                  value={draftMax}
+                />
+                <Input
+                  aria-label="枚举选项"
+                  className="h-7 w-44 text-xs"
+                  onChange={textHandler(setDraftOptions)}
+                  placeholder="枚举选项，逗号分隔"
+                  value={draftOptions}
+                />
+                <Input
+                  aria-label="帮助文案"
+                  className="h-7 w-44 text-xs"
+                  onChange={textHandler(setDraftHelp)}
+                  placeholder="帮助文案"
+                  value={draftHelp}
+                />
+              </Disclosure>
               <Button
                 className="h-7 rounded-lg px-3 text-xs"
                 disabled={draftName.trim() === "" || nameConflict}
