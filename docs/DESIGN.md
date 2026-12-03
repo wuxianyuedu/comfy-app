@@ -723,6 +723,8 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 **主题**
 
 - ✅ 新增一个颜色：先在 `@theme` 加 `--color-*` 并**两态各取值**，再看 `ui/` 基元要不要别名转发。
+- ❌ 别用 Tailwind 默认色板凑气氛（`bg-slate-800` / `from-yellow-500/20` / `text-zinc-400`）：颜色一律走语义 token。框架色板只在类型色 / 终端 ANSI 色里按文件登记使用，且计数只许降（`scripts/gates/check-design-slop.cjs`，规范 03 §3.16.1）。
+- ❌ 别做渐变文字（`bg-clip-text` + `text-transparent`）：强调用字重 / 字号 / `text-brand`（同一判据，硬 0）。
 - ❌ 别给 token 挑「深色下大概能看」的浅色兜底值（这一条现在有机器执行者，见上面「颜色」那节的兜底条与规范 03 §3.6.1.1）；别把相邻的两颗 token「顺手统一成一种写法」（`--color-canvas-grid-dot` 把 α 烤进 token，`--color-canvas-grid-line` 只给色相、α 留在调用处 `color-mix()`——因为前者强度是设计定死的、后者是**用户在画布设置里调的**，形态不同是有意的）。
 - ❌ 浅色档不要用裸 `:root`（03 §3.6.3）。`:root` 与 `.dark` 特异性相同（0-1-0），**谁写在后面谁生效** ⇒ 裸 `:root` 的浅色档会在深色下恒定胜出。项目 token 用「浅色在 `@theme`、深色在 `.dark`」的源码顺序；别名只需转发一次、不按主题分叉。
 
