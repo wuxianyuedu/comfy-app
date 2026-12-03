@@ -746,7 +746,7 @@ export const workflowMutationProcedures = {
         const result = await copyLocalWorkflowToOnline({
           existing,
           origin: "cloud",
-          strategy: input.strategy as OnlineCopyStrategy | undefined,
+          strategy: input.strategy,
           userId: ctx.user.id,
         });
         return {
@@ -781,7 +781,7 @@ export const workflowMutationProcedures = {
         const result = await copyLocalWorkflowToOnline({
           existing,
           origin: "official",
-          strategy: input.strategy as OnlineCopyStrategy | undefined,
+          strategy: input.strategy,
           userId: ctx.user.id,
         });
         return {
@@ -821,7 +821,7 @@ export const workflowMutationProcedures = {
         const result = await copyLocalWorkflowToOnline({
           existing,
           origin: "cloud",
-          strategy: input.strategy as OnlineCopyStrategy | undefined,
+          strategy: input.strategy,
           userId: ctx.user.id,
         });
         return {

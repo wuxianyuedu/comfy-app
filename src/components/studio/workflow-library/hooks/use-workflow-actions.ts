@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTRPC, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { downloadJson as saveJsonFile } from "~/lib/browser-io";
+import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { useToast } from "../../ToastProvider";
 import type { WorkflowRow } from "../workflow-library-config";
 
@@ -107,7 +108,7 @@ function useOnlineCopyFlow(args: {
   } = args;
   const [onlineCopyConfirm, setOnlineCopyConfirm] = useState<{
     action: "convert" | "convertOfficial" | "publish";
-    diff: import("~/lib/workflow/workflow-json-diff").WorkflowJsonDiff | null;
+    diff: WorkflowJsonDiff | null;
     id: string;
     name: string;
     origin: "official" | "cloud";

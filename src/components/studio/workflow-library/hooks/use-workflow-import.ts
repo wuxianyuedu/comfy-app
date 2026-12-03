@@ -168,7 +168,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
 
   const handlePickedFiles = useCallback(
     async (files: Array<File>) => {
-      const picked = files.filter((f) => /\.(json|workflow)$/i.test(f.name));
+      const picked = files.filter((f) => /\.(?:json|workflow)$/i.test(f.name));
       if (picked.length === 0) {
         showFileError("未找到可导入的 .json / .workflow 文件");
         return;
@@ -198,6 +198,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
               `文件过大（${fixed(file.size / 1024 / 1024, 1) ?? "0"} MB），上限 5 MB`,
             );
           }
+          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
           const text = await readFileAsText(file);
           const parsed = JSON.parse(text) as unknown;
           if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
@@ -229,6 +230,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
               finalName = `${baseName}（导入 ${i}）`;
             }
           }
+          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
           await createMut.mutateAsync({
             name: finalName,
             modes: [],

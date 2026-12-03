@@ -32,6 +32,7 @@ import {
 } from "../workflow-library-config";
 import { useWorkflowActions } from "./use-workflow-actions";
 import type { LocalConflictChoice, LocalConflictDialogState } from "./use-workflow-actions";
+import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { useWorkflowImport } from "./use-workflow-import";
 
 /** 列表首次拉取超过这个时长仍未返回，就认为「等太久了」：视图据此把
@@ -99,7 +100,7 @@ export type WorkflowLibraryController = {
   /** 发布/转官方同名覆盖确认（#5732）。 */
   onlineCopyConfirm: {
     action: "convert" | "convertOfficial" | "publish";
-    diff: import("~/lib/workflow/workflow-json-diff").WorkflowJsonDiff | null;
+    diff: WorkflowJsonDiff | null;
     id: string;
     name: string;
     origin: "official" | "cloud";
@@ -212,15 +213,8 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const [modelFilter, setModelFilter] = useState<string>("all");
   const [sortBy, setSortByState] = useState<SortBy>(() => {
     const raw = readStorageItem(SORT_BY_KEY);
-    const allowed: Array<SortBy> = [
-      "createdAt",
-      "updatedAt",
-      "recentRun",
-      "name",
-      "source",
-      "taskType",
-    ];
-    return allowed.includes(raw as SortBy) ? (raw as SortBy) : "createdAt";
+    const allowed = ["createdAt", "updatedAt", "recentRun", "name", "source", "taskType"] as const;
+    return allowed.find((v) => v === raw) ?? "createdAt";
   });
   const [sortDir, setSortDirState] = useState<"asc" | "desc">(() => {
     const raw = readStorageItem(SORT_DIR_KEY);

@@ -25,6 +25,7 @@ async function readAllDirectoryEntries(
   const out: Array<FileSystemEntry> = [];
   // readEntries 可能分批返回，直到返回空数组。
   for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- readEntries 分批顺序读取，目录条目天然串行
     const chunk = await new Promise<Array<FileSystemEntry>>((resolve, reject) => {
       reader.readEntries(resolve, reject);
     });
@@ -38,11 +39,13 @@ async function entryToFiles(entry: FileSystemEntry): Promise<Array<File>> {
   if (entry.isFile) {
     return [
       await new Promise<File>((resolve, reject) => {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- isFile() 已收窄，webkitGetAsEntry 返回值需断言到具体条目类型
         (entry as FileSystemFileEntry).file(resolve, reject);
       }),
     ];
   }
   if (entry.isDirectory) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- isDirectory() 已收窄，webkitGetAsEntry 返回值需断言到具体条目类型
     const reader = (entry as FileSystemDirectoryEntry).createReader();
     const children = await readAllDirectoryEntries(reader);
     const nested = await Promise.all(children.map((child) => entryToFiles(child)));

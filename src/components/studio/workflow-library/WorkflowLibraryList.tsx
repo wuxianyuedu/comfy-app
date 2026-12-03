@@ -357,7 +357,7 @@ function WorkflowTreeBranchRow({
 function handleTreeKeyDown(event: KeyboardEvent<HTMLDivElement>, root: HTMLDivElement | null) {
   if (!root) return;
   const items = [...root.querySelectorAll<HTMLElement>('[role="treeitem"], button[aria-expanded]')];
-  const current = document.activeElement as HTMLElement | null;
+  const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const index = current ? items.indexOf(current) : -1;
   if (isKeyIn(event.key, ["ArrowDown", "ArrowUp"])) {
     event.preventDefault();
@@ -549,6 +549,7 @@ export function WorkflowLibraryList({
     walk(tree, 0);
     return rows;
   }, [expanded, tree]);
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual useVirtualizer 为已知不兼容 React Compiler 的滚动测量
   const virtualizer = useVirtualizer({
     count: flatRows.length,
     estimateSize: (index) => (flatRows[index]?.kind === "branch" ? 36 : 56),
@@ -560,7 +561,7 @@ export function WorkflowLibraryList({
     if (!search) return;
     const root = treeRef.current;
     if (!root) return;
-    const active = document.activeElement as HTMLElement | null;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!active || !root.contains(active)) return;
     const first = root.querySelector<HTMLElement>('[role="treeitem"]');
     first?.focus();

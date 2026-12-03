@@ -88,11 +88,13 @@ export function WorkflowListItem({
           : "bg-subtle hover:border-border hover:bg-subtle border-transparent",
       )}
       onClick={onClick}
+      onKeyDown={
+        simpleKeyHandler(["Enter", "Space"], () => {
+          onClick();
+        }).onKeyDown
+      }
       role="treeitem"
       tabIndex={tabIndex}
-      {...simpleKeyHandler(["Enter", "Space"], () => {
-        onClick();
-      })}
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">

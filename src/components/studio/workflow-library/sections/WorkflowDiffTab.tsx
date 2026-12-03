@@ -184,10 +184,12 @@ export function WorkflowDiffTab({
             {nodeTypes.length > 0 && (
               <SelectMenu
                 className="w-auto min-w-28 gap-x-1 rounded-full px-2 py-1 text-xs"
-                labels={Object.fromEntries([
-                  ["all", "全部节点类型"],
-                  ...nodeTypes.map((t) => [t, t]),
-                ])}
+                labels={
+                  Object.fromEntries([
+                    ["all", "全部节点类型"],
+                    ...nodeTypes.map((t) => [t, t]),
+                  ]) as Record<string, string>
+                }
                 onChange={setNodeTypeFilter}
                 options={["all", ...nodeTypes]}
                 popoverMinWidth={180}
