@@ -571,7 +571,26 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 
 ## Motion
 
-实测到的动效词汇：`transition: … 0.15s ease`（`.u-card-hover` / `.u-input` / `.u-chip` / `.u-ghost` —— ⚠️ 这四条 `.u-*` 规则**全仓零消费者**，它们的 0.15s 目前不参与任何渲染，见 Known Gaps）、`transition-all`（Button 基类 18 处）、`active:translate-y-px`（按压下沉）、`animate-spin`（spinner）、`animate-pulse`（skeleton）。三条自定义循环：`progressStripe`（不确定进度条）、`wf-wave 6s linear infinite`（生成进度水面）、`tw-shimmer`（**来自依赖** `shadcn/tailwind.css` 的 `@utility shimmer`，本仓 `src/` 零调用点，见 Known Gaps）。一条一次性：`value-tick`（220ms，值变了闪一下 —— 只动 `opacity`、位移为 0，在 §6.7 里按第 ① 档降级，因为它每轮询周期重播一次）。
+**契约（条文在 03 §3.17，机器强制）**：时长只走六档 `0 / 100 / 150 / 200 / 300 / 500`（ms，
+`150` 是默认档），超过 500ms 必须登记角色（`.motion-contract.json` 的 `durations`，写清
+为什么这个动作需要更长）；缓动只有四个词 —— `ease-out` 入场、`ease-in` 退场、
+`ease-in-out` 同屏位移、`linear` 循环与不确定进度，一次性 `cubic-bezier()` 必须登记；
+回弹曲线（`animate-bounce`、控制点出 `[0,1]` 的贝塞尔）硬 0；`transition` 只许挂
+`transform` / `opacity` / 颜色系，业务侧不许新写 `transition-all`。
+
+存量读数（复算：`node scripts/gates/check-motion-contract.cjs --report`）：
+`transition: … 0.15s ease`（`.u-card-hover` / `.u-input` / `.u-chip` / `.u-ghost` —— ⚠️ 这四条
+`.u-*` 规则**全仓零消费者**，它们的 0.15s 目前不参与任何渲染，见 Known Gaps）、
+`active:translate-y-px`（按压下沉）、`animate-spin`（spinner）、`animate-pulse`（skeleton）。
+三条自定义循环：`progressStripe`（不确定进度条）、`wf-wave 6s linear infinite`（生成进度水面）、
+`tw-shimmer`（**来自依赖** `shadcn/tailwind.css` 的 `@utility shimmer`，本仓 `src/` 零调用点，
+见 Known Gaps）。一条一次性：`value-tick`（220ms，值变了闪一下 —— 只动 `opacity`、位移为 0，
+在 §6.7 里按第 ① 档降级，因为它每轮询周期重播一次）。
+
+档外时长三处（全部登记角色）：进度条填充 1000ms（`HistoryTaskCard`）与 700ms
+（`ui/water-fill-progress`）—— 真实进度推进要连续；导航菜单 350ms + `cubic-bezier(0.22,1,0.36,1)`
+（`ui/navigation-menu`）—— 上游 base-ui 的既定配方。`transition-all` 存量 9 处全部在
+`ui/**`（shadcn 基线原样，只许降），业务侧已清零。
 
 规范 06 §6.7 要求：**所有 `transition` / `animation` 必须有 `prefers-reduced-motion` 降级**；滑入抽屉 200–300ms、不超过 500ms。唯一登记的刻意例外是 AutoAnimate 条目级过渡（`disrespectUserMotionPreference: true`，250ms ease-out，只动 `transform`/`opacity`）。
 

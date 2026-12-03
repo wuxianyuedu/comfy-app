@@ -1486,3 +1486,81 @@ node scripts/gates/check-design-slop.cjs --update   # 只在「改完代码、�
 - **不引入 impeccable 的命令行探测器**：它是给「没有设计系统」的项目兜底的；本仓有 token、有基元、
   有五套判据，再叠一层会产生两套互相打架的结论，且它的渲染态扫描需要起浏览器 / URL，
   与本仓「纯文本、零网络、可复算」的门禁口径不符。借它的**分级与反模式词汇**，不借它的执行器。
+
+---
+
+## 3.17 动效：时长挡位 · 缓动词汇 · 属性白名单（机器强制，ISSUE #5827 / #5828）
+
+> 这一节补的是**最后一维**。配色有语义 token（§3.6）、字号有字阶档（§3.10）、间距有十档
+> 挡位（§3.14）、圆角有基数 × 系数（DESIGN.md §Shapes）、层级有 z 刻度表 —— 动效此前
+> 只有一句「实测到的词汇」（DESIGN.md §Motion），不是契约。于是同一个「淡入」在三个调用点
+> 可以是 100 / 150 / 200ms，谁也说不清哪个是基线。
+
+### 3.17.1 时长：六档，超过 500ms 必须认领
+
+| 挡位 | 用途 | 典型 |
+| ---- | ---- | ---- |
+| `0` | 关掉过渡（`duration-0`） | 瞬时态：拖拽中的跟手、`data-instant` |
+| `100` | 计量级反馈 | 按压下沉、开关拨动、颜色变化 |
+| `150` | **默认**（Tailwind `transition-*` 的缺省值） | hover / focus / 底色 / 边框 |
+| `200` | 小结表面 | 弹出层的淡入、菜单展开 |
+| `300` | 大块位移 | 抽屉、侧栏、整卡位移 |
+| `500` | 慢动作的上界 | 大面积的揭示（少用；一屏最多一处） |
+
+**挡位之外不是不许用，是必须认领**：>500ms 只有在「真实进度推进」这类角色上成立
+（进度条的填充要连续，短了会看到跳格）。认领写在 `scripts/gates/.motion-contract.json`
+的 `durations`，每条都要答出「为什么这个动作需要更长」；写不出来就说明它是随手挑的数。
+
+对标（三家同构，取交集）：Carbon `fast-01 70 / fast-02 110 / moderate 150–240 / slow 400–700`、
+Material 3 `150 / 200 / 300 / 350 / 500`、通用 token 实践 `instant 0–50 / fast 100–200 /
+medium 200–300 / slow 300–500 / long 500–700`。本仓的六档取的是它们的公共刻度，
+`150` 作默认是因为它已经是 Tailwind 的缺省值（改默认值等于让全仓静默变慢或变快）。
+
+### 3.17.2 缓动：四个词，一次性曲线必须认领
+
+| 词 | 用在哪 | 为什么 |
+| -- | ------ | ------ |
+| `ease-out` | **入场**（元素出现、展开、落位） | 先快后慢 = 到位即停，符合「东西放下来了」的物理直觉 |
+| `ease-in` | **退场**（元素消失、收起） | 先慢后快 = 加速离开，不让用户等一个已经不在的东西 |
+| `ease-in-out` | **同屏位移**（重排、手风琴、页签指示条） | 起点终点都在屏内，对称曲线不会显得「被甩了一下」 |
+| `linear` | **循环与不确定进度**（spinner、条纹进度、水面） | 循环动效一旦有加减速，每一圈都会「喘一口气」 |
+
+这四条之外只允许一种形态：**登记过的自定义曲线**（`cubic-bezier(...)` 字面量、`ease-[...]`）。
+存量只有一处 —— 上游 base-ui 的 navigation-menu（`cubic-bezier(0.22,1,0.36,1)`，
+easeOutQuint 近似），它与同文件的 350ms 成对、构成那组面板的唯一配方，登记保留。
+
+**回弹曲线硬 0**：`animate-bounce`、以及任一控制点纵坐标出 `[0,1]` 的 `cubic-bezier`
+（overshoot / elastic / back）。它不是「活泼」—— 每一次状态切换都回弹一次，与
+`docs/PRODUCT.md` 里「安静的工具界面」这条原则相反；庆祝性微交互（完成动画）走
+一次性 `transition` + `transform`，不回弹。
+
+### 3.17.3 属性白名单：只动 `transform` / `opacity` / 颜色系
+
+`transition` 只许挂在三类属性上：
+
+1. `transform`（位移、缩放、旋转）—— 合成层，不触发布局；
+2. `opacity`；
+3. 颜色系：`color` / `background-color` / `border-color` / `box-shadow`（阴影不参与布局）。
+
+**`transition-all` 是例外，不是默认**：它把 `width` / `height` / `padding` / `margin` 也纳入
+观察面 —— 一次 `aria-checked` 变化就可能带出布局重算，观感上是「整块抖一下」。
+业务侧调用点**不许新写** `transition-all`：写 `transition-colors` / `-opacity` /
+`-transform` / `-shadow`，或者 `transition-[transform,box-shadow]` 这种显式列表。
+
+`src/components/ui/**` 的九处 `transition-all`（button / switch / tabs / toggle / badge /
+accordion / sidebar / navigation-menu ×2）是 **shadcn 上游基线原样**，按「上游基线」登记、
+**只许降**：改它会让每次同步上游都冲突，收益（少几帧合成）不抵这个持续成本。
+判定标准是「这一处是谁的代码」——业务侧写成 `transition-all` 一律判红，不加登记出口。
+
+### 3.17.4 执行者与边界
+
+- 机器：`check-motion-contract.cjs`（`.githooks/pre-commit` 的 D0，硬闸）——
+  ① 档外时长必须登记；② 一次性曲线必须登记；③ 回弹硬 0；④ `transition-all` 按文件计数
+  棘轮只许降。三条登记都做**反向断言**（登记了却没人用 ⇒ 红）。
+- `--update` 只更新 `transitionAll` 计数（只许降）；**时长与曲线的登记必须人工写 `why`**，
+  脚本拒绝代写 —— 代写等于把「角色」降级成「数字」。
+- `prefers-reduced-motion` 不在这里管：三档降级由 `tests/reduced-motion-tiers.test.ts`
+  守（规范 06 §6.7），本条只管「不降级时用多少」。
+- **判不了的**：「这个动效该不该有」是设计判断（评审清单 §3.16.2）；「动画挂在 layout
+  属性上」那一批已由规范 02 §2.7 逐条记账，本轮顺手把 `WidgetControl` 的滑块从
+  `left` 过渡改成 `translate`（像素等价：3 + 11 = 14），其余是另一刀。

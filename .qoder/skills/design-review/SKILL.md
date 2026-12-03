@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: 改 UI / 加界面 / 做视觉评审时用：先读 PRODUCT.md 与 DESIGN.md 定位「这一屏给谁、主操作是哪枚」，再按动词（bolder/quieter/typeset/layout/distill/clarify/harden/polish/audit）落到具体规范章节与门禁，最后按 P0–P3 分级产出可执行清单。它是 03 章 §3.16 的人/agent 侧执行入口，不重复判据本身。
+description: 改 UI / 加界面 / 做视觉评审时用：先读 PRODUCT.md 与 DESIGN.md 定位「这一屏给谁、主操作是哪枚」，再按动词（bolder/quieter/typeset/layout/distill/clarify/harden/polish/audit）落到具体规范章节与门禁，最后按 P0–P3 分级产出可执行清单。它是 03 章 §3.16–§3.17 的人/agent 侧执行入口，不重复判据本身。
 ---
 
 # 界面设计与评审 playbook（把「好看」变成可执行步骤）
@@ -22,6 +22,7 @@ description: 改 UI / 加界面 / 做视觉评审时用：先读 PRODUCT.md 与 
 ```bash
 node scripts/gates/check-visual-rhythm.cjs --report   # 离档间距 + 一屏多主按钮
 node scripts/gates/check-design-slop.cjs --report     # 渐变文字 + 调色板裸类
+node scripts/gates/check-motion-contract.cjs --report # 动效时长/缓动/transition-all
 node scripts/gates/check-theme-colors.cjs --report    # 字面色值（豁免清单）
 pnpm ui:primitives                                    # 手写 button / 浮层 / 加载态
 ```
@@ -37,7 +38,7 @@ pnpm ui:primitives                                    # 手写 button / 浮层 /
 | `distill` | 卡片套卡片、信息过载          | 容器减到两层；同类项合并成一行                         | §3.16.2 第 1/3 条（评审项）          |
 | `clarify` | 用户不知道发生了什么 / 下一步 | 空态四档、错误带出口、按钮动词开头                     | `ui/empty-state`、规范 06            |
 | `harden`  | 数据/网络/权限失败时崩        | 加载态用基元（`PageLoading`/`Skeleton`）、错误可重试   | `ui-primitives` P3                   |
-| `polish`  | 上线前最后一遍                | hover/active/focus-visible 三态齐全；过渡时长统一      | §3.5 / 规范 06                       |
+| `polish`  | 上线前最后一遍                | hover/active/focus-visible 三态齐全；过渡走六档时长、只动 transform/opacity/颜色 | §3.17（机器判挡位与属性）            |
 | `audit`   | 系统性找问题                  | 按 P0–P3 出清单，每条带文件:行 + 复算命令              | §3.16.3                              |
 
 `critique`（评审）与 `audit`（实现质量）的区别：前者回答「什么在拖后腿」，后者回答
@@ -55,6 +56,7 @@ pnpm ui:primitives                                    # 手写 button / 浮层 /
 ```bash
 node scripts/gates/check-visual-rhythm.cjs
 node scripts/gates/check-design-slop.cjs
+node scripts/gates/check-motion-contract.cjs
 node scripts/gates/check-theme-colors.cjs
 pnpm ui:primitives
 pnpm exec tsc --noEmit
