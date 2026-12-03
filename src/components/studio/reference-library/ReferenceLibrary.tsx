@@ -1,7 +1,10 @@
 "use client";
 
 /** 参考素材库（ISSUE #5331）：本机三库浏览 + 三槽配方 + 本地生图。 */
+import { FolderOpen, RefreshCcw } from "lucide-react";
+
 import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
@@ -10,6 +13,8 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { PageHeader } from "~/components/ui/page-header";
 import { SelectChip } from "~/components/ui/select-chip";
 import type { ReferenceRole } from "~/components/studio/assets/reference-recipe";
+
+import { useToast } from "~/components/studio/ToastProvider";
 
 import { useReferenceLibrary } from "./hooks/use-reference-library";
 
@@ -22,6 +27,15 @@ const SLOT_LABEL: Record<ReferenceRole, string> = {
 
 export function ReferenceLibrary() {
   const c = useReferenceLibrary();
+  const toast = useToast();
+  const revealDataDir = async () => {
+    const res = await c.revealDataDir();
+    if (res.ok) {
+      toast.info(res.detail);
+    } else {
+      toast.error(res.detail);
+    }
+  };
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -60,9 +74,37 @@ export function ReferenceLibrary() {
           {c.loading ? (
             <p className="text-ink-muted py-8 text-center text-sm">载入中…</p>
           ) : c.items.length === 0 ? (
-            <p className="text-ink-muted py-8 text-center text-sm">
-              没有匹配的素材（本机需先导入 pose-gallery 数据）。
-            </p>
+            <EmptyState
+              action={
+                c.q.trim() === "" ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button onClick={c.refresh} size="sm" variant="outline">
+                      <RefreshCcw className="size-3.5" data-icon="inline-start" />
+                      刷新
+                    </Button>
+                    <Button
+                      disabled={c.revealing}
+                      onClick={() => {
+                        void revealDataDir();
+                      }}
+                      size="sm"
+                      variant="outline"
+                    >
+                      <FolderOpen className="size-3.5" data-icon="inline-start" />
+                      {c.revealing ? "打开中…" : "打开数据目录"}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button onClick={c.clearSearch} size="sm" variant="outline">
+                    清空搜索
+                  </Button>
+                )
+              }
+              className="py-8"
+              description={c.empty.hint}
+              minHeightClass="min-h-40"
+              title={c.empty.title}
+            />
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
               {c.items.map((item) => (

@@ -2586,6 +2586,18 @@
   `src/components/studio/assets/hooks/use-asset-library.ts`（`addFromCandidate`）、
   `src/server/api/routers/asset.ts`（`createFromUrl`）、`src/lib/media/asset-store.ts`（远端缓冲落盘）。
 
+#### FR-AL-07 参考素材库（姿势 / 服装 / 人像 + 三槽配方）
+
+- 状态：已上线（#5331；#5812 补空态出口）
+- 需求：参考素材库浏览本机 pose-gallery 导入的姿势 / 服装 / 人像三类素材，
+  选入三槽后按 `referenceRecipe` 组装提示词并提交本机 ComfyUI。
+- 行为与验收：① 三类可切换、可搜索、分页；② 空库区分「搜索无结果」与
+  「本机没导入数据」，前者给「清空搜索」，后者给「刷新」「打开数据目录」并
+  说明来源与目录口径（`asset` 表的 `pose-gallery/<kind>`）；③ 导入完成后点刷新
+  重取列表；打开目录失败如实给出原因，不静默。
+- 落点：`src/components/studio/reference-library/ReferenceLibrary.tsx`、
+  `src/components/studio/reference-library/hooks/use-reference-library.ts`
+
 ## 18. 风格库（FR-SL）
 
 #### FR-SL-01 侧栏风格库与可搜索画风列表
