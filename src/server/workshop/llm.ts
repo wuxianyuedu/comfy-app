@@ -20,7 +20,13 @@ export type WorkshopLLMConfig = {
   baseUrl: string;
   maxTokens: number;
   model: string;
+  /** 模型是否支持对应采样参数；缺省按支持处理，保持既有调用行为。 */
+  supportsMaxTokens?: boolean;
+  supportsTemperature?: boolean;
+  supportsTopP?: boolean;
   temperature: number;
+  /** Top-P 采样；未设置时不覆盖服务端默认。 */
+  topP?: number;
 };
 
 function envDefaults(): WorkshopLLMConfig {
@@ -89,8 +95,9 @@ export async function completeWorkshopLLM(
       body: JSON.stringify({
         model: cfg.model,
         messages,
-        temperature: cfg.temperature,
-        max_tokens: cfg.maxTokens,
+        ...(cfg.supportsTemperature === false ? {} : { temperature: cfg.temperature }),
+        ...(cfg.topP === undefined || cfg.supportsTopP === false ? {} : { top_p: cfg.topP }),
+        ...(cfg.supportsMaxTokens === false ? {} : { max_tokens: cfg.maxTokens }),
         stream: false,
       }),
       signal: signal

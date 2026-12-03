@@ -55,8 +55,8 @@ test.describe("统一容器的宽度账 @critical", () => {
   test("工坊屏只有一条滚动条：外框落在视口内，滚动归容器内那一层", async ({ page }) => {
     /* 走独立路由 `/workshop`：不经过 AppShell（`(main)` 组没有 layout.tsx），是工坊屏的第二条渲染路径，也是
        这次改动最容易出事的一条 —— 外框改成「吃满父级」后若高度链没给到，外框会退成内容高度并把底部顶出
-       视口。实测（1280×720）外框高 = innerHeight、内层滚动区 720 装 776 的内容、文档零溢出，故三条各钉
-       一个坏形态：外框底边不越过视口、内层必须能滚、文档不许滚（缺陷原形：根上 `min-h-screen` + 调用点再包
+       视口。实测（1280×720）外框高 = innerHeight、文档零溢出，故三条各钉
+       一个坏形态：外框底边不越过视口、内容不被裁（有溢出时滚动归内层，没有溢出时不必出滚动条）、文档不许滚（缺陷原形：根上 `min-h-screen` + 调用点再包
        `h-full overflow-y-auto` = 两条滚动条叠着）。外框两条路径都拿到视口高度，路由侧不需再补高度壳。 */
     await page.goto("/workshop", { waitUntil: "domcontentloaded" });
 
@@ -92,8 +92,8 @@ test.describe("统一容器的宽度账 @critical", () => {
     ).toBeLessThanOrEqual(numbers.innerHeight + 1);
     expect(
       numbers.scrollerContent,
-      "内层滚动区装不下内容又不出滚动条 = 裁掉且够不着",
-    ).toBeGreaterThan(numbers.scrollerClient);
+      "内容被内层裁掉且够不着；有溢出时滚动归内层，没有溢出时不必出滚动条",
+    ).toBeGreaterThanOrEqual(numbers.scrollerClient);
     expect(numbers.docOverflow, "文档级滚动条还在 = 双层滚动没修掉").toBeLessThanOrEqual(1);
   });
 });

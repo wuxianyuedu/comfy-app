@@ -14,11 +14,15 @@ export type TaskItem = {
   error?: string | null;
   finishedAt?: string | null;
   id: string;
+  /** 产物类型（列表投影；老数据没有该字段时按封面扩展名推断）。 */
+  mediaType?: "image" | "video" | "audio";
   /** 模型名称（ISSUE #4619）：任务所用工作流上挂的模型标签，服务端随
    *  task.list 批量解析；工作流没挂标签 / 模板引用缺失时为 null（前端回落
    *  工作流名，行上仍能认出这是哪次提交）。 */
   modelName?: string | null;
   negativePrompt?: string | null;
+  /** 产物数量（#5702）：来自列表已装载的 `task.images` 行数，不新增查询。 */
+  outputCount?: number;
   params?: Record<string, unknown> | null;
   prompt: string;
   /** 本次任务实际用到的参考图文件名（去重保序），与详情弹窗同一份派生。 */
@@ -44,6 +48,12 @@ export type FilterKey = "ALL" | "SUCCEEDED" | "RUNNING" | "FAILED" | "CANCELLED"
 export const HISTORY_TASK_STATUSES = "SUCCEEDED,FAILED,CANCELLED";
 
 export type SortKey = "newest" | "oldest";
+
+/** 历史页日期范围筛选（#5706）：按最近活动时刻，预设档；`all` = 不限。 */
+export type HistoryDateRange = "all" | "today" | "7d" | "30d";
+
+/** 历史页媒体类型筛选（#5706）：与 task.list 的 media 入参同一词表。 */
+export type HistoryMediaFilter = "all" | "image" | "video" | "audio";
 
 /**
  * 历史卡片「每行显示几个任务」的显示偏好。

@@ -56,6 +56,12 @@ const mutateAsyncSpy =
 let workflowsData: Array<Record<string, unknown>>;
 /** 工作流清单查询是否在途（#4841 预选等 settle 的替身开关；beforeEach 归 false）。 */
 let workflowsQueryPending: boolean;
+/** 候选三份来源的失败开关（#5709）：打开后对应查询回 isError + 人话错误。 */
+let configQueryFailed: boolean;
+let contractsQueryFailed: boolean;
+let workflowsQueryFailed: boolean;
+/** 重试入口的替身：三份查询各自 refetch 都记在这里。 */
+const refetchSpy = vi.fn(() => Promise.resolve({ data: undefined }));
 /** detailFull 替身读数（#4633 评论 2 闪烁修复）：缺省 = 已成功且无数据（组件
  *  回落通用默认，与既有用例同形）；`pending` = 查询进行中（组件不摆任何默认）；
  *  `data` = 已到位的工作流详情（组件播种工作流默认）；`failed` = 查询失败
@@ -154,15 +160,40 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     useQuery: (options: { queryKey: ReadonlyArray<unknown> }) => {
       const [ns, ep, name] = options.queryKey;
       if (ns === "llm" && ep === "configGet") {
-        return { data: configData, isLoading: false };
+        return {
+          data: configQueryFailed ? undefined : configData,
+          error: configQueryFailed ? new Error("Failed to fetch") : null,
+          isError: configQueryFailed,
+          isFetching: false,
+          isLoading: false,
+          refetch: refetchSpy,
+        };
       }
       if (ns === "workshop" && ep === "workflows") {
+        if (workflowsQueryFailed) {
+          return {
+            data: undefined,
+            error: new Error("timeout of 10000ms exceeded"),
+            isError: true,
+            isFetching: false,
+            isLoading: false,
+            isSuccess: false,
+            refetch: refetchSpy,
+          };
+        }
         return workflowsQueryPending
           ? { data: undefined, isError: false, isLoading: true, isSuccess: false }
           : { data: workflowsData, isError: false, isLoading: false, isSuccess: true };
       }
       if (ns === "llm" && ep === "modeContractsGet") {
-        return { data: contractsData, isLoading: false };
+        return {
+          data: contractsQueryFailed ? undefined : contractsData,
+          error: contractsQueryFailed ? new Error("Failed to fetch") : null,
+          isError: contractsQueryFailed,
+          isFetching: false,
+          isLoading: false,
+          refetch: refetchSpy,
+        };
       }
       if (ns === "llm" && ep === "workshopAdaptersGet") {
         return {
@@ -219,6 +250,10 @@ beforeEach(() => {
   adaptersByName = {};
   workflowsData = [];
   workflowsQueryPending = false;
+  configQueryFailed = false;
+  contractsQueryFailed = false;
+  workflowsQueryFailed = false;
+  refetchSpy.mockReset();
   detailFullState = {};
   /* 适配器索引给上该模型的 T2I 条目：索引已加载且模型支持默认模式，
    * 候选不会被「按模式收窄」滤空。 */
@@ -468,7 +503,15 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
 
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "qwen3-8b", local: true, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "qwen3-8b",
+      local: true,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.result).toEqual({ kind: "chat", text: "pong" });
     expect(result.current.runs).toHaveLength(1);
@@ -538,7 +581,15 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
     });
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "qwen3-8b", local: true, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "qwen3-8b",
+      local: true,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.error).toBe("已取消生成");
     expect(result.current.result).toBeNull();
@@ -626,7 +677,15 @@ describe("useModelTest：对话候选的主模型兜底（ISSUE #4823）", () =>
     });
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "gpt-x", local: false, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "gpt-x",
+      local: false,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.result).toEqual({ kind: "chat", text: "pong" });
   });
@@ -1120,7 +1179,6 @@ describe("useModelTest：JSON 输入模式（ISSUE #4769）", () => {
             prompt: "历史那次的提示词",
             seed: "731030653625918",
             "aspect-ratio": "1:1 (Square)",
-            "not-a-type": "应被忽略",
           },
         }),
       );
@@ -1134,8 +1192,50 @@ describe("useModelTest：JSON 输入模式（ISSUE #4769）", () => {
     expect(applied?.["aspect-ratio"]).toBe("1:1 (Square)");
     expect(result.current.values.prompt).toBe("历史那次的提示词");
     expect(result.current.values.seed).toBe("731030653625918");
-    /* 认不得的键不进表单值（类型收窄在 controller，视图不吃脏键）。 */
-    expect("not-a-type" in result.current.values).toBe(false);
+  });
+
+  it("部分丢弃：逐键列出原因，默认不写回；确认后才按已识别参数应用（#5710）", () => {
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    const json = JSON.stringify({
+      mode: "T2I",
+      inputs: {
+        prompt: "已知参数保留",
+        seede: "123",
+        duration: "5",
+        seed: 42,
+        negative: "   ",
+      },
+    });
+    let res: ReturnType<typeof result.current.applyJsonValues> | undefined;
+    act(() => {
+      res = result.current.applyJsonValues(json);
+    });
+    /* 只丢一部分：ok:false 但带着折好的候选值；逐键原因覆盖四类。 */
+    expect(res?.ok).toBe(false);
+    const partial = res !== undefined && !res.ok && "values" in res ? res : null;
+    if (partial === null) {
+      throw new Error("部分丢弃应返回带 values 的确认态");
+    }
+    expect(partial.issues).toEqual([
+      { key: "seede", reason: "unknown" },
+      { key: "duration", reason: "unsupported" },
+      { key: "seed", reason: "invalid-type" },
+      { key: "negative", reason: "empty" },
+    ]);
+    expect(partial.values.prompt).toBe("已知参数保留");
+    /* 默认不写回：表单与反馈位都不动（不能静默成功）。 */
+    expect(result.current.values.prompt ?? "").toBe("");
+    expect(result.current.error).toBeNull();
+
+    let confirmed: ReturnType<typeof result.current.applyJsonValues> | undefined;
+    act(() => {
+      confirmed = result.current.applyJsonValues(json, { allowPartial: true });
+    });
+    expect(confirmed?.ok).toBe(true);
+    expect(result.current.values.prompt).toBe("已知参数保留");
   });
 
   it("applyJsonValues：非法 JSON / 缺 inputs → ok:false，错误落当前格反馈位，表单不动", () => {
@@ -1405,5 +1505,50 @@ describe("useModelTest：生成中读数接线（ISSUE #4838）", () => {
     expect(result.current.generatingByKind.chat).toBe(0);
     /* 视图侧按「缺键 = 0」消费（`?? 0`）：全格结束后键整个不在，同口径判。 */
     expect(result.current.generatingByMode["chat::"] ?? 0).toBe(0);
+  });
+});
+
+describe("候选目录取数失败（#5709）", () => {
+  it("configGet 失败：给出可读错误读数，候选为空不冒充「可用」", () => {
+    configQueryFailed = true;
+    const { result } = renderModelTest();
+
+    expect(result.current.catalogErrors.config).toContain("模型配置读取失败");
+    /* 工作流清单本身成功、只是没有候选：不该被记成部分失败。 */
+    expect(result.current.catalogErrors.workflows).toBeNull();
+    expect(result.current.candidates).toEqual([]);
+  });
+
+  it("工作流清单失败但配置候选可用：保留候选并标记部分失败", () => {
+    workflowsQueryFailed = true;
+    const { result } = renderModelTest();
+
+    expect(result.current.catalogErrors.workflows).toContain("本地工作流清单未加载");
+    /* 配置那份还在：远端候选照常可用，不被「工作流失败」一起清空。 */
+    expect(result.current.candidates.map((c) => c.name)).toEqual(["agnes-image"]);
+  });
+
+  it("契约查询失败：错误读数进 catalogErrors，候选目录不受影响", () => {
+    contractsQueryFailed = true;
+    const { result } = renderModelTest();
+
+    expect(result.current.catalogErrors.contracts).toContain("模式契约读取失败");
+    expect(result.current.candidates.map((c) => c.name)).toEqual(["agnes-image"]);
+  });
+
+  it("retryCatalog 重取三份查询，且保留当前选中模型（不重置表单）", () => {
+    workflowsQueryFailed = true;
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+
+    act(() => {
+      result.current.retryCatalog();
+    });
+
+    /* configGet / modeContractsGet / workflows 三份各拉一次。 */
+    expect(refetchSpy).toHaveBeenCalledTimes(3);
+    expect(result.current.selectedModel).toBe("agnes-image");
   });
 });

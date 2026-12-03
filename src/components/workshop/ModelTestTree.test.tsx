@@ -317,7 +317,7 @@ describe("左栏 aside 的静态栏契约（ISSUE #4997）", () => {
     /* happy-dom 里 import.meta.url 不是 file:// 协议，改按 cwd 相对路径读源码
      * （vitest 的 cwd = 仓库根）。 */
     const source = readFileSync("src/components/workshop/ModelTestView.tsx", "utf8");
-    const asideClass = /<aside className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
+    const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
     expect(asideClass).not.toContain("sticky");
     expect(asideClass).not.toContain("max-h-");
     expect(asideClass).not.toContain("overflow-y-auto");

@@ -6,6 +6,7 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { ViewableVideo } from "~/components/ui/video-viewer";
 import { ValidationErrorList } from "~/components/ui/validation-error-list";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -46,10 +47,14 @@ type HistoryTaskCardProps = {
   onOpenLog: (task: TaskItem) => void;
   onRemove: (id: string) => void;
   onRetry: (task: TaskItem) => void;
+  /** 切换这一条的批量选择（#5704）。 */
+  onToggleSelected: (id: string) => void;
   /** 进行中任务的模拟进度（0-100）。 */
   progress: number;
   /** 重试请求是否进行中（按钮禁用态）。 */
   retrying: boolean;
+  /** 这一条是否被批量选中（#5704）。 */
+  selected: boolean;
   task: TaskItem;
 };
 
@@ -135,6 +140,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   retrying,
   busy,
   hoverReveal,
+  selected,
   onAddToLibrary,
   onOpenDetail,
   onCancel,
@@ -143,6 +149,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   onOpenLog,
   onOpenFolder,
   onCopyForReprint,
+  onToggleSelected,
 }: HistoryTaskCardProps) {
   const st = STATUS_STYLE[task.status] ?? QUEUED_STATUS_STYLE;
   const terminal =
@@ -157,6 +164,15 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   const referenceImages = task.referenceImages ?? [];
   const sizeText = task.sizeText ?? null;
   const durationText = task.durationText ?? null;
+  /* 产物数量（#5702）：task.images 已随列表装载，卡片只读行数做角标；
+   * 单产物不显示，多产物才在封面右上角标「N 张 / N 个」。 */
+  const outputCount = task.outputCount ?? 0;
+  const outputUnit =
+    task.mediaType === "video" ||
+    task.mediaType === "audio" ||
+    (task.mediaType === undefined && task.cover !== null && isVideo(task.cover))
+      ? "个"
+      : "张";
   /* 实验开关（#5415 / #5607 用户反馈）：悬停展开的**内容不改卡片占位**。
    * 旧做法用 `grid-rows-[0fr] → [1fr]` 在卡内展开，行高跟着变；现在错误条与
    * 动作排收进一个绝对定位面板，悬停 / 键盘聚焦时盖在卡片下方的格子之上。
@@ -283,6 +299,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
     <div
       className={cn(
         "group bg-card hover:bg-subtle border-border-subtle relative flex flex-col rounded-xl border transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-lg hover:shadow-black/5 focus-within:border-primary dark:hover:shadow-black/25",
+        selected && "border-primary/50 ring-primary/20 ring-1",
         hoverReveal
           ? "overflow-visible hover:z-base focus-within:z-base hover:rounded-b-none focus-within:rounded-b-none hover:border-b-0 focus-within:border-b-0"
           : "overflow-hidden",
@@ -290,11 +307,11 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
     >
-      {/* 左缘状态短条：只与首行等高、颜色即状态语义（ISSUE #4630）——
-          整卡通高的粗边条让每张卡都像「被标了一刀」，缩短后只做状态提示。
-          状态的读屏文本挂在卡内（角标圆点已按用户反馈撤掉）。 */}
+      {/* 左缘状态短条：颜色即状态语义（ISSUE #4630）——整卡通高的粗边条让每张卡
+          都像「被标了一刀」，缩短后只做状态提示。**它只是辅助线索**：状态另有
+          一份可见文字（首行那枚状态标签，#5698 / WCAG 2.1 SC 1.4.1 不许只靠
+          颜色传达信息），所以这里不再挂 sr-only 文本（会与可见文字重复朗读）。 */}
       <div aria-hidden className={`absolute top-3 left-0 h-5 w-1 rounded-r-full ${st.toneCls}`} />
-      <span className="sr-only">{st.label}</span>
 
       <div className="flex flex-col gap-2 py-3 pr-3 pl-4">
         {/* ── 首行：模式 + 模型 + 时间 ── 固定一排不换行（用户反馈 #4710）。 */}
@@ -304,6 +321,14 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               {clampPct(progress)}%
             </span>
           )}
+          {/* 状态文字：**可见**、不依赖颜色（#5698）。左缘色条退为辅助线索，
+              两处颜色同出 `history-utils` 的 `STATUS_STYLE`（状态 → 语义色单点）。 */}
+          <span
+            className={`${st.textCls} text-3xs shrink-0 font-medium`}
+            data-slot="history-task-status"
+          >
+            {st.label}
+          </span>
           <span className="bg-subtle text-ink-muted text-2xs shrink-0 rounded-full px-2 py-0.5">
             {modeLabelOf(task.type)}
           </span>
@@ -334,12 +359,15 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           >
             {task.cover !== null && task.cover !== "" ? (
               isVideo(task.cover) ? (
-                /* 视频同样点开走统一查看器（原生控件播放 / 进度 / 全屏），
-                   卡片里只留循环预览。 */
+                /* 视频卡片默认**静态封面**（#5705）：不自动播放、不循环，避免
+                   虚拟列表 overscan 行同时解码多条视频；点开走统一查看器后由用户
+                   主动播放。`preload=metadata` 由 MediaThumbnail 统一给。 */
                 <ViewableVideo
                   alt="任务产物"
+                  autoPlay={false}
                   className="h-full w-full object-cover"
                   label="任务产物"
+                  loop={false}
                   src={task.cover}
                 />
               ) : (
@@ -353,6 +381,16 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             ) : (
               <span className="text-ink-fainter flex size-full items-center justify-center text-xs">
                 {failed ? "失败" : "无图"}
+              </span>
+            )}
+            {/* 多产物数量角标（#5702）：只读列表已装载的 images 行数，不新增请求。
+                单产物不显示；点角标与点封面一样穿透到查看器。 */}
+            {outputCount > 1 && (
+              <span
+                aria-label={`共 ${outputCount} 个产物`}
+                className="bg-canvas-deep/85 text-ink-bright text-2xs pointer-events-none absolute top-1 right-1 rounded-full px-1.5 py-0.5 tabular-nums"
+              >
+                {outputCount} {outputUnit}
               </span>
             )}
             {/* 进行中：底部进度条（卡片下缘的一条装饰条：无轨道底色、方角，
@@ -370,6 +408,16 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             {task.status === "QUEUED" && (
               <div className="border-info/40 pointer-events-none absolute inset-0 rounded-xl border border-dashed" />
             )}
+            {/* 批量选择（#5704）：放在缩略图最上层，键盘 Tab 可达；点它只切换选择，
+                不触发缩略图的查看器。 */}
+            <Checkbox
+              aria-label={`选择任务 ${task.workflowName}`}
+              checked={selected}
+              className="bg-canvas-deep/85 z-base absolute top-2 left-2"
+              onCheckedChange={() => {
+                onToggleSelected(task.id);
+              }}
+            />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {/* 参考图（用户反馈：视频生成有参考图也要在卡片上直接看到，放在提示词上方）。

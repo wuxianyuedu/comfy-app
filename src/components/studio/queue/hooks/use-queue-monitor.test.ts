@@ -63,6 +63,7 @@ function queuedRow(id: string, workflowName: string): QueueRow {
     finishedAt: null,
     queuePosition: null,
     cover: null,
+    outputCount: 1,
     checkpoint: null,
     referenceImages: [],
     sizeText: null,

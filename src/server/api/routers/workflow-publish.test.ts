@@ -60,7 +60,7 @@ describe("publishToOnline —— 本地推送到同名在线稳定版（#5338）
     expect(twin?.paramMap).toEqual({ "source.mode:T2I": { prompt: "n1:1" } });
   });
 
-  it("同名在线行已存在 → 复用并同步内容（不新建）", async () => {
+  it("同名在线行已存在且未给策略 → 拒绝写入（#5732）", async () => {
     await tdb.insert(workflowTemplate).values({
       id: "wf-local",
       userId: "user-a",
@@ -79,14 +79,73 @@ describe("publishToOnline —— 本地推送到同名在线稳定版（#5338）
       hasRaw: true,
       sourcePath: null,
     });
-    const result = await caller().publishToOnline({ id: "wf-local" });
-    expect(result.created).toBe(false);
+    await expect(caller().publishToOnline({ id: "wf-local" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
     const rows = await tdb.select().from(workflowTemplate);
     expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.id === "wf-online")?.rawJson).toEqual(RAW_A);
+  });
+
+  it("同名在线行已存在 + overwrite → 复用并同步内容（不新建）", async () => {
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-local",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_B,
+      hasRaw: true,
+      sourcePath: "C:/wf/x.json",
+    });
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-online",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_A,
+      hasRaw: true,
+      sourcePath: null,
+    });
+    const result = await caller().publishToOnline({ id: "wf-local", strategy: "overwrite" });
+    expect(result.created).toBe(false);
+    const rows = await tdb.select().from(workflowTemplate);
+    expect(rows).toHaveLength(3);
     const twin = rows.find((r) => r.id === "wf-online");
     expect(twin?.rawJson).toEqual(RAW_B);
     const local = rows.find((r) => r.id === "wf-local");
     expect(local?.sourcePath).toBe("C:/wf/x.json");
+    const snapshot = rows.find((r) => r.name.includes("覆盖前快照"));
+    expect(snapshot?.rawJson).toEqual(RAW_A);
+    expect(snapshot?.enabled).toBe(false);
+  });
+
+  it("同名在线行已存在 + create-new → 新建云端行，不覆盖既有", async () => {
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-local",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_B,
+      hasRaw: true,
+      sourcePath: "C:/wf/x.json",
+    });
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-online",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_A,
+      hasRaw: true,
+      sourcePath: null,
+    });
+    const result = await caller().publishToOnline({ id: "wf-local", strategy: "create-new" });
+    expect(result.created).toBe(true);
+    const rows = await tdb.select().from(workflowTemplate);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((r) => r.id === "wf-online")?.rawJson).toEqual(RAW_A);
+    const created = rows.find((r) => r.id !== "wf-local" && r.id !== "wf-online");
+    expect(created?.rawJson).toEqual(RAW_B);
+    expect(created?.origin).toBe("cloud");
   });
 
   it("同名官方行存在时仍新建云端行，不覆盖官方版（#5634）", async () => {
@@ -135,5 +194,29 @@ describe("publishToOnline —— 本地推送到同名在线稳定版（#5338）
     await expect(caller().publishToOnline({ id: "wf-online" })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
     });
+  });
+
+  it("onlineCopyPreview 返回同名在线目标与 diff（#5732）", async () => {
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-local",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_B,
+      hasRaw: true,
+      sourcePath: "C:/wf/x.json",
+    });
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-online",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_A,
+      hasRaw: true,
+      sourcePath: null,
+    });
+    const result = await caller().onlineCopyPreview({ id: "wf-local", origin: "cloud" });
+    expect(result.target?.id).toBe("wf-online");
+    expect(result.diff).not.toBeNull();
   });
 });

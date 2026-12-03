@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+/* 视图只判「错误 / 部分失败两态长什么样、重试接上了没有」；取数与派生在
+ * use-model-test 的用例里（#5709）。两个 hook 都给最小快照。 */
+const viewState = vi.hoisted(() => ({
+  controller: {} as Record<string, unknown>,
+  tree: {} as Record<string, unknown>,
+}));
+
+vi.mock("./hooks/use-model-test", () => ({ useModelTest: () => viewState.controller }));
+vi.mock("./hooks/use-model-test-tree", () => ({ useModelTestTree: () => viewState.tree }));
+
+const { ModelTestView } = await import("./ModelTestView");
+
+beforeEach(() => {
+  viewState.controller = {
+    catalogErrors: { config: null, contracts: null, workflows: null },
+    catalogRetrying: false,
+    error: null,
+    generating: false,
+    generatingModels: new Set<string>(),
+    kind: "image",
+    loading: false,
+    mode: "T2I",
+    reprintPrefill: null,
+    retryCatalog: vi.fn(),
+    selectedModel: "",
+    selectedWorkflow: null,
+    taskId: null,
+  };
+  viewState.tree = {
+    entries: [],
+    errors: { config: null, contracts: null, workflows: null },
+    loading: false,
+    retry: vi.fn(),
+    retrying: false,
+  };
+});
+
+afterEach(cleanup);
+
+function renderView() {
+  return render(<ModelTestView />);
+}
+
+describe("ModelTestView 候选目录失败态（#5709）", () => {
+  it("一条候选都没有且取数失败：给错误态与重试，不显示「还没有可测的模型」", () => {
+    const retry = vi.fn();
+    viewState.tree = {
+      entries: [],
+      errors: {
+        config: "模型配置读取失败：网络连接失败，请检查网络后重试",
+        contracts: null,
+        workflows: null,
+      },
+      loading: false,
+      retry,
+      retrying: false,
+    };
+
+    renderView();
+
+    expect(screen.getByText("候选模型没有加载出来")).toBeTruthy();
+    expect(screen.getByText(/模型配置读取失败/)).toBeTruthy();
+    expect(screen.queryByText(/还没有可测的模型/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("仍有候选可用时：顶部给部分失败提示与重试，候选树照常显示", () => {
+    const retryCatalog = vi.fn();
+    viewState.controller = {
+      ...viewState.controller,
+      catalogErrors: {
+        config: null,
+        contracts: null,
+        workflows: "本地工作流清单未加载：请求超时",
+      },
+      retryCatalog,
+    };
+    viewState.tree = {
+      entries: [
+        {
+          kind: "image",
+          label: "远端模型甲",
+          local: false,
+          mode: "T2I",
+          modelName: "远端模型甲",
+          source: "remote",
+          value: "远端模型甲",
+        },
+      ],
+      errors: { config: null, contracts: null, workflows: null },
+      loading: false,
+      retry: vi.fn(),
+      retrying: false,
+    };
+
+    renderView();
+
+    expect(screen.getByText("部分数据没加载出来")).toBeTruthy();
+    expect(screen.getByText(/本地工作流清单未加载/)).toBeTruthy();
+    expect(screen.getAllByText("远端模型甲").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(retryCatalog).toHaveBeenCalledTimes(1);
+  });
+
+  it("全部取数成功且没有候选：仍是「去设置页添加」的引导（错误态不误伤真空态）", () => {
+    renderView();
+    expect(screen.getByText(/还没有可测的模型/)).toBeTruthy();
+    expect(screen.queryByText("候选模型没有加载出来")).toBeNull();
+  });
+});
