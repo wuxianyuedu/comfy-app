@@ -156,6 +156,8 @@ export type HomePageProps = {
   onOpenCanvasProject?: (id: string) => void;
   /** 空态次入口：去历史页；未接线时不渲染该按钮。 */
   onOpenHistory?: () => void;
+  /** 重新打开首次使用引导（#5862）。 */
+  onOpenOnboarding?: () => void;
   onOpenProject?: (id: string) => void;
   /** 错误态的重试出口。 */
   onRetryProjects?: () => void;
@@ -171,6 +173,7 @@ export type HomePageProps = {
 export function HomePage({
   onNewProject,
   onOpenHistory,
+  onOpenOnboarding,
   projectsError = null,
   projectsLoading = false,
   onRetryProjects,
@@ -212,13 +215,24 @@ export function HomePage({
       <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
-          <Button
-            className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
-            onClick={() => onShowAllProjects?.()}
-            variant="link"
-          >
-            查看全部 →
-          </Button>
+          <div className="flex items-center gap-3">
+            {onOpenOnboarding !== undefined && (
+              <Button
+                className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+                onClick={onOpenOnboarding}
+                variant="link"
+              >
+                使用引导
+              </Button>
+            )}
+            <Button
+              className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+              onClick={() => onShowAllProjects?.()}
+              variant="link"
+            >
+              查看全部 →
+            </Button>
+          </div>
         </div>
 
         {/* 第一个项目由大卡占位 —— 同一条项目不该在页面上出现两次，
