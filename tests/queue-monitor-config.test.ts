@@ -37,7 +37,7 @@ describe("queue-monitor-config helpers", () => {
         claimedAt: new Date(0),
         finishedAt: new Date(3000),
       },
-    ] as unknown as Parameters<typeof averageTerminalDurationMs>[0];
+    ];
     expect(averageTerminalDurationMs(rows)).toBe(2000);
     expect(estimateQueuedWaitMs(3, 2000, 500)).toBe(4500);
     expect(estimateQueuedWaitMs(1, null, 500)).toBeNull();

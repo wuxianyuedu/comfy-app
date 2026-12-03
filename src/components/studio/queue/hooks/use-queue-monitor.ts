@@ -294,12 +294,18 @@ function useQueueAuxActions({
   trpc: ReturnType<typeof useTRPC>;
 }) {
   const runningId = running?.id ?? buckets.running[0]?.id ?? null;
-  const runningDetail = (
-    expandedId !== null && expandedId === runningId ? (detailQ.data ?? null) : null
-  ) as Pick<
-    NonNullable<RouterOutputs["task"]["detail"]>,
-    "id" | "modelName" | "params" | "prompt" | "status" | "workflowName"
-  > | null;
+  const rawRunningDetail =
+    expandedId !== null && expandedId === runningId ? (detailQ.data ?? null) : null;
+  const runningDetail = rawRunningDetail
+    ? {
+        id: rawRunningDetail.id,
+        modelName: rawRunningDetail.modelName,
+        params: rawRunningDetail.params,
+        prompt: rawRunningDetail.prompt,
+        status: rawRunningDetail.status,
+        workflowName: rawRunningDetail.workflowName,
+      }
+    : null;
   const runningLogStream = useTaskLogStream(
     expandedId !== null && expandedId === runningId ? runningId : null,
   );
@@ -353,7 +359,7 @@ function useQueueAuxActions({
           report,
           failureText: `移动「${row.workflowName}」失败，请稍后重试`,
           successText: (result: { detail?: string; ok?: boolean }) =>
-            result.ok ? (result.detail ?? "") : result.detail || "这条任务已无法调整顺序",
+            result.ok ? (result.detail ?? "") : (result.detail ?? "这条任务已无法调整顺序"),
         });
         refresh();
       });
@@ -654,7 +660,7 @@ export function useQueueMonitor(): QueueMonitorController {
     toggleSelect,
   } = useQueueBatchActions({ action, loadedRows, refresh, reorderM, report, retryM });
   const cancel = useCallback(
-    async (id: string, label: string, status = "QUEUED") => {
+    (id: string, label: string, status = "QUEUED") => {
       requestCancel(id, label, status);
     },
     [requestCancel],

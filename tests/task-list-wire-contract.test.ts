@@ -256,3 +256,23 @@ describe("parseVideoRows 的缺省口径", () => {
  * 成功过的通路的客户端出口（每条草稿缺必填 workflow，#2159 之后在本地就被拒），唯一消费者是 VideoQueueModal
  * 草稿页签，页签撤掉后成零消费导出，一并移除；判据本体（generateInputSchema 必填列）仍在 workflow-generate-input。
  */
+
+describe("task.retry", () => {
+  it("失败任务可重试为新的排队任务", async () => {
+    seedTask(tdb, {
+      id: "task-failed",
+      userId: "user-a",
+      type: "TXT2IMG",
+      status: "FAILED",
+      prompt: "retry me",
+      workflowName: "wf-retry",
+      error: "boom",
+      createdAt: new Date(3000),
+    });
+    const caller = createCaller(makeCtx());
+    const result = await caller.retry({ id: "task-failed" });
+    expect(result.ok).toBe(true);
+    expect(typeof result.newTaskId).toBe("string");
+    expect(result.newTaskId.length).toBeGreaterThan(0);
+  });
+});

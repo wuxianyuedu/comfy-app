@@ -243,7 +243,7 @@ export function QueueOverview({
           const card = (
             <Button
               aria-label={`${label} ${String(value)}，${selected ? "当前筛选" : "点击筛选"}`}
-              className={`border-border bg-card flex h-auto items-center justify-start gap-3.5 rounded-2xl border p-4 text-left font-normal transition-colors ${selected ? "border-primary/40 bg-primary/5" : "hover:border-border-strong hover:bg-card"}`}
+              className={`border-border bg-card flex h-auto items-center justify-start gap-3.5 rounded-2xl border p-4 text-left font-normal transition-colors ${selected ? "u-selection-tone border-transparent" : "hover:border-border-strong hover:bg-card"}`}
               key={label}
               onClick={() => {
                 onStatusChange(filter);

@@ -207,7 +207,11 @@ export function taskDurationMs(row: {
 }
 
 /** 队列页耗时：与历史页共用同一份派生（不另写第二套）。 */
-export function queueTaskDurationMs(row: QueueRow): number | null {
+export function queueTaskDurationMs(row: {
+  claimedAt?: TaskTimeInput;
+  createdAt: TaskTimeInput;
+  finishedAt?: TaskTimeInput;
+}): number | null {
   return taskDurationMs(row);
 }
 
@@ -362,7 +366,14 @@ export function promptSummary(prompt: string | null | undefined, limit = 24): st
 }
 
 /** #5783：从已完成任务估算平均耗时，样本不足返回 null。 */
-export function averageTerminalDurationMs(rows: ReadonlyArray<QueueRow>): number | null {
+export function averageTerminalDurationMs(
+  rows: ReadonlyArray<{
+    claimedAt?: TaskTimeInput;
+    createdAt: TaskTimeInput;
+    finishedAt?: TaskTimeInput;
+    status: string;
+  }>,
+): number | null {
   const durations = rows
     .filter((row) => row.status === "SUCCEEDED")
     .map((row) => queueTaskDurationMs(row))

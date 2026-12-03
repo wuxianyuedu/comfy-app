@@ -1,7 +1,7 @@
 // 容器渲染单测：锁只有看屏幕才能发现的问题 —— 位次是否对应那一行；离线且还有任务时列表不许消失
 //（任务在本地库，整页换「未连接」空态会让人以为丢了，横幅只说「不会开始」）；
 // 失败行必须写出原因；屏面不出现「重试」（后端无此端点）。
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -152,13 +152,14 @@ describe("QueueMonitor", () => {
       controller({ stats: { running: 1, queued: 3, succeededToday: 24, failedToday: 2 } }),
     );
     render(<QueueMonitor onOpenComfyui={vi.fn()} />);
-    expect(screen.getByLabelText("队列概览")).toBeInTheDocument();
-    expect(screen.getByText("运行中")).toBeInTheDocument();
-    expect(screen.getByText("排队中")).toBeInTheDocument();
-    expect(screen.getByText("今日完成")).toBeInTheDocument();
-    expect(screen.getByText("24")).toBeInTheDocument();
-    expect(screen.getByText("失败")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    const overview = screen.getByLabelText("队列概览");
+    expect(overview).toBeInTheDocument();
+    expect(within(overview).getByText("运行中")).toBeInTheDocument();
+    expect(within(overview).getByText("排队中")).toBeInTheDocument();
+    expect(within(overview).getByText("今日完成")).toBeInTheDocument();
+    expect(within(overview).getByText("24")).toBeInTheDocument();
+    expect(within(overview).getByText("今日失败")).toBeInTheDocument();
+    expect(within(overview).getByText("2")).toBeInTheDocument();
   });
 
   it("位次写在对应的那一行上：提交早的显示第 1 位", () => {
@@ -327,7 +328,7 @@ describe("QueueMonitor", () => {
     expect(closeLog).toHaveBeenCalledTimes(1);
   });
 
-  it("失败行把原因写出来，动作是「复制去重投」而不是不存在的重试按钮", () => {
+  it("失败行把原因写出来，并提供重试与复制重投动作", () => {
     monitorMock.mockReturnValue(
       controller({
         recent: [
@@ -341,8 +342,8 @@ describe("QueueMonitor", () => {
     );
     render(<QueueMonitor onOpenComfyui={vi.fn()} />);
     expect(screen.getByText("CUDA out of memory")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /重试这一条失败任务/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /复制这一条的提交内容/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /重试/ })).not.toBeInTheDocument();
   });
 
   it("排队 / 最近行带模型徽标，展开参数表就地铺开（#5019）", async () => {
