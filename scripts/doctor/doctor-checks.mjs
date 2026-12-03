@@ -1,5 +1,5 @@
 /**
- * doctor-checks.mjs —— `pnpm doctor` 的**取数层**（ISSUE #5448）。
+ * doctor-checks.mjs —— `pnpm doctor:env` 的**取数层**（ISSUE #5448）。
  *
  * 十项检查，**每一项都转调一个既有入口**（判据仍只有一份出处：`scripts/**` 与
  * `.githooks/pre-commit`）。本文件只做「跑一遍 + 把它的结论喂给 `doctor-core.mjs`

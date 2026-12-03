@@ -1,5 +1,5 @@
 /**
- * doctor-core.mjs —— `pnpm doctor` 的**纯判定层**（ISSUE #5448）。
+ * doctor-core.mjs —— `pnpm doctor:env` 的**纯判定层**（ISSUE #5448）。
  *
  * 这一层只回答一个问题：**「这一次拿到的读数该报哪一态」** —— 它不碰任何 IO
  * （`scripts/doctor/doctor-checks.mjs` 负责把十项既有入口的读数喂进来，`.mjs` 的
