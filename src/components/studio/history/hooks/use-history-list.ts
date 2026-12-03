@@ -8,7 +8,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
-import { errorText } from "~/lib/error-message";
+/* 失败态的派生（#5697）单独成一处纯函数：文案翻译与「这是不是服务不可达」都走
+   `~/lib/error-message` —— 与那里的网络层词表共用一份，不在历史页另写一套正则；
+   派生单独成文件是为了不把本 hook 顶穿「函数长度 400 行」硬闸。 */
+import { useHistoryListErrorState } from "./use-history-list-error-state";
 /* 取消走集中出口（`task-cancel-client`）：这里此前自己挂了一份
  * `useMutation(trpc.task.cancel.mutationOptions())`，于是「取消失败怎么提示」在历史面板与画布
  * 面板各说一套（§12.14 端点收口）。取消的服务端语义见 ADR §14 D2。 */
@@ -40,7 +43,6 @@ import {
   filterTasks,
   groupByDate,
   paginateGroups,
-  sortTasks,
 } from "../history-list-derive";
 import {
   FILTERS,
@@ -52,22 +54,13 @@ import {
 } from "../history-types";
 import { PAGE_SIZE, useSimulatedProgress } from "../history-utils";
 import { useStableHistoryTasks } from "./use-stable-history-tasks";
+import { useHistoryRefresh } from "./use-history-refresh";
+import { useHistorySelection } from "./use-history-selection";
+import type { HistoryBatchReport } from "./use-history-selection";
 import { useTRPC } from "~/trpc/react";
-
-/** 有进行中任务时的轮询节奏（与画布历史面板同一档）：任务完成 / 新任务入队
- *  能自己冒出来，不再依赖手动刷新 —— #4619 的「队列两条、历史一条」正是
- *  页面开着不动导致的陈旧读数。没有进行中任务时不轮询（列表是静历史）。 */
-const HISTORY_POLL_MS = 4000;
 
 /** 空 IO 表：引用恒定（未查到工作流时沿用同一个对象，不每次渲染造新的）。 */
 const EMPTY_WORKFLOW_IO: WorkflowIOMap = {};
-
-/** 批量操作结果（#5704）：成功数与逐条失败明细；失败项会保持选中以便重试。 */
-export type HistoryBatchReport = {
-  action: string;
-  failed: Array<{ id: string; message: string; name: string }>;
-  ok: number;
-};
 
 export type HistoryListController = {
   /** 批量动作（#5704）：全部只编排既有单条出口，不复制删除 / 入库 / 复制实现。 */
@@ -99,16 +92,27 @@ export type HistoryListController = {
    *  key 为 FilterKey 或任务 status。 */
   counts: Record<string, number>;
   detail: TaskDetail | null;
+  /** 详情读取失败（与「不存在」分开，#5697）：null = 没失败。 */
+  detailError: string | null;
   detailId: string | null;
   detailLoading: boolean;
+  /** 详情确实不存在（服务端答 NOT_FOUND）—— 与「读取失败」分开（#5697）。 */
+  detailMissing: boolean;
   /** 空态文案（区分「一条都没有」与「当前筛选下没有」）。 */
   empty: { hint: string; title: string };
   filter: FilterKey;
   filteredCount: number;
+  /** 已经读到过数据吗（#5697）：刷新失败时为 true ⇒ 走「保留旧数据 + 轻提示」那一档，
+   *  不整页替换成错误态（用户上下文不丢）。 */
+  hasLoadedTasks: boolean;
   /** 「这一条在重试吗」的判据（收在 `useItemAction` 里，视图不再自己比较）。 */
   isRetrying: (id: string) => boolean;
   /** 这一条的动作（输出目录 / 复制去重投）正在进行吗。 */
   isRowBusy: (id: string) => boolean;
+  /** 列表读取失败（#5697）：null = 没失败。有它就不该说「暂无任务记录」。 */
+  listError: string | null;
+  /** 这次失败是**服务不可达**（本地服务退出 / 连接被拒）—— 出口要指向 ComfyUI 页。 */
+  listUnreachable: boolean;
   loading: boolean;
   /** 正在拉取下一页（滚动到底自动加载的请求在飞）。 */
   loadingMore: boolean;
@@ -133,7 +137,11 @@ export type HistoryListController = {
   /** 「重试」= 带参回到测试模型的统一输入（#4841）：用户确认后点「生成」
    *  才真正重跑，不再直接复投。 */
   retry: (task: TaskItem) => Promise<void>;
+  /** 重试读取详情（#5697）：失败态的出口。 */
+  retryDetail: () => void;
   retryingId: string | null;
+  /** 重试读取列表（#5697）：失败态的出口 —— 重新读一次，筛选与已加载页都不丢。 */
+  retryList: () => void;
   /** 选择模型（#5704）：跨页保持，刷新不丢；批量动作只作用于已加载行。 */
   selection: {
     clear: () => void;
@@ -177,65 +185,64 @@ export function useHistoryList(args: {
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [sort, setSort] = useState<SortKey>("newest");
   const [detailId, setDetailId] = useState<string | null>(null);
-  /* 多选（#5704）：只记 id 集合，跨页 / 刷新保持；批量动作时再按 tasks 取行。 */
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [batchBusy, setBatchBusy] = useState(false);
-  const [batchReport, setBatchReport] = useState<HistoryBatchReport | null>(null);
-  const [pendingBatchDelete, setPendingBatchDelete] = useState(false);
-  /* 「哪一条在重试」收在 `useItemAction`（规范 16 §16.2.4.40）：
-   * 此前是本文件自持的 `useState<string | null>`，与工坊两处（AI 润色）、
-   * 工作流库的下载与同步各写一份 —— 而「同一条能不能重复点」四处都没防。 */
+  /* 重试忙碌位收在 useItemAction（§16.2.4.40）：四处共用一份「同一条重复点」判据。 */
   const retryAction = useItemAction();
-  /* 真分页（#4044）：无限查询按页拉取（cursor = 服务端的扫描前沿，#4741 起由
-   * 响应显式回传、原样透传）；hasMore 由服务端响应给出（media 过滤的截断也
-   * 因此对调用方可见）。有进行中任务时按 HISTORY_POLL_MS 轮询（判据读查询
-   * 自身已拉到的行）。页签隐藏时不轮询（ISSUE #4598）：disabled 期间函数式
-   * refetchInterval 一并停摆。 */
+  /* 历史页刷新策略（#5700）：不轮询；刷新只重置当前筛选到第一页（1 个请求），
+   * 页签隐藏时查询 disabled（#4598）。 */
   const isTabActive = useViewTabActive();
+  const listInput = useMemo(
+    () => ({
+      take: PAGE_SIZE,
+      /* 行过滤下推服务端（#5076）：点「失败 / 已取消」只拉该状态的任务，
+         cursor 也从该状态的第一条开始 —— 不再只对已拉取的 100 行本地过滤。 */
+      status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
+      /* 角标仍按终态全集计数，与当前筛选解耦。 */
+      countStatus: HISTORY_TASK_STATUSES,
+      /* 排序下推服务端（#5701）：分页 cursor 与 ORDER BY 必须是同一顺序；
+       * 缺省（队列页）不传，仍是 sortOrder 口径。 */
+      order: sort,
+    }),
+    [filter, sort],
+  );
+  const listKey = trpc.task.list.infiniteQueryKey(listInput);
   const tasksQ = useInfiniteQuery(
-    trpc.task.list.infiniteQueryOptions(
-      {
-        take: PAGE_SIZE,
-        /* 行过滤下推服务端（#5076）：点「失败 / 已取消」只拉该状态的任务，
-           cursor 也从该状态的第一条开始 —— 不再只对已拉取的 100 行本地过滤。 */
-        status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
-        /* 角标仍按终态全集计数，与当前筛选解耦。 */
-        countStatus: HISTORY_TASK_STATUSES,
+    trpc.task.list.infiniteQueryOptions(listInput, {
+      getNextPageParam: (lastPage) => {
+        if (!lastPage.hasMore) {
+          return undefined;
+        }
+        /* cursor 是**扫描前沿**（#4741）：media 过滤时「过滤后命中数」与
+         * SQL skip 是两回事 —— 按命中数推进会让后续页从已扫过的位置重扫、
+         * 重复返回已见行（此前靠 id 去重掩盖，读放大浪费）。服务端显式
+         * 回传前沿后两侧语义统一。 */
+        return lastPage.nextScanCursor;
       },
-      {
-        getNextPageParam: (lastPage) => {
-          if (!lastPage.hasMore) {
-            return undefined;
-          }
-          /* cursor 是**扫描前沿**（#4741）：media 过滤时「过滤后命中数」与
-           * SQL skip 是两回事 —— 按命中数推进会让后续页从已扫过的位置重扫、
-           * 重复返回已见行（此前靠 id 去重掩盖，读放大浪费）。服务端显式
-           * 回传前沿后两侧语义统一。 */
-          return lastPage.nextScanCursor;
-        },
-        /* 此前用「已拉取行里有没有 QUEUED/RUNNING」判轮询，但历史查询只取终态，
-         * 判据恒假 —— 页面永远不会自己冒出新完成的任务（#5076）。改为页签活跃
-         * 就按固定节奏重问，仍由 enabled 在隐藏时停摆。 */
-        refetchInterval: isTabActive ? HISTORY_POLL_MS : false,
-        enabled: isTabActive,
-      },
-    ),
+      /* 首屏仍会拉一页；之后再启用（切回页签）不自动重取已加载的 N 页。
+       * staleTime 置无穷：历史是终态只读列表，所有自动重取（切页签 / 重连 /
+       * 聚焦）都应由本 hook 的 1 页刷新接管，而不是 TanStack 默认的全页重取。 */
+      enabled: isTabActive,
+      refetchOnMount: false,
+      refetchOnReconnect: false,
+      refetchOnWindowFocus: false,
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
   );
   const hasMore = tasksQ.data?.pages.at(-1)?.hasMore ?? false;
+  const loadedPageCount = tasksQ.data?.pages.length ?? 0;
   /* 终态任务总数（服务端随页回带，各页同值）：历史页「已加载 X / 总数 Y」的 Y。
    * 一页都没拉到（加载中）时为 null。 */
   const total = tasksQ.data?.pages.at(-1)?.total ?? null;
 
   /* 各页并集（按 id 去重、保持「新到旧」的页序）：渲染期从查询结果派生，
-   * 不在 effect 里 setState（规范 8.6 / 2.4）；4s 轮询内容不变时沿用旧引用，
+   * 不在 effect 里 setState（规范 8.6 / 2.4）；刷新内容不变时沿用旧引用，
    * 否则 100 张已 memo 的卡片会跟着新数组一起失效。 */
   const tasks = useStableHistoryTasks(tasksQ.data?.pages);
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
-  const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: trpc.task.list.queryKey() });
-  }, [queryClient, trpc]);
+  /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与重试出口在
+     `use-history-list-error-state`；刷新策略在 `useHistoryRefresh`（#5700）。 */
+  const { refresh } = useHistoryRefresh({ isTabActive, listKey, loadedPageCount });
 
   const openDetail = useCallback((id: string) => {
     setDetailId(id);
@@ -254,6 +261,15 @@ export function useHistoryList(args: {
      open 清空逻辑不再需要本地镜像 state。 */
   const detail = detailQ.isSuccess ? detailQ.data : null;
   const detailLoading = detailQ.isPending;
+  const {
+    detailError,
+    detailMissing,
+    hasLoadedTasks,
+    listError,
+    listUnreachable,
+    retryDetail,
+    retryList,
+  } = useHistoryListErrorState({ detailQuery: detailQ, listQuery: tasksQ });
   /* 参数可读名要按工作流 IO 的作者标签查 —— 任务行里只存了 pin 名
    *（`replace` / `aspect_ratio` / `megapixels`），那是 ComfyUI 的程序名。
    * 必须用 `workflow.detailFull`：它把落库的「勾选了哪个 pin」富化成带 label
@@ -282,44 +298,11 @@ export function useHistoryList(args: {
   /* SAFETY: 类型断言已复核 */
   const modeContracts = (contractsQ.data?.contracts ?? null) as ReadonlyArray<ModeContract> | null;
 
-  const filtered = useMemo(
-    () => sortTasks(filterTasks(tasks, filter), sort),
-    [tasks, filter, sort],
-  );
+  /* 排序已在服务端完成（#5701，ORDER BY 与 cursor 同一顺序）；这里只做状态
+   * 过滤兜底，不再对已加载行二次排序 —— 否则跨页会重排已可见卡片、日期分组
+   * 与滚动锚点跟着跳。 */
+  const filtered = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
 
-  /* 多选动作（#5704）：选择集合与行数据解耦，加载下一页 / 刷新时选中的 id 不丢。 */
-  const isSelected = useCallback((id: string) => selectedIds.has(id), [selectedIds]);
-  const toggleSelected = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
-  const selectLoaded = useCallback(() => {
-    setSelectedIds(new Set(tasks.map((task) => task.id)));
-  }, [tasks]);
-  const selectFiltered = useCallback(() => {
-    setSelectedIds(new Set(filtered.map((task) => task.id)));
-  }, [filtered]);
-  const clearSelection = useCallback(() => {
-    setSelectedIds(new Set());
-  }, []);
-  const keepOnlySelected = useCallback((ids: Array<string>) => {
-    setSelectedIds(new Set(ids));
-  }, []);
-  const noteBatchResult = useCallback((report: HistoryBatchReport) => {
-    setBatchReport(report);
-    setSelectedIds(new Set(report.failed.map((failure) => failure.id)));
-  }, []);
-  const selectedTasks = useMemo(
-    () => tasks.filter((task) => selectedIds.has(task.id)),
-    [selectedIds, tasks],
-  );
   /* 状态枚上的计数用服务端的 GROUP BY（真实总数，不是「已拉取的行」的计数，
    * ISSUE #5009 反馈：历史有多少就显示多少）；首页未到时退回已拉取行的计数。
    * ALL = 终态任务总数。 */
@@ -352,9 +335,7 @@ export function useHistoryList(args: {
 
   const deleteTask = useMutation(trpc.task.delete.mutationOptions());
 
-  /* 反馈通道：成功走 info（一句陈述，不是庆祝）、失败走 error。收口前「取消失败，请稍后重试」
-   * 等引导文案写死、网络层原文（ECONNREFUSED / Failed to fetch）被丢弃；现统一走 ~/lib/async-action 的 errorMessage。
-   * 成功侧用 successText 陈述句；「取消失败」保留可执行动作（稍后重试）。 */
+  /* 反馈通道：成功 info、失败 error，文案统一走 ~/lib/async-action 的 errorMessage。 */
   const report: ActionReport = useCallback(
     (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
     [toast],
@@ -372,10 +353,7 @@ export function useHistoryList(args: {
     [refresh, report],
   );
 
-  /* 删除走**非阻塞确认弹窗**（`ConfirmDialog`，ISSUE #3771）：原生 `confirm()`
-   * 是同步对话框 —— 在内嵌浏览器（IAB）里弹出后若无人处置，同源渲染进程的
-   * 主线程会以 0 CPU 整体卡死（连无应用 JS 的 splash.html 都冻结）。这里只
-   * 记下待删目标，由视图挂 ConfirmDialog 承接确认。 */
+  /* 删除走非阻塞确认弹窗（#3771）：原生 confirm() 在 IAB 里可冻结渲染进程。 */
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const remove = useCallback((id: string) => {
     setRemoveTarget(id);
@@ -421,80 +399,7 @@ export function useHistoryList(args: {
     );
   }, [deleteTask, detailId, filter, removeTarget, report, queryClient, trpc]);
 
-  /* 批量删除（#5704）：逐条走既有 task.delete，成功后从无限查询各页摘除；
-   * 失败项保留选中并在结果条里点名，用户可直接重试。 */
-  const runBatchDelete = useCallback(
-    async (ids: Array<string>) => {
-      if (ids.length === 0) {
-        return;
-      }
-      setBatchBusy(true);
-      const okIds: Array<string> = [];
-      const failed: HistoryBatchReport["failed"] = [];
-      for (const id of ids) {
-        try {
-          // oxlint-disable-next-line no-await-in-loop -- 逐条删除要按任务汇总成败
-          await deleteTask.mutateAsync({ id });
-          okIds.push(id);
-        } catch (error) {
-          failed.push({
-            id,
-            message: errorText(error, "删除失败"),
-            name: tasks.find((task) => task.id === id)?.workflowName ?? id,
-          });
-        }
-      }
-      if (okIds.length > 0) {
-        const deleted = new Set(okIds);
-        queryClient.setQueryData(
-          trpc.task.list.infiniteQueryKey({
-            take: PAGE_SIZE,
-            status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
-            countStatus: HISTORY_TASK_STATUSES,
-          }),
-          (old) => {
-            if (!old) {
-              return old;
-            }
-            return {
-              ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                tasks: page.tasks.filter((task) => !deleted.has(task.id)),
-              })),
-            };
-          },
-        );
-        if (detailId !== null && deleted.has(detailId)) {
-          setDetailId(null);
-        }
-      }
-      setBatchBusy(false);
-      setBatchReport({ action: "删除记录", failed, ok: okIds.length });
-      setSelectedIds(new Set(failed.map((failure) => failure.id)));
-    },
-    [deleteTask, detailId, filter, queryClient, tasks, trpc],
-  );
-  const removeSelected = useCallback(() => {
-    if (selectedTasks.length === 0) {
-      return;
-    }
-    setPendingBatchDelete(true);
-  }, [selectedTasks.length]);
-  const cancelBatchDelete = useCallback(() => {
-    setPendingBatchDelete(false);
-  }, []);
-  const confirmBatchDelete = useCallback(async () => {
-    setPendingBatchDelete(false);
-    await runBatchDelete(selectedTasks.map((task) => task.id));
-  }, [runBatchDelete, selectedTasks]);
-
-  /* 「重试」= 带参回到输入面（#4841）：取详情 + 模式契约，按「复制去重投」
-   * 同一份派生（buildModelTestRetryPayload）折成预填载荷，交给工作区带到
-   * 「测试模型」页切模式页签 + 预填统一输入；用户确认后点「生成」才真正
-   * 重跑。原先的直复投（task.retry 原样新建 QUEUED 行）已从历史页撤走 ——
-   * 误触一次就是一次真实生成（额度 / 本地队列都被占用）；该端点唯一的
-   * 消费方就是历史页直调，已随 #4841 一并退役（台账 E3′ 不留无消费方口）。 */
+  /* 重试 = 折成带参预填载荷交给「测试模型」，用户确认后点生成才真正重跑（#4841）。 */
   const retry = useCallback(
     async (task: TaskItem) => {
       await retryAction.run(task.id, async () => {
@@ -526,11 +431,7 @@ export function useHistoryList(args: {
     [onReprintToModelTest, queryClient, report, retryAction, trpc],
   );
 
-  /* ── 行级动作：输出目录 / 复制去重投 / 执行日志（ISSUE #4619）──────────────
-   *  与队列页同一份实现（同一出口、同一文案）：目录走 `revealTaskFolder`、
-   *  日志复用队列的弹窗组件。复制的载荷自 #4769 起是全量参数 JSON
-   *  （`buildReprintPayload`，与详情弹窗同一套派生）。忙标记收在
-   *  `useItemAction`，与重试互不干扰（可以边重试边看日志）。 */
+  /* 行级动作（#4619）：目录 / 复制 / 日志都复用队列页同一份实现。 */
   const rowAction = useItemAction();
   const copyText = useCopyResult();
 
@@ -586,84 +487,18 @@ export function useHistoryList(args: {
     [copyText, queryClient, report, rowAction, trpc],
   );
 
-  /* 批量复制（#5704）：逐条取详情折成同一份 buildReprintPayload，最后把
-   * **数组**一次性写剪贴板；成功 / 失败按任务汇总，失败项保持选中。 */
-  const copySelected = useCallback(async () => {
-    if (selectedTasks.length === 0) {
-      return;
-    }
-    setBatchBusy(true);
-    const contractsQ = await queryClient.fetchQuery(trpc.llm.modeContractsGet.queryOptions());
-    const payloads: Array<unknown> = [];
-    const copiedIds: Array<string> = [];
-    const failed: HistoryBatchReport["failed"] = [];
-    for (const task of selectedTasks) {
-      try {
-        // oxlint-disable-next-line no-await-in-loop -- 逐条取详情，失败要按任务点名
-        const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
-        payloads.push(
-          buildReprintPayload({
-            detail,
-            mode: detail.type,
-            contracts: contractsQ.contracts ?? null,
-          }),
-        );
-        copiedIds.push(task.id);
-      } catch (error) {
-        failed.push({
-          id: task.id,
-          message: errorText(error, "取参数失败"),
-          name: task.workflowName,
-        });
-      }
-    }
-    let ok = 0;
-    if (payloads.length > 0) {
-      const copied = await copyText(JSON.stringify(payloads, null, 2));
-      if (copied) {
-        ok = copiedIds.length;
-      } else {
-        for (const task of selectedTasks) {
-          if (copiedIds.includes(task.id)) {
-            failed.push({
-              id: task.id,
-              message: "剪贴板不可用",
-              name: task.workflowName,
-            });
-          }
-        }
-      }
-    }
-    setBatchBusy(false);
-    setBatchReport({ action: "复制参数", failed, ok });
-    setSelectedIds(new Set(failed.map((failure) => failure.id)));
-  }, [copyText, queryClient, selectedTasks, trpc]);
-
-  /* 批量打开输出目录（#5704）：逐条沿用 revealTaskFolder；失败的路径按任务点名。 */
-  const openSelectedFolders = useCallback(async () => {
-    if (selectedTasks.length === 0) {
-      return;
-    }
-    setBatchBusy(true);
-    let ok = 0;
-    const failed: HistoryBatchReport["failed"] = [];
-    for (const task of selectedTasks) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐条打开，按任务汇总成败
-      const result = await revealTaskFolder(task.id);
-      if (result.ok) {
-        ok += 1;
-      } else {
-        failed.push({
-          id: task.id,
-          message: result.detail ?? "未能打开输出目录",
-          name: task.workflowName,
-        });
-      }
-    }
-    setBatchBusy(false);
-    setBatchReport({ action: "打开输出目录", failed, ok });
-    setSelectedIds(new Set(failed.map((failure) => failure.id)));
-  }, [selectedTasks]);
+  /* 多选与批量（#5704）收在 useHistorySelection：只编排既有单条出口。 */
+  const { batch, selection } = useHistorySelection({
+    copyText,
+    deleteTask,
+    detailId,
+    filtered,
+    listInput,
+    queryClient,
+    setDetailId,
+    tasks,
+    trpc,
+  });
 
   /* 日志弹窗的目标行：openLog 那一刻的快照（与队列页同一理由——轮询换对象
    * 身份不该重挂弹窗、重订 SSE）。 */
@@ -698,31 +533,20 @@ export function useHistoryList(args: {
     loadingMore: tasksQ.isFetchingNextPage,
     canLoadMore,
     empty,
+    /* 失败档（#5697）：失败 ≠ 没有记录。 */
+    listError,
+    listUnreachable,
+    hasLoadedTasks,
+    retryList,
+    detailError,
+    detailMissing,
+    retryDetail,
     progressMap,
     retryingId: retryAction.busyId,
     isRetrying,
     isRowBusy,
-    batch: {
-      busy: batchBusy,
-      cancelDelete: cancelBatchDelete,
-      confirmDelete: confirmBatchDelete,
-      copySelected,
-      noteResult: noteBatchResult,
-      openFolders: openSelectedFolders,
-      pendingDelete: pendingBatchDelete,
-      removeSelected,
-      report: batchReport,
-    },
-    selection: {
-      clear: clearSelection,
-      count: selectedIds.size,
-      ids: selectedIds,
-      isSelected,
-      keepOnly: keepOnlySelected,
-      selectFiltered,
-      selectLoaded,
-      toggle: toggleSelected,
-    },
+    batch,
+    selection,
     logTarget,
     detailId,
     detail,

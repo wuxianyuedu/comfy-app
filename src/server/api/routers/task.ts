@@ -67,6 +67,10 @@ export const taskRouter = createTRPCRouter({
           cursor: z.number().int().min(0).optional().default(0),
           projectId: z.string().optional(),
           media: z.enum(["image", "video", "audio"]).optional(),
+          /** 列表顺序（#5701）：缺省 = 队列口径（sortOrder 降序）；历史页传
+           *  `newest` / `oldest` 时改按最近活动时刻（finishedAt → claimedAt →
+           *  createdAt）排序，分页 cursor（skip）在同一顺序上推进。 */
+          order: z.enum(["newest", "oldest"]).optional(),
           status: z.string().optional(),
           /** 计数口径（#5076）：与行过滤解耦。历史页按状态筛选时行只取该状态，
            *  角标仍需各档全量 —— 传终态全集；不传则与 `status` 同口径（既有调用方不变）。 */
@@ -104,6 +108,7 @@ export const taskRouter = createTRPCRouter({
 
       const scanOnce = async (skip: number, take: number) => {
         const tasks = await taskRepository.listByUser(ctx.user.id, {
+          activityOrder: input.order,
           projectId: input.projectId ?? undefined,
           take,
           skip,
@@ -139,6 +144,9 @@ export const taskRouter = createTRPCRouter({
           const templateId = typeof p.workflow === "string" ? p.workflow : null;
           const cover = task.images[0]?.localPath ?? null;
           const coverMediaType = task.images[0]?.mediaType ?? null;
+          /* 产物数量（#5702）：task.images 已随列表一起装载，只投影行数，
+           * 不新增查询；单产物卡片不加角标，多产物才显示。 */
+          const outputCount = task.images.length;
           /* 视频落点只有服务端答得了：封面（`images[0]`）通常是预览图，成片不在首位（执行侧
            * 「先 images 后 videos」）。判据按磁盘事实：扩展名（`isVideo`）**或**产物子表 `mediaType`
            * —— 后者管住「落盘名不带视频扩展名、但记了是视频」那档，只看扩展名会漏成 `null`。 */
@@ -160,6 +168,7 @@ export const taskRouter = createTRPCRouter({
             /* 完整队列位次（#5045）：来自全表 QUEUED 排序，不随列表分页或筛选重编号。 */
             queuePosition: task.status === "QUEUED" ? (queuedPositions.get(task.id) ?? null) : null,
             cover,
+            outputCount,
             checkpoint,
             referenceImages,
             sizeText,
