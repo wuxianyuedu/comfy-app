@@ -24,6 +24,7 @@ import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
 import { PageHeader } from "~/components/ui/page-header";
+import { Toggle } from "~/components/ui/toggle";
 import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
@@ -336,18 +337,18 @@ function ContractInputRow({
       }}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <Button
+        <Toggle
           aria-label={`选择输入口 ${label}`}
-          aria-pressed={selected}
           className="h-7 px-1.5"
-          onClick={() => {
+          onPressedChange={() => {
             onToggleSelect(input);
           }}
+          pressed={selected}
           size="sm"
-          variant="ghost"
+          variant="chip"
         >
           {selected ? "✓" : "+"}
-        </Button>
+        </Toggle>
         {/* 类型与描述分两行（ISSUE #3778）：类型值用英文（与口 id 同一语言），
             描述另起一行；无类型信息（未知口）时只给描述一行。 */}
         <Hint

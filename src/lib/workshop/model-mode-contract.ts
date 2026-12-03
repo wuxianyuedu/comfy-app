@@ -11,6 +11,7 @@
 // 为每个模式挑一次「输出类别」是重复选择且会与模式本身矛盾。产物的类别
 // 由**模式码**唯一决定（`workflow-types` 的 `category`），不进契约。
 
+import { clampInt } from "~/lib/clamp";
 import { isRecord } from "~/lib/is-record";
 import { compareText } from "~/lib/ordered-set";
 import { upperToken } from "~/lib/upper-token";
@@ -200,7 +201,7 @@ export function moveContractInputTo(
   if (from === -1) {
     return [...inputs];
   }
-  const to = Math.max(0, Math.min(inputs.length - 1, Math.trunc(targetIndex)));
+  const to = clampInt(targetIndex, 0, inputs.length - 1);
   if (to === from) {
     return [...inputs];
   }

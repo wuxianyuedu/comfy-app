@@ -5,12 +5,13 @@
 // 为什么树（ISSUE #1870）：22 枚模式平铺成 chip 占三四行还折行；折叠三层各归各的出口 —— `useExpansionSet`（状态）/
 // `Disclosure`（交互 + a11y，§16.2.4.13/.17/.39）/ `TreeChildren`（缩进 + 引导线）。默认全部展开；展开集合是本组件自己的交互状态。
 
-import { useRef, type KeyboardEvent } from "react";
+import { useRef } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
+import { simpleKeyHandler, type SimpleKeyEvent } from "~/components/ui/simple-key-handler";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -55,7 +56,7 @@ export function ModeContractModeNav({
     onSelect(code);
     buttonRefs.current.get(code)?.focus();
   };
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: string) => {
+  const handleKeyDown = (event: SimpleKeyEvent, current: string) => {
     const order = visibleModeOrder();
     const index = order.indexOf(current);
     if (index === -1) {
@@ -78,7 +79,6 @@ export function ModeContractModeNav({
     if (next === undefined) {
       return;
     }
-    event.preventDefault();
     focusMode(next);
   };
 
@@ -140,9 +140,12 @@ export function ModeContractModeNav({
                     onClick={() => {
                       onSelect(t.code);
                     }}
-                    onKeyDown={(event) => {
-                      handleKeyDown(event, t.code);
-                    }}
+                    {...simpleKeyHandler(
+                      ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
+                      (event) => {
+                        handleKeyDown(event, t.code);
+                      },
+                    )}
                     ref={(node) => {
                       if (node === null) {
                         buttonRefs.current.delete(t.code);
