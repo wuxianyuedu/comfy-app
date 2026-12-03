@@ -72,10 +72,48 @@ describe("HomePage 项目区", () => {
     expect(onOpenProject).toHaveBeenCalledWith("g1");
   });
 
-  it("没有任何项目时不出现大卡，栅格落回占位卡", () => {
-    const { container } = render(<HomePage recentProjects={[]} />);
+  it("没有任何项目时给可操作空态，不再摆无字占位卡", () => {
+    const onNewProject = vi.fn();
+    const onShowAllProjects = vi.fn();
+    const onOpenHistory = vi.fn();
+    render(
+      <HomePage
+        onNewProject={onNewProject}
+        onOpenHistory={onOpenHistory}
+        onShowAllProjects={onShowAllProjects}
+        recentProjects={[]}
+      />,
+    );
     expect(screen.queryByRole("button", { name: /^继续编辑/ })).toBeNull();
-    expect(container.textContent).toContain("新建画布项目");
+    expect(screen.getByText("还没有项目")).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "正在加载项目" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "新建画布项目" }));
+    expect(onNewProject).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "查看全部项目" }));
+    expect(onShowAllProjects).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "去历史" }));
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("只有加载中才摆带可访问名的骨架；失败给错误态与重试", () => {
+    const onRetryProjects = vi.fn();
+    const { rerender } = render(<HomePage projectsLoading recentProjects={[]} />);
+    expect(screen.getByRole("status", { name: "正在加载项目" })).toBeTruthy();
+    expect(screen.queryByText("还没有项目")).toBeNull();
+
+    rerender(
+      <HomePage
+        onRetryProjects={onRetryProjects}
+        projectsError="读取失败：磁盘不可用"
+        recentProjects={[]}
+      />,
+    );
+    expect(screen.queryByRole("status", { name: "正在加载项目" })).toBeNull();
+    expect(screen.getByText("项目加载失败")).toBeTruthy();
+    expect(screen.getByText("读取失败：磁盘不可用")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(onRetryProjects).toHaveBeenCalledTimes(1);
   });
 
   it("只有一条项目时：大卡在，栅格不重复它（只剩新建入口）", () => {

@@ -212,6 +212,19 @@
 - 落点：`src/components/studio/SidebarBrand.tsx`、`src/components/studio/AppShell.tsx`、
   `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/brand-logo.svg`
 
+#### FR-WS-13 首页项目区（继续大卡 / 空态 / 加载 / 失败）
+
+- 状态：已上线（#5809）
+- 需求：首页「最近项目」区回答「接着做哪个项目 / 起一个新的」：有项目时保持
+  继续大卡 + 小卡栅格；**没有项目**时给可操作空态（标题「还没有项目」、
+  新建画布项目主按钮、查看全部项目 / 去历史次按钮），不再用无字骨架卡冒充；
+  **加载中**才显示带 `role=status` 与「正在加载项目」可访问名的骨架；
+  **读取失败**显示可读原因与「重试」，失败不落成永久骨架。
+- 行为与验收：最近项目来自 `canvas-store`（localStorage），挂载后一 tick 落定；
+  失败原因经 `errorText` 翻译，重试重新读取并在成功时恢复列表（`HomePage.projects.test.tsx`）。
+- 落点：`src/components/studio/HomePage.tsx`、`src/app/workspace/page.tsx`、
+  `src/components/studio/WorkspaceViewStack.tsx`
+
 ## 2. 账号与访问（FR-AU）
 
 #### FR-AU-01 邮箱注册 / 登录
