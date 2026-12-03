@@ -28,6 +28,8 @@ export type EmptyStateProps = {
   icon?: LucideIcon | ReactNode;
   /** `page` 形态的最小高度类，默认 `min-h-55`。 */
   minHeightClass?: string;
+  /** 实时播报语义（#5739）：阻断性失败用 alert，一般状态用 status。 */
+  role?: "alert" | "status";
   /** 主文案：一句话说明当前是什么状态（如「未找到匹配的工作流」）。 */
   title?: string;
   /** 形态（见组件注释）。 */
@@ -58,6 +60,7 @@ export function EmptyState({
   action,
   minHeightClass = "min-h-55",
   className,
+  role,
 }: EmptyStateProps) {
   if (variant === "hint") {
     return (
@@ -66,6 +69,7 @@ export function EmptyState({
           "border-border-strong bg-subtle text-ink-soft text-2xs rounded-lg border border-dashed px-3 py-3 leading-relaxed",
           className,
         )}
+        role={role}
       >
         {description ?? title}
       </div>
@@ -100,6 +104,7 @@ export function EmptyState({
           "text-ink-fainter flex h-full flex-col items-center justify-center gap-2 text-sm",
           className,
         )}
+        role={role}
       >
         {renderedIcon}
         {title ?? description}
@@ -117,6 +122,7 @@ export function EmptyState({
         error ? "border-destructive/30" : "border-border",
         className,
       )}
+      role={role}
     >
       <EmptyHeader>
         {Boolean(renderedIcon) && (

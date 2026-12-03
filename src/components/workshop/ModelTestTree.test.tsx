@@ -3,7 +3,7 @@
 // 树构建的纯函数口径另见 model-test-tree.test.ts；本文件判交互，不判取数。
 import { readFileSync } from "node:fs";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -199,6 +199,31 @@ describe("ModelTestTree", () => {
     expect(screen.getAllByText("1 生成中")).toHaveLength(4);
   });
 
+  it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {
+    renderTree();
+    const textOf = (key: string) =>
+      document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
+    /* 图片用途 = z-image / agnes-image / dual-model 三个模型（z-image 的三份
+     * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
+    expect(textOf("kind:image")).toContain("3 模型");
+    expect(textOf("kind:image:T2I")).toContain("3 模型");
+    /* 模型组 = 1；它下面的磁盘来源组 = 1 条工作流。 */
+    expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
+    expect(textOf("kind:image:T2I:model:z-image:source:disk")).toContain("1 工作流");
+    expect(textOf("kind:image:T2I:model:z-image:source:cloud")).toContain("1 工作流");
+  });
+
+  it("按来源布局：来源目录数工作流，其下用途组数模型（#5712）", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
+    const textOf = (key: string) =>
+      document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
+    expect(textOf("source:disk")).toContain("1 工作流");
+    expect(textOf("source:disk:kind:image")).toContain("1 模型");
+    /* 远端来源里是 API 模型：agnes + dual + nova（dual 的两模式只算一个）。 */
+    expect(textOf("source:remote")).toContain("3 模型");
+  });
+
   it("布局偏好写入本地存储，重挂后恢复", async () => {
     renderTree();
     await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
@@ -292,12 +317,72 @@ describe("左栏 aside 的静态栏契约（ISSUE #4997）", () => {
     /* happy-dom 里 import.meta.url 不是 file:// 协议，改按 cwd 相对路径读源码
      * （vitest 的 cwd = 仓库根）。 */
     const source = readFileSync("src/components/workshop/ModelTestView.tsx", "utf8");
-    const asideClass = /<aside className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
+    const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
     expect(asideClass).not.toContain("sticky");
     expect(asideClass).not.toContain("max-h-");
     expect(asideClass).not.toContain("overflow-y-auto");
     expect(asideClass).not.toContain("h-fit");
     /* 宽屏下的定宽仍在。 */
     expect(asideClass).toContain("xl:w-64");
+  });
+});
+
+/* APG Radio Group（#5714）：整棵树只有一个 Tab 停点（选中叶子），方向键在
+ * 可见叶子之间移动并同时选中；Home / End 到首尾，Up / Left 反向。 */
+describe("单选组键盘契约（#5714）", () => {
+  const treeGroup = () => screen.getByRole("radiogroup", { name: "用途 / 模式 / 模型树" });
+  const leaves = () => within(treeGroup()).getAllByRole("radio");
+
+  it("只有当前选中叶子进 Tab 顺序；无选中时第一片可见叶子兜底", () => {
+    renderTree();
+    const radios = leaves();
+    expect(radios[0]?.tabIndex).toBe(0);
+    expect(radios.slice(1).every((radio) => radio.tabIndex === -1)).toBe(true);
+
+    cleanup();
+    renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
+    const selectedRadios = leaves();
+    const agnes = screen.getByRole("radio", { name: /agnes-image/ });
+    expect(agnes.tabIndex).toBe(0);
+    expect(selectedRadios.filter((radio) => radio.tabIndex === 0)).toHaveLength(1);
+    expect(selectedRadios.filter((radio) => radio.tabIndex === -1)).toHaveLength(
+      selectedRadios.length - 1,
+    );
+  });
+
+  it("方向键移动焦点并同时选中；Home / End 到首尾，反向键回绕", () => {
+    const { onSelect } = renderTree();
+    const radios = leaves();
+    const first = radios[0];
+    const second = radios[1];
+    if (first === undefined || second === undefined) {
+      throw new Error("树里至少要有两片叶子");
+    }
+    const last = radios.at(-1);
+    if (last === undefined) {
+      throw new Error("树里没有叶子");
+    }
+    onSelect.mockClear();
+    first.focus();
+
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(second);
+    expect(onSelect).toHaveBeenCalledWith("image", "T2I", second.dataset.modelValue);
+
+    fireEvent.keyDown(second, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(last);
+
+    fireEvent.keyDown(last, { key: "Home" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: "End" });
+    expect(document.activeElement).toBe(last);
+
+    /* 非方向键不拦：Tab 仍按 roving tabindex 离开树。 */
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(last);
   });
 });

@@ -9,6 +9,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
+import { simpleKeyHandler, type SimpleKeyEvent } from "~/components/ui/simple-key-handler";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -35,6 +36,47 @@ export function ModeContractModeNav({
   const categoryExpansion = useExpansionSet(
     Object.fromEntries(groups.map((g) => [g.category, true])),
   );
+  const modeOrder = groups.flatMap((group) => group.modes.map((mode) => mode.code));
+  const focusableMode = activeMode ?? modeOrder[0] ?? null;
+  const visibleModeOrder = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-slot="button"][data-mode]')]
+      .filter(
+        (button) =>
+          button.isConnected &&
+          !button.hidden &&
+          button.closest("[hidden]") === null &&
+          button.getAttribute("aria-hidden") !== "true",
+      )
+      .map((button) => button.dataset.mode ?? "");
+  const focusMode = (code: string) => {
+    onSelect(code);
+    document.querySelector<HTMLElement>(`[data-slot="button"][data-mode="${code}"]`)?.focus();
+  };
+  const handleKeyDown = (event: SimpleKeyEvent, current: string) => {
+    const order = visibleModeOrder();
+    const index = order.indexOf(current);
+    if (index === -1) {
+      return;
+    }
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      nextIndex = (index + 1) % order.length;
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + order.length) % order.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = order.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    const next = order[nextIndex];
+    if (next === undefined) {
+      return;
+    }
+    focusMode(next);
+  };
 
   return (
     /* 一排模式里只有一个能选中 —— 单选语义（`role="radiogroup"` / `radio`），
@@ -94,7 +136,15 @@ export function ModeContractModeNav({
                     onClick={() => {
                       onSelect(t.code);
                     }}
+                    {...simpleKeyHandler(
+                      ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],
+                      (event) => {
+                        handleKeyDown(event, t.code);
+                      },
+                    )}
+                    // `data-mode` / `data-slot` 供键盘事件按 DOM 读取，不写入 render-time ref。
                     role="radio"
+                    tabIndex={focusableMode === t.code ? 0 : -1}
                     variant="ghost"
                   >
                     <TruncatedText className="min-w-0 flex-1 truncate text-left">

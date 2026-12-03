@@ -130,6 +130,39 @@ export type ModelTreeNode = {
   source?: ModelTreeSource;
 };
 
+/** 分组节点右侧计数的口径（#5712）：同一个模型的磁盘 / 官方 / 云端副本是
+ *  **来源变体**，不是多个模型。模型组 / 模式组 / 用途组数不同 `modelName`；
+ *  来源组（含「按来源」布局的顶层来源目录）数工作流变体。 */
+export type ModelTreeCount = { count: number; unit: "模型" | "工作流" };
+
+/** 子树里的叶子（递归；树的深度固定 ≤4，不需要缓存）。 */
+function leavesOf(node: ModelTreeNode): Array<ModelTreeEntry> {
+  if (node.entry !== undefined) {
+    return [node.entry];
+  }
+  return node.children.flatMap(leavesOf);
+}
+
+/** 分组节点计数：来源组数来源变体（工作流来源 = 去重后的工作流数，远端 /
+ *  本地来源 = 去重后的模型数）；其余 = 不同模型名数（#5712）。 */
+export function modelTreeCountOf(node: ModelTreeNode): ModelTreeCount {
+  /* 来源组：带 source、且不是「模型组下的模型节点」——模型节点带 modelName，
+   * 它下面的来源子分组才把 modelName 留空。 */
+  if (node.source !== undefined && node.modelName === undefined) {
+    const values = new Set(leavesOf(node).map((entry) => entry.value));
+    /* 磁盘 / 官方 / 云端的一条取值 = 一份工作流；远端 / 本地的一条 = 一个模型。
+     * 按 value 去重让「同一工作流的 T2I + I2I」只算一份。 */
+    const workflowSource =
+      node.source === "disk" || node.source === "official" || node.source === "cloud";
+    return { count: values.size, unit: workflowSource ? "工作流" : "模型" };
+  }
+  const names = new Set<string>();
+  for (const entry of leavesOf(node)) {
+    names.add(entry.modelName);
+  }
+  return { count: names.size, unit: "模型" };
+}
+
 function leafNode(entry: ModelTreeEntry, key: string): ModelTreeNode {
   return { children: [], entry, key, label: entry.label };
 }

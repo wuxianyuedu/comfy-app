@@ -12,6 +12,7 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { isWorkshopInputType, workshopInputLabel } from "~/lib/workshop/remote-model-adapter";
+import type { ModelCapability } from "~/lib/llm/provider-types";
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
 import {
@@ -39,10 +40,25 @@ export function modelTestSessionKey(kind: ModelTestKind, mode: string, model: st
   return `${kind}::${mode}::${model}`;
 }
 
+/** 工坊工作流清单的查询键（测试模型候选与「未封装工作流」提示共用同一份
+ *  缓存；#5713 收口，避免两处各写一份字面量而漂移）。 */
+export const MODEL_TEST_WORKFLOWS_QUERY_KEY = ["workshop", "workflows", "model-test"] as const;
+
 export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   image: "图片",
   video: "视频",
   chat: "对话",
+};
+
+/**
+ * 候选目录的三份取数各自的失败读数（#5709）：null = 这份查询本轮没失败。
+ * 候选是「配置 + 本地工作流 + 模式契约」的并集，任何一份失败都不能被读成
+ * 「真的没有候选」—— 视图按它显示错误 / 部分失败与重试。
+ */
+export type ModelTestCatalogErrors = {
+  config: string | null;
+  contracts: string | null;
+  workflows: string | null;
 };
 
 /** 提示词的常用随机样本（ISSUE #3742：随机按钮从这里取）。 */
@@ -64,6 +80,22 @@ export function randomPromptFor(rand: () => number = Math.random): string {
 /** 表单值：按统一输入类型收值。数字类（multiple / duration / seed）也先存
  *  字符串 —— 输入中途不能被 Number("") 折成 0，组装时再转。 */
 export type ModelTestValues = Partial<Record<WorkshopInputType, string>>;
+
+/** 对话测试的采样参数（与图片 / 视频工作流输入分开）。 */
+export type ChatParameters = {
+  maxTokens: number;
+  systemPrompt: string;
+  temperature: number;
+  topP: number;
+};
+
+/** 商业 playground 常用默认值；恢复默认也回到这份。 */
+export const DEFAULT_CHAT_PARAMETERS: ChatParameters = {
+  maxTokens: 2048,
+  systemPrompt: "",
+  temperature: 0.7,
+  topP: 1,
+};
 
 /** 统一输入值的白名单过滤（#4841 起两处共用同一条判据）：只收测试页承接的
  *  输入类型、且值是非空字符串。JSON 粘贴侧（use-model-test-json）与历史页
@@ -349,6 +381,8 @@ export function sizeSpecToValues(spec: SizeSpec, scene: SizeScene): ModelTestVal
  *  按 kind 过滤。 */
 export type TestCandidate = {
   baseUrl: string | null;
+  /** 模型明确声明的能力；未知时不伪装成已验证支持。 */
+  capabilities?: ReadonlyArray<ModelCapability>;
   kind: string;
   local: boolean;
   name: string;
@@ -394,6 +428,63 @@ export function candidateLabel(candidate: TestCandidate): string {
   return candidate.workflow.encapsulationReady ? base : `${base}（未封装）`;
 }
 
+/** 未完成工坊封装、因而当前不可测的工作流（#5713）：不进候选树，但页面上给
+ *  「去工作流库封装」的直达入口。只列挂了模型标签的行 —— 没挂标签的工作流
+ *  即使封装完成也不是可测模型，不把两类不可用混在一起。 */
+export type UnencapsulatedWorkflow = { id: string; name: string };
+
+export function unencapsulatedWorkflowsForKind(
+  kind: ModelTestKind,
+  workflows: ReadonlyArray<WorkshopWorkflowOption>,
+): Array<UnencapsulatedWorkflow> {
+  if (kind === "chat") {
+    return [];
+  }
+  return workflows.flatMap((workflow) => {
+    if (workflow.category !== kind || workflow.encapsulationReady) {
+      return [];
+    }
+    const name = workflow.modelTags.find((tag) => tag.trim() !== "")?.trim() ?? "";
+    return name === "" ? [] : [{ id: workflow.id, name }];
+  });
+}
+
+/** 工作流来源的统一短标签（与模型树来源目录同口径）。 */
+export const MODEL_TEST_SOURCE_LABELS = {
+  cloud: "云端",
+  disk: "磁盘",
+  local: "本地",
+  official: "官方",
+  remote: "远端",
+} as const;
+
+/** 当前被测对象的完整身份：用途 + 模式 + 模型名 + 来源。 */
+export function modelTestIdentity(args: {
+  candidateLabels: Record<string, string>;
+  kind: ModelTestKind;
+  mode: string;
+  selectedCandidate: TestCandidate | null;
+  selectedModel: string;
+}): string {
+  const { candidateLabels, kind, mode, selectedCandidate, selectedModel } = args;
+  if (selectedModel === "") {
+    return "未选择模型";
+  }
+  const modelName =
+    candidateLabels[selectedModel] ??
+    (selectedCandidate === null ? selectedModel : candidateLabel(selectedCandidate));
+  const workflow = selectedCandidate?.workflow;
+  const source =
+    workflow === undefined
+      ? selectedCandidate?.local === true
+        ? MODEL_TEST_SOURCE_LABELS.local
+        : MODEL_TEST_SOURCE_LABELS.remote
+      : MODEL_TEST_SOURCE_LABELS[workflow.source];
+  return [MODEL_TEST_KIND_LABELS[kind], mode === "" ? null : mode, modelName, source]
+    .filter((part): part is string => part !== null && part !== "")
+    .join(" · ");
+}
+
 /** 下拉选项的显示名索引：同名模型仍只显示模型名，来源由树目录承担消歧。 */
 export function buildCandidateLabels(
   candidates: ReadonlyArray<TestCandidate>,
@@ -431,6 +522,11 @@ export function testCandidatesForKind(
       return false;
     }
     if (e.workflow !== undefined && candidateModelName(e) === "") {
+      return false;
+    }
+    /* 未完成工坊封装的工作流不可测（#5713）：选择阶段就隐藏，而不是让用户
+     * 填完参数、点生成才收到「还没有完成工坊封装」。 */
+    if (e.workflow !== undefined && !e.workflow.encapsulationReady) {
       return false;
     }
     if (e.local) {

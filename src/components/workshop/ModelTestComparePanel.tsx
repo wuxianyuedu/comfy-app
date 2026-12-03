@@ -14,6 +14,7 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { SelectChip } from "~/components/ui/select-chip";
 import { cn } from "~/lib/utils";
 import { clampText } from "~/lib/text-clamp";
+import { EMPTY_PLACEHOLDER } from "~/lib/display-value";
 
 import { modelTestSessionKey, type ModelTestKind } from "./model-test-config";
 import type { ModelTestResult } from "./model-test-result";
@@ -158,7 +159,7 @@ export function ModelTestComparePanel({
                     {session?.generating === true
                       ? "进行中"
                       : latestRun === undefined
-                        ? "—"
+                        ? EMPTY_PLACEHOLDER
                         : `${String(latestRun.durationMs)} ms`}
                   </span>
                   <span
@@ -183,7 +184,7 @@ export function ModelTestComparePanel({
                       type="button"
                       variant="ghost"
                     >
-                      <X className="size-3" />
+                      <X className="size-3" data-icon="inline-start" />
                     </Button>
                   )}
                 </div>

@@ -168,8 +168,11 @@ export function WidgetControl({
             }`}
           >
             <span
-              className="absolute top-0.5 size-2.5 rounded-full bg-white transition-all"
-              style={{ left: on ? 14 : 3 }}
+              /* 位移走 `transform`，不走 `left`：布局属性的过渡会触发布局重算，
+                 规范 02 §2.7 要求动画只用 transform/opacity；`left` 固定成 3px，
+                 打开档再叠 11px 位移（3 + 11 = 14，与改前的像素等价）。 */
+              className="absolute top-0.5 left-0.75 size-2.5 rounded-full bg-white transition-transform"
+              style={{ transform: on ? "translateX(11px)" : "translateX(0px)" }}
             />
           </span>
         </Button>

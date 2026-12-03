@@ -176,7 +176,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           const st = KIND_STYLE[item.kind];
           return (
             <div
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border ${st.ring} bg-panel p-3.5 shadow-xl shadow-black/8 transition-all dark:shadow-black/40`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border ${st.ring} bg-panel p-3.5 shadow-xl shadow-black/8 transition-shadow dark:shadow-black/40`}
               key={item.id}
             >
               <div className={`mt-0.5 ${st.iconColor}`}>
