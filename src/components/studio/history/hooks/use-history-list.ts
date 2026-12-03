@@ -4,7 +4,7 @@
 // 承载查询、筛选/排序/分页、详情弹层开关、取消/删除/重试三个动作。
 // HistoryList 视图只消费本 hook 返回的 controller，不再自己发请求。
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
@@ -50,6 +50,7 @@ import {
 } from "../history-types";
 import { PAGE_SIZE, useSimulatedProgress } from "../history-utils";
 import { useStableHistoryTasks } from "./use-stable-history-tasks";
+import { useHistoryRefresh } from "./use-history-refresh";
 import { useTRPC } from "~/trpc/react";
 
 /** 空 IO 表：引用恒定（未查到工作流时沿用同一个对象，不每次渲染造新的）。 */
@@ -198,42 +199,7 @@ export function useHistoryList(args: {
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
-  /* #5700：一次刷新只重置**当前筛选**的 infinite 查询到第一页（reset 后从
-   * initialPageParam 重拉一页 = 1 个请求），不再 invalidate 全部已加载页。
-   * 深翻页时手动刷新会把列表收回第一页 —— 这是「不重取 N 页」的代价，页面上
-   * 的刷新按钮仍可随时再滚回来。 */
-  const refresh = useCallback(() => {
-    void queryClient.resetQueries({ queryKey: listKey });
-  }, [listKey, queryClient]);
-
-  /* 窗口聚焦 / 从后台回来时补拉**最新一页**（1 个请求）。只在列表还停在第一页时
-   * 触发：深翻页下 reset 会把 N 页收回第一页，静默丢弃用户的滚动上下文，不如
-   * 让用户自己点刷新（那个动作是显式的）。 */
-  const refreshOnFocus = useCallback(() => {
-    if (!isTabActive || loadedPageCount !== 1) {
-      return;
-    }
-    refresh();
-  }, [isTabActive, loadedPageCount, refresh]);
-  useEffect(() => {
-    if (!isTabActive) {
-      return undefined;
-    }
-    const onFocus = () => {
-      refreshOnFocus();
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        refreshOnFocus();
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [isTabActive, refreshOnFocus]);
+  const { refresh } = useHistoryRefresh({ isTabActive, listKey, loadedPageCount });
 
   const openDetail = useCallback((id: string) => {
     setDetailId(id);
