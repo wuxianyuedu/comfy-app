@@ -1009,6 +1009,14 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
   ["产品版本号三处同步(D7)", "node scripts/gates/check-app-version.cjs"],
   ["ui/ 定制标记与台账（§16.8）", "node scripts/gates/check-ui-customizations.cjs"],
+  /* 间距节奏（规范 03 §3.14 / §3.15，ISSUE #5743）：两条都是「这次提交自身形态」——
+   * 改到的那几行间距值离档 / 强调预算超了，只有看暂存面才判得准；全量扫面照旧在
+   * `--report` 盘点档（PR / 体检），不是被这两条替代。 */
+  ["间距挡位与强调预算（§3.14 / §3.15）", "node scripts/gates/check-visual-rhythm.cjs"],
+  [
+    "间距等价改写（暂存面 px → spacing 倍数）",
+    "node scripts/tw4/tw4-spacing-canonical.mjs --check --staged",
+  ],
   ["跨平台动作对照(.ps1⇄.mjs)", "node scripts/gates/check-ps1-consistency.mjs"],
   ["端口推导跨语言一致性", "node scripts/gates/check-app-port-vectors.cjs"],
   [
@@ -1033,6 +1041,25 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 已清零规则集的提交前置快检（ISSUE #3585）：同一份 ZERO_RULES 探针，输入面换成
    * 本次暂存源码；全仓 155s 档仍留在 D 组。放在格式之后，维持「毫秒级先出、贵者殿后」。 */
   ["已清零 oxlint 规则集（暂存面快检）", "node scripts/gates/check-oxlint-zero-rules.mjs --staged"],
+  /* 函数长度判据进 D0（#5821）：此前只在 D 组与平台 static-gates 那一格跑 —— 本地默认档
+   * 一次提交都不判它，于是「把某个函数写长」第一次被看见是在平台 CI（#5697 的现场）。
+   * 它判的是**这次提交自身的形态**（暂存面里那些文件里的函数有多长），合 D0 第①条口径；
+   * 成本靠 `--staged` 增量档压住（只扫这次改动的那几份文件，本机 0.33s）。 */
+  ["函数长度(硬闸，>400 行即阻断)", "node scripts/gates/check-function-length.cjs --staged"],
+  /* 第二批挪进 D0 的七条（#5824）：此前也只在 D 组跑 —— 而**推送那一跳走的是 light
+   * 档**（只跑 D0 那几条）⇒ 本地一次都不跑，红只能等平台 CI 那一次往返才现形。
+   * 七条本来就都是增量档（`--staged`），也都判「这次提交自身的形态」；本机实测单条
+   * 0.60~1.24s（暂存面命中时），不命中面时只付起进程那份钱（≈0.3s）。 */
+  ["标题行让位硬规则", "node scripts/gates/check-title-bar-clearance.cjs --staged"],
+  ["UI 基元复用棘轮", "node scripts/gates/check-ui-primitives.cjs --staged"],
+  [
+    "品牌浅底用法(结构性表面不得用品牌色当面)",
+    "node scripts/gates/brand-soft-surface-uses.cjs --staged",
+  ],
+  ["选中态形状(选中用框不用品牌底)", "node scripts/gates/selection-tone-uses.cjs --staged"],
+  ["内联样式注入", "node scripts/gates/check-inline-style.cjs --staged"],
+  ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
+  ["模块循环依赖(硬闸)", "node scripts/gates/check-circular-deps.cjs --staged"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。

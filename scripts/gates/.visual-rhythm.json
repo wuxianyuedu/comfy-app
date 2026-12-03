@@ -1,0 +1,44 @@
+{
+  "$comment": "间距挡位与强调预算的登记表（判据 scripts/gates/check-visual-rhythm.cjs；口径 docs/standards/03-样式与-tailwind.md §3.14 / §3.15）。spacingRoles 的键是 Tailwind spacing 步进值（× 4px = 实际像素），每一条都要写清「它是什么角色的几何」；emphasisBudget 的每条都要给 budget 与 why —— 规则是「一屏一个主操作」，挂账只记「这一屏确实有两个互不重叠的主操作」这类形态，没写出理由的登记判红。",
+  "spacingRoles": {
+    "0.25": "1px —— 画布分组框护栏的内缩：贴着 1px 描边画，多一像素就压到组内节点（workflow-editor/WorkflowEditorNodes）。",
+    "0.75": "3px —— 3D 体块与预览卡上的微调内距：随元素自身尺寸（光照明暗带、缩略图内边）走，不是块与块的节奏（canvas/RgthreeBodies、CustomNodesSettings/NodePreviewCard）。",
+    "1.25": "5px —— 节点右侧胶囊的图标与文字间距：与 h-5 + rounded-[11px] + px-2 同一组形状细节（workflow-form/WorkflowNodeParts 的 WorkflowNodePill，见 DESIGN.md §Components）。",
+    "3.5": "14px —— 画布节点与密集表单行的行内距：节点卡内容区、wire 端口行、历史详情行。这一档存在的原因是节点卡整体宽度被端口列定死，16px 会把两侧内容挤掉一列。",
+    "7": "28px —— 可滚动浮层右侧的滚动条让位（菜单/日志筛选栏的 pr-7）：给原生滚动条留轨，不是留白。",
+    "9": "36px —— 队列监控的多级缩进（pl-9）：缩进层级 = 图标列宽 + 一档行内距，跟着行首图标走。",
+    "10": "40px —— 页面级留白：空态首屏、错误页、首页顶部的上下留白。这一档低于 48px 是为了在 720px 高的窗口里仍能看到首屏动作。",
+    "12": "48px —— 页面级分节留白：空态与工作区之间的大段落（WorksGallery、EmptyCanvasHint、ConsoleView 底部）。",
+    "16": "64px —— 页面级尾部留白：首页与素材库滚动到底时的呼吸（HomePage、MaterialLibraryContent）。"
+  },
+  "emphasisBudget": {
+    "src/app/(main)/settings/components/BackupSection.tsx": {
+      "budget": 2,
+      "why": "两段各自的操作：备份卡片里的「立即备份」与导入卡片里的「导入」，分属背份/恢复两张卡、永不在同一行同时可见两张的主按钮语义。"
+    },
+    "src/app/(main)/settings/components/LlmLocalSection.tsx": {
+      "budget": 2,
+      "why": "启停是互斥分支（运行中就只出现「关闭 Ollama」，未运行才出现「启动 Ollama」），同屏最多一枚。"
+    },
+    "src/components/studio/project-canvas/ImageGenerationPanel.tsx": {
+      "budget": 2,
+      "why": "生成按钮与「请选择工作流」是同一个流程的两态（未选工作流时后者顶上），不是两个并列主操作。"
+    },
+    "src/components/workshop/AgentOverlay.tsx": {
+      "budget": 3,
+      "why": "三枚分属三个角色：浮层拖拽把手、对话发送（icon-lg）、「跳到最新」的浮动出口 —— 后两枚互斥出现（跟随中不给出口），且尺寸/位置不在同一动作组。"
+    },
+    "src/components/workshop/FinalComposer.tsx": {
+      "budget": 3,
+      "why": "串播预览、导出计划、去成片（按 onComposeFilm 传入才渲染）分属三条互斥的下一步，不是同一排按钮。"
+    },
+    "src/components/workshop/StoryboardPlanner.tsx": {
+      "budget": 2,
+      "why": "「AI 拆镜」与「全部润色」是两个不同粒度的动作（整段重做 / 逐镜润色），分列两行且后者只在已拆镜后出现。"
+    },
+    "src/components/workshop/WorkshopStageBody.tsx": {
+      "budget": 3,
+      "why": "三枚都在互斥分支上：空态「新建剧本」与已导入态的「导入剧本 / 打开编辑器」不会同屏（源码注释已登记「品牌渐变每屏只一处」的口径）。"
+    }
+  }
+}

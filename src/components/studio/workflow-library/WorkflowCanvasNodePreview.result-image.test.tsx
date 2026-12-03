@@ -25,8 +25,19 @@ const mockDoneRun = {
 };
 vi.mock("~/lib/workflow/workflow-run-store", () => ({
   appendWorkflowRunLog: vi.fn(),
+  appendWorkflowRunOutput: vi.fn(),
   getWorkflowRunStoreSnapshot: () => mockSnapshot,
   latestRunForWorkflow: () => mockDoneRun,
+  normalizeWorkflowRunResults: (meta: {
+    results?: Array<{ kind: string; url: string }>;
+    resultUrl?: string;
+  }) => {
+    if (Array.isArray(meta.results) && meta.results.length > 0) return meta.results;
+    if (typeof meta.resultUrl === "string" && meta.resultUrl.trim() !== "") {
+      return [{ kind: "image", url: meta.resultUrl }];
+    }
+    return [];
+  },
   patchWorkflowRun: vi.fn(),
   registerWorkflowRun: vi.fn(),
   subscribeWorkflowRunStore: () => () => undefined,
@@ -80,11 +91,11 @@ function renderPreview(viewMode: "edit" | "use") {
 describe("WorkflowCanvasNodePreview — 运行结果图显隐", () => {
   it("实际使用页签展示最近一次运行的结果图", () => {
     renderPreview("use");
-    expect(screen.getByText("运行结果")).toBeInTheDocument();
+    expect(screen.getByText(/图片产物/)).toBeInTheDocument();
   });
 
   it("编辑对外参数页签不展示最近一次运行的结果图", () => {
     renderPreview("edit");
-    expect(screen.queryByText("运行结果")).not.toBeInTheDocument();
+    expect(screen.queryByText(/图片产物/)).not.toBeInTheDocument();
   });
 });

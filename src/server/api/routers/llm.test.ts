@@ -14,12 +14,21 @@ const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => 
     })),
     /* 对话测试（#4080）的按名解析：只认远端演示名，其余回 null（路由据此判 NOT_FOUND）。
      * 同步实现直接返回值即可（路由侧会 await）。 */
-    resolveRemoteModelConnection: vi.fn((name: string) => {
-      if (name === "remote-model") {
-        return { name, baseUrl: "https://remote.example/v1", apiKey: "remote-key" };
-      }
-      return null;
-    }),
+    resolveRemoteModelConnection: vi.fn(
+      (
+        name: string,
+      ): {
+        apiKey: string;
+        baseUrl: string;
+        capabilities?: ReadonlyArray<string>;
+        name: string;
+      } | null => {
+        if (name === "remote-model") {
+          return { name, baseUrl: "https://remote.example/v1", apiKey: "remote-key" };
+        }
+        return null;
+      },
+    ),
   },
   workshopLlm: {
     getWorkshopLLMConfig: vi.fn(() => ({
@@ -880,6 +889,54 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       expect.any(AbortSignal),
     );
     expect(res.reply).toBe("pong");
+  });
+
+  it("对话参数进入 system 消息与采样配置，不把密钥放进请求体", async () => {
+    workshopLlm.completeWorkshopLLM.mockClear();
+    await caller().chatTest({
+      name: "remote-model",
+      local: false,
+      prompt: "ping",
+      systemPrompt: "只回复 pong",
+      temperature: 0.2,
+      topP: 0.5,
+      maxTokens: 128,
+    });
+    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    expect(call?.[0]).toMatchObject({ temperature: 0.2, topP: 0.5, maxTokens: 128 });
+    expect(call?.[1]).toEqual([
+      { role: "system", content: "只回复 pong" },
+      { role: "user", content: "ping" },
+    ]);
+    expect(JSON.stringify(call?.[1])).not.toContain("remote-key");
+  });
+
+  it("未声明采样能力的模型禁用 temperature / topP / maxTokens 并不下发", async () => {
+    llmServer.resolveRemoteModelConnection.mockResolvedValueOnce({
+      name: "remote-model",
+      baseUrl: "https://remote.example/v1",
+      apiKey: "remote-key",
+      capabilities: ["structured-output"],
+    });
+    workshopLlm.completeWorkshopLLM.mockClear();
+    await caller().chatTest({
+      name: "remote-model",
+      local: false,
+      prompt: "ping",
+      temperature: 0.2,
+      topP: 0.5,
+      maxTokens: 128,
+    });
+    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    expect(call?.[0]).toMatchObject({
+      supportsTemperature: false,
+      supportsTopP: false,
+      supportsMaxTokens: false,
+      temperature: 0.7,
+      maxTokens: 2048,
+    });
+    expect(call?.[0]).not.toHaveProperty("topP");
+    expect(call?.[1]).toEqual([{ role: "user", content: "ping" }]);
   });
 
   it("远端模型取不到或没有地址 → NOT_FOUND", async () => {

@@ -260,11 +260,19 @@ export const llmRouter = createTRPCRouter({
         name: z.string().min(1),
         local: z.boolean(),
         prompt: z.string().min(1).max(4000),
+        systemPrompt: z.string().max(8000).optional(),
+        temperature: z.number().min(0).max(2).optional(),
+        topP: z.number().min(0).max(1).optional(),
+        maxTokens: z.number().int().positive().max(1_000_000).optional(),
       }),
     )
     .mutation(async ({ input, signal }) => {
       const started = Date.now();
       let cfg: WorkshopLLMConfig;
+      let supportsSystemMessages = true;
+      let supportsTemperature = true;
+      let supportsTopP = true;
+      let supportsMaxTokens = true;
       if (input.local) {
         const base = await getWorkshopLLMConfig();
         cfg = { ...base, model: input.name };
@@ -276,6 +284,13 @@ export const llmRouter = createTRPCRouter({
             message: `模型「${input.name}」不存在或没有可用的接口地址`,
           });
         }
+        const capabilities = entry.capabilities ?? [];
+        const capabilityEnabled = (name: string) =>
+          capabilities.length === 0 || capabilities.includes(name);
+        supportsSystemMessages = capabilityEnabled("system-messages");
+        supportsTemperature = capabilityEnabled("temperature");
+        supportsTopP = capabilityEnabled("top-p");
+        supportsMaxTokens = capabilityEnabled("max-tokens");
         cfg = {
           baseUrl: entry.baseUrl,
           apiKey: entry.apiKey,
@@ -284,11 +299,28 @@ export const llmRouter = createTRPCRouter({
           maxTokens: 2048,
         };
       }
-      const reply = await completeWorkshopLLM(
-        cfg,
-        [{ role: "user", content: input.prompt }],
-        signal,
-      );
+      cfg = {
+        ...cfg,
+        supportsMaxTokens,
+        supportsTemperature,
+        supportsTopP,
+        ...(input.temperature === undefined || !supportsTemperature
+          ? {}
+          : { temperature: input.temperature }),
+        ...(input.topP === undefined || !supportsTopP ? {} : { topP: input.topP }),
+        ...(input.maxTokens === undefined || !supportsMaxTokens
+          ? {}
+          : { maxTokens: input.maxTokens }),
+      };
+      const messages: Array<{ content: string; role: "system" | "user" }> = [
+        ...(input.systemPrompt !== undefined &&
+        input.systemPrompt.trim() !== "" &&
+        supportsSystemMessages
+          ? [{ content: input.systemPrompt, role: "system" as const }]
+          : []),
+        { content: input.prompt, role: "user" as const },
+      ];
+      const reply = await completeWorkshopLLM(cfg, messages, signal);
       return {
         reply,
         durationMs: Date.now() - started,

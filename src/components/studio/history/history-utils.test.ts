@@ -47,6 +47,12 @@ function setVisibility(state: "visible" | "hidden") {
 }
 
 describe("useSimulatedProgress（ISSUE #4559）", () => {
+  it("没有 RUNNING 任务时不注册 1.5s 定时器（历史页只有终态，#5700）", () => {
+    renderHook(() => useSimulatedProgress([makeTask("a", "SUCCEEDED")]));
+    /* `ms: null` ⇒ startPollTimer 直接返回：没有定时器、没有可见性监听。 */
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("RUNNING 任务每拍推进，值变化时换引用", async () => {
     const { result } = renderHook(() => useSimulatedProgress([makeTask("a", "RUNNING")]));
     expect(result.current, "immediate=false：挂载不先跑").toEqual({});

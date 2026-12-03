@@ -45,6 +45,9 @@ export function useModelTestRestoreRun(args: {
           text: "参数已恢复到表单；参考图未自动带入，确认后点「生成 / 发送」才会真正重跑",
         },
         values: run.values,
+        /* 对话参数同属「这次运行的参数」（#5720 起随运行记录保存）：有就恢复，
+         * 老记录没有则保留当前格的值。 */
+        ...(run.chatParameters === undefined ? {} : { chatParameters: run.chatParameters }),
       });
     },
     [
