@@ -100,7 +100,7 @@ export function AppContextMenu() {
   }
   return (
     <div
-      className={`fixed min-w-[220px] rounded-lg border border-black/10 bg-[#f3f3f3] py-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#292a2d] ${zClass("popup")}`}
+      className={`fixed min-w-55 rounded-lg border border-black/10 bg-[#f3f3f3] py-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#292a2d] ${zClass("popup")}`}
       ref={menuRef}
       role="menu"
       style={{

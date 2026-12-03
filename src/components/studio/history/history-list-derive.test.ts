@@ -6,15 +6,16 @@ import {
   activityAtOf,
   countByStatus,
   dateRangeStart,
+  detailErrorText,
   emptyStateText,
   filterTasks,
   groupByDate,
   hasActiveTasks,
+  listErrorText,
   modeLabelOf,
   modelLabelOf,
   paginateGroups,
   resolveHistoryGridColumns,
-  sortTasks,
   taskDurationTextOf,
 } from "./history-list-derive";
 import type { TaskItem } from "./history-types";
@@ -75,32 +76,6 @@ describe("dateRangeStart（#5706）", () => {
     expect(dateRangeStart("7d", new Date(2027, 0, 3, 9, 0))).toBe(
       new Date(2026, 11, 28).toISOString(),
     );
-  });
-});
-
-describe("sortTasks", () => {
-  const tasks = [task("old", "SUCCEEDED", daysAgo(3)), task("new", "SUCCEEDED", daysAgo(0))];
-
-  it("newest 时间倒序", () => {
-    expect(sortTasks(tasks, "newest").map((t) => t.id)).toEqual(["new", "old"]);
-  });
-
-  it("oldest 时间正序", () => {
-    expect(sortTasks(tasks, "oldest").map((t) => t.id)).toEqual(["old", "new"]);
-  });
-
-  it("不改入参（返回新数组）", () => {
-    const input = [...tasks];
-    sortTasks(input, "newest");
-    expect(input.map((t) => t.id)).toEqual(["old", "new"]);
-  });
-
-  it("按最近活动时刻排序：完成过的旧任务排在没有完成时刻的新任务之前（#5076）", () => {
-    const rows = [
-      { ...task("submitted-now", "SUCCEEDED", daysAgo(1)) },
-      { ...task("finished-now", "SUCCEEDED", daysAgo(3)), finishedAt: daysAgo(0) },
-    ];
-    expect(sortTasks(rows, "newest").map((t) => t.id)).toEqual(["finished-now", "submitted-now"]);
   });
 });
 
@@ -319,5 +294,27 @@ describe("每行列数（#5415）", () => {
   it("未量测（宽度为 0）时按一列占位，等 ResizeObserver 再重排", () => {
     expect(resolveHistoryGridColumns(4, 0)).toBe(1);
     expect(resolveHistoryGridColumns(1, 0)).toBe(1);
+  });
+});
+
+describe("失败档文案（#5697）：失败 ≠ 没有记录 / ≠ 不存在", () => {
+  it("列表读取失败：给重试出口，不说「暂无任务记录」", () => {
+    const text = listErrorText(false);
+    expect(text.title).not.toContain("暂无");
+    expect(text.title).toContain("失败");
+    expect(text.hint).toContain("重试");
+  });
+
+  it("服务不可达：文案点名本地服务，并把出口指向 ComfyUI 页", () => {
+    const text = listErrorText(true);
+    expect(text.title).toContain("本地服务");
+    expect(text.hint).toContain("ComfyUI");
+  });
+
+  it("详情失败与确实不存在分开", () => {
+    expect(detailErrorText(false).title).toContain("失败");
+    expect(detailErrorText(false).hint).toContain("重试");
+    expect(detailErrorText(true).title).toContain("不存在");
+    expect(detailErrorText(true).hint).not.toContain("重试");
   });
 });

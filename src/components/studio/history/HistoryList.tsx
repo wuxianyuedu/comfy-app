@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Search } from "lucide-react";
 
+import { HistoryBatchBar } from "./HistoryBatchBar";
+import { HistoryFilterBar } from "./HistoryFilterBar";
 import { HistoryDetailModal } from "./HistoryDetailModal";
 import { HistoryViewControls } from "./HistoryViewControls";
 import { HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
@@ -20,7 +21,6 @@ const QueueTaskLogModal = dynamic(() =>
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -30,13 +30,13 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { StatusDot } from "~/components/ui/status-dot";
 import { pageHeaderTitle } from "../NavItems";
 import { ViewActions } from "../ViewActions";
+import { emitAppEvent } from "~/lib/app-events";
 import { useHistoryList } from "./hooks/use-history-list";
 import type { ModelTestRetryPayload } from "./history-detail-derive";
+import { listErrorText } from "./history-list-derive";
 import {
   FILTERS,
   type HistoryColumnPreference,
-  type HistoryDateRange,
-  type HistoryMediaFilter,
   type SortKey,
   type TaskItem,
 } from "./history-types";
@@ -47,28 +47,6 @@ function isSortKey(value: string): value is SortKey {
 }
 
 /** 媒体 / 日期下拉的运行时判据（同上：SelectMenu 只给字符串）。 */
-function isMediaFilter(value: string): value is HistoryMediaFilter {
-  return value === "all" || value === "image" || value === "video" || value === "audio";
-}
-
-const DATE_RANGE_LABELS: Record<HistoryDateRange, string> = {
-  all: "全部时间",
-  "7d": "近 7 天",
-  "30d": "近 30 天",
-  today: "今天",
-};
-
-const MEDIA_FILTER_LABELS: Record<HistoryMediaFilter, string> = {
-  all: "全部媒体",
-  audio: "音频",
-  image: "图片",
-  video: "视频",
-};
-
-function isDateRange(value: string): value is HistoryDateRange {
-  return Object.hasOwn(DATE_RANGE_LABELS, value);
-}
-
 /**
  * 历史记录面板 —— 容器（规范 17 §17.2 第④层）。
  * 只做：取 controller → 传给视图 → 挂详情弹层；不含任何业务规则。
@@ -112,22 +90,13 @@ export function HistoryList({
     };
   }, [canLoadMore, loadingMore, loadMore]);
 
-  /* 「加入资产库」弹窗的目标行（ISSUE #4868）：open 那一刻的快照。 */
-  const [libraryTask, setLibraryTask] = useState<TaskItem | null>(null);
+  /* 「加入资产库」弹窗的目标（ISSUE #4868 / 批量 #5704）：open 那一刻的快照。 */
+  const [libraryTasks, setLibraryTasks] = useState<Array<TaskItem>>([]);
 
   /* 显示偏好（#5415）：列数与「悬停才显示错误 / 操作」。只在本屏存活，
    * 不做持久化 —— 悬停那一档是待验证的实验。 */
   const [columns, setColumns] = useState<HistoryColumnPreference>("auto");
   const [hoverReveal, setHoverReveal] = useState(false);
-
-  /* 项目下拉的 label 表：项目名是数据、不是常量 —— 只在项目列表变化时重建。 */
-  const projectLabels = useMemo(() => {
-    const labels: Record<string, string> = { all: "全部项目" };
-    for (const project of c.projects) {
-      labels[project.id] = project.name;
-    }
-    return labels;
-  }, [c.projects]);
 
   return (
     <DocumentFrame
@@ -217,79 +186,26 @@ export function HistoryList({
           />
         </div>
 
-        {/* ── 关键词 / 项目 / 媒体 / 日期（#5706）──
-            五个筛选条件服务端组合（状态与关键词 / 项目 / 日期进 SQL，媒体在
-            服务端按应用层判据迭代补页）；关键词输入实时受控、查询吃 250ms
-            防抖，不与刷新 / 排序抢焦点。 */}
-        <div
-          aria-label="搜索与筛选历史记录"
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-        >
-          <div className="relative w-56 max-w-full">
-            <Search
-              aria-hidden
-              className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
-            />
-            <Input
-              aria-label="搜索历史记录"
-              className="h-8 pl-8 text-xs"
-              onChange={(event) => {
-                c.setKeyword(event.target.value);
-              }}
-              placeholder="搜索提示词、模型、工作流…"
-              value={c.keyword}
-            />
-          </div>
-          {c.projects.length > 0 && (
-            <SelectMenu
-              aria-label="按项目筛选"
-              className="text-xs"
-              labels={projectLabels}
-              onChange={(value) => {
-                c.setProjectFilter(value === "all" ? "" : value);
-              }}
-              options={["all", ...c.projects.map((project) => project.id)]}
-              value={c.projectFilter === "" ? "all" : c.projectFilter}
-            />
-          )}
-          <SelectMenu
-            aria-label="按媒体类型筛选"
-            className="text-xs"
-            labels={MEDIA_FILTER_LABELS}
-            onChange={(value) => {
-              if (isMediaFilter(value)) {
-                c.setMediaFilter(value);
-              }
-            }}
-            options={["all", "image", "video", "audio"]}
-            value={c.mediaFilter}
-          />
-          <SelectMenu
-            aria-label="按日期范围筛选"
-            className="text-xs"
-            labels={DATE_RANGE_LABELS}
-            onChange={(value) => {
-              if (isDateRange(value)) {
-                c.setDateRange(value);
-              }
-            }}
-            options={["all", "today", "7d", "30d"]}
-            value={c.dateRange}
-          />
-          {c.hasActiveFilters && (
-            <Button
-              className="text-ink-faint hover:text-ink-bright h-8 rounded-lg px-2.5 text-xs"
-              onClick={c.clearFilters}
-              size="xs"
-              type="button"
-              variant="ghost"
-            >
-              清除筛选
-            </Button>
-          )}
-        </div>
+        <HistoryFilterBar c={c} />
       </div>
+
+      <HistoryBatchBar c={c} onAddToLibrary={setLibraryTasks} />
+
+      {/* ── 页面级提示（#5697）：读取失败 / 服务不可达 ──
+          「真没有数据」与「数据没读到」此前落进同一分支（空态），用户分不清。
+          现在失败有自己的提示与出口：重试（读一遍）+ 服务不可达时再去 ComfyUI 页。 */}
+      {c.listError !== null && c.hasLoadedTasks && (
+        <div
+          className="border-warning/30 bg-warning/8 text-warning-strong mb-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+          data-history-notice="refresh-error"
+          role="status"
+        >
+          <span className="min-w-0 flex-1">刷新失败，仍显示上次读到的内容：{c.listError}</span>
+          <Button disabled={c.loading} onClick={c.retryList} size="xs" variant="outline">
+            {c.loading ? "重试中…" : "重试"}
+          </Button>
+        </div>
+      )}
 
       {c.loading ? (
         /* 骨架屏（ISSUE #4749）：与任务卡同形的占位条。 */
@@ -298,6 +214,33 @@ export function HistoryList({
             <Skeleton className="h-24 rounded-xl" key={i} />
           ))}
         </div>
+      ) : c.listError !== null && !c.hasLoadedTasks ? (
+        /* 首屏读取失败：**不冒充空记录**（#5697）——给错误态 + 重试出口；
+           服务不可达时再加一个「去 ComfyUI 页」的出口（那里管启动与运行状态）。 */
+        <EmptyState
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button disabled={c.loading} onClick={c.retryList} size="sm" type="button">
+                {c.loading ? "重试中…" : "重试"}
+              </Button>
+              {c.listUnreachable && (
+                <Button
+                  onClick={() => {
+                    emitAppEvent("workspace:navigate", { view: "comfyui" });
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  去 ComfyUI 页
+                </Button>
+              )}
+            </div>
+          }
+          description={listErrorText(c.listUnreachable).hint}
+          minHeightClass="min-h-75"
+          title={listErrorText(c.listUnreachable).title}
+        />
       ) : c.filteredCount === 0 ? (
         <EmptyState
           action={
@@ -342,8 +285,11 @@ export function HistoryList({
                 hoverReveal={hoverReveal}
                 isRetrying={c.isRetrying}
                 isRowBusy={c.isRowBusy}
+                isSelected={c.selection.isSelected}
                 items={group.items}
-                onAddToLibrary={setLibraryTask}
+                onAddToLibrary={(task) => {
+                  setLibraryTasks([task]);
+                }}
                 onCancel={c.cancel}
                 onCopyForReprint={c.copyForReprint}
                 onOpenDetail={c.openDetail}
@@ -351,6 +297,7 @@ export function HistoryList({
                 onOpenLog={c.openLog}
                 onRemove={c.remove}
                 onRetry={c.retry}
+                onToggleSelected={c.selection.toggle}
                 progressMap={c.progressMap}
               />
             </section>
@@ -382,18 +329,33 @@ export function HistoryList({
 
       <HistoryDetailModal
         detail={c.detail}
+        detailError={c.detailError}
         detailId={c.detailId}
         detailLoading={c.detailLoading}
+        detailMissing={c.detailMissing}
         modeContracts={c.modeContracts}
         onClose={c.closeDetail}
+        onRetryDetail={c.retryDetail}
         workflowIO={c.workflowIO}
       />
-      {/* 加入资产库弹窗（ISSUE #4868）：按行上的「加入资产库」打开。 */}
+      {/* 加入资产库弹窗（ISSUE #4868 / 批量 #5704）：单行或选中多条共用。 */}
       <AddToAssetLibraryDialog
-        onClose={() => {
-          setLibraryTask(null);
+        onBatchResult={(result) => {
+          c.batch.noteResult({
+            action: "加入资产库",
+            failed: result.failed.map((failure) => ({
+              id: failure.taskId,
+              message: failure.message,
+              name: failure.taskName,
+            })),
+            ok: result.ok,
+          });
         }}
-        task={libraryTask}
+        onClose={() => {
+          setLibraryTasks([]);
+        }}
+        task={libraryTasks.length === 1 ? (libraryTasks[0] ?? null) : null}
+        tasks={libraryTasks.length > 1 ? libraryTasks : null}
       />
       {/* 执行日志弹窗（ISSUE #4619）：与队列页同款，按行上的「日志」打开。 */}
       <QueueTaskLogModal onClose={c.closeLog} task={c.logTarget} />
@@ -407,6 +369,16 @@ export function HistoryList({
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除任务记录"
+      />
+      {/* 批量删除（#5704）：只删记录、不删磁盘文件；失败项保持选中可重试。 */}
+      <ConfirmDialog
+        confirmLabel="删除记录"
+        danger
+        description="只删除任务记录，不会从磁盘删除已生成的文件；失败的记录会保持选中，可重试。"
+        onClose={c.batch.cancelDelete}
+        onConfirm={c.batch.confirmDelete}
+        open={c.batch.pendingDelete}
+        title={`删除 ${c.selection.count} 条任务记录`}
       />
     </DocumentFrame>
   );
