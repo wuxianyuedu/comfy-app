@@ -159,3 +159,40 @@ describe("④ readRelayLogs：任一跳缺席回 null", () => {
     ).toBeNull();
   });
 });
+
+describe("⑤ expectedSha 过滤：只认当前 HEAD 的 relay", () => {
+  it("有 expectedSha 时只返回 sha 匹配的 marker", () => {
+    const other = "a".repeat(40);
+    const run = fakeRun({
+      "list-comments": envelope([
+        { body: commentBody(), id: "1" }, // sha=SHA, old
+        {
+          body: `<!-- ${RELAY_MARKER} run=9999 sha=${other} pr=3437 jobs=1 bytes=1 -->\n[old](/-/files/u/key/old.b64)`,
+          id: "2",
+        },
+      ]),
+    });
+    expect(findRelayComment(run, "moon-read/comfy-app-t3", 3437, SHA)?.run).toBe("4242");
+    expect(findRelayComment(run, "moon-read/comfy-app-t3", 3437, other)?.run).toBe("9999");
+  });
+
+  it("有 expectedSha 但无匹配 ⇒ null（不回读旧 sha 日志）", () => {
+    const run = fakeRun({
+      "list-comments": envelope([{ body: commentBody(), id: "2" }]),
+    });
+    expect(findRelayComment(run, "moon-read/comfy-app-t3", 3437, "c".repeat(40))).toBeNull();
+  });
+
+  it("readRelayLogs 带 expectedSha 时只读匹配 sha 的正文", () => {
+    const raw = "== run 4242 / job「x」==\n##[error]boom\n";
+    const b64 = Buffer.from(gzipSync(Buffer.from(raw))).toString("base64");
+    const run = fakeRun({
+      "get-files": envelope(b64),
+      "list-comments": envelope([{ body: commentBody(), id: "2" }]),
+    });
+    expect(readRelayLogs({ number: 3437, run, slug: "a/b", expectedSha: SHA })?.text).toBe(raw);
+    expect(
+      readRelayLogs({ number: 3437, run, slug: "a/b", expectedSha: "d".repeat(40) }),
+    ).toBeNull();
+  });
+});

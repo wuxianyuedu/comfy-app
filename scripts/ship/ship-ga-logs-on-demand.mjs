@@ -28,7 +28,7 @@
  * · 轮询有墙钟预算，超预算是「没拿到」不是「日志为空」。
  */
 import { buildSnFromOutput } from "./ship-exec.mjs";
-import { readRelayLogs } from "./ship-ga-logs-cnb.mjs";
+import { readRelayLogs, sameSha } from "./ship-ga-logs-cnb.mjs";
 
 /** 触发口的事件名，与 `.cnb.yml` 的顶层流水线键同源（用例逐字对账）。 */
 export const ON_DEMAND_EVENT = "api_trigger_ga_logs";
@@ -103,6 +103,7 @@ export function triggerOnDemandLogs(io) {
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
  *   slug: string, pr: number, baselineAssetPath: string | null,
+ *   expectedSha?: string,
  *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
  *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
  * }} io
@@ -112,12 +113,22 @@ export async function awaitOnDemandRelay(io) {
   const now = io.now ?? Date.now;
   const intervalMs = io.intervalMs ?? ON_DEMAND_POLL_INTERVAL_MS;
   const maxMs = io.maxMs ?? ON_DEMAND_POLL_MAX_MS;
+  const expectedSha = String(io.expectedSha ?? "").trim();
   const started = now();
   let tries = 0;
   for (;;) {
     tries += 1;
-    const relay = readRelayLogs({ number: io.pr, run: io.run, slug: io.slug });
-    if (relay?.meta.scope === "all" && relay.meta.assetPath !== io.baselineAssetPath) {
+    const relay = readRelayLogs({
+      expectedSha,
+      number: io.pr,
+      run: io.run,
+      slug: io.slug,
+    });
+    if (
+      relay?.meta.scope === "all" &&
+      relay.meta.assetPath !== io.baselineAssetPath &&
+      (expectedSha === "" || sameSha(relay.meta.sha, expectedSha))
+    ) {
       io.log(
         `[ship] 站内回读命中：按需全量日志已落地（第 ${String(tries)} 眼 · run ${relay.meta.run}）`,
       );
@@ -148,6 +159,7 @@ export async function awaitOnDemandRelay(io) {
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
  *   slug: string, pr: number, dryRun: boolean, baselineAssetPath?: string | null,
+ *   expectedSha?: string,
  *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
  *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
  * }} io
@@ -171,6 +183,7 @@ export async function ensureOnDemandLogs(io) {
   if (!trig.ok) return { relay: null, source: "trigger-failed" };
   const awaited = await awaitOnDemandRelay({
     baselineAssetPath: io.baselineAssetPath ?? null,
+    expectedSha: io.expectedSha,
     intervalMs: io.intervalMs,
     log: io.log,
     maxMs: io.maxMs,

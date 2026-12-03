@@ -46,6 +46,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { CODE } from "./ship-core.mjs";
+import { cnbJson } from "./ship-exec.mjs";
 import { DEFAULT_REPO } from "../ci/ci-github-mirror-push.mjs";
 import { requestJson, requestText } from "../ci/ci-github-verdict-request.mjs";
 import {
@@ -57,7 +58,7 @@ import {
   truncateJobLog,
 } from "../ci/ci-github-verdict-logs.mjs";
 import { RED_RUN_CONCLUSIONS, workflowRunsUrl } from "../ci/ci-github-verdict-read.mjs";
-import { findRelayComment, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
+import { findRelayComment, readRelayLogs, sameSha } from "./ship-ga-logs-cnb.mjs";
 import { ensureOnDemandLogs, triggerOnDemandLogs } from "./ship-ga-logs-on-demand.mjs";
 
 /** 全量日志落点（系统临时目录；不进仓库）。 */
@@ -503,6 +504,28 @@ function renderRelayLogs(text, meta, io) {
 }
 
 /**
+ * 取 PR 当前 HEAD sha（用于把 relay 日志归属到当前 HEAD）。取不到时回空串。
+ *
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number}} io
+ * @returns {string} full sha 或空串
+ */
+function readPrHeadSha(io) {
+  const res = cnbJson(io.run, [
+    "pulls",
+    "get-pull",
+    "--repo",
+    io.slug,
+    "--number",
+    String(io.number),
+    "-v",
+  ]);
+  const data = res?.json && isRecord(res.json.data) ? res.json.data : null;
+  const head = data && isRecord(data.head) ? data.head : null;
+  const sha = head && typeof head.sha === "string" ? head.sha.trim() : "";
+  return sha;
+}
+
+/**
  * 真身回读：**永不抛异常、永不改三态**（输入认不出时退 2，那是用法错误）。
  *
  * @param {{
@@ -516,6 +539,7 @@ function renderRelayLogs(text, meta, io) {
  *   windowMaxBytes?: number,
  *   dir?: string,
  *   cnbIo?: {run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string} | undefined,
+ *   headSha?: string,
  *   onDemand?: {sleep?: (ms:number)=>void|Promise<void>, now?:()=>number, intervalMs?:number, maxMs?:number} | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
@@ -550,7 +574,11 @@ export async function runGhLogs(io) {
       }
     } else {
       try {
-        const relay = readRelayLogs({ ...cnb, number: target.number });
+        const headSha =
+          String(io.headSha ?? "").trim() ||
+          readPrHeadSha({ run: cnb.run, slug: cnb.slug, number: target.number });
+        const headShort = headSha ? headSha.slice(0, 8) : "";
+        const relay = readRelayLogs({ ...cnb, number: target.number, expectedSha: headSha });
         if (relay) {
           renderRelayLogs(relay.text, relay.meta, {
             dir: io.dir,
@@ -559,14 +587,29 @@ export async function runGhLogs(io) {
           });
           return CODE.GREEN;
         }
-        /* 有 marker 却读不回正文 = 读失败，不是「日志不存在」；此时**不**重复发起
+        /* 先区分「没有任何 relay」和「relay 是别的 sha / 附件读失败」。给了 expectedSha 时，
+         * 旧 sha 的 relay 绝不冒充当前 HEAD —— 那是本单的根因。 */
+        const latestAny = findRelayComment(cnb.run, cnb.slug, target.number);
+        const latestMatchesHead =
+          latestAny !== null && (headSha === "" || sameSha(latestAny.sha, headSha));
+        if (latestAny !== null && !latestMatchesHead) {
+          log(
+            `[ship] CNB 侧有 GA 日志 relay（run ${latestAny.run} · sha ${latestAny.sha.slice(0, 8)}），但不是当前 PR HEAD${headShort ? `（${headShort}）` : ""}的日志；不回读旧 sha 日志。`,
+          );
+          log(
+            `[ship] 当前 HEAD${headShort ? ` ${headShort}` : ""} 尚无可用 GA 日志附件。等 GA verdict relay 回调写入后再跑一次 pnpm ship --gh-logs pr:${String(target.number)}，或直接查看 build/GA 页面。`,
+          );
+          return CODE.GREEN;
+        }
+        /* 有当前 HEAD 的 marker 却读不回正文 = 读失败，不是「日志不存在」；此时**不**重复发起
          * 搬运（那会白派一条 GA run），如实退回原链路。只有连 marker 都没有，才是
          * #3667 那个根因：判绿 run 一条评论都没写。 */
-        const stale = findRelayComment(cnb.run, cnb.slug, target.number);
+        const stale = latestAny;
         if (io.onDemand && stale === null) {
           const ensured = await ensureOnDemandLogs({
             ...cnb,
             dryRun: false,
+            expectedSha: headSha,
             intervalMs: io.onDemand.intervalMs,
             log,
             maxMs: io.onDemand.maxMs,
@@ -790,7 +833,7 @@ export async function runGhLogs(io) {
  *
  * `cnbIo` 透传给 `runGhLogs`（ISSUE #3437）：判红自动回读也优先走 CNB 站内。
  *
- * @param {Omit<Parameters<typeof runGhLogs>[0], "input"> & {number: number, buildState: string}} io 注入面
+ * @param {Omit<Parameters<typeof runGhLogs>[0], "input"> & {number: number, buildState: string, headSha?: string}} io 注入面
  * @returns {Promise<void>} 到点兑现（不参与退码）
  */
 export async function runGhLogsOnRed(io) {

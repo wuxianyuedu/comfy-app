@@ -306,6 +306,7 @@ export async function runStandaloneAction(io) {
           /* CNB 侧优先读 relay 正文（ISSUE #3437）：`slug` 正是 CNB 坐标、
            * `run` 是 ship 的执行者，站内读评论/附件不需要 GitHub 令牌。 */
           cnbIo: slug ? { run, slug } : undefined,
+          headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
           env,
           log,
           fetchImpl,

@@ -50,14 +50,36 @@ export function readRelayMarker(body) {
 }
 
 /**
+ * 两个 sha 是否指同一笔提交（允许一边是短 sha）。
+ *
+ * @param {string} a sha
+ * @param {string} b sha
+ * @returns {boolean} 匹配
+ */
+export function sameSha(a, b) {
+  const x = String(a ?? "")
+    .trim()
+    .toLowerCase();
+  const y = String(b ?? "")
+    .trim()
+    .toLowerCase();
+  if (x === "" || y === "") return false;
+  return x === y || x.startsWith(y) || y.startsWith(x);
+}
+
+/**
  * 按 PR 号列出评论，认出最新一条 relay marker。
+ *
+ * `expectedSha` 给了时，只认该 sha 的 marker（当前 HEAD 没有 relay 就回 null，
+ * 不把别的 sha 的旧日志当成当前结论）。不给时保持旧行为：最新一条 marker。
  *
  * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
  * @param {string} slug 仓库路径
  * @param {number} number PR 号
+ * @param {string} [expectedSha] 只认这个 sha（空串/缺省 = 不过滤）
  * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
  */
-export function findRelayComment(run, slug, number) {
+export function findRelayComment(run, slug, number, expectedSha = "") {
   const res = cnbJson(run, [
     "pulls",
     "list-comments",
@@ -73,11 +95,12 @@ export function findRelayComment(run, slug, number) {
   if (!list) return null;
   /* 列表是旧→新，且两个 list 命令都不支持 `--sort`（实测 `unknown option`）。
    * 倒着扫，第一条 marker 就是最新那一跑；不去猜平台的排序口径。 */
+  const want = String(expectedSha ?? "").trim();
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const c = list[i];
     if (c && typeof c === "object") {
       const hit = readRelayMarker(String(c.body ?? ""));
-      if (hit) return hit;
+      if (hit && (want === "" || sameSha(hit.sha, want))) return hit;
     }
   }
   return null;
@@ -120,12 +143,12 @@ export function decodeRelayPayload(b64, gunzip = gunzipSync) {
 /**
  * 一次完整读回：认 marker → 读附件 → 解码。
  *
- * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number}} io
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, expectedSha?:string}} io
  * @returns {{meta:{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}, text:string} | null}
  *   读到正文时给它 + 身份读数；任一跳没读到回 null
  */
 export function readRelayLogs(io) {
-  const meta = findRelayComment(io.run, io.slug, io.number);
+  const meta = findRelayComment(io.run, io.slug, io.number, io.expectedSha ?? "");
   if (!meta) return null;
   const b64 = readRelayAttachment(io.run, io.slug, meta.assetPath);
   if (!b64) return null;

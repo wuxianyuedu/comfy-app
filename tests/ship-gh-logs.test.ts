@@ -11,11 +11,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { parseArgs } from "../scripts/ship/ship-args.mjs";
 import { CODE } from "../scripts/ship/ship-core.mjs";
 import { redactSecrets } from "../scripts/ci/ci-github-verdict-logs.mjs";
+import { RELAY_MARKER } from "../scripts/ci/ci-ga-logs-relay.mjs";
 import {
   classifyFailureName,
   classifyFailureOrigin,
@@ -164,6 +166,7 @@ async function runOnce(
     dryRun?: boolean;
     env?: Record<string, string>;
     fetchImpl?: typeof fetch;
+    headSha?: string;
     input?: string;
     onDemand?: {
       intervalMs?: number;
@@ -186,6 +189,7 @@ async function runOnce(
     dryRun: opts.dryRun,
     dir: tempDir(),
     cnbIo: opts.cnbIo,
+    headSha: opts.headSha,
     onDemand: opts.onDemand,
   });
   return { code, lines, text: lines.join("\n") };
@@ -447,11 +451,9 @@ describe("一行结论：环境侧 / 内容判据 / 混合作业", () => {
 });
 
 /** 造一条 CNB relay 附件正文（gzip→base64），与 GA 侧脚本同形。 */
-import { gzipSync as gzipNode } from "node:zlib";
-import { RELAY_MARKER } from "../scripts/ci/ci-ga-logs-relay.mjs";
 
 function relayB64(text: string): string {
-  return Buffer.from(gzipNode(Buffer.from(text, "utf8"))).toString("base64");
+  return Buffer.from(gzipSync(Buffer.from(text, "utf8"))).toString("base64");
 }
 
 /** 假 cnb 执行者：按命令返回 -v 的 JSON 信封。
@@ -715,5 +717,84 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     expect(io.calls).toHaveLength(0);
     expect(r.text).toContain("--dry-run 计划：cnb build start-build");
     expect(r.text).toContain("api_trigger_ga_logs");
+  });
+});
+
+describe("CNB relay 按 PR HEAD 归属（#5890）", () => {
+  it("relay sha 与当前 HEAD 不同 ⇒ 不回读旧日志，明确报缺当前 HEAD 附件", async () => {
+    const headSha = "61f010dff8be28582eb3b700e4c1b31ba77391f5";
+    const oldSha = "bdae1455c15e3a81d1e3648e861cc0f7f90fa9dc";
+    const commentBody =
+      `<!-- ${RELAY_MARKER} run=47113908167 sha=${oldSha} pr=5868 jobs=3 bytes=122029 scope=failed -->\n` +
+      "[ga-logs.b64](/-/files/u/key/ga.b64)";
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("list-comments")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ status: 200, data: [{ body: commentBody, id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ status: 200, data: { head: { sha: headSha } } })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      input: "pr:5868",
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      env: {},
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("不是当前 PR HEAD");
+    expect(r.text).toContain("61f010df");
+    expect(r.text).toContain("bdae1455");
+    expect(r.text).toContain("当前 HEAD 61f010df 尚无可用 GA 日志附件");
+    expect(r.text).not.toContain("GA 判红日志正文");
+  });
+
+  it("headSha 传入且匹配 ⇒ 正常回读该 relay", async () => {
+    const headSha = "61f010dff8be28582eb3b700e4c1b31ba77391f5";
+    const raw = "== run 47113908167 / job「heavy-gates」==\n##[error]boom\n";
+    const b64 = Buffer.from(gzipSync(Buffer.from(raw))).toString("base64");
+    const commentBody =
+      `<!-- ${RELAY_MARKER} run=47113908167 sha=${headSha} pr=5868 jobs=1 bytes=10 scope=failed -->\n` +
+      "[ga-logs.b64](/-/files/u/key/ga.b64)";
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("list-comments")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ status: 200, data: [{ body: commentBody, id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ status: 200, data: b64 })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      input: "pr:5868",
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      headSha,
+      env: {},
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("GA 判红日志");
+    expect(r.text).toContain("61f010df");
   });
 });
