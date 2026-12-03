@@ -5,7 +5,7 @@
 // 素材来自本机一次性导入的 asset 行（params.source=pose-gallery）。
 
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
 import { artifactUrl } from "~/lib/media/output-layout";
@@ -17,6 +17,20 @@ import {
   type ReferenceRole,
   type ReferenceSlot,
 } from "~/components/studio/assets/reference-recipe";
+
+/** 空态文案（#5812）：搜索无结果与本机没导入数据是两件事，动作也不同。 */
+export function referenceLibraryEmptyState(query: string): { hint: string; title: string } {
+  if (query.trim() !== "") {
+    return {
+      title: "没有匹配的参考素材",
+      hint: "换个关键词，或清空搜索回到当前分类的全部素材。",
+    };
+  }
+  return {
+    title: "参考素材库还没有导入数据",
+    hint: "素材来自本机 pose-gallery 一次性导入（姿势 / 服装 / 人像三类图片，落到 asset 表的 pose-gallery/<kind> 目录）；准备好数据后点「刷新」，或打开数据目录核对文件。",
+  };
+}
 
 const PAGE_SIZE = 60;
 const SEARCH_DEBOUNCE_MS = 250;
@@ -40,7 +54,11 @@ export type ReferenceItem = {
 export type ReferenceLibraryController = {
   /** 选入槽位（同一 role 再选覆盖）。 */
   assign: (role: ReferenceRole, item: ReferenceItem) => void;
+  /** 清空搜索（搜索无结果时的出口）。 */
+  clearSearch: () => void;
   clearSlot: (role: ReferenceRole) => void;
+  /** 空态文案（区分「搜索无结果」与「本机没导入数据」）。 */
+  empty: { hint: string; title: string };
   generate: () => Promise<void>;
   generating: boolean;
   items: Array<ReferenceItem>;
@@ -52,7 +70,13 @@ export type ReferenceLibraryController = {
   prevPage: () => void;
   q: string;
   recipeText: string;
+  /** 刷新列表（导入数据后手动重取）。 */
+  refresh: () => void;
   resultPath: string | null;
+  /** 在本机文件管理器里打开参考素材数据目录；失败时返回可读原因。 */
+  revealDataDir: () => Promise<{ detail: string; ok: boolean }>;
+  /** 「打开数据目录」动作在途。 */
+  revealing: boolean;
   setKind: (kind: ReferenceKind) => void;
   setQ: (q: string) => void;
   /** 三槽当前选中（按 role 索引）。 */
@@ -69,6 +93,7 @@ function readSource(item: ReferenceItem): ReferenceKind | null {
 
 export function useReferenceLibrary(): ReferenceLibraryController {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const [kind, setKindState] = useState<ReferenceKind>("pose");
   const [q, setQState] = useState("");
   const [page, setPage] = useState(0);
@@ -76,6 +101,12 @@ export function useReferenceLibrary(): ReferenceLibraryController {
   const [resultPath, setResultPath] = useState<string | null>(null);
   const debouncedQ = useDebouncedValue(q, SEARCH_DEBOUNCE_MS);
 
+  const listKey = trpc.asset.list.queryKey({
+    scope: "public",
+    category: "reference",
+    mediaType: "image",
+    subdirPrefix: `pose-gallery/${kind}`,
+  });
   const listQ = useQuery(
     trpc.asset.list.queryOptions({
       scope: "public",
@@ -98,6 +129,20 @@ export function useReferenceLibrary(): ReferenceLibraryController {
       })),
     [listQ.data?.items],
   );
+
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: listKey });
+  }, [listKey, queryClient]);
+  const revealMutation = useMutation(trpc.setting.revealPath.mutationOptions());
+  const revealDataDir = useCallback(async () => {
+    const res = await revealMutation.mutateAsync({ path: "generated/reference-library" });
+    return { ok: res.ok === true, detail: res.detail };
+  }, [revealMutation]);
+  const clearSearch = useCallback(() => {
+    setQState("");
+    setPage(0);
+  }, []);
+  const empty = useMemo(() => referenceLibraryEmptyState(debouncedQ), [debouncedQ]);
 
   const setKind = useCallback((next: ReferenceKind) => {
     setKindState(next);
@@ -176,7 +221,9 @@ export function useReferenceLibrary(): ReferenceLibraryController {
 
   return {
     assign,
+    clearSearch,
     clearSlot,
+    empty,
     generate,
     generating: generateMutation.isPending,
     items,
@@ -188,6 +235,9 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     prevPage,
     q,
     recipeText,
+    refresh,
+    revealDataDir,
+    revealing: revealMutation.isPending,
     resultPath,
     setKind,
     setQ,
