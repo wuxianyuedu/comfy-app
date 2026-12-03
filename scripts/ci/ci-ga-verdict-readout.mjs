@@ -73,18 +73,23 @@ export const DEFAULT_API_ENDPOINT = "https://api.cnb.cool";
 
 /** 站内短轮询的缺省预算（GA 判据跑完通常远小于它；超时即「没判过」）。
  *
- * 预算对齐 **GA 的最坏路径**（#3593）：`pr-gate.yml` 最重的 `heavy-gates` job 顶层
- * `timeout-minutes: 60`，收尾回调 job（`ga-verdict-callback`）再要 5m，加派发/排队
- * 余量 5m ⇒ 70m。旧值 45m 比 GA 自己的预算还短：GA 正常跑满被 cancel 后才由
- * `if: always()` 发回调时，这里先到点判「没判过」—— 红的是「没等到」，不是 GA 判了红。
- * **别单独动这个数**：`tests/ci-ga-verdict-readout.test.ts` 的不变式用例会拿
- * `pr-gate.yml` 的 job 预算现算这条下限 —— 抬 GA 的 job 预算而不抬这里，当场红。
+ * 30m 是**产品口径**（ISSUE #5807，派发者原话「pr 的 ga 回调时长上限改为 30 分钟」）：
+ * 等满上限还没送回终态就判「没判过」并拦合，让 PR 在 30m 上出结论，而不是陪着 GA
+ * 最重的 job 一直挂到它自己的 60m（#5807 现场：`cnb-59h-1k8sgoung-001` 的
+ * `GA 回调结论回读` 挂到 1.2h 才收）。
+ *
+ * ⚠️ **它不再对齐 GA 的最坏路径**（#3593 那条不变式）：`pr-gate.yml` 的 `heavy-gates`
+ * 仍是 60m、回调 job 5m —— 30m 比那条路短。于是**「GA 判据跑满 30m 以上」会在这里
+ * 先到点判「没判过」（fail-closed 红）**，红的是「没等到」而不是 GA 判了红。这是
+ * 刻意的：上限要的是「30 分钟出结论」，代价就是超时那一档由回读格先说话。
+ * 不变式用例因此改成两头都钉：预算 ≥ 一轮 GA 真的判据时长（量程窗下限），且
+ * 封顶一条自然日 —— 上下两头一起钉住「别悄悄改回去」。
  */
-export const DEFAULT_BUDGET_MS = 70 * 60 * 1000;
+export const DEFAULT_BUDGET_MS = 30 * 60 * 1000;
 
 /** 两眼之间的间隔。10s：GA 结论落地后，这里最多再等一个间隔才把 PR 翻绿/翻红
  *  ——「GA 侧已经绿了、CNB 侧迟迟不翻」的体感直接由这个间隔决定（ISSUE #3924）；
- *  70m 预算下 10s 一眼的开销可忽略。 */
+ *  30m 预算下 10s 一眼的开销可忽略。 */
 export const DEFAULT_POLL_MS = 10 * 1000;
 
 /** 明确终态词：绿一档、红一档，其余都算「还没判完」。 */
@@ -200,13 +205,13 @@ export function errorLogsHint(pr) {
  * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
  *
  * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
- * 未终态那一支原先只打一句同文，读的人在 70m 预算里看不到自己走到哪一段，
+ * 未终态那一支原先只打一句同文，读的人在长预算里看不到自己走到哪一段，
  * 只能数行数 —— 而行数不是答案（间隔里有失败退避那一支，长度并不相等）。
  *
  * @param {number} nowMs 当前时刻
  * @param {number} deadlineMs 预算到顶的时刻
  * @param {number} budgetMs 总预算
- * @returns {string} 形如 `已等 3m / 预算 70m`
+ * @returns {string} 形如 `已等 3m / 预算 30m`
  */
 export function waitedLabel(nowMs, deadlineMs, budgetMs) {
   const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
@@ -336,7 +341,7 @@ export async function main(io = {}) {
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
      * 判定」那一格——排队 / 启动中。这正是「GA 侧已经跑完、CNB 侧还没有结果」
      * 体感的来源之一（ISSUE #3924）：把话说全，别让「(空)」被读成判据坏了。
-     * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：70m 预算下这条每 10s
+     * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：长预算下这条每 10s
      * 打一行、同文重复 ⇒ 读的人看不到自己在预算的哪一段，只能数行数；
      * 行数也不是答案——每一步的间隔不同（含失败退避那一支）。 */
     const waiting =

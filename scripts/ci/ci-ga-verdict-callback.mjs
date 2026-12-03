@@ -33,7 +33,7 @@
  *    那一路展开成空串；而 GitHub 的 `||` 在**表达式语法**里短路、不是 shell 语义
  *    （${{ a || b }} 里 a 存在但为空串时**不会**回落到 b），于是「两条触发形态都读」
  *    这句话在自动档上是空转 —— 镜像格那一刻 `CNB_PULL_REQUEST_MERGE_SHA` 为空时，
- *    回调直接 premises 不成立、三态退 2，CNB 侧读到的是 status 缺席（那跑白等 70m）。
+ *    回调直接 premises 不成立、三态退 2，CNB 侧读到的是 status 缺席（那跑白等满回读预算，`#5807` 起是 30m）。
  *    所以 `GITHUB_EVENT_PATH` 那份 payload 是**唯一取值口**：`--sha` / `--pr` 仍是
  *    显式覆盖（手跑复验），环境变量保留给「payload 里没有这个键」的老形态。
  *    文件头第 3 条（payload 形状）与 `ci-mirror-payload.mjs` 的 `dispatchPayload` 同源。

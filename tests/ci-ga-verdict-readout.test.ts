@@ -225,7 +225,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 });
 
-describe("回读预算对齐 GA 的最坏路径（#3593）", () => {
+describe("回读预算：30 分钟上限（ISSUE #5807，原 #3593 的「对齐最坏路径」换成量程窗）", () => {
   const WORKFLOW = ".github/workflows/pr-gate.yml";
   /** 取某个 job 顶层的 `timeout-minutes`：job 键在 2 空格缩进，job 级预算在 4 空格
    * （step 级在 8 空格，第 5 个字符是空格进不了 ` {4}t`，不会被这一式命中）。 */
@@ -252,8 +252,24 @@ describe("回读预算对齐 GA 的最坏路径（#3593）", () => {
     expect(callback).toBeGreaterThan(0);
   });
 
-  it("DEFAULT_BUDGET_MS ≥ 最重 job + 回调 job + 5m 余量 —— GA 正常跑满也等得到结论", () => {
-    expect(DEFAULT_BUDGET_MS).toBeGreaterThanOrEqual((heavy + callback + 5) * 60_000);
+  /* 这条判据在 #5807 换了口径（派发者原话「pr 的 ga 回调时长上限改为 30 分钟」）：
+   * 预算**不再**要求盖住 GA 自己的最坏路径（`heavy-gates` 60m + 回调 5m）——
+   * 产品要的是「PR 在 30m 上出结论」，于是超时那一档由回读格先判「没判过」
+   * （fail-closed 红，红的是「没等到」不是「GA 判了红」），这是刻意的取舍。
+   *
+   * 换成**两头都钉的量程窗**，免得下次有人把它悄悄改回去（或改成 5m 那种
+   * 一到就红的形态）：
+   *   · 下限 = 一轮 GA 真的判据时长（半条 30m 上限，即 15m）——连正常长度的
+   *     GA 判据都等不到，这一格就等于没干活；
+   *   · 上限 = 1h —— 上限本身是产品口径（30m），这里只钉住「别再长回小时级」。
+   * 外加一条显式的产品口径断言：就是 30m，改它要连 ISSUE #5807 一起改。 */
+  it("DEFAULT_BUDGET_MS 就是 30m —— 产品口径（ISSUE #5807）", () => {
+    expect(DEFAULT_BUDGET_MS).toBe(30 * 60_000);
+  });
+
+  it("预算落在量程窗内：等得到一轮真判据，又不再长回小时级", () => {
+    expect(DEFAULT_BUDGET_MS).toBeGreaterThanOrEqual(15 * 60_000);
+    expect(DEFAULT_BUDGET_MS).toBeLessThanOrEqual(60 * 60_000);
   });
 });
 
