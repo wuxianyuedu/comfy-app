@@ -469,6 +469,29 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 
 全局常驻的底栏/日志面板要求贴底内容**自己预留 24px（`pb-6`）**，不再逐页补挂（`src/app/layout.tsx:41-42`）。
 
+#### 挡位 · 分组 · 齐边线（条文在 03 §3.14，机器强制）
+
+间距**只走十档**：`0 / 0.5 / 1 / 1.5 / 2 / 2.5 / 3 / 4 / 5 / 6 / 8`（0/2/4/6/8/10/12/16/20/24/32px）。
+按角色分两层读 —— **行内挡位**（0.5~2.5：图标与文字、按钮之间、输入框内距）与
+**布局挡位**（3~8：卡片内距、行与行、块与块、页面级分节）。
+
+- 挡位之外的值**必须登记角色**（`scripts/gates/.visual-rhythm.json` 的 `spacingRoles`）：
+  「14px 是画布节点里的密集行距」这类句子写得出来才配留下。写不出来就是一次性像素。
+- **组内 ≤ 组间的一半**：一张卡片里的行距 8~12px，卡片之间 16~24px。组内与组间同档
+  就是「糊成一片」——读者看不出哪一行属于哪一块。
+- **一条左缘**：内距只在容器上写一次；文字列与控件列共用同一个 `grid`/`gap`，不用 `ml-*` 凑；
+  卡片表头与行同 `px-*`；纯文字行 `items-baseline`、控件行 `items-center`。
+- 判据：`node scripts/gates/check-visual-rhythm.cjs`（pre-commit 的 D0）+
+  `node scripts/tw4/tw4-spacing-canonical.mjs --check --staged`。
+
+#### 一屏一个主按钮（条文在 03 §3.15，机器强制）
+
+`primary-solid` / `gradient` 是**每屏最多一枚**的那个「做完这件事就结束」的动作；
+并列但方向不同的用 `primary`（品牌淡底）/ `outline`；行内动作用 `ghost`。
+列表条目里的动作**不许是实心**（十条数据十枚紫按钮 = 整屏没有主次）。
+存量按文件挂账（`emphasisBudget`，每条写 `why`），新增超预算即红。
+
+
 ### 层级是一张刻度表，不是「挑一个够大的数」
 
 | 档           | 值   | 谁在这一档                                                 |
@@ -732,6 +755,8 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 
 - ✅ 一排控件防压扁三件套：`whitespace-nowrap` + `shrink-0` + `leading-none`。收窄顺序：收内边距 → 降一档字号（且必须在断点处回升）→ 整排 `flex-wrap` → 溢出滚动。**绝不压扁控件**。可缩容的兄弟块要有**贴着按钮组实测宽度的 min-width 下限**，否则永远等不到换行。
 - ✅ 层级从刻度表挑档，不从 0 往上试。
+- ✅ 间距从十档挡位里挑（03 §3.14）；组内 ≤ 组间的一半；内距只在容器上写一次。❌ 一次性像素（`p-[13px]` / `gap-[14px]` 这类）：写不出「它是什么角色的几何」就别留。
+- ✅ 一屏只有一枚 `primary-solid` / `gradient`（03 §3.15）。❌ 列表条目里的动作做成实心按钮 —— 十行十枚紫按钮等于没有主次。
 - ✅ 装饰层 `pointer-events-none` + `aria-hidden` + `fixed -z-10`。
 - ✅ CSS 走静态文件。❌ 渲染路径上注入 `<style>`（`scripts/gates/check-inline-style.cjs` 硬闸，无按文件豁免——同一个形态本仓库犯过两次）。
 - ✅ 图标统一 `lucide-react`；静态直接 import，动态/可序列化 key 走 `<Icon name>`（新增图标先在 `ui/icon.tsx` 的 `ICON_MAP` 登记）。

@@ -52,16 +52,6 @@
       "executor": "按需召唤 + 硬闸（node scripts/tw4/tw4-canonical-report.mjs --check，源文件候选数须为 0、命中即退 1；ISSUE #1811 的 tw4 项已把这条的棘轮基线删掉）"
     },
     {
-      "id": "tw4-spacing-canonical",
-      "name": "px ↔ spacing 倍数等价改写",
-      "notInHook": "同 tw4-canonical-report：起 Tailwind 引擎、幂等改写器",
-      "fact": {
-        "kind": "on-demand-ledger",
-        "script": "tw4-spacing-canonical.mjs"
-      },
-      "executor": "按需召唤 + 硬闸（node scripts/tw4/tw4-spacing-canonical.mjs --check，待改写处数须为 0、命中即退 1；同上已删基线）"
-    },
-    {
       "id": "deps-unused",
       "name": "未使用依赖 / src 未引用文件 / 幽灵依赖（knip 只读清单）",
       "notInHook": "全仓扫描；首阶段只出读数不判红，不进 pre-commit / check:all；与 check-dead-exports 互补",
