@@ -8,6 +8,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+/* 失败态的派生（#5697）单独成一处纯函数：文案翻译与「这是不是服务不可达」都走
+   `~/lib/error-message` —— 与那里的网络层词表共用一份，不在历史页另写一套正则；
+   派生单独成文件是为了不把本 hook 顶穿「函数长度 400 行」硬闸。 */
+import { useHistoryListErrorState } from "./use-history-list-error-state";
 /* 取消走集中出口（`task-cancel-client`）：这里此前自己挂了一份
  * `useMutation(trpc.task.cancel.mutationOptions())`，于是「取消失败怎么提示」在历史面板与画布
  * 面板各说一套（§12.14 端点收口）。取消的服务端语义见 ADR §14 D2。 */
@@ -73,16 +77,27 @@ export type HistoryListController = {
    *  key 为 FilterKey 或任务 status。 */
   counts: Record<string, number>;
   detail: TaskDetail | null;
+  /** 详情读取失败（与「不存在」分开，#5697）：null = 没失败。 */
+  detailError: string | null;
   detailId: string | null;
   detailLoading: boolean;
+  /** 详情确实不存在（服务端答 NOT_FOUND）—— 与「读取失败」分开（#5697）。 */
+  detailMissing: boolean;
   /** 空态文案（区分「一条都没有」与「当前筛选下没有」）。 */
   empty: { hint: string; title: string };
   filter: FilterKey;
   filteredCount: number;
+  /** 已经读到过数据吗（#5697）：刷新失败时为 true ⇒ 走「保留旧数据 + 轻提示」那一档，
+   *  不整页替换成错误态（用户上下文不丢）。 */
+  hasLoadedTasks: boolean;
   /** 「这一条在重试吗」的判据（收在 `useItemAction` 里，视图不再自己比较）。 */
   isRetrying: (id: string) => boolean;
   /** 这一条的动作（输出目录 / 复制去重投）正在进行吗。 */
   isRowBusy: (id: string) => boolean;
+  /** 列表读取失败（#5697）：null = 没失败。有它就不该说「暂无任务记录」。 */
+  listError: string | null;
+  /** 这次失败是**服务不可达**（本地服务退出 / 连接被拒）—— 出口要指向 ComfyUI 页。 */
+  listUnreachable: boolean;
   loading: boolean;
   /** 正在拉取下一页（滚动到底自动加载的请求在飞）。 */
   loadingMore: boolean;
@@ -107,7 +122,11 @@ export type HistoryListController = {
   /** 「重试」= 带参回到测试模型的统一输入（#4841）：用户确认后点「生成」
    *  才真正重跑，不再直接复投。 */
   retry: (task: TaskItem) => Promise<void>;
+  /** 重试读取详情（#5697）：失败态的出口。 */
+  retryDetail: () => void;
   retryingId: string | null;
+  /** 重试读取列表（#5697）：失败态的出口 —— 重新读一次，筛选与已加载页都不丢。 */
+  retryList: () => void;
   setSort: (sort: SortKey) => void;
   sort: SortKey;
   switchFilter: (filter: FilterKey) => void;
@@ -199,6 +218,8 @@ export function useHistoryList(args: {
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
+  /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与重试出口在
+     `use-history-list-error-state`；刷新策略在 `useHistoryRefresh`（#5700）。 */
   const { refresh } = useHistoryRefresh({ isTabActive, listKey, loadedPageCount });
 
   const openDetail = useCallback((id: string) => {
@@ -218,6 +239,15 @@ export function useHistoryList(args: {
      open 清空逻辑不再需要本地镜像 state。 */
   const detail = detailQ.isSuccess ? detailQ.data : null;
   const detailLoading = detailQ.isPending;
+  const {
+    detailError,
+    detailMissing,
+    hasLoadedTasks,
+    listError,
+    listUnreachable,
+    retryDetail,
+    retryList,
+  } = useHistoryListErrorState({ detailQuery: detailQ, listQuery: tasksQ });
   /* 参数可读名要按工作流 IO 的作者标签查 —— 任务行里只存了 pin 名
    *（`replace` / `aspect_ratio` / `megapixels`），那是 ComfyUI 的程序名。
    * 必须用 `workflow.detailFull`：它把落库的「勾选了哪个 pin」富化成带 label
@@ -481,6 +511,14 @@ export function useHistoryList(args: {
     loadingMore: tasksQ.isFetchingNextPage,
     canLoadMore,
     empty,
+    /* 失败档（#5697）：失败 ≠ 没有记录。 */
+    listError,
+    listUnreachable,
+    hasLoadedTasks,
+    retryList,
+    detailError,
+    detailMissing,
+    retryDetail,
     progressMap,
     retryingId: retryAction.busyId,
     isRetrying,
