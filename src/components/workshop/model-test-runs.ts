@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import type { ModelTestResult } from "./model-test-result";
+import type { ModelTestResult, ModelTestUsage } from "./model-test-result";
 import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-test-config";
 
 export type ModelTestRun = {
@@ -17,6 +17,8 @@ export type ModelTestRun = {
   sessionKey: string;
   startedAt: number;
   status: "cancelled" | "failed" | "succeeded";
+  /** 对话测试的 Token 用量（非对话 / 上游未给时为 undefined）。 */
+  usage?: ModelTestUsage;
   values: ModelTestValues;
 };
 

@@ -38,8 +38,13 @@ const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => 
       model: "configured-default",
       temperature: 0.7,
     })),
-    completeWorkshopLLM: vi.fn(
-      (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => "pong",
+    completeWorkshopLLMWithUsage: vi.fn(
+      (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => ({
+        firstTokenMs: null,
+        reply: "pong",
+        totalMs: 12,
+        usage: { completionTokens: 2, promptTokens: 3, totalTokens: 5 },
+      }),
     ),
   },
   contracts: {
@@ -89,7 +94,7 @@ vi.mock("~/lib/llm/server", () => ({
 }));
 vi.mock("~/server/workshop/llm", () => ({
   getWorkshopLLMConfig: workshopLlm.getWorkshopLLMConfig,
-  completeWorkshopLLM: workshopLlm.completeWorkshopLLM,
+  completeWorkshopLLMWithUsage: workshopLlm.completeWorkshopLLMWithUsage,
 }));
 vi.mock("~/lib/workshop/mode-contract.server", () => ({
   loadModeContractLayers: contracts.loadModeContractLayers,
@@ -845,7 +850,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
   it("调用方取消信号原样传给上游执行层", async () => {
     const controller = new AbortController();
     await caller(controller.signal).chatTest({ name: "qwen3-8b", local: true, prompt: "ping" });
-    expect(workshopLlm.completeWorkshopLLM.mock.calls.at(-1)?.[2]).toBe(controller.signal);
+    expect(workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1)?.[2]).toBe(controller.signal);
   });
 
   it("本地模型：连接参数取生效 LLM 配置，模型名换成被测的那个", async () => {
@@ -855,7 +860,10 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       local: true,
       prompt: "ping",
     });
-    expect(workshopLlm.completeWorkshopLLM).toHaveBeenCalledWith(
+    expect(res.usage).toEqual({ completionTokens: 2, promptTokens: 3, totalTokens: 5 });
+    expect(res.firstTokenMs).toBeNull();
+    expect(res.durationMs).toBe(12);
+    expect(workshopLlm.completeWorkshopLLMWithUsage).toHaveBeenCalledWith(
       expect.objectContaining({
         baseUrl: "http://127.0.0.1:11434",
         apiKey: "local-key",
@@ -879,7 +887,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       local: false,
       prompt: "ping",
     });
-    expect(workshopLlm.completeWorkshopLLM).toHaveBeenCalledWith(
+    expect(workshopLlm.completeWorkshopLLMWithUsage).toHaveBeenCalledWith(
       expect.objectContaining({
         baseUrl: "https://remote.example/v1",
         apiKey: "remote-key",
@@ -892,7 +900,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
   });
 
   it("对话参数进入 system 消息与采样配置，不把密钥放进请求体", async () => {
-    workshopLlm.completeWorkshopLLM.mockClear();
+    workshopLlm.completeWorkshopLLMWithUsage.mockClear();
     await caller().chatTest({
       name: "remote-model",
       local: false,
@@ -902,7 +910,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       topP: 0.5,
       maxTokens: 128,
     });
-    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    const call = workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1);
     expect(call?.[0]).toMatchObject({ temperature: 0.2, topP: 0.5, maxTokens: 128 });
     expect(call?.[1]).toEqual([
       { role: "system", content: "只回复 pong" },
@@ -918,7 +926,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       apiKey: "remote-key",
       capabilities: ["structured-output"],
     });
-    workshopLlm.completeWorkshopLLM.mockClear();
+    workshopLlm.completeWorkshopLLMWithUsage.mockClear();
     await caller().chatTest({
       name: "remote-model",
       local: false,
@@ -927,7 +935,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       topP: 0.5,
       maxTokens: 128,
     });
-    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    const call = workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1);
     expect(call?.[0]).toMatchObject({
       supportsTemperature: false,
       supportsTopP: false,
