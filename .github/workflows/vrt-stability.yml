@@ -26,8 +26,17 @@ on:
       - "scripts/devtools/vrt.mjs"
       - "scripts/devtools/.vrt-stories.json"
       - ".github/workflows/vrt-stability.yml"
+  # 新增 workflow 在**它自己的 PR 上跑不起来**（GitHub 的 `pull_request` 事件不认 base 分支上
+  # 还不存在的 workflow 文件），所以真正的第一次复验发生在合并之后那一跳 master push 上。
+  push:
+    branches:
+      - master
+    paths:
+      - "scripts/devtools/vrt.mjs"
+      - "scripts/devtools/.vrt-stories.json"
+      - ".github/workflows/vrt-stability.yml"
 
-run-name: PR #${{ github.event.pull_request.number }} · VRT 稳定性复验
+run-name: PR #${{ github.event.pull_request.number || '-' }} · VRT 稳定性复验 · ${{ github.ref_name }}
 
 concurrency:
   group: vrt-stability-${{ github.event.pull_request.number || github.ref }}
