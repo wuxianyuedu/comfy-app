@@ -38,6 +38,11 @@ function sameTaskRow(a: TaskRow, b: TaskRow): boolean {
     a.prompt === b.prompt &&
     (a.cover ?? null) === (b.cover ?? null) &&
     (a.coverIsCover === true) === (b.coverIsCover === true) &&
+    (a.mediaType ?? null) === (b.mediaType ?? null) &&
+    (a.outputCount ?? 0) === (b.outputCount ?? 0) &&
+    (a.durationText ?? null) === (b.durationText ?? null) &&
+    (a.sizeText ?? null) === (b.sizeText ?? null) &&
+    jsonEquals(a.referenceImages, b.referenceImages) &&
     (a.modelName ?? null) === (b.modelName ?? null) &&
     a.workflowName === b.workflowName &&
     a.type === b.type &&
@@ -112,8 +117,10 @@ export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> 
           error: task.error ?? null,
           finishedAt: isoText(task.finishedAt),
           id: task.id,
+          mediaType: task.mediaType,
           modelName: task.modelName ?? null,
           negativePrompt: task.negativePrompt ?? null,
+          outputCount: task.outputCount,
           params: task.params ?? null,
           prompt: task.prompt,
           referenceImages: task.referenceImages ?? null,
