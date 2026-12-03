@@ -433,6 +433,35 @@ describe("搜索清空钮（ISSUE #5058）", () => {
   });
 });
 
+describe("同名消歧副标题（#5878）", () => {
+  it("同名工作流给出带标签的文件名 / 修改时间 / 短标识，不再是一长串裸路径", () => {
+    const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
+    renderList({
+      workflows: [
+        row({
+          id: "951cps1234567890",
+          name: "同名工作流",
+          source: "disk",
+          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          diskMtimeSec: mtimeSec,
+        }),
+        row({ id: "off1234567890abcd", name: "同名工作流", source: "official" }),
+      ],
+    });
+
+    const diskItem = screen
+      .getAllByRole("treeitem")
+      .find((el) => el.textContent?.includes("同名工作流.json"));
+    expect(diskItem).toBeTruthy();
+    /* 三段都有明确标签，文件名不带 …/workflows/ 前缀。 */
+    expect(diskItem?.textContent).toContain("文件");
+    expect(diskItem?.textContent).toContain("同名工作流.json");
+    expect(diskItem?.textContent).toContain("修改于 2026-11-25 17:19:00");
+    expect(diskItem?.textContent).toContain("标识 951cps12");
+    expect(diskItem?.textContent).not.toContain("…/workflows/");
+  });
+});
+
 describe("批量选择（#5733）", () => {
   it("批量模式下点行 = 勾选；普通模式仍走 onSelect", () => {
     const toggleSelected = vi.fn();

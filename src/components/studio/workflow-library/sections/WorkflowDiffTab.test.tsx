@@ -46,4 +46,32 @@ describe("WorkflowDiffTab 同名变体", () => {
     expect(screen.getByText(/没有其他同名版本可对比/)).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
   });
+
+  it("长文本 widget 的改动按行展示，只列差异行而非整段原文（#5878）", () => {
+    const guide = (link: string) =>
+      ["# Guide", "", "- Model Links", `- ${link}`, "- end"].join("\n");
+    const before = {
+      nodes: [{ id: "28", type: "MarkdownNote", inputs: [], widgets_values: [guide("link-a")] }],
+    };
+    const after = {
+      nodes: [{ id: "28", type: "MarkdownNote", inputs: [], widgets_values: [guide("link-B")] }],
+    };
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson(before, after)}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+
+    expect(screen.getByText(/#0: 行级差异/)).toBeInTheDocument();
+    expect(screen.getByText(/省略 \d+ 行相同内容/)).toBeInTheDocument();
+    expect(screen.getByText(/- - link-a/)).toBeInTheDocument();
+    expect(screen.getByText(/\+ - link-B/)).toBeInTheDocument();
+    /* 未改动的整段标题不再摊开（只作为折叠计数出现）。 */
+    expect(screen.queryByText(/# Guide/)).toBeNull();
+  });
 });
