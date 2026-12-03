@@ -50,8 +50,14 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
-/** 解析命令行：只认下面几个开关，其余一律报错（拼错一个开关不该静默跑成缺省动作）。 */
+/**
+ * 解析命令行：只认下面几个开关，其余一律报错（拼错一个开关不该静默跑成缺省动作）。
+ *
+ * @param {string[]} argv `process.argv.slice(2)`
+ * @returns {{ action: "stability" | "capture" | "compare" | "help", baselineDir: string, outDir: string }}
+ */
 function parseArgs(argv) {
+  /** @type {{ action: "stability" | "capture" | "compare" | "help", baselineDir: string, outDir: string }} */
   const opts = { action: "stability", baselineDir: "", outDir: "" };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -66,8 +72,15 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** 起一个只读静态服务器（随机端口），把 `storybook-static` 原样吐出去。 */
+/**
+ * 起一个只读静态服务器（随机端口），把 `storybook-static` 原样吐出去。
+ *
+ * @param {string} rootDir 静态站根目录
+ * @returns {Promise<{ port: number, server: import("node:http").Server }>} 端口与句柄（调用方负责 close）
+ */
 async function startStaticServer(rootDir) {
+  /** @type {Record<string, string>} */
+  const mime = MIME;
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -79,18 +92,31 @@ async function startStaticServer(rootDir) {
       }
       const buf = await readFile(file);
       res.writeHead(200, {
-        "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+        "content-type": mime[path.extname(file)] ?? "application/octet-stream",
       });
       res.end(buf);
     } catch {
       res.writeHead(404).end("404");
     }
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { server, port: server.address().port };
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      resolve(undefined);
+    });
+  });
+  const address = server.address();
+  /* 端口是 0 让系统挑，回调回来时必定是 AddressInfo —— null / 字符串只可能出现在 close 之后。 */
+  if (address === null || typeof address === "string") throw new Error("静态服务器没能拿到端口");
+  return { server, port: address.port };
 }
 
-/** 清单里的 story id 必须在 `index.json` 里逐个找得到（缺一个就是退 1，不静默跳）。 */
+/**
+ * 清单里的 story id 必须在 `index.json` 里逐个找得到（缺一个就是退 1，不静默跳）。
+ *
+ * @param {{ entries: Record<string, { id: string, type: string }> }} index Storybook 的 index.json
+ * @param {string[]} ids 清单里的 story id
+ * @returns {string[]} 原样返回的 id 清单（找不到就抛）
+ */
 function resolveStories(index, ids) {
   const known = new Set(
     Object.values(index.entries)
@@ -107,7 +133,15 @@ function resolveStories(index, ids) {
   return ids;
 }
 
-/** 截一张：`#storybook-root`（没有就退整页）。抽成函数是为了让循环里只剩一处 `await`。 */
+/**
+ * 截一张：`#storybook-root`（没有就退整页）。抽成函数是为了让循环里只剩一处 `await`。
+ *
+ * @param {import("playwright-core").Page} page 复用的那一个页面（串行导航）
+ * @param {string} baseUrl 静态服务器的 `iframe.html` 地址
+ * @param {string} id story id
+ * @param {string} dir 非空时把 png 落到这个目录
+ * @returns {Promise<{bytes: number, hash: string, id: string, ms: number}>} 一张的读数
+ */
 async function captureOne(page, baseUrl, id, dir) {
   const startedAt = Date.now();
   await page.goto(`${baseUrl}?id=${id}&viewMode=story`, { waitUntil: "networkidle" });
@@ -123,7 +157,15 @@ async function captureOne(page, baseUrl, id, dir) {
   return shot;
 }
 
-/** 截一轮：按清单顺序逐张截。 */
+/**
+ * 截一轮：按清单顺序逐张截。
+ *
+ * @param {import("playwright-core").Page} page 复用的那一个页面
+ * @param {string} baseUrl 静态服务器的 `iframe.html` 地址
+ * @param {string[]} ids story id 清单
+ * @param {{ dir?: string }} [options] `dir` 非空时落盘
+ * @returns {Promise<Array<{bytes: number, hash: string, id: string, ms: number}>>} 这一轮的读数
+ */
 async function captureRound(page, baseUrl, ids, { dir = "" } = {}) {
   const shots = [];
   for (const id of ids) {
@@ -133,7 +175,19 @@ async function captureRound(page, baseUrl, ids, { dir = "" } = {}) {
   return shots;
 }
 
-/** 两个 hash 表逐张比：只报不一致与缺件，缺基线按「未验证」单列。 */
+/**
+ * 两个 hash 表逐张比：只报不一致与缺件，缺基线按「未验证」单列。
+ *
+ * @param {Array<{id: string, hash: string}>} expected 参考那一轮（或基线）
+ * @param {Array<{id: string, hash: string}>} actual 当前这一轮
+ * @param {string} expectedLabel 参考侧的标签（`r1` / `baseline`）
+ * @returns {{
+ *   differed: Array<{actual: string, expected: string, id: string}>,
+ *   expectedLabel: string,
+ *   extra: string[],
+ *   missing: string[],
+ * }} 比对结果
+ */
 function compareRounds(expected, actual, expectedLabel) {
   const byId = new Map(actual.map((shot) => [shot.id, shot]));
   const differed = [];
@@ -179,8 +233,8 @@ async function main() {
   let code = 0;
   try {
     if (opts.action === "stability") {
-      const first = await captureRound(page, baseUrl, ids, { label: "r1 " });
-      const second = await captureRound(page, baseUrl, ids, { label: "r2 " });
+      const first = await captureRound(page, baseUrl, ids);
+      const second = await captureRound(page, baseUrl, ids);
       const result = compareRounds(first, second, "r1");
       const stable = result.differed.length === 0 && result.missing.length === 0;
       process.stdout.write(
@@ -201,7 +255,7 @@ async function main() {
       }
     } else if (opts.action === "capture") {
       await mkdir(opts.outDir, { recursive: true });
-      await captureRound(page, baseUrl, ids, { dir: opts.outDir, label: "cap " });
+      await captureRound(page, baseUrl, ids, { dir: opts.outDir });
       process.stdout.write(`\n[vrt] 已落盘 ${ids.length} 张 → ${path.resolve(opts.outDir)}\n`);
     } else {
       const baselineText = await readFile(
@@ -212,7 +266,7 @@ async function main() {
         process.stdout.write(`[vrt] 基线目录没有 .hashes.json ⇒ 未验证（不算失败）\n`);
       } else {
         const baseline = JSON.parse(baselineText);
-        const current = await captureRound(page, baseUrl, ids, { label: "cmp " });
+        const current = await captureRound(page, baseUrl, ids);
         const result = compareRounds(baseline.shots, current, "baseline");
         process.stdout.write(
           `\n[vrt] 与基线比：差异 ${result.differed.length} 张、缺件 ${result.missing.length} 张\n`,
