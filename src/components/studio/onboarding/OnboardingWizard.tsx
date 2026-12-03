@@ -181,12 +181,20 @@ export function OnboardingWizard({
                   : "还没有配置 ComfyUI：到「设置 → 创作后端」选择安装目录，或填写已在运行的地址 / 端口。"}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => goConfigure("settings", "comfyui")} size="sm" type="button">
+              <Button
+                onClick={() => {
+                  goConfigure("settings", "comfyui");
+                }}
+                size="sm"
+                type="button"
+              >
                 <ExternalLink className="size-3.5" data-icon="inline-start" />
                 去配置创作后端
               </Button>
               <Button
-                onClick={() => goConfigure("comfyui")}
+                onClick={() => {
+                  goConfigure("comfyui");
+                }}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -218,11 +226,19 @@ export function OnboardingWizard({
                 : "还没有模型配置。只用本机工作流出图时这一步可以跳过；需要对话 / 模型对比时，到「设置 → 本地模型」测试连接，或到「远程模型」添加条目。"}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => goConfigure("settings", "llmLocal")} size="sm" type="button">
+              <Button
+                onClick={() => {
+                  goConfigure("settings", "llmLocal");
+                }}
+                size="sm"
+                type="button"
+              >
                 配置本地模型（Ollama）
               </Button>
               <Button
-                onClick={() => goConfigure("settings", "llmRemote")}
+                onClick={() => {
+                  goConfigure("settings", "llmRemote");
+                }}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -242,7 +258,13 @@ export function OnboardingWizard({
                 ? `工作流库里已有 ${String(status.workflowCount)} 个可用工作流，可以开始创作了。`
                 : "工作流库还是空的。到「工作流库」导入 ComfyUI 工作流，或从模板创建一个；封装好对外参数后，工坊才能用它生图。"}
             </p>
-            <Button onClick={() => goConfigure("workflows")} size="sm" type="button">
+            <Button
+              onClick={() => {
+                goConfigure("workflows");
+              }}
+              size="sm"
+              type="button"
+            >
               <ExternalLink className="size-3.5" data-icon="inline-start" />
               打开工作流库
             </Button>
