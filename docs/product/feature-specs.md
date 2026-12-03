@@ -1921,6 +1921,22 @@
   `src/app/(main)/settings/components/LlmRemoteSection.tsx`、
   `ProviderDetail.tsx`、`ProviderModelRow.tsx`
 
+#### FR-LM-10 测试模型的 Token / 费用 / 延迟读数（#5718）
+
+- 状态：已上线
+- 需求：测试模型页在「能不能跑通」之外给出成本 / 性能决策信息：对话测试展示
+  上游返回的输入 / 输出 / 总 Token、缓存命中与首 Token 延迟；配置本机单价后
+  估算费用；运行记录与并排对比也带用量读数；模型身份行补充已声明的能力。
+- 行为与验收：① 上游有 usage 时如实展示，缺字段显示占位、不补零；② 首 Token
+  延迟来自真实请求，非流式拿不到时明确「未提供（非流式）」；③ 单价按每 1M
+  Token 本机配置，未配置时显示「未配置」，不编造金额；④ 历史记录与对比面板
+  显示 Token 短读数（配置单价时同时给估算费用）；⑤ 模型身份行有声明能力时
+  追加「能力：…」，未声明不伪装。
+- 落点：`src/server/workshop/llm.ts`（usage 透传）、`src/server/api/routers/llm.ts`、
+  `src/components/workshop/ModelTestUsageReadout.tsx`、
+  `src/components/workshop/model-test-usage.ts`、`ModelTestResultPanel.tsx`、
+  `ModelTestRunHistory.tsx`、`ModelTestComparePanel.tsx`
+
 ---
 
 ## 13. 设置（FR-ST）
