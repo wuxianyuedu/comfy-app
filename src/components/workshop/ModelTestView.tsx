@@ -19,7 +19,13 @@ import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
-import { MODEL_TEST_KIND_LABELS, type ModelTestKind } from "./model-test-config";
+import {
+  candidateValue,
+  MODEL_TEST_KIND_LABELS,
+  modelTestSessionKey,
+  type ModelTestKind,
+} from "./model-test-config";
+import { ModelTestComparePanel } from "./ModelTestComparePanel";
 import { ModelTestInputCard } from "./ModelTestInputCard";
 import { ModelTestTree } from "./ModelTestTree";
 import { SectionCard } from "./ModelTestSectionCard";
@@ -27,7 +33,7 @@ import { useModelTest } from "./hooks/use-model-test";
 import { useModelTestTree } from "./hooks/use-model-test-tree";
 import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
 import { ModelTestRunHistory } from "./ModelTestRunHistory";
-import { classifyModelTestError } from "./model-test-runs";
+import { classifyModelTestError, runsForScope } from "./model-test-runs";
 
 /* 「大屏查看日志」弹窗：与历史记录 / 队列页同一份（QueueTaskLogModal 按 taskId
  * 直连 SSE）。dynamic 加载断开它携带的重依赖（react18-json-view 等），与
@@ -168,6 +174,8 @@ export function ModelTestView({
    * 是纯展示态，留在视图层；解析与应用在 controller（applyJsonValues）。 */
   const [jsonMode, setJsonMode] = useState(false);
   const [jsonText, setJsonText] = useState("");
+  /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
+  const [runScope, setRunScope] = useState<"all" | "current">("current");
   /* 历史页「重试」的带参载荷应用一次即清（#4841）：payload 非 null 的那次
    * 提交里切模式页签 + 预填统一输入；StrictMode 双跑同载荷重复应用无副作用。 */
   useEffect(() => {
@@ -252,6 +260,25 @@ export function ModelTestView({
                     sizeFromReference={sizeFromReference}
                   />
 
+                  {/* 多模型并排对比（#5716）：复用同一组表单值并行触发各格生成，
+                      结果 / 耗时 / 状态 / 错误各格独立，单格可取消。 */}
+                  <ModelTestComparePanel
+                    candidates={c.candidates.map((candidate) => {
+                      const value = candidateValue(candidate);
+                      return { label: c.candidateLabels[value] ?? candidate.name, value };
+                    })}
+                    kind={c.kind}
+                    mode={c.mode}
+                    onCancel={c.cancelGenerate}
+                    onRun={(sessionKeys) => {
+                      for (const sessionKey of sessionKeys) {
+                        void c.generate(sessionKey, c.values, c.referenceImages);
+                      }
+                    }}
+                    runs={c.runs}
+                    sessions={c.sessions}
+                  />
+
                   {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
                   等宽字体行，不再挤在窄右栏里 */}
                   <LogsCard
@@ -264,9 +291,13 @@ export function ModelTestView({
                     onRetry={(run) => {
                       void c.generate(run.sessionKey, run.values, run.referenceImages);
                     }}
-                    runs={c.runs.filter(
-                      (run) => run.sessionKey === `${c.kind}::${c.mode}::${c.selectedModel}`,
+                    onScopeChange={setRunScope}
+                    runs={runsForScope(
+                      c.runs,
+                      runScope,
+                      modelTestSessionKey(c.kind, c.mode, c.selectedModel),
                     )}
+                    scope={runScope}
                   />
                 </>
               ) : (

@@ -33,6 +33,12 @@ import {
 export const MODEL_TEST_KINDS = ["image", "video", "chat"] as const;
 export type ModelTestKind = (typeof MODEL_TEST_KINDS)[number];
 
+/** 会话格键：用途 + 模式 + 模型（候选值 = 模型名 / `wf::<id>`）。并排对比与
+ *  运行记录都靠它定位「哪一格」，格式只有这一处定义（#5716）。 */
+export function modelTestSessionKey(kind: ModelTestKind, mode: string, model: string): string {
+  return `${kind}::${mode}::${model}`;
+}
+
 export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   image: "图片",
   video: "视频",
