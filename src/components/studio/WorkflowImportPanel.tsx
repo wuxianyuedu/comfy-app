@@ -10,7 +10,8 @@
  *
  *  完全受父级控制 —— 所有面板状态住在 `useWorkflowImport` 并经 `state` 传入，
  *  好让拖放预填路径（`handlePickedFile`）能在面板打开前填同样的字段。 */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
 import { textHandler } from "~/lib/form-props";
 
@@ -21,6 +22,7 @@ import { MultiModeSelect } from "~/components/ui/multi-mode-select";
 import { FormField } from "~/components/ui/form-field";
 import { Button } from "~/components/ui/button";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
+import { SelectMenu } from "~/components/ui/select-menu";
 import type { useWorkflowImport } from "./workflow-library/hooks/use-workflow-import";
 
 /* 导入面板的字段标签档：比设置页小一号（此处是密集的导入表单）。
@@ -61,6 +63,15 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
     onPanelDragLeave,
     onPanelDrop,
   } = state;
+  const [copyMsg, setCopyMsg] = useState<string | null>(null);
+  const copyResults = useCopyFeedback({
+    onSuccess: () => {
+      setCopyMsg("已复制");
+    },
+    onFailure: () => {
+      setCopyMsg(copyFailureText("复制结果"));
+    },
+  });
 
   /* 「选择文件」入口：隐藏 input 的持有与触发收进`ui/file-picker`
    * （此前这里自己拿 ref、自己复位`value`，同一套样板全库 9 份）。
@@ -161,23 +172,25 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
                   选择文件…
                 </Button>
                 <FilePicker {...importPicker.inputProps} />
-                <label className="text-ink-faint text-xs">
-                  同名策略
-                  <select
-                    className="border-border-strong bg-subtle text-ink-soft ml-2 rounded-md border px-2 py-1 text-xs"
-                    onChange={(e) => {
-                      const v = e.target.value;
+                <div className="text-ink-faint flex items-center gap-2 text-xs">
+                  <span>同名策略</span>
+                  <SelectMenu
+                    className="w-auto min-w-32 gap-x-1 rounded-md px-2 py-1 text-xs"
+                    labels={{
+                      rename: "自动加后缀",
+                      skip: "跳过",
+                      overwrite: "覆盖确认（安全副本）",
+                    }}
+                    onChange={(v) => {
                       if (v === "skip" || v === "rename" || v === "overwrite") {
                         setBatchStrategy(v);
                       }
                     }}
+                    options={["rename", "skip", "overwrite"]}
+                    popoverMinWidth={160}
                     value={batchStrategy}
-                  >
-                    <option value="rename">自动加后缀</option>
-                    <option value="skip">跳过</option>
-                    <option value="overwrite">覆盖确认（安全副本）</option>
-                  </select>
-                </label>
+                  />
+                </div>
               </div>
             </div>
 
@@ -236,12 +249,13 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
                           const text = batchResults
                             .map((r) => `[${r.status}] ${r.file} -> ${r.name}: ${r.message}`)
                             .join("\n");
-                          void navigator.clipboard?.writeText(text);
+                          setCopyMsg(null);
+                          copyResults(text);
                         }}
                         size="sm"
                         variant="outline"
                       >
-                        复制结果
+                        {copyMsg ?? "复制结果"}
                       </Button>
                       <Button
                         onClick={() => {

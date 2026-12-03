@@ -157,6 +157,29 @@ export type WorkflowLibraryController = {
   workflows: Array<WorkflowRow>;
 };
 
+function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean) {
+  const [loadStalled, setLoadStalled] = useState(false);
+  useEffect(() => {
+    if (!awaitingData || hasData) return;
+    const timer = setTimeout(() => {
+      setLoadStalled(true);
+    }, LIST_STALL_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [awaitingData, hasData]);
+  useEffect(() => {
+    if (!hasData && !isError) return;
+    const timer = setTimeout(() => {
+      setLoadStalled(false);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [hasData, isError]);
+  return loadStalled;
+}
+
 /** 列表数据与全部交互状态 —— 见文件头注释的分层说明。 */
 export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
@@ -269,39 +292,11 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     loadModelTagsRef.current();
   }, []);
 
-  /* ── 首次拉取的「卡住」判定 ──
-   * 断开应用后再打开工作流库，界面只剩「未找到匹配的工作流」，像是工作流全没了；
-   * 实际是列表查询迟迟不 resolve，而空态文案与真的没有工作流一模一样。
-   * 这里给首次拉取加一条**只读**超时探针：只表示「还没拿到数据」，不推断根因，
-   * 视图给「重试 + 打开日志面板」。拿到数据或报错即退出；计时器必须自己收。 */
-  const [loadStalled, setLoadStalled] = useState(false);
-  const awaitingData = listQ.isLoading || listQ.isFetching;
-  useEffect(() => {
-    if (!awaitingData || listQ.data) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setLoadStalled(true);
-    }, LIST_STALL_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [awaitingData, listQ.data]);
-  useEffect(() => {
-    /* 数据到达（或失败）后立刻撤下「加载较久」提示——它是瞬时的等待出口，
-     * 不是常驻状态；下一次拉取若又卡住会重新点亮。
-     * 后置到 render 提交后执行（规范 08 §8.6 写法二）：effect 体里同步
-     * setState 会被 React 19 的 set-state-in-effect 规则拦下。 */
-    if (!listQ.data && !listQ.isError) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setLoadStalled(false);
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [listQ.data, listQ.isError]);
+  const loadStalled = useListStall(
+    listQ.isLoading || listQ.isFetching,
+    !!listQ.data,
+    listQ.isError,
+  );
 
   /** react-query 的数据要落进本地 state（列表是乐观更新 + 服务端回填混合）。
    *  用快照比对避免同一份数据反复 setState。 */
@@ -426,13 +421,8 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     load,
   });
 
-  /* 绑定保存后同批刷新标签库清单（ISSUE #4102）：绑定 / 解绑会改变标签的
-   * 模式占用明细与计数，标签库弹窗与「全部模型」筛选读的是同一条
-   * `workflowModel.list` —— 不刷新的话刚绑完再看标签库还是旧账
-   * （实测：绑定成功后弹窗里仍显示「未绑定」）。失败也刷新：列表已回滚，
-   * 刷一次把计数对回真值。 */
   const patchModelTagsAndRefreshTags = useCallback(
-    async (id: string, names: Array<string>): Promise<string | null> => {
+    async (id: string, names: Array<string>) => {
       const failure = await actions.patchModelTags(id, names);
       void tagsQ.refetch();
       return failure;

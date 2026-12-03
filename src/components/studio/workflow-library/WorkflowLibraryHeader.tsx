@@ -121,10 +121,9 @@ export function WorkflowLibraryHeader({
           aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
           className="border-border-strong text-ink-strong hover:bg-subtle h-auto shrink-0 rounded-full px-2 py-1.5 text-xs"
           onClick={onSortDirToggle}
-          title={sortDir === "asc" ? "当前升序，点击切换为降序" : "当前降序，点击切换为升序"}
           variant="outline"
         >
-          <ArrowUpDown aria-hidden="true" size={13} />
+          <ArrowUpDown aria-hidden="true" data-icon="inline-start" size={13} />
           <span className="ml-1">{sortDir === "asc" ? "升序" : "降序"}</span>
         </Button>
       </div>

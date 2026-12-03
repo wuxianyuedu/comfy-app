@@ -195,4 +195,28 @@ describe("publishToOnline —— 本地推送到同名在线稳定版（#5338）
       code: "PRECONDITION_FAILED",
     });
   });
+
+  it("onlineCopyPreview 返回同名在线目标与 diff（#5732）", async () => {
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-local",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_B,
+      hasRaw: true,
+      sourcePath: "C:/wf/x.json",
+    });
+    await tdb.insert(workflowTemplate).values({
+      id: "wf-online",
+      userId: "user-a",
+      name: "同名工作流",
+      taskType: "T2I",
+      rawJson: RAW_A,
+      hasRaw: true,
+      sourcePath: null,
+    });
+    const result = await caller().onlineCopyPreview({ id: "wf-local", origin: "cloud" });
+    expect(result.target?.id).toBe("wf-online");
+    expect(result.diff).not.toBeNull();
+  });
 });

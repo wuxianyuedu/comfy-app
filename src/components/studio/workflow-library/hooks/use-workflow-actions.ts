@@ -338,34 +338,19 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
       await run(input.id, async () => {
         if (input.strategy === undefined) {
           const preview = await queryClient.fetchQuery(
-            trpc.workflow.onlineCopyPreview.queryOptions({
-              id: input.id,
-              origin: input.origin,
-            }),
+            trpc.workflow.onlineCopyPreview.queryOptions({ id: input.id, origin: input.origin }),
           );
           if (preview.target !== null) {
-            setOnlineCopyConfirm({
-              action: input.action,
-              diff: preview.diff,
-              id: input.id,
-              name: input.name,
-              origin: input.origin,
-              target: preview.target,
-            });
+            setOnlineCopyConfirm({ ...input, diff: preview.diff, target: preview.target });
             return;
           }
         }
-
-        const mutate = async () => {
-          if (input.action === "convert") {
-            return convertMut.mutateAsync({ id: input.id, strategy: input.strategy });
-          }
-          if (input.action === "convertOfficial") {
-            return convertOfficialMut.mutateAsync({ id: input.id, strategy: input.strategy });
-          }
-          return publishMut.mutateAsync({ id: input.id, strategy: input.strategy });
-        };
-
+        const mutate = async () =>
+          input.action === "convert"
+            ? convertMut.mutateAsync({ id: input.id, strategy: input.strategy })
+            : input.action === "convertOfficial"
+              ? convertOfficialMut.mutateAsync({ id: input.id, strategy: input.strategy })
+              : publishMut.mutateAsync({ id: input.id, strategy: input.strategy });
         const successText =
           input.action === "publish"
             ? `已推送到同名在线稳定版：${input.name}`
@@ -376,14 +361,12 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
               : input.strategy === "create-new"
                 ? `已另存为新的云端版：${input.name}（本地行保留）`
                 : `已另存为云端版：${input.name}（本地行保留）`;
-
         const failureText =
           input.action === "publish"
             ? "推送失败"
             : input.action === "convertOfficial"
               ? "转官方失败"
               : "转云端失败";
-
         const result = await runAsyncAction(mutate, { report, failureText, successText });
         if (result.ok) {
           setOnlineCopyConfirm(null);
@@ -404,42 +387,33 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     ],
   );
 
-  /** 本地工作流另存为云端版（#4372 / #5634 / #5732）：同名目标先确认。 */
   const handleConvertToOnline = useCallback(
     async (id: string, name: string) => {
       await runOnlineCopy({ action: "convert", id, name, origin: "cloud" });
     },
     [runOnlineCopy],
   );
-
-  /** 本地工作流另存为官方版（#5394 / #5634 / #5732）：同名目标先确认。 */
   const handleConvertToOfficial = useCallback(
     async (id: string, name: string) => {
       await runOnlineCopy({ action: "convertOfficial", id, name, origin: "official" });
     },
     [runOnlineCopy],
   );
-
-  /** 本地行推送到同名在线稳定版（#5338 / #5732）：同名目标先确认。 */
   const handlePublishToOnline = useCallback(
     async (id: string, name: string) => {
       await runOnlineCopy({ action: "publish", id, name, origin: "cloud" });
     },
     [runOnlineCopy],
   );
-
   const resolveOnlineCopyConfirm = useCallback(
     async (strategy: "overwrite" | "create-new") => {
       const current = onlineCopyConfirm;
-      if (!current) {
-        return;
-      }
+      if (!current) return;
       setOnlineCopyConfirm(null);
       await runOnlineCopy({ ...current, strategy });
     },
     [onlineCopyConfirm, runOnlineCopy],
   );
-
   const closeOnlineCopyConfirm = useCallback(() => {
     setOnlineCopyConfirm(null);
   }, []);
@@ -462,9 +436,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
           failureText: "转本地失败",
           successText: `已转本地编辑副本：${name}（ComfyUI 工作流目录）`,
         });
-        if (result.ok) {
-          void load();
-        }
+        if (result.ok) void load();
       });
     },
     [runExportLocal, queryClient, trpc, exportMut, report, load],
@@ -475,9 +447,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (choice: LocalConflictChoice) => {
       const dialog = conflictDialog;
       setConflictDialog(null);
-      if (dialog === null || choice === "cancel") {
-        return;
-      }
+      if (dialog === null || choice === "cancel") return;
       await runExportLocal(dialog.id, async () => {
         const result = await runAsyncAction(
           () => exportMut.mutateAsync({ id: dialog.id, mode: choice }),
@@ -490,9 +460,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                 : "已另存为新名转本地",
           },
         );
-        if (result.ok) {
-          void load();
-        }
+        if (result.ok) void load();
       });
     },
     [conflictDialog, runExportLocal, exportMut, report, load],
@@ -508,20 +476,10 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (pending: { id: string; name: string; sourcePath: string }) => {
       setPendingLoading((state) => ({ ...state, [pending.id]: true }));
       const result = await runAsyncAction(
-        () =>
-          createMut.mutateAsync({
-            sourcePath: pending.sourcePath,
-            name: pending.name,
-          }),
-        {
-          report,
-          failureText: "载入失败",
-          successText: `已载入「${pending.name}」`,
-        },
+        () => createMut.mutateAsync({ sourcePath: pending.sourcePath, name: pending.name }),
+        { report, failureText: "载入失败", successText: `已载入「${pending.name}」` },
       );
-      if (result.ok) {
-        void load();
-      }
+      if (result.ok) void load();
       setPendingLoading((state) => {
         const cp = { ...state };
         delete cp[pending.id];

@@ -12,7 +12,10 @@ import {
 } from "~/components/ui/accordion";
 import { Button } from "~/components/ui/button";
 import { SelectChip } from "~/components/ui/select-chip";
+import { SelectMenu } from "~/components/ui/select-menu";
+import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
+import { uniqueSorted } from "~/lib/ordered-set";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
@@ -39,6 +42,15 @@ export function WorkflowDiffTab({
 }) {
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [nodeTypeFilter, setNodeTypeFilter] = useState<string>("all");
+  const [copyMsg, setCopyMsg] = useState<string | null>(null);
+  const copySummary = useCopyFeedback({
+    onSuccess: () => {
+      setCopyMsg("已复制");
+    },
+    onFailure: () => {
+      setCopyMsg(copyFailureText("复制摘要"));
+    },
+  });
 
   const nodeTypes = useMemo(() => {
     if (!diff) {
@@ -55,7 +67,7 @@ export function WorkflowDiffTab({
       if (node.beforeType) set.add(node.beforeType);
       if (node.afterType) set.add(node.afterType);
     }
-    return [...set].sort((a, b) => a.localeCompare(b));
+    return uniqueSorted([...set]);
   }, [diff]);
 
   const filtered = useMemo(() => {
@@ -170,34 +182,29 @@ export function WorkflowDiffTab({
               </SelectChip>
             ))}
             {nodeTypes.length > 0 && (
-              <label className="text-ink-faint flex items-center gap-1 text-xs">
-                节点类型
-                <select
-                  className="border-border bg-subtle rounded border px-1 py-0.5 text-xs"
-                  onChange={(e) => {
-                    setNodeTypeFilter(e.target.value);
-                  }}
-                  value={nodeTypeFilter}
-                >
-                  <option value="all">全部</option>
-                  {nodeTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SelectMenu
+                className="w-auto min-w-28 gap-x-1 rounded-full px-2 py-1 text-xs"
+                labels={Object.fromEntries([
+                  ["all", "全部节点类型"],
+                  ...nodeTypes.map((t) => [t, t]),
+                ])}
+                onChange={setNodeTypeFilter}
+                options={["all", ...nodeTypes]}
+                popoverMinWidth={180}
+                value={nodeTypeFilter}
+              />
             )}
             <div className="ml-auto flex gap-1">
               <Button
                 onClick={() => {
-                  void navigator.clipboard?.writeText(summaryText);
+                  setCopyMsg(null);
+                  copySummary(summaryText);
                 }}
                 size="sm"
                 variant="outline"
               >
-                <Copy aria-hidden="true" size={12} />
-                复制摘要
+                <Copy aria-hidden="true" data-icon="inline-start" size={12} />
+                {copyMsg ?? "复制摘要"}
               </Button>
               <Button
                 onClick={() => {
@@ -210,7 +217,7 @@ export function WorkflowDiffTab({
                 size="sm"
                 variant="outline"
               >
-                <Download aria-hidden="true" size={12} />
+                <Download aria-hidden="true" data-icon="inline-start" size={12} />
                 导出 JSON
               </Button>
             </div>

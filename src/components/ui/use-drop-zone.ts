@@ -127,7 +127,9 @@ export function useDropZone(
       if (expandDirectories && multiple) {
         void expandDroppedFiles(event.dataTransfer)
           .then(handleFiles)
-          .catch(() => onError("读取拖入的文件夹失败"));
+          .catch(() => {
+            onError("读取拖入的文件夹失败");
+          });
         return;
       }
       handleFiles([...event.dataTransfer.files]);

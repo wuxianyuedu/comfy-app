@@ -5,6 +5,7 @@
  *  与拖放漏斗；组件只留状态对象和 JSX。**只接受 ComfyUI 原始工作流格式（RAW）**：
  *  API 格式不是本应用支持的导入形态，RAW 转可执行 API 图由 comfy-cli 执行时完成。 */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeNeedle } from "~/lib/list-filter";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useDropZone } from "~/components/ui/use-drop-zone";
 import { runAsyncAction } from "~/lib/async-action";
@@ -178,7 +179,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
       setImportErr("");
       setImportWarn([]);
       setShowImport(true);
-      const known = new Set(existingNames.map((n) => n.trim().toLowerCase()).filter(Boolean));
+      const known = new Set(existingNames.map((n) => normalizeNeedle(n)).filter(Boolean));
       const results: Array<BatchImportResult> = [];
       for (const file of picked) {
         if (batchCancelRef.current) {

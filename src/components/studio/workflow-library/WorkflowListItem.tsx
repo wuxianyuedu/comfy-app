@@ -1,7 +1,9 @@
 import { Pin, Star } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { ListBadge } from "~/components/ui/list-badge";
+import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { cn } from "~/lib/utils";
@@ -74,13 +76,6 @@ export function WorkflowListItem({
   const shortPath = shortPathLabel(workflow.sourcePath);
   const modified = mtimeLabel(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
   const disambiguate = sameNameCount > 1;
-  const detailTitle = [
-    workflow.sourcePath ? `路径：${workflow.sourcePath}` : null,
-    modified ? `修改时间：${modified}` : null,
-    `ID：${workflow.id.slice(0, 8)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
 
   return (
     <div
@@ -93,49 +88,59 @@ export function WorkflowListItem({
           : "bg-subtle hover:border-border hover:bg-subtle border-transparent",
       )}
       onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
       role="treeitem"
       tabIndex={tabIndex}
-      title={detailTitle}
+      {...simpleKeyHandler(["Enter", "Space"], () => {
+        onClick();
+      })}
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           {onTogglePin && (
-            <button
+            <Button
               aria-label={pinned ? `取消置顶 ${workflow.name}` : `置顶 ${workflow.name}`}
               className={cn(
-                "shrink-0 rounded p-0.5",
+                "h-6 w-6 shrink-0 rounded p-0.5",
                 pinned ? "text-primary" : "text-ink-faint hover:text-ink",
               )}
               onClick={(e) => {
                 e.stopPropagation();
                 onTogglePin();
               }}
+              size="icon"
               type="button"
+              variant="ghost"
             >
-              <Pin aria-hidden="true" className={pinned ? "fill-current" : ""} size={12} />
-            </button>
+              <Pin
+                aria-hidden="true"
+                className={pinned ? "fill-current" : ""}
+                data-icon="inline-start"
+                size={12}
+              />
+            </Button>
           )}
           {onToggleFavorite && (
-            <button
+            <Button
               aria-label={favorite ? `取消收藏 ${workflow.name}` : `收藏 ${workflow.name}`}
               className={cn(
-                "shrink-0 rounded p-0.5",
+                "h-6 w-6 shrink-0 rounded p-0.5",
                 favorite ? "text-warning" : "text-ink-faint hover:text-ink",
               )}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleFavorite();
               }}
+              size="icon"
               type="button"
+              variant="ghost"
             >
-              <Star aria-hidden="true" className={favorite ? "fill-current" : ""} size={12} />
-            </button>
+              <Star
+                aria-hidden="true"
+                className={favorite ? "fill-current" : ""}
+                data-icon="inline-start"
+                size={12}
+              />
+            </Button>
           )}
           <Hint label={workflow.name}>
             <span
