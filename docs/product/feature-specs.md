@@ -635,6 +635,15 @@
   `src/lib/workflow/builtin-model-tags.server.ts`、
   `src/components/studio/ModelTagManager.tsx`、
   `src/components/studio/workflow-library/sections/MetaEditor.tsx`
+- 工作流库左栏树（#5869）：「按来源」布局的**磁盘 / 官方 / 云端**三大类恒定
+  渲染，某类无数据时该类下显示「暂无工作流」空态，不再整类消失；一级分组头
+  与二级用途分组头拉开视觉层次（一级带边框 + 更亮字 + 胶囊计数，二级轻量缩进）。
+  官方工作流的身份由**版本库固件目录**（`src/lib/workflow/builtin-workflows/`）
+  里的 id 判定，不是宽泛的 `origin=official`（本机另存出的 official 行不算固件）：
+  开发检出把本地工作流「存为官方版」时整行内容原子写回固件目录、随版本库发布，
+  改过的固件行也在保存时写回；正式包对固件行的 `update` / `delete` /
+  `updateFromJson` / `convertToOfficial` 一律 `PRECONDITION_FAILED` 拒绝，
+  不靠 UI 藏按钮（服务端闸门）。
 
 #### FR-WF-10 调试运行（只跑到指定输出）
 

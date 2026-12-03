@@ -16,6 +16,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
+import type * as BuiltinWorkflowStore from "~/lib/workflow/builtin-workflows/store.server";
 
 const { getSettingsMock } = vi.hoisted(() => ({
   getSettingsMock: vi.fn(() => ({ comfyuiPath: "" })),
@@ -48,6 +49,19 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
 /* 不读真实 .env：否则本机 LOCAL_WORKFLOWS_PATH 会把真实目录扫进 localPending，
  * 污染「localPending 恰好含这一个文件」的断言。 */
 vi.mock("~/lib/envfile", () => ({ readEnvVar: () => null }));
+/* 官方固件写回是真实落盘（#5869），本文件只验「另存为官方」的 DB 复制语义，
+ * 固件写回的落盘行为由 store.server 的专项测试覆盖 —— 这里打桩，避免测试
+ * 把带桩 RAW 的工作流写进仓库固件目录。 */
+vi.mock("~/lib/workflow/builtin-workflows/store.server", async (importOriginal) => {
+  const mod = await importOriginal<typeof BuiltinWorkflowStore>();
+  return {
+    ...mod,
+    saveBuiltinWorkflow: vi.fn(() =>
+      Promise.resolve({ saved: true, key: "fixture", relPath: "fixture.json" }),
+    ),
+    isOfficialFirmwareId: vi.fn(() => Promise.resolve(false)),
+  };
+});
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
