@@ -7,12 +7,15 @@
 import "server-only";
 
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { BUILTIN_WORKFLOWS, validateBuiltinWorkflow } from "./registry";
+import { validateBuiltinWorkflow } from "./registry";
+import { readBuiltinWorkflowSeeds } from "./store.server";
 
 export async function ensureBuiltinWorkflows(userId: string): Promise<void> {
-  const problems = BUILTIN_WORKFLOWS.flatMap(validateBuiltinWorkflow);
+  /* 开发检出读磁盘上的全部固件（含「存为官方版」新写回的），正式包回落编译快照。 */
+  const seeds = await readBuiltinWorkflowSeeds();
+  const problems = seeds.flatMap(validateBuiltinWorkflow);
   if (problems.length > 0) {
     throw new Error(`内置工作流固件不一致：${problems.join("；")}`);
   }
-  await workflowTemplateRepository.ensureBuiltIns(userId, BUILTIN_WORKFLOWS);
+  await workflowTemplateRepository.ensureBuiltIns(userId, seeds);
 }
