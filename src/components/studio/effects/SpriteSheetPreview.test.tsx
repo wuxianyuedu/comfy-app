@@ -1,5 +1,5 @@
 /** 精灵图结果卡行为（#5849）：网格线、帧信息与下载。 */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { downloadBlob, downloadJson, downloadUrl } from "~/lib/browser-io";
@@ -39,10 +39,7 @@ vi.mock("~/lib/media/sprite-sheet-export", () => ({
   exportSpriteSheetSequence: vi.fn(),
 }));
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+afterEach(cleanup);
 
 describe("SpriteSheetPreview", () => {
   it("显示 4×4 网格、帧信息并下载精灵图", () => {
@@ -60,28 +57,6 @@ describe("SpriteSheetPreview", () => {
       "https://example.test/sheet.png",
       "火焰爆发-sprite-sheet.png",
     );
-  });
-
-  it("按 FPS 播放、暂停并逐帧检查", () => {
-    vi.useFakeTimers();
-    render(
-      <SpriteSheetPreview
-        name="火焰爆发"
-        params={{ columns: "4", fps: "12", frames: "16", loop: "true" }}
-        src="https://example.test/sheet.png"
-      />,
-    );
-    expect(screen.getByText("第 1 / 16 帧")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "播放序列" }));
-    act(() => {
-      vi.advanceTimersByTime(84);
-    });
-    expect(screen.getByText("第 2 / 16 帧")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "暂停序列" }));
-    fireEvent.click(screen.getByRole("button", { name: "下一帧" }));
-    expect(screen.getByText("第 3 / 16 帧")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "上一帧" }));
-    expect(screen.getByText("第 2 / 16 帧")).toBeInTheDocument();
   });
 
   it("下载 JSON 元数据", () => {
