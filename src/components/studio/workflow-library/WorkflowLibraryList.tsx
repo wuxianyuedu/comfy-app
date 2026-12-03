@@ -9,35 +9,31 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { textHandler } from "~/lib/form-props";
-import { AlertTriangle, Download, LayoutGrid, List, Search, X } from "lucide-react";
+
+import { AlertTriangle, Download, LayoutGrid, List } from "lucide-react";
 import {
   deriveFormatFlags,
-  formatStorageUsage,
-  formatStorageUsageDetail,
   sourceOf,
   storageUsageByLocation,
   type PendingRow,
-  type StorageUsage,
   type WorkflowRow,
 } from "./workflow-library-config";
-import { Hint } from "~/components/ui/hint";
-import { Button } from "~/components/ui/button";
 
-import { Input } from "~/components/ui/input";
+import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
+
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
-import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
-import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { EmptyState } from "~/components/ui/empty-state";
 import { StatusDot } from "~/components/ui/status-dot";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
-import { WorkflowBatchBar, WorkflowBatchToggle } from "./WorkflowBatchBar";
+import { WorkflowBatchBar } from "./WorkflowBatchBar";
+import { WorkflowListHeader } from "./WorkflowListHeader";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
@@ -68,27 +64,6 @@ function pickWorkflowItem(
 function readStoredLayout(): WorkflowTreeLayoutId {
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
   return WORKFLOW_TREE_LAYOUTS.find((layout) => layout.id === raw)?.id ?? "source";
-}
-
-/**
- * 一枚「数据存放位置」徽标 + 一行「里面是什么」的简述（#5686）。
- *
- * 徽标的悬浮说明给的是**落点**（目录 / 表名），这一行给的是**内容概况**
- * （共几个、按用途怎么分）—— 两句合起来才是「我该往哪边找」。一行放不下时
- * 文字截断，完整明细走悬浮提示（用 `ui/hint`，不写原生 title）。
- */
-function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsage }) {
-  const summary = formatStorageUsage(usage);
-  return (
-    <p className="flex min-w-0 items-center gap-1.5">
-      <DataLocationBadge id={id} />
-      <Hint label={formatStorageUsageDetail(usage)}>
-        <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate">
-          {summary}
-        </TruncatedText>
-      </Hint>
-    </p>
-  );
 }
 
 type WorkflowLibraryListProps = {
@@ -681,41 +656,14 @@ export function WorkflowLibraryList({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      <div className="border-border-subtle shrink-0 border-b p-3">
-        <div className="relative">
-          <Search className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-          <Input
-            className="border-border bg-subtle text-ink-bright placeholder:text-ink-fainter focus-visible:border-primary-500/40 h-8 w-full rounded-lg border pr-8 pl-8 text-xs"
-            onChange={textHandler(onSearchChange)}
-            placeholder="搜索名称、模型、路径、模式…"
-            type="text"
-            value={search}
-          />
-          {search !== "" && (
-            <Button
-              aria-label="清空搜索"
-              className="text-ink-fainter hover:text-ink-bright absolute top-1/2 right-1.5 size-6 -translate-y-1/2 rounded-md p-0"
-              onClick={() => {
-                onSearchChange("");
-              }}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <X className="size-3.5" data-icon="inline-start" />
-            </Button>
-          )}
-        </div>
-        {/* 两枚「数据存放位置」徽标各带一行简述（#5686）：徽标只答「存在哪儿」，
-            这一行答「里面是什么」—— 每个落点里的工作流按用途分堆后的条数，
-            用户据此判断该往哪边找，不必先扫一遍整棵树。 */}
-        <div className="mt-2 flex flex-col gap-1">
-          <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
-          <StorageUsageLine id="workflow-library-db" usage={usage.database} />
-        </div>
-        {!empty && onToggleSelectionMode !== undefined && (
-          <WorkflowBatchToggle onToggle={onToggleSelectionMode} selectionMode={selectionMode} />
-        )}
-      </div>
+      <WorkflowListHeader
+        empty={empty}
+        onSearchChange={onSearchChange}
+        onToggleSelectionMode={onToggleSelectionMode}
+        search={search}
+        selectionMode={selectionMode}
+        usage={usage}
+      />
       {dragActive && (
         <p
           className="border-info/30 bg-info/10 text-info-strong text-2xs border-b px-3 py-1.5 text-center"
