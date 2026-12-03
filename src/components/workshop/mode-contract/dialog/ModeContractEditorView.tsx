@@ -21,6 +21,7 @@ import {
 } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
@@ -79,7 +80,7 @@ export function ModeContractEditorView({
         {/* 左栏：分类树（自己的滚动条，不推正文）。 */}
         <nav
           aria-label="模式契约导航"
-          className="custom-scrollbar w-48 shrink-0 overflow-y-auto pb-2"
+          className="border-border-subtle bg-surface-1/60 custom-scrollbar w-56 shrink-0 overflow-y-auto rounded-xl border p-3"
         >
           {/* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
               后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */}
@@ -102,7 +103,7 @@ export function ModeContractEditorView({
         </nav>
 
         {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
-        <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
+        <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
           {draft ? (
             <ModeContractDraftPanel
               appRuntime={appRuntime}
@@ -157,12 +158,29 @@ function ModeContractDraftPanel({
        ⇒ §3.14.2 的近接判据不成立，读者分不出哪一块是哪一块。现在容器**只在最外层**
        画一次，块与块之间只留一条 `divide-y` + 一档更大的留白：分组靠分隔与留白，
        不靠重复的边框（§3.16.2 第 1 条：卡片不套卡片）。 */
-    <section className="border-border bg-surface rounded-xl border p-4">
-      <div className="border-border flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
-        <h4 className="text-ink text-sm font-semibold">
-          {contractModeLabel(draft.mode)} 的统一对外参数
-          <span className="text-muted-foreground/60 text-2xs ml-1.5 font-mono">{draft.mode}</span>
-        </h4>
+    <section className="border-border bg-surface rounded-xl border p-5 shadow-sm">
+      <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-ink-bright text-base font-semibold">
+              {contractModeLabel(draft.mode)} 的统一对外参数
+              <span className="text-muted-foreground/70 text-2xs ml-1.5 font-mono">
+                {draft.mode}
+              </span>
+            </h4>
+            <Badge size="pill-md" tone={customized ? "warning" : "success"}>
+              {customized ? "已改" : "默认"}
+            </Badge>
+          </div>
+          <p className="text-ink-faint text-xs">
+            统一对外参数 · {draft.inputs.length} 个输入口 · 修改即自动保存
+          </p>
+        </div>
+        <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
+          <span className="tabular-nums">
+            {usage?.workflows ?? 0} 条工作流 · {usage?.models ?? 0} 个适配器
+          </span>
+        </div>
       </div>
 
       <div className="divide-border divide-y">
@@ -363,7 +381,7 @@ function ModeContractDraftPanel({
 function ContractSection({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="flex flex-col gap-4 pt-5 pb-5 first:pt-0 last:pb-0"
+      className="flex flex-col gap-5 pt-6 pb-6 first:pt-1 last:pb-1"
       data-slot="contract-section"
     >
       {children}
@@ -395,7 +413,7 @@ function ContractInputRow({
 
   return (
     <div
-      className="border-border bg-bg flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
+      className="border-border-subtle bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors"
       draggable
       onDragOver={(event) => {
         event.preventDefault();
@@ -435,8 +453,10 @@ function ContractInputRow({
           }
           wrap
         >
-          <span className="text-ink min-w-0 cursor-help text-sm">
-            <span className="text-muted-foreground mr-1 tabular-nums">{index + 1}.</span>
+          <span className="text-ink-bright min-w-0 cursor-help text-sm">
+            <span className="bg-subtle text-ink-muted text-2xs mr-1.5 rounded-md px-1.5 py-0.5 font-medium tabular-nums">
+              {index + 1}
+            </span>
             <LabelWithId id={input} label={label} />
             {kind && (
               <span className="text-muted-foreground bg-subtle border-border-strong text-2xs ml-2 rounded border px-1.5 py-0.5">
