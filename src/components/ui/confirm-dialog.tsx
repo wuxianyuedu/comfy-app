@@ -23,6 +23,10 @@ export type ConfirmDialogProps = {
   danger?: boolean;
   /** 可选的描述文字（支持换行）。 */
   description?: React.ReactNode;
+  /** 第三按钮禁用。 */
+  extraDisabled?: boolean;
+  /** 可选第三按钮（放在取消与确认之间），用于“放弃/另一个动作”。 */
+  extraLabel?: string;
   /**
    * 可选小图标，显示在标题旁。默认取与 `danger` 变体
    * 匹配的字符；传节点可覆盖。
@@ -31,6 +35,8 @@ export type ConfirmDialogProps = {
   onClose: () => void;
   /** 用户确认时触发。 */
   onConfirm: () => void;
+  /** 第三按钮点击。 */
+  onExtra?: () => void;
   open: boolean;
   /** 为 true 时确认按钮禁用。异步操作很有用。 */
   pending?: boolean;
@@ -53,6 +59,9 @@ export function ConfirmDialog({
   pending = false,
   onConfirm,
   icon,
+  extraLabel,
+  onExtra,
+  extraDisabled = false,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
   // 每个实例一个唯一 id —— 写死 "modal-dialog-title" 会在
@@ -135,6 +144,17 @@ export function ConfirmDialog({
             >
               {cancelLabel}
             </Button>
+            {extraLabel && onExtra && (
+              <Button
+                className="px-4 text-sm font-medium"
+                disabled={pending || extraDisabled}
+                onClick={onExtra}
+                size="lg"
+                variant="outline"
+              >
+                {extraLabel}
+              </Button>
+            )}
             <Button
               className="gap-1.5 px-4 text-sm font-semibold"
               disabled={pending}

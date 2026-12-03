@@ -67,14 +67,23 @@ export function workshopInputLabel(type: WorkshopInputType): string {
   return WORKSHOP_INPUT_TYPES.find((t) => t.type === type)?.label ?? type;
 }
 
+/** 固定值的取值（#5765）：保留 JSON 标量类型，旧字符串数据兼容。 */
+export type AdapterConstantValue =
+  | string
+  | number
+  | boolean
+  | null
+  | unknown[]
+  | Record<string, unknown>;
+
 /** 一种远端模式在工坊下的适配器。 */
 export type RemoteModeAdapter = {
-  /** 固定值字段（#3590）：每次请求都原样带上的请求体键值（如 Agnes 视频接口
+  /** 固定值字段（#3590/#5765）：每次请求都原样带上的请求体键值（如 Agnes 视频接口
    *  必填的 mode:"text" / size:"720P"）。它们不是用户输入，适配器层给不出
    *  「统一输入」的表达（各输入类型都是每次请求的值），所以单列一栏。
    *  合并顺序：先常量、后输入映射 —— 同名字段让输入映射赢（用户当次给值
    *  比写死的更具体）。缺省 / 空数组 = 没有常量。 */
-  constants?: Array<{ field: string; value: string }>;
+  constants?: Array<{ field: string; value: AdapterConstantValue }>;
   /** 统一输入 → 请求体字段名。同一类型只能出现一次。 */
   inputs: Array<{ field: string; type: WorkshopInputType }>;
   /** 工作流库定义的模式码（T2I / I2I / D2I … T2V / I2V …）。 */
@@ -223,9 +232,9 @@ export function parseRemoteModeAdapters(raw: unknown): Array<RemoteModeAdapter> 
     seen.add(mode);
     const outputField = typeof rec.outputField === "string" ? rec.outputField.trim() : "";
     /* 固定值字段：field 非空才算一行；同名字段保留**先到的那条**（与 inputs
-     * 的「同一类型只留一行」同精神）；value 原样保留（空串也合法 —— 有些
-     * 接口就是要显式的空值）。坏行丢弃不报错（库里一行写坏不该让整条消失）。 */
-    const constants: Array<{ field: string; value: string }> = [];
+     * 的「同一类型只留一行」同精神）。value 保留 JSON 类型（#5765：数字/布尔/null/
+     * JSON 标量不再被压成字符串）；空串也合法。坏行丢弃不报错。 */
+    const constants: Array<{ field: string; value: AdapterConstantValue }> = [];
     if (Array.isArray(rec.constants)) {
       for (const row of rec.constants) {
         if (!isRecord(row)) {
@@ -237,12 +246,19 @@ export function parseRemoteModeAdapters(raw: unknown): Array<RemoteModeAdapter> 
           continue;
         }
         const raw = r.value;
-        /* value 只收字符串 / 数字 / 布尔（JSON 里的标量）；对象 / 数组不是
-         * 「固定值」该有的形状，整行丢弃而不是 String() 出 [object Object]。 */
-        if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") {
+        if (
+          typeof raw === "string" ||
+          typeof raw === "number" ||
+          typeof raw === "boolean" ||
+          raw === null
+        ) {
+          constants.push({ field, value: raw });
           continue;
         }
-        constants.push({ field, value: String(raw) });
+        /* JSON 对象/数组：保留可序列化值（UI 的 JSON 类型可产出）。 */
+        if (Array.isArray(raw) || isRecord(raw)) {
+          constants.push({ field, value: raw as AdapterConstantValue });
+        }
       }
     }
     out.push({

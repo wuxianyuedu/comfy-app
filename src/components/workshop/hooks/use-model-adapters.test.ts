@@ -243,3 +243,36 @@ describe("useModelAdapters：保存为官方预制（#5401）", () => {
     expect(result.current.officialEditable).toBe(true);
   });
 });
+describe("useModelAdapters：dirty 与切换守卫（#5761/#5770）", () => {
+  it("编辑后 dirty=true，切模型设 pendingAction，保存后 dirty=false", async () => {
+    adaptersByName["agnes-image"] = {
+      endpointPath: "",
+      adapters: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "" }],
+    };
+    adaptersByName["sora-video"] = { endpointPath: "", adapters: [] };
+    const { result } = renderAdapters();
+    await expect.poll(() => result.current.candidates).toHaveLength(2);
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    await expect.poll(() => result.current.selectedModel).toBe("agnes-image");
+    expect(result.current.dirty).toBe(false);
+
+    act(() => {
+      result.current.addMode("I2I");
+    });
+    expect(result.current.dirty).toBe(true);
+
+    act(() => {
+      result.current.selectModel("sora-video");
+    });
+    expect(result.current.pendingAction).toEqual({ kind: "switch", name: "sora-video" });
+    expect(result.current.selectedModel).toBe("agnes-image");
+
+    act(() => {
+      result.current.discardPending();
+    });
+    await expect.poll(() => result.current.selectedModel).toBe("sora-video");
+    expect(result.current.pendingAction).toBeNull();
+  });
+});

@@ -39,11 +39,19 @@ export type AdapterSummary = {
   official: boolean;
 };
 
+export type AdapterPendingAction = { kind: "switch"; name: string } | { kind: "reset" };
+
 export type ModelAdaptersController = {
   /** 给选中模型追加一个模式的适配器草稿（预填该模式的默认输入清单）。 */
   addMode: (mode: string) => void;
+  /** 取消待确认动作（#5761）。 */
+  cancelPending: () => void;
   /** 可配置适配器的远端模型（kind=image / video）。 */
   candidates: Array<AdapterCandidate>;
+  /** 当前草稿相对已保存基线是否有改动（#5770）。 */
+  dirty: boolean;
+  /** 放弃未保存改动并执行待确认动作（#5761）。 */
+  discardPending: () => void;
   /** 当前选中模型的适配器草稿（选中变化时自动播种）。 */
   draft: Array<RemoteModeAdapter>;
   loading: boolean;
@@ -54,11 +62,17 @@ export type ModelAdaptersController = {
   officialEditable: boolean;
   /** 保存为官方预制的忙碌位（与 DB 保存各自独立）。 */
   officialSaving: boolean;
-  /** 还原默认：丢弃本地草稿，回到服务端当前存档（ISSUE #3741）。 */
+  /** 切模型 / 还原默认的待确认动作（#5761）。 */
+  pendingAction: AdapterPendingAction | null;
+  /** 还原默认：请求二次确认（#5761/#5770）。 */
   reset: () => void;
-  save: () => Promise<void>;
+  save: () => Promise<boolean>;
   /** 把当前草稿写进入库官方基线（开发期显式动作，随代码提交才随包分发）。 */
+  /** 当前模型已保存的生效基线（#5761/#5770/#5767 diff 用）。 */
+  savedBaseline: Array<RemoteModeAdapter>;
   saveOfficial: () => Promise<void>;
+  /** 保存后继续执行待确认动作（#5761）。 */
+  savePending: () => Promise<void>;
   saving: boolean;
   selectedModel: string;
   selectModel: (name: string) => void;
@@ -75,7 +89,16 @@ export function useModelAdapters(): ModelAdaptersController {
   /* 概览：哪些模型已经配了适配器（保存后失效重取，「已配」标记跟着亮）。 */
   const summaryQ = useQuery(trpc.llm.workshopAdaptersSummary.queryOptions());
   const [selectedModel, setSelectedModel] = useState("");
-  const [draft, setDraft] = useState<Array<RemoteModeAdapter>>([]);
+  const [draft, setDraftState] = useState<Array<RemoteModeAdapter>>([]);
+  /** 当前模型的「已保存基线」（#5761/#5770）：与 draft 比较得 dirty。 */
+  const [baseline, setBaseline] = useState<Array<RemoteModeAdapter>>([]);
+  /** 按模型缓存草稿（#5761）：切走再切回能恢复未保存改动。 */
+  const draftCacheRef = React.useRef<Map<string, Array<RemoteModeAdapter>>>(new Map());
+  const baselineCacheRef = React.useRef<Map<string, Array<RemoteModeAdapter>>>(new Map());
+  /** 切模型 / 还原默认时的待确认动作（#5761）。 */
+  const [pendingAction, setPendingAction] = useState<
+    { kind: "switch"; name: string } | { kind: "reset" } | null
+  >(null);
   /* 忙碌位走唯一出口（规范 16 §16.2.4.71）。 */
   const saveBusy = useBusyAction();
   const [message, setMessage] = useState<{
@@ -118,19 +141,54 @@ export function useModelAdapters(): ModelAdaptersController {
   /* 存档查询结果 → 本地草稿（渲染期播种，React 19 模式，见 §17.2）。
    * 记账用「本轮选中模型是否已播种过、播种时结果是否已到达」，而不是
    * `draft.length === 0`——后者在用户把适配器**删空**后恒真，会被反复灌回
-   * （表现为删不掉）；只播种一次也保留了「不覆盖用户编辑」的原意。 */
+   * （表现为删不掉）；只播种一次也保留了「不覆盖用户编辑」的原意。
+   * #5761：切模型时若有缓存草稿，优先恢复（切回来能恢复未保存改动）。 */
   const fetchedDoc = adaptersQ.data;
   const fetchedTag = fetchedDoc ? JSON.stringify(fetchedDoc) : "";
   const [seeded, setSeeded] = useState<{ model: string; tag: string } | null>(null);
+  /* oxlint-disable react/refs -- 渲染期播种读缓存（React 19 模式），写入只在事件/回调 */
   if (selectedModel && seeded?.model !== selectedModel) {
-    // 切换选中模型：用当前（可能还没回来的）结果播种一次。
+    const cachedDraft = draftCacheRef.current.get(selectedModel);
+    const cachedBaseline = baselineCacheRef.current.get(selectedModel);
+    const nextBaseline = cachedBaseline ?? parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
+    const nextDraft = cachedDraft ?? parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
     setSeeded({ model: selectedModel, tag: fetchedTag });
-    setDraft(parseRemoteModeAdapters(fetchedDoc?.adapters ?? []));
+    setBaseline(nextBaseline);
+    setDraftState(nextDraft);
   } else if (selectedModel && seeded?.tag === "" && fetchedTag) {
     // 查询晚于选中到达：首次结果落地时补种一次（之后不再覆盖用户编辑）。
-    setSeeded({ model: selectedModel, tag: fetchedTag });
-    setDraft(parseRemoteModeAdapters(fetchedDoc?.adapters ?? []));
+    // 若用户已在该模型上编辑过（有缓存），不覆盖。
+    if (draftCacheRef.current.has(selectedModel)) {
+      setSeeded({ model: selectedModel, tag: fetchedTag });
+    } else {
+      const next = parseRemoteModeAdapters(fetchedDoc?.adapters ?? []);
+      setSeeded({ model: selectedModel, tag: fetchedTag });
+      setBaseline(next);
+      setDraftState(next);
+      baselineCacheRef.current.set(selectedModel, next);
+    }
   }
+  /* oxlint-enable react/refs */
+
+  const dirty = React.useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(baseline),
+    [draft, baseline],
+  );
+
+  /** 编辑草稿：更新缓存并清掉旧的成功消息（#5770）。 */
+  const setDraft = useCallback<React.Dispatch<React.SetStateAction<Array<RemoteModeAdapter>>>>(
+    (next) => {
+      setDraftState((prev) => {
+        const resolved = typeof next === "function" ? next(prev) : next;
+        if (selectedModel) {
+          draftCacheRef.current.set(selectedModel, resolved);
+        }
+        return resolved;
+      });
+      setMessage((prev) => (prev?.kind === "ok" ? null : prev));
+    },
+    [selectedModel],
+  );
 
   const saveMutation = useMutation(trpc.llm.workshopAdaptersSave.mutationOptions());
   /* 保存为官方预制（ISSUE #5401）：写 `model-adapter-defaults.json`。忙碌位与
@@ -138,11 +196,26 @@ export function useModelAdapters(): ModelAdaptersController {
   const saveOfficialMutation = useMutation(trpc.llm.workshopAdaptersSaveOfficial.mutationOptions());
   const officialBusy = useBusyAction();
 
-  const selectModel = useCallback((name: string) => {
+  const applySelectModel = useCallback((name: string) => {
+    setPendingAction(null);
     setSelectedModel(name);
-    setDraft([]);
     setMessage(null);
+    // draft/baseline 由渲染期播种逻辑接管（含缓存恢复）。
   }, []);
+
+  const selectModel = useCallback(
+    (name: string) => {
+      if (name === selectedModel) {
+        return;
+      }
+      if (dirty) {
+        setPendingAction({ kind: "switch", name });
+        return;
+      }
+      applySelectModel(name);
+    },
+    [selectedModel, dirty, applySelectModel],
+  );
 
   const addMode = useCallback(
     (mode: string) => {
@@ -166,12 +239,12 @@ export function useModelAdapters(): ModelAdaptersController {
             ],
       );
     },
-    [modeContracts.configured, modeContracts.contracts],
+    [modeContracts.configured, modeContracts.contracts, setDraft],
   );
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<boolean> => {
     if (!selectedModel) {
-      return;
+      return false;
     }
     setMessage(null);
     try {
@@ -192,16 +265,22 @@ export function useModelAdapters(): ModelAdaptersController {
       await queryClient.invalidateQueries({
         queryKey: trpc.llm.workshopAdaptersSummary.queryKey(),
       });
-      setDraft(parseRemoteModeAdapters(saved.adapters));
+      const next = parseRemoteModeAdapters(saved.adapters);
+      setDraftState(next);
+      setBaseline(next);
+      draftCacheRef.current.set(selectedModel, next);
+      baselineCacheRef.current.set(selectedModel, next);
       setMessage({
         kind: "ok",
         text: `已保存 ${selectedModel} 的模式适配器。`,
       });
+      return true;
     } catch (error) {
       setMessage({
         kind: "err",
         text: errorMessage(error, "保存失败"),
       });
+      return false;
     }
   }, [selectedModel, draft, saveMutation, saveBusy, queryClient, trpc]);
 
@@ -227,7 +306,11 @@ export function useModelAdapters(): ModelAdaptersController {
       await queryClient.invalidateQueries({
         queryKey: trpc.llm.workshopAdaptersSummary.queryKey(),
       });
-      setDraft(parseRemoteModeAdapters(saved.doc.adapters));
+      const next = parseRemoteModeAdapters(saved.doc.adapters);
+      setDraftState(next);
+      setBaseline(next);
+      draftCacheRef.current.set(selectedModel, next);
+      baselineCacheRef.current.set(selectedModel, next);
       setMessage({
         kind: "ok",
         text: `已把 ${selectedModel} 的适配器存为官方预制（${saved.relPath}）· 记得随代码提交。`,
@@ -240,28 +323,80 @@ export function useModelAdapters(): ModelAdaptersController {
     }
   }, [selectedModel, draft, saveOfficialMutation, officialBusy, queryClient, trpc]);
 
-  /* 还原默认（ISSUE #3741）：回到服务端当前存档——没有存档就是空草稿。 */
-  const reset = useCallback(() => {
-    setDraft(parseRemoteModeAdapters(adaptersQ.data?.adapters ?? []));
+  /* 还原默认（ISSUE #3741/#5761）：回到服务端当前存档——二次确认后才执行。 */
+  const executeReset = useCallback(() => {
+    const next = parseRemoteModeAdapters(adaptersQ.data?.adapters ?? []);
+    setDraftState(next);
+    if (selectedModel) {
+      draftCacheRef.current.set(selectedModel, next);
+    }
     setMessage(null);
-  }, [adaptersQ.data]);
+    setPendingAction(null);
+  }, [adaptersQ.data, selectedModel]);
+
+  const reset = useCallback(() => {
+    if (!selectedModel) {
+      return;
+    }
+    setPendingAction({ kind: "reset" });
+  }, [selectedModel]);
+
+  const cancelPending = useCallback(() => setPendingAction(null), []);
+
+  const discardPending = useCallback(() => {
+    const action = pendingAction;
+    if (!action) {
+      return;
+    }
+    if (action.kind === "switch") {
+      setDraftState(baseline);
+      if (selectedModel) {
+        draftCacheRef.current.set(selectedModel, baseline);
+      }
+      applySelectModel(action.name);
+      return;
+    }
+    executeReset();
+  }, [pendingAction, baseline, selectedModel, applySelectModel, executeReset]);
+
+  const savePending = useCallback(async () => {
+    const action = pendingAction;
+    if (!action) {
+      return;
+    }
+    const ok = await save();
+    if (!ok) {
+      return;
+    }
+    if (action.kind === "switch") {
+      applySelectModel(action.name);
+      return;
+    }
+    setPendingAction(null);
+  }, [pendingAction, save, applySelectModel]);
 
   return {
+    addMode,
+    cancelPending,
     candidates,
+    dirty,
+    discardPending,
+    draft,
+    loading: configQ.isLoading,
+    message,
+    modeContracts,
     officialEditable: summaryQ.data?.officialEditable ?? false,
     officialSaving: officialBusy.busy,
-    saveOfficial,
-    loading: configQ.isLoading,
-    modeContracts,
-    draft,
-    setDraft,
+    pendingAction,
     reset,
-    selectModel,
-    selectedModel,
-    addMode,
     save,
+    saveOfficial,
+    savePending,
     saving: saveBusy.busy,
-    message,
+    selectedModel,
+    selectModel,
+    setDraft,
+    savedBaseline: baseline,
     summary: summaryQ.data?.models ?? [],
   };
 }

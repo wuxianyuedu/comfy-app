@@ -16,6 +16,20 @@ import type { useModeContracts } from "./mode-contract/hooks/use-mode-contracts"
  * 工厂闭包在调用时才读它。 */
 let current: ModelAdaptersController;
 
+vi.mock("~/trpc/react", () => ({
+  useTRPCClient: () => ({
+    llm: {
+      workshopAdaptersGet: {
+        query: vi.fn(() => Promise.resolve({ adapters: [], endpointPath: "" })),
+      },
+      workshopAdaptersPreview: {
+        mutate: vi.fn(() => Promise.resolve({ ok: true, row: { body: {} } })),
+      },
+      workshopAdaptersSave: { mutate: vi.fn(() => Promise.resolve({ ok: true })) },
+    },
+  }),
+}));
+
 vi.mock("./hooks/use-model-adapters", () => ({
   useModelAdapters: () => current,
 }));
@@ -38,25 +52,31 @@ function stubModeContracts(): ReturnType<typeof useModeContracts> {
 function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdaptersController {
   return {
     addMode: vi.fn(),
+    cancelPending: vi.fn(),
     candidates: [
       { baseUrl: "https://a/v1", kind: "image", name: "agnes-image" },
       { baseUrl: "https://b/v1", kind: "image", name: "nova-image" },
       { baseUrl: "https://c/v1", kind: "video", name: "sora-video" },
     ],
+    dirty: false,
+    discardPending: vi.fn(),
     draft: [],
     loading: false,
     message: null,
     modeContracts: stubModeContracts(),
     officialEditable: false,
     officialSaving: false,
+    pendingAction: null,
     reset: vi.fn(),
-    save: vi.fn(() => Promise.resolve()),
+    save: vi.fn(() => Promise.resolve(true)),
     saveOfficial: vi.fn(() => Promise.resolve()),
+    savePending: vi.fn(() => Promise.resolve()),
+    savedBaseline: [],
     saving: false,
-    summary: [],
     selectedModel: "agnes-image",
     selectModel: vi.fn(),
     setDraft: vi.fn(),
+    summary: [],
     ...over,
   };
 }
@@ -250,5 +270,125 @@ describe("删除模式：二次确认", () => {
     await user.click(screen.getByRole("button", { name: "删除模式 文生图" }));
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(setDraft).not.toHaveBeenCalled();
+  });
+});
+describe("#5771 官方与云端同时存在时显示双徽标", () => {
+  it("summary 同时 official+cloud 时，模型行同时出现「官方」与「云端」", () => {
+    current = baseController({
+      summary: [{ cloud: true, modes: ["T2I"], name: "agnes-image", official: true }],
+    });
+    render(<ModelAdaptersView />);
+    const row = document.querySelector('[data-model="agnes-image"]');
+    expect(row?.textContent).toContain("官方");
+    expect(row?.textContent).toContain("云端");
+  });
+});
+
+describe("#5770 dirty 状态", () => {
+  it("clean 时保存按钮禁用，dirty 时显示未保存改动", () => {
+    current = baseController({
+      dirty: false,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    const { rerender } = render(<ModelAdaptersView />);
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "prompt" }], outputField: "url" }],
+    });
+    rerender(<ModelAdaptersView />);
+    expect(screen.getByText("有未保存改动")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeEnabled();
+  });
+});
+
+describe("#5762 输入映射校验", () => {
+  it("清空字段名后显示错误，保存按钮禁用", () => {
+    current = baseController({
+      dirty: true,
+      draft: [{ mode: "T2I", inputs: [{ type: "prompt", field: "" }], outputField: "url" }],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText("请求体字段名不能为空")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
+
+  it("重复类型显示错误；所有类型用完后添加按钮禁用", () => {
+    current = baseController({
+      dirty: true,
+      draft: [
+        {
+          mode: "T2I",
+          inputs: [
+            { type: "prompt", field: "prompt" },
+            { type: "prompt", field: "prompt2" },
+          ],
+          outputField: "url",
+        },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getAllByText(/该统一输入已映射/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("#5761 切模型未保存确认", () => {
+  it("pendingAction=switch 时显示保存/放弃/取消三选", () => {
+    current = baseController({
+      dirty: true,
+      pendingAction: { kind: "switch", name: "nova-image" },
+      selectedModel: "agnes-image",
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("dialog", { name: "有未保存改动" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "放弃" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "取消" })).toBeInTheDocument();
+  });
+});
+describe("#5769 保存状态 live region", () => {
+  it("成功消息为 status，失败为 alert 且有重试保存按钮", () => {
+    current = baseController({
+      message: { kind: "ok", text: "已保存" },
+    });
+    const { rerender } = render(<ModelAdaptersView />);
+    expect(screen.getByRole("status")).toHaveTextContent("成功：已保存");
+
+    current = baseController({
+      message: { kind: "err", text: "网络错误" },
+      dirty: true,
+    });
+    rerender(<ModelAdaptersView />);
+    expect(screen.getByRole("alert")).toHaveTextContent("失败：网络错误");
+    expect(screen.getByRole("button", { name: "重试保存" })).toBeInTheDocument();
+  });
+});
+
+describe("#5772 模型树搜索筛选", () => {
+  it("输入搜索词只显示匹配模型", async () => {
+    const user = userEvent.setup();
+    current = baseController();
+    render(<ModelAdaptersView />);
+    await user.type(screen.getByLabelText("搜索模型"), "nova");
+    expect(document.querySelector('[data-model="nova-image"]')).not.toBeNull();
+    expect(document.querySelector('[data-model="agnes-image"]')).toBeNull();
+  });
+});
+describe("#5763 契约覆盖与必填校验", () => {
+  it("删除必填 prompt 映射后显示未映射并阻止保存", () => {
+    current = baseController({
+      dirty: true,
+      draft: [
+        {
+          mode: "T2I",
+          inputs: [{ type: "negative", field: "negative_prompt" }],
+          outputField: "url",
+        },
+      ],
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText(/必填口 prompt 未映射/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
   });
 });

@@ -58,8 +58,22 @@ const adapterInputSchema = z.object({
  * 存档升成模型级 envelope（workshopAdaptersSave 的入参带 endpointPath 一格，
  * 所有模式共用）。 */
 const adapterSchema = z.object({
-  /* 固定值字段（#3590）：每次请求原样带上的键值（如 Agnes 视频的 mode/size）。 */
-  constants: z.array(z.object({ field: z.string().min(1), value: z.string() })).optional(),
+  /* 固定值字段（#3590/#5765）：每次请求原样带上的键值；value 保留 JSON 类型。 */
+  constants: z
+    .array(
+      z.object({
+        field: z.string().min(1),
+        value: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.null(),
+          z.array(z.unknown()),
+          z.record(z.string(), z.unknown()),
+        ]),
+      }),
+    )
+    .optional(),
   mode: z.string().min(1),
   inputs: z.array(adapterInputSchema).min(1),
   outputField: z.string().optional(),
@@ -513,6 +527,186 @@ export const llmRouter = createTRPCRouter({
           adapters,
         });
       });
+    }),
+
+  /** #5764：预览当前适配器会发出的请求体（不实际发送到上游生图，只做解析+组装）。 */
+  workshopAdaptersPreview: authedProcedure
+    .input(
+      z.object({
+        model: z.string().min(1),
+        mode: z.string().min(1),
+        prompt: z.string().optional(),
+        values: z.record(z.string(), z.string()).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const { previewImageRequestViaApi, previewVideoSubmitViaApi } =
+        await import("~/lib/workshop/api-channel.server");
+      const { isVideoMode } = await import("~/lib/workflow/workflow-exposed-params");
+      const values = input.values ?? {};
+      const n = (k: string) => {
+        const v = values[k]?.trim() ?? "";
+        const num = Number(v);
+        return v !== "" && Number.isFinite(num) ? num : undefined;
+      };
+      const s = (k: string) => {
+        const v = values[k]?.trim() ?? "";
+        return v === "" ? undefined : v;
+      };
+      try {
+        const row = isVideoMode(input.mode)
+          ? await previewVideoSubmitViaApi({
+              model: input.model,
+              mode: input.mode,
+              prompt: input.prompt ?? s("prompt") ?? "test",
+              negative: s("negative"),
+              imageDataUrl: s("first-frame") ?? s("image"),
+              duration: n("duration"),
+              seed: n("seed"),
+            })
+          : await previewImageRequestViaApi({
+              model: input.model,
+              mode: input.mode,
+              prompt: input.prompt ?? s("prompt") ?? "test",
+              negative: s("negative"),
+              aspectRatio: s("aspect-ratio"),
+              megapixels: s("megapixels"),
+              resolution: s("resolution"),
+              multiple: n("multiple"),
+              image: s("image"),
+              seed: n("seed"),
+            });
+        return { ok: true as const, row };
+      } catch (error) {
+        return {
+          ok: false as const,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }),
+
+  /** #5764：真实测试当前适配器（发一次最小请求，不写历史/不落正式产物）。 */
+  workshopAdaptersTest: authedProcedure
+    .input(
+      z.object({
+        model: z.string().min(1),
+        mode: z.string().min(1),
+        prompt: z.string().optional(),
+        values: z.record(z.string(), z.string()).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const { generateImageViaApi, submitVideoViaApi } =
+        await import("~/lib/workshop/api-channel.server");
+      const { isVideoMode } = await import("~/lib/workflow/workflow-exposed-params");
+      const values = input.values ?? {};
+      const n = (k: string) => {
+        const v = values[k]?.trim() ?? "";
+        const num = Number(v);
+        return v !== "" && Number.isFinite(num) ? num : undefined;
+      };
+      const s = (k: string) => {
+        const v = values[k]?.trim() ?? "";
+        return v === "" ? undefined : v;
+      };
+      const classify = (message: string, status: number | null): string => {
+        if (
+          status === 401 ||
+          status === 403 ||
+          /鉴权|unauthorized|forbidden|api key/i.test(message)
+        ) {
+          return "鉴权";
+        }
+        if (status === 404 || /未配置|endpoint|base url|ENOTFOUND|ECONN|连接|地址/i.test(message)) {
+          return "端点";
+        }
+        if (
+          status === 400 ||
+          status === 422 ||
+          /请求体|字段|参数|invalid|required/i.test(message)
+        ) {
+          return "请求体";
+        }
+        if (/未找到图片|未找到.*产物|提取|outputField|b64/i.test(message)) {
+          return "产物提取";
+        }
+        if (status !== null && status >= 500) {
+          return "响应结构";
+        }
+        if (/json|解析|响应结构|unexpected/i.test(message)) {
+          return "响应结构";
+        }
+        return status === null ? "端点" : "响应结构";
+      };
+      const debugRows: Array<{
+        body?: unknown;
+        endpoint?: string;
+        excerpt?: unknown;
+        status?: number | null;
+      }> = [];
+      try {
+        if (isVideoMode(input.mode)) {
+          const res = await submitVideoViaApi(
+            {
+              model: input.model,
+              mode: input.mode,
+              prompt: input.prompt ?? s("prompt") ?? "test",
+              negative: s("negative"),
+              imageDataUrl: s("first-frame") ?? s("image"),
+              duration: n("duration"),
+              seed: n("seed"),
+            },
+            { debug: (row) => debugRows.push(row) },
+          );
+          const row = debugRows.at(-1);
+          return {
+            ok: true as const,
+            kind: "video" as const,
+            endpoint: row?.endpoint ?? null,
+            status: row?.status ?? null,
+            requestBody: row?.body ?? null,
+            response: row?.excerpt ?? res,
+            extracted: res.url ?? res.remoteTaskId ?? null,
+          };
+        }
+        const url = await generateImageViaApi(
+          {
+            model: input.model,
+            mode: input.mode,
+            prompt: input.prompt ?? s("prompt") ?? "test",
+            negative: s("negative"),
+            aspectRatio: s("aspect-ratio"),
+            megapixels: s("megapixels"),
+            resolution: s("resolution"),
+            multiple: n("multiple"),
+            image: s("image"),
+            seed: n("seed"),
+          },
+          { debug: (row) => debugRows.push(row) },
+        );
+        const row = debugRows.at(-1);
+        return {
+          ok: true as const,
+          kind: "image" as const,
+          endpoint: row?.endpoint ?? null,
+          status: row?.status ?? null,
+          requestBody: row?.body ?? null,
+          response: row?.excerpt ?? null,
+          extracted: url,
+        };
+      } catch (error) {
+        const row = debugRows.at(-1);
+        const message = error instanceof Error ? error.message : String(error);
+        return {
+          ok: false as const,
+          error: message,
+          errorKind: classify(message, row?.status ?? null),
+          endpoint: row?.endpoint ?? null,
+          status: row?.status ?? null,
+          requestBody: row?.body ?? null,
+          response: row?.excerpt ?? null,
+        };
+      }
     }),
 
   /** 各模型的适配器概览（哪些模型配了、各配了几个模式）——「模型适配」页
