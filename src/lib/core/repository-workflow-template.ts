@@ -229,6 +229,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
 
   async createImported(input: {
     defaultMode?: string | null;
+    enabled?: boolean;
     modes?: Array<string>;
     name: string;
     /** 来源分类（#5394）：默认 cloud；推送在线双轨建行可显式指定 official。 */
@@ -260,6 +261,7 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
         sourceChecksum: input.sourceChecksum ?? undefined,
         sourceMtime: input.sourceMtime ?? undefined,
         origin: input.origin ?? "cloud",
+        enabled: input.enabled ?? true,
         modes:
           input.modes !== undefined && input.modes.length > 0 ? JSON.stringify(input.modes) : "[]",
         defaultMode: input.defaultMode ?? undefined,

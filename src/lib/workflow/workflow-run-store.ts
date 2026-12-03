@@ -18,6 +18,7 @@
 
 import { readStorageItem, removeStorageItem, writeStorageJson } from "../browser-storage";
 import type { TaskLogEntry } from "../workshop/generation-client";
+import type { SavedOutput } from "../workshop/api-channel-shared";
 import { isRecord } from "~/lib/is-record";
 import { tailWindow, tailWindowAppendUnique } from "~/lib/page-window";
 
@@ -48,6 +49,9 @@ export type WorkflowRunMeta = {
    *  （`ui/tabs` 的 Panel），进度是「切回来时这次运行还在不在跑」最直接的
    *  证据 —— 只有它进了登记表，恢复出来的界面才不会从 0% 重新开始。 */
   progress?: number;
+  /** 运行产物（图片 / 视频 / 音频 / 其他），按收到顺序保留。 */
+  results?: Array<SavedOutput>;
+  /** @deprecated 旧字段：单张图片结果。读时迁移到 `results`，写入不再使用。 */
   resultUrl?: string;
   /** 发起入口（缺省按 `canvas-node` 处理，兼容早期落库的记录）。 */
   source?: WorkflowRunSource;
@@ -116,7 +120,11 @@ function hydrate(): void {
     }
     for (const item of parsed) {
       if (isWorkflowRunMeta(item)) {
-        runs.set(item.taskId, item);
+        const results = normalizeWorkflowRunResults(item);
+        runs.set(item.taskId, {
+          ...item,
+          ...(results.length > 0 ? { results, resultUrl: undefined } : {}),
+        });
       }
     }
   } catch {
@@ -224,16 +232,55 @@ export function registerWorkflowRun(meta: WorkflowRunMeta): void {
   touch(meta);
 }
 
+/** 读取时把旧 `resultUrl` 迁移成 `results`，保证恢复路径只认一份字段。 */
+export function normalizeWorkflowRunResults(meta: WorkflowRunMeta): Array<SavedOutput> {
+  if (Array.isArray(meta.results) && meta.results.length > 0) {
+    return meta.results;
+  }
+  if (typeof meta.resultUrl === "string" && meta.resultUrl.trim() !== "") {
+    return [{ url: meta.resultUrl, kind: "image" }];
+  }
+  return [];
+}
+
 /** patch 已登记运行的状态 / 进度 / 结果 / 错误。 */
 export function patchWorkflowRun(
   taskId: string,
-  patch: Partial<Pick<WorkflowRunMeta, "status" | "resultUrl" | "errorMessage" | "progress">>,
+  patch: Partial<
+    Pick<WorkflowRunMeta, "status" | "resultUrl" | "results" | "errorMessage" | "progress">
+  >,
 ): void {
   const prev = runs.get(taskId);
   if (!prev) {
     return;
   }
-  touch({ ...prev, ...patch });
+  const next = { ...prev, ...patch };
+  if (patch.results !== undefined) {
+    next.results = patch.results;
+    delete next.resultUrl;
+  } else if (patch.resultUrl !== undefined) {
+    next.results = normalizeWorkflowRunResults(next);
+    delete next.resultUrl;
+  }
+  touch(next);
+}
+
+/** 追加一个运行产物（去重：同 URL 不重复追加）。 */
+export function appendWorkflowRunOutput(
+  taskId: string,
+  output: SavedOutput,
+): Array<SavedOutput> | null {
+  const prev = runs.get(taskId);
+  if (!prev) {
+    return null;
+  }
+  const existing = normalizeWorkflowRunResults(prev);
+  if (existing.some((item) => item.url === output.url && item.kind === output.kind)) {
+    return existing;
+  }
+  const nextResults = [...existing, output];
+  touch({ ...prev, results: nextResults, resultUrl: undefined });
+  return nextResults;
 }
 
 /** 收口一次「失败」运行：状态 + 错误原因（横幅）+ 一条 error 日志行。

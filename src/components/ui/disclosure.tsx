@@ -49,6 +49,7 @@ export function Disclosure({
   rootClassName,
   /** 展开面板的 class。 */
   panelClassName,
+  tabIndex,
 }: {
   children?: React.ReactNode;
   className?: string;
@@ -64,6 +65,7 @@ export function Disclosure({
   panelClassName?: string;
   rootClassName?: string;
   /** 与触发行**同排、排在触发开关之后**的内容（同 `leading` 的用途）。 */
+  tabIndex?: number;
   trailing?: React.ReactNode;
   trigger: React.ReactNode;
 }) {
@@ -88,6 +90,7 @@ export function Disclosure({
           className,
         )}
         data-slot="disclosure-trigger"
+        tabIndex={tabIndex}
       >
         {marker === "caret" && (
           <span
