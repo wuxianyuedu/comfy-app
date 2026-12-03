@@ -1283,7 +1283,9 @@ function ModelAdapterActionBar(props: {
       <Button
         className="h-auto px-4 py-2"
         disabled={!current}
-        onClick={() => setCopyOpen(true)}
+        onClick={() => {
+          setCopyOpen(true);
+        }}
         variant="outline"
       >
         复制到…
@@ -1896,7 +1898,7 @@ export function ModelAdaptersView() {
                   <NativeSelect
                     aria-label="筛选模型"
                     className="w-full"
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setModelFilter(
                         e.target.value as
                           | "all"
@@ -1904,8 +1906,8 @@ export function ModelAdaptersView() {
                           | "official"
                           | "cloud"
                           | "override",
-                      )
-                    }
+                      );
+                    }}
                     size="sm"
                     value={modelFilter}
                   >
@@ -1918,7 +1920,9 @@ export function ModelAdaptersView() {
                   <NativeSelect
                     aria-label="排序模型"
                     className="w-full"
-                    onChange={(e) => setModelSort(e.target.value as "name" | "modes" | "status")}
+                    onChange={(e) => {
+                      setModelSort(e.target.value as "name" | "modes" | "status");
+                    }}
                     size="sm"
                     value={modelSort}
                   >
