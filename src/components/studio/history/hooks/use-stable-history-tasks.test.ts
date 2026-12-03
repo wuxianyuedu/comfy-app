@@ -84,4 +84,33 @@ describe("useStableHistoryTasks（轮询引用稳定）", () => {
     });
     expect(result.current.map((task) => task.id)).toEqual(["a", "b"]);
   });
+
+  it("outputCount 透传到 TaskItem，数量变化时重建（#5702）", () => {
+    const withCount = (outputCount: number) => ({
+      tasks: [
+        {
+          id: "a",
+          status: "SUCCEEDED",
+          createdAt: "2026-01-01T00:00:00Z",
+          finishedAt: "2026-01-01T00:01:00Z",
+          prompt: "一只猫",
+          cover: null,
+          workflowName: "t2i",
+          type: "image",
+          mediaType: "image" as const,
+          outputCount,
+        },
+      ],
+    });
+    const { result, rerender } = renderHook(({ pages }) => useStableHistoryTasks(pages), {
+      initialProps: { pages: [withCount(3)] },
+    });
+    const before = result.current;
+    expect(before[0]?.outputCount).toBe(3);
+    rerender({ pages: [withCount(3)] });
+    expect(result.current).toBe(before);
+    rerender({ pages: [withCount(4)] });
+    expect(result.current).not.toBe(before);
+    expect(result.current[0]?.outputCount).toBe(4);
+  });
 });

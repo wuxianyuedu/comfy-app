@@ -8,15 +8,14 @@
 // 本地工作流（#4080 评论 4）、图片视频中继。状态更新器仍归主 hook 持有，
 // 这里只编排。
 
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 
 import { runAsyncAction } from "~/lib/async-action";
 import { debugBodyOf, type ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { RouterInputs, RouterOutputs } from "~/trpc/react";
 import type { ModelTestRunInput } from "../model-test-runs";
 import type { ModelTestResult } from "../model-test-result";
-import { createReentrancyLock, type ReentrancyLock } from "~/components/ui/use-reentrancy-lock";
-import { createThrottleGate, type ThrottleGate } from "~/components/ui/use-throttled-progress";
+import { useModelTestGates } from "./use-model-test-gates";
 import {
   apiGenerateImage,
   apiSubmitVideo,
@@ -27,8 +26,10 @@ import {
 import { runWorkflowModelTest } from "./workflow-model-test";
 import type { useReferenceImageGroup } from "./use-reference-image-group";
 
+import { DEFAULT_CHAT_PARAMETERS } from "../model-test-config";
 import type {
   buildRequestBodies,
+  ChatParameters,
   contractTestRows,
   ModelTestInputRow,
   ModelTestKind,
@@ -41,6 +42,7 @@ export type { ModelTestResult };
 /** 一格（用途 + 模式 + 模型）的运行态（#4080 评论 12）：切走再切回各看各的，
  *  不同格可同时测试。 */
 export type ModelTestSession = {
+  chatParameters: ChatParameters;
   error: string | null;
   generating: boolean;
   generatingSince: number | null;
@@ -65,6 +67,7 @@ export type ModelTestSession = {
 /** 空会话（没有运行过的格的缺省态）。 */
 export function emptyModelTestSession(): ModelTestSession {
   return {
+    chatParameters: { ...DEFAULT_CHAT_PARAMETERS },
     error: null,
     generating: false,
     generatingSince: null,
@@ -108,6 +111,7 @@ export type ModelTestGenerateArgs = {
     values: ModelTestValues,
     referenceImages?: Array<string>,
   ) => ReturnType<typeof buildRequestBodies>;
+  chatParameters: ChatParameters;
   /** 对话测试：显式接收取消信号，取消会穿透 tRPC 到达上游请求。 */
   chatTest: (
     input: RouterInputs["llm"]["chatTest"],
@@ -135,10 +139,12 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     sessionKey: string,
     valuesOverride?: ModelTestValues,
     referenceImagesOverride?: Array<string>,
+    chatParametersOverride?: ChatParameters,
   ) => Promise<void>;
 } {
   const {
     buildBodies,
+    chatParameters,
     chatTest,
     contract,
     inputRows,
@@ -156,40 +162,20 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
   } = args;
   /* 被测候选的来源（#4080）：本地 Ollama 走设置里配置的本地服务；远端按名解析。 */
   const selectedLocal = selectedCandidate?.local ?? false;
-  /* 每格一把同步重入闸门：同一格同一时刻只跑一件；不同格互不拦 —— 可同时
-   * 测试多个模型（#4080 评论 12）。 */
-  const locksRef = useRef<Map<string, ReentrancyLock>>(new Map());
-  /* 每格一个进度闸门（P64 / §16.2.4.68）：SSE 每帧一次的高频回调节流后再
-   * 落 state，不逐帧重渲。 */
-  const progressGatesRef = useRef<Map<string, ThrottleGate>>(new Map());
-  const lockFor = useCallback((key: string): ReentrancyLock => {
-    const existing = locksRef.current.get(key);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const created = createReentrancyLock();
-    locksRef.current.set(key, created);
-    return created;
-  }, []);
-  const gateFor = useCallback((key: string): ThrottleGate => {
-    const existing = progressGatesRef.current.get(key);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const created = createThrottleGate();
-    progressGatesRef.current.set(key, created);
-    return created;
-  }, []);
+  /* 每格同步重入 + SSE 进度节流收在 useModelTestGates（P64 / P65）。 */
+  const { gateFor, lockFor } = useModelTestGates();
 
   const runGenerate = useCallback(
     async (
       sessionKey: string,
       valuesOverride?: ModelTestValues,
       referenceImagesOverride?: Array<string>,
+      chatParametersOverride?: ChatParameters,
     ) => {
       /* 表单值可被调用方覆盖（ISSUE #4769：JSON 输入模式解析出的值在同一次
        * 点击里直接进生成，绕开「先 setState 再读旧闭包」的时序坑）。 */
       const effective = valuesOverride ?? values;
+      const effectiveChatParameters = chatParametersOverride ?? chatParameters;
       const referenceImages =
         referenceImagesOverride ??
         (referenceGroup.images.length > 0
@@ -226,6 +212,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       let endpoint: string | undefined;
       const record = (status: ModelTestRunInput["status"], error: string | null) => {
         onRunRecord({
+          chatParameters: kind === "chat" ? effectiveChatParameters : undefined,
           durationMs: Date.now() - startedAt,
           endpoint,
           error,
@@ -322,6 +309,10 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                   name: selectedModel,
                   local: selectedLocal,
                   prompt,
+                  systemPrompt: effectiveChatParameters.systemPrompt,
+                  temperature: effectiveChatParameters.temperature,
+                  topP: effectiveChatParameters.topP,
+                  maxTokens: effectiveChatParameters.maxTokens,
                 },
                 controller.signal,
               );
@@ -330,7 +321,15 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
               }
               appendResponseRows(sessionKey, [
                 {
-                  body: debugBodyOf({ kind: "chat", model: res.model, prompt }),
+                  body: debugBodyOf({
+                    kind: "chat",
+                    model: res.model,
+                    prompt,
+                    systemPrompt: effectiveChatParameters.systemPrompt,
+                    temperature: effectiveChatParameters.temperature,
+                    topP: effectiveChatParameters.topP,
+                    maxTokens: effectiveChatParameters.maxTokens,
+                  }),
                   durationMs: res.durationMs,
                   endpoint: res.endpoint,
                   excerpt: res.reply,
@@ -469,6 +468,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       appendResponseRows,
       appendTaskLog,
       buildBodies,
+      chatParameters,
       chatTest,
       contract,
       gateFor,
@@ -494,6 +494,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       sessionKey: string,
       valuesOverride?: ModelTestValues,
       referenceImagesOverride?: Array<string>,
+      chatParametersOverride?: ChatParameters,
     ) => {
       if (selectedModel === "") {
         return;
@@ -504,7 +505,12 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       }
       try {
         patchSession(sessionKey, { generating: true, generatingSince: Date.now() });
-        await runGenerate(sessionKey, valuesOverride, referenceImagesOverride);
+        await runGenerate(
+          sessionKey,
+          valuesOverride,
+          referenceImagesOverride,
+          chatParametersOverride,
+        );
       } finally {
         patchSession(sessionKey, { generating: false, generatingSince: null });
         lock.exit();

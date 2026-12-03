@@ -355,6 +355,11 @@ describe("WorkflowLibraryList 查询失败态（#4464）", () => {
     expect(screen.getByText("演示工作流")).toBeInTheDocument();
     expect(screen.queryByText("工作流列表加载失败")).toBeNull();
   });
+
+  it("#5739 文件拖入错误使用 alert 实时播报", () => {
+    renderList({ fileErr: "JSON 解析失败", workflows: [row()] });
+    expect(screen.getByRole("alert")).toHaveTextContent("JSON 解析失败");
+  });
 });
 
 /* #4667：列表行只单行显示——参考图挂载徽标与模型标签不再上列表（前者意义
@@ -382,7 +387,10 @@ describe("列表只单行显示（#4667）", () => {
 
     /* 树形化后「文生图」同时出现在分组标题与叶子行的类型徽标上，所以按行
      * （treeitem）断言徽标仍在，而不是用全局单命中查询。 */
-    expect(screen.getByRole("treeitem").textContent).toContain("文生图");
+    const leaf = screen
+      .getAllByRole("treeitem")
+      .find((el) => el.textContent?.includes("image_z_image_int8_t2i"));
+    expect(leaf?.textContent).toContain("文生图");
   });
 });
 
@@ -401,8 +409,10 @@ describe("分组头吸顶（ISSUE #5622）", () => {
 
   it("工作流行不吸顶（只有分组头钉住）", () => {
     renderList({ workflows: [row()] });
-    const item = screen.getByRole("treeitem");
-    expect(item.className).not.toContain("sticky");
+    const item = screen
+      .getAllByRole("treeitem")
+      .find((el) => el.textContent?.includes("演示工作流"));
+    expect(item?.className).not.toContain("sticky");
   });
 });
 

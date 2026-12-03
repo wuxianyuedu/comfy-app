@@ -8,6 +8,7 @@
 import { TriangleAlert } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 
 import type { JsonApplyIssue } from "./hooks/use-model-test-json";
 
@@ -62,16 +63,18 @@ export function ModelTestJsonIssues({
       <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
         {issues.map((issue) => (
           <li key={`${issue.key}-${issue.reason}`}>
-            <button
-              className="font-mono underline underline-offset-2"
-              onClick={() => {
-                focusKey(issue.key);
-              }}
-              title="点击定位到 JSON 里的这个键"
-              type="button"
-            >
-              {issue.key}
-            </button>
+            <Hint label="点击定位到 JSON 里的这个键">
+              <Button
+                className="h-auto p-0 font-mono underline underline-offset-2"
+                onClick={() => {
+                  focusKey(issue.key);
+                }}
+                type="button"
+                variant="link"
+              >
+                {issue.key}
+              </Button>
+            </Hint>
             <span className="ml-1">· {REASON_LABELS[issue.reason]}</span>
           </li>
         ))}

@@ -32,7 +32,8 @@ describe("workflow-run-store", () => {
     patchWorkflowRun("t1", { status: "done", resultUrl: "/generated/a.png" });
     const meta = getWorkflowRun("t1");
     expect(meta?.status).toBe("done");
-    expect(meta?.resultUrl).toBe("/generated/a.png");
+    expect(meta?.results).toEqual([{ url: "/generated/a.png", kind: "image" }]);
+    expect(meta?.resultUrl).toBeUndefined();
   });
 
   it("appendWorkflowRunLog 累积且 (t,msg) 去重", () => {

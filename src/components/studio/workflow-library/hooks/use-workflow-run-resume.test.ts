@@ -38,6 +38,7 @@ function makeHandlers(): WorkflowRunHandlers {
 function register(over: {
   errorMessage?: string;
   progress?: number;
+  results?: Array<{ kind: "image" | "video" | "audio" | "other"; url: string }>;
   resultUrl?: string;
   source?: WorkflowRunSource;
   status?: "running" | "done" | "failed";
@@ -52,6 +53,7 @@ function register(over: {
     source: over.source ?? "canvas-node",
     ...(over.status ? { status: over.status } : {}),
     ...(over.progress === undefined ? {} : { progress: over.progress }),
+    ...(over.results ? { results: over.results } : {}),
     ...(over.resultUrl !== undefined && over.resultUrl !== "" ? { resultUrl: over.resultUrl } : {}),
     ...(over.errorMessage !== undefined && over.errorMessage !== ""
       ? { errorMessage: over.errorMessage }
@@ -101,6 +103,27 @@ describe("useWorkflowRunResume", () => {
     expect(handlers.onSettled).toHaveBeenCalledWith("t1", { ok: true });
     /* 已经结束的运行不该再订阅一次。 */
     expect(watchTask).not.toHaveBeenCalled();
+  });
+
+  it("已完成的运行恢复视频 / 音频产物", () => {
+    register({
+      status: "done",
+      results: [
+        { url: "/a.mp4", kind: "video" },
+        { url: "/a.mp3", kind: "audio" },
+      ],
+    });
+    const handlers = makeHandlers();
+    renderHook(() => {
+      useWorkflowRunResume({
+        workflowId: WORKFLOW,
+        source: "canvas-node",
+        handlers,
+      });
+    });
+    expect(handlers.onOutput).toHaveBeenCalledWith("t1", { url: "/a.mp4", kind: "video" });
+    expect(handlers.onOutput).toHaveBeenCalledWith("t1", { url: "/a.mp3", kind: "audio" });
+    expect(handlers.onSettled).toHaveBeenCalledWith("t1", { ok: true });
   });
 
   it("已完成但没有产物：只恢复终态，不塞一个空地址", () => {
@@ -199,18 +222,26 @@ describe("watchWorkflowRun", () => {
     expect(getWorkflowRun("t1")?.progress).toBe(55);
 
     captured.onOutput?.({ url: "/api/generated/a.png", kind: "image" });
-    expect(getWorkflowRun("t1")?.resultUrl).toBe("/api/generated/a.png");
+    expect(getWorkflowRun("t1")?.results).toEqual([{ url: "/api/generated/a.png", kind: "image" }]);
 
     captured.onSettled({ ok: true });
     expect(getWorkflowRun("t1")?.status).toBe("done");
   });
 
-  it("视频产物不写进 resultUrl（结果位是「一张图」）", () => {
+  it("视频 / 音频产物也写进 results 并可恢复（不再只认图片）", () => {
     register({ status: "running" });
-    watchWorkflowRun("t1", makeHandlers());
+    const handlers = makeHandlers();
+    watchWorkflowRun("t1", handlers);
     const captured = vi.mocked(watchTask).mock.calls[0]![1];
     captured.onOutput?.({ url: "/a.mp4", kind: "video" });
-    expect(getWorkflowRun("t1")?.resultUrl).toBeUndefined();
+    captured.onOutput?.({ url: "/a.mp3", kind: "audio" });
+
+    expect(getWorkflowRun("t1")?.results).toEqual([
+      { url: "/a.mp4", kind: "video" },
+      { url: "/a.mp3", kind: "audio" },
+    ]);
+    expect(handlers.onOutput).toHaveBeenCalledWith("t1", { url: "/a.mp4", kind: "video" });
+    expect(handlers.onOutput).toHaveBeenCalledWith("t1", { url: "/a.mp3", kind: "audio" });
   });
 
   it("失败走 failWorkflowRun：状态之外还补一条可筛选的 error 日志行", () => {

@@ -91,6 +91,11 @@ export const workflowListProcedures = {
           type: z.string().optional(),
           category: z.string().optional(),
           model: z.string().optional(),
+          search: z.string().optional(),
+          sortBy: z.enum(["createdAt", "updatedAt", "name", "source", "taskType"]).optional(),
+          sortDir: z.enum(["asc", "desc"]).optional(),
+          take: z.number().int().min(1).max(500).optional(),
+          skip: z.number().int().min(0).optional(),
           /* 工作流库管理页传 true 才能看到已停用的行并重新开启（#5676）；
            * 其余所有「选用工作流」的消费方不传，默认只拿到启用的。 */
           includeDisabled: z.boolean().optional(),
@@ -394,6 +399,73 @@ export const workflowListProcedures = {
             : undefined,
       }));
 
+      const searchNeedle = (input?.search ?? "").trim().toLowerCase();
+      const filteredWorkflows =
+        searchNeedle === ""
+          ? enrichedWithRoot
+          : enrichedWithRoot.filter((row) => {
+              const ioHay: Array<string> = [];
+              for (const entry of Object.values(row.workflowIO ?? {})) {
+                if (entry.label) ioHay.push(entry.label);
+                if (entry.name) ioHay.push(entry.name);
+                if (entry.nodeTitle) ioHay.push(entry.nodeTitle);
+                if (entry.classType) ioHay.push(entry.classType);
+                if (entry.type) ioHay.push(entry.type);
+                for (const opt of entry.options ?? []) ioHay.push(opt);
+              }
+              const haystacks = [
+                row.name,
+                row.taskType,
+                row.typeLabel,
+                row.sourcePath ?? "",
+                row.sourceRoot ?? "",
+                ...(row.modelTags ?? []),
+                ...(row.modes ?? []),
+                ...ioHay,
+              ]
+                .join("\n")
+                .toLowerCase();
+              return haystacks.includes(searchNeedle);
+            });
+      const filteredPending =
+        searchNeedle === ""
+          ? localPending
+          : localPending.filter((row) => row.name.toLowerCase().includes(searchNeedle));
+
+      const sortBy = input?.sortBy ?? "createdAt";
+      const sortDir =
+        input?.sortDir ?? (sortBy === "createdAt" || sortBy === "updatedAt" ? "desc" : "asc");
+      const dir = sortDir === "asc" ? 1 : -1;
+      const sortedWorkflows = [...filteredWorkflows].sort((a, b) => {
+        const cmpText = (x: string, y: string) => x.localeCompare(y, "zh-CN");
+        if (sortBy === "name") return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
+        if (sortBy === "source")
+          return dir * cmpText(a.source, b.source) || a.id.localeCompare(b.id);
+        if (sortBy === "taskType")
+          return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
+        if (sortBy === "updatedAt") {
+          const av =
+            a.diskMtimeSec ??
+            a.sourceMtimeSec ??
+            Math.floor(new Date(a.createdAt).getTime() / 1000);
+          const bv =
+            b.diskMtimeSec ??
+            b.sourceMtimeSec ??
+            Math.floor(new Date(b.createdAt).getTime() / 1000);
+          return dir * (av - bv) || a.id.localeCompare(b.id);
+        }
+        const av = new Date(a.createdAt).getTime();
+        const bv = new Date(b.createdAt).getTime();
+        return dir * (av - bv) || a.id.localeCompare(b.id);
+      });
+
+      const take = input?.take;
+      const skip = input?.skip ?? 0;
+      const pagedWorkflows =
+        typeof take === "number"
+          ? sortedWorkflows.slice(skip, skip + take)
+          : sortedWorkflows.slice(skip);
+
       /* 空结果本身没有任何痕迹（成功返回空 payload），排障时看不出是「本来就没有」
        * 还是「本地工作流目录没扫到」——把判据记进 app-runtime 日志，下次「界面空了」
        * 能直接对上原因。 */
@@ -406,9 +478,10 @@ export const workflowListProcedures = {
       }
 
       return {
-        workflows: enrichedWithRoot,
-        localPending,
+        workflows: pagedWorkflows,
+        localPending: filteredPending,
         localRoots: localRootsSummary,
+        total: sortedWorkflows.length,
       };
     }),
 };

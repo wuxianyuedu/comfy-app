@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import { HistoryBatchBar } from "./HistoryBatchBar";
+import { HistoryFilterBar } from "./HistoryFilterBar";
 import { HistoryDetailModal } from "./HistoryDetailModal";
 import { HistoryViewControls } from "./HistoryViewControls";
 import { HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
@@ -28,8 +30,10 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { StatusDot } from "~/components/ui/status-dot";
 import { pageHeaderTitle } from "../NavItems";
 import { ViewActions } from "../ViewActions";
+import { emitAppEvent } from "~/lib/app-events";
 import { useHistoryList } from "./hooks/use-history-list";
 import type { ModelTestRetryPayload } from "./history-detail-derive";
+import { listErrorText } from "./history-list-derive";
 import {
   FILTERS,
   type HistoryColumnPreference,
@@ -42,6 +46,7 @@ function isSortKey(value: string): value is SortKey {
   return value === "newest" || value === "oldest";
 }
 
+/** 媒体 / 日期下拉的运行时判据（同上：SelectMenu 只给字符串）。 */
 /**
  * 历史记录面板 —— 容器（规范 17 §17.2 第④层）。
  * 只做：取 controller → 传给视图 → 挂详情弹层；不含任何业务规则。
@@ -85,8 +90,8 @@ export function HistoryList({
     };
   }, [canLoadMore, loadingMore, loadMore]);
 
-  /* 「加入资产库」弹窗的目标行（ISSUE #4868）：open 那一刻的快照。 */
-  const [libraryTask, setLibraryTask] = useState<TaskItem | null>(null);
+  /* 「加入资产库」弹窗的目标（ISSUE #4868 / 批量 #5704）：open 那一刻的快照。 */
+  const [libraryTasks, setLibraryTasks] = useState<Array<TaskItem>>([]);
 
   /* 显示偏好（#5415）：列数与「悬停才显示错误 / 操作」。只在本屏存活，
    * 不做持久化 —— 悬停那一档是待验证的实验。 */
@@ -139,44 +144,68 @@ export function HistoryList({
       {/* #5606：筛选 / 显示偏好这一行不跟着列表滚走。负边距把背景铺到文档列的
           左右内边距上，滚动时下面经过的卡片不会从缝里透出来。 */}
       <div
-        className="bg-canvas z-canvas-max sticky top-0 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 px-4 pt-3 pb-3 sm:-mx-8 sm:px-8"
+        className="bg-canvas z-canvas-max sticky top-0 -mx-4 mb-6 flex flex-col gap-3 px-4 pt-3 pb-3 sm:-mx-8 sm:px-8"
         data-sticky-filters="true"
       >
-        <div aria-label="按状态筛选任务" className="flex flex-wrap gap-2" role="radiogroup">
-          {FILTERS.map((filterOption) => {
-            const isActive = c.filter === filterOption.key;
-            const count = c.counts[filterOption.key] ?? 0;
-            return (
-              <SelectChip
-                className="gap-2"
-                key={filterOption.key}
-                onClick={() => {
-                  c.switchFilter(filterOption.key);
-                }}
-                selected={isActive}
-                shape="pill"
-              >
-                {filterOption.tone && <StatusDot sizeClass="size-1.5" state={filterOption.tone} />}
-                <span>{filterOption.label}</span>
-                <span
-                  /* 计数徽标：底色取当前字色淡底（bg-current/N），随语义 token 两态/两主题各自成立。
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div aria-label="按状态筛选任务" className="flex flex-wrap gap-2" role="radiogroup">
+            {FILTERS.map((filterOption) => {
+              const isActive = c.filter === filterOption.key;
+              const count = c.counts[filterOption.key] ?? 0;
+              return (
+                <SelectChip
+                  className="gap-2"
+                  key={filterOption.key}
+                  onClick={() => {
+                    c.switchFilter(filterOption.key);
+                  }}
+                  selected={isActive}
+                  shape="pill"
+                >
+                  {filterOption.tone && (
+                    <StatusDot sizeClass="size-1.5" state={filterOption.tone} />
+                  )}
+                  <span>{filterOption.label}</span>
+                  <span
+                    /* 计数徽标：底色取当前字色淡底（bg-current/N），随语义 token 两态/两主题各自成立。
                      α = 8% 是量出来的：0.15 时浅色未选中档对比度掉到 4.33（低于 WCAG AA 4.5）；
                      0.08 时四组读数 6.56 / 4.75 / 6.91 / 5.15 全部达标。 */
-                  className="text-3xs rounded-full bg-current/8 px-1.5 py-0.5 font-bold"
-                >
-                  {count}
-                </span>
-              </SelectChip>
-            );
-          })}
+                    className="text-3xs rounded-full bg-current/8 px-1.5 py-0.5 font-bold"
+                  >
+                    {count}
+                  </span>
+                </SelectChip>
+              );
+            })}
+          </div>
+          <HistoryViewControls
+            columns={columns}
+            hoverReveal={hoverReveal}
+            onColumnsChange={setColumns}
+            onHoverRevealChange={setHoverReveal}
+          />
         </div>
-        <HistoryViewControls
-          columns={columns}
-          hoverReveal={hoverReveal}
-          onColumnsChange={setColumns}
-          onHoverRevealChange={setHoverReveal}
-        />
+
+        <HistoryFilterBar c={c} />
       </div>
+
+      <HistoryBatchBar c={c} onAddToLibrary={setLibraryTasks} />
+
+      {/* ── 页面级提示（#5697）：读取失败 / 服务不可达 ──
+          「真没有数据」与「数据没读到」此前落进同一分支（空态），用户分不清。
+          现在失败有自己的提示与出口：重试（读一遍）+ 服务不可达时再去 ComfyUI 页。 */}
+      {c.listError !== null && c.hasLoadedTasks && (
+        <div
+          className="border-warning/30 bg-warning/8 text-warning-strong mb-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+          data-history-notice="refresh-error"
+          role="status"
+        >
+          <span className="min-w-0 flex-1">刷新失败，仍显示上次读到的内容：{c.listError}</span>
+          <Button disabled={c.loading} onClick={c.retryList} size="xs" variant="outline">
+            {c.loading ? "重试中…" : "重试"}
+          </Button>
+        </div>
+      )}
 
       {c.loading ? (
         /* 骨架屏（ISSUE #4749）：与任务卡同形的占位条。 */
@@ -185,15 +214,52 @@ export function HistoryList({
             <Skeleton className="h-24 rounded-xl" key={i} />
           ))}
         </div>
+      ) : c.listError !== null && !c.hasLoadedTasks ? (
+        /* 首屏读取失败：**不冒充空记录**（#5697）——给错误态 + 重试出口；
+           服务不可达时再加一个「去 ComfyUI 页」的出口（那里管启动与运行状态）。 */
+        <EmptyState
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button disabled={c.loading} onClick={c.retryList} size="sm" type="button">
+                {c.loading ? "重试中…" : "重试"}
+              </Button>
+              {c.listUnreachable && (
+                <Button
+                  onClick={() => {
+                    emitAppEvent("workspace:navigate", { view: "comfyui" });
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  去 ComfyUI 页
+                </Button>
+              )}
+            </div>
+          }
+          description={listErrorText(c.listUnreachable).hint}
+          minHeightClass="min-h-75"
+          title={listErrorText(c.listUnreachable).title}
+        />
       ) : c.filteredCount === 0 ? (
         <EmptyState
           action={
-            /* 角标说有、当前页却没有时（#5076）：给一个显式加载入口，别把
-             * 唯一能推进 cursor 的按钮随空态一起卸载，用户卡在「暂无失败任务」。 */
-            c.canLoadMore && (c.counts[c.filter] ?? 0) > 0 ? (
-              <Button disabled={c.loadingMore} onClick={c.loadMore} size="sm" type="button">
-                {c.loadingMore ? "加载中…" : "继续加载"}
-              </Button>
+            /* 空结果的两个出口：还在筛就让用户一键退回全集；角标说有、当前页
+             * 却没有时给显式加载入口（#5076），别把唯一能推进 cursor 的按钮
+             * 随空态一起卸载，用户卡在「暂无失败任务」。 */
+            c.hasActiveFilters || (c.canLoadMore && (c.counts[c.filter] ?? 0) > 0) ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {c.hasActiveFilters && (
+                  <Button onClick={c.clearFilters} size="sm" type="button" variant="outline">
+                    清除筛选
+                  </Button>
+                )}
+                {c.canLoadMore && (c.counts[c.filter] ?? 0) > 0 && (
+                  <Button disabled={c.loadingMore} onClick={c.loadMore} size="sm" type="button">
+                    {c.loadingMore ? "加载中…" : "继续加载"}
+                  </Button>
+                )}
+              </div>
             ) : undefined
           }
           description={c.empty.hint}
@@ -219,8 +285,11 @@ export function HistoryList({
                 hoverReveal={hoverReveal}
                 isRetrying={c.isRetrying}
                 isRowBusy={c.isRowBusy}
+                isSelected={c.selection.isSelected}
                 items={group.items}
-                onAddToLibrary={setLibraryTask}
+                onAddToLibrary={(task) => {
+                  setLibraryTasks([task]);
+                }}
                 onCancel={c.cancel}
                 onCopyForReprint={c.copyForReprint}
                 onOpenDetail={c.openDetail}
@@ -228,6 +297,7 @@ export function HistoryList({
                 onOpenLog={c.openLog}
                 onRemove={c.remove}
                 onRetry={c.retry}
+                onToggleSelected={c.selection.toggle}
                 progressMap={c.progressMap}
               />
             </section>
@@ -259,18 +329,33 @@ export function HistoryList({
 
       <HistoryDetailModal
         detail={c.detail}
+        detailError={c.detailError}
         detailId={c.detailId}
         detailLoading={c.detailLoading}
+        detailMissing={c.detailMissing}
         modeContracts={c.modeContracts}
         onClose={c.closeDetail}
+        onRetryDetail={c.retryDetail}
         workflowIO={c.workflowIO}
       />
-      {/* 加入资产库弹窗（ISSUE #4868）：按行上的「加入资产库」打开。 */}
+      {/* 加入资产库弹窗（ISSUE #4868 / 批量 #5704）：单行或选中多条共用。 */}
       <AddToAssetLibraryDialog
-        onClose={() => {
-          setLibraryTask(null);
+        onBatchResult={(result) => {
+          c.batch.noteResult({
+            action: "加入资产库",
+            failed: result.failed.map((failure) => ({
+              id: failure.taskId,
+              message: failure.message,
+              name: failure.taskName,
+            })),
+            ok: result.ok,
+          });
         }}
-        task={libraryTask}
+        onClose={() => {
+          setLibraryTasks([]);
+        }}
+        task={libraryTasks.length === 1 ? (libraryTasks[0] ?? null) : null}
+        tasks={libraryTasks.length > 1 ? libraryTasks : null}
       />
       {/* 执行日志弹窗（ISSUE #4619）：与队列页同款，按行上的「日志」打开。 */}
       <QueueTaskLogModal onClose={c.closeLog} task={c.logTarget} />
@@ -284,6 +369,16 @@ export function HistoryList({
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除任务记录"
+      />
+      {/* 批量删除（#5704）：只删记录、不删磁盘文件；失败项保持选中可重试。 */}
+      <ConfirmDialog
+        confirmLabel="删除记录"
+        danger
+        description="只删除任务记录，不会从磁盘删除已生成的文件；失败的记录会保持选中，可重试。"
+        onClose={c.batch.cancelDelete}
+        onConfirm={c.batch.confirmDelete}
+        open={c.batch.pendingDelete}
+        title={`删除 ${c.selection.count} 条任务记录`}
       />
     </DocumentFrame>
   );

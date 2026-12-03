@@ -74,10 +74,8 @@ test.describe("工作区链路 @critical", () => {
       await expect(page.getByRole("button", { name: label, exact: true }).first()).toBeVisible();
     }
 
-    /* 画布 / 工坊是项目内页签：没进项目时它们**不在侧栏**，在首页以入口卡出现。
-     * 早先这里把这两个名字混进上面那个侧栏循环，于是从导航拆类那天起就一直是红的。 */
-    await expect(page.getByRole("button", { name: /新建画布/ }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /全链路工坊/ }).first()).toBeVisible();
+    /* 画布 / 工坊是项目内页签：没进项目时它们**不在侧栏**。首页保留的项目区入口
+     * 只有「新建画布项目」，不再放「全链路工坊」独立入口卡；已由 `expectHomeReady` 钉住。 */
 
     // 最近项目分区存在（空态也要有标题，不能整段消失）
     await expect(page.getByRole("heading", { name: "最近项目" })).toBeVisible();

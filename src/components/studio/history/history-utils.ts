@@ -12,7 +12,15 @@ export type StatusStyle = {
   isActive: boolean;
   label: string;
   showProgress: boolean;
-  // 状态语义色（bg 档）：左缘短条与头像状态角标共用同一出处（状态 → 配色单点）
+  /**
+   * 状态语义色（**文字档**，#5698）：卡上那枚可见状态文字用它。
+   * 左缘色条只是**辅助**线索 —— 只靠颜色传达状态违反 WCAG 2.1 SC 1.4.1
+   * （色觉障碍用户读不出「已完成 / 失败 / 已取消」），所以状态必须有一份
+   * 不依赖颜色的可见线索（这里就是状态文字本身）。两档色都取语义 token，
+   * 明暗两态各自达标，不另写一色。
+   */
+  textCls: string;
+  /** 状态语义色（bg 档）：左缘短条与头像状态角标共用同一出处（状态 → 配色单点） */
   toneCls: string;
 };
 
@@ -26,6 +34,7 @@ export type StatusStyle = {
 export const QUEUED_STATUS_STYLE: StatusStyle = {
   label: "排队中",
   toneCls: "bg-info",
+  textCls: "text-info-strong",
   isActive: true,
   showProgress: false,
 };
@@ -35,18 +44,21 @@ export const STATUS_STYLE: Record<string, StatusStyle> = {
   RUNNING: {
     label: "生成中",
     toneCls: "bg-primary",
+    textCls: "text-primary-strong",
     isActive: true,
     showProgress: true,
   },
   SUCCEEDED: {
     label: "已完成",
     toneCls: "bg-success",
+    textCls: "text-success-strong",
     isActive: false,
     showProgress: false,
   },
   FAILED: {
     label: "失败",
     toneCls: "bg-destructive",
+    textCls: "text-danger-strong",
     isActive: false,
     showProgress: false,
     failureSuggestion: (err) => suggestFix(err),
@@ -54,6 +66,7 @@ export const STATUS_STYLE: Record<string, StatusStyle> = {
   CANCELLED: {
     label: "已取消",
     toneCls: "bg-gray-500",
+    textCls: "text-ink-faint",
     isActive: false,
     showProgress: false,
   },
@@ -91,8 +104,15 @@ export function dateBucket(iso: string): string {
  *  引用纪律（ISSUE #4559）：只有**真的有值变化**才换 `map` 的引用 ——
  *  RUNNING 卡封顶在 95% 之后每拍算出的还是 95，再每拍造新对象就会让
  *  整页卡片（哪怕已 memo）拿到一个「值没变、引用变了」的 props 源。 */
+/** 无 RUNNING 时对外恒为这份空表：引用稳定，且不把上一轮的残留条目露出来。 */
+const EMPTY_PROGRESS: Record<string, number> = {};
+
 export function useSimulatedProgress(tasks: Array<TaskItem>) {
   const [map, setMap] = useState<Record<string, number>>({});
+  /* 历史查询只取终态任务（SUCCEEDED / FAILED / CANCELLED），正常情况下永远没有
+   * RUNNING —— 固定 1.5s 定时器只会遍历全量已加载任务空转（#5700）。`ms: null`
+   * 时 `startPollTimer` 直接返回，不注册定时器；确有 RUNNING 才启动。 */
+  const hasRunning = tasks.some((task) => task.status === "RUNNING");
   /* `useInterval` 的 `ms` 固定、回调放 ref —— 此前把 `tasks` 写进依赖数组，
    * 每次任务数组变化（轮询每次都会给新数组）都要重建定时器、把计时重置；
    * 现在定时器稳定，回调里读到的是最新的 `tasks`（规范 16 §16.2.4.15）。
@@ -121,9 +141,9 @@ export function useSimulatedProgress(tasks: Array<TaskItem>) {
         return dirty ? next : prev;
       });
     },
-    { ms: 1500, immediate: false },
+    { ms: hasRunning ? 1500 : null, immediate: false },
   );
-  return map;
+  return hasRunning ? map : EMPTY_PROGRESS;
 }
 
 /* 每页 100 条：历史会积累上千条（ISSUE #5009 现场一次批量就是 1000+），

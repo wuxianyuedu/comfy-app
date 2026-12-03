@@ -4,10 +4,6 @@
       "why": "要起 Tailwind 引擎、单次约 6s（1500 文件 / 18000 候选），判的是「CSS 等价改写」而非正确性 —— 挂进每次提交是拿 6s 换一个不会天天变的结论（规范 §13.5.12 的成本判据同 §13.5.4）。它的判定档是 --check（源文件候选数须为 0，命中即退 1）—— ISSUE #1811 的 tw4 项已把这条从一个「基线 total: 0 的棘轮」翻成硬闸（删基线、删 --update）。",
       "who": "新增一批视图 / story 文件后，或 03 章 §「spacing canonical」那段被触发时：node scripts/tw4/tw4-canonical-report.mjs --check（红了就 --write 落盘）"
     },
-    "tw4-spacing-canonical.mjs": {
-      "why": "同上：起 Tailwind 引擎、幂等改写器，判的是 px ↔ spacing 倍数的等价性而非正确性。判定档是 --check（候选数须为 0，命中即退 1）—— 同上一家的翻闸（删基线、删 --update）。",
-      "who": "新增一批视图 / story 文件后，或编辑器提示 min-h-[22px] → min-h-5.5 这类时：node scripts/tw4/tw4-spacing-canonical.mjs --check（红了就 --write）"
-    },
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
       "who": "全量 lint 的两侧复算读数入口（ISSUE #5550）：命令从 package.json 的 lint 现读、本检出真跑一次、基线侧整条交 base-check --json 判归属。跑法：pnpm check:lint:recompute（--no-baseline 只量本检出，--json 出结构化结论）。"

@@ -13,6 +13,8 @@ function makeController() {
   const controller = {
     adapters: [],
     applyJsonValues: vi.fn(),
+    candidateLabels: {},
+    selectedCandidate: null,
     cancelGenerate: vi.fn(),
     error: null,
     generate: vi.fn(() => Promise.resolve()),

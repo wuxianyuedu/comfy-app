@@ -149,10 +149,13 @@ export function extractBase64DataUrl(payload: unknown, mime = "image/png"): stri
   return wrapBase64(b64, mime);
 }
 
-/* 按文件路径 / URL 的扩展名猜媒体类型（SSE 输出里两种都有）。 */
-export function guessMediaKind(pathOrUrl: string): "image" | "video" | "other" {
+/* 按文件路径 / URL 的扩展名猜媒体类型（SSE 输出里图片 / 视频 / 音频都有）。 */
+export function guessMediaKind(pathOrUrl: string): "image" | "video" | "audio" | "other" {
   if (/\.(?:mp4|webm|mov|mkv|avi|gif)(?:\?.*)?$/i.test(pathOrUrl)) {
     return "video";
+  }
+  if (/\.(?:mp3|wav|flac|ogg|aac|m4a|opus)(?:\?.*)?$/i.test(pathOrUrl)) {
+    return "audio";
   }
   if (/\.(?:png|jpe?g|webp|bmp|avif)(?:\?.*)?$/i.test(pathOrUrl)) {
     return "image";
@@ -162,7 +165,7 @@ export function guessMediaKind(pathOrUrl: string): "image" | "video" | "other" {
 
 /* 已完成任务的一个落盘产物文件（来自 SSE 的 `done` 帧）。 */
 export type SavedOutput = {
-  kind: "image" | "video" | "other";
+  kind: "image" | "video" | "audio" | "other";
   url: string;
 };
 
@@ -188,7 +191,7 @@ export function extractSavedOutputs(value: unknown): Array<SavedOutput> {
     }
     const rawKind: unknown = entry.mediaType ?? entry.type;
     const kind =
-      rawKind === "video" || rawKind === "image" || rawKind === "other"
+      rawKind === "video" || rawKind === "image" || rawKind === "audio" || rawKind === "other"
         ? rawKind
         : guessMediaKind(rawPath);
     out.push({ url: rawPath, kind });

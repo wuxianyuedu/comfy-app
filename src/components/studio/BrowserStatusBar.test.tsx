@@ -387,7 +387,7 @@ describe("BrowserStatusBar 地址区字号与锁图标尺寸（ISSUE #4883）", 
     const lock = addressButton.querySelector("svg");
     expect(lock).not.toBeNull();
     /* 关键是带 size- 类：Button 基类只兜底「无 size- 类的 svg」，带上它就避开 size-4。 */
-    expect(lock).toHaveClass("size-[10px]");
+    expect(lock).toHaveClass("size-2.5");
   });
 });
 
