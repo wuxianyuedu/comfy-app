@@ -1,7 +1,11 @@
 "use client";
 
 /** 参考素材库（ISSUE #5331）：本机三库浏览 + 三槽配方 + 本地生图。 */
-import { FolderOpen, RefreshCcw } from "lucide-react";
+import { useState } from "react";
+import { Copy, Download, FolderOpen, RefreshCcw, RotateCcw } from "lucide-react";
+
+import { copyText, downloadUrl } from "~/lib/browser-io";
+import { copyFailureText } from "~/components/ui/use-copy-feedback";
 
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -9,8 +13,10 @@ import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Input } from "~/components/ui/input";
+import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { PageHeader } from "~/components/ui/page-header";
+import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectChip } from "~/components/ui/select-chip";
 import type { ReferenceRole } from "~/components/studio/assets/reference-recipe";
 
@@ -28,6 +34,24 @@ const SLOT_LABEL: Record<ReferenceRole, string> = {
 export function ReferenceLibrary() {
   const c = useReferenceLibrary();
   const toast = useToast();
+  /* 槽内素材预览（#5813）：点缩略图放大核对，不离开页面。 */
+  const [preview, setPreview] = useState<{ label: string; path: string } | null>(null);
+  const copyRecipe = async () => {
+    const ok = await copyText(c.recipeText);
+    if (ok) {
+      toast.info("已复制参考提示词");
+    } else {
+      toast.error(copyFailureText("提示词"));
+    }
+  };
+  const openResultFolder = async () => {
+    const res = await c.openResultFolder();
+    if (res.ok) {
+      toast.info(res.detail);
+    } else {
+      toast.error(res.detail);
+    }
+  };
   const revealDataDir = async () => {
     const res = await c.revealDataDir();
     if (res.ok) {
@@ -155,7 +179,32 @@ export function ReferenceLibrary() {
 
         {/* ── 右栏：三槽配方 + 生成 ── */}
         <aside className="w-full shrink-0 lg:w-80">
-          <p className="text-ink-soft mb-2 text-sm font-semibold">角色配方槽</p>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-ink-soft text-sm font-semibold">角色配方槽</p>
+            <div className="flex items-center gap-1">
+              <Button
+                disabled={c.recipeText === ""}
+                onClick={() => {
+                  void copyRecipe();
+                }}
+                size="xs"
+                type="button"
+                variant="ghost"
+              >
+                <Copy className="size-3.5" data-icon="inline-start" />
+                复制提示词
+              </Button>
+              <Button
+                disabled={Object.keys(c.slots).length === 0}
+                onClick={c.clearAllSlots}
+                size="xs"
+                type="button"
+                variant="ghost"
+              >
+                清空全部
+              </Button>
+            </div>
+          </div>
           <div className="border-border flex flex-col gap-2 rounded-xl border p-3">
             {(["portrait", "costume", "pose"] as const).map((role) => {
               const slot = c.slots[role];
@@ -164,6 +213,22 @@ export function ReferenceLibrary() {
                   <span className="text-ink-faint w-10 text-xs">{SLOT_LABEL[role]}</span>
                   {slot ? (
                     <>
+                      <Button
+                        aria-label={`预览 ${slot.label}`}
+                        className="size-10 shrink-0 overflow-hidden rounded-lg p-0"
+                        onClick={() => {
+                          setPreview({ label: slot.label, path: slot.localPath });
+                        }}
+                        size="xs"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <MediaThumbnail
+                          alt={slot.label}
+                          className="size-10 object-cover"
+                          src={slot.localPath}
+                        />
+                      </Button>
                       <span className="text-ink-muted min-w-0 flex-1 truncate text-xs">
                         {slot.label}
                       </span>
@@ -173,6 +238,7 @@ export function ReferenceLibrary() {
                           c.clearSlot(role);
                         }}
                         size="xs"
+                        type="button"
                         variant="ghost"
                       >
                         清除
@@ -206,10 +272,66 @@ export function ReferenceLibrary() {
           {c.resultPath !== null && (
             <div className="border-border mt-3 overflow-hidden rounded-xl border">
               <MediaThumbnail alt="生成结果" className="w-full object-cover" src={c.resultPath} />
+              <div className="flex flex-wrap items-center gap-1 p-1.5">
+                <Button
+                  onClick={() => {
+                    downloadUrl(c.resultPath ?? "", `reference-${String(Date.now())}.png`);
+                  }}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  <Download className="size-3.5" data-icon="inline-start" />
+                  下载
+                </Button>
+                <Button
+                  onClick={() => {
+                    void openResultFolder();
+                  }}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  <FolderOpen className="size-3.5" data-icon="inline-start" />
+                  打开目录
+                </Button>
+                <Button
+                  disabled={c.generating || c.recipeText === ""}
+                  onClick={() => {
+                    void c.generate();
+                  }}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  <RotateCcw className="size-3.5" data-icon="inline-start" />
+                  再生成
+                </Button>
+              </div>
             </div>
           )}
         </aside>
       </div>
+
+      {preview !== null && (
+        <Dialog
+          onOpenChange={(next) => {
+            if (!next) {
+              setPreview(null);
+            }
+          }}
+          open
+        >
+          <DialogContent className="max-w-3xl">
+            <DialogTitle>{preview.label}</DialogTitle>
+            <MediaThumbnail
+              alt={preview.label}
+              className={`${EMBEDDED_SCROLL_MAX_HEIGHT} w-full object-contain`}
+              src={preview.path}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </DocumentFrame>
   );
 }
