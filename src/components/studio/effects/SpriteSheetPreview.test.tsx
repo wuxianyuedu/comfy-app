@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 /** 精灵图结果卡行为（#5849）：网格线、帧信息与下载。 */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
