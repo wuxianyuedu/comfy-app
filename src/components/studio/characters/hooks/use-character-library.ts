@@ -53,6 +53,8 @@ export type CharacterLibraryController = {
   clearCharacterSelection: () => void;
   /** 清空详情里的候选立绘勾选。 */
   clearPortraitSelection: () => void;
+  /** 清空标签筛选（#5816）。 */
+  clearTags: () => void;
   /** 关闭详情弹层（open 由 detailId 派生，不清掉它就「关不掉」）。 */
   closeDetail: () => void;
   /** 删除（非阻塞确认由视图挂 ConfirmDialog 承接）。 */
@@ -566,9 +568,8 @@ export function useCharacterLibrary(): CharacterLibraryController {
     return result.ok;
   }, [invalidateList, regenerateMut, toast, workflows]);
 
-  /* ── 生成中角色的确定性轮询（P12：轮询统一走 useInterval，不自己写
-   * setInterval）。没有生成中角色时 run 直接返回、不发请求；轮询随页签
-   * 隐藏自动暂停（useInterval 内建），回来时按 immediate 补跑一拍。 ── */
+  /* ── 生成中角色的确定性轮询（P12：统一走 useInterval）：没有生成中角色时
+   * run 直接返回；轮询随页签隐藏自动暂停，回来时按 immediate 补跑一拍。 ── */
   const generating = (listQ.data?.statusCounts.generating ?? 0) > 0;
   const generatingRef = useRef(false);
   useEffect(() => {
@@ -644,6 +645,9 @@ export function useCharacterLibrary(): CharacterLibraryController {
     seed,
     seeding: seedMut.isPending,
     selectedCharacterIdSet,
+    clearTags: () => {
+      setSelectedTags([]);
+    },
     selectedCharacterIds,
     selectedPortraitUrls,
     selectedTags,
