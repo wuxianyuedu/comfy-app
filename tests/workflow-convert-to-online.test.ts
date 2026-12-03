@@ -152,7 +152,10 @@ describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
     const rows = rowsOfName("幂等云端工作流");
     expect(rows).toHaveLength(2);
     const snapshot = tdb.$tables.workflowTemplates.find(
-      (row) => !row.enabled && row.name.includes("幂等云端工作流（覆盖前快照"),
+      (row) =>
+        !row.enabled &&
+        typeof row.name === "string" &&
+        row.name.includes("幂等云端工作流（覆盖前快照"),
     );
     expect(snapshot).toBeTruthy();
   });

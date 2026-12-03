@@ -86,12 +86,12 @@ export type UseWorkflowActionsArgs = {
 function useOnlineCopyFlow(args: {
   convertMut: UseWorkflowActionsArgs["convertMut"];
   convertOfficialMut: UseWorkflowActionsArgs["convertOfficialMut"];
-  load: () => Promise<void>;
+  load: UseWorkflowActionsArgs["load"];
   publishMut: UseWorkflowActionsArgs["publishMut"];
   queryClient: ReturnType<typeof useQueryClient>;
   report: ActionReport;
-  runConvert: RunItemAction;
-  runPublish: RunItemAction;
+  runConvert: UseWorkflowActionsArgs["runConvert"];
+  runPublish: UseWorkflowActionsArgs["runPublish"];
   trpc: ReturnType<typeof useTRPC>;
 }) {
   const {
