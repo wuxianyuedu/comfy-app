@@ -34,6 +34,8 @@ export type UseSettingsOllama = {
   ollamaStopping: boolean;
   startOllama: () => Promise<void>;
   stopOllama: () => Promise<void>;
+  /** 连接测试（#5820）：用当前草稿里的 Base URL 探测，不依赖「由本应用启动」。 */
+  testConnection: (baseUrl: string) => Promise<void>;
 };
 
 export function useSettingsOllama({
@@ -105,6 +107,31 @@ export function useSettingsOllama({
       clearTimeout(timer);
     };
   }, [providerIsLocal, llmBaseUrl, probeOllama]);
+
+  const testConnection = useCallback(
+    async (baseUrl: string) => {
+      const target = baseUrl.trim();
+      if (target === "") {
+        showFlash("err", "请先填写 Base URL（例如 http://127.0.0.1:11434）");
+        return;
+      }
+      setStatus("checking");
+      const result = await probeOllamaClient(target);
+      if (result.up) {
+        setModels(result.models);
+        setStatus("up");
+        showFlash("ok", `连接成功：发现 ${String(result.models.length)} 个模型`);
+        return;
+      }
+      setModels([]);
+      setStatus("down");
+      showFlash(
+        "err",
+        "连接失败：地址不可达或不是 Ollama（确认服务在运行、Base URL 含端口且返回 /api/tags）",
+      );
+    },
+    [showFlash],
+  );
 
   const startOllama = useCallback(async () => {
     setStarting(true);
@@ -186,5 +213,6 @@ export function useSettingsOllama({
     ollamaLog: { ...log, active: logActive },
     startOllama,
     stopOllama,
+    testConnection,
   };
 }

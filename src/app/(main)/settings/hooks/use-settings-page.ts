@@ -284,6 +284,7 @@ export function useSettingsPage(options?: {
     ollamaLog,
     startOllama,
     stopOllama,
+    testConnection,
   } = useSettingsOllama({
     llmBaseUrl,
     providerIsLocal: llmDraft?.provider === "local",
@@ -462,6 +463,7 @@ export function useSettingsPage(options?: {
     ollamaModels,
     ollamaStarting,
     startOllama,
+    testConnection,
     comfyInstance,
     comfyStorage,
     dbStudioStatus,
