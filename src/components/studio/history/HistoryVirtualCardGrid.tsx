@@ -61,6 +61,8 @@ export type HistoryCardGridProps = {
   hoverReveal: boolean;
   isRetrying: (id: string) => boolean;
   isRowBusy: (id: string) => boolean;
+  /** 这一条是否被批量选中（#5704）。 */
+  isSelected: (id: string) => boolean;
   items: Array<TaskItem>;
   onAddToLibrary: (task: TaskItem) => void;
   onCancel: (id: string) => void;
@@ -70,6 +72,8 @@ export type HistoryCardGridProps = {
   onOpenLog: (task: TaskItem) => void;
   onRemove: (id: string) => void;
   onRetry: (task: TaskItem) => void;
+  /** 切换这一条的批量选择（#5704）。 */
+  onToggleSelected: (id: string) => void;
   progressMap: Record<string, number>;
 };
 
@@ -82,6 +86,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   hoverReveal,
   isRetrying,
   isRowBusy,
+  isSelected,
   items,
   onAddToLibrary,
   onCancel,
@@ -91,6 +96,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   onOpenLog,
   onRemove,
   onRetry,
+  onToggleSelected,
   progressMap,
 }: HistoryCardGridProps) {
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
@@ -157,8 +163,10 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
       onOpenLog={onOpenLog}
       onRemove={onRemove}
       onRetry={onRetry}
+      onToggleSelected={onToggleSelected}
       progress={progressMap[task.id] ?? 0}
       retrying={isRetrying(task.id)}
+      selected={isSelected(task.id)}
       task={task}
     />
   );

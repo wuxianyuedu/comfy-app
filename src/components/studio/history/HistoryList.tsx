@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import { HistoryBatchBar } from "./HistoryBatchBar";
 import { HistoryDetailModal } from "./HistoryDetailModal";
 import { HistoryViewControls } from "./HistoryViewControls";
 import { HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
@@ -87,8 +88,8 @@ export function HistoryList({
     };
   }, [canLoadMore, loadingMore, loadMore]);
 
-  /* 「加入资产库」弹窗的目标行（ISSUE #4868）：open 那一刻的快照。 */
-  const [libraryTask, setLibraryTask] = useState<TaskItem | null>(null);
+  /* 「加入资产库」弹窗的目标（ISSUE #4868 / 批量 #5704）：open 那一刻的快照。 */
+  const [libraryTasks, setLibraryTasks] = useState<Array<TaskItem>>([]);
 
   /* 显示偏好（#5415）：列数与「悬停才显示错误 / 操作」。只在本屏存活，
    * 不做持久化 —— 悬停那一档是待验证的实验。 */
@@ -180,6 +181,8 @@ export function HistoryList({
         />
       </div>
 
+      <HistoryBatchBar c={c} onAddToLibrary={setLibraryTasks} />
+
       {/* ── 页面级提示（#5697）：读取失败 / 服务不可达 ──
           「真没有数据」与「数据没读到」此前落进同一分支（空态），用户分不清。
           现在失败有自己的提示与出口：重试（读一遍）+ 服务不可达时再去 ComfyUI 页。 */}
@@ -264,8 +267,11 @@ export function HistoryList({
                 hoverReveal={hoverReveal}
                 isRetrying={c.isRetrying}
                 isRowBusy={c.isRowBusy}
+                isSelected={c.selection.isSelected}
                 items={group.items}
-                onAddToLibrary={setLibraryTask}
+                onAddToLibrary={(task) => {
+                  setLibraryTasks([task]);
+                }}
                 onCancel={c.cancel}
                 onCopyForReprint={c.copyForReprint}
                 onOpenDetail={c.openDetail}
@@ -273,6 +279,7 @@ export function HistoryList({
                 onOpenLog={c.openLog}
                 onRemove={c.remove}
                 onRetry={c.retry}
+                onToggleSelected={c.selection.toggle}
                 progressMap={c.progressMap}
               />
             </section>
@@ -313,12 +320,24 @@ export function HistoryList({
         onRetryDetail={c.retryDetail}
         workflowIO={c.workflowIO}
       />
-      {/* 加入资产库弹窗（ISSUE #4868）：按行上的「加入资产库」打开。 */}
+      {/* 加入资产库弹窗（ISSUE #4868 / 批量 #5704）：单行或选中多条共用。 */}
       <AddToAssetLibraryDialog
-        onClose={() => {
-          setLibraryTask(null);
+        onBatchResult={(result) => {
+          c.batch.noteResult({
+            action: "加入资产库",
+            failed: result.failed.map((failure) => ({
+              id: failure.taskId,
+              message: failure.message,
+              name: failure.taskName,
+            })),
+            ok: result.ok,
+          });
         }}
-        task={libraryTask}
+        onClose={() => {
+          setLibraryTasks([]);
+        }}
+        task={libraryTasks.length === 1 ? (libraryTasks[0] ?? null) : null}
+        tasks={libraryTasks.length > 1 ? libraryTasks : null}
       />
       {/* 执行日志弹窗（ISSUE #4619）：与队列页同款，按行上的「日志」打开。 */}
       <QueueTaskLogModal onClose={c.closeLog} task={c.logTarget} />
@@ -332,6 +351,16 @@ export function HistoryList({
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除任务记录"
+      />
+      {/* 批量删除（#5704）：只删记录、不删磁盘文件；失败项保持选中可重试。 */}
+      <ConfirmDialog
+        confirmLabel="删除记录"
+        danger
+        description="只删除任务记录，不会从磁盘删除已生成的文件；失败的记录会保持选中，可重试。"
+        onClose={c.batch.cancelDelete}
+        onConfirm={c.batch.confirmDelete}
+        open={c.batch.pendingDelete}
+        title={`删除 ${c.selection.count} 条任务记录`}
       />
     </DocumentFrame>
   );
