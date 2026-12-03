@@ -10,13 +10,15 @@
  * 组合与弹层编排（规范 17 §17.2 第④层，不出现取数与业务规则）。
  */
 import { useCallback, useState } from "react";
-import { History, Search } from "lucide-react";
+import { History, Search, Upload } from "lucide-react";
 
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
+import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { EmptyState } from "~/components/ui/empty-state";
+import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { PageHeader } from "~/components/ui/page-header";
@@ -45,9 +47,22 @@ type FolderNameRequest =
   | { mode: "create"; parentPath: string | null }
   | { mode: "rename"; name: string; path: string };
 
-export function AssetLibrary() {
+export type AssetLibraryProps = {
+  /** 空态次入口：去历史页挑结果（由视图栈接线）。 */
+  onOpenHistory?: () => void;
+};
+
+export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
   const c = useAssetLibrary();
   const folders = useAssetFolders({ category: c.category, q: c.q, scope: c.scope });
+  /* 空态 / 工具栏的「上传文件」入口（#5810）：选图读成 data URL 后进当前分类目录。 */
+  const uploadPicker = useFilePicker({
+    accept: "image/*",
+    multiple: true,
+    onPick: (_file, files) => {
+      void c.uploadFiles([...files]);
+    },
+  });
 
   /* 删除确认的目标行（ConfirmDialog 文案要名字）。 */
   const removeTargetAsset = c.items.find((item) => item.id === c.removeTarget) ?? null;
@@ -133,22 +148,56 @@ export function AssetLibrary() {
           </div>
         </aside>
 
-        {/* ── 右栏：搜索 + 资产网格（方形缩略图；列宽随大小滑块走） ── */}
-        <section className="min-w-0 flex-1">
-          <div className="relative mb-4 w-56">
-            <Search
-              aria-hidden
-              className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
-            />
-            <Input
-              aria-label="搜索资产"
-              className="h-8 pl-8 text-xs"
-              onChange={(event) => {
-                c.setQ(event.target.value);
-              }}
-              placeholder="搜索名称、提示词…"
-              value={c.q}
-            />
+        {/* ── 右栏：搜索 + 上传 + 资产网格（方形缩略图；列宽随大小滑块走） ── */}
+        <section
+          className="min-w-0 flex-1"
+          onDragOver={(event) => {
+            if (c.scope === "public") {
+              event.preventDefault();
+            }
+          }}
+          onDrop={(event) => {
+            if (c.scope !== "public") {
+              return;
+            }
+            event.preventDefault();
+            void c.uploadFiles([...event.dataTransfer.files]);
+          }}
+        >
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="relative w-56 max-w-full">
+              <Search
+                aria-hidden
+                className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+              />
+              <Input
+                aria-label="搜索资产"
+                className="h-8 pl-8 text-xs"
+                onChange={(event) => {
+                  c.setQ(event.target.value);
+                }}
+                placeholder="搜索名称、提示词…"
+                value={c.q}
+              />
+            </div>
+            {c.scope === "public" ? (
+              <Button
+                disabled={c.uploading}
+                onClick={uploadPicker.open}
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                <Upload className="size-3.5" data-icon="inline-start" />
+                {c.uploading ? "上传中…" : "上传文件"}
+              </Button>
+            ) : (
+              <span className="text-ink-fainter text-2xs">项目资产请从历史页加入</span>
+            )}
+            {/* 拖拽区在右上角留一句提示，空态另有主按钮（同一入口）。 */}
+            {c.scope === "public" && (
+              <span className="text-ink-fainter text-2xs">也可把图片拖进本页</span>
+            )}
           </div>
 
           {c.loading ? (
@@ -163,6 +212,21 @@ export function AssetLibrary() {
             </div>
           ) : c.items.length === 0 ? (
             <EmptyState
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {c.scope === "public" && (
+                    <Button onClick={uploadPicker.open} size="sm" type="button">
+                      <Upload className="size-3.5" data-icon="inline-start" />
+                      上传文件
+                    </Button>
+                  )}
+                  {onOpenHistory !== undefined && (
+                    <Button onClick={onOpenHistory} size="sm" type="button" variant="outline">
+                      去历史页挑结果
+                    </Button>
+                  )}
+                </div>
+              }
               description={c.empty.hint}
               icon={<History className="size-6" />}
               minHeightClass="min-h-75"
@@ -186,6 +250,8 @@ export function AssetLibrary() {
 
       {/* ── 右下角悬浮大小滑块 ── */}
       <AssetSizeSlider onChange={c.setSize} size={c.size} />
+      {/* 隐藏文件选择框：空态主按钮与工具栏「上传文件」共用同一个入口。 */}
+      <FilePicker {...uploadPicker.inputProps} />
 
       {/* ── 详情弹窗（完整生成参数） ── */}
       <AssetDetailModal asset={c.detail} onClose={c.closeDetail} open={c.detailId !== null} />

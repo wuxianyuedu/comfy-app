@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readStorageJson, writeStorageJson } from "~/lib/browser-storage";
 import { runAsyncAction } from "~/lib/async-action";
 import { errorText } from "~/lib/error-message";
+import { readFileAsDataUrl } from "~/lib/file-io";
 import type { RouterOutputs } from "~/trpc/react";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 
@@ -18,6 +19,7 @@ import { useTRPC } from "~/trpc/react";
 import {
   ASSET_CATEGORIES,
   ASSET_SIZE_PRESETS,
+  assetCategoryLabel,
   isAssetSizeKey,
   type AssetCategoryKey,
   type AssetSizeKey,
@@ -88,6 +90,10 @@ export type AssetLibraryController = {
   subdirPath: string | null;
   /** 切分类（同时回到该分类根目录）。 */
   switchCategory: (category: string) => void;
+  /** 上传本地图片到当前分类 / 目录（公共资产档）；项目资产走历史页入库。 */
+  uploadFiles: (files: Array<File>) => Promise<void>;
+  /** 上传在途（按钮禁用 / 进度文案）。 */
+  uploading: boolean;
 };
 
 /**
@@ -155,6 +161,44 @@ export function useAssetLibrary(): AssetLibraryController {
     refresh();
   }, [deleteMutation, refresh, removeTarget, toast]);
 
+  const uploadMutation = useMutation(trpc.asset.createFromUpload.mutationOptions());
+  const uploadFiles = useCallback(
+    async (files: Array<File>) => {
+      if (files.length === 0) {
+        return;
+      }
+      if (scope === "project") {
+        toast.error("项目资产请在项目内从历史页加入；公共资产可直接上传");
+        return;
+      }
+      let ok = 0;
+      const failures: Array<string> = [];
+      for (const file of files) {
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          await uploadMutation.mutateAsync({
+            category,
+            dataUrl,
+            fileName: file.name,
+            scope: "public",
+            ...(subdirPath === null ? {} : { subdir: subdirPath }),
+          });
+          ok += 1;
+        } catch (error) {
+          failures.push(`${file.name}：${errorText(error, "上传失败")}`);
+        }
+      }
+      refresh();
+      if (ok > 0) {
+        toast.info(`已上传 ${String(ok)} 个文件到「${assetCategoryLabel(category)}」`);
+      }
+      if (failures.length > 0) {
+        toast.error(`部分文件上传失败：${failures[0] ?? ""}`);
+      }
+    },
+    [category, refresh, scope, subdirPath, toast, uploadMutation],
+  );
+
   const detailQ = useQuery(
     trpc.asset.detail.queryOptions({ id: detailId ?? "" }, { enabled: detailId !== null }),
   );
@@ -179,14 +223,22 @@ export function useAssetLibrary(): AssetLibraryController {
   }, [listQ.data]);
 
   const empty = useMemo(() => {
-    if (debouncedQ.trim() !== "" || subdirPath !== null || scope !== "public") {
+    if (debouncedQ.trim() !== "" || subdirPath !== null) {
       return { title: "没有符合条件的资产", hint: "换个目录或关键词，或先把生成结果加入资产库。" };
     }
+    /* 分类级空态（#5810）：任何一个分类为 0 都只描述这个分类，不冒充全局空库。 */
+    const label = assetCategoryLabel(category);
+    if (scope === "project") {
+      return {
+        title: `「${label}」分类还没有项目资产`,
+        hint: "到「历史」页把满意的生成结果加入项目资产；项目资产需要指定所属项目。",
+      };
+    }
     return {
-      title: "资产库还是空的",
-      hint: "到「历史」页把满意的生成结果「加入资产库」，或直接上传文件——它们会带着完整生成参数沉淀在这里。",
+      title: `「${label}」分类还没有资产`,
+      hint: "到「历史」页把满意的生成结果加入资产库，或直接上传图片文件——它们会沉淀在这里。",
     };
-  }, [debouncedQ, subdirPath, scope]);
+  }, [category, debouncedQ, scope, subdirPath]);
 
   return {
     category,
@@ -223,6 +275,8 @@ export function useAssetLibrary(): AssetLibraryController {
     },
     items,
     refresh,
+    uploadFiles,
+    uploading: uploadMutation.isPending,
   };
 }
 
