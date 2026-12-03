@@ -1,7 +1,7 @@
 // 控制台输出工具条（#5819）：搜索高亮 / 下一处、只看错误、复制全部与下载 .log
 // 都只改展示或带走原文，不改原始输出。
 import type { ComponentProps } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "~/components/studio/ToastProvider";
@@ -41,9 +41,7 @@ describe("ConsoleOutput 工具条（#5819）", () => {
   it("搜索命中数可前后跳转，命中片段高亮", async () => {
     render(view());
     fireEvent.change(screen.getByLabelText("搜索控制台输出"), { target: { value: "error" } });
-    await waitFor(() => {
-      expect(screen.getByRole("status").textContent).toContain("1 / 2");
-    });
+    await expect.poll(() => screen.getByRole("status").textContent).toContain("1 / 2");
     expect(document.querySelectorAll("mark")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "下一处匹配" }));
     expect(screen.getByRole("status").textContent).toContain("2 / 2");
