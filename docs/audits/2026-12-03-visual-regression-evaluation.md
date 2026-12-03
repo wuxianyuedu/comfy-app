@@ -68,3 +68,11 @@ A 的形态：`storybook:build` → 静态服务器 → 对 `index.json` 里选�
 2. 基线目录 `tests/visual-baseline/<storyId>.png`，只在 runner 上更新。
 3. CI 接在每日档末尾，失败产出 `report.json` + 差异图 artifact，不阻断 PR。
 4. 首期完成后写进 `docs/DESIGN.md` 的「改外观时该跑什么」与 `design-review` SKILL 的收尾清单。
+
+## 实施进展
+
+**#5856 已接第一步（复验件，不含基线）**：`scripts/devtools/vrt.mjs` 的 `--stability`
+（两轮只比两轮之间）、`scripts/devtools/.vrt-stories.json`（12 条显式 story）、
+`.github/workflows/vrt-stability.yml`（`paths` 只含 VRT 三份，**不是门禁**）。
+本机 Windows 读数 12/12 逐字节一致、1.0–1.3 s/张；**runner 侧读数待该 workflow 跑出后回写本节**
+—— 决策门第一条以 runner 的读数为准，本机的不算（风险 1）。
