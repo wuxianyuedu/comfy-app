@@ -195,8 +195,9 @@ describe("ModelTestTree", () => {
     const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
     expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
-    /* 用途 / 模式 / 模型 / 来源四层各有一枚「1 生成中」（同一取值按组去重）。 */
-    expect(screen.getAllByText("1 生成中")).toHaveLength(4);
+    /* 用途 / 模式 / 模型三层各有一枚「1 生成中」（同一取值按组去重）；
+     * 单来源的来源层按用途布局已折叠（#5891），不再多一枚。 */
+    expect(screen.getAllByText("1 生成中")).toHaveLength(3);
   });
 
   it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {

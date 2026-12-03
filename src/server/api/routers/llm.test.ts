@@ -379,6 +379,24 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect((await caller().providersGet()).models.filter((m) => !m.builtIn)).toEqual([]);
   });
 
+  it("providerSetEnabled：供应商总开关只翻 enabled，不动模型行（#5891）", async () => {
+    const providerId = (await saveProvider()).providers[0]!.id;
+    await caller().modelSave({ providerId, name: "开关下的模型", kind: "chat" });
+
+    const before = await caller().providersGet();
+    expect(before.providers.find((p) => p.id === providerId)?.enabled).toBe(true);
+
+    const off = await caller().providerSetEnabled({ id: providerId, enabled: false });
+    expect(off.providers.find((p) => p.id === providerId)?.enabled).toBe(false);
+    /* 模型行没被连带改动：只是候选侧按供应商状态过滤。 */
+    expect(off.models.find((m) => m.name === "开关下的模型")?.enabled).toBe(true);
+    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(0);
+
+    const on = await caller().providerSetEnabled({ id: providerId, enabled: true });
+    expect(on.providers.find((p) => p.id === providerId)?.enabled).toBe(true);
+    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(1);
+  });
+
   it("图像行的接口端点：下拉值落模型级适配器存档、白名单外回落默认第一项（#3656）", async () => {
     const providerId = (await saveProvider()).providers[0]!.id;
 

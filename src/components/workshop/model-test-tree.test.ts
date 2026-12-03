@@ -146,7 +146,7 @@ describe("buildModelTree", () => {
     },
   ];
 
-  it("按用途：用途 → 模式 → 模型 → 来源，对话没有模式层", () => {
+  it("按用途：用途 → 模式 → 模型 → 来源（多来源保留），对话没有模式层", () => {
     const tree = buildModelTree("kind", entries);
     expect(tree.map((node) => node.label)).toEqual(["图片", "视频", "对话"]);
     const image = tree[0];
@@ -161,7 +161,18 @@ describe("buildModelTree", () => {
     ]);
     const chat = tree[2];
     expect(chat?.children[0]?.label).toBe("minimax_h3");
-    expect(chat?.children[0]?.children[0]?.children[0]?.entry?.value).toBe("minimax_h3");
+    expect(chat?.children[0]?.children[0]?.entry?.value).toBe("minimax_h3");
+  });
+
+  it("按用途：单来源的模型不再多套一层「远端 / 本地」（#5891）", () => {
+    const tree = buildModelTree("kind", entries);
+    const chatModel = tree[2]?.children[0];
+    /* 模型节点直接挂叶子，没有「本地 / 远端」这一层单元素目录。 */
+    expect(chatModel?.children.map((node) => node.label)).toEqual(["minimax_h3"]);
+    expect(chatModel?.children[0]?.entry?.value).toBe("minimax_h3");
+    const agnes = tree[0]?.children[0]?.children[1];
+    expect(agnes?.children.map((node) => node.label)).toEqual(["agnes-image"]);
+    expect(agnes?.children[0]?.entry?.value).toBe("agnes");
   });
 
   it("按来源：磁盘 / 官方 / 云端 / 远端 / 本地各自按用途与模式展开", () => {
