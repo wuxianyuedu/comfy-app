@@ -75,6 +75,7 @@ vi.mock("~/trpc/react", () => ({
         }),
       },
       reorder: { mutationOptions: () => ({ mutationKey: ["task", "reorder"] }) },
+      retry: { mutationOptions: () => ({ mutationKey: ["task", "retry"] }) },
     },
     generationControl: {
       pauseState: {

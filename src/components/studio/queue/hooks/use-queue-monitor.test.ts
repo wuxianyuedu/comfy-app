@@ -85,6 +85,7 @@ const summaryRefetch = vi.fn();
 const listFirstPageQuery = vi.fn();
 const fetchNextPage = vi.fn();
 const reorderMutate = vi.fn<(input: { id: string }) => Promise<unknown>>();
+const retryMutate = vi.fn<(input: { id: string }) => Promise<unknown>>();
 const setPausedMutate = vi.fn<(input: { paused: boolean }) => Promise<unknown>>();
 const listInputMock = vi.hoisted(() => vi.fn());
 const infiniteOptionsMock = vi.hoisted(() => vi.fn<(options: InfiniteOptions) => void>());
@@ -144,6 +145,7 @@ vi.mock("~/trpc/react", () => ({
         },
       },
       reorder: { mutationOptions: () => ({ mutationKey: ["task", "reorder"] }) },
+      retry: { mutationOptions: () => ({ mutationKey: ["task", "retry"] }) },
       /* 展开看参数（#5019）会挂 detail 查询：这里给一个能对上 queryKey 的
        * 工厂即可，数据态由上面替掉的 useQuery 统一给。 */
       detail: { queryOptions: () => ({ queryKey: ["task", "detail"] }) },
@@ -186,9 +188,11 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     useMutation: (options: { mutationKey?: Array<string> }) => ({
       mutateAsync: options?.mutationKey?.includes("reorder")
         ? reorderMutate
-        : options?.mutationKey?.includes("setPaused")
-          ? setPausedMutate
-          : vi.fn(() => Promise.resolve(undefined)),
+        : options?.mutationKey?.includes("retry")
+          ? retryMutate
+          : options?.mutationKey?.includes("setPaused")
+            ? setPausedMutate
+            : vi.fn(() => Promise.resolve(undefined)),
       isPending: false,
     }),
     useInfiniteQuery: (options: InfiniteOptions) => {
@@ -328,11 +332,20 @@ describe("useQueueMonitor", () => {
     expect(result.current.running?.rateText).toBe("—");
   });
 
-  it("取消：打到 cancelTask，并刷新列表", async () => {
+  it("取消：先弹确认，确认后才打到 cancelTask，并刷新列表", async () => {
     mockedCancel.mockResolvedValue(undefined);
     const { result } = renderHook(() => useQueueMonitor());
+    act(() => {
+      result.current.cancel("early", "先提交的工作流");
+    });
+    expect(result.current.cancelConfirm).toEqual({
+      id: "early",
+      label: "先提交的工作流",
+      status: "QUEUED",
+    });
+    expect(mockedCancel).not.toHaveBeenCalled();
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      await result.current.confirmCancel();
     });
     expect(mockedCancel).toHaveBeenCalledWith("early");
     expect(fetchListFirstPage).toHaveBeenCalled();
@@ -344,8 +357,11 @@ describe("useQueueMonitor", () => {
   it("取消失败也要刷新，并把失败原因报给用户（不静默回到排队中）", async () => {
     mockedCancel.mockRejectedValue(new Error("后端无响应"));
     const { result } = renderHook(() => useQueueMonitor());
+    act(() => {
+      result.current.cancel("early", "先提交的工作流");
+    });
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      await result.current.confirmCancel();
     });
     expect(fetchListFirstPage).toHaveBeenCalled();
     expect(summaryRefetch).toHaveBeenCalled();
@@ -359,8 +375,11 @@ describe("useQueueMonitor", () => {
   it("后端没给原因时，兜底文案里要能看出是哪件事", async () => {
     mockedCancel.mockRejectedValue(new Error(""));
     const { result } = renderHook(() => useQueueMonitor());
+    act(() => {
+      result.current.cancel("early", "先提交的工作流");
+    });
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      await result.current.confirmCancel();
     });
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("先提交的工作流"));
   });

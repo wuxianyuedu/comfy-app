@@ -24,6 +24,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { PageHeader } from "~/components/ui/page-header";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { formatDurationMs } from "~/lib/progress";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { Spinner } from "~/components/ui/spinner";
 import { TimeAgo } from "~/components/ui/time-ago";
@@ -40,6 +41,8 @@ import { Field, QueueOverview, RunningDetails, SectionHeading } from "./QueueMon
 import { QueueRowVirtualList } from "./QueueRowVirtualList";
 import { RunningTiming } from "./RunningTiming";
 import {
+  averageTerminalDurationMs,
+  estimateQueuedWaitMs,
   offlineBannerText,
   offlineEmptyText,
   offlineRunningCardNote,
@@ -176,6 +179,40 @@ function CancelAllDialog({
   );
 }
 
+/** #5774：单条取消二次确认。运行中/排队/日志弹窗共用同一确认与文案。 */
+function CancelSingleDialog({
+  busy,
+  onClose,
+  onConfirm,
+  target,
+}: {
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  target: { id: string; label: string; status: string } | null;
+}) {
+  const running = target?.status === "RUNNING";
+  return (
+    <ConfirmDialog
+      cancelLabel="返回"
+      confirmLabel={running ? "确认取消任务" : "确认取消排队任务"}
+      danger={running}
+      description={
+        target === null
+          ? ""
+          : running
+            ? `将取消「${target.label}」：当前生成会被中断且不可恢复，已产出的文件不会删除。`
+            : `将取消排队任务「${target.label}」：任务不会再执行，已产出的文件（如有）不会删除。`
+      }
+      onClose={onClose}
+      onConfirm={onConfirm}
+      open={target !== null}
+      pending={busy}
+      title={running ? "取消正在运行的任务？" : "取消这条排队任务？"}
+    />
+  );
+}
+
 /** 在线时的跑动中富卡（#5075 从主视图拆出，守 400 行函数长度硬闸）：
  *  六格读数 + 详情 / 日志 / 取消三个动作，详情展开走 controller 的同一个门控。 */
 function RunningCard({ c, running }: { c: QueueMonitorController; running: RunningCardView }) {
@@ -234,7 +271,7 @@ function RunningCard({ c, running }: { c: QueueMonitorController; running: Runni
           className="border-border rounded-lg"
           disabled={c.isBusy(running.id)}
           onClick={() => {
-            void c.cancel(running.id, running.workflowName);
+            c.cancel(running.id, running.workflowName, "RUNNING");
           }}
           size="xs"
           variant="outline"
@@ -264,6 +301,199 @@ function RunningCard({ c, running }: { c: QueueMonitorController; running: Runni
  * 左栏树（ISSUE #5019）：与测试模型页同一份「用途 / 模式 / 模型」候选树
  * （useModelTestTree），选中一片叶子 = 按那个模型过滤三段列表；再点同一片取消。
  * 列表逐条带模型徽标，排队 / 最近行可就地展开看输入参数（#5010 的能力并入这里）。 */
+function QueueBatchBar({ c }: { c: QueueMonitorController }) {
+  if (c.selectedIds.size === 0) return null;
+  return (
+    <div className="border-border bg-card mb-3 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
+      <span className="text-ink-muted">已选 {c.selectedIds.size} 条（当前已加载）</span>
+      <Button
+        className="h-auto px-2 py-1"
+        onClick={() => {
+          c.selectAllLoaded(
+            c.loadedCount > 0
+              ? [...c.runningRows, ...c.queued.map((e) => e.row), ...c.recent].map((r) => r.id)
+              : [],
+          );
+        }}
+        size="xs"
+        variant="outline"
+      >
+        全选已加载
+      </Button>
+      <Button
+        className="h-auto px-2 py-1"
+        disabled={c.cancelAllBusy}
+        onClick={() => {
+          void c.batchCancel();
+        }}
+        size="xs"
+        variant="outline"
+      >
+        批量取消排队
+      </Button>
+      <Button
+        className="h-auto px-2 py-1"
+        onClick={() => {
+          void c.batchMoveToFront();
+        }}
+        size="xs"
+        variant="outline"
+      >
+        批量提前
+      </Button>
+      <Button
+        className="h-auto px-2 py-1"
+        onClick={() => {
+          void c.batchRetryFailed();
+        }}
+        size="xs"
+        variant="outline"
+      >
+        批量重试失败
+      </Button>
+      <Button className="h-auto px-2 py-1" onClick={c.clearSelection} size="xs" variant="ghost">
+        清除选择
+      </Button>
+    </div>
+  );
+}
+
+function QueueListFooter({ c }: { c: QueueMonitorController }) {
+  return (
+    <div className="border-border-subtle flex flex-wrap items-center justify-center gap-3 border-t pt-5">
+      {c.loading && c.loadedCount === 0 ? (
+        <span className="text-ink-muted text-xs" role="status">
+          正在读取任务…
+        </span>
+      ) : c.loadError === null ? (
+        <>
+          <span className="text-ink-muted text-xs tabular-nums">
+            {c.total === null
+              ? `已加载 ${c.loadedCount} 个任务`
+              : `已加载 ${c.loadedCount} / ${c.total} 个任务`}
+          </span>
+          {c.hasMore ? (
+            <Button
+              className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto rounded-lg px-4 py-1.5"
+              disabled={c.loadingMore}
+              onClick={c.loadMore}
+              size="xs"
+              variant="outline"
+            >
+              {c.loadingMore ? "加载中…" : "加载更多"}
+            </Button>
+          ) : c.loadedCount > 0 ? (
+            <span className="text-ink-fainter text-2xs">已全部加载</span>
+          ) : null}
+        </>
+      ) : (
+        <span className="text-danger-strong text-xs" role="alert">
+          任务加载失败
+        </span>
+      )}
+    </div>
+  );
+}
+
+function QueueListSections({
+  c,
+  handleCancel,
+  handleCopy,
+  handleMoveToPosition,
+  handleMoveUp,
+  handleOpenFolder,
+  handleOpenLog,
+  handleRetry,
+  handleToggleParams,
+  queued,
+  queuedRows,
+  recent,
+  recentRows,
+  totalQueueEtaText,
+}: {
+  c: QueueMonitorController;
+  handleCancel: (row: QueueRow) => void;
+  handleCopy: (row: QueueRow) => void;
+  handleMoveToPosition: (row: QueueRow, position: number) => void;
+  handleMoveUp: (row: QueueRow) => void;
+  handleOpenFolder: (row: QueueRow) => void;
+  handleOpenLog: (row: QueueRow) => void;
+  handleRetry: (row: QueueRow) => void;
+  handleToggleParams: (id: string) => void;
+  queued: Array<{ position: number | null; row: QueueRow }>;
+  queuedRows: Array<{ etaText?: string; leading?: string; row: QueueRow }>;
+  recent: Array<QueueRow>;
+  recentRows: Array<{ leading: string; row: QueueRow }>;
+  totalQueueEtaText: string;
+}) {
+  return (
+    <>
+      <section aria-labelledby="queue-waiting-heading">
+        <QueueBatchBar c={c} />
+        <SectionHeading id="queue-waiting-heading">
+          {`排队中（总计 ${String(c.stats.queued)} · 当前列表 ${String(queued.length)}）`}
+        </SectionHeading>
+        {queued.length > 0 ? (
+          <p className="text-ink-faint mb-2 text-xs" role="status">
+            {totalQueueEtaText}
+          </p>
+        ) : null}
+        {queued.length > 0 ? (
+          <QueueRowVirtualList
+            expandedId={c.expandedId}
+            isBusy={c.isBusy}
+            onCancel={handleCancel}
+            onCopy={handleCopy}
+            onMoveToPosition={handleMoveToPosition}
+            onMoveUp={handleMoveUp}
+            onOpenFolder={handleOpenFolder}
+            onOpenLog={handleOpenLog}
+            onRetry={handleRetry}
+            onSelect={c.toggleSelect}
+            onToggleParams={handleToggleParams}
+            paramRows={c.paramRows}
+            paramsLoading={c.detailLoading}
+            rows={queuedRows}
+            selectedIds={c.selectedIds}
+          />
+        ) : (
+          <p className="text-ink-fainter flex items-center gap-1.5 text-xs">
+            <ListOrdered aria-hidden className="size-3.5" />
+            没有排队中的条目。提交新任务后它会出现在这里，位次按提交先后排。
+          </p>
+        )}
+      </section>
+
+      <section aria-labelledby="queue-recent-heading">
+        <SectionHeading id="queue-recent-heading">最近结果</SectionHeading>
+        {recent.length > 0 ? (
+          <QueueRowVirtualList
+            expandedId={c.expandedId}
+            isBusy={c.isBusy}
+            onCancel={handleCancel}
+            onCopy={handleCopy}
+            onMoveToPosition={handleMoveToPosition}
+            onMoveUp={handleMoveUp}
+            onOpenFolder={handleOpenFolder}
+            onOpenLog={handleOpenLog}
+            onRetry={handleRetry}
+            onSelect={c.toggleSelect}
+            onToggleParams={handleToggleParams}
+            paramRows={c.paramRows}
+            paramsLoading={c.detailLoading}
+            rows={recentRows}
+            selectedIds={c.selectedIds}
+          />
+        ) : (
+          <p className="text-ink-fainter text-xs">
+            还没有跑完过的任务。完整历史在侧栏「历史」里看。
+          </p>
+        )}
+      </section>
+    </>
+  );
+}
+
 export const QueueMonitorView = memo(function QueueMonitorView({
   c,
   onOpenComfyui,
@@ -294,11 +524,36 @@ export const QueueMonitorView = memo(function QueueMonitorView({
   );
   const recent = useMemo(() => c.recent.filter((row) => keepIds.has(row.id)), [c.recent, keepIds]);
   /* 虚拟列表的项形状在这里定型，位次文案也只算一次。 */
+  const avgDurationMs = useMemo(() => averageTerminalDurationMs(c.recent), [c.recent]);
+  const runningRemainingMs = c.running?.remainingMs ?? null;
   const queuedRows = useMemo(
-    () => queued.map(({ position, row }) => ({ leading: `第 ${String(position)} 位`, row })),
-    [queued],
+    () =>
+      queued.map(({ position, row }) => {
+        const waitMs = c.paused
+          ? null
+          : estimateQueuedWaitMs(position, avgDurationMs, runningRemainingMs);
+        const etaText = c.paused
+          ? "暂停中，不估算"
+          : waitMs === null
+            ? "预计等待：估算中"
+            : `预计等待：约 ${formatDurationMs(waitMs)}（估算）`;
+        return {
+          etaText,
+          leading: position === null ? "排队中" : `第 ${String(position)} 位`,
+          row,
+        };
+      }),
+    [avgDurationMs, c.paused, queued, runningRemainingMs],
   );
-  const recentRows = useMemo(() => recent.map((row) => ({ row })), [recent]);
+  const totalQueueEtaText = c.paused
+    ? "暂停中，不估算"
+    : avgDurationMs === null
+      ? "总预计等待：估算中"
+      : `总预计等待：约 ${formatDurationMs(
+          estimateQueuedWaitMs(c.stats.queued, avgDurationMs, runningRemainingMs) ??
+            avgDurationMs * c.stats.queued,
+        )}（估算）`;
+  const recentRows = useMemo(() => recent.map((row) => ({ leading: "", row })), [recent]);
   /* 空态判据看**未筛选**的全量：筛到一个不剩时不能误报「一条任务都没有」。 */
   const hasAny =
     running !== null || c.runningRows.length > 0 || c.queued.length > 0 || c.recent.length > 0;
@@ -316,7 +571,16 @@ export const QueueMonitorView = memo(function QueueMonitorView({
   /* 逐行闭包收在行组件自己的 render 里（QueueRowLine 已 memo），视图这里
    * 只传稳定 handler。controller 的六个方法本身是 useCallback 稳定的，逐个
    * 作为依赖：每 2s 的轮询不会换掉这些身份，否则行组件的 memo 等于没写。 */
-  const { cancel, copyForReprint, moveUp, openFolder, openLog, toggleExpanded } = c;
+  const {
+    cancel,
+    copyForReprint,
+    moveToPosition,
+    moveUp,
+    openFolder,
+    openLog,
+    retry,
+    toggleExpanded,
+  } = c;
   const handleToggleParams = useCallback(
     (id: string) => {
       toggleExpanded(id);
@@ -325,7 +589,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
   );
   const handleCancel = useCallback(
     (row: QueueRow) => {
-      void cancel(row.id, row.workflowName);
+      cancel(row.id, row.workflowName, row.status);
     },
     [cancel],
   );
@@ -334,6 +598,18 @@ export const QueueMonitorView = memo(function QueueMonitorView({
       void moveUp(row);
     },
     [moveUp],
+  );
+  const handleMoveToPosition = useCallback(
+    (row: QueueRow, position: number) => {
+      void moveToPosition(row, position);
+    },
+    [moveToPosition],
+  );
+  const handleRetry = useCallback(
+    (row: QueueRow) => {
+      void retry(row);
+    },
+    [retry],
   );
   const handleCopy = useCallback(
     (row: QueueRow) => {
@@ -489,12 +765,16 @@ export const QueueMonitorView = memo(function QueueMonitorView({
             {/* 搜索 / 状态筛选 / 全局指标：主视图只保留三段任务明细。 */}
             <QueueOverview
               hasMore={c.hasMore}
+              loadedCount={c.loadedCount}
+              loadingMore={c.loadingMore}
               matchedCount={c.matchedCount}
+              onLoadMore={c.loadMore}
               onSearchChange={c.setSearch}
               onStatusChange={c.setStatusFilter}
               search={c.search}
               stats={c.stats}
               statusFilter={c.statusFilter}
+              total={c.total}
             />
 
             <section aria-labelledby="queue-running-heading">
@@ -539,7 +819,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
                           className="border-border rounded-lg"
                           disabled={c.isBusy(row.id)}
                           onClick={() => {
-                            void c.cancel(row.id, row.workflowName);
+                            c.cancel(row.id, row.workflowName, row.status);
                           }}
                           size="xs"
                           variant="outline"
@@ -560,73 +840,23 @@ export const QueueMonitorView = memo(function QueueMonitorView({
               )}
             </section>
 
-            <section aria-labelledby="queue-waiting-heading">
-              <SectionHeading id="queue-waiting-heading">
-                {`排队中（${String(queued.length)}）`}
-              </SectionHeading>
-              {queued.length > 0 ? (
-                <QueueRowVirtualList
-                  expandedId={c.expandedId}
-                  isBusy={c.isBusy}
-                  onCancel={handleCancel}
-                  onCopy={handleCopy}
-                  onMoveUp={handleMoveUp}
-                  onOpenFolder={handleOpenFolder}
-                  onOpenLog={handleOpenLog}
-                  onToggleParams={handleToggleParams}
-                  paramRows={c.paramRows}
-                  paramsLoading={c.detailLoading}
-                  rows={queuedRows}
-                />
-              ) : (
-                <p className="text-ink-fainter flex items-center gap-1.5 text-xs">
-                  <ListOrdered aria-hidden className="size-3.5" />
-                  没有排队中的条目。提交新任务后它会出现在这里，位次按提交先后排。
-                </p>
-              )}
-            </section>
-
-            <section aria-labelledby="queue-recent-heading">
-              <SectionHeading id="queue-recent-heading">最近结果</SectionHeading>
-              {recent.length > 0 ? (
-                <QueueRowVirtualList
-                  expandedId={c.expandedId}
-                  isBusy={c.isBusy}
-                  onCancel={handleCancel}
-                  onCopy={handleCopy}
-                  onMoveUp={handleMoveUp}
-                  onOpenFolder={handleOpenFolder}
-                  onOpenLog={handleOpenLog}
-                  onToggleParams={handleToggleParams}
-                  paramRows={c.paramRows}
-                  paramsLoading={c.detailLoading}
-                  rows={recentRows}
-                />
-              ) : (
-                <p className="text-ink-fainter text-xs">
-                  还没有跑完过的任务。完整历史在侧栏「历史」里看。
-                </p>
-              )}
-            </section>
-
-            <div className="border-border-subtle flex flex-wrap items-center justify-center gap-3 border-t pt-5">
-              <span className="text-ink-muted text-xs tabular-nums">
-                已加载 {c.loadedCount} / {c.total ?? c.loadedCount} 个任务
-              </span>
-              {c.hasMore ? (
-                <Button
-                  className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto rounded-lg px-4 py-1.5"
-                  disabled={c.loadingMore}
-                  onClick={c.loadMore}
-                  size="xs"
-                  variant="outline"
-                >
-                  {c.loadingMore ? "加载中…" : "加载更多"}
-                </Button>
-              ) : (
-                <span className="text-ink-fainter text-2xs">已全部加载</span>
-              )}
-            </div>
+            <QueueListSections
+              c={c}
+              handleCancel={handleCancel}
+              handleCopy={handleCopy}
+              handleMoveToPosition={handleMoveToPosition}
+              handleMoveUp={handleMoveUp}
+              handleOpenFolder={handleOpenFolder}
+              handleOpenLog={handleOpenLog}
+              handleRetry={handleRetry}
+              handleToggleParams={handleToggleParams}
+              queued={queued}
+              queuedRows={queuedRows}
+              recent={recent}
+              recentRows={recentRows}
+              totalQueueEtaText={totalQueueEtaText}
+            />
+            <QueueListFooter c={c} />
           </div>
         </div>
       ) : null}
@@ -638,6 +868,14 @@ export const QueueMonitorView = memo(function QueueMonitorView({
           void c.confirmCancelAll();
         }}
         open={c.cancelAllOpen}
+      />
+      <CancelSingleDialog
+        busy={c.cancelConfirm !== null && c.isBusy(c.cancelConfirm.id)}
+        onClose={c.closeCancelConfirm}
+        onConfirm={() => {
+          void c.confirmCancel();
+        }}
+        target={c.cancelConfirm}
       />
     </DocumentFrame>
   );

@@ -22,20 +22,24 @@ import type { QueueTaskParamRow } from "./queue-task-params";
 
 const ROW_ESTIMATE_PX = 56;
 
-export type QueueRowVirtualItem = { leading?: string; row: QueueRow };
+export type QueueRowVirtualItem = { etaText?: string; leading?: string; row: QueueRow };
 
 type QueueRowVirtualListProps = {
   expandedId: string | null;
   isBusy: (id: string) => boolean;
   onCancel: (row: QueueRow) => void;
   onCopy: (row: QueueRow) => void;
+  onMoveToPosition?: (row: QueueRow, position: number) => void;
   onMoveUp: (row: QueueRow) => void;
   onOpenFolder: (row: QueueRow) => void;
   onOpenLog: (row: QueueRow) => void;
+  onRetry?: (row: QueueRow) => void;
+  onSelect?: (id: string) => void;
   onToggleParams: (id: string) => void;
   paramRows: Array<QueueTaskParamRow>;
   paramsLoading: boolean;
   rows: Array<QueueRowVirtualItem>;
+  selectedIds?: Set<string>;
 };
 
 export const QueueRowVirtualList = memo(function QueueRowVirtualList({
@@ -43,13 +47,17 @@ export const QueueRowVirtualList = memo(function QueueRowVirtualList({
   isBusy,
   onCancel,
   onCopy,
+  onMoveToPosition,
   onMoveUp,
+  onRetry,
+  onSelect,
   onOpenFolder,
   onOpenLog,
   onToggleParams,
   paramRows,
   paramsLoading,
   rows,
+  selectedIds,
 }: QueueRowVirtualListProps) {
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
@@ -75,19 +83,24 @@ export const QueueRowVirtualList = memo(function QueueRowVirtualList({
 
   const renderRow = (item: QueueRowVirtualItem) => (
     <QueueRowLine
+      etaText={item.etaText}
       isBusy={isBusy}
       key={item.row.id}
       leading={item.leading}
       onCancel={onCancel}
       onCopy={onCopy}
+      onMoveToPosition={onMoveToPosition}
       onMoveUp={onMoveUp}
       onOpenFolder={onOpenFolder}
       onOpenLog={onOpenLog}
+      onRetry={onRetry}
+      onSelect={onSelect}
       onToggleParams={onToggleParams}
       paramRows={paramRows}
       paramsExpanded={expandedId === item.row.id}
       paramsLoading={expandedId === item.row.id && paramsLoading}
       row={item.row}
+      selected={selectedIds?.has(item.row.id) ?? false}
     />
   );
 
