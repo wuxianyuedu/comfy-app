@@ -23,7 +23,11 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import { effectiveModeContract } from "../mode-contract-config";
 import { useModeContractBatch } from "./use-mode-contract-batch";
-import { useModeContractHistory, type ContractChangeSummary } from "./use-mode-contract-history";
+import {
+  changeSummaryFor,
+  useModeContractHistory,
+  type ContractChangeSummary,
+} from "./use-mode-contract-history";
 import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import { useModeContracts } from "./use-mode-contracts";
 
@@ -52,7 +56,8 @@ export type ModeContractEditorController = {
   importContracts: (contracts: Array<ModeContract>) => Promise<void>;
   /** 该口当前是不是必备口（缺了它这条模式在工坊里驱动不起来）。 */
   isRequired: (id: ModeContractInputId) => boolean;
-  /** 最近一次变更摘要（#5750），还原/撤销后仍可见。 */
+  /** 最近一次变更摘要（#5750）。只对**它描述的那一版**成立（#5879）：还原默认 /
+   *  切模式 / 撤销 / 重做 / 导入之后草稿换了一版，这里随之归 null。 */
   lastChange: ContractChangeSummary | null;
   /** 当前编辑的模式码（null = 未选）。 */
   mode: string | null;
@@ -125,7 +130,10 @@ export function useModeContractEditor(): ModeContractEditorController {
   }, [draft]);
 
   /* 历史快照（#5750）：任何同一模式内的草稿变化都记一笔「改之前」。
-   * 切模式与从历史恢复不记（否则切走再回来会塞一条无意义快照）。 */
+   * 切模式与从历史恢复不记（否则切走再回来会塞一条无意义快照）。
+   * 「整体换版」的几处（restoreDraft）也走抑制位，并在同一个提交里把摘要清掉 ——
+   * 这两件必须**同批**：只清摘要不抑制，紧随其后的记录会把一笔假的「新增 N 个口」
+   * 又写回去（#5879 第一版的现场：还原默认后摘要变成「新增 0 / 删除 1」）。 */
   const history = useModeContractHistory();
   const { record: recordHistory } = history;
   const prevDraftRef = useRef<ModeContract | null>(null);
@@ -142,14 +150,27 @@ export function useModeContractEditor(): ModeContractEditorController {
     }
     prevDraftRef.current = draft;
   }, [draft, recordHistory]);
-  const applyFromHistory = useCallback((contract: ModeContract) => {
-    suppressRecordRef.current = true;
-    draftRef.current = contract;
-    setDraft(contract);
-    setSaved(false);
-    setSavedKind(null);
-    void enqueueRef.current(contract);
-  }, []);
+
+  /* 「整体换版」的唯一出口：换草稿 + 作废上一笔摘要（#5879）。切模式、还原默认、
+   * 从历史恢复、导入都经它 —— 各写一遍就是四个地方各有一个漏掉的机会。 */
+  const restoreDraft = useCallback(
+    (next: ModeContract) => {
+      suppressRecordRef.current = true;
+      draftRef.current = next;
+      setDraft(next);
+      setSaved(false);
+      setSavedKind(null);
+      history.forget();
+    },
+    [history],
+  );
+  const applyFromHistory = useCallback(
+    (contract: ModeContract) => {
+      restoreDraft(contract);
+      void enqueueRef.current(contract);
+    },
+    [restoreDraft],
+  );
 
   /* 草稿相对生效值有没有改动（ISSUE #3762）：左栏「未保存」标记与切换确认
    * 共用这一份判据。保存 / 还原默认之后草稿回到生效值，自动归为不脏。 */
@@ -167,15 +188,14 @@ export function useModeContractEditor(): ModeContractEditorController {
        * 就被新模式的草稿顶掉，重新选中要能看见并重试。 */
       const failed = queue.failedDrafts.get(next);
       setMode(next);
-      setDraft(
+      /* 换了模式就换了版次：上一笔摘要是另一个模式的事（#5879）。 */
+      restoreDraft(
         failed
           ? failed.contract
           : effectiveModeContract(next, registry.contracts, registry.configured).contract,
       );
-      setSaved(false);
-      setSavedKind(null);
     },
-    [queue.failedDrafts, registry.configured, registry.contracts],
+    [queue.failedDrafts, registry.configured, registry.contracts, restoreDraft],
   );
 
   const selectMode = useCallback(
@@ -366,11 +386,11 @@ export function useModeContractEditor(): ModeContractEditorController {
     }
     const effective = await registry.resetToDefault(mode);
     if (effective) {
-      setDraft(effective);
+      /* 还原到默认之后草稿已经不是摘要描述的那一版 —— 挂着「删除 1」等于在说一件
+       *  已经不成立的事（#5879 的现场：还原了，历史仍显示删除 1）。 */
+      restoreDraft(effective);
     }
-    setSaved(false);
-    setSavedKind(null);
-  }, [mode, registry]);
+  }, [mode, registry, restoreDraft]);
 
   /* 失败要有用户可见出口（#3637 / #5746）：错误由队列接住、按模式留住草稿，
    * 视图据此给失败文案与重试 —— 不再抛给无人接的 `void` promise。 */
@@ -471,7 +491,7 @@ export function useModeContractEditor(): ModeContractEditorController {
     redo,
     canUndo: history.canUndo(mode),
     canRedo: history.canRedo(mode),
-    lastChange: history.lastChange,
+    lastChange: changeSummaryFor(history.lastEntry, draft),
     applyToModes: (modes: ReadonlyArray<string>) =>
       draft ? batch.applyToModes(modes, draft) : Promise.resolve(),
     resetModes: batch.resetModes,

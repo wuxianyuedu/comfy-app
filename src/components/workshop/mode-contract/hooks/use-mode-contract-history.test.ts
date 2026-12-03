@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ModeContract, ModeContractInputId } from "~/lib/workshop/model-mode-contract";
 
-import { useModeContractHistory } from "./use-mode-contract-history";
+import { changeSummaryFor, useModeContractHistory } from "./use-mode-contract-history";
 
 const contract = (inputs: Array<ModeContractInputId>): ModeContract => ({
   mode: "T2I",
@@ -27,7 +27,12 @@ describe("模式契约历史栈（#5750）", () => {
     });
     expect(result.current.canUndo("T2I")).toBe(true);
     expect(result.current.canUndo("I2I")).toBe(false);
-    expect(result.current.lastChange?.added).toEqual(["negative"]);
+    expect(result.current.lastEntry?.summary.added).toEqual(["negative"]);
+    /* 摘要只在「它描述的那一版」上成立（#5879）：草稿换了一版就该消失。 */
+    expect(changeSummaryFor(result.current.lastEntry, after)).toEqual(
+      result.current.lastEntry?.summary,
+    );
+    expect(changeSummaryFor(result.current.lastEntry, before)).toBeNull();
 
     let restored: ModeContract | null = null;
     act(() => {

@@ -51,7 +51,7 @@ export function ContractImpactPanel({
   ];
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <SectionLabel>影响面</SectionLabel>
       <p className="text-muted-foreground text-xs">
         本模式被 <span className="text-ink font-medium tabular-nums">{workflows}</span> 条工作流、

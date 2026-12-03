@@ -12,6 +12,7 @@ import { LogProvider } from "~/components/studio/logs/LogProvider";
 import { LogPanel } from "~/components/studio/logs/LogPanel";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 import { BrowserStatusBar } from "~/components/studio/BrowserStatusBar";
+import { AppRuntimeProvider } from "~/components/studio/AppRuntimeContext";
 import { QueueFloatingPanel } from "~/components/studio/queue/QueueFloatingPanel";
 import { UpdateCheckProvider } from "~/components/update-check/UpdateCheckProvider";
 import { CodeUpdateWatcher } from "~/components/code-update/CodeUpdateWatcher";
@@ -56,9 +57,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                   {/* 应用内右键菜单：样式与 WebView2 默认菜单同款（ISSUE #4132），
                       画布等已自处理右键的表面尊重原处理 */}
                   <AppContextMenu />
-                  {children}
+                  {/* 「这个进程是开发检出还是分发产物」的读侧（ISSUE #5879）。
+                      挂在这里而不是只挂在 `<BrowserStatusBar>` 里：那个组件是**兄弟**
+                      节点，它给的 Provider 覆盖不到 `{children}`。值为 `null` 时消费方
+                      按「分发产物」处理，探活答过之后由状态栏写回。 */}
+                  <AppRuntimeProvider>
+                    {children}
+                    <BrowserStatusBar />
+                  </AppRuntimeProvider>
                   <LogPanel />
-                  <BrowserStatusBar />
                   <QueueFloatingPanel />
                   {/* 消息中心全屏面板：由状态栏铃铛按钮切换 open；空态时不渲染 */}
                   <MessageCenterPanel />

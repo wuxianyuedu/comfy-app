@@ -47,7 +47,11 @@ vi.mock("./logs/LogProvider", () => ({
 }));
 // 应用服务那一格的 controller 换成桩：判据本身在 ~/lib/dev-server-status
 // 有独立用例，这里只断言「状态栏把状态渲染成用户看得见的文案与色调」。
-const devServerMock = vi.hoisted(() => vi.fn());
+/* 桩的返回形状写进 `vi.hoisted` 的泛型里（`fn<…>`）：`vi.fn()` 缺省参数是
+ * `any`，外壳那一层要读它的一格，读出来才有类型。 */
+const devServerMock = vi.hoisted(() =>
+  vi.fn<(over?: Partial<DevServerStatusViewModel>) => DevServerStatusViewModel>(),
+);
 vi.mock("./hooks/use-dev-server-status", () => ({
   useDevServerStatus: devServerMock,
 }));
@@ -131,6 +135,9 @@ function devServer(over: Partial<DevServerStatusViewModel> = {}): DevServerStatu
     /* 运行目录那一格（ISSUE #5683）：默认给 null = standalone 分发 / 还没探到，
      * 整格不渲染。开发检出的那一条由下面的专项用例显式给值。 */
     checkout: null,
+    /* 探活端点应答原文（ISSUE #5879）：状态栏据此把「这个进程是开发检出还是
+     * 分发产物」写回根布局那份 `AppRuntimeProvider`。这一层不画它，给 null 即可。 */
+    probePayload: null,
     ...over,
   };
 }

@@ -13,6 +13,7 @@ import { fpsTone, useFps } from "./hooks/use-fps";
 import { useComfyReadiness } from "./hooks/use-comfy-readiness";
 import { STALE_RESOURCE_NOTE, selectVisibleResourceMetrics } from "./comfy-resource-metrics";
 import { useDevServerStatus } from "./hooks/use-dev-server-status";
+import { useReportAppRuntime } from "./AppRuntimeContext";
 import type { AppServiceExitNotice } from "~/lib/shell/app-service-exit";
 import {
   schemaSyncNotice,
@@ -306,8 +307,19 @@ export function BrowserStatusBar() {
   const fps = useFps();
   const { cudaVram, smiVram, ram, degradedNote, stale } = useComfyReadiness();
   const devServer = useDevServerStatus();
+  /* 检出身份读一处（ISSUE #5879）：本件是它的第一个消费方，同时把**端点应答原文**
+   * 写回根布局那份 `AppRuntimeProvider`，页面里的开发期入口（模式契约「交回代码库」）
+   * 从那里读 —— 不必为同一件事再起一次 2 秒轮询。 */
+  const appRuntime = devServer.checkout;
+  const reportAppRuntime = useReportAppRuntime();
+  const probePayload = devServer.probePayload;
+  useEffect(() => {
+    if (probePayload !== null) {
+      reportAppRuntime(probePayload);
+    }
+  }, [probePayload, reportAppRuntime]);
   /* 「应用服务断开 / 启动」记进消息中心（时间 + 原因）。接在**这里**而不是新起容器：
-     `useDevServerStatus()` 是 `useDevServerLiveness()` 的唯一消费方（2 秒一拍打
+     `useDevServerStatus()` 是 `useDevServerLiveness()` 的消费方之一（2 秒一拍打
      `/api/dev/server-id`），消息中心要的是同一份事实的边沿，自己再轮一遍等于探活翻倍。
      位置在早退分支之前：非主应用页签时状态栏整体隐藏，但记录必须继续，否则「看内嵌页面时
      服务断了一次」就没人记。 */
@@ -340,9 +352,9 @@ export function BrowserStatusBar() {
       className="border-border bg-panel text-ink-muted z-toast text-2xs fixed right-0 bottom-0 left-0 flex h-6 items-center gap-3 border-t px-3"
     >
       {/* ── 第 1 区：运行目录（只在开发检出画）+ 地址栏（固定宽度，点击复制完整地址） ── */}
-      {devServer.checkout !== null && (
+      {appRuntime !== null && (
         <div className="shrink-0">
-          <CheckoutDirItem checkout={devServer.checkout} />
+          <CheckoutDirItem checkout={appRuntime} />
         </div>
       )}
       <div className="w-42.5 shrink-0">

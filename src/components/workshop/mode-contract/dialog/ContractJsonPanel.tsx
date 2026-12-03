@@ -46,7 +46,7 @@ export function ContractJsonPanel({ controller }: { controller: ModeContractEdit
   );
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <SectionLabel>JSON / 导入导出</SectionLabel>
       <div aria-label="契约导出" className="flex flex-wrap gap-2" role="group">
         <Button
