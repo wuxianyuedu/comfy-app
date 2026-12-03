@@ -140,7 +140,8 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
   it("「已改」标记只出现在注册表里改过的模式上", () => {
     const only = CONTRACT_MODES[0]!;
     renderNav(null, (code) => code === only.code);
-    const badges = screen.getAllByText("已改");
+    /* 筛选按钮也叫「已改」—— 徽标判据只认模式行里的那枚。 */
+    const badges = screen.getAllByText("已改").filter((el) => el.closest("[data-mode]") !== null);
     expect(badges.length).toBe(1);
     expect(badges[0]!.closest<HTMLElement>("[data-mode]")?.dataset.mode).toBe(only.code);
   });
@@ -240,7 +241,7 @@ describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
         usage={new Map()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "只看已改" }));
+    fireEvent.click(screen.getByRole("button", { name: "已改" }));
     expect(screen.getAllByRole("radio").map((el) => el.dataset.mode)).toEqual([
       CONTRACT_MODES[0]!.code,
     ]);
