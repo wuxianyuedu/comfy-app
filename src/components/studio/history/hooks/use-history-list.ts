@@ -159,14 +159,10 @@ export function useHistoryList(args: {
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [sort, setSort] = useState<SortKey>("newest");
   const [detailId, setDetailId] = useState<string | null>(null);
-  /* 「哪一条在重试」收在 `useItemAction`（规范 16 §16.2.4.40）：
-   * 此前是本文件自持的 `useState<string | null>`，与工坊两处（AI 润色）、
-   * 工作流库的下载与同步各写一份 —— 而「同一条能不能重复点」四处都没防。 */
+  /* 重试忙碌位收在 useItemAction（§16.2.4.40）：四处共用一份「同一条重复点」判据。 */
   const retryAction = useItemAction();
-  /* 历史页刷新策略（#5700）：**不做定时轮询**。历史查询只取终态任务，
-   * 固定 interval 只会每 4 秒重取全部已加载页（页数越多请求越多）；刷新改为
-   * 手动 / 窗口聚焦触发，且只重置当前筛选到第一页（1 个请求）。页签隐藏时
-   * 查询仍 disabled（ISSUE #4598）：不拉首屏、不打空转请求。 */
+  /* 历史页刷新策略（#5700）：不轮询；刷新只重置当前筛选到第一页（1 个请求），
+   * 页签隐藏时查询 disabled（#4598）。 */
   const isTabActive = useViewTabActive();
   const listInput = useMemo(
     () => ({
