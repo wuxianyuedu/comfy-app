@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 // 角色网格分页（#5814）：每页 60、越界页收口、筛选变化回到第一页。
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
