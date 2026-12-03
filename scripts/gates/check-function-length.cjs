@@ -34,7 +34,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { readStagedPaths } = require("./gate-scan-read.cjs");
+const { readStagedPaths, skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -49,15 +49,22 @@ const SOURCE_EXT = /\.(?:ts|tsx)$/;
 const isTestFile = (rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
 
+if (STAGED && !REPORT_ONLY) {
+  /* 共享短路器（`--staged` 那一族门禁的「未命中输入面即跳过」只有这一份实现，
+     §13.5.8.2）：暂存面没碰 `src/**` 就跳过 —— 高频提交（只加碎片 / 只改文档 /
+     只动 `scripts/`）在这一条上白付全库那份扫描。 */
+  skipUnlessStagedTouches({ roots: [SCAN_DIR], tag: "[function-length]" });
+}
+
 /**
  * 增量档（`--staged`）要扫的那几份文件：**本次暂存改动**里落在扫描面
  * （`src/**`）上的源文件。
  *
- * 为什么不是「暂存面没碰 `src` 就跳过，否则扫全库」（本脚本此前的形态）：
- * 全库那一档每次都付 1.5s 上下，而本判据要回答的问题**只关于这次改的文件** ——
- * 函数长度是**单个文件内部**的性质（一个函数多少行与别的文件无关），所以按文件
- * 收窄不会漏判：全仓存量已清零（硬闸无基线），未改动的文件里不存在超限函数；
- * 改动面里的超限函数正是这次要抓的那一个。
+ * 为什么不是「命中扫描面就扫全库」（本脚本此前的形态）：全库那一档每次都付 1.5s
+ * 上下，而本判据要回答的问题**只关于这次改的文件** —— 函数长度是**单个文件内部**
+ * 的性质（一个函数多少行与别的文件无关），所以按文件收窄不会漏判：全仓存量已清零
+ * （硬闸无基线），未改动的文件里不存在超限函数；改动面里的超限函数正是这次要抓的
+ * 那一个。
  *
  * 读的是**工作树**的内容（与其它 `--staged` 族判据同一口径）：暂存面与工作树
  * 不一致时判的是工作树那份 —— 提交那一刻落地的工作树才是要判的形态。
