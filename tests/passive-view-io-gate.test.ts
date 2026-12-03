@@ -220,7 +220,7 @@ export function Badge() {
 });
 
 describe("接线：钩子与注册表", () => {
-  it("钩子 D 组里有它这一行（没有执行者的判据等于没有判据）", () => {
+  it("钩子 D0 里有它这一行（没有执行者的判据等于没有判据）", () => {
     const hook = readFileSync(path.resolve(".githooks/pre-commit"), "utf8");
     expect(hook).toMatch(
       /^ {2}run "[^"]+" node scripts\/gates\/check-passive-view-io\.cjs --staged$/m,
@@ -230,8 +230,11 @@ describe("接线：钩子与注册表", () => {
   it("注册表里有它（钩子里的每一行都要在应然清单里，否则双向对账会红）", async () => {
     const { DECLARED_D0_STEPS, DECLARED_STEPS } =
       await import("../scripts/base-check/declared-hook-steps.mjs");
-    /* #5595：这条全库扫描从串行 D0 挪到 D 组，判据与钩子步骤行都没变。 */
+    /* #5595：这条全库扫描从串行 D0 挪到 D 组（判据与钩子步骤行都没变）。
+     * #5830：它**本来就是增量档**（`--staged`：只判这次暂存面），实测暂存面命中时
+     * 1.99s、全量 1.94s —— 「本地没人跑」的代价（红只能等平台 CI）远大于这两秒，
+     * 于是搬回 D0；命令与判据一字未改，只换档位。 */
     expect(DECLARED_STEPS).toContain("视图层自己取数的硬闸");
-    expect(DECLARED_D0_STEPS).not.toContain("视图层自己取数的硬闸");
+    expect(DECLARED_D0_STEPS).toContain("视图层自己取数的硬闸");
   });
 });
