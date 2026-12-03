@@ -87,7 +87,7 @@ describe("WorkflowLibraryList 三态区分", () => {
   it("有数据时不渲染任何空态", () => {
     renderList({ workflows: [row()] });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.queryByText("还没有工作流")).toBeNull();
     expect(screen.queryByText("正在加载工作流…")).toBeNull();
   });
@@ -114,7 +114,7 @@ describe("未载入的本地工作流：只有右侧按钮能载入", () => {
   it("已有工作流时，未载入项仍显示（不被树挤到看不见）", () => {
     renderList({ workflows: [row()], pendingRows: [pending] });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
     expect(screen.getByText(pending.name)).toBeInTheDocument();
   });
@@ -352,7 +352,7 @@ describe("WorkflowLibraryList 查询失败态（#4464）", () => {
   it("查询失败但列表里还有数据（后台刷新失败）：照常显示数据行", () => {
     renderList({ loadError: "服务暂时不可用（500）", workflows: [row()], onRefresh: vi.fn() });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.queryByText("工作流列表加载失败")).toBeNull();
   });
 
@@ -430,5 +430,42 @@ describe("搜索清空钮（ISSUE #5058）", () => {
     renderList({ search: "" });
 
     expect(screen.queryByRole("button", { name: "清空搜索" })).not.toBeInTheDocument();
+  });
+});
+
+describe("批量选择（#5733）", () => {
+  it("批量模式下点行 = 勾选；普通模式仍走 onSelect", () => {
+    const toggleSelected = vi.fn();
+    const onSelect = vi.fn();
+    const batch = {
+      applyTags: vi.fn(),
+      busy: false,
+      clear: vi.fn(),
+      deleteSelected: vi.fn(),
+      downloadManifest: vi.fn(),
+      selectMany: vi.fn(),
+      selectedIds: new Set<string>(),
+      selectedRows: [],
+      setEnabled: vi.fn(),
+      toggleSelected,
+    };
+    const { unmount } = renderList({
+      batch,
+      onSelect,
+      selectionMode: true,
+      workflows: [row()],
+    });
+    const batchRow = screen.getAllByText("演示工作流")[0];
+    if (batchRow === undefined) throw new Error("找不到工作流行");
+    fireEvent.click(batchRow);
+    expect(toggleSelected).toHaveBeenCalledWith("wf-1");
+    expect(onSelect).not.toHaveBeenCalled();
+    unmount();
+
+    renderList({ onSelect, selectionMode: false, workflows: [row()] });
+    const normalRow = screen.getAllByText("演示工作流")[0];
+    if (normalRow === undefined) throw new Error("找不到工作流行");
+    fireEvent.click(normalRow);
+    expect(onSelect).toHaveBeenCalledWith("wf-1");
   });
 });
