@@ -67,15 +67,10 @@ export async function copyText(text: string): Promise<boolean> {
  * 纯文本导出传 `text/plain;charset=utf-8`。**带上 charset 才能保证中文
  * 文件名之外的内容不乱码**。
  */
-export function downloadText(
-  text: string,
-  filename: string,
-  type = "application/json;charset=utf-8",
-): void {
+export function downloadBlob(blob: Blob, filename: string): void {
   if (typeof document === "undefined" || typeof URL === "undefined") {
     return;
   }
-  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -84,6 +79,15 @@ export function downloadText(
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+export function downloadText(
+  text: string,
+  filename: string,
+  type = "application/json;charset=utf-8",
+): void {
+  const blob = new Blob([text], { type });
+  downloadBlob(blob, filename);
 }
 
 /**

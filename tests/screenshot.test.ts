@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTLE_MS,
   DEFAULT_WIDTH,
   SCREENSHOT_DIR,
+  clickSelector,
   isMsysMangledRoute,
   normalizeRoute,
   outputPathFor,
@@ -64,6 +65,13 @@ describe("screenshot 参数解析", () => {
     expect(parseArgs(["--width", "abc"]).width).toBe(DEFAULT_WIDTH);
     expect(parseArgs(["--width", "1200"]).width).toBe(1200);
   });
+
+  it("--click 读成选择器，且它的值不吃掉路由（ISSUE #5867）", () => {
+    expect(parseArgs([]).click).toBeNull();
+    expect(parseArgs(["--click", "nav button"]).click).toBe("nav button");
+    expect(parseArgs(["--click", "nav button", "/settings"]).route).toBe("/settings");
+    expect(parseArgs(["/settings", "--click", "nav button"]).click).toBe("nav button");
+  });
 });
 
 describe("screenshot 落点与主题", () => {
@@ -104,6 +112,7 @@ describe("screenshot 帮助文本", () => {
     const text = usage();
     expect(text).toContain("pnpm screenshot");
     expect(text).toContain("--theme");
+    expect(text).toContain("--click");
     expect(text).toContain("cnb issues upload-image");
     /* --repo 必须显式在提示里：cli 的 --repo 缺省回落 CNB_REPO_SLUG，本检出通常
      * 没设它，缺了会报误导性的 Resource not found（ISSUE #4162）。 */
@@ -159,5 +168,27 @@ describe("startDevServer —— 起应用自建进程组（ISSUE #4816）", () =
     expect(shouldDetachServer("darwin")).toBe(true);
     expect(shouldDetachServer("freebsd")).toBe(true);
     expect(shouldDetachServer("win32")).toBe(false);
+  });
+});
+
+/** #5867：sidebar view 不是路由 —— 点击走 locator().first()，容纳同名多项。 */
+describe("clickSelector —— 点击后再截（ISSUE #5867）", () => {
+  it("按 selector 取第一项并点击", async () => {
+    let clicked = false;
+    const page = {
+      locator: (selector: string) => {
+        expect(selector).toBe("nav button");
+        return {
+          first: () => ({
+            click: async () => {
+              clicked = true;
+              await Promise.resolve();
+            },
+          }),
+        };
+      },
+    };
+    await clickSelector(page, "nav button");
+    expect(clicked).toBe(true);
   });
 });

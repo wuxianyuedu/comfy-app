@@ -635,6 +635,15 @@
   `src/lib/workflow/builtin-model-tags.server.ts`、
   `src/components/studio/ModelTagManager.tsx`、
   `src/components/studio/workflow-library/sections/MetaEditor.tsx`
+- 工作流库左栏树（#5869）：「按来源」布局的**磁盘 / 官方 / 云端**三大类恒定
+  渲染，某类无数据时该类下显示「暂无工作流」空态，不再整类消失；一级分组头
+  与二级用途分组头拉开视觉层次（一级带边框 + 更亮字 + 胶囊计数，二级轻量缩进）。
+  官方工作流的身份由**版本库固件目录**（`src/lib/workflow/builtin-workflows/`）
+  里的 id 判定，不是宽泛的 `origin=official`（本机另存出的 official 行不算固件）：
+  开发检出把本地工作流「存为官方版」时整行内容原子写回固件目录、随版本库发布，
+  改过的固件行也在保存时写回；正式包对固件行的 `update` / `delete` /
+  `updateFromJson` / `convertToOfficial` 一律 `PRECONDITION_FAILED` 拒绝，
+  不靠 UI 藏按钮（服务端闸门）。
 
 #### FR-WF-10 调试运行（只跑到指定输出）
 
@@ -2824,7 +2833,8 @@
   ② 支持补充镜头 / 材质 / 节奏 / 配色，并进入最终提示词；③ 可复制完整提示词；
   ④ 序列帧支持 4 / 8 / 16 / 24 帧、4 / 6 / 8 列、8 / 12 / 16 / 24 FPS 与循环，
   非法帧列组合自动回退 4 列；⑤ 选支持 T2I 的模型批量生成精灵图，本地通道逐条取消，
-  远端通道禁用并说明；⑥ 结果卡显示网格、帧信息并支持下载精灵图。
+  远端通道禁用并说明；⑥ 结果卡显示网格、帧信息并支持下载精灵图；
+  ⑦ 支持导出 PNG 序列 ZIP 与 JSON 元数据，ZIP 内包含逐帧 PNG 和帧名 / 时长 / FPS / 循环信息。
 - 落点：`src/components/studio/research/ResearchLibraryView.tsx`、
   `src/components/studio/research/hooks/use-research-library.ts`、
   `src/components/studio/effects/effect-sequence.ts`、`SpriteSheetPreview.tsx`。

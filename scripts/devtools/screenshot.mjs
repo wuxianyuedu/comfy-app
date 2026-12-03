@@ -80,6 +80,7 @@ export const DEFAULT_SERVER_TIMEOUT_MS = 180_000;
  *   width: number,
  *   height: number,
  *   fullPage: boolean,
+ *   click: string | null,
  *   settleMs: number,
  *   waitFor: string | null,
  *   startServer: boolean,
@@ -120,6 +121,7 @@ export function parseArgs(argv) {
     width: intOr(get("--width"), DEFAULT_WIDTH),
     height: intOr(get("--height"), DEFAULT_HEIGHT),
     fullPage: argv.includes("--full-page"),
+    click: get("--click") || null,
     settleMs: intOr(get("--settle"), DEFAULT_SETTLE_MS),
     waitFor: get("--wait-for") || null,
     startServer: !argv.includes("--no-server"),
@@ -130,6 +132,7 @@ export function parseArgs(argv) {
 
 /** 带值的旗标（它们的下一个参数不是路由）。 */
 const VALUE_FLAGS = new Set([
+  "--click",
   "--out",
   "--theme",
   "--width",
@@ -259,6 +262,7 @@ export function usage() {
     "  --height <px>           视口高（缺省 900）",
     "  --full-page             整页截图（缺省只截视口）",
     "  --wait-for <选择器>     等某个元素出现再截（首屏数据落定的可靠信号）",
+    "  --click <选择器>        页面就绪后点击它再截（sidebar view 等非路由屏的入口）",
     "  --settle <ms>           截图前额外静置毫秒（缺省 2000）",
     "  --timeout <ms>          起应用时等它监端口的上限（缺省 180000）",
     "  --no-server             不自己起应用（应用必须已经在跑）",
@@ -403,11 +407,24 @@ function sleep(ms) {
 }
 
 /**
+ * 页面就绪后点开某个 selector（#5867）：sidebar view 不是路由，得先点导航项再拍。
+ * 走 `locator().first()` 而非 `page.click()` —— strict 模式下同名多项（侧栏与页头
+ * 各一枚「模式契约」）会让后者直接报错。
+ *
+ * @param {{locator: (selector: string) => {first: () => {click: () => Promise<void>}}}} page
+ * @param {string} selector
+ * @returns {Promise<void>}
+ */
+export async function clickSelector(page, selector) {
+  await page.locator(selector).first().click();
+}
+
+/**
  * 截一张图。浏览器没装时按既有提示给出安装命令（`e2e/support/preflight-browser.mjs`）。
  *
  * @param {{origin: string, route: string, theme: Theme, out: string, width: number,
- *          height: number, fullPage: boolean, settleMs: number, waitFor?: string | null,
- *          chromium?: typeof import("@playwright/test").chromium}} input
+ *          height: number, fullPage: boolean, settleMs: number, click?: string | null,
+ *          waitFor?: string | null, chromium?: typeof import("@playwright/test").chromium}} input
  * @returns {Promise<string>} 落盘路径
  */
 export async function captureOne(input) {
@@ -439,6 +456,10 @@ export async function captureOne(input) {
      * 而那是应用自己的语义 —— 让调用点点名，比在这里猜「加载完了没」可靠。 */
     if (input.waitFor) {
       await page.waitForSelector(input.waitFor, { timeout: 60_000 });
+    }
+    /* 点击后再截（#5867）：sidebar view 不是路由，得先点开那枚导航项。 */
+    if (input.click) {
+      await clickSelector(page, input.click);
     }
     await sleep(input.settleMs);
     fs.mkdirSync(path.dirname(input.out), { recursive: true });
@@ -539,6 +560,7 @@ export async function main(io = {}) {
         width: args.width,
         height: args.height,
         fullPage: args.fullPage,
+        click: args.click,
         settleMs: args.settleMs,
         waitFor: args.waitFor,
       });

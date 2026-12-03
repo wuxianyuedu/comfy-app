@@ -351,14 +351,21 @@ function WorkflowTreeBranchRow({
   node: WorkflowTreeNode;
   onToggle: () => void;
 }) {
+  /* 一级是「分区头」、二级是「子分类」，两级要有明显层级差（#5869）：
+   * 一级给浅底 + 更亮的字 + 胶囊计数，二级只留轻量文字并向右缩进 ——
+   * 此前两级共用同一套 class，只差一档字重，读起来像同一层。这里只动视觉
+   * token（surface/ink），不引入品牌色当背景面（§3.6.1）。 */
+  const isTop = depth === 0;
   return (
     <Button
       aria-expanded={expanded}
       aria-level={depth + 1}
       className={cn(
         stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "flex h-auto w-full items-center justify-start gap-1.5 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
-        depth === 0 ? "text-ink text-xs font-semibold" : "text-ink-muted text-xs font-medium",
+        "flex h-auto w-full items-center justify-start rounded-md py-1.5 text-left font-normal hover:bg-subtle",
+        isTop
+          ? "border-border-subtle text-ink-bright gap-2 border px-2 text-xs font-semibold"
+          : "text-ink-muted ml-2 gap-1.5 pl-2 pr-1 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
       onClick={onToggle}
@@ -370,14 +377,22 @@ function WorkflowTreeBranchRow({
       <span
         aria-hidden="true"
         className={cn(
-          "text-muted-foreground inline-block transition-transform",
+          "inline-block transition-transform",
+          isTop ? "text-ink-soft" : "text-muted-foreground",
           expanded ? "rotate-90" : "",
         )}
       >
         ›
       </span>
       <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.label}</TruncatedText>
-      <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
+      <span
+        className={cn(
+          "shrink-0 tabular-nums",
+          isTop
+            ? "bg-surface-2 text-ink-soft rounded-full px-1.5 py-px text-2xs"
+            : "text-muted-foreground text-2xs",
+        )}
+      >
         {leafCount(node)}
       </span>
     </Button>
@@ -564,6 +579,7 @@ export function WorkflowLibraryList({
   const flatRows = useMemo(() => {
     const rows: Array<
       | { depth: number; kind: "branch"; node: WorkflowTreeNode }
+      | { depth: number; kind: "empty"; node: WorkflowTreeNode }
       | { depth: number; kind: "leaf"; node: WorkflowTreeNode; workflow: WorkflowRow }
     > = [];
     const walk = (nodes: Array<WorkflowTreeNode>, depth: number) => {
@@ -576,7 +592,13 @@ export function WorkflowLibraryList({
         const open = expanded[node.key] ?? true;
         rows.push({ depth, kind: "branch", node });
         if (open) {
-          walk(node.children, depth + 1);
+          if (node.children.length === 0) {
+            /* 按来源的三大类恒定渲染（#5869）：空类给一行占位，而不是一个
+             * 展开后啥都没有的标题 —— 那会被读成「折叠坏了」。 */
+            rows.push({ depth: depth + 1, kind: "empty", node });
+          } else {
+            walk(node.children, depth + 1);
+          }
         }
       }
     };
@@ -604,7 +626,15 @@ export function WorkflowLibraryList({
     handleTreeKeyDown(event, treeRef.current);
   };
   const renderTreeRow = (row: (typeof flatRows)[number]) =>
-    row.kind === "leaf" ? (
+    row.kind === "empty" ? (
+      <div
+        className="text-ink-faint text-2xs py-1.5 pl-7"
+        data-slot="tree-empty"
+        key={`${row.node.key}:empty`}
+      >
+        暂无工作流
+      </div>
+    ) : row.kind === "leaf" ? (
       <WorkflowListItem
         batchSelected={batch?.selectedIds.has(row.workflow.id) ?? false}
         favorite={!!favorites[row.workflow.id]}
@@ -859,7 +889,7 @@ export function WorkflowLibraryList({
               {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
                 <div className="flex flex-col gap-0.5">
                   {flatRows.map((row) => (
-                    <div key={row.node.key}>{renderTreeRow(row)}</div>
+                    <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
                   ))}
                 </div>
               ) : (
@@ -874,7 +904,7 @@ export function WorkflowLibraryList({
                       <div
                         className="absolute top-0 left-0 w-full pb-0.5"
                         data-index={virtualRow.index}
-                        key={row.node.key}
+                        key={`${row.kind}:${row.node.key}`}
                         ref={virtualizer.measureElement}
                         style={{ transform: `translateY(${virtualRow.start}px)` }}
                       >

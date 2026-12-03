@@ -35,10 +35,17 @@ describe("工作流树布局登记（#5394）", () => {
 });
 
 describe("按来源布局", () => {
-  it("顶层 = 磁盘 / 官方 / 云端，空组不渲染", () => {
+  it("顶层 = 磁盘 / 官方 / 云端，三类恒定渲染（#5869）", () => {
     const tree = buildWorkflowTree("source", rows);
     expect(tree.map((node) => node.label)).toEqual(["磁盘", "官方", "云端"]);
     expect(leafIds(tree)).toEqual(["d1", "d2", "o1", "c1"]);
+  });
+
+  it("某一类没有工作流时仍渲染该类，children 为空（视图据此显示空态）", () => {
+    const tree = buildWorkflowTree("source", [rows[0]!]);
+    expect(tree.map((node) => node.label)).toEqual(["磁盘", "官方", "云端"]);
+    expect(tree.map((node) => node.children.length)).toEqual([1, 0, 0]);
+    expect(leafIds(tree)).toEqual(["d1"]);
   });
 
   it("来源组内按用途再分组，叶子 key 全局唯一", () => {
