@@ -294,6 +294,13 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # button/input/textarea/dialog 四个。这条把「改过的地方留痕」机器化:标记与
   # docs/standards/16 §16.8 的台账双向一致,零网络(不判断差异内容,只保证两边不脱节)。
   run "ui/ 定制标记与台账（§16.8）" node scripts/gates/check-ui-customizations.cjs
+  # 间距节奏（规范 03 §3.14 / §3.15，ISSUE #5743）：挡位之外的值必须登记角色、
+  # 一屏只留一个实心主按钮。纯正则、零子进程，实测 1257 份文件 < 0.5s。
+  run "间距挡位与强调预算（§3.14 / §3.15）" node scripts/gates/check-visual-rhythm.cjs
+  # px 任意值 → spacing 倍数（ISSUE #5742）：这一条此前只在台账里「按需召唤」，
+  # 于是漂了 6 处（`min-w-[220px]` 那批）没人发现。`--staged` 只判暂存面，
+  # 成本从「起引擎扫全库 6s」降到 1~2s；没碰 src 的 .ts/.tsx 就明说跳过。
+  run "间距等价改写（暂存面 px → spacing 倍数）" node scripts/tw4/tw4-spacing-canonical.mjs --check --staged
   # 跨平台动作对照表（规范 §9.5）。Windows 入口是 .ps1（§8），Linux / macOS 跑不了
   # .ps1 —— 同一个动作因此在两侧各有一份实现。启动编排已经栽过一次（Windows 一条
   # .ps1 链、POSIX 一条 .mjs 链各自演进，四项行为静默分叉），所以「新增动作必须两侧
