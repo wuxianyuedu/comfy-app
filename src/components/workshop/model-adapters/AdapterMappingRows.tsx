@@ -9,6 +9,7 @@ import {
   workshopInputLabel,
   type AdapterConstantValue,
   type RemoteModeAdapter,
+  type WorkshopInputType,
 } from "~/lib/workshop/remote-model-adapter";
 
 import { getWorkflowType } from "~/lib/workflow/workflow-types";

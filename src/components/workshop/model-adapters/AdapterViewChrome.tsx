@@ -11,7 +11,9 @@ import {
   type RemoteModeAdapter,
 } from "~/lib/workshop/remote-model-adapter";
 import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-contract-config";
+import type { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 import { expandContractInputs } from "~/lib/workshop/model-mode-contract";
+import type { useTRPCClient } from "~/trpc/react";
 import { hasConstantErrors, hasAdapterRowErrors, modeLabel } from "./AdapterMappingRows";
 
 export function useAdapterValidation(

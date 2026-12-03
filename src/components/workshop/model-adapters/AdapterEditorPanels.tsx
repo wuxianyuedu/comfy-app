@@ -10,6 +10,7 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { Textarea } from "~/components/ui/textarea";
 import { EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { textHandler } from "~/lib/form-props";
+import { isRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
 import { WORKSHOP_INPUT_TYPES, type RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import {
@@ -26,6 +27,21 @@ import {
   validateAdapterInputs,
   modeLabel,
 } from "./AdapterMappingRows";
+
+function readFieldPath(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const part of path.split(".")) {
+    if (Array.isArray(cur)) {
+      const idx = Number(part);
+      cur = Number.isInteger(idx) ? cur[idx] : undefined;
+    } else if (isRecord(cur)) {
+      cur = cur[part];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
+}
 
 export function AdapterTestPanel({
   modelName,
@@ -174,7 +190,9 @@ export function AdapterTestPanel({
           {!testResult.ok && <p>{testResult.error}</p>}
           <p className="text-muted-foreground">端点：{testResult.endpoint ?? EMPTY_PLACEHOLDER}</p>
           <p className="text-muted-foreground">状态：{testResult.status ?? EMPTY_PLACEHOLDER}</p>
-          {testResult.extracted && <p className="break-all">提取结果：{testResult.extracted}</p>}
+          {testResult.ok && testResult.extracted ? (
+            <p className="break-all">提取结果：{testResult.extracted}</p>
+          ) : null}
           <Disclosure className="cursor-pointer" panelClassName="mt-1" trigger="请求体 / 响应">
             <pre className="bg-surface-2 text-ink max-h-48 overflow-auto rounded p-2 whitespace-pre-wrap">
               {JSON.stringify(

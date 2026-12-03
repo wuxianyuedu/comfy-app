@@ -11,6 +11,7 @@ import { TreeChildren } from "~/components/ui/tree-rows";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { cn } from "~/lib/utils";
+import type { AdapterCandidate, AdapterSummary } from "../hooks/use-model-adapters";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import { getWorkflowType, ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 

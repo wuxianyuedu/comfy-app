@@ -15,7 +15,8 @@
 import React from "react";
 import { useTRPCClient } from "~/trpc/react";
 
-import { downloadJson, readFileAsText } from "~/lib/browser-io";
+import { downloadJson } from "~/lib/browser-io";
+import { readFileAsText } from "~/lib/file-io";
 import { isRecord } from "~/lib/is-record";
 import { textHandler } from "~/lib/form-props";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
@@ -137,7 +138,7 @@ export function ModelAdaptersView() {
         scope === "all"
           ? "model-adapters-all.json"
           : `model-adapters-${selectedModel || "model"}.json`;
-      downloadJson(name, payload);
+      downloadJson(payload, name);
     },
     [draft, selectedModel],
   );
