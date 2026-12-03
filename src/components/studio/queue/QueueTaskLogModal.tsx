@@ -39,8 +39,10 @@ const LOG_WIDTH = modalWidth("w-5xl");
 export function QueueTaskLogModal({
   task,
   onClose,
+  onRequestCancel,
 }: {
   onClose: () => void;
+  onRequestCancel?: (task: QueueTaskLogTarget) => void;
   task: QueueTaskLogTarget | null;
 }) {
   const stream = useTaskLogStream(task?.id ?? null);
@@ -118,6 +120,10 @@ export function QueueTaskLogModal({
                     data-testid="queue-log-cancel"
                     disabled={cancelling}
                     onClick={() => {
+                      if (onRequestCancel) {
+                        onRequestCancel({ ...task, status });
+                        return;
+                      }
                       void cancel();
                     }}
                     variant="danger"
