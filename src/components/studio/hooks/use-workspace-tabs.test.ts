@@ -74,8 +74,9 @@ describe("资源库页在页签白名单里（ISSUE #5335）", () => {
     "face",
     "costumes",
     "accessories",
+    "effects",
   ] as const;
-  it("七个沉淀型资源库页都在 WORKSPACE_VIEWS 里，存盘恢复不会整份丢弃", () => {
+  it("八个沉淀型资源库页都在 WORKSPACE_VIEWS 里，存盘恢复不会整份丢弃", () => {
     for (const view of LIBRARY_VIEWS) {
       expect(WORKSPACE_VIEWS, view).toContain(view);
     }

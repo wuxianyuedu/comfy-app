@@ -1,0 +1,50 @@
+"use client";
+
+/**
+ * 特效库页：2D 特效预设的浏览、组合、批量生图与入库闭环。
+ *
+ * 取数 / 生成 / 取消 / 入库全部复用 research 域（规范 17 §17.2 / 硬规则 20），
+ * 本文件只给文案、分类与提示词拼法。首期聚焦 2D 特效关键帧与贴图，后续序列 /
+ * 合成可在同一套 controller 上扩展。
+ */
+import {
+  ResearchLibraryView,
+  type ResearchLibraryViewConfig,
+} from "~/components/studio/research/ResearchLibraryView";
+import { useResearchLibrary } from "~/components/studio/research/hooks/use-research-library";
+
+import {
+  buildEffectNegative,
+  buildEffectPrompt,
+  EFFECT_GROUPS,
+  EFFECT_PRESETS,
+  type EffectPreset,
+} from "./effect-presets";
+
+const config: ResearchLibraryViewConfig<EffectPreset> = {
+  allowPromptNote: true,
+  buildPrompt: buildEffectPrompt,
+  category: "effect",
+  emptyHint: "先勾选至少一个特效",
+  footnote:
+    "首期覆盖 2D 特效关键帧 / 贴图生产：选特效 → 补镜头与材质 → 批量生成 → 对比挑图 → 加入资产库「特效」。序列帧与合成层可在同一套预设上继续扩展。",
+  groupOf: (preset) => preset.category,
+  groups: EFFECT_GROUPS,
+  itemLabel: "特效",
+  negative: buildEffectNegative,
+  presets: EFFECT_PRESETS,
+  processSteps: [
+    { description: "按元素 / 战斗 / 天气 / 游戏反馈等门类挑选", title: "选特效" },
+    { description: "补镜头、材质、节奏与配色，形成可复制提示词", title: "定方向" },
+    { description: "选 T2I / 工坊模型，批量生成关键帧或贴图", title: "生成关键帧" },
+    { description: "查看结果、单条取消、按需要重新生成", title: "对比挑图" },
+    { description: "把满意结果加入资产库「特效」分类", title: "沉淀资产" },
+  ],
+  searchPlaceholder: "搜索火焰 / 冲击波 / 像素 / 转场…",
+  view: "effects",
+};
+
+export function EffectsLibrary() {
+  const controller = useResearchLibrary<EffectPreset>(config);
+  return <ResearchLibraryView<EffectPreset> config={config} controller={controller} />;
+}

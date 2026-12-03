@@ -1,6 +1,6 @@
 /**
  * `asset.ts` — 资产库路由（ISSUE #4868）：跨项目沉淀生成产物，
- * 公共 / 项目两档归属 + 七个分类，入库即保存完整生成参数快照。
+ * 公共 / 项目两档归属 + 八个分类，入库即保存完整生成参数快照。
  * 目录树（#4943）：列表支持按目录前缀过滤，另带目录计数 / 重命名目录 / 移动资产三个目录操作。
  * @module server/routers/asset — 资产库 tRPC 路由
  */
@@ -29,6 +29,7 @@ export const ASSET_CATEGORY_KEYS = [
   "storyboard",
   "style",
   "character",
+  "effect",
   "document",
   "music",
 ] as const;

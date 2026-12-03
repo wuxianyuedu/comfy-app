@@ -37,6 +37,7 @@ const GLOBAL_IDS: Array<WorkspaceView> = [
   /* 服饰库（#5125）/ 装饰库（#5126）：同族的调研型提示词库，紧跟脸库。 */
   "costumes",
   "accessories",
+  "effects",
   "history",
   "queue",
   /* ComfyUI（ISSUE #1900）：从设置页「创作后端」搬出来的运行态页。排在 queue
@@ -153,6 +154,15 @@ describe("服饰库与装饰库入口（ISSUE #5125 / #5126）", () => {
     expect(sidebarNavItems().map((i) => i.id)).toContain("accessories");
     expect(configurableTabViews().map((i) => i.id)).toContain("accessories");
     expect(isTransientView("accessories", defaultSidebarTabConfig())).toBe(false);
+  });
+
+  it("特效库在侧栏与全局清单可见、已启用，且默认切走保留", () => {
+    const item = globalNavItems().find((i) => i.id === "effects");
+    expect(item?.label).toBe("特效库");
+    expect(item?.enabled).toBe(true);
+    expect(sidebarNavItems().map((i) => i.id)).toContain("effects");
+    expect(configurableTabViews().map((i) => i.id)).toContain("effects");
+    expect(isTransientView("effects", defaultSidebarTabConfig())).toBe(false);
   });
 });
 
