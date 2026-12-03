@@ -84,7 +84,7 @@ export type QueueMonitorController = {
   batchCancel: () => Promise<void>;
   batchMoveToFront: () => Promise<void>;
   batchRetryFailed: () => Promise<void>;
-  cancel: (id: string, label: string, status?: string) => Promise<void>;
+  cancel: (id: string, label: string, status?: string) => void;
   cancelAllBusy: boolean;
   cancelAllOpen: boolean;
   cancelConfirm: { id: string; label: string; status: string } | null;
@@ -282,7 +282,7 @@ function useQueueAuxActions({
 }: {
   action: ReturnType<typeof useItemAction>;
   buckets: ReturnType<typeof bucketQueueRows>;
-  detailQ: { data?: unknown };
+  detailQ: { data?: RouterOutputs["task"]["detail"] | null };
   expandedId: string | null;
   isTabActive: boolean;
   refresh: (showFeedback?: boolean) => void;
