@@ -322,12 +322,8 @@ export function ModelTestView({
                     generating={c.generating}
                     onClear={c.clearRuns}
                     onRetry={(run) => {
-                      void c.generate(
-                        run.sessionKey,
-                        run.values,
-                        run.referenceImages,
-                        run.chatParameters,
-                      );
+                      /* 只恢复参数到表单（#5715）：真实调用仍要用户再点「生成」。 */
+                      c.restoreRun(run);
                     }}
                     runs={c.runs.filter(
                       (run) => run.sessionKey === `${c.kind}::${c.mode}::${c.selectedModel}`,

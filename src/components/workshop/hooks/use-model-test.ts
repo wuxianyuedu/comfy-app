@@ -35,11 +35,12 @@ import {
   type ModelTestSession,
 } from "./use-model-test-generate";
 import { useModelTestReprint } from "./use-model-test-reprint";
+import { useModelTestRestoreRun } from "./use-model-test-restore-run";
 import { useRequestPreview } from "./use-model-test-request-preview";
 import { useReferenceImageGroup } from "./use-reference-image-group";
 import { useApplyJsonValues, type JsonApplyResult } from "./use-model-test-json";
 import { useOpenResultInBrowser } from "./use-open-result-in-browser";
-import { useModelTestRuns } from "../model-test-runs";
+import { useModelTestRuns, type ModelTestRun } from "../model-test-runs";
 import type { ChatParameterPreset } from "./use-model-test-chat-presets";
 import { useModelTestChatParameters } from "./use-model-test-chat-parameters";
 import { useModelTestSessionMutators } from "./use-model-test-session";
@@ -172,6 +173,8 @@ export type ModelTestController = {
   /** 当前格的响应读数（真实调用回来了什么）：与「请求」分区显示
    *  （#4080 评论 13）。 */
   responseRows: Array<ApiCallDebugRow>;
+  /** 运行记录「按此参数重跑」（#5715）：只恢复参数到表单并提示确认，不发起生成。 */
+  restoreRun: (run: ModelTestRun) => void;
   /** 最近一次成功产物（当前格）。 */
   result: ModelTestResult;
   /** 重新取候选三份来源（#5709）：失败 / 部分失败后的重试入口。
@@ -497,13 +500,11 @@ export function useModelTest(): ModelTestController {
   const trpc = useTRPC();
   const [kind, setKindState] = useState<ModelTestKind>("image");
   const [selectedModel, setSelectedModel] = useState("");
-  /* 模式由左栏页签直接选定（#3635）：初值与切用途时的重置都取该用途的
-   * 第一个生成类模式，不再从「选中模型的适配器」里播种 —— 模式是用户
-   * 先选的入口，模型是其后在下拉里挑的具体执行者。 */
+  /* 模式由左栏页签直接选定（#3635）：初值与切用途时都取该用途的第一个生成类
+   * 模式，不从「选中模型的适配器」播种 —— 模式先选，模型是在下拉里挑执行者。 */
   const [mode, setModeState] = useState(() => defaultModeForKind("image"));
-  /* 运行态按「用途 + 模式 + 模型」一格一份（#4080 评论 12）：状态 / 请求
-   * 读数 / 执行日志 / 产物 / **表单值**互相隔离，切走再切回各看各的，不同
-   * 模型可以同时测试。 */
+  /* 运行态按「用途 + 模式 + 模型」一格一份（#4080 评论 12）：状态 / 请求读数 /
+   * 执行日志 / 产物 / **表单值**互相隔离，不同模型可以同时测试。 */
   const [sessions, setSessions] = useState<Record<string, ModelTestSession>>({});
   const runHistory = useModelTestRuns();
 
@@ -539,8 +540,7 @@ export function useModelTest(): ModelTestController {
     patchSession(activeKeyRef.current, { error: text });
   });
 
-  /* 产物原链交给系统浏览器（服务端 openExternal；免重编壳，#3791）收在
-   * useOpenResultInBrowser（§12.13 拆分）。 */
+  /* 产物原链交给系统浏览器（服务端 openExternal；免重编壳，#3791）见子 hook。 */
   const { openBusy, openResultInBrowser } = useOpenResultInBrowser({
     activeKeyRef,
     patchSession,
@@ -593,6 +593,14 @@ export function useModelTest(): ModelTestController {
     setModeState,
     workflowsReady,
   });
+  const { restoreRun } = useModelTestRestoreRun({
+    dropReprintPrefill,
+    patchSession,
+    referenceGroup,
+    setKindState,
+    setModeState,
+    setSelectedModel,
+  });
 
   /* 表单值随格走（#4080）：会话已写值优先；否则播工作流默认（#4633）或通用档，
    * 最后叠历史「重试」预填（#4841，仅在当前模式且会话为空时）。 */
@@ -627,9 +635,8 @@ export function useModelTest(): ModelTestController {
   const setMode = useCallback(
     (next: string) => {
       setModeState(next);
-      /* 模式收窄后，当前选中的模型可能不支持新模式 → 清掉选择，让下拉回到
-       * 占位态，而不是留着「测的不是这个模式」的选中。工作流候选（#4080
-       * 评论 4）按 modes 声明判支持；远端候选按适配器判。 */
+      /* 模式收窄后当前模型可能不支持新模式 → 清掉选择、下拉回占位态；工作流候选
+       * 按 modes 声明判支持（#4080 评论 4），远端候选按适配器判。 */
       if (selectedCandidate?.workflow !== undefined) {
         if (!workflowSupportsMode(selectedCandidate.workflow, next)) {
           setSelectedModel("");
@@ -649,8 +656,7 @@ export function useModelTest(): ModelTestController {
   const selectModel = useCallback(
     (name: string) => {
       setSelectedModel(name);
-      /* 表单值随格走（#4080 评论 19）：切模型不丢已填参数，也不清掉别的格；
-       * 新格的默认档由播种效应初始化。 */
+      /* 表单值随格走（#4080 评论 19）：切模型不丢已填参数，新格默认档由播种效应初始化。 */
       referenceGroup.reset();
     },
     [referenceGroup],
@@ -714,9 +720,8 @@ export function useModelTest(): ModelTestController {
     [referenceGroup],
   );
 
-  /* 请求体组装的唯一入口：本地提交行、生成前预览、真实调用三处共用同一份
-   * 组装结果（#3949 需求 8 —— 三处各拼一套必然漂移）。值显式入参：生成可带
-   * 覆盖值（JSON 输入模式，ISSUE #4769），预览 / 提交行走当前表单值。 */
+  /* 请求体组装的唯一入口：本地提交行、预览、真实调用三处共用同一份结果（#3949
+   * 需求 8）；值显式入参，生成可带覆盖值（JSON 输入模式，ISSUE #4769）。 */
   const buildBodies = useCallback(
     (values: ModelTestValues, referenceImages = referenceGroup.images) =>
       buildRequestBodies({
@@ -730,8 +735,7 @@ export function useModelTest(): ModelTestController {
   );
 
   const chatParameters = activeSession.chatParameters;
-  /* 生成动作（对话 #4080 / 本地工作流 #4080 评论 4 / 图片视频中继三条通道
-   * 的编排）收在 useModelTestGenerate（§12.13 拆分），只编排不另判。 */
+  /* 生成动作（对话 / 本地工作流 / 中继三条通道的编排）收在 useModelTestGenerate。 */
   const { generate: generateSession } = useModelTestGenerate({
     buildBodies,
     chatTest,
@@ -766,9 +770,8 @@ export function useModelTest(): ModelTestController {
     [generateSession],
   );
 
-  /* JSON 输入模式的解析与应用（ISSUE #4769）收在 useApplyJsonValues
-   * （§12.13：主 hook 越过函数长度硬闸，按职责拆子 hook）。贴 JSON 是一次
-   * 用户接管：历史「重试」的预填层一并退场（#4841）。 */
+  /* JSON 输入模式的解析与应用（ISSUE #4769）收在 useApplyJsonValues；贴 JSON 是
+   * 一次用户接管：历史「重试」的预填层一并退场（#4841）。 */
   const { applyJsonValues } = useApplyJsonValues({
     values,
     activeKeyRef,
@@ -790,11 +793,9 @@ export function useModelTest(): ModelTestController {
     },
     [patchSession],
   );
-  /* 生成前的「准备请求」读数（#3949 需求 8）：子 hook 里走服务端 dry-run，
-   * 按当前 模式 / 模型 / 输入 现算**实际上游请求**，落在当前格的会话里；
-   * 生成中不清空、不重算 —— 实际请求在请求中与生成后都保持可见
-   * （#4080 评论 20）。工作流候选（#4080 评论 4）跳过 —— dry-run 是 API
-   * 中继的预演，本地通道没有这一步。 */
+  /* 生成前的「准备请求」读数（#3949 需求 8）：子 hook 里走服务端 dry-run，现算
+   * **实际上游请求**并落在当前格；生成中不清空、不重算（#4080 评论 20）。工作流
+   * 候选（#4080 评论 4）跳过 —— dry-run 是 API 中继的预演，本地通道没有这一步。 */
   useRequestPreview({
     buildBodies,
     busy: activeSession.generating,
@@ -885,6 +886,7 @@ export function useModelTest(): ModelTestController {
     randomizePrompt,
     reprintPrefill,
     applyReprintPrefill,
+    restoreRun,
     ...chat,
     result: activeSession.result,
     retryCatalog,
