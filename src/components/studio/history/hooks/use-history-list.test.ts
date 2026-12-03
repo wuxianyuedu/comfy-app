@@ -48,6 +48,7 @@ vi.mock("~/trpc/react", () => ({
       delete: { mutationOptions: () => ({ mutationKey: ["task", "delete"] }) },
     },
     llm: { modeContractsGet: { queryOptions: () => ({ queryKey: ["llm", "contracts"] }) } },
+    project: { list: { queryOptions: () => ({ queryKey: ["project", "list"] }) } },
     workflow: { detailFull: { queryOptions: () => ({ queryKey: ["workflow", "detailFull"] }) } },
   }),
 }));
