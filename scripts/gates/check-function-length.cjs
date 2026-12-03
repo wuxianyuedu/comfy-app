@@ -34,7 +34,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
+const { readStagedPaths } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -45,12 +45,51 @@ const STAGED = ARGS.has("--staged");
 /** 扫描范围：应用源码。 */
 const SCAN_DIR = "src";
 
-if (STAGED && !REPORT_ONLY) {
-  skipUnlessStagedTouches({ roots: [SCAN_DIR], tag: "[function-length]" });
-}
 const SOURCE_EXT = /\.(?:ts|tsx)$/;
 const isTestFile = (rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
+
+/**
+ * 增量档（`--staged`）要扫的那几份文件：**本次暂存改动**里落在扫描面
+ * （`src/**`）上的源文件。
+ *
+ * 为什么不是「暂存面没碰 `src` 就跳过，否则扫全库」（本脚本此前的形态）：
+ * 全库那一档每次都付 1.5s 上下，而本判据要回答的问题**只关于这次改的文件** ——
+ * 函数长度是**单个文件内部**的性质（一个函数多少行与别的文件无关），所以按文件
+ * 收窄不会漏判：全仓存量已清零（硬闸无基线），未改动的文件里不存在超限函数；
+ * 改动面里的超限函数正是这次要抓的那一个。
+ *
+ * 读的是**工作树**的内容（与其它 `--staged` 族判据同一口径）：暂存面与工作树
+ * 不一致时判的是工作树那份 —— 提交那一刻落地的工作树才是要判的形态。
+ *
+ * 读不到暂存清单 = 判据没跑成（fail-closed，退 2），不冒充「没有改动」。
+ */
+function changedSourceFiles() {
+  const staged = readStagedPaths(ROOT);
+  if (staged === null) {
+    console.error(
+      "[function-length] --staged 模式读不到暂存清单（git diff --cached 失败）——\n" +
+        "[function-length]   按 fail-closed 判定为「判据没跑成」，以 exit 2 结束" +
+        "（不冒充「没有改动」）。",
+    );
+    process.exit(2);
+  }
+  const out = [];
+  for (const rel of staged) {
+    if (!rel.startsWith(`${SCAN_DIR}/`)) {
+      continue;
+    }
+    if (!SOURCE_EXT.test(rel) || rel.endsWith(".d.ts") || isTestFile(rel)) {
+      continue;
+    }
+    /* 被删掉的文件：磁盘上已经没有它，扫不到也不该报。 */
+    if (!fs.existsSync(path.join(ROOT, rel))) {
+      continue;
+    }
+    out.push(rel);
+  }
+  return out;
+}
 
 /** 超过这个行数的函数进「拆分候选」清单(与 R5 的文件阈值同性质：提示级)。
  *
@@ -390,15 +429,29 @@ function scanFile(rel, source) {
 }
 
 const longFunctions = [];
-for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
-  const rel = relOf(abs);
+/* 扫描面：全量档 = `src/**` 全树；增量档（`--staged`）= 本次暂存改动里的那几份
+   源文件（函数长度是单文件内部的性质 ⇒ 按文件收窄不漏判，见 changedSourceFiles
+   的注释）。`--report` 恒走全量（那是人的盘点动作，要整张清单）。 */
+let scannedSubject = `${SCAN_DIR}/**`;
+let sourceFiles;
+if (STAGED && !REPORT_ONLY) {
+  sourceFiles = changedSourceFiles();
+  if (sourceFiles.length === 0) {
+    console.log(`[function-length] ✓ 本次提交未触及 ${SCAN_DIR}/** 的源文件（增量档），跳过。`);
+    process.exit(0);
+  }
+  scannedSubject = `本次改动的 ${sourceFiles.length} 个文件`;
+} else {
+  sourceFiles = walk(path.join(ROOT, SCAN_DIR)).map(relOf);
+}
+for (const rel of sourceFiles) {
   if (!SOURCE_EXT.test(rel) || rel.endsWith(".d.ts")) {
     continue;
   }
   if (isTestFile(rel)) {
     continue;
   }
-  longFunctions.push(...scanFile(rel, fs.readFileSync(abs, "utf8")));
+  longFunctions.push(...scanFile(rel, fs.readFileSync(path.join(ROOT, rel), "utf8")));
 }
 
 longFunctions.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
@@ -414,7 +467,7 @@ const fmt = (f) => `${f.lines} 行  ${f.rel}:${f.line}  ${f.name}`;
 if (REPORT_ONLY) {
   if (longFunctions.length) {
     gatePass("函数长度", `超过 ${HINT_LINES} 行的函数 ${longFunctions.length} 个（只出清单）`, {
-      subject: `${SCAN_DIR}/**`,
+      subject: scannedSubject,
       out: (line) => {
         console.log(line);
       },
@@ -424,7 +477,7 @@ if (REPORT_ONLY) {
     }
   } else {
     gatePass("函数长度", `超过 ${HINT_LINES} 行的函数 0 个`, {
-      subject: `${SCAN_DIR}/**`,
+      subject: scannedSubject,
     });
   }
   process.exit(0);
@@ -432,7 +485,7 @@ if (REPORT_ONLY) {
 
 if (longFunctions.length) {
   gateFail("函数长度", longFunctions.map(fmt), {
-    subject: `${SCAN_DIR}/**`,
+    subject: scannedSubject,
     detail: `超过 ${HINT_LINES} 行的函数 ${longFunctions.length} 个`,
     hint:
       `判据：函数体超过 ${HINT_LINES} 行即应拆分（按职责切子函数 / 子组件 / 子 hook），\n` +
@@ -443,5 +496,5 @@ if (longFunctions.length) {
 }
 
 gatePass("函数长度", `超过 ${HINT_LINES} 行的函数 0 个`, {
-  subject: `${SCAN_DIR}/**`,
+  subject: scannedSubject,
 });

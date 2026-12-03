@@ -368,6 +368,17 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 而 D0 是串行前置档，一条吃穿整组预算。类型级规则的全量判定仍由下方 D 组全仓档
   # （推送前复算）与平台 ci-heavy-gates.mjs 承担，覆盖面不丢。
   run "已清零 oxlint 规则集（暂存面快检）" node scripts/gates/check-oxlint-zero-rules.mjs --staged
+  # 函数长度(规范 12.13)：文件行数由 R5 管,函数没人管 —— 于是 2186 行的单函数一路
+  # 合法存在。无名字的块体(IIFE / 回调 / 闭包)与跨行签名同受约束(§12.13.2)。
+  # 为什么进 D0（#5795）：这条此前**只在 D 组**（本地重档）与平台 static-gates 那一格
+  # 跑 —— 本地默认档一次提交都不判它，于是「把某个函数写长」这件事第一次被看见是在
+  # 平台 CI（#5697 的现场：本地全绿、CI 的 static-gates 报「408 行 useHistoryList」，
+  # 往返一次只买到一句「拆一下」）。它判的是**这次提交自身的形态**（暂存面里那些文件
+  # 里的函数有多长），违例的修法就是「改你刚 stage 的东西」⇒ 合 D0 第①条口径。
+  # 成本：本次**只扫这次改动的那几份文件**（`--staged` 增量档；函数长度是单文件内部
+  # 的性质 ⇒ 按文件收窄不漏判，全仓存量已清零），本机实测 0.33s（此前那一档扫全库
+  # 1.5s 上下）—— 落进 D0 的整组预算里。
+  run "函数长度(硬闸，>400 行即阻断)" node scripts/gates/check-function-length.cjs --staged
 '
 
 # 立刻等这一组 —— 它存在的全部意义就是「在 A/B/C 启动之前先拿到结论」；往下继续并行
@@ -531,9 +542,6 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   run "内联样式注入" node scripts/gates/check-inline-style.cjs --staged
   # 跨文件重复块(规范 12.12)：硬闸 —— 孪生对存量已清零，新增一对即阻断。
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
-  # 函数长度(规范 12.13)：文件行数由 R5 管,函数没人管 —— 于是 2186 行的单函数一路
-  # 合法存在。无名字的块体(IIFE / 回调 / 闭包)与跨行签名同受约束(§12.13.2)。
-  run "函数长度(硬闸，>400 行即阻断)" node scripts/gates/check-function-length.cjs --staged
   # Rust 函数长度（规范 12.13）：阈值 120（Rust 是结构化编排，自然长度比 TSX 短）。
   run "Rust 函数长度(硬闸，>120 行即阻断)" node scripts/gates/check-rust-function-length.cjs
   # 桌面壳门禁（规范 §11.10.4 / AGENTS 硬规则 5）：只在暂存改动命中 src-tauri 的四类壳输入
