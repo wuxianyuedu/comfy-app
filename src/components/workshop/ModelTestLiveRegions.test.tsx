@@ -12,6 +12,8 @@ function makeController() {
   const raw = {
     adapters: [],
     cancelGenerate: vi.fn(),
+    candidateLabels: {},
+    selectedCandidate: null,
     error: null as string | null,
     generate: vi.fn(() => Promise.resolve()),
     generating: false,
