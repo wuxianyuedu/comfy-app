@@ -7,6 +7,7 @@
  * 启动路径 / 安装形态的完整出口在「设置 → 创作后端」，本页不重复（用户反馈 #4710）；
  * 屏名由 PageHeader 的 srTitle 给读屏。 */
 
+import { useState } from "react";
 import { ArrowRight, RefreshCcw } from "lucide-react";
 
 import { emitAppEvent } from "~/lib/app-events";
@@ -15,6 +16,7 @@ import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { ViewActions } from "~/components/studio/ViewActions";
 import { StatusDot } from "~/components/ui/status-dot";
 import { Button } from "~/components/ui/button";
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { PageHeader } from "~/components/ui/page-header";
 import { SettingsCard } from "~/components/ui/settings-card";
 import { Hint } from "~/components/ui/hint";
@@ -35,7 +37,35 @@ import {
   isComfyBusy,
 } from "./comfyui-control-config";
 
+type ConfirmAction = "stop" | "unload" | "unloadCache";
+
 export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
+  /* 破坏性动作的二次确认（#5818）：关闭会中断生成，卸载会释放显存 / 执行缓存。
+   * 弹窗保持到动作落地（pending 转 spinner），不点一下就把确认框收掉。 */
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const queueTotal = c.queueRunning + c.queuePending;
+  const runningHint =
+    c.queueRunning > 0
+      ? `当前有 ${String(c.queueRunning)} 条在跑${c.queuePending > 0 ? ` · ${String(c.queuePending)} 条排队` : ""}`
+      : c.queuePending > 0
+        ? `当前有 ${String(c.queuePending)} 条排队`
+        : null;
+  const closeConfirm = () => {
+    setConfirmAction(null);
+  };
+  const runConfirmed = () => {
+    if (confirmAction === "stop") {
+      void c.stopComfy().finally(closeConfirm);
+      return;
+    }
+    if (confirmAction === "unload") {
+      void c.unloadModels().finally(closeConfirm);
+      return;
+    }
+    if (confirmAction === "unloadCache") {
+      void c.unloadModelsWithCache().finally(closeConfirm);
+    }
+  };
   /* 三个进行态收成一份：三处派生（圆点 / 状态文案 / 按钮禁用）读的是同一份
    * 快照，各传各的必然会有一处漏掉某面旗（ISSUE #423 的形态）。 */
   const flags = {
@@ -165,12 +195,17 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             <StatusButton
               disabled={busy || !running}
               onClick={() => {
-                void c.stopComfy();
+                setConfirmAction("stop");
               }}
               variant="danger"
             >
               {c.stopping || c.status?.stopping === true ? "关闭中…" : "关闭 ComfyUI"}
             </StatusButton>
+            {runningHint === null ? null : (
+              <span aria-live="polite" className="text-warning-strong text-2xs" role="status">
+                {runningHint}
+              </span>
+            )}
             {/* 卸载模型两档（ISSUE #4637）：把 ComfyUI 自己菜单里的「卸载模型 /
                 卸载模型和执行缓存」搬到页上当按钮 —— 免得为释放显存专门切进
                 ComfyUI 页签翻菜单。维护性动作走 outline 档，与主行动（紫实心）、
@@ -180,7 +215,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             <StatusButton
               disabled={busy || c.freeing || !running}
               onClick={() => {
-                void c.unloadModels();
+                setConfirmAction("unload");
               }}
               variant="outline"
             >
@@ -189,7 +224,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             <StatusButton
               disabled={busy || c.freeing || !running}
               onClick={() => {
-                void c.unloadModelsWithCache();
+                setConfirmAction("unloadCache");
               }}
               variant="outline"
             >
@@ -225,6 +260,40 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         {/* 按什么启动的说明已按用户反馈（#4710）撤掉：安装形态 / 启动路径的
             完整出口在「设置 → 创作后端」，本页不再重复一遍。 */}
       </SettingsCard>
+
+      {/* 破坏性动作二次确认（#5818）：文案按动作区分后果；有任务在跑时先报数量。 */}
+      <ConfirmDialog
+        confirmLabel={
+          confirmAction === "stop"
+            ? "仍要关闭"
+            : confirmAction === "unloadCache"
+              ? "仍要卸载缓存"
+              : "仍要卸载"
+        }
+        danger
+        description={
+          confirmAction === "stop"
+            ? `${
+                queueTotal > 0
+                  ? `ComfyUI 队列里还有 ${String(c.queueRunning)} 条在跑、${String(c.queuePending)} 条排队；关闭会中断它们。`
+                  : "关闭会中断正在进行的生成。"
+              }已生成的文件不受影响，之后可以重新启动。`
+            : confirmAction === "unloadCache"
+              ? "卸载模型和执行缓存会释放显存与执行缓存；后续任务需要重新加载并重新编译，首次生成会明显变慢。"
+              : "卸载模型会释放显存；后续任务需要重新加载模型，首次生成可能变慢。"
+        }
+        onClose={closeConfirm}
+        onConfirm={runConfirmed}
+        open={confirmAction !== null}
+        pending={c.stopping || c.freeing}
+        title={
+          confirmAction === "stop"
+            ? "关闭 ComfyUI？"
+            : confirmAction === "unloadCache"
+              ? "卸载模型和执行缓存？"
+              : "卸载模型？"
+        }
+      />
 
       {/* 外部拉起的实例无 stdout 捕获（#4891）：提示条与配置缺失提示同款样式。 */}
       {externalInstanceNotice === null ? null : (

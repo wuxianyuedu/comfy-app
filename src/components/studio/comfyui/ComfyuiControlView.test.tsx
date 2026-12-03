@@ -1,7 +1,7 @@
 // ComfyUI 运行页可见行为（ISSUE #1900）。风险在「状态 → 该按哪颗」的投影：
 // 断言四态文案、启动/关闭互斥主行动（当前态实心、另一颗禁用）、未配置路径时启动禁用
 // 且给出设置页出口、启动日志框在页上、以及「这一点下去按哪条已保存路径启动」。
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComfyuiControlView } from "./ComfyuiControlView";
@@ -45,6 +45,8 @@ function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiContro
     opening: false,
     browserOpening: false,
     freeing: false,
+    queuePending: 0,
+    queueRunning: 0,
     startComfy: vi.fn(() => Promise.resolve()),
     stopComfy: vi.fn(() => Promise.resolve()),
     unloadModels: vi.fn(() => Promise.resolve()),
@@ -352,7 +354,7 @@ describe("ComfyuiControlView", () => {
       expect(screen.getByRole("button", { name: "卸载模型和执行缓存" })).toBeDisabled();
     });
 
-    it("运行中：两颗可点，点谁调谁", () => {
+    it("运行中：先确认再卸载，取消不调用", async () => {
       const unloadModels = vi.fn(() => Promise.resolve());
       const unloadModelsWithCache = vi.fn(() => Promise.resolve());
       render(
@@ -361,8 +363,17 @@ describe("ComfyuiControlView", () => {
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "卸载模型" }));
-      fireEvent.click(screen.getByRole("button", { name: "卸载模型和执行缓存" }));
+      expect(screen.getByRole("dialog", { name: /卸载模型/ })).toBeTruthy();
+      expect(unloadModels).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "仍要卸载" }));
       expect(unloadModels).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "卸载模型和执行缓存" }));
+      expect(screen.getByRole("dialog", { name: /卸载模型和执行缓存/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "仍要卸载缓存" }));
       expect(unloadModelsWithCache).toHaveBeenCalledTimes(1);
     });
 
@@ -370,6 +381,34 @@ describe("ComfyuiControlView", () => {
       render(<ComfyuiControlView c={controller({ status: running, freeing: true })} />);
       expect(screen.getByRole("button", { name: "卸载模型" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "卸载模型和执行缓存" })).toBeDisabled();
+    });
+  });
+
+  describe("关闭确认与在跑任务读数（#5818）", () => {
+    it("点关闭先确认；取消不调 stopComfy，确认后才调用", () => {
+      const stopComfy = vi.fn(() => Promise.resolve());
+      render(<ComfyuiControlView c={controller({ status: running, stopComfy })} />);
+      fireEvent.click(screen.getByRole("button", { name: "关闭 ComfyUI" }));
+      expect(screen.getByRole("dialog", { name: /关闭 ComfyUI/ })).toBeTruthy();
+      expect(stopComfy).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "取消" }));
+      expect(stopComfy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "关闭 ComfyUI" }));
+      fireEvent.click(screen.getByRole("button", { name: "仍要关闭" }));
+      expect(stopComfy).toHaveBeenCalledTimes(1);
+    });
+
+    it("有任务在跑 / 排队时按钮旁给出数量，确认文案说明会中断", () => {
+      const stopComfy = vi.fn(() => Promise.resolve());
+      render(
+        <ComfyuiControlView
+          c={controller({ queuePending: 2, queueRunning: 1, status: running, stopComfy })}
+        />,
+      );
+      expect(screen.getByText("当前有 1 条在跑 · 2 条排队")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "关闭 ComfyUI" }));
+      expect(screen.getByText(/还有 1 条在跑、2 条排队/)).toBeTruthy();
     });
   });
 });
