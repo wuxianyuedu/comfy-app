@@ -14,6 +14,8 @@ export type ResearchPreset = {
   name: string;
   /** 英文正向提示词（不含统一前缀）。 */
   prompt: string;
+  /** 可选的结构化检索文本（如特效的阶段 / 时长 / 循环 / 配色）。 */
+  searchText?: string;
   /** 搜索 / 筛选标签。 */
   tags: ReadonlyArray<string>;
 };

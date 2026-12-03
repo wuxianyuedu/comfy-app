@@ -18,6 +18,7 @@ import {
   buildEffectPrompt,
   EFFECT_GROUPS,
   EFFECT_PRESETS,
+  effectMetadataLabel,
   type EffectPreset,
 } from "./effect-presets";
 
@@ -32,6 +33,7 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
   groups: EFFECT_GROUPS,
   itemLabel: "特效",
   negative: buildEffectNegative,
+  presetDetails: effectMetadataLabel,
   presets: EFFECT_PRESETS,
   processSteps: [
     { description: "按元素 / 战斗 / 天气 / 游戏反馈等门类挑选", title: "选特效" },
