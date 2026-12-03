@@ -53,6 +53,7 @@ import process from "node:process";
 
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
+import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
 
 /** 单次读数请求的墙钟预算（#4446）：无 `signal` 的 fetch 在对端不回话时会挂到
@@ -79,6 +80,11 @@ export const DEFAULT_API_ENDPOINT = "https://api.cnb.cool";
  * `if: always()` 发回调时，这里先到点判「没判过」—— 红的是「没等到」，不是 GA 判了红。
  * **别单独动这个数**：`tests/ci-ga-verdict-readout.test.ts` 的不变式用例会拿
  * `pr-gate.yml` 的 job 预算现算这条下限 —— 抬 GA 的 job 预算而不抬这里，当场红。
+ *
+ * #5807 曾把它压到 30m（「PR 在 30m 上一定出结论」），随后退回 70m：30m 比 GA 自己的
+ * 最坏路径还短，等于**用「没等到」替 GA 抢答**。真正该治的不是预算长度，而是
+ * 「推送镜像失败后还在等一个永远不会来的结论」—— 那一格由**开跑前取证**兜住
+ * （{@link readDispatchEvidence}），与本预算并存：派发失败 ⇒ 一秒不轮询。
  */
 export const DEFAULT_BUDGET_MS = 70 * 60 * 1000;
 
@@ -200,7 +206,7 @@ export function errorLogsHint(pr) {
  * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
  *
  * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
- * 未终态那一支原先只打一句同文，读的人在 70m 预算里看不到自己走到哪一段，
+ * 未终态那一支原先只打一句同文，读的人在长预算里看不到自己走到哪一段，
  * 只能数行数 —— 而行数不是答案（间隔里有失败退避那一支，长度并不相等）。
  *
  * @param {number} nowMs 当前时刻
@@ -214,9 +220,32 @@ export function waitedLabel(nowMs, deadlineMs, budgetMs) {
 }
 
 /**
+ * 「没判过」那一档的**统一出口**（三态里的 `2`）：fail-closed，绝不冒充绿。
+ *
+ * 两个入口共用它：预算到顶（照旧）与**取证提前收工**（派发没发生）。共用一份是
+ * 为了让「没等到」在两处念成同一件事 —— 差别只在前面那句原因，退码一个字不改。
+ *
+ * @param {{json: boolean, state: string | undefined, present: boolean | undefined,
+ *   waitedMs: number, log: (line: string) => void}} io 出口参数
+ * @returns {number} 恒为 `CODE.NO_FACT`
+ */
+export function emitNoFact({ json, state, present, waitedMs, log }) {
+  /** @type {number} */
+  const code = CODE.NO_FACT;
+  log(
+    json
+      ? JSON.stringify({ code, state, present, waitedMs })
+      : "[ga-readout] 结论：exit 2 —— 没判过（fail-closed：没等到结论不许合）",
+  );
+  return code;
+}
+
+/**
  * 主流程：站内短轮询，直到拿到终态或预算到顶。
  *
- * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void}} io
+ * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null}} io
+ *   `run` 是**取证**那一跳的平台执行者（`cnb build …`）；不注入时不取证 —— 取证是
+ *   让「等一个不存在的东西」提前收工的增益，缺席时退回「照旧等满预算」的老行为。
  * @returns {Promise<number>} 0 绿 / 1 红 / 2 没判过
  */
 export async function main(io = {}) {
@@ -259,6 +288,33 @@ export async function main(io = {}) {
   if (argv.includes("--dry-run")) {
     log(`[ga-readout] DRY-RUN：GET ${url}`);
     return CODE.NO_FACT;
+  }
+  /* 开跑前先问一句「派发到底发生没发生」（派发者口径：等的是 GA 的结果，推送镜像
+   * 失败时那个结果永远不会来）。三态里只有 `failed` 会提前收工：`dispatched` 与
+   * `unknown` 都照旧按预算等 —— 取证自己坏掉不许把一条本来等得到的跑提前判红。 */
+  const evidence = argv.includes("--skip-evidence")
+    ? null
+    : readDispatchEvidence({
+        log,
+        pr: Number(pr),
+        /* `run` 是注入面：用例给假执行者就不碰平台；**不给**时按检出根起 `cnb`
+         * （线上形态）；显式给 `null` 才是「这一跑不取证」。 */
+        ...("run" in io ? { run: io.run } : {}),
+        slug: repo,
+      });
+  if (evidence !== null) {
+    /* `--json` 只吐机器读数（一行）：取证的人读话术只留给正常档，与「判红提示不给
+     * --json」同一条口径 —— 机器消费方不该被一段散文打断。 */
+    if (!json) {
+      for (const line of renderDispatchEvidence(evidence)) {
+        log(line);
+      }
+    }
+    if (evidence.state === "failed") {
+      /* 一秒都不轮询：派发没发生 ⇒ GA 那一跑不存在 ⇒ 回调永远不会来。退码仍是 2
+       * （没判过 = fail-closed 拦合），只是不再把 70m 预算花在一个不存在的结果上。 */
+      return emitNoFact({ json, log, present: false, state: "", waitedMs: 0 });
+    }
   }
   const deadline = now() + budgetMs;
   let lastState;
@@ -316,16 +372,32 @@ export async function main(io = {}) {
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）`;
-      log(
-        json
-          ? JSON.stringify({
-              code,
-              state: lastState,
-              present: lastPresent,
-              waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-            })
-          : line,
-      );
+      if (code === CODE.NO_FACT) {
+        /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
+         * 共用一份话术与退码：两处都是「没等到结论」，差别只在前面那句原因。
+         * `--json` 那一档仍只吐一行机器读数（`emitNoFact` 自己那一行），人读的话不掺进去。 */
+        if (!json) {
+          log(line);
+        }
+        emitNoFact({
+          json,
+          log,
+          present: lastPresent,
+          state: lastState,
+          waitedMs: Math.max(0, now() - (deadline - budgetMs)),
+        });
+      } else {
+        log(
+          json
+            ? JSON.stringify({
+                code,
+                state: lastState,
+                present: lastPresent,
+                waitedMs: Math.max(0, now() - (deadline - budgetMs)),
+              })
+            : line,
+        );
+      }
       if (!json && code === CODE.FAIL) {
         for (const hint of errorLogsHint(pr)) {
           log(hint);
