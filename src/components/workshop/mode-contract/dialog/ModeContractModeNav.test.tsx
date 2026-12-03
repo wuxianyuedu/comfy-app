@@ -158,7 +158,9 @@ describe("类别父行吸顶（ISSUE #5622）", () => {
       const cls = categoryTrigger(group.label).className;
       expect(cls).toContain("sticky");
       expect(cls).toContain("top-0");
-      expect(cls).toContain("bg-canvas");
+      /* 左栏现在是一张 `bg-surface-1` 面板（#5898）：吸顶底色要跟面板一致，
+         否则滚过去的模式行会从一块更黑的条下面透出来。 */
+      expect(cls).toContain("bg-surface-1");
     }
   });
 
