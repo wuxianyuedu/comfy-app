@@ -25,6 +25,8 @@ import { parseModesJson } from "./workflow-types";
 
 type OnlineCopyOrigin = "official" | "cloud";
 
+export type OnlineCopyStrategy = "overwrite" | "create-new";
+
 type OnlineCopyResult = {
   /** 更新已有在线行时，新图里消失的端口线（与 #4377 同一份上报）。 */
   broken?: Array<BrokenWire>;
@@ -34,10 +36,21 @@ type OnlineCopyResult = {
   twinId: string;
 };
 
+/** 查找同名在线目标（不写库）：供确认对话框预览用。 */
+export async function findOnlineCopyTarget(input: {
+  name: string;
+  origin: OnlineCopyOrigin;
+  userId: string;
+}): Promise<WorkflowTemplate | null> {
+  return workflowTemplateRepository.findOnlineTwinForUser(input.userId, input.name, input.origin);
+}
+
 /** 把一条本地行复制成同名在线行；本地行由调用方保证 sourcePath 非空。 */
 export async function copyLocalWorkflowToOnline(input: {
   existing: WorkflowTemplate;
   origin: OnlineCopyOrigin;
+  /** 同名目标已存在时必须显式给出策略；缺省时遇到同名目标会拒绝写入。 */
+  strategy?: OnlineCopyStrategy;
   userId: string;
 }): Promise<OnlineCopyResult> {
   const { existing, origin, userId } = input;
@@ -60,29 +73,54 @@ export async function copyLocalWorkflowToOnline(input: {
     origin,
   );
   if (twin) {
-    const remap = remapForUpdate({
-      paramMap: twin.paramMap,
-      workflowIO: twin.workflowIO,
-      oldRawJson: twin.rawJson,
-      newRawJson: existing.rawJson,
-    });
-    const updated = await workflowTemplateRepository.update(twin.id, {
-      rawJson: existing.rawJson,
-      positions: existing.positions,
-      paramMap: remap.paramMap,
-      workflowIO: remap.workflowIO,
-      taskType: existing.taskType,
-      modes: existing.modes,
-      defaultMode: existing.defaultMode,
-    });
-    invalidateWorkflowDetailCache(userId, twin.id);
-    return {
-      created: false,
-      twinId: twin.id,
-      template: updated,
-      broken: remap.broken,
-      droppedIOKeys: remap.droppedIOKeys,
-    };
+    if (input.strategy === undefined) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: `已存在同名${origin === "official" ? "官方" : "云端"}版本，请先确认是覆盖还是另存为新版本`,
+      });
+    }
+    if (input.strategy === "overwrite") {
+      // #5732：覆盖前保留可恢复快照（同来源、同名带时间戳），避免静默丢失旧稳定版。
+      const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+      await workflowTemplateRepository.createImported({
+        userId,
+        name: `${twin.name}（覆盖前快照 ${stamp}）`,
+        taskType: twin.taskType ?? existing.taskType,
+        rawJson: twin.rawJson,
+        positions: twin.positions,
+        paramMap: twin.paramMap,
+        workflowIO: twin.workflowIO,
+        modes: parseModesJson(twin.modes),
+        defaultMode: twin.defaultMode ?? twin.taskType,
+        origin,
+        enabled: false,
+      });
+
+      const remap = remapForUpdate({
+        paramMap: twin.paramMap,
+        workflowIO: twin.workflowIO,
+        oldRawJson: twin.rawJson,
+        newRawJson: existing.rawJson,
+      });
+      const updated = await workflowTemplateRepository.update(twin.id, {
+        rawJson: existing.rawJson,
+        positions: existing.positions,
+        paramMap: remap.paramMap,
+        workflowIO: remap.workflowIO,
+        taskType: existing.taskType,
+        modes: existing.modes,
+        defaultMode: existing.defaultMode,
+      });
+      invalidateWorkflowDetailCache(userId, twin.id);
+      return {
+        created: false,
+        twinId: twin.id,
+        template: updated,
+        broken: remap.broken,
+        droppedIOKeys: remap.droppedIOKeys,
+      };
+    }
+    // create-new：走后面的新建云端行路径
   }
 
   const created = await workflowTemplateRepository.createImported({

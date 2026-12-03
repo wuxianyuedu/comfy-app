@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessage, errorText, rawErrorDetail } from "./error-message";
+import { errorMessage, errorText, isNetworkError, rawErrorDetail } from "./error-message";
 
 describe("errorMessage", () => {
   it("Error 取 message", () => {
@@ -188,5 +188,26 @@ describe("rawErrorDetail 保留原始报错供排查", () => {
     expect(rawErrorDetail(null)).toBe("");
     expect(rawErrorDetail(undefined)).toBe("");
     expect(rawErrorDetail({})).toBe("");
+  });
+});
+
+describe("isNetworkError（服务不可达判据，#5697）", () => {
+  it("传输层失败 = 服务不可达", () => {
+    expect(isNetworkError(new Error("Failed to fetch"))).toBe(true);
+    expect(isNetworkError(new Error("fetch failed"))).toBe(true);
+    expect(isNetworkError(new Error("connect ECONNREFUSED 127.0.0.1:3000"))).toBe(true);
+    expect(isNetworkError(new TypeError("NetworkError when attempting to fetch"))).toBe(true);
+  });
+
+  it("业务失败不算服务不可达（那该说「这次请求有问题」）", () => {
+    expect(isNetworkError(new Error("no such table: llmConfig"))).toBe(false);
+    expect(isNetworkError(new Error("参数不合法"))).toBe(false);
+    expect(isNetworkError(null)).toBe(false);
+    expect(isNetworkError("boom")).toBe(false);
+  });
+
+  it("中止 / 传输层包装不算（那一轮是被取消了，不是服务没了）", () => {
+    expect(isNetworkError(new Error("signal is aborted without reason"))).toBe(false);
+    expect(isNetworkError(new Error("AbortError"))).toBe(false);
   });
 });

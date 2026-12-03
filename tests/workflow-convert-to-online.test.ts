@@ -142,12 +142,22 @@ describe("本地工作流另存为云端版（#5634 / 原 #4372）", () => {
     const { id } = seedLocalWorkflow("wf-3", "幂等云端工作流");
     const caller = createCaller(makeCtx());
     const first = await caller.convertToOnline({ id });
-    const second = await caller.convertToOnline({ id });
+    // #5732：同名目标已存在时必须显式确认策略，避免静默覆盖。
+    const second = await caller.convertToOnline({ id, strategy: "overwrite" });
 
     expect(first.created).toBe(true);
     expect(second.created).toBe(false);
     expect(second.twinId).toBe(first.twinId);
-    expect(rowsOfName("幂等云端工作流")).toHaveLength(2);
+    // overwrite 会保留一条“覆盖前快照”（禁用），同名在线/本地两行仍各一条。
+    const rows = rowsOfName("幂等云端工作流");
+    expect(rows).toHaveLength(2);
+    const snapshot = tdb.$tables.workflowTemplates.find(
+      (row) =>
+        !row.enabled &&
+        typeof row.name === "string" &&
+        row.name.includes("幂等云端工作流（覆盖前快照"),
+    );
+    expect(snapshot).toBeTruthy();
   });
 });
 

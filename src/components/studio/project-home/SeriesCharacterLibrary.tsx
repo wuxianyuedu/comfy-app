@@ -175,7 +175,7 @@ export function SeriesCharacterLibrary({ c, projectId }: SeriesCharacterLibraryP
             onClick={() => {
               c.promoteFromProduction(projectId);
             }}
-            variant="primary-solid"
+            variant="outline"
           >
             从项目提升角色
           </Button>
@@ -184,7 +184,7 @@ export function SeriesCharacterLibrary({ c, projectId }: SeriesCharacterLibraryP
             onClick={() => {
               c.injectToProduction(projectId);
             }}
-            variant="primary-solid"
+            variant="outline"
           >
             注入角色到项目
           </Button>

@@ -1,21 +1,30 @@
 "use client";
 
-import { Info, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { Info, LocateFixed, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { Textarea } from "~/components/ui/textarea";
 import { FormField } from "~/components/ui/form-field";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { cn } from "~/lib/utils";
-import { serializeModelTestJson, type ModelTestControl } from "./model-test-config";
+import {
+  modelTestIdentity,
+  serializeModelTestJson,
+  type ModelTestControl,
+} from "./model-test-config";
 import { InputRow } from "./ModelTestInputRow";
+import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
 import { ModelTestProgressPanel } from "./ModelTestProgressPanel";
 import { ModelTestSizeField } from "./ModelTestSizeField";
 import { ReferenceImageField, RequiredBadge } from "./ReferenceImageField";
 import { SectionCard } from "./ModelTestSectionCard";
 import type { useModelTest } from "./hooks/use-model-test";
+import type { JsonApplyIssue } from "./hooks/use-model-test-json";
+import { ModelTestJsonIssues } from "./ModelTestJsonIssues";
 
 type ModelTestController = ReturnType<typeof useModelTest>;
 
@@ -24,6 +33,7 @@ export function ModelTestInputCard({
   cancelled,
   jsonMode,
   jsonText,
+  onLocateModel,
   setJsonMode,
   setJsonText,
   sizeFromReference,
@@ -32,6 +42,7 @@ export function ModelTestInputCard({
   cancelled: boolean;
   jsonMode: boolean;
   jsonText: string;
+  onLocateModel?: () => void;
   setJsonMode: (value: boolean) => void;
   setJsonText: (value: string) => void;
   sizeFromReference: boolean;
@@ -40,22 +51,84 @@ export function ModelTestInputCard({
   const mappedTypes = new Set<WorkshopInputType>(
     (selectedAdapter?.inputs ?? []).map((row) => row.type),
   );
+  /* JSON 部分丢弃的确认态（#5710）：默认阻止按不完整参数继续；用户确认后
+   * 才带着 allowPartial 再解析一次，并接着做原来那次动作（应用 / 生成）。 */
+  const [jsonIssues, setJsonIssues] = useState<Array<JsonApplyIssue> | null>(null);
+  const [jsonPendingAction, setJsonPendingAction] = useState<"apply" | "generate" | null>(null);
+
+  const dismissJsonIssues = () => {
+    setJsonIssues(null);
+    setJsonPendingAction(null);
+  };
+  const runJsonAction = (action: "apply" | "generate") => {
+    const parsed = c.applyJsonValues(jsonText);
+    if (parsed.ok) {
+      dismissJsonIssues();
+      setJsonMode(false);
+      if (action === "generate") {
+        void c.generate(undefined, parsed.values);
+      }
+      return;
+    }
+    /* 有候选值 = 只丢了一部分：摆出逐键原因，等确认；没有候选值 = 完全不可用
+     * （会话反馈位已由解析层写好），同样把逐键原因摆出来方便修正。 */
+    if ("values" in parsed) {
+      setJsonIssues(parsed.issues);
+      setJsonPendingAction(action);
+    } else if (parsed.issues.length > 0) {
+      setJsonIssues(parsed.issues);
+      setJsonPendingAction(null);
+    }
+  };
+  const confirmJsonPartial = () => {
+    const parsed = c.applyJsonValues(jsonText, { allowPartial: true });
+    if (!parsed.ok) {
+      dismissJsonIssues();
+      return;
+    }
+    const action = jsonPendingAction;
+    dismissJsonIssues();
+    setJsonMode(false);
+    if (action === "generate") {
+      void c.generate(undefined, parsed.values);
+    }
+  };
+  const identity = modelTestIdentity({
+    candidateLabels: c.candidateLabels,
+    kind: c.kind,
+    mode: c.mode,
+    selectedCandidate: c.selectedCandidate,
+    selectedModel: c.selectedModel,
+  });
 
   return (
     <SectionCard
+      actions={
+        onLocateModel === undefined ? undefined : (
+          <Hint label={identity}>
+            <Button
+              aria-label="返回左树定位当前模型"
+              className="h-auto px-2 py-1"
+              onClick={onLocateModel}
+              size="sm"
+              variant="ghost"
+            >
+              <LocateFixed className="size-3.5" data-icon="inline-start" />
+            </Button>
+          </Hint>
+        )
+      }
       className="flex-1"
-      hint="与工坊生成走同一份模式契约"
+      hint={jsonMode ? "JSON 输入 · 与工坊生成走同一份模式契约" : "与工坊生成走同一份模式契约"}
       icon={<SlidersHorizontal />}
-      title={jsonMode ? "JSON 输入" : "统一输入"}
+      title={<TruncatedText className="truncate">{identity}</TruncatedText>}
     >
       <div aria-label="输入方式" className="flex flex-wrap gap-2" role="radiogroup">
         <SelectChip
           onClick={() => {
             if (jsonMode && jsonText.trim() !== "") {
-              const parsed = c.applyJsonValues(jsonText);
-              if (!parsed.ok) {
-                return;
-              }
+              runJsonAction("apply");
+              return;
             }
             setJsonMode(false);
           }}
@@ -67,6 +140,7 @@ export function ModelTestInputCard({
         <SelectChip
           onClick={() => {
             setJsonText(serializeModelTestJson(c.mode, c.values));
+            dismissJsonIssues();
             setJsonMode(true);
           }}
           selected={jsonMode}
@@ -77,25 +151,43 @@ export function ModelTestInputCard({
       </div>
       {jsonMode ? (
         <FormField
-          hint="已按当前统一输入预填（含默认档）；直接改或粘贴历史「复制去重投」的 JSON，点「生成」或切回统一输入时按这里的参数应用；认不得的键会忽略"
+          hint="已按当前统一输入预填（含默认档）；直接改或粘贴历史「复制去重投」的 JSON，点「生成」或切回统一输入时按这里的参数应用；不生效的键会逐条列出，确认后才按已识别参数继续"
           id="model-test-json"
           label="提交参数 JSON"
           labelClassName="mb-1.5"
         >
           {(a11y) => (
-            <Textarea
-              {...a11y}
-              className="border-border bg-surface-1 focus:border-primary w-full resize-y rounded-lg border px-3 py-2 font-mono text-sm outline-none"
-              onChange={(e) => {
-                setJsonText(e.target.value);
-              }}
-              placeholder={
-                '{\n  "mode": "T2I",\n  "inputs": {\n    "prompt": "…",\n    "seed": "…"\n  }\n}'
-              }
-              rows={12}
-              spellCheck={false}
-              value={jsonText}
-            />
+            <div className="flex flex-col gap-2">
+              <Textarea
+                {...a11y}
+                className="border-border bg-surface-1 focus:border-primary w-full resize-y rounded-lg border px-3 py-2 font-mono text-sm outline-none"
+                onChange={(e) => {
+                  setJsonText(e.target.value);
+                  dismissJsonIssues();
+                }}
+                placeholder={
+                  '{\n  "mode": "T2I",\n  "inputs": {\n    "prompt": "…",\n    "seed": "…"\n  }\n}'
+                }
+                rows={12}
+                spellCheck={false}
+                value={jsonText}
+              />
+              {jsonIssues !== null && (
+                <ModelTestJsonIssues
+                  confirmLabel={
+                    jsonPendingAction === "generate"
+                      ? `仍按已识别参数${c.kind === "chat" ? "发送" : "生成"}`
+                      : jsonPendingAction === "apply"
+                        ? "仍按已识别参数应用"
+                        : undefined
+                  }
+                  issues={jsonIssues}
+                  jsonText={jsonText}
+                  onConfirm={confirmJsonPartial}
+                  onDismiss={dismissJsonIssues}
+                />
+              )}
+            </div>
           )}
         </FormField>
       ) : (
@@ -197,6 +289,7 @@ export function ModelTestInputCard({
           })}
         </div>
       )}
+      {c.kind === "chat" && <ModelTestChatParameterControls c={c} />}
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button
@@ -204,12 +297,7 @@ export function ModelTestInputCard({
           disabled={c.generating}
           onClick={() => {
             if (jsonMode) {
-              const parsed = c.applyJsonValues(jsonText);
-              if (!parsed.ok) {
-                return;
-              }
-              setJsonMode(false);
-              void c.generate(undefined, parsed.values);
+              runJsonAction("generate");
               return;
             }
             void c.generate();

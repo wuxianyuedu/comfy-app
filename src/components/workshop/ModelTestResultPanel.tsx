@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   CircleAlert,
+  Download,
   ExternalLink,
   Image as ImageIcon,
   Maximize2,
@@ -19,15 +20,20 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
+import { displayNameFromUrl } from "~/components/ui/media-drag-source";
 import { FieldLabel } from "~/components/ui/field";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { displayValue } from "~/lib/display-value";
+import { downloadUrl } from "~/lib/browser-io";
+import { safeFileNameSegment } from "~/lib/safe-name";
 import { formatClock } from "~/lib/time-format";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { classifyModelTestError } from "./model-test-runs";
+import { CopyTextButton } from "./CopyTextButton";
 import type { useModelTest } from "./hooks/use-model-test";
 import { RequestDetailSection } from "./ModelTestRequestDetail";
 import { TaskProgressPanel } from "./TaskProgressPanel";
@@ -76,7 +82,9 @@ function Panel({
         {action === undefined ? (
           hint !== undefined &&
           hint !== "" && (
-            <span className="text-2xs text-muted-foreground ml-auto font-normal">{hint}</span>
+            <TruncatedText className="text-2xs text-muted-foreground ml-auto min-w-0 truncate font-normal">
+              {hint}
+            </TruncatedText>
           )
         ) : (
           <div className="ml-auto flex items-center gap-2">{action}</div>
@@ -188,7 +196,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
 }
 
 /** 产物卡：按运行状态给预览形态（生成中进度环 / 完成预览 / 空占位）。 */
-function ResultCard({ c }: { c: ResultCardController }) {
+function ResultCard({ c, identity }: { c: ResultCardController; identity?: string }) {
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const state = c.generating
     ? "generating"
@@ -210,7 +218,7 @@ function ResultCard({ c }: { c: ResultCardController }) {
       <ImageIcon className="text-muted-foreground/60 size-8" />
     );
   return (
-    <Panel hint="工坊同款产物提取 · 图片可缩放查看" icon={<ImageIcon />} title="产物">
+    <Panel hint={identity ?? "工坊同款产物提取 · 图片可缩放查看"} icon={<ImageIcon />} title="产物">
       <div className="flex items-center gap-2">
         <span className="text-2xs text-muted-foreground">状态</span>
         <StatusChip
@@ -292,15 +300,20 @@ function ResultCard({ c }: { c: ResultCardController }) {
               src={c.result.url}
             />
           ) : (
-            <pre className="text-2xs text-ink max-h-96 overflow-auto p-4 font-mono whitespace-pre-wrap">
-              {c.result.text}
-            </pre>
+            <div className="max-h-96 overflow-auto">
+              <pre className="text-2xs text-ink p-4 font-mono whitespace-pre-wrap">
+                {c.result.text}
+              </pre>
+              <div className="border-border/60 flex justify-end border-t px-4 py-2">
+                <CopyTextButton label="复制回复" text={c.result.text} />
+              </div>
+            </div>
           )}
         </div>
       )}
 
       {c.result !== null && c.result.kind !== "chat" && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             className="text-primary h-auto px-0 text-xs"
             disabled={c.openBusy}
@@ -314,6 +327,23 @@ function ResultCard({ c }: { c: ResultCardController }) {
           >
             <ExternalLink className="size-3.5" data-icon="inline-start" />
             打开原始产物（系统浏览器）
+          </Button>
+          <Button
+            className="h-auto px-0 text-xs"
+            disabled={resultUrl === null}
+            onClick={() => {
+              if (resultUrl !== null) {
+                const filename =
+                  safeFileNameSegment(displayNameFromUrl(resultUrl)) ||
+                  `model-test-${c.result?.kind ?? "result"}`;
+                downloadUrl(resultUrl, filename);
+              }
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            <Download className="size-3.5" data-icon="inline-start" />
+            下载
           </Button>
         </div>
       )}
@@ -376,10 +406,12 @@ export function LogsCard({
 export function ModelTestResultPanel({
   c,
   excerptPretty,
+  identity,
   onExcerptPretty,
 }: {
   c: ResultPanelController;
   excerptPretty: boolean;
+  identity?: string;
   onExcerptPretty: (pretty: boolean) => void;
 }) {
   const hasDetails = c.requestRows.length > 0 || c.responseRows.length > 0;
@@ -387,7 +419,7 @@ export function ModelTestResultPanel({
     /* max-h 与中/左栏同口径（ISSUE #4983/#4991）：右栏也封顶在显示区域高度，
      * 超出在栏内滚动——三栏都不把页面撑出滚动条。 */
     <div className="flex h-fit w-full shrink-0 flex-col gap-4 xl:max-h-[calc(100dvh-96px)] xl:w-80 xl:overflow-y-auto">
-      <ResultCard c={c} />
+      <ResultCard c={c} identity={identity} />
       {/* 分节点进度可视化（#4811：从中栏挪到右栏「请求」原来的位置）：解析执行日志
           里的 comfy-cli progress/executing 事件按节点出条（#4743）；无进度事件
           （对话 / API 中继）不渲染。 */}
