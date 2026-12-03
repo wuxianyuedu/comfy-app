@@ -34,12 +34,44 @@ import {
 } from "~/lib/workflow/workflow-copy-to-online.server";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
+import {
+  isOfficialFirmwareId,
+  saveBuiltinWorkflow,
+} from "~/lib/workflow/builtin-workflows/store.server";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import path from "node:path";
 
 import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 import { uniqueConflict } from "./unique-conflict";
 import { findLocalConflicts, runExportForLocalEdit } from "./workflow-export-local-edit";
+
+/**
+ * 官方工作流固件的写闸门（#5869）：身份由「版本库固件里有这个 id」判定，
+ * 不是宽泛的 `origin === "official"`（本机另存出的 official 行不是固件）。
+ * 正式包只读；开发检出才放行 —— 与 UI 的开发版按钮共用 isDevCheckout 判据，
+ * 不能只靠 NODE_ENV 把按钮藏起来就算挡住（直接调 tRPC 会绕过 UI）。
+ */
+async function assertOfficialWritable(row: WorkflowTemplate): Promise<void> {
+  if (row.origin !== "official" || !(await isOfficialFirmwareId(row.id))) {
+    return;
+  }
+  if (!isDevCheckout()) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "官方工作流随版本库发布，正式包不可修改（请在开发检出维护）",
+    });
+  }
+}
+
+/** 开发检出下，把改过的官方固件行写回版本库，让内容随版本库发布（#5869）。
+ *  写回失败不让写操作成功一半：异常直接抛出，调用方不会误以为已持久化到仓库。 */
+async function syncOfficialFirmware(row: WorkflowTemplate): Promise<void> {
+  if (row.origin !== "official" || !(await isOfficialFirmwareId(row.id))) {
+    return;
+  }
+  await saveBuiltinWorkflow({ row });
+}
 
 /* 保存同一工作流的并发写按模板 id 串行化（ISSUE #3870）：positions / rawJson
  * （groups / notes）的合并都基于「本次读到的 existing」，两个页签 / 自动保存
@@ -287,6 +319,7 @@ export const workflowMutationProcedures = {
             message: "Workflow not found",
           });
         }
+        await assertOfficialWritable(existing);
 
         /* 模型标签绑定唯一性（ISSUE #4102）：① 一条工作流只绑**一个**模型标签；
          * ② 同一「标签 × 模式」只能被一条工作流占用 —— 例：A 工作流（文生图 + 图生图）
@@ -521,6 +554,9 @@ export const workflowMutationProcedures = {
          * 表现为「IO 编辑里改了默认值，回库里还是旧的」。 */
         invalidateWorkflowDetailCache(ctx.user.id, id);
 
+        /* 官方固件行在开发检出改完后写回版本库，让内容随版本库发布（#5869）。 */
+        await syncOfficialFirmware(template);
+
         return { template };
       });
     }),
@@ -539,6 +575,7 @@ export const workflowMutationProcedures = {
             message: "Workflow not found",
           });
         }
+        await assertOfficialWritable(existing);
         await workflowTemplateRepository.delete(input.id);
         return { ok: true };
       });
@@ -664,6 +701,7 @@ export const workflowMutationProcedures = {
             message: "本地工作流请用「同步」从磁盘更新；从 JSON 更新仅用于在线工作流",
           });
         }
+        await assertOfficialWritable(existing);
         /* 连线保持：新图里仍存在的端口原样保留，消失的摘除并上报（#4377）。 */
         const remap = remapForUpdate({
           paramMap: existing.paramMap,
@@ -677,6 +715,7 @@ export const workflowMutationProcedures = {
           workflowIO: remap.workflowIO,
         });
         invalidateWorkflowDetailCache(ctx.user.id, existing.id);
+        await syncOfficialFirmware(updated);
         return {
           updated: true,
           broken: remap.broken,
@@ -769,6 +808,14 @@ export const workflowMutationProcedures = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      /* 官方工作流随版本库发布（#5869）：只有开发检出能把内容写进固件目录，
+       * 正式包大声拒绝 —— 与 UI 的开发版按钮共用 isDevCheckout 判据。 */
+      if (!isDevCheckout()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "存为官方版只在开发检出可用（官方工作流随版本库发布）",
+        });
+      }
       return workflowUpdateMutex.run(input.id, async () => {
         const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
         if (!existing) {
@@ -783,6 +830,9 @@ export const workflowMutationProcedures = {
           strategy: input.strategy,
           userId: ctx.user.id,
         });
+        /* 写回版本库固件，让这份官方版随代码发布（#5869）。写回失败时不吞异常：
+         * 宁可让这一刀报错，也不留「DB 里有官方行、版本库却没有固件」的半态。 */
+        await saveBuiltinWorkflow({ row: result.template });
         return {
           ok: true,
           converted: true,

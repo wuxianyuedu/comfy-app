@@ -148,3 +148,47 @@ export function builtinTimeoutMsForId(id: string): number | null {
   const seed = BUILTIN_WORKFLOWS.find((workflow) => workflow.id === id);
   return seed?.timeoutMs ?? null;
 }
+
+/** 一条可写成固件的在线工作流行（只取固件需要的列，避免把 userId 等私有列写进版本库）。 */
+export type OfficializableWorkflowRow = {
+  defaultMode: string | null;
+  hasRaw: boolean | null;
+  id: string;
+  modes: string | Array<string>;
+  name: string;
+  paramMap: unknown;
+  positions: unknown;
+  rawJson: unknown;
+  taskType: string;
+  workflowIO: unknown;
+};
+
+/** 由在线工作流行生成固件种子的 key：名字变 slug，安全文件名（#5869）。
+ *  同名多次另存会被调用方按 id 查重后复用同一文件，不会堆出两份。 */
+export function firmwareKeyOf(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-+|-+$/g, "");
+  return slug === "" ? "workflow" : slug;
+}
+
+/** DB 行 → 固件 JSON 形状（#5869）。纯函数，不碰 IO / DB；校验交给
+ *  `parseBuiltinWorkflow` + `validateBuiltinWorkflow`，写盘交给 store.server。 */
+export function seedFromWorkflowRow(row: OfficializableWorkflowRow): BuiltinWorkflowSeed {
+  return {
+    id: row.id,
+    key: firmwareKeyOf(row.name),
+    name: row.name,
+    taskType: row.taskType,
+    modes: parseModesJson(row.modes),
+    defaultMode: row.defaultMode,
+    rawJson: row.rawJson,
+    paramMap: parseWorkflowParamMap(row.paramMap) ?? {},
+    workflowIO: parseWorkflowIOMap(row.workflowIO) ?? {},
+    positions: row.positions ?? null,
+    hasRaw: row.hasRaw === true,
+    timeoutMs: null,
+  };
+}

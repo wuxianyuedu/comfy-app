@@ -56,14 +56,18 @@ function groupNodes(
   return nodes;
 }
 
-/** 按来源：磁盘 / 官方 / 云端 → 用途 → 工作流。空组不渲染。 */
+/**
+ * 按来源：磁盘 / 官方 / 云端 → 用途 → 工作流。
+ *
+ * 三类**恒定渲染**（#5869）：来源是这个视图的分类骨架，不是「有数据才出现的
+ * 筛选结果」。空类也要露出来 —— 否则用户分不清「这个来源没有工作流」和
+ * 「这个来源不存在」，截屏里只剩「官方」一类时尤其明显。空类的 `children`
+ * 为空数组，视图据此渲染空态提示（见 `WorkflowLibraryList` 的分支行）。
+ */
 function buildSourceTree(workflows: ReadonlyArray<WorkflowRow>): Array<WorkflowTreeNode> {
   const nodes: Array<WorkflowTreeNode> = [];
   for (const source of ["disk", "official", "cloud"] as const) {
     const rows = workflows.filter((workflow) => sourceOf(workflow) === source);
-    if (rows.length === 0) {
-      continue;
-    }
     nodes.push({
       children: groupNodes(
         rows,
