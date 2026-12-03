@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { copyText, downloadJson, downloadText, downloadUrl } from "./browser-io";
+import { copyText, downloadBlob, downloadJson, downloadText, downloadUrl } from "./browser-io";
 
 describe("copyText", () => {
   beforeEach(() => {
@@ -81,6 +81,15 @@ describe("downloadText / downloadJson", () => {
     expect(revoke).toHaveBeenCalledWith("blob:mock");
     /* revoke 必须发生在 click 之后，否则大文件会拿到失效 URL。 */
     expect(click).toHaveBeenCalledBefore(revoke);
+  });
+
+  it("downloadBlob 触发一次 Blob 下载并 revoke objectURL", () => {
+    const { anchor, click, revoke } = stubDom();
+    const blob = new Blob(["zip"], { type: "application/zip" });
+    downloadBlob(blob, "a.zip");
+    expect(anchor.download).toBe("a.zip");
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledWith("blob:mock");
   });
 
   it("downloadJson 按缩进序列化", () => {
