@@ -607,9 +607,12 @@
   注册表里的名称，随代码库发布）与**用户编辑**（本机数据库）。读列表时按用户
   补种缺失的内置标签（名称大小写不敏感判重，已有同名标签不插第二条）；列表
   返回 `builtIn` 与 `builtinEditable`。界面按「应用内置 / 用户编辑」分组，
-  内置行带「内置」徽标、不可改名 / 删除（服务端 rename / delete 同批拒绝）；
-  开发检出多一枚「增加内置」入口，把当前名称原子写入注册表并补种，正式包
-  （无 `scripts/dev-launcher.mjs`）大声拒绝且入口隐藏。
+  内置行带「内置」徽标；正式包不可改名 / 删除（服务端 rename / delete 同批拒绝），
+  开发检出（#5848）可对内置标签改名 / 删除：改名原子换掉注册表名字并按 id
+  更新数据库行（已绑定工作流的引用跟着迁），删除先移除注册表项再删行（外键
+  cascade 解绑），写注册表失败时回滚；两步都只对开发检出开放，正式包大声拒绝。
+  开发检出另多一枚「增加内置」入口，把当前名称原子写入注册表并补种；判据统一
+  为 `builtinEditable`（有 `scripts/dev-launcher.mjs`），正式包入口隐藏。
 - 落点：`src/server/api/routers/workflow-mutations.ts`、
   `src/server/api/routers/workflow-model.ts`、
   `src/lib/workflow/builtin-model-tags.ts`、

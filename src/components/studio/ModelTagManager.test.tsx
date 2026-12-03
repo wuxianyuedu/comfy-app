@@ -103,7 +103,7 @@ describe("ModelTagManager — 应用内置 / 用户编辑分组（#5695）", () 
     modeBindings: [],
   };
 
-  it("内置标签归入「应用内置」组：带「内置」徽标，没有改名 / 删除入口", () => {
+  it("正式包：内置标签归入「应用内置」组，带「内置」徽标，没有改名 / 删除入口", () => {
     renderManager({ tags: [...tags, builtinTag] });
     expect(screen.getAllByText("应用内置").length).toBeGreaterThan(0);
     expect(screen.getAllByText("用户编辑").length).toBeGreaterThan(0);
@@ -111,6 +111,23 @@ describe("ModelTagManager — 应用内置 / 用户编辑分组（#5695）", () 
     expect(screen.getByText("内置")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "重命名 MiniMax H3 Image" })).toBeNull();
     expect(screen.queryByRole("button", { name: "删除 MiniMax H3 Image" })).toBeNull();
+  });
+
+  it("开发检出：内置标签保留「内置」徽标，同时有改名 / 删除入口（#5848）", () => {
+    renderManager({ builtinEditable: true, tags: [...tags, builtinTag] });
+    expect(screen.getByText("内置")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "重命名 MiniMax H3 Image" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "删除 MiniMax H3 Image" })).toBeTruthy();
+  });
+
+  it("开发检出：点内置标签的重命名按钮 → Enter 提交走 renameTag", async () => {
+    const user = userEvent.setup();
+    renderManager({ builtinEditable: true, tags: [builtinTag] });
+    await user.click(screen.getByRole("button", { name: "重命名 MiniMax H3 Image" }));
+    const input = screen.getByDisplayValue("MiniMax H3 Image");
+    await user.clear(input);
+    await user.type(input, "MiniMax H4{Enter}");
+    expect(renameTag).toHaveBeenCalledWith("MiniMax H3 Image", "MiniMax H4");
   });
 
   it("开发检出才显示「增加内置」入口", () => {
