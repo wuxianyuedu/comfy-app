@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "~/components/ui/button";
+import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { ModelTagManager } from "../ModelTagManager";
 import { WorkspaceFrame } from "../ViewContainer";
 import { markSubviewOpenStart } from "../subview-open-log";
+import { takePendingWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import { DeleteWorkflowModal } from "../DeleteWorkflowModal";
 import { WorkflowImportPanel } from "../WorkflowImportPanel";
 import { AnimeWorkflowPackPanel } from "./sections/AnimeWorkflowPackPanel";
@@ -53,6 +55,19 @@ const WorkflowCanvasEditor = dynamic(
  */
 export function WorkflowLibrary() {
   const c = useWorkflowLibrary();
+  const isTabActive = useViewTabActive();
+  /* 外部「打开某条工作流」的一次性请求（#5713）：目标由
+   * `requestWorkflowOpen` 记为 pending 再切视图（库可能是首次挂载，纯广播事件
+   * 会丢）；本页签激活时取走并选中，默认落在「编辑对外参数」页签。 */
+  useEffect(() => {
+    if (!isTabActive) {
+      return;
+    }
+    const pending = takePendingWorkflowOpen();
+    if (pending !== null) {
+      c.setSelectedId(pending);
+    }
+  }, [c, isTabActive]);
 
   /* 详情打开耗时的记账口（ISSUE #4580）：在「选中一条工作流」的点击处理器里
    * 取时刻，详情数据落定时由视图消费（子界面打开：工作流详情·<名称>）。

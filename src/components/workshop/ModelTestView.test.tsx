@@ -10,11 +10,13 @@ const viewState = vi.hoisted(() => ({
 
 vi.mock("./hooks/use-model-test", () => ({ useModelTest: () => viewState.controller }));
 vi.mock("./hooks/use-model-test-tree", () => ({ useModelTestTree: () => viewState.tree }));
+vi.mock("./hooks/use-unencapsulated-workflows", () => ({ useUnencapsulatedWorkflows: () => [] }));
 
 const { ModelTestView } = await import("./ModelTestView");
 
 beforeEach(() => {
   viewState.controller = {
+    candidateLabels: {},
     catalogErrors: { config: null, contracts: null, workflows: null },
     catalogRetrying: false,
     error: null,
@@ -25,6 +27,7 @@ beforeEach(() => {
     mode: "T2I",
     reprintPrefill: null,
     retryCatalog: vi.fn(),
+    selectedCandidate: null,
     selectedModel: "",
     selectedWorkflow: null,
     taskId: null,
