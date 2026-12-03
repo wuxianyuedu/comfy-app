@@ -16,6 +16,7 @@ import { Input } from "~/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { PageHeader } from "~/components/ui/page-header";
+import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectChip } from "~/components/ui/select-chip";
 import type { ReferenceRole } from "~/components/studio/assets/reference-recipe";
 
@@ -325,7 +326,7 @@ export function ReferenceLibrary() {
             <DialogTitle>{preview.label}</DialogTitle>
             <MediaThumbnail
               alt={preview.label}
-              className="max-h-[70vh] w-full object-contain"
+              className={`${EMBEDDED_SCROLL_MAX_HEIGHT} w-full object-contain`}
               src={preview.path}
             />
           </DialogContent>
