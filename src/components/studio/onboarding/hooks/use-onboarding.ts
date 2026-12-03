@@ -1,6 +1,6 @@
 "use client";
 
-// ── 首次使用引导：读取「能不能开始创作」所需的配置状态（#5862）────────────
+// ── 新手引导：读取「能不能开始创作」所需的配置状态（#5862）────────────
 // 只做取数与派生：ComfyUI 配置 / 运行态、模型数量、工作流数量。
 // 引导视图消费本 hook，不自己发请求（硬规则 10 / 规范 17）。
 
@@ -8,9 +8,6 @@ import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
-
-/** 完成 / 跳过引导的本地标记；没有这个键 = 还没看过引导。 */
-export const ONBOARDING_STORAGE_KEY = "comfyapp:onboarding:v1";
 
 export type OnboardingStatus = {
   comfyConfigured: boolean;

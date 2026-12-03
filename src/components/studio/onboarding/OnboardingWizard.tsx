@@ -1,25 +1,21 @@
 "use client";
 
-// ── 正式包首次使用引导（#5862）────────────────────────────────────────
+// ── 正式包新手引导（#5862 / #5881）────────────────────────────────────
 // 目标：从「刚装好」走到「能生成第一张图」，把前置配置与入口摆成一条路径。
-// 只读 useOnboarding 的状态；跳过不拦人，完成后本地持久化，不重复打扰。
+// 只读 useOnboarding 的状态；跳过不拦人。**只由首页「新手指南」按钮手动打开**
+// （#5881：自动弹窗还没做好，一度整个摘掉），所以打开即从第一步开始、也不写完成标记。
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, ExternalLink, RefreshCcw, Sparkles } from "lucide-react";
 
 import { emitAppEvent } from "~/lib/app-events";
-import { writeStorageItem } from "~/lib/browser-storage";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import { StatusDot } from "~/components/ui/status-dot";
 import { cn } from "~/lib/utils";
 
-import {
-  ONBOARDING_STORAGE_KEY,
-  useOnboarding,
-  type OnboardingStatus,
-} from "./hooks/use-onboarding";
+import { useOnboarding, type OnboardingStatus } from "./hooks/use-onboarding";
 
 type StepId = "welcome" | "comfyui" | "models" | "workflows" | "done";
 
@@ -86,10 +82,8 @@ export function OnboardingWizard({
   }
 
   const index = STEPS.findIndex((item) => item.id === step);
-  const finish = () => {
-    writeStorageItem(ONBOARDING_STORAGE_KEY, "done");
-    onClose();
-  };
+  /* 关闭就是关闭：不做「已完成」记账 —— 没有自动弹的那一侧之后，标记没有读者。 */
+  const finish = onClose;
   const goConfigure = (view: string, section?: string) => {
     emitAppEvent("workspace:navigate", section === undefined ? { view } : { section, view });
     onClose();
@@ -282,7 +276,7 @@ export function OnboardingWizard({
             ) : (
               <p className="text-warning-strong flex items-start gap-2 text-sm leading-relaxed">
                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                还有未完成的项：仍可以进入工作区，但生成前需要补齐上面的配置；随时可从首页「使用引导」回来。
+                还有未完成的项：仍可以进入工作区，但生成前需要补齐上面的配置；随时可从首页「新手指南」回来。
               </p>
             )}
             <div className="flex flex-wrap gap-2">
