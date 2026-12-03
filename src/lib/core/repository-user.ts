@@ -660,6 +660,16 @@ export class LlmProviderRepository {
     return rows.length > 0;
   }
 
+  /** 供应商总开关（#5891）：只翻 enabled 一列，不碰密钥 / 地址 / 模型行。 */
+  async setEnabled(id: string, enabled: boolean): Promise<LlmProvider> {
+    const rows = await db
+      .update(llmProvider)
+      .set({ enabled, updatedAt: new Date() })
+      .where(eq(llmProvider.id, id))
+      .returning();
+    return decryptProviderRow(firstRowOfExisting(rows, `供应商不存在: ${id}`));
+  }
+
   async save(input: LlmProviderInput): Promise<LlmProvider> {
     const name = input.name.trim();
     if (name === "") {
