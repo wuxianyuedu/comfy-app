@@ -341,10 +341,14 @@ export function ModelTestInputCard({
 
       {c.error !== null && (
         <p
+          /* 异步结果必须进实时区域（#5711）：失败用 alert（assertive）立即打断；
+           * 「已取消」不是错误、不该抢读，走 status（polite）。 */
+          aria-live={cancelled ? "polite" : "assertive"}
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             cancelled ? "bg-warning/10 text-warning-strong" : "bg-destructive/10 text-destructive",
           )}
+          role={cancelled ? "status" : "alert"}
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           <span>{c.error}</span>
@@ -353,12 +357,16 @@ export function ModelTestInputCard({
 
       {c.notice !== null && (
         <p
+          /* 一般通知 / 上传提示用 status；notice 的错误档与生成失败同一条通道，
+           * 用 alert（#5711）。 */
+          aria-live={c.notice.kind === "ok" ? "polite" : "assertive"}
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             c.notice.kind === "ok"
               ? "bg-subtle text-muted-foreground"
               : "bg-destructive/10 text-destructive",
           )}
+          role={c.notice.kind === "ok" ? "status" : "alert"}
         >
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>{c.notice.text}</span>
