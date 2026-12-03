@@ -25,6 +25,9 @@
  *   - **story 是白名单**：清单里的 id 在 `index.json` 里找不到 ⇒ 退 1（上游改名要人改清单，
  *     不允许静默跳过一个 story —— 那会让对比少一张而账面全绿）。
  *   - 只跑 light：dark 需要先把 `.dark` 下的 token 在契约用例里守住（评估文档「风险 2」）。
+ *   - **触发面**：`.github/workflows/vrt-stability.yml` 在自己的 PR 上不会跑 —— GitHub 的
+ *     `pull_request` 事件不认 base 分支上还不存在的 workflow 文件。复验发生在两处：
+ *     合并后那一跳 `master` push，或下一次改到 VRT 本体的 PR。这是刻意设计，不是漏配。
  */
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
