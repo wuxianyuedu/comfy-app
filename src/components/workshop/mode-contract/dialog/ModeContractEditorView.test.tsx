@@ -3,9 +3,12 @@
  * 右栏编辑区，各自独立滚动）；② 右栏跟着选中走，未选给空态文案。不锁样式类。折叠的判据在 `ModeContractModeNav.test.tsx`，这一层不感知它，不重复记两处的账。
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { derivedModeContract, type ModeContract } from "~/lib/workshop/model-mode-contract";
+
+import { AppRuntimeProvider, useReportAppRuntime } from "~/components/studio/AppRuntimeContext";
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import { ModeContractEditorView } from "./ModeContractEditorView";
@@ -191,5 +194,61 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
     for (const button of optional) {
       expect(button.getAttribute("aria-pressed")).toBe("false");
     }
+  });
+});
+
+describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
+  /* 开发检出 / 分发产物的两档：Provider 的初值是 `null`（= 分发产物），
+   * 开发检出那一档由探活端点的应答原文写回 —— 这里直接把应答塞进去即可，
+   * 与状态栏走的是同一条入口（`reportCheckout`）。 */
+  const renderView = (payload: Record<string, unknown> | null) =>
+    render(
+      <AppRuntimeProvider>
+        <ProbeReport payload={payload} />
+        <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />
+      </AppRuntimeProvider>,
+    );
+
+  function ProbeReport({ payload }: { payload: Record<string, unknown> | null }) {
+    const report = useReportAppRuntime();
+    useEffect(() => {
+      if (payload !== null) {
+        report(payload);
+      }
+    }, [payload, report]);
+    return null;
+  }
+
+  it("编辑区只画一张卡：各块之间靠分隔线分段，不再各自套一张卡", () => {
+    const { container } = renderView(null);
+    /* 容器只有最外层那一个：此前每块（参数 / 影响面 / 表单预览 / 历史 / JSON）
+     * 都是一张 `rounded-xl border` 的卡，块间距 = 块内间距，读者分不出分组。 */
+    const section = container.querySelector("section");
+    expect(section).not.toBeNull();
+    expect(section?.className).toContain("rounded-xl");
+    expect(container.querySelectorAll("section")).toHaveLength(1);
+    /* 分段靠 `divide-y`：段数 > 1，且每段自己不再带边框。 */
+    const divider = container.querySelector(".divide-y");
+    expect(divider).not.toBeNull();
+    const segments = container.querySelectorAll('[data-slot="contract-section"]');
+    expect(segments.length).toBeGreaterThan(1);
+    for (const segment of segments) {
+      expect(segment.className).not.toContain("rounded-xl");
+      expect(segment.className).not.toContain("border");
+    }
+  });
+
+  it("开发检出画「交回代码库」，分发产物不画", () => {
+    const dev = renderView({
+      checkoutName: "comfy-app-t3",
+      checkoutRoot: "/workspace",
+      bootId: "dev-boot:1",
+    });
+    expect(screen.getByText("交回代码库")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
+    dev.unmount();
+
+    renderView(null);
+    expect(screen.queryByText("交回代码库")).toBeNull();
   });
 });

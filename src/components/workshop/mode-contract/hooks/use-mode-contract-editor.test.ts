@@ -100,4 +100,42 @@ describe("切模式不丢草稿（#5746）", () => {
     const saved = saveMock.mock.calls[1]?.[0];
     expect(saved?.find((c) => c.mode === "T2I")?.inputs).toContain("negative");
   });
+
+  /* ISSUE #5879 的现场：点「还原默认」回到默认之后，「最近变更」还挂着
+   * 「删除 1」—— 那笔读数是上一版的事，草稿已经换了一版。 */
+  it("还原默认后「最近变更」归零（不再挂着上一版的删除 1）", async () => {
+    const { result } = renderHook(() => useModeContractEditor());
+
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    expect(result.current.lastChange?.added).toEqual(["negative"]);
+
+    await settle(() => {
+      void result.current.resetToDefault();
+    });
+
+    expect(result.current.draft?.inputs).toEqual(["prompt"]);
+    expect(result.current.lastChange).toBeNull();
+  });
+
+  it("切到另一个模式时上一笔摘要不跟过去", () => {
+    const { result } = renderHook(() => useModeContractEditor());
+
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    expect(result.current.lastChange).not.toBeNull();
+
+    act(() => {
+      result.current.selectMode("I2I");
+    });
+    expect(result.current.lastChange).toBeNull();
+  });
 });

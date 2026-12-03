@@ -116,11 +116,10 @@ describe("HomePage 项目区", () => {
     expect(onRetryProjects).toHaveBeenCalledTimes(1);
   });
 
-  it("首页可重新打开使用引导（#5862）", () => {
-    const onOpenOnboarding = vi.fn();
-    render(<HomePage onOpenOnboarding={onOpenOnboarding} recentProjects={[project()]} />);
-    fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
-    expect(onOpenOnboarding).toHaveBeenCalledTimes(1);
+  it("首页不再渲染使用引导入口（弹窗暂时下线）", () => {
+    render(<HomePage recentProjects={[project()]} />);
+    expect(screen.queryByRole("button", { name: "使用引导" })).toBeNull();
+    expect(screen.getByRole("button", { name: "查看全部 →" })).toBeTruthy();
   });
 
   it("只有一条项目时：大卡在，栅格不重复它（只剩新建入口）", () => {

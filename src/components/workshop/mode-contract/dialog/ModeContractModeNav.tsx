@@ -148,8 +148,8 @@ export function ModeContractModeNav({
           value={[filter]}
         >
           <ToggleGroupItem value="all">全部</ToggleGroupItem>
-          <ToggleGroupItem value="modified">只看已改</ToggleGroupItem>
-          <ToggleGroupItem value="used">只看被使用</ToggleGroupItem>
+          <ToggleGroupItem value="modified">已改</ToggleGroupItem>
+          <ToggleGroupItem value="used">在用</ToggleGroupItem>
         </ToggleGroup>
       </div>
       {selected.size > 0 && (

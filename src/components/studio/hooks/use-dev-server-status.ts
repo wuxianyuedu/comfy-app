@@ -27,6 +27,11 @@ export type DevServerStatusViewModel = {
   /** 最近一次**真正**重启的时刻（页脚弱化展示用）。 */
   lastRestartAt: number | null;
   /**
+   * 这一拍探活端点应答的**原文**（`null` = 还没探通）。给「按应答判应用形态」的
+   * 读侧用（`AppRuntimeProvider`，ISSUE #5879）—— 与 `checkout` 同一批落。
+   */
+  probePayload: Record<string, unknown> | null;
+  /**
    * 这一份进程对本次页面会话来说是新的（冷启动 / 真重启；整页刷新**不算**）。它是「进程换了
    * 一个」的唯一判据：探活失败可能只是显示器关闭 / 后台节流 / 瞬时断网，而刷新并没有换进程；
    * 消息中心「已启动 / 已恢复」那条建在它上面，也是 `useDevServerLiveness` 的唯一消费方。
@@ -53,6 +58,7 @@ export function useDevServerStatus(): DevServerStatusViewModel {
     everOnline,
     currentRunId,
     checkout,
+    probePayload,
     unprobedMs,
   } = useDevServerLiveness();
   const derived = deriveDevServerStatus({
@@ -76,6 +82,7 @@ export function useDevServerStatus(): DevServerStatusViewModel {
     processIsNew,
     currentRunId,
     checkout,
+    probePayload,
     unprobedMs,
   };
 }

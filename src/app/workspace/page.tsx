@@ -1,9 +1,6 @@
 "use client";
 
 import { subscribeAppEvent } from "~/lib/app-events";
-import { readStorageItem } from "~/lib/browser-storage";
-import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
-import { ONBOARDING_STORAGE_KEY } from "~/components/studio/onboarding/hooks/use-onboarding";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { VideoQueueModal, AppShell } from "~/components/studio";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
@@ -63,18 +60,6 @@ export default function WorkspacePage() {
   } = useWorkspaceTabs();
   /* 侧栏「队列」行的暂停角标（ISSUE #5143）：由有 tRPC Provider 的本装配层取状态。 */
   const generationPaused = useGenerationPauseState();
-
-  /* 首次使用引导（#5862）：没有完成标记时自动打开一次；首页「使用引导」可重开。 */
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-  useEffect(() => {
-    if (readStorageItem(ONBOARDING_STORAGE_KEY) === null) {
-      // oxlint-disable-next-line react/set-state-in-effect -- 首次引导：本地标记只在客户端可读（#5862）
-      setOnboardingOpen(true);
-    }
-  }, []);
-  const openOnboarding = useCallback(() => {
-    setOnboardingOpen(true);
-  }, []);
 
   /* 「请求切到某个视图」应用事件的唯一订阅侧（触发方是工坊右栏「资源库」卡，链路隔
    * WorkshopPipeline/WorkshopAside 两层，穿 props 不划算）。载荷按 `WORKSPACE_VIEWS` 收敛，
@@ -372,7 +357,6 @@ export default function WorkspacePage() {
             onNewProject={handleNewProject}
             onOpenCanvasProject={handleOpenCanvasProject}
             onOpenComfyui={openComfyui}
-            onOpenOnboarding={openOnboarding}
             onOpenProject={handleOpenProject}
             onReprintToModelTest={handleReprintToModelTest}
             onRetryProjects={retryProjects}
@@ -412,15 +396,6 @@ export default function WorkspacePage() {
             onCreated={handleProjectCreated}
           />
         ) : null}
-
-        {/* 首次使用引导：自动打开一次，完成后本地记账；首页可重开。 */}
-        <OnboardingWizard
-          onClose={() => {
-            setOnboardingOpen(false);
-          }}
-          onNewProject={handleNewProject}
-          open={onboardingOpen}
-        />
       </>
     </ShellTabs>
   );

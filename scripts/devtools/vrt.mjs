@@ -1,20 +1,22 @@
 #!/usr/bin/env node
-// 视觉回归（VRT）—— 稳定性复验与基线采集（#5843 评估 / 实施单）
+// 视觉回归（VRT）—— runner 稳定性复验（#5843 评估 / #5856 实施 / #5875 收窄为单动作）
 /**
  * 为什么要有这一件：十二条 UI 判据读的都是**源码**（类名、挡位、数值），拦得住「写了离档值」，
  * 拦不住「改了 token 值」—— 把 `--color-surface` 挪两个色阶、圆角从 12 改 14，判据照绿而外观已变。
- * 像素级回归补的正是这一格；评估结论与决策门见
- * `docs/audits/2026-12-03-visual-regression-evaluation.md`。
+ * 像素级回归本该补这一格，但基线不接（#5875：二进制 diff 不可评审、`--update` 的权限纪律、
+ * 基线只能由跑它的 runner 生成 —— 三处代价换不来相应收益）。于是本件只回答一个更窄的问题：
+ * **同一台 runner 上连截两轮，像素稳不稳**。不稳则任何基线都不可信，这是接 VRT 的前置条件；
+ * 稳了也只说明「具备条件」，不等于「该接」。
  *
- * ## 三个动作（都读 `scripts/devtools/.vrt-stories.json` 里显式列出的 story id）
+ * ## 一个动作（读 `scripts/devtools/.vrt-stories.json` 里显式列出的 story id）
  *
- *   --stability               跑两轮，**只比两轮之间**是否逐字节一致。不需要基线，
- *                             用途是回答「这台 runner 上截图稳不稳」——决策门的第一条。
- *   --capture --out <dir>     跑一轮并按 `<storyId>.png` 落盘（采基线用；基线只能由
- *                             跑它的那台 runner 生成，本机生成的不算，见评估文档「风险 1」）。
- *   --compare --baseline <dir> 跑一轮并与基线目录逐字节比对；缺基线算「未验证」不算失败。
+ *   --stability   跑两轮，只比两轮之间是否逐字节一致。不需要基线，
+ *                 用途是回答「这台 runner 上截图稳不稳」——决策门的第一条。
  *
- * 缺省动作是 `--stability`。
+ * 基线采集与比对（原 `--capture` / `--compare`）已按 #5875 移除。原因不是「基线麻烦」，
+ * 而是那半条链路本身不闭合：`--capture` 只落 PNG、从不写 `.hashes.json`，`--compare` 又只读
+ * `.hashes.json`。留着等于挂一个「看起来能用、其实差一环」的入口。将来若真要接，
+ * 从「写清单」这一步重新设计，别把半条捡回来。
  *
  * ## 边界
  *
@@ -31,7 +33,7 @@
  */
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { chromium } from "playwright-core";
@@ -57,18 +59,13 @@ const MIME = {
  * 解析命令行：只认下面几个开关，其余一律报错（拼错一个开关不该静默跑成缺省动作）。
  *
  * @param {string[]} argv `process.argv.slice(2)`
- * @returns {{ action: "stability" | "capture" | "compare" | "help", baselineDir: string, outDir: string }}
+ * @returns {{ action: "stability" | "help" }} 解析结果
  */
 function parseArgs(argv) {
-  /** @type {{ action: "stability" | "capture" | "compare" | "help", baselineDir: string, outDir: string }} */
-  const opts = { action: "stability", baselineDir: "", outDir: "" };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+  /** @type {{ action: "stability" | "help" }} */
+  const opts = { action: "stability" };
+  for (const arg of argv) {
     if (arg === "--stability") opts.action = "stability";
-    else if (arg === "--capture") opts.action = "capture";
-    else if (arg === "--compare") opts.action = "compare";
-    else if (arg === "--baseline") opts.baselineDir = argv[++i] ?? "";
-    else if (arg === "--out") opts.outDir = argv[++i] ?? "";
     else if (arg === "--help" || arg === "-h") opts.action = "help";
     else throw new Error(`未知参数：${arg}`);
   }
@@ -142,10 +139,9 @@ function resolveStories(index, ids) {
  * @param {import("playwright-core").Page} page 复用的那一个页面（串行导航）
  * @param {string} baseUrl 静态服务器的 `iframe.html` 地址
  * @param {string} id story id
- * @param {string} dir 非空时把 png 落到这个目录
  * @returns {Promise<{bytes: number, hash: string, id: string, ms: number}>} 一张的读数
  */
-async function captureOne(page, baseUrl, id, dir) {
+async function captureOne(page, baseUrl, id) {
   const startedAt = Date.now();
   await page.goto(`${baseUrl}?id=${id}&viewMode=story`, { waitUntil: "networkidle" });
   await page.waitForSelector("#storybook-root", { timeout: 20_000 });
@@ -154,7 +150,6 @@ async function captureOne(page, baseUrl, id, dir) {
   const root = await page.$("#storybook-root");
   const buf = await (root ?? page).screenshot({ animations: "disabled" });
   const hash = createHash("sha1").update(buf).digest("hex");
-  if (dir !== "") await writeFile(path.join(dir, `${id}.png`), buf);
   const shot = { id, hash, ms: Date.now() - startedAt, bytes: buf.length };
   process.stdout.write(`  ${id}  ${hash.slice(0, 12)}  ${shot.ms}ms  ${shot.bytes}B\n`);
   return shot;
@@ -166,68 +161,51 @@ async function captureOne(page, baseUrl, id, dir) {
  * @param {import("playwright-core").Page} page 复用的那一个页面
  * @param {string} baseUrl 静态服务器的 `iframe.html` 地址
  * @param {string[]} ids story id 清单
- * @param {{ dir?: string }} [options] `dir` 非空时落盘
  * @returns {Promise<Array<{bytes: number, hash: string, id: string, ms: number}>>} 这一轮的读数
  */
-async function captureRound(page, baseUrl, ids, { dir = "" } = {}) {
+async function captureRound(page, baseUrl, ids) {
   const shots = [];
   for (const id of ids) {
     // oxlint-disable-next-line no-await-in-loop -- 截图必须串行：共用一个 page，并发会互相导航
-    shots.push(await captureOne(page, baseUrl, id, dir));
+    shots.push(await captureOne(page, baseUrl, id));
   }
   return shots;
 }
 
 /**
- * 两个 hash 表逐张比：只报不一致与缺件，缺基线按「未验证」单列。
+ * 两轮逐张比：只报不一致与缺件（两轮用同一份清单，故不存在「多出来的」）。
  *
- * @param {Array<{id: string, hash: string}>} expected 参考那一轮（或基线）
- * @param {Array<{id: string, hash: string}>} actual 当前这一轮
- * @param {string} expectedLabel 参考侧的标签（`r1` / `baseline`）
- * @returns {{
- *   differed: Array<{actual: string, expected: string, id: string}>,
- *   expectedLabel: string,
- *   extra: string[],
- *   missing: string[],
- * }} 比对结果
+ * @param {Array<{id: string, hash: string}>} first 第一轮
+ * @param {Array<{id: string, hash: string}>} second 第二轮
+ * @returns {{ differed: Array<{first: string, id: string, second: string}>, missing: string[] }} 比对结果
  */
-function compareRounds(expected, actual, expectedLabel) {
-  const byId = new Map(actual.map((shot) => [shot.id, shot]));
+function diffRounds(first, second) {
+  const byId = new Map(second.map((shot) => [shot.id, shot]));
   const differed = [];
   const missing = [];
-  for (const want of expected) {
+  for (const want of first) {
     const got = byId.get(want.id);
     if (got === undefined) {
       missing.push(want.id);
       continue;
     }
-    if (got.hash !== want.hash)
-      differed.push({ id: want.id, expected: want.hash, actual: got.hash });
+    if (got.hash !== want.hash) differed.push({ id: want.id, first: want.hash, second: got.hash });
   }
-  const extra = actual
-    .filter((shot) => !expected.some((want) => want.id === shot.id))
-    .map((s) => s.id);
-  return { differed, missing, extra, expectedLabel };
+  return { differed, missing };
 }
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.action === "help") {
-    process.stdout.write(
-      "用法：node scripts/devtools/vrt.mjs [--stability | --capture --out <dir> | --compare --baseline <dir>]\n",
-    );
+    process.stdout.write("用法：node scripts/devtools/vrt.mjs [--stability]\n");
     return 0;
   }
-  if (opts.action === "capture" && opts.outDir === "")
-    throw new Error("--capture 需要 --out <dir>");
-  if (opts.action === "compare" && opts.baselineDir === "")
-    throw new Error("--compare 需要 --baseline <dir>");
 
   const config = JSON.parse(await readFile(STORY_LIST, "utf8"));
   const index = JSON.parse(await readFile(path.join(ROOT, "index.json"), "utf8"));
   const ids = resolveStories(index, config.stories);
   const viewport = config.viewport ?? { width: 900, height: 640 };
-  process.stdout.write(`[vrt] ${opts.action} · ${ids.length} 个 story · ${ROOT}\n`);
+  process.stdout.write(`[vrt] stability · ${ids.length} 个 story · ${ROOT}\n`);
 
   const { server, port } = await startStaticServer(ROOT);
   const baseUrl = `http://127.0.0.1:${port}/iframe.html`;
@@ -235,49 +213,25 @@ async function main() {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   let code = 0;
   try {
-    if (opts.action === "stability") {
-      const first = await captureRound(page, baseUrl, ids);
-      const second = await captureRound(page, baseUrl, ids);
-      const result = compareRounds(first, second, "r1");
-      const stable = result.differed.length === 0 && result.missing.length === 0;
+    const first = await captureRound(page, baseUrl, ids);
+    const second = await captureRound(page, baseUrl, ids);
+    const { differed, missing } = diffRounds(first, second);
+    const stable = differed.length === 0 && missing.length === 0;
+    process.stdout.write(
+      `\n[vrt] 两轮一致 ${ids.length - differed.length - missing.length}/${ids.length}\n`,
+    );
+    for (const row of differed) {
       process.stdout.write(
-        `\n[vrt] 两轮一致 ${ids.length - result.differed.length - result.missing.length}/${ids.length}\n`,
+        `  FLAKY ${row.id}  ${row.first.slice(0, 12)} vs ${row.second.slice(0, 12)}\n`,
       );
-      for (const row of result.differed) {
-        process.stdout.write(
-          `  FLAKY ${row.id}  ${row.expected.slice(0, 12)} vs ${row.actual.slice(0, 12)}\n`,
-        );
-      }
-      if (stable) {
-        process.stdout.write("[vrt] 判定：两轮逐字节一致 ⇒ 该 runner 可作基线来源。\n");
-      } else {
-        process.stdout.write(
-          "[vrt] 判定：这台 runner 上两轮不一致 ⇒ 视觉回归不能接（决策门第一条），先查字体/动画/异步数据。\n",
-        );
-        code = 1;
-      }
-    } else if (opts.action === "capture") {
-      await mkdir(opts.outDir, { recursive: true });
-      await captureRound(page, baseUrl, ids, { dir: opts.outDir });
-      process.stdout.write(`\n[vrt] 已落盘 ${ids.length} 张 → ${path.resolve(opts.outDir)}\n`);
+    }
+    if (stable) {
+      process.stdout.write("[vrt] 判定：两轮逐字节一致 ⇒ 该 runner 可作基线来源。\n");
     } else {
-      const baselineText = await readFile(
-        path.join(opts.baselineDir, ".hashes.json"),
-        "utf8",
-      ).catch(() => "");
-      if (baselineText === "") {
-        process.stdout.write(`[vrt] 基线目录没有 .hashes.json ⇒ 未验证（不算失败）\n`);
-      } else {
-        const baseline = JSON.parse(baselineText);
-        const current = await captureRound(page, baseUrl, ids);
-        const result = compareRounds(baseline.shots, current, "baseline");
-        process.stdout.write(
-          `\n[vrt] 与基线比：差异 ${result.differed.length} 张、缺件 ${result.missing.length} 张\n`,
-        );
-        for (const row of result.differed) process.stdout.write(`  CHANGED ${row.id}\n`);
-        for (const id of result.missing) process.stdout.write(`  MISSING ${id}\n`);
-        if (result.differed.length > 0 || result.missing.length > 0) code = 1;
-      }
+      process.stdout.write(
+        "[vrt] 判定：这台 runner 上两轮不一致 ⇒ 视觉回归不能接（决策门第一条），先查字体/动画/异步数据。\n",
+      );
+      code = 1;
     }
   } finally {
     await browser.close();
