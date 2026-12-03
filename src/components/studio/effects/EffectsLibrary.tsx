@@ -13,6 +13,9 @@ import {
 } from "~/components/studio/research/ResearchLibraryView";
 import { useResearchLibrary } from "~/components/studio/research/hooks/use-research-library";
 
+import { EffectResultCard } from "./EffectResultCard";
+import { EffectSequenceControls } from "./EffectSequenceControls";
+import { buildEffectSequenceSuffix } from "./effect-sequence";
 import {
   buildEffectNegative,
   buildEffectPrompt,
@@ -28,7 +31,8 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
   category: "effect",
   emptyHint: "先勾选至少一个特效",
   footnote:
-    "首期覆盖 2D 特效关键帧 / 贴图生产：选特效 → 补镜头与材质 → 批量生成 → 对比挑图 → 加入资产库「特效」。序列帧与合成层可在同一套预设上继续扩展。",
+    "2D 特效生产闭环：选特效 → 补镜头与材质 → 设定序列帧 → 批量生成精灵图 → 网格预览 / 下载 → 加入资产库「特效」。",
+  generationSuffix: buildEffectSequenceSuffix,
   groupOf: (preset) => preset.category,
   groups: EFFECT_GROUPS,
   itemLabel: "特效",
@@ -38,10 +42,29 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
   processSteps: [
     { description: "按元素 / 战斗 / 天气 / 游戏反馈等门类挑选", title: "选特效" },
     { description: "补镜头、材质、节奏与配色，形成可复制提示词", title: "定方向" },
-    { description: "选 T2I / 工坊模型，批量生成关键帧或贴图", title: "生成关键帧" },
-    { description: "查看结果、单条取消、按需要重新生成", title: "对比挑图" },
-    { description: "把满意结果加入资产库「特效」分类", title: "沉淀资产" },
+    { description: "设帧数 / 列数 / FPS / 循环，选模型批量生成精灵图", title: "生成序列帧" },
+    { description: "网格预览、单条取消、按需要重新生成", title: "对比挑图" },
+    { description: "下载精灵图或加入资产库「特效」分类", title: "沉淀资产" },
   ],
+  renderGenerationControls: (controller) => (
+    <EffectSequenceControls
+      onChange={(next) => {
+        for (const [key, value] of Object.entries(next)) {
+          controller.setGenerationParam?.(key, value);
+        }
+      }}
+      params={controller.generationParams ?? {}}
+    />
+  ),
+  renderResult: ({ onAddToLibrary, onCancel, preset, result }) => (
+    <EffectResultCard
+      id={preset.id}
+      onAddToLibrary={onAddToLibrary}
+      onCancel={onCancel}
+      preset={preset}
+      result={result}
+    />
+  ),
   searchPlaceholder: "搜索火焰 / 冲击波 / 像素 / 转场…",
   view: "effects",
 };

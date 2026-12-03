@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => {
     filtered: presets,
     generate,
     generating: false,
+    generationParams: {},
     modelSelection: { mode: "T2I", model: "wf::1" },
     notice: "",
     prompt: "prefix, first prompt",
@@ -61,6 +62,7 @@ const mocks = vi.hoisted(() => {
     selectVisible,
     selectedIds: ["first", "second"],
     selectedPresets: presets,
+    setGenerationParam: vi.fn(),
     setModelSelection: vi.fn(),
     setPromptNote,
     setQuery,
@@ -180,12 +182,18 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
         { description: "挑选预设", title: "选特效" },
         { description: "补充方向", title: "定方向" },
       ],
+      renderGenerationControls: () => <div>序列帧控件</div>,
+      renderResult: ({ preset }: { preset: { name: string } }) => (
+        <div>精灵图结果：{preset.name}</div>
+      ),
       view: "effects" as const,
     };
     render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
 
     expect(screen.getByText("选特效")).toBeTruthy();
     expect(screen.getByText("定方向")).toBeTruthy();
+    expect(screen.getByText("序列帧控件")).toBeTruthy();
+    expect(screen.getByText("精灵图结果：甲服饰")).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "按特效分类筛选" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "选择特效：乙服饰" })).toBeTruthy();
 

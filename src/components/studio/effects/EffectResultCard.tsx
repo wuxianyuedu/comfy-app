@@ -1,0 +1,44 @@
+"use client";
+
+/** 特效结果卡：复用 research 状态/动作，只把媒体区替换成精灵图网格预览。 */
+import {
+  ResearchResultCard,
+  type ResearchResultMeta,
+} from "~/components/studio/assets/ResearchResultCard";
+import type { ResearchResult } from "~/components/studio/research/hooks/use-research-library";
+
+import { EFFECT_SEQUENCE_DEFAULTS } from "./effect-sequence";
+import type { EffectPreset } from "./effect-preset-model";
+import { SpriteSheetPreview } from "./SpriteSheetPreview";
+
+export function EffectResultCard({
+  id,
+  onAddToLibrary,
+  onCancel,
+  preset,
+  result,
+}: {
+  id: string;
+  onAddToLibrary: (result: ResearchResultMeta) => void;
+  onCancel: (id: string) => void;
+  preset: EffectPreset;
+  result?: ResearchResult;
+}) {
+  return (
+    <ResearchResultCard
+      id={id}
+      imageLabel={`${preset.name} 精灵图`}
+      name={preset.name}
+      onAddToLibrary={onAddToLibrary}
+      onCancel={onCancel}
+      renderMedia={(media) => (
+        <SpriteSheetPreview
+          name={preset.name}
+          params={result?.generationParams ?? EFFECT_SEQUENCE_DEFAULTS}
+          src={media.url ?? ""}
+        />
+      )}
+      result={result}
+    />
+  );
+}
