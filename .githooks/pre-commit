@@ -639,6 +639,10 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 只接判定档：`--report`（盘点）/ `--update`（收紧基线）/ `--strict`（未收紧即失败）
   # 都是人的动作，不进钩子 —— 基线已是 `total: 0`，「检查」这一档就够。
   run "注释语言硬闸" node scripts/gates/check-comment-language.cjs
+  # 视觉反模式（规范 03 §3.16，ISSUE #5788）：渐变文字硬 0；Tailwind 默认色板裸类
+  # （`bg-slate-800` / `from-yellow-500/20`）按文件冻结计数、只许降。颜色要走语义 token。
+  # 成本实测：1406 个 `.ts/.tsx` 的纯文本扫描约 1s、零网络、零子进程。
+  run "视觉反模式（渐变文字 / 调色板裸类）" node scripts/gates/check-design-slop.cjs
   # CP936 字形登记（规范 §13.5.3.5 的日志乱码那一族）。平台抓 stage 输出那一跳读的是
   # **CP936**，而 CP936 只有两万多个字形 —— 落在字表之外的字符会被 .NET 的编码器写成
   # **一个问号**，而那个问号与「原文里本来就有的问号」逐字同形。被吃掉的往往不是装饰，
