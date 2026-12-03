@@ -1,5 +1,5 @@
 /** 精灵图结果卡行为（#5849）：网格线、帧信息与下载。 */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { downloadBlob, downloadJson, downloadUrl } from "~/lib/browser-io";
@@ -88,17 +88,16 @@ describe("SpriteSheetPreview", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "导出 PNG 序列" }));
-    await waitFor(() => {
-      expect(exportSpriteSheetSequence).toHaveBeenCalledWith({
-        columns: 4,
-        fps: 12,
-        loop: true,
-        name: "火焰爆发",
-        rows: 4,
-        src: "https://example.test/sheet.png",
-      });
-      expect(downloadBlob).toHaveBeenCalledWith(zip, "火焰爆发-png-sequence.zip");
+    await expect.poll(() => vi.mocked(downloadBlob).mock.calls.length).toBe(1);
+    expect(exportSpriteSheetSequence).toHaveBeenCalledWith({
+      columns: 4,
+      fps: 12,
+      loop: true,
+      name: "火焰爆发",
+      rows: 4,
+      src: "https://example.test/sheet.png",
     });
+    expect(downloadBlob).toHaveBeenCalledWith(zip, "火焰爆发-png-sequence.zip");
   });
 
   it("导出失败显示可读错误", async () => {
