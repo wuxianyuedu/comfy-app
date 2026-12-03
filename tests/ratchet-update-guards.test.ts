@@ -68,6 +68,10 @@ const COVERED_LOCALLY: Record<string, string> = {
    * 计数判「涨 ⇒ 带理由拒 + 落盘仍是旧值 / 降 ⇒ 写小 / 归零 ⇒ 删条目」，沙箱那五步在这里
    * 判的是同一件事的另一种搭法，重复跑没有新增判别力。 */
   ".design-slop-baseline.json": "tests/design-slop-gate.test.ts",
+  /* 动效契约棘轮（ISSUE #5827）：`--update` 只碰 `transitionAll` 一张表、只许降，
+   * 拒涨已抽成纯函数 `mergeTransitionAll(previous, measured)` —— 本地用例直接喂合成计数，
+   * 判「涨 ⇒ 带理由拒且不落盘 / 新文件 ⇒ 拒（why 不许代写）/ 降 ⇒ 写小 / 归零 ⇒ 删条目」。 */
+  ".motion-contract.json": "tests/motion-contract-gate.test.ts",
   /* 它的判定对象是 registry 漏洞清单，沙箱造不出「一条新 advisory」，
    * 而它自带 `--fixture` 口，本地用例正是对着固定 registry 形状跑 CLI 退出的。 */
   ".dependency-audit-baseline.json": "tests/dependency-audit.test.ts",

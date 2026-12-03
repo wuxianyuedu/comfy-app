@@ -291,7 +291,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   return (
     <div
       className={cn(
-        "group bg-card hover:bg-subtle border-border-subtle relative flex flex-col rounded-xl border transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-lg hover:shadow-black/5 focus-within:border-primary dark:hover:shadow-black/25",
+        "group bg-card hover:bg-subtle border-border-subtle relative flex flex-col rounded-xl border transition-[transform,border-color,background-color,box-shadow] hover:-translate-y-0.5 hover:border-primary hover:shadow-lg hover:shadow-black/5 focus-within:border-primary dark:hover:shadow-black/25",
         hoverReveal
           ? "overflow-visible hover:z-base focus-within:z-base hover:rounded-b-none focus-within:rounded-b-none hover:border-b-0 focus-within:border-b-0"
           : "overflow-hidden",

@@ -53,7 +53,7 @@ export function CanvasPanelToolbar({ active, onSelect, floating = true }: Canvas
                  而选中分支原本没写 `hover:` —— 划过当前打开的那枚时悬停档胜出，
                  紫色翻成灰底黑字（ISSUE #1423 / 规范 16 §16.2.4.75）。这一枚是开关
                  而非单选 radio，所以不走 `SelectChip`，就地钉住悬停值。 */
-              className={`group relative flex size-10 items-center justify-center rounded-xl transition-all duration-150 ${
+              className={`group relative flex size-10 items-center justify-center rounded-xl transition-colors duration-150 ${
                 isActive
                   ? "u-selection-tone text-ink hover:text-ink"
                   : "text-ink-muted hover:bg-subtle hover:text-ink-soft"
