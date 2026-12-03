@@ -2594,7 +2594,9 @@
 - 行为与验收：① 三类可切换、可搜索、分页；② 空库区分「搜索无结果」与
   「本机没导入数据」，前者给「清空搜索」，后者给「刷新」「打开数据目录」并
   说明来源与目录口径（`asset` 表的 `pose-gallery/<kind>`）；③ 导入完成后点刷新
-  重取列表；打开目录失败如实给出原因，不静默。
+  重取列表；打开目录失败如实给出原因，不静默；④ 配方槽显示素材缩略图并可点开
+  预览，配方区可「清空全部」「复制提示词」；⑤ 生成结果可下载、打开所在目录、
+  用同配方再生成（#5813）。
 - 落点：`src/components/studio/reference-library/ReferenceLibrary.tsx`、
   `src/components/studio/reference-library/hooks/use-reference-library.ts`
 

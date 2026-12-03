@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
 import { artifactUrl } from "~/lib/media/output-layout";
+import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import {
   isReferenceRecipe,
@@ -54,6 +55,8 @@ export type ReferenceItem = {
 export type ReferenceLibraryController = {
   /** 选入槽位（同一 role 再选覆盖）。 */
   assign: (role: ReferenceRole, item: ReferenceItem) => void;
+  /** 清空全部槽位（#5813）。 */
+  clearAllSlots: () => void;
   /** 清空搜索（搜索无结果时的出口）。 */
   clearSearch: () => void;
   clearSlot: (role: ReferenceRole) => void;
@@ -66,6 +69,8 @@ export type ReferenceLibraryController = {
   kinds: ReadonlyArray<{ key: ReferenceKind; label: string }>;
   loading: boolean;
   nextPage: () => void;
+  /** 在文件管理器里定位生成结果目录（#5813）。 */
+  openResultFolder: () => Promise<{ detail: string; ok: boolean }>;
   page: number;
   prevPage: () => void;
   q: string;
@@ -99,6 +104,8 @@ export function useReferenceLibrary(): ReferenceLibraryController {
   const [page, setPage] = useState(0);
   const [slots, setSlots] = useState<Partial<Record<ReferenceRole, ReferenceSlot>>>({});
   const [resultPath, setResultPath] = useState<string | null>(null);
+  /* 生成任务号：结果目录动作走 task.openFolder + revealPath（#5813）。 */
+  const [resultTaskId, setResultTaskId] = useState<string | null>(null);
   const debouncedQ = useDebouncedValue(q, SEARCH_DEBOUNCE_MS);
 
   const listKey = trpc.asset.list.queryKey({
@@ -172,6 +179,11 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     }));
     setResultPath(null);
   }, []);
+  const clearAllSlots = useCallback(() => {
+    setSlots({});
+    setResultPath(null);
+    setResultTaskId(null);
+  }, []);
   const clearSlot = useCallback((role: ReferenceRole) => {
     setSlots((prev) => {
       const next = { ...prev };
@@ -215,12 +227,20 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     });
     const taskId = (res as { taskId?: string }).taskId;
     if (typeof taskId === "string") {
+      setResultTaskId(taskId);
       setResultPath(artifactUrl(["image", "MiniMax_H3_Image", "T2I", taskId, "img_0.png"]));
     }
   }, [generateMutation, recipe]);
+  const openResultFolder = useCallback(async () => {
+    if (resultTaskId === null) {
+      return { ok: false, detail: "还没有可定位的生成结果" };
+    }
+    return revealTaskFolder(resultTaskId);
+  }, [resultTaskId]);
 
   return {
     assign,
+    clearAllSlots,
     clearSearch,
     clearSlot,
     empty,
@@ -231,6 +251,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     kinds: KINDS,
     loading: listQ.isPending,
     nextPage,
+    openResultFolder,
     page,
     prevPage,
     q,
