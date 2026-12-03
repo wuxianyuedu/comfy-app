@@ -34,44 +34,18 @@ import {
 } from "~/lib/workflow/workflow-copy-to-online.server";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
-import {
-  isOfficialFirmwareId,
-  saveBuiltinWorkflow,
-} from "~/lib/workflow/builtin-workflows/store.server";
-import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import path from "node:path";
 
+import { saveBuiltinWorkflow } from "~/lib/workflow/builtin-workflows/store.server";
+import {
+  assertOfficialConvertAllowed,
+  assertOfficialWritable,
+  syncOfficialFirmware,
+} from "./workflow-official-guard.server";
 import { isWithinAllowedLocalWorkflowRoot } from "./workflow-local-roots";
 import { uniqueConflict } from "./unique-conflict";
 import { findLocalConflicts, runExportForLocalEdit } from "./workflow-export-local-edit";
-
-/**
- * 官方工作流固件的写闸门（#5869）：身份由「版本库固件里有这个 id」判定，
- * 不是宽泛的 `origin === "official"`（本机另存出的 official 行不是固件）。
- * 正式包只读；开发检出才放行 —— 与 UI 的开发版按钮共用 isDevCheckout 判据，
- * 不能只靠 NODE_ENV 把按钮藏起来就算挡住（直接调 tRPC 会绕过 UI）。
- */
-async function assertOfficialWritable(row: WorkflowTemplate): Promise<void> {
-  if (row.origin !== "official" || !(await isOfficialFirmwareId(row.id))) {
-    return;
-  }
-  if (!isDevCheckout()) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "官方工作流随版本库发布，正式包不可修改（请在开发检出维护）",
-    });
-  }
-}
-
-/** 开发检出下，把改过的官方固件行写回版本库，让内容随版本库发布（#5869）。
- *  写回失败不让写操作成功一半：异常直接抛出，调用方不会误以为已持久化到仓库。 */
-async function syncOfficialFirmware(row: WorkflowTemplate): Promise<void> {
-  if (row.origin !== "official" || !(await isOfficialFirmwareId(row.id))) {
-    return;
-  }
-  await saveBuiltinWorkflow({ row });
-}
 
 /* 保存同一工作流的并发写按模板 id 串行化（ISSUE #3870）：positions / rawJson
  * （groups / notes）的合并都基于「本次读到的 existing」，两个页签 / 自动保存
@@ -808,14 +782,8 @@ export const workflowMutationProcedures = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      /* 官方工作流随版本库发布（#5869）：只有开发检出能把内容写进固件目录，
-       * 正式包大声拒绝 —— 与 UI 的开发版按钮共用 isDevCheckout 判据。 */
-      if (!isDevCheckout()) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "存为官方版只在开发检出可用（官方工作流随版本库发布）",
-        });
-      }
+      /* 官方工作流随版本库发布（#5869）：只有开发检出能把内容写进固件目录。 */
+      assertOfficialConvertAllowed();
       return workflowUpdateMutex.run(input.id, async () => {
         const existing = await workflowTemplateRepository.findByIdForUser(ctx.user.id, input.id);
         if (!existing) {
