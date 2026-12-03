@@ -50,6 +50,8 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
   groups?: ReadonlyArray<{ key: string; label: string }>;
   /** 一行预设的称呼，如「服饰」「装饰」「特效」。 */
   itemLabel: string;
+  /** 预设结构化详情行（特效库展示阶段 / 运动 / 粒子 / 时长等）。 */
+  presetDetails?: (preset: P) => string;
   /** 2D 特效等页面的制作流程说明；缺省不渲染。 */
   processSteps?: ReadonlyArray<{ description: string; title: string }>;
   /** 搜索框占位文案。 */
@@ -60,11 +62,13 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
 
 /** 一排可勾选的预设（名称 + 说明 + 标签）。 */
 function PresetRow<P extends ResearchPreset>({
+  details,
   label,
   onToggle,
   preset,
   selected,
 }: {
+  details?: string;
   label: string;
   onToggle: (id: string) => void;
   preset: P;
@@ -87,6 +91,9 @@ function PresetRow<P extends ResearchPreset>({
       <span className="text-muted-foreground text-2xs block w-full truncate">
         {preset.tags.join(" · ")}
       </span>
+      {details !== undefined && details !== "" ? (
+        <span className="text-ink-fainter text-2xs block w-full truncate">{details}</span>
+      ) : null}
     </Toggle>
   );
 }
@@ -219,6 +226,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             )}
             {visible.map((preset) => (
               <PresetRow
+                details={config.presetDetails?.(preset)}
                 key={preset.id}
                 label={config.itemLabel}
                 onToggle={c.togglePreset}
