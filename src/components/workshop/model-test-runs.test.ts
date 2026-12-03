@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ModelTestRunInput } from "./model-test-runs";
-import { useModelTestRuns } from "./model-test-runs";
+import { runsForScope, useModelTestRuns } from "./model-test-runs";
 
 function run(sessionKey: string, index: number): ModelTestRunInput {
   return {
@@ -40,5 +40,20 @@ describe("useModelTestRuns", () => {
     expect(a.at(-1)?.startedAt).toBe(5);
     expect(b).toHaveLength(5);
     expect(result.current.runs).toHaveLength(35);
+  });
+});
+
+describe("runsForScope（#5716）", () => {
+  const runs = ["image::T2I::a", "image::T2I::b", "image::T2I::a"].map((sessionKey, index) => ({
+    ...run(sessionKey, index),
+    id: `run-${String(index)}`,
+  }));
+
+  it("当前模型只看本格；全部模型跨格保留原顺序", () => {
+    expect(runsForScope(runs, "current", "image::T2I::a").map((item) => item.id)).toEqual([
+      "run-0",
+      "run-2",
+    ]);
+    expect(runsForScope(runs, "all", "image::T2I::a")).toHaveLength(3);
   });
 });

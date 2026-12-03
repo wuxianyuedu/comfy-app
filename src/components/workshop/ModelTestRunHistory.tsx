@@ -5,6 +5,7 @@ import { History, RotateCcw, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
+import { SelectChip } from "~/components/ui/select-chip";
 import {
   Table,
   TableBody,
@@ -81,12 +82,17 @@ export function ModelTestRunHistory({
   generating,
   onClear,
   onRetry,
+  onScopeChange,
   runs,
+  scope = "current",
 }: {
   generating: boolean;
   onClear: () => void;
   onRetry: (run: ModelTestRun) => void;
+  /** 运行记录范围切换（#5716）：不传 = 只显示当前模型（既有调用方不变）。 */
+  onScopeChange?: (scope: "all" | "current") => void;
   runs: Array<ModelTestRun>;
+  scope?: "all" | "current";
 }) {
   const [selected, setSelected] = useState<Array<string>>([]);
   const compared = useMemo(() => {
@@ -143,6 +149,28 @@ export function ModelTestRunHistory({
         <History className="text-primary-strong size-4" />
         <h2 className="text-sm font-semibold">运行记录</h2>
         <span className="text-2xs text-muted-foreground">最近 {String(runs.length)} 次</span>
+        {onScopeChange !== undefined && (
+          <div aria-label="运行记录范围" className="flex items-center gap-1" role="radiogroup">
+            <SelectChip
+              onClick={() => {
+                onScopeChange("current");
+              }}
+              selected={scope === "current"}
+              shape="pill"
+            >
+              当前模型
+            </SelectChip>
+            <SelectChip
+              onClick={() => {
+                onScopeChange("all");
+              }}
+              selected={scope === "all"}
+              shape="pill"
+            >
+              全部模型
+            </SelectChip>
+          </div>
+        )}
         <Button
           aria-label="清空运行记录"
           className="text-muted-foreground ml-auto h-auto px-2 py-1"

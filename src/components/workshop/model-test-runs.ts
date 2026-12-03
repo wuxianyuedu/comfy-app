@@ -50,6 +50,15 @@ export function classifyModelTestError(error: string | null): string {
   return "执行失败";
 }
 
+/** 运行记录的范围（#5716）：「当前模型」只看本格；「全部模型」跨模型对比。 */
+export function runsForScope(
+  runs: ReadonlyArray<ModelTestRun>,
+  scope: "all" | "current",
+  currentSessionKey: string,
+): Array<ModelTestRun> {
+  return scope === "all" ? [...runs] : runs.filter((run) => run.sessionKey === currentSessionKey);
+}
+
 export function useModelTestRuns() {
   const [runs, setRuns] = useState<Array<ModelTestRun>>([]);
   const sequence = useRef(0);

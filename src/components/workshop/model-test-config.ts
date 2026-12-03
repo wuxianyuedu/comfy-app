@@ -34,6 +34,12 @@ import {
 export const MODEL_TEST_KINDS = ["image", "video", "chat"] as const;
 export type ModelTestKind = (typeof MODEL_TEST_KINDS)[number];
 
+/** 会话格键：用途 + 模式 + 模型（候选值 = 模型名 / `wf::<id>`）。并排对比与
+ *  运行记录都靠它定位「哪一格」，格式只有这一处定义（#5716）。 */
+export function modelTestSessionKey(kind: ModelTestKind, mode: string, model: string): string {
+  return `${kind}::${mode}::${model}`;
+}
+
 /** 工坊工作流清单的查询键（测试模型候选与「未封装工作流」提示共用同一份
  *  缓存；#5713 收口，避免两处各写一份字面量而漂移）。 */
 export const MODEL_TEST_WORKFLOWS_QUERY_KEY = ["workshop", "workflows", "model-test"] as const;

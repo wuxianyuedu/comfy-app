@@ -56,6 +56,7 @@ import {
   defaultSizeValues,
   modeTabsForKind,
   MODEL_TEST_WORKFLOWS_QUERY_KEY,
+  modelTestSessionKey,
   pickWorkshopInputValues,
   randomPromptFor,
   summarizeGeneratingSessions,
@@ -189,6 +190,8 @@ export type ModelTestController = {
   /** 选中的工作流候选（#4080 评论 4）；null = 选中的是远端 / Ollama 模型或未选。 */
   selectedWorkflow: WorkshopWorkflowOption | null;
   selectModel: (name: string) => void;
+  /** 全部格（用途 + 模式 + 模型）的运行状态，并排对比视图按 sessionKey 取。 */
+  sessions: Record<string, ModelTestSession>;
   /** 图片输入行选完文件后由视图调用：读成 data URL 存进表单值。 */
   setInputFromFile: (type: "first-frame" | "image", file: File) => Promise<void>;
   /** 切换用途页签（候选 / 选中 / 表单随之重置）。 */
@@ -509,7 +512,7 @@ export function useModelTest(): ModelTestController {
   const runHistory = useModelTestRuns();
 
   /* 当前格的键：用途 + 模式 + 模型（候选取值空间 = 模型名 / wf::<id>）。 */
-  const activeKey = `${kind}::${mode}::${selectedModel}`;
+  const activeKey = modelTestSessionKey(kind, mode, selectedModel);
   /* 回调里读「当前格」用 ref 转发，保持回调身份稳定（每次渲染后同步）。 */
   const activeKeyRef = useRef(activeKey);
   useEffect(() => {
@@ -874,6 +877,7 @@ export function useModelTest(): ModelTestController {
     selectedCandidate,
     selectedModel,
     selectedWorkflow: selectedCandidate?.workflow ?? null,
+    sessions,
     taskLogs: activeSession.taskLogs,
     taskId: activeSession.taskId,
     workflowProgress: activeSession.workflowProgress,

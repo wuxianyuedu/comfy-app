@@ -23,6 +23,7 @@ import {
   fallbackTestRows,
   modeTabsForKind,
   modelTestIdentity,
+  modelTestSessionKey,
   randomPromptFor,
   serializeModelTestJson,
   sizeSpecToValues,
@@ -499,5 +500,12 @@ describe("serializeModelTestJson（ISSUE #4922 统一输入 ⇄ JSON 两栏同�
     const { inputs, mode } = parsePayload(serializeModelTestJson("T2V", {}));
     expect(mode).toBe("T2V");
     expect(inputs).toEqual({});
+  });
+});
+
+describe("modelTestSessionKey（#5716）", () => {
+  it("用途 / 模式 / 模型拼成唯一的会话键（wf:: 前缀原样保留）", () => {
+    expect(modelTestSessionKey("image", "T2I", "agnes-image")).toBe("image::T2I::agnes-image");
+    expect(modelTestSessionKey("image", "T2I", "wf::wf-1")).toBe("image::T2I::wf::wf-1");
   });
 });
