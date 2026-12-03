@@ -13,10 +13,10 @@ docs\standards\launch-and-build.md §9.5），本入口只负责「定位项目�
   双击 <项目根>\tools\start\doctor.ps1
   或在终端执行：pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\start\doctor.ps1 [-Fix] [--json]
 
-  选项（与 pnpm doctor 相同）：
+  选项（与 pnpm doctor:env 相同）：
     -Fix     先把三件幂等的事做掉（接回 git hooks / env:init / comfy-cli venv），再体检
     --json   出机器可读 JSON
-  跨平台等价：pnpm doctor [--fix] [--json]
+  跨平台等价：pnpm doctor:env [--fix] [--json]
 
 说明：
   1. 它**不是门禁**，也不进 pre-commit：跑过不等于环境好了（同 pnpm agent:index 的口径）。
@@ -41,7 +41,7 @@ Set-Location $root
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) {
     Write-Host "[ERROR] 未找到 node：doctor 需要 Node.js 22+。" -ForegroundColor Red
-    Write-Host "        装好之后重试，或直接运行 pnpm doctor。" -ForegroundColor Red
+    Write-Host "        装好之后重试，或直接运行 pnpm doctor:env。" -ForegroundColor Red
     exit 2
 }
 
@@ -72,7 +72,7 @@ try {
 
 if ($code -eq 1) {
     Write-Host ""
-    Write-Host "[HINT] 有项目缺失：照上面每项的「→」走；能自动做的三件用 -Fix（或 pnpm doctor --fix）。" -ForegroundColor Yellow
+    Write-Host "[HINT] 有项目缺失：照上面每项的「→」走；能自动做的三件用 -Fix（或 pnpm doctor:env --fix）。" -ForegroundColor Yellow
     Write-Host "[HINT] 涉及依赖那一项时先跑 pnpm deps:guard 再装（应用服务在跑会让安装 EPERM 锁死，硬规则 9）。" -ForegroundColor Yellow
 } elseif ($code -eq 2) {
     Write-Host ""

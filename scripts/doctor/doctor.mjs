@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * doctor.mjs —— 开发期环境健康的**汇总读数**（ISSUE #5448，`pnpm doctor`）。
+ * doctor.mjs —— 开发期环境健康的**汇总读数**（ISSUE #5448，`pnpm doctor:env`）。
  *
  * ## 它回答的那一问
  *
@@ -36,9 +36,9 @@
  * doctor 只把「要不要装」念出来。
  *
  * 用法：
- *   pnpm doctor            只读体检（默认）
- *   pnpm doctor --json     机器读（`{ code, counts, items }`）
- *   pnpm doctor --fix      先把三件幂等的事做掉，再重新体检一遍
+ *   pnpm doctor:env            只读体检（默认）
+ *   pnpm doctor:env --json     机器读（`{ code, counts, items }`）
+ *   pnpm doctor:env --fix      先把三件幂等的事做掉，再重新体检一遍
  *
  * 退出码：0 = 十项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。
  */
@@ -162,9 +162,9 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
   if (argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(
       "用法：\n" +
-        "  pnpm doctor            只读体检（默认）\n" +
-        "  pnpm doctor --json     机器读（code / counts / items）\n" +
-        "  pnpm doctor --fix      先做三件幂等的事（接 hooks / env:init / comfy-cli venv），再体检\n" +
+        "  pnpm doctor:env            只读体检（默认）\n" +
+        "  pnpm doctor:env --json     机器读（code / counts / items）\n" +
+        "  pnpm doctor:env --fix      先做三件幂等的事（接 hooks / env:init / comfy-cli venv），再体检\n" +
         "退出码：0 = 全 ok；1 = 有缺；2 = 有没量到或用法错\n",
     );
     return 0;
@@ -230,8 +230,8 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
   );
   if (code !== 0) {
     process.stdout.write(
-      `${TAG} 下一步：能自动做的三件（接 hooks / env:init / comfy-cli venv）用 \`pnpm doctor --fix\`；` +
-        "机器读用 `pnpm doctor --json`\n",
+      `${TAG} 下一步：能自动做的三件（接 hooks / env:init / comfy-cli venv）用 \`pnpm doctor:env --fix\`；` +
+        "机器读用 `pnpm doctor:env --json`\n",
     );
   }
   return code;

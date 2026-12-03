@@ -1,7 +1,8 @@
-# 开发期环境体检：`pnpm doctor`
+# 开发期环境体检：`pnpm doctor:env`
 
 > 回答一句话：**我这个检出全不全、能不能直接开工。**
-> 用法：`pnpm doctor`（只读）/ `pnpm doctor --json`（机器读）/ `pnpm doctor --fix`。
+> 用法：`pnpm doctor:env`（只读）/ `pnpm doctor:env --json`（机器读）/ `pnpm doctor:env --fix`。
+> `pnpm run doctor` 是保留的兼容别名。**裸 `pnpm doctor` 是 pnpm 内建的安装环境诊断，不会运行本项目体检**（ISSUE #5899）。
 > Windows 双击：`tools\start\doctor.ps1`（`-Fix` 等价 `--fix`）。
 
 ## 1. 为什么需要它
@@ -78,7 +79,7 @@ doctor 只把「要不要装」念出来（并提醒先 `pnpm deps:guard`）。
 
 | 入口                                                      | 答什么                                         |
 | --------------------------------------------------------- | ---------------------------------------------- |
-| `pnpm doctor`                                             | 「我这个检出缺什么、下一步是什么」（**汇总**） |
+| `pnpm doctor:env`                                         | 「我这个检出缺什么、下一步是什么」（**汇总**） |
 | `pnpm check:toolchain`                                    | 工具链单项，带 PATH 现场                       |
 | `pnpm env:preflight`                                      | `.env` 单项（三态 + `env:init` 出口）          |
 | `pnpm agent:index`                                        | 两个检索工具就绪没有                           |
