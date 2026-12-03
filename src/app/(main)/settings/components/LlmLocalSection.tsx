@@ -61,6 +61,22 @@ export function LlmLocalSection({ c }: { c: ReadySettingsPageController }) {
         placeholder={OLLAMA_DEFAULT_BASE_URL}
         value={c.drafts.llm.baseUrl}
       />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button
+          disabled={c.ollamaStatus === "checking"}
+          onClick={() => {
+            void c.testConnection(c.drafts.llm.baseUrl);
+          }}
+          size="xs"
+          type="button"
+          variant="outline"
+        >
+          {c.ollamaStatus === "checking" ? "测试中…" : "测试连接"}
+        </Button>
+        <span className="text-ink-fainter text-2xs">
+          填好地址后点测试；成功即列出可用模型，不要求 Ollama 由本应用启动。
+        </span>
+      </div>
 
       {/* Ollama 状态行 */}
       <div className={`${SETTINGS_ROW_CLASS} mb-4 ${STATUS_ROW_CLASS}`}>
@@ -180,17 +196,22 @@ export function LlmLocalSection({ c }: { c: ReadySettingsPageController }) {
           )}
         </div>
       ) : (
-        <Field
-          label="模型"
-          onBlur={() => {
-            void c.saveLlm();
-          }}
-          onChange={(value) => {
-            c.patchLlm({ model: value });
-          }}
-          placeholder="请填写要使用的模型名，如 qwen3:14b"
-          value={c.drafts.llm.model}
-        />
+        <>
+          <Field
+            label="模型"
+            onBlur={() => {
+              void c.saveLlm();
+            }}
+            onChange={(value) => {
+              c.patchLlm({ model: value });
+            }}
+            placeholder="请填写要使用的模型名，如 qwen3:14b"
+            value={c.drafts.llm.model}
+          />
+          <p className="text-ink-fainter text-2xs mb-3">
+            手填模型名未经校验；先点「测试连接」列出可用模型，避免填错后保存成不可用配置。
+          </p>
+        </>
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-3">

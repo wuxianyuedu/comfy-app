@@ -1968,6 +1968,18 @@
   `src/app/api/size-presets/project-default/route.ts`、
   `src/app/(main)/settings/components/SizePresetSection.tsx`
 
+#### FR-ST-07 本地 Ollama 连接测试与模型发现（#5820）
+
+- 状态：已上线
+- 需求：设置 → 本地模型的 Base URL 提供「测试连接」：无论 Ollama 是否由本应用
+  启动，都按当前草稿地址探测 `/api/tags`，成功即列出可用模型；失败给出可读原因。
+- 行为与验收：① 点「测试连接」按当前 Base URL 探测，不要求先「启动 Ollama」；
+  ② 成功后有模型走下拉选择，少于一个/无模型时保留手填并标「未经校验」；
+  ③ 失败落到「未运行」并提示确认服务、端口与返回格式；④ 服务启动后
+  原有探测仍会自动刷新下拉。
+- 落点：`src/app/(main)/settings/hooks/use-settings-page-ollama.ts`、
+  `src/app/(main)/settings/components/LlmLocalSection.tsx`
+
 ---
 
 ## 14. 集成（FR-MC）
