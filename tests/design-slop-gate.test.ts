@@ -11,6 +11,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { expectActionableRefusal } from "./helpers/ratchet-refusal";
+
 const requireCjs = createRequire(import.meta.url);
 
 type SlopHit = { line: number; token: string };
@@ -19,6 +21,10 @@ type SlopGate = {
     registered: Record<string, number>,
     counts: Map<string, number>,
   ) => { dead: string[]; fresh: string[]; over: string[] };
+  mergeBaseline: (
+    previous: Record<string, number>,
+    counts: Map<string, number>,
+  ) => { next: Record<string, number>; raised: string[] };
   scanSlop: (code: string) => { gradientText: SlopHit[]; palette: SlopHit[] };
 };
 
@@ -33,7 +39,8 @@ function isSlopGate(value: unknown): value is SlopGate {
   }
   return (
     typeof Reflect.get(value, "scanSlop") === "function" &&
-    typeof Reflect.get(value, "compareBaseline") === "function"
+    typeof Reflect.get(value, "compareBaseline") === "function" &&
+    typeof Reflect.get(value, "mergeBaseline") === "function"
   );
 }
 
@@ -41,7 +48,7 @@ if (!isSlopGate(gateModule)) {
   throw new Error("check-design-slop.cjs 没有导出 scanSlop / compareBaseline（判据被改坏了）");
 }
 
-const { scanSlop, compareBaseline } = gateModule;
+const { scanSlop, compareBaseline, mergeBaseline } = gateModule;
 
 describe("check-design-slop · scanSlop", () => {
   it("抓到调色板工具类（含渐变停靠色与色阶）", () => {
@@ -96,5 +103,34 @@ describe("check-design-slop · compareBaseline", () => {
     const { dead } = compareBaseline({ "src/gone.tsx": 4 }, new Map());
     expect(dead).toHaveLength(1);
     expect(dead[0]).toContain("src/gone.tsx");
+  });
+});
+
+describe("check-design-slop · mergeBaseline（--update 拒涨，台账 E5）", () => {
+  it("计数上涨 ⇒ 给出理由，且落盘值仍是旧值（不把新命中记成存量）", () => {
+    const { next, raised } = mergeBaseline({ "src/a.tsx": 2 }, new Map([["src/a.tsx", 5]]));
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toContain("src/a.tsx");
+    expect(next["src/a.tsx"]).toBe(2);
+    /* 台账 E5 第 ⑥ 步：拒涨那句话必须给出上涨态里可执行的下一步（不能是「再跑 --update」这种死路）。 */
+    expectActionableRefusal(raised.join("\n"), "check-design-slop.cjs");
+  });
+
+  it("计数下降 ⇒ 写小；新文件 ⇒ 首次登记；两者都不拒", () => {
+    const { next, raised } = mergeBaseline(
+      { "src/a.tsx": 4 },
+      new Map([
+        ["src/a.tsx", 1],
+        ["src/b.tsx", 3],
+      ]),
+    );
+    expect(raised).toHaveLength(0);
+    expect(next).toEqual({ "src/a.tsx": 1, "src/b.tsx": 3 });
+  });
+
+  it("归零的文件被删条目（与「死条目要清掉」同口径）", () => {
+    const { next, raised } = mergeBaseline({ "src/gone.tsx": 4 }, new Map());
+    expect(raised).toHaveLength(0);
+    expect(next).toEqual({});
   });
 });

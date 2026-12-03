@@ -167,6 +167,34 @@ function collectFiles() {
   return out;
 }
 
+/**
+ * `--update` 的合并（**纯函数**）：只许降，涨了要拒绝并给出可读理由。
+ *
+ * 拆出来是因为「拒涨」这一支此前没人钉（台账 E5 的横切判据把这一族列进
+ * `tests/ratchet-update-guards.test.ts` 的 `COVERED_LOCALLY`，指向同一份本地用例）——
+ * 落盘那半在 `main()`，判决那半在这里，用例直接喂两组合成计数就能把它钉住。
+ *
+ * @param {Record<string, number>} previous 旧登记值
+ * @param {Map<string, number>} counts 本次实测
+ * @returns {{ next: Record<string, number>, raised: string[] }} 新登记值 + 拒涨理由（空 = 允许落盘）
+ */
+function mergeBaseline(previous, counts) {
+  /** @type {Record<string, number>} */
+  const next = {};
+  /** @type {string[]} */
+  const raised = [];
+  for (const [rel, count] of counts) {
+    const before = previous[rel];
+    if (typeof before === "number" && count > before) {
+      raised.push(
+        `${rel} 从 ${before} 涨到 ${count} —— 棘轮只许降：先改代码（走语义 token），不要用 --update 把新命中记成存量。`,
+      );
+    }
+    next[rel] = typeof before === "number" ? Math.min(before, count) : count;
+  }
+  return { next, raised };
+}
+
 function main() {
   const baseline = readBaseline();
   const files = collectFiles();
@@ -193,21 +221,11 @@ function main() {
   }
 
   if (UPDATE) {
-    /** @type {Record<string, number>} */
-    const next = {};
-    let raised = false;
-    for (const [rel, count] of counts) {
-      const before = baseline.files[rel];
-      if (typeof before === "number" && count > before) {
-        raised = true;
-        console.error(
-          `${TAG} 拒绝 --update：${rel} 从 ${before} 涨到 ${count} ——` +
-            `棘轮只许降。新命中要改代码（走语义 token），不是记成存量。`,
-        );
-      }
-      next[rel] = typeof before === "number" ? Math.min(before, count) : count;
+    const { next, raised } = mergeBaseline(baseline.files, counts);
+    for (const line of raised) {
+      console.error(`${TAG} 拒绝 --update：${line}`);
     }
-    if (raised) {
+    if (raised.length > 0) {
       process.exit(2);
     }
     fs.writeFileSync(
@@ -266,7 +284,7 @@ function main() {
 }
 
 /* 被用例 require 时不执行判决：`scanSlop` / `compareBaseline` 就是它的可测面。 */
-module.exports = { PALETTE_RE, scanSlop, compareBaseline };
+module.exports = { PALETTE_RE, compareBaseline, mergeBaseline, scanSlop };
 
 if (require.main === module) {
   process.exit(main());
