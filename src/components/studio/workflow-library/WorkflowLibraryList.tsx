@@ -224,14 +224,14 @@ function WorkflowGridView({
             type="button"
             variant="ghost"
           >
-            <div className="bg-panel-deep text-ink-faint flex h-20 items-center justify-center rounded-md text-[11px]">
+            <div className="bg-panel-deep text-ink-faint text-2xs flex h-20 items-center justify-center rounded-md">
               {workflow.taskType ?? "工作流"}
             </div>
             <div className="flex min-w-0 items-center gap-1">
               <span className="min-w-0 flex-1 truncate text-xs font-medium">{workflow.name}</span>
-              {sameName && <span className="text-warning text-[10px]">同名</span>}
+              {sameName && <span className="text-warning text-3xs">同名</span>}
             </div>
-            <div className="text-ink-faint flex flex-wrap items-center gap-1 text-[11px]">
+            <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
               <span>{sourceOf(workflow)}</span>
               <span>·</span>
               <span>{workflow.taskType ?? "未分类"}</span>
@@ -281,7 +281,7 @@ function WorkflowQuickAccess({
     <div className="flex flex-col gap-2">
       {groups.map((group) => (
         <section className="flex flex-col gap-1" key={group.key}>
-          <p className="text-ink-faint px-1 text-[11px] font-medium">{group.label}</p>
+          <p className="text-ink-faint text-2xs px-1 font-medium">{group.label}</p>
           {group.rows.map((row) => (
             <WorkflowListItem
               favorite={!!favorites[row.id]}

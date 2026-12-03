@@ -188,7 +188,7 @@ export function WorkflowListItem({
           <SourceTag source={workflow.source} />
         </div>
         {disambiguate && (shortPath !== null || modified !== null) && (
-          <div className="text-ink-faint flex min-w-0 items-center gap-2 text-[11px]">
+          <div className="text-ink-faint text-2xs flex min-w-0 items-center gap-2">
             {shortPath !== null && <span className="truncate">{shortPath}</span>}
             {modified !== null && <span className="shrink-0 tabular-nums">{modified}</span>}
             <span className="shrink-0 font-mono">{workflow.id.slice(0, 8)}</span>
