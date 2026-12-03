@@ -8,9 +8,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
-/* 失败文案与「这是不是服务不可达」（#5697）：两处都走 `~/lib/error-message`
-   —— 文案翻译与网络层判据共用一份词表，不在历史页另写一套正则。 */
-import { errorCode, errorMessage, isNetworkError } from "~/lib/error-message";
+/* 失败态的派生（#5697）单独成一处纯函数：文案翻译与「这是不是服务不可达」都走
+   `~/lib/error-message` —— 与那里的网络层词表共用一份，不在历史页另写一套正则；
+   派生单独成文件是为了不把本 hook 顶穿「函数长度 400 行」硬闸。 */
+import { useHistoryListErrorState } from "./use-history-list-error-state";
 /* 取消走集中出口（`task-cancel-client`）：这里此前自己挂了一份
  * `useMutation(trpc.task.cancel.mutationOptions())`，于是「取消失败怎么提示」在历史面板与画布
  * 面板各说一套（§12.14 端点收口）。取消的服务端语义见 ADR §14 D2。 */
@@ -214,21 +215,8 @@ export function useHistoryList(args: {
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
-  /* ── 读取失败 ≠ 没有记录（ISSUE #5697）──────────────────────────────
-   * 此前失败与空记录落进同一分支（`filteredCount === 0` ⇒ 「暂无任务记录」），
-   * 用户分不清「没生成过」与「没读到」。这里把失败单独分一档：
-   *   · `listError` = 这次请求失败的文案（null = 没失败）；
-   *   · `listUnreachable` = 失败是**服务不可达**（本地服务退出 / 连接被拒）——
-   *     那一档的出口要指向「去 ComfyUI 页」，而不是让用户反复点重试；
-   *   · 「刷新失败但已读到过数据」时不整页替换：旧数据留在下面，上面给一条
-   *     轻提示（用户上下文不丢）。 */
-  const listError = tasksQ.isError ? errorMessage(tasksQ.error, "读取任务记录失败") : null;
-  const listUnreachable = tasksQ.isError ? isNetworkError(tasksQ.error) : false;
-  /** 已经读到过数据吗（刷新失败时为 true ⇒ 走「保留旧数据 + 轻提示」那一档）。 */
-  const hasLoadedTasks = tasksQ.data !== undefined;
-  const retryList = useCallback(() => {
-    void tasksQ.refetch();
-  }, [tasksQ]);
+  /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与两个重试出口都在
+     `use-history-list-error-state`（按职责切出去，免得把本 hook 顶穿函数长度硬闸）。 */
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: trpc.task.list.queryKey() });
@@ -251,14 +239,15 @@ export function useHistoryList(args: {
      open 清空逻辑不再需要本地镜像 state。 */
   const detail = detailQ.isSuccess ? detailQ.data : null;
   const detailLoading = detailQ.isPending;
-  /* 详情失败与「不存在」分开（ISSUE #5697）：此前两者共用一句「未找到任务。」——
-     请求失败也被说成「这条任务没了」，用户以为记录被删了。失败给「重试」，
-     确实不存在（服务端 NOT_FOUND）才说「不存在」。 */
-  const detailError = detailQ.isError ? errorMessage(detailQ.error, "读取任务详情失败") : null;
-  const detailMissing = detailQ.isError && errorCode(detailQ.error) === "NOT_FOUND";
-  const retryDetail = useCallback(() => {
-    void detailQ.refetch();
-  }, [detailQ]);
+  const {
+    detailError,
+    detailMissing,
+    hasLoadedTasks,
+    listError,
+    listUnreachable,
+    retryDetail,
+    retryList,
+  } = useHistoryListErrorState({ detailQuery: detailQ, listQuery: tasksQ });
   /* 参数可读名要按工作流 IO 的作者标签查 —— 任务行里只存了 pin 名
    *（`replace` / `aspect_ratio` / `megapixels`），那是 ComfyUI 的程序名。
    * 必须用 `workflow.detailFull`：它把落库的「勾选了哪个 pin」富化成带 label
