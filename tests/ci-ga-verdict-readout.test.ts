@@ -225,7 +225,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 });
 
-describe("回读预算：30 分钟上限（ISSUE #5807，原 #3593 的「对齐最坏路径」换成量程窗）", () => {
+describe("回读预算对齐 GA 的最坏路径（#3593；#5807 压到 30m 后又退回）", () => {
   const WORKFLOW = ".github/workflows/pr-gate.yml";
   /** 取某个 job 顶层的 `timeout-minutes`：job 键在 2 空格缩进，job 级预算在 4 空格
    * （step 级在 8 空格，第 5 个字符是空格进不了 ` {4}t`，不会被这一式命中）。 */
@@ -252,24 +252,160 @@ describe("回读预算：30 分钟上限（ISSUE #5807，原 #3593 的「对齐�
     expect(callback).toBeGreaterThan(0);
   });
 
-  /* 这条判据在 #5807 换了口径（派发者原话「pr 的 ga 回调时长上限改为 30 分钟」）：
-   * 预算**不再**要求盖住 GA 自己的最坏路径（`heavy-gates` 60m + 回调 5m）——
-   * 产品要的是「PR 在 30m 上出结论」，于是超时那一档由回读格先判「没判过」
-   * （fail-closed 红，红的是「没等到」不是「GA 判了红」），这是刻意的取舍。
+  /* #3593 的不变式：预算必须盖得住 GA 自己的最坏路径。
    *
-   * 换成**两头都钉的量程窗**，免得下次有人把它悄悄改回去（或改成 5m 那种
-   * 一到就红的形态）：
-   *   · 下限 = 一轮 GA 真的判据时长（半条 30m 上限，即 15m）——连正常长度的
-   *     GA 判据都等不到，这一格就等于没干活；
-   *   · 上限 = 1h —— 上限本身是产品口径（30m），这里只钉住「别再长回小时级」。
-   * 外加一条显式的产品口径断言：就是 30m，改它要连 ISSUE #5807 一起改。 */
-  it("DEFAULT_BUDGET_MS 就是 30m —— 产品口径（ISSUE #5807）", () => {
-    expect(DEFAULT_BUDGET_MS).toBe(30 * 60_000);
+   * #5807 曾把它压到 30m（派发者口径「PR 的 GA 回调上限改为 30 分钟」），随后退回 ——
+   * 30m 比 GA 最坏路径（`heavy-gates` 60m + 回调 5m）还短，等于用「没等到」替 GA
+   * 抢答。真正要治的「推送镜像失败后还在等一个永远不会来的结论」由**开跑前取证**
+   * 兜住（下面那一组用例），与本预算并存、互不替代。
+   *
+   * 所以这里恢复成一条**下限**：抬 GA 的 job 预算而不抬这里，当场红。 */
+  it("DEFAULT_BUDGET_MS ≥ 最重 job + 回调 job + 5m 余量 —— GA 正常跑满也等得到结论", () => {
+    expect(DEFAULT_BUDGET_MS).toBeGreaterThanOrEqual((heavy + callback + 5) * 60_000);
+  });
+});
+
+describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #5807）", () => {
+  const baseArgv = ["--pr", "42", "--repo", "o/r"];
+  const baseEnv = { CNB_TOKEN: "t" };
+  /** 一个「不该被调用」的 fetch：取证判定派发没发生时，一秒都不许轮询。 */
+  const noPoll = () => {
+    throw new Error("取证判定派发没发生之后不该再发轮询请求");
+  };
+  /** 假执行者：构建列表 → 逐格状态 → 格正文三段读数（形状照平台的 `-v` 信封）。 */
+  /** 假执行者只吃第二个入参（参数表）；`_cmd` 显式占位，签名与 `ExecResult` 那族对齐。 */
+  const fakeRunner =
+    (text: string, stageStatus = "error") =>
+    (_cmd: string, args: string[]) => {
+      const joined = args.join(" ");
+      const out = (payload: unknown) => ({
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify(payload),
+      });
+      if (joined.includes("get-build-logs")) {
+        return out({
+          data: [
+            {
+              createTime: "2026-12-03T00:00:00Z",
+              event: "pull_request",
+              eventUrl: "https://cnb.cool/o/r/-/pulls/42",
+              sn: "cnb-x-1",
+            },
+          ],
+        });
+      }
+      if (joined.includes("get-build-status")) {
+        return out({
+          data: {
+            pipelinesStatus: {
+              "cnb-x-1-002": {
+                id: "cnb-x-1-002",
+                name: "GitHub 镜像同步（平台池）",
+                stages: [{ id: "stage-0", name: "GitHub 镜像同步", status: stageStatus }],
+                status: stageStatus,
+              },
+            },
+            status: stageStatus,
+          },
+        });
+      }
+      if (joined.includes("get-build-stage")) {
+        return out({ data: { content: text } });
+      }
+      return { error: null, status: 1, stderr: "unexpected", stdout: "" };
+    };
+
+  it("镜像格念得出失败形状（egress）⇒ 一秒不轮询，exit 2 并把上游原因念出来", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: baseArgv,
+      env: baseEnv,
+      fetchImpl: noPoll,
+      log: (line) => lines.push(line),
+      run: fakeRunner("[mirror] 推送前这一读没通：到 github.com 这一跳没通（重试已耗尽）"),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("取证");
+    expect(all).toContain("egress");
+    expect(all).toContain("不再等 GA 结论");
+    expect(all).toContain("没判过");
   });
 
-  it("预算落在量程窗内：等得到一轮真判据，又不再长回小时级", () => {
-    expect(DEFAULT_BUDGET_MS).toBeGreaterThanOrEqual(15 * 60_000);
-    expect(DEFAULT_BUDGET_MS).toBeLessThanOrEqual(60 * 60_000);
+  it("镜像格明确念过「已推 + 已派发」⇒ 照旧轮询，不提前收工", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: baseArgv,
+      env: baseEnv,
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () =>
+            Promise.resolve({
+              data: [{ context: `${STATUS_PREFIX}/p1(GA 判决回调)`, state: "success" }],
+            }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line) => lines.push(line),
+      run: fakeRunner(
+        "[mirror] ✓ 已推 wuxianyuedu/comfy-app:cnb-pr-42 @ 4439dde3 · 已派发 cnb-pr-sync",
+      ),
+    });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).toContain("已推并已派发");
+  });
+
+  it("取证读不到（列表没答 / 没有本 PR 的构建）⇒ 照旧等，不退化成红", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: baseArgv,
+      env: baseEnv,
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () =>
+            Promise.resolve({
+              data: [{ context: `${STATUS_PREFIX}/p1(GA 判决回调)`, state: "success" }],
+            }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line) => lines.push(line),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+    });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).toContain("照旧按预算等结论");
+  });
+
+  it("显式给 run=null / 带 --skip-evidence ⇒ 不取证（本地自查与老行为）", async () => {
+    /** 两档都跑一遍：`Promise.all` 而不是 for-await —— 轮询本就与并行无关，两档互不依赖。 */
+    const runOne = async (io: { argv: string[]; run: ReturnType<typeof fakeRunner> | null }) => {
+      const lines: string[] = [];
+      const code = await main({
+        env: baseEnv,
+        fetchImpl: (_url: string, _init: unknown) =>
+          Promise.resolve({
+            json: () =>
+              Promise.resolve({
+                data: [{ context: `${STATUS_PREFIX}/p1(GA 判决回调)`, state: "success" }],
+              }),
+            ok: true,
+            status: 200,
+          }),
+        log: (line) => lines.push(line),
+        ...io,
+      });
+      return { code, text: lines.join("\n") };
+    };
+    const results = await Promise.all([
+      runOne({ argv: baseArgv, run: null }),
+      runOne({ argv: [...baseArgv, "--skip-evidence"], run: fakeRunner("") }),
+    ]);
+    for (const { code, text } of results) {
+      expect(code).toBe(0);
+      expect(text).not.toContain("取证");
+    }
   });
 });
 
