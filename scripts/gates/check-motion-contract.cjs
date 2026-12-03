@@ -72,13 +72,15 @@ const DURATION_STEPS = [0, 100, 150, 200, 300, 500];
 const EASING_VOCAB = ["ease-out", "ease-in", "ease-in-out", "linear"];
 
 /** `duration-150` / `duration-[0.35s]` / `duration-[350ms]` 三种写法都认。 */
-const DURATION_RE = /(?<![\w-])duration-(?:\[(\d*\.?\d+)(ms|s)?\]|(\d+))(?![\[\w])/g;
+const DURATION_RE =
+  /(?<![\w-])duration-(?:\[(?<arb>\d*\.?\d+)(?<unit>ms|s)?\]|(?<plain>\d+))(?![\w[])/gu;
 
 /** `transition-all` 的计数面。 */
 const TRANSITION_ALL_RE = /(?<![\w-])transition-all(?![\w-])/g;
 
 /** 任意 `cubic-bezier(...)`（Tailwind 的 `ease-[cubic-bezier(…)]` 与 CSS 里的都算）。 */
-const CUBIC_RE = /cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/g;
+const CUBIC_RE =
+  /cubic-bezier\(\s*(?<x1>[-\d.]+)\s*,\s*(?<y1>[-\d.]+)\s*,\s*(?<x2>[-\d.]+)\s*,\s*(?<y2>[-\d.]+)\s*\)/g;
 
 /** 弹性/回弹：`animate-bounce` 与 `animate-[bounce…]`。 */
 const BOUNCE_RE = /(?<![\w-])animate-(?:bounce|\[bounce[^\]]*\])/g;
@@ -95,18 +97,18 @@ function relOf(abs) {
 /**
  * 一个 `duration-*` 匹配 → 毫秒数（解析不出时回 `null`，不静默当 0）。
  *
- * @param {RegExpExecArray} match `DURATION_RE` 的匹配结果（捕获组 1..3）
+ * @param {RegExpExecArray} match `DURATION_RE` 的匹配结果（命名组 arb / unit / plain）
  * @returns {number | null}
  */
 function durationMsOf(match) {
-  const [, numeric, unit, plain] = match;
+  const { arb, plain, unit } = match.groups ?? {};
   if (typeof plain === "string") {
     return Number(plain);
   }
-  if (typeof numeric !== "string") {
+  if (typeof arb !== "string") {
     return null;
   }
-  const value = Number(numeric);
+  const value = Number(arb);
   if (!Number.isFinite(value)) {
     return null;
   }
@@ -153,7 +155,8 @@ function scanMotion(code) {
       }
     }
     for (const match of line.matchAll(CUBIC_RE)) {
-      const points = [match[1] ?? "0", match[2] ?? "0", match[3] ?? "0", match[4] ?? "0"];
+      const { x1, x2, y1, y2 } = match.groups ?? {};
+      const points = [x1 ?? "0", y1 ?? "0", x2 ?? "0", y2 ?? "0"];
       curves.push({
         token: match[0].replaceAll(/\s+/g, ""),
         overshoot: isOvershoot(points),
