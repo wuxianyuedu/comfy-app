@@ -86,7 +86,19 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
                   <span className="text-warning-strong text-2xs">仅本地工作流可用</span>
                 )}
               </div>
-              {entry.control === "size" ? (
+              {entry.config?.options && entry.config.options.length > 0 ? (
+                <ToggleGroup
+                  aria-label={entry.label}
+                  multiple={false}
+                  value={[entry.config.defaultValue ?? ""]}
+                >
+                  {entry.config.options.map((option) => (
+                    <ToggleGroupItem key={option} value={option}>
+                      {option}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              ) : entry.control === "size" ? (
                 <div className="flex flex-wrap gap-2">
                   <Input aria-label={`${entry.label} 比例`} readOnly value="16:9" />
                   <Input aria-label={`${entry.label} 分辨率`} readOnly value="1k" />
@@ -96,13 +108,26 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
               ) : (
                 <Input
                   aria-label={entry.label}
-                  placeholder={controlLabel(entry.control)}
+                  max={entry.control === "number" ? entry.config?.max : undefined}
+                  min={entry.control === "number" ? entry.config?.min : undefined}
+                  placeholder={entry.config?.placeholder ?? controlLabel(entry.control)}
                   readOnly
                   type={
                     entry.control === "number" || entry.control === "duration" ? "number" : "text"
                   }
+                  value={entry.config?.defaultValue ?? ""}
                 />
               )}
+              {entry.config?.help && (
+                <p className="text-muted-foreground text-2xs">{entry.config.help}</p>
+              )}
+              {entry.control === "number" &&
+                entry.config?.min !== undefined &&
+                entry.config?.max !== undefined && (
+                  <p className="text-muted-foreground text-2xs">
+                    范围 {entry.config.min}–{entry.config.max}
+                  </p>
+                )}
             </div>
           ))}
         </div>

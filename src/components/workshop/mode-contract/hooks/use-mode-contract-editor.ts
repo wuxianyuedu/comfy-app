@@ -17,6 +17,7 @@ import {
   requiredInputsFor,
   setContractInputsRequired,
   type ModeContract,
+  type ModeContractCustomConfig,
   type ModeContractCustomKind,
   type ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
@@ -28,7 +29,11 @@ import { useModeContracts } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
   /** 新增一个自定义口（作者填名 + 选简单类型）。空名不生效。 */
-  addCustomInput: (label: string, kind: ModeContractCustomKind) => void;
+  addCustomInput: (
+    label: string,
+    kind: ModeContractCustomKind,
+    config?: ModeContractCustomConfig,
+  ) => void;
   /** 追加一个输入口（参考图由调用方传 `nextReferenceImageId` 的结果）。 */
   appendInput: (id: ModeContractInputId) => void;
   /** 把当前草稿批量应用到若干模式（#5751）：逐模式入保存队列。 */
@@ -270,27 +275,30 @@ export function useModeContractEditor(): ModeContractEditorController {
 
   /* 自定义口：id 由系统生成（把类型编进去，见 `nextCustomInputId`），作者只填
    *  名字 —— 名字单独存在 `customInputs` 里，落点/封装/适配器一律按 id 走。 */
-  const addCustomInput = useCallback((label: string, kind: ModeContractCustomKind) => {
-    const trimmed = label.trim();
-    if (!trimmed) {
-      return;
-    }
-    setDraft((prev) => {
-      if (!prev) {
-        return prev;
+  const addCustomInput = useCallback(
+    (label: string, kind: ModeContractCustomKind, config?: ModeContractCustomConfig) => {
+      const trimmed = label.trim();
+      if (!trimmed) {
+        return;
       }
-      if (isContractInputLabelTaken(trimmed, prev.inputs, prev.customInputs ?? [])) {
-        return prev;
-      }
-      const id = nextCustomInputId(prev.inputs, kind);
-      return {
-        ...prev,
-        inputs: [...prev.inputs, id],
-        customInputs: [...(prev.customInputs ?? []), { id, label: trimmed, kind }],
-      };
-    });
-    setSaved(false);
-  }, []);
+      setDraft((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        if (isContractInputLabelTaken(trimmed, prev.inputs, prev.customInputs ?? [])) {
+          return prev;
+        }
+        const id = nextCustomInputId(prev.inputs, kind);
+        return {
+          ...prev,
+          inputs: [...prev.inputs, id],
+          customInputs: [...(prev.customInputs ?? []), { config, id, label: trimmed, kind }],
+        };
+      });
+      setSaved(false);
+    },
+    [],
+  );
 
   const renameCustomInput = useCallback((id: ModeContractInputId, label: string) => {
     const trimmed = label.trim();
