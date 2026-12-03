@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+/**
+ * 切模式自动保存的行为判据（ISSUE #5746）：复现「保存失败后旧草稿被
+ * 新模式顶掉、用户无从找回」这一缺陷。队列本身的状态机另见
+ * `use-mode-contract-save-queue.test.ts`。
+ */
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { saveMock } = vi.hoisted(() => ({
+  saveMock: vi.fn<(contracts: Array<{ inputs: string[]; mode: string }>) => Promise<void>>(),
+}));
+
+vi.mock("./use-mode-contracts", () => ({
+  useModeContracts: () => ({
+    contracts: [
+      { mode: "T2I", inputs: ["prompt"], required: ["prompt"] },
+      { mode: "I2I", inputs: ["prompt"], required: ["prompt"] },
+    ],
+    configured: [
+      { mode: "T2I", inputs: ["prompt"], required: ["prompt"] },
+      { mode: "I2I", inputs: ["prompt"], required: ["prompt"] },
+    ],
+    loading: false,
+    save: saveMock,
+    resetToDefault: vi.fn((mode: string) =>
+      Promise.resolve({ mode, inputs: ["prompt"], required: ["prompt"] }),
+    ),
+    saving: false,
+    resetting: false,
+    refetch: vi.fn(),
+  }),
+}));
+
+import { useModeContractEditor } from "./use-mode-contract-editor";
+
+/** act 里只触发入队、不直接 await：补一个微任务让队列的 Promise 链跑完。 */
+const settle = async (run: () => void) => {
+  await act(async () => {
+    run();
+    await Promise.resolve();
+  });
+};
+
+beforeEach(() => {
+  saveMock.mockReset();
+  saveMock.mockResolvedValue(undefined);
+});
+
+describe("切模式不丢草稿（#5746）", () => {
+  it("保存失败后切走再切回，旧草稿与失败原因都还在", async () => {
+    saveMock.mockRejectedValueOnce(new Error("写入失败"));
+    const { result } = renderHook(() => useModeContractEditor());
+
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    expect(result.current.draft?.inputs).toContain("negative");
+    expect(result.current.dirty).toBe(true);
+
+    /* 切到 I2I 会触发旧草稿入队；该次保存失败。 */
+    await settle(() => {
+      result.current.selectMode("I2I");
+    });
+    expect(result.current.mode).toBe("I2I");
+
+    /* 切回 T2I：还原的是那份失败草稿，不是生效值；失败原因可见。 */
+    await settle(() => {
+      result.current.selectMode("T2I");
+    });
+    expect(result.current.draft?.inputs).toContain("negative");
+    expect(result.current.saveError).toContain("写入失败");
+  });
+
+  it("重试用的是还原的失败草稿，成功后失败原因消失", async () => {
+    saveMock.mockRejectedValueOnce(new Error("写入失败"));
+    const { result } = renderHook(() => useModeContractEditor());
+
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await settle(() => {
+      result.current.selectMode("I2I");
+    });
+    await settle(() => {
+      result.current.selectMode("T2I");
+    });
+
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(saveMock).toHaveBeenCalledTimes(2);
+    expect(result.current.saveError).toBeNull();
+    const saved = saveMock.mock.calls[1]?.[0];
+    expect(saved?.find((c) => c.mode === "T2I")?.inputs).toContain("negative");
+  });
+});

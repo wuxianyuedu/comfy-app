@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { errorMessage } from "~/lib/error-message";
 import {
   isContractInputLabelTaken,
   moveContractInput,
@@ -22,6 +21,7 @@ import {
   type ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
 import { effectiveModeContract } from "../mode-contract-config";
+import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import { useModeContracts } from "./use-mode-contracts";
 
 export type ModeContractEditorController = {
@@ -85,10 +85,24 @@ export function useModeContractEditor(): ModeContractEditorController {
   const [draft, setDraft] = useState<ModeContract | null>(null);
   const [saved, setSaved] = useState(false);
   const [savedKind, setSavedKind] = useState<"local" | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  /* 最新一版 save 的稳定引用：自动保存的去抖回调与切模式前的补存都经它调用，
-   * 不必把 save 排进各自的依赖数组（save 的身份随注册表刷新而变）。 */
-  const saveRef = useRef<() => Promise<void>>(() => Promise.resolve());
+
+  /* 自动保存队列（#5746）：切模式 / 卸载 / 去抖都把当前草稿交它串行落盘，
+   * 失败按模式留住草稿，重新选中时还原并显示失败原因。 */
+  const markSaved = useCallback(() => {
+    setSaved(true);
+    setSavedKind("local");
+  }, []);
+  const queue = useModeContractSaveQueue(registry.save, registry.contracts, markSaved);
+  /* 三个稳定引用：去抖 / 切模式 / 卸载都经它们调最新版本，不必把
+   * registry、队列身份排进各自的依赖数组（身份随注册表刷新而变）。 */
+  const enqueueRef = useRef(queue.enqueue);
+  useEffect(() => {
+    enqueueRef.current = queue.enqueue;
+  }, [queue.enqueue]);
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
   /* 草稿相对生效值有没有改动（ISSUE #3762）：左栏「未保存」标记与切换确认
    * 共用这一份判据。保存 / 还原默认之后草稿回到生效值，自动归为不脏。 */
@@ -102,13 +116,19 @@ export function useModeContractEditor(): ModeContractEditorController {
 
   const doSelect = useCallback(
     (next: string) => {
+      /* 该模式有未落盘成功的草稿时还原它（#5746）：保存失败不能因为切走
+       * 就被新模式的草稿顶掉，重新选中要能看见并重试。 */
+      const failed = queue.failedDrafts.get(next);
       setMode(next);
-      setDraft(effectiveModeContract(next, registry.contracts, registry.configured).contract);
+      setDraft(
+        failed
+          ? failed.contract
+          : effectiveModeContract(next, registry.contracts, registry.configured).contract,
+      );
       setSaved(false);
       setSavedKind(null);
-      setSaveError(null);
     },
-    [registry.configured, registry.contracts],
+    [queue.failedDrafts, registry.configured, registry.contracts],
   );
 
   const selectMode = useCallback(
@@ -116,14 +136,15 @@ export function useModeContractEditor(): ModeContractEditorController {
       if (next === mode) {
         return;
       }
-      /* 修改即自动保存（#3949）：切走前把挂起的修改落盘（同步触发，不等去抖），
-       * 草稿不会丢 —— 此前的三向确认弹窗随之退役。 */
-      if (dirty) {
-        void saveRef.current();
+      /* 修改即自动保存（#3949 / #5746）：切走前把当前草稿入队（不等去抖、
+       * 也不等待落盘），队列串行保证多份草稿不互相覆盖；失败草稿由队列
+       * 按模式留住，doSelect 下次选中时还原。 */
+      if (dirty && draft) {
+        void enqueueRef.current(draft);
       }
       doSelect(next);
     },
-    [dirty, mode, doSelect],
+    [dirty, draft, mode, doSelect],
   );
 
   const appendInput = useCallback((id: ModeContractInputId) => {
@@ -289,20 +310,6 @@ export function useModeContractEditor(): ModeContractEditorController {
     setSaved(false);
   }, []);
 
-  /** 整份注册表 = 其余模式（生效值）+ 当前草稿。两种保存共用这一步：
-   *  服务端都是「整份收下、各自归一」，这里不重复归一。
-   *
-   *  这里是**全量**（生效注册表覆盖到全部生成类模式），不是「用户改过的那几条」
-   *  —— 「保存为项目默认」写的是完整基线，若这里只交「改过的几条」，文件里其余
-   *  模式的内容会被抹掉（#3634 的现场：文件里只剩一项）。 */
-  const mergedRegistry = useCallback((): Array<ModeContract> | null => {
-    if (!draft) {
-      return null;
-    }
-    const rest = registry.contracts.filter((c) => c.mode !== draft.mode);
-    return [...rest, draft];
-  }, [draft, registry.contracts]);
-
   const resetToDefault = useCallback(async () => {
     if (!mode) {
       return;
@@ -313,39 +320,27 @@ export function useModeContractEditor(): ModeContractEditorController {
     }
     setSaved(false);
     setSavedKind(null);
-    setSaveError(null);
   }, [mode, registry]);
 
+  /* 失败要有用户可见出口（#3637 / #5746）：错误由队列接住、按模式留住草稿，
+   * 视图据此给失败文案与重试 —— 不再抛给无人接的 `void` promise。 */
   const save = useCallback(async () => {
-    const all = mergedRegistry();
-    if (!all) {
+    if (!draft) {
       return;
     }
-    /* 失败要有用户可见出口（#3637）：错误在这里接住、落到 `saveError`，
-     * 视图据此给失败文案 —— 不再抛给无人接的 `void` promise。 */
-    setSaveError(null);
-    try {
-      await registry.save(all);
-      setSaved(true);
-      setSavedKind("local");
-    } catch (error) {
-      setSaveError(errorMessage(error, "保存失败，请稍后重试"));
-    }
-  }, [mergedRegistry, registry]);
+    await enqueueRef.current(draft);
+  }, [draft]);
 
-  /* ── 修改即自动保存（#3949 需求 1）──────────────────────────────────
+  /* ── 修改即自动保存（#3949 需求 1 / #5746）──────────────────────────
    * 草稿一变就排队（800ms 去抖）落本机覆盖，不再有「保存模式契约」按钮；
-   * 保存失败照旧落 `saveError` 由视图展示。切模式 / 卸载前由 selectMode 与
-   * 下面的卸载清理把去抖窗口里没落盘的修改立即补存（最多丢 0 字节）。 */
+   * 失败由队列按模式留住草稿，视图据此展示与重试。切模式 / 卸载前由
+   * selectMode 与下面的清理把去抖窗口里没落盘的修改入队（最多丢 0 字节）。 */
   useEffect(() => {
-    saveRef.current = save;
-  }, [save]);
-  useEffect(() => {
-    if (!dirty) {
+    if (!dirty || !draft) {
       return;
     }
     const timer = setTimeout(() => {
-      void saveRef.current();
+      void enqueueRef.current(draft);
     }, 800);
     return () => {
       clearTimeout(timer);
@@ -357,12 +352,16 @@ export function useModeContractEditor(): ModeContractEditorController {
   }, [dirty]);
   useEffect(
     () => () => {
-      if (dirtyRef.current) {
-        void saveRef.current();
+      if (dirtyRef.current && draftRef.current) {
+        void enqueueRef.current(draftRef.current);
       }
     },
     [],
   );
+
+  /* 当前模式的失败优先于队列的最后一次错误：重新选中失败模式时展示的
+   * 必须是那一份草稿的原因，而不是别的模式刚报的错。 */
+  const currentFailure = mode ? queue.failedDrafts.get(mode) : undefined;
 
   return {
     mode,
@@ -379,7 +378,6 @@ export function useModeContractEditor(): ModeContractEditorController {
       setDraft(next);
       setSaved(false);
       setSavedKind(null);
-      setSaveError(null);
     },
     appendInput,
     removeInput,
@@ -392,7 +390,7 @@ export function useModeContractEditor(): ModeContractEditorController {
     renameCustomInput,
     nextReferenceImageId: draft ? nextReferenceImageId(draft.inputs) : null,
     save,
-    saveError,
+    saveError: currentFailure?.error ?? queue.lastError,
     saved,
     savedKind,
     dirty,
