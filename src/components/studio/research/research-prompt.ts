@@ -39,7 +39,13 @@ export function searchResearchPresets<P extends ResearchPreset>(
   return presets.filter((preset) =>
     matchesNeedle(
       needle,
-      [preset.name, preset.description, preset.prompt, ...preset.tags].join(" "),
+      [
+        preset.name,
+        preset.description,
+        preset.prompt,
+        preset.searchText ?? "",
+        ...preset.tags,
+      ].join(" "),
     ),
   );
 }

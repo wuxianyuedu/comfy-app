@@ -178,6 +178,13 @@ const EXEMPT_TABLES = [
       "**底色**不再写死透明色 —— 由 `kindTint()` 的 color-mix 现取",
   },
   {
+    file: "src/components/studio/effects/effect-preset-model.ts",
+    exports: ["CATEGORY_METADATA", "PALETTES"],
+    reason:
+      "特效资产的配色元数据（火焰 / 冰霜 / 雷电 / 水 / 自然 / 暗影 / 圣光等 palette），" +
+      "色值即特效语义，供提示词与序列帧导出使用，不是页面 / 面板 / 控件表面色",
+  },
+  {
     file: "src/components/studio/canvas/IOEditContext.tsx",
     exports: [],
     reason: "画布 IO 编辑模式的端点强调色（勾选琥珀 / 未勾选灰），色值即模式语义",

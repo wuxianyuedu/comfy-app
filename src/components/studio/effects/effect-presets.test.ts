@@ -3,6 +3,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { searchResearchPresets } from "~/components/studio/research/research-prompt";
+
 import {
   buildEffectNegative,
   buildEffectPrompt,
@@ -11,18 +13,58 @@ import {
   EFFECT_PRESETS,
   EFFECT_PREFIX,
   EFFECT_SUFFIX,
+  effectMetadataLabel,
 } from "./effect-presets";
 
 describe("EFFECT_PRESETS", () => {
-  it("每个分类都有预设，id 全库唯一", () => {
+  it("144 条预设、12 类各 12 条，id 全库唯一", () => {
     const ids = EFFECT_PRESETS.map((preset) => preset.id);
+    expect(EFFECT_PRESETS).toHaveLength(144);
+    expect(EFFECT_CATEGORIES).toHaveLength(12);
     expect(new Set(ids).size).toBe(ids.length);
     for (const category of EFFECT_CATEGORIES) {
       expect(
-        EFFECT_PRESETS.some((preset) => preset.category === category.key),
+        EFFECT_PRESETS.filter((preset) => preset.category === category.key),
         category.label,
-      ).toBe(true);
+      ).toHaveLength(12);
     }
+  });
+
+  it("每条都有合法且完整的结构化元数据", () => {
+    const lifecycles = new Set([
+      "anticipation",
+      "active",
+      "impact",
+      "dissipate",
+      "loop",
+      "transition",
+    ]);
+    const motions = new Set([
+      "expand",
+      "rise",
+      "fall",
+      "spin",
+      "flicker",
+      "flow",
+      "shatter",
+      "pulse",
+    ]);
+    const particles = new Set(["sparks", "smoke", "debris", "liquid", "light", "none"]);
+    for (const preset of EFFECT_PRESETS) {
+      expect(lifecycles.has(preset.metadata.lifecycle), preset.id).toBe(true);
+      expect(motions.has(preset.metadata.motion), preset.id).toBe(true);
+      expect(particles.has(preset.metadata.particles), preset.id).toBe(true);
+      expect(preset.metadata.durationSeconds).toBeGreaterThan(0);
+      expect(preset.metadata.palette.length).toBeGreaterThanOrEqual(3);
+      expect(effectMetadataLabel(preset)).toContain(`${String(preset.metadata.durationSeconds)}s`);
+    }
+  });
+
+  it("搜索可命中阶段 / 运动 / 粒子 / 时长 / 循环 / 配色元数据", () => {
+    expect(searchResearchPresets("循环", EFFECT_PRESETS).length).toBeGreaterThan(0);
+    expect(searchResearchPresets("消散", EFFECT_PRESETS).length).toBeGreaterThan(0);
+    expect(searchResearchPresets("1.2s", EFFECT_PRESETS).length).toBeGreaterThan(0);
+    expect(searchResearchPresets("#22d3ee", EFFECT_PRESETS).length).toBeGreaterThan(0);
   });
 
   it("分类筛选标签覆盖全部分类并保留「全部」", () => {
