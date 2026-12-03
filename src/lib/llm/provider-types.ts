@@ -219,6 +219,9 @@ export const MODEL_CAPABILITIES = [
   "structured-output",
   "native-web-search",
   "system-messages",
+  "temperature",
+  "top-p",
+  "max-tokens",
 ] as const;
 export type ModelCapability = (typeof MODEL_CAPABILITIES)[number];
 
@@ -226,6 +229,9 @@ export const MODEL_CAPABILITY_LABELS: Record<ModelCapability, string> = {
   "structured-output": "结构化输出",
   "native-web-search": "原生联网搜索",
   "system-messages": "系统消息",
+  temperature: "Temperature",
+  "top-p": "Top P",
+  "max-tokens": "最大 Token",
 };
 
 /* ── 推理等级 ───────────────────────────────────────────────────── */

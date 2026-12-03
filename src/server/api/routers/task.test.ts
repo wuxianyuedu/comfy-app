@@ -410,6 +410,80 @@ describe("task.list", () => {
     expect(cursor).toBe(9);
   });
 
+  it("order=newest/oldest 按最近活动时刻跨页排序，cursor 与 ORDER BY 同序不重不漏（#5701）", async () => {
+    /* 现场：A 三天前提交、刚刚完成；B 今天提交并完成 —— 提交序会把 A 排到
+     * 后面，前端按 finishedAt 二次排序又只在已加载页内生效，翻页后旧任务
+     * 突然插到前面。排序必须下推服务端，且 cursor（skip）走同一顺序。 */
+    seedTask(tdb, {
+      id: "a-old-submit-new-finish",
+      userId: "user-a",
+      createdAt: new Date("2026-11-30T00:00:00Z"),
+      finishedAt: new Date("2026-12-03T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "b-new-submit-mid-finish",
+      userId: "user-a",
+      createdAt: new Date("2026-12-01T00:00:00Z"),
+      finishedAt: new Date("2026-12-02T12:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "c-mid",
+      userId: "user-a",
+      createdAt: new Date("2026-12-02T00:00:00Z"),
+      finishedAt: new Date("2026-12-02T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "d-old",
+      userId: "user-a",
+      createdAt: new Date("2026-11-29T00:00:00Z"),
+      finishedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    const caller = createCaller(makeCtx());
+    const first = await caller.list({ take: 2, order: "newest" });
+    const second = await caller.list({
+      take: 2,
+      cursor: first.nextScanCursor,
+      order: "newest",
+    });
+    expect([...first.tasks, ...second.tasks].map((task) => task.id)).toEqual([
+      "a-old-submit-new-finish",
+      "b-new-submit-mid-finish",
+      "c-mid",
+      "d-old",
+    ]);
+    expect(first.hasMore).toBe(true);
+    expect(second.hasMore).toBe(false);
+
+    const oldestFirst = await caller.list({ take: 2, order: "oldest" });
+    const oldestSecond = await caller.list({
+      take: 2,
+      cursor: oldestFirst.nextScanCursor,
+      order: "oldest",
+    });
+    expect([...oldestFirst.tasks, ...oldestSecond.tasks].map((task) => task.id)).toEqual([
+      "d-old",
+      "c-mid",
+      "b-new-submit-mid-finish",
+      "a-old-submit-new-finish",
+    ]);
+  });
+
+  it("不传 order 时仍是队列口径（sortOrder / createdAt），历史排序不影响队列", async () => {
+    seedTask(tdb, {
+      id: "created-old-finished-now",
+      userId: "user-a",
+      createdAt: new Date("2026-11-30T00:00:00Z"),
+      finishedAt: new Date("2026-12-03T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "created-new",
+      userId: "user-a",
+      createdAt: new Date("2026-12-02T00:00:00Z"),
+    });
+    const res = await createCaller(makeCtx()).list({});
+    expect(res.tasks.map((task) => task.id)).toEqual(["created-new", "created-old-finished-now"]);
+  });
+
   it("media 过滤分页：cursor 是扫描前沿 nextScanCursor，翻页不重不漏（#4741）", async () => {
     /* 缺陷现场：服务端 cursor 是对全量任务的 SQL skip，客户端却按「过滤后
      * 命中数」推进 —— 后续页从已扫过的位置重扫，重复返回已见行（UI 靠 id

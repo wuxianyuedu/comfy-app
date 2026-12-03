@@ -22,7 +22,12 @@ export type HistoryTaskPages = ReadonlyArray<TaskPage> | undefined;
 
 type Holder = { rows: ReadonlyArray<TaskRow>; tasks: Array<TaskItem> };
 
-/** 用户能感知到的行字段逐项判等；短路，内容没变时一次字符串都不拼。 */
+/** 用户能感知到的行字段逐项判等；短路，内容没变时一次字符串都不拼。
+ *
+ *  这份清单是**手工白名单**：服务端 `task.list` 每加一列卡片元数据，都要在这里
+ *  同批补上，否则那一列既不会进 `TaskItem`（卡片永远看不到），也不会参与判等
+ *  （变了也不重建）。参考图 / 尺寸 / 时长三列曾因此在真实历史页上整列缺失
+ *  （#5699）—— 加新列时先看这里。 */
 function sameTaskRow(a: TaskRow, b: TaskRow): boolean {
   return (
     a.id === b.id &&
@@ -43,6 +48,11 @@ function sameTaskRow(a: TaskRow, b: TaskRow): boolean {
     a.type === b.type &&
     (a.error ?? null) === (b.error ?? null) &&
     (a.negativePrompt ?? null) === (b.negativePrompt ?? null) &&
+    /* 卡片元数据三列（#5699）：参考图是数组（服务端每次反序列化都给新对象 ⇒
+       内容判等），尺寸 / 时长是短标签（字符串判等）。 */
+    (a.sizeText ?? null) === (b.sizeText ?? null) &&
+    (a.durationText ?? null) === (b.durationText ?? null) &&
+    jsonEquals(a.referenceImages ?? null, b.referenceImages ?? null) &&
     jsonEquals(a.params, b.params) &&
     jsonEquals(a.validationErrors, b.validationErrors)
   );
@@ -100,6 +110,9 @@ export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> 
           cover: task.cover ?? null,
           coverIsCover: task.coverIsCover,
           createdAt: isoText(task.createdAt) ?? "",
+          /* 卡片元数据三列（#5699）：参考图 / 尺寸 / 时长 —— 服务端 `task.list`
+             一直在下发，卡片也一直在渲染，此前只是**搬运层**漏了这三列，
+             于是真实历史页上它们整列不出现（纯组件测试直传 props 却是绿的）。 */
           durationText: task.durationText ?? null,
           error: task.error ?? null,
           finishedAt: isoText(task.finishedAt),

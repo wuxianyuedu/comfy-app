@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 
@@ -7,38 +7,74 @@ import { FILTERS, HISTORY_TASK_STATUSES } from "./history-types";
 afterEach(cleanup);
 
 /* 取数层是 tRPC + 轮询，本文件判的是**筛选那一排的形态**，
- * 不是数据流 —— 所以 controller hook 直接给一份最小快照。 */
+ * 不是数据流 —— 所以 controller hook 直接给一份最小快照。
+ * 失败档（#5697）要能按用例改档，故快照做成**可变**的（每个用例自己摆）。 */
+/** 一条最小任务行（列表组里用；卡片要读它的 id / 状态 / 提示词）。 */
+const oneTask = {
+  id: "t-1",
+  type: "T2I",
+  workflowName: "wf",
+  status: "SUCCEEDED",
+  prompt: "一只猫",
+  createdAt: "2026-01-01T00:00:00Z",
+  cover: null,
+};
+
+const controllerStub = {
+  filter: "ALL" as string,
+  counts: { ALL: 3, SUCCEEDED: 1 },
+  sort: "newest" as string,
+  loading: false,
+  filteredCount: 0,
+  visibleTotal: 0,
+  visibleGroups: [] as Array<{ items: Array<unknown>; key: string }>,
+  progressMap: {} as Record<string, number>,
+  canLoadMore: false,
+  empty: { title: "暂无任务", hint: "" },
+  /* 失败档（#5697） */
+  listError: null as string | null,
+  listUnreachable: false,
+  hasLoadedTasks: false,
+  detailError: null as string | null,
+  detailMissing: false,
+  isRetrying: () => false,
+  isRowBusy: () => false,
+  switchFilter: vi.fn(),
+  setSort: vi.fn(),
+  refresh: vi.fn(),
+  retryList: vi.fn(),
+  retryDetail: vi.fn(),
+  loadMore: vi.fn(),
+  openDetail: vi.fn(),
+  closeDetail: vi.fn(),
+  cancel: vi.fn(),
+  retry: vi.fn(),
+  remove: vi.fn(),
+  removeTarget: null as string | null,
+  confirmRemove: vi.fn(),
+  cancelRemove: vi.fn(),
+  detailId: null as string | null,
+  detail: null,
+  detailLoading: false,
+  workflowIO: null,
+  modeContracts: [],
+};
+
+beforeEach(() => {
+  controllerStub.filter = "ALL";
+  controllerStub.loading = false;
+  controllerStub.filteredCount = 0;
+  controllerStub.visibleTotal = 0;
+  controllerStub.visibleGroups = [];
+  controllerStub.listError = null;
+  controllerStub.listUnreachable = false;
+  controllerStub.hasLoadedTasks = false;
+  controllerStub.detailError = null;
+  controllerStub.detailMissing = false;
+});
+
 vi.mock("./hooks/use-history-list", () => ({
-  useHistoryList: () => ({
-    filter: "ALL",
-    counts: { ALL: 3, SUCCEEDED: 1 },
-    sort: "newest",
-    loading: false,
-    filteredCount: 0,
-    visibleTotal: 0,
-    visibleGroups: [],
-    progressMap: {},
-    canLoadMore: false,
-    empty: { title: "暂无任务", hint: "" },
-    isRetrying: () => false,
-    switchFilter: vi.fn(),
-    setSort: vi.fn(),
-    refresh: vi.fn(),
-    loadMore: vi.fn(),
-    openDetail: vi.fn(),
-    closeDetail: vi.fn(),
-    cancel: vi.fn(),
-    retry: vi.fn(),
-    remove: vi.fn(),
-    removeTarget: null,
-    confirmRemove: vi.fn(),
-    cancelRemove: vi.fn(),
-    detailId: null,
-    detail: null,
-    detailLoading: false,
-    workflowIO: null,
-    modeContracts: [],
-  }),
+  useHistoryList: () => controllerStub,
 }));
 
 const { HistoryList } = await import("./HistoryList");
@@ -126,6 +162,50 @@ describe("HistoryList 状态筛选（ISSUE #1925）", () => {
     /* 悬停值必须钉回常态 —— 否则 Button 的默认悬停档会在划过时
      * 把「已选中」改写成别的东西（select-chip 存在的理由）。 */
     expect(checked.className).toContain("aria-checked:hover:bg-selection-tone");
+  });
+});
+
+describe("HistoryList 读取失败 ≠ 没有记录（#5697）", () => {
+  it("首屏读取失败：给错误态与重试，不出现「暂无任务记录」", () => {
+    controllerStub.listError = "网络请求失败，请检查应用服务是否正在运行";
+    render(renderList());
+
+    expect(screen.getByText("读取任务记录失败")).toBeInTheDocument();
+    expect(screen.queryByText("暂无任务记录")).toBeNull();
+    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+  });
+
+  it("服务不可达：错误态额外给「去 ComfyUI 页」出口", () => {
+    controllerStub.listError = "连接被拒绝或中断，应用服务可能尚未就绪";
+    controllerStub.listUnreachable = true;
+    render(renderList());
+
+    expect(screen.getByText("本地服务未响应，读不到任务记录")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "去 ComfyUI 页" })).toBeInTheDocument();
+  });
+
+  it("刷新失败但已读到数据：保留旧内容，只给一条轻提示（不整页替换）", () => {
+    controllerStub.listError = "读取任务记录失败";
+    controllerStub.hasLoadedTasks = true;
+    controllerStub.filteredCount = 1;
+    controllerStub.visibleTotal = 1;
+    controllerStub.visibleGroups = [{ items: [oneTask], key: "今天" }];
+    render(renderList());
+
+    const notice = document.querySelector('[data-history-notice="refresh-error"]');
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain("刷新失败");
+    /* 旧内容仍在下面 —— 用户上下文不丢。 */
+    expect(screen.getByText("今天")).toBeInTheDocument();
+    expect(screen.queryByText("读取任务记录失败")).toBeNull();
+  });
+
+  it("失败态仍保留筛选条件（筛选那一排照常在）", () => {
+    controllerStub.listError = "读取任务记录失败";
+    render(renderList());
+
+    const group = screen.getByRole("radiogroup", { name: "按状态筛选任务" });
+    expect(group).toBeTruthy();
   });
 });
 

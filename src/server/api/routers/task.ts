@@ -67,6 +67,10 @@ export const taskRouter = createTRPCRouter({
           cursor: z.number().int().min(0).optional().default(0),
           projectId: z.string().optional(),
           media: z.enum(["image", "video", "audio"]).optional(),
+          /** 列表顺序（#5701）：缺省 = 队列口径（sortOrder 降序）；历史页传
+           *  `newest` / `oldest` 时改按最近活动时刻（finishedAt → claimedAt →
+           *  createdAt）排序，分页 cursor（skip）在同一顺序上推进。 */
+          order: z.enum(["newest", "oldest"]).optional(),
           status: z.string().optional(),
           /** 计数口径（#5076）：与行过滤解耦。历史页按状态筛选时行只取该状态，
            *  角标仍需各档全量 —— 传终态全集；不传则与 `status` 同口径（既有调用方不变）。 */
@@ -104,6 +108,7 @@ export const taskRouter = createTRPCRouter({
 
       const scanOnce = async (skip: number, take: number) => {
         const tasks = await taskRepository.listByUser(ctx.user.id, {
+          activityOrder: input.order,
           projectId: input.projectId ?? undefined,
           take,
           skip,
