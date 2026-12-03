@@ -12,6 +12,7 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { isWorkshopInputType, workshopInputLabel } from "~/lib/workshop/remote-model-adapter";
+import type { ModelCapability } from "~/lib/llm/provider-types";
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
 import {
@@ -43,6 +44,17 @@ export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   chat: "对话",
 };
 
+/**
+ * 候选目录的三份取数各自的失败读数（#5709）：null = 这份查询本轮没失败。
+ * 候选是「配置 + 本地工作流 + 模式契约」的并集，任何一份失败都不能被读成
+ * 「真的没有候选」—— 视图按它显示错误 / 部分失败与重试。
+ */
+export type ModelTestCatalogErrors = {
+  config: string | null;
+  contracts: string | null;
+  workflows: string | null;
+};
+
 /** 提示词的常用随机样本（ISSUE #3742：随机按钮从这里取）。 */
 export const PROMPT_PRESETS = [
   "一只柯基犬在草地上奔跑，阳光明媚，毛发细节丰富，照片级真实感",
@@ -62,6 +74,22 @@ export function randomPromptFor(rand: () => number = Math.random): string {
 /** 表单值：按统一输入类型收值。数字类（multiple / duration / seed）也先存
  *  字符串 —— 输入中途不能被 Number("") 折成 0，组装时再转。 */
 export type ModelTestValues = Partial<Record<WorkshopInputType, string>>;
+
+/** 对话测试的采样参数（与图片 / 视频工作流输入分开）。 */
+export type ChatParameters = {
+  maxTokens: number;
+  systemPrompt: string;
+  temperature: number;
+  topP: number;
+};
+
+/** 商业 playground 常用默认值；恢复默认也回到这份。 */
+export const DEFAULT_CHAT_PARAMETERS: ChatParameters = {
+  maxTokens: 2048,
+  systemPrompt: "",
+  temperature: 0.7,
+  topP: 1,
+};
 
 /** 统一输入值的白名单过滤（#4841 起两处共用同一条判据）：只收测试页承接的
  *  输入类型、且值是非空字符串。JSON 粘贴侧（use-model-test-json）与历史页
@@ -347,6 +375,8 @@ export function sizeSpecToValues(spec: SizeSpec, scene: SizeScene): ModelTestVal
  *  按 kind 过滤。 */
 export type TestCandidate = {
   baseUrl: string | null;
+  /** 模型明确声明的能力；未知时不伪装成已验证支持。 */
+  capabilities?: ReadonlyArray<ModelCapability>;
   kind: string;
   local: boolean;
   name: string;
@@ -411,6 +441,42 @@ export function unencapsulatedWorkflowsForKind(
     const name = workflow.modelTags.find((tag) => tag.trim() !== "")?.trim() ?? "";
     return name === "" ? [] : [{ id: workflow.id, name }];
   });
+}
+
+/** 工作流来源的统一短标签（与模型树来源目录同口径）。 */
+export const MODEL_TEST_SOURCE_LABELS = {
+  cloud: "云端",
+  disk: "磁盘",
+  local: "本地",
+  official: "官方",
+  remote: "远端",
+} as const;
+
+/** 当前被测对象的完整身份：用途 + 模式 + 模型名 + 来源。 */
+export function modelTestIdentity(args: {
+  candidateLabels: Record<string, string>;
+  kind: ModelTestKind;
+  mode: string;
+  selectedCandidate: TestCandidate | null;
+  selectedModel: string;
+}): string {
+  const { candidateLabels, kind, mode, selectedCandidate, selectedModel } = args;
+  if (selectedModel === "") {
+    return "未选择模型";
+  }
+  const modelName =
+    candidateLabels[selectedModel] ??
+    (selectedCandidate === null ? selectedModel : candidateLabel(selectedCandidate));
+  const workflow = selectedCandidate?.workflow;
+  const source =
+    workflow === undefined
+      ? selectedCandidate?.local === true
+        ? MODEL_TEST_SOURCE_LABELS.local
+        : MODEL_TEST_SOURCE_LABELS.remote
+      : MODEL_TEST_SOURCE_LABELS[workflow.source];
+  return [MODEL_TEST_KIND_LABELS[kind], mode === "" ? null : mode, modelName, source]
+    .filter((part): part is string => part !== null && part !== "")
+    .join(" · ");
 }
 
 /** 下拉选项的显示名索引：同名模型仍只显示模型名，来源由树目录承担消歧。 */

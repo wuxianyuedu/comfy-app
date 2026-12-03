@@ -5,6 +5,7 @@
  *  与拖放漏斗；组件只留状态对象和 JSX。**只接受 ComfyUI 原始工作流格式（RAW）**：
  *  API 格式不是本应用支持的导入形态，RAW 转可执行 API 图由 comfy-cli 执行时完成。 */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeNeedle } from "~/lib/list-filter";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useDropZone } from "~/components/ui/use-drop-zone";
 import { runAsyncAction } from "~/lib/async-action";
@@ -20,6 +21,8 @@ export type UseWorkflowImportArgs = {
     RouterInputs["workflow"]["create"],
     RouterOutputs["workflow"]["create"]
   >;
+  /** 现有工作流名（用于批量导入同名冲突检测）。 */
+  existingNames?: Array<string>;
   load: () => Promise<void> | void;
 };
 
@@ -27,7 +30,15 @@ export type UseWorkflowImportArgs = {
 // （#4827）也要接系统文件拖入，同一套「只认 Files / 计数防闪 / 多文件报错」
 // 不许抄第二份（§12.18 / §12.12）。本文件只保留「收到文件怎么处理」那一半。
 
-export function useWorkflowImport({ createMut, load }: UseWorkflowImportArgs) {
+export type BatchImportStrategy = "skip" | "rename" | "overwrite";
+export type BatchImportResult = {
+  file: string;
+  message: string;
+  name: string;
+  status: "success" | "failed" | "skipped";
+};
+
+export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWorkflowImportArgs) {
   // ── 导入面板状态 ──
   const [showImport, setShowImport] = useState(false);
   const [importName, setImportName] = useState("");
@@ -73,6 +84,15 @@ export function useWorkflowImport({ createMut, load }: UseWorkflowImportArgs) {
     setImportErr("");
     setImportWarn([]);
     setShowImport(true);
+  }, []);
+
+  // #5738：批量/文件夹导入（多文件逐条处理，结果汇总）。
+  const [batchStrategy, setBatchStrategy] = useState<BatchImportStrategy>("rename");
+  const [batchResults, setBatchResults] = useState<Array<BatchImportResult>>([]);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const batchCancelRef = useRef(false);
+  const cancelBatch = useCallback(() => {
+    batchCancelRef.current = true;
   }, []);
 
   const handleImport = useCallback(async () => {
@@ -146,6 +166,96 @@ export function useWorkflowImport({ createMut, load }: UseWorkflowImportArgs) {
     );
   }, [importName, importModes, importDefaultMode, importJson, load, createMut, importBusy]);
 
+  const handlePickedFiles = useCallback(
+    async (files: Array<File>) => {
+      const picked = files.filter((f) => /\.(?:json|workflow)$/i.test(f.name));
+      if (picked.length === 0) {
+        showFileError("未找到可导入的 .json / .workflow 文件");
+        return;
+      }
+      batchCancelRef.current = false;
+      setBatchRunning(true);
+      setBatchResults([]);
+      setImportErr("");
+      setImportWarn([]);
+      setShowImport(true);
+      const known = new Set(existingNames.map((n) => normalizeNeedle(n)).filter(Boolean));
+      const results: Array<BatchImportResult> = [];
+      for (const file of picked) {
+        if (batchCancelRef.current) {
+          results.push({
+            file: file.name,
+            name: file.name,
+            status: "skipped",
+            message: "已取消",
+          });
+          continue;
+        }
+        const baseName = file.name.replace(/\.(?:json|workflow)$/i, "").trim() || "未命名工作流";
+        try {
+          if (file.size > 5 * 1024 * 1024) {
+            throw new Error(
+              `文件过大（${fixed(file.size / 1024 / 1024, 1) ?? "0"} MB），上限 5 MB`,
+            );
+          }
+          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
+          const text = await readFileAsText(file);
+          const parsed = JSON.parse(text) as unknown;
+          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+            throw new Error("不是有效的工作流 JSON（应为对象）");
+          }
+          if (!isRawWorkflowJson(parsed)) {
+            throw new Error("不是 ComfyUI 的工作流(RAW) JSON（缺少 nodes[]）");
+          }
+          let finalName = baseName;
+          const key = finalName.toLowerCase();
+          if (known.has(key)) {
+            if (batchStrategy === "skip") {
+              results.push({
+                file: file.name,
+                name: finalName,
+                status: "skipped",
+                message: "同名已存在，已跳过",
+              });
+              continue;
+            }
+            if (batchStrategy === "rename") {
+              let i = 2;
+              while (known.has(`${baseName} (${i})`.toLowerCase())) i += 1;
+              finalName = `${baseName} (${i})`;
+            } else {
+              // overwrite: 安全起见创建为新副本并标记，避免静默覆盖。
+              let i = 2;
+              while (known.has(`${baseName}（导入 ${i}）`.toLowerCase())) i += 1;
+              finalName = `${baseName}（导入 ${i}）`;
+            }
+          }
+          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
+          await createMut.mutateAsync({
+            name: finalName,
+            modes: [],
+            defaultMode: "",
+            raw: parsed,
+          });
+          known.add(finalName.toLowerCase());
+          results.push({ file: file.name, name: finalName, status: "success", message: "已导入" });
+        } catch (error) {
+          results.push({
+            file: file.name,
+            name: baseName,
+            status: "failed",
+            message: errorText(error, "导入失败"),
+          });
+        }
+        setBatchResults([...results]);
+      }
+      setBatchResults([...results]);
+      setBatchRunning(false);
+      void load();
+    },
+    [batchStrategy, createMut, existingNames, load, showFileError],
+  );
+
   /** 文件入口的统一前处理漏斗（拖入 / 「选择文件」共用）：读文本 → JSON 解析 →
    *  校验是 ComfyUI 原始工作流 → 预填导入面板并打开，让用户确认名称 / 模式后再提交。
    *  刻意复用 `handleImport`（粘贴 JSON）那条提交链路，因此校验、告警与错误出口
@@ -199,9 +309,28 @@ export function useWorkflowImport({ createMut, load }: UseWorkflowImportArgs) {
   );
 
   // 两个投放区共用同一套拖放交互与同一个文件漏斗：列表侧栏（工作流库整片区域）
-  // 与导入面板（面板打开时可直接把文件拖进面板）。
-  const listDropZone = useDropZone(handlePickedFile, showFileError);
-  const panelDropZone = useDropZone(handlePickedFile, showFileError);
+  // 与导入面板（面板打开时可直接把文件拖进面板）。单文件保持预填确认，多文件走批量导入。
+  const onFiles = useCallback(
+    (files: Array<File>) => {
+      if (files.length === 1) {
+        const [file] = files;
+        if (file) void handlePickedFile(file);
+        return;
+      }
+      void handlePickedFiles(files);
+    },
+    [handlePickedFile, handlePickedFiles],
+  );
+  const listDropZone = useDropZone(handlePickedFile, showFileError, {
+    expandDirectories: true,
+    multiple: true,
+    onFiles,
+  });
+  const panelDropZone = useDropZone(handlePickedFile, showFileError, {
+    expandDirectories: true,
+    multiple: true,
+    onFiles,
+  });
 
   return {
     showImport,
@@ -225,6 +354,12 @@ export function useWorkflowImport({ createMut, load }: UseWorkflowImportArgs) {
     handleImport,
     /** 拖入 / 「选择文件」共用的文件漏斗（视图从 input 取到 File 后调它）。 */
     handlePickedFile,
+    handlePickedFiles,
+    batchStrategy,
+    setBatchStrategy,
+    batchResults,
+    batchRunning,
+    cancelBatch,
     /* 列表侧栏投放区 */
     listDragActive: listDropZone.active,
     onListDragOver: listDropZone.onDragOver,

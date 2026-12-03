@@ -108,9 +108,12 @@ function entryFromRemoteRow(
 
 /** 按名取一个远端模型条目的连接参数（apiKey 已在仓库读侧解密；找不到回 null）。
  *  测试页的对话测试（ISSUE #4080）用它按名拼 chat 请求，不重读整份候选。 */
-export async function resolveRemoteModelConnection(
-  name: string,
-): Promise<{ apiKey: string | null; baseUrl: string | null; name: string } | null> {
+export async function resolveRemoteModelConnection(name: string): Promise<{
+  apiKey: string | null;
+  baseUrl: string | null;
+  capabilities: ReadonlyArray<string>;
+  name: string;
+} | null> {
   const [remoteRows, providerRows] = await Promise.all([
     remoteModelRepository.list(),
     llmProviderRepository.list(),
@@ -123,6 +126,7 @@ export async function resolveRemoteModelConnection(
   return {
     apiKey: entry.apiKey ?? null,
     baseUrl: entry.baseUrl ?? null,
+    capabilities: entry.capabilities ?? [],
     name: entry.name,
   };
 }

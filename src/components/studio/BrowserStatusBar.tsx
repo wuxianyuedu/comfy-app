@@ -226,7 +226,7 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
         }}
         variant="ghost"
       >
-        <FolderGit2 className="text-ink-fainter size-[10px] shrink-0" />
+        <FolderGit2 className="text-ink-fainter size-2.5 shrink-0" />
         <span className="text-ink-fainter shrink-0">
           <span className="value-tick" key={copied.on ? "copied" : "dir"}>
             {copied.on ? "已复制" : "目录"}
@@ -271,7 +271,7 @@ function AddressItem({ host, pathname }: { host: string; pathname: string }) {
         }}
         variant="ghost"
       >
-        <Lock className="text-success-strong size-[10px] shrink-0" />
+        <Lock className="text-success-strong size-2.5 shrink-0" />
         <span className="text-ink-fainter shrink-0">
           {/* key 换值即重播动画：连点两次就有两次反馈（与 ShellTabs 同一口径）。 */}
           <span className="value-tick" key={copied.on ? "copied" : "secure"}>
