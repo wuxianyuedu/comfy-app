@@ -976,6 +976,20 @@
   `workflow-mutations.ts`（`setEnabled`）、`src/lib/comfyui/execution-shape.ts`（执行硬闸）、
   `sections/DetailHeader.tsx`（开关 + 已停用徽标）。
 
+#### FR-WF-26 工作流库多选与批量操作（#5733）
+
+- 状态：已上线
+- 需求：工作流库支持多选（行勾选 / 批量模式点行），可「全选当前筛选」与「清空」；
+  批量动作覆盖：启用 / 停用、删除、补模型标签、下载可读清单、导出 JSON 清单。
+- 行为与验收：① 选择集在筛选 / 滚动后保持，全选只作用于当前筛选结果；
+  ② 批量删除先二次确认，并明确只删库记录、不删磁盘原件；逐条汇总成功 / 失败，
+  失败项不当作已删；③ 批量打标签为「并入」原标签，不覆盖；④ 下载 / 导出清单
+  含名称、用途、来源、启用态、模型标签与 id；⑤ 批量动作进行中按钮禁用。
+- 落点：`src/components/studio/workflow-library/hooks/use-workflow-batch.ts`、
+  `src/components/studio/workflow-library/WorkflowBatchBar.tsx`、
+  `src/components/studio/workflow-library/WorkflowListItem.tsx`、
+  `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

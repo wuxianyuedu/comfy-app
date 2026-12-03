@@ -37,6 +37,8 @@ import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
+import { WorkflowBatchBar, WorkflowBatchToggle } from "./WorkflowBatchBar";
+import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
   buildWorkflowTree,
@@ -48,6 +50,20 @@ import {
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
+
+/** 批量模式点行 = 勾选；普通模式 = 打开详情（#5733）。 */
+function pickWorkflowItem(
+  id: string,
+  batch: WorkflowBatchController | undefined,
+  selectionMode: boolean,
+  onSelect: (id: string) => void,
+): void {
+  if (selectionMode && batch !== undefined) {
+    batch.toggleSelected(id);
+    return;
+  }
+  onSelect(id);
+}
 
 function readStoredLayout(): WorkflowTreeLayoutId {
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
@@ -76,6 +92,8 @@ function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsa
 }
 
 type WorkflowLibraryListProps = {
+  batch?: WorkflowBatchController;
+  batchTags?: ReadonlyArray<string>;
   dragActive?: boolean;
   fileErr?: string | null;
   loadError?: string | null;
@@ -89,10 +107,12 @@ type WorkflowLibraryListProps = {
   onRefresh?: () => void;
   onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
+  onToggleSelectionMode?: () => void;
   pendingLoading?: Record<string, boolean>;
   pendingRows?: Array<PendingRow>;
   search: string;
   selectedId?: string | null;
+  selectionMode?: boolean;
   stalled?: boolean;
   workflows: Array<WorkflowRow>;
 };
@@ -203,6 +223,7 @@ function WorkflowGridView({
   onSelect: (id: string) => void;
   sameNameCounts: Map<string, number>;
   selectedId?: string | null;
+  selectionMode?: boolean;
   workflows: Array<WorkflowRow>;
 }) {
   return (
@@ -245,6 +266,7 @@ function WorkflowGridView({
 }
 
 function WorkflowQuickAccess({
+  batch,
   favoriteRows,
   favorites,
   markRecent,
@@ -254,9 +276,11 @@ function WorkflowQuickAccess({
   recentRows,
   sameNameCounts,
   selectedId,
+  selectionMode = false,
   toggleFavorite,
   togglePin,
 }: {
+  batch?: WorkflowBatchController;
   favoriteRows: Array<WorkflowRow>;
   favorites: Record<string, true>;
   markRecent: (id: string) => void;
@@ -266,6 +290,7 @@ function WorkflowQuickAccess({
   recentRows: Array<WorkflowRow>;
   sameNameCounts: Map<string, number>;
   selectedId?: string | null;
+  selectionMode?: boolean;
   toggleFavorite: (id: string) => void;
   togglePin: (id: string) => void;
 }) {
@@ -284,12 +309,16 @@ function WorkflowQuickAccess({
           <p className="text-ink-faint text-2xs px-1 font-medium">{group.label}</p>
           {group.rows.map((row) => (
             <WorkflowListItem
+              batchSelected={batch?.selectedIds.has(row.id) ?? false}
               favorite={!!favorites[row.id]}
               key={`${group.key}:${row.id}`}
               level={1}
               onClick={() => {
                 markRecent(row.id);
-                onSelect(row.id);
+                pickWorkflowItem(row.id, batch, selectionMode, onSelect);
+              }}
+              onToggleBatch={() => {
+                batch?.toggleSelected(row.id);
               }}
               onToggleFavorite={() => {
                 toggleFavorite(row.id);
@@ -300,6 +329,7 @@ function WorkflowQuickAccess({
               pinned={!!pinned[row.id]}
               sameNameCount={sameNameCounts.get(normalizeNeedle(row.name)) ?? 1}
               selected={selectedId === row.id}
+              selectionMode={selectionMode}
               tabIndex={-1}
               workflow={row}
             />
@@ -470,6 +500,10 @@ function useWorkflowListUiState() {
 export function WorkflowLibraryList({
   workflows,
   pendingRows = [],
+  batch,
+  batchTags = [],
+  selectionMode = false,
+  onToggleSelectionMode,
   selectedId,
   search,
   onSearchChange,
@@ -572,11 +606,15 @@ export function WorkflowLibraryList({
   const renderTreeRow = (row: (typeof flatRows)[number]) =>
     row.kind === "leaf" ? (
       <WorkflowListItem
+        batchSelected={batch?.selectedIds.has(row.workflow.id) ?? false}
         favorite={!!favorites[row.workflow.id]}
         level={row.depth + 1}
         onClick={() => {
           markRecent(row.workflow.id);
-          onSelect(row.workflow.id);
+          pickWorkflowItem(row.workflow.id, batch, selectionMode, onSelect);
+        }}
+        onToggleBatch={() => {
+          batch?.toggleSelected(row.workflow.id);
         }}
         onToggleFavorite={() => {
           toggleFavorite(row.workflow.id);
@@ -587,6 +625,7 @@ export function WorkflowLibraryList({
         pinned={!!pinned[row.workflow.id]}
         sameNameCount={sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1}
         selected={selectedId === row.workflow.id}
+        selectionMode={selectionMode}
         tabIndex={-1}
         workflow={row.workflow}
       />
@@ -643,8 +682,10 @@ export function WorkflowLibraryList({
           <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
           <StorageUsageLine id="workflow-library-db" usage={usage.database} />
         </div>
+        {!empty && onToggleSelectionMode !== undefined && (
+          <WorkflowBatchToggle onToggle={onToggleSelectionMode} selectionMode={selectionMode} />
+        )}
       </div>
-
       {dragActive && (
         <p
           className="border-info/30 bg-info/10 text-info-strong text-2xs border-b px-3 py-1.5 text-center"
@@ -661,6 +702,14 @@ export function WorkflowLibraryList({
           ⚠ {fileErr}
         </p>
       )}
+      {selectionMode && batch !== undefined && !empty && (
+        <WorkflowBatchBar
+          batch={batch}
+          currentIds={workflows.map((row) => row.id)}
+          onExit={onToggleSelectionMode ?? (() => undefined)}
+          tags={batchTags}
+        />
+      )}
 
       {!empty && (
         <WorkflowListToolbar
@@ -670,7 +719,6 @@ export function WorkflowLibraryList({
           viewMode={viewMode}
         />
       )}
-
       <div className="flex-1 overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
         {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
             就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
@@ -786,6 +834,7 @@ export function WorkflowLibraryList({
         ) : (
           <div className="flex flex-col gap-3">
             <WorkflowQuickAccess
+              batch={batch}
               favoriteRows={favoriteRows}
               favorites={favorites}
               markRecent={markRecent}
@@ -795,6 +844,7 @@ export function WorkflowLibraryList({
               recentRows={recentRows}
               sameNameCounts={sameNameCounts}
               selectedId={selectedId}
+              selectionMode={selectionMode}
               toggleFavorite={toggleFavorite}
               togglePin={togglePin}
             />
