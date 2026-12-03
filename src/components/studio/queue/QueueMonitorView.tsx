@@ -308,13 +308,13 @@ function QueueBatchBar({ c }: { c: QueueMonitorController }) {
       <span className="text-ink-muted">已选 {c.selectedIds.size} 条（当前已加载）</span>
       <Button
         className="h-auto px-2 py-1"
-        onClick={() =>
+        onClick={() => {
           c.selectAllLoaded(
             c.loadedCount > 0
               ? [...c.runningRows, ...c.queued.map((e) => e.row), ...c.recent].map((r) => r.id)
               : [],
-          )
-        }
+          );
+        }}
         size="xs"
         variant="outline"
       >

@@ -5,6 +5,7 @@
 import "server-only";
 
 import { db } from "~/lib/db";
+import { clamp } from "~/lib/clamp";
 import { isRecord } from "~/lib/is-record";
 import { task, taskImage, type Task, type TaskImage } from "~/server/db/schema";
 import { NotFoundError } from "./errors";
@@ -526,8 +527,10 @@ export class TaskRepository extends DrizzleRepository<Task> {
       .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
     const fromIndex = rows.findIndex((row) => row.id === id);
     if (fromIndex === -1) return "not-queued";
+    const movedRow = rows[fromIndex];
+    if (!movedRow) return "not-queued";
     const desired =
-      targetPosition === undefined ? 0 : Math.max(0, Math.min(rows.length - 1, targetPosition - 1));
+      targetPosition === undefined ? 0 : clamp(targetPosition - 1, 0, rows.length - 1);
     if (fromIndex === desired) return "already-first";
 
     const without = rows.filter((row) => row.id !== id);
@@ -546,20 +549,16 @@ export class TaskRepository extends DrizzleRepository<Task> {
       if (!(nextSortOrder > prev.sortOrder && nextSortOrder < next.sortOrder)) {
         // 间隙不足时整体重排，保持目标相对顺序。
         const reordered = [...without];
-        reordered.splice(desired, 0, rows[fromIndex]!);
+        reordered.splice(desired, 0, movedRow);
         await db.transaction(async (tx) => {
           for (let i = 0; i < reordered.length; i += 1) {
+            const item = reordered[i];
+            if (!item) continue;
             // oxlint-disable-next-line no-await-in-loop -- 事务内顺序写入，保证 sortOrder 连续
             await tx
               .update(task)
               .set({ sortOrder: i + 1 })
-              .where(
-                and(
-                  eq(task.id, reordered[i]!.id),
-                  eq(task.userId, userId),
-                  eq(task.status, "QUEUED"),
-                ),
-              );
+              .where(and(eq(task.id, item.id), eq(task.userId, userId), eq(task.status, "QUEUED")));
           }
         });
         const stillQueued = await db
@@ -570,7 +569,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
         return stillQueued.length > 0 ? "moved" : "not-queued";
       }
     } else {
-      nextSortOrder = rows[fromIndex]!.sortOrder;
+      nextSortOrder = movedRow.sortOrder;
     }
 
     const updated = await db

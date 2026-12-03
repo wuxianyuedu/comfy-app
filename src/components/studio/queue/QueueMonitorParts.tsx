@@ -18,6 +18,7 @@ import {
 import { RequestDetailSection } from "~/components/workshop/ModelTestRequestDetail";
 import { TaskLogTimeline } from "~/components/studio/logs/TaskLogTimeline";
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { SectionLabel } from "~/components/ui/section-label";
 import { FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
@@ -29,6 +30,7 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { displayValue } from "~/lib/display-value";
+import { isKeyIn } from "~/lib/keyboard";
 import { formatDurationMs } from "~/lib/progress";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { isTerminalTaskStatus, taskStatusLabel } from "~/lib/task-state";
@@ -133,22 +135,22 @@ export function QueueOverview({
   const onRadioKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
       const last = QUEUE_STATUS_FILTER_OPTIONS.length - 1;
-      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      if (isKeyIn(event.key, ["ArrowRight", "ArrowDown"])) {
         event.preventDefault();
         moveRadio(index >= last ? 0 : index + 1);
         return;
       }
-      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      if (isKeyIn(event.key, ["ArrowLeft", "ArrowUp"])) {
         event.preventDefault();
         moveRadio(index <= 0 ? last : index - 1);
         return;
       }
-      if (event.key === "Home") {
+      if (isKeyIn(event.key, ["Home"])) {
         event.preventDefault();
         moveRadio(0);
         return;
       }
-      if (event.key === "End") {
+      if (isKeyIn(event.key, ["End"])) {
         event.preventDefault();
         moveRadio(last);
       }
@@ -238,17 +240,15 @@ export function QueueOverview({
       <div aria-label="队列概览" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {metrics.map(({ chip, filter, icon: Icon, label, title, value }) => {
           const selected = statusFilter === filter;
-          return (
-            <button
-              aria-label={`${label} ${String(value)}，点击按${label}筛选`}
-              aria-pressed={selected}
-              className={`border-border bg-card flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-colors ${selected ? "border-primary/40 bg-primary/5" : "hover:border-border-strong"}`}
+          const card = (
+            <Button
+              aria-label={`${label} ${String(value)}，${selected ? "当前筛选" : "点击筛选"}`}
+              className={`border-border bg-card flex h-auto items-center justify-start gap-3.5 rounded-2xl border p-4 text-left font-normal transition-colors ${selected ? "border-primary/40 bg-primary/5" : "hover:border-border-strong hover:bg-card"}`}
               key={label}
               onClick={() => {
                 onStatusChange(filter);
               }}
-              title={title}
-              type="button"
+              variant="ghost"
             >
               <span
                 className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${chip}`}
@@ -261,7 +261,14 @@ export function QueueOverview({
                 </span>
                 <span className="text-ink-faint mt-1 block text-xs">{label}</span>
               </span>
-            </button>
+            </Button>
+          );
+          return title ? (
+            <Hint key={label} label={title}>
+              {card}
+            </Hint>
+          ) : (
+            card
           );
         })}
       </div>
@@ -395,22 +402,22 @@ export const QueueRowLine = memo(function QueueRowLine({
         <span className="text-ink-faint w-16 shrink-0 text-xs tabular-nums">
           <TimeAgo fallback="时间未知" value={(row.finishedAt ?? row.createdAt).getTime()} />
         </span>
-        <span className="text-ink-fainter text-3xs shrink-0 font-mono" title={row.id}>
-          {shortTaskId(row.id)}
-        </span>
-        {etaText ? (
-          <span className="text-ink-faint text-2xs shrink-0 tabular-nums" title={etaText}>
-            {etaText}
+        <Hint label={row.id}>
+          <span className="text-ink-fainter text-3xs shrink-0 font-mono">
+            {shortTaskId(row.id)}
           </span>
+        </Hint>
+        {etaText ? (
+          <span className="text-ink-faint text-2xs shrink-0 tabular-nums">{etaText}</span>
         ) : null}
         {terminal ? (
           row.cover ? (
             <a
+              aria-label={row.outputCount > 1 ? `查看产物（共 ${row.outputCount} 个）` : "查看产物"}
               className="border-border bg-canvas-deep relative block size-10 shrink-0 overflow-hidden rounded-md border"
               href={row.cover}
               rel="noreferrer"
               target="_blank"
-              title={row.outputCount > 1 ? `查看产物（共 ${row.outputCount} 个）` : "查看产物"}
             >
               <MediaThumbnail className="h-full w-full object-cover" src={row.cover} />
               {row.outputCount > 1 ? (
