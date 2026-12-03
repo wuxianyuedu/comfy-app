@@ -15,6 +15,7 @@ import { WorkflowLibraryHeader } from "./WorkflowLibraryHeader";
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
 import { WorkflowLibraryDetail } from "./WorkflowLibraryDetail";
 import { LocalConflictDialog } from "./sections/LocalConflictDialog";
+import { OnlineCopyConfirmDialog } from "./sections/OnlineCopyConfirmDialog";
 import { useWorkflowLibrary } from "./hooks/use-workflow-library";
 
 /**
@@ -73,10 +74,16 @@ export function WorkflowLibrary() {
           c.setShowModelManager(true);
         }}
         onModelFilterChange={c.setModelFilter}
+        onSortByChange={c.setSortBy}
+        onSortDirToggle={() => {
+          c.setSortDir(c.sortDir === "asc" ? "desc" : "asc");
+        }}
         onSourceFilterChange={c.setSourceFilter}
         onToggleAnimePack={c.toggleAnimePack}
         onToggleImport={c.toggleImport}
         onTypeFilterChange={c.setTypeFilter}
+        sortBy={c.sortBy}
+        sortDir={c.sortDir}
         sourceCounts={c.sourceCounts}
         sourceFilter={c.sourceFilter}
         typeCounts={c.typeCounts}
@@ -117,11 +124,25 @@ export function WorkflowLibrary() {
           open
         />
       )}
+      <OnlineCopyConfirmDialog
+        onCancel={c.closeOnlineCopyConfirm}
+        onCreateNew={() => {
+          void c.resolveOnlineCopyConfirm("create-new");
+        }}
+        onOverwrite={() => {
+          void c.resolveOnlineCopyConfirm("overwrite");
+        }}
+        open={c.onlineCopyConfirm !== null}
+        state={c.onlineCopyConfirm}
+      />
 
       {/* 动作失败提示：只有用户点「重试」才消失（§17.5.4），
        *  否则防抖期内的后台拉取一成功就会把它吞掉。 */}
       {c.actionError !== null && c.actionError !== "" && (
-        <div className="border-destructive/25 bg-destructive/8 text-destructive flex items-start gap-2 border-b px-5 py-2.5 text-xs">
+        <div
+          className="border-destructive/25 bg-destructive/8 text-destructive flex items-start gap-2 border-b px-5 py-2.5 text-xs"
+          role="alert"
+        >
           <span className="font-semibold">⚠</span>
           <span className="min-w-0 flex-1">{c.actionError}</span>
           <Button
@@ -138,7 +159,10 @@ export function WorkflowLibrary() {
       {c.loadError !== null &&
         c.loadError !== "" &&
         (c.actionError === null || c.actionError === "") && (
-          <div className="border-warning/25 bg-warning/8 text-warning-strong flex items-start gap-2 border-b px-5 py-2.5 text-xs">
+          <div
+            className="border-warning/25 bg-warning/8 text-warning-strong flex items-start gap-2 border-b px-5 py-2.5 text-xs"
+            role="alert"
+          >
             <span className="font-semibold">⚠</span>
             <span className="min-w-0 flex-1">{c.loadError}</span>
             {/* #4464：加载失败横幅同样给重试入口（列表非空时的后台刷新失败，
