@@ -271,7 +271,7 @@ function RunningCard({ c, running }: { c: QueueMonitorController; running: Runni
           className="border-border rounded-lg"
           disabled={c.isBusy(running.id)}
           onClick={() => {
-            void c.cancel(running.id, running.workflowName, "RUNNING");
+            c.cancel(running.id, running.workflowName, "RUNNING");
           }}
           size="xs"
           variant="outline"
@@ -589,7 +589,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
   );
   const handleCancel = useCallback(
     (row: QueueRow) => {
-      void cancel(row.id, row.workflowName, row.status);
+      cancel(row.id, row.workflowName, row.status);
     },
     [cancel],
   );
@@ -819,7 +819,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
                           className="border-border rounded-lg"
                           disabled={c.isBusy(row.id)}
                           onClick={() => {
-                            void c.cancel(row.id, row.workflowName, row.status);
+                            c.cancel(row.id, row.workflowName, row.status);
                           }}
                           size="xs"
                           variant="outline"

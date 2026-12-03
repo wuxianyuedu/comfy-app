@@ -336,7 +336,7 @@ describe("useQueueMonitor", () => {
     mockedCancel.mockResolvedValue(undefined);
     const { result } = renderHook(() => useQueueMonitor());
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      result.current.cancel("early", "先提交的工作流");
     });
     expect(result.current.cancelConfirm).toEqual({
       id: "early",
@@ -358,7 +358,7 @@ describe("useQueueMonitor", () => {
     mockedCancel.mockRejectedValue(new Error("后端无响应"));
     const { result } = renderHook(() => useQueueMonitor());
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      result.current.cancel("early", "先提交的工作流");
     });
     await act(async () => {
       await result.current.confirmCancel();
@@ -376,7 +376,7 @@ describe("useQueueMonitor", () => {
     mockedCancel.mockRejectedValue(new Error(""));
     const { result } = renderHook(() => useQueueMonitor());
     await act(async () => {
-      await result.current.cancel("early", "先提交的工作流");
+      result.current.cancel("early", "先提交的工作流");
     });
     await act(async () => {
       await result.current.confirmCancel();

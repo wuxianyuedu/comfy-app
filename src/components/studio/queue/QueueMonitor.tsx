@@ -24,7 +24,7 @@ export function QueueMonitor({ onOpenComfyui }: { onOpenComfyui: () => void }) {
           key={c.logRow.id}
           onClose={c.closeLog}
           onRequestCancel={(task) => {
-            void c.cancel(task.id, task.workflowName ?? "（未知工作流）", task.status);
+            c.cancel(task.id, task.workflowName ?? "（未知工作流）", task.status);
           }}
           task={c.logRow}
         />
