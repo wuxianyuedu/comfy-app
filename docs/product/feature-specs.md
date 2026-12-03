@@ -225,6 +225,22 @@
 - 落点：`src/components/studio/HomePage.tsx`、`src/app/workspace/page.tsx`、
   `src/components/studio/WorkspaceViewStack.tsx`
 
+#### FR-WS-14 首次使用引导（正式包开箱流程，#5862）
+
+- 状态：已上线
+- 需求：拿到正式包首次进入工作区时，给出从「刚装好」到「能生成第一张图」的分步引导：
+  开始（说明需要 ComfyUI + 至少一个工作流，模型可选）→ 创作后端 → 模型（可选）→
+  工作流 → 完成（新建项目 / 去历史）。
+- 行为与验收：① 无本地完成标记时自动打开一次；完成或跳过写
+  `comfyapp:onboarding:v1`，之后不再自动弹出；② 每一步显示**当前真实状态**
+  （ComfyUI 已配置 / 运行中、模型数、工作流数），可「刷新检测」；③ 「去配置」
+  直达设置对应分区或 ComfyUI / 工作流库，跳转即关闭引导、不写完成标记，可从首页
+  「使用引导」重开；④ 未配置如实显示，不把空态当成功；全部跳过也不拦人；
+  ⑤ 完成页在 ComfyUI 运行且有工作流时给「条件齐了」结论，否则列出未完成项。
+- 落点：`src/components/studio/onboarding/OnboardingWizard.tsx`、
+  `src/components/studio/onboarding/use-onboarding.ts`、
+  `src/app/workspace/page.tsx`、`src/components/studio/HomePage.tsx`
+
 ## 2. 账号与访问（FR-AU）
 
 #### FR-AU-01 邮箱注册 / 登录
