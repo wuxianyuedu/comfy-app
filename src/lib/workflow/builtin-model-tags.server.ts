@@ -15,11 +15,7 @@ import { workflowModelTagRepository } from "~/lib/core/repository";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { atomicWriteTextIfChanged } from "~/lib/workshop/atomic-write.server";
 
-import {
-  BUILTIN_MODEL_TAG_NAMES,
-  parseBuiltinModelTagRegistry,
-  type BuiltinModelTagRegistry,
-} from "./builtin-model-tags";
+import { BUILTIN_MODEL_TAG_NAMES, parseBuiltinModelTagRegistry } from "./builtin-model-tags";
 
 /** 注册表相对仓库根的路径（开发版写这里；正式包读不到时回落编译进包的那份）。 */
 export const BUILTIN_MODEL_TAGS_REL_PATH = "src/lib/workflow/builtin-model-tags.json";
@@ -68,6 +64,18 @@ export async function ensureBuiltinModelTags(
   }
 }
 
+/** 把一组名字整体写回注册表：先整份校验，再原子落盘，不留半截状态。 */
+async function writeRegistryNames(root: string, names: ReadonlyArray<string>): Promise<void> {
+  const parsed = parseBuiltinModelTagRegistry({ version: 1, tags: [...names] });
+  if (parsed === null) {
+    throw new Error("内置标签名不合法（空名、超长或大小写重复）");
+  }
+  await atomicWriteTextIfChanged(
+    path.join(/*turbopackIgnore: true*/ root, BUILTIN_MODEL_TAGS_REL_PATH),
+    `${JSON.stringify(parsed, null, 2)}\n`,
+  );
+}
+
 /**
  * 开发版专用：把一个名字写进入库的内置注册表，并为当前用户补种。
  *
@@ -103,19 +111,109 @@ export async function addBuiltinModelTag(input: {
   if (userTwin !== undefined) {
     throw new Error(`已有同名（大小写不同）的用户标签「${userTwin.name}」，请先改名或删除`);
   }
-  const registry: BuiltinModelTagRegistry = {
-    version: 1,
-    tags: [...current, name],
-  };
-  const parsed = parseBuiltinModelTagRegistry(registry);
-  if (parsed === null) {
-    throw new Error(`内置标签名不合法：${name}`);
+  const next = [...current, name];
+  await writeRegistryNames(root, next);
+  await ensureBuiltinModelTags(input.userId, next);
+  return { added: true, names: next, relPath: BUILTIN_MODEL_TAGS_REL_PATH };
+}
+
+/**
+ * 开发版专用：重命名一条内置标签（#5848）。
+ *
+ * 注册表是分类的唯一权威：改名必须先把名字换掉，否则下次 `list` 会把旧名
+ * 补种回来、新名又不算内置。数据库行按 id 改名（`repository.rename`），绑定
+ * 表引用 id 且外键 cascade ⇒ 已绑定工作流的引用天然跟着迁，不需要单独搬。
+ * 写注册表与改库之间没有跨存储事务：注册表先落、库失败时回滚注册表，
+ * 让「已经改了名但绑定没迁」这种半截状态不会残留。
+ */
+export async function renameBuiltinModelTag(input: {
+  newName: string;
+  oldName: string;
+  root?: string;
+  userId: string;
+}): Promise<{ names: Array<string>; relPath: string; renamed: boolean }> {
+  const root = input.root ?? process.cwd();
+  if (!isDevCheckout(root)) {
+    throw new Error("改名内置模型只在开发检出可用（这份检出里没有 scripts/dev-launcher.mjs）。");
   }
-  const text = `${JSON.stringify(parsed, null, 2)}\n`;
-  await atomicWriteTextIfChanged(
-    path.join(/*turbopackIgnore: true*/ root, BUILTIN_MODEL_TAGS_REL_PATH),
-    text,
+  const oldName = input.oldName.trim();
+  const newName = input.newName.trim();
+  if (oldName === newName) {
+    return {
+      renamed: false,
+      names: await readBuiltinModelTagNames(root),
+      relPath: BUILTIN_MODEL_TAGS_REL_PATH,
+    };
+  }
+  const current = await readBuiltinModelTagNames(root);
+  if (!current.includes(oldName)) {
+    throw new Error(`内置标签「${oldName}」不存在`);
+  }
+  if (current.includes(newName)) {
+    throw new Error(`内置标签「${newName}」已存在`);
+  }
+  const caseTwin = current.find((name) => name.toLowerCase() === newName.toLowerCase());
+  if (caseTwin !== undefined) {
+    throw new Error(`内置标签已有同名（大小写不同）的「${caseTwin}」`);
+  }
+  const existing = await workflowModelTagRepository.listByUser(input.userId);
+  const userTwin = existing.find(
+    (tag) => tag.name !== oldName && tag.name.toLowerCase() === newName.toLowerCase(),
   );
-  await ensureBuiltinModelTags(input.userId, parsed.tags);
-  return { added: true, names: parsed.tags, relPath: BUILTIN_MODEL_TAGS_REL_PATH };
+  if (userTwin !== undefined) {
+    throw new Error(`已有同名（大小写不同）的用户标签「${userTwin.name}」，请先改名或删除`);
+  }
+
+  /* 当前用户可能还没 list 过（库里没这行）：按注册表补种后再改名，保证
+   * 返回给前端的 tag 一定存在，也避免「只改了注册表、本机却没有这行」。 */
+  await ensureBuiltinModelTags(input.userId, [oldName]);
+  const row = await workflowModelTagRepository.findByUserAndName(input.userId, oldName);
+  if (row === null) {
+    throw new Error(`内置标签「${oldName}」补种后仍找不到，无法改名`);
+  }
+
+  const next = current.map((name) => (name === oldName ? newName : name));
+  await writeRegistryNames(root, next);
+  try {
+    await workflowModelTagRepository.rename(row.id, newName);
+  } catch (error) {
+    await writeRegistryNames(root, current);
+    throw error;
+  }
+  return { renamed: true, names: next, relPath: BUILTIN_MODEL_TAGS_REL_PATH };
+}
+
+/**
+ * 开发版专用：删除一条内置标签（#5848）。
+ *
+ * 注册表先移除（否则 `list` 会把它补种回来），再删数据库行 —— 绑定表外键
+ * `onDelete: cascade`，删行即解绑，与用户标签删除同语义。库失败时回滚注册表。
+ */
+export async function removeBuiltinModelTag(input: {
+  name: string;
+  root?: string;
+  userId: string;
+}): Promise<{ names: Array<string>; relPath: string; removed: boolean }> {
+  const root = input.root ?? process.cwd();
+  if (!isDevCheckout(root)) {
+    throw new Error("删除内置模型只在开发检出可用（这份检出里没有 scripts/dev-launcher.mjs）。");
+  }
+  const name = input.name.trim();
+  const current = await readBuiltinModelTagNames(root);
+  if (!current.includes(name)) {
+    return { removed: false, names: current, relPath: BUILTIN_MODEL_TAGS_REL_PATH };
+  }
+
+  const next = current.filter((entry) => entry !== name);
+  await writeRegistryNames(root, next);
+  try {
+    const existing = await workflowModelTagRepository.findByUserAndName(input.userId, name);
+    if (existing !== null) {
+      await workflowModelTagRepository.deleteById(existing.id);
+    }
+  } catch (error) {
+    await writeRegistryNames(root, current);
+    throw error;
+  }
+  return { removed: true, names: next, relPath: BUILTIN_MODEL_TAGS_REL_PATH };
 }
