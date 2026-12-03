@@ -290,11 +290,11 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
     >
-      {/* 左缘状态短条：只与首行等高、颜色即状态语义（ISSUE #4630）——
-          整卡通高的粗边条让每张卡都像「被标了一刀」，缩短后只做状态提示。
-          状态的读屏文本挂在卡内（角标圆点已按用户反馈撤掉）。 */}
+      {/* 左缘状态短条：颜色即状态语义（ISSUE #4630）——整卡通高的粗边条让每张卡
+          都像「被标了一刀」，缩短后只做状态提示。**它只是辅助线索**：状态另有
+          一份可见文字（首行那枚状态标签，#5698 / WCAG 2.1 SC 1.4.1 不许只靠
+          颜色传达信息），所以这里不再挂 sr-only 文本（会与可见文字重复朗读）。 */}
       <div aria-hidden className={`absolute top-3 left-0 h-5 w-1 rounded-r-full ${st.toneCls}`} />
-      <span className="sr-only">{st.label}</span>
 
       <div className="flex flex-col gap-2 py-3 pr-3 pl-4">
         {/* ── 首行：模式 + 模型 + 时间 ── 固定一排不换行（用户反馈 #4710）。 */}
@@ -304,6 +304,14 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               {clampPct(progress)}%
             </span>
           )}
+          {/* 状态文字：**可见**、不依赖颜色（#5698）。左缘色条退为辅助线索，
+              两处颜色同出 `history-utils` 的 `STATUS_STYLE`（状态 → 语义色单点）。 */}
+          <span
+            className={`${st.textCls} text-3xs shrink-0 font-medium`}
+            data-slot="history-task-status"
+          >
+            {st.label}
+          </span>
           <span className="bg-subtle text-ink-muted text-2xs shrink-0 rounded-full px-2 py-0.5">
             {modeLabelOf(task.type)}
           </span>

@@ -12,7 +12,15 @@ export type StatusStyle = {
   isActive: boolean;
   label: string;
   showProgress: boolean;
-  // 状态语义色（bg 档）：左缘短条与头像状态角标共用同一出处（状态 → 配色单点）
+  /**
+   * 状态语义色（**文字档**，#5698）：卡上那枚可见状态文字用它。
+   * 左缘色条只是**辅助**线索 —— 只靠颜色传达状态违反 WCAG 2.1 SC 1.4.1
+   * （色觉障碍用户读不出「已完成 / 失败 / 已取消」），所以状态必须有一份
+   * 不依赖颜色的可见线索（这里就是状态文字本身）。两档色都取语义 token，
+   * 明暗两态各自达标，不另写一色。
+   */
+  textCls: string;
+  /** 状态语义色（bg 档）：左缘短条与头像状态角标共用同一出处（状态 → 配色单点） */
   toneCls: string;
 };
 
@@ -26,6 +34,7 @@ export type StatusStyle = {
 export const QUEUED_STATUS_STYLE: StatusStyle = {
   label: "排队中",
   toneCls: "bg-info",
+  textCls: "text-info-strong",
   isActive: true,
   showProgress: false,
 };
@@ -35,18 +44,21 @@ export const STATUS_STYLE: Record<string, StatusStyle> = {
   RUNNING: {
     label: "生成中",
     toneCls: "bg-primary",
+    textCls: "text-primary-strong",
     isActive: true,
     showProgress: true,
   },
   SUCCEEDED: {
     label: "已完成",
     toneCls: "bg-success",
+    textCls: "text-success-strong",
     isActive: false,
     showProgress: false,
   },
   FAILED: {
     label: "失败",
     toneCls: "bg-destructive",
+    textCls: "text-danger-strong",
     isActive: false,
     showProgress: false,
     failureSuggestion: (err) => suggestFix(err),
@@ -54,6 +66,7 @@ export const STATUS_STYLE: Record<string, StatusStyle> = {
   CANCELLED: {
     label: "已取消",
     toneCls: "bg-gray-500",
+    textCls: "text-ink-faint",
     isActive: false,
     showProgress: false,
   },
