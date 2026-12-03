@@ -181,7 +181,14 @@ export function WorkflowBatchBar({
             ))}
           </div>
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setTagOpen(false)} size="sm" type="button" variant="ghost">
+            <Button
+              onClick={() => {
+                setTagOpen(false);
+              }}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
               取消
             </Button>
             <Button
