@@ -2505,6 +2505,8 @@
   ⑤ 卡片可勾选，勾选后的集合作为批量生图目标；选择模式提供「全选当前筛选 /
   反选 / 清空」与「已选 N / 当前 M」计数，Shift 点击按当前结果范围加选；
   选择集跨筛选 / 滚动保留，全选与反选只作用于当前筛选结果（#5815）。
+  ⑥ 网格按 60 个一页分页，首屏只渲染当前页；筛选 / 搜索后回到第一页，
+  分页条显示「第 X / Y 页 · 每页 60 个 · 共 N 个角色」（#5814）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
   `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）

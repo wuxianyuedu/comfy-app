@@ -8,7 +8,7 @@
  * 网格：竖版立绘卡。取数与业务规则在 `useCharacterLibrary`，本文件只做组合与
  * 弹层编排（规范 17 §17.2 第④层）。
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Gauge, History, RefreshCw, Search, Sparkles, UserPlus, Users, Wand2 } from "lucide-react";
 
 import { DocumentFrame } from "~/components/studio/ViewContainer";
@@ -29,6 +29,9 @@ import { CharacterSeedDialog } from "./CharacterSeedDialog";
 import { CHARACTER_STATUS_FILTERS } from "./character-status";
 import { useCharacterLibrary } from "./hooks/use-character-library";
 import { CharacterBulkBar } from "./CharacterBulkBar";
+import { CharacterPager } from "./CharacterPager";
+import { CHARACTER_PAGE_SIZE, useCharacterPaging } from "./hooks/use-character-paging";
+import { useCharacterRangeSelect } from "./hooks/use-character-range-select";
 import { CharacterTagFilter } from "./CharacterTagFilter";
 
 /** 详情候选删除确认（从页面函数拆出，守住函数长度硬闸）。 */
@@ -116,24 +119,14 @@ export function CharacterLibrary() {
   const [editOpen, setEditOpen] = useState(false);
   /** 选择模式：勾选后卡片出现 checkbox，批量生图只对选中角色入队。 */
   const [selectingCharacters, setSelectingCharacters] = useState(false);
-  /* Shift 范围选择的锚点（#5815）：只记上一次点过的卡，不引发重渲染。 */
-  const selectionAnchorRef = useRef<string | null>(null);
-  const handleToggleCharacter = (id: string, shiftKey = false) => {
-    const ids = c.items.map((item) => item.id);
-    const anchor = selectionAnchorRef.current;
-    if (shiftKey && anchor !== null) {
-      const from = ids.indexOf(anchor);
-      const to = ids.indexOf(id);
-      if (from !== -1 && to !== -1) {
-        const [start, end] = from <= to ? [from, to] : [to, from];
-        c.addCharacterSelection(ids.slice(start, end + 1));
-        selectionAnchorRef.current = id;
-        return;
-      }
-    }
-    c.toggleCharacterSelection(id);
-    selectionAnchorRef.current = id;
-  };
+  /* 分页与范围选择（#5814 / #5815）各收在子 hook，视图只接线。 */
+  const paging = useCharacterPaging(c.items, `${c.q}|${c.status}|${c.selectedTags.join(",")}`);
+  const handleToggleCharacter = useCharacterRangeSelect({
+    addSelection: c.addCharacterSelection,
+    itemIds: c.items.map((item) => item.id),
+    toggleSelection: c.toggleCharacterSelection,
+  });
+
   /** 详情候选删除的 ConfirmDialog 开关（沿用角色库的非阻塞确认纪律）。 */
   const [portraitDeleteOpen, setPortraitDeleteOpen] = useState(false);
 
@@ -364,7 +357,7 @@ export function CharacterLibrary() {
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {c.items.map((item) => (
+          {paging.pageItems.map((item) => (
             <CharacterCard
               cancellingGeneration={c.isCancelBusy(item.id)}
               character={item}
@@ -377,6 +370,16 @@ export function CharacterLibrary() {
               selectionMode={selectingCharacters}
             />
           ))}
+          <div className="col-span-full">
+            <CharacterPager
+              onNext={paging.next}
+              onPrev={paging.prev}
+              page={paging.safePage}
+              pageCount={paging.pageCount}
+              pageSize={CHARACTER_PAGE_SIZE}
+              total={total}
+            />
+          </div>
         </div>
       )}
 
