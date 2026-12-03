@@ -568,6 +568,37 @@ export function WorkflowLibraryList({
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     handleTreeKeyDown(event, treeRef.current);
   };
+  const renderTreeRow = (row: (typeof flatRows)[number]) =>
+    row.kind === "leaf" ? (
+      <WorkflowListItem
+        favorite={!!favorites[row.workflow.id]}
+        level={row.depth + 1}
+        onClick={() => {
+          markRecent(row.workflow.id);
+          onSelect(row.workflow.id);
+        }}
+        onToggleFavorite={() => {
+          toggleFavorite(row.workflow.id);
+        }}
+        onTogglePin={() => {
+          togglePin(row.workflow.id);
+        }}
+        pinned={!!pinned[row.workflow.id]}
+        sameNameCount={sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1}
+        selected={selectedId === row.workflow.id}
+        tabIndex={-1}
+        workflow={row.workflow}
+      />
+    ) : (
+      <WorkflowTreeBranchRow
+        depth={row.depth}
+        expanded={expanded[row.node.key] ?? true}
+        node={row.node}
+        onToggle={() => {
+          setExpanded((prev) => ({ ...prev, [row.node.key]: !(prev[row.node.key] ?? true) }));
+        }}
+      />
+    );
 
   return (
     <div
@@ -777,43 +808,7 @@ export function WorkflowLibraryList({
               {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
                 <div className="flex flex-col gap-0.5">
                   {flatRows.map((row) => (
-                    <div key={row.node.key}>
-                      {row.kind === "leaf" ? (
-                        <WorkflowListItem
-                          favorite={!!favorites[row.workflow.id]}
-                          level={row.depth + 1}
-                          onClick={() => {
-                            markRecent(row.workflow.id);
-                            onSelect(row.workflow.id);
-                          }}
-                          onToggleFavorite={() => {
-                            toggleFavorite(row.workflow.id);
-                          }}
-                          onTogglePin={() => {
-                            togglePin(row.workflow.id);
-                          }}
-                          pinned={!!pinned[row.workflow.id]}
-                          sameNameCount={
-                            sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1
-                          }
-                          selected={selectedId === row.workflow.id}
-                          tabIndex={-1}
-                          workflow={row.workflow}
-                        />
-                      ) : (
-                        <WorkflowTreeBranchRow
-                          depth={row.depth}
-                          expanded={expanded[row.node.key] ?? true}
-                          node={row.node}
-                          onToggle={() => {
-                            setExpanded((prev) => ({
-                              ...prev,
-                              [row.node.key]: !(prev[row.node.key] ?? true),
-                            }));
-                          }}
-                        />
-                      )}
-                    </div>
+                    <div key={row.node.key}>{renderTreeRow(row)}</div>
                   ))}
                 </div>
               ) : (
@@ -832,41 +827,7 @@ export function WorkflowLibraryList({
                         ref={virtualizer.measureElement}
                         style={{ transform: `translateY(${virtualRow.start}px)` }}
                       >
-                        {row.kind === "leaf" ? (
-                          <WorkflowListItem
-                            favorite={!!favorites[row.workflow.id]}
-                            level={row.depth + 1}
-                            onClick={() => {
-                              markRecent(row.workflow.id);
-                              onSelect(row.workflow.id);
-                            }}
-                            onToggleFavorite={() => {
-                              toggleFavorite(row.workflow.id);
-                            }}
-                            onTogglePin={() => {
-                              togglePin(row.workflow.id);
-                            }}
-                            pinned={!!pinned[row.workflow.id]}
-                            sameNameCount={
-                              sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1
-                            }
-                            selected={selectedId === row.workflow.id}
-                            tabIndex={-1}
-                            workflow={row.workflow}
-                          />
-                        ) : (
-                          <WorkflowTreeBranchRow
-                            depth={row.depth}
-                            expanded={expanded[row.node.key] ?? true}
-                            node={row.node}
-                            onToggle={() => {
-                              setExpanded((prev) => ({
-                                ...prev,
-                                [row.node.key]: !(prev[row.node.key] ?? true),
-                              }));
-                            }}
-                          />
-                        )}
+                        {renderTreeRow(row)}
                       </div>
                     );
                   })}

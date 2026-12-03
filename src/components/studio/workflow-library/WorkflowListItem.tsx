@@ -100,7 +100,7 @@ export function WorkflowListItem({
             <Button
               aria-label={pinned ? `取消置顶 ${workflow.name}` : `置顶 ${workflow.name}`}
               className={cn(
-                "h-6 w-6 shrink-0 rounded p-0.5",
+                "size-6 shrink-0 rounded p-0.5",
                 pinned ? "text-primary" : "text-ink-faint hover:text-ink",
               )}
               onClick={(e) => {
@@ -123,7 +123,7 @@ export function WorkflowListItem({
             <Button
               aria-label={favorite ? `取消收藏 ${workflow.name}` : `收藏 ${workflow.name}`}
               className={cn(
-                "h-6 w-6 shrink-0 rounded p-0.5",
+                "size-6 shrink-0 rounded p-0.5",
                 favorite ? "text-warning" : "text-ink-faint hover:text-ink",
               )}
               onClick={(e) => {

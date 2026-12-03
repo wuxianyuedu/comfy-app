@@ -180,6 +180,9 @@ function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean)
   return loadStalled;
 }
 
+const SORT_BY_KEY = "workflow-library-sort-by:v1";
+const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
+
 /** 列表数据与全部交互状态 —— 见文件头注释的分层说明。 */
 export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
@@ -187,21 +190,9 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const queryClient = useQueryClient();
 
   /* 管理页看全量（含停用行），否则关掉后就没法再开启（#5676）。 */
-  const listQ = useQuery(
-    trpc.workflow.list.queryOptions(
-      { includeDisabled: true },
-      {
-        refetchOnWindowFocus: false,
-        staleTime: 30_000,
-      },
-    ),
-  );
-  const tagsQ = useQuery(
-    trpc.workflowModel.list.queryOptions(undefined, {
-      refetchOnWindowFocus: false,
-      staleTime: 30_000,
-    }),
-  );
+  const stableOpts = { refetchOnWindowFocus: false, staleTime: 30_000 } as const;
+  const listQ = useQuery(trpc.workflow.list.queryOptions({ includeDisabled: true }, stableOpts));
+  const tagsQ = useQuery(trpc.workflowModel.list.queryOptions(undefined, stableOpts));
   const createMut = useMutation(trpc.workflow.create.mutationOptions());
   const updateMut = useMutation(trpc.workflow.update.mutationOptions());
   const deleteMut = useMutation(trpc.workflow.delete.mutationOptions());
@@ -216,24 +207,20 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
   const [search, setSearch] = useState("");
 
-  const SORT_BY_KEY = "workflow-library-sort-by:v1";
-  const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [modelFilter, setModelFilter] = useState<string>("all");
   const [sortBy, setSortByState] = useState<SortBy>(() => {
     const raw = readStorageItem(SORT_BY_KEY);
-    if (
-      raw === "createdAt" ||
-      raw === "updatedAt" ||
-      raw === "recentRun" ||
-      raw === "name" ||
-      raw === "source" ||
-      raw === "taskType"
-    ) {
-      return raw;
-    }
-    return "createdAt";
+    const allowed: Array<SortBy> = [
+      "createdAt",
+      "updatedAt",
+      "recentRun",
+      "name",
+      "source",
+      "taskType",
+    ];
+    return allowed.includes(raw as SortBy) ? (raw as SortBy) : "createdAt";
   });
   const [sortDir, setSortDirState] = useState<"asc" | "desc">(() => {
     const raw = readStorageItem(SORT_DIR_KEY);
