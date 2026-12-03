@@ -10,6 +10,18 @@ import { defineGateRepo, describe, type GateRepo } from "./helpers/gate-repo";
 const { test, expect } = defineGateRepo({
   script: "gates/check-function-length.cjs",
   dirs: ["src"],
+  /* 增量档（`--staged`）要读**暂存区**，所以工作区得是个真的 git 检出（#5821）。
+   * 沙箱默认不起 git ⇒ 这里补上 `init` + 身份 + 禁签名，并提交一颗种子（让暂存区
+   * 有东西可与 HEAD 比）。 */
+  setup: (repo) => {
+    repo.git("init", "-q", "-b", "master", ".");
+    repo.git("config", "user.email", "gate@example.com");
+    repo.git("config", "user.name", "gate");
+    repo.git("config", "commit.gpgsign", "false");
+    repo.write("seed.txt", "seed\n");
+    repo.git("add", ".");
+    repo.commit("chore: seed");
+  },
 });
 
 /** 造一个函数体 `bodyLines` 行的模块。 */
