@@ -159,6 +159,23 @@ function taskListWhere(userId: string, opts?: { projectId?: string; statusList?:
   );
 }
 
+/** 列表的 ORDER BY（#5701）：
+ *  - 缺省仍是队列口径 `sortOrder DESC, createdAt DESC, id DESC`（领取侧镜像，
+ *    队列页 / 画布历史面板依赖它）；
+ *  - 历史页传 `activityOrder` 时改用**最近活动时刻**
+ *      `COALESCE(finishedAt, claimedAt, createdAt)` —— 与界面日期分组 / 「完成
+ *    经过多久」同一时间列，分页 cursor（skip）也在这同一顺序上推进。
+ *  两个口径都以 id 兜底，同毫秒批量写入时翻页不重不漏。 */
+function taskListOrderBy(activityOrder?: "newest" | "oldest") {
+  if (activityOrder === undefined) {
+    return [desc(task.sortOrder), desc(task.createdAt), desc(task.id)];
+  }
+  const activityAt = sql`coalesce(${task.finishedAt}, ${task.claimedAt}, ${task.createdAt})`;
+  return activityOrder === "oldest"
+    ? [asc(activityAt), asc(task.id)]
+    : [desc(activityAt), desc(task.id)];
+}
+
 export class TaskRepository extends DrizzleRepository<Task> {
   constructor() {
     super(task, task.id);
@@ -381,6 +398,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts: {
+      activityOrder?: "newest" | "oldest";
       includeImages: true;
       projectId?: string;
       skip?: number;
@@ -391,6 +409,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts?: {
+      activityOrder?: "newest" | "oldest";
       includeImages?: boolean;
       projectId?: string;
       skip?: number;
@@ -401,6 +420,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async listByUser(
     userId: string,
     opts?: {
+      activityOrder?: "newest" | "oldest";
       includeImages?: boolean;
       projectId?: string;
       skip?: number;
@@ -411,6 +431,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
     Array<Task> | Array<TaskWithCover> | Array<TaskCardRow & { images: Array<TaskImage> }>
   > {
     const where = taskListWhere(userId, opts);
+    const orderBy = taskListOrderBy(opts?.activityOrder);
     if (opts?.includeImages === true) {
       const withImages = <R extends { id: string }>(rows: Array<R>) => attachImages(rows);
       // 分页口径与下面普通 select 分支**必须一致**：drizzle 的 relational
@@ -430,13 +451,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
             .select(taskCardColumns)
             .from(task)
             .where(where)
-            .orderBy(desc(task.sortOrder), desc(task.createdAt), desc(task.id)),
+            .orderBy(...orderBy),
         ).offset(opts.skip);
         return withImages(page);
       }
       const rows = await db.query.task.findMany({
         where,
-        orderBy: [desc(task.sortOrder), desc(task.createdAt), desc(task.id)],
+        orderBy,
         ...(opts.take === undefined ? {} : { limit: opts.take }),
         ...(opts.skip === undefined ? {} : { offset: opts.skip }),
         /* 列表卡只要十来个字段：四个重列（workflowSnapshot / logs / execPayload /
@@ -455,7 +476,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
       .select()
       .from(task)
       .where(where)
-      .orderBy(desc(task.sortOrder), desc(task.createdAt), desc(task.id));
+      .orderBy(...orderBy);
     if (opts?.skip === undefined) {
       return opts?.take === undefined ? q : q.limit(opts.take);
     }

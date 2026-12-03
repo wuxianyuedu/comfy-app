@@ -39,7 +39,6 @@ import {
   filterTasks,
   groupByDate,
   paginateGroups,
-  sortTasks,
 } from "../history-list-derive";
 import {
   FILTERS,
@@ -164,6 +163,9 @@ export function useHistoryList(args: {
         status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
         /* 角标仍按终态全集计数，与当前筛选解耦。 */
         countStatus: HISTORY_TASK_STATUSES,
+        /* 排序下推服务端（#5701）：分页 cursor 与 ORDER BY 必须是同一顺序；
+         * 缺省（队列页）不传，仍是 sortOrder 口径。 */
+        order: sort,
       },
       {
         getNextPageParam: (lastPage) => {
@@ -245,10 +247,10 @@ export function useHistoryList(args: {
   /* SAFETY: 类型断言已复核 */
   const modeContracts = (contractsQ.data?.contracts ?? null) as ReadonlyArray<ModeContract> | null;
 
-  const filtered = useMemo(
-    () => sortTasks(filterTasks(tasks, filter), sort),
-    [tasks, filter, sort],
-  );
+  /* 排序已在服务端完成（#5701，ORDER BY 与 cursor 同一顺序）；这里只做状态
+   * 过滤兜底，不再对已加载行二次排序 —— 否则跨页会重排已可见卡片、日期分组
+   * 与滚动锚点跟着跳。 */
+  const filtered = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
   /* 状态枚上的计数用服务端的 GROUP BY（真实总数，不是「已拉取的行」的计数，
    * ISSUE #5009 反馈：历史有多少就显示多少）；首页未到时退回已拉取行的计数。
    * ALL = 终态任务总数。 */
