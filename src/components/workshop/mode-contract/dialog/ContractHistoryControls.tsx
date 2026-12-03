@@ -23,7 +23,7 @@ export function ContractHistoryControls({
     : null;
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <SectionLabel>历史（本次会话）</SectionLabel>
       <div aria-label="历史操作" className="flex flex-wrap gap-2" role="group">
         <Button

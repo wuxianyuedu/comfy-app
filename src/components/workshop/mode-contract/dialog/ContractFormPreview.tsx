@@ -48,7 +48,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
   const visible = view === "local" ? entries : entries.filter((e) => !remoteMissing(e.id));
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionLabel>表单预览（只读示例）</SectionLabel>
         <ToggleGroup
