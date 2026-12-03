@@ -27,9 +27,15 @@ export function ModeContractModeNav({
   unsavedMode = null,
   onSelect,
   usage,
+  onBatchApply,
+  onBatchReset,
 }: {
   /** 当前选中的模式码（null = 未选）。 */
   activeMode: string | null;
+  /** 批量把当前契约应用到选中的模式（ISSUE #5751）。 */
+  onBatchApply?: (modes: ReadonlyArray<string>) => void;
+  /** 批量还原选中的模式（ISSUE #5751）。 */
+  onBatchReset?: (modes: ReadonlyArray<string>) => void;
   /** 选一个模式。 */
   onSelect: (mode: string) => void;
   /** 注册表里已被用户改过的模式（标「已改」）。 */
@@ -47,6 +53,12 @@ export function ModeContractModeNav({
   );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "modified" | "used">("all");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const toggleSelected = (code: string) => {
+    setSelected((prev) =>
+      prev.has(code) ? new Set([...prev].filter((x) => x !== code)) : new Set([...prev, code]),
+    );
+  };
   /* 搜索 / 筛选只改「显示哪几行」，不改当前选中模式；清空后恢复整棵树（#5755）。 */
   const shownGroups = useMemo(() => {
     const needle = normalizeNeedle(search);
@@ -140,6 +152,32 @@ export function ModeContractModeNav({
           <ToggleGroupItem value="used">只看被使用</ToggleGroupItem>
         </ToggleGroup>
       </div>
+      {selected.size > 0 && (
+        <div aria-label="批量操作" className="mb-2 flex flex-wrap gap-1" role="group">
+          <span className="text-ink-muted text-2xs">已选 {selected.size} 个</span>
+          <Button
+            disabled={!onBatchApply}
+            onClick={() => {
+              onBatchApply?.([...selected]);
+              setSelected(new Set());
+            }}
+            size="sm"
+          >
+            批量应用当前契约
+          </Button>
+          <Button
+            disabled={!onBatchReset}
+            onClick={() => {
+              onBatchReset?.([...selected]);
+              setSelected(new Set());
+            }}
+            size="sm"
+            variant="outline"
+          >
+            批量还原默认
+          </Button>
+        </div>
+      )}
       <div aria-label="选择要配置的模式" className="mb-3" role="radiogroup">
         {shownGroups.map((group) => {
           /* 搜索 / 筛选时强制展开命中的类别，否则命中项藏在折叠组里看不见。 */
@@ -189,13 +227,19 @@ export function ModeContractModeNav({
                         active
                           ? "u-selection text-ink hover:bg-subtle"
                           : "text-ink-muted hover:text-ink",
+                        selected.has(t.code) && "ring-primary/60 ring-1",
                       )}
                       /* `data-mode` 是给用例锚「这一行是哪条模式」的记号（按可访问名
                        找会随文案变，code 才是身份）。 */
                       data-mode={t.code}
                       key={t.code}
-                      onClick={() => {
+                      onClick={(event) => {
+                        if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                          toggleSelected(t.code);
+                          return;
+                        }
                         onSelect(t.code);
+                        setSelected(new Set());
                       }}
                       {...simpleKeyHandler(
                         ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"],

@@ -21,6 +21,8 @@ import {
   type ModeContractInputId,
 } from "~/lib/workshop/model-mode-contract";
 import { effectiveModeContract } from "../mode-contract-config";
+import { useModeContractBatch } from "./use-mode-contract-batch";
+import { useModeContractHistory, type ContractChangeSummary } from "./use-mode-contract-history";
 import { useModeContractSaveQueue } from "./use-mode-contract-save-queue";
 import { useModeContracts } from "./use-mode-contracts";
 
@@ -29,6 +31,10 @@ export type ModeContractEditorController = {
   addCustomInput: (label: string, kind: ModeContractCustomKind) => void;
   /** 追加一个输入口（参考图由调用方传 `nextReferenceImageId` 的结果）。 */
   appendInput: (id: ModeContractInputId) => void;
+  /** 把当前草稿批量应用到若干模式（#5751）：逐模式入保存队列。 */
+  applyToModes: (modes: ReadonlyArray<string>) => Promise<void>;
+  canRedo: boolean;
+  canUndo: boolean;
   /** 成品配置基准（项目默认）—— 判「已改」用它（服务端现读，改基线即生效）。 */
   configured: Array<ModeContract>;
   /** 当前草稿相对生效值有没有待落盘的修改（左栏「未保存」标记；自动保存的依据）。 */
@@ -37,8 +43,12 @@ export type ModeContractEditorController = {
   draft: ModeContract | null;
   /** 曲线救国的兜底：契约里一个必备口都没勾时要不要提示（视图据此给提示）。 */
   hasAnyRequired: boolean;
+  /** 导入注册表（#5749）：并入当前注册表后落盘。 */
+  importContracts: (contracts: Array<ModeContract>) => Promise<void>;
   /** 该口当前是不是必备口（缺了它这条模式在工坊里驱动不起来）。 */
   isRequired: (id: ModeContractInputId) => boolean;
+  /** 最近一次变更摘要（#5750），还原/撤销后仍可见。 */
+  lastChange: ContractChangeSummary | null;
   /** 当前编辑的模式码（null = 未选）。 */
   mode: string | null;
   /** 上移 / 下移一个输入口（`delta` = -1 / +1）—— 顺序即工坊对外的参数顺序。 */
@@ -47,12 +57,15 @@ export type ModeContractEditorController = {
   moveInputTo: (id: ModeContractInputId, targetIndex: number) => void;
   /** 下一个可追加的参考图口 id（没有选中模式时为 null）。 */
   nextReferenceImageId: ModeContractInputId | null;
+  redo: () => void;
   /** 移除某个输入口（自定义口连着它的定义一起移除）。 */
   removeInput: (id: ModeContractInputId) => void;
   /** 批量移除；至少保留一个输入口。 */
   removeInputs: (ids: ReadonlyArray<ModeContractInputId>) => void;
   /** 改一个自定义口的展示名（空名不生效，保持原名）。 */
   renameCustomInput: (id: ModeContractInputId, label: string) => void;
+  /** 批量还原若干模式到默认（#5751）。 */
+  resetModes: (modes: ReadonlyArray<string>) => Promise<void>;
   /** 「还原默认」进行中。 */
   resetting: boolean;
   /** 还原当前模式到默认：从本机覆盖移除、草稿回到成品配置（ISSUE #3396 反馈 2）。 */
@@ -77,6 +90,8 @@ export type ModeContractEditorController = {
   stored: Array<ModeContract>;
   /** 切换某个口的「必备」状态。 */
   toggleRequired: (id: ModeContractInputId) => void;
+  /** 撤销 / 重做（#5750）：只动本模式草稿，由自动保存落盘。 */
+  undo: () => void;
 };
 
 export function useModeContractEditor(): ModeContractEditorController {
@@ -103,6 +118,33 @@ export function useModeContractEditor(): ModeContractEditorController {
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+
+  /* 历史快照（#5750）：任何同一模式内的草稿变化都记一笔「改之前」。
+   * 切模式与从历史恢复不记（否则切走再回来会塞一条无意义快照）。 */
+  const history = useModeContractHistory();
+  const { record: recordHistory } = history;
+  const prevDraftRef = useRef<ModeContract | null>(null);
+  const suppressRecordRef = useRef(false);
+  useEffect(() => {
+    if (suppressRecordRef.current) {
+      suppressRecordRef.current = false;
+      prevDraftRef.current = draft;
+      return;
+    }
+    const prev = prevDraftRef.current;
+    if (prev && draft && prev !== draft && prev.mode === draft.mode) {
+      recordHistory(prev, draft);
+    }
+    prevDraftRef.current = draft;
+  }, [draft, recordHistory]);
+  const applyFromHistory = useCallback((contract: ModeContract) => {
+    suppressRecordRef.current = true;
+    draftRef.current = contract;
+    setDraft(contract);
+    setSaved(false);
+    setSavedKind(null);
+    void enqueueRef.current(contract);
+  }, []);
 
   /* 草稿相对生效值有没有改动（ISSUE #3762）：左栏「未保存」标记与切换确认
    * 共用这一份判据。保存 / 还原默认之后草稿回到生效值，自动归为不脏。 */
@@ -331,6 +373,29 @@ export function useModeContractEditor(): ModeContractEditorController {
     await enqueueRef.current(draft);
   }, [draft]);
 
+  /* 撤销 / 重做（#5750）：恢复上一版草稿后走同一条自动保存队列。 */
+  const undo = useCallback(() => {
+    if (!mode || !draft) {
+      return;
+    }
+    const restored = history.undo(mode, draft);
+    if (restored) {
+      applyFromHistory(restored);
+    }
+  }, [mode, draft, history, applyFromHistory]);
+  const redo = useCallback(() => {
+    if (!mode || !draft) {
+      return;
+    }
+    const restored = history.redo(mode, draft);
+    if (restored) {
+      applyFromHistory(restored);
+    }
+  }, [mode, draft, history, applyFromHistory]);
+
+  /* 批量 / 导入流程独立成子 hook（#5749 / #5751）。 */
+  const batch = useModeContractBatch(registry);
+
   /* ── 修改即自动保存（#3949 需求 1 / #5746）──────────────────────────
    * 草稿一变就排队（800ms 去抖）落本机覆盖，不再有「保存模式契约」按钮；
    * 失败由队列按模式留住草稿，视图据此展示与重试。切模式 / 卸载前由
@@ -394,5 +459,15 @@ export function useModeContractEditor(): ModeContractEditorController {
     saved,
     savedKind,
     dirty,
+    undo,
+    redo,
+    canUndo: history.canUndo(mode),
+    canRedo: history.canRedo(mode),
+    lastChange: history.lastChange,
+    applyToModes: (modes: ReadonlyArray<string>) =>
+      draft ? batch.applyToModes(modes, draft) : Promise.resolve(),
+    resetModes: batch.resetModes,
+    importContracts: (contracts: Array<ModeContract>) =>
+      batch.importContracts(contracts, mode, applyFromHistory),
   };
 }
