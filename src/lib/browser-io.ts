@@ -93,3 +93,19 @@ export function downloadText(
 export function downloadJson(value: unknown, filename: string): void {
   downloadText(JSON.stringify(value, null, 2), filename);
 }
+
+/**
+ * 触发一次 URL 下载，不读取或转发文件内容。
+ * `download` 只提供文件名建议；跨域资源是否允许指定文件名仍由浏览器 / 服务端决定。
+ */
+export function downloadUrl(url: string, filename: string): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+}

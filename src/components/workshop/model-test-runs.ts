@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { ModelTestResult } from "./model-test-result";
-import type { ModelTestKind, ModelTestValues } from "./model-test-config";
+import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-test-config";
 
 export type ModelTestRun = {
+  chatParameters?: ChatParameters;
   durationMs: number;
   endpoint?: string;
   error: string | null;
