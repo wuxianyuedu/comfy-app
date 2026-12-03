@@ -1,12 +1,13 @@
-/* ── 底部状态栏系统指标的网络客户端（第②层网络部分）──────────────────
- * 通过 `/api/comfy/stats`（服务端代理 ComfyUI /system_stats）轮询
- * 显存与内存占用。此前逻辑要在视图里裸 fetch，收口到这里后
- * BrowserStatusBar 只关心「读到的 stats 与是否在线」。
+/* ── 主机系统指标的网络客户端（第②层网络部分）────────────────────────
+ * 通过 `/api/comfy/stats` 轮询 CPU、显存与内存占用（显存/内存由服务端代理
+ * ComfyUI /system_stats）。执行总控悬浮面板与首页算力卡消费同一份读数。
  */
 
 import { isRecord } from "~/lib/is-record";
 
 export type ComfyStatsPayload = {
+  /** 主机 CPU 占用率（0–100）；首拍无基线或缺读时为 undefined。 */
+  cpuUsage?: number;
   gpuName?: string;
   online: boolean;
   /** 进程级判活：ComfyUI 进程还活着（`online:false` 但此项为 true = 在跑、
@@ -34,6 +35,7 @@ function isComfyStatsPayload(value: unknown): value is ComfyStatsPayload {
     typeof value.vramFree === "number" &&
     typeof value.vramTotal === "number" &&
     typeof value.vramUsed === "number" &&
+    (value.cpuUsage === undefined || typeof value.cpuUsage === "number") &&
     (value.gpuName === undefined || typeof value.gpuName === "string") &&
     (value.processAlive === undefined || typeof value.processAlive === "boolean") &&
     (value.smiVramTotal === undefined || typeof value.smiVramTotal === "number") &&

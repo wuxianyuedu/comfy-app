@@ -1,8 +1,8 @@
 "use client";
 
-// ── 系统指标（显存 / 内存）轮询的全页单点持有者 ──────────────────────
+// ── 系统指标（CPU / 显存 / 内存）轮询的全页单点持有者 ────────────────
 //
-// 为什么收成 store 而不是各组件各拉一份：状态栏那格已经每 4s 拉一次 `/api/comfy/stats`
+// 为什么收成 store 而不是各组件各拉一份：执行总控悬浮面板已经按阶段拉 `/api/comfy/stats`
 // （`useComfyStats` 原来是**每实例各自**的 `useState` + `useInterval`）。首页的算力
 // 总览要用同一份读数，如果它再挂一个 hook，请求就变成两条独立轮询 —— 服务端是同一个
 // 代理接口、两倍的 `/system_stats` 压力，而且两份「前台/后台暂停」各走各的，切回
@@ -173,21 +173,37 @@ function publish(next: ComfyStatsSnapshot): void {
  * 对读数的语义就等同「这一轮没观测到」—— 迟滞本来就为这种事存在。
  * （网络失败本身已在 `fetchComfyStats` 里转成 `online:false`，到不了抛错这条。）
  */
-function recordMissedObservation(): void {
+function withCpuUsage(
+  stats: ComfyStatsPayload | null,
+  cpuUsage: number | undefined,
+): ComfyStatsPayload | null {
+  if (cpuUsage === undefined) {
+    return stats;
+  }
+  return { ...(stats ?? OFFLINE_STATS), cpuUsage };
+}
+
+function recordMissedObservation(cpuUsage?: number): void {
   /* 存活判决走自己的计数机（连续 3 次失败）。**注意它在 `observeOnline` 的
      容忍分支之前也要喂** ——否则「读数还愿意按在线渲染」会把「进程可能崩了」
      这件事一起按下去，两条判据绑死成一条。 */
   feedLiveness(false);
   if (observeOnline(false)) {
+    const kept = withCpuUsage(snapshot.stats, cpuUsage);
     publish({
-      stats: snapshot.stats,
+      stats: kept,
       online: snapshot.stats?.online === true,
       stale: true,
       crashed,
     });
     return;
   }
-  publish({ stats: OFFLINE_STATS, online: false, stale: false, crashed });
+  publish({
+    stats: withCpuUsage(OFFLINE_STATS, cpuUsage),
+    online: false,
+    stale: false,
+    crashed,
+  });
 }
 
 /** 把判活判决折算进 `crashed`（只在翻转时改，避免每拍都新建快照）。 */
@@ -236,18 +252,19 @@ async function pollOnce(): Promise<void> {
   if (next.processAlive === true) {
     feedLiveness(true);
     observeOnline(true);
+    const kept = withCpuUsage(snapshot.stats, next.cpuUsage);
     publish({
-      stats: snapshot.stats,
+      stats: kept,
       /* 「在线结论保持」= 直接写 `true`。此前这里是 `processAlive || …`，而上一行
          刚把那个模块级标志置真，右操作数永远求不到 —— 一个永不可达的分支把这条
          门槛挂在死式上（v8 实测这一支分支覆盖 95.23%，空缺就是它）。 */
       online: true,
-      stale: snapshot.stats !== null,
+      stale: kept !== null,
       crashed,
     });
     return;
   }
-  recordMissedObservation();
+  recordMissedObservation(next.cpuUsage);
 }
 
 /**
@@ -272,7 +289,9 @@ function verifyOnce(): void {
        * （崩了就是空闲档的保险探测，活着就回到收信号前的档位）。 */
       reschedule();
     }),
-    recordMissedObservation,
+    () => {
+      recordMissedObservation();
+    },
   );
 }
 
@@ -306,7 +325,9 @@ function ensurePolling(): void {
     /* 函数形态：每拍跑完重新问一次「下一拍等多久」——档位在运行中会变
      * （用户点了生成 / 切走了窗口 / 刚收到崩溃信号），一个定死的数字表达不了。 */
     ms: nextIntervalMs,
-    onError: recordMissedObservation,
+    onError: () => {
+      recordMissedObservation();
+    },
   });
   ensureCrashSubscription();
 }
