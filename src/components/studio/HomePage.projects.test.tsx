@@ -116,10 +116,18 @@ describe("HomePage 项目区", () => {
     expect(onRetryProjects).toHaveBeenCalledTimes(1);
   });
 
-  it("首页不再渲染使用引导入口（弹窗暂时下线）", () => {
-    render(<HomePage recentProjects={[project()]} />);
-    expect(screen.queryByRole("button", { name: "使用引导" })).toBeNull();
+  it("首页只留一个「新手指南」按钮入口，点了才打开引导（#5881）", () => {
+    const onOpenOnboarding = vi.fn();
+    const { rerender } = render(
+      <HomePage onOpenOnboarding={onOpenOnboarding} recentProjects={[project()]} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新手指南" }));
+    expect(onOpenOnboarding).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "查看全部 →" })).toBeTruthy();
+
+    /* 未接线时不留一枚点了没反应的按钮。 */
+    rerender(<HomePage recentProjects={[project()]} />);
+    expect(screen.queryByRole("button", { name: "新手指南" })).toBeNull();
   });
 
   it("只有一条项目时：大卡在，栅格不重复它（只剩新建入口）", () => {

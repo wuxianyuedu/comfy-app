@@ -225,21 +225,24 @@
 - 落点：`src/components/studio/HomePage.tsx`、`src/app/workspace/page.tsx`、
   `src/components/studio/WorkspaceViewStack.tsx`
 
-#### FR-WS-14 首次使用引导（正式包开箱流程，#5862）
+#### FR-WS-14 新手引导（分步开箱流程，#5862）
 
-- 状态：已退役（弹窗暂时下线）
-- 需求：拿到正式包首次进入工作区时，给出从「刚装好」到「能生成第一张图」的分步引导。
-  **当前一次也不弹**：引导弹窗「没有做好」（ISSUE #5881），先把入口整个摘掉 ——
-  工作区页面不再挂载它、首页也不再给「使用引导」按钮；等弹窗重做之后再恢复。
-- 行为与验收（现在的状态）：① 首次进入工作区**不弹任何引导**；② 首页「最近项目」标题行
-  只剩「查看全部 →」，没有「使用引导」；③ 组件的实现（`OnboardingWizard` 与
-  `useOnboarding`）**保留在仓库**，恢复时只需重新接线路由层与首页入口。
-- 已失效的历史验收（#5862 原文，随弹窗下线一并撤下）：无标记自动打开一次、完成/跳过写
-  `comfyapp:onboarding:v1`、分步显示真实配置状态、「去配置」直达设置并关闭引导、
-  完成页给「条件齐了」结论。
-- 落点（当前）：`src/app/workspace/page.tsx`（不再挂载）、
-  `src/components/studio/HomePage.tsx`（不再渲染入口）；
-  休眠态组件留在 `src/components/studio/onboarding/`
+- 状态：已上线（仅手动入口，ISSUE #5881）
+- 需求：从「刚装好」到「能生成第一张图」的分步引导。**不自动弹**（自动弹出的版本还没做好，
+  会把没准备好的人拦在第一屏），只在首页「最近项目」标题行留一个「新手指南」按钮，
+  想走一遍的人自己点。
+- 行为与验收：① 进工作区**不弹任何引导**，首页也没有「点了就弹」以外的自动触发；
+  ② 首页标题行有「新手指南」按钮，点开弹窗从第一步开始（每次打开都回到第一步）；
+  ③ 弹窗内分步显示真实配置状态（ComfyUI 配置 / 运行态、模型数、工作流数），
+  「去配置」直达对应设置分区并关闭引导；④ 关闭（跳过 / 完成）**不写任何本地标记** ——
+  没有自动弹的那一侧之后，标记没有读者，下次仍然是手动点开。
+- 历史验收中已撤下的部分（随自动弹窗下线）：无标记自动打开一次、完成/跳过写
+  `comfyapp:onboarding:v1`。
+- 落点：`src/app/workspace/page.tsx`（挂载 + 打开状态）、
+  `src/components/studio/HomePage.tsx`（按钮入口）、
+  `src/components/studio/onboarding/`（弹窗与取数 hook）；
+  回归：`OnboardingWizard.test.tsx`、`HomePage.projects.test.tsx`、
+  e2e `critical-flows.spec.ts` 的「不自动弹 / 点按钮才打开」。
 
 ## 2. 账号与访问（FR-AU）
 
