@@ -63,6 +63,51 @@ function renderModal(detail: TaskDetail) {
   );
 }
 
+/** 失败档（#5697）：详情读不到时的两种形态（失败 / 不存在）。 */
+function renderModalFailure(props: {
+  detailError: string;
+  detailMissing?: boolean;
+  onRetryDetail?: () => void;
+}) {
+  return render(
+    <ToastProvider>
+      <HistoryDetailModal
+        detail={null}
+        detailError={props.detailError}
+        detailId="t-1"
+        detailLoading={false}
+        detailMissing={props.detailMissing ?? false}
+        modeContracts={null}
+        onClose={vi.fn()}
+        onRetryDetail={props.onRetryDetail ?? vi.fn()}
+        workflowIO={{}}
+      />
+    </ToastProvider>,
+  );
+}
+
+describe("HistoryDetailModal 读取失败 ≠ 不存在（#5697）", () => {
+  it("读取失败：说「读取失败」并给重试，不说「未找到任务」", () => {
+    const onRetryDetail = vi.fn();
+    renderModalFailure({ detailError: "网络请求失败，请检查应用服务是否正在运行", onRetryDetail });
+
+    expect(screen.getByText("读取任务详情失败")).toBeTruthy();
+    expect(screen.queryByText("未找到任务。")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(onRetryDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it("确实不存在：说「任务不存在」，不给重试（重试也没用）", () => {
+    renderModalFailure({ detailError: "NOT_FOUND", detailMissing: true });
+
+    expect(screen.getByText("任务不存在")).toBeTruthy();
+    const panel = document.querySelector<HTMLElement>('[data-history-detail-error="true"]');
+    expect(panel).not.toBeNull();
+    expect(within(panel!).queryByRole("button", { name: "重试" })).toBeNull();
+    expect(within(panel!).getByRole("button", { name: "关闭" })).toBeTruthy();
+  });
+});
+
 describe("HistoryDetailModal 生成耗时（ISSUE #5115）", () => {
   it("终态任务在头部显示与卡片同口径的耗时", () => {
     renderModal({

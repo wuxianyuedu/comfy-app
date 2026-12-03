@@ -468,7 +468,15 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
 
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "qwen3-8b", local: true, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "qwen3-8b",
+      local: true,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.result).toEqual({ kind: "chat", text: "pong" });
     expect(result.current.runs).toHaveLength(1);
@@ -538,7 +546,15 @@ describe("useModelTest：本地模型与对话测试（ISSUE #4080）", () => {
     });
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "qwen3-8b", local: true, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "qwen3-8b",
+      local: true,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.error).toBe("已取消生成");
     expect(result.current.result).toBeNull();
@@ -626,7 +642,15 @@ describe("useModelTest：对话候选的主模型兜底（ISSUE #4823）", () =>
     });
     expect(mutateAsyncSpy).toHaveBeenCalledTimes(1);
     const [chatInput, chatOptions] = mutateAsyncSpy.mock.calls[0] ?? [];
-    expect(chatInput).toEqual({ name: "gpt-x", local: false, prompt: "ping" });
+    expect(chatInput).toMatchObject({
+      name: "gpt-x",
+      local: false,
+      prompt: "ping",
+      systemPrompt: "",
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: 2048,
+    });
     expect(chatOptions?.signal).toBeInstanceOf(AbortSignal);
     expect(result.current.result).toEqual({ kind: "chat", text: "pong" });
   });

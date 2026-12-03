@@ -63,6 +63,11 @@ const RATCHETS: Array<Ratchet> = [
  */
 const COVERED_LOCALLY: Record<string, string> = {
   ".form-field-wiring-baseline.json": "tests/form-field-wiring-gate.test.ts",
+  /* 视觉反模式棘轮（ISSUE #5788）：判定对象是 `src/**` 里 Tailwind 默认色板的裸类计数，
+   * 而拒涨那一支已抽成纯函数 `mergeBaseline(previous, counts)` —— 本地用例直接喂两组合成
+   * 计数判「涨 ⇒ 带理由拒 + 落盘仍是旧值 / 降 ⇒ 写小 / 归零 ⇒ 删条目」，沙箱那五步在这里
+   * 判的是同一件事的另一种搭法，重复跑没有新增判别力。 */
+  ".design-slop-baseline.json": "tests/design-slop-gate.test.ts",
   /* 它的判定对象是 registry 漏洞清单，沙箱造不出「一条新 advisory」，
    * 而它自带 `--fixture` 口，本地用例正是对着固定 registry 形状跑 CLI 退出的。 */
   ".dependency-audit-baseline.json": "tests/dependency-audit.test.ts",

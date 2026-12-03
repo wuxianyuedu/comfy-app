@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { copyText, downloadJson, downloadText } from "./browser-io";
+import { copyText, downloadJson, downloadText, downloadUrl } from "./browser-io";
 
 describe("copyText", () => {
   beforeEach(() => {
@@ -97,6 +97,23 @@ describe("downloadText / downloadJson", () => {
     downloadJson({ a: 1 }, "b.json");
     expect(spy).toHaveBeenCalledWith(JSON.stringify({ a: 1 }, null, 2));
     expect(anchor.download).toBe("b.json");
+  });
+
+  it("downloadUrl 触发一次 URL 下载，不读取文件内容", () => {
+    const click = vi.fn();
+    const anchor = { href: "", download: "", click };
+    const append = vi.fn();
+    const removeChild = vi.fn();
+    vi.stubGlobal("document", {
+      createElement: () => anchor,
+      body: { append, removeChild },
+    });
+    downloadUrl("/api/generated/a.png", "a.png");
+    expect(anchor.href).toBe("/api/generated/a.png");
+    expect(anchor.download).toBe("a.png");
+    expect(append).toHaveBeenCalledWith(anchor);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(removeChild).toHaveBeenCalledWith(anchor);
   });
 
   afterEach(() => {
