@@ -335,7 +335,7 @@ describe("useQueueMonitor", () => {
   it("取消：先弹确认，确认后才打到 cancelTask，并刷新列表", async () => {
     mockedCancel.mockResolvedValue(undefined);
     const { result } = renderHook(() => useQueueMonitor());
-    await act(async () => {
+    act(() => {
       result.current.cancel("early", "先提交的工作流");
     });
     expect(result.current.cancelConfirm).toEqual({
@@ -357,7 +357,7 @@ describe("useQueueMonitor", () => {
   it("取消失败也要刷新，并把失败原因报给用户（不静默回到排队中）", async () => {
     mockedCancel.mockRejectedValue(new Error("后端无响应"));
     const { result } = renderHook(() => useQueueMonitor());
-    await act(async () => {
+    act(() => {
       result.current.cancel("early", "先提交的工作流");
     });
     await act(async () => {
@@ -375,7 +375,7 @@ describe("useQueueMonitor", () => {
   it("后端没给原因时，兜底文案里要能看出是哪件事", async () => {
     mockedCancel.mockRejectedValue(new Error(""));
     const { result } = renderHook(() => useQueueMonitor());
-    await act(async () => {
+    act(() => {
       result.current.cancel("early", "先提交的工作流");
     });
     await act(async () => {

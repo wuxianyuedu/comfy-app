@@ -619,9 +619,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
       throw new NotFoundError(`任务不存在: ${id}`);
     }
     const base =
-      isRecord(existing.params) && !Array.isArray(existing.params)
-        ? { ...(existing.params as Record<string, unknown>) }
-        : {};
+      isRecord(existing.params) && !Array.isArray(existing.params) ? { ...existing.params } : {};
     await db
       .update(task)
       .set({
