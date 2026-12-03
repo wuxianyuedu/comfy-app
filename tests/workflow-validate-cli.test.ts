@@ -355,6 +355,94 @@ describe("批量 / 目录模式（#5429）", () => {
     }
   });
 
+  it("坏 JSON 保留 JSON_PARSE 与 fatal，不再显示成 0 错误 0 警告", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      writeFileSync(join(dir, "a.json"), JSON.stringify(raw()));
+      writeFileSync(join(dir, "broken.json"), "{not json");
+
+      const human = capture();
+      expect(await runValidationBatch({ dir, log: human.log })).toBe(1);
+      const text = human.lines.join("\n");
+      expect(text).toContain("broken.json · 错误 1 · 警告 0 · 退出码 2");
+      expect(text).toContain("JSON_PARSE");
+      expect(text).toContain("JSON 解析失败");
+      expect(text).toContain("共 2 份 · 通过 1 · 失败 1");
+
+      const json = capture();
+      expect(await runValidationBatch({ dir, json: true, log: json.log })).toBe(1);
+      const parsed = parseObject(json.lines.join("\n"));
+      const files: Array<unknown> = Array.isArray(parsed.files) ? parsed.files : [];
+      const broken = files.find(
+        (entry) => isRecord(entry) && String(entry.file).endsWith("broken.json"),
+      );
+      expect(isRecord(broken)).toBe(true);
+      if (!isRecord(broken)) {
+        throw new Error("坏 JSON 的逐份结果缺失");
+      }
+      expect(broken.code).toBe(2);
+      expect(broken.fatal).toBe("JSON 解析失败");
+      expect(broken.stats).toBeNull();
+      expect(broken.issues).toEqual([
+        expect.objectContaining({ level: "error", code: "JSON_PARSE" }),
+      ]);
+      const good = files.find((entry) => isRecord(entry) && String(entry.file).endsWith("a.json"));
+      expect(isRecord(good) && !("fatal" in good)).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("读取失败保留 IO_READ 与底层原因，文件级 2 / 批级 1 不变", async () => {
+    const { dir, cleanup } = tempDir();
+    const unreadable = join(dir, "unreadable.json");
+    const readText = (file: string) => {
+      if (file === unreadable) {
+        return Promise.reject(new Error("EACCES: permission denied"));
+      }
+      return Promise.resolve("");
+    };
+    try {
+      writeFileSync(unreadable, JSON.stringify(raw()));
+      const cap = capture();
+      await expect(
+        runValidationBatch({
+          dir,
+          log: cap.log,
+          readText,
+        }),
+      ).resolves.toBe(1);
+      const text = cap.lines.join("\n");
+      expect(text).toContain("IO_READ");
+      expect(text).toContain("文件读取失败");
+      expect(text).toContain("EACCES: permission denied");
+      expect(text).toContain("退出码 2");
+
+      const json = capture();
+      await expect(
+        runValidationBatch({
+          dir,
+          json: true,
+          log: json.log,
+          readText,
+        }),
+      ).resolves.toBe(1);
+      const parsed = parseObject(json.lines.join("\n"));
+      const files = Array.isArray(parsed.files) ? parsed.files : [];
+      expect(files).toHaveLength(1);
+      expect(files[0]).toEqual(
+        expect.objectContaining({
+          code: 2,
+          fatal: "文件读取失败",
+          issues: [expect.objectContaining({ code: "IO_READ" })],
+          stats: null,
+        }),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
   it("默认不递归；--recursive 才下钻子目录", async () => {
     const { dir, cleanup } = tempDir();
     try {
