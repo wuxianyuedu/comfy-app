@@ -29,6 +29,7 @@ import { CharacterSeedDialog } from "./CharacterSeedDialog";
 import { CHARACTER_STATUS_FILTERS } from "./character-status";
 import { useCharacterLibrary } from "./hooks/use-character-library";
 import { buildTagChips } from "./tag-chips";
+import { CharacterTagFilter } from "./CharacterTagFilter";
 
 /** 详情候选删除确认（从页面函数拆出，守住函数长度硬闸）。 */
 type PortraitDeleteConfirmProps = {
@@ -177,7 +178,6 @@ export function CharacterLibrary() {
     () => buildTagChips(c.tagFacets, c.selectedTags),
     [c.tagFacets, c.selectedTags],
   );
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -296,29 +296,13 @@ export function CharacterLibrary() {
         />
       ) : null}
 
-      {/* ── 标签筛选行（多选 AND；空态不占位）── */}
-      {tagChips.length > 0 ? (
-        <div
-          aria-label="按标签筛选"
-          className="custom-scrollbar mb-4 flex flex-wrap gap-1.5 overflow-y-auto"
-        >
-          {tagChips.map((chip) => (
-            <SelectChip
-              key={chip.tag}
-              onClick={() => {
-                c.toggleTag(chip.tag);
-              }}
-              selected={c.selectedTags.includes(chip.tag)}
-              shape="pill"
-            >
-              <span>
-                {chip.tag}
-                {chip.count > 0 ? ` ${chip.count}` : ""}
-              </span>
-            </SelectChip>
-          ))}
-        </div>
-      ) : null}
+      {/* ── 标签筛选行（多选 AND；默认折叠 + 可检索， #5816）── */}
+      <CharacterTagFilter
+        chips={tagChips}
+        onClear={c.clearTags}
+        onToggle={c.toggleTag}
+        selectedTags={c.selectedTags}
+      />
 
       <p className="text-ink-fainter text-2xs mb-3">
         共 {total} 个角色
