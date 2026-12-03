@@ -54,12 +54,8 @@ import {
 } from "../history-types";
 import { PAGE_SIZE, useSimulatedProgress } from "../history-utils";
 import { useStableHistoryTasks } from "./use-stable-history-tasks";
+import { useHistoryRefresh } from "./use-history-refresh";
 import { useTRPC } from "~/trpc/react";
-
-/** 有进行中任务时的轮询节奏（与画布历史面板同一档）：任务完成 / 新任务入队
- *  能自己冒出来，不再依赖手动刷新 —— #4619 的「队列两条、历史一条」正是
- *  页面开着不动导致的陈旧读数。没有进行中任务时不轮询（列表是静历史）。 */
-const HISTORY_POLL_MS = 4000;
 
 /** 空 IO 表：引用恒定（未查到工作流时沿用同一个对象，不每次渲染造新的）。 */
 const EMPTY_WORKFLOW_IO: WorkflowIOMap = {};
@@ -163,66 +159,64 @@ export function useHistoryList(args: {
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [sort, setSort] = useState<SortKey>("newest");
   const [detailId, setDetailId] = useState<string | null>(null);
-  /* 「哪一条在重试」收在 `useItemAction`（规范 16 §16.2.4.40）：
-   * 此前是本文件自持的 `useState<string | null>`，与工坊两处（AI 润色）、
-   * 工作流库的下载与同步各写一份 —— 而「同一条能不能重复点」四处都没防。 */
+  /* 重试忙碌位收在 useItemAction（§16.2.4.40）：四处共用一份「同一条重复点」判据。 */
   const retryAction = useItemAction();
-  /* 真分页（#4044）：无限查询按页拉取（cursor = 服务端的扫描前沿，#4741 起由
-   * 响应显式回传、原样透传）；hasMore 由服务端响应给出（media 过滤的截断也
-   * 因此对调用方可见）。有进行中任务时按 HISTORY_POLL_MS 轮询（判据读查询
-   * 自身已拉到的行）。页签隐藏时不轮询（ISSUE #4598）：disabled 期间函数式
-   * refetchInterval 一并停摆。 */
+  /* 历史页刷新策略（#5700）：不轮询；刷新只重置当前筛选到第一页（1 个请求），
+   * 页签隐藏时查询 disabled（#4598）。 */
   const isTabActive = useViewTabActive();
+  const listInput = useMemo(
+    () => ({
+      take: PAGE_SIZE,
+      /* 行过滤下推服务端（#5076）：点「失败 / 已取消」只拉该状态的任务，
+         cursor 也从该状态的第一条开始 —— 不再只对已拉取的 100 行本地过滤。 */
+      status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
+      /* 角标仍按终态全集计数，与当前筛选解耦。 */
+      countStatus: HISTORY_TASK_STATUSES,
+      /* 排序下推服务端（#5701）：分页 cursor 与 ORDER BY 必须是同一顺序；
+       * 缺省（队列页）不传，仍是 sortOrder 口径。 */
+      order: sort,
+    }),
+    [filter, sort],
+  );
+  const listKey = trpc.task.list.infiniteQueryKey(listInput);
   const tasksQ = useInfiniteQuery(
-    trpc.task.list.infiniteQueryOptions(
-      {
-        take: PAGE_SIZE,
-        /* 行过滤下推服务端（#5076）：点「失败 / 已取消」只拉该状态的任务，
-           cursor 也从该状态的第一条开始 —— 不再只对已拉取的 100 行本地过滤。 */
-        status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
-        /* 角标仍按终态全集计数，与当前筛选解耦。 */
-        countStatus: HISTORY_TASK_STATUSES,
-        /* 排序下推服务端（#5701）：分页 cursor 与 ORDER BY 必须是同一顺序；
-         * 缺省（队列页）不传，仍是 sortOrder 口径。 */
-        order: sort,
+    trpc.task.list.infiniteQueryOptions(listInput, {
+      getNextPageParam: (lastPage) => {
+        if (!lastPage.hasMore) {
+          return undefined;
+        }
+        /* cursor 是**扫描前沿**（#4741）：media 过滤时「过滤后命中数」与
+         * SQL skip 是两回事 —— 按命中数推进会让后续页从已扫过的位置重扫、
+         * 重复返回已见行（此前靠 id 去重掩盖，读放大浪费）。服务端显式
+         * 回传前沿后两侧语义统一。 */
+        return lastPage.nextScanCursor;
       },
-      {
-        getNextPageParam: (lastPage) => {
-          if (!lastPage.hasMore) {
-            return undefined;
-          }
-          /* cursor 是**扫描前沿**（#4741）：media 过滤时「过滤后命中数」与
-           * SQL skip 是两回事 —— 按命中数推进会让后续页从已扫过的位置重扫、
-           * 重复返回已见行（此前靠 id 去重掩盖，读放大浪费）。服务端显式
-           * 回传前沿后两侧语义统一。 */
-          return lastPage.nextScanCursor;
-        },
-        /* 此前用「已拉取行里有没有 QUEUED/RUNNING」判轮询，但历史查询只取终态，
-         * 判据恒假 —— 页面永远不会自己冒出新完成的任务（#5076）。改为页签活跃
-         * 就按固定节奏重问，仍由 enabled 在隐藏时停摆。 */
-        refetchInterval: isTabActive ? HISTORY_POLL_MS : false,
-        enabled: isTabActive,
-      },
-    ),
+      /* 首屏仍会拉一页；之后再启用（切回页签）不自动重取已加载的 N 页。
+       * staleTime 置无穷：历史是终态只读列表，所有自动重取（切页签 / 重连 /
+       * 聚焦）都应由本 hook 的 1 页刷新接管，而不是 TanStack 默认的全页重取。 */
+      enabled: isTabActive,
+      refetchOnMount: false,
+      refetchOnReconnect: false,
+      refetchOnWindowFocus: false,
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
   );
   const hasMore = tasksQ.data?.pages.at(-1)?.hasMore ?? false;
+  const loadedPageCount = tasksQ.data?.pages.length ?? 0;
   /* 终态任务总数（服务端随页回带，各页同值）：历史页「已加载 X / 总数 Y」的 Y。
    * 一页都没拉到（加载中）时为 null。 */
   const total = tasksQ.data?.pages.at(-1)?.total ?? null;
 
   /* 各页并集（按 id 去重、保持「新到旧」的页序）：渲染期从查询结果派生，
-   * 不在 effect 里 setState（规范 8.6 / 2.4）；4s 轮询内容不变时沿用旧引用，
+   * 不在 effect 里 setState（规范 8.6 / 2.4）；刷新内容不变时沿用旧引用，
    * 否则 100 张已 memo 的卡片会跟着新数组一起失效。 */
   const tasks = useStableHistoryTasks(tasksQ.data?.pages);
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
 
-  /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与两个重试出口都在
-     `use-history-list-error-state`（按职责切出去，免得把本 hook 顶穿函数长度硬闸）。 */
-
-  const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: trpc.task.list.queryKey() });
-  }, [queryClient, trpc]);
+  /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与重试出口在
+     `use-history-list-error-state`；刷新策略在 `useHistoryRefresh`（#5700）。 */
+  const { refresh } = useHistoryRefresh({ isTabActive, listKey, loadedPageCount });
 
   const openDetail = useCallback((id: string) => {
     setDetailId(id);
