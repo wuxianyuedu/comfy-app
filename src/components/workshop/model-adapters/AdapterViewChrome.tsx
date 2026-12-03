@@ -112,7 +112,9 @@ export function ModelAdapterActionBar(props: {
       <Button
         className="h-auto px-4 py-2"
         disabled={!selectedModel}
-        onClick={() => exportJson("current")}
+        onClick={() => {
+          exportJson("current");
+        }}
         variant="outline"
       >
         导出 JSON

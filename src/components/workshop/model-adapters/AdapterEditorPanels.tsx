@@ -238,9 +238,9 @@ export function SampleResponsePreview({
     const walk = (v: unknown, prefix: string, depth: number) => {
       if (depth > 4 || out.length >= 30) return;
       if (Array.isArray(v)) {
-        v.slice(0, 8).forEach((item, i) =>
-          walk(item, prefix ? `${prefix}.${i}` : String(i), depth + 1),
-        );
+        v.slice(0, 8).forEach((item, i) => {
+          walk(item, prefix ? `${prefix}.${i}` : String(i), depth + 1);
+        });
         return;
       }
       if (isRecord(v)) {
@@ -295,7 +295,9 @@ export function SampleResponsePreview({
                 <Button
                   className="h-auto rounded px-1.5 py-0.5 font-mono text-[11px]"
                   key={pth}
-                  onClick={() => onPickPath(pth)}
+                  onClick={() => {
+                    onPickPath(pth);
+                  }}
                   size="xs"
                   variant="ghost"
                 >
@@ -531,7 +533,9 @@ export function AdapterCard({
 
       <SampleResponsePreview
         modeLabelText={modeLabel(adapter.mode)}
-        onPickPath={(p) => update((x) => ({ ...x, outputField: p }))}
+        onPickPath={(p) => {
+          update((x) => ({ ...x, outputField: p }));
+        }}
         outputField={adapter.outputField}
       />
 
