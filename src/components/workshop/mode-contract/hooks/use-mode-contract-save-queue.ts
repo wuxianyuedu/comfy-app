@@ -50,14 +50,13 @@ export function useModeContractSaveQueue(
       const all = [...base.filter((c) => c.mode !== contract.mode), contract];
       try {
         await saveRef.current(all);
-        setFailedDrafts((prev) => {
-          if (!prev.has(contract.mode)) {
-            return prev;
-          }
-          const next = new Map(prev);
-          next.delete(contract.mode);
-          return next;
-        });
+        /* updater 必须是纯函数（AST 判据 updater-purity）：不在这里调
+         * `Map.delete`，用只读过滤构造新 Map。 */
+        setFailedDrafts((prev) =>
+          prev.has(contract.mode)
+            ? new Map([...prev].filter(([mode]) => mode !== contract.mode))
+            : prev,
+        );
         onSavedRef.current();
         return all;
       } catch (error) {

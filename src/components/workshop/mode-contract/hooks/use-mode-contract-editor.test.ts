@@ -1,7 +1,8 @@
+// @vitest-environment happy-dom
 /**
  * 切模式自动保存的行为判据（ISSUE #5746）：复现「保存失败后旧草稿被
  * 新模式顶掉、用户无从找回」这一缺陷。队列本身的状态机另见
- * `use-mode-contract-save-queue.test.tsx`。
+ * `use-mode-contract-save-queue.test.ts`。
  */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,11 +62,15 @@ describe("切模式不丢草稿（#5746）", () => {
     expect(result.current.dirty).toBe(true);
 
     /* 切到 I2I 会触发旧草稿入队；该次保存失败。 */
-    await settle(() => result.current.selectMode("I2I"));
+    await settle(() => {
+      result.current.selectMode("I2I");
+    });
     expect(result.current.mode).toBe("I2I");
 
     /* 切回 T2I：还原的是那份失败草稿，不是生效值；失败原因可见。 */
-    await settle(() => result.current.selectMode("T2I"));
+    await settle(() => {
+      result.current.selectMode("T2I");
+    });
     expect(result.current.draft?.inputs).toContain("negative");
     expect(result.current.saveError).toContain("写入失败");
   });
@@ -74,10 +79,18 @@ describe("切模式不丢草稿（#5746）", () => {
     saveMock.mockRejectedValueOnce(new Error("写入失败"));
     const { result } = renderHook(() => useModeContractEditor());
 
-    act(() => result.current.selectMode("T2I"));
-    act(() => result.current.appendInput("negative"));
-    await settle(() => result.current.selectMode("I2I"));
-    await settle(() => result.current.selectMode("T2I"));
+    act(() => {
+      result.current.selectMode("T2I");
+    });
+    act(() => {
+      result.current.appendInput("negative");
+    });
+    await settle(() => {
+      result.current.selectMode("I2I");
+    });
+    await settle(() => {
+      result.current.selectMode("T2I");
+    });
 
     await act(async () => {
       await result.current.save();
