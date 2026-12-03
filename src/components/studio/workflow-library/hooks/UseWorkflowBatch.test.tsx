@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 // 工作流批量动作（#5733）：选择集、启用/停用、删除、标签与清单导出的汇总语义。
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

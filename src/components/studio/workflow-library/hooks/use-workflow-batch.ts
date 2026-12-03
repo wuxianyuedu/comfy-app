@@ -90,7 +90,7 @@ export function useWorkflowBatch(args: {
         toast.error(`${String(failed.length)} 条失败：${failed.slice(0, 3).join("、")}`);
       }
     },
-    [applyEnabled, busy, reload, selectedIds, selectedRows, setRows, toast],
+    [applyEnabled, busy, reload, selectedRows, setRows, toast],
   );
 
   const deleteSelected = useCallback(async () => {
@@ -120,7 +120,7 @@ export function useWorkflowBatch(args: {
     if (failed.length > 0) {
       toast.error(`${String(failed.length)} 条删除失败：${failed.slice(0, 3).join("、")}`);
     }
-  }, [busy, reload, remove, selectedIds, selectedRows, setRows, toast]);
+  }, [busy, reload, remove, selectedRows, setRows, toast]);
 
   const applyTags = useCallback(
     async (tagNames: ReadonlyArray<string>) => {
