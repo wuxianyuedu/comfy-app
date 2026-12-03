@@ -18,6 +18,7 @@ import { useTRPC } from "~/trpc/react";
 
 import { useExternalAction } from "~/components/ui/use-external-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
+import { useComfyQueue } from "~/components/studio/hooks/use-comfy-queue";
 import { useToast } from "~/components/studio/ToastProvider";
 import { useRuntimeLogSource } from "~/components/studio/logs/use-runtime-log-source";
 import { useComfyStateEvents } from "./use-comfy-state-events";
@@ -61,6 +62,8 @@ export function useComfyuiControl() {
   /* 反馈通道走 toast：这一页是工作区里的普通视图（不是设置页那种「一页到底」的
    * 表单文档），动作结果是**这一刻**的事，留在屏幕上不占版面。 */
   const toast = useToast();
+  /* 关闭 / 卸载的破坏面提示（#5818）：ComfyUI 自身队列在跑 / 排队的条数。 */
+  const comfyQueue = useComfyQueue();
 
   const [comfyStarting, setComfyStarting] = useState(false);
   const [comfyStopping, setComfyStopping] = useState(false);
@@ -306,6 +309,9 @@ export function useComfyuiControl() {
     browserOpening: openComfyInBrowserAction.busy,
     /** 卸载动作进行中（两档共享，互斥禁用）。 */
     freeing: comfyFreeing,
+    /** ComfyUI 队列里正在执行 / 等待的任务数（确认弹窗的后果文案读它）。 */
+    queuePending: comfyQueue.comfy.pending ?? 0,
+    queueRunning: comfyQueue.comfy.running ?? 0,
     startComfy,
     stopComfy,
     /** 卸载已加载的模型（ComfyUI `POST /free`，`free_memory=false`）。 */
