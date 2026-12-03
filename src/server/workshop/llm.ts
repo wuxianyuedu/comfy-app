@@ -79,11 +79,57 @@ function headersFor(cfg: WorkshopLLMConfig): Record<string, string> {
 }
 
 /** 一次性（非流式）补全。 */
-export async function completeWorkshopLLM(
+export type WorkshopLLMUsage = {
+  cachedTokens?: number;
+  completionTokens?: number;
+  promptTokens?: number;
+  totalTokens?: number;
+};
+
+export type WorkshopLLMCompletion = {
+  /** 首 Token 延迟：非流式请求拿不到，如实给 null（不伪造）。 */
+  firstTokenMs: number | null;
+  reply: string;
+  totalMs: number;
+  usage: WorkshopLLMUsage | null;
+};
+
+function optionalCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** 读取上游 usage（OpenAI / Ollama 兼容字段）；缺字段就不给，不补零。 */
+function readUpstreamUsage(
+  root: Record<string, unknown> | null | undefined,
+): WorkshopLLMUsage | null {
+  const usage = asRecord(root?.usage);
+  if (usage === undefined || usage === null) {
+    return null;
+  }
+  const details = asRecord(usage.prompt_tokens_details);
+  const cached =
+    optionalCount(details?.cached_tokens) ?? optionalCount(usage.cache_read_input_tokens);
+  const result: WorkshopLLMUsage = {
+    ...(optionalCount(usage.completion_tokens) === undefined
+      ? {}
+      : { completionTokens: optionalCount(usage.completion_tokens) }),
+    ...(optionalCount(usage.prompt_tokens) === undefined
+      ? {}
+      : { promptTokens: optionalCount(usage.prompt_tokens) }),
+    ...(optionalCount(usage.total_tokens) === undefined
+      ? {}
+      : { totalTokens: optionalCount(usage.total_tokens) }),
+    ...(cached === undefined ? {} : { cachedTokens: cached }),
+  };
+  return Object.keys(result).length === 0 ? null : result;
+}
+
+export async function completeWorkshopLLMWithUsage(
   cfg: WorkshopLLMConfig,
   messages: Array<LLMMessage>,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<WorkshopLLMCompletion> {
+  const started = Date.now();
   if (!cfg.model.trim()) {
     throw new Error(ERR_NO_EFFECTIVE_MODEL);
   }
@@ -139,5 +185,20 @@ export async function completeWorkshopLLM(
   const choices = isUnknownArray(rawChoices) ? rawChoices : [];
   const message = asRecord(asRecord(choices[0])?.message);
   const content = message?.content;
-  return typeof content === "string" ? content : "";
+  return {
+    firstTokenMs: null,
+    reply: typeof content === "string" ? content : "",
+    totalMs: Date.now() - started,
+    usage: readUpstreamUsage(root),
+  };
+}
+
+/** 既有出口：只要回复文本的调用方（工坊 / MCP / 电影链路）不变。 */
+export async function completeWorkshopLLM(
+  cfg: WorkshopLLMConfig,
+  messages: Array<LLMMessage>,
+  signal?: AbortSignal,
+): Promise<string> {
+  const result = await completeWorkshopLLMWithUsage(cfg, messages, signal);
+  return result.reply;
 }

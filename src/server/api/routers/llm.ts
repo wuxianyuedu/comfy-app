@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { getConfigForClient, resolveRemoteModelConnection } from "~/lib/llm/server";
-import { completeWorkshopLLM, getWorkshopLLMConfig } from "~/server/workshop/llm";
+import { completeWorkshopLLMWithUsage, getWorkshopLLMConfig } from "~/server/workshop/llm";
 import type { WorkshopLLMConfig } from "~/server/workshop/llm";
 import { remoteModelEntrySchema } from "~/lib/llm/remote-model-schema";
 import {
@@ -267,7 +267,6 @@ export const llmRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ input, signal }) => {
-      const started = Date.now();
       let cfg: WorkshopLLMConfig;
       let supportsSystemMessages = true;
       let supportsTemperature = true;
@@ -320,12 +319,14 @@ export const llmRouter = createTRPCRouter({
           : []),
         { content: input.prompt, role: "user" as const },
       ];
-      const reply = await completeWorkshopLLM(cfg, messages, signal);
+      const result = await completeWorkshopLLMWithUsage(cfg, messages, signal);
       return {
-        reply,
-        durationMs: Date.now() - started,
+        firstTokenMs: result.firstTokenMs,
+        reply: result.reply,
+        durationMs: result.totalMs,
         endpoint: `${cfg.baseUrl}/chat/completions`,
         model: cfg.model,
+        usage: result.usage,
       };
     }),
 
