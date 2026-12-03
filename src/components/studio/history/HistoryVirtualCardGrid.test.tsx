@@ -41,6 +41,7 @@ function renderGrid(
       hoverReveal={false}
       isRetrying={() => false}
       isRowBusy={() => false}
+      isSelected={() => false}
       items={tasks(count)}
       onAddToLibrary={noop}
       onCancel={noop}
@@ -50,6 +51,7 @@ function renderGrid(
       onOpenLog={noop}
       onRemove={noop}
       onRetry={noop}
+      onToggleSelected={noop}
       progressMap={{}}
       {...overrides}
     />,

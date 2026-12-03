@@ -22,11 +22,13 @@ import {
   defaultSizeValues,
   fallbackTestRows,
   modeTabsForKind,
+  modelTestIdentity,
   randomPromptFor,
   serializeModelTestJson,
   sizeSpecToValues,
   sizeValuesToSpec,
   testCandidatesForKind,
+  unencapsulatedWorkflowsForKind,
   workflowIdFromCandidateValue,
   type ModelTestValues,
   type TestCandidate,
@@ -54,6 +56,32 @@ describe("workflowIdFromCandidateValue（#4834 取值反查）", () => {
     expect(workflowIdFromCandidateValue("wf::wf-9")).toBe("wf-9");
     expect(workflowIdFromCandidateValue("gpt-image-2")).toBe("");
     expect(workflowIdFromCandidateValue("")).toBe("");
+  });
+});
+
+describe("modelTestIdentity", () => {
+  it("同一身份包含用途、模式、模型名与来源，工作流来源可区分", () => {
+    expect(
+      modelTestIdentity({
+        candidateLabels: { "wf::wf-tagged": "z-image" },
+        kind: "image",
+        mode: "T2I",
+        selectedCandidate: taggedWorkflow,
+        selectedModel: "wf::wf-tagged",
+      }),
+    ).toBe("图片 · T2I · z-image · 磁盘");
+  });
+
+  it("对话无模式层，未选模型时明确提示", () => {
+    expect(
+      modelTestIdentity({
+        candidateLabels: {},
+        kind: "chat",
+        mode: "",
+        selectedCandidate: null,
+        selectedModel: "",
+      }),
+    ).toBe("未选择模型");
   });
 });
 
@@ -90,6 +118,53 @@ describe("testCandidatesForKind", () => {
         .map((candidate) => candidate.workflow?.id)
         .filter((id) => id !== undefined),
     ).toEqual(["wf-tagged"]);
+  });
+
+  it("未完成工坊封装的工作流不进候选（#5713）", () => {
+    const unencapsulated: TestCandidate = {
+      ...taggedWorkflow,
+      name: "未封装工作流",
+      workflow: { ...taggedWorkflow.workflow, encapsulationReady: false, id: "wf-unencap" },
+    };
+    expect(
+      testCandidatesForKind("image", [taggedWorkflow, unencapsulated]).map(
+        (candidate) => candidate.workflow?.id,
+      ),
+    ).toEqual(["wf-tagged"]);
+  });
+});
+
+describe("unencapsulatedWorkflowsForKind（#5713）", () => {
+  it("只列挂了模型标签、同用途且未完成封装的工作流", () => {
+    const workflows: Array<WorkshopWorkflowOption> = [
+      taggedWorkflow.workflow,
+      {
+        ...taggedWorkflow.workflow,
+        encapsulationReady: false,
+        id: "wf-unencap",
+        name: "未封装工作流",
+        source: "cloud",
+      },
+      {
+        ...taggedWorkflow.workflow,
+        encapsulationReady: false,
+        id: "wf-no-tag",
+        modelTags: [" ", ""],
+      },
+      {
+        ...taggedWorkflow.workflow,
+        category: "video",
+        encapsulationReady: false,
+        id: "wf-video",
+        taskType: "T2V",
+      },
+    ];
+
+    expect(unencapsulatedWorkflowsForKind("image", workflows)).toEqual([
+      { id: "wf-unencap", name: "z-image" },
+    ]);
+    /* 对话没有工作流候选，也不给这条提示。 */
+    expect(unencapsulatedWorkflowsForKind("chat", workflows)).toEqual([]);
   });
 });
 

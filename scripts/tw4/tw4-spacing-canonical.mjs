@@ -18,6 +18,7 @@
  * 用法：
  *   node scripts/tw4/tw4-spacing-canonical.mjs              # 扫 src，只列清单（dry-run）
  *   node scripts/tw4/tw4-spacing-canonical.mjs --check      # 硬闸判定：候选数须为 0
+ *   node scripts/tw4/tw4-spacing-canonical.mjs --check --staged  # 只判暂存面（pre-commit D0）
  *   node scripts/tw4/tw4-spacing-canonical.mjs --write      # 落盘
  *   node scripts/tw4/tw4-spacing-canonical.mjs <file...>    # 只处理给定文件
  *
@@ -33,6 +34,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
@@ -44,9 +46,12 @@ const SRC = path.join(ROOT, "src");
 const argv = process.argv.slice(2);
 const shouldWrite = argv.includes("--write");
 const shouldCheck = argv.includes("--check");
+/** 只看暂存面（ISSUE #5742）：提交这一跳由 `.githooks/pre-commit` 的 D0 调起。 */
+const stagedOnly = argv.includes("--staged");
 const targets = argv.filter((arg) => !arg.startsWith("--"));
 
-/** Tailwind v4 的 spacing 基线：`--spacing` 默认 0.25rem，浏览器默认根字号 16px。 */
+/** Tailwind v4 的 spacing 基线：`--spacing` 默认 0.25rem，浏览器默认根字号 16px。
+ *  它是换算前提、不是阻断阈值（账里以 `kind: report` 登记，见规范 03 §3.14）。 */
 const BASE_SPACING_PX = 0.25 * 16;
 
 /** 候选形态：`(变体:)*工具-[值]` + 可选的 important 后缀。 */
@@ -246,7 +251,53 @@ function* walk(dir) {
   }
 }
 
-const files = targets.length > 0 ? targets.map((f) => path.resolve(ROOT, f)) : [...walk(SRC)];
+/**
+ * 暂存面清单（相对仓库根、正斜杠）。
+ *
+ * **读不到与「没有暂存改动」是两件事**（`gate-scan-read.cjs` 的 `readStagedPaths()` 那条
+ * 口径：前者是判据没跑成，后者是「这次没碰扫描面」）—— 这里照抄那份语义而不 import：
+ * 本文件是 `.mjs`、被 `pnpm` 与钩子直接调起，而 `gate-scan-read.cjs` 是 `.cjs`，
+ * import 它会把判据的输入面与加载方式绑在一起；这也是它自带一份 `walk()` 的同一条理由。
+ * @returns {string[] | null}
+ */
+function stagedSourceFiles() {
+  const res = spawnSync("git", ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  if (res.status !== 0) {
+    return null;
+  }
+  return (res.stdout || "")
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((f) => f.split("\\").join("/"))
+    .filter((f) => f.startsWith("src/") && /\.tsx?$/.test(f));
+}
+
+/** `--staged` 档：只判暂存面；没碰扫描面就明说「跳过」并退 0。 */
+const stagedFiles = stagedOnly ? stagedSourceFiles() : null;
+if (stagedOnly) {
+  if (stagedFiles === null) {
+    console.error(
+      "spacing canonical --staged：读不到暂存清单（git diff --cached 失败）——\n" +
+        "  按 fail-closed 判定为「判据没跑成」，以 exit 2 结束（不冒充「未触及扫描面」）。",
+    );
+    process.exit(2);
+  }
+  if (stagedFiles.length === 0) {
+    console.log("spacing canonical ✓ 本次提交未触及 src/** 的 .ts/.tsx，跳过。");
+    process.exit(0);
+  }
+}
+
+const files =
+  targets.length > 0
+    ? targets.map((f) => path.resolve(ROOT, f))
+    : stagedOnly && stagedFiles !== null
+      ? stagedFiles.map((f) => path.resolve(ROOT, f)).filter((f) => fs.existsSync(f))
+      : [...walk(SRC)];
 
 let total = 0;
 const touched = [];
@@ -301,6 +352,6 @@ if (shouldCheck) {
     console.error(`\n修法：node scripts/tw4/tw4-spacing-canonical.mjs --write 落盘改写。`);
     process.exit(1);
   }
-  console.log("\nspacing canonical 硬闸：0 处 ✓");
+  console.log(`\nspacing canonical 硬闸：0 处 ✓${stagedOnly ? "（暂存面）" : ""}`);
   process.exit(0);
 }

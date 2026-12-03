@@ -11,14 +11,22 @@ import { useMemo } from "react";
 import { useTRPC } from "~/trpc/react";
 
 import { defaultModeForKind } from "../model-test-config";
+import type { ModelTestCatalogErrors } from "../model-test-config";
 import { modelTreeEntriesForKind, type ModelTreeEntry } from "../model-test-tree";
 import { useTestCatalog } from "./use-model-test";
 
 export type ModelTestTreeCatalog = {
   /** 全部用途的树条目（每条 = 某用途下某模式可测的一个候选）。 */
   entries: Array<ModelTreeEntry>;
+  /** 三份候选来源的失败读数（#5709）：条目为空且这里有值时是「没取到」，
+   *  不是「真的没有候选」—— 左栏据此给错误态与重试。 */
+  errors: ModelTestCatalogErrors;
   /** 候选取数的加载态（与测试页同一批查询）。 */
   loading: boolean;
+  /** 重新取数（保留当前页面的用途 / 模式 / 选中模型）。 */
+  retry: () => void;
+  /** 重试请求在途。 */
+  retrying: boolean;
 };
 
 export function useModelTestTree(): ModelTestTreeCatalog {
@@ -68,5 +76,19 @@ export function useModelTestTree(): ModelTestTreeCatalog {
     ],
   );
 
-  return { entries, loading: image.loading || video.loading || chat.loading };
+  /* 三份查询在三个用途间共享（同一 queryKey），任一份失败三处都一样；
+   * 按「有没有值」合并即可，不需要按用途区分。 */
+  const errors: ModelTestCatalogErrors = {
+    config: image.errors.config ?? video.errors.config ?? chat.errors.config,
+    contracts: image.errors.contracts ?? video.errors.contracts ?? chat.errors.contracts,
+    workflows: image.errors.workflows ?? video.errors.workflows ?? chat.errors.workflows,
+  };
+
+  return {
+    entries,
+    errors,
+    loading: image.loading || video.loading || chat.loading,
+    retry: image.retry,
+    retrying: image.retrying,
+  };
 }

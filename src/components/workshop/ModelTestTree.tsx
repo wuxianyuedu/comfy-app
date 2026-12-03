@@ -24,12 +24,14 @@ import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
+import { isKeyIn } from "~/lib/keyboard";
 import { cn } from "~/lib/utils";
 
 import type { ModelTestKind } from "./model-test-config";
 import {
   buildModelTree,
   MODEL_TREE_LAYOUTS,
+  modelTreeCountOf,
   type ModelTreeEntry,
   type ModelTreeLayoutId,
   type ModelTreeNode,
@@ -55,14 +57,6 @@ export function GeneratingBadge({ className, count }: { className?: string; coun
       {count === undefined ? "生成中" : `${count} 生成中`}
     </Badge>
   );
-}
-
-/** 节点下的叶子总数（分组节点的右侧计数徽标）。 */
-function leafCount(node: ModelTreeNode): number {
-  if (node.entry !== undefined) {
-    return 1;
-  }
-  return node.children.reduce((sum, child) => sum + leafCount(child), 0);
 }
 
 /** 该节点子树里正在生成的**不同取值**数（分组节点的「N 生成中」徽标）。 */
@@ -149,7 +143,7 @@ export function ModelTestTree({
    * 集合里，仍按 Tab 顺序可达；方向键不抢它们的焦点。 */
   const handleLeafKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const handledKeys = ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "Home", "End"];
-    if (!handledKeys.includes(event.key)) {
+    if (!isKeyIn(event.key, handledKeys)) {
       return;
     }
     const group = groupRef.current;
@@ -163,11 +157,11 @@ export function ModelTestTree({
     }
     event.preventDefault();
     let nextIndex: number;
-    if (event.key === "Home") {
+    if (isKeyIn(event.key, ["Home"])) {
       nextIndex = 0;
-    } else if (event.key === "End") {
+    } else if (isKeyIn(event.key, ["End"])) {
       nextIndex = radios.length - 1;
-    } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+    } else if (isKeyIn(event.key, ["ArrowDown", "ArrowRight"])) {
       nextIndex = (index + 1) % radios.length;
     } else {
       nextIndex = (index - 1 + radios.length) % radios.length;
@@ -233,6 +227,10 @@ export function ModelTestTree({
     }
     const open = expanded[node.key] ?? true;
     const running = generatingCount(node, generatingModels);
+    /* 计数口径按节点角色分开（#5712）：模型 / 模式 / 用途组数**不同模型名**，
+     * 来源组数工作流变体 —— 同一模型挂磁盘 / 官方 / 云端三条工作流时，模型组
+     * 显示 1，来源组显示各自的 1 工作流，不再把来源副本当成多个模型。 */
+    const nodeCount = modelTreeCountOf(node);
     return (
       <Disclosure
         className={cn(
@@ -257,7 +255,7 @@ export function ModelTestTree({
             </TruncatedText>
             {running > 0 && <GeneratingBadge count={running} />}
             <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
-              {leafCount(node)}
+              {nodeCount.count} {nodeCount.unit}
             </span>
           </span>
         }

@@ -38,6 +38,7 @@ function row(over: Partial<QueueRow> & Pick<QueueRow, "status">): QueueRow {
     finishedAt: over.finishedAt ?? null,
     queuePosition: over.queuePosition ?? null,
     cover: null,
+    outputCount: 1,
     checkpoint: null,
     referenceImages: [],
     sizeText: null,
