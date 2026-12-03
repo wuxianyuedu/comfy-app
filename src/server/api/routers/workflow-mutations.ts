@@ -31,7 +31,6 @@ import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 import {
   copyLocalWorkflowToOnline,
   findOnlineCopyTarget,
-  type OnlineCopyStrategy,
 } from "~/lib/workflow/workflow-copy-to-online.server";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
