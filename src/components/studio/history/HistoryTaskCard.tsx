@@ -342,12 +342,15 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
           >
             {task.cover !== null && task.cover !== "" ? (
               isVideo(task.cover) ? (
-                /* 视频同样点开走统一查看器（原生控件播放 / 进度 / 全屏），
-                   卡片里只留循环预览。 */
+                /* 视频卡片默认**静态封面**（#5705）：不自动播放、不循环，避免
+                   虚拟列表 overscan 行同时解码多条视频；点开走统一查看器后由用户
+                   主动播放。`preload=metadata` 由 MediaThumbnail 统一给。 */
                 <ViewableVideo
                   alt="任务产物"
+                  autoPlay={false}
                   className="h-full w-full object-cover"
                   label="任务产物"
+                  loop={false}
                   src={task.cover}
                 />
               ) : (
