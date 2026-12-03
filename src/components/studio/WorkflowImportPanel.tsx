@@ -51,6 +51,7 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
     importErr,
     importWarn,
     dropErr,
+    handlePickedFile,
     handlePickedFiles,
     batchStrategy,
     setBatchStrategy,
@@ -81,7 +82,13 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
     accept: ".json,.workflow,application/json",
     multiple: true,
     onPick: (_file, files) => {
-      void handlePickedFiles([...files]);
+      const all = [...files];
+      if (all.length === 1) {
+        const [file] = all;
+        if (file) void handlePickedFile(file);
+        return;
+      }
+      void handlePickedFiles(all);
     },
     inputProps: pickerProps,
   });

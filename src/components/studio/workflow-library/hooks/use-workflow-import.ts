@@ -307,16 +307,27 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
   );
 
   // 两个投放区共用同一套拖放交互与同一个文件漏斗：列表侧栏（工作流库整片区域）
-  // 与导入面板（面板打开时可直接把文件拖进面板）。
+  // 与导入面板（面板打开时可直接把文件拖进面板）。单文件保持预填确认，多文件走批量导入。
+  const onFiles = useCallback(
+    (files: Array<File>) => {
+      if (files.length === 1) {
+        const [file] = files;
+        if (file) void handlePickedFile(file);
+        return;
+      }
+      void handlePickedFiles(files);
+    },
+    [handlePickedFile, handlePickedFiles],
+  );
   const listDropZone = useDropZone(handlePickedFile, showFileError, {
     expandDirectories: true,
     multiple: true,
-    onFiles: handlePickedFiles,
+    onFiles,
   });
   const panelDropZone = useDropZone(handlePickedFile, showFileError, {
     expandDirectories: true,
     multiple: true,
-    onFiles: handlePickedFiles,
+    onFiles,
   });
 
   return {
