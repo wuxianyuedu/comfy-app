@@ -5,12 +5,15 @@
  * 展示内容在 excerptPretty 开关切换后仍正确。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { RequestDetailSection } from "./ModelTestRequestDetail";
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const ROW: ApiCallDebugRow = {
   body: { prompt: "a cat", steps: 20 },
@@ -58,5 +61,21 @@ describe("RequestDetailSection 缓存 body / excerpt 序列化（ISSUE #5227）"
     render(<RequestDetailSection {...BASE_PROPS} rows={[{ ...ROW, excerpt: null }]} />);
     expect(screen.getByText(/"prompt": "a cat"/)).toBeTruthy();
     expect(screen.queryByText(/meow/)).toBeNull();
+  });
+
+  it("复制请求 JSON 只含 endpoint / body，不含密钥", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    render(<RequestDetailSection {...BASE_PROPS} />);
+    fireEvent.click(screen.getByRole("button", { name: "复制请求" }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copied = writeText.mock.calls[0]?.[0];
+    expect(typeof copied).toBe("string");
+    expect(JSON.parse(copied ?? "{}") as unknown).toEqual([
+      { endpoint: ROW.endpoint, body: ROW.body },
+    ]);
+    expect(copied).not.toContain("apiKey");
   });
 });

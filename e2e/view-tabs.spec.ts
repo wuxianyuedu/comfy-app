@@ -128,11 +128,11 @@ test.describe("临时页签（侧栏）@critical", () => {
     ).toBe(true);
   });
 
-  /* 选中态要「看得出来」——侧栏项的激活态由底色 + 左缘品牌条两路表达（§3 a11y）。
+  /* 选中态要「看得出来」——侧栏项的激活态由选中框 + 左缘品牌条两路表达（§3 a11y）。
    * 共享页签（ISSUE #5003）切走即关，临时页签组里同场只有当前一张 —— 「未选中」
    * 的对照取一枚未选中的侧栏导航项：两者同为 `SidebarMenuButton` 形态，激活变体
-   * （底色 + 色条）是否生效，这样对比才成立。 */
-  test("当前页那一张看得出来：底色与左缘色条都不同于未选中", async ({ page }) => {
+   * （选中框 + 色条）是否生效，这样对比才成立。 */
+  test("当前页那一张看得出来：选中框与左缘色条都不同于未选中", async ({ page }) => {
     await openWorkspace(page);
     await openTempView(page, "设置");
     await expect(tabs(page)).toHaveCount(1);
@@ -144,7 +144,7 @@ test.describe("临时页签（侧栏）@critical", () => {
         const before = getComputedStyle(el, "::before");
         return {
           active: el.dataset.active !== undefined,
-          bg: getComputedStyle(el).backgroundColor,
+          boxShadow: getComputedStyle(el).boxShadow,
           barWidth: before.width,
           barOpacity: before.opacity,
         };
@@ -170,7 +170,7 @@ test.describe("临时页签（侧栏）@critical", () => {
       const off = await readState(idle);
       expect(on.active, `${label}：当前页签没有 data-active`).toBe(true);
       expect(off.active, `${label}：对照的常驻项不该带 data-active`).toBe(false);
-      expect(on.bg, `${label}：选中页签的底色与未选中相同 = 没有可见的当前态`).not.toBe(off.bg);
+      expect(on.boxShadow, `${label}：选中页签缺选中框 = 没有可见的当前态`).not.toBe(off.boxShadow);
       expect(on.barWidth, `${label}：选中页签缺左缘色条`).toBe("2px");
       expect(Number(on.barOpacity), `${label}：选中页签的左缘色条没亮`).toBeGreaterThan(0);
       /* opacity 走 transition，采样瞬间可能还剩一个极小尾数，按「接近 0」判。 */

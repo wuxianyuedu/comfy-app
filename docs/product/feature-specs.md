@@ -1003,7 +1003,11 @@
 
 - 状态：已上线
 - 需求：任务历史分页 / 按日分组 / 筛选 / 排序。
-- 行为与验收：分页一页 100 条（`PAGE_SIZE`）；排序 newest / oldest；
+- 行为与验收：分页一页 100 条（`PAGE_SIZE`）；排序 newest / oldest **下推服务端**
+  （`task.list` 的 `order`，#5701）：按最近活动时刻
+  `COALESCE(finishedAt, claimedAt, createdAt)` 排序，分页 cursor（skip）与 ORDER BY
+  在同一顺序上推进，前端不再对已加载行二次排序；切排序会换查询键从第一页重拉，
+  旧任务不会在加载下一页时突然插到前面。日期分组使用同一活动时刻列。
   列表在「历史」视图，不占独立路由。行级动作含「详情」（打开任务详情弹窗）
   与「复制去重投」：后者把该次提交的**全部参数**折成 JSON 复制到剪贴板
   （ISSUE #4769）——载荷形状 `{ mode, inputs }`（模式码 + 模式契约口 → 值），
@@ -1050,6 +1054,9 @@
   （详情弹窗的参考图口保持原语义）；尺寸认 `size` / `video_size` / `image_size` 及
   `{width,height}` 对象，时长认 `durationSec` / `durationMs` / `videoDuration` / `seconds`
   及同名 workflowInputs。读不到仍不臆造。
+  视频卡片默认**静态封面**（#5705）：不自动播放、不循环，虚拟列表视口外的
+  视频不会解码；点开统一查看器后由用户主动播放。减少动态效果用户同样不需要
+  额外停止入口。
 - 落点：`src/components/studio/history/HistoryList.tsx`、
   `src/components/studio/history/hooks/use-history-list.ts`、
   `src/components/studio/history/history-detail-derive.ts`（`buildReprintPayload` /
@@ -1687,6 +1694,14 @@
   「条目自己的 → 所属供应商的」折算（#3501 起两者以供应商为单位，模型行
   两格为空是常态）—— 模型在但两处都没填地址时给**定向**报错（点名模型），
   不再套「通道未配置」的通用文案。
+- 模型测试增强（ISSUE #5719 / #5720 / #5721）：
+  - 对话回复可复制；图片 / 视频可直接下载并保留系统浏览器打开；请求详情可复制
+    无密钥、已沿用截断策略的 JSON；复制失败有可读提示。
+  - 对话测试支持系统提示词、Temperature、Top P、最大 Token；参数进入请求预览、
+    运行记录与 A/B 对比；支持保存 / 应用 / 删除预设和恢复默认；不支持的系统消息 /
+    Temperature / Top P / 最大 Token 能力显式禁用并说明；不传 `systemPrompt` 时行为不变。
+  - 中栏输入与右栏结果固定重复当前模型名、来源与模式；长名截断并保留 tooltip；
+    可点击返回左树定位；JSON 模式下身份仍保留；切换模型同步更新。
 - 落点：`src/components/workshop/ModelTestView.tsx`、
   `src/components/workshop/hooks/use-model-test.ts`、
   `src/components/workshop/model-test-config.ts`、

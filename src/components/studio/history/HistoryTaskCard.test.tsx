@@ -112,6 +112,15 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
     expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
+
+  it("视频卡片默认静态封面：不自动播放、不循环（#5705）", () => {
+    renderCard({ task: { ...task, cover: "/api/generated/t1/clip.mp4" } });
+    const video = document.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video?.autoplay).toBe(false);
+    expect(video?.loop).toBe(false);
+    expect(video?.paused).toBe(true);
+  });
 });
 
 describe("HistoryTaskCard memo（ISSUE #4559）", () => {
@@ -422,16 +431,36 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
 });
 
 describe("HistoryTaskCard 状态表达（用户反馈 #4710）", () => {
-  it("状态名以读屏文本保留在卡内（视觉改由左缘色条表达）", () => {
+  it("状态名是**可见**文本，不只靠左缘颜色（#5698 / WCAG 1.4.1）", () => {
     renderCard();
-    expect(screen.getByText("已完成", { selector: ".sr-only" })).toBeInTheDocument();
+    /* 可见状态文字：读屏与肉眼都读得到「已完成」——不再只是 sr-only。 */
+    const visible = screen.getByText("已完成", {
+      selector: '[data-slot="history-task-status"]',
+    });
+    expect(visible).toBeInTheDocument();
+    expect(visible.className).not.toContain("sr-only");
+  });
+
+  it("失败 / 已取消各有自己的可见状态文字（不靠颜色区分）", () => {
+    renderCard({ task: { ...task, status: "FAILED", error: "boom" } });
+    expect(
+      screen.getByText("失败", { selector: '[data-slot="history-task-status"]' }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    renderCard({ task: { ...task, status: "CANCELLED" } });
+    expect(
+      screen.getByText("已取消", { selector: '[data-slot="history-task-status"]' }),
+    ).toBeInTheDocument();
   });
 
   it("失败卡读「失败」，且缩略图右上角的圆点角标已撤掉", () => {
     renderCard({ task: { ...task, status: "FAILED", error: "boom" } });
-    const sr = screen.getByText("失败", { selector: ".sr-only" });
-    /* 旧形态是「绝对定位在缩略图右上角的圆点徽标」；撤掉后读屏文本不再坐在
-       任何绝对定位徽标里。 */
-    expect(sr.closest("span.absolute")).toBeNull();
+    const status = screen.getByText("失败", {
+      selector: '[data-slot="history-task-status"]',
+    });
+    /* 旧形态是「绝对定位在缩略图右上角的圆点徽标」；撤掉后状态不再坐在
+       任何绝对定位徽标里（可见文字在首行）。 */
+    expect(status.closest("span.absolute")).toBeNull();
   });
 });
