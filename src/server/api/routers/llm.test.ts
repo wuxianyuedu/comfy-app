@@ -105,6 +105,24 @@ vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
 vi.mock("~/lib/shell/dev-checkout.server", () => ({
   isDevCheckout: shell.isDevCheckout,
 }));
+vi.mock("~/lib/workshop/api-channel.server", () => ({
+  generateImageViaApi: vi.fn(async () => "https://example.com/out.png"),
+  submitVideoViaApi: vi.fn(async () => ({ url: "https://example.com/out.mp4" })),
+  previewImageRequestViaApi: vi.fn(async () => ({
+    endpoint: "https://remote.example/v1/images/generations",
+    requestBody: { prompt: "test" },
+    response: { ok: true },
+    extracted: "https://example.com/out.png",
+    status: 200,
+  })),
+  previewVideoSubmitViaApi: vi.fn(async () => ({
+    endpoint: "https://remote.example/v1/videos",
+    requestBody: { prompt: "test" },
+    response: { ok: true },
+    extracted: "task-1",
+    status: 200,
+  })),
+}));
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repository";
@@ -943,5 +961,25 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
     expect(await codeOf(caller().chatTest({ name: "nope", local: false, prompt: "ping" }))).toBe(
       "NOT_FOUND",
     );
+  });
+});
+
+describe("llm.workshopAdaptersPreview / workshopAdaptersTest", () => {
+  it("workshopAdaptersPreview 返回预览结果", async () => {
+    const res = await caller().workshopAdaptersPreview({
+      model: "remote-model",
+      mode: "TXT2IMG",
+      prompt: "a cat",
+    });
+    expect(res.ok).toBe(true);
+  });
+
+  it("workshopAdaptersTest 返回测试结果", async () => {
+    const res = await caller().workshopAdaptersTest({
+      model: "remote-model",
+      mode: "TXT2IMG",
+      prompt: "a cat",
+    });
+    expect(res.ok).toBe(true);
   });
 });
