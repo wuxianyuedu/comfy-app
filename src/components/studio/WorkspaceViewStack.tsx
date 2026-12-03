@@ -71,8 +71,6 @@ export type WorkspaceViewStackProps = {
   onOpenCanvasProject: (id: string) => void;
   /** 队列屏的离线出口：切到侧栏「ComfyUI」页。 */
   onOpenComfyui: () => void;
-  /** 重新打开首次使用引导（#5862）。 */
-  onOpenOnboarding: () => void;
   onOpenProject: (id: string) => void;
   /** 历史页「重试」折好的带参载荷（#4841）：工作区带到测试模型页预填 ——
    *  一次性载荷，落定后由 `onConsume…` 清。 */
@@ -104,7 +102,6 @@ type ViewRenderDeps = Pick<
   | "onNewProject"
   | "onOpenCanvasProject"
   | "onOpenComfyui"
-  | "onOpenOnboarding"
   | "onOpenProject"
   | "onReprintToModelTest"
   | "onRetryProjects"
@@ -128,7 +125,6 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     onNewProject,
     onOpenCanvasProject,
     onOpenComfyui,
-    onOpenOnboarding,
     onOpenProject,
     onReprintToModelTest,
     onRetryProjects,
@@ -148,7 +144,6 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
         onOpenHistory={() => {
           onNavigate("history");
         }}
-        onOpenOnboarding={onOpenOnboarding}
         onOpenProject={onOpenProject}
         onRetryProjects={onRetryProjects}
         onShowAllProjects={onShowAllProjects}
@@ -337,7 +332,6 @@ export function WorkspaceViewStack({
   onNavigate,
   onShowAllProjects,
   onOpenComfyui,
-  onOpenOnboarding,
   onDeleteProject,
   settingsSection,
   onConsumeSettingsSection,
@@ -375,7 +369,6 @@ export function WorkspaceViewStack({
       onNewProject,
       onOpenCanvasProject,
       onOpenComfyui,
-      onOpenOnboarding,
       onOpenProject,
       onReprintToModelTest,
       onRetryProjects,
@@ -396,7 +389,6 @@ export function WorkspaceViewStack({
       onNewProject,
       onOpenCanvasProject,
       onOpenComfyui,
-      onOpenOnboarding,
       onOpenProject,
       onReprintToModelTest,
       onRetryProjects,
