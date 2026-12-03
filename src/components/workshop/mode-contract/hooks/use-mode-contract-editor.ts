@@ -10,10 +10,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "~/lib/error-message";
 import {
+  isContractInputLabelTaken,
   moveContractInput,
+  moveContractInputTo,
   nextCustomInputId,
   nextReferenceImageId,
   requiredInputsFor,
+  setContractInputsRequired,
   type ModeContract,
   type ModeContractCustomKind,
   type ModeContractInputId,
@@ -40,10 +43,14 @@ export type ModeContractEditorController = {
   mode: string | null;
   /** 上移 / 下移一个输入口（`delta` = -1 / +1）—— 顺序即工坊对外的参数顺序。 */
   moveInput: (id: ModeContractInputId, delta: number) => void;
+  /** 拖拽 / 键盘移动到目标索引；只改顺序。 */
+  moveInputTo: (id: ModeContractInputId, targetIndex: number) => void;
   /** 下一个可追加的参考图口 id（没有选中模式时为 null）。 */
   nextReferenceImageId: ModeContractInputId | null;
   /** 移除某个输入口（自定义口连着它的定义一起移除）。 */
   removeInput: (id: ModeContractInputId) => void;
+  /** 批量移除；至少保留一个输入口。 */
+  removeInputs: (ids: ReadonlyArray<ModeContractInputId>) => void;
   /** 改一个自定义口的展示名（空名不生效，保持原名）。 */
   renameCustomInput: (id: ModeContractInputId, label: string) => void;
   /** 「还原默认」进行中。 */
@@ -64,6 +71,8 @@ export type ModeContractEditorController = {
    *  修改即自动保存（#3949）：切走前先把挂起的修改落盘，不需要确认弹窗。 */
   selectMode: (mode: string) => void;
   setDraft: (draft: ModeContract) => void;
+  /** 批量设置必备 / 可选。 */
+  setInputsRequired: (ids: ReadonlyArray<ModeContractInputId>, required: boolean) => void;
   /** 生效注册表（成品配置 + 本机覆盖，逐模式合并）。 */
   stored: Array<ModeContract>;
   /** 切换某个口的「必备」状态。 */
@@ -161,6 +170,40 @@ export function useModeContractEditor(): ModeContractEditorController {
     );
     setSaved(false);
   }, []);
+  const moveInputTo = useCallback((id: ModeContractInputId, targetIndex: number) => {
+    setDraft((prev) =>
+      prev ? { ...prev, inputs: moveContractInputTo(prev.inputs, id, targetIndex) } : prev,
+    );
+    setSaved(false);
+  }, []);
+  const removeInputs = useCallback((ids: ReadonlyArray<ModeContractInputId>) => {
+    setDraft((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const selected = new Set(ids);
+      const inputs = prev.inputs.filter((id) => !selected.has(id));
+      if (inputs.length === 0) {
+        return prev;
+      }
+      return {
+        ...prev,
+        inputs,
+        ...(prev.customInputs
+          ? { customInputs: prev.customInputs.filter((def) => !selected.has(def.id)) }
+          : {}),
+        required: requiredInputsFor({ inputs, required: prev.required }),
+      };
+    });
+    setSaved(false);
+  }, []);
+  const setInputsRequired = useCallback(
+    (ids: ReadonlyArray<ModeContractInputId>, required: boolean) => {
+      setDraft((prev) => (prev ? setContractInputsRequired(prev, ids, required) : prev));
+      setSaved(false);
+    },
+    [],
+  );
 
   /* 自定义口：id 由系统生成（把类型编进去，见 `nextCustomInputId`），作者只填
    *  名字 —— 名字单独存在 `customInputs` 里，落点/封装/适配器一律按 id 走。 */
@@ -171,6 +214,9 @@ export function useModeContractEditor(): ModeContractEditorController {
     }
     setDraft((prev) => {
       if (!prev) {
+        return prev;
+      }
+      if (isContractInputLabelTaken(trimmed, prev.inputs, prev.customInputs ?? [])) {
         return prev;
       }
       const id = nextCustomInputId(prev.inputs, kind);
@@ -188,16 +234,20 @@ export function useModeContractEditor(): ModeContractEditorController {
     if (!trimmed) {
       return;
     }
-    setDraft((prev) =>
-      prev?.customInputs
-        ? {
-            ...prev,
-            customInputs: prev.customInputs.map((def) =>
-              def.id === id ? { ...def, label: trimmed } : def,
-            ),
-          }
-        : prev,
-    );
+    setDraft((prev) => {
+      if (!prev?.customInputs) {
+        return prev;
+      }
+      if (isContractInputLabelTaken(trimmed, prev.inputs, prev.customInputs, id)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        customInputs: prev.customInputs.map((def) =>
+          def.id === id ? { ...def, label: trimmed } : def,
+        ),
+      };
+    });
     setSaved(false);
   }, []);
 
@@ -236,6 +286,7 @@ export function useModeContractEditor(): ModeContractEditorController {
         required: prev.inputs.filter((x) => nextIds.has(x)),
       };
     });
+    setSaved(false);
   }, []);
 
   /** 整份注册表 = 其余模式（生效值）+ 当前草稿。两种保存共用这一步：
@@ -334,6 +385,9 @@ export function useModeContractEditor(): ModeContractEditorController {
     removeInput,
     resetToDefault,
     moveInput,
+    moveInputTo,
+    removeInputs,
+    setInputsRequired,
     addCustomInput,
     renameCustomInput,
     nextReferenceImageId: draft ? nextReferenceImageId(draft.inputs) : null,
