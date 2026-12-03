@@ -5,8 +5,11 @@
 // ISSUE #1870：模式清单收成左侧树形页签（`ModeContractModeNav`，每类可折叠、默认展开），右栏 = 当前模式编辑区，两栏各自滚动。
 // 三段口径说明收进可折叠的 `ui/disclosure`（默认收起）；选中态根因与修法见 `ui/select-chip.tsx` 文件头。
 
+import { useState } from "react";
+
 import {
   customInputKindOf,
+  isModeContractInputId,
   modeContractInputIdLabel,
   type ModeContract,
 } from "~/lib/workshop/model-mode-contract";
@@ -109,6 +112,10 @@ function ModeContractDraftPanel({
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
   const customized = isModeContractCustomized(draft.mode, controller.stored, controller.configured);
+  const [selectedInputs, setSelectedInputs] = useState<Array<ModeContract["inputs"][number]>>([]);
+  const toggleSelected = (id: ModeContract["inputs"][number]) => {
+    setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   return (
     <section className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4">
@@ -155,9 +162,47 @@ function ModeContractDraftPanel({
               index={i}
               input={input}
               key={input}
+              onToggleSelect={toggleSelected}
+              selected={selectedInputs.includes(input)}
             />
           ))}
         </div>
+        {selectedInputs.length > 0 && (
+          <div aria-label="批量输入口操作" className="mt-2 flex flex-wrap gap-2" role="group">
+            <Button
+              aria-label={`批量设为必备 ${selectedInputs.length} 个输入口`}
+              onClick={() => {
+                controller.setInputsRequired(selectedInputs, true);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              设为必备
+            </Button>
+            <Button
+              aria-label={`批量设为可选 ${selectedInputs.length} 个输入口`}
+              onClick={() => {
+                controller.setInputsRequired(selectedInputs, false);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              设为可选
+            </Button>
+            <Button
+              aria-label={`批量移除 ${selectedInputs.length} 个输入口`}
+              disabled={draft.inputs.length <= selectedInputs.length}
+              onClick={() => {
+                controller.removeInputs(selectedInputs);
+                setSelectedInputs([]);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              批量移除
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* 参数库：全部预制口 + 自定义口（浏览 + 增删改都在这一块）。 */}
@@ -189,7 +234,12 @@ function ModeContractDraftPanel({
         </p>
       )}
       {/* 修改即自动保存（#3949 需求 1）：本机覆盖不再要手动点保存；失败在此可见（#3637）。 */}
-      <p className="text-muted-foreground text-2xs">
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="text-muted-foreground text-2xs"
+        role="status"
+      >
         修改即自动保存到本机应用数据（data/workshop-mode-contracts.json），无需手动保存；{" "}
         <span className="tabular-nums">
           {controller.saving
@@ -200,12 +250,26 @@ function ModeContractDraftPanel({
                 : controller.saved
                   ? "已自动保存。"
                   : ""
-              : ""}
+              : "自动保存失败"}
         </span>
       </p>
       {controller.saveError !== null && (
-        <p className="bg-danger/10 text-danger-strong rounded-lg px-3 py-2 text-xs">
-          自动保存失败：{controller.saveError}
+        <p
+          aria-live="assertive"
+          className="bg-danger/10 text-danger-strong flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <span>自动保存失败：{controller.saveError}</span>
+          <Button
+            aria-label="重试保存"
+            onClick={() => {
+              void controller.save();
+            }}
+            size="sm"
+            variant="outline"
+          >
+            重试保存
+          </Button>
         </p>
       )}
 
@@ -238,11 +302,15 @@ function ContractInputRow({
   draft,
   input,
   index,
+  onToggleSelect,
+  selected,
 }: {
   controller: ModeContractEditorController;
   draft: ModeContract;
   index: number;
   input: ModeContract["inputs"][number];
+  onToggleSelect: (id: ModeContract["inputs"][number]) => void;
+  selected: boolean;
 }) {
   const label = modeContractInputIdLabel(input, draft.customInputs);
   const kind = customInputKindOf(input);
@@ -250,8 +318,36 @@ function ContractInputRow({
   const required = controller.isRequired(input);
 
   return (
-    <div className="border-border bg-bg flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
+    <div
+      className="border-border bg-bg flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
+      draggable
+      onDragOver={(event) => {
+        event.preventDefault();
+      }}
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", input);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const id: unknown = event.dataTransfer.getData("text/plain");
+        if (isModeContractInputId(id)) {
+          controller.moveInputTo(id, index);
+        }
+      }}
+    >
       <span className="flex min-w-0 items-center gap-2">
+        <Button
+          aria-label={`选择输入口 ${label}`}
+          aria-pressed={selected}
+          className="h-7 px-1.5"
+          onClick={() => {
+            onToggleSelect(input);
+          }}
+          size="sm"
+          variant="ghost"
+        >
+          {selected ? "✓" : "+"}
+        </Button>
         {/* 类型与描述分两行（ISSUE #3778）：类型值用英文（与口 id 同一语言），
             描述另起一行；无类型信息（未知口）时只给描述一行。 */}
         <Hint

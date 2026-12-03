@@ -41,6 +41,7 @@ import { localOverrideDiff, mergeModeContracts } from "./mode-contract-registry"
 import {
   ALL_CONTRACT_MODES,
   configuredModeContracts,
+  duplicateContractInputLabels,
   parseModeContracts,
   type ModeContract,
 } from "./model-mode-contract";
@@ -122,7 +123,12 @@ export async function saveModeContracts(
   const file = path.join(/*turbopackIgnore: true*/ root, MODE_CONTRACTS_REL_PATH);
   return overrideFileMutex.run(async () => {
     const configured = await readConfiguredModeContracts(root);
-    const normalized = localOverrideDiff(parseModeContracts(contracts), configured);
+    const parsed = parseModeContracts(contracts);
+    const duplicateLabels = parsed.flatMap((contract) => duplicateContractInputLabels(contract));
+    if (duplicateLabels.length > 0) {
+      throw new Error(`契约输入口名称已存在：${duplicateLabels.join("、")}`);
+    }
+    const normalized = localOverrideDiff(parsed, configured);
     try {
       await fs.mkdir(path.dirname(file), { recursive: true });
       await atomicWriteText(file, `${JSON.stringify(normalized, null, 2)}\n`);

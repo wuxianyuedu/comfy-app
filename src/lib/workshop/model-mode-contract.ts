@@ -187,16 +187,71 @@ export function moveContractInput(
   if (from === -1) {
     return [...inputs];
   }
-  const to = from + delta;
-  if (to < 0 || to >= inputs.length) {
+  return moveContractInputTo(inputs, id, from + delta);
+}
+
+/** 将输入口移动到目标索引；只改顺序，不改 id / required / customInputs。 */
+export function moveContractInputTo(
+  inputs: ReadonlyArray<ModeContractInputId>,
+  id: ModeContractInputId,
+  targetIndex: number,
+): Array<ModeContractInputId> {
+  const from = inputs.indexOf(id);
+  if (from === -1) {
     return [...inputs];
   }
-  // filter 摘掉 `from` 位置那一项（保留其余原序），再按 `to` 插回。
-  // 与「splice(from, 1) + splice(to, 0, moved)」语义等价，但不需要
-  // `moved!` 去遮 noUncheckedIndexedAccess 下 splice 返回数组索引的 undefined。
+  const to = Math.max(0, Math.min(inputs.length - 1, Math.trunc(targetIndex)));
+  if (to === from) {
+    return [...inputs];
+  }
   const next = inputs.filter((_, i) => i !== from);
   next.splice(to, 0, id);
   return next;
+}
+
+/** 批量设置必备；只影响目标口，保留其余必备口与顺序。 */
+export function setContractInputsRequired(
+  contract: ModeContract,
+  ids: ReadonlyArray<ModeContractInputId>,
+  required: boolean,
+): ModeContract {
+  const selected = new Set(ids);
+  const current = requiredInputsFor(contract);
+  const next = required
+    ? contract.inputs.filter((id) => current.includes(id) || selected.has(id))
+    : current.filter((id) => !selected.has(id));
+  return { ...contract, required: next };
+}
+
+/** 展示名在同一契约内大小写不敏感唯一；`excludeId` 用于重命名当前口。 */
+export function isContractInputLabelTaken(
+  label: string,
+  inputs: ReadonlyArray<string>,
+  customInputs: ReadonlyArray<ModeContractCustomInput> = [],
+  excludeId?: ModeContractInputId,
+): boolean {
+  const key = label.trim().toLowerCase();
+  if (key === "") {
+    return false;
+  }
+  return inputs.some((id) => {
+    if (id === excludeId || !isModeContractInputId(id)) {
+      return false;
+    }
+    return modeContractInputIdLabel(id, customInputs).trim().toLowerCase() === key;
+  });
+}
+
+/** 已存在的重名项（只读诊断，不静默去重）。 */
+export function duplicateContractInputLabels(contract: ModeContract): Array<string> {
+  const counts = new Map<string, number>();
+  for (const id of contract.inputs) {
+    const key = modeContractInputIdLabel(id, contract.customInputs ?? [])
+      .trim()
+      .toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, count]) => count > 1).map(([label]) => label);
 }
 
 /** 带序号的参考图口的序号（`reference-image-2` → 2；非带序号口返回 0）。 */

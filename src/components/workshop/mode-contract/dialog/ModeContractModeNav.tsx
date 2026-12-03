@@ -5,6 +5,8 @@
 // 为什么树（ISSUE #1870）：22 枚模式平铺成 chip 占三四行还折行；折叠三层各归各的出口 —— `useExpansionSet`（状态）/
 // `Disclosure`（交互 + a11y，§16.2.4.13/.17/.39）/ `TreeChildren`（缩进 + 引导线）。默认全部展开；展开集合是本组件自己的交互状态。
 
+import { useRef, type KeyboardEvent } from "react";
+
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -35,6 +37,50 @@ export function ModeContractModeNav({
   const categoryExpansion = useExpansionSet(
     Object.fromEntries(groups.map((g) => [g.category, true])),
   );
+  const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const modeOrder = groups.flatMap((group) => group.modes.map((mode) => mode.code));
+  const focusableMode = activeMode ?? modeOrder[0] ?? null;
+  const visibleModeOrder = () =>
+    modeOrder.filter((code) => {
+      const button = buttonRefs.current.get(code);
+      return (
+        button !== undefined &&
+        button.isConnected &&
+        !button.hidden &&
+        button.closest("[hidden]") === null &&
+        button.getAttribute("aria-hidden") !== "true"
+      );
+    });
+  const focusMode = (code: string) => {
+    onSelect(code);
+    buttonRefs.current.get(code)?.focus();
+  };
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: string) => {
+    const order = visibleModeOrder();
+    const index = order.indexOf(current);
+    if (index === -1) {
+      return;
+    }
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      nextIndex = (index + 1) % order.length;
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + order.length) % order.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = order.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    const next = order[nextIndex];
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    focusMode(next);
+  };
 
   return (
     /* 一排模式里只有一个能选中 —— 单选语义（`role="radiogroup"` / `radio`），
@@ -94,7 +140,18 @@ export function ModeContractModeNav({
                     onClick={() => {
                       onSelect(t.code);
                     }}
+                    onKeyDown={(event) => {
+                      handleKeyDown(event, t.code);
+                    }}
+                    ref={(node) => {
+                      if (node === null) {
+                        buttonRefs.current.delete(t.code);
+                      } else {
+                        buttonRefs.current.set(t.code, node);
+                      }
+                    }}
                     role="radio"
+                    tabIndex={focusableMode === t.code ? 0 : -1}
                     variant="ghost"
                   >
                     <TruncatedText className="min-w-0 flex-1 truncate text-left">
