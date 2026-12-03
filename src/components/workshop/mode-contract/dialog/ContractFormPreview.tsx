@@ -1,0 +1,115 @@
+"use client";
+
+// ── 统一输入表单的只读预览（ISSUE #5748）──────────────────────────────
+// 控件形态复用 `contractControlFor` → `modeContractEntries` 的派生结果，不在
+// 这里另写一份映射；预览只呈现结构，不写数据，视角切换只决定「远端没承接的口
+// 要不要显示」，不改变草稿。
+
+import { useMemo, useState } from "react";
+
+import { Input } from "~/components/ui/input";
+import { SectionLabel } from "~/components/ui/section-label";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import {
+  modeContractEntries,
+  requiredInputsFor,
+  type ModeContract,
+} from "~/lib/workshop/model-mode-contract";
+
+/** 远端通道没承接的口：带序号参考图 + 自定义口（ISSUE #5747 / #5748）。 */
+function remoteMissing(id: string): boolean {
+  return id.startsWith("custom-") || /^reference-image-\d+$/.test(id);
+}
+
+function controlLabel(control: string): string {
+  switch (control) {
+    case "size": {
+      return "尺寸（比例 + 分辨率）";
+    }
+    case "image": {
+      return "图片选择";
+    }
+    case "number": {
+      return "数字输入";
+    }
+    case "duration": {
+      return "时长（秒）";
+    }
+    default: {
+      return "文本输入";
+    }
+  }
+}
+
+export function ContractFormPreview({ draft }: { draft: ModeContract }) {
+  const [view, setView] = useState<"local" | "remote">("local");
+  const entries = useMemo(() => modeContractEntries(draft.mode, [draft]), [draft]);
+  const required = useMemo(() => new Set<string>(requiredInputsFor(draft)), [draft]);
+  const visible = view === "local" ? entries : entries.filter((e) => !remoteMissing(e.id));
+
+  return (
+    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionLabel>表单预览（只读示例）</SectionLabel>
+        <ToggleGroup
+          aria-label="预览视角"
+          multiple={false}
+          onValueChange={(next) => {
+            const selected = next[0];
+            if (selected === "local" || selected === "remote") {
+              setView(selected);
+            }
+          }}
+          size="sm"
+          value={[view]}
+        >
+          <ToggleGroupItem value="local">本地工作流</ToggleGroupItem>
+          <ToggleGroupItem value="remote">远端模型</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="text-muted-foreground text-xs">当前契约没有可预览的输入口。</p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {visible.map((entry) => (
+            <div className="flex flex-col gap-1" key={entry.id}>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-ink text-xs font-medium">
+                  {entry.label}
+                  {required.has(entry.id) && (
+                    <span className="text-danger-strong text-2xs ml-1">必填</span>
+                  )}
+                </span>
+                <span className="text-muted-foreground/60 text-2xs font-mono">{entry.id}</span>
+                {remoteMissing(entry.id) && (
+                  <span className="text-warning-strong text-2xs">仅本地工作流可用</span>
+                )}
+              </div>
+              {entry.control === "size" ? (
+                <div className="flex flex-wrap gap-2">
+                  <Input aria-label={`${entry.label} 比例`} readOnly value="16:9" />
+                  <Input aria-label={`${entry.label} 分辨率`} readOnly value="1k" />
+                </div>
+              ) : entry.control === "image" ? (
+                <Input aria-label={entry.label} placeholder="选择图片…" readOnly />
+              ) : (
+                <Input
+                  aria-label={entry.label}
+                  placeholder={controlLabel(entry.control)}
+                  readOnly
+                  type={
+                    entry.control === "number" || entry.control === "duration" ? "number" : "text"
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-muted-foreground text-2xs">
+        示例只呈现控件形态与必填标记，不写入任何数据；远端视角跳过没有承接的口。
+      </p>
+    </div>
+  );
+}

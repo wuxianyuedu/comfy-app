@@ -12,6 +12,8 @@ import { ModeContractEditorView } from "./ModeContractEditorView";
 
 afterEach(cleanup);
 
+const EMPTY_USAGE = new Map();
+
 /** 一个只填必要字段的控制器替身：本用例判的是**布局**，不是编辑行为。 */
 function stubController(
   mode: string | null,
@@ -52,7 +54,12 @@ function stubController(
 
 describe("自动保存实时播报与重试", () => {
   it("saving / saved / saveError 落在 live region / alert", () => {
-    render(<ModeContractEditorView controller={stubController("T2I", { saving: true })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saving: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
     expect(screen.getByText("正在保存…")).toBeTruthy();
   });
@@ -62,6 +69,7 @@ describe("自动保存实时播报与重试", () => {
     render(
       <ModeContractEditorView
         controller={stubController("T2I", { saveError: "写入失败", save })}
+        usage={EMPTY_USAGE}
       />,
     );
     expect(screen.getByRole("alert").textContent).toContain("自动保存失败");
@@ -70,20 +78,25 @@ describe("自动保存实时播报与重试", () => {
   });
 
   it("已保存状态仍在 live region", () => {
-    render(<ModeContractEditorView controller={stubController("T2I", { saved: true })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saved: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("status").textContent).toContain("已自动保存");
   });
 });
 
 describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
   it("左栏是模式导航、右栏是编辑区（未选模式时给空态）", () => {
-    render(<ModeContractEditorView controller={stubController(null)} />);
+    render(<ModeContractEditorView controller={stubController(null)} usage={EMPTY_USAGE} />);
     expect(screen.getByRole("radiogroup", { name: "选择要配置的模式" })).toBeTruthy();
     expect(screen.getByText(/从左侧选一条模式/)).toBeTruthy();
   });
 
   it("选中某模式时右栏给出它的标题（模式码一并写在标题上）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     /* 区块小标题（`SectionLabel`）也是 `h4`，所以按**文案**取这一行：
        「<模式名> 的统一对外参数」是编辑区独有的那一行。 */
     const heading = screen.getByRole("heading", {
@@ -99,6 +112,7 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
     render(
       <ModeContractEditorView
         controller={stubController("T2I", { saveError: "每个模式至少要有一个输入口" })}
+        usage={EMPTY_USAGE}
       />,
     );
     expect(screen.getByRole("alert").textContent).toContain("保存失败");
@@ -107,12 +121,17 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
   it("只剩最后一个输入口时不许删（#3637：空清单的契约保存不了、工坊也驱动不起来）", () => {
     const single: ModeContract = { ...derivedModeContract("T2I"), inputs: ["prompt"] };
-    render(<ModeContractEditorView controller={stubController("T2I", { draft: single })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { draft: single })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("button", { name: "移除 提示词" })).toBeDisabled();
   });
 
   it("输入口还有多个时移除按钮照常可用（#3637 的回归守卫）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     for (const button of screen.getAllByRole("button", { name: /^移除 / })) {
       expect(button).toBeEnabled();
     }
@@ -121,7 +140,7 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
 describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072）", () => {
   it("编辑区不再有「输出类别」的可选入口（模式本身已按类别区分）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     expect(screen.queryByText("输出类别")).toBeNull();
     expect(screen.queryByLabelText("该模式的输出类别")).toBeNull();
   });
@@ -134,6 +153,7 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
           isRequired: (id) => id === "prompt",
           toggleRequired,
         })}
+        usage={EMPTY_USAGE}
       />,
     );
     /* 此前那一格是「勾选框 + 一句固定的『必备』」—— 勾上写「必备」、没勾也
