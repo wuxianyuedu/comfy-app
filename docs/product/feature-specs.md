@@ -2840,7 +2840,8 @@
   ④ 序列帧支持 4 / 8 / 16 / 24 帧、4 / 6 / 8 列、8 / 12 / 16 / 24 FPS 与循环，
   非法帧列组合自动回退 4 列；⑤ 选支持 T2I 的模型批量生成精灵图，本地通道逐条取消，
   远端通道禁用并说明；⑥ 结果卡显示网格、帧信息并支持下载精灵图；
-  ⑦ 支持导出 PNG 序列 ZIP 与 JSON 元数据，ZIP 内包含逐帧 PNG 和帧名 / 时长 / FPS / 循环信息。
+  ⑦ 支持导出 PNG 序列 ZIP 与 JSON 元数据，ZIP 内包含逐帧 PNG 和帧名 / 时长 / FPS / 循环信息；
+  ⑧ 结果卡支持按 FPS 播放 / 暂停、上一帧 / 下一帧与帧计数，播放时隐藏网格，暂停时恢复。
 - 落点：`src/components/studio/research/ResearchLibraryView.tsx`、
   `src/components/studio/research/hooks/use-research-library.ts`、
   `src/components/studio/effects/effect-sequence.ts`、`SpriteSheetPreview.tsx`。
