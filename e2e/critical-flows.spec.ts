@@ -81,6 +81,25 @@ test.describe("工作区链路 @critical", () => {
     await expect(page.getByRole("heading", { name: "最近项目" })).toBeVisible();
   });
 
+  /**
+   * 新手引导只剩一个按钮入口（ISSUE #5881）：弹窗**不再自动弹**，必须点首页的
+   * 「新手指南」才打开。两条断言守的是同一件事的两面 —— 自动弹的部分没了，
+   * 手动打开这条链（按钮 → 工作区挂载 → 弹窗内容）仍然是通的。
+   */
+  test("@critical 首页不自动弹新手引导，点「新手指南」才打开", async ({ page }) => {
+    await stubBackend(page);
+    await page.goto("/workspace");
+    await expectHomeReady(page);
+
+    /* 进屏即不弹：弹窗标题一次也不该出现。 */
+    await expect(page.getByRole("dialog").filter({ hasText: "开始使用 Comfy App" })).toBeHidden();
+
+    await page.getByRole("button", { name: "新手指南", exact: true }).click();
+    const wizard = page.getByRole("dialog").filter({ hasText: "开始使用 Comfy App" });
+    await expect(wizard).toBeVisible();
+    await expect(wizard.getByText("用三分钟把「能出图」需要的配置过一遍")).toBeVisible();
+  });
+
   test("@critical 可从工作区切到工作流库视图并看到库界面", async ({ page }) => {
     await stubBackend(page);
     await page.goto("/workspace");

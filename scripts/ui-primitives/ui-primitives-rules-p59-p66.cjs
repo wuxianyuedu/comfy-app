@@ -245,8 +245,12 @@ module.exports = {
       "把一次异步动作的忙碌位复位写在成功路径上（应使用 ~/components/ui/use-busy-action 的 useBusyAction）",
     count: (t) => {
       const t2 = stripCommentsCached(t);
-      /* 已用出口的文件跳过（换用出口即自动合规）。 */
-      if (/from "~\/components\/ui\/use-busy-action"/.test(t2)) {
+      /* 已用出口的文件跳过（换用出口即自动合规）。判据认「真实 import」而不是
+       * 一处固定引号 / 路径写法：单引号、多行、相对路径、或直接调用了
+       * `useBusyAction(...)`，都说明这个文件已经走出口。 */
+      const busyActionImport =
+        /import\s*\{[^}]*\buseBusyAction\b[^}]*\}\s*from\s*["'][^"'\n]*use-busy-action["']/s;
+      if (busyActionImport.test(t2) || /\buseBusyAction\s*\(/.test(t2)) {
         return 0;
       }
       const decl =

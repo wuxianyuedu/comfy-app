@@ -34,7 +34,16 @@ afterEach(() => {
 });
 
 describe("ModelTestResultPanel 的运行状态", () => {
-  function renderState(error: string | null) {
+  function renderState(
+    error: string | null,
+    usage: {
+      cachedTokens?: number;
+      completionTokens?: number;
+      firstTokenMs?: number | null;
+      promptTokens?: number;
+      totalTokens?: number;
+    } | null = null,
+  ) {
     const controller = {
       error,
       generating: false,
@@ -45,12 +54,29 @@ describe("ModelTestResultPanel 的运行状态", () => {
       responseRows: [],
       result: null,
       taskLogs: [],
+      usage,
       workflowProgress: null,
     };
     return render(
       <ModelTestResultPanel c={controller} excerptPretty={false} onExcerptPretty={vi.fn()} />,
     );
   }
+
+  it("有用法读数时显示 Token / 缓存 / 首 Token 与「费用未配置」（#5718）", () => {
+    window.localStorage.clear();
+    renderState(null, {
+      cachedTokens: 1,
+      completionTokens: 2,
+      firstTokenMs: null,
+      promptTokens: 3,
+      totalTokens: 5,
+    });
+    expect(screen.getByText("Token")).toBeTruthy();
+    expect(screen.getByText(/入 3 \/ 出 2 \/ 总 5/)).toBeTruthy();
+    expect(screen.getByText("缓存命中")).toBeTruthy();
+    expect(screen.getByText("未提供（非流式）")).toBeTruthy();
+    expect(screen.getByText(/未配置/)).toBeTruthy();
+  });
 
   it("取消显示独立的已取消状态，不冒充执行失败", () => {
     renderState("已取消生成");

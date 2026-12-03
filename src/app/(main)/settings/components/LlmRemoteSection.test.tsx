@@ -7,7 +7,7 @@
  * 三个 hook 全部换成读数固定的桩（unknown + 类型谓词收窄，见 `ComfyuiSection.test.tsx`
  * 的同款样板）；`selected` 留空让详情列走「还没有供应商」的空态 —— 本文件只判清单卡片。
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
@@ -29,7 +29,8 @@ function isLlmRemoteState(v: unknown): v is SettingsProviders {
     (v.errorText === null || typeof v.errorText === "string") &&
     Array.isArray(v.providers) &&
     Array.isArray(v.models) &&
-    typeof v.selectProvider === "function"
+    typeof v.selectProvider === "function" &&
+    typeof v.toggleProvider === "function"
   );
 }
 
@@ -102,6 +103,7 @@ beforeEach(() => {
         name: "agnes",
         baseUrl: "https://apihub.example/v1",
         apiFormat: "chat-completions",
+        enabled: true,
         hasApiKey: true,
       },
       {
@@ -109,6 +111,7 @@ beforeEach(() => {
         name: "openrouter",
         baseUrl: "https://openrouter.example/v1",
         apiFormat: "chat-completions",
+        enabled: false,
         hasApiKey: false,
       },
       {
@@ -116,6 +119,7 @@ beforeEach(() => {
         name: "空白供应商",
         baseUrl: "https://blank.example",
         apiFormat: "chat-completions",
+        enabled: true,
         hasApiKey: false,
         builtIn: true,
       },
@@ -126,6 +130,7 @@ beforeEach(() => {
     selected: null,
     selectProvider: vi.fn(),
     toggleModel: vi.fn(),
+    toggleProvider: vi.fn(() => Promise.resolve({ ok: true })),
   };
 });
 
@@ -159,5 +164,23 @@ describe("LlmRemoteSection 供应商卡片（#3618）", () => {
     renderSection();
     expect(screen.getByText("空白供应商")).toBeInTheDocument();
     expect(screen.getByText("预置")).toBeInTheDocument();
+  });
+
+  it("每个供应商有独立总开关，点开关只切启停、不切换选中项（#5891）", () => {
+    const toggle = vi.fn(() => Promise.resolve({ ok: true }));
+    const select = vi.fn();
+    // 用可变桩替换（beforeEach 已装好 holders.providers 对象）
+    if (!isRecord(holders.providers)) throw new Error("供应商桩缺少对象形状");
+    Object.assign(holders.providers, { toggleProvider: toggle, selectProvider: select });
+    renderSection();
+
+    const off = screen.getByRole("switch", { name: "停用供应商 agnes" });
+    expect(off).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(off);
+    expect(toggle).toHaveBeenCalledWith("p1", false);
+    expect(select).not.toHaveBeenCalled();
+
+    const on = screen.getByRole("switch", { name: "启用供应商 openrouter" });
+    expect(on).toHaveAttribute("aria-checked", "false");
   });
 });

@@ -270,10 +270,13 @@ export async function getConfigForClient() {
     llmProviderRepository.list(),
   ]);
   const split = splitExtraModels(asRecord(row)?.extraModels);
-  /* 停用的模型不下发给客户端（工坊下拉 / 设置页都不该出现它）；历史遗留
-   * （providerId 为空）的行照旧下发，迁移在供应商列表那一侧做。 */
+  /* 停用模型 / 停用供应商下的模型都不下发（#5891）：两道闸都开才进候选。
+   * 历史遗留（providerId 为空）的行照旧下发 —— 它们不属于任何供应商，迁移在
+   * 供应商列表那一侧做；找不到对应供应商行的孤儿行也照旧，不因一条坏关联
+   * 把整个候选清单吞掉。 */
+  const enabledProviders = new Set(providerRows.filter((p) => p.enabled).map((p) => p.id));
   const tableEntries: Array<RemoteModelEntry> = remoteRows
-    .filter((r) => r.enabled)
+    .filter((r) => r.enabled && (r.providerId === null || enabledProviders.has(r.providerId)))
     .map((r) => entryFromRemoteRow(r, providerRows));
   // 读取层兜底归并：`remoteModel` 表里若存着指向本机回环、且不带 apiKey 的条目，
   // 那是「本地 ollama 被错存成了远端」，折回本地候选字符串下发 —— 工坊下拉与设置页

@@ -18,6 +18,7 @@ import { cn } from "~/lib/utils";
 import { displayValue } from "~/lib/display-value";
 import { fixed } from "~/lib/number-format";
 import { unique } from "~/lib/ordered-set";
+import { formatUsageSummary } from "./model-test-usage";
 import { formatClock } from "~/lib/time-format";
 import { tailWindow } from "~/lib/page-window";
 import { clampText } from "~/lib/text-clamp";
@@ -209,7 +210,11 @@ export function ModelTestRunHistory({
             </span>
             <span className="text-ink text-xs font-medium tabular-nums">{clock}</span>
             <span className="text-muted-foreground text-2xs tabular-nums">
-              {durationText(run.durationMs)} ·{" "}
+              {durationText(run.durationMs)}
+              {formatUsageSummary(run.usage) === null
+                ? null
+                : ` · ${formatUsageSummary(run.usage) ?? ""}`}{" "}
+              ·{" "}
               {Object.keys(run.values).length +
                 (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
               项参数

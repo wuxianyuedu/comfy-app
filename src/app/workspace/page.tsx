@@ -23,6 +23,7 @@ import {
   type CanvasProject,
 } from "~/lib/project-canvas/canvas-store";
 import { CreateProjectDialog } from "~/components/studio/CreateProjectDialog";
+import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
 
 /* 近期项目列表按**展示字段**逐项比较（ISSUE #4600）：全部相同就复用旧数组引用，
  * 掐掉「编辑期每 500ms 一拍广播 → recentProjects 换引用 → 整壳重渲染」那条税。 */
@@ -60,6 +61,16 @@ export default function WorkspacePage() {
   } = useWorkspaceTabs();
   /* 侧栏「队列」行的暂停角标（ISSUE #5143）：由有 tRPC Provider 的本装配层取状态。 */
   const generationPaused = useGenerationPauseState();
+
+  /* 新手引导（ISSUE #5881）：**只由首页按钮手动打开**，不做「首次进入自动弹」。
+   * 弹窗本身还没做好，自动弹会把没准备好的人拦在第一屏；留一个入口让人自己点。 */
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const openOnboarding = useCallback(() => {
+    setOnboardingOpen(true);
+  }, []);
+  const closeOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+  }, []);
 
   /* 「请求切到某个视图」应用事件的唯一订阅侧（触发方是工坊右栏「资源库」卡，链路隔
    * WorkshopPipeline/WorkshopAside 两层，穿 props 不划算）。载荷按 `WORKSPACE_VIEWS` 收敛，
@@ -357,6 +368,7 @@ export default function WorkspacePage() {
             onNewProject={handleNewProject}
             onOpenCanvasProject={handleOpenCanvasProject}
             onOpenComfyui={openComfyui}
+            onOpenOnboarding={openOnboarding}
             onOpenProject={handleOpenProject}
             onReprintToModelTest={handleReprintToModelTest}
             onRetryProjects={retryProjects}
@@ -384,6 +396,13 @@ export default function WorkspacePage() {
             navigateTo("history");
           }}
           open={videoQueueOpen}
+        />
+
+        {/* 新手引导（ISSUE #5881）：不自动弹，首页「新手指南」按钮打开。 */}
+        <OnboardingWizard
+          onClose={closeOnboarding}
+          onNewProject={handleNewProject}
+          open={onboardingOpen}
         />
 
         {/* 新建项目：先命名、确认后再创建（ISSUE #4765）。

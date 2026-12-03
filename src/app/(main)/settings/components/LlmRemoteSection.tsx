@@ -9,13 +9,14 @@
  * 本组件只渲染，不拼请求、不判字段。
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Hint } from "~/components/ui/hint";
 import { SettingsCard } from "~/components/ui/settings-card";
+import { Switch } from "~/components/ui/switch";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { ProviderDetail } from "./ProviderDetail";
@@ -31,6 +32,8 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
   const p = useSettingsProviders();
   const d = useProviderModelDialogs(p);
   const usage = useUsageTestDialogs(c);
+  /* 供应商总开关的写失败反馈：挂在分区卡片顶部，不混进读取失败那一行。 */
+  const [providerToggleError, setProviderToggleError] = useState<string | null>(null);
 
   /* 供应商清单里的「已启用 x/y」读数：按供应商分组、启用数一次算齐，避免逐行扫描。 */
   const providerStats = useMemo(() => {
@@ -62,6 +65,11 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
             读取供应商失败：{p.errorText}
           </p>
         )}
+        {providerToggleError !== null && providerToggleError !== "" && (
+          <p className="bg-destructive/10 text-danger-strong mb-3 rounded-lg px-3 py-2 text-xs">
+            切换供应商失败：{providerToggleError}
+          </p>
+        )}
 
         {p.loading ? (
           <p className="text-muted-foreground text-2xs">正在读取供应商…</p>
@@ -75,49 +83,63 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
                   owned: 0,
                 };
                 return (
-                  <Button
-                    aria-current={active ? "true" : undefined}
-                    className={`h-auto w-full justify-start gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                      active
-                        ? /* 悬停 = 同色系加深（一成 → 两成），不是灰底+紫描边
+                  /* 供应商总开关（#5891）：与「选中该供应商」并列的两个独立控件 ——
+                   * 开关不能嵌在选择按钮里，否则点开关会连带切换选中项。 */
+                  <div className="flex min-w-0 items-center gap-1" key={provider.id}>
+                    <Button
+                      aria-current={active ? "true" : undefined}
+                      className={`h-auto min-w-0 flex-1 justify-start gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+                        active
+                          ? /* 悬停 = 同色系加深（一成 → 两成），不是灰底+紫描边
                                （ISSUE #3724：供应商页签的选中态悬停）。深色下
                                两成的紫贴在深底上仍读作灰，加重到三成才有
                                「选中态悬停加深」的观感（ISSUE #3985）。 */
-                          "border-primary-500/40 bg-primary-500/10 hover:bg-primary-500/20 dark:hover:bg-primary-500/30"
-                        : /* 深色下 `border-border` 与行底几乎同色，清单会糊成一块 ——
-                             控件可见边界走 ink 档（与 #3527 勾选框同一口径，ISSUE #3495）。 */
-                          "border-border bg-surface-row hover:bg-surface-2 dark:border-ink/40"
-                    }`}
-                    key={provider.id}
-                    onClick={() => {
-                      p.selectProvider(provider.id);
-                    }}
-                    type="button"
-                    variant="ghost"
-                  >
-                    {/* 只显示必要内容（#3618）：窄列里塞 Base URL 必然截断成「已…」，
-                        第二行改念启停读数 —— 右上角那个总数（不分启停）一并撤掉。 */}
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <TruncatedText className="text-ink block min-w-0 truncate text-sm">
-                          {provider.name}
-                        </TruncatedText>
-                        {provider.builtIn && (
-                          <Badge className="shrink-0" size="xs" tone="primary">
-                            预置
-                          </Badge>
-                        )}
-                      </span>
-                      <Hint
-                        label={`${owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}${provider.hasApiKey ? " · 已配密钥" : ""}`}
-                      >
-                        <span className="text-muted-foreground text-2xs block truncate">
-                          {owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}
-                          {provider.hasApiKey ? " · 已配密钥" : ""}
+                            "border-primary-500/40 bg-primary-500/10 hover:bg-primary-500/20 dark:hover:bg-primary-500/30"
+                          : /* 深色下 `border-border` 与行底几乎同色，清单会糊成一块 ——
+                               控件可见边界走 ink 档（与 #3527 勾选框同一口径，ISSUE #3495）。 */
+                            "border-border bg-surface-row hover:bg-surface-2 dark:border-ink/40"
+                      }`}
+                      onClick={() => {
+                        p.selectProvider(provider.id);
+                      }}
+                      type="button"
+                      variant="ghost"
+                    >
+                      {/* 只显示必要内容（#3618）：窄列里塞 Base URL 必然截断成「已…」，
+                          第二行改念启停读数 —— 右上角那个总数（不分启停）一并撤掉。 */}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <TruncatedText className="text-ink block min-w-0 truncate text-sm">
+                            {provider.name}
+                          </TruncatedText>
+                          {provider.builtIn && (
+                            <Badge className="shrink-0" size="xs" tone="primary">
+                              预置
+                            </Badge>
+                          )}
                         </span>
-                      </Hint>
-                    </span>
-                  </Button>
+                        <Hint
+                          label={`${owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}${provider.hasApiKey ? " · 已配密钥" : ""}`}
+                        >
+                          <span className="text-muted-foreground text-2xs block truncate">
+                            {owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}
+                            {provider.hasApiKey ? " · 已配密钥" : ""}
+                          </span>
+                        </Hint>
+                      </span>
+                    </Button>
+                    <Switch
+                      aria-label={`${provider.enabled ? "停用" : "启用"}供应商 ${provider.name}`}
+                      checked={provider.enabled}
+                      disabled={p.busy}
+                      onCheckedChange={(checked) => {
+                        void p.toggleProvider(provider.id, checked).then((r) => {
+                          setProviderToggleError(r.ok ? null : (r.error ?? "操作失败"));
+                        });
+                      }}
+                      size="sm"
+                    />
+                  </div>
                 );
               })}
 

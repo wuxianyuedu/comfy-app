@@ -480,7 +480,14 @@ export function modelTestIdentity(args: {
         ? MODEL_TEST_SOURCE_LABELS.local
         : MODEL_TEST_SOURCE_LABELS.remote
       : MODEL_TEST_SOURCE_LABELS[workflow.source];
-  return [MODEL_TEST_KIND_LABELS[kind], mode === "" ? null : mode, modelName, source]
+  const capabilities = selectedCandidate?.capabilities ?? [];
+  return [
+    MODEL_TEST_KIND_LABELS[kind],
+    mode === "" ? null : mode,
+    modelName,
+    source,
+    capabilities.length === 0 ? null : `能力：${capabilities.join(" / ")}`,
+  ]
     .filter((part): part is string => part !== null && part !== "")
     .join(" · ");
 }

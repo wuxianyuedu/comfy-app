@@ -15,6 +15,12 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { cn } from "~/lib/utils";
 import { clampText } from "~/lib/text-clamp";
 import { EMPTY_PLACEHOLDER } from "~/lib/display-value";
+import {
+  estimateModelCost,
+  formatCost,
+  formatUsageSummary,
+  readModelTestPrice,
+} from "./model-test-usage";
 
 import { modelTestSessionKey, type ModelTestKind } from "./model-test-config";
 import type { ModelTestResult } from "./model-test-result";
@@ -160,7 +166,15 @@ export function ModelTestComparePanel({
                       ? "进行中"
                       : latestRun === undefined
                         ? EMPTY_PLACEHOLDER
-                        : `${String(latestRun.durationMs)} ms`}
+                        : `${String(latestRun.durationMs)} ms${
+                            formatUsageSummary(latestRun.usage) === null
+                              ? ""
+                              : ` · ${formatUsageSummary(latestRun.usage) ?? ""}`
+                          }${
+                            estimateModelCost(latestRun.usage, readModelTestPrice()) === null
+                              ? ""
+                              : ` · ${formatCost(estimateModelCost(latestRun.usage, readModelTestPrice()) ?? 0)}`
+                          }`}
                   </span>
                   <span
                     className={cn(

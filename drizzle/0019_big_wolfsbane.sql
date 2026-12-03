@@ -1,0 +1,1 @@
+ALTER TABLE `llmProvider` ADD `enabled` integer DEFAULT true NOT NULL;

@@ -5,3 +5,13 @@ export type ModelTestResult =
   | { kind: "video"; url: string }
   | { kind: "chat"; text: string }
   | null;
+
+/** 一次对话测试的用量读数（上游给什么就展示什么，缺项不补零）。 */
+export type ModelTestUsage = {
+  cachedTokens?: number;
+  completionTokens?: number;
+  /** 非流式上游拿不到首 Token 延迟：null = 未提供。 */
+  firstTokenMs?: number | null;
+  promptTokens?: number;
+  totalTokens?: number;
+};

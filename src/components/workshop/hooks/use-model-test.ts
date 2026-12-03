@@ -34,6 +34,7 @@ import {
   type ModelTestResult,
   type ModelTestSession,
 } from "./use-model-test-generate";
+import type { ModelTestUsage } from "../model-test-result";
 import { useModelTestReprint } from "./use-model-test-reprint";
 import { useModelTestRestoreRun } from "./use-model-test-restore-run";
 import { useRequestPreview } from "./use-model-test-request-preview";
@@ -204,6 +205,8 @@ export type ModelTestController = {
   taskId: string | null;
   /** 当前格的执行日志（SSE log 帧，#4080 评论 8）。 */
   taskLogs: Array<TaskLogEntry>;
+  /** 最近一次对话测试的 Token / 延迟读数（上游未给时 null）。 */
+  usage: ModelTestUsage | null;
   values: ModelTestValues;
   /** 当前格本地工作流任务的进度（SSE state 帧；仅工作流候选生成中非空）。
    *  value/max 是采样步数（ComfyUI progress 帧），进度面板拿它算速度与剩余。 */
@@ -318,7 +321,6 @@ export function useTestCatalog(args: {
       .filter((w) => w.category === kind)
       .map((w) => ({ baseUrl: null, kind, local: true, name: w.name, workflow: w }));
   }, [workflowsQ.data, kind]);
-
   const candidates = useMemo(
     () => testCandidatesForKind(kind, [...configuredCandidates, ...workflowCandidates]),
     [configuredCandidates, workflowCandidates, kind],
@@ -374,9 +376,7 @@ export function useTestCatalog(args: {
       contractTestRows(contract, kind, selectedCandidate?.workflow === undefined ? "api" : "local"),
     [contract, kind, selectedCandidate],
   );
-
   const kindCandidateCount = candidates.length;
-
   const candidateNames = useMemo(
     () => candidates.filter((c) => c.workflow === undefined).map((c) => c.name),
     [candidates],
@@ -431,7 +431,6 @@ export function useTestCatalog(args: {
       return (byModel[c.name] ?? []).some((a) => a.mode === mode);
     });
   }, [candidates, adaptersByModelQ.data, mode, kind]);
-
   const adaptersQ = useQuery(
     trpc.llm.workshopAdaptersGet.queryOptions(
       { name: selectedModel },
@@ -519,7 +518,6 @@ export function useModelTest(): ModelTestController {
     activeKeyRef.current = activeKey;
   });
   const activeSession = sessions[activeKey] ?? emptyModelTestSession();
-
   const { appendResponseRows, appendTaskLog, patchSession } =
     useModelTestSessionMutators(setSessions);
   const chat = useModelTestChatParameters({
@@ -622,7 +620,6 @@ export function useModelTest(): ModelTestController {
 
   /* 下拉只显示模型标签；同名候选由左栏树的来源目录区分，无标签工作流已在候选过滤阶段移除。 */
   const candidateLabels = useMemo(() => buildCandidateLabels(modeCandidates), [modeCandidates]);
-
   const setKind = useCallback(
     (next: ModelTestKind) => {
       setKindState(next);
@@ -736,7 +733,6 @@ export function useModelTest(): ModelTestController {
       }),
     [kind, mode, referenceGroup.images, selectedModel],
   );
-
   const chatParameters = activeSession.chatParameters;
   /* 生成动作（对话 / 本地工作流 / 中继三条通道的编排）收在 useModelTestGenerate。 */
   const { generate: generateSession } = useModelTestGenerate({
@@ -848,6 +844,7 @@ export function useModelTest(): ModelTestController {
     clearRuns: runHistory.clearRuns,
     candidateLabels,
     responseRows: activeSession.responseRows,
+    usage: activeSession.usage,
     requestRows,
     kindCandidateCount,
     inputRows,
