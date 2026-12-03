@@ -20,6 +20,7 @@ import {
   isModeContractCustomized,
 } from "../mode-contract-config";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
+import type { ModeUsage } from "../hooks/use-mode-contract-usage";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
@@ -28,6 +29,8 @@ import { Toggle } from "~/components/ui/toggle";
 import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { ContractFormPreview } from "./ContractFormPreview";
+import { ContractImpactPanel } from "./ContractImpactPanel";
 import { ContractInputCatalog } from "./ContractInputCatalog";
 import { ContractRequiredToggle } from "../ContractRequiredBadge";
 import { ModeContractModeNav } from "./ModeContractModeNav";
@@ -44,8 +47,11 @@ function LabelWithId({ label, id }: { id: string; label: string }) {
 
 export function ModeContractEditorView({
   controller,
+  usage,
 }: {
   controller: ModeContractEditorController;
+  /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
+  usage: ReadonlyMap<string, ModeUsage>;
 }) {
   const { mode, draft, stored } = controller;
 
@@ -78,13 +84,19 @@ export function ModeContractEditorView({
               isModeContractCustomized(code, stored, controller.configured)
             }
             unsavedMode={controller.dirty ? mode : null}
+            usage={usage}
           />
         </nav>
 
         {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
         <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
           {draft ? (
-            <ModeContractDraftPanel controller={controller} draft={draft} />
+            <ModeContractDraftPanel
+              configured={controller.configured}
+              controller={controller}
+              draft={draft}
+              usage={usage.get(draft.mode)}
+            />
           ) : (
             <p className="text-muted-foreground pt-2 text-sm">
               从左侧选一条模式，配置它对外有哪些统一输入。
@@ -104,11 +116,15 @@ export function ModeContractEditorView({
  * 抽成局部组件只为让 `ModeContractEditorView` 那层只剩「布局」（规范 §12.13）。
  */
 function ModeContractDraftPanel({
+  configured,
   controller,
   draft,
+  usage,
 }: {
+  configured: ReadonlyArray<ModeContract>;
   controller: ModeContractEditorController;
   draft: ModeContract;
+  usage: ModeUsage | undefined;
 }) {
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
@@ -219,6 +235,10 @@ function ModeContractDraftPanel({
         onRemoveCustom={controller.removeInput}
         onRenameCustom={controller.renameCustomInput}
       />
+
+      {/* 保存前就能看到「改这一口会坏谁 / 这一口长什么样」（#5747 / #5748）。 */}
+      <ContractImpactPanel configured={configured} draft={draft} usage={usage} />
+      <ContractFormPreview draft={draft} />
 
       {/* 输出类别不再是契约的一格（ISSUE #4072）：模式本身已按类别区分
           （左栏就按类别分组），再让用户为每个模式挑一次是重复选择。 */}
