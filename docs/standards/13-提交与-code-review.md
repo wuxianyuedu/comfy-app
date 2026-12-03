@@ -254,8 +254,12 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-gate-flag-claims.cjs  # 翻闸删掉的 `--update` / `--strict` 不许还在被人教着跑（见下 13.5.16）
 ✅ node scripts/gates/check-dead-exports.cjs --staged # src/lib + src/trpc 零消费导出硬闸（见 12 §12.16）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-ui-customizations.cjs  # ui/ 定制标记与台账（见 16 §16.8）
+✅ node scripts/gates/check-visual-rhythm.cjs  # 间距挡位（离档值须登记角色，反向也判）+ 一屏一个实心主按钮（见 03 §3.14 / §3.15）
+✅ node scripts/tw4/tw4-spacing-canonical.mjs --check --staged  # px 任意值 → spacing 倍数，只看暂存面；没碰 src 的 .ts/.tsx 就明说跳过（见 03 §3.14，ISSUE #5742）
 ✅ node scripts/devtools/storybook-check.mjs --changed # 故事枚举来源（cva 返回值 / 漏档）+ 组件覆盖率棘轮 + 故事面（见 16 §16.2.3.4 / §16.2.3.8）
 ✅ node scripts/gates/check-comment-language.cjs   # 注释语言硬闸：注释一律中文，只有「纯 ASCII 模块」例外（见 12 §12.4.6；§12.4.6 早写着它在钩子里报红，而它一直不在，ISSUE #1451 补齐）
+✅ node scripts/gates/check-design-slop.cjs   # 视觉反模式：渐变文字硬 0；Tailwind 默认色板裸类按文件计数棘轮、只许降（见 03 §3.16.1，ISSUE #5788）
+✅ node scripts/gates/check-motion-contract.cjs   # 动效挡位：档外时长 / 一次性曲线须登记角色（反向也判）；回弹硬 0；transition-all 按文件棘轮只许降（见 03 §3.17，ISSUE #5827）
 ✅ node scripts/gates/check-cp936-glyphs.cjs   # CP936 字形登记：会进 CI 日志的面里，没有 CP936 字形的字符必须已登记替代写法（否则它们在平台日志里各变成一个问号 —— 连「这一条过了」都认不出；见 13 §13.5.3.5）
 ✅ node scripts/gates/check-gate-executors.cjs     # 判据 ⇄ 执行者双向判据：判定型脚本无执行者即红（除非登记按需召唤台账）、报告型自称供 pre-commit 调用即红、而登记成**入口**的每一形（台账 `entrypoints`：脚本 + 那串旗标 + 执行者）必须在写明的执行者里真找得到那行命令 —— 同一脚本的两档在账上不许塌成一个（见下 13.5.12）
 ✅ node scripts/gates/check-declaration-readers.cjs # 声明 ⇄ 读者索引：本仓库每一种「声明」（判据自称在跑 / 条件性 skip / 已知基线失败登记 / 环境归属 / 并发隔离 / 类型断言执行者 / 软断言语义 / 新鲜度档…）都必须答出「谁在读它 + 执行者在哪」——读者丢了、执行者从门禁链里被摘掉、索引自己静默降级，都红（见 11 §11.23）
@@ -357,7 +361,10 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 > 平台侧回来而改变：钩子管的是「提交那一刻」。
 > **`tw4-canonical-report` / `tw4-spacing-canonical` 也不在这份清单里，但它们「不进钩子」不再等于
 > 「没人管」**（ISSUE #1451 要求 2，见下 13.5.12）：两者各带 `--check` 判定档
-> （ISSUE #1811 的 tw4 项已把它们的基线删掉、翻成硬闸，候选数须为 0），并按「按需召唤」登记在 `scripts/gates/.gate-executor-ledger.json` 里 ——
+> （ISSUE #1811 的 tw4 项已把它们的基线删掉、翻成硬闸，候选数须为 0）。
+> 其中 `tw4-spacing-canonical` 自 ISSUE #5742 起多了一档**暂存面形态**（`--check --staged`），
+> 已接进 D0（见 03 §3.14，它判的是「这次提交自己写进来的那一行」）；全量档仍按需召唤，
+> 与 `tw4-canonical-report` 一起登记在 `scripts/gates/.gate-executor-ledger.json` 里 ——
 > 那份台账本身由 `check-gate-executors.cjs` 在 D 组强制，**登记了却其实有执行者**同样拦。
 
 **平台侧仍需两步人工动作**：① 把 `master` 配成**保护分支**（禁直接 push + 要求 PR）。
@@ -2492,7 +2499,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 | `pnpm doc:check`（文档引用与权威源一致）                                        | **有**（2026-10-16 起：它从钩子挪到了这里，理由见 §13.5.17；2026-10-19 起跑在聚合档 `重档静态判据` 的条目里，仍是一次不落）                                                                                                                                                                                                                                                                                                                                                                                                                                                      | **已不在钩子里**（D 组那一步撤销）。ISSUE #1371 翻掉旧「手动档」签字的结论不撤回 —— 它只是换了个执行者。本地出口：`pnpm doc:check`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `docs/api/**` 生成与自检（`check-docs-api.cjs`）                                | **有**（2026-10-16 起从钩子挪到这里，理由见 §13.5.17；2026-10-22 起恢复成各自的活 stage，带 `ifModify`；⚠️ **2026-10-23 起判据对象变了** —— 产物不再进 git、那一格改判「生成一份 + 可不可用」，也不再带 `--autofix`，见 §13.5.5.1）                                                                                                                                                                                                                                                                                                                                              | **已不在钩子里**（D 组那一步撤销）。它按输入面触发，但**只要触发就是百秒级**（这一族秒数只有一份出处，含取法与量具：见 §13.5.17）—— 它在撤销出 D 组之前是那一组最贵的一步。本地出口：`pnpm run docs` 生成一份（**只在本机**，`.gitignore` 已收）；**不再有「一并提交」这回事**。历史：翻档前实测 2627 个文件差异、留着指向已删模块的 `lib_comfyui_markdown.html`（ISSUE #1329 收尾）                                                                                                                                                                                                                                               |
 | `docs/generated/**` 生成态文档与源同步（`render-doc-placeholders.cjs --check`） | **已退役（#3586）** —— `docs/generated/**` 退出入库产物（`.gitignore` 的 `/docs/generated/`）：平台侧这一格、GA `master-gate.yml` 的 `--check --autofix` step、两张收窄/自动修登记与本地 D0 配对判据一并撤掉（沿革见 §13.5.5）                                                                                                                                                                                                                                                                                                                                                   | **没有「提交进 git 的镜像」可比，也没有「同批带上」这个动作**。谁想看带真实值的原文，本地跑一次 `pnpm doc:render`（`--only <源>` 只生成点名那几份），产物只在本机；`--check` 保留给本地自检，不进任何提交门禁。编辑态引用仍由 `pnpm doc:check` 把关（上一行）                                                                                                                                                                                                                                                                                                                                                                      |
-| `tw4-canonical-report` / `tw4-spacing-canonical`（CSS 等价改写汇总）            | **不跑**（起 Tailwind 引擎 ~6s/次，代价判据见 13.5.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | **按需召唤 + 硬闸**：各带 `--check` 判定档（候选须为 0），并登记 `scripts/gates/.gate-executor-ledger.json`（详见 §13.5.12）。ISSUE #1811 的 tw4 项已把它们从「基线 `total: 0` 的棘轮」翻成硬闸                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `tw4-canonical-report` / `tw4-spacing-canonical`（CSS 等价改写汇总）            | **不跑**（起 Tailwind 引擎 ~6s/次，代价判据见 13.5.4）；例外：`tw4-spacing-canonical --check --staged` 自 #5742 起在 **D0**（判暂存面那一行，见 03 §3.14）                                                                                                                                                                                                                                                                                                                    | **按需召唤 + 硬闸**：各带 `--check` 判定档（候选须为 0），并登记 `scripts/gates/.gate-executor-ledger.json`（详见 §13.5.12）。ISSUE #1811 的 tw4 项已把它们从「基线 `total: 0` 的棘轮」翻成硬闸                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `report-ts-duplicate-keys`（同一属性指定两次）                                  | **不跑**（同上）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **已收成判定档**：`check-ts-duplicate-keys.cjs` 接进 D 组「TS 重复属性判定」。落地时实测 0 处，按硬闸落、不走棘轮（ISSUE #1451）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 > **平台侧那份清单不是这份的副本**（#1229 就是这么栽的）：平台侧跑的是「**钩子不跑的
@@ -4552,7 +4559,7 @@ e2e」变成「先花十分钟构建」。要那一档的人用 `PNPM_START=1` �
 | 全量单测 + 覆盖率（`pnpm run test:coverage`）          | 十分钟量级；覆盖率门槛只在全量档判（§11.7）                                                                                                                                                        | 钩子 D0 只打**读数**（`ciStage` = `每日单元测试`，2026-10-19 起本地不拦）；跑它的是每日那一格 → `full-suite-run.mjs`（PR #2018，理由见 §13.5.23）。PR 那一格 `单元测试` 仍登记在停用清单里 —— 它不再是「全量单测在平台侧没执行者」那句话的依据                   | `FRESHNESS_TRACKS.full`                                                                                            |
 | 产物级护栏（`pnpm run build`）                         | 分钟量级（`next build` + 起 sidecar 冒烟）                                                                                                                                                         | 钩子 D0 只打**读数**（本地不再要求当天自证，2026-10-19）；跑它在平台侧的**每日档** `ci-daily-build.mjs`（里面还是 `artifact-run.mjs` 那一份），PR 那一格 2026-10-18 起撤掉 —— 见 §13.5.23                                                                        | `FRESHNESS_TRACKS.artifact`                                                                                        |
 | 依赖漏洞扫描（`check-dependency-audit.mjs`）           | 网络请求（离线 / registry 抖动不该变成提交失败）                                                                                                                                                   | `pnpm check:all` 的默认档（`quality-gate.mjs` 的 `dependencyAudit`）                                                                                                                                                                                             | `quality-gate.mjs` 的 `dependencyAudit`                                                                            |
-| `tw4-canonical-report` / `tw4-spacing-canonical`       | 起 Tailwind 引擎（~6s），判的是 CSS 等价改写而非正确性                                                                                                                                             | 按需召唤 + `--check` 棘轮                                                                                                                                                                                                                                        | `.gate-executor-ledger.json` 的 `onDemand`                                                                         |
+| `tw4-canonical-report` / `tw4-spacing-canonical`       | 起 Tailwind 引擎（~6s），判的是 CSS 等价改写而非正确性（`--check --staged` 那一档自 #5742 起已在 D0，判暂存面）                                                                                   | 按需召唤 + `--check` 棘轮                                                                                                                                                                                                                                        | `.gate-executor-ledger.json` 的 `onDemand`                                                                         |
 | **每日档的出勤**（`check-daily-attendance.mjs`）       | 要上网问平台（一次 `get-build-logs` + 至多三跑逐格详情）。把网络请求放进每次提交的编辑循环是另一回事 —— 同 §13.5.13 那条「`git fetch` 是人的动作，判据自身不做网络请求」                           | 按需召唤：`pnpm check:daily-attendance`（0 出勤 / 1 缺勤 / **2 没结论或取不到读数 —— 退 2 不算绿**）。谁在什么时候该跑：任何一次拿「平台那一档在跑」当本地豁免理由的争论现场，以及换时刻 / 撤档之后第一次核对（ISSUE #2114 / §13.5.23 末节）                     | `quality-gate.mjs` 的 `GATES.dailyAttendance`（`run: false`）+ `.on-demand-duties.json` 的 `daily-attendance` 行   |
 | **GitHub 镜像的出勤**（`check-mirror-attendance.mjs`） | 同样是上网问平台（一次构建列表 + 至多三跑的逐格正文）；而且它问的是**外部仓库收到没有**，一次 PR 改不动出网与令牌（ISSUE #3046）                                                                   | 按需召唤：`pnpm check:mirror-attendance`（0 出勤 / 1 缺勤 / **2 没结论 —— 退 2 不算绿**）。⚠️ 那一格是**读数档**（#3051 的 `--readout`），它的 `status` 不承载判决 ⇒ 出勤只从正文那句三态原值认；七类形状各有下一动作，不许念成同一句（详见 §13.5.4 同族那一节） | `quality-gate.mjs` 的 `GATES.mirrorAttendance`（`run: false`）+ `.on-demand-duties.json` 的 `mirror-attendance` 行 |
 | 提交信息里的声明 ⇄ 事实（§11.23.5）                    | **本地钩子连形态都看不到**（丢失发生在平台侧 squash）                                                                                                                                              | `pnpm check:base:batch` 的 `CHAINED_STEPS`（合并前 / 事后盘点，人点一次）                                                                                                                                                                                        | `base-check/chained-steps.mjs` 的 `CHAINED_STEPS`                                                                  |
@@ -5386,7 +5393,9 @@ CI 去执行」。答成「能，但**不是挪到 PR 那一条**」，理由有
 `scripts/gates/.gate-executor-ledger.json` 的按需召唤台账里 —— **「按需」从此是有判据的**
 （详见 §13.5.12），不再是一句谁都能忘的人为提醒。判定档的形态在 ISSUE #1811 的 tw4 项
 里又收了一步：从「基线 `total: 0` 的棘轮」翻成**硬闸**（删基线、删 `--update`，
-`--check` 命中即退 1）。
+`--check` 命中即退 1）。`tw4-spacing-canonical` 再多走一步（ISSUE #5742）：它的
+`--check --staged` 形态已接进 **D0**，因为「这一次提交自己写进来的那行 px」是本次
+提交的形态、且只花秒级；全量面仍按需召唤。
 
 **在册 ≠ 出勤：`pnpm check:daily-attendance`**（ISSUE #2114 出路 1）
 
@@ -9187,6 +9196,41 @@ D0(形态前置) 21.2s**，而**钩子总墙钟的中位是 346.6s、p90 894.9s*
 | C 单测                 | 受影响用例（增量层）                                                                                                           | **GA `pr-gate.yml` 的 `受影响用例` 一格**（2026-10-20 起；CNB 侧那一格 2026-11-02 随 #3052 撤掉，**GA 侧这一格仍在**——读数见 §13.5.41；入口 `scripts/ci/ci-affected-tests.mjs` → `run-affected-tests.mjs`，改动面由 `COMFY_AFFECTED_CHANGED` 传入，走**同一条判决链**，并发按 `ci-load.mjs` 收敛）；全量在节点上归 `每日单元测试`（**不在 PR 档**：并行 PR 会让带超时的读数不可信，且它跑绿要刷「整档凭证」，见 §13.5.21） | 本地两个执行者（C 组 / pre-push 的 `unitTests` 段）2026-10-20 双双撤销，原因见下面那段                            |
 | D 静态判据(整张注册表) | 结构 / 复用 / 棘轮 / 文档一致性                                                                                                | **pre-push**（`base` 段复算）+ 平台 `重档静态判据` 格(**本批新增**，`node scripts/ci/ci-heavy-gates.mjs`)                                                                                                                                                                                                                                                                                                                  | 本地同一条命令串行跑完：**全绿、零条「没跑起来」**（逐条读数在 `[重档] 合计` 那行输出里，条数不在这里写）         |
 
+**函数长度判据进 D0、且只判这次改动的那几份文件**（#5795）：这一条此前**只在 D 组**
+
+**「本地跑不跑」比「贵不贵」更要紧 —— D 组里那些增量判据搬进 D0**（#5824）：推送那一跳
+走的是 **light 档**（`pre-push` 设 `COMFY_PREMERGE_LIGHT=1`，复算只跑 D0 那几条）⇒
+**留在 D 组的判据本地一次都不跑**，红只能等平台 CI 那一次往返才现形 —— 这与「判据在
+仓库里、平台上有人跑、本地没人跑」是同一族病（#5821 的函数长度是它的一例）。
+
+于是这一轮把 D 组里**本来就是增量档**（`--staged`：只判这次暂存面）、且判「这次提交
+自身的形态」的七条搬进 D0：**标题行让位硬规则 / UI 基元复用棘轮 / 品牌浅底用法 /
+选中态形状 / 内联样式注入 / 跨文件重复块 / 模块循环依赖(硬闸)**。命令一字未改，只换档位。
+
+- **代价**：本机实测单条 0.6~1.9s（暂存面命中时；不命中面时只付起进程那份钱 ≈0.3s），
+  D0 组步之和从 ~15s 变 **≈27s**（暂存面命中 src 时），只碰文档 / 碎片时 ≈13s
+  （本机实测 2026-12-03）。这是拿绿档换红档的取舍，数字写在这里是为了下一个人别把它
+  当成免费午餐。
+- **覆盖面不丢**：平台 `static-gates` 那一格显式跑这些命令（逐字同一条），CNB 的
+  `重档静态判据` 复合档读的是**同一份钩子注册表**（`readHookSteps()` 读全部 `run` 行，
+  不分档）⇒ 两条执行面上都还在。
+- **本地这一跳的增量性**：D0 里它们跑的是 `--staged` 增量档（只判这次暂存面），比平台
+  那一格的**全量档**便宜得多 —— 本地是「早一拍 + 便宜」，平台是「兜住全仓」。
+- 判据侧三处同批：钩子里的档位、档位登记
+  （`scripts/base-check/declared-hook-steps.mjs` 的 `DECLARED_D0_STEPS`）、
+  `tests/doc-check-hook-wiring.test.ts` 里那份 D0 名单（双向对账：`localTierLabels()`
+  与名单必须同数）。
+（本地重档）与平台 `static-gates` 那一格跑 —— 本地默认档一次提交都不判它，于是「把某个
+函数写长」这件事第一次被看见是在平台 CI（#5697 的现场：本地全绿，CI 的 `static-gates`
+报「408 行 `useHistoryList`」，一次往返只买到一句「拆一下」）。它判的是**这次提交自身的
+形态**（暂存面里那些文件里的函数有多长），违例的修法就是「改你刚 stage 的东西」⇒ 合 D0
+第①条口径；成本靠 `--staged` 增量档压住：**只扫本次暂存改动里落在 `src/**` 的那几份源
+文件**（函数长度是单文件内部的性质 ⇒ 按文件收窄不漏判，全仓存量已清零），本机实测
+0.33s（此前那一档扫全库 1.5s 上下）。平台那一侧仍走全量档（不带旗标），覆盖面不丢。
+判据侧的三处同批：`scripts/gates/check-function-length.cjs` 的 `--staged` 语义（增量档）、
+`.githooks/pre-commit` 里那一步从 D 组挪进 D0、`scripts/base-check/declared-hook-steps.mjs`
+的档位登记（双向对账：`localTierLabels()` 与 `DECLARED_D0_STEPS` 必须同数）。
+
 **这一刀唯一的正确形态是「步骤留在钩子里，档位决定谁执行」，不是「把步骤搬走」** ——
 理由不是审美：`scripts/gates/check-gate-executors.cjs` 认的执行者出处只有三处(钩子里
 `^  run "<标签>" <命令>` 那些步骤行、`quality-gate.mjs` 的 gate 表、`quality-gate.ps1` 的
@@ -9811,6 +9855,32 @@ job 5m + 派发/排队余量 5m ⇒ 70m；不变式由 `tests/ci-ga-verdict-read
 单独改任何一处都会当场红。2 与 1 一样折成 `pull_request` build 的退码，**保护分支与 `ship` 仍认这条
 build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 
+**「陪着 GA 挂」这一格治的不是预算长度**（#5807 的一次往返，两次都要读懂）：
+
+- 试过的一版：把预算压到 **30m**（派发者口径「PR 的 GA 回调上限改为 30 分钟」），
+  `.cnb.yml` 外框 40m。它比 GA 自己的最坏路径（60m + 5m）还短 —— 于是 GA 判据真的
+  跑过 30m 时，回读格**先到点判「没判过」**，红的是「没等到」而不是「GA 判了红」。
+  现场仍要读一次「是 GA 慢还是根本没跑」，预算却已经花完了。
+- **现行**：预算退回 70m，真正那件事交给**开跑前取证**。派发者原话点出的是因果，不是
+  数字：「原先等待 GA 结果的过程中，即使推送镜像失败了也是一直在等，这是有问题的，
+  我们等的是 GA 执行结果」—— 推送失败时 GA 那一跑**根本不存在**，等的是一个不存在的东西。
+
+**开跑前取证**（`scripts/ci/ci-ga-verdict-evidence.mjs`，`GA 回调结论回读` 轮询之前
+一跳）：读**本 PR 自己的 `pull_request` 构建历史**，按 PR 号从 `eventUrl` 认那一族，
+逐跑读 `GitHub 镜像同步` 那一格的正文，用 `check-mirror-attendance.mjs` 的
+`readMirrorCell` / `classifyMirrorText`（**同一份**形状判据，不新写）折成三态：
+
+| 取证读数 | 含义 | 回读格的动作 |
+| -------- | ---- | ------------ |
+| `dispatched` | 镜像格念过「已推 + 已派发」 | 照旧按 70m 预算等结论 |
+| `failed` | 镜像格念得出失败形状（`egress` / `token-scope` / `repo-missing` / `push-failed` / `dispatch-rejected` / `missing-prereq`） | **一秒不轮询**，exit 2 并把上游形状与原话念出来 |
+| `unknown` | 列表没答 / 那一跑还没起来 / 正文取不到 / 这一跑没有那一格 | 什么都不改，照旧按预算等 |
+
+三条边界：**不为 `mirror-dispatch.json` 建第二套**（ISSUE #3148 那套是同一工作区上的
+下一格，而镜像格自 #3418 起在**另一条流水线**上，这个文件在回读格这里永远不存在）；
+**不改判决**（`failed` 仍折 `NO_FACT`，fail-closed 方向一个字没动，只是不把预算花在
+一个不存在的结果上）；**取证自己坏了不许冤枉人**（读不到就退化成照旧等）。
+
 **为什么不选「让 `质量门禁` 秒级结束、靠 api_trigger context 拦合」**：那条要求
 保护分支把 `cnb/api_trigger_ga_verdict/*` 计成必需状态检查，而端到端合并按钮
 实测一直没坐实，10:52 的 `mergeable_state=mergeable` 读数反而倾向不计入。
@@ -9854,12 +9924,13 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 自托管主列 | `GitHub 镜像同步` **停用**：出 `COMFYAPP_CI_GATES`、进 `COMFYAPP_CI_DISABLED_GATES`、`.gates` 原文按注释形态留着（恢复三步同 §13.5.33.1）、`GATE_TIER_LEDGER` 进 retired。`质量门禁` 的 `GITHUB_MIRROR_TOKEN` imports 一并撤掉（这一条不再出站）                                                         |
 | 平台池出口 | `pull_request` 第二条流水线从「实验」转正：摘 `--once`（恢复缺省重试档）与 `--readout`（退码生效，推不出去/派发失败即非零），流水线名带「（平台池）」后缀、stage 名仍是 `GitHub 镜像同步`（出勤入口按格名认，换机器不换名）。`--await-hosted` 等托管机前置随自托管那格一起停用，双派发竞态窗消失、单写者 |
-| 承重       | **不换锚**：`质量门禁` 的 `pull_request` build 仍是 `ship` / 保护分支 / PR 聚合认的那一条。GA 没跑起来 / 没送回结论 ⇒ `GA 回调结论回读` 站内回读撑到 70m 预算、超时即红（fail-closed）⇐ 这就是「后续流程走不通再红」                                                                                     |
+| 承重       | **不换锚**：`质量门禁` 的 `pull_request` build 仍是 `ship` / 保护分支 / PR 聚合认的那一条。GA 没跑起来 / 没送回结论 ⇒ `GA 回调结论回读` 站内回读撑到 70m 预算、超时即红（fail-closed）；镜像格自己失败时由它的**开跑前取证**提前收工（#5807）⇐ 这就是「后续流程走不通再红」                                                                                     |
 
 **为什么「不再判断推送成功」不等于「没人推」**：平台池那条 `--readout` 已摘，
 它自己推不出去会退非零；但那个退码落在**另一条流水线**上，不进 `质量门禁`
 的 build。会不会因此假绿？不会 —— 没推送就没有 `repository_dispatch`、GA 不起跑、
-`GA 回调结论回读` 等不到 `cnb/api_trigger_ga_verdict/*` 的终态，70m 预算到点判红，
+`GA 回调结论回读` 等不到 `cnb/api_trigger_ga_verdict/*` 的终态，预算到点判红（推送失败那一形
+由 #5807 的**开跑前取证**提前收工：读出镜像格的失败形状就一秒不轮询），
 `pull_request` build 照样拦合。把「判断推送成功」从承重主列摘掉，换来的是
 **自托管机一台都不碰 github.com**，而 fail-closed 由本来就在场的回读格承担。
 

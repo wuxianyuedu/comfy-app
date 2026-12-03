@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readStorageJson, writeStorageJson } from "~/lib/browser-storage";
 import { runAsyncAction } from "~/lib/async-action";
+import { errorText } from "~/lib/error-message";
 import type { RouterOutputs } from "~/trpc/react";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 
@@ -291,6 +292,41 @@ export function useAddToAssetLibrary(onDone?: () => void) {
     [mutation, onDone, queryClient, toast, trpc],
   );
 
+  /** 批量版：逐条调用同一个 createFromTask，返回成功数与失败明细（#5704）。
+   *  刻意不在循环里 toast：批量结果由调用方汇总一次，避免 N 条成功弹 N 次。 */
+  const addManyToLibrary = useCallback(
+    async (args: {
+      category: AssetCategoryKey;
+      projectId?: string;
+      scope: "public" | "project";
+      subdir?: string;
+      taskIds: Array<string>;
+    }): Promise<{ failed: Array<{ message: string; taskId: string }>; ok: number }> => {
+      let ok = 0;
+      const failed: Array<{ message: string; taskId: string }> = [];
+      for (const taskId of args.taskIds) {
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- 逐条入库要按任务汇总成败，不能并发吞错
+          await mutation.mutateAsync({
+            category: args.category,
+            ...(args.projectId === undefined ? {} : { projectId: args.projectId }),
+            scope: args.scope,
+            ...(args.subdir === undefined || args.subdir === "" ? {} : { subdir: args.subdir }),
+            taskId,
+          });
+          ok += 1;
+        } catch (error) {
+          failed.push({ taskId, message: errorText(error, "加入资产库失败") });
+        }
+      }
+      if (ok > 0) {
+        await queryClient.invalidateQueries({ queryKey: trpc.asset.list.queryKey() });
+      }
+      return { failed, ok };
+    },
+    [mutation, queryClient, trpc],
+  );
+
   /** 远端生图结果入库（无任务行）：复用同一个弹窗的归属 / 分类 / 子目录，走 createFromUrl。 */
   const addFromCandidate = useCallback(
     async (
@@ -332,6 +368,7 @@ export function useAddToAssetLibrary(onDone?: () => void) {
 
   return {
     addFromCandidate,
+    addManyToLibrary,
     addToLibrary,
     pending: mutation.isPending || urlMutation.isPending,
   };

@@ -53,7 +53,7 @@ export function FilmStudioShotListPanel({
           const isSelected = shot.id === selectedShotId;
           return (
             <div
-              className={`flex items-center gap-1 rounded-xl border transition-all ${
+              className={`flex items-center gap-1 rounded-xl border transition-[border-color,background-color,box-shadow] ${
                 isSelected
                   ? "border-primary-500/40 bg-primary-500/12 shadow-sm shadow-black/5 dark:shadow-black/10"
                   : "bg-card hover:border-border border-transparent"

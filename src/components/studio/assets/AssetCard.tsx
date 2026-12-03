@@ -53,7 +53,7 @@ export const AssetCard = memo(function AssetCard({
   const isVideo = asset.mediaType === "video";
   return (
     <div
-      className="group bg-card border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
+      className="group bg-card border-border-subtle relative flex flex-col overflow-hidden rounded-xl border transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25"
       data-asset-id={asset.id}
     >
       {/* ── 方形缩略图（设计稿定稿：图占主体、正方形）── */}

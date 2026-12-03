@@ -37,7 +37,7 @@ export function FilmStudioPreviewPanel({
       {/* Play overlay */}
       <Hint label={isPlaying ? "暂停" : "播放"}>
         <Button
-          className="border-border-strong flex size-16 items-center justify-center rounded-full border bg-black/45 text-white shadow-lg shadow-black/6 transition-all hover:scale-105 hover:bg-black/55 active:scale-95 dark:shadow-black/30"
+          className="border-border-strong flex size-16 items-center justify-center rounded-full border bg-black/45 text-white shadow-lg shadow-black/6 transition-[transform,background-color] hover:scale-105 hover:bg-black/55 active:scale-95 dark:shadow-black/30"
           onClick={onTogglePlay}
           variant="ghost"
         >

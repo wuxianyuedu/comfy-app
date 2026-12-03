@@ -290,7 +290,37 @@ describe("task.list", () => {
     expect(img.mediaType).toBe("image");
     expect(img.progress).toBe(1);
     expect(img.error).toBeNull();
+    expect(img.outputCount).toBe(1);
     expect(res.tasks[1]!.mediaType).toBe("video"); // taskType "T2V" → /2V$/ 兜底
+    expect(res.tasks[1]!.outputCount).toBe(1);
+  });
+
+  it("outputCount 来自已装载的 task.images 行数：多图 / 多视频都按个计数（#5702）", async () => {
+    seedTask(tdb, {
+      id: "task-multi-image",
+      userId: "user-a",
+      images: [
+        COVER("img-a", "/generated/multi/a.png"),
+        { ...COVER("img-b", "/generated/multi/b.png"), isCover: false, sortIndex: 1 },
+        { ...COVER("img-c", "/generated/multi/c.png"), isCover: false, sortIndex: 2 },
+      ],
+    });
+    seedTask(tdb, {
+      id: "task-multi-video",
+      userId: "user-a",
+      type: "T2V",
+      images: [
+        COVER("vid-a", "/generated/multi/a.mp4", "video"),
+        {
+          ...COVER("vid-b", "/generated/multi/b.mp4", "video"),
+          isCover: false,
+          sortIndex: 1,
+        },
+      ],
+    });
+    const res = await createCaller(makeCtx()).list({});
+    expect(res.tasks.find((task) => task.id === "task-multi-image")?.outputCount).toBe(3);
+    expect(res.tasks.find((task) => task.id === "task-multi-video")?.outputCount).toBe(2);
   });
 
   it("视频不排在首位时 videoPath 仍指到那个文件（cover / mediaType 都答不了这一列）", async () => {
@@ -347,6 +377,132 @@ describe("task.list", () => {
     expect(res.tasks.map((t) => t.id)).toEqual(["task-in"]);
   });
 
+  it("q 关键词同时搜提示词 / 工作流名 / 模型标签，大小写不敏感（#5706）", async () => {
+    seedWorkflowTemplate(tdb, {
+      id: "wt-flux",
+      userId: "user-a",
+      modelTags: [{ id: "tag-flux", userId: "user-a", name: "Cat Flux" }],
+    });
+    seedTask(tdb, { id: "by-prompt", userId: "user-a", prompt: "A CAT on a table" });
+    seedTask(tdb, { id: "by-workflow", userId: "user-a", workflowName: "cat-style" });
+    seedTask(tdb, { id: "by-tag", userId: "user-a", params: { workflow: "wt-flux" } });
+    seedTask(tdb, { id: "other", userId: "user-a", prompt: "a dog" });
+
+    const res = await createCaller(makeCtx()).list({ q: "cat" });
+    expect(res.tasks.map((t) => t.id).sort()).toEqual(["by-prompt", "by-tag", "by-workflow"]);
+    /* 计数与行同一套 WHERE：角标不能继续报全库条数。 */
+    expect(res.total).toBe(3);
+    expect(res.statusCounts.SUCCEEDED).toBe(3);
+  });
+
+  it("q 把 % / _ 当普通字符，不当 LIKE 通配符（#5706）", async () => {
+    seedTask(tdb, { id: "percent", userId: "user-a", prompt: "100% cotton" });
+    seedTask(tdb, { id: "underscore", userId: "user-a", prompt: "under_score" });
+    seedTask(tdb, { id: "plain", userId: "user-a", prompt: "plain text" });
+
+    const caller = createCaller(makeCtx());
+    expect((await caller.list({ q: "%" })).tasks.map((t) => t.id)).toEqual(["percent"]);
+    expect((await caller.list({ q: "_" })).tasks.map((t) => t.id)).toEqual(["underscore"]);
+  });
+
+  it("dateFrom / dateTo 按最近活动时刻过滤：完成 > 领取 > 提交（#5706）", async () => {
+    const dateFrom = "2026-11-02T00:00:00.000Z";
+    const dateTo = "2026-11-03T23:59:59.999Z";
+    seedTask(tdb, {
+      id: "finished-new",
+      userId: "user-a",
+      createdAt: new Date("2020-01-01T00:00:00.000Z"),
+      finishedAt: new Date("2026-11-02T10:00:00.000Z"),
+    });
+    seedTask(tdb, {
+      id: "claimed-new",
+      userId: "user-a",
+      createdAt: new Date("2020-01-01T00:00:00.000Z"),
+      claimedAt: new Date("2026-11-03T10:00:00.000Z"),
+    });
+    /* 提交时刻新、完成时刻旧：COALESCE 取到旧的 finishedAt ⇒ 不在窗口内。 */
+    seedTask(tdb, {
+      id: "finished-old",
+      userId: "user-a",
+      createdAt: new Date("2026-11-03T12:00:00.000Z"),
+      finishedAt: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    seedTask(tdb, {
+      id: "created-new",
+      userId: "user-a",
+      createdAt: new Date("2026-11-04T00:00:00.000Z"),
+    });
+
+    const res = await createCaller(makeCtx()).list({ dateFrom, dateTo });
+    expect(res.tasks.map((t) => t.id).sort()).toEqual(["claimed-new", "finished-new"]);
+    expect(res.total).toBe(2);
+  });
+
+  it("关键词 / 项目 / 状态 / 日期组合过滤，行与计数同口径（#5706）", async () => {
+    const recent = new Date("2026-11-05T10:00:00.000Z");
+    seedTask(tdb, {
+      id: "in-cat-ok",
+      userId: "user-a",
+      finishedAt: recent,
+      projectId: "proj-1",
+      prompt: "cat",
+      status: "SUCCEEDED",
+    });
+    seedTask(tdb, {
+      id: "in-cat-failed",
+      userId: "user-a",
+      finishedAt: recent,
+      projectId: "proj-1",
+      prompt: "cat",
+      status: "FAILED",
+    });
+    seedTask(tdb, {
+      id: "other-project-cat",
+      userId: "user-a",
+      finishedAt: recent,
+      projectId: "proj-2",
+      prompt: "cat",
+      status: "SUCCEEDED",
+    });
+    seedTask(tdb, {
+      id: "in-project-dog",
+      userId: "user-a",
+      finishedAt: recent,
+      projectId: "proj-1",
+      prompt: "dog",
+      status: "SUCCEEDED",
+    });
+    seedTask(tdb, {
+      id: "in-cat-old",
+      userId: "user-a",
+      finishedAt: new Date("2020-01-01T00:00:00.000Z"),
+      projectId: "proj-1",
+      prompt: "cat",
+      status: "SUCCEEDED",
+    });
+
+    const res = await createCaller(makeCtx()).list({
+      countStatus: "SUCCEEDED,FAILED",
+      dateFrom: "2026-11-01T00:00:00.000Z",
+      projectId: "proj-1",
+      q: "cat",
+      status: "SUCCEEDED",
+    });
+    expect(res.tasks.map((t) => t.id)).toEqual(["in-cat-ok"]);
+    /* countStatus 与行 status 解耦，但关键词 / 项目 / 日期与行同一套 WHERE。 */
+    expect(res.total).toBe(2);
+    expect(res.statusCounts).toEqual({ FAILED: 1, SUCCEEDED: 1 });
+  });
+
+  it("media 与关键词组合：服务端先按 SQL 过滤再迭代补页（#5706）", async () => {
+    seedTask(tdb, { id: "cat-video", userId: "user-a", prompt: "cat", type: "T2V" });
+    seedTask(tdb, { id: "cat-image", userId: "user-a", prompt: "cat", type: "TXT2IMG" });
+    seedTask(tdb, { id: "dog-video", userId: "user-a", prompt: "dog", type: "T2V" });
+
+    const res = await createCaller(makeCtx()).list({ media: "video", q: "cat" });
+    expect(res.tasks.map((t) => t.id)).toEqual(["cat-video"]);
+  });
+
   it("分页：hasMore 随页推进、两页不重不漏（#4594）", async () => {
     /* 回归现场：此前 scanOnce 只取 PAGE 行，`rows.length > PAGE` 恒假 ⇒ hasMore 恒 false，
      * 历史列表翻不过第一页；且 relational 分支把 offset 静默丢弃，第二页会重复第一页。
@@ -378,6 +534,80 @@ describe("task.list", () => {
       "task-8",
     ]);
     expect(cursor).toBe(9);
+  });
+
+  it("order=newest/oldest 按最近活动时刻跨页排序，cursor 与 ORDER BY 同序不重不漏（#5701）", async () => {
+    /* 现场：A 三天前提交、刚刚完成；B 今天提交并完成 —— 提交序会把 A 排到
+     * 后面，前端按 finishedAt 二次排序又只在已加载页内生效，翻页后旧任务
+     * 突然插到前面。排序必须下推服务端，且 cursor（skip）走同一顺序。 */
+    seedTask(tdb, {
+      id: "a-old-submit-new-finish",
+      userId: "user-a",
+      createdAt: new Date("2026-11-30T00:00:00Z"),
+      finishedAt: new Date("2026-12-03T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "b-new-submit-mid-finish",
+      userId: "user-a",
+      createdAt: new Date("2026-12-01T00:00:00Z"),
+      finishedAt: new Date("2026-12-02T12:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "c-mid",
+      userId: "user-a",
+      createdAt: new Date("2026-12-02T00:00:00Z"),
+      finishedAt: new Date("2026-12-02T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "d-old",
+      userId: "user-a",
+      createdAt: new Date("2026-11-29T00:00:00Z"),
+      finishedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    const caller = createCaller(makeCtx());
+    const first = await caller.list({ take: 2, order: "newest" });
+    const second = await caller.list({
+      take: 2,
+      cursor: first.nextScanCursor,
+      order: "newest",
+    });
+    expect([...first.tasks, ...second.tasks].map((task) => task.id)).toEqual([
+      "a-old-submit-new-finish",
+      "b-new-submit-mid-finish",
+      "c-mid",
+      "d-old",
+    ]);
+    expect(first.hasMore).toBe(true);
+    expect(second.hasMore).toBe(false);
+
+    const oldestFirst = await caller.list({ take: 2, order: "oldest" });
+    const oldestSecond = await caller.list({
+      take: 2,
+      cursor: oldestFirst.nextScanCursor,
+      order: "oldest",
+    });
+    expect([...oldestFirst.tasks, ...oldestSecond.tasks].map((task) => task.id)).toEqual([
+      "d-old",
+      "c-mid",
+      "b-new-submit-mid-finish",
+      "a-old-submit-new-finish",
+    ]);
+  });
+
+  it("不传 order 时仍是队列口径（sortOrder / createdAt），历史排序不影响队列", async () => {
+    seedTask(tdb, {
+      id: "created-old-finished-now",
+      userId: "user-a",
+      createdAt: new Date("2026-11-30T00:00:00Z"),
+      finishedAt: new Date("2026-12-03T00:00:00Z"),
+    });
+    seedTask(tdb, {
+      id: "created-new",
+      userId: "user-a",
+      createdAt: new Date("2026-12-02T00:00:00Z"),
+    });
+    const res = await createCaller(makeCtx()).list({});
+    expect(res.tasks.map((task) => task.id)).toEqual(["created-new", "created-old-finished-now"]);
   });
 
   it("media 过滤分页：cursor 是扫描前沿 nextScanCursor，翻页不重不漏（#4741）", async () => {

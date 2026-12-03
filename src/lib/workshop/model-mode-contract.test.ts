@@ -15,11 +15,15 @@ import {
   modeContractEntries,
   modeContractInputIdLabel,
   modeContractInputLabel,
+  isContractInputLabelTaken,
+  duplicateContractInputLabels,
   moveContractInput,
+  moveContractInputTo,
   nextCustomInputId,
   nextReferenceImageId,
   parseModeContracts,
   referenceImageSlotIndex,
+  setContractInputsRequired,
   type ModeContract,
   type ModeContractInputId,
 } from "./model-mode-contract";
@@ -280,6 +284,47 @@ describe("调序：顺序就是工坊对外的参数顺序", () => {
     const before = [...inputs];
     moveContractInput(inputs, "prompt", 1);
     expect(inputs).toEqual(before);
+  });
+
+  it("拖拽移动到目标索引，保留口 id 与其余顺序", () => {
+    expect(moveContractInputTo(inputs, "size", 0)).toEqual(["size", "prompt", "negative"]);
+    expect(moveContractInputTo(inputs, "prompt", 2)).toEqual(["negative", "size", "prompt"]);
+    expect(moveContractInputTo(inputs, "prompt", 99)).toEqual(["negative", "size", "prompt"]);
+    expect(inputs).toEqual(["prompt", "negative", "size"]);
+  });
+
+  it("批量必备只改目标口，保留其余必备项", () => {
+    const contract: ModeContract = { mode: "T2I", inputs, required: ["prompt"] };
+    expect(setContractInputsRequired(contract, ["negative", "size"], true).required).toEqual([
+      "prompt",
+      "negative",
+      "size",
+    ]);
+    expect(setContractInputsRequired(contract, ["prompt"], false).required).toEqual([]);
+  });
+});
+
+describe("自定义口展示名唯一性", () => {
+  it("新增 / 重命名不区分大小写，且不能与预制口重名", () => {
+    const customInputs = [{ id: "custom-text-1" as const, kind: "text" as const, label: "风格" }];
+    const inputs = ["prompt", "custom-text-1"];
+    expect(isContractInputLabelTaken("风格", inputs, customInputs)).toBe(true);
+    expect(isContractInputLabelTaken("风格", inputs, customInputs, "custom-text-1")).toBe(false);
+    expect(isContractInputLabelTaken("PROMPT", inputs, customInputs)).toBe(false);
+    expect(isContractInputLabelTaken("提示词", inputs, customInputs)).toBe(true);
+  });
+
+  it("已有重名数据可读，返回冲突诊断不静默删除", () => {
+    const contract: ModeContract = {
+      mode: "T2I",
+      inputs: ["prompt", "custom-text-1", "custom-text-2"],
+      customInputs: [
+        { id: "custom-text-1", kind: "text", label: "风格" },
+        { id: "custom-text-2", kind: "text", label: "风格" },
+      ],
+    };
+    expect(duplicateContractInputLabels(contract)).toEqual(["风格"]);
+    expect(parseModeContracts([contract])).toHaveLength(1);
   });
 });
 

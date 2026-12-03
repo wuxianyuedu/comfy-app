@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { ModelTestResult } from "./model-test-result";
-import type { ModelTestKind, ModelTestValues } from "./model-test-config";
+import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-test-config";
 
 export type ModelTestRun = {
+  chatParameters?: ChatParameters;
   durationMs: number;
   endpoint?: string;
   error: string | null;
@@ -47,6 +48,15 @@ export function classifyModelTestError(error: string | null): string {
     return "参数或配置";
   }
   return "执行失败";
+}
+
+/** 运行记录的范围（#5716）：「当前模型」只看本格；「全部模型」跨模型对比。 */
+export function runsForScope(
+  runs: ReadonlyArray<ModelTestRun>,
+  scope: "all" | "current",
+  currentSessionKey: string,
+): Array<ModelTestRun> {
+  return scope === "all" ? [...runs] : runs.filter((run) => run.sessionKey === currentSessionKey);
 }
 
 export function useModelTestRuns() {

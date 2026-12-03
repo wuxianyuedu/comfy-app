@@ -7,6 +7,7 @@ import {
   buildModelTree,
   filterModelTreeEntries,
   modelNameListFromStorage,
+  modelTreeCountOf,
   modelTreeEntriesForKind,
   pushRecentModel,
   toggleModelName,
@@ -277,5 +278,70 @@ describe("搜索 / 收藏 / 最近使用（#5717）", () => {
     expect(modelNameListFromStorage("not json")).toEqual([]);
     expect(modelNameListFromStorage('{"a":1}')).toEqual([]);
     expect(modelNameListFromStorage('["a", 1, "", "b"]')).toEqual(["a", "b"]);
+  });
+});
+
+describe("modelTreeCountOf：模型数 ⇄ 来源变体数（#5712）", () => {
+  /* 同一模型挂三个来源（磁盘 / 官方 / 云端）各一条工作流；另一个远端模型
+   * 只在 T2I。模型组应数 2 个模型，来源组各数 1 条工作流。 */
+  const entries: Array<ModelTreeEntry> = [
+    ...modelTreeEntriesForKind({
+      adaptersByModel: undefined,
+      candidates: [
+        workflowCand("wf-disk", "z-image", "image", ["T2I"], "disk"),
+        workflowCand("wf-official", "z-image", "image", ["T2I"], "official"),
+        workflowCand("wf-cloud", "z-image", "image", ["T2I"], "cloud"),
+      ],
+      kind: "image",
+    }),
+    ...modelTreeEntriesForKind({
+      adaptersByModel: { agnes: [{ mode: "T2I" }] },
+      candidates: [remote("agnes", "image")],
+      kind: "image",
+    }),
+  ];
+
+  const find = (nodes: ReturnType<typeof buildModelTree>, label: string) =>
+    nodes.find((node) => node.label === label);
+
+  it("按用途：用途 / 模式 / 模型组数不同模型名，来源组数工作流", () => {
+    const tree = buildModelTree("kind", entries);
+    const image = find(tree, "图片")!;
+    expect(modelTreeCountOf(image)).toEqual({ count: 2, unit: "模型" });
+
+    const t2i = find(image.children, "文生图")!;
+    expect(modelTreeCountOf(t2i)).toEqual({ count: 2, unit: "模型" });
+
+    const zImage = find(t2i.children, "z-image")!;
+    /* 三来源副本是同一个模型：模型组显示 1，不再虚增成 3。 */
+    expect(modelTreeCountOf(zImage)).toEqual({ count: 1, unit: "模型" });
+
+    /* 来源组仍给出自己的变体读数：每个来源下各一条工作流。 */
+    for (const source of zImage.children) {
+      expect(modelTreeCountOf(source)).toEqual({ count: 1, unit: "工作流" });
+    }
+  });
+
+  it("按来源：顶层来源目录数来源变体，其下用途组数模型", () => {
+    const tree = buildModelTree("source", entries);
+    const remoteNode = find(tree, "远端")!;
+    /* 远端来源里是 API 模型（不是工作流）：这里只有一个远端候选 agnes。 */
+    expect(modelTreeCountOf(remoteNode)).toEqual({ count: 1, unit: "模型" });
+
+    const diskNode = find(tree, "磁盘")!;
+    expect(modelTreeCountOf(diskNode)).toEqual({ count: 1, unit: "工作流" });
+    const imageUnderDisk = find(diskNode.children, "图片")!;
+    expect(modelTreeCountOf(imageUnderDisk)).toEqual({ count: 1, unit: "模型" });
+  });
+
+  it("按模型：模型组与模式组数模型，来源子组数工作流", () => {
+    const tree = buildModelTree("model", entries);
+    const zImage = find(tree, "z-image")!;
+    expect(modelTreeCountOf(zImage)).toEqual({ count: 1, unit: "模型" });
+    const t2i = find(zImage.children, "文生图")!;
+    expect(modelTreeCountOf(t2i)).toEqual({ count: 1, unit: "模型" });
+    for (const source of t2i.children) {
+      expect(modelTreeCountOf(source)).toEqual({ count: 1, unit: "工作流" });
+    }
   });
 });
