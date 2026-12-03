@@ -1,10 +1,10 @@
 /**
  * canonical / spacing 两份「CSS 等价改写」判据的形态守卫（ISSUE #1451 要求 2 / #1811 翻硬闸）。工具各起 Tailwind 引擎约 6s，
- * 故不进 pre-commit；最大失效形态是有人为让 `--check` 变绿放宽判据：翻闸前抬 `total`/塞 `files`，翻闸后无基线可放宽而摘回
+ * 故 canonical 全量档不进 pre-commit（spacing 有 `--check --staged` 的暂存面形态，已进 D0，ISSUE #5743）；最大失效形态是有人为让 `--check` 变绿放宽判据：翻闸前抬 `total`/塞 `files`，翻闸后无基线可放宽而摘回
  * 手动档或加回基线。本族是文本/JSON、不在钩子 import 面，暂存无关也必须响；读文本只守「判定档还在」等静态事实，真跑见 `tests/ratchet-update-guards.test.ts`。
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
@@ -69,12 +69,20 @@ describe.for([
     /* 台账按 unknown 读（B5 清账）：onDemand 缺席当空映射。 */
     const onDemand: Record<string, unknown> =
       isRecord(ledger) && isRecord(ledger.onDemand) ? ledger.onDemand : {};
-    const hits = Object.keys(onDemand).filter(
-      (k) => script.endsWith(k) || k === script.split("/").pop(),
+    const hits = Object.keys(onDemand).filter((k) => script.endsWith(k) || k === basename(script));
+    /* ISSUE #5743：spacing 那一条已接进 `.githooks/pre-commit` 的 D0（`--check --staged`），
+     * 于是「按需召唤」那格账必须撤掉 —— 两处各记一次会让「谁在执行它」有两份答案。
+     * canonical 那条仍只在按需档，账照旧要在。判据是**钩子里有没有它**，不是名字白名单。 */
+    const inHook = readFileSync(join(REPO_ROOT, ".githooks", "pre-commit"), "utf8").includes(
+      basename(script),
     );
+    if (inHook) {
+      expect(hits.length, `${basename(script)} 已在钩子里 ⇒ 台账的按需档必须撤掉`).toBe(0);
+      return;
+    }
     expect(
       hits.length,
-      `台账里没有 ${script.split("/").pop()} —— 不进钩子的判据必须登记` +
+      `台账里没有 ${basename(script)} —— 不进钩子的判据必须登记` +
         "「为什么不能进钩子」与「谁按需跑」，否则它就是零执行者（规范 §13.5.12）",
     ).toBe(1);
   });

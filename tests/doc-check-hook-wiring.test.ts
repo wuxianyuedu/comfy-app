@@ -1009,6 +1009,14 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
   ["产品版本号三处同步(D7)", "node scripts/gates/check-app-version.cjs"],
   ["ui/ 定制标记与台账（§16.8）", "node scripts/gates/check-ui-customizations.cjs"],
+  /* 间距节奏（规范 03 §3.14 / §3.15，ISSUE #5743）：两条都是「这次提交自身形态」——
+   * 改到的那几行间距值离档 / 强调预算超了，只有看暂存面才判得准；全量扫面照旧在
+   * `--report` 盘点档（PR / 体检），不是被这两条替代。 */
+  ["间距挡位与强调预算（§3.14 / §3.15）", "node scripts/gates/check-visual-rhythm.cjs"],
+  [
+    "间距等价改写（暂存面 px → spacing 倍数）",
+    "node scripts/tw4/tw4-spacing-canonical.mjs --check --staged",
+  ],
   ["跨平台动作对照(.ps1⇄.mjs)", "node scripts/gates/check-ps1-consistency.mjs"],
   ["端口推导跨语言一致性", "node scripts/gates/check-app-port-vectors.cjs"],
   [
