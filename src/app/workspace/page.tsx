@@ -13,6 +13,7 @@ import { globalNavItems, projectTabs } from "~/components/studio/NavItems";
 import { ShellTabs } from "~/components/studio/ShellTabs";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import { timeAgo } from "~/lib/time-format";
+import { errorText } from "~/lib/error-message";
 import {
   deleteProjectEverywhere,
   getActiveId,
@@ -159,6 +160,15 @@ export default function WorkspacePage() {
   // 挂载时 + store 变化时加载：存 localStorage 故 SSR 返回 []，挂载后再水合；
   // "comfyapp:canvas-store-changed" 事件让首页与 ProjectCanvas 的编辑保持同步，无需整页重载。
   const [recentProjects, setRecentProjects] = useState<Array<RecentProject>>([]);
+  /* 项目列表的首读状态（#5809）：localStorage 同步读，挂载后一 tick 落定；
+   * 失败必须与「空数据」分开，否则会落成永久骨架。 */
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [projectsReloadKey, setProjectsReloadKey] = useState(0);
+  const retryProjects = useCallback(() => {
+    setProjectsLoading(true);
+    setProjectsReloadKey((key) => key + 1);
+  }, []);
   useEffect(() => {
     // 在首页挂载时做一次性清扫：移除较早代码版本
     // 留在索引里的陈旧空默认名草稿。
@@ -167,35 +177,43 @@ export default function WorkspacePage() {
     // 无需硬重载就保持干净。
     reapAllEmptyDrafts();
     const compute = () => {
-      const next = listProjects()
-        .slice(0, 8) // 给 HomePage 内部 recentsExpanded ? 7 : 3 切片留余量
-        .map((project) => {
-          const nodeCount = project.nodes?.length ?? 0;
-          const edgeCount = project.edges?.length ?? 0;
-          return {
-            id: project.id,
-            name: (project.name || "未命名项目").slice(0, 28),
-            updatedAt: project.updatedAt
-              ? (timeAgo(project.updatedAt, { suffix: "修改" }) ?? "刚刚修改")
-              : "刚刚",
-            /* SAFETY: 类型断言已复核 */
-            kind: "canvas" as const,
-            subtitle: nodeCount > 0 ? `${nodeCount} 节点 · ${edgeCount} 连线` : "空画布",
-            thumbnails: [],
-          };
-        });
-      /* 内容没变就复用旧数组引用（ISSUE #4600）：自动保存每 500ms 一拍都会
-       * 广播到这里，而 recentProjects 穿进 WorkspaceViewStack / projectNameOf
-       * —— 引用一换整壳跟着重渲染。展示字段（id/名/时间文案/副标题）全部
-       * 相同就保持旧引用，把「编辑期整壳重渲染」掐掉。 */
-      setRecentProjects((prev) => (sameRecentProjects(prev, next) ? prev : next));
+      try {
+        const next = listProjects()
+          .slice(0, 8) // 给 HomePage 内部 recentsExpanded ? 7 : 3 切片留余量
+          .map((project) => {
+            const nodeCount = project.nodes?.length ?? 0;
+            const edgeCount = project.edges?.length ?? 0;
+            return {
+              id: project.id,
+              name: (project.name || "未命名项目").slice(0, 28),
+              updatedAt: project.updatedAt
+                ? (timeAgo(project.updatedAt, { suffix: "修改" }) ?? "刚刚修改")
+                : "刚刚",
+              /* SAFETY: 类型断言已复核 */
+              kind: "canvas" as const,
+              subtitle: nodeCount > 0 ? `${nodeCount} 节点 · ${edgeCount} 连线` : "空画布",
+              thumbnails: [],
+            };
+          });
+        /* 内容没变就复用旧数组引用（ISSUE #4600）：自动保存每 500ms 一拍都会
+         * 广播到这里，而 recentProjects 穿进 WorkspaceViewStack / projectNameOf
+         * —— 引用一换整壳跟着重渲染。展示字段（id/名/时间文案/副标题）全部
+         * 相同就保持旧引用，把「编辑期整壳重渲染」掐掉。 */
+        setRecentProjects((prev) => (sameRecentProjects(prev, next) ? prev : next));
+        setProjectsError(null);
+      } catch (error) {
+        setProjectsError(errorText(error, "项目列表读取失败"));
+      } finally {
+        setProjectsLoading(false);
+      }
     };
     compute();
     /* 重新读取靠**应用事件**（`comfyapp:canvas-store-changed`），不靠依赖数组
      * —— 收口前这里挂着一个 `useState(0)` 的「票据」却从不自增（注释还写着
-     * 「自增以重新读取」），那个依赖项从来没起过作用（规范 16 §16.2.4.70）。 */
+     * 「自增以重新读取」），那个依赖项从来没起过作用（规范 16 §16.2.4.70）。
+     * 唯一的显式重读入口是错误态的「重试」（#5809）。 */
     return subscribeAppEvent("comfyapp:canvas-store-changed", compute);
-  }, []);
+  }, [projectsReloadKey]);
 
   // ── Handlers ──
   const handleNavSelect = useCallback(
@@ -341,8 +359,11 @@ export default function WorkspacePage() {
             onOpenComfyui={openComfyui}
             onOpenProject={handleOpenProject}
             onReprintToModelTest={handleReprintToModelTest}
+            onRetryProjects={retryProjects}
             onShowAllProjects={handleShowAllProjects}
             pendingModelTestRetry={pendingModelTestRetry}
+            projectsError={projectsError}
+            projectsLoading={projectsLoading}
             recentProjects={recentProjects}
             settingsSection={pendingSettingsSection}
             tabs={viewTabs}

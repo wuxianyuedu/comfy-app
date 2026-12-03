@@ -74,8 +74,13 @@ export type WorkspaceViewStackProps = {
   /** 历史页「重试」折好的带参载荷（#4841）：工作区带到测试模型页预填 ——
    *  一次性载荷，落定后由 `onConsume…` 清。 */
   onReprintToModelTest: (payload: ModelTestRetryPayload) => void;
+  /** 首页错误态的重试出口（#5809）。 */
+  onRetryProjects: () => void;
   onShowAllProjects: () => void;
   pendingModelTestRetry: ModelTestRetryPayload | null;
+  /** 项目列表首读状态（#5809）：空数据、加载中与失败三态分开。 */
+  projectsError: string | null;
+  projectsLoading: boolean;
   /** 最近项目（项目主页取名字用）。 */
   recentProjects: Array<RecentProject>;
   /** 设置：跳转时指定的目标分区（一次性载荷，交给设置视图落定后消费）。 */
@@ -98,8 +103,11 @@ type ViewRenderDeps = Pick<
   | "onOpenComfyui"
   | "onOpenProject"
   | "onReprintToModelTest"
+  | "onRetryProjects"
   | "onShowAllProjects"
   | "pendingModelTestRetry"
+  | "projectsError"
+  | "projectsLoading"
   | "recentProjects"
   | "settingsSection"
 >;
@@ -118,8 +126,11 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     onOpenComfyui,
     onOpenProject,
     onReprintToModelTest,
+    onRetryProjects,
     onShowAllProjects,
     pendingModelTestRetry,
+    projectsError,
+    projectsLoading,
     recentProjects,
     settingsSection,
   } = deps;
@@ -129,8 +140,14 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
       <HomePage
         onNewProject={onNewProject}
         onOpenCanvasProject={onOpenCanvasProject}
+        onOpenHistory={() => {
+          onNavigate("history");
+        }}
         onOpenProject={onOpenProject}
+        onRetryProjects={onRetryProjects}
         onShowAllProjects={onShowAllProjects}
+        projectsError={projectsError}
+        projectsLoading={projectsLoading}
         recentProjects={recentProjects}
       />
     );
@@ -309,7 +326,10 @@ export function WorkspaceViewStack({
   onConsumeSettingsSection,
   onReprintToModelTest,
   onConsumeModelTestRetry,
+  onRetryProjects,
   pendingModelTestRetry,
+  projectsError,
+  projectsLoading,
 }: WorkspaceViewStackProps) {
   /* 当前屏「打开时刻」的记账 —— 交给 `ViewOpenReport` 在内容挂载点多读一次，由它算出「内容真的出现」减去这一步的耗时。
    * 时刻与对应视图成对存放（同一视图的两个项目页签算同一屏）；计时刻意放在
@@ -340,8 +360,11 @@ export function WorkspaceViewStack({
       onOpenComfyui,
       onOpenProject,
       onReprintToModelTest,
+      onRetryProjects,
       onShowAllProjects,
       pendingModelTestRetry,
+      projectsError,
+      projectsLoading,
       recentProjects,
       settingsSection,
     }),
@@ -357,8 +380,11 @@ export function WorkspaceViewStack({
       onOpenComfyui,
       onOpenProject,
       onReprintToModelTest,
+      onRetryProjects,
       onShowAllProjects,
       pendingModelTestRetry,
+      projectsError,
+      projectsLoading,
       recentProjects,
       settingsSection,
     ],

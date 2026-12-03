@@ -5,6 +5,7 @@ import { Activity, Image as ImageIcon, LayoutTemplate, Plus, Video } from "lucid
 import { Button } from "~/components/ui/button";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { EmptyState } from "~/components/ui/empty-state";
 import { DocumentFrame } from "./ViewContainer";
 
 /* ── 首页 —— Updream 风全屏仪表盘（对齐 Ardot） ─
@@ -153,14 +154,26 @@ export type HomePageProps = {
   onNewProject?: () => void;
   /** 打开一个画布项目（设为活跃 + 跳到项目主页）。 */
   onOpenCanvasProject?: (id: string) => void;
+  /** 空态次入口：去历史页；未接线时不渲染该按钮。 */
+  onOpenHistory?: () => void;
   onOpenProject?: (id: string) => void;
+  /** 错误态的重试出口。 */
+  onRetryProjects?: () => void;
   /** 切到「项目」（works）视图，看全部项目 */
   onShowAllProjects?: () => void;
+  /** 项目列表读取失败的可读原因（空数据时显示错误态与重试）。 */
+  projectsError?: string | null;
+  /** 项目列表首次读取中（只在该状态显示带可访问名的骨架）。 */
+  projectsLoading?: boolean;
   recentProjects?: Array<RecentProject>;
 };
 
 export function HomePage({
   onNewProject,
+  onOpenHistory,
+  projectsError = null,
+  projectsLoading = false,
+  onRetryProjects,
   recentProjects = [],
   onOpenProject,
   onOpenCanvasProject,
@@ -212,116 +225,157 @@ export function HomePage({
                   所以下面的栅格从第二个开始取。 */}
         {resumeProject && <ResumeProjectCard onOpen={openRecent} proj={resumeProject} />}
 
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {/* 新建项目卡片 —— 画布风入口 */}
-          <Button
-            className="group border-border bg-surface-1 hover:bg-info/5 flex h-auto flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed py-7 font-normal active:scale-[0.98]"
-
-            onClick={onNewProject}
-            variant="ghost"
-          >
-            <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
-              <Plus size={24} strokeWidth={1.6} />
-            </div>
-            <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
-              新建画布项目
-            </span>
-          </Button>
-
-          {/* 最近项目卡片 —— 画布 / 项目风 */}
-          {recentProjects.length > 0
-            ? recentProjects.slice(1, 4).map((proj) => {
-                const cfg = kindConfigOf(proj.kind);
-                return (
-                  <Button
-                    className="group border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex h-auto items-start gap-3 rounded-lg border p-3.5 text-left font-normal active:scale-[0.98]"
-                    key={proj.id}
-                    onClick={() => {
-                      openRecent(proj);
-                    }}
-                    variant="ghost"
-                  >
-                    {/* Kind icon */}
-                    <div
-                      className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
-                      style={{
-                        backgroundColor: kindTint(cfg.color, 15),
-                        color: cfg.color,
-                      }}
-                    >
-                      {cfg.icon}
-                    </div>
-
-                    {/* Info */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <TruncatedText className="text-ink-bright group-hover:text-ink truncate text-sm font-medium transition-colors">
-                          {proj.name}
-                        </TruncatedText>
-                        <span
-                          className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
-                          style={{
-                            color: cfg.color,
-                            backgroundColor: kindTint(cfg.color, 15),
-                            /* SAFETY: 类型断言已复核 */
-                            ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
-                          }}
-                        >
-                          {cfg.label}
-                        </span>
-                      </div>
-                      <div className="text-ink-fainter mt-1 flex items-center gap-2 text-[11.5px]">
-                        {proj.subtitle !== undefined && proj.subtitle !== "" && (
-                          <span>{proj.subtitle}</span>
-                        )}
-                        <span className="shrink-0">{proj.updatedAt}</span>
-                      </div>
-
-                      {/* 迷你缩略图条（如果有） */}
-                      {proj.thumbnails && proj.thumbnails.length > 0 && (
-                        <div className="mt-2.5 flex gap-1 overflow-hidden">
-                          {proj.thumbnails.slice(0, 3).map((thumb, ti) => (
-                            <MediaThumbnail
-                              alt=""
-                              className="ring-border-strong size-10 shrink-0 rounded-lg object-cover ring-1"
-                              key={ti}
-                              src={thumb}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </Button>
-                );
-              })
-            : /* Empty state — placeholder cards */
-              [1, 2, 3].map((index) => {
-                /* SAFETY: 类型断言已复核 */
-                const kinds = ["canvas", "generation", "workflow"] as const;
-                const cfg = kindConfigOf(kinds[index - 1]);
-                return (
+        {projectsLoading && recentProjects.length === 0 ? (
+          /* 加载中才摆骨架：空数据 / 失败各有自己的状态与出口（#5809）。 */
+          <div aria-label="正在加载项目" className="mt-3 grid grid-cols-2 gap-3" role="status">
+            {[1, 2, 3].map((index) => {
+              /* SAFETY: 类型断言已复核 */
+              const kinds = ["canvas", "generation", "workflow"] as const;
+              const cfg = kindConfigOf(kinds[index - 1]);
+              return (
+                <div
+                  className="border-border bg-surface-1 flex items-start gap-3 rounded-lg border p-3.5 opacity-60"
+                  key={kinds[index - 1]}
+                >
                   <div
-                    className="border-border bg-surface-1 flex items-start gap-3 rounded-lg border p-3.5 opacity-60"
-                    key={kinds[index - 1]}
+                    className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: kindTint(cfg.color, 12),
+                      color: cfg.color,
+                    }}
                   >
-                    <div
-                      className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl"
-                      style={{
-                        backgroundColor: kindTint(cfg.color, 12),
-                        color: cfg.color,
-                      }}
-                    >
-                      {cfg.icon}
-                    </div>
-                    <div className="flex-1">
-                      <div className="bg-border-strong h-3.5 w-3/4 rounded" />
-                      <div className="bg-border mt-2 h-3 w-1/2 rounded" />
-                      <div className="bg-border mt-2.5 size-10 rounded-lg" />
-                    </div>
+                    {cfg.icon}
                   </div>
-                );
-              })}
-        </div>
+                  <div className="flex-1">
+                    <div className="bg-border-strong h-3.5 w-3/4 rounded" />
+                    <div className="bg-border mt-2 h-3 w-1/2 rounded" />
+                    <div className="bg-border mt-2.5 size-10 rounded-lg" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : projectsError !== null && recentProjects.length === 0 ? (
+          <EmptyState
+            action={
+              <Button onClick={onRetryProjects} size="sm" variant="outline">
+                重试
+              </Button>
+            }
+            className="mt-6"
+            description={projectsError}
+            title="项目加载失败"
+            variant="error"
+          />
+        ) : recentProjects.length === 0 ? (
+          <EmptyState
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button onClick={onNewProject} size="sm">
+                  <Plus data-icon="inline-start" size={14} />
+                  新建画布项目
+                </Button>
+                {onShowAllProjects !== undefined && (
+                  <Button onClick={onShowAllProjects} size="sm" variant="outline">
+                    查看全部项目
+                  </Button>
+                )}
+                {onOpenHistory !== undefined && (
+                  <Button onClick={onOpenHistory} size="sm" variant="ghost">
+                    去历史
+                  </Button>
+                )}
+              </div>
+            }
+            className="mt-6"
+            description="新建一个画布项目开始创作；已有生成结果也可以去历史页查看。"
+            icon={LayoutTemplate}
+            title="还没有项目"
+          />
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {/* 新建项目卡片 —— 画布风入口 */}
+            <Button
+              className="group border-border bg-surface-1 hover:bg-info/5 flex h-auto flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed py-7 font-normal active:scale-[0.98]"
+
+              onClick={onNewProject}
+              variant="ghost"
+            >
+              <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
+                <Plus size={24} strokeWidth={1.6} />
+              </div>
+              <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
+                新建画布项目
+              </span>
+            </Button>
+
+            {/* 最近项目卡片 —— 画布 / 项目风（大卡占第一条，这里从第二条开始） */}
+            {recentProjects.slice(1, 4).map((proj) => {
+              const cfg = kindConfigOf(proj.kind);
+              return (
+                <Button
+                  className="group border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex h-auto items-start gap-3 rounded-lg border p-3.5 text-left font-normal active:scale-[0.98]"
+                  key={proj.id}
+                  onClick={() => {
+                    openRecent(proj);
+                  }}
+                  variant="ghost"
+                >
+                  {/* Kind icon */}
+                  <div
+                    className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
+                    style={{
+                      backgroundColor: kindTint(cfg.color, 15),
+                      color: cfg.color,
+                    }}
+                  >
+                    {cfg.icon}
+                  </div>
+
+                  {/* Info */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <TruncatedText className="text-ink-bright group-hover:text-ink truncate text-sm font-medium transition-colors">
+                        {proj.name}
+                      </TruncatedText>
+                      <span
+                        className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
+                        style={{
+                          color: cfg.color,
+                          backgroundColor: kindTint(cfg.color, 15),
+                          /* SAFETY: 类型断言已复核 */
+                          ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
+                        }}
+                      >
+                        {cfg.label}
+                      </span>
+                    </div>
+                    <div className="text-ink-fainter mt-1 flex items-center gap-2 text-[11.5px]">
+                      {proj.subtitle !== undefined && proj.subtitle !== "" && (
+                        <span>{proj.subtitle}</span>
+                      )}
+                      <span className="shrink-0">{proj.updatedAt}</span>
+                    </div>
+
+                    {/* 迷你缩略图条（如果有） */}
+                    {proj.thumbnails && proj.thumbnails.length > 0 && (
+                      <div className="mt-2.5 flex gap-1 overflow-hidden">
+                        {proj.thumbnails.slice(0, 3).map((thumb, ti) => (
+                          <MediaThumbnail
+                            alt=""
+                            className="ring-border-strong size-10 shrink-0 rounded-lg object-cover ring-1"
+                            key={ti}
+                            src={thumb}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Button>
+              );
+            })}
+          </div>
+        )}
       </section>
     </DocumentFrame>
   );
