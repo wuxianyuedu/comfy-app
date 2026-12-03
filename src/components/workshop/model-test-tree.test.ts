@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
-import { buildModelTree, modelTreeEntriesForKind, type ModelTreeEntry } from "./model-test-tree";
+import {
+  buildModelTree,
+  filterModelTreeEntries,
+  modelNameListFromStorage,
+  modelTreeEntriesForKind,
+  pushRecentModel,
+  toggleModelName,
+  type ModelTreeEntry,
+} from "./model-test-tree";
 import type { AdaptersByModel, ModelTestKind, TestCandidate } from "./model-test-config";
 
 /** 远端候选（设置页条目形状：baseUrl 非空才进候选池）。 */
@@ -216,5 +224,58 @@ describe("buildModelTree", () => {
     const zImage = tree.find((node) => node.label === "z-image");
     const disk = zImage?.children[0]?.children.find((node) => node.label === "磁盘");
     expect(disk?.children).toHaveLength(1);
+  });
+});
+
+describe("搜索 / 收藏 / 最近使用（#5717）", () => {
+  const entries: Array<ModelTreeEntry> = [
+    ...modelTreeEntriesForKind({
+      adaptersByModel: undefined,
+      candidates: [workflowCand("wf-1", "z-image", "image", ["T2I"], "disk")],
+      kind: "image",
+    }),
+    ...modelTreeEntriesForKind({
+      adaptersByModel: { agnes: [{ mode: "T2I" }] },
+      candidates: [remote("agnes", "image")],
+      kind: "image",
+    }),
+  ];
+
+  it("即时搜索按模型名 / 来源 / 用途命中，空查询返回全部", () => {
+    expect(filterModelTreeEntries(entries, "").length).toBe(entries.length);
+    expect(filterModelTreeEntries(entries, "z-im").map((entry) => entry.modelName)).toEqual([
+      "z-image",
+    ]);
+    expect(filterModelTreeEntries(entries, "远端").map((entry) => entry.modelName)).toEqual([
+      "agnes",
+    ]);
+    expect(filterModelTreeEntries(entries, "图片").map((entry) => entry.modelName)).toEqual([
+      "z-image",
+      "agnes",
+    ]);
+    expect(filterModelTreeEntries(entries, "不存在")).toEqual([]);
+  });
+
+  it("收藏是开关；最近使用去重、移到最前并只留最近 6 个", () => {
+    expect(toggleModelName([], "a")).toEqual(["a"]);
+    expect(toggleModelName(["a", "b"], "a")).toEqual(["b"]);
+
+    expect(pushRecentModel(["b", "a"], "a")).toEqual(["a", "b"]);
+    expect(pushRecentModel([], "a")).toEqual(["a"]);
+    expect(pushRecentModel(["a", "b", "c", "d", "e", "f", "g"], "h")).toEqual([
+      "h",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+  });
+
+  it("本地存储清单：坏 JSON / 非字符串项安全丢弃", () => {
+    expect(modelNameListFromStorage(null)).toEqual([]);
+    expect(modelNameListFromStorage("not json")).toEqual([]);
+    expect(modelNameListFromStorage('{"a":1}')).toEqual([]);
+    expect(modelNameListFromStorage('["a", 1, "", "b"]')).toEqual(["a", "b"]);
   });
 });

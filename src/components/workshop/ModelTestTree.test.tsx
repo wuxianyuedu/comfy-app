@@ -3,7 +3,7 @@
 // 树构建的纯函数口径另见 model-test-tree.test.ts；本文件判交互，不判取数。
 import { readFileSync } from "node:fs";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -299,5 +299,49 @@ describe("左栏 aside 的静态栏契约（ISSUE #4997）", () => {
     expect(asideClass).not.toContain("h-fit");
     /* 宽屏下的定宽仍在。 */
     expect(asideClass).toContain("xl:w-64");
+  });
+});
+
+/* 搜索 / 收藏 / 最近使用（#5717）：即时过滤、置顶分组与本地持久化。 */
+describe("模型树搜索与常用模型（#5717）", () => {
+  const FAVORITES_KEY = "comfyapp:model-test:tree-favorites";
+  const RECENT_KEY = "comfyapp:model-test:tree-recent";
+
+  it("输入模型名片段只显示命中模型与必要路径；无命中给可读空态", () => {
+    renderTree();
+    const search = screen.getByLabelText("搜索模型");
+    fireEvent.change(search, { target: { value: "agnes" } });
+    expect(screen.getByRole("radio", { name: /agnes-image/ })).toBeInTheDocument();
+    expect(document.querySelector('[data-model-value="wf::1"]')).toBeNull();
+
+    fireEvent.change(search, { target: { value: "不存在" } });
+    expect(screen.getByText(/没有匹配的模型/)).toBeInTheDocument();
+  });
+
+  it("收藏当前模型：置顶「收藏」分组并写入本地存储，重挂仍保留", () => {
+    renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
+    fireEvent.click(screen.getByRole("button", { name: "收藏当前模型" }));
+    expect(window.localStorage.getItem(FAVORITES_KEY)).toContain("agnes-image");
+    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
+
+    cleanup();
+    renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
+    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "取消收藏当前模型" })).toBeInTheDocument();
+  });
+
+  it("最近使用按真实选择更新并可清除", async () => {
+    renderTree();
+    const diskLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskLeaf === null) {
+      throw new Error("找不到磁盘来源叶子");
+    }
+    await userEvent.setup().click(diskLeaf);
+    expect(window.localStorage.getItem(RECENT_KEY)).toContain("z-image");
+    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "清除最近使用" }));
+    expect(window.localStorage.getItem(RECENT_KEY)).toBe("[]");
+    expect(screen.queryByText("最近使用", { exact: true })).toBeNull();
   });
 });

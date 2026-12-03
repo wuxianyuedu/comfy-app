@@ -331,3 +331,58 @@ export function buildModelTree(
   }
   return buildKindNodes(entries, "");
 }
+
+/* ── 搜索 / 收藏 / 最近使用（#5717）────────────────────────────────────── */
+
+/** 即时搜索：模型名片段、来源（中英文）、用途（中文 / 码）任一命中。 */
+export function filterModelTreeEntries(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  query: string,
+): Array<ModelTreeEntry> {
+  const keyword = query.trim().toLowerCase();
+  if (keyword === "") {
+    return [...entries];
+  }
+  return entries.filter((entry) => {
+    const sourceLabel =
+      TREE_SOURCES.find((item) => item.id === entry.source)?.label ?? entry.source;
+    return (
+      entry.modelName.toLowerCase().includes(keyword) ||
+      entry.label.toLowerCase().includes(keyword) ||
+      entry.kind.toLowerCase().includes(keyword) ||
+      MODEL_TEST_KIND_LABELS[entry.kind].includes(keyword) ||
+      entry.source.toLowerCase().includes(keyword) ||
+      sourceLabel.toLowerCase().includes(keyword)
+    );
+  });
+}
+
+/** 本地存储里的模型名清单（坏数据 / 非字符串一律丢弃，不抛）。 */
+export function modelNameListFromStorage(raw: string | null): Array<string> {
+  if (raw === null) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((item): item is string => typeof item === "string" && item !== "");
+  } catch {
+    return [];
+  }
+}
+
+/** 收藏开关：已在列表里则移除，否则追加（保持插入顺序）。 */
+export function toggleModelName(list: ReadonlyArray<string>, name: string): Array<string> {
+  return list.includes(name) ? list.filter((item) => item !== name) : [...list, name];
+}
+
+/** 最近使用：移到最前、去重、只保留最近 `limit` 个。 */
+export function pushRecentModel(
+  list: ReadonlyArray<string>,
+  name: string,
+  limit = 6,
+): Array<string> {
+  return [name, ...list.filter((item) => item !== name)].slice(0, limit);
+}
