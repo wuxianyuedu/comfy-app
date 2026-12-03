@@ -150,7 +150,7 @@ export function WorkflowCanvasNodePreview({
   /* 生成运行器。`enabled` 是除「已在运行」外的可运行条件；载荷（含生效映射）
    * 由下面的 run() 在点击时组装 —— 生效映射持有在 wiring 里，倒灌进运行器
    * 会与 useParamWiring 的回调依赖互相成环。 */
-  const { phase, running, canRun, resultUrl, startRun, clearFailure } = useGenerationRunner({
+  const { phase, running, canRun, results, startRun, clearFailure } = useGenerationRunner({
     workflowId,
     enabled: usable && missing.length === 0 && viewMode === "use",
   });
@@ -418,7 +418,7 @@ export function WorkflowCanvasNodePreview({
         }}
         pct={pct}
         phase={phase}
-        resultUrl={resultUrl}
+        results={results}
         running={running}
         uploadNotice={uploadNotice}
         viewMode={viewMode}

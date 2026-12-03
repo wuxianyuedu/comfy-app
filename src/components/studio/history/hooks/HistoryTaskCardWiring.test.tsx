@@ -59,8 +59,10 @@ function Harness({ pages }: { pages: Array<ReturnType<typeof pageWithMeta>> }) {
       onOpenLog={() => undefined}
       onRemove={() => undefined}
       onRetry={() => undefined}
+      onToggleSelected={() => undefined}
       progress={0}
       retrying={false}
+      selected={false}
       task={task}
     />
   );

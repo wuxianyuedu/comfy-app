@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Info, LocateFixed, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -22,6 +23,8 @@ import { ModelTestSizeField } from "./ModelTestSizeField";
 import { ReferenceImageField, RequiredBadge } from "./ReferenceImageField";
 import { SectionCard } from "./ModelTestSectionCard";
 import type { useModelTest } from "./hooks/use-model-test";
+import type { JsonApplyIssue } from "./hooks/use-model-test-json";
+import { ModelTestJsonIssues } from "./ModelTestJsonIssues";
 
 type ModelTestController = ReturnType<typeof useModelTest>;
 
@@ -48,6 +51,48 @@ export function ModelTestInputCard({
   const mappedTypes = new Set<WorkshopInputType>(
     (selectedAdapter?.inputs ?? []).map((row) => row.type),
   );
+  /* JSON 部分丢弃的确认态（#5710）：默认阻止按不完整参数继续；用户确认后
+   * 才带着 allowPartial 再解析一次，并接着做原来那次动作（应用 / 生成）。 */
+  const [jsonIssues, setJsonIssues] = useState<Array<JsonApplyIssue> | null>(null);
+  const [jsonPendingAction, setJsonPendingAction] = useState<"apply" | "generate" | null>(null);
+
+  const dismissJsonIssues = () => {
+    setJsonIssues(null);
+    setJsonPendingAction(null);
+  };
+  const runJsonAction = (action: "apply" | "generate") => {
+    const parsed = c.applyJsonValues(jsonText);
+    if (parsed.ok) {
+      dismissJsonIssues();
+      setJsonMode(false);
+      if (action === "generate") {
+        void c.generate(undefined, parsed.values);
+      }
+      return;
+    }
+    /* 有候选值 = 只丢了一部分：摆出逐键原因，等确认；没有候选值 = 完全不可用
+     * （会话反馈位已由解析层写好），同样把逐键原因摆出来方便修正。 */
+    if ("values" in parsed) {
+      setJsonIssues(parsed.issues);
+      setJsonPendingAction(action);
+    } else if (parsed.issues.length > 0) {
+      setJsonIssues(parsed.issues);
+      setJsonPendingAction(null);
+    }
+  };
+  const confirmJsonPartial = () => {
+    const parsed = c.applyJsonValues(jsonText, { allowPartial: true });
+    if (!parsed.ok) {
+      dismissJsonIssues();
+      return;
+    }
+    const action = jsonPendingAction;
+    dismissJsonIssues();
+    setJsonMode(false);
+    if (action === "generate") {
+      void c.generate(undefined, parsed.values);
+    }
+  };
   const identity = modelTestIdentity({
     candidateLabels: c.candidateLabels,
     kind: c.kind,
@@ -82,10 +127,8 @@ export function ModelTestInputCard({
         <SelectChip
           onClick={() => {
             if (jsonMode && jsonText.trim() !== "") {
-              const parsed = c.applyJsonValues(jsonText);
-              if (!parsed.ok) {
-                return;
-              }
+              runJsonAction("apply");
+              return;
             }
             setJsonMode(false);
           }}
@@ -97,6 +140,7 @@ export function ModelTestInputCard({
         <SelectChip
           onClick={() => {
             setJsonText(serializeModelTestJson(c.mode, c.values));
+            dismissJsonIssues();
             setJsonMode(true);
           }}
           selected={jsonMode}
@@ -107,25 +151,43 @@ export function ModelTestInputCard({
       </div>
       {jsonMode ? (
         <FormField
-          hint="已按当前统一输入预填（含默认档）；直接改或粘贴历史「复制去重投」的 JSON，点「生成」或切回统一输入时按这里的参数应用；认不得的键会忽略"
+          hint="已按当前统一输入预填（含默认档）；直接改或粘贴历史「复制去重投」的 JSON，点「生成」或切回统一输入时按这里的参数应用；不生效的键会逐条列出，确认后才按已识别参数继续"
           id="model-test-json"
           label="提交参数 JSON"
           labelClassName="mb-1.5"
         >
           {(a11y) => (
-            <Textarea
-              {...a11y}
-              className="border-border bg-surface-1 focus:border-primary w-full resize-y rounded-lg border px-3 py-2 font-mono text-sm outline-none"
-              onChange={(e) => {
-                setJsonText(e.target.value);
-              }}
-              placeholder={
-                '{\n  "mode": "T2I",\n  "inputs": {\n    "prompt": "…",\n    "seed": "…"\n  }\n}'
-              }
-              rows={12}
-              spellCheck={false}
-              value={jsonText}
-            />
+            <div className="flex flex-col gap-2">
+              <Textarea
+                {...a11y}
+                className="border-border bg-surface-1 focus:border-primary w-full resize-y rounded-lg border px-3 py-2 font-mono text-sm outline-none"
+                onChange={(e) => {
+                  setJsonText(e.target.value);
+                  dismissJsonIssues();
+                }}
+                placeholder={
+                  '{\n  "mode": "T2I",\n  "inputs": {\n    "prompt": "…",\n    "seed": "…"\n  }\n}'
+                }
+                rows={12}
+                spellCheck={false}
+                value={jsonText}
+              />
+              {jsonIssues !== null && (
+                <ModelTestJsonIssues
+                  confirmLabel={
+                    jsonPendingAction === "generate"
+                      ? `仍按已识别参数${c.kind === "chat" ? "发送" : "生成"}`
+                      : jsonPendingAction === "apply"
+                        ? "仍按已识别参数应用"
+                        : undefined
+                  }
+                  issues={jsonIssues}
+                  jsonText={jsonText}
+                  onConfirm={confirmJsonPartial}
+                  onDismiss={dismissJsonIssues}
+                />
+              )}
+            </div>
           )}
         </FormField>
       ) : (
@@ -235,12 +297,7 @@ export function ModelTestInputCard({
           disabled={c.generating}
           onClick={() => {
             if (jsonMode) {
-              const parsed = c.applyJsonValues(jsonText);
-              if (!parsed.ok) {
-                return;
-              }
-              setJsonMode(false);
-              void c.generate(undefined, parsed.values);
+              runJsonAction("generate");
               return;
             }
             void c.generate();
@@ -284,10 +341,14 @@ export function ModelTestInputCard({
 
       {c.error !== null && (
         <p
+          /* 异步结果必须进实时区域（#5711）：失败用 alert（assertive）立即打断；
+           * 「已取消」不是错误、不该抢读，走 status（polite）。 */
+          aria-live={cancelled ? "polite" : "assertive"}
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             cancelled ? "bg-warning/10 text-warning-strong" : "bg-destructive/10 text-destructive",
           )}
+          role={cancelled ? "status" : "alert"}
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
           <span>{c.error}</span>
@@ -296,12 +357,16 @@ export function ModelTestInputCard({
 
       {c.notice !== null && (
         <p
+          /* 一般通知 / 上传提示用 status；notice 的错误档与生成失败同一条通道，
+           * 用 alert（#5711）。 */
+          aria-live={c.notice.kind === "ok" ? "polite" : "assertive"}
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             c.notice.kind === "ok"
               ? "bg-subtle text-muted-foreground"
               : "bg-destructive/10 text-destructive",
           )}
+          role={c.notice.kind === "ok" ? "status" : "alert"}
         >
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>{c.notice.text}</span>

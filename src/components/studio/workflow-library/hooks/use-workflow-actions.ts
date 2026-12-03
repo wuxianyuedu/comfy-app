@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTRPC, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { downloadJson as saveJsonFile } from "~/lib/browser-io";
+import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { useToast } from "../../ToastProvider";
 import type { WorkflowRow } from "../workflow-library-config";
 
@@ -83,6 +84,144 @@ export type UseWorkflowActionsArgs = {
   >;
 };
 
+function useOnlineCopyFlow(args: {
+  convertMut: UseWorkflowActionsArgs["convertMut"];
+  convertOfficialMut: UseWorkflowActionsArgs["convertOfficialMut"];
+  load: UseWorkflowActionsArgs["load"];
+  publishMut: UseWorkflowActionsArgs["publishMut"];
+  queryClient: ReturnType<typeof useQueryClient>;
+  report: ActionReport;
+  runConvert: UseWorkflowActionsArgs["runConvert"];
+  runPublish: UseWorkflowActionsArgs["runPublish"];
+  trpc: ReturnType<typeof useTRPC>;
+}) {
+  const {
+    convertMut,
+    convertOfficialMut,
+    load,
+    publishMut,
+    queryClient,
+    report,
+    runConvert,
+    runPublish,
+    trpc,
+  } = args;
+  const [onlineCopyConfirm, setOnlineCopyConfirm] = useState<{
+    action: "convert" | "convertOfficial" | "publish";
+    diff: WorkflowJsonDiff | null;
+    id: string;
+    name: string;
+    origin: "official" | "cloud";
+    target: {
+      id: string;
+      name: string;
+      origin: "official" | "cloud";
+      updatedAt?: Date | string | null;
+    };
+  } | null>(null);
+
+  const runOnlineCopy = useCallback(
+    async (input: {
+      action: "convert" | "convertOfficial" | "publish";
+      id: string;
+      name: string;
+      origin: "official" | "cloud";
+      strategy?: "overwrite" | "create-new";
+    }) => {
+      const run = input.action === "publish" ? runPublish : runConvert;
+      await run(input.id, async () => {
+        if (input.strategy === undefined) {
+          const preview = await queryClient.fetchQuery(
+            trpc.workflow.onlineCopyPreview.queryOptions({ id: input.id, origin: input.origin }),
+          );
+          if (preview.target !== null) {
+            setOnlineCopyConfirm({ ...input, diff: preview.diff, target: preview.target });
+            return;
+          }
+        }
+        const mutate = async () =>
+          input.action === "convert"
+            ? convertMut.mutateAsync({ id: input.id, strategy: input.strategy })
+            : input.action === "convertOfficial"
+              ? convertOfficialMut.mutateAsync({ id: input.id, strategy: input.strategy })
+              : publishMut.mutateAsync({ id: input.id, strategy: input.strategy });
+        const successText =
+          input.action === "publish"
+            ? `已推送到同名在线稳定版：${input.name}`
+            : input.action === "convertOfficial"
+              ? input.strategy === "create-new"
+                ? `已另存为新的官方版：${input.name}（本地行保留）`
+                : `已另存为官方版：${input.name}（本地行保留）`
+              : input.strategy === "create-new"
+                ? `已另存为新的云端版：${input.name}（本地行保留）`
+                : `已另存为云端版：${input.name}（本地行保留）`;
+        const failureText =
+          input.action === "publish"
+            ? "推送失败"
+            : input.action === "convertOfficial"
+              ? "转官方失败"
+              : "转云端失败";
+        const result = await runAsyncAction(mutate, { report, failureText, successText });
+        if (result.ok) {
+          setOnlineCopyConfirm(null);
+          void load();
+        }
+      });
+    },
+    [
+      convertMut,
+      convertOfficialMut,
+      load,
+      publishMut,
+      queryClient,
+      report,
+      runConvert,
+      runPublish,
+      trpc,
+    ],
+  );
+
+  const handleConvertToOnline = useCallback(
+    async (id: string, name: string) => {
+      await runOnlineCopy({ action: "convert", id, name, origin: "cloud" });
+    },
+    [runOnlineCopy],
+  );
+  const handleConvertToOfficial = useCallback(
+    async (id: string, name: string) => {
+      await runOnlineCopy({ action: "convertOfficial", id, name, origin: "official" });
+    },
+    [runOnlineCopy],
+  );
+  const handlePublishToOnline = useCallback(
+    async (id: string, name: string) => {
+      await runOnlineCopy({ action: "publish", id, name, origin: "cloud" });
+    },
+    [runOnlineCopy],
+  );
+  const resolveOnlineCopyConfirm = useCallback(
+    async (strategy: "overwrite" | "create-new") => {
+      const current = onlineCopyConfirm;
+      if (!current) return;
+      setOnlineCopyConfirm(null);
+      await runOnlineCopy({ ...current, strategy });
+    },
+    [onlineCopyConfirm, runOnlineCopy],
+  );
+  const closeOnlineCopyConfirm = useCallback(() => {
+    setOnlineCopyConfirm(null);
+  }, []);
+
+  return {
+    closeOnlineCopyConfirm,
+    handleConvertToOfficial,
+    handleConvertToOnline,
+    handlePublishToOnline,
+    onlineCopyConfirm,
+    resolveOnlineCopyConfirm,
+  };
+}
+
 export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const {
     setDeleting,
@@ -109,7 +248,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [conflictDialog, setConflictDialog] = useState<LocalConflictDialogState | null>(null);
-
   /* 反馈通道适配：**成功静默**（这一批动作大多刷新列表即可见，
    * 再弹一句是噪声），失败走 toast（规范 16 §16.2.4.30）。 */
   const report: ActionReport = useCallback(
@@ -120,6 +258,24 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [toast],
   );
+  const {
+    closeOnlineCopyConfirm,
+    handleConvertToOfficial,
+    handleConvertToOnline,
+    handlePublishToOnline,
+    onlineCopyConfirm,
+    resolveOnlineCopyConfirm,
+  } = useOnlineCopyFlow({
+    convertMut,
+    convertOfficialMut,
+    load,
+    publishMut,
+    queryClient,
+    report,
+    runConvert,
+    runPublish,
+    trpc,
+  });
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -313,61 +469,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     [toast, load, runResync, resyncMut, report],
   );
 
-  /** 本地工作流另存为云端版（#4372 / #5634）：复制语义 —— 本地行继续跟踪磁盘，
-   *  同名 cloud 行 find-or-create；成功后刷新列表，磁盘 / 云端两行并存。 */
-  const handleConvertToOnline = useCallback(
-    async (id: string, name: string) => {
-      await runConvert(id, async () => {
-        const result = await runAsyncAction(() => convertMut.mutateAsync({ id }), {
-          report,
-          failureText: "转云端失败",
-          successText: `已另存为云端版：${name}（本地行保留）`,
-        });
-        if (result.ok) {
-          void load();
-        }
-      });
-    },
-    [runConvert, convertMut, report, load],
-  );
-
-  /** 本地工作流另存为官方版（#5394 / #5634）：与转云端同为复制语义，
-   *  目标 origin 落 official；本地行继续留在磁盘列表。 */
-  const handleConvertToOfficial = useCallback(
-    async (id: string, name: string) => {
-      await runConvert(id, async () => {
-        const result = await runAsyncAction(() => convertOfficialMut.mutateAsync({ id }), {
-          report,
-          failureText: "转官方失败",
-          successText: `已另存为官方版：${name}（本地行保留）`,
-        });
-        if (result.ok) {
-          void load();
-        }
-      });
-    },
-    [runConvert, convertOfficialMut, report, load],
-  );
-
-  /** 本地行推送到同名在线稳定版（#5338）：本地行原地不动，在线侧 find-or-create
-   *  并按 #4377 同步内容。成功后刷新列表（在线侧徽标出现 / 已存在时内容更新）；
-   *  断线清单（broken）由详情视图的更新报告承载，这里只 toast 成败。 */
-  const handlePublishToOnline = useCallback(
-    async (id: string, name: string) => {
-      await runPublish(id, async () => {
-        const result = await runAsyncAction(() => publishMut.mutateAsync({ id }), {
-          report,
-          failureText: "推送失败",
-          successText: `已推送到同名在线稳定版：${name}`,
-        });
-        if (result.ok) {
-          void load();
-        }
-      });
-    },
-    [runPublish, publishMut, report, load],
-  );
-
   /** 在线行一键转本地编辑副本（#5341 + ISSUE #5659）：复制语义 —— 在线行原地不动。
    *  先查同名本地磁盘行：有冲突则打开差异对比弹窗，由用户选择取消 / 覆盖 / 另存为新名；
    *  无冲突保持原有转本地行为。 */
@@ -386,9 +487,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
           failureText: "转本地失败",
           successText: `已转本地编辑副本：${name}（ComfyUI 工作流目录）`,
         });
-        if (result.ok) {
-          void load();
-        }
+        if (result.ok) void load();
       });
     },
     [runExportLocal, queryClient, trpc, exportMut, report, load],
@@ -399,9 +498,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (choice: LocalConflictChoice) => {
       const dialog = conflictDialog;
       setConflictDialog(null);
-      if (dialog === null || choice === "cancel") {
-        return;
-      }
+      if (dialog === null || choice === "cancel") return;
       await runExportLocal(dialog.id, async () => {
         const result = await runAsyncAction(
           () => exportMut.mutateAsync({ id: dialog.id, mode: choice }),
@@ -414,9 +511,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                 : "已另存为新名转本地",
           },
         );
-        if (result.ok) {
-          void load();
-        }
+        if (result.ok) void load();
       });
     },
     [conflictDialog, runExportLocal, exportMut, report, load],
@@ -432,20 +527,10 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (pending: { id: string; name: string; sourcePath: string }) => {
       setPendingLoading((state) => ({ ...state, [pending.id]: true }));
       const result = await runAsyncAction(
-        () =>
-          createMut.mutateAsync({
-            sourcePath: pending.sourcePath,
-            name: pending.name,
-          }),
-        {
-          report,
-          failureText: "载入失败",
-          successText: `已载入「${pending.name}」`,
-        },
+        () => createMut.mutateAsync({ sourcePath: pending.sourcePath, name: pending.name }),
+        { report, failureText: "载入失败", successText: `已载入「${pending.name}」` },
       );
-      if (result.ok) {
-        void load();
-      }
+      if (result.ok) void load();
       setPendingLoading((state) => {
         const cp = { ...state };
         delete cp[pending.id];
@@ -472,5 +557,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     conflictDialog,
     resolveConflict,
     closeConflict,
+    /** 发布/转官方同名覆盖确认（#5732）。 */
+    onlineCopyConfirm,
+    resolveOnlineCopyConfirm,
+    closeOnlineCopyConfirm,
   };
 }

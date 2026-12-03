@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 
 import { FILTERS, HISTORY_TASK_STATUSES } from "./history-types";
 
 afterEach(cleanup);
+
+/* 筛选控件的回调给可断言的稳定句柄（mock 工厂会被提升，用 vi.hoisted 带出来）。 */
+const historyFilterSetters = vi.hoisted(() => ({
+  clearFilters: vi.fn(),
+  setDateRange: vi.fn(),
+  setKeyword: vi.fn(),
+  setMediaFilter: vi.fn(),
+  setProjectFilter: vi.fn(),
+}));
 
 /* 取数层是 tRPC + 轮询，本文件判的是**筛选那一排的形态**，
  * 不是数据流 —— 所以 controller hook 直接给一份最小快照。
@@ -31,6 +40,14 @@ const controllerStub = {
   progressMap: {} as Record<string, number>,
   canLoadMore: false,
   empty: { title: "暂无任务", hint: "" },
+  /* 筛选控件（#5706）：hasActiveFilters=true 让空态也给「清除筛选」出口。 */
+  ...historyFilterSetters,
+  dateRange: "all" as string,
+  hasActiveFilters: true,
+  keyword: "",
+  mediaFilter: "all" as string,
+  projectFilter: "",
+  projects: [{ id: "proj-1", name: "项目一" }],
   /* 失败档（#5697） */
   listError: null as string | null,
   listUnreachable: false,
@@ -39,6 +56,28 @@ const controllerStub = {
   detailMissing: false,
   isRetrying: () => false,
   isRowBusy: () => false,
+  /* 批量选择与操作（#5704） */
+  batch: {
+    busy: false,
+    cancelDelete: vi.fn(),
+    confirmDelete: vi.fn(),
+    copySelected: vi.fn(),
+    noteResult: vi.fn(),
+    openFolders: vi.fn(),
+    pendingDelete: false,
+    removeSelected: vi.fn(),
+    report: null as { action: string; failed: Array<unknown>; ok: number } | null,
+  },
+  selection: {
+    clear: vi.fn(),
+    count: 0,
+    ids: new Set<string>(),
+    isSelected: () => false,
+    keepOnly: vi.fn(),
+    selectFiltered: vi.fn(),
+    selectLoaded: vi.fn(),
+    toggle: vi.fn(),
+  },
   switchFilter: vi.fn(),
   setSort: vi.fn(),
   refresh: vi.fn(),
@@ -114,7 +153,12 @@ describe("HistoryList 文档列几何（#5604 / #5606）", () => {
 
   it("筛选 / 显示偏好这一行独立吸顶，背景铺满左右内边距（#5606）", () => {
     render(renderList());
-    const sticky = screen.getByLabelText("按状态筛选任务").parentElement;
+    /* 用 data 属性找吸顶容器：筛选行内后来加了「关键词 / 项目 / 媒体 / 日期」
+     * 那一排（#5706），DOM 层级不再是「radiogroup 的直接父级」—— 判「是不是
+     * 同一个吸顶容器」比数 parentElement 稳。 */
+    const sticky = screen
+      .getByLabelText("按状态筛选任务")
+      .closest<HTMLElement>('[data-sticky-filters="true"]');
     expect(sticky?.dataset.stickyFilters).toBe("true");
     expect(sticky?.className).toContain("sticky");
     expect(sticky?.className).toContain("top-0");
@@ -228,5 +272,38 @@ describe("FILTERS 的配色只给语义键", () => {
      * 取数口径（HISTORY_TASK_STATUSES）也只含终态，两边必须一致。 */
     expect(FILTERS.map((f) => f.key)).toEqual(["ALL", "SUCCEEDED", "FAILED", "CANCELLED"]);
     expect(HISTORY_TASK_STATUSES.split(",")).toEqual(["SUCCEEDED", "FAILED", "CANCELLED"]);
+  });
+});
+
+describe("HistoryList 关键词与多维筛选（#5706）", () => {
+  it("搜索框与项目 / 媒体 / 日期下拉都在，且与状态筛选同排吸顶", () => {
+    render(renderList());
+    const search = screen.getByLabelText("搜索历史记录");
+    expect(search).toBeTruthy();
+    expect(screen.getByLabelText("按项目筛选")).toBeTruthy();
+    expect(screen.getByLabelText("按媒体类型筛选")).toBeTruthy();
+    expect(screen.getByLabelText("按日期范围筛选")).toBeTruthy();
+
+    /* 多维筛选行与状态 chip 同属一个 sticky 容器（滚动时一起留在顶部）。 */
+    const sticky = screen
+      .getByLabelText("按状态筛选任务")
+      .closest<HTMLElement>('[data-sticky-filters="true"]');
+    expect(sticky?.dataset.stickyFilters).toBe("true");
+    expect(sticky?.contains(search)).toBe(true);
+  });
+
+  it("输入关键词实时进受控状态（查询侧再防抖）", () => {
+    render(renderList());
+    fireEvent.change(screen.getByLabelText("搜索历史记录"), { target: { value: "猫" } });
+    expect(historyFilterSetters.setKeyword).toHaveBeenCalledWith("猫");
+  });
+
+  it("有筛选时不只空态、顶栏也给出「清除筛选」出口", () => {
+    render(renderList());
+    const buttons = screen.getAllByRole("button", { name: "清除筛选" });
+    /* 顶栏一枚 + 空态一枚（filteredCount=0）；点哪一枚都清空全部条件。 */
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(buttons[0]!);
+    expect(historyFilterSetters.clearFilters).toHaveBeenCalled();
   });
 });

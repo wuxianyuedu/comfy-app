@@ -12,6 +12,7 @@ import { createThrottleGate } from "~/components/ui/use-throttled-progress";
 import { errorMessage } from "~/lib/error-message";
 import { getSizePresetTable } from "~/lib/media/size-preset-store";
 import { startLocalGenerate, type TaskProgressNode } from "~/lib/workshop/generation-client";
+import type { SavedOutput } from "~/lib/workshop/api-channel-shared";
 import {
   applyParamMapping,
   buildParamEntries,
@@ -31,7 +32,7 @@ export type Phase =
   | { kind: "idle" }
   | { kind: "starting" }
   | { kind: "running"; node?: TaskProgressNode; pct: number }
-  | { imageUrl?: string; kind: "done" }
+  | { kind: "done"; results: Array<SavedOutput> }
   | { kind: "failed"; message: string };
 
 /** 当前时间戳（毫秒）。抽成模块级函数而不是在组件体里直接 `Date.now()`：
@@ -159,10 +160,10 @@ export function useGenerationRunner(params: { enabled: boolean; workflowId: stri
       activeCloserRef.current = null;
     };
   }, []);
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [results, setResults] = useState<Array<SavedOutput>>([]);
   // onOutput 与 onSettled 都来自同一 SSE 闭包，state 读取会拿到渲染期旧值——
-  // 用 ref 保证 onSettled 能看到 onOutput 刚写入的结果图。
-  const resultUrlRef = useRef<string | null>(null);
+  // 用 ref 保证 onSettled 能看到 onOutput 刚写入的结果。
+  const resultsRef = useRef<Array<SavedOutput>>([]);
 
   /* 用户修改输入值或对外参数连线后，上一次失败的 banner/状态点应自动清空，
    *  让「用此工作流生成」按钮回到可再次点击的 idle 状态。失败态只保留到用户
@@ -185,16 +186,23 @@ export function useGenerationRunner(params: { enabled: boolean; workflowId: stri
         appendWorkflowRunLog(taskId, entry);
       },
       onOutput: (_taskId, output) => {
-        if (output.kind === "image" && output.url) {
-          resultUrlRef.current = output.url;
-          setResultUrl(output.url);
+        if (!output.url) {
+          return;
         }
+        setResults((prev) => {
+          if (prev.some((item) => item.url === output.url && item.kind === output.kind)) {
+            return prev;
+          }
+          const next = [...prev, output];
+          resultsRef.current = next;
+          return next;
+        });
       },
       onSettled: (_taskId, result) => {
         if (result.ok) {
           setPhase({
             kind: "done",
-            imageUrl: resultUrlRef.current ?? undefined,
+            results: resultsRef.current,
           });
         } else {
           setPhase({ kind: "failed", message: result.message ?? "生成失败" });
@@ -220,6 +228,8 @@ export function useGenerationRunner(params: { enabled: boolean; workflowId: stri
 
   const startRun = useCallback(
     (payload: RunPayload) => {
+      resultsRef.current = [];
+      setResults([]);
       void executeRun(payload, {
         setPhase,
         handlers,
@@ -231,5 +241,5 @@ export function useGenerationRunner(params: { enabled: boolean; workflowId: stri
     [handlers],
   );
 
-  return { phase, running, canRun, resultUrl, startRun, clearFailure };
+  return { phase, running, canRun, results, startRun, clearFailure };
 }

@@ -34,10 +34,25 @@ import {
 export const MODEL_TEST_KINDS = ["image", "video", "chat"] as const;
 export type ModelTestKind = (typeof MODEL_TEST_KINDS)[number];
 
+/** 工坊工作流清单的查询键（测试模型候选与「未封装工作流」提示共用同一份
+ *  缓存；#5713 收口，避免两处各写一份字面量而漂移）。 */
+export const MODEL_TEST_WORKFLOWS_QUERY_KEY = ["workshop", "workflows", "model-test"] as const;
+
 export const MODEL_TEST_KIND_LABELS: Record<ModelTestKind, string> = {
   image: "图片",
   video: "视频",
   chat: "对话",
+};
+
+/**
+ * 候选目录的三份取数各自的失败读数（#5709）：null = 这份查询本轮没失败。
+ * 候选是「配置 + 本地工作流 + 模式契约」的并集，任何一份失败都不能被读成
+ * 「真的没有候选」—— 视图按它显示错误 / 部分失败与重试。
+ */
+export type ModelTestCatalogErrors = {
+  config: string | null;
+  contracts: string | null;
+  workflows: string | null;
 };
 
 /** 提示词的常用随机样本（ISSUE #3742：随机按钮从这里取）。 */
@@ -407,6 +422,27 @@ export function candidateLabel(candidate: TestCandidate): string {
   return candidate.workflow.encapsulationReady ? base : `${base}（未封装）`;
 }
 
+/** 未完成工坊封装、因而当前不可测的工作流（#5713）：不进候选树，但页面上给
+ *  「去工作流库封装」的直达入口。只列挂了模型标签的行 —— 没挂标签的工作流
+ *  即使封装完成也不是可测模型，不把两类不可用混在一起。 */
+export type UnencapsulatedWorkflow = { id: string; name: string };
+
+export function unencapsulatedWorkflowsForKind(
+  kind: ModelTestKind,
+  workflows: ReadonlyArray<WorkshopWorkflowOption>,
+): Array<UnencapsulatedWorkflow> {
+  if (kind === "chat") {
+    return [];
+  }
+  return workflows.flatMap((workflow) => {
+    if (workflow.category !== kind || workflow.encapsulationReady) {
+      return [];
+    }
+    const name = workflow.modelTags.find((tag) => tag.trim() !== "")?.trim() ?? "";
+    return name === "" ? [] : [{ id: workflow.id, name }];
+  });
+}
+
 /** 工作流来源的统一短标签（与模型树来源目录同口径）。 */
 export const MODEL_TEST_SOURCE_LABELS = {
   cloud: "云端",
@@ -480,6 +516,11 @@ export function testCandidatesForKind(
       return false;
     }
     if (e.workflow !== undefined && candidateModelName(e) === "") {
+      return false;
+    }
+    /* 未完成工坊封装的工作流不可测（#5713）：选择阶段就隐藏，而不是让用户
+     * 填完参数、点生成才收到「还没有完成工坊封装」。 */
+    if (e.workflow !== undefined && !e.workflow.encapsulationReady) {
       return false;
     }
     if (e.local) {

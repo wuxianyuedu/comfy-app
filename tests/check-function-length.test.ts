@@ -10,6 +10,18 @@ import { defineGateRepo, describe, type GateRepo } from "./helpers/gate-repo";
 const { test, expect } = defineGateRepo({
   script: "gates/check-function-length.cjs",
   dirs: ["src"],
+  /* 增量档（`--staged`）要读**暂存区**，所以工作区得是个真的 git 检出（#5821）。
+   * 沙箱默认不起 git ⇒ 这里补上 `init` + 身份 + 禁签名，并提交一颗种子（让暂存区
+   * 有东西可与 HEAD 比）。 */
+  setup: (repo) => {
+    repo.git("init", "-q", "-b", "master", ".");
+    repo.git("config", "user.email", "gate@example.com");
+    repo.git("config", "user.name", "gate");
+    repo.git("config", "commit.gpgsign", "false");
+    repo.write("seed.txt", "seed\n");
+    repo.git("add", ".");
+    repo.commit("chore: seed");
+  },
 });
 
 /** 造一个函数体 `bodyLines` 行的模块。 */
@@ -84,6 +96,42 @@ describe("check-function-length.cjs（函数长度门禁）", () => {
     writeFunction(repo, "src/big.test.ts", "hugeCase", 500);
     const { code } = repo.run();
     expect(code).toBe(0);
+  });
+
+  /* 增量档（`--staged`，#5795）：本地默认档（D0）现在跑这一条，而它只判**这次改动
+   * 的那几份文件** —— 函数长度是单文件内部的性质（全仓存量已清零），按文件收窄
+   * 不漏判，却让每次提交只付 0.3s 上下（此前那一档扫全库 1.5s）。这一组钉住两件事：
+   * ① 增量档仍能抓到这次改动里写长的函数；② 没碰扫描面时它跳过（而不是扫全库）。 */
+  test("增量档（--staged）：只判这次暂存改动里的文件，长的那个照拦", ({ repo }) => {
+    writeFunction(repo, "src/kept.ts", "fine", 20);
+    repo.git("add", "src/kept.ts");
+    writeFunction(repo, "src/grew.ts", "grew", 500);
+    repo.git("add", "src/grew.ts");
+
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(1);
+    expect(output).toContain("src/grew.ts");
+    expect(output).not.toContain("src/kept.ts");
+  });
+
+  test("增量档（--staged）：暂存面没碰扫描面就跳过（不扫全库）", ({ repo }) => {
+    repo.write("docs/readme.md", "# 文档\n");
+    repo.git("add", "docs/readme.md");
+
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(0);
+    expect(output).toContain("跳过");
+  });
+
+  test("增量档（--staged）：只判暂存面里的那几份，没被暂存的长文件不判", ({ repo }) => {
+    writeFunction(repo, "src/unstaged.ts", "huge", 500);
+    repo.write("src/touched.ts", "export const x = 1;\n");
+    repo.git("add", "src/touched.ts");
+
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(0);
+    expect(output).toContain("本次改动的 1 个文件");
+    expect(output).not.toContain("src/unstaged.ts");
   });
 
   test("字符串与模板里的括号不参与配对（否则函数尾会找错）", ({ repo }) => {
