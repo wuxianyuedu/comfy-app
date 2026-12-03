@@ -2502,7 +2502,9 @@
   （切走不关）；② 关键词 / 标签 / 状态三维过滤可组合，结果实时收窄；
   ③ 空库给出「先预置角色」的引导与动作按钮，不是白屏；④ 卡片上**所有特征标签尽量完整展示**
   （自动换行，不再只露前几枚加 `+N`），原型 / 职业与名字同行，长名字不把职业挤掉；
-  ⑤ 卡片可勾选，勾选后的集合作为批量生图目标。
+  ⑤ 卡片可勾选，勾选后的集合作为批量生图目标；选择模式提供「全选当前筛选 /
+  反选 / 清空」与「已选 N / 当前 M」计数，Shift 点击按当前结果范围加选；
+  选择集跨筛选 / 滚动保留，全选与反选只作用于当前筛选结果（#5815）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
   `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）

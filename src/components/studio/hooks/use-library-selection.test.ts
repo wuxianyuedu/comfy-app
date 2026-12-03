@@ -33,6 +33,20 @@ describe("useLibrarySelection", () => {
     expect(result.current.selected).toEqual([]);
   });
 
+  it("addMany 并入当前选择（隐藏项保留），invert 只翻转传入集合", () => {
+    const { result } = renderHook(() => useLibrarySelection<string>(["hidden"]));
+    act(() => {
+      result.current.addMany(["a", "b"]);
+    });
+    expect(result.current.selected).toEqual(["hidden", "a", "b"]);
+
+    act(() => {
+      result.current.invert(["a", "c"]);
+    });
+    /* a 取消、c 选中；hidden / b 不在本次集合里，保持原样。 */
+    expect(result.current.selected).toEqual(["hidden", "b", "c"]);
+  });
+
   it("selectAll 用传入的可见列表整体替换，add 幂等追加", () => {
     const { result } = renderHook(() => useLibrarySelection<string>(["old"]));
     expect(result.current.selected).toEqual(["old"]);

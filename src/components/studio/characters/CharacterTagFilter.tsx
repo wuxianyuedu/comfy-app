@@ -11,22 +11,23 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 
-import { TAG_FILTER_COLLAPSED, visibleTagChips, type TagChip } from "./tag-chips";
+import { buildTagChips, TAG_FILTER_COLLAPSED, visibleTagChips, type TagFacet } from "./tag-chips";
 
 /** 标签行展开状态的本地记忆键。 */
 const TAG_EXPANDED_KEY = "comfyapp:characters:tags-expanded";
 
 export function CharacterTagFilter({
-  chips,
   onClear,
   onToggle,
   selectedTags,
+  tagFacets,
 }: {
-  chips: ReadonlyArray<TagChip>;
   onClear: () => void;
   onToggle: (tag: string) => void;
   selectedTags: ReadonlyArray<string>;
+  tagFacets: ReadonlyArray<TagFacet>;
 }) {
+  const chips = useMemo(() => buildTagChips(tagFacets, selectedTags), [selectedTags, tagFacets]);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(() => readStorageItem(TAG_EXPANDED_KEY) === "1");
   const visibleTags = useMemo(
