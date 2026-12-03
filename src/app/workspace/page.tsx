@@ -3,7 +3,7 @@
 import { subscribeAppEvent } from "~/lib/app-events";
 import { readStorageItem } from "~/lib/browser-storage";
 import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
-import { ONBOARDING_STORAGE_KEY } from "~/components/studio/onboarding/use-onboarding";
+import { ONBOARDING_STORAGE_KEY } from "~/components/studio/onboarding/hooks/use-onboarding";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { VideoQueueModal, AppShell } from "~/components/studio";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
@@ -68,6 +68,7 @@ export default function WorkspacePage() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   useEffect(() => {
     if (readStorageItem(ONBOARDING_STORAGE_KEY) === null) {
+      // oxlint-disable-next-line react/set-state-in-effect -- 首次引导：本地标记只在客户端可读（#5862）
       setOnboardingOpen(true);
     }
   }, []);

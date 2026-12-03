@@ -11,7 +11,7 @@ const onboarding = vi.hoisted(() => ({
     workflowCount: 0,
   },
 }));
-vi.mock("./use-onboarding", () => ({
+vi.mock("./hooks/use-onboarding", () => ({
   ONBOARDING_STORAGE_KEY: "comfyapp:onboarding:v1",
   useOnboarding: () => ({ loading: false, refresh: onboarding.refresh, status: onboarding.status }),
 }));

@@ -15,7 +15,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/compone
 import { StatusDot } from "~/components/ui/status-dot";
 import { cn } from "~/lib/utils";
 
-import { ONBOARDING_STORAGE_KEY, useOnboarding, type OnboardingStatus } from "./use-onboarding";
+import {
+  ONBOARDING_STORAGE_KEY,
+  useOnboarding,
+  type OnboardingStatus,
+} from "./hooks/use-onboarding";
 
 type StepId = "welcome" | "comfyui" | "models" | "workflows" | "done";
 
@@ -72,6 +76,7 @@ export function OnboardingWizard({
 
   useEffect(() => {
     if (open) {
+      // oxlint-disable-next-line react/set-state-in-effect -- 每次打开回到第一步（#5862）
       setStep("welcome");
     }
   }, [open]);
