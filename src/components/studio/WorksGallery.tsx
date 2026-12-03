@@ -132,7 +132,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
               const displayName = project.name || "未命名项目";
               return (
                 <div
-                  className="group border-border-subtle bg-card relative rounded-2xl border transition-all hover:border-cyan-400/25 hover:bg-cyan-400/4"
+                  className="group border-border-subtle bg-card relative rounded-2xl border transition-[border-color,background-color] hover:border-cyan-400/25 hover:bg-cyan-400/4"
                   key={project.id}
                 >
                   <Button
