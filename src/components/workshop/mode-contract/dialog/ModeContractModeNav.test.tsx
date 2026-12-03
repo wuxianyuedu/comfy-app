@@ -3,7 +3,7 @@
  *（按 `CONTRACT_MODES` 的 code 集合与渲染行**双向比对**，失效模式正是静默漏项）；② 类别父行 + 模式子行两个层级；③ 单选语义（`radiogroup`/`radio`，
  * `aria-checked` 只落在当前模式）；④「已改」标记跟 `storedCustomized` 走；⑤ 每类可折叠（见下）。
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -96,6 +96,33 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
     }
     await user.click(row);
     expect(onSelect).toHaveBeenCalledWith(target.code);
+  });
+
+  it("roving tabindex：组内只有当前项可 Tab 聚焦", () => {
+    const first = CONTRACT_MODES[0]!;
+    renderNav(first.code);
+    const rows = screen.getAllByRole("radio");
+    expect(rows.filter((row) => row.tabIndex === 0).map((row) => row.dataset.mode)).toEqual([
+      first.code,
+    ]);
+    expect(rows.every((row) => row.tabIndex === 0 || row.tabIndex === -1)).toBe(true);
+  });
+
+  it("方向键 / Home / End 移动焦点并选中，跨类别跳过隐藏项", () => {
+    const first = CONTRACT_MODES[0]!;
+    const onSelect = vi.fn();
+    renderNav(first.code, () => false, onSelect);
+    const rows = screen.getAllByRole("radio");
+    rows[0]!.focus();
+    fireEvent.keyDown(rows[0]!, { key: "ArrowDown" });
+    expect(onSelect).toHaveBeenCalledWith(CONTRACT_MODES[1]!.code);
+    expect(document.activeElement).toBe(rows[1]);
+    fireEvent.keyDown(rows[1]!, { key: "End" });
+    expect(onSelect).toHaveBeenCalledWith(CONTRACT_MODES.at(-1)!.code);
+    expect(document.activeElement).toBe(rows.at(-1));
+    fireEvent.keyDown(rows.at(-1)!, { key: "Home" });
+    expect(onSelect).toHaveBeenCalledWith(first.code);
+    expect(document.activeElement).toBe(rows[0]);
   });
 
   it("「已改」标记只出现在注册表里改过的模式上", () => {

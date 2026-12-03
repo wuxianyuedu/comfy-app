@@ -33,6 +33,9 @@ function stubController(
     appendInput: vi.fn(),
     removeInput: vi.fn(),
     moveInput: vi.fn(),
+    moveInputTo: vi.fn(),
+    removeInputs: vi.fn(),
+    setInputsRequired: vi.fn(),
     addCustomInput: vi.fn(),
     renameCustomInput: vi.fn(),
     isRequired: () => false,
@@ -46,6 +49,31 @@ function stubController(
     ...overrides,
   };
 }
+
+describe("自动保存实时播报与重试", () => {
+  it("saving / saved / saveError 落在 live region / alert", () => {
+    render(<ModeContractEditorView controller={stubController("T2I", { saving: true })} />);
+    expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByText("正在保存…")).toBeTruthy();
+  });
+
+  it("保存失败 role=alert 且重试保存调用 save", () => {
+    const save = vi.fn(() => Promise.resolve());
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saveError: "写入失败", save })}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toContain("自动保存失败");
+    fireEvent.click(screen.getByRole("button", { name: "重试保存" }));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("已保存状态仍在 live region", () => {
+    render(<ModeContractEditorView controller={stubController("T2I", { saved: true })} />);
+    expect(screen.getByRole("status").textContent).toContain("已自动保存");
+  });
+});
 
 describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
   it("左栏是模式导航、右栏是编辑区（未选模式时给空态）", () => {
@@ -73,8 +101,8 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
         controller={stubController("T2I", { saveError: "每个模式至少要有一个输入口" })}
       />,
     );
-    expect(screen.getByText(/保存失败/)).toBeTruthy();
-    expect(screen.getByText(/至少要有一个输入口/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("保存失败");
+    expect(screen.getByRole("alert").textContent).toContain("至少要有一个输入口");
   });
 
   it("只剩最后一个输入口时不许删（#3637：空清单的契约保存不了、工坊也驱动不起来）", () => {

@@ -14,10 +14,11 @@ import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { enterCommit } from "~/components/ui/use-enter-commit";
-import type {
-  ModeContractCustomInput,
-  ModeContractCustomKind,
-  ModeContractInputType,
+import {
+  isContractInputLabelTaken,
+  type ModeContractCustomInput,
+  type ModeContractCustomKind,
+  type ModeContractInputType,
 } from "~/lib/workshop/model-mode-contract";
 
 import {
@@ -54,9 +55,10 @@ export function ContractInputCatalog({
   const [draftKind, setDraftKind] = useState<ModeContractCustomKind>("text");
   const catalog = contractInputCatalog(inputs);
 
+  const nameConflict = isContractInputLabelTaken(draftName, inputs, customInputs);
   const submitCustom = () => {
     const name = draftName.trim();
-    if (!name) {
+    if (!name || nameConflict) {
       return;
     }
     onAddCustom(name, draftKind);
@@ -121,6 +123,10 @@ export function ContractInputCatalog({
                     return;
                   }
                   if (next !== def.label) {
+                    if (isContractInputLabelTaken(next, inputs, customInputs, def.id)) {
+                      event.currentTarget.value = def.label;
+                      return;
+                    }
                     onRenameCustom(def.id, next);
                   }
                 }}
@@ -172,6 +178,8 @@ export function ContractInputCatalog({
                     setAdding(false);
                   },
                 })}
+                aria-describedby={nameConflict ? "custom-input-name-error" : undefined}
+                aria-invalid={nameConflict}
                 aria-label="自定义参数名称"
                 className="h-7 w-44 text-xs"
                 placeholder="参数名称，如：水彩风格"
@@ -193,13 +201,22 @@ export function ContractInputCatalog({
               </div>
               <Button
                 className="h-7 rounded-lg px-3 text-xs"
-                disabled={draftName.trim() === ""}
+                disabled={draftName.trim() === "" || nameConflict}
                 onClick={submitCustom}
                 size="xs"
                 variant="primary-solid"
               >
                 添加
               </Button>
+              {nameConflict && (
+                <span
+                  className="text-danger-strong text-2xs"
+                  id="custom-input-name-error"
+                  role="alert"
+                >
+                  名称已存在
+                </span>
+              )}
               <Button
                 className="text-muted-foreground h-7 rounded-lg px-2 text-xs"
                 onClick={() => {
