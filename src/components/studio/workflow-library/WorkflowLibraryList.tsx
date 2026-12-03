@@ -10,13 +10,11 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { textHandler } from "~/lib/form-props";
-import { AlertTriangle, Download, LayoutGrid, List, Pin, Search, Star, X } from "lucide-react";
+import { AlertTriangle, Download, LayoutGrid, List, Search, X } from "lucide-react";
 import {
   deriveFormatFlags,
-  deriveSyncFlags,
   formatStorageUsage,
   formatStorageUsageDetail,
-  isTechnicalName,
   sourceOf,
   storageUsageByLocation,
   type PendingRow,
@@ -24,7 +22,6 @@ import {
   type WorkflowRow,
 } from "./workflow-library-config";
 import { Hint } from "~/components/ui/hint";
-import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { Button } from "~/components/ui/button";
 
 import { Input } from "~/components/ui/input";
@@ -32,14 +29,12 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
-import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
-import { SourceTag } from "~/components/ui/source-tag";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { EmptyState } from "~/components/ui/empty-state";
 import { StatusDot } from "~/components/ui/status-dot";
-import { ListBadge } from "~/components/ui/list-badge";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
+import { WorkflowListItem } from "./WorkflowListItem";
 import { cn } from "~/lib/utils";
 import {
   buildWorkflowTree,
@@ -795,187 +790,6 @@ export function WorkflowLibraryList({
       <div className="border-border-subtle text-ink-fainter text-3xs shrink-0 border-t px-3 py-2">
         共 {workflows.length + pendingRows.length} 个工作流
         {pendingRows.length > 0 ? `（${pendingRows.length} 个未载入）` : ""}
-      </div>
-    </div>
-  );
-}
-
-/**
- * 树叶子行：名称 + 类型 + 状态徽标 + 来源，全部同一行。徽标一律 `shrink-0`，
- * 名称占剩余宽度（`flex-1` + `min-w-0` + `truncate`）。
- */
-function shortPathLabel(sourcePath: string | null | undefined): string | null {
-  if (typeof sourcePath !== "string" || sourcePath.trim() === "") {
-    return null;
-  }
-  const normalized = sourcePath.replaceAll("\\", "/");
-  const parts = normalized.split("/").filter(Boolean);
-  if (parts.length <= 2) {
-    return normalized;
-  }
-  return `…/${parts.slice(-2).join("/")}`;
-}
-
-function mtimeLabel(sec: number | null | undefined): string | null {
-  if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0) {
-    return null;
-  }
-  const date = new Date(sec * 1000);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date.toLocaleString();
-}
-
-function WorkflowListItem({
-  workflow,
-  selected,
-  onClick,
-  sameNameCount,
-  tabIndex = -1,
-  level = 1,
-  favorite = false,
-  onToggleFavorite,
-  pinned = false,
-  onTogglePin,
-}: {
-  favorite?: boolean;
-  level?: number;
-  onClick: () => void;
-  onToggleFavorite?: () => void;
-  onTogglePin?: () => void;
-  pinned?: boolean;
-  sameNameCount: number;
-  selected: boolean;
-  tabIndex?: number;
-  workflow: WorkflowRow;
-}) {
-  const { usable } = deriveFormatFlags(workflow);
-  const { missing, canResync } = deriveSyncFlags(workflow);
-  const isTech = isTechnicalName(workflow.name);
-  const { status: encapsulation } = useWorkflowEncapsulation({
-    io: workflow.workflowIO ?? null,
-    paramMap: workflow.paramMap ?? null,
-    mode: workflow.defaultMode ?? workflow.taskType ?? null,
-  });
-  const shortPath = shortPathLabel(workflow.sourcePath);
-  const modified = mtimeLabel(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
-  const disambiguate = sameNameCount > 1;
-  const detailTitle = [
-    workflow.sourcePath ? `路径：${workflow.sourcePath}` : null,
-    modified ? `修改时间：${modified}` : null,
-    `ID：${workflow.id.slice(0, 8)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  return (
-    <div
-      aria-level={level}
-      aria-selected={selected}
-      className={cn(
-        "flex h-auto w-full min-w-0 cursor-pointer flex-col rounded-lg border px-2 py-1.5 text-left font-normal",
-        selected
-          ? "border-primary/40 from-primary/15 to-accent/10 bg-linear-to-br"
-          : "bg-subtle hover:border-border hover:bg-subtle border-transparent",
-      )}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      role="treeitem"
-      tabIndex={tabIndex}
-      title={detailTitle}
-    >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {onTogglePin && (
-            <button
-              aria-label={pinned ? `取消置顶 ${workflow.name}` : `置顶 ${workflow.name}`}
-              className={cn(
-                "shrink-0 rounded p-0.5",
-                pinned ? "text-primary" : "text-ink-faint hover:text-ink",
-              )}
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePin();
-              }}
-              type="button"
-            >
-              <Pin aria-hidden="true" className={pinned ? "fill-current" : ""} size={12} />
-            </button>
-          )}
-          {onToggleFavorite && (
-            <button
-              aria-label={favorite ? `取消收藏 ${workflow.name}` : `收藏 ${workflow.name}`}
-              className={cn(
-                "shrink-0 rounded p-0.5",
-                favorite ? "text-warning" : "text-ink-faint hover:text-ink",
-              )}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleFavorite();
-              }}
-              type="button"
-            >
-              <Star aria-hidden="true" className={favorite ? "fill-current" : ""} size={12} />
-            </button>
-          )}
-          <Hint label={workflow.name}>
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-xs leading-tight font-medium",
-                isTech ? "text-ink-strong font-mono" : "text-ink-bright",
-              )}
-            >
-              {workflow.name}
-            </span>
-          </Hint>
-          {disambiguate && (
-            <ListBadge title={`同名 ${sameNameCount} 份，可通过路径或时间区分`} tone="warning">
-              同名 {sameNameCount}
-            </ListBadge>
-          )}
-          {workflow.taskType && (
-            <span className="shrink-0">
-              <TaskTypeChip taskType={workflow.taskType} />
-            </span>
-          )}
-          {!usable && (
-            <ListBadge title="没有工作流(RAW)原件 —— 没有可执行内容" tone="danger">
-              无可执行内容
-            </ListBadge>
-          )}
-          {usable && (
-            <ListBadge
-              className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
-              title={
-                encapsulation.ready
-                  ? `对外参数已配置（${encapsulation.resolvedCount}/${encapsulation.entries.length}）`
-                  : `对外参数未配置：${encapsulation.missingLabels.join("、") || "提示词口未落到端口"}`
-              }
-              tone={encapsulation.ready ? "success" : "warning"}
-            >
-              {encapsulation.ready ? "✓" : "！"}
-            </ListBadge>
-          )}
-          {canResync && (
-            <ListBadge title={missing ? "本地文件已丢失" : "本地文件有更新"} tone="warning">
-              {missing ? "已丢失" : "有更新"}
-            </ListBadge>
-          )}
-          <SourceTag source={workflow.source} />
-        </div>
-        {disambiguate && (shortPath !== null || modified !== null) && (
-          <div className="text-ink-faint flex min-w-0 items-center gap-2 text-[11px]">
-            {shortPath !== null && <span className="truncate">{shortPath}</span>}
-            {modified !== null && <span className="shrink-0 tabular-nums">{modified}</span>}
-            <span className="shrink-0 font-mono">{workflow.id.slice(0, 8)}</span>
-          </div>
-        )}
       </div>
     </div>
   );
