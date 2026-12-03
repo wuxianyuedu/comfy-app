@@ -1046,6 +1046,20 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 它判的是**这次提交自身的形态**（暂存面里那些文件里的函数有多长），合 D0 第①条口径；
    * 成本靠 `--staged` 增量档压住（只扫这次改动的那几份文件，本机 0.33s）。 */
   ["函数长度(硬闸，>400 行即阻断)", "node scripts/gates/check-function-length.cjs --staged"],
+  /* 第二批挪进 D0 的七条（#5824）：此前也只在 D 组跑 —— 而**推送那一跳走的是 light
+   * 档**（只跑 D0 那几条）⇒ 本地一次都不跑，红只能等平台 CI 那一次往返才现形。
+   * 七条本来就都是增量档（`--staged`），也都判「这次提交自身的形态」；本机实测单条
+   * 0.60~1.24s（暂存面命中时），不命中面时只付起进程那份钱（≈0.3s）。 */
+  ["标题行让位硬规则", "node scripts/gates/check-title-bar-clearance.cjs --staged"],
+  ["UI 基元复用棘轮", "node scripts/gates/check-ui-primitives.cjs --staged"],
+  [
+    "品牌浅底用法(结构性表面不得用品牌色当面)",
+    "node scripts/gates/brand-soft-surface-uses.cjs --staged",
+  ],
+  ["选中态形状(选中用框不用品牌底)", "node scripts/gates/selection-tone-uses.cjs --staged"],
+  ["内联样式注入", "node scripts/gates/check-inline-style.cjs --staged"],
+  ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
+  ["模块循环依赖(硬闸)", "node scripts/gates/check-circular-deps.cjs --staged"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
