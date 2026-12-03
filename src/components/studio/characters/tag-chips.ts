@@ -6,10 +6,14 @@
  * 建一次索引（只扫一遍 facets、命中的才进 Map），之后每枚 O(1) 取数，只剩 O(n log n)
  * 排序。抽成纯函数便于直接对算法语义写回归用例（不依赖 React 渲染）。
  */
+import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
 import { compareText } from "~/lib/ordered-set";
 
 /** 标签筛选行最多展示几枚（按分面计数取前 N；已选中的恒在）。 */
 export const TAG_FILTER_LIMIT = 24;
+
+/** 折叠态默认只展示多少枚（「更多」展开到 TAG_FILTER_LIMIT；#5816）。 */
+export const TAG_FILTER_COLLAPSED = 12;
 
 export type TagFacet = { count: number; tag: string };
 
@@ -41,4 +45,29 @@ export function buildTagChips(
   return [...names]
     .map((tag) => ({ count: counts.get(tag) ?? 0, tag }))
     .sort((left, right) => right.count - left.count || compareText(left.tag, right.tag));
+}
+
+/**
+ * 折叠 / 搜索后的可见标签（#5816）：搜索只过滤非选中标签，已选中的恒可见；
+ * 折叠态保留前 `TAG_FILTER_COLLAPSED` 枚，并把不在前段里的已选标签补回来。
+ */
+export function visibleTagChips(
+  chips: ReadonlyArray<TagChip>,
+  options: { expanded: boolean; query: string; selectedTags: ReadonlyArray<string> },
+): TagChip[] {
+  const needle = normalizeNeedle(options.query);
+  const selected = new Set(options.selectedTags);
+  const filtered =
+    needle === ""
+      ? [...chips]
+      : chips.filter((chip) => selected.has(chip.tag) || matchesNeedle(needle, chip.tag));
+  if (options.expanded || filtered.length <= TAG_FILTER_COLLAPSED) {
+    return filtered;
+  }
+  const head = filtered.slice(0, TAG_FILTER_COLLAPSED);
+  const headTags = new Set(head.map((chip) => chip.tag));
+  const pinned = filtered
+    .slice(TAG_FILTER_COLLAPSED)
+    .filter((chip) => selected.has(chip.tag) && !headTags.has(chip.tag));
+  return [...head, ...pinned];
 }

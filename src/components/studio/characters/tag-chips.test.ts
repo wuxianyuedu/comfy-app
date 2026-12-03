@@ -4,7 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { buildTagChips, TAG_FILTER_LIMIT, type TagFacet } from "./tag-chips";
+import {
+  buildTagChips,
+  TAG_FILTER_COLLAPSED,
+  TAG_FILTER_LIMIT,
+  visibleTagChips,
+  type TagFacet,
+} from "./tag-chips";
 
 /** 旧实现的同义参考，用来对照新实现的输出逐字一致。 */
 function buildTagChipsLegacy(
@@ -56,5 +62,43 @@ describe("buildTagChips 标签筛选行派生计算（ISSUE #5203）", () => {
     }));
     const selected = ["tag-0", "tag-499", "not-in-facets"];
     expect(buildTagChips(facets, selected)).toEqual(buildTagChipsLegacy(facets, selected));
+  });
+});
+
+describe("visibleTagChips 折叠与搜索（#5816）", () => {
+  const chips = Array.from({ length: 20 }, (_, index) => ({
+    count: 20 - index,
+    tag: `tag-${index}`,
+  }));
+
+  it("折叠态只留前 N 枚，已选中的后排标签补回可见", () => {
+    const visible = visibleTagChips(chips, {
+      expanded: false,
+      query: "",
+      selectedTags: ["tag-18"],
+    });
+    expect(visible).toHaveLength(TAG_FILTER_COLLAPSED + 1);
+    expect(visible.map((chip) => chip.tag)).toContain("tag-18");
+    expect(visible.map((chip) => chip.tag)).not.toContain("tag-15");
+  });
+
+  it("展开后全部可见", () => {
+    expect(visibleTagChips(chips, { expanded: true, query: "", selectedTags: [] })).toHaveLength(
+      20,
+    );
+  });
+
+  it("搜索只过滤非选中标签，已选标签不被隐藏；大小写不敏感", () => {
+    const mixed = [
+      { count: 2, tag: "Long Hair" },
+      { count: 1, tag: "短发" },
+      { count: 1, tag: "已选旧标签" },
+    ];
+    const visible = visibleTagChips(mixed, {
+      expanded: false,
+      query: "long",
+      selectedTags: ["已选旧标签"],
+    });
+    expect(visible.map((chip) => chip.tag)).toEqual(["Long Hair", "已选旧标签"]);
   });
 });
