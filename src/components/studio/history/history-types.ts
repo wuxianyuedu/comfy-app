@@ -49,6 +49,12 @@ export const HISTORY_TASK_STATUSES = "SUCCEEDED,FAILED,CANCELLED";
 
 export type SortKey = "newest" | "oldest";
 
+/** 历史页日期范围筛选（#5706）：按最近活动时刻，预设档；`all` = 不限。 */
+export type HistoryDateRange = "all" | "today" | "7d" | "30d";
+
+/** 历史页媒体类型筛选（#5706）：与 task.list 的 media 入参同一词表。 */
+export type HistoryMediaFilter = "all" | "image" | "video" | "audio";
+
 /**
  * 历史卡片「每行显示几个任务」的显示偏好。
  * `auto` 保持按可用宽度的旧口径（宽屏两列 / 窄屏一列）；固定档在窄屏

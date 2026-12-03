@@ -14,59 +14,9 @@ import { createTaskRepoImpl, type TaskRepoImpl } from "./repository-task-impl";
 import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { isTerminalTaskStatus, TERMINAL_TASK_STATUSES } from "~/lib/task-state";
 
-/** 任务卡的四个重列（唯一名单）：`workflowSnapshot`（整份工作流 JSON）、
- *  `execPayload`（提交时刻的 RAW 原件）、`rawCli`（comfy-cli 完整原文，上限
- *  5000 行）、`logs`（全量日志）—— 单行就能到数 MB，take=60 的列表页会把它们
- *  整批拉回来、反序列化、然后立刻丢弃（node:sqlite 是同步驱动，这批反序列化
- *  直接压在事件循环上）。#4411：`execPayload` / `rawCli` 是 #4044 裁剪清单之后
- *  才进 schema 的，彼时没跟着更新排除集。 */
-/** 必须导出：`HeavyTaskColumns`（公开签名 `TaskCardRow` 的 Omit 键）从它派生，
- *  typedoc 只收「从入口可达且带 export」的符号——不导出会让 API 文档自检
- *  报「referenced … but not included」（ISSUE #4407 / 修法先例 #2835）。 */
-export const HEAVY_TASK_COLUMNS = [
-  "execPayload",
-  "logs",
-  "rawCli",
-  "workflowSnapshot",
-] as const satisfies ReadonlyArray<keyof Task>;
-/** 必须导出：它在公开签名 `TaskCardRow`（`Omit<Task, …>` 的键）里被引用，
- *  typedoc 只收「从入口可达且带 export」的符号——不导出会让 API 文档自检
- *  报「referenced … but not included」（ISSUE #4407 / 修法先例 #2835）。 */
-export type HeavyTaskColumns = (typeof HEAVY_TASK_COLUMNS)[number];
-
-/** 列表卡的行形状：`task.list` 与 `project.outputs` 的映射只需要十来个字段。 */
-export type TaskCardRow = Omit<Task, HeavyTaskColumns>;
-
-/** 任务卡列集：除四个重列之外的全部列，逐列显式点名。普通 select 分支（只给
- *  skip 的无 limit 分页，relational query 表达不了）用它取数；relational 分支
- *  （findMany）用 `columns` 排除集 —— 两条路必须同口径，否则同一次列表在
- *  不同分页参数下行为漂移。`satisfies` 把列名钉在 Task 的键集上：schema 加列 /
- *  改名列而这份清单没跟，当场编译红（#4411 的病根就是没人被逼着更新它）。 */
-const taskCardColumns = {
-  id: task.id,
-  userId: task.userId,
-  type: task.type,
-  prompt: task.prompt,
-  negativePrompt: task.negativePrompt,
-  params: task.params,
-  workflowName: task.workflowName,
-  projectId: task.projectId,
-  shotId: task.shotId,
-  referenceImages: task.referenceImages,
-  parentId: task.parentId,
-  status: task.status,
-  sortOrder: task.sortOrder,
-  promptId: task.promptId,
-  progress: task.progress,
-  resultImages: task.resultImages,
-  error: task.error,
-  validationErrors: task.validationErrors,
-  createdAt: task.createdAt,
-  finishedAt: task.finishedAt,
-  claimedBy: task.claimedBy,
-  claimedAt: task.claimedAt,
-  progressNode: task.progressNode,
-} satisfies Omit<Record<keyof Task, unknown>, HeavyTaskColumns>;
+export { HEAVY_TASK_COLUMNS, taskCardColumns } from "./repository-task-card";
+export type { HeavyTaskColumns, TaskCardRow } from "./repository-task-card";
+import { taskCardColumns, type TaskCardRow } from "./repository-task-card";
 
 /**
  * SQLite 表达「不限条数，只跳过前 n 条」的写法是 `LIMIT -1 OFFSET n` ——
@@ -145,36 +95,7 @@ async function attachImages<R extends { id: string }>(
   return rows.map((r) => ({ ...r, images: byTask.get(r.id) ?? [] }));
 }
 
-/** listByUser / countByUser 共用的过滤条件（同一口径，别两处各写一套）。
- *  过滤值空串与缺省同义 = 不加该条件（查询参数可能出现空串）。 */
-function taskListWhere(userId: string, opts?: { projectId?: string; statusList?: Array<string> }) {
-  return and(
-    eq(task.userId, userId),
-    opts?.projectId !== undefined && opts.projectId !== ""
-      ? eq(task.projectId, opts.projectId)
-      : undefined,
-    opts?.statusList !== undefined && opts.statusList.length > 0
-      ? inArray(task.status, opts.statusList)
-      : undefined,
-  );
-}
-
-/** 列表的 ORDER BY（#5701）：
- *  - 缺省仍是队列口径 `sortOrder DESC, createdAt DESC, id DESC`（领取侧镜像，
- *    队列页 / 画布历史面板依赖它）；
- *  - 历史页传 `activityOrder` 时改用**最近活动时刻**
- *      `COALESCE(finishedAt, claimedAt, createdAt)` —— 与界面日期分组 / 「完成
- *    经过多久」同一时间列，分页 cursor（skip）也在这同一顺序上推进。
- *  两个口径都以 id 兜底，同毫秒批量写入时翻页不重不漏。 */
-function taskListOrderBy(activityOrder?: "newest" | "oldest") {
-  if (activityOrder === undefined) {
-    return [desc(task.sortOrder), desc(task.createdAt), desc(task.id)];
-  }
-  const activityAt = sql`coalesce(${task.finishedAt}, ${task.claimedAt}, ${task.createdAt})`;
-  return activityOrder === "oldest"
-    ? [asc(activityAt), asc(task.id)]
-    : [desc(activityAt), desc(task.id)];
-}
+import { taskListOrderBy, taskListWhere } from "./repository-task-filter";
 
 export class TaskRepository extends DrizzleRepository<Task> {
   constructor() {
@@ -185,7 +106,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  只数行数，不拉行。 */
   async countByUser(
     userId: string,
-    opts?: { projectId?: string; statusList?: Array<string> },
+    opts?: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
   ): Promise<number> {
     const rows = await db
       .select({ count: sql<number>`count(*)` })
@@ -198,7 +125,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  与 listByUser 同一套过滤）——不是「已拉取的行」的计数。 */
   async countByStatusByUser(
     userId: string,
-    opts?: { projectId?: string; statusList?: Array<string> },
+    opts?: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
     /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
      *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
     since?: Date,
@@ -223,7 +156,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  返回的 `total` 由分组求和得到，与单独的 count(*) 逐字等价。 */
   async countStatusesWithToday(
     userId: string,
-    opts: { projectId?: string; statusList?: Array<string> },
+    opts: {
+      dateFrom?: string;
+      dateTo?: string;
+      projectId?: string;
+      q?: string;
+      statusList?: Array<string>;
+    },
     todayStart: Date,
   ): Promise<{
     statusCounts: Record<string, number>;
@@ -399,8 +338,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
     userId: string,
     opts: {
       activityOrder?: "newest" | "oldest";
+      dateFrom?: string;
+      dateTo?: string;
       includeImages: true;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;
@@ -410,8 +352,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
     userId: string,
     opts?: {
       activityOrder?: "newest" | "oldest";
+      dateFrom?: string;
+      dateTo?: string;
       includeImages?: boolean;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;
@@ -421,8 +366,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
     userId: string,
     opts?: {
       activityOrder?: "newest" | "oldest";
+      dateFrom?: string;
+      dateTo?: string;
       includeImages?: boolean;
       projectId?: string;
+      q?: string;
       skip?: number;
       statusList?: Array<string>;
       take?: number;
