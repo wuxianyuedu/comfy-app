@@ -5,6 +5,8 @@
  * 不能作为跨平台 CPU 占用率。相邻两次采样之间 idle 增量占总增量越低，
  * 这一段的 CPU 越忙；首拍没有基线时返回 `undefined`，不伪造 0%。
  */
+import "server-only";
+
 import { cpus } from "node:os";
 
 import { clamp } from "~/lib/clamp";
