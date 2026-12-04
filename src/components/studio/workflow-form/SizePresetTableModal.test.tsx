@@ -10,6 +10,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 vi.mock("./hooks/use-size-preset-table", () => ({
   useSizePresetTable: () => ({
+    defaults: { image: {}, video: {} },
     isModified: () => false,
     resetScene: vi.fn(),
     setDims: vi.fn(),
