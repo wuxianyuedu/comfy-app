@@ -64,7 +64,7 @@ export function ConsoleView() {
             size="xs"
             variant="outline"
           >
-            <Eraser aria-hidden size={13} />
+            <Eraser aria-hidden size={16} />
             清屏
           </Button>
         </Hint>
@@ -80,7 +80,7 @@ export function ConsoleView() {
             `overflow-hidden`，于是最后几组命令被裁掉且滚不到。 */}
         <aside className="border-border-subtle flex max-h-[45%] min-h-0 shrink-0 flex-col border-b lg:max-h-none lg:w-60 lg:border-r lg:border-b-0">
           <div className="text-ink-faint text-2xs border-border-subtle flex h-9 shrink-0 items-center gap-1.5 border-b px-3 font-medium">
-            <Terminal aria-hidden size={13} />
+            <Terminal aria-hidden size={16} />
             常用命令（点击填入）
           </div>
           <ConsolePresetList disabled={running} onFill={c.fill} />
@@ -89,7 +89,7 @@ export function ConsoleView() {
         {/* 右：输出 + 输入 */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ConsoleOutput
-            emptyHint="在左侧选择一条常用命令，或直接在下面输入；按回车执行"
+            emptyHint="命令运行后，标准输出和错误会实时显示在这里。在左侧选择一条常用命令，或直接在下面输入；按回车执行。"
             output={c.output}
             running={running}
             stopped={c.phase === "stopped"}
@@ -117,7 +117,7 @@ export function ConsoleView() {
               />
               {running ? (
                 <Button className="shrink-0" onClick={c.stop} size="sm" variant="danger">
-                  <Square data-icon="inline-start" size={13} />
+                  <Square data-icon="inline-start" size={16} />
                   停止
                 </Button>
               ) : (
@@ -128,7 +128,7 @@ export function ConsoleView() {
                   size="sm"
                   variant="primary"
                 >
-                  <Play data-icon="inline-start" size={13} />
+                  <Play data-icon="inline-start" size={16} />
                   运行
                 </Button>
               )}
@@ -147,7 +147,7 @@ export function ConsoleView() {
                     className="text-warning-strong flex items-start gap-1.5 leading-snug"
                     data-testid="console-syntax-warning"
                   >
-                    <AlertTriangle className="mt-0.5 shrink-0" size={12} />
+                    <AlertTriangle className="mt-0.5 shrink-0" size={16} />
                     <span>{c.syntaxWarning}</span>
                   </span>
                 )}
@@ -170,7 +170,7 @@ export function ConsoleView() {
                   >
                     <Button
                       className={cn(
-                        "text-2xs h-auto max-w-64 rounded px-2 py-0.5 font-mono font-normal",
+                        "text-2xs max-w-64 rounded px-2 font-mono font-normal",
                         item.ok
                           ? "bg-success/10 text-success-strong hover:bg-success/20"
                           : "bg-subtle text-ink-muted hover:text-ink",
@@ -179,6 +179,7 @@ export function ConsoleView() {
                       onClick={() => {
                         c.fill(item.command);
                       }}
+                      size="xs"
                       variant="ghost"
                     >
                       {item.command}
