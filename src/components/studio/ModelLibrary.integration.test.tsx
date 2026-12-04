@@ -192,15 +192,23 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     expect(screen.queryByRole("link", { name: /去设置/ })).toBeNull();
 
     /* 挂载时的静默 sync 先让它跑完，再点空态里的出口。 */
-    await waitFor(() => expect(syncCalls).toBeGreaterThanOrEqual(1));
+    await waitFor(() => {
+      expect(syncCalls).toBeGreaterThanOrEqual(1);
+    });
     const beforeSync = syncCalls;
     const beforeList = listCalls;
     const rescan = screen.getByRole("button", { name: "重新扫描" });
-    await waitFor(() => expect(rescan).not.toBeDisabled());
+    await waitFor(() => {
+      expect(rescan).not.toBeDisabled();
+    });
     fireEvent.click(rescan);
     /* 「重新扫描」必须先扫盘再回读 —— 只 refetch 数据库不会发现新放进目录的文件。 */
-    await waitFor(() => expect(syncCalls).toBeGreaterThan(beforeSync));
-    await waitFor(() => expect(listCalls).toBeGreaterThan(beforeList));
+    await waitFor(() => {
+      expect(syncCalls).toBeGreaterThan(beforeSync);
+    });
+    await waitFor(() => {
+      expect(listCalls).toBeGreaterThan(beforeList);
+    });
   });
 
   it("文件名重、大小轻：文件名 font-medium，大小 text-2xs + 等宽数字（#5928）", async () => {
