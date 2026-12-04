@@ -126,7 +126,7 @@ export function ResearchResultCard({
             size="xs"
             variant="outline"
           >
-            <FolderPlus aria-hidden data-icon="inline-start" size={14} />
+            <FolderPlus aria-hidden data-icon="inline-start" size={16} />
             加入资产库
           </Button>
         </>
