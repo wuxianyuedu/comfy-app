@@ -1368,7 +1368,9 @@
   收录判据（#3368）：非模型用途的目录（custom_nodes，节点代码有专门的管理面板）
   整目录排除；目录内文件按模型扩展名过滤（ComfyUI 对目录列的是全部文件，插件
   仓库的源码 / 文档不算模型）；过滤后没剩文件的目录不出现在目录列。
-  空库时按设置里是否填了 ComfyUI 路径分别提示「ComfyUI 还没有配置」或「模型库里还没有模型」。
+  空库时按设置里是否填了 ComfyUI 路径分别提示「ComfyUI 还没有配置」或「模型库里还没有模型」，
+  两种空态各带一个可点出口：未配置给「去设置」，已配置给「重新扫描」（先跑一轮全目录
+  sync 再回读，`retry` 只回读数据库不算扫描）；搜索无结果给「清空搜索」（#5928）。
 - 落点：`src/server/api/routers/model.ts`（`configList`）、`src/lib/models.ts`、
   `src/components/studio/ModelLibrary.tsx`、`src/components/studio/hooks/use-model-library.ts`
 
