@@ -4,7 +4,7 @@
  * 实现基于 `~/components/ui/dialog`（规范 16 §16.2.3 P2）：此前自搓 createPortal + 手写 Esc + 手写遮罩点击，焦点陷阱 / Esc 语义 / 焦点归还只在 `ui/dialog` 一边有；现在动作语义交给 base-ui Dialog 原语，本组件只管确认弹窗形态。
  * 遮罩走 `dialogBackdropClass()`（`bg-scrim` 两态取值，`tests/dialog-backdrop-contrast.test.ts` 真量对比度）；卡片 bg-panel + 中性 ring + border-destructive/30（危险）/ border-primary-500/25（信息）。
  * 卡片不带背景模糊（ISSUE #2031 · 规范 03 §3.13）：它坐在带色遮罩上、下方静止，模糊读不出差别，却会把卡片和背后内容拖进 backdrop-filter 图层；扁平浮层靠投影 + 描边 + 不透明底色分层。
- * 颜色全走语义 token（§3.6.2，曾把 violet-500/600 写死 6 处）；行为：点遮罩 / Esc → onClose()，确认按钮自动聚焦（Enter 立即可用），禁用保持到重新启用，`pending` 转 spinner。 */
+ * 颜色全走语义 token（§3.6.2，曾把 violet-500/600 写死 6 处）；行为：点遮罩 / Esc → onClose()，主按钮按 `initialFocus` 自动聚焦（缺省确认钮，Enter 立即可用；危险且不可撤销的确认传 `initialFocus="cancel"` 让误按 Enter 不直接执行），禁用保持到重新启用，`pending` 转 spinner。 */
 
 import React, { useEffect, useId, useRef } from "react";
 import { Info, TriangleAlert } from "lucide-react";
@@ -32,6 +32,13 @@ export type ConfirmDialogProps = {
    * 匹配的字符；传节点可覆盖。
    */
   icon?: React.ReactNode;
+  /**
+   * 打开后初始焦点落点。缺省 `"confirm"`（保留原生 confirm() 的 Enter 肌肉记忆，
+   * 普通确认弹窗照旧）。危险且不可撤销的确认（如删除）应传 `"cancel"`：
+   * 否则一次误按 Enter 就直接执行破坏性动作（ISSUE #5978）。两档都不动
+   * `focus-visible` 环，也不改「确认钮仍可用、可 Tab 过去按」的事实。
+   */
+  initialFocus?: "cancel" | "confirm";
   onClose: () => void;
   /** 用户确认时触发。 */
   onConfirm: () => void;
@@ -59,24 +66,30 @@ export function ConfirmDialog({
   pending = false,
   onConfirm,
   icon,
+  initialFocus = "confirm",
   extraLabel,
   onExtra,
   extraDisabled = false,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   // 每个实例一个唯一 id —— 写死 "modal-dialog-title" 会在
   // 多个弹窗同时挂载时撞车，破坏 aria-labelledby 接线。
   const titleId = useId();
 
-  // 自动聚焦确认按钮，好让 Enter 立刻触发它，符合原生
-  // confirm() 的肌肉记忆。每次打开都重置。
+  // 自动聚焦主按钮，好让 Enter 立刻触发它，符合原生 confirm() 的肌肉记忆。
+  // 每次打开都重置。`initialFocus="cancel"` 时把焦点让给取消钮——破坏性且不可
+  // 撤销的确认（删除工作流等）不该让一次误按 Enter 直接执行删除（ISSUE #5978）。
   useEffect(() => {
     if (open) {
       // 等一帧，好让 portal 挂载的节点已存在。取消函数直接作 effect 清理。
-      return onNextFrame(() => confirmRef.current?.focus());
+      return onNextFrame(() => {
+        const target = initialFocus === "cancel" ? cancelRef : confirmRef;
+        target.current?.focus();
+      });
     }
     return undefined;
-  }, [open]);
+  }, [open, initialFocus]);
 
   const accentIcon = icon ?? (danger ? ICON_WARN : ICON_INFO);
   const ringClass = danger
@@ -139,6 +152,7 @@ export function ConfirmDialog({
               className="focus-visible:ring-foreground/20 text-ink-strong bg-subtle hover:bg-surface-2 px-4 text-sm font-medium"
               disabled={pending}
               onClick={onClose}
+              ref={cancelRef}
               size="lg"
               variant="secondary"
             >
