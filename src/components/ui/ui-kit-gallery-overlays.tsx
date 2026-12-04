@@ -237,7 +237,7 @@ export function OverlaysSection() {
              * 水合直接失败）。真实用法（工作坊 chip）也是传 span。 */
             trigger={
               <span className="text-ink-soft inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs">
-                <Settings2 aria-hidden className="size-3.5" />
+                <Settings2 aria-hidden className="size-4" />
                 选择模型
               </span>
             }
