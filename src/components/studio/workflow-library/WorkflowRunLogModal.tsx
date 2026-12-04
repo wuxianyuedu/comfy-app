@@ -23,6 +23,7 @@ import { Hint } from "~/components/ui/hint";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { SelectMenu } from "~/components/ui/select-menu";
+import { Skeleton } from "~/components/ui/skeleton";
 import { modalWidth } from "~/components/ui/dialog-width";
 import { useWidePanel, WidePanelToggle } from "~/components/ui/wide-panel";
 import { TaskLogEmptyHint, TaskLogTimeline } from "~/components/studio/logs/TaskLogTimeline";
@@ -174,14 +175,17 @@ export function WorkflowRunLogModal({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {/* 运行中唯一的处置动作 = 取消：提到动作组第一位、给足触控尺寸（size sm
+                  ≥28px，不再被覆写成约 19px），并用 danger-solid 把它从一排淡色辅助控件
+                  里拎出来——任务卡住时用户要找的就是它（#5981 P1 / §3.16.2 第 2、10 条）。 */}
               {viewTaskId !== null && status === "running" && (
                 <Hint label="取消当前查看的任务" wrap>
                   <Button
-                    className="text-2xs h-auto rounded-md px-2 py-0.5"
                     data-testid="wflib-log-cancel"
                     disabled={cancelling}
                     onClick={onCancel}
-                    variant="danger"
+                    size="sm"
+                    variant="danger-solid"
                   >
                     {cancelling ? "× 取消中…" : "× 取消"}
                   </Button>
@@ -206,14 +210,17 @@ export function WorkflowRunLogModal({
                   value={viewTaskId ?? ""}
                 />
               )}
+              {/* 辅助控件保持 ghost，但「查看完整输出」也回到正常触控尺寸（size xs ≥24px），
+                  不再与主操作一样被压成淡红小字。 */}
               <Hint label="查看 comfy-cli 完整输出（未经截断、可格式化 JSON）" wrap>
                 <Button
-                  className="text-ink-muted hover:bg-subtle hover:text-ink-strong text-2xs rounded-md px-2 py-0.5"
+                  className="text-ink-muted hover:text-ink-strong"
                   data-testid="wflib-log-raw"
                   disabled={viewTaskId === null}
                   onClick={() => {
                     setRawOpen(true);
                   }}
+                  size="xs"
                   variant="ghost"
                 >
                   查看完整输出
@@ -239,15 +246,28 @@ export function WorkflowRunLogModal({
           {/* 时间线主体（级别筛选 + 自动滚动 + 虚拟列表 + 底栏计数）—— 共享组件 */}
           <TaskLogTimeline
             emptySlot={
-              <TaskLogEmptyHint
-                message={
-                  runMissing
-                    ? "该运行的记录已清理，日志不可再取"
-                    : run
-                      ? "等待日志…"
-                      : "运行生成后此处会显示执行步骤日志"
-                }
-              />
+              runMissing ? (
+                <TaskLogEmptyHint
+                  description="可关闭本窗重新发起运行，或从「切换查看的任务」选另一条。"
+                  message="该运行的记录已清理，日志不可再取"
+                />
+              ) : run !== null && status === "running" && logs.length === 0 ? (
+                /* 运行中且还没日志：用与真实行同形的骨架，而不是拿空态冒充加载态
+                 * （§3.16.2 第 8 条）。 */
+                <div className="flex flex-col gap-2 p-4" data-testid="wflib-log-loading">
+                  {[0, 1, 2, 3].map((row) => (
+                    <div className="flex items-center gap-2.5" key={row}>
+                      <Skeleton className="bg-muted h-4 w-16 shrink-0" />
+                      <Skeleton className="bg-muted h-4 w-10 shrink-0" />
+                      <Skeleton className="bg-muted h-4 flex-1" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <TaskLogEmptyHint
+                  message={run === null ? "运行生成后此处会显示执行步骤日志" : "等待日志…"}
+                />
+              )
             }
             listClassName="bg-panel-deep/60"
             logs={logs}
@@ -255,13 +275,17 @@ export function WorkflowRunLogModal({
             topSlot={
               <>
                 {/* 取消失败的即时反馈（ISSUE #4469）：网络断 / 404 时 useCancelTask 的
-                 * onFailed 落到这里，不再静默 —— 与运行错误横幅同款样式。 */}
+                 * onFailed 落到这里，不再静默 —— 与运行错误横幅同款样式。失败就地补一行
+                 * 「怎么重试」（重试入口就是标题栏那枚「取消」，不新增控件，#5981 P2）。 */}
                 {cancelError !== null && cancelError !== "" ? (
                   <div
                     className="border-destructive/30 bg-destructive/6 text-destructive mb-2 flex-col gap-1 rounded border p-2 text-sm"
                     data-testid="wflib-log-cancel-error"
                   >
                     <div className="wrap-break-word whitespace-pre-wrap">{cancelError}</div>
+                    <div className="text-ink-muted text-2xs mt-1">
+                      取消未送达，任务可能仍在运行；可点标题栏的「取消」重试，若仍失败请检查网络，或到「队列」页终止该任务。
+                    </div>
                   </div>
                 ) : null}
                 {run?.errorMessage !== undefined && run.errorMessage !== "" ? (

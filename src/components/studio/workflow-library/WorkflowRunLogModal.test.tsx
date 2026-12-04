@@ -38,7 +38,8 @@ vi.mock("./WorkflowRunRawCliModal", () => ({
   ),
 }));
 
-/* 时间线：topSlot / emptySlot 原样渲染，便于断言顶部横幅与空态文案。 */
+/* 时间线：topSlot / emptySlot 原样渲染，便于断言顶部横幅与空态文案。
+ * TaskLogEmptyHint 把 message + description 都铺到 DOM（#5981 补「下一步」那句要能断言）。 */
 vi.mock("~/components/studio/logs/TaskLogTimeline", () => ({
   TaskLogTimeline: ({ emptySlot, topSlot }: { emptySlot: ReactNode; topSlot: ReactNode }) => (
     <div data-testid="timeline-stub">
@@ -46,7 +47,12 @@ vi.mock("~/components/studio/logs/TaskLogTimeline", () => ({
       {emptySlot}
     </div>
   ),
-  TaskLogEmptyHint: ({ message }: { message: string }) => <div>{message}</div>,
+  TaskLogEmptyHint: ({ description, message }: { description?: ReactNode; message: string }) => (
+    <div>
+      {message}
+      {description ? <span>{description}</span> : null}
+    </div>
+  ),
 }));
 
 /* Dialog：去掉 portal / 焦点锁，保留可查询节点。 */
@@ -101,15 +107,22 @@ describe("WorkflowRunLogModal — 运行查不到时的中性兜底（#4469）",
     expect(screen.queryByTestId("wflib-log-cancel")).toBeNull();
     expect(screen.getByTestId("raw-cli-stub").dataset.running).toBe("false");
     expect(screen.getByText("该运行的记录已清理，日志不可再取")).toBeTruthy();
+    /* #5981 P2：空态补「为什么 + 下一步」，不再只有一句。 */
+    expect(screen.getByText(/可关闭本窗重新发起运行/)).toBeTruthy();
   });
 
-  it("登记在且明确 running → 保留运行中徽标、取消按钮、raw-cli 继续轮询", () => {
+  it("登记在且明确 running → 保留运行中徽标、取消按钮、raw-cli 继续轮询；无日志时用骨架而非空态", () => {
     makeRun({ status: "running" });
     renderModal("task-1");
 
     expect(screen.getByText("运行中")).toBeTruthy();
     expect(screen.getByTestId("wflib-log-cancel")).toBeTruthy();
     expect(screen.getByTestId("raw-cli-stub").dataset.running).toBe("true");
+    /* #5981 P1：取消是实心危险主按钮，不再是挤在辅助控件里的淡红小字。 */
+    expect(screen.getByTestId("wflib-log-cancel").className).toContain("bg-destructive");
+    /* #5981 P2：运行中且还没日志 → 行骨架，不拿「等待日志…」空态冒充加载态。 */
+    expect(screen.getByTestId("wflib-log-loading")).toBeTruthy();
+    expect(screen.queryByText("等待日志…")).toBeNull();
   });
 
   it("登记在但 status 未到（刚登记）仍按运行中处理，不误判为已清理", () => {
@@ -130,6 +143,10 @@ describe("WorkflowRunLogModal — 取消失败可见（#4469）", () => {
 
     expect(cancelCalls).toBe(1);
     expect(screen.getByTestId("wflib-log-cancel-error").textContent).toContain("取消请求异常");
+    /* #5981 P2：失败横幅就地给「怎么重试」，重试入口是标题栏那枚「取消」。 */
+    expect(screen.getByTestId("wflib-log-cancel-error").textContent).toContain(
+      "可点标题栏的「取消」重试",
+    );
   });
 
   it("onFailed 通道确实接到本弹窗（不是空函数）", () => {
