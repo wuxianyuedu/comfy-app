@@ -84,6 +84,17 @@ describe("DataLocationBadge", () => {
     expect(popup?.textContent).not.toContain("模型适配");
   });
 
+  it("徽标可键盘聚焦，并可用焦点唤出气泡（#5967）", async () => {
+    render(wrap(<DataLocationBadge id="model-adapter" />));
+    const badge = screen.getByText("数据库");
+    expect(badge).toHaveAttribute("tabindex", "0");
+    expect(badge.className).toContain("focus-visible:ring-3");
+    badge.focus();
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toBeInTheDocument();
+    });
+  });
+
   it("悬停时同色系加深（ISSUE #3724：不再只剩描边）", () => {
     const { container } = render(<DataLocationBadge id="model-adapter" />);
     const badge =
@@ -108,6 +119,16 @@ describe("DataLocationOverview", () => {
         `${entry.kindLabel} 这一节没渲染`,
       ).toBeGreaterThan(0);
       expect(screen.getAllByText(entry.target).length, `${entry.target} 没渲染`).toBeGreaterThan(0);
+    }
+  });
+
+  it("迁移正文升到与落点同档的 12px，只把「迁移：」做成微标签（#5967）", () => {
+    render(<DataLocationOverview />);
+    const labels = screen.getAllByText("迁移：");
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label.className).toContain("text-2xs");
+      expect(label.parentElement?.className).toContain("text-xs");
     }
   });
 
