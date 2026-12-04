@@ -132,7 +132,9 @@ export function QueueFloatingPanel() {
   const dotState = state.tone === "active" ? "up" : state.tone === "queued" ? "busy" : "idle";
 
   return (
-    <div className="z-toast fixed right-4 bottom-10">
+    // 页面级浮动入口停在这一档（#5914）：高于页面内容与吸顶筛选，低于模态（90）、
+    // 下拉（100）与 Toast（1000）—— 对话框打开时它不该压在遮罩之上。
+    <div className="z-canvas-max fixed right-4 bottom-10">
       <Popover>
         <PopoverTrigger
           aria-label={`执行总控：${state.label}`}

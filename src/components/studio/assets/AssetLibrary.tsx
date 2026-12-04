@@ -164,7 +164,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             void c.uploadFiles([...event.dataTransfer.files]);
           }}
         >
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2" data-asset-toolbar="true">
             <div className="relative w-56 max-w-full">
               <Search
                 aria-hidden
@@ -198,6 +198,9 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             {c.scope === "public" && (
               <span className="text-ink-fainter text-2xs">也可把图片拖进本页</span>
             )}
+            {/* 大小滑块跟着工具栏走（#5914）：它不再浮在右下角与执行总控抢位置，
+                窄屏换行时仍靠 ml-auto 贴右。 */}
+            <AssetSizeSlider className="ml-auto" onChange={c.setSize} size={c.size} />
           </div>
 
           {c.loading ? (
@@ -248,8 +251,6 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
         </section>
       </div>
 
-      {/* ── 右下角悬浮大小滑块 ── */}
-      <AssetSizeSlider onChange={c.setSize} size={c.size} />
       {/* 隐藏文件选择框：空态主按钮与工具栏「上传文件」共用同一个入口。 */}
       <FilePicker {...uploadPicker.inputProps} />
 
