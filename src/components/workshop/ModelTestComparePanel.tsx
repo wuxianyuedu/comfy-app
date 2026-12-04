@@ -136,10 +136,10 @@ export function ModelTestComparePanel({
               }}
               size="sm"
               type="button"
-              variant="primary-solid"
+              variant="outline"
             >
-              <Play className="size-3.5" data-icon="inline-start" />
-              并行测试 {String(selected.length)} 个模型
+              <Play className="size-4" data-icon="inline-start" />
+              并行（会计费）{String(selected.length)} 个模型
             </Button>
             {selected.length < 2 && (
               <span className="text-muted-foreground text-2xs">至少选 2 个</span>
@@ -198,7 +198,7 @@ export function ModelTestComparePanel({
                       type="button"
                       variant="ghost"
                     >
-                      <X className="size-3" data-icon="inline-start" />
+                      <X className="size-4" data-icon="inline-start" />
                     </Button>
                   )}
                 </div>

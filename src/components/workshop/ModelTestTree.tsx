@@ -355,7 +355,7 @@ export function ModelTestTree({
       <div className="relative">
         <Search
           aria-hidden
-          className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+          className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
         />
         <Input
           aria-label="搜索模型"
@@ -379,7 +379,7 @@ export function ModelTestTree({
               variant="outline"
             >
               <Star
-                className={cn("size-3", selectedFavorite && "fill-current")}
+                className={cn("size-4", selectedFavorite && "fill-current")}
                 data-icon="inline-start"
               />
               {selectedFavorite ? "取消收藏" : "收藏当前模型"}
@@ -393,7 +393,7 @@ export function ModelTestTree({
               type="button"
               variant="ghost"
             >
-              <Trash2 className="size-3" data-icon="inline-start" />
+              <Trash2 className="size-4" data-icon="inline-start" />
               清除最近使用
             </Button>
           )}
