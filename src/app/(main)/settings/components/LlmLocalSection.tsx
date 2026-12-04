@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 
 import { TEMPERATURE_TASKS, type ReadySettingsPageController } from "../hooks/use-settings-page";
 import type { TaskType } from "~/lib/llm/types";
@@ -111,7 +112,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
         <div className={`${SETTINGS_ROW_CLASS} mb-4 ${STATUS_ROW_CLASS}`}>
           {c.ollamaStatus === "checking" && (
             <>
-              <Spinner className="size-3.5" />
+              <Spinner />
               <span className={`text-muted-foreground ${STATUS_TEXT_CLASS}`}>
                 检测 Ollama 服务…
               </span>
@@ -119,7 +120,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
           )}
           {c.ollamaStatus === "starting" && (
             <>
-              <Spinner className="size-3.5" />
+              <Spinner />
               <span className={`text-muted-foreground ${STATUS_TEXT_CLASS}`}>
                 Ollama 启动中，正在等待服务就绪…
               </span>
@@ -329,7 +330,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
                     {isOverridden && (
                       <Hint accessibleName label="恢复推荐默认">
                         <Button
-                          className="text-muted-foreground dark:text-ink dark:bg-ink/25 dark:border-ink/40 text-2xs h-auto rounded px-1.5 py-0.5"
+                          className="text-muted-foreground dark:text-ink dark:bg-ink/25 dark:border-ink/40 text-2xs rounded px-1.5"
                           onClick={() => {
                             clearTaskEdit(key);
                             c.setTaskTemperature(key, "");
@@ -337,7 +338,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
                           size="xs"
                           variant="outline"
                         >
-                          ↺
+                          <RotateCcw aria-hidden className="size-4" />
                         </Button>
                       </Hint>
                     )}

@@ -54,7 +54,7 @@ function BackupRow({
         <Badge tone="warning">已登记</Badge>
       ) : (
         <Button
-          className="shrink-0 rounded"
+          className="shrink-0 rounded text-xs"
           disabled={disabled}
           onClick={() => {
             onRestore(entry.name);
