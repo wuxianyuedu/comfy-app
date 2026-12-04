@@ -24,6 +24,7 @@ import { useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { EmptyState } from "~/components/ui/empty-state";
 import {
   providerFormFromView,
   providerSaveDraft,
@@ -147,7 +148,7 @@ export function ProviderDetail({
         </div>
         {!provider.builtIn && (
           <Button
-            className="text-muted-foreground hover:text-danger-strong text-2xs h-auto shrink-0 rounded px-2 py-0.5"
+            className="text-muted-foreground hover:text-danger-strong shrink-0 rounded-lg"
             onClick={() => {
               setConfirmDelete(true);
             }}
@@ -207,9 +208,23 @@ export function ProviderDetail({
       </div>
 
       {models.length === 0 ? (
-        <p className="text-muted-foreground text-2xs">
-          这个供应商下还没有模型 —— 点「添加模型」加入模型 ID 与窗口配置。
-        </p>
+        <EmptyState
+          action={
+            <Button
+              onClick={() => {
+                d.openAddModel(provider.id);
+              }}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              添加模型
+            </Button>
+          }
+          description="点「添加模型」加入模型 ID 与窗口配置。"
+          title="这个供应商下还没有模型"
+          variant="panel"
+        />
       ) : (
         <div className="flex flex-col gap-1.5">
           {models.map((model) => (
