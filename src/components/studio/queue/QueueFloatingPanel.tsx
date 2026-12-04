@@ -135,7 +135,7 @@ export function QueueFloatingPanel() {
     <div className="z-toast fixed right-4 bottom-10">
       <Popover>
         <PopoverTrigger
-          aria-label={`执行总控：${state.label}`}
+          aria-label={`执行总控：${state.label} CPU ${cpuText(resources.cpuPct)}`}
           className="bg-panel text-ink border-border hover:bg-subtle inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-lg"
         >
           <StatusDot pulse={state.tone === "active"} sizeClass="size-1.5" state={dotState} />

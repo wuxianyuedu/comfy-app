@@ -93,7 +93,7 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
           <ViewActionsHost />
           <Hint label="全局搜索（⌘K）">
             <Button
-              aria-label="全局搜索"
+              aria-label="全局搜索 搜索 ⌘ K"
               className="gap-1.5"
               onClick={onOpenSearch}
               size="sm"

@@ -176,6 +176,9 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
       {/* 与地址栏同一档：视图层不手写 <button>（UI 基元棘轮 P1）；字号显式 text-3xs，
           图标用 size-[10px] 类而不是 size 属性（Button 基类会给无 size- 类的 svg 兜底 16px）。 */}
       <Button
+        aria-label={
+          copied.on ? `已复制 ${checkout.name}` : `目录 ${checkout.name}；${checkout.root}`
+        }
         className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto max-w-40 justify-start gap-1 rounded px-1 py-0.5 font-normal"
         onClick={() => {
           copyPath(checkout.root);
@@ -221,6 +224,7 @@ function AddressItem({ host, pathname }: { host: string; pathname: string }) {
           锁图标用 size-[10px] 类而不是 size 属性 —— Button 基类给无 size- 类的 svg 兜底
           size-4（16px），属性敌不过 CSS，只有带上 size- 类才真正落到 10px 档。 */}
       <Button
+        aria-label={copied.on ? `已复制 ${shown}` : `安全 ${shown}；点击复制完整地址`}
         className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto w-full justify-start gap-1.5 rounded px-1 py-0.5 text-left font-normal"
         onClick={() => {
           copyUrl(window.location.href);
