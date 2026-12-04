@@ -91,7 +91,11 @@ export function ModelTagManager({
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2">
           {tag.builtIn && !editable ? (
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="text-ink-bright truncate px-0.5 text-sm">{tag.name}</span>
+              {/* 只读内置行的名称也会 truncate（最长 64 字塞不进 max-w-md）——补与可编辑行
+                  同款的 Hint 看全出口（#5986 P2，§3.16.2 第 7 条），别再截断后无处读全名。 */}
+              <Hint label={tag.name}>
+                <span className="text-ink-bright truncate px-0.5 text-sm">{tag.name}</span>
+              </Hint>
               <Badge size="xs" tone="primary">
                 内置
               </Badge>
@@ -165,7 +169,7 @@ export function ModelTagManager({
                   size="icon-xs"
                   variant="ghost"
                 >
-                  <Icon className="size-3.5" data-icon="inline-start" name="pen" />
+                  <Icon className="size-4" data-icon="inline-start" name="pen" />
                 </Button>
               </Hint>
             </div>
@@ -213,7 +217,7 @@ export function ModelTagManager({
                   size="icon-xs"
                   variant="ghost"
                 >
-                  <Icon className="size-3.5" data-icon="inline-start" name="trash" />
+                  <Icon className="size-4" data-icon="inline-start" name="trash" />
                 </Button>
               </Hint>
             )}
@@ -315,7 +319,14 @@ export function ModelTagManager({
 
           <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-1">
             {c.tags.length === 0 && (
-              <div className="text-ink-muted py-6 text-center text-sm">还没有模型标签</div>
+              /* 空态三句话（#5986 P3，§3.16.2 第 8 条）：是什么 / 建了能干什么 / 下一步。 */
+              <div className="text-ink-muted flex flex-col items-center gap-1 py-6 text-center text-sm">
+                <p>还没有模型标签。</p>
+                <p className="text-ink-fainter text-2xs leading-relaxed">
+                  在这里新增后，就能在工作流卡片的「＋ 标签」里绑定、并按模型筛选。
+                </p>
+                <p className="text-ink-fainter text-2xs">在上方输入名称即可创建。</p>
+              </div>
             )}
             {builtInTags.length > 0 && (
               <div className="text-ink-faint text-2xs flex items-center gap-1.5 px-0.5 pt-0.5">
