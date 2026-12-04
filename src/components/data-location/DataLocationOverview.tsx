@@ -45,8 +45,9 @@ export function DataLocationOverview({ format }: { format?: DataLocationRunForma
                   <DataLocationBadge format={format} id={location.id} />
                   <code className="text-ink/80 font-mono text-xs">{location.entry.target}</code>
                 </div>
-                <p className="text-muted-foreground text-2xs leading-relaxed">
-                  迁移：{location.entry.migration}
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  <span className="text-ink-fainter text-2xs mr-1">迁移：</span>
+                  {location.entry.migration}
                 </p>
               </div>
             ))}
