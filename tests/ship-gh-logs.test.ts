@@ -805,6 +805,55 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
     expect(ghCalls).toBe(0);
   });
 
+  it("sha 不匹配时按需搬运照常发起（有一笔旧 relay 不等于这一跑搬完了）", async () => {
+    let triggered = false;
+    const asset = "u/key/new.b64";
+    const markerFor = (sha: string) =>
+      `<!-- ${RELAY_MARKER} run=47113908167 sha=${sha} pr=5868 jobs=1 bytes=99 scope=all -->\n[f.b64](/-/files/${asset})`;
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("start-build")) {
+        triggered = true;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k90abc" } })}`,
+        };
+      }
+      if (key.includes("list-comments")) {
+        const sha = triggered ? HEAD_SHA : OLD_SHA;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: [{ body: markerFor(sha), id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      env: {},
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+      onDemand: { intervalMs: 1, maxMs: 10_000, sleep: () => Promise.resolve() },
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("不拿旧 sha 的日志冒充当前失败");
+    expect(r.text).toContain("按需触发已派发");
+    expect(r.text).toContain(`与目标 sha ${HEAD_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+  });
+
   it("pr: 形态命中当前 HEAD：身份读数念出「属于哪一笔、是否一致」", async () => {
     const r = await runOnce({
       cnbIo: staleOnlyCnbIo(HEAD_SHA),

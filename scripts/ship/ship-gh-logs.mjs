@@ -474,6 +474,22 @@ export function shortRelaySha(sha) {
 }
 
 /**
+ * relay 的 sha 是不是我们要的那一笔（短 sha 比前缀）。没有目标 sha 时恒真 ——
+ * 那种情况下调用方本来就在读「最新一条」（#3437 原行为）。
+ *
+ * @param {string | null} want 目标 sha（未归一，可能为 null）
+ * @param {string} got relay marker 里的 sha
+ * @returns {boolean} 是不是同一笔
+ */
+function shaMatches(want, got) {
+  const w = normalizeSha(want);
+  if (w === null) return true;
+  const g = String(got ?? "").toLowerCase();
+  const n = Math.min(g.length, w.length);
+  return g !== "" && g.slice(0, n) === w.slice(0, n);
+}
+
+/**
  * 比对「relay 属于哪一笔」与「我们要哪一笔」，给一句可直接读的判决（ISSUE #5890）。
  *
  * 不给目标 sha 时明说「没有 sha 判据」—— 那种情况下读到的是最新一条 relay，与当前
@@ -488,9 +504,7 @@ function shaVerdict(want, got) {
   if (w === null) {
     return ` · 本次没有 sha 判据（读到的是最新一条 relay，未必属于当前 HEAD）`;
   }
-  const g = String(got ?? "").toLowerCase();
-  const n = Math.min(g.length, w.length);
-  return g !== "" && g.slice(0, n) === w.slice(0, n)
+  return shaMatches(w, got)
     ? ` · 与目标 sha ${shortRelaySha(w)} 一致`
     : ` · 与目标 sha ${shortRelaySha(w)} **不一致**`;
 }
@@ -598,15 +612,46 @@ export async function runGhLogs(io) {
         if (relay.failed === "sha-mismatch") {
           /* 这一格是 #5890 的正题：relay 有，但没有**当前 HEAD 那一笔**的。
            * 如实说，不拿旧 sha 的日志冒充当前失败；也不再退回 GitHub 链路替它猜 ——
-           * 退回那条路同样只能读到「最新一条 run」，读出来的仍是同一笔旧提交。 */
+           * 退回那条路同样只能读到「最新一条 run」，读出来的仍是同一笔旧提交。
+           * 但**按需搬运照常发起**：这一跑判红而 GA 还没搬，正是该按需搬一次的时刻，
+           * 硬拦在「已有一笔旧 relay」上等于把一个能自愈的状态报成终点。 */
           log(
             `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay，但没有当前 HEAD ${shortRelaySha(wantSha)} 那一笔` +
               `（列表里的是 ${relay.shas.map((x) => shortRelaySha(x)).join(" · ") || "（空）"}）⇒ ` +
-              "**当前 HEAD 无可用 GA 日志附件**，不拿旧 sha 的日志冒充当前失败。",
+              "不拿旧 sha 的日志冒充当前失败。",
           );
+          if (io.onDemand) {
+            log(
+              "[ship] 当前这一跑的日志还没搬进 CNB ⇒ 发起一次按需搬运并等回读（GA 判红收尾跑到过的不会重复写）",
+            );
+            const ensured = await ensureOnDemandLogs({
+              ...cnb,
+              baselineAssetPath: relay.meta?.assetPath ?? null,
+              dryRun: false,
+              intervalMs: io.onDemand.intervalMs,
+              log,
+              maxMs: io.onDemand.maxMs,
+              now: io.onDemand.now,
+              pr: target.number,
+              sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
+            });
+            if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
+              log(
+                `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · sha ${shortRelaySha(ensured.relay.meta.sha)}` +
+                  `${shaVerdict(wantSha, ensured.relay.meta.sha)}`,
+              );
+              renderRelayLogs(
+                ensured.relay.text,
+                ensured.relay.meta,
+                { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+                renderHelpers(),
+              );
+              return CODE.GREEN;
+            }
+          }
           log(
-            `[ship] 下一动作：GA 还没把这一跑的日志搬进 CNB（判红收尾 relay / 按需 \`--gh-logs pr:${String(target.number)}\`），` +
-              "等它写完再跑一次；要核这一跑本身先 `pnpm ship --diagnose <sn>`。",
+            `[ship] ⇒ **当前 HEAD 无可用 GA 日志附件**（这一跑 GA 还没把日志搬进 CNB）。` +
+              `要核这一跑本身先 \`pnpm ship --diagnose <sn>\`，等 relay 写完再回读一次 \`--gh-logs pr:${String(target.number)}\`。`,
           );
           return CODE.GREEN;
         }
