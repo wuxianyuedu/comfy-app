@@ -119,7 +119,7 @@ export function MessageCenterPanel() {
   const clear = useMessageCenterStore((s) => s.clear);
   const hydrate = useMessageCenterStore((s) => s.hydrate);
   const currentRunId = useMessageCenterStore((s) => s.currentRunId);
-  const [clearConfirmCount, setClearConfirmCount] = useState<number | null>(null);
+  const [clearConfirmSnapshot, setClearConfirmSnapshot] = useState<typeof messages | null>(null);
   const [previousOpen, setPreviousOpen] = useState(open);
   /* 铃铛可以在 Dialog 外直接切 store，未必经过 onOpenChange；在渲染期跟着 open
    * 复位确认快照，避免「确认中关闭、重开后旧确认条还在」。这是 React 允许的
@@ -127,10 +127,10 @@ export function MessageCenterPanel() {
   if (previousOpen !== open) {
     setPreviousOpen(open);
     if (!open) {
-      setClearConfirmCount(null);
+      setClearConfirmSnapshot(null);
     }
   }
-  const confirmClearOpen = clearConfirmCount !== null && clearConfirmCount === messages.length;
+  const confirmClearOpen = clearConfirmSnapshot === messages;
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const clearButtonRef = useRef<HTMLButtonElement>(null);
   const cancelClearRef = useRef<HTMLButtonElement>(null);
@@ -161,7 +161,7 @@ export function MessageCenterPanel() {
   }, [confirmClearOpen]);
 
   const closePanel = () => {
-    setClearConfirmCount(null);
+    setClearConfirmSnapshot(null);
     setOpen(false);
   };
 
@@ -223,7 +223,9 @@ export function MessageCenterPanel() {
                 aria-expanded={confirmClearOpen}
                 className="text-ink-soft hover:bg-danger/10 hover:text-danger-strong h-auto gap-1.5 rounded-md px-2.5 py-1.5 text-xs"
                 disabled={messages.length === 0}
-                onClick={() => setClearConfirmCount(messages.length)}
+                onClick={() => {
+                  setClearConfirmSnapshot(messages);
+                }}
                 ref={clearButtonRef}
                 size="xs"
                 variant="ghost"
@@ -258,7 +260,7 @@ export function MessageCenterPanel() {
                 <Button
                   className="h-7 px-2.5 text-xs"
                   onClick={() => {
-                    setClearConfirmCount(null);
+                    setClearConfirmSnapshot(null);
                     clearButtonRef.current?.focus();
                   }}
                   ref={cancelClearRef}
@@ -271,7 +273,7 @@ export function MessageCenterPanel() {
                   className="h-7 px-2.5 text-xs"
                   onClick={() => {
                     clear();
-                    setClearConfirmCount(null);
+                    setClearConfirmSnapshot(null);
                     closeButtonRef.current?.focus();
                   }}
                   size="xs"
