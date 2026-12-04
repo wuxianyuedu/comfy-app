@@ -76,6 +76,9 @@ async function stubQueueScreen(
     "llm.configGet": { config: {} },
     "llm.modeContractsGet": { configured: false, contracts: {} },
     "model.configList": { folders: [], comfyReachable: false, comfyuiPathConfigured: false },
+    /* 队列模型树会预取每个候选模型的适配器。漏登记时整批请求会按 stubTrpc
+       协议放行，同批 task.list 的假数据也会静默退回真实库（#5910）。 */
+    "llm.workshopAdaptersGet": { endpointPath: "", adapters: [] },
     "sidebar.tabConfigGet": { config: {}, projectDefaults: {} },
     "project.list": { projects: [] },
   };
@@ -97,28 +100,34 @@ async function openQueue(page: Page) {
   await expect(waitingSection(page)).toBeVisible();
 }
 
-/** 从「排队中（N）」这类标题里取出那个数。 */
-async function headingCount(section: ReturnType<typeof waitingSection>) {
+/** 从「排队中（总计 N · 当前列表 M）」标题里取出总计与已加载列表数。 */
+async function headingCounts(section: ReturnType<typeof waitingSection>) {
   const heading = (await section.getAttribute("aria-labelledby")) ?? "";
   const text = await section.page().locator(`#${heading}`).innerText();
-  const matched = /（(?<count>\d+)）/.exec(text);
-  return matched ? Number(matched.groups?.count) : Number.NaN;
+  const matched = /总计\s*(?<total>\d+)\s*·\s*当前列表\s*(?<loaded>\d+)/.exec(text);
+  return {
+    total: matched ? Number(matched.groups?.total) : Number.NaN,
+    loaded: matched ? Number(matched.groups?.loaded) : Number.NaN,
+    text,
+  };
 }
 
 test.describe("队列与运行屏 @critical", () => {
-  test("「排队中（N）」里的数与铺出来的行数一致（含 0 的空态）", async ({ page }) => {
+  test("「排队中（总计 N · 当前列表 M）」的当前列表数与行数一致（含 0 空态）", async ({ page }) => {
+    /* 显式喂空页：这条判据要的是确定的 0，不能依赖开发者本机/CI 数据库恰好没任务。 */
+    await stubQueueScreen(page, () => listPage([]));
     await openQueue(page);
 
-    /* 只有这一段带计数：跑动中是单张卡、最近结果的标题不带数。所以这里判的是
-       「文案里的数与实际行数」这一对，而不是三段各判一次 —— 对不上就是用户看到
-       「3 条在排」而下面只铺了两行（或反过来）。0 也要判：空态铺的是说明文字、
-       不许留下半个 `<li>`。 */
-    const declared = await headingCount(waitingSection(page));
+    /* 总计是服务端全量计数，当前列表是已加载/筛选后铺出的行；分页后二者可以不同。
+       这里必须让「当前列表」与 DOM 行数一致，同时保证两个读数都仍可解析。 */
+    await expect.poll(async () => (await headingCounts(waitingSection(page))).loaded).toBe(0);
+    const declared = await headingCounts(waitingSection(page));
     expect(
-      Number.isNaN(declared),
-      "标题里读不到那个数：文案改了，这条判据要跟着改，不能静默失效",
+      Number.isNaN(declared.total) || Number.isNaN(declared.loaded),
+      `标题里读不到总计/当前列表数：${declared.text}`,
     ).toBe(false);
-    await expect(waitingSection(page).locator("li")).toHaveCount(declared);
+    await expect(waitingSection(page).locator("li")).toHaveCount(declared.loaded);
+    await expect(waitingSection(page).getByText("没有排队中的条目。")).toBeVisible();
   });
 
   test("跑动中最多一张卡（多个 RUNNING 也不许叠成两屏）", async ({ page }) => {
@@ -154,7 +163,7 @@ test.describe("队列与运行屏 @critical", () => {
 
     await openQueue(page);
     await expect(waitingSection(page).locator("li")).toHaveCount(3);
-    await expect(waitingSection(page).getByText("排队中（3）")).toBeVisible();
+    await expect(waitingSection(page).getByText("排队中（总计 3 · 当前列表 3）")).toBeVisible();
 
     /* 读**铺出来的顺序**（DOM 顺序），不是读某一条的文案 —— 判据正是「谁在前」。
        每行前面那个「第 N 位」是用户据以估算的读数，与行的位置必须一致。 */

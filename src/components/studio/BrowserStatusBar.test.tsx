@@ -320,6 +320,7 @@ describe("BrowserStatusBar 地址栏复制（ISSUE #4810）", () => {
      * 写入断言放在亮起之后：闪现只在 onSuccess 里发生，能亮就说明写入已发生。 */
     await waitFor(() => {
       expect(screen.getByText("已复制")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /已复制.*localhost/ })).toBeInTheDocument();
     });
     expect(writeText).toHaveBeenCalledWith(window.location.href);
   });

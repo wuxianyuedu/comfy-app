@@ -17,7 +17,6 @@ export type A11yKnownFinding = { rule: string; scene: string };
 export const A11Y_PAGES_KNOWN: { findings: Array<A11yKnownFinding> } = {
   findings: [
     { scene: "/", rule: "color-contrast" },
-    { scene: "/", rule: "label-content-name-mismatch" },
     { scene: "/models", rule: "color-contrast" },
     { scene: "/workshop", rule: "color-contrast" },
     { scene: "/settings", rule: "color-contrast" },

@@ -85,10 +85,10 @@ describe("QueueFloatingPanel", () => {
     const user = userEvent.setup();
     renderPanel(view());
 
-    expect(screen.getByRole("button", { name: "执行总控：空闲" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "执行总控：空闲 CPU 32%" })).toBeInTheDocument();
     expect(screen.getByText("CPU 32%")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "执行总控：空闲" }));
+    await user.click(screen.getByRole("button", { name: "执行总控：空闲 CPU 32%" }));
 
     expect(screen.getByText("执行总控")).toBeInTheDocument();
     expect(screen.getByText("系统资源")).toBeInTheDocument();
@@ -122,7 +122,9 @@ describe("QueueFloatingPanel", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: "执行总控：运行中 · 排队 3" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "执行总控：运行中 · 排队 3 CPU 32%" }),
+    ).toBeInTheDocument();
   });
 
   it("非主应用页签时隐藏悬浮入口", () => {
