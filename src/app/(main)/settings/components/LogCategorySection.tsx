@@ -55,6 +55,7 @@ export function LogCategorySection() {
         （文件照常记录，仅面板隐藏），按来源筛选时也会跳过被关掉的分类。改动即时生效、
         无需重启，并自动记住。
       </p>
+      <div className="text-ink/90 mb-2 text-sm font-medium">显示的日志来源</div>
       <ul className="flex flex-col gap-1">
         {LOG_CATEGORY_FILTERS.map((category) => {
           const on = enabled[category] !== false;
@@ -118,23 +119,24 @@ export function LogCategorySection() {
             </RadioGroupItem>
           ))}
         </RadioGroup>
-        <div className={`${SETTINGS_ROW_CLASS} mt-3 flex items-center justify-between gap-4 px-0`}>
-          <div className="min-w-0">
-            <div className="text-ink/90 text-sm font-medium">显示元信息列</div>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-              行头的时刻、级别、位置与来源。想框选复制多条纯正文时可以关掉；
-              面板右上角的眼睛按钮也能随时切。
-            </p>
+        <div className="border-border-subtle mt-4 border-t pt-4">
+          <div className="text-ink/90 text-sm font-medium">显示元信息列</div>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+            行头的时刻、级别、位置与来源。想框选复制多条纯正文时可以关掉；
+            面板右上角的眼睛按钮也能随时切。
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-4">
+            <span className="text-muted-foreground text-xs">在日志面板显示行头元信息</span>
+            <Switch
+              aria-label="日志元信息列显示开关"
+              checked={columns === "full"}
+              className="shrink-0"
+              onCheckedChange={(checked) => {
+                setLogColumns(checked ? "full" : "message-only");
+              }}
+              size="sm"
+            />
           </div>
-          <Switch
-            aria-label="日志元信息列显示开关"
-            checked={columns === "full"}
-            className="shrink-0"
-            onCheckedChange={(checked) => {
-              setLogColumns(checked ? "full" : "message-only");
-            }}
-            size="sm"
-          />
         </div>
       </div>
     </SettingsCard>
