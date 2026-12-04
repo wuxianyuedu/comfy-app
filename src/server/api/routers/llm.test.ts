@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RemoteModelAdaptersDoc } from "~/lib/workshop/remote-model-adapter";
 
-const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => ({
+const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel } = vi.hoisted(() => ({
   llmServer: {
     getConfigForClient: vi.fn(() => ({
       provider: "remote",
@@ -76,6 +76,50 @@ const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => 
   shell: {
     isDevCheckout: vi.fn(() => true),
   },
+  /* #5764 的两个口（预览 / 真实测试）走同一条 api-channel.server 通道，
+   * 这里只桩掉"出网"那一层：路由自己的拼装与错误分类仍按真代码跑。 */
+  apiChannel: {
+    previewImageRequestViaApi: vi.fn((_req: { mode: string; model: string }) =>
+      Promise.resolve({
+        body: { model: "gpt-x", prompt: "test" },
+        durationMs: null,
+        endpoint: "https://api.example/v1/images/generations",
+        excerpt: null,
+        ok: true,
+        phase: "image",
+        status: null,
+      }),
+    ),
+    previewVideoSubmitViaApi: vi.fn((_req: { mode: string; model: string }) =>
+      Promise.resolve({
+        body: { model: "gpt-x", prompt: "test" },
+        durationMs: null,
+        endpoint: "https://api.example/v1/videos",
+        excerpt: null,
+        ok: true,
+        phase: "video-submit",
+        status: null,
+      }),
+    ),
+    generateImageViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
+      opts?.debug?.({
+        body: { model: "gpt-x", prompt: "test" },
+        endpoint: "https://api.example/v1/images/generations",
+        excerpt: { data: [{ url: "https://cdn.example/a.png" }] },
+        status: 200,
+      });
+      return Promise.resolve("https://cdn.example/a.png");
+    }),
+    submitVideoViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
+      opts?.debug?.({
+        body: { model: "gpt-x", prompt: "test" },
+        endpoint: "https://api.example/v1/videos",
+        excerpt: { id: "task-1" },
+        status: 200,
+      });
+      return Promise.resolve({ remoteTaskId: "task-1" });
+    }),
+  },
 }));
 
 vi.mock("~/server/db", async () => {
@@ -109,6 +153,12 @@ vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
 }));
 vi.mock("~/lib/shell/dev-checkout.server", () => ({
   isDevCheckout: shell.isDevCheckout,
+}));
+vi.mock("~/lib/workshop/api-channel.server", () => ({
+  generateImageViaApi: apiChannel.generateImageViaApi,
+  previewImageRequestViaApi: apiChannel.previewImageRequestViaApi,
+  previewVideoSubmitViaApi: apiChannel.previewVideoSubmitViaApi,
+  submitVideoViaApi: apiChannel.submitVideoViaApi,
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
@@ -968,6 +1018,73 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
   it("远端模型取不到或没有地址 → NOT_FOUND", async () => {
     expect(await codeOf(caller().chatTest({ name: "nope", local: false, prompt: "ping" }))).toBe(
       "NOT_FOUND",
+    );
+  });
+});
+
+describe("workshopAdaptersPreview / workshopAdaptersTest —— 联调验证两个口（#5764）", () => {
+  it("预览：图像模式走 previewImageRequestViaApi，返回端点与请求体且 ok=true", async () => {
+    const res = await caller().workshopAdaptersPreview({ model: "gpt-x", mode: "TXT2IMG" });
+    expect(res).toMatchObject({
+      ok: true,
+      row: { endpoint: "https://api.example/v1/images/generations" },
+    });
+    const forwarded = apiChannel.previewImageRequestViaApi.mock.calls.at(-1)?.[0];
+    expect(forwarded).toMatchObject({ model: "gpt-x", mode: "TXT2IMG" });
+    expect(apiChannel.previewVideoSubmitViaApi).not.toHaveBeenCalled();
+  });
+
+  it("预览：视频模式走 previewVideoSubmitViaApi（模式码而非展示分类决定通道）", async () => {
+    const res = await caller().workshopAdaptersPreview({ model: "gpt-x", mode: "I2V" });
+    expect(res).toMatchObject({ ok: true, row: { endpoint: "https://api.example/v1/videos" } });
+    expect(apiChannel.previewVideoSubmitViaApi).toHaveBeenCalledTimes(1);
+    expect(apiChannel.previewImageRequestViaApi).not.toHaveBeenCalled();
+  });
+
+  it("预览：解析失败折成 ok=false + 可读文案，不把异常抛给调用方", async () => {
+    apiChannel.previewImageRequestViaApi.mockRejectedValueOnce(new Error("模型未配置地址"));
+    const res = await caller().workshopAdaptersPreview({ model: "gpt-x", mode: "TXT2IMG" });
+    expect(res).toEqual({ ok: false, error: "模型未配置地址" });
+  });
+
+  it("真实测试：图像链路把端点 / 请求体 / 产物地址一起回给测试页", async () => {
+    const res = await caller().workshopAdaptersTest({ model: "gpt-x", mode: "TXT2IMG" });
+    expect(res).toMatchObject({
+      ok: true,
+      kind: "image",
+      endpoint: "https://api.example/v1/images/generations",
+      status: 200,
+      extracted: "https://cdn.example/a.png",
+    });
+  });
+
+  it("真实测试：失败按消息与状态码归类（鉴权 / 端点 / 请求体 / 产物提取）", async () => {
+    const cases: Array<[number | null, string, string]> = [
+      [401, "Unauthorized", "鉴权"],
+      [null, "connect ECONNREFUSED", "端点"],
+      [400, "invalid required field", "请求体"],
+      [200, "未找到图片端口", "产物提取"],
+      [502, "boom", "响应结构"],
+    ];
+    for (const [status, message, kind] of cases) {
+      apiChannel.generateImageViaApi.mockImplementationOnce(
+        (_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
+          opts?.debug?.({ body: {}, endpoint: "https://api.example/v1", status });
+          return Promise.reject(new Error(message));
+        },
+      );
+      // oxlint-disable-next-line no-await-in-loop -- 逐轮 await 以保持断言顺序与桩状态
+      const res = await caller().workshopAdaptersTest({ model: "gpt-x", mode: "TXT2IMG" });
+      expect(res).toMatchObject({ ok: false, errorKind: kind, status });
+    }
+  });
+
+  it("两个口都要求 model / mode 非空（空串在闸上就是 BAD_REQUEST，不进通道）", async () => {
+    expect(await codeOf(caller().workshopAdaptersPreview({ model: "", mode: "TXT2IMG" }))).toBe(
+      "BAD_REQUEST",
+    );
+    expect(await codeOf(caller().workshopAdaptersTest({ model: "gpt-x", mode: "" }))).toBe(
+      "BAD_REQUEST",
     );
   });
 });

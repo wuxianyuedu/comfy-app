@@ -420,8 +420,8 @@ describe("mode-contract-defaults.json：完整基线（#3603）", () => {
   });
 });
 
-describe("parseRemoteModeAdapters：固定值字段（#3590）", () => {
-  it("constants 原样读回：field trim、空 field 丢行、同名字段留先到的", () => {
+describe("parseRemoteModeAdapters：固定值字段（#3590/#5765）", () => {
+  it("constants 保留类型：field trim、空 field 丢行、同名字段留先到的", () => {
     const out = parseRemoteModeAdapters([
       {
         mode: "t2v",
@@ -431,6 +431,8 @@ describe("parseRemoteModeAdapters：固定值字段（#3590）", () => {
           { field: "mode", value: "keyframe" },
           { field: "", value: "x" },
           { field: "size", value: 720 },
+          { field: "enabled", value: false },
+          { field: "empty", value: null },
           "bad-row",
         ],
       },
@@ -438,7 +440,9 @@ describe("parseRemoteModeAdapters：固定值字段（#3590）", () => {
     expect(out).toHaveLength(1);
     expect(out[0]!.constants).toEqual([
       { field: "mode", value: "text" },
-      { field: "size", value: "720" },
+      { field: "size", value: 720 },
+      { field: "enabled", value: false },
+      { field: "empty", value: null },
     ]);
   });
 

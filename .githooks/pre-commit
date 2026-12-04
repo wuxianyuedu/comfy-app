@@ -281,7 +281,7 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 任一条目没有可读理由 ⇒ 红（「历史遗留」不是理由）。
   # 为什么在 D0：纯读文件 + 正则，零网络、零子进程，实测 < 0.3s；而豁免要在
   # **引入它的那一笔**上被拦 —— 挪到平台侧就是让下一个动那个文件的人替它付账。
-  run "`@ts-nocheck` 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
+  run "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
