@@ -4,7 +4,8 @@
 // 规则，交互一律通过 controller.actions 上抛。
 
 import React, { useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
+import { EmptyState } from "~/components/ui/empty-state";
 import { ErrorBoundary } from "~/components/ui/error-boundary";
 import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
 
@@ -162,11 +163,14 @@ export function WorkflowLibraryDetailView({
 
   if (!workflow) {
     return (
-      <div className="text-ink-fainter flex h-full flex-col items-center justify-center">
-        <div className="border-border bg-subtle mb-3 flex size-16 items-center justify-center rounded-2xl border">
-          <ExternalLink className="size-7 opacity-40" />
-        </div>
-        <p className="text-sm">在左侧选择一个工作流查看详情</p>
+      <div className="flex h-full items-center justify-center p-6">
+        <EmptyState
+          description="详情显示所选工作流的画布预览、参数与操作；在左侧点一条即可打开。"
+          icon={MousePointerClick}
+          minHeightClass="min-h-0"
+          title="未选中工作流"
+          variant="panel"
+        />
       </div>
     );
   }

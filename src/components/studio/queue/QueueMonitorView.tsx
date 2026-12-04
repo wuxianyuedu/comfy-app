@@ -388,9 +388,21 @@ function QueueListFooter({ c }: { c: QueueMonitorController }) {
           ) : null}
         </>
       ) : (
-        <span className="text-danger-strong text-xs" role="alert">
-          任务加载失败
-        </span>
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          <span className="text-danger-strong text-xs">
+            任务加载失败（可能是服务未启动或网络中断）。
+          </span>
+          <Button
+            className="h-auto rounded-lg px-2.5 py-1"
+            onClick={() => {
+              void c.refresh(true);
+            }}
+            size="xs"
+            variant="outline"
+          >
+            重试
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -398,6 +410,7 @@ function QueueListFooter({ c }: { c: QueueMonitorController }) {
 
 function QueueListSections({
   c,
+  filterLabel,
   handleCancel,
   handleCopy,
   handleMoveToPosition,
@@ -406,6 +419,7 @@ function QueueListSections({
   handleOpenLog,
   handleRetry,
   handleToggleParams,
+  onClearFilter,
   queued,
   queuedRows,
   recent,
@@ -413,6 +427,7 @@ function QueueListSections({
   totalQueueEtaText,
 }: {
   c: QueueMonitorController;
+  filterLabel: string | null;
   handleCancel: (row: QueueRow) => void;
   handleCopy: (row: QueueRow) => void;
   handleMoveToPosition: (row: QueueRow, position: number) => void;
@@ -421,6 +436,7 @@ function QueueListSections({
   handleOpenLog: (row: QueueRow) => void;
   handleRetry: (row: QueueRow) => void;
   handleToggleParams: (id: string) => void;
+  onClearFilter: () => void;
   queued: Array<{ position: number | null; row: QueueRow }>;
   queuedRows: Array<{ etaText?: string; leading?: string; row: QueueRow }>;
   recent: Array<QueueRow>;
@@ -458,10 +474,24 @@ function QueueListSections({
             selectedIds={c.selectedIds}
           />
         ) : (
-          <p className="text-ink-fainter flex items-center gap-1.5 text-xs">
-            <ListOrdered aria-hidden className="size-3.5" />
-            没有排队中的条目。提交新任务后它会出现在这里，位次按提交先后排。
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-ink-fainter flex items-center gap-1.5 text-xs">
+              <ListOrdered aria-hidden className="size-3.5" />
+              {filterLabel
+                ? `在「${filterLabel}」下没有排队中的条目。`
+                : "没有排队中的条目。提交新任务后它会出现在这里，位次按提交先后排。"}
+            </p>
+            {filterLabel ? (
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                onClick={onClearFilter}
+                size="xs"
+                variant="outline"
+              >
+                清除筛选
+              </Button>
+            ) : null}
+          </div>
         )}
       </section>
 
@@ -488,11 +518,22 @@ function QueueListSections({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-ink-fainter text-xs">
-              {c.todayOnly
-                ? "今日没有跑完的任务。"
-                : "还没有跑完过的任务。完整历史在侧栏「历史」里看。"}
+              {filterLabel
+                ? `在「${filterLabel}」下还没有跑完过的任务。`
+                : c.todayOnly
+                  ? "今日没有跑完的任务。"
+                  : "还没有跑完过的任务。完整历史在侧栏「历史」里看。"}
             </p>
-            {c.todayOnly && (
+            {filterLabel ? (
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                onClick={onClearFilter}
+                size="xs"
+                variant="outline"
+              >
+                清除筛选
+              </Button>
+            ) : c.todayOnly ? (
               <Button
                 className="h-auto rounded-lg px-2.5 py-1"
                 onClick={c.clearTodayFilter}
@@ -501,11 +542,92 @@ function QueueListSections({
               >
                 查看全部时间
               </Button>
-            )}
+            ) : null}
           </div>
         )}
       </section>
     </>
+  );
+}
+
+function QueueRunningSection({
+  c,
+  keepIds,
+  offlineNote,
+  running,
+  runningHint,
+  runningRows,
+}: {
+  c: QueueMonitorController;
+  keepIds: Set<string>;
+  offlineNote: string;
+  running: QueueMonitorController["running"];
+  runningHint: { description: string; title: string };
+  runningRows: QueueMonitorController["runningRows"];
+}) {
+  return (
+    <section aria-labelledby="queue-running-heading">
+      <SectionHeading id="queue-running-heading">跑动中</SectionHeading>
+      {running !== null && keepIds.has(running.id) ? (
+        <RunningCard c={c} running={running} />
+      ) : running === null && runningRows.length > 0 ? (
+        <ol className="flex flex-col gap-3">
+          {runningRows.map((row) => (
+            <li className="bg-card border-border rounded-2xl border p-4" key={row.id}>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="text-ink-bright min-w-0 flex-1 text-sm font-semibold">
+                  <TruncatedText className="block truncate">
+                    {displayValue(row.workflowName, {
+                      fallback: "（未知工作流）",
+                    })}
+                  </TruncatedText>
+                </h3>
+                <StatusBadge label={taskStatusLabel("RUNNING")} status="RUNNING" />
+              </div>
+              <ProgressBar className="mt-3" label="采样进度" value={row.progress} />
+              <p className="text-ink-fainter mt-2 text-xs">{offlineNote}</p>
+              <div className="mt-3 flex justify-end gap-1">
+                <Button
+                  aria-label="查看正在跑这条的执行日志"
+                  className="h-auto gap-1"
+                  onClick={() => {
+                    c.openLog({
+                      id: row.id,
+                      workflowName: row.workflowName,
+                      status: row.status,
+                      error: row.error,
+                    });
+                  }}
+                  size="xs"
+                  variant="ghost"
+                >
+                  日志
+                </Button>
+                <Button
+                  aria-label="取消正在跑的这条"
+                  className="border-border rounded-lg"
+                  disabled={c.isBusy(row.id)}
+                  onClick={() => {
+                    c.cancel(row.id, row.workflowName, row.status);
+                  }}
+                  size="xs"
+                  variant="outline"
+                >
+                  {c.isBusy(row.id) ? "处理中" : "取消这条"}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <EmptyState
+          description={runningHint.description}
+          minHeightClass="min-h-30"
+          title={runningHint.title}
+          variant="hint"
+        />
+      )}
+    </section>
   );
 }
 
@@ -683,12 +805,26 @@ export const QueueMonitorView = memo(function QueueMonitorView({
       )}
 
       {c.loadError !== null && c.loadError !== "" ? (
-        <EmptyState
-          className="mb-6"
-          description="读不到任务记录时不沿用旧数据 —— 把已经结束的条目显示成还在跑，比读到空更坏。"
-          title={c.loadError}
-          variant="hint"
-        />
+        <div className="mb-6" role="alert">
+          <EmptyState
+            className="mb-0"
+            description="读不到任务记录时不沿用旧数据 —— 把已经结束的条目显示成还在跑，比读到空更坏。可能是服务未启动或网络中断。"
+            title={c.loadError}
+            variant="hint"
+          />
+          <div className="mt-2">
+            <Button
+              className="h-auto rounded-lg px-2.5 py-1"
+              onClick={() => {
+                void c.refresh(true);
+              }}
+              size="xs"
+              variant="outline"
+            >
+              重试
+            </Button>
+          </div>
+        </div>
       ) : null}
       {/* 离线且还有任务：横幅说明「不会开始」，列表照常铺开（数据来自本地库） */}
       {!c.online && hasAny ? (
@@ -793,71 +929,18 @@ export const QueueMonitorView = memo(function QueueMonitorView({
               todayOnly={c.todayOnly}
               total={c.total}
             />
-            <section aria-labelledby="queue-running-heading">
-              <SectionHeading id="queue-running-heading">跑动中</SectionHeading>
-              {running !== null && keepIds.has(running.id) ? (
-                <RunningCard c={c} running={running} />
-              ) : running === null && runningRows.length > 0 ? (
-                <ol className="flex flex-col gap-3">
-                  {runningRows.map((row) => (
-                    <li className="bg-card border-border rounded-2xl border p-4" key={row.id}>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <h3 className="text-ink-bright min-w-0 flex-1 text-sm font-semibold">
-                          <TruncatedText className="block truncate">
-                            {displayValue(row.workflowName, {
-                              fallback: "（未知工作流）",
-                            })}
-                          </TruncatedText>
-                        </h3>
-                        <StatusBadge label={taskStatusLabel("RUNNING")} status="RUNNING" />
-                      </div>
-                      <ProgressBar className="mt-3" label="采样进度" value={row.progress} />
-                      <p className="text-ink-fainter mt-2 text-xs">{offlineNote}</p>
-                      <div className="mt-3 flex justify-end gap-1">
-                        <Button
-                          aria-label="查看正在跑这条的执行日志"
-                          className="h-auto gap-1"
-                          onClick={() => {
-                            c.openLog({
-                              id: row.id,
-                              workflowName: row.workflowName,
-                              status: row.status,
-                              error: row.error,
-                            });
-                          }}
-                          size="xs"
-                          variant="ghost"
-                        >
-                          日志
-                        </Button>
-                        <Button
-                          aria-label="取消正在跑的这条"
-                          className="border-border rounded-lg"
-                          disabled={c.isBusy(row.id)}
-                          onClick={() => {
-                            c.cancel(row.id, row.workflowName, row.status);
-                          }}
-                          size="xs"
-                          variant="outline"
-                        >
-                          {c.isBusy(row.id) ? "处理中" : "取消这条"}
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <EmptyState
-                  description={runningHint.description}
-                  minHeightClass="min-h-30"
-                  title={runningHint.title}
-                  variant="hint"
-                />
-              )}
-            </section>
+            <QueueRunningSection
+              c={c}
+              keepIds={keepIds}
+              offlineNote={offlineNote}
+              running={running}
+              runningHint={runningHint}
+              runningRows={runningRows}
+            />
 
             <QueueListSections
               c={c}
+              filterLabel={tree.activeLabel}
               handleCancel={handleCancel}
               handleCopy={handleCopy}
               handleMoveToPosition={handleMoveToPosition}
@@ -866,6 +949,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
               handleOpenLog={handleOpenLog}
               handleRetry={handleRetry}
               handleToggleParams={handleToggleParams}
+              onClearFilter={tree.clear}
               queued={queued}
               queuedRows={queuedRows}
               recent={recent}

@@ -6,7 +6,7 @@
  * 运行态与启动日志归本页；运行时整块交接、不复制实现，避免两份状态漂移。
  * 启动不再「先保存草稿再拉起」：本页无草稿，服务端按库里那一行拉起；视图写出将按哪条路径启动（instance）。 */
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { fireAndForget, runAsyncAction } from "~/lib/async-action";
@@ -69,6 +69,10 @@ export function useComfyuiControl() {
   const [comfyStopping, setComfyStopping] = useState(false);
   const [comfyOpening, setComfyOpening] = useState(false);
   const [comfyFreeing, setComfyFreeing] = useState(false);
+  const [lastActionError, setLastActionError] = useState<{
+    action: "start" | "stop" | "unload" | "unloadCache";
+    message: string;
+  } | null>(null);
 
   /* 页签隐藏时不轮询、不挂长轮询（ISSUE #4598）：disabled 期间查询不发请求，
    * refetchInterval 停摆，SSE 一起摘下；切回当前页时 enabled 翻真、数据过
@@ -126,7 +130,15 @@ export function useComfyuiControl() {
           return result;
         },
         {
-          report: (kind, text) => (kind === "ok" ? toast.success(text) : toast.error(text)),
+          report: (kind, text) => {
+            if (kind === "ok") {
+              setLastActionError(null);
+              toast.success(text);
+              return;
+            }
+            setLastActionError({ action: "start", message: text });
+            toast.error(text);
+          },
           failureText: "启动 ComfyUI 失败",
         },
       );
@@ -145,7 +157,15 @@ export function useComfyuiControl() {
           return result;
         },
         {
-          report: (kind, text) => (kind === "ok" ? toast.success(text) : toast.error(text)),
+          report: (kind, text) => {
+            if (kind === "ok") {
+              setLastActionError(null);
+              toast.success(text);
+              return;
+            }
+            setLastActionError({ action: "stop", message: text });
+            toast.error(text);
+          },
           failureText: "关闭 ComfyUI 失败",
         },
       );
@@ -170,7 +190,18 @@ export function useComfyuiControl() {
             return result;
           },
           {
-            report: (kind, text) => (kind === "ok" ? toast.success(text) : toast.error(text)),
+            report: (kind, text) => {
+              if (kind === "ok") {
+                setLastActionError(null);
+                toast.success(text);
+                return;
+              }
+              setLastActionError({
+                action: freeMemory ? "unloadCache" : "unload",
+                message: text,
+              });
+              toast.error(text);
+            },
             failureText: freeMemory ? "卸载模型和执行缓存失败" : "卸载模型失败",
           },
         );
@@ -283,6 +314,31 @@ export function useComfyuiControl() {
   });
 
   const status = comfyStatusQ.data;
+  const prevUpRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const up = status?.up ?? null;
+    if (prevUpRef.current !== null && up !== prevUpRef.current) {
+      setLastActionError(null);
+    }
+    prevUpRef.current = up;
+  }, [status?.up]);
+
+  const retryLastAction = useCallback(async () => {
+    if (!lastActionError) return;
+    if (lastActionError.action === "start") {
+      await startComfy();
+      return;
+    }
+    if (lastActionError.action === "stop") {
+      await stopComfy();
+      return;
+    }
+    if (lastActionError.action === "unload") {
+      await unloadModels();
+      return;
+    }
+    await unloadModelsWithCache();
+  }, [lastActionError, startComfy, stopComfy, unloadModels, unloadModelsWithCache]);
 
   return {
     /** 运行态（四态投影见 `comfyui-control-config`）。 */
@@ -309,6 +365,8 @@ export function useComfyuiControl() {
     browserOpening: openComfyInBrowserAction.busy,
     /** 卸载动作进行中（两档共享，互斥禁用）。 */
     freeing: comfyFreeing,
+    /** 最近一次启动/关闭/卸载失败（#5939）：常驻在状态卡里，不只靠 toast。 */
+    lastActionError,
     /** ComfyUI 队列里正在执行 / 等待的任务数（确认弹窗的后果文案读它）。 */
     queuePending: comfyQueue.comfy.pending ?? 0,
     queueRunning: comfyQueue.comfy.running ?? 0,
@@ -320,6 +378,7 @@ export function useComfyuiControl() {
     unloadModelsWithCache,
     openComfy,
     openComfyInBrowser,
+    retryLastAction,
     /** 「立刻再问一次」—— 状态本身事件驱动，这颗是「我不信刚才那一拍」的出口。 */
     refreshStatus: async () => {
       await comfyStatusQ.refetch();

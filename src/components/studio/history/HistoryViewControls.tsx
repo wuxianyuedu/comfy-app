@@ -100,7 +100,7 @@ export function HistoryViewControls({
         </span>
       </div>
 
-      {/* 悬停显示（实验）：非悬停时收起错误条与动作排，悬停 / 聚焦才展开。 */}
+      {/* 悬停显示（实验）：非悬停时收起错误条与动作排，悬停 / 聚焦 / 点按才展开。 */}
       <div className="border-border-subtle bg-subtle flex items-center gap-2 rounded-lg border px-2 py-1">
         <Switch
           aria-label="悬停时才显示错误与操作按钮（实验）"
@@ -112,7 +112,7 @@ export function HistoryViewControls({
           size="sm"
         />
         <Label className="text-ink-muted text-2xs" htmlFor="history-hover-reveal">
-          悬停显示错误与按钮（实验）
+          悬停显示错误与按钮（实验，触屏点“显示操作”）
         </Label>
       </div>
     </div>

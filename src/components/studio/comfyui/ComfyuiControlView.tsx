@@ -22,6 +22,12 @@ import { SettingsCard } from "~/components/ui/settings-card";
 import { Hint } from "~/components/ui/hint";
 import { RuntimeLogBox } from "~/components/studio/logs/RuntimeLogBox";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
+import {
   STATUS_ACTIONS_CLASS,
   STATUS_TEXT_CLASS,
   StatusButton,
@@ -151,87 +157,117 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               </span>
             </Hint>
           ) : null}
-          <div className={STATUS_ACTIONS_CLASS}>
-            {/* 「打开查看 / 在浏览器打开」是运行中的主行动。按钮权重随运行态走
-                （ISSUE #4872）：运行中 / 探测中是紫色实心（探测中允许点一下，
-                openComfy 会先取一份新鲜状态再打开，ISSUE #339）；**未运行**时
-                这两颗禁用、降为幽灵档 —— 实心档禁用后仍是饱和紫，读起来像
-                「能点」，而此刻唯一有意义的动作是「启动」。 */}
-            <StatusButton
-              disabled={c.opening || (!running && c.status?.probing !== true)}
-              onClick={() => {
-                void c.openComfy();
-              }}
-              variant={running || c.status?.probing === true ? "primary-solid" : "ghost"}
-            >
-              {c.opening ? "打开中…" : "打开查看"}
-            </StatusButton>
-            {/* 并列出口：同一地址再交给系统默认浏览器（放大看/装插件/多屏），页签内嵌照旧。
-                地址由服务端自己探（comfyOpen），不采信界面缓存的旧 base；禁用口径与
-                配色档位同「打开查看」。 */}
-            <StatusButton
-              disabled={c.browserOpening || (!running && c.status?.probing !== true)}
-              onClick={() => {
-                void c.openComfyInBrowser();
-              }}
-              variant={running || c.status?.probing === true ? "primary-solid" : "ghost"}
-            >
-              {c.browserOpening ? "打开中…" : "在浏览器打开"}
-            </StatusButton>
-            {/* 按钮权重（ISSUE #4631 / #4872）：运行中「启动」是低频动作走幽灵档
-                （主题紫实心给「打开查看 / 在浏览器打开」）；**未运行**时它是唯一
-                有意义的动作，提为紫色实心。「关闭」恒为危险浅红档，两颗仍互斥禁用。 */}
-            <StatusButton
-              /* 已配置路径才允许启动：`comfyStart` 会拿库里的路径去 spawn，
-                空路径的失败文案（服务端给的）不如这里提前说清去哪配。 */
-              disabled={busy || running || (!!c.instance && !c.instance.pathConfigured)}
-              onClick={() => {
-                void c.startComfy();
-              }}
-              variant={running || c.status?.probing === true ? "ghost" : "primary-solid"}
-            >
-              {c.starting || c.status?.starting === true ? "启动中…" : "启动 ComfyUI"}
-            </StatusButton>
-            <StatusButton
-              disabled={busy || !running}
-              onClick={() => {
-                setConfirmAction("stop");
-              }}
-              variant="danger"
-            >
-              {c.stopping || c.status?.stopping === true ? "关闭中…" : "关闭 ComfyUI"}
-            </StatusButton>
-            {runningHint === null ? null : (
-              <span aria-live="polite" className="text-warning-strong text-2xs" role="status">
-                {runningHint}
-              </span>
-            )}
-            {/* 卸载模型两档（ISSUE #4637）：把 ComfyUI 自己菜单里的「卸载模型 /
-                卸载模型和执行缓存」搬到页上当按钮 —— 免得为释放显存专门切进
-                ComfyUI 页签翻菜单。维护性动作走 outline 档，与主行动（紫实心）、
-                低频「启动」（幽灵）、危险「关闭」（浅红）分层；只有明确运行中才
-                可点（对没在跑的实例发 /free 只会得到连接失败），卸载进行中两颗
-                一起禁用（共用一份 freeing，避免并发发两份请求）。 */}
-            <StatusButton
-              disabled={busy || c.freeing || !running}
-              onClick={() => {
-                setConfirmAction("unload");
-              }}
-              variant="outline"
-            >
-              卸载模型
-            </StatusButton>
-            <StatusButton
-              disabled={busy || c.freeing || !running}
-              onClick={() => {
-                setConfirmAction("unloadCache");
-              }}
-              variant="outline"
-            >
-              卸载模型和执行缓存
-            </StatusButton>
+          <div className="flex flex-col gap-3">
+            {/* 动作分组（#5939）：主行动 / 生命周期 / 维护分开，避免六枚同排同权重。 */}
+            <div className={STATUS_ACTIONS_CLASS}>
+              <StatusButton
+                disabled={c.opening || (!running && c.status?.probing !== true)}
+                onClick={() => {
+                  void c.openComfy();
+                }}
+                variant={running || c.status?.probing === true ? "primary-solid" : "ghost"}
+              >
+                {c.opening ? "打开中…" : "打开查看"}
+              </StatusButton>
+              <StatusButton
+                disabled={c.browserOpening || (!running && c.status?.probing !== true)}
+                onClick={() => {
+                  void c.openComfyInBrowser();
+                }}
+                variant={running || c.status?.probing === true ? "primary-solid" : "ghost"}
+              >
+                {c.browserOpening ? "打开中…" : "在浏览器打开"}
+              </StatusButton>
+            </div>
+
+            <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
+              <StatusButton
+                /* 已配置路径才允许启动：`comfyStart` 会拿库里的路径去 spawn，
+                  空路径的失败文案（服务端给的）不如这里提前说清去哪配。 */
+                disabled={busy || running || (!!c.instance && !c.instance.pathConfigured)}
+                onClick={() => {
+                  void c.startComfy();
+                }}
+                variant={running || c.status?.probing === true ? "ghost" : "primary-solid"}
+              >
+                {c.starting || c.status?.starting === true ? "启动中…" : "启动 ComfyUI"}
+              </StatusButton>
+              <StatusButton
+                disabled={busy || !running}
+                onClick={() => {
+                  setConfirmAction("stop");
+                }}
+                variant="danger"
+              >
+                {c.stopping || c.status?.stopping === true ? "关闭中…" : "关闭 ComfyUI"}
+              </StatusButton>
+            </div>
+
+            <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      className="border-border text-ink-muted hover:text-ink-strong h-auto rounded-lg px-3 py-1.5"
+                      disabled={busy || c.freeing || !running}
+                      size="xs"
+                      variant="outline"
+                    />
+                  }
+                >
+                  {c.freeing ? "释放中…" : "释放资源"}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    disabled={busy || c.freeing || !running}
+                    onClick={() => {
+                      setConfirmAction("unload");
+                    }}
+                  >
+                    卸载模型（仅释放模型显存）
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={busy || c.freeing || !running}
+                    onClick={() => {
+                      setConfirmAction("unloadCache");
+                    }}
+                  >
+                    卸载模型和执行缓存（额外释放执行缓存）
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {runningHint === null ? null : (
+                <span aria-live="polite" className="text-warning-strong text-2xs" role="status">
+                  {runningHint}
+                </span>
+              )}
+            </div>
           </div>
         </div>
+
+        {c.lastActionError ? (
+          <div
+            className="border-danger/30 bg-danger-soft/40 mb-3 rounded-lg border px-3 py-2"
+            role="alert"
+          >
+            <p className="text-danger-strong text-xs leading-relaxed">
+              {c.lastActionError.message}
+            </p>
+            <p className="text-ink-muted text-2xs mt-1 leading-relaxed">
+              可能原因：ComfyUI 未启动、路径/端口配置不正确，或本机服务暂时不可达。
+            </p>
+            <Button
+              className="border-danger/30 text-danger-strong hover:bg-danger-soft mt-2 h-auto gap-1 rounded-lg px-2.5 py-1"
+              onClick={() => {
+                void c.retryLastAction();
+              }}
+              size="xs"
+              variant="outline"
+            >
+              重试
+            </Button>
+          </div>
+        ) : null}
 
         {/* 未配置路径：说清后果 + 给出**唯一**能改它的地方。不做成禁用但不解释的
             按钮 —— 那种形态下用户只会反复点它。 */}

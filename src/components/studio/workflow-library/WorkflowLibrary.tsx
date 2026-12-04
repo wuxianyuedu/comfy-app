@@ -163,7 +163,7 @@ export function WorkflowLibrary() {
           <span className="font-semibold">⚠</span>
           <span className="min-w-0 flex-1">{c.actionError}</span>
           <Button
-            className="text-2xs h-auto shrink-0 rounded-md px-2 py-0.5"
+            className="shrink-0 rounded-md px-2"
             onClick={c.refresh}
             size="xs"
             variant="danger"
@@ -185,7 +185,7 @@ export function WorkflowLibrary() {
             {/* #4464：加载失败横幅同样给重试入口（列表非空时的后台刷新失败，
              *  走不到列表那个「空态 + 重试」）。 */}
             <Button
-              className="text-2xs h-auto shrink-0 rounded-md px-2 py-0.5"
+              className="shrink-0 rounded-md px-2"
               onClick={c.refresh}
               size="xs"
               variant="warning"
