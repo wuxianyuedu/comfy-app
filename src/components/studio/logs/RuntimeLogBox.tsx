@@ -222,7 +222,7 @@ function LogToolbar({
         )}
         {!follow && (
           <Button
-            className="text-2xs h-auto rounded px-2 py-0.5 font-medium"
+            className="text-2xs rounded px-2 font-medium"
             onClick={() => {
               onFollowChange(true);
             }}
@@ -236,19 +236,19 @@ function LogToolbar({
         <Hint label={showTime ? "隐藏每行的时间戳" : "显示每行的时间戳"}>
           <Button
             aria-label={showTime ? "隐藏时间戳" : "显示时间戳"}
-            className="text-2xs h-auto gap-1 rounded px-2 py-0.5"
+            className="text-2xs gap-1 rounded px-2"
             onClick={() => {
               onShowTimeChange(!showTime);
             }}
             size="xs"
             variant="outline"
           >
-            <Clock3 aria-hidden data-icon="inline-start" size={12} />
+            <Clock3 aria-hidden data-icon="inline-start" size={16} />
             {showTime ? "隐藏时间" : "显示时间"}
           </Button>
         </Hint>
         <Button
-          className="text-muted-foreground text-2xs h-auto rounded px-2 py-0.5"
+          className="text-muted-foreground text-2xs rounded px-2"
           onClick={() => {
             void log.refresh();
           }}

@@ -175,6 +175,8 @@ export type SettingsPageController = {
     starting: boolean;
     up: boolean;
   } | null;
+  /** 状态查询失败原因（null = 没有失败）。 */
+  dbStudioStatusError: string | null;
   dbStudioStopping: boolean;
   dismissFlash: () => void;
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
@@ -221,6 +223,8 @@ export type SettingsPageController = {
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
   retry: () => void;
+  /** 重新查询 Drizzle Studio 状态。 */
+  retryDbStudioStatus: () => void;
   saveLlm: () => Promise<void>;
   /**
    * 偏好落库（即时自动保存的失焦/提交出口，成功静默、仅报错提示）。
