@@ -10,6 +10,19 @@ import { useMessageCenterStore } from "./message-center-store";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 
+/* 顶栏与状态栏各有一个铃铛；Dialog 由 store 受控打开、没有包在 Root 内的
+ * DialogTrigger，因此点击时记住真实来源，关闭时只还给那个按钮。
+ * 外部事件打开时没有来源，finalFocus 返回 null，沿用 Base UI 默认恢复。 */
+let opener: HTMLElement | null = null;
+
+export function rememberMessageCenterOpener(element: HTMLElement): void {
+  opener = element;
+}
+
+export function recallMessageCenterOpener(): HTMLElement | null {
+  return opener?.isConnected ? opener : null;
+}
+
 export function MessageCenterButton() {
   const unread = useMessageCenterStore((s) => s.messages.reduce((n, m) => n + (m.read ? 0 : 1), 0));
   const open = useMessageCenterStore((s) => s.open);
@@ -19,11 +32,17 @@ export function MessageCenterButton() {
     <Hint label={`系统消息${unread > 0 ? `（${unread} 条未读）` : ""}，点击全屏查看`}>
       <Button
         aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label={`系统消息${unread > 0 ? `，${unread} 条未读` : ""}`}
         className={`text-2xs relative h-auto gap-1 rounded px-1.5 py-0.5 ${
           open || unread > 0 ? "text-primary" : "text-ink-muted hover:bg-subtle hover:text-ink"
         }`}
-        onClick={toggleOpen}
+        onClick={(event) => {
+          if (!open) {
+            rememberMessageCenterOpener(event.currentTarget);
+          }
+          toggleOpen();
+        }}
         variant="ghost"
       >
         <Bell data-icon="inline-start" size={12} />
