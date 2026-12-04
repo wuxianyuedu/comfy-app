@@ -1,8 +1,6 @@
 "use client";
-/* 影片工坊中栏的预览画布（16:9）：分辨率提示、播放覆盖层、
- * 生成中的品牌渐变进度条、完成后的成片播放器。 */
-import { Button } from "~/components/ui/button";
-import { Hint } from "~/components/ui/hint";
+/* 影片工坊中栏的预览画布（16:9）：分辨率提示、生成中的品牌渐变进度条、
+ * 完成后的成片播放器。没有成片时不伪造播放入口。 */
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import type { FilmStudioController } from "./hooks/use-film-studio";
@@ -12,15 +10,9 @@ import { sizeSpecSummary } from "~/lib/media/size-presets";
 export type FilmStudioPreviewPanelProps = {
   /** 面板只消费这四块控制器读数——按 Pick 收窄，测试桩与复用方都不必背整个控制器。 */
   c: Pick<FilmStudioController, "film" | "size" | "fps" | "running">;
-  isPlaying: boolean;
-  onTogglePlay: () => void;
 };
 
-export function FilmStudioPreviewPanel({
-  c,
-  isPlaying,
-  onTogglePlay,
-}: FilmStudioPreviewPanelProps) {
+export function FilmStudioPreviewPanel({ c }: FilmStudioPreviewPanelProps) {
   /* 知情交付（ISSUE #4609）：部分镜头失败的影片照样合成出片（DONE），预览区
    * 顶部露出缺失说明——缺了几镜、用了几镜，别让用户拿到缺段的片子还当它完整。 */
   const totalShotCount = c.film?.shots.length ?? 0;
@@ -33,38 +25,6 @@ export function FilmStudioPreviewPanel({
       <span className="text-ink-fainter bg-canvas-deep text-3xs absolute top-2.5 left-3 rounded px-2 py-0.5 font-mono">
         {sizeSpecSummary(c.size)} · {c.fps}fps
       </span>
-
-      {/* Play overlay */}
-      <Hint label={isPlaying ? "暂停" : "播放"}>
-        <Button
-          className="border-border-strong flex size-16 items-center justify-center rounded-full border bg-black/45 text-white shadow-lg shadow-black/6 transition-[transform,background-color] hover:scale-105 hover:bg-black/55 active:scale-95 dark:shadow-black/30"
-          onClick={onTogglePlay}
-          variant="ghost"
-        >
-          {isPlaying ? (
-            <svg
-              data-icon="inline-start"
-              fill="currentColor"
-              height="28"
-              viewBox="0 0 24 24"
-              width="28"
-            >
-              <rect height="16" rx="1" width="4" x="6" y="4" />
-              <rect height="16" rx="1" width="4" x="14" y="4" />
-            </svg>
-          ) : (
-            <svg
-              data-icon="inline-start"
-              fill="currentColor"
-              height="28"
-              viewBox="0 0 24 24"
-              width="28"
-            >
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          )}
-        </Button>
-      </Hint>
 
       {/* 影片进度覆盖层（生成中） */}
       {c.film && c.running && (

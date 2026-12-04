@@ -1,40 +1,30 @@
 "use client";
-/* 影片工坊中栏的时间线：标尺 + 播放头 + 视频/字幕/BGM 三条轨道。 */
+/* 影片工坊中栏的时间线：标尺 + 视频/字幕/BGM 三条轨道。
+ * 当前为只读示意，尚未接剪辑 / 播放控制。 */
+import { Music } from "lucide-react";
+
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { VIDEO_CLIPS } from "./film-studio-config";
 
 type FilmStudioTimelineProps = {
   bgmName: string | null;
-  /** 播放头位置（px from timeline left）。 */
-  playheadPos: number;
 };
 
-export function FilmStudioTimeline({ playheadPos, bgmName }: FilmStudioTimelineProps) {
+export function FilmStudioTimeline({ bgmName }: FilmStudioTimelineProps) {
   return (
     <div className="border-border-subtle bg-panel-deep mt-auto rounded-xl border p-3">
-      {/* Time ruler */}
+      {/* Time ruler：明确标注只读，避免把示意当成可拖剪的时间线。 */}
       <div className="mb-2 flex items-center justify-between px-1">
-        <span className="text-ink-fainter text-3xs font-mono">00:00</span>
-        <span className="text-ink-fainter text-3xs font-mono">00:05</span>
-        <span className="text-ink-fainter text-3xs font-mono">00:10</span>
+        <span className="text-ink-fainter text-3xs">时间线示意（只读）</span>
+        <span className="flex items-center gap-4">
+          <span className="text-ink-fainter text-3xs font-mono">00:00</span>
+          <span className="text-ink-fainter text-3xs font-mono">00:05</span>
+          <span className="text-ink-fainter text-3xs font-mono">00:10</span>
+        </span>
       </div>
 
       {/* Tracks container */}
       <div className="relative flex flex-col gap-1">
-        {/* Playhead */}
-        {/* p71-allow:start timeline playhead 红 · 视频剪辑行业的播放头视觉惯例、非错误状态色；走 bg-destructive 会被误读成「这里出错了」 */}
-        <div
-          className="z-base pointer-events-none absolute bottom-0 w-0.5 bg-red-400/80"
-          style={{
-            left: `${Math.min(playheadPos, 600)}px`,
-            top: 0,
-            height: "100%",
-          }}
-        >
-          <div className="absolute -top-1 left-[-7px] h-2.5 w-4 rounded-sm bg-red-400/80" />
-        </div>
-        {/* p71-allow:end */}
-
         {/* Video track */}
         <div className="bg-subtle flex h-11 items-center gap-2 rounded-md px-2">
           <span className="text-ink-faint text-3xs w-12 shrink-0">视频轨</span>
@@ -73,19 +63,12 @@ export function FilmStudioTimeline({ playheadPos, bgmName }: FilmStudioTimelineP
             className="bg-info/20 from-info/20 to-primary-500/20 flex h-6 flex-1 items-center rounded bg-linear-to-r px-2.5"
             style={{ width: "200px" }}
           >
-            <svg
-              className="mr-1.5 shrink-0"
-              fill="none"
-              height="12"
-              stroke="var(--color-primary-strong)"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-              width="12"
-            >
-              <path d="M9 18V5l12-2v13M9 18a3 3 0 01-3-3H3a3 3 0 006 3z" />
-            </svg>
+            <Music
+              aria-hidden
+              className="text-primary-strong mr-1.5 shrink-0"
+              data-icon="inline-start"
+              size={16}
+            />
             <TruncatedText className="text-primary-strong text-4xs truncate">
               {bgmName ?? "背景音乐 · 氛围感配乐"}
             </TruncatedText>

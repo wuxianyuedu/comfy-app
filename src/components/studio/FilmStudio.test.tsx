@@ -7,6 +7,10 @@ import { FilmStudio } from "./FilmStudio";
 /* FilmStudio 通过 vanilla tRPC 客户端拉数，测试里整体替换该模块：
  * 只保留组件挂载路径用到的 skill.list / film.list，其余（create/start/
  * cancel/compose/detail）同样给出桩实现，避免误触发真实网络请求。 */
+vi.mock("./hooks/use-comfy-readiness", () => ({
+  useComfyReadiness: () => ({ connecting: false, online: false }),
+}));
+
 vi.mock("~/trpc/vanilla", () => ({
   vanillaApi: {
     skill: { list: { query: vi.fn().mockResolvedValue({ skills: [] }) } },
@@ -54,11 +58,21 @@ describe("FilmStudio", () => {
     ] as const) {
       expect(screen.getByText(text), `${what}没渲染出来`).toBeInTheDocument();
     }
-    // 三个带可访问名的图标按钮（撤/重做/新增镜头）是键盘与读屏器唯一入口。
-    /* SAFETY: 类型断言已复核 */
-    for (const name of ["撤销", "重做", "新增镜头"] as const) {
-      expect(screen.getByLabelText(name)).toBeInTheDocument();
+    /* 空操作入口必须撤掉（#5957）：没有真实播放 / 编辑历史时，不露出
+     * 「播放」「撤销」「重做」；新增镜头仍是可点击的真实动作。 */
+    expect(screen.getByLabelText("新增镜头")).toBeInTheDocument();
+    for (const name of ["播放", "播放预览", "撤销", "重做"] as const) {
+      expect(screen.queryByLabelText(name)).toBeNull();
     }
+    // 孤儿「时间轴缩放」标签撤掉，时间线明确标注只读。
+    expect(screen.queryByText("时间轴缩放")).toBeNull();
+    expect(screen.getByText("时间线示意（只读）")).toBeInTheDocument();
+    // 状态栏只报可核实条件，不再假称 ComfyUI / 模型 / GPU 就绪。
+    expect(screen.queryByText(/Wan I2V 视频模型就绪/)).toBeNull();
+    expect(screen.getByText(/ComfyUI 未连接/)).toBeInTheDocument();
+    expect(screen.getByText(/未选择视频工作流/)).toBeInTheDocument();
+    // 剧本来源的镜头属性标明是演示数据，不做无效编辑。
+    expect(screen.getByText(/以下为演示镜头，仅供预览/)).toBeInTheDocument();
     // 剧本输入框是这一屏的主动作，空态下也该在。
     expect(screen.getByPlaceholderText("支持一句话自动分镜…")).toBeInTheDocument();
   });
