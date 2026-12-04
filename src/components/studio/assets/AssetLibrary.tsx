@@ -255,7 +255,13 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
       <FilePicker {...uploadPicker.inputProps} />
 
       {/* ── 详情弹窗（完整生成参数） ── */}
-      <AssetDetailModal asset={c.detail} onClose={c.closeDetail} open={c.detailId !== null} />
+      <AssetDetailModal
+        asset={c.detail}
+        detailError={c.detailError}
+        onClose={c.closeDetail}
+        onRetry={c.retryDetail}
+        open={c.detailId !== null}
+      />
 
       {/* ── 资产删除确认（非阻塞，与历史页同一纪律） ── */}
       <ConfirmDialog

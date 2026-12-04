@@ -60,6 +60,8 @@ export type AssetLibraryController = {
   deleting: boolean;
   /** 详情弹层的内容（打开时现取；关闭时为 null）。 */
   detail: AssetDetail | null;
+  /** 详情读取失败的原因（#5982 P0）：null = 没失败或正在重试。非 null 时详情弹窗换错误态。 */
+  detailError: string | null;
   /** 详情弹层正在展示的资产 id。 */
   detailId: string | null;
   detailLoading: boolean;
@@ -77,6 +79,8 @@ export type AssetLibraryController = {
   refresh: () => void;
   /** 待删除目标（ConfirmDialog 的 open 侧）。 */
   removeTarget: string | null;
+  /** 重取当前详情（#5982 P0）：详情读取失败弹窗里的重试出口，直接透传 `detailQ.refetch`。 */
+  retryDetail: () => void;
   /** 归属两档（公共 / 项目；「全部」档随树形目录改版移除，#4943）。 */
   scope: "public" | "project";
   /** 选中目录（树节点点击；选分类根传 null）。 */
@@ -248,6 +252,10 @@ export function useAssetLibrary(): AssetLibraryController {
     confirmRemove,
     deleting: deleteMutation.isPending,
     detail: detailQ.isSuccess ? detailQ.data : null,
+    /* 详情读取失败 ≠ 不存在（#5982 P0）：isError 时把错误文本给到视图，
+       同时 refetch 期间清掉旧错误以免弹窗「停在失败」。 */
+    detailError:
+      detailQ.isError && !detailQ.isFetching ? errorText(detailQ.error, "读取资产详情失败") : null,
     detailLoading: detailQ.isPending,
     empty,
     loading: listQ.isPending,
@@ -278,6 +286,11 @@ export function useAssetLibrary(): AssetLibraryController {
     },
     items,
     refresh,
+    /* 重试出口给弹窗的「重试」按钮；refetch 触发后 hook 侧 isError && isFetching 会把
+       detailError 清空、视图退回骨架态，成功或再失败再切相应视图（#5982 P0）。 */
+    retryDetail: () => {
+      void detailQ.refetch();
+    },
     uploadFiles,
     uploading: uploadMutation.isPending,
   };
