@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => {
     modelSelection: { mode: "T2I", model: "gpt-image" },
     notice: "",
     preview: "a girl, sakura",
+    reload: vi.fn(),
     results: {},
     sceneId: "sakura-tree",
     search: "",
@@ -124,7 +125,26 @@ const { StyleLibrary } = await import("./StyleLibrary");
 
 afterEach(() => {
   cleanup();
+  mocks.controller.loadError = "";
+  mocks.controller.loading = false;
   mocks.controller.results = {};
+  mocks.controller.search = "";
+  mocks.controller.styles = [
+    {
+      description: "日系动漫插画",
+      name: "日系动漫插画",
+      promptTemplate: "anime style",
+      slug: "anime-illustration",
+      tags: ["动漫"],
+    },
+    {
+      description: "油画厚涂写实",
+      name: "油画厚涂写实",
+      promptTemplate: "oil painting",
+      slug: "oil-painting",
+      tags: ["油画"],
+    },
+  ];
 });
 
 describe("风格库视图（ISSUE #5069）", () => {
@@ -178,5 +198,42 @@ describe("风格库视图（ISSUE #5069）", () => {
     expect(screen.getByTestId("add-to-library")?.dataset.candidate).toBe(
       "https://example.test/oil.png",
     );
+  });
+
+  it("读取失败给可点「重试」，不再是一句没有出口的「稍后重试」（#5932）", () => {
+    mocks.controller.loadError = "画风列表读取失败";
+    render(<StyleLibrary />);
+    expect(screen.getAllByText("画风列表读取失败").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(mocks.controller.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("载入中给与列表同形的骨架，而不是一行字（#5932）", () => {
+    mocks.controller.loading = true;
+    render(<StyleLibrary />);
+    expect(screen.getByRole("status", { name: "正在读取画风" })).toBeTruthy();
+    expect(screen.queryByText("正在读取画风…")).toBeNull();
+  });
+
+  it("搜索无结果给「清空搜索」出口（#5932）", () => {
+    mocks.controller.styles = [];
+    mocks.controller.search = "不存在";
+    render(<StyleLibrary />);
+    expect(screen.getByText(/没有匹配「不存在」的画风/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+    expect(mocks.setSearch).toHaveBeenCalledWith("");
+  });
+
+  it("画风名可看全文，「全选 / 清空」命中区达到 24px（#5932）", () => {
+    render(<StyleLibrary />);
+    const name = screen.getByLabelText("选择画风：日系动漫插画").querySelector("span");
+    expect(name?.tagName).toBe("SPAN");
+    expect(name?.className).toContain("truncate");
+
+    for (const label of ["全选", "清空"]) {
+      const button = screen.getByRole("button", { name: label });
+      expect(button.className).toContain("h-6");
+      expect(button.className).not.toContain("h-auto");
+    }
   });
 });

@@ -2756,7 +2756,9 @@
   ② 画风列表按名字 / 说明 / 标签模糊搜索，输入即时收窄；
   ③ 每条画风显示名字、说明与标签，可全选 / 清空，勾选数可见；
   ④ 已有画风来自 Skill 系统（115 条 `style` 分类种子：108 条日系动漫画风细分 + 7 条原有风格模板，
-  #5097 扩充），不在本页再抄一份数据。
+  #5097 扩充），不在本页再抄一份数据；
+  ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
+  搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
 - 落点：`src/components/studio/NavItems.tsx`（入口）、
   `src/components/studio/LazyViews.tsx` + `WorkspaceViewStack.tsx`（视图注册）、
   `src/components/studio/styles/StyleLibrary.tsx`（视图）、

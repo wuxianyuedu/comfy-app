@@ -127,6 +127,9 @@ export function useStyleLibrary() {
   const [styles, setStyles] = useState<Array<StyleItem>>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  /** 读取失败后的重试票据（#5932）：并入 `useDebouncedLoader` 的 deps，
+   *  用当前搜索词重开一轮，不另写一套加载实现。 */
+  const [reloadNonce, setReloadNonce] = useState(0);
   const selection = useLibrarySelection<string>();
   const [userPrompt, setUserPrompt] = useState("");
   const [characterId, setCharacterId] = useState<string>("silver-mage");
@@ -150,6 +153,7 @@ export function useStyleLibrary() {
   useDebouncedLoader({
     value: search,
     delayMs: 120,
+    deps: [reloadNonce],
     load: (q, commit) => {
       void (async () => {
         setLoading(true);
@@ -161,7 +165,7 @@ export function useStyleLibrary() {
           });
         } catch {
           commit(() => {
-            setLoadError("画风列表读取失败，稍后重试");
+            setLoadError("画风列表读取失败");
           });
         } finally {
           commit(() => {
@@ -171,6 +175,10 @@ export function useStyleLibrary() {
       })();
     },
   });
+
+  const reload = useCallback(() => {
+    setReloadNonce((nonce) => nonce + 1);
+  }, []);
 
   /* 卸载时退订仍挂着的 SSE（有界：只收这一页起的观察器）。 */
   useEffect(
@@ -375,6 +383,7 @@ export function useStyleLibrary() {
     modelSelection,
     notice,
     preview,
+    reload,
     results,
     sceneId,
     search,
