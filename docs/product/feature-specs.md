@@ -1303,7 +1303,9 @@
   可起跑 / 取消。
 - 行为与验收：`filmProject` ↔ `filmShot` 一对多；逐镜关联
   `production.shots[].id` 与 taskId；从项目建片不复制素材、
-  只建关联。
+  只建关联。未接编辑历史前不露出播放 / 撤销 / 重做空操作；时间线明确
+  标注只读示意；镜头属性按来源只读展示；底部状态栏只报可核实的
+  ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。
 - 落点：`src/server/api/routers/film.ts`、
   `src/components/studio/FilmStudio.tsx`
 

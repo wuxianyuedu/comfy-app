@@ -3,9 +3,10 @@
 import { useCallback, useState } from "react";
 
 import { AuroraGlow } from "~/components/ui/aurora-background";
+import { StatusDot } from "~/components/ui/status-dot";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
+import { useComfyReadiness } from "./hooks/use-comfy-readiness";
 import { useFilmStudio } from "./hooks/use-film-studio";
-import { useToast } from "./ToastProvider";
 import { MOCK_SHOTS, type ShotListItem } from "./film-studio-config";
 import { FilmStudioTopBar } from "./FilmStudioTopBar";
 import { FilmStudioShotListPanel } from "./FilmStudioShotListPanel";
@@ -23,24 +24,26 @@ import { FilmStudioPropertyPanel } from "./FilmStudioPropertyPanel";
  * 与组件签名保持不变（消费方 app/workspace/page.tsx 零改动）。视觉区域拆在同目录（本组件只持有时间轴本地状态与组合）。
  */
 export function FilmStudio() {
-  const { info } = useToast();
   const c = useFilmStudio();
+  const readiness = useComfyReadiness();
 
   /* ── 时间轴编辑器状态：纯视觉、无网络副作用，故留在视图层 ── */
   const [shots, setShots] = useState<Array<ShotListItem>>(MOCK_SHOTS);
   const [selectedShotId, setSelectedShotId] = useState<string>("shot-1");
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [playheadPos] = useState(180); /* px from timeline left */
   /* 当前要评审的镜头（非空即打开评审弹窗）。评审走 AI 文本质检，不合格可抽卡 / 改提示词重生成。 */
   const [reviewShot, setReviewShot] = useState<ShotListItem | null>(null);
 
-  /* 三档兜底：选中的 → 列表首项 → 样例首项（列表可能被删空，
-   * `MOCK_SHOTS` 是常量、必有首项）。 */
-  const selectedShot =
-    shots.find((shot) => shot.id === selectedShotId) ?? shots.at(0) ?? MOCK_SHOTS[0];
   /* 项目来源且该项目确有镜头 → 左栏显示真实镜头（缩略图/时长/状态）；否则维持样例时间轴。 */
   const isProjectSource = c.shotSource === "project" && c.projectShots.length > 0;
   const listShots = isProjectSource ? c.projectShots : shots;
+  /* 三档兜底：选中的 → 当前列表首项 → 样例的首项（列表可能被删空，
+   * `MOCK_SHOTS` 是常量、必有首项）。 */
+  const selectedShot =
+    listShots.find((shot) => shot.id === selectedShotId) ??
+    listShots.at(0) ??
+    shots.find((shot) => shot.id === selectedShotId) ??
+    shots.at(0) ??
+    MOCK_SHOTS[0];
 
   const handleSelectShot = useCallback((id: string) => {
     setSelectedShotId(id);
@@ -60,22 +63,25 @@ export function FilmStudio() {
     setSelectedShotId(newId);
   }, [shots.length]);
 
-  /* 属性面板对样例镜头字段的回写（名称 / 时长）。 */
-  const patchShot = useCallback((id: string, patch: Partial<ShotListItem>) => {
-    setShots((prev) => prev.map((shot) => (shot.id === id ? { ...shot, ...patch } : shot)));
-  }, []);
-
-  const handleTogglePlay = useCallback(() => {
-    setIsPlaying((value) => !value);
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    info("撤销", "时间轴编辑历史功能即将上线");
-  }, [info]);
-
-  const handleRedo = useCallback(() => {
-    info("重做", "时间轴编辑历史功能即将上线");
-  }, [info]);
+  const comfyLabel = readiness.connecting
+    ? "ComfyUI 连接中"
+    : readiness.online
+      ? "ComfyUI 在线"
+      : "ComfyUI 未连接";
+  const canProduce = readiness.online && c.videoWorkflowId !== "" && c.ffmpegAvailable;
+  const statusDot = readiness.connecting
+    ? "probing"
+    : readiness.online
+      ? canProduce
+        ? "up"
+        : "busy"
+      : "down";
+  const statusText = [
+    comfyLabel,
+    c.videoWorkflowId === "" ? "未选择视频工作流" : "视频工作流已选择",
+    c.ffmpegAvailable ? "ffmpeg 可用" : "未检测到 ffmpeg",
+    ...(c.running ? ["成片生成中"] : []),
+  ].join(" · ");
 
   /* ── Render ── */
   return (
@@ -98,13 +104,7 @@ export function FilmStudio() {
       </div>
 
       {/* ── Top Toolbar ─────────────────────────────── */}
-      <FilmStudioTopBar
-        c={c}
-        isPlaying={isPlaying}
-        onRedo={handleRedo}
-        onTogglePlay={handleTogglePlay}
-        onUndo={handleUndo}
-      />
+      <FilmStudioTopBar c={c} />
 
       {/* ── 三栏主体 ───────────────────────── */}
       <div className="z-base relative flex min-h-0 flex-1 overflow-hidden">
@@ -121,25 +121,21 @@ export function FilmStudio() {
 
         {/* ═══ 中：预览 + 时间线 ═══ */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden p-5 pb-3">
-          <FilmStudioPreviewPanel c={c} isPlaying={isPlaying} onTogglePlay={handleTogglePlay} />
-          <FilmStudioTimeline bgmName={c.bgmName} playheadPos={playheadPos} />
+          <FilmStudioPreviewPanel c={c} />
+          <FilmStudioTimeline bgmName={c.bgmName} />
         </main>
 
         {/* ═══ 右：属性面板（280px） ═══ */}
-        <FilmStudioPropertyPanel
-          c={c}
-          onPatchShot={patchShot}
-          selectedShot={selectedShot}
-          selectedShotId={selectedShotId}
-        />
+        <FilmStudioPropertyPanel c={c} selectedShot={selectedShot} />
       </div>
 
-      {/* ── Status Bar ──────────────────────────────── */}
-      <footer className="border-border-subtle bg-panel-deep z-base relative flex h-6 shrink-0 items-center justify-center gap-2 border-t">
-        <span className="bg-success shadow-success/40 inline-block size-1.75 rounded-full shadow-sm" />
-        <span className="text-ink-muted text-2xs">
-          ComfyUI 本地已连接 · Wan I2V 视频模型就绪 · GPU 可用
-        </span>
+      {/* ── Status Bar：只报可核实的生产条件，不再假称连接 / 模型 / GPU 就绪 ── */}
+      <footer
+        className="border-border-subtle bg-panel-deep z-base relative flex h-6 shrink-0 items-center justify-center gap-2 border-t"
+        role="status"
+      >
+        <StatusDot sizeClass="size-1.75" state={statusDot} />
+        <span className="text-ink-muted text-2xs">{statusText}</span>
       </footer>
 
       {/* AI 评审弹窗：镜头行「评审」按钮打开；重生成后刷新左栏镜头列表。 */}

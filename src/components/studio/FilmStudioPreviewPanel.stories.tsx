@@ -64,8 +64,6 @@ export const PartialShotFailure: Story = {
         shot(3, "FAILED", "收束 · 日出"),
       ]),
     ),
-    isPlaying: false,
-    onTogglePlay: () => undefined,
   },
 };
 
@@ -75,7 +73,5 @@ export const AllShotsSucceeded: Story = {
     c: controllerWith(
       filmWith([shot(0, "SUCCEEDED", "开场 · 云海"), shot(1, "SUCCEEDED", "收束 · 日出")]),
     ),
-    isPlaying: false,
-    onTogglePlay: () => undefined,
   },
 };
