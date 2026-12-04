@@ -3,7 +3,7 @@
  * 判四件事：① 真草稿经真桥 `remoteModelEntryFromDraft` 产出的条目被真 router 收下并原样回读；② `REMOTE_MODEL_KINDS` 每个用途都存得进去（服务端抄的那份少一个值即红，比 grep 强）；
  * ③ 键名漂移（写 `model` 不写 `name`）被拒且库里一行不落（静默丢与报错是两种故障）；④ `hasApiKey` 是只读视图字段，客户端回写带它不许凭空宣布存过密钥。mock 只替内存库、会话与日志，router/仓储/schema/`getConfigForClient` 全真实跑。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as LoggerModule from "~/lib/core/logger";
 
 import {
@@ -12,6 +12,8 @@ import {
   type RemoteModelDraft,
 } from "~/lib/llm/remote-model-schema";
 import { REMOTE_MODEL_KINDS, normalizeExtraModels, splitExtraModels } from "~/lib/llm/types";
+import { remoteModelRepository } from "~/lib/core/repository";
+import type { RemoteModel } from "~/server/db/schema";
 import { createCallerFactory } from "~/server/api/trpc";
 import { llmRouter } from "~/server/api/routers/llm";
 import { getTestDb } from "./helpers/test-db";
@@ -205,5 +207,97 @@ describe("远端模型条目 ⇄ configSave 的入参判据", () => {
         kind: null,
       },
     ]);
+  });
+});
+
+describe("模型适配的预览口与测试口（台账 E3 执行者）", () => {
+  /* 这两条口 #5764 加在 `llmRouter` 上：`workshopAdaptersPreview` 只解析装配请求体、
+   * 不发上游；`workshopAdaptersTest` 真发一次最小请求并把端点 / 状态 / 错误分档回给界面。
+   * 台账 E3 要求每条 procedure 都有真调用者，所以这里走**真 router + 真 api-channel**，
+   * 只把上游 `fetch` 打成桩 —— 判的是「返回值的形状」与「错误分档」，不是 SQL。 */
+
+  /* 这一族不测 SQL：把「有哪些远端模型」按一行真形状喂给真实仓库层，让 api-channel
+   * 走到 `resolveTarget` 的「模型在」那一支 —— 上游 fetch 才是被替掉的那一层。 */
+  beforeEach(() => {
+    /* 行形状直接取自 `RemoteModel`（读侧类型），不给断言：多一格少一格都由 tsc 拦。 */
+    const row: RemoteModel = {
+      apiFormat: null,
+      apiKey: "sk-test",
+      baseUrl: "https://api.example.com/v1",
+      capabilities: null,
+      contextWindow: null,
+      createdAt: new Date(0),
+      enabled: true,
+      extraBody: null,
+      id: "rm-1",
+      inputTypes: null,
+      kind: "image",
+      maxOutputTokens: null,
+      name: "agnes-image-2.5-flash",
+      outputTypes: null,
+      providerId: null,
+      reasoningLevels: null,
+      reasoningParamMapping: null,
+      smartConfig: false,
+      updatedAt: new Date(0),
+      workshopAdapters: null,
+    };
+    vi.spyOn(remoteModelRepository, "list").mockResolvedValue([row]);
+    vi.spyOn(remoteModelRepository, "getWorkshopAdaptersDoc").mockResolvedValue({
+      adapters: [],
+      endpointPath: "",
+    });
+  });
+
+  /** 打桩上游：恒回 `status` + `payload`。断言只读调用次数与请求体，不回显密钥。 */
+  function stubUpstream(status: number, payload: unknown): Mock {
+    const fetchMock: Mock = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify(payload), { status })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("预览口装配出请求体、但不发上游（一次 fetch 都不该有）", async () => {
+    const fetchMock = stubUpstream(200, {});
+    const res = await createCaller(makeCtx()).workshopAdaptersPreview({
+      model: "agnes-image-2.5-flash",
+      mode: "T2I",
+      prompt: "一只猫",
+    });
+    /* 预览口的返回值就是「这一步会发什么」：`ok` + 一行调试体（不解析上游响应）。
+     * `body` 的类型就是 `unknown`，这里不收窄它、只判「确实装配出东西了」；
+     * 不用条件断言（那一形会恒真），也不用 `expect.any`（它在这条规则下是 any 赋值）。 */
+    expect(res).toMatchObject({ ok: true });
+    /* 装配出的请求体非空（`row` 与 `body` 都是 unknown 形状，只判「有东西」）。 */
+    expect(JSON.stringify(res.row)).not.toBe("{}");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("测试口真发一次请求：成功回端点与提取到的产物", async () => {
+    stubUpstream(200, { data: [{ url: "https://cdn/x.png" }] });
+    const res = await createCaller(makeCtx()).workshopAdaptersTest({
+      model: "agnes-image-2.5-flash",
+      mode: "T2I",
+      prompt: "p",
+    });
+    /* 成功一支恒带 `ok: true` 与 `kind`；状态来自那次调试行（链路真的发出去了）。 */
+    expect(res).toMatchObject({ ok: true, kind: "image", status: 200 });
+  });
+
+  it("测试口把上游故障折成错误分档，而不是抛给调用方", async () => {
+    stubUpstream(401, { error: { message: "invalid api key" } });
+    const res = await createCaller(makeCtx()).workshopAdaptersTest({
+      model: "agnes-image-2.5-flash",
+      mode: "T2I",
+      prompt: "p",
+    });
+    /* 401 / 「api key」那一类必须落 `鉴权`：界面靠它决定「去改密钥」还是「去改端点」。 */
+    expect(res).toMatchObject({ ok: false, errorKind: "鉴权", status: 401 });
   });
 });

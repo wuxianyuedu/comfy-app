@@ -341,7 +341,9 @@ export function useModelAdapters(): ModelAdaptersController {
     setPendingAction({ kind: "reset" });
   }, [selectedModel]);
 
-  const cancelPending = useCallback(() => setPendingAction(null), []);
+  const cancelPending = useCallback(() => {
+    setPendingAction(null);
+  }, []);
 
   const discardPending = useCallback(() => {
     const action = pendingAction;
