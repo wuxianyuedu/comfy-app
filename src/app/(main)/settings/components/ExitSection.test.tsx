@@ -49,6 +49,19 @@ describe("ExitSection —— 关闭窗口行为（ISSUE #4680）", () => {
     expect(toggle).not.toBeChecked();
   });
 
+  it("说明对当前已运行实例不生效，并给出立即生效的办法（#5969）", () => {
+    render(<ExitSection c={controller()} />);
+    expect(screen.getByText(/对当前已经运行的实例不生效/)).toBeInTheDocument();
+    expect(screen.getByText(/请先停止该服务/)).toBeInTheDocument();
+  });
+
+  it("纯说明行不再长得像可改开关（#5969）", () => {
+    render(<ExitSection c={controller()} />);
+    expect(screen.getByText("说明")).toBeInTheDocument();
+    const title = screen.getByText("关于 Drizzle Studio");
+    expect(title.closest(".bg-surface-row")).toBeNull();
+  });
+
   it("勾选后把 closeKeepTray: true 提交进偏好", async () => {
     const c = controller();
     render(<ExitSection c={c} />);
