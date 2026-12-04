@@ -1,5 +1,5 @@
 /**
- * `pnpm doctor` —— 开发期环境健康的汇总读数（ISSUE #5448）。
+ * `pnpm doctor:env` —— 开发期环境健康的汇总读数（ISSUE #5448 / #5899）。
  *
  * 这份用例钉的是**判定层**（`scripts/doctor/doctor-core.mjs`）与**取数层**里那条
  * 最容易静默的翻译（`stateFromNativeLoad` / `describeMcpServers` / `runChecks` 的
@@ -36,6 +36,7 @@ import {
   checkToolchain,
   runChecks,
 } from "../scripts/doctor/doctor-checks.mjs";
+import { runPnpmSync } from "../scripts/launcher-core/shell.mjs";
 
 describe("三态归一（`item` / `combineStates` / `countStates`）", () => {
   test("没见过的态一律落 unknown —— 不许被当成绿，也不许被当成缺", () => {
@@ -325,6 +326,25 @@ describe("取数层：单项失败不许带走整份读数", () => {
     expect(it.id).toBe("deps");
     expect(it.state).toBe("missing");
     expect(it.next.join(" ")).toContain("pnpm install");
+  });
+});
+
+describe("pnpm 命令入口：内建 doctor 不得截获项目体检（#5899）", () => {
+  test("`pnpm doctor:env --help` 真实进入项目 CLI；`doctor` 保留为显式 run 别名", () => {
+    const root = process.cwd();
+    const direct = runPnpmSync(["doctor:env", "--help"], { cwd: root, timeoutMs: 60_000 });
+    expect(direct.error).toBeNull();
+    expect(direct.status).toBe(0);
+    expect(direct.stdout).toContain("pnpm doctor:env            只读体检（默认）");
+    expect(direct.stdout).toContain("退出码：0 = 全 ok");
+
+    const explicitAlias = runPnpmSync(["run", "doctor", "--help"], {
+      cwd: root,
+      timeoutMs: 60_000,
+    });
+    expect(explicitAlias.error).toBeNull();
+    expect(explicitAlias.status).toBe(0);
+    expect(explicitAlias.stdout).toContain("pnpm doctor:env            只读体检（默认）");
   });
 });
 

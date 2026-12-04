@@ -18,6 +18,7 @@
     "env:init": "node scripts/devtools/env-init.mjs",
     "env:preflight": "node scripts/devtools/env-preflight-cli.mjs",
     "doctor": "node scripts/doctor/doctor.mjs",
+    "doctor:env": "node scripts/doctor/doctor.mjs",
     "check:toolchain": "node scripts/gates/check-pnpm-available.mjs",
     "setup:comfy-cli-venv": "node scripts/devtools/setup-comfy-cli-venv.mjs",
     "dev:drive": "node scripts/dev-drive/dev-drive-tune.mjs",

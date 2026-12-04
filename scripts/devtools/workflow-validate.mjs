@@ -72,7 +72,8 @@ function printHuman(report, { file, log, online }) {
  * 跑一次校验。抽成函数便于用例直接喂 JSON 文本、不真起子进程；
  * 在线那一趟的键集合与白名单由调用方注入，没给就逐字保持纯离线行为。
  *
- * @param {{ text: string, file?: string, json?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string, collect?: ((r: { code: number, report: import("../lib/workflow-validate.mjs").Report | null }) => void) | null }} opts
+ * @typedef {{ label: string, issue: import("../lib/workflow-validate.mjs").Issue }} FatalResult
+ * @param {{ text: string, file?: string, json?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string, collect?: ((r: { code: number, report: import("../lib/workflow-validate.mjs").Report | null, fatal: FatalResult | null }) => void) | null }} opts
  * @returns {number} 退出码（0/1/2）
  */
 export function runValidation({
@@ -86,10 +87,10 @@ export function runValidation({
   collect = null,
 }) {
   /** 批量入口靠它拿回逐份结果；单文件调用不传，行为逐字不变。 */
-  /** @param {number} code @param {import("../lib/workflow-validate.mjs").Report | null} report */
-  const finish = (code, report) => {
+  /** @param {number} code @param {import("../lib/workflow-validate.mjs").Report | null} report @param {FatalResult | null} [fatal] */
+  const finish = (code, report, fatal = null) => {
     if (collect !== null) {
-      collect({ code, report });
+      collect({ code, report, fatal });
     }
     return code;
   };
@@ -97,18 +98,26 @@ export function runValidation({
   try {
     parsed = JSON.parse(text);
   } catch {
+    const fatal = {
+      label: "JSON 解析失败",
+      issue: {
+        level: /** @type {const} */ ("error"),
+        code: "JSON_PARSE",
+        message: "文件不是有效 JSON",
+      },
+    };
     if (json) {
       log(
         JSON.stringify({
           file,
-          fatal: "JSON 解析失败",
-          issues: [{ level: "error", code: "JSON_PARSE", message: "文件不是有效 JSON" }],
+          fatal: fatal.label,
+          issues: [fatal.issue],
         }),
       );
     } else {
-      log(`[workflow:validate] ${file}：JSON 解析失败，请检查文件内容。`);
+      log(`[workflow:validate] ${file}：${fatal.label}，请检查文件内容。`);
     }
-    return finish(2, null);
+    return finish(2, null, fatal);
   }
   const report = validateWorkflow(parsed);
   const online = objectInfoKeys !== null;
@@ -130,7 +139,7 @@ export function runValidation({
  * 批量/目录模式（#5429）：只做遍历与汇总，判据仍走 `runValidation`。
  * 目录不存在 / 没有 JSON 文件都退 2 并说清是哪种，不静默冒充通过。
  *
- * @param {{ dir: string, json?: boolean, recursive?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string }} opts
+ * @param {{ dir: string, json?: boolean, recursive?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string, readText?: (file: string) => Promise<string> }} opts
  * @returns {Promise<number>}
  */
 export async function runValidationBatch({
@@ -141,6 +150,7 @@ export async function runValidationBatch({
   objectInfoKeys = null,
   uiOnlyTypes = new Set(),
   objectInfoStatus = "未启用",
+  readText = async (file) => String(await readFile(file, "utf8")),
 }) {
   /** @type {import("node:fs").Stats} */
   let statResult;
@@ -159,16 +169,29 @@ export async function runValidationBatch({
     log(`[workflow:validate] 目录下没有 JSON 文件：${dir}`);
     return 2;
   }
-  /** @type {Array<{ file: string, code: number, report: import("../lib/workflow-validate.mjs").Report | null }>} */
+  /** @type {Array<{ file: string, code: number, report: import("../lib/workflow-validate.mjs").Report | null, fatal: FatalResult | null }>} */
   const results = await Promise.all(
     files.map(async (file) => {
       let text;
       try {
-        text = String(await readFile(file, "utf8"));
-      } catch {
-        return { code: 2, file, report: null };
+        text = await readText(file);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        return {
+          code: 2,
+          file,
+          report: null,
+          fatal: {
+            label: "文件读取失败",
+            issue: {
+              level: /** @type {const} */ ("error"),
+              code: "IO_READ",
+              message: `文件读取失败：${detail}`,
+            },
+          },
+        };
       }
-      /** @type {Promise<{ code: number, report: import("../lib/workflow-validate.mjs").Report | null }>} */
+      /** @type {Promise<{ code: number, report: import("../lib/workflow-validate.mjs").Report | null, fatal: FatalResult | null }>} */
       const pending = new Promise((resolve) => {
         runValidation({
           text,
@@ -183,21 +206,30 @@ export async function runValidationBatch({
           },
         });
       });
-      return { file, ...(await pending) };
+      const result = await pending;
+      return { file, code: result.code, report: result.report, fatal: result.fatal };
     }),
   );
   const failed = results.filter((r) => r.code !== 0);
   if (json) {
+    const files = results.map((r) => {
+      /** @type {{ code: number, file: string, fatal?: string, issues: import("../lib/workflow-validate.mjs").Issue[], stats: import("../lib/workflow-validate.mjs").Report["stats"] | null }} */
+      const entry = {
+        code: r.code,
+        file: r.file,
+        issues: r.report?.issues ?? (r.fatal === null ? [] : [r.fatal.issue]),
+        stats: r.report?.stats ?? null,
+      };
+      if (r.fatal !== null) {
+        entry.fatal = r.fatal.label;
+      }
+      return entry;
+    });
     log(
       JSON.stringify(
         {
           dir,
-          files: results.map((r) => ({
-            code: r.code,
-            file: r.file,
-            issues: r.report?.issues ?? [],
-            stats: r.report?.stats ?? null,
-          })),
+          files,
           summary: {
             failed: failed.length,
             passed: results.length - failed.length,
@@ -210,12 +242,16 @@ export async function runValidationBatch({
     );
   } else {
     for (const r of results) {
-      const errors = r.report?.issues.filter((i) => i.level === "error").length ?? 0;
-      const warnings = (r.report?.issues.length ?? 0) - errors;
+      const issues = r.report?.issues ?? (r.fatal === null ? [] : [r.fatal.issue]);
+      const errors = issues.filter((i) => i.level === "error").length;
+      const warnings = issues.length - errors;
       log(`[workflow:validate] ${r.file} · 错误 ${errors} · 警告 ${warnings} · 退出码 ${r.code}`);
+      if (r.fatal !== null) {
+        log(`  ${r.fatal.label}（文件级退出码 ${r.code}，未进入工作流判据）`);
+      }
       /* 不复述判据，只把单文件报告里的 issue 原文带出来；非工作流 JSON 的
-       * ROOT_NOT_OBJECT 因此能在批量输出里定位到具体文件（#5429）。 */
-      for (const item of r.report?.issues ?? []) {
+       * ROOT_NOT_OBJECT 与输入边界的 JSON_PARSE / IO_READ 都能定位到具体文件。 */
+      for (const item of issues) {
         log(`  [${item.level === "error" ? "错误" : "警告"}] ${item.code} · ${item.message}`);
       }
     }
@@ -227,7 +263,7 @@ export async function runValidationBatch({
 }
 
 /** @param {string} dir @returns {Promise<import("node:fs").Stats>} */
-async function statOf(dir) {
+function statOf(dir) {
   return stat(dir);
 }
 

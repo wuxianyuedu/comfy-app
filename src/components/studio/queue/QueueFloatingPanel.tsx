@@ -1,13 +1,25 @@
 "use client";
 
 // ── 队列/执行总控浮窗（ISSUE #5677）────────────────────────────────────
-// 状态栏里的排队信息改为独立悬浮入口：按钮常驻显示简单状态，点开看详细执行/排队信息。
-// 数据只订阅 comfy-queue-store（与队列页同源），不新增轮询、不在视图层发请求。
+// 右下角常驻入口：按钮显示队列状态与 CPU 占用，点开看执行/排队详情和系统资源。
+// 队列订阅 comfy-queue-store，资源订阅 comfy-stats-store —— 两者都是既有单点轮询，
+// 视图层不新增请求。
 
 import { Activity, ListOrdered } from "lucide-react";
 
+import { Hint } from "~/components/ui/hint";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { StatusDot } from "~/components/ui/status-dot";
+import {
+  selectVisibleResourceMetrics,
+  STALE_RESOURCE_NOTE,
+} from "~/components/studio/comfy-resource-metrics";
+import {
+  useComfyReadiness,
+  type ComfyStatusViewModel,
+} from "~/components/studio/hooks/use-comfy-readiness";
+import { displayValue } from "~/lib/display-value";
+import { fmtBytes } from "~/lib/format-bytes";
 import { comfyQueueNotice, useComfyQueue, type ComfyQueueView } from "../hooks/use-comfy-queue";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
@@ -73,9 +85,43 @@ function DetailLines({ view }: { view: ComfyQueueView }) {
   );
 }
 
+function cpuText(cpuPct: number | null): string {
+  return cpuPct === null ? displayValue(null) : `${String(cpuPct)}%`;
+}
+
+function ResourceLines({ resources }: { resources: ComfyStatusViewModel }) {
+  const metrics = selectVisibleResourceMetrics(resources);
+  return (
+    <div className="border-border-subtle flex flex-col gap-2 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-ink-bright text-sm font-medium">系统资源</span>
+        {resources.stale ? (
+          <span className="text-warning-strong text-2xs">{STALE_RESOURCE_NOTE}</span>
+        ) : null}
+      </div>
+      <div className="text-2xs flex flex-wrap gap-1.5 tabular-nums">
+        <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
+          CPU {cpuText(resources.cpuPct)}
+        </span>
+        {metrics.map(({ descriptor, bar }) => (
+          <Hint key={descriptor.key} label={descriptor.title}>
+            <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
+              {descriptor.label} {fmtBytes(bar.used)}/{fmtBytes(bar.total)}（{bar.pct}%）
+            </span>
+          </Hint>
+        ))}
+      </div>
+      {resources.degradedNote === null ? null : (
+        <span className="text-ink-faint text-2xs">{resources.degradedNote}</span>
+      )}
+    </div>
+  );
+}
+
 export function QueueFloatingPanel() {
   const activeTabId = useShellTabs((s) => s.activeTabId);
   const view = useComfyQueue();
+  const resources = useComfyReadiness();
 
   // 与底部状态栏同口径：内嵌 ComfyUI 页签时隐藏，避免覆盖页内底部控件。
   if (activeTabId !== MAIN_TAB_ID) {
@@ -99,9 +145,13 @@ export function QueueFloatingPanel() {
             <ListOrdered aria-hidden className="size-3.5" data-icon="inline-start" />
           )}
           <span className="tabular-nums">{state.label}</span>
+          <span className="text-ink-faint text-2xs tabular-nums">
+            CPU {cpuText(resources.cpuPct)}
+          </span>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80" side="top">
           <DetailLines view={view} />
+          <ResourceLines resources={resources} />
         </PopoverContent>
       </Popover>
     </div>
