@@ -493,6 +493,8 @@ export function useQueueMonitor(): QueueMonitorController {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
+  /* 字符串进 memo 依赖：Date 每渲染都是新引用，同一天的 ISO 才稳定（#5913）。 */
+  const todayStartIso = midnight.toISOString();
   /* select 稳定 stats 引用（#5158）：后端每轮 COUNT 重算给出新对象，但四个
    * 数字往往一字未变；沿用旧对象就不会让统计卡与整表跟着重渲。 */
   const [statsHolder] = useState<{ value: QueueStats | null }>(() => ({ value: null }));
@@ -508,7 +510,7 @@ export function useQueueMonitor(): QueueMonitorController {
   );
   const summaryQ = useQuery(
     trpc.task.summary.queryOptions(
-      { todayStartedAt: midnight.toISOString() },
+      { todayStartedAt: todayStartIso },
       {
         refetchInterval: COMFY_QUEUE_POLL_MS,
         enabled: isTabActive,
@@ -524,9 +526,9 @@ export function useQueueMonitor(): QueueMonitorController {
     () => ({
       take: QUEUE_PAGE_SIZE,
       status: QUEUE_STATUS_QUERY[statusFilter],
-      ...(todayOnly ? { dateFrom: midnight.toISOString() } : {}),
+      ...(todayOnly ? { dateFrom: todayStartIso } : {}),
     }),
-    [midnight, statusFilter, todayOnly],
+    [statusFilter, todayOnly, todayStartIso],
   );
   const listQ = useInfiniteQuery(
     trpc.task.list.infiniteQueryOptions(listInput, {
@@ -693,7 +695,6 @@ export function useQueueMonitor(): QueueMonitorController {
     },
     [requestCancel],
   );
-
   const openFolder = useCallback(
     async (row: QueueRow) => {
       await action.run(row.id, async () => {
