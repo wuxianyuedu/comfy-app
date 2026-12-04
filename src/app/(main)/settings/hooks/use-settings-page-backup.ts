@@ -8,6 +8,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { runAsyncAction } from "~/lib/async-action";
+import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
 import type { ActionReport } from "~/lib/async-action";
 
@@ -39,6 +40,8 @@ export type UseSettingsBackup = {
   /** 本机应用数据的备份套（与数据库备份按同刻配对；#3732）。 */
   appDataBackups: Array<AppDataBackupSet>;
   backupBusy: boolean;
+  /** 读取备份清单失败的原因（null = 没有失败）。 */
+  backupListError: string | null;
   backups: Array<BackupEntry>;
   createBackupNow: () => Promise<void>;
   /** 从用户指定的目录导入备份件（#3732）。 */
@@ -49,6 +52,8 @@ export type UseSettingsBackup = {
   pending: PendingRestore | null;
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
+  /** 重新读取备份清单。 */
+  retryBackupList: () => void;
 };
 
 export function useSettingsBackup({
@@ -156,10 +161,18 @@ export function useSettingsBackup({
     [restoreM, listQ, showFlash],
   );
 
+  const backupListError = listQ.error === null ? null : errorText(listQ.error, "读取备份清单失败");
+  const { refetch: refetchList } = listQ;
+  const retryBackupList = useCallback(() => {
+    void refetchList();
+  }, [refetchList]);
+
   return {
     backups: listQ.data?.backups ?? [],
     appDataBackups: listQ.data?.appDataBackups ?? [],
     pending: listQ.data?.pending ?? null,
+    backupListError,
+    retryBackupList,
     loading: listQ.isLoading,
     backupBusy,
     restoreBusy,

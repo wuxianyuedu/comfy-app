@@ -119,6 +119,8 @@ export type SettingsPageController = {
     version: string | null;
   };
   backupBusy: boolean;
+  /** 备份清单读取失败原因（null = 没有失败）。 */
+  backupListError: string | null;
   backupListLoading: boolean;
   /* 数据库备份 / 恢复（D6）：清单 + 手动备份 + 登记恢复。
    * 「恢复」是两步 —— `restoreFrom` 只写待恢复标记，换文件在下次启动，
@@ -223,6 +225,8 @@ export type SettingsPageController = {
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
   retry: () => void;
+  /** 重新读取备份清单。 */
+  retryBackupList: () => void;
   /** 重新查询 Drizzle Studio 状态。 */
   retryDbStudioStatus: () => void;
   saveLlm: () => Promise<void>;
