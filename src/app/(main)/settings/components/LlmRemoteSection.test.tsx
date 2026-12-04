@@ -81,6 +81,7 @@ afterEach(cleanup);
 beforeEach(() => {
   holders.dialogs = {
     modelDialog: null,
+    openAddModel: vi.fn(),
     openAddProvider: vi.fn(),
     providerDialog: null,
   };
@@ -164,6 +165,76 @@ describe("LlmRemoteSection 供应商卡片（#3618）", () => {
     renderSection();
     expect(screen.getByText("空白供应商")).toBeInTheDocument();
     expect(screen.getByText("预置")).toBeInTheDocument();
+  });
+
+  it("读取失败时给 role=alert、原因、去向与重试出口（#5963）", () => {
+    if (!isRecord(holders.providers)) throw new Error("供应商桩缺少对象形状");
+    const refetch = vi.fn();
+    Object.assign(holders.providers, {
+      errorText: "磁盘不可读",
+      providers: [],
+      refetch,
+      selected: null,
+    });
+    renderSection();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/读取供应商失败：磁盘不可读/);
+    expect(alert).toHaveTextContent(/检查 data\/ 目录权限/);
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("加载态保留双栏骨架，不拿一行文本替换列表（#5963）", () => {
+    if (!isRecord(holders.providers)) throw new Error("供应商桩缺少对象形状");
+    Object.assign(holders.providers, { loading: true, providers: [], selected: null });
+    renderSection();
+    expect(screen.getByText("正在读取本机供应商配置…")).toBeInTheDocument();
+    expect(screen.getByLabelText("正在读取供应商列表")).toBeInTheDocument();
+    expect(screen.getByLabelText("正在读取供应商详情")).toBeInTheDocument();
+  });
+
+  it("供应商空态与模型空态都带就地出口（#5963）", () => {
+    if (!isRecord(holders.providers)) throw new Error("供应商桩缺少对象形状");
+    Object.assign(holders.providers, { models: [], providers: [], selected: null });
+    const { rerender } = render(<LlmRemoteSection c={emptyController} />);
+    fireEvent.click(screen.getByRole("button", { name: "新建供应商" }));
+    if (!isRecord(holders.dialogs)) throw new Error("弹窗态桩缺少对象形状");
+    const { openAddProvider } = holders.dialogs;
+    if (typeof openAddProvider !== "function") throw new Error("openAddProvider 不是函数");
+    expect(openAddProvider).toHaveBeenCalledTimes(1);
+
+    const provider = {
+      apiFormat: "chat-completions" as const,
+      baseUrl: "https://blank.example",
+      builtIn: true,
+      enabled: true,
+      hasApiKey: false,
+      id: "p3",
+      name: "空白供应商",
+    };
+    Object.assign(holders.providers, { providers: [provider], selected: provider });
+    rerender(<LlmRemoteSection c={emptyController} />);
+    expect(screen.getByText("这个供应商下还没有模型")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "添加模型" }));
+    if (!isRecord(holders.dialogs)) throw new Error("弹窗态桩缺少对象形状");
+    const { openAddModel } = holders.dialogs;
+    if (typeof openAddModel !== "function") throw new Error("openAddModel 不是函数");
+    expect(openAddModel).toHaveBeenCalledWith("p3");
+  });
+
+  it("删除供应商按钮是 24px 触控目标（#5963）", () => {
+    if (!isRecord(holders.providers)) throw new Error("供应商桩缺少对象形状");
+    const provider = {
+      apiFormat: "chat-completions" as const,
+      baseUrl: "https://apihub.example/v1",
+      enabled: true,
+      hasApiKey: true,
+      id: "p1",
+      name: "agnes",
+    };
+    Object.assign(holders.providers, { providers: [provider], selected: provider });
+    renderSection();
+    expect(screen.getByRole("button", { name: "删除供应商" }).className).toContain("h-6");
   });
 
   it("每个供应商有独立总开关，点开关只切启停、不切换选中项（#5891）", () => {
