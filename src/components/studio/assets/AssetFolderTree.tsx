@@ -6,7 +6,9 @@
  * 7 个固定分类作为根节点（不可增删改名，点击 = 选中该分类）；分类下挂用户
  * 自建的多级子目录，点击目录 = 选中（过滤右侧网格）并展开/收起。目录行的
  * 悬停动作：新建子目录 / 重命名 / 删除（删除只对「空且无下级」的目录开放，
- * 判据由逻辑层把关，这里只负责把不该点的藏起来）。
+ * 判据由逻辑层把关，这里只负责把不该点的藏起来）。分类根同样有 hover 才露出
+ * 的「新建目录」动作；当前选中的分类 / 目录底部另有一条有形入口（触屏 / 窄屏
+ * 没有 hover，靠选中把它显出来），整棵树最多一条（#5915）。
  *
  * 折叠交互与 a11y 走 `Disclosure`、缩进与引导线走 `TreeChildren`
  * （树形三基元复用，与 workshop 的模型树同款手法）；本文件只管渲染与回调
@@ -99,17 +101,19 @@ export function AssetFolderTree({
             )}
             role="group"
           >
-            <Button
-              aria-label={`在 ${node.name} 下新建子目录`}
-              className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
-              onClick={() => {
-                onCreateFolder(node.path);
-              }}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <FolderPlus aria-hidden className="size-3.5" data-icon="inline-start" />
-            </Button>
+            {selected ? null : (
+              <Button
+                aria-label={`在 ${node.name} 下新建子目录`}
+                className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
+                onClick={() => {
+                  onCreateFolder(node.path);
+                }}
+                size="icon-xs"
+                variant="ghost"
+              >
+                <FolderPlus aria-hidden className="size-3.5" data-icon="inline-start" />
+              </Button>
+            )}
             <Button
               aria-label={`重命名目录 ${node.name}`}
               className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
@@ -146,11 +150,16 @@ export function AssetFolderTree({
       >
         <TreeChildren className="flex flex-col gap-0.5" depth={depth + 1}>
           {node.children.map((child) => renderFolder(child, depth + 1))}
-          <CreateFolderRow
-            onCreate={() => {
-              onCreateFolder(node.path);
-            }}
-          />
+          {/* 选中目录才露出这一条（#5915）：整棵树不再每个目录末尾都挂一行，
+             触屏 / 窄屏没有 hover，靠「点选目录」把入口显出来。 */}
+          {selected ? (
+            <CreateFolderRow
+              onCreate={() => {
+                onCreateFolder(node.path);
+              }}
+              parentLabel={node.name}
+            />
+          ) : null}
         </TreeChildren>
       </Disclosure>
     );
@@ -163,32 +172,62 @@ export function AssetFolderTree({
         : ASSET_CATEGORIES.map((cat) => {
             const selected = category === cat.key && subdirPath === null;
             const folders = treesByCategory[cat.key] ?? [];
+            const label = assetCategoryLabel(cat.key);
             return (
               <div key={cat.key}>
-                {/* 分类根：固定节点，点击 = 选中该分类（回到它的根目录）。 */}
-                <Button
-                  aria-current={selected ? "true" : undefined}
-                  className={cn(
-                    "h-auto w-full justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-semibold",
-                    selected ? "u-selection text-ink" : "text-ink hover:bg-subtle",
+                {/* 分类根：固定节点，点击 = 选中该分类（回到它的根目录）。
+                    新建入口收在行尾（hover / focus 露出），未选中时是图标，
+                    选中后由下方那一条有形入口承担（#5915）。 */}
+                <div className="group/category-row flex items-center gap-1">
+                  <Button
+                    aria-current={selected ? "true" : undefined}
+                    className={cn(
+                      "h-auto min-w-0 flex-1 justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-semibold",
+                      selected ? "u-selection text-ink" : "text-ink hover:bg-subtle",
+                    )}
+                    data-category={cat.key}
+                    onClick={() => {
+                      onSelectCategory(cat.key);
+                    }}
+                    variant="ghost"
+                  >
+                    <Folder aria-hidden className="size-3.5 shrink-0" data-icon="inline-start" />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <CountBadge count={categoryTotals[cat.key] ?? 0} />
+                  </Button>
+                  {selected ? null : (
+                    <span
+                      aria-label={`${label} 的分类操作`}
+                      className={cn(
+                        "flex shrink-0 items-center opacity-0 transition-opacity",
+                        "group-focus-within/category-row:opacity-100 group-hover/category-row:opacity-100",
+                      )}
+                      role="group"
+                    >
+                      <Button
+                        aria-label={`在 ${label} 分类下新建目录`}
+                        className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
+                        onClick={() => {
+                          onCreateFolder(null);
+                        }}
+                        size="icon-xs"
+                        variant="ghost"
+                      >
+                        <FolderPlus aria-hidden className="size-3.5" data-icon="inline-start" />
+                      </Button>
+                    </span>
                   )}
-                  data-category={cat.key}
-                  onClick={() => {
-                    onSelectCategory(cat.key);
-                  }}
-                  variant="ghost"
-                >
-                  <Folder aria-hidden className="size-3.5 shrink-0" data-icon="inline-start" />
-                  <span className="min-w-0 flex-1 truncate">{assetCategoryLabel(cat.key)}</span>
-                  <CountBadge count={categoryTotals[cat.key] ?? 0} />
-                </Button>
+                </div>
                 <TreeChildren className="flex flex-col gap-0.5" depth={1}>
                   {folders.map((node) => renderFolder(node, 1))}
-                  <CreateFolderRow
-                    onCreate={() => {
-                      onCreateFolder(null);
-                    }}
-                  />
+                  {selected ? (
+                    <CreateFolderRow
+                      onCreate={() => {
+                        onCreateFolder(null);
+                      }}
+                      parentLabel={label}
+                    />
+                  ) : null}
                 </TreeChildren>
               </div>
             );
@@ -204,10 +243,11 @@ export function AssetFolderTree({
   );
 }
 
-/** 目录列表末尾的「新建子目录」虚线行。 */
-function CreateFolderRow({ onCreate }: { onCreate: () => void }) {
+/** 选中节点底部的「新建子目录」行（#5915）：整棵树最多一条，触屏靠选中把它显出来。 */
+function CreateFolderRow({ onCreate, parentLabel }: { onCreate: () => void; parentLabel: string }) {
   return (
     <Button
+      aria-label={`在 ${parentLabel} 下新建子目录`}
       className="text-ink-fainter hover:border-primary-500/40 hover:text-primary-strong hover:border-border h-auto w-full justify-center gap-1 rounded-md border border-dashed border-transparent px-2 py-1"
       onClick={onCreate}
       size="xs"
