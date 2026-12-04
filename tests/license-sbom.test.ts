@@ -2,6 +2,11 @@
  * license-sbom（#5409）纯判据用例：许可证分类、Cargo.lock 解析、pnpm 输出收窄、
  * SBOM 去重与门禁结论。CLI 只做取数与落盘，判据全在这里，避免两套口径漂移。
  */
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,6 +16,41 @@ import {
   flattenNpmLicenses,
   parseCargoLock,
 } from "../scripts/devtools/license-sbom.mjs";
+
+const CLI = fileURLToPath(new URL("../scripts/devtools/license-sbom.mjs", import.meta.url));
+
+function cli(args: Array<string>) {
+  const result = spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+  if (result.error !== undefined) {
+    throw result.error;
+  }
+  return { status: result.status, stderr: result.stderr, stdout: result.stdout };
+}
+
+function parseJsonDocument(text: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(text);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("期望 JSON 对象");
+  }
+  if (!("ok" in value) || !("denied" in value)) {
+    throw new Error("JSON 缺少许可证结论字段");
+  }
+  return value;
+}
+
+function fixtureSbom(license = "MIT") {
+  return {
+    bomFormat: "CycloneDX",
+    components: [
+      {
+        purl: `pkg:npm/example@1.0.0`,
+        licenses: [{ license: { id: license } }],
+      },
+    ],
+    specVersion: "1.5",
+    version: 1,
+  };
+}
 
 describe("许可证分类", () => {
   it("明确宽松许可判 allow", () => {
@@ -126,5 +166,85 @@ describe("SBOM 与门禁", () => {
         ]),
       ).ok,
     ).toBe(true);
+  });
+});
+
+describe("CLI 参数与输出契约（#5905）", () => {
+  function withInput(license: string, run: (input: string) => void) {
+    const dir = mkdtempSync(join(tmpdir(), "license-sbom-cli-"));
+    const input = join(dir, "sbom.json");
+    try {
+      writeFileSync(input, JSON.stringify(fixtureSbom(license)), "utf8");
+      run(input);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("裸 --json 是布尔开关，stdout 只有一份可解析 JSON 且含 componentCount", () => {
+    withInput("MIT", (input) => {
+      const result = cli(["check", "--in", input, "--json"]);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.stdout.startsWith("{")).toBe(true);
+      const parsed = parseJsonDocument(result.stdout);
+      expect(parsed).toEqual({ componentCount: 1, ok: true, denied: [], unknown: [] });
+      expect(result.stdout).not.toContain("[license-sbom]");
+
+      const implicitCheck = cli(["--in", input, "--json"]);
+      expect(implicitCheck.status).toBe(0);
+      expect(parseJsonDocument(implicitCheck.stdout)).toEqual(parsed);
+    });
+  });
+
+  it("deny 时 JSON 仍可解析且退 1；默认人读摘要与 deny 行保持不变", () => {
+    withInput("GPL-3.0", (input) => {
+      const json = cli(["check", "--in", input, "--json"]);
+      expect(json.status).toBe(1);
+      const parsed = parseJsonDocument(json.stdout);
+      expect(parsed.ok).toBe(false);
+      expect(Array.isArray(parsed.denied)).toBe(true);
+      const denied = parsed.denied;
+      expect(Array.isArray(denied) && denied[0]).toEqual(
+        expect.objectContaining({ purl: "pkg:npm/example@1.0.0" }),
+      );
+
+      const human = cli(["check", "--in", input]);
+      expect(human.status).toBe(1);
+      expect(human.stdout).toContain("[license-sbom] 组件 1 · deny 1 · unknown 0");
+      expect(human.stdout).toContain("[deny] pkg:npm/example@1.0.0 (GPL-3.0)");
+    });
+  });
+
+  it("help 在采集和写文件之前返回 0，generate --help 不生成 SBOM", () => {
+    const dir = mkdtempSync(join(tmpdir(), "license-sbom-help-"));
+    try {
+      const out = join(dir, "should-not-exist.json");
+      for (const args of [["generate", "--help", "--out", out], ["check", "-h"], ["--help"]]) {
+        const result = cli(args);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain("--json 是布尔开关");
+        expect(existsSync(out)).toBe(false);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("未知参数、位置参数、缺失取值和不适用选项退 2 并给用法", () => {
+    for (const args of [
+      ["check", "--bogus"],
+      ["check", "extra"],
+      ["check", "--in"],
+      ["generate", "--out"],
+      ["generate", "--in", "x.json"],
+      ["check", "--out", "x.json"],
+      ["unknown"],
+    ]) {
+      const result = cli(args);
+      expect(result.status, args.join(" ")).toBe(2);
+      expect(result.stderr).toContain("[license-sbom]");
+      expect(result.stderr).toContain("用法：");
+    }
   });
 });

@@ -6,7 +6,8 @@
  *   ② 无令牌 ⇒ 只念一行、一次网络都不发、退码不变；
  *   ③ 超长日志 ⇒ head/tail 标记与省略行数准确；
  *   ④ 取数失败 ⇒ 只多一行缺因，三态与退码照旧。
- * 另钉 `--gh-logs` 的两种写法、`run:` / `pr:` 消歧、以及 env / JSON 形状的脱敏。
+ * 另钉 `--gh-logs` 的两种写法、`run:` / `pr:` / `sha:` 消歧、以及 env / JSON 形状的脱敏。
+ * ⑦ 钉 ISSUE #5890：`pr:` / `sha:` 形态只认**这一笔提交**的 relay，不拿旧 sha 的冒充。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -164,6 +165,7 @@ async function runOnce(
     dryRun?: boolean;
     env?: Record<string, string>;
     fetchImpl?: typeof fetch;
+    headSha?: string;
     input?: string;
     onDemand?: {
       intervalMs?: number;
@@ -171,6 +173,7 @@ async function runOnce(
       now?: () => number;
       sleep?: (ms: number) => void | Promise<void>;
     };
+    sha?: string;
     windowMaxBytes?: number;
   } = {},
 ) {
@@ -186,6 +189,8 @@ async function runOnce(
     dryRun: opts.dryRun,
     dir: tempDir(),
     cnbIo: opts.cnbIo,
+    headSha: opts.headSha,
+    sha: opts.sha,
     onDemand: opts.onDemand,
   });
   return { code, lines, text: lines.join("\n") };
@@ -390,7 +395,7 @@ describe("命令行形态：run id / PR 号两种写法都认", () => {
   it("parseArgs：空格 / 等号两种写法共用一支；缺值进 bad", () => {
     expect(parseArgs(["--gh-logs", "3195"]).ghLogsRef).toBe("3195");
     expect(parseArgs(["--gh-logs=run:4242"]).ghLogsRef).toBe("run:4242");
-    expect(parseArgs(["--gh-logs"]).ghLogsBad).toEqual(["(缺 run id / PR 号)"]);
+    expect(parseArgs(["--gh-logs"]).ghLogsBad).toEqual(["(缺 run id / PR 号 / sha)"]);
     const both = parseArgs(["--gh-logs", "3195", "--merge"]);
     expect(both.ghLogs).toBe(true);
     expect(both.merge).toBe(true);
@@ -715,5 +720,221 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     expect(io.calls).toHaveLength(0);
     expect(r.text).toContain("--dry-run 计划：cnb build start-build");
     expect(r.text).toContain("api_trigger_ga_logs");
+  });
+});
+
+/* ── ⑦ ISSUE #5890：只读「这一笔提交」的 GA 日志 ──────────────────────
+ * 现场：PR #5868 的 HEAD 换了四笔，`--gh-logs pr:5868` 每次都返回 bdae1455 那条旧
+ * run；判红是真红，日志挂错了提交，于是「当前 HEAD 为什么红」根本无法归因。
+ * 这一组钉两件：**命中这一笔就念出身份读数**、**没有这一笔就明说没有**。 */
+describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
+  const HEAD_SHA = "e".repeat(40);
+  const OLD_SHA = "c".repeat(40);
+  const RELAY_LOG = [
+    "== run 5555 / job「heavy-gates」（failure）==",
+    "##[group]Run pnpm vitest",
+    "FAIL tests/foo.test.ts",
+    "##[error]Process completed with exit code 1.",
+    "##[endgroup]",
+  ].join("\n");
+
+  /** 假 cnb：只有**旧 sha** 的 relay（正是现场那一形）。 */
+  function staleOnlyCnbIo(shaOfRelay = OLD_SHA) {
+    const calls: string[] = [];
+    const marker = `<!-- ${RELAY_MARKER} run=47113908167 sha=${shaOfRelay} pr=5868 jobs=1 bytes=99 -->\n[f.b64](/-/files/u/key/old.b64)`;
+    return {
+      calls,
+      run: (_cmd: string, args: string[]) => {
+        const key = args.join(" ");
+        calls.push(key);
+        if (key.includes("list-comments")) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: `status: 200\n${JSON.stringify({ data: [{ body: marker, id: "1" }] })}`,
+          };
+        }
+        if (key.includes("get-files")) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
+          };
+        }
+        return { error: null, status: 0, stderr: "", stdout: "{}" };
+      },
+      slug: "moon-read/comfy-app-t3",
+    };
+  }
+
+  it("parseGhLogsTarget：sha: 形态认得出，认不出的串落 bad（不猜）", () => {
+    expect(parseGhLogsTarget(`sha:${HEAD_SHA.slice(0, 8)}`)).toEqual({
+      kind: "sha",
+      sha: HEAD_SHA.slice(0, 8),
+    });
+    expect(parseGhLogsTarget(`SHA:${HEAD_SHA.toUpperCase()}`)).toEqual({
+      kind: "sha",
+      sha: HEAD_SHA,
+    });
+    expect(parseGhLogsTarget("sha:abc")).toEqual({ bad: "sha:abc", kind: null });
+    expect(parseGhLogsTarget("sha:")).toEqual({ bad: "sha:", kind: null });
+  });
+
+  it("pr: 形态不拿旧 sha 的日志冒充当前 HEAD：明说「当前 HEAD 无可用 GA 日志」", async () => {
+    let ghCalls = 0;
+    const fetchImpl = ((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      return Promise.resolve(textResponse("not found", 404));
+    }) as typeof fetch;
+    const r = await runOnce({
+      cnbIo: staleOnlyCnbIo(),
+      env: {},
+      fetchImpl,
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("当前 HEAD 无可用 GA 日志附件");
+    expect(r.text).toContain(OLD_SHA.slice(0, 8));
+    /* 不冒充：旧 sha 的正文一行都没念出来。 */
+    expect(r.text).not.toContain("##[error]Process completed with exit code 1.");
+    /* 也不拿 GitHub 链路去猜同一笔旧提交。 */
+    expect(ghCalls).toBe(0);
+  });
+
+  it("sha 不匹配时按需搬运照常发起（有一笔旧 relay 不等于这一跑搬完了）", async () => {
+    let triggered = false;
+    const asset = "u/key/new.b64";
+    const markerFor = (sha: string) =>
+      `<!-- ${RELAY_MARKER} run=47113908167 sha=${sha} pr=5868 jobs=1 bytes=99 scope=all -->\n[f.b64](/-/files/${asset})`;
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("start-build")) {
+        triggered = true;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k90abc" } })}`,
+        };
+      }
+      if (key.includes("list-comments")) {
+        const sha = triggered ? HEAD_SHA : OLD_SHA;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: [{ body: markerFor(sha), id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      env: {},
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+      onDemand: { intervalMs: 1, maxMs: 10_000, sleep: () => Promise.resolve() },
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("不拿旧 sha 的日志冒充当前失败");
+    expect(r.text).toContain("按需触发已派发");
+    expect(r.text).toContain(`与目标 sha ${HEAD_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+  });
+
+  it("pr: 形态命中当前 HEAD：身份读数念出「属于哪一笔、是否一致」", async () => {
+    const r = await runOnce({
+      cnbIo: staleOnlyCnbIo(HEAD_SHA),
+      env: {},
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · sha ${HEAD_SHA.slice(0, 8)}`);
+    expect(r.text).toContain(`与目标 sha ${HEAD_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+  });
+
+  it("不给 sha 判据时如实念出来（读到的是最新一条 relay，未必属于当前 HEAD）", async () => {
+    const r = await runOnce({ cnbIo: staleOnlyCnbIo(), env: {}, input: "pr:5868" });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("本次没有 sha 判据");
+  });
+
+  it("sha: 形态：CNB 站内没有这一笔 ⇒ 不编造，报「当前提交无可用 GA 日志」", async () => {
+    const r = await runOnce({
+      cnbIo: staleOnlyCnbIo(),
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      input: `sha:${HEAD_SHA}`,
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("当前提交无可用 GA 日志");
+    expect(r.text).not.toContain("##[error]Process completed with exit code 1.");
+  });
+
+  it("sha: 形态：CNB 站内命中这一笔 ⇒ 零 api.github.com 就拿到正文与结论", async () => {
+    let ghCalls = 0;
+    const fetchImpl = ((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      return Promise.resolve(textResponse("not found", 404));
+    }) as typeof fetch;
+    const r = await runOnce({
+      cnbIo: staleOnlyCnbIo(HEAD_SHA),
+      env: {},
+      fetchImpl,
+      input: `sha:${HEAD_SHA}`,
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("结论：");
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+    expect(ghCalls).toBe(0);
+  });
+
+  it("sha: 形态：CNB 缺席时按 head_sha 在 GA 侧逐字比出这一笔的 run", async () => {
+    const seen: string[] = [];
+    const fetchImpl = ((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      seen.push(url);
+      if (url.includes("/actions/runs?event=repository_dispatch")) {
+        return Promise.resolve(
+          jsonResponse({
+            workflow_runs: [
+              { ...RED_RUN, id: 999, head_sha: OLD_SHA },
+              { ...RED_RUN, id: RUN_ID, head_sha: HEAD_SHA },
+            ],
+          }),
+        );
+      }
+      if (url.includes(`/actions/runs/${String(RUN_ID)}/jobs`)) {
+        return Promise.resolve(jsonResponse(RED_JOBS));
+      }
+      if (url.includes("/actions/jobs/101/logs")) {
+        return Promise.resolve(textResponse(FAILED_LOG));
+      }
+      return Promise.resolve(textResponse("not found", 404));
+    }) as typeof fetch;
+    const r = await runOnce({
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      fetchImpl,
+      input: `sha:${HEAD_SHA}`,
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain(`GH 按 sha 命中 run #${String(RUN_ID)}`);
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+    /* 另一笔 sha 的 run（999）一次都没被读过。 */
+    expect(seen.some((u) => u.includes("/actions/runs/999"))).toBe(false);
   });
 });

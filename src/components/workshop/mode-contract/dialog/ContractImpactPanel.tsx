@@ -51,9 +51,9 @@ export function ContractImpactPanel({
   ];
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <SectionLabel>影响面</SectionLabel>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-ink-soft text-xs">
         本模式被 <span className="text-ink font-medium tabular-nums">{workflows}</span> 条工作流、
         <span className="text-ink font-medium tabular-nums"> {models}</span> 个模型适配器使用。
       </p>
@@ -79,7 +79,7 @@ export function ContractImpactPanel({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-2xs">当前草稿没有影响使用方的结构变更。</p>
+        <p className="text-ink-faint text-2xs">当前草稿没有影响使用方的结构变更。</p>
       )}
     </div>
   );

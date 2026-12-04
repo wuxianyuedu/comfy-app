@@ -197,6 +197,30 @@ describe("模式进树（ISSUE #5401）：右栏不再有 chip 排", () => {
     expect(addTrigger.closest('[aria-label="选择要配置的模型"]')).not.toBeNull();
   });
 
+  it("添加模式只列与选中模型类别一致的模式：视频模型不再能选到图片模式（#5897）", async () => {
+    const user = userEvent.setup();
+    current = baseController({ selectedModel: "sora-video", draft: [] });
+    render(<ModelAdaptersView />);
+
+    await user.click(screen.getByLabelText("添加模式"));
+    const options = screen.getAllByRole("option").map((el) => el.textContent ?? "");
+    /* 视频类模式在场，图片模式（文生图等）一个都不出现。 */
+    expect(options.some((label) => label.includes("视频"))).toBe(true);
+    expect(options.some((label) => label.includes("文生图"))).toBe(false);
+    expect(options.some((label) => label.includes("图像编辑"))).toBe(false);
+  });
+
+  it("添加模式：图片模型只能选图片模式，视频模式不出现（#5897）", async () => {
+    const user = userEvent.setup();
+    current = baseController({ selectedModel: "agnes-image", draft: [] });
+    render(<ModelAdaptersView />);
+
+    await user.click(screen.getByLabelText("添加模式"));
+    const options = screen.getAllByRole("option").map((el) => el.textContent ?? "");
+    expect(options.some((label) => label.includes("文生图"))).toBe(true);
+    expect(options.some((label) => label.includes("单图生视频"))).toBe(false);
+  });
+
   it("还没配任何模式时，右栏空态指向左栏那条下拉", () => {
     current = baseController({ draft: [] });
     render(<ModelAdaptersView />);

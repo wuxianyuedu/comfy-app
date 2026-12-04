@@ -16,29 +16,6 @@ import {
   type WorkflowRow,
 } from "./workflow-library-config";
 
-function shortPathLabel(sourcePath: string | null | undefined): string | null {
-  if (typeof sourcePath !== "string" || sourcePath.trim() === "") {
-    return null;
-  }
-  const normalized = sourcePath.replaceAll("\\", "/");
-  const parts = normalized.split("/").filter(Boolean);
-  if (parts.length <= 2) {
-    return normalized;
-  }
-  return `…/${parts.slice(-2).join("/")}`;
-}
-
-function mtimeLabel(sec: number | null | undefined): string | null {
-  if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0) {
-    return null;
-  }
-  const date = new Date(sec * 1000);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date.toLocaleString();
-}
-
 /**
  * 树叶子行：名称 + 类型 + 状态徽标 + 来源，全部同一行。徽标一律 `shrink-0`，
  * 名称占剩余宽度（`flex-1` + `min-w-0` + `truncate`）。
@@ -80,12 +57,11 @@ export function WorkflowListItem({
     paramMap: workflow.paramMap ?? null,
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
-  const shortPath = shortPathLabel(workflow.sourcePath);
-  const modified = mtimeLabel(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
   const disambiguate = sameNameCount > 1;
 
   return (
     <div
+      aria-label={workflow.name}
       aria-level={level}
       aria-selected={selected}
       className={cn(
@@ -175,7 +151,10 @@ export function WorkflowListItem({
             </span>
           </Hint>
           {disambiguate && (
-            <ListBadge title={`同名 ${sameNameCount} 份，可通过路径或时间区分`} tone="warning">
+            <ListBadge
+              title={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}
+              tone="warning"
+            >
               同名 {sameNameCount}
             </ListBadge>
           )}
@@ -209,13 +188,6 @@ export function WorkflowListItem({
           )}
           <SourceTag source={workflow.source} />
         </div>
-        {disambiguate && (shortPath !== null || modified !== null) && (
-          <div className="text-ink-faint text-2xs flex min-w-0 items-center gap-2">
-            {shortPath !== null && <span className="truncate">{shortPath}</span>}
-            {modified !== null && <span className="shrink-0 tabular-nums">{modified}</span>}
-            <span className="shrink-0 font-mono">{workflow.id.slice(0, 8)}</span>
-          </div>
-        )}
       </div>
     </div>
   );

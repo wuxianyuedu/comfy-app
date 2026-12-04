@@ -386,6 +386,9 @@ export type TestCandidate = {
   kind: string;
   local: boolean;
   name: string;
+  /** 所属供应商名（设置页 providersGet 的 provider.name，#5896）。对话模型按
+   *  用途布局时用它做二级目录；本地 Ollama / 工作流候选没有供应商，留空。 */
+  supplier?: string | null;
   /** 工作流提供的本地候选：工作流库条目（id / 模式 / 封装就绪都在上面）。 */
   workflow?: WorkshopWorkflowOption;
 };
@@ -480,7 +483,14 @@ export function modelTestIdentity(args: {
         ? MODEL_TEST_SOURCE_LABELS.local
         : MODEL_TEST_SOURCE_LABELS.remote
       : MODEL_TEST_SOURCE_LABELS[workflow.source];
-  return [MODEL_TEST_KIND_LABELS[kind], mode === "" ? null : mode, modelName, source]
+  const capabilities = selectedCandidate?.capabilities ?? [];
+  return [
+    MODEL_TEST_KIND_LABELS[kind],
+    mode === "" ? null : mode,
+    modelName,
+    source,
+    capabilities.length === 0 ? null : `能力：${capabilities.join(" / ")}`,
+  ]
     .filter((part): part is string => part !== null && part !== "")
     .join(" · ");
 }

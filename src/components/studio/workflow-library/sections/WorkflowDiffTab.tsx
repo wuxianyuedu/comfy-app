@@ -16,6 +16,8 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
+import { isLongText, textLineDiff } from "~/lib/workflow/text-line-diff";
+import { clampText } from "~/lib/text-clamp";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
@@ -24,6 +26,67 @@ type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
+
+/** widget 值 → 可展示文本：字符串原样，其余走 JSON（避免 `[object Object]`）。 */
+function displayWidgetValue(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value === undefined || value === null) {
+    return "";
+  }
+  return JSON.stringify(value) ?? "";
+}
+
+/**
+ * 一个 widget 值的前后差异（#5878）：短值沿用单行 `前 → 后`；长文本（如
+ * MarkdownNote 的整段 markdown）走行级差异 —— 只列改动行与两行上下文，
+ * 相同行折叠，避免把两段长文整串摊开让人逐字找不同。
+ */
+function WidgetValueDiff({
+  after,
+  before,
+  slot,
+}: {
+  after: unknown;
+  before: unknown;
+  slot: string;
+}) {
+  if (!isLongText(before) && !isLongText(after)) {
+    return (
+      <p className="text-ink-faint text-2xs">
+        {slot}: {clampText(displayWidgetValue(before), { maxLength: 120 })} →{" "}
+        {clampText(displayWidgetValue(after), { maxLength: 120 })}
+      </p>
+    );
+  }
+  const d = textLineDiff(displayWidgetValue(before), displayWidgetValue(after));
+  return (
+    <div className="border-border-subtle bg-canvas-deep min-w-0 rounded-md border p-1.5">
+      <p className="text-ink-muted text-2xs">
+        {slot}: 行级差异{d.folded > 0 ? ` · 省略 ${d.folded} 行相同内容` : ""}
+      </p>
+      <div className="mt-1 flex flex-col gap-px font-mono">
+        {d.rows.map((row, index) => (
+          <p
+            className={
+              row.kind === "added"
+                ? "text-success-strong"
+                : row.kind === "removed"
+                  ? "text-danger-strong"
+                  : "text-ink-faint"
+            }
+            key={`${row.kind}-${index}`}
+          >
+            {row.kind === "added" ? "+ " : row.kind === "removed" ? "- " : "  "}
+            {clampText(row.text, { maxLength: 200 })}
+          </p>
+        ))}
+        {d.rows.length === 0 && <p className="text-ink-faint text-2xs">（归一化换行后内容一致）</p>}
+      </div>
+    </div>
+  );
+}
 
 export function WorkflowDiffTab({
   diff,
@@ -252,9 +315,12 @@ export function WorkflowDiffTab({
                         : ""}
                     </p>
                     {node.widgets.map((w) => (
-                      <p className="text-ink-faint text-2xs" key={w.slot}>
-                        {w.slot}: {String(w.before)} → {String(w.after)}
-                      </p>
+                      <WidgetValueDiff
+                        after={w.after}
+                        before={w.before}
+                        key={w.slot}
+                        slot={w.slot}
+                      />
                     ))}
                     {node.links.map((link) => (
                       <p className="text-ink-faint text-2xs" key={`${link.id}-${link.kind}`}>

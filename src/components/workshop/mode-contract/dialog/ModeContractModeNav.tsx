@@ -148,8 +148,8 @@ export function ModeContractModeNav({
           value={[filter]}
         >
           <ToggleGroupItem value="all">全部</ToggleGroupItem>
-          <ToggleGroupItem value="modified">只看已改</ToggleGroupItem>
-          <ToggleGroupItem value="used">只看被使用</ToggleGroupItem>
+          <ToggleGroupItem value="modified">已改</ToggleGroupItem>
+          <ToggleGroupItem value="used">在用</ToggleGroupItem>
         </ToggleGroup>
       </div>
       {selected.size > 0 && (
@@ -188,7 +188,7 @@ export function ModeContractModeNav({
                这一片模式属于哪一类。底色取页面底（左栏 `nav` 自己是滚动容器，
                页面底是 `bg-canvas`），否则滚过去的模式行会从标签下面透出来。 */
               className={cn(
-                stickyTreeHeaderClass(0, "bg-canvas"),
+                stickyTreeHeaderClass(0, "bg-surface-1"),
                 "hover:text-ink mb-3 gap-1 px-2 text-sm font-semibold",
               )}
               key={group.category}

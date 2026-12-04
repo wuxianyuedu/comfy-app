@@ -15,18 +15,22 @@ import { Hint } from "~/components/ui/hint";
  * 目录配置已下线：扫描根目录由设置的 ComfyUI 安装路径自动推导
  * （<comfyuiPath>/custom_nodes），本对话框只保留「导入 / 解析」能力。
  */
-export function CustomNodesSettings() {
+export function CustomNodesSettings({ tone = "outline" }: { tone?: "outline" | "quiet" }) {
   const ctrl = useCustomNodesSettings();
   const dialogRef = useRef<HTMLDivElement>(null);
   return (
     <>
       <Hint label="从 ComfyUI 安装目录的 custom_nodes 导入自定义节点（服务端只读、绝不修改这些目录里的任何文件）">
         <Button
-          className={HEADER_ACTION_OUTLINE_BTN}
+          className={
+            tone === "quiet"
+              ? "text-ink-muted hover:text-ink h-auto shrink-0 rounded-full px-2.5 py-1 text-xs"
+              : HEADER_ACTION_OUTLINE_BTN
+          }
           onClick={() => {
             ctrl.setOpen(true);
           }}
-          variant="outline"
+          variant={tone === "quiet" ? "ghost" : "outline"}
         >
           <PackagePlus size={13} />
           导入自定义节点

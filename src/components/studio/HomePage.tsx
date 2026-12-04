@@ -35,22 +35,22 @@ const KIND_CONFIG: Record<"canvas" | "generation" | "workflow" | "video", KindCo
   canvas: {
     label: "画布",
     color: "#22d3ee",
-    icon: <LayoutTemplate size={14} />,
+    icon: <LayoutTemplate size={16} />,
   },
   generation: {
     label: "生成",
     color: "#a78bfa",
-    icon: <ImageIcon size={14} />,
+    icon: <ImageIcon size={16} />,
   },
   workflow: {
     label: "工作流",
     color: "#34d399",
-    icon: <Activity size={14} />,
+    icon: <Activity size={16} />,
   },
   video: {
     label: "视频",
     color: "#fbbf24",
-    icon: <Video size={14} />,
+    icon: <Video size={16} />,
   },
 };
 
@@ -156,7 +156,7 @@ export type HomePageProps = {
   onOpenCanvasProject?: (id: string) => void;
   /** 空态次入口：去历史页；未接线时不渲染该按钮。 */
   onOpenHistory?: () => void;
-  /** 重新打开首次使用引导（#5862）。 */
+  /** 手动重开新手引导（ISSUE #5881）：自动弹窗已下线，只剩这个按钮入口。 */
   onOpenOnboarding?: () => void;
   onOpenProject?: (id: string) => void;
   /** 错误态的重试出口。 */
@@ -206,28 +206,33 @@ export function HomePage({
       }
       /* `pt-10`：上沿现在直接是「最近项目」区，64px 的顶留白在整条内容列之上
         等于又加回半块欢迎区。 */
-      className="px-10 pt-10 pb-16"
+      className="flex min-h-full flex-col px-10 pt-10 pb-16"
       width="narrow"
     >
       {/* ── 主内容区 ────────────────────────
           侧栏与顶栏由 `AppShell` 统一提供（壳负责「导航 + 工具条 + 滚动容器」，首页只管自己的内容）。 */}
       {/* ── 最近项目 ── */}
-      <section>
+      <section
+        className={recentProjects.length === 0 ? "flex flex-1 flex-col justify-center" : undefined}
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
           <div className="flex items-center gap-3">
+            {/* 新手引导的**唯一**入口（ISSUE #5881）：弹窗不再自动弹，只从这里手动打开。 */}
             {onOpenOnboarding !== undefined && (
               <Button
-                className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+                className="text-ink-faint hover:text-ink-strong"
                 onClick={onOpenOnboarding}
+                size="xs"
                 variant="link"
               >
-                使用引导
+                新手指南
               </Button>
             )}
             <Button
-              className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+              className="text-ink-faint hover:text-ink-strong"
               onClick={() => onShowAllProjects?.()}
+              size="xs"
               variant="link"
             >
               查看全部 →
@@ -301,9 +306,10 @@ export function HomePage({
                 )}
               </div>
             }
-            className="mt-6"
+            className="mx-auto mt-6 w-full max-w-2xl"
             description="新建一个画布项目开始创作；已有生成结果也可以去历史页查看。"
-            icon={LayoutTemplate}
+            icon={<LayoutTemplate className="size-7" />}
+            minHeightClass="min-h-80"
             title="还没有项目"
           />
         ) : (
@@ -316,7 +322,7 @@ export function HomePage({
               variant="ghost"
             >
               <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
-                <Plus size={24} strokeWidth={1.6} />
+                <Plus size={24} />
               </div>
               <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
                 新建画布项目

@@ -174,9 +174,9 @@ describe("列表头：两个落点各带一行「里面是什么」的简述", (
     /* 两枚徽标还在（徽标仍只说落点，不说内容）。 */
     expect(screen.getByText("本机磁盘")).toBeInTheDocument();
     expect(screen.getByText("数据库")).toBeInTheDocument();
-    /* 各自一行简述：磁盘 2 个文生图；库里 2 个文生视频。 */
-    expect(screen.getByText("共 2 个 · 文生图 2")).toBeInTheDocument();
-    expect(screen.getByText("共 2 个 · 文生视频 2")).toBeInTheDocument();
+    /* 一行只报「这一落点共几个」；用途分堆已由树的分组标题承担（#5908），
+       完整明细仍在悬浮说明里。 */
+    expect(screen.getAllByText("共 2 个")).toHaveLength(2);
   });
 
   it("一个都没有时那一行说「暂无工作流」，不悬空", () => {
@@ -430,6 +430,36 @@ describe("搜索清空钮（ISSUE #5058）", () => {
     renderList({ search: "" });
 
     expect(screen.queryByRole("button", { name: "清空搜索" })).not.toBeInTheDocument();
+  });
+});
+
+describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
+  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", () => {
+    const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
+    renderList({
+      workflows: [
+        row({
+          id: "951cps1234567890",
+          name: "同名工作流",
+          source: "disk",
+          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          diskMtimeSec: mtimeSec,
+        }),
+        row({ id: "off1234567890abcd", name: "同名工作流", source: "official" }),
+      ],
+    });
+
+    const diskItem = screen
+      .getAllByRole("treeitem")
+      .find((el) => el.textContent?.includes("同名 2"));
+    expect(diskItem).toBeTruthy();
+    /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
+    expect(diskItem?.textContent).not.toContain("同名工作流.json");
+    expect(diskItem?.textContent).not.toContain("修改于");
+    expect(diskItem?.textContent).not.toContain("标识");
+    /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
+    expect(diskItem?.textContent).toContain("同名 2");
+    expect(screen.getAllByTitle(/文件名 \/ 修改时间 \/ 标识见详情/).length).toBeGreaterThan(0);
   });
 });
 

@@ -537,6 +537,54 @@ describe("useQueueMonitor", () => {
     });
   });
 
+  it("今日卡同时设置状态与今日起点；清范围 / 切状态后回到全量", () => {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const { result } = renderHook(() => useQueueMonitor());
+
+    act(() => {
+      result.current.selectTodayFilter("succeeded");
+    });
+    expect(result.current.todayOnly).toBe(true);
+    expect(listInputMock).toHaveBeenLastCalledWith({
+      dateFrom: midnight.toISOString(),
+      status: "SUCCEEDED",
+      take: 60,
+    });
+
+    act(() => {
+      result.current.selectTodayFilter("succeeded");
+    });
+    expect(result.current.todayOnly).toBe(false);
+    expect(listInputMock).toHaveBeenLastCalledWith({ status: "SUCCEEDED", take: 60 });
+
+    act(() => {
+      result.current.selectTodayFilter("succeeded");
+    });
+    expect(result.current.todayOnly).toBe(true);
+
+    act(() => {
+      result.current.clearTodayFilter();
+    });
+    expect(result.current.todayOnly).toBe(false);
+    expect(listInputMock).toHaveBeenLastCalledWith({ status: "SUCCEEDED", take: 60 });
+
+    act(() => {
+      result.current.selectTodayFilter("failed");
+    });
+    expect(listInputMock).toHaveBeenLastCalledWith({
+      dateFrom: midnight.toISOString(),
+      status: "FAILED",
+      take: 60,
+    });
+
+    act(() => {
+      result.current.setStatusFilter("all");
+    });
+    expect(result.current.todayOnly).toBe(false);
+    expect(listInputMock).toHaveBeenLastCalledWith({ status: undefined, take: 60 });
+  });
+
   it("搜索只过滤已加载行，并给出匹配数", () => {
     pages = [{ tasks: listTasks, hasMore: true, nextScanCursor: 60, total: 100 }];
     const { result } = renderHook(() => useQueueMonitor());

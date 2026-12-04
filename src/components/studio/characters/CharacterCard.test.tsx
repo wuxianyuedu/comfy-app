@@ -103,4 +103,17 @@ describe("CharacterCard 渲染优化（ISSUE #5198）", () => {
     fireEvent.click(screen.getByLabelText(`删除角色 ${character.name}`));
     expect(onRemove).toHaveBeenCalledWith(character.id);
   });
+
+  it("行内删除图标 16px，占位图标保持 32px（#5931）", () => {
+    const { container } = render(
+      <TooltipProvider delay={0}>
+        <CharacterCard character={character} onOpenDetail={() => undefined} onRemove={vi.fn()} />
+      </TooltipProvider>,
+    );
+    const removeIcon = screen.getByLabelText(`删除角色 ${character.name}`).querySelector("svg");
+    expect(removeIcon?.getAttribute("class")).toContain("size-4");
+
+    const placeholder = container.querySelector("svg.lucide-user-round");
+    expect(placeholder?.getAttribute("class")).toContain("size-8");
+  });
 });

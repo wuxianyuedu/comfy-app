@@ -325,6 +325,29 @@ describe("getConfigForClient", () => {
     expect(Object.keys(remote ?? {})).not.toContain("apiKey");
   });
 
+  it("停用的供应商下模型不进候选（#5891）；启用的照常，孤儿行不受影响", async () => {
+    const enabled = await llmProviderRepository.save({
+      baseUrl: "https://p-on/v1",
+      name: "启用供应商",
+    });
+    const disabled = await llmProviderRepository.save({
+      baseUrl: "https://p-off/v1",
+      name: "停用供应商",
+    });
+    await llmProviderRepository.setEnabled(disabled.id, false);
+    seedRemoteModel(tdb, { name: "on-model", baseUrl: "https://m/v1", providerId: enabled.id });
+    seedRemoteModel(tdb, { name: "off-model", baseUrl: "https://m/v1", providerId: disabled.id });
+    seedRemoteModel(tdb, { name: "orphan", baseUrl: "https://m/v1", providerId: null });
+
+    const out = await getConfigForClient();
+    const names = out.extraModels.flatMap((e) =>
+      isRecord(e) && typeof e.name === "string" ? [e.name] : [],
+    );
+    expect(names).toContain("on-model");
+    expect(names).not.toContain("off-model");
+    expect(names).toContain("orphan");
+  });
+
   it("远端表里误存的本地 ollama（回环 + 无密钥）折回本地候选字符串", async () => {
     await llmConfigRepository.upsertSingleton({
       baseUrl: "http://127.0.0.1:11434/v1",

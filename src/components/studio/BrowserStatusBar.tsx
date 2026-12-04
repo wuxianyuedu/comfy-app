@@ -10,9 +10,8 @@ import { MessageCenterButton } from "~/components/message-center/MessageCenterBu
 import { FeedbackButton } from "~/components/feedback/FeedbackButton";
 import { useAppServiceMessageLog } from "~/components/message-center/hooks/use-app-service-message-log";
 import { fpsTone, useFps } from "./hooks/use-fps";
-import { useComfyReadiness } from "./hooks/use-comfy-readiness";
-import { STALE_RESOURCE_NOTE, selectVisibleResourceMetrics } from "./comfy-resource-metrics";
 import { useDevServerStatus } from "./hooks/use-dev-server-status";
+import { useReportAppRuntime } from "./AppRuntimeContext";
 import type { AppServiceExitNotice } from "~/lib/shell/app-service-exit";
 import {
   schemaSyncNotice,
@@ -27,16 +26,14 @@ import { Hint } from "~/components/ui/hint";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { useToast } from "~/components/studio/ToastProvider";
-import { fmtBytes } from "~/lib/format-bytes";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { StatusDot } from "~/components/ui/status-dot";
 import { Button } from "~/components/ui/button";
 import { displayValue } from "~/lib/display-value";
-import { KeyValueRows } from "~/components/ui/key-value-rows";
 import type { DevCheckoutIdentity } from "~/lib/shell/dev-checkout-identity";
 
-/* ── Tauri 窗口底部状态栏：地址 + 系统资源（显存/内存）+ 帧率 + 应用服务状态 ──
-   资源来自 ComfyUI `/system_stats`（经 `/api/comfy/stats` 代理）；右侧那格判**应用服务
+/* ── Tauri 窗口底部状态栏：运行目录 + 地址 + 帧率 + 应用服务状态 ──
+   显存 / 内存 / CPU 已迁到右下角「执行总控」悬浮面板；右侧那格判**应用服务
    （dev server）**而非 ComfyUI 连接态 —— ComfyUI 是可选后端，未装/未开一律「未连接」，
    读起来像应用坏了。路由变化不 monkey-patch history（08 §8.4：同步 setState 会在
    useInsertionEffect 阶段报错），改读 `usePathname()`；须渲染在 `<LogProvider>` 内。 */
@@ -62,47 +59,6 @@ const fpsDotColor: Record<string, string> = {
   bad: "bg-destructive shadow-[0_0_6px_color-mix(in_srgb,var(--color-glow-danger)_80%,transparent)]",
   unknown: "bg-ink-fainter",
 };
-
-/**
- * 状态栏里的一项「标签 + 已用/总量 + 百分比」内联项。
- * 三个资源项（显存 / 显存·ComfyUI / 内存）此前各写一份逐字同形的三层 `<span>`，差别只有
- * 标签与 title；行布局统一走 `KeyValueRows` 的 `inline`（P17）、缺值占位走 `displayValue`（P8）。
- */
-function UsageItem({
-  label,
-  title,
-  used,
-  total,
-  pct,
-}: {
-  label: string;
-  pct: number;
-  title: string;
-  total: number;
-  used: number;
-}) {
-  return (
-    <KeyValueRows
-      className="text-ink-soft hidden items-center gap-1 tabular-nums sm:flex"
-      itemClassName="gap-1"
-      items={[
-        {
-          key: label,
-          title,
-          value: (
-            <>
-              {displayValue(fmtBytes(used))}/{displayValue(fmtBytes(total))}
-              <span className="text-ink-fainter"> ({pct}%)</span>
-            </>
-          ),
-        },
-      ]}
-      keyClassName="text-ink-muted"
-      layout="inline"
-      valueClassName="text-ink-bright"
-    />
-  );
-}
 
 /**
  * 后台 schema 同步的提示格：启动脚本拉起 Next 的同时后台同步库结构（不阻塞启动），完成前
@@ -220,6 +176,9 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
       {/* 与地址栏同一档：视图层不手写 <button>（UI 基元棘轮 P1）；字号显式 text-3xs，
           图标用 size-[10px] 类而不是 size 属性（Button 基类会给无 size- 类的 svg 兜底 16px）。 */}
       <Button
+        aria-label={
+          copied.on ? `已复制 ${checkout.name}` : `目录 ${checkout.name}；${checkout.root}`
+        }
         className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto max-w-40 justify-start gap-1 rounded px-1 py-0.5 font-normal"
         onClick={() => {
           copyPath(checkout.root);
@@ -265,6 +224,7 @@ function AddressItem({ host, pathname }: { host: string; pathname: string }) {
           锁图标用 size-[10px] 类而不是 size 属性 —— Button 基类给无 size- 类的 svg 兜底
           size-4（16px），属性敌不过 CSS，只有带上 size- 类才真正落到 10px 档。 */}
       <Button
+        aria-label={copied.on ? `已复制 ${shown}` : `安全 ${shown}；点击复制完整地址`}
         className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto w-full justify-start gap-1.5 rounded px-1 py-0.5 text-left font-normal"
         onClick={() => {
           copyUrl(window.location.href);
@@ -304,10 +264,20 @@ export function BrowserStatusBar() {
   }, []);
 
   const fps = useFps();
-  const { cudaVram, smiVram, ram, degradedNote, stale } = useComfyReadiness();
   const devServer = useDevServerStatus();
+  /* 检出身份读一处（ISSUE #5879）：本件是它的第一个消费方，同时把**端点应答原文**
+   * 写回根布局那份 `AppRuntimeProvider`，页面里的开发期入口（模式契约「交回代码库」）
+   * 从那里读 —— 不必为同一件事再起一次 2 秒轮询。 */
+  const appRuntime = devServer.checkout;
+  const reportAppRuntime = useReportAppRuntime();
+  const probePayload = devServer.probePayload;
+  useEffect(() => {
+    if (probePayload !== null) {
+      reportAppRuntime(probePayload);
+    }
+  }, [probePayload, reportAppRuntime]);
   /* 「应用服务断开 / 启动」记进消息中心（时间 + 原因）。接在**这里**而不是新起容器：
-     `useDevServerStatus()` 是 `useDevServerLiveness()` 的唯一消费方（2 秒一拍打
+     `useDevServerStatus()` 是 `useDevServerLiveness()` 的消费方之一（2 秒一拍打
      `/api/dev/server-id`），消息中心要的是同一份事实的边沿，自己再轮一遍等于探活翻倍。
      位置在早退分支之前：非主应用页签时状态栏整体隐藏，但记录必须继续，否则「看内嵌页面时
      服务断了一次」就没人记。 */
@@ -340,9 +310,9 @@ export function BrowserStatusBar() {
       className="border-border bg-panel text-ink-muted z-toast text-2xs fixed right-0 bottom-0 left-0 flex h-6 items-center gap-3 border-t px-3"
     >
       {/* ── 第 1 区：运行目录（只在开发检出画）+ 地址栏（固定宽度，点击复制完整地址） ── */}
-      {devServer.checkout !== null && (
+      {appRuntime !== null && (
         <div className="shrink-0">
-          <CheckoutDirItem checkout={devServer.checkout} />
+          <CheckoutDirItem checkout={appRuntime} />
         </div>
       )}
       <div className="w-42.5 shrink-0">
@@ -355,38 +325,7 @@ export function BrowserStatusBar() {
         <SchemaSyncItem status={schemaSync} />
       </div>
 
-      {/* ── 第 3 区：显存 + 内存等资源指标（固定宽度） ── */}
-      <Hint label={stale ? STALE_RESOURCE_NOTE : undefined}>
-        <div
-          className={`flex w-125 shrink-0 items-center gap-2.5 transition-opacity ${
-            stale ? "opacity-50" : "opacity-100"
-          }`}
-        >
-          {/* 三档资源的标签、口径 title 与「缺值整档隐藏」的判据都在
-           `comfy-resource-metrics`（首页算力卡读同一份），这里只负责行内排版。 */}
-          {selectVisibleResourceMetrics({ cudaVram, smiVram, ram }).map(({ descriptor, bar }) => (
-            <UsageItem
-              key={descriptor.key}
-              label={descriptor.label}
-              pct={bar.pct}
-              title={descriptor.title}
-              total={bar.total}
-              used={bar.used}
-            />
-          ))}
-
-          {/* 降级提示 */}
-          {degradedNote !== null && degradedNote !== "" && (
-            <Hint label={degradedNote}>
-              <span className="text-warning-strong/90 hidden items-center gap-1 sm:flex">
-                {degradedNote}
-              </span>
-            </Hint>
-          )}
-        </div>
-      </Hint>
-
-      {/* ── 第 4 区：FPS + 消息中心 + 日志 + 应用服务状态（固定宽度，最右） ── */}
+      {/* ── 第 3 区：FPS + 消息中心 + 日志 + 应用服务状态（固定宽度，最右） ── */}
       <div className="flex w-78 shrink-0 items-center justify-end gap-2.5 whitespace-nowrap">
         {/* 实时帧率 */}
         <Hint label="全应用实时帧率：≥50 流畅，30~49 轻微掉帧，<30 明显卡顿">

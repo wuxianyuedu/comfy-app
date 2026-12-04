@@ -127,6 +127,15 @@ describe("AssetLibrary —— 目录树版式（ISSUE #4943）", () => {
     expect(screen.getByRole("button", { name: "移动 雨夜少女 到其他目录" })).toBeTruthy();
   });
 
+  it("大小滑块在工具栏内，不再浮在右下角与执行总控抢位置（#5914）", () => {
+    libraryController = baseLibraryController();
+    foldersController = baseFoldersController();
+    render(libraryView());
+    const group = screen.getByRole("group", { name: "调整资产卡片大小" });
+    expect(group.closest('[data-asset-toolbar="true"]')).not.toBeNull();
+    expect(group.className).not.toContain("absolute");
+  });
+
   it("空态区分「还没加过资产」与「当前筛选下没有」", () => {
     libraryController = baseLibraryController();
     foldersController = baseFoldersController();

@@ -203,7 +203,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 组装免安装版（portable zip）              | `pnpm package:portable`                        | `tools/build/package-portable.ps1` |
 | 探测开发盘红利并调优                      | `pnpm dev:drive`                               | `tools/start/tune-dev-drive.ps1`   |
 | 建立本地代码索引（codegraph / zvec-grep）  | `pnpm agent:index --init`                      | `tools/start/agent-index.ps1`      |
-| 体检开发环境（十项三态 + 下一步）          | `pnpm doctor`                                  | `tools/start/doctor.ps1`           |
+| 体检开发环境（十项三态 + 下一步）          | `pnpm doctor:env`（`pnpm run doctor` 兼容）    | `tools/start/doctor.ps1`           |
 | 看钩子 / 复算的耗时账（人读版）           | `pnpm timing:view`                             | `tools/start/view-timing.ps1`      |
 
 > 这两张表不是「文档承诺」：`scripts/gates/check-ps1-consistency.mjs` 挂在 `.githooks/pre-commit`，

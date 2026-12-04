@@ -85,6 +85,12 @@ export type DevServerLiveness = {
   /** 最近一次探测成功（进程可达）。首帧（尚未探过）为 false。 */
   probeOk: boolean;
   /**
+   * 这一拍的**端点应答原文**（探通才有；404 / 网络失败给 `null`）。
+   * 给「按应答判形态」的读侧用（`AppRuntimeProvider`，ISSUE #5879）——
+   * 它只关心这一份 JSON，不必为同一件事再打一次探活。
+   */
+  probePayload: Record<string, unknown> | null;
+  /**
    * **进程外信号**：应用服务的进程还活着吗（ISSUE #4146，判据在壳侧
    * `shell_launch::read_app_service_liveness`）。探活失败的那几拍由壳读编排器的
    * 进程树名单逐个查 PID 得出，不经过被测进程——HTTP 探活永远带着它的忙闲，
@@ -166,13 +172,28 @@ type ProbeResult =
       bootId: string;
       checkout: DevCheckoutIdentity | null;
       ok: true;
+      payload: Record<string, unknown>;
       runId: string | null;
     }
   /** 服务**应答了**，但这条端点不在编译图里（404 = 陈旧路由表的签名，
    *  与启动器 `classifyProbe` 的 `route-404` 同一判据）。 */
-  | { bootId: null; checkout: null; ok: false; routeTableStale: true; runId: null }
+  | {
+      bootId: null;
+      checkout: null;
+      ok: false;
+      payload: null;
+      routeTableStale: true;
+      runId: null;
+    }
   /** 网络层失败 / 非 404 的错误码：服务此刻不可达（或答不上来）。 */
-  | { bootId: null; checkout: null; ok: false; routeTableStale: false; runId: null };
+  | {
+      bootId: null;
+      checkout: null;
+      ok: false;
+      payload: null;
+      routeTableStale: false;
+      runId: null;
+    };
 
 /** 单次探测：读取 dev server 当前 bootId 与**本次启动**的 runId。三种结局分得开：
  * 2xx = 进程在；404 = 进程在但端点没进路由表（陈旧路由表 / Turbopack 会话级失效，正解是重启）；
@@ -198,6 +219,7 @@ async function probeBootId(): Promise<ProbeResult> {
         bootId: null,
         runId: null,
         checkout: null,
+        payload: null,
         routeTableStale: res.status === 404,
       };
     }
@@ -207,10 +229,30 @@ async function probeBootId(): Promise<ProbeResult> {
     const data: Record<string, unknown> = isPlainRecord(payload) ? payload : {};
     const runId = typeof data.runId === "string" && data.runId.length > 0 ? data.runId : null;
     return typeof data.bootId === "string" && data.bootId.length > 0
-      ? { ok: true, bootId: data.bootId, runId, checkout: readDevCheckoutIdentity(data) }
-      : { ok: false, bootId: null, runId: null, checkout: null, routeTableStale: false };
+      ? {
+          ok: true,
+          bootId: data.bootId,
+          runId,
+          checkout: readDevCheckoutIdentity(data),
+          payload: data,
+        }
+      : {
+          ok: false,
+          bootId: null,
+          runId: null,
+          checkout: null,
+          payload: null,
+          routeTableStale: false,
+        };
   } catch {
-    return { ok: false, bootId: null, runId: null, checkout: null, routeTableStale: false };
+    return {
+      ok: false,
+      bootId: null,
+      runId: null,
+      checkout: null,
+      payload: null,
+      routeTableStale: false,
+    };
   }
 }
 
@@ -245,6 +287,9 @@ export function useDevServerLiveness(): DevServerLiveness {
   /* 「这个窗口是哪份代码」（见 `DevServerLiveness.checkout`）。同样失败不清空：
    * 状态栏那一格不该因为服务抖一下就消失、再回来。 */
   const [checkout, setCheckout] = useState<DevCheckoutIdentity | null>(null);
+  /* 这一拍端点应答的原文（见 `DevServerLiveness.probePayload`）：只给「按应答判形态」
+   * 的读侧用，成功那拍才换、失败沿用上次值。 */
+  const [probePayload, setProbePayload] = useState<Record<string, unknown> | null>(null);
   /* 已就哪个 bootId 取过原因：轮询每 2s 一次，没有它就等于每拍都打一次这个端点。 */
   const exitFetchedForBootIdRef = useRef<string | null>(null);
   /* 「这一拍之前没人在探测的那一段」（见 DevServerLiveness.unprobedMs）。存的是
@@ -322,6 +367,7 @@ export function useDevServerLiveness(): DevServerLiveness {
     if (result.ok) {
       setCurrentRunId(result.runId);
       setCheckout(result.checkout);
+      setProbePayload(result.payload);
     }
 
     if (result.ok) {
@@ -417,6 +463,7 @@ export function useDevServerLiveness(): DevServerLiveness {
     everOnline,
     currentRunId,
     checkout,
+    probePayload,
     unprobedMs,
   };
 }

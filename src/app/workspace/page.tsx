@@ -1,9 +1,6 @@
 "use client";
 
 import { subscribeAppEvent } from "~/lib/app-events";
-import { readStorageItem } from "~/lib/browser-storage";
-import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
-import { ONBOARDING_STORAGE_KEY } from "~/components/studio/onboarding/hooks/use-onboarding";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { VideoQueueModal, AppShell } from "~/components/studio";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
@@ -26,6 +23,7 @@ import {
   type CanvasProject,
 } from "~/lib/project-canvas/canvas-store";
 import { CreateProjectDialog } from "~/components/studio/CreateProjectDialog";
+import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
 
 /* 近期项目列表按**展示字段**逐项比较（ISSUE #4600）：全部相同就复用旧数组引用，
  * 掐掉「编辑期每 500ms 一拍广播 → recentProjects 换引用 → 整壳重渲染」那条税。 */
@@ -64,16 +62,14 @@ export default function WorkspacePage() {
   /* 侧栏「队列」行的暂停角标（ISSUE #5143）：由有 tRPC Provider 的本装配层取状态。 */
   const generationPaused = useGenerationPauseState();
 
-  /* 首次使用引导（#5862）：没有完成标记时自动打开一次；首页「使用引导」可重开。 */
+  /* 新手引导（ISSUE #5881）：**只由首页按钮手动打开**，不做「首次进入自动弹」。
+   * 弹窗本身还没做好，自动弹会把没准备好的人拦在第一屏；留一个入口让人自己点。 */
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  useEffect(() => {
-    if (readStorageItem(ONBOARDING_STORAGE_KEY) === null) {
-      // oxlint-disable-next-line react/set-state-in-effect -- 首次引导：本地标记只在客户端可读（#5862）
-      setOnboardingOpen(true);
-    }
-  }, []);
   const openOnboarding = useCallback(() => {
     setOnboardingOpen(true);
+  }, []);
+  const closeOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
   }, []);
 
   /* 「请求切到某个视图」应用事件的唯一订阅侧（触发方是工坊右栏「资源库」卡，链路隔
@@ -402,6 +398,13 @@ export default function WorkspacePage() {
           open={videoQueueOpen}
         />
 
+        {/* 新手引导（ISSUE #5881）：不自动弹，首页「新手指南」按钮打开。 */}
+        <OnboardingWizard
+          onClose={closeOnboarding}
+          onNewProject={handleNewProject}
+          open={onboardingOpen}
+        />
+
         {/* 新建项目：先命名、确认后再创建（ISSUE #4765）。
             条件挂载：每次打开都是一次全新挂载，名称从空开始（不靠 effect 复位）。 */}
         {createProjectOpen ? (
@@ -412,15 +415,6 @@ export default function WorkspacePage() {
             onCreated={handleProjectCreated}
           />
         ) : null}
-
-        {/* 首次使用引导：自动打开一次，完成后本地记账；首页可重开。 */}
-        <OnboardingWizard
-          onClose={() => {
-            setOnboardingOpen(false);
-          }}
-          onNewProject={handleNewProject}
-          open={onboardingOpen}
-        />
       </>
     </ShellTabs>
   );

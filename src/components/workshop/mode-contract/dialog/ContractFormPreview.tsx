@@ -48,7 +48,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
   const visible = view === "local" ? entries : entries.filter((e) => !remoteMissing(e.id));
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionLabel>表单预览（只读示例）</SectionLabel>
         <ToggleGroup
@@ -71,11 +71,14 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
       {visible.length === 0 ? (
         <p className="text-muted-foreground text-xs">当前契约没有可预览的输入口。</p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid gap-3 lg:grid-cols-2">
           {visible.map((entry) => (
-            <div className="flex flex-col gap-1" key={entry.id}>
+            <div
+              className="border-border-subtle bg-surface-1/60 flex flex-col gap-1.5 rounded-xl border p-3"
+              key={entry.id}
+            >
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-ink text-xs font-medium">
+                <span className="text-ink-bright text-xs font-medium">
                   {entry.label}
                   {required.has(entry.id) && (
                     <span className="text-danger-strong text-2xs ml-1">必填</span>
@@ -118,9 +121,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
                   value={entry.config?.defaultValue ?? ""}
                 />
               )}
-              {entry.config?.help && (
-                <p className="text-muted-foreground text-2xs">{entry.config.help}</p>
-              )}
+              {entry.config?.help && <p className="text-ink-faint text-2xs">{entry.config.help}</p>}
               {entry.control === "number" &&
                 entry.config?.min !== undefined &&
                 entry.config?.max !== undefined && (
@@ -132,7 +133,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
           ))}
         </div>
       )}
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-faint text-2xs">
         示例只呈现控件形态与必填标记，不写入任何数据；远端视角跳过没有承接的口。
       </p>
     </div>

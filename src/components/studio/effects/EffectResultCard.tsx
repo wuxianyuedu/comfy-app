@@ -33,6 +33,7 @@ export function EffectResultCard({
       onCancel={onCancel}
       renderMedia={(media) => (
         <SpriteSheetPreview
+          key={`${preset.id}-${result?.taskId ?? media.url ?? ""}`}
           name={preset.name}
           params={result?.generationParams ?? EFFECT_SEQUENCE_DEFAULTS}
           src={media.url ?? ""}

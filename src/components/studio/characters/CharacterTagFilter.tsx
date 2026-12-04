@@ -51,7 +51,7 @@ export function CharacterTagFilter({
         <div className="relative w-44 max-w-full">
           <Search
             aria-hidden
-            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2"
+            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
           />
           <Input
             aria-label="搜索标签"

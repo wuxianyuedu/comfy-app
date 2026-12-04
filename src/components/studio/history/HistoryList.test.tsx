@@ -151,6 +151,14 @@ describe("HistoryList 文档列几何（#5604 / #5606）", () => {
     expect(column?.className).toContain("max-w-none");
   });
 
+  it("底部留出执行总控的停靠安全区（#5914）", () => {
+    render(renderList());
+    const column = document.querySelector<HTMLElement>(
+      '[data-view-container="document"] [data-document-scroll] > div',
+    );
+    expect(column?.className).toContain("pb-24");
+  });
+
   it("筛选 / 显示偏好这一行独立吸顶，背景铺满左右内边距（#5606）", () => {
     render(renderList());
     /* 用 data 属性找吸顶容器：筛选行内后来加了「关键词 / 项目 / 媒体 / 日期」

@@ -14,7 +14,7 @@ import { runAsyncAction } from "~/lib/async-action";
 import { debugBodyOf, type ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { RouterInputs, RouterOutputs } from "~/trpc/react";
 import type { ModelTestRunInput } from "../model-test-runs";
-import type { ModelTestResult } from "../model-test-result";
+import type { ModelTestResult, ModelTestUsage } from "../model-test-result";
 import { useModelTestGates } from "./use-model-test-gates";
 import {
   apiGenerateImage,
@@ -57,6 +57,8 @@ export type ModelTestSession = {
   /** 本地工作流任务 id（入队后登记）：「大屏查看日志」弹窗按它连 SSE。 */
   taskId: string | null;
   taskLogs: Array<TaskLogEntry>;
+  /** 最近一次对话测试的用量（非对话 / 失败时 null）。 */
+  usage: ModelTestUsage | null;
   /** 该格的统一输入表单值（#4080 评论 19：切模型不丢已填参数）。 */
   values: ModelTestValues;
   /** 本地工作流任务进度（SSE state 帧）：pct 之外尽量带采样步数（value/max），
@@ -76,6 +78,7 @@ export function emptyModelTestSession(): ModelTestSession {
     previewRows: [],
     responseRows: [],
     result: null,
+    usage: null,
     submissionRow: null,
     taskId: null,
     taskLogs: [],
@@ -209,6 +212,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       });
       const startedAt = Date.now();
       let runResult: ModelTestResult = null;
+      let runUsage: ModelTestUsage | null = null;
       let endpoint: string | undefined;
       const record = (status: ModelTestRunInput["status"], error: string | null) => {
         onRunRecord({
@@ -224,6 +228,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
           sessionKey,
           startedAt,
           status,
+          usage: runUsage ?? undefined,
           values: effective,
         });
       };
@@ -339,8 +344,10 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                 },
               ]);
               endpoint = res.endpoint;
+              runUsage =
+                res.usage === null ? null : { ...res.usage, firstTokenMs: res.firstTokenMs };
               runResult = { kind: "chat", text: res.reply };
-              patchSession(sessionKey, { result: runResult });
+              patchSession(sessionKey, { result: runResult, usage: runUsage });
               return { ok: true as const };
             } catch (error) {
               if (controller.signal.aborted) {

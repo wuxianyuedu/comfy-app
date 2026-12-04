@@ -65,6 +65,13 @@ function view() {
   );
 }
 
+const refItem = {
+  id: "ref-1",
+  localPath: "/api/generated/pose/a.webp",
+  name: "长发少女正面姿势素材",
+  subdir: null,
+};
+
 beforeEach(() => {
   controller = baseController();
 });
@@ -100,5 +107,41 @@ describe("参考素材库配方槽（#5813）", () => {
     expect(controller.openResultFolder).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "再生成" }));
     expect(controller.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("载入中给与网格同形的骨架，而不是一行字（#5930）", () => {
+    controller = { ...baseController(), loading: true };
+    render(view());
+    expect(screen.getByRole("status", { name: "正在加载参考素材" })).toBeTruthy();
+    expect(screen.queryByText("载入中…")).toBeNull();
+  });
+
+  it("槽位分配 / 清除按钮的命中区达到 24px（#5930）", () => {
+    controller = { ...baseController(), items: [refItem] };
+    render(view());
+    for (const name of ["人像", "服装", "姿势"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className).toContain("h-6");
+      expect(button.className).not.toContain("h-auto");
+    }
+    const clear = screen.getByRole("button", { name: "清除" });
+    expect(clear.className).toContain("h-6");
+    expect(clear.className).not.toContain("h-auto");
+  });
+
+  it("素材名与槽内已选名可看全文，行内图标统一 16px（#5930）", () => {
+    controller = { ...baseController(), items: [refItem] };
+    render(view());
+    const name = screen.getByText(refItem.name);
+    expect(name.tagName).toBe("SPAN");
+    expect(name.className).toContain("truncate");
+
+    const selected = screen.getByText("黑发少年正脸");
+    expect(selected.tagName).toBe("SPAN");
+    expect(selected.className).toContain("truncate");
+
+    const icons = [...document.querySelectorAll("svg")];
+    expect(icons.length).toBeGreaterThan(0);
+    expect(icons.every((icon) => icon.getAttribute("class")?.includes("size-4"))).toBe(true);
   });
 });

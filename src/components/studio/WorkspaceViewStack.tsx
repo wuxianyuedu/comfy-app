@@ -71,7 +71,7 @@ export type WorkspaceViewStackProps = {
   onOpenCanvasProject: (id: string) => void;
   /** 队列屏的离线出口：切到侧栏「ComfyUI」页。 */
   onOpenComfyui: () => void;
-  /** 重新打开首次使用引导（#5862）。 */
+  /** 手动重开新手引导（ISSUE #5881）：自动弹窗下线后只剩首页这个入口。 */
   onOpenOnboarding: () => void;
   onOpenProject: (id: string) => void;
   /** 历史页「重试」折好的带参载荷（#4841）：工作区带到测试模型页预填 ——
