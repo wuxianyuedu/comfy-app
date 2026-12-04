@@ -7,6 +7,7 @@ import { ViewableVideo } from "~/components/ui/video-viewer";
 import { isVideo } from "~/lib/media/media";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { Skeleton } from "~/components/ui/skeleton";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { fetchTaskWorkflow, revealTaskFolder } from "~/lib/history-detail-actions";
 import { isPlainRecord } from "~/lib/is-record";
 import { taskStatusLabel } from "~/lib/task-state";
@@ -143,9 +144,9 @@ function DetailHeader({
             <span className="bg-subtle text-ink-muted text-2xs shrink-0 rounded-full px-2 py-0.5">
               {modeLabelOf(current.type)}
             </span>
-            <span className="text-ink-strong min-w-0 truncate text-xs font-medium">
+            <TruncatedText className="text-ink-strong min-w-0 truncate text-xs font-medium">
               {modelLabelOf(current)}
-            </span>
+            </TruncatedText>
             {taskDurationTextOf(current) !== null && (
               <Hint label="生成耗时（领取 → 终态；旧任务无领取时刻时含排队时间）">
                 <span className="bg-subtle text-ink-muted text-2xs shrink-0 rounded px-1.5 py-0.5 tabular-nums">
@@ -401,9 +402,9 @@ export function HistoryDetailModal({
                             label={`参考图 ${index + 1}`}
                             src={mediaPreviewUrl(name)}
                           />
-                          <span className="bg-surface-2 text-ink text-2xs absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded px-2 py-0.5">
+                          <TruncatedText className="bg-surface-2 text-ink text-2xs absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded px-2 py-0.5">
                             {name}
-                          </span>
+                          </TruncatedText>
                         </div>
                       ))}
                     </div>
