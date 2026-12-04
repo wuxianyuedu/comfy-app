@@ -73,7 +73,11 @@ export function ModelLibrary() {
         c.models.length === 0 ? (
           <EmptyState
             action={
-              c.comfyuiPathConfigured ? undefined : (
+              c.comfyuiPathConfigured ? (
+                <Button disabled={c.refreshing} onClick={c.rescan} size="sm" variant="outline">
+                  重新扫描
+                </Button>
+              ) : (
                 <ButtonLink
                   className="h-auto gap-1.5 px-4 py-2"
                   href="/settings"
@@ -102,6 +106,17 @@ export function ModelLibrary() {
             <div className="min-w-0 flex-1">
               {c.filtered.length === 0 ? (
                 <EmptyState
+                  action={
+                    <Button
+                      onClick={() => {
+                        c.setQ("");
+                      }}
+                      size="sm"
+                      variant="outline"
+                    >
+                      清空搜索
+                    </Button>
+                  }
                   description={`当前目录里没有匹配「${c.q}」的模型。`}
                   minHeightClass="min-h-40"
                   title="没有匹配的模型"
@@ -284,7 +299,7 @@ function ModelRowLine({
       style={style}
     >
       <Hint label={model.fileName}>
-        <span className="text-ink-bright min-w-0 flex-1 truncate font-mono text-xs">
+        <span className="text-ink-bright min-w-0 flex-1 truncate font-mono text-xs font-medium">
           {model.fileName}
         </span>
       </Hint>
@@ -296,7 +311,7 @@ function ModelRowLine({
         </Hint>
       )}
       <Hint label="文件大小">
-        <span className="text-ink-muted shrink-0 text-xs tabular-nums">
+        <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
           {fmtSize(model.fileSize)}
         </span>
       </Hint>

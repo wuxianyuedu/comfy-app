@@ -34,11 +34,15 @@ type Behavior = {
 
 /** 由调用方在 beforeAll 里替换，各用例通过 setBehavior 改值。 */
 let behavior: Behavior = { models: [] };
+/** 数据链路的调用次数（#5928：「重新扫描」必须先 sync 再 list）。 */
+let listCalls = 0;
+let syncCalls = 0;
 
 const t = createTestTRPC();
 const mockRouter = t.router({
   model: t.router({
     list: t.procedure.query(() => {
+      listCalls += 1;
       if (behavior.listError !== undefined && behavior.listError !== "") {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
@@ -47,10 +51,13 @@ const mockRouter = t.router({
       }
       return { models: behavior.models };
     }),
-    sync: t.procedure.mutation(() => ({
-      ok: true,
-      count: behavior.models.length,
-    })),
+    sync: t.procedure.mutation(() => {
+      syncCalls += 1;
+      return {
+        ok: true,
+        count: behavior.models.length,
+      };
+    }),
     configList: t.procedure.query(() => ({
       folders: [],
       comfyReachable: true,
@@ -88,6 +95,8 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   behavior = { models: [] };
+  listCalls = 0;
+  syncCalls = 0;
   server.resetHandlers();
 });
 afterAll(() => {
@@ -153,13 +162,11 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "搜索模型名称" }), {
       target: { value: "detail" },
     });
-    // 当前目录（checkpoints）里没有 detail → 给出可解释的空态
+    // 当前目录（checkpoints）里没有 detail → 给出可解释的空态与清空出口（#5928）
     await waitFor(() => expect(screen.getByText("没有匹配的模型")).toBeInTheDocument());
-
-    fireEvent.change(screen.getByRole("textbox", { name: "搜索模型名称" }), {
-      target: { value: "" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
     await waitFor(() => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: "搜索模型名称" })).toHaveValue("");
   });
 
   /* ISSUE #3368 第 5 条：有模型就显示模型；只有「没配置 ComfyUI 路径」才报
@@ -175,7 +182,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     expect(screen.queryByText(/模型目录配置/)).toBeNull();
   });
 
-  it("空库但已配置路径：只说明还没有模型，不给设置入口", async () => {
+  it("空库但已配置路径：说明下一步，并给「重新扫描」出口（#5928）", async () => {
     setBehavior({ comfyuiPathConfigured: true });
     renderWithProviders(<ModelLibrary />);
 
@@ -183,5 +190,35 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       timeout: 3000,
     });
     expect(screen.queryByRole("link", { name: /去设置/ })).toBeNull();
+
+    /* 挂载时的静默 sync 先让它跑完，再点空态里的出口。 */
+    await waitFor(() => expect(syncCalls).toBeGreaterThanOrEqual(1));
+    const beforeSync = syncCalls;
+    const beforeList = listCalls;
+    const rescan = screen.getByRole("button", { name: "重新扫描" });
+    await waitFor(() => expect(rescan).not.toBeDisabled());
+    fireEvent.click(rescan);
+    /* 「重新扫描」必须先扫盘再回读 —— 只 refetch 数据库不会发现新放进目录的文件。 */
+    await waitFor(() => expect(syncCalls).toBeGreaterThan(beforeSync));
+    await waitFor(() => expect(listCalls).toBeGreaterThan(beforeList));
+  });
+
+  it("文件名重、大小轻：文件名 font-medium，大小 text-2xs + 等宽数字（#5928）", async () => {
+    setBehavior({ models: [ONE_MODEL] });
+    renderWithProviders(<ModelLibrary />);
+
+    await waitFor(
+      () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    const row = screen.getByRole("listitem");
+    const name = within(row).getByText("dreamshaper-xl.safetensors");
+    expect(name.className).toContain("text-xs");
+    expect(name.className).toContain("font-medium");
+
+    const size = [...row.querySelectorAll("span")].find((el) =>
+      el.className.includes("tabular-nums"),
+    );
+    expect(size?.className).toContain("text-2xs");
   });
 });
