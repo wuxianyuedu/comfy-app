@@ -36,6 +36,7 @@ import {
   type LogFontSize,
 } from "./log-display-prefs";
 import { EmptyState } from "~/components/ui/empty-state";
+import { Button } from "~/components/ui/button";
 import { useWidePanel } from "~/components/ui/wide-panel";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { modalWidth } from "~/components/ui/dialog-width";
@@ -217,6 +218,9 @@ export function LogPanel() {
    * 的数——级别按钮与来源下拉共用同一份，两边永远对得上（ISSUE #360）。 */
   const originCounts = countsByOrigin[origin];
   const revision = useLogPanel((state) => state.revision);
+  /* `total` 是筛选后的条数，不能用它判断「是否采集过日志」：原始时间线非空但被
+   * 来源 / 级别 / 搜索筛空是另一状态，文案与恢复动作都不同（ISSUE #5975）。 */
+  const rawLogCount = useLogPanel((state) => state.logs.length);
   const droppedTotal = useLogPanel((state) => state.droppedTotal);
   /* 「用户有没有主动要求回到最新」的生成号：它一变，贴底就升级为「一路追到
    * 最新」（见 log-store 的 followResetAt）。视图不自己去猜这件事，否则
@@ -413,6 +417,19 @@ export function LogPanel() {
   ]
     .filter(Boolean)
     .join(" · ");
+  const isFilteredEmpty = total === 0 && rawLogCount > 0;
+  const emptyDescription =
+    total === 0
+      ? rawLogCount === 0
+        ? "当前还没有采集到应用日志。"
+        : `当前范围：${scopeLabel}。换来源 / 级别或清空搜索再试。`
+      : undefined;
+
+  const clearFilters = () => {
+    setFilter("all");
+    setOrigin("all");
+    setSearch("");
+  };
 
   if (!isOpen) {
     return null;
@@ -486,8 +503,18 @@ export function LogPanel() {
           >
             {pageLogs.length === 0 ? (
               <EmptyState
+                action={
+                  isFilteredEmpty ? (
+                    <Button onClick={clearFilters} size="sm" variant="outline">
+                      清空筛选
+                    </Button>
+                  ) : undefined
+                }
+                description={emptyDescription}
                 icon={FileText}
-                title={total === 0 ? "暂无匹配的日志" : "本页无内容"}
+                title={
+                  total === 0 ? (rawLogCount === 0 ? "暂无日志" : "没有匹配的日志") : "本页无内容"
+                }
                 variant="panel"
               />
             ) : (
