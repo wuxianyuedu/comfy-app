@@ -63,24 +63,30 @@ export function QueueOverview({
   loadedCount,
   loadingMore,
   matchedCount,
+  onClearToday,
   onLoadMore,
   onSearchChange,
   onStatusChange,
+  onTodayFilter,
   search,
   stats,
   statusFilter,
+  todayOnly,
   total,
 }: {
   hasMore: boolean;
   loadedCount: number;
   loadingMore: boolean;
   matchedCount: number;
+  onClearToday: () => void;
   onLoadMore: () => void;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: QueueStatusFilter) => void;
+  onTodayFilter: (filter: "succeeded" | "failed") => void;
   search: string;
   stats: QueueStats;
   statusFilter: QueueStatusFilter;
+  todayOnly: boolean;
   total: number | null;
 }) {
   const metrics = [
@@ -214,10 +220,27 @@ export function QueueOverview({
             })}
           </div>
         </div>
+        {todayOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-label="清除今日范围"
+              className="text-2xs h-auto rounded-full px-2.5 py-1"
+              onClick={onClearToday}
+              size="xs"
+              variant="outline"
+            >
+              仅看今日
+              <X aria-hidden className="size-3" data-icon="inline-end" />
+            </Button>
+            <span className="text-ink-faint text-2xs">
+              时间范围：今日 0 点起（来自「今日完成 / 今日失败」卡）
+            </span>
+          </div>
+        )}
         <p className="text-ink-faint text-xs" id="queue-search-scope" role="status">
           {trimmedSearch === ""
-            ? `搜索范围：${totalLabel}。搜索只匹配已加载任务；未加载任务请先加载更多。`
-            : `已加载任务中匹配 ${matchedCount} 条（${totalLabel}）${hasMore ? `；还有未加载任务${unmatchedLoaded > 0 ? ` ${unmatchedLoaded} 条` : ""}，可加载后再搜` : ""}`}
+            ? `搜索范围：${totalLabel}${todayOnly ? "（仅今日）" : ""}。搜索只匹配已加载任务；未加载任务请先加载更多。`
+            : `已加载任务中匹配 ${matchedCount} 条（${totalLabel}${todayOnly ? "，仅今日" : ""}）${hasMore ? `；还有未加载任务${unmatchedLoaded > 0 ? ` ${unmatchedLoaded} 条` : ""}，可加载后再搜` : ""}`}
         </p>
         {trimmedSearch !== "" && matchedCount === 0 && hasMore ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -239,13 +262,22 @@ export function QueueOverview({
 
       <div aria-label="队列概览" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {metrics.map(({ chip, filter, icon: Icon, label, title, value }) => {
-          const selected = statusFilter === filter;
+          const isTodayCard = filter === "succeeded" || filter === "failed";
+          const selected = statusFilter === filter && (!isTodayCard || todayOnly);
           const card = (
             <Button
-              aria-label={`${label} ${String(value)}，${selected ? "当前筛选" : "点击筛选"}`}
+              aria-label={
+                isTodayCard
+                  ? `${label} ${String(value)}，${selected ? "当前筛选（仅今日）" : "点击筛选今日"}`
+                  : `${label} ${String(value)}，${selected ? "当前筛选" : "点击筛选"}`
+              }
               className={`border-border bg-card flex h-auto items-center justify-start gap-3.5 rounded-2xl border p-4 text-left font-normal transition-colors ${selected ? "u-selection-tone border-transparent" : "hover:border-border-strong hover:bg-card"}`}
               key={label}
               onClick={() => {
+                if (isTodayCard) {
+                  onTodayFilter(filter);
+                  return;
+                }
                 onStatusChange(filter);
               }}
               variant="ghost"
