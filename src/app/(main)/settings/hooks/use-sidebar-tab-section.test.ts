@@ -18,6 +18,8 @@ const hooks = vi.hoisted(() => ({
           projectDefaults: SidebarTabConfig;
         }
       | undefined,
+    error: null as Error | null,
+    refetch: vi.fn(),
   },
   actions: {
     resetToDefault: vi.fn(() => Promise.resolve({} as SidebarTabConfig)),
@@ -41,6 +43,7 @@ beforeEach(() => {
   /* clearAllMocks 只清调用记录、不清实现 —— 失败那格换掉的实现要显式装回去，
      否则它会漏到后面的用例里。 */
   hooks.actions.save.mockImplementation(() => Promise.resolve({}));
+  hooks.query.error = null;
   const project = projectSidebarTabConfig();
   hooks.query.data = {
     config: { ...project },
@@ -98,6 +101,19 @@ describe("侧边栏分区的控制器", () => {
     });
     expect(hooks.actions.resetToDefault).toHaveBeenCalledTimes(1);
     expect(result.current.status).toContain("已还原默认");
+  });
+
+  it("读取失败时暴露原因与重试出口，且不播假草稿（#5960）", () => {
+    hooks.query.data = undefined;
+    hooks.query.error = new Error("网络断了");
+    hooks.query.refetch.mockClear();
+    const { result } = renderHook(() => useSidebarTabSection());
+    expect(result.current.draft).toBeNull();
+    expect(result.current.loadError).toContain("网络断了");
+    act(() => {
+      result.current.reload();
+    });
+    expect(hooks.query.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("生效值与项目默认不一致时才算「有本机覆盖」", () => {
