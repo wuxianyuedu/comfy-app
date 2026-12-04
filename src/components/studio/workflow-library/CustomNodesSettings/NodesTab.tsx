@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { AlertTriangle, CheckCircle2, Folder, Lock, Play, RefreshCw } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -164,11 +165,12 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
             自定义节点目录
           </FieldLegend>
           <Badge
+            className="inline-flex items-center gap-1"
             size="pill-sm"
             title="解析器只读取这些目录里的 .py、绝不修改其中任何文件"
             tone="success"
           >
-            🔒 只读
+            <Lock className="size-4" /> 只读
           </Badge>
         </div>
         {savedPaths.length > 0 ? (
@@ -190,7 +192,12 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
         <div className="mt-3 flex items-center justify-between text-xs">
           <div className="text-muted-foreground flex flex-wrap items-center gap-2">
             {saveErr !== null && saveErr !== "" && (
-              <span className="text-destructive">⚠ {saveErr}</span>
+              /* saveErr 已是「扫描失败：<原因>」；补「怎么重试」并指回本页主操作
+               * （§3.16.2 第 8 条，#5988 P3）；图标走 lucide AlertTriangle，不再用手写 ⚠。 */
+              <span className="text-destructive flex items-center gap-1.5">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>{saveErr}。检查 ComfyUI 安装路径后点「解析全部」重试。</span>
+              </span>
             )}
             {/* 目录总览章 —— 检测到任何子包时显示总数 + 过期数。 */}
             {totalAcrossParents.total > 0 && (
@@ -199,13 +206,13 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                   总览 {totalAcrossParents.total} 个子包
                 </span>
                 {totalAcrossParents.loaded > 0 && (
-                  <span className="bg-success-strong/18 text-success-strong rounded-full px-2 py-0.5 font-medium">
-                    ✓ 已加载 {totalAcrossParents.loaded}
+                  <span className="bg-success-strong/18 text-success-strong inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium">
+                    <CheckCircle2 className="size-4" /> 已加载 {totalAcrossParents.loaded}
                   </span>
                 )}
                 {totalAcrossParents.outdated > 0 && (
-                  <span className="bg-warning/22 text-warning rounded-full px-2 py-0.5 font-medium">
-                    ↻ 有更新 {totalAcrossParents.outdated}
+                  <span className="bg-warning/22 text-warning inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium">
+                    <RefreshCw className="size-4" /> 有更新 {totalAcrossParents.outdated}
                   </span>
                 )}
               </>
@@ -222,7 +229,14 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
             disabled={parsing || savedPaths.length === 0}
             onClick={onParseAll}
           >
-            {parsing ? "解析全部中…" : "▶ 解析全部"}
+            {parsing ? (
+              "解析全部中…"
+            ) : (
+              <>
+                <Play className="size-4" data-icon="inline-start" />
+                解析全部
+              </>
+            )}
           </Button>
         </div>
       </section>
@@ -239,8 +253,8 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
           <span className="text-ink text-sm font-medium">
             可导入的节点包
             {totalAcrossParents.outdated > 0 && (
-              <Badge className="ml-2" size="pill-sm" tone="warning">
-                ↻ {totalAcrossParents.outdated} 个有更新
+              <Badge className="ml-2 inline-flex items-center gap-1" size="pill-sm" tone="warning">
+                <RefreshCw className="size-4" /> {totalAcrossParents.outdated} 个有更新
               </Badge>
             )}
           </span>
@@ -301,7 +315,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                   trigger={
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-ink font-medium">📁</span>
+                        <Folder className="text-ink size-4 shrink-0" />
                         <Hint label={parent}>
                           <span className="text-ink truncate font-mono text-xs">{parent}</span>
                         </Hint>
@@ -309,13 +323,13 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                       <div className="text-muted-foreground text-3xs mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span>{total} 个子包</span>
                         {cnt.loaded > 0 && (
-                          <span className="bg-success-strong/18 text-success-strong rounded-full px-1.5 py-0.5">
-                            ✓ {cnt.loaded}
+                          <span className="bg-success-strong/18 text-success-strong inline-flex items-center gap-1 rounded-full px-1.5 py-0.5">
+                            <CheckCircle2 className="size-4" /> {cnt.loaded}
                           </span>
                         )}
                         {cnt.outdated > 0 && (
-                          <span className="bg-warning/20 text-warning rounded-full px-1.5 py-0.5">
-                            ↻ {cnt.outdated}
+                          <span className="bg-warning/20 text-warning inline-flex items-center gap-1 rounded-full px-1.5 py-0.5">
+                            <RefreshCw className="size-4" /> {cnt.outdated}
                           </span>
                         )}
                         {cnt.unimported > 0 && (
@@ -324,13 +338,13 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                           </span>
                         )}
                         {cnt.error > 0 && (
-                          <span className="bg-destructive/18 text-destructive rounded-full px-1.5 py-0.5">
-                            ⚠ {cnt.error}
+                          <span className="bg-destructive/18 text-destructive inline-flex items-center gap-1 rounded-full px-1.5 py-0.5">
+                            <AlertTriangle className="size-4" /> {cnt.error}
                           </span>
                         )}
                         {cnt.missing > 0 && (
-                          <span className="bg-warning/20 text-warning rounded-full px-1.5 py-0.5">
-                            ⚠ {cnt.missing} 不存在
+                          <span className="bg-warning/20 text-warning inline-flex items-center gap-1 rounded-full px-1.5 py-0.5">
+                            <AlertTriangle className="size-4" /> {cnt.missing} 不存在
                           </span>
                         )}
                       </div>
@@ -484,7 +498,8 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                 )}
                 {isOpen && subs.length === 0 && (
                   <div className="border-border bg-surface/50 text-muted-foreground text-2xs border-t p-3 text-center">
-                    这个目录下没有发现包含 NODE_CLASS_MAPPINGS 的子包
+                    这个目录下没有发现包含 NODE_CLASS_MAPPINGS 的子包 ——
+                    该目录没有可被解析器识别的节点声明，可跳过；或点上方「解析本目录」重新扫描。
                   </div>
                 )}
               </div>
