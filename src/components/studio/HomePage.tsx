@@ -35,22 +35,22 @@ const KIND_CONFIG: Record<"canvas" | "generation" | "workflow" | "video", KindCo
   canvas: {
     label: "画布",
     color: "#22d3ee",
-    icon: <LayoutTemplate size={14} />,
+    icon: <LayoutTemplate size={16} />,
   },
   generation: {
     label: "生成",
     color: "#a78bfa",
-    icon: <ImageIcon size={14} />,
+    icon: <ImageIcon size={16} />,
   },
   workflow: {
     label: "工作流",
     color: "#34d399",
-    icon: <Activity size={14} />,
+    icon: <Activity size={16} />,
   },
   video: {
     label: "视频",
     color: "#fbbf24",
-    icon: <Video size={14} />,
+    icon: <Video size={16} />,
   },
 };
 
@@ -221,16 +221,18 @@ export function HomePage({
             {/* 新手引导的**唯一**入口（ISSUE #5881）：弹窗不再自动弹，只从这里手动打开。 */}
             {onOpenOnboarding !== undefined && (
               <Button
-                className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+                className="text-ink-faint hover:text-ink-strong"
                 onClick={onOpenOnboarding}
+                size="xs"
                 variant="link"
               >
                 新手指南
               </Button>
             )}
             <Button
-              className="text-ink-faint hover:text-ink-strong h-auto p-0 text-xs"
+              className="text-ink-faint hover:text-ink-strong"
               onClick={() => onShowAllProjects?.()}
+              size="xs"
               variant="link"
             >
               查看全部 →
@@ -320,7 +322,7 @@ export function HomePage({
               variant="ghost"
             >
               <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
-                <Plus size={24} strokeWidth={1.6} />
+                <Plus size={24} />
               </div>
               <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
                 新建画布项目
