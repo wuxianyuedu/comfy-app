@@ -4,7 +4,7 @@
  * 与工作流参数（pin 名 prompt / positive_prompt）两条来路都要命中。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -402,14 +402,9 @@ describe("HistoryDetailModal 模式 / 模型名 / 参考图（ISSUE #4855）", (
     expect(model).not.toHaveAttribute("title");
 
     await user.hover(model);
-    const popup = await waitFor(() => {
-      const content = document.querySelector('[data-slot="tooltip-content"]');
-      if (!content) {
-        throw new Error("截断的模型名应当出现完整提示");
-      }
-      return content;
-    });
-    expect(popup.textContent).toBe(modelName);
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null)
+      .toBe(modelName);
   });
 
   it("长参考图文件名截断后可悬停看全文，而不是只有「参考图 N」", async () => {
@@ -429,14 +424,9 @@ describe("HistoryDetailModal 模式 / 模型名 / 参考图（ISSUE #4855）", (
     expect(screen.getByRole("button", { name: "查看大图：参考图 1" })).toBeTruthy();
 
     await user.hover(name);
-    const popup = await waitFor(() => {
-      const content = document.querySelector('[data-slot="tooltip-content"]');
-      if (!content) {
-        throw new Error("截断的参考图文件名应当出现完整提示");
-      }
-      return content;
-    });
-    expect(popup.textContent).toBe(filename);
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null)
+      .toBe(filename);
   });
 });
 
