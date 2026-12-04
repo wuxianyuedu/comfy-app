@@ -239,9 +239,9 @@ export function LlmLocalSection({ c }: { c: ReadySettingsPageController }) {
 
       {/* 按任务类型配置温度 —— 远端调用同样按这套推荐默认取温度，
  但不在此暴露配置项 */}
-      {/* 这一块是**分组框**（折叠面板的外壳），不是「一行」：它与卡片同底、
-          只留一圈描边，靠内里的行（`bg-surface-row`）分层。 */}
-      <div className="border-border mb-4 rounded-xl border p-4">
+      {/* 分组只用一条分隔线（#5909）：卡片已有外框，再套一层描边 + 内距就是
+          「卡片套卡片」；内里的行靠 `bg-surface-row` 自己分层。 */}
+      <div className="border-border-subtle mb-4 border-t pt-4">
         {/* 折叠开关 + 面板：`▸/▾` 与`aria-expanded` 都由基元给
  （规范 16 §16.2.4.13）。基元默认 marker 在标题**左侧**，这里标题
  在左、marker 在右 —— 用`flex-row-reverse` 把 marker 换到右侧，
