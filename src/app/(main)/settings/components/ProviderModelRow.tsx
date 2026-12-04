@@ -122,7 +122,7 @@ export function ProviderModelRow({
         </div>
         <Hint label="按实际用法发起一次真实生成调用（参数可在弹窗内自定义）">
           <Button
-            className="text-muted-foreground text-2xs h-auto rounded px-1.5 py-0.5"
+            className="text-muted-foreground text-2xs rounded px-1.5"
             onClick={() => {
               usage.openUsageTest(kind, {
                 name: model.name,
@@ -139,7 +139,7 @@ export function ProviderModelRow({
         </Hint>
         <Hint label={isChat ? "编辑窗口 / 输入类型 / 模型能力 / 推理映射" : "编辑用途 / 模型 ID"}>
           <Button
-            className="text-muted-foreground text-2xs h-auto rounded px-1.5 py-0.5"
+            className="text-muted-foreground text-2xs rounded px-1.5"
             onClick={() => {
               d.openEditModel(model);
             }}

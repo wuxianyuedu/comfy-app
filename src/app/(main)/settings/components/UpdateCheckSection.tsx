@@ -70,11 +70,7 @@ export function UpdateCheckSection() {
           size="sm"
           variant="link"
         >
-          {checking ? (
-            <Spinner className="size-3.5" />
-          ) : (
-            <RefreshCw data-icon="inline-start" size={20} />
-          )}
+          {checking ? <Spinner /> : <RefreshCw data-icon="inline-start" size={20} />}
           立即检测本地更新
         </Button>
         <span className="text-muted-foreground text-xs">

@@ -49,13 +49,13 @@ function BackupRow({
         {hasAppData ? " · 含应用数据" : ""}
       </span>
       <Button
-        className="h-auto shrink-0 rounded px-2 py-0.5 text-xs"
+        className="shrink-0 rounded text-xs"
         disabled={disabled || pending}
         onClick={() => {
           onRestore(entry.name);
         }}
         size="xs"
-        variant={pending ? "primary-solid" : "outline"}
+        variant="outline"
       >
         {pending ? "已登记" : "用这一份恢复"}
       </Button>

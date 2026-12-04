@@ -124,7 +124,7 @@ export function SettingsPageView({
               </AlertDescription>
               <AlertAction className="static shrink-0">
                 <Button
-                  className="border-warning/40 hover:bg-warning/15 h-auto shrink-0 rounded px-2 py-0.5 text-xs"
+                  className="border-warning/40 hover:bg-warning/15 shrink-0 rounded text-xs"
                   onClick={c.retry}
                   size="xs"
                   variant="outline"

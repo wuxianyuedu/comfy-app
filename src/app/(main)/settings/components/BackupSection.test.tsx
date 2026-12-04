@@ -114,6 +114,9 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.getByText(/关闭并重新启动应用后生效/)).toBeTruthy();
     const registered = screen.getByRole("button", { name: "已登记" });
     expect(registered).toHaveProperty("disabled", true);
+    /* 列表行里的动作不升实心；命中区走 size="xs" 的 24px（#5945）。 */
+    expect(registered.className).not.toContain("bg-primary-500");
+    expect(registered.className).toContain("h-6");
     // 反例：界面上不该出现任何「已经恢复了」的说法
     expect(screen.queryByText(/已恢复/)).toBeNull();
   });

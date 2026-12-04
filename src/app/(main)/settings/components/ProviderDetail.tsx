@@ -20,6 +20,7 @@
  */
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -196,14 +197,15 @@ export function ProviderDetail({
         <h3 className="u-title">模型列表</h3>
         <span className="text-ink-fainter text-2xs tabular-nums">{models.length}</span>
         <Button
-          className="text-muted-foreground hover:text-ink text-2xs ml-auto h-auto rounded-md px-2 py-1"
+          className="text-muted-foreground hover:text-ink text-2xs ml-auto rounded-md px-2"
           onClick={() => {
             d.openAddModel(provider.id);
           }}
           size="xs"
           variant="outline"
         >
-          ＋ 添加模型
+          <Plus aria-hidden className="size-4" data-icon="inline-start" />
+          添加模型
         </Button>
       </div>
 

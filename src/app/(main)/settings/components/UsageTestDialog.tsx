@@ -209,14 +209,14 @@ export function UsageTestDialog({
 
           {usageTest.running && (
             <p className="text-muted-foreground mb-3 flex items-center gap-2 text-xs">
-              <Spinner className="size-3.5" />
+              <Spinner />
               正在按实际用法调用…
             </p>
           )}
 
           {usageTest.querying && !usageTest.running && (
             <p className="bg-info/10 text-info-strong mb-3 flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
-              <Spinner className="size-3.5" />
+              <Spinner />
               正在继续等待视频生成完成…（不会重复提交）
             </p>
           )}

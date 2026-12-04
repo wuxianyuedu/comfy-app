@@ -586,7 +586,7 @@ function FontFileLoader({
         >
           {busy ? (
             <>
-              <Spinner className="size-3.5" />
+              <Spinner />
               加载中…
             </>
           ) : (
