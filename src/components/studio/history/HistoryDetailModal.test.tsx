@@ -4,14 +4,28 @@
  * 与工作流参数（pin 名 prompt / positive_prompt）两条来路都要命中。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "~/components/studio/ToastProvider";
+import { TooltipProvider } from "~/components/ui/tooltip";
 
 import { HistoryDetailModal } from "./HistoryDetailModal";
 import type { TaskDetail } from "./history-types";
 
-// vitest globals: false 下 RTL 不会自动 cleanup，需手动注册
-afterEach(cleanup);
+const widthDescriptors = new Map<string, PropertyDescriptor | undefined>();
+
+afterEach(() => {
+  cleanup();
+  for (const name of ["scrollWidth", "clientWidth"] as const) {
+    const original = widthDescriptors.get(name);
+    if (original) {
+      Object.defineProperty(HTMLElement.prototype, name, original);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+  }
+  widthDescriptors.clear();
+});
 
 /** TaskDetail 很大，这里只造测试关心的 params，其余字段按数据库行的必填形状补齐。 */
 const TASK_DETAIL_BASE: TaskDetail = {
@@ -50,17 +64,39 @@ const LONG_PROMPT = "一段很长的提示词。".repeat(60);
 
 function renderModal(detail: TaskDetail) {
   return render(
-    <ToastProvider>
-      <HistoryDetailModal
-        detail={detail}
-        detailId={detail.id}
-        detailLoading={false}
-        modeContracts={null}
-        onClose={vi.fn()}
-        workflowIO={{}}
-      />
-    </ToastProvider>,
+    <TooltipProvider delay={0}>
+      <ToastProvider>
+        <HistoryDetailModal
+          detail={detail}
+          detailId={detail.id}
+          detailLoading={false}
+          modeContracts={null}
+          onClose={vi.fn()}
+          workflowIO={{}}
+        />
+      </ToastProvider>
+    </TooltipProvider>,
   );
+}
+
+/** happy-dom 不做真实布局；只把点名的身份文本桩成「内容比容器宽」。 */
+function stubIdentityTextWidth(...fullTexts: Array<string>) {
+  const identities = new Set(fullTexts);
+  const isIdentity = (el: HTMLElement) => identities.has(el.textContent ?? "");
+  for (const [name, value] of [
+    ["scrollWidth", 360],
+    ["clientWidth", 120],
+  ] as const) {
+    if (!widthDescriptors.has(name)) {
+      widthDescriptors.set(name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name));
+    }
+    Object.defineProperty(HTMLElement.prototype, name, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return isIdentity(this) ? value : 0;
+      },
+    });
+  }
 }
 
 /** 失败档（#5697）：详情读不到时的两种形态（失败 / 不存在）。 */
@@ -352,6 +388,55 @@ describe("HistoryDetailModal 模式 / 模型名 / 参考图（ISSUE #4855）", (
     view.unmount();
     renderModal({ ...TASK_DETAIL_BASE, params: { prompt: "x" } });
     expect(screen.queryByText("参考图")).toBeNull();
+  });
+
+  it("长模型名截断后可悬停看全文，并保留原有收缩与截断类名", async () => {
+    const user = userEvent.setup();
+    const modelName = "a-very-long-checkpoint-model-name-that-needs-full-text-visible.safetensors";
+    stubIdentityTextWidth(modelName);
+    renderModal({ ...TASK_DETAIL_BASE, type: "I2I", modelName });
+
+    const model = screen.getByText(modelName);
+    expect(model.className).toContain("min-w-0");
+    expect(model.className).toContain("truncate");
+    expect(model).not.toHaveAttribute("title");
+
+    await user.hover(model);
+    const popup = await waitFor(() => {
+      const content = document.querySelector('[data-slot="tooltip-content"]');
+      if (!content) {
+        throw new Error("截断的模型名应当出现完整提示");
+      }
+      return content;
+    });
+    expect(popup.textContent).toBe(modelName);
+  });
+
+  it("长参考图文件名截断后可悬停看全文，而不是只有「参考图 N」", async () => {
+    const user = userEvent.setup();
+    const filename = "a-very-long-reference-image-filename-that-needs-full-text-visible.png";
+    stubIdentityTextWidth(filename);
+    renderModal({
+      ...TASK_DETAIL_BASE,
+      type: "I2I",
+      referenceImages: [filename],
+    });
+
+    const name = screen.getByText(filename);
+    expect(name.className).toContain("max-w-[calc(100%-1rem)]");
+    expect(name.className).toContain("truncate");
+    expect(name).not.toHaveAttribute("title");
+    expect(screen.getByRole("button", { name: "查看大图：参考图 1" })).toBeTruthy();
+
+    await user.hover(name);
+    const popup = await waitFor(() => {
+      const content = document.querySelector('[data-slot="tooltip-content"]');
+      if (!content) {
+        throw new Error("截断的参考图文件名应当出现完整提示");
+      }
+      return content;
+    });
+    expect(popup.textContent).toBe(filename);
   });
 });
 
