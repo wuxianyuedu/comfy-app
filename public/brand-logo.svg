@@ -5,5 +5,5 @@
     <path d="m56 14 14 22-14 22" />
     <path d="m40 10-8 52" />
   </g>
-  <text x="84" y="46" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="currentColor">COMFY</text>
+  <text x="84" y="46" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#8b5cf6">COMFY</text>
 </svg>
