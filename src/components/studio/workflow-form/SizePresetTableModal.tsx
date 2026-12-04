@@ -202,12 +202,11 @@ export function SizePresetTableModal({
           <span className="text-ink-faint text-3xs">
             改动即时生效并记住；选择「百万像素」时宽高由倍数对齐，不查这张表。
           </span>
-          <Button
-            className="text-2xs ml-auto h-auto px-3 py-1"
-            onClick={onClose}
-            variant="primary-solid"
-          >
-            完成
+          {/* 这一屏没有需要「提交」的东西——每个格子的 onChange 已即时落盘，页脚也写明
+              「改动即时生效」。所以这里不给实心强调：原名「完成」+ primary-solid 会让人误
+              以为要点它才保存、不点就丢。降为 ghost 并改名「关闭」（#5987 P1）。 */}
+          <Button className="text-2xs ml-auto h-auto px-3 py-1" onClick={onClose} variant="ghost">
+            关闭
           </Button>
         </div>
       </DialogContent>
