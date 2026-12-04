@@ -47,6 +47,7 @@ function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiContro
     freeing: false,
     queuePending: 0,
     queueRunning: 0,
+    lastActionError: null,
     startComfy: vi.fn(() => Promise.resolve()),
     stopComfy: vi.fn(() => Promise.resolve()),
     unloadModels: vi.fn(() => Promise.resolve()),
@@ -54,6 +55,7 @@ function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiContro
     openComfy: vi.fn(() => Promise.resolve()),
     openComfyInBrowser: vi.fn(() => Promise.resolve()),
     refreshStatus: vi.fn(() => Promise.resolve()),
+    retryLastAction: vi.fn(() => Promise.resolve()),
     log: {
       text: "",
       segments: [],
