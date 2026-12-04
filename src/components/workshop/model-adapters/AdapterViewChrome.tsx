@@ -155,7 +155,7 @@ export function ModelAdapterActionBar(props: {
       )}
       <Button
         className="h-auto px-4 py-2"
-        disabled={saving}
+        disabled={saving || !dirty}
         onClick={() => {
           reset();
         }}
