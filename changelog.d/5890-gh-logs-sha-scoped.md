@@ -10,3 +10,10 @@
 - 新增 `pnpm ship --gh-logs sha:<sha>`：按提交直取。CNB 站内先按 sha 挑 relay，
   缺席再走 GA 的 `workflow_runs` 列表按 `head_sha` 逐字比出这一笔的 run；
   两步都没有就报「当前提交无可用 GA 日志」（不是「日志取不到」）。
+- **档位判定 `relayScopeOf` 收成一处**：`#3667` 的「按需全量 / 判红」那一跳此前在
+  `renderRelayLogs` 与按需轮询两处各写一遍 `scope === "all"`。`renderRelayLogs` 随
+  `sha:` 形态搬进 `ship-gh-logs-sha.mjs` 之后，`tests/no-platform-ci-config.test.ts`
+  里那条「本地读者按 scope 呈现」的断言仍钉在主模块，于是 PR #5918 的平台门禁红在
+  `test-gates` 上（`expected '#!/usr/bin/env node…' to contain 'meta.scope === "all"'`）。
+  现在判定只写一份并导出，主模块转出去，按需发起方 import 同一个函数；断言改读
+  那一份实现，并顺带钉住「按需发起方不许再自己判一遍字面量」。

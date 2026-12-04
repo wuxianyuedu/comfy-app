@@ -29,6 +29,9 @@
  */
 import { buildSnFromOutput } from "./ship-exec.mjs";
 import { readRelayLogs } from "./ship-ga-logs-cnb.mjs";
+/* 档位判定只有一份（ISSUE #3667 / 硬规则 24）：`relayScopeOf` 住在呈现层，
+ * 这里 import，不在本地再判一遍字面量。 */
+import { relayScopeOf } from "./ship-gh-logs-sha.mjs";
 
 /** 触发口的事件名，与 `.cnb.yml` 的顶层流水线键同源（用例逐字对账）。 */
 export const ON_DEMAND_EVENT = "api_trigger_ga_logs";
@@ -117,7 +120,8 @@ export async function awaitOnDemandRelay(io) {
   for (;;) {
     tries += 1;
     const relay = readRelayLogs({ number: io.pr, run: io.run, slug: io.slug });
-    if (relay?.meta.scope === "all" && relay.meta.assetPath !== io.baselineAssetPath) {
+    const scope = relayScopeOf(relay?.meta);
+    if (relay !== null && scope === "all" && relay.meta.assetPath !== io.baselineAssetPath) {
       io.log(
         `[ship] 站内回读命中：按需全量日志已落地（第 ${String(tries)} 眼 · run ${relay.meta.run}）`,
       );

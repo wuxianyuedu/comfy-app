@@ -2328,7 +2328,13 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const workflow = readFileSync(path.join(ROOT, ".github/workflows/pr-gate.yml"), "utf8");
     const relay = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-relay.mjs"), "utf8");
     const onDemand = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
-    const reader = readFileSync(path.join(ROOT, "scripts/ship/ship-gh-logs.mjs"), "utf8");
+    /* 档位判定是**一处实现**（`relayScopeOf`）：`renderRelayLogs` 已随 `sha:` 形态
+     * 搬进 `ship-gh-logs-sha.mjs`，主模块只再导出。所以这里读**呈现实现那一份**，
+     * 并顺带钉住「主模块只是转发」—— 把路径钉死在谁写字上，正是 #5890 之后这一条
+     * 先红的原因。 */
+    const readerPath = path.join(ROOT, "scripts/ship/ship-gh-logs-sha.mjs");
+    const reader = readFileSync(readerPath, "utf8");
+    const forwarder = readFileSync(path.join(ROOT, "scripts/ship/ship-gh-logs.mjs"), "utf8");
     /* GA 侧：workflow_dispatch 多三个按需 input，relay step 读 scope / run_id / PR 号。 */
     expect(workflow).toMatch(/^ {6}pr_number:$/m);
     expect(workflow).toMatch(/^ {6}relay_scope:$/m);
@@ -2356,8 +2362,17 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(lane?.[0]).not.toContain("--preset");
     expect(onDemand).toContain("dispatchRequest");
     /* 本地读者：旧评论（无 scope）回落 failed 逐字兼容，全量档不把判绿误报成失败。 */
-    expect(reader).toContain('meta.scope === "all"');
+    expect(reader).toContain('meta?.scope === "all" ? "all" : "failed"');
     expect(reader).toContain("判绿 job 的正常形态");
+    /* 判定只写一份：主模块从呈现模块拿，按需发起方也 import 同一个函数
+     * （硬规则 24 —— 两处各写一遍 `meta.scope === "all"` 就是孪生）。 */
+    const onDemandPoll = readFileSync(
+      path.join(ROOT, "scripts/ship/ship-ga-logs-on-demand.mjs"),
+      "utf8",
+    );
+    expect(forwarder).toContain("relayScopeOf");
+    expect(onDemandPoll).toContain("relayScopeOf");
+    expect(onDemandPoll).not.toMatch(/meta\??\.scope === "all"/u);
     /* 承重一字不动：relay step 失败可见（#3710），job 级 continue-on-error 仍在，
      * 流水线 name 与三态退码不变。 */
     const relayStep = workflow.slice(

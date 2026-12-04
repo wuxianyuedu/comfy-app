@@ -81,6 +81,22 @@ function noteReadFailure(log, what, res) {
 }
 
 /**
+ * relay marker 里的 `scope` 是不是「按需全量」那一档（ISSUE #3667）。
+ *
+ * 旧评论（#3437 时代）没有这个键 ⇒ 按 `failed` 读，逐字兼容；只有字面 `all` 才算
+ * 全量 —— 「多搬了几条但仍是判红档」不许被念成「判绿日志」。
+ *
+ * 这一条是**判定**，两条取数路径（`pr:` / `sha:`）与按需发起方都读它，
+ * 所以它只写一份、从主模块转出去。
+ *
+ * @param {{scope?: unknown} | null | undefined} meta marker 身份读数
+ * @returns {"all" | "failed"} 归一后的档位
+ */
+export function relayScopeOf(meta) {
+  return meta?.scope === "all" ? "all" : "failed";
+}
+
+/**
  * 把 CNB 侧那份「已拼好的失败 job 正文」渲染成台面读数（#3437 / #3667）。
  *
  * `sha:` 形态（`ship-gh-logs-sha.mjs`）复用同一份呈现：两条取数路径产出的正文形状
@@ -104,10 +120,10 @@ export function renderRelayLogs(text, meta, io, helpers) {
     SHIP_WINDOW_MAX_BYTES,
   } = helpers;
   const shortSha = meta.sha ? meta.sha.slice(0, 8) : "n/a";
-  /* ISSUE #3667：旧评论没有 scope ⇒ 按 `failed` 读，逐字兼容 #3437 的呈现；
-   * `all` 是判绿按需全量档，正文里没有 `##[error]` 是**正常形态**（绿跑本就没有
-   * 失败注解），不许把「没有注解」念成「失败 job 缺了日志」。 */
-  const scope = meta.scope === "all" ? "all" : "failed";
+  /* ISSUE #3667：`all` 是判绿按需全量档，正文里没有 `##[error]` 是**正常形态**
+   * （绿跑本就没有失败注解），不许把「没有注解」念成「失败 job 缺了日志」。
+   * 档位判定只有一份：`relayScopeOf`。 */
+  const scope = relayScopeOf(meta);
   const heading =
     scope === "all"
       ? `[ship] CNB 侧 GA 日志·按需全量（ISSUE #3667）：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个 job（含判绿） · 站内读取，未出站 github.com`
