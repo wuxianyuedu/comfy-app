@@ -598,8 +598,7 @@ export async function runGhLogs(io) {
         if (relay.failed === "none" && relay.text !== null && relay.meta) {
           /* 身份读数先念一遍：日志属于哪一笔提交，与「当前 HEAD 是哪一笔」必须在同一屏上。 */
           log(
-            `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)}` +
-              `${shaVerdict(wantSha, relay.meta.sha)}`,
+            `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)}${shaVerdict(wantSha, relay.meta.sha)}`,
           );
           renderRelayLogs(
             relay.text,
@@ -637,8 +636,7 @@ export async function runGhLogs(io) {
             });
             if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
               log(
-                `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · sha ${shortRelaySha(ensured.relay.meta.sha)}` +
-                  `${shaVerdict(wantSha, ensured.relay.meta.sha)}`,
+                `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · sha ${shortRelaySha(ensured.relay.meta.sha)}${shaVerdict(wantSha, ensured.relay.meta.sha)}`,
               );
               renderRelayLogs(
                 ensured.relay.text,
