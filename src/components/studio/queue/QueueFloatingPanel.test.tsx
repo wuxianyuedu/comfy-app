@@ -130,4 +130,11 @@ describe("QueueFloatingPanel", () => {
 
     expect(screen.queryByRole("button", { name: /执行总控/ })).not.toBeInTheDocument();
   });
+
+  it("入口停在页面 chrome 档，低于模态与 Toast（#5914）", () => {
+    const { container } = renderPanel(view());
+    const root = container.firstElementChild;
+    expect(root?.className).toContain("z-canvas-max");
+    expect(root?.className).not.toContain("z-toast");
+  });
 });
