@@ -160,7 +160,7 @@ export function UsageTestDialog({
                 {usageTest.kind !== "chat" && (
                   <>
                     {" "}
-                    <AlertTriangle className="mr-0.5 inline size-4 align-[-3px]" />
+                    <AlertTriangle className="mr-0.5 inline size-4 align-middle" />
                     {MEDIA_URL_NOTICE}
                   </>
                 )}
