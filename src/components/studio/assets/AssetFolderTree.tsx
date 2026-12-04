@@ -21,6 +21,7 @@ import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TreeChildren } from "~/components/ui/tree-rows";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { cn } from "~/lib/utils";
 import type { FolderNode } from "~/lib/media/asset-folders";
@@ -111,7 +112,7 @@ export function AssetFolderTree({
                 size="icon-xs"
                 variant="ghost"
               >
-                <FolderPlus aria-hidden className="size-3.5" data-icon="inline-start" />
+                <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             )}
             <Button
@@ -123,7 +124,7 @@ export function AssetFolderTree({
               size="icon-xs"
               variant="ghost"
             >
-              <Pencil aria-hidden className="size-3.5" data-icon="inline-start" />
+              <Pencil aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
             {deletable && (
               <Button
@@ -135,15 +136,15 @@ export function AssetFolderTree({
                 size="icon-xs"
                 variant="ghost"
               >
-                <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+                <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             )}
           </span>
         }
         trigger={
           <span className="flex min-w-0 flex-1 items-center gap-1.5" data-folder-path={node.path}>
-            <Folder aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-left">{node.name}</span>
+            <Folder aria-hidden className="size-4 shrink-0" />
+            <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.name}</TruncatedText>
             <CountBadge count={node.count} />
           </span>
         }
@@ -191,8 +192,8 @@ export function AssetFolderTree({
                     }}
                     variant="ghost"
                   >
-                    <Folder aria-hidden className="size-3.5 shrink-0" data-icon="inline-start" />
-                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <Folder aria-hidden className="size-4 shrink-0" data-icon="inline-start" />
+                    <TruncatedText className="min-w-0 flex-1 truncate">{label}</TruncatedText>
                     <CountBadge count={categoryTotals[cat.key] ?? 0} />
                   </Button>
                   {selected ? null : (
@@ -213,7 +214,7 @@ export function AssetFolderTree({
                         size="icon-xs"
                         variant="ghost"
                       >
-                        <FolderPlus aria-hidden className="size-3.5" data-icon="inline-start" />
+                        <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
                       </Button>
                     </span>
                   )}
@@ -253,7 +254,7 @@ function CreateFolderRow({ onCreate, parentLabel }: { onCreate: () => void; pare
       size="xs"
       variant="ghost"
     >
-      <FolderPlus aria-hidden className="size-3" data-icon="inline-start" />
+      <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
       新建子目录
     </Button>
   );
