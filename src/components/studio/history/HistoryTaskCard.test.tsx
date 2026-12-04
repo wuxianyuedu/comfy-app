@@ -198,27 +198,29 @@ describe("HistoryTaskCard 条目形态（ISSUE #4619）", () => {
     expect(screen.getByText("测试工作流")).toBeInTheDocument();
   });
 
-  it("底部动作区：日志 / 输出目录 / 复制去重投，点击走对应回调", async () => {
+  it("底部动作区：详情直出，日志 / 输出目录 / 复制去重投收进更多菜单（#5937）", async () => {
     const onOpenLog = vi.fn();
     const onOpenFolder = vi.fn();
     const onCopyForReprint = vi.fn();
     renderCard({ onOpenLog, onOpenFolder, onCopyForReprint });
 
-    await userEvent.click(screen.getByRole("button", { name: "查看这一条的执行日志" }));
-    await userEvent.click(screen.getByRole("button", { name: "打开这一条的输出目录" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "复制这一条的提交内容，回画布改完再投一次" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "查看日志" }));
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "打开输出目录" }));
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "复制去重投" }));
 
     expect(onOpenLog).toHaveBeenCalledWith(task);
     expect(onOpenFolder).toHaveBeenCalledWith(task);
     expect(onCopyForReprint).toHaveBeenCalledWith(task);
   });
 
-  it("终态卡有「加入资产库」按钮，点击带整行任务打开弹窗（ISSUE #4868）", async () => {
+  it("终态卡有「加入资产库」菜单项，点击带整行任务打开弹窗（ISSUE #4868 / #5937）", async () => {
     const onAddToLibrary = vi.fn();
     renderCard({ onAddToLibrary });
-    await userEvent.click(screen.getByRole("button", { name: "把这一条的产物加入资产库" }));
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "加入资产库" }));
     expect(onAddToLibrary).toHaveBeenCalledWith(task);
   });
 
@@ -227,13 +229,21 @@ describe("HistoryTaskCard 条目形态（ISSUE #4619）", () => {
     expect(screen.queryByRole("button", { name: "把这一条的产物加入资产库" })).toBeNull();
   });
 
-  it("动作进行中（busy）时禁用 输出目录 与 复制去重投，日志仍可点", () => {
+  it("动作进行中（busy）时禁用 输出目录 与 复制去重投，日志仍可点（#5937）", async () => {
     renderCard({ busy: true });
-    expect(screen.getByRole("button", { name: "打开这一条的输出目录" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "复制这一条的提交内容，回画布改完再投一次" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    expect(await screen.findByRole("menuitem", { name: "打开输出目录" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("menuitem", { name: "复制去重投" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("menuitem", { name: "查看日志" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("重试对成功卡也给（成功 = 再跑一次），点击走 onRetry（用户反馈 #4710）", async () => {
@@ -347,12 +357,16 @@ describe("悬停才显示错误与操作（#5415 / #5607）", () => {
     expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeInTheDocument();
   });
 
-  it("开关开启后收进覆盖面板，内容仍在 DOM 与无障碍树里", () => {
+  it("开关开启后动作收进覆盖面板，失败首行仍默认可见（#5937）", () => {
     renderCard({ task: failedTask, hoverReveal: true });
     const panel = document.querySelector('[data-hover-panel="true"]');
     expect(panel).not.toBeNull();
-    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
-    expect(screen.getByRole("button", { name: "查看这一条的执行日志" })).toBeInTheDocument();
+    // 失败首行默认可见，不藏在 hover 面板里。
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(panel?.querySelector('[role="alert"]')).toBeNull();
+    // 动作仍在面板 DOM 中（hover/focus/点按后可见）。
+    expect(panel?.querySelector('[aria-label="更多操作"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "显示操作按钮" })).toBeInTheDocument();
   });
 });
 

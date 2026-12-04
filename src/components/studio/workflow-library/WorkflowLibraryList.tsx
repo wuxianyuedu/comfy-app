@@ -828,7 +828,7 @@ export function WorkflowLibraryList({
             />
             <div
               aria-label="工作流树"
-              className="outline-none"
+              className="focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               onKeyDown={onTreeKeyDown}
               ref={treeRef}
               role="tree"

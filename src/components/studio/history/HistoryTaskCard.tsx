@@ -1,5 +1,13 @@
 import { memo, useState } from "react";
-import { ChevronDown, Copy, FileText, FolderOpen, FolderPlus, Maximize2 } from "lucide-react";
+import {
+  ChevronDown,
+  Copy,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  Maximize2,
+  MoreHorizontal,
+} from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
 import { ViewableImage } from "~/components/ui/image-viewer";
@@ -14,6 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -102,11 +116,11 @@ function CardErrorBar({
       <Button
         aria-expanded={expanded}
         aria-label={expanded ? "收起错误详情" : "展开错误详情"}
-        className="text-destructive/80 hover:bg-destructive/10 hover:text-destructive h-auto shrink-0 rounded-md px-1 py-0.5"
+        className="text-destructive/80 hover:bg-destructive/10 hover:text-destructive shrink-0 rounded-md"
         onClick={() => {
           setExpanded((prev) => !prev);
         }}
-        size="xs"
+        size="icon-xs"
         variant="ghost"
       >
         <ChevronDown
@@ -115,6 +129,150 @@ function CardErrorBar({
           data-icon="inline-start"
         />
       </Button>
+    </div>
+  );
+}
+
+function HistoryTaskActionBar({
+  busy,
+  failed,
+  onAddToLibrary,
+  onCancel,
+  onCopyForReprint,
+  onOpenDetail,
+  onOpenFolder,
+  onOpenLog,
+  onRemove,
+  onRetry,
+  retrying,
+  st,
+  task,
+  terminal,
+}: {
+  busy: boolean;
+  failed: boolean;
+  onAddToLibrary: (task: TaskItem) => void;
+  onCancel: (id: string) => void;
+  onCopyForReprint: (task: TaskItem) => void;
+  onOpenDetail: (id: string) => void;
+  onOpenFolder: (task: TaskItem) => void;
+  onOpenLog: (task: TaskItem) => void;
+  onRemove: (id: string) => void;
+  onRetry: (task: TaskItem) => void;
+  retrying: boolean;
+  st: (typeof STATUS_STYLE)[string];
+  task: TaskItem;
+  terminal: boolean;
+}) {
+  return (
+    <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
+      <Button
+        aria-label="查看这一条的任务详情"
+        className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+        onClick={() => {
+          onOpenDetail(task.id);
+        }}
+        size="xs"
+        variant="ghost"
+      >
+        <Maximize2 aria-hidden className="size-3" data-icon="inline-start" />
+        详情
+      </Button>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label="更多操作"
+              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+              size="xs"
+              variant="ghost"
+            />
+          }
+        >
+          <MoreHorizontal aria-hidden className="size-3" data-icon="inline-start" />
+          更多
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem
+            onClick={() => {
+              onOpenLog(task);
+            }}
+          >
+            <FileText aria-hidden className="size-4" />
+            查看日志
+          </DropdownMenuItem>
+          {terminal ? (
+            <>
+              <DropdownMenuItem
+                disabled={busy}
+                onClick={() => {
+                  onOpenFolder(task);
+                }}
+              >
+                <FolderOpen aria-hidden className="size-4" />
+                打开输出目录
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={busy}
+                onClick={() => {
+                  onCopyForReprint(task);
+                }}
+              >
+                <Copy aria-hidden className="size-4" />
+                复制去重投
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={busy}
+                onClick={() => {
+                  onAddToLibrary(task);
+                }}
+              >
+                <FolderPlus aria-hidden className="size-4" />
+                加入资产库
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <div className="ml-auto flex items-center gap-1.5">
+        {st.isActive && (
+          <Button
+            className="h-auto rounded-lg px-2.5 py-1"
+            onClick={() => {
+              onCancel(task.id);
+            }}
+            size="xs"
+            variant="warning"
+          >
+            取消
+          </Button>
+        )}
+        {(failed || task.status === "SUCCEEDED") && (
+          <Button
+            className="border-primary/40 text-primary-strong hover:bg-primary/10 h-auto rounded-lg border px-2.5 py-1"
+            disabled={retrying}
+            onClick={() => {
+              onRetry(task);
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            {retrying ? "提交中…" : "↻ 重试"}
+          </Button>
+        )}
+        <Button
+          className="text-ink-faint hover:text-danger-strong h-auto rounded-lg px-2.5 py-1"
+          onClick={() => {
+            onRemove(task.id);
+          }}
+          size="xs"
+          variant="ghost"
+        >
+          删除
+        </Button>
+      </div>
     </div>
   );
 }
@@ -156,6 +314,9 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
     task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
   const failed = task.status === "FAILED";
   const [promptOpen, setPromptOpen] = useState(false);
+  /* hoverReveal 下点卡片可固定展开（#5937）：触屏无 hover，点一下卡片等同展开；
+   * 再点一次收起。点击按钮/链接/输入等交互元素不触发切换。 */
+  const [hoverPinned, setHoverPinned] = useState(false);
   /* 错误条内嵌在卡片底部、占满卡宽（ISSUE #4630）：错误是这条任务的内部信息，
    * 不再做成悬浮在主体旁的独立色块 —— 悬浮块抢视线且把卡片纵向中线打乱。 */
   const errorMessage = failed ? (task.error ?? "") : "";
@@ -184,116 +345,24 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       validationErrors={task.validationErrors}
     />
   ) : null;
-  /* 底部动作区（ISSUE #4619）：日志 / 输出目录 / 复制去重投靠左，取消 / 重试 / 删除
-     靠右下；终态行才有产物与「重投」可言。两档共用同一份 JSX，避免悬停形态长出
-     第二份按钮清单。 */
+  /* 底部动作区：拆到同文件组件，避免 HistoryTaskCard 超过函数长度硬闸（#5937）。 */
   const actionBar = (
-    <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
-      <Button
-        aria-label="查看这一条的任务详情"
-        className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-        onClick={() => {
-          onOpenDetail(task.id);
-        }}
-        size="xs"
-        variant="ghost"
-      >
-        <Maximize2 aria-hidden className="size-3" data-icon="inline-start" />
-        详情
-      </Button>
-      <Button
-        aria-label="查看这一条的执行日志"
-        className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-        onClick={() => {
-          onOpenLog(task);
-        }}
-        size="xs"
-        variant="ghost"
-      >
-        <FileText aria-hidden className="size-3" data-icon="inline-start" />
-        日志
-      </Button>
-      {terminal ? (
-        <>
-          <Button
-            aria-label="打开这一条的输出目录"
-            className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-            disabled={busy}
-            onClick={() => {
-              onOpenFolder(task);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <FolderOpen aria-hidden className="size-3" data-icon="inline-start" />
-            输出目录
-          </Button>
-          <Button
-            aria-label="复制这一条的提交内容，回画布改完再投一次"
-            className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-            disabled={busy}
-            onClick={() => {
-              onCopyForReprint(task);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <Copy aria-hidden className="size-3" data-icon="inline-start" />
-            复制去重投
-          </Button>
-          <Button
-            aria-label="把这一条的产物加入资产库"
-            className="text-ink-faint hover:text-primary-strong h-auto gap-1"
-            disabled={busy}
-            onClick={() => {
-              onAddToLibrary(task);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <FolderPlus aria-hidden className="size-3" data-icon="inline-start" />
-            加入资产库
-          </Button>
-        </>
-      ) : null}
-      <div className="ml-auto flex items-center gap-1.5">
-        {st.isActive && (
-          <Button
-            className="h-auto rounded-lg px-2.5 py-1"
-            onClick={() => {
-              onCancel(task.id);
-            }}
-            size="xs"
-            variant="warning"
-          >
-            取消
-          </Button>
-        )}
-        {(failed || task.status === "SUCCEEDED") && (
-          <Button
-            className="border-primary/40 text-primary-strong hover:bg-primary/10 h-auto rounded-lg border px-2.5 py-1"
-            disabled={retrying}
-            onClick={() => {
-              onRetry(task);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            {retrying ? "提交中…" : "↻ 重试"}
-          </Button>
-        )}
-        <Button
-          className="text-ink-faint hover:text-danger-strong h-auto rounded-lg px-2.5 py-1"
-          onClick={() => {
-            onRemove(task.id);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          删除
-        </Button>
-      </div>
-    </div>
+    <HistoryTaskActionBar
+      busy={busy}
+      failed={failed}
+      onAddToLibrary={onAddToLibrary}
+      onCancel={onCancel}
+      onCopyForReprint={onCopyForReprint}
+      onOpenDetail={onOpenDetail}
+      onOpenFolder={onOpenFolder}
+      onOpenLog={onOpenLog}
+      onRemove={onRemove}
+      onRetry={onRetry}
+      retrying={retrying}
+      st={st}
+      task={task}
+      terminal={terminal}
+    />
   );
   return (
     <div
@@ -303,7 +372,9 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
         hoverReveal
           ? "overflow-visible hover:z-base focus-within:z-base hover:rounded-b-none focus-within:rounded-b-none hover:border-b-0 focus-within:border-b-0"
           : "overflow-hidden",
+        hoverReveal && hoverPinned && "z-base rounded-b-none border-b-0",
       )}
+      data-hover-pinned={hoverReveal && hoverPinned ? "true" : undefined}
       data-hover-reveal={hoverReveal ? "true" : undefined}
       key={task.id}
     >
@@ -452,7 +523,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               </p>
               <Button
                 aria-label="展开查看完整提示词"
-                className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 h-auto rounded-md p-1"
+                className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 rounded-md"
                 onClick={() => {
                   setPromptOpen(true);
                 }}
@@ -474,16 +545,35 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       </div>
 
       {/* ── 错误条 + 底部动作区：常规档在卡片流内（ISSUE #4630 / #4665）；
-          悬停档（#5607）收进绝对定位面板，悬停 / 键盘聚焦时盖住下方格子，
-          卡片自身占位不变。两档共用同一份 errorBar / actionBar JSX。 */}
+          悬停档（#5607）收进绝对定位面板，悬停 / 键盘聚焦 / 点按时盖住下方格子，
+          卡片自身占位不变。失败卡的错误首行仍默认可见（#5937）。 */}
       {hoverReveal ? (
-        <div
-          className="bg-card group-hover:bg-subtle group-focus-within:bg-subtle border-border-subtle group-hover:border-primary group-focus-within:border-primary z-canvas-ui pointer-events-none absolute -inset-x-px top-full rounded-b-xl border-x border-b opacity-0 shadow-lg shadow-black/5 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none dark:shadow-black/25"
-          data-hover-panel="true"
-        >
+        <>
           {errorBar}
-          {actionBar}
-        </div>
+          <div className="px-4 pb-2">
+            <Button
+              aria-expanded={hoverPinned}
+              aria-label={hoverPinned ? "收起操作按钮" : "显示操作按钮"}
+              className="text-ink-faint hover:text-ink-strong h-auto px-2 py-1"
+              onClick={() => {
+                setHoverPinned((prev) => !prev);
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              {hoverPinned ? "收起操作" : "显示操作"}
+            </Button>
+          </div>
+          <div
+            className={cn(
+              "bg-card group-hover:bg-subtle group-focus-within:bg-subtle border-border-subtle group-hover:border-primary group-focus-within:border-primary z-canvas-ui pointer-events-none absolute -inset-x-px top-full rounded-b-xl border-x border-b opacity-0 shadow-lg shadow-black/5 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-reduce:transition-none dark:shadow-black/25",
+              hoverPinned && "bg-subtle border-primary pointer-events-auto opacity-100",
+            )}
+            data-hover-panel="true"
+          >
+            {actionBar}
+          </div>
+        </>
       ) : (
         <>
           {errorBar}
