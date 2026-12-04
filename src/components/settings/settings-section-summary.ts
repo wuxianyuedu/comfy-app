@@ -36,7 +36,7 @@ const SECTION_SUMMARY: Record<Section, string> = {
   backup: "库的快照与恢复，换文件发生在下次启动",
   dataLocation: "每类数据存在哪儿、迁移时怎么搬",
   sizePresets: "图片 / 视频的尺寸预设表（比例 × 分辨率），改完即存应用数据",
-  appearance: "主题、圆角与标题字阶",
+  appearance: "主题、品牌图、圆角与字体",
   sidebar: "各界面点开后是切走保留还是切走即关（含设置与 UI 控件总览）",
   appUpdate: "检测并安装应用新版本",
   exit: "退出应用时后台服务是保活还是连带关闭",
