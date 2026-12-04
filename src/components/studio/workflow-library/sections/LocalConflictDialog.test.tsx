@@ -72,13 +72,39 @@ describe("LocalConflictDialog（#5659）", () => {
     expect(screen.getByText("512")).toBeTruthy();
   });
 
-  it("三分支：取消 / 另存为新名 / 覆盖本地 各触发对应回调", () => {
+  it("三分支：取消 / 另存为新名 / 覆盖 各触发对应回调，且实心主按钮是「另存为新名」、覆盖走软底危险档（#5980 P1）", () => {
     const { onCancel, onOverwrite, onRename } = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "取消" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "另存为新名" }));
     expect(onRename).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "覆盖本地" }));
+    fireEvent.click(screen.getByRole("button", { name: /覆盖本地同名文件/ }));
     expect(onOverwrite).toHaveBeenCalledTimes(1);
+
+    /* 唯一实心主按钮 = 另存为新名（primary-solid）；不可逆的覆盖是软底 danger，
+       不再是这一屏里唯一的红色强调，也不再和主操作等距同行（见危险行分隔）。 */
+    expect(screen.getByRole("button", { name: "另存为新名" }).className).toContain(
+      "bg-primary-500",
+    );
+    expect(screen.getByRole("button", { name: /覆盖本地同名文件/ }).className).toContain(
+      "bg-destructive/10",
+    );
+    /* 覆盖文案点明「不可撤销」。 */
+    expect(screen.getByText(/覆盖会替换既有本地同名文件并丢失其原有配置/)).toBeTruthy();
+  });
+
+  it("无差异时说清「为什么还要选」：两句而非一行灰字（#5980 P2）", () => {
+    render(
+      <LocalConflictDialog
+        conflicts={[]}
+        name="image_minimax_h3_image_t2i"
+        onCancel={vi.fn()}
+        onOverwrite={vi.fn()}
+        onRename={vi.fn()}
+        open
+      />,
+    );
+    expect(screen.getByText("两份配置一致，没有可对比的差异。")).toBeTruthy();
+    expect(screen.getByText(/仍可选「另存为新名」保留两份，或「取消」退出/)).toBeTruthy();
   });
 });
