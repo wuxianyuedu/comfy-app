@@ -62,12 +62,12 @@ import { ensureOnDemandLogs, triggerOnDemandLogs } from "./ship-ga-logs-on-deman
 /* `sha:` 形态的执行体在 `ship-gh-logs-sha.mjs`（ISSUE #5890）：它跟着「按提交找那一跑」
  * 这一维动，与「按 PR 号读 relay」是两条取数路径。呈现与落盘仍回传本文件的既有实现，
  * 那一份不抄第二遍。 */
-import { renderRelayLogs, runShaLogs } from "./ship-gh-logs-sha.mjs";
+import { relayScopeOf, renderRelayLogs, runShaLogs } from "./ship-gh-logs-sha.mjs";
 
-/* `renderRelayLogs` 的实现跟着「CNB 正文怎么排版」走、已随 `sha:` 形态一起住在
- * `ship-gh-logs-sha.mjs`；这里原样再导出，既有调用点（`ship-standalone` 与用例）的
- * import 一字不用改。 */
-export { renderRelayLogs };
+/* `renderRelayLogs` 与它的档位判定 `relayScopeOf`（ISSUE #3667）的实现跟着「CNB 正文
+ * 怎么排版」走、已随 `sha:` 形态一起住在 `ship-gh-logs-sha.mjs`；这里原样再导出，
+ * 既有调用点（`ship-standalone`、按需发起方与用例）的 import 一字不用改。 */
+export { relayScopeOf, renderRelayLogs };
 
 /** 全量日志落点（系统临时目录；不进仓库）。 */
 export const GH_LOGS_DIR = path.join(os.tmpdir(), "comfy-ship-gh-logs");
