@@ -101,7 +101,9 @@ export function HistoryList({
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
-      className="px-4 pt-4 pb-6 sm:px-8 sm:pt-5 sm:pb-8"
+      /* 底部留出执行总控的停靠安全区（#5914）：浮层固定在 right-4 bottom-10，
+         pb-24 让最后一张卡与分页 footer 能完整滚到浮层上方，而不是被压在右下角。 */
+      className="px-4 pt-4 pb-24 sm:px-8 sm:pt-5"
       width="full"
     >
       {/* ── Header：标题与侧栏 / 页签同一个出处（`pageHeaderTitle`）。

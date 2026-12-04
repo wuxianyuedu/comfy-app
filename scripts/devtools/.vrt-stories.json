@@ -1,0 +1,18 @@
+{
+  "$comment": "视觉回归首期范围（#5843 决策门：只接 ui/** 每族代表，不做通配）。新增一条 = 一个显式 story id，别用标题前缀匹配 —— 通配会让上游 story 改名时静默断掉对比。",
+  "viewport": { "width": 900, "height": 640 },
+  "stories": [
+    "ui-alert--default",
+    "ui-badge--default",
+    "ui-badge--sizes",
+    "ui-button--default",
+    "ui-button--sizes",
+    "ui-button--disabled",
+    "ui-empty--default",
+    "ui-empty--title-only",
+    "ui-progress--default",
+    "ui-skeleton--default",
+    "ui-tabs--default",
+    "ui-tooltip--default"
+  ]
+}

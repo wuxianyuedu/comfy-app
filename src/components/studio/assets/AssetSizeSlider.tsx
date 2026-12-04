@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * `AssetSizeSlider` — 内容区右下角**悬浮**的大小滑块（ISSUE #4868）：
+ * `AssetSizeSlider` — 资产网格的大小滑块（ISSUE #4868；#5914 起挂回工具栏）：
  * 拖动或点 ± 在三档列宽间切换（大图 2 列 / 标准 4 列 / 小图 6 列）。
- * 与 Eagle 的角落缩放同形：浮在网格之上、不随滚动消失（挂在与网格同一
- * 滚动容器里），选择被本地记忆（见 `use-asset-library`）。
+ * 选择被本地记忆（见 `use-asset-library`）。**不再浮在右下角** —— 那里与
+ * 全局执行总控抢同一块位置；缩放是这一屏的视图控件，跟着工具栏走。
  */
 import { Minus, Plus } from "lucide-react";
 
@@ -37,7 +37,7 @@ export function AssetSizeSlider({
     <div
       aria-label="调整资产卡片大小"
       className={cn(
-        "bg-surface border-border-subtle shadow-black/20 absolute right-6 bottom-6 z-canvas-ui flex h-9 items-center gap-2 rounded-full border px-2.5 shadow-lg",
+        "bg-surface border-border-subtle flex h-8 items-center gap-2 rounded-full border px-2.5",
         className,
       )}
       role="group"
@@ -45,9 +45,10 @@ export function AssetSizeSlider({
       <Button
         aria-label="缩小卡片"
         className="text-ink-faint hover:text-ink-strong size-6 rounded-full"
-        disabled={index === 0}
+        disabled={index === SIZE_ORDER.length - 1}
         onClick={() => {
-          step(-1);
+          /* 档位顺序是 大图 → 标准 → 小图（#5923）：缩小 = 下标 +1。 */
+          step(1);
         }}
         size="icon-xs"
         variant="ghost"
@@ -77,9 +78,10 @@ export function AssetSizeSlider({
       <Button
         aria-label="放大卡片"
         className="text-ink-faint hover:text-ink-strong size-6 rounded-full"
-        disabled={index === SIZE_ORDER.length - 1}
+        disabled={index === 0}
         onClick={() => {
-          step(1);
+          /* 与「缩小卡片」相反：放大 = 下标 -1（回到大图档）。 */
+          step(-1);
         }}
         size="icon-xs"
         variant="ghost"

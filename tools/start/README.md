@@ -38,5 +38,5 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 | 初始化 `.env` | `run-local.ps1` | `pnpm env:init` |
 | 起组件工作台 | `storybook.ps1` | `pnpm storybook` |
 | 探测开发盘红利并调优 | `tune-dev-drive.ps1` | `pnpm dev:drive` |
-| 体检开发环境（十项三态 + 下一步） | `doctor.ps1` | `pnpm doctor` |
+| 体检开发环境（十项三态 + 下一步） | `doctor.ps1` | `pnpm doctor:env`（`pnpm run doctor` 为兼容别名；裸 `pnpm doctor` 是 pnpm 内建诊断） |
 | 获取每日纯壳并补齐快捷方式 | `fetch-daily-shell.ps1` | `pnpm fetch:daily-shell` |

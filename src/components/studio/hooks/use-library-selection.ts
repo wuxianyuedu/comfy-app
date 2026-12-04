@@ -21,6 +21,25 @@ export function useLibrarySelection<T extends string>(initial: ReadonlyArray<T> 
     setSelected((prev) => (prev.includes(value) ? prev : [...prev, value]));
   }, []);
 
+  const addMany = useCallback((values: ReadonlyArray<T>) => {
+    setSelected((prev) => [...new Set([...prev, ...values])]);
+  }, []);
+
+  /** 反选：只翻转传入集合内的项，集合外（其它筛选下）的选中保留。 */
+  const invert = useCallback((values: ReadonlyArray<T>) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const value of values) {
+        if (next.has(value)) {
+          next.delete(value);
+        } else {
+          next.add(value);
+        }
+      }
+      return [...next];
+    });
+  }, []);
+
   const clear = useCallback(() => {
     setSelected([]);
   }, []);
@@ -32,7 +51,7 @@ export function useLibrarySelection<T extends string>(initial: ReadonlyArray<T> 
   const isSelected = useCallback((value: T) => selected.includes(value), [selected]);
 
   return useMemo(
-    () => ({ add, clear, isSelected, selectAll, selected, toggle }),
-    [add, clear, isSelected, selectAll, selected, toggle],
+    () => ({ add, addMany, clear, invert, isSelected, selectAll, selected, toggle }),
+    [add, addMany, clear, invert, isSelected, selectAll, selected, toggle],
   );
 }

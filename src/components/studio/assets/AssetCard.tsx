@@ -107,10 +107,11 @@ export const AssetCard = memo(function AssetCard({
         <TruncatedText className="text-ink-strong truncate text-sm font-medium">
           {asset.name}
         </TruncatedText>
-        <p className="text-ink-fainter text-2xs truncate">
-          {assetCategoryLabel(asset.category)}
-          {asset.subdir !== null && asset.subdir !== "" ? ` · ${asset.subdir}` : ""}
-        </p>
+        <TruncatedText className="text-ink-fainter text-2xs truncate">
+          {asset.subdir !== null && asset.subdir !== ""
+            ? `${assetCategoryLabel(asset.category)} · ${asset.subdir}`
+            : assetCategoryLabel(asset.category)}
+        </TruncatedText>
         <div className="flex items-center gap-2">
           {asset.hasParams ? (
             <span className="text-success-strong text-2xs font-medium">● 参数完整</span>
@@ -130,7 +131,7 @@ export const AssetCard = memo(function AssetCard({
               {/* 「参数」语义的图标：这里打开的是详情弹窗（生成参数表 +
                   「用此参数生成」），不是放大——看大图点图片本身
                   （ViewableImage）。此前用 Maximize2 被读成冗余的放大按钮。 */}
-              <Settings2 aria-hidden className="size-3.5" data-icon="inline-start" />
+              <Settings2 aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
             {onMove !== undefined && (
               <Button
@@ -142,7 +143,7 @@ export const AssetCard = memo(function AssetCard({
                 size="icon-xs"
                 variant="ghost"
               >
-                <FolderInput aria-hidden className="size-3.5" data-icon="inline-start" />
+                <FolderInput aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             )}
             <Button
@@ -154,7 +155,7 @@ export const AssetCard = memo(function AssetCard({
               size="icon-xs"
               variant="ghost"
             >
-              <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+              <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </div>
         </div>

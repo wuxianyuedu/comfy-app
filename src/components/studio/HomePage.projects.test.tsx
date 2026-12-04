@@ -116,10 +116,50 @@ describe("HomePage 项目区", () => {
     expect(onRetryProjects).toHaveBeenCalledTimes(1);
   });
 
+  it("首页只留一个「新手指南」按钮入口，点了才打开引导（#5881）", () => {
+    const onOpenOnboarding = vi.fn();
+    const { rerender } = render(
+      <HomePage onOpenOnboarding={onOpenOnboarding} recentProjects={[project()]} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "新手指南" }));
+    expect(onOpenOnboarding).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "查看全部 →" })).toBeTruthy();
+
+    /* 未接线时不留一枚点了没反应的按钮。 */
+    rerender(<HomePage recentProjects={[project()]} />);
+    expect(screen.queryByRole("button", { name: "新手指南" })).toBeNull();
+  });
+
   it("只有一条项目时：大卡在，栅格不重复它（只剩新建入口）", () => {
     render(<HomePage recentProjects={[project({ id: "only", name: "唯一那条" })]} />);
     expect(screen.getByRole("button", { name: "继续编辑 唯一那条" })).toBeTruthy();
     expect(screen.getAllByText("唯一那条")).toHaveLength(1);
+  });
+
+  it("顶部「新手指南 / 查看全部」的命中区达到 24px（#5927）", () => {
+    render(
+      <HomePage
+        onOpenOnboarding={vi.fn()}
+        onShowAllProjects={vi.fn()}
+        recentProjects={[project()]}
+      />,
+    );
+    for (const name of ["新手指南", "查看全部 →"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className).toContain("h-6");
+      expect(button.className).not.toContain("p-0");
+    }
+  });
+
+  it("类别徽标统一 16px；新建卡片的 Plus 用 24 且不单独改线宽（#5927）", () => {
+    render(<HomePage recentProjects={[project({ thumbnails: [] })]} />);
+    const resume = screen.getByRole("button", { name: "继续编辑 山与海" });
+    expect(resume.querySelector("svg")?.getAttribute("width")).toBe("16");
+
+    const newCard = screen.getByRole("button", { name: "新建画布项目" });
+    const plus = newCard.querySelector("svg");
+    expect(plus?.getAttribute("width")).toBe("24");
+    expect(plus?.getAttribute("stroke-width")).not.toBe("1.6");
   });
 });
 

@@ -53,6 +53,8 @@ export type SettingsProviders = {
   /** 切换左侧选中的供应商。 */
   selectProvider: (id: string) => void;
   toggleModel: (id: string, enabled: boolean) => Promise<ProviderActionResult>;
+  /** 供应商总开关（#5891）：关掉后其下模型不进测试候选与工坊下拉。 */
+  toggleProvider: (id: string, enabled: boolean) => Promise<ProviderActionResult>;
 };
 
 export function useSettingsProviders(): SettingsProviders {
@@ -63,6 +65,7 @@ export function useSettingsProviders(): SettingsProviders {
   const saveModelM = useMutation(trpc.llm.modelSave.mutationOptions());
   const deleteModelM = useMutation(trpc.llm.modelDelete.mutationOptions());
   const toggleModelM = useMutation(trpc.llm.modelToggle.mutationOptions());
+  const toggleProviderM = useMutation(trpc.llm.providerSetEnabled.mutationOptions());
   const busy = useBusyAction();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -116,6 +119,11 @@ export function useSettingsProviders(): SettingsProviders {
     [runAction, toggleModelM],
   );
 
+  const toggleProvider = useCallback(
+    (id: string, enabled: boolean) => runAction(() => toggleProviderM.mutateAsync({ id, enabled })),
+    [runAction, toggleProviderM],
+  );
+
   const selectProvider = useCallback((id: string) => {
     setSelectedId(id);
   }, []);
@@ -137,5 +145,6 @@ export function useSettingsProviders(): SettingsProviders {
     selected,
     selectProvider,
     toggleModel,
+    toggleProvider,
   };
 }

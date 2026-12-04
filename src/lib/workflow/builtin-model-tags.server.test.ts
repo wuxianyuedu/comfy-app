@@ -24,8 +24,15 @@ import {
   addBuiltinModelTag,
   ensureBuiltinModelTags,
   readBuiltinModelTagNames,
+  removeBuiltinModelTag,
+  renameBuiltinModelTag,
 } from "~/lib/workflow/builtin-model-tags.server";
-import { getTestDb, seedUser, type TestDb } from "../../../tests/helpers/test-db";
+import {
+  getTestDb,
+  seedUser,
+  seedWorkflowTemplate,
+  type TestDb,
+} from "../../../tests/helpers/test-db";
 
 const tdb: TestDb = getTestDb();
 const roots: Array<string> = [];
@@ -105,5 +112,98 @@ describe("addBuiltinModelTag", () => {
     await expect(
       addBuiltinModelTag({ userId: "user-a", name: "minimax h3 image", root }),
     ).rejects.toThrow(/大小写不同/);
+  });
+});
+
+describe("renameBuiltinModelTag / removeBuiltinModelTag（#5848）", () => {
+  it("开发检出改名：注册表换名、本机行跟着改，已绑定工作流引用 id 不变（绑定跟着迁）", async () => {
+    const root = makeRoot(true);
+    const tagId = "builtin:model-tag:fixture";
+    seedWorkflowTemplate(tdb, {
+      userId: "user-a",
+      name: "绑定了内置标签的工作流",
+      modes: '["T2I"]',
+      modelTags: [{ id: tagId, name: "MiniMax H3 Image", userId: "user-a" }],
+    });
+    expect((await workflowModelTagRepository.listByUser("user-a"))[0]?.count).toBe(1);
+
+    const result = await renameBuiltinModelTag({
+      userId: "user-a",
+      oldName: "MiniMax H3 Image",
+      newName: "MiniMax H4",
+      root,
+    });
+    expect(result.renamed).toBe(true);
+    expect(await readBuiltinModelTagNames(root)).toEqual(["MiniMax H4"]);
+    const after = await workflowModelTagRepository.listByUser("user-a");
+    expect(after.map((tag) => tag.name)).toEqual(["MiniMax H4"]);
+    /* id 不变 + 绑定数仍为 1 ⇒ 改名不是「删旧行插新行」，绑定没丢。 */
+    expect(after[0]?.id).toBe(tagId);
+    expect(after[0]?.count).toBe(1);
+    /* 旧名不再被补种回来。 */
+    await ensureBuiltinModelTags("user-a", await readBuiltinModelTagNames(root));
+    expect((await workflowModelTagRepository.listByUser("user-a")).map((tag) => tag.name)).toEqual([
+      "MiniMax H4",
+    ]);
+  });
+
+  it("开发检出删除：注册表移除、本机行删除，绑定级联解绑且不会被补种回来", async () => {
+    const root = makeRoot(true);
+    seedWorkflowTemplate(tdb, {
+      userId: "user-a",
+      name: "绑定了内置标签的工作流",
+      modelTags: [{ id: "builtin:model-tag:fixture", name: "MiniMax H3 Image", userId: "user-a" }],
+    });
+    expect((await workflowModelTagRepository.listByUser("user-a"))[0]?.count).toBe(1);
+
+    const result = await removeBuiltinModelTag({
+      userId: "user-a",
+      name: "MiniMax H3 Image",
+      root,
+    });
+    expect(result.removed).toBe(true);
+    expect(await readBuiltinModelTagNames(root)).toEqual([]);
+    expect(await workflowModelTagRepository.listByUser("user-a")).toEqual([]);
+    await ensureBuiltinModelTags("user-a", await readBuiltinModelTagNames(root));
+    expect(await workflowModelTagRepository.listByUser("user-a")).toEqual([]);
+  });
+
+  it("正式包形态（没有 dev-launcher）大声拒绝，注册表与库都不动", async () => {
+    const root = makeRoot(false);
+    await ensureBuiltinModelTags("user-a", ["MiniMax H3 Image"]);
+    await expect(
+      renameBuiltinModelTag({
+        userId: "user-a",
+        oldName: "MiniMax H3 Image",
+        newName: "MiniMax H4",
+        root,
+      }),
+    ).rejects.toThrow(/只在开发检出可用/);
+    await expect(
+      removeBuiltinModelTag({ userId: "user-a", name: "MiniMax H3 Image", root }),
+    ).rejects.toThrow(/只在开发检出可用/);
+    expect(await readBuiltinModelTagNames(root)).toEqual(["MiniMax H3 Image"]);
+    expect((await workflowModelTagRepository.listByUser("user-a")).map((tag) => tag.name)).toEqual([
+      "MiniMax H3 Image",
+    ]);
+  });
+
+  it("改名撞已存在的用户标签（大小写不同）→ 拒绝，注册表回滚", async () => {
+    const root = makeRoot(true);
+    await ensureBuiltinModelTags("user-a", ["MiniMax H3 Image"]);
+    await workflowModelTagRepository.upsertByName("user-a", "minimax h4");
+    await expect(
+      renameBuiltinModelTag({
+        userId: "user-a",
+        oldName: "MiniMax H3 Image",
+        newName: "MiniMax H4",
+        root,
+      }),
+    ).rejects.toThrow(/大小写不同/);
+    expect(await readBuiltinModelTagNames(root)).toEqual(["MiniMax H3 Image"]);
+    expect((await workflowModelTagRepository.listByUser("user-a")).map((tag) => tag.name)).toEqual([
+      "MiniMax H3 Image",
+      "minimax h4",
+    ]);
   });
 });

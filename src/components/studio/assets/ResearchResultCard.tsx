@@ -6,6 +6,7 @@
  * （character / style）与图片说明文案，由调用处传进来。共享件里不碰任何一侧的
  * 取数或传输层（规范 17 §17.2 / §18.4）。
  */
+import type { ReactNode } from "react";
 import { FolderPlus, Sparkles } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -53,16 +54,20 @@ export function buildResearchLibraryTarget(
 export function ResearchResultCard({
   id,
   imageLabel,
+  mediaActions,
   name,
   onAddToLibrary,
   onCancel,
+  renderMedia,
   result,
 }: {
   id: string;
   imageLabel: string;
+  mediaActions?: ReactNode;
   name: string;
   onAddToLibrary: (result: ResearchResultMeta) => void;
   onCancel: (id: string) => void;
+  renderMedia?: (result: ResearchResultMeta) => ReactNode;
   result?: ResearchResultMeta;
 }) {
   const running = result?.status === "pending" || result?.status === "cancelling";
@@ -102,12 +107,17 @@ export function ResearchResultCard({
       ) : null}
       {result?.status === "done" && result.url ? (
         <>
-          <ViewableImage
-            alt={`${name} 生成结果`}
-            className="max-h-96 w-full object-contain"
-            label={imageLabel}
-            src={result.url}
-          />
+          {renderMedia === undefined ? (
+            <ViewableImage
+              alt={`${name} 生成结果`}
+              className="max-h-96 w-full object-contain"
+              label={imageLabel}
+              src={result.url}
+            />
+          ) : (
+            renderMedia(result)
+          )}
+          {mediaActions}
           <Button
             aria-label={`把「${name}」加入资产库`}
             onClick={() => {

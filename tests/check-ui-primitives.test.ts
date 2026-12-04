@@ -3635,6 +3635,50 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     expect(output).not.toContain("studio/P65Export.tsx");
   });
 
+  test("单引号 / 相对路径 import 的 use-busy-action 同样豁免（#5886）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P65ExportQuotes.tsx",
+      [
+        "import { useBusyAction } from './use-busy-action';",
+        "export const useSave = () => {",
+        "  const [saving, setSaving] = useState(false);",
+        "  const run = async () => {",
+        "    setSaving(true);",
+        "    await save();",
+        "    setSaving(false);",
+        "  };",
+        "  return { saving, run, busy: useBusyAction() };",
+        "};",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run(["--report"]);
+    expect(code, output).toBe(0);
+    expect(output).not.toContain("studio/P65ExportQuotes.tsx");
+  });
+
+  test("多行 import 的 use-busy-action 也豁免（#5886）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P65ExportMultiline.tsx",
+      [
+        "import {",
+        "  useBusyAction,",
+        '} from "~/components/ui/use-busy-action";',
+        "export const useSave = () => {",
+        "  const [saving, setSaving] = useState(false);",
+        "  const run = async () => {",
+        "    setSaving(true);",
+        "    await save();",
+        "    setSaving(false);",
+        "  };",
+        "  return { saving, run, busy: useBusyAction() };",
+        "};",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run(["--report"]);
+    expect(code, output).toBe(0);
+    expect(output).not.toContain("studio/P65ExportMultiline.tsx");
+  });
+
   test("**同步**的开关不算 P65（没有跨 await 的异步边界）", ({ repo }) => {
     repo.write(
       "src/components/studio/P65Sync.tsx",

@@ -148,8 +148,16 @@ export function AdapterNav({
   const modelRovingTarget =
     activeModel && allModelNames.includes(activeModel) ? activeModel : (allModelNames[0] ?? "");
 
-  /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉。 */
-  const availableModes = useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
+  /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉。
+   * 类别也要对齐当前模型（#5897）：图片模型不该列出视频模式，反之亦然。 */
+  const activeKind = candidates.find((c) => c.name === activeModel)?.kind ?? null;
+  const availableModes = useMemo(
+    () =>
+      ALL_WORKFLOW_TYPES.filter(
+        (t) => t.isGenerative && (activeKind === null || t.category === activeKind),
+      ),
+    [activeKind],
+  );
   const usedModes = useMemo(() => new Set(draft.map((a) => a.mode)), [draft]);
 
   return (

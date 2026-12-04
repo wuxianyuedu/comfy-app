@@ -37,6 +37,7 @@ pnpm screenshot /settings --theme dark         # 只截暗色
 pnpm screenshot / --out D:\tmp\home.png        # 指定落点（一个文件放两态没意义 ⇒ 只截一张）
 pnpm screenshot /workspace --full-page         # 整页而不是只截视口
 pnpm screenshot /settings --wait-for "text=本地模型"  # 等某个元素出现再截（首屏数据落定的可靠信号）
+pnpm screenshot / --click "button:has-text('模式契约')"  # 加载后点开某个控件再截（非路由的 sidebar view）
 pnpm screenshot / --no-server                  # 应用已经在跑，别自己起
 pnpm screenshot --help                         # 全部选项
 ```
@@ -57,6 +58,19 @@ dataLocation / sizePresets / exit / logs。
 > `MSYS_NO_PATHCONV=1`、把路由写成 `//` 开头、或去掉开头斜杠均可；
 > 脚本对能识别的改写形状会自动恢复。
 
+**非路由的 sidebar view**（ISSUE #5867）：工作区里像「模式契约」「控制台」这类屏不是 URL
+路由，而是 `NavItems` 的 view id（`WorkspaceViewStack` 按 id 切组件）。用 `--click` 在页面
+加载后点开对应导航项再截，不必再写一次性 Playwright 脚本：
+
+```bash
+pnpm screenshot / --click "button:has-text('模式契约')" --theme both
+pnpm screenshot / --click "button:has-text('模式契约')" --theme dark --out log/screenshots/issue-5867.png
+```
+
+点击在 `--wait-for` 之后、截图之前发生；同名多项时取第一项（侧栏与页头各有一枚同名按钮
+也不会报 strict 错）。点开后再选一个具体条目（例如某个模式行）可配合第二个 `--click` 用法
+或 `--settle` 等待状态落定。
+
 - **路由**就是应用内地址（`/settings`、`/workspace`、项目页等）。
 - **视口**缺省 1440×900（`--width` / `--height` 可改）。
 - **等多久**：默认等「网络空闲」+ 静置 2s（`--settle`）。首屏是异步加载时（转圈那种），
@@ -70,8 +84,8 @@ dataLocation / sizePresets / exit / logs。
 脚本在首帧前就把 `localStorage.theme` 写成目标态 ⇒ 渲染出来就是那一态，不必等用户点切换。
 
 规范 §13.12.2 要求：**改了暗色 / 主题 / 状态色，明暗两态各一张**；改了交互，截到能看见交互结果那一帧
-（展开的面板、选中态、hover、报错提示），别只截静止首屏 —— 那种帧 `pnpm screenshot` 截不到，
-请用系统截图工具补那一张。
+（展开的面板、选中态、hover、报错提示），别只截静止首屏。能点开的面板与选中态用 `--click`
+在脚本里点开再截；hover 与纯瞬时提示脚本仍点不出来，那种帧用系统截图工具补那一张。
 
 ## 传到诉求单
 

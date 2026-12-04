@@ -399,7 +399,7 @@ export function parseArgs(argv) {
         }
       }
       if (tok.trim() === "") {
-        out.ghLogsBad.push("(缺 run id / PR 号)");
+        out.ghLogsBad.push("(缺 run id / PR 号 / sha)");
       } else if (out.ghLogsRef === null) {
         out.ghLogsRef = tok;
       } else {

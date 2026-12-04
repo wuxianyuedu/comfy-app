@@ -3,14 +3,19 @@
  * 右栏编辑区，各自独立滚动）；② 右栏跟着选中走，未选给空态文案。不锁样式类。折叠的判据在 `ModeContractModeNav.test.tsx`，这一层不感知它，不重复记两处的账。
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { derivedModeContract, type ModeContract } from "~/lib/workshop/model-mode-contract";
+
+import { AppRuntimeProvider, useReportAppRuntime } from "~/components/studio/AppRuntimeContext";
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import { ModeContractEditorView } from "./ModeContractEditorView";
 
 afterEach(cleanup);
+
+const EMPTY_USAGE = new Map();
 
 /** 一个只填必要字段的控制器替身：本用例判的是**布局**，不是编辑行为。 */
 function stubController(
@@ -46,13 +51,40 @@ function stubController(
     nextReferenceImageId: draft !== null && draft.inputs.length > 0 ? null : "reference-image",
     save: vi.fn(() => Promise.resolve()),
     resetToDefault: vi.fn(() => Promise.resolve()),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: false,
+    canRedo: false,
+    lastChange: null,
+    applyToModes: vi.fn(() => Promise.resolve()),
+    resetModes: vi.fn(() => Promise.resolve()),
+    importContracts: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
 
+describe("历史与导入导出区块（#5749 #5750 #5751）", () => {
+  it("编辑区显示历史与 JSON 区块，且撤销默认禁用", () => {
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { canUndo: false, canRedo: false })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    expect(screen.getByText("历史（本次会话）")).toBeTruthy();
+    expect(screen.getByText("JSON / 导入导出")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "撤销" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("自动保存实时播报与重试", () => {
   it("saving / saved / saveError 落在 live region / alert", () => {
-    render(<ModeContractEditorView controller={stubController("T2I", { saving: true })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saving: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
     expect(screen.getByText("正在保存…")).toBeTruthy();
   });
@@ -62,6 +94,7 @@ describe("自动保存实时播报与重试", () => {
     render(
       <ModeContractEditorView
         controller={stubController("T2I", { saveError: "写入失败", save })}
+        usage={EMPTY_USAGE}
       />,
     );
     expect(screen.getByRole("alert").textContent).toContain("自动保存失败");
@@ -70,20 +103,25 @@ describe("自动保存实时播报与重试", () => {
   });
 
   it("已保存状态仍在 live region", () => {
-    render(<ModeContractEditorView controller={stubController("T2I", { saved: true })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { saved: true })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("status").textContent).toContain("已自动保存");
   });
 });
 
 describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
   it("左栏是模式导航、右栏是编辑区（未选模式时给空态）", () => {
-    render(<ModeContractEditorView controller={stubController(null)} />);
+    render(<ModeContractEditorView controller={stubController(null)} usage={EMPTY_USAGE} />);
     expect(screen.getByRole("radiogroup", { name: "选择要配置的模式" })).toBeTruthy();
     expect(screen.getByText(/从左侧选一条模式/)).toBeTruthy();
   });
 
   it("选中某模式时右栏给出它的标题（模式码一并写在标题上）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     /* 区块小标题（`SectionLabel`）也是 `h4`，所以按**文案**取这一行：
        「<模式名> 的统一对外参数」是编辑区独有的那一行。 */
     const heading = screen.getByRole("heading", {
@@ -99,6 +137,7 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
     render(
       <ModeContractEditorView
         controller={stubController("T2I", { saveError: "每个模式至少要有一个输入口" })}
+        usage={EMPTY_USAGE}
       />,
     );
     expect(screen.getByRole("alert").textContent).toContain("保存失败");
@@ -107,12 +146,17 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
   it("只剩最后一个输入口时不许删（#3637：空清单的契约保存不了、工坊也驱动不起来）", () => {
     const single: ModeContract = { ...derivedModeContract("T2I"), inputs: ["prompt"] };
-    render(<ModeContractEditorView controller={stubController("T2I", { draft: single })} />);
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { draft: single })}
+        usage={EMPTY_USAGE}
+      />,
+    );
     expect(screen.getByRole("button", { name: "移除 提示词" })).toBeDisabled();
   });
 
   it("输入口还有多个时移除按钮照常可用（#3637 的回归守卫）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     for (const button of screen.getAllByRole("button", { name: /^移除 / })) {
       expect(button).toBeEnabled();
     }
@@ -121,7 +165,7 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
 describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072）", () => {
   it("编辑区不再有「输出类别」的可选入口（模式本身已按类别区分）", () => {
-    render(<ModeContractEditorView controller={stubController("T2I")} />);
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
     expect(screen.queryByText("输出类别")).toBeNull();
     expect(screen.queryByLabelText("该模式的输出类别")).toBeNull();
   });
@@ -134,6 +178,7 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
           isRequired: (id) => id === "prompt",
           toggleRequired,
         })}
+        usage={EMPTY_USAGE}
       />,
     );
     /* 此前那一格是「勾选框 + 一句固定的『必备』」—— 勾上写「必备」、没勾也
@@ -149,5 +194,61 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
     for (const button of optional) {
       expect(button.getAttribute("aria-pressed")).toBe("false");
     }
+  });
+});
+
+describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
+  /* 开发检出 / 分发产物的两档：Provider 的初值是 `null`（= 分发产物），
+   * 开发检出那一档由探活端点的应答原文写回 —— 这里直接把应答塞进去即可，
+   * 与状态栏走的是同一条入口（`reportCheckout`）。 */
+  const renderView = (payload: Record<string, unknown> | null) =>
+    render(
+      <AppRuntimeProvider>
+        <ProbeReport payload={payload} />
+        <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />
+      </AppRuntimeProvider>,
+    );
+
+  function ProbeReport({ payload }: { payload: Record<string, unknown> | null }) {
+    const report = useReportAppRuntime();
+    useEffect(() => {
+      if (payload !== null) {
+        report(payload);
+      }
+    }, [payload, report]);
+    return null;
+  }
+
+  it("编辑区只画一张卡：各块之间靠分隔线分段，不再各自套一张卡", () => {
+    const { container } = renderView(null);
+    /* 容器只有最外层那一个：此前每块（参数 / 影响面 / 表单预览 / 历史 / JSON）
+     * 都是一张 `rounded-xl border` 的卡，块间距 = 块内间距，读者分不出分组。 */
+    const section = container.querySelector("section");
+    expect(section).not.toBeNull();
+    expect(section?.className).toContain("rounded-xl");
+    expect(container.querySelectorAll("section")).toHaveLength(1);
+    /* 分段靠 `divide-y`：段数 > 1，且每段自己不再带边框。 */
+    const divider = container.querySelector(".divide-y");
+    expect(divider).not.toBeNull();
+    const segments = container.querySelectorAll('[data-slot="contract-section"]');
+    expect(segments.length).toBeGreaterThan(1);
+    for (const segment of segments) {
+      expect(segment.className).not.toContain("rounded-xl");
+      expect(segment.className).not.toContain("border");
+    }
+  });
+
+  it("开发检出画「交回代码库」，分发产物不画", () => {
+    const dev = renderView({
+      checkoutName: "comfy-app-t3",
+      checkoutRoot: "/workspace",
+      bootId: "dev-boot:1",
+    });
+    expect(screen.getByText("交回代码库")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
+    dev.unmount();
+
+    renderView(null);
+    expect(screen.queryByText("交回代码库")).toBeNull();
   });
 });

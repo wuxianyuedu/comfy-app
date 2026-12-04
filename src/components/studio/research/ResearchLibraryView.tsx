@@ -7,7 +7,7 @@
  * 实现，避免再写出一对逐行重合的孪生视图（硬规则 20）。生成 / 复制 / 取消 /
  * 加入资产库的动作全部交给 `useResearchLibrary` 与共享结果卡。
  */
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Copy, Search, Sparkles } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
@@ -15,6 +15,7 @@ import {
   buildResearchLibraryTarget,
   ResearchResultCard,
   type ResearchLibraryTarget,
+  type ResearchResultMeta,
 } from "~/components/studio/assets/ResearchResultCard";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle, type WorkspaceView } from "~/components/studio/NavItems";
@@ -34,6 +35,7 @@ import type { AssetCategoryKey } from "~/components/studio/assets/asset-categori
 import type {
   ResearchLibraryConfig,
   ResearchLibraryController,
+  ResearchResult,
 } from "./hooks/use-research-library";
 import type { ResearchPreset } from "./research-preset-types";
 
@@ -50,8 +52,19 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
   groups?: ReadonlyArray<{ key: string; label: string }>;
   /** 一行预设的称呼，如「服饰」「装饰」「特效」。 */
   itemLabel: string;
+  /** 预设结构化详情行（特效库展示阶段 / 运动 / 粒子 / 时长等）。 */
+  presetDetails?: (preset: P) => string;
   /** 2D 特效等页面的制作流程说明；缺省不渲染。 */
   processSteps?: ReadonlyArray<{ description: string; title: string }>;
+  /** 可选的结构化生成参数控件（序列帧等扩展用）。 */
+  renderGenerationControls?: (controller: ResearchLibraryController<P>) => ReactNode;
+  /** 可选的结果卡渲染（精灵图网格等扩展用）。 */
+  renderResult?: (input: {
+    onAddToLibrary: (result: ResearchResultMeta) => void;
+    onCancel: (id: string) => void;
+    preset: P;
+    result?: ResearchResult;
+  }) => ReactNode;
   /** 搜索框占位文案。 */
   searchPlaceholder: string;
   /** 侧栏标题用的视图 id。 */
@@ -60,11 +73,13 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
 
 /** 一排可勾选的预设（名称 + 说明 + 标签）。 */
 function PresetRow<P extends ResearchPreset>({
+  details,
   label,
   onToggle,
   preset,
   selected,
 }: {
+  details?: string;
   label: string;
   onToggle: (id: string) => void;
   preset: P;
@@ -87,6 +102,9 @@ function PresetRow<P extends ResearchPreset>({
       <span className="text-muted-foreground text-2xs block w-full truncate">
         {preset.tags.join(" · ")}
       </span>
+      {details !== undefined && details !== "" ? (
+        <span className="text-ink-fainter text-2xs block w-full truncate">{details}</span>
+      ) : null}
     </Toggle>
   );
 }
@@ -219,6 +237,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             )}
             {visible.map((preset) => (
               <PresetRow
+                details={config.presetDetails?.(preset)}
                 key={preset.id}
                 label={config.itemLabel}
                 onToggle={c.togglePreset}
@@ -271,6 +290,8 @@ export function ResearchLibraryView<P extends ResearchPreset>({
               </FormField>
             ) : null}
 
+            {config.renderGenerationControls?.(c)}
+
             <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
               {() => <Textarea readOnly rows={5} value={c.prompt} />}
             </FormField>
@@ -299,17 +320,29 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           {c.selectedPresets.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {c.selectedPresets.map((preset) => (
-                <ResearchResultCard
-                  id={preset.id}
-                  imageLabel={`${preset.name} ${config.itemLabel}`}
-                  key={preset.id}
-                  name={preset.name}
-                  onAddToLibrary={addToLibrary}
-                  onCancel={(id) => {
-                    void c.cancelOne(id);
-                  }}
-                  result={c.results[preset.id]}
-                />
+                <Fragment key={preset.id}>
+                  {config.renderResult === undefined ? (
+                    <ResearchResultCard
+                      id={preset.id}
+                      imageLabel={`${preset.name} ${config.itemLabel}`}
+                      name={preset.name}
+                      onAddToLibrary={addToLibrary}
+                      onCancel={(id) => {
+                        void c.cancelOne(id);
+                      }}
+                      result={c.results[preset.id]}
+                    />
+                  ) : (
+                    config.renderResult({
+                      onAddToLibrary: addToLibrary,
+                      onCancel: (id) => {
+                        void c.cancelOne(id);
+                      },
+                      preset,
+                      result: c.results[preset.id],
+                    })
+                  )}
+                </Fragment>
               ))}
             </div>
           ) : null}

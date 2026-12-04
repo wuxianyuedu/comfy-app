@@ -244,6 +244,8 @@ export type SettingsPageController = {
   startOllama: () => Promise<void>;
   stopDbStudio: () => Promise<void>;
   stopOllama: () => Promise<void>;
+  /** 用草稿里的 Base URL 做一次连接测试（#5820）。 */
+  testConnection: (baseUrl: string) => Promise<void>;
   /** 按用途发起一次真实调用（图片 / 视频会真实生成、消耗额度） */
   testModelUsage: (input: UsageTestInput) => Promise<UsageTestResult>;
   /* 外观主题：Light / Dark（持久化偏好，统一走 next-themes）。 */

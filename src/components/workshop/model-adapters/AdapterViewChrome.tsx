@@ -363,9 +363,22 @@ export function ModelAdapterOverlays(props: {
               <p>文件：{importDiff?.fileName}</p>
               <p>取消不写盘；确认后只更新当前草稿，仍需点“保存适配器”落库。</p>
               <div className="bg-surface-2 rounded-lg px-3 py-2 text-xs">
-                <p>新增模式：{importDiff?.added.join("、") || "无"}</p>
-                <p>修改模式：{importDiff?.changed.join("、") || "无"}</p>
-                <p>删除模式：{importDiff?.removed.join("、") || "无"}</p>
+                <p>
+                  新增模式：
+                  {importDiff && importDiff.added.length > 0 ? importDiff.added.join("、") : "无"}
+                </p>
+                <p>
+                  修改模式：
+                  {importDiff && importDiff.changed.length > 0
+                    ? importDiff.changed.join("、")
+                    : "无"}
+                </p>
+                <p>
+                  删除模式：
+                  {importDiff && importDiff.removed.length > 0
+                    ? importDiff.removed.join("、")
+                    : "无"}
+                </p>
               </div>
             </div>
           )

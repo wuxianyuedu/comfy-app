@@ -476,6 +476,31 @@ describe("useSettingsPage", () => {
     expect(second.result.current.hasError).toBe(false);
   });
 
+  it("测试连接：成功列出模型，失败落 down 并给可读原因（#5820）", async () => {
+    probeMock.mockResolvedValue({
+      up: true,
+      models: [{ name: "qwen3:14b", size: 1, modified_at: "" }],
+    });
+    const { result } = renderHook(() => useSettingsPage(), {
+      wrapper: makeWrapper(),
+    });
+    await expect.poll(() => result.current.drafts).not.toBeNull();
+    /* 等挂载时的首次探测落定，避免它的异步结果覆盖本用例的手动探测。 */
+    await expect.poll(() => result.current.ollamaStatus).toBe("up");
+    await act(async () => {
+      await result.current.testConnection("http://127.0.0.1:11434");
+    });
+    expect(result.current.ollamaStatus).toBe("up");
+    expect(result.current.ollamaModels.map((m) => m.name)).toEqual(["qwen3:14b"]);
+
+    probeMock.mockResolvedValue({ up: false });
+    await act(async () => {
+      await result.current.testConnection("http://127.0.0.1:9");
+    });
+    expect(result.current.ollamaStatus).toBe("down");
+    expect(result.current.ollamaModels).toEqual([]);
+  });
+
   it("本地 provider 时探测 Ollama；切到远端后不再探测", async () => {
     probeMock.mockResolvedValue({
       up: true,

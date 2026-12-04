@@ -87,7 +87,7 @@ describe("WorkflowLibraryList 三态区分", () => {
   it("有数据时不渲染任何空态", () => {
     renderList({ workflows: [row()] });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.queryByText("还没有工作流")).toBeNull();
     expect(screen.queryByText("正在加载工作流…")).toBeNull();
   });
@@ -114,7 +114,7 @@ describe("未载入的本地工作流：只有右侧按钮能载入", () => {
   it("已有工作流时，未载入项仍显示（不被树挤到看不见）", () => {
     renderList({ workflows: [row()], pendingRows: [pending] });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
     expect(screen.getByText(pending.name)).toBeInTheDocument();
   });
@@ -174,9 +174,9 @@ describe("列表头：两个落点各带一行「里面是什么」的简述", (
     /* 两枚徽标还在（徽标仍只说落点，不说内容）。 */
     expect(screen.getByText("本机磁盘")).toBeInTheDocument();
     expect(screen.getByText("数据库")).toBeInTheDocument();
-    /* 各自一行简述：磁盘 2 个文生图；库里 2 个文生视频。 */
-    expect(screen.getByText("共 2 个 · 文生图 2")).toBeInTheDocument();
-    expect(screen.getByText("共 2 个 · 文生视频 2")).toBeInTheDocument();
+    /* 一行只报「这一落点共几个」；用途分堆已由树的分组标题承担（#5908），
+       完整明细仍在悬浮说明里。 */
+    expect(screen.getAllByText("共 2 个")).toHaveLength(2);
   });
 
   it("一个都没有时那一行说「暂无工作流」，不悬空", () => {
@@ -352,7 +352,7 @@ describe("WorkflowLibraryList 查询失败态（#4464）", () => {
   it("查询失败但列表里还有数据（后台刷新失败）：照常显示数据行", () => {
     renderList({ loadError: "服务暂时不可用（500）", workflows: [row()], onRefresh: vi.fn() });
 
-    expect(screen.getByText("演示工作流")).toBeInTheDocument();
+    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
     expect(screen.queryByText("工作流列表加载失败")).toBeNull();
   });
 
@@ -430,5 +430,72 @@ describe("搜索清空钮（ISSUE #5058）", () => {
     renderList({ search: "" });
 
     expect(screen.queryByRole("button", { name: "清空搜索" })).not.toBeInTheDocument();
+  });
+});
+
+describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
+  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", () => {
+    const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
+    renderList({
+      workflows: [
+        row({
+          id: "951cps1234567890",
+          name: "同名工作流",
+          source: "disk",
+          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          diskMtimeSec: mtimeSec,
+        }),
+        row({ id: "off1234567890abcd", name: "同名工作流", source: "official" }),
+      ],
+    });
+
+    const diskItem = screen
+      .getAllByRole("treeitem")
+      .find((el) => el.textContent?.includes("同名 2"));
+    expect(diskItem).toBeTruthy();
+    /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
+    expect(diskItem?.textContent).not.toContain("同名工作流.json");
+    expect(diskItem?.textContent).not.toContain("修改于");
+    expect(diskItem?.textContent).not.toContain("标识");
+    /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
+    expect(diskItem?.textContent).toContain("同名 2");
+    expect(screen.getAllByTitle(/文件名 \/ 修改时间 \/ 标识见详情/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("批量选择（#5733）", () => {
+  it("批量模式下点行 = 勾选；普通模式仍走 onSelect", () => {
+    const toggleSelected = vi.fn();
+    const onSelect = vi.fn();
+    const batch = {
+      applyTags: vi.fn(),
+      busy: false,
+      clear: vi.fn(),
+      deleteSelected: vi.fn(),
+      downloadManifest: vi.fn(),
+      selectMany: vi.fn(),
+      selectedIds: new Set<string>(),
+      selectedRows: [],
+      setEnabled: vi.fn(),
+      toggleSelected,
+    };
+    const { unmount } = renderList({
+      batch,
+      onSelect,
+      selectionMode: true,
+      workflows: [row()],
+    });
+    const batchRow = screen.getAllByText("演示工作流")[0];
+    if (batchRow === undefined) throw new Error("找不到工作流行");
+    fireEvent.click(batchRow);
+    expect(toggleSelected).toHaveBeenCalledWith("wf-1");
+    expect(onSelect).not.toHaveBeenCalled();
+    unmount();
+
+    renderList({ onSelect, selectionMode: false, workflows: [row()] });
+    const normalRow = screen.getAllByText("演示工作流")[0];
+    if (normalRow === undefined) throw new Error("找不到工作流行");
+    fireEvent.click(normalRow);
+    expect(onSelect).toHaveBeenCalledWith("wf-1");
   });
 });

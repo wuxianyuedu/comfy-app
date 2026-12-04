@@ -6,6 +6,7 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { cn } from "~/lib/utils";
 import {
   WORKSHOP_INPUT_TYPES,
+  isWorkshopInputType,
   workshopInputLabel,
   type AdapterConstantValue,
   type RemoteModeAdapter,
@@ -98,7 +99,7 @@ export function InputMappingRow({
           ✕
         </Button>
       </div>
-      {(error?.type || error?.field) && (
+      {(error?.type ?? error?.field) && (
         <p className="text-destructive text-2xs pl-1">
           {[error.type, error.field].filter(Boolean).join("；")}
         </p>
@@ -108,6 +109,13 @@ export function InputMappingRow({
 }
 
 export type ConstantKind = "string" | "number" | "boolean" | "null" | "json";
+
+const CONSTANT_KINDS: ReadonlyArray<ConstantKind> = ["string", "number", "boolean", "null", "json"];
+
+/** 固定值类型下拉的取值走守卫收窄，`as` 会把任意串塞进联合类型。 */
+function toConstantKind(value: string): ConstantKind {
+  return CONSTANT_KINDS.find((k) => k === value) ?? "string";
+}
 
 export function constantKindOf(value: AdapterConstantValue): ConstantKind {
   if (value === null) return "null";
@@ -119,8 +127,22 @@ export function constantKindOf(value: AdapterConstantValue): ConstantKind {
 
 export function constantValueText(value: AdapterConstantValue, kind: ConstantKind): string {
   if (kind === "null") return "null";
-  if (kind === "json") return JSON.stringify(value);
-  return String(value);
+  /* 标量与字符串走逐类型分支（不是 `String(value)`：那会把复合值写成 `[object Object]`）。 */
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
+}
+
+/** `AdapterConstantValue` 的运行时形状判定（`JSON.parse` 结果收窄用）。 */
+function isAdapterConstantValue(value: unknown): value is AdapterConstantValue {
+  return (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    Array.isArray(value) ||
+    (typeof value === "object" && value !== null)
+  );
 }
 
 export function parseConstantValue(text: string, kind: ConstantKind): AdapterConstantValue {
@@ -132,7 +154,8 @@ export function parseConstantValue(text: string, kind: ConstantKind): AdapterCon
     return Number.isFinite(n) ? n : 0;
   }
   try {
-    return JSON.parse(text) as AdapterConstantValue;
+    const parsed: unknown = JSON.parse(text);
+    return isAdapterConstantValue(parsed) ? parsed : text;
   } catch {
     return text;
   }
@@ -198,7 +221,8 @@ export function ConstantRow({
           aria-label={`${modeLabel(mode)} 第 ${index + 1} 行固定值类型`}
           className="w-24 shrink-0"
           onChange={(e) => {
-            const nextKind = e.target.value as ConstantKind;
+            /* 下拉的取值就是这几档字面量，形状由 CONSTANT_KINDS 守着。 */
+            const nextKind = toConstantKind(e.target.value);
             const defaults: Record<ConstantKind, AdapterConstantValue> = {
               string: "",
               number: 0,
@@ -228,7 +252,7 @@ export function ConstantRow({
               onChange({ field: row.field, value: e.target.value === "true" });
             }}
             size="sm"
-            value={String(row.value)}
+            value={constantValueText(row.value, "boolean")}
           >
             <NativeSelectOption value="true">true</NativeSelectOption>
             <NativeSelectOption value="false">false</NativeSelectOption>
@@ -256,7 +280,7 @@ export function ConstantRow({
           ✕
         </Button>
       </div>
-      {(error?.field || error?.value) && (
+      {(error?.field ?? error?.value) && (
         <p className="text-destructive text-2xs pl-1">
           {[error.field, error.value].filter(Boolean).join("；")}
         </p>
@@ -286,5 +310,5 @@ export function validateAdapterInputs(adapter: RemoteModeAdapter): Array<InputRo
 }
 
 export function hasAdapterRowErrors(adapter: RemoteModeAdapter): boolean {
-  return validateAdapterInputs(adapter).some((e) => e.field || e.type);
+  return validateAdapterInputs(adapter).some((e) => Boolean(e.field ?? e.type));
 }

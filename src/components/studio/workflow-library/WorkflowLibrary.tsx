@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
@@ -56,6 +56,8 @@ const WorkflowCanvasEditor = dynamic(
 export function WorkflowLibrary() {
   const c = useWorkflowLibrary();
   const isTabActive = useViewTabActive();
+  /* 批量选择模式（#5733）：只在列表内勾选，点行不打开详情。 */
+  const [batchSelectionMode, setBatchSelectionMode] = useState(false);
   /* 外部「打开某条工作流」的一次性请求（#5713）：目标由
    * `requestWorkflowOpen` 记为 pending 再切视图（库可能是首次挂载，纯广播事件
    * 会丢）；本页签激活时取走并选中，默认落在「编辑对外参数」页签。 */
@@ -161,7 +163,7 @@ export function WorkflowLibrary() {
           <span className="font-semibold">⚠</span>
           <span className="min-w-0 flex-1">{c.actionError}</span>
           <Button
-            className="text-2xs h-auto shrink-0 rounded-md px-2 py-0.5"
+            className="shrink-0 rounded-md px-2"
             onClick={c.refresh}
             size="xs"
             variant="danger"
@@ -183,7 +185,7 @@ export function WorkflowLibrary() {
             {/* #4464：加载失败横幅同样给重试入口（列表非空时的后台刷新失败，
              *  走不到列表那个「空态 + 重试」）。 */}
             <Button
-              className="text-2xs h-auto shrink-0 rounded-md px-2 py-0.5"
+              className="shrink-0 rounded-md px-2"
               onClick={c.refresh}
               size="xs"
               variant="warning"
@@ -201,6 +203,19 @@ export function WorkflowLibrary() {
         <ResizablePanel defaultSize="30" maxSize="45" minSize="22">
           <WorkflowLibraryList
             /* 拖入 JSON 导入：整片列表侧栏就是投放区（与导入面板同一漏斗）。 */
+            batch={{
+              applyTags: c.batchApplyTags,
+              busy: c.batchBusy,
+              clear: c.batchClearSelection,
+              deleteSelected: c.batchDeleteSelected,
+              downloadManifest: c.batchDownloadManifest,
+              selectMany: c.batchSelectMany,
+              selectedIds: c.batchSelectedIds,
+              selectedRows: c.batchSelectedRows,
+              setEnabled: c.batchSetEnabled,
+              toggleSelected: c.batchToggleSelected,
+            }}
+            batchTags={c.modelTags.map((tag) => tag.name)}
             dragActive={c.importState.listDragActive}
             fileErr={c.importState.dropErr}
             loadError={c.loadError}
@@ -216,10 +231,14 @@ export function WorkflowLibrary() {
             onRefresh={c.refresh}
             onSearchChange={c.setSearch}
             onSelect={handleSelect}
+            onToggleSelectionMode={() => {
+              setBatchSelectionMode((current) => !current);
+            }}
             pendingLoading={c.pendingLoading}
             pendingRows={c.pendingRows}
             search={c.search}
             selectedId={c.selectedId}
+            selectionMode={batchSelectionMode}
             stalled={c.loadStalled}
             workflows={c.workflows}
           />

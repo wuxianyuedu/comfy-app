@@ -35,6 +35,34 @@ import { DataLocationBadge } from "~/components/data-location/DataLocationBadge"
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useModelAdapters } from "./hooks/use-model-adapters";
 
+/** 导入文件的两种形态：扁平 `Array<adapters>` 与 `{ models: [{ adapters }] }`。 */
+function pickFirstAdapters(models: unknown): unknown {
+  if (!Array.isArray(models)) return null;
+  const first: unknown = models[0];
+  return isRecord(first) ? first.adapters : null;
+}
+
+/** 模型筛选/排序下拉的取值走类型守卫收窄（`as` 会把任意串塞进联合类型）。 */
+type ModelFilter = "all" | "unconfigured" | "official" | "cloud" | "override";
+
+const MODEL_FILTERS: ReadonlyArray<ModelFilter> = [
+  "all",
+  "unconfigured",
+  "official",
+  "cloud",
+  "override",
+];
+
+function toModelFilter(value: string): ModelFilter {
+  return MODEL_FILTERS.find((f) => f === value) ?? "all";
+}
+
+type ModelSort = "name" | "modes" | "status";
+
+function toModelSort(value: string): ModelSort {
+  return value === "modes" || value === "status" ? value : "name";
+}
+
 /** 左栏模型树的分组（候选只有 image / video 两类；chat 不参与工坊生图视频）。 */
 import { AdapterNav } from "./model-adapters/AdapterNav";
 import { AdapterCard } from "./model-adapters/AdapterEditorPanels";
@@ -77,10 +105,8 @@ export function ModelAdaptersView() {
   const [activeMode, setActiveMode] = React.useState<string | null>(null);
   /* #5772：模型树搜索与筛选。 */
   const [modelSearch, setModelSearch] = React.useState("");
-  const [modelFilter, setModelFilter] = React.useState<
-    "all" | "unconfigured" | "official" | "cloud" | "override"
-  >("all");
-  const [modelSort, setModelSort] = React.useState<"name" | "modes" | "status">("name");
+  const [modelFilter, setModelFilter] = React.useState<ModelFilter>("all");
+  const [modelSort, setModelSort] = React.useState<ModelSort>("name");
   /* #5767：保存为官方预制前展示 diff + 确认。 */
   const [pendingOfficial, setPendingOfficial] = React.useState(false);
   /* #5769：保存失败时把焦点移到错误摘要。 */
@@ -154,7 +180,7 @@ export function ModelAdaptersView() {
           : Array.isArray(rec?.adapters)
             ? rec.adapters
             : Array.isArray(rec?.models)
-              ? (rec.models as Array<{ adapters?: unknown }>)[0]?.adapters
+              ? pickFirstAdapters(rec.models)
               : null;
         const next = parseRemoteModeAdapters(rawAdapters);
         const baseByMode = new Map(draft.map((a) => [a.mode, a]));
@@ -233,14 +259,7 @@ export function ModelAdaptersView() {
                     aria-label="筛选模型"
                     className="w-full"
                     onChange={(e) => {
-                      setModelFilter(
-                        e.target.value as
-                          | "all"
-                          | "unconfigured"
-                          | "official"
-                          | "cloud"
-                          | "override",
-                      );
+                      setModelFilter(toModelFilter(e.target.value));
                     }}
                     size="sm"
                     value={modelFilter}
@@ -255,7 +274,7 @@ export function ModelAdaptersView() {
                     aria-label="排序模型"
                     className="w-full"
                     onChange={(e) => {
-                      setModelSort(e.target.value as "name" | "modes" | "status");
+                      setModelSort(toModelSort(e.target.value));
                     }}
                     size="sm"
                     value={modelSort}

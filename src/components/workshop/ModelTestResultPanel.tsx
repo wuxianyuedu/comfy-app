@@ -37,6 +37,7 @@ import { CopyTextButton } from "./CopyTextButton";
 import type { useModelTest } from "./hooks/use-model-test";
 import { RequestDetailSection } from "./ModelTestRequestDetail";
 import { TaskProgressPanel } from "./TaskProgressPanel";
+import { ModelTestUsageReadout } from "./ModelTestUsageReadout";
 
 type ModelTestController = ReturnType<typeof useModelTest>;
 type ResultCardController = Pick<
@@ -47,6 +48,7 @@ type ResultCardController = Pick<
   | "openResultInBrowser"
   | "result"
   | "responseRows"
+  | "usage"
   | "workflowProgress"
 >;
 type ResultPanelController = ResultCardController &
@@ -251,6 +253,8 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
           <dd className="tabular-nums">{displayValue(latestResponse.status)}</dd>
         </dl>
       )}
+
+      {c.usage !== null && <ModelTestUsageReadout usage={c.usage} />}
 
       {c.result === null ? (
         c.generating ? (

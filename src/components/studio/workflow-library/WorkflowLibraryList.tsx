@@ -9,34 +9,32 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { textHandler } from "~/lib/form-props";
-import { AlertTriangle, Download, LayoutGrid, List, Search, X } from "lucide-react";
+
+import { AlertTriangle, Download, LayoutGrid, List } from "lucide-react";
 import {
   deriveFormatFlags,
-  formatStorageUsage,
-  formatStorageUsageDetail,
   sourceOf,
   storageUsageByLocation,
   type PendingRow,
-  type StorageUsage,
   type WorkflowRow,
 } from "./workflow-library-config";
-import { Hint } from "~/components/ui/hint";
-import { Button } from "~/components/ui/button";
 
-import { Input } from "~/components/ui/input";
+import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
+
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
-import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
-import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { EmptyState } from "~/components/ui/empty-state";
 import { StatusDot } from "~/components/ui/status-dot";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
+import { WorkflowBatchBar } from "./WorkflowBatchBar";
+import { WorkflowListHeader } from "./WorkflowListHeader";
+import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
   buildWorkflowTree,
@@ -49,33 +47,28 @@ import {
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
 
+/** 批量模式点行 = 勾选；普通模式 = 打开详情（#5733）。 */
+function pickWorkflowItem(
+  id: string,
+  batch: WorkflowBatchController | undefined,
+  selectionMode: boolean,
+  onSelect: (id: string) => void,
+): void {
+  if (selectionMode && batch !== undefined) {
+    batch.toggleSelected(id);
+    return;
+  }
+  onSelect(id);
+}
+
 function readStoredLayout(): WorkflowTreeLayoutId {
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
   return WORKFLOW_TREE_LAYOUTS.find((layout) => layout.id === raw)?.id ?? "source";
 }
 
-/**
- * 一枚「数据存放位置」徽标 + 一行「里面是什么」的简述（#5686）。
- *
- * 徽标的悬浮说明给的是**落点**（目录 / 表名），这一行给的是**内容概况**
- * （共几个、按用途怎么分）—— 两句合起来才是「我该往哪边找」。一行放不下时
- * 文字截断，完整明细走悬浮提示（用 `ui/hint`，不写原生 title）。
- */
-function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsage }) {
-  const summary = formatStorageUsage(usage);
-  return (
-    <p className="flex min-w-0 items-center gap-1.5">
-      <DataLocationBadge id={id} />
-      <Hint label={formatStorageUsageDetail(usage)}>
-        <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate">
-          {summary}
-        </TruncatedText>
-      </Hint>
-    </p>
-  );
-}
-
 type WorkflowLibraryListProps = {
+  batch?: WorkflowBatchController;
+  batchTags?: ReadonlyArray<string>;
   dragActive?: boolean;
   fileErr?: string | null;
   loadError?: string | null;
@@ -89,10 +82,12 @@ type WorkflowLibraryListProps = {
   onRefresh?: () => void;
   onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
+  onToggleSelectionMode?: () => void;
   pendingLoading?: Record<string, boolean>;
   pendingRows?: Array<PendingRow>;
   search: string;
   selectedId?: string | null;
+  selectionMode?: boolean;
   stalled?: boolean;
   workflows: Array<WorkflowRow>;
 };
@@ -203,6 +198,7 @@ function WorkflowGridView({
   onSelect: (id: string) => void;
   sameNameCounts: Map<string, number>;
   selectedId?: string | null;
+  selectionMode?: boolean;
   workflows: Array<WorkflowRow>;
 }) {
   return (
@@ -245,6 +241,7 @@ function WorkflowGridView({
 }
 
 function WorkflowQuickAccess({
+  batch,
   favoriteRows,
   favorites,
   markRecent,
@@ -254,9 +251,11 @@ function WorkflowQuickAccess({
   recentRows,
   sameNameCounts,
   selectedId,
+  selectionMode = false,
   toggleFavorite,
   togglePin,
 }: {
+  batch?: WorkflowBatchController;
   favoriteRows: Array<WorkflowRow>;
   favorites: Record<string, true>;
   markRecent: (id: string) => void;
@@ -266,6 +265,7 @@ function WorkflowQuickAccess({
   recentRows: Array<WorkflowRow>;
   sameNameCounts: Map<string, number>;
   selectedId?: string | null;
+  selectionMode?: boolean;
   toggleFavorite: (id: string) => void;
   togglePin: (id: string) => void;
 }) {
@@ -284,12 +284,16 @@ function WorkflowQuickAccess({
           <p className="text-ink-faint text-2xs px-1 font-medium">{group.label}</p>
           {group.rows.map((row) => (
             <WorkflowListItem
+              batchSelected={batch?.selectedIds.has(row.id) ?? false}
               favorite={!!favorites[row.id]}
               key={`${group.key}:${row.id}`}
               level={1}
               onClick={() => {
                 markRecent(row.id);
-                onSelect(row.id);
+                pickWorkflowItem(row.id, batch, selectionMode, onSelect);
+              }}
+              onToggleBatch={() => {
+                batch?.toggleSelected(row.id);
               }}
               onToggleFavorite={() => {
                 toggleFavorite(row.id);
@@ -300,6 +304,7 @@ function WorkflowQuickAccess({
               pinned={!!pinned[row.id]}
               sameNameCount={sameNameCounts.get(normalizeNeedle(row.name)) ?? 1}
               selected={selectedId === row.id}
+              selectionMode={selectionMode}
               tabIndex={-1}
               workflow={row}
             />
@@ -321,14 +326,21 @@ function WorkflowTreeBranchRow({
   node: WorkflowTreeNode;
   onToggle: () => void;
 }) {
+  /* 一级是「分区头」、二级是「子分类」，两级要有明显层级差（#5869）：
+   * 一级给浅底 + 更亮的字 + 胶囊计数，二级只留轻量文字并向右缩进 ——
+   * 此前两级共用同一套 class，只差一档字重，读起来像同一层。这里只动视觉
+   * token（surface/ink），不引入品牌色当背景面（§3.6.1）。 */
+  const isTop = depth === 0;
   return (
     <Button
       aria-expanded={expanded}
       aria-level={depth + 1}
       className={cn(
         stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "flex h-auto w-full items-center justify-start gap-1.5 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
-        depth === 0 ? "text-ink text-xs font-semibold" : "text-ink-muted text-xs font-medium",
+        "flex h-auto w-full items-center justify-start rounded-md py-1.5 text-left font-normal hover:bg-subtle",
+        isTop
+          ? "border-border-subtle text-ink-bright gap-2 border px-2 text-xs font-semibold"
+          : "text-ink-muted ml-2 gap-1.5 pl-2 pr-1 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
       onClick={onToggle}
@@ -340,14 +352,22 @@ function WorkflowTreeBranchRow({
       <span
         aria-hidden="true"
         className={cn(
-          "text-muted-foreground inline-block transition-transform",
+          "inline-block transition-transform",
+          isTop ? "text-ink-soft" : "text-muted-foreground",
           expanded ? "rotate-90" : "",
         )}
       >
         ›
       </span>
       <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.label}</TruncatedText>
-      <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
+      <span
+        className={cn(
+          "shrink-0 tabular-nums",
+          isTop
+            ? "bg-surface-2 text-ink-soft rounded-full px-1.5 py-px text-2xs"
+            : "text-muted-foreground text-2xs",
+        )}
+      >
         {leafCount(node)}
       </span>
     </Button>
@@ -470,6 +490,10 @@ function useWorkflowListUiState() {
 export function WorkflowLibraryList({
   workflows,
   pendingRows = [],
+  batch,
+  batchTags = [],
+  selectionMode = false,
+  onToggleSelectionMode,
   selectedId,
   search,
   onSearchChange,
@@ -530,6 +554,7 @@ export function WorkflowLibraryList({
   const flatRows = useMemo(() => {
     const rows: Array<
       | { depth: number; kind: "branch"; node: WorkflowTreeNode }
+      | { depth: number; kind: "empty"; node: WorkflowTreeNode }
       | { depth: number; kind: "leaf"; node: WorkflowTreeNode; workflow: WorkflowRow }
     > = [];
     const walk = (nodes: Array<WorkflowTreeNode>, depth: number) => {
@@ -542,7 +567,13 @@ export function WorkflowLibraryList({
         const open = expanded[node.key] ?? true;
         rows.push({ depth, kind: "branch", node });
         if (open) {
-          walk(node.children, depth + 1);
+          if (node.children.length === 0) {
+            /* 按来源的三大类恒定渲染（#5869）：空类给一行占位，而不是一个
+             * 展开后啥都没有的标题 —— 那会被读成「折叠坏了」。 */
+            rows.push({ depth: depth + 1, kind: "empty", node });
+          } else {
+            walk(node.children, depth + 1);
+          }
         }
       }
     };
@@ -570,13 +601,25 @@ export function WorkflowLibraryList({
     handleTreeKeyDown(event, treeRef.current);
   };
   const renderTreeRow = (row: (typeof flatRows)[number]) =>
-    row.kind === "leaf" ? (
+    row.kind === "empty" ? (
+      <div
+        className="text-ink-faint text-2xs py-1.5 pl-7"
+        data-slot="tree-empty"
+        key={`${row.node.key}:empty`}
+      >
+        暂无工作流
+      </div>
+    ) : row.kind === "leaf" ? (
       <WorkflowListItem
+        batchSelected={batch?.selectedIds.has(row.workflow.id) ?? false}
         favorite={!!favorites[row.workflow.id]}
         level={row.depth + 1}
         onClick={() => {
           markRecent(row.workflow.id);
-          onSelect(row.workflow.id);
+          pickWorkflowItem(row.workflow.id, batch, selectionMode, onSelect);
+        }}
+        onToggleBatch={() => {
+          batch?.toggleSelected(row.workflow.id);
         }}
         onToggleFavorite={() => {
           toggleFavorite(row.workflow.id);
@@ -587,6 +630,7 @@ export function WorkflowLibraryList({
         pinned={!!pinned[row.workflow.id]}
         sameNameCount={sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1}
         selected={selectedId === row.workflow.id}
+        selectionMode={selectionMode}
         tabIndex={-1}
         workflow={row.workflow}
       />
@@ -612,39 +656,14 @@ export function WorkflowLibraryList({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      <div className="border-border-subtle shrink-0 border-b p-3">
-        <div className="relative">
-          <Search className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-          <Input
-            className="border-border bg-subtle text-ink-bright placeholder:text-ink-fainter focus-visible:border-primary-500/40 h-8 w-full rounded-lg border pr-8 pl-8 text-xs"
-            onChange={textHandler(onSearchChange)}
-            placeholder="搜索名称、模型、路径、模式…"
-            type="text"
-            value={search}
-          />
-          {search !== "" && (
-            <Button
-              aria-label="清空搜索"
-              className="text-ink-fainter hover:text-ink-bright absolute top-1/2 right-1.5 size-6 -translate-y-1/2 rounded-md p-0"
-              onClick={() => {
-                onSearchChange("");
-              }}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <X className="size-3.5" data-icon="inline-start" />
-            </Button>
-          )}
-        </div>
-        {/* 两枚「数据存放位置」徽标各带一行简述（#5686）：徽标只答「存在哪儿」，
-            这一行答「里面是什么」—— 每个落点里的工作流按用途分堆后的条数，
-            用户据此判断该往哪边找，不必先扫一遍整棵树。 */}
-        <div className="mt-2 flex flex-col gap-1">
-          <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
-          <StorageUsageLine id="workflow-library-db" usage={usage.database} />
-        </div>
-      </div>
-
+      <WorkflowListHeader
+        empty={empty}
+        onSearchChange={onSearchChange}
+        onToggleSelectionMode={onToggleSelectionMode}
+        search={search}
+        selectionMode={selectionMode}
+        usage={usage}
+      />
       {dragActive && (
         <p
           className="border-info/30 bg-info/10 text-info-strong text-2xs border-b px-3 py-1.5 text-center"
@@ -661,6 +680,14 @@ export function WorkflowLibraryList({
           ⚠ {fileErr}
         </p>
       )}
+      {selectionMode && batch !== undefined && !empty && (
+        <WorkflowBatchBar
+          batch={batch}
+          currentIds={workflows.map((row) => row.id)}
+          onExit={onToggleSelectionMode ?? (() => undefined)}
+          tags={batchTags}
+        />
+      )}
 
       {!empty && (
         <WorkflowListToolbar
@@ -670,7 +697,6 @@ export function WorkflowLibraryList({
           viewMode={viewMode}
         />
       )}
-
       <div className="flex-1 overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
         {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
             就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
@@ -786,6 +812,7 @@ export function WorkflowLibraryList({
         ) : (
           <div className="flex flex-col gap-3">
             <WorkflowQuickAccess
+              batch={batch}
               favoriteRows={favoriteRows}
               favorites={favorites}
               markRecent={markRecent}
@@ -795,12 +822,13 @@ export function WorkflowLibraryList({
               recentRows={recentRows}
               sameNameCounts={sameNameCounts}
               selectedId={selectedId}
+              selectionMode={selectionMode}
               toggleFavorite={toggleFavorite}
               togglePin={togglePin}
             />
             <div
               aria-label="工作流树"
-              className="outline-none"
+              className="focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               onKeyDown={onTreeKeyDown}
               ref={treeRef}
               role="tree"
@@ -809,7 +837,7 @@ export function WorkflowLibraryList({
               {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
                 <div className="flex flex-col gap-0.5">
                   {flatRows.map((row) => (
-                    <div key={row.node.key}>{renderTreeRow(row)}</div>
+                    <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
                   ))}
                 </div>
               ) : (
@@ -824,7 +852,7 @@ export function WorkflowLibraryList({
                       <div
                         className="absolute top-0 left-0 w-full pb-0.5"
                         data-index={virtualRow.index}
-                        key={row.node.key}
+                        key={`${row.kind}:${row.node.key}`}
                         ref={virtualizer.measureElement}
                         style={{ transform: `translateY(${virtualRow.start}px)` }}
                       >

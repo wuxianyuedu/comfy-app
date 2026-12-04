@@ -306,6 +306,10 @@ export async function runStandaloneAction(io) {
           /* CNB 侧优先读 relay 正文（ISSUE #3437）：`slug` 正是 CNB 坐标、
            * `run` 是 ship 的执行者，站内读评论/附件不需要 GitHub 令牌。 */
           cnbIo: slug ? { run, slug } : undefined,
+          /* ISSUE #5890：`pr:` 形态要读的是**当前 HEAD 那一跑**的日志。不给 sha 时
+           * 读到的是「最近一次有人搬过的那一条」，HEAD 换了而 GA 还没搬完就会拿上一笔
+           * 提交的日志冒充当前失败。目标 sha 取本地 HEAD（`pr:` 只服务自己这条分支；
+           * 显式 `--gh-logs sha:<sha>` 另有一口直取）。 */
           headSha: run("git", ["rev-parse", "HEAD"]).stdout.trim(),
           env,
           log,

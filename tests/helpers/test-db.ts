@@ -187,6 +187,7 @@ CREATE TABLE IF NOT EXISTS remoteModel (
 CREATE TABLE IF NOT EXISTS llmProvider (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, baseUrl TEXT NOT NULL DEFAULT '',
   apiFormat TEXT NOT NULL DEFAULT 'chat-completions', apiKey TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
   createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workshopSession (

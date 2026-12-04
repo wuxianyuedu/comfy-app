@@ -86,6 +86,8 @@ vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     llm: {
       configGet: { queryOptions: () => ({ queryKey: ["llm", "configGet"] }) },
+      /* #5896：对话候选读供应商名做二级分组；替身返回空清单，候选不分组。 */
+      providersGet: { queryOptions: () => ({ queryKey: ["llm", "providersGet"] }) },
       modeContractsGet: { queryOptions: () => ({ queryKey: ["llm", "modeContractsGet"] }) },
       workshopAdaptersGet: {
         queryOptions: (input: { name: string }) => ({

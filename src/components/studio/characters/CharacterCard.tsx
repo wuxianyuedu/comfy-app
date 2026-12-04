@@ -26,7 +26,7 @@ export type CharacterCardProps = {
   onOpenDetail: (id: string) => void;
   onRemove: (id: string) => void;
   /** 选择模式下勾选本卡（由工具行「选择角色」开关驱动）。 */
-  onToggleSelection?: (id: string) => void;
+  onToggleSelection?: (id: string, shiftKey?: boolean) => void;
   /** 本卡是否已被勾选。 */
   selected?: boolean;
   /** 选择模式：勾选框出现在缩略图左上角。 */
@@ -69,8 +69,9 @@ export const CharacterCard = memo(function CharacterCard({
             aria-label={`选择角色 ${character.name}`}
             checked={selected}
             className="bg-panel/80 absolute top-2 left-2"
-            onCheckedChange={() => {
-              onToggleSelection?.(character.id);
+            onCheckedChange={(_checked, event) => {
+              /* Shift 范围选择（#5815）：事件是 MouseEvent 时读 shiftKey，键盘触发按单选。 */
+              onToggleSelection?.(character.id, "shiftKey" in event && event.shiftKey === true);
             }}
           />
         ) : null}

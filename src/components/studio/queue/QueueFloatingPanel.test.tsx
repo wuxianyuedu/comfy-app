@@ -5,11 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { QueueFloatingPanel } from "./QueueFloatingPanel";
 import type { ComfyQueueView } from "../hooks/use-comfy-queue";
 import type * as ComfyQueueModule from "../hooks/use-comfy-queue";
+import type { ComfyStatusViewModel } from "~/components/studio/hooks/use-comfy-readiness";
 import { MAIN_TAB_ID } from "~/lib/shell/shell-tabs-store";
 
 type ShellTabState = { activeTabId: string };
 
 const queueMock = vi.hoisted(() => vi.fn());
+const readinessMock = vi.hoisted(() => vi.fn());
 const shellTabMock = vi.hoisted(() =>
   vi.fn<(selector: (s: ShellTabState) => unknown) => unknown>(),
 );
@@ -21,6 +23,10 @@ vi.mock("../hooks/use-comfy-queue", async (importOriginal) => {
     useComfyQueue: queueMock,
   };
 });
+
+vi.mock("~/components/studio/hooks/use-comfy-readiness", () => ({
+  useComfyReadiness: readinessMock,
+}));
 
 vi.mock("~/lib/shell/shell-tabs-store", () => ({
   MAIN_TAB_ID: "main",
@@ -44,8 +50,30 @@ function view(over: Partial<ComfyQueueView> = {}): ComfyQueueView {
   };
 }
 
-function renderPanel(v: ComfyQueueView = view(), activeTabId = MAIN_TAB_ID) {
+const GIB = 1024 * 1024 * 1024;
+
+function resources(over: Partial<ComfyStatusViewModel> = {}): ComfyStatusViewModel {
+  return {
+    connecting: false,
+    cpuPct: 32,
+    cudaVram: { pct: 25, total: 8 * GIB, used: 2 * GIB },
+    degradedNote: null,
+    online: true,
+    ram: { pct: 50, total: 32 * GIB, used: 16 * GIB },
+    smiVram: null,
+    stale: false,
+    stats: null,
+    ...over,
+  };
+}
+
+function renderPanel(
+  v: ComfyQueueView = view(),
+  activeTabId = MAIN_TAB_ID,
+  resourceView: ComfyStatusViewModel = resources(),
+) {
   queueMock.mockReturnValue(v);
+  readinessMock.mockReturnValue(resourceView);
   shellTabMock.mockImplementation((selector: (s: { activeTabId: string }) => unknown) =>
     selector({ activeTabId }),
   );
@@ -57,12 +85,22 @@ describe("QueueFloatingPanel", () => {
     const user = userEvent.setup();
     renderPanel(view());
 
-    expect(screen.getByRole("button", { name: "执行总控：空闲" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "执行总控：空闲 CPU 32%" })).toBeInTheDocument();
+    expect(screen.getByText("CPU 32%")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "执行总控：空闲" }));
+    await user.click(screen.getByRole("button", { name: "执行总控：空闲 CPU 32%" }));
 
     expect(screen.getByText("执行总控")).toBeInTheDocument();
+    expect(screen.getByText("系统资源")).toBeInTheDocument();
+    expect(screen.getAllByText("CPU 32%")).toHaveLength(2);
+    expect(screen.getByText(/显存·ComfyUI/)).toBeInTheDocument();
+    expect(screen.getByText(/内存/)).toBeInTheDocument();
     expect(screen.getByText("当前没有正在执行或排队中的任务。")).toBeInTheDocument();
+  });
+
+  it("CPU 不可采样时显示占位符而不是伪造 0%", () => {
+    renderPanel(view(), MAIN_TAB_ID, resources({ cpuPct: null }));
+    expect(screen.getByText("CPU —")).toBeInTheDocument();
   });
 
   it("运行中时按钮显示运行状态与排队数", () => {
@@ -84,12 +122,21 @@ describe("QueueFloatingPanel", () => {
       }),
     );
 
-    expect(screen.getByRole("button", { name: "执行总控：运行中 · 排队 3" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "执行总控：运行中 · 排队 3 CPU 32%" }),
+    ).toBeInTheDocument();
   });
 
   it("非主应用页签时隐藏悬浮入口", () => {
     renderPanel(view(), "comfyui:tab-1");
 
     expect(screen.queryByRole("button", { name: /执行总控/ })).not.toBeInTheDocument();
+  });
+
+  it("入口停在页面 chrome 档，低于模态与 Toast（#5914）", () => {
+    const { container } = renderPanel(view());
+    const root = container.firstElementChild;
+    expect(root?.className).toContain("z-canvas-max");
+    expect(root?.className).not.toContain("z-toast");
   });
 });

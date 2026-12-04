@@ -70,6 +70,7 @@ function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorCon
     cancelAllOpen: false,
     cancelConfirm: null,
     clearSelection: vi.fn(),
+    clearTodayFilter: vi.fn(),
     closeCancelAll: vi.fn(),
     closeCancelConfirm: vi.fn(),
     closeLog: vi.fn(),
@@ -111,11 +112,13 @@ function controller(over: Partial<QueueMonitorController> = {}): QueueMonitorCon
     runningSettled: null,
     search: "",
     selectAllLoaded: vi.fn(),
+    selectTodayFilter: vi.fn(),
     selectedIds: new Set<string>(),
     setSearch: vi.fn(),
     setStatusFilter: vi.fn(),
     stats: { failedToday: 0, queued: 0, running: 0, succeededToday: 0 },
     statusFilter: "all",
+    todayOnly: false,
     toggleExpanded: vi.fn(),
     togglePause: vi.fn(),
     toggleSelect: vi.fn(),
@@ -160,6 +163,32 @@ describe("QueueMonitor", () => {
     expect(within(overview).getByText("24")).toBeInTheDocument();
     expect(within(overview).getByText("今日失败")).toBeInTheDocument();
     expect(within(overview).getByText("2")).toBeInTheDocument();
+  });
+
+  it("今日卡点的是「今日」筛选；顶部状态 chip 与清除范围分开", async () => {
+    const selectTodayFilter = vi.fn();
+    const setStatusFilter = vi.fn();
+    const clearTodayFilter = vi.fn();
+    monitorMock.mockReturnValue(
+      controller({
+        clearTodayFilter,
+        selectTodayFilter,
+        setStatusFilter,
+        stats: { failedToday: 0, queued: 0, running: 0, succeededToday: 0 },
+        todayOnly: true,
+      }),
+    );
+    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    const overview = screen.getByLabelText("队列概览");
+
+    await userEvent.click(within(overview).getByRole("button", { name: /今日完成 0/ }));
+    expect(selectTodayFilter).toHaveBeenCalledWith("succeeded");
+
+    await userEvent.click(screen.getByRole("radio", { name: "已完成" }));
+    expect(setStatusFilter).toHaveBeenCalledWith("succeeded");
+
+    await userEvent.click(screen.getByRole("button", { name: "清除今日范围" }));
+    expect(clearTodayFilter).toHaveBeenCalledTimes(1);
   });
 
   it("位次写在对应的那一行上：提交早的显示第 1 位", () => {

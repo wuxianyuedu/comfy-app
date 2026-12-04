@@ -70,10 +70,11 @@ export function ModelTagManager({
   );
 
   /* 一行标签的渲染：内置 / 用户编辑两态共用骨架，差别只在
-   * 「名称能不能编辑」与「有没有删除入口」。
-   * 内置标签没有重命名 / 删除动作（随代码库发布，#5695）。 */
+   * 「名称能不能编辑」与「有没有删除入口」。内置标签随代码库发布，
+   * 正式包只读；开发检出可维护注册表（#5848），故与用户标签同入口。 */
   const renderTagRow = (tag: TagItem) => {
-    const isEditing = !tag.builtIn && editingId === tag.id;
+    const editable = !tag.builtIn || c.builtinEditable;
+    const isEditing = editable && editingId === tag.id;
     /* 错误挂在**这一条**上（规范 16 §16.2.4.33）：删 / 改名失败时
      * 只有这一行标红，用户不必回忆上一条消息说的是哪一行。 */
     const rowError = c.errors.get(tag.name);
@@ -88,7 +89,7 @@ export function ModelTagManager({
          *  模式再多也只把名称压到省略号、不会挤没；胶囊组去掉 shrink-0 并允许换行，
          *  放不下时落到本卡片第二行，而不是吃掉整行把名称顶出视野。 */}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2">
-          {tag.builtIn ? (
+          {tag.builtIn && !editable ? (
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-ink-bright truncate px-0.5 text-sm">{tag.name}</span>
               <Badge size="xs" tone="primary">
@@ -96,31 +97,38 @@ export function ModelTagManager({
               </Badge>
             </div>
           ) : isEditing ? (
-            <input
-              autoFocus
-              maxLength={64}
-              onChange={(event) => {
-                setEditingDraft(event.target.value);
-              }}
-              onFocus={(event) => {
-                event.currentTarget.select();
-              }}
-              value={editingDraft}
-              {...enterCommit({
-                onCommit: () => {
-                  commitEdit(tag.id, tag.name);
-                },
-                onCancel: cancelEdit,
-              })}
-              className="bg-canvas-deep text-ink-bright border-primary/50 focus:border-primary min-w-40 flex-1 rounded-md border px-2 py-0.5 text-sm outline-none"
-              // 注意：刻意不设 onBlur → 提交。若用户以别的方式退出编辑（点外部、关闭对话框），
-              // 本地状态会前进但不会发送重命名。保存必须走 Enter（唯一有意的保存路径），
-              // 否则两次提交会竞速（例如 Enter + blur 都触发，
-              // 第二个看到一个已重命名的标签而报 404）。
-              onBlur={() => {
-                cancelEdit();
-              }}
-            />
+            <div className="flex min-w-40 flex-1 items-center gap-1.5">
+              <input
+                autoFocus
+                maxLength={64}
+                onChange={(event) => {
+                  setEditingDraft(event.target.value);
+                }}
+                onFocus={(event) => {
+                  event.currentTarget.select();
+                }}
+                value={editingDraft}
+                {...enterCommit({
+                  onCommit: () => {
+                    commitEdit(tag.id, tag.name);
+                  },
+                  onCancel: cancelEdit,
+                })}
+                className="bg-canvas-deep text-ink-bright border-primary/50 focus:border-primary min-w-40 flex-1 rounded-md border px-2 py-0.5 text-sm outline-none"
+                // 注意：刻意不设 onBlur → 提交。若用户以别的方式退出编辑（点外部、关闭对话框），
+                // 本地状态会前进但不会发送重命名。保存必须走 Enter（唯一有意的保存路径），
+                // 否则两次提交会竞速（例如 Enter + blur 都触发，
+                // 第二个看到一个已重命名的标签而报 404）。
+                onBlur={() => {
+                  cancelEdit();
+                }}
+              />
+              {tag.builtIn && (
+                <Badge size="xs" tone="primary">
+                  内置
+                </Badge>
+              )}
+            </div>
           ) : (
             <div className="flex min-w-0 items-center gap-1">
               <Hint label={`双击（或 Enter / F2）重命名「${tag.name}」`}>
@@ -138,6 +146,11 @@ export function ModelTagManager({
                   {tag.name}
                 </span>
               </Hint>
+              {tag.builtIn && (
+                <Badge size="xs" tone="primary">
+                  内置
+                </Badge>
+              )}
               {/* 可见的重命名入口（#4986）：此前只有双击 / F2 这种隐藏手势，
                *  静态界面看不出模型名可编辑。铅笔按钮是显式 affordance，
                *  与双击 / Enter / F2 同一动作，编辑态下禁用防止重复进入。 */}
@@ -181,7 +194,7 @@ export function ModelTagManager({
                 ))}
               </>
             )}
-            {!tag.builtIn && (
+            {editable && (
               <Hint
                 label={
                   tag.count > 0
@@ -241,7 +254,8 @@ export function ModelTagManager({
           </div>
 
           <p className="text-ink-soft mb-3 text-xs leading-relaxed">
-            <strong className="text-ink-bright">应用内置</strong>标签随应用发布（不可改名 / 删除）；
+            <strong className="text-ink-bright">应用内置</strong>标签随应用发布，正式包不可改名 /
+            删除；开发检出可维护注册表（改名迁绑定、删除解绑）。
             <strong className="text-ink-bright">用户编辑</strong>标签只在本机库可增删改。
             两类都能在工作流卡片上「＋ 标签」绑定，并在上方按模型筛选。
           </p>
@@ -309,7 +323,11 @@ export function ModelTagManager({
                 <span className="bg-surface-2 text-ink-muted rounded-full px-1.5 py-px font-mono">
                   {builtInTags.length}
                 </span>
-                <span className="opacity-75">随应用发布，不可改名 / 删除</span>
+                <span className="opacity-75">
+                  {c.builtinEditable
+                    ? "随应用发布，开发检出可改名 / 删除"
+                    : "随应用发布，不可改名 / 删除"}
+                </span>
               </div>
             )}
             {builtInTags.map(renderTagRow)}

@@ -6,6 +6,7 @@ import {
   referencePromptOf,
   type ReferenceSlot,
 } from "~/components/studio/assets/reference-recipe";
+import { referenceLibraryEmptyState } from "./use-reference-library";
 
 const slots: Array<ReferenceSlot> = [
   {
@@ -41,5 +42,18 @@ describe("三槽参考配方", () => {
     expect(isReferenceRecipe({ slots: [{ role: "bad", label: "x", localPath: "y" }] })).toBe(false);
     expect(isReferenceRecipe({ slots: [{ role: "pose", label: "x" }] })).toBe(false);
     expect(isReferenceRecipe({ slots: [] })).toBe(true);
+  });
+});
+
+describe("参考素材库空态（#5812）", () => {
+  it("搜索无结果与没导入数据文案 / 下一步不同", () => {
+    const searching = referenceLibraryEmptyState("不存在");
+    expect(searching.title).toContain("没有匹配");
+    expect(searching.hint).toContain("清空搜索");
+
+    const empty = referenceLibraryEmptyState("");
+    expect(empty.title).toContain("还没有导入数据");
+    expect(empty.hint).toContain("pose-gallery");
+    expect(empty.hint).toContain("刷新");
   });
 });

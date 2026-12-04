@@ -28,7 +28,11 @@ import { CharacterGenerateDialog } from "./CharacterGenerateDialog";
 import { CharacterSeedDialog } from "./CharacterSeedDialog";
 import { CHARACTER_STATUS_FILTERS } from "./character-status";
 import { useCharacterLibrary } from "./hooks/use-character-library";
-import { buildTagChips } from "./tag-chips";
+import { CharacterBulkBar } from "./CharacterBulkBar";
+import { CharacterPager } from "./CharacterPager";
+import { CHARACTER_PAGE_SIZE, useCharacterPaging } from "./hooks/use-character-paging";
+import { useCharacterRangeSelect } from "./hooks/use-character-range-select";
+import { CharacterTagFilter } from "./CharacterTagFilter";
 
 /** 详情候选删除确认（从页面函数拆出，守住函数长度硬闸）。 */
 type PortraitDeleteConfirmProps = {
@@ -115,6 +119,14 @@ export function CharacterLibrary() {
   const [editOpen, setEditOpen] = useState(false);
   /** 选择模式：勾选后卡片出现 checkbox，批量生图只对选中角色入队。 */
   const [selectingCharacters, setSelectingCharacters] = useState(false);
+  /* 分页与范围选择（#5814 / #5815）各收在子 hook，视图只接线。 */
+  const paging = useCharacterPaging(c.items, `${c.q}|${c.status}|${c.selectedTags.join(",")}`);
+  const handleToggleCharacter = useCharacterRangeSelect({
+    addSelection: c.addCharacterSelection,
+    itemIds: c.items.map((item) => item.id),
+    toggleSelection: c.toggleCharacterSelection,
+  });
+
   /** 详情候选删除的 ConfirmDialog 开关（沿用角色库的非阻塞确认纪律）。 */
   const [portraitDeleteOpen, setPortraitDeleteOpen] = useState(false);
 
@@ -170,12 +182,6 @@ export function CharacterLibrary() {
   const total = useMemo(
     () => Object.values(c.statusCounts).reduce((sum, n) => sum + n, 0),
     [c.statusCounts],
-  );
-
-  /** 标签筛选行：分面前 N 名 ∪ 已选中（选中的即便这轮计数为 0 也要能取消）。 */
-  const tagChips = useMemo(
-    () => buildTagChips(c.tagFacets, c.selectedTags),
-    [c.tagFacets, c.selectedTags],
   );
 
   return (
@@ -285,6 +291,20 @@ export function CharacterLibrary() {
         </div>
       </div>
 
+      {selectingCharacters ? (
+        <CharacterBulkBar
+          onClear={c.clearCharacterSelection}
+          onInvert={() => {
+            c.invertCharacterSelection(c.items.map((item) => item.id));
+          }}
+          onSelectAll={() => {
+            c.addCharacterSelection(c.items.map((item) => item.id));
+          }}
+          selectedCount={c.selectedCharacterIds.length}
+          visibleCount={c.items.length}
+        />
+      ) : null}
+
       {/* ── 质量问题提示条：批量打分后发现低分立绘 ── */}
       {c.flaggedCount !== null && c.flaggedCount > 0 ? (
         <QualityWarning
@@ -296,29 +316,13 @@ export function CharacterLibrary() {
         />
       ) : null}
 
-      {/* ── 标签筛选行（多选 AND；空态不占位）── */}
-      {tagChips.length > 0 ? (
-        <div
-          aria-label="按标签筛选"
-          className="custom-scrollbar mb-4 flex flex-wrap gap-1.5 overflow-y-auto"
-        >
-          {tagChips.map((chip) => (
-            <SelectChip
-              key={chip.tag}
-              onClick={() => {
-                c.toggleTag(chip.tag);
-              }}
-              selected={c.selectedTags.includes(chip.tag)}
-              shape="pill"
-            >
-              <span>
-                {chip.tag}
-                {chip.count > 0 ? ` ${chip.count}` : ""}
-              </span>
-            </SelectChip>
-          ))}
-        </div>
-      ) : null}
+      {/* ── 标签筛选行（多选 AND；默认折叠 + 可检索， #5816）── */}
+      <CharacterTagFilter
+        onClear={c.clearTags}
+        onToggle={c.toggleTag}
+        selectedTags={c.selectedTags}
+        tagFacets={c.tagFacets}
+      />
 
       <p className="text-ink-fainter text-2xs mb-3">
         共 {total} 个角色
@@ -353,7 +357,7 @@ export function CharacterLibrary() {
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {c.items.map((item) => (
+          {paging.pageItems.map((item) => (
             <CharacterCard
               cancellingGeneration={c.isCancelBusy(item.id)}
               character={item}
@@ -361,11 +365,21 @@ export function CharacterLibrary() {
               onCancelGeneration={c.cancelOne}
               onOpenDetail={c.openDetail}
               onRemove={c.openRemove}
-              onToggleSelection={c.toggleCharacterSelection}
+              onToggleSelection={handleToggleCharacter}
               selected={c.selectedCharacterIdSet.has(item.id)}
               selectionMode={selectingCharacters}
             />
           ))}
+          <div className="col-span-full">
+            <CharacterPager
+              onNext={paging.next}
+              onPrev={paging.prev}
+              page={paging.safePage}
+              pageCount={paging.pageCount}
+              pageSize={CHARACTER_PAGE_SIZE}
+              total={total}
+            />
+          </div>
         </div>
       )}
 

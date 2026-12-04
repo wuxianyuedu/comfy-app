@@ -9,6 +9,8 @@ import {
   addBuiltinModelTag,
   ensureBuiltinModelTags,
   readBuiltinModelTagNames,
+  removeBuiltinModelTag,
+  renameBuiltinModelTag,
 } from "~/lib/workflow/builtin-model-tags.server";
 
 export const workflowModelRouter = createTRPCRouter({
@@ -46,19 +48,41 @@ export const workflowModelRouter = createTRPCRouter({
       if (input.oldName === input.newName) {
         return { ok: true, renamed: false, reason: "same-name" };
       }
+      const builtinNames = await readBuiltinModelTagNames();
+      /* 内置标签在开发检出可改名（#5848），正式包仍只读 —— 判据与 list 的
+       * builtinEditable 同一条 isDevCheckout，不另立第二套。 */
+      if (builtinNames.includes(input.oldName)) {
+        if (!isDevCheckout()) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "应用内置标签不可改名（随代码库发布）",
+          });
+        }
+        try {
+          const result = await renameBuiltinModelTag({
+            userId: ctx.user.id,
+            oldName: input.oldName,
+            newName: input.newName,
+          });
+          const renamedTag = await workflowModelTagRepository.findByUserAndName(
+            ctx.user.id,
+            input.newName,
+          );
+          return { ok: true, renamed: result.renamed, tag: renamedTag };
+        } catch (error) {
+          const message = errorText(error, "改名内置模型失败");
+          throw new TRPCError({
+            code: message.includes("不存在") ? "NOT_FOUND" : "CONFLICT",
+            message,
+          });
+        }
+      }
       const existing = await workflowModelTagRepository.findByUserAndName(
         ctx.user.id,
         input.oldName,
       );
       if (!existing) {
         throw new TRPCError({ code: "NOT_FOUND", message: "标签不存在" });
-      }
-      const builtinNames = await readBuiltinModelTagNames();
-      if (builtinNames.includes(input.oldName)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "应用内置标签不可改名（随代码库发布）",
-        });
       }
       if (builtinNames.includes(input.newName)) {
         throw new TRPCError({ code: "CONFLICT", message: "该名称是应用内置标签，不能占用" });
@@ -113,16 +137,30 @@ export const workflowModelRouter = createTRPCRouter({
   delete: authedProcedure
     .input(z.object({ name: z.string().trim().min(1) }))
     .mutation(async ({ ctx, input }) => {
+      const builtinNames = await readBuiltinModelTagNames();
+      /* 内置标签在开发检出可删除（#5848），正式包仍只读。内置分支先于
+       * 「本机有没有这行」：注册表里有的名字，删的就是注册表那条规则。 */
+      if (builtinNames.includes(input.name)) {
+        if (!isDevCheckout()) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "应用内置标签不可删除（随代码库发布）",
+          });
+        }
+        try {
+          const result = await removeBuiltinModelTag({ userId: ctx.user.id, name: input.name });
+          return { ok: true, deleted: result.removed };
+        } catch (error) {
+          const message = errorText(error, "删除内置模型失败");
+          throw new TRPCError({
+            code: message.includes("不存在") ? "NOT_FOUND" : "CONFLICT",
+            message,
+          });
+        }
+      }
       const existing = await workflowModelTagRepository.findByUserAndName(ctx.user.id, input.name);
       if (!existing) {
         return { ok: true, deleted: false };
-      }
-      const builtinNames = await readBuiltinModelTagNames();
-      if (builtinNames.includes(input.name)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "应用内置标签不可删除（随代码库发布）",
-        });
       }
       await workflowModelTagRepository.deleteById(existing.id);
       return { ok: true, deleted: true };

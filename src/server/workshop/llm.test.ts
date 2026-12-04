@@ -12,7 +12,7 @@ vi.mock("~/lib/core/logger", () => ({
 }));
 
 import { isRecord } from "~/lib/is-record";
-import { completeWorkshopLLM } from "./llm";
+import { completeWorkshopLLM, completeWorkshopLLMWithUsage } from "./llm";
 
 const cfg = {
   apiKey: null,
@@ -109,5 +109,45 @@ describe("completeWorkshopLLM 取消传播", () => {
     await expect(completeWorkshopLLM(cfg, [{ role: "user", content: "ping" }])).resolves.toBe(
       "pong",
     );
+  });
+});
+
+describe("completeWorkshopLLMWithUsage 用量透传", () => {
+  it("读取上游 usage（含缓存命中），非流式首 Token 如实为 null", async () => {
+    safeFetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "pong" } }],
+          usage: {
+            completion_tokens: 7,
+            prompt_tokens: 11,
+            prompt_tokens_details: { cached_tokens: 3 },
+            total_tokens: 18,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const res = await completeWorkshopLLMWithUsage(cfg, [{ role: "user", content: "ping" }]);
+    expect(res.reply).toBe("pong");
+    expect(res.usage).toEqual({
+      cachedTokens: 3,
+      completionTokens: 7,
+      promptTokens: 11,
+      totalTokens: 18,
+    });
+    expect(res.firstTokenMs).toBeNull();
+    expect(res.totalMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("上游没有 usage 时给 null，不补零", async () => {
+    safeFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: "pong" } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const res = await completeWorkshopLLMWithUsage(cfg, [{ role: "user", content: "ping" }]);
+    expect(res.usage).toBeNull();
   });
 });

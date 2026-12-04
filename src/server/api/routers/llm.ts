@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { getConfigForClient, resolveRemoteModelConnection } from "~/lib/llm/server";
-import { completeWorkshopLLM, getWorkshopLLMConfig } from "~/server/workshop/llm";
+import { completeWorkshopLLMWithUsage, getWorkshopLLMConfig } from "~/server/workshop/llm";
 import type { WorkshopLLMConfig } from "~/server/workshop/llm";
 import { remoteModelEntrySchema } from "~/lib/llm/remote-model-schema";
 import {
@@ -147,6 +147,8 @@ function providerView(p: LlmProvider) {
     name: p.name,
     baseUrl: p.baseUrl,
     apiFormat: p.apiFormat,
+    /** 供应商总开关（#5891）：关掉后其下模型不进测试候选与工坊下拉。 */
+    enabled: p.enabled,
     hasApiKey: typeof p.apiKey === "string" && p.apiKey !== "",
     /** 代码库预置（ISSUE #5660）：稳定 id 前缀判定，不新增数据库列。 */
     builtIn: isBuiltinProviderId(p.id),
@@ -281,7 +283,6 @@ export const llmRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ input, signal }) => {
-      const started = Date.now();
       let cfg: WorkshopLLMConfig;
       let supportsSystemMessages = true;
       let supportsTemperature = true;
@@ -334,12 +335,14 @@ export const llmRouter = createTRPCRouter({
           : []),
         { content: input.prompt, role: "user" as const },
       ];
-      const reply = await completeWorkshopLLM(cfg, messages, signal);
+      const result = await completeWorkshopLLMWithUsage(cfg, messages, signal);
       return {
-        reply,
-        durationMs: Date.now() - started,
+        firstTokenMs: result.firstTokenMs,
+        reply: result.reply,
+        durationMs: result.totalMs,
         endpoint: `${cfg.baseUrl}/chat/completions`,
         model: cfg.model,
+        usage: result.usage,
       };
     }),
 
@@ -352,6 +355,14 @@ export const llmRouter = createTRPCRouter({
     return readProviderState({ ensureBuiltins: false });
   }),
 
+  /** 供应商总开关（#5891）：只翻 enabled，不碰其下模型行。返回全量视图。 */
+  providerSetEnabled: authedProcedure
+    .input(z.object({ enabled: z.boolean(), id: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      await llmProviderRepository.setEnabled(input.id, input.enabled);
+      return readProviderState({ ensureBuiltins: false });
+    }),
+
   /** 删除供应商及其名下模型。 */
   providerDelete: authedProcedure
     .input(z.object({ id: z.string().min(1) }))
@@ -359,7 +370,7 @@ export const llmRouter = createTRPCRouter({
       if (isBuiltinProviderId(input.id)) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "预置供应商不可删除；不需要时停用其下模型即可",
+          message: "预置供应商不可删除；不需要时可停用该供应商",
         });
       }
       await llmProviderRepository.delete(input.id);

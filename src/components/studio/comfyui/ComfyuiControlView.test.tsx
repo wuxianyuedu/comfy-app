@@ -1,7 +1,7 @@
 // ComfyUI 运行页可见行为（ISSUE #1900）。风险在「状态 → 该按哪颗」的投影：
 // 断言四态文案、启动/关闭互斥主行动（当前态实心、另一颗禁用）、未配置路径时启动禁用
 // 且给出设置页出口、启动日志框在页上、以及「这一点下去按哪条已保存路径启动」。
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComfyuiControlView } from "./ComfyuiControlView";
@@ -47,6 +47,7 @@ function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiContro
     freeing: false,
     queuePending: 0,
     queueRunning: 0,
+    lastActionError: null,
     startComfy: vi.fn(() => Promise.resolve()),
     stopComfy: vi.fn(() => Promise.resolve()),
     unloadModels: vi.fn(() => Promise.resolve()),
@@ -54,6 +55,7 @@ function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiContro
     openComfy: vi.fn(() => Promise.resolve()),
     openComfyInBrowser: vi.fn(() => Promise.resolve()),
     refreshStatus: vi.fn(() => Promise.resolve()),
+    retryLastAction: vi.fn(() => Promise.resolve()),
     log: {
       text: "",
       segments: [],
@@ -343,15 +345,12 @@ describe("ComfyuiControlView", () => {
     expect(screen.getByText(/暂无日志/)).toBeInTheDocument();
   });
 
-  /* ── 卸载模型两颗按钮（ISSUE #4637）──────────────────────────────
-   * ComfyUI 自己菜单里的「卸载模型 / 卸载模型和执行缓存」搬上页：
-   * 未运行时禁用（对没在跑的实例发 /free 只会得到连接失败）、运行中可点、
-   * 点谁调谁；卸载进行中（freeing）两颗一起禁用。 */
+  /* ── 卸载模型两档（ISSUE #4637 / #5939）──────────────────────────
+   * 维护动作收进「释放资源」下拉，避免与主行动同排；未运行/释放中禁用触发器。 */
   describe("卸载模型 / 卸载模型和执行缓存", () => {
-    it("未运行：两颗都禁用", () => {
+    it("未运行：释放资源入口禁用", () => {
       render(<ComfyuiControlView c={controller()} />);
-      expect(screen.getByRole("button", { name: "卸载模型" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "卸载模型和执行缓存" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "释放资源" })).toBeDisabled();
     });
 
     it("运行中：先确认再卸载，取消不调用", async () => {
@@ -362,25 +361,26 @@ describe("ComfyuiControlView", () => {
           c={controller({ status: running, unloadModels, unloadModelsWithCache })}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "卸载模型" }));
+      fireEvent.click(screen.getByRole("button", { name: "释放资源" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "卸载模型（仅释放模型显存）" }));
       expect(screen.getByRole("dialog", { name: /卸载模型/ })).toBeTruthy();
       expect(unloadModels).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "仍要卸载" }));
       expect(unloadModels).toHaveBeenCalledTimes(1);
-      await waitFor(() => {
-        expect(screen.queryByRole("dialog")).toBeNull();
-      });
+      await expect.poll(() => screen.queryByRole("dialog")).toBeNull();
 
-      fireEvent.click(screen.getByRole("button", { name: "卸载模型和执行缓存" }));
+      fireEvent.click(screen.getByRole("button", { name: "释放资源" }));
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "卸载模型和执行缓存（额外释放执行缓存）" }),
+      );
       expect(screen.getByRole("dialog", { name: /卸载模型和执行缓存/ })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "仍要卸载缓存" }));
       expect(unloadModelsWithCache).toHaveBeenCalledTimes(1);
     });
 
-    it("卸载进行中（freeing）：两颗一起禁用，不并发发第二份请求", () => {
+    it("卸载进行中（freeing）：释放资源入口禁用，不并发发第二份请求", () => {
       render(<ComfyuiControlView c={controller({ status: running, freeing: true })} />);
-      expect(screen.getByRole("button", { name: "卸载模型" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "卸载模型和执行缓存" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "释放中…" })).toBeDisabled();
     });
   });
 

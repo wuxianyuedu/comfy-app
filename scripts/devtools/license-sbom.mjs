@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { runPnpmSync } from "../launcher-core/shell.mjs";
 
@@ -235,52 +236,119 @@ function collect() {
   return [...npmRows, ...cargoRows];
 }
 
-function main() {
-  const [command = "check", ...rest] = process.argv.slice(2);
-  /** @param {string} name */
-  const flag = (name) => {
-    const at = rest.indexOf(`--${name}`);
-    if (at === -1) {
-      return undefined;
-    }
-    return rest[at + 1];
-  };
-  if (command === "generate") {
-    const sbom = buildSbom(collect());
-    const out = flag("out");
-    const text = `${JSON.stringify(sbom, null, 2)}\n`;
-    if (out === undefined) {
-      process.stdout.write(text);
-    } else {
-      fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-      fs.writeFileSync(path.resolve(out), text, "utf8");
-      process.stdout.write(`[license-sbom] 已生成 ${out}（${sbom.components.length} 组件）\n`);
-    }
-    return;
+const USAGE = `[license-sbom] 用法：
+  license-sbom.mjs generate [--out <path>]
+  license-sbom.mjs check [--in <path>] [--json]
+  license-sbom.mjs --help
+说明：--json 是布尔开关；不给 --in 时从本机 pnpm / Cargo 缓存采集。
+退出码：0 = 通过 / 已生成；1 = 有 deny；2 = 用法错或读取失败。`;
+
+/**
+ * @param {Array<string>} argv
+ * @param {{ writeOut?: (text: string) => void, writeErr?: (text: string) => void }} [io]
+ * @returns {number} 退出码；不直接改 process.exitCode，便于 CLI 行为测试。
+ */
+export function runLicenseSbomCli(argv, io = {}) {
+  const writeOut = io.writeOut ?? ((text) => process.stdout.write(text));
+  const writeErr = io.writeErr ?? ((text) => process.stderr.write(text));
+  const first = argv[0];
+  const implicitCheck = first === undefined || first.startsWith("-");
+  const command = implicitCheck ? "check" : first;
+  const rest = implicitCheck ? argv : argv.slice(1);
+  if (command === "--help" || command === "-h" || command === "help") {
+    writeOut(`${USAGE}\n`);
+    return 0;
   }
-  if (command === "check") {
-    const input = flag("in");
+  if (command !== "generate" && command !== "check") {
+    writeErr(`[license-sbom] 未知子命令：${command}\n${USAGE}\n`);
+    return 2;
+  }
+
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: rest,
+      allowPositionals: false,
+      options: {
+        help: { type: "boolean", short: "h" },
+        in: { type: "string" },
+        json: { type: "boolean" },
+        out: { type: "string" },
+      },
+      strict: true,
+    });
+  } catch (error) {
+    writeErr(
+      `[license-sbom] 参数错误：${error instanceof Error ? error.message : String(error)}\n${USAGE}\n`,
+    );
+    return 2;
+  }
+  if (parsed.values.help === true) {
+    writeOut(`${USAGE}\n`);
+    return 0;
+  }
+  if (command === "generate" && parsed.values.in !== undefined) {
+    writeErr(`[license-sbom] generate 不接受 --in\n${USAGE}\n`);
+    return 2;
+  }
+  if (command === "check" && parsed.values.out !== undefined) {
+    writeErr(`[license-sbom] check 不接受 --out\n${USAGE}\n`);
+    return 2;
+  }
+
+  try {
+    if (command === "generate") {
+      const sbom = buildSbom(collect());
+      const out = parsed.values.out;
+      const text = `${JSON.stringify(sbom, null, 2)}\n`;
+      if (out === undefined) {
+        writeOut(text);
+      } else {
+        fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+        fs.writeFileSync(path.resolve(out), text, "utf8");
+        writeOut(`[license-sbom] 已生成 ${out}（${sbom.components.length} 组件）\n`);
+      }
+      return 0;
+    }
+
+    const input = parsed.values.in;
     const sbom =
       input === undefined
         ? buildSbom(collect())
         : JSON.parse(fs.readFileSync(path.resolve(input), "utf8"));
     const result = evaluateSbom(sbom);
-    process.stdout.write(
-      `[license-sbom] 组件 ${sbom.components.length} · deny ${result.denied.length} · unknown ${result.unknown.length}\n`,
+    if (parsed.values.json === true) {
+      writeOut(
+        `${JSON.stringify(
+          {
+            componentCount: sbom.components.length,
+            denied: result.denied,
+            ok: result.ok,
+            unknown: result.unknown,
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    } else {
+      writeOut(
+        `[license-sbom] 组件 ${sbom.components.length} · deny ${result.denied.length} · unknown ${result.unknown.length}\n`,
+      );
+      for (const item of result.denied) {
+        writeOut(`  [deny] ${item.purl} (${item.license})\n`);
+      }
+    }
+    return result.ok ? 0 : 1;
+  } catch (error) {
+    writeErr(
+      `[license-sbom] 执行失败：${error instanceof Error ? error.message : String(error)}\n`,
     );
-    for (const item of result.denied) {
-      process.stdout.write(`  [deny] ${item.purl} (${item.license})\n`);
-    }
-    if (flag("json") !== undefined) {
-      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    }
-    process.exitCode = result.ok ? 0 : 1;
-    return;
+    return 2;
   }
-  process.stderr.write(
-    "[license-sbom] 用法：generate [--out <path>] | check [--in <path>] [--json]\n",
-  );
-  process.exitCode = 2;
+}
+
+function main() {
+  process.exitCode = runLicenseSbomCli(process.argv.slice(2));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

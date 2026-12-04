@@ -14,6 +14,7 @@ import { isRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
 import { WORKSHOP_INPUT_TYPES, type RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import {
+  adapterInputsFromContract,
   expandContractInputs,
   modeContractInputIdLabel,
   type ModeContract,

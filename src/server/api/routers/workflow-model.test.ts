@@ -5,6 +5,35 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+/* 内置标签的注册表写函数在这一层用桩：router 只验「闸门 + 转发」，
+ * 真实写注册表 / 迁绑定 / 解绑由 builtin-model-tags.server.test.ts 在临时 root 跑。
+ * 否则这里的用例会在仓库根改写 src/lib/workflow/builtin-model-tags.json。 */
+const devState = vi.hoisted(() => ({ dev: true }));
+vi.mock("~/lib/shell/dev-checkout.server", () => ({
+  isDevCheckout: () => devState.dev,
+}));
+import type * as BuiltinTagsServer from "~/lib/workflow/builtin-model-tags.server";
+
+vi.mock("~/lib/workflow/builtin-model-tags.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof BuiltinTagsServer>();
+  return {
+    ...actual,
+    renameBuiltinModelTag: vi.fn(() =>
+      Promise.resolve({
+        renamed: true,
+        names: [] as Array<string>,
+        relPath: "src/lib/workflow/builtin-model-tags.json",
+      }),
+    ),
+    removeBuiltinModelTag: vi.fn(() =>
+      Promise.resolve({
+        removed: true,
+        names: [] as Array<string>,
+        relPath: "src/lib/workflow/builtin-model-tags.json",
+      }),
+    ),
+  };
+});
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
   return { db: createTestDb() };
@@ -18,6 +47,10 @@ vi.mock("~/lib/core/logger", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowModelTagRepository } from "~/lib/core/repository";
+import {
+  renameBuiltinModelTag,
+  removeBuiltinModelTag,
+} from "~/lib/workflow/builtin-model-tags.server";
 import { workflowModelRouter } from "~/server/api/routers/workflow-model";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx, makeUser } from "../../../../tests/helpers/trpc";
@@ -36,6 +69,9 @@ async function envelope(p: Promise<unknown>): Promise<string> {
 
 beforeEach(() => {
   tdb.$reset();
+  devState.dev = true;
+  vi.mocked(renameBuiltinModelTag).mockClear();
+  vi.mocked(removeBuiltinModelTag).mockClear();
   seedUser(tdb, { id: "user-a", email: "a@test.dev" });
   seedUser(tdb, { id: "user-b", email: "b@test.dev" });
 });
@@ -151,14 +187,28 @@ describe("应用内置标签（#5695）", () => {
     expect(created.tag.id).toBe(builtin?.id);
   });
 
-  it("内置标签不可改名、不可删除", async () => {
+  it("正式包：内置标签改名 / 删除仍被拒（PRECONDITION_FAILED，且写函数一次都没调）", async () => {
+    devState.dev = false;
     await asA().list();
     expect(await envelope(asA().rename({ oldName: "MiniMax H3 Image", newName: "改掉" }))).toBe(
       "PRECONDITION_FAILED",
     );
     expect(await envelope(asA().delete({ name: "MiniMax H3 Image" }))).toBe("PRECONDITION_FAILED");
-    expect((await asA().list()).tags.find((tag) => tag.name === "MiniMax H3 Image")?.builtIn).toBe(
-      true,
+    expect(renameBuiltinModelTag).not.toHaveBeenCalled();
+    expect(removeBuiltinModelTag).not.toHaveBeenCalled();
+  });
+
+  it("开发检出：内置标签改名 / 删除放行并转发到注册表写函数（#5848）", async () => {
+    await asA().list();
+    const renamed = await asA().rename({ oldName: "MiniMax H3 Image", newName: "MiniMax H4" });
+    expect(renamed.renamed).toBe(true);
+    expect(renameBuiltinModelTag).toHaveBeenCalledWith(
+      expect.objectContaining({ oldName: "MiniMax H3 Image", newName: "MiniMax H4" }),
+    );
+    const deleted = await asA().delete({ name: "MiniMax H3 Image" });
+    expect(deleted.deleted).toBe(true);
+    expect(removeBuiltinModelTag).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "MiniMax H3 Image" }),
     );
   });
 

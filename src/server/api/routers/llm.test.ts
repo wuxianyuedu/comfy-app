@@ -38,8 +38,13 @@ const { llmServer, contracts, defaults, workshopLlm, shell } = vi.hoisted(() => 
       model: "configured-default",
       temperature: 0.7,
     })),
-    completeWorkshopLLM: vi.fn(
-      (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => "pong",
+    completeWorkshopLLMWithUsage: vi.fn(
+      (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => ({
+        firstTokenMs: null,
+        reply: "pong",
+        totalMs: 12,
+        usage: { completionTokens: 2, promptTokens: 3, totalTokens: 5 },
+      }),
     ),
   },
   contracts: {
@@ -89,7 +94,7 @@ vi.mock("~/lib/llm/server", () => ({
 }));
 vi.mock("~/server/workshop/llm", () => ({
   getWorkshopLLMConfig: workshopLlm.getWorkshopLLMConfig,
-  completeWorkshopLLM: workshopLlm.completeWorkshopLLM,
+  completeWorkshopLLMWithUsage: workshopLlm.completeWorkshopLLMWithUsage,
 }));
 vi.mock("~/lib/workshop/mode-contract.server", () => ({
   loadModeContractLayers: contracts.loadModeContractLayers,
@@ -104,24 +109,6 @@ vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
 }));
 vi.mock("~/lib/shell/dev-checkout.server", () => ({
   isDevCheckout: shell.isDevCheckout,
-}));
-vi.mock("~/lib/workshop/api-channel.server", () => ({
-  generateImageViaApi: vi.fn(async () => "https://example.com/out.png"),
-  submitVideoViaApi: vi.fn(async () => ({ url: "https://example.com/out.mp4" })),
-  previewImageRequestViaApi: vi.fn(async () => ({
-    endpoint: "https://remote.example/v1/images/generations",
-    requestBody: { prompt: "test" },
-    response: { ok: true },
-    extracted: "https://example.com/out.png",
-    status: 200,
-  })),
-  previewVideoSubmitViaApi: vi.fn(async () => ({
-    endpoint: "https://remote.example/v1/videos",
-    requestBody: { prompt: "test" },
-    response: { ok: true },
-    extracted: "task-1",
-    status: 200,
-  })),
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
@@ -188,6 +175,7 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
     expect(
       await codeOf(
         caller().configSave({
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的值：zod 闸必须拦下（线上 JSON 载荷绕得过编译期类型，绕不过这道闸）
           provider: "azure" as never,
         }),
       ),
@@ -250,6 +238,7 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
     expect(
       await codeOf(
         caller().configSave({
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的键：zod 闸必须拦下（线上载荷可绕过编译期类型）
           temperatureByTask: {
             translate: 0.9,
           } as never,
@@ -277,6 +266,7 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
 
 describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501）", () => {
   const saveProvider = (patch: Record<string, unknown> = {}) =>
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 用例故意用宽松 patch 造各种入参
     caller().providerSave({
       name: "Agnes",
       baseUrl: "https://platform.agnes-ai.com",
@@ -394,6 +384,24 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect((await caller().providersGet()).models.filter((m) => !m.builtIn)).toEqual([]);
   });
 
+  it("providerSetEnabled：供应商总开关只翻 enabled，不动模型行（#5891）", async () => {
+    const providerId = (await saveProvider()).providers[0]!.id;
+    await caller().modelSave({ providerId, name: "开关下的模型", kind: "chat" });
+
+    const before = await caller().providersGet();
+    expect(before.providers.find((p) => p.id === providerId)?.enabled).toBe(true);
+
+    const off = await caller().providerSetEnabled({ id: providerId, enabled: false });
+    expect(off.providers.find((p) => p.id === providerId)?.enabled).toBe(false);
+    /* 模型行没被连带改动：只是候选侧按供应商状态过滤。 */
+    expect(off.models.find((m) => m.name === "开关下的模型")?.enabled).toBe(true);
+    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(0);
+
+    const on = await caller().providerSetEnabled({ id: providerId, enabled: true });
+    expect(on.providers.find((p) => p.id === providerId)?.enabled).toBe(true);
+    expect(tdb.$tables.llmProviders.find((p) => p.id === providerId)?.enabled).toBe(1);
+  });
+
   it("图像行的接口端点：下拉值落模型级适配器存档、白名单外回落默认第一项（#3656）", async () => {
     const providerId = (await saveProvider()).providers[0]!.id;
 
@@ -477,7 +485,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       { capabilities: ["telepathy"] },
       { reasoningParamMapping: { param: "x", values: { low: 1 } } },
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐轮 await 保顺序
+      // oxlint-disable-next-line no-await-in-loop, typescript/no-unsafe-type-assertion -- 逐轮 await 保顺序；故意喂非法入参
       expect(await codeOf(caller().modelSave({ ...base, ...patch } as never))).toBe("BAD_REQUEST");
     }
     expect(tdb.$tables.remoteModels).toEqual([]);
@@ -860,7 +868,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
   it("调用方取消信号原样传给上游执行层", async () => {
     const controller = new AbortController();
     await caller(controller.signal).chatTest({ name: "qwen3-8b", local: true, prompt: "ping" });
-    expect(workshopLlm.completeWorkshopLLM.mock.calls.at(-1)?.[2]).toBe(controller.signal);
+    expect(workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1)?.[2]).toBe(controller.signal);
   });
 
   it("本地模型：连接参数取生效 LLM 配置，模型名换成被测的那个", async () => {
@@ -870,7 +878,10 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       local: true,
       prompt: "ping",
     });
-    expect(workshopLlm.completeWorkshopLLM).toHaveBeenCalledWith(
+    expect(res.usage).toEqual({ completionTokens: 2, promptTokens: 3, totalTokens: 5 });
+    expect(res.firstTokenMs).toBeNull();
+    expect(res.durationMs).toBe(12);
+    expect(workshopLlm.completeWorkshopLLMWithUsage).toHaveBeenCalledWith(
       expect.objectContaining({
         baseUrl: "http://127.0.0.1:11434",
         apiKey: "local-key",
@@ -894,7 +905,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       local: false,
       prompt: "ping",
     });
-    expect(workshopLlm.completeWorkshopLLM).toHaveBeenCalledWith(
+    expect(workshopLlm.completeWorkshopLLMWithUsage).toHaveBeenCalledWith(
       expect.objectContaining({
         baseUrl: "https://remote.example/v1",
         apiKey: "remote-key",
@@ -907,7 +918,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
   });
 
   it("对话参数进入 system 消息与采样配置，不把密钥放进请求体", async () => {
-    workshopLlm.completeWorkshopLLM.mockClear();
+    workshopLlm.completeWorkshopLLMWithUsage.mockClear();
     await caller().chatTest({
       name: "remote-model",
       local: false,
@@ -917,7 +928,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       topP: 0.5,
       maxTokens: 128,
     });
-    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    const call = workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1);
     expect(call?.[0]).toMatchObject({ temperature: 0.2, topP: 0.5, maxTokens: 128 });
     expect(call?.[1]).toEqual([
       { role: "system", content: "只回复 pong" },
@@ -933,7 +944,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       apiKey: "remote-key",
       capabilities: ["structured-output"],
     });
-    workshopLlm.completeWorkshopLLM.mockClear();
+    workshopLlm.completeWorkshopLLMWithUsage.mockClear();
     await caller().chatTest({
       name: "remote-model",
       local: false,
@@ -942,7 +953,7 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
       topP: 0.5,
       maxTokens: 128,
     });
-    const call = workshopLlm.completeWorkshopLLM.mock.calls.at(-1);
+    const call = workshopLlm.completeWorkshopLLMWithUsage.mock.calls.at(-1);
     expect(call?.[0]).toMatchObject({
       supportsTemperature: false,
       supportsTopP: false,
@@ -958,25 +969,5 @@ describe("chatTest —— 对话测试（ISSUE #4080）", () => {
     expect(await codeOf(caller().chatTest({ name: "nope", local: false, prompt: "ping" }))).toBe(
       "NOT_FOUND",
     );
-  });
-});
-
-describe("llm.workshopAdaptersPreview / workshopAdaptersTest", () => {
-  it("workshopAdaptersPreview 返回预览结果", async () => {
-    const res = await caller().workshopAdaptersPreview({
-      model: "remote-model",
-      mode: "TXT2IMG",
-      prompt: "a cat",
-    });
-    expect(res.ok).toBe(true);
-  });
-
-  it("workshopAdaptersTest 返回测试结果", async () => {
-    const res = await caller().workshopAdaptersTest({
-      model: "remote-model",
-      mode: "TXT2IMG",
-      prompt: "a cat",
-    });
-    expect(res.ok).toBe(true);
   });
 });

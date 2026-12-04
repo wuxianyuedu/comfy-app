@@ -273,7 +273,8 @@
  *   pnpm ship --gh-logs 3195                  # 只读：按 PR 号回读 GA 失败日志 —— run / 失败 job / 失败 step /
  *                                             #   全部 `##[error]` / 失败窗口（head 20 + tail 120，写明省略行数）/
  *                                             #   一行结论；全量日志落系统临时目录并打印绝对路径
- *   pnpm ship --gh-logs run:4242               # 按 run id 直取；`run:` / `pr:` 可消歧，裸数字按位数判。
+ *   pnpm ship --gh-logs sha:61f010df           # 按提交直取（#5890）：只认这一笔的 relay，没有就明说没有
+ *   pnpm ship --gh-logs run:4242               # 按 run id 直取；`run:` / `pr:` / `sha:` 可消歧，裸数字按位数判。
  *                                             #   ship 轮询判红时也会自动回读一次（无令牌只念一行跳过）
  *                                             #   #3667 起：判绿按需档（GA_LOG_SCOPE=all）也把日志搬进 CNB；
  *                                             #   `--gh-logs pr:<号>` 站内没有 relay 时自己发起搬运并等回读，
@@ -805,7 +806,6 @@ async function runFlow(deps, tmpFiles) {
           /* CNB 侧优先读 relay 正文（ISSUE #3437）：判红时本地从站内取日志，
            * 不必出站 github.com。`run` / `slug` 与主流程同一份执行者与坐标。 */
           cnbIo: slug ? { run, slug } : undefined,
-          headSha: newSha,
           env,
           log,
           fetchImpl: deps.fetchImpl ?? globalThis.fetch,

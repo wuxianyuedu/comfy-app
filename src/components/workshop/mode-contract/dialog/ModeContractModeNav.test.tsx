@@ -31,6 +31,7 @@ function navProps() {
     activeMode: null,
     storedCustomized: () => false,
     onSelect: vi.fn(),
+    usage: new Map(),
   };
 }
 
@@ -44,6 +45,7 @@ function renderNav(
       activeMode={activeMode}
       onSelect={onSelect}
       storedCustomized={storedCustomized}
+      usage={new Map()}
     />,
   );
   return onSelect;
@@ -59,7 +61,12 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
 
   it("每个类别都是一个父行 + 它的子行集合", () => {
     const { container } = render(
-      <ModeContractModeNav activeMode={null} onSelect={vi.fn()} storedCustomized={() => false} />,
+      <ModeContractModeNav
+        activeMode={null}
+        onSelect={vi.fn()}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
     );
     const tree = contractModeTree();
     for (const group of tree) {
@@ -87,7 +94,12 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
     /* 按 `data-mode` 取行而不是按可访问名：模式中文名可能互为子串（「图生图」
        曾是「参考图生图」「图文混合条件生图」的一部分），按名字找会命中多枚。 */
     const { container } = render(
-      <ModeContractModeNav activeMode={null} onSelect={onSelect} storedCustomized={() => false} />,
+      <ModeContractModeNav
+        activeMode={null}
+        onSelect={onSelect}
+        storedCustomized={() => false}
+        usage={new Map()}
+      />,
     );
     const row = container.querySelector(`[data-mode="${target.code}"]`);
     expect(row).toBeTruthy();
@@ -128,7 +140,8 @@ describe("模式导航的树形结构（ISSUE #1870）", () => {
   it("「已改」标记只出现在注册表里改过的模式上", () => {
     const only = CONTRACT_MODES[0]!;
     renderNav(null, (code) => code === only.code);
-    const badges = screen.getAllByText("已改");
+    /* 筛选按钮也叫「已改」—— 徽标判据只认模式行里的那枚。 */
+    const badges = screen.getAllByText("已改").filter((el) => el.closest("[data-mode]") !== null);
     expect(badges.length).toBe(1);
     expect(badges[0]!.closest<HTMLElement>("[data-mode]")?.dataset.mode).toBe(only.code);
   });
@@ -145,7 +158,9 @@ describe("类别父行吸顶（ISSUE #5622）", () => {
       const cls = categoryTrigger(group.label).className;
       expect(cls).toContain("sticky");
       expect(cls).toContain("top-0");
-      expect(cls).toContain("bg-canvas");
+      /* 左栏现在是一张 `bg-surface-1` 面板（#5898）：吸顶底色要跟面板一致，
+         否则滚过去的模式行会从一块更黑的条下面透出来。 */
+      expect(cls).toContain("bg-surface-1");
     }
   });
 
@@ -201,5 +216,61 @@ describe("每个类别可折叠（ISSUE #1870 第二刀）", () => {
     expect(panel?.getAttribute("hidden")).toBe("until-found");
     /* 子行容器与模式行都还在（折叠，不是条件渲染掉）。 */
     expect(modesOf(container, first.category).length).toBe(first.modes.length);
+  });
+});
+
+describe("模式导航的搜索、筛选与使用量（ISSUE #5755）", () => {
+  it("按模式码搜索只剩命中行，清空恢复整棵树", async () => {
+    const user = userEvent.setup();
+    render(<ModeContractModeNav {...navProps()} />);
+    const code = CONTRACT_MODES[0]!.code;
+    await user.type(screen.getByLabelText("搜索模式"), code);
+    const shown = screen.getAllByRole("radio").map((el) => el.dataset.mode);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((mode) => mode?.includes(code))).toBe(true);
+    expect(shown.length).toBeLessThan(CONTRACT_MODES.length);
+
+    await user.clear(screen.getByLabelText("搜索模式"));
+    expect(screen.getAllByRole("radio").length).toBe(CONTRACT_MODES.length);
+  });
+
+  it("只看已改筛选只显示改过的模式，且不改当前选中", () => {
+    render(
+      <ModeContractModeNav
+        activeMode={CONTRACT_MODES[0]!.code}
+        onSelect={vi.fn()}
+        storedCustomized={(mode) => mode === CONTRACT_MODES[0]!.code}
+        usage={new Map()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "已改" }));
+    expect(screen.getAllByRole("radio").map((el) => el.dataset.mode)).toEqual([
+      CONTRACT_MODES[0]!.code,
+    ]);
+    expect(
+      screen.getAllByRole("radio").find((el) => el.getAttribute("aria-checked") === "true")?.dataset
+        .mode,
+    ).toBe(CONTRACT_MODES[0]!.code);
+  });
+
+  it("每个模式行显示使用量，与影响面同一份数字", () => {
+    const usage = new Map([
+      ["T2I", { modelNames: [], models: 1, workflowNames: [], workflows: 2 }],
+    ]);
+    const { container } = render(<ModeContractModeNav {...navProps()} usage={usage} />);
+    const badge = container.querySelector('[data-usage="2 条工作流 · 1 个模型"]');
+    expect(badge?.textContent).toBe("3");
+  });
+
+  it("Ctrl 点击多选后出现批量操作，不改动当前选中", () => {
+    const onBatchApply = vi.fn<(modes: ReadonlyArray<string>) => void>();
+    render(<ModeContractModeNav {...navProps()} onBatchApply={onBatchApply} />);
+    const rows = screen.getAllByRole("radio");
+    fireEvent.click(rows[0]!, { ctrlKey: true });
+    fireEvent.click(rows[1]!, { ctrlKey: true });
+    expect(screen.getByText(/已选 2 个/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "批量应用当前契约" }));
+    expect(onBatchApply).toHaveBeenCalledTimes(1);
+    expect(onBatchApply.mock.calls[0]?.[0].length).toBe(2);
   });
 });

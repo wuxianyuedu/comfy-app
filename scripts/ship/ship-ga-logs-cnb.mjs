@@ -32,6 +32,19 @@ import { gunzipSync } from "node:zlib";
 import { parseRelayComment, RELAY_MARKER } from "../ci/ci-ga-logs-relay.mjs";
 import { cnbJson } from "./ship-exec.mjs";
 
+/**
+ * 一条 relay marker 的身份读数（`parseRelayComment` 的输出形状）。
+ *
+ * @typedef {Object} RelayMeta
+ * @property {string} run GA run id
+ * @property {string} sha 这笔 relay 属于哪一笔提交
+ * @property {string} pr PR 号
+ * @property {number} jobs 搬进来的 job 数
+ * @property {number} bytes 正文原始字节数
+ * @property {string} assetPath `/-/files/` 之后那一段
+ * @property {string} scope `failed` / `all`
+ */
+
 /** 评论列表一次取多少条：relay 每次判红留一条，几十笔足够覆盖活跃 PR。
  * 列表是旧→新且不支持 sort，取满一页再倒着扫第一条 marker。 */
 export const COMMENT_PAGE_SIZE = 50;
@@ -50,36 +63,24 @@ export function readRelayMarker(body) {
 }
 
 /**
- * 两个 sha 是否指同一笔提交（允许一边是短 sha）。
+ * 列出这张 PR 的**全部** relay marker（旧→新，与平台列表同序）。
  *
- * @param {string} a sha
- * @param {string} b sha
- * @returns {boolean} 匹配
- */
-export function sameSha(a, b) {
-  const x = String(a ?? "")
-    .trim()
-    .toLowerCase();
-  const y = String(b ?? "")
-    .trim()
-    .toLowerCase();
-  if (x === "" || y === "") return false;
-  return x === y || x.startsWith(y) || y.startsWith(x);
-}
-
-/**
- * 按 PR 号列出评论，认出最新一条 relay marker。
+ * 为什么不再只认「最新一条」（ISSUE #5890）：PR 上会累积多条 relay 评论，每条属于
+ * **它自己那一跑的 sha**。只取最新一条时，读到的是「最近一次有谁搬过日志」而不是
+ * 「当前 HEAD 那一跑有没有日志」—— 现场就是这样被读成「旧 sha 的日志冒充当前失败」：
+ * HEAD 换了、relay 还没跟上，命中的仍是上一笔 sha 的附件。
  *
- * `expectedSha` 给了时，只认该 sha 的 marker（当前 HEAD 没有 relay 就回 null，
- * 不把别的 sha 的旧日志当成当前结论）。不给时保持旧行为：最新一条 marker。
+ * 于是这里一次把列表读完（一页 50 条够活跃 PR 用几轮），由调用方按 sha 挑；
+ * 挑不出来时**当场把「列表里到底有哪些 sha」念出来**，那个读数本身就是答案：
+ * 「当前 HEAD 的 run 一条都还没搬」与「搬了但读不回」是两件事。
  *
  * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
  * @param {string} slug 仓库路径
  * @param {number} number PR 号
- * @param {string} [expectedSha] 只认这个 sha（空串/缺省 = 不过滤）
- * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ * @returns {{hits:Array<{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}>, read:boolean}}
+ *   `hits` 旧→新（空数组 = 列表读到了但没有 marker）；`read=false` = 列表根本没读到
  */
-export function findRelayComment(run, slug, number, expectedSha = "") {
+export function listRelayComments(run, slug, number) {
   const res = cnbJson(run, [
     "pulls",
     "list-comments",
@@ -92,18 +93,80 @@ export function findRelayComment(run, slug, number, expectedSha = "") {
     "-v",
   ]);
   const list = res?.json && Array.isArray(res.json.data) ? res.json.data : null;
-  if (!list) return null;
-  /* 列表是旧→新，且两个 list 命令都不支持 `--sort`（实测 `unknown option`）。
-   * 倒着扫，第一条 marker 就是最新那一跑；不去猜平台的排序口径。 */
-  const want = String(expectedSha ?? "").trim();
-  for (let i = list.length - 1; i >= 0; i -= 1) {
-    const c = list[i];
-    if (c && typeof c === "object") {
-      const hit = readRelayMarker(String(c.body ?? ""));
-      if (hit && (want === "" || sameSha(hit.sha, want))) return hit;
-    }
+  if (!list) return { hits: [], read: false };
+  /** @type {RelayMeta[]} */
+  const hits = [];
+  for (const c of list) {
+    if (!c || typeof c !== "object") continue;
+    const hit = readRelayMarker(String(c.body ?? ""));
+    if (hit) hits.push(hit);
   }
-  return null;
+  return { hits, read: true };
+}
+
+/**
+ * 按 PR 号列出评论，认出**最新**一条 relay marker。
+ *
+ * 保留这一口是因为「按需搬运有没有新落地」判的是**最新一条**（比基线新 ⇒ 这一跑写完
+ * 了），那与「当前 HEAD 有没有日志」是两件事。要「与某个 sha 对应」的那份取数走
+ * {@link pickRelayForSha} / {@link listRelayComments}。
+ *
+ * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
+ * @param {string} slug 仓库路径
+ * @param {number} number PR 号
+ * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ */
+export function findRelayComment(run, slug, number) {
+  const { hits } = listRelayComments(run, slug, number);
+  return hits.length === 0 ? null : (hits.at(-1) ?? null);
+}
+
+/**
+ * 把 sha 归一成「怎么比都不误判」的形状，认不出（空串 / 非十六进制 / 太短不足以区分）
+ * 时回 null —— 那时调用方回落到「最新一条」并**明说**没有 sha 判据。
+ *
+ * 认得出才比：拿一个认不出的串去比，要么恒不命中（把「日志在」念成「没有」），
+ * 要么恒命中（把旧 sha 冒充当前），两种都是静默失效。
+ *
+ * @param {unknown} raw 任意 sha 读数（缺省分支 / 短 sha 都收）
+ * @returns {string | null} 小写 sha；认不出时 null
+ */
+export function normalizeSha(raw) {
+  const s = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  /* 7 个十六进制是 git 短 sha 的下限，再短就不足以区分两笔提交。 */
+  return /^[0-9a-f]{7,40}$/u.test(s) ? s : null;
+}
+
+/**
+ * 从旧→新的 marker 列表里挑出**属于这一笔 sha** 的那条（同 sha 取最新）。
+ *
+ * 比的是前缀：marker 里存的是 relay 收到的那一笔 sha（`CNB_PULL_REQUEST_MERGE_SHA`），
+ * 命令行给的可能是短 sha，也可能更长 —— 两边取「较短的那个长度」比前缀即可。
+ *
+ * @param {RelayMeta[]} hits 旧→新的 marker 列表
+ * @param {string} sha 目标 sha（已归一）
+ * @returns {{match:RelayMeta|null, shas:string[]}} 命中的 marker；以及列表里出现过的 sha（去重，新→旧）
+ */
+export function pickRelayForSha(hits, sha) {
+  const target = sha.toLowerCase();
+  /** @type {string[]} */
+  const seen = [];
+  for (let i = hits.length - 1; i >= 0; i -= 1) {
+    const hit = hits[i];
+    const s = String(hit?.sha ?? "").toLowerCase();
+    if (s !== "" && !seen.includes(s)) seen.push(s);
+  }
+  for (let i = hits.length - 1; i >= 0; i -= 1) {
+    const hit = hits[i];
+    if (!hit) continue;
+    const s = String(hit.sha ?? "").toLowerCase();
+    if (s === "") continue;
+    const n = Math.min(s.length, target.length);
+    if (s.slice(0, n) === target.slice(0, n)) return { match: hit, shas: seen };
+  }
+  return { match: null, shas: seen };
 }
 
 /**
@@ -141,20 +204,99 @@ export function decodeRelayPayload(b64, gunzip = gunzipSync) {
 }
 
 /**
- * 一次完整读回：认 marker → 读附件 → 解码。
+ * 一次完整读回：挑 marker → 读附件 → 解码。
  *
- * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, expectedSha?:string}} io
+ * 默认仍是「最新一条 marker」（#3437 / #3667 的原行为，按需搬运那条链靠它）。给
+ * `sha` 时只认**属于这一笔提交**的那条（ISSUE #5890）：HEAD 换了而 relay 还没跟上时，
+ * 「最新一条」是上一笔 sha 的日志，拿它去归因当前失败会把两件事混成一个结论。
+ *
+ * 挑不到时回 `null`，并把**列表里有哪些 sha** 一起带回来（`shas` / `read` 两格）——
+ * 那个读数本身就是答案：「这一笔的 run 一条都还没搬」与「搬了但附件读不回」不是同一件事，
+ * 调用方要能分别念出来。
+ *
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, sha?:string|null}} io
  * @returns {{meta:{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}, text:string} | null}
  *   读到正文时给它 + 身份读数；任一跳没读到回 null
  */
 export function readRelayLogs(io) {
-  const meta = findRelayComment(io.run, io.slug, io.number, io.expectedSha ?? "");
+  const meta = pickRelayMeta(io);
   if (!meta) return null;
   const b64 = readRelayAttachment(io.run, io.slug, meta.assetPath);
   if (!b64) return null;
   const text = decodeRelayPayload(b64);
   if (!text) return null;
   return { meta, text };
+}
+
+/**
+ * 只挑 marker、不读附件（「这一笔到底有没有 relay」的那一面）。
+ *
+ * 与 {@link readRelayLogs} 拆开是因为调用方要区分三件事：**没有 marker**（该发起搬运 /
+ * 该退回 GitHub）/ **有 marker 但 sha 不是这一笔**（如实说「当前 HEAD 无可用日志」）/
+ * **有 marker 且附件读不回**（读失败）。合成一个 null 时这三种长得一样。
+ *
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, sha?:string|null}} io
+ * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ */
+export function pickRelayMeta(io) {
+  const { hits } = listRelayComments(io.run, io.slug, io.number);
+  if (hits.length === 0) return null;
+  const want = normalizeSha(io.sha);
+  if (want === null) return hits.at(-1) ?? null;
+  return pickRelayForSha(hits, want).match ?? null;
+}
+
+/**
+ * 「当前 HEAD 那一跑在 CNB 侧有没有日志」的一次完整答话（ISSUE #5890）。
+ *
+ * 与 {@link readRelayLogs} 的差别只在**能否回答「为什么没有」**：这一口把列表里出现过
+ * 的 sha 一起带出来，于是「当前 HEAD 的 GA run 还没把日志搬进来」可以念成一句确定的
+ * 事实（附上列表里现有的 sha），而不是退化成链路末尾那个含糊的「退回 GitHub」。
+ *
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, sha?:string|null}} io
+ * @returns {{
+ *   listed: boolean,
+ *   shas: string[],
+ *   meta: {run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null,
+ *   text: string | null,
+ *   failed: "none" | "no-marker" | "sha-mismatch" | "attachment" | "payload",
+ * }}
+ *   `failed` 的词表就是「没读到」的四种真相：`none` 才是读到了；`no-marker` 连一条 relay
+ *   都没有；`sha-mismatch` 有 relay 但没有这一笔的；`attachment` / `payload` 是读失败。
+ */
+export function resolveRelayLogs(io) {
+  const { hits, read } = listRelayComments(io.run, io.slug, io.number);
+  const want = normalizeSha(io.sha);
+  const seen = pickRelayForSha(hits, want ?? "").shas;
+  if (hits.length === 0) {
+    return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null };
+  }
+  if (want === null) {
+    /* 没有 sha 判据时按「最新一条」读（#3437 原行为），这时不判 mismatch。 */
+    const meta = hits.at(-1) ?? null;
+    if (!meta) return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null };
+    return readOne(io, meta, seen, true);
+  }
+  const { match } = pickRelayForSha(hits, want);
+  if (!match) return { failed: "sha-mismatch", listed: read, meta: null, shas: seen, text: null };
+  return readOne(io, match, seen, true);
+}
+
+/**
+ * 读一条 marker 的附件并解码（`resolveRelayLogs` 的内层）。
+ *
+ * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string}} io
+ * @param {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}} meta marker
+ * @param {string[]} shas 列表里出现过的 sha（新→旧）
+ * @param {boolean} listed 评论列表读到了没有
+ * @returns {{listed:boolean, shas:string[], meta:any, text:string|null, failed:"none"|"attachment"|"payload"}}
+ */
+function readOne(io, meta, shas, listed) {
+  const b64 = readRelayAttachment(io.run, io.slug, meta.assetPath);
+  if (!b64) return { failed: "attachment", listed, meta, shas, text: null };
+  const text = decodeRelayPayload(b64);
+  if (!text) return { failed: "payload", listed, meta, shas, text: null };
+  return { failed: "none", listed, meta, shas, text };
 }
 
 /** marker 字符串再导出一份，给调用方拼「CNB 侧缺席」的诊断行用。 */
