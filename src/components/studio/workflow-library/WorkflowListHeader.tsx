@@ -13,15 +13,13 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { textHandler } from "~/lib/form-props";
 import type { DataLocationId } from "~/lib/data-location/data-locations";
 
-import {
-  formatStorageUsage,
-  formatStorageUsageDetail,
-  type StorageUsage,
-} from "./workflow-library-config";
+import { formatStorageUsageDetail, type StorageUsage } from "./workflow-library-config";
 import { WorkflowBatchToggle } from "./WorkflowBatchBar";
 
 function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsage }) {
-  const summary = formatStorageUsage(usage);
+  /* 列表头只报「这一落点共几个」（#5908）：用途分堆的明细已由树的分组标题
+     承担，再抄一遍会让同一份计数在同一屏出现两次。完整明细仍在悬浮说明里。 */
+  const summary = usage.total === 0 ? "暂无工作流" : `共 ${String(usage.total)} 个`;
   return (
     <p className="flex min-w-0 items-center gap-1.5">
       <DataLocationBadge id={id} />

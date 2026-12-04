@@ -105,41 +105,49 @@ export function WorkflowLibraryHeader({
           typeCounts={typeCounts}
           typeFilter={typeFilter}
         />
-        <SelectMenu
-          className="w-auto min-w-28 shrink-0 gap-x-1 rounded-full px-3 py-1 text-xs"
-          labels={Object.fromEntries(SORT_OPTIONS.map((key) => [key, SORT_LABELS[key]]))}
-          onChange={(v) => {
-            if (isSortBy(v)) {
-              onSortByChange(v);
-            }
-          }}
-          options={SORT_OPTIONS}
-          popoverMinWidth={140}
-          value={sortBy}
-        />
-        <Button
-          aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
-          className="border-border-strong text-ink-strong hover:bg-subtle h-auto shrink-0 rounded-full px-2 py-1.5 text-xs"
-          onClick={onSortDirToggle}
-          variant="outline"
-        >
-          <ArrowUpDown aria-hidden="true" data-icon="inline-start" size={13} />
-          <span className="ml-1">{sortDir === "asc" ? "升序" : "降序"}</span>
-        </Button>
+        {/* 排序 + 方向是一组（#5908）：收进同一枚浅底胶囊，不再两枚描边按钮
+            与筛选下拉抢同一档视觉权重。 */}
+        <div className="border-border-subtle bg-subtle flex shrink-0 items-center gap-0.5 rounded-full border p-0.5">
+          <SelectMenu
+            className="w-auto min-w-24 shrink-0 gap-x-1 rounded-full border-0 bg-transparent px-2.5 py-1 text-xs shadow-none"
+            labels={Object.fromEntries(SORT_OPTIONS.map((key) => [key, SORT_LABELS[key]]))}
+            onChange={(v) => {
+              if (isSortBy(v)) {
+                onSortByChange(v);
+              }
+            }}
+            options={SORT_OPTIONS}
+            popoverMinWidth={140}
+            value={sortBy}
+          />
+          <Button
+            aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
+            className="text-ink-muted hover:text-ink hover:bg-surface-1 h-auto shrink-0 rounded-full px-2 py-1 text-xs"
+            onClick={onSortDirToggle}
+            variant="ghost"
+          >
+            <ArrowUpDown aria-hidden="true" data-icon="inline-start" size={13} />
+            <span className="ml-1">{sortDir === "asc" ? "升序" : "降序"}</span>
+          </Button>
+        </div>
       </div>
 
-      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-        <Button className={HEADER_ACTION_OUTLINE_BTN} onClick={onToggleAnimePack} variant="outline">
+      <div className="border-border-subtle ml-auto flex shrink-0 flex-wrap items-center gap-2 border-l pl-3">
+        {/* 导入相关是次一级动作（#5908）：主按钮保留描边，其余两枚降为幽灵档，
+            不与筛选 / 排序争夺注意力。 */}
+        <Button
+          className="text-ink-muted hover:text-ink h-auto shrink-0 rounded-full px-2.5 py-1 text-xs"
+          onClick={onToggleAnimePack}
+          variant="ghost"
+        >
           <Sparkles data-icon="inline-start" size={13} />
           漫剧工作流包
         </Button>
-        {/* 导入按钮与右侧两枚动作按钮同款（ISSUE #3759）：描边 + 弱底，不再单独
-            用实心品牌色抬高。 */}
         <Button className={HEADER_ACTION_OUTLINE_BTN} onClick={onToggleImport} variant="outline">
           <FolderInput data-icon="inline-start" size={13} />
           导入工作流
         </Button>
-        <CustomNodesSettings />
+        <CustomNodesSettings tone="quiet" />
       </div>
     </div>
   );
