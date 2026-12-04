@@ -13186,7 +13186,8 @@ GitHub 上。过去要人工登录点开 run —— 本地 CLI 没有入口，CI
 GA 日志回读收进 ship（与 `--diagnose` / `--stage-log` 同一档「与主流程互斥、一次只做一件」；§12.20）：
 
 ```bash
-pnpm ship --gh-logs 3195                         # PR 号：从 repository_dispatch 触发表里挑该 PR 最近的红 run
+pnpm ship --gh-logs 3195                         # PR 号：只读「当前 HEAD 那一笔」的 relay（#5890）
+pnpm ship --gh-logs sha:61f010df                 # 提交：按 head_sha 直取这一笔的 run（#5890）
 pnpm ship --gh-logs run:4242                     # run id：直取
 pnpm ship --gh-logs https://github.com/.../actions/runs/4242
 pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触发那一跳），一条平台写动作都不发
@@ -13194,7 +13195,22 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
 
 - **自动触发**：ship 轮询读到 build 红（含被它折算的 `blocked` 下游失败项）时，自动按 PR 号回读一次；
   `--gh-logs` 是「不必等判红」的显式入口。裸数字按位数判（≥6 位当 run id，否则当 PR 号），
-  `run:` / `pr:` 可消歧。
+  `run:` / `pr:` / `sha:` 可消歧。
+- **只读「这一笔提交」的日志（ISSUE #5890）**：同一张 PR 上会累积多条 relay 评论，每条属于
+  **它自己那一笔提交**；只取「最新一条 marker」时，HEAD 换了而 GA 还没搬完，读到的就是上一笔
+  sha 的日志 —— 「当前 HEAD 红了、日志却对不上」于是变成一句无法归因的读数（#5890 现场：
+  四个 build 连续 GA 回调 error，`--gh-logs pr:5868` 每次都返回 `bdae1455` 那条旧 run）。
+  现在 `pr:` 形态自动把本地 HEAD 当目标 sha（执行者在 `ship-standalone.mjs`，显式 `sha:` 优先），
+  命中时先念一行身份读数（`run <id> · sha <短 sha> · 与目标 sha 一致/不一致`；没给 sha 判据时
+  也明说「读到的是最新一条 relay，未必属于当前 HEAD」），**不一致时明说「当前 HEAD 无可用 GA
+  日志附件」并列出列表里现有的 sha**，且不退回 GitHub 链路替它猜同一笔旧提交。
+  新增的 `sha:<sha>` 形态按提交直取：CNB 站内先按 sha 挑 marker（`pickRelayForSha`，短 sha
+  比前缀），缺席再在 GA 的 `workflow_runs` 列表里按 `head_sha` 逐字比出这一笔的 run
+  （刻意**不**复用 `selectRunForPr` —— 那个问的是「这张 PR 最近红的哪一跑」），两步都没有就报
+  「当前提交无可用 GA 日志」（是「读到了，确实没有」，不是「取不到」）。
+  本地读者多出来的那一口是 `ship-ga-logs-cnb.mjs` 的 `resolveRelayLogs`：它把「没读到」分型成
+  `no-marker` / `sha-mismatch` / `attachment` / `payload` 四态 —— 合成一个 `null` 时这四件事
+  长得一样，而「该发起搬运」「该说没有」「读失败」要走三条不同的路。
 - **判绿按需档（#3667 后续，§12.20）**：`--gh-logs pr:<号>` 的 `pr:` 形态在 CNB 侧**连 relay
   marker 都没有**时（判绿的 run 没有失败 job ⇒ #3437 的 relay 一条评论都不写），会自己代发一次
   `cnb build start-build --event api_trigger_ga_logs --env GA_LOG_PR_NUMBER=<号> --sync false`，
@@ -13228,10 +13244,10 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
 - 脱敏在打印与落盘之前：精确令牌值、`ghp_…` / `github_pat_…`，以及日志里的 `KEY=value`
   与 `{"key":"value"}` 的 env/secret 形状，一律 `<redacted>`（硬规则 17）。
 
-回归在 `tests/ship-gh-logs.test.ts`（判红 / 无令牌 / 超长 / 取数失败 / `run:` `pr:` 两种写法 /
-四条归因 / ⑥ 按需档一条命令闭环）、`tests/ship-ga-logs-on-demand.test.ts`（触发 argv 与 `.cnb.yml`
+回归在 `tests/ship-gh-logs.test.ts`（判红 / 无令牌 / 超长 / 取数失败 / `run:` `pr:` `sha:` 三种写法 /
+四条归因 / ⑥ 按需档一条命令闭环 / ⑦ 按 sha 只读这一笔、旧 sha 不冒充）、`tests/ship-ga-logs-on-demand.test.ts`（触发 argv 与 `.cnb.yml`
 事件同源、只认 `sn`、旧评论不冒充、超时给「没结论」、dry-run 零写）与
-`tests/ship-ga-logs-cnb.test.ts`（站内读回三跳）。
+`tests/ship-ga-logs-cnb.test.ts`（站内读回三跳 / ⑤ 按 sha 挑 marker 与四态「没读到」）。
 
 #### 13.10.14 等 CI 那一格不要空等：那一轮改动的**回顾**（ISSUE #2454）
 
