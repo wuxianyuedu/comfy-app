@@ -1,5 +1,5 @@
 // 项目主页取数（#5947）：失败要有 error 且 loading 能复位，重试成功后回到可展示状态。
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProductionData, ProductionReadOutcome } from "~/lib/production/production-client";
@@ -54,9 +54,7 @@ describe("useProjectHome 的取数结论（#5947）", () => {
     });
     const { result } = renderHook(() => useProjectHome());
 
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-    });
+    await expect.poll(() => result.current.loading).toBe(false);
     expect(result.current.error).toBe("");
     expect(result.current.overview.hasScript).toBe(true);
     expect(result.current.overview.shotCount).toBe(1);
@@ -66,9 +64,7 @@ describe("useProjectHome 的取数结论（#5947）", () => {
     client.outcome.mockResolvedValue({ ok: false });
     const { result } = renderHook(() => useProjectHome());
 
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-    });
+    await expect.poll(() => result.current.loading).toBe(false);
     expect(result.current.error).toContain("项目状态没读到");
     expect(result.current.error).toContain("重试");
   });
@@ -77,9 +73,7 @@ describe("useProjectHome 的取数结论（#5947）", () => {
     client.outcome.mockResolvedValueOnce({ ok: false });
     const { result } = renderHook(() => useProjectHome());
 
-    await waitFor(() => {
-      expect(result.current.error).not.toBe("");
-    });
+    await expect.poll(() => result.current.error).not.toBe("");
 
     client.outcome.mockResolvedValueOnce({
       ok: true,
@@ -98,9 +92,7 @@ describe("useProjectHome 的取数结论（#5947）", () => {
     client.outcome.mockRejectedValue(new Error("unexpected"));
     const { result } = renderHook(() => useProjectHome());
 
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-    });
+    await expect.poll(() => result.current.loading).toBe(false);
     expect(result.current.error).toContain("项目状态没读到");
   });
 });
