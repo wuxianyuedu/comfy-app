@@ -16,6 +16,8 @@ import { Input } from "~/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { PageHeader } from "~/components/ui/page-header";
+import { Skeleton } from "~/components/ui/skeleton";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectChip } from "~/components/ui/select-chip";
 import type { ReferenceRole } from "~/components/studio/assets/reference-recipe";
@@ -96,14 +98,33 @@ export function ReferenceLibrary() {
           />
 
           {c.loading ? (
-            <p className="text-ink-muted py-8 text-center text-sm">载入中…</p>
+            <div
+              aria-label="正在加载参考素材"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
+              role="status"
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <div
+                  className="border-border bg-subtle flex flex-col gap-1 rounded-xl border p-1.5"
+                  key={i}
+                >
+                  <Skeleton className="aspect-square rounded-lg" />
+                  <Skeleton className="h-3 w-3/4" />
+                  <div className="flex gap-1">
+                    {[0, 1, 2].map((j) => (
+                      <Skeleton className="h-6 flex-1 rounded-md" key={j} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : c.items.length === 0 ? (
             <EmptyState
               action={
                 c.q.trim() === "" ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <Button onClick={c.refresh} size="sm" variant="outline">
-                      <RefreshCcw className="size-3.5" data-icon="inline-start" />
+                      <RefreshCcw className="size-4" data-icon="inline-start" />
                       刷新
                     </Button>
                     <Button
@@ -114,7 +135,7 @@ export function ReferenceLibrary() {
                       size="sm"
                       variant="outline"
                     >
-                      <FolderOpen className="size-3.5" data-icon="inline-start" />
+                      <FolderOpen className="size-4" data-icon="inline-start" />
                       {c.revealing ? "打开中…" : "打开数据目录"}
                     </Button>
                   </div>
@@ -143,11 +164,13 @@ export function ReferenceLibrary() {
                       src={item.localPath}
                     />
                   </div>
-                  <p className="text-ink-faint text-2xs truncate">{item.name}</p>
+                  <TruncatedText className="text-ink-faint text-2xs truncate">
+                    {item.name}
+                  </TruncatedText>
                   <div className="flex gap-1">
                     {(["portrait", "costume", "pose"] as const).map((role) => (
                       <Button
-                        className="text-2xs size-auto h-auto px-1.5 py-0.5"
+                        className="text-2xs px-1.5"
                         key={role}
                         onClick={() => {
                           c.assign(role, item);
@@ -191,7 +214,7 @@ export function ReferenceLibrary() {
                 type="button"
                 variant="ghost"
               >
-                <Copy className="size-3.5" data-icon="inline-start" />
+                <Copy className="size-4" data-icon="inline-start" />
                 复制提示词
               </Button>
               <Button
@@ -229,11 +252,11 @@ export function ReferenceLibrary() {
                           src={slot.localPath}
                         />
                       </Button>
-                      <span className="text-ink-muted min-w-0 flex-1 truncate text-xs">
+                      <TruncatedText className="text-ink-muted min-w-0 flex-1 truncate text-xs">
                         {slot.label}
-                      </span>
+                      </TruncatedText>
                       <Button
-                        className="size-auto h-auto px-1.5"
+                        className="px-1.5"
                         onClick={() => {
                           c.clearSlot(role);
                         }}
@@ -281,7 +304,7 @@ export function ReferenceLibrary() {
                   type="button"
                   variant="outline"
                 >
-                  <Download className="size-3.5" data-icon="inline-start" />
+                  <Download className="size-4" data-icon="inline-start" />
                   下载
                 </Button>
                 <Button
@@ -292,7 +315,7 @@ export function ReferenceLibrary() {
                   type="button"
                   variant="outline"
                 >
-                  <FolderOpen className="size-3.5" data-icon="inline-start" />
+                  <FolderOpen className="size-4" data-icon="inline-start" />
                   打开目录
                 </Button>
                 <Button
@@ -304,7 +327,7 @@ export function ReferenceLibrary() {
                   type="button"
                   variant="outline"
                 >
-                  <RotateCcw className="size-3.5" data-icon="inline-start" />
+                  <RotateCcw className="size-4" data-icon="inline-start" />
                   再生成
                 </Button>
               </div>
