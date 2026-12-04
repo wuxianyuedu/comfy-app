@@ -59,6 +59,8 @@ export type ModelTreeEntry = {
   modelName: string;
   /** 来源目录；同一模型同一模式可同时有磁盘 / 官方 / 云端多片叶子。 */
   source: ModelTreeSource;
+  /** 所属供应商（#5896）：对话模型按用途布局时用它做二级目录。 */
+  supplier?: string;
   /** 候选取值（candidateValue）。 */
   value: string;
 };
@@ -93,6 +95,9 @@ export function modelTreeEntriesForKind(args: {
       local: candidate.local,
       modelName: candidateModelName(candidate),
       source: candidate.workflow?.source ?? (candidate.local ? "local" : "remote"),
+      ...(candidate.supplier !== null && candidate.supplier !== undefined
+        ? { supplier: candidate.supplier }
+        : {}),
       value: candidateValue(candidate),
     } satisfies Omit<ModelTreeEntry, "mode">;
     if (candidate.workflow !== undefined) {
@@ -129,6 +134,8 @@ export type ModelTreeNode = {
   mode?: string;
   modelName?: string;
   source?: ModelTreeSource;
+  /** 供应商分组名（#5896）：对话模型按用途布局时的二级目录。 */
+  supplier?: string;
 };
 
 /** 分组节点右侧计数的口径（#5712）：同一个模型的磁盘 / 官方 / 云端副本是
@@ -214,6 +221,68 @@ function buildSourceNodes(
   });
 }
 
+/** 图片 / 视频「按用途」布局：来源不再单独占一层（#5896）。同模型同模式下
+ *  单一来源直接把模型叶挂上来；多来源才用来源分组消歧。这样截图里
+ *  「图片 › 文生图 › 模型 › 官方 › 模型」的五级压到四级，点「官方」直接打开工作流。 */
+function buildSourceAsLeafNodes(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  keyPrefix: string,
+): Array<ModelTreeNode> {
+  return TREE_SOURCES.flatMap((source) => {
+    const sourceEntries = entries.filter((entry) => entry.source === source.id);
+    if (sourceEntries.length === 0) {
+      return [];
+    }
+    const values = new Set(sourceEntries.map((entry) => entry.value));
+    if (values.size === 1) {
+      /* 单一取值：来源层与模型叶合并为一片可点叶子，标签显示来源名。 */
+      const entry = sourceEntries[0];
+      if (entry === undefined) {
+        return [];
+      }
+      const key = `${keyPrefix}source:${source.id}:leaf:${entry.value}`;
+      return [
+        {
+          ...leafNode(entry, key),
+          label: sourceLabel(source.id),
+          source: source.id,
+        } satisfies ModelTreeNode,
+      ];
+    }
+    return [buildSourceNode(source.id, sourceEntries, keyPrefix)];
+  });
+}
+
+/** 对话「按用途」布局：用途下没有模式层，二级目录直接用供应商（#5896）。
+ *  供应商缺失时回落到来源名（本地 / 远端），不丢分组、也不造空壳。 */
+function buildSupplierNodes(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  keyPrefix: string,
+): Array<ModelTreeNode> {
+  const groups = new Map<string, Array<ModelTreeEntry>>();
+  for (const entry of entries) {
+    const name = entry.supplier ?? sourceLabel(entry.source);
+    const list = groups.get(name);
+    if (list === undefined) {
+      groups.set(name, [entry]);
+    } else {
+      list.push(entry);
+    }
+  }
+  return [...groups.entries()].flatMap(([supplier, groupEntries]) => {
+    const supplierKey = `${keyPrefix}supplier:${supplier}`;
+    return [
+      {
+        children: dedupeLeaves(groupEntries, (entry) => `leaf:${supplierKey}:${entry.value}`),
+        key: supplierKey,
+        kind: "chat",
+        label: supplier,
+        supplier,
+      } satisfies ModelTreeNode,
+    ];
+  });
+}
+
 /**
  * 同一父节点下按模型名聚合，再在模型下按来源分目录。
  *
@@ -225,7 +294,13 @@ function buildSourceNodes(
 function buildModelNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
-  collapseSingleSource: boolean,
+  /**
+   * 按用途布局里的来源层如何收起：
+   * - `collapse`（#5891，对话）：单一来源时整层去掉，叶子直接挂模型下；
+   * - `asLeaf`（#5896，图片 / 视频）：单一来源时来源自己变成一片可点叶子；
+   * - `keep`（按来源 / 按模型布局）：保留来源分组。
+   */
+  sourceMode: "collapse" | "asLeaf" | "keep",
 ): Array<ModelTreeNode> {
   const groups = new Map<string, Array<ModelTreeEntry>>();
   for (const entry of entries) {
@@ -243,7 +318,7 @@ function buildModelNodes(
     }
     const modelKey = `${keyPrefix}model:${modelName}`;
     const sources = new Set(groupEntries.map((entry) => entry.source));
-    if (collapseSingleSource && sources.size === 1) {
+    if (sourceMode === "collapse" && sources.size === 1) {
       return [
         {
           children: dedupeLeaves(groupEntries, (entry) => `leaf:${modelKey}:${entry.value}`),
@@ -256,7 +331,10 @@ function buildModelNodes(
     }
     return [
       {
-        children: buildSourceNodes(groupEntries, `${modelKey}:`),
+        children:
+          sourceMode === "asLeaf"
+            ? buildSourceAsLeafNodes(groupEntries, `${modelKey}:`)
+            : buildSourceNodes(groupEntries, `${modelKey}:`),
         key: modelKey,
         kind: first.kind,
         label: modelName,
@@ -267,14 +345,17 @@ function buildModelNodes(
 }
 
 /**
- * 用途 → 模式 → 模型 → 来源（单来源且本布局按用途时折叠来源层）；
- * 对话没有模式层，模型直接挂在用途下。
- * `collapseSingleSource` 由布局入口给：按用途 = true、按来源 = false。
+ * 按用途布局（#5896）：
+ * - 对话没有模式层，二级目录直接用供应商（`buildSupplierNodes`），三级直接是模型；
+ * - 图片 / 视频 = 用途 → 模式 → 模型 → 来源（单一来源收成可点叶，四级直达工作流）。
+ *
+ * `forSourceLayout=true` 时（「按来源」布局的组内）保留原口径：对话按模型、来源层
+ * 不折叠 —— 那一路的来源已是顶层骨架，不套用按用途的升层规则。
  */
 function buildKindNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
-  collapseSingleSource: boolean,
+  forSourceLayout: boolean,
 ): Array<ModelTreeNode> {
   const nodes: Array<ModelTreeNode> = [];
   for (const kind of MODEL_TEST_KINDS) {
@@ -285,7 +366,9 @@ function buildKindNodes(
     const kindKey = `${keyPrefix}kind:${kind}`;
     const children: Array<ModelTreeNode> =
       kind === "chat"
-        ? buildModelNodes(kindEntries, `${kindKey}:`, collapseSingleSource)
+        ? forSourceLayout
+          ? buildModelNodes(kindEntries, `${kindKey}:`, "keep")
+          : buildSupplierNodes(kindEntries, `${kindKey}:`)
         : generativeModeCodes(kind).flatMap((code) => {
             const modeEntries = kindEntries.filter((entry) => entry.mode === code);
             if (modeEntries.length === 0) {
@@ -293,7 +376,11 @@ function buildKindNodes(
             }
             return [
               {
-                children: buildModelNodes(modeEntries, `${kindKey}:${code}:`, collapseSingleSource),
+                children: buildModelNodes(
+                  modeEntries,
+                  `${kindKey}:${code}:`,
+                  forSourceLayout ? "keep" : "asLeaf",
+                ),
                 key: `${kindKey}:${code}`,
                 kind,
                 label: workflowTypeLabel(code),
@@ -316,7 +403,7 @@ function buildSourceTree(entries: ReadonlyArray<ModelTreeEntry>): Array<ModelTre
     const sourceKey = `source:${source.id}`;
     return [
       {
-        children: buildKindNodes(sourceEntries, `${sourceKey}:`, false),
+        children: buildKindNodes(sourceEntries, `${sourceKey}:`, true),
         key: sourceKey,
         label: source.label,
         source: source.id,
@@ -388,8 +475,8 @@ export function buildModelTree(
   if (layout === "model") {
     return buildModelNameTree(entries);
   }
-  /* 按用途布局：来源是派生分组而非分类骨架，单来源时折叠（#5891）。 */
-  return buildKindNodes(entries, "", true);
+  /* 按用途布局（#5896）：对话二级用供应商、图片 / 视频单一来源收成可点叶。 */
+  return buildKindNodes(entries, "", false);
 }
 
 /* ── 搜索 / 收藏 / 最近使用（#5717）────────────────────────────────────── */

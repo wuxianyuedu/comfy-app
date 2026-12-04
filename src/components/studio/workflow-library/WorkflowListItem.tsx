@@ -8,7 +8,6 @@ import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
 import { cn } from "~/lib/utils";
-import { formatLocalStamp } from "~/lib/time-format";
 import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import {
   deriveFormatFlags,
@@ -16,29 +15,6 @@ import {
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
-
-/** 同名消歧行的路径段：只显示文件名，完整路径进 Hint（#5878）。此前显示末两段
- *  `…/workflows/xxx.json`，在窄侧栏里被截成看不懂的一长串。 */
-function shortPathLabel(sourcePath: string | null | undefined): string | null {
-  if (typeof sourcePath !== "string" || sourcePath.trim() === "") {
-    return null;
-  }
-  const normalized = sourcePath.replaceAll("\\", "/");
-  const parts = normalized.split("/").filter(Boolean);
-  return parts.at(-1) ?? normalized;
-}
-
-/** 同名消歧行的修改时间：走展示时间格式化的唯一出口，去掉宿主 locale 的长格式。 */
-function mtimeLabel(sec: number | null | undefined): string | null {
-  if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0) {
-    return null;
-  }
-  const date = new Date(sec * 1000);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return formatLocalStamp(date);
-}
 
 /**
  * 树叶子行：名称 + 类型 + 状态徽标 + 来源，全部同一行。徽标一律 `shrink-0`，
@@ -81,12 +57,11 @@ export function WorkflowListItem({
     paramMap: workflow.paramMap ?? null,
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
-  const shortPath = shortPathLabel(workflow.sourcePath);
-  const modified = mtimeLabel(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
   const disambiguate = sameNameCount > 1;
 
   return (
     <div
+      aria-label={workflow.name}
       aria-level={level}
       aria-selected={selected}
       className={cn(
@@ -176,7 +151,10 @@ export function WorkflowListItem({
             </span>
           </Hint>
           {disambiguate && (
-            <ListBadge title={`同名 ${sameNameCount} 份，可通过路径或时间区分`} tone="warning">
+            <ListBadge
+              title={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}
+              tone="warning"
+            >
               同名 {sameNameCount}
             </ListBadge>
           )}
@@ -210,28 +188,6 @@ export function WorkflowListItem({
           )}
           <SourceTag source={workflow.source} />
         </div>
-        {disambiguate && (shortPath !== null || modified !== null) && (
-          <div
-            aria-label={`同名工作流区分信息：${[
-              shortPath === null ? "" : `文件 ${shortPath}`,
-              modified === null ? "" : `修改于 ${modified}`,
-              `标识 ${workflow.id.slice(0, 8)}`,
-            ]
-              .filter(Boolean)
-              .join("，")}`}
-            className="text-ink-faint text-2xs flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
-          >
-            {shortPath !== null && (
-              <Hint label={`完整路径：${workflow.sourcePath ?? ""}`}>
-                <span className="text-ink-muted min-w-0 truncate">
-                  文件 <span className="font-mono">{shortPath}</span>
-                </span>
-              </Hint>
-            )}
-            {modified !== null && <span className="shrink-0 tabular-nums">修改于 {modified}</span>}
-            <span className="shrink-0 font-mono">标识 {workflow.id.slice(0, 8)}</span>
-          </div>
-        )}
       </div>
     </div>
   );

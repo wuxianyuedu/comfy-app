@@ -72,7 +72,7 @@ import {
   type ModeTab,
   type TestCandidate,
 } from "../model-test-config";
-import { workflowModeDefaults } from "../model-test-defaults";
+import { useWorkflowModeDefaults } from "./use-workflow-mode-defaults";
 
 /** 空适配器索引的稳定引用：查询数据未到时兜底，让 useMemo 依赖不逐渲染变化。 */
 const EMPTY_ADAPTERS_BY_MODEL: AdaptersByModel = {};
@@ -249,6 +249,17 @@ export function useTestCatalog(args: {
   const { kind, mode, selectedModel, trpc } = args;
   const queryClient = useQueryClient();
   const configQ = useQuery(trpc.llm.configGet.queryOptions());
+  /* 供应商名（#5896）：设置页的 providersGet 给出 provider.id → name，远端候选
+   * 的 providerId 映射成供应商名，供对话模型树做二级分组。缺这个查询时（如失败）
+   * 候选仍返回，只是不分组到供应商下 —— 不把「取不到名字」误判成「没有候选」。 */
+  const providersQ = useQuery(trpc.llm.providersGet.queryOptions());
+  const supplierByProviderId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of providersQ.data?.providers ?? []) {
+      map.set(p.id, p.name);
+    }
+    return map;
+  }, [providersQ.data]);
   /* 设置页配置的候选（extraModels：字符串 = 本地 Ollama，对象 = 远端模型）。
    * 拆分与归一走 `splitExtraModels`（#4823）：与工坊下拉 / 设置页同一次实现，
    * kind 白名单、空名丢弃这些读边界口径在库里只有一个答案，本处不再手搓。 */
@@ -268,6 +279,9 @@ export function useTestCatalog(args: {
         baseUrl: e.baseUrl ?? null,
         capabilities: parseCapabilities(e.capabilities ?? []),
         local: false,
+        ...(e.providerId !== null && e.providerId !== undefined
+          ? { supplier: supplierByProviderId.get(e.providerId) ?? null }
+          : {}),
       })),
     ];
     /* 对话候选兜底（#4823）：设置页把「当前生效主模型」排除在 extraModels 外
@@ -299,12 +313,21 @@ export function useTestCatalog(args: {
         const resolved =
           remoteEntry?.baseUrl ?? (typeof raw.baseUrl === "string" ? raw.baseUrl : null);
         if (resolved !== null && resolved.trim() !== "") {
-          pool.push({ name: trimmed, kind: "chat", baseUrl: resolved, local: false });
+          const providerId = remoteEntry?.providerId;
+          pool.push({
+            name: trimmed,
+            kind: "chat",
+            baseUrl: resolved,
+            local: false,
+            ...(providerId !== null && providerId !== undefined
+              ? { supplier: supplierByProviderId.get(providerId) ?? null }
+              : {}),
+          });
         }
       }
     }
     return pool;
-  }, [configQ.data]);
+  }, [configQ.data, supplierByProviderId]);
 
   /* 工作流提供的图片 / 视频模型（#4080 评论 4）：工作流库条目是「本地模型」
    * 的第二种形态。与工坊「生成资源」下拉同一份来源（fetchWorkshopWorkflows）
@@ -459,42 +482,6 @@ export function useTestCatalog(args: {
     selectedCandidate,
     workflowsReady: workflowsQ.isSuccess || workflowsQ.isError,
   };
-}
-
-/** 本地工作流候选的详情查询与**模式默认值**播种（ISSUE #4633）。
- *
- * 从 useModelTest 拆出（§12.13：宿主函数越过 400 行硬闸）：这一簇只读
- * `workflow.detailFull`（富化视图）并把 `workflowModeDefaults` 的结果缓存成
- * memo——端口的 defaultValue 要取**图内当前控件值**，原始行里的 IO 列可能是
- * 作者勾选时的旧存档（没有 defaultValue）。
- * `workflowDefaultsReady`：详情 settle（成功 / 失败）前为 false，调用方在此
- * 期间不摆任何默认（打开瞬间的「通用默认 → 工作流默认」闪烁即源于此）。 */
-function useWorkflowModeDefaults(
-  selectedCandidate: TestCandidate | null,
-  mode: string,
-): { workflowDefaults: ModelTestValues; workflowDefaultsReady: boolean } {
-  const trpc = useTRPC();
-  const workflowDetailQ = useQuery(
-    trpc.workflow.detailFull.queryOptions(
-      { id: selectedCandidate?.workflow?.id ?? "" },
-      { enabled: selectedCandidate?.workflow !== undefined },
-    ),
-  );
-  const workflowDefaults = useMemo<ModelTestValues>(() => {
-    if (selectedCandidate?.workflow === undefined) {
-      return {};
-    }
-    const detail = workflowDetailQ.data;
-    if (detail === null || detail === undefined) {
-      return {};
-    }
-    return workflowModeDefaults({ io: detail.workflowIO, mode, paramMap: detail.paramMap });
-  }, [mode, selectedCandidate?.workflow, workflowDetailQ.data]);
-  const workflowDefaultsReady =
-    selectedCandidate?.workflow === undefined ||
-    workflowDetailQ.isSuccess === true ||
-    workflowDetailQ.isError === true;
-  return { workflowDefaults, workflowDefaultsReady };
 }
 
 // 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
