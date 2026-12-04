@@ -115,6 +115,15 @@ describe("UIKitGallery", () => {
     }
   });
 
+  it("左侧导航给当前分区 aria-current=location（#5946）", () => {
+    render(<UIKitGallery />);
+    const nav = screen.getByRole("navigation", { name: "控件分类" });
+    const current = nav.querySelector('a[aria-current="location"]');
+    expect(current).not.toBeNull();
+    expect(current?.getAttribute("href")).toBe(`#${UI_KIT_CATEGORIES[0].id}`);
+    expect(current?.className).toContain("u-selection");
+  });
+
   /** ISSUE #4125：大标题去掉 —— 唯一 h1 以 sr-only 留在 DOM（读屏可跳转），无可见 h1。 */
   it("页头标题仅读屏可见，页面只有一个 h1", () => {
     const { container } = render(<UIKitGallery />);
