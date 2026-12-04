@@ -175,3 +175,40 @@ describe("ReferenceLoaderPresetModal 的 V3 控件（#4404）", () => {
     }
   });
 });
+
+/* #5989：超长文本看全、名称输入不挡装载链、图标统一 size-4。 */
+describe("ReferenceLoaderPresetModal — 看全 / 主次 / 图标档（#5989）", () => {
+  it("左列预设名带悬浮看全（Hint tooltip 触发器），不再是裸 truncate span", async () => {
+    renderModal();
+    const name = await screen.findByText("缩放对齐（4MP → 32 倍数）");
+    expect(name.dataset.slot).toBe("tooltip-trigger");
+  });
+
+  it("装载链步骤类名带悬浮看全", async () => {
+    renderModal();
+    await screen.findByLabelText("预设名称");
+    const step = screen.getByText("ResizeImageMaskNode");
+    expect(step.dataset.slot).toBe("tooltip-trigger");
+  });
+
+  it("预设名称输入排在装载链之后（新建后第一眼是 LoadImage + 加节点）", async () => {
+    renderModal();
+    const loadImage = await screen.findByText("加载图像 (LoadImage)");
+    const nameInput = await screen.findByLabelText("预设名称");
+    /* nameInput 在文档流里位于 LoadImage 之后。 */
+    expect(
+      loadImage.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("新建 / 删除预设图标统一 size-4（16px）", async () => {
+    renderModal();
+    await screen.findByLabelText("预设名称");
+    const newBtn = screen.getByRole("button", { name: "新建预设" }).querySelector("svg");
+    expect(newBtn?.getAttribute("class") ?? "").toContain("size-4");
+    const delBtn = screen
+      .getByRole("button", { name: "删除预设 缩放对齐（4MP → 32 倍数）" })
+      .querySelector("svg");
+    expect(delBtn?.getAttribute("class") ?? "").toContain("size-4");
+  });
+});

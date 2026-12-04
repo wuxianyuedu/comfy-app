@@ -15,6 +15,7 @@ import { ChevronRight, Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
+import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectMenu } from "~/components/ui/select-menu";
@@ -130,6 +131,53 @@ function widgetsAfterSelectorChange(
   }
   out[name] = next;
   return out;
+}
+
+/** 左列一行预设：选中态 + 超长名看全（#5989 P2）+ 删除。抽成组件把弹窗壳
+ *  保持在函数长度硬闸内（规范 §12.13），不是靠注释分段绕闸。 */
+function PresetRow({
+  active,
+  onDelete,
+  onSelect,
+  preset,
+}: {
+  active: boolean;
+  onDelete: () => void;
+  onSelect: () => void;
+  preset: ReferenceLoaderPreset;
+}) {
+  return (
+    <div
+      className={`border-border flex items-center gap-1 rounded-lg border px-2 py-1.5 ${
+        active ? "border-primary bg-primary/5" : "bg-surface"
+      }`}
+    >
+      <Button
+        className="text-ink min-w-0 flex-1 justify-start px-1 text-left text-xs"
+        onClick={onSelect}
+        variant="ghost"
+      >
+        {/* 预设名可超长且无 maxLength（truncate 后无处看全，#5989 P2）——补 Hint 悬浮看全名。 */}
+        <Hint label={preset.name}>
+          <span className="block truncate">
+            {preset.name}
+            <span className="text-muted-foreground/60 text-3xs block">
+              {preset.steps.length === 0 ? "直连（无处理）" : `${preset.steps.length} 级处理`}
+            </span>
+          </span>
+        </Hint>
+      </Button>
+      <Button
+        aria-label={`删除预设 ${preset.name}`}
+        className="text-muted-foreground hover:text-destructive size-6 shrink-0"
+        onClick={onDelete}
+        size="icon"
+        variant="ghost"
+      >
+        <Trash2 className="size-4" data-icon="inline-start" />
+      </Button>
+    </div>
+  );
 }
 
 export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
@@ -285,43 +333,20 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
           {/* 左列：预设清单 */}
           <div className="border-border-subtle flex min-h-0 flex-col gap-2 overflow-y-auto border-r p-3">
             <Button className="w-full" onClick={createPreset} size="sm" variant="outline">
-              <Plus className="size-3.5" data-icon="inline-start" /> 新建预设
+              <Plus className="size-4" data-icon="inline-start" /> 新建预设
             </Button>
             {draft.map((preset) => (
-              <div
-                className={`border-border flex items-center gap-1 rounded-lg border px-2 py-1.5 ${
-                  preset.id === selectedId ? "border-primary bg-primary/5" : "bg-surface"
-                }`}
+              <PresetRow
+                active={preset.id === selectedId}
                 key={preset.id}
-              >
-                <Button
-                  className="text-ink min-w-0 flex-1 justify-start px-1 text-left text-xs"
-                  onClick={() => {
-                    setSelectedId(preset.id);
-                  }}
-                  variant="ghost"
-                >
-                  <span className="block truncate">
-                    {preset.name}
-                    <span className="text-muted-foreground/60 text-3xs block">
-                      {preset.steps.length === 0
-                        ? "直连（无处理）"
-                        : `${preset.steps.length} 级处理`}
-                    </span>
-                  </span>
-                </Button>
-                <Button
-                  aria-label={`删除预设 ${preset.name}`}
-                  className="text-muted-foreground hover:text-destructive size-6 shrink-0"
-                  onClick={() => {
-                    removePreset(preset.id);
-                  }}
-                  size="icon"
-                  variant="ghost"
-                >
-                  <Trash2 className="size-3.5" data-icon="inline-start" />
-                </Button>
-              </div>
+                onDelete={() => {
+                  removePreset(preset.id);
+                }}
+                onSelect={() => {
+                  setSelectedId(preset.id);
+                }}
+                preset={preset}
+              />
             ))}
             {draft.length === 0 && (
               <p className="text-muted-foreground/70 text-3xs">
@@ -336,19 +361,6 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
               <p className="text-muted-foreground text-xs">在左侧选择一个预设进行编辑。</p>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground shrink-0">预设名称</span>
-                  <Input
-                    aria-label="预设名称"
-                    className="h-8 flex-1 text-xs"
-                    onChange={(event) => {
-                      patchPreset({ name: event.target.value });
-                    }}
-                    type="text"
-                    value={selected.name}
-                  />
-                </div>
-
                 {/* 装载链可视化：LoadImage → 各级处理卡片 */}
                 <div className="border-border/60 bg-surface rounded-xl border p-3">
                   <p className="text-muted-foreground text-3xs mb-2">
@@ -368,9 +380,12 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                           <ChevronRight className="text-muted-foreground/50 my-auto size-4 shrink-0" />
                           <div className="border-border bg-panel w-52 rounded-lg border p-2">
                             <div className="mb-1 flex items-center justify-between gap-1">
-                              <p className="text-ink text-3xs truncate font-semibold">
-                                {def ? step.class : `${step.class}（类定义缺失）`}
-                              </p>
+                              {/* ComfyUI 类名常很长且 truncate 无出口（#5989 P2）——Hint 悬浮看全类名。 */}
+                              <Hint label={step.class}>
+                                <p className="text-ink text-3xs truncate font-semibold">
+                                  {def ? step.class : `${step.class}（类定义缺失）`}
+                                </p>
+                              </Hint>
                               <Button
                                 aria-label={`移除第 ${index + 1} 级 ${step.class}`}
                                 className="text-muted-foreground hover:text-destructive size-6 shrink-0"
@@ -380,7 +395,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                 size="icon"
                                 variant="ghost"
                               >
-                                <Trash2 className="size-3" data-icon="inline-start" />
+                                <Trash2 className="size-4" data-icon="inline-start" />
                               </Button>
                             </div>
                             {def ? (
@@ -496,7 +511,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                           size="sm"
                           variant="outline"
                         >
-                          + {className}
+                          <Plus className="size-4" data-icon="inline-start" /> {className}
                         </Button>
                       ))}
                     </div>
@@ -506,6 +521,22 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                       没有匹配的节点类（需要 ComfyUI 在线提供节点目录）。
                     </p>
                   )}
+                </div>
+
+                {/* 预设名称是元信息，挪到装载链之后（#5989 P2，§3.16.2 第 6 条）——
+                    「新建」已自动命名「装载预设 N」，用户第一眼应落在 LoadImage + 加节点，
+                    而不是被一个名称输入挡住。 */}
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-muted-foreground shrink-0">预设名称</span>
+                  <Input
+                    aria-label="预设名称"
+                    className="h-8 flex-1 text-xs"
+                    onChange={(event) => {
+                      patchPreset({ name: event.target.value });
+                    }}
+                    type="text"
+                    value={selected.name}
+                  />
                 </div>
 
                 <div className="flex items-center justify-end gap-2">
