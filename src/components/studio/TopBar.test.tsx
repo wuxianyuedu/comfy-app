@@ -141,7 +141,7 @@ describe("TopBar", () => {
         <TopBar active="home" onOpenSearch={onOpenSearch} onOpenSettings={vi.fn()} />
       </SidebarProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "全局搜索" }));
+    fireEvent.click(screen.getByRole("button", { name: "全局搜索 搜索 ⌘ K" }));
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
   });
 
