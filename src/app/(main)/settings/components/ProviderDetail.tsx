@@ -197,6 +197,7 @@ export function ProviderDetail({
         <h3 className="u-title">模型列表</h3>
         <span className="text-ink-fainter text-2xs tabular-nums">{models.length}</span>
         <Button
+          aria-label="添加模型到当前供应商"
           className="text-muted-foreground hover:text-ink text-2xs ml-auto rounded-md px-2"
           onClick={() => {
             d.openAddModel(provider.id);
