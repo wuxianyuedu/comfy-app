@@ -180,9 +180,9 @@ export function WorkflowLibraryFilters({
 
       <Hint label="管理模型标签库">
         <Button
-          className="border-border-strong text-ink-strong hover:bg-subtle h-auto shrink-0 gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+          className="text-ink-muted hover:text-ink h-auto shrink-0 gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap"
           onClick={onManageModels}
-          variant="outline"
+          variant="ghost"
         >
           <Icon className="size-3.5" data-icon="inline-start" name="tag" />
           管理模型

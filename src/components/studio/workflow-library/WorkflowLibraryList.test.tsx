@@ -174,9 +174,9 @@ describe("列表头：两个落点各带一行「里面是什么」的简述", (
     /* 两枚徽标还在（徽标仍只说落点，不说内容）。 */
     expect(screen.getByText("本机磁盘")).toBeInTheDocument();
     expect(screen.getByText("数据库")).toBeInTheDocument();
-    /* 各自一行简述：磁盘 2 个文生图；库里 2 个文生视频。 */
-    expect(screen.getByText("共 2 个 · 文生图 2")).toBeInTheDocument();
-    expect(screen.getByText("共 2 个 · 文生视频 2")).toBeInTheDocument();
+    /* 一行只报「这一落点共几个」；用途分堆已由树的分组标题承担（#5908），
+       完整明细仍在悬浮说明里。 */
+    expect(screen.getAllByText("共 2 个")).toHaveLength(2);
   });
 
   it("一个都没有时那一行说「暂无工作流」，不悬空", () => {
