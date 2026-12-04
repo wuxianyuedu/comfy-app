@@ -304,6 +304,7 @@ export function useSettingsPage(options?: {
    * 就绪前不发探测）。返回形状逐字段展开到 controller。 */
   const {
     dbStudioStatus,
+    dbStudioStatusError,
     dbStudioStarting,
     dbStudioStopping,
     dbStudioOpening,
@@ -311,6 +312,7 @@ export function useSettingsPage(options?: {
     startDbStudio,
     stopDbStudio,
     openDbStudio,
+    retryDbStudioStatus,
   } = useSettingsDbStudio({ statusQueriesEnabled, showFlash });
 
   /* ── 数据库备份 / 恢复（D6）：清单 + 手动备份 + 登记恢复 ──
@@ -321,6 +323,8 @@ export function useSettingsPage(options?: {
     appDataBackups,
     pending: pendingRestore,
     loading: backupListLoading,
+    backupListError,
+    retryBackupList,
     backupBusy,
     restoreBusy,
     importBusy,
@@ -467,9 +471,11 @@ export function useSettingsPage(options?: {
     comfyInstance,
     comfyStorage,
     dbStudioStatus,
+    dbStudioStatusError,
     dbStudioStarting,
     dbStudioStopping,
     dbStudioOpening,
+    retryDbStudioStatus,
     startDbStudio,
     stopDbStudio,
     openDbStudio,
@@ -477,6 +483,8 @@ export function useSettingsPage(options?: {
     appDataBackups,
     pendingRestore,
     backupListLoading,
+    backupListError,
+    retryBackupList,
     backupBusy,
     restoreBusy,
     importBusy,

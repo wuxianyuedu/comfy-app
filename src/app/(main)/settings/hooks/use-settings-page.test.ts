@@ -826,7 +826,7 @@ describe("useSettingsPage", () => {
     expect(result.current.saving).toBe(false);
   });
 
-  it("dbStudioStatus 查询失败 → dbStudioStatus 为 null，启动动作仍可用（#92 回归）", async () => {
+  it("dbStudioStatus 查询失败 → 状态为 null 且带错误原因，启动仍可用（#92 / #5965）", async () => {
     behavior = { dbStudioStatusError: "探测崩溃" };
     const { result } = renderHook(() => useSettingsPage(), {
       wrapper: makeWrapper(),
@@ -834,7 +834,8 @@ describe("useSettingsPage", () => {
     await expect.poll(() => result.current.drafts).not.toBeNull();
 
     await expect.poll(() => result.current.dbStudioStatus).toBeNull();
-    /* 状态降级为 null（等同「未运行」）：启动不被锁死，可正常发起 */
+    await expect.poll(() => result.current.dbStudioStatusError).toContain("探测崩溃");
+    /* 状态为 null 但启动不被锁死，可正常发起 */
     await act(async () => {
       await result.current.startDbStudio();
     });

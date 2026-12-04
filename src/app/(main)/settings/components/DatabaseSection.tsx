@@ -20,7 +20,9 @@ import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 import { Hint } from "~/components/ui/hint";
 
 /** Drizzle Studio 状态 → 圆点语义（过渡态优先，口径同 ComfyUI 那条）。 */
-function dbStudioDotState(c: ReadySettingsPageController): StatusDotState {
+function dbStudioDotState(
+  c: Pick<ReadySettingsPageController, "dbStudioStarting" | "dbStudioStatus">,
+): StatusDotState {
   if (c.dbStudioStatus?.up === true) {
     return "up";
   }
@@ -30,7 +32,32 @@ function dbStudioDotState(c: ReadySettingsPageController): StatusDotState {
   return "down";
 }
 
-export function DatabaseSection({ c }: { c: ReadySettingsPageController }) {
+type DatabaseController = Pick<
+  ReadySettingsPageController,
+  | "dbStudioLog"
+  | "dbStudioOpening"
+  | "dbStudioStarting"
+  | "dbStudioStatus"
+  | "dbStudioStatusError"
+  | "dbStudioStopping"
+  | "openDbStudio"
+  | "retryDbStudioStatus"
+  | "startDbStudio"
+  | "stopDbStudio"
+>;
+
+export function DatabaseSection({ c }: { c: DatabaseController }) {
+  let statusText = "Drizzle Studio 未运行";
+  if (c.dbStudioStatusError) {
+    statusText = `状态读取失败：${c.dbStudioStatusError}`;
+  } else if (c.dbStudioStatus?.up === true) {
+    statusText = `Drizzle Studio 运行中（端口 ${c.dbStudioStatus.port}）`;
+  } else if (c.dbStudioStarting || c.dbStudioStatus?.starting === true) {
+    statusText = "Drizzle Studio 正在启动…";
+  } else if (c.dbStudioStatus === null) {
+    statusText = "正在读取 Drizzle Studio 状态…";
+  }
+
   return (
     <SettingsCard>
       {/* 「本分区是什么」那一段搬进了导航行右侧的说明（`sectionSummary`）——
@@ -50,29 +77,23 @@ export function DatabaseSection({ c }: { c: ReadySettingsPageController }) {
               : undefined
           }
         >
-          <span className={`text-ink/80 ${STATUS_TEXT_CLASS}`}>
-            {c.dbStudioStatus?.up === true
-              ? `Drizzle Studio 运行中（端口 ${c.dbStudioStatus.port}）`
-              : c.dbStudioStarting || c.dbStudioStatus?.starting === true
-                ? "Drizzle Studio 正在启动…"
-                : "Drizzle Studio 未运行"}
-          </span>
+          <span className={`text-ink/80 ${STATUS_TEXT_CLASS}`}>{statusText}</span>
         </Hint>
         <div className={STATUS_ACTIONS_CLASS}>
           {/* 按钮只看自身动作的在途状态（dbStudioStarting/Stopping/
               Opening），不看全局 saving——saving 是保存偏好/ComfyUI
               等共享标志，卡住时曾把三个按钮一起锁死（#92）。
-              状态查询失败（dbStudioStatus 为 null）时按「未运行」
-              处理：启动按钮仍可点，用户不会整组被禁用。 */}
-          {/* 三颗的层级与 ComfyUI 那条同款（见 ComfyuiSection 的注释）：
-              「看」走软底、`outline` 给并列出口、**当前这一态该按的那一颗**
-              才是实心。此前三颗都是实心品牌紫，一屏里三颗主按钮。 */}
+              状态查询失败时保留可点的「启动」并另给重试查询。 */}
+          {/* 主操作跟随状态：运行时「打开查看」实心；未运行 / 在途时「启动」
+              实心；「关闭」始终是次要档，不再抢走唯一强调。 */}
           <StatusButton
             disabled={c.dbStudioOpening || c.dbStudioStarting || c.dbStudioStatus?.up !== true}
             onClick={() => {
               void c.openDbStudio();
             }}
-            variant="primary"
+            variant={
+              c.dbStudioStatus?.up === true && !c.dbStudioOpening ? "primary-solid" : "primary"
+            }
           >
             {c.dbStudioOpening ? "打开中…" : "打开查看"}
           </StatusButton>
@@ -81,7 +102,9 @@ export function DatabaseSection({ c }: { c: ReadySettingsPageController }) {
             onClick={() => {
               void c.startDbStudio();
             }}
-            variant={c.dbStudioStatus?.up === true ? "primary" : "primary-solid"}
+            variant={
+              c.dbStudioStarting || c.dbStudioStatus?.up === true ? "primary" : "primary-solid"
+            }
           >
             {c.dbStudioStarting ? "启动中…" : "启动 Drizzle Studio"}
           </StatusButton>
@@ -90,10 +113,15 @@ export function DatabaseSection({ c }: { c: ReadySettingsPageController }) {
             onClick={() => {
               void c.stopDbStudio();
             }}
-            variant={c.dbStudioStatus?.up === true ? "primary-solid" : "primary"}
+            variant="primary"
           >
             {c.dbStudioStopping ? "关闭中…" : "关闭 Drizzle Studio"}
           </StatusButton>
+          {c.dbStudioStatusError !== null && (
+            <StatusButton onClick={c.retryDbStudioStatus} variant="outline">
+              重试查询
+            </StatusButton>
+          )}
         </div>
       </div>
       {/* Drizzle Studio 启动日志：启动期间每秒跟随

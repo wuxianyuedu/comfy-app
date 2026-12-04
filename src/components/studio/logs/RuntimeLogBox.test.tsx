@@ -216,6 +216,10 @@ describe("RuntimeLogBox", () => {
 
     /* 开关态由可见文案与 aria-label 给出（不在视图手写 aria-pressed，P77）。 */
     const hide = screen.getByLabelText("隐藏时间戳");
+    /* 行头动作是独立按钮，必须保持 24px 触控目标（#5965）。 */
+    expect(hide.className).toContain("h-6");
+    expect(hide.className).not.toContain("h-auto");
+    expect(screen.getByRole("button", { name: "刷新" }).className).toContain("h-6");
     expect(hide.textContent).toContain("隐藏时间");
     fireEvent.click(hide);
 
