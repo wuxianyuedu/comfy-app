@@ -3,7 +3,7 @@
  * 恢复是两步（写标记 → 下次启动换文件），弹「恢复成功」会让用户刷新后发现数据没变。
  * 断言指向「界面说清下一步」：无备份给引导、点恢复先出确认、已登记的说「重启应用后生效」且按钮禁点。
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,8 @@ function isBackupSectionController(v: unknown): v is ReadySettingsPageController
     Array.isArray(v.backups) &&
     typeof v.backupBusy === "boolean" &&
     typeof v.backupListLoading === "boolean" &&
+    (v.backupListError === null || typeof v.backupListError === "string") &&
+    typeof v.retryBackupList === "function" &&
     typeof v.restoreBusy === "boolean" &&
     typeof v.createBackupNow === "function" &&
     typeof v.restoreFrom === "function"
@@ -36,6 +38,8 @@ function controller(
     appDataBackups: [],
     pendingRestore: null,
     backupListLoading: false,
+    backupListError: null,
+    retryBackupList: vi.fn(),
     backupBusy: false,
     restoreBusy: false,
     importBusy: false,
@@ -59,10 +63,26 @@ describe("备份清单", () => {
     expect(screen.getByRole("button", { name: "立即备份" })).toBeTruthy();
   });
 
-  it("读取清单期间说的是「正在读取」，不是「没有备份」", () => {
+  it("读取清单期间说的是「正在读取」，并铺同形骨架", () => {
     render(<BackupSection c={controller({ backupListLoading: true })} />);
     expect(screen.getByText(/正在读取备份清单/)).toBeTruthy();
+    expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.queryByText(/还没有备份/)).toBeNull();
+  });
+
+  it("读取失败时有原因与重新读取出口，不冒充空清单（#5966）", () => {
+    const retryBackupList = vi.fn();
+    render(<BackupSection c={controller({ backupListError: "磁盘不可读", retryBackupList })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/读取备份清单失败：磁盘不可读/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/data\/backups 权限/);
+    expect(screen.queryByText(/还没有备份/)).toBeNull();
+    screen.getByRole("button", { name: "重新读取" }).click();
+    expect(retryBackupList).toHaveBeenCalledTimes(1);
+  });
+
+  it("没有同刻应用数据备份时，不把每一行都标成「含应用数据」（#5966）", () => {
+    render(<BackupSection c={controller({ backups: oneBackup, appDataBackups: [] })} />);
+    expect(screen.queryByText(/· 含应用数据/)).toBeNull();
   });
 
   it("每份备份带名字与大小，各有一个恢复入口", () => {
@@ -79,10 +99,16 @@ describe("恢复是两步，界面必须说清", () => {
     const restoreFrom = vi.fn(() => Promise.resolve());
     render(<BackupSection c={controller({ backups: oneBackup, restoreFrom })} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "用这一份恢复" }));
+    const restore = screen.getByRole("button", { name: "用这一份恢复" });
+    expect(restore.className).toContain("h-6");
+    await userEvent.click(restore);
     // 还没登记
     expect(restoreFrom).not.toHaveBeenCalled();
-    expect(screen.getByText(/确认登记从/)).toBeTruthy();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText(/确认登记从/)).toBeTruthy();
+    /* 确认区就在这一行下方，且焦点直接落到确认键。 */
+    expect(screen.getByRole("button", { name: "确认登记" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "确认登记" }).className).toContain("h-6");
 
     await userEvent.click(screen.getByRole("button", { name: "确认登记" }));
     /* 无配对的应用数据备份时，第二参（appDataDir）是 null。 */
@@ -112,8 +138,8 @@ describe("恢复是两步，界面必须说清", () => {
       />,
     );
     expect(screen.getByText(/关闭并重新启动应用后生效/)).toBeTruthy();
-    const registered = screen.getByRole("button", { name: "已登记" });
-    expect(registered).toHaveProperty("disabled", true);
+    expect(screen.getByText("已登记")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "已登记" })).toBeNull();
     // 反例：界面上不该出现任何「已经恢复了」的说法
     expect(screen.queryByText(/已恢复/)).toBeNull();
   });
