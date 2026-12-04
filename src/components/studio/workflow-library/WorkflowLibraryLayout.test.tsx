@@ -12,7 +12,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { stripComments } from "../../../../tests/helpers/strip-comments";
 import type { WorkflowRow } from "./workflow-library-config";
 import type { MetaEditorController } from "./hooks/use-workflow-library-detail";
-import { DetailHeader } from "./sections/DetailHeader";
+import { DetailHeader, WorkflowIdentityMeta } from "./sections/DetailHeader";
 import { DETAIL_TABS } from "./workflow-library-detail-config";
 
 import { normalizeControlFlow } from "../../../../tests/helpers/source-shape";
@@ -123,6 +123,30 @@ function renderHeader(
   );
   return { onConvertOfficial, onUpdateJson, patchDevTimeout };
 }
+
+describe("详情头部：文件名 / 修改时间 / 标识（#5895）", () => {
+  it("磁盘行在详情显示文件名、修改时间与短标识", () => {
+    const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
+    render(
+      <WorkflowIdentityMeta
+        workflow={headerRow({
+          id: "951cps1234567890",
+          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          diskMtimeSec: mtimeSec,
+        })}
+      />,
+    );
+    const meta = screen.getByTestId("workflow-identity-meta");
+    expect(meta.textContent).toContain("同名工作流.json");
+    expect(meta.textContent).toContain("修改于 2026-11-25 17:19:00");
+    expect(meta.textContent).toContain("标识 951cps12");
+  });
+
+  it("在线行没有磁盘来源时仍给稳定 id，不整行消失", () => {
+    render(<WorkflowIdentityMeta workflow={headerRow({ id: "off1234567890abcd" })} />);
+    expect(screen.getByText(/标识 off12345/)).toBeInTheDocument();
+  });
+});
 
 describe("详情头部：窄屏不丢按钮", () => {
   it("标题区与按钮组同排且都允许换行，换行后按钮组仍靠右", () => {

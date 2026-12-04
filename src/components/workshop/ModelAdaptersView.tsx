@@ -228,7 +228,19 @@ function AdapterNav({
   const categoryExpansion = useExpansionSet(Object.fromEntries(groups.map((g) => [g.kind, true])));
 
   /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉。 */
-  const availableModes = React.useMemo(() => ALL_WORKFLOW_TYPES.filter((t) => t.isGenerative), []);
+  /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉，
+   * 且只列与当前模型类别一致的模式（#5897）：视频模型不再能选到图片模式。
+   * 没选模型时给全部生成类（此时下拉也不渲染，仅 defensive）。 */
+  const selectedCandidate = candidates.find((c) => c.name === activeModel);
+  const availableModes = React.useMemo(
+    () =>
+      ALL_WORKFLOW_TYPES.filter(
+        (t) =>
+          t.isGenerative &&
+          (selectedCandidate === undefined || t.category === selectedCandidate.kind),
+      ),
+    [selectedCandidate],
+  );
   const usedModes = React.useMemo(() => new Set(draft.map((a) => a.mode)), [draft]);
 
   return (

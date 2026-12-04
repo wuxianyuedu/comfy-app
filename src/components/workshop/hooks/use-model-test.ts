@@ -249,6 +249,17 @@ export function useTestCatalog(args: {
   const { kind, mode, selectedModel, trpc } = args;
   const queryClient = useQueryClient();
   const configQ = useQuery(trpc.llm.configGet.queryOptions());
+  /* 供应商名（#5896）：设置页的 providersGet 给出 provider.id → name，远端候选
+   * 的 providerId 映射成供应商名，供对话模型树做二级分组。缺这个查询时（如失败）
+   * 候选仍返回，只是不分组到供应商下 —— 不把「取不到名字」误判成「没有候选」。 */
+  const providersQ = useQuery(trpc.llm.providersGet.queryOptions());
+  const supplierByProviderId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of providersQ.data?.providers ?? []) {
+      map.set(p.id, p.name);
+    }
+    return map;
+  }, [providersQ.data]);
   /* 设置页配置的候选（extraModels：字符串 = 本地 Ollama，对象 = 远端模型）。
    * 拆分与归一走 `splitExtraModels`（#4823）：与工坊下拉 / 设置页同一次实现，
    * kind 白名单、空名丢弃这些读边界口径在库里只有一个答案，本处不再手搓。 */
@@ -268,6 +279,9 @@ export function useTestCatalog(args: {
         baseUrl: e.baseUrl ?? null,
         capabilities: parseCapabilities(e.capabilities ?? []),
         local: false,
+        ...(e.providerId !== null && e.providerId !== undefined
+          ? { supplier: supplierByProviderId.get(e.providerId) ?? null }
+          : {}),
       })),
     ];
     /* 对话候选兜底（#4823）：设置页把「当前生效主模型」排除在 extraModels 外
@@ -299,12 +313,21 @@ export function useTestCatalog(args: {
         const resolved =
           remoteEntry?.baseUrl ?? (typeof raw.baseUrl === "string" ? raw.baseUrl : null);
         if (resolved !== null && resolved.trim() !== "") {
-          pool.push({ name: trimmed, kind: "chat", baseUrl: resolved, local: false });
+          const providerId = remoteEntry?.providerId;
+          pool.push({
+            name: trimmed,
+            kind: "chat",
+            baseUrl: resolved,
+            local: false,
+            ...(providerId !== null && providerId !== undefined
+              ? { supplier: supplierByProviderId.get(providerId) ?? null }
+              : {}),
+          });
         }
       }
     }
     return pool;
-  }, [configQ.data]);
+  }, [configQ.data, supplierByProviderId]);
 
   /* 工作流提供的图片 / 视频模型（#4080 评论 4）：工作流库条目是「本地模型」
    * 的第二种形态。与工坊「生成资源」下拉同一份来源（fetchWorkshopWorkflows）

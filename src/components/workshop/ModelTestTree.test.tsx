@@ -190,13 +190,15 @@ describe("ModelTestTree", () => {
       generatingModels: new Set(["agnes"]),
       selectedValue: "agnes",
     });
-    const agnesLeaf = screen.getByRole("radio", { name: /agnes-image/ });
-    expect(agnesLeaf.getAttribute("aria-checked")).toBe("true");
+    /* 按用途布局里来源收成可点叶（#5896），叶的可访问名是来源名「远端」，
+     * 身份锚仍用稳定的 data-model-value。 */
+    const agnesLeaf = document.querySelector('[data-model-value="agnes"]');
+    expect(agnesLeaf?.getAttribute("aria-checked")).toBe("true");
     const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
     expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
     /* 用途 / 模式 / 模型三层各有一枚「1 生成中」（同一取值按组去重）；
-     * 单来源的来源层按用途布局已折叠（#5891），不再多一枚。 */
+     * 单来源的来源已收成叶子（#5896），不再多一枚分组徽标。 */
     expect(screen.getAllByText("1 生成中")).toHaveLength(3);
   });
 
@@ -208,10 +210,11 @@ describe("ModelTestTree", () => {
      * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
     expect(textOf("kind:image")).toContain("3 模型");
     expect(textOf("kind:image:T2I")).toContain("3 模型");
-    /* 模型组 = 1；它下面的磁盘来源组 = 1 条工作流。 */
+    /* 模型组 = 1；按用途布局里单来源收成可点叶（#5896），磁盘 / 云端各自
+     * 是一片叶子，不再有「来源组」那层计数徽标。 */
     expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
-    expect(textOf("kind:image:T2I:model:z-image:source:disk")).toContain("1 工作流");
-    expect(textOf("kind:image:T2I:model:z-image:source:cloud")).toContain("1 工作流");
+    expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-model-value="wf::3"]')).toHaveLength(1);
   });
 
   it("按来源布局：来源目录数工作流，其下用途组数模型（#5712）", async () => {
@@ -289,8 +292,9 @@ describe("分组头吸顶（ISSUE #5622）", () => {
 
   it("叶子行不吸顶（只有分组头钉住）", () => {
     renderTree();
-    const leaf = screen.getByRole("radio", { name: /agnes-image/ });
-    expect(leaf.className).not.toContain("sticky");
+    /* 按用途布局里来源收成叶（#5896），身份锚用 data-model-value。 */
+    const leaf = document.querySelector('[data-model-value="agnes"]');
+    expect(leaf?.className).not.toContain("sticky");
   });
 });
 
@@ -302,8 +306,10 @@ describe("分组头吸顶（ISSUE #5622）", () => {
 describe("叶子模型名的字号契约（ISSUE #5082）", () => {
   it("模型名走密集列表行档位，不用字面 px，也不放大到正文档", () => {
     renderTree();
-    const leaf = screen.getByRole("radio", { name: /agnes-image/ });
-    const label = leaf.querySelector("span");
+    /* 身份锚用 data-model-value；来源收成叶后显示的是来源名（#5896），
+     * 字号契约仍锁在叶子的文本 span 上。 */
+    const leaf = document.querySelector('[data-model-value="agnes"]');
+    const label = leaf?.querySelector("span") ?? null;
     expect(label).not.toBeNull();
     const cls = label?.className ?? "";
     expect(cls).toContain("text-2xs");
@@ -337,7 +343,7 @@ describe("模型树搜索与常用模型（#5717）", () => {
     renderTree();
     const search = screen.getByLabelText("搜索模型");
     fireEvent.change(search, { target: { value: "agnes" } });
-    expect(screen.getByRole("radio", { name: /agnes-image/ })).toBeInTheDocument();
+    expect(document.querySelector('[data-model-value="agnes"]')).not.toBeNull();
     expect(document.querySelector('[data-model-value="wf::1"]')).toBeNull();
 
     fireEvent.change(search, { target: { value: "不存在" } });
@@ -387,8 +393,8 @@ describe("单选组键盘契约（#5714）", () => {
     cleanup();
     renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
     const selectedRadios = leaves();
-    const agnes = screen.getByRole("radio", { name: /agnes-image/ });
-    expect(agnes.tabIndex).toBe(0);
+    const agnes = document.querySelector('[data-model-value="agnes"]');
+    expect(agnes?.getAttribute("tabindex")).toBe("0");
     expect(selectedRadios.filter((radio) => radio.tabIndex === 0)).toHaveLength(1);
     expect(selectedRadios.filter((radio) => radio.tabIndex === -1)).toHaveLength(
       selectedRadios.length - 1,

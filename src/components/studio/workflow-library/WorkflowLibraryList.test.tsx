@@ -433,8 +433,8 @@ describe("搜索清空钮（ISSUE #5058）", () => {
   });
 });
 
-describe("同名消歧副标题（#5878）", () => {
-  it("同名工作流给出带标签的文件名 / 修改时间 / 短标识，不再是一长串裸路径", () => {
+describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
+  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", () => {
     const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
     renderList({
       workflows: [
@@ -451,14 +451,15 @@ describe("同名消歧副标题（#5878）", () => {
 
     const diskItem = screen
       .getAllByRole("treeitem")
-      .find((el) => el.textContent?.includes("同名工作流.json"));
+      .find((el) => el.textContent?.includes("同名 2"));
     expect(diskItem).toBeTruthy();
-    /* 三段都有明确标签，文件名不带 …/workflows/ 前缀。 */
-    expect(diskItem?.textContent).toContain("文件");
-    expect(diskItem?.textContent).toContain("同名工作流.json");
-    expect(diskItem?.textContent).toContain("修改于 2026-11-25 17:19:00");
-    expect(diskItem?.textContent).toContain("标识 951cps12");
-    expect(diskItem?.textContent).not.toContain("…/workflows/");
+    /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
+    expect(diskItem?.textContent).not.toContain("同名工作流.json");
+    expect(diskItem?.textContent).not.toContain("修改于");
+    expect(diskItem?.textContent).not.toContain("标识");
+    /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
+    expect(diskItem?.textContent).toContain("同名 2");
+    expect(screen.getAllByTitle(/文件名 \/ 修改时间 \/ 标识见详情/).length).toBeGreaterThan(0);
   });
 });
 
