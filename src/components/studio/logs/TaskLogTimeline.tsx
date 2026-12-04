@@ -192,7 +192,25 @@ function DefaultLogRow({ log, rowTestId }: { log: TaskLogEntry; rowTestId?: stri
   );
 }
 
-/** 无日志时的默认占位（消费方不传 `emptySlot` 时兜底，避免空列表静默）。 */
-export function TaskLogEmptyHint({ message }: { message: string }) {
-  return <EmptyState icon={FileText} title={message} variant="panel" />;
+/** 无日志时的默认占位（消费方不传 `emptySlot` 时兜底，避免空列表静默）。
+ * 可选 `description` / `action`：`EmptyState` 的 `panel` 档已支持渲染这两件，
+ * 转本地日志弹窗用它补「为什么 + 下一步」（ISSUE #5981 §3.16.2 第 8 条）。 */
+export function TaskLogEmptyHint({
+  action,
+  description,
+  message,
+}: {
+  action?: ReactNode;
+  description?: ReactNode;
+  message: string;
+}) {
+  return (
+    <EmptyState
+      action={action}
+      description={description}
+      icon={FileText}
+      title={message}
+      variant="panel"
+    />
+  );
 }
