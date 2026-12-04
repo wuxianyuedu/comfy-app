@@ -197,7 +197,7 @@ export function CharacterLibrary() {
         <div className="relative w-56">
           <Search
             aria-hidden
-            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
           />
           <Input
             aria-label="搜索角色"
@@ -245,7 +245,7 @@ export function CharacterLibrary() {
           </SelectChip>
           {c.generating ? (
             <Button onClick={c.syncNow} size="sm" type="button" variant="outline">
-              <RefreshCw aria-hidden className="size-3.5" data-icon="inline-start" />
+              <RefreshCw aria-hidden className="size-4" data-icon="inline-start" />
               同步进度（每 5 秒自动）
             </Button>
           ) : null}
@@ -256,13 +256,13 @@ export function CharacterLibrary() {
             }}
             size="sm"
             type="button"
-            variant="outline"
+            variant="ghost"
           >
-            <Gauge aria-hidden className="size-3.5" data-icon="inline-start" />
+            <Gauge aria-hidden className="size-4" data-icon="inline-start" />
             {c.scoring ? "打分中…" : "质量打分"}
           </Button>
-          <Button onClick={openCreate} size="sm" type="button" variant="outline">
-            <UserPlus aria-hidden className="size-3.5" data-icon="inline-start" />
+          <Button onClick={openCreate} size="sm" type="button" variant="ghost">
+            <UserPlus aria-hidden className="size-4" data-icon="inline-start" />
             新建角色
           </Button>
           <Button
@@ -271,9 +271,9 @@ export function CharacterLibrary() {
             }}
             size="sm"
             type="button"
-            variant="outline"
+            variant="ghost"
           >
-            <Sparkles aria-hidden className="size-3.5" data-icon="inline-start" />
+            <Sparkles aria-hidden className="size-4" data-icon="inline-start" />
             预置角色
           </Button>
           <Button
@@ -285,7 +285,7 @@ export function CharacterLibrary() {
             size="sm"
             type="button"
           >
-            <Wand2 aria-hidden className="size-3.5" data-icon="inline-start" />
+            <Wand2 aria-hidden className="size-4" data-icon="inline-start" />
             {selectingCharacters ? `批量生图（${c.selectedCharacterIds.length}）` : "批量生图"}
           </Button>
         </div>
@@ -346,12 +346,12 @@ export function CharacterLibrary() {
               size="sm"
               type="button"
             >
-              <Users aria-hidden className="size-3.5" data-icon="inline-start" />
+              <Users aria-hidden className="size-4" data-icon="inline-start" />
               预置一批角色
             </Button>
           }
           description={c.empty.hint}
-          icon={<History className="size-6" />}
+          icon={<History className="size-8" />}
           minHeightClass="min-h-75"
           title={c.empty.title}
         />
