@@ -6,3 +6,6 @@
   字面 —— 两边此前各写一份，谁改谁红（#5996）。
 - 模型适配：`AdapterEditorPanels.tsx` 的产物路径按钮由字面 `text-[11px]` 改用具名档
   `text-2xs`（两者渲染值相同，`design-md-contract-sync` 判的就是这一条）（#5996）。
+- 模型适配：`derived-compute-memo` 的 B 档判据跟着落点搬 —— 模型树的分组 / 搜索 / 排序
+  #5772 起整块住进 `AdapterNav`（`ModelAdaptersView` 那边只剩 `availableModes`），
+  判据不再盯一份已经不在那个文件里的派生值（#5996）。
