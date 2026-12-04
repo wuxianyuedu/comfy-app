@@ -146,7 +146,7 @@ describe("buildModelTree", () => {
     },
   ];
 
-  it("按用途：用途 → 模式 → 模型 → 来源（多来源保留），对话没有模式层", () => {
+  it("按用途：图片 → 模式 → 模型 → 来源叶，点来源直接打开工作流（#5896）", () => {
     const tree = buildModelTree("kind", entries);
     expect(tree.map((node) => node.label)).toEqual(["图片", "视频", "对话"]);
     const image = tree[0];
@@ -154,25 +154,56 @@ describe("buildModelTree", () => {
     const t2i = image?.children[0];
     expect(t2i?.children.map((node) => node.label)).toEqual(["z-image", "agnes-image"]);
     const zImage = t2i?.children[0];
+    /* 单一来源：来源自己变成一片可点叶（标签 = 来源名），四级直达叶子，
+     * 没有原来「官方 › 同名模型」的第五级。 */
     expect(zImage?.children.map((node) => node.label)).toEqual(["磁盘", "云端"]);
-    expect(zImage?.children.map((node) => node.children[0]?.entry?.value)).toEqual([
-      "wf::wf1",
-      "wf::wf3",
-    ]);
-    const chat = tree[2];
-    expect(chat?.children[0]?.label).toBe("minimax_h3");
-    expect(chat?.children[0]?.children[0]?.entry?.value).toBe("minimax_h3");
+    expect(zImage?.children.map((node) => node.entry?.value)).toEqual(["wf::wf1", "wf::wf3"]);
+    expect(zImage?.children[0]?.children).toHaveLength(0);
+    const agnes = t2i?.children[1];
+    expect(agnes?.children.map((node) => node.label)).toEqual(["远端"]);
+    expect(agnes?.children[0]?.entry?.value).toBe("agnes");
   });
 
-  it("按用途：单来源的模型不再多套一层「远端 / 本地」（#5891）", () => {
+  it("按用途：对话 → 供应商 → 模型叶，不再有「远端 / 本地」层（#5896）", () => {
     const tree = buildModelTree("kind", entries);
-    const chatModel = tree[2]?.children[0];
-    /* 模型节点直接挂叶子，没有「本地 / 远端」这一层单元素目录。 */
-    expect(chatModel?.children.map((node) => node.label)).toEqual(["minimax_h3"]);
-    expect(chatModel?.children[0]?.entry?.value).toBe("minimax_h3");
-    const agnes = tree[0]?.children[0]?.children[1];
-    expect(agnes?.children.map((node) => node.label)).toEqual(["agnes-image"]);
-    expect(agnes?.children[0]?.entry?.value).toBe("agnes");
+    const chat = tree[2];
+    /* 没有 supplier 的候选回落到来源名分组；有 supplier 时按供应商分组（下方用例）。 */
+    expect(chat?.children.map((node) => node.label)).toEqual(["本地"]);
+    const localGroup = chat?.children[0];
+    expect(localGroup?.children.map((node) => node.label)).toEqual(["minimax_h3"]);
+    expect(localGroup?.children[0]?.entry?.value).toBe("minimax_h3");
+  });
+
+  it("按用途：对话模型按供应商分组，二级目录就是供应商名（#5896）", () => {
+    const chatEntries = modelTreeEntriesForKind({
+      adaptersByModel: undefined,
+      candidates: [
+        {
+          name: "agnes-2.5-flash",
+          kind: "chat",
+          baseUrl: "https://a/v1",
+          local: false,
+          supplier: "Agnes",
+        },
+        {
+          name: "agnes-2.5-pro",
+          kind: "chat",
+          baseUrl: "https://a/v1",
+          local: false,
+          supplier: "Agnes",
+        },
+        { name: "gpt-4o", kind: "chat", baseUrl: "https://b/v1", local: false, supplier: "OpenAI" },
+      ],
+      kind: "chat",
+    });
+    const chat = buildModelTree("kind", chatEntries).find((node) => node.label === "对话");
+    expect(chat?.children.map((node) => node.label)).toEqual(["Agnes", "OpenAI"]);
+    const agnesGroup = chat?.children[0];
+    expect(agnesGroup?.children.map((node) => node.label)).toEqual([
+      "agnes-2.5-flash",
+      "agnes-2.5-pro",
+    ]);
+    expect(chat?.children[1]?.children[0]?.entry?.value).toBe("gpt-4o");
   });
 
   it("按来源：磁盘 / 官方 / 云端 / 远端 / 本地各自按用途与模式展开", () => {

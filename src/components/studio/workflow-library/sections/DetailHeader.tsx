@@ -14,11 +14,61 @@ import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { SourceTag } from "~/components/ui/source-tag";
 import { TaskTypeChip } from "~/components/ui/task-type-chip";
+import { formatLocalStamp } from "~/lib/time-format";
 import { modeLabel } from "../workflow-library-config";
 import type { WorkflowRow } from "../workflow-library-config";
 import { ActionButton } from "./DetailControls";
 import { ModelTagPicker } from "./MetaEditor";
 import type { MetaEditorController } from "../hooks/use-workflow-library-detail";
+
+/** 详情里的文件名：只取路径末段（完整路径走 Hint）。列表不再显示这三项（#5895），
+ *  改为点开工作流后在详情里如实呈现。 */
+function fileNameOf(sourcePath: string | null | undefined): string | null {
+  if (typeof sourcePath !== "string" || sourcePath.trim() === "") {
+    return null;
+  }
+  return sourcePath.replaceAll("\\", "/").split("/").filter(Boolean).at(-1) ?? null;
+}
+
+/** 详情里的修改时间：走展示时间格式化的唯一出口。 */
+function mtimeOf(sec: number | null | undefined): string | null {
+  if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0) {
+    return null;
+  }
+  const date = new Date(sec * 1000);
+  return Number.isNaN(date.getTime()) ? null : formatLocalStamp(date);
+}
+
+/** 详情里的文件名 / 修改时间 / 标识一行（#5895）。列表保持单行不显示这三项，
+ *  点开工作流后在这一行给出 —— 同名工作流据此区分是哪一份磁盘文件。 */
+export function WorkflowIdentityMeta({ workflow }: { workflow: WorkflowRow }) {
+  const fileName = fileNameOf(workflow.sourcePath);
+  const modified = mtimeOf(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
+  if (fileName === null && modified === null) {
+    /* 在线行没有磁盘来源与 mtime，但仍有稳定 id —— 标识照给，不整行消失。 */
+    return (
+      <p className="text-ink-faint text-2xs mt-1.5 truncate font-mono">
+        标识 {workflow.id.slice(0, 8)}
+      </p>
+    );
+  }
+  return (
+    <p
+      className="text-ink-faint text-2xs mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+      data-testid="workflow-identity-meta"
+    >
+      {fileName !== null && (
+        <Hint label={`完整路径：${workflow.sourcePath ?? ""}`}>
+          <span className="text-ink-muted min-w-0 truncate">
+            文件 <span className="font-mono">{fileName}</span>
+          </span>
+        </Hint>
+      )}
+      {modified !== null && <span className="shrink-0 tabular-nums">修改于 {modified}</span>}
+      <span className="shrink-0 font-mono">标识 {workflow.id.slice(0, 8)}</span>
+    </p>
+  );
+}
 
 type DetailHeaderProps = {
   /** 「存为官方版」进行中（本条工作流的转换请求在飞）。 */
@@ -301,6 +351,9 @@ export function DetailHeader({
               </span>
             )}
           </div>
+          {/* 文件名 / 修改时间 / 标识（#5895）：列表为保持单行不再显示这三项，
+              点开工作流后在详情里如实给出，同名行据此区分是哪一份。 */}
+          <WorkflowIdentityMeta workflow={workflow} />
         </div>
 
         {/* `ml-auto`：换行后独占第二行时仍靠右（父级 `justify-between` 在只剩一个

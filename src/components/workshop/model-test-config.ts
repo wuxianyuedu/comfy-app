@@ -386,6 +386,9 @@ export type TestCandidate = {
   kind: string;
   local: boolean;
   name: string;
+  /** 所属供应商名（设置页 providersGet 的 provider.name，#5896）。对话模型按
+   *  用途布局时用它做二级目录；本地 Ollama / 工作流候选没有供应商，留空。 */
+  supplier?: string | null;
   /** 工作流提供的本地候选：工作流库条目（id / 模式 / 封装就绪都在上面）。 */
   workflow?: WorkshopWorkflowOption;
 };
