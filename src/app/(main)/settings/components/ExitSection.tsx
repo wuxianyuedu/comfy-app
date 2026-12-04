@@ -6,7 +6,8 @@
  * 进程树的偏好。纯展示：读写都经 controller。
  */
 
-import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
+import { SettingsCard } from "~/components/ui/settings-card";
+import { Badge } from "~/components/ui/badge";
 import { Checkbox } from "~/components/ui/checkbox";
 import { FieldLabel } from "~/components/ui/field";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
@@ -21,6 +22,7 @@ export function ExitSection({ c }: { c: ReadySettingsPageController }) {
         <strong className="text-ink/80">拉起的时刻</strong>
         决定的（退出时壳会对整棵进程树强杀，被强杀的进程没有清理机会），因此改动后
         <strong className="text-ink/80">下一次拉起才生效</strong>。
+        对当前已经运行的实例不生效；要立即按新设置退出，请先停止该服务，或重启应用使它按新设置拉起。
       </p>
       <div className="mb-4">
         <div className="flex items-center gap-2">
@@ -86,12 +88,17 @@ export function ExitSection({ c }: { c: ReadySettingsPageController }) {
           恢复窗口，托盘菜单「退出」才真正退出并清理。
         </p>
       </div>
-      <div className={`${SETTINGS_ROW_CLASS} mb-4`}>
-        <p className="text-ink/80 mb-1 text-sm font-medium">关于 Drizzle Studio</p>
-        <p className="text-muted-foreground text-xs">
-          数据库（SQLite）由 better-sqlite3 内嵌进应用进程，没有独立
-          进程可「关」——应用退出即随之关闭，无需、也无法单独保活。 此项仅作说明，不提供开关。
-        </p>
+      <div className="mb-4 flex items-start gap-2">
+        <Badge className="mt-0.5 shrink-0" size="xs" tone="neutral">
+          说明
+        </Badge>
+        <div>
+          <p className="text-ink/80 mb-1 text-sm font-medium">关于 Drizzle Studio</p>
+          <p className="text-muted-foreground text-xs">
+            数据库（SQLite）由 better-sqlite3 内嵌进应用进程，没有独立
+            进程可「关」——应用退出即随之关闭，无需、也无法单独保活。 此项仅作说明，不提供开关。
+          </p>
+        </div>
       </div>
     </SettingsCard>
   );
