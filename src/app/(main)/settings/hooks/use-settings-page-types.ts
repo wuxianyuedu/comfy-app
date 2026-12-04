@@ -109,6 +109,8 @@ export type SettingsPageController = {
     currentVersion: string | null;
     /** 是否在桌面壳内（决定「检测更新」是否可用）。 */
     inShell: boolean;
+    /** 是否已安装更新、等待重启生效。 */
+    installedPendingRestart: boolean;
     /** 最近一次检测/安装的可读结果或提示。 */
     message: string | null;
     /** 下载进度（bytes，total 可能为空），installing 时非空。 */
