@@ -168,7 +168,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             <div className="relative w-56 max-w-full">
               <Search
                 aria-hidden
-                className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+                className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
               />
               <Input
                 aria-label="搜索资产"
@@ -188,7 +188,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 type="button"
                 variant="outline"
               >
-                <Upload className="size-3.5" data-icon="inline-start" />
+                <Upload className="size-4" data-icon="inline-start" />
                 {c.uploading ? "上传中…" : "上传文件"}
               </Button>
             ) : (
@@ -219,7 +219,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   {c.scope === "public" && (
                     <Button onClick={uploadPicker.open} size="sm" type="button">
-                      <Upload className="size-3.5" data-icon="inline-start" />
+                      <Upload className="size-4" data-icon="inline-start" />
                       上传文件
                     </Button>
                   )}
@@ -231,7 +231,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 </div>
               }
               description={c.empty.hint}
-              icon={<History className="size-6" />}
+              icon={<History className="size-8" />}
               minHeightClass="min-h-75"
               title={c.empty.title}
             />

@@ -2566,6 +2566,8 @@
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
   ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
   （原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，可缩放 / 拖拽平移，Esc 关闭）。
+  ⑦ 身份类长文本（卡片「分类 · 子目录」、目录树的分类名与目录名）被截断时悬停出全文
+  （`TruncatedText`，不用原生 `title`）；本屏行内图标统一 16px，空态图标保持基元 32px（#5929）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-04）、
