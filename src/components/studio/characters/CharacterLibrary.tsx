@@ -427,6 +427,7 @@ export function CharacterLibrary() {
         character={c.detail}
         deletingPortraits={c.deletingPortraits}
         history={c.history}
+        historyError={c.historyError}
         historyLoading={c.historyLoading}
         onCancelGeneration={(id) => {
           void c.cancelOne(id);
@@ -443,9 +444,8 @@ export function CharacterLibrary() {
           setRegenerateTargetId(id);
           setGenerateOpen(true);
         }}
-        onRemove={(id) => {
-          c.openRemove(id);
-        }}
+        onRemove={c.openRemove}
+        onRetryHistory={c.retryHistory}
         onScore={(id) => {
           void c.scoreOne(id);
         }}

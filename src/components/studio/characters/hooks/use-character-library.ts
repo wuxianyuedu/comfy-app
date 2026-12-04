@@ -11,6 +11,7 @@ import { useLibrarySelection } from "~/components/studio/hooks/use-library-selec
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import { useInterval } from "~/components/ui/use-interval";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { errorText } from "~/lib/error-message";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { useToast } from "../../ToastProvider";
@@ -93,6 +94,8 @@ export type CharacterLibraryController = {
   generating: boolean;
   /** 当前角色的全部生成历史（null = 没打开详情 / 还没取到）。 */
   history: Array<CharacterHistoryRow> | null;
+  /** 生成历史读取失败的原因（#5984 P1-b）：null = 没失败或正在重试。 */
+  historyError: string | null;
   /** 生成历史在取数中。 */
   historyLoading: boolean;
   /** 当前角色是否正在取消任务（防连点判据，视图不自己记 id）。 */
@@ -115,6 +118,8 @@ export type CharacterLibraryController = {
   regenerating: boolean;
   /** 待删除目标（ConfirmDialog 的 open 侧）。 */
   removeTarget: string | null;
+  /** 重取当前角色的生成历史（#5984 P1-b）：历史错误态的「重试」出口。 */
+  retryHistory: () => void;
   /** 质量打分（批量）：依次给每张已就绪立绘打分；返回有问题的张数（失败 = -1）。 */
   scoreAllQuality: () => Promise<number>;
   /** 质量打分（单张，详情弹窗用）。 */
@@ -277,7 +282,16 @@ function useCharacterDetailExtras(input: DetailExtrasInput) {
     deleteSelectedPortraits,
     deletingPortraits: deletePortraitsMut.isPending,
     history: historyQ.isSuccess ? historyQ.data : null,
+    /* 读取失败 ≠ 从没生成过（#5984 P1-b）：isError 时把原因给到弹窗换错误态；
+       refetch 期间清掉旧错误以免弹窗停在失败。 */
+    historyError:
+      historyQ.isError && !historyQ.isFetching
+        ? errorText(historyQ.error, "生成历史读取失败")
+        : null,
     historyLoading: historyQ.isFetching,
+    retryHistory: () => {
+      void historyQ.refetch();
+    },
   };
 }
 
@@ -613,6 +627,10 @@ export function useCharacterLibrary(): CharacterLibraryController {
   }, [debouncedQ, selectedTags.length, status]);
 
   return {
+    /* 生成历史 / 候选删除同属详情域，一次展开 `useCharacterDetailExtras` 的产物
+     * （deleteSelectedPortraits / deletingPortraits / history / historyError /
+     * historyLoading / retryHistory）——与逐个字段等价，且把控制器保持在函数长度硬闸内。 */
+    ...detailExtras,
     cancelOne: cancelControl.cancelOne,
     cancelRemove: () => {
       setRemoveTarget(null);
@@ -626,9 +644,7 @@ export function useCharacterLibrary(): CharacterLibraryController {
     confirmRemove,
     createCharacter,
     creating: createMut.isPending,
-    deleteSelectedPortraits: detailExtras.deleteSelectedPortraits,
     deleting: deleteMut.isPending,
-    deletingPortraits: detailExtras.deletingPortraits,
     detail: detailQ.isSuccess ? detailQ.data : null,
     detailId,
     detailLoading: detailQ.isFetching,
@@ -636,8 +652,6 @@ export function useCharacterLibrary(): CharacterLibraryController {
     enqueueGeneration,
     enqueuing: enqueueMut.isPending,
     generating,
-    history: detailExtras.history,
-    historyLoading: detailExtras.historyLoading,
     isCancelBusy: cancelControl.isCancelBusy,
     items,
     loading: listQ.isPending,
