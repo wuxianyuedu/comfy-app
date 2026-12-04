@@ -43,8 +43,22 @@ describe("RunControlBarView", () => {
 
   it("idle → 展示启动面板（目标 + 确认粒度 + 启动按钮）", () => {
     render(<RunControlBarView c={withStatus("idle")} />);
-    expect(screen.getByRole("button", { name: "启动" })).toBeTruthy();
+    const start = screen.getByRole("button", { name: "启动" });
+    expect(start).toBeTruthy();
+    /* 非嵌档仍是实心主按钮（工坊里它就是这个横条的主行动）。 */
+    expect(start.className).toContain("text-primary-foreground");
     expect(screen.getByText("AI 自主成片")).toBeTruthy();
+  });
+
+  it("embedded → 去掉自带的边框与内标题（宿主已有卡片和 h2）", () => {
+    const { container } = render(<RunControlBarView c={withStatus("idle")} embedded />);
+    expect(screen.queryByText("AI 自主成片")).toBeNull();
+    const root = container.firstElementChild;
+    expect(root?.className).not.toContain("border-b");
+    /* 操作本身仍在，但降为软底档：这一屏唯一的实心主按钮归「继续 → 当前阶段」。 */
+    expect(screen.getByText("未启动")).toBeTruthy();
+    const start = screen.getByRole("button", { name: "启动" });
+    expect(start.className).toContain("bg-primary-500/15");
   });
 
   it("idle → 「生图后自动评审」复选框，点选回抛 setAutoReview(true)", () => {
