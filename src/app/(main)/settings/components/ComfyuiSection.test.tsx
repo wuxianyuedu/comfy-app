@@ -95,6 +95,9 @@ describe("ComfyuiSection（只配置路径）", () => {
     ).toBeInTheDocument();
     // 即时自动保存：不再有显式「保存偏好」按钮
     expect(screen.queryByRole("button", { name: "保存偏好" })).not.toBeInTheDocument();
+    for (const name of ["安装路径", "运行偏好", "自动行为", "只读诊断与出口"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
   });
 
   it("切换偏好即时落库（无保存按钮，commitPrefs 即调即存）", async () => {
@@ -122,6 +125,7 @@ describe("ComfyuiSection（只配置路径）", () => {
     const user = userEvent.setup();
     render(<ComfyuiSection c={controller()} />);
     const go = screen.getByRole("button", { name: /去启动与查看日志/ });
+    expect(go.querySelector("svg")?.getAttribute("width")).toBe("16");
     await user.click(go);
     expect(emitAppEventMock).toHaveBeenCalledWith("workspace:navigate", {
       view: "comfyui",
