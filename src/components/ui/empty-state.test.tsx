@@ -106,6 +106,25 @@ describe("EmptyState（三合一）", () => {
     expect(svg?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("panel：有 title 时 description 作补充说明渲染，action 渲染操作区（不再丢掉）", () => {
+    render(
+      <EmptyState
+        action={<button type="button">重试</button>}
+        description="本队列只显示已提交的 VIDEO 任务"
+        title="暂无视频生成任务"
+        variant="panel"
+      />,
+    );
+    expect(screen.getByText("暂无视频生成任务")).toBeInTheDocument();
+    expect(screen.getByText("本队列只显示已提交的 VIDEO 任务")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+  });
+
+  it("panel：无 title 时 description 顶上来当主文案（历史行为保留）", () => {
+    render(<EmptyState description="该面板暂无内容" variant="panel" />);
+    expect(screen.getByText("该面板暂无内容")).toBeInTheDocument();
+  });
+
   it("panel：className 与已渲染图标节点都听调用点的（差异不必抄整串类名）", () => {
     render(
       <EmptyState
