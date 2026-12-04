@@ -128,24 +128,39 @@ export async function pushProduction(
   }
 }
 
-/** 拉取某项目的生产数据；无该行 / 请求失败 → null。 */
-export async function fetchProduction(projectId: string): Promise<ProductionData | null> {
+/** 读一份 production 的结论：`ok` 区分「没有这一行」与「没读到」。 */
+export type ProductionReadOutcome = { ok: false } | { ok: true; production: ProductionData | null };
+
+/**
+ * 拉取某项目的生产数据，并把「请求失败」与「没有这一行」分开报（#5947）。
+ *
+ * `fetchProduction` 把两者都塌成 null，主页据此会把「没读到」画成「项目还没开始」。
+ * 需要给错误出口的调用方用这一份：`ok: false` 表示网络 / 服务不可用或响应不可读；
+ * `ok: true, production: null` 表示服务端明确没有这个项目的 production 行。
+ */
+export async function fetchProductionOutcome(projectId: string): Promise<ProductionReadOutcome> {
   if (!projectId) {
-    return null;
+    return { ok: true, production: null };
   }
   try {
     const res = await fetchWithTimeout(withQuery("/api/production", { project: projectId }));
     if (!res.ok) {
-      return null;
+      return { ok: false };
     }
     const data: unknown = await res.json();
     if (isRecord(data) && data.exists === true && isRecord(data.production)) {
-      return normalizeProductionData(data.production);
+      return { ok: true, production: normalizeProductionData(data.production) };
     }
-    return null;
+    return { ok: true, production: null };
   } catch {
-    return null;
+    return { ok: false };
   }
+}
+
+/** 拉取某项目的生产数据；无该行 / 请求失败 → null。需要区分失败时用 `fetchProductionOutcome`。 */
+export async function fetchProduction(projectId: string): Promise<ProductionData | null> {
+  const outcome = await fetchProductionOutcome(projectId);
+  return outcome.ok ? outcome.production : null;
 }
 
 /** 读某项目的完成状态（阶段游标 + rendered）。工坊与画布共读这一份（Phase 4 / §7）。
