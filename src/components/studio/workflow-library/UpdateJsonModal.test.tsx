@@ -1,7 +1,9 @@
-// 「从 JSON 更新」弹窗的视图契约（#4377）：
+// 「从 JSON 更新」弹窗的视图契约（#4377 / #5979）：
 //  1) 提交前把文本解析成 JSON 再上抛（解析失败就地报错、不上抛）；
 //  2) 断线报告就地逐条列出（模式 / 槽位 / 端口），并提示重新配置；
-//  3) 无断线时不渲染报告区；提交中禁用更新按钮。
+//  3) 无断线时不渲染报告区；提交中禁用提交按钮；
+//  4) 报告出现后主操作跟着阶段走（#5979）：实心换成「去编辑对外参数」并回调
+//     onGoToIO，「重新提交新 JSON」降为次级；提交前说明与按钮都点明「整份替换、不可撤销」。
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,9 +17,11 @@ const REPORT: UpdateJsonReport = {
 
 function renderModal(args: { report?: UpdateJsonReport | null; submitting?: boolean } = {}) {
   const onSubmit = vi.fn();
+  const onGoToIO = vi.fn();
   const view = render(
     <UpdateJsonModal
       onClose={vi.fn()}
+      onGoToIO={onGoToIO}
       onSubmit={onSubmit}
       open
       report={args.report ?? null}
@@ -25,7 +29,7 @@ function renderModal(args: { report?: UpdateJsonReport | null; submitting?: bool
       workflowName="测试工作流"
     />,
   );
-  return { onSubmit, rerender: view.rerender };
+  return { onGoToIO, onSubmit, rerender: view.rerender };
 }
 
 afterEach(() => {
@@ -37,16 +41,18 @@ describe("UpdateJsonModal（#4377）", () => {
     const { onSubmit } = renderModal();
     const box = screen.getByLabelText("新的工作流 JSON");
     fireEvent.change(box, { target: { value: "不是 JSON" } });
-    fireEvent.click(screen.getByRole("button", { name: "更新工作流" }));
+    fireEvent.click(screen.getByRole("button", { name: "替换并更新工作流" }));
     expect(screen.getByText(/不是有效的 JSON/)).toBeDefined();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("合法 JSON 解析后上抛", () => {
+  it("合法 JSON 解析后上抛；提交前说明点明会整份替换、不可撤销（#5979）", () => {
     const { onSubmit } = renderModal();
     const box = screen.getByLabelText("新的工作流 JSON");
     fireEvent.change(box, { target: { value: '{"nodes":[]}' } });
-    fireEvent.click(screen.getByRole("button", { name: "更新工作流" }));
+    expect(screen.getByText(/整份替换/)).toBeDefined();
+    expect(screen.getByText(/不可撤销/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "替换并更新工作流" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0]?.[0]).toEqual({ nodes: [] });
   });
@@ -62,6 +68,7 @@ describe("UpdateJsonModal（#4377）", () => {
     rerender(
       <UpdateJsonModal
         onClose={vi.fn()}
+        onGoToIO={vi.fn()}
         onSubmit={vi.fn()}
         open
         report={{ broken: [], droppedIOKeys: [] }}
@@ -72,7 +79,18 @@ describe("UpdateJsonModal（#4377）", () => {
     expect(screen.queryByText(/以下连线在新版本里已断开/)).toBeNull();
   });
 
-  it("提交中禁用更新按钮", () => {
+  it("报告出现后主操作跟着阶段走：实心让给「去编辑对外参数」并回调 onGoToIO，写入降为次级（#5979）", () => {
+    const { onGoToIO } = renderModal({ report: REPORT });
+    /* 写入已完成，「替换并更新工作流」不再是当前主按钮。 */
+    expect(screen.queryByRole("button", { name: "替换并更新工作流" })).toBeNull();
+    /* 报告态保留次级的重提交按钮（改了 JSON 才用得上）。 */
+    expect(screen.getByRole("button", { name: "重新提交新 JSON" })).toBeDefined();
+    /* 主操作出口通往文案所指页签。 */
+    fireEvent.click(screen.getByRole("button", { name: "去编辑对外参数" }));
+    expect(onGoToIO).toHaveBeenCalledTimes(1);
+  });
+
+  it("提交中禁用提交按钮", () => {
     renderModal({ submitting: true });
     expect(screen.getByRole("button", { name: "更新中…" })).toBeDisabled();
   });
@@ -84,6 +102,7 @@ describe("UpdateJsonModal（#4377）", () => {
 describe("UpdateJsonModal 状态随打开重置（#4463）", () => {
   const baseProps = {
     onClose: vi.fn(),
+    onGoToIO: vi.fn(),
     onSubmit: vi.fn(),
     report: null as UpdateJsonReport | null,
     submitting: false,
@@ -95,7 +114,7 @@ describe("UpdateJsonModal 状态随打开重置（#4463）", () => {
     fireEvent.change(screen.getByLabelText("新的工作流 JSON"), {
       target: { value: "不是 JSON" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "更新工作流" }));
+    fireEvent.click(screen.getByRole("button", { name: "替换并更新工作流" }));
     expect(screen.getByText(/不是有效的 JSON/)).toBeDefined();
 
     view.rerender(<UpdateJsonModal {...baseProps} open={false} />);
