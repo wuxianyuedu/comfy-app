@@ -297,7 +297,7 @@ export function CharacterDetailModal({
                     type="button"
                     variant="destructive"
                   >
-                    <X aria-hidden className="size-3.5" data-icon="inline-start" />
+                    <X aria-hidden className="size-4" data-icon="inline-start" />
                     取消生成
                   </Button>
                 ) : null}
@@ -308,7 +308,7 @@ export function CharacterDetailModal({
                   size="sm"
                   type="button"
                 >
-                  <RefreshCw aria-hidden className="size-3.5" data-icon="inline-start" />
+                  <RefreshCw aria-hidden className="size-4" data-icon="inline-start" />
                   {regenerating ? "入队中…" : "重新生图"}
                 </Button>
                 <Button
@@ -320,7 +320,7 @@ export function CharacterDetailModal({
                   type="button"
                   variant="outline"
                 >
-                  <Gauge aria-hidden className="size-3.5" data-icon="inline-start" />
+                  <Gauge aria-hidden className="size-4" data-icon="inline-start" />
                   {scoring ? "打分中…" : "打分"}
                 </Button>
                 <Button
@@ -331,7 +331,7 @@ export function CharacterDetailModal({
                   type="button"
                   variant="outline"
                 >
-                  <SquarePen aria-hidden className="size-3.5" data-icon="inline-start" />
+                  <SquarePen aria-hidden className="size-4" data-icon="inline-start" />
                   编辑
                 </Button>
                 <Button
@@ -342,7 +342,7 @@ export function CharacterDetailModal({
                   type="button"
                   variant="outline"
                 >
-                  <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
                   删除
                 </Button>
                 <Button
@@ -354,7 +354,7 @@ export function CharacterDetailModal({
                   type="button"
                   variant="outline"
                 >
-                  <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
                   {deletingPortraits ? "删除中…" : `删除选中（${selectedPortraitUrls.length}）`}
                 </Button>
                 <span
