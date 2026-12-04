@@ -1877,6 +1877,10 @@
     Temperature / Top P / 最大 Token 能力显式禁用并说明；不传 `systemPrompt` 时行为不变。
   - 中栏输入与右栏结果固定重复当前模型名、来源与模式；长名截断并保留 tooltip；
     可点击返回左树定位；JSON 模式下身份仍保留；切换模型同步更新。
+- 视觉层级与图标（#5942）：唯一实心主操作仍是统一输入卡的「生成」；多模型
+  对比的并行入口降为 outline 并写明「会计费」，选择 2–4 个候选留在对比卡内前置。
+  卡头图标统一 16px，引导卡正文改用与「三步开始」同义的图标（不再复用卡头
+  Compass）；重试预填的任务 id 悬停可看完整值。
 - 落点：`src/components/workshop/ModelTestView.tsx`、
   `src/components/workshop/hooks/use-model-test.ts`、
   `src/components/workshop/model-test-config.ts`、

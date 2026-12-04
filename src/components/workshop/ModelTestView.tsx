@@ -10,9 +10,10 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Boxes, Compass, History } from "lucide-react";
+import { Boxes, Compass, History, ListChecks } from "lucide-react";
 
 import { Skeleton } from "~/components/ui/skeleton";
+import { Hint } from "~/components/ui/hint";
 import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
@@ -66,7 +67,7 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
     >
       <div className="flex flex-col items-center gap-1.5 text-center">
         <span className="bg-primary-soft text-primary-strong flex size-14 items-center justify-center rounded-full">
-          <Compass className="size-7" />
+          <ListChecks className="size-8" />
         </span>
         <span className="mt-2 text-base font-semibold">三步跑通一次真实调用</span>
       </div>
@@ -276,12 +277,14 @@ export function ModelTestView({
           className="bg-info/10 text-info-strong flex items-center gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed"
           role="status"
         >
-          <History className="size-3.5 shrink-0" data-icon="inline-start" />
+          <History className="size-4 shrink-0" data-icon="inline-start" />
           <span>
             已从历史任务
-            <code className="bg-canvas mx-1 rounded px-1 py-0.5 font-mono">
-              {c.reprintPrefill.sourceTaskId.slice(0, 8)}
-            </code>
+            <Hint label={c.reprintPrefill.sourceTaskId}>
+              <code className="bg-canvas mx-1 rounded px-1 py-0.5 font-mono">
+                {c.reprintPrefill.sourceTaskId.slice(0, 8)}
+              </code>
+            </Hint>
             预填参数 —— 确认后点「生成」开始重试；改动任意输入即恢复普通测试。
           </span>
         </p>

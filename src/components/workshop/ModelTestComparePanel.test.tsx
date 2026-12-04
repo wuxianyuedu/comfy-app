@@ -45,12 +45,14 @@ describe("ModelTestComparePanel（#5716）", () => {
       />,
     );
     fireEvent.click(screen.getByRole("radio", { name: "多模型对比（2–4 个）" }));
-    const runButton = screen.getByRole("button", { name: "并行测试 0 个模型" });
+    const runButton = screen.getByRole("button", { name: "并行（会计费）0 个模型" });
     expect(runButton).toHaveProperty("disabled", true);
+    /* 主操作只有统一输入卡的实心「生成」；并行入口降为 outline（#5942）。 */
+    expect(runButton.className).not.toContain("bg-primary-500");
 
     fireEvent.click(screen.getByRole("radio", { name: "模型甲" }));
     fireEvent.click(screen.getByRole("radio", { name: "模型乙" }));
-    fireEvent.click(screen.getByRole("button", { name: "并行测试 2 个模型" }));
+    fireEvent.click(screen.getByRole("button", { name: "并行（会计费）2 个模型" }));
 
     expect(onRun).toHaveBeenCalledWith(["chat::::model-a", "chat::::model-b"]);
   });
@@ -79,7 +81,7 @@ describe("ModelTestComparePanel（#5716）", () => {
     fireEvent.click(screen.getByRole("radio", { name: "多模型对比（2–4 个）" }));
     fireEvent.click(screen.getByRole("radio", { name: "模型甲" }));
     fireEvent.click(screen.getByRole("radio", { name: "模型乙" }));
-    fireEvent.click(screen.getByRole("button", { name: "并行测试 2 个模型" }));
+    fireEvent.click(screen.getByRole("button", { name: "并行（会计费）2 个模型" }));
 
     expect(screen.getByText("生成中")).toBeTruthy();
     expect(screen.getByText("成功")).toBeTruthy();
