@@ -45,9 +45,10 @@ export function AssetSizeSlider({
       <Button
         aria-label="缩小卡片"
         className="text-ink-faint hover:text-ink-strong size-6 rounded-full"
-        disabled={index === 0}
+        disabled={index === SIZE_ORDER.length - 1}
         onClick={() => {
-          step(-1);
+          /* 档位顺序是 大图 → 标准 → 小图（#5923）：缩小 = 下标 +1。 */
+          step(1);
         }}
         size="icon-xs"
         variant="ghost"
@@ -77,9 +78,10 @@ export function AssetSizeSlider({
       <Button
         aria-label="放大卡片"
         className="text-ink-faint hover:text-ink-strong size-6 rounded-full"
-        disabled={index === SIZE_ORDER.length - 1}
+        disabled={index === 0}
         onClick={() => {
-          step(1);
+          /* 与「缩小卡片」相反：放大 = 下标 -1（回到大图档）。 */
+          step(-1);
         }}
         size="icon-xs"
         variant="ghost"
