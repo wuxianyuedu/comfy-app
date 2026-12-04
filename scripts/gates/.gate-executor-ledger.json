@@ -1241,6 +1241,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-gh-logs-sha.mjs": {
+      "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ship-gh-logs.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

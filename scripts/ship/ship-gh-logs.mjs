@@ -57,8 +57,17 @@ import {
   truncateJobLog,
 } from "../ci/ci-github-verdict-logs.mjs";
 import { RED_RUN_CONCLUSIONS, workflowRunsUrl } from "../ci/ci-github-verdict-read.mjs";
-import { findRelayComment, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
+import { findRelayComment, normalizeSha, resolveRelayLogs } from "./ship-ga-logs-cnb.mjs";
 import { ensureOnDemandLogs, triggerOnDemandLogs } from "./ship-ga-logs-on-demand.mjs";
+/* `sha:` 形态的执行体在 `ship-gh-logs-sha.mjs`（ISSUE #5890）：它跟着「按提交找那一跑」
+ * 这一维动，与「按 PR 号读 relay」是两条取数路径。呈现与落盘仍回传本文件的既有实现，
+ * 那一份不抄第二遍。 */
+import { relayScopeOf, renderRelayLogs, runShaLogs } from "./ship-gh-logs-sha.mjs";
+
+/* `renderRelayLogs` 与它的档位判定 `relayScopeOf`（ISSUE #3667）的实现跟着「CNB 正文
+ * 怎么排版」走、已随 `sha:` 形态一起住在 `ship-gh-logs-sha.mjs`；这里原样再导出，
+ * 既有调用点（`ship-standalone`、按需发起方与用例）的 import 一字不用改。 */
+export { relayScopeOf, renderRelayLogs };
 
 /** 全量日志落点（系统临时目录；不进仓库）。 */
 export const GH_LOGS_DIR = path.join(os.tmpdir(), "comfy-ship-gh-logs");
@@ -167,15 +176,27 @@ export function resolveGhRepo(env = {}) {
 }
 
 /**
- * 认 `--gh-logs` 的输入：run id / PR 号（可带 `run:` / `pr:` 前缀或 GitHub URL）。
+ * 认 `--gh-logs` 的输入：run id / PR 号（可带 `run:` / `pr:` / `sha:` 前缀或 GitHub URL）。
+ *
+ * `sha:<sha>` 是 ISSUE #5890 加的**第四种目标**：问的是「这一笔提交在 GA 上跑过没有、
+ * 红的哪一格」，而不是「这张 PR 最近一次搬过什么」。`pr:` 形态本地会自动补上 PR HEAD
+ * 当目标 sha；显式给 `sha:` 时以它为准（想核上一笔 / 某笔特定提交时用）。
  *
  * @param {unknown} raw 命令行上那一个 token
- * @returns {{kind: "run", id: number} | {kind: "pr", number: number} | {kind: null, bad: string}} 目标
+ * @returns {{kind: "run", id: number} | {kind: "pr", number: number} | {kind: "sha", sha: string} | {kind: null, bad: string}} 目标
+ *   `sha` 形态只有在**认得出**一笔提交时才成立；认不出的串走 `bad`，不猜。
  */
 export function parseGhLogsTarget(raw) {
   const text = String(raw ?? "").trim();
   if (text === "") {
-    return { bad: "(缺 run id / PR 号)", kind: null };
+    return { bad: "(缺 run id / PR 号 / sha)", kind: null };
+  }
+  const shaPrefix = /^sha:\s*(?<sha>[0-9a-f]{7,40})$/iu.exec(text);
+  if (shaPrefix) {
+    return { kind: "sha", sha: (shaPrefix.groups?.sha ?? "").toLowerCase() };
+  }
+  if (/^sha:/iu.test(text)) {
+    return { bad: text, kind: null };
   }
   const runPrefix = /^run:\s*#?(?<id>\d+)$/iu.exec(text);
   if (runPrefix) {
@@ -442,64 +463,66 @@ export function renderFailureWindow(label, win) {
 }
 
 /**
- * 把 CNB 侧那份「已拼好的失败 job 正文」渲染成台面读数，并落一份全量盘。
+ * 短 sha（8 位）—— 屏幕上够认，又不把一行读数撑得太长。
  *
- * 复用与 GitHub 链路同一组呈现函数（窗口 / 注解 / 归因 / 落盘），不另写第二套；
- * 差别只在「job / step 元数据」这一层：relay 正文里已经带 `== run … / job「X」==`
- * 分节，逐节过 `extractFailureWindow`，没有 GA job 回话里的 step 清单就按 job 名归因。
- *
- * @param {string} text 还原后的日志正文
- * @param {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope?:string}} meta marker 身份读数（scope 缺省 failed，兼容 #3437 旧评论）
- * @param {{log:(l:string)=>void, windowMaxBytes?:number, dir?:string}} io 注入面
- * @returns {void}
+ * @param {unknown} sha 任意 sha 读数
+ * @returns {string} 8 位短 sha；空串时 `n/a`
  */
-function renderRelayLogs(text, meta, io) {
-  const log = io.log;
-  const shortSha = meta.sha ? meta.sha.slice(0, 8) : "n/a";
-  /* ISSUE #3667：旧评论没有 scope ⇒ 按 `failed` 读，逐字兼容 #3437 的呈现；
-   * `all` 是判绿按需全量档，正文里没有 `##[error]` 是**正常形态**（绿跑本就没有
-   * 失败注解），不许把「没有注解」念成「失败 job 缺了日志」。 */
-  const scope = meta.scope === "all" ? "all" : "failed";
-  const heading =
-    scope === "all"
-      ? `[ship] CNB 侧 GA 日志·按需全量（ISSUE #3667）：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个 job（含判绿） · 站内读取，未出站 github.com`
-      : `[ship] CNB 侧 GA 判红日志（ISSUE #3437）：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个失败 job · 站内读取，未出站 github.com`;
-  log(heading);
-  const sections = String(text).split(/^== run /mu);
-  /** @type {Array<{name:string, kind:"content"|"environment"|"unknown"}>} */
-  const readings = [];
-  /** @type {string[]} */
-  const archive = [
-    scope === "all"
-      ? "# ship GA 日志回读·按需全量（CNB 侧 relay 正文，已脱敏）"
-      : "# ship GA 失败日志回读（CNB 侧 relay 正文，已脱敏）",
-    `# run ${meta.run} / sha ${meta.sha} / pr ${meta.pr} / jobs ${String(meta.jobs)} / scope ${scope}`,
-  ];
-  for (const sec of sections) {
-    if (!sec.trim()) continue;
-    const head = /^(?<id>[^\s]+)\s*\/\s*job「(?<name>[^」]*)」/u.exec(sec);
-    const label = head?.groups?.name ?? "job";
-    const clean = sec.replace(/^[^\n]*\n/u, "");
-    const raw = extractFailureWindow(clean);
-    if (raw.errors.length > 0) {
-      log(`[ship] ✗ job「${label}」失败注解（共 ${String(raw.errors.length)} 条）：`);
-      for (const line of raw.errors) log(`[ship]     ${line}`);
-    } else {
-      log(
-        scope === "all"
-          ? `[ship] ✓ job「${label}」：无 ##[error] 行（判绿 job 的正常形态，正文照常落盘）`
-          : `[ship] ✗ job「${label}」：没有 ##[error] 行（日志里没有注解）`,
-      );
-    }
-    const win = shipFailureWindow(raw.lines, io.windowMaxBytes ?? SHIP_WINDOW_MAX_BYTES);
-    for (const line of renderFailureWindow(`job「${label}」`, win)) log(line);
-    readings.push({ kind: classifyFailureName(label), name: label });
-    archive.push("", `== ${sec.split("\n")[0]}`, clean);
+export function shortRelaySha(sha) {
+  const s = String(sha ?? "");
+  return s === "" ? "n/a" : s.slice(0, 8);
+}
+
+/**
+ * relay 的 sha 是不是我们要的那一笔（短 sha 比前缀）。没有目标 sha 时恒真 ——
+ * 那种情况下调用方本来就在读「最新一条」（#3437 原行为）。
+ *
+ * @param {string | null} want 目标 sha（未归一，可能为 null）
+ * @param {string} got relay marker 里的 sha
+ * @returns {boolean} 是不是同一笔
+ */
+function shaMatches(want, got) {
+  const w = normalizeSha(want);
+  if (w === null) return true;
+  const g = String(got ?? "").toLowerCase();
+  const n = Math.min(g.length, w.length);
+  return g !== "" && g.slice(0, n) === w.slice(0, n);
+}
+
+/**
+ * 比对「relay 属于哪一笔」与「我们要哪一笔」，给一句可直接读的判决（ISSUE #5890）。
+ *
+ * 不给目标 sha 时明说「没有 sha 判据」—— 那种情况下读到的是最新一条 relay，与当前
+ * HEAD 未必是同一笔；不把这件事说出来，「旧 sha 冒充当前失败」就还是隐形的。
+ *
+ * @param {string | null} want 目标 sha（未归一，可能为 null）
+ * @param {string} got relay marker 里的 sha
+ * @returns {string} 拼在身份读数尾部的一句话
+ */
+function shaVerdict(want, got) {
+  const w = normalizeSha(want);
+  if (w === null) {
+    return ` · 本次没有 sha 判据（读到的是最新一条 relay，未必属于当前 HEAD）`;
   }
-  const absPath = writeGhLogsFile(archive.join("\n"), meta.run, io.dir ?? GH_LOGS_DIR);
-  log(`[ship] 全量日志已落盘：${absPath}（CNB 侧 relay 正文）`);
-  log(`[ship] 清理提示：删掉 ${path.dirname(absPath)} 即可（系统临时目录，不进仓库）`);
-  log(`[ship] 结论：${classifyFailureOrigin(readings)}`);
+  return shaMatches(w, got)
+    ? ` · 与目标 sha ${shortRelaySha(w)} 一致`
+    : ` · 与目标 sha ${shortRelaySha(w)} **不一致**`;
+}
+
+/** 呈现件包（`renderRelayLogs` 与 `sha:` 形态共用的那一批）。 */
+function renderHelpers() {
+  return {
+    GH_LOGS_DIR,
+    SHIP_WINDOW_MAX_BYTES,
+    classifyFailureName,
+    classifyFailureOrigin,
+    ghRunHtmlUrl,
+    noteReadFailure,
+    renderFailureWindow,
+    shipFailureWindow,
+    shortRelaySha,
+    writeGhLogsFile,
+  };
 }
 
 /**
@@ -516,6 +539,8 @@ function renderRelayLogs(text, meta, io) {
  *   windowMaxBytes?: number,
  *   dir?: string,
  *   cnbIo?: {run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string} | undefined,
+ *   sha?: string | null,
+ *   headSha?: string | null,
  *   onDemand?: {sleep?: (ms:number)=>void|Promise<void>, now?:()=>number, intervalMs?:number, maxMs?:number} | undefined,
  * }} io 注入面
  * @returns {Promise<number>} 退码（只在「输入认不出」时是 2）
@@ -526,9 +551,22 @@ export async function runGhLogs(io) {
   const target = parseGhLogsTarget(io.input);
   if (target.kind === null) {
     log(
-      `[ship] [ERROR] --gh-logs 收的是 run id 或 PR 号（可写 run:4242 / pr:3195），这里认不出：「${String(target.bad)}」`,
+      `[ship] [ERROR] --gh-logs 收的是 run id / PR 号 / sha（可写 run:4242 / pr:3195 / sha:61f010df），` +
+        `这里认不出：「${String(target.bad)}」`,
     );
     return CODE.NOT_RUN;
+  }
+  /* `sha:` 形态（ISSUE #5890）：问的是「这一笔提交跑过没有、红的哪一格」。
+   * 它比 `pr:` 更精确 —— 同一张 PR 上会累积多条 relay 评论，每条属于它自己那一笔
+   * 提交；只按 PR 号读会拿到「最近一次有人搬过的」而不是「这一笔的」。 */
+  if (target.kind === "sha") {
+    return runShaLogs({
+      ghRepo: io.repo,
+      helpers: { ...renderHelpers(), renderRelayLogs, resolveGhToken },
+      io,
+      log,
+      sha: target.sha,
+    });
   }
   /* ── CNB 侧优先（ISSUE #3437）：按 PR 号站内读 relay 正文 ──────────────
    * 放在「GitHub 令牌」那一闸**之前**：CNB 命中时本地不需要任何 GitHub 凭据，
@@ -550,13 +588,69 @@ export async function runGhLogs(io) {
       }
     } else {
       try {
-        const relay = readRelayLogs({ ...cnb, number: target.number });
-        if (relay) {
-          renderRelayLogs(relay.text, relay.meta, {
-            dir: io.dir,
-            log,
-            windowMaxBytes: io.windowMaxBytes,
-          });
+        /* ISSUE #5890：`pr:` 形态要的是**当前 HEAD 那一跑**的日志，不是「最近一次
+         * 有人搬过的那一条」。不给 sha 时 `--gh-logs pr:<号>` 现场会读到上一笔提交的
+         * relay（HEAD 换了、GA 还没搬完），拿旧 sha 的日志去归因当前失败 —— 结论看着
+         * 齐全，其实挂错了提交。目标 sha 的优先级：显式 `sha:<sha>` > `headSha`
+         * （调用方从 PR HEAD 读）> 不给（按需搬运那条链显式传 null，行为逐字不变）。 */
+        const wantSha = io.sha ?? io.headSha ?? null;
+        const relay = resolveRelayLogs({ ...cnb, number: target.number, sha: wantSha });
+        if (relay.failed === "none" && relay.text !== null && relay.meta) {
+          /* 身份读数先念一遍：日志属于哪一笔提交，与「当前 HEAD 是哪一笔」必须在同一屏上。 */
+          log(
+            `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)}${shaVerdict(wantSha, relay.meta.sha)}`,
+          );
+          renderRelayLogs(
+            relay.text,
+            relay.meta,
+            { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+            renderHelpers(),
+          );
+          return CODE.GREEN;
+        }
+        if (relay.failed === "sha-mismatch") {
+          /* 这一格是 #5890 的正题：relay 有，但没有**当前 HEAD 那一笔**的。
+           * 如实说，不拿旧 sha 的日志冒充当前失败；也不再退回 GitHub 链路替它猜 ——
+           * 退回那条路同样只能读到「最新一条 run」，读出来的仍是同一笔旧提交。
+           * 但**按需搬运照常发起**：这一跑判红而 GA 还没搬，正是该按需搬一次的时刻，
+           * 硬拦在「已有一笔旧 relay」上等于把一个能自愈的状态报成终点。 */
+          log(
+            `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay，但没有当前 HEAD ${shortRelaySha(wantSha)} 那一笔` +
+              `（列表里的是 ${relay.shas.map((x) => shortRelaySha(x)).join(" · ") || "（空）"}）⇒ ` +
+              "不拿旧 sha 的日志冒充当前失败。",
+          );
+          if (io.onDemand) {
+            log(
+              "[ship] 当前这一跑的日志还没搬进 CNB ⇒ 发起一次按需搬运并等回读（GA 判红收尾跑到过的不会重复写）",
+            );
+            const ensured = await ensureOnDemandLogs({
+              ...cnb,
+              baselineAssetPath: relay.meta?.assetPath ?? null,
+              dryRun: false,
+              intervalMs: io.onDemand.intervalMs,
+              log,
+              maxMs: io.onDemand.maxMs,
+              now: io.onDemand.now,
+              pr: target.number,
+              sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
+            });
+            if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
+              log(
+                `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · sha ${shortRelaySha(ensured.relay.meta.sha)}${shaVerdict(wantSha, ensured.relay.meta.sha)}`,
+              );
+              renderRelayLogs(
+                ensured.relay.text,
+                ensured.relay.meta,
+                { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+                renderHelpers(),
+              );
+              return CODE.GREEN;
+            }
+          }
+          log(
+            `[ship] ⇒ **当前 HEAD 无可用 GA 日志附件**（这一跑 GA 还没把日志搬进 CNB）。` +
+              `要核这一跑本身先 \`pnpm ship --diagnose <sn>\`，等 relay 写完再回读一次 \`--gh-logs pr:${String(target.number)}\`。`,
+          );
           return CODE.GREEN;
         }
         /* 有 marker 却读不回正文 = 读失败，不是「日志不存在」；此时**不**重复发起
@@ -575,11 +669,12 @@ export async function runGhLogs(io) {
             sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
           });
           if (ensured.relay) {
-            renderRelayLogs(ensured.relay.text, ensured.relay.meta, {
-              dir: io.dir,
-              log,
-              windowMaxBytes: io.windowMaxBytes,
-            });
+            renderRelayLogs(
+              ensured.relay.text,
+              ensured.relay.meta,
+              { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+              renderHelpers(),
+            );
             return CODE.GREEN;
           }
           log("[ship] 按需搬运没拿到日志 ⇒ 退回 GitHub 链路（快速回退留盘，缺的只是日志）");

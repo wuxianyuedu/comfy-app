@@ -5,7 +5,9 @@
  *   ① `findRelayComment` 倒着扫列表认**最新**一条 marker（平台列表是旧→新、不支持 sort）；
  *   ② `readRelayAttachment` 只认平台 JSON 信封的 `data` 字符串；
  *   ③ `decodeRelayPayload` 的 gzip→base64 往返，坏数据回 null 不抛；
- *   ④ `readRelayLogs` 三跳任一缺席回 null（由调用方退回 GitHub 链路，不改三态）。
+ *   ④ `readRelayLogs` 三跳任一缺席回 null（由调用方退回 GitHub 链路，不改三态）；
+ *   ⑤ `resolveRelayLogs` 按 sha 挑 marker（ISSUE #5890）：不同 sha 的 relay 不会互相冒充，
+ *      挑不到时**说清是哪一种没读到**（没有 marker / 没有这一笔 / 读失败）。
  * 另钉 marker 身份读数与相对/绝对链接两种形状（与 relay 侧同一份 `parseRelayComment`）。
  */
 import { gzipSync } from "node:zlib";
@@ -15,9 +17,13 @@ import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
   decodeRelayPayload,
   findRelayComment,
+  listRelayComments,
+  normalizeSha,
+  pickRelayForSha,
   readRelayAttachment,
   readRelayLogs,
   readRelayMarker,
+  resolveRelayLogs,
   RELAY_MARKER,
 } from "../scripts/ship/ship-ga-logs-cnb.mjs";
 
@@ -157,5 +163,119 @@ describe("④ readRelayLogs：任一跳缺席回 null", () => {
         slug: "a/b",
       }),
     ).toBeNull();
+  });
+});
+
+/* ── ⑤ ISSUE #5890：按 sha 挑 marker ───────────────────────────────
+ * 现场：HEAD 换了、GA 还没搬完，`--gh-logs pr:<号>` 读到的是上一笔提交的 relay，
+ * 「当前 HEAD 红了、日志却对不上」变成一句无法归因的读数。这一组钉的就是
+ * 「不同 sha 的 relay 不许互相冒充」以及「挑不到时能说清是哪一种没读到」。 */
+const OLD_SHA = "b".repeat(40);
+const NEW_SHA = "c".repeat(40);
+
+describe("⑤ 按 sha 挑 relay（ISSUE #5890）", () => {
+  const raw = "== run 5555 / job「heavy-gates」（failure）==\n##[error]boom\n";
+  const b64 = Buffer.from(gzipSync(Buffer.from(raw))).toString("base64");
+
+  /** 两条 relay：旧的那笔在前、新的那笔在后（平台列表是旧→新）。 */
+  function twoRelays(): string {
+    return `status: 200\n${JSON.stringify({
+      data: [
+        {
+          body: `<!-- ${RELAY_MARKER} run=1111 sha=${OLD_SHA} pr=5868 jobs=1 bytes=9 -->\n[o](/-/files/u/k/old.b64)`,
+          id: "1",
+        },
+        {
+          body: `<!-- ${RELAY_MARKER} run=5555 sha=${NEW_SHA} pr=5868 jobs=1 bytes=9 -->\n[n](/-/files/u/k/new.b64)`,
+          id: "2",
+        },
+      ],
+    })}`;
+  }
+
+  it("normalizeSha：认得出短 sha / 长 sha，认不出的回 null（不猜）", () => {
+    expect(normalizeSha(NEW_SHA.toUpperCase())).toBe(NEW_SHA);
+    expect(normalizeSha(NEW_SHA.slice(0, 8))).toBe(NEW_SHA.slice(0, 8));
+    expect(normalizeSha("")).toBeNull();
+    expect(normalizeSha("abc")).toBeNull();
+    expect(normalizeSha("not-a-sha")).toBeNull();
+    expect(normalizeSha(null)).toBeNull();
+  });
+
+  it("pickRelayForSha：短 sha 前缀也认，同 sha 取最新；不命中时把见过的 sha 交出来", () => {
+    const base = {
+      assetPath: "",
+      bytes: 9,
+      jobs: 1,
+      pr: "5868",
+      run: "1",
+      scope: "failed",
+      sha: "",
+    };
+    const hits = [
+      { ...base, assetPath: "old", sha: OLD_SHA },
+      { ...base, assetPath: "new", sha: NEW_SHA },
+    ];
+    expect(pickRelayForSha(hits, NEW_SHA.slice(0, 7)).match?.assetPath).toBe("new");
+    expect(pickRelayForSha(hits, OLD_SHA).match?.assetPath).toBe("old");
+    const miss = pickRelayForSha(hits, "d".repeat(40));
+    expect(miss.match).toBeNull();
+    expect(miss.shas).toEqual([NEW_SHA, OLD_SHA]);
+  });
+
+  it("listRelayComments：列表读到但没有 marker ⇒ hits 空、read=true；列表读不到 ⇒ read=false", () => {
+    expect(
+      listRelayComments(fakeRun({ "list-comments": envelope([{ body: "x", id: "1" }]) }), "a/b", 1),
+    ).toEqual({ hits: [], read: true });
+    expect(listRelayComments(fakeRun({ "list-comments": "not json" }), "a/b", 1)).toEqual({
+      hits: [],
+      read: false,
+    });
+  });
+
+  it("resolveRelayLogs 给 sha：拿到的是**这一笔**的附件，不是最新那一条", () => {
+    const run = fakeRun({ "get-files": envelope(b64), "list-comments": twoRelays() });
+    const r = resolveRelayLogs({ number: 5868, run, sha: OLD_SHA, slug: "a/b" });
+    expect(r.failed).toBe("none");
+    expect(r.meta?.run).toBe("1111");
+    expect(r.text).toBe(raw);
+    /* 对照：不给 sha 时读的是「最新一条」（#3437 原行为），两条都成立才对。 */
+    const newest = resolveRelayLogs({ number: 5868, run, slug: "a/b" });
+    expect(newest.meta?.run).toBe("5555");
+  });
+
+  it("resolveRelayLogs：这一笔没有 relay ⇒ sha-mismatch，并给出列表里现有的 sha", () => {
+    const run = fakeRun({ "get-files": envelope(b64), "list-comments": twoRelays() });
+    const r = resolveRelayLogs({ number: 5868, run, sha: "d".repeat(40), slug: "a/b" });
+    expect(r.failed).toBe("sha-mismatch");
+    expect(r.text).toBeNull();
+    expect(r.shas).toEqual([NEW_SHA, OLD_SHA]);
+  });
+
+  it("resolveRelayLogs：没有 marker / 附件读不回 / 正文坏掉 ⇒ 三种可分辨的 failed", () => {
+    const empty = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "list-comments": envelope([{ body: "x", id: "1" }]) }),
+      sha: NEW_SHA,
+      slug: "a/b",
+    });
+    expect(empty.failed).toBe("no-marker");
+    expect(empty.listed).toBe(true);
+
+    const unreadable = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "get-files": "{}", "list-comments": twoRelays() }),
+      sha: NEW_SHA,
+      slug: "a/b",
+    });
+    expect(unreadable.failed).toBe("attachment");
+
+    const corrupt = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "get-files": envelope("bad!!!"), "list-comments": twoRelays() }),
+      sha: NEW_SHA,
+      slug: "a/b",
+    });
+    expect(corrupt.failed).toBe("payload");
   });
 });
