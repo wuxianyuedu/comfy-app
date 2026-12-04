@@ -87,7 +87,7 @@ export const CharacterCard = memo(function CharacterCard({
             size="icon-xs"
             variant="ghost"
           >
-            <X aria-hidden className="size-3.5" data-icon="inline-start" />
+            <X aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         ) : null}
         {/* 删除入口（悬停浮现，与资产卡同纪律）。 */}
@@ -100,7 +100,7 @@ export const CharacterCard = memo(function CharacterCard({
           size="icon-xs"
           variant="ghost"
         >
-          <Trash2 aria-hidden className="size-3.5" data-icon="inline-start" />
+          <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
         </Button>
       </div>
 
