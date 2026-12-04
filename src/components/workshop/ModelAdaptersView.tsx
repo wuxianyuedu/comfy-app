@@ -14,6 +14,7 @@
 
 import React from "react";
 import { useTRPCClient } from "~/trpc/react";
+import { emitAppEvent } from "~/lib/app-events";
 
 import { downloadJson } from "~/lib/browser-io";
 import { readFileAsText } from "~/lib/file-io";
@@ -241,10 +242,22 @@ export function ModelAdaptersView() {
                 ))}
               </div>
             ) : candidates.length === 0 ? (
-              <p className="bg-warning/10 text-warning-strong mt-2 rounded-lg px-3 py-2 text-xs">
-                还没有远端模型 —— 到「设置 → 模型」添加用途为 图像 / 视频 的远端条目后，
-                回来为它配置各模式的输入输出。
-              </p>
+              <div className="bg-subtle text-ink-muted mt-2 rounded-lg px-3 py-2 text-xs">
+                <p>
+                  还没有远端模型 —— 到「设置 → 远程模型」添加用途为 图像 / 视频 的远端条目后，
+                  回来为它配置各模式的输入输出。
+                </p>
+                <Button
+                  className="mt-2"
+                  onClick={() => {
+                    emitAppEvent("workspace:navigate", { section: "llmRemote", view: "settings" });
+                  }}
+                  size="xs"
+                  variant="outline"
+                >
+                  去设置 → 远程模型
+                </Button>
+              </div>
             ) : (
               <>
                 <div className="mb-2 flex flex-col gap-1.5">
@@ -320,7 +333,7 @@ export function ModelAdaptersView() {
                 {/* 当前模式的适配编辑卡：同一时刻只渲染一份（#3622）。 */}
                 {current === null ? (
                   <p className="text-muted-foreground mt-4 text-sm">
-                    还没有配置任何模式 —— 在左侧这条模型下点「＋ 添加模式」，
+                    还没有配置任何模式 —— 在左侧这条模型下点「添加模式」，
                     为它配第一个模式的字段映射。
                   </p>
                 ) : (
