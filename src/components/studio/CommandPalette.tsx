@@ -12,7 +12,7 @@ import {
 import { globalNavItems, projectTabs, type WorkspaceView } from "./NavItems";
 
 export type CommandPaletteProps = {
-  /** 当前视图（保留入参：以后按视图给命令排序 / 高亮用，与侧栏同一份数据源）。 */
+  /** 当前视图：在面板里置顶并标记，与侧栏同一份数据源。 */
   active: WorkspaceView;
   onOpenChange: (open: boolean) => void;
   /** 选中某条命令时回调（这里用来切换视图）。 */
@@ -26,22 +26,31 @@ export type CommandPaletteProps = {
  * UI 控件总览这类开发者工具也走视图页签（ISSUE #3726：整窗跳转会盖住页签条与关闭按钮）；
  * 后续加命令往 `CommandGroup` 里加一组即可。
  */
-export function CommandPalette({ open, onOpenChange, onSelect }: CommandPaletteProps) {
+export function CommandPalette({ active, open, onOpenChange, onSelect }: CommandPaletteProps) {
+  const views = [...globalNavItems(), ...projectTabs()].filter((item) => item.enabled !== false);
+  const orderedViews = [
+    ...views.filter((item) => item.id === active),
+    ...views.filter((item) => item.id !== active),
+  ];
+
   return (
     <CommandDialog
-      description="搜索视图或命令…"
+      description="搜索并切换到某个视图"
       onOpenChange={onOpenChange}
       open={open}
-      title="全局命令"
+      title="切换视图"
     >
-      <CommandInput placeholder="搜索视图或命令…" />
+      <CommandInput placeholder="搜索视图…" />
       <CommandList>
-        <CommandEmpty>没有匹配的结果</CommandEmpty>
+        <CommandEmpty>没有匹配的视图。试试侧栏里的名字，或按 Esc 关闭。</CommandEmpty>
         <CommandGroup heading="视图">
-          {[...globalNavItems(), ...projectTabs()]
-            .filter((item) => item.enabled !== false)
-            .map((item) => (
+          {orderedViews.map((item) => {
+            const current = item.id === active;
+            return (
               <CommandItem
+                aria-current={current ? "page" : undefined}
+                className="[&_svg]:size-4! [&_svg]:stroke-2!"
+                data-checked={current}
                 key={item.id}
                 onSelect={() => {
                   onSelect(item.id);
@@ -52,7 +61,8 @@ export function CommandPalette({ open, onOpenChange, onSelect }: CommandPaletteP
                 {item.icon}
                 <span>{item.label}</span>
               </CommandItem>
-            ))}
+            );
+          })}
         </CommandGroup>
       </CommandList>
     </CommandDialog>
