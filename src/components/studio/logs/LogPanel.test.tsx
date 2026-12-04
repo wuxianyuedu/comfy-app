@@ -2,7 +2,7 @@
  * 应用日志面板的**可见行为**（ISSUE #262）。用户诉求逐条对应断言：①「按时间顺序显示」——渲染行首时刻单调不减；②「不能翻页、锁死 2000 条」——页脚给出「第 N / M 页」，历史页内容与第 1 页不同；③「query 刷满、其他内容看不到」——来源筛选切「应用」能滤掉启动行；④「看不出有没有新增」——停在历史页时页脚出现「有新的日志 · 回到最新」，点击回到第 1 页。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LogPanel } from "./LogPanel";
@@ -303,7 +303,7 @@ describe("LogPanel 日志面板", () => {
     /* 启动来源里一条警告都没有：按钮上是 0，列表也确实是空的——
      * 数字与内容对得上，用户不会再怀疑「日志丢了」。 */
     expect(warnButton().textContent).toContain("0");
-    expect(screen.getByText(/暂无匹配的日志/)).toBeInTheDocument();
+    expect(screen.getByText("没有匹配的日志")).toBeInTheDocument();
   });
 
   /* 位置有意放在「弹层与扳机底边对齐」**之前**：那一条会把下拉打开着结束，
@@ -544,14 +544,52 @@ describe("LogPanel 日志面板", () => {
     expect(allButton().textContent).toContain("1");
   });
 
-  it("无匹配日志时给出明确的空状态文案", async () => {
+  it("尚无日志时明确说明还没有采集到日志，不提供筛选清空动作", () => {
+    render(<LogPanel />);
+
+    expect(screen.getByText("暂无日志")).toBeInTheDocument();
+    expect(screen.getByText("当前还没有采集到应用日志。")).toBeInTheDocument();
+    expect(screen.queryByText("没有匹配的日志")).toBeNull();
+    expect(screen.queryByRole("button", { name: "清空筛选" })).toBeNull();
+  });
+
+  it("筛选无结果时说明当前范围与下一步，不再把有日志说成尚未采集", async () => {
     seed(3);
     render(<LogPanel />);
     const user = userEvent.setup();
     await user.type(screen.getByPlaceholderText(/搜索日志/), "不存在的关键字");
-    const body = screen.getByText(/暂无匹配的日志/);
-    expect(body).toBeInTheDocument();
-    expect(within(body.parentElement!).queryByText(/事件/)).toBeNull();
+
+    expect(screen.getByText("没有匹配的日志")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "当前范围：全部来源（按条去重） · 全部 · 搜索「不存在的关键字」。换来源 / 级别或清空搜索再试。",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("暂无日志")).toBeNull();
+  });
+
+  it("空态的清空筛选同时复位来源、级别与搜索，并恢复日志", async () => {
+    seed(3);
+    act(() => {
+      const store = useLogStore.getState();
+      store.setOrigin("dev");
+      store.setFilter("error");
+      store.setSearch("不存在的关键字");
+    });
+    render(<LogPanel />);
+    const user = userEvent.setup();
+
+    expect(screen.getByText("没有匹配的日志")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "清空筛选" }));
+
+    const state = useLogStore.getState();
+    expect(state.origin).toBe("all");
+    expect(state.filter).toBe("all");
+    expect(state.search).toBe("");
+    expect(state.header.origin).toBe("all");
+    expect(state.header.filter).toBe("all");
+    expect(state.header.search).toBe("");
+    expect(screen.getByText(/事件 0$/)).toBeInTheDocument();
   });
 
   /* ISSUE #262 复审（这一轮的 4 条反馈）──────────────────────────────── */
