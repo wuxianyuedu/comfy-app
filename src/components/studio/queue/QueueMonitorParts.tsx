@@ -483,9 +483,9 @@ export const QueueRowLine = memo(function QueueRowLine({
           })()}
         </div>
         {row.modelName !== null && row.modelName !== "" ? (
-          <span className="bg-subtle text-ink-muted text-2xs max-w-40 truncate rounded-full px-2 py-0.5">
+          <TruncatedText className="bg-subtle text-ink-muted text-2xs block max-w-40 truncate rounded-full px-2 py-0.5">
             {row.modelName}
-          </span>
+          </TruncatedText>
         ) : null}
         {terminal ? <StatusBadge label={taskStatusLabel(row.status)} status={row.status} /> : null}
         {row.error !== null && row.error !== "" ? (
