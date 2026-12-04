@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { VideoQueueModal } from "./VideoQueueModal";
 import type { VideoTask } from "~/lib/media/video-queue-client";
@@ -50,8 +51,36 @@ describe("VideoQueueModal：队列只读视图（批量提交已整格撤掉，#
     expect(screen.getByRole("button", { name: "详情" })).toBeVisible();
   });
 
-  it("空队列的指引指向创作台（新视频的入口在那里，不在本弹窗）", async () => {
+  it("空队列走 EmptyState：title + description 说清为什么空、下一步去哪（规范 03 §3.16.2 第 8 条）", async () => {
     renderModal();
-    expect(await screen.findByText(/在创作台「视频」模式直接生成/)).toBeVisible();
+    expect(await screen.findByText("暂无视频生成任务")).toBeVisible();
+    expect(
+      screen.getByText("本队列只显示已提交的 VIDEO 任务；新视频请到创作台『视频』模式生成。"),
+    ).toBeVisible();
+  });
+
+  it("「刷新」是 24px 命中区的图标按钮（WCAG 2.5.8，§3.16.2 第 10 条），点击直连 loadTasks", async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await expect.poll(() => fetchVideoTasksMock.mock.calls.length).toBeGreaterThan(0);
+    const refresh = screen.getByRole("button", { name: "刷新" });
+    // `size="icon-xs"` 档 = size-6 = 24px；不再 `h-auto p-0` 把命中区压成一行文字
+    expect(refresh.className).toContain("size-6");
+    expect(refresh.className).not.toContain("p-0");
+    const callsBefore = fetchVideoTasksMock.mock.calls.length;
+    await user.click(refresh);
+    await expect.poll(() => fetchVideoTasksMock.mock.calls.length).toBeGreaterThan(callsBefore);
+  });
+
+  it("加载失败：说清发生了什么 + 为什么 + 怎么重试，且重试直连 loadTasks", async () => {
+    const user = userEvent.setup();
+    fetchVideoTasksMock.mockRejectedValueOnce(new Error("连接被拒绝或中断，应用服务可能尚未就绪"));
+    renderModal();
+    expect(await screen.findByText("读取队列失败")).toBeVisible();
+    expect(screen.getByText(/可能原因：应用服务未启动 \/ 网络中断/)).toBeVisible();
+    const retry = screen.getByRole("button", { name: "重试" });
+    // 重试成功后错误提示被清掉（成功分支 `setError("")`）
+    await user.click(retry);
+    await expect.poll(() => screen.queryByText("读取队列失败")).toBeNull();
   });
 });

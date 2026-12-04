@@ -15,7 +15,7 @@ import { cn } from "~/lib/utils";
  * 合并三份历史实现（居中虚线卡片 / 图标方块 + 警告色 + min-h / 行内小提示条）为单组件，四档 variant：page / error / hint / panel（panel 为本次治理新增）。
  * P67 治理（§16.2.3 / §12.18）：page / error 两档本就是 shadcn `Empty` 系形态（此前基元未装、只能自绘 `<div>`），现改用 Empty + Header + Media + Title + Description + Content，尺寸/圆角/边框色由 className 传（对齐 shadcn styling.md）。
  * hint 与 panel 刻意保留自绘 `<div>`：hint 是行内提示条，与 `Empty` 的居中虚线卡片不同族，硬套会丢语义；panel 要的是不带框、不带内距、不改换行的铺满态，而 `Empty` 自带 p-6 / rounded-xl / border-dashed / text-balance（text-balance 会把长提示折行改形，是改外观不是收口）。弱化程度由该档自定（图标 30% 透明、文案 text-sm + text-ink-fainter），间距/图标走 className 或传已渲染节点，不要再抄整串类名（`tests/design-md-contract-sync.test.ts` 按同一 class 串全命中抓）。
- * API 完全不变：title / description / icon / variant / action / minHeightClass / className，现有调用点零改动。 */
+ * panel 档同样渲染 description（有 title 时作补充说明、无 title 时顶上来当主文案）与 action；API：title / description / icon / variant / action / minHeightClass / className，现有调用点零改动。 */
 export type EmptyStateVariant = "page" | "error" | "hint" | "panel";
 
 export type EmptyStateProps = {
@@ -98,6 +98,10 @@ export function EmptyState({
   }
 
   if (panel) {
+    /* panel 档：title 为主文案；description / action 不再丢掉（此前 `title ?? description`
+     * 在有 title 时丢掉 description、从不渲染 action）。无 title 时 description 顶上来当主文案（历史行为）。 */
+    const hasTitle = title !== undefined && title !== null && title !== "";
+    const hasDescription = Boolean(description);
     return (
       <div
         className={cn(
@@ -107,7 +111,14 @@ export function EmptyState({
         role={role}
       >
         {renderedIcon}
-        {title ?? description}
+        {hasTitle && title}
+        {!hasTitle && hasDescription && description}
+        {hasTitle && hasDescription && (
+          <span className="max-w-xs text-center text-xs leading-relaxed">{description}</span>
+        )}
+        {Boolean(action) && (
+          <div className="mt-1 flex flex-row flex-wrap justify-center gap-2">{action}</div>
+        )}
       </div>
     );
   }

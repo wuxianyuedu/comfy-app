@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Hint } from "~/components/ui/hint";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -9,7 +10,9 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Icon } from "~/components/ui/icon";
 import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
 import { useInterval } from "~/components/ui/use-interval";
+import { runAsyncAction } from "~/lib/async-action";
 import { fetchVideoTasks, type VideoTask } from "~/lib/media/video-queue-client";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
@@ -75,16 +78,34 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
       return;
     }
     setLoading(true);
+    /* 异步动作的结果接到反馈通道的唯一出口（`runAsyncAction`，§16.2.4.30 / P27）：
+     * 失败文案（含网络翻译）由它统一经 `errorMessage` 产出；不向外抛。
+     * 卸载后不再写状态（`aliveRef`，ISSUE #4288）。 */
+    let videos: Array<VideoTask> = [];
     try {
-      const videos = await fetchVideoTasks();
-      if (aliveRef.current) {
+      const result = await runAsyncAction(
+        async () => {
+          videos = await fetchVideoTasks();
+          return videos;
+        },
+        {
+          // 标题由错误块固定「读取队列失败」，这里只给详情兜底
+          failureText: "未知错误",
+          report: (kind, detail) => {
+            if (!aliveRef.current || kind !== "err") {
+              return;
+            }
+            setError(detail);
+          },
+        },
+      );
+      if (result.ok && aliveRef.current) {
         setTasks(videos);
-      }
-    } catch {
-      if (aliveRef.current) {
-        setError("加载队列失败");
+        // 成功后清掉上一轮的错误提示：轮询恢复时不让旧报错挂在列表下方
+        setError("");
       }
     } finally {
+      // 忙碌位复位在 `finally` 上（§16.2.4.71 / P65），卸载后不写状态
       if (aliveRef.current) {
         setLoading(false);
       }
@@ -132,13 +153,16 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                   {runningCount} 个进行中
                 </Badge>
               )}
-              <Hint label="刷新">
+              {/* 纯图标按钮：`size="icon-xs"` 24px 命中区（WCAG 2.5.8 AA，规范 03 §3.16.2 第 10 条）；
+                  纯图标补名走 `Hint` 的 `accessibleName`（§6.1 接缝 ②） */}
+              <Hint accessibleName label="刷新">
                 <Button
-                  className="text-ink-muted hover:text-primary text-2xs h-auto p-0"
+                  className="text-ink-muted hover:text-primary"
                   onClick={loadTasks}
+                  size="icon-xs"
                   variant="link"
                 >
-                  ↻ 刷新
+                  <RefreshCw data-icon="inline-start" />
                 </Button>
               </Hint>
             </div>
@@ -175,9 +199,11 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                   ))}
                 </div>
               ) : tasks.length === 0 ? (
-                <p className="text-ink-fainter py-10 text-center text-xs">
-                  暂无视频生成任务。在创作台「视频」模式直接生成（新视频的入口在创作台，这里只看队列）。
-                </p>
+                <EmptyState
+                  description="本队列只显示已提交的 VIDEO 任务；新视频请到创作台『视频』模式生成。"
+                  title="暂无视频生成任务"
+                  variant="panel"
+                />
               ) : (
                 tasks.map((task, index) => {
                   const meta = statusMetaFor(task.status);
@@ -246,7 +272,21 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                   );
                 })
               )}
-              {error && <p className="text-destructive text-center text-xs">{error}</p>}
+              {/* 加载失败：发生了什么 + 为什么 + 怎么重试（规范 03 §3.16.2 第 8 条）；重试直连 `loadTasks` */}
+              {error !== "" && (
+                <Alert variant="destructive">
+                  <AlertTitle>读取队列失败</AlertTitle>
+                  <AlertDescription>
+                    <span className="block">可能原因：应用服务未启动 / 网络中断。</span>
+                    <span className="block text-xs">{error}</span>
+                  </AlertDescription>
+                  <AlertAction>
+                    <Button onClick={loadTasks} size="xs" variant="outline">
+                      重试
+                    </Button>
+                  </AlertAction>
+                </Alert>
+              )}
             </div>
           </div>
         </div>
