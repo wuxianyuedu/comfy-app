@@ -6,16 +6,18 @@
  */
 
 import {
-  ImagePlus,
-  X,
+  AlertCircle,
+  CheckCircle2,
   Clipboard,
+  CloudUpload,
   ExternalLink,
   FileText,
-  CloudUpload,
-  CheckCircle2,
-  AlertCircle,
+  ImagePlus,
+  RotateCw,
+  X,
 } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -47,6 +49,24 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
       c.addImage(file);
     },
   });
+
+  /* 一屏一枚实心（PRODUCT.md 原则 3 / 规范 §3.16.2）：按阶段把唯一实心让给
+   * 当前那一步的主操作，其余降为 outline。三段互斥且穷尽——
+   * 未出包（含打包失败）→「生成反馈包」；已出包且有 cli →「提交到仓库」；
+   * 已出包且无 cli →「复制 Issue 正文」承担实心手动兜底。 */
+  const submitted = c.result?.ok === true;
+  const cliAvailable = c.cli?.available === true;
+  const genPrimary = !submitted;
+  const publishPrimary = submitted && cliAvailable;
+  const copyPrimary = submitted && !cliAvailable;
+
+  /* 「生成反馈包」按钮文案：打包中念进度，已出包降为次要的「重新生成」。 */
+  let genLabel = "生成反馈包";
+  if (c.submitting) {
+    genLabel = "正在打包…";
+  } else if (submitted) {
+    genLabel = "重新生成";
+  }
 
   return (
     <Dialog
@@ -96,14 +116,14 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
                   />
                   <Button
                     aria-label={`移除截图 ${index + 1}`}
-                    className="absolute top-0.5 right-0.5 size-5 rounded-full p-0"
+                    className="absolute top-0.5 right-0.5 rounded-full"
                     onClick={() => {
                       c.removeImage(index);
                     }}
-                    size="icon-sm"
+                    size="icon-xs"
                     variant="secondary"
                   >
-                    <X data-icon="inline-start" size={11} />
+                    <X data-icon="inline-start" size={12} />
                   </Button>
                 </div>
               ))}
@@ -136,6 +156,54 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
               环境里的 cnb cli 不可用（{c.cli.reason}），仍可复制正文手动提交。
             </p>
           </div>
+        )}
+
+        {c.published?.ok === false && (
+          <Alert variant="danger">
+            <AlertCircle size={16} />
+            <AlertTitle>提交到仓库失败</AlertTitle>
+            <AlertDescription>
+              {c.published.error === ""
+                ? "建单未成功，可重试或复制正文手动提交。"
+                : c.published.error}
+              <span className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  disabled={c.publishing || c.submitting}
+                  onClick={c.publish}
+                  size="sm"
+                  variant="outline"
+                >
+                  <RotateCw data-icon="inline-start" size={14} />
+                  重试提交
+                </Button>
+                <Button
+                  disabled={c.submitting}
+                  onClick={c.copyIssueBody}
+                  size="sm"
+                  variant="outline"
+                >
+                  <Clipboard data-icon="inline-start" size={14} />
+                  复制 Issue 正文
+                </Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {c.result?.ok === false && (
+          <Alert variant="danger">
+            <AlertCircle size={16} />
+            <AlertTitle>生成反馈包失败</AlertTitle>
+            <AlertDescription>
+              {c.result.error === "" ? "保存本机反馈包时出错，请重试。" : c.result.error}
+              <span className="mt-2 flex flex-wrap gap-2">
+                <Button disabled={c.submitting} onClick={c.submit} size="sm" variant="outline">
+                  <RotateCw data-icon="inline-start" size={14} />
+                  重试生成
+                </Button>
+              </span>
+            </AlertDescription>
+          </Alert>
         )}
 
         {c.published?.ok === true && (
@@ -173,16 +241,16 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
         <DialogFooter>
           <Hint
             label={
-              c.cli?.available === true
+              cliAvailable
                 ? "调用运行环境中已登录的 cnb cli 建单并上传附件"
                 : "运行环境没有可用的 cnb cli，请用下面两个按钮手动提交"
             }
             wrap
           >
             <Button
-              disabled={!c.result?.ok || c.submitting || c.publishing || c.cli?.available !== true}
+              disabled={!submitted || c.submitting || c.publishing || !cliAvailable}
               onClick={c.publish}
-              variant="default"
+              variant={publishPrimary ? "primary-solid" : "outline"}
             >
               {c.publishing && <Spinner data-icon="inline-start" />}
               <CloudUpload data-icon="inline-end" size={14} />
@@ -190,24 +258,24 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
             </Button>
           </Hint>
           <Button
-            disabled={!c.result?.ok || c.submitting}
+            disabled={!submitted || c.submitting}
             onClick={c.copyIssueBody}
-            variant="outline"
+            variant={copyPrimary ? "primary-solid" : "outline"}
           >
             <Clipboard data-icon="inline-start" size={14} />
             复制 Issue 正文
           </Button>
-          <Button
-            disabled={!c.result?.ok || c.submitting}
-            onClick={c.openIssuePage}
-            variant="outline"
-          >
+          <Button disabled={!submitted || c.submitting} onClick={c.openIssuePage} variant="outline">
             <ExternalLink data-icon="inline-start" size={14} />
             打开新建 Issue 页
           </Button>
-          <Button disabled={c.submitting || c.description.trim() === ""} onClick={c.submit}>
+          <Button
+            disabled={c.submitting || c.description.trim() === ""}
+            onClick={c.submit}
+            variant={genPrimary ? "primary-solid" : "outline"}
+          >
             {c.submitting && <Spinner data-icon="inline-start" />}
-            {c.submitting ? "正在打包…" : "生成反馈包"}
+            {genLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
