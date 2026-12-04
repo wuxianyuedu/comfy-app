@@ -13,6 +13,7 @@ import { Moon, Sun } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { useBusyAction } from "~/components/ui/use-busy-action";
 import { FieldLabel } from "~/components/ui/field";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { Hint } from "~/components/ui/hint";
@@ -38,6 +39,7 @@ import {
   type AppearanceStep,
   type FontTier,
 } from "~/lib/appearance";
+import { runAsyncAction } from "~/lib/async-action";
 import { subscribeAppEvent } from "~/lib/app-events";
 import { readFileAsDataUrl } from "~/lib/file-io";
 import {
@@ -112,75 +114,77 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
 
   return (
     <SettingsCard>
-      <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
-        选择应用的主题外观：深色（Dark）或浅色（Light）。切换即时生效并自动保存，
-        也可通过顶部导航栏的太阳/月亮按钮随时切换。
-      </p>
-      {/* role/方向键契约/roving tabindex 由 `RadioGroup` 基元下发，不手写。
+      <section className="border-border-subtle border-t pt-5 first:border-t-0 first:pt-0">
+        <GroupHeading
+          description="选择深色或浅色；切换即时生效并自动保存，也可从顶部导航栏的太阳 / 月亮按钮切换。"
+          title="主题"
+        />
+        {/* role/方向键契约/roving tabindex 由 `RadioGroup` 基元下发，不手写。
           选中档必须自带与常态同值的 `data-checked:hover:`（规范 16 §16.2.4.75）：
           `data-checked:*` 经 `:where()` 是零特异性 (0,1,0)，输给 `ghost` 无条件的
           `hover:bg-muted` (0,2,0)，已选中项悬停会被改回「未选中」。
           修法就地钉而不是换 `SelectChip`：那会丢掉 RadioGroup 的方向键契约。 */}
-      <RadioGroup
-        aria-label="主题外观"
-        className="grid max-w-md grid-cols-2 gap-3"
-        onValueChange={(raw) => {
-          /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按字面量收窄。 */
-          const v: unknown = raw;
-          if (v === "dark" || v === "light") {
-            c.setTheme(v);
-          }
-        }}
-        value={c.theme}
-      >
-        {(
-          [
-            {
-              value: "dark",
-              label: "深色",
-              Icon: Moon,
-              hint: "适合低光环境",
-            },
-            {
-              value: "light",
-              label: "浅色",
-              Icon: Sun,
-              hint: "明亮、高对比",
-            },
-          ] as const
-        ).map(({ value, label, Icon, hint }) => (
-          <RadioGroupItem
-            key={value}
-            /* 整卡可点选项：基元尺寸全部归还调用处 —— 基类是小圆点形态（`size-4`+`aspect-square`），
+        <RadioGroup
+          aria-label="主题外观"
+          className="grid max-w-md grid-cols-2 gap-3"
+          onValueChange={(raw) => {
+            /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按字面量收窄。 */
+            const v: unknown = raw;
+            if (v === "dark" || v === "light") {
+              c.setTheme(v);
+            }
+          }}
+          value={c.theme}
+        >
+          {(
+            [
+              {
+                value: "dark",
+                label: "深色",
+                Icon: Moon,
+                hint: "适合低光环境",
+              },
+              {
+                value: "light",
+                label: "浅色",
+                Icon: Sun,
+                hint: "明亮、高对比",
+              },
+            ] as const
+          ).map(({ value, label, Icon, hint }) => (
+            <RadioGroupItem
+              key={value}
+              /* 整卡可点选项：基元尺寸全部归还调用处 —— 基类是小圆点形态（`size-4`+`aspect-square`），
                必须连宽度与宽高比一起还（`size-auto!`/`aspect-auto!`），否则宽度仍 16px、卡片被压竖排。
                基元的中心圆点指示器是小圆点形态用的；此处选中态已由边框+底色表达，圆点隐藏
                （选中实心底自 ISSUE #3553 起已下沉到 Indicator 层，卡片形态不再被基元根的
                `data-checked:bg-primary` 填紫，调用方无需再写覆盖 hack）。 */
-            nativeButton
-            render={
-              <Button
-                className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! flex-col items-start justify-start gap-1.5 rounded-xl border p-4 text-left whitespace-normal transition-colors **:data-[slot=radio-group-indicator]:hidden"
-                variant="ghost"
-              />
-            }
-            value={value}
-          >
-            <span className="flex items-center gap-2 text-sm font-semibold">
-              <Icon className="text-primary" size={18} />
-              {label}
-            </span>
-            <span className="text-xs opacity-80">{hint}</span>
-          </RadioGroupItem>
-        ))}
-      </RadioGroup>
+              nativeButton
+              render={
+                <Button
+                  className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! flex-col items-start justify-start gap-1.5 rounded-xl border p-4 text-left whitespace-normal transition-colors **:data-[slot=radio-group-indicator]:hidden"
+                  variant="ghost"
+                />
+              }
+              value={value}
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <Icon className="text-primary" size={20} />
+                {label}
+              </span>
+              <span className="text-xs opacity-80">{hint}</span>
+            </RadioGroupItem>
+          ))}
+        </RadioGroup>
+      </section>
 
       {/* 侧栏顶部的品牌图（#4813 复评）：换图入口从侧栏图标挪到这里。
           图片存本机 localStorage（与圆角/字体分开存续），不上传、不入库。 */}
-      <div className="mt-5">
-        <div className="mb-2 flex flex-wrap items-baseline gap-2">
-          <span className="text-ink text-sm font-semibold">品牌图</span>
-          <span className="text-muted-foreground text-xs">侧栏左上角的图片，点击可回主页</span>
-        </div>
+      <section className="border-border-subtle mt-5 border-t pt-5">
+        <GroupHeading
+          description="侧栏左上角的图片，点击可回主页；只存本机，不上传、不入库。"
+          title="品牌图"
+        />
         <div className="flex flex-wrap items-center gap-3">
           <MediaThumbnail
             alt="当前品牌图"
@@ -197,77 +201,99 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
           </Button>
           <FilePicker {...brandPicker.inputProps} />
         </div>
-      </div>
+      </section>
 
       {/* 圆角与标题字阶各只改一个全局 CSS 变量（--radius / --font-scale）；
           具体数值留在 globals.css 一处，这里不重复定义基准。 */}
-      <StepRow
-        hint="影响卡片、按钮、输入框等所有圆角。"
-        label="圆角"
-        onChange={(id) => {
-          update({ radius: id });
-        }}
-        steps={RADIUS_STEPS}
-        value={prefs.radius}
-      />
-      <StepRow
-        hint="只影响各级标题；正文与小号文字保持原尺寸，不随这一档变化。"
-        label="标题字阶"
-        onChange={(id) => {
-          update({ fontScale: id });
-        }}
-        steps={FONT_SCALE_STEPS}
-        value={prefs.fontScale}
-      />
+      <section className="border-border-subtle mt-5 border-t pt-5">
+        <GroupHeading
+          description="统一调整圆角与标题字号；正文与小号文字不随标题字阶变化。"
+          title="字号与圆角"
+        />
+        <StepRow
+          hint="影响卡片、按钮、输入框等所有圆角。"
+          label="圆角"
+          onChange={(id) => {
+            update({ radius: id });
+          }}
+          steps={RADIUS_STEPS}
+          value={prefs.radius}
+        />
+        <StepRow
+          hint="只影响各级标题；正文与小号文字保持原尺寸，不随这一档变化。"
+          label="标题字阶"
+          onChange={(id) => {
+            update({ fontScale: id });
+          }}
+          steps={FONT_SCALE_STEPS}
+          value={prefs.fontScale}
+        />
+      </section>
 
       {/* 字体三档按 #3784 的口径：**每档只配一种字体**（单行输入框），整条栈 =
           这一种 + 固定回退尾（中文回退等不需要用户操心）。每档各带「恢复默认」：
           把该档回落到 globals.css 的原值。 */}
-      <FontRow
-        defaultValue={DEFAULT_INTERFACE_FONT}
-        hint="自定义整个界面使用的字体。西文 / 中文两个部分各配一种；系统回退固定。"
-        label="界面字体"
-        onChange={(value) => {
-          update({ interfaceFont: value });
-        }}
-        onReset={() => {
-          update({ interfaceFont: DEFAULT_INTERFACE_FONT });
-        }}
-        tier="interface"
-        value={prefs.interfaceFont}
-      />
-      <FontRow
-        defaultValue={DEFAULT_CODE_FONT}
-        hint="自定义代码块使用的字体。等宽首选配一种；通用回退固定。"
-        label="代码字体"
-        onChange={(value) => {
-          update({ codeFont: value });
-        }}
-        onReset={() => {
-          update({ codeFont: DEFAULT_CODE_FONT });
-        }}
-        tier="code"
-        value={prefs.codeFont}
-      />
-      <FontRow
-        defaultValue={DEFAULT_TERMINAL_FONT}
-        hint="自定义终端使用的字体（等宽展示）。等宽首选 / 中文字体各配一种；通用回退固定。"
-        label="终端字体"
-        onChange={(value) => {
-          update({ terminalFont: value });
-        }}
-        onReset={() => {
-          update({ terminalFont: DEFAULT_TERMINAL_FONT });
-        }}
-        tier="terminal"
-        value={prefs.terminalFont}
-      />
+      <section className="border-border-subtle mt-5 border-t pt-5">
+        <GroupHeading
+          description="界面 / 代码 / 终端三档各配一种字体；每档只影响对应区域，系统回退固定。"
+          title="字体"
+        />
+        <FontRow
+          defaultValue={DEFAULT_INTERFACE_FONT}
+          hint="自定义整个界面使用的字体。西文 / 中文两个部分各配一种；系统回退固定。"
+          label="界面字体"
+          onChange={(value) => {
+            update({ interfaceFont: value });
+          }}
+          onReset={() => {
+            update({ interfaceFont: DEFAULT_INTERFACE_FONT });
+          }}
+          tier="interface"
+          value={prefs.interfaceFont}
+        />
+        <FontRow
+          defaultValue={DEFAULT_CODE_FONT}
+          hint="自定义代码块使用的字体。等宽首选配一种；通用回退固定。"
+          label="代码字体"
+          onChange={(value) => {
+            update({ codeFont: value });
+          }}
+          onReset={() => {
+            update({ codeFont: DEFAULT_CODE_FONT });
+          }}
+          tier="code"
+          value={prefs.codeFont}
+        />
+        <FontRow
+          defaultValue={DEFAULT_TERMINAL_FONT}
+          hint="自定义终端使用的字体（等宽展示）。等宽首选 / 中文字体各配一种；通用回退固定。"
+          label="终端字体"
+          onChange={(value) => {
+            update({ terminalFont: value });
+          }}
+          onReset={() => {
+            update({ terminalFont: DEFAULT_TERMINAL_FONT });
+          }}
+          tier="terminal"
+          value={prefs.terminalFont}
+        />
+      </section>
       {(notPersisted || brandNotPersisted) && (
         <p className="text-warning mt-3 text-xs">
           浏览器拒绝了本地存储：本次设置立即生效，但下次打开会回到默认值。
         </p>
       )}
     </SettingsCard>
+  );
+}
+
+/** 子分区标题：一行标题 + 一句作用范围，让用户先知道这一组改什么。 */
+function GroupHeading({ title, description }: { description: string; title: string }) {
+  return (
+    <div className="mb-3">
+      <h3 className="text-ink text-sm font-semibold">{title}</h3>
+      <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{description}</p>
+    </div>
   );
 }
 
@@ -380,33 +406,8 @@ function FontRow({
       </div>
       {/* 当前栈按部分陈列：每一项都带「什么时候在用」的说明（ISSUE #4059 补充意见）——
           首项优先使用，其余是各平台缺字时的回退。陈列默认按运行平台过滤（ISSUE #4700）：
-          本平台 + 内置 + 通用回退直接可见，其他平台用右上下拉切换查看。 */}
+          本平台 + 内置 + 通用回退直接可见，其他平台用输入行下方的下拉切换查看。 */}
       <div className="border-border bg-surface-row mb-3 flex flex-col gap-1.5 rounded-lg border p-3 text-xs">
-        <div className="flex items-center justify-end gap-2">
-          <span className="text-muted-foreground">陈列平台</span>
-          <Select
-            onValueChange={(next) => {
-              const found = platformOptions.find((option) => option.value === next);
-              if (found !== undefined) {
-                setPlatformView(found.value);
-              }
-            }}
-            value={platformView}
-          >
-            <SelectTrigger aria-label={`${label}陈列平台`} className="min-w-0 text-xs" size="sm">
-              {/* base-ui 的 Select.Value 渲染的是 value 本身（`ui/select.test.tsx` 钉过），
-                  触发器要显示人话就得在这里自己映射成 label。 */}
-              {platformOptions.find((option) => option.value === platformView)?.label}
-            </SelectTrigger>
-            <SelectContent>
-              {platformOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         {visibleGroups
           .filter((group) => group.items.length > 0)
           .map((group) => (
@@ -463,6 +464,32 @@ function FontRow({
             );
           })}
       </div>
+      {/* 平台切换是「只读陈列」的查看过滤，放到字体输入之后：改字体不必先回答平台。 */}
+      <div className="mt-2 flex items-center justify-end gap-2 text-xs">
+        <span className="text-muted-foreground">查看其他平台</span>
+        <Select
+          onValueChange={(next) => {
+            const found = platformOptions.find((option) => option.value === next);
+            if (found !== undefined) {
+              setPlatformView(found.value);
+            }
+          }}
+          value={platformView}
+        >
+          <SelectTrigger aria-label={`${label}陈列平台`} className="min-w-0 text-xs" size="sm">
+            {/* base-ui 的 Select.Value 渲染的是 value 本身（`ui/select.test.tsx` 钉过），
+                触发器要显示人话就得在这里自己映射成 label。 */}
+            {platformOptions.find((option) => option.value === platformView)?.label}
+          </SelectTrigger>
+          <SelectContent>
+            {platformOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="flex flex-col gap-2 md:flex-row md:items-start">
         <Button
           aria-label={`${label}恢复默认`}
@@ -494,19 +521,29 @@ function FontFileLoader({
   onLoaded: (family: string) => void;
   tier: FontTier;
 }) {
-  const [busy, setBusy] = useState(false);
+  const busyAction = useBusyAction();
+  const { busy } = busyAction;
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handleFile = async (file: File) => {
     setError(null);
-    setBusy(true);
-    try {
-      onLoaded((await registerUserFont(file, tier)).family);
-    } catch {
-      setError("字体文件无法加载，请换一个 .ttf / .otf / .woff / .woff2 文件。");
-    } finally {
-      setBusy(false);
-    }
+    await busyAction.run(() =>
+      runAsyncAction(
+        async () => {
+          onLoaded((await registerUserFont(file, tier)).family);
+        },
+        {
+          failureText: "原因未知",
+          report: (kind, detail) => {
+            if (kind === "err") {
+              setError(
+                `字体文件无法加载（${detail}）：请换一个 .ttf / .otf / .woff / .woff2 文件，或确认文件未损坏。`,
+              );
+            }
+          },
+        },
+      ),
+    );
   };
   const picker = useFilePicker({
     accept: ".ttf,.otf,.woff,.woff2",

@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as AppearanceModule from "~/lib/appearance";
 import { isRecord } from "~/lib/is-record";
 
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
@@ -18,6 +19,15 @@ import { AppearanceSection } from "./AppearanceSection";
 vi.mock("~/lib/file-io", () => ({
   readFileAsDataUrl: vi.fn(() => Promise.resolve("data:image/png;base64,BRAND")),
 }));
+
+/* 字体加载失败的「为什么」用例：让注册入口稳定抛出一个可识别原因。 */
+vi.mock("~/lib/appearance", async (importOriginal) => {
+  const actual = await importOriginal<typeof AppearanceModule>();
+  return {
+    ...actual,
+    registerUserFont: vi.fn(() => Promise.reject(new Error("字体解析失败"))),
+  };
+});
 
 /* 本仓不在 setup 里注册 testing-library 的自动 cleanup（`globals: false`），
    每份用例自己收尾 —— 与 RuntimeLogBox.test.tsx 同款。 */
@@ -85,6 +95,23 @@ describe("AppearanceSection 的单选组键盘契约", () => {
     render(<AppearanceSection c={controller("dark")} />);
     const labels = screen.getAllByRole("radiogroup").map((g) => g.getAttribute("aria-label"));
     expect(labels).toEqual(["主题外观", "圆角", "标题字阶"]);
+  });
+});
+
+describe("AppearanceSection 子分区（#5959）", () => {
+  it("四个子分区各有标题与作用范围", () => {
+    render(<AppearanceSection c={controller("dark")} />);
+    for (const name of ["主题", "品牌图", "字号与圆角", "字体"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("字体输入排在「陈列平台」查看过滤之前", () => {
+    render(<AppearanceSection c={controller("dark")} />);
+    const input = screen.getByRole("textbox", { name: "界面字体 · 西文字体" });
+    const platform = screen.getByRole("combobox", { name: "界面字体陈列平台" });
+    /* 输入在前、元信息过滤在后：改字体不必先回答平台。 */
+    expect(input.compareDocumentPosition(platform) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -184,6 +211,23 @@ describe("AppearanceSection 字体文件加载器（#3513 运行时替换）", (
       expect(accept).toContain(".woff");
       expect(accept).toContain(".woff2");
     });
+  });
+});
+
+describe("AppearanceSection 字体文件失败原因（#5959）", () => {
+  it("错误文案带出底层原因，用户能判断换文件还是换格式", async () => {
+    const { container } = render(<AppearanceSection c={controller("dark")} />);
+    const input = container.querySelector('input[type="file"][accept*=".ttf"]');
+    if (!(input instanceof HTMLInputElement)) {
+      throw new Error("未找到字体文件输入框");
+    }
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [new File(["bad"], "bad.ttf", { type: "font/ttf" })],
+    });
+    fireEvent.change(input);
+
+    expect(await screen.findByText(/字体文件无法加载（字体解析失败）/)).toBeInTheDocument();
   });
 });
 
