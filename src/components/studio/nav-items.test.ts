@@ -311,6 +311,19 @@ describe("瞬时页签与配置面（ISSUE #1784 / #3623 / #3798）", () => {
     expect(configurable).not.toContain("home");
   });
 
+  it("侧栏按「创作 / 运行 / 配置」视觉分组，顺序与入口不因分组改变（#5907）", () => {
+    const items = sidebarNavItems();
+    /* 每一项都有组：漏一项会让它落进上一组的视觉块。 */
+    expect(items.every((item) => item.group !== undefined)).toBe(true);
+    const groups = items
+      .map((item) => item.group)
+      .filter((group, index, all) => index === 0 || group !== all[index - 1]);
+    expect(groups).toEqual(["create", "operate", "configure"]);
+    /* 组不重排：仍按注册表顺序，首页第一条、工作流库在运行组。 */
+    expect(items[0]?.id).toBe("home");
+    expect(items.find((item) => item.group === "operate")?.id).toBe("history");
+  });
+
   it("只有「设置」与「UI 控件总览」不在侧栏列表里，但它们仍在全局项清单里", () => {
     const sidebarIds = sidebarNavItems().map((item) => item.id);
     expect(sidebarIds).not.toContain("settings");

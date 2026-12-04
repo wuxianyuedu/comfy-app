@@ -71,6 +71,8 @@ export type WorkspaceView =
 export type NavItem = {
   /** 这个视图的工作是否已上线（驱动 cursor / opacity） */
   enabled?: boolean;
+  /** 侧栏视觉分组（#5907）：只分组，不改入口顺序与名称。 */
+  group?: "configure" | "create" | "operate";
   icon: React.ReactNode;
   id: WorkspaceView;
   label: string;
@@ -125,11 +127,13 @@ export const PROJECTS_ENTRY: NavItem = {
 export const NAV_ITEMS: Array<NavItem> = [
   {
     id: "home",
+    group: "create",
     label: "首页",
     icon: <Home size={22} strokeWidth={1.8} />,
   },
   {
     id: "models",
+    group: "create",
     label: "模型",
     icon: <Box size={22} strokeWidth={1.8} />,
   },
@@ -138,6 +142,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        完整生成参数快照（随时按原样重新生成）。占位转正：视图在
        `~/components/studio/assets/AssetLibrary`，数据走 `assetRouter`。 */
     id: "assets",
+    group: "create",
     label: "资产库",
     enabled: true,
     icon: <AtSign size={22} strokeWidth={1.8} />,
@@ -146,6 +151,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 参考素材库（ISSUE #5331）：本地姿势 / 服装 / 人像三库的结构化浏览与三槽配方，
      * 与资产库同族的沉淀型全局库；素材落在产物根 reference-library/，不随包分发。 */
     id: "referenceLibrary",
+    group: "create",
     label: "参考素材库",
     enabled: true,
     icon: <Images size={22} strokeWidth={1.8} />,
@@ -155,6 +161,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        自动提取的特征标签 + 按工作流批量生成立绘 + 按标签搜索选角。
        与「资产库」同族（沉淀型全局库），放它旁边。 */
     id: "characters",
+    group: "create",
     label: "角色库",
     enabled: true,
     icon: <Users size={22} strokeWidth={1.8} />,
@@ -163,6 +170,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 风格库（ISSUE #5069）：同一份提示词套不同画风生图对比。画风数据复用
      * Skill 系统（内置种子 + 界面新建），与资产库 / 角色库同族的沉淀型全局库。 */
     id: "style",
+    group: "create",
     label: "风格库",
     enabled: true,
     icon: <Palette size={22} strokeWidth={1.8} />,
@@ -171,6 +179,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 角色脸库（ISSUE #5087）：动漫脸部形象提示词的可搜索库，支持一键复制
      * 与复用 T2I 链路直接出脸图；与资产库 / 角色库 / 风格库同族的沉淀型全局库。 */
     id: "face",
+    group: "create",
     label: "脸库",
     enabled: true,
     icon: <Smile size={22} strokeWidth={1.8} />,
@@ -178,6 +187,7 @@ export const NAV_ITEMS: Array<NavItem> = [
   {
     /* 服饰库（ISSUE #5125）：动漫服饰设计提示词库，与脸库 / 风格库同族的调研入口。 */
     id: "costumes",
+    group: "create",
     label: "服饰库",
     enabled: true,
     icon: <Shirt size={22} strokeWidth={1.8} />,
@@ -185,6 +195,7 @@ export const NAV_ITEMS: Array<NavItem> = [
   {
     /* 装饰库（ISSUE #5126）：角色配饰 / 装饰提示词库，与服饰库共用调研链路。 */
     id: "accessories",
+    group: "create",
     label: "装饰库",
     enabled: true,
     icon: <Gem size={22} strokeWidth={1.8} />,
@@ -193,18 +204,21 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 特效库（#5826）：CG / 游戏 / 2D 特效预设，首期打通 2D 关键帧与贴图的
      * 批量生成 + 入库闭环；与服饰 / 装饰同属 research 域，复用同一套链路。 */
     id: "effects",
+    group: "create",
     label: "特效库",
     enabled: true,
     icon: <Sparkles size={22} strokeWidth={1.8} />,
   },
   {
     id: "history",
+    group: "operate",
     label: "历史",
     enabled: true,
     icon: <History size={22} strokeWidth={1.8} />,
   },
   {
     id: "queue",
+    group: "operate",
     label: "队列",
     /* 原先页头写「队列与运行」。它与侧栏 / 页签的「队列」指的是同一件事，
      * 两个名字只让标题区多占一行（ISSUE #1423）。现在与 `label` 同字 —— 这一条
@@ -216,6 +230,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* ComfyUI（ISSUE #1900）：**出图后端自己的屏** —— 运行状态、启动/关闭、打开查看、每次启动的日志。它从「设置 → 创作后端」搬出来独立成页：那边改**配置**（装在哪、什么端口），这边是**操作与观察**（配一次 vs 每次跑图前都要看一眼）。
        归**全局项**而不是项目页签：它管本机后端进程，与当前画布项目无关；也不需要切走即关 —— 与队列同族，切走再回来该保留滚动位置与全屏日志态。 */
     id: "comfyui",
+    group: "operate",
     label: "ComfyUI",
     enabled: true,
     icon: <Server size={22} strokeWidth={1.8} />,
@@ -225,6 +240,7 @@ export const NAV_ITEMS: Array<NavItem> = [
      * 改成视图后入口、高亮、可关性与别的视图同一套契约。仍归**全局项**而非项目页签：它读写应用级配置（模型目录、Ollama、数据库、后端路径），与当前项目无关。
      * 切走关不关由配置面决定（ISSUE #3798），出厂是「切走即关」（读过即走）。 */
     id: "settings",
+    group: "configure",
     label: "设置",
     enabled: true,
     sidebarHidden: true,
@@ -237,6 +253,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        与设置同族：全局项、不进侧栏；但切走**不关**（#3798 的期望）—— 对照基元
        时要来回切主题 / 切别处看效果，出厂默认「切走保留」，同样可在设置里改。 */
     id: "uiKit",
+    group: "configure",
     label: "UI 控件总览",
     enabled: true,
     sidebarHidden: true,
@@ -247,6 +264,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        「工作流库」，而导航这一项却写「流程」—— 同一件事两个名字，用户点进去还要
        再认一次。主页卡的用词才是它真正的名字，这里对齐它。 */
     id: "workflows",
+    group: "operate",
     label: "工作流库",
     enabled: true,
     icon: (
@@ -263,6 +281,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        那项（`Box`）刻意不同：一个管模型库本身，一个管远端接口的字段映射。
        它此前是侧栏的「全局浮层入口」（点开弹窗、不改视图），现在是视图页签。 */
     id: "model-adapters",
+    group: "configure",
     label: "模型适配",
     enabled: true,
     icon: <Cable size={22} strokeWidth={1.8} />,
@@ -272,6 +291,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        工坊同款输入 / 输出。放全局项（与模型适配同族）：它测的是「配置层」的模型
        能力，与「当前是哪个画布项目」无关。 */
     id: "model-test",
+    group: "configure",
     label: "测试模型",
     enabled: true,
     icon: <FlaskConical size={22} strokeWidth={1.8} />,
@@ -280,6 +300,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 模式契约：与工作流库页头那枚「模式契约」按钮同图标 —— 同一件事在两处出现时
        认得出是同一件。那枚按钮现在也切到这一页，不再开弹窗。 */
     id: "mode-contract",
+    group: "configure",
     label: "模式契约",
     enabled: true,
     icon: <Puzzle size={22} strokeWidth={1.8} />,
@@ -291,6 +312,7 @@ export const NAV_ITEMS: Array<NavItem> = [
      * 弹窗一关就断连回收命令，那正是「不敢长时间跑」的来源。
      * 仍放**全局项**而不是项目页签：它跑的是仓库级脚本，与「当前是哪个画布项目」无关。 */
     id: "console",
+    group: "configure",
     label: "控制台",
     enabled: true,
     icon: <Terminal size={22} strokeWidth={1.8} />,

@@ -206,13 +206,15 @@ export function HomePage({
       }
       /* `pt-10`：上沿现在直接是「最近项目」区，64px 的顶留白在整条内容列之上
         等于又加回半块欢迎区。 */
-      className="px-10 pt-10 pb-16"
+      className="flex min-h-full flex-col px-10 pt-10 pb-16"
       width="narrow"
     >
       {/* ── 主内容区 ────────────────────────
           侧栏与顶栏由 `AppShell` 统一提供（壳负责「导航 + 工具条 + 滚动容器」，首页只管自己的内容）。 */}
       {/* ── 最近项目 ── */}
-      <section>
+      <section
+        className={recentProjects.length === 0 ? "flex flex-1 flex-col justify-center" : undefined}
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
           <div className="flex items-center gap-3">
@@ -302,9 +304,10 @@ export function HomePage({
                 )}
               </div>
             }
-            className="mt-6"
+            className="mx-auto mt-6 w-full max-w-2xl"
             description="新建一个画布项目开始创作；已有生成结果也可以去历史页查看。"
-            icon={LayoutTemplate}
+            icon={<LayoutTemplate className="size-7" />}
+            minHeightClass="min-h-80"
             title="还没有项目"
           />
         ) : (
