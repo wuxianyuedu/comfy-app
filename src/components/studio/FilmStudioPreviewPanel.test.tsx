@@ -67,7 +67,7 @@ describe("FilmStudioPreviewPanel — 部分镜头失败的知情提示（#4609�
         ],
       }),
     );
-    render(<FilmStudioPreviewPanel c={c} isPlaying={false} onTogglePlay={() => undefined} />);
+    render(<FilmStudioPreviewPanel c={c} />);
 
     expect(screen.getByText(/1 镜失败，已用其余 1 镜合成/)).toBeInTheDocument();
   });
@@ -99,7 +99,7 @@ describe("FilmStudioPreviewPanel — 部分镜头失败的知情提示（#4609�
         ],
       }),
     );
-    render(<FilmStudioPreviewPanel c={c} isPlaying={false} onTogglePlay={() => undefined} />);
+    render(<FilmStudioPreviewPanel c={c} />);
 
     expect(screen.queryByText(/镜失败/)).toBeNull();
   });
@@ -132,7 +132,7 @@ describe("FilmStudioPreviewPanel — 部分镜头失败的知情提示（#4609�
         ],
       }),
     );
-    render(<FilmStudioPreviewPanel c={c} isPlaying={false} onTogglePlay={() => undefined} />);
+    render(<FilmStudioPreviewPanel c={c} />);
 
     expect(screen.queryByText(/镜失败/)).toBeNull();
   });

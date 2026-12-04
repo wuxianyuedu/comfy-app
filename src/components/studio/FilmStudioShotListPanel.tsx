@@ -1,7 +1,7 @@
 "use client";
 /* 影片工坊左栏：分镜列表（260px）。项目来源显示真实镜头
  * （缩略图 / 时长 / 状态 + 评审 / 退回重做入口），否则维持样例时间轴。 */
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -40,7 +40,7 @@ export function FilmStudioShotListPanel({
         {!isProjectSource && (
           <Hint accessibleName label="新增镜头">
             <Button className="rounded-md" onClick={onAddShot} size="icon-xs" variant="primary">
-              +
+              <Plus data-icon="inline-start" size={16} />
             </Button>
           </Hint>
         )}
@@ -117,7 +117,7 @@ export function FilmStudioShotListPanel({
                       size="icon-xs"
                       variant="ghost"
                     >
-                      <ClipboardCheck data-icon="inline-start" />
+                      <ClipboardCheck data-icon="inline-start" size={16} />
                     </Button>
                   </Hint>
                   <Hint accessibleName label="退回让 AI 重做这一镜">
@@ -129,7 +129,7 @@ export function FilmStudioShotListPanel({
                       size="icon-xs"
                       variant="ghost"
                     >
-                      ↺
+                      <RotateCcw data-icon="inline-start" size={16} />
                     </Button>
                   </Hint>
                 </>

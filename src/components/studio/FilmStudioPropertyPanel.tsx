@@ -1,7 +1,7 @@
 "use client";
-/* 影片工坊右栏：镜头属性面板（280px）。上半是样例时间轴的镜头字段
- * （名称 / 时长直接回写本地 shots 状态），下半是成片流程的配置
- * （镜头来源 / 工作流选择 / 字幕 / BGM），经控制器 `c` 上抛。 */
+/* 影片工坊右栏：镜头属性面板（280px）。镜头字段是只读事实：
+ * 项目来源由工坊产出决定，剧本来源由「剧本 / 创意」自动分镜决定。
+ * 下半是成片流程的配置（镜头来源 / 工作流选择 / 字幕 / BGM），经控制器 `c` 上抛。 */
 import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
@@ -14,22 +14,15 @@ import { FormField } from "~/components/ui/form-field";
 import { FieldLabel } from "~/components/ui/field";
 import { Textarea } from "~/components/ui/textarea";
 import type { FilmStudioController } from "./hooks/use-film-studio";
-import { formatShotDuration, type ShotListItem } from "./film-studio-config";
+import type { ShotListItem } from "./film-studio-config";
 
 type FilmStudioPropertyPanelProps = {
   c: FilmStudioController;
-  /** 回写本地样例时间轴的镜头字段（名称 / 时长）。 */
-  onPatchShot: (id: string, patch: Partial<ShotListItem>) => void;
   selectedShot: ShotListItem;
-  selectedShotId: string;
 };
 
-export function FilmStudioPropertyPanel({
-  c,
-  selectedShot,
-  selectedShotId,
-  onPatchShot,
-}: FilmStudioPropertyPanelProps) {
+export function FilmStudioPropertyPanel({ c, selectedShot }: FilmStudioPropertyPanelProps) {
+  const isProjectSource = c.shotSource === "project" && c.projectShotCount > 0;
   return (
     <aside className="border-border-subtle bg-panel-deep flex w-70 shrink-0 flex-col border-l">
       {/* Header */}
@@ -39,65 +32,53 @@ export function FilmStudioPropertyPanel({
 
       {/* Form fields */}
       <div className="flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {/* Shot name */}
-        <FormField label="镜头名称" labelClassName="text-ink-faint mb-1.5 text-2xs">
-          {(field) => (
-            <input
-              {...field}
-              className="border-border bg-subtle text-ink-field focus:border-primary/50 focus:ring-primary/20 h-9 w-full rounded-lg border px-3 text-sm outline-none focus:ring-1"
-              onChange={textHandler((name) => {
-                onPatchShot(selectedShotId, { name });
-              })}
-              value={selectedShot.name}
-            />
-          )}
-        </FormField>
+        <p className="text-ink-fainter bg-canvas/60 border-border text-2xs rounded-lg border px-3 py-2 leading-relaxed">
+          {isProjectSource
+            ? "镜头字段来自工坊产出，本页只读；要增删或改镜头请回「工坊」。"
+            : "以下为演示镜头，仅供预览；这些字段的修改不会进入成片。"}
+        </p>
+
+        {/* Shot name（只读事实，不做无效回写） */}
+        <div>
+          <span className="text-ink-faint text-2xs mb-1.5 block">镜头名称</span>
+          <div className="border-border bg-subtle text-ink-field flex h-9 items-center rounded-lg border px-3 text-sm">
+            {selectedShot.name}
+          </div>
+        </div>
 
         {/* Duration */}
-        <FormField label="时长 (秒)" labelClassName="text-ink-faint mb-1.5 text-2xs">
-          {(field) => (
-            <input
-              {...field}
-              className="border-border bg-subtle text-ink-field focus:border-primary/50 focus:ring-primary/20 h-9 w-full rounded-lg border px-3 text-sm outline-none focus:ring-1"
-              max="30"
-              min="0.5"
-              onChange={(event) => {
-                onPatchShot(selectedShotId, {
-                  duration: formatShotDuration(Number(event.target.value)),
-                });
-              }}
-              step="0.1"
-              type="number"
-              value={Number.parseFloat(selectedShot.duration)}
-            />
-          )}
-        </FormField>
+        <div>
+          <span className="text-ink-faint text-2xs mb-1.5 block">时长</span>
+          <div className="border-border bg-subtle text-ink-field flex h-9 items-center rounded-lg border px-3 font-mono text-sm">
+            {selectedShot.duration}
+          </div>
+        </div>
 
         {/* Mode select */}
-        <FormField label="生成模式" labelClassName="text-ink-faint mb-1.5 text-2xs">
+        <div>
+          <span className="text-ink-faint text-2xs mb-1.5 block">生成模式</span>
           <div className="border-border bg-subtle text-ink-field flex h-9 items-center rounded-lg border px-3 text-sm">
             图生视频 (Wan I2V)
           </div>
-        </FormField>
+        </div>
 
         {/* Transition */}
-        <FormField label="转场效果" labelClassName="text-ink-faint mb-1.5 text-2xs">
+        <div>
+          <span className="text-ink-faint text-2xs mb-1.5 block">转场效果</span>
           <div className="border-border bg-subtle text-ink-strong flex h-9 items-center rounded-lg border px-3 text-sm">
             溶解过渡 (Cross Dissolve)
           </div>
-        </FormField>
+        </div>
 
-        {/* Prompt textarea */}
-        <FormField label="提示词 / 描述" labelClassName="text-ink-faint mb-1.5 text-2xs">
-          {(field) => (
-            <Textarea
-              {...field}
-              className="border-border bg-subtle text-ink-fainter resize-none rounded-lg text-xs leading-relaxed"
-              defaultValue="城市在晨光中苏醒，镜头缓缓推进，展现繁忙街道与远处天际线…"
-              rows={3}
-            />
-          )}
-        </FormField>
+        {/* 提示词只读说明：项目镜头在工坊改，剧本来源由「剧本 / 创意」自动分镜。 */}
+        <div>
+          <span className="text-ink-faint text-2xs mb-1.5 block">提示词 / 描述</span>
+          <div className="border-border bg-subtle text-ink-fainter rounded-lg border px-3 py-2 text-xs leading-relaxed">
+            {isProjectSource
+              ? "镜头提示词由工坊产出决定，请回「工坊」修改。"
+              : "成片按下方「剧本 / 创意」自动分镜；这里不单独编辑镜头提示词。"}
+          </div>
+        </div>
 
         {/* Divider —— 走 ui/separator（规范 16 §16.2.3）：`<hr>` 自带
  UA 样式，改「分隔线长什么样」要同时找`<hr>` 与 border-t 两种写法。 */}
