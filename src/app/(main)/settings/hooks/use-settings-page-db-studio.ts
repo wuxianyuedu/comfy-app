@@ -11,6 +11,7 @@ import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useExternalAction } from "~/components/ui/use-external-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { runAsyncAction } from "~/lib/async-action";
+import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
 import type { ActionReport } from "~/lib/async-action";
 import {
@@ -29,8 +30,10 @@ export type UseSettingsDbStudio = {
   dbStudioOpening: boolean;
   dbStudioStarting: boolean;
   dbStudioStatus: DbStudioStatus | null;
+  dbStudioStatusError: string | null;
   dbStudioStopping: boolean;
   openDbStudio: () => Promise<void>;
+  retryDbStudioStatus: () => void;
   startDbStudio: () => Promise<void>;
   stopDbStudio: () => Promise<void>;
 };
@@ -104,6 +107,12 @@ export function useSettingsDbStudio({
   });
 
   const raw = statusQ.data;
+  const statusError =
+    statusQ.error === null ? null : errorText(statusQ.error, "读取 Drizzle Studio 状态失败");
+  const { refetch: refetchStatus } = statusQ;
+  const retryDbStudioStatus = useCallback(() => {
+    void refetchStatus();
+  }, [refetchStatus]);
   return {
     dbStudioStatus: raw
       ? {
@@ -112,7 +121,9 @@ export function useSettingsDbStudio({
           port: raw.port,
         }
       : null,
+    dbStudioStatusError: statusError,
     dbStudioStarting: startBusy.busy,
+    retryDbStudioStatus,
     dbStudioStopping: stopBusy.busy,
     dbStudioOpening: openDbStudioAction.busy,
     dbStudioLog: { ...log, active: logActive },
