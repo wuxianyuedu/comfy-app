@@ -19,6 +19,7 @@ import {
   videoModeMissingHint,
 } from "~/lib/llm/usage-test-config";
 import type { UsageTestKind } from "~/lib/llm/usage-test-client";
+import { AlertTriangle, Check, Hourglass, Plus, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
@@ -86,7 +87,7 @@ export function UsageTestDialog({
               size="icon-sm"
               variant="ghost"
             >
-              ✕
+              <X className="size-4" data-icon="inline-start" />
             </Button>
           </div>
 
@@ -156,7 +157,13 @@ export function UsageTestDialog({
                 每个字段用「字段名 + 值」两格填，替代原先手填整段 JSON；值可为 文本 / 数字 /
                 图片（点「上传」选本地图片，或点「链接」直接粘贴公网图片地址）。 数值自动按数字 /
                 布尔解析（如 seed 填 42 即数字）。
-                {usageTest.kind !== "chat" && <> ⚠ {MEDIA_URL_NOTICE}</>}
+                {usageTest.kind !== "chat" && (
+                  <>
+                    {" "}
+                    <AlertTriangle className="mr-0.5 inline size-4 align-[-3px]" />
+                    {MEDIA_URL_NOTICE}
+                  </>
+                )}
               </>
             }
             label="请求体额外字段"
@@ -191,8 +198,12 @@ export function UsageTestDialog({
                         size="xs"
                         variant="outline"
                       >
-                        ＋ {preset.key}
-                        {already ? " ✓" : ""}
+                        <Plus className="size-4" data-icon="inline-start" /> {preset.key}
+                        {already && (
+                          <span className="ml-0.5 inline-flex items-center">
+                            <Check className="size-4" />
+                          </span>
+                        )}
                       </Button>
                     </Hint>
                   );
@@ -202,8 +213,9 @@ export function UsageTestDialog({
           )}
 
           {(usageTest.kind === "image" || usageTest.kind === "video") && (
-            <p className="bg-warning/10 text-warning-strong text-2xs mb-3 rounded-lg px-3 py-2">
-              ⚠ 会真实调用生成接口并消耗提供方额度。
+            <p className="bg-warning/10 text-warning-strong text-2xs mb-3 flex items-start gap-1.5 rounded-lg px-3 py-2">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>会真实调用生成接口并消耗提供方额度。</span>
             </p>
           )}
 
@@ -315,14 +327,17 @@ function UsageVideoModeQuickPick({
               className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 rounded-lg border border-dashed px-2 py-1.5"
               key="mode-broken"
             >
-              <p>
-                ⚠ mode 的值被图片/链接覆盖了——这正是「reference 选中消失」和 400 invalid mode
-                的原因。点下方按钮把图搬到 images 行，或直接把输入框改回 text / keyframe /
-                reference。
+              <p className="flex items-start gap-1.5">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>
+                  mode 的值被图片/链接覆盖了——这正是「reference 选中消失」和 400 invalid mode
+                  的原因。点下方按钮把图搬到 images 行，或直接把输入框改回 text / keyframe /
+                  reference。
+                </span>
               </p>
               {isPreviewableUrl(f.value) && (
                 <Button
-                  className="border-warning/60 hover:bg-warning/10 text-2xs mt-1 h-auto rounded px-2 py-0.5"
+                  className="border-warning/60 hover:bg-warning/10 text-2xs mt-1 rounded px-2 py-0.5"
                   onClick={() => {
                     d.rescueMediaFromMode(i, f.value.trim());
                   }}
@@ -338,8 +353,9 @@ function UsageVideoModeQuickPick({
         {(() => {
           const missingHint = videoModeMissingHint(usageTest.fields);
           return missingHint !== null && missingHint !== "" ? (
-            <p className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 rounded-lg border border-dashed px-2 py-1.5">
-              ⚠ {missingHint}
+            <p className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 flex items-start gap-1.5 rounded-lg border border-dashed px-2 py-1.5">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>{missingHint}</span>
             </p>
           ) : null;
         })()}
@@ -374,6 +390,7 @@ function UsageFieldEditor({
             <div className="flex flex-col gap-1.5" key={f.id}>
               <div className="flex gap-1.5">
                 <Input
+                  aria-label="字段名"
                   className="border-border text-ink bg-surface-2 w-2/5 min-w-0 font-mono text-xs"
                   onChange={(event) => {
                     d.patchField(i, { key: event.target.value });
@@ -383,6 +400,7 @@ function UsageFieldEditor({
                   value={f.key}
                 />
                 <Input
+                  aria-label="字段值"
                   className="border-border text-ink bg-surface-2 w-full min-w-0 font-mono text-xs"
                   onChange={(event) => {
                     d.patchField(i, { value: event.target.value });
@@ -416,7 +434,7 @@ function UsageFieldEditor({
                 {!(usageTest.kind === "video" && isMediaField(f.key)) && f.key !== "mode" && (
                   <Hint label="填入公网图片地址占位，直接改成你的图片 URL 即可">
                     <Button
-                      className="text-muted-foreground hover:text-ink text-2xs h-auto shrink-0 rounded-lg px-2"
+                      className="text-muted-foreground hover:text-ink text-2xs shrink-0 rounded-lg px-2"
                       onClick={() => {
                         d.patchField(i, { value: "https://" });
                       }}
@@ -436,7 +454,7 @@ function UsageFieldEditor({
                   size="icon-xs"
                   variant="ghost"
                 >
-                  ✕
+                  <X className="size-4" data-icon="inline-start" />
                 </Button>
               </div>
               {isPreviewableUrl(f.value) && <FieldImagePreview src={f.value} />}
@@ -453,7 +471,7 @@ function UsageFieldEditor({
         size="xs"
         variant="outline"
       >
-        ＋ 添加字段
+        <Plus className="size-4" data-icon="inline-start" /> 添加字段
       </Button>
     </>
   );
@@ -521,8 +539,11 @@ function UsageTestResultPanel({
               result.taskId !== "" &&
               !usageTest.querying && (
                 <div className="bg-warning/10 text-warning-strong mt-2 rounded-lg px-3 py-2 text-xs">
-                  <p className="font-medium">
-                    ⏳ 视频仍在生成中（不是失败），已提交到提供方， 生成通常需数十秒到几分钟。
+                  <p className="flex items-center gap-1.5 font-medium">
+                    <Hourglass className="size-4 shrink-0" />
+                    <span>
+                      视频仍在生成中（不是失败），已提交到提供方， 生成通常需数十秒到几分钟。
+                    </span>
                   </p>
                   <p className="text-muted-foreground mt-1 break-all">任务 ID：{result.taskId}</p>
                   <Button
@@ -543,8 +564,10 @@ function UsageTestResultPanel({
               )}
           </>
         ) : (
+          /* 失败结果就地给「为什么 + 怎么重试」（#5990 P3，§3.16.2 第 8 条）：
+             重试入口是页脚那枚「执行测试」，这里点名指过去。 */
           <p className="bg-destructive/10 text-danger-strong rounded-lg px-3 py-2 text-xs break-all">
-            {result.detail}
+            调用失败：{result.detail}。检查提示词 / 尺寸 / 额外字段后点「执行测试」重试。
           </p>
         )}
       </div>
@@ -566,7 +589,7 @@ function FieldImageButton({ hint, onPick }: { hint: string; onPick: (file: File)
     <>
       <Hint label={hint}>
         <Button
-          className="text-muted-foreground hover:text-ink border-border hover:bg-subtle text-2xs h-auto shrink-0 gap-1 rounded-lg px-2 transition-colors"
+          className="text-muted-foreground hover:text-ink border-border hover:bg-subtle text-2xs shrink-0 gap-1 rounded-lg px-2 transition-colors"
           onClick={picker.open}
           size="xs"
           variant="outline"
