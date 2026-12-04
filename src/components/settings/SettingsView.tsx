@@ -195,7 +195,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
                 onClick={copyErrorText}
                 variant="outline"
               >
-                <Copy data-icon="inline-start" size={13} />
+                <Copy data-icon="inline-start" size={16} />
                 {copyFailed ? "复制失败" : copied.on ? "已复制" : "复制"}
               </Button>
             </Hint>
@@ -204,7 +204,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
             <>
               <ChevronRight
                 className="transition-transform group-aria-expanded/disclosure:rotate-90"
-                size={13}
+                size={16}
               />
               完整错误
             </>
@@ -225,7 +225,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
             和运行阶段的读取失败（如数据库表 / 字段缺失）都可能是原因——只当“服务在
             重启”处理会漏掉后者，重试也不会好。
           </p>
-          <Button className="text-primary mt-1 h-auto p-0" onClick={togglePanel} variant="link">
+          <Button className="text-primary mt-1" onClick={togglePanel} size="xs" variant="link">
             打开日志面板查看
           </Button>
         </div>

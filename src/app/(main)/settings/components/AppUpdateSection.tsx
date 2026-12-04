@@ -68,7 +68,7 @@ export function AppUpdateSection({
               variant={c.appUpdate.available ? "ghost" : "primary-solid"}
             >
               {c.appUpdate.busy === "checking" ? (
-                <Spinner className="text-primary-foreground size-3.5" />
+                <Spinner className="text-primary-foreground" />
               ) : c.appUpdate.available ? (
                 "重新检测"
               ) : (
@@ -84,7 +84,7 @@ export function AppUpdateSection({
                 variant="primary-solid"
               >
                 {c.appUpdate.busy === "installing" ? (
-                  <Spinner className="text-primary-foreground size-3.5" />
+                  <Spinner className="text-primary-foreground" />
                 ) : (
                   "下载并更新"
                 )}
