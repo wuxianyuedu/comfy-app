@@ -35,6 +35,9 @@ export type ModelLibraryController = {
   q: string;
   /** 后台同步 / 刷新进行中：不挡首屏，只给轻指示。 */
   refreshing: boolean;
+  /** 空库的「重新扫描」：先跑一轮全目录 sync，再用 list 回读（#5928）。
+   *  与 `retry` 的区别：retry 只回读数据库，不看磁盘。 */
+  rescan: () => void;
   /** 失败后的重试（重新拉取列表）。 */
   retry: () => void;
   setActiveFolder: (folder: string) => void;
@@ -66,6 +69,16 @@ export function useModelLibrary(): ModelLibraryController {
       /* 同上：错误态走 react-query */
     });
   }, [listQ]);
+
+  /* 空库的「重新扫描」（#5928）：`reload` 只回读数据库，不看磁盘；这里必须
+   * 先跑一轮 sync 再回读，否则用户刚放进目录的文件仍不会出现。 */
+  const rescan = useCallback(() => {
+    syncMut.mutate(undefined, {
+      onSettled: () => {
+        reload();
+      },
+    });
+  }, [reload, syncMut]);
 
   /* `useQuery` / `useMutation` 返回的**对象每次渲染都是新引用**，把依赖它们的 `reload`
    * 放进 effect 依赖数组会让「effect 跑一次」变成「每渲染一次跑一次」；effect 体内
@@ -127,6 +140,7 @@ export function useModelLibrary(): ModelLibraryController {
         ? null
         : errorText(listQ.error, "模型库加载失败"),
     retry: reload,
+    rescan,
     refreshing: syncMut.isPending || listQ.isFetching,
     q,
     setQ,
