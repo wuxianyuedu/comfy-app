@@ -12,6 +12,7 @@
 import { useCallback, useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { NumberField } from "~/components/ui/number-field";
@@ -30,6 +31,7 @@ import {
   SIZE_SCENE_LABELS,
   type ResolutionTier,
   type SizeDims,
+  type SizePresetTable,
   type SizeScene,
 } from "~/lib/media/size-presets";
 import { useSizePresetTable } from "./hooks/use-size-preset-table";
@@ -40,10 +42,42 @@ const SCENES: Array<SizeScene> = ["image", "video"];
 const TABLE_MIN = 64;
 const TABLE_MAX = 8192;
 
+function cellIsModified(
+  scene: SizeScene,
+  ratioLabel: string,
+  tier: ResolutionTier,
+  table: SizePresetTable,
+  defaults: SizePresetTable,
+): boolean {
+  const current = table[scene]?.[ratioLabel]?.[tier];
+  const base = defaults[scene]?.[ratioLabel]?.[tier];
+  if (current === undefined || base === undefined) {
+    return false;
+  }
+  return current.width !== base.width || current.height !== base.height;
+}
+
+function modifiedCellCount(
+  scene: SizeScene,
+  table: SizePresetTable,
+  defaults: SizePresetTable,
+): number {
+  let count = 0;
+  for (const preset of SIZE_RATIO_PRESETS) {
+    for (const tier of RESOLUTION_TIERS) {
+      if (cellIsModified(scene, preset.label, tier, table, defaults)) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
 /** 尺寸表面板：场景页签 + 表格 + 按场景恢复默认。设置页与弹窗共用。 */
 export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?: SizeScene }) {
-  const { table, setDims, resetScene, isModified } = useSizePresetTable();
+  const { table, defaults, setDims, resetScene, isModified } = useSizePresetTable();
   const [scene, setScene] = useState<SizeScene>(initialScene);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const handleChange = useCallback(
     (ratioLabel: string, tier: ResolutionTier, size: SizeDims) => {
@@ -53,6 +87,7 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
   );
 
   const modified = isModified(scene);
+  const modifiedCells = modifiedCellCount(scene, table, defaults);
 
   return (
     <div className="flex flex-col gap-3">
@@ -88,11 +123,14 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
         <span className="text-ink-muted text-2xs">
           1k / 2k / 4k 在该场景下的宽高（图片与视频两套口径）
         </span>
+        {modified && (
+          <span className="text-ink-muted text-2xs ml-auto">已改 {modifiedCells} 格</span>
+        )}
         <Button
-          className="ml-auto"
+          className={modified ? "" : "ml-auto"}
           disabled={!modified}
           onClick={() => {
-            resetScene(scene);
+            setConfirmReset(true);
           }}
           variant="outline"
         >
@@ -120,9 +158,15 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
                   width: 1024,
                   height: 1024,
                 };
+                const changed = cellIsModified(scene, preset.label, tier, table, defaults);
                 return (
                   <TableCell className="pr-2" key={tier}>
-                    <div className="flex items-center gap-1">
+                    <div
+                      className={`flex items-center gap-1 rounded-md ${
+                        changed ? "ring-primary/35 ring-1" : ""
+                      }`}
+                      data-modified={changed ? "true" : undefined}
+                    >
                       <NumberField
                         className="w-24"
                         max={TABLE_MAX}
@@ -158,6 +202,21 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
           ))}
         </TableBody>
       </Table>
+      <ConfirmDialog
+        confirmLabel="恢复默认"
+        danger
+        description={`该场景 ${modifiedCells} 格自定义宽高会回到项目默认，本操作不可撤销。`}
+        initialFocus="cancel"
+        onClose={() => {
+          setConfirmReset(false);
+        }}
+        onConfirm={() => {
+          setConfirmReset(false);
+          resetScene(scene);
+        }}
+        open={confirmReset}
+        title={`恢复默认（${SIZE_SCENE_LABELS[scene]}）？`}
+      />
     </div>
   );
 }
