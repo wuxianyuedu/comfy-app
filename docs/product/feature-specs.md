@@ -117,7 +117,7 @@
 
 #### FR-WS-09 UI 控件总览页（/ui-kit）
 
-- 状态：已上线
+- 状态：已上线（#5946 补导航当前分区标记与图标档）
 - 需求：把项目里全部可视化基元摆到同一屏，让「控件颜色 / 背景色错档」
   在明暗两态下都能一眼看出来（ISSUE #3525）。
 - 行为与验收：`/ui-kit` 地址栏可直达；页内含语义 token 墙（表面 / 文字 /
@@ -127,6 +127,8 @@
   —— 前者一眼扫「有哪些基元」，后者看全 variant / 尺寸矩阵，逐 prop 形态仍归 Storybook。
   页头大标题改为仅读屏可见（`srTitle`）—— 顶栏已在说屏名，可见 h1 不重复；
   左侧有固定的大类导航（八个分区锚点，点击跳到对应分区，ISSUE #4125），
+  当前分区锚点带 `aria-current="location"` 与 `u-selection` 选中态（复用
+  设置页的 `useSectionScrollSpy`）；导航与主题开关图标统一 16px（#5946），
   窄屏下自动隐藏。补全了此前未展示的基元（Icon / Separator / TruncatedText /
   StepperInput / SelectMenu / MultiSegmentPopover / FilePickerButton /
   MediaThumbnail / StatusButton / PageHeader），全库可视化基元基本覆盖。
