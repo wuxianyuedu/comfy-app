@@ -144,3 +144,34 @@ describe("「卡片内的一行」只有一处出口（ISSUE #3510）", () => {
     ).toEqual([]);
   });
 });
+
+describe("设置页表面层级只到第三层（ISSUE #5909）", () => {
+  const text = readFileSync(SETTINGS_CARD, "utf8");
+
+  it("行不再带第三圈描边（可编辑控件自己仍有边框）", () => {
+    const rowClass =
+      /export const SETTINGS_ROW_CLASS = "(?<rowClass>[^"]+)"/.exec(text)?.groups?.rowClass ?? "";
+    expect(rowClass, "`SETTINGS_ROW_CLASS` 应仍指向行表面这一档").toContain("bg-surface-row");
+    expect(rowClass, "行再描边就是「卡片套内框」—— 卡片已有外框，第三层边界不增加信息").not.toMatch(
+      /\bborder(?:-|\b)/,
+    );
+  });
+
+  it("卡片不投影（平铺页面上不增加层级）", () => {
+    const cardClass =
+      /"(?<cardClass>border-border bg-surface-1 text-ink[^"]*)"/.exec(text)?.groups?.cardClass ??
+      "";
+    expect(cardClass, "卡片的外缘仍走 `--color-border` 实线描边").toContain("border-border");
+    expect(cardClass, "卡片投影已撤（#5909）").not.toContain("shadow");
+  });
+
+  it("「本地模型」的温度分组不再套内框", () => {
+    const section = readFileSync(
+      path.join(SETTINGS_DIR, "components", "LlmLocalSection.tsx"),
+      "utf8",
+    );
+    expect(section, "分组框应改为一条分隔线而非「卡片套卡片」").toContain(
+      "border-border-subtle mb-4 border-t pt-4",
+    );
+  });
+});

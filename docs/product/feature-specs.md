@@ -2080,6 +2080,20 @@
 - 落点：`src/app/(main)/settings/hooks/use-settings-page-ollama.ts`、
   `src/app/(main)/settings/components/LlmLocalSection.tsx`
 
+#### FR-ST-08 设置页表面层级（#5909）
+
+- 状态：已上线
+- 需求：设置页按「页底 → 卡片 → 行」三层分配边界：卡片一道实线外框 + 底色，
+  行只靠灰底与卡片拉开一档，不再叠第三圈描边；卡片内分组改用分隔线，
+  不再套「卡内卡」描边盒。
+- 行为与验收：① 共享基元 `SettingsCard` 只留外框与底色、不投影（平铺页面上
+  投影不增加层级）；② `SETTINGS_ROW_CLASS` = 灰底 + 圆角 + 内距，不含描边 ——
+  可编辑控件自身仍有边框，行与纯文本的区分靠底色；③ 「本地模型」的温度分组用
+  `border-t` 分隔而非内框；④ 状态提示仍保留 success / warning / danger 的语义表面，
+  不为了「扁平」牺牲可辨识性；⑤ 不改主题预设与全局圆角 / 颜色 token。
+- 落点：`src/components/ui/settings-card.tsx`、
+  `src/app/(main)/settings/components/LlmLocalSection.tsx`
+
 ---
 
 ## 14. 集成（FR-MC）
