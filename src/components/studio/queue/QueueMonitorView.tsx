@@ -371,6 +371,7 @@ function QueueListFooter({ c }: { c: QueueMonitorController }) {
             {c.total === null
               ? `已加载 ${c.loadedCount} 个任务`
               : `已加载 ${c.loadedCount} / ${c.total} 个任务`}
+            {c.todayOnly ? "（仅今日）" : ""}
           </span>
           {c.hasMore ? (
             <Button
@@ -485,9 +486,23 @@ function QueueListSections({
             selectedIds={c.selectedIds}
           />
         ) : (
-          <p className="text-ink-fainter text-xs">
-            还没有跑完过的任务。完整历史在侧栏「历史」里看。
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-ink-fainter text-xs">
+              {c.todayOnly
+                ? "今日没有跑完的任务。"
+                : "还没有跑完过的任务。完整历史在侧栏「历史」里看。"}
+            </p>
+            {c.todayOnly && (
+              <Button
+                className="h-auto rounded-lg px-2.5 py-1"
+                onClick={c.clearTodayFilter}
+                size="xs"
+                variant="outline"
+              >
+                查看全部时间
+              </Button>
+            )}
+          </div>
         )}
       </section>
     </>
@@ -675,7 +690,6 @@ export const QueueMonitorView = memo(function QueueMonitorView({
           variant="hint"
         />
       ) : null}
-
       {/* 离线且还有任务：横幅说明「不会开始」，列表照常铺开（数据来自本地库） */}
       {!c.online && hasAny ? (
         <Alert className="mb-6" variant="warning">
@@ -768,15 +782,17 @@ export const QueueMonitorView = memo(function QueueMonitorView({
               loadedCount={c.loadedCount}
               loadingMore={c.loadingMore}
               matchedCount={c.matchedCount}
+              onClearToday={c.clearTodayFilter}
               onLoadMore={c.loadMore}
               onSearchChange={c.setSearch}
               onStatusChange={c.setStatusFilter}
+              onTodayFilter={c.selectTodayFilter}
               search={c.search}
               stats={c.stats}
               statusFilter={c.statusFilter}
+              todayOnly={c.todayOnly}
               total={c.total}
             />
-
             <section aria-labelledby="queue-running-heading">
               <SectionHeading id="queue-running-heading">跑动中</SectionHeading>
               {running !== null && keepIds.has(running.id) ? (

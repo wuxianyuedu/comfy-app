@@ -89,6 +89,8 @@ export type QueueMonitorController = {
   cancelAllOpen: boolean;
   cancelConfirm: { id: string; label: string; status: string } | null;
   clearSelection: () => void;
+  /** 清除「仅今日」时间范围（状态筛选保留）。 */
+  clearTodayFilter: () => void;
   closeCancelAll: () => void;
   closeCancelConfirm: () => void;
   closeLog: () => void;
@@ -134,10 +136,14 @@ export type QueueMonitorController = {
   search: string;
   selectAllLoaded: (ids: Array<string>) => void;
   selectedIds: Set<string>;
+  /** 今日完成 / 失败卡：同时设置状态与今日范围。 */
+  selectTodayFilter: (filter: "succeeded" | "failed") => void;
   setSearch: (value: string) => void;
   setStatusFilter: (value: QueueStatusFilter) => void;
   stats: QueueStats;
   statusFilter: QueueStatusFilter;
+  /** 当前列表是否只看今日（时间范围来自「今日完成 / 今日失败」卡）。 */
+  todayOnly: boolean;
   toggleExpanded: (id: string) => void;
   togglePause: () => void;
   toggleSelect: (id: string) => void;
@@ -459,7 +465,30 @@ export function useQueueMonitor(): QueueMonitorController {
    * refetchInterval 停摆；切回当前页且数据过 staleTime 时自动补拉一次。 */
   const isTabActive = useViewTabActive();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<QueueStatusFilter>("all");
+  const [statusFilter, setStatusFilterState] = useState<QueueStatusFilter>("all");
+  /* 今日范围与状态筛选是两个维度（#5913）：顶部状态 chips 只切状态、清掉今日；
+   * 「今日完成 / 失败」卡同时置状态 + 仅今日，列表查询用同一个 dateFrom。 */
+  const [todayOnly, setTodayOnly] = useState(false);
+  const setStatusFilter = useCallback((value: QueueStatusFilter) => {
+    setStatusFilterState(value);
+    setTodayOnly(false);
+  }, []);
+  const selectTodayFilter = useCallback(
+    (filter: "succeeded" | "failed") => {
+      /* 再点同一张今日卡 = 退出今日范围（状态保留）；「全部」/ 顶部 chips
+       * 也会清掉范围，三条出口同一个语义。 */
+      if (todayOnly && statusFilter === filter) {
+        setTodayOnly(false);
+        return;
+      }
+      setStatusFilterState(filter);
+      setTodayOnly(true);
+    },
+    [statusFilter, todayOnly],
+  );
+  const clearTodayFilter = useCallback(() => {
+    setTodayOnly(false);
+  }, []);
   const [refreshingComfy, setRefreshingComfy] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const midnight = new Date();
@@ -492,8 +521,12 @@ export function useQueueMonitor(): QueueMonitorController {
    * 已加载条目被跳过或重复。任务列表只在翻页与手动整表刷新时取数；
    * 实时运行与全局计数仍分别由 ComfyUI store 和 summary 轮询。 */
   const listInput = useMemo(
-    () => ({ take: QUEUE_PAGE_SIZE, status: QUEUE_STATUS_QUERY[statusFilter] }),
-    [statusFilter],
+    () => ({
+      take: QUEUE_PAGE_SIZE,
+      status: QUEUE_STATUS_QUERY[statusFilter],
+      ...(todayOnly ? { dateFrom: midnight.toISOString() } : {}),
+    }),
+    [midnight, statusFilter, todayOnly],
   );
   const listQ = useInfiniteQuery(
     trpc.task.list.infiniteQueryOptions(listInput, {
@@ -501,7 +534,6 @@ export function useQueueMonitor(): QueueMonitorController {
       enabled: isTabActive,
     }),
   );
-
   const loadedRows = useMemo(() => {
     const byId = new Map<string, QueueRow>();
     for (const page of listQ.data?.pages ?? []) {
@@ -542,12 +574,10 @@ export function useQueueMonitor(): QueueMonitorController {
     [buckets.running, buckets.recent, queued],
   );
   const action = useItemAction(visibleIds);
-
   const report = useCallback<ActionReport>(
     (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
     [toast],
   );
-
   const refresh = useCallback(
     (showFeedback = false) => {
       setRefreshingComfy(true);
@@ -601,7 +631,6 @@ export function useQueueMonitor(): QueueMonitorController {
       void listQ.fetchNextPage();
     }
   }, [hasMore, listQ]);
-
   const running = useMemo<RunningCardView | null>(() => {
     const task = queue.running;
     if (task === null) {
@@ -623,7 +652,6 @@ export function useQueueMonitor(): QueueMonitorController {
       rateText: formatSampleRateText(task.progressValue, queue.elapsedMs) ?? "—",
     };
   }, [queue.elapsedMs, queue.running]);
-
   const [cancelConfirm, setCancelConfirm] = useState<{
     id: string;
     label: string;
@@ -776,6 +804,9 @@ export function useQueueMonitor(): QueueMonitorController {
     setSearch,
     statusFilter,
     setStatusFilter,
+    selectTodayFilter,
+    clearTodayFilter,
+    todayOnly,
     cancel,
     cancelConfirm,
     closeCancelConfirm,
