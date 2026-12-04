@@ -72,7 +72,7 @@ import {
   type ModeTab,
   type TestCandidate,
 } from "../model-test-config";
-import { workflowModeDefaults } from "../model-test-defaults";
+import { useWorkflowModeDefaults } from "./use-workflow-mode-defaults";
 
 /** 空适配器索引的稳定引用：查询数据未到时兜底，让 useMemo 依赖不逐渲染变化。 */
 const EMPTY_ADAPTERS_BY_MODEL: AdaptersByModel = {};
@@ -482,42 +482,6 @@ export function useTestCatalog(args: {
     selectedCandidate,
     workflowsReady: workflowsQ.isSuccess || workflowsQ.isError,
   };
-}
-
-/** 本地工作流候选的详情查询与**模式默认值**播种（ISSUE #4633）。
- *
- * 从 useModelTest 拆出（§12.13：宿主函数越过 400 行硬闸）：这一簇只读
- * `workflow.detailFull`（富化视图）并把 `workflowModeDefaults` 的结果缓存成
- * memo——端口的 defaultValue 要取**图内当前控件值**，原始行里的 IO 列可能是
- * 作者勾选时的旧存档（没有 defaultValue）。
- * `workflowDefaultsReady`：详情 settle（成功 / 失败）前为 false，调用方在此
- * 期间不摆任何默认（打开瞬间的「通用默认 → 工作流默认」闪烁即源于此）。 */
-function useWorkflowModeDefaults(
-  selectedCandidate: TestCandidate | null,
-  mode: string,
-): { workflowDefaults: ModelTestValues; workflowDefaultsReady: boolean } {
-  const trpc = useTRPC();
-  const workflowDetailQ = useQuery(
-    trpc.workflow.detailFull.queryOptions(
-      { id: selectedCandidate?.workflow?.id ?? "" },
-      { enabled: selectedCandidate?.workflow !== undefined },
-    ),
-  );
-  const workflowDefaults = useMemo<ModelTestValues>(() => {
-    if (selectedCandidate?.workflow === undefined) {
-      return {};
-    }
-    const detail = workflowDetailQ.data;
-    if (detail === null || detail === undefined) {
-      return {};
-    }
-    return workflowModeDefaults({ io: detail.workflowIO, mode, paramMap: detail.paramMap });
-  }, [mode, selectedCandidate?.workflow, workflowDetailQ.data]);
-  const workflowDefaultsReady =
-    selectedCandidate?.workflow === undefined ||
-    workflowDetailQ.isSuccess === true ||
-    workflowDetailQ.isError === true;
-  return { workflowDefaults, workflowDefaultsReady };
 }
 
 // 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
