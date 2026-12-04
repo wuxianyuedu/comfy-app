@@ -131,4 +131,17 @@ describe("AssetFolderTree —— 目录树视图", () => {
     expect(screen.getByRole("status")).toBeTruthy();
     expect(document.querySelector('[data-folder-path="少女"]')).toBeNull();
   });
+
+  it("目录名 / 分类名走可看全文的载体，行内图标统一 16px（#5929）", () => {
+    renderTree();
+    for (const label of ["角色", "少女"]) {
+      const name = screen.getByText(label);
+      expect(name.tagName).toBe("SPAN");
+      expect(name.className).toContain("truncate");
+    }
+    /* 只数本树自己的行内图标；Disclosure 的 chevron 走基元尺寸，不在本单手改范围。 */
+    const icons = [...document.querySelectorAll('nav[aria-label="资产目录树"] svg[data-icon]')];
+    expect(icons.length).toBeGreaterThan(0);
+    expect(icons.every((icon) => icon.getAttribute("class")?.includes("size-4"))).toBe(true);
+  });
 });

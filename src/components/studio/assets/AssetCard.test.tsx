@@ -60,4 +60,21 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     await userEvent.click(screen.getByRole("button", { name: `查看视频：${asset.name}` }));
     expect(document.querySelector('[data-slot="video-viewer"]')).not.toBeNull();
   });
+
+  it("分类 · 子目录走看全文载体，行内图标统一 16px（#5929）", () => {
+    renderCard(vi.fn());
+    const path = screen.getByText("角色 · 少女");
+    expect(path.tagName).toBe("SPAN");
+    expect(path.className).toContain("truncate");
+    expect(path.className).toContain("text-2xs");
+
+    for (const name of [
+      `查看 ${asset.name} 的生成参数`,
+      `移动 ${asset.name} 到其他目录`,
+      `删除资产 ${asset.name}`,
+    ]) {
+      const icon = screen.getByLabelText(name).querySelector("svg");
+      expect(icon?.getAttribute("class")).toContain("size-4");
+    }
+  });
 });
