@@ -14,7 +14,10 @@ import { Textarea } from "~/components/ui/textarea";
 import type { UpdateJsonReport } from "./hooks/use-workflow-update-from-json";
 
 type Props = {
+  /** 关闭弹窗（取消 / 遮罩 / Esc / 右上角 ✕）。 */
   onClose: () => void;
+  /** 断线报告出现后的主操作出口：关掉弹窗并切到「编辑对外参数」页签重新接线（#5979）。 */
+  onGoToIO: () => void;
   /** 提交新 JSON（父级负责解析后的服务端调用）。 */
   onSubmit: (raw: unknown) => void;
   open: boolean;
@@ -26,6 +29,7 @@ type Props = {
 
 export function UpdateJsonModal({
   onClose,
+  onGoToIO,
   onSubmit,
   open,
   report,
@@ -85,8 +89,10 @@ export function UpdateJsonModal({
           <div>
             <h2 className="text-ink text-sm font-semibold">从 JSON 更新工作流</h2>
             <p className="text-muted-foreground text-3xs">
-              把新版本的完整工作流 JSON 粘贴到下面。已编辑的 IO 连线会尽量保持：
-              新版本里还在的端口原样保留，断掉的会列出并提示重新配置。
+              把新版本的完整工作流 JSON 粘贴到下面。更新会用粘贴的 JSON
+              <strong className="text-ink-strong font-medium">整份替换</strong>
+              当前工作流内容，操作不可撤销，请先确认这份 JSON 的来源与版本。已编辑的 IO
+              连线会尽量保持：新版本里还在的端口原样保留，断掉的会列出并提示重新配置。
             </p>
           </div>
           <Button aria-label="关闭" onClick={onClose} size="icon" variant="ghost">
@@ -132,9 +138,29 @@ export function UpdateJsonModal({
           <Button onClick={onClose} size="sm" variant="ghost">
             取消
           </Button>
-          <Button disabled={submitting || text.trim() === ""} onClick={submit} size="sm">
-            {submitting ? "更新中…" : "更新工作流"}
-          </Button>
+          {hasReport ? (
+            /* 断线报告出现 ⇒ 写入已完成，主操作跟着阶段走（PRODUCT.md 原则 3）：
+               实心让给「去编辑对外参数」（关窗 + 切页签，接上报告文案所指的入口），
+               「重新提交新 JSON」降为 outline —— 只在改了 JSON 后才用得上，避免对着
+               同一份 JSON 再点一次造成重复写入。 */
+            <>
+              <Button
+                disabled={submitting || text.trim() === ""}
+                onClick={submit}
+                size="sm"
+                variant="outline"
+              >
+                重新提交新 JSON
+              </Button>
+              <Button onClick={onGoToIO} size="sm">
+                去编辑对外参数
+              </Button>
+            </>
+          ) : (
+            <Button disabled={submitting || text.trim() === ""} onClick={submit} size="sm">
+              {submitting ? "更新中…" : "替换并更新工作流"}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
