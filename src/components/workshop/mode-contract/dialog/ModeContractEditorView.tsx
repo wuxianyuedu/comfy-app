@@ -6,6 +6,7 @@
 // 三段口径说明收进可折叠的 `ui/disclosure`（默认收起）；选中态根因与修法见 `ui/select-chip.tsx` 文件头。
 
 import { useState } from "react";
+import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
 
 import {
   customInputKindOf,
@@ -29,6 +30,7 @@ import { PageHeader } from "~/components/ui/page-header";
 import { Toggle } from "~/components/ui/toggle";
 import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
+import { cn } from "~/lib/utils";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
@@ -147,6 +149,23 @@ function ModeContractDraftPanel({
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
   const customized = isModeContractCustomized(draft.mode, controller.stored, controller.configured);
+  const saveStatusText = controller.saving
+    ? "正在保存…"
+    : controller.saveError === null
+      ? controller.dirty
+        ? "有修改待自动保存"
+        : controller.saved
+          ? "已自动保存"
+          : "修改即自动保存"
+      : "自动保存失败";
+  const saveStatusTone =
+    controller.saveError === null
+      ? controller.saving || controller.dirty
+        ? "text-warning-strong"
+        : controller.saved
+          ? "text-success-strong"
+          : "text-muted-foreground"
+      : "text-danger-strong";
   const [selectedInputs, setSelectedInputs] = useState<Array<ModeContract["inputs"][number]>>([]);
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
     setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -181,6 +200,36 @@ function ModeContractDraftPanel({
             {usage?.workflows ?? 0} 条工作流 · {usage?.models ?? 0} 个适配器
           </span>
         </div>
+      </div>
+
+      {/* 自动保存状态常驻在编辑卡顶部（#5943）：改完上面的输入口就能看到
+          「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
+      <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 flex flex-wrap items-center gap-2 border-b px-5 py-2">
+        <span
+          aria-atomic="true"
+          aria-live="polite"
+          className={cn("font-medium", saveStatusTone)}
+          role="status"
+        >
+          {saveStatusText}
+        </span>
+        {controller.saveError !== null && (
+          <span aria-live="assertive" className="text-danger-strong" role="alert">
+            自动保存失败：{controller.saveError}
+          </span>
+        )}
+        {controller.saveError !== null && (
+          <Button
+            aria-label="重试保存"
+            onClick={() => {
+              void controller.save();
+            }}
+            size="xs"
+            variant="outline"
+          >
+            重试保存
+          </Button>
+        )}
       </div>
 
       <div className="divide-border divide-y">
@@ -302,7 +351,7 @@ function ModeContractDraftPanel({
         <ContractSection>
           {!draft.inputs.includes("prompt") && (
             <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
-              契约里没有「提示词」口 —— 工坊生成的提示词将无处可落， 保存后该模式无法被工坊驱动。
+              契约里没有「提示词」口 —— 工坊生成的提示词将无处可落，保存后该模式无法被工坊驱动。
             </p>
           )}
           {!controller.hasAnyRequired && (
@@ -311,58 +360,8 @@ function ModeContractDraftPanel({
               缺任何口都不再提示。若你不是有意如此，给承载生成输入的那个口勾上。
             </p>
           )}
-          {/* 修改即自动保存（#3949 需求 1）：本机覆盖不再要手动点保存；失败在此可见（#3637）。 */}
-          <p
-            aria-atomic="true"
-            aria-live="polite"
-            className="text-muted-foreground text-2xs"
-            role="status"
-          >
-            修改即自动保存到本机应用数据（data/workshop-mode-contracts.json），无需手动保存；{" "}
-            <span className="tabular-nums">
-              {controller.saving
-                ? "正在保存…"
-                : controller.saveError === null
-                  ? controller.dirty
-                    ? "有修改待自动保存。"
-                    : controller.saved
-                      ? "已自动保存。"
-                      : ""
-                  : "自动保存失败"}
-            </span>
-          </p>
-          {controller.saveError !== null && (
-            <p
-              aria-live="assertive"
-              className="bg-danger/10 text-danger-strong flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
-              role="alert"
-            >
-              <span>自动保存失败：{controller.saveError}</span>
-              <Button
-                aria-label="重试保存"
-                onClick={() => {
-                  void controller.save();
-                }}
-                size="sm"
-                variant="outline"
-              >
-                重试保存
-              </Button>
-            </p>
-          )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {customized && (
-              <Button
-                disabled={controller.resetting}
-                onClick={() => {
-                  void controller.resetToDefault();
-                }}
-                variant="outline"
-              >
-                {controller.resetting ? "还原中…" : "还原默认"}
-              </Button>
-            )}
             {/* 契约有两层，各存在一处（ISSUE #3625）：本机覆盖跟着这台机器走、项目默认
                 入库跟代码走（运行期只读不写，ISSUE #5001）。徽标说清「数据落在哪儿」，
                 迁移时才不会只搬走一半。 */}
@@ -440,7 +439,11 @@ function ContractInputRow({
           size="sm"
           variant="chip"
         >
-          {selected ? "✓" : "+"}
+          {selected ? (
+            <Check aria-hidden className="size-4" />
+          ) : (
+            <Plus aria-hidden className="size-4" />
+          )}
         </Toggle>
         {/* 类型与描述分两行（ISSUE #3778）：类型值用英文（与口 id 同一语言），
             描述另起一行；无类型信息（未知口）时只给描述一行。 */}
@@ -495,7 +498,7 @@ function ContractInputRow({
             size="icon-sm"
             variant="ghost"
           >
-            ↑
+            <ArrowUp aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
           <Button
             aria-label={`下移 ${label}`}
@@ -507,7 +510,7 @@ function ContractInputRow({
             size="icon-sm"
             variant="ghost"
           >
-            ↓
+            <ArrowDown aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         </span>
         {/* 最后一口禁删的说明走 Hint（P82：不用原生 title=）；禁用态弹不出
@@ -530,7 +533,7 @@ function ContractInputRow({
             size="icon-sm"
             variant="ghost"
           >
-            ✕
+            <X aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         </Hint>
       </span>
