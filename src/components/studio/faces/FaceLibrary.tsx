@@ -13,7 +13,13 @@ import {
 } from "~/components/studio/research/ResearchLibraryView";
 import type { ResearchLibraryController } from "~/components/studio/research/hooks/use-research-library";
 
-import { buildFaceNegative, buildFacePrompt, FACE_PRESETS } from "./face-presets";
+import {
+  buildFaceNegative,
+  buildFacePrompt,
+  FACE_GROUPS,
+  FACE_PRESETS,
+  faceGroupOf,
+} from "./face-presets";
 import type { FacePreset } from "./face-presets";
 import { useFaceLibrary } from "./hooks/use-face-library";
 
@@ -22,6 +28,12 @@ const config: ResearchLibraryViewConfig<FacePreset> = {
   category: "character",
   emptyHint: "先勾选至少一张脸",
   footnote: "脸部词库与生图链路都与风格库共用；勾选多张脸即可一次入队批量生成。",
+  /* 5 类分类 chip + `groupOf`：分类过滤与「全选本类」直接生效（共用 `ResearchLibraryView`）。 */
+  groupOf: faceGroupOf,
+  groups: [
+    { key: "all", label: "全部" },
+    ...FACE_GROUPS.map((group) => ({ key: group, label: group })),
+  ],
   itemLabel: "脸部形象",
   negative: buildFaceNegative,
   presets: FACE_PRESETS,
@@ -44,6 +56,7 @@ export function FaceLibrary() {
     query: c.query,
     results: c.results,
     selectAll: c.selectAll,
+    selectVisible: c.selectVisible,
     selectedIds: c.selectedIds,
     selectedPresets: c.selectedPresets,
     setModelSelection: c.setModelSelection,

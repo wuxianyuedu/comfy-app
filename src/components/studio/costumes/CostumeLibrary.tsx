@@ -31,7 +31,9 @@ const config: ResearchLibraryViewConfig<CostumePreset> = {
   itemLabel: "服饰",
   negative: buildCostumeNegative,
   presets: COSTUME_PRESETS,
-  searchPlaceholder: "搜索中式 / 日韩 / 职业 / 奇幻服饰",
+  /* `TAG_TO_CATEGORY` 归一后显示粗类名（如日式/韩式→日韩），选「日韩」的行不再只标细类。 */
+  presetDetails: (preset) => `粗类 ${costumeCategoryOf(preset)}`,
+  searchPlaceholder: "搜索中式 / 日韩（日式 + 韩式） / 职业 / 奇幻服饰",
   view: "costumes",
 };
 
