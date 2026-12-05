@@ -223,7 +223,13 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
           <EmptyState
             action={
               onOpenTask === undefined ? undefined : (
-                <Button onClick={() => onOpenTask("new")} size="sm" variant="outline">
+                <Button
+                  onClick={() => {
+                    onOpenTask("new");
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
                   新建创作
                 </Button>
               )
