@@ -2644,7 +2644,8 @@
 - 行为与验收：① 终态任务卡出现「加入资产库」按钮，点击弹窗；
   ② 项目档未选项目时不能提交；③ 入库把该任务**每张产物各存一条资产**，
   产物文件复制进 `generated/assets/<assetId>/`（删除原任务不影响资产，反之亦然）；
-  ④ 部分产物复制失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成。
+  ④ 部分产物复制失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成；
+  ⑤ 查重 → 复制 → 插行在同一写事务内（#6062）：重复点击只落一行一份文件，插行失败时库行回滚并清理已复制文件。
 - 落点：`src/components/studio/history/HistoryTaskCard.tsx`（按钮）、
   `src/components/studio/assets/AddToAssetLibraryDialog.tsx`（弹窗）、
   `src/server/api/routers/asset.ts`（`asset.createFromTask`）、
@@ -2786,7 +2787,7 @@
   ② 本地工作流通道带任务号，走 `asset.createFromTask`，提示词 / 负向词 / 参数快照由任务行提供；
   ③ 远端 API 通道没有任务行，带图片 URL + 提示词 / 模型走 `asset.createFromUrl`：
   服务端用统一 `safeFetch` 安全下载（SSRF 判据）、校验图片类型与大小、落进产物根后再复制进资产目录；
-  ④ 入库成功后资产列表缓存失效，两页立刻能看到新资产；失败有可读出口。
+  ④ 同一张远端图 / 同一份上传重复点击按来源键幂等，只落一条资产一份文件；远端图片按限流读逐块累加、超限即取消上游流（#6063）；入库成功后资产列表缓存失效，两页立刻能看到新资产；失败有可读出口。
 - 落点：`src/components/studio/faces/FaceLibrary.tsx`、`src/components/studio/styles/StyleLibrary.tsx`（按钮）、
   `src/components/studio/assets/AddToAssetLibraryDialog.tsx`（共用弹窗）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（`addFromCandidate`）、

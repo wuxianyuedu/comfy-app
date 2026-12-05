@@ -4,10 +4,13 @@
  * 目录树（#4943）：列表支持按目录前缀过滤，另带目录计数 / 重命名目录 / 移动资产三个目录操作。
  * @module server/routers/asset — 资产库 tRPC 路由
  */
+import { createHash } from "node:crypto";
+
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createId } from "@paralleldrive/cuid2";
 
+import { db } from "~/lib/db";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { assetRepository, taskRepository } from "~/lib/core/repository";
 import { firstRowRequired } from "~/lib/core/repository-row";
@@ -19,6 +22,7 @@ import {
 import { kindOf } from "~/lib/media/media-kind";
 import { extForMime } from "~/lib/media/mime-ext";
 import { normalizeFolderPath } from "~/lib/media/asset-folders";
+import { readBoundedBuffer } from "~/lib/network/read-bounded-buffer";
 import { safeFetch } from "~/lib/network/outbound-url-core";
 import { isHttpUrl } from "~/lib/url-scheme";
 
@@ -56,6 +60,12 @@ function assetNameOf(prompt: string | null, workflowName: string, index: number,
     return total > 1 ? `${base} · ${index + 1}` : base;
   }
   return workflowName === "" ? `未命名资产 · ${index + 1}` : `${workflowName} · ${index + 1}`;
+}
+
+/** 远端 / 上传来源的幂等键（#6063）：来源标识 + 内容摘要。存在 params.sourceKey，
+ *  由 `repository.findBySourceKey` 在同归属内查重，命中就不落第二份文件。 */
+function sourceKeyOf(source: string, bytes: Buffer): string {
+  return createHash("sha256").update(source).update(":").update(bytes).digest("hex");
 }
 
 /** 远端图片 content-type → 落盘扩展名（映射走 mime-ext 唯一出口，不另写第二张表）。 */
@@ -277,60 +287,88 @@ export const assetRouter = createTRPCRouter({
         throw new TRPCError({ code: "BAD_REQUEST", message: "该任务没有可入库的产物" });
       }
       const total = task.images.length;
-      let created = 0;
-      let duplicated = 0;
-      for (const [index, image] of task.images.entries()) {
-        const id = createId();
-        const name = assetNameOf(task.prompt, task.workflowName, index, total);
-        const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
-        /* 同一目录（分类 + 归属）里已收过这张产物时跳过（ISSUE #4937）：
-           查重放在复制之前，重复加入不再产生多余的资产文件。 */
-        // oxlint-disable-next-line no-await-in-loop -- 与下面的串行链同一条
-        const isDuplicate = await assetRepository.findDuplicate({
-          userId: ctx.user.id,
-          sourceTaskId: task.id,
-          name,
-          category: input.category,
-          scope: input.scope,
-          projectId,
-        });
-        if (isDuplicate) {
-          duplicated += 1;
-          continue;
-        }
-        /* 逐张「复制 → 插行」必须串行（oxlint no-await-in-loop 豁免）：复制成功
-           才插行，且每张的目录互不相干；SQLite 单写者下并行也不会更快。 */
-        // oxlint-disable-next-line no-await-in-loop -- 复制成功才插行，顺序依赖
-        const storedUrl = await copyIntoAssetStore(image.localPath, id);
-        if (storedUrl === null) {
-          /* 单张复制失败不阻断整批：已入库的保留，失败的跳过并计数，
-             结果里如实回报（部分成功语义，规范 05 §接口契约）。 */
-          continue;
-        }
-        // oxlint-disable-next-line no-await-in-loop -- 与上面的复制同一条串行链
-        const rows = await assetRepository.createMany([
-          {
-            userId: ctx.user.id,
-            id,
-            name,
-            mediaType: assetMediaTypeOf(storedUrl),
-            category: input.category,
-            scope: input.scope,
-            projectId,
-            subdir: input.subdir ?? null,
-            localPath: storedUrl,
-            width: image.width,
-            height: image.height,
-            sourceTaskId: task.id,
-            prompt: task.prompt,
-            negativePrompt: task.negativePrompt,
-            params: task.params,
-            workflowName: task.workflowName,
+      /* 查重 → 复制 → 插行收进一个 immediate 事务（#6062）：SQLite 单写者拿锁后
+       * 串行化这段，重复点击的两次请求不会再各自「先查后写」穿透，落两行两份文件。
+       * 文件不在事务里，失败时按已复制的 id 逐个清理，避免留下孤儿目录。 */
+      const writtenAssetIds: Array<string> = [];
+      let summary: { created: number; duplicated: number };
+      try {
+        summary = await db.transaction(
+          async (tx) => {
+            let created = 0;
+            let duplicated = 0;
+            for (const [index, image] of task.images.entries()) {
+              const id = createId();
+              const name = assetNameOf(task.prompt, task.workflowName, index, total);
+              const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+              /* 同一目录（分类 + 归属）里已收过这张产物时跳过（ISSUE #4937）：
+                 查重放在复制之前，重复加入不再产生多余的资产文件。 */
+              // oxlint-disable-next-line no-await-in-loop -- 与下面的串行链同一条
+              const isDuplicate = await assetRepository.findDuplicate(
+                {
+                  userId: ctx.user.id,
+                  sourceTaskId: task.id,
+                  name,
+                  category: input.category,
+                  scope: input.scope,
+                  projectId,
+                },
+                tx,
+              );
+              if (isDuplicate) {
+                duplicated += 1;
+                continue;
+              }
+              /* 逐张「复制 → 插行」必须串行（oxlint no-await-in-loop 豁免）：复制成功
+                 才插行，且每张的目录互不相干；SQLite 单写者下并行也不会更快。 */
+              // oxlint-disable-next-line no-await-in-loop -- 复制成功才插行，顺序依赖
+              const storedUrl = await copyIntoAssetStore(image.localPath, id);
+              if (storedUrl === null) {
+                /* 单张复制失败不阻断整批：已入库的保留，失败的跳过并计数，
+                   结果里如实回报（部分成功语义，规范 05 §接口契约）。 */
+                continue;
+              }
+              writtenAssetIds.push(id);
+              // oxlint-disable-next-line no-await-in-loop -- 与上面的复制同一条串行链
+              const rows = await assetRepository.createMany(
+                [
+                  {
+                    userId: ctx.user.id,
+                    id,
+                    name,
+                    mediaType: assetMediaTypeOf(storedUrl),
+                    category: input.category,
+                    scope: input.scope,
+                    projectId,
+                    subdir: input.subdir ?? null,
+                    localPath: storedUrl,
+                    width: image.width,
+                    height: image.height,
+                    sourceTaskId: task.id,
+                    prompt: task.prompt,
+                    negativePrompt: task.negativePrompt,
+                    params: task.params,
+                    workflowName: task.workflowName,
+                  },
+                ],
+                tx,
+              );
+              firstRowRequired(rows, "资产入库");
+              created += 1;
+            }
+            return { created, duplicated };
           },
-        ]);
-        firstRowRequired(rows, "资产入库");
-        created += 1;
+          { behavior: "immediate" },
+        );
+      } catch (error) {
+        /* 事务回滚了库行，但已复制的文件不会跟着回滚 —— 逐个清理，回收失败不盖原始错误。 */
+        for (const id of writtenAssetIds) {
+          // oxlint-disable-next-line no-await-in-loop -- 回滚清理必须逐个等待，失败被 catch 吞掉
+          await removeAssetStoreDir(id).catch(() => undefined);
+        }
+        throw error;
       }
+      const { created, duplicated } = summary;
       if (created === 0 && duplicated === 0) {
         /* 一张都没收进来且也不是重复（全是复制失败）——这才是真的入库失败；
            「全部重复」是正常结论，由 created/duplicated 如实回报（见下）。 */
@@ -375,6 +413,19 @@ export const assetRouter = createTRPCRouter({
       if (buffer.byteLength === 0 || buffer.byteLength > REMOTE_IMAGE_MAX_BYTES) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "图片大小不合法（上限 20 MB）" });
       }
+      /* 同一份上传重复点击：先查来源键，命中既有行就直接返回，不再落第二份文件（#6063）。 */
+      const sourceKey = sourceKeyOf(input.fileName, buffer);
+      const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+      const duplicate = await assetRepository.findBySourceKey({
+        category: input.category,
+        projectId,
+        scope: input.scope,
+        sourceKey,
+        userId: ctx.user.id,
+      });
+      if (duplicate !== null) {
+        return { created: 0, duplicated: 1, skipped: 0 };
+      }
       const id = createId();
       const storedUrl = await writeBufferIntoAssetStore(buffer, id, extension);
       const baseName = input.fileName
@@ -389,8 +440,8 @@ export const assetRouter = createTRPCRouter({
           mediaType: assetMediaTypeOf(storedUrl),
           name: baseName === "" ? "未命名资产" : baseName,
           negativePrompt: null,
-          params: null,
-          projectId: input.scope === "project" ? (input.projectId ?? null) : null,
+          params: { sourceKey },
+          projectId,
           prompt: null,
           scope: input.scope,
           sourceTaskId: null,
@@ -439,9 +490,28 @@ export const assetRouter = createTRPCRouter({
       if (!contentType.toLowerCase().startsWith("image/")) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "远端地址不是图片" });
       }
-      const buffer = Buffer.from(await res.arrayBuffer());
-      if (buffer.byteLength === 0 || buffer.byteLength > REMOTE_IMAGE_MAX_BYTES) {
+      /* 限流读 + 超限取消（#6063）：不再先整包 arrayBuffer 再判 20MB。 */
+      let buffer: Buffer;
+      try {
+        buffer = await readBoundedBuffer(res, REMOTE_IMAGE_MAX_BYTES, "远端图片大小不合法");
+      } catch {
         throw new TRPCError({ code: "BAD_REQUEST", message: "远端图片大小不合法" });
+      }
+      if (buffer.byteLength === 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "远端图片大小不合法" });
+      }
+      /* 同一张远端图重复点击：按来源键查重，命中既有行就不再落第二份文件（#6063）。 */
+      const sourceKey = sourceKeyOf(input.sourceUrl, buffer);
+      const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
+      const duplicate = await assetRepository.findBySourceKey({
+        category: input.category,
+        projectId,
+        scope: input.scope,
+        sourceKey,
+        userId: ctx.user.id,
+      });
+      if (duplicate !== null) {
+        return { created: 0, duplicated: 1, skipped: 0 };
       }
       const id = createId();
       const storedUrl = await writeBufferIntoAssetStore(
@@ -458,8 +528,8 @@ export const assetRouter = createTRPCRouter({
           mediaType: assetMediaTypeOf(storedUrl),
           name,
           negativePrompt: input.negativePrompt ?? null,
-          params: input.params ?? null,
-          projectId: input.scope === "project" ? (input.projectId ?? null) : null,
+          params: { ...input.params, sourceKey },
+          projectId,
           prompt: input.prompt,
           scope: input.scope,
           sourceTaskId: null,
