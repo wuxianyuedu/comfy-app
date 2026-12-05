@@ -107,11 +107,15 @@ function PresetRow<P extends ResearchPreset>({
       <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
         {preset.tags.join(" · ")}
       </TruncatedText>
-      {details !== undefined && details !== "" ? (
+      {/* 详情行**只在有内容时**才出现（#6089）：条件写成 `TruncatedText` 外面那层
+          之前，没配 `presetDetails` 的页（脸 / 风格 / 服饰 / 装饰）也会过一次组件，
+          而 `TruncatedText` 首帧恒按「没截断」渲染、量完才翻档 —— 每次切过去都白挂
+          一遍基元，量完再拆掉。特效库那一行是真有内容（144 行全命中）。 */}
+      {details === undefined || details === "" ? null : (
         <TruncatedText className="text-ink-fainter text-2xs block w-full truncate">
           {details}
         </TruncatedText>
-      ) : null}
+      )}
     </Toggle>
   );
 }

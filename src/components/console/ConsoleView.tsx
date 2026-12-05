@@ -56,8 +56,10 @@ export function ConsoleView() {
           给出之后，留在屏内那一行只剩右对齐的几颗控件」（ISSUE #1871）。 */}
       <ViewActions>
         <Hint label="清空输出（保留跑过的命令）">
+          {/* 可见文字是「清屏」：可访问名必须把它包含进去（WCAG 2.5.3 label in name），
+              另起一个「清空输出」等于给同一个按钮两个名字（#6089）。 */}
           <Button
-            aria-label="清空输出"
+            aria-label="清屏（清空输出）"
             className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
             disabled={running}
             onClick={c.clear}
