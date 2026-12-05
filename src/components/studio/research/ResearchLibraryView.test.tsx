@@ -244,7 +244,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(screen.getByRole("button", { name: "选择特效：甲服饰" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "选择特效：乙服饰" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "全选" }));
+    fireEvent.click(screen.getByRole("button", { name: "全选本类" }));
     expect(mocks.selectVisible).toHaveBeenCalledWith(["first"]);
 
     fireEvent.change(screen.getByLabelText("补充提示词（镜头 / 材质 / 节奏 / 配色）"), {
@@ -284,6 +284,54 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
     expect(selectAllBtn.className).toContain("h-6");
     expect(clearBtn.className).toContain("h-6");
     expect(selectAllBtn.className).not.toContain("h-auto");
+  });
+
+  /**
+   * #6099（§3.16.2 第 1 条 / §3.16.3 P1）：按钮名必须与实际选择范围一致。
+   * 分组页选中具体分类时那颗只选本类（替换式全选），不能再叫「全选」让人
+   * 以为整个库都选上了；「全部」档与无分组页仍走全量，文案保持「全选」。
+   * 「清空」在两组态下都清全部，文案与行为一致 —— 一并钉住，防回归。
+   */
+  it("按钮文案按分组态分档，清空在两组态下都清全部（#6099）", () => {
+    const grouped = {
+      ...config,
+      groupOf: (preset: { category: string }) => preset.category,
+      groups: [
+        { key: "all", label: "全部" },
+        { key: "first", label: "第一类" },
+      ],
+    };
+
+    mocks.selectAll.mockClear();
+    mocks.selectVisible.mockClear();
+    mocks.clearAll.mockClear();
+    render(<ResearchLibraryView config={grouped} controller={mocks.controller} />);
+
+    /* 「全部」档：文案「全选」，点击仍走 selectVisible(全部可见)，行为不变。 */
+    expect(screen.getByRole("button", { name: "全选" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "全选" }));
+    expect(mocks.selectVisible).toHaveBeenCalledWith(["first", "second"]);
+    expect(mocks.selectAll).not.toHaveBeenCalled();
+
+    /* 切到具体分类：文案变「全选本类」，点击只传本类 id。 */
+    fireEvent.click(screen.getByRole("radio", { name: "第一类" }));
+    const selectCategoryBtn = screen.getByRole("button", { name: "全选本类" });
+    expect(screen.queryByRole("button", { name: "全选" })).toBeNull();
+    fireEvent.click(selectCategoryBtn);
+    expect(mocks.selectVisible).toHaveBeenLastCalledWith(["first"]);
+
+    /* 清空：分组态下也清全部，文案保持「清空」。 */
+    fireEvent.click(screen.getByRole("button", { name: "清空" }));
+    expect(mocks.clearAll).toHaveBeenCalledTimes(1);
+
+    cleanup();
+
+    /* 无分组页（脸库 / 风格库那份）：文案「全选」且走 selectAll。 */
+    mocks.selectAll.mockClear();
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    expect(screen.getByRole("button", { name: "全选" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "全选" }));
+    expect(mocks.selectAll).toHaveBeenCalledTimes(1);
   });
 
   /**
