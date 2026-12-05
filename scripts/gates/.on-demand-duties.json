@@ -2,6 +2,16 @@
   "why": "「不进钩子」的按需档 ⇄ 它的机器事实来源 ⇄ 它的执行者（规范 §13.5.4 + §13.5.12）。判据 scripts/gates/check-on-demand-duties.cjs 双向核对：① 每一行点名的机器事实必须仍然存在（新鲜度档键 / 门禁 run:false 项 / 按需召唤台账条目）；② 每一个机器事实都必须被本索引登记（新增一档却忘了登记 ⇒ 那一档谁都不判 —— 判据的覆盖面与它自称的不符，正是 §13.5.12 的立案现场）。新增一条「不进钩子」的档时同批加一行。",
   "duties": [
     {
+      "id": "screen-audit",
+      "name": "逐界面设计审计（按屏读数 + §3.16.2 评审项候选）",
+      "notInHook": "按「屏」分组要扫全量视图层文件，且产出是**待人确认的候选**（规范 §3.16.2 写明那几条按文件数判必然误报）—— 做成硬闸只会把误报变成噪音",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "screen-audit.cjs"
+      },
+      "executor": "按需召唤 `pnpm design:audit`（= node scripts/gates/screen-audit.cjs；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 改完一屏界面后复核那几屏的读数；② 全界面体检并逐屏提单（提单前逐条读代码确认候选，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts。"
+    },
+    {
       "id": "e2e-freshness",
       "name": "全量 e2e（Playwright）",
       "notInHook": "起 webServer + 浏览器，十几分钟量级",
