@@ -94,6 +94,9 @@ export function ResearchResultCard({
       </div>
       {running ? (
         <div className="flex flex-wrap items-center gap-2">
+          {/* 可见文字是「取消生成」：可访问名**必须把它整段包含**（WCAG 2.5.3
+              「label in name」）—— 语音控制用户念的是屏幕上那四个字。名字里再加上
+              是哪一格（`name`），同名多卡时才分得开（#6089）。 */}
           <Button
             aria-label={`取消生成：${name}`}
             disabled={result.taskId === undefined || result.status === "cancelling"}
@@ -123,8 +126,9 @@ export function ResearchResultCard({
             renderMedia(result)
           )}
           {mediaActions}
+          {/* 同一条 2.5.3：可见文字「加入资产库」原样在名字里打头。 */}
           <Button
-            aria-label={`把「${name}」加入资产库`}
+            aria-label={`加入资产库：${name}`}
             onClick={() => {
               onAddToLibrary(result);
             }}

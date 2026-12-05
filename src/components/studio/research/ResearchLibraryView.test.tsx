@@ -149,7 +149,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
       first: { status: "done", taskId: "task-local", url: "https://example.test/a.png" },
     };
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
-    fireEvent.click(screen.getByRole("button", { name: "把「甲服饰」加入资产库" }));
+    fireEvent.click(screen.getByRole("button", { name: /加入资产库：甲服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
     expect(dialog.dataset.taskId).toBe("task-local");
     expect(dialog.dataset.candidate).toBe("");
@@ -160,10 +160,53 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
       second: { prompt: "second prompt", status: "done", url: "https://example.test/b.png" },
     };
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
-    fireEvent.click(screen.getByRole("button", { name: "把「乙服饰」加入资产库" }));
+    fireEvent.click(screen.getByRole("button", { name: /加入资产库：乙服饰/ }));
     const dialog = screen.getByTestId("add-to-library");
     expect(dialog.dataset.candidate).toBe("https://example.test/b.png");
     expect(dialog.dataset.taskId).toBe("");
+  });
+
+  it("结果卡的两个动作名都把可见文字包含进去（WCAG 2.5.3 label in name）", () => {
+    mocks.controller.results = {
+      first: { status: "pending", taskId: "task-local" },
+      second: { status: "done", url: "https://example.test/b.png" },
+    };
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    /* 语音控制念的是屏幕上那四个字：「取消生成」/「加入资产库」。另起一个不含
+     * 可见文字的 aria-label（此前是「取消生成：X」里的可见文字在、而「把「X」
+     * 加入资产库」里一个字都没有）会让这条路径点不动（#6089）。 */
+    const cancel = screen.getByRole("button", { name: /取消生成/ });
+    const addToLibrary = screen.getByRole("button", { name: /加入资产库/ });
+    expect(cancel.textContent).toContain("取消生成");
+    expect(cancel.getAttribute("aria-label")).toContain("取消生成");
+    expect(addToLibrary.textContent).toContain("加入资产库");
+    expect(addToLibrary.getAttribute("aria-label")).toContain("加入资产库");
+  });
+
+  it("没配 presetDetails 时详情行整个不渲染（#6089：不留一次白挂的 TruncatedText）", () => {
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    /* 没配详情时每行 2 处截断文字（名称 / tags）。此前详情行写成「在外面判空、
+     * 里面仍渲染组件」，空内容也过一次 `TruncatedText` —— 它落到
+     * `clipped === false` 分支，是一句额外的裸 `<span>`（量完才翻档）。 */
+    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    expect(row.querySelectorAll("span.truncate").length).toBe(2);
+    /* 3 个 span：名称 / description / tags（只有前两个带 truncate）。 */
+    expect(row.querySelectorAll("span").length).toBe(3);
+  });
+
+  it("配了 presetDetails 才出现第三行（特效库那一档）", () => {
+    const withDetails = {
+      ...config,
+      category: "effect" as const,
+      presetDetails: () => "阶段 · 运动 · 粒子",
+      view: "effects" as const,
+    };
+    render(<ResearchLibraryView config={withDetails} controller={mocks.controller} />);
+    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    expect(row.querySelectorAll("span.truncate").length).toBe(3);
+    /* 详情行确实长出来了：4 个 span。 */
+    expect(row.querySelectorAll("span").length).toBe(4);
+    expect(screen.getAllByText("阶段 · 运动 · 粒子").length).toBe(2);
   });
 
   it("可选分类 / 制作流程 / 补充提示词只在配置打开时生效", () => {

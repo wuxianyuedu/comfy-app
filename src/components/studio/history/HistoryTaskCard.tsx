@@ -167,7 +167,7 @@ function HistoryTaskActionBar({
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
       <Button
-        aria-label="查看这一条的任务详情"
+        aria-label="详情：查看这一条的任务"
         className="text-ink-faint hover:text-primary-strong h-auto gap-1"
         onClick={() => {
           onOpenDetail(task.id);

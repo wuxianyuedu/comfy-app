@@ -76,6 +76,33 @@ describe("Hint", () => {
     expect(screen.getByRole("button", { name: "关闭" }).textContent).toBe("✕");
   });
 
+  it("wrap 与可访问名是两件事：`wrap` 只多套锚点，不擅自补名（#6089）", () => {
+    render(
+      wrap(
+        <Hint label="为什么不能点" wrap>
+          <Button disabled>保存</Button>
+        </Hint>,
+      ),
+    );
+    /* 没有 `accessibleName` ⇒ 名字仍是可见文字；`wrap` 不能顺手把它改掉 ——
+     * 两个 prop 各管一件事，此前实现里 `wrap` 那条路径另写了一份补名逻辑，
+     * 与 `accessibleName` 抢同一个默认值。 */
+    const button = screen.getByRole("button", { name: "保存" });
+    expect(button).toBeDisabled();
+    expect(button.closest("span.inline-flex")).not.toBeNull();
+  });
+
+  it("wrap + accessibleName：锚点与补名同时成立（禁用按钮也能有名字）", () => {
+    render(
+      wrap(
+        <Hint accessibleName label="关闭" wrap>
+          <Button aria-disabled="true">✕</Button>
+        </Hint>,
+      ),
+    );
+    expect(screen.getByRole("button", { name: "关闭" }).textContent).toBe("✕");
+  });
+
   it("子元素已自带 aria-label 时不覆盖（调用处是更精确的判断）", () => {
     render(
       wrap(
