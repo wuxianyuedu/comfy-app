@@ -2364,9 +2364,16 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     /* 本地读者：旧评论（无 scope）回落 failed 逐字兼容，全量档不把判绿误报成失败。 */
     expect(reader).toContain('meta?.scope === "all" ? "all" : "failed"');
     expect(reader).toContain("判绿 job 的正常形态");
-    /* 「按 PR 号读 relay」那一档还在主模块里（`pr:` 形态的取数口）：它得真的走
-     * `resolveRelayLogs`，否则这一档名存实亡。 */
-    expect(forwarder).toContain("resolveRelayLogs");
+    /* 「按 PR 号读 relay」那一档（`pr:` 形态的取数口）：它得真的走
+     * `resolveRelayLogs`，否则这一档名存实亡。ISSUE #6091 起这一段按职责搬到
+     * `ship-gh-logs-cnb-first.mjs`（`scripts/**` 的文件长度硬闸 900 行），所以判的是
+     * 「搬过去之后仍然走它」而不是「写在哪个文件里」。 */
+    const cnbFirst = readFileSync(
+      path.join(ROOT, "scripts/ship/ship-gh-logs-cnb-first.mjs"),
+      "utf8",
+    );
+    expect(cnbFirst).toContain("resolveRelayLogs");
+    expect(forwarder).toContain("runCnbFirstLogs");
     /* 判定只写一份：主模块从呈现模块拿，按需发起方也 import 同一个函数
      * （硬规则 24 —— 两处各写一遍 `meta.scope === "all"` 就是孪生）。 */
     const onDemandPoll = readFileSync(
