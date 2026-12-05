@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { FolderNode } from "~/lib/media/asset-folders";
 
+import { ASSET_DRAG_MIME } from "./asset-drag";
 import { AssetFolderTree } from "./AssetFolderTree";
 
 afterEach(() => {
@@ -80,6 +81,19 @@ describe("AssetFolderTree —— 目录树视图", () => {
     expect(screen.getByRole("button", { name: "删除空目录 御姐" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "删除空目录 少女" })).toBeNull();
     expect(screen.getByRole("button", { name: "重命名目录 少女" })).toBeTruthy();
+  });
+
+  it("拖入多选资产到目录 → onDropAssets(ids, path)（#5811）", () => {
+    const onDropAssets = vi.fn();
+    renderTree({ onDropAssets });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData(ASSET_DRAG_MIME, JSON.stringify(["a", "b"]));
+    const target = document.querySelector('[data-drop-path="少女"]');
+    if (!(target instanceof Element)) {
+      throw new TypeError("目录行没有渲染出来");
+    }
+    fireEvent.drop(target, { dataTransfer });
+    expect(onDropAssets).toHaveBeenCalledWith(["a", "b"], "少女");
   });
 
   it("只有选中的节点底部常驻一条「新建子目录」行（#5915）", () => {
