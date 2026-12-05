@@ -106,6 +106,15 @@ export class AssetRepository extends DrizzleRepository<Asset> {
       .offset(filter.skip ?? 0);
   }
 
+  /** 与 `listByUser` 同一套过滤条件下的总条数（分页判据用）。 */
+  async countByUser(filter: Omit<AssetListFilter, "skip" | "take">): Promise<number> {
+    const rows = await db
+      .select({ n: sql<number>`count(*)` })
+      .from(asset)
+      .where(and(...filterConditions(filter)));
+    return Number(rows[0]?.n ?? 0);
+  }
+
   /** 各分类的资产数（列表接口一并带回的角标；scope 语义与 listByUser 一致）。 */
   async countByCategory(
     filter: Omit<AssetListFilter, "category" | "take" | "skip">,
