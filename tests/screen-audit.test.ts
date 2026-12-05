@@ -10,6 +10,7 @@
  * ③ **口径**（报告文本 + 与既有判据对拍）—— 候选必须被标成候选（不是判决），
  *    且机器读数那一栏必须是既有判据的**原值**（不是另算一套）。
  */
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { describe, expect, it } from "vitest";
@@ -42,7 +43,18 @@ type ScreenReading = {
   };
 };
 
-const audit = requireCjs("../scripts/gates/screen-audit.cjs") as {
+type MachineFacts = {
+  ctaFiles: number;
+  ctaOverBudget: number;
+  gradientText: number;
+  paletteHits: number;
+  paletteOverBaseline: number;
+  spacingSites: number;
+  spacingUnregistered: number;
+};
+
+/** 入口（`screen-audit.cjs`）的出口面。 */
+type AuditModule = {
   attributeValue: (tagText: string, name: string) => string;
   buildReadings: (
     screens: unknown[],
@@ -51,25 +63,37 @@ const audit = requireCjs("../scripts/gates/screen-audit.cjs") as {
     readings: ScreenReading[];
     shared: { candidates: Candidate[]; files: string[] };
   };
+  enclosingTag: (src: string, index: number) => { end: number; start: number; text: string } | null;
+  lineAt: (src: string, index: number) => number;
+  literalAt: (
+    literals: Array<{ end: number; start: number; text: string }>,
+    index: number,
+  ) => { end: number; start: number; text: string } | null;
+  openingTag: (src: string, index: number) => { end: number; text: string };
+  ownChildren: (src: string, tag: { end: number; start: number; text: string }) => string;
   probeEmptyState: (src: string, rel: string) => Candidate[];
   probeFocusRing: (src: string, rel: string) => Candidate[];
   probeIconSystem: (src: string, rel: string) => Candidate[];
   probeLongText: (src: string, rel: string) => Candidate[];
+  PROBES: Array<{ id: string }>;
   probeTouchTarget: (src: string, rel: string) => Candidate[];
   renderReport: (
     readings: ScreenReading[],
     shared: {
       candidates: Candidate[];
       files: string[];
-      machine: ScreenReading["machine"];
+      machine: MachineFacts;
       usage: Map<string, string[]>;
     },
     inventory: { drift: string[]; missing: string[] },
   ) => string;
+  scanLiterals: (src: string) => Array<{ end: number; start: number; text: string }>;
   stripCommentsKeepLines: (src: string) => string;
   topLevelAttributes: (tagText: string) => string;
 };
-const inventoryModule = requireCjs("../scripts/gates/screen-inventory.cjs") as {
+
+/** 清单派生件（`screen-inventory.cjs`）的出口面。 */
+type InventoryModule = {
   buildInventory: () => {
     drift: string[];
     missing: string[];
@@ -82,6 +106,75 @@ const inventoryModule = requireCjs("../scripts/gates/screen-inventory.cjs") as {
     }>;
   };
 };
+
+/**
+ * `.cjs` 模块没有类型：出口形状在这里做**运行时守卫**，不走 `as` 断言
+ * （断言会把「形状不对」变成静默通过 —— 与 `tests/coverage-subdomain-thresholds.test.ts` 同形）。
+ */
+function isAuditModule(value: unknown): value is AuditModule {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    "PROBES" in value &&
+    Array.isArray(value.PROBES) &&
+    "attributeValue" in value &&
+    typeof value.attributeValue === "function" &&
+    "buildReadings" in value &&
+    typeof value.buildReadings === "function" &&
+    "probeEmptyState" in value &&
+    typeof value.probeEmptyState === "function" &&
+    "probeFocusRing" in value &&
+    typeof value.probeFocusRing === "function" &&
+    "probeIconSystem" in value &&
+    typeof value.probeIconSystem === "function" &&
+    "probeLongText" in value &&
+    typeof value.probeLongText === "function" &&
+    "probeTouchTarget" in value &&
+    typeof value.probeTouchTarget === "function" &&
+    "renderReport" in value &&
+    typeof value.renderReport === "function" &&
+    "stripCommentsKeepLines" in value &&
+    typeof value.stripCommentsKeepLines === "function" &&
+    "topLevelAttributes" in value &&
+    typeof value.topLevelAttributes === "function"
+  );
+}
+
+function isInventoryModule(value: unknown): value is InventoryModule {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return "buildInventory" in value && typeof value.buildInventory === "function";
+}
+
+/** 探针声明层（`screen-audit-probes.cjs`）的出口面。 */
+type ProbesModule = { PROBES: Array<{ id: string }> };
+
+function isProbesModule(value: unknown): value is ProbesModule {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return "PROBES" in value && Array.isArray(value.PROBES);
+}
+
+const loadedAudit: unknown = requireCjs("../scripts/gates/screen-audit.cjs");
+if (!isAuditModule(loadedAudit)) {
+  throw new Error("逐界面设计审计入口的出口形状不对（缺探针 / 报告面）");
+}
+const audit = loadedAudit;
+
+const loadedInventory: unknown = requireCjs("../scripts/gates/screen-inventory.cjs");
+if (!isInventoryModule(loadedInventory)) {
+  throw new Error("界面清单派生件的出口形状不对（缺 buildInventory）");
+}
+const inventoryModule = loadedInventory;
+
+const loadedProbes: unknown = requireCjs("../scripts/gates/screen-audit-probes.cjs");
+if (!isProbesModule(loadedProbes)) {
+  throw new Error("探针声明层的出口形状不对（缺 PROBES）");
+}
+const probesModule = loadedProbes;
 
 describe("界面清单：从代码派生，覆盖每一个导航视图", () => {
   it("导航注册表里的每个视图都有入口文件（少一屏即红）", () => {
@@ -297,7 +390,6 @@ describe("口径：候选不是判决，机器读数取既有判据的原值", (
 
 describe("分层：入口只编排，探针层与事实层各自独立（§12.6 R5 / §12.20）", () => {
   it("入口把探针面完整转出（拆层不丢导出）", () => {
-    const surface = audit as unknown as Record<string, unknown>;
     for (const name of [
       "attributeValue",
       "enclosingTag",
@@ -313,31 +405,25 @@ describe("分层：入口只编排，探针层与事实层各自独立（§12.6 
       "scanLiterals",
       "stripCommentsKeepLines",
       "topLevelAttributes",
-    ]) {
-      expect(typeof surface[name], `入口丢了导出 ${name}`).toBe("function");
+    ] as const) {
+      expect(typeof audit[name], `入口丢了导出 ${name}`).toBe("function");
     }
   });
 
   it("入口的探针表就是声明层那一份（五条、顺序一致）", () => {
-    const probesModule = requireCjs("../scripts/gates/screen-audit-probes.cjs") as {
-      PROBES: Array<{ id: string }>;
-    };
-    const ids = (audit as unknown as { PROBES: Array<{ id: string }> }).PROBES.map((p) => p.id);
+    const ids = audit.PROBES.map((p) => p.id);
     expect(ids).toEqual(["focus-ring", "empty-state", "touch-target", "icon-system", "long-text"]);
     expect(ids).toEqual(probesModule.PROBES.map((p) => p.id));
   });
 
   it("三层各自都在 900 行硬闸之内（§12.6 R5）", () => {
-    const fs = requireCjs("node:fs") as {
-      readFileSync: (p: string | URL, e: string) => string;
-    };
     for (const rel of [
       "../scripts/gates/screen-audit.cjs",
       "../scripts/gates/screen-audit-probes.cjs",
       "../scripts/gates/screen-audit-facts.cjs",
     ]) {
       const abs = new URL(rel, import.meta.url);
-      const lines = fs.readFileSync(abs, "utf8").split("\n").length;
+      const lines = readFileSync(abs, "utf8").split("\n").length;
       expect(lines, `${rel} 超过 900 行硬闸`).toBeLessThanOrEqual(900);
     }
   });
@@ -371,5 +457,43 @@ describe("共享判定按全清单算（单屏运行与全量运行归属一致�
         expect(all.shared.files, `${file} 同时被算进独占文件与共享文件`).not.toContain(file);
       }
     }
+  });
+});
+
+describe("闭包是传递的（入口 → 直接 import → 再下一层）", () => {
+  it("历史屏的文件集里含 HistoryTaskCard（它只被 HistoryVirtualCardGrid 直接 import）", () => {
+    const inventory = inventoryModule.buildInventory();
+    const history = inventory.screens.find((s) => s.id === "history");
+    expect(history, "清单里没有 history 屏").toBeTruthy();
+    const files = history?.files ?? [];
+    expect(files).toContain("src/components/studio/history/HistoryTaskCard.tsx");
+    expect(files).toContain("src/components/studio/history/HistoryVirtualCardGrid.tsx");
+  });
+
+  it("附属界面的文件集含它的子组件（浮层里的行组件也要进审计面）", () => {
+    const inventory = inventoryModule.buildInventory();
+    const logs = inventory.screens.find((s) => s.id === "surface:logs");
+    const files = logs?.files ?? [];
+    expect(files.length, "日志面板只算入口文件，子组件没进审计面").toBeGreaterThan(1);
+    expect(files).toContain("src/components/studio/logs/LogPanelHeader.tsx");
+  });
+});
+
+describe("图标探针：绘制面不是图标", () => {
+  it("viewBox 是表达式的 svg（网格叠加层）⇒ 不报", () => {
+    const src = [
+      "<svg",
+      '  aria-hidden="true"',
+      '  className="absolute inset-0 size-full"',
+      '  preserveAspectRatio="none"',
+      "  viewBox={`0 0 ${String(columns)} ${String(rows)}`}",
+      ">",
+    ].join("\n");
+    expect(audit.probeIconSystem(src, "a.tsx")).toEqual([]);
+  });
+
+  it("固定 viewBox 的手写 svg ⇒ 仍然报", () => {
+    const found = audit.probeIconSystem('<svg viewBox="0 0 24 24"><rect /></svg>', "a.tsx");
+    expect(found).toHaveLength(1);
   });
 });

@@ -293,7 +293,7 @@ function stripCommentsKeepLines(src) {
  */
 function attributeValue(tagText, name) {
   const m = tagText.match(new RegExp(`\\b${name}\\s*=\\s*`));
-  if (!m || m.index === undefined) {
+  if (m?.index === undefined) {
     return "";
   }
   const start = m.index + m[0].length;
@@ -452,8 +452,13 @@ function probeTouchTarget(src, rel) {
  * 探针 ④：图标体系（P2，§3.16.2 第 11 条）。
  *
  * 一套库（`lucide-react`）、尺寸档 16 / 20 / 24、线宽统一；视图层混手写 `<svg>` 就是漂移的开始。
- * **排除 `<defs>` 载体**：画布那类渐变定义（`<svg aria-hidden style={{width:0}}><defs><linearGradient/></defs></svg>`）
- * 是配色载体不是图标 —— 把它算成「手写图标」是误报。
+ *
+ * **排除两类不是图标的 `<svg>`**：
+ * ① `<defs>` 载体 —— 画布那类渐变定义（`<svg aria-hidden style={{width:0}}><defs><linearGradient/></defs></svg>`）
+ *    是配色载体不是图标；
+ * ② **绘制面** —— 用 svg 当画布的那类（精灵图的网格叠加层：
+ *    `viewBox={`0 0 ${columns} ${rows}`}` + `preserveAspectRatio="none"` + `absolute inset-0`）。
+ *    它的 viewBox 是**表达式**（跟着数据走），图标不会这样。
  * @param {string} src
  * @param {string} rel
  * @returns {Candidate[]}
@@ -465,6 +470,12 @@ function probeIconSystem(src, rel) {
     const tag = openingTag(src, m.index);
     const inner = src.slice(tag.end, tag.end + 600);
     if (/<defs\b/.test(inner)) {
+      continue;
+    }
+    /* 绘制面：viewBox 是表达式（跟着行列数走），或带 preserveAspectRatio（拉伸填充）——
+     * 两者都不是图标的形状。 */
+    const viewBox = attributeValue(tag.text, "viewBox");
+    if (/[{}]/.test(viewBox) || /\bpreserveAspectRatio\b/.test(tag.text)) {
       continue;
     }
     out.push({

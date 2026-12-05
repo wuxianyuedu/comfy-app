@@ -143,7 +143,7 @@ function readRepo(rel) {
  */
 function parseViewIds(src) {
   const m = src.match(/export type WorkspaceView\s*=\s*(?<union>[\s\S]*?);/);
-  if (!m || !m.groups?.union) {
+  if (!m?.groups?.union) {
     return [];
   }
   /** @type {string[]} */
@@ -377,7 +377,7 @@ function resolveFromBarrel(barrelRel, tag) {
     return null;
   }
   const m = src.match(new RegExp(`export\\s*\\{[^}]*\\b${tag}\\b[^}]*\\}\\s*from\\s*"([^"]+)"`));
-  if (m && m[1]) {
+  if (m?.[1]) {
     return resolveModuleFile(m[1], barrelRel);
   }
   return null;
@@ -433,8 +433,20 @@ function staticImportSpecifiers(src) {
 function collectScreenFiles(entryRel) {
   /** @type {Set<string>} */
   const seen = new Set();
+  /**
+   * 已入队的文件（**与 `seen` 分开**）。
+   *
+   * 为什么分开：`seen` 记的是「这个文件已经**处理过**」（它的 import 已经被展开），
+   * 而入队的那一刻文件还没处理。若两者共用一个集合，被 import 到的文件在**出队时**
+   * 就会命中 `seen.has(rel)` 而被跳过 —— 它的 import 永远不会被展开，
+   * 闭包于是只剩「入口 + 一层直接 import」（实测：历史屏 14 份文件里没有
+   * `HistoryTaskCard.tsx`，它正是 `HistoryVirtualCardGrid.tsx` 静态 import 的）。
+   */
+  /** @type {Set<string>} */
+  const queued = new Set();
   /** @type {string[]} */
   const queue = [entryRel];
+  queued.add(entryRel);
   while (queue.length > 0 && seen.size < MAX_FILES_PER_SCREEN) {
     const rel = queue.shift();
     if (!rel || seen.has(rel)) {
@@ -447,14 +459,16 @@ function collectScreenFiles(entryRel) {
     }
     for (const spec of staticImportSpecifiers(src)) {
       const dep = resolveModuleFile(spec, rel);
-      if (!dep || !isAuditedFile(dep) || seen.has(dep)) {
+      if (!dep || !isAuditedFile(dep) || queued.has(dep)) {
         continue;
       }
-      seen.add(dep);
+      queued.add(dep);
       /* barrel 只算一个文件，不沿它展开（否则整个 feature 树会被拖进来）。 */
-      if (!/^index\.tsx?$/.test(dep)) {
-        queue.push(dep);
+      if (/^index\.tsx?$/.test(dep)) {
+        seen.add(dep);
+        continue;
       }
+      queue.push(dep);
     }
   }
   return [...seen].sort();
@@ -573,13 +587,21 @@ function buildInventory() {
         continue;
       }
       files.push(file);
+      /* 声明面只点名「入口」，但这一屏真正渲染的是它的子组件 ——
+       * 与导航视图同一口径：入口的静态 import 闭包一并进审计面
+       * （否则浮层里的行组件 / 子面板永远不在读数里）。 */
+      for (const member of collectScreenFiles(file)) {
+        if (!files.includes(member)) {
+          files.push(member);
+        }
+      }
     }
     screens.push({
       id: `surface:${surface.id}`,
       label: surface.label,
       kind: "surface",
       entry: files[0] ?? null,
-      files,
+      files: files.sort(),
     });
   }
 
