@@ -6,6 +6,7 @@ import {
   filterModels,
   fmtSize,
   foldersOf,
+  sortModels,
 } from "./model-library-config";
 
 function row(partial: Partial<ModelRow> & { id: string }): ModelRow {
@@ -102,5 +103,36 @@ describe("fmtSize", () => {
     expect(fmtSize(5120)).toBe("5 KB");
     expect(fmtSize(20 * 1024 * 1024)).toBe("20 MB");
     expect(fmtSize(6 * 1024 * 1024 * 1024)).toBe("6.0 GB");
+  });
+});
+
+describe("sortModels —— 排序只排传入的一份（#5817）", () => {
+  const sortable = [
+    row({ id: "a", name: "alpha", fileSize: 200, isAvailable: true }),
+    row({ id: "b", name: "bravo", fileSize: 100, isAvailable: false }),
+    row({ id: "c", name: "charlie", fileSize: null, isAvailable: true }),
+  ];
+
+  it("按名称升序", () => {
+    expect(sortModels(sortable, "name").map((m) => m.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("按体积降序，未知体积沉底", () => {
+    expect(sortModels(sortable, "size").map((m) => m.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("按可用性：可用的在前，同档按名称", () => {
+    expect(sortModels(sortable, "availability").map((m) => m.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("不改输入数组的顺序（筛选状态在调用方手里）", () => {
+    const before = sortable.map((m) => m.id);
+    sortModels(sortable, "size");
+    expect(sortable.map((m) => m.id)).toEqual(before);
+  });
+
+  it("排序不改变筛选结果（目录 / 搜索保持）", () => {
+    const matched = filterModels(sortable, null, "a");
+    expect(sortModels(matched, "size").map((m) => m.name)).toEqual(["alpha", "bravo", "charlie"]);
   });
 });

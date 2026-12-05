@@ -14,14 +14,24 @@ import { useTRPC } from "~/trpc/react";
 import { useToast } from "~/components/studio/ToastProvider";
 import { errorText } from "~/lib/error-message";
 
-import { type ModelFolder, type ModelRow, filterModels, foldersOf } from "../model-library-config";
+import {
+  type ModelFolder,
+  type ModelRow,
+  type ModelSortKey,
+  filterModels,
+  foldersOf,
+  sortModels,
+} from "../model-library-config";
+
+/** 引用某个模型的工作流（详情侧栏 / 删除前置判据）。 */
+export type ModelReference = { id: string; name: string };
 
 export type ModelLibraryController = {
   /** 当前目录；`null` 表示还没有任何目录（空库）。 */
   activeFolder: string | null;
   /** 设置里是否填了 ComfyUI 路径（空态文案据此区分「没配路径」与「没模型」）。 */
   comfyuiPathConfigured: boolean;
-  /** 当前目录 + 搜索词筛选后的行（视图直接渲染）。 */
+  /** 当前目录 + 搜索词 + 排序后的行（视图直接渲染）。 */
   filtered: Array<ModelRow>;
   /** 左侧目录列（由模型数据派生，只含有模型的目录）。 */
   folders: Array<ModelFolder>;
@@ -33,15 +43,30 @@ export type ModelLibraryController = {
   models: Array<ModelRow>;
   /** 搜索关键字。 */
   q: string;
+  /** 选中模型的引用清单（#5817）。 */
+  references: Array<ModelReference>;
+  referencesError: string | null;
+  referencesLoading: boolean;
   /** 后台同步 / 刷新进行中：不挡首屏，只给轻指示。 */
   refreshing: boolean;
+  /** 删除选中的模型（引用非空时服务端拒绝；拒绝文案走 toast）。 */
+  removeModel: (id: string) => void;
+  removing: boolean;
   /** 空库的「重新扫描」：先跑一轮全目录 sync，再用 list 回读（#5928）。
    *  与 `retry` 的区别：retry 只回读数据库，不看磁盘。 */
   rescan: () => void;
   /** 失败后的重试（重新拉取列表）。 */
   retry: () => void;
+  /** 在文件管理器里定位路径（打开所在目录 / 定位文件共用）。 */
+  revealPath: (path: string, label: string) => void;
+  /** 详情侧栏当前模型（不在列表里时为 null，例如刚被删除）。 */
+  selectedModel: ModelRow | null;
+  selectModel: (id: string | null) => void;
   setActiveFolder: (folder: string) => void;
   setQ: (q: string) => void;
+  /** 排序档（#5817）：默认名称；筛选（目录 / 搜索）不受它影响。 */
+  setSort: (sort: ModelSortKey) => void;
+  sort: ModelSortKey;
 };
 
 export function useModelLibrary(): ModelLibraryController {
@@ -49,14 +74,47 @@ export function useModelLibrary(): ModelLibraryController {
   const toast = useToast();
   const [q, setQ] = useState("");
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
+  const [sort, setSort] = useState<ModelSortKey>("name");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const listQ = useQuery(trpc.model.list.queryOptions());
   const configQ = useQuery(trpc.model.configList.queryOptions());
+  const referencesQ = useQuery(
+    trpc.model.references.queryOptions({ id: selectedId ?? "" }, { enabled: selectedId !== null }),
+  );
   const syncMut = useMutation(
     trpc.model.sync.mutationOptions({
       /* 挂载期静默同步失败不再无声（#4236）：用户看到的库可能因此落后于磁盘。 */
       onError: (e) => {
         toast.error(errorText(e, "模型同步失败"));
+      },
+    }),
+  );
+  const removeMut = useMutation(
+    trpc.model.delete.mutationOptions({
+      onError: (e) => {
+        toast.error(errorText(e, "删除模型失败"));
+      },
+      onSuccess: (result) => {
+        setSelectedId(null);
+        toast.success(result.deletedFile ? "模型文件已删除" : "模型记录已移除（磁盘文件未找到）");
+        void listQ.refetch().catch(() => {
+          /* 错误态走 react-query */
+        });
+      },
+    }),
+  );
+  const revealMut = useMutation(
+    trpc.model.reveal.mutationOptions({
+      onError: (e) => {
+        toast.error(errorText(e, "打开失败"));
+      },
+      onSuccess: (result) => {
+        if (result.ok) {
+          toast.success(result.detail);
+        } else {
+          toast.error(result.detail);
+        }
       },
     }),
   );
@@ -126,7 +184,35 @@ export function useModelLibrary(): ModelLibraryController {
     return folders[0]?.type ?? null;
   }, [folders, selectedFolder]);
 
-  const filtered = useMemo(() => filterModels(models, activeFolder, q), [models, activeFolder, q]);
+  const filtered = useMemo(
+    () => sortModels(filterModels(models, activeFolder, q), sort),
+    [models, activeFolder, q, sort],
+  );
+  const selectedModel = useMemo(
+    () => (selectedId === null ? null : (models.find((model) => model.id === selectedId) ?? null)),
+    [models, selectedId],
+  );
+  const references = useMemo(
+    () => (selectedModel === null ? [] : (referencesQ.data?.workflows ?? [])),
+    [referencesQ.data, selectedModel],
+  );
+
+  const removeModel = useCallback(
+    (id: string) => {
+      removeMut.mutate({ id });
+    },
+    [removeMut],
+  );
+  const revealPath = useCallback(
+    (target: string, label: string) => {
+      if (target.trim() === "") {
+        toast.error(`${label}不存在`);
+        return;
+      }
+      revealMut.mutate({ path: target });
+    },
+    [revealMut, toast],
+  );
 
   return {
     models,
@@ -147,5 +233,18 @@ export function useModelLibrary(): ModelLibraryController {
     /* 配置查询未回包前按「已配置」处理：避免空库首帧闪一句「没有配置 ComfyUI」。 */
     comfyuiPathConfigured: configQ.data?.comfyuiPathConfigured ?? true,
     setActiveFolder: setSelectedFolder,
+    sort,
+    setSort,
+    selectedModel,
+    selectModel: setSelectedId,
+    references,
+    referencesLoading: selectedModel !== null && referencesQ.isLoading,
+    referencesError:
+      referencesQ.error === null || referencesQ.error === undefined
+        ? null
+        : errorText(referencesQ.error, "引用清单加载失败"),
+    removeModel,
+    removing: removeMut.isPending,
+    revealPath,
   };
 }

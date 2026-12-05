@@ -28,7 +28,6 @@ import { OLLAMA_DEFAULT_BASE_URL } from "~/lib/endpoints";
 // `user` 表本体在 schema-common.ts（零依赖叶子）；本文件其余表与 schema-series.ts
 // 都经 FK 惰性回调引用它。这里原样再导出，`~/server/db/schema` 的导入面不变。
 export { user };
-
 export const session = sqliteTable("session", {
   id: text("id").primaryKey(),
   expiresAt: dateNotNull("expiresAt").notNull(),
@@ -149,6 +148,7 @@ export const model = sqliteTable(
     category: text("category"),
     isAvailable: integer("isAvailable", { mode: "boolean" }).notNull().default(false),
     source: text("source").notNull().default("LOCAL"),
+    scannedAt: dateNull("scannedAt"), // 最近一次同步命中该行（#5817 详情侧栏）
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

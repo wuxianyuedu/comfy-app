@@ -1,14 +1,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TRPCError } from "@trpc/server";
+import { z } from "zod";
 import { setupTrpcServer } from "../../../tests/helpers/trpc-msw";
 import { createTestTRPC } from "../../../tests/helpers/test-trpc";
 import { renderWithProviders } from "../../../tests/helpers/renderWithProviders";
 import { pageHeaderTitle } from "./NavItems";
 import { ModelLibrary } from "./ModelLibrary";
 
-/* #4236 起 hook 会读 ToastProvider（sync 失败 toast）：桩掉，断言不依赖浮层。 */
-const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
+/* #4236 起 hook 会读 ToastProvider（sync 失败 / 复制反馈 toast）：桩掉，断言不依赖浮层。 */
+const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }));
 vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
 
 /* ModelLibrary 走 trpc.model.list / trpc.model.sync / trpc.model.configList 三条真实 tRPC 管线。
@@ -18,18 +19,25 @@ vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
 
 type ModelRow = {
   fileName: string;
+  filePath?: string | null;
   fileSize?: number | null;
+  folderPath?: string | null;
   id: string;
   isAvailable: boolean;
   name: string;
+  scannedAt?: string | null;
   type: string;
 };
 type Behavior = {
   /** 设置里是否填了 ComfyUI 路径（空态文案的数据源；缺省 true = 已配置）。 */
   comfyuiPathConfigured?: boolean;
+  /** 删除调用次数（#5817；默认成功）。 */
+  deleted?: Array<string>;
   /** 非空时 list 抛错 → 覆盖组件错误态 */
   listError?: string;
   models: Array<ModelRow>;
+  /** 模型详情里的引用清单（#5817）。 */
+  references?: Array<{ id: string; name: string }>;
 };
 
 /** 由调用方在 beforeAll 里替换，各用例通过 setBehavior 改值。 */
@@ -58,10 +66,24 @@ const mockRouter = t.router({
         count: behavior.models.length,
       };
     }),
+    references: t.procedure
+      .input((value: unknown) => value)
+      .query(() => ({
+        workflows: behavior.references ?? [],
+      })),
+    delete: t.procedure.input(z.object({ id: z.string() })).mutation(({ input }) => {
+      behavior.deleted = [...(behavior.deleted ?? []), input.id];
+      return { ok: true, deletedFile: true };
+    }),
     configList: t.procedure.query(() => ({
       folders: [],
       comfyReachable: true,
       comfyuiPathConfigured: behavior.comfyuiPathConfigured ?? true,
+    })),
+    reveal: t.procedure.input(z.object({ path: z.string() })).mutation(() => ({
+      detail: "已在文件管理器里定位",
+      ok: true,
+      revealed: "D:/models",
     })),
   }),
 });
@@ -79,6 +101,9 @@ const ONE_MODEL: ModelRow = {
   type: "checkpoints",
   isAvailable: true,
   fileSize: 5120,
+  filePath: "D:/ComfyUI/models/checkpoints/dreamshaper-xl.safetensors",
+  folderPath: "D:/ComfyUI/models/checkpoints",
+  scannedAt: "2026-12-05T08:30:00.000Z",
 };
 const LORA_MODEL: ModelRow = {
   id: "m2",
@@ -87,6 +112,9 @@ const LORA_MODEL: ModelRow = {
   type: "loras",
   isAvailable: true,
   fileSize: 1024,
+  filePath: "D:/ComfyUI/models/loras/detail.safetensors",
+  folderPath: "D:/ComfyUI/models/loras",
+  scannedAt: "2026-12-05T08:30:00.000Z",
 };
 
 beforeAll(() => {
@@ -219,7 +247,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
       { timeout: 3000 },
     );
-    const row = screen.getByRole("listitem");
+    const row = screen.getByRole("option");
     const name = within(row).getByText("dreamshaper-xl.safetensors");
     expect(name.className).toContain("text-xs");
     expect(name.className).toContain("font-medium");
@@ -228,5 +256,65 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       el.className.includes("tabular-nums"),
     );
     expect(size?.className).toContain("text-2xs");
+  });
+
+  it("默认按名称排序：同目录里 alpha 在 zeta 之前（#5817）", async () => {
+    setBehavior({
+      models: [
+        { ...LORA_MODEL, id: "z", name: "zeta", fileName: "zeta.safetensors" },
+        { ...LORA_MODEL, id: "a", name: "alpha", fileName: "alpha.safetensors" },
+      ],
+    });
+    renderWithProviders(<ModelLibrary />);
+    await expect.poll(() => screen.getAllByRole("option").length).toBe(2);
+    expect(screen.getAllByRole("option")[0]?.textContent).toContain("alpha.safetensors");
+  });
+
+  it("点行打开详情侧栏：完整路径 / 体积 / 类型 / 可用性 / 最近扫描 + 引用（#5817）", async () => {
+    setBehavior({
+      models: [ONE_MODEL],
+      references: [{ id: "w1", name: "角色三视图" }],
+    });
+    renderWithProviders(<ModelLibrary />);
+    await waitFor(
+      () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+
+    fireEvent.click(screen.getByRole("option"));
+    const detail = await screen.findByRole("complementary", { name: "模型详情" });
+    expect(
+      within(detail).getByText("D:/ComfyUI/models/checkpoints/dreamshaper-xl.safetensors"),
+    ).toBeInTheDocument();
+    expect(within(detail).getByText("5 KB")).toBeInTheDocument();
+    expect(within(detail).getByText("Checkpoint")).toBeInTheDocument();
+    expect(within(detail).getByText("可用")).toBeInTheDocument();
+    expect(within(detail).getByText(/2026-12-05/)).toBeInTheDocument();
+
+    await waitFor(() => expect(within(detail).getByText("角色三视图")).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+    expect(within(detail).getByRole("button", { name: "删除模型" })).toBeDisabled();
+    expect(within(detail).getByText(/被 1 个工作流引用/)).toBeInTheDocument();
+  });
+
+  it("无引用时删除入口可用，确认后调 delete（#5817）", async () => {
+    setBehavior({ models: [ONE_MODEL], references: [] });
+    renderWithProviders(<ModelLibrary />);
+    await waitFor(
+      () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    fireEvent.click(screen.getByRole("option"));
+    const detail = await screen.findByRole("complementary", { name: "模型详情" });
+    await waitFor(() => expect(within(detail).getByText("没有被工作流引用。")).toBeInTheDocument());
+    const remove = within(detail).getByRole("button", { name: "删除模型" });
+    expect(remove).not.toBeDisabled();
+
+    fireEvent.click(remove);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/dreamshaper-xl\.safetensors/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "删除模型" }));
+    await expect.poll(() => behavior.deleted).toContain("m1");
   });
 });

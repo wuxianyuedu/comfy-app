@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS project (
 CREATE TABLE IF NOT EXISTS model (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, fileName TEXT NOT NULL, folder TEXT, subfolder TEXT,
   baseModel TEXT, coverUrl TEXT, description TEXT, category TEXT, isAvailable INTEGER NOT NULL DEFAULT 0,
-  source TEXT NOT NULL DEFAULT 'LOCAL', createdAt TEXT NOT NULL
+  source TEXT NOT NULL DEFAULT 'LOCAL', scannedAt TEXT, createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS userModelConfig (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, folder TEXT NOT NULL, label TEXT, type TEXT NOT NULL,
