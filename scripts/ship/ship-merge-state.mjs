@@ -184,6 +184,36 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, file.stdoutBytes ?? Buffer.from(file.stdout, "utf8"));
   }
+  /* 快照目录**自己就是一个 git 仓库**（ISSUE #6069）。
+   *
+   * 为什么需要它：`check-ts-nocheck-ledger` / `check-gate-thresholds` 要回答
+   * 「这份路径在不在这一轮的对象树上」—— 那是一个 git 问题，不是 `fs` 问题。只解
+   * tar 出来的目录没有仓库身份，判据只能回落成「照判陈旧」，于是本轮新增的源文件
+   * 缺席时它报「陈旧豁免」，而人回本地怎么跑都复现不出来。
+   *
+   * **不能放 `.git` 文件指回真仓库**：那样 `git ls-files` 读的是真检出（工作区）的
+   * 索引 —— 本轮新增的文件在索引里，判据于是以为「这一棵树有它」，而快照里根本没
+   * 铺出来。要的是**这一棵树自己的**索引，所以这里 `git init` 一个空仓库、把它全部
+   * 文件 `git add` 进去：之后 `git ls-files` 回答的就是「快照里此刻有什么」。
+   * 只写索引、不提交（无用户身份要求，`git add` 也不需要）。 */
+  try {
+    const init = spawnSync("git", ["init", "--quiet"], { cwd: dir, encoding: "utf8" });
+    if (init.status !== 0) {
+      throw new Error((init.stderr ?? "").trim().split("\n")[0] || "git init 失败");
+    }
+    const addAll = spawnSync("git", ["add", "--all"], { cwd: dir, encoding: "utf8" });
+    if (addAll.status !== 0) {
+      throw new Error((addAll.stderr ?? "").trim().split("\n")[0] || "git add 失败");
+    }
+  } catch (error) {
+    /* 建不出仓库身份 ⇒ 这份快照不构成判决（判据会在那两条上回落成「照判陈旧」，
+     * 读数看起来像红、其实指向的是环境）。按「快照不完整」收口，与上面几步同一口径。 */
+    rmSync(dir, { recursive: true, force: true });
+    return {
+      ok: false,
+      why: `快照目录建不出仓库身份（${error instanceof Error ? error.message : String(error)}）—— 这一格没有结论`,
+    };
+  }
   return { ok: true, dir };
 }
 

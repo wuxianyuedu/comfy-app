@@ -413,6 +413,102 @@ export function renderUpdateComment({ pkg, count, at }) {
 }
 
 /**
+ * 北京日期键（`YYYY-MM-DD`）—— 每日读数的幂等键。
+ *
+ * 为什么按北京日期而不是 UTC：排班是北京 03:00，UTC 那侧是**前一天** 19:00，
+ * 用 UTC 日期会让「今天这跑」与「昨天那跑」撞在同一个键上（跳过），或者反过来
+ * 一天里出现两条（跨 UTC 零点的那两跑）。读者在哪个时区看这件事，键就用哪个时区。
+ *
+ * @param {Date | string} now 时刻
+ * @returns {string} `YYYY-MM-DD`；读不出时刻时返回空串（调用方据此关掉这一格）
+ */
+export function beijingDateKey(now) {
+  const at = now instanceof Date ? now.getTime() : Date.parse(String(now ?? ""));
+  if (Number.isNaN(at)) {
+    return "";
+  }
+  return new Date(at + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * 每日巡检读数那一条评论（ISSUE #6059）。
+ *
+ * 与 `renderUpdateComment()` 的分工：那一条只在**读数真的变了**时发（正文被刷新），
+ * 这一条**每跑一次、每张还开着的单一条一天**——告警集纹丝不动时也得让人看见
+ * 「今天这趟真的跑了、读到的是这个数」。它不刷正文（正文仍只随告警集变），
+ * 所以「跑了一趟没有变化」与「这一格根本没跑」在单子上分得开。
+ *
+ * marker 带**北京日期**：幂等键是「一天一条」。带时刻会让重跑刷出第二条，
+ * 不带日期则第二天的读数会被当成「昨天已经发过」而永久跳过。
+ *
+ * @param {{pkg: string, count: number, dataAt: string, at: string, dateKey: string}} input
+ * @returns {{body: string, marker: string}}
+ */
+export function renderDailyReading({ pkg, count, dataAt, at, dateKey }) {
+  const marker = `每日巡检读数 · ${dateKey} · \`${pkg}\``;
+  const body = [
+    `**[评论人：${AUTHOR_HANDLE}]**`,
+    "",
+    `## ${marker}`,
+    "",
+    `- 巡检时刻：${at}`,
+    `- \`${pkg}\` 当前 open 告警：**${count} 条**（明细以正文里的告警表为准）。`,
+    `- 告警数据时点：${dataAt || "（告警未带时刻）"}`,
+    `- 本次正文${count > 0 ? "无变化" : "未刷新"}：这一条只说明「这一趟跑了、读数是这个」，告警集没变时正文不会被重写。`,
+    "",
+  ].join("\n");
+  return { body, marker };
+}
+
+/**
+ * 纯函数：这一跑要在哪些单上补「每日巡检读数」。
+ *
+ * 取的只有**还开着且今天仍有告警**的单（`kind` 为 `update` 的那一批）；
+ * `clear` 那批已经会被一条「已无 open 告警」写进正文并被标注，再补一条每日读数
+ * 只是噪音；`create` 那一批本跑刚建单，正文就是今天的读数。
+ *
+ * 返回的每条都带当天的 marker —— 幂等判据在编排层（查评论里有没有它），
+ * 这一层只负责「该不该有」。
+ *
+ * **本跑已经因为正文刷新而发过读数的包不再补**：`update` 那一支刷新正文时会追加一条
+ * 「巡检读数」，它记的就是今天这一刻的读数 —— 同一个包里再贴一条每日读数只是同义反复。
+ * 调用方通过 `refreshed` 传「本跑正文真刷新过」的包名集合（判定在 `wrote.changed`，
+ * 只有编排层看得到）；不传即「一次刷新都没有」。
+ *
+ * @param {{actions: Action[], dateKey: string, at: string, dataAtOf?: (pkg: string) => string, refreshed?: Set<string> | string[]}} input
+ *   `dataAtOf` 给该包的告警数据时点；缺省即「（告警未带时刻）」。
+ * @returns {{number: number, pkg: string, body: string, marker: string}[]}
+ */
+export function planDailyReadings({ actions, dateKey, at, dataAtOf, refreshed }) {
+  if (!dateKey) {
+    return [];
+  }
+  const alreadyRefreshed = new Set(refreshed ?? []);
+  /** @type {{number: number, pkg: string, body: string, marker: string}[]} */
+  const out = [];
+  const seen = new Set();
+  for (const action of actions) {
+    if (action.kind !== "update" || alreadyRefreshed.has(action.pkg)) {
+      continue;
+    }
+    const number = Number(action.number ?? 0);
+    if (!number || seen.has(number)) {
+      continue;
+    }
+    seen.add(number);
+    const reading = renderDailyReading({
+      pkg: action.pkg,
+      count: action.count,
+      dataAt: dataAtOf ? dataAtOf(action.pkg) : "",
+      at,
+      dateKey,
+    });
+    out.push({ number, pkg: action.pkg, body: reading.body, marker: reading.marker });
+  }
+  return out;
+}
+
+/**
  * 纯函数：这一跑要做什么。
  *
  * 与 code scanning 那族同一条边界：`alerts` 与 `existing` 都是**完整**读数

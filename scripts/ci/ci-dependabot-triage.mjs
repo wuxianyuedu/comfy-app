@@ -11,7 +11,7 @@
  * 「有人去修」之间没有交接。这一格与 `ci-code-scanning-triage.mjs`（code
  * scanning 那族）同一套口径、Dependabot 自己的形状。
  *
- * ## 六个口径（与 code scanning 那族逐条同源）
+ * ## 六个口径（与 code scanning 那族逐条同源；第 3b 条是本族独有的每日读数）
  *
  * 1. **一包一单**：按 `ecosystem/name` 聚合。同一包的多条 advisory 是同一个
  *    修法（升到首个修复版）；逐 advisory 建单等于让同一个修法在 N 张单里各说一遍。
@@ -20,6 +20,10 @@
  *    而同一个包先后出多条 advisory 该进同一张单（一次升版全收）。
  * 3. **告警消失不自动关单**。刷新正文（标注该包已无 open 告警）+ 追加评论 +
  *    打 `dependabot:cleared` 标签，关单留给人。
+ * 3b. **每张还开着的单每天一条巡检读数**（ISSUE #6059）。正文只随告警集变（不乱刷），
+ *    但「今天这趟跑了、读到的是这个数」得看得见 —— 否则「没变化」与「巡检挂了」在单子
+ *    上长得一样。幂等键是北京日期：同一天重跑跳过，次日再发一条。本跑刚刷新过正文的包
+ *    不再补（那条刷新评论已经说过今天的读数）。
  * 4. **失败即零写入**。告警列表取不到、只拿到部分页、已有单列表取不到 ——
  *    一律不建、不刷、不评论，只在日志与 job summary 里说明。
  * 5. **401 / 403 / 限流 / 5xx 重试两次仍失败 ⇒ 红**，且话术点名缺哪一项权限
@@ -57,10 +61,13 @@ import {
   CLEARED_LABEL,
   FAMILY_LABEL,
   aggregateByPackage,
+  beijingDateKey,
   beijingTime,
   composeClearedBody,
+  latestUpdatedAt,
   managedIssues,
   planActions,
+  planDailyReadings,
   renderUpdateComment,
 } from "./ci-dependabot-triage-model.mjs";
 import { fetchDependabotAlerts } from "./ci-dependabot-triage-platform.mjs";
@@ -70,6 +77,7 @@ import {
   cnbCall,
   createIssue,
   ensureLabel,
+  hasCommentMarker,
   listOpenIssues,
   updateBody,
 } from "./ci-code-scanning-triage-platform.mjs";
@@ -92,7 +100,12 @@ const LABEL_DESCRIPTIONS = /** @type {Record<string, string>} */ ({
 
 /**
  * 一次动作的计数账（`main` 收尾时念出来）。
- * @typedef {{created: number, updated: number, cleared: number, unchanged: number, failures: string[], details: string[]}} ActionLedger
+ *
+ * `readings` / `readingsSkipped` 是每日读数那一格的账（ISSUE #6059）：前者是
+ * 这一跑真贴出去的条数，后者是「今天已经发过 ⇒ 跳过」的单数。两者**分开记**：
+ * 只看 `unchanged` 会把「正文没变」与「读数已发过」混成一笔，读的人分不出是哪一种。
+ *
+ * @typedef {{created: number, updated: number, cleared: number, unchanged: number, readings: number, readingsSkipped: number, failures: string[], details: string[]}} ActionLedger
  */
 
 /**
@@ -104,8 +117,9 @@ const LABEL_DESCRIPTIONS = /** @type {Record<string, string>} */ ({
  * @param {{fetchImpl: FetchLike, token: string, base: string, slug: string}} ctx CNB 连接
  * @param {Action[]} actions 计划动作
  * @param {number} index 当前动作下标
- * @param {{at: string, ledger: ActionLedger, log: (s: string) => void}} io
- *   递归共用的三件套：本跑时刻、计数账、日志口。
+ * @param {{at: string, ledger: ActionLedger, log: (s: string) => void, refreshed: Set<string>}} io
+ *   递归共用的四件套：本跑时刻、计数账、日志口、本跑真正刷新过正文的包名。
+ *   `refreshed` 是每日读数那一格的输入（ISSUE #6059）：正文刚刷过的包不再补一条同义读数。
  * @returns {Promise<void>}
  */
 async function runActions(ctx, actions, index, io) {
@@ -138,6 +152,7 @@ async function runActions(ctx, actions, index, io) {
       ledger.unchanged += 1;
       return runActions(ctx, actions, index + 1, io);
     }
+    io.refreshed.add(action.pkg);
     const comment = renderUpdateComment({ pkg: action.pkg, count: action.count, at });
     const said = await appendComment(ctx, number, comment.body, comment.marker);
     if (said.ok) {
@@ -183,6 +198,49 @@ async function runActions(ctx, actions, index, io) {
   ledger.cleared += 1;
   ledger.details.push(`标注已清零 #${number}：${action.pkg}（未关单，留给人确认）`);
   return runActions(ctx, actions, index + 1, io);
+}
+
+/**
+ * 每日读数阶段：给每张还开着的单补一条**今天**的巡检读数评论（ISSUE #6059）。
+ *
+ * 为什么单独一阶段、而不是并进 update 分支：那一支只在**正文真的变了**时说话
+ * （告警集不动就一声不响），于是「今天这趟跑了、读到的是这个数」在单子上看不见 ——
+ * 分不出「没变化」与「巡检挂了」。这一阶段把那个区别写下来，且**每单一天只有一条**。
+ *
+ * 三条边界的处理：
+ *   · 今天已经有读数 ⇒ 跳过，记 `unchanged`（不是失败，重跑同一跑不该刷第二条）；
+ *   · 评论列表读不全 ⇒ 记失败（翻不完就判「没发过」会让评论只增不减）；
+ *   · 写不进去 ⇒ 记失败。两者都走 `CODE.WRITE_FAILED`，与该档其余失败同一条出口。
+ *
+ * @param {{fetchImpl: FetchLike, token: string, base: string, slug: string}} ctx CNB 连接
+ * @param {{number: number, pkg: string, body: string, marker: string}[]} readings 本跑要补的读数
+ * @param {number} index 当前下标
+ * @param {{ledger: ActionLedger}} io 计数账（读数逐条进 `details` / `failures`，由 `main` 统一念）
+ * @returns {Promise<void>}
+ */
+async function runDailyReadings(ctx, readings, index, io) {
+  const { ledger } = io;
+  const reading = readings[index];
+  if (!reading) {
+    return;
+  }
+  const seen = await hasCommentMarker(ctx, reading.number, reading.marker);
+  if (seen.state === "found") {
+    ledger.readingsSkipped += 1;
+    return runDailyReadings(ctx, readings, index + 1, io);
+  }
+  if (seen.state === "unknown") {
+    ledger.failures.push(`${reading.pkg}：${seen.detail}`);
+    return runDailyReadings(ctx, readings, index + 1, io);
+  }
+  const said = await appendComment(ctx, reading.number, reading.body, reading.marker);
+  if (said.ok) {
+    ledger.readings += 1;
+    ledger.details.push(`每日读数 #${reading.number}：${reading.pkg}`);
+  } else {
+    ledger.failures.push(`${reading.pkg}：#${reading.number} 的每日读数没写成：${said.detail}`);
+  }
+  return runDailyReadings(ctx, readings, index + 1, io);
 }
 
 /**
@@ -308,6 +366,27 @@ export async function main(io = {}) {
       `已有单 ${issuesResult.issues.length} 张（本族 ${managedIssues(issuesResult.issues).length} 张）`,
   );
 
+  /** 每日读数（ISSUE #6059）：排在动作之后 —— 「今天这张单的正文该不该刷」先落定，
+   * 读数再补；同一个包里 `update` 与读数各说一件事，不互相顶。dry-run 也要念出来。 */
+  const dataAtByPkg = new Map();
+  for (const group of groups) {
+    dataAtByPkg.set(group.pkg, latestUpdatedAt(group.alerts));
+  }
+  const dateKey = beijingDateKey(now);
+  /**
+   * 每日读数的待补名单。`refreshed` 只有编排层看得见（`wrote.changed`），所以真实跑那一路
+   * 必须在 `runActions` **之后**再算一次；这里这一趟只服务 dry-run（那时一次都还没写）。
+   * @param {Set<string> | string[]} refreshed
+   */
+  const planReadings = (refreshed) =>
+    planDailyReadings({
+      actions,
+      dateKey,
+      at,
+      dataAtOf: (pkg) => dataAtByPkg.get(pkg) ?? "",
+      refreshed,
+    });
+
   /** @type {string[]} */
   const details = [headline];
   if (dryRun) {
@@ -317,6 +396,11 @@ export async function main(io = {}) {
           `${action.number ? ` → #${action.number}` : ""} · 正文 ${(action.body ?? action.section ?? "").length} 字`,
       );
     }
+    const planned = planReadings([]);
+    details.push(
+      `每日读数（${dateKey}）：待补 ${planned.length} 张单` +
+        `（${planned.map((r) => `#${r.number}`).join("、") || "无"}）`,
+    );
     return finish(CODE.DONE, `--dry-run：计划 ${actions.length} 个动作，一条都没写。`, details);
   }
 
@@ -343,14 +427,26 @@ export async function main(io = {}) {
     updated: 0,
     cleared: 0,
     unchanged: 0,
+    readings: 0,
+    readingsSkipped: 0,
     failures: [],
     details,
   });
-  await runActions(cnbCtx, actions, 0, { at, ledger, log });
+  /** 本跑真正刷新过正文的包（`wrote.changed` 为真）—— 它们今天的读数已经由那条刷新评论说过。 */
+  const refreshed = new Set();
+  await runActions(cnbCtx, actions, 0, { at, ledger, log, refreshed });
   details.push(
     `动作：新建 ${ledger.created} · 刷新 ${ledger.updated} · 标注已清零 ${ledger.cleared} · ` +
       `无变化 ${ledger.unchanged} · 失败 ${ledger.failures.length}`,
   );
+
+  const readings = planReadings(refreshed);
+  log(
+    `[dependabot] 每日读数（${dateKey}）：待补 ${readings.length} 张单` +
+      `（只补本跑仍 open 的单；正文本跑刚刷新的 ${refreshed.size} 个包已由刷新评论说过）`,
+  );
+  await runDailyReadings(cnbCtx, readings, 0, { ledger });
+  details.push(`每日读数：新发 ${ledger.readings} · 今天已发过跳过 ${ledger.readingsSkipped}`);
   if (ledger.failures.length > 0) {
     return finish(CODE.WRITE_FAILED, `有 ${ledger.failures.length} 处没写成 ⇒ 红。`, [
       ...details,

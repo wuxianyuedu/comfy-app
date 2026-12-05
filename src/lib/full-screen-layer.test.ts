@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   anchoredOverlayBoundary,
   titleBarHeightPx,
+  CHROME_LAYOUT_FULL,
   FULL_PAGE_CLEARANCE_CLASS,
   FULL_SCREEN_LAYER_ABOVE_STATUS_BAR_CLASS,
   FULL_SCREEN_LAYER_CLASS,
@@ -12,6 +13,7 @@ import {
   TITLE_BAR_HEIGHT_REM,
   TITLE_BAR_HEIGHT_VAR,
   TITLE_BAR_TOP_CLASS,
+  WINDOW_CHROME_CLASS,
   fullScreenLayerClass,
   OVERLAY_POSITION_CLASS,
   blocksTitleBar,
@@ -201,5 +203,49 @@ describe("整屏页面（错误页 / 404 / 登录页）的让位（ISSUE #1794�
 
   it("页面自己滚：内容一高不被裁在视口外", () => {
     expect(FULL_PAGE_CLEARANCE_CLASS).toContain("overflow-y-auto");
+  });
+});
+
+describe("窗口 chrome 样式契约（ISSUE #3824：主窗口与整屏路由页同源）", () => {
+  /* 现场：`TitleBar`（主窗口）用 `bg-sidebar/40 border-border px-2`，`WindowTitleBar`
+   * （整屏页）此前用 `bg-panel border-border-subtle`（无 `px-2`），切页那一帧那
+   * 160px 左段的异色带突然消失——就是用户看到的跳变。本单把 chrome 的样式与几何收进
+   * 一份常量、让两处的漂移变成机器可读的红。 */
+  it("WINDOW_CHROME_CLASS 含几何 + 层级 + 底色 + 描边 + 内边距 + 反选中", () => {
+    // 高度与浮层让位同源，取 `--spacing-title-bar`。
+    expect(WINDOW_CHROME_CLASS).toContain(TITLE_BAR_HEIGHT_CLASS);
+    // 「可点」层级（#310 第三次回归：InternalBackdrop 会压过流内 z-index:auto）。
+    expect(WINDOW_CHROME_CLASS).toContain(TITLE_BAR_CHROME_CLASS);
+    expect(WINDOW_CHROME_CLASS).toContain("relative");
+    expect(WINDOW_CHROME_CLASS).toContain("z-chrome");
+    // 底色 / 描边：主窗口的形态（`bg-panel border-border-subtle` 已下线）。
+    expect(WINDOW_CHROME_CLASS).toContain("bg-sidebar/40");
+    expect(WINDOW_CHROME_CLASS).toContain("border-border");
+    expect(WINDOW_CHROME_CLASS).toContain("border-b");
+    // 内边距（`px-2`）与 flex-shrink 兜底、文本不可选（拖拽区不能被选中反成噪声）。
+    expect(WINDOW_CHROME_CLASS).toContain("px-2");
+    expect(WINDOW_CHROME_CLASS).toContain("shrink-0");
+    expect(WINDOW_CHROME_CLASS).toContain("select-none");
+  });
+
+  it("WINDOW_CHROME_CLASS 不含曾漂移的两枚（bg-panel / border-border-subtle）", () => {
+    // 契约里若重新出现 `bg-panel` 或 `border-border-subtle`，说明有人把配色改了回去；
+    // 这一条断言拦的就是「一次改一个组件、下次又漂」的老路。
+    expect(WINDOW_CHROME_CLASS).not.toContain("bg-panel");
+    expect(WINDOW_CHROME_CLASS).not.toContain("border-border-subtle");
+  });
+
+  it("WINDOW_CHROME_CLASS 与 TITLE_BAR_HEIGHT_CLASS / TITLE_BAR_CHROME_CLASS 同源（不各自拼一遍）", () => {
+    // 高度与层级分别由 `--spacing-title-bar` 与刻度表 `chrome` 档给出；两处的
+    // chrome 串必须直接引用它们，改一处两形态跟着一起。
+    expect(WINDOW_CHROME_CLASS.includes(TITLE_BAR_HEIGHT_CLASS)).toBe(true);
+    expect(WINDOW_CHROME_CLASS.includes(TITLE_BAR_CHROME_CLASS)).toBe(true);
+  });
+
+  it("CHROME_LAYOUT_FULL 是整屏路由页的布局标记值（取代旧的 data-shell）", () => {
+    // 语义：「此处没有侧栏，故横条全宽」。`globals.css` 里那条把 `data-shell`
+    // 当作侧栏让位前缀的规则与本单一起删除——它从来没有过命中（`Sidebar` 只在
+    // `AppShell` 渲染，Portal 类浮层也不在这棵子树内）。
+    expect(CHROME_LAYOUT_FULL).toBe("full");
   });
 });

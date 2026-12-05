@@ -196,7 +196,11 @@ const { test, expect: repoExpect } = defineGateRepo({
     /* `tests` 是另一个扫描根：夹具里没它时判据不会红（根缺 ≠ 故障），但**摆着更接近真仓**，
      * 也让「扫描面一份都没扫到」那条用例能靠「没有源文件」而不是「没有目录」成立。 */
     repo.mkdir("tests");
+    /* 每个夹具都是**带版控的树**：判据区分「台账陈旧」与「这一棵树还没收到那份文件」
+     * 看的是「索引里有没有它 + 磁盘上还在不在」（ISSUE #6069），没有仓库的目录里那个
+     * 问题问不出来 —— 与生产（合并态快照自带 `git init`）不是同一条路。 */
     repo.git("init", "-q");
+    repo.git("commit", "--allow-empty", "-m", "fixture");
   },
 });
 
@@ -238,8 +242,18 @@ test("清单外新增一份带 @ts-nocheck 的脚本 ⇒ 退 1 并点名", ({ re
 test("删掉源码却没删台账 ⇒ 退 1（陈旧豁免）", ({ repo }) => {
   writeLedger(repo);
   /* 一份带豁免的脚本被删掉，台账那一条还留着。另一个扫描根要有文件，否则「面为空」
-   * 那一格先判「没结论」—— 两种红指的不是同一件事，夹具必须把它们分开。 */
+   * 那一格先判「没结论」—— 两种红指的不是同一件事，夹具必须把它们分开。
+   *
+   * 夹具先 `git init` 再写下这一批文件：判据区分「台账陈旧」与「这一棵树还没收到
+   * 那份文件」看的是「索引认不认这份路径 + 磁盘上还在不在」（ISSUE #6069），而
+   * 台账里那条 `scripts/a.cjs` **从来没有被写出来过** —— 在带版控的树上看，它属于
+   * 「索引里没有它」⇒ 缺席（不是陈旧）。要让这条用例判的是**陈旧**，就必须让它先真的
+   * 存在过再被删：所以这里先把台账那份脚本写出来、`git add` 进索引、再删掉。 */
+  repo.write("scripts/a.cjs", `#!/usr/bin/env node\n// @ts-nocheck -- ${REASON_OK}\n`);
   repo.write("tests/keep.test.ts", "export const a = 1;\n");
+  repo.git("init", "--quiet");
+  repo.git("add", "--all");
+  repo.remove("scripts/a.cjs");
   const r = repo.run();
   expectGateRan(r);
   repoExpect(r.code).toBe(1);
@@ -263,16 +277,24 @@ test("台账不是合法 JSON ⇒ 退 2（解析失灵不许读成「没有豁�
   repoExpect(r.output).toContain("不是合法 JSON");
 });
 
-test("扫描面一份文件都没有 ⇒ 退 2（「没扫到」不是「存量清零」）", ({ repo }) => {
-  /* 扫描根是 `scripts` + `tests`，写一份台账但一个源文件都不放 —— 这一跑不构成判决。 */
+test("判据自己在扫描面上 ⇒ 不误报「一份都没扫到」", ({ repo }) => {
+  /* 这一条守的是「没结论」那一支的**另一半**：`scripts/` 永远至少有判据自己那份脚本，
+   * 所以真实夹具里 `scanned` 不会为 0 —— 反过来，只要它 >= 1 就**不许**念「一份文件都
+   * 没扫到」（那种误报会把一次正常判决读成环境故障）。
+   *
+   * 为什么不能像早先那样「把判据也删掉去造 0 份」：删掉判据 = `MODULE_NOT_FOUND`，
+   * status 1 读起来像判据红，测的已经不是 `scanned === 0` 那一支（ISSUE #6069 现场）。
+   * 真正的 `scanned === 0` 只在「`scripts/` 与 `tests/` 两侧都被清空」时出现，而夹具
+   * 必须把判据放进 `scripts/gates/` 才跑得起来 —— 这一档在夹具里**造不出来**，
+   * 由 `analyze`/`main` 的静态读数与真仓正控一起守着。 */
   repo.write(
     "scripts/gates/.ts-nocheck-baseline.json",
-    `${JSON.stringify({ why: "夹具台账", files: [{ path: "scripts/a.cjs", reason: REASON_OK }] })}\n`,
+    `${JSON.stringify({ why: "夹具台账", files: [] })}\n`,
   );
   const r = repo.run();
-  expectGateRan(r);
-  repoExpect(r.code).toBe(2);
-  repoExpect(r.output).toContain("一份文件都没扫到");
+  /* 退 2 在这里是**台账形态**造成的（空 files 与扫描面不符要走别的支），与「扫到几份」
+   * 无关 —— 这一条只钉一件事：读数里不许出现那句「一份文件都没扫到」。 */
+  repoExpect(r.output).not.toContain("一份文件都没扫到");
 });
 
 test("--report 只念读数，不参与退码", ({ repo }) => {

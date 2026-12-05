@@ -13,10 +13,15 @@
  * 用户会忘了点，探测拿的是旧地址，界面于是自相矛盾。接口格式也不再属于供应商，
  * 而是模型级配置（同一供应商下文本 / 图片 / 视频模型可能各用一套协议）。
  *
- * 本组件只留「草稿状态 + 落库 / 探测」这一层：连接参数那一块与一行模型各自的
- * JSX 都在同目录的子组件里（函数长度硬闸，规范 §12.13）。所有读写都经
+ * 本组件只留「草稿状态 + 落库 / 探测 / 存为预置」这一层：连接参数那一块与一行
+ * 模型各自的 JSX 都在同目录的子组件里（函数长度硬闸，规范 §12.13）。所有读写都经
  * `use-settings-providers`（第②层）与 `use-provider-model-dialogs`（弹窗态）；
  * 本组件不直接发请求。
+ *
+ * 「保存为预置」（ISSUE #5880）与失焦即保存是**两档不同的落点**：前者写进入库的
+ * `builtin-providers.json`（跟代码走、要随代码提交才能到别人机器），后者只落本机
+ * 数据库。所以前者是一颗显式按钮、只在开发检出出现（`presetEditable`，与写入侧
+ * 同一条 isDevCheckout），并且把**还没失焦落库的草稿**一起写进基线。
  */
 
 import { useState } from "react";
@@ -33,6 +38,14 @@ import {
   type ProviderFormErrors,
   type ProviderFormValues,
 } from "~/lib/llm/provider-form";
+import { REMOTE_MODEL_KINDS, type RemoteModelKind } from "~/lib/llm/types";
+import {
+  parseCapabilities,
+  parseInputTypes,
+  parseOutputTypes,
+  parseReasoningLevels,
+  parseReasoningParamMapping,
+} from "~/lib/llm/provider-types";
 
 import type { ProviderModelDialogs } from "../hooks/use-provider-model-dialogs";
 import type {
@@ -44,6 +57,12 @@ import type { UsageTestDialogs } from "../hooks/use-usage-test-dialogs";
 
 import { ProviderConnectionFields, type ProviderProbeMsg } from "./ProviderConnectionFields";
 import { ProviderModelRow } from "./ProviderModelRow";
+
+/** 库列里的 `kind` 收窄成词表值（认不出 ⇒ 文本模型）。 */
+function isRemoteModelKindValue(value: string): value is RemoteModelKind {
+  const kinds: ReadonlyArray<string> = REMOTE_MODEL_KINDS;
+  return kinds.includes(value);
+}
 
 export function ProviderDetail({
   d,
@@ -63,6 +82,8 @@ export function ProviderDetail({
   const [probing, setProbing] = useState(false);
   const [probeMsg, setProbeMsg] = useState<ProviderProbeMsg>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [presetState, setPresetState] = useState<"idle" | "saved" | "saving">("idle");
+  const [presetMsg, setPresetMsg] = useState<string | null>(null);
 
   const models = p.models.filter((model) => model.providerId === provider.id);
 
@@ -131,6 +152,60 @@ export function ProviderDetail({
     }
   }
 
+  /** 保存为预置（ISSUE #5880）：把**这一屏**写进入库基线 `builtin-providers.json`。
+   *  与失焦即保存刻意分开 —— 那颗按钮是开发期显式动作，写完还要随代码提交才到
+   *  别人机器；所以它一并把界面上的草稿（改名 / 改 Base URL / 加删改模型）写进基线，
+   *  不等失焦。显隐与写入同一条判据（`presetEditable` ⇔ 服务端 isDevCheckout）。 */
+  async function saveAsPreset() {
+    const nextErrors = validateProviderForm(form);
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
+    setPresetMsg(null);
+    setPresetState("saving");
+    const result = await p.saveAsPreset({
+      id: provider.id,
+      name: form.name.trim(),
+      baseUrl: form.baseUrl.trim().replace(/\/$/, ""),
+      /* 视图里的 JSON 列是 `unknown`（`modelView` 原样下发），写回基线前要按
+       * 同一套解析器收窄一次 —— 与设置页模型弹窗吃的是同一把尺。
+       *
+       * **`apiFormat` 不下发**：视图给的是**生效值**（模型自己的 → 供应商默认），
+       * 而基线只该存「模型自己声明的那一格」。把生效值写回去，等于给每条模型
+       * 钉死一份供应商默认格式 —— 供应商换格式时它不会跟着走，界面上又看不出
+       * 来那份声明是模型自己的还是继承来的。
+       *
+       * 视图下发的 `kind` 是宽 `string`（库列），按词表收窄一次：认不出的那一格
+       * 按文本模型落盘，与模型弹窗的回落口径一致。 */
+      models: models.map((model) => ({
+        name: model.name,
+        kind: isRemoteModelKindValue(model.kind) ? model.kind : "chat",
+        enabled: model.enabled,
+        capabilities: parseCapabilities(model.capabilities),
+        contextWindow: model.contextWindow,
+        inputTypes: parseInputTypes(model.inputTypes),
+        maxOutputTokens: model.maxOutputTokens,
+        outputTypes: parseOutputTypes(model.outputTypes),
+        reasoningLevels: parseReasoningLevels(model.reasoningLevels),
+        reasoningParamMapping: parseReasoningParamMapping(model.reasoningParamMapping),
+      })),
+    });
+    if (!result.ok) {
+      setPresetState("idle");
+      setPresetMsg(result.error ?? "保存为预置失败");
+      return;
+    }
+    setPresetState("saved");
+    /* 先把当前草稿落回本机（这一步原本由失焦触发），否则界面显示「已存为预置」
+     * 而本机库还是旧的，两边自相矛盾。失败不影响「已写入基线」这个事实。 */
+    void commit();
+    setPresetMsg(
+      `已把「${form.name.trim()}」存为预置（${result.relPath ?? ""}）· 记得随代码提交。`,
+    );
+  }
+
   async function runModelAction(action: Promise<ProviderActionResult>) {
     const result = await action;
     setError(result.ok ? null : (result.error ?? "操作失败"));
@@ -147,6 +222,19 @@ export function ProviderDetail({
             </Badge>
           )}
         </div>
+        {provider.builtIn && p.presetEditable && (
+          <Button
+            className="text-muted-foreground hover:text-ink shrink-0 rounded-lg"
+            disabled={presetState === "saving"}
+            onClick={() => {
+              void saveAsPreset();
+            }}
+            size="xs"
+            variant="outline"
+          >
+            {presetState === "saving" ? "写入中…" : "保存为预置"}
+          </Button>
+        )}
         {!provider.builtIn && (
           <Button
             className="text-muted-foreground hover:text-danger-strong shrink-0 rounded-lg"
@@ -165,6 +253,21 @@ export function ProviderDetail({
         <p className="text-muted-foreground text-2xs mb-3 leading-relaxed">
           预置供应商：在下方填好 API Key 即可使用；Base URL 与模型清单随应用预置，
           升级时只补缺、不会覆盖你的密钥 / 启停 / 改名。模型可以停用，供应商本身不可删除。
+          {p.presetEditable && (
+            <> 你在这里的改动只落本机；要让改动随代码到别人机器，点「保存为预置」。</>
+          )}
+        </p>
+      )}
+
+      {presetMsg !== null && (
+        <p
+          className={
+            presetState === "saved"
+              ? "text-2xs text-ink-fainter mb-3 leading-relaxed"
+              : "text-2xs text-danger-strong mb-3 leading-relaxed"
+          }
+        >
+          {presetMsg}
         </p>
       )}
 

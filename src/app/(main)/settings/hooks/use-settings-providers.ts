@@ -25,10 +25,15 @@ export type ProviderView = RouterOutputs["llm"]["providersGet"]["providers"][num
 export type ProviderModelView = RouterOutputs["llm"]["providersGet"]["models"][number];
 
 export type ProviderSaveInput = RouterInputs["llm"]["providerSave"];
+/** 「保存为预置」（ISSUE #5880）：整条供应商写进入库基线，不是本机配置。 */
+export type ProviderPresetInput = RouterInputs["llm"]["providerSavePreset"];
 export type ModelSaveInput = RouterInputs["llm"]["modelSave"];
 
 /** 写操作结果：弹窗据此决定「关掉」还是「留在原地报错」。 */
 export type ProviderActionResult = { error?: string; ok: boolean };
+
+/** 「保存为预置」的结果：成功带上写进了哪个文件（界面提示用）。 */
+export type PresetSaveResult = { error?: string; ok: boolean; relPath?: string };
 
 export type SettingsProviders = {
   /** 一次写操作进行中（按钮禁用 / 文案）。 */
@@ -40,12 +45,16 @@ export type SettingsProviders = {
   loading: boolean;
   /** 全部模型（按供应商分组由视图自己筛）。 */
   models: Array<ProviderModelView>;
+  /** 当前检出能否把这屏写回预置基线（正式包没有源码，藏起那颗按钮）。 */
+  presetEditable: boolean;
   /** 连通性探测：给 `providerId` 时服务端代查已保存的 Base URL / 密钥
    *  （接口格式按该供应商下各模型用到的格式逐个试，#3517）。 */
   probe: (input: RemoteProbeInput) => Promise<RemoteProbeResult>;
   providers: Array<ProviderView>;
   /** 重新读取清单（写操作后由本 hook 自动调用，视图一般不用手调）。 */
   refetch: () => void;
+  /** 把整条供应商写进入库的预置基线（开发期显式动作，随后由人随代码提交）。 */
+  saveAsPreset: (input: ProviderPresetInput) => Promise<PresetSaveResult>;
   saveModel: (input: ModelSaveInput) => Promise<ProviderActionResult>;
   saveProvider: (input: ProviderSaveInput) => Promise<ProviderActionResult>;
   /** 当前选中的供应商；清单为空时为 null。 */
@@ -66,6 +75,7 @@ export function useSettingsProviders(): SettingsProviders {
   const deleteModelM = useMutation(trpc.llm.modelDelete.mutationOptions());
   const toggleModelM = useMutation(trpc.llm.modelToggle.mutationOptions());
   const toggleProviderM = useMutation(trpc.llm.providerSetEnabled.mutationOptions());
+  const savePresetM = useMutation(trpc.llm.providerSavePreset.mutationOptions());
   const busy = useBusyAction();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -128,6 +138,22 @@ export function useSettingsProviders(): SettingsProviders {
     setSelectedId(id);
   }, []);
 
+  /* 「保存为预置」（ISSUE #5880）：写的是入库基线，不是本机库 —— 所以不走
+   * `runAction`（那一层保存成功后会 refetch，而这一颗改的东西盘上一读就有，
+   * 没必要整轮重取；失败也不该把整屏的 busy 位点亮）。
+   * 显隐判据在服务端（`presetEditable`，与写入侧同一条 isDevCheckout）。 */
+  const saveAsPreset = useCallback(
+    async (input: ProviderPresetInput): Promise<PresetSaveResult> => {
+      try {
+        const saved = await savePresetM.mutateAsync(input);
+        return { ok: true, relPath: saved.relPath };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error, "保存为预置失败") };
+      }
+    },
+    [savePresetM],
+  );
+
   return {
     busy: busy.busy,
     deleteModel,
@@ -140,6 +166,8 @@ export function useSettingsProviders(): SettingsProviders {
     refetch: () => {
       void refetch();
     },
+    presetEditable: query.data?.presetEditable ?? false,
+    saveAsPreset,
     saveModel,
     saveProvider,
     selected,

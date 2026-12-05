@@ -484,6 +484,49 @@ export async function appendComment(ctx, number, body, marker) {
 }
 
 /**
+ * 这张单的评论里有没有这个 marker（三态：有 / 没有 / 没翻完）。
+ *
+ * 与 `appendComment()` 内部那一趟的区别只在返回值：那一趟问的是「刚贴的那条在不在」
+ * （不在就是失败），这一趟问的是「今天是不是已经发过了」——**翻不完不能当成「没有」**，
+ * 否则明天会多贴一条、后天再多一条，评论只增不减。所以第三态单独给出来，由调用方
+ * 决定是跳过还是算失败。
+ *
+ * @param {{fetchImpl: FetchLike, token: string, base: string, slug: string}} ctx
+ * @param {number} number 单号
+ * @param {string} marker 凭据
+ * @param {number} [page] 当前页（从 1 起）
+ * @returns {Promise<{state: "found"} | {state: "absent"} | {state: "unknown", detail: string}>}
+ */
+export async function hasCommentMarker(ctx, number, marker, page = 1) {
+  const listed = await cnbCall(
+    ctx,
+    "GET",
+    `issues/${number}/comments?page=${page}&page_size=${PER_PAGE}`,
+    { retries: RETRIES },
+  );
+  if (!listed.ok || !Array.isArray(listed.json)) {
+    return {
+      state: "unknown",
+      detail: `读 #${number} 的评论列表失败（${listed.ok ? "返回不是数组" : listed.detail}）`,
+    };
+  }
+  const bodies = listed.json.map((c) => String(c?.body ?? ""));
+  if (bodies.some((text) => text.includes(marker))) {
+    return { state: "found" };
+  }
+  if (listed.json.length < PER_PAGE) {
+    return { state: "absent" };
+  }
+  if (page >= MAX_PAGES) {
+    return {
+      state: "unknown",
+      detail: `#${number} 的评论超过 ${MAX_PAGES * PER_PAGE} 条 ⇒ 没翻完，不能判「今天没发过」`,
+    };
+  }
+  return hasCommentMarker(ctx, number, marker, page + 1);
+}
+
+/**
  * 翻页找评论里的 marker（递归：`await` 不进循环体）。
  *
  * 为什么不能只回读第 1 页：`issues/{n}/comments` 默认按 `created` **升序**排

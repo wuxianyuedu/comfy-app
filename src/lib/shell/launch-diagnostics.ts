@@ -29,7 +29,7 @@
 // launch-diagnostics.paths.json 由 tests/launch-diagnostics-paths.test.ts 与
 // Rust 侧逐项核对），因此不存在「同一判据两份会漂的实现」。
 
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { formatLocalStamp } from "~/lib/time-format";
@@ -230,11 +230,21 @@ export function isShellFallbackStatus(status: { fallback?: unknown; phase?: unkn
   return status.fallback === true || status.phase === "no-status-file";
 }
 
-/** 落盘用的适配：写常驻快照（目录缺失时递归建）。返回是否成功。 */
+/**
+ * 落盘用的适配：写常驻快照（目录缺失时递归建）。返回是否成功。
+ *
+ * **同名临时文件 + `rename` 原子发布**（ISSUE #6069 的 A 档现场）：`run/launch-status.json`
+ * 有两个写方（Rust 壳与 node 编排器），读方是启动页的 250ms tick。原先直接
+ * `writeFileSync` 整份覆盖，读方可能正好落在半个 JSON 上 —— 启动页那一格会闪成
+ * 「状态文件损坏」，而它本该是「还在启动」。`rename` 在同一目录内原子：读方要么看到
+ * 上一份完整快照、要么看到这一份，永远读不到半份。
+ */
 export function writeStatusFile(file: string, payload: unknown): boolean {
+  const tmp = `${file}.${process.pid}.tmp`;
   try {
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(payload), "utf8");
+    writeFileSync(tmp, JSON.stringify(payload), "utf8");
+    renameSync(tmp, file);
     return true;
   } catch {
     return false;

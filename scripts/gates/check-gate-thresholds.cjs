@@ -41,13 +41,14 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
 
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
+const { resolveRepoRoot } = require("../lib/git-dir.mjs");
 
 const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
 const LEDGER_REL = "scripts/gates/.gate-thresholds.json";
@@ -303,11 +304,73 @@ function analyze({
  * @param {string} file 相对仓库根的判据文件
  * @returns {string | null} 读不到（文件不在）时返回 null，由调用方念成「定位不到」
  */
+/**
+ * 这份账目**在这一轮的对象树上压根没有**（ISSUE #6069）。
+ *
+ * 现场：账里登记一份新判据的 `RULE_VERSION`，本地这棵树上源码在、判得绿；而
+ * `pnpm ship` 阶段 0 的合并态复算（`ship-merge-state.mjs`）把账从合并树取出来、
+ * **铺在基线树上跑判据** —— 基线侧还没有那份新文件，于是判据报「文件不存在（账上
+ * 记的是 N）」，人回本地怎么跑都复现不出来（实测：本地 `✓ 63 条`，合并态快照 `✗ 2 处`）。
+ *
+ * 口径与 `check-ts-nocheck-ledger.cjs` 的 `absentInTree()` 同一条：区分「账陈旧」与
+ * 「这一棵树还没收到这份文件」要看那个路径**在 git 里存不存在**，不是看 `fs` 读不读得到
+ * —— 合并态快照里 `fs` 看到的是铺出来的那一层。仓库外 / 非 git 目录（临时夹具）里
+ * `git` 会失败，那一支回落老口径（照判「文件不存在」），因为夹具里没有第二棵树。
+ *
+ * @param {string} file 仓库根相对路径
+ * @returns {boolean} true = 这份账目在这一轮的对象树上缺席（不是它陈旧）
+ */
+/**
+ * 这棵树**自带版控身份**吗（`git rev-parse --show-toplevel` 答得出来）。
+ *
+ * 不用 `fs.existsSync(path.join(root, ".git"))`：那是硬拼 `.git` 路径，而
+ * `scripts/lib/git-dir.mjs` 是「`.git` 可能是文件、可能被 `GIT_DIR` 挪走」的唯一实现
+ * （`check-git-dir-literal-scan` 就是用来拦这种硬拼的）。结果缓存一次 —— 这条判据
+ * 每轮要给每条账目问一遍，而 `git rev-parse` 是子进程。
+ *
+ * @returns {boolean}
+ */
+let gitCheckoutCache = /** @type {boolean | null} */ (null);
+function isGitCheckout() {
+  if (gitCheckoutCache === null) {
+    gitCheckoutCache = resolveRepoRoot(ROOT) !== null;
+  }
+  return gitCheckoutCache;
+}
+
+/**
+ * @param {string} file 仓库根相对路径
+ * @returns {boolean}
+ */
+function absentInTree(file) {
+  /* 夹具里没有「另一棵树」（同 `check-ts-nocheck-ledger.cjs` 那一条）：不在检出里
+   * 就回落老口径，否则临时仓库的用例会全部退化成「每条都算缺席」。 */
+  if (!isGitCheckout()) {
+    return false;
+  }
+  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (r.error || (r.status !== 0 && r.status !== 1)) {
+    return false;
+  }
+  return r.status !== 0;
+}
+
+/**
+ * 读一份判据源码；这一轮的对象树上没有它时返回 `null`。
+ *
+ * @param {string} file
+ */
 function realReadSource(file) {
   const abs = path.join(ROOT, file);
   try {
     return fs.readFileSync(abs, "utf8");
   } catch {
+    /* 缺席与「读不到」是两件事：前者是这一棵树还没有这份账目（进 `absentInTree` 那一档，
+     * 不算陈旧），后者才是真故障 —— 但它会在 `analyze` 里以「文件不存在」显形。 */
     return null;
   }
 }
@@ -348,6 +411,13 @@ function scanJudgeFiles() {
   return [...new Set([...chain, ...checkFamily])];
 }
 
+/**
+ * 读账目。返回元素的字段形状在这里收口：`check-gate-thresholds.cjs` 是 `.cjs`，而主
+ * `tsconfig.json` 的 `allowJs`+`checkJs` 会沿 import 图把它纳入类型面（§13.5.14.1），
+ * 所以 `entries` 的形态必须显式写下来，否则下游 `filter((e) => …)` 的 `e` 是隐式 any。
+ *
+ * @returns {GateThreshold[]}
+ */
 function readLedger() {
   return JSON.parse(fs.readFileSync(path.join(ROOT, LEDGER_REL), "utf8")).entries;
 }
@@ -398,12 +468,22 @@ function main(argv = process.argv.slice(2)) {
     );
     return 2;
   }
+  /* 账里那些「这一轮的对象树还没有它的源文件」的条目先摘掉：它们不是陈旧，是这份
+   * 快照还没收到那一侧（见 `absentInTree`）。摘掉的条数进读数，不静默。 */
+  const absent = entries.filter((e) => absentInTree(e.file));
+  const liveEntries = entries.filter((e) => !absentInTree(e.file));
   const { problems, notes } = analyze({
-    entries,
+    entries: liveEntries,
     readSource: realReadSource,
     masterEntries: masterLedger(),
     scanFiles: scanJudgeFiles(),
   });
+  if (absent.length > 0) {
+    process.stdout.write(
+      `[gate-thresholds] ${absent.length} 条账目的源文件不在这棵树上（合并态快照 / 稀疏检出，不算陈旧）：` +
+        `${absent.map((e) => e.file).join("、")}\n`,
+    );
+  }
   for (const n of notes) {
     process.stdout.write(`[gate-thresholds] ⚠ ${n}\n`);
   }

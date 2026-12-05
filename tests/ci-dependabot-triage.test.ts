@@ -12,7 +12,12 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeAlert } from "../scripts/ci/ci-dependabot-triage-model.mjs";
+import {
+  beijingDateKey,
+  normalizeAlert,
+  planDailyReadings,
+  renderDailyReading,
+} from "../scripts/ci/ci-dependabot-triage-model.mjs";
 import {
   CODE,
   aggregateByPackage,
@@ -498,5 +503,259 @@ describe("建单路径：创建 → 补标签 → 独立回读", () => {
     expect(cnbCalls.some((c) => c.init.method === "POST" && c.url.includes("/comments"))).toBe(
       false,
     );
+  });
+});
+
+/* ── ⑤ 每日巡检读数（ISSUE #6059）─────────────────────────────────
+ *
+ * 用户诉求：dependabot 的单子也要像 code scanning 那样，每天有一条新的巡视读数评论。
+ * 这一格钉四件事：日期键的时区、一天一条、本跑刚刷过就不重复、读不全不误判。
+ */
+
+describe("每日巡检读数（一天一条、北京日期键）", () => {
+  it("日期键按北京算：UTC 19:00（北京次日 03:00）落在北京那一天", () => {
+    /* 排班是北京 03:00 = UTC 19:00 —— 用 UTC 日期会让这一跑贴到「前一天」的键上。 */
+    expect(beijingDateKey(new Date("2026-11-16T19:17:28Z"))).toBe("2026-11-17");
+    expect(beijingDateKey(new Date("2026-11-17T18:59:00Z"))).toBe("2026-11-18");
+    /* 读不出时刻 ⇒ 空串 ⇒ 调用方关掉这一格（不拿「今天」这个假日期去贴）。 */
+    expect(beijingDateKey("not-a-time")).toBe("");
+  });
+
+  it("marker 带日期与包名：同一天同一包只有一条", () => {
+    const first = renderDailyReading({
+      pkg: "npm/lodash",
+      count: 1,
+      dataAt: "2026-11-16T10:00:00Z",
+      at: "2026-11-16 19:17Z",
+      dateKey: "2026-11-17",
+    });
+    expect(first.marker).toBe("每日巡检读数 · 2026-11-17 · `npm/lodash`");
+    /* 同一天换时刻重跑 ⇒ marker 不变（跳过靠它命中）。 */
+    const rerun = renderDailyReading({
+      pkg: "npm/lodash",
+      count: 1,
+      dataAt: "2026-11-16T10:00:00Z",
+      at: "2026-11-18 01:05Z",
+      dateKey: "2026-11-17",
+    });
+    expect(rerun.marker).toBe(first.marker);
+    /* 次日 ⇒ marker 变了（否则第二天的读数会被当成「昨天发过」永久跳过）。 */
+    const nextDay = renderDailyReading({
+      pkg: "npm/lodash",
+      count: 1,
+      dataAt: "2026-11-16T10:00:00Z",
+      at: "2026-11-18 19:17Z",
+      dateKey: "2026-11-18",
+    });
+    expect(nextDay.marker).not.toBe(first.marker);
+  });
+
+  it("读数正文写明「正文没变也在跑」：读数与数据时点都念出来", () => {
+    const reading = renderDailyReading({
+      pkg: "npm/lodash",
+      count: 2,
+      dataAt: "2026-11-16T10:00:00Z",
+      at: "2026-11-16 19:17Z",
+      dateKey: "2026-11-17",
+    });
+    expect(reading.body).toContain("**2 条**");
+    expect(reading.body).toContain("2026-11-16T10:00:00Z");
+    expect(reading.body).toContain("正文无变化");
+  });
+
+  it("只给还开着且有告警的单补读数：新建 / 已清零的都不补", () => {
+    const actions = planActions({
+      alerts: [alert(17, "npm/lodash", "high"), alert(15, "npm/axios", "medium")],
+      existing: [
+        issue(100, "dependabot: npm/lodash · 1 条 · high"),
+        issue(101, "dependabot: npm/webpack · 1 条 · low"),
+      ],
+      ghRepo: "wuxianyuedu/comfy-app",
+      at: "2026-11-16 19:17Z",
+    });
+    const readings = planDailyReadings({
+      actions,
+      dateKey: "2026-11-17",
+      at: "2026-11-16 19:17Z",
+      dataAtOf: () => "2026-11-16T10:00:00Z",
+    });
+    /* 只有 #100（update）进名单；#101 是 clear、axios 是 create。 */
+    expect(readings.map((r) => r.number)).toEqual([100]);
+    expect(readings[0]?.marker).toContain("2026-11-17");
+  });
+
+  it("本跑正文刚刷新过的包不补（那一条刷新评论已经说过今天的读数）", () => {
+    const actions = planActions({
+      alerts: [alert(17, "npm/lodash", "high"), alert(15, "npm/axios", "medium")],
+      existing: [
+        issue(100, "dependabot: npm/lodash · 1 条 · high"),
+        issue(102, "dependabot: npm/axios · 1 条 · medium"),
+      ],
+      ghRepo: "wuxianyuedu/comfy-app",
+      at: "2026-11-16 19:17Z",
+    });
+    const readings = planDailyReadings({
+      actions,
+      dateKey: "2026-11-17",
+      at: "2026-11-16 19:17Z",
+      refreshed: ["npm/lodash"],
+    });
+    expect(readings.map((r) => r.pkg)).toEqual(["npm/axios"]);
+  });
+
+  it("没有日期键就不补（读不出今天 ⇒ 不拿假日期写平台）", () => {
+    const actions = planActions({
+      alerts: [alert(17, "npm/lodash", "high")],
+      existing: [issue(100, "dependabot: npm/lodash · 1 条 · high")],
+      ghRepo: "wuxianyuedu/comfy-app",
+      at: "2026-11-16 19:17Z",
+    });
+    expect(planDailyReadings({ actions, dateKey: "", at: "2026-11-16 19:17Z" })).toEqual([]);
+  });
+});
+
+/* ── ⑥ 每日读数在 main 里的落地：发 / 跳过 / 读不全 ───────────── */
+
+describe("每日读数在编排层的三态", () => {
+  const openIssue = { number: 100, title: "dependabot: npm/lodash · 2 条 · high", labels: [] };
+
+  /**
+   * 造一个 CNB 替身：单列表固定、评论列表按入参给。
+   * @param {{comments: unknown[], postFails?: boolean, listFails?: boolean}} opt
+   */
+  /** 从一个 JSON 请求体里取出 `body` 字段（不是合法 JSON / 没有该字段都给空串）。 */
+  function bodyOfComment(raw: string): string {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return "";
+    }
+    if (!parsed || typeof parsed !== "object" || !("body" in parsed)) {
+      return "";
+    }
+    const { body } = parsed;
+    return typeof body === "string" ? body : "";
+  }
+
+  /**
+   * 计划里 #100 那张单的正文 —— 用**归一后**的告警拼（与 `main` 里那条路径同形），
+   * 替身回读它就能判成「正文没变」。手搓一份形似的 `Alert` 会因为 summary / range
+   * 等字段与 `normalizeAlert()` 不同而判成「变了」，那样测的就不是本格了。
+   */
+  const plannedBody = () =>
+    renderIssueBody({
+      pkg: "npm/lodash",
+      ecosystem: "npm",
+      name: "lodash",
+      severity: "high",
+      alerts: [normalizeAlert(rawAlert(17)), normalizeAlert(rawAlert(18))],
+      ghRepo: "wuxianyuedu/comfy-app",
+    });
+
+  function cnbStub(opt: { comments: unknown[]; listFails?: boolean; postFails?: boolean }) {
+    const calls: HttpCall[] = [];
+    /* 评论列表要**记住刚贴出去的那条**：`appendComment()` 贴完会回读一遍找 marker，
+     * 恒空的替身会把「写成了」误判成「没写成」（真实平台当然会把它写进去）。 */
+    const comments = [...opt.comments];
+    const fetchImpl = (
+      url: string,
+      init?: { body?: string; method?: string },
+    ): Promise<FakeResponse> => {
+      calls.push({ url, init: init ?? {} });
+      if (url.includes("/issues?state=open")) {
+        return response(200, [openIssue]);
+      }
+      if (url.includes("/labels?page=1")) {
+        return response(200, [{ name: "dependabot" }, { name: "dependabot:cleared" }]);
+      }
+      if (url.includes("/issues/100/comments?page=")) {
+        if (opt.listFails) {
+          return response(500, "boom");
+        }
+        return response(200, comments);
+      }
+      if (url.includes("/issues/100/comments") && init?.method === "POST") {
+        if (opt.postFails) {
+          return response(500, "boom");
+        }
+        /* 回读要靠它：把刚贴出去的那条记进列表（`JSON.parse` 给的是 `unknown`）。 */
+        comments.push({ body: bodyOfComment(String(init.body ?? "{}")) });
+        return response(201, { id: String(comments.length) });
+      }
+      if (url.includes("/issues/100")) {
+        /* 正文回读：给一份**与计划逐字相同**的正文 ⇒ `wrote.changed` 为 false，
+         * 这一跑只走「每日读数」那一段（正文没变正是本格的现场）。 */
+        return response(200, { number: 100, body: plannedBody(), labels: [] });
+      }
+      return response(404, "unexpected");
+    };
+    return { calls, fetchImpl };
+  }
+
+  it("今天还没有读数 ⇒ 追加一条（正文没变也发）", async () => {
+    const stub = cnbStub({ comments: [] });
+    const { code, logs } = await runMain(
+      ghOk([rawAlert(17, "lodash", "npm", "high"), rawAlert(18, "lodash", "npm", "high")]),
+      stub.fetchImpl,
+    );
+    expect(code).toBe(CODE.DONE);
+    const posted = stub.calls.filter(
+      (c) => c.init.method === "POST" && c.url.includes("/issues/100/comments"),
+    );
+    const daily = posted.filter((c) => String(c.init.body).includes("每日巡检读数"));
+    expect(daily).toHaveLength(1);
+    /* 北京日期键：now = 2026-11-16T19:17:28Z ⇒ 北京 2026-11-17。 */
+    expect(String(daily[0]?.init.body)).toContain("2026-11-17");
+    expect(logs.join("\n")).toContain("每日读数：新发 1");
+  });
+
+  it("今天已经发过（marker 命中）⇒ 一条都不再发，记跳过", async () => {
+    const stub = cnbStub({
+      comments: [{ body: "## 每日巡检读数 · 2026-11-17 · `npm/lodash`\n\n- 上一次" }],
+    });
+    const { code, logs } = await runMain(
+      ghOk([rawAlert(17, "lodash", "npm", "high"), rawAlert(18, "lodash", "npm", "high")]),
+      stub.fetchImpl,
+    );
+    expect(code).toBe(CODE.DONE);
+    expect(
+      stub.calls.some(
+        (c) => c.init.method === "POST" && String(c.init.body).includes("每日巡检读数"),
+      ),
+    ).toBe(false);
+    expect(logs.join("\n")).toContain("今天已发过跳过 1");
+  });
+
+  it("评论列表读不到 ⇒ 不算「没发过」，判失败（否则评论只增不减）", async () => {
+    const stub = cnbStub({ comments: [], listFails: true });
+    const { code, logs } = await runMain(
+      ghOk([rawAlert(17, "lodash", "npm", "high"), rawAlert(18, "lodash", "npm", "high")]),
+      stub.fetchImpl,
+    );
+    expect(code).toBe(CODE.WRITE_FAILED);
+    expect(logs.join("\n")).toContain("评论列表失败");
+  });
+
+  it("读数写不进去 ⇒ 红（该写的没写成）", async () => {
+    const stub = cnbStub({ comments: [], postFails: true });
+    const { code, logs } = await runMain(
+      ghOk([rawAlert(17, "lodash", "npm", "high"), rawAlert(18, "lodash", "npm", "high")]),
+      stub.fetchImpl,
+    );
+    expect(code).toBe(CODE.WRITE_FAILED);
+    expect(logs.join("\n")).toContain("每日读数没写成");
+  });
+
+  it("--dry-run 念出待补名单，但一个请求都不发到评论口", async () => {
+    const stub = cnbStub({ comments: [] });
+    const { code, logs } = await runMain(
+      ghOk([rawAlert(17, "lodash", "npm", "high"), rawAlert(18, "lodash", "npm", "high")]),
+      stub.fetchImpl,
+      ["--dry-run"],
+    );
+    expect(code).toBe(CODE.DONE);
+    expect(stub.calls.some((c) => c.url.includes("/comments"))).toBe(false);
+    expect(logs.join("\n")).toContain("每日读数（2026-11-17）：待补 1 张单");
   });
 });
