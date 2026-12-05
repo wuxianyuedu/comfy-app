@@ -1595,6 +1595,54 @@ describe("启动页窗口即内容（紧凑 + 展开日志两档，无边框自�
     expect(rust).toContain("for addr in addrs");
     expect(rust).not.toContain("let Some(addr) = addrs.next()");
   });
+
+  /** ISSUE #6084：面板加了「全部 / 每份一份」的切换按钮。切分判据是段头里的
+   * `[#id]` —— 壳侧写它、页面按它长按钮、`get_launch_log_section` 按它只读那一份。
+   * 三处任一处改名都是静默错屏（按钮点了显示另一份 / 单份读数读不到），所以：
+   * 段头必须有 id、id 必须唯一、按 id 取段的命令必须连同 ACL 三处（build.rs /
+   * capabilities）一起长出来，页面侧必须用同一套正则认段头。 */
+  it("日志面板按份切分：段头带 [#id]，按 id 只读一份（ISSUE #6084）", () => {
+    const html = readFileSync(SPLASH_COPIES[0] ?? "", "utf8");
+    const rust = readFileSync(LIB_RS, "utf8");
+
+    // ① 壳侧：段头写成 `─ 标题 [#id] ─`，五份日志各有一个稳定 id
+    expect(rust).toContain("fn render_launch_log_section");
+    expect(rust).toContain("fn launch_log_sections");
+    expect(rust).toContain("fn section_id_of");
+    // 六个 id 是「面板能切出几屏」的上限：少一个就是那一份日志挤在「全部」
+    // 里再也单看不出来。名字直接出现在 rust 源码里（for 循环那两个也在元组
+    // 里逐字写着），所以这里按字面量比对。
+    for (const id of [
+      "launcher",
+      "launcher-stderr",
+      "shell",
+      "nextjs-stdout",
+      "nextjs-stderr",
+      "shell-launch",
+    ]) {
+      expect(rust, `段 id ${id} 必须在壳侧存在（页面按它长按钮）`).toContain(`"${id}"`);
+    }
+
+    // ② 按 id 只读一份的命令：注册 + ACL 三处（否则运行期 not allowed by ACL）
+    const rustNoTests = rust.slice(0, rust.indexOf("#[cfg(test)]"));
+    expect(rustNoTests).toContain("async fn get_launch_log_section(");
+    expect(rust).toContain("get_launch_log_section,");
+    expect(readFileSync(join(process.cwd(), "src-tauri", "build.rs"), "utf8")).toContain(
+      '"get_launch_log_section"',
+    );
+    expect(
+      readFileSync(join(process.cwd(), "src-tauri", "capabilities", "splash.json"), "utf8"),
+    ).toContain('"allow-get-launch-log-section"');
+
+    // ③ 页面侧：标签栏 + 「全部」+ 只认段头锚点（不按段名猜）
+    expect(html).toContain('id="log-tabs"');
+    expect(html).toContain('class="log-tab"');
+    expect(html).toContain("selectLogSection");
+    expect(html).toContain("ALL_SECTION_ID");
+    expect(html).toContain("SECTION_HEADER_RE");
+    // 切换后常驻轮询只读那一份（把五份日志尾每轮全读一遍是白花 IO）
+    expect(html).toContain("get_launch_log_section");
+  });
 });
 
 /** 仓库卫生（ISSUE #4616）：db-migrate 的旧夹具曾把真 `drizzle/` 整体 rename 走来造「前提不成立」，

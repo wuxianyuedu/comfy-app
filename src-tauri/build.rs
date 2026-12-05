@@ -69,6 +69,9 @@ fn main() {
             "get_launch_status",
             "get_app_url",
             "get_launch_log",
+            // 面板按份切换后只读其中一份（ISSUE #6084）：每份单独一屏时，常驻轮询
+            // 不必把五份日志尾全读一遍。
+            "get_launch_log_section",
             // 启动页「服务端动态」：等待就绪窗口期里服务进程自己正在做什么
             // （ISSUE #4431）。只读一份 Next 日志尾，启动页可常驻轮询而不必展开面板。
             "get_server_activity",

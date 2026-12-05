@@ -1154,12 +1154,77 @@ async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, Str
         .map_err(|e| format!("启动日志读取任务失败：{e}"))?
 }
 
+/// 只读**其中一份**日志（ISSUE #6084：面板按份切换后，每份单独一屏）。
+///
+/// 存在的理由是读数成本，不是界面偏好：`get_launch_log` 每轮要把五份日志尾
+/// 全读一遍（多份 seek + 目录枚举），而用户点了「壳日志」那一屏之后，
+/// 其余四份他一个字都看不到。按份读把常驻轮询的成本压到一份文件。
+///
+/// `id` 取自面板段头的 `[#id]`（页面不会自己编 id）；不认识 / 这一轮这份还没
+/// 落地 ⇒ 回空串（面板据此显示「这一份暂时没有内容」，而不是报错）。
+#[tauri::command]
+async fn get_launch_log_section(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<String, String> {
+    let root = state.project_root();
+    if root.is_empty() {
+        return Ok(String::new());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        launch_log_sections(&root)
+            .iter()
+            .find(|section| section.id == id)
+            .map(render_launch_log_section)
+            .unwrap_or_default()
+    })
+    .await
+    .map_err(|e| format!("启动日志读取任务失败：{e}"))
+}
+
 /// [`get_launch_log`] 的同步主体：多份日志尾读 + 目录枚举 + 拼面板文本。
 /// 只做 IO 与文本，不关心调用线程——由命令层决定跑在哪（ISSUE #4335 起
 /// 跑在阻塞线程池）。
 fn collect_launch_log(root: &str) -> Result<String, String> {
+    let sections = launch_log_sections(root);
+    // 一条都没读到时，把壳在启动那一刻写下的报告附上（`startup_report()` 与
+    // 日志里那份同源）。原由：编排器写自己的 `launch-status.json` 时会把壳的快照
+    // （含 diagnostics.projectRoot 与这份报告）整份顶掉，而它写第一份日志之前，
+    // 磁盘上确实一份日志都没有 —— 那段窗口期里「这条日志读不到」的现场就只剩
+    // 这一份报告（项目根 / 编排脚本在不在 / 依赖门禁 / 端口 / 各日志路径）。
+    if sections.is_empty() {
+        let report =
+            shell_launch::startup_report_section(root, "（读不到日志，这是壳接手时的快照）");
+        // 「没了」这一步必须给出**下一步做什么**，否则用户唯一能做的就是把屏幕
+        // 截图发出来（手验反馈正是如此）。
+        return Ok(format!("{}\n\n{}", report, no_log_guidance(root)));
+    }
+    Ok(sections
+        .iter()
+        .map(render_launch_log_section)
+        .collect::<Vec<_>>()
+        .join("\n\n"))
+}
+
+/// 日志面板里**一份日志**的位置：段头的 `title` 与取它的 `body`。
+///
+/// 段是「一份文件」不是「一块文本」：面板要按份切换（每份单独一屏 + 全部一屏，
+/// ISSUE #6084），而切换按钮只有这一份清单可依 —— 页面自己按 `─ … ─` 行去切
+/// 是在解析文案，改一次段名就静默错一次。
+struct LaunchLogSection {
+    id: &'static str,
+    title: String,
+    body: String,
+}
+
+/// 面板里的段清单（**顺序即显示顺序**）。
+///
+/// `id` 同时是三处约定的锚点：段头带 `[#id]`（页面按它切「每份单独一屏」）、
+/// `get_launch_log_section` 的入参（切换后只读这一段，省钱也保持滚动位置）、
+/// 以及 `splash-display` 一族用例里的名字。
+fn launch_log_sections(root: &str) -> Vec<LaunchLogSection> {
     let log_dir = shell_launch::launcher_dir(root);
-    let mut sections: Vec<String> = Vec::new();
+    let mut sections: Vec<LaunchLogSection> = Vec::new();
 
     let dev_log = std::fs::read_to_string(log_dir.join("dev-launcher-current.txt"))
         .ok()
@@ -1177,7 +1242,11 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
         .unwrap_or_else(|| "dev-launcher.log".to_string());
     if let Some(tail) = tail_log_file(std::path::Path::new(&dev_log), 16 * 1024, 160) {
         if !tail.trim().is_empty() {
-            sections.push(format!("─ 启动编排日志（{}）─\n{}", dev_log_name, tail));
+            sections.push(LaunchLogSection {
+                id: "launcher",
+                title: format!("启动编排日志（{}）", dev_log_name),
+                body: tail,
+            });
         }
     }
     // 这份是追加不轮转的固定名文件，会累积历次启动。壳在每次启动时先往里写会话
@@ -1189,7 +1258,11 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
         60,
     ) {
         if !tail.trim().is_empty() {
-            sections.push(format!("─ 错误输出（dev-launcher-stderr.log）─\n{}", tail));
+            sections.push(LaunchLogSection {
+                id: "launcher-stderr",
+                title: "错误输出（dev-launcher-stderr.log）".to_string(),
+                body: tail,
+            });
         }
     }
     // 壳自持日志（release 落 log/current/shell/shell.log；dev 由 launcher 重定向
@@ -1205,10 +1278,11 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
         120,
     ) {
         if !tail.trim().is_empty() {
-            sections.push(format!(
-                "─ 壳日志（log/current/shell/shell.log）─\n{}",
-                tail
-            ));
+            sections.push(LaunchLogSection {
+                id: "shell",
+                title: "壳日志（log/current/shell/shell.log）".to_string(),
+                body: tail,
+            });
         }
     }
     // 服务自身的输出（Next dev server 原始 stdout/stderr）。**编排器日志答不了
@@ -1220,9 +1294,18 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
     // 取**本次运行**的最新一份（按 mtime，不是文件名序，见 latest_prefixed_log）：
     // current/ 每次运行结束整目录归档清空，因此该目录内的都属于本次运行。
     let nextjs_dir = shell_launch::nextjs_log_dir(root);
-    for (label, prefix) in [
-        ("服务输出（Next.js stdout）", "nextjs-stdout-"),
-        ("服务错误输出（Next.js stderr）", "nextjs-stderr-"),
+    // 段 id 就是按钮认的那一串：`nextjs-stdout` / `nextjs-stderr`。
+    for (id, label, prefix) in [
+        (
+            "nextjs-stdout",
+            "服务输出（Next.js stdout）",
+            "nextjs-stdout-",
+        ),
+        (
+            "nextjs-stderr",
+            "服务错误输出（Next.js stderr）",
+            "nextjs-stderr-",
+        ),
     ] {
         let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
             continue;
@@ -1233,10 +1316,11 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
                     .file_name()
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_else(|| prefix.to_string());
-                sections.push(format!(
-                    "─ {}（log/current/nextjs/{}）─\n{}",
-                    label, name, tail
-                ));
+                sections.push(LaunchLogSection {
+                    id,
+                    title: format!("{}（log/current/nextjs/{}）", label, name),
+                    body: tail,
+                });
             }
         }
     }
@@ -1255,25 +1339,42 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
         200,
     ) {
         if !tail.trim().is_empty() {
-            sections.push(format!(
-                "─ 壳侧编排链路（log/current/launcher/shell-launch.log）─\n{}",
-                tail
-            ));
+            sections.push(LaunchLogSection {
+                id: "shell-launch",
+                title: "壳侧编排链路（log/current/launcher/shell-launch.log）".to_string(),
+                body: tail,
+            });
         }
     }
-    // 一条都没读到时，把壳在启动那一刻写下的报告附上（`startup_report()` 与
-    // 日志里那份同源）。原由：编排器写自己的 `launch-status.json` 时会把壳的快照
-    // （含 diagnostics.projectRoot 与这份报告）整份顶掉，而它写第一份日志之前，
-    // 磁盘上确实一份日志都没有 —— 那段窗口期里「这条日志读不到」的现场就只剩
-    // 这一份报告（项目根 / 编排脚本在不在 / 依赖门禁 / 端口 / 各日志路径）。
-    if sections.is_empty() {
-        let report =
-            shell_launch::startup_report_section(root, "（读不到日志，这是壳接手时的快照）");
-        // 「没了」这一步必须给出**下一步做什么**，否则用户唯一能做的就是把屏幕
-        // 截图发出来（手验反馈正是如此）。
-        return Ok(format!("{}\n\n{}", report, no_log_guidance(root)));
+    sections
+}
+
+/// 段 ⇒ 面板上的那一段文本（段头 + 正文）。
+///
+/// 段头写成 `─ 标题 [#id] ─`：`#id` 是**机器读得出来的唯一锚点**（页面按它切
+/// 「每份单独一屏」，人也能照着它去提「哪一份日志」）。分隔符沿用旧面板的
+/// `─` 形式，段头着色（`logLineClass` 的 `log-section`）在页面侧原样兼容。
+fn render_launch_log_section(section: &LaunchLogSection) -> String {
+    format!("─ {} [#{}] ─\n{}", section.title, section.id, section.body)
+}
+
+/// 段头里的机器可读锚点（`─ 标题 [#id] ─` 中的 `id`）。
+///
+/// 面板按它把「全部」那一屏切成一份一份（页面侧 `parseSectionId` 是同一条
+/// 判据）。两处都**只看行首那一长串「─ 」之后到第一个 `]` 为止**：段头末尾
+/// 还有个收尾的 `─`，拿「整行以 `]` 结尾」去认会永远认不出来；而整行扫
+/// `[#` 又会让正文里带方括号的一行把一段日志切成两半。
+fn section_id_of(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    let rest = trimmed.strip_prefix('─')?;
+    let start = rest.find("[#")? + 2;
+    let end = rest[start..].find(']')? + start;
+    let id = rest[start..end].trim();
+    if id.is_empty() {
+        None
+    } else {
+        Some(id)
     }
-    Ok(sections.join("\n\n"))
 }
 
 /// 启动页「服务端动态」：等待服务就绪的窗口期里，**服务进程自己**正在做什么
@@ -2780,6 +2881,7 @@ pub fn run() {
             navigate_to_app,
             get_app_url,
             get_launch_log,
+            get_launch_log_section,
             get_server_activity,
             get_app_service_exit,
             get_app_service_liveness,
@@ -4406,5 +4508,123 @@ mod log_filter_tests {
 
         // 非 JSON（不应发生）原样返回，不吞原始状态。
         assert_eq!(inject_navigate_stalled("not-json", true), "not-json");
+    }
+}
+
+/// 启动页面板「一份日志 = 一屏」的段落契约（ISSUE #6084）。
+///
+/// 面板加了切换按钮（全部 + 每份单独一屏）之后，**段头是不是机器读得出来**就成了
+/// 界面能不能切对的前提：页面不解析文案、只按 `[#id]` 认段，壳这边少写一个 id、
+/// 或两段的 id 撞了，界面上就是「点了按钮显示的却是另一份」。这里把三件事钉住：
+/// 段清单里的 id 唯一且稳定、段头能被页面的解析规则认出来、按 id 取段只取那一段。
+#[cfg(test)]
+mod launch_log_section_tests {
+    use super::*;
+
+    /// 造一个「假检出」：日志目录按 `shell_launch` 的真实布局落，段落才取得出来。
+    fn make_checkout(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "comfyapp-log-section-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let launcher = shell_launch::launcher_dir(root.to_string_lossy().as_ref());
+        std::fs::create_dir_all(&launcher).unwrap();
+        for (name, body) in files {
+            std::fs::write(launcher.join(name), body).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn section_header_carries_id_that_the_page_can_parse() {
+        let section = LaunchLogSection {
+            id: "shell",
+            title: "壳日志（log/current/shell/shell.log）".to_string(),
+            body: "2026-01-01 [INFO] 一行".to_string(),
+        };
+        let text = render_launch_log_section(&section);
+        let header = text.lines().next().unwrap();
+        assert_eq!(section_id_of(header), Some("shell"));
+        // 旧面板的段头形状（`─ … ─`）保留：级别着色与人的阅读习惯都靠它。
+        assert!(header.starts_with('─') && header.ends_with('─'));
+        assert!(text.ends_with("2026-01-01 [INFO] 一行"));
+    }
+
+    #[test]
+    fn section_ids_are_unique_and_stable() {
+        // 五份日志同时存在时，id 必须是五个互不相同、且与本仓约定一致的名字。
+        let root = make_checkout(
+            "all",
+            &[
+                ("dev-launcher.log", "[2026-01-01] [INFO] 编排一行\n"),
+                ("dev-launcher-stderr.log", "stderr 一行\n"),
+                ("shell-launch.log", "shell-launch 一行\n"),
+            ],
+        );
+        let ids: Vec<&str> = launch_log_sections(root.to_string_lossy().as_ref())
+            .iter()
+            .map(|s| s.id)
+            .collect();
+        // 编排 / 错误输出 / 壳侧编排链路这三份必然出现；壳日志与 Next 输出
+        // 按平台与运行形态各自可能缺席（dev 模式不产生 shell.log）。
+        assert!(ids.contains(&"launcher"));
+        assert!(ids.contains(&"launcher-stderr"));
+        assert!(ids.contains(&"shell-launch"));
+        let mut sorted = ids.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), ids.len(), "段 id 撞了：{ids:?}");
+        // 顺序即显示顺序：编排日志在最前、壳侧编排链路在最后（信息密度最高）。
+        assert_eq!(ids.first().copied(), Some("launcher"));
+        assert_eq!(ids.last().copied(), Some("shell-launch"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn every_section_header_is_parseable() {
+        let root = make_checkout(
+            "parse",
+            &[
+                ("dev-launcher.log", "[2026-01-01] [INFO] 编排一行\n"),
+                ("shell-launch.log", "shell-launch 一行\n"),
+            ],
+        );
+        let sections = launch_log_sections(root.to_string_lossy().as_ref());
+        assert!(!sections.is_empty(), "假检出里至少有一份日志");
+        for section in &sections {
+            let text = render_launch_log_section(section);
+            assert_eq!(section_id_of(text.lines().next().unwrap()), Some(section.id));
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn section_id_of_rejects_non_headers() {
+        // 不是段头、或没有 id 的行一律 None（正文里带方括号不该切段）。
+        assert_eq!(section_id_of("[2026-01-01] [INFO] 一行 #tag"), None);
+        assert_eq!(section_id_of("─ 标题 [#] ─"), None);
+        assert_eq!(section_id_of("普通正文 [#shell]"), None);
+        // 段头后面还有收尾的 `─`：这一形状要被认出来（页面按它长按钮）。
+        assert_eq!(section_id_of("─ 标题 [#shell] ─"), Some("shell"));
+        assert_eq!(section_id_of("   ─ 标题 [#shell] ─"), Some("shell"));
+    }
+
+    #[test]
+    fn collect_keeps_every_section_apart() {
+        let root = make_checkout(
+            "collect",
+            &[
+                ("dev-launcher.log", "[2026-01-01] [INFO] 编排第一行\n"),
+                ("shell-launch.log", "壳侧链路第一行\n"),
+            ],
+        );
+        let text = collect_launch_log(root.to_string_lossy().as_ref()).unwrap();
+        // 两段都在，且各自带着自己的段头（切换按钮数得出来的份数 = 这里的段数）。
+        assert!(text.contains("[#launcher]"));
+        assert!(text.contains("[#shell-launch]"));
+        assert!(text.contains("编排第一行"));
+        assert!(text.contains("壳侧链路第一行"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
