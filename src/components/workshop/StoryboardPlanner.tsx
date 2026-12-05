@@ -174,7 +174,7 @@ export function StoryboardPlanner(props: Props) {
                 <Button disabled={aiBusy} onClick={importFromScript} size="xs" variant="outline">
                   从剧本导入
                 </Button>
-                <Button disabled={aiBusy} onClick={handleAISplit} size="xs" variant="primary-solid">
+                <Button disabled={aiBusy} onClick={handleAISplit} size="xs" variant="primary">
                   AI 智能拆镜
                 </Button>
               </div>

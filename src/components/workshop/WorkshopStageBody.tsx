@@ -584,6 +584,12 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
             <StageBoundary label="成片合成">
               <LazyFinalComposer
                 onComposeFilm={goToFilm}
+                onGoStoryboard={() => {
+                  setTab("storyboard");
+                }}
+                onGoVideo={() => {
+                  setTab("video");
+                }}
                 onRendered={markRendered}
                 onShotsChange={setShots}
                 rendered={rendered}
