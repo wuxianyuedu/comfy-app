@@ -17,6 +17,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { EmptyState } from "~/components/ui/empty-state";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { Input } from "~/components/ui/input";
 import { PageHeader } from "~/components/ui/page-header";
 import { SelectChip } from "~/components/ui/select-chip";
@@ -104,6 +105,18 @@ function resolveGenerateTargetIds(
     return [regenerateTargetId];
   }
   return selecting ? selected : [];
+}
+
+/** 角色库列表读取失败的整屏错误态（#6096）：读失败且无已加载项时替 empty 档说话。 */
+function CharacterListErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-75"
+      onRetry={onRetry}
+      title="角色库读取失败"
+    />
+  );
 }
 
 export function CharacterLibrary() {
@@ -265,14 +278,7 @@ export function CharacterLibrary() {
             <UserPlus aria-hidden className="size-4" data-icon="inline-start" />
             新建角色
           </Button>
-          <Button
-            onClick={() => {
-              setSeedOpen(true);
-            }}
-            size="sm"
-            type="button"
-            variant="ghost"
-          >
+          <Button onClick={() => setSeedOpen(true)} size="sm" type="button" variant="ghost">
             <Sparkles aria-hidden className="size-4" data-icon="inline-start" />
             预置角色
           </Button>
@@ -336,6 +342,8 @@ export function CharacterLibrary() {
             <Skeleton className="aspect-3/4 rounded-xl" key={index} />
           ))}
         </div>
+      ) : c.listError !== null && c.items.length === 0 ? (
+        <CharacterListErrorState error={c.listError} onRetry={c.retryList} />
       ) : c.items.length === 0 ? (
         <EmptyState
           action={
@@ -385,9 +393,7 @@ export function CharacterLibrary() {
 
       {/* ── 预置角色弹窗 ── */}
       <CharacterSeedDialog
-        onClose={() => {
-          setSeedOpen(false);
-        }}
+        onClose={() => setSeedOpen(false)}
         onSubmit={(count) => {
           void c.seed(count).then((ok) => {
             if (ok) {

@@ -55,10 +55,13 @@ function LabelWithId({ label, id }: { id: string; label: string }) {
 export function ModeContractEditorView({
   controller,
   usage,
+  usageError = null,
 }: {
   controller: ModeContractEditorController;
   /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
   usage: ReadonlyMap<string, ModeUsage>;
+  /** 使用量读数失败（#6096）：非 null 时那一行显示「读取失败」而非折算出的 0。 */
+  usageError?: string | null;
 }) {
   const { mode, draft, stored } = controller;
   /* 开发检出才画「交回代码库」（ISSUE #5879）：判据来自探活那条通道
@@ -113,6 +116,7 @@ export function ModeContractEditorView({
               controller={controller}
               draft={draft}
               usage={usage.get(draft.mode)}
+              usageError={usageError}
             />
           ) : (
             <p className="text-muted-foreground pt-2 text-sm">
@@ -138,6 +142,7 @@ function ModeContractDraftPanel({
   controller,
   draft,
   usage,
+  usageError = null,
 }: {
   /** 检出身份（`null` = 分发产物）：只决定开发期那一块画不画。 */
   appRuntime: AppRuntime;
@@ -145,6 +150,8 @@ function ModeContractDraftPanel({
   controller: ModeContractEditorController;
   draft: ModeContract;
   usage: ModeUsage | undefined;
+  /** 使用量读数失败（#6096）：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
+  usageError?: string | null;
 }) {
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
@@ -197,7 +204,9 @@ function ModeContractDraftPanel({
         </div>
         <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
           <span className="tabular-nums">
-            {usage?.workflows ?? 0} 条工作流 · {usage?.models ?? 0} 个适配器
+            {usageError === null
+              ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
+              : /* 折算出的 0 在 error 档不再出现（#6096）。 */ "使用量读取失败"}
           </span>
         </div>
       </div>

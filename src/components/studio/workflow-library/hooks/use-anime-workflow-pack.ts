@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
+import { errorText as describeError } from "~/lib/error-message";
 import { useToast } from "~/components/studio/ToastProvider";
 
 export type AnimePackCandidateView = {
@@ -70,7 +71,14 @@ export function useAnimeWorkflowPack() {
   return {
     busyPath,
     candidates: candidatesQuery.data ?? [],
+    /** 扫描失败的可读原因（#6096：扫描失败 ≠ 没有可识别的漫剧工作流）。null = 没失败。 */
+    error: candidatesQuery.isError
+      ? describeError(candidatesQuery.error, "漫剧工作流包扫描失败")
+      : null,
     importPack,
     isLoading: candidatesQuery.isLoading,
+    retry: () => {
+      void candidatesQuery.refetch();
+    },
   };
 }

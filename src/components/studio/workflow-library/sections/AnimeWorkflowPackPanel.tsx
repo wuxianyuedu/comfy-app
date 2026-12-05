@@ -6,11 +6,12 @@
 import { fireAndForget } from "~/lib/async-action";
 
 import { Button } from "~/components/ui/button";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 
 import { useAnimeWorkflowPack } from "../hooks/use-anime-workflow-pack";
 
 export function AnimeWorkflowPackPanel() {
-  const { busyPath, candidates, importPack, isLoading } = useAnimeWorkflowPack();
+  const { busyPath, candidates, error, importPack, isLoading, retry } = useAnimeWorkflowPack();
 
   return (
     <div className="border-border-subtle flex flex-col gap-3 rounded-lg border p-4 text-sm">
@@ -23,6 +24,15 @@ export function AnimeWorkflowPackPanel() {
 
       {isLoading ? (
         <div className="text-muted-foreground">扫描本地工作流…</div>
+      ) : error !== null && candidates.length === 0 ? (
+        /* 扫描失败 ≠ 没有可识别的漫剧工作流（#6096）：旧版这里直接落「未发现可识别的
+         * 漫剧工作流 + 先放 .json 再重扫」，把服务端异常说成「你的东西不在」。给原因 + 重试。 */
+        <ReadErrorState
+          description={error}
+          minHeightClass="min-h-40"
+          onRetry={retry}
+          title="漫剧工作流包扫描失败"
+        />
       ) : candidates.length === 0 ? (
         <div className="text-muted-foreground">
           未发现可识别的漫剧工作流。先把 .json 放进配置的工作流目录，再点「导入」重新扫描。
