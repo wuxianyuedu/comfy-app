@@ -1602,6 +1602,10 @@
     "ci-ga-daily-attendance.mjs": {
       "what": "GA `daily.yml` 每日出勤取数面与纯函数判定（judgeGaAttendance / fetchGaDailyRuns），拆出 check-daily-attendance.mjs 避开基础设施层 900 行硬闸",
       "why": "模块件：被 `scripts/gates/check-daily-attendance.mjs` import，本身不是独立判据、不 `process.exit`、不另立第二套退码；判决入口仍是 `pnpm check:daily-attendance`。"
+    },
+    "ship-gh-logs-cnb-first.mjs": {
+      "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
+      "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
     }
   }
 }

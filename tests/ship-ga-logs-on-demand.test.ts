@@ -7,7 +7,9 @@
  *   ② 「发出去没有」只认 `sn` 回读 —— 退出码 0 不算，403 原文要转述（含 stderr）；
  *   ③ 等回读只认**新写出来的** `scope=all` marker，旧 `failed` 评论不冒充结果；
  *   ④ 等不到只给「没结论」，不改三态、不假装日志为空；
- *   ⑤ `--dry-run` 一条写动作都不发。
+ *   ⑤ `--dry-run` 一条写动作都不发；
+ *   ⑥ 命中判据带**这一跑的身份**（ISSUE #6091）：`sha=` 空串的 relay 一律不认，
+ *      别人那条 `scope=all` 不许冒充「派发后已落地」。
  */
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -19,6 +21,7 @@ import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
   awaitOnDemandRelay,
   ensureOnDemandLogs,
+  isOnDemandHit,
   ON_DEMAND_EVENT,
   onDemandTriggerArgs,
   triggerOnDemandLogs,
@@ -34,10 +37,10 @@ function envelope(data: unknown): string {
 }
 
 /** 造 relay 评论正文：`scope` 不给 = #3437 旧评论（按 failed 读）。 */
-function markerBody(asset: string, scope?: string): string {
+function markerBody(asset: string, scope?: string, sha: string = "c".repeat(40)): string {
   const s = scope === undefined ? "" : ` scope=${scope}`;
   return (
-    `<!-- ${RELAY_MARKER} run=4242 sha=${"c".repeat(40)} pr=${String(PR)} jobs=2 bytes=99${s} -->\n` +
+    `<!-- ${RELAY_MARKER} run=4242 sha=${sha} pr=${String(PR)} jobs=2 bytes=99${s} -->\n` +
     `[f.b64](/-/files/${asset})`
   );
 }
@@ -281,5 +284,161 @@ describe("④ 整链：基线 → 触发 → 等回读", () => {
     expect(r.source).toBe("dry-run");
     expect(calls.some((c) => c.includes("start-build"))).toBe(false);
     expect(lines.join("\n")).toContain("--dry-run 计划");
+  });
+});
+
+/**
+ * ⑥ 命中判据带「这一跑的身份」（ISSUE #6091）。
+ *
+ * 现场：触发发出不到 20s 就「站内回读命中」，命中的是**别人 PR** 上那条
+ * `scope=all` relay（marker 里 `sha=` 是空串），而这一跑的 GA run 根本没跑完。
+ * 根因是命中只比「附件路径与基线不同」—— 换任何一条别的 relay 都会命中。
+ */
+describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
+  const WANT = "a".repeat(40);
+
+  it("`sha=` 空串的 relay 一律不认（说不出属于哪一笔的日志不能拿来归因当前失败）", () => {
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "all", sha: "" },
+        {
+          baselineAssetPath: null,
+          targetSha: null,
+        },
+      ),
+    ).toBe(false);
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "all", sha: "" },
+        {
+          baselineAssetPath: null,
+          targetSha: WANT,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it("判红档（scope 缺省 / failed）不冒充按需档", () => {
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", sha: WANT },
+        {
+          baselineAssetPath: null,
+          targetSha: WANT,
+        },
+      ),
+    ).toBe(false);
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "failed", sha: WANT },
+        {
+          baselineAssetPath: null,
+          targetSha: WANT,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it("有目标 sha ⇒ 必须与它一致（短 sha 比前缀）；不一致不认", () => {
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "all", sha: WANT },
+        {
+          baselineAssetPath: null,
+          targetSha: WANT.slice(0, 8),
+        },
+      ),
+    ).toBe(true);
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "all", sha: "b".repeat(40) },
+        {
+          baselineAssetPath: null,
+          targetSha: WANT,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it("与基线同一份附件不算新落地（重跑同一眼不许报「已落地」）", () => {
+    expect(
+      isOnDemandHit(
+        { assetPath: "u/k/x.b64", run: "1", scope: "all", sha: WANT },
+        {
+          baselineAssetPath: "u/k/x.b64",
+          targetSha: WANT,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it("整链：派发后落地的仍是别人那条空 sha 的 relay ⇒ 念「没有新 relay 落地」，不读成命中", async () => {
+    const OLD = "u/key/old.b64";
+    /* 基线 = 别人那条 `scope=all` 空 sha relay；第二眼仍只有它 —— 这正是 #6091 的现场。 */
+    const { run } = fakeRun({
+      attachment: "== run 47507367101 / job「static-gates」（success）==\nref: 019ce61e\n",
+      comments: () => [{ body: markerBody(OLD, "all", ""), id: "2" }],
+    });
+    const lines: string[] = [];
+    const r = await awaitOnDemandRelay({
+      baselineAssetPath: null,
+      intervalMs: 1,
+      log: (l) => lines.push(l),
+      maxMs: 3,
+      now: () => Date.now() + 10,
+      pr: PR,
+      run,
+      sleep: () => Promise.resolve(),
+      slug: SLUG,
+      targetSha: WANT,
+    });
+    expect(r.ok).toBe(false);
+    expect(r.relay).toBeNull();
+    const text = lines.join("\n");
+    expect(text).not.toContain("站内回读命中");
+    expect(text).toContain("sha 是空串");
+    expect(text).toContain("派发后没有新 relay 落地");
+    /* 只说「没落地」，不许冒出「已落地」那种把没发生的事念成发生的措辞。 */
+    expect(text).not.toContain("按需全量日志已落地");
+  });
+
+  it("整链：带目标 sha 的那条落地才算命中（这一跑的身份逐字对上）", async () => {
+    const NEW = "u/key/new.b64";
+    let eyes = 0;
+    const { run } = fakeRun({
+      attachment: "== run 4242 / job「lint」（success）==\nall green\n",
+      comments: () => {
+        eyes += 1;
+        return eyes >= 2 ? [{ body: markerBody(NEW, "all", WANT), id: "2" }] : [];
+      },
+    });
+    const lines: string[] = [];
+    const r = await ensureOnDemandLogs({
+      dryRun: false,
+      intervalMs: 1,
+      log: (l) => lines.push(l),
+      maxMs: 10_000,
+      pr: PR,
+      run,
+      sleep: () => Promise.resolve(),
+      slug: SLUG,
+      targetSha: WANT,
+    });
+    expect(r.source).toBe("on-demand");
+    expect(r.relay?.meta.sha).toBe(WANT);
+    expect(lines.join("\n")).toContain(`sha ${WANT.slice(0, 8)}`);
+  });
+
+  it("触发这一跳把目标 sha 带进 --env（GA 侧 marker 才写得出生份）", () => {
+    const args = onDemandTriggerArgs(SLUG, PR, WANT);
+    expect(args).toContain(`GA_LOG_MERGE_SHA=${WANT}`);
+    /* 认不出的 sha 不带：带一个认不出的串进 marker，等于给自己造一条恒不命中的日志。 */
+    expect(onDemandTriggerArgs(SLUG, PR, "zzz")).not.toContain("GA_LOG_MERGE_SHA=zzz");
+    expect(
+      onDemandTriggerArgs(SLUG, PR, "zzz").some((a) => a.startsWith("GA_LOG_MERGE_SHA=")),
+    ).toBe(false);
+    expect(onDemandTriggerArgs(SLUG, PR).some((a) => a.startsWith("GA_LOG_MERGE_SHA="))).toBe(
+      false,
+    );
   });
 });
