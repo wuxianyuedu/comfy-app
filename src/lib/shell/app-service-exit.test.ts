@@ -145,6 +145,37 @@ describe("describeAppServiceExit", () => {
     expect(notice.detail).toContain("137");
     expect(notice.why).not.toContain("137");
   });
+
+  it("写入侧给的具体原因 record.reason 并进 detail，不再只剩「已断开 + 通用话」（#4657）", () => {
+    const notice = describeAppServiceExit(
+      rec({
+        kind: "dev-server",
+        reason: "Next.js dev server 提前退出（exit=1）。编译失败 / 端口被占",
+      }),
+    );
+    expect(notice.detail).toContain("端口被占");
+    // 已被 summarize 包含的不重复追加；空串不追加
+    const dup = describeAppServiceExit(rec({ kind: "dev-server", code: 137, reason: "" }));
+    expect(dup.detail).toContain("137");
+  });
+
+  it("常见信号 / 退出码都给通俗解释；未列到的仍如实报数字", () => {
+    expect(summarizeAppServiceExit(rec({ signal: "SIGSEGV", code: null }))).toContain("崩溃");
+    expect(summarizeAppServiceExit(rec({ signal: "SIGKILL", code: null }))).toContain("强制结束");
+    expect(summarizeAppServiceExit(rec({ signal: null, code: 127 }))).toContain("未找到");
+    expect(summarizeAppServiceExit(rec({ signal: null, code: 139 }))).toContain("SIGSEGV");
+    expect(summarizeAppServiceExit(rec({ signal: null, code: 143 }))).toContain("SIGTERM");
+    // 未列到的退出码如实报数字
+    const n = summarizeAppServiceExit(rec({ signal: null, code: 777 }));
+    expect(n).toContain("777");
+  });
+
+  it("unknown 成因仍给「为什么 + 能做什么」，不编一个具体原因", () => {
+    const notice = describeAppServiceExit(rec({ kind: "unknown", code: null, signal: null }));
+    expect(notice.why.length).toBeGreaterThan(0);
+    expect(notice.action.length).toBeGreaterThan(0);
+    expect(notice.detail).toContain("未拿到");
+  });
 });
 
 describe("isPreviousRunExit", () => {
