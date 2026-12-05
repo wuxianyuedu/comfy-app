@@ -362,7 +362,7 @@ export function HistoryDetailModal({
                             />
                           )}
                           <a
-                            className="bg-surface-2 text-ink hover:bg-surface-2 text-2xs focus-visible:ring-primary/60 absolute top-2 right-2 rounded px-2 py-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:opacity-100"
+                            className="bg-surface-2 text-ink hover:bg-surface-2 text-2xs focus-visible:ring-primary/60 absolute top-2 right-2 inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:opacity-100"
                             download
                             href={img.localPath}
                           >

@@ -222,10 +222,11 @@ export function FilmStudioPropertyPanel({ c, selectedShot }: FilmStudioPropertyP
             {c.film.status === "FAILED" &&
               c.film.shots.some((shot) => shot.status === "SUCCEEDED") && (
                 <Button
-                  className="ml-2 h-auto text-inherit underline hover:no-underline"
+                  className="ml-2 text-inherit underline hover:no-underline"
                   onClick={() => {
                     void c.recompose();
                   }}
+                  size="xs"
                   variant="link"
                 >
                   重新合成

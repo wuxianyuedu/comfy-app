@@ -214,10 +214,11 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
                 status !== "CANCELLED" ? (
                   <Hint label="取消当前查看的任务" wrap>
                     <Button
-                      className="border-destructive/30 bg-destructive/8 text-destructive/90 hover:bg-destructive/15 text-2xs h-auto rounded-md border px-2 py-0.5"
+                      className="border-destructive/30 bg-destructive/8 text-destructive/90 hover:bg-destructive/15 text-2xs rounded-md border px-2"
                       data-testid="log-panel-cancel"
                       disabled={cancellingFromPanel}
                       onClick={onCancelFromPanel}
+                      size="xs"
                       variant="outline"
                     >
                       {cancellingFromPanel ? "× 取消中…" : "× 取消"}
@@ -232,8 +233,9 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
                   />
                 )}
                 <Button
-                  className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs h-auto rounded-md border px-2 py-0.5"
+                  className="border-border-strong bg-subtle text-ink-soft hover:bg-surface-2 hover:text-ink-bright text-2xs rounded-md border px-2"
                   onClick={onClear}
+                  size="xs"
                   variant="outline"
                 >
                   清空
