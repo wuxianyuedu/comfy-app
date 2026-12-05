@@ -17,3 +17,21 @@
   `src/lib/comfyui/lifecycle-session-log.ts` 的会话标记与 `src/lib/shell/launch-diagnostics.ts` 的
   `run/launch-status.json`，都改成「同名临时文件 + `rename` 原子发布」。后者的读方是启动页的 250ms tick，
   原先可能正好落在半个 JSON 上，把「还在启动」闪成「状态文件损坏」。
+
+## Fixed
+
+- **判据里硬拼 `<root>/.git` 被 `git-dir-literal-scan` 判红**（本 PR 的 CI 失败格）：
+  `check-gate-thresholds.cjs` 与 `check-ts-nocheck-ledger.cjs` 的 `absentInTree()` 用
+  `fs.existsSync(path.join(ROOT, ".git"))` 判「在不在检出里」，改走 `scripts/lib/git-dir.mjs`
+  的 `resolveGitDir()` —— 「本检出的 `.git` 在哪」只有一份实现（链接工作树里它是**文件**
+  不是目录，硬拼恒假 ⇒ 这两条判据在那种检出上会静默失效）。
+  `check-gate-thresholds.cjs` 另补 `entries` 的 `@type`（`tsc --noEmit` 那格的 3 条
+  `TS7006 Parameter 'e' implicitly has an 'any' type`）。
+- **`absentInTree()` 把「未跟踪」读成「这棵树还没收到」**：`git ls-files --error-unmatch`
+  的退出码只有 `1` 表示路径不在树上，`0` 是「在」—— 原实现写的是 `r.status !== 0`，
+  于是空仓库 / 全未跟踪的检出里每条台账都算缺席，「陈旧豁免」永不报。
+- **夹具跟上新语义**：`tests/ts-nocheck-ledger.test.ts` 的「删掉源码却没删台账」现在先
+  真的写出那一份、`git add` 进索引，再 `remove`（「来过又走了」才是陈旧；「压根没来过」
+  是合并态快照那一档）。判据自身的依赖 `scripts/lib/git-dir.mjs` 与它带进来的
+  `launcher-core/{shell,command-echo}.mjs` 一并进 `SELF_FILES`，否则「扫描面一份文件都
+  没有」那条用例验的东西会被它们填掉。

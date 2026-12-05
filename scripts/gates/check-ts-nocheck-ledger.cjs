@@ -56,6 +56,10 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { readStagedPaths } = require("./gate-scan-read.cjs");
+/* 「本检出的 `.git` 在哪」只有一份实现（`scripts/lib/git-dir.mjs`）：链接工作树里它是
+ * 一个**文件**不是目录，`path.join(ROOT, ".git")` 硬拼永远读不到
+ * （`scripts/lib/git-dir-literal-scan.mjs` 判这条，ISSUE #2072）。 */
+const { resolveGitDir } = require("../lib/git-dir.mjs");
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条 —— #5548 的现场就是「本地这棵树绿、平台合并态红」）。解析只有一份实现。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
@@ -93,6 +97,15 @@ const SELF_FILES = new Set([
   /* `--root` 的解析（ISSUE #5560）：判据被指到别的树上时同样要读它，而它是 `.cjs`、
    * 同样随 `copyGateDeps()` 进夹具 —— 与本判据自己同一条口径。 */
   "scripts/gates/gate-root.cjs",
+  /* 「本检出的 `.git` 在哪」的唯一实现（`scripts/lib/git-dir.mjs`）：`absentInTree()` 靠它
+   * 判「这一跑在不在 git 检出里」，它同样随 `copyGateDeps()` 进夹具，同样是**被测对象的
+   * 一部分**而不是「被豁免的业务脚本」。不剔的话，夹具里「扫描面一份文件都没有」那条
+   * 用例会数到这一份，`scanned` 永远不小于 1，那条用例验的东西当场消失。 */
+  "scripts/lib/git-dir.mjs",
+  /* 它自己又静静态 import `launcher-core/shell.mjs`（去起 `git rev-parse`），后者再带上
+   * `command-echo.mjs` —— 同一条依赖链，同一条口径。 */
+  "scripts/launcher-core/shell.mjs",
+  "scripts/launcher-core/command-echo.mjs",
 ]);
 
 /** 理由的下限：短到「历史遗留」这种词都过不去。 */
@@ -416,11 +429,15 @@ function update(found, ledger) {
  * @returns {boolean} true = 这份路径在这一轮的对象树上缺席（不是台账陈旧）
  */
 function absentInTree(rel) {
-  /* 夹具与「没有版本控制的一棵树」里没有「另一棵树」这个概念：`.git` 不在就直接回落
+  /* 夹具与「没有版本控制的一棵树」里没有「另一棵树」这个概念：不是 git 检出就直接回落
    * 老口径（照判陈旧）。不加这一句的话，`check-ts-nocheck-ledger.cjs` 自己的临时仓库
    * 用例会全部退化成「`git` 一律 exit 128 ⇒ 每条都当成缺席 ⇒ 陈旧永不报」——
-   * 那是把一条判据悄悄关掉，而不是修一个归因。 */
-  if (!fs.existsSync(path.join(ROOT, ".git"))) {
+   * 那是把一条判据悄悄关掉，而不是修一个归因。
+   *
+   * 「在不在检出里」读 `resolveGitDir`（返回 `null` ⇔ 不是 git 检出）：链接工作树里
+   * `.git` 是一个**文件**不是目录，`path.join(ROOT, ".git")` 硬拼恒假 ⇒ 这条判据在
+   * 那种检出上会静默失效。判决口径一字未改 —— 这里仍然只回答「是不是检出」。 */
+  if (!resolveGitDir(ROOT)) {
     return false;
   }
   const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
@@ -428,11 +445,17 @@ function absentInTree(rel) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-  /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。 */
+  /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。
+   *
+   * **退出码 1 是唯一「这份路径不在树上」的答案**（`--error-unmatch` 的语义）。0 与 1
+   * 之外的任何一个码（含 `git` 根本不在 PATH 上）都是「问不到」，不是缺席：空仓库 /
+   * 全未跟踪的检出（夹具仓就是这样）里 `ls-files --error-unmatch` 也会 exit 0，
+   * 把 0 读成缺席会让「陈旧豁免」在**任何**一棵还没 `git add` 的树上永不报 ——
+   * 那是把这条判据悄悄关掉，比它原本要修的误报更贵。 */
   if (r.error || (r.status !== 0 && r.status !== 1)) {
     return false;
   }
-  return r.status !== 0;
+  return r.status === 1;
 }
 
 /** 打印与退码。 */

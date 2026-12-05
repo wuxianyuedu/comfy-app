@@ -44,6 +44,9 @@ const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
+/* 「本检出的 `.git` 在哪」只有一份实现（`scripts/lib/git-dir.mjs`）：链接工作树里它是
+ * 一个**文件**不是目录，`path.join(ROOT, ".git")` 硬拼永远读不到（`git-dir-literal-scan` 判这条）。 */
+const { resolveGitDir } = require("../lib/git-dir.mjs");
 
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
@@ -320,9 +323,10 @@ function analyze({
  * @returns {boolean} true = 这份账目在这一轮的对象树上缺席（不是它陈旧）
  */
 function absentInTree(file) {
-  /* 夹具里没有「另一棵树」（同 `check-ts-nocheck-ledger.cjs` 那一条）：`.git` 不在
-   * 就回落老口径，否则临时仓库的用例会全部退化成「每条都算缺席」。 */
-  if (!fs.existsSync(path.join(ROOT, ".git"))) {
+  /* 夹具里没有「另一棵树」（同 `check-ts-nocheck-ledger.cjs` 那一条）：不是 git 检出
+   * 就回落老口径，否则临时仓库的用例会全部退化成「每条都算缺席」。判据一律走
+   * `resolveGitDir`（链接工作树里 `.git` 是文件不是目录，硬拼永远读不到）。 */
+  if (!resolveGitDir(ROOT)) {
     return false;
   }
   const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], {
@@ -330,10 +334,14 @@ function absentInTree(file) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+  /* **退出码 1 是唯一「这份路径不在树上」的答案**（`--error-unmatch` 的语义，与
+   * `check-ts-nocheck-ledger.cjs` 那条同口径）。0 与 1 之外的任何一个码（含 git
+   * 根本不在这台机器上）都是「问不到」，不是缺席 —— 空仓库 / 全未跟踪的检出里
+   * `ls-files` 一律 exit 0，把「问不到」读成缺席就等于把这条判据悄悄关掉。 */
   if (r.error || (r.status !== 0 && r.status !== 1)) {
     return false;
   }
-  return r.status !== 0;
+  return r.status === 1;
 }
 
 /**
@@ -429,6 +437,7 @@ function main(argv = process.argv.slice(2)) {
     );
     return 2;
   }
+  /** @type {GateThreshold[]} */
   let entries;
   try {
     entries = readLedger();
