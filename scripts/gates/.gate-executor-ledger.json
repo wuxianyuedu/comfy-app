@@ -1582,6 +1582,10 @@
     "idempotency-scan.cjs": {
       "what": "幂等/并发判据的规则本体（五档识别口径与 classify，被 check-idempotency.cjs require，并被其自测与 AST 聚合档路径覆盖）",
       "why": "模块件：它没有自己的判决（不读基线、不 exit、不点名），判定链全在 check-idempotency.cjs —— 拆出去只为避开基础设施层 900 行硬闸（§12.6 R5 姊妹档），声明层与机制层分开。"
+    },
+    "ci-ga-daily-attendance.mjs": {
+      "what": "GA `daily.yml` 每日出勤取数面与纯函数判定（judgeGaAttendance / fetchGaDailyRuns），拆出 check-daily-attendance.mjs 避开基础设施层 900 行硬闸",
+      "why": "模块件：被 `scripts/gates/check-daily-attendance.mjs` import，本身不是独立判据、不 `process.exit`、不另立第二套退码；判决入口仍是 `pnpm check:daily-attendance`。"
     }
   }
 }

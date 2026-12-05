@@ -18,9 +18,9 @@
  *    （绿 / 真失败 / 被取消 / 没结论四档，含「哪一格被取消、下面哪几格根本没跑」），
  *    本文件只**调它**，不在这里再写一份格级判定（写第二份就是 §12.12 的孪生）；
  *  · **不判**清单是不是全的 —— 那是 `no-platform-ci-config` 的活；
- *  · **不认具体钟点**：`crontab` 的事件名**含小时**，而 10-22 一天内换过两次
- *    （`0 4` → `0 2` → `0 0`）⇒ 按 `crontab:` **前缀**认事件，绝不写死时刻。
- *    三条触发口（定时 / 手点 / API）按 §13.5.23 跑的是同一件事，所以都算出勤。
+ *  · **不认具体钟点**：定时事件的原名**含小时**，小时会漂 ⇒ 不写死时刻。
+ *    当前每日定时执行者是 GA `daily.yml`（`schedule` / `workflow_dispatch` 两条口跑同一份清单）；
+ *    历史上 CNB 的 `crontab:` 前缀与手点 / API 触发口也算每日类候选，窗口跨过迁移点不假缺勤。
  *  · **但事件名认不出「这是哪一档」**（ISSUE #2873，与 #2595 是同一条）：`.cnb.yml`
  *    现在有**两条**定时档 —— `crontab: 0 1 * * *`（每日那一跑）与 `crontab: 0 3 * * *`
  *    （桌面成品包，#2503 / #2611）。前缀认法在只有一条定时档时与「每日那一档」等价，
@@ -56,6 +56,14 @@ import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { classifyBuildOutcome, downstreamSkipped } from "../ci/ci-build-readout.mjs";
+import {
+  GA_DAILY_MIRROR_REPO,
+  fetchGaDailyRuns,
+  isGaDailyRun,
+  judgeGaAttendance,
+} from "../ci/ci-ga-daily-attendance.mjs";
+
+export { GA_DAILY_MIRROR_REPO, fetchGaDailyRuns, isGaDailyRun, judgeGaAttendance };
 
 /** 一天一次 + 半天余量：补派与延迟落地（实测有 04:00 事件 08:42 才落的那次）都吃得下。 */
 export const DEFAULT_WINDOW_HOURS = 36;
@@ -85,10 +93,13 @@ export const CODE = { PRESENT: 0, ABSENT: 1, NO_VERDICT: 2 };
  * （`runner … not connected`），而这一档把它的 `真失败 Prepare` 连同五格 `打包·*` 一起
  * 念成了「最近一次每日派发」。
  *
- * ⚠️ 这三份名字**必须**与 `.cnb.yml` 里跑 `*daily_gates` 那三个触发口的 `name:` 同批改
- * （定时 / 手点 / API 三条是同一份七格的三个入口，§13.5.23）：两边由
+ * ⚠️ 这两份名字**必须**与 `.cnb.yml` 里派发到 GA `daily.yml` 的两个触发口
+ * （`每日档（手动触发）` / `每日档（API 触发）`）同批改：两边由
  * `tests/no-platform-ci-config.test.ts` 对账 —— 改了配置里的流水线名而没改这里，
  * 或反过来多登记一条已经不存在的，都当场红。
+ *
+ * 这份名单只管 **CNB 侧历史 / 派发口认档**；当前每日定时执行者在 GA，
+ * `daily.yml` 的 `schedule` 不会出现在 CNB 构建列表里 ⇒ `main` 另有 GA 取数面。
  *
  * ⚠️ 这里**刻意不含**`桌面成品包`：那条档的出勤由它自己的立案格与 #2874 那一单管；
  * 把它算进「每日出勤」就是两档互相替对方作证（那正是本判据要拦的假绿）。
@@ -684,14 +695,37 @@ function flagValue(argv, flag) {
 }
 
 /**
+ * 输出一份结论（文本 / JSON 同形）。`coverage` 只在拿得出依据时多带一个键。
+ *
+ * @param {AttendanceVerdict} out
+ * @param {boolean} asJson
+ * @param {{label:string,text:string} | null} coverage
+ */
+function emitAttendance(out, asJson, coverage) {
+  const payload = coverage ? { ...out, coverage } : out;
+  if (asJson) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  console.log(`[daily-attendance] ${out.headline}`);
+  if (coverage) {
+    console.log(`[daily-attendance] ${coverage.label}：${coverage.text}`);
+  }
+  for (const line of out.evidence) {
+    console.log(line);
+  }
+}
+
+/**
  * 命令行入口。
  *
  * @param {string[]} [rawArgv] 进程参数（不含 node 与脚本名）；测试可注入
- * @param {{run?:(cmd:string,args:string[])=>any,now?:number,slug?:string}} [env]
- *   注入面：执行者与「现在」（不注入就真上网、真取当前时间）
- * @returns {number} 退出码
+ * @param {{run?:(cmd:string,args:string[])=>any,now?:number,slug?:string,
+ *   fetchGa?:typeof fetchGaDailyRuns,gaRepo?:string}} [env]
+ *   注入面：CNB 执行者 / GA 取数 / 「现在」（不注入就真上网、真取当前时间）
+ * @returns {Promise<number>} 退出码
  */
-export function main(rawArgv, env = {}) {
+export async function main(rawArgv, env = {}) {
   const argv = rawArgv ?? process.argv.slice(2);
   const asJson = argv.includes("--json");
   const windowHours = Number(flagValue(argv, "--hours") || DEFAULT_WINDOW_HOURS);
@@ -713,6 +747,31 @@ export function main(rawArgv, env = {}) {
    */
   let coverage = null;
   const from = flagValue(argv, "--from");
+  /* 当前每日定时执行者在 GA `daily.yml`：先问 GA，取得到最近每日 run 就按它判；
+   * CNB 只作**历史窗口 / 派发口** fallback（`DAILY_LANE_PIPELINES` 与 `DAILY_ATTENDANCE_LANES` 保留）。
+   * `--from` 离线档不上网；测试注入 `env.run` 时默认不碰 GA，显式 `env.fetchGa` 可注入 GA 读数。 */
+  const gaRepoFlag = flagValue(argv, "--ga-repo");
+  const gaRepo =
+    env.gaRepo ??
+    (gaRepoFlag === "" ? process.env.GITHUB_MIRROR_REPO || GA_DAILY_MIRROR_REPO : gaRepoFlag);
+  const fetchGa = env.fetchGa ?? fetchGaDailyRuns;
+  const ga =
+    !from && (env.fetchGa || !env.run)
+      ? await fetchGa({
+          repo: gaRepo,
+          windowHours,
+          now,
+          perPage: FETCH_PAGE_SIZE,
+          maxPages: FETCH_MAX_PAGES,
+        })
+      : null;
+  if (ga !== null && Array.isArray(ga.list)) {
+    const gaOut = judgeGaAttendance({ runs: ga.list, now, windowHours });
+    if (gaOut.sn !== null) {
+      emitAttendance(gaOut, asJson, { label: "GA 取数覆盖自证", text: ga.note });
+      return gaOut.code;
+    }
+  }
   if (from) {
     source = readOffline(from);
     coverage = {
@@ -767,6 +826,7 @@ export function main(rawArgv, env = {}) {
       };
     }
   }
+  /** @type {AttendanceVerdict} */
   const out = source.failure
     ? {
         code: CODE.NO_VERDICT,
@@ -782,21 +842,8 @@ export function main(rawArgv, env = {}) {
         now,
         windowHours,
       });
-  /** JSON 里多带一句覆盖自证（只有拿得出来的时候才多这个键，形状不凭空长）。 */
-  const payload = coverage ? { ...out, coverage } : out;
-  if (asJson) {
-    console.log(JSON.stringify(payload, null, 2));
-  } else {
-    console.log(`[daily-attendance] ${out.headline}`);
-    /* 「窗口内没有派发」这句话必须有依据才能念，而依据是**取数盖到了多久以前**。
-     * 成功路径上把它一起打出来：不印就等于让读者只看见结论（§11.23 那一族）。 */
-    if (coverage) {
-      console.log(`[daily-attendance] ${coverage.label}：${coverage.text}`);
-    }
-    for (const line of out.evidence) {
-      console.log(line);
-    }
-  }
+  /* 「窗口内没有派发」这句话必须有依据才能念，而依据是**取数盖到了多久以前**。 */
+  emitAttendance(out, asJson, coverage);
   return out.code;
 }
 
@@ -804,5 +851,12 @@ export function main(rawArgv, env = {}) {
  * 形态，路径大小写也可能与盘上不一致——不归一会让 main() 一次都不跑、进程退 0，
  * 出勤判据「在册、恒绿、永不执行」。与 ci-build-readout.mjs 的同款判据对齐。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main());
+  main()
+    .then((code) => process.exit(code))
+    .catch((error) => {
+      console.error(
+        `[daily-attendance] 未校验 ? ${error instanceof Error ? error.message : String(error)}`,
+      );
+      process.exit(CODE.NO_VERDICT);
+    });
 }
