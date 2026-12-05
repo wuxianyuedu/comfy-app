@@ -444,7 +444,8 @@ function main(argv = process.argv.slice(2)) {
     );
     return 2;
   }
-  /** @type {GateThreshold[]} */
+  /* 类型由 `readLedger()` 的 `@returns` 给（它的返回形状收口在那一份声明里，别在两处
+   * 各写一遍 —— 主 `tsconfig.json` 的 allowJs+checkJs 沿 import 图把本文件纳入类型面）。 */
   let entries;
   try {
     entries = readLedger();

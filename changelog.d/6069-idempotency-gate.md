@@ -25,8 +25,9 @@
   `fs.existsSync(path.join(ROOT, ".git"))` 判「在不在检出里」，改走 `scripts/lib/git-dir.mjs`
   的 `resolveGitDir()` —— 「本检出的 `.git` 在哪」只有一份实现（链接工作树里它是**文件**
   不是目录，硬拼恒假 ⇒ 这两条判据在那种检出上会静默失效）。
-  `check-gate-thresholds.cjs` 另补 `entries` 的 `@type`（`tsc --noEmit` 那格的 3 条
-  `TS7006 Parameter 'e' implicitly has an 'any' type`）。
+  `check-gate-thresholds.cjs` 的账目类型另做收口（`tsc --noEmit` 那格的 3 条
+  `TS7006 Parameter 'e' implicitly has an 'any' type`）：返回形状声明在 `readLedger()`
+  的 `@returns` 上，`main()` 里不再重复一遍。
 - **`absentInTree()` 把「未跟踪」读成「这棵树还没收到」**：`git ls-files --error-unmatch`
   的退出码只有 `1` 表示路径不在树上，`0` 是「在」—— 原实现写的是 `r.status !== 0`，
   于是空仓库 / 全未跟踪的检出里每条台账都算缺席，「陈旧豁免」永不报。
