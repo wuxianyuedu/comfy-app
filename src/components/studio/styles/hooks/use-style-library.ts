@@ -339,6 +339,72 @@ export function useStyleLibrary() {
     }
   }, [catalog, modelSelection.model, patchResult, preview, selection, styles]);
 
+  /** 只重跑一条画风（失败卡上的「按同配方重试」）：不碰其它格结果。 */
+  const retryOne = useCallback(
+    async (slug: string): Promise<void> => {
+      if (generating) {
+        return;
+      }
+      const style = styles.find((item) => item.slug === slug);
+      if (style === undefined) {
+        return;
+      }
+      if (preview.trim() === "") {
+        setNotice("先写提示词，或选一个角色 / 场景");
+        return;
+      }
+      const candidate = catalog.resolveCandidate(modelSelection.model);
+      if (candidate === null) {
+        setNotice("先选一个支持文生图（T2I）的模型");
+        return;
+      }
+      const prompt = applyStyleTemplate(preview, style.promptTemplate);
+      const negative = composeNegativePrompt(BASE_NEGATIVE, style.negativePrompt);
+      const workflowId = workflowIdFromCandidateValue(modelSelection.model);
+      cancelled.current.delete(slug);
+      setNotice("");
+      setGenerating(true);
+      patchResult(slug, { status: "pending" });
+      try {
+        let url: string;
+        let taskId: string | undefined;
+        if (workflowId === "") {
+          url = await apiGenerateImage({ mode: "T2I", model: candidate.name, negative, prompt });
+        } else {
+          const built = await buildLibraryWorkflowInput(workflowId, {
+            negativePrompt: negative,
+            prompt,
+          });
+          taskId = await startLocalGenerate(built.input);
+          if (cancelled.current.has(slug)) {
+            return;
+          }
+          patchResult(slug, { status: "pending", taskId });
+          url = await observeLibraryImageTask(taskId, (id, dispose) => {
+            disposers.current.set(id, dispose);
+          });
+        }
+        if (cancelled.current.has(slug)) {
+          return;
+        }
+        patchResult(slug, {
+          ...(taskId === undefined
+            ? { modelName: candidate.name, negativePrompt: negative, prompt }
+            : { taskId }),
+          status: "done",
+          url,
+        });
+      } catch (error) {
+        if (!cancelled.current.has(slug) && !(error instanceof LibraryTaskCancelledError)) {
+          patchResult(slug, { error: errorMessage(error), status: "failed" });
+        }
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [catalog, generating, modelSelection.model, patchResult, preview, styles],
+  );
+
   /** 单条取消：只对本地工作流通道生效（远端通道没有 task 行）。 */
   const cancelOne = useCallback(
     async (slug: string): Promise<void> => {
@@ -390,6 +456,7 @@ export function useStyleLibrary() {
     preview,
     reload,
     results,
+    retryOne,
     sceneId,
     search,
     selectAll,

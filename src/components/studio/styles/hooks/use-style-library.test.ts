@@ -204,4 +204,18 @@ describe("useStyleLibrary 搜索防抖（ISSUE #5249）", () => {
       expect.objectContaining({ category: "style", q: "赛博朋克" }),
     );
   });
+
+  it("retryOne 只重跑一条画风（#6113）", async () => {
+    const { result } = await setup("remote-model");
+    await act(async () => {
+      await result.current.generate();
+    });
+    mocks.apiGenerateImage.mockClear();
+
+    await act(async () => {
+      await result.current.retryOne("anime-illustration");
+    });
+    expect(mocks.apiGenerateImage).toHaveBeenCalledTimes(1);
+    expect(result.current.results["anime-illustration"]?.status).toBe("done");
+  });
 });
