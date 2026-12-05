@@ -336,7 +336,7 @@ export function ShotInspector({
               onGenerate(shot);
             }}
             size="xs"
-            variant="primary-solid"
+            variant="outline"
           >
             {shot.status === "running"
               ? "生成中…"
@@ -344,6 +344,9 @@ export function ShotInspector({
                 ? "重新生成"
                 : "生成此镜头"}
           </Button>
+          <span className="text-muted-foreground text-2xs">
+            先用这一镜试参数，确认后回上方批量出图。
+          </span>
           {isLocal && (
             <>
               <div aria-label="抽卡张数" className="flex items-center gap-1" role="radiogroup">
@@ -389,9 +392,12 @@ export function ShotInspector({
           )}
         </div>
         {shot.taskId !== undefined && shot.taskId !== "" && (
-          <TruncatedText className="text-faint text-3xs mt-1.5 truncate">
-            {`任务 ${shot.taskId.slice(0, 12)}…`}
-          </TruncatedText>
+          <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
+            <span className="text-faint text-3xs shrink-0">任务</span>
+            <TruncatedText className="text-faint text-3xs min-w-0 truncate">
+              {shot.taskId}
+            </TruncatedText>
+          </div>
         )}
       </Disclosure>
     </aside>
