@@ -388,6 +388,13 @@ function scanJudgeFiles() {
   return [...new Set([...chain, ...checkFamily])];
 }
 
+/**
+ * 读账目。返回元素的字段形状在这里收口：`check-gate-thresholds.cjs` 是 `.cjs`，而主
+ * `tsconfig.json` 的 `allowJs`+`checkJs` 会沿 import 图把它纳入类型面（§13.5.14.1），
+ * 所以 `entries` 的形态必须显式写下来，否则下游 `filter((e) => …)` 的 `e` 是隐式 any。
+ *
+ * @returns {GateThreshold[]}
+ */
 function readLedger() {
   return JSON.parse(fs.readFileSync(path.join(ROOT, LEDGER_REL), "utf8")).entries;
 }
