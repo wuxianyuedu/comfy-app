@@ -104,6 +104,8 @@ export type CharacterLibraryController = {
   isCancelBusy: (id: string) => boolean;
   /** 角色行（列表接口的形状）。 */
   items: Array<CharacterListItem>;
+  /** 列表查询失败的可读原因（#6096：读失败 ≠ 角色库是空的）。null = 没失败。 */
+  listError: string | null;
   loading: boolean;
   /** 打开详情弹层。 */
   openDetail: (id: string) => void;
@@ -120,6 +122,8 @@ export type CharacterLibraryController = {
   removeTarget: string | null;
   /** 重取当前角色的生成历史（#5984 P1-b）：历史错误态的「重试」出口。 */
   retryHistory: () => void;
+  /** 重试读取列表（#6096 错误态出口）。 */
+  retryList: () => void;
   /** 质量打分（批量）：依次给每张已就绪立绘打分；返回有问题的张数（失败 = -1）。 */
   scoreAllQuality: () => Promise<number>;
   /** 质量打分（单张，详情弹窗用）。 */
@@ -342,7 +346,6 @@ export function useCharacterLibrary(): CharacterLibraryController {
   const invalidateList = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: trpc.characterLibrary.list.queryKey() });
   }, [queryClient, trpc]);
-
   /* 生成历史与候选删除同属详情域，拆到 useCharacterDetailExtras（函数长度硬闸）。 */
   const detailExtras = useCharacterDetailExtras({
     clearPortraitSelection,
@@ -363,8 +366,6 @@ export function useCharacterLibrary(): CharacterLibraryController {
       })),
     [listQ.data],
   );
-
-  /* ── 写动作：预置 / 入队 / 对账 / 删除 ─────────────────────────── */
 
   const seedMut = useMutation(trpc.characterLibrary.seed.mutationOptions());
   const enqueueMut = useMutation(trpc.characterLibrary.enqueueGeneration.mutationOptions());
@@ -655,10 +656,12 @@ export function useCharacterLibrary(): CharacterLibraryController {
     isCancelBusy: cancelControl.isCancelBusy,
     items,
     loading: listQ.isPending,
+    listError: listQ.isError ? errorText(listQ.error, "角色库读取失败") : null,
     openDetail,
     openRemove,
     q,
     refresh: invalidateList,
+    retryList: invalidateList,
     removeTarget,
     seed,
     seeding: seedMut.isPending,

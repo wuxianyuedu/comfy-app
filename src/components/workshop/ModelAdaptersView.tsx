@@ -27,6 +27,7 @@ import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { Input } from "~/components/ui/input";
 import { WorkspaceFrame } from "~/components/studio/ViewContainer";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
@@ -73,6 +74,34 @@ import {
   useAdapterValidation,
 } from "./model-adapters/AdapterViewChrome";
 
+/** 跳到「设置 → 远程模型」的一枚次级出口（error 与 empty 两档都挂同一个动作，§12.12）。 */
+function RemoteModelSettingsButton() {
+  return (
+    <Button
+      onClick={() => {
+        emitAppEvent("workspace:navigate", { section: "llmRemote", view: "settings" });
+      }}
+      size="sm"
+      variant="ghost"
+    >
+      去设置 → 远程模型
+    </Button>
+  );
+}
+
+/** 远端模型配置读取失败的整屏错误态（#6096）：抽出来让主函数保持在 400 行硬闸内。 */
+function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-40"
+      onRetry={onRetry}
+      secondary={<RemoteModelSettingsButton />}
+      title="远端模型配置读取失败"
+    />
+  );
+}
+
 export function ModelAdaptersView() {
   const {
     addMode,
@@ -81,6 +110,7 @@ export function ModelAdaptersView() {
     dirty,
     discardPending,
     draft,
+    error,
     loading,
     message,
     modeContracts,
@@ -88,6 +118,7 @@ export function ModelAdaptersView() {
     officialSaving,
     pendingAction,
     reset,
+    retry,
     save,
     saveOfficial,
     savePending,
@@ -241,6 +272,8 @@ export function ModelAdaptersView() {
                   <Skeleton className="h-8 w-full rounded-lg" key={i} />
                 ))}
               </div>
+            ) : error !== null && candidates.length === 0 ? (
+              <ModelAdaptersErrorState error={error} onRetry={retry} />
             ) : candidates.length === 0 ? (
               <div className="bg-subtle text-ink-muted mt-2 rounded-lg px-3 py-2 text-xs">
                 <p>

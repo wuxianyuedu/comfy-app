@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
+import { errorText } from "~/lib/error-message";
 import { artifactUrl } from "~/lib/media/output-layout";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
@@ -62,6 +63,8 @@ export type ReferenceLibraryController = {
   clearSlot: (role: ReferenceRole) => void;
   /** 空态文案（区分「搜索无结果」与「本机没导入数据」）。 */
   empty: { hint: string; title: string };
+  /** 参考素材读取失败的可读原因（#6096：读失败 ≠ 还没导入数据）。null = 没失败。 */
+  error: string | null;
   generate: () => Promise<void>;
   generating: boolean;
   items: Array<ReferenceItem>;
@@ -244,6 +247,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     clearSearch,
     clearSlot,
     empty,
+    error: listQ.isError ? errorText(listQ.error, "参考素材读取失败") : null,
     generate,
     generating: generateMutation.isPending,
     items,

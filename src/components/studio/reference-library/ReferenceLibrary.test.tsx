@@ -24,6 +24,7 @@ function baseController() {
     clearSearch: vi.fn(),
     clearSlot: vi.fn(),
     empty: { hint: "", title: "空" },
+    error: null,
     generate: vi.fn(() => Promise.resolve()),
     generating: false,
     items: [],
@@ -143,5 +144,15 @@ describe("参考素材库配方槽（#5813）", () => {
     const icons = [...document.querySelectorAll("svg")];
     expect(icons.length).toBeGreaterThan(0);
     expect(icons.every((icon) => icon.getAttribute("class")?.includes("size-4"))).toBe(true);
+  });
+
+  it("列表查询失败进 error 档，不显示「参考素材库还没有导入数据」空态（#6096）", () => {
+    controller = { ...baseController(), items: [], error: "参考素材读取失败：服务未就绪" };
+    render(view());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("空")).toBeNull();
+    expect(screen.getByText("读取失败")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
+    expect(screen.getByText(/服务未就绪/)).toBeTruthy();
   });
 });

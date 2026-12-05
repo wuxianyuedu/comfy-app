@@ -81,8 +81,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
   };
   const busy = isComfyBusy(c.status, flags);
   const running = c.status?.up === true;
+  /* 状态查询本身失败（#6096）：既不能断言「未运行」（那会让用户去起第二个实例），
+   * 也要禁用「启动 ComfyUI」——此刻连「有没有在跑」都不知道。 */
+  const unreachable = c.statusError !== null;
   const configHint = comfyConfigHint(c.instance);
-  const statusParts = comfyStatusParts(c.status, flags);
+  const statusParts = comfyStatusParts(c.status, flags, unreachable);
   /* 提示条判据收在 config（#4891 立题、#4959 修正）：视图只渲染，不自拼文案。 */
   const externalInstanceNotice = comfyExternalInstanceNotice(running, c.log.sessions[0]);
 
@@ -127,9 +130,9 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
           <div className="flex items-center gap-2">
             {/* 绿点保留，运行中加呼吸（ISSUE #4631）：「它在跑」要一眼可见，
                 但过渡态（busy/probing）不呼吸——那不是稳定状态。 */}
-            <StatusDot pulse={running} state={comfyDotState(c.status, flags)} />
+            <StatusDot pulse={running} state={comfyDotState(c.status, flags, unreachable)} />
             {/* 状态行是**活区**（规范 16 §16.2.4）：状态变了自己会刷，读屏得跟着播报。 */}
-            <Hint label={comfyDotTitle(c.status)}>
+            <Hint label={unreachable ? c.statusError : comfyDotTitle(c.status)}>
               <span
                 aria-live="polite"
                 className={`text-ink/80 ${running ? "font-semibold" : ""} ${STATUS_TEXT_CLASS}`}
@@ -183,8 +186,12 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
               <StatusButton
                 /* 已配置路径才允许启动：`comfyStart` 会拿库里的路径去 spawn，
-                  空路径的失败文案（服务端给的）不如这里提前说清去哪配。 */
-                disabled={busy || running || (!!c.instance && !c.instance.pathConfigured)}
+                   空路径的失败文案（服务端给的）不如这里提前说清去哪配。
+                   #6096：状态读不到（`unreachable`）时也禁用——此刻连「有没有在跑」都不
+                   知道，贸然启动可能起第二个实例；先点顶栏「刷新」拿回状态。 */
+                disabled={
+                  busy || running || unreachable || (!!c.instance && !c.instance.pathConfigured)
+                }
                 onClick={() => {
                   void c.startComfy();
                 }}

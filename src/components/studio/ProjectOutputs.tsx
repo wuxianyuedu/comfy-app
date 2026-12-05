@@ -17,6 +17,7 @@ import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Icon } from "~/components/ui/icon";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { displayValue, EMPTY_PLACEHOLDER } from "~/lib/display-value";
@@ -343,7 +344,12 @@ export function ProjectOutputs() {
     });
   }, []);
 
-  const { outputs, loading, refetch: refetchOutputs } = useProjectOutputs(projectId);
+  const {
+    outputs,
+    loading,
+    error: outputsError,
+    refetch: refetchOutputs,
+  } = useProjectOutputs(projectId);
 
   const activeProject = useMemo(
     () => projects.find((project) => project.id === projectId) ?? null,
@@ -490,7 +496,10 @@ export function ProjectOutputs() {
         className="mb-5"
         extra={
           <Badge className="mt-1" size="pill-md" tone="primary">
-            {outputs.length} 个产出
+            {/* 读失败时数字 0 有「真实为 0」的误导含义（#6096）；没加载出内容就别说 0。 */}
+            {outputsError !== null && outputs.length === 0
+              ? "读取失败"
+              : `${outputs.length} 个产出`}
           </Badge>
         }
         title={activeProject?.name ?? "未命名项目"}
@@ -526,7 +535,17 @@ export function ProjectOutputs() {
       </div>
 
       {/* ── Output grid ── */}
-      {!loading && outputs.length === 0 ? (
+      {!loading && outputsError !== null && outputs.length === 0 ? (
+        /* 读失败 ≠ 没有产出（#6096）：不再显示「还没有产出」+「去画布跑一次生成」，
+         * 那会把服务端异常说成「你的东西不在」；这里给原因 + 重试。 */
+        <ReadErrorState
+          description={outputsError}
+          icon={ImageIcon}
+          minHeightClass="min-h-70"
+          onRetry={refetchOutputs}
+          title="产出读取失败"
+        />
+      ) : !loading && outputs.length === 0 ? (
         <EmptyState
           action={
             <Button onClick={goCanvas} size="sm" variant="outline">

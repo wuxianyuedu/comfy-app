@@ -9,6 +9,7 @@ import { copyFailureText } from "~/components/ui/use-copy-feedback";
 
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
@@ -118,6 +119,11 @@ export function ReferenceLibrary() {
                 </div>
               ))}
             </div>
+          ) : c.error !== null && c.items.length === 0 ? (
+            /* 读失败 ≠ 还没导入数据（#6096）：旧版这里直接落「参考素材库还没有导入数据
+             * + 打开数据目录核对文件」，把服务端异常说成「你的东西不在」，用户去翻目录做
+             * 无关修复。给原因 + 重试。 */
+            <ReadErrorState description={c.error} minHeightClass="min-h-40" onRetry={c.refresh} />
           ) : c.items.length === 0 ? (
             <EmptyState
               action={

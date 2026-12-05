@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { errorText } from "~/lib/error-message";
 import { upperToken } from "~/lib/upper-token";
 import { useTRPC } from "~/trpc/react";
 
@@ -51,5 +52,16 @@ export function useModeContractUsage() {
     return byMode;
   }, [workflowsQ.data, adaptersQ.data]);
 
-  return { usage, loading: workflowsQ.isLoading || adaptersQ.isLoading };
+  /* #6068 同族：使用量两条查询任一失败 ⇒ 折算出的数字是假的 0（读失败 ≠ 真的 0 条）。
+   * 这里把 `error` 透出，视图在 error 档显示「读取失败」而不是 0。 */
+  const failedQ = workflowsQ.isError ? workflowsQ : adaptersQ.isError ? adaptersQ : null;
+  return {
+    error: failedQ === null ? null : errorText(failedQ.error, "模式契约使用量读取失败"),
+    retry: () => {
+      void workflowsQ.refetch();
+      void adaptersQ.refetch();
+    },
+    usage,
+    loading: workflowsQ.isLoading || adaptersQ.isLoading,
+  };
 }
