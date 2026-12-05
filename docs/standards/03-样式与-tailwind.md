@@ -1502,6 +1502,20 @@ node scripts/gates/check-design-slop.cjs --update   # 只在「改完代码、�
 ### 3.16.4 执行者与边界
 
 - 机器：`check-design-slop.cjs`（`.githooks/pre-commit` 的 D 组），只管 3.16.1 那两条。
+- **按屏读数**：`scripts/gates/screen-audit.cjs`（`pnpm design:audit`，ISSUE #6085）——
+  把「按文件判」的既有判据（`check-visual-rhythm` / `check-design-slop` 的**原值**与
+  **同一份登记表**）重新归并成**按屏**的读数，并对 3.16.2 第 7–11 条各给一条**逐处**探针
+  （输出 `文件:行 + 证据`）。**它出的是候选，不是判决**：判级与取舍仍归人 / agent，
+  提单前逐条读代码确认。它**不重判**任何一条规则（§12.20「入口只编排，不发明第二套判定」），
+  也不改那几把尺的覆盖面。界面清单本身是**派生**的
+  （`scripts/gates/screen-inventory.cjs`：导航注册表 → 懒加载声明 → 视图栈分支 → 设置分区表），
+  少一屏即报错 —— 清单不会静默缩水的理由是它从代码现算。
+  三个文件分三层（§12.6 R5 的 900 行硬闸逼出来的分层，依赖单向）：
+  入口 `screen-audit.cjs` 只做**编排 + 报告 + CLI**，探针声明层在 `screen-audit-probes.cjs`
+  （第 7–11 条那五条逐处探针与文本工具），机器事实层在 `screen-audit-facts.cjs`
+  （离档间距 / 主按钮预算 / 调色板裸类 / 渐变文字，数字取既有判据的扫描函数）。
+  **共享件的归属恒按全清单算**（不是按本次这批屏内部谁用了几次）——
+  否则 `--screen <某一屏>` 会把全仓共用的文件算成这一屏的独占件，同一处问题在逐屏运行时被重复看见。
 - 人 / agent：3.16.2 的各条 + 3.16.3 的分级，落在 PR 描述与单子里；
   项目 Skill `.qoder/skills/design-review/SKILL.md` 把「改 UI 之前读什么、改完跑什么、怎么报级」写成步骤。
 - **不引入 impeccable 的命令行探测器**：它是给「没有设计系统」的项目兜底的；本仓有 token、有基元、

@@ -1,5 +1,9 @@
 {
   "onDemand": {
+    "screen-audit.cjs": {
+      "why": "**读数器不是闸**：它不判界面好不好，只把「按文件判」的设计判据重新归并成「按屏」的读数，并给 §3.16.2 第 7–11 条各一条逐处探针（输出文件:行 + 证据，**候选不是判决**）。机器事实那一栏取既有判据的**原值**（check-visual-rhythm 的 scanCode / check-design-slop 的 scanSlop）与**同一份登记表**，本工具不重判任何一条规则（§12.20「入口只编排，不发明第二套判定」）。不进 pre-commit / check:all：它按「屏」分组、跑一遍要扫全量视图层，且产出是**待人确认的候选**，做成硬闸只会把误报变成噪音（§3.16.2 早就写明按文件数判焦点环必然误报）。",
+      "who": "逐界面设计评审（ISSUE #6085）：node scripts/gates/screen-audit.cjs（= pnpm design:audit；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 新增 / 改完一屏界面后复核那几屏的读数；② 做全界面体检并逐屏提单时（提单前逐条读代码确认候选）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts。"
+    },
     "tw4-canonical-report.mjs": {
       "why": "要起 Tailwind 引擎、单次约 6s（1500 文件 / 18000 候选），判的是「CSS 等价改写」而非正确性 —— 挂进每次提交是拿 6s 换一个不会天天变的结论（规范 §13.5.12 的成本判据同 §13.5.4）。它的判定档是 --check（源文件候选数须为 0，命中即退 1）—— ISSUE #1811 的 tw4 项已把这条从一个「基线 total: 0 的棘轮」翻成硬闸（删基线、删 --update）。",
       "who": "新增一批视图 / story 文件后，或 03 章 §「spacing canonical」那段被触发时：node scripts/tw4/tw4-canonical-report.mjs --check（红了就 --write 落盘）"
@@ -1159,6 +1163,18 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "screen-audit-facts.cjs": {
+      "what": "逐界面设计审计的机器读数事实层（离档间距 / 主按钮预算 / 调色板裸类 / 渐变文字），由 screen-audit.cjs 调用",
+      "why": "模块件：被入口 import，本身不是判据 —— 数字取自既有判据的扫描函数与同一份登记表（check-visual-rhythm 的 scanCode / check-design-slop 的 scanSlop），它只按屏归并，不重判任何一条规则（§12.20）。"
+    },
+    "screen-audit-probes.cjs": {
+      "what": "逐界面设计审计的五条评审项探针声明层（§3.16.2 第 7–11 条），由 screen-audit.cjs 调用",
+      "why": "模块件：被入口 import，本身不是判据 —— 它只从源码文本里找「值得人看一眼」的候选（文件:行 + 证据），判级与取舍仍归人 / agent。"
+    },
+    "screen-inventory.cjs": {
+      "what": "逐界面设计审计的清单派生件（界面 id → 组件 → 文件集），由 screen-audit.cjs 调用",
+      "why": "模块件：被入口 import，本身不是判据 —— 它只回答「有哪些屏 / 每屏由哪些文件组成」，不判任何界面好不好（判决在 screen-audit.cjs 那一侧，且那一侧也只出候选）。"
+    },
     "sha-shape.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1586,6 +1602,10 @@
     "ci-ga-daily-attendance.mjs": {
       "what": "GA `daily.yml` 每日出勤取数面与纯函数判定（judgeGaAttendance / fetchGaDailyRuns），拆出 check-daily-attendance.mjs 避开基础设施层 900 行硬闸",
       "why": "模块件：被 `scripts/gates/check-daily-attendance.mjs` import，本身不是独立判据、不 `process.exit`、不另立第二套退码；判决入口仍是 `pnpm check:daily-attendance`。"
+    },
+    "ship-gh-logs-cnb-first.mjs": {
+      "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
+      "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
     }
   }
 }

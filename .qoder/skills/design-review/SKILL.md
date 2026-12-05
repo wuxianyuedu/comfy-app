@@ -27,6 +27,18 @@ node scripts/gates/check-theme-colors.cjs --report    # 字面色值（豁免清
 pnpm ui:primitives                                    # 手写 button / 浮层 / 加载态
 ```
 
+4. **过一遍「这一屏」的读数**（ISSUE #6085）：
+
+```bash
+pnpm design:audit                    # 全部界面：逐屏读数 + 评审项候选
+pnpm design:audit --screen assets    # 只看某一屏（视图 id 或中文名）
+pnpm design:audit --json             # 结构化输出（给别处消费）
+```
+
+它把上面那几把尺按**屏**归并，并给 §3.16.2 第 7–11 条各一条逐处探针。
+**候选不是判决**：命中项必须逐条读代码确认后才写进单子 —— 探针给的是
+「这一处值得人看一眼」，不是「这一处错了」。
+
 ## 九个动词（每个都绑到具体落点，别只说「优化一下」）
 
 | 动词      | 治什么                        | 改哪里                                                                                                    | 判据 / 复算                          |

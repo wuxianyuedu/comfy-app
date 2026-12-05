@@ -13224,6 +13224,27 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   读不回的情形，一律不伸手触发（后者白派一条 GA run 没有意义）。实现收在
   `scripts/ship/ship-ga-logs-on-demand.mjs`，判据 `tests/ship-ga-logs-on-demand.test.ts` +
   `tests/ship-gh-logs.test.ts` ⑥ 组。
+- **按需档的命中判据要带「这一跑的身份」（ISSUE #6091）**：上面那条「认新写出来的 marker」
+  过去只比 `assetPath` 与基线不同 —— 换**任何**一条别的 relay 都会命中。现场（PR #6086：
+  触发后不到 20s 就念「站内回读命中：按需全量日志已落地」，命中的那条 marker `sha=` 是
+  **空串**、`static-gates` 正文里是别人的 `ref`，同一屏下一句还念「当前 HEAD 无可用 GA 日志
+  附件」，两句自相矛盾）。现在 `isOnDemandHit` 要三条同时成立：① 档位 `all`；② marker 的
+  `sha` 归一得出（`normalizeSha` 的既有判据，空串 / 非十六进制一律**不认** —— 「身份认不出」
+  在这一格恒不命中，不是恒命中）；③ 有目标 sha 时与它逐字/前缀一致。目标 sha 由
+  `runGhLogs` 的 `wantSha`（`io.sha` > `io.headSha`）一路传给 `ensureOnDemandLogs` 与
+  `awaitOnDemandRelay`。命不中时的措辞分得开：「派发后没有新 relay 落地（等的是 sha … 那一条）」
+  ≠「日志为空」≠「已落地」。根因的另一半在派发侧：`start-build` 过去不带目标提交 ⇒ GA 侧
+  relay marker 恒是 `sha=`（空串），于是 `ci-ga-logs-on-demand.mjs` 新增 `GA_LOG_MERGE_SHA`
+  → `pr-gate.yml` 已有的 `merge_sha` 输入（`GA_LOG_HEAD_SHA` 仍是「checkout 哪笔」，两件事
+  不合并成一个变量）；`ship-ga-logs-on-demand.mjs` 的 `onDemandTriggerArgs` 为它多带一枚
+  `--env`，认不出的 sha 不带（带一个认不出的串进 marker = 给自己造一条恒不命中的日志）。
+  判据 `tests/ship-ga-logs-on-demand.test.ts` ⑥ 组（空 sha 不认 / 判红档不冒充 / 短 sha 比前缀 /
+  同附件不算新落地 / 整链念「没落地」不念「已落地」/ 触发带 `GA_LOG_MERGE_SHA`）+
+  `tests/ci-ga-logs-on-demand.test.ts` ② 组。
+  同批把 `pr:` 形态的站内优先分支按职责搬进 `ship-gh-logs-cnb-first.mjs`（`scripts/**`
+  的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
+  判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由
+  主模块递进去 —— 不复制第二份实现（§12.18）。
 - 台面直接念出：run id + URL、失败 job 名、失败 step 名、该 step 的**全部** `##[error]` 注解、
   失败 step 的原始日志窗口（head 20 + tail 120，带 `[head]` / `[tail]` 标记并写明省略行数）、
   以及**一行结论**（环境侧 / 内容判据 / 混合 / 未判定 —— 按失败 step / job 名归类，不发明第二套判定）。

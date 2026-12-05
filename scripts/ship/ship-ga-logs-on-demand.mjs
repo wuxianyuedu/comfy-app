@@ -26,9 +26,18 @@
  * · 效应完整转述：stdout / stderr 都念出来，不丢 stderr（§12.20）；
  * · 只服务 `pr:` 形态（CNB 附件按 PR 号归属），`run:` 形态不伸手；
  * · 轮询有墙钟预算，超预算是「没拿到」不是「日志为空」。
+ *
+ * ## 命中判据带「这一跑的身份」（ISSUE #6091）
+ *
+ * 过去只比 `assetPath` 与基线不同 ⇒ 换**任何**一条别的 relay 都会命中，于是触发发出
+ * 不到 20s 就「已落地」，命中的其实是别人 PR 上的 `scope=all` 附件。现在命中要同时
+ * 成立三件：① 档位是 `all`；② marker 的 `sha` 归一得出（空 `sha=` 一律不认 —— 那条
+ * relay 说不出自己属于哪一跑）；③ 有目标 sha 时与它逐字/前缀一致。拿不到身份的三条
+ * 路（没给目标 sha / 派发没带回 sha / 目标不是十六进制）都**不猜**：如实念「派发后
+ * 没有新 relay 落地」，把「这一跑到底跑没跑」留给调用方去核。
  */
 import { buildSnFromOutput } from "./ship-exec.mjs";
-import { readRelayLogs } from "./ship-ga-logs-cnb.mjs";
+import { normalizeSha, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
 /* 档位判定只有一份（ISSUE #3667 / 硬规则 24）：`relayScopeOf` 住在呈现层，
  * 这里 import，不在本地再判一遍字面量。 */
 import { relayScopeOf } from "./ship-gh-logs-sha.mjs";
@@ -48,11 +57,20 @@ export const ON_DEMAND_POLL_MAX_MS = 15 * 60_000;
  *
  * 不传 `--branch`：事件配置落在 `.cnb.yml` 的默认分支段，合并后由 master 提供。
  *
+ * ISSUE #6091：多带一枚 `GA_LOG_MERGE_SHA`（给了目标 sha 才有）—— GA 侧 relay 把它
+ * 写进 marker 的 `sha=`，本地才判得出「派发出去的那一条到底落地了没有」。过去不带，
+ * 于是按需搬回来的 relay 恒是 `sha=`（空串），命中判据退化成「附件路径变了就算落地」。
+ *
  * @param {string} slug CNB 仓库路径
  * @param {number} pr PR 号
+ * @param {string | null} [targetSha] 目标提交（`--gh-logs` 想读哪一笔；没有就不带）
  * @returns {string[]} `cnb` 的参数
  */
-export function onDemandTriggerArgs(slug, pr) {
+export function onDemandTriggerArgs(slug, pr, targetSha = null) {
+  /** @type {string[]} */
+  const env = [`GA_LOG_PR_NUMBER=${String(pr)}`];
+  const want = normalizeSha(targetSha);
+  if (want !== null) env.push(`GA_LOG_MERGE_SHA=${want}`);
   return [
     "build",
     "start-build",
@@ -61,7 +79,7 @@ export function onDemandTriggerArgs(slug, pr) {
     "--event",
     ON_DEMAND_EVENT,
     "--env",
-    `GA_LOG_PR_NUMBER=${String(pr)}`,
+    ...env,
     "--sync",
     "false",
   ];
@@ -73,11 +91,12 @@ export function onDemandTriggerArgs(slug, pr) {
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
  *   slug: string, pr: number, dryRun: boolean, log: (l: string) => void,
+ *   targetSha?: string | null,
  * }} io
  * @returns {{ok:boolean, sn:string|null, raw:string}} ok 只表示「读到 sn」或「dry-run 走完计划」
  */
 export function triggerOnDemandLogs(io) {
-  const args = onDemandTriggerArgs(io.slug, io.pr);
+  const args = onDemandTriggerArgs(io.slug, io.pr, io.targetSha ?? null);
   if (io.dryRun) {
     io.log(`[ship] --dry-run 计划：cnb ${args.join(" ")}（一条写动作都不发）`);
     return { ok: true, raw: "", sn: null };
@@ -97,15 +116,50 @@ export function triggerOnDemandLogs(io) {
 }
 
 /**
- * 等一条 `scope=all` 且比基线新的 relay 评论落到 CNB，再把正文读回。
+ * 「这条 relay 是不是**这一跑**按需搬运的产物」（ISSUE #6091）。
  *
- * 结论来自 `readRelayLogs`（既有执行者）：本函数一次也不自己判「搬好了」，
- * 只问它有没有回正文、marker 是不是这一跑新写出来的。旧评论（没有 scope）按
- * `failed` 读，不会被误认成按需档。
+ * 三条同时成立才算命中，缺一条都不认 —— 这是本单的正题：过去只比 `assetPath`
+ * 与基线不同，于是换**任何**一条别的 relay 都会命中（现场：触发后 20s 就「已落地」，
+ * 命中的是别人 PR 上那条 `scope=all`，而它的 `sha=` 是空串）。
+ *
+ *   ① 档位是 `all`（判红档的旧评论不冒充按需结果）；
+ *   ② marker 的 `sha` 归一得出 —— 空 `sha=` 的 relay 说不出自己属于哪一跑，一律不认
+ *      （「身份认不出」在这里不是「恒命中」，是「恒不命中」）；
+ *   ③ 有目标 sha 时与它一致（短 sha 比前缀，口径同 `pickRelayForSha`）。
+ *
+ * 没给目标 sha 时不放松成「随便一条新 relay」：改用 `baselineAssetPath` 之外再加一条
+ * 「身份认得出」—— 认得出至少能说明它不是别人那条空 sha 的 relay，但**仍然**只是
+ * 「有东西落地了」，所以调用方要如实念「不知道是不是这一跑」。
+ *
+ * @param {{run:string, sha:string, assetPath:string, scope?:string} | null | undefined} meta marker 身份读数
+ * @param {{targetSha: string | null, baselineAssetPath: string | null}} ctx 判据面
+ * @returns {boolean} 是不是这一跑按需搬运写回来的那条
+ */
+export function isOnDemandHit(meta, ctx) {
+  if (!meta) return false;
+  if (relayScopeOf(meta) !== "all") return false;
+  if (meta.assetPath === ctx.baselineAssetPath) return false;
+  const got = normalizeSha(meta.sha);
+  if (got === null) return false;
+  const want = normalizeSha(ctx.targetSha);
+  if (want === null) return true;
+  const n = Math.min(got.length, want.length);
+  return got.slice(0, n) === want.slice(0, n);
+}
+
+/**
+ * 等一条**属于这一跑**的 `scope=all` relay 评论落到 CNB，再把正文读回。
+ *
+ * 结论来自 `readRelayLogs`（既有执行者）：本函数一次也不自己判「搬好了」，只问它
+ * 有没有回正文、marker 是不是这一跑新写出来的（`isOnDemandHit`）。旧评论（没有 scope）
+ * 按 `failed` 读，不会被误认成按需档。
+ *
+ * 角色只有 `--gh-logs pr:<n>` 那一条路（不伺候判红自动回读），所以命中判据比 #3667
+ * 当时更严：见 `isOnDemandHit` 的三条。认不出身份时**不猜**，按「没落地」继续等。
  *
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
- *   slug: string, pr: number, baselineAssetPath: string | null,
+ *   slug: string, pr: number, baselineAssetPath?: string | null, targetSha?: string | null,
  *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
  *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
  * }} io
@@ -116,22 +170,41 @@ export async function awaitOnDemandRelay(io) {
   const intervalMs = io.intervalMs ?? ON_DEMAND_POLL_INTERVAL_MS;
   const maxMs = io.maxMs ?? ON_DEMAND_POLL_MAX_MS;
   const started = now();
+  const targetSha = io.targetSha ?? null;
+  const baselineAssetPath = io.baselineAssetPath ?? null;
   let tries = 0;
+  let sawStrayWithoutSha = false;
   for (;;) {
     tries += 1;
     const relay = readRelayLogs({ number: io.pr, run: io.run, slug: io.slug });
     const scope = relayScopeOf(relay?.meta);
-    if (relay !== null && scope === "all" && relay.meta.assetPath !== io.baselineAssetPath) {
+    if (relay !== null && isOnDemandHit(relay.meta, { baselineAssetPath, targetSha })) {
       io.log(
-        `[ship] 站内回读命中：按需全量日志已落地（第 ${String(tries)} 眼 · run ${relay.meta.run}）`,
+        `[ship] 站内回读命中：按需全量日志已落地（第 ${String(tries)} 眼 · run ${relay.meta.run} · sha ${shortOrNa(relay.meta.sha)}）`,
       );
       return { ok: true, relay, tries };
+    }
+    /* 念一次「看见了一条 relay，但身份认不出」——它正是本单现场那条挂错对象的附件，
+     * 不念出来，下一个人还会以为「看见了就是落地了」。只念第一眼，不刷屏。 */
+    if (relay !== null && scope === "all" && normalizeSha(relay.meta.sha) === null) {
+      if (!sawStrayWithoutSha) {
+        sawStrayWithoutSha = true;
+        io.log(
+          `[ship] 看见一条 scope=all relay（run ${relay.meta.run}）但它的 sha 是空串 ⇒ ` +
+            "不认成这一跑的产物（说不出属于哪一笔的日志不能拿来归因当前失败）",
+        );
+      }
     }
     const elapsed = now() - started;
     if (elapsed >= maxMs) {
       io.log(
         `[ship] 等按需搬运回读超预算（${String(Math.round(elapsed / 1000))}s / ` +
           `${String(Math.round(maxMs / 1000))}s，共 ${String(tries)} 眼）⇒ 没有结论，不是「日志为空」。`,
+      );
+      io.log(
+        targetSha === null
+          ? "[ship] 派发后没有新 relay 落地（本次没有 sha 判据，认不出身份的 relay 一律不算命中）。"
+          : `[ship] 派发后没有新 relay 落地（等的是 sha ${shortOrNa(targetSha)} 那一条）。`,
       );
       return { ok: false, relay: null, tries };
     }
@@ -144,6 +217,19 @@ export async function awaitOnDemandRelay(io) {
 }
 
 /**
+ * 短 sha 读数（8 位）；空串念 `n/a` —— 与 `ship-gh-logs.mjs` 的 `shortRelaySha` 同形。
+ * 不复用那个：它住在呈现层，本模块不为一枚格式化去反向依赖（同 §12.18「就地写、
+ * 别急着抽象」那一档 —— 只有 1 个消费点且看不出第二个）。
+ *
+ * @param {unknown} sha 任意 sha 读数
+ * @returns {string} 8 位短 sha 或 `n/a`
+ */
+function shortOrNa(sha) {
+  const s = String(sha ?? "");
+  return s === "" ? "n/a" : s.slice(0, 8);
+}
+
+/**
  * 一条 `--gh-logs pr:<n>` 里「拿到按需日志」的编排：触发 → 等回读。
  *
  * 基线由调用方给（`runGhLogs` 已经确认 CNB 侧连 marker 都没有 ⇒ 传 `null`），
@@ -152,6 +238,7 @@ export async function awaitOnDemandRelay(io) {
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
  *   slug: string, pr: number, dryRun: boolean, baselineAssetPath?: string | null,
+ *   targetSha?: string | null,
  *   sleep: (ms: number) => void | Promise<void>, now?: () => number,
  *   intervalMs?: number, maxMs?: number, log: (l: string) => void,
  * }} io
@@ -165,6 +252,7 @@ export async function ensureOnDemandLogs(io) {
     pr: io.pr,
     run: io.run,
     slug: io.slug,
+    targetSha: io.targetSha ?? null,
   });
   if (io.dryRun) {
     io.log(
@@ -175,6 +263,7 @@ export async function ensureOnDemandLogs(io) {
   if (!trig.ok) return { relay: null, source: "trigger-failed" };
   const awaited = await awaitOnDemandRelay({
     baselineAssetPath: io.baselineAssetPath ?? null,
+    targetSha: io.targetSha ?? null,
     intervalMs: io.intervalMs,
     log: io.log,
     maxMs: io.maxMs,
