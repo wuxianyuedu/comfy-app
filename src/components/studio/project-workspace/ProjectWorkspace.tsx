@@ -56,7 +56,7 @@ export function ProjectWorkspace({
   const toast = useToast();
   /* 左列表的阶段状态与项目主页同一份 production 派生（概览分区自己也取一份，
    * 两处口径一致；取数失败各自静默回落空态，与主页既有行为相同）。 */
-  const { overview } = useProjectHome();
+  const { overview, loading, error } = useProjectHome();
 
   /* 当前分区：挂载时先读「这个项目最近被请求过哪个分区」—— 导航事件可能早于
    * 本容器挂载（页签刚打开、懒加载分块未到）发出，广播不补发；之后靠
@@ -153,6 +153,7 @@ export function ProjectWorkspace({
           }}
           onSelect={setSection}
           overview={overview}
+          unavailable={loading || error !== ""}
         />
       </aside>
       <div className="min-h-0 min-w-0 flex-1">

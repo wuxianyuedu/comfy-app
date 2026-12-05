@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { Film, FolderOpen, Home, Image as ImageIcon, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { displayValue } from "~/lib/display-value";
 import { cn } from "~/lib/utils";
 import { WorkshopStageItem } from "~/components/workshop/WorkshopStageItem";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
@@ -102,6 +103,8 @@ export type ProjectSectionRailProps = {
   onSelect: (section: ProjectSection) => void;
   /** 阶段状态口径 = 项目主页那份 production 派生（done / current），不另算。 */
   overview: ProjectOverview;
+  /** 项目状态正在读 / 读失败：阶段副标题显示占位，且不显示编号进度。 */
+  unavailable: boolean;
 };
 
 export function ProjectSectionRail({
@@ -109,6 +112,7 @@ export function ProjectSectionRail({
   onDelete,
   onSelect,
   overview,
+  unavailable,
 }: ProjectSectionRailProps) {
   return (
     <nav aria-label="项目分区" className="flex min-h-0 flex-col gap-1.5">
@@ -124,8 +128,14 @@ export function ProjectSectionRail({
       <p className="text-ink-fainter text-2xs mt-2 px-2 font-semibold">创作阶段</p>
       {STAGE_DEFS.map((stage, index) => {
         const row = overview.stages.find((s) => s.id === stage.id);
-        const done = row?.done ?? false;
-        const subtitle = done ? "已完成" : row?.current === true ? "进行中" : "待开始";
+        const done = !unavailable && (row?.done ?? false);
+        const subtitle = unavailable
+          ? displayValue(null)
+          : done
+            ? "已完成"
+            : row?.current === true
+              ? "进行中"
+              : "待开始";
         return (
           <WorkshopStageItem
             className="w-full min-w-0"
@@ -136,6 +146,7 @@ export function ProjectSectionRail({
               onSelect(stage.id);
             }}
             ordinal={index + 1}
+            ordinalHidden={unavailable}
             ratio={done ? 1 : 0}
             subtitle={subtitle}
           />
