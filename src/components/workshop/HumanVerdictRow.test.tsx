@@ -1,6 +1,7 @@
 // 人工裁决行：角色卡否决时选处理方式（#2623）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { HumanVerdictRow } from "./HumanVerdictRow";
 
@@ -17,23 +18,17 @@ describe("HumanVerdictRow 的否决处理方式（#2623）", () => {
     render(<HumanVerdictRow modeOptions={MODE_OPTIONS} onSubmit={onSubmit} verdict={null} />);
 
     fireEvent.click(screen.getByRole("button", { name: "否决" }));
-    await waitFor(() => {
-      expect(onSubmit).toHaveBeenLastCalledWith(false, "", "reextract");
-    });
+    await expect.poll(() => onSubmit.mock.calls.at(-1)).toEqual([false, "", "reextract"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "定向改写" }));
+    await userEvent.click(screen.getByRole("button", { name: "定向改写" }));
     fireEvent.click(screen.getByRole("button", { name: "否决" }));
-    await waitFor(() => {
-      expect(onSubmit).toHaveBeenLastCalledWith(false, "", "rewrite");
-    });
+    await expect.poll(() => onSubmit.mock.calls.at(-1)).toEqual([false, "", "rewrite"]);
   });
 
   it("人通过时不带 mode", async () => {
     const onSubmit = vi.fn(() => Promise.resolve());
     render(<HumanVerdictRow modeOptions={MODE_OPTIONS} onSubmit={onSubmit} verdict={null} />);
     fireEvent.click(screen.getByRole("button", { name: "通过" }));
-    await waitFor(() => {
-      expect(onSubmit).toHaveBeenLastCalledWith(true, "", undefined);
-    });
+    await expect.poll(() => onSubmit.mock.calls.at(-1)).toEqual([true, "", undefined]);
   });
 });
