@@ -59,6 +59,7 @@ const { readStagedPaths } = require("./gate-scan-read.cjs");
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条 —— #5548 的现场就是「本地这棵树绿、平台合并态红」）。解析只有一份实现。 */
 const { resolveGateRoot } = require("./gate-root.cjs");
+const { resolveRepoRoot } = require("../lib/git-dir.mjs");
 
 const TAG = "[ts-nocheck-ledger]";
 const ROOT = resolveGateRoot(process.argv.slice(2), path.resolve(__dirname, "../..")).root;
@@ -415,24 +416,66 @@ function update(found, ledger) {
  * @param {string} rel 仓库根相对路径
  * @returns {boolean} true = 这份路径在这一轮的对象树上缺席（不是台账陈旧）
  */
+/**
+ * 这棵树**自带版控身份**吗（`git rev-parse --show-toplevel` 答得出来）。
+ *
+ * 为什么不用 `fs.existsSync(path.join(root, ".git"))`：那是硬拼 `.git` 路径，而
+ * `scripts/lib/git-dir.mjs` 正是为「`.git` 可能是文件、可能被 `GIT_DIR` 挪走」立的
+ * 唯一实现（它的文件头记着三条各自实现的来历）—— `check-git-dir-literal-scan` 就是
+ * 用来拦这种硬拼的。这里问「在不在检出里」，交给那份实现回答。
+ *
+ * 结果缓存一次：这份判据每轮要给每条陈旧条目问一遍，而 `git rev-parse` 是子进程。
+ *
+ * @param {string} root
+ * @returns {boolean}
+ */
+let gitCheckoutCache = /** @type {boolean | null} */ (null);
+function isGitCheckout(root) {
+  if (gitCheckoutCache === null) {
+    gitCheckoutCache = resolveRepoRoot(root) !== null;
+  }
+  return gitCheckoutCache;
+}
+
 function absentInTree(rel) {
   /* 夹具与「没有版本控制的一棵树」里没有「另一棵树」这个概念：`.git` 不在就直接回落
    * 老口径（照判陈旧）。不加这一句的话，`check-ts-nocheck-ledger.cjs` 自己的临时仓库
    * 用例会全部退化成「`git` 一律 exit 128 ⇒ 每条都当成缺席 ⇒ 陈旧永不报」——
    * 那是把一条判据悄悄关掉，而不是修一个归因。 */
-  if (!fs.existsSync(path.join(ROOT, ".git"))) {
+  if (!isGitCheckout(ROOT)) {
     return false;
   }
-  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
+  /* 先看这一轮的对象树上**认不认**这份路径（索引里有没有它）。 */
+  const tracked = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
     cwd: ROOT,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
   /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。 */
-  if (r.error || (r.status !== 0 && r.status !== 1)) {
+  if (tracked.error || (tracked.status !== 0 && tracked.status !== 1)) {
     return false;
   }
-  return r.status !== 0;
+  if (tracked.status !== 0) {
+    /* 索引里也没有它 ⇒ 这份路径在这棵树上压根不存在。 */
+    return true;
+  }
+  /* 索引里有它、**工作树里却没有** = 这一轮真的把它删了（`git rm` / 手动删掉没 add）⇒
+   * 那是**陈旧**，不是缺席。判据是 `git ls-files --cached --error-unmatch`（索引里
+   * 到底有没有那份）**加上**磁盘事实（`fs`）：两者都指向「这里确实没有它的内容」才叫
+   * 陈旧。
+   *
+   * 为什么要 `--cached`：`git ls-files --error-unmatch` 的默认列是**并集**（索引 ∪
+   * 工作树）—— 一个 `git add` 过的文件被删掉之后它照样报 exit 0，拿它单独判会把
+   * 「真的删了」读成「还没进来」（实测：那条用例在本机就是这么绿的）。 */
+  const cached = spawnSync("git", ["ls-files", "--cached", "--error-unmatch", "--", rel], {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (cached.status !== 0) {
+    return true;
+  }
+  return fs.existsSync(path.join(ROOT, rel));
 }
 
 /** 打印与退码。 */
