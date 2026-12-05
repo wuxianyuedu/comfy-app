@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 // 资产库批量条（#5811）：按钮与计数；#6068 追加「其中 M 份不在当前列表」披露行。
 import { afterEach, describe, expect, it } from "vitest";
 
