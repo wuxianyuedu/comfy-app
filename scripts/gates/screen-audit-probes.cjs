@@ -153,11 +153,29 @@ function probeFocusRing(src, rel) {
   /** @type {Candidate[]} */
   const out = [];
   const literals = scanLiterals(src);
-  for (const m of src.matchAll(/focus-visible:outline-none/g)) {
+  for (const m of src.matchAll(/\boutline-none\b/g)) {
+    const prefixed =
+      src.slice(Math.max(0, m.index - "focus-visible:".length), m.index) === "focus-visible:";
+    /* 裸 `outline-none` 只有落在**原生可聚焦控件**上才是本条的账（#6095）：
+     * 静态容器 / 浮层壳写它是为了去掉浏览器默认轮廓，本来就没有焦点态；
+     * `ui/button` 一类自定义基元自带 ring，调用点再写 outline-none 也不缺焦点。 */
+    const tag = enclosingTag(src, m.index);
+    const nativeFocusable =
+      tag !== null && /^<(?:input|textarea|select|button|summary)\b/.test(tag.text);
+    if (!prefixed && !nativeFocusable) {
+      continue;
+    }
     const lit = literalAt(literals, m.index);
     const scope = lit ? lit.text : src.slice(Math.max(0, m.index - 160), m.index + 160);
-    const cleaned = scope.split("focus-visible:outline-none").join("");
-    if (/focus-visible:(?:ring|border|bg|text|shadow)-/.test(cleaned)) {
+    const cleaned = scope
+      .replaceAll("focus-visible:outline-none", "")
+      .replaceAll("outline-none", "");
+    /* 有前缀的旧形态只认 focus-visible 替代环；裸形态允许 focus: 或 focus-visible:
+     * 任一档（两者都能让焦点可见，focus-visible 是更精确的现代写法）。 */
+    const replacement = prefixed
+      ? /focus-visible:(?:ring|border|bg|text|shadow)-/
+      : /focus(?:-visible)?:(?:ring|border|bg|text|shadow)-/;
+    if (replacement.test(cleaned)) {
       continue;
     }
     out.push({
