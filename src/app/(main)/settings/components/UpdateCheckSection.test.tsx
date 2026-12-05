@@ -12,6 +12,7 @@ import { UpdateCheckSection } from "./UpdateCheckSection";
 beforeEach(() => {
   useUpdateCheckStore.getState().registerManual(null);
   useUpdateCheckStore.getState().clearDirty();
+  useUpdateCheckStore.setState({ checked: false, enabled: true });
 });
 
 afterEach(() => {
@@ -41,6 +42,34 @@ describe("UpdateCheckSection 的手动检测（#5961）", () => {
     render(<UpdateCheckSection />);
     await user.click(screen.getByRole("button", { name: "立即检测本地更新" }));
     expect(await screen.findByText(/尚未建立基线或请求失败/)).toBeInTheDocument();
+  });
+
+  it("从未检测过显示「尚未检测」，不冒充「未检测到需重启的改动」（#6116）", () => {
+    render(<UpdateCheckSection />);
+    expect(screen.getByText("尚未检测")).toBeInTheDocument();
+    expect(screen.queryByText("未检测到需重启的改动")).toBeNull();
+  });
+
+  it("检测中显示「检测中…」", () => {
+    useUpdateCheckStore.setState({ checking: true, checked: false });
+    render(<UpdateCheckSection />);
+    expect(screen.getByText("检测中…")).toBeInTheDocument();
+    useUpdateCheckStore.setState({ checking: false });
+  });
+
+  it("检测过一次且无改动后才显示「未检测到需重启的改动」", () => {
+    useUpdateCheckStore.getState().applyResult([], false);
+    render(<UpdateCheckSection />);
+    expect(screen.getByText("未检测到需重启的改动")).toBeInTheDocument();
+  });
+
+  it("关闭运行期检测后单独一档，不继续显示检测结论（#6116）", () => {
+    useUpdateCheckStore.getState().applyResult([], false);
+    useUpdateCheckStore.getState().setEnabled(false);
+    render(<UpdateCheckSection />);
+    expect(screen.getByText("已关闭运行期检测")).toBeInTheDocument();
+    expect(screen.queryByText("未检测到需重启的改动")).toBeNull();
+    useUpdateCheckStore.getState().setEnabled(true);
   });
 
   it("检测成功时显示脏态结果", async () => {

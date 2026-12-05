@@ -6,6 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import { useUpdateCheckStore } from "./update-check-store";
 
+describe("applyResult 的 checked 档（#6116）", () => {
+  it("初始未检测；applyResult 之后才算查过", () => {
+    useUpdateCheckStore.setState({ checked: false, dirty: false, groups: [] });
+    expect(useUpdateCheckStore.getState().checked).toBe(false);
+    useUpdateCheckStore.getState().applyResult([], false);
+    expect(useUpdateCheckStore.getState().checked).toBe(true);
+  });
+});
+
 describe("runChecking 的 single-flight（#4241）", () => {
   it("并发触发复用在跑的 promise：第二个 action 不执行，两路拿同一结果", async () => {
     const store = useUpdateCheckStore.getState();
