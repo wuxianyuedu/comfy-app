@@ -85,6 +85,33 @@ describe("② 请求体：只带非空 inputs，复用 dispatchRequest", () => {
     expect(ON_DEMAND_WORKFLOW).toBe("pr-gate.yml");
   });
 
+  /* ISSUE #6091：按需派发过去从不带目标提交 ⇒ GA 侧 relay marker 的 `sha=` 恒空串，
+   * 本地读者既念不出「这条日志属于哪一笔」，也判不出「派发的那一条落地了没有」
+   * （现场：拿别人 PR 上那条空 sha 的 scope=all 冒充本次）。 */
+  it("onDemandInputs 带 GA_LOG_MERGE_SHA 时透传成 merge_sha（#6091）", () => {
+    expect(
+      onDemandInputs({ headSha: "x", mergeSha: "a".repeat(40), pr: "3667", runId: "" }),
+    ).toEqual({
+      merge_sha: "a".repeat(40),
+      pr_number: "3667",
+      relay_scope: "all",
+    });
+    /* 空串不带（少带几个键 ⇒「按需档到底改了哪几格」一眼可读）。 */
+    expect(
+      onDemandInputs({ headSha: "x", mergeSha: "", pr: "3667", runId: "" }),
+    ).not.toHaveProperty("merge_sha");
+  });
+
+  it("resolveOnDemandContext 把 GA_LOG_MERGE_SHA 读成 mergeSha，与 headSha 分开", () => {
+    const c = resolveOnDemandContext({
+      ...BASE_ENV,
+      GA_LOG_HEAD_SHA: "b".repeat(40),
+      GA_LOG_MERGE_SHA: "a".repeat(40),
+    });
+    expect(c).toMatchObject({ headSha: "b".repeat(40), mergeSha: "a".repeat(40), ok: true });
+    expect(resolveOnDemandContext(BASE_ENV)).toMatchObject({ mergeSha: "", ok: true });
+  });
+
   it("dry-run：不发网络，请求体带 inputs 且不含令牌", async () => {
     const { out, log } = lines();
     const code = await main({

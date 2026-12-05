@@ -44,7 +44,17 @@
  * （缺省 `wuxianyuedu/comfy-app`）、`GA_LOG_PR_NUMBER`（必填，挂到哪张 PR）、
  * `GA_LOG_RUN_ID`（可选，要搬哪条 GA run；空 = GA 侧本次新跑的那条）、
  * `GA_LOG_HEAD_SHA`（可选，checkout 哪笔；空 = 镜像仓默认分支 HEAD）、
- * `CNB_COMMIT`（`GA_LOG_HEAD_SHA` 缺席时的兜底）。
+ * `CNB_COMMIT`（`GA_LOG_HEAD_SHA` 缺席时的兜底）、
+ * `GA_LOG_MERGE_SHA`（ISSUE #6091：**本地点名的目标提交**，即 `--gh-logs` 目标那一笔）。
+ *
+ * ## 为什么会话 sha 要单独一枚（ISSUE #6091）
+ *
+ * relay 评论 marker 里的 `sha` 取自 GA 侧的 `CNB_PULL_REQUEST_MERGE_SHA` = `pr-gate.yml`
+ * `workflow_dispatch` 的 `inputs.merge_sha`。本地按需档过去从不带它 ⇒ 按需搬回来的
+ * relay 恒是 `sha=`（空串），于是本地读者既没法把「这条日志属于哪一笔」念出来，也没法
+ * 判断「派发出去的那一条有没有落地」—— 现场就退化成「拿别人那条 `scope=all` 冒充本次」
+ * （#6091）。这一格由 `GA_LOG_MERGE_SHA` 补上：它**只**决定 marker 里那个 `sha`，
+ * 与 `head_sha`（checkout 哪笔）是两件事，不合并成一个变量。
  */
 import path from "node:path";
 import process from "node:process";
@@ -64,7 +74,7 @@ export const ON_DEMAND_SCOPE = "all";
  * 收齐前提（纯函数，可注入 env 给用例）。
  *
  * @param {Record<string, string | undefined>} env 进程环境
- * @returns {{ok:true, token:string, repo:string, pr:string, runId:string, headSha:string} | {ok:false, reasons:string[]}}
+ * @returns {{ok:true, token:string, repo:string, pr:string, runId:string, headSha:string, mergeSha:string} | {ok:false, reasons:string[]}}
  */
 export function resolveOnDemandContext(env) {
   const token = String(env.GITHUB_MIRROR_TOKEN ?? "").trim();
@@ -72,6 +82,8 @@ export function resolveOnDemandContext(env) {
   const pr = String(env.GA_LOG_PR_NUMBER ?? "").trim();
   const runId = String(env.GA_LOG_RUN_ID ?? "").trim();
   const headSha = String(env.GA_LOG_HEAD_SHA ?? env.CNB_COMMIT ?? "").trim();
+  /* 与 `headSha` 分开：前者是 checkout 哪笔，这一枚是 marker 里「这条日志属于哪一笔」。 */
+  const mergeSha = String(env.GA_LOG_MERGE_SHA ?? "").trim();
   /** @type {string[]} */
   const reasons = [];
   if (!token) reasons.push("`GITHUB_MIRROR_TOKEN` 缺席（平台池 imports 那一格没接上？）");
@@ -79,7 +91,7 @@ export function resolveOnDemandContext(env) {
   if (!/^\d+$/u.test(pr)) reasons.push("`GA_LOG_PR_NUMBER` 缺席或不是纯数字（挂到哪张 PR？）");
   return reasons.length > 0
     ? { ok: false, reasons }
-    : { headSha, ok: true, pr, repo, runId, token };
+    : { headSha, mergeSha, ok: true, pr, repo, runId, token };
 }
 
 /**
@@ -88,13 +100,16 @@ export function resolveOnDemandContext(env) {
  * 只把非空的值带进 `inputs`：GA `workflow_dispatch` 的空串输入会覆盖 `default: ""`，
  * 语义上等价，但少带几个键让「按需档到底改了哪几格」一眼可读。
  *
- * @param {{pr:string, runId:string, headSha:string}} c 前提
+ * @param {{pr:string, runId:string, headSha:string, mergeSha?:string}} c 前提
  * @returns {Record<string, string>} `dispatchRequest` 的 `extraInputs`
  */
 export function onDemandInputs(c) {
   /** @type {Record<string, string>} */
   const inputs = { pr_number: c.pr, relay_scope: ON_DEMAND_SCOPE };
   if (c.runId !== "") inputs.run_id = c.runId;
+  /* ISSUE #6091：把目标提交带进去，GA 侧 relay marker 才写得出一条有身份的 `sha=`
+   * （缺它 ⇒ `sha=` 空串 ⇒ 本地读者既念不出「属于哪一笔」，也判不出「本条落地了没有」）。 */
+  if ((c.mergeSha ?? "") !== "") inputs.merge_sha = c.mergeSha ?? "";
   /* head_sha 由 `dispatchRequest` 自己放进 inputs，这里不重复。 */
   return inputs;
 }
@@ -129,7 +144,9 @@ export async function main(options = {}) {
   }
   log(
     `[ga-logs-on-demand] 按需发起：PR #${ctx.pr} · scope=${ON_DEMAND_SCOPE}` +
-      `${ctx.runId === "" ? "" : ` · run=${ctx.runId}`} → ${ctx.repo}/.github/workflows/${ON_DEMAND_WORKFLOW}`,
+      `${ctx.runId === "" ? "" : ` · run=${ctx.runId}`}` +
+      `${ctx.mergeSha === "" ? "" : ` · merge_sha=${ctx.mergeSha.slice(0, 8)}`} → ` +
+      `${ctx.repo}/.github/workflows/${ON_DEMAND_WORKFLOW}`,
   );
   const { status, body } = await sendDispatch({
     io: { fetchImpl: io.fetchImpl, log },

@@ -57,8 +57,8 @@ import {
   truncateJobLog,
 } from "../ci/ci-github-verdict-logs.mjs";
 import { RED_RUN_CONCLUSIONS, workflowRunsUrl } from "../ci/ci-github-verdict-read.mjs";
-import { findRelayComment, normalizeSha, resolveRelayLogs } from "./ship-ga-logs-cnb.mjs";
-import { ensureOnDemandLogs, triggerOnDemandLogs } from "./ship-ga-logs-on-demand.mjs";
+import { normalizeSha } from "./ship-ga-logs-cnb.mjs";
+import { runCnbFirstLogs } from "./ship-gh-logs-cnb-first.mjs";
 /* `sha:` 形态的执行体在 `ship-gh-logs-sha.mjs`（ISSUE #5890）：它跟着「按提交找那一跑」
  * 这一维动，与「按 PR 号读 relay」是两条取数路径。呈现与落盘仍回传本文件的既有实现，
  * 那一份不抄第二遍。 */
@@ -477,11 +477,11 @@ export function shortRelaySha(sha) {
  * relay 的 sha 是不是我们要的那一笔（短 sha 比前缀）。没有目标 sha 时恒真 ——
  * 那种情况下调用方本来就在读「最新一条」（#3437 原行为）。
  *
- * @param {string | null} want 目标 sha（未归一，可能为 null）
- * @param {string} got relay marker 里的 sha
+ * @param {string | null | undefined} want 目标 sha（未归一，可能未给）
+ * @param {unknown} [got] relay marker 里的 sha
  * @returns {boolean} 是不是同一笔
  */
-function shaMatches(want, got) {
+export function shaMatches(want, got = "") {
   const w = normalizeSha(want);
   if (w === null) return true;
   const g = String(got ?? "").toLowerCase();
@@ -495,11 +495,11 @@ function shaMatches(want, got) {
  * 不给目标 sha 时明说「没有 sha 判据」—— 那种情况下读到的是最新一条 relay，与当前
  * HEAD 未必是同一笔；不把这件事说出来，「旧 sha 冒充当前失败」就还是隐形的。
  *
- * @param {string | null} want 目标 sha（未归一，可能为 null）
- * @param {string} got relay marker 里的 sha
+ * @param {string | null | undefined} want 目标 sha（未归一，可能未给）
+ * @param {unknown} [got] relay marker 里的 sha
  * @returns {string} 拼在身份读数尾部的一句话
  */
-function shaVerdict(want, got) {
+export function shaVerdict(want, got = "") {
   const w = normalizeSha(want);
   if (w === null) {
     return ` · 本次没有 sha 判据（读到的是最新一条 relay，未必属于当前 HEAD）`;
@@ -578,115 +578,16 @@ export async function runGhLogs(io) {
    * 过去这一格必须先手工敲一遍 `cnb build start-build`。`onDemand` 缺席的旧调用方
    * （判红自动回读 / 单测）行为逐字不变。 */
   if (target.kind === "pr" && io.cnbIo) {
-    const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
-    if (io.dryRun) {
-      if (io.onDemand) {
-        triggerOnDemandLogs({ ...cnb, dryRun: true, log, pr: target.number });
-        log(
-          `[ship] --dry-run 计划：随后轮询 CNB PR #${String(target.number)} 的 scope=all relay 评论并站内读回（一条写动作都不发）。`,
-        );
-      }
-    } else {
-      try {
-        /* ISSUE #5890：`pr:` 形态要的是**当前 HEAD 那一跑**的日志，不是「最近一次
-         * 有人搬过的那一条」。不给 sha 时 `--gh-logs pr:<号>` 现场会读到上一笔提交的
-         * relay（HEAD 换了、GA 还没搬完），拿旧 sha 的日志去归因当前失败 —— 结论看着
-         * 齐全，其实挂错了提交。目标 sha 的优先级：显式 `sha:<sha>` > `headSha`
-         * （调用方从 PR HEAD 读）> 不给（按需搬运那条链显式传 null，行为逐字不变）。 */
-        const wantSha = io.sha ?? io.headSha ?? null;
-        const relay = resolveRelayLogs({ ...cnb, number: target.number, sha: wantSha });
-        if (relay.failed === "none" && relay.text !== null && relay.meta) {
-          /* 身份读数先念一遍：日志属于哪一笔提交，与「当前 HEAD 是哪一笔」必须在同一屏上。 */
-          log(
-            `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)}${shaVerdict(wantSha, relay.meta.sha)}`,
-          );
-          renderRelayLogs(
-            relay.text,
-            relay.meta,
-            { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
-            renderHelpers(),
-          );
-          return CODE.GREEN;
-        }
-        if (relay.failed === "sha-mismatch") {
-          /* 这一格是 #5890 的正题：relay 有，但没有**当前 HEAD 那一笔**的。
-           * 如实说，不拿旧 sha 的日志冒充当前失败；也不再退回 GitHub 链路替它猜 ——
-           * 退回那条路同样只能读到「最新一条 run」，读出来的仍是同一笔旧提交。
-           * 但**按需搬运照常发起**：这一跑判红而 GA 还没搬，正是该按需搬一次的时刻，
-           * 硬拦在「已有一笔旧 relay」上等于把一个能自愈的状态报成终点。 */
-          log(
-            `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay，但没有当前 HEAD ${shortRelaySha(wantSha)} 那一笔` +
-              `（列表里的是 ${relay.shas.map((x) => shortRelaySha(x)).join(" · ") || "（空）"}）⇒ ` +
-              "不拿旧 sha 的日志冒充当前失败。",
-          );
-          if (io.onDemand) {
-            log(
-              "[ship] 当前这一跑的日志还没搬进 CNB ⇒ 发起一次按需搬运并等回读（GA 判红收尾跑到过的不会重复写）",
-            );
-            const ensured = await ensureOnDemandLogs({
-              ...cnb,
-              baselineAssetPath: relay.meta?.assetPath ?? null,
-              dryRun: false,
-              intervalMs: io.onDemand.intervalMs,
-              log,
-              maxMs: io.onDemand.maxMs,
-              now: io.onDemand.now,
-              pr: target.number,
-              sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
-            });
-            if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
-              log(
-                `[ship] CNB 侧 relay 身份：run ${ensured.relay.meta.run} · sha ${shortRelaySha(ensured.relay.meta.sha)}${shaVerdict(wantSha, ensured.relay.meta.sha)}`,
-              );
-              renderRelayLogs(
-                ensured.relay.text,
-                ensured.relay.meta,
-                { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
-                renderHelpers(),
-              );
-              return CODE.GREEN;
-            }
-          }
-          log(
-            `[ship] ⇒ **当前 HEAD 无可用 GA 日志附件**（这一跑 GA 还没把日志搬进 CNB）。` +
-              `要核这一跑本身先 \`pnpm ship --diagnose <sn>\`，等 relay 写完再回读一次 \`--gh-logs pr:${String(target.number)}\`。`,
-          );
-          return CODE.GREEN;
-        }
-        /* 有 marker 却读不回正文 = 读失败，不是「日志不存在」；此时**不**重复发起
-         * 搬运（那会白派一条 GA run），如实退回原链路。只有连 marker 都没有，才是
-         * #3667 那个根因：判绿 run 一条评论都没写。 */
-        const stale = findRelayComment(cnb.run, cnb.slug, target.number);
-        if (io.onDemand && stale === null) {
-          const ensured = await ensureOnDemandLogs({
-            ...cnb,
-            dryRun: false,
-            intervalMs: io.onDemand.intervalMs,
-            log,
-            maxMs: io.onDemand.maxMs,
-            now: io.onDemand.now,
-            pr: target.number,
-            sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
-          });
-          if (ensured.relay) {
-            renderRelayLogs(
-              ensured.relay.text,
-              ensured.relay.meta,
-              { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
-              renderHelpers(),
-            );
-            return CODE.GREEN;
-          }
-          log("[ship] 按需搬运没拿到日志 ⇒ 退回 GitHub 链路（快速回退留盘，缺的只是日志）");
-        } else if (stale === null) {
-          log("[ship] CNB 侧没有 GA 日志 relay 评论 ⇒ 退回 GitHub 链路（快速回退留盘）");
-        } else {
-          log("[ship] CNB 侧有 relay 评论但附件没读回 ⇒ 退回 GitHub 链路（不重复发起搬运）");
-        }
-      } catch (error) {
-        log(`[ship] CNB 侧读回异常 ⇒ 退回 GitHub 链路（不改三态）：${String(error)}`);
-      }
-    }
+    /* ISSUE #6091：这一段按职责搬到 `ship-gh-logs-cnb-first.mjs`（`scripts/**` 的 900 行
+     * 是硬闸、无基线可登记，身份判据那一改把它顶到了 909）。判定一条没松，三件 sha
+     * 工具与呈现件由主模块递进去 —— 不复制第二份实现（§12.18）。 */
+    const done = await runCnbFirstLogs({
+      helpers: { ...renderHelpers(), renderHelpers, renderRelayLogs, shaMatches, shaVerdict },
+      io,
+      log,
+      number: target.number,
+    });
+    if (done !== null) return done;
   }
   const token = resolveGhToken(env);
   if (token === "") {
