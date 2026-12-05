@@ -785,6 +785,7 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 **界面评审**
 
 - ✅ 改完一屏界面后跑 `pnpm design:audit` 并用 `--screen` 限定到那一屏复核读数（按屏读数 + 03 §3.16.2 第 7–11 条的评审项候选）；全仓体检直接跑 `pnpm design:audit`。执行者 = `scripts/gates/screen-audit.cjs`（ISSUE #6085），口径见 03 §3.16.4。**它只出候选、不判级** —— 候选要逐条读代码确认，判级与取舍仍归人（P0–P3 见 03 §3.16.3）。
+- ✅ 要**实测值**时（命中区几像素、对比度几比几、焦点环看不看得见、文字截没截）跑渲染态那一层 `pnpm design:audit:render`，并用 `--screen` 限定到那一屏（ISSUE #6134）：它起真应用、在真浏览器里逐屏跑 axe 全规则、Tab 走一遍比焦点环、量真截断与页面横向溢出，并出明暗两态截图。执行者 = `scripts/devtools/screen-render.mjs`，不进门禁（按需召唤），读数与截图落本机 `log/design-audit/`。**它同样只出候选、不判级**。
 
 ---
 
