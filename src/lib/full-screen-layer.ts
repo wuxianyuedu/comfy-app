@@ -55,6 +55,35 @@ export const TITLE_BAR_CHROME_CLASS = `relative ${zClass("chrome")}`;
 export const TITLE_BAR_HEIGHT_REM = "2.25rem";
 
 /**
+ * 桌面壳里**所有页面**顶部那条窗口 chrome 的**同一份样式契约**（ISSUE #3824）。
+ *
+ * 一句话规则：**样式与几何由这份常量决定，位置差异只允许由「是否存在侧栏」导出**。
+ * 切页时，用户不该感知到「主窗口」与「整屏路由页（`ShellFullPage`）」两种壳形态的
+ * 顶部条有任何差别：底色、边框、高度、层级、内边距、`select-none`。此前两处各写一份，
+ * `bg-panel` / `border-border-subtle` 与 `bg-sidebar/40` / `border-border` 的漂移
+ * 就是切页那一帧「异色块突然出现 / 消失」的成因。
+ *
+ * 有意留给**调用方**的部分：`flex items-stretch` 是行内布局，两处标题行的直接子元素
+ * 排布不同（主窗口那侧将来可能重新出现页签容器；整屏页只有一格 `flex-1` 拖拽空白），
+ * 属布局细节而非 chrome 契约，不收进这一串。
+ */
+export const WINDOW_CHROME_CLASS = `${TITLE_BAR_HEIGHT_CLASS} ${TITLE_BAR_CHROME_CLASS} shrink-0 border-b border-border bg-sidebar/40 px-2 select-none`;
+
+/**
+ * 整屏路由页（`ShellFullPage`）在窗口 chrome 上的**布局标记值**（ISSUE #3824）：
+ * `data-chrome-layout="full"` 表示「此处没有侧栏，所以顶部横条从视口 x=0 起铺满」。
+ *
+ * 取代此前那个语义含糊的 `data-shell`：同一个标记既被用作「壳态」的形态标签，又被
+ * 用作 `globals.css` 侧栏让位规则的选中前缀（`[data-shell] [data-slot="sidebar-container"]`），
+ * 而 ISSUE #3807 之后主窗口已不打 `data-shell`——让位规则在整屏页这棵子树里也**从来没
+ * 有过命中**（`Sidebar` 只在 `AppShell` 渲染，整屏页子树不含它，浮层 Portal 也默认落在
+ * `document.body` 而非该子树内）。本常量把「形态」与「让位」两件事拆开：形态由这条
+ * 布局标记说清楚，让位规则一并删除（见 `globals.css` 里那条 `[data-shell] [data-slot="sidebar-container"]`
+ * 的注释与本单变更说明）。
+ */
+export const CHROME_LAYOUT_FULL = "full" as const;
+
+/**
  * 全屏视图层的定位 class：让出标题行，铺满其下方的内容区。
  *
  * 用四边定位而不是 `inset-x-0 top-title-bar`：后者依赖 `bottom` 默认 `auto`

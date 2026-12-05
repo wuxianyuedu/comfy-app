@@ -1,10 +1,13 @@
 /**
  * 精简窗口标题行（整屏路由页自带的那条 chrome）的契约，ISSUE #1794 第二次修正：错误页 / 404 / 登录页显示时 `ShellTabs` 整个卸载，
- *「让位」让出的是一条不在 DOM 里的标题行 —— 正确形态是这些页面**自带**标题行。三条：壳态渲染且有 `data-slot="title-bar"` 与三个
+ *「让位」让出的是一条不在 DOM 里的标题行 —— 正确形态是这些页面**自带**标题行。四条：壳态渲染且有 `data-slot="title-bar"` 与三个
  * 可访问名正确的按钮；拖拽空白区必须 `flex-1` 排在按钮前（ISSUE #1918）；非壳态不渲染；壳形态直接打 `__TAURI_INTERNALS__` 标记、不 mock。
+ *  ISSUE #3824 追加：chrome 样式与主窗口 `TitleBar` **同源**（`WINDOW_CHROME_CLASS`）；`ShellFullPage` 打 `data-chrome-layout="full"` 而不再打 `data-shell`。
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+import { CHROME_LAYOUT_FULL, WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 
 import { ShellFullPage } from "./ShellFullPage";
 import { WindowTitleBar } from "./WindowTitleBar";
@@ -37,6 +40,27 @@ describe("WindowTitleBar", () => {
     /* 初始未最大化 → 按钮语义是「最大化」（不是「向下还原」）。 */
     expect(screen.getByRole("button", { name: "最大化" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "关闭" })).toBeTruthy();
+  });
+
+  it("壳态标题行的 chrome 样式与主窗口 `TitleBar` 同源（ISSUE #3824）", () => {
+    /* 契约：底色 / 边框 / 高度 / 层级 / 内边距都取自 `WINDOW_CHROME_CLASS`。
+       此前这里写作 `bg-panel border-border-subtle`，与主窗口的
+       `bg-sidebar/40 border-border` 差一档，切页那一帧那 160px 左段会跳色。 */
+    setShellForm(true);
+    render(<WindowTitleBar />);
+    const bar = document.querySelector('[data-slot="title-bar"]');
+    expect(bar).toBeTruthy();
+    const classList = (bar?.getAttribute("class") ?? "").split(/\s+/);
+    for (const token of WINDOW_CHROME_CLASS.split(/\s+/)) {
+      expect(classList, `整屏页标题行缺 chrome 契约成员：${token}`).toContain(token);
+    }
+    /* 曾漂移的两枚不该回来。 */
+    expect(classList).not.toContain("bg-panel");
+    expect(classList).not.toContain("border-border-subtle");
+    /* 三颗窗口按钮的 `data-no-drag` 仍在（#310 / #1918 的历史修法不许被「统一」误删）。 */
+    expect(document.querySelectorAll('[data-slot="title-bar"] button[data-no-drag]')).toHaveLength(
+      3,
+    );
   });
 
   it("按钮落在标题行右端：控件之前有一格 flex-1 拖拽空白区", () => {
@@ -79,26 +103,31 @@ describe("WindowTitleBar", () => {
 });
 
 describe("ShellFullPage", () => {
-  it("壳态自带标题行并给子树打 data-shell（标题行高度量依赖同一套变量）", () => {
+  it("壳态自带标题行并给子树打 data-chrome-layout=full（ISSUE #3824：布局标记取代旧 data-shell）", () => {
     setShellForm(true);
     const { container } = render(
       <ShellFullPage>
         <p>整屏页内容</p>
       </ShellFullPage>,
     );
-    expect(container.querySelector("[data-shell]")).toBeTruthy();
+    /* 新标记：语义是「此处没有侧栏，故横条全宽」。旧 `data-shell` 已下线，`globals.css`
+       里那条把 `data-shell` 当选中前缀的侧栏让位规则一并删除——它从来没被命中过。 */
+    const root = container.querySelector(`[data-chrome-layout="${CHROME_LAYOUT_FULL}"]`);
+    expect(root).toBeTruthy();
+    expect(container.querySelector("[data-shell]")).toBeNull();
     expect(document.querySelector('[data-slot="title-bar"]')).toBeTruthy();
     /* 内容照旧渲染 —— 标题行是 chrome，不吞内容。 */
     expect(screen.getByText("整屏页内容")).toBeTruthy();
   });
 
-  it("非壳态只有内容容器（无标题行、无 data-shell）", () => {
+  it("非壳态只有内容容器（无标题行、无 chrome 布局标记）", () => {
     setShellForm(false);
     const { container } = render(
       <ShellFullPage>
         <p>整屏页内容</p>
       </ShellFullPage>,
     );
+    expect(container.querySelector("[data-chrome-layout]")).toBeNull();
     expect(container.querySelector("[data-shell]")).toBeNull();
     expect(document.querySelector('[data-slot="title-bar"]')).toBeNull();
     expect(screen.getByText("整屏页内容")).toBeTruthy();
