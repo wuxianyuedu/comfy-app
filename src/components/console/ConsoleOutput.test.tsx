@@ -25,7 +25,7 @@ function view(over: Partial<ComponentProps<typeof ConsoleOutput>> = {}) {
   return (
     <ToastProvider>
       <ConsoleOutput
-        emptyHint="还没有输出"
+        emptyHint="命令运行后，标准输出和错误会实时显示在这里。在左侧选择一条常用命令，或直接在下面输入；按回车执行。"
         output={OUTPUT}
         running={false}
         stopped={false}
@@ -71,5 +71,12 @@ describe("ConsoleOutput 工具条（#5819）", () => {
     render(view({ output: "" }));
     expect(screen.getByRole("button", { name: "复制全部" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "下载 .log" })).toBeDisabled();
+  });
+
+  it("空态三句话：标题 / 说明 / 下一步都在（#5944）", () => {
+    render(view({ output: "" }));
+    expect(screen.getByText("还没有输出")).toBeTruthy();
+    expect(screen.getByText(/标准输出和错误会实时显示在这里/)).toBeTruthy();
+    expect(screen.getByText(/按回车执行/)).toBeTruthy();
   });
 });

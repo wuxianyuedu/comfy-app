@@ -6,7 +6,7 @@
  * 结果由 `update-check-store` 承载，视图只自持「本次手动检测的提示文案」。
  */
 
-import { ArrowLeft } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useUpdateCheckStore } from "~/components/update-check/update-check-store";
@@ -26,9 +26,13 @@ export function UpdateCheckSection() {
   const handleManualCheck = async () => {
     setManualStatus("检测中…");
     const impl = useUpdateCheckStore.getState().manualImpl;
-    const ran = impl ? await impl() : false;
+    if (!impl) {
+      setManualStatus("检测服务未注册：当前可能是开发模式，或桌面壳未启动；请在桌面壳内重试。");
+      return;
+    }
+    const ran = await impl();
     if (!ran) {
-      setManualStatus("检测服务未就绪，稍后再试");
+      setManualStatus("检测服务尚未建立基线或请求失败；稍后重试一次。");
       return;
     }
     const st = useUpdateCheckStore.getState();
@@ -58,17 +62,18 @@ export function UpdateCheckSection() {
       </div>
       <div className={`${SETTINGS_ROW_CLASS} mb-3 flex flex-wrap items-center gap-3 text-sm`}>
         <Button
-          className="text-primary h-auto items-center gap-1.5 p-0 font-medium"
+          className="text-primary items-center gap-1.5 px-1 font-medium"
           disabled={checking}
           onClick={() => {
             void handleManualCheck();
           }}
+          size="sm"
           variant="link"
         >
           {checking ? (
             <Spinner className="size-3.5" />
           ) : (
-            <ArrowLeft className="rotate-90" data-icon="inline-start" size={14} />
+            <RefreshCw data-icon="inline-start" size={20} />
           )}
           立即检测本地更新
         </Button>

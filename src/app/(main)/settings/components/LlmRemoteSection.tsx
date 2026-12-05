@@ -16,6 +16,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Hint } from "~/components/ui/hint";
 import { SettingsCard } from "~/components/ui/settings-card";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -61,9 +62,24 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
           Key；接口格式在模型上（同一供应商下不同用途的模型可以各用一套协议）
         </p>
         {p.errorText !== null && p.errorText !== "" && (
-          <p className="bg-destructive/10 text-danger-strong mb-3 rounded-lg px-3 py-2 text-xs">
-            读取供应商失败：{p.errorText}
-          </p>
+          <div
+            className="bg-destructive/10 text-danger-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+            role="alert"
+          >
+            <span className="min-w-0 flex-1">
+              读取供应商失败：{p.errorText}。重试仍失败请检查 data/ 目录权限。
+            </span>
+            <Button
+              onClick={() => {
+                p.refetch();
+              }}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              重试
+            </Button>
+          </div>
         )}
         {providerToggleError !== null && providerToggleError !== "" && (
           <p className="bg-destructive/10 text-danger-strong mb-3 rounded-lg px-3 py-2 text-xs">
@@ -72,8 +88,31 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
         )}
 
         {p.loading ? (
-          <p className="text-muted-foreground text-2xs">正在读取供应商…</p>
-        ) : (
+          <div
+            aria-live="polite"
+            className="grid gap-4 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]"
+            role="status"
+          >
+            <aside aria-label="正在读取供应商列表" className="flex flex-col gap-1.5">
+              <span className="text-muted-foreground text-2xs mb-1">正在读取本机供应商配置…</span>
+              {Array.from({ length: 4 }, (_unused, index) => (
+                <div
+                  className="bg-surface-row flex flex-col gap-2 rounded-lg px-3 py-2.5"
+                  key={index}
+                >
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+              ))}
+            </aside>
+            <section aria-label="正在读取供应商详情" className="flex flex-col gap-3">
+              <Skeleton className="h-6 w-36" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </section>
+          </div>
+        ) : p.errorText !== null && p.providers.length === 0 ? null : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
             <aside aria-label="供应商列表" className="flex min-w-0 flex-col gap-1.5">
               {p.providers.map((provider) => {
@@ -165,6 +204,17 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
                 />
               ) : (
                 <EmptyState
+                  action={
+                    <Button
+                      onClick={() => {
+                        d.openAddProvider();
+                      }}
+                      size="sm"
+                      type="button"
+                    >
+                      新建供应商
+                    </Button>
+                  }
                   className="border-border dark:border-ink/40"
                   description="先「新建供应商」填好 Base URL / 格式 / 密钥，再往里添加模型。"
                   minHeightClass="min-h-36"

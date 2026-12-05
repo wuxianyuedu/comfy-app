@@ -2,8 +2,9 @@
 
 // 分镜镜头「AI 评审」弹窗（Phase 8 · P8-1b + 人工侧 #2480）。
 // 纯展示壳：打开即评审该镜头（走 useShotReview）；不合格给「抽卡」与
-// 「改提示词重生成」两出口。人工侧（#2480）：人工裁决（优先于 AI）+
-// 0~5 星人评分 + 顶部只读校准读数。浮层用官方 ui/dialog（P9 不自绘模态）。
+// 「改提示词重生成」两出口（#5985 后都是 outline，不再是实心——实心是人工「通过」）。
+// 人工侧（#2480）：人工裁决（优先于 AI，唯一实心「通过」）+ 0~5 星人评分 +
+// 顶部只读校准读数。浮层用官方 ui/dialog（P9 不自绘模态）。
 import { useEffect, useState } from "react";
 
 import {
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { HumanVerdictRow } from "~/components/workshop/HumanVerdictRow";
 import { displayValue } from "~/lib/display-value";
 import { fixed } from "~/lib/number-format";
@@ -82,9 +84,7 @@ export function ShotReviewDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>镜头评审 · {shot.name}</DialogTitle>
-          <DialogDescription>
-            由 AI 对这一镜的文本内容（画面 / 提示词）做质检，不合格可抽卡或改提示词重生成。
-          </DialogDescription>
+          <DialogDescription>先看 AI 质检意见，最终由你拍板。</DialogDescription>
         </DialogHeader>
 
         {calibration && calibration.samples > 0 && (
@@ -96,11 +96,35 @@ export function ShotReviewDialog({
           </p>
         )}
 
+        {/* 与下方「人工裁决」并列为两块（#5985 P1）：AI 只是参考，人拍板才是主操作
+            （「通过」已在 HumanVerdictRow 里升为这一屏唯一实心）。 */}
+        <p className="text-ink-faint text-xs">AI 质检意见</p>
         <div className="flex min-h-24 flex-col gap-3">
           {reviewing ? (
-            <p className="text-ink-fainter text-sm">正在评审…</p>
+            /* 加载态与结果同形（#5985 P3）：状态徽标骨架 + 两行占位，不再一句「正在评审…」。 */
+            <div className="flex flex-col gap-2">
+              <Skeleton className="bg-muted h-5 w-28 rounded-md" />
+              <Skeleton className="bg-muted h-3.5 w-full" />
+              <Skeleton className="bg-muted h-3.5 w-4/5" />
+            </div>
           ) : error ? (
-            <p className="text-destructive text-sm">{error}</p>
+            /* 错误就地给「为什么 + 怎么重试」（#5985 P3）：块内直接放「重新评审」，
+               不再把 error 原样丢一行、把重试藏在页脚。 */
+            <div className="flex flex-col items-start gap-2" data-testid="shot-review-error">
+              <p className="text-destructive text-sm">
+                评审失败：{error}。检查该镜画面 / 提示词后点「重新评审」。
+              </p>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  void review.review(shot.id);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                重新评审
+              </Button>
+            </div>
           ) : verdict ? (
             <>
               <div className="flex items-center gap-2">
@@ -172,7 +196,7 @@ export function ShotReviewDialog({
                   void review.regenerate(shot.id, "reprompt");
                 }}
                 size="sm"
-                variant="primary"
+                variant="outline"
               >
                 {regenerating ? "处理中…" : "改提示词重生成"}
               </Button>

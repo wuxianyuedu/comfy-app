@@ -155,3 +155,35 @@ describe("NodesTab 的单包节点卡列表（窗口化 + 未量测兜底，ISSU
     expect(ctrl.nodeCardExpansion.toggle).toHaveBeenCalledWith("Node_2");
   });
 });
+
+/* #5988：图标统一到 lucide、扫描失败指回重试、空目录补下一步。 */
+describe("NodesTab — 图标统一 + 错误 / 空态给下一步（#5988）", () => {
+  it("扫描失败：文案指回「解析全部」重试，不再出现手写 ⚠ 符号，改用 lucide", () => {
+    const ctrl = { ...makeCtrl(makeBlock(2)), saveErr: "扫描失败：路径不存在" };
+    const { container } = render(<NodesTab ctrl={ctrl} />);
+    expect(
+      screen.getByText(/扫描失败：路径不存在。检查 ComfyUI 安装路径后点「解析全部」重试/),
+    ).toBeTruthy();
+    expect(container.textContent).not.toContain("⚠");
+    expect(container.querySelector("svg")).toBeTruthy();
+  });
+
+  it("目录内无子包：补一句可操作下一步（跳过 / 解析本目录）", () => {
+    const emptyBlock: ParentBlock = {
+      cnt: { empty: 0, error: 0, loaded: 0, missing: 0, outdated: 0, unimported: 0 },
+      parent: "D:/Comfy/custom_nodes",
+      subs: [],
+      total: 0,
+    };
+    const ctrl = { ...makeCtrl(makeBlock(2)), parentBlocks: [emptyBlock] };
+    render(<NodesTab ctrl={ctrl} />);
+    expect(screen.getByText(/可跳过；或点上方「解析本目录」重新扫描/)).toBeTruthy();
+  });
+
+  it("只读徽标 / 主操作 / 状态位不再有 emoji 或手写符号", () => {
+    const { container } = render(<NodesTab ctrl={makeCtrl(makeBlock(2))} />);
+    for (const sym of ["🔒", "📁", "▶", "↻"]) {
+      expect(container.textContent).not.toContain(sym);
+    }
+  });
+});

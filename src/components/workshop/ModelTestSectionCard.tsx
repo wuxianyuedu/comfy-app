@@ -32,7 +32,7 @@ export function SectionCard({
       )}
     >
       <div className="flex items-center gap-1.5">
-        <span className="text-primary-strong [&_svg]:size-3.5">{icon}</span>
+        <span className="text-primary-strong [&_svg]:size-4">{icon}</span>
         <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
         {hint !== undefined && hint !== "" && (
           <span className="text-2xs text-muted-foreground ml-auto font-normal">{hint}</span>
