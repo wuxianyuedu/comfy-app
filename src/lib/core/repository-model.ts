@@ -67,6 +67,7 @@ export class ModelRepository extends DrizzleRepository<Model> {
         type: input.type,
         baseModel: input.baseModel,
         isAvailable: true,
+        scannedAt: new Date(),
         source: "LOCAL",
       })
       .onConflictDoUpdate({
@@ -76,6 +77,7 @@ export class ModelRepository extends DrizzleRepository<Model> {
           name: input.name,
           type: input.type,
           baseModel: input.baseModel,
+          scannedAt: new Date(),
         },
       });
   }
@@ -100,6 +102,7 @@ export class ModelRepository extends DrizzleRepository<Model> {
       return;
     }
     const exec = executor ?? db;
+    const scannedAt = new Date();
     for (let start = 0; start < inputs.length; start += UPSERT_CHUNK) {
       const chunk = inputs.slice(start, start + UPSERT_CHUNK);
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
@@ -113,6 +116,7 @@ export class ModelRepository extends DrizzleRepository<Model> {
             type: input.type,
             baseModel: input.baseModel,
             isAvailable: true,
+            scannedAt,
             /* SAFETY: 类型断言已复核 */
             source: "LOCAL" as const,
           })),
@@ -124,6 +128,7 @@ export class ModelRepository extends DrizzleRepository<Model> {
             name: sql`excluded.name`,
             type: sql`excluded.type`,
             baseModel: sql`excluded.baseModel`,
+            scannedAt,
           },
         });
     }
