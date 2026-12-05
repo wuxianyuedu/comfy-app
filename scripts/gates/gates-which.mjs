@@ -455,7 +455,7 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
-  if (changed !== null && changed.length === 0) {
+  if (changed?.length === 0) {
     process.stderr.write(
       `${TAG} \`--changed\` 后面没有路径 —— 这不是「改动面为空」，是没有给名单（退 2）\n`,
     );
