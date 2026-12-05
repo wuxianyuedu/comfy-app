@@ -30,6 +30,20 @@ export type FeedbackDraft = {
   images: Array<{ dataUrl: string; name: string }>;
   /** 是否随包附上诊断日志 zip（复用 /api/logs/diagnostics 的产物路径）。 */
   includeDiagnostics: boolean;
+  /** 第一步收集的元信息（界面 / 类型 / 严重度 / 复现性）；缺省 = 老客户端没带。 */
+  meta?: FeedbackMeta;
+};
+
+/** 反馈的元信息：先定位「在哪儿、哪类、多严重、能不能复现」，再写自由文本。 */
+export type FeedbackMeta = {
+  /** 问题发生在哪个界面（界面名，用户选的那一档）。 */
+  area: string;
+  /** 问题类型（功能异常 / 界面显示 / 性能卡顿 / 其他）。 */
+  kind: string;
+  /** 能不能复现（必现 / 偶尔 / 只出现一次）。 */
+  reproducibility: string;
+  /** 严重度（阻塞 / 一般 / 轻微）。 */
+  severity: string;
 };
 
 /** 描述长度上限（字符）：超了如实拒绝，不写半个包。 */
@@ -63,6 +77,10 @@ export function validateFeedbackDraft(draft: unknown): draft is FeedbackDraft {
   if (typeof d.includeDiagnostics !== "boolean") {
     return false;
   }
+  /* 元信息可缺省（老客户端不带），带了就四个字段都得是字符串。 */
+  if (d.meta !== undefined && !isFeedbackMeta(d.meta)) {
+    return false;
+  }
   for (const image of d.images) {
     if (typeof image !== "object" || image === null) {
       return false;
@@ -93,6 +111,21 @@ function isEnvironment(value: unknown): boolean {
   );
 }
 
+/** 元信息四个字段都要求非空字符串；缺一个就不收窄（界面不会发出半份）。 */
+function isFeedbackMeta(value: unknown): value is FeedbackMeta {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const m = asRecord(value);
+  return (
+    m !== null &&
+    typeof m.area === "string" &&
+    typeof m.kind === "string" &&
+    typeof m.severity === "string" &&
+    typeof m.reproducibility === "string"
+  );
+}
+
 /** 一句中文原因（守卫为假时给用户看）；与守卫同源，不另判一遍。 */
 export function feedbackValidationReason(draft: unknown): string {
   if (typeof draft !== "object" || draft === null) {
@@ -113,11 +146,24 @@ export function feedbackValidationReason(draft: unknown): string {
 
 /** 预填好的 Issue 正文（症状 / 现场 / 环境三段，纯事实、不替用户下结论）。 */
 export function buildIssueBody(draft: FeedbackDraft, packageName: string): string {
+  const metaLines =
+    draft.meta === undefined
+      ? []
+      : [
+          "## 问题定位",
+          "",
+          `- 界面：${draft.meta.area}`,
+          `- 类型：${draft.meta.kind}`,
+          `- 严重度：${draft.meta.severity}`,
+          `- 复现：${draft.meta.reproducibility}`,
+          "",
+        ];
   const lines = [
     "## 问题描述",
     "",
     draft.description.trim(),
     "",
+    ...metaLines,
     "## 运行环境",
     "",
     `- 应用版本：${draft.environment.appVersion || APP_VERSION}`,

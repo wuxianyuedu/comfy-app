@@ -39,6 +39,7 @@ import {
   findPreset,
   SCENE_PRESETS,
 } from "../style-presets";
+import { deriveStyleSlug, type StyleDirection, type StylePurpose } from "../style-draft";
 
 /** 一条可用画风（skill 行的 UI 视图；tags 从 JSON 字符串解回）。 */
 export type StyleItem = {
@@ -62,22 +63,24 @@ export type StyleResult = {
   url?: string;
 };
 
-/** 新建画风表单的字段。 */
+/** 新建画风表单的字段（标识不在这里：由用途与名称派生，见 style-draft）。 */
 export type NewStyleDraft = {
   description: string;
+  direction: StyleDirection;
   name: string;
   negativePrompt: string;
   promptTemplate: string;
-  slug: string;
+  purpose: StylePurpose;
   tags: string;
 };
 
 const EMPTY_DRAFT: NewStyleDraft = {
   description: "",
+  direction: "anime",
   name: "",
   negativePrompt: "",
   promptTemplate: "",
-  slug: "",
+  purpose: "character",
   tags: "",
 };
 
@@ -213,12 +216,14 @@ export function useStyleLibrary() {
 
   const createStyle = useCallback(async (): Promise<boolean> => {
     const name = draft.name.trim();
-    const slug = draft.slug.trim();
     const promptTemplate = draft.promptTemplate.trim();
-    if (name === "" || slug === "" || promptTemplate === "") {
-      setCreateError("名字、标识与画风提示词描述都要填");
+    if (name === "" || promptTemplate === "") {
+      setCreateError("名字与画风提示词描述都要填");
       return false;
     }
+    /* 标识是系统的内部键：由用途与名称派生，用户不再手填（#6107）；
+     * 正则校验仍留在系统侧，派生器保证形状但这里不信任调用方。 */
+    const slug = deriveStyleSlug(draft.purpose, name);
     if (!/^[a-z0-9-]+$/.test(slug)) {
       setCreateError("标识只允许小写字母、数字与连字符");
       return false;
