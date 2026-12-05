@@ -24,6 +24,10 @@ import {
 type Props = {
   /** 跳到「成片」视图（真出 MP4）。由父组件注入（内部走 workspace:navigate 广播）。 */
   onComposeFilm?: () => void;
+  /** 空态动作：回到「场景分镜」（镜头来源）。 */
+  onGoStoryboard: () => void;
+  /** 缺片段提示：回到「视频生成」补齐。 */
+  onGoVideo: () => void;
   /** Raised when the user exports the composition plan (合成清单已导出，非成片). */
   onRendered: () => void;
   /** 镜头列表所有者回调（时长 / 转场 / 运动编辑）。 */
@@ -55,8 +59,11 @@ export function motionPromptSuffix(motion: MotionLevel | undefined): string {
 
 /**
  * 成片合成 stage：消费上游产出的镜头列表（imageUrl / clipUrl / duration /
- * transition / dialogue），纯客户端合成 —— 顺序预览播放器、逐镜头时长与转场
- * 编辑、合成方案导出（JSON）作为管线的最终产物。
+ * transition / dialogue），做客户端时间线预览、逐镜编辑并导出合成清单（JSON）。
+ *
+ * 本阶段的目标是「规划与交接」：清单是后续真出片的输入，**不是** MP4 最终产物；
+ * 真出片走「成片」视图（`onComposeFilm`）。因此本屏唯一实心主操作是导出清单，
+ * 预览与去成片各降一档（#5954）。
  */
 export function FinalComposer({
   shots,
@@ -65,6 +72,8 @@ export function FinalComposer({
   onRendered,
   rendered,
   onComposeFilm,
+  onGoStoryboard,
+  onGoVideo,
 }: Props) {
   const [playing, setPlaying] = React.useState(false);
   const [currentIdx, setCurrentIdx] = React.useState(0);
@@ -184,9 +193,16 @@ export function FinalComposer({
   if (shots.length === 0) {
     return (
       <EmptyState
+        action={
+          <Button onClick={onGoStoryboard} size="xs" variant="primary">
+            去「场景分镜」生成镜头
+          </Button>
+        }
         className="p-8 text-sm"
-        description="暂无分镜数据。请先完成「场景分镜」与「视频生成」，再回到这里合成成片。"
-        variant="hint"
+        description="先完成「场景分镜」与「视频生成」，再回到这里预览、调整时长与转场并导出合成清单。"
+        minHeightClass="min-h-40"
+        title="还没有镜头"
+        variant="page"
       />
     );
   }
@@ -227,9 +243,9 @@ export function FinalComposer({
                 )
               }
               onClick={startPlayback}
-              variant="primary-solid"
+              variant="secondary"
             >
-              <Icon className="mr-1" data-icon="inline-start" name="play" size={13} />
+              <Icon className="mr-1" data-icon="inline-start" name="play" size={16} />
               串播预览
             </Button>
           )}
@@ -253,7 +269,7 @@ export function FinalComposer({
           <Button
             className="h-auto rounded-lg px-3 py-1.5 font-semibold"
             onClick={onComposeFilm}
-            variant="primary-solid"
+            variant="outline"
           >
             去成片合成 MP4
           </Button>
@@ -408,9 +424,14 @@ export function FinalComposer({
       </div>
 
       {clipsDone < timeline.length && (
-        <div className="text-muted-foreground bg-subtle rounded-xl px-3 py-2 text-xs">
-          {timeline.length - clipsDone} 个镜头还没有视频片段 —
-          可回到「视频生成」补齐；导出清单时缺片段镜头将以静帧占位。
+        <div className="text-muted-foreground bg-subtle flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs">
+          <span>
+            {timeline.length - clipsDone} 个镜头还没有视频片段 —
+            可回到「视频生成」补齐；导出清单时缺片段镜头将以静帧占位。
+          </span>
+          <Button onClick={onGoVideo} size="xs" variant="outline">
+            回「视频生成」补齐
+          </Button>
         </div>
       )}
     </div>

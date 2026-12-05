@@ -29,14 +29,6 @@
       "budget": 3,
       "why": "三枚分属三个角色：浮层拖拽把手、对话发送（icon-lg）、「跳到最新」的浮动出口 —— 后两枚互斥出现（跟随中不给出口），且尺寸/位置不在同一动作组。"
     },
-    "src/components/workshop/FinalComposer.tsx": {
-      "budget": 3,
-      "why": "串播预览、导出计划、去成片（按 onComposeFilm 传入才渲染）分属三条互斥的下一步，不是同一排按钮。"
-    },
-    "src/components/workshop/StoryboardPlanner.tsx": {
-      "budget": 2,
-      "why": "「AI 拆镜」与「全部润色」是两个不同粒度的动作（整段重做 / 逐镜润色），分列两行且后者只在已拆镜后出现。"
-    },
     "src/components/workshop/WorkshopStageBody.tsx": {
       "budget": 3,
       "why": "三枚都在互斥分支上：空态「新建剧本」与已导入态的「导入剧本 / 打开编辑器」不会同屏（源码注释已登记「品牌渐变每屏只一处」的口径）。"
