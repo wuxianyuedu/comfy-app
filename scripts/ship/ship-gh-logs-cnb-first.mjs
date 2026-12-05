@@ -66,14 +66,20 @@ export async function runCnbFirstLogs(ctx) {
       { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
       helpers.renderHelpers(),
     );
+  /* ISSUE #6138：按需派发要的目标 sha 是 **PR 的预合并 sha**（平台 `get-pull` 的
+   * `data.head.sha`），不是本地 HEAD。`wantSha` 只给显式 `sha:<sha>`；`headSha`（源分支头）
+   * 与 marker 里那个预合并 sha「同树不同 sha」，**故意不进**这一条链 —— 拿它当目标
+   * sha 只会造出一条恒不命中的日志（那正是本单现场）。真实取数在
+   * `pickOnDemandTargetSha` 里，只认平台那一个字段；dry-run 那一档只读不写，照样取，
+   * 于是计划里念出来的就是真会发出去的那一枚。 */
   if (io.dryRun) {
     if (io.onDemand) {
       triggerOnDemandLogs({
         ...cnb,
         dryRun: true,
+        explicitSha: io.sha ?? null,
         log,
         pr: number,
-        targetSha: io.sha ?? io.headSha ?? null,
       });
       log(
         `[ship] --dry-run 计划：随后轮询 CNB PR #${String(number)} 的 scope=all relay 评论并站内读回（一条写动作都不发）。`,
@@ -84,7 +90,8 @@ export async function runCnbFirstLogs(ctx) {
   try {
     /* ISSUE #5890：`pr:` 形态要的是**当前 HEAD 那一跑**的日志，不是「最近一次有人搬过
      * 的那一条」。目标 sha 的优先级：显式 `sha:<sha>` > `headSha`（调用方从 PR HEAD 读）
-     * > 不给（按需搬运那条链显式传 null，行为逐字不变）。 */
+     * > 不给。前两条是**读**哪一条 relay 的判据；派发那一路（ISSUE #6138）另有取数，
+     * 见下面 `triggerOnDemandLogs` / `ensureOnDemandLogs` 的 `targetSha` 那一格。 */
     const wantSha = io.sha ?? io.headSha ?? null;
     const relay = resolveRelayLogs({ ...cnb, number, sha: wantSha });
     if (relay.failed === "none" && relay.text !== null && relay.meta) {
@@ -118,8 +125,11 @@ export async function runCnbFirstLogs(ctx) {
           pr: number,
           sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
           /* ISSUE #6091：把这一跑的身份一路带到触发与命中判据上 —— 不带它，按需搬回来
-           * 的 relay 是 `sha=`（空串），命中退化成「附件路径变了」。 */
-          targetSha: wantSha,
+           * 的 relay 是 `sha=`（空串），命中退化成「附件路径变了」。
+           * ISSUE #6138：这一格过去递的是 `wantSha`（= 本地 HEAD），而派发链拿它当
+           * `GA_LOG_MERGE_SHA` 用不了（预合并 sha 才认）。现在只递**显式点名**的那一枚，
+           * 其余交给 `pickOnDemandTargetSha` 从平台 PR 详情里取。 */
+          targetSha: io.sha ?? null,
         });
         if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
           log(
@@ -149,7 +159,8 @@ export async function runCnbFirstLogs(ctx) {
         now: io.onDemand.now,
         pr: number,
         sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
-        targetSha: wantSha,
+        /* ISSUE #6138：见上 —— 显式 `sha:<sha>` 优先，其余由派发链自己从平台取。 */
+        targetSha: io.sha ?? null,
       });
       if (ensured.relay) {
         render(ensured.relay);

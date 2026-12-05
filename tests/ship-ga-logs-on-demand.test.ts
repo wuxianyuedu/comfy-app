@@ -24,6 +24,8 @@ import {
   isOnDemandHit,
   ON_DEMAND_EVENT,
   onDemandTriggerArgs,
+  pickOnDemandTargetSha,
+  resolveOnDemandTargetSha,
   triggerOnDemandLogs,
 } from "../scripts/ship/ship-ga-logs-on-demand.mjs";
 
@@ -50,8 +52,17 @@ function relayB64(text: string): string {
   return Buffer.from(gzipSync(Buffer.from(text, "utf8"))).toString("base64");
 }
 
+/** PR 的**预合并 sha**：GA 侧 marker 里那个 `sha=` 就是它（`CNB_PULL_REQUEST_MERGE_SHA`）。 */
+const PR_MERGE_SHA = "a".repeat(40);
+
 /** 每次调用时由 `nextComments` 决定「这一眼 CNB 上有没有评论」，模拟 relay 晚到。 */
-function fakeRun(opts: { attachment: string; comments: () => unknown[]; startBuild?: ExecResult }) {
+function fakeRun(opts: {
+  attachment: string;
+  comments: () => unknown[];
+  /** `get-pull` 的回话（缺省给一份带 `data.head.sha` 的详情）。 */
+  pull?: unknown;
+  startBuild?: ExecResult;
+}) {
   const calls: string[] = [];
   const run = (_cmd: string, args: string[]): ExecResult => {
     const key = args.join(" ");
@@ -65,6 +76,14 @@ function fakeRun(opts: { attachment: string; comments: () => unknown[]; startBui
           status: 0,
         }
       );
+    }
+    if (key.includes("get-pull")) {
+      return {
+        error: null,
+        stderr: "",
+        stdout: envelope(opts.pull ?? { head: { sha: PR_MERGE_SHA }, number: PR }),
+        status: 0,
+      };
     }
     if (key.includes("list-comments")) {
       return { error: null, stderr: "", stdout: envelope(opts.comments()), status: 0 };
@@ -148,7 +167,10 @@ describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
       slug: SLUG,
     });
     expect(r.ok).toBe(true);
-    expect(calls).toHaveLength(0);
+    /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha，所以 dry-run 允许
+     * 一次 `get-pull`（只读）。写动作一个都不许有 —— 判的是这一条。 */
+    expect(calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
+    expect(calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
     expect(lines.join("\n")).toContain("--dry-run 计划");
   });
 });
@@ -222,9 +244,11 @@ describe("④ 整链：基线 → 触发 → 等回读", () => {
     let eyes = 0;
     const { calls, run } = fakeRun({
       attachment: "== run 4242 / job「lint」（success）==\nall green\n",
+      /* relay 的 marker 写的正是派发时带出去的那一枚（预合并 sha）—— 带上它，读者侧
+       * 才认得出「这就是这一跑落地的那条」（ISSUE #6138 的整链形态）。 */
       comments: () => {
         eyes += 1;
-        return eyes >= 2 ? [{ body: markerBody(NEW, "all"), id: "2" }] : [];
+        return eyes >= 2 ? [{ body: markerBody(NEW, "all", PR_MERGE_SHA), id: "2" }] : [];
       },
     });
     const lines: string[] = [];
@@ -427,6 +451,107 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(r.source).toBe("on-demand");
     expect(r.relay?.meta.sha).toBe(WANT);
     expect(lines.join("\n")).toContain(`sha ${WANT.slice(0, 8)}`);
+  });
+
+  /* ── ISSUE #6138：目标 sha 的**取数**在派发链上，不在调用方手里 ────────────
+   * 现场：`--gh-logs pr:6137` 派发时不带 `GA_LOG_MERGE_SHA`（调用方只有本地 HEAD），
+   * GA 侧 marker 写成 `sha=` 空串，读者侧（#6091「空 sha 一律不认」）等满预算后失败。
+   * 修法：派发链自己按 PR 号取**预合并 sha**（平台 `get-pull` 的 `data.head.sha`）。 */
+
+  it("没有目标 sha 时自己按 PR 号取平台 `data.head.sha`（预合并 sha）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
+    const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
+    expect(got).toBe(PR_MERGE_SHA);
+    expect(calls.some((c) => c.includes("get-pull") && c.includes(String(PR)))).toBe(true);
+    /* 取到了就不许念「认不出」那一行 —— 那一行只在真取不到时出现。 */
+    expect(lines.join("\n")).not.toContain("不会归属任何一笔");
+  });
+
+  it("整链：不带 targetSha 也照样把预合并 sha 送进 --env（#6138 的正题）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.targetSha).toBe(PR_MERGE_SHA);
+    const build = calls.find((c) => c.includes("start-build")) ?? "";
+    expect(build).toContain(`GA_LOG_MERGE_SHA=${PR_MERGE_SHA}`);
+    expect(lines.join("\n")).toContain(`带的目标提交：${PR_MERGE_SHA.slice(0, 8)}`);
+  });
+
+  it("取不到 PR 详情 ⇒ 照旧发起但念「这条日志不会归属任何一笔」（不许静默）", () => {
+    const lines: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      const key = args.join(" ");
+      if (key.includes("get-pull")) {
+        return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
+      }
+      if (key.includes("start-build")) {
+        return {
+          error: null,
+          stderr: "",
+          stdout: envelope({ sn: "cnb-test-1k79abc" }),
+          status: 0,
+        };
+      }
+      return { error: null, stderr: "", stdout: envelope([]), status: 0 };
+    };
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    const text = lines.join("\n");
+    expect(r.targetSha).toBeNull();
+    expect(text).toContain("带不出来");
+    expect(text).toContain("不会归属任何一笔");
+    /* 照旧发起：缺 sha 不是「不发起」的理由 —— 日志正文照样搬得回来。 */
+    expect(text).toContain("按需触发已派发");
+  });
+
+  it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
+    const lines: string[] = [];
+    const { run } = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
+    expect(
+      resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG }),
+    ).toBeNull();
+    expect(lines.join("\n")).toContain("带不出来");
+  });
+
+  it("显式点名的 sha 优先于平台取数（`sha:` 形态说了算，也不再打一次 get-pull）", () => {
+    const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
+    const lines: string[] = [];
+    const got = pickOnDemandTargetSha({
+      explicitSha: "b".repeat(40),
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(got).toBe("b".repeat(40));
+    expect(calls.some((c) => c.includes("get-pull"))).toBe(false);
+  });
+
+  it("dry-run 也读出真会发出去的那一枚（只读，不写）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
+    const r = triggerOnDemandLogs({
+      dryRun: true,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.targetSha).toBe(PR_MERGE_SHA);
+    expect(lines.join("\n")).toContain(`GA_LOG_MERGE_SHA=${PR_MERGE_SHA}`);
+    expect(calls.some((c) => c.includes("start-build"))).toBe(false);
   });
 
   it("触发这一跳把目标 sha 带进 --env（GA 侧 marker 才写得出生份）", () => {
