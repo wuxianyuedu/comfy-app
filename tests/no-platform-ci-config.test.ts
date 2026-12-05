@@ -1645,7 +1645,7 @@ export function missingAnchors(
 
 /**
  * `.cnb.yml` 的**顶层键**清单（缩进 0、非注释、非空行，取第一个 `:` 之前）。`master:` 出现两次时 YAML 不报错，后一处静默覆盖前一处。
- * 而 `master:` 下挂着 `"crontab: 0 3 * * *"`，所以「新开一个 `master:` 加几条流水线」会**当场让定时那一跑消失**，配置读起来却正常（#2114 同族失效形态）。
+ * 定时执行者已在 GA `daily.yml`；「新开一个 `master:` 加几条流水线」会影响 PR/push 或派发口，配置读起来却正常（#2114 同族失效形态）。
  * 判据只判一件事：同一顶层键不许出现第二行 —— 新事件一律作为已有 `master:` 的子键加。@returns 顶层键（按出现顺序，**允许重复**）
  */
 export function topLevelKeys(text: string): Array<string> {
@@ -2068,7 +2068,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
   });
 
   /**
-   * 出勤判据认的流水线名 ⇄ 配置里跑「派发 daily」的流水线（ISSUE #2873）：`DAILY_LANE_PIPELINES` 是 `check-daily-attendance.mjs` 认档的唯一名单（事件名前缀不够，01:00 与 03:00 共享 `crontab:`）。
+   * 出勤判据认的流水线名 ⇄ 配置里跑「派发 daily」的流水线（ISSUE #2873）：`DAILY_LANE_PIPELINES` 是 CNB 派发口认档的唯一名单；当前每日定时执行者是 GA `daily.yml`，由 `check-daily-attendance` 的 GA 取数面补上。
    * 名单漂两个方向都静默：配置改名而名单没跟 ⇒ 永远缺勤；名单留着已不存在的名字 ⇒ 永远出勤。两种都不让别的判据红。
    * #3504 起认的是「派发到 GA daily.yml 那一格」（`--preset daily`），不是旧 `*daily_gates` 锚点。
    */

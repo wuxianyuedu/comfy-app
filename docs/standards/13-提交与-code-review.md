@@ -5408,16 +5408,15 @@ CI 去执行」。答成「能，但**不是挪到 PR 那一条**」，理由有
 补上的这一档答的是同一个问题的另一半：
 
 - **判什么**：窗口内（默认 36h = 每天一次 + 半天余量，吃得下实测存在的延迟补派）
-  最近一次**每日那一档的派发**在不在、跑成了哪一档。这一步是**两层的**（ISSUE #2873）：
-  ① 按 `crontab:` **前缀** + 两条手点 / API 触发口**收候选** —— 那个事件名里**含小时**，
-  而 10-22 一天换过两次（`0 4` → `0 2` → `0 0`），写死钟点的判据第二次换时刻时就会静默变成
-  「永远读不到派发」；② 候选里再按**流水线名**认档（名单是 `DAILY_LANE_PIPELINES`，
-  与配置里跑 `*daily_gates` 的那几条由 `tests/no-platform-ci-config.test.ts` 双向对账）。
-  只走第①步在过去十年一条定时档时不说错话，而 #2503 / #2611 把桌面成品包做成第二条定时档
-  （`crontab: 0 3 * * *`）之后，两条共享同一个前缀 —— 实测 2026-10-31 那一跑，桌包
-  `cnb-uuu-1k672u3j6` 死在平台 `Prepare`（`runner … not connected`，五格 `打包·*` 整片
-  `skipped`），而这一档把它念成了「最近一次每日派发 · 真失败 Prepare」。认法与
-  `ci-daily-failure-issue.mjs` 的 `--lane` 同一条（#2595 立的），这里不造第二轮子；
+  最近一次**每日那一档的派发**在不在、跑成了哪一档。当前每日定时执行者是 GA
+  `.github/workflows/daily.yml`（`schedule` + `workflow_dispatch` 两条口跑同一份清单），
+  `pnpm check:daily-attendance` **GA 取数面优先**：认 `daily.yml` 的 run（不认具体钟点），
+  `conclusion` 整跑绿/红；**CNB 侧作为历史窗口保留**：`crontab:` 前缀 + CNB 两条手点 / API 派发口
+  收候选，再按**流水线名**认档（名单是 `DAILY_LANE_PIPELINES`，与 `GA_TRIGGER_TARGETS`
+  派发到 `daily.yml` 的两个触发口由 `tests/no-platform-ci-config.test.ts` 双向对账；
+  每日格 ⇄ GA step 名单对账 `DAILY_GATE_EXECUTORS`，本机 `.cnb.yml` 不再登记每日清单、不挂 `crontab`）。
+  `no-platform-ci-config` 判在册，`check-daily-attendance` 判出勤，**在册 ≠ 出勤**；
+  `check-daily-attendance` 既读 GA `daily.yml` run 也读 CNB 历史，不只认 CNB 构建列表；
   **让开的别档要念在证据行里**，不是 `continue` 掉 —— 读数里只剩一条而窗口里有两条，
   与没有读数等价；
 - **不判什么**：清单全不全（还是 `no-platform-ci-config` 的活）、这一跑红在哪
