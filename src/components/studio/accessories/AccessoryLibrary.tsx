@@ -11,6 +11,7 @@ import {
 } from "~/components/studio/research/ResearchLibraryView";
 import {
   ACCESSORY_CATEGORIES,
+  accessoryCategoryOf,
   buildAccessoryNegative,
   buildAccessoryPrompt,
   ACCESSORY_PRESETS,
@@ -24,7 +25,7 @@ const config: ResearchLibraryViewConfig<AccessoryPreset> = {
   footnote: "装饰库用于找佩戴位置与材质；勾选多件即可一次入队对比，成品可加入资产库。",
   /* 108 条全平铺很难扫：分类已在预设 tags[0] 上，直接接共用视图的分类 chip
    * 与「全选本类」（#5935），不另造筛选组件。 */
-  groupOf: (preset) => preset.tags[0] ?? "",
+  groupOf: accessoryCategoryOf,
   groups: [
     { key: "all", label: "全部" },
     ...ACCESSORY_CATEGORIES.map((category) => ({ key: category, label: category })),
@@ -32,7 +33,7 @@ const config: ResearchLibraryViewConfig<AccessoryPreset> = {
   itemLabel: "装饰",
   negative: buildAccessoryNegative,
   presets: ACCESSORY_PRESETS,
-  searchPlaceholder: "搜索发饰 / 面饰 / 颈饰 / 手饰 / 腰饰 / 道具",
+  searchPlaceholder: `搜索${ACCESSORY_CATEGORIES.join(" / ")}`,
   view: "accessories",
 };
 

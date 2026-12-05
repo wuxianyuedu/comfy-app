@@ -1,3 +1,0 @@
-## Fixed
-
-- **`pr-gate.yml` 的 relay step 不再读 `workflow_dispatch` 专有的 `event.inputs`（ISSUE #6133）**：`GA_LOG_SCOPE` / `GA_LOG_RUN_ID` 两行过去写 `github.event.inputs.*` —— 那个键只在 `workflow_dispatch` 上存在，在本文件的另两种事件（`repository_dispatch` 自动档 / `push`）上求值即被 GitHub 判 `Unrecognized named-value`，**整份 workflow 校验不过 = 镜像仓里 pr-gate 根本不存在**，而 CNB 侧只看自己的流水线 ⇒ 派发成功、GA 却没有 run，PR 上只看到 `GA 回调结论回读` 站内回读 `state=error`。现在两枚照 #3998 / #6124 的同一形状按事件分形态（自动档恒空串 ⇒ 仍 `scope=failed`，`#3437` 原样；按需档仍读 `inputs.*`）。判据 `tests/no-platform-ci-config.test.ts` 的 #3667 那一格改成钉排除面：`inputs.relay_scope` / `inputs.run_id` 在场，且 relay step 的 env 段里不许出现 `github.event.inputs`（原判据钉的正是本单要拆的形状）。

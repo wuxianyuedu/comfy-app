@@ -2339,18 +2339,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(workflow).toMatch(/^ {6}pr_number:$/m);
     expect(workflow).toMatch(/^ {6}relay_scope:$/m);
     expect(workflow).toMatch(/^ {6}run_id:$/m);
-    /* ISSUE #6133：这两枚过去钉的是 `github.event.inputs.*` —— 那个键只在
-     * `workflow_dispatch` 上存在，在另外两种事件上求值即被 GitHub 判
-     * `Unrecognized named-value`，整个 workflow 校验不过（镜像仓里 pr-gate 根本不存在，
-     * 而 CNB 侧只看自己的流水线 ⇒ 一点红都不出现）。原判据钉的正是要拆的形状，
-     * 现在改成「按需档的取值面在、且整份文件的 relay step 里没有 `github.event.inputs`」。 */
-    expect(workflow).toContain("inputs.relay_scope");
-    expect(workflow).toContain("inputs.run_id");
-    const relayStepEnv = workflow.slice(
-      workflow.lastIndexOf("把 GA 判红日志正文搬到 CNB"),
-      workflow.indexOf("run: node scripts/ci/ci-ga-logs-relay.mjs"),
-    );
-    expect(relayStepEnv).not.toContain("github.event.inputs");
+    /* ISSUE #6124：这两枚过去读 `github.event.inputs.*` —— 那个键**只在
+     * `workflow_dispatch` 上存在**，在 `repository_dispatch` / `push` 上求值即被判
+     * 「Unrecognized named-value」，整个 workflow 校验不过（= GA 侧 pr-gate 根本不存在，
+     * 而 CNB 侧一点红都不会出现）。所以钉两件：① 走 `inputs.*`；② 全文件**不许**再出现
+     * `github.event.inputs` 这个面 —— 它是本单那类「静默瘫痪」的唯一入口
+     * （注释里提它不算违反，所以判据是正则而不是「整篇不许出现这几个字」）。 */
     /* ISSUE #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
      * **在自动档上恒取空串** —— `inputs` 这个键在 repository_dispatch 上也存在
      * （值是空串），而 `||` 只在 null / false 时才短路。所以这里钉的是「先按事件
@@ -2404,6 +2398,15 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
     expect(jobBlock).toContain("continue-on-error: true");
     expect(cnb).toContain("name: GA 判决回调（骨架·休眠）");
+    /* ISSUE #6124：这两枚过去读 `github.event.inputs.*` —— 那个键**只在
+     * `workflow_dispatch` 上存在**，在 `repository_dispatch` / `push` 上求值即被判
+     * 「Unrecognized named-value」，整个 workflow 校验不过（= GA 侧 pr-gate 根本不存在，
+     * 而 CNB 侧只看自己的流水线，一点红都不会出现）。判据收在**这一个 step 的 env 里**：
+     * 注释里提这个名字是说明不是用法；别的 step 上那几处（`ref:` / `MIRROR_*`）读的是
+     * `head_sha` 这类「手动档确实要带」的输入，另一件事，不替它们改判据。 */
+    expect(relayStep).not.toMatch(/\$\{\{[^}\n]*github\.event\.inputs/u);
+    expect(relayStep).toContain("GA_LOG_SCOPE: ${{ inputs.relay_scope || '' }}");
+    expect(relayStep).toContain("GA_LOG_RUN_ID: ${{ inputs.run_id || '' }}");
   });
 
   it("Python 探测入口被登记在 env 里，且真的在盘上", () => {

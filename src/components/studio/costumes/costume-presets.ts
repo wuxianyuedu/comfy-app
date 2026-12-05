@@ -31,13 +31,9 @@ export const COSTUME_PRESETS: ReadonlyArray<CostumePreset> = [
   ...costumePresetsFantasy,
 ];
 
-/** 分类名 → 该分类预设（侧栏按分类筛选用）。 */
-export const COSTUME_CATEGORIES = ["中式", "日韩", "西式", "现代", "职业", "奇幻"] as const;
-
-/** 预设首个 tag → 六大分类的归一（#5934）。预设 tags[0] 更细（日式 / 韩式 /
- *  科幻等），直接拿它做筛选键会造出六个分类之外的孤儿档；这里把细类归到
- *  COSTUME_CATEGORIES 的一个档，保证 108 条预设都能被分类 chip 选中。 */
-const TAG_TO_CATEGORY: Readonly<Record<string, (typeof COSTUME_CATEGORIES)[number]>> = {
+/** 预设首个 tag → 粗类归一。预设 `tags[0]` 更细（日式 / 韩式 / 科幻等），
+ *  直接拿它做筛选键会造出分类之外的孤儿档；这里把细类归到一个档，保证每条预设都能被 chip 选中。 */
+const TAG_TO_CATEGORY: Readonly<Record<string, string>> = {
   中式: "中式",
   日式: "日韩",
   韩式: "日韩",
@@ -53,6 +49,11 @@ export function costumeCategoryOf(preset: ResearchPreset): string {
   const tag = preset.tags[0] ?? "";
   return TAG_TO_CATEGORY[tag] ?? tag;
 }
+
+/** 分类键从数据 + `TAG_TO_CATEGORY` 派生，不手写常量：新增预设自动落入已有/新增档。 */
+export const COSTUME_CATEGORIES: ReadonlyArray<string> = [
+  ...new Set(COSTUME_PRESETS.map(costumeCategoryOf).filter((category) => category !== "")),
+];
 
 export function findCostumePreset(id: string): CostumePreset | null {
   return COSTUME_PRESETS.find((preset) => preset.id === id) ?? null;
