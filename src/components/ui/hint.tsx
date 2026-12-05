@@ -41,7 +41,12 @@ function Hint({ label, side = "top", accessibleName = false, wrap = false, child
     children.props["aria-label"] === undefined
       ? label
       : null;
+  /* `autoName` 为空时（不传 `accessibleName`，或调用处自带 `aria-label`）原样用子元素，
+     不 clone —— 一次 cloneElement 就是一次无谓的元素替换（#6089）。 */
   const target = autoName === null ? children : cloneElement(children, { "aria-label": autoName });
+  /* `wrap` 只多套一层锚点、不改子元素：可访问名已经在 `target` 上，两件事互不相干。
+     此前这里另写了一份 `accessibleName` 逻辑（`wrap` 即 `accessibleName`），
+     既与上面的 `autoName` 抢同一件事（两个默认值），又从来没真正把名字传下去。 */
   const trigger = wrap ? <span className="inline-flex">{target}</span> : target;
 
   return (

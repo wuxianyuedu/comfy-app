@@ -99,7 +99,7 @@ describe("HistoryTaskCard 批量选择（#5704）", () => {
 describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看大图、详情走按钮）", () => {
   it("详情按钮是原生按钮：Enter 也能打开任务详情", async () => {
     const { onOpenDetail } = renderCard();
-    const detail = screen.getByRole("button", { name: "查看这一条的任务详情" });
+    const detail = screen.getByRole("button", { name: /详情：查看这一条的任务/ });
     detail.focus();
     expect(detail).toHaveFocus();
 
@@ -110,7 +110,7 @@ describe("HistoryTaskCard 产物预览与详情入口（用户反馈：点图看
 
   it("鼠标点击详情按钮打开任务详情", async () => {
     const { onOpenDetail } = renderCard();
-    await userEvent.click(screen.getByRole("button", { name: "查看这一条的任务详情" }));
+    await userEvent.click(screen.getByRole("button", { name: /详情：查看这一条的任务/ }));
     expect(onOpenDetail).toHaveBeenCalledWith("t-1");
   });
 
@@ -354,7 +354,7 @@ describe("悬停才显示错误与操作（#5415 / #5607）", () => {
     expect(document.querySelector('[data-hover-reveal="true"]')).toBeNull();
     expect(document.querySelector('[data-hover-panel="true"]')).toBeNull();
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /详情：查看这一条的任务/ })).toBeInTheDocument();
   });
 
   it("开关开启后动作收进覆盖面板，失败首行仍默认可见（#5937）", () => {
@@ -459,7 +459,7 @@ describe("HistoryTaskCard 悬停覆盖层（#5607）", () => {
     expect(panel?.className).toContain("top-full");
     expect(panel?.className).toContain("opacity-0");
     expect(panel?.className).toContain("group-hover:opacity-100");
-    expect(screen.getByRole("button", { name: "查看这一条的任务详情" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /详情：查看这一条的任务/ })).toBeTruthy();
   });
 
   it("悬停档展开面板与卡片拼成完整圆角矩形，且背景/边框连续（用户反馈：层级遮挡 + 圆角割裂）", () => {

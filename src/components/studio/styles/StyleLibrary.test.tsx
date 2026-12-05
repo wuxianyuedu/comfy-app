@@ -191,10 +191,10 @@ describe("风格库视图（ISSUE #5069）", () => {
     };
     render(<StyleLibrary />);
 
-    fireEvent.click(screen.getByLabelText("把「日系动漫插画」加入资产库"));
+    fireEvent.click(screen.getByLabelText(/加入资产库：日系动漫插画/));
     expect(screen.getByTestId("add-to-library")?.dataset.taskId).toBe("task-local");
 
-    fireEvent.click(screen.getByLabelText("把「油画厚涂写实」加入资产库"));
+    fireEvent.click(screen.getByLabelText(/加入资产库：油画厚涂写实/));
     expect(screen.getByTestId("add-to-library")?.dataset.candidate).toBe(
       "https://example.test/oil.png",
     );
