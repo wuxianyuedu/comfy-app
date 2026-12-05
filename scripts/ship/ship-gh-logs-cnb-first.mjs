@@ -23,9 +23,9 @@ import { findRelayComment, resolveRelayLogs } from "./ship-ga-logs-cnb.mjs";
 import { CODE } from "./ship-core.mjs";
 
 /**
- * `camelCase` 那一族（`shaMatches` / `shaVerdict` / `shortRelaySha`）住在主模块里，主模块
- * 因为循环依赖不能 import 它 —— 于是由调用方把这三件当 `helpers` 递进来（同一份实现，
- * 不在这里复制第二份，§12.18）。
+ * 那三件 sha 工具（`shaMatches` / `shaVerdict` / `shortRelaySha`）住在主模块里，而主模块
+ * 又要 import 本模块 —— 于是三件工具都由调用方递进来（同一份实现，不在本模块里重写
+ * 一遍，§12.18）。
  *
  * @typedef {{
  *   shortRelaySha: (sha: unknown) => string,
@@ -37,12 +37,10 @@ import { CODE } from "./ship-core.mjs";
 /**
  * `pr:` 形态的站内优先分支。
  *
- * @param {{
- *   io: Record<string, any>,
- *   log: (l: string) => void,
- *   number: number,
- *   helpers: ShaHelpers & Record<string, any>,
- * }} ctx 上下文（`helpers` 里既带三件 sha 工具，也带呈现件）
+ * 调用方给的 `helpers` 里，三件 sha 工具与呈现件都在这儿（键名见 {@link ShaHelpers}）。
+ *
+ * @param {{io: Record<string, any>, log: (l: string) => void, number: number,
+ *   helpers: Record<string, any>}} ctx 上下文（`helpers` 里带那三件 sha 工具与呈现件）
  * @returns {Promise<number | null>} 呈现了日志时回 `CODE.GREEN`；null = 这一格没结论，
  *   由调用方照原路退回 GitHub 链路（缺的只是日志）
  */

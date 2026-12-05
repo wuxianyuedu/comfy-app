@@ -142,10 +142,10 @@ export async function main(options = {}) {
     log("[ga-logs-on-demand] DRY-RUN：不发任何请求");
     return CODE.OK;
   }
+  const runPart = ctx.runId === "" ? "" : ` · run=${ctx.runId}`;
+  const mergePart = ctx.mergeSha === "" ? "" : ` · merge_sha=${ctx.mergeSha.slice(0, 8)}`;
   log(
-    `[ga-logs-on-demand] 按需发起：PR #${ctx.pr} · scope=${ON_DEMAND_SCOPE}` +
-      `${ctx.runId === "" ? "" : ` · run=${ctx.runId}`}` +
-      `${ctx.mergeSha === "" ? "" : ` · merge_sha=${ctx.mergeSha.slice(0, 8)}`} → ` +
+    `[ga-logs-on-demand] 按需发起：PR #${ctx.pr} · scope=${ON_DEMAND_SCOPE}${runPart}${mergePart} → ` +
       `${ctx.repo}/.github/workflows/${ON_DEMAND_WORKFLOW}`,
   );
   const { status, body } = await sendDispatch({
