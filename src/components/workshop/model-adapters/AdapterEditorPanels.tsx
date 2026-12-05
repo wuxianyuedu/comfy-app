@@ -9,6 +9,7 @@ import { FormField } from "~/components/ui/form-field";
 import { SectionLabel } from "~/components/ui/section-label";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Textarea } from "~/components/ui/textarea";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { textHandler } from "~/lib/form-props";
 import { isRecord } from "~/lib/is-record";
@@ -162,7 +163,9 @@ export function AdapterTestPanel({
           {testing ? "测试中…" : "测试适配器"}
         </Button>
         {previewResult?.ok && (
-          <span className="text-muted-foreground text-2xs truncate">{previewResult.endpoint}</span>
+          <TruncatedText className="text-muted-foreground text-2xs min-w-0 truncate">
+            {previewResult.endpoint ?? EMPTY_PLACEHOLDER}
+          </TruncatedText>
         )}
       </div>
       {previewResult && (
