@@ -28,4 +28,15 @@ describe("CanvasPanelToolbar 打开面板的那一枚（ISSUE #1925）", () => {
     expect(tokens.has("u-selection-tone")).toBe(false);
     expect(tokens.has("hover:bg-subtle")).toBe(true);
   });
+
+  it("图标线宽统一走 lucide 默认 2（不再逐处写 1.8，§3.16.2 第 11 条）", () => {
+    render(<CanvasPanelToolbar active={null} floating onSelect={vi.fn()} />);
+    for (const name of ["素材库", "历史记录"]) {
+      const strokeWidth = screen
+        .getByRole("button", { name })
+        .querySelector("svg")
+        ?.getAttribute("stroke-width");
+      expect(strokeWidth).toBe("2");
+    }
+  });
 });
