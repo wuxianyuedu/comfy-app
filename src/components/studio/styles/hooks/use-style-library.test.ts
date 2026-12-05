@@ -144,6 +144,43 @@ describe("useStyleLibrary 单条取消（ISSUE #5098）", () => {
   });
 });
 
+describe("useStyleLibrary 新建画风（#6107）", () => {
+  it("画风标识由用途与名字派生，用户不再手填", async () => {
+    const { result } = renderHook(() => useStyleLibrary());
+    await expect.poll(() => result.current.styles.length).toBe(1);
+    mocks.createMutate.mockResolvedValue({ id: "s1" });
+    act(() => {
+      result.current.setDraft({
+        ...result.current.draft,
+        name: "Watercolor Storybook",
+        promptTemplate: "watercolor, {subject}",
+        purpose: "scene",
+      });
+    });
+    await act(async () => {
+      await result.current.createStyle();
+    });
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: "style",
+        name: "Watercolor Storybook",
+        slug: "scene-watercolor-storybook",
+      }),
+    );
+    expect(result.current.createError).toBe("");
+  });
+
+  it("名字为空时短路：不发请求、给可读的错误", async () => {
+    const { result } = renderHook(() => useStyleLibrary());
+    await expect.poll(() => result.current.styles.length).toBe(1);
+    await act(async () => {
+      await result.current.createStyle();
+    });
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+    expect(result.current.createError).toContain("名字");
+  });
+});
+
 describe("useStyleLibrary 搜索防抖（ISSUE #5249）", () => {
   it("逐字输入在窗口内只保留最后一次，喂给 skill.list 的 q 是最后的词", async () => {
     const { result } = renderHook(() => useStyleLibrary());
