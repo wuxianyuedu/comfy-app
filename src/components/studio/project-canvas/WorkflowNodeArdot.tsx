@@ -142,7 +142,7 @@ function PortRowInt({ label, type, value }: { label: string; type: string; value
       <div className="flex-1" />
       <input
         aria-label={label}
-        className="border-border-strong bg-canvas-deep text-ink-bright h-5.25 w-35 rounded border px-2 text-right text-xs tabular-nums outline-none"
+        className="border-border-strong bg-canvas-deep text-ink-bright focus-visible:border-ring focus-visible:ring-ring/50 h-5.25 w-35 rounded border px-2 text-right text-xs tabular-nums outline-none focus-visible:ring-1"
         defaultValue={value}
         readOnly
         style={{ fontFamily: "var(--font-sans)" }}

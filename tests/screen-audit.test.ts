@@ -230,6 +230,33 @@ describe("探针 ①：焦点环可见（§3.16.2 第 9 条）", () => {
     );
     expect(found).toEqual([]);
   });
+
+  /* #6095：裸 `outline-none`（不带 focus-visible: 前缀）此前探针完全看不见。 */
+  it("原生 input 裸写 outline-none 且无替代环 ⇒ 候选", () => {
+    const found = audit.probeFocusRing(
+      '<input className="h-5 w-35 text-xs tabular-nums outline-none" />',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.rule).toBe("focus-ring");
+  });
+
+  it("裸写 outline-none 配 focus:ring-1 也算有替代环（不强制 focus-visible 前缀）", () => {
+    const found = audit.probeFocusRing(
+      '<input className="text-xs outline-none focus:ring-1 focus:ring-ring/50" />',
+      "a.tsx",
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("静态容器 / 自定义基元上的裸 outline-none 不报（没有焦点态 / 基元自带 ring）", () => {
+    expect(audit.probeFocusRing('<div className="flex flex-col outline-none" />', "a.tsx")).toEqual(
+      [],
+    );
+    expect(
+      audit.probeFocusRing('<Button className="w-full text-left outline-none" />', "a.tsx"),
+    ).toEqual([]);
+  });
 });
 
 describe("探针 ②：空 / 错 / 载三句话（§3.16.2 第 8 条）", () => {

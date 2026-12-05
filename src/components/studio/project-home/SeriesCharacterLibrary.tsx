@@ -43,7 +43,7 @@ export function SeriesCharacterLibrary({ c, projectId }: SeriesCharacterLibraryP
             <div className="flex flex-col gap-1" key={ch.id}>
               <div className="group border-border flex items-center gap-2 rounded-lg border px-2 py-2">
                 <input
-                  className="flex-1 bg-transparent text-base outline-none"
+                  className="focus-visible:ring-ring/50 flex-1 bg-transparent text-base outline-none focus-visible:ring-1"
                   defaultValue={ch.name}
                   onBlur={(e) => {
                     if (e.target.value && e.target.value !== ch.name) {
@@ -94,7 +94,7 @@ export function SeriesCharacterLibrary({ c, projectId }: SeriesCharacterLibraryP
         <FieldLabel className="flex flex-1 items-center gap-2">
           <span className="text-ink-faint text-xs">新角色</span>
           <input
-            className="border-border bg-surface-1 flex-1 rounded-lg border px-2 py-2 text-base outline-none"
+            className="border-border bg-surface-1 focus-visible:ring-ring/50 flex-1 rounded-lg border px-2 py-2 text-base outline-none focus-visible:ring-1"
             onChange={textHandler(setNewName)}
             placeholder="名称"
             value={newName}

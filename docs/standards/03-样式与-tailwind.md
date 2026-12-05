@@ -1477,10 +1477,13 @@ node scripts/gates/check-design-slop.cjs --update   # 只在「改完代码、�
    等于让用户猜）；错误要说「发生了什么 + 为什么 + 怎么重试」；加载态用与真实内容同形的
    骨架（`Skeleton`），不用居中转圈替代列表布局。
 9. **焦点环可见（P0）**：Tab 从头走到尾，每个可交互面都要看得见环；手写
-   `focus-visible:outline-none` 必须同时给替代环（`focus-visible:ring-*` 或边框色变）。
+   `outline-none`（裸写与 `focus-visible:outline-none` 两种形态）必须同时给替代环
+   （`focus-visible:ring-*` / 边框色变；裸形态也接受 `focus:ring-*`）。
    判据口径 WCAG 2.4.7 / 2.4.11。**为什么不做成门禁**：468 份业务 `.tsx` 里 244 份含点击面，
    只有 53 份显式写 `focus-visible:`，其余绝大多数走自带 ring 的 `ui/button`、`ui/select-chip`
-   一族 —— 按文件数判必然误报。
+   一族 —— 按文件数判必然误报。`pnpm design:audit` 的焦点环探针覆盖两种写法；
+   裸写只对原生可聚焦控件（`input` / `textarea` / `select` / `button` / `summary`）计入候选，
+   静态容器与自带 ring 的自定义基元不误报（#6095）。
 10. **触控目标尺寸（P1）**：桌面端底线 24×24 CSS px（WCAG 2.5.8 AA），主操作建议 32 以上；
     图标按钮优先用 `size="icon-sm"` 等基元档，别用 `p-1` 把 16px 图标挤到 24px 以下。
     行内文字链与表格里的「复制」「删除」最常跌破。

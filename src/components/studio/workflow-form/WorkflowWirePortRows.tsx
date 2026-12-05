@@ -296,7 +296,7 @@ export function WirePortRows({
                 {wireInput.control === "text" && (
                   <input
                     aria-label={`输入 ${label}`}
-                    className="nodrag nopan bg-canvas-deep text-ink-soft placeholder:text-ink-placeholder h-full w-full rounded-md px-2.5 py-2 text-sm outline-none"
+                    className="nodrag nopan bg-canvas-deep text-ink-soft placeholder:text-ink-placeholder focus-visible:ring-ring/50 h-full w-full rounded-md px-2.5 py-2 text-sm outline-none focus-visible:ring-1"
                     onChange={textHandler((value) => {
                       set(wireInput.ioKey, value);
                     })}

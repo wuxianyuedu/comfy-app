@@ -143,7 +143,7 @@ export function AttributeMultiSelect({
             <div className="border-border flex items-center gap-1.5 border-b px-2 py-1.5">
               <Search className="text-muted-foreground shrink-0" size={13} />
               <input
-                className="placeholder:text-muted-foreground/50 min-w-0 flex-1 bg-transparent text-xs outline-none"
+                className="placeholder:text-muted-foreground/50 focus-visible:ring-ring/50 min-w-0 flex-1 bg-transparent text-xs outline-none focus-visible:ring-1"
                 onChange={textHandler(setKeyword)}
                 placeholder="搜索…"
                 value={keyword}
