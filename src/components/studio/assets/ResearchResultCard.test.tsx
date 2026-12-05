@@ -43,11 +43,16 @@ describe("ResearchResultCard — 失败 / 加载态（#5936 / #5933）", () => {
     expect(screen.queryByTestId("sparkles-placeholder")).toBeNull();
   });
 
+  /**
+   * 卡名走 `TruncatedText`（#3790 的唯一截断出口）。**注意判的是结构不是触发器**：
+   * #6072 之后那层 Tooltip 基元只在真被截断时才挂，而 jsdom 量不出宽度 ⇒ 恒落在
+   * 「没截断」一侧。原先这条用 `[data-slot="tooltip-trigger"]` 判，等于要求「没截断
+   * 也挂基元」—— 那正是 #6072 改掉的行为（它的标题本来就写着「真截断时」）。
+   */
   it("卡名走 TruncatedText（真截断时悬浮看全）", () => {
     renderCard({ status: "pending" });
-    const trigger = [...document.querySelectorAll('[data-slot="tooltip-trigger"]')].find(
-      (el) => el.textContent === "甲",
-    );
-    expect(trigger).toBeTruthy();
+    const text = screen.getByText("甲");
+    expect(text.tagName).toBe("SPAN");
+    expect(text.className).toContain("truncate");
   });
 });
