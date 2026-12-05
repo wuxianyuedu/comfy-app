@@ -83,6 +83,25 @@ describe("TruncatedText", () => {
     expect(queryHintPopup()).toBeNull();
   });
 
+  /**
+   * #6072：没被截断时**连 Tooltip 基元都不挂**，而不是「挂上再置 disabled」。
+   * 判据是 DOM 里那一层 trigger 不存在 —— 每套基元自带状态接线与原生监听器，
+   * 密集列表（144 行 × 3 处 = 432 套）里这是可观的固定成本。
+   */
+  it("没被截断时不挂 Tooltip 基元（只剩裸 span，ISSUE #6072）", () => {
+    stubWidth(100, 100);
+    render(
+      <TooltipProvider delay={0}>
+        <TruncatedText className="truncate">短文案</TruncatedText>
+      </TooltipProvider>,
+    );
+
+    expect(document.querySelector('[data-slot="tooltip-trigger"]')).toBeNull();
+    const text = screen.getByText("短文案");
+    expect(text.tagName).toBe("SPAN");
+    expect(text.className).toContain("truncate");
+  });
+
   it("承载元素就是调用点那个元素：类名原样生效、不多套一层 DOM", () => {
     stubWidth(240, 100);
     render(
@@ -95,7 +114,9 @@ describe("TruncatedText", () => {
     expect(text.tagName).toBe("SPAN");
     expect(text.className).toContain("truncate");
     expect(text.className).toContain("text-ink");
-    /* 提示的 trigger 接管的是同一个元素：父节点上没有多出来的包裹层。 */
+    /* 提示的 trigger 接管的是**同一个**元素（`Hint` 走 Base UI 的 render），
+     * 父节点上没有多出来的包裹层。 */
     expect(text.parentElement?.tagName).toBe("DIV");
+    expect(text.dataset.slot).toBe("tooltip-trigger");
   });
 });

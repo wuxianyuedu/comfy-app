@@ -243,13 +243,27 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
     expect(selectAllBtn.className).not.toContain("h-auto");
   });
 
-  it("预设名 / 标签 / 结构化详情走 TruncatedText（tooltip 触发器）", () => {
+  /**
+   * 预设名 / 标签 / 结构化详情都走 `TruncatedText`（#3790 的唯一截断出口）。
+   *
+   * #6072 之后「走了 TruncatedText」不再等于「一定有 tooltip trigger」：那层基元只在
+   * **真被截断**时才挂（jsdom 量不出宽度 ⇒ 落在「没截断」一侧）。所以这里判的是
+   * 结构（三段文字都在、都不是裸节点），而不是触发器数量 —— 后者会让这个用例在
+   * 「谁都没截断」的正常状态下恒红。
+   */
+  it("预设名 / 标签 / 结构化详情都走 TruncatedText", () => {
     render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
-    // PresetRow 里的名称、tags 与 details 都被包进 TruncatedText（Hint → data-slot=tooltip-trigger）。
-    const triggers = [...document.querySelectorAll('[data-slot="tooltip-trigger"]')];
-    expect(triggers.length).toBeGreaterThanOrEqual(3);
-    expect(triggers.some((el) => el.textContent === "甲服饰")).toBeTruthy();
-    expect(triggers.some((el) => el.textContent === "甲")).toBeTruthy();
+    /* 「甲服饰」在页面上出现两处（预设行 + 右侧「已选」摘要），按 className 认那一行里的。 */
+    for (const [text, hint] of [
+      ["甲服饰", "text-sm font-medium"],
+      ["甲", "text-2xs"],
+      ["阶段 甲服饰 · 粒子 · 循环", "text-ink-fainter"],
+    ] as const) {
+      const el = screen.getAllByText(text).find((node) => node.className.includes(hint));
+      expect(el, `${text} 应由 TruncatedText 承载（类名含 ${hint}）`).toBeDefined();
+      expect(el?.tagName).toBe("SPAN");
+      expect(el?.className).toContain("truncate");
+    }
   });
 
   it("无匹配时按是否有分类切换文案，并给「清空搜索」出口（#5933）", () => {
