@@ -221,7 +221,20 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
       ) : (
         <section>
           <EmptyState
-            description="点击右上角「新建创作」开始你的第一个工作流，或者在工作流库载入模板。"
+            action={
+              onOpenTask === undefined ? undefined : (
+                <Button
+                  onClick={() => {
+                    onOpenTask("new");
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  新建创作
+                </Button>
+              )
+            }
+            description="还没有画布项目。新建一个开始工作，或到工作流库载入模板。"
             icon={
               <span
                 className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
