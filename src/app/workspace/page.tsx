@@ -304,6 +304,10 @@ export default function WorkspacePage() {
   const handleDeleteProject = useCallback(
     (id: string) => {
       deleteProjectEverywhere(id, getProject(id)?.name);
+      /* 删除事件理论上会触发重算；这里再显式摘掉一份，避免事件漏发时首页
+       * 「最近项目」继续挂着已删项目（#6039）。随后重读本地索引对齐持久化。 */
+      setRecentProjects((prev) => prev.filter((project) => project.id !== id));
+      setProjectsReloadKey((key) => key + 1);
       closeProjectTabs(id);
       refreshActiveProject();
     },
