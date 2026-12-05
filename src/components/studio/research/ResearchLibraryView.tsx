@@ -29,6 +29,7 @@ import { PageHeader } from "~/components/ui/page-header";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Textarea } from "~/components/ui/textarea";
 import { Toggle } from "~/components/ui/toggle";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 import type { AssetCategoryKey } from "~/components/studio/assets/asset-categories";
 
@@ -95,7 +96,11 @@ function PresetRow<P extends ResearchPreset>({
       pressed={selected}
       variant="chip"
     >
-      <span className="block w-full truncate text-sm font-medium">{preset.name}</span>
+      {/* 名称与结构化详情（阶段 / 运动 / 粒子 / 时长）是这张卡区分特效的关键信息，
+          此前 truncate 后无看全出口（#5936 P2）——改走 TruncatedText，真被截断时悬浮看全。 */}
+      <TruncatedText className="block w-full truncate text-sm font-medium">
+        {preset.name}
+      </TruncatedText>
       <span className="text-muted-foreground block w-full text-xs leading-snug">
         {preset.description}
       </span>
@@ -103,7 +108,9 @@ function PresetRow<P extends ResearchPreset>({
         {preset.tags.join(" · ")}
       </span>
       {details !== undefined && details !== "" ? (
-        <span className="text-ink-fainter text-2xs block w-full truncate">{details}</span>
+        <TruncatedText className="text-ink-fainter text-2xs block w-full truncate">
+          {details}
+        </TruncatedText>
       ) : null}
     </Toggle>
   );
@@ -137,25 +144,42 @@ export function ResearchLibraryView<P extends ResearchPreset>({
     >
       <PageHeader srTitle={pageHeaderTitle(config.view)} />
 
+      {/* 五步流程条（#5936 P2，§3.16.2 第 3 条）：不再常驻首屏最上方把主操作挤到
+          第一屏以下。默认收成一行「A → B → …」提示；只在空态 / 首次进入（还没选任何
+          预设、也还没结果）时展开成五格卡。 */}
       {config.processSteps !== undefined && config.processSteps.length > 0 ? (
-        <ol
-          aria-label={`${config.itemLabel}制作流程`}
-          className="border-border bg-subtle/30 mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-5"
-        >
-          {config.processSteps.map((step, index) => (
-            <li className="flex min-w-0 items-start gap-2" key={step.title}>
-              <span className="bg-subtle text-primary-strong text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-semibold tabular-nums">
-                {index + 1}
-              </span>
-              <span className="min-w-0">
-                <span className="text-ink block text-xs font-medium">{step.title}</span>
-                <span className="text-muted-foreground text-2xs mt-0.5 block leading-snug">
-                  {step.description}
+        c.selectedPresets.length === 0 && Object.keys(c.results).length === 0 ? (
+          <ol
+            aria-label={`${config.itemLabel}制作流程`}
+            className="border-border bg-subtle/30 mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-5"
+          >
+            {config.processSteps.map((step, index) => (
+              <li className="flex min-w-0 items-start gap-2" key={step.title}>
+                <span className="bg-subtle text-primary-strong text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-semibold tabular-nums">
+                  {index + 1}
                 </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+                <span className="min-w-0">
+                  <span className="text-ink block text-xs font-medium">{step.title}</span>
+                  <span className="text-muted-foreground text-2xs mt-0.5 block leading-snug">
+                    {step.description}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p
+            className="text-muted-foreground text-2xs mb-4 flex flex-wrap items-center gap-1"
+            data-testid="process-steps-compact"
+          >
+            {config.processSteps.map((step, index) => (
+              <Fragment key={step.title}>
+                {index > 0 ? <span aria-hidden>→</span> : null}
+                <span>{step.title}</span>
+              </Fragment>
+            ))}
+          </p>
+        )
       ) : null}
 
       <div className="flex flex-col gap-5 lg:flex-row">
@@ -203,8 +227,10 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 : ""}
             </span>
             <span className="flex gap-2">
+              {/* 裸文字按钮此前用 `h-auto p-0` 覆盖基元高度 → 约 16px，跌破桌面 24×24
+                  底线（#5936 P2，§3.16.2 第 10 条）。改回 size=xs（h-6）+ 正常内距。 */}
               <Button
-                className="h-auto p-0 text-xs"
+                className="px-2 py-1"
                 onClick={() => {
                   if (groups.length > 0 && c.selectVisible !== undefined) {
                     c.selectVisible(visible.map((preset) => preset.id));
@@ -212,15 +238,17 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                   }
                   c.selectAll();
                 }}
+                size="xs"
                 variant="ghost"
               >
                 全选
               </Button>
               <Button
-                className="h-auto p-0 text-xs"
+                className="px-2 py-1"
                 onClick={() => {
                   c.clearAll();
                 }}
+                size="xs"
                 variant="ghost"
               >
                 清空
