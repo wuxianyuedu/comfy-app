@@ -17,11 +17,12 @@ import {
   Video,
 } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
+import { EmptyState } from "~/components/ui/empty-state";
 import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail as MediaThumb } from "~/components/ui/media-thumbnail";
 import { mediaDragSourceProps } from "~/components/ui/media-drag-source";
 import { fmtBytes } from "~/lib/format-bytes";
-import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { displayValue } from "~/lib/display-value";
@@ -43,15 +44,15 @@ const FOLDER_ICON_TINT =
 
 function KindIcon({ kind }: { kind: string }) {
   if (kind === "image") {
-    return <ImageIcon size={18} strokeWidth={1.8} />;
+    return <ImageIcon size={16} />;
   }
   if (kind === "video") {
-    return <Video size={18} strokeWidth={1.8} />;
+    return <Video size={16} />;
   }
   if (kind === "audio") {
-    return <Music size={18} strokeWidth={1.8} />;
+    return <Music size={16} />;
   }
-  return <FileText size={18} strokeWidth={1.8} />;
+  return <FileText size={16} />;
 }
 
 export function MaterialLibraryContent({
@@ -92,32 +93,35 @@ export function MaterialLibraryContent({
         </div>
       ) : showItems ? (
         items.length === 0 ? (
-          /* 空状态：大图标 + 提示文案 + 操作引导 */
-          <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-            {/* 文件夹图标 */}
-            <div className="border-border-strong bg-subtle mb-5 flex size-20 items-center justify-center rounded-2xl border">
-              <Folder className="text-ink-fainter" size={40} strokeWidth={1.2} />
-            </div>
-            <p className="text-ink-soft text-sm font-medium">
-              {searching ? "没有匹配的素材" : "暂无内容"}
-            </p>
-            {!searching && (
-              <div className="text-ink-fainter mt-4 flex-col gap-2 text-xs">
+          <EmptyState
+            action={
+              searching ? (
                 <Button
-                  className="hover:text-primary-strong flex h-auto items-center gap-2 font-normal hover:bg-transparent"
-                  onClick={onOpenUploadPicker}
-                  variant="ghost"
+                  onClick={() => {
+                    c.setSearch("");
+                  }}
+                  size="sm"
+                  variant="outline"
                 >
-                  <Plus data-icon="inline-start" size={14} />
-                  点击 + 或右键菜单创建内容
+                  清空搜索
                 </Button>
-                <p className="flex items-center gap-2">
-                  <Download size={14} strokeWidth={1.8} />
-                  也可以从画布拖入素材保存到这里
-                </p>
-              </div>
-            )}
-          </div>
+              ) : (
+                <Button onClick={onOpenUploadPicker} size="sm" variant="outline">
+                  <Plus data-icon="inline-start" size={16} />
+                  上传素材
+                </Button>
+              )
+            }
+            className="px-4 py-16"
+            description={
+              searching
+                ? "试试更短的关键词，或清空搜索查看全部素材。"
+                : "点击 + 或右键菜单创建内容；也可以从画布拖入素材保存到这里。"
+            }
+            icon={Folder}
+            title={searching ? "没有匹配的素材" : "暂无内容"}
+            variant="panel"
+          />
         ) : display === "grid" ? (
           /* 网格视图 */
           <div className={`grid ${gridColsClass} gap-2 px-1 pt-1`}>
@@ -150,8 +154,11 @@ export function MaterialLibraryContent({
                 <p className="text-ink-soft text-2xs px-2 py-1.5">
                   <TruncatedText className="block truncate">{item.name}</TruncatedText>
                 </p>
-                {/* hover 操作 */}
-                <div className="absolute top-1 right-1 hidden gap-1 group-hover:flex">
+                {/* hover / 键盘聚焦 / 触屏都可达的条目操作 */}
+                <div
+                  className="pointer-events-none absolute top-1 right-1 flex gap-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+                  data-material-actions="true"
+                >
                   {onUse && (
                     <Hint accessibleName label="加入画布">
                       <Button
@@ -162,7 +169,7 @@ export function MaterialLibraryContent({
                         size="icon-xs"
                         variant="ghost"
                       >
-                        <Plus data-icon="inline-start" size={12} strokeWidth={2.5} />
+                        <Plus data-icon="inline-start" size={16} />
                       </Button>
                     </Hint>
                   )}
@@ -175,7 +182,7 @@ export function MaterialLibraryContent({
                       size="icon-xs"
                       variant="ghost"
                     >
-                      <Trash2 data-icon="inline-start" size={12} />
+                      <Trash2 data-icon="inline-start" size={16} />
                     </Button>
                   </Hint>
                 </div>
@@ -220,7 +227,10 @@ export function MaterialLibraryContent({
                     {displayValue(fmtBytes(item.size))}
                   </p>
                 </div>
-                <div className="hidden shrink-0 items-center gap-1 pr-1 group-hover:flex">
+                <div
+                  className="pointer-events-none flex shrink-0 items-center gap-1 pr-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+                  data-material-actions="true"
+                >
                   {onUse && (
                     <Hint accessibleName label="加入画布">
                       <Button
@@ -231,18 +241,19 @@ export function MaterialLibraryContent({
                         size="icon-sm"
                         variant="ghost"
                       >
-                        <Plus data-icon="inline-start" size={13} strokeWidth={2.5} />
+                        <Plus data-icon="inline-start" size={16} />
                       </Button>
                     </Hint>
                   )}
                   <Hint label="下载">
                     <a
+                      aria-label="下载"
                       className="text-ink-muted hover:bg-subtle hover:text-ink-bright flex size-7 items-center justify-center rounded-md transition-colors"
                       download={item.name}
                       draggable={false}
                       href={item.url}
                     >
-                      <Download size={13} />
+                      <Download size={16} />
                     </a>
                   </Hint>
                   <Hint accessibleName label="删除">
@@ -254,7 +265,7 @@ export function MaterialLibraryContent({
                       size="icon-sm"
                       variant="ghost"
                     >
-                      <Trash2 data-icon="inline-start" size={13} />
+                      <Trash2 data-icon="inline-start" size={16} />
                     </Button>
                   </Hint>
                 </div>
@@ -277,7 +288,7 @@ export function MaterialLibraryContent({
               <div
                 className={`flex size-12 items-center justify-center rounded-xl ${FOLDER_ICON_TINT}`}
               >
-                <Folder size={22} strokeWidth={1.8} />
+                <Folder size={24} />
               </div>
               <TruncatedText className="text-ink-soft min-w-0 truncate text-center text-xs">
                 {folder.name}
@@ -302,7 +313,7 @@ export function MaterialLibraryContent({
               <div
                 className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${FOLDER_ICON_TINT}`}
               >
-                <Folder size={18} strokeWidth={1.8} />
+                <Folder size={20} />
               </div>
               <TruncatedText className="text-ink-bright min-w-0 flex-1 truncate text-sm">
                 {folder.name}
@@ -313,8 +324,7 @@ export function MaterialLibraryContent({
               <ChevronRight
                 className="text-ink-fainter group-hover:text-ink-muted shrink-0"
                 data-icon="inline-start"
-                size={12}
-                strokeWidth={2.5}
+                size={16}
               />
             </Button>
           ))}

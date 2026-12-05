@@ -72,7 +72,7 @@ export function ResourceLibrary() {
             {library.uploading ? (
               <Spinner className="size-4" />
             ) : (
-              <Plus data-icon="inline-start" size={16} strokeWidth={1.8} />
+              <Plus data-icon="inline-start" size={16} />
             )}
             上传素材
           </Button>
@@ -118,7 +118,7 @@ export function ResourceLibrary() {
         <DisplayDensityToggle className="ml-auto" onChange={setDisplay} value={display} />
 
         <div className="border-border bg-subtle flex w-full items-center gap-2 rounded-lg border px-3 py-2 sm:w-72">
-          <Search className="text-ink-muted shrink-0" size={14} />
+          <Search className="text-ink-muted shrink-0" size={16} />
           <Input
             className="text-ink-bright placeholder:text-ink-fainter h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-xs focus-visible:ring-0"
             onChange={textHandler(library.setSearch)}
@@ -138,7 +138,7 @@ export function ResourceLibrary() {
                 size="icon-xs"
                 variant="ghost"
               >
-                <X data-icon="inline-start" size={12} strokeWidth={2.5} />
+                <X data-icon="inline-start" size={16} />
               </Button>
             </Hint>
           ) : null}
@@ -163,8 +163,9 @@ export function ResourceLibrary() {
             {library.error}
           </span>
           <Button
-            className="text-destructive h-auto shrink-0 p-0 text-xs underline hover:bg-transparent"
+            className="text-destructive shrink-0 px-2 text-xs underline hover:bg-transparent"
             onClick={library.refresh}
+            size="xs"
             variant="ghost"
           >
             重试
