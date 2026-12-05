@@ -167,12 +167,19 @@ function QueueListSections({
         <SectionHeading id="queue-waiting-heading">
           {`排队中（总计 ${String(c.stats.queued)} · 当前列表 ${String(queued.length)}）`}
         </SectionHeading>
-        {queued.length > 0 ? (
+        {!c.loading && queued.length > 0 ? (
           <p className="text-ink-faint mb-2 text-xs" role="status">
             {totalQueueEtaText}
           </p>
         ) : null}
-        {queued.length > 0 ? (
+        {c.loading ? (
+          /* 加载期不出现「没有排队中的条目」：与队列行同形的骨架行。 */
+          <div aria-label="加载队列" className="flex flex-col gap-2" role="status">
+            {[0, 1, 2].map((i) => (
+              <Skeleton className="h-24 w-full rounded-xl" key={i} />
+            ))}
+          </div>
+        ) : queued.length > 0 ? (
           <QueueRowVirtualList
             expandedId={c.expandedId}
             isBusy={c.isBusy}
@@ -214,7 +221,13 @@ function QueueListSections({
 
       <section aria-labelledby="queue-recent-heading">
         <SectionHeading id="queue-recent-heading">最近结果</SectionHeading>
-        {recent.length > 0 ? (
+        {c.loading ? (
+          <div aria-label="加载最近结果" className="flex flex-col gap-2" role="status">
+            {[0, 1, 2].map((i) => (
+              <Skeleton className="h-24 w-full rounded-xl" key={i} />
+            ))}
+          </div>
+        ) : recent.length > 0 ? (
           <QueueRowVirtualList
             expandedId={c.expandedId}
             isBusy={c.isBusy}
@@ -285,7 +298,13 @@ function QueueRunningSection({
   return (
     <section aria-labelledby="queue-running-heading">
       <SectionHeading id="queue-running-heading">跑动中</SectionHeading>
-      {running !== null && keepIds.has(running.id) ? (
+      {c.loading ? (
+        <div aria-label="加载跑动中" className="flex flex-col gap-3" role="status">
+          {[0, 1].map((i) => (
+            <Skeleton className="h-32 w-full rounded-2xl" key={i} />
+          ))}
+        </div>
+      ) : running !== null && keepIds.has(running.id) ? (
         <RunningCard c={c} running={running} />
       ) : running === null && runningRows.length > 0 ? (
         <ol className="flex flex-col gap-3">
