@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 // DynamicWorkflowForm 的纯展示视图：只消费 controller 与展示开关，不发请求、
 // 不算业务规则，交互一律通过 controller / 回调上抛。
 
@@ -340,7 +341,7 @@ export function DynamicWorkflowFormView({
             onClick={dismissUploadError}
             variant="ghost"
           >
-            ✕
+            <X aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         </div>
       )}

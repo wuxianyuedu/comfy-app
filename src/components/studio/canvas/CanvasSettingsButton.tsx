@@ -4,6 +4,8 @@
  * <CanvasSettingsPanel> 也知道自己的定制在生效。
  * 位置契约：本按钮在 `top-12`，正上方 <CanvasRecenterButton> 在 `top-3`，
  * 两处的定位类要一起改。 */
+import { Settings } from "lucide-react";
+
 import { Hint } from "~/components/ui/hint";
 import { Button } from "~/components/ui/button";
 
@@ -21,9 +23,7 @@ export function CanvasSettingsButton({ hasOverrides, onClick }: ButtonProps) {
         onClick={onClick}
         variant="outline"
       >
-        <span aria-hidden className="mr-1 align-baseline text-xs">
-          ⚙
-        </span>
+        <Settings aria-hidden className="size-4" data-icon="inline-start" />
         设置
         {/* 紫色小点告诉用户「当前有偏离默认值的偏好」，
          * 不必先打开面板。它既是状态指示，也算一点点品牌色。 */}

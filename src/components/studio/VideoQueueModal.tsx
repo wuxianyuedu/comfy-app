@@ -220,7 +220,7 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                             src={task.video}
                           />
                         ) : (
-                          <Icon className="text-ink-muted" name="film" size={18} />
+                          <Icon className="text-ink-muted" name="film" size={16} />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -229,7 +229,7 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                             V{String(index + 1).padStart(2, "0")}
                           </span>
                           <span className={`inline-flex items-center gap-1 text-xs ${meta.cls}`}>
-                            <Icon name={meta.icon} size={13} />
+                            <Icon name={meta.icon} size={16} />
                             {meta.label}
                           </span>
                         </div>

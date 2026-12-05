@@ -49,7 +49,7 @@ export function CommandPalette({ active, open, onOpenChange, onSelect }: Command
             return (
               <CommandItem
                 aria-current={current ? "page" : undefined}
-                className="[&_svg]:size-4! [&_svg]:stroke-2!"
+                className="[&_svg]:size-4!"
                 data-checked={current}
                 key={item.id}
                 onSelect={() => {

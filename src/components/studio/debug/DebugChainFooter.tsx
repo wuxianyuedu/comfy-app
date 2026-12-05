@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 /**
  * DebugChainFooter — 通用「渲染链路模块标签」组件，订阅全局 debug-store，仅调试模式渲染。
  * 每个标签对应一个本项目模块：点击弹源码查看（GET /api/debug/source?file=...），
@@ -309,7 +310,7 @@ export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule
                 size="icon-xs"
                 variant="outline"
               >
-                ✕
+                <X aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             </div>
           </div>

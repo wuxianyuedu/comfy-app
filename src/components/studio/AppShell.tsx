@@ -15,6 +15,7 @@ import { RenameProjectDialog } from "./RenameProjectDialog";
 import { Separator } from "~/components/ui/separator";
 import { useHotkey } from "~/components/ui/use-hotkey";
 import { Disclosure } from "~/components/ui/disclosure";
+import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { cn } from "~/lib/utils";
 import {
   Sidebar,
@@ -87,31 +88,6 @@ export type SidebarProject = {
   id: string;
   name: string;
 };
-
-/**
- * 一条项目的**缩略图标**：侧栏收起成图标轨时 `SidebarMenuButton` 只剩 `size-8` 方块、
- * 名称被 `truncate` 成零宽，没有图标就是空格子，用户认不出也点不下去（ISSUE #1691）。
- * 取「画布」一族而非文件夹：分组里每条都是画布项目（`canvas-store` 的 `proj_*`）。
- */
-function ProjectGlyph() {
-  return (
-    <svg
-      aria-hidden
-      fill="none"
-      height="16"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
-      width="16"
-    >
-      <rect height="18" rx="2" width="18" x="3" y="3" />
-      <path d="M3 9h18M9 21V9" />
-      <circle cx="15" cy="15" r="2" />
-    </svg>
-  );
-}
 
 /** 侧栏底部「项目」分组（从 `AppShell` 拆出 —— §12.13：#4808 的右键菜单把
  *  `AppShell` 函数顶过 400 行闸）：入口行的折叠面板 + 项目行（打开态 / 关页签 /
@@ -235,10 +211,10 @@ function SidebarProjectsGroup({
                               )}
                               data-open-state="true"
                             >
-                              <ProjectGlyph />
+                              <CanvasGlyph size={16} />
                             </span>
                           ) : (
-                            <ProjectGlyph />
+                            <CanvasGlyph size={16} />
                           )}
                           <span className="group-data-[collapsible=icon]:sr-only">
                             {project.name}

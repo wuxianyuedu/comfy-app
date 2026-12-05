@@ -5,7 +5,7 @@
 // 数组整体下发；清除按钮悬停时出现在缩略图右上角。测试页与工坊镜头生图
 // （多参考图，首张为主图）共用这一份。
 
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { FilePickerButton } from "~/components/ui/file-picker";
@@ -120,7 +120,7 @@ export function ReferenceImageField({
                 size="sm"
                 variant="ghost"
               >
-                ✕
+                <X aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             </div>
           ))}

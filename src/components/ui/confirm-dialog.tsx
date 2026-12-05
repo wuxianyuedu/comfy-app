@@ -51,9 +51,9 @@ export type ConfirmDialogProps = {
   title: string;
 };
 
-const ICON_WARN = <TriangleAlert size={22} strokeWidth={1.8} />;
+const ICON_WARN = <TriangleAlert size={24} />;
 
-const ICON_INFO = <Info size={22} strokeWidth={1.8} />;
+const ICON_INFO = <Info size={24} />;
 
 export function ConfirmDialog({
   open,

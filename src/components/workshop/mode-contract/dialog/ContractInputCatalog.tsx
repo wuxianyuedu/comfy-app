@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 // ── 「模式契约」编辑器的参数库（规范 17 §17.2 第③层：只渲染 + 上抛）────────
 // 两块：① 全部预制口的**完整**一张表（已加入的标出、没加入的点一下就加 —— 只列
 //「还剩哪几个」会让作者以为系统就支持这几样）；② 自定义口（起名 + 选简单类型，
@@ -197,7 +198,7 @@ export function ContractInputCatalog({
                   size="icon-sm"
                   variant="ghost"
                 >
-                  ✕
+                  <X aria-hidden className="size-4" data-icon="inline-start" />
                 </Button>
               </Hint>
             </div>
