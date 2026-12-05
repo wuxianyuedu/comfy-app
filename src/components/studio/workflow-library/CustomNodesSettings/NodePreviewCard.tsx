@@ -81,13 +81,13 @@ export function NodePreviewCard({
       >
         <span className="text-2xs leading-none">{expanded ? "▾" : "▸"}</span>
         <Hint label={title}>
-          <span className="flex-1 truncate text-[11.5px] font-bold" style={{ letterSpacing: 0.2 }}>
+          <span className="text-2xs flex-1 truncate font-bold" style={{ letterSpacing: 0.2 }}>
             {title}
           </span>
         </Hint>
         {data?.category !== undefined && data?.category !== "" && (
           <span
-            className="rounded-full px-1.5 py-px text-[8.5px] font-semibold"
+            className="text-4xs rounded-full px-1.5 py-px font-semibold"
             style={{ background: "rgba(0,0,0,0.28)" }}
           >
             {data.category}
@@ -96,7 +96,7 @@ export function NodePreviewCard({
         {data?.outputNode === true && (
           <Hint label="前端专属 (OUTPUT_NODE)">
             <span
-              className="rounded-full px-1.5 py-px text-[8.5px] font-semibold"
+              className="text-4xs rounded-full px-1.5 py-px font-semibold"
               style={{ background: "rgba(255,255,255,0.22)" }}
             >
               ⇪

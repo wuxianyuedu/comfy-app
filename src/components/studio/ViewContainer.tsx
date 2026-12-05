@@ -5,9 +5,13 @@
  * 宽度只从 `width` 档位进来：合并器认不出 `--container-*` 派生的档位名，`className` 里再写 `max-w-*` 不会盖掉档位，只会留两份并存、谁生效取决于样式表顺序（未定义行为，不是覆盖点）；`className` 只传内边距与列间距（规范 03 §3.8.1.1）。
  * 命名 `Frame` 而不是 `View`：后者已指侧栏里的可切换屏（`WorkspaceView`，63 处在用），容器是承载它们的框。
  */
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "~/lib/utils";
+
+/** 「应用内整屏」的高度：视口减去外壳工具栏。设置页、UI 控件总览与其它
+ *  不经过工作区外壳约束的整屏共用这一份（#6108），不各写一遍字面量。 */
+export const APP_VIEWPORT_HEIGHT_CLASS = "h-[calc(100vh-var(--toolbar-height,48px))]";
 
 /** 内容列的宽度档位。前三档的数值只在 `globals.css` 一处（`--container-narrow/medium/wide`）；
  * `full` 是「不封顶」，没有数值可挂在令牌里，所以直接写 `max-w-none`
@@ -53,10 +57,16 @@ export function DocumentFrame({
   className,
   backdrop,
   children,
+  scrollClassName,
+  scrollRef,
 }: {
   backdrop?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** 滚动层自己的 class（自绘滚动条这类「 scrolling 元素上才生效」的样式）。 */
+  scrollClassName?: string;
+  /** 滚动层的 ref —— 需要滚动锚（如分组滚动 spy）的视图挂在它上面。 */
+  scrollRef?: Ref<HTMLDivElement>;
   width?: DocumentWidth;
 }) {
   return (
@@ -65,7 +75,11 @@ export function DocumentFrame({
       {/* `data-document-scroll`：文档型的滚动锚 —— 视图深处的行虚拟化
           （如 ProjectOutputs 的产出网格）经 `closest()` 找到它作为
           `useVirtualizer` 的 scroll element（#2190），不依赖 class 名。 */}
-      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-y-auto" data-document-scroll>
+      <div
+        className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-y-auto", scrollClassName)}
+        data-document-scroll
+        ref={scrollRef}
+      >
         <div className={cn("mx-auto w-full", WIDTH_CLASS[width], className)}>{children}</div>
       </div>
     </ViewFrame>

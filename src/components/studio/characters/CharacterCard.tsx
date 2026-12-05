@@ -10,6 +10,7 @@ import { memo } from "react";
 import { Trash2, UserRound, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Badge } from "~/components/ui/badge";
 import { Checkbox } from "~/components/ui/checkbox";
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -119,12 +120,14 @@ export const CharacterCard = memo(function CharacterCard({
             {character.name}
           </TruncatedText>
           {character.archetype === "" ? null : (
-            <span
-              className="bg-primary-soft text-primary-strong text-2xs shrink-0 rounded-full px-1.5 py-0.5 font-medium"
+            <Badge
+              className="shrink-0"
               data-testid="character-archetype"
+              size="pill-md"
+              variant="secondary"
             >
               {character.archetype}
-            </span>
+            </Badge>
           )}
         </div>
         {character.gender === "" ? null : (
@@ -158,12 +161,11 @@ export const CharacterCard = memo(function CharacterCard({
         {character.tags.length > 0 ? (
           <div className="flex flex-wrap gap-1" data-testid="character-tags">
             {character.tags.map((tag) => (
-              <span
-                className="bg-primary-soft text-primary-strong text-2xs rounded-full px-1.5 py-0.5 font-medium"
-                key={tag}
-              >
+              /* 与详情弹窗同一写法（`Badge variant="secondary"`）：
+               * 标签是分类，不是状态，不占四档语义色（#6106）。 */
+              <Badge key={tag} size="pill-md" variant="secondary">
                 {tag}
-              </span>
+              </Badge>
             ))}
           </div>
         ) : null}

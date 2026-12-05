@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => {
     },
     characterId: "silver-mage",
     clearAll: vi.fn(),
+    copyFeedback: "",
+    copyPreview: vi.fn(),
     createError: "",
     createStyle: vi.fn(),
     creating: false,

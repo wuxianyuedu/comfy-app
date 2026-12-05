@@ -42,7 +42,7 @@ export function PortRow({
         style={{ width: 7, height: 7, background: dotColor }}
       />
       <span
-        className="rounded px-1 text-[7.5px] leading-tight font-bold uppercase"
+        className="text-4xs rounded px-1 leading-tight font-bold uppercase"
         style={{
           color,
           border: `1px solid ${color}66`,

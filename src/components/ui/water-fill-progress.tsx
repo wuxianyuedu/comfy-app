@@ -68,7 +68,7 @@ export function WaterFillProgress({
       {/* 百分比与明细：居中成列（在整张图之上，无论水位多高都可见）。
        * 明细行拿不到就整行不渲染 —— 「算不出」与「0」是两件事。 */}
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center">
-        <span className="text-[28px] leading-none font-semibold text-white tabular-nums drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]">
+        <span className="text-3xl leading-none font-semibold text-white tabular-nums drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]">
           {Math.round(pct)}%
         </span>
         {stepsLine !== null && (

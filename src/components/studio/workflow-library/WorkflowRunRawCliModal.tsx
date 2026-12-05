@@ -55,7 +55,7 @@ const RawCliLineCard = memo(function RawCliLineCard({ entry }: { entry: ParsedCl
           [comfy-cli {entry.tag}]
         </div>
       )}
-      <pre className="text-ink-strong font-mono text-[12.5px] leading-snug wrap-break-word whitespace-pre-wrap">
+      <pre className="text-ink-strong font-mono text-xs leading-snug wrap-break-word whitespace-pre-wrap">
         {entry.text}
       </pre>
     </div>
@@ -188,9 +188,7 @@ export function WorkflowRunRawCliModal({
           <div className="border-border bg-card flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
             <div className="flex min-w-0 items-center gap-2">
               <FileJson className="text-primary-strong shrink-0" size={16} />
-              <span className="text-ink truncate text-[15px] font-semibold">
-                comfy-cli 完整输出
-              </span>
+              <span className="text-ink truncate text-sm font-semibold">comfy-cli 完整输出</span>
               <span className="text-ink-faint text-2xs">
                 {loaded ? (
                   `${lines.length} 行`

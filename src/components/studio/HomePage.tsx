@@ -133,7 +133,7 @@ function ResumeProjectCard({
           >
             {cfg.label}
           </span>
-          <TruncatedText className="text-ink-bright group-hover:text-ink min-w-0 flex-1 truncate text-[15px] font-semibold transition-colors">
+          <TruncatedText className="text-ink-bright group-hover:text-ink min-w-0 flex-1 truncate text-sm font-semibold transition-colors">
             {proj.name}
           </TruncatedText>
         </div>
@@ -216,7 +216,7 @@ export function HomePage({
         className={recentProjects.length === 0 ? "flex flex-1 flex-col justify-center" : undefined}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
+          <h2 className="text-ink-field text-lg font-semibold">最近项目</h2>
           <div className="flex items-center gap-3">
             {/* 新手引导的**唯一**入口（ISSUE #5881）：弹窗不再自动弹，只从这里手动打开。 */}
             {onOpenOnboarding !== undefined && (
@@ -324,7 +324,7 @@ export function HomePage({
               <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
                 <Plus size={24} />
               </div>
-              <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
+              <span className="text-ink-muted group-hover:text-info-strong text-xs font-medium transition-colors">
                 新建画布项目
               </span>
             </Button>
@@ -370,7 +370,7 @@ export function HomePage({
                         {cfg.label}
                       </span>
                     </div>
-                    <div className="text-ink-fainter mt-1 flex items-center gap-2 text-[11.5px]">
+                    <div className="text-ink-fainter text-2xs mt-1 flex items-center gap-2">
                       {proj.subtitle !== undefined && proj.subtitle !== "" && (
                         <span>{proj.subtitle}</span>
                       )}

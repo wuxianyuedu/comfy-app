@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
+import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
 import { HumanVerdictRow } from "~/components/workshop/HumanVerdictRow";
 import { displayValue } from "~/lib/display-value";
@@ -128,15 +129,11 @@ export function ShotReviewDialog({
           ) : verdict ? (
             <>
               <div className="flex items-center gap-2">
-                <span
-                  className={`rounded-md px-2 py-0.5 text-xs font-medium ${
-                    verdict.pass
-                      ? "bg-success/15 text-success-strong"
-                      : "bg-destructive/15 text-destructive"
-                  }`}
-                >
+                {/* 状态徽标走 `ui/badge` 的 tone 轴（#6108）：与消息中心等处的
+                    徽章同形，不再手写胶囊。 */}
+                <Badge size="pill-sm" tone={verdict.pass ? "success" : "danger"}>
                   {verdict.pass ? "评审通过" : "不合格"}
-                </span>
+                </Badge>
                 {verdict.issues.length > 0 && (
                   <span className="text-ink-fainter text-xs">{verdict.issues.length} 处待改进</span>
                 )}

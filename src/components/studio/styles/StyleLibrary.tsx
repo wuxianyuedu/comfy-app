@@ -10,7 +10,7 @@
  * 只做组合与弹层（规范 17 §17.2 第④层）。
  */
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Copy, Plus, Search } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
 import {
@@ -472,9 +472,27 @@ export function StyleLibrary() {
               selection={c.modelSelection}
             />
             {c.preview !== "" && (
-              <p className="text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 text-xs leading-relaxed">
-                拼好的基础提示词：{c.preview}
-              </p>
+              <div className="bg-muted/50 flex items-start justify-between gap-2 rounded-lg px-3 py-2">
+                {/* 这一屏的主角是拼好的提示词（随后套进每个画风），按正文级给档，
+                    不再比上面可编辑的输入框还轻（#6109）。 */}
+                <p className="text-ink-strong text-sm leading-relaxed">
+                  拼好的基础提示词：{c.preview}
+                </p>
+                <Button
+                  disabled={c.preview === ""}
+                  onClick={() => {
+                    c.copyPreview(c.preview);
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  <Copy className="size-4" data-icon="inline-start" />
+                  复制提示词
+                </Button>
+              </div>
+            )}
+            {c.copyFeedback !== "" && (
+              <p className="text-muted-foreground text-xs">{c.copyFeedback}</p>
             )}
             <div className="flex items-center gap-3">
               <Button

@@ -36,6 +36,7 @@ import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useModelAdapters } from "./hooks/use-model-adapters";
+import { SideNavShell } from "./SideNavShell";
 
 /** 导入文件的两种形态：扁平 `Array<adapters>` 与 `{ models: [{ adapters }] }`。 */
 function pickFirstAdapters(models: unknown): unknown {
@@ -259,12 +260,12 @@ export function ModelAdaptersView() {
         {/* 两栏分屏（与模式契约同一外壳，ISSUE #1870 同款）：左 = 模型树，右 = 当前模型
             的适配编辑区，两栏各自滚动。`min-h-0` 让两栏都能在自己的滚动条里收缩。 */}
         <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-          {/* 左栏：模型 → 模式 的导航树（自己的滚动条，不推正文）。 */}
-          <nav
-            aria-label="选择要配置的模型"
-            className="custom-scrollbar w-56 shrink-0 overflow-y-auto pb-2"
+          {/* 左栏：模型 → 模式 的导航树（自己的滚动条，不推正文）。
+              外壳与模式契约屏同一份 `SideNavShell`（#6108）。 */}
+          <SideNavShell
+            heading={<SectionLabel>选择要配置的模型</SectionLabel>}
+            label="选择要配置的模型"
           >
-            <SectionLabel>选择要配置的模型</SectionLabel>
             {loading ? (
               /* 骨架屏（ISSUE #4749）：与模型树条目同形的占位条。 */
               <div aria-label="加载中" className="flex flex-col gap-2 pt-2" role="status">
@@ -348,7 +349,7 @@ export function ModelAdaptersView() {
                 />
               </>
             )}
-          </nav>
+          </SideNavShell>
 
           {/* 右栏：当前模型的适配编辑区（自己的滚动条）。 */}
           <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
