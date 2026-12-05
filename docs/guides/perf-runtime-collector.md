@@ -23,11 +23,21 @@ pnpm perf:report --clear  # 清掉本次采集文件
 | longtask                       | 长任务条数与按视图聚合                                                      | 定位「哪个页面/视图在制造长任务」                                                       |
 | event timing                   | 慢交互（>100ms 的 click/keydown…）+ 全部 ≥16ms 交互（INP 原料，报告算 P98） | 对应「切换页签、界面操作很容易掉帧」的手感；INP 是交互延迟的核心指标                    |
 | resource                       | 慢资源（>500ms）                                                            | 后端/接口层慢点                                                                         |
-| heap                           | 首末 usedJSHeapSize                                                         | 疑似泄漏的信号（配合长跑对比）                                                          |
+| heap                           | 首末 usedJSHeapSize                                                         | 疑似泄漏的信号（配合长跑对比）；**不是直接判据**：需强制 GC 后多轮走平，见下方          |
 
 零新依赖：宿主是 Chromium（桌面壳 WebView2 / dev 浏览器），上面都是原生
 `PerformanceObserver`。`pnpm perf:trace`（一次性深度 trace）仍是按需取证的入口，
 两者分工：**采集器负责「日常自动攒」，trace 负责「点名深挖」**。
+
+## 内存 / 监听器读数（#6074）
+
+`Performance.getMetrics` 的 `JSEventListeners` / `Nodes` / `JSHeapUsedSize` 反映的是
+**当前堆里还活着的对象**；V8 不保证已 `removeEventListener` 的监听器立刻回收。直接拿
+爬升当泄漏会写出错误结论：
+
+- 取证前先 `HeapProfiler.collectGarbage`（`pnpm perf:trace --gc` 已内置）；
+- 至少做「多轮 + 每轮 GC」的稳定性判据 —— 连续 3 轮 GC 后读数都走平，才叫没泄漏；
+- 同一段切换来回实测：不 GC 每轮 +1855，GC 后走平（#5195 / #6074）。
 
 ## 数据落在哪
 

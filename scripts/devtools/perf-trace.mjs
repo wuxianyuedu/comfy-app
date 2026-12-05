@@ -62,6 +62,7 @@ export const TRACE_CATEGORIES = ["devtools.timeline", "disabled-by-default-v8.cp
  *   click: string | null,
  *   startServer: boolean,
  *   serverTimeoutMs: number,
+ *   gc: boolean,
  *   help: boolean,
  * }} ProfileArgs
  *
@@ -90,6 +91,7 @@ export function parseArgs(argv) {
     click: get("--click") || null,
     startServer: !argv.includes("--no-server"),
     serverTimeoutMs: intOr(get("--timeout"), DEFAULT_SERVER_TIMEOUT_MS),
+    gc: argv.includes("--gc"),
     help: argv.includes("--help") || argv.includes("-h"),
   };
 }
@@ -162,6 +164,7 @@ export function usage() {
     "  --click <选择器>        加载稳定后先点击该元素再继续录（把一次操作录进 trace）",
     "  --timeout <ms>          起应用时等它监端口的上限（缺省 180000）",
     "  --no-server             不自己起应用（应用必须已经在跑）",
+    "  --gc                    读数前强制 HeapProfiler.collectGarbage，并附带 GC 后的 JSEventListeners / JSHeapUsedSize / Nodes",
     "  -h, --help              显示帮助",
     "",
     "Git Bash 注意：以 / 开头的路由会被 MSYS 改写成 Windows 路径 —— 加",
@@ -172,6 +175,8 @@ export function usage() {
     "  2. 看主线程泳道：RunTask / v8.run / FunctionCall 的长条 —— 单个任务 > 50ms 就会掉帧；",
     "  3. 展开长任务看采样栈（已录 cpu_profiler），定位到具体函数；",
     "  4. 网络与渲染事件在同一份时间轴上，能对出「是脚本在算、还是在等资源」。",
+    "  5. 内存 / 监听器：不要直接拿 JSEventListeners 的爬升当泄漏 —— 先加 --gc 强制回收再读；",
+    "     至少连续 3 轮「每轮 GC 后」都走平，才能说没有泄漏（#6074）。",
     "",
     "边界：trace 有开销，会污染被测页面 —— 按需取证用，别挂在常驻轮询里，也不进 CI。",
   ].join("\n");
@@ -306,9 +311,56 @@ export async function collectSummary(page) {
 }
 
 /**
+ * 把 `Performance.getMetrics` 的原始数组收成三项可读内存读数（#6074）。
+ * 只在 `--gc` 那一趟调用；缺项如实 null，不拿 0 冒充「没涨」。
+ *
+ * @param {unknown} metrics
+ * @returns {{jsEventListeners: number | null, jsHeapUsedSize: number | null, nodes: number | null}}
+ */
+export function memorySummary(metrics) {
+  const byName = new Map();
+  for (const item of Array.isArray(metrics) ? metrics : []) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const name = item.name;
+    const value = item.value;
+    if (typeof name === "string" && typeof value === "number" && Number.isFinite(value)) {
+      byName.set(name, value);
+    }
+  }
+  return {
+    jsEventListeners: byName.get("JSEventListeners") ?? null,
+    jsHeapUsedSize: byName.get("JSHeapUsedSize") ?? null,
+    nodes: byName.get("Nodes") ?? null,
+  };
+}
+
+/**
+ * 强制 GC 后再读内存指标（#6074）：`JSEventListeners` / `Nodes` / `JSHeapUsedSize`
+ * 读的是「当前还活着的对象」，已 removeEventListener 的监听器在惰性回收前仍会被
+ * 计入；不先 collectGarbage，爬升会被误读成泄漏。
+ *
+ * @param {import("@playwright/test").Page} page
+ * @returns {Promise<{jsEventListeners: number | null, jsHeapUsedSize: number | null, nodes: number | null}>}
+ */
+async function collectGcMemory(page) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("HeapProfiler.enable");
+    await session.send("HeapProfiler.collectGarbage");
+    await session.send("Performance.enable");
+    const { metrics } = await session.send("Performance.getMetrics");
+    return memorySummary(metrics);
+  } finally {
+    await session.detach();
+  }
+}
+
+/**
  * 录一段 trace。浏览器没装时由调用方的 `checkBrowserReady` 先拦（与截图工具同一道前置）。
  *
- * @param {{origin: string, route: string, out: string, settleMs: number,
+ * @param {{origin: string, route: string, out: string, settleMs: number, gc: boolean,
  *          click: string | null, chromium?: typeof import("@playwright/test").chromium}} input
  * @returns {Promise<{out: string, summary: Record<string, unknown>}>}
  */
@@ -335,6 +387,9 @@ export async function captureTrace(input) {
     }
     await sleep(input.settleMs);
     const summary = await collectSummary(page);
+    if (input.gc) {
+      summary.memory = await collectGcMemory(page);
+    }
     await browser.stopTracing();
     fs.mkdirSync(path.dirname(input.out), { recursive: true });
     return { out: input.out, summary };
@@ -394,13 +449,14 @@ export async function main(io = {}) {
   const out = outputPathFor({ root, route: args.route, out: args.out });
   try {
     process.stdout.write(
-      `[profile] 录 ${args.route}（加载 + 静置 ${String(args.settleMs)}ms${args.click ? ` + 点击 ${args.click}` : ""}）…\n`,
+      `[profile] 录 ${args.route}（加载 + 静置 ${String(args.settleMs)}ms${args.click ? ` + 点击 ${args.click}` : ""}${args.gc ? " + 强制 GC" : ""}）…\n`,
     );
     const { summary } = await captureTrace({
       origin,
       route: args.route,
       out,
       settleMs: args.settleMs,
+      gc: args.gc,
       click: args.click,
     });
     process.stdout.write(`[profile] ✓ trace 落盘：${out}\n`);

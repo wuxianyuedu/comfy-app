@@ -7,6 +7,7 @@ import {
   DEFAULT_SETTLE_MS,
   TRACE_CATEGORIES,
   TRACE_DIR,
+  memorySummary,
   outputPathFor,
   parseArgs,
   slugForRoute,
@@ -27,7 +28,14 @@ describe("perf-trace 参数解析", () => {
     expect(args.click).toBeNull();
     expect(args.out).toBeNull();
     expect(args.serverTimeoutMs).toBe(DEFAULT_SERVER_TIMEOUT_MS);
+    expect(args.gc).toBe(false);
     expect(args.help).toBe(false);
+  });
+
+  it("--gc 是一个独立开关，不会吃掉路由", () => {
+    expect(parseArgs(["--gc"]).gc).toBe(true);
+    expect(parseArgs(["--gc", "/settings"]).route).toBe("/settings");
+    expect(parseArgs(["/settings", "--gc"]).gc).toBe(true);
   });
 
   it("路由是第一个裸参数；带值的旗标不吃掉它", () => {
@@ -95,6 +103,38 @@ describe("perf-trace 落点与录制类别", () => {
     expect(text).toContain("按需取证");
     /* Git Bash 的 MSYS 路径改写实测坑过一次（/ → Git 安装根），提示要一直在。 */
     expect(text).toContain("MSYS_NO_PATHCONV=1");
+  });
+
+  it("usage 带 --gc 与「GC 后多轮走平」的读数口径（#6074）", () => {
+    const text = usage();
+    expect(text).toContain("--gc");
+    expect(text).toContain("JSEventListeners");
+    expect(text).toContain("连续 3 轮");
+  });
+
+  it("memorySummary 只收三项有限数字，缺项如实 null", () => {
+    expect(
+      memorySummary([
+        { name: "JSEventListeners", value: 1372 },
+        { name: "JSHeapUsedSize", value: 28_800_000 },
+        { name: "Nodes", value: 8123 },
+        { name: "SomethingElse", value: 1 },
+      ]),
+    ).toEqual({
+      jsEventListeners: 1372,
+      jsHeapUsedSize: 28_800_000,
+      nodes: 8123,
+    });
+    expect(memorySummary(null)).toEqual({
+      jsEventListeners: null,
+      jsHeapUsedSize: null,
+      nodes: null,
+    });
+    expect(memorySummary([{ name: "JSEventListeners", value: Number.NaN }])).toEqual({
+      jsEventListeners: null,
+      jsHeapUsedSize: null,
+      nodes: null,
+    });
   });
 
   it("动词是 perf:trace，不是 profile（pnpm 的内建命令会抢在仓库脚本前，ISSUE #3843）", () => {
