@@ -16,8 +16,17 @@ import {
   resolveMediaEndpointPath,
 } from "~/lib/llm/provider-types";
 import { EXTRA_BODY_TEXT_MAX, isExtraBodyJsonObject } from "~/lib/llm/extra-body";
-import { isBuiltinModelId, isBuiltinProviderId } from "~/lib/llm/builtin-providers";
+import {
+  builtinModelId,
+  builtinProviderId,
+  isBuiltinModelId,
+  isBuiltinProviderId,
+} from "~/lib/llm/builtin-providers";
 import { ensureBuiltinProviders } from "~/lib/llm/builtin-providers.server";
+import {
+  readBuiltinProviders,
+  saveBuiltinProviderPreset,
+} from "~/lib/llm/builtin-providers-presets.server";
 import { isHttpUrl } from "~/lib/url-scheme";
 import {
   llmProviderRepository,
@@ -213,6 +222,9 @@ async function readProviderState(options: { ensureBuiltins?: boolean } = {}) {
   return {
     providers: providers.map(providerView),
     models: models.map((m) => modelView(m, providers)),
+    /* 「保存为预置」只在开发检出可写（ISSUE #5880）：正式包没有源码基线，
+     * 界面据此藏起那颗按钮。判据与写入侧同一条 isDevCheckout，不各写一份。 */
+    presetEditable: isDevCheckout(),
   };
 }
 
@@ -354,6 +366,89 @@ export const llmRouter = createTRPCRouter({
     await llmProviderRepository.save(input);
     return readProviderState({ ensureBuiltins: false });
   }),
+
+  /** 「保存为预置」（ISSUE #5880）：把**界面上这一条**供应商（含还没失焦落库的
+   *  草稿）写进入库基线 `src/lib/llm/builtin-providers.json`，随后由人随代码提交。
+   *
+   *  与 `providerSave`（落 DB = 本机配置）刻意分开：这是**开发期显式动作**，
+   *  只有开发检出可写（正式包大声失败，判据与出口在 `saveBuiltinProviderPreset`）。
+   *  写完现读即生效（`readBuiltinProviders` 现读磁盘），不必重启。
+   *
+   *  入参是**整条供应商**（名称 / Base URL / 模型清单及其差异字段），不是 id +
+   *  局部 patch：界面上这一屏就是它的定义，服务端不该再猜哪些格子该跟着变。
+   *  稳定 id 由 slug + 模型名派生（`builtinProviderId` / `builtinModelId`），
+   *  改名也认得出是同一条预置。 */
+  providerSavePreset: authedProcedure
+    .input(
+      z.object({
+        baseUrl: z.string().refine(isHttpUrl, { message: "Base URL 必须为 http/https" }),
+        apiFormat: z.enum(LLM_API_FORMATS).optional(),
+        id: z.string().min(1),
+        models: z
+          .array(
+            z.object({
+              apiFormat: z.enum(LLM_API_FORMATS).nullish(),
+              capabilities: z.array(z.enum(MODEL_CAPABILITIES)).nullish(),
+              contextWindow: z.number().int().positive().nullish(),
+              enabled: z.boolean().optional(),
+              inputTypes: z.array(z.enum(MODEL_INPUT_TYPES)).nullish(),
+              kind: z.enum(["chat", "image", "video"]),
+              maxOutputTokens: z.number().int().positive().nullish(),
+              name: z.string().trim().min(1),
+              outputTypes: z.array(z.enum(MODEL_OUTPUT_TYPES)).nullish(),
+              reasoningLevels: z.array(z.string()).nullish(),
+              reasoningParamMapping: z
+                .object({
+                  param: z.string().min(1),
+                  values: z.record(z.string(), z.string()),
+                })
+                .nullish(),
+            }),
+          )
+          .min(1),
+        name: z.string().trim().min(1, "供应商名称不能为空"),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      /* 生效档里找这一条（开发检出 = 盘上那份，所以连续保存两次也认得自己）。 */
+      const current = await readBuiltinProviders();
+      const existing = current.find((entry) => entry.id === input.id);
+      if (!existing) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "这条供应商不在预置基线里：只有预置供应商可以保存为预置。",
+        });
+      }
+      const slug = input.id.startsWith("builtin:provider:")
+        ? input.id.slice("builtin:provider:".length)
+        : "";
+      if (slug === "") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "预置供应商 id 形态不成立。" });
+      }
+      /* 模型 id 一律按 slug + 名字重算：界面上改了名的那一行换一个新 id，
+       * 而写进基线的永远是「基线里的这一条」，不从入参接 id。 */
+      const models = input.models.map((model) => ({
+        ...model,
+        apiFormat: model.apiFormat ?? undefined,
+        capabilities: model.capabilities ?? undefined,
+        contextWindow: model.contextWindow ?? null,
+        enabled: model.enabled ?? true,
+        id: builtinModelId(slug, model.name),
+        inputTypes: model.inputTypes ?? ["text"],
+        maxOutputTokens: model.maxOutputTokens ?? null,
+        outputTypes: model.outputTypes ?? undefined,
+        reasoningLevels: model.reasoningLevels ?? undefined,
+        reasoningParamMapping: model.reasoningParamMapping ?? undefined,
+      }));
+      const saved = await saveBuiltinProviderPreset({
+        id: builtinProviderId(slug),
+        name: input.name,
+        baseUrl: input.baseUrl,
+        apiFormat: input.apiFormat ?? existing.apiFormat,
+        models,
+      });
+      return { relPath: saved.relPath };
+    }),
 
   /** 供应商总开关（#5891）：只翻 enabled，不碰其下模型行。返回全量视图。 */
   providerSetEnabled: authedProcedure

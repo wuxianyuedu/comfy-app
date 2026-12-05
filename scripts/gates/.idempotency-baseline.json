@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-12-05",
+  "ruleVersion": 1,
+  "note": "幂等/并发判据的棘轮基线（ISSUE #6069 / 规范 08 §8.9）：A 档硬闸不进基线；B（探测⇄写之间隔着 await）/ C（setTimeout 自递归）/ D（动作按钮无 pending 门）/ E（追加型日志，append-only 可接受、只挡新增）按文件计条数，只许降不许升。规则版本变了必须同步抬 check-idempotency.cjs 的 RULE_VERSION。",
+  "total": 11,
+  "files": {
+    "src/app/api/llm/ollama-stop/route.ts": {
+      "E": [
+        "src/app/api/llm/ollama-stop/route.ts:61 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/app/api/perf/collect/route.ts": {
+      "E": [
+        "src/app/api/perf/collect/route.ts:90 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/components/studio/ProjectGate.tsx": {
+      "D": [
+        "src/components/studio/ProjectGate.tsx:55 · onClick={handleCreate} 未见 pending / busy 门"
+      ]
+    },
+    "src/components/studio/ProjectNameDialog.tsx": {
+      "D": [
+        "src/components/studio/ProjectNameDialog.tsx:102 · onClick={handleConfirm} 未见 pending / busy 门"
+      ]
+    },
+    "src/components/workshop/ModelTestUsageReadout.tsx": {
+      "D": [
+        "src/components/workshop/ModelTestUsageReadout.tsx:137 · onClick={save} 未见 pending / busy 门"
+      ]
+    },
+    "src/components/workshop/mode-contract/dialog/ContractInputCatalog.tsx": {
+      "D": [
+        "src/components/workshop/mode-contract/dialog/ContractInputCatalog.tsx:291 · onClick={submitCustom} 未见 pending / busy 门"
+      ]
+    },
+    "src/lib/log/app-runtime-log.ts": {
+      "E": [
+        "src/lib/log/app-runtime-log.ts:91 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/lib/log/capture-streams.server.ts": {
+      "E": [
+        "src/lib/log/capture-streams.server.ts:255 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/lib/log/runtime-log-pack.server.ts": {
+      "E": [
+        "src/lib/log/runtime-log-pack.server.ts:224 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/lib/perf/db-slow-logger.server.ts": {
+      "E": [
+        "src/lib/perf/db-slow-logger.server.ts:42 · 1 处追加型写入（append-only，重复写只多一行）"
+      ]
+    },
+    "src/lib/poll-timer.ts": {
+      "C": [
+        "src/lib/poll-timer.ts:118 · arm() 在函数体内用 setTimeout 调度自身，未见具名预算"
+      ]
+    }
+  }
+}

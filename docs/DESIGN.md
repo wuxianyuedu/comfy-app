@@ -462,7 +462,7 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 
 | token                  | 值                                                           | 为什么是布局量而非像素凑数                                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--spacing-title-bar`  | 2.25rem (36px)                                               | 标题行高，`TitleBar` / `WindowTitleBar` 高度与浮层让位**同取这一处**（整屏路由页 `[data-shell] [data-slot="sidebar-container"]` 靠它让位；主窗口自 #3807 起不让位） |
+| `--spacing-title-bar`  | 2.25rem (36px)                                               | 标题行高，`TitleBar`（主窗口）/ `WindowTitleBar`（整屏页）**样式与几何由 `WINDOW_CHROME_CLASS` 同一份契约给出**（ISSUE #3824）；浮层让位也取这一处；主窗口自 #3807 起不再为标题行让侧栏 |
 | `--spacing-stage-rail` | 13rem (208px)                                                | 工坊竖向阶段轨道列宽，要装下「徽章 + 阶段名 + 完成度小字」的最长一行                                                                                                    |
 | `--panel-right-width`  | 360px                                                        | 右侧面板宽，动画走 `transition-all + w-(--panel-right-width)`（主规范 §4.4.3 的面板级例外）                                                                             |
 | `--card-spacing`       | `--spacing(4)`=16px / `data-[size=sm]` → `--spacing(3)`=12px | `ui/card` 的局部变量，一个开关换两档内距                                                                                                                                |
@@ -799,7 +799,7 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 - **移动优先**：公开落地页/文档页从 `sm:` 起步。
 - 关键布局至少覆盖 `sm` / `md` / `lg` 三档。
 - 所有 `absolute` 浮层（抽屉、popover、tooltip）需测试 **≤1280px** 视口下不溢出。
-- 壳态几何（ISSUE #3807 后）：主窗口的标题行落在**内容列顶部**，侧栏与内容列都从视口 y=0 起 —— 首页贴顶；顶部页签栏已退役（ISSUE #4770），已打开页签改在侧栏「临时页签」组列出。`[data-shell]` 只剩整屏路由页（`ShellFullPage` + `WindowTitleBar`）在用：那里标题行确实是整窗第一行，侧栏容器 `top: var(--spacing-title-bar)` + `height: calc(100svh - var(--spacing-title-bar))`；浏览器 / dev 不打这个标记。
+- 壳态几何（ISSUE #3807 + #4770 + #3824）：主窗口的标题行落在**内容列顶部**（`x=侧栏右缘`），侧栏与内容列都从视口 y=0 起 —— 首页贴顶；顶部页签栏已退役（ISSUE #4770），已打开页签改在侧栏「临时页签」组列出。**全应用窗口 chrome 样式契约**（ISSUE #3824）：`TitleBar`（主窗口）与 `WindowTitleBar`（整屏路由页：错误 / 404 / 登录 / 挂载加载态）共用一份 `WINDOW_CHROME_CLASS`——`h-title-bar` + `relative z-chrome` + `bg-sidebar/40` + `border-border` + `border-b` + `px-2` + `shrink-0` + `select-none`；两者的差别只在**几何覆盖范围**（`x=160` 起 vs 整窗 `x=0`），由「有没有侧栏」自然导出。整屏路由页在根节点打 `data-chrome-layout="full"` 表达这一布局形态，取代此前那个既当形态标签又当 CSS 让位前缀、语义含糊的 `data-shell`。`globals.css` 里 `[data-shell] [data-slot="sidebar-container"] { top: var(--spacing-title-bar); … }` 的让位规则与本单一起删除——它从来没被命中过：`Sidebar` 只在 `AppShell` 渲染，整屏页子树内没有它，Portal 类浮层默认落在 `document.body` 也不在该子树内；浏览器 / dev 形态两种壳都不画标题行。
 
 ---
 

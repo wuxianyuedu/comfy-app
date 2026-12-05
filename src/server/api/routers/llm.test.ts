@@ -6,121 +6,137 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RemoteModelAdaptersDoc } from "~/lib/workshop/remote-model-adapter";
 
-const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel } = vi.hoisted(() => ({
-  llmServer: {
-    getConfigForClient: vi.fn(() => ({
-      provider: "remote",
-      hasApiKey: true,
-    })),
-    /* 对话测试（#4080）的按名解析：只认远端演示名，其余回 null（路由据此判 NOT_FOUND）。
-     * 同步实现直接返回值即可（路由侧会 await）。 */
-    resolveRemoteModelConnection: vi.fn(
-      (
-        name: string,
-      ): {
-        apiKey: string;
-        baseUrl: string;
-        capabilities?: ReadonlyArray<string>;
-        name: string;
-      } | null => {
-        if (name === "remote-model") {
-          return { name, baseUrl: "https://remote.example/v1", apiKey: "remote-key" };
-        }
-        return null;
-      },
-    ),
-  },
-  workshopLlm: {
-    getWorkshopLLMConfig: vi.fn(() => ({
-      apiKey: "local-key",
-      baseUrl: "http://127.0.0.1:11434",
-      maxTokens: 2048,
-      model: "configured-default",
-      temperature: 0.7,
-    })),
-    completeWorkshopLLMWithUsage: vi.fn(
-      (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => ({
-        firstTokenMs: null,
-        reply: "pong",
-        totalMs: 12,
-        usage: { completionTokens: 2, promptTokens: 3, totalTokens: 5 },
+const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets } = vi.hoisted(
+  () => ({
+    llmServer: {
+      getConfigForClient: vi.fn(() => ({
+        provider: "remote",
+        hasApiKey: true,
+      })),
+      /* 对话测试（#4080）的按名解析：只认远端演示名，其余回 null（路由据此判 NOT_FOUND）。
+       * 同步实现直接返回值即可（路由侧会 await）。 */
+      resolveRemoteModelConnection: vi.fn(
+        (
+          name: string,
+        ): {
+          apiKey: string;
+          baseUrl: string;
+          capabilities?: ReadonlyArray<string>;
+          name: string;
+        } | null => {
+          if (name === "remote-model") {
+            return { name, baseUrl: "https://remote.example/v1", apiKey: "remote-key" };
+          }
+          return null;
+        },
+      ),
+    },
+    workshopLlm: {
+      getWorkshopLLMConfig: vi.fn(() => ({
+        apiKey: "local-key",
+        baseUrl: "http://127.0.0.1:11434",
+        maxTokens: 2048,
+        model: "configured-default",
+        temperature: 0.7,
+      })),
+      completeWorkshopLLMWithUsage: vi.fn(
+        (_cfg: unknown, _messages: unknown, _signal?: AbortSignal) => ({
+          firstTokenMs: null,
+          reply: "pong",
+          totalMs: 12,
+          usage: { completionTokens: 2, promptTokens: 3, totalTokens: 5 },
+        }),
+      ),
+    },
+    contracts: {
+      loadModeContractLayers: vi.fn(() => ({
+        configured: [{ mode: "TXT2IMG" }],
+        override: [],
+        contracts: [{ mode: "TXT2IMG" }],
+      })),
+      saveModeContracts: vi.fn((c: unknown) => c),
+      resetModeContractOverride: vi.fn(() => ({
+        contracts: [],
+        effective: { mode: "TXT2IMG", inputs: ["prompt"] },
+      })),
+    },
+    defaults: {
+      /* 生效档缺省直通 DB 存档（合并逻辑的单元测试在 model-adapter-defaults.server.test.ts）。 */
+      effectiveModelAdaptersDoc: vi.fn((_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc),
+      /* 概览走预读基线 + 纯合并；测试里默认基线为空，DB 存档原样透传。 */
+      readModelAdapterDefaultDocs: vi.fn(() => Promise.resolve({})),
+      mergeModelAdapterDefaultDocs: vi.fn((_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc),
+      saveModelAdaptersAsOfficial: vi.fn((_name: string, doc: RemoteModelAdaptersDoc) =>
+        Promise.resolve({
+          doc,
+          file: "src/lib/workshop/model-adapter-defaults.json",
+          relPath: "src/lib/workshop/model-adapter-defaults.json",
+        }),
+      ),
+    },
+    shell: {
+      isDevCheckout: vi.fn(() => true),
+    },
+
+    /* 预置供应商基线的读写（ISSUE #5880）：真读写盘的那一层在
+     * `builtin-providers-presets.server.test.ts` 里判，这里只判路由自己的闸。 */
+    presets: {
+      readBuiltinProviders: vi.fn(),
+      /* 返回带上收到的入参（`provider`）：用例据此断言「路由到底交给了写盘
+       * 那一层什么」，而不是从 mock 调用记录里再推一次形状。 */
+      saveBuiltinProviderPreset: vi.fn((_provider: { id: string }) =>
+        Promise.resolve({
+          file: "src/lib/llm/builtin-providers.json",
+          relPath: "src/lib/llm/builtin-providers.json",
+        }),
+      ),
+    },
+    /* #5764 的两个口（预览 / 真实测试）走同一条 api-channel.server 通道，
+     * 这里只桩掉"出网"那一层：路由自己的拼装与错误分类仍按真代码跑。 */
+    apiChannel: {
+      previewImageRequestViaApi: vi.fn((_req: { mode: string; model: string }) =>
+        Promise.resolve({
+          body: { model: "gpt-x", prompt: "test" },
+          durationMs: null,
+          endpoint: "https://api.example/v1/images/generations",
+          excerpt: null,
+          ok: true,
+          phase: "image",
+          status: null,
+        }),
+      ),
+      previewVideoSubmitViaApi: vi.fn((_req: { mode: string; model: string }) =>
+        Promise.resolve({
+          body: { model: "gpt-x", prompt: "test" },
+          durationMs: null,
+          endpoint: "https://api.example/v1/videos",
+          excerpt: null,
+          ok: true,
+          phase: "video-submit",
+          status: null,
+        }),
+      ),
+      generateImageViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
+        opts?.debug?.({
+          body: { model: "gpt-x", prompt: "test" },
+          endpoint: "https://api.example/v1/images/generations",
+          excerpt: { data: [{ url: "https://cdn.example/a.png" }] },
+          status: 200,
+        });
+        return Promise.resolve("https://cdn.example/a.png");
       }),
-    ),
-  },
-  contracts: {
-    loadModeContractLayers: vi.fn(() => ({
-      configured: [{ mode: "TXT2IMG" }],
-      override: [],
-      contracts: [{ mode: "TXT2IMG" }],
-    })),
-    saveModeContracts: vi.fn((c: unknown) => c),
-    resetModeContractOverride: vi.fn(() => ({
-      contracts: [],
-      effective: { mode: "TXT2IMG", inputs: ["prompt"] },
-    })),
-  },
-  defaults: {
-    /* 生效档缺省直通 DB 存档（合并逻辑的单元测试在 model-adapter-defaults.server.test.ts）。 */
-    effectiveModelAdaptersDoc: vi.fn((_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc),
-    /* 概览走预读基线 + 纯合并；测试里默认基线为空，DB 存档原样透传。 */
-    readModelAdapterDefaultDocs: vi.fn(() => Promise.resolve({})),
-    mergeModelAdapterDefaultDocs: vi.fn((_name: string, dbDoc: RemoteModelAdaptersDoc) => dbDoc),
-    saveModelAdaptersAsOfficial: vi.fn((_name: string, doc: RemoteModelAdaptersDoc) =>
-      Promise.resolve({
-        doc,
-        file: "src/lib/workshop/model-adapter-defaults.json",
-        relPath: "src/lib/workshop/model-adapter-defaults.json",
+      submitVideoViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
+        opts?.debug?.({
+          body: { model: "gpt-x", prompt: "test" },
+          endpoint: "https://api.example/v1/videos",
+          excerpt: { id: "task-1" },
+          status: 200,
+        });
+        return Promise.resolve({ remoteTaskId: "task-1" });
       }),
-    ),
-  },
-  shell: {
-    isDevCheckout: vi.fn(() => true),
-  },
-  /* #5764 的两个口（预览 / 真实测试）走同一条 api-channel.server 通道，
-   * 这里只桩掉"出网"那一层：路由自己的拼装与错误分类仍按真代码跑。 */
-  apiChannel: {
-    previewImageRequestViaApi: vi.fn((_req: { mode: string; model: string }) =>
-      Promise.resolve({
-        body: { model: "gpt-x", prompt: "test" },
-        durationMs: null,
-        endpoint: "https://api.example/v1/images/generations",
-        excerpt: null,
-        ok: true,
-        phase: "image",
-        status: null,
-      }),
-    ),
-    previewVideoSubmitViaApi: vi.fn((_req: { mode: string; model: string }) =>
-      Promise.resolve({
-        body: { model: "gpt-x", prompt: "test" },
-        durationMs: null,
-        endpoint: "https://api.example/v1/videos",
-        excerpt: null,
-        ok: true,
-        phase: "video-submit",
-        status: null,
-      }),
-    ),
-    generateImageViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
-      opts?.debug?.({
-        body: { model: "gpt-x", prompt: "test" },
-        endpoint: "https://api.example/v1/images/generations",
-        excerpt: { data: [{ url: "https://cdn.example/a.png" }] },
-        status: 200,
-      });
-      return Promise.resolve("https://cdn.example/a.png");
-    }),
-    submitVideoViaApi: vi.fn((_req: unknown, opts?: { debug?: (row: unknown) => void }) => {
-      opts?.debug?.({
-        body: { model: "gpt-x", prompt: "test" },
-        endpoint: "https://api.example/v1/videos",
-        excerpt: { id: "task-1" },
-        status: 200,
-      });
-      return Promise.resolve({ remoteTaskId: "task-1" });
-    }),
-  },
-}));
+    },
+  }),
+);
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -153,6 +169,10 @@ vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
 }));
 vi.mock("~/lib/shell/dev-checkout.server", () => ({
   isDevCheckout: shell.isDevCheckout,
+}));
+vi.mock("~/lib/llm/builtin-providers-presets.server", () => ({
+  readBuiltinProviders: presets.readBuiltinProviders,
+  saveBuiltinProviderPreset: presets.saveBuiltinProviderPreset,
 }));
 vi.mock("~/lib/workshop/api-channel.server", () => ({
   generateImageViaApi: apiChannel.generateImageViaApi,
@@ -193,9 +213,31 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
   );
 }
 
-beforeEach(() => {
+/** 「保存为预置」写盘那一层收到的入参形状（用例断言用；守卫而不是断言）。 */
+function isWrittenSeed(
+  v: unknown,
+): v is { id: string; models: Array<Record<string, unknown>>; name: string } {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    "id" in v &&
+    typeof v.id === "string" &&
+    "name" in v &&
+    typeof v.name === "string" &&
+    "models" in v &&
+    Array.isArray(v.models)
+  );
+}
+
+beforeEach(async () => {
   tdb.$reset();
   vi.clearAllMocks();
+  /* 预置基线缺省给**真注册表**（补种用例要吃预置数据）；需要「一条都没有」的
+   * 用例自己 `mockReturnValue(Promise.resolve([]))` 覆盖。`vi.hoisted` 里取不到
+   * 外部模块，所以在这一步装 —— 不能在工厂函数里直接引真身，那会被提升成 undefined。 */
+  presets.readBuiltinProviders.mockResolvedValue([
+    ...(await import("~/lib/llm/builtin-providers")).BUILTIN_PROVIDERS,
+  ]);
 });
 
 describe("configSave —— 写库之前的地址与枚举闸", () => {
@@ -337,6 +379,60 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
     expect(state.providers.every((p) => p.builtIn)).toBe(true);
     expect(state.models.every((m) => m.builtIn)).toBe(true);
     expect(state.models.length).toBeGreaterThan(0);
+  });
+
+  it("providersGet 下发 presetEditable（与写入侧同一条 isDevCheckout，#5880）", async () => {
+    shell.isDevCheckout.mockReturnValue(true);
+    expect((await caller().providersGet()).presetEditable).toBe(true);
+    shell.isDevCheckout.mockReturnValue(false);
+    expect((await caller().providersGet()).presetEditable).toBe(false);
+    shell.isDevCheckout.mockReturnValue(true);
+  });
+
+  it("providerSavePreset 把整条供应商写回基线，模型 id 按 slug + 名字重算", async () => {
+    presets.readBuiltinProviders.mockReturnValue(
+      Promise.resolve([
+        {
+          id: "builtin:provider:agnes",
+          name: "Agnes",
+          baseUrl: "https://apihub.agnes-ai.com",
+          apiFormat: "chat-completions",
+          models: [],
+        },
+      ]),
+    );
+    const saved = await caller().providerSavePreset({
+      id: "builtin:provider:agnes",
+      name: "Agnes 20",
+      baseUrl: "https://apihub.agnes-ai.com",
+      models: [{ name: "agnes-2.5-flash", kind: "chat" }],
+    });
+    expect(saved.relPath).toBe("src/lib/llm/builtin-providers.json");
+    /* 断言读的是**路由真正交给写盘那一层的对象**（mock 的调用记录），
+     * 而不是从路由的返回值里再推一次形状。 */
+    const written = presets.saveBuiltinProviderPreset.mock.calls.at(-1)?.[0];
+    if (!isWrittenSeed(written)) {
+      throw new Error("providerSavePreset 没有把整条供应商交给写盘那一层");
+    }
+    expect(written.id).toBe("builtin:provider:agnes");
+    expect(written.name).toBe("Agnes 20");
+    expect(written.models[0]?.id).toBe("builtin:model:agnes:agnes-2.5-flash");
+    /* 入参没带的格子按形态补默认，别把 undefined 写进基线。 */
+    expect(written.models[0]?.contextWindow).toBeNull();
+    expect(written.models[0]?.inputTypes).toEqual(["text"]);
+  });
+
+  it("providerSavePreset 拒写不在基线里的 id（只有预置可写回）", async () => {
+    presets.readBuiltinProviders.mockReturnValue(Promise.resolve([]));
+    await expect(
+      caller().providerSavePreset({
+        id: "builtin:provider:ghost",
+        name: "Ghost",
+        baseUrl: "https://ghost.example",
+        models: [{ name: "m", kind: "chat" }],
+      }),
+    ).rejects.toThrow(/只有预置供应商可以保存为预置/);
+    expect(presets.saveBuiltinProviderPreset).not.toHaveBeenCalled();
   });
 
   it("providerSave 新建 / 更新：回全量视图，密钥只报 hasApiKey，落库密文", async () => {
