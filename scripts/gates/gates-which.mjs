@@ -14,6 +14,9 @@
  *     （钩子文本是唯一出处）；「这次碰没碰某条判据的收窄面」取自
  *     `ci-incremental-gates.mjs` 的登记 + `faceTouched()`（平台 `ifModify` 与复合档
  *     逐条收窄用的是同一份 glob）；一键门禁的档名取自 `quality-gate.mjs` 导出的 `GATES`。
+ *     **登记表为空**（#3586 后 `INCREMENTAL_GATES` 今日长度 = 0，实际收窄在 GA 的
+ *     `pr-gate.yml` 那一侧）时，本入口不会把这一维伪装成「任何改动都可能让它们红」，
+ *     而是明说「登记表为空 ⇒ 这一维今日不参与判定」（ISSUE #6066）。
  *   · **用例**：直接起 `scripts/affected-tests/affected-tests.mjs --changed-stdin --json` 那条判决链，
  *     本文件不重算 import 图、不另写筛法。
  *   · **规范**：读 `scripts/docs/doc-reading-map.mjs`（`AGENTS.md` 那张表的机器可读副本，
@@ -25,6 +28,10 @@
  *   · 用例那一半判的是**静态 import 图**，运行时拼出来的路径抓不到（§13.5.8）⇒
  *     给的是**增量面**，不是全量凭证（全量是 `pnpm test` / `pnpm check:all`）。
  *   · **改动面为空 / 取不到基线 ⇒ 没有结论（退 2）**，不是「什么都不用跑」。
+ *   · **改动面按「基线 + 工作区」合并算**（ISSUE #6066）：站在 master 上还没开分支、
+ *     先改后 commit 是本仓的常态；`resolveChangedFiles({ includeWorkingTree: true })`
+ *     让「我到底在动什么」不再被 HEAD 与基线同 sha 抹平成空集。仍然「基线同 sha +
+ *     工作区也空」才退 2。
  *
  * 本入口**只读**：不跑任何门禁、不写文件、不挂进 pre-commit（这是导航面，不是判据面）。
  *
@@ -115,9 +122,15 @@ export function scriptOf(argv) {
  * `INCREMENTAL_GATES` 此刻是否为空（#3586 后它暂空，但分堆机制仍要有覆盖）。
  * 缺省仍是 `narrowingEntryForScript` —— 真仓读数只从既有登记表来，不另立判定。
  *
+ * `deps.registrySize` 与 `INCREMENTAL_GATES.length` 同源，可被用例注入假值：这条
+ * 数字用来在**渲染层**区分「登记表为空 ⇒ 这一维今日不参与判定」与「登记表有项、
+ * 本次一条都没碰到登记过的收窄面」两件事（ISSUE #6066）——两种结论此前挤在同一行，
+ * 读者分不出来。
+ *
  * @param {string[]} changed
  * @param {{readSteps?: typeof readHookSteps, tierLabels?: typeof localTierLabels,
- *   faceFor?: (script: string) => { globs: readonly string[] } | null}} [deps]
+ *   faceFor?: (script: string) => { globs: readonly string[] } | null,
+ *   registrySize?: number}} [deps]
  * @returns {{
  *   localTier: number,
  *   totalSteps: number,
@@ -125,12 +138,14 @@ export function scriptOf(argv) {
  *   hit: Array<{label: string, script: string | null}>,
  *   skippable: Array<{label: string, script: string | null}>,
  *   noFace: Array<{label: string, script: string | null}>,
+ *   registrySize: number,
  * }}
  */
 export function classifyHeavySteps(changed, deps = {}) {
   const steps = (deps.readSteps ?? readHookSteps)();
   const local = (deps.tierLabels ?? localTierLabels)();
   const faceFor = deps.faceFor ?? narrowingEntryForScript;
+  const registrySize = deps.registrySize ?? INCREMENTAL_GATES.length;
   const heavy = steps.filter((s) => !local.has(s.label));
   /** @type {Array<{label: string, script: string | null}>} */
   const hit = [];
@@ -157,6 +172,7 @@ export function classifyHeavySteps(changed, deps = {}) {
     hit,
     skippable,
     noFace,
+    registrySize,
   };
 }
 
@@ -213,33 +229,71 @@ function names(list) {
 /**
  * 门禁那一节。
  *
+ * `gatesFor()` 把「重档怎么分堆 + 分档表 + 一键档 + 平台 `ifModify`」这几行按既有
+ * `classifyHeavySteps` 的读数渲染出来；导出这一格是为了让 ISSUE #6066 的两分支
+ * （登记表空 vs 登记表非空）能各测一次，不必再靠真仓 `INCREMENTAL_GATES` 此刻
+ * 是否为空——机制用例与真实读数分家，表一动不会悄悄让半边判据失效。
+ *
  * @param {string[]} changed
+ * @param {{classify?: typeof classifyHeavySteps,
+ *   readSteps?: typeof readHookSteps, tierLabels?: typeof localTierLabels,
+ *   faceFor?: (script: string) => { globs: readonly string[] } | null,
+ *   registrySize?: number}} [deps]
  * @returns {{lines: string[], ok: boolean}}
  */
-function gatesSection(changed) {
-  const lines = [`${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`];
-  const cls = classifyHeavySteps(changed);
+export function gatesFor(changed, deps = {}) {
+  /* deps 原样下传：`classifyHeavySteps` 从里头取 `readSteps` / `tierLabels` / `faceFor`
+   * / `registrySize`，注入的夹具表能一路落到分堆层（ISSUE #6066 的机制用例正是
+   * 靠这一层把「登记表空 vs 有项」各测一次）。 */
+  const cls = (deps.classify ?? classifyHeavySteps)(changed, deps);
+  const lines = [];
+  let ok = false;
   if (cls.totalSteps === 0) {
     lines.push(
       "  · ⚠ 读不到 .githooks/pre-commit 的步骤行 —— 门禁那一半没有结论（不是「没有门禁」）",
     );
   } else {
+    ok = true;
     lines.push(
       `  · 钩子分档（.githooks/pre-commit）：本地形态档 ${cls.localTier} 条（每次提交自动跑，不用挑）` +
         `；重档 ${cls.heavy} 条（本地默认不跑）`,
     );
-    lines.push(
-      `      - 本次碰到收窄面、会跑：${cls.hit.length} 条${
-        cls.hit.length > 0
-          ? `\n          ${cls.hit.map((x) => `${x.label}（${x.script}）`).join("\n          ")}`
-          : "（改动面一条都没碰到登记过的收窄面）"
-      }`,
-    );
-    if (cls.skippable.length > 0) {
-      lines.push(`      - 按收窄面可跳过：${names(cls.skippable)}`);
+    /* ISSUE #6066：登记表今日为空 vs 登记表有项但本次没碰到 —— 两种结论此前挤在
+     * 同一格（都会说「碰到收窄面会跑 0 条」+「没有收窄面、任何改动都可能让它们红」），
+     * 读者看不出「这一维今日不参与判定」与「这一维今日参与、只是本次没命中」的差别。
+     * 分开说：空表就明说空表 + 收窄在 GA 的 `pr-gate.yml` 那一侧（#3586 迁移记录）。 */
+    if (cls.registrySize === 0) {
+      lines.push(
+        `      - 收窄面登记表今日为空（${cls.heavy} 条重档都在这一格）：` +
+          "#3586 之后本仓的 `ifModify` 收窄登记在 GA 的 `pr-gate.yml` 那一侧，CNB 这份表不参与判定 —— " +
+          "把这条读成「任何改动都可能让它们红」是错的",
+      );
+    } else {
+      lines.push(
+        `      - 本次碰到收窄面、会跑：${cls.hit.length} 条${
+          cls.hit.length > 0
+            ? `\n          ${cls.hit.map((x) => `${x.label}（${x.script}）`).join("\n          ")}`
+            : "（改动面一条都没碰到登记过的收窄面）"
+        }`,
+      );
+      if (cls.skippable.length > 0) {
+        lines.push(`      - 按收窄面可跳过：${names(cls.skippable)}`);
+      }
+      lines.push(`      - 没有收窄面、任何改动都可能让它们红：${names(cls.noFace)}`);
     }
-    lines.push(`      - 没有收窄面、任何改动都可能让它们红：${names(cls.noFace)}`);
   }
+  return { lines, ok };
+}
+
+/**
+ * 门禁那一节（完整版：分堆 + 一键档 + 平台 `ifModify`，前面带一行节标题）。
+ *
+ * @param {string[]} changed
+ * @returns {{lines: string[], ok: boolean}}
+ */
+function gatesSection(changed) {
+  const { lines: gateLines, ok } = gatesFor(changed);
+  const lines = [`${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`, ...gateLines];
 
   const gateKeys = Object.entries(GATES);
   const defaultKeys = gateKeys.filter(([, g]) => g.run !== false).map(([k]) => k);
@@ -263,7 +317,7 @@ function gatesSection(changed) {
           : ""
       }`,
   );
-  return { lines, ok: cls.totalSteps > 0 };
+  return { lines, ok };
 }
 
 /**
@@ -372,7 +426,11 @@ export function main(argv = process.argv.slice(2)) {
   /** @type {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}} */
   let face;
   if (changed === null) {
-    face = resolveChangedFiles();
+    /* ISSUE #6066：本仓的常态是「先改、再开分支、再提交」——站在 master 上（`HEAD` =
+     * `origin/master`）时，只看「基线相对 HEAD 动了什么」的改动面就是空的。这里必须
+     * 显式打开工作区，把「暂存/未暂存/未跟踪」并入，否则用户看到的清单会像「改动面
+     * 为空」被读成「什么都不用跑」。仍然两边都空才退 2（下面 `files.length === 0` 那一格）。 */
+    face = resolveChangedFiles({ includeWorkingTree: true });
   } else {
     if (changed.length === 0) {
       process.stderr.write(
