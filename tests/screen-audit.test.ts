@@ -5,7 +5,7 @@
  *
  * ① **清单派生**（读真仓库）—— 界面清单必须覆盖导航注册表里的**每一个**视图。
  *    它的失效形态是「新增一个视图而清单没跟上 ⇒ 那一屏从此不进审计面，而账面全绿」。
- * ② **五条探针**（纯函数）—— 每条探针都要「该报的报、不该报的不报」。
+ * ② **六条探针**（纯函数）—— 每条探针都要「该报的报、不该报的不报」。
  *    它们的失效形态是**误报**：一条只会误报的探针会被当成噪音，从此没人看它的输出。
  * ③ **口径**（报告文本 + 与既有判据对拍）—— 候选必须被标成候选（不是判决），
  *    且机器读数那一栏必须是既有判据的**原值**（不是另算一套）。
@@ -75,6 +75,7 @@ type AuditModule = {
   probeFocusRing: (src: string, rel: string) => Candidate[];
   probeIconSystem: (src: string, rel: string) => Candidate[];
   probeLongText: (src: string, rel: string) => Candidate[];
+  probePrimitiveOverride: (src: string, rel: string) => Candidate[];
   PROBES: Array<{ id: string }>;
   probeTouchTarget: (src: string, rel: string) => Candidate[];
   renderReport: (
@@ -132,6 +133,8 @@ function isAuditModule(value: unknown): value is AuditModule {
     typeof value.probeLongText === "function" &&
     "probeTouchTarget" in value &&
     typeof value.probeTouchTarget === "function" &&
+    "probePrimitiveOverride" in value &&
+    typeof value.probePrimitiveOverride === "function" &&
     "renderReport" in value &&
     typeof value.renderReport === "function" &&
     "stripCommentsKeepLines" in value &&
@@ -292,7 +295,39 @@ describe("探针 ③：触控目标尺寸（§3.16.2 第 10 条）", () => {
   });
 });
 
-describe("探针 ④：图标体系（§3.16.2 第 11 条）", () => {
+describe("探针 ④：基元档被 h-auto/p-0 吃掉（§3.16.2 第 10 条）", () => {
+  it("size=xs + h-auto ⇒ 候选", () => {
+    const found = audit.probePrimitiveOverride(
+      '<Button size="xs" className="h-auto rounded">重试</Button>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.rule).toBe("primitive-override");
+    expect(found[0]?.level).toBe("P1");
+  });
+
+  it("size=icon-* + p-0 ⇒ 候选", () => {
+    const found = audit.probePrimitiveOverride(
+      '<Button size="icon-xs" className={cn("rounded", "p-0")} onClick={noop}>x</Button>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  it("无 h-auto / p-0、或无基元 size ⇒ 不报", () => {
+    expect(
+      audit.probePrimitiveOverride('<Button size="xs" className="rounded">重试</Button>', "a.tsx"),
+    ).toEqual([]);
+    expect(
+      audit.probePrimitiveOverride('<Button className="h-auto p-0">重试</Button>', "a.tsx"),
+    ).toEqual([]);
+    expect(
+      audit.probePrimitiveOverride('<Button size="xs" className="p-0.5">重试</Button>', "a.tsx"),
+    ).toEqual([]);
+  });
+});
+
+describe("探针 ⑤：图标体系（§3.16.2 第 11 条）", () => {
   it("视图层手写 <svg> ⇒ 候选", () => {
     const found = audit.probeIconSystem("<svg><rect /></svg>", "a.tsx");
     expect(found).toHaveLength(1);
@@ -401,6 +436,7 @@ describe("分层：入口只编排，探针层与事实层各自独立（§12.6 
       "probeFocusRing",
       "probeIconSystem",
       "probeLongText",
+      "probePrimitiveOverride",
       "probeTouchTarget",
       "scanLiterals",
       "stripCommentsKeepLines",
@@ -410,9 +446,16 @@ describe("分层：入口只编排，探针层与事实层各自独立（§12.6 
     }
   });
 
-  it("入口的探针表就是声明层那一份（五条、顺序一致）", () => {
+  it("入口的探针表就是声明层那一份（六条、顺序一致）", () => {
     const ids = audit.PROBES.map((p) => p.id);
-    expect(ids).toEqual(["focus-ring", "empty-state", "touch-target", "icon-system", "long-text"]);
+    expect(ids).toEqual([
+      "focus-ring",
+      "empty-state",
+      "touch-target",
+      "primitive-override",
+      "icon-system",
+      "long-text",
+    ]);
     expect(ids).toEqual(probesModule.PROBES.map((p) => p.id));
   });
 

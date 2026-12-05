@@ -4,7 +4,7 @@
  * ## 它是什么
  *
  * §3.16.2 第 7–11 条（长文本看全 / 空错载三句话 / 焦点环 / 触控目标 / 图标体系）各给一条
- * **逐处**探针：命中处输出 `文件:行 + 证据 + 修法`，交给人确认后提单。
+ * **逐处**探针，另有「基元尺寸档被 `h-auto`/`p-0` 吃掉」：命中处输出 `文件:行 + 证据 + 修法`，交给人确认后提单。
  *
  * **候选不是判决** —— 探针命中的是「这一处值得人看一眼」，判级（P0–P3）仍归人 / agent。
  *
@@ -449,7 +449,44 @@ function probeTouchTarget(src, rel) {
 }
 
 /**
- * 探针 ④：图标体系（P2，§3.16.2 第 11 条）。
+ * 探针 ④：基元尺寸档被 `h-auto` / `p-0` 吃掉（P1，§3.16.2 第 10 条）。
+ *
+ * `size="xs"` / `size="icon-*"` 的 `<Button>` 本来已给 24px 底线；同一开标签又叠 `h-auto` 或 `p-0`，
+ * 在 Tailwind 里压过基元内部 `h-6` / `size-6`，把「用了基元档」在最终渲染里抹掉。
+ * 确定性静态判据：只看开标签、不按文件数猜、不误报到没有 `size` 基元档的按钮；**候选不是判决**。
+ * @param {string} src
+ * @param {string} rel
+ * @returns {Candidate[]}
+ */
+function probePrimitiveOverride(src, rel) {
+  /** @type {Candidate[]} */
+  const out = [];
+  for (const m of src.matchAll(/<Button\b/g)) {
+    const tag = openingTag(src, m.index);
+    const size = attributeValue(tag.text, "size").trim();
+    if (size !== "xs" && !size.startsWith("icon-")) {
+      continue;
+    }
+    const className = attributeValue(tag.text, "className");
+    const hasKiller = /(?<![\w.-])h-auto(?![\w.-])|(?<![\w.-])p-0(?![\w.-])/.test(className);
+    if (!hasKiller) {
+      continue;
+    }
+    out.push({
+      rule: "primitive-override",
+      level: "P1",
+      basis: "03 §3.16.2 第 10 条（触控目标 24×24 CSS px）+ ui/button 基元档不可被 h-auto/p-0 顶掉",
+      file: rel,
+      line: lineAt(src, m.index),
+      evidence: tag.text.replaceAll(/\s+/g, " ").slice(0, 160),
+      fix: "去掉 `h-auto` / `p-0`，让 `size=xs`(h-6) 或 `size=icon-*`(size-6/28) 生效；视觉小的开关用内层 span + `min-h-6 min-w-8`，不压基元。",
+    });
+  }
+  return out;
+}
+
+/**
+ * 探针 ⑤：图标体系（P2，§3.16.2 第 11 条）。
  *
  * 一套库（`lucide-react`）、尺寸档 16 / 20 / 24、线宽统一；视图层混手写 `<svg>` 就是漂移的开始。
  *
@@ -602,11 +639,12 @@ function probeLongText(src, rel) {
   return out;
 }
 
-/** 五条探针（顺序即报告里的顺序）。 */
+/** 六条探针（顺序即报告里的顺序）。 */
 const PROBES = [
   { id: "focus-ring", run: probeFocusRing },
   { id: "empty-state", run: probeEmptyState },
   { id: "touch-target", run: probeTouchTarget },
+  { id: "primitive-override", run: probePrimitiveOverride },
   { id: "icon-system", run: probeIconSystem },
   { id: "long-text", run: probeLongText },
 ];
@@ -623,6 +661,7 @@ module.exports = {
   probeFocusRing,
   probeIconSystem,
   probeLongText,
+  probePrimitiveOverride,
   probeTouchTarget,
   scanLiterals,
   stripCommentsKeepLines,
