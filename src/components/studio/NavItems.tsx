@@ -26,8 +26,10 @@ import {
   Sparkles,
   Terminal,
   Users,
+  Workflow,
 } from "lucide-react";
 
+import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import {
   projectSidebarTabConfig,
   sidebarTabModeOf,
@@ -98,26 +100,12 @@ export type NavItem = {
   viewLabel?: string;
 };
 
-/** 侧栏项统一使用的图标描边 + 尺寸。 */
-const ICON_PROPS = {
-  width: 22,
-  height: 22,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  /* SAFETY: 类型断言已复核 */
-  strokeLinecap: "round" as const,
-  /* SAFETY: 类型断言已复核 */
-  strokeLinejoin: "round" as const,
-};
-
 /** 侧栏底部「项目」分组入口（不作为顶部项，也不作为项目页签）。 */
 export const PROJECTS_ENTRY: NavItem = {
   id: "works",
   label: "项目",
   enabled: true,
-  icon: <Folder size={22} strokeWidth={1.8} />,
+  icon: <Folder size={20} />,
 };
 
 /**
@@ -129,13 +117,13 @@ export const NAV_ITEMS: Array<NavItem> = [
     id: "home",
     group: "create",
     label: "首页",
-    icon: <Home size={22} strokeWidth={1.8} />,
+    icon: <Home size={20} />,
   },
   {
     id: "models",
     group: "create",
     label: "模型",
-    icon: <Box size={22} strokeWidth={1.8} />,
+    icon: <Box size={20} />,
   },
   {
     /* 跨项目资产库（ISSUE #4868）：公共 / 项目两档归属 + 分类目录 +
@@ -145,7 +133,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "资产库",
     enabled: true,
-    icon: <AtSign size={22} strokeWidth={1.8} />,
+    icon: <AtSign size={20} />,
   },
   {
     /* 参考素材库（ISSUE #5331）：本地姿势 / 服装 / 人像三库的结构化浏览与三槽配方，
@@ -154,7 +142,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "参考素材库",
     enabled: true,
-    icon: <Images size={22} strokeWidth={1.8} />,
+    icon: <Images size={20} />,
   },
   {
     /* 角色库（ISSUE #5009）：跨项目的二次元角色档案池——详细描述 + 从描述
@@ -164,7 +152,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "角色库",
     enabled: true,
-    icon: <Users size={22} strokeWidth={1.8} />,
+    icon: <Users size={20} />,
   },
   {
     /* 风格库（ISSUE #5069）：同一份提示词套不同画风生图对比。画风数据复用
@@ -173,7 +161,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "风格库",
     enabled: true,
-    icon: <Palette size={22} strokeWidth={1.8} />,
+    icon: <Palette size={20} />,
   },
   {
     /* 角色脸库（ISSUE #5087）：动漫脸部形象提示词的可搜索库，支持一键复制
@@ -182,7 +170,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "脸库",
     enabled: true,
-    icon: <Smile size={22} strokeWidth={1.8} />,
+    icon: <Smile size={20} />,
   },
   {
     /* 服饰库（ISSUE #5125）：动漫服饰设计提示词库，与脸库 / 风格库同族的调研入口。 */
@@ -190,7 +178,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "服饰库",
     enabled: true,
-    icon: <Shirt size={22} strokeWidth={1.8} />,
+    icon: <Shirt size={20} />,
   },
   {
     /* 装饰库（ISSUE #5126）：角色配饰 / 装饰提示词库，与服饰库共用调研链路。 */
@@ -198,7 +186,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "装饰库",
     enabled: true,
-    icon: <Gem size={22} strokeWidth={1.8} />,
+    icon: <Gem size={20} />,
   },
   {
     /* 特效库（#5826）：CG / 游戏 / 2D 特效预设，首期打通 2D 关键帧与贴图的
@@ -207,14 +195,14 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "特效库",
     enabled: true,
-    icon: <Sparkles size={22} strokeWidth={1.8} />,
+    icon: <Sparkles size={20} />,
   },
   {
     id: "history",
     group: "operate",
     label: "历史",
     enabled: true,
-    icon: <History size={22} strokeWidth={1.8} />,
+    icon: <History size={20} />,
   },
   {
     id: "queue",
@@ -224,7 +212,7 @@ export const NAV_ITEMS: Array<NavItem> = [
      * 两个名字只让标题区多占一行（ISSUE #1423）。现在与 `label` 同字 —— 这一条
      * 就是「一屏只留一个名字」在代码里的落点，由 `viewLabel` 缺省来保证。 */
     enabled: true,
-    icon: <ListChecks size={22} strokeWidth={1.8} />,
+    icon: <ListChecks size={20} />,
   },
   {
     /* ComfyUI（ISSUE #1900）：**出图后端自己的屏** —— 运行状态、启动/关闭、打开查看、每次启动的日志。它从「设置 → 创作后端」搬出来独立成页：那边改**配置**（装在哪、什么端口），这边是**操作与观察**（配一次 vs 每次跑图前都要看一眼）。
@@ -233,7 +221,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "operate",
     label: "ComfyUI",
     enabled: true,
-    icon: <Server size={22} strokeWidth={1.8} />,
+    icon: <Server size={20} />,
   },
   {
     /* 设置：与历史 / 队列 / 控制台同形的**视图**，不是浮层。原先的全屏浮层（`SettingsOverlay`）会盖住页签条，「当前在设置里」只活在一个布尔值里：没有页签可关，也不能一边开着设置一边看别处。
@@ -244,7 +232,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     label: "设置",
     enabled: true,
     sidebarHidden: true,
-    icon: <Settings size={22} strokeWidth={1.8} />,
+    icon: <Settings size={20} />,
   },
   {
     /* UI 控件总览（ISSUE #3525/#3726/#3798）：开发者的基元对照页。原先走独立路由
@@ -257,7 +245,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     label: "UI 控件总览",
     enabled: true,
     sidebarHidden: true,
-    icon: <Blocks size={22} strokeWidth={1.8} />,
+    icon: <Blocks size={20} />,
   },
   {
     /* 名字从「流程」改成「工作流库」（ISSUE #1847）：主页那张功能卡一直写的是
@@ -267,13 +255,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "operate",
     label: "工作流库",
     enabled: true,
-    icon: (
-      <svg {...ICON_PROPS}>
-        <rect height="7" rx="1.5" width="7" x="3" y="3" />
-        <rect height="7" rx="1.5" width="7" x="14" y="14" />
-        <path d="M10 6.5h4a3 3 0 013 3v4.5" />
-      </svg>
-    ),
+    icon: <Workflow size={20} />,
   },
   {
     /* 模型适配：与「工作流库」相邻而不是与「模型」相邻 —— 契约口清单是工作流库配落点的
@@ -284,7 +266,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "configure",
     label: "模型适配",
     enabled: true,
-    icon: <Cable size={22} strokeWidth={1.8} />,
+    icon: <Cable size={20} />,
   },
   {
     /* 测试模型能力（#3590）：紧跟「模型适配」—— 这页消费的正是适配器配出来的
@@ -294,7 +276,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "configure",
     label: "测试模型",
     enabled: true,
-    icon: <FlaskConical size={22} strokeWidth={1.8} />,
+    icon: <FlaskConical size={20} />,
   },
   {
     /* 模式契约：与工作流库页头那枚「模式契约」按钮同图标 —— 同一件事在两处出现时
@@ -303,7 +285,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "configure",
     label: "模式契约",
     enabled: true,
-    icon: <Puzzle size={22} strokeWidth={1.8} />,
+    icon: <Puzzle size={20} />,
   },
   {
     /* 控制台（ISSUE #1327）：跑质量门禁 / db:push / git 查询这类「本来要另开一个
@@ -315,7 +297,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "configure",
     label: "控制台",
     enabled: true,
-    icon: <Terminal size={22} strokeWidth={1.8} />,
+    icon: <Terminal size={20} />,
   },
   {
     /* 项目主页放在页签第一位：它是进入项目后的落点（此前直接落画布，
@@ -326,45 +308,39 @@ export const NAV_ITEMS: Array<NavItem> = [
     label: "主页",
     enabled: true,
     projectScoped: true,
-    icon: <Home size={22} strokeWidth={1.8} />,
+    icon: <Home size={20} />,
   },
   {
     id: "canvas",
     label: "画布",
     enabled: true,
     projectScoped: true,
-    icon: (
-      <svg {...ICON_PROPS}>
-        <rect height="18" rx="2" width="18" x="3" y="3" />
-        <path d="M3 9h18M9 21V9" />
-        <circle cx="15" cy="15" r="2" />
-      </svg>
-    ),
+    icon: <CanvasGlyph size={20} />,
   },
   {
     id: "workshop",
     label: "工坊",
     projectScoped: true,
-    icon: <BookOpen size={22} strokeWidth={1.8} />,
+    icon: <BookOpen size={20} />,
   },
   {
     id: "library",
     label: "资源库",
     projectScoped: true,
-    icon: <FolderOpen size={22} strokeWidth={1.8} />,
+    icon: <FolderOpen size={20} />,
   },
   {
     id: "outputs",
     label: "产出",
     enabled: true,
     projectScoped: true,
-    icon: <ImageIcon size={22} strokeWidth={1.8} />,
+    icon: <ImageIcon size={20} />,
   },
   {
     id: "film",
     label: "成片",
     projectScoped: true,
-    icon: <Film size={22} strokeWidth={1.8} />,
+    icon: <Film size={20} />,
   },
   PROJECTS_ENTRY,
 ];

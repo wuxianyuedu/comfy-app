@@ -191,7 +191,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
             {uploading ? (
               <Spinner className="size-4" />
             ) : (
-              <Plus data-icon="inline-start" size={16} strokeWidth={1.8} />
+              <Plus data-icon="inline-start" size={16} />
             )}
           </Button>
         </Hint>

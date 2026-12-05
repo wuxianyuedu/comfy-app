@@ -144,7 +144,7 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel>应用</DropdownMenuLabel>
                 <DropdownMenuItem onClick={onOpenSettings}>
-                  <Settings strokeWidth={1.8} />
+                  <Settings size={16} />
                   设置
                 </DropdownMenuItem>
                 {/* 启动耗时时间线（#4522 / #5420）：入口落点可配。收进右上角菜单时
@@ -156,7 +156,7 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
                       setTimingsOpen(true);
                     }}
                   >
-                    <Timer strokeWidth={1.8} />
+                    <Timer size={16} />
                     启动耗时
                   </DropdownMenuItem>
                 ) : null}
@@ -165,7 +165,7 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
                   点一下报「未启用」。快捷键 ⌘/Ctrl+Shift+I 与 F12 同判据。 */}
                 {devtools.available ? (
                   <DropdownMenuItem onClick={devtools.open}>
-                    <Bug strokeWidth={1.8} />
+                    <Bug size={16} />
                     开发者工具
                   </DropdownMenuItem>
                 ) : null}

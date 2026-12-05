@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 // ── 角色定妆照区块（规范 17 §17.2 第③层：只渲染 + 上抛）────────────────────
 // 定妆照 = 按角色提示词生成的「人物基准图」，后续分镜图以它作参考图。
 // 一次生图常常不满意，故本区块保留历次结果（本地 / 远端 / 外部导入）供挑选，
@@ -346,7 +347,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                   size="icon-xs"
                   variant="ghost"
                 >
-                  ✕
+                  <X aria-hidden className="size-4" data-icon="inline-start" />
                 </Button>
               </div>
             );

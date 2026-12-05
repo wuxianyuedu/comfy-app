@@ -17,6 +17,8 @@
  * 都由 props 给出，动作失败时的提示由父级统一落在一个错误位上。
  */
 
+import { X } from "lucide-react";
+
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -160,7 +162,7 @@ export function ProviderModelRow({
               size="icon-xs"
               variant="ghost"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </Hint>
         )}

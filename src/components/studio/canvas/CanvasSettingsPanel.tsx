@@ -1,9 +1,12 @@
 "use client";
+
 /* ── 画布设置面板（右侧抽屉，宽 340px） ──
  * 由 <CanvasSettingsButton> 打开；按 Esc、点遮罩或点 × 都会关闭。
  * 状态经 props 传入（settings / update / reset），本组件不持有存储 ——
  * 唯一事实源在 `hooks/use-canvas-settings.ts`。
  */
+import { Settings, X } from "lucide-react";
+
 import type { ReactNode } from "react";
 
 import { fixed } from "~/lib/number-format";
@@ -54,9 +57,7 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
         {/* Header bar */}
         <div className="border-border-strong flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="text-[15px]">
-              ⚙
-            </span>
+            <Settings aria-hidden className="size-4" />
             <span className="text-ink-bright truncate text-[12.5px] font-semibold tracking-wide">
               画布设置
             </span>
@@ -71,7 +72,7 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
             size="icon-xs"
             variant="outline"
           >
-            ✕
+            <X aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         </div>
 

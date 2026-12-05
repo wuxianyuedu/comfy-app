@@ -3,6 +3,7 @@
  * DATA MERGE：本地 `workflowIO` 只带勾选时的身份字段，`detailIOMap` 是服务端富化（type/defaultValue/nodeTitle/multiline）；每个 key 先取富化条目、再叠加本地条目 —— 本地是作者编辑态的唯一事实源（label/value/required/seedMode/modes 的未保存修改都在上面，必须整体透传）。显示名以本地 label 为准，回退顺序见 `io-exposure.ts`（子工作流封装节点的富化名会落到包装槽位名 `value_1`，与画布业务名对不上）。位置：右上角，占满画布高度，`z-canvas-max`（规范 16 §16.2.5）。 */
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
 import {
@@ -240,7 +241,7 @@ export function WorkflowIoPreviewPanel({
               size="icon-xs"
               variant="outline"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </Hint>
         </div>

@@ -24,7 +24,7 @@
 
 import { useState } from "react";
 
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
@@ -125,7 +125,7 @@ export function ProviderModelDialog({
               size="icon-sm"
               variant="ghost"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </div>
 

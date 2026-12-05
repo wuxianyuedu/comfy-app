@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 /**
  * 「新建供应商」弹窗（规范 17 §17.2 第③层，#3501）。
  *
@@ -48,7 +49,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
               size="icon-sm"
               variant="ghost"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </div>
 
