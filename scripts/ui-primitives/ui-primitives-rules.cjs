@@ -25,9 +25,12 @@ const RULE_PARTS = [
   /* P88 单列一片：host 元素原生 `title=`（#3681 出口 A）—— P87 那一片的余量同样
    * 不够再装一条判据进来，按追加于尾部的同一切法。 */
   require("./ui-primitives-rules-p88.cjs"),
-  /* P89 单列一片：本仓基元组件原生 `title=`（#6117）—— P82 只认 `<Button>`、
-   * P88 只认小写 host 标签，中间的基元组件层此前没有判据。 */
+  /* P89 单列一片：字面字号 text-[<数字>px]（#6110）—— 同一编号区间的余量不够，
+   * 继续按「追加在尾部」的既有切法。 */
   require("./ui-primitives-rules-p89.cjs"),
+  /* P90 单列一片：本仓基元组件原生 `title=`（#6117）—— P82 只认 `<Button>`、
+   * P88 只认小写 host 标签，中间的基元组件层此前没有判据。 */
+  require("./ui-primitives-rules-p90.cjs"),
 ];
 
 /** 判据定义的合并表。键序 = 分片的拼接顺序，`Object.keys(RULES)` 的顺序被

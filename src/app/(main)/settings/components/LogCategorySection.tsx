@@ -55,7 +55,7 @@ export function LogCategorySection() {
         （文件照常记录，仅面板隐藏），按来源筛选时也会跳过被关掉的分类。改动即时生效、
         无需重启，并自动记住。
       </p>
-      <div className="text-ink/90 mb-2 text-sm font-medium">显示的日志来源</div>
+      <h3 className="text-ink mb-2 text-sm font-semibold">显示的日志来源</h3>
       <ul className="flex flex-col gap-1">
         {LOG_CATEGORY_FILTERS.map((category) => {
           const on = enabled[category] !== false;
@@ -86,7 +86,7 @@ export function LogCategorySection() {
 
       {/* 行距与元信息列（ISSUE #4567）：同样是「即时生效 + 自动记住」的显示偏好。 */}
       <div className="border-border-subtle mt-4 border-t pt-4">
-        <div className="text-ink/90 text-sm font-medium">日志行距</div>
+        <h3 className="text-ink text-sm font-semibold">日志行距</h3>
         <p className="text-muted-foreground mt-0.5 mb-3 text-xs leading-relaxed">
           日志项之间的间隔大小；改动即时生效并自动记住。
         </p>
@@ -120,7 +120,7 @@ export function LogCategorySection() {
           ))}
         </RadioGroup>
         <div className="border-border-subtle mt-4 border-t pt-4">
-          <div className="text-ink/90 text-sm font-medium">显示元信息列</div>
+          <h3 className="text-ink text-sm font-semibold">显示元信息列</h3>
           <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
             行头的时刻、级别、位置与来源。想框选复制多条纯正文时可以关掉；
             面板右上角的眼睛按钮也能随时切。

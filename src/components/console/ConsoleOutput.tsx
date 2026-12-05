@@ -256,7 +256,7 @@ export function ConsoleOutput({
           perLine ? (
             <pre
               className={cn(
-                "text-ink-strong font-mono text-[12.5px] leading-relaxed",
+                "text-ink-strong font-mono text-xs leading-relaxed",
                 wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
               )}
             >
@@ -301,7 +301,7 @@ export function ConsoleOutput({
           ) : (
             <pre
               className={cn(
-                "text-ink-strong font-mono text-[12.5px] leading-relaxed",
+                "text-ink-strong font-mono text-xs leading-relaxed",
                 wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
               )}
             >
@@ -313,7 +313,7 @@ export function ConsoleOutput({
           <div
             aria-label="等待输出"
             className={cn(
-              "text-ink-strong font-mono text-[12.5px] leading-relaxed",
+              "text-ink-strong font-mono text-xs leading-relaxed",
               wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
             )}
             role="status"
@@ -341,7 +341,7 @@ export function ConsoleOutput({
       {verdict !== null && verdict !== "" && (
         <div
           className={cn(
-            "flex shrink-0 items-center gap-2 border-t px-4 py-2 text-[12.5px]",
+            "flex shrink-0 items-center gap-2 border-t px-4 py-2 text-xs",
             stopped
               ? "border-border bg-warning/10 text-warning-strong"
               : verdictOk

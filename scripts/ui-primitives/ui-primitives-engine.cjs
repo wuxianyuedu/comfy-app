@@ -534,7 +534,7 @@ function countHostTitle(text) {
   return res;
 }
 
-/** P89 的锚点：本仓基元组件里会**把 `title` 透传到 DOM** 的那批。
+/** P90 的锚点：本仓基元组件里会**把 `title` 透传到 DOM** 的那批。
  *
  * 必须**逐个列出**，不能按前缀 / 目录猜：`EmptyState title=` / `ConfirmDialog title=`
  * / `GroupHeading title=` 这些是组件自有 prop（渲染成可见标题或结构），不是原生
@@ -567,7 +567,7 @@ const TITLE_PRIMITIVE_RE = new RegExp(
   "g",
 );
 
-/** 扫本仓基元组件（`TITLE_PRIMITIVE_TAGS`）上的原生 `title=`（P89）。
+/** 扫本仓基元组件（`TITLE_PRIMITIVE_TAGS`）上的原生 `title=`（P90）。
  *
  * 与 `countButtonTitle` / `countHostTitle` 同一口径（剥注释 → 平衡扫描属性段 →
  * 整名匹配 → 五档判定，`violations = static + dynamic`）。P82 只认 `<Button>`、

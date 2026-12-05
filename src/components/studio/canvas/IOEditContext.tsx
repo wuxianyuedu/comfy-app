@@ -87,8 +87,8 @@ export function NodeIdChip({ nodeId, variant }: { nodeId: string; variant: "node
         aria-label={`查看节点 #${nodeId} 的原始 JSON 数据`}
         className={
           variant === "subgraph"
-            ? "nodrag nopan group border-primary-400/40 bg-primary-500/10 text-primary-strong hover:border-primary-300/70 hover:bg-primary-500/25 focus:ring-primary-400/40 inline-flex h-auto shrink-0 cursor-pointer items-center gap-0.5 rounded px-1 font-mono text-[9.5px] font-semibold tracking-wider uppercase focus:ring-1 focus:outline-none"
-            : "nodrag nopan group border-info/45 bg-info/15 text-info-strong hover:border-info/70 hover:bg-info/25 focus:ring-info/40 inline-flex h-auto shrink-0 cursor-pointer items-center gap-0.5 rounded px-1 font-mono text-[9.5px] font-semibold focus:ring-1 focus:outline-none"
+            ? "nodrag nopan group border-primary-400/40 bg-primary-500/10 text-primary-strong hover:border-primary-300/70 hover:bg-primary-500/25 focus:ring-primary-400/40 text-3xs inline-flex h-auto shrink-0 cursor-pointer items-center gap-0.5 rounded px-1 font-mono font-semibold tracking-wider uppercase focus:ring-1 focus:outline-none"
+            : "nodrag nopan group border-info/45 bg-info/15 text-info-strong hover:border-info/70 hover:bg-info/25 focus:ring-info/40 text-3xs inline-flex h-auto shrink-0 cursor-pointer items-center gap-0.5 rounded px-1 font-mono font-semibold focus:ring-1 focus:outline-none"
         }
         data-node-id-chip={nodeId}
         data-variant={variant}

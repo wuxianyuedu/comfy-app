@@ -137,20 +137,20 @@ ui/（工具生成，界面源码）        ← 尽量不碰
 不许升）→ 清零后升为硬闸（恒为 0）**。顺序不能反：把硬闸建在看不见的存量上，就是
 P82 那次「基线写着 78、真存量 157」的形态。
 
-**当前状态：88 条判据全部是硬闸**（`HARD_GATE_RULES`），棘轮基线 `total` 为 0。
+**当前状态：89 条判据全部是硬闸**（`HARD_GATE_RULES`），棘轮基线 `total` 为 0。
 棘轮这条路径**不是死代码** —— 它是**新引入判据的起步形态**：新判据一上来通常有存量，
 先冻结、清完再升硬闸。`--update` 因此只有一种合法用途：给旧基线里从未出现过的
 rule id 登记起点；任何「已有 rule id 上升」都直接拒绝，硬闸未清零时连登记都不给。
 
 ```bash
-pnpm ui:primitives            # 检查（88 条硬闸须为 0；pre-commit D 组「UI 基元复用棘轮」）
+pnpm ui:primitives            # 检查（89 条硬闸须为 0；pre-commit D 组「UI 基元复用棘轮」）
 pnpm ui:primitives:report     # 只出清单（排批次用，不判失败）
 node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据登记起点
 ```
 
 ##### 16.2.3.1 分层：预计算层 + 判据分档（ISSUE #1747）
 
-这一节回答「这样一个 88 条判据、4800 行的脚本能不能分层」。**「分层」有三种含义，
+这一节回答「这样一个 89 条判据、4800 行的脚本能不能分层」。**「分层」有三种含义，
 只有一种能省时间**，所以先说清哪一种是哪一种：
 
 | 含义                                             | 能不能省 | 为什么                                                                                                                                                                                                               |
@@ -170,7 +170,7 @@ node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据
 实测（1070 份源文件 · 8 核 · 本机）：逐条现剥 **8.6s** / 单文件算一次 **0.4s**；
 整脚本墙钟 **5.1–5.5s → 0.84–0.87s**（约 6 倍）。
 
-**② 判据分档**（`RULE_TIER_IDS`）：把 88 条按「它守的那件事稳不稳」分成两档 ——
+**② 判据分档**（`RULE_TIER_IDS`）：把 89 条按「它守的那件事稳不稳」分成两档 ——
 轴是**出口的稳定度**，不是「代码在哪个目录」：
 
 - **CORE（基元层，80 条）** —— 答「视图层有没有绕过那个已经建好的基元」：出口是
@@ -181,7 +181,7 @@ node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据
   形态还会随业务调整。这一档是**新增判据的入口**：先在这里冻结、清完升硬闸。
 
 **分档不放松任何判据**：两档都是硬闸、都要跑。它只做两件事 ——
-`--report` 与失败输出**按档分组**（88 条一眼看得出「响的是哪一层」），以及
+`--report` 与失败输出**按档分组**（89 条一眼看得出「响的是哪一层」），以及
 **分档本身受机器约束**：每条 rule id 必须**恰好**落在一档里，新增判据忘记登记时
 `tierProblems()` 直接报错（`--report` 少列一条、失败输出漏掉它的形态是**静默**的，
 与 §13.5.12「判据在场 ≠ 判据在跑」同族 —— 这里判的是「判据在场 ≠ 判据被分类」）。
@@ -271,11 +271,12 @@ pnpm ui:primitives:report   # 按档分组出清单（CORE / SURFACE 两段）
 | **P86**     | 视图层手搓「`h1` + 副说明 + 右侧动作组」的屏级页头（**形态锚**：`.u-title-page` 的标题与 `mt-1 text-sm` 的副说明**在同一段窗口内同现**；色类不进锚，见 §16.2.4.73）                                                                  | `~/components/ui/page-header` 的 `PageHeader`（标题从 `pageHeaderTitle(view)` 取，一屏不许有第二个名字）（见 §16.2.4.73）                                                                                       |
 | **P87**     | 整块容器自带背景模糊（卡片 / 弹窗 / 浮层 / 抽屉；贴边条按行内形状放行）                                                                                                                                                              | 整块不透明、撤 `backdrop-blur`：它下面是一层遮罩或静止页面，模糊 0 像素效果却整树多一个图层。贴边条（顶栏 / 页脚 / 状态栏）**留模糊、去半透**（见规范 03 §3.13）                                                |
 | **P88**     | 视图层 host 元素用原生 `title=`（`<span>` / `<div>` / `<p>` / `<code>` / `<kbd>` …；`iframe` / `object` / `embed` 与 SVG `<title>` 豁免——前者是无障碍强制项、后者是合法落点）                                                        | `~/components/ui/hint` 的 `<Hint label=…>`（Base UI Tooltip，走设计 token、主题化）—— 与 P82 `<Button>` 的出口同一件东西（shadcn composition.md「悬停说明走 Tooltip、不走原生 title」）（见 §16.2.4.77）        |
-| **P89**     | 本仓基元组件用原生 `title=`（`TITLE_PRIMITIVE_TAGS` **逐个列出**：`Toggle` / `Checkbox` / `Badge` / `ListBadge` / `PopoverTrigger` / `SelectTrigger` / `SelectPrimitive.Trigger` / `FieldLabel` / `Textarea` / `ToggleGroupItem`；`EmptyState title=` 这类组件自有 prop 不列） | 同 P82/P88：`~/components/ui/hint` 的 `<Hint label=…>`；别的触发器在内、`<Hint>` 在外（见 §16.2.4.79）                                                                                                             |
+| **P89**     | 字面字号 `text-[<数字>px]`（`text-[12.5px]` / `text-[15px]` 这类任意值）                                                                                                                                                            | 走 globals.css 的既有字号档（`text-4xs` / `text-3xs` / `text-2xs` / `text-xs` / `text-sm` / `.u-title` …）；要新档先加命名 token，不在调用点写 px                                                                |
+| **P90**     | 本仓基元组件用原生 `title=`（`TITLE_PRIMITIVE_TAGS` **逐个列出**：`Toggle` / `Checkbox` / `Badge` / `ListBadge` / `PopoverTrigger` / `SelectTrigger` / `SelectPrimitive.Trigger` / `FieldLabel` / `Textarea` / `ToggleGroupItem`；`EmptyState title=` 这类组件自有 prop 不列） | 同 P82/P88：`~/components/ui/hint` 的 `<Hint label=…>`；别的触发器在内、`<Hint>` 在外（见 §16.2.4.80）                                                                                                             |
 
 **「引入时的起点」不同，不是「性质」不同**：P1/P2/P3 落地时视图里摆着 408 / 10 / 40
 处存量，只能先冻结成棘轮逐批降；P4 之后的大多数判据引入时那个形态已经是 0
-（同批一起清零），所以一上来就是硬闸。**两者现在终点重合：88 条全部是硬闸**。
+（同批一起清零），所以一上来就是硬闸。**两者现在终点重合：89 条全部是硬闸**。
 逐条的名字与实时计数看 `pnpm ui:primitives:report` —— 正文与脚本都不再抄一份清单：
 脚本里那份手写的「P4 自绘滚动条 / … / P66 重入闸门」名字表就漂过一回（写着 66，
 判据早已到 83，而升闸的 12 条一个都没被提到）。
@@ -6262,7 +6263,7 @@ prop、注释里的 `title=`、spread 展开（unknown 单列人工抽查）都�
 落地后四处的归属：`use-character-library` / `use-asset-library` / `use-markdown-html`
 / `json-viewer` 接值侧地基；`use-style-library` / `use-material-library` 接加载型出口。
 
-#### 16.2.4.79 基元组件层也归「原生 `title=`」治理线（ISSUE #6117 · P89）
+#### 16.2.4.80 基元组件层也归「原生 `title=`」治理线（ISSUE #6117 · P90）
 
 同一条治理线此前有两个锚点：P82 只认 `<Button`、P88 只认小写 host 标签。两者之间
 的**基元组件层**没有判据 —— `<Toggle>` / `<Checkbox>` / `<Badge>` / `<PopoverTrigger>`
@@ -6278,7 +6279,7 @@ capitalized 组件是有意的（静态判据分不清组件自有 `title` prop 
    不再收 `title` prop，改为调用点 `<Hint label=…>` 包住；`SelectMenu` / `MultiModeSelect`
    / `OptionListPopover` / `SeedModeButton` 保留对外的 `title` / `triggerTitle` 参数，
    但内部改成包 `<Hint>`，DOM 上不再出现原生 `title`。
-2. **补 P89**：锚点是 `scripts/ui-primitives/ui-primitives-engine.cjs` 的
+2. **补 P90**：锚点是 `scripts/ui-primitives/ui-primitives-engine.cjs` 的
    `TITLE_PRIMITIVE_TAGS` —— **逐个列出的基元组件名单**，不是按 `<[A-Z]` 前缀猜。
    这样 `<Toggle title=…>` 命中，而 `<EmptyState title=…>` / `<ConfirmDialog title=…>`
    这类组件自有 prop 不命中（正/反用例在 `tests/check-ui-primitives.test.ts`）。

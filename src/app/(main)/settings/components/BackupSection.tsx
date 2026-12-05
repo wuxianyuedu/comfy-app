@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { displayValue } from "~/lib/display-value";
@@ -262,9 +263,11 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
           就会导入到备份清单；同名不覆盖。
         </p>
         <div className="flex items-center gap-2">
-          <input
+          {/* 走 `ui/input` 基元（#6108）：焦点与错误态由基元统一，不再手写一条
+              不生效的 `focus-visible:ring-ring/50`（只给环色、没给环宽）。 */}
+          <Input
             aria-label="备份目录路径"
-            className="border-input bg-background text-ink placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-8 min-w-0 flex-1 rounded-lg border px-2.5 text-sm outline-none"
+            className="min-w-0 flex-1"
             onChange={(event) => {
               setImportDir(event.target.value);
             }}

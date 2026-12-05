@@ -2339,12 +2339,13 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(workflow).toMatch(/^ {6}pr_number:$/m);
     expect(workflow).toMatch(/^ {6}relay_scope:$/m);
     expect(workflow).toMatch(/^ {6}run_id:$/m);
-    /* ISSUE #6124：这两枚过去读 `github.event.inputs.*` —— 那个键**只在
-     * `workflow_dispatch` 上存在**，在 `repository_dispatch` / `push` 上求值即被判
+    /* ISSUE #6124 / #6133：这两枚过去读 `github.event.inputs.*` —— 那个键只在
+     * `workflow_dispatch` 上存在，在 `repository_dispatch` 上求值即被判
      * 「Unrecognized named-value」，整个 workflow 校验不过（= GA 侧 pr-gate 根本不存在，
-     * 而 CNB 侧一点红都不会出现）。所以钉两件：① 走 `inputs.*`；② 全文件**不许**再出现
-     * `github.event.inputs` 这个面 —— 它是本单那类「静默瘫痪」的唯一入口
-     * （注释里提它不算违反，所以判据是正则而不是「整篇不许出现这几个字」）。 */
+     * 而 CNB 侧只看自己的流水线，一点红都不会出现）。判据收在 relay step 的 env 里
+     * （见本文件末尾那两条断言）：形状**不是**字面「只读 `inputs.*`」，而是「先按事件
+     * 分形态、自动档读 payload 那一侧」—— 只写 `inputs.*` 在 #6133 的现场同样整份
+     * 不合法（`inputs` 上下文在 `repository_dispatch` 上不存在）。 */
     /* ISSUE #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
      * **在自动档上恒取空串** —— `inputs` 这个键在 repository_dispatch 上也存在
      * （值是空串），而 `||` 只在 null / false 时才短路。所以这里钉的是「先按事件
@@ -2398,15 +2399,30 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
     expect(jobBlock).toContain("continue-on-error: true");
     expect(cnb).toContain("name: GA 判决回调（骨架·休眠）");
-    /* ISSUE #6124：这两枚过去读 `github.event.inputs.*` —— 那个键**只在
-     * `workflow_dispatch` 上存在**，在 `repository_dispatch` / `push` 上求值即被判
-     * 「Unrecognized named-value」，整个 workflow 校验不过（= GA 侧 pr-gate 根本不存在，
-     * 而 CNB 侧只看自己的流水线，一点红都不会出现）。判据收在**这一个 step 的 env 里**：
-     * 注释里提这个名字是说明不是用法；别的 step 上那几处（`ref:` / `MIRROR_*`）读的是
-     * `head_sha` 这类「手动档确实要带」的输入，另一件事，不替它们改判据。 */
+    /* ISSUE #6124 / #6133：relay step 的两枚按需 input。钉的是**排除面 + 接线**，
+     * 不钉字面形状 —— #6124 把这条钉成了「只读 `inputs.*`」，而那正是 #6133 的病灶：
+     * `inputs` 上下文在 `repository_dispatch` 上不存在，整份 workflow 校验不过 ⇒
+     * GA 侧永远不建 run，CNB 侧一点红都不出现（静默瘫痪）。所以这里判三件：
+     *   ① 不许再出现已废弃的 `github.event.inputs`（正则判，注释里提名字不算违反）；
+     *   ② 两枚**都按事件分形态**，且短路一侧是 `repository_dispatch`（自动档）；
+     *   ③ 按需档仍读 `inputs.*`（`||` 右侧），语义没被吞掉。 */
+    const relayInputs = {
+      GA_LOG_SCOPE: /^ {10}GA_LOG_SCOPE: .*$/mu.exec(relayStep)?.[0] ?? "",
+      GA_LOG_RUN_ID: /^ {10}GA_LOG_RUN_ID: .*$/mu.exec(relayStep)?.[0] ?? "",
+    };
     expect(relayStep).not.toMatch(/\$\{\{[^}\n]*github\.event\.inputs/u);
-    expect(relayStep).toContain("GA_LOG_SCOPE: ${{ inputs.relay_scope || '' }}");
-    expect(relayStep).toContain("GA_LOG_RUN_ID: ${{ inputs.run_id || '' }}");
+    for (const [name, line] of Object.entries(relayInputs)) {
+      expect(line, `${name} 不在 relay step 的 env 里`).not.toBe("");
+      /* 自动档短路：`inputs` 上下文在 `repository_dispatch` 上不存在，必须由
+       * `github.event_name` 先分流，否则整份 workflow 在唯一的自动触发面上不合法。 */
+      expect(line, `${name} 没有先判 github.event_name`).toContain(
+        "github.event_name == 'repository_dispatch'",
+      );
+      /* 按需档的取值口仍是 `inputs.*`（写 `event.inputs` 就是又回到本单的病灶）。 */
+      expect(line, `${name} 的按需档没读 inputs.*`).toContain("inputs.");
+    }
+    expect(relayInputs.GA_LOG_SCOPE).toContain("inputs.relay_scope");
+    expect(relayInputs.GA_LOG_RUN_ID).toContain("inputs.run_id");
   });
 
   it("Python 探测入口被登记在 env 里，且真的在盘上", () => {

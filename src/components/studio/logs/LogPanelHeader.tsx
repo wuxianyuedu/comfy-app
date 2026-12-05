@@ -91,9 +91,7 @@ export function LogPanelHeader(input: {
           <FileText className="text-primary-strong shrink-0" size={16} />
           {/* 标题不可换行：换行会把行头撑高、把下面的筛选器挤成竖排单字
           （窄窗口下实测就是这样）。宽度不够时宁可让别的元素让它。 */}
-          <span className="text-ink-bright text-[15px] font-semibold whitespace-nowrap">
-            应用日志
-          </span>
+          <span className="text-ink-bright u-title whitespace-nowrap">应用日志</span>
           {/* 总数徽标（设计稿「日志面板 · 重设计」）：当前筛选命中的总条数，
           与页脚「匹配 N 条」同口径（同一份 filteredLogs）。分档计数仍在级别
           按钮上（同一份 `originCounts`），两处数字各管一层、不互相复述。 */}

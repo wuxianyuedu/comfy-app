@@ -33,6 +33,7 @@ import { DataLocationBadge } from "~/components/data-location/DataLocationBadge"
 import { cn } from "~/lib/utils";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
+import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
 import { ContractFormPreview } from "./ContractFormPreview";
 import { ContractHistoryControls } from "./ContractHistoryControls";
@@ -82,14 +83,16 @@ export function ModeContractEditorView({
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-        {/* 左栏：分类树（自己的滚动条，不推正文）。 */}
-        <nav
-          aria-label="模式契约导航"
-          className="border-border-subtle bg-surface-1/60 custom-scrollbar w-56 shrink-0 overflow-y-auto rounded-xl border p-3"
+        {/* 左栏：分类树（自己的滚动条，不推正文）。
+            外壳与模型适配屏同一份 `SideNavShell`（#6108）。 */}
+        <SideNavShell
+          heading={
+            /* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
+                后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */
+            <SectionLabel>选择要配置的模式</SectionLabel>
+          }
+          label="模式契约导航"
         >
-          {/* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
-              后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */}
-          <SectionLabel>选择要配置的模式</SectionLabel>
           <ModeContractModeNav
             activeMode={mode}
             onBatchApply={(modes) => {
@@ -105,7 +108,7 @@ export function ModeContractEditorView({
             unsavedMode={controller.dirty ? mode : null}
             usage={usage}
           />
-        </nav>
+        </SideNavShell>
 
         {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
         <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">

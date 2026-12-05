@@ -191,7 +191,7 @@ function LogToolbar({
       <span
         className={
           full
-            ? "text-ink flex min-w-0 items-center gap-2 text-[15px] font-semibold"
+            ? "text-ink flex min-w-0 items-center gap-2 text-sm font-semibold"
             : "text-ink/80 flex min-w-0 items-center gap-2 text-sm font-medium"
         }
       >

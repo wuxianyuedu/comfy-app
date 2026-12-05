@@ -466,6 +466,10 @@
   --color-scrim: rgb(0 0 0 / 0.7); /* 模态遮罩（见 @theme 里那颗 token 的说明）*/
   --color-subtle: #1f1f22;
   --color-border: #262628;
+  /* 暗色档 `border` 与 `border-strong` 同值（#262628）：这里**没有**强弱差，
+     所以两者都不许拿来当焦点指示或「强调」信号（#6111）—— 焦点一律走品牌色
+     `ring`（`ui/input` 的 `focus-visible:border-ring` 就是这一档）。要真正拉开
+     强弱，先改数值并复核所有读 `border-strong` 的分隔线。 */
   --color-border-subtle: rgb(255 255 255 / 0.06);
   --color-ink: #ededf2;
   --color-primary-soft: #251d40;

@@ -5394,10 +5394,10 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   });
 
   test("P83 只管屏级标题：h2 / h3 的多档微排版不入本条", ({ repo }) => {
-    /* 区块级标题刻意保留 11–14px 的几档，并成一档会压平层次；判据越界就会
-     * 逼下一个人拆掉合理的排版去迎合机器。样本取 12.5px —— 它是调用点**还在用**的
-     * 一档字面量：拿一枚已退役的值当样本，这行源码自己就会变成产物里那条死规则的唯一
-     * 出处（Tailwind 的源扫描连 `tests/**` 一起读，实测过；口径见 03 §3.6.2）。 */
+    /* 区块级标题刻意保留几档微排版，并成一档会压平层次；判据越界就会
+     * 逼下一个人拆掉合理的排版去迎合机器。字号样本用已有档 `text-xs`：
+     * P89 硬闸拦字面 `text-[Npx]`，拿一枚字面量当样本这行源码自己就会红
+     *（Tailwind 的源扫描连 `tests/**` 一起读，口径见 03 §3.6.2）。 */
     repo.write(
       "src/components/studio/P83Sections.tsx",
       [
@@ -5405,7 +5405,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
         "  return (",
         "    <>",
         '      <h2 className="text-sm font-semibold">筛选</h2>',
-        '      <h3 className="text-[12.5px] font-semibold tracking-wider">节点</h3>',
+        '      <h3 className="text-xs font-semibold tracking-wider">节点</h3>',
         "    </>",
         "  );",
         "}",
@@ -5858,7 +5858,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     expect(code, output).toBe(0);
   });
 
-  /* ── P89「本仓基元组件用原生 `title=`」（硬闸，ISSUE #6117）
+  /* ── P90「本仓基元组件用原生 `title=`」（硬闸，ISSUE #6117）
    * P82 只认 `<Button>`、P88 只认小写 host 标签，中间的基元组件层
    * （`<Toggle>` / `<Badge>` / `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` …）
    * 此前没有判据。锚点是**逐个列出的** `TITLE_PRIMITIVE_TAGS`，不是按
@@ -5866,9 +5866,9 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
    * 必须不被误伤。
    */
 
-  test("P89 基元组件 <Toggle title=…> → 阻断", ({ repo }) => {
+  test("P90 基元组件 <Toggle title=…> → 阻断", ({ repo }) => {
     repo.write(
-      "src/components/studio/P89ToggleTitle.tsx",
+      "src/components/studio/P90ToggleTitle.tsx",
       [
         "export function V() {",
         '  return <Toggle title="当前模型（始终可用）">qwen3:14b</Toggle>;',
@@ -5877,13 +5877,13 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     );
     const { code, output } = repo.run();
     expect(code, output).toBe(1);
-    expect(output).toContain("P89");
-    expect(output).toContain("P89ToggleTitle.tsx");
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ToggleTitle.tsx");
   });
 
-  test("P89 <ListBadge title=…> → 阻断（它曾把 title 透传给 <Badge>）", ({ repo }) => {
+  test("P90 <ListBadge title=…> → 阻断（它曾把 title 透传给 <Badge>）", ({ repo }) => {
     repo.write(
-      "src/components/studio/P89ListBadgeTitle.tsx",
+      "src/components/studio/P90ListBadgeTitle.tsx",
       [
         "export function V() {",
         '  return <ListBadge title="没有可执行内容">无可执行内容</ListBadge>;',
@@ -5892,13 +5892,13 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     );
     const { code, output } = repo.run();
     expect(code, output).toBe(1);
-    expect(output).toContain("P89");
-    expect(output).toContain("P89ListBadgeTitle.tsx");
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ListBadgeTitle.tsx");
   });
 
-  test("P89 也扫 ui/ 内部：<SelectPrimitive.Trigger title=…> → 阻断", ({ repo }) => {
+  test("P90 也扫 ui/ 内部：<SelectPrimitive.Trigger title=…> → 阻断", ({ repo }) => {
     repo.write(
-      "src/components/ui/P89UiTriggerTitle.tsx",
+      "src/components/ui/P90UiTriggerTitle.tsx",
       [
         "export function V() {",
         '  return <SelectPrimitive.Trigger title="选择来源">全部</SelectPrimitive.Trigger>;',
@@ -5907,13 +5907,13 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     );
     const { code, output } = repo.run();
     expect(code, output).toBe(1);
-    expect(output).toContain("P89");
-    expect(output).toContain("P89UiTriggerTitle.tsx");
+    expect(output).toContain("P90");
+    expect(output).toContain("P90UiTriggerTitle.tsx");
   });
 
-  test("P89 不误伤组件自有的 title prop（EmptyState / ConfirmDialog）", ({ repo }) => {
+  test("P90 不误伤组件自有的 title prop（EmptyState / ConfirmDialog）", ({ repo }) => {
     repo.write(
-      "src/components/studio/P89OwnTitleProp.tsx",
+      "src/components/studio/P90OwnTitleProp.tsx",
       [
         "export function V() {",
         '  return <EmptyState icon="Terminal" title="暂无数据" />;',
@@ -5927,9 +5927,9 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     expect(code, output).toBe(0);
   });
 
-  test("P89 改用 <Hint label=…> 包装不计（出口侧）", ({ repo }) => {
+  test("P90 改用 <Hint label=…> 包装不计（出口侧）", ({ repo }) => {
     repo.write(
-      "src/components/studio/P89HintWrapped.tsx",
+      "src/components/studio/P90HintWrapped.tsx",
       [
         'import { Hint } from "~/components/ui/hint";',
         "",

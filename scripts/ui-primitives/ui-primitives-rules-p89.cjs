@@ -1,46 +1,40 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P89（本仓基元组件用原生 `title=`）
+// @ts-nocheck -- UI 基元判据的规则表分片：P89（字面字号 text-[<数字>px]）
 /**
- * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P89。
+ * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P89（ISSUE #6110）。
  *
- * ── 为什么有这条判据（ISSUE #6117）─────────────────────────────────────
+ * ── 为什么有这条判据 ──────────────────────────────────────────────────
  *
- * 同一个「原生 `title=`」治理线此前有两个锚点，都在源码表面：
- *   · **P82** 只认 `<Button`；
- *   · **P88** 只认小写 host 标签（`<span>` / `<div>` …）。
+ * 字面字号 `text-[12.5px]` / `text-[15px]` 是「档位缺了就长出字面量」的典型：
+ * 同一屏里同一角色的标题各写各的 px，改主题 / 字号档时这一块不跟手；同一个值
+ * 在多个文件各写一遍，改一处不同步就是两种字号。治理前实测 55 处 / 32 文件 /
+ * 11 个不同值（12.5 有 17 处、15 有 12 处）—— 这些值早已是事实上的档位。
  *
- * 两者之间留下一个没人管的**基元组件层**：`<Toggle>` / `<Checkbox>` /
- * `<Badge>` / `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` 这些组件把
- * `...props` 原样铺到 DOM 上，`title=` 照样变成浏览器画的 tooltip —— 只有鼠标
- * 悬浮才看得到，键盘 Tab 与读屏都拿不到。P88 整体跳过 capitalized 组件是
- * 有意的（静态判据分不清组件自有 `title` prop 与透传到 DOM 的原生 `title`），
- * 代价就是这一层全在盲区里。
+ * 出口是 globals.css 的字号档（`text-2xs` / `text-3xs` / `text-4xs` / `text-xs`
+ * / `text-sm` / `.u-title` …）。要新档就先加命名 token，不要在调用点写 px。
  *
- * 出口与 P82 / P88 同一件东西：`~/components/ui/hint` 的 `<Hint label=…>`。
- * 需要包一层时把 `<Hint>` 放在**外层**（别的 trigger 在内、Hint 在外），不要
- * 拿它当别的触发器的 `render` 承载体（见 `hint.tsx` 的接缝说明）。
+ * ── 判据形态 ─────────────────────────────────────────────────────────
  *
- * ── 判据形态 ──────────────────────────────────────────────────────────
+ * 先剥注释（`stripComments`，与 P82/P88 同一台引擎），再数
+ * `text-[<数字>px]` 的字面量。注释里记录历史的写法（如 `TypeChip` 的
+ * 「原先写 text-[12px]」）不算违规。
  *
- * 锚点是 `ui-primitives-engine.cjs` 的 `TITLE_PRIMITIVE_TAGS` —— **逐个列出的
- * 基元组件名单**，不是按 capitalization 前缀猜。这样：
- *   · `<Toggle title="…">` 命中；
- *   · `<EmptyState title="…">` / `<ConfirmDialog title="…">` 不命中（自有 prop）；
- *   · `<ListBadge title="…">` 命中（它曾经把 `title` 透传给 `<Badge>`，本批改成
- *     调用点用 `<Hint>` 包住，并删掉了这个 prop）。
+ * 豁免：无（`ui/` 也扫 —— 档位是全库的事；`UI_ALSO_SCANNED` 里登记了 P89）。
  *
- * 五档与 P82/P88 逐条同口径（`countPrimitiveTitle`）：只有 static / dynamic 计
- * 违规；empty 等同没写；`{...props}` 展开的 unknown 单列人工抽查。
+ * ── 档位：硬闸 ───────────────────────────────────────────────────────
  *
- * 本批引入时实测 **21 处 / 20 文件**（`src/**` 全扫描面，含 `ui/` 自身），一次
- * 治理清零后直接进 `HARD_GATE_RULES` —— 存量本就只有这一批，不走棘轮那条路径。
+ * 引入时同批清零（55 处全部归一到既有档位），因此直接进 `HARD_GATE_RULES`，
+ * 不进棘轮基线。
  */
-const { countPrimitiveTitle } = require("./ui-primitives-engine.cjs");
+const { stripCommentsCached } = require("./ui-primitives-engine.cjs");
+
+/** 字面字号：`text-[12.5px]` 这类任意值（不含 `text-[length:…]` 之外的花样）。 */
+const LITERAL_FONT_SIZE = /\btext-\[\d+(?:\.\d+)?px\]/g;
 
 module.exports = {
   P89: {
     label:
-      "本仓基元组件用原生 title=（应走 ~/components/ui/hint 的 <Hint label=…>；与 P82 <Button> / P88 host 标签同一条治理线）",
-    count: (t) => countPrimitiveTitle(t).violations,
+      "字面字号 text-[<数字>px]（应改用 globals.css 的字号档：text-4xs / text-3xs / text-2xs / text-xs / text-sm / .u-title）",
+    count: (t) => (stripCommentsCached(t).match(LITERAL_FONT_SIZE) ?? []).length,
   },
 };

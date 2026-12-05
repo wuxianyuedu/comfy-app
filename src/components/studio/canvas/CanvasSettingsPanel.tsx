@@ -58,7 +58,7 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
         <div className="border-border-strong flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Settings aria-hidden className="size-4" />
-            <span className="text-ink-bright truncate text-[12.5px] font-semibold tracking-wide">
+            <span className="text-ink-bright truncate text-xs font-semibold tracking-wide">
               画布设置
             </span>
             <Badge className="font-mono" size="pill-sm" tone="neutral">
@@ -266,7 +266,7 @@ function SliderRow({
 }) {
   return (
     <FieldLabel className="block">
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[11.5px]">
+      <div className="text-2xs mb-1 flex items-baseline justify-between gap-2">
         <Hint label={tooltip}>
           <span className="text-ink-soft">{label}</span>
         </Hint>
@@ -289,7 +289,7 @@ function ToggleRow({
   value: boolean;
 }) {
   return (
-    <FieldLabel className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px]">
+    <FieldLabel className="text-2xs flex cursor-pointer items-center justify-between gap-2">
       <Hint label={tooltip}>
         <span className="text-ink-soft">{label}</span>
       </Hint>
