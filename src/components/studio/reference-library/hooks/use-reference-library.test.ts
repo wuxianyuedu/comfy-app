@@ -6,7 +6,7 @@ import {
   referencePromptOf,
   type ReferenceSlot,
 } from "~/components/studio/assets/reference-recipe";
-import { referenceLibraryEmptyState } from "./use-reference-library";
+import { referenceLibraryEmptyState, referencePagination } from "./use-reference-library";
 
 const slots: Array<ReferenceSlot> = [
   {
@@ -55,5 +55,19 @@ describe("参考素材库空态（#5812）", () => {
     expect(empty.title).toContain("还没有导入数据");
     expect(empty.hint).toContain("pose-gallery");
     expect(empty.hint).toContain("刷新");
+  });
+});
+
+describe("参考资料分页派生（#6115）", () => {
+  it("按总条数判末页：正好 60 条没有下一页", () => {
+    expect(referencePagination(60, 0)).toEqual({ hasMore: false, totalPages: 1 });
+    expect(referencePagination(0, 0)).toEqual({ hasMore: false, totalPages: 1 });
+  });
+
+  it("总条数超过本页容量才有下一页；末页禁用", () => {
+    expect(referencePagination(61, 0)).toEqual({ hasMore: true, totalPages: 2 });
+    expect(referencePagination(61, 1)).toEqual({ hasMore: false, totalPages: 2 });
+    expect(referencePagination(121, 2)).toEqual({ hasMore: false, totalPages: 3 });
+    expect(referencePagination(121, 1)).toEqual({ hasMore: true, totalPages: 3 });
   });
 });
