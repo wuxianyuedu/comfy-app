@@ -308,3 +308,39 @@ describe("push 管的检出：账本空但 schema 已收敛", () => {
     expect(r.stderr).not.toContain("别直接起应用");
   }, 600_000);
 });
+
+/** 账本为空 + 结构**未**收敛（#6077）：push 建的库在 schema 变更后还没 push。
+ * 这不是「迁移中途停了」—— 它的断点在账本里根本不存在；话术必须指向 db:push。 */
+describe("账本为空但结构落后（push 建的库 + 待同步 schema）", () => {
+  it("不再报「迁移没应用全 / 别直接起应用」，而是指向 db:push", () => {
+    const push = spawnSync(
+      process.execPath,
+      [path.join(process.cwd(), "scripts", "db", "db-push.mjs")],
+      {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        env: { ...process.env, DATABASE_URL: `file:${dbFile}` },
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 300_000,
+      },
+    );
+    expect(push.status, `${push.stdout}\n${push.stderr}`).toBe(0);
+
+    /* 把库里的 schema 指纹改成不可能命中的值，模拟「源码已改、还没 push」。 */
+    const db = new DatabaseSync(dbFile);
+    try {
+      db.exec("PRAGMA user_version = 1");
+    } finally {
+      db.close();
+    }
+
+    const r = runMigrate();
+    expect(r.status, `${r.stdout}\n${r.stderr}`).not.toBe(0);
+    expect(r.stderr).toContain("迁移账本为空，但库里已有");
+    expect(r.stderr).toContain("不是由这");
+    expect(r.stderr).toContain("pnpm db:push");
+    expect(r.stderr).not.toContain("迁移没应用全");
+    expect(r.stderr).not.toContain("别直接起应用");
+    expect(r.stderr).toContain("schema 指纹：源码的 schema 指纹与库里登记的不一致");
+  }, 600_000);
+});
