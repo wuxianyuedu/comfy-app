@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 
 /** seed 模式 —— ComfyUI `control_after_generate` 的映射。每条含
@@ -133,23 +134,24 @@ export function SeedModeButton({
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger
-        render={
-          <Button
-            /* 高度与 `NumberField` 步进器同刻度（28px）：`h-auto` + `py-0` 时这颗
-               chip 只有 17px 高（`text-2xs` 字号 11px × 行高 1.5 + 2px 边框），
-               与左边 28px 的步进器并排就是「一高一矮」，也正是 #5665 里
-               「控件后行为那块高度偏小、文字几乎贴边」的现场 —— 字号 11px 的
-               字腔上下只剩 3px，看着像被裁掉了。`px-2` 保证左右各 8px 内边距。 */
-            className="nodrag nopan border-border-strong bg-canvas-deep text-ink-soft hover:bg-canvas-deep hover:border-primary/40 hover:text-ink-bright focus-visible:border-primary/40 text-2xs h-7 shrink-0 items-center gap-1 rounded-md px-2 font-medium"
-            variant="outline"
-          />
-        }
-        title="控件后行为 · CONTROL AFTER GENERATE"
-      >
-        <span className="truncate">{current}</span>
-        <ChevronDown className="opacity-70" size={8} />
-      </PopoverTrigger>
+      <Hint label="控件后行为 · CONTROL AFTER GENERATE">
+        <PopoverTrigger
+          render={
+            <Button
+              /* 高度与 `NumberField` 步进器同刻度（28px）：`h-auto` + `py-0` 时这颗
+                 chip 只有 17px 高（`text-2xs` 字号 11px × 行高 1.5 + 2px 边框），
+                 与左边 28px 的步进器并排就是「一高一矮」，也正是 #5665 里
+                 「控件后行为那块高度偏小、文字几乎贴边」的现场 —— 字号 11px 的
+                 字腔上下只剩 3px，看着像被裁掉了。`px-2` 保证左右各 8px 内边距。 */
+              className="nodrag nopan border-border-strong bg-canvas-deep text-ink-soft hover:bg-canvas-deep hover:border-primary/40 hover:text-ink-bright focus-visible:border-primary/40 text-2xs h-7 shrink-0 items-center gap-1 rounded-md px-2 font-medium"
+              variant="outline"
+            />
+          }
+        >
+          <span className="truncate">{current}</span>
+          <ChevronDown className="opacity-70" size={8} />
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent
         align="end"
         /* 面板自身滚动：窗口再矮也不会把最后一个选项推出视口（基元负责

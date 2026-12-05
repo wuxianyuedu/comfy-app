@@ -119,7 +119,8 @@ describe("WorkflowSubgraphNode — 封装节点暴露口的显示名（ISSUE #34
     /* 行上显示的是内部真实字段的业务名（「随机种子」）——它不再被抄进条目：
      *  画布与 IO 面板两处都由同一份富化事实取名，不存在「抄了一份所以对不上」。 */
     expect(screen.getByText("随机种子")).toBeInTheDocument();
-    const boxes = screen.getAllByTitle(/暴露为工作流/);
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes[0]).toHaveAccessibleName(/暴露为工作流/);
     boxes[0]!.click();
     const entries = Object.values(stores.io.getState().workflowIO);
     expect(entries).toHaveLength(1);

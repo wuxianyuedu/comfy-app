@@ -8,6 +8,7 @@ import { Search } from "lucide-react";
 import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Input } from "~/components/ui/input";
 import { useLogPanel } from "./LogProvider";
@@ -87,21 +88,24 @@ export function LogFilterBar({
         value={[filter]}
       >
         {FILTER_LABELS.map((option) => (
-          <ToggleGroupItem
-            /* `min-w-fit` 取**内容固有宽度**：`min-w-0` 会让容器忽略固有宽度、「警告」被切成 `警…`
-             * （ISSUE #262）；它与上面容器的 `min-w-fit` 同源（ISSUE #1695 的溢出正是两者脱节）。
-             * 选中态不能只靠 `data-pressed:bg-muted`（`--color-subtle` 浅色下与行头同值，ISSUE #609），
-             * 故显式挂 `FILTER_SELECTED_ITEM_STYLES`（底色 + 描边 + 字重）；`LEVEL_LABEL_STYLES` 是级别语义色。 */
-            className={`flex h-8 min-w-fit flex-1 basis-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs leading-none transition-colors ${LEVEL_LABEL_STYLES[option.value]} ${
-              option.value === filter ? FILTER_SELECTED_ITEM_STYLES : ""
-            }`}
+          <Hint
             key={option.value}
-            title={`当前来源的${option.label}：${originCounts[option.value]} 条（该来源共 ${originCounts.all} 条 · 警告 ${originCounts.warn} · 错误 ${originCounts.error}）`}
-            value={option.value}
+            label={`当前来源的${option.label}：${originCounts[option.value]} 条（该来源共 ${originCounts.all} 条 · 警告 ${originCounts.warn} · 错误 ${originCounts.error}）`}
           >
-            <span className="whitespace-nowrap">{option.label}</span>
-            <CountChip value={originCounts[option.value]} />
-          </ToggleGroupItem>
+            <ToggleGroupItem
+              /* `min-w-fit` 取**内容固有宽度**：`min-w-0` 会让容器忽略固有宽度、「警告」被切成 `警…`
+               * （ISSUE #262）；它与上面容器的 `min-w-fit` 同源（ISSUE #1695 的溢出正是两者脱节）。
+               * 选中态不能只靠 `data-pressed:bg-muted`（`--color-subtle` 浅色下与行头同值，ISSUE #609），
+               * 故显式挂 `FILTER_SELECTED_ITEM_STYLES`（底色 + 描边 + 字重）；`LEVEL_LABEL_STYLES` 是级别语义色。 */
+              className={`flex h-8 min-w-fit flex-1 basis-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs leading-none transition-colors ${LEVEL_LABEL_STYLES[option.value]} ${
+                option.value === filter ? FILTER_SELECTED_ITEM_STYLES : ""
+              }`}
+              value={option.value}
+            >
+              <span className="whitespace-nowrap">{option.label}</span>
+              <CountChip value={originCounts[option.value]} />
+            </ToggleGroupItem>
+          </Hint>
         ))}
       </ToggleGroup>
 

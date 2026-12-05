@@ -545,6 +545,11 @@
       "reason": "UI 基元判据的规则表分片：P89（字面字号 text-[<数字>px]）"
     },
     {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p90.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P90（本仓基元组件用原生 `title=`）"
+    },
+    {
       "path": "scripts/ui-primitives/ui-primitives-rules.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的**声明合并层**（规则表 RULES 与扫描面/豁免的重导出）"

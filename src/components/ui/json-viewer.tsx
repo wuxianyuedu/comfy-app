@@ -18,6 +18,7 @@ import { textHandler } from "~/lib/form-props";
 import { isRecord } from "~/lib/is-record";
 import "react18-json-view/src/style.css";
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { onNextFrame } from "~/lib/next-frame";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import { useHotkey } from "~/components/ui/use-hotkey";
@@ -394,17 +395,18 @@ export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: 
       <div className="border-border bg-panel flex items-center gap-2 border-b px-3 py-1.5 text-xs">
         <span className="text-ink-bright font-medium">{title}</span>
         <span className="flex-1" />
-        <Button
-          className="text-ink-muted hover:bg-subtle hover:text-ink-bright bg-transparent"
-          onClick={() => {
-            copy(JSON.stringify(data, null, 2));
-          }}
-          size="xs"
-          title={copyFailed ? copyFailureText() : "把当前 JSON 复制到剪贴板"}
-          variant="outline"
-        >
-          {copyFailed ? "复制失败" : copied.on ? "已复制" : "复制"}
-        </Button>
+        <Hint label={copyFailed ? copyFailureText() : "把当前 JSON 复制到剪贴板"}>
+          <Button
+            className="text-ink-muted hover:bg-subtle hover:text-ink-bright bg-transparent"
+            onClick={() => {
+              copy(JSON.stringify(data, null, 2));
+            }}
+            size="xs"
+            variant="outline"
+          >
+            {copyFailed ? "复制失败" : copied.on ? "已复制" : "复制"}
+          </Button>
+        </Hint>
       </div>
 
       {/* 搜索条 */}
@@ -427,51 +429,54 @@ export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: 
         )}
         {query && (
           <>
-            <Button
-              className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-              disabled={hits.length === 0}
-              onClick={() => {
-                nextHit(-1);
-              }}
-              size="icon-xs"
-              title="上一个 (Shift+Enter)"
-              variant="outline"
-            >
-              <Icon
-                className="text-ink-muted"
-                data-icon="inline-start"
-                name="chevronup"
-                size={14}
-              />
-            </Button>
-            <Button
-              className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-              disabled={hits.length === 0}
-              onClick={() => {
-                nextHit(1);
-              }}
-              size="icon-xs"
-              title="下一个 (Enter)"
-              variant="outline"
-            >
-              <Icon
-                className="text-ink-muted"
-                data-icon="inline-start"
-                name="chevrondown"
-                size={14}
-              />
-            </Button>
-            <Button
-              className="text-ink-muted hover:bg-subtle border-border bg-transparent"
-              onClick={() => {
-                setQuery("");
-              }}
-              size="icon-xs"
-              title="清空 (Esc)"
-              variant="outline"
-            >
-              <Icon className="text-ink-muted" data-icon="inline-start" name="close" size={14} />
-            </Button>
+            <Hint accessibleName label="上一个 (Shift+Enter)">
+              <Button
+                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
+                disabled={hits.length === 0}
+                onClick={() => {
+                  nextHit(-1);
+                }}
+                size="icon-xs"
+                variant="outline"
+              >
+                <Icon
+                  className="text-ink-muted"
+                  data-icon="inline-start"
+                  name="chevronup"
+                  size={14}
+                />
+              </Button>
+            </Hint>
+            <Hint accessibleName label="下一个 (Enter)">
+              <Button
+                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
+                disabled={hits.length === 0}
+                onClick={() => {
+                  nextHit(1);
+                }}
+                size="icon-xs"
+                variant="outline"
+              >
+                <Icon
+                  className="text-ink-muted"
+                  data-icon="inline-start"
+                  name="chevrondown"
+                  size={14}
+                />
+              </Button>
+            </Hint>
+            <Hint accessibleName label="清空 (Esc)">
+              <Button
+                className="text-ink-muted hover:bg-subtle border-border bg-transparent"
+                onClick={() => {
+                  setQuery("");
+                }}
+                size="icon-xs"
+                variant="outline"
+              >
+                <Icon className="text-ink-muted" data-icon="inline-start" name="close" size={14} />
+              </Button>
+            </Hint>
           </>
         )}
       </div>

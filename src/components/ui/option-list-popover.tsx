@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { cn } from "~/lib/utils";
@@ -69,29 +70,30 @@ export function OptionListPopover({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PopoverTrigger
-        className={cn(
-          "group/popover-trigger nodrag nopan flex items-center gap-1.5",
-          triggerClassName,
-        )}
-        disabled={disabled}
-        title={triggerTitle}
-        type="button"
-      >
-        {trigger}
-        {/* 展开指示：两个形态由 `group-aria-expanded` 切换 —— 与
-         *  `ui/disclosure` 同一个思路（旋转由 CSS 变体给，不靠 JS 条件类）。 */}
-        <span
-          aria-hidden
+      <Hint label={triggerTitle}>
+        <PopoverTrigger
           className={cn(
-            "text-ink-icon shrink-0 transition-transform",
-            "group-data-popup-open/popover-trigger:rotate-180",
+            "group/popover-trigger nodrag nopan flex items-center gap-1.5",
+            triggerClassName,
           )}
-          style={{ fontFamily: "var(--font-sans)", fontSize: 9 }}
+          disabled={disabled}
+          type="button"
         >
-          ▾
-        </span>
-      </PopoverTrigger>
+          {trigger}
+          {/* 展开指示：两个形态由 `group-aria-expanded` 切换 —— 与
+           *  `ui/disclosure` 同一个思路（旋转由 CSS 变体给，不靠 JS 条件类）。 */}
+          <span
+            aria-hidden
+            className={cn(
+              "text-ink-icon shrink-0 transition-transform",
+              "group-data-popup-open/popover-trigger:rotate-180",
+            )}
+            style={{ fontFamily: "var(--font-sans)", fontSize: 9 }}
+          >
+            ▾
+          </span>
+        </PopoverTrigger>
+      </Hint>
 
       <PopoverContent
         align={align}
@@ -105,32 +107,32 @@ export function OptionListPopover({
         {items.map((item) => {
           const selected = item.value === value;
           return (
-            <Button
-              aria-selected={selected}
-              className={cn(
-                "text-2xs flex h-auto w-full items-center gap-2 rounded-none px-3 py-1.5 text-left font-normal transition-colors",
-                selected
-                  ? "bg-primary-500/20 text-primary-strong"
-                  : "text-ink-soft hover:bg-subtle",
-              )}
-              key={item.value}
-              onClick={() => {
-                onSelect(item.value);
-                setOpen(false);
-              }}
-              role="option"
-              title={item.title}
-              variant="ghost"
-            >
-              {item.prefix}
-              <TruncatedText className="min-w-0 flex-1 truncate">{item.label}</TruncatedText>
-              {item.suffix}
-              {selected && (
-                <span aria-hidden className="text-primary-strong">
-                  ✓
-                </span>
-              )}
-            </Button>
+            <Hint key={item.value} label={item.title}>
+              <Button
+                aria-selected={selected}
+                className={cn(
+                  "text-2xs flex h-auto w-full items-center gap-2 rounded-none px-3 py-1.5 text-left font-normal transition-colors",
+                  selected
+                    ? "bg-primary-500/20 text-primary-strong"
+                    : "text-ink-soft hover:bg-subtle",
+                )}
+                onClick={() => {
+                  onSelect(item.value);
+                  setOpen(false);
+                }}
+                role="option"
+                variant="ghost"
+              >
+                {item.prefix}
+                <TruncatedText className="min-w-0 flex-1 truncate">{item.label}</TruncatedText>
+                {item.suffix}
+                {selected && (
+                  <span aria-hidden className="text-primary-strong">
+                    ✓
+                  </span>
+                )}
+              </Button>
+            </Hint>
           );
         })}
         {items.length === 0 && emptyHint !== null && emptyHint !== undefined && (

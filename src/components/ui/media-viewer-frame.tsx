@@ -114,32 +114,34 @@ export function MediaViewerFrame({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              <Button
-                aria-label="缩小"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomOut}
-                size="icon-sm"
-                title="缩小"
-                variant="ghost"
-              >
-                <Minus data-icon="inline-start" size={14} />
-              </Button>
+              <Hint label="缩小">
+                <Button
+                  aria-label="缩小"
+                  className="text-ink-muted hover:text-ink rounded-md"
+                  onClick={zoom.zoomOut}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <Minus data-icon="inline-start" size={14} />
+                </Button>
+              </Hint>
               <span
                 className="text-ink-muted text-2xs w-12 text-center tabular-nums"
                 data-testid={`${testId}-percent`}
               >
                 {zoom.percent}%
               </span>
-              <Button
-                aria-label="放大"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={zoom.zoomIn}
-                size="icon-sm"
-                title="放大"
-                variant="ghost"
-              >
-                <Plus data-icon="inline-start" size={14} />
-              </Button>
+              <Hint label="放大">
+                <Button
+                  aria-label="放大"
+                  className="text-ink-muted hover:text-ink rounded-md"
+                  onClick={zoom.zoomIn}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <Plus data-icon="inline-start" size={14} />
+                </Button>
+              </Hint>
               {/* 缩放档位「一排里选一个」走 SelectChip（规范 16 §16.2.4.75）。 */}
               <div aria-label="缩放档位" className="flex items-center gap-0.5" role="radiogroup">
                 <SelectChip
@@ -160,16 +162,17 @@ export function MediaViewerFrame({
                   原始大小
                 </SelectChip>
               </div>
-              <Button
-                aria-label="关闭"
-                className="text-ink-muted hover:text-ink rounded-md"
-                onClick={onClose}
-                size="icon-sm"
-                title="关闭"
-                variant="ghost"
-              >
-                <X data-icon="inline-start" size={15} />
-              </Button>
+              <Hint label="关闭">
+                <Button
+                  aria-label="关闭"
+                  className="text-ink-muted hover:text-ink rounded-md"
+                  onClick={onClose}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <X data-icon="inline-start" size={15} />
+                </Button>
+              </Hint>
             </div>
           </div>
 

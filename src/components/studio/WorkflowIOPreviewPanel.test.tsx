@@ -289,7 +289,7 @@ describe("WorkflowIOPreviewPanel — seed 行取名（ISSUE #349）", () => {
     /* 点开「控件后行为」并选「递增值」——这一步把 seedMode 写进当前模式的
      * 覆盖层，行随之按模式派生拷贝（{...entry, seedMode}）。 */
     act(() => {
-      fireEvent.click(document.querySelector('[title="控件后行为 · CONTROL AFTER GENERATE"]')!);
+      fireEvent.click(screen.getByRole("button", { name: "固定值" }));
     });
     act(() => {
       fireEvent.click(screen.getAllByText("递增值")[0]!);

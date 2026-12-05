@@ -207,23 +207,26 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
                       model.name === c.drafts.llm.model ||
                       c.drafts.llm.localCandidates.includes(model.name);
                     return (
-                      <Toggle
-                        className="h-auto rounded-lg border px-2.5 py-1 text-xs"
+                      <Hint
                         key={model.name}
-                        onPressedChange={() => {
-                          void c.toggleExtraModel(model.name);
-                        }}
-                        pressed={checked}
-                        size="sm"
-                        title={
+                        label={
                           model.name === c.drafts.llm.model
                             ? "当前模型（始终可用）"
                             : "勾选后工坊各阶段可直接切换"
                         }
                       >
-                        {checked ? "✓" : ""}
-                        {model.name}
-                      </Toggle>
+                        <Toggle
+                          className="h-auto rounded-lg border px-2.5 py-1 text-xs"
+                          onPressedChange={() => {
+                            void c.toggleExtraModel(model.name);
+                          }}
+                          pressed={checked}
+                          size="sm"
+                        >
+                          {checked ? "✓" : ""}
+                          {model.name}
+                        </Toggle>
+                      </Hint>
                     );
                   })}
                 </div>

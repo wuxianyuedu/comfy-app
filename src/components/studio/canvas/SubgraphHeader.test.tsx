@@ -126,7 +126,8 @@ describe("SubgraphHeader", () => {
       stores,
     );
     const checkbox = screen.getByRole("checkbox");
-    expect(checkbox).toHaveAttribute("title", "点击将其暴露为工作流输出");
+    expect(checkbox).not.toHaveAttribute("title");
+    expect(checkbox).toHaveAccessibleName("点击将其暴露为工作流输出");
     await userEvent.click(checkbox);
     // key = `${nodeId}::kind::name`,direction/kind 均为 output
     expect(stores.io.getState().workflowIO["42::output::IMAGE_FINAL"]).toMatchObject({
@@ -135,6 +136,6 @@ describe("SubgraphHeader", () => {
       /* 显示名不进库：条目只记身份，名字由富化链一处给。 */
     });
     expect(stores.io.getState().workflowIO["42::output::IMAGE_FINAL"]!.label).toBeUndefined();
-    expect(checkbox).toHaveAttribute("title", "已暴露为工作流输出");
+    expect(checkbox).toHaveAccessibleName("已暴露为工作流输出");
   });
 });

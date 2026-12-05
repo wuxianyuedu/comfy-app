@@ -29,21 +29,20 @@ function ToggleRow({
   value: boolean;
 }) {
   return (
-    <FieldLabel
-      className="border-border-strong bg-subtle hover:border-border-strong flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors"
-      title={tooltip}
-    >
-      <span className="flex min-w-0 flex-col">
-        <span className="text-ink-bright text-xs font-medium">{label}</span>
-        {hint !== undefined && hint !== "" && (
-          <span className="text-ink-muted text-2xs mt-0.5">{hint}</span>
-        )}
-      </span>
-      {/* 开关走 ui/switch（规范 16 §16.2.3）：此前这里自绘了一个
-          「圆角底 + 绝对定位圆点」的开关，与 CanvasSettingsPanel 的另一份
-          同形实现各自维护 —— 开关是**状态控件**，样式改动应当只发生在一处。 */}
-      <Switch checked={value} className="shrink-0" onCheckedChange={onChange} />
-    </FieldLabel>
+    <Hint label={tooltip}>
+      <FieldLabel className="border-border-strong bg-subtle hover:border-border-strong flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors">
+        <span className="flex min-w-0 flex-col">
+          <span className="text-ink-bright text-xs font-medium">{label}</span>
+          {hint !== undefined && hint !== "" && (
+            <span className="text-ink-muted text-2xs mt-0.5">{hint}</span>
+          )}
+        </span>
+        {/* 开关走 ui/switch（规范 16 §16.2.3）：此前这里自绘了一个
+            「圆角底 + 绝对定位圆点」的开关，与 CanvasSettingsPanel 的另一份
+            同形实现各自维护 —— 开关是**状态控件**，样式改动应当只发生在一处。 */}
+        <Switch checked={value} className="shrink-0" onCheckedChange={onChange} />
+      </FieldLabel>
+    </Hint>
   );
 }
 

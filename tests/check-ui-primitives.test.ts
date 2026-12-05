@@ -5858,6 +5858,105 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     expect(code, output).toBe(0);
   });
 
+  /* ── P90「本仓基元组件用原生 `title=`」（硬闸，ISSUE #6117）
+   * P82 只认 `<Button>`、P88 只认小写 host 标签，中间的基元组件层
+   * （`<Toggle>` / `<Badge>` / `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` …）
+   * 此前没有判据。锚点是**逐个列出的** `TITLE_PRIMITIVE_TAGS`，不是按
+   * capitalization 前缀猜 —— 所以组件自有的 `title` prop（EmptyState / ConfirmDialog）
+   * 必须不被误伤。
+   */
+
+  test("P90 基元组件 <Toggle title=…> → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90ToggleTitle.tsx",
+      [
+        "export function V() {",
+        '  return <Toggle title="当前模型（始终可用）">qwen3:14b</Toggle>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ToggleTitle.tsx");
+  });
+
+  test("P90 <ListBadge title=…> → 阻断（它曾把 title 透传给 <Badge>）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90ListBadgeTitle.tsx",
+      [
+        "export function V() {",
+        '  return <ListBadge title="没有可执行内容">无可执行内容</ListBadge>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ListBadgeTitle.tsx");
+  });
+
+  test("P90 也扫 ui/ 内部：<SelectPrimitive.Trigger title=…> → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/ui/P90UiTriggerTitle.tsx",
+      [
+        "export function V() {",
+        '  return <SelectPrimitive.Trigger title="选择来源">全部</SelectPrimitive.Trigger>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90UiTriggerTitle.tsx");
+  });
+
+  test("P90 不误伤组件自有的 title prop（EmptyState / ConfirmDialog）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90OwnTitleProp.tsx",
+      [
+        "export function V() {",
+        '  return <EmptyState icon="Terminal" title="暂无数据" />;',
+        "}",
+        "export function W() {",
+        '  return <ConfirmDialog title="删除这条记录？" />;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  test("P90 改用 <Hint label=…> 包装不计（出口侧）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90HintWrapped.tsx",
+      [
+        'import { Hint } from "~/components/ui/hint";',
+        "",
+        "export function V() {",
+        "  return (",
+        '    <Hint label="当前模型（始终可用）">',
+        "      <Toggle>qwen3:14b</Toggle>",
+        "    </Hint>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  test("P82 也扫 ui/ 内部：<Button title=…> → 阻断（#6117）", ({ repo }) => {
+    repo.write(
+      "src/components/ui/P82UiButtonTitle.tsx",
+      ["export function V() {", '  return <Button title="关闭">x</Button>;', "}"].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P82");
+    expect(output).toContain("P82UiButtonTitle.tsx");
+  });
+
   /* ── 分层（ISSUE #1747）：预计算层 + 判据分档 ────────────────────────
    * 两条机制都不是判据本身，但都会**静默**失效，所以各配正例：
    *   · 预计算层失效的形态是「算得更慢」（不报错）—— 只能靠行为断言钉住；

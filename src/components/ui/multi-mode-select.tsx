@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
@@ -155,40 +156,42 @@ export function MultiModeSelect({
         className={`inline-flex items-center gap-1 ${disabled ? "pointer-events-none opacity-50" : ""}`}
       >
         {/* 主 chip —— 点击它打开浮层 */}
-        <PopoverTrigger
-          render={
-            <Button
-              className={`text-2xs h-auto gap-1 rounded-md px-2 py-0.5 font-medium hover:brightness-110 ${accent.pill} ${accent.text} ${className}`}
-              disabled={disabled}
-              variant="ghost"
-            />
-          }
-          title={`当前 ${modes.length} 种模式 · 点击管理`}
-        >
-          <span>{modes.length === 0 ? "选择模式" : mainLabel}</span>
-          <svg className="shrink-0" fill="none" height="10" viewBox="0 0 12 12" width="10">
-            <path
-              d="M3 4.5L6 7.5L9 4.5"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.5"
-            />
-          </svg>
-        </PopoverTrigger>
+        <Hint label={`当前 ${modes.length} 种模式 · 点击管理`}>
+          <PopoverTrigger
+            render={
+              <Button
+                className={`text-2xs h-auto gap-1 rounded-md px-2 py-0.5 font-medium hover:brightness-110 ${accent.pill} ${accent.text} ${className}`}
+                disabled={disabled}
+                variant="ghost"
+              />
+            }
+          >
+            <span>{modes.length === 0 ? "选择模式" : mainLabel}</span>
+            <svg className="shrink-0" fill="none" height="10" viewBox="0 0 12 12" width="10">
+              <path
+                d="M3 4.5L6 7.5L9 4.5"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.5"
+              />
+            </svg>
+          </PopoverTrigger>
+        </Hint>
 
         {/* +N pill —— 点击它也打开同一个浮层 */}
         {plusN > 0 && !hideExtraBadge && (
-          <Button
-            className="text-ink-faint bg-primary-500/10 hover:bg-primary-500/20 hover:text-primary-strong text-2xs h-auto rounded-md px-1.5 py-0.5 font-medium"
-            onClick={() => {
-              setOpen(true);
-            }}
-            title={`还有 ${plusN} 种其他模式，点击管理`}
-            variant="ghost"
-          >
-            +{plusN}
-          </Button>
+          <Hint label={`还有 ${plusN} 种其他模式，点击管理`}>
+            <Button
+              className="text-ink-faint bg-primary-500/10 hover:bg-primary-500/20 hover:text-primary-strong text-2xs h-auto rounded-md px-1.5 py-0.5 font-medium"
+              onClick={() => {
+                setOpen(true);
+              }}
+              variant="ghost"
+            >
+              +{plusN}
+            </Button>
+          </Hint>
         )}
       </span>
 
@@ -310,24 +313,25 @@ export function MultiModeSelect({
                     {item.label}
                   </TruncatedText>
                   {/* 默认模式标记：点星星把该模式设为默认（未选中会顺带勾上） */}
-                  <Button
-                    className={`text-3xs h-auto shrink-0 rounded px-1 py-0.5 font-medium ${
-                      isDraftDefault
-                        ? "bg-primary-500/25 text-primary-strong hover:bg-primary-500/25"
-                        : "text-ink-muted hover:bg-surface-2 hover:text-ink-strong"
-                    }`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      if (!draft.has(item.code)) {
-                        toggle(item.code);
-                      }
-                      setDraftDefault(item.code);
-                    }}
-                    title={isDraftDefault ? "当前默认模式" : "设为默认模式"}
-                    variant="ghost"
-                  >
-                    {isDraftDefault ? "★ 默认" : "☆ 默认"}
-                  </Button>
+                  <Hint label={isDraftDefault ? "当前默认模式" : "设为默认模式"}>
+                    <Button
+                      className={`text-3xs h-auto shrink-0 rounded px-1 py-0.5 font-medium ${
+                        isDraftDefault
+                          ? "bg-primary-500/25 text-primary-strong hover:bg-primary-500/25"
+                          : "text-ink-muted hover:bg-surface-2 hover:text-ink-strong"
+                      }`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (!draft.has(item.code)) {
+                          toggle(item.code);
+                        }
+                        setDraftDefault(item.code);
+                      }}
+                      variant="ghost"
+                    >
+                      {isDraftDefault ? "★ 默认" : "☆ 默认"}
+                    </Button>
+                  </Hint>
                   <span className={`text-2xs shrink-0 ${CATEGORY_TEXT[activeTab]} opacity-60`}>
                     {item.code}
                   </span>
