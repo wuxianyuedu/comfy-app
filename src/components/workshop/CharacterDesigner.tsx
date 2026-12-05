@@ -465,7 +465,13 @@ export function CharacterDesigner({
         if (character.id !== id) {
           return character;
         }
-        const next = { ...character, ...patch };
+        const next = {
+          ...character,
+          ...patch,
+          /* 工坊手改 / AI 润色都抬高 rev（#2623）：人工裁决的新鲜度判据靠它，
+           * 旧裁决随 rev 变大自动失效。 */
+          rev: (character.rev ?? 0) + 1,
+        };
         // Recompute prompts
         const style = styles.find((style) => style.slug === next.skillSlug);
         next.positivePrompt = buildCharacterPrompt(next, style);

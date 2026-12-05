@@ -2461,7 +2461,7 @@
 
 #### FR-QA-08 人工评分与校准
 
-- 状态：已上线（#2480）
+- 状态：已上线（#2480；角色卡裁决补于 #2623）
 - 需求：人的判断**留痕且优先**——产物级人工评分 / 收藏，实体级人工裁决
   （approved / rejected + 理由）**优先于 AI 判定**；人评过的样本成为 AI 评审的校准基准。
 - 行为与验收：① 镜头评审弹窗（`ShotReviewDialog` 内嵌 `HumanVerdictRow`）可直接
@@ -2480,8 +2480,14 @@
   （`review-calibration.ts` 纯函数 + `run.reviewCalibration` 端点，读数内嵌镜头
   评审弹窗），作为调 rubric 提示词的依据；④ 图像评审（FR-QA-07⑤）达上限转人工时，
   落到本条的裁决入口（`ShotReviewDialog` 内嵌 `HumanVerdictRow`）而不是无处可去。
-- 边界：人工裁决当前覆盖**镜头与剧本**（角色卡没有独立裁决入口——角色无 rev 快照
-  机制，需要时另立）；收藏复用 `taskImage` 字段，`favorite` 表仍只挂模型库。
+- 角色卡裁决（#2623）：角色卡评审弹窗内嵌同一 `HumanVerdictRow`，否决时可选
+  `reextract`（按剧本 + 角色名 + 理由重抽单张角色卡，清旧定妆照）或 `rewrite`
+  （据理由定向改写字段，保留人工微调）；两条都 `rev +1`，旧裁决随 rev 失效。
+  规划器自动评审下把「人否决且快照新鲜」的角色纳入 `redo_character`，人通过且新鲜
+  则跳过返工。端点 `run.setHumanCharacterVerdict`，写回
+  `applyHumanCharacterVerdict`；角色 `rev` 由工坊编辑 / AI 润色递增。
+- 边界：人工裁决覆盖**镜头、剧本与角色卡**；收藏复用 `taskImage` 字段，`favorite`
+  表仍只挂模型库。
 - 落点（现状）：`src/lib/production/review-types.ts`（`HumanVerdict` 形状 + 宽容解析 +
   `applyHumanVerdict` / `applyHumanRating` / `applyScriptHumanVerdict`）、
   `src/lib/production/review-calibration.ts`（校准纯函数）、

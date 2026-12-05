@@ -582,6 +582,7 @@ export function mergeCharacterDrafts(
     const character: Character = {
       id: workshopUid("char"),
       name,
+      rev: 0,
       ageGender: draft.ageGender,
       appearance: draft.appearance,
       costume: draft.costume,

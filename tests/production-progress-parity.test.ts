@@ -17,6 +17,7 @@ function makeView(parts: {
 }): ProductionRunView {
   return {
     characterCount: parts.characterCount,
+    characters: [],
     filmRendered: parts.filmRendered,
     hasScript: parts.hasScript,
     scriptDigest: scriptDigestOf("parity"),

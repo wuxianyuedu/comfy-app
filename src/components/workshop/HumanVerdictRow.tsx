@@ -10,6 +10,7 @@ import { Star } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { textHandler } from "~/lib/form-props";
@@ -53,13 +54,20 @@ function RatingStars({
   );
 }
 
+export type HumanVerdictModeOption = {
+  label: string;
+  value: string;
+};
+
 export type HumanVerdictRowProps = {
   /** 弹窗整体在途（AI 评审 / 重生成中）时禁动。 */
   disabled?: boolean;
+  /** 否决后的处理方式（角色卡：#2623）；不给 = 该场景没有这一层。 */
+  modeOptions?: Array<HumanVerdictModeOption>;
   /** 星评变更回调（镜头场景注入 `run.setHumanRating`）；不给 = 不显示星评。 */
   onRatingChange?: (rating: number | null) => Promise<void>;
-  /** 裁决提交回调（pass + 一句话理由）。 */
-  onSubmit: (pass: boolean, note: string) => Promise<void>;
+  /** 裁决提交回调（pass + 一句话理由 + 否决时选中的 mode）。 */
+  onSubmit: (pass: boolean, note: string, mode?: string) => Promise<void>;
   /** 已落库的人评分（仅镜头场景给）；缺省 = 该场景不显示星评。 */
   rating?: number | null;
   /** 已落库的人工裁决（展示「人已拍板」状态）；没裁决过 → null。 */
@@ -70,12 +78,14 @@ export function HumanVerdictRow({
   verdict,
   rating,
   onRatingChange,
+  modeOptions,
   onSubmit,
   disabled = false,
 }: HumanVerdictRowProps) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [localRating, setLocalRating] = useState<number | null>(rating ?? null);
+  const [mode, setMode] = useState(modeOptions?.[0]?.value ?? "");
   const busy = useBusyAction();
 
   /* 外部目标切换（换镜头 / 换剧本）时同步本地输入：用「渲染期派生重置」
@@ -99,11 +109,14 @@ export function HumanVerdictRow({
   const submit = (pass: boolean) =>
     busy.run(async () => {
       setError("");
-      const result = await runAsyncAction(() => onSubmit(pass, note.trim()), {
-        report,
-        failureText: "裁决失败",
-        readResultEnvelope: false,
-      });
+      const result = await runAsyncAction(
+        () => onSubmit(pass, note.trim(), pass ? undefined : mode),
+        {
+          report,
+          failureText: "裁决失败",
+          readResultEnvelope: false,
+        },
+      );
       if (result.ok) {
         setNote("");
       }
@@ -125,6 +138,11 @@ export function HumanVerdictRow({
     }
   };
 
+  const modeOptionsList = modeOptions ?? [];
+  const activeMode = verdict?.mode
+    ? modeOptionsList.find((option) => option.value === verdict.mode)
+    : undefined;
+
   return (
     <div className="border-subtle flex flex-col gap-2 rounded-md border p-2">
       <div className="flex items-center justify-between gap-2">
@@ -142,10 +160,38 @@ export function HumanVerdictRow({
       {verdict ? (
         <p className="text-ink-fainter text-2xs">
           人已拍板：{verdict.pass ? "通过" : "否决"}
+          {activeMode ? ` · ${activeMode.label}` : ""}
           {verdict.note ? ` · ${verdict.note}` : ""}
           {verdict.at ? ` · ${verdict.at.slice(0, 10)}` : ""}
         </p>
       ) : null}
+      {modeOptionsList.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-ink-faint text-2xs">否决后</span>
+          <ToggleGroup
+            aria-label="否决处理方式"
+            multiple={false}
+            onValueChange={(next) => {
+              const selected = next[0];
+              if (selected !== undefined) {
+                setMode(selected);
+              }
+            }}
+            size="sm"
+            value={[mode]}
+          >
+            {modeOptionsList.map((option) => (
+              <ToggleGroupItem
+                disabled={disabled || busy.busy}
+                key={option.value}
+                value={option.value}
+              >
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <Input
           className="h-7 min-w-0 flex-1 text-xs"

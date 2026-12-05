@@ -25,6 +25,7 @@ function view(over: Partial<ProductionRunView> = {}): ProductionRunView {
     hasScript: false,
     scriptDigest: "",
     characterCount: 0,
+    characters: [],
     shots: [],
     filmRendered: false,
     ...over,
@@ -95,6 +96,7 @@ describe("toRunView", () => {
       hasScript: false,
       scriptDigest: scriptDigestOf(""),
       characterCount: 0,
+      characters: [],
       portraitPendingCount: 0,
       shots: [],
       filmRendered: false,
@@ -114,6 +116,7 @@ describe("toRunView", () => {
     });
     expect(v.hasScript).toBe(true);
     expect(v.characterCount).toBe(3);
+    expect(v.characters).toEqual([]);
     expect(v.filmRendered).toBe(true);
     expect(v.shots).toEqual([
       {
@@ -131,6 +134,26 @@ describe("toRunView", () => {
         hasClip: true,
         humanVerdict: null,
         humanRating: null,
+      },
+    ]);
+  });
+
+  it("角色视图带 rev 与人工裁决（#2623）", () => {
+    const v = toRunView({
+      characters: [
+        {
+          id: "c1",
+          rev: 2,
+          humanVerdict: { pass: false, note: "衣服不对", at: "t", rev: 2, mode: "rewrite" },
+        },
+        { noId: true },
+      ],
+    });
+    expect(v.characters).toEqual([
+      {
+        id: "c1",
+        rev: 2,
+        humanVerdict: { pass: false, note: "衣服不对", at: "t", rev: 2, mode: "rewrite" },
       },
     ]);
   });
@@ -170,6 +193,71 @@ describe("planNextRunAction", () => {
     expect(planNextRunAction(view(), run({ status: "done" }))).toEqual({
       kind: "done",
     });
+  });
+
+  it("角色卡人工否决且快照新鲜 → redo_character（按 mode）", () => {
+    const v = view({
+      hasScript: true,
+      scriptDigest: "d",
+      characterCount: 1,
+      characters: [
+        {
+          id: "c1",
+          rev: 2,
+          humanVerdict: { pass: false, note: "衣服不对", at: "t", rev: 2, mode: "reextract" },
+        },
+      ],
+    });
+    const r = run({
+      status: "running",
+      autoReview: true,
+      scriptReviewDigest: "d",
+    });
+    expect(planNextRunAction(v, r)).toEqual({
+      kind: "redo_character",
+      characterId: "c1",
+      mode: "reextract",
+    });
+  });
+
+  it("角色卡人通过 / 否决快照过期 → 不重做", () => {
+    const base = view({
+      hasScript: true,
+      scriptDigest: "d",
+      characterCount: 1,
+      characters: [{ id: "c1", rev: 2 }],
+    });
+    const r = run({ status: "running", autoReview: true, scriptReviewDigest: "d" });
+    expect(
+      planNextRunAction(
+        {
+          ...base,
+          characters: [
+            {
+              id: "c1",
+              rev: 2,
+              humanVerdict: { pass: true, note: "", at: "t", rev: 2 },
+            },
+          ],
+        },
+        r,
+      ),
+    ).toEqual({ kind: "plan_storyboard" });
+    expect(
+      planNextRunAction(
+        {
+          ...base,
+          characters: [
+            {
+              id: "c1",
+              rev: 3,
+              humanVerdict: { pass: false, note: "", at: "t", rev: 2, mode: "rewrite" },
+            },
+          ],
+        },
+        r,
+      ),
+    ).toEqual({ kind: "plan_storyboard" });
   });
 
   it("awaiting_approval 透出待确认阶段（缺省回落到游标阶段）", () => {

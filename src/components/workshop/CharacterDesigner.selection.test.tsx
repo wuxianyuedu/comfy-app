@@ -83,6 +83,27 @@ describe("CharacterDesigner 主从双栏", () => {
   });
 });
 
+describe("CharacterDesigner 角色卡 rev（#2623）", () => {
+  it("手改任一字段 → rev +1，旧人工裁决随之失效", () => {
+    const onCharactersChange = vi.fn();
+    render(
+      <CharacterDesigner
+        characters={[makeCharacter({ rev: 3 })]}
+        onCharactersChange={onCharactersChange}
+        styles={[]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("角色名"), { target: { value: "林晚晚" } });
+    const raw: unknown = onCharactersChange.mock.calls.at(-1)?.[0];
+    if (!Array.isArray(raw)) {
+      throw new TypeError("onCharactersChange 没有收到角色数组");
+    }
+    const first: unknown = raw[0];
+    expect(first).toMatchObject({ name: "林晚晚", rev: 4 });
+  });
+});
+
 describe("CharacterDesigner 的推荐路径（#5950）", () => {
   it("有剧本 → 提取是主操作，一句话生成降为次级", () => {
     render(

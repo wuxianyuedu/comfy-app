@@ -21,6 +21,7 @@ import {
   reviewShotImage,
   resumeRun,
   reviseScript,
+  setHumanCharacterVerdict,
   setHumanRating,
   setHumanVerdict,
   setScriptHumanVerdict,
@@ -43,6 +44,7 @@ vi.mock("~/trpc/vanilla", () => ({
       regenerateShot: { mutate: vi.fn() },
       reviewShotImage: { mutate: vi.fn() },
       setHumanVerdict: { mutate: vi.fn() },
+      setHumanCharacterVerdict: { mutate: vi.fn() },
       setHumanRating: { mutate: vi.fn() },
       setScriptHumanVerdict: { mutate: vi.fn() },
       reviewCalibration: { query: vi.fn() },
@@ -64,6 +66,7 @@ const reviseScriptMutate = vi.mocked(vanillaApi.run.reviseScript.mutate);
 const regenerateShotMutate = vi.mocked(vanillaApi.run.regenerateShot.mutate);
 const reviewShotImageMutate = vi.mocked(vanillaApi.run.reviewShotImage.mutate);
 const setHumanVerdictMutate = vi.mocked(vanillaApi.run.setHumanVerdict.mutate);
+const setHumanCharacterVerdictMutate = vi.mocked(vanillaApi.run.setHumanCharacterVerdict.mutate);
 const setHumanRatingMutate = vi.mocked(vanillaApi.run.setHumanRating.mutate);
 const setScriptHumanVerdictMutate = vi.mocked(vanillaApi.run.setScriptHumanVerdict.mutate);
 const reviewCalibrationQuery = vi.mocked(vanillaApi.run.reviewCalibration.query);
@@ -231,6 +234,35 @@ describe("人工侧 / 抽卡优选封装（FR-QA-04④ / FR-QA-07）", () => {
       note: "",
     });
     expect(r).toEqual(humanVerdict);
+  });
+
+  it("setHumanCharacterVerdict 透传 mode，缺省 rewrite（#2623）", async () => {
+    const humanVerdict = {
+      at: "t",
+      note: "衣服不对",
+      pass: false,
+      rev: 2,
+      mode: "reextract" as const,
+    };
+    setHumanCharacterVerdictMutate.mockResolvedValue({ humanVerdict });
+    const r = await setHumanCharacterVerdict("proj_1", "c1", false, "衣服不对", "reextract");
+    expect(setHumanCharacterVerdictMutate).toHaveBeenCalledWith({
+      projectId: "proj_1",
+      characterId: "c1",
+      pass: false,
+      note: "衣服不对",
+      mode: "reextract",
+    });
+    expect(r).toEqual(humanVerdict);
+
+    await setHumanCharacterVerdict("proj_1", "c1", false);
+    expect(setHumanCharacterVerdictMutate).toHaveBeenLastCalledWith({
+      projectId: "proj_1",
+      characterId: "c1",
+      pass: false,
+      note: "",
+      mode: "rewrite",
+    });
   });
 
   it("setHumanRating：数字与 null（清除）都原样透传", async () => {

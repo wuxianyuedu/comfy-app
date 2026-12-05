@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { completeLLM, completeLLMStructured, getLLMConfig } = vi.hoisted(() => ({
   completeLLM: vi.fn((_cfg: unknown, _msgs: unknown): string | Promise<string> => "# 生成的剧本"),
-  completeLLMStructured: vi.fn<
-    (cfg: unknown, msgs: unknown, schema: unknown) => Promise<Array<unknown>>
-  >(() => Promise.resolve([])),
+  completeLLMStructured: vi.fn<(cfg: unknown, msgs: unknown, schema: unknown) => Promise<unknown>>(
+    () => Promise.resolve([]),
+  ),
   getLLMConfig: vi.fn(() => ({})),
 }));
 vi.mock("~/lib/llm/server", () => ({
@@ -215,6 +215,100 @@ describe("advanceRunLoop", () => {
       name: "阿宁",
     });
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("character");
+  });
+
+  it("角色否决 rewrite：定向改写字段、rev+1、旧裁决失效（#2623）", async () => {
+    completeLLMStructured.mockResolvedValueOnce({ appearance: "蓝色外套" });
+    await seed(
+      {
+        characters: [
+          {
+            id: "c1",
+            name: "阿宁",
+            appearance: "旧外套",
+            costume: "",
+            personality: "",
+            positivePrompt: "",
+            negativePrompt: "",
+            params: {},
+            rev: 1,
+            humanVerdict: {
+              pass: false,
+              note: "外套不对",
+              at: "t",
+              rev: 1,
+              mode: "rewrite",
+            },
+          },
+        ],
+        scriptMarkdown: "# 剧本",
+      },
+      {
+        approvalMode: "stage",
+        autoReview: true,
+        scriptReviewDigest: scriptDigestOf("# 剧本"),
+        status: "running",
+      },
+    );
+    await advanceRunLoop(USER, PROJ);
+    const row = await readRow();
+    const characters = row?.characters;
+    assertRecordArray(characters, "characters");
+    expect(characters[0]).toMatchObject({
+      appearance: "蓝色外套",
+      rev: 2,
+      humanVerdict: { pass: false, rev: 1, mode: "rewrite" },
+    });
+    expect(normalizeProductionRun(row!.run).awaitingStage).toBe("character");
+  });
+
+  it("角色否决 reextract：替换角色字段、清旧定妆照、rev+1（#2623）", async () => {
+    completeLLMStructured.mockResolvedValueOnce({
+      name: "阿宁",
+      appearance: "银发",
+      costume: "黑风衣",
+    });
+    await seed(
+      {
+        characters: [
+          {
+            id: "c1",
+            name: "阿宁",
+            appearance: "旧外貌",
+            costume: "旧衣服",
+            personality: "",
+            positivePrompt: "",
+            negativePrompt: "",
+            params: {},
+            portraits: [{ url: "/old.png", source: "local" }],
+            portraitUrl: "/old.png",
+            rev: 1,
+            humanVerdict: {
+              pass: false,
+              note: "整个人重抽",
+              at: "t",
+              rev: 1,
+              mode: "reextract",
+            },
+          },
+        ],
+        scriptMarkdown: "# 剧本",
+      },
+      {
+        approvalMode: "stage",
+        autoReview: true,
+        scriptReviewDigest: scriptDigestOf("# 剧本"),
+        status: "running",
+      },
+    );
+    await advanceRunLoop(USER, PROJ);
+    const row = await readRow();
+    const characters = row?.characters;
+    assertRecordArray(characters, "characters");
+    expect(characters[0]).toMatchObject({ appearance: "银发", costume: "黑风衣", rev: 2 });
+    expect(characters[0]?.portraitUrl).toBeUndefined();
+    expect(characters[0]?.portraits).toBeUndefined();
+    expect(normalizeProductionRun(row!.run).characterRefsDone).toBe(false);
   });
 
   it("角色定妆照：可选一步出图回写角色卡，并置已尝试位不重复出（#5218）", async () => {

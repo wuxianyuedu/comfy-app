@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildProductionPayload,
+  CHARACTER_DERIVED_FIELDS,
   hasProductionContent,
   inheritDerivedFields,
   isProductionWriteEmpty,
@@ -81,6 +82,31 @@ describe("inheritDerivedFields（#2615 保存继承）", () => {
         reviewHistory: existing[0]!.reviewHistory,
       },
     ]);
+  });
+
+  it("角色草稿缺 rev / humanVerdict → 从库中同 id 继承（#2623）", () => {
+    const result = inheritDerivedFields(
+      [{ id: "char-1", name: "阿宁" }],
+      [
+        {
+          id: "char-1",
+          rev: 4,
+          humanVerdict: { pass: false, note: "衣服不对", at: "t", rev: 4, mode: "rewrite" },
+        },
+      ],
+      CHARACTER_DERIVED_FIELDS,
+    );
+    expect(result[0]).toMatchObject({
+      id: "char-1",
+      rev: 4,
+      humanVerdict: {
+        pass: false,
+        note: "衣服不对",
+        at: "t",
+        rev: 4,
+        mode: "rewrite",
+      },
+    });
   });
 
   it("入参显式带了衍生字段 → 以入参为准（继承只兜「草稿不知道」）", () => {
