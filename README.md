@@ -423,6 +423,7 @@ pnpm report:session --range A..B  # 开发汇报骨架（第五节：本轮发�
 pnpm test         # Vitest 单元测试
 pnpm shell:smoke  # 真实 Windows 会话的壳冒烟（前台 / Z 序 / 闪烁收口；需先重编 release 壳，见 §11.10.4）
 pnpm test:e2e     # Playwright e2e
+pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改完一屏用 --screen 复核那屏；候选不是判决）
 pnpm run docs     # 生成 API 文档到 docs/api（必须是 run docs：pnpm docs 是内建命令）
 pnpm storybook    # 起组件工作台（http://127.0.0.1:6006）
 pnpm db:push      # 同步 Drizzle schema 到 db.sqlite（非交互、复核建表结果）

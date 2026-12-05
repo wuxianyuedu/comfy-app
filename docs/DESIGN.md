@@ -791,6 +791,10 @@ git grep -l "<PageHeader" -- src/components src/app | grep -v test    # 全部�
 - ✅ 状态色不只靠颜色传达，须配文字或图标。
 - ✅ 每屏一个 `.u-title-page` 的 `h1`（读屏按标题跳转），副说明走 `.text-sm text-ink-muted`。
 
+**界面评审**
+
+- ✅ 改完一屏界面后跑 `pnpm design:audit` 并用 `--screen` 限定到那一屏复核读数（按屏读数 + 03 §3.16.2 第 7–11 条的评审项候选）；全仓体检直接跑 `pnpm design:audit`。执行者 = `scripts/gates/screen-audit.cjs`（ISSUE #6085），口径见 03 §3.16.4。**它只出候选、不判级** —— 候选要逐条读代码确认，判级与取舍仍归人（P0–P3 见 03 §3.16.3）。
+
 ---
 
 ## Responsive Behavior
