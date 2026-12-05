@@ -2339,8 +2339,18 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(workflow).toMatch(/^ {6}pr_number:$/m);
     expect(workflow).toMatch(/^ {6}relay_scope:$/m);
     expect(workflow).toMatch(/^ {6}run_id:$/m);
-    expect(workflow).toContain("GA_LOG_SCOPE: ${{ github.event.inputs.relay_scope || '' }}");
-    expect(workflow).toContain("GA_LOG_RUN_ID: ${{ github.event.inputs.run_id || '' }}");
+    /* ISSUE #6133：这两枚过去钉的是 `github.event.inputs.*` —— 那个键只在
+     * `workflow_dispatch` 上存在，在另外两种事件上求值即被 GitHub 判
+     * `Unrecognized named-value`，整个 workflow 校验不过（镜像仓里 pr-gate 根本不存在，
+     * 而 CNB 侧只看自己的流水线 ⇒ 一点红都不出现）。原判据钉的正是要拆的形状，
+     * 现在改成「按需档的取值面在、且整份文件的 relay step 里没有 `github.event.inputs`」。 */
+    expect(workflow).toContain("inputs.relay_scope");
+    expect(workflow).toContain("inputs.run_id");
+    const relayStepEnv = workflow.slice(
+      workflow.lastIndexOf("把 GA 判红日志正文搬到 CNB"),
+      workflow.indexOf("run: node scripts/ci/ci-ga-logs-relay.mjs"),
+    );
+    expect(relayStepEnv).not.toContain("github.event.inputs");
     /* ISSUE #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
      * **在自动档上恒取空串** —— `inputs` 这个键在 repository_dispatch 上也存在
      * （值是空串），而 `||` 只在 null / false 时才短路。所以这里钉的是「先按事件

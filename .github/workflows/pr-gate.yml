@@ -824,6 +824,14 @@ jobs:
           GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；
           # 自动档（repository_dispatch）没有这个 input ⇒ 空串 ⇒ scope=failed，#3437 原样。
-          GA_LOG_SCOPE: ${{ github.event.inputs.relay_scope || '' }}
-          GA_LOG_RUN_ID: ${{ github.event.inputs.run_id || '' }}
+          #
+          # ISSUE #6133：这一跳只有两态「取到 / 空串」，照 #3998 / #6124 的同一形状先按
+          # 事件分形态。`event.inputs` 是 `workflow_dispatch` 专有的键，在另外两种事件上
+          # 求值会被 GitHub 判 `Unrecognized named-value` —— **工作流文件校验不过 =
+          # 镜像仓里这个 workflow 整份不存在**，而 CNB 侧只看自己的流水线，一点红都不会
+          # 出现（#6124 已在同一份文件的 828 行踩过一次，那次修的是两位邻居、漏了这两行）。
+          # CI 上判红的形态是站内回读格读到 `state=error`（「GA 侧没有结论」）。
+          # `inputs.*` 在两种事件下都能求值（自动档展开成空串），语义与 #3667 逐字一致。
+          GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
+          GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
         run: node scripts/ci/ci-ga-logs-relay.mjs
