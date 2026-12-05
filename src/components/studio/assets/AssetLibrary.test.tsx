@@ -195,12 +195,12 @@ describe("资产库页面宽度契约（ISSUE #5002）", () => {
 });
 
 describe("资产库多选与批量动作（#5811）", () => {
-  it("全选当前筛选 → 批量条列出数量；取消选择即清空", () => {
+  it("选择已加载 → 批量条列出数量；取消选择即清空", () => {
     libraryController = { ...baseLibraryController(), items: [assetRow, secondAssetRow] };
     foldersController = baseFoldersController();
     render(libraryView());
 
-    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: /^选择已加载的/ }));
     expect(screen.getByText("已选 2 份资产")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "取消选择" }));
@@ -213,7 +213,7 @@ describe("资产库多选与批量动作（#5811）", () => {
     io.downloadUrl.mockClear();
     render(libraryView());
 
-    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: /^选择已加载的/ }));
     fireEvent.click(screen.getByRole("button", { name: "批量下载" }));
     expect(io.downloadUrl).toHaveBeenCalledTimes(2);
     expect(io.downloadUrl).toHaveBeenCalledWith(assetRow.localPath, assetRow.name);
@@ -224,7 +224,7 @@ describe("资产库多选与批量动作（#5811）", () => {
     foldersController = baseFoldersController();
     render(libraryView());
 
-    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: /^选择已加载的/ }));
     fireEvent.click(screen.getByRole("button", { name: "批量移动" }));
     expect(screen.getByText("移动 2 份资产")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "取消" }));

@@ -1,9 +1,10 @@
 "use client";
 
 // ── 资产库多选（#5811）：选择集住在视图层，不混进列表 / 目录两个逻辑 hook ──
-// 语义：普通点击切换；Shift 选一段；「全选当前筛选」只加当前可见项；
-// 选择行保存快照，搜索把某项过滤掉后仍算已选；只有当前是完整列表
-// （无关键词 / 无子目录）时才按现存行剔除失效 id。
+// 语义：普通点击切换；Shift 选一段；「选择已加载」只加传入的可见项（ISSUE #6068
+// 改名：按钮说的是「已加载」——列表按 take 封顶且无继续加载，「当前筛选」会把没
+// 加载的也冒进去）；选择行保存快照，搜索把某项过滤掉后仍算已选；只有当前是完整
+// 列表（无关键词 / 无子目录）时才按现存行剔除失效 id。
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -23,11 +24,14 @@ const EMPTY_ROWS = new Map<string, AssetRow>();
 export type AssetSelectionController = {
   clear: () => void;
   isSelected: (id: string) => boolean;
-  /** 全选当前筛选（不冒充整个资产库）。 */
+  /** 选择已加载项（只加传入的可见项，不冒充整个资产库；跨搜索累加，见文件头）。 */
   selectAll: (items: ReadonlyArray<AssetRow>) => void;
   selectedAssets: ReadonlyArray<AssetRow>;
   selectedCount: number;
   selectedIds: ReadonlyArray<string>;
+  /** 选中但不在当前 `items` 里的份数（#6068）：搜索把快照行过滤掉后仍算已选，
+   *  批量条按它披露「其中 M 份不在当前列表」；完整列表下剪枝保证恒为 0。 */
+  selectedOutsideCount: number;
   /** 点卡片 / 勾选框：普通切换，Shift 在起点与当前项之间连选。 */
   toggle: (asset: AssetRow, shift: boolean) => void;
 };
@@ -83,6 +87,10 @@ export function useAssetSelection(
   const selectedAssets = useMemo(() => [...current.rows.values()], [current.rows]);
   const selectedIds = useMemo(() => selectedAssets.map((row) => row.id), [selectedAssets]);
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedOutsideCount = useMemo(() => {
+    const visibleIds = new Set(items.map((item) => item.id));
+    return selectedIds.filter((id) => !visibleIds.has(id)).length;
+  }, [items, selectedIds]);
 
   const toggle = useCallback(
     (asset: AssetRow, shift: boolean) => {
@@ -143,6 +151,7 @@ export function useAssetSelection(
     isSelected,
     selectAll,
     selectedAssets,
+    selectedOutsideCount,
     selectedCount: selectedAssets.length,
     selectedIds,
     toggle,

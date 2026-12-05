@@ -258,6 +258,9 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             )}
             {/* 大小滑块跟着工具栏走（#5914）：它不再浮在右下角与执行总控抢位置，
                 窄屏换行时仍靠 ml-auto 贴右。 */}
+            {/* 「选择已加载的 N 份」而非「全选当前筛选」（ISSUE #6068）：c.items 是
+                本页已加载的一份（take 封顶 200 / 默认 120、无继续加载），N 即按钮上
+                那个数；跨搜索累加由批量条「其中 M 份不在当前列表」披露。 */}
             {!c.loading && c.items.length > 0 && (
               <Button
                 onClick={() => {
@@ -266,7 +269,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 size="xs"
                 variant="ghost"
               >
-                全选当前筛选
+                选择已加载的 {c.items.length} 份
               </Button>
             )}
             <AssetSizeSlider className="ml-auto" onChange={c.setSize} size={c.size} />
@@ -281,6 +284,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
               }}
               onDownload={batchActions.download}
               onMove={handleBatchMove}
+              outsideCount={selection.selectedOutsideCount}
             />
           )}
 

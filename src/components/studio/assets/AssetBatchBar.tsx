@@ -34,6 +34,7 @@ export function AssetBatchReportBar({ report }: { report: AssetBatchReport }) {
 
 export function AssetBatchBar({
   count,
+  outsideCount = 0,
   onClear,
   onDelete,
   onDownload,
@@ -44,6 +45,9 @@ export function AssetBatchBar({
   onDelete: () => void;
   onDownload: () => void;
   onMove: () => void;
+  /** 选中但不在当前列表里的份数（ISSUE #6068）：搜索把快照行过滤掉后仍算已选
+   * （跨搜索保留是刻意设计），这里把那部分说出来；完整列表下恒为 0、不渲染。 */
+  outsideCount?: number;
 }) {
   return (
     <div
@@ -51,6 +55,11 @@ export function AssetBatchBar({
       data-asset-batch-bar="true"
     >
       <span className="text-ink text-xs font-medium">已选 {count} 份资产</span>
+      {outsideCount > 0 && (
+        <span className="text-ink-muted text-2xs tabular-nums">
+          其中 {outsideCount} 份不在当前列表
+        </span>
+      )}
       <Button onClick={onMove} size="xs" variant="outline">
         批量移动
       </Button>
