@@ -1944,15 +1944,27 @@
 #### FR-LM-09 代码库预置供应商 / 模型
 
 - 状态：已上线
-- 需求（#5660）：远端模型分两种来源——**代码库预置**与**用户配置（存数据库）**。
+- 需求（#5660 / #5880）：远端模型分两种来源——**代码库预置**与**用户配置（存数据库）**。
   预置项按供应商组织（一套 Base URL / 接口格式 + 名下模型清单）随应用发布，
   用户只需要填一个 API Key 就能用；不再要求每次手工添加供应商与模型。
 - 行为与验收：
-  - 注册表是唯一出处（`src/lib/llm/builtin-providers.ts`）：每家供应商声明
-    `id` / 名称 / Base URL / 接口格式与模型清单（用途、窗口、输出上限、输入 /
-    输出类型、推理等级与参数映射）。写库之前先自检（id 与名称大小写不敏感唯一、
-    Base URL 必须是 http/https、接口格式与用途在白名单内），不一致直接抛
-    「预置供应商注册表不一致：…」，不静默跳过。
+  - 数据住在入库基线 `src/lib/llm/builtin-providers.json`（#5880 起）：
+    每家供应商一条（slug / 名称 / Base URL / 接口格式）加模型清单，**只存差异
+    字段**（窗口 / 输出上限 / 输入类型 / 能力仍按模型名推断，上游规则一变不用
+    跟着改一整份文件）。三种读者过同一把归一化的尺
+    （`parseBuiltinProvidersDoc`）：开发检出现读磁盘 / 桌包读静态打进包的快照 /
+    「保存为预置」写回前的反向生成（`builtinProvidersToDoc`）。写库之前先自检
+    （id 与名称大小写不敏感唯一、Base URL 必须是 http/https、接口格式与用途在
+    白名单内），不一致直接抛「预置供应商注册表不一致：…」，不静默跳过。
+  - **开发版界面上可编辑并保存为预置**（#5880）：预置供应商详情头部有一颗
+    「保存为预置」，把**界面上这一条**（含还没失焦落库的草稿：改名、改 Base URL、
+    加删改模型、启停）写回那份入库基线，提示「记得随代码提交」。它与失焦即保存
+    是两档不同的落点——前者跟代码走、要随代码提交才到别人机器；后者只落本机库。
+    显隐与写入同一条判据（`isDevCheckout` ⇔ `providersGet` 下发的
+    `presetEditable`）：正式包里那颗按钮不渲染、服务端同情形大声失败。
+    写完现读即生效（不必重启）；升级时仍只补缺，不会覆盖用户自己那份。
+    只有基线里的供应商可写回；写回的是差异字段形状，不会长出「与推断结果逐字
+    相同」的陈旧副本；按 id 只换这一条，其余供应商原样保留。
   - **稳定 id 前缀就是「预置」的判据**：供应商 `builtin:provider:<slug>`、
     模型 `builtin:model:<供应商>:<模型名>`；不新增数据库列。视图层
     `providerView` / `modelView` 据此给出 `builtIn` 布尔。
@@ -1970,7 +1982,10 @@
     Anthropic / DeepSeek）及各自模型；只需在供应商详情填 API Key 后
     「测试连接 / 测试生成」可用；第二次打开不产生重复行；用户先建同名
     供应商时以用户配置为准、不出现第二份；预置供应商删除被拒、其模型可停用。
-- 落点：`src/lib/llm/builtin-providers.ts`、
+- 落点：`src/lib/llm/builtin-providers.json`（数据）、
+  `src/lib/llm/builtin-providers.ts`（形状 / 解析 / 自检）、
+  `src/lib/llm/builtin-providers-path.ts`、
+  `src/lib/llm/builtin-providers-presets.server.ts`（现读 / 写回）、
   `src/lib/llm/builtin-providers.server.ts`、`src/lib/core/repository-user.ts`
   （`insertBuiltIn`）、`src/server/api/routers/llm.ts`、
   `src/app/(main)/settings/components/LlmRemoteSection.tsx`、

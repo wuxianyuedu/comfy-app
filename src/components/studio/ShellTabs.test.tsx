@@ -1,6 +1,7 @@
 /**
- * `ShellTabs` 的壳层契约：标题行经插槽落进内容列（ISSUE #3807）、主窗口不打
- * `data-shell`；两种形态下都只渲染 `children`、不自己画页签栏。
+ * `ShellTabs` 的壳层契约：标题行经插槽落进内容列（ISSUE #3807）、主窗口不打 `data-shell`
+ * 也不打 `data-chrome-layout`（ISSUE #3824：整屏页独有的布局标记只属于 `ShellFullPage`）；
+ * 两种形态下都只渲染 `children`、不自己画页签栏。
  * iframe 页签的内容契约（#1244）在 `ShellTabContent.test.tsx`；「iframe 激活时
  * 侧栏仍可见、主应用内容让位」的装配判据在 `AppShell.sidebar-temp-tabs.test.tsx`
  * （ISSUE #4898：ShellTabs 不再在 iframe 激活时隐藏整棵 children）。
@@ -8,6 +9,8 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+
+import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 
 import { ShellTabs } from "./ShellTabs";
 import { useTitleBarSlot } from "./TitleBarSlot";
@@ -52,19 +55,28 @@ afterEach(() => {
 });
 
 describe("ShellTabs · 壳层边界", () => {
-  it("壳态标题行走插槽落进内容列，主窗口不再打 data-shell（ISSUE #3807）", () => {
+  it("壳态标题行走插槽落进内容列，主窗口不打 data-shell 也不打 chrome 布局标记（ISSUE #3807 / #3824）", () => {
     setShellForm(true);
     const view = mountTabs();
     try {
-      /* 标题行不再占整窗第一行：`data-shell` 一旦回来，全局 CSS 就会重新把
-       * fixed 侧栏下移 36px，「首页贴顶」又没了。整屏路由页仍用这个标记，但
-       * 那棵子树不在这里（见 `ShellFullPage`）。 */
+      /* 主窗口既不该再打旧的 `data-shell`（会让 `globals.css` 把 fixed 侧栏下移 36px），
+       * 也不该打 ISSUE #3824 的新标记 `data-chrome-layout`——那是整屏路由页独有的
+       * 「此处无侧栏，故横条全宽」形态。两处任一回来，首页都不再贴顶。 */
       expect(view.container.querySelector("[data-shell]")).toBeNull();
-      /* 它确实被消费到了内容列那一侧，而不是被顺手丢掉 —— 窗口按钮与拖拽区
+      expect(view.container.querySelector("[data-chrome-layout]")).toBeNull();
+      /* 标题行确实被消费到了内容列那一侧，而不是被顺手丢掉 —— 窗口按钮与拖拽区
        * 还挂在这条标题行上（页签已在侧栏「临时页签」组，ISSUE #4770）。 */
       const host = screen.getByTestId("title-bar-host");
       const titleBar = host.querySelector('[data-slot="title-bar"]');
       expect(titleBar).not.toBeNull();
+      /* chrome 样式与整屏页 `WindowTitleBar` 同源（ISSUE #3824）：契约里的每一枚
+       * class 都必须在；曾漂移的 `bg-panel` / `border-border-subtle` 不许回来。 */
+      const classList = (titleBar?.getAttribute("class") ?? "").split(/\s+/);
+      for (const token of WINDOW_CHROME_CLASS.split(/\s+/)) {
+        expect(classList, `主窗口标题行缺 chrome 契约成员：${token}`).toContain(token);
+      }
+      expect(classList).not.toContain("bg-panel");
+      expect(classList).not.toContain("border-border-subtle");
       /* 三颗窗口按钮仍挂在这条标题行上 —— 无边框窗口的最小化 / 最大化 / 关闭
        * 没有因为「搬到内容列」而丢掉（判据见 `WindowControls`）。 */
       expect(titleBar!.querySelectorAll("button[data-no-drag]")).toHaveLength(3);

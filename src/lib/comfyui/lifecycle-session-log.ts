@@ -77,12 +77,28 @@ export function readSessionMark(): ComfySessionMark | null {
   }
 }
 
+/**
+ * 落盘会话标记 —— **同名临时文件 + `rename` 原子发布**（ISSUE #6069 的 A 档现场）。
+ *
+ * 这里的读者恰恰是「另一个进程」：编排器按标记反推上一次会话为什么没结局，而
+ * 双击两次、壳与编排器同时起来时会有两个写方。原先「`mkdir(recursive)` 之后直接
+ * `writeFileSync` 整份覆盖」在**写方之间**是 last-write-wins，而**读方**可能正好
+ * 落在半个 JSON 上 —— `JSON.parse` 抛错后 `readSessionMark()` 回落 `null`，对账
+ * 静默丢一条（最坏的情况是把「上次是崩溃退出的」读成「没有会话」）。
+ *
+ * `rename` 在同一目录内是原子的：读方要么看到旧的完整内容、要么看到新的完整内容，
+ * 永远不会读到半份。跨进程的「谁先建出来」由 `writeFileSync(…, { flag: "wx" })`
+ * 那一族负责（见 `~/lib/llm/secrets`），这里要的是**原子替换**，所以用 rename。
+ */
 function writeSessionMark(mark: ComfySessionMark): void {
+  const tmp = `${COMFY_SESSION_MARK}.${process.pid}.tmp`;
   try {
     fs.mkdirSync(SERVICES_LOG_DIR, { recursive: true });
-    fs.writeFileSync(COMFY_SESSION_MARK, JSON.stringify(mark), "utf8");
+    fs.writeFileSync(tmp, JSON.stringify(mark), "utf8");
+    fs.renameSync(tmp, COMFY_SESSION_MARK);
   } catch {
-    /* 标记写不进去不该影响启动本身：最坏的结果只是下次启动少一条对账提示 */
+    /* 标记写不进去不该影响启动本身：最坏的结果只是下次启动少一条对账提示。
+       临时文件留在原地也只是本进程 pid 专属的一份，下次写同 pid 时覆盖。 */
   }
 }
 

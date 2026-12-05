@@ -10,8 +10,10 @@ import {
   builtinModelId,
   builtinProviderId,
   builtinProviderProblems,
+  builtinProvidersToDoc,
   isBuiltinModelId,
   isBuiltinProviderId,
+  parseBuiltinProvidersDoc,
 } from "./builtin-providers";
 
 describe("预置供应商注册表", () => {
@@ -36,6 +38,78 @@ describe("预置供应商注册表", () => {
         expect(model.id).toContain(`:${model.name}`);
       }
     }
+  });
+
+  /* ISSUE #5880：注册表的数据住在 `builtin-providers.json`，而三种读者
+   * （开发检出现读 / 桌包静态快照 / 界面上「保存为预置」写回）都过同一把尺。
+   * 这一组钉住「写出去再读回来就是原来那一份」—— 漂移的表现是「界面上保存的
+   * 东西重启后少了半截」。 */
+  it("注册表 → 基线文件 → 注册表是恒等映射（差异字段一格不丢）", () => {
+    const roundTripped = parseBuiltinProvidersDoc(
+      JSON.parse(JSON.stringify(builtinProvidersToDoc(BUILTIN_PROVIDERS))) as unknown,
+    );
+    expect(roundTripped).toEqual(BUILTIN_PROVIDERS);
+  });
+
+  it("基线文件只写差异字段：与按名字推断逐字相同的格子不落盘", () => {
+    const doc = builtinProvidersToDoc(BUILTIN_PROVIDERS);
+    const agnes = doc.providers.find((entry) => entry.slug === "agnes");
+    const flash = agnes?.models.find((model) => model.name === "agnes-2.5-flash");
+    /* 推断得出来的窗口 / 输入类型不进文件 —— 否则上游推断规则一改，
+     * 基线里那份陈旧副本就把它盖掉。`kind` 是例外：它决定基线形态，恒落盘。 */
+    expect(flash).toEqual({ name: "agnes-2.5-flash", kind: "chat" });
+    const o3 = doc.providers
+      .find((entry) => entry.slug === "openai")
+      ?.models.find((model) => model.name === "o3");
+    expect(o3?.reasoningLevels).toEqual(["low", "medium", "high"]);
+  });
+
+  /* ISSUE #5880 现场读数：界面上点一次「保存为预置」，每条模型都长出一串
+   * `"outputTypes": []` / `"reasoningLevels": []` —— 界面下发的是解析后的形状，
+   * 而「没配」在那里就是 `[]`。空数组落进基线等于把「没配」写成「配成空」，
+   * 还会把按名字推断出来的窗口 / 输入类型盖掉。 */
+  it("空数组 / null 当「没配」：不落进基线，也不覆盖推断出来的值", () => {
+    const doc = builtinProvidersToDoc([
+      {
+        id: builtinProviderId("t"),
+        name: "T",
+        baseUrl: "https://t.example",
+        apiFormat: "chat-completions",
+        models: [
+          {
+            id: builtinModelId("t", "m"),
+            name: "m",
+            kind: "chat",
+            enabled: true,
+            contextWindow: null,
+            maxOutputTokens: null,
+            inputTypes: ["text"],
+            outputTypes: [],
+            reasoningLevels: [],
+          },
+        ],
+      },
+    ]);
+    const entry = doc.providers[0]?.models[0];
+    expect(entry).toEqual({ name: "m", kind: "chat" });
+    /* 读回来时推断值仍在（窗口按名字推断、输入类型是默认那份） —— 不是被空数组盖成空。 */
+    const back = parseBuiltinProvidersDoc(JSON.parse(JSON.stringify(doc)) as unknown)[0]?.models[0];
+    expect(back?.outputTypes).not.toEqual([]);
+    expect(back?.inputTypes).toEqual(["text"]);
+  });
+
+  it("坏条目被丢弃而不是抛（半截文件不该打断整片预置）", () => {
+    expect(parseBuiltinProvidersDoc(null)).toEqual([]);
+    expect(parseBuiltinProvidersDoc({ providers: "nope" })).toEqual([]);
+    expect(
+      parseBuiltinProvidersDoc({
+        providers: [
+          { slug: "", name: "无名", baseUrl: "https://x.example", models: [{ name: "m" }] },
+          { slug: "ok", name: "缺 models", baseUrl: "https://x.example", models: [] },
+          { slug: "ok2", name: "好的一条", baseUrl: "https://x.example", models: [{ name: "m" }] },
+        ],
+      }).map((entry) => entry.id),
+    ).toEqual(["builtin:provider:ok2"]);
   });
 
   it("重名 / 非法 URL / 非法用途会被自检点名", () => {

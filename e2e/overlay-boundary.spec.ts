@@ -114,4 +114,52 @@ test.describe("锚定浮层让出窗口标题行 @critical", () => {
     expect(probe.top).toBeGreaterThanOrEqual(probe.titleBarBottom);
     expect(probe.hitInsidePopup).toBe(true);
   });
+
+  /* ── 整屏路由页的浮层让位回归（ISSUE #3824）───────────────────────
+   * 主窗口之外，`ShellFullPage`（404 / error / global-error / 登录页）自带一条精简
+   * 标题行，`WindowTitleBar` 内的 `WindowControls` 三颗按钮各挂一枚 tooltip——这是
+   * 整屏页上**唯一**天然的锚定浮层入口。ISSUE #1377 修的是「锚定浮层被标题行吃掉
+   * 半截」，主窗口路径已由上面两条钉住；整屏页此前没跑过：如果 `use-overlay-boundary`
+   * 哪天按形态分支了（或 `WINDOW_CHROME_CLASS` 漂走），这条就会红。 */
+  test("整屏页壳态：窗口按钮的气泡同样让出标题行（ISSUE #3824 与 #1377 同判据）", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "__TAURI_INTERNALS__", {
+        configurable: true,
+        value: { invoke: () => null, transformCallback: () => 0 },
+      });
+    });
+    /* 走 not-found 边界（一个必然不存在的路径）：`ShellFullPage` + `WindowTitleBar` 生效。 */
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/this-route-should-not-exist-3824", { waitUntil: "load" });
+    await expect(page.locator('[data-slot="title-bar"]')).toBeVisible();
+    await expect(page.locator('[data-chrome-layout="full"]')).toBeVisible();
+    /* 三颗窗口按钮都在（关闭那颗有 tooltip；最小化 / 最大化同样）。 */
+    await expect(page.locator('[data-slot="title-bar"] button[data-no-drag]')).toHaveCount(3);
+
+    const trigger = page.locator('[data-slot="title-bar"] button[aria-label="关闭"]').first();
+    await expect(trigger).toBeVisible();
+    await hoverHint(page, trigger);
+    const probe = await page.evaluate(() => {
+      const popup = document.querySelector('[data-slot="tooltip-content"][data-open]');
+      if (!popup) return null;
+      const titleBar = document.querySelector('[data-slot="title-bar"]')!;
+      const r = popup.getBoundingClientRect();
+      const t = titleBar.getBoundingClientRect();
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return {
+        top: r.top,
+        titleBarBottom: t.bottom,
+        hitInsidePopup: hit ? popup === hit || popup.contains(hit) : false,
+        hitIsTitleBar: hit ? titleBar.contains(hit) : false,
+        text: popup.textContent ?? "",
+      };
+    });
+    expect(probe, "整屏页上「关闭」按钮的气泡没出来").not.toBeNull();
+    expect(probe!.top, "整屏页上气泡伸进了标题行").toBeGreaterThanOrEqual(probe!.titleBarBottom);
+    expect(probe!.hitInsidePopup, "整屏页上气泡被标题行盖住了").toBe(true);
+    expect(probe!.hitIsTitleBar).toBe(false);
+    expect(probe!.text.trim().length).toBeGreaterThan(0);
+  });
 });

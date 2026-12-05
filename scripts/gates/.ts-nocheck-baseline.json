@@ -255,6 +255,11 @@
       "reason": "提交门槛脚本:门禁自测的手搓临时仓库样板(供 .githooks/pre-commit 的 D 组调用)"
     },
     {
+      "path": "scripts/gates/check-idempotency.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本:幂等/并发判据(先探测后写·内容写入闸·自递归重试·pending门,供 .githooks/pre-commit 的 AST 聚合档调用)"
+    },
+    {
       "path": "scripts/gates/check-import-alias.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:import 别名统一(供 .githooks/pre-commit 与 CI 调用)"
@@ -443,6 +448,11 @@
       "path": "scripts/gates/gate-ast-read.cjs",
       "kind": "判据执行者",
       "reason": "门禁扫描面的共用「读取 + 解析」（被 scripts/check-*.cjs 调用，自己不判成败）"
+    },
+    {
+      "path": "scripts/gates/idempotency-scan.cjs",
+      "kind": "判据执行者",
+      "reason": "幂等/并发判据的规则本体(五档识别口径与 classify,被 check-idempotency.cjs 与其自测调用)"
     },
     {
       "path": "scripts/gates/premerge-timing.mjs",

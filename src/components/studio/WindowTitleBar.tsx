@@ -6,7 +6,7 @@
  */
 
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { TITLE_BAR_CHROME_CLASS, TITLE_BAR_HEIGHT_CLASS } from "~/lib/full-screen-layer";
+import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 import { cn } from "~/lib/utils";
 
 import { useTitleBarDrag, useWindowMaximized, WindowControls } from "./WindowControls";
@@ -27,13 +27,12 @@ export function WindowTitleBar() {
   return (
     <TooltipProvider>
       {/* `data-slot="title-bar"` 与 `TitleBar` 一致：e2e 按它断言
-          「应用顶部这条 chrome 在不在」（overlay-boundary.spec.ts）。 */}
+          「应用顶部这条 chrome 在不在」（overlay-boundary.spec.ts）。
+          chrome 契约与主窗口那条完全同源（ISSUE #3824）：此前这条写作
+          `bg-panel border-border-subtle`、`TitleBar` 是 `bg-sidebar/40 border-border`，
+          切页时那 160px 左段的异色带就是一帧跳变的来源。 */}
       <div
-        className={cn(
-          TITLE_BAR_HEIGHT_CLASS,
-          TITLE_BAR_CHROME_CLASS,
-          "border-border-subtle bg-panel flex shrink-0 items-stretch border-b select-none",
-        )}
+        className={cn(WINDOW_CHROME_CLASS, "flex items-stretch")}
         data-no-drag
         data-slot="title-bar"
         onDoubleClick={drag.onDoubleClick}
