@@ -13,6 +13,8 @@ import { errorText } from "~/lib/error-message";
 import { readFileAsDataUrl } from "~/lib/file-io";
 import type { RouterOutputs } from "~/trpc/react";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
+import { useBusyAction } from "~/components/ui/use-busy-action";
+import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 
 import { useToast } from "../../ToastProvider";
 import { useTRPC } from "~/trpc/react";
@@ -24,6 +26,13 @@ import {
   type AssetCategoryKey,
   type AssetSizeKey,
 } from "../asset-categories";
+
+/** 批量动作结果条（#6061）：逐条点名失败，与历史页 `HistoryBatchReport` 同一口径。 */
+export type AssetBatchReport = {
+  action: string;
+  failed: Array<{ id: string; message: string; name: string }>;
+  ok: number;
+};
 
 /** 尺寸档的本地记忆键（v1：换档位结构时开新键）。 */
 const SIZE_STORAGE_KEY = "comfyapp:asset-grid-size:v1";
@@ -51,6 +60,8 @@ export type AssetRow = AssetListItem & { createdAt: string };
 export type AssetDetail = RouterOutputs["asset"]["detail"];
 
 export type AssetLibraryController = {
+  /** 批量动作结果条（最近一次批量删除 / 移动…；null = 无）。 */
+  batchReport: AssetBatchReport | null;
   /** 取消删除（ConfirmDialog 的关闭侧）。 */
   cancelRemove: () => void;
   /** 当前分类（七个固定键之一；切分类经 switchCategory 校验收敛）。 */
@@ -59,7 +70,8 @@ export type AssetLibraryController = {
   closeDetail: () => void;
   /** 删除（非阻塞确认由视图挂 ConfirmDialog 承接）。 */
   confirmRemove: () => Promise<void>;
-  /** 批量删除（#5811）：逐条删，汇总一条成功 / 失败提示。 */
+  /** 批量删除（#5811 / #6060 / #6061）：**串行**逐条删（桌面壳 SQLite 单写者，不 N 条并发），
+   *  逐条点名失败 + 结果条 `batchReport`；**在飞期间重入 no-op** + `removingMany` 供 `ConfirmDialog` 的 `pending`。 */
   confirmRemoveMany: (ids: ReadonlyArray<string>) => Promise<void>;
   /** 删除进行中（按钮禁用）。 */
   deleting: boolean;
@@ -84,6 +96,8 @@ export type AssetLibraryController = {
   refresh: () => void;
   /** 待删除目标（ConfirmDialog 的 open 侧）。 */
   removeTarget: string | null;
+  /** 批量删除在飞（`ConfirmDialog` `pending` / 防重入，#6060）。 */
+  removingMany: boolean;
   /** 重取当前详情（#5982 P0）：详情读取失败弹窗里的重试出口，直接透传 `detailQ.refetch`。 */
   retryDetail: () => void;
   /** 归属两档（公共 / 项目；「全部」档随树形目录改版移除，#4943）。 */
@@ -170,23 +184,52 @@ export function useAssetLibrary(): AssetLibraryController {
     refresh();
   }, [deleteMutation, refresh, removeTarget, toast]);
 
+  /* #6060 在飞门禁 + #6061 串行 + 逐条点名失败 + 结果条。 */
+  const removingManyAction = useBusyAction();
+  const removingManyLock = useReentrancyLock();
+  const [batchReport, setBatchReport] = useState<AssetBatchReport | null>(null);
+  const nameOf = useCallback(
+    (id: string): string => listQ.data?.items.find((item) => item.id === id)?.name ?? id,
+    [listQ.data],
+  );
+
   const confirmRemoveMany = useCallback(
     async (ids: ReadonlyArray<string>): Promise<void> => {
-      if (ids.length === 0) {
+      if (ids.length === 0 || removingManyLock.isLocked()) {
         return;
       }
-      const results = await Promise.allSettled(ids.map((id) => deleteMutation.mutateAsync({ id })));
-      const failed = results.filter((result) => result.status === "rejected").length;
-      const ok = results.length - failed;
-      refresh();
-      if (ok > 0) {
-        toast.info(`已删除 ${String(ok)} 份资产`);
+      if (!removingManyLock.tryEnter()) {
+        return; // #6060：在飞期间重入 no-op
       }
-      if (failed > 0) {
-        toast.error(`${String(failed)} 份资产删除失败，请稍后重试`);
+      try {
+        await removingManyAction.run(async () => {
+          let ok = 0;
+          const failed: AssetBatchReport["failed"] = [];
+          for (const id of ids) {
+            try {
+              // oxlint-disable-next-line no-await-in-loop -- #6061 串行逐条，桌面壳 SQLite 单写者；逐条汇总成败不能并发吞错
+              await deleteMutation.mutateAsync({ id });
+              ok += 1;
+            } catch (error) {
+              failed.push({ id, message: errorText(error, "删除失败"), name: nameOf(id) });
+            }
+          }
+          refresh();
+          if (ok > 0) {
+            toast.info(`已删除 ${String(ok)} 份资产`);
+          }
+          if (failed.length > 0) {
+            toast.error(
+              `${String(failed.length)} 份资产删除失败：${failed.map((f) => `${f.name}（${f.message}）`).join("、")}`,
+            );
+          }
+          setBatchReport({ action: "删除资产", failed, ok });
+        });
+      } finally {
+        removingManyLock.exit();
       }
     },
-    [deleteMutation, refresh, toast],
+    [deleteMutation, nameOf, refresh, removingManyAction, removingManyLock, toast],
   );
 
   const uploadMutation = useMutation(trpc.asset.createFromUpload.mutationOptions());
@@ -275,6 +318,8 @@ export function useAssetLibrary(): AssetLibraryController {
     category,
     confirmRemove,
     confirmRemoveMany,
+    batchReport,
+    removingMany: removingManyAction.busy,
     deleting: deleteMutation.isPending,
     detail: detailQ.isSuccess ? detailQ.data : null,
     /* 详情读取失败 ≠ 不存在（#5982 P0）：isError 时把错误文本给到视图，
