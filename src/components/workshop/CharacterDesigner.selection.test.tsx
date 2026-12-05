@@ -82,3 +82,46 @@ describe("CharacterDesigner 主从双栏", () => {
     );
   });
 });
+
+describe("CharacterDesigner 的推荐路径（#5950）", () => {
+  it("有剧本 → 提取是主操作，一句话生成降为次级", () => {
+    render(
+      <CharacterDesigner
+        characters={[]}
+        onCharactersChange={vi.fn()}
+        scriptMarkdown="# 剧本"
+        styles={[]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "提取" }).className).toContain("bg-primary-500");
+    expect(screen.getByRole("button", { name: "AI 生成" }).className).not.toContain(
+      "bg-primary-500",
+    );
+    expect(screen.getByText(/沿用剧本已写好的设定/)).toBeTruthy();
+  });
+
+  it("无剧本 → 一句话生成是主操作，提取降为次级并说明原因", () => {
+    render(<CharacterDesigner characters={[]} onCharactersChange={vi.fn()} styles={[]} />);
+    expect(screen.getByRole("button", { name: "AI 生成" }).className).toContain("bg-primary-500");
+    expect(screen.getByRole("button", { name: "提取" }).className).not.toContain("bg-primary-500");
+    expect(screen.getAllByText(/临时补人/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/暂无剧本文本/)).toBeTruthy();
+  });
+
+  it("空态补齐标题与「添加第一个角色」动作", () => {
+    const onCharactersChange = vi.fn<(c: Array<Character>) => void>();
+    render(
+      <CharacterDesigner characters={[]} onCharactersChange={onCharactersChange} styles={[]} />,
+    );
+    expect(screen.getByText("还没有角色")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "添加第一个角色" }));
+    expect(onCharactersChange).toHaveBeenCalledTimes(1);
+    expect(onCharactersChange.mock.calls[0]?.[0]).toHaveLength(1);
+  });
+
+  it("退出提醒不再提不存在的「导出」出口", () => {
+    render(<CharacterDesigner characters={[]} onCharactersChange={vi.fn()} styles={[]} />);
+    expect(screen.getByText("切走这一阶段后这里的角色会被清空。")).toBeTruthy();
+    expect(screen.queryByText(/导出/)).toBeNull();
+  });
+});
