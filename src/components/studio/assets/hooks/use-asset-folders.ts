@@ -44,6 +44,8 @@ export type AssetFoldersController = {
   loading: boolean;
   /** 把一条资产移动到目录（根级传空串）。 */
   moveAsset: (assetId: string, targetPath: string) => Promise<boolean>;
+  /** 批量移动（#5811）：逐条改 subdir，汇总一条成功 / 失败提示。 */
+  moveAssets: (assetIds: ReadonlyArray<string>, targetPath: string) => Promise<boolean>;
   /** 任一目录写操作进行中（按钮禁用）。 */
   pending: boolean;
   /** 重命名目录（目录内资产的 subdir 前缀由服务端一并改写）。 */
@@ -255,12 +257,45 @@ export function useAssetFolders(input: {
     [invalidate, moveMutation, toast],
   );
 
+  const moveAssets = useCallback(
+    async (assetIds: ReadonlyArray<string>, targetPath: string): Promise<boolean> => {
+      if (assetIds.length === 0) {
+        return false;
+      }
+      let subdir: string | null = null;
+      if (targetPath !== "") {
+        subdir = normalizeFolderPath(targetPath);
+        if (subdir === null) {
+          toast.error("目录路径不合法");
+          return false;
+        }
+      }
+      const results = await Promise.allSettled(
+        assetIds.map((id) =>
+          moveMutation.mutateAsync({ id, ...(subdir === null ? {} : { subdir }) }),
+        ),
+      );
+      const failed = results.filter((result) => result.status === "rejected").length;
+      const ok = results.length - failed;
+      if (ok > 0) {
+        invalidate();
+        toast.info(`已移动 ${String(ok)} 份资产`);
+      }
+      if (failed > 0) {
+        toast.error(`${String(failed)} 份资产移动失败，请稍后重试`);
+      }
+      return failed === 0;
+    },
+    [invalidate, moveMutation, toast],
+  );
+
   return {
     categoryTotals,
     createFolder,
     deleteFolder,
     loading: treeQ.isPending,
     moveAsset,
+    moveAssets,
     pending: renameMutation.isPending || moveMutation.isPending,
     renameFolder,
     treesByCategory,

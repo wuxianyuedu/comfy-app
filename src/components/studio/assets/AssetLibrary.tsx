@@ -27,14 +27,17 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { isPathInFolder, rewritePathPrefix, type FolderNode } from "~/lib/media/asset-folders";
 
+import { AssetBatchBar } from "./AssetBatchBar";
 import { AssetCard } from "./AssetCard";
 import { AssetDetailModal } from "./AssetDetailModal";
 import { AssetFolderNameDialog } from "./AssetFolderNameDialog";
 import { AssetFolderPickerDialog } from "./AssetFolderPickerDialog";
 import { AssetFolderTree } from "./AssetFolderTree";
 import { AssetSizeSlider } from "./AssetSizeSlider";
+import { useAssetBatchActions } from "./hooks/use-asset-batch-actions";
 import { useAssetFolders } from "./hooks/use-asset-folders";
-import { assetGridStyle, useAssetLibrary } from "./hooks/use-asset-library";
+import { useAssetLibrary, assetGridStyle } from "./hooks/use-asset-library";
+import { useAssetSelection } from "./hooks/use-asset-selection";
 
 /** 归属两档（「全部」档随目录树改版移除：目录按归属分棵，跨档合并会让目录归属产生歧义）。 */
 const SCOPES = [
@@ -47,6 +50,14 @@ type FolderNameRequest =
   | { mode: "create"; parentPath: string | null }
   | { mode: "rename"; name: string; path: string };
 
+/** 移动弹窗的请求：单卡与多选批量共用（ids 长度 1 = 单卡）。 */
+type MoveRequest = {
+  count: number;
+  currentPath: string | null;
+  ids: Array<string>;
+  label: string;
+};
+
 export type AssetLibraryProps = {
   /** 空态次入口：去历史页挑结果（由视图栈接线）。 */
   onOpenHistory?: () => void;
@@ -55,6 +66,13 @@ export type AssetLibraryProps = {
 export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
   const c = useAssetLibrary();
   const folders = useAssetFolders({ category: c.category, q: c.q, scope: c.scope });
+  /* 选择集跨搜索保留；只有完整列表（无关键词 / 无子目录）才按现存行剔除失效 id。 */
+  const selection = useAssetSelection(
+    c.items,
+    `${c.scope}:${c.category}`,
+    c.q === "" && c.subdirPath === null && !c.loading,
+  );
+  const batchActions = useAssetBatchActions(selection);
   /* 空态 / 工具栏的「上传文件」入口（#5810）：选图读成 data URL 后进当前分类目录。 */
   const uploadPicker = useFilePicker({
     accept: "image/*",
@@ -70,8 +88,8 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
   /* 目录弹层状态：命名（新建 / 重命名）、删除确认、移动资产。 */
   const [folderNameRequest, setFolderNameRequest] = useState<FolderNameRequest | null>(null);
   const [folderToDelete, setFolderToDelete] = useState<FolderNode | null>(null);
-  const [moveTargetId, setMoveTargetId] = useState<string | null>(null);
-  const moveTargetAsset = c.items.find((item) => item.id === moveTargetId) ?? null;
+  const [moveTarget, setMoveTarget] = useState<MoveRequest | null>(null);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
 
   /** 命名弹窗提交：新建 / 重命名各走逻辑层的对应动作；成功即关弹窗。 */
   const submitFolderName = async (name: string): Promise<boolean> => {
@@ -94,9 +112,37 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
   };
 
   /* memo 卡片的 onMove：setter 本身稳定，用 useCallback 固定引用（规范 14 C7）。 */
-  const handleMove = useCallback((id: string) => {
-    setMoveTargetId(id);
-  }, []);
+  const handleMove = useCallback(
+    (id: string) => {
+      const asset = c.items.find((item) => item.id === id);
+      if (asset === undefined) {
+        return;
+      }
+      setMoveTarget({
+        count: 1,
+        currentPath: asset.subdir,
+        ids: [asset.id],
+        label: asset.name,
+      });
+    },
+    [c.items],
+  );
+
+  const handleBatchMove = useCallback(() => {
+    const assets = selection.selectedAssets;
+    const first = assets[0];
+    if (first === undefined) {
+      return;
+    }
+    const sameFolder = assets.every((asset) => asset.subdir === first.subdir);
+    setMoveTarget({
+      count: assets.length,
+      /* 多选且目录不一致时不把任何目录标成「当前」（根目录也可作为目标）。 */
+      currentPath: sameFolder ? first.subdir : null,
+      ids: assets.map((asset) => asset.id),
+      label: `${String(assets.length)} 份资产`,
+    });
+  }, [selection.selectedAssets]);
 
   return (
     <DocumentFrame
@@ -116,6 +162,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
               <SelectChip
                 key={scopeOption.key}
                 onClick={() => {
+                  selection.clear();
                   c.setScope(scopeOption.key);
                 }}
                 selected={c.scope === scopeOption.key}
@@ -137,10 +184,21 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 setFolderNameRequest({ mode: "create", parentPath });
               }}
               onDeleteFolder={setFolderToDelete}
+              onDropAssets={(ids, path) => {
+                void (async () => {
+                  const ok = await folders.moveAssets(ids, path);
+                  if (ok) {
+                    selection.clear();
+                  }
+                })();
+              }}
               onRenameFolder={(path, name) => {
                 setFolderNameRequest({ mode: "rename", name, path });
               }}
-              onSelectCategory={c.switchCategory}
+              onSelectCategory={(category) => {
+                selection.clear();
+                c.switchCategory(category);
+              }}
               onSelectFolder={c.selectFolder}
               subdirPath={c.subdirPath}
               treesByCategory={folders.treesByCategory}
@@ -200,8 +258,31 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             )}
             {/* 大小滑块跟着工具栏走（#5914）：它不再浮在右下角与执行总控抢位置，
                 窄屏换行时仍靠 ml-auto 贴右。 */}
+            {!c.loading && c.items.length > 0 && (
+              <Button
+                onClick={() => {
+                  selection.selectAll(c.items);
+                }}
+                size="xs"
+                variant="ghost"
+              >
+                全选当前筛选
+              </Button>
+            )}
             <AssetSizeSlider className="ml-auto" onChange={c.setSize} size={c.size} />
           </div>
+
+          {selection.selectedCount > 0 && (
+            <AssetBatchBar
+              count={selection.selectedCount}
+              onClear={selection.clear}
+              onDelete={() => {
+                setBatchDeleteOpen(true);
+              }}
+              onDownload={batchActions.download}
+              onMove={handleBatchMove}
+            />
+          )}
 
           {c.loading ? (
             <div
@@ -241,9 +322,12 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
                 <AssetCard
                   asset={item}
                   key={item.id}
+                  onDragStart={batchActions.dragStart}
                   onMove={handleMove}
                   onOpenDetail={c.openDetail}
                   onRemove={c.openRemove}
+                  onToggleSelect={selection.toggle}
+                  selected={selection.isSelected(item.id)}
                 />
               ))}
             </div>
@@ -276,6 +360,25 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
         onConfirm={c.confirmRemove}
         open={c.removeTarget !== null}
         title="删除这份资产？"
+      />
+
+      {/* ── 多选批量删除确认（列出数量与磁盘影响，#5811） ── */}
+      <ConfirmDialog
+        confirmLabel="批量删除"
+        danger
+        description={`即将删除选中的 ${String(selection.selectedCount)} 份资产。资产文件将一并从磁盘清除；原任务的产物不受影响。`}
+        onClose={() => {
+          setBatchDeleteOpen(false);
+        }}
+        onConfirm={() => {
+          const ids = [...selection.selectedIds];
+          void c.confirmRemoveMany(ids).then(() => {
+            selection.clear();
+            setBatchDeleteOpen(false);
+          });
+        }}
+        open={batchDeleteOpen}
+        title="删除选中的资产？"
       />
 
       {/* ── 目录删除确认（只对空目录开放，判据在逻辑层） ── */}
@@ -317,15 +420,28 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
         />
       )}
 
-      {/* ── 移动资产到目录的选择弹窗 ── */}
+      {/* ── 移动资产到目录的选择弹窗（单卡 / 多选批量共用） ── */}
       <AssetFolderPickerDialog
-        assetName={moveTargetAsset?.name ?? ""}
-        currentPath={moveTargetAsset?.subdir ?? null}
+        assetCount={moveTarget?.count ?? 1}
+        assetName={moveTarget?.label ?? ""}
+        currentPath={moveTarget?.currentPath ?? null}
         onClose={() => {
-          setMoveTargetId(null);
+          setMoveTarget(null);
         }}
-        onSelect={(path) => folders.moveAsset(moveTargetAsset?.id ?? "", path)}
-        open={moveTargetId !== null}
+        onSelect={async (path) => {
+          if (moveTarget === null) {
+            return false;
+          }
+          const ok =
+            moveTarget.ids.length === 1
+              ? await folders.moveAsset(moveTarget.ids[0] ?? "", path)
+              : await folders.moveAssets(moveTarget.ids, path);
+          if (ok) {
+            selection.clear();
+          }
+          return ok;
+        }}
+        open={moveTarget !== null}
         pending={folders.pending}
         tree={folders.treesByCategory[c.category] ?? []}
       />

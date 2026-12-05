@@ -15,7 +15,7 @@
  * （规范 17 §17.2 第③层：不出现取数与业务规则）。
  */
 import { Folder, FolderPlus, Pencil, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -26,6 +26,7 @@ import { useExpansionSet } from "~/components/ui/expansion-set";
 import { cn } from "~/lib/utils";
 import type { FolderNode } from "~/lib/media/asset-folders";
 
+import { ASSET_DRAG_MIME, readAssetDragIds } from "./asset-drag";
 import { ASSET_CATEGORIES, assetCategoryLabel } from "./asset-categories";
 
 export type AssetFolderTreeProps = {
@@ -38,6 +39,8 @@ export type AssetFolderTreeProps = {
   onCreateFolder: (parentPath: string | null) => void;
   /** 打开「删除目录」确认。 */
   onDeleteFolder: (node: FolderNode) => void;
+  /** 把拖进来的资产移动到目录（路径空串 = 分类根，#5811）。 */
+  onDropAssets?: (assetIds: Array<string>, targetPath: string) => void;
   /** 打开「重命名目录」弹窗。 */
   onRenameFolder: (path: string, name: string) => void;
   onSelectCategory: (category: string) => void;
@@ -62,6 +65,7 @@ export function AssetFolderTree({
   categoryTotals,
   loading,
   onDeleteFolder,
+  onDropAssets,
   onCreateFolder,
   onRenameFolder,
   onSelectCategory,
@@ -71,6 +75,35 @@ export function AssetFolderTree({
 }: AssetFolderTreeProps) {
   /* 展开表态（键 = 目录路径）。缺键默认展开：折叠是「先看别的」的临时动作。 */
   const expansion = useExpansionSet();
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  const dropHandlers = (targetPath: string) => ({
+    onDragLeave: () => {
+      setDropTarget((current) => (current === targetPath ? null : current));
+    },
+    onDragOver: (event: DragEvent<HTMLDivElement>) => {
+      if (onDropAssets === undefined || !event.dataTransfer.types.includes(ASSET_DRAG_MIME)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = "move";
+      setDropTarget(targetPath);
+    },
+    onDrop: (event: DragEvent<HTMLDivElement>) => {
+      if (onDropAssets === undefined) {
+        return;
+      }
+      const assetIds = readAssetDragIds(event.dataTransfer);
+      setDropTarget(null);
+      if (assetIds.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onDropAssets(assetIds, targetPath);
+    },
+  });
 
   /** 目录行（递归）。点击整行 = 选中该目录并切换展开。 */
   const renderFolder = (node: FolderNode, depth: number): ReactNode => {
@@ -78,91 +111,99 @@ export function AssetFolderTree({
     const selected = subdirPath === node.path;
     const deletable = node.count === 0 && node.children.length === 0;
     return (
-      <Disclosure
-        className={cn(
-          "rounded-md pr-1 text-xs font-medium",
-          /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：目录树是密集列表，
-             每行铺一层品牌浅底读起来就是「一片紫」，而它只需要说清「当前选的是哪个目录」。 */
-          selected ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink",
-        )}
+      <div
+        className={cn("rounded-md", dropTarget === node.path && "ring-primary/40 ring-2")}
+        data-drop-path={node.path}
         key={node.path}
-        marker="chevron"
-        onOpenChange={(nextOpen) => {
-          onSelectFolder(node.path);
-          expansion.set(node.path, nextOpen);
-        }}
-        open={open}
-        rootClassName="group/folder-row flex items-center gap-1"
-        trailing={
-          <span
-            aria-label={`${node.name} 的目录操作`}
-            className={cn(
-              "flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity",
-              "group-focus-within/folder-row:opacity-100 group-hover/folder-row:opacity-100",
-            )}
-            role="group"
-          >
-            {selected ? null : (
+        {...dropHandlers(node.path)}
+      >
+        <Disclosure
+          className={cn(
+            "rounded-md pr-1 text-xs font-medium",
+            /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：目录树是密集列表，
+               每行铺一层品牌浅底读起来就是「一片紫」，而它只需要说清「当前选的是哪个目录」。 */
+            selected ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink",
+          )}
+          marker="chevron"
+          onOpenChange={(nextOpen) => {
+            onSelectFolder(node.path);
+            expansion.set(node.path, nextOpen);
+          }}
+          open={open}
+          rootClassName="group/folder-row flex items-center gap-1"
+          trailing={
+            <span
+              aria-label={`${node.name} 的目录操作`}
+              className={cn(
+                "flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity",
+                "group-focus-within/folder-row:opacity-100 group-hover/folder-row:opacity-100",
+              )}
+              role="group"
+            >
+              {selected ? null : (
+                <Button
+                  aria-label={`在 ${node.name} 下新建子目录`}
+                  className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
+                  onClick={() => {
+                    onCreateFolder(node.path);
+                  }}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
+                </Button>
+              )}
               <Button
-                aria-label={`在 ${node.name} 下新建子目录`}
+                aria-label={`重命名目录 ${node.name}`}
                 className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
                 onClick={() => {
+                  onRenameFolder(node.path, node.name);
+                }}
+                size="icon-xs"
+                variant="ghost"
+              >
+                <Pencil aria-hidden className="size-4" data-icon="inline-start" />
+              </Button>
+              {deletable && (
+                <Button
+                  aria-label={`删除空目录 ${node.name}`}
+                  className="text-ink-faint hover:text-danger-strong size-6 rounded-md"
+                  onClick={() => {
+                    onDeleteFolder(node);
+                  }}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
+                </Button>
+              )}
+            </span>
+          }
+          trigger={
+            <span className="flex min-w-0 flex-1 items-center gap-1.5" data-folder-path={node.path}>
+              <Folder aria-hidden className="size-4 shrink-0" />
+              <TruncatedText className="min-w-0 flex-1 truncate text-left">
+                {node.name}
+              </TruncatedText>
+              <CountBadge count={node.count} />
+            </span>
+          }
+        >
+          <TreeChildren className="flex flex-col gap-0.5" depth={depth + 1}>
+            {node.children.map((child) => renderFolder(child, depth + 1))}
+            {/* 选中目录才露出这一条（#5915）：整棵树不再每个目录末尾都挂一行，
+               触屏 / 窄屏没有 hover，靠「点选目录」把入口显出来。 */}
+            {selected ? (
+              <CreateFolderRow
+                onCreate={() => {
                   onCreateFolder(node.path);
                 }}
-                size="icon-xs"
-                variant="ghost"
-              >
-                <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
-              </Button>
-            )}
-            <Button
-              aria-label={`重命名目录 ${node.name}`}
-              className="text-ink-faint hover:text-primary-strong size-6 rounded-md"
-              onClick={() => {
-                onRenameFolder(node.path, node.name);
-              }}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <Pencil aria-hidden className="size-4" data-icon="inline-start" />
-            </Button>
-            {deletable && (
-              <Button
-                aria-label={`删除空目录 ${node.name}`}
-                className="text-ink-faint hover:text-danger-strong size-6 rounded-md"
-                onClick={() => {
-                  onDeleteFolder(node);
-                }}
-                size="icon-xs"
-                variant="ghost"
-              >
-                <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
-              </Button>
-            )}
-          </span>
-        }
-        trigger={
-          <span className="flex min-w-0 flex-1 items-center gap-1.5" data-folder-path={node.path}>
-            <Folder aria-hidden className="size-4 shrink-0" />
-            <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.name}</TruncatedText>
-            <CountBadge count={node.count} />
-          </span>
-        }
-      >
-        <TreeChildren className="flex flex-col gap-0.5" depth={depth + 1}>
-          {node.children.map((child) => renderFolder(child, depth + 1))}
-          {/* 选中目录才露出这一条（#5915）：整棵树不再每个目录末尾都挂一行，
-             触屏 / 窄屏没有 hover，靠「点选目录」把入口显出来。 */}
-          {selected ? (
-            <CreateFolderRow
-              onCreate={() => {
-                onCreateFolder(node.path);
-              }}
-              parentLabel={node.name}
-            />
-          ) : null}
-        </TreeChildren>
-      </Disclosure>
+                parentLabel={node.name}
+              />
+            ) : null}
+          </TreeChildren>
+        </Disclosure>
+      </div>
     );
   };
 
@@ -175,7 +216,11 @@ export function AssetFolderTree({
             const folders = treesByCategory[cat.key] ?? [];
             const label = assetCategoryLabel(cat.key);
             return (
-              <div key={cat.key}>
+              <div
+                className={cn(dropTarget === "" && "ring-primary/40 rounded-md ring-2")}
+                key={cat.key}
+                {...dropHandlers("")}
+              >
                 {/* 分类根：固定节点，点击 = 选中该分类（回到它的根目录）。
                     新建入口收在行尾（hover / focus 露出），未选中时是图标，
                     选中后由下方那一条有形入口承担（#5915）。 */}

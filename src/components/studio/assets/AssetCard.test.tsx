@@ -77,4 +77,33 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
       expect(icon?.getAttribute("class")).toContain("size-4");
     }
   });
+
+  it("多选：勾选框切换，选中态挂 data 与品牌描边（#5811）", () => {
+    const onToggleSelect = vi.fn();
+    const { rerender } = render(
+      <AssetCard
+        asset={asset}
+        onOpenDetail={() => undefined}
+        onRemove={vi.fn()}
+        onToggleSelect={onToggleSelect}
+        selected={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: `选择资产 ${asset.name}` }));
+    expect(onToggleSelect).toHaveBeenCalledWith(asset, false);
+    const card = document.querySelector<HTMLElement>(`[data-asset-id="${asset.id}"]`);
+    expect(card?.dataset.assetSelected).toBeUndefined();
+
+    rerender(
+      <AssetCard
+        asset={asset}
+        onOpenDetail={() => undefined}
+        onRemove={vi.fn()}
+        onToggleSelect={onToggleSelect}
+        selected
+      />,
+    );
+    expect(card?.dataset.assetSelected).toBe("true");
+    expect(card?.className).toContain("ring-2");
+  });
 });

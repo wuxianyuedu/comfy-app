@@ -20,6 +20,7 @@ import { cn } from "~/lib/utils";
 import { flattenFolderTree, type FolderNode } from "~/lib/media/asset-folders";
 
 export function AssetFolderPickerDialog({
+  assetCount = 1,
   assetName,
   currentPath,
   onClose,
@@ -28,6 +29,8 @@ export function AssetFolderPickerDialog({
   pending,
   tree,
 }: {
+  /** 本次移动的资产数（多选批量时 > 1，#5811）。 */
+  assetCount?: number;
   assetName: string;
   /** 资产当前所在目录路径（null = 分类根；该选项禁选）。 */
   currentPath: string | null;
@@ -40,6 +43,8 @@ export function AssetFolderPickerDialog({
   tree: Array<FolderNode>;
 }) {
   const rows = flattenFolderTree(tree);
+  const multiple = assetCount > 1;
+  const atRoot = !multiple && currentPath === null;
   const choose = async (path: string) => {
     if (pending) {
       return;
@@ -61,9 +66,11 @@ export function AssetFolderPickerDialog({
     >
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>移动资产</DialogTitle>
+          <DialogTitle>{multiple ? `移动 ${assetCount} 份资产` : "移动资产"}</DialogTitle>
           <DialogDescription>
-            把「{assetName}」移动到其他目录（含其子目录也会随资产落位展示）。
+            {multiple
+              ? `把选中的 ${assetCount} 份资产移动到其他目录（含子目录随资产落位展示）。`
+              : `把「${assetName}」移动到其他目录（含其子目录也会随资产落位展示）。`}
           </DialogDescription>
         </DialogHeader>
         <div
@@ -72,24 +79,21 @@ export function AssetFolderPickerDialog({
           role="radiogroup"
         >
           <Button
-            aria-checked={currentPath === null}
-            className={cn(
-              "w-full justify-start",
-              currentPath === null && "pointer-events-none opacity-50",
-            )}
+            aria-checked={atRoot}
+            className={cn("w-full justify-start", atRoot && "pointer-events-none opacity-50")}
             disabled={pending}
             onClick={() => {
               void choose("");
             }}
             role="radio"
             size="xs"
-            variant={currentPath === null ? "secondary" : "ghost"}
+            variant={atRoot ? "secondary" : "ghost"}
           >
             <Folder aria-hidden className="size-3.5" data-icon="inline-start" />
             分类根目录
           </Button>
           {rows.map((node) => {
-            const current = node.path === currentPath;
+            const current = !multiple && node.path === currentPath;
             return (
               <Button
                 aria-checked={current}
