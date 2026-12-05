@@ -86,6 +86,8 @@ export type AssetLibraryController = {
   empty: { hint: string; title: string };
   /** 资产行（列表接口的形状）。 */
   items: Array<AssetListItem & { createdAt: string }>;
+  /** 列表查询失败的可读原因（#6096：读失败 ≠ 该分类还没有资产）。null = 没失败。 */
+  listError: string | null;
   loading: boolean;
   /** 打开 / 关闭详情弹层。 */
   openDetail: (id: string) => void;
@@ -331,6 +333,9 @@ export function useAssetLibrary(): AssetLibraryController {
     detailLoading: detailQ.isPending,
     empty,
     loading: listQ.isPending,
+    /* #6096：列表查询失败 ≠ 该分类还没有资产；旧版只有 detailError（弹窗用），
+     * 列表 error 没出口。 */
+    listError: listQ.isError ? errorText(listQ.error, "资产列表读取失败") : null,
     removeTarget,
     cancelRemove,
     openDetail,

@@ -252,3 +252,26 @@ describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
     expect(screen.queryByText("交回代码库")).toBeNull();
   });
 });
+
+/* #6096：使用量两条查询任一失败时，页眉那一行「0 条工作流 · 0 个适配器」不能被写成 0——
+ * 那在这里有「真实为 0」的语义。视图 `usageError` prop 非 null 时那一格换成「使用量读取失败」。 */
+describe("使用量错误档（#6096）", () => {
+  it("usageError 非 null 时那一行不再显示 0，改成「使用量读取失败」", () => {
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I")}
+        usage={EMPTY_USAGE}
+        usageError="模式契约使用量读取失败：服务未就绪"
+      />,
+    );
+    expect(screen.getByText("使用量读取失败")).toBeTruthy();
+    expect(screen.queryByText(/0 条工作流/)).toBeNull();
+    expect(screen.queryByText(/0 个适配器/)).toBeNull();
+  });
+
+  it("usageError 为 null 时保留既有读数（0 条工作流 · 0 个适配器）", () => {
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
+    expect(screen.getByText(/0 条工作流 · 0 个适配器/)).toBeTruthy();
+    expect(screen.queryByText("使用量读取失败")).toBeNull();
+  });
+});

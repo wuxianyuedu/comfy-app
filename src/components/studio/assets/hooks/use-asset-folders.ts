@@ -42,6 +42,8 @@ export type AssetFoldersController = {
   createFolder: (parentPath: string | null, name: string) => string | null;
   /** 删除空目录（有资产或还有子目录时拒绝并提示）。纯本地动作，无需等待。 */
   deleteFolder: (node: FolderNode) => boolean;
+  /** 目录计数读取失败的可读原因（#6068 同族：读失败 ≠ 七个分类都 0、子目录都没建）。 */
+  error: string | null;
   /** 目录计数查询进行中（树骨架）。 */
   loading: boolean;
   /** 把一条资产移动到目录（根级传空串）。 */
@@ -52,6 +54,8 @@ export type AssetFoldersController = {
   pending: boolean;
   /** 重命名目录（目录内资产的 subdir 前缀由服务端一并改写）。 */
   renameFolder: (oldPath: string, newName: string) => Promise<string | null>;
+  /** 重试读取目录计数（#6096 错误态出口）。 */
+  retry: () => void;
   /** 各分类的目录树（键 = 分类键；count = 目录及其全部后代的资产数）。 */
   treesByCategory: Record<string, Array<FolderNode>>;
 };
@@ -311,11 +315,15 @@ export function useAssetFolders(input: {
     categoryTotals,
     createFolder,
     deleteFolder,
+    error: treeQ.isError ? errorText(treeQ.error, "目录计数读取失败") : null,
     loading: treeQ.isPending,
     moveAsset,
     moveAssets,
     pending: renameMutation.isPending || moveMutation.isPending || moveLock.isLocked(),
     renameFolder,
+    retry: () => {
+      void treeQ.refetch();
+    },
     treesByCategory,
   };
 }

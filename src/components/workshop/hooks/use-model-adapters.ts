@@ -10,7 +10,7 @@
 
 import React, { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorMessage } from "~/lib/error-message";
+import { errorMessage, errorText } from "~/lib/error-message";
 
 import { adapterInputsFromContract } from "~/lib/workshop/model-mode-contract";
 import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
@@ -54,6 +54,8 @@ export type ModelAdaptersController = {
   discardPending: () => void;
   /** 当前选中模型的适配器草稿（选中变化时自动播种）。 */
   draft: Array<RemoteModeAdapter>;
+  /** 远端模型配置读取失败的可读原因（#6096：读失败 ≠ 你还没有远端模型）。null = 没失败。 */
+  error: string | null;
   loading: boolean;
   message: { kind: "ok" | "err"; text: string } | null;
   /** 模式契约注册表（每种模式的统一输入）。 */
@@ -66,6 +68,8 @@ export type ModelAdaptersController = {
   pendingAction: AdapterPendingAction | null;
   /** 还原默认：请求二次确认（#5761/#5770）。 */
   reset: () => void;
+  /** 重试读取远端模型配置（#6096 错误态出口）。 */
+  retry: () => void;
   save: () => Promise<boolean>;
   /** 把当前草稿写进入库官方基线（开发期显式动作，随代码提交才随包分发）。 */
   /** 当前模型已保存的生效基线（#5761/#5770/#5767 diff 用）。 */
@@ -384,6 +388,7 @@ export function useModelAdapters(): ModelAdaptersController {
     dirty,
     discardPending,
     draft,
+    error: configQ.isError ? errorText(configQ.error, "远端模型配置读取失败") : null,
     loading: configQ.isLoading,
     message,
     modeContracts,
@@ -391,6 +396,9 @@ export function useModelAdapters(): ModelAdaptersController {
     officialSaving: officialBusy.busy,
     pendingAction,
     reset,
+    retry: () => {
+      void configQ.refetch();
+    },
     save,
     saveOfficial,
     savePending,

@@ -17,6 +17,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { EmptyState } from "~/components/ui/empty-state";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { Input } from "~/components/ui/input";
 import { PageHeader } from "~/components/ui/page-header";
 import { SelectChip } from "~/components/ui/select-chip";
@@ -104,6 +105,49 @@ function resolveGenerateTargetIds(
     return [regenerateTargetId];
   }
   return selecting ? selected : [];
+}
+
+/** 角色库「无数据」那一格的两档（#6096）：错误优先，回落到既有空态；抽出来守主函数在硬闸内。 */
+function CharacterListStates({
+  empty,
+  error,
+  onRetry,
+  onSeed,
+}: {
+  empty: { hint: string; title: string };
+  error: string | null;
+  onRetry: () => void;
+  onSeed: () => void;
+}) {
+  if (error !== null) {
+    return <CharacterListErrorState error={error} onRetry={onRetry} />;
+  }
+  return (
+    <EmptyState
+      action={
+        <Button onClick={onSeed} size="sm" type="button">
+          <Users aria-hidden className="size-4" data-icon="inline-start" />
+          预置一批角色
+        </Button>
+      }
+      description={empty.hint}
+      icon={<History className="size-8" />}
+      minHeightClass="min-h-75"
+      title={empty.title}
+    />
+  );
+}
+
+/** 角色库列表读取失败的整屏错误态（#6096）：读失败且无已加载项时替 empty 档说话。 */
+function CharacterListErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-75"
+      onRetry={onRetry}
+      title="角色库读取失败"
+    />
+  );
 }
 
 export function CharacterLibrary() {
@@ -337,23 +381,13 @@ export function CharacterLibrary() {
           ))}
         </div>
       ) : c.items.length === 0 ? (
-        <EmptyState
-          action={
-            <Button
-              onClick={() => {
-                setSeedOpen(true);
-              }}
-              size="sm"
-              type="button"
-            >
-              <Users aria-hidden className="size-4" data-icon="inline-start" />
-              预置一批角色
-            </Button>
-          }
-          description={c.empty.hint}
-          icon={<History className="size-8" />}
-          minHeightClass="min-h-75"
-          title={c.empty.title}
+        <CharacterListStates
+          empty={c.empty}
+          error={c.listError}
+          onRetry={c.retryList}
+          onSeed={() => {
+            setSeedOpen(true);
+          }}
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

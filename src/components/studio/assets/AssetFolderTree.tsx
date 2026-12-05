@@ -34,6 +34,8 @@ export type AssetFolderTreeProps = {
   category: string;
   /** 各分类的资产总数（根节点角标）。 */
   categoryTotals: Record<string, number>;
+  /** 目录计数读取失败的可读原因（#6096：读失败 ≠ 七个分类都 0、子目录整棵消失）。 */
+  error?: string | null;
   loading: boolean;
   /** 打开「新建子目录」弹窗（parentPath = null 表示挂在分类根下）。 */
   onCreateFolder: (parentPath: string | null) => void;
@@ -43,6 +45,8 @@ export type AssetFolderTreeProps = {
   onDropAssets?: (assetIds: Array<string>, targetPath: string) => void;
   /** 打开「重命名目录」弹窗。 */
   onRenameFolder: (path: string, name: string) => void;
+  /** 重试读取目录计数（error 档的出口）。 */
+  onRetry?: () => void;
   onSelectCategory: (category: string) => void;
   onSelectFolder: (path: string | null) => void;
   /** 当前选中的目录路径（null = 分类根）。 */
@@ -63,11 +67,13 @@ function CountBadge({ count }: { count: number }) {
 export function AssetFolderTree({
   category,
   categoryTotals,
+  error = null,
   loading,
   onDeleteFolder,
   onDropAssets,
   onCreateFolder,
   onRenameFolder,
+  onRetry,
   onSelectCategory,
   onSelectFolder,
   subdirPath,
@@ -209,6 +215,21 @@ export function AssetFolderTree({
 
   return (
     <nav aria-label="资产目录树" className="flex flex-col gap-1">
+      {/* 计数读失败 ≠ 七个分类都是 0、子目录都没建（#6096）：树根照常列（分类是固定的），
+          但顶部挂一条错误提示 + 重试，别把故障静默成「你的目录是空的」。 */}
+      {error !== null && !loading ? (
+        <div
+          className="border-destructive/30 bg-subtle text-ink-muted text-2xs flex items-center gap-2 rounded-md border px-2 py-1.5"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">{error}</span>
+          {onRetry === undefined ? null : (
+            <Button onClick={onRetry} size="xs" variant="ghost">
+              重试
+            </Button>
+          )}
+        </div>
+      ) : null}
       {loading
         ? null
         : ASSET_CATEGORIES.map((cat) => {
