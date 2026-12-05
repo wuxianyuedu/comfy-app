@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { scan, comfy, settings } = vi.hoisted(() => ({
+const { scan, comfy, settings, files, reveal } = vi.hoisted(() => ({
   scan: {
     syncModels: vi.fn(() => 7),
     modelCountsByFolder: vi.fn(() => ({ checkpoints: 3, vae: 2 })),
@@ -21,6 +21,26 @@ const { scan, comfy, settings } = vi.hoisted(() => ({
   },
   settings: {
     getSettingsSync: vi.fn(() => ({ comfyuiPath: String.raw`G:\ComfyUI` })),
+  },
+  files: {
+    enrichModelFiles: vi.fn((rows: Array<Record<string, unknown>>) =>
+      rows.map((row) => ({
+        ...row,
+        filePath: String.raw`G:\ComfyUI\models\x\a.safetensors`,
+        fileSize: 1024,
+        folderPath: String.raw`G:\ComfyUI\models\x`,
+      })),
+    ),
+    findModelFile: vi.fn(() => ({
+      filePath: null as string | null,
+      fileSize: null as number | null,
+      folderPath: null as string | null,
+    })),
+    resolveModelFileRoots: vi.fn(() => [String.raw`G:\ComfyUI\models`]),
+    modelScopedProbe: vi.fn(() => () => true),
+  },
+  reveal: {
+    revealPathInFileManager: vi.fn(() => ({ detail: "已在文件管理器里定位", ok: true })),
   },
 }));
 
@@ -45,14 +65,48 @@ vi.mock("~/lib/comfyui/client", () => ({
 vi.mock("~/lib/app-settings/app-settings.server", () => ({
   getSettingsSync: settings.getSettingsSync,
 }));
+vi.mock("~/lib/comfyui/model-files.server", () => ({
+  enrichModelFiles: files.enrichModelFiles,
+  findModelFile: files.findModelFile,
+  resolveModelFileRoots: files.resolveModelFileRoots,
+  modelScopedProbe: files.modelScopedProbe,
+}));
+vi.mock("~/lib/shell/reveal-path", () => ({
+  revealPathInFileManager: reveal.revealPathInFileManager,
+}));
 
 import { createCallerFactory } from "~/server/api/trpc";
-import { modelRepository } from "~/lib/core/repository";
+import { modelRepository, workflowTemplateRepository } from "~/lib/core/repository";
+import type { Model } from "~/server/db/schema";
 import { modelRouter } from "~/server/api/routers/model";
 import { makeCtx } from "../../../../tests/helpers/trpc";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 const createCaller = createCallerFactory(modelRouter);
 const caller = () => createCaller(makeCtx());
+
+/** 详情 / 删除用例的最小模型行（DB 余额字段按 schema 默认值补齐）。 */
+function modelRow(overrides: Partial<Model> = {}): Model {
+  return {
+    id: "m1",
+    name: "AntiPlastic",
+    type: "loras",
+    fileName: "AntiPlastic.safetensors",
+    folder: "loras",
+    subfolder: null,
+    baseModel: "SDXL",
+    coverUrl: null,
+    description: null,
+    category: null,
+    isAvailable: true,
+    source: "LOCAL",
+    scannedAt: new Date("2026-12-05T00:00:00.000Z"),
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -125,5 +179,106 @@ describe("model.list / sync —— 上下文与透传", () => {
     await caller().list();
     expect(list.mock.lastCall?.[0]).toEqual({});
     list.mockRestore();
+  });
+
+  it("列表回包带磁盘定位（路径 / 体积 / 所在目录）#5817", async () => {
+    const list = vi
+      .spyOn(modelRepository, "list")
+      /* SAFETY: 类型断言已复核 */
+      .mockResolvedValue({ rows: [modelRow()], total: 1 });
+    const res = await caller().list();
+    expect(files.enrichModelFiles).toHaveBeenCalledWith([modelRow()], String.raw`G:\ComfyUI`);
+    expect(res.models[0]).toMatchObject({
+      filePath: String.raw`G:\ComfyUI\models\x\a.safetensors`,
+      fileSize: 1024,
+      folderPath: String.raw`G:\ComfyUI\models\x`,
+    });
+    list.mockRestore();
+  });
+});
+
+describe("model.references / delete —— 引用与删除闸门（#5817）", () => {
+  it("reveal 用模型根白名单，而不是设置页的「检出目录内」", async () => {
+    const target = String.raw`D:\ComfyUI\models\loras\a.safetensors`;
+    await expect(caller().reveal({ path: target })).resolves.toMatchObject({ ok: true });
+    expect(files.resolveModelFileRoots).toHaveBeenCalledWith(String.raw`G:\ComfyUI`);
+    expect(reveal.revealPathInFileManager).toHaveBeenCalledWith(target, expect.any(Function));
+  });
+
+  it("references 按文件名查在线工作流；行不存在回 NOT_FOUND", async () => {
+    const find = vi
+      .spyOn(modelRepository, "findById")
+      .mockResolvedValueOnce(modelRow())
+      .mockResolvedValueOnce(null);
+    const refs = vi
+      .spyOn(workflowTemplateRepository, "listReferencingModel")
+      /* SAFETY: 类型断言已复核 */
+      .mockResolvedValue([{ id: "w1", name: "角色三视图", userId: "u1" }]);
+
+    await expect(caller().references({ id: "m1" })).resolves.toEqual({
+      workflows: [{ id: "w1", name: "角色三视图", userId: "u1" }],
+    });
+    expect(refs).toHaveBeenCalledWith("AntiPlastic.safetensors");
+    await expect(caller().references({ id: "missing" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    find.mockRestore();
+    refs.mockRestore();
+  });
+
+  it("有引用时删除被拒，且不碰库行 / 磁盘", async () => {
+    const find = vi.spyOn(modelRepository, "findById").mockResolvedValue(modelRow());
+    const refs = vi
+      .spyOn(workflowTemplateRepository, "listReferencingModel")
+      /* SAFETY: 类型断言已复核 */
+      .mockResolvedValue([{ id: "w1", name: "角色三视图", userId: "u1" }]);
+    const remove = vi.spyOn(modelRepository, "delete").mockResolvedValue();
+
+    await expect(caller().delete({ id: "m1" })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    expect(remove).not.toHaveBeenCalled();
+    expect(files.findModelFile).not.toHaveBeenCalled();
+    find.mockRestore();
+    refs.mockRestore();
+    remove.mockRestore();
+  });
+
+  it("无引用时删磁盘文件 + 库行；文件不存在时只删库行", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "model-delete-"));
+    const file = path.join(dir, "AntiPlastic.safetensors");
+    fs.writeFileSync(file, "x");
+    const find = vi.spyOn(modelRepository, "findById").mockResolvedValue(modelRow());
+    const refs = vi
+      .spyOn(workflowTemplateRepository, "listReferencingModel")
+      /* SAFETY: 类型断言已复核 */
+      .mockResolvedValue([]);
+    const remove = vi.spyOn(modelRepository, "delete").mockResolvedValue();
+    files.findModelFile.mockReturnValueOnce({
+      filePath: file,
+      folderPath: dir,
+      fileSize: 1,
+    });
+
+    await expect(caller().delete({ id: "m1" })).resolves.toEqual({
+      ok: true,
+      deletedFile: true,
+    });
+    expect(fs.existsSync(file)).toBe(false);
+    expect(remove).toHaveBeenCalledWith("m1");
+
+    files.findModelFile.mockReturnValueOnce({
+      filePath: null,
+      folderPath: null,
+      fileSize: null,
+    });
+    await expect(caller().delete({ id: "m1" })).resolves.toEqual({
+      ok: true,
+      deletedFile: false,
+    });
+    fs.rmSync(dir, { recursive: true, force: true });
+    find.mockRestore();
+    refs.mockRestore();
+    remove.mockRestore();
   });
 });

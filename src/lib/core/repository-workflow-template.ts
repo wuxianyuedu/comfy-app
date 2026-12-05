@@ -110,6 +110,31 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     return wf?.userId === userId ? wf : null;
   }
 
+  /** 引用了某个模型文件名的在线工作流（#5817 模型详情 / 删除前引用提示）。
+   *  `rawJson` 是整图 JSON 文本，用 SQLite `instr` 做子串命中即可 —— 不把它
+   *  拉进 Node 再逐行 parse（单行可达数 MB）。 */
+  async listReferencingModel(
+    fileName: string,
+  ): Promise<Array<{ id: string; name: string; userId: string }>> {
+    const needle = fileName.trim();
+    if (needle === "") {
+      return [];
+    }
+    /* 匹配 JSON 字符串值本身（两侧带引号），避免 `ae.safetensors` 命中
+     * `xxx_ae.safetensors` 这种更长的文件名。 */
+    const quoted = `"${needle}"`;
+    return db
+      .select({
+        id: workflowTemplate.id,
+        name: workflowTemplate.name,
+        userId: workflowTemplate.userId,
+      })
+      .from(workflowTemplate)
+      .where(sql`instr(${workflowTemplate.rawJson}, ${quoted}) > 0`)
+      .orderBy(workflowTemplate.name)
+      .limit(50);
+  }
+
   /** 同名**在线**行（sourcePath IS NULL，#5338）：找双轨的在线一侧。
    *  `origin` 可选：推送到在线稳定版 / 另存为官方版各有自己的目标来源，
    *  不传时保持旧行为（任意在线行，供兼容调用点）。 */

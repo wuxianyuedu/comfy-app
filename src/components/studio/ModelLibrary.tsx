@@ -1,12 +1,23 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Copy, FolderOpen, LocateFixed, Trash2, X } from "lucide-react";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { textHandler } from "~/lib/form-props";
 import { Icon } from "~/components/ui/icon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { Button, ButtonLink } from "~/components/ui/button";
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "~/components/ui/context-menu";
+import { SelectMenu } from "~/components/ui/select-menu";
+import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 import { Spinner } from "~/components/ui/spinner";
 import { EmptyState } from "~/components/ui/empty-state";
 import { PageHeader } from "~/components/ui/page-header";
@@ -14,13 +25,24 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { Skeleton } from "~/components/ui/skeleton";
 import { pageHeaderTitle } from "./NavItems";
 import { cn } from "~/lib/utils";
+import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
+import { displayValue } from "~/lib/display-value";
+import { formatClock, formatDate } from "~/lib/time-format";
+import { folderMeta } from "~/lib/model-types";
 
 import { DocumentFrame } from "./ViewContainer";
 import { ViewActions } from "./ViewActions";
 import { useModelLibrary } from "./hooks/use-model-library";
-import { type ModelFolder, type ModelRow, fmtSize } from "./model-library-config";
+import {
+  MODEL_SORTS,
+  type ModelFolder,
+  type ModelRow,
+  isModelSortKey,
+  fmtSize,
+} from "./model-library-config";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { Hint } from "~/components/ui/hint";
+import { useToast } from "./ToastProvider";
 
 /**
  * 工作室模型库 —— 视图层（规范 17 §17.2 第③层）。
@@ -29,9 +51,21 @@ import { Hint } from "~/components/ui/hint";
  *
  * 布局（ISSUE #3368）：左侧一列目录、右侧是该目录的紧凑模型列表。
  * 所有 ComfyUI 目录默认启用，不再提供「模型目录配置」与类型筛选 chip。
+ * #5817 起：行可选中并打开右侧详情（完整路径 / 体积 / 类型 / 可用性 / 最近扫描 /
+ * 工作流引用），右键菜单提供复制与文件管理器动作；排序档在顶栏。
  */
 export function ModelLibrary() {
   const c = useModelLibrary();
+  const toast = useToast();
+  const copy = useCopyFeedback({
+    onFailure: () => {
+      toast.error(copyFailureText());
+    },
+    onSuccess: () => {
+      toast.success("已复制");
+    },
+  });
+  const [deleteTarget, setDeleteTarget] = useState<ModelRow | null>(null);
 
   return (
     <DocumentFrame
@@ -39,12 +73,8 @@ export function ModelLibrary() {
       className="px-4 pt-4 pb-6 sm:px-8 sm:pt-5 sm:pb-8"
       width="wide"
     >
-      {/* 页头的名字走 `pageHeaderTitle("models")` —— 与侧栏 / 页签同一个出处
-          （注册表 `NavItems.tsx`）。 */}
       <PageHeader srTitle={pageHeaderTitle("models")} />
 
-      {/* 搜索挂到顶栏（`ViewActions`）：留在屏内就是「左边一整行空气 + 右边一颗控件」
-          （ISSUE #1871）。搜索框在顶栏里收窄了宽度档（`sm:w-64` → `w-56`）。 */}
       <ViewActions>
         <InputGroup className="w-40 shrink-0 sm:w-56">
           <InputGroupAddon>
@@ -57,8 +87,18 @@ export function ModelLibrary() {
             value={c.q}
           />
         </InputGroup>
-        {/* 后台同步指示：sync 在首屏之后重扫全部目录，这里只报「在同步」，
-            不挡内容（首屏数据已经是上一轮的存量）。 */}
+        <SelectMenu
+          aria-label="模型排序"
+          className="w-24 shrink-0"
+          labels={Object.fromEntries(MODEL_SORTS.map((item) => [item.key, item.label]))}
+          onChange={(value) => {
+            if (isModelSortKey(value)) {
+              c.setSort(value);
+            }
+          }}
+          options={MODEL_SORTS.map((item) => item.key)}
+          value={c.sort}
+        />
         {!c.loading && c.refreshing && (
           <span className="text-ink-faint flex items-center gap-1.5 text-xs">
             <Spinner className="size-3.5" />
@@ -122,14 +162,57 @@ export function ModelLibrary() {
                   title="没有匹配的模型"
                 />
               ) : (
-                <ModelList items={c.filtered} />
+                <ModelList
+                  items={c.filtered}
+                  onCopyFileName={(model) => {
+                    copy(model.fileName);
+                  }}
+                  onCopyPath={(model) => {
+                    copy(model.filePath ?? "");
+                  }}
+                  onOpenFolder={(model) => {
+                    c.revealPath(model.folderPath ?? "", "模型所在目录");
+                  }}
+                  onRevealFile={(model) => {
+                    c.revealPath(model.filePath ?? "", "模型文件");
+                  }}
+                  onSelect={c.selectModel}
+                  selectedId={c.selectedModel?.id ?? null}
+                />
               )}
             </div>
+            {c.selectedModel !== null && (
+              <ModelDetailPanel
+                model={c.selectedModel}
+                onClose={() => {
+                  c.selectModel(null);
+                }}
+                onCopyFileName={() => {
+                  copy(c.selectedModel?.fileName ?? "");
+                }}
+                onCopyPath={() => {
+                  copy(c.selectedModel?.filePath ?? "");
+                }}
+                onOpenFolder={() => {
+                  c.revealPath(c.selectedModel?.folderPath ?? "", "模型所在目录");
+                }}
+                onRequestDelete={() => {
+                  if (c.selectedModel !== null) {
+                    setDeleteTarget(c.selectedModel);
+                  }
+                }}
+                onRevealFile={() => {
+                  c.revealPath(c.selectedModel?.filePath ?? "", "模型文件");
+                }}
+                references={c.references}
+                referencesError={c.referencesError}
+                referencesLoading={c.referencesLoading}
+                removing={c.removing}
+              />
+            )}
           </div>
         )
       ) : (
-        /* 失败态独立于空态（#4236）：「加载失败」不许被空态文案盖成「没有模型」
-         * —— 用户会以为模型丢了。给原因 + 重试出口。 */
         <div className="flex min-h-75 flex-col items-center justify-center gap-3">
           <p className="text-ink-strong text-sm">{c.loadError}</p>
           <Button onClick={c.retry} variant="outline">
@@ -137,14 +220,34 @@ export function ModelLibrary() {
           </Button>
         </div>
       )}
+
+      <ConfirmDialog
+        cancelLabel="取消"
+        confirmLabel="删除模型"
+        danger
+        description={
+          deleteTarget === null
+            ? ""
+            : `将永久删除「${deleteTarget.fileName}」${deleteTarget.filePath === null ? "" : `（${deleteTarget.filePath}）`}。\n该操作不可撤销，磁盘上的模型文件会一并删除。`
+        }
+        initialFocus="cancel"
+        onClose={() => {
+          setDeleteTarget(null);
+        }}
+        onConfirm={() => {
+          if (deleteTarget !== null) {
+            c.removeModel(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+        open={deleteTarget !== null}
+        pending={c.removing}
+        title="删除模型"
+      />
     </DocumentFrame>
   );
 }
 
-/**
- * 左侧目录列 —— 目录清单由已同步的模型派生（目录名即模型类型，行内是展示名 + 数量）。
- * 选中态走 `aria-current`，与设置页左侧分区导航同一条契约。
- */
 function ModelFolderNav({
   folders,
   activeFolder,
@@ -167,8 +270,6 @@ function ModelFolderNav({
               aria-current={active ? "true" : undefined}
               className={cn(
                 "h-auto w-full justify-between gap-2 rounded-lg px-3 py-1.5 text-sm font-medium",
-                /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454），与设置页
-                   左侧那一列同一份形状。 */
                 active ? "u-selection text-ink hover:bg-subtle" : "text-ink-muted hover:text-ink",
               )}
               key={folder.type}
@@ -188,13 +289,8 @@ function ModelFolderNav({
   );
 }
 
-const MODEL_ROW_H = 29; // px，单行（truncate 不换行）：py-1.5 + text-xs 行高 + 1px 分隔
+const MODEL_ROW_H = 29;
 
-/**
- * 首屏骨架 —— 与真实行同形的占位（文件名 + 大小）。不是一行「加载中…」：那行小字之外是大片空白，读者既不知要等多久、也不知等出来长什么样（反馈原话「一打开就是这个丑的加载界面」）。
- * 骨架给出**最终形态的预览**，且 list 回包即替换 —— 首屏只等 DB 存量（ms 级），后台的目录同步不再挡在它前面。
- * `role="status"` 让读屏播报「正在加载模型列表」；条块本身无文字，不会被念成一串噪音。
- */
 function ModelListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div
@@ -217,15 +313,32 @@ function ModelListSkeleton({ rows = 8 }: { rows?: number }) {
   );
 }
 
-/**
- * 模型文件列表 —— 定高虚拟滚动（规范 §2.6）。行数上探三位数时只渲染视口内的
- * 一段，DOM 数量恒定；量不到视口高度（jsdom 不做布局 / 首帧未测量）时退回
- * 整页渲染 —— 虚拟化是性能优化，绝不能变成「内容看不见」（同 LogPanel 口径）。
- */
-function ModelList({ items }: { items: Array<ModelRow> }) {
+/** 行动作包（#5817）：复制 / 打开目录 / 定位文件；行本身只负责选中。 */
+type ModelRowActions = {
+  onCopyFileName: (model: ModelRow) => void;
+  onCopyPath: (model: ModelRow) => void;
+  onOpenFolder: (model: ModelRow) => void;
+  onRevealFile: (model: ModelRow) => void;
+};
+
+function ModelList({
+  items,
+  onCopyFileName,
+  onCopyPath,
+  onOpenFolder,
+  onRevealFile,
+  onSelect,
+  selectedId,
+}: {
+  items: Array<ModelRow>;
+  onCopyFileName: (model: ModelRow) => void;
+  onCopyPath: (model: ModelRow) => void;
+  onOpenFolder: (model: ModelRow) => void;
+  onRevealFile: (model: ModelRow) => void;
+  onSelect: (id: string) => void;
+  selectedId: string | null;
+}) {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
-  // virtualizer 的读数（getVirtualItems/getTotalSize）只在本组件 render 内消费，
-  // 不外传给被 memo 的子组件，不存在该规则担心的「跨组件陈旧 UI」风险，此告警对本用法是误报。
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -240,7 +353,7 @@ function ModelList({ items }: { items: Array<ModelRow> }) {
       aria-label="模型文件列表"
       className={`border-border-subtle bg-card ${EMBEDDED_SCROLL_MAX_HEIGHT} overflow-auto rounded-xl border`}
       ref={setScrollEl}
-      role="list"
+      role="listbox"
     >
       {measured ? (
         <div
@@ -257,9 +370,12 @@ function ModelList({ items }: { items: Array<ModelRow> }) {
             }
             return (
               <ModelRowLine
+                actions={{ onCopyFileName, onCopyPath, onOpenFolder, onRevealFile }}
                 isLast={vi.index === items.length - 1}
                 key={vi.key}
                 model={m}
+                onSelect={onSelect}
+                selected={m.id === selectedId}
                 style={{
                   position: "absolute",
                   top: 0,
@@ -274,7 +390,14 @@ function ModelList({ items }: { items: Array<ModelRow> }) {
         </div>
       ) : (
         items.map((m, idx) => (
-          <ModelRowLine isLast={idx === items.length - 1} key={m.id} model={m} />
+          <ModelRowLine
+            actions={{ onCopyFileName, onCopyPath, onOpenFolder, onRevealFile }}
+            isLast={idx === items.length - 1}
+            key={m.id}
+            model={m}
+            onSelect={onSelect}
+            selected={m.id === selectedId}
+          />
         ))
       )}
     </div>
@@ -284,37 +407,256 @@ function ModelList({ items }: { items: Array<ModelRow> }) {
 function ModelRowLine({
   model,
   isLast,
+  selected,
+  onSelect,
+  actions,
   style,
 }: {
+  actions: ModelRowActions;
   isLast: boolean;
   model: ModelRow;
+  onSelect: (id: string) => void;
+  selected: boolean;
   style?: CSSProperties;
 }) {
+  const keys = simpleKeyHandler(["Space", "Enter"], () => {
+    onSelect(model.id);
+  });
   return (
-    <div
-      className={`group hover:bg-subtle flex items-center gap-3 px-3 py-1.5 transition-colors ${
-        isLast ? "" : "border-border-subtle border-b"
-      }`}
-      role="listitem"
-      style={style}
-    >
-      <Hint label={model.fileName}>
-        <span className="text-ink-bright min-w-0 flex-1 truncate font-mono text-xs font-medium">
-          {model.fileName}
-        </span>
-      </Hint>
-      {!model.isAvailable && (
-        <Hint label="当前未在 ComfyUI 扫描结果中">
-          <span className="bg-surface-2 text-ink-faint text-3xs shrink-0 rounded-md px-1.5 py-0.5">
-            不可用
+    <ContextMenu>
+      <ContextMenuTrigger
+        aria-selected={selected}
+        className={cn(
+          "group flex items-center gap-3 px-3 py-1.5 text-left transition-colors",
+          isLast ? "" : "border-border-subtle border-b",
+          selected ? "u-selection" : "hover:bg-subtle",
+          "focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none",
+        )}
+        data-model-id={model.id}
+        onClick={() => {
+          onSelect(model.id);
+        }}
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
+          keys.onKeyDown(event);
+        }}
+        role="option"
+        style={style}
+        tabIndex={0}
+      >
+        <Hint label={model.fileName}>
+          <span className="text-ink-bright min-w-0 flex-1 truncate font-mono text-xs font-medium">
+            {model.fileName}
           </span>
         </Hint>
-      )}
-      <Hint label="文件大小">
-        <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
-          {fmtSize(model.fileSize)}
-        </span>
-      </Hint>
+        {!model.isAvailable && (
+          <Hint label="当前未在 ComfyUI 扫描结果中">
+            <span className="bg-surface-2 text-ink-faint text-3xs shrink-0 rounded-md px-1.5 py-0.5">
+              不可用
+            </span>
+          </Hint>
+        )}
+        <Hint label="文件大小">
+          <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
+            {fmtSize(model.fileSize)}
+          </span>
+        </Hint>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-52">
+        <ContextMenuItem
+          onClick={() => {
+            actions.onCopyFileName(model);
+          }}
+        >
+          <Copy className="size-4" />
+          复制文件名
+        </ContextMenuItem>
+        <ContextMenuItem
+          disabled={model.filePath === null || model.filePath === undefined}
+          onClick={() => {
+            actions.onCopyPath(model);
+          }}
+        >
+          <Copy className="size-4" />
+          复制完整路径
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          disabled={model.folderPath === null || model.folderPath === undefined}
+          onClick={() => {
+            actions.onOpenFolder(model);
+          }}
+        >
+          <FolderOpen className="size-4" />
+          打开所在目录
+        </ContextMenuItem>
+        <ContextMenuItem
+          disabled={model.filePath === null || model.filePath === undefined}
+          onClick={() => {
+            actions.onRevealFile(model);
+          }}
+        >
+          <LocateFixed className="size-4" />
+          在文件管理器里定位
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** 右侧详情（#5817）：元数据 + 文件动作 + 引用清单 + 删除入口。 */
+function ModelDetailPanel({
+  model,
+  onClose,
+  onCopyFileName,
+  onCopyPath,
+  onOpenFolder,
+  onRequestDelete,
+  onRevealFile,
+  references,
+  referencesError,
+  referencesLoading,
+  removing,
+}: {
+  model: ModelRow;
+  onClose: () => void;
+  onCopyFileName: () => void;
+  onCopyPath: () => void;
+  onOpenFolder: () => void;
+  onRequestDelete: () => void;
+  onRevealFile: () => void;
+  references: Array<{ id: string; name: string }>;
+  referencesError: string | null;
+  referencesLoading: boolean;
+  removing: boolean;
+}) {
+  const path = model.filePath ?? "";
+  const hasPath = path !== "";
+  const scanSource = model.scannedAt ?? null;
+  const scanText = displayValue(
+    scanSource === null || scanSource === undefined
+      ? null
+      : `${formatDate(scanSource)} ${formatClock(scanSource)}`,
+  );
+  const showReferenceCount = referencesError === null && referencesLoading === false;
+  return (
+    <aside
+      aria-label="模型详情"
+      className="border-border-subtle bg-card flex w-80 shrink-0 flex-col overflow-y-auto rounded-xl border"
+    >
+      <div className="border-border-subtle flex items-start gap-2 border-b p-3">
+        <div className="min-w-0 flex-1">
+          <TruncatedText className="text-ink-strong block truncate text-sm font-semibold">
+            {model.name}
+          </TruncatedText>
+          <p className="text-ink-faint text-3xs mt-0.5 font-mono break-all">{model.fileName}</p>
+        </div>
+        <Button
+          aria-label="关闭模型详情"
+          className="text-ink-faint hover:text-ink shrink-0"
+          onClick={onClose}
+          size="icon-xs"
+          variant="ghost"
+        >
+          <X className="size-4" data-icon="inline-start" />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-2 p-3">
+        <ModelDetailRow label="完整路径">
+          {hasPath ? (
+            <span className="text-ink-muted text-2xs font-mono break-all">{path}</span>
+          ) : (
+            <span className="text-ink-faint text-2xs">未找到文件（可能来自未声明的共享目录）</span>
+          )}
+        </ModelDetailRow>
+        <ModelDetailRow label="大小">{fmtSize(model.fileSize)}</ModelDetailRow>
+        <ModelDetailRow label="类型">{folderMeta(model.type).label}</ModelDetailRow>
+        <ModelDetailRow label="可用性">
+          {model.isAvailable ? (
+            <span className="text-success-strong">可用</span>
+          ) : (
+            <span className="text-warning-strong">不可用</span>
+          )}
+        </ModelDetailRow>
+        <ModelDetailRow label="最近扫描">{scanText}</ModelDetailRow>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 px-3 pb-3">
+        <Button onClick={onCopyFileName} size="xs" variant="outline">
+          <Copy className="size-3.5" data-icon="inline-start" />
+          复制文件名
+        </Button>
+        <Button disabled={!hasPath} onClick={onCopyPath} size="xs" variant="outline">
+          <Copy className="size-3.5" data-icon="inline-start" />
+          复制路径
+        </Button>
+        <Button disabled={!hasPath} onClick={onOpenFolder} size="xs" variant="outline">
+          <FolderOpen className="size-3.5" data-icon="inline-start" />
+          打开目录
+        </Button>
+        <Button disabled={!hasPath} onClick={onRevealFile} size="xs" variant="outline">
+          <LocateFixed className="size-3.5" data-icon="inline-start" />
+          定位文件
+        </Button>
+      </div>
+
+      <div className="border-border-subtle mt-auto border-t p-3">
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <span className="text-ink-strong text-xs font-medium">工作流引用</span>
+          {referencesLoading && <Spinner className="size-3" />}
+          {showReferenceCount ? (
+            <span className="text-ink-faint text-2xs tabular-nums">{references.length}</span>
+          ) : null}
+        </div>
+        {referencesError === null ? (
+          referencesLoading ? (
+            <p className="text-ink-faint text-2xs">正在读取引用…</p>
+          ) : references.length === 0 ? (
+            <p className="text-ink-faint text-2xs">没有被工作流引用。</p>
+          ) : (
+            <ul className="flex max-h-28 flex-col gap-1 overflow-y-auto">
+              {references.map((reference) => (
+                <li className="text-ink-muted text-2xs" key={reference.id}>
+                  <TruncatedText className="block truncate">{reference.name}</TruncatedText>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <p className="text-danger-strong text-2xs">{referencesError}</p>
+        )}
+        {references.length > 0 && (
+          <p className="text-warning-strong text-2xs mt-2">
+            该模型被 {references.length} 个工作流引用，先解除引用再删除。
+          </p>
+        )}
+        <Button
+          className="mt-2 w-full"
+          disabled={references.length > 0 || removing}
+          onClick={onRequestDelete}
+          size="xs"
+          variant="outline"
+        >
+          {removing ? (
+            <Spinner className="size-3.5" data-icon="inline-start" />
+          ) : (
+            <Trash2 className="size-3.5" data-icon="inline-start" />
+          )}
+          删除模型
+        </Button>
+      </div>
+    </aside>
+  );
+}
+
+function ModelDetailRow({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-ink-faint text-2xs">{label}</span>
+      <div className="text-ink-muted text-xs">{children}</div>
     </div>
   );
 }

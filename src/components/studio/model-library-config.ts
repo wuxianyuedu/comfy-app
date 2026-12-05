@@ -10,12 +10,64 @@ import { folderMeta } from "~/lib/model-types";
 
 export type ModelRow = {
   fileName: string;
+  /** 服务端 stat 出的绝对路径 / 所在目录 / 体积（#5817；找不到时为 null）。 */
+  filePath?: string | null;
   fileSize?: number | null;
+  folderPath?: string | null;
   id: string;
   isAvailable: boolean;
   name: string;
+  /** 最近一次成功同步命中该行的时间（ISO 字符串经 superjson 通道）。 */
+  scannedAt?: Date | string | null;
   type: string;
 };
+
+/** 模型列表的排序档（#5817）：名称 / 体积 / 可用性。 */
+export const MODEL_SORTS = [
+  { key: "name", label: "名称" },
+  { key: "size", label: "大小" },
+  { key: "availability", label: "可用性" },
+] as const;
+
+export type ModelSortKey = (typeof MODEL_SORTS)[number]["key"];
+
+/** 运行时守卫：SelectMenu 等字符串出口收敛回排序档。 */
+export function isModelSortKey(value: string): value is ModelSortKey {
+  return MODEL_SORTS.some((item) => item.key === value);
+}
+
+/**
+ * 按当前档排序。搜索与当前目录的筛选在**上游**完成（`filterModels`）——
+ * 本函数只排传入的那一份，所以「排序后当前目录与搜索条件保持」是结构性的：
+ * 它没有能力碰那两个状态。
+ */
+export function sortModels(models: Array<ModelRow>, sort: ModelSortKey): Array<ModelRow> {
+  const sorted = [...models];
+  switch (sort) {
+    case "size": {
+      /* 体积大的在前；未知体积（null / undefined / 0）沉底。 */
+      sorted.sort(
+        (left, right) =>
+          (right.fileSize ?? 0) - (left.fileSize ?? 0) || compareText(left.name, right.name),
+      );
+      break;
+    }
+    case "availability": {
+      /* 可用的在前；同档按名称。 */
+      sorted.sort(
+        (left, right) =>
+          Number(right.isAvailable) - Number(left.isAvailable) ||
+          compareText(left.name, right.name),
+      );
+      break;
+    }
+    default: {
+      sorted.sort((left, right) => compareText(left.name, right.name));
+      break;
+    }
+  }
+  return sorted;
+}
 
 /** 左侧目录列的一行：目录名**就是**模型类型，数量由已同步的模型派生。 */
 export type ModelFolder = {
