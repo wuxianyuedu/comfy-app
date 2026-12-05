@@ -43,7 +43,8 @@ export type ProjectHomePageProps = {
 
 export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectHomePageProps) {
   const controller = useProjectHome();
-  const { overview, headline, loading } = controller;
+  const { overview, headline, loading, error } = controller;
+  const unavailable = loading || error !== null;
 
   return (
     <DocumentFrame
@@ -56,19 +57,33 @@ export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectH
         <Hint label={projectName}>
           <h1 className="u-title-page truncate">{projectName}</h1>
         </Hint>
-        <p className="text-ink-muted text-sm">{loading ? "正在读取项目状态…" : headline}</p>
+        <p className="text-ink-muted text-sm">
+          {loading ? "正在读取项目状态…" : error ? "项目状态暂时没读到" : headline}
+        </p>
       </header>
+
+      {error !== null && (
+        <div
+          className="border-warning/30 bg-warning/10 text-warning-strong flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">读取项目状态失败：{error}</span>
+          <Button onClick={controller.refresh} size="sm" variant="outline">
+            重试
+          </Button>
+        </div>
+      )}
 
       {/* ── 总进度：一条，口径 = 六个完成阶段的等权平均 ────── */}
       <ProgressBar
         ariaLabel="项目整体完成度"
         label="项目进度"
         trackClassName="h-1.5"
-        value={loading ? null : overview.progressPct}
+        value={unavailable ? null : overview.progressPct}
       />
 
       {/* ── 状态卡：阶段条 + 计数 ─────────────────────────── */}
-      <ProjectHomeStatus loading={loading} onNavigate={onNavigate} overview={overview} />
+      <ProjectHomeStatus loading={unavailable} onNavigate={onNavigate} overview={overview} />
 
       {/* ── AI 自主成片：与工坊 / 画布同一份 run 的操纵台 ──── */}
       <section className="flex flex-col gap-2">

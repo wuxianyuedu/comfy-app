@@ -72,6 +72,8 @@ describe("ProjectHomeStatus", () => {
     render(<ProjectHomeStatus loading onNavigate={vi.fn()} overview={overview()} />);
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText("0 / 6 完成")).toBeNull();
+    expect(screen.queryByText("进行中")).toBeNull();
+    expect(screen.queryByText("未开始")).toBeNull();
   });
 
   it("「去工坊继续」回抛 workshop", () => {

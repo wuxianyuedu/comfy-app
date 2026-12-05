@@ -1,7 +1,12 @@
 // fetchProduction 的契约（Phase 3c-1）：读回生产数据，失败/无行静默降级为 null。
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchProduction, fetchProductionProgress, pushProduction } from "./production-client";
+import {
+  fetchProduction,
+  fetchProductionProgress,
+  fetchProductionResult,
+  pushProduction,
+} from "./production-client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,6 +59,23 @@ describe("fetchProduction", () => {
       }),
     );
     expect(await fetchProduction("proj_1")).toBeNull();
+  });
+});
+
+describe("fetchProductionResult（#6038）", () => {
+  it("非 2xx 时保留失败原因，供视图区分「读失败」与「没有数据」", async () => {
+    mockFetch({ error: "boom" }, false);
+    const result = await fetchProductionResult("proj_1");
+    expect(result.data).toBeNull();
+    expect(result.error).toContain("500");
+  });
+
+  it("正常空行仍是成功态（error=null）", async () => {
+    mockFetch({ exists: false });
+    await expect(fetchProductionResult("proj_x")).resolves.toEqual({
+      data: null,
+      error: null,
+    });
   });
 });
 

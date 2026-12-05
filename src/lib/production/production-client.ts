@@ -4,6 +4,7 @@
 //
 // 与 draft-sync-client 同款：静默失败，localStorage 仍是即时缓存，下次再补推。
 import { withQuery } from "~/lib/query-string";
+import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import { normalizeProductionProgress, type ProductionProgress } from "~/lib/production/progress";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
@@ -129,23 +130,34 @@ export async function pushProduction(
 }
 
 /** 拉取某项目的生产数据；无该行 / 请求失败 → null。 */
-export async function fetchProduction(projectId: string): Promise<ProductionData | null> {
+export type ProductionReadResult = {
+  data: ProductionData | null;
+  /** 读取失败原因；null = 成功（含「还没有 production 行」这种正常空态）。 */
+  error: string | null;
+};
+
+/** 读 production，并把「读失败」与「确实没有数据」分开。 */
+export async function fetchProductionResult(projectId: string): Promise<ProductionReadResult> {
   if (!projectId) {
-    return null;
+    return { data: null, error: null };
   }
   try {
     const res = await fetchWithTimeout(withQuery("/api/production", { project: projectId }));
     if (!res.ok) {
-      return null;
+      return { data: null, error: `服务端返回 ${String(res.status)}` };
     }
     const data: unknown = await res.json();
     if (isRecord(data) && data.exists === true && isRecord(data.production)) {
-      return normalizeProductionData(data.production);
+      return { data: normalizeProductionData(data.production), error: null };
     }
-    return null;
-  } catch {
-    return null;
+    return { data: null, error: null };
+  } catch (error) {
+    return { data: null, error: errorText(error, "读取项目状态失败") };
   }
+}
+
+export async function fetchProduction(projectId: string): Promise<ProductionData | null> {
+  return (await fetchProductionResult(projectId)).data;
 }
 
 /** 读某项目的完成状态（阶段游标 + rendered）。工坊与画布共读这一份（Phase 4 / §7）。

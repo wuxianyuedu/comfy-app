@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useInterval } from "~/components/ui/use-interval";
 import { useAgentRun, type AgentRunController } from "~/components/agent-run/use-agent-run";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
-import { fetchProduction } from "~/lib/production/production-client";
+import { fetchProductionResult } from "~/lib/production/production-client";
 import {
   deriveProjectOverview,
   overviewHeadline,
@@ -28,6 +28,8 @@ import { beginStaleRun } from "~/lib/stale-run";
 const ACTIVE_REFRESH_MS = 5000;
 
 export type ProjectHomeController = {
+  /** 读取失败原因（null = 成功；正常「没有 production 行」也算成功）。 */
+  error: string | null;
   /** 顶栏那一句（「下一步：镜头生图」这类）。 */
   headline: string;
   /** 首次取数完成前为真（视图据此显示加载态而不是「还没开始」）。 */
@@ -49,6 +51,7 @@ export function useProjectHome(): ProjectHomeController {
   const [runView, setRunView] = useState(() => toRunView(null));
   const [progress, setProgress] = useState(DEFAULT_PRODUCTION_PROGRESS);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   /* 轮次令牌（ISSUE #3906）：轮询间隔内的两发在途时，先发后至者不得把旧
    * 快照盖在新快照上（样板见 use-runtime-log-source 的 seqRef）。 */
@@ -56,15 +59,17 @@ export function useProjectHome(): ProjectHomeController {
   const load = useCallback(async (): Promise<void> => {
     if (!projectId) {
       setLoading(false);
+      setError(null);
       return;
     }
     const seq = ++loadSeqRef.current;
-    const production = await fetchProduction(projectId);
+    const result = await fetchProductionResult(projectId);
     if (seq !== loadSeqRef.current) {
       return;
     }
-    setRunView(toRunView(production));
-    setProgress(normalizeProductionProgress(production?.progress));
+    setRunView(toRunView(result.data));
+    setProgress(normalizeProductionProgress(result.data?.progress));
+    setError(result.error);
     setLoading(false);
   }, [projectId]);
 
@@ -74,10 +79,11 @@ export function useProjectHome(): ProjectHomeController {
     }
     const guard = beginStaleRun();
     void (async () => {
-      const production = await fetchProduction(projectId);
+      const result = await fetchProductionResult(projectId);
       guard.commit(() => {
-        setRunView(toRunView(production));
-        setProgress(normalizeProductionProgress(production?.progress));
+        setRunView(toRunView(result.data));
+        setProgress(normalizeProductionProgress(result.data?.progress));
+        setError(result.error);
         setLoading(false);
       });
     })();
@@ -103,6 +109,7 @@ export function useProjectHome(): ProjectHomeController {
     projectId,
     overview,
     headline: overviewHeadline(overview),
+    error,
     loading,
     refresh: load,
     run,

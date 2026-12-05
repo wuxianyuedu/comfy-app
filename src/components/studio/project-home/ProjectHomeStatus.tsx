@@ -59,26 +59,26 @@ export function ProjectHomeStatus({ overview, loading, onNavigate }: ProjectHome
             <li
               className={cn(
                 "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px]",
-                stage.current && "bg-primary/8",
+                !loading && stage.current && "bg-primary/8",
               )}
               key={stage.id}
             >
-              <StageIcon current={stage.current} done={stage.done} />
+              <StageIcon current={!loading && stage.current} done={!loading && stage.done} />
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate",
-                  stage.done ? "text-ink-muted" : "text-ink-bright",
+                  !loading && stage.done ? "text-ink-muted" : "text-ink-bright",
                 )}
               >
                 {stage.label}
               </span>
-              {stage.detail ? (
+              {!loading && stage.detail ? (
                 <span className="text-ink-faint text-2xs shrink-0 tabular-nums">
                   {stage.detail}
                 </span>
               ) : null}
               <span className="text-ink-faint text-2xs w-14 shrink-0 text-right">
-                {stageStateText(stage.done, stage.current)}
+                {loading ? displayValue(null) : stageStateText(stage.done, stage.current)}
               </span>
             </li>
           ))}
