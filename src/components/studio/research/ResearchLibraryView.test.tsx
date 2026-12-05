@@ -251,4 +251,31 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
     expect(triggers.some((el) => el.textContent === "甲服饰")).toBeTruthy();
     expect(triggers.some((el) => el.textContent === "甲")).toBeTruthy();
   });
+
+  it("无匹配时按是否有分类切换文案，并给「清空搜索」出口（#5933）", () => {
+    const original = mocks.controller.filtered;
+    mocks.controller.filtered = [];
+    mocks.controller.query = "不存在";
+    mocks.setQuery.mockClear();
+
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    expect(screen.getByText(/试试别的关键词。/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+    expect(mocks.setQuery).toHaveBeenCalledWith("");
+
+    cleanup();
+    const groupedConfig = {
+      ...config,
+      groupOf: (preset: { category: string }) => preset.category,
+      groups: [
+        { key: "all", label: "全部" },
+        { key: "first", label: "第一类" },
+      ],
+    };
+    render(<ResearchLibraryView config={groupedConfig} controller={mocks.controller} />);
+    expect(screen.getByText(/试试别的关键词或分类。/)).toBeTruthy();
+
+    mocks.controller.filtered = original;
+    mocks.controller.query = "";
+  });
 });

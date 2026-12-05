@@ -259,9 +259,23 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             className={cn("flex flex-col gap-1 overflow-y-auto pr-1", EMBEDDED_SCROLL_MAX_HEIGHT)}
           >
             {visible.length === 0 && (
-              <p className="text-muted-foreground text-xs">
-                没有匹配的{config.itemLabel}，试试别的关键词或分类。
-              </p>
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-muted-foreground text-xs">
+                  没有匹配的{config.itemLabel}，
+                  {groups.length > 0 ? "试试别的关键词或分类。" : "试试别的关键词。"}
+                </p>
+                {c.query !== "" && (
+                  <Button
+                    onClick={() => {
+                      c.setQuery("");
+                    }}
+                    size="xs"
+                    variant="outline"
+                  >
+                    清空搜索
+                  </Button>
+                )}
+              </div>
             )}
             {visible.map((preset) => (
               <PresetRow
@@ -358,6 +372,13 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                       onCancel={(id) => {
                         void c.cancelOne(id);
                       }}
+                      onRetry={
+                        c.generating
+                          ? undefined
+                          : () => {
+                              void c.generate();
+                            }
+                      }
                       result={c.results[preset.id]}
                     />
                   ) : (
@@ -376,7 +397,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           ) : null}
 
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <Sparkles aria-hidden="true" className="size-3.5" />
+            <Sparkles aria-hidden="true" className="size-4" />
             {config.footnote}
           </p>
         </section>
