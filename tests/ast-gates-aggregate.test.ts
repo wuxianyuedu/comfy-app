@@ -24,6 +24,7 @@ const GATES = [
   "gates/check-ts-duplicate-keys.cjs",
   "gates/check-form-field-wiring.cjs",
   "gates/check-click-keyboard.cjs",
+  "gates/check-idempotency.cjs",
 ];
 
 /** 跑一个脚本，归一成 `{code, output}`（stdout+stderr 合并）。 */
@@ -42,7 +43,7 @@ function gateLines(output: string): Array<string> {
 }
 
 describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
-  it("`--list` 的清单与脚本里 GATES 表的 6 条一致（新增判据忘了登记会被这里抓住）", () => {
+  it("`--list` 的清单与脚本里 GATES 表的 7 条一致（新增判据忘了登记会被这里抓住）", () => {
     const { code, output } = run(AGG, ["--list"]);
     expect(code).toBe(0);
     const listed = output
