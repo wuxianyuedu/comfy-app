@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Shot } from "~/lib/workshop/types";
+import { characterSchema } from "~/lib/workshop/types";
 import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
 
 function makeShot(patch: Partial<Shot> = {}): Shot {
@@ -128,6 +129,37 @@ describe("ShotListRow 镜头列表行", () => {
     const row = screen.getByRole("button", { name: /选择镜头 01/ });
     expect(row).toHaveAttribute("aria-current", "true");
     expect(row).toHaveTextContent("提示词待生成");
+  });
+});
+
+describe("ShotRow 的触控目标与图标（#5951）", () => {
+  it("逐镜润色 / 出场角色 chip 都不低于 24px，sparkles 与 trash 走 16px", () => {
+    const character = characterSchema.parse({ id: "c1", name: "林晚" });
+    const onPolish = vi.fn();
+    render(
+      <ShotRow
+        characters={[character]}
+        onPolish={onPolish}
+        onRemove={vi.fn()}
+        onUpdate={vi.fn()}
+        shot={makeShot({ characterIds: [character.id] })}
+        styles={[]}
+      />,
+    );
+
+    const polish = screen.getByRole("button", { name: "AI 润色" });
+    expect(polish.className).toContain("min-h-6");
+    expect(polish.querySelector('svg[class*="sparkles"]')?.getAttribute("width")).toBe("16");
+    fireEvent.click(polish);
+    expect(onPolish).toHaveBeenCalledTimes(1);
+
+    const chip = screen.getByRole("button", { name: "林晚" });
+    expect(chip.className).toContain("min-h-6");
+    expect(chip.className).toContain("min-w-6");
+
+    expect(
+      screen.getByRole("button", { name: "删除镜头" }).querySelector("svg")?.getAttribute("width"),
+    ).toBe("16");
   });
 });
 

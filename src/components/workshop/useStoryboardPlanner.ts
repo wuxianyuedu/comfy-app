@@ -258,10 +258,9 @@ export function useStoryboardPlanner(props: Props) {
    * 出图的提示词；negative 同步微调。 */
   /* 「哪一条在润色」收在 `useItemAction`（规范 16 §16.2.4.40）：此前是本
    * 文件自持的 `useState<string | null>`，与历史列表的重试、角色的润色各写
-   * 一份 —— 「同一条能不能重复点」三处都没防。整表动作的忙标记（批量润色）
-   * 是**另一个形态**，走 `useBusyAction`（规范 16 §16.2.4.71），两者并用。 */
+   * 一份 —— 「同一条能不能重复点」三处都没防。整表润色入口已删除（#5951），
+   * 逐镜入口共用同一个 `useItemAction`。 */
   const polishAction = useItemAction(shots.map((shot) => shot.id));
-  const polishAllBusy = useBusyAction();
   /* 润色错误挂在**那个镜头**上（规范 16 §16.2.4.33）：收口前是一句
    * `useState("")` —— 润色镜头 A 失败后去润色镜头 B，A 的提示就被盖掉，
    * 用户只看到一句不知道指哪一行的话。 */
@@ -308,22 +307,6 @@ export function useStoryboardPlanner(props: Props) {
     return [shot.shotType, scene?.location, scene?.action].filter(Boolean).join(", ");
   }
 
-  async function polishAll() {
-    if (!config) {
-      openSettings();
-      return;
-    }
-    polishErrors.clearAll();
-    /* 整表动作的忙碌位也走唯一出口（规范 16 §16.2.4.71）——「哪一条」走
-     * `useItemAction`，这里是「整批」，两者形态不同、并用。 */
-    await polishAllBusy.run(async () => {
-      for (const shot of shots) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-        await polishOne(shot);
-      }
-    });
-  }
-
   return {
     aiBusy: ai.busy,
     aiProgress,
@@ -351,13 +334,10 @@ export function useStoryboardPlanner(props: Props) {
     handleAISplit,
     polishBusyId: polishAction.busyId,
     /* 「这一条忙不忙」的判据收在出口里，视图不再自己写 `busyId === item.id`
-     * （规范 16 §16.2.4.40）。`polishAnyBusy` 同理。 */
+     * （规范 16 §16.2.4.40）。 */
     polishIsBusy: polishAction.isBusy,
-    polishAnyBusy: polishAction.anyBusy,
-    polishBusyAll: polishAllBusy.busy,
     polishErrors,
     polishOne,
-    polishAll,
     generateAll,
   };
 }
