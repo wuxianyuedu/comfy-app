@@ -131,7 +131,7 @@ export function ResourceLibrary() {
           {library.search ? (
             <Hint accessibleName label="清空">
               <Button
-                className="text-ink-fainter hover:text-ink-soft h-auto shrink-0 p-0 hover:bg-transparent"
+                className="text-ink-fainter hover:text-ink-soft shrink-0 hover:bg-transparent"
                 onClick={() => {
                   library.setSearch("");
                 }}

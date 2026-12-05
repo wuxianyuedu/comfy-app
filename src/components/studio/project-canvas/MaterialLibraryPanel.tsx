@@ -160,7 +160,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
           {search && (
             <Hint accessibleName label="清空">
               <Button
-                className="text-ink-fainter hover:text-ink-soft h-auto shrink-0 p-0 hover:bg-transparent"
+                className="text-ink-fainter hover:text-ink-soft shrink-0 hover:bg-transparent"
                 onClick={() => {
                   setSearch("");
                 }}
@@ -226,8 +226,9 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
         <div className="border-destructive/30 bg-destructive/10 mx-4 mb-2 flex items-start gap-2 rounded-lg border px-3 py-2">
           <span className="text-destructive text-2xs min-w-0 flex-1 wrap-break-word">{error}</span>
           <Button
-            className="text-destructive text-2xs h-auto shrink-0 p-0 underline hover:bg-transparent"
+            className="text-destructive text-2xs shrink-0 underline hover:bg-transparent"
             onClick={refresh}
+            size="xs"
             variant="ghost"
           >
             重试

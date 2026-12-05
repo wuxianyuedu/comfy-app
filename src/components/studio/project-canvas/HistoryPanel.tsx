@@ -164,8 +164,9 @@ export function HistoryPanel({ onClose, projectId, onUse }: HistoryPanelProps) {
         <div className="border-destructive/30 bg-destructive/10 mx-4 mb-2 flex items-start gap-2 rounded-lg border px-3 py-2">
           <span className="text-destructive text-2xs min-w-0 flex-1 wrap-break-word">{error}</span>
           <Button
-            className="text-destructive text-2xs h-auto shrink-0 underline hover:bg-transparent"
+            className="text-destructive text-2xs shrink-0 underline hover:bg-transparent"
             onClick={refresh}
+            size="xs"
             variant="ghost"
           >
             重试

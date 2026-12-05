@@ -52,11 +52,11 @@ export function SidebarRowClose({
          * 写死的负偏移去猜底有多宽；按钮宽与胶片尺寸任一改动都不会让它落空。 */
         "group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:right-0",
         "group-data-[collapsible=icon]:translate-x-full",
-        "group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:size-3",
+        "group-data-[collapsible=icon]:-translate-y-1/2",
         /* #5059：折叠态先让底片拉宽（150ms），关闭按钮再淡入（延迟 100ms），
          * 视觉上是「底片展开出一块位置，然后关闭按钮落进去」。 */
         "group-data-[collapsible=icon]:delay-100",
-        "group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0",
+        "group-data-[collapsible=icon]:rounded-full",
         "group-data-[collapsible=icon]:bg-sidebar group-data-[collapsible=icon]:text-sidebar-foreground",
         "group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-sidebar-border",
         /* 局部叠层取刻度表下限（§16.2.5：z-base，不写裸数字）。 */

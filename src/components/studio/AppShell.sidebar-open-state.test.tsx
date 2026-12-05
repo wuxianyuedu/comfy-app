@@ -195,7 +195,9 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
      * 用 `right-0` + `translate-x-full` 走出按钮右缘，底拉宽到哪儿它跟到哪儿。 */
     expect(close.className).toContain("group-data-[collapsible=icon]:right-0");
     expect(close.className).toContain("group-data-[collapsible=icon]:translate-x-full");
-    expect(close.className).toContain("group-data-[collapsible=icon]:size-3");
+    /* 触控目标 ≥24px：折叠态不再把命中区压到 `size-3`；12px 视觉图标由内层 `<X size={12}>` 保留。 */
+    expect(close.className).toContain("size-6");
+    expect(close.className).not.toContain("group-data-[collapsible=icon]:size-3");
     /* #5059：关闭钮比底片拉宽晚 100ms 淡入，节奏是「底片先展开、按钮再落位」。 */
     expect(close.className).toContain("group-data-[collapsible=icon]:delay-100");
   });

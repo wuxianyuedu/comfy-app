@@ -44,7 +44,7 @@
  *
  * | 层 | 文件 | 装什么 |
  * | -- | ---- | ------ |
- * | 声明层 | `screen-audit-probes.cjs` | 五条评审项探针与文本工具 |
+ * | 声明层 | `screen-audit-probes.cjs` | 六条评审项探针与文本工具（含基元档被 `h-auto`/`p-0` 吃掉） |
  * | 事实层 | `screen-audit-facts.cjs` | 机器读数（既有判据的原值 + 同一份登记表） |
  * | 机制层 | 本文件 | 清单派生 → 逐屏扫描 → 报告 / CLI |
  *
@@ -410,6 +410,7 @@ module.exports = {
   probeFocusRing: probes.probeFocusRing,
   probeIconSystem: probes.probeIconSystem,
   probeLongText: probes.probeLongText,
+  probePrimitiveOverride: probes.probePrimitiveOverride,
   probeTouchTarget: probes.probeTouchTarget,
   readMachineFacts,
   readScreen,

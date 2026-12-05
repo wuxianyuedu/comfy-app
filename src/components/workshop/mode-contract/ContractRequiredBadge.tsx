@@ -63,7 +63,7 @@ export function ContractRequiredToggle({
     <Toggle
       className={cn(
         BADGE_CLASS,
-        "h-auto min-w-0 gap-0",
+        "min-h-6 min-w-8 gap-0",
         required
           ? cn(
               REQUIRED_CLASS,
