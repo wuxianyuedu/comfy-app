@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "slug": "agnes",
+      "name": "Agnes",
+      "baseUrl": "https://apihub.agnes-ai.com",
+      "apiFormat": "chat-completions",
+      "models": [
+        {
+          "name": "agnes-2.5-flash"
+        },
+        {
+          "name": "agnes-2.5-pro-alpha"
+        },
+        {
+          "name": "agnes-video-2.5-flash",
+          "kind": "video"
+        }
+      ]
+    },
+    {
+      "slug": "openai",
+      "name": "OpenAI",
+      "baseUrl": "https://api.openai.com",
+      "apiFormat": "chat-completions",
+      "models": [
+        {
+          "name": "gpt-4.1"
+        },
+        {
+          "name": "gpt-4o"
+        },
+        {
+          "name": "gpt-4o-mini"
+        },
+        {
+          "name": "o3",
+          "reasoningLevels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "reasoningParamMapping": {
+            "param": "reasoning_effort",
+            "values": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slug": "anthropic",
+      "name": "Anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "apiFormat": "anthropic-messages",
+      "models": [
+        {
+          "name": "claude-sonnet-4-5"
+        },
+        {
+          "name": "claude-haiku-4-5"
+        }
+      ]
+    },
+    {
+      "slug": "deepseek",
+      "name": "DeepSeek",
+      "baseUrl": "https://api.deepseek.com",
+      "apiFormat": "chat-completions",
+      "models": [
+        {
+          "name": "deepseek-chat"
+        },
+        {
+          "name": "deepseek-reasoner"
+        }
+      ]
+    }
+  ]
+}
