@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /**
  * 三种形态顶部的**几何与样式契约**（ISSUE #3807 摆位、#4770 退役页签、#3824 全应用 chrome 统一）。
@@ -24,7 +24,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  */
 const VIEWPORT = { width: 1440, height: 900 };
 
-async function openInShellMode(context: BrowserContextLike): Promise<Page> {
+async function openInShellMode(context: BrowserContext): Promise<Page> {
   await context.addInitScript(() => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", {
       configurable: true,
@@ -34,18 +34,10 @@ async function openInShellMode(context: BrowserContextLike): Promise<Page> {
   return context.newPage();
 }
 
-/** 抽一小层，避免 `browser.newContext()` 的返回类型在多处标 `any`。 */
-type BrowserContextLike = {
-  addInitScript: (fn: () => void) => Promise<void>;
-  newPage: () => Promise<Page>;
-};
-
 /** 打开主窗口（`/workspace`）。`inShell=true` 打 Tauri 全局标记；`false` 走浏览器形态。 */
 async function openWorkspace(browser: Browser, inShell: boolean): Promise<Page> {
   const context = await browser.newContext({ viewport: VIEWPORT });
-  const page = inShell
-    ? await openInShellMode(context as unknown as BrowserContextLike)
-    : await context.newPage();
+  const page = inShell ? await openInShellMode(context) : await context.newPage();
   await page.goto("/workspace", { waitUntil: "load" });
   /* 壳标题行是水合后按 `isDesktopShell()` 才挂上的，等它真到位再量。 */
   if (inShell) {
@@ -66,9 +58,7 @@ async function openWorkspace(browser: Browser, inShell: boolean): Promise<Page> 
  */
 async function openFullPage(browser: Browser, inShell: boolean): Promise<Page> {
   const context = await browser.newContext({ viewport: VIEWPORT });
-  const page = inShell
-    ? await openInShellMode(context as unknown as BrowserContextLike)
-    : await context.newPage();
+  const page = inShell ? await openInShellMode(context) : await context.newPage();
   /* `/this-route-should-not-exist-3824` 走 not-found 边界；`waitUntil: "load"` 让水合完。 */
   await page.goto("/this-route-should-not-exist-3824", { waitUntil: "load" });
   if (inShell) {
