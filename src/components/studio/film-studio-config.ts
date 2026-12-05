@@ -194,23 +194,25 @@ export const MODE_LABELS: Record<ShotMode, string> = {
 
 export const STATUS_BADGE: Record<ShotStatus, { bg: string; label: string; text: string }> = {
   IDLE: { bg: "bg-subtle", text: "text-ink-fainter", label: "待处理" },
+  /* #6106：四档语义色收敛 —— 排队 = warning，生成中 = info（不再借品牌紫），
+   * 完成 = success，失败 = danger。品牌紫只留给「选中 / 强调」。 */
   QUEUED: {
-    bg: "bg-info/15",
-    text: "text-info-strong",
+    bg: "bg-warning/10",
+    text: "text-warning-strong",
     label: "排队中",
   },
   RUNNING: {
-    bg: "bg-primary/15",
-    text: "text-primary-strong",
+    bg: "bg-info/10",
+    text: "text-info-strong",
     label: "生成中",
   },
   SUCCEEDED: {
-    bg: "bg-success/15",
+    bg: "bg-success/10",
     text: "text-success-strong",
     label: "完成",
   },
   FAILED: {
-    bg: "bg-destructive/15",
+    bg: "bg-destructive/10",
     text: "text-destructive",
     label: "失败",
   },

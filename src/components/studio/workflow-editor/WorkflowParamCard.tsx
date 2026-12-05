@@ -262,7 +262,7 @@ export function WorkflowParamCard({
           点击端点拉线会出现禁用标记」）。 */}
       {!readOnly && footNote !== undefined && footNote !== "" && (
         <div
-          className={`px-2 pb-1.5 text-[9.5px] leading-relaxed ${
+          className={`text-3xs px-2 pb-1.5 leading-relaxed ${
             wired ? "text-ink-fainter" : "text-warning-strong/90"
           }`}
           data-testid={`param-node-hint-${entryId}`}

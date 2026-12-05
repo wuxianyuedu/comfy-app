@@ -11,20 +11,24 @@ export const CHARACTER_STATUS_LABELS: Record<string, string> = {
   failed: "失败",
 };
 
-/** 状态徽标的配色（语义 token：成功 / 进行 / 失败 / 中性）。 */
+/**
+ * 状态徽标的配色（#6106：收敛到 success / warning / danger / info 四档语义色）。
+ * 「生成中」不借品牌紫 —— 品牌色的语义是「选中 / 强调」，不是「进行中」；
+ * 待生成走中性灰（没有状态就是最弱的那一档）。
+ */
 export function characterStatusClass(status: string): string {
   switch (status) {
     case "ready": {
-      return "bg-success-soft text-success-strong";
+      return "bg-success/10 text-success-strong";
     }
     case "generating": {
-      return "bg-primary-soft text-primary-strong";
+      return "bg-info/10 text-info-strong";
     }
     case "failed": {
-      return "bg-danger-soft text-danger-strong";
+      return "bg-destructive/10 text-destructive";
     }
     default: {
-      return "bg-black/55 text-white";
+      return "bg-subtle text-ink-muted";
     }
   }
 }

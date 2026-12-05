@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 
 import { SettingsShell } from "~/components/settings/SettingsShell";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
 import { Button } from "~/components/ui/button";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
@@ -30,7 +31,7 @@ import { UpdateCheckSection } from "./components/UpdateCheckSection";
 
 export function SettingsPageView({
   c,
-  className = "h-[calc(100vh-var(--toolbar-height,48px))]",
+  className = APP_VIEWPORT_HEIGHT_CLASS,
   title,
 }: {
   c: ReadySettingsPageController;

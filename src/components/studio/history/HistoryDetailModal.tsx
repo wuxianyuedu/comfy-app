@@ -128,7 +128,7 @@ function DetailHeader({
           与历史列表卡首行同一套身份信息（modeLabelOf / modelLabelOf 同一出处），
           进详情后仍能认出这是哪次提交、用的什么模型。 */}
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="text-ink-bright text-[17px] leading-snug font-bold">
+        <h3 className="text-ink-bright text-lg leading-snug font-bold">
           任务详情
           {current ? (
             <span
@@ -332,7 +332,7 @@ export function HistoryDetailModal({
                 {current.images.length > 0 ? (
                   <>
                     <div className="flex items-center gap-2">
-                      <p className="text-ink-muted text-[13px] font-semibold">产物</p>
+                      <p className="text-ink-muted text-xs font-semibold">产物</p>
                       <span className="text-ink-fainter text-2xs ml-auto">
                         {`${String(current.images.length)} 张`}
                       </span>
@@ -427,7 +427,7 @@ export function HistoryDetailModal({
  「哪些是工坊给的、哪些是工作流收的」分不清。 */}
                 {workshopParams.length > 0 && (
                   <div>
-                    <p className="text-ink-muted mb-2.5 text-[13px] font-semibold">工坊参数</p>
+                    <p className="text-ink-muted mb-2.5 text-xs font-semibold">工坊参数</p>
                     <KeyValueRows
                       className="border-border rounded-xl"
                       items={workshopParams.map((row) => ({
@@ -462,14 +462,14 @@ export function HistoryDetailModal({
                       keyWrap
                       layout="table"
                       mono={false}
-                      valueClassName="text-ink px-4 py-3.5 text-[12.5px]"
+                      valueClassName="text-ink px-4 py-3.5 text-xs"
                     />
                   </div>
                 )}
 
                 {hasParams && (
                   <div>
-                    <p className="text-ink-muted mb-2.5 text-[13px] font-semibold">工作流参数</p>
+                    <p className="text-ink-muted mb-2.5 text-xs font-semibold">工作流参数</p>
 
                     {paramRows.length > 0 && (
                       <KeyValueRows
@@ -511,13 +511,13 @@ export function HistoryDetailModal({
                         keyWrap
                         layout="table"
                         mono={false}
-                        valueClassName="text-ink px-4 py-3.5 text-[12.5px]"
+                        valueClassName="text-ink px-4 py-3.5 text-xs"
                       />
                     )}
 
                     {topLevelEntries.length > 0 && (
                       <Disclosure
-                        className="border-border bg-canvas-deep text-ink-muted hover:text-ink-strong h-11 rounded-xl border px-4 text-[12.5px] font-medium"
+                        className="border-border bg-canvas-deep text-ink-muted hover:text-ink-strong h-11 rounded-xl border px-4 text-xs font-medium"
                         marker="caret"
                         trigger={`原始 JSON · ${
                           topLevelEntries.length + (paramRows.length ? 1 : 0)

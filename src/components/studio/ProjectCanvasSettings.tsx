@@ -34,7 +34,7 @@ function ToggleRow({
       title={tooltip}
     >
       <span className="flex min-w-0 flex-col">
-        <span className="text-ink-bright text-[12.5px] font-medium">{label}</span>
+        <span className="text-ink-bright text-xs font-medium">{label}</span>
         {hint !== undefined && hint !== "" && (
           <span className="text-ink-muted text-2xs mt-0.5">{hint}</span>
         )}
@@ -76,7 +76,7 @@ export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
         <div className="border-border-strong flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Settings aria-hidden className="size-4" />
-            <span className="text-ink-bright truncate text-[12.5px] font-semibold tracking-wide">
+            <span className="text-ink-bright truncate text-xs font-semibold tracking-wide">
               项目画布设置
             </span>
           </div>
@@ -132,7 +132,7 @@ export function ProjectSettingsButton({ onClick }: { onClick: () => void }) {
     <Hint label="项目画布设置">
       <Button
         aria-label="项目画布设置"
-        className="border-border-strong bg-panel text-ink-soft hover:text-ink-bright z-canvas-ui pointer-events-auto absolute top-3 right-3 h-auto rounded-md px-2.5 py-1.5 text-[11.5px] font-medium tracking-tight shadow-lg select-none hover:border-white/25"
+        className="border-border-strong bg-panel text-ink-soft hover:text-ink-bright z-canvas-ui text-2xs pointer-events-auto absolute top-3 right-3 h-auto rounded-md px-2.5 py-1.5 font-medium tracking-tight shadow-lg select-none hover:border-white/25"
         data-testid="project-canvas-settings-button"
         onClick={onClick}
         variant="outline"

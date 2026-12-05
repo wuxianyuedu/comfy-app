@@ -151,7 +151,7 @@ export function OnlineCopyConfirmDialog({
           <Button onClick={onCreateNew} variant="outline">
             另存为新版本
           </Button>
-          <Button onClick={onOverwrite} variant="destructive">
+          <Button onClick={onOverwrite} variant="danger">
             覆盖同名{originLabel}
           </Button>
         </DialogFooter>

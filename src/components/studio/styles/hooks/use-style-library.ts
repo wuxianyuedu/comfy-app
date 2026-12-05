@@ -9,6 +9,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useDebouncedLoader } from "~/components/ui/use-debounced-loader";
+import {
+  copyFailureText,
+  useCopyFeedback,
+  type CopyController,
+} from "~/components/ui/use-copy-feedback";
 
 import { vanillaApi } from "~/trpc/vanilla";
 import {
@@ -339,6 +344,18 @@ export function useStyleLibrary() {
     }
   }, [catalog, modelSelection.model, patchResult, preview, selection, styles]);
 
+  /* 拼好的基础提示词是本屏主角，也常被拿去别处用 ⇒ 给复制出口（#6109）。
+     成败反馈走行内一句：成功不冒充错误色，失败说清可复制物在哪。 */
+  const [copyFeedback, setCopyFeedback] = useState("");
+  const copyPreview: CopyController = useCopyFeedback({
+    onFailure: () => {
+      setCopyFeedback(copyFailureText("提示词"));
+    },
+    onSuccess: () => {
+      setCopyFeedback("已复制提示词");
+    },
+  });
+
   /** 只重跑一条画风（失败卡上的「按同配方重试」）：不碰其它格结果。 */
   const retryOne = useCallback(
     async (slug: string): Promise<void> => {
@@ -442,6 +459,8 @@ export function useStyleLibrary() {
     catalog,
     characterId,
     clearAll,
+    copyFeedback,
+    copyPreview,
     createError,
     createStyle,
     creating,

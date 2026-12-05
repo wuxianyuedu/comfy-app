@@ -1551,6 +1551,10 @@
       "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ui-primitives-rules-p89.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ui-primitives-rules.cjs": {
       "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

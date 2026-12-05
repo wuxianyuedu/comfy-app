@@ -114,7 +114,10 @@ function PresetRow<P extends ResearchPreset>({
           而 `TruncatedText` 首帧恒按「没截断」渲染、量完才翻档 —— 每次切过去都白挂
           一遍基元，量完再拆掉。特效库那一行是真有内容（144 行全命中）。 */}
       {details === undefined || details === "" ? null : (
-        <TruncatedText className="text-ink-fainter text-2xs block w-full truncate">
+        /* 差异行是 144 条特效真正能互相区分的那一行（阶段 · 运动 · 粒子 · 时长 ·
+           循环 · 配色，`metadataText` 已按分隔符拼好）⇒ 至少与上方通用描述同级：
+           `ink-muted` + `text-xs`，不再是最浅最小的那一档（#6109）。 */
+        <TruncatedText className="text-ink-muted block w-full truncate text-xs">
           {details}
         </TruncatedText>
       )}
