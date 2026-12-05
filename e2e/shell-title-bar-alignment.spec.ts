@@ -110,7 +110,7 @@ async function geometry(page: Page) {
     /* 最右边那颗按钮的右缘：主窗口与整屏页都应是**同一个**（窗口按钮被推到右端，
      * ISSUE #1918 说的那格 `flex-1` 兜底不许丢）。 */
     let rightmostButtonRight: number | null = null;
-    const last = controls.at(-1);
+    const last = [...controls].at(-1);
     if (last instanceof HTMLElement) {
       rightmostButtonRight = Math.round(last.getBoundingClientRect().right);
     }
