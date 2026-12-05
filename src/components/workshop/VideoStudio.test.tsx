@@ -121,11 +121,13 @@ function Harness({
   onShotsChange,
   onCancelShot,
   onOpenModelAdapters,
+  onPrevStage,
 }: {
   initialSelection: ModelSelection;
   onCancelShot: (shot: Shot) => void;
   onNotice: (m: string) => void;
   onOpenModelAdapters: () => void;
+  onPrevStage: () => void;
   onShotsChange: ShotsSetter;
   shots: Array<Shot>;
 }) {
@@ -138,7 +140,7 @@ function Harness({
       onNextStage={() => undefined}
       onNotice={onNotice}
       onOpenModelAdapters={onOpenModelAdapters}
-      onPrevStage={() => undefined}
+      onPrevStage={onPrevStage}
       onShotsChange={onShotsChange}
       projectId="proj-1"
       shots={shots}
@@ -151,17 +153,19 @@ function renderStudio(options: RenderOptions = {}) {
   const onNotice = vi.fn();
   const onCancelShot = vi.fn();
   const onOpenModelAdapters = vi.fn();
+  const onPrevStage = vi.fn();
   render(
     <Harness
       initialSelection={options.selection ?? { mode: "T2V", model: "kling-2" }}
       onCancelShot={onCancelShot}
       onNotice={onNotice}
       onOpenModelAdapters={onOpenModelAdapters}
+      onPrevStage={onPrevStage}
       onShotsChange={onShotsChange}
       shots={options.shots ?? [makeShot()]}
     />,
   );
-  return { onShotsChange, onNotice, onCancelShot, onOpenModelAdapters };
+  return { onShotsChange, onNotice, onCancelShot, onOpenModelAdapters, onPrevStage };
 }
 
 /** 从一条 onShotsChange 调用里取出函数式补丁并应用一次。 */
@@ -199,9 +203,11 @@ afterEach(() => {
 });
 
 describe("VideoStudio 门禁与空态（#4834 统一级联）", () => {
-  it("无镜头数据：给引导空态", () => {
-    renderStudio({ shots: [] });
-    expect(screen.getByText(/暂无镜头数据/)).toBeTruthy();
+  it("无镜头数据：标题 + 说明 + 跳回场景分镜动作（#5953）", () => {
+    const { onPrevStage } = renderStudio({ shots: [] });
+    expect(screen.getByText("还没有镜头")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "去「场景分镜」生成镜头" }));
+    expect(onPrevStage).toHaveBeenCalledTimes(1);
   });
 
   it("未选视频模型：生成按钮禁用，不发起请求", () => {
@@ -209,6 +215,19 @@ describe("VideoStudio 门禁与空态（#4834 统一级联）", () => {
     expect(screen.getByRole("button", { name: "生成片段" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: /批量生成视频/ })).toHaveProperty("disabled", true);
     expect(mockedSubmit).not.toHaveBeenCalled();
+  });
+
+  it("卡内单镜生成是 outline（列表不做第二枚实心主按钮）", () => {
+    renderStudio();
+    const single = screen.getByRole("button", { name: "生成片段" });
+    expect(single.className).toContain("border-border");
+    expect(single.className).not.toContain("bg-primary-500");
+  });
+
+  it("卡内提示词保留完整原文，视觉截断交给 TruncatedText", () => {
+    renderStudio({ shots: [makeShot({ prompt: "a very long cinematic cat prompt" })] });
+    const prompt = screen.getByText(/a very long cinematic cat prompt/);
+    expect(prompt.className).toContain("line-clamp-2");
   });
 
   it("阶段内那枚就近入口：接在 onOpenModelAdapters 上，且名字与落地页一致", async () => {
