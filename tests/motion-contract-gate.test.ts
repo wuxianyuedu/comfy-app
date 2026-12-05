@@ -117,7 +117,7 @@ describe("check-motion-contract · scanMotion", () => {
     expect(hit.curves.map((c) => c.overshoot)).toEqual([false, true]);
   });
 
-  it("animate-bounce 与 animate-[bounce…] 都算回弹", () => {
+  it("animate-bounce 与 animate-[ bounce… ] 都算回弹", () => {
     const hit = scanMotion(
       '<div className="animate-bounce" /><div className="animate-[bounce_1s]" />',
     );

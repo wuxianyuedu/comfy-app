@@ -41,6 +41,22 @@ const REGISTERED: Record<string, string> = {
     "方括号内侧加空格就不再是同一枚了",
   [cand("duration", "0-9")]:
     "DESIGN.md 里那是一条 grep 检索式（`[0-9]` 是字符组），加空格会把正则写坏",
+  /* #6119：正文 / 用例里的逐字 fixture。它们分别是「那一格要验的形状」与
+   * 「报告点名的那一批」，加空格就测不到 / 检索不到 —— 登记，不改写法。 */
+  [cand("animate", "bounce_1s")]:
+    "动效契约用例的逐字 fixture —— 那一格验的就是「方括号变体也要被 BOUNCE_RE 抓到」",
+  [cand("duration", "350ms")]:
+    "动效契约用例的逐字 fixture —— 测的是「时长三档」，改写就测不到那一枚",
+  [cand("ease", "...")]: "03 章 §3.16 那句形态说明里的检索式 —— 点号是 ASCII 三点，不是省略号",
+  [cand("gap", "14px")]: "DESIGN.md 间距反例的逐字示范 —— 那一行在讲「一次性像素不是档位」",
+  [cand("p", "13px")]: "同上",
+  [cand("min-w", "220px")]:
+    "设计系统审计报告里点名的那一批（`min-w-[220px]` 那批），逐字才有检索价值",
+  [cand("w", "220px")]: "视觉节奏判据的逐字 fixture —— 测的就是这一枚",
+  [cand("text", "15px")]:
+    "design-md 反向样本与 DESIGN.md 徽标高度实测那句 —— 逐字才是那两个真实落点的形状",
+  [cand("text", "9.5px")]:
+    "design-md 反向样本与 DESIGN.md 对 ParamOwnerTag 的描述 —— 逐字才是那枚 chip 的实物",
 };
 
 function walk(rel: string, out: Array<string> = []): Array<string> {

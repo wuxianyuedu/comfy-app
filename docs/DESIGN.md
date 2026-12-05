@@ -650,7 +650,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
 - 底色从 α `/15`、`/18`、`/20`、`/30` 统一成 tone 表的 `/10` ⇒ 背景**变浅一档**（品牌紫合成后亮度差约 21–29%），部分字色从 `text-primary` / `text-warning` 换成 `-strong` 档（更深）。`LlmLocalSection` 的「推荐」与 `CanvasSettingsPanel` 的「v1」本来就与 tone 表同值 ⇒ 那两处零变化。
 - **顺带修掉一处不达标的对比度**：`WorkflowRunLogModal` 的来源标签原是 `text-ink-faint`(#a1a1aa) 落在 `bg-subtle`(#f7f8fa) 上，算出来 **2.41:1** —— 连大字号 3:1 都不过；neutral tone 给的 `text-ink-muted`(#6b6b76) 是 **4.95:1**，过 AA 正文。
 - 描边这条我第一版写错了、实测纠正：**`border-transparent` 只去掉颜色，1px 透明边框照样占布局**（同一串字实测 21px vs 19px）。所以两档 pill 自带 `border-0` —— tone 只给边框色（`border-X/30`）不给宽度，`border-0` 不会被顶回来，调用点也不必再写 `border-transparent`。
-- **高度会涨，这是 `inline-flex` 的固有代价，实测数字如下**：`pill-sm` 对旧的 `py-0.5` 站点 **+2px**（17→19px，宽度不变）；`pill-md` 对 `px-2.5` 站点高 **+2.5px**、宽 −4px；两处原本 `py-px` 的极紧站点（`CanvasSettingsPanel` 的 v1、`WorkflowRunLogModal` 的来源标签）**+6px**（13→19px）。那 13px 来自 inline 盒的行盒算法，Badge 是 `inline-flex`，盒子压不到行盒以下 —— 试过补第三档 `pill-xs`（`py-px`）也只能到 17px，为 2 个站点加第 6 档不值，故不补。那两处的 +6px **不会把行撑高，判据是结构而不是眼力**（这条曾被记成「需要人眼看一次」，其实读 class 就能定）：`CanvasSettingsPanel` 那个 header 行右侧站着一个 `<Button size="icon-xs">`，`ui/button.tsx` 里 `icon-xs` = `size-6` = **24px**，行以 `items-center` 取最高子元素 ⇒ 行高 24px，19px 的徽标撑不动它（同一行的齿轮是 `text-[15px]` × 继承的 1.5 行高 = 22.5px，所以连内层那一组都不靠徽标定高）；`WorkflowRunLogModal` 那行直接写着 **`h-12`**（48px 固定高）。**判据形状记下来**：「换基元会不会把行撑高」= 「该行最高的兄弟元素有没有 ≥ 新高度」，读 class 与既有尺寸档即可判定，不必跑一次界面 —— 只有当该行**就是**由这枚徽标定高时才需要真的看。
+- **高度会涨，这是 `inline-flex` 的固有代价，实测数字如下**：`pill-sm` 对旧的 `py-0.5` 站点 **+2px**（17→19px，宽度不变）；`pill-md` 对 `px-2.5` 站点高 **+2.5px**、宽 −4px；两处原本 `py-px` 的极紧站点（`CanvasSettingsPanel` 的 v1、`WorkflowRunLogModal` 的来源标签）**+6px**（13→19px）。那 13px 来自 inline 盒的行盒算法，Badge 是 `inline-flex`，盒子压不到行盒以下 —— 试过补第三档 `pill-xs`（`py-px`）也只能到 17px，为 2 个站点加第 6 档不值，故不补。那两处的 +6px **不会把行撑高，判据是结构而不是眼力**（这条曾被记成「需要人眼看一次」，其实读 class 就能定）：`CanvasSettingsPanel` 那个 header 行右侧站着一个 `<Button size="icon-xs">`，`ui/button.tsx` 里 `icon-xs` = `size-6` = **24px**，行以 `items-center` 取最高子元素 ⇒ 行高 24px，19px 的徽标撑不动它（同一行的齿轮是 `text-[ 15px ]` × 继承的 1.5 行高 = 22.5px，所以连内层那一组都不靠徽标定高）；`WorkflowRunLogModal` 那行直接写着 **`h-12`**（48px 固定高）。**判据形状记下来**：「换基元会不会把行撑高」= 「该行最高的兄弟元素有没有 ≥ 新高度」，读 class 与既有尺寸档即可判定，不必跑一次界面 —— 只有当该行**就是**由这枚徽标定高时才需要真的看。
 
 **明确排除的五类**（分诊实测，别当「漏改」清掉）：
 
@@ -672,7 +672,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
 
 颜色有**两条来路**，所以 `tone` 必须能整档关掉：`neutral` 给 `bg-border-strong text-ink-muted`（随主题的通用档），`none` 一个颜色类都不加、由调用点的 `style` 全权上色（`portChipStyle()` 那套类型色）。不能靠「行内样式覆盖 class」赌：`chipStyle` 未必把 `background` 与 `color` 都给全，缺哪一项，缺省档就从 class 里漏出来改渲染。
 
-两件**没并进来**的：`workflow-library/ParamOwnerTag.tsx:15` 是同名件自己的形状（带描边、`py-px`、`font-medium`、`text-[9.5px]`、primary 底色 —— 六项标记只命中 `shrink-0` 与 `rounded-[3px]` 两项），以及上表那五类非徽标 chip。防回潮由一条「只许有一个出处」判据守着（标记集合全命中，见 §Shapes），`TypeChip.test.tsx` 五条用例管尺寸的互斥、`tone="none"` 不掺颜色类、`className` 能压过缺省档。
+两件**没并进来**的：`workflow-library/ParamOwnerTag.tsx:15` 是同名件自己的形状（带描边、`py-px`、`font-medium`、`text-[ 9.5px ]`、primary 底色 —— 六项标记只命中 `shrink-0` 与 `rounded-[3px]` 两项），以及上表那五类非徽标 chip。防回潮由一条「只许有一个出处」判据守着（标记集合全命中，见 §Shapes），`TypeChip.test.tsx` 五条用例管尺寸的互斥、`tone="none"` 不掺颜色类、`className` 能压过缺省档。
 
 ### 空态四档：`page` / `error` / `hint` / `panel`
 
