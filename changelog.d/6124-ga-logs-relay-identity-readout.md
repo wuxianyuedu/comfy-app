@@ -1,0 +1,3 @@
+## Fixed
+
+- **按需档 relay marker 的 `sha=` 不再恒是空串，写者侧也不再对「认不出哪一笔」沉默（ISSUE #6124）**：`.github/workflows/pr-gate.yml` 那一格的两枚 `GA_LOG_SCOPE` / `GA_LOG_RUN_ID` 过去读 `github.event.inputs.*` —— 那个键只在 `workflow_dispatch` 上存在，在 `repository_dispatch` / `push` 上求值即被判 `Unrecognized named-value`、整个 workflow 校验不过（GA 侧 pr-gate 因此根本不存在，而 CNB 侧只看自己的流水线，一点红都不出现）。现在两枚都走 `inputs.*`（两种事件下都能求值，也是 `workflow_dispatch` 的规范取值面），并按需档把 `merge_sha` 一路送到 marker；`ci-ga-logs-relay.mjs` 把身份判据收成 `relayIdentitySha` 一处、新增 `relayIdentityReadout` 在**搬运之前**念出「本跑身份 / 本跑没有身份」（只念、不改三态，日志照样搬）。判据 `tests/ci-ga-logs-relay.test.ts` ⑪ 组 + `tests/no-platform-ci-config.test.ts` 的 #3667 那一格（改成钉 `inputs.*` 且 relay step 的 env 里不许再出现 `github.event.inputs`）。

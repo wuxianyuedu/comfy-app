@@ -138,6 +138,50 @@ export function relayScopeFromEnv(env) {
     : RELAY_SCOPE.FAILED;
 }
 
+/**
+ * 本跑**说不说得清自己属于哪一笔**（ISSUE #6124）。
+ *
+ * marker 的 `sha=` 由 `CNB_PULL_REQUEST_MERGE_SHA` 来，而它只在这三种情形下有值：
+ * 自动档（`repository_dispatch` 的 `client_payload.cnb_merge_sha`）、按需档真的把
+ * `merge_sha` 输入送到了、或有人在本机手带 `--env`。缺它就是一条 `sha=` 空串的
+ * relay —— 本地读者（#6091 起）不认这种 marker，于是「搬进来了」在读者眼里等于
+ * 「没搬」。
+ *
+ * 写者侧过去对这件事**一声不响**：照样发评论、照样写 `sha=` 空串。现在把判据收在
+ * 这里一处（`relayIdentityReadout` 念它、`relayMarkerLine` 用它），不再让每个
+ * 复用点各判一遍「sha 是不是空」。
+ *
+ * @param {string} sha marker 里那个身份读数
+ * @returns {string} 归一后的 sha；认不出身份时**空串**（不编、不回落到 run id）
+ */
+export function relayIdentitySha(sha) {
+  const s = String(sha ?? "").trim();
+  return /^[0-9a-f]{7,40}$/u.test(s) ? s : "";
+}
+
+/**
+ * 「本跑有没有身份」那一行读数（ISSUE #6124）。**只念、不改三态**：身份缺席不构成
+ * 「没判过」——日志正文照样搬进来了，缺的只是归因能力。
+ *
+ * 文案刻意点名三处可能断掉的取值口（自动档 payload / 按需档 inputs / 本机 `--env`）：
+ * 读者看到这一行时，下一步要核的正是「派发那一跳到底送没送 `merge_sha`」。
+ *
+ * @param {{sha:string, runId:string, scope:string}} c 身份读数
+ * @returns {string} 一行读数（有身份时念短 sha，没有时明说「认不出」）
+ */
+export function relayIdentityReadout(c) {
+  const sha = relayIdentitySha(c.sha);
+  if (sha !== "") {
+    return `[ga-logs-relay] 本跑身份：run ${c.runId} · sha ${sha.slice(0, 8)}（marker 里的 \`sha=\` 就是它）`;
+  }
+  return (
+    "[ga-logs-relay] 本跑没有身份：marker 的 `sha=` 是空串 ⇒ 本地读者不会把这条 relay " +
+    "认成「这一跑已落地」（ISSUE #6091 / #6124）。要核的是派发那一跳有没有把 `merge_sha` " +
+    "送进 `workflow_dispatch` 的 inputs（自动档看 `client_payload.cnb_merge_sha`，" +
+    "按需档看 `ci-ga-logs-on-demand.mjs` 的 `GA_LOG_MERGE_SHA`）；日志正文已照常搬入 CNB。"
+  );
+}
+
 /** GA 侧判红结论词表（与 `ci-github-verdict-read.mjs` 同一族，不另抄一份）。
  * 导出给 `ci-ga-failure-logs.mjs` 认「哪些 job 要给下载端点」用 —— 两处同一个集合，
  * 免得「日志搬来了、端点却只给 failure 那几格」在换词表时悄悄分叉。 */
@@ -241,7 +285,10 @@ export function renderVerdictReadout(jobResults) {
  */
 export function relayMarkerLine(c) {
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
-  return `<!-- ${RELAY_MARKER} run=${c.runId} sha=${c.sha} pr=${c.pr} jobs=${String(c.jobs)} bytes=${String(c.bytes)} scope=${scope} -->`;
+  /* `sha` 走 `relayIdentitySha`（#6124）：认不出的身份**照旧留空串**，marker 形状一字
+   * 不变（本地读者按「空串 ⇒ 不认」读它，见 `isOnDemandHit`）。这一格只保证「有值就
+   * 是认得的值」，不在这里改读者侧的判据。 */
+  return `<!-- ${RELAY_MARKER} run=${c.runId} sha=${relayIdentitySha(c.sha)} pr=${c.pr} jobs=${String(c.jobs)} bytes=${String(c.bytes)} scope=${scope} -->`;
 }
 
 /** PR 描述里那块「最新镜像」的闭合标记；与起始 marker 成对，读改写只认这一块。 */
@@ -257,7 +304,7 @@ export const RELAY_DESCRIPTION_END = "<!-- /GA_LOG_RELAY_V1 -->";
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
-  const short = c.sha ? c.sha.slice(0, 8) : "n/a";
+  const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const title =
     scope === RELAY_SCOPE.ALL
@@ -323,7 +370,7 @@ export function mergeRelayDescription(previous, block) {
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
-  const short = c.sha ? c.sha.slice(0, 8) : "n/a";
+  const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const readout = c.verdictReadout ?? "";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const headline =
@@ -508,7 +555,7 @@ export async function relayLogs(io, collected) {
   const gz = io.gzipSync(Buffer.from(collected.text, "utf8"));
   const payload = Buffer.from(gz).toString("base64");
   const fileName = safeFileName(
-    `ga-logs-${ctx.runId}-${ctx.sha.slice(0, 8) || "noid"}${RELAY_FILE_SUFFIX}`,
+    `ga-logs-${ctx.runId}-${relayIdentitySha(ctx.sha).slice(0, 8) || "noid"}${RELAY_FILE_SUFFIX}`,
   );
   const api = `${ctx.endpoint}/${ctx.repo}`;
   /* 同 run 去重（ISSUE #3858）：GA 收尾 job 被 re-run 时，同一 runId+sha 不再
@@ -614,6 +661,9 @@ export async function main(io = {}) {
   log(
     `[ga-logs-relay] 搬运范围：scope=${ctx.scope}（${ctx.scope === RELAY_SCOPE.ALL ? "全部 job，判绿也搬" : "只搬失败 job，#3437 默认"}）`,
   );
+  /* ISSUE #6124：身份能不能念出来，必须在**搬之前**就说 —— 搬完才说，读者看到的已经是
+   * 一条 `sha=` 空串的评论，而写者侧当时一声不响。只念、不改三态。 */
+  log(relayIdentityReadout(ctx));
   try {
     const collected = await collectFailedJobLogs({ ctx, fetchImpl, log, sleep });
     if (!collected) return CODE.OK;

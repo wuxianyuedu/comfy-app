@@ -824,6 +824,15 @@ jobs:
           GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；
           # 自动档（repository_dispatch）没有这个 input ⇒ 空串 ⇒ scope=failed，#3437 原样。
-          GA_LOG_SCOPE: ${{ github.event.inputs.relay_scope || '' }}
-          GA_LOG_RUN_ID: ${{ github.event.inputs.run_id || '' }}
+          #
+          # ISSUE #6124：那一行过去写的是 `github.event.inputs.relay_scope`。`event.inputs`
+          # 这个键**只在 `workflow_dispatch` 上存在**，另外两种事件（`repository_dispatch`
+          # / `push`）上求值即报 `Unrecognized named-value`、整个 workflow 校验不过 ——
+          # 本文件一旦在镜像仓里不合法，GA 侧整个 pr-gate 都不存在，而 CNB 侧只看
+          # 自己的流水线，一点红都不会出现。所以这两枚一律走 `inputs.*`：它既能在
+          # 两种事件下求值，也是 `workflow_dispatch` 的**规范**取值面（`event.inputs`
+          # 已被 GitHub 标为不推荐）。上面那两枚（`IID` / `MERGE_SHA`）仍按事件分形态，
+          # 因为它们在自动档上读的是 `client_payload`，不是同一件事。
+          GA_LOG_SCOPE: ${{ inputs.relay_scope || '' }}
+          GA_LOG_RUN_ID: ${{ inputs.run_id || '' }}
         run: node scripts/ci/ci-ga-logs-relay.mjs
