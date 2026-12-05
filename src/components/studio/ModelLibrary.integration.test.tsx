@@ -266,9 +266,7 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
       ],
     });
     renderWithProviders(<ModelLibrary />);
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2), {
-      timeout: 3000,
-    });
+    await expect.poll(() => screen.getAllByRole("option").length).toBe(2);
     expect(screen.getAllByRole("option")[0]?.textContent).toContain("alpha.safetensors");
   });
 
@@ -317,6 +315,6 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/dreamshaper-xl\.safetensors/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "删除模型" }));
-    await waitFor(() => expect(behavior.deleted).toContain("m1"));
+    await expect.poll(() => behavior.deleted).toContain("m1");
   });
 });
