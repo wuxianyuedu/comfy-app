@@ -33,7 +33,8 @@ vi.mock("./CharacterTagFilter", () => ({
 }));
 vi.mock("./hooks/use-character-paging", () => ({
   CHARACTER_PAGE_SIZE: 20,
-  useCharacterPaging: (items: unknown) => ({ pageItems: items as unknown[] }),
+  /* 视图只消费 `pageItems`；给同一份 items 的浅拷贝即可，`as` 留给类型层。 */
+  useCharacterPaging: <T,>(items: ReadonlyArray<T>) => ({ pageItems: [...items] }),
 }));
 
 const { CharacterLibrary } = await import("./CharacterLibrary");

@@ -243,7 +243,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
               }}
               onDeleteFolder={setFolderToDelete}
               onDropAssets={(ids, path) => {
-                folders.moveAssets(ids, path).then((ok) => {
+                void folders.moveAssets(ids, path).then((ok) => {
                   if (ok) {
                     selection.clear();
                   }
