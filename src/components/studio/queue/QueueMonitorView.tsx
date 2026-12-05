@@ -618,7 +618,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
                 已按模型筛选：{tree.activeLabel}
                 <Button
                   aria-label="清除模型筛选"
-                  className="h-auto gap-1 rounded-full px-2 py-0.5"
+                  className="gap-1 rounded-full px-2"
                   onClick={tree.clear}
                   size="xs"
                   variant="ghost"

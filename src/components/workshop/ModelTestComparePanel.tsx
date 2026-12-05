@@ -190,11 +190,11 @@ export function ModelTestComparePanel({
                   {session?.generating === true && (
                     <Button
                       aria-label={`取消 ${label}`}
-                      className="h-auto px-1.5 py-0.5"
+                      className="min-w-6"
                       onClick={() => {
                         onCancel(sessionKey);
                       }}
-                      size="xs"
+                      size="icon-xs"
                       type="button"
                       variant="ghost"
                     >
