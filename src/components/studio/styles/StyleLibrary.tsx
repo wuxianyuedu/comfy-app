@@ -69,9 +69,9 @@ function StyleRow({
         {style.description}
       </span>
       {style.tags.length > 0 && (
-        <span className="text-muted-foreground text-2xs block w-full truncate">
+        <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
           {style.tags.join(" · ")}
-        </span>
+        </TruncatedText>
       )}
     </Toggle>
   );

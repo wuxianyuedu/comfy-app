@@ -63,7 +63,7 @@ function ModelSummaryRow({
       type="button"
       variant="ghost"
     >
-      <span className="flex-1 truncate text-xs">{label}</span>
+      <TruncatedText className="flex-1 truncate text-xs">{label}</TruncatedText>
       <span
         className={cn(
           "text-2xs max-w-[55%] truncate rounded-md px-2 py-1",

@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { indentClass } from "~/components/ui/tree-rows";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 import { flattenFolderTree, type FolderNode } from "~/lib/media/asset-folders";
 
@@ -112,7 +113,9 @@ export function AssetFolderPickerDialog({
                 variant={current ? "secondary" : "ghost"}
               >
                 <Folder aria-hidden className="size-3.5" data-icon="inline-start" />
-                <span className="min-w-0 flex-1 truncate text-left">{node.name}</span>
+                <TruncatedText className="min-w-0 flex-1 truncate text-left">
+                  {node.name}
+                </TruncatedText>
               </Button>
             );
           })}
