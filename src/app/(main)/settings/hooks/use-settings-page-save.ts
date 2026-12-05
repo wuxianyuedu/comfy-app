@@ -6,7 +6,7 @@
  * 对外形状：`persistLlmDraft`（含 `silentOk` 选项，默认非静默、供远程模型弹窗）/ `saveLlm` / `savePrefs`
  * （二者为即时自动保存的失焦/提交出口，成功静默、仅报错提示）。
  */
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { runAsyncAction } from "~/lib/async-action";
 import { AsyncMutex } from "~/lib/async-mutex";
@@ -58,6 +58,8 @@ export function useSettingsSave(input: {
     refetchComfyInstance,
     refetchComfyStorage,
   } = input;
+  /** 保存失败常驻一档（#6114）：不随 3.5s flash 消失。 */
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   /* 保存串行化（ISSUE #3903）：设置页是「失焦 / 切换即落库」，快速连改两个字段
    * 会有两次保存重叠在途，HTTP 不保证先发先至 —— 旧草稿后到会用旧值覆盖新值，
@@ -115,19 +117,26 @@ export function useSettingsSave(input: {
               await llmQ.refetch();
             },
             {
-              report: showFlash,
+              /* 失败不再走 3.5s flash（#6114）：转常驻错误，由页面给「重试保存」。 */
+              report: (kind, detail) => {
+                if (kind === "ok") {
+                  showFlash("ok", detail);
+                }
+              },
               failureText: "保存失败",
               ...(opts?.silentOk ? {} : { successText: "LLM 配置已保存" }),
             },
           );
-          /* SAFETY: 类型断言已复核 */
-          return result.ok
-            ? { ok: true as const }
-            : {
-                /* SAFETY: 类型断言已复核 */
-                ok: false as const,
-                error: result.detail,
-              };
+          if (result.ok) {
+            setSaveError(null);
+            return { ok: true as const };
+          }
+          setSaveError(result.detail);
+          return {
+            /* SAFETY: 类型断言已复核 */
+            ok: false as const,
+            error: result.detail,
+          };
         } finally {
           endSave();
         }
@@ -167,13 +176,17 @@ export function useSettingsSave(input: {
               await refetchComfyStorage();
             },
             {
-              report: showFlash,
+              /* 失败不走瞬时 flash（#6114）；成功静默（即时自动保存的既有决策）。 */
+              report: () => undefined,
               failureText: "保存失败",
-              /* 设置页已改为即时自动保存（输入失焦 / 切换即落库），
-                 「偏好已保存」这类成功提示不再需要（用户决策：静默成功、仅报错）。 */
             },
           );
-          return result.ok ? { ok: true as const } : { ok: false as const, error: result.detail };
+          if (result.ok) {
+            setSaveError(null);
+            return { ok: true as const };
+          }
+          setSaveError(result.detail);
+          return { ok: false as const, error: result.detail };
         } finally {
           endSave();
         }
@@ -187,9 +200,24 @@ export function useSettingsSave(input: {
       settingsQ,
       refetchComfyInstance,
       refetchComfyStorage,
-      showFlash,
     ],
   );
 
-  return { persistLlmDraft, saveLlm, savePrefs };
+  const retrySave = useCallback(() => {
+    setSaveError(null);
+    void saveLlm();
+    void savePrefs();
+  }, [saveLlm, savePrefs]);
+  const dismissSaveError = useCallback(() => {
+    setSaveError(null);
+  }, []);
+
+  return {
+    dismissSaveError,
+    persistLlmDraft,
+    retrySave,
+    saveError,
+    saveLlm,
+    savePrefs,
+  };
 }

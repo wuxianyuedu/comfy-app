@@ -27,6 +27,7 @@
  * 本模块只做存取与合并，不含 React。 */
 
 import { fireAndForget } from "~/lib/async-action";
+import { errorMessage } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import {
   DEFAULT_SIZE_PRESET_TABLE,
@@ -58,6 +59,8 @@ const listeners = new Set<Listener>();
 let hydrateStarted = false;
 let hydrated = false;
 let dirtyWhileHydrating = false;
+/** 最近一次落盘失败的原因（#6114）：模块级常驻，关掉弹窗再回来仍然可见。 */
+let saveError: string | null = null;
 
 /** 当前生效的尺寸表（引用稳定，可直接喂给 `useSyncExternalStore`）。 */
 export function getSizePresetTable(): SizePresetTable {
@@ -94,26 +97,55 @@ function commit(next: SizePresetTable): void {
   /* 服务端尚未就绪（首屏水合还没回来）时先把本地改动态记下，水合完成后补传 ——
      否则早于水合的一次改动会用「默认表 + 这一处」把用户已存的覆盖冲掉。 */
   if (hydrated) {
-    fireAndForget(persist(next), (error) => {
-      console.error("尺寸配置表保存失败", error);
-    });
+    fireAndForget(
+      persist(next).then(() => {
+        setSaveError(null);
+      }),
+      (error) => {
+        console.error("尺寸配置表保存失败", error);
+        setSaveError(errorMessage(error, "尺寸配置表保存失败"));
+      },
+    );
   } else {
     dirtyWhileHydrating = true;
   }
 }
 
-async function persist(table: SizePresetTable): Promise<void> {
+function setSaveError(next: string | null): void {
+  if (saveError === next) {
+    return;
+  }
+  saveError = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/** 当前是否有未落盘的失败（与 `getSizePresetTable` 同为订阅快照）。 */
+export function getSizePresetSaveError(): string | null {
+  return saveError;
+}
+
+/** 重试落盘当前快照；成功后清掉错误标记（#6114）。 */
+export async function retrySizePresetPersist(): Promise<void> {
   try {
-    const response = await fetchWithTimeout(SIZE_PRESETS_ENDPOINT, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(table),
-    });
-    if (!response.ok) {
-      console.error(`尺寸配置表保存失败（HTTP ${response.status}）`);
-    }
+    await persist(snapshot);
+    setSaveError(null);
   } catch (error) {
     console.error("尺寸配置表保存失败", error);
+    setSaveError(errorMessage(error, "尺寸配置表保存失败"));
+  }
+}
+
+async function persist(table: SizePresetTable): Promise<void> {
+  /* 失败不就地吞掉：调用方（commit / retry）负责把错误转成可见状态。 */
+  const response = await fetchWithTimeout(SIZE_PRESETS_ENDPOINT, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(table),
+  });
+  if (!response.ok) {
+    throw new Error(`尺寸配置表保存失败（HTTP ${response.status}）`);
   }
 }
 
