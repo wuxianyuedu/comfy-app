@@ -294,10 +294,11 @@ describe("WorksGallery 空态与加载态", () => {
     expect(screen.queryByRole("heading", { name: /画布项目/ })).toBeNull();
   });
 
-  it("首次取数未落定：说「正在读取」，不是把空列表当成结论", () => {
+  it("首次取数未落定：与真实卡片网格同形的骨架，不是把空列表当成结论", () => {
     renderWith({ loading: true, projects: [] });
-    expect(screen.getByText(/正在读取项目列表/)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "加载项目列表" })).toBeInTheDocument();
     expect(screen.queryByText("还没有画布项目")).not.toBeInTheDocument();
+    expect(screen.queryByText(/正在读取项目列表/)).not.toBeInTheDocument();
   });
 });
 

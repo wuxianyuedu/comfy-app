@@ -82,6 +82,28 @@ describe("MaterialLibraryContent", () => {
     expect(screen.getByRole("button", { name: "加入画布" })).toBeTruthy();
   });
 
+  it("加载态骨架与真实内容同形：display 分网格/列表，不固定 5 行列表骨架", () => {
+    const { rerender } = render(
+      <MaterialLibraryContent
+        c={makeController({ loading: true })}
+        display="grid"
+        gridColsClass="grid-cols-3"
+        onOpenUploadPicker={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("status", { name: "加载素材" }).className).toContain("grid-cols-3");
+    expect(screen.queryByText("暂无内容")).toBeNull();
+
+    rerender(
+      <MaterialLibraryContent
+        c={makeController({ loading: true })}
+        display="list"
+        onOpenUploadPicker={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("status", { name: "加载素材" })).toBeTruthy();
+  });
+
   it("列表条目动作同样可聚焦、可触屏，且下载仍在动作组内", () => {
     const { container } = render(
       <MaterialLibraryContent

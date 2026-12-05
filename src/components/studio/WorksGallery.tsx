@@ -12,6 +12,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { EmptyState } from "~/components/ui/empty-state";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
@@ -113,7 +114,26 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
       />
 
       {loading ? (
-        <p className="text-ink-muted py-10 text-center text-sm">正在读取项目列表…</p>
+        /* 与真实内容同形的骨架：同 `grid-cols-2 sm:grid-cols-3 lg:grid-cols-4` 卡片网格，不用居中灰字。 */
+        <section aria-label="加载项目列表" className="mb-10" role="status">
+          <div className="mb-4 flex items-baseline justify-between">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-12" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                className="border-border-subtle bg-card rounded-2xl border p-3.5"
+                key={`skeleton-${i}`}
+              >
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <Skeleton className="mt-2 h-4 w-3/4" />
+                <Skeleton className="mt-2 h-3 w-full" />
+                <Skeleton className="mt-1.5 h-3 w-2/3" />
+              </div>
+            ))}
+          </div>
+        </section>
       ) : projects.length > 0 ? (
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">

@@ -143,6 +143,16 @@ function renderList() {
  * 钉三件事：① 不再出现这两个幽灵类名；② 筛选项走 ui/select-chip 的 aria-checked 选中态；
  * ③ 状态圆点颜色来自语义 tone，不是 FilterDef 里写死的类名字面量。 */
 describe("HistoryList 文档列几何（#5604 / #5606）", () => {
+  it("加载骨架高来自 `estimateHistoryRowHeight(hoverReveal)`，不再写死 `h-24`", () => {
+    controllerStub.loading = true;
+    const { container } = render(renderList());
+    const status = screen.getByRole("status", { name: "加载中" });
+    const skeletons = status.querySelectorAll('[data-slot="skeleton"]');
+    expect(skeletons.length).toBe(4);
+    expect(skeletons[0]).toHaveStyle({ height: "242px" });
+    expect(container.innerHTML).not.toContain("h-24 rounded-xl");
+  });
+
   it("用不封顶宽度档，网格吃满可用宽度（#5604）", () => {
     render(renderList());
     const column = document.querySelector<HTMLElement>(
