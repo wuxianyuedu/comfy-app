@@ -35,12 +35,22 @@ import { CODE } from "./ship-core.mjs";
  */
 
 /**
+ * `runCnbFirstLogs` 的入参形状（`io` / `log` / `number` / `helpers`）。
+ *
+ * 类型块**整段写在同一行**：拆开后剥掉类型语法只剩 `Record<string, any>` 这类纯英文，
+ * 会被注释语言硬闸判成英文散文（§12.4.6）。
+ *
+ * @typedef {{io: Record<string, any>, log: (l: string) => void, number: number, helpers: Record<string, any>}} CnbFirstCtx
+ */
+
+/**
  * `pr:` 形态的站内优先分支。
  *
  * 调用方给的 `helpers` 里，三件 sha 工具与呈现件都在这儿（键名见 {@link ShaHelpers}）。
  *
- * @param {{io: Record<string, any>, log: (l: string) => void, number: number,
- *   helpers: Record<string, any>}} ctx 上下文（`helpers` 里带那三件 sha 工具与呈现件）
+ * 入参的键与类型见 {@link CnbFirstCtx}。
+ *
+ * @param {CnbFirstCtx} ctx 上下文
  * @returns {Promise<number | null>} 呈现了日志时回 `CODE.GREEN`；null = 这一格没结论，
  *   由调用方照原路退回 GitHub 链路（缺的只是日志）
  */
