@@ -113,6 +113,13 @@ const GATES = [
     roots: ["src"],
     parsedKey: "abs",
   },
+  {
+    script: "check-idempotency.cjs",
+    tag: "[idempotency]",
+    what: "幂等 / 并发（先查后写 · 探测⇄写 · 自递归重试 · pending 门）",
+    roots: ["src"],
+    parsedKey: "rel",
+  },
 ];
 
 /**
