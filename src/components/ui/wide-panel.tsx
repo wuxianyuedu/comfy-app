@@ -4,6 +4,7 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import { useCallback, useSyncExternalStore } from "react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import type { ModalWidth } from "~/components/ui/dialog-width";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 
@@ -109,24 +110,25 @@ export function useWidePanel(
 
 /**
  * 加宽触发钮（标题栏里那个 ⤢）。
- * 收掉的不只是图标与文案：三个面板的 `title` / `aria-label` / 图标此前各写一遍，它们是同一件事的三种表达，改名漏一处就会不一致。现在由 `panel.toggleLabel` 一处给出。
+ * 收掉的不只是图标与文案：三个面板的 `title` / `aria-label` / 图标此前各写一遍，它们是同一件事的三种表达，改名漏一处就会不一致。现在由 `panel.toggleLabel` 一处给出（悬停说明走 `<Hint>`，不再落原生 `title=`，ISSUE #6117）。
  * 外观（尺寸、圆角、hover）仍由调用处经 `className` 给 —— 与 §16.2.4.2 第 9 条一致：验收标准是渲染结果不变。
  */
 export function WidePanelToggle({ panel, className }: { className?: string; panel: WidePanel }) {
   return (
-    <Button
-      aria-label={panel.toggleLabel}
-      className={className}
-      onClick={panel.toggle}
-      title={panel.toggleLabel}
-      variant="ghost"
-    >
-      {panel.wide ? (
-        <Minimize2 data-icon="inline-start" size={16} />
-      ) : (
-        <Maximize2 data-icon="inline-start" size={16} />
-      )}
-    </Button>
+    <Hint label={panel.toggleLabel}>
+      <Button
+        aria-label={panel.toggleLabel}
+        className={className}
+        onClick={panel.toggle}
+        variant="ghost"
+      >
+        {panel.wide ? (
+          <Minimize2 data-icon="inline-start" size={16} />
+        ) : (
+          <Maximize2 data-icon="inline-start" size={16} />
+        )}
+      </Button>
+    </Hint>
   );
 }
 

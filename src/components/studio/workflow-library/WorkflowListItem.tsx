@@ -151,12 +151,9 @@ export function WorkflowListItem({
             </span>
           </Hint>
           {disambiguate && (
-            <ListBadge
-              title={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}
-              tone="warning"
-            >
-              同名 {sameNameCount}
-            </ListBadge>
+            <Hint label={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}>
+              <ListBadge tone="warning">同名 {sameNameCount}</ListBadge>
+            </Hint>
           )}
           {workflow.taskType && (
             <span className="shrink-0">
@@ -164,27 +161,30 @@ export function WorkflowListItem({
             </span>
           )}
           {!usable && (
-            <ListBadge title="没有工作流(RAW)原件 —— 没有可执行内容" tone="danger">
-              无可执行内容
-            </ListBadge>
+            <Hint label="没有工作流(RAW)原件 —— 没有可执行内容">
+              <ListBadge tone="danger">无可执行内容</ListBadge>
+            </Hint>
           )}
           {usable && (
-            <ListBadge
-              className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
-              title={
+            <Hint
+              label={
                 encapsulation.ready
                   ? `对外参数已配置（${encapsulation.resolvedCount}/${encapsulation.entries.length}）`
                   : `对外参数未配置：${encapsulation.missingLabels.join("、") || "提示词口未落到端口"}`
               }
-              tone={encapsulation.ready ? "success" : "warning"}
             >
-              {encapsulation.ready ? "✓" : "！"}
-            </ListBadge>
+              <ListBadge
+                className={encapsulation.ready ? "" : "text-encap-pending bg-warning/12"}
+                tone={encapsulation.ready ? "success" : "warning"}
+              >
+                {encapsulation.ready ? "✓" : "！"}
+              </ListBadge>
+            </Hint>
           )}
           {canResync && (
-            <ListBadge title={missing ? "本地文件已丢失" : "本地文件有更新"} tone="warning">
-              {missing ? "已丢失" : "有更新"}
-            </ListBadge>
+            <Hint label={missing ? "本地文件已丢失" : "本地文件有更新"}>
+              <ListBadge tone="warning">{missing ? "已丢失" : "有更新"}</ListBadge>
+            </Hint>
           )}
           <SourceTag source={workflow.source} />
         </div>

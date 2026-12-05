@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ZoomIn } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
 import { MediaViewerFrame } from "~/components/ui/media-viewer-frame";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
@@ -138,20 +139,21 @@ export function ViewableImage({
   const name = firstText(label, alt);
   return (
     <>
-      <Button
-        aria-label={name !== null && name !== "" ? `查看大图：${name}` : "查看大图"}
-        /* `h-full` 而不是 `h-auto`：调用处常在**有确定高度**的盒子里塞它
-           （`aspect-square` 网格、定高缩略图位），缩略图的 `h-full` 要有参照
-           才撑得满；父级高度是 auto 时 `h-full` 计算为 auto，行为不变。 */
-        className="h-full w-full cursor-zoom-in rounded-xl p-0 hover:bg-transparent"
-        onClick={() => {
-          setOpen(true);
-        }}
-        title={title}
-        variant="ghost"
-      >
-        <MediaThumbnail alt={alt} className={className} fallback={fallback} src={src} />
-      </Button>
+      <Hint label={title}>
+        <Button
+          aria-label={name !== null && name !== "" ? `查看大图：${name}` : "查看大图"}
+          /* `h-full` 而不是 `h-auto`：调用处常在**有确定高度**的盒子里塞它
+             （`aspect-square` 网格、定高缩略图位），缩略图的 `h-full` 要有参照
+             才撑得满；父级高度是 auto 时 `h-full` 计算为 auto，行为不变。 */
+          className="h-full w-full cursor-zoom-in rounded-xl p-0 hover:bg-transparent"
+          onClick={() => {
+            setOpen(true);
+          }}
+          variant="ghost"
+        >
+          <MediaThumbnail alt={alt} className={className} fallback={fallback} src={src} />
+        </Button>
+      </Hint>
       {open && (
         <ImageViewer
           alt={alt}

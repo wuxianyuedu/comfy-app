@@ -121,28 +121,32 @@ export function IoCheckbox({ ioRef, io }: { io: IOEditContextValue; ioRef: IoRef
   const isOut = ioRef.direction === "output";
   const dirLabel = isOut ? "输出" : "输入";
   return (
-    <Checkbox
-      checked={checked}
-      className="size-3.5"
-      onCheckedChange={() => {
-        io.toggleIO(ioRef);
-      }}
-      onClick={(event) => {
-        event.stopPropagation();
-      }}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-      }}
-      style={{
-        width: 13,
-        height: 13,
-        marginLeft: isOut ? 6 : 0,
-        marginRight: 6,
-        flex: "0 0 auto",
-        accentColor: checked ? "#fbbf24" : "#a1a1aa",
-        cursor: "pointer",
-      }}
-      title={checked ? `已暴露为工作流${dirLabel}` : `点击将其暴露为工作流${dirLabel}`}
-    />
+    <Hint
+      accessibleName
+      label={checked ? `已暴露为工作流${dirLabel}` : `点击将其暴露为工作流${dirLabel}`}
+    >
+      <Checkbox
+        checked={checked}
+        className="size-3.5"
+        onCheckedChange={() => {
+          io.toggleIO(ioRef);
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+        }}
+        style={{
+          width: 13,
+          height: 13,
+          marginLeft: isOut ? 6 : 0,
+          marginRight: 6,
+          flex: "0 0 auto",
+          accentColor: checked ? "#fbbf24" : "#a1a1aa",
+          cursor: "pointer",
+        }}
+      />
+    </Hint>
   );
 }

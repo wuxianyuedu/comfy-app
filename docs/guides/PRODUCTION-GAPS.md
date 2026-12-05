@@ -1513,7 +1513,7 @@
       余下两格当时记在 **PENDING**（`.file-size-baseline.json` 与
       `.ui-primitives-baseline.json`），本轮都已处置：前者进了 `RATCHETS`（把 R1–R12 的
       输入喂绿），**随后在 ISSUE #1811 的 R5 项里随 R5 一起翻硬闸、退出本表**；后者进
-      `RETIRED_RATCHETS`（`HARD_GATE_RULES` 已覆盖全部 87 条，棘轮车道无成员）。
+      `RETIRED_RATCHETS`（`HARD_GATE_RULES` 已覆盖全部 88 条，棘轮车道无成员）。
       `.gate-executor-ledger.json` 登记为**非计数棘轮**：给它加条目是正常用法，硬要拒涨
       等于把登记流程堵死 —— 这类「`--update` 不拒涨是对的」以后也必须写明理由。
 - [~] **E6 无 bundle 体积门禁 / 变异测试 / a11y 自动化**。**a11y 自动化那一格已接上执行者**：
@@ -1560,7 +1560,7 @@
 - [ ] **F3 `next/image` 0 处且 lint 关闭**。证据：`eslint.config.js:185-192`。
 - [ ] **F4 无离线能力**（无 SW / `onLine` / 离线队列；58 文件手写 localStorage 无 persist）。
 - [ ] **F5 虚拟滚动仅 2 处**；`next/dynamic` 仅 2 处。
-- [~] **F6 Storybook 已接入（ISSUE #1381），可视回归仍未接**；UI 复用**存量已清零**（ISSUE #1811 收尾：P 系列 87 条全在 `HARD_GATE_RULES` 里，基线 `scripts/gates/.ui-primitives-baseline.json` 的 `total: 0` / `rules: {}`；此前记的「78 条违规」是历史读数、行号 `:18` 也已不存在）。证据：`.storybook/`、`package.json` 的 `storybook` / `storybook:build`、那份基线文件的现值。剩余的一格是**页面级视觉回归** —— 这一档已经整档撤掉（规范 11 §11.8），
+- [~] **F6 Storybook 已接入（ISSUE #1381），可视回归仍未接**；UI 复用**存量已清零**（ISSUE #1811 收尾：P 系列 88 条全在 `HARD_GATE_RULES` 里，基线 `scripts/gates/.ui-primitives-baseline.json` 的 `total: 0` / `rules: {}`；此前记的「78 条违规」是历史读数、行号 `:18` 也已不存在）。证据：`.storybook/`、`package.json` 的 `storybook` / `storybook:build`、那份基线文件的现值。剩余的一格是**页面级视觉回归** —— 这一档已经整档撤掉（规范 11 §11.8），
   现在**没有任何自动判据**，靠 review 看图；Storybook 本来也不替代它。
   **已加的两层判据**（同批）：故事文件的**枚举来源**由
   `tests/storybook-cva-variant-source.test.ts` + `node scripts/devtools/storybook-check.mjs`

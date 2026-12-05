@@ -8,6 +8,7 @@ vi.mock("~/components/studio/logs/RuntimeLogBox", () => ({
   RuntimeLogBox: () => null,
 }));
 
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { LlmLocalSection } from "./LlmLocalSection";
 
 afterEach(cleanup);
@@ -75,5 +76,23 @@ describe("LlmLocalSection 的子分区（#5962）", () => {
     expect(screen.getByText("Base URL")).toBeInTheDocument();
     expect(screen.getByText("Ollama 未运行")).toBeInTheDocument();
     expect(screen.getByText("全局默认温度")).toBeInTheDocument();
+  });
+
+  it("候选模型 chip 不写原生 title，键盘聚焦时拿到说明（#6117）", async () => {
+    const c = controller();
+    c.ollamaModels = [
+      { modified_at: "2026-01-01T00:00:00Z", name: "qwen3:14b", size: 1 },
+      { modified_at: "2026-01-01T00:00:00Z", name: "llama3:8b", size: 1 },
+    ];
+    c.ollamaStatus = "up";
+    render(
+      <TooltipProvider delay={0}>
+        <LlmLocalSection c={c} />
+      </TooltipProvider>,
+    );
+    const chip = screen.getByRole("button", { name: /qwen3:14b/ });
+    expect(chip).not.toHaveAttribute("title");
+    chip.focus();
+    expect(await screen.findByText("当前模型（始终可用）")).toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { Hint } from "~/components/ui/hint";
 import { LOG_PANEL_POPUP_Z_CLASS } from "./log-panel-layers";
 import { displayValue } from "~/lib/display-value";
 
@@ -166,16 +167,17 @@ function OriginSelect({
       }}
       value={value}
     >
-      <SelectTrigger
-        aria-label="按来源筛选"
-        className="border-border-strong bg-canvas-deep text-ink-field h-8 w-44 truncate rounded-lg text-xs"
-        size="sm"
-        title="按来源筛选：展开后每项都标出该类别的条数与本机上的信息 / 警告 / 错误"
-      >
-        {/* 只写来源名：具体多少条、多少警告在左侧级别按钮与标题徽标上，
-            这里再报一遍既不增加信息量，又把本就不宽的行头再挤掉一块。 */}
-        <SelectValue>{(selected) => ORIGIN_TEXT[asOriginFilter(selected)]}</SelectValue>
-      </SelectTrigger>
+      <Hint label="按来源筛选：展开后每项都标出该类别的条数与本机上的信息 / 警告 / 错误">
+        <SelectTrigger
+          aria-label="按来源筛选"
+          className="border-border-strong bg-canvas-deep text-ink-field h-8 w-44 truncate rounded-lg text-xs"
+          size="sm"
+        >
+          {/* 只写来源名：具体多少条、多少警告在左侧级别按钮与标题徽标上，
+              这里再报一遍既不增加信息量，又把本就不宽的行头再挤掉一块。 */}
+          <SelectValue>{(selected) => ORIGIN_TEXT[asOriginFilter(selected)]}</SelectValue>
+        </SelectTrigger>
+      </Hint>
       {/* 来源下拉弹层必须高于面板遮罩（modal 档），否则整块压在遮罩下收不到指针事件，
           现象是「点下拉看不到菜单 / 没法切换来源」（ISSUE #262）。层级给在定位层
           `positionerClassName` 而非 Popup：Popup 的 z 越不出定位层建立的 stacking context。 */}

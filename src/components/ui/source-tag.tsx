@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "~/components/ui/badge";
+import { Hint } from "~/components/ui/hint";
 
 /**
  * 工作流来源标签（#5394）：磁盘 / 官方 / 云端三种来源的薄封装
@@ -20,36 +21,35 @@ export function SourceTag({ source, local }: { local?: boolean | null; source?: 
         : "cloud";
   if (kind === "disk") {
     return (
-      <Badge
-        className={`${OUTLINE_RESET} bg-success/12 text-success-strong`}
-        size="sm"
-        title="磁盘工作流 · 已连接磁盘文件（临时版）"
-        variant="outline"
-      >
-        磁盘
-      </Badge>
+      <Hint label="磁盘工作流 · 已连接磁盘文件（临时版）">
+        <Badge
+          className={`${OUTLINE_RESET} bg-success/12 text-success-strong`}
+          size="sm"
+          variant="outline"
+        >
+          磁盘
+        </Badge>
+      </Hint>
     );
   }
   if (kind === "official") {
     return (
-      <Badge
-        className={`${OUTLINE_RESET} bg-info/12 text-info-strong`}
-        size="sm"
-        title="官方工作流 · 随应用预装、跟随仓库的固件"
-        variant="outline"
-      >
-        官方
-      </Badge>
+      <Hint label="官方工作流 · 随应用预装、跟随仓库的固件">
+        <Badge
+          className={`${OUTLINE_RESET} bg-info/12 text-info-strong`}
+          size="sm"
+          variant="outline"
+        >
+          官方
+        </Badge>
+      </Hint>
     );
   }
   return (
-    <Badge
-      className={`${OUTLINE_RESET} bg-subtle text-ink-faint`}
-      size="sm"
-      title="云端工作流 · 保存在用户数据库"
-      variant="outline"
-    >
-      云端
-    </Badge>
+    <Hint label="云端工作流 · 保存在用户数据库">
+      <Badge className={`${OUTLINE_RESET} bg-subtle text-ink-faint`} size="sm" variant="outline">
+        云端
+      </Badge>
+    </Hint>
   );
 }

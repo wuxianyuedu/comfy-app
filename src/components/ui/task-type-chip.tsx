@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "~/components/ui/badge";
+import { Hint } from "~/components/ui/hint";
 import {
   getWorkflowType,
   normalizeTaskType,
@@ -32,13 +33,10 @@ export function TaskTypeChip({ taskType }: { taskType?: string | null }) {
   const styles = CATEGORY_STYLES[category];
 
   return (
-    <Badge
-      className={`${OUTLINE_RESET} ${styles.bg} ${styles.text}`}
-      size="sm"
-      title={def?.description ?? label}
-      variant="outline"
-    >
-      {label}
-    </Badge>
+    <Hint label={def?.description ?? label}>
+      <Badge className={`${OUTLINE_RESET} ${styles.bg} ${styles.text}`} size="sm" variant="outline">
+        {label}
+      </Badge>
+    </Hint>
   );
 }

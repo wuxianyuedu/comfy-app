@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Film, Play } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { MediaThumbnail, type MediaFallback } from "~/components/ui/media-thumbnail";
 import { MediaViewerFrame } from "~/components/ui/media-viewer-frame";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
@@ -173,33 +174,37 @@ export function ViewableVideo({
   const name = firstText(label, alt);
   return (
     <>
-      <Button
-        aria-label={name === null || name === "" ? "查看视频" : `查看视频：${name}`}
-        className="group relative h-full w-full cursor-pointer rounded-xl p-0 hover:bg-transparent"
-        onClick={() => {
-          setOpen(true);
-        }}
-        title={title}
-        variant="ghost"
-      >
-        <MediaThumbnail
-          alt={alt}
-          as="video"
-          autoPlay={autoPlay}
-          className={className}
-          draggable={false}
-          fallback={fallback ?? VIDEO_FALLBACK}
-          loop={loop}
-          muted
-          src={src}
-        />
-        {/* 常驻的播放徽标：视频缩略图本身就在播，用户需要一眼看出「点开是查看器」而不是再播一次。 */}
-        <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
-          <span className="bg-canvas-deep/70 text-ink-bright flex size-9 items-center justify-center rounded-full transition-transform duration-150 group-hover:scale-110">
-            <Play data-icon="inline-start" size={15} />
+      <Hint label={title}>
+        <Button
+          aria-label={name === null || name === "" ? "查看视频" : `查看视频：${name}`}
+          className="group relative h-full w-full cursor-pointer rounded-xl p-0 hover:bg-transparent"
+          onClick={() => {
+            setOpen(true);
+          }}
+          variant="ghost"
+        >
+          <MediaThumbnail
+            alt={alt}
+            as="video"
+            autoPlay={autoPlay}
+            className={className}
+            draggable={false}
+            fallback={fallback ?? VIDEO_FALLBACK}
+            loop={loop}
+            muted
+            src={src}
+          />
+          {/* 常驻的播放徽标：视频缩略图本身就在播，用户需要一眼看出「点开是查看器」而不是再播一次。 */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
+            <span className="bg-canvas-deep/70 text-ink-bright flex size-9 items-center justify-center rounded-full transition-transform duration-150 group-hover:scale-110">
+              <Play data-icon="inline-start" size={15} />
+            </span>
           </span>
-        </span>
-      </Button>
+        </Button>
+      </Hint>
       {open && (
         <VideoViewer
           alt={alt}

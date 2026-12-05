@@ -46,19 +46,25 @@ function props(overrides: Partial<WorkflowNodeProps> = {}): WorkflowNodeProps {
   };
 }
 
+/** 浮层里的选项文案。按 `role=option` 取而不是全文 `getByText`：每个选项
+ *  还挂着 `<Hint>`，聚焦 / 悬停时提示浮层里也会出现同一个名字。 */
+function optionTexts(): Array<string> {
+  return screen.getAllByRole("option").map((element) => element.textContent ?? "");
+}
+
 describe("WorkflowNode filteredList（useMemo 后行为不变）", () => {
   it("sourceFilter=local 只显示本机工作流，all 显示全部", async () => {
     renderWithFlow(<WorkflowNode {...props()} />);
-    await userEvent.click(screen.getByTitle("选择工作流"));
-    expect(screen.getByText("本机甲")).toBeInTheDocument();
-    expect(screen.getByText("在线丙")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /选择工作流/ }));
+    expect(optionTexts().some((text) => text.includes("本机甲"))).toBe(true);
+    expect(optionTexts().some((text) => text.includes("在线丙"))).toBe(true);
   });
 
   it("sourceFilter=local 与 modelFilter=flux 组合过滤正确", async () => {
     renderWithFlow(<WorkflowNode {...props({ sourceFilter: "local", modelFilter: "flux" })} />);
-    await userEvent.click(screen.getByTitle("选择工作流"));
-    expect(screen.getByText("本机甲")).toBeInTheDocument();
-    expect(screen.queryByText("本机乙")).not.toBeInTheDocument();
-    expect(screen.queryByText("在线丙")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /选择工作流/ }));
+    expect(optionTexts().some((text) => text.includes("本机甲"))).toBe(true);
+    expect(optionTexts().some((text) => text.includes("本机乙"))).toBe(false);
+    expect(optionTexts().some((text) => text.includes("在线丙"))).toBe(false);
   });
 });

@@ -197,7 +197,7 @@ const UI_ALSO_SCANNED = new Set([
    *
    * 实测这一格此前是**真空**：`ui/` 整层被短路，于是 `task-type-chip` 的六处
    * 调色板字面量、`error-boundary` 的三处、`editable-label` 的一处、
-   * `code-block` 的一处在 85 条硬闸全绿的状态下活了下来。翻进来之前先把这 11 处
+   * `code-block` 的一处在 88 条硬闸全绿的状态下活了下来。翻进来之前先把这 11 处
    * 清到 0（判据扩展与存量清零**同批**，否则硬闸当场变红）。 */
   "P71",
   "P79",
@@ -207,6 +207,14 @@ const UI_ALSO_SCANNED = new Set([
    * `dialog-overlay` 的**遮罩**两处不算 —— 遮罩铺满视口、是贴边条形态），
    * 同批清零。 */
   "P87",
+  /* **P82 / P89 必须一起扫 `ui/`**（ISSUE #6117）：这两条数的是「原生 `title=`
+   * 有没有落到 DOM」，而 `ui/` 里的 `image-viewer` / `json-viewer` /
+   * `media-viewer-frame` / `number-field` / `wide-panel` 这批基元自己就写着
+   * `title=` —— 默认的 `ui/` 豁免只该放行「基元自己实现一份 `<button>`」那种
+   * 账（P1/P2/P3），不该放行「基元自己把说明写成浏览器 tooltip」。这两条翻进
+   * 来时 `ui/` 里实测 15 处 Button + 21 处基元组件 `title=`，同批清零。 */
+  "P82",
+  "P89",
 ]);
 
 /**
@@ -457,6 +465,10 @@ const RULE_TIER_IDS = {
      * 同一条治理线的另一面，末端出口同为 `<Hint>`。引入时实测 107 处 / 59 文件
      * （门禁扫描面口径），一次治理清零 → 升为硬闸。 */
     "P88",
+    /* P89（本仓基元组件原生 `title=`；#6117）—— P82 只认 `<Button>`、P88 只认
+     * 小写 host 标签，中间的基元组件层（`<Toggle>` / `<Badge>` / `<PopoverTrigger>`
+     * / `<FieldLabel>` / `<Textarea>` …）此前没有判据；一次清零 → 硬闸。 */
+    "P89",
     /* 服务端与跨端的固化出口：入参收窄 / 错误信封 / 报错建议 / 画布节点。 */
     "P41",
     "P32",
@@ -721,6 +733,11 @@ const HARD_GATE_RULES = new Set([
    * 与 P82 同款：先让判据看得见存量 → 棘轮冻结只许降不许升 → 清零升硬闸，
    * 顺序反了就会把硬闸建在看不见的存量上。 */
   "P88",
+  /* P89（本仓基元组件原生 `title=`；ISSUE #6117）—— 名单逐个列出（见
+   * `ui-primitives-engine.cjs` 的 `TITLE_PRIMITIVE_TAGS`），不按 capitalization
+   * 前缀猜，避免误伤 `EmptyState title=` / `ConfirmDialog title=` 这类组件自有
+   * prop。引入时 21 处 / 20 文件一次清零，直接进硬闸。 */
+  "P89",
 ]);
 
 module.exports = {
