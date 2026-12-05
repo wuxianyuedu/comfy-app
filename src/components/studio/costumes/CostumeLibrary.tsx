@@ -10,13 +10,24 @@ import {
   type ResearchLibraryViewConfig,
 } from "~/components/studio/research/ResearchLibraryView";
 import type { CostumePreset } from "./costume-presets";
-import { buildCostumeNegative, buildCostumePrompt, COSTUME_PRESETS } from "./costume-presets";
+import {
+  buildCostumeNegative,
+  buildCostumePrompt,
+  costumeCategoryOf,
+  COSTUME_CATEGORIES,
+  COSTUME_PRESETS,
+} from "./costume-presets";
 
 const config: ResearchLibraryViewConfig<CostumePreset> = {
   buildPrompt: buildCostumePrompt,
   category: "character",
   emptyHint: "先勾选至少一件服饰",
   footnote: "服饰库用于找版型与材质；勾选多件即可一次入队对比，成品可加入资产库。",
+  groupOf: costumeCategoryOf,
+  groups: [
+    { key: "all", label: "全部" },
+    ...COSTUME_CATEGORIES.map((category) => ({ key: category, label: category })),
+  ],
   itemLabel: "服饰",
   negative: buildCostumeNegative,
   presets: COSTUME_PRESETS,
