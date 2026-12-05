@@ -277,6 +277,25 @@ function ReworkRegionPickerSlot({
   );
 }
 
+/** 无镜头的空态（#5953）：是什么 / 下一步 / 可点动作三段齐。
+ *  从主函数切出（§12.13 函数长度闸）。 */
+function VideoStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
+  return (
+    <EmptyState
+      action={
+        <Button onClick={onPrevStage} size="xs" variant="primary">
+          去「场景分镜」生成镜头
+        </Button>
+      }
+      className="py-10 text-sm"
+      description="镜头由「场景分镜」阶段生成；时长与运动强度会自动带入本阶段。"
+      minHeightClass="min-h-40"
+      title="还没有镜头"
+      variant="page"
+    />
+  );
+}
+
 export function VideoStudio({
   shots,
   modelSelection,
@@ -556,7 +575,7 @@ export function VideoStudio({
           size="xs"
           variant="ghost"
         >
-          <Icon data-icon="inline-start" name="settings" size={12} />
+          <Icon data-icon="inline-start" name="settings" size={16} />
           模型适配
         </Button>
         <FieldLabel className="flex items-center gap-2 text-xs">
@@ -594,11 +613,7 @@ export function VideoStudio({
       </div>
 
       {shots.length === 0 ? (
-        <EmptyState
-          className="py-10 text-sm"
-          description="暂无镜头数据。请先完成「场景分镜」— 镜头时长与运动强度会自动带入本阶段。"
-          variant="hint"
-        />
+        <VideoStudioEmpty onPrevStage={onPrevStage} />
       ) : (
         <div className="flex flex-col gap-3">
           {shots.map((shot) => (
