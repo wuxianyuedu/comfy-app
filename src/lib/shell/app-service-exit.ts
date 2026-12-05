@@ -122,28 +122,54 @@ function asExitKind(value: unknown): AppServiceExitKind {
 export type AppServiceExitNotice = {
   /** 可执行的动作（规范 §10.3.1 第 2 问：不要只陈述现象）。 */
   action: string;
-  /** 退出事实的技术摘要（退出码 / 信号，见 {@link summarizeAppServiceExit}）。
-   *  与 `why` 分开：`why` 说「这类故障意味着什么」，这条说「这一次具体是什么结束的」
+  /** 退出事实的技术摘要（退出码 / 信号，见 {@link summarizeAppServiceExit}）
+   *  + 写入侧给的具体原因（`record.reason`，去重后并入）。
+   *  与 `why` 分开：`why` 说「这类故障意味着什么」，这条说「这一次具体是什么结束的、旁证人记了什么」
    *  —— 排查时两者的用途不同，混成一句会让任一侧缺信息。 */
   detail: string;
   /** 一句话原因（状态栏 title 首行 / 通知标题）。 */
   why: string;
 };
 
-/** 终止信号的通俗解释（`signal` 是给排查者看的原始值，这里是给人看的）。 */
+/** 终止信号的通俗解释（`signal` 是给排查者看的原始值，这里是给人看的）。
+ *  补全各种可能的情况（ISSUE #4657）：常见 POSIX 信号都给出用户可读的含义 + 出路方向，
+ *  未列到的仍按原值如实报，不硬套一句话（见 `summarizeAppServiceExit`）。 */
 const SIGNAL_HINT: Record<string, string> = {
-  SIGKILL: "被强制结束（内存不足被系统结束、或任务管理器结束进程都会这样）",
-  SIGTERM: "收到结束请求后退出",
-  SIGINT: "被中断（如终端里的 Ctrl-C）",
-  SIGSEGV: "自身异常崩溃",
   SIGABRT: "自身异常中止",
+  SIGBUS: "总线错误 / 内存对齐异常，自身异常崩溃",
+  SIGFPE: "算术错误（如除零），自身异常崩溃",
+  SIGHUP: "终端 / 会话断开（挂断）后退出",
+  SIGILL: "非法指令，自身异常崩溃",
+  SIGINT: "被中断（如终端里的 Ctrl-C）",
+  SIGKILL: "被强制结束（内存不足被系统结束、或任务管理器结束进程都会这样）",
+  SIGPIPE: "向已关闭的管道/连接写入后退出",
+  SIGQUIT: "被退出请求结束",
+  SIGSEGV: "自身异常崩溃（访问了非法内存）",
+  SIGSYS: "非法系统调用，自身异常崩溃",
+  SIGTERM: "收到结束请求后退出",
+  SIGUSR1: "收到用户自定义信号 USR1",
+  SIGUSR2: "收到用户自定义信号 USR2",
+  SIGXCPU: "超出 CPU 时间限制被结束",
+  SIGXFSZ: "超出文件大小限制被结束",
 };
 
-/** 退出码的通俗解释（只列本项目真会撞上的几个）。 */
+/** 退出码的通俗解释。补全各种可能的情况（ISSUE #4657）：
+ *  本项目常撞的几个 + 常见 shell 约定（命令找不到 / 权限 / 超时）+
+ *  POSIX 128+信号（无 `signal` 字段时退出码 128+n 反映被信号 n 杀死，常见项给解释，
+ *  未列到的仍如实报数字，不编一句话）。 */
 const CODE_HINT: Record<number, string> = {
   1: "以错误码退出",
-  137: "被强制结束（常见于内存不足）",
-  143: "收到结束请求后退出",
+  2: "命令行用法错误 / 语法错误",
+  124: "被超时结束",
+  126: "找到命令但无法执行（如无执行权限）",
+  127: "命令未找到",
+  130: "被 SIGINT 中断（常见于 Ctrl-C，退出码 130 = 128+2）",
+  134: "被 SIGABRT 结束（退出码 134 = 128+6）",
+  135: "被 SIGBUS 结束（退出码 135 = 128+7）",
+  137: "被强制结束（常见于内存不足，退出码 137 = 128+9 SIGKILL）",
+  139: "被 SIGSEGV 结束（自身异常崩溃，退出码 139 = 128+11）",
+  141: "被 SIGPIPE 结束（退出码 141 = 128+13）",
+  143: "收到结束请求后退出（退出码 143 = 128+15 SIGTERM）",
 };
 
 /**
@@ -155,8 +181,18 @@ const CODE_HINT: Record<number, string> = {
  */
 export function describeAppServiceExit(record: AppServiceExitRecord): AppServiceExitNotice {
   /* 技术摘要对所有分支都一样（「这一次具体是什么结束的」与成因分档正交），
-   * 因此在这里算一次、由每个分支带上，而不是让七个分支各写一遍。 */
-  const detail = summarizeAppServiceExit(record);
+   * 因此在这里算一次、由每个分支带上，而不是让七个分支各写一遍。
+   * `record.reason` 是写入侧给的**具体**描述（编排器 `concludeDownstreamExit` 的
+   * `describeDownstreamExit` / `runtimeExitRecord`，桌面包壳侧 / 内嵌 server 的说明）。
+   * 此前落盘却从不读出 → 用户只剩「已断开」加一句通用话、「不知道是什么原因」。
+   * 现把它并进 `detail`（去重：已被 `summarize` 包含的不再重复；空串不追加）；
+   * `why`（按成因分档的通俗解释）保持不变，两者分工不混。 */
+  const summary = summarizeAppServiceExit(record);
+  const reason = typeof record.reason === "string" ? record.reason.trim() : "";
+  const detail =
+    reason === "" || summary.includes(reason) || reason.includes(summary)
+      ? summary
+      : `${summary}；${reason}`;
   switch (record.kind) {
     case "abandoned": {
       return {
