@@ -13245,6 +13245,28 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
   判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由
   主模块递进去 —— 不复制第二份实现（§12.18）。
+- **身份链的两半都要有执行者：读者侧收紧 ⇒ 写者侧不能沉默（ISSUE #6124）**：#6091 把读者
+  侧的判据收紧成「marker 的 `sha=` 认不出就不算这一跑落地」，但**写者侧当时一声不响** ——
+  按需档连续六次搬运全部落地、marker 全是 `sha=`（空串），读者看到的是「派发后没有新 relay
+  落地」。两处对不上：
+  **① GA 侧取值面**。`pr-gate.yml` 那一格的两枚 `GA_LOG_SCOPE` / `GA_LOG_RUN_ID` 过去写
+  `github.event.inputs.*`。`event.inputs` 这个键**只在 `workflow_dispatch` 上存在**，在
+  `repository_dispatch` / `push` 上求值即被 GitHub 判 `Unrecognized named-value`、整个
+  workflow 校验不过 —— 而本文件不合法 = 镜像仓里 pr-gate 根本不存在，CNB 侧只看自己的
+  流水线，**一点红都不会出现**（这正是 #6091 那批「送了也没兑现」的现场读数能成立的原因）。
+  现在这两枚一律走 `inputs.*`：两种事件下都能求值，也是 `workflow_dispatch` 的规范取值面
+  （`event.inputs` 已被 GitHub 标为不推荐）。同一格里的 `CNB_PULL_REQUEST_IID` /
+  `CNB_PULL_REQUEST_MERGE_SHA` **仍按事件分形态** —— 它们在自动档上读的是 `client_payload`，
+  不是同一件事（#3998 的口径一字未改）。
+  **② 写者侧要念出来**。`ci-ga-logs-relay.mjs` 把身份判据收成 `relayIdentitySha` 一处
+  （只认 7~40 位十六进制；认不出的**照旧**写空串，读者侧判据一字不动），新增
+  `relayIdentityReadout` 在**搬运之前**打一行：有身份念 `run <id> · sha <短 sha>`，没有身份
+  明说「本跑没有身份」并点名三处取值口（自动档 `client_payload.cnb_merge_sha` / 按需档
+  `GA_LOG_MERGE_SHA` / 本机 `--env`）。它**只念、不改三态** —— 身份缺席不构成「没判过」，
+  日志正文照样搬进 CNB，缺的只是归因能力。
+  判据 `tests/ci-ga-logs-relay.test.ts` ⑪ 组（归一化 / 读数两态 / marker 仍留空串 / 端到端
+  不改三态）+ `tests/no-platform-ci-config.test.ts` 的 #3667 那一格（钉 `inputs.*`，且
+  relay step 的 env 里不许再出现 `github.event.inputs`）。
 - 台面直接念出：run id + URL、失败 job 名、失败 step 名、该 step 的**全部** `##[error]` 注解、
   失败 step 的原始日志窗口（head 20 + tail 120，带 `[head]` / `[tail]` 标记并写明省略行数）、
   以及**一行结论**（环境侧 / 内容判据 / 混合 / 未判定 —— 按失败 step / job 名归类，不发明第二套判定）。
