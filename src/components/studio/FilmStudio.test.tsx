@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type * as ProductionClientModule from "~/lib/production/production-client";
+import type * as ShotWritebackModule from "~/lib/production/shot-writeback";
+import { subscribeAppEvent } from "~/lib/app-events";
+import { setActive } from "~/lib/project-canvas/canvas-store";
 import { vanillaApi } from "~/trpc/vanilla";
 import { ToastProvider } from "./ToastProvider";
 import { FilmStudio } from "./FilmStudio";
@@ -9,6 +13,23 @@ import { FilmStudio } from "./FilmStudio";
  * cancel/compose/detail）同样给出桩实现，避免误触发真实网络请求。 */
 vi.mock("./hooks/use-comfy-readiness", () => ({
   useComfyReadiness: () => ({ connecting: false, online: false }),
+}));
+
+/* 活跃项目的镜头列表来源：默认无项目（回落剧本模式），来源相关用例在用例内改写返回值。
+ * 保留模块其余真实导出（只替换取数与退回这两个出口）。 */
+const fetchProductionMock = vi.hoisted(() =>
+  vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve(null)),
+);
+const requestShotRedoMock = vi.hoisted(() =>
+  vi.fn<(projectId: string, shotId: string) => Promise<void>>(() => Promise.resolve()),
+);
+vi.mock("~/lib/production/production-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ProductionClientModule>()),
+  fetchProduction: fetchProductionMock,
+}));
+vi.mock("~/lib/production/shot-writeback", async (importOriginal) => ({
+  ...(await importOriginal<typeof ShotWritebackModule>()),
+  requestShotRedo: requestShotRedoMock,
 }));
 
 vi.mock("~/trpc/vanilla", () => ({
@@ -27,6 +48,15 @@ vi.mock("~/trpc/vanilla", () => ({
     },
   },
 }));
+
+beforeEach(() => {
+  /* 活跃项目 id 存在 localStorage：每条用例从「没有活跃项目」开始。 */
+  window.localStorage.clear();
+  fetchProductionMock.mockReset();
+  fetchProductionMock.mockResolvedValue(null);
+  requestShotRedoMock.mockReset();
+  requestShotRedoMock.mockResolvedValue();
+});
 
 afterEach(cleanup);
 
@@ -75,5 +105,91 @@ describe("FilmStudio", () => {
     expect(screen.getByText(/以下为演示镜头，仅供预览/)).toBeInTheDocument();
     // 剧本输入框是这一屏的主动作，空态下也该在。
     expect(screen.getByPlaceholderText("支持一句话自动分镜…")).toBeInTheDocument();
+  });
+
+  it("剧本来源的样例镜头只标「示例」，不冒充真实状态徽标（#6100）", async () => {
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    /* 三枚样例镜头（MOCK_SHOTS）逐行标「示例」；「完成 / 生成中」这类真状态
+     * 徽标只属于项目真实镜头，样例上不得出现。 */
+    expect(await screen.findAllByText("示例")).toHaveLength(3);
+    expect(screen.queryByText("生成中")).toBeNull();
+    expect(screen.queryByText("完成")).toBeNull();
+    // 说明挪到左栏列表上方，用户不必去右栏找。
+    expect(screen.getByText(/这里的增删改不会进入成片/)).toBeInTheDocument();
+  });
+
+  it("活跃项目还没有镜头：仍只显示「示例」，并保持剧本来源（不自动切项目）", async () => {
+    setActive("proj_empty");
+    fetchProductionMock.mockResolvedValue({ shots: [] });
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    await expect.poll(() => fetchProductionMock).toHaveBeenCalledWith("proj_empty");
+    expect(await screen.findAllByText("示例")).toHaveLength(3);
+    expect(screen.queryByText("生成中")).toBeNull();
+    expect(screen.queryByText("完成")).toBeNull();
+    // 没有真实镜头就不该出现「还没有镜头」空态（那是项目来源专属）。
+    expect(screen.queryByText("还没有镜头")).toBeNull();
+  });
+
+  it("有产出的项目：左栏显示真实镜头与真实状态徽标", async () => {
+    setActive("proj_full");
+    fetchProductionMock.mockResolvedValue({
+      shots: [
+        { id: "s1", status: "done", sceneHeading: "镜头甲", duration: 3.2 },
+        { id: "s2", status: "running", sceneHeading: "镜头乙" },
+      ],
+    });
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    /* 镜头名同时出现在左栏行与右栏属性（选中首镜），故按「至少一处」断言；
+     * 徽标只在左栏渲染，是「真实镜头进了列表」的强判据。 */
+    expect(await screen.findAllByText("镜头甲")).not.toHaveLength(0);
+    expect(screen.getByText("镜头乙")).toBeInTheDocument();
+    expect(screen.getByText("完成")).toBeInTheDocument();
+    expect(screen.getByText("生成中")).toBeInTheDocument();
+    expect(screen.queryByText("示例")).toBeNull();
+    expect(screen.queryByText("还没有镜头")).toBeNull();
+  });
+
+  it("项目镜头退回后列表清空：左栏给空态，「去镜头生图」广播分区切换（#6100）", async () => {
+    setActive("proj_redo");
+    fetchProductionMock.mockResolvedValueOnce({
+      shots: [{ id: "s1", status: "done", sceneHeading: "镜头甲" }],
+    });
+    fetchProductionMock.mockResolvedValue({ shots: [] });
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    // 有真实镜头 → 来源自动切「项目镜头」→ 行上带退回入口。
+    fireEvent.click(await screen.findByLabelText("退回让 AI 重做这一镜"));
+    expect(await screen.findByText("还没有镜头")).toBeInTheDocument();
+    expect(requestShotRedoMock).toHaveBeenCalledWith("proj_redo", "s1");
+    // 空态不回落样例：既没有「示例」，也没有真状态徽标。
+    expect(screen.queryByText("示例")).toBeNull();
+    expect(screen.queryByText("完成")).toBeNull();
+
+    const seen: Array<{ projectId?: string; section: string }> = [];
+    const off = subscribeAppEvent("project:section", (payload) => {
+      seen.push(payload);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /去镜头生图/ }));
+    off();
+    expect(seen).toContainEqual({ projectId: "proj_redo", section: "shots" });
   });
 });
