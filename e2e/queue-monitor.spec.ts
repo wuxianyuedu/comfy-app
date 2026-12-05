@@ -75,6 +75,10 @@ async function stubQueueScreen(
     "generationControl.pauseState": { paused: false },
     "llm.configGet": { config: {} },
     "llm.modeContractsGet": { configured: false, contracts: {} },
+    /* QueueMonitorView 内挂的 ModelTestTree 会拉 `llm.providersGet`，与 task.list 同批
+       （首屏 mount）。漏登记时整批 continue → task.list 打真库拿到 0 行 → 位次用例
+       假象「界面没排」而实际是「桩没生效」（同 #5910 那一族，#6041 每日红）。 */
+    "llm.providersGet": { models: [], providers: [] },
     "model.configList": { folders: [], comfyReachable: false, comfyuiPathConfigured: false },
     /* 队列模型树会预取每个候选模型的适配器。漏登记时整批请求会按 stubTrpc
        协议放行，同批 task.list 的假数据也会静默退回真实库（#5910）。 */
