@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { defaultData, type CanvasNodeData, type CanvasNodeType } from "./canvas-types";
 import {
   applyPropagationToNodes,
+  historyTemplateDisplayName,
   makeNodeId,
   placeCanvasNode,
   viewportCenter,
@@ -358,5 +359,22 @@ describe("applyPropagationToNodes", () => {
       importedFile: "imported.png",
     });
     expect(upper[1]!.data.mode).toBe("T2V");
+  });
+});
+
+describe("historyTemplateDisplayName（#5948：标题不在源头被截死）", () => {
+  it("有封面 → 完整路径原样保留，视觉截断交给节点内 TruncatedText", () => {
+    expect(
+      historyTemplateDisplayName({
+        cover: "generated/history/2026/12/05/full-frame.webp",
+        id: "hist_abcdef1234567890",
+      }),
+    ).toBe("generated/history/2026/12/05/full-frame.webp");
+  });
+
+  it("无封面 → 完整 id 原样保留（不再切前 12 位）", () => {
+    expect(historyTemplateDisplayName({ cover: null, id: "hist_abcdef1234567890" })).toBe(
+      "hist_abcdef1234567890",
+    );
   });
 });

@@ -7,7 +7,8 @@ import { useCallback, type Dispatch, type MouseEvent, type SetStateAction } from
 import type { NodeMouseHandler } from "@xyflow/react";
 
 import { defaultData, type CanvasNodeType, type NodeKind } from "~/lib/project-canvas/canvas-types";
-import { placeCanvasNode } from "~/lib/project-canvas/canvas-helpers";
+import { placeCanvasNode, viewportCenter } from "~/lib/project-canvas/canvas-helpers";
+import { useHotkey } from "~/components/ui/use-hotkey";
 
 type ScreenToFlowFn = Parameters<typeof placeCanvasNode>[0]["flow"]["screenToFlowPosition"];
 
@@ -34,6 +35,16 @@ export function useCanvasMenu({
     },
     [setMenu],
   );
+
+  /** 无落点信息时（工具栏按钮 / 空态按钮 / 键盘快捷键）在视口中心开菜单。 */
+  const openAddMenu = useCallback(() => {
+    setMenu(viewportCenter());
+  }, [setMenu]);
+
+  /* 键盘入口（#5948）：Insert / Shift+F10 与右键同一份菜单；`useHotkey` 默认
+   * `filterInput`，输入端里按这些键不会弹建节点菜单。 */
+  useHotkey({ key: "Insert" }, openAddMenu);
+  useHotkey({ key: "F10", shift: true }, openAddMenu);
 
   /** 在右键位置放一个默认数据的节点（`placeCanvasNode` 是落点唯一出口）。 */
   const createNode = useCallback(
@@ -74,5 +85,5 @@ export function useCanvasMenu({
     setMenu(null);
   }, [setMenu]);
 
-  return { onPaneContextMenu, createNode, createTestWorkflowNode, onNodeClick };
+  return { onPaneContextMenu, createNode, createTestWorkflowNode, onNodeClick, openAddMenu };
 }
