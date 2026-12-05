@@ -2,7 +2,6 @@
 import React from "react";
 import { clamp } from "~/lib/clamp";
 import { numberHandler, textHandler } from "~/lib/form-props";
-import { Trash } from "lucide-react";
 import { Hint } from "~/components/ui/hint";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -96,8 +95,12 @@ function CharacterLoraBinding({
       <div>
         <span className="text-muted-foreground mb-1 block text-xs">绑定 LoRA（可选）</span>
         {lorasLoading ? (
-          /* 骨架条（ISSUE #4749）：LoRA 清单加载中的触发器占位。 */
-          <Skeleton className="h-9 w-full rounded-md" />
+          /* 骨架条（ISSUE #4749）：LoRA 清单加载中的触发器占位；文案与另两处
+           * 「进行中」同用 primary（#5950）。 */
+          <div className="flex flex-col gap-1.5">
+            <span className="text-primary text-2xs">正在读取 LoRA 清单…</span>
+            <Skeleton className="h-9 w-full rounded-md" />
+          </div>
         ) : (
           <SelectMenu
             className="border-border! bg-subtle! text-sm"
@@ -241,7 +244,7 @@ function CharacterCardEditor({
               "…"
             ) : (
               <>
-                <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={12} />
+                <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={16} />
                 AI 润色
               </>
             )}
@@ -255,7 +258,7 @@ function CharacterCardEditor({
           size="icon-sm"
           variant="ghost"
         >
-          <Trash data-icon="inline-start" size={16} />
+          <Icon data-icon="inline-start" name="trash" size={16} />
         </Button>
       </div>
 
@@ -518,17 +521,23 @@ export function CharacterDesigner({
       {/* 提示条是 `[data-dirty]` 的**后继兄弟** —— 选择器用的是 `~`，
           挂到祖先上就永远命不中（那正是这条判据最容易的静默失效方式）。 */}
       <ExitReminder className="text-ink-faint text-2xs px-1 leading-relaxed">
-        切走这一阶段后这里的角色会被清空，需要先导出或复制保留。
+        切走这一阶段后这里的角色会被清空。
       </ExitReminder>
 
       {/* 快速创建：一句话生成 / 从剧本提取，两块并列；有角色之后也不收起来
           （继续加人是最常见的动作）。 */}
       <div className="grid min-w-0 gap-3 xl:grid-cols-2">
         <div className="border-border bg-surface rounded-xl border p-3">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2">
             <p className="text-primary flex items-center text-xs font-medium">
-              <Icon className="mr-1" name="sparkles" size={13} />
+              <Icon className="mr-1" name="sparkles" size={16} />
               用一句话生成角色
+            </p>
+            <p className="text-muted-foreground text-2xs mt-1 leading-relaxed">
+              临时补人，不依赖剧本设定；
+              {hasScript
+                ? "当前已有剧本，推荐优先用「从剧本提取角色」。"
+                : "当前没有剧本，可先从这里生成。"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -563,7 +572,7 @@ export function CharacterDesigner({
               disabled={!brief.trim() || gen.busy}
               onClick={handleAIGenerate}
               size="xs"
-              variant="primary-solid"
+              variant={hasScript ? "outline" : "primary-solid"}
             >
               {gen.busy ? "生成中…" : "AI 生成"}
             </Button>
@@ -606,6 +615,12 @@ export function CharacterDesigner({
         <ExtractToolbar
           busy={extractBusy}
           channelValue={extractChannelValue}
+          description={
+            hasScript
+              ? "沿用剧本已写好的设定；当前有剧本，推荐先走这条。"
+              : "暂无剧本文本；先写剧本，或用左侧一句话生成临时补人。"
+          }
+          emphasize={hasScript}
           errorText={extractError}
           executionLog={extractionLog}
           extractDisabled={!hasScript}
@@ -629,9 +644,16 @@ export function CharacterDesigner({
 
       {characters.length === 0 ? (
         <EmptyState
+          action={
+            <Button onClick={add} size="xs" variant="outline">
+              添加第一个角色
+            </Button>
+          }
           className="py-10 text-sm"
-          description="还没有角色。添加角色后会自动生成可送入生图的提示词。"
-          variant="hint"
+          description="还没有角色。可以从剧本提取、用一句话生成，或手动新建后填写形象与特征。"
+          minHeightClass="min-h-40"
+          title="还没有角色"
+          variant="page"
         />
       ) : (
         /* 主从双栏：左侧角色列表负责总览与切换，右侧只编辑当前选中项。 */

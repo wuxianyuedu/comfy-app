@@ -3,14 +3,15 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { EmptyCanvasHint } from "~/components/studio/project-canvas/EmptyCanvasHint";
 
 /**
- * 画布空态覆盖层 —— 纯 props（一个 `loading` 布尔），两档互斥：加载卡 / 空画布引导卡。
- * 两档长得很像但含义相反（一个说「等一下」，一个说「动手吧」），所以要并排看。
- * 组件是 `absolute inset-0`，story 需相对定位容器，否则会跑到页面角落。
+ * 画布空态覆盖层 —— 纯 props（`loading` 布尔 + `onAddNode` 回调），两档互斥：
+ * 加载骨架 / 空画布引导卡。两档长得很像但含义相反（一个说「等一下」，一个说
+ * 「动手吧」），所以要并排看。组件是 `absolute inset-0`，story 需相对定位容器，
+ * 否则会跑到页面角落。
  */
 const meta = {
   title: "Studio/EmptyCanvasHint",
   component: EmptyCanvasHint,
-  args: { loading: false },
+  args: { loading: false, onAddNode: () => undefined },
   argTypes: { loading: { control: { type: "boolean" } } },
 } satisfies Meta<typeof EmptyCanvasHint>;
 
@@ -52,13 +53,13 @@ export const BothStates: Story = {
       <div className="flex flex-col gap-1.5">
         <span className="text-ink-muted font-mono text-[11px]">loading</span>
         <CanvasShell>
-          <EmptyCanvasHint loading />
+          <EmptyCanvasHint loading onAddNode={() => undefined} />
         </CanvasShell>
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-ink-muted font-mono text-[11px]">空画布</span>
         <CanvasShell>
-          <EmptyCanvasHint loading={false} />
+          <EmptyCanvasHint loading={false} onAddNode={() => undefined} />
         </CanvasShell>
       </div>
     </div>

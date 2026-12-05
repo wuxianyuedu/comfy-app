@@ -72,14 +72,51 @@ describe("ProjectHomeStatus", () => {
     render(<ProjectHomeStatus loading onNavigate={vi.fn()} overview={overview()} />);
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText("0 / 6 完成")).toBeNull();
+    /* 数据还没到时不给「进行中」这种基于空项目的假结论，也不摆继续按钮。 */
     expect(screen.queryByText("进行中")).toBeNull();
-    expect(screen.queryByText("未开始")).toBeNull();
+    expect(screen.queryByRole("button", { name: /继续/ })).toBeNull();
   });
 
-  it("「去工坊继续」回抛 workshop", () => {
+  it("唯一继续动作按当前阶段派生，并回抛对应视图", () => {
     const onNavigate = vi.fn();
     render(<ProjectHomeStatus loading={false} onNavigate={onNavigate} overview={overview()} />);
-    fireEvent.click(screen.getByRole("button", { name: /去工坊继续/ }));
+    const action = screen.getByRole("button", { name: "继续 → 剧本" });
+    fireEvent.click(action);
     expect(onNavigate).toHaveBeenCalledWith("workshop");
+  });
+
+  it("成片合成阶段 → 继续动作去成片视图", () => {
+    const onNavigate = vi.fn();
+    render(
+      <ProjectHomeStatus
+        loading={false}
+        onNavigate={onNavigate}
+        overview={overview({
+          hasScript: true,
+          characterCount: 1,
+          shots: [{ id: "s1", rev: 0, hasImage: true, hasClip: true }],
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "继续 → 成片合成" }));
+    expect(onNavigate).toHaveBeenCalledWith("film");
+  });
+
+  it("全流程完成 → 唯一动作改为查看产出", () => {
+    const onNavigate = vi.fn();
+    render(
+      <ProjectHomeStatus
+        loading={false}
+        onNavigate={onNavigate}
+        overview={overview({
+          hasScript: true,
+          characterCount: 1,
+          filmRendered: true,
+          shots: [{ id: "s1", rev: 0, hasImage: true, hasClip: true }],
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "查看产出" }));
+    expect(onNavigate).toHaveBeenCalledWith("outputs");
   });
 });

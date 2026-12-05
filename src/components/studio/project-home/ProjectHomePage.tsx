@@ -12,7 +12,6 @@ import { Hint } from "~/components/ui/hint";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { RunControlBar } from "~/components/agent-run/RunControlBar";
-import { cn } from "~/lib/utils";
 import type { WorkspaceView } from "../NavItems";
 import { ProjectHomeStatus } from "./ProjectHomeStatus";
 import { SeriesOrganizer } from "./SeriesOrganizer";
@@ -43,8 +42,9 @@ export type ProjectHomePageProps = {
 
 export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectHomePageProps) {
   const controller = useProjectHome();
-  const { overview, headline, loading, error } = controller;
-  const unavailable = loading || error !== null;
+  const { overview, headline, loading, error, refresh } = controller;
+  /* 错误也是「没有可展示的数据」：计数与阶段都回到占位符，别把空项目的 0 当真读数。 */
+  const pending = loading || error !== "";
 
   return (
     <DocumentFrame
@@ -62,28 +62,36 @@ export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectH
         </p>
       </header>
 
-      {error !== null && (
+      {error ? (
         <div
-          className="border-warning/30 bg-warning/10 text-warning-strong flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+          className="border-destructive/30 bg-destructive/5 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2"
           role="alert"
         >
-          <span className="min-w-0 flex-1">读取项目状态失败：{error}</span>
-          <Button onClick={controller.refresh} size="sm" variant="outline">
+          <span className="text-destructive text-xs">{error}</span>
+          <Button
+            className="ml-auto"
+            disabled={loading}
+            onClick={() => {
+              void refresh();
+            }}
+            size="xs"
+            variant="outline"
+          >
             重试
           </Button>
         </div>
-      )}
+      ) : null}
 
       {/* ── 总进度：一条，口径 = 六个完成阶段的等权平均 ────── */}
       <ProgressBar
         ariaLabel="项目整体完成度"
         label="项目进度"
         trackClassName="h-1.5"
-        value={unavailable ? null : overview.progressPct}
+        value={pending ? null : overview.progressPct}
       />
 
-      {/* ── 状态卡：阶段条 + 计数 ─────────────────────────── */}
-      <ProjectHomeStatus loading={unavailable} onNavigate={onNavigate} overview={overview} />
+      {/* ── 状态卡：阶段条 + 唯一继续动作 + 计数 ───────────── */}
+      <ProjectHomeStatus loading={pending} onNavigate={onNavigate} overview={overview} />
 
       {/* ── AI 自主成片：与工坊 / 画布同一份 run 的操纵台 ──── */}
       <section className="flex flex-col gap-2">
@@ -91,33 +99,31 @@ export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectH
           <h2 className="u-title">AI 自主成片</h2>
           <span className="text-ink-faint text-xs">从剧本一路跑到合成，可随时叫停或逐步点头</span>
         </div>
-        {/* RunControlBar 自带容器边框与外层留白由这里给：它是「一条横条」的
-                形态（工坊里顶在阶段轨上方），放进主页卡片里需要圆角与描边 —— 
-                覆盖在调用处，不动那个被两处共用的组件。 */}
-        <div className="border-border bg-panel overflow-hidden rounded-2xl border">
-          <RunControlBar />
+        {/* 外层只留一个带圆角的容器；RunControlBar 走 embedded 档，去掉了自己的
+            边框与重复标题（#5947：第三层容器 + 双标题是同一件事的两种写法）。 */}
+        <div className="border-border bg-panel rounded-2xl border p-4">
+          <RunControlBar embedded />
         </div>
       </section>
 
-      {/* ── 继续创作的入口 ───────────────────────────────── */}
+      {/* ── 其他入口：四张等权大卡降为紧凑次级链接 ─────────── */}
       <section className="flex flex-col gap-2">
-        <h2 className="u-title">继续创作</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <h2 className="u-title">其他入口</h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {ENTRIES.map((entry) => (
-            <Button
-              className={cn(
-                "border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2",
-                "flex h-auto flex-col items-start gap-1 rounded-2xl border p-4 text-left font-normal",
-              )}
-              key={entry.id}
-              onClick={() => {
-                onNavigate(entry.id);
-              }}
-              variant="ghost"
-            >
-              <span className="text-ink-bright text-sm font-medium">{entry.label}</span>
-              <span className="text-ink-muted text-xs">{entry.desc}</span>
-            </Button>
+            <div className="flex items-baseline gap-1" key={entry.id}>
+              <Button
+                className="text-ink-muted hover:text-ink-strong px-1"
+                onClick={() => {
+                  onNavigate(entry.id);
+                }}
+                size="xs"
+                variant="ghost"
+              >
+                {entry.label}
+              </Button>
+              <span className="text-ink-fainter text-2xs">{entry.desc}</span>
+            </div>
           ))}
         </div>
       </section>

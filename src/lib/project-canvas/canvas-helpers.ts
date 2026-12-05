@@ -26,6 +26,15 @@ export function viewportCenter(): XYPosition {
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 }
 
+/**
+ * 历史模板落到画布时的节点标题（#5948）：保留完整封面路径 / id，
+ * 视觉截断交给节点内的 `TruncatedText` —— 在源头先截成末段或 12 位，
+ * 悬浮就只能看到已经截过的片段，完整值从此没有看全入口。
+ */
+export function historyTemplateDisplayName(template: { cover: string | null; id: string }): string {
+  return template.cover !== null && template.cover !== "" ? template.cover : template.id;
+}
+
 /** 落点信息：拖放时的指针位置，或右键菜单的位置（**屏幕**坐标）。 */
 export type DropPoint = {
   x: number;

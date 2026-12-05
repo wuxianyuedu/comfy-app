@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   fetchProduction,
+  fetchProductionOutcome,
   fetchProductionProgress,
-  fetchProductionResult,
   pushProduction,
 } from "./production-client";
 
@@ -62,20 +62,43 @@ describe("fetchProduction", () => {
   });
 });
 
-describe("fetchProductionResult（#6038）", () => {
-  it("非 2xx 时保留失败原因，供视图区分「读失败」与「没有数据」", async () => {
-    mockFetch({ error: "boom" }, false);
-    const result = await fetchProductionResult("proj_1");
-    expect(result.data).toBeNull();
-    expect(result.error).toContain("500");
+describe("fetchProductionOutcome（#5947：把「没有这一行」与「没读到」分开）", () => {
+  it("exists:true → ok + production", async () => {
+    mockFetch({ exists: true, production: { title: "我的短剧" } });
+    await expect(fetchProductionOutcome("proj_1")).resolves.toMatchObject({
+      ok: true,
+      production: { title: "我的短剧" },
+    });
   });
 
-  it("正常空行仍是成功态（error=null）", async () => {
+  it("exists:false → ok + null（服务端明确说没有这一行）", async () => {
     mockFetch({ exists: false });
-    await expect(fetchProductionResult("proj_x")).resolves.toEqual({
-      data: null,
-      error: null,
+    await expect(fetchProductionOutcome("proj_x")).resolves.toEqual({
+      ok: true,
+      production: null,
     });
+  });
+
+  it("非 2xx → ok:false（不再伪装成空项目）", async () => {
+    mockFetch({ error: "boom" }, false);
+    await expect(fetchProductionOutcome("proj_1")).resolves.toEqual({ ok: false });
+  });
+
+  it("请求抛错 → ok:false", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        throw new Error("network down");
+      }),
+    );
+    await expect(fetchProductionOutcome("proj_1")).resolves.toEqual({ ok: false });
+  });
+
+  it("空 projectId → ok + null，且不发请求", async () => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
+    await expect(fetchProductionOutcome("")).resolves.toEqual({ ok: true, production: null });
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
