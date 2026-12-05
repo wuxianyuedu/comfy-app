@@ -346,7 +346,6 @@ export function useCharacterLibrary(): CharacterLibraryController {
   const invalidateList = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: trpc.characterLibrary.list.queryKey() });
   }, [queryClient, trpc]);
-
   /* 生成历史与候选删除同属详情域，拆到 useCharacterDetailExtras（函数长度硬闸）。 */
   const detailExtras = useCharacterDetailExtras({
     clearPortraitSelection,
@@ -367,8 +366,6 @@ export function useCharacterLibrary(): CharacterLibraryController {
       })),
     [listQ.data],
   );
-
-  /* ── 写动作：预置 / 入队 / 对账 / 删除 ─────────────────────────── */
 
   const seedMut = useMutation(trpc.characterLibrary.seed.mutationOptions());
   const enqueueMut = useMutation(trpc.characterLibrary.enqueueGeneration.mutationOptions());
@@ -671,7 +668,9 @@ export function useCharacterLibrary(): CharacterLibraryController {
     selectedCharacterIdSet,
     addCharacterSelection: addManyCharacters,
     invertCharacterSelection: invertCharacters,
-    clearTags: () => setSelectedTags([]),
+    clearTags: () => {
+      setSelectedTags([]);
+    },
     selectedCharacterIds,
     selectedPortraitUrls,
     selectedTags,
