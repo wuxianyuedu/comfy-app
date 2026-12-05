@@ -1225,7 +1225,31 @@ struct LaunchLogSection {
 fn launch_log_sections(root: &str) -> Vec<LaunchLogSection> {
     let log_dir = shell_launch::launcher_dir(root);
     let mut sections: Vec<LaunchLogSection> = Vec::new();
+    push_launcher_log(&mut sections, &log_dir);
+    push_launcher_stderr_log(&mut sections, &log_dir);
+    push_shell_log(&mut sections, root);
+    push_nextjs_logs(&mut sections, root);
+    push_shell_launch_log(&mut sections, root);
+    sections
+}
 
+/// 把一份文件的尾部收成面板上的一段；取不到 / 整段空白 ⇒ 什么都不加。
+fn push_tail_section(
+    sections: &mut Vec<LaunchLogSection>,
+    id: &'static str,
+    title: String,
+    tail: Option<String>,
+) {
+    if let Some(tail) = tail.filter(|t| !t.trim().is_empty()) {
+        sections.push(LaunchLogSection { body: tail, id, title });
+    }
+}
+
+/// 启动编排器日志（`log/current/launcher/dev-launcher*.log` 那一份，本次运行）。
+///
+/// 名字从 `dev-launcher-current.txt` 里读（编排器每次启动写进去的指路文件）；
+/// 读不到 / 指向的文件已不在 ⇒ 退回固定名 `dev-launcher.log`。
+fn push_launcher_log(sections: &mut Vec<LaunchLogSection>, log_dir: &std::path::Path) {
     let dev_log = std::fs::read_to_string(log_dir.join("dev-launcher-current.txt"))
         .ok()
         .map(|s| s.trim().to_string())
@@ -1240,59 +1264,65 @@ fn launch_log_sections(root: &str) -> Vec<LaunchLogSection> {
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "dev-launcher.log".to_string());
-    if let Some(tail) = tail_log_file(std::path::Path::new(&dev_log), 16 * 1024, 160) {
-        if !tail.trim().is_empty() {
-            sections.push(LaunchLogSection {
-                id: "launcher",
-                title: format!("启动编排日志（{}）", dev_log_name),
-                body: tail,
-            });
-        }
-    }
-    // 这份是追加不轮转的固定名文件，会累积历次启动。壳在每次启动时先往里写会话
-    // 标记，这里只取最后一个标记之后的行，保证面板只显示本次启动的 stderr。
-    if let Some(tail) = tail_log_file_since_marker(
+    let tail = tail_log_file(std::path::Path::new(&dev_log), 16 * 1024, 160);
+    push_tail_section(
+        sections,
+        "launcher",
+        format!("启动编排日志（{}）", dev_log_name),
+        tail,
+    );
+}
+
+/// 编排器的 stderr（`dev-launcher-stderr.log`）。
+///
+/// 这份是追加不轮转的固定名文件，会累积历次启动。壳在每次启动时先往里写会话
+/// 标记，这里只取最后一个标记之后的行，保证面板只显示本次启动的 stderr。
+fn push_launcher_stderr_log(sections: &mut Vec<LaunchLogSection>, log_dir: &std::path::Path) {
+    let tail = tail_log_file_since_marker(
         &log_dir.join("dev-launcher-stderr.log"),
         shell_launch::SESSION_START_MARKER,
         4 * 1024,
         60,
-    ) {
-        if !tail.trim().is_empty() {
-            sections.push(LaunchLogSection {
-                id: "launcher-stderr",
-                title: "错误输出（dev-launcher-stderr.log）".to_string(),
-                body: tail,
-            });
-        }
-    }
-    // 壳自持日志（release 落 log/current/shell/shell.log；dev 由 launcher 重定向
-    // stderr，不产生此文件）。启动期壳的导航/看门狗/侧车诊断都经 log:: 打到这份
-    // 文件，正式版壳脱离 launcher（standalone 双击）崩溃时仍有可查日志。
-    let shell_log = shell_launch::shell_log_path(root);
-    // 同上：追加不轮转，靠会话标记只取本次启动的壳自持日志（dev 模式下这份文件
-    // 不产生，下面取不到标记会退回空切片，不影响其它段）。
-    if let Some(tail) = tail_log_file_since_marker(
-        &shell_log,
+    );
+    push_tail_section(
+        sections,
+        "launcher-stderr",
+        "错误输出（dev-launcher-stderr.log）".to_string(),
+        tail,
+    );
+}
+
+/// 壳自持日志（release 落 `log/current/shell/shell.log`；dev 由 launcher 重定向
+/// stderr，不产生此文件）。
+///
+/// 启动期壳的导航 / 看门狗 / 侧车诊断都经 `log::` 打到这份文件，正式版壳脱离
+/// launcher（standalone 双击）崩溃时仍有可查日志。它同样是追加不轮转，靠会话标记
+/// 只取本次启动；dev 模式下取不到标记会退回空切片，不影响其它段。
+fn push_shell_log(sections: &mut Vec<LaunchLogSection>, root: &str) {
+    let tail = tail_log_file_since_marker(
+        &shell_launch::shell_log_path(root),
         shell_launch::SESSION_START_MARKER,
         8 * 1024,
         120,
-    ) {
-        if !tail.trim().is_empty() {
-            sections.push(LaunchLogSection {
-                id: "shell",
-                title: "壳日志（log/current/shell/shell.log）".to_string(),
-                body: tail,
-            });
-        }
-    }
-    // 服务自身的输出（Next dev server 原始 stdout/stderr）。**编排器日志答不了
-    // 「服务说了什么」**：dev server 的输出被 `spawnInGroup` 直接重定向成文件
-    // 描述符，没有 pipe、没有 tee，因此它既不进编排器 stdout、也就不在
-    // `[orchestrator] …` 那一路里。`▲ Next.js` 横幅、编译与路由日志、首次编译的
-    // 报错全在这两份文件里 —— 「启动卡在哪」的第一现场常常正是它们。
-    //
-    // 取**本次运行**的最新一份（按 mtime，不是文件名序，见 latest_prefixed_log）：
-    // current/ 每次运行结束整目录归档清空，因此该目录内的都属于本次运行。
+    );
+    push_tail_section(
+        sections,
+        "shell",
+        "壳日志（log/current/shell/shell.log）".to_string(),
+        tail,
+    );
+}
+
+/// 服务自身的输出（Next dev server 原始 stdout / stderr）。
+///
+/// **编排器日志答不了「服务说了什么」**：dev server 的输出被 `spawnInGroup` 直接
+/// 重定向成文件描述符，没有 pipe、没有 tee，因此它既不进编排器 stdout、也就不在
+/// `[orchestrator] …` 那一路里。`▲ Next.js` 横幅、编译与路由日志、首次编译的报错
+/// 全在这两份文件里 —— 「启动卡在哪」的第一现场常常正是它们。
+///
+/// 取**本次运行**的最新一份（按 mtime，不是文件名序，见 `latest_prefixed_log`）：
+/// `current/` 每次运行结束整目录归档清空，因此该目录内的都属于本次运行。
+fn push_nextjs_logs(sections: &mut Vec<LaunchLogSection>, root: &str) {
     let nextjs_dir = shell_launch::nextjs_log_dir(root);
     // 段 id 就是按钮认的那一串：`nextjs-stdout` / `nextjs-stderr`。
     for (id, label, prefix) in [
@@ -1310,43 +1340,41 @@ fn launch_log_sections(root: &str) -> Vec<LaunchLogSection> {
         let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
             continue;
         };
-        if let Some(tail) = tail_log_file(&path, 12 * 1024, 120) {
-            if !tail.trim().is_empty() {
-                let name = path
-                    .file_name()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| prefix.to_string());
-                sections.push(LaunchLogSection {
-                    id,
-                    title: format!("{}（log/current/nextjs/{}）", label, name),
-                    body: tail,
-                });
-            }
-        }
+        let tail = tail_log_file(&path, 12 * 1024, 120);
+        let name = path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| prefix.to_string());
+        push_tail_section(
+            sections,
+            id,
+            format!("{}（log/current/nextjs/{}）", label, name),
+            tail,
+        );
     }
-    // 壳侧的编排链路日志（`log/current/launcher/shell-launch.log`）：**这是启动期最先
-    // 有内容的一份**——它由壳自己落，不依赖编排器起来（编排器写的三份日志在
-    // 「壳已接手、编排器还没写」的窗口期全是空的，正是手验反馈里「暂时读不到
-    // 日志」的现场）。放在最后一段是因为它信息密度最高（启动报告 + 编排器输出）。
-    //
-    // 这份日志是追加写的，会累积历次启动。壳在每次启动时先写一行会话标记，
-    // 这里只取最后一个标记之后的行，保证面板只显示本次启动相关的内容。
-    let launch_log = shell_launch::launch_log_path(root);
-    if let Some(tail) = tail_log_file_since_marker(
-        &launch_log,
+}
+
+/// 壳侧的编排链路日志（`log/current/launcher/shell-launch.log`）。
+///
+/// **这是启动期最先有内容的一份**——它由壳自己落，不依赖编排器起来（编排器写的
+/// 三份日志在「壳已接手、编排器还没写」的窗口期全是空的，正是手验反馈里「暂时读
+/// 不到日志」的现场）。放在最后一段是因为它信息密度最高（启动报告 + 编排器输出）。
+///
+/// 这份日志是追加写的，会累积历次启动。壳在每次启动时先写一行会话标记，这里只取
+/// 最后一个标记之后的行，保证面板只显示本次启动相关的内容。
+fn push_shell_launch_log(sections: &mut Vec<LaunchLogSection>, root: &str) {
+    let tail = tail_log_file_since_marker(
+        &shell_launch::launch_log_path(root),
         shell_launch::SESSION_START_MARKER,
         16 * 1024,
         200,
-    ) {
-        if !tail.trim().is_empty() {
-            sections.push(LaunchLogSection {
-                id: "shell-launch",
-                title: "壳侧编排链路（log/current/launcher/shell-launch.log）".to_string(),
-                body: tail,
-            });
-        }
-    }
-    sections
+    );
+    push_tail_section(
+        sections,
+        "shell-launch",
+        "壳侧编排链路（log/current/launcher/shell-launch.log）".to_string(),
+        tail,
+    );
 }
 
 /// 段 ⇒ 面板上的那一段文本（段头 + 正文）。
