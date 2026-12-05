@@ -11,6 +11,7 @@
 
 import { useCallback, useState } from "react";
 
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
@@ -75,7 +76,8 @@ function modifiedCellCount(
 
 /** 尺寸表面板：场景页签 + 表格 + 按场景恢复默认。设置页与弹窗共用。 */
 export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?: SizeScene }) {
-  const { table, defaults, setDims, resetScene, isModified } = useSizePresetTable();
+  const { table, defaults, saveError, setDims, resetScene, isModified, retryPersist } =
+    useSizePresetTable();
   const [scene, setScene] = useState<SizeScene>(initialScene);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -123,7 +125,7 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
         <span className="text-ink-muted text-2xs">
           1k / 2k / 4k 在该场景下的宽高（图片与视频两套口径）
         </span>
-        {modified && (
+        {modified && saveError === null && (
           <span className="text-ink-muted text-2xs ml-auto">已改 {modifiedCells} 格</span>
         )}
         <Button
@@ -137,6 +139,19 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
           恢复默认（{SIZE_SCENE_LABELS[scene]}）
         </Button>
       </div>
+
+      {/* 落盘失败常驻一档（#6114）：不再让「已改 N 格」替失败背书；重试成功才解除。 */}
+      {saveError !== null && (
+        <Alert variant="danger">
+          <AlertTitle>尺寸配置表保存失败</AlertTitle>
+          <AlertDescription>本次改动未落盘：{saveError}</AlertDescription>
+          <AlertAction>
+            <Button onClick={retryPersist} size="xs" variant="outline">
+              重试保存
+            </Button>
+          </AlertAction>
+        </Alert>
+      )}
 
       <Table className="text-2xs border-separate border-spacing-y-1">
         <TableHeader>

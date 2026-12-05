@@ -20,6 +20,8 @@ const controller = await vi.hoisted(async () => {
       defaults: DEFAULT_SIZE_PRESET_TABLE,
       isModified: vi.fn(() => false),
       resetScene: vi.fn(),
+      retryPersist: vi.fn(),
+      saveError: null,
       setDims: vi.fn(),
       table: DEFAULT_SIZE_PRESET_TABLE,
     },
