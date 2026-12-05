@@ -214,7 +214,7 @@ export function ZoomIndicator({
               setEditing(false);
             },
           })}
-          className="bg-panel text-ink-bright z-base border-primary/60 text-2xs absolute top-3 right-3 h-7 w-16 rounded-md border px-2 text-right font-medium tabular-nums shadow-lg outline-none"
+          className="bg-panel text-ink-bright z-base border-primary/60 text-2xs focus-visible:border-ring focus-visible:ring-ring/50 absolute top-3 right-3 h-7 w-16 rounded-md border px-2 text-right font-medium tabular-nums shadow-lg outline-none focus-visible:ring-1"
         />
       </Hint>
     );

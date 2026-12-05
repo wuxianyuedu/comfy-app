@@ -143,7 +143,7 @@ export function NumberField({
            实测 108px）会把输入区撑破容器 —— 值看不见末尾、`＋` 被挤出圆角。
            撑不破之后再让 `1ch` 兜住「输入框不能被压没」（`min-w-9` 的下限意图
            由它在 flex 分配之后保住）。 */
-        className={`text-ink-bright min-w-[1ch] flex-1 [appearance:textfield] bg-transparent py-0 font-mono text-xs outline-none disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+        className={`text-ink-bright focus-visible:ring-ring/50 min-w-[1ch] flex-1 [appearance:textfield] bg-transparent py-0 font-mono text-xs outline-none focus-visible:ring-1 disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
           align === "left" ? "text-left" : "text-center"
         }`}
         disabled={disabled}
