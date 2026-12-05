@@ -20,19 +20,23 @@
 
 ## Fixed
 
-- **判据里硬拼 `<root>/.git` 被 `git-dir-literal-scan` 判红**（本 PR 的 CI 失败格）：
+- **判据里硬拼 `<root>/.git`，被 `git-dir-literal-scan` 判红**（本 PR 的 CI 失败格）：
   `check-gate-thresholds.cjs` 与 `check-ts-nocheck-ledger.cjs` 的 `absentInTree()` 用
-  `fs.existsSync(path.join(ROOT, ".git"))` 判「在不在检出里」，改走 `scripts/lib/git-dir.mjs`
-  的 `resolveGitDir()` —— 「本检出的 `.git` 在哪」只有一份实现（链接工作树里它是**文件**
-  不是目录，硬拼恒假 ⇒ 这两条判据在那种检出上会静默失效）。
-  `check-gate-thresholds.cjs` 的账目类型另做收口（`tsc --noEmit` 那格的 3 条
+  `fs.existsSync(path.join(ROOT, ".git"))` 判「在不在检出里」。链接工作树里 `.git` 是
+  **文件**不是目录，硬拼恒假 ⇒ 这两条判据在那种检出上会静默失效。改走
+  `scripts/lib/git-dir.mjs`（「本检出的 `.git` 在哪」只有一份实现）。
+
+- **`absentInTree()` 把「真的删了」读成「还没进来」**：`git ls-files --error-unmatch`
+  的默认列是**索引 ∪ 工作树**的并集 —— 一个 `git add` 过又被删掉的文件它照样 exit 0，
+  于是「陈旧豁免」这一向对**真的删了源码却没删台账**的那一笔永远不报。现在先问
+  `git ls-files --cached --error-unmatch`（索引里有没有它），再问 `fs.existsSync`
+  （磁盘上有没有它），两者都指向「这里确实没有它的内容」才判陈旧。
+
+- **`check-gate-thresholds.cjs` 的账目类型收口**（`tsc --noEmit` 那格的 3 条
   `TS7006 Parameter 'e' implicitly has an 'any' type`）：返回形状声明在 `readLedger()`
-  的 `@returns` 上，`main()` 里不再重复一遍。
-- **`absentInTree()` 把「未跟踪」读成「这棵树还没收到」**：`git ls-files --error-unmatch`
-  的退出码只有 `1` 表示路径不在树上，`0` 是「在」—— 原实现写的是 `r.status !== 0`，
-  于是空仓库 / 全未跟踪的检出里每条台账都算缺席，「陈旧豁免」永不报。
-- **夹具跟上新语义**：`tests/ts-nocheck-ledger.test.ts` 的「删掉源码却没删台账」现在先
-  真的写出那一份、`git add` 进索引，再 `remove`（「来过又走了」才是陈旧；「压根没来过」
-  是合并态快照那一档）。判据自身的依赖 `scripts/lib/git-dir.mjs` 与它带进来的
-  `launcher-core/{shell,command-echo}.mjs` 一并进 `SELF_FILES`，否则「扫描面一份文件都
-  没有」那条用例验的东西会被它们填掉。
+  的 `@returns` 上，调用处不再重复一遍。
+
+- **夹具跟上「带版控的树」这个前提**：`tests/ts-nocheck-ledger.test.ts` 的 setup 里
+  `git init` + 空提交，「陈旧豁免」那条先 `write` + `git add` 真的放进去、再 `remove`
+  删掉（不然它测的是「从没存在过」）；原「扫描面一份文件都没有」那条改成守另一支 ——
+  判据自己在扫描面上时不许念「一份文件都没扫到」。
