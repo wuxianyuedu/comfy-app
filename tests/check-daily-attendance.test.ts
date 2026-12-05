@@ -20,6 +20,9 @@ import {
   isDailyDispatch,
   judgeAttendance,
   latestDailyDispatch,
+  isGaDailyRun,
+  judgeGaAttendance,
+  fetchGaDailyRuns,
   main,
   pickDailySubject,
   readOffline,
@@ -647,7 +650,7 @@ describe("daily-attendance：取数按时间窗翻，不按条数翻", () => {
     expect(full.oldestMs).toBeNull();
   });
 
-  it("在线那一跳：条数够而时间不够 ⇒ 退「未校验」而不是退「缺勤」（假缺勤的负控制）", () => {
+  it("在线那一跳：条数够而时间不够 ⇒ 退「未校验」而不是退「缺勤」（假缺勤的负控制）", async () => {
     const pages: Record<number, Array<PageRow> | null> = {};
     for (let p = 1; p <= FETCH_MAX_PAGES; p += 1) {
       pages[p] = pageRows(1, 10);
@@ -659,7 +662,7 @@ describe("daily-attendance：取数按时间窗翻，不按条数翻", () => {
     console.log = log;
     let code;
     try {
-      code = main([], { run, now: NOW, slug: "moon-read/comfy-app-t3" });
+      code = await main([], { run, now: NOW, slug: "moon-read/comfy-app-t3" });
     } finally {
       console.log = originalLog;
     }
@@ -670,7 +673,7 @@ describe("daily-attendance：取数按时间窗翻，不按条数翻", () => {
     expect(calls.filter((c) => c.includes("get-build-logs"))).toHaveLength(FETCH_MAX_PAGES);
   });
 
-  it("在线那一跳：翻页把上一跑捞回来 ⇒ 照常判出勤（修复没有把正路弄瞎）", () => {
+  it("在线那一跳：翻页把上一跑捞回来 ⇒ 照常判出勤（修复没有把正路弄瞎）", async () => {
     const daily = listed(
       "sn-daily",
       "crontab: 0 0 * * *",
@@ -695,7 +698,7 @@ describe("daily-attendance：取数按时间窗翻，不按条数翻", () => {
     console.log = (s: string) => heard.push(s);
     let code;
     try {
-      code = main([], {
+      code = await main([], {
         run: statusRun,
         now: NOW,
         slug: "moon-read/comfy-app-t3",
@@ -707,5 +710,123 @@ describe("daily-attendance：取数按时间窗翻，不按条数翻", () => {
     expect(code, out).toBe(CODE.PRESENT);
     expect(out).toContain("取数覆盖自证");
     expect(isDailyDispatch(daily)).toBe(true);
+  });
+});
+
+describe("GA daily.yml 每日定时执行者取数面", () => {
+  const gaRun = {
+    id: 47_452_016_871,
+    name: "Daily (mirror)",
+    path: ".github/workflows/daily.yml",
+    event: "schedule",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-10-22T16:00:00.000Z",
+    html_url: "https://github.com/wuxianyuedu/comfy-app/actions/runs/47452016871",
+  };
+
+  it("认 daily.yml schedule / workflow_dispatch，不认单跑 workflow 或 PR", () => {
+    expect(isGaDailyRun(gaRun)).toBe(true);
+    expect(isGaDailyRun({ ...gaRun, event: "workflow_dispatch" })).toBe(true);
+    expect(isGaDailyRun({ ...gaRun, event: "pull_request" })).toBe(false);
+    expect(
+      isGaDailyRun({
+        ...gaRun,
+        path: ".github/workflows/oneshot-unit.yml",
+        event: "workflow_dispatch",
+      }),
+    ).toBe(false);
+  });
+
+  it("GA scheduled daily 整跑 success + 窗口内 = 出勤，不要求 CNB 列表里有 crontab", () => {
+    const got = judgeGaAttendance({ runs: [gaRun], now: NOW, windowHours: DEFAULT_WINDOW_HOURS });
+    expect(got.code).toBe(CODE.PRESENT);
+    expect(got.verdict).toBe("present");
+    expect(got.sn).toBe("47452016871");
+    expect(got.evidence.join("\n")).toContain("schedule");
+  });
+
+  it("GA conclusion=failure = 缺勤；cancelled / in_progress = 没结论；超窗绿 = 缺勤", () => {
+    expect(
+      judgeGaAttendance({
+        runs: [{ ...gaRun, conclusion: "failure" }],
+        now: NOW,
+        windowHours: DEFAULT_WINDOW_HOURS,
+      }).code,
+    ).toBe(CODE.ABSENT);
+    expect(
+      judgeGaAttendance({
+        runs: [{ ...gaRun, conclusion: "cancelled" }],
+        now: NOW,
+        windowHours: DEFAULT_WINDOW_HOURS,
+      }).code,
+    ).toBe(CODE.NO_VERDICT);
+    expect(
+      judgeGaAttendance({
+        runs: [{ ...gaRun, status: "in_progress", conclusion: "" }],
+        now: NOW,
+        windowHours: DEFAULT_WINDOW_HOURS,
+      }).code,
+    ).toBe(CODE.NO_VERDICT);
+    expect(
+      judgeGaAttendance({
+        runs: [{ ...gaRun, created_at: "2026-10-20T00:00:00.000Z" }],
+        now: NOW,
+        windowHours: DEFAULT_WINDOW_HOURS,
+      }).code,
+    ).toBe(CODE.ABSENT);
+  });
+
+  it("离线注入 fetchImpl 取 GitHub workflow_runs，不联网；不把 token 打进请求头", async () => {
+    let seenUrl = "";
+    let seenAuthorization: string | null = null;
+    const got = await fetchGaDailyRuns({
+      repo: "wuxianyuedu/comfy-app",
+      windowHours: DEFAULT_WINDOW_HOURS,
+      now: NOW,
+      perPage: 1,
+      maxPages: 1,
+      fetchImpl: (url, init) => {
+        seenUrl = typeof url === "string" ? url : url instanceof URL ? url.toString() : url.url;
+        seenAuthorization = new Headers(init?.headers).get("Authorization");
+        return Promise.resolve(
+          new Response(JSON.stringify({ total_count: 1, workflow_runs: [gaRun] }), { status: 200 }),
+        );
+      },
+    });
+    expect(seenUrl).toContain(
+      "https://api.github.com/repos/wuxianyuedu/comfy-app/actions/workflows/daily.yml/runs",
+    );
+    expect(seenUrl).toContain("per_page=1");
+    expect(seenAuthorization).toBeNull();
+    expect(got.list).toHaveLength(1);
+    expect(
+      judgeGaAttendance({ runs: got.list ?? [], now: NOW, windowHours: DEFAULT_WINDOW_HOURS }).code,
+    ).toBe(CODE.PRESENT);
+  });
+
+  it("main：GA daily.yml scheduled run 优先于 CNB 历史列表", async () => {
+    const originalLog = console.log;
+    console.log = () => undefined;
+    try {
+      const code = await main([], {
+        now: NOW,
+        run: () => {
+          throw new Error("CNB should not be consulted when GA daily run is found");
+        },
+        fetchGa: () =>
+          Promise.resolve({
+            list: [gaRun],
+            covered: true,
+            pages: 1,
+            oldestMs: Date.parse(gaRun.created_at),
+            note: "test",
+            failure: null,
+          }),
+      });
+      expect(code).toBe(CODE.PRESENT);
+    } finally {
+      console.log = originalLog;
+    }
   });
 });
