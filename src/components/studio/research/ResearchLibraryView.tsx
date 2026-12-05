@@ -104,9 +104,9 @@ function PresetRow<P extends ResearchPreset>({
       <span className="text-muted-foreground block w-full text-xs leading-snug">
         {preset.description}
       </span>
-      <span className="text-muted-foreground text-2xs block w-full truncate">
+      <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
         {preset.tags.join(" · ")}
-      </span>
+      </TruncatedText>
       {details !== undefined && details !== "" ? (
         <TruncatedText className="text-ink-fainter text-2xs block w-full truncate">
           {details}
