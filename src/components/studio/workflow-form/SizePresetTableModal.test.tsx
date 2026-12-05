@@ -6,13 +6,20 @@
  * 只验弹窗壳的主次，不重测表格本身（表格 / 恢复默认口径在 #3948 已定）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+const mockState = vi.hoisted(() => ({
+  retryPersist: vi.fn(),
+  saveError: null as string | null,
+}));
 
 vi.mock("./hooks/use-size-preset-table", () => ({
   useSizePresetTable: () => ({
     defaults: { image: {}, video: {} },
     isModified: () => false,
     resetScene: vi.fn(),
+    retryPersist: mockState.retryPersist,
+    saveError: mockState.saveError,
     setDims: vi.fn(),
     table: { image: {}, video: {} },
   }),
@@ -20,9 +27,23 @@ vi.mock("./hooks/use-size-preset-table", () => ({
 
 import { SizePresetTableModal } from "./SizePresetTableModal";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mockState.saveError = null;
+  mockState.retryPersist.mockClear();
+});
 
 describe("SizePresetTableModal — 页脚不再有骗人的实心「完成」（#5987 P1）", () => {
+  it("落盘失败时常驻错误 + 重试，不显示「已改 N 格」背书（#6114）", () => {
+    mockState.saveError = "磁盘只读";
+    render(<SizePresetTableModal onClose={vi.fn()} />);
+    expect(screen.getByText("尺寸配置表保存失败")).toBeTruthy();
+    expect(screen.getByText(/本次改动未落盘：磁盘只读/)).toBeTruthy();
+    expect(screen.queryByText(/已改 \d+ 格/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试保存" }));
+    expect(mockState.retryPersist).toHaveBeenCalledTimes(1);
+  });
+
   it("页脚按钮是「关闭」且不是实心主按钮；不再有「完成」", () => {
     render(<SizePresetTableModal onClose={vi.fn()} />);
     const close = screen.getByRole("button", { name: "关闭" });

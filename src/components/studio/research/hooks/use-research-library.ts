@@ -112,6 +112,8 @@ async function generateOne<P extends ResearchPreset>(input: {
 
 /** 视图只依赖这一组状态与动作；各页传进来的 controller 是它的实现。 */
 export type ResearchLibraryController<P extends ResearchPreset> = {
+  /** 整批级失败（与校验提示分开一档；#6113）。 */
+  batchError: string;
   cancelOne: (id: string) => Promise<void>;
   clearAll: () => void;
   copy: (text: string) => void;
@@ -127,6 +129,8 @@ export type ResearchLibraryController<P extends ResearchPreset> = {
   promptNote?: string;
   query: string;
   results: Record<string, ResearchResult>;
+  /** 只重跑一条（失败卡上的「按同配方重试」）；旧库未接时视图回落 `generate`。 */
+  retryOne?: (id: string) => Promise<void>;
   selectAll: () => void;
   selectedIds: ReadonlyArray<string>;
   selectedPresets: ReadonlyArray<P>;
@@ -148,6 +152,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const [promptNote, setPromptNote] = useState("");
   const [generationParams, setGenerationParams] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, ResearchResult>>({});
+  const [batchError, setBatchError] = useState("");
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
   /** SSE 退订口按 taskId 登记；已取消的 preset 即便在途回报失败也不改写状态。 */
@@ -209,6 +214,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
       return;
     }
     setNotice("");
+    setBatchError("");
     setGenerating(true);
     cancelled.current.clear();
     for (const dispose of disposers.current.values()) {
@@ -258,7 +264,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
         }
       });
     } catch (error) {
-      setNotice(errorMessage(error));
+      setBatchError(errorMessage(error));
     } finally {
       setGenerating(false);
     }
@@ -271,6 +277,59 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     promptNote,
     selectedPresets,
   ]);
+
+  /** 只重跑一条：与整批 generate 同一条生成链，但不碰其它格的结果。 */
+  const retryOne = useCallback(
+    async (id: string): Promise<void> => {
+      if (generating) {
+        return;
+      }
+      const preset = config.presets.find((item) => item.id === id);
+      const candidate = catalog.resolveCandidate(modelSelection.model);
+      if (preset === undefined) {
+        return;
+      }
+      if (candidate === null) {
+        setNotice("先选一个支持文生图（T2I）的模型");
+        return;
+      }
+      const paramsSnapshot = { ...generationParams };
+      const suffixSnapshot = config.generationSuffix?.(paramsSnapshot) ?? "";
+      const workflowId = workflowIdFromCandidateValue(modelSelection.model);
+      cancelled.current.delete(id);
+      setGenerating(true);
+      patchResult(id, { generationParams: paramsSnapshot, status: "pending" });
+      try {
+        const result = await generateOne({
+          config,
+          generationParams: paramsSnapshot,
+          generationSuffix: suffixSnapshot,
+          modelName: candidate.name,
+          onDisposer: (taskId, dispose) => {
+            disposers.current.set(taskId, dispose);
+          },
+          onPending: (taskId) => {
+            if (!cancelled.current.has(id)) {
+              patchResult(id, { generationParams: paramsSnapshot, status: "pending", taskId });
+            }
+          },
+          preset,
+          promptNote,
+          workflowId,
+        });
+        if (!cancelled.current.has(id)) {
+          patchResult(id, result);
+        }
+      } catch (error) {
+        if (!cancelled.current.has(id) && !(error instanceof LibraryTaskCancelledError)) {
+          patchResult(id, { error: errorMessage(error), status: "failed" });
+        }
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [catalog, config, generating, generationParams, modelSelection.model, patchResult, promptNote],
+  );
 
   /** 单条取消只对本地工作流通道生效（远端通道没有可取消的任务行）。 */
   const cancelOne = useCallback(
@@ -305,6 +364,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   );
 
   return {
+    batchError,
     cancelOne,
     catalog,
     clearAll,
@@ -319,6 +379,7 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
     promptNote,
     query,
     results,
+    retryOne,
     selectAll,
     selectVisible: selection.selectAll,
     selectedIds: selection.selected,

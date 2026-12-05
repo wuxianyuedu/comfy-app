@@ -11,7 +11,7 @@ import { useMemo } from "react";
 import { SettingsShell } from "~/components/settings/SettingsShell";
 import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
 import { Button } from "~/components/ui/button";
-import { Alert, AlertAction, AlertDescription } from "~/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import type { Section, ReadySettingsPageController } from "./hooks/use-settings-page";
 
@@ -112,6 +112,26 @@ export function SettingsPageView({
             >
               {c.flash.text}
             </div>
+          )}
+
+          {/* 保存失败：常驻一档（#6114）——不再塞进 3.5s 自动消失的 flash。 */}
+          {c.saveError !== null && (
+            <Alert className="mb-4 flex items-start gap-3 px-4 py-2 text-sm" variant="danger">
+              <div className="min-w-0 flex-1">
+                <AlertTitle>保存失败</AlertTitle>
+                <AlertDescription className="text-sm wrap-break-word">
+                  {c.saveError}
+                </AlertDescription>
+              </div>
+              <AlertAction className="static flex shrink-0 gap-1.5">
+                <Button onClick={c.retrySave} size="xs" variant="outline">
+                  重试保存
+                </Button>
+                <Button onClick={c.dismissSaveError} size="xs" variant="ghost">
+                  关闭
+                </Button>
+              </AlertAction>
+            </Alert>
           )}
 
           {/* 读取失败但界面可用（有兜底草稿）：非阻塞提示条 + 重试出口。

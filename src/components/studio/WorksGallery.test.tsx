@@ -287,11 +287,21 @@ describe("WorksGallery 删除确认", () => {
 });
 
 describe("WorksGallery 空态与加载态", () => {
-  it("一条项目都没有：给空态，而不是只剩一个标题", () => {
-    renderWith({ projects: [] });
+  it("一条项目都没有：给空态 + 可点的「新建创作」（#6104）", () => {
+    const onOpenTask = vi.fn();
+    controllerMock.mockReturnValue(controller());
+    render(
+      <ToastProvider>
+        <WorksGallery onOpenTask={onOpenTask} />
+      </ToastProvider>,
+    );
     expect(screen.getByText("还没有画布项目")).toBeInTheDocument();
     // 列表那一节的小标题（「画布项目 (N)」）在这档下不该在。
     expect(screen.queryByRole("heading", { name: /画布项目/ })).toBeNull();
+    const creates = screen.getAllByRole("button", { name: "新建创作" });
+    // 页头 + 空态各一枚；空态那枚在最后。
+    creates.at(-1)?.click();
+    expect(onOpenTask).toHaveBeenCalledWith("new");
   });
 
   it("首次取数未落定：与真实卡片网格同形的骨架，不是把空列表当成结论", () => {
@@ -318,7 +328,7 @@ describe("WorksGallery 头部动作", () => {
         <WorksGallery onOpenTask={onOpenTask} />
       </ToastProvider>,
     );
-    screen.getByRole("button", { name: "新建创作" }).click();
+    screen.getAllByRole("button", { name: "新建创作" })[0]?.click();
     expect(onOpenTask).toHaveBeenCalledTimes(1);
   });
 });

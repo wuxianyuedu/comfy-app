@@ -56,11 +56,12 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
       params={controller.generationParams ?? {}}
     />
   ),
-  renderResult: ({ onAddToLibrary, onCancel, preset, result }) => (
+  renderResult: ({ onAddToLibrary, onCancel, onRetry, preset, result }) => (
     <EffectResultCard
       id={preset.id}
       onAddToLibrary={onAddToLibrary}
       onCancel={onCancel}
+      onRetry={onRetry}
       preset={preset}
       result={result}
     />

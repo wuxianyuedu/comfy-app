@@ -1,5 +1,6 @@
 "use client";
 
+import { emitAppEvent } from "~/lib/app-events";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countAfterPage } from "~/lib/page-window";
 import { FileText } from "lucide-react";
@@ -197,6 +198,43 @@ const PANEL_WIDTH = modalWidth("w-6xl");
 /* 面板关闭时喂给分页/布局 memo 的稳定空数组（引用恒定，memo 据此不随
  * header.filteredLogs 每 2s 变化而重算整页前缀和）。 */
 const NO_LOG_ENTRIES: Array<LogEntry> = [];
+
+/** 日志面板的空态（#6104）：三种「为什么空」各配一个出口；抽出来避免函数体超 400 行。 */
+function LogEmptyState({
+  description,
+  isFilteredEmpty,
+  onClearFilters,
+  onOpenComfyui,
+  rawLogCount,
+  total,
+}: {
+  description: string | undefined;
+  isFilteredEmpty: boolean;
+  onClearFilters: () => void;
+  onOpenComfyui: () => void;
+  rawLogCount: number;
+  total: number;
+}) {
+  return (
+    <EmptyState
+      action={
+        isFilteredEmpty ? (
+          <Button onClick={onClearFilters} size="sm" variant="outline">
+            清空筛选
+          </Button>
+        ) : rawLogCount === 0 ? (
+          <Button onClick={onOpenComfyui} size="sm" variant="outline">
+            去 ComfyUI 页
+          </Button>
+        ) : undefined
+      }
+      description={description}
+      icon={FileText}
+      title={total === 0 ? (rawLogCount === 0 ? "暂无日志" : "没有匹配的日志") : "本页无内容"}
+      variant="panel"
+    />
+  );
+}
 
 export function LogPanel() {
   const {
@@ -421,7 +459,7 @@ export function LogPanel() {
   const emptyDescription =
     total === 0
       ? rawLogCount === 0
-        ? "当前还没有采集到应用日志。"
+        ? "当前还没有采集到应用日志。去 ComfyUI 页跑一条任务，或启动一次服务后再回来。"
         : `当前范围：${scopeLabel}。换来源 / 级别或清空搜索再试。`
       : undefined;
 
@@ -502,20 +540,16 @@ export function LogPanel() {
             }}
           >
             {pageLogs.length === 0 ? (
-              <EmptyState
-                action={
-                  isFilteredEmpty ? (
-                    <Button onClick={clearFilters} size="sm" variant="outline">
-                      清空筛选
-                    </Button>
-                  ) : undefined
-                }
+              <LogEmptyState
                 description={emptyDescription}
-                icon={FileText}
-                title={
-                  total === 0 ? (rawLogCount === 0 ? "暂无日志" : "没有匹配的日志") : "本页无内容"
-                }
-                variant="panel"
+                isFilteredEmpty={isFilteredEmpty}
+                onClearFilters={clearFilters}
+                onOpenComfyui={() => {
+                  emitAppEvent("workspace:navigate", { view: "comfyui" });
+                  setIsOpen(false);
+                }}
+                rawLogCount={rawLogCount}
+                total={total}
               />
             ) : (
               /* 虚拟窗口：外层撑出**估算总高**（滚动条长度与真实内容一致），

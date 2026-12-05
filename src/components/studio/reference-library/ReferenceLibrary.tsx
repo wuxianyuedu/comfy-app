@@ -201,9 +201,9 @@ export function ReferenceLibrary() {
               上一页
             </Button>
             <span className="text-ink-faint text-xs">
-              第 {c.page + 1} 页 · 本页 {c.total} 条
+              第 {c.page + 1} / {c.totalPages} 页 · 共 {c.total} 条
             </span>
-            <Button disabled={c.total < 60} onClick={c.nextPage} size="xs" variant="outline">
+            <Button disabled={!c.hasMore} onClick={c.nextPage} size="xs" variant="outline">
               下一页
             </Button>
           </div>

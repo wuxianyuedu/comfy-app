@@ -11,6 +11,8 @@ import type { UpdateGroup } from "~/lib/update-check-client";
 
 export type UpdateCheckState = {
   applyResult: (groups: Array<UpdateGroup>, dirty: boolean) => void;
+  /** 是否**至少完成过一次**检测（#6116）：区分「没查过」与「查过且无问题」。 */
+  checked: boolean;
   /** 手动检测进行中标记（避免连点） */
   checking: boolean;
   clearDirty: () => void;
@@ -41,6 +43,7 @@ let checkingInFlight: Promise<boolean> | null = null;
 
 export const useUpdateCheckStore = create<UpdateCheckState>((set) => ({
   enabled: true,
+  checked: false,
   dirty: false,
   groups: [],
   checking: false,
@@ -49,7 +52,7 @@ export const useUpdateCheckStore = create<UpdateCheckState>((set) => ({
     set({ enabled: value });
   },
   applyResult: (groups, dirty) => {
-    set({ groups, dirty });
+    set({ checked: true, groups, dirty });
   },
   setChecking: (value) => {
     set({ checking: value });

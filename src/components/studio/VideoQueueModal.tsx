@@ -54,12 +54,19 @@ function statusMetaFor(status: string): StatusMeta {
 
 export type VideoQueueModalProps = {
   onClose: () => void;
+  /** 空态出口：去创作台的视频模式生成一条。 */
+  onOpenCreateVideo?: () => void;
   /** 点某个片段时调用 —— 让父级打开它的详情视图。 */
   onOpenTask?: (taskId: string) => void;
   open: boolean;
 };
 
-export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalProps) {
+export function VideoQueueModal({
+  open,
+  onClose,
+  onOpenCreateVideo,
+  onOpenTask,
+}: VideoQueueModalProps) {
   const [tasks, setTasks] = useState<Array<VideoTask>>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -200,7 +207,14 @@ export function VideoQueueModal({ open, onClose, onOpenTask }: VideoQueueModalPr
                 </div>
               ) : tasks.length === 0 ? (
                 <EmptyState
-                  description="本队列只显示已提交的 VIDEO 任务；新视频请到创作台『视频』模式生成。"
+                  action={
+                    onOpenCreateVideo === undefined ? undefined : (
+                      <Button onClick={onOpenCreateVideo} size="sm" variant="primary-solid">
+                        去创作台生成视频
+                      </Button>
+                    )
+                  }
+                  description="本队列只显示已提交的 VIDEO 任务。"
                   title="暂无视频生成任务"
                   variant="panel"
                 />

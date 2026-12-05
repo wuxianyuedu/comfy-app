@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
 import { errorText } from "~/lib/error-message";
+import { ceilDiv } from "~/lib/page-window";
 import { artifactUrl } from "~/lib/media/output-layout";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
@@ -36,6 +37,18 @@ export function referenceLibraryEmptyState(query: string): { hint: string; title
 
 const PAGE_SIZE = 60;
 const SEARCH_DEBOUNCE_MS = 250;
+
+/** 分页派生（#6115）：总页数 / 还有没有下一页只看**总条数**，不看本页满不满。 */
+export function referencePagination(
+  total: number,
+  page: number,
+  pageSize = PAGE_SIZE,
+): { hasMore: boolean; totalPages: number } {
+  return {
+    hasMore: (page + 1) * pageSize < total,
+    totalPages: Math.max(1, ceilDiv(total, pageSize)),
+  };
+}
 
 export type ReferenceKind = "pose" | "costume" | "portrait";
 
@@ -67,6 +80,8 @@ export type ReferenceLibraryController = {
   error: string | null;
   generate: () => Promise<void>;
   generating: boolean;
+  /** 还有下一页（末页即 false）。 */
+  hasMore: boolean;
   items: Array<ReferenceItem>;
   kind: ReferenceKind;
   kinds: ReadonlyArray<{ key: ReferenceKind; label: string }>;
@@ -89,7 +104,10 @@ export type ReferenceLibraryController = {
   setQ: (q: string) => void;
   /** 三槽当前选中（按 role 索引）。 */
   slots: Partial<Record<ReferenceRole, ReferenceSlot>>;
+  /** 当前筛选下的**总条数**（不是本页条数）。 */
   total: number;
+  /** 总页数（空库按 1 页展示）。 */
+  totalPages: number;
 };
 
 function readSource(item: ReferenceItem): ReferenceKind | null {
@@ -162,9 +180,13 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     setQState(next);
     setPage(0);
   }, []);
+  const total = listQ.data?.total ?? 0;
+  const { hasMore, totalPages } = referencePagination(total, page);
   const nextPage = useCallback(() => {
-    setPage((p) => p + 1);
-  }, []);
+    if (hasMore) {
+      setPage((p) => p + 1);
+    }
+  }, [hasMore]);
   const prevPage = useCallback(() => {
     setPage((p) => Math.max(0, p - 1));
   }, []);
@@ -264,9 +286,11 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     revealDataDir,
     revealing: revealMutation.isPending,
     resultPath,
+    hasMore,
     setKind,
     setQ,
     slots,
-    total: items.length,
+    total,
+    totalPages,
   };
 }

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   const clearAll = vi.fn();
   const copy = vi.fn();
   const generate = vi.fn();
+  const retryOne = vi.fn();
   const selectAll = vi.fn();
   const selectVisible = vi.fn();
   const setPromptNote = vi.fn();
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => {
     },
   ];
   const controller = {
+    batchError: "",
     cancelOne,
     catalog: { resolveCandidate: () => null },
     clearAll,
@@ -46,12 +48,14 @@ const mocks = vi.hoisted(() => {
     generationParams: {},
     modelSelection: { mode: "T2I", model: "wf::1" },
     notice: "",
+    retryOne,
     prompt: "prefix, first prompt",
     promptNote: "",
     query: "",
     results: {} as Record<
       string,
       {
+        error?: string;
         prompt?: string;
         status: "pending" | "cancelling" | "cancelled" | "done" | "failed";
         taskId?: string;
@@ -75,6 +79,7 @@ const mocks = vi.hoisted(() => {
     copy,
     generate,
     presets,
+    retryOne,
     selectAll,
     selectVisible,
     setPromptNote,
@@ -144,6 +149,15 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(mocks.generate).toHaveBeenCalledTimes(1);
   });
 
+  it("未勾选时把 emptyHint 渲染在界面上，批量生图禁用（#6104）", () => {
+    mocks.controller.selectedIds = [];
+    mocks.controller.selectedPresets = [];
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+
+    expect(screen.getByText("先选一件")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "批量生图（0）" })).toBeDisabled();
+  });
+
   it("本地通道结果把 taskId 送进入库弹窗", () => {
     mocks.controller.results = {
       first: { status: "done", taskId: "task-local", url: "https://example.test/a.png" },
@@ -164,6 +178,38 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     const dialog = screen.getByTestId("add-to-library");
     expect(dialog.dataset.candidate).toBe("https://example.test/b.png");
     expect(dialog.dataset.taskId).toBe("");
+  });
+
+  it("失败卡按单条重试：默认分支调 retryOne，不再重跑整批（#6113）", () => {
+    mocks.controller.results = { first: { error: "超时", status: "failed" } };
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    fireEvent.click(screen.getByRole("button", { name: "按同配方重试" }));
+    expect(mocks.retryOne).toHaveBeenCalledWith("first");
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it("自定义 renderResult 也拿到单条 onRetry（特效库同形，#6113）", () => {
+    mocks.controller.results = { first: { error: "超时", status: "failed" } };
+    const customConfig = {
+      ...config,
+      renderResult: ({ onRetry }: { onRetry?: () => void }) => (
+        <button onClick={onRetry} type="button">
+          自定义重试
+        </button>
+      ),
+    };
+    render(<ResearchLibraryView config={customConfig} controller={mocks.controller} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "自定义重试" })[0]!);
+    expect(mocks.retryOne).toHaveBeenCalledWith("first");
+  });
+
+  it("整批失败单独一档：显示原因 + 重试（#6113）", () => {
+    mocks.controller.batchError = "调度失败";
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    expect(screen.getByText(/批量生成失败：调度失败/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
+    mocks.controller.batchError = "";
   });
 
   it("结果卡的两个动作名都把可见文字包含进去（WCAG 2.5.3 label in name）", () => {
