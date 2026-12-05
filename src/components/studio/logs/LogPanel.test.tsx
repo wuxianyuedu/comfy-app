@@ -544,13 +544,14 @@ describe("LogPanel 日志面板", () => {
     expect(allButton().textContent).toContain("1");
   });
 
-  it("尚无日志时明确说明还没有采集到日志，不提供筛选清空动作", () => {
+  it("尚无日志时说明原因，并给可点的「去 ComfyUI 页」（#6104）", () => {
     render(<LogPanel />);
 
     expect(screen.getByText("暂无日志")).toBeInTheDocument();
-    expect(screen.getByText("当前还没有采集到应用日志。")).toBeInTheDocument();
+    expect(screen.getByText(/去 ComfyUI 页跑一条任务/)).toBeInTheDocument();
     expect(screen.queryByText("没有匹配的日志")).toBeNull();
     expect(screen.queryByRole("button", { name: "清空筛选" })).toBeNull();
+    expect(screen.getByRole("button", { name: "去 ComfyUI 页" })).toBeInTheDocument();
   });
 
   it("筛选无结果时说明当前范围与下一步，不再把有日志说成尚未采集", async () => {

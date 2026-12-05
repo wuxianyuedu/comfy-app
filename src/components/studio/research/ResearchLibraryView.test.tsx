@@ -144,6 +144,15 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(mocks.generate).toHaveBeenCalledTimes(1);
   });
 
+  it("未勾选时把 emptyHint 渲染在界面上，批量生图禁用（#6104）", () => {
+    mocks.controller.selectedIds = [];
+    mocks.controller.selectedPresets = [];
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+
+    expect(screen.getByText("先选一件")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "批量生图（0）" })).toBeDisabled();
+  });
+
   it("本地通道结果把 taskId 送进入库弹窗", () => {
     mocks.controller.results = {
       first: { status: "done", taskId: "task-local", url: "https://example.test/a.png" },

@@ -391,6 +391,10 @@ export default function WorkspacePage() {
           onClose={() => {
             setVideoQueueOpen(false);
           }}
+          onOpenCreateVideo={() => {
+            setVideoQueueOpen(false);
+            navigateTo("workshop");
+          }}
           onOpenTask={() => {
             setVideoQueueOpen(false);
             // 任务详情弹层（HistoryDetailModal）挂在历史视图里 —— 在视频队列

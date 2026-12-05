@@ -70,18 +70,23 @@ describe("WorkflowLibraryList 三态区分", () => {
     expect(screen.getByText(/日志面板/)).toBeInTheDocument();
   });
 
-  it("确实没有工作流：空态说明下一步（导入 / 配置本地目录）", () => {
-    renderList({});
+  it("确实没有工作流：空态说明下一步，并给可点的「导入工作流」（#6104）", () => {
+    const onImport = vi.fn();
+    renderList({ onImport });
 
     expect(screen.getByText("还没有工作流")).toBeInTheDocument();
-    expect(screen.getByText(/导入工作流|配置本地工作流目录/)).toBeInTheDocument();
+    expect(screen.getByText(/导入 JSON|配置本地工作流目录/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "导入工作流" }));
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("搜索无结果：空态改为「未找到匹配的工作流」，并提示清空搜索", () => {
-    renderList({ search: "不存在的名字" });
+  it("搜索无结果：空态改为「未找到匹配的工作流」，并给可点的「清空搜索」（#6104）", () => {
+    const onSearchChange = vi.fn();
+    renderList({ onSearchChange, search: "不存在的名字" });
 
     expect(screen.getByText("未找到匹配的工作流")).toBeInTheDocument();
-    expect(screen.getByText(/清空搜索框/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索条件" }));
+    expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
   it("有数据时不渲染任何空态", () => {

@@ -34,6 +34,7 @@ import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
 import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
+import { WorkflowListEmptyState } from "./WorkflowListEmptyState";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
@@ -78,6 +79,8 @@ type WorkflowLibraryListProps = {
   onDragLeave?: DragEventHandler<HTMLDivElement>;
   onDragOver?: DragEventHandler<HTMLDivElement>;
   onDrop?: DragEventHandler<HTMLDivElement>;
+  /** 空态出口：打开导入工作流面板（与页头同一动作）。 */
+  onImport?: () => void;
   onLoadPending?: (pending: PendingRow) => void;
   onRefresh?: () => void;
   onSearchChange: (value: string) => void;
@@ -511,6 +514,7 @@ export function WorkflowLibraryList({
   onDragEnter,
   onDragLeave,
   onDrop,
+  onImport,
   fileErr = null,
   pendingLoading = {},
 }: WorkflowLibraryListProps) {
@@ -793,15 +797,11 @@ export function WorkflowLibraryList({
             variant="error"
           />
         ) : empty ? (
-          <EmptyState
-            description={
-              search
-                ? "换个关键词，或清空搜索框看全部。"
-                : (localRootsHint ??
-                  "点右上角「导入工作流」粘贴 JSON，或在设置里配置本地工作流目录后自动扫描。")
-            }
-            minHeightClass="min-h-40"
-            title={search ? "未找到匹配的工作流" : "还没有工作流"}
+          <WorkflowListEmptyState
+            localRootsHint={localRootsHint}
+            onImport={onImport}
+            onSearchChange={onSearchChange}
+            search={search}
           />
         ) : viewMode === "grid" ? (
           <WorkflowGridView

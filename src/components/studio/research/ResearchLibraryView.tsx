@@ -311,6 +311,9 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 <p className="text-muted-foreground text-xs">
                   {c.selectedPresets.map((preset) => preset.name).join(" · ")}
                 </p>
+                {c.selectedPresets.length === 0 && (
+                  <p className="text-warning-strong mt-1 text-xs">{config.emptyHint}</p>
+                )}
               </div>
               <Button
                 disabled={c.prompt === ""}
