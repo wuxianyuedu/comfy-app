@@ -2652,6 +2652,13 @@
   （原生控件播放 / 进度 / 音量 / 全屏，标题带尺寸与时长，可缩放 / 拖拽平移，Esc 关闭）。
   ⑦ 身份类长文本（卡片「分类 · 子目录」、目录树的分类名与目录名）被截断时悬停出全文
   （`TruncatedText`，不用原生 `title`）；本屏行内图标统一 16px，空态图标保持基元 32px（#5929）。
+  ⑧ 批量动作（多选移动 / 删除，#5811 / #6060 / #6061）沿用既定口径：**串行逐条**（桌面壳
+  SQLite 单写者，不 N 条并发、无并发上限问题）+ **逐条点名失败**（id + 名称 + 原因）+
+  **结果条**（成功数 + 失败明细，`AssetBatchReport`）+ **在飞期间不能重复提交**
+  （`ConfirmDialog` `pending` + `useReentrancyLock` 单飞，批量删除 `removingMany`）。
+  批量删除 `ConfirmDialog` 传 `pending`、在飞 `onConfirm` no-op；失败项不当作已删；
+  未来若补服务端 `asset.batchUpdateSubdir` / `asset.batchDelete`（事务 + 逐条成败回报）
+  再切换，但不破坏上述对外语义。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
   `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-04）、
