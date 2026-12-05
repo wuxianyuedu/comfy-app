@@ -1,4 +1,4 @@
-// 系列组织者的键盘可达性（#5947）：六处可编辑 input 都要有可见焦点环与 24px 触控高度。
+// 系列组织者的键盘可达性（#5947）：六处基础可编辑 input + 集级元数据两格都要有可见焦点环与 24px 触控高度。
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -44,10 +44,10 @@ vi.mock("./ProjectActivityPanel", () => ({ ProjectActivityPanel: () => null }));
 afterEach(cleanup);
 
 describe("SeriesOrganizer 的焦点环与触控目标（#5947）", () => {
-  it("六处可编辑 input 都有 focus-visible 环与 min-h-6", () => {
+  it("六处可编辑 input + 集级简介/封面两格都有 focus-visible 环与 min-h-6", () => {
     const { container } = render(<SeriesOrganizer />);
     const inputs = [...container.querySelectorAll("input")];
-    expect(inputs).toHaveLength(6);
+    expect(inputs).toHaveLength(8);
 
     for (const input of inputs) {
       expect(input.className).toContain("focus-visible:ring-2");

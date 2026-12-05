@@ -45,26 +45,30 @@ function EpisodeMetaEditor({
     <div className="border-border mt-1.5 flex flex-col gap-1.5 rounded-lg border border-dashed p-2">
       <Input
         aria-label="集简介"
-        className="h-7 text-xs"
+        className="focus-visible:ring-primary-500/50 min-h-6 text-xs focus-visible:ring-2"
         onBlur={(ev) => {
           if (ev.target.value !== synopsis) {
             onSave({ synopsis: ev.target.value });
           }
         }}
-        onChange={(ev) => setSyn(ev.target.value)}
+        onChange={(ev) => {
+          setSyn(ev.target.value);
+        }}
         placeholder="集简介（synopsis）"
         value={syn}
       />
       <Input
         aria-label="集封面"
-        className="h-7 text-xs"
+        className="focus-visible:ring-primary-500/50 min-h-6 text-xs focus-visible:ring-2"
         onBlur={(ev) => {
           const next = ev.target.value.trim() === "" ? null : ev.target.value.trim();
           if (next !== (coverUrl ?? null)) {
             onSave({ coverUrl: next });
           }
         }}
-        onChange={(ev) => setCover(ev.target.value)}
+        onChange={(ev) => {
+          setCover(ev.target.value);
+        }}
         placeholder="集封面（coverUrl，留空用缺省）"
         value={cover}
       />
@@ -301,9 +305,11 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                 </Button>
                 <div className="basis-full">
                   <EpisodeMetaEditor
-                    coverUrl={e.coverUrl}
-                    onSave={(patch) => c.updateEpisodeMeta(e.id, patch)}
-                    synopsis={e.synopsis}
+                    coverUrl={e.coverUrl ?? null}
+                    onSave={(patch) => {
+                      c.updateEpisodeMeta(e.id, patch);
+                    }}
+                    synopsis={e.synopsis ?? ""}
                   />
                 </div>
               </div>
