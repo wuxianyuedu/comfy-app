@@ -1,0 +1,3 @@
+## Added
+
+- **FR-SR-05 剧集元数据与导出（#2821）**：新增 `series.exportDeliveryManifest({ seasonId })` —— 逐集（`episodeNumber` 升序，`projectId` → `filmRepository.findByProjectId` 成片）聚合 `{ title, synopsis, coverUrl, filmPath, resolution(film.size), durationSec(sum shot.duration / framesPerShot÷fps), fileSizeBytes(fs.stat 不需 ffprobe), subtitleFile(同源 SRT) }`，缺字段 `null` 不臆造，`seasonId` 归属校验；`filmRepository.findByProjectId`；`series.updateEpisode` 支持 `coverUrl`；`SeriesOrganizer` 剧集面板补集级 `synopsis` / `coverUrl` 编辑 +「导出交付清单」下载（`runAsyncAction` + `downloadJson`）；封面缺省回落集行 coverUrl → `series.exportDeliveryManifest` 再回落第一镜关键帧；真对白字幕轨已同源（`Shot.dialogue`，回退 `heading||prompt`，`film.subtitleOn`，改 `dialogue` 重合成即更新，FR-SR-05 ③）。同批 `tests/trpc-surface-executors` 执行者 + 消费方两格、`docs/product` FR-SR-05 同步。

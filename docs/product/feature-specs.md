@@ -2281,13 +2281,15 @@
 
 #### FR-SR-05 剧集元数据与导出（交付清单）
 
-- 状态：集级 `delivery` 列 + 只读 JSON/SRT 导出已上线（ISSUE #5217）；同源 SRT 的多语派生与语版清单已上线（#5280）；界面导出按钮待接。
+- 状态：集级 `delivery` 列 + 只读 JSON/SRT 导出已上线（ISSUE #5217）；同源 SRT 的多语派生与语版清单已上线（#5280）；剧集级交付清单 `series.exportDeliveryManifest` + 界面导出按钮 + 集级简介 / 封面编辑已上线（#2821）。
 - 需求：每集有标题 / 简介 / 封面 / 字幕，并能导出一份**交付清单**。
 - 行为与验收：① 导出清单逐集列出：成片路径、镜头版本、字幕 stem、封面与简介；
-  ② 封面可指定，缺省回落集行 coverUrl（空串也有确定行为）；
-  ③ 字幕文件与成片同源（清单只记 stem，`generated/films/<stem>.srt` 现读，改了字幕重新合成即生效）。
-- 落点（现状）：`episode.delivery` 列 + `series.updateEpisode` 写入 +
-  `GET /api/episodes/[id]/delivery` 只读导出（`src/lib/production/delivery-manifest.ts`），
+  `series.exportDeliveryManifest({ seasonId })` 逐集（`episodeNumber` 升序，取 `projectId` → `filmRepository.findByProjectId` 成片）聚合 `{ title, synopsis, coverUrl, filmPath, resolution(film.size), durationSec(best-effort：sum shot.duration / framesPerShot÷fps), fileSizeBytes(fs.stat，不需 ffprobe), subtitleFile(同源 SRT) }`，**缺的字段 null 不臆造**，`seasonId` 归属校验；界面「导出交付清单」下载 JSON；
+  ② 封面可指定（`episode.coverUrl`，`series.updateEpisode` 可写），缺省回落集行 coverUrl（空串也有确定行为）；`series.exportDeliveryManifest` 在 `delivery.coverUrl` 与集行 coverUrl 皆空时回落第一镜关键帧（`filmShot.params.firstFrame` / `inputImage`），不指定时确定有默认；
+  ③ 字幕来自 `Shot.dialogue` 真对白（缺则回退 `heading||prompt`，`subtitleTextOf` 唯一取法），与成片同源（`film.subtitleOn` 时烧录 + 同份整片 SRT；清单只记 stem，`generated/films/<stem>.srt` 现读，改 `dialogue` 重新合成即更新）。
+- 落点（现状）：`episode.delivery` 列 + `series.updateEpisode` 写入（含 `coverUrl` / `synopsis`）+
+  `series.exportDeliveryManifest`（`src/server/film/episode-delivery.ts` + `src/lib/production/delivery-manifest.ts`）+
+  `GET /api/episodes/[id]/delivery` 只读导出，
   成片落 `generated/films/<id>.mp4`（`src/server/film/compose-film.ts`）
 
 ---

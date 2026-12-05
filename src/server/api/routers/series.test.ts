@@ -644,3 +644,36 @@ describe("series asset entities（#5215）", () => {
     await expect(otherCaller().seriesAssets({ seriesId: s.id })).rejects.toThrow(/无权操作/);
   });
 });
+
+describe("FR-SR-05 剧集交付清单导出（ISSUE #2821）", () => {
+  it("series.exportDeliveryManifest 逐集返回清单；缺成片字段 null，不臆造", async () => {
+    const caller = userCaller();
+    const s = await addSeries(caller, "交付");
+    const se = await addSeason(s.id, caller);
+    const ep = await addEpisode(se.id, caller);
+    await caller.updateEpisode({
+      id: ep.id,
+      synopsis: "一句简介",
+      coverUrl: "/api/generated/cover.png",
+    });
+    const res = await caller.exportDeliveryManifest({ seasonId: se.id });
+    expect(res.episodes).toHaveLength(1);
+    const first = res.episodes[0]!;
+    expect(first.episodeId).toBe(ep.id);
+    expect(first.synopsis).toBe("一句简介");
+    expect(first.coverUrl).toBe("/api/generated/cover.png");
+    expect(first.filmPath).toBeNull();
+    expect(first.fileSizeBytes).toBeNull();
+    expect(first.durationSec).toBeNull();
+    expect(first.subtitleFile).toBeNull();
+    expect(first.resolution).toBeNull();
+  });
+
+  it("exportDeliveryManifest 非拥有者 FORBIDDEN；季不存在 NOT_FOUND", async () => {
+    const caller = userCaller();
+    const s = await addSeries(caller, "S");
+    const se = await addSeason(s.id, caller);
+    await expect(otherCaller().exportDeliveryManifest({ seasonId: se.id })).rejects.toThrow();
+    await expect(caller.exportDeliveryManifest({ seasonId: "nope" })).rejects.toThrow(/季不存在/);
+  });
+});

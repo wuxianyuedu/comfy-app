@@ -8,6 +8,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { textHandler } from "~/lib/form-props";
@@ -20,6 +21,49 @@ type SeriesOrganizerProps = {
   /** 当前项目 id（来自 workspace 的活跃项目）。提供时展示「本项目归属」并支持一键归入某集。 */
   projectId?: string;
 };
+
+/** 集级元数据编辑（FR-SR-05：简介 + 封面；title 在上方行内已改）。纯视图，变更走 `updateEpisodeMeta`。 */
+function EpisodeMetaEditor({
+  coverUrl,
+  onSave,
+  synopsis,
+}: {
+  coverUrl: string | null;
+  onSave: (patch: { coverUrl?: string | null; synopsis?: string }) => void;
+  synopsis: string;
+}) {
+  const [syn, setSyn] = useState(synopsis);
+  const [cover, setCover] = useState(coverUrl ?? "");
+  return (
+    <div className="border-border mt-1.5 flex flex-col gap-1.5 rounded-lg border border-dashed p-2">
+      <Input
+        aria-label="集简介"
+        className="h-7 text-xs"
+        onBlur={(ev) => {
+          if (ev.target.value !== synopsis) {
+            onSave({ synopsis: ev.target.value });
+          }
+        }}
+        onChange={(ev) => setSyn(ev.target.value)}
+        placeholder="集简介（synopsis）"
+        value={syn}
+      />
+      <Input
+        aria-label="集封面"
+        className="h-7 text-xs"
+        onBlur={(ev) => {
+          const next = ev.target.value.trim() === "" ? null : ev.target.value.trim();
+          if (next !== (coverUrl ?? null)) {
+            onSave({ coverUrl: next });
+          }
+        }}
+        onChange={(ev) => setCover(ev.target.value)}
+        placeholder="集封面（coverUrl，留空用缺省）"
+        value={cover}
+      />
+    </div>
+  );
+}
 
 export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
   const c = useSeriesOrganizer(projectId);
@@ -200,7 +244,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
             {c.episodes?.map((e) => (
               <div
                 className={cn(
-                  "group flex items-center gap-2 rounded-lg border px-2 py-1.5",
+                  "group flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5",
                   c.episodeId === e.id ? "border-border-strong bg-surface-2" : "border-border",
                 )}
                 key={e.id}
@@ -248,9 +292,28 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
                 >
                   删除
                 </Button>
+                <div className="basis-full">
+                  <EpisodeMetaEditor
+                    coverUrl={e.coverUrl}
+                    onSave={(patch) => c.updateEpisodeMeta(e.id, patch)}
+                    synopsis={e.synopsis}
+                  />
+                </div>
               </div>
             ))}
           </div>
+          {/* FR-SR-05 ①：导出本季剧集交付清单（逐集成片 / 时长 / 分辨率 / 大小 / 字幕） */}
+          <Button
+            className="h-8"
+            onClick={() => {
+              if (c.seasonId !== null && c.seasonId !== "") {
+                void c.exportDeliveryManifest(c.seasonId);
+              }
+            }}
+            variant="outline"
+          >
+            导出交付清单
+          </Button>
           <div className="flex items-center gap-2">
             <input
               className="border-border bg-surface-1 flex-1 rounded-lg border px-2 py-1 text-sm outline-none"
