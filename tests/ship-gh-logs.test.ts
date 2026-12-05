@@ -619,6 +619,15 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
           })}`,
         };
       }
+      /* ISSUE #6138：按需派发要的**预合并 sha** 从这里读（本地 HEAD 与它同树不同 sha）。 */
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { head: { sha: "c".repeat(40) }, number: 3195 } })}`,
+        };
+      }
       if (key.includes("get-files")) {
         return {
           error: null,
@@ -717,7 +726,10 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
       onDemand: { intervalMs: 1, maxMs: 10_000, sleep: () => Promise.resolve() },
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(io.calls).toHaveLength(0);
+    /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha（PR 的预合并 sha），
+     * 所以 dry-run 允许一次只读的 `get-pull`；写动作一个都不许有 —— 判的是这一条。 */
+    expect(io.calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
+    expect(io.calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
     expect(r.text).toContain("--dry-run 计划：cnb build start-build");
     expect(r.text).toContain("api_trigger_ga_logs");
   });
