@@ -21,6 +21,8 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { Skeleton } from "~/components/ui/skeleton";
+import { Spinner } from "~/components/ui/spinner";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 import { SelectChip } from "~/components/ui/select-chip";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
@@ -78,6 +80,24 @@ export function AddToAssetLibraryDialog({
     : (task ?? candidate ?? (taskId === null ? null : { id: taskId }));
   const canSubmit =
     target !== null && (scope === "public" || (projectId !== "" && activeProject !== null));
+
+  /* 入库对象摘要（#5983 P1-a）：这是一次写库动作，确认前得让用户核对「存的到底是哪几张」。
+   * 单条给「工作流名 + 产物数」，批量给前 3 条工作流名 +「等」+ 共 N 条 + 预计入库张数。 */
+  const singleName =
+    task?.workflowName ?? (candidate === null ? "" : (candidate.workflowName ?? ""));
+  const singleImages = task?.outputCount ?? 0;
+  const previewNames = batchTasks.slice(0, 3).map((item) => item.workflowName);
+  const batchImages = batchTasks.reduce((sum, item) => sum + (item.outputCount ?? 0), 0);
+  const targetSummary =
+    target === null
+      ? ""
+      : batchMode
+        ? `${previewNames.join("、")}${batchTasks.length > previewNames.length ? " 等" : ""} · 共 ${batchTasks.length} 条${
+            batchImages > 0 ? ` · 预计入库 ${batchImages} 张` : ""
+          }`
+        : singleName === ""
+          ? ""
+          : `${singleName}${singleImages > 0 ? ` · 预计入库 ${singleImages} 张` : ""}`;
 
   const submit = () => {
     if (target === null || !canSubmit) {
@@ -147,6 +167,15 @@ export function AddToAssetLibraryDialog({
                 ? `把选中的 ${batchTasks.length} 条任务产物沉淀为可复用资产，连同完整生成参数一并保存；逐条汇总成败。`
                 : "把这次生成的产物沉淀为可复用资产，连同完整生成参数一并保存。"}
           </DialogDescription>
+          {targetSummary !== "" && (
+            /* 确认前把「入库的是哪几张」摆到屏上（#5983 P1-a），不只写在按钮标签里。 */
+            <p
+              className="text-ink-body text-2xs bg-subtle rounded-md px-2.5 py-1.5"
+              data-testid="asset-target-summary"
+            >
+              本次入库对象：{targetSummary}
+            </p>
+          )}
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
@@ -206,8 +235,26 @@ export function AddToAssetLibraryDialog({
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              {projectId !== "" && activeProject !== null && (
-                <p className="text-ink-fainter text-2xs">已选：{activeProject.name}</p>
+              {projects.length === 0 ? (
+                /* 「项目资产」在没有可用项目时本是一条死路（canSubmit 因 projectId 为空恒
+                   false、主按钮 disabled 却无解释）——给原因与替代出口（#5983 P1-b）。 */
+                <div className="border-warning/30 bg-warning/10 text-warning-strong flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
+                  <span>当前没有可选项目；可先创建并推送项目，或改选「公共资产」。</span>
+                  <Button
+                    onClick={() => {
+                      setScope("public");
+                    }}
+                    size="xs"
+                    variant="outline"
+                  >
+                    改选公共资产
+                  </Button>
+                </div>
+              ) : (
+                projectId !== "" &&
+                activeProject !== null && (
+                  <p className="text-ink-fainter text-2xs">已选：{activeProject.name}</p>
+                )
               )}
             </div>
           )}
@@ -250,6 +297,21 @@ export function AddToAssetLibraryDialog({
           </p>
         </div>
 
+        {/* 批量入库逐条耗时（#5983 P2-a）：pending 期间给「共 N 条」+ 行内骨架的进展感，
+            不让用户对着「入库中…」猜是卡住还是在跑；结果仍由 onBatchResult 一次汇总。 */}
+        {pending && batchMode && (
+          <div className="flex flex-col gap-1.5 pb-2" data-testid="asset-batch-progress">
+            <p className="text-ink-muted flex items-center gap-2 text-xs">
+              <Spinner className="size-3.5" />
+              正在逐条入库（共 {batchTasks.length} 条）…
+            </p>
+            <div className="flex flex-col gap-1">
+              <Skeleton className="bg-muted h-2 w-full" />
+              <Skeleton className="bg-muted h-2 w-4/5" />
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-end gap-2.5">
           <Button
             className="h-auto rounded-lg px-4 py-1.5"
@@ -265,7 +327,7 @@ export function AddToAssetLibraryDialog({
             onClick={submit}
             size="xs"
           >
-            <FolderPlus aria-hidden data-icon="inline-start" size={14} />
+            <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
             {pending
               ? "入库中…"
               : batchMode
