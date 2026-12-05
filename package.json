@@ -134,6 +134,8 @@
     "ui:overlay-z": "node scripts/gates/check-overlay-z.cjs",
     "ui:overlay-z:report": "node scripts/gates/check-overlay-z.cjs --report",
     "ui:primitives:report": "node scripts/gates/check-ui-primitives.cjs --report",
+    "design:audit": "node scripts/gates/screen-audit.cjs",
+    "design:audit:json": "node scripts/gates/screen-audit.cjs --json",
     "theme:check": "node scripts/gates/check-theme-colors.cjs",
     "theme:brand-soft": "node scripts/gates/brand-soft-surface-uses.cjs",
     "theme:brand-soft:report": "node scripts/gates/brand-soft-surface-uses.cjs --report",
