@@ -252,6 +252,19 @@ export function splitByRegion(findings, wanted) {
 }
 
 /**
+ * 文本比较（代码点序，**与语言环境无关**）。
+ *
+ * 跨机器的排序不能靠 `localeCompare`：CI 的默认 locale 与本机不同时，同一份读数会排出
+ * 不同顺序（PR 上就这样红过一次 —— 本地绿、CI 红，红的那条恰恰是「排序顺序」）。
+ *
+ * @param {string} a
+ * @param {string} b
+ */
+export function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
  * 跨屏归并外壳候选：同一个键在 N 屏都出现 ⇒ 一条 + 那串屏名。
  *
  * 与静态层「共享件单列一份」同一口径 —— 否则侧栏上同一处问题会被每一屏各提一次单。
@@ -274,7 +287,7 @@ export function mergeShell(screens) {
       }
     }
   }
-  return [...merged.values()].sort((a, b) => a.key.localeCompare(b.key));
+  return [...merged.values()].sort((a, b) => compareText(a.key, b.key));
 }
 
 /**

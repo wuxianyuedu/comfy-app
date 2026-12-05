@@ -429,7 +429,8 @@ describe("归属拆分与外壳归并", () => {
       { id: "models", shell: [shellFinding, { ...shellFinding, key: "另一处" }] },
       { id: "home", shell: [shellFinding] },
     ]);
-    expect(merged.map((item) => item.key)).toEqual(["另一处", "button|||日志面板"]);
+    // 排序是代码点序（与 locale 无关）：'b' < '另'，所以按钮键在前。
+    expect(merged.map((item) => item.key)).toEqual(["button|||日志面板", "另一处"]);
     expect(merged.find((item) => item.key === "button|||日志面板")?.screens).toEqual([
       "home",
       "models",

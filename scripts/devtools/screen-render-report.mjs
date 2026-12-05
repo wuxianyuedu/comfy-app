@@ -6,7 +6,7 @@
  *
  * ⚠️ 本文件是 `.mjs`（纯 JS 解析）—— **不能写 `export type`**，类型走 JSDoc 注解。
  */
-import { mergeShell } from "./screen-render-derive.mjs";
+import { compareText, mergeShell } from "./screen-render-derive.mjs";
 import { MIN_TARGET_PX } from "./screen-render-probes.mjs";
 
 /**
@@ -34,9 +34,9 @@ export function countBy(candidates, rule) {
  */
 function compareCandidates(a, b) {
   return (
-    String(a.level).localeCompare(String(b.level)) ||
-    String(a.rule).localeCompare(String(b.rule)) ||
-    String(a.path).localeCompare(String(b.path))
+    compareText(String(a.level), String(b.level)) ||
+    compareText(String(a.rule), String(b.rule)) ||
+    compareText(String(a.path), String(b.path))
   );
 }
 
