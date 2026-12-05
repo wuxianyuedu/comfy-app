@@ -1475,7 +1475,9 @@ node scripts/gates/check-design-slop.cjs --update   # 只在「改完代码、�
 8. **空 / 错 / 载三句话**：空态要说三件 —— 这是什么、为什么是空的、下一步做什么
    （`ui/empty-state` 的 `title` / `description` / `action` 正好对应三段，只写 `title`
    等于让用户猜）；错误要说「发生了什么 + 为什么 + 怎么重试」；加载态用与真实内容同形的
-   骨架（`Skeleton`），不用居中转圈替代列表布局。
+   骨架（`Skeleton`），不用居中转圈替代列表布局；**骨架的行列 / 尺寸档必须来自同屏真实内容的同一处定义**
+   （如网格列类、密度 `display`、`estimateHistoryRowHeight`、`gridColsClass`），加载期不显示空态文案、
+   不先打印成品态文案；加载完成后不重排。
 9. **焦点环可见（P0）**：Tab 从头走到尾，每个可交互面都要看得见环；手写
    `outline-none`（裸写与 `focus-visible:outline-none` 两种形态）必须同时给替代环
    （`focus-visible:ring-*` / 边框色变；裸形态也接受 `focus:ring-*`）。

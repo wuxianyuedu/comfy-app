@@ -13,7 +13,7 @@ import { SettingsShell } from "~/components/settings/SettingsShell";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
-import { PageLoading } from "~/components/ui/page-loading";
+import { Skeleton } from "~/components/ui/skeleton";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { cn } from "~/lib/utils";
@@ -39,6 +39,21 @@ export type SettingsViewProps = {
   /** 目标分区已落定后回调（容器据此清空一次性载荷）。 */
   onConsumeSection?: () => void;
 };
+
+function SettingsLoadingSkeleton() {
+  return (
+    <div aria-label="加载设置" className="flex flex-col gap-8 pb-6" role="status">
+      {SETTINGS_SECTIONS.map((section) => (
+        <section className="flex flex-col gap-3" key={section.id}>
+          <Skeleton className="h-5 w-1/3" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+        </section>
+      ))}
+    </div>
+  );
+}
 
 export function SettingsView({ fillHeight, initialSection, onConsumeSection }: SettingsViewProps) {
   const c = useSettingsPage({
@@ -86,9 +101,7 @@ export function SettingsView({ fillHeight, initialSection, onConsumeSection }: S
 
   /* 打开即先渲染「外壳 + 分区导航」，内容区走三态；不再用整屏 loading 挡导航。 */
   if (c.isInitialLoad) {
-    return (
-      <SettingsShell {...frame} fallback={<PageLoading className="bg-bg min-h-[60vh] pb-6" />} />
-    );
+    return <SettingsShell {...frame} fallback={<SettingsLoadingSkeleton />} />;
   }
 
   if (c.hasError) {

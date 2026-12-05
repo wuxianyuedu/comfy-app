@@ -7,7 +7,7 @@ import { HistoryBatchBar } from "./HistoryBatchBar";
 import { HistoryFilterBar } from "./HistoryFilterBar";
 import { HistoryDetailModal } from "./HistoryDetailModal";
 import { HistoryViewControls } from "./HistoryViewControls";
-import { HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
+import { estimateHistoryRowHeight, HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
 /* 加入资产库弹窗（ISSUE #4868）：行上「加入资产库」打开；归属 / 分类选择 +
    入库 mutation 都在弹窗自己的逻辑里，列表只负责开与关。 */
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
@@ -212,8 +212,13 @@ export function HistoryList({
       {c.loading ? (
         /* 骨架屏（ISSUE #4749）：与任务卡同形的占位条。 */
         <div aria-label="加载中" className="flex flex-col gap-3" role="status">
+          {/* 骨架高来自同屏真实行高 `estimateHistoryRowHeight(hoverReveal)`（151/242px），不再写死 `h-24`。 */}
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton className="h-24 rounded-xl" key={i} />
+            <Skeleton
+              className="rounded-xl"
+              key={i}
+              style={{ height: `${estimateHistoryRowHeight(hoverReveal)}px` }}
+            />
           ))}
         </div>
       ) : c.listError !== null && !c.hasLoadedTasks ? (

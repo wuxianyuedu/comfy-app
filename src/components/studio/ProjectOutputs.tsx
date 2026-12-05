@@ -498,7 +498,10 @@ export function ProjectOutputs() {
 
       {/* ── Cover banner ── */}
       <div className="border-primary/20 relative mb-6 h-45 overflow-hidden rounded-2xl border">
-        {cover ? (
+        {loading ? (
+          /* 加载期不打印成品态文案：封面区补 loading 档，与真实 `h-45` 封面同形。 */
+          <Skeleton aria-label="加载封面" className="h-full w-full rounded-none" role="status" />
+        ) : cover ? (
           <MediaThumbnail
             alt=""
             autoPlay
