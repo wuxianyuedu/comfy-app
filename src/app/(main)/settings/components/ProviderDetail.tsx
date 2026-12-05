@@ -170,14 +170,19 @@ export function ProviderDetail({
       name: form.name.trim(),
       baseUrl: form.baseUrl.trim().replace(/\/$/, ""),
       /* 视图里的 JSON 列是 `unknown`（`modelView` 原样下发），写回基线前要按
-       * 同一套解析器收窄一次 —— 与设置页模型弹窗吃的是同一把尺。 */
+       * 同一套解析器收窄一次 —— 与设置页模型弹窗吃的是同一把尺。
+       *
+       * **`apiFormat` 不下发**：视图给的是**生效值**（模型自己的 → 供应商默认），
+       * 而基线只该存「模型自己声明的那一格」。把生效值写回去，等于给每条模型
+       * 钉死一份供应商默认格式 —— 供应商换格式时它不会跟着走，界面上又看不出
+       * 来那份声明是模型自己的还是继承来的。
+       *
+       * 视图下发的 `kind` 是宽 `string`（库列），按词表收窄一次：认不出的那一格
+       * 按文本模型落盘，与模型弹窗的回落口径一致。 */
       models: models.map((model) => ({
         name: model.name,
-        /* 视图下发的 `kind` 是宽 `string`（库列），按词表收窄一次 —— 认不出的
-         * 那一格按文本模型落盘，与模型弹窗的回落口径一致。 */
         kind: isRemoteModelKindValue(model.kind) ? model.kind : "chat",
         enabled: model.enabled,
-        apiFormat: model.apiFormat,
         capabilities: parseCapabilities(model.capabilities),
         contextWindow: model.contextWindow,
         inputTypes: parseInputTypes(model.inputTypes),

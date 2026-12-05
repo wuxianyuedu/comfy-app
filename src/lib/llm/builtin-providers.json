@@ -8,10 +8,12 @@
       "apiFormat": "chat-completions",
       "models": [
         {
-          "name": "agnes-2.5-flash"
+          "name": "agnes-2.5-flash",
+          "kind": "chat"
         },
         {
-          "name": "agnes-2.5-pro-alpha"
+          "name": "agnes-2.5-pro-alpha",
+          "kind": "chat"
         },
         {
           "name": "agnes-video-2.5-flash",
@@ -26,21 +28,20 @@
       "apiFormat": "chat-completions",
       "models": [
         {
-          "name": "gpt-4.1"
+          "name": "gpt-4.1",
+          "kind": "chat"
         },
         {
-          "name": "gpt-4o"
+          "name": "gpt-4o",
+          "kind": "chat"
         },
         {
-          "name": "gpt-4o-mini"
+          "name": "gpt-4o-mini",
+          "kind": "chat"
         },
         {
           "name": "o3",
-          "reasoningLevels": [
-            "low",
-            "medium",
-            "high"
-          ],
+          "reasoningLevels": ["low", "medium", "high"],
           "reasoningParamMapping": {
             "param": "reasoning_effort",
             "values": {
@@ -48,7 +49,8 @@
               "medium": "medium",
               "high": "high"
             }
-          }
+          },
+          "kind": "chat"
         }
       ]
     },
@@ -59,10 +61,12 @@
       "apiFormat": "anthropic-messages",
       "models": [
         {
-          "name": "claude-sonnet-4-5"
+          "name": "claude-sonnet-4-5",
+          "kind": "chat"
         },
         {
-          "name": "claude-haiku-4-5"
+          "name": "claude-haiku-4-5",
+          "kind": "chat"
         }
       ]
     },
@@ -73,10 +77,12 @@
       "apiFormat": "chat-completions",
       "models": [
         {
-          "name": "deepseek-chat"
+          "name": "deepseek-chat",
+          "kind": "chat"
         },
         {
-          "name": "deepseek-reasoner"
+          "name": "deepseek-reasoner",
+          "kind": "chat"
         }
       ]
     }

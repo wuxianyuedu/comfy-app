@@ -64,6 +64,40 @@ describe("预置供应商注册表", () => {
     expect(o3?.reasoningLevels).toEqual(["low", "medium", "high"]);
   });
 
+  /* ISSUE #5880 现场读数：界面上点一次「保存为预置」，每条模型都长出一串
+   * `"outputTypes": []` / `"reasoningLevels": []` —— 界面下发的是解析后的形状，
+   * 而「没配」在那里就是 `[]`。空数组落进基线等于把「没配」写成「配成空」，
+   * 还会把按名字推断出来的窗口 / 输入类型盖掉。 */
+  it("空数组 / null 当「没配」：不落进基线，也不覆盖推断出来的值", () => {
+    const doc = builtinProvidersToDoc([
+      {
+        id: builtinProviderId("t"),
+        name: "T",
+        baseUrl: "https://t.example",
+        apiFormat: "chat-completions",
+        models: [
+          {
+            id: builtinModelId("t", "m"),
+            name: "m",
+            kind: "chat",
+            enabled: true,
+            contextWindow: null,
+            maxOutputTokens: null,
+            inputTypes: ["text"],
+            outputTypes: [],
+            reasoningLevels: [],
+          },
+        ],
+      },
+    ]);
+    const entry = doc.providers[0]?.models[0];
+    expect(entry).toEqual({ name: "m", kind: "chat" });
+    /* 读回来时推断值仍在（窗口按名字推断、输入类型是默认那份） —— 不是被空数组盖成空。 */
+    const back = parseBuiltinProvidersDoc(JSON.parse(JSON.stringify(doc)) as unknown)[0]?.models[0];
+    expect(back?.outputTypes).not.toEqual([]);
+    expect(back?.inputTypes).toEqual(["text"]);
+  });
+
   it("坏条目被丢弃而不是抛（半截文件不该打断整片预置）", () => {
     expect(parseBuiltinProvidersDoc(null)).toEqual([]);
     expect(parseBuiltinProvidersDoc({ providers: "nope" })).toEqual([]);

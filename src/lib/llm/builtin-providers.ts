@@ -173,6 +173,11 @@ function pickKeys(
   return out;
 }
 
+/** 「这一格没配」：`undefined` / `null` / 空数组，都不该落进基线文件。 */
+function isEmptyField(value: unknown): boolean {
+  return value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+}
+
 /** 按名把一格从源写进目标（`out` 与 `source` 同类，不做整对象断言）。 */
 function assignField<T>(out: T, source: T, key: Exclude<keyof T, "id">): void {
   out[key] = source[key];
@@ -201,7 +206,8 @@ function patchModelFields(raw: Record<string, unknown>): Partial<BuiltinModelSee
   const patch: Partial<BuiltinModelSeed> = {};
   for (const key of MODEL_PATCH_KEYS) {
     const value = raw[key];
-    if (value !== undefined) {
+    /* 空数组 = 「这一格没配」：留着它会把推断出来的窗口 / 输入类型盖成空。 */
+    if (!isEmptyField(value)) {
       /* 逐键写回：`key` 与值的合法性由 `builtinProviderProblems()` 在写库前把关，
        * 这里只做形状搬运，不做第二套校验器。 */
       Reflect.set(patch, key, value);
@@ -289,9 +295,12 @@ export function builtinProvidersToDoc(
           if (key === "kind") {
             continue;
           }
-          /* 逐键按名取值：值与推断出来的那一份逐字相同就不落盘。 */
+          /* 逐键按名取值：值与推断出来的那一份逐字相同就不落盘。
+           * **空数组 / `null` 一律当「没配」**（`isEmptyField`）：界面上那一屏下发的是
+           * 解析后的形状（没配 = `[]`），把它原样写进基线会让每条模型都长出一串
+           * `"outputTypes": []` —— 那不是差异，是把「没配」写成了「配成空」。 */
           const value = modelField(model, key);
-          if (value === undefined) {
+          if (isEmptyField(value)) {
             continue;
           }
           if (JSON.stringify(value) === JSON.stringify(modelField(inferred, key))) {
