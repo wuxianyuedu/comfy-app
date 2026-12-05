@@ -5,10 +5,19 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import {
+  commitClippedWidthStubs,
+  restoreClippedWidthStubs,
+  stubClippedWidth,
+} from "../../../../tests/helpers/clipped-width";
 
 import { ResearchResultCard } from "./ResearchResultCard";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreClippedWidthStubs();
+});
 
 function renderCard(
   result: { error?: string; status: "done" | "failed" | "pending" },
@@ -44,15 +53,35 @@ describe("ResearchResultCard — 失败 / 加载态（#5936 / #5933）", () => {
   });
 
   /**
-   * 卡名走 `TruncatedText`（#3790 的唯一截断出口）。**注意判的是结构不是触发器**：
-   * #6072 之后那层 Tooltip 基元只在真被截断时才挂，而 jsdom 量不出宽度 ⇒ 恒落在
-   * 「没截断」一侧。原先这条用 `[data-slot="tooltip-trigger"]` 判，等于要求「没截断
-   * 也挂基元」—— 那正是 #6072 改掉的行为（它的标题本来就写着「真截断时」）。
+   * 卡名走 `TruncatedText`（#3790 的唯一截断出口），而 #6072 之后那层 Tooltip 基元
+   * **只在真被截断时才挂**。jsdom / happy-dom 不做布局（`scrollWidth` 恒 0）⇒ 不桩
+   * 宽度的话这条永远只覆盖「没截断」那半，而「截断」那半正是本 PR 动的分支。
+   * 所以两侧各判一次：桩出来时点得到触发器，桩撤掉时连基元都不在。
    */
-  it("卡名走 TruncatedText（真截断时悬浮看全）", () => {
+  it("卡名走 TruncatedText：没截断时不挂 Tooltip 基元", () => {
     renderCard({ status: "pending" });
     const text = screen.getByText("甲");
     expect(text.tagName).toBe("SPAN");
     expect(text.className).toContain("truncate");
+    expect(document.querySelector('[data-slot="tooltip-trigger"]')).toBeNull();
+  });
+
+  it("卡名走 TruncatedText：真截断时那层基元才挂上（悬浮看全）", () => {
+    commitClippedWidthStubs();
+    stubClippedWidth("甲");
+    render(
+      <TooltipProvider delay={0}>
+        <ResearchResultCard
+          id="p1"
+          imageLabel="甲 特效"
+          name="甲"
+          onAddToLibrary={vi.fn()}
+          onCancel={vi.fn()}
+          result={{ status: "pending" }}
+        />
+      </TooltipProvider>,
+    );
+    const text = screen.getByText("甲");
+    expect(text).toHaveAttribute("data-slot", "tooltip-trigger");
   });
 });

@@ -20,3 +20,8 @@
 
   行为不变：真被截断时仍出提示（`observeElementResize` 从「没截断」翻到「截断」
   时会重挂一次）；完整原文始终在 DOM 里。
+
+- **结果卡用例改判真实分支**：#6072。`ResearchResultCard.test.tsx` 原先用
+  `[data-slot="tooltip-trigger"]` 判断卡名走 `TruncatedText`，那等于要求「没截断也挂基元」。
+  改成两侧各判一次：没截断时连基元都不在，桩出「被截断」时才挂上。量宽替身收进
+  `tests/helpers/clipped-width.ts`（此前三份用例各抄一遍）。
