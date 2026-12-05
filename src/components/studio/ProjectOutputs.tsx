@@ -1,6 +1,8 @@
 "use client";
 
-import { subscribeAppEvent } from "~/lib/app-events";
+import { FolderOpen, Image as ImageIcon } from "lucide-react";
+
+import { emitAppEvent, subscribeAppEvent } from "~/lib/app-events";
 import { taskStatusLabel } from "~/lib/task-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -14,6 +16,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
+import { Icon } from "~/components/ui/icon";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { displayValue, EMPTY_PLACEHOLDER } from "~/lib/display-value";
@@ -78,9 +81,7 @@ function OutputCard({
 
         {isVideoOut && (
           <span className="ring-border-strong bg-primary/90 absolute top-1/2 left-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-2">
-            <svg aria-hidden fill="white" height="24" viewBox="0 0 24 24" width="24">
-              <path d="M6 4 L16 10 L6 16 Z" />
-            </svg>
+            <Icon className="text-white" name="play" size={20} />
           </span>
         )}
         {isVideoOut && (
@@ -113,10 +114,12 @@ function OutputCard({
  * 固有取舍：视频缩略图滚出视口即卸载、滚回来重新起播 —— 这正是虚拟化换来的「不挂载」，不在视图层另加缓存绕它（§12.12 / 硬规则 20）。
  */
 function VirtualizedOutputGrid({
+  loading,
   outputs,
   selectedId,
   onSelect,
 }: {
+  loading: boolean;
   onSelect: (id: string) => void;
   outputs: Array<ProjectOutputItem>;
   selectedId: string | null;
@@ -138,6 +141,11 @@ function VirtualizedOutputGrid({
   const width = box?.clientWidth ?? 0;
   const cols = width >= 1024 ? 4 : width >= 640 ? 3 : 2;
   const GAP = 16;
+  const gridStyle = {
+    display: "grid",
+    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+    gap: GAP,
+  } as const;
   /* 卡片文字区（p-3 + 两行文本 + 边框）的固定高度预算：卡片本体是
    * aspect-square，行高 = 卡宽 + 这一段 —— 量不出宽度时给个保守初值。 */
   const CARD_TEXT_H = 92;
@@ -169,18 +177,36 @@ function VirtualizedOutputGrid({
    * `getVirtualItems()` 是空的，直接用会把网格渲染成一片空白。 */
   const measured = (scrollEl?.clientHeight ?? 0) > 0 && width > 0;
 
-  if (!measured) {
+  /* 加载态与真实网格共用同一份列数与间距：骨架是 aspect-square + 文字区，
+   * 载完切到真实卡不再跳版。 */
+  if (loading) {
     return (
       <div
-        aria-label="项目产出"
+        aria-label="加载中"
+        data-output-grid-skeleton=""
         ref={setListEl}
-        role="list"
-        style={{
-          display: "grid",
-          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          gap: GAP,
-        }}
+        role="status"
+        style={gridStyle}
       >
+        {Array.from({ length: cols * 2 }).map((_, index) => (
+          <div
+            className="border-border-strong bg-subtle overflow-hidden rounded-2xl border"
+            key={`output-skeleton-${index}`}
+          >
+            <Skeleton className="aspect-square rounded-none" />
+            <div className="p-3">
+              <Skeleton className="h-3 w-3/5" />
+              <Skeleton className="mt-2 h-2.5 w-2/5" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (!measured) {
+    return (
+      <div aria-label="项目产出" ref={setListEl} role="list" style={gridStyle}>
         {outputs.map((output) => (
           <OutputCard
             active={selectedId === output.id}
@@ -408,19 +434,25 @@ export function ProjectOutputs() {
     downloadText(metaJson, `output-${selected.id}.json`);
   }, [metaJson, selected]);
 
+  const goCanvas = useCallback(() => {
+    emitAppEvent("workspace:navigate", { view: "canvas" });
+  }, []);
+
   if (projectId === null || projectId === "") {
     return (
-      <DocumentFrame
-        backdrop={<AuroraBackdrop />}
-        className="grid min-h-[60vh] place-items-center px-6 text-center"
-        width="medium"
-      >
-        <div>
-          <p className="text-ink-soft text-lg font-medium">还没有打开任何画布项目</p>
-          <p className="text-ink-muted mt-2 text-sm">
-            请先在「画布」中创建或打开一个项目，生成结果会自动归档到项目目录并在这里展示。
-          </p>
-        </div>
+      <DocumentFrame backdrop={<AuroraBackdrop />} className="px-6 py-8" width="medium">
+        <EmptyState
+          action={
+            <Button onClick={goCanvas} size="sm" variant="outline">
+              <Icon data-icon="inline-start" name="play" size={16} />
+              去画布新建或打开项目
+            </Button>
+          }
+          description="请先在「画布」中创建或打开一个项目，生成结果会自动归档到项目目录并在这里展示。"
+          icon={FolderOpen}
+          minHeightClass="min-h-[60vh]"
+          title="还没有打开任何画布项目"
+        />
       </DocumentFrame>
     );
   }
@@ -450,7 +482,8 @@ export function ProjectOutputs() {
               size="sm"
               variant="outline"
             >
-              ↻ 刷新
+              <Icon data-icon="inline-start" name="refresh-cw" size={16} />
+              刷新
             </Button>
           </>
         }
@@ -490,21 +523,26 @@ export function ProjectOutputs() {
       </div>
 
       {/* ── Output grid ── */}
-      {loading ? (
-        /* 骨架屏（ISSUE #4749）：与产出网格同形的占位块，不再是一行「加载中…」。 */
-        <div aria-label="加载中" className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="status">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton className="aspect-video rounded-xl" key={i} />
-          ))}
-        </div>
-      ) : outputs.length === 0 ? (
+      {!loading && outputs.length === 0 ? (
         <EmptyState
+          action={
+            <Button onClick={goCanvas} size="sm" variant="outline">
+              <Icon data-icon="inline-start" name="play" size={16} />
+              去画布跑一次生成
+            </Button>
+          }
           description="在画布里跑一次生成，结果会自动归档到本项目目录。"
+          icon={ImageIcon}
           minHeightClass="min-h-70"
           title="还没有产出"
         />
       ) : (
-        <VirtualizedOutputGrid onSelect={setSelectedId} outputs={outputs} selectedId={selectedId} />
+        <VirtualizedOutputGrid
+          loading={loading}
+          onSelect={setSelectedId}
+          outputs={outputs}
+          selectedId={selectedId}
+        />
       )}
 
       <ProjectOutputsMetadataSheet

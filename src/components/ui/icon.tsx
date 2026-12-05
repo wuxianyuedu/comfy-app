@@ -60,6 +60,7 @@ import {
   ArrowRight,
   LayoutGrid,
   Play,
+  RefreshCw,
   Film,
   Database,
   HardDrive,
@@ -139,6 +140,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
   arrowright: ArrowRight,
   grid: LayoutGrid,
   play: Play,
+  "refresh-cw": RefreshCw,
+  refreshcw: RefreshCw,
   movie: Film,
   /* 「数据存在哪儿」的存放位置类别（ISSUE #3625）：这几枚键是
    * `~/lib/data-location/data-locations` 登记本体里引用的图标键 ——
