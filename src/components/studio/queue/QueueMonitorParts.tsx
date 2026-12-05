@@ -288,7 +288,7 @@ export function QueueOverview({
                 <Icon aria-hidden className="size-4" />
               </span>
               <span className="min-w-0">
-                <span className="text-ink-bright block text-[22px] leading-none font-bold tabular-nums">
+                <span className="text-ink-bright block text-xl leading-none font-bold tabular-nums">
                   {String(value)}
                 </span>
                 <span className="text-ink-faint mt-1 block text-xs">{label}</span>

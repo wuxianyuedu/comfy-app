@@ -170,7 +170,10 @@ export function ReferenceLibrary() {
                       src={item.localPath}
                     />
                   </div>
-                  <TruncatedText className="text-ink-faint text-2xs truncate">
+                  {/* 素材名是这张卡唯一的身份文本，按「本屏主角」给档
+                      （14px + strong + medium，与资产库同类卡一致）；
+                      下方槽位按钮保持 text-2xs，形成字号阶梯（#6109）。 */}
+                  <TruncatedText className="text-ink-strong truncate text-sm font-medium">
                     {item.name}
                   </TruncatedText>
                   <div className="flex gap-1">

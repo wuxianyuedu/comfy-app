@@ -73,7 +73,7 @@ export function ProjectHomeStatus({ overview, loading, onNavigate }: ProjectHome
           {overview.stages.map((stage) => (
             <li
               className={cn(
-                "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px]",
+                "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
                 stage.current && !loading && "bg-primary/8",
               )}
               key={stage.id}

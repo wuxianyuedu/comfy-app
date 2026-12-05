@@ -188,7 +188,7 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
             <div className="border-border-strong bg-surface-1 flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
               <div className="flex min-w-0 items-center gap-2">
                 <FileText className="text-primary-strong shrink-0" size={16} />
-                <span className="text-ink-bright truncate text-[15px] font-semibold">执行日志</span>
+                <span className="text-ink-bright truncate text-sm font-semibold">执行日志</span>
                 <StatusBadge
                   className="text-3xs px-1.5 py-px"
                   dot={false}

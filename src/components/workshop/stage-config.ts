@@ -104,7 +104,9 @@ export function stageSubtitle(
       return ctx.shotCount > 0 ? `图 ${ctx.imageDoneCount}/${ctx.shotCount}` : "待开始";
     }
     case "video": {
-      return ctx.shotCount > 0 ? `片段 ${ctx.clipDoneCount}/${ctx.shotCount}` : "待开始";
+      /* 导航态摘要：与正文同一句式（「已完成 N/M 片段」），不一处「片段 N/M」、
+       * 一处「已完成 N/M 片段」（#6108）。 */
+      return ctx.shotCount > 0 ? `已完成 ${ctx.clipDoneCount}/${ctx.shotCount} 片段` : "待开始";
     }
     case "render": {
       return ctx.shotCount > 0 ? "可合成" : "待开始";

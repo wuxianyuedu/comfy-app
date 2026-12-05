@@ -307,7 +307,7 @@ export function FinalComposer({
             )}
           </div>
           {current.shot.dialogue !== undefined && current.shot.dialogue !== "" && (
-            <p className="text-ink mt-2 text-center text-[12.5px]">{current.shot.dialogue}</p>
+            <p className="text-ink mt-2 text-center text-xs">{current.shot.dialogue}</p>
           )}
         </div>
       )}

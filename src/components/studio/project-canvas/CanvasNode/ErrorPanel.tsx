@@ -174,7 +174,7 @@ export function ErrorPanel({
             <div className="flex shrink-0 items-center gap-1">
               {kind === "workflow" && workflowName !== undefined && workflowName !== "" && (
                 <Hint label="执行的工作流">
-                  <span className="border-destructive/15 bg-destructive/10 text-danger-strong/80 rounded border px-1.5 py-0.5 font-mono text-[9.5px]">
+                  <span className="border-destructive/15 bg-destructive/10 text-danger-strong/80 text-3xs rounded border px-1.5 py-0.5 font-mono">
                     {/* 转型说明：CanvasNodeData 有 [key: string]: unknown
                      * 索引签名，会在 JSX 读取时把 d.workflowName 放宽成
                      * unknown。显式 String() 修好

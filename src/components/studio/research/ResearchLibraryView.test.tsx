@@ -344,11 +344,12 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
    */
   it("预设名 / 标签 / 结构化详情都走 TruncatedText", () => {
     render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
-    /* 「甲服饰」在页面上出现两处（预设行 + 右侧「已选」摘要），按 className 认那一行里的。 */
+    /* 「甲服饰」在页面上出现两处（预设行 + 右侧「已选」摘要），按 className 认那一行里的。
+       差异行的灰度档 #6109 起是 `ink-muted`：它至少与通用描述同级，不再是最浅一档。 */
     for (const [text, hint] of [
       ["甲服饰", "text-sm font-medium"],
       ["甲", "text-2xs"],
-      ["阶段 甲服饰 · 粒子 · 循环", "text-ink-fainter"],
+      ["阶段 甲服饰 · 粒子 · 循环", "text-ink-muted"],
     ] as const) {
       const el = screen.getAllByText(text).find((node) => node.className.includes(hint));
       expect(el, `${text} 应由 TruncatedText 承载（类名含 ${hint}）`).toBeDefined();

@@ -95,7 +95,7 @@ export function WorkflowModePickChip({
             ),
             suffix: (
               <span
-                className="bg-subtle text-ink-muted shrink-0 rounded px-1 py-px text-[9.5px]"
+                className="bg-subtle text-ink-muted text-3xs shrink-0 rounded px-1 py-px"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 {item.code}

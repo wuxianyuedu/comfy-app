@@ -57,7 +57,7 @@ export function WorkshopStageItem({
       {/* 等宽高只写一个出处（size-9），不再 h-9 + w-9 凑 */}
       <span
         className={cn(
-          "grid size-9 place-items-center rounded-[11px] text-[15px] font-bold",
+          "grid size-9 place-items-center rounded-[11px] text-sm font-bold",
           /* 当前段的序号徽章改「品牌色框 + 品牌色字」：它今天是一整枚实心紫底，
              在深色档上正好压在用户圈出来的位置。框与行框同色，读起来是「这一段的
              框里还圈着序号」，品牌语义一处也不丢（ISSUE #5405 第三轮 / #5454）。 */
@@ -73,7 +73,7 @@ export function WorkshopStageItem({
       <div className="leading-tight">
         {/* 选中项的行内文字不再取品牌色：底色回到中性之后品牌语义由框与徽章承载，
             文字留 `text-ink` 才有足够的可读性（`text-primary` 压深色中性底只有 3.83:1）。 */}
-        <div className="text-ink text-[13.5px] font-semibold">{label}</div>
+        <div className="text-ink text-sm font-semibold">{label}</div>
         <div className={cn("text-2xs", done ? "text-success-strong" : "text-muted-foreground")}>
           {subtitle}
         </div>

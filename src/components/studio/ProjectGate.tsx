@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { textHandler } from "~/lib/form-props";
@@ -41,16 +42,19 @@ export function ProjectGate({ onEnter, onExit }: ProjectGateProps) {
         </p>
 
         <div className="mt-5 flex items-center gap-2">
-          <input
+          {/* 焦点指示走 `ui/input` 基元的 `focus-visible:border-ring`（品牌色）：
+              此前手写 `focus:border-border-strong`，而暗色档 `border` 与
+              `border-strong` 同值 ⇒ 焦点零可见（#6111）。 */}
+          <Input
+            className="bg-canvas-deep min-w-0 flex-1"
             onChange={textHandler(setName)}
+            placeholder="项目名称（必填）"
             value={name}
             {...enterCommit({
               onCommit: () => {
                 handleCreate();
               },
             })}
-            className="border-border bg-canvas-deep text-ink placeholder:text-ink-fainter focus:border-border-strong min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm outline-none"
-            placeholder="项目名称（必填）"
           />
           <Button disabled={trimmedName === ""} onClick={handleCreate} variant="primary-solid">
             新建并进入

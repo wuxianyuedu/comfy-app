@@ -207,6 +207,10 @@ const UI_ALSO_SCANNED = new Set([
    * `dialog-overlay` 的**遮罩**两处不算 —— 遮罩铺满视口、是贴边条形态），
    * 同批清零。 */
   "P87",
+  /* **P89 也要扫 `ui/`**（#6110）：字号档是全库的事，基元层写死 px 会让所有调用点
+   * 一起绕开档表。清零时 `ui/` 里有 3 处（`confirm-dialog` 15px、`water-fill-progress`
+   * 28px、`validation-error-list` 9.5px），同批归一。 */
+  "P89",
 ]);
 
 /**
@@ -474,6 +478,8 @@ const RULE_TIER_IDS = {
     "P84",
     "P85",
     "P86",
+    /* P89 字面字号（#6110）：出口是 globals.css 的字号档，档表随设计系统演进。 */
+    "P89",
   ],
 };
 
@@ -721,6 +727,11 @@ const HARD_GATE_RULES = new Set([
    * 与 P82 同款：先让判据看得见存量 → 棘轮冻结只许降不许升 → 清零升硬闸，
    * 顺序反了就会把硬闸建在看不见的存量上。 */
   "P88",
+  /* P89（字面字号 `text-[<数字>px]`；ISSUE #6110）：治理前 55 处 / 32 文件 /
+   * 11 个不同值，全部归一到 globals.css 的既有字号档后同批清零，故直接是硬闸。
+   * 档位是设计系统的事：要新档先加命名 token（t-shirt 档名，`cn()` 才认它是字号），
+   * 不在调用点写 px。 */
+  "P89",
 ]);
 
 module.exports = {

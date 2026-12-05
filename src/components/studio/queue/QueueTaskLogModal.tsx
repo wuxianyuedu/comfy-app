@@ -98,7 +98,7 @@ export function QueueTaskLogModal({
           <div className="border-border bg-card flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
             <div className="flex min-w-0 items-center gap-2">
               <FileText className="text-primary-strong shrink-0" size={16} />
-              <span className="text-ink truncate text-[15px] font-semibold">执行日志</span>
+              <span className="text-ink truncate text-sm font-semibold">执行日志</span>
               <Hint label={task.workflowName ?? undefined}>
                 <span className="text-ink-muted text-2xs max-w-55 truncate">
                   {task.workflowName ?? "（未知工作流）"}
