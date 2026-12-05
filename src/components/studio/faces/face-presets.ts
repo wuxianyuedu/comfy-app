@@ -33,6 +33,26 @@ export const FACE_PRESETS: ReadonlyArray<FacePreset> = [
   ...facePresetsPersona,
 ];
 
+/** 脸库 5 类：脸型眼型 / 表情瞳色 / 发型 / 气质题材 / 代表形象（与 `face-presets` 静态分文件同口径）。 */
+export const FACE_GROUPS = ["脸型眼型", "表情瞳色", "发型", "气质题材", "代表形象"] as const;
+
+/** 预设 → 脸库分类键。`FacePreset` 没有 `category` 字段，按稳定 id 前缀 + 代表形象归类。 */
+export function faceGroupOf(preset: FacePreset): string {
+  if (preset.id.startsWith("shape-") || preset.id.startsWith("eye-")) {
+    return "脸型眼型";
+  }
+  if (preset.id.startsWith("expr-") || preset.id.startsWith("iris-")) {
+    return "表情瞳色";
+  }
+  if (preset.id.startsWith("hair-")) {
+    return "发型";
+  }
+  if (preset.id.startsWith("persona-")) {
+    return "气质题材";
+  }
+  return "代表形象";
+}
+
 /** 按 id 找预设；id 为空或不存在都返回 null。 */
 export function findFacePreset(id: string): FacePreset | null {
   return FACE_PRESETS.find((preset) => preset.id === id) ?? null;

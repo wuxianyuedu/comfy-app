@@ -116,6 +116,12 @@ export function useFaceLibrary() {
   const selectAll = useCallback(() => {
     selection.selectAll(FACE_PRESETS.map((preset) => preset.id));
   }, [selection]);
+  const selectVisible = useCallback(
+    (ids: ReadonlyArray<string>) => {
+      selection.selectAll(ids);
+    },
+    [selection],
+  );
 
   /** 批量生成：勾选的脸各出一张，沿用有界并发与「一格失败不拖累其余」。 */
   const generate = useCallback(async (): Promise<void> => {
@@ -245,6 +251,7 @@ export function useFaceLibrary() {
     query,
     results,
     selectAll,
+    selectVisible,
     selectedIds: selection.selected,
     selectedPresets,
     setModelSelection,
