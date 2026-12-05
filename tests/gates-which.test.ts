@@ -15,6 +15,7 @@ import {
   classifyHeavySteps,
   gatesFor,
   parseArgs,
+  resolveFace,
   scriptOf,
 } from "../scripts/gates/gates-which.mjs";
 import { INCREMENTAL_GATES } from "../scripts/ci/ci-incremental-gates.mjs";
@@ -371,6 +372,45 @@ describe("gates:which —— AGENTS.md 的表与机器可读副本双向对账",
 });
 
 describe("gates:which —— 入口本身", () => {
+  test("缺省档调用点契约：resolveChangedFiles 必须带 includeWorkingTree: true（ISSUE #6066/#6067）", () => {
+    /* #6066 的修复就在这一格调用点上；#6067 复核时发现「工作区有已跟踪但未提交的
+     * 改动 ⇒ 报 0」那一半由 `workingTreeFiles()` 的 `git diff HEAD` 覆盖（库层用例在
+     * `tests/changed-scope.test.ts`），但**调用点是否真把开关打开**此前没有机器判据
+     * ——谁哪天顺手删掉这枚参数，既有用例一概不知。用假件钉住：调用形状必须含
+     * `includeWorkingTree: true`，且改动面 = 基线 ∪ 工作区（含已跟踪未提交）。 */
+    let seenDeps: unknown = null;
+    const got = resolveFace(null, {
+      resolveChangedFiles: (deps) => {
+        seenDeps = deps;
+        return {
+          ok: true,
+          files: ["src/lib/tracked-but-uncommitted.ts"],
+          renamedFrom: [],
+          via: "origin/master 的分叉点 + 工作区（暂存/未暂存/未跟踪 1 个）",
+        };
+      },
+    });
+    expect(seenDeps).toMatchObject({ includeWorkingTree: true });
+    expect(got.ok).toBe(true);
+    if (!got.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    expect(got.files).toEqual(["src/lib/tracked-but-uncommitted.ts"]);
+    expect(got.via).toContain("+ 工作区");
+  });
+
+  test("显式名单不经 resolveChangedFiles（改名单的人自己负责改名旧侧）", () => {
+    let called = false;
+    const got = resolveFace(["a.ts"], {
+      resolveChangedFiles: () => {
+        called = true;
+        return { ok: false, reason: "不该被调到" };
+      },
+    });
+    expect(called).toBe(false);
+    expect(got).toMatchObject({ ok: true, files: ["a.ts"], renamedFrom: [] });
+    if (!got.ok) throw new Error("unreachable");
+    expect(got.via).toContain("--changed");
+  });
+
   test("`--help` ⇒ 退 0，用法里有两个开关与三态退出码", () => {
     const { code, output } = run(["--help"]);
     expect(code).toBe(0);

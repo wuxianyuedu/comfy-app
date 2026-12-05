@@ -400,6 +400,38 @@ function docsSection(changed) {
 }
 
 /**
+ * 取改动面：`--changed` 显式名单优先，缺省走 `resolveChangedFiles({ includeWorkingTree: true })`。
+ *
+ * ISSUE #6066：本仓的常态是「先改、再开分支、再提交」——站在 master 上（`HEAD` =
+ * `origin/master`）时，只看「基线相对 HEAD 动了什么」的改动面就是空的。这里必须
+ * 显式打开工作区，把「已跟踪的暂存/未暂存（`git diff HEAD`）+ 未跟踪（`ls-files -o`）」
+ * 并入，否则用户手里的「我到底在动什么」会被抹成空集。仍然「基线同 sha + 工作区也空」
+ * 才退 2（`main()` 里 `files.length === 0` 那一格）。
+ *
+ * ISSUE #6067 补正：#6066 正文那句「不报 2、照『改动面 = 0』往下算」在本检出**不成立**
+ * ——空树时它确实退 2；真实缺口只落在「已跟踪但未提交」那一半，而那一半由
+ * `workingTreeFiles()` 的 `git diff HEAD` 覆盖（`tests/changed-scope.test.ts` 钉了这族）。
+ * 这一格抽成可注入函数：`resolveChangedFiles` 由调用处给假件，**钉住调用点的契约**
+ * （必须带 `includeWorkingTree: true`），#6066 那半边修复从此有机器判据守着。
+ *
+ * @param {string[] | null} changed
+ * @param {{resolveChangedFiles?: typeof resolveChangedFiles}} [deps]
+ * @returns {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}}
+ */
+export function resolveFace(changed, deps = {}) {
+  const resolve = deps.resolveChangedFiles ?? resolveChangedFiles;
+  if (changed !== null) {
+    return {
+      ok: true,
+      files: changed,
+      renamedFrom: [],
+      via: "--changed（显式名单；改名旧侧由调用方一并给出）",
+    };
+  }
+  return resolve({ includeWorkingTree: true });
+}
+
+/**
  * @param {string[]} [argv]
  * @returns {number} 退出码
  */
@@ -423,28 +455,15 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
-  /** @type {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}} */
-  let face;
-  if (changed === null) {
-    /* ISSUE #6066：本仓的常态是「先改、再开分支、再提交」——站在 master 上（`HEAD` =
-     * `origin/master`）时，只看「基线相对 HEAD 动了什么」的改动面就是空的。这里必须
-     * 显式打开工作区，把「暂存/未暂存/未跟踪」并入，否则用户看到的清单会像「改动面
-     * 为空」被读成「什么都不用跑」。仍然两边都空才退 2（下面 `files.length === 0` 那一格）。 */
-    face = resolveChangedFiles({ includeWorkingTree: true });
-  } else {
-    if (changed.length === 0) {
-      process.stderr.write(
-        `${TAG} \`--changed\` 后面没有路径 —— 这不是「改动面为空」，是没有给名单（退 2）\n`,
-      );
-      return 2;
-    }
-    face = {
-      ok: true,
-      files: changed,
-      renamedFrom: [],
-      via: "--changed（显式名单；改名旧侧由调用方一并给出）",
-    };
+  if (changed?.length === 0) {
+    process.stderr.write(
+      `${TAG} \`--changed\` 后面没有路径 —— 这不是「改动面为空」，是没有给名单（退 2）\n`,
+    );
+    return 2;
   }
+
+  /** @type {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}} */
+  const face = resolveFace(changed, {});
   if (!face.ok) {
     process.stderr.write(
       `${TAG} 没有结论：取不到改动面（${face.reason}）——「取不到」不等于「什么都不用跑」（退 2）\n`,
