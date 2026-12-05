@@ -9,10 +9,11 @@
  * 调用方（`ShellTabs`）按 `shouldUseTitleBarTabs` 判据决定挂不挂。
  * 摆放位置（ISSUE #3807）：渲染在 `AppShell` 内容列顶部（经 `TitleBarSlot` 交下来），
  * 不再是整窗第一行，侧栏不必让位。`WindowTitleBar`（整屏路由页）仍是整窗第一行，
- * 那是另一种壳，别把两处的 `data-shell` 让位口径混起来。
+ * 那是另一种壳形态（ISSUE #3824 起用 `data-chrome-layout="full"` 表达）；两者的窗口
+ * chrome 样式由 `WINDOW_CHROME_CLASS` 同源，几何差异只由「有没有侧栏」导出。
  * 拖拽区铺满标题栏，双击空白 = 最大化 / 还原（与系统标题栏一致）。 */
 
-import { TITLE_BAR_CHROME_CLASS, TITLE_BAR_HEIGHT_CLASS } from "~/lib/full-screen-layer";
+import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 import { useStartupForeground } from "./hooks/use-startup-foreground";
 import { useTitleBarDrag, useWindowMaximized, WindowControls } from "./WindowControls";
 
@@ -32,10 +33,13 @@ export function TitleBar() {
 
   return (
     <div
-      /* `bg-sidebar/40` + `border-border` + `border-b` + `px-2`：与侧栏同族的底色。
-         高度仍取 `--spacing-title-bar`，这样浮层让位（`use-overlay-boundary`）与
-         标题行几何还是同一个数。右端三颗窗口按钮是无边框窗口必需的形态。 */
-      className={`flex ${TITLE_BAR_HEIGHT_CLASS} ${TITLE_BAR_CHROME_CLASS} border-border bg-sidebar/40 shrink-0 items-stretch border-b px-2 select-none`}
+      /* 顶部那条窗口 chrome 与整屏路由页 `WindowTitleBar` 共用同一份样式契约
+         （ISSUE #3824）：`WINDOW_CHROME_CLASS` 里含 `h-title-bar`（`--spacing-title-bar`
+         = 2.25rem，浮层让位 `use-overlay-boundary` 与之同源）、`bg-sidebar/40 border-border`
+         的底色与描边、`relative z-chrome`（#310 第三次回归的「可点」层级）、`px-2`、
+         `select-none`。`flex items-stretch` 是这一行自己的布局细节，与「有没有页签容器」
+         耦合，留在调用方。 */
+      className={`flex items-stretch ${WINDOW_CHROME_CLASS}`}
       /* `data-slot="title-bar"` 是「应用顶部这条 chrome 在不在」的机器可读标记：
          `TitleBar` 与精简标题行 `WindowTitleBar` 共用它，e2e 按它断言锚定
          浮层的让位对象确实在（气泡被标题行吃掉半个身子那件事，见

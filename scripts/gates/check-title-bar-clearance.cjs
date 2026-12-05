@@ -31,6 +31,8 @@
  * 第三方浮层不受本仓库让位规则约束，所以标题行的**可点性必须由层级保证**：
  * 凡渲染标题行的文件(用到高度量 `h-title-bar`/`TITLE_BAR_HEIGHT_CLASS` 的地方)，
  * 必须同时带上 `TITLE_BAR_CHROME_CLASS`(`relative z-chrome`，刻度表最高档)。
+ * ISSUE #3824 之后，两形态标题行(`TitleBar` 主窗口 / `WindowTitleBar` 整屏页)共用
+ * `WINDOW_CHROME_CLASS`——它内含 `TITLE_BAR_CHROME_CLASS`，也满足本条判据。
  *
  *
  * 第四条规则(整屏页面铺满视口，ISSUE #1794)：第三条只管浮层，**路由页**不在它
@@ -80,10 +82,13 @@ const CONTENT_HEIGHT = /\bmin-h-0\b/;
 const PAGE_DIR = "src/app";
 /** 注释行(含块注释续行 ` * `)不算用法：文件里讲「从前写的是什么」是正常的。 */
 const COMMENT_LINE = /^\s*(?:\/\/|\/?\*)/;
-/** 标题行的渲染点：class 串里取高度量（`h-title-bar` 或它的常量）。 */
-const TITLE_BAR_RENDER = /\bTITLE_BAR_HEIGHT_CLASS\b|\bh-title-bar\b/;
-/** 标题行的层级标记：常量名或它拼出来的类名都算（见文件头第二条规则）。 */
-const CHROME_Z = /\bTITLE_BAR_CHROME_CLASS\b|\bz-chrome\b/;
+/** 标题行的渲染点：class 串里取高度量（`h-title-bar` 或它的常量）。
+ *  `WINDOW_CHROME_CLASS`（ISSUE #3824）也计入 —— 它内含 `TITLE_BAR_HEIGHT_CLASS`，
+ *  全应用窗口 chrome 样式契约从这一枚常量取。 */
+const TITLE_BAR_RENDER = /\bTITLE_BAR_HEIGHT_CLASS\b|\bh-title-bar\b|\bWINDOW_CHROME_CLASS\b/;
+/** 标题行的层级标记：常量名或它拼出来的类名都算（见文件头第二条规则）。
+ *  `WINDOW_CHROME_CLASS`（ISSUE #3824）也计入 —— 它内含 `TITLE_BAR_CHROME_CLASS`。 */
+const CHROME_Z = /\bTITLE_BAR_CHROME_CLASS\b|\bz-chrome\b|\bWINDOW_CHROME_CLASS\b/;
 /** 导入行不算渲染点（`import { TITLE_BAR_HEIGHT_CLASS }` 里也有这个标识符）。 */
 const IMPORT_LINE = /^\s*import\b/;
 /** 锚定浮层的定位层（base-ui 的 Positioner）—— 第三种让位形态的判定入口。

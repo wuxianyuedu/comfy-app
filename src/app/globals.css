@@ -1598,20 +1598,6 @@ textarea::-webkit-scrollbar {
   filter: drop-shadow(0 0 5px rgba(196, 181, 253, 0.95));
 }
 
-/* ── 整屏路由页：让 fixed 侧栏从精简标题行之下开始 ────────────────────
- * 这条只服务 `ShellFullPage` 自带的 `WindowTitleBar`（错误页 / 404 / 加载态等替换掉
- * 整个 children 的整屏页）。它们没有 `ShellTabs`，标题行确实是整窗第一行，所以
- * fixed 侧栏容器（`inset-y-0 h-svh`）要让出 `--spacing-title-bar`。
- *
- * **主窗口不再打 `data-shell`（ISSUE #3807）**：`TitleBarTabs` 已移到 `AppShell`
- * 的内容列顶部，与浏览器态 `ViewTabStrip` 同位；主窗口的侧栏与内容列都从视口
- * y=0 起，两形态一致。若哪天把 `data-shell` 加回主窗口，首页又会不贴顶。
- * 顶层规则（非 @layer）+ 双属性选择器，压过 Tailwind 的 inset-y-0 / h-svh 工具类。 */
-[data-shell] [data-slot="sidebar-container"] {
-  top: var(--spacing-title-bar);
-  height: calc(100svh - var(--spacing-title-bar));
-}
-
 /* ── 减弱动态效果（prefers-reduced-motion）：按三档分治 ─────────────
    口径来自 owner 签字，也与规范 06 §6.7 收窄后的条文同源。**不是**一条
    `*{animation:none}` 的全局闸门 —— 那会把 115 行走默认 150ms 的短程反馈
