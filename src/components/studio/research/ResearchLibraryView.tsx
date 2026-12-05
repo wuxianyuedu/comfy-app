@@ -135,6 +135,11 @@ export function ResearchLibraryView<P extends ResearchPreset>({
       ? c.filtered
       : c.filtered.filter((preset) => config.groupOf?.(preset) === group);
   const selectedVisible = visible.filter((preset) => c.selectedIds.includes(preset.id));
+  /* #6099：按钮名要跟着实际选择范围走 —— 分组页选中具体分类时下面那颗只选本类，
+     叫「全选」会让人以为整个库都选上了（§3.16.2 第 1 条 / §3.16.3 P1）。
+     「全部」档和无分组的脸 / 风格库仍走全量，文案保持「全选」。 */
+  const selectsCurrentCategory =
+    groups.length > 0 && group !== "all" && c.selectVisible !== undefined;
 
   const addToLibrary = (result: Parameters<typeof buildResearchLibraryTarget>[0]) => {
     setLibraryTarget(buildResearchLibraryTarget(result, config.category));
@@ -245,7 +250,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 size="xs"
                 variant="ghost"
               >
-                全选
+                {selectsCurrentCategory ? "全选本类" : "全选"}
               </Button>
               <Button
                 className="px-2 py-1"
