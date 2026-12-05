@@ -220,11 +220,48 @@
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
+      /* 面板是「标签栏 + 滚动容器」两段：标签栏固定高度，日志吃掉剩下的；
+         这里不再写死高度，窗口放大多少就多显示多少行。 */
+      flex-direction: column;
+    }
+    /* 切到某一屏时由脚本打开（display: flex）——保持上一行的列布局。 */
+    .log-panel[data-open="true"] { display: flex; }
+    /* 按份切换的标签栏（ISSUE #6084）：「全部」+ 每份日志各一条按钮。
+       份数由段头里的 `[#id]` 数出来，页面不自己编 id —— 没落地的那一份
+       不会凭空长出一条按钮。 */
+    .log-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px 0;
+      flex-shrink: 0;
+    }
+    .log-tab {
+      -webkit-app-region: no-drag;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .log-tab:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    /* 选中的那一屏：品牌色描边 + 正文色，一眼看得出「现在看的是哪一份」。 */
+    .log-tab[aria-selected="true"] {
+      color: var(--text);
+      border-color: var(--violet);
+      background: rgba(124, 92, 252, 0.16);
     }
     /* 滚动容器（真正的 overflow-y: auto）。日志面板里的一切滚动都发生在这里，
-       贴底判据读的也是它。 */
+       贴底判据读的也是它。高度由 flex 给足（面板列布局的剩余空间）。 */
     .log-scroll {
-      height: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
       padding: 10px 12px;
       overflow-y: auto;
     }
@@ -335,6 +372,7 @@
       <span class="elapsed" id="elapsed">00:00</span>
     </div>
     <div class="log-panel" id="log-panel" data-no-drag>
+      <div class="log-tabs" id="log-tabs" role="tablist" aria-label="日志分类"></div>
       <div class="log-scroll" id="log-scroll">
         <pre id="log-pre"></pre>
       </div>
@@ -353,6 +391,7 @@
     const logScroll = $('log-scroll');
     const logLatest = $('log-latest');
     const logPre = $('log-pre');
+    const logTabs = $('log-tabs');
 
     const PHASE_LABELS = {
       initial: '初始化',
@@ -829,6 +868,149 @@
     logScroll.addEventListener('scroll', onLogScroll);
     logLatest.addEventListener('click', jumpLogToLatest);
 
+    // ── 按份切换：全部 / 每份日志单独一屏（ISSUE #6084）──
+    // 用户原话：「点击查看日志后，界面能不能加上几个切换按钮，每个日志单独一个
+    // 界面显示，还有一个全部按钮可看全部」。五份日志（编排 / 错误输出 / 壳 /
+    // 服务输出 / 壳侧编排链路）一直挤在同一屏里，报障时想说「我看的是哪一份」
+    // 只能靠段头那行字。
+    //
+    // 切分的唯一判据是段头里的 `[#id]`（壳侧 render_launch_log_section 写、
+    // 与 get_launch_log_section 的入参同一个 id）：页面**不解析标题文案**，
+    // 也不自己编 id —— 改一次段名就静默错一次的路不走。
+    const ALL_SECTION_ID = 'all';
+
+    /** 当前看的是哪一份（ALL_SECTION_ID = 全部一屏）。 */
+    let logSection = ALL_SECTION_ID;
+
+    /** 段头的机器可读锚点（与壳侧 section_id_of 同一条判据）。
+     *
+     * 段头长这样：`─ 标题 [#shell] ─` —— 后面还跟着收尾的 `─`，所以锚点不能靠
+     * 「整行以 `]` 结尾」去认（那样永远认不出来）。也**不**扫整行：正文里出现
+     * 一段带方括号的文本不该把一段日志切成两半，判断只看行首那一长串「─ 」。 */
+    const SECTION_HEADER_RE = /^─[^\n]*?\[#([^\]]*?)\]/;
+
+    function parseSectionId(line) {
+      const match = SECTION_HEADER_RE.exec(line.trimStart());
+      const id = match ? match[1].trim() : '';
+      return id === '' ? null : id;
+    }
+
+    /** 段头去掉 `[#id]` 之后给人看的标题。 */
+    function sectionLabel(header) {
+      const match = /^─([\s\S]*?)\[#/.exec(header.trimStart());
+      const title = match ? match[1] : header;
+      return title.replace(/^[─\s]+|[─\s]+$/g, '');
+    }
+
+    /** 整份文本 → 段清单（顺序即显示顺序）。
+     *
+     * 段头前的任何内容（面板自己写的「暂无日志 / 失败诊断 / 读不到日志的指路」）
+     * 不丢弃，挂在**第一段之前**作为一个无 id 的段：它是「此刻该看哪里」的说明，
+     * 单看某一份日志时反而最该留在屏幕上。
+     *
+     * 同一 id 出现两次时用 `#2` / `#3` 区分（壳侧已按一份一条生成，这一手只防
+     * 「同一份文件被写了两段」时按钮互相顶掉）。 */
+    function parseSections(text) {
+      const sections = [];
+      let current = null;
+      for (const line of (text || '').split('\n')) {
+        const id = parseSectionId(line);
+        if (id !== null) {
+          if (current) sections.push(current);
+          const used = new Set(sections.map((s) => s.id));
+          const unique = used.has(id) ? id + '#' + (sections.length + 1) : id;
+          current = { id: unique, label: sectionLabel(line), lines: [line] };
+          continue;
+        }
+        // 第一个段头之前的内容（面板自己写的「暂无日志 / 失败诊断 / 读不到
+        // 日志的指路」）收进一个无 id 的引导段：没有它，那段说明会被吞掉。
+        if (!current) current = { id: '', label: '', lines: [] };
+        current.lines.push(line);
+      }
+      if (current) sections.push(current);
+      // 全是空行的无 id 段没有意义（空的第一段会让「有内容」判据看不见日志）
+      return sections.filter((s) => s.id !== '' || s.lines.join('').trim() !== '');
+    }
+
+    /** 段清单 → 某一屏的正文（全部 = 原样，其余 = 那一段）。 */
+    function sectionText(sections, id) {
+      const picked = id === ALL_SECTION_ID ? sections : sections.filter((s) => s.id === id);
+      return picked.map((s) => s.lines.join('\n')).join('\n');
+    }
+
+    /** 只有一份日志时「全部」与它自己那一屏是同一屏 —— 这时不画按钮，
+     * 免得把「切了个寂寞」当成功能（读数仍落在全部那一档）。 */
+    function renderLogTabs(sections) {
+      const named = sections.filter((s) => s.id !== '');
+      const tabs = [ALL_SECTION_ID, ...named.map((s) => s.id)];
+      // 正在看的那一份这一轮没落地（日志还没写到文件）时回到全部，不留空屏。
+      if (!tabs.includes(logSection)) logSection = ALL_SECTION_ID;
+      const html = named.length < 2 ? '' : tabs
+        .map((id) => {
+          const label = id === ALL_SECTION_ID
+            ? '全部'
+            : (named.find((s) => s.id === id) || {}).label || id;
+          return (
+            '<button class="log-tab" type="button" role="tab" data-section="' +
+            escapeAttr(id) +
+            '" aria-selected="' +
+            (id === logSection ? 'true' : 'false') +
+            '">' +
+            escapeHtml(label) +
+            '</button>'
+          );
+        })
+        .join('');
+      // 段清单每轮都重建，但**内容没变就不重写 DOM**：重写会把焦点（键盘切到
+      // 按钮上的人）和按钮的悬停态一起抽走，而这每 1.5s 发生一次。
+      if (logTabs.dataset.html === html) return;
+      logTabs.dataset.html = html;
+      logTabs.innerHTML = html;
+    }
+
+    /** 标签按钮用的转义（段标题来自文件名，可能带 & < 等字符）。 */
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(text) {
+      return escapeHtml(text).replace(/'/g, '&#39;');
+    }
+
+    /** 切到某一屏：只重画正文，不重取日志（手上这一份就是刚读到的内容）。
+     *
+     * 换屏 = 「看另一份的最新」：恢复跟随并落到底，与重新打开面板同一口径。
+     * 不恢复的话，上一屏上翻过的位置会让新的一屏一打开就停在半截。 */
+    function selectLogSection(id) {
+      if (id === logSection && !singleShot) return;
+      logSection = id;
+      const sections = parseSections(logRaw);
+      renderLogTabs(sections);
+      jumpLogToLatest();
+      if (id === ALL_SECTION_ID) {
+        // 回到「全部」：手上这份就是五段的全集，不必再读一遍。
+        singleShot = false;
+        renderLog(sectionText(sections, ALL_SECTION_ID));
+        return;
+      }
+      // 这一段此刻还没进过整读（刚落到磁盘的那一份）时正文留空，下一轮
+      // get_launch_log_section 直接把它填上——按钮本身已经切过去了。
+      singleShot = true;
+      renderLog(
+        sections.some((section) => section.id === id) ? sectionText(sections, id) : '',
+      );
+    }
+
+    logTabs.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest ? event.target.closest('.log-tab') : null;
+      if (!button) return;
+      selectLogSection(button.dataset.section || ALL_SECTION_ID);
+    });
+
     /** 把「读不到日志」翻译成「现在看哪里、下一步做什么」。
      *
      * 事实一律来自壳侧报告（`get_launch_status` 的 diagnostics：壳写下的路径
@@ -879,11 +1061,35 @@
       return lines.join('\n');
     }
 
+    /** 手上这一刻的整份面板文本（全部五段）。 */
+    let logRaw = '';
+    /** 这一轮的「全部」正文还没到手时，先只显示当前那一份（首帧不空屏）。 */
+    let singleShot = false;
+
+    /** 把一段文本摆到屏幕上（同时重画标签栏）。 */
+    function showLog(text) {
+      logRaw = text || '';
+      const sections = parseSections(logRaw);
+      renderLogTabs(sections);
+      renderLog(sectionText(sections, logSection));
+    }
+
     async function fetchLog() {
-      const data = await invoke('get_launch_log');
+      /* 切到某一份之后，常驻轮询只读**那一份**（get_launch_log_section）：
+       * 面板每 1.5s 刷一次，而这一屏里另外四份一个字都看不到 —— 把五份日志尾
+       * 每轮全读一遍是白花 IO。手上没有那份文件时才退回整读一次。 */
+      const data = singleShot
+        ? await invoke('get_launch_log_section', { id: logSection })
+        : await invoke('get_launch_log');
       if (typeof data === 'string' && data) {
         logFailCount = 0;
-        renderLog(data);
+        if (singleShot) {
+          // 单份读数只重画正文：标签栏的词表来自整份文本，那一份手上有，
+          // 不该因为「这一轮只读了一段」就被收成一条「全部」。
+          renderLog(data);
+        } else {
+          showLog(data);
+        }
       } else {
         logFailCount++;
         /* 连续拿不到日志要能区分三种成因，否则用户看到空面板不知道该做什么：
@@ -893,9 +1099,16 @@
          *   - 日志确实还没产生（启动第一步卡住 / 编排器还没起）→ 给出壳写下的
          *     诊断路径（emptyLogGuidance，判据是壳的报告而不是页面自己猜）；
          *   - 壳版本过旧 / IPC 不可用（连路径都拿不到）→ 提示重编壳。 */
+        // 单份读数拿不到（这一份这一轮还没落地）时回到「全部」那一屏：
+        // 停在只有「回到最新」和一屏空白的界面上，比退回全部更难解释。
+        if (singleShot) {
+          singleShot = false;
+          logSection = ALL_SECTION_ID;
+          return fetchLog();
+        }
         if (logFailCount === 4 && !logPre.dataset.raw) {
           const status = await fetchStatus();
-          renderLog(
+          showLog(
             status && (status.error || status.shellLaunchFailed)
               ? failureDiagnostics(status)
               : await emptyLogGuidance(),
@@ -909,7 +1122,7 @@
 
     logBtn.addEventListener('click', () => {
       logVisible = !logVisible;
-      logPanel.style.display = logVisible ? 'block' : 'none';
+      logPanel.dataset.open = logVisible ? 'true' : 'false';
       logBtn.textContent = logVisible ? '隐藏日志' : '查看日志';
       // 窗口也跟着内容变：展开日志时窗口放大到「一屏放得下多少行日志」，
       // 收起时回到紧凑尺寸——窗口始终与内容同尺寸，屏幕上不留空白区。
@@ -917,7 +1130,12 @@
       if (logVisible) {
         /* 打开面板 = 用户此刻要看最新：恢复跟随并落到底部。
          * 不清这个态的话，「上次关面板前上翻过」会让这次一打开就停在旧位置，
-         * 而他并没有在这轮里滚过。 */
+         * 而他并没有在这轮里滚过。
+         *
+         * 重新打开一律回到「全部」并整读一次：标签栏的份数来自五段全集，
+         * 而上次关面板时可能停在某一份（甚至那一份这一轮已经不在）。 */
+        logSection = ALL_SECTION_ID;
+        singleShot = false;
         jumpLogToLatest();
         fetchLog();
         // 1.5s：日志命令每轮要读多个文件尾部，800ms 的收益撑不起这个成本；
