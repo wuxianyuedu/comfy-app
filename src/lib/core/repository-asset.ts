@@ -10,6 +10,7 @@ import { db } from "~/lib/db";
 import { likePrefixPattern } from "~/lib/media/asset-folders";
 import { asset, type Asset } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
+import type { DbExecutor } from "./repository-executor-types";
 
 /** 资产入库行（createFromTask / 手工上传共用）。 */
 export type AssetInsertRow = {
@@ -186,12 +187,14 @@ export class AssetRepository extends DrizzleRepository<Asset> {
     return rows[0] ?? null;
   }
 
-  /** 批量入库（一个任务的每张产物各成一条）。 */
-  async createMany(rows: Array<AssetInsertRow>): Promise<Array<Asset>> {
+  /** 批量入库（一个任务的每张产物各成一条）。`executor` 由调用的 immediate 事务传入
+   *  （#6062）：查重 → 复制 → 插行要落在同一写事务里，避免重复点击各落一行一份文件。 */
+  async createMany(rows: Array<AssetInsertRow>, executor?: DbExecutor): Promise<Array<Asset>> {
     if (rows.length === 0) {
       return [];
     }
-    return db
+    const exec = executor ?? db;
+    return exec
       .insert(asset)
       .values(
         rows.map((row) => ({
@@ -219,14 +222,18 @@ export class AssetRepository extends DrizzleRepository<Asset> {
   /** 同一目录（分类 + 归属）里是否已收过这张产物 —— 同源任务 + 同名
    *  （多张产物的名字自带序号，见路由层 `assetNameOf`）。用于「加入资产库」
    *  的目录内去重（ISSUE #4937）：`projectId` 空与非空是两种归属，分别判。 */
-  async findDuplicate(filter: {
-    category: string;
-    name: string;
-    projectId: string | null;
-    scope: string;
-    sourceTaskId: string;
-    userId: string;
-  }): Promise<boolean> {
+  async findDuplicate(
+    filter: {
+      category: string;
+      name: string;
+      projectId: string | null;
+      scope: string;
+      sourceTaskId: string;
+      userId: string;
+    },
+    executor?: DbExecutor,
+  ): Promise<boolean> {
+    const exec = executor ?? db;
     const conditions = [
       eq(asset.userId, filter.userId),
       eq(asset.sourceTaskId, filter.sourceTaskId),
@@ -235,12 +242,38 @@ export class AssetRepository extends DrizzleRepository<Asset> {
       eq(asset.scope, filter.scope),
       filter.projectId === null ? isNull(asset.projectId) : eq(asset.projectId, filter.projectId),
     ];
-    const rows = await db
+    const rows = await exec
       .select({ id: asset.id })
       .from(asset)
       .where(and(...conditions))
       .limit(1);
     return rows.length > 0;
+  }
+
+  /** 远端 / 上传入库的来源幂等键（#6063）：`params.sourceKey` 是来源的确定性摘要，
+   *  同一张远端图 / 同一份上传重复点击时命中既有行，不再落第二份文件。判据三件套：
+   *  归属维度（userId + 分类 + scope + projectId）+ sourceKey；与 createFromTask 的
+   *  findDuplicate 同族，只是那一族靠 sourceTaskId + name，这一族没有任务行。 */
+  async findBySourceKey(filter: {
+    category: string;
+    projectId: string | null;
+    scope: string;
+    sourceKey: string;
+    userId: string;
+  }): Promise<Asset | null> {
+    const conditions = [
+      eq(asset.userId, filter.userId),
+      eq(asset.category, filter.category),
+      eq(asset.scope, filter.scope),
+      filter.projectId === null ? isNull(asset.projectId) : eq(asset.projectId, filter.projectId),
+      eq(sql`json_extract(${asset.params}, '$.sourceKey')`, filter.sourceKey),
+    ];
+    const rows = await db
+      .select()
+      .from(asset)
+      .where(and(...conditions))
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   /** 归属校验 + 取单条（路由层的越权判据统一走这里，不再各写一份）。 */
