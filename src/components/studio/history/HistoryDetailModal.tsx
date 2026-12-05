@@ -532,7 +532,19 @@ export function HistoryDetailModal({
                 )}
               </div>
             ) : detailError === null ? (
-              <p className="text-ink-muted text-sm">未找到任务。</p>
+              /* 未找到 ≠ 读取失败：同形给「标题 + 说明 + 出口」（#6104），
+                 不再用一行散文让弹层看起来卡住。 */
+              <div className="flex flex-col items-start gap-3" data-history-detail-missing="true">
+                <div>
+                  <p className="text-ink-strong text-sm font-medium">
+                    {detailErrorText(true).title}
+                  </p>
+                  <p className="text-ink-muted mt-1 text-sm">{detailErrorText(true).hint}</p>
+                </div>
+                <Button onClick={onClose} size="sm" variant="ghost">
+                  关闭
+                </Button>
+              </div>
             ) : (
               /* 读取失败 ≠ 不存在（#5697）：此前两者共用一句「未找到任务。」——
                  请求失败也被说成「这条任务没了」，用户以为记录被删了。失败给

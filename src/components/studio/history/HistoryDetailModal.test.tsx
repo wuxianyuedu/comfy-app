@@ -133,6 +133,28 @@ describe("HistoryDetailModal 读取失败 ≠ 不存在（#5697）", () => {
     expect(onRetryDetail).toHaveBeenCalledTimes(1);
   });
 
+  it("没有详情数据：未找到也走「标题 + 说明 + 关闭」，不留一行散文（#6104）", () => {
+    render(
+      <ToastProvider>
+        <HistoryDetailModal
+          detail={null}
+          detailError={null}
+          detailId="t-1"
+          detailLoading={false}
+          modeContracts={null}
+          onClose={vi.fn()}
+          workflowIO={{}}
+        />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("任务不存在")).toBeTruthy();
+    expect(screen.getByText("这条任务记录已被删除，或不属于当前用户。")).toBeTruthy();
+    const panel = document.querySelector<HTMLElement>('[data-history-detail-missing="true"]');
+    expect(panel).not.toBeNull();
+    expect(within(panel!).getByRole("button", { name: "关闭" })).toBeTruthy();
+  });
+
   it("确实不存在：说「任务不存在」，不给重试（重试也没用）", () => {
     renderModalFailure({ detailError: "NOT_FOUND", detailMissing: true });
 

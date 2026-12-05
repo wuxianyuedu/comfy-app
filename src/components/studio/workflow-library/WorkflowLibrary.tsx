@@ -225,6 +225,7 @@ export function WorkflowLibrary() {
             onDragLeave={c.importState.onListDragLeave}
             onDragOver={c.importState.onListDragOver}
             onDrop={c.importState.onListDrop}
+            onImport={c.toggleImport}
             onLoadPending={(pending) => {
               void c.handleLoadPending(pending);
             }}
