@@ -40,9 +40,15 @@ vi.mock("~/lib/network/outbound-url-core", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { assetRouter } from "~/server/api/routers/asset";
-import { getTestDb, seedTask, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
+import {
+  armStatementFailure,
+  getTestDb,
+  seedTask,
+  seedUser,
+  type TestDb,
+} from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
-import { removeAssetStoreDir } from "~/lib/media/asset-store";
+import { removeAssetStoreDir, writeBufferIntoAssetStore } from "~/lib/media/asset-store";
 
 const createCaller = createCallerFactory(assetRouter);
 const tdb: TestDb = getTestDb();
@@ -50,6 +56,7 @@ const caller = () => createCaller(makeCtx());
 
 beforeEach(() => {
   tdb.$reset();
+  vi.clearAllMocks();
   seedUser(tdb, { id: "user-a", email: "a@test.dev" });
   seedUser(tdb, { id: "user-b", email: "b@test.dev" });
 });
@@ -150,6 +157,32 @@ describe("asset.createFromTask —— 入库契约", () => {
     expect(res.created).toBe(1);
     expect(res.skipped).toBe(1);
   });
+});
+
+it("插行失败时事务回滚库行，且已复制的文件目录被清理（#6062）", async () => {
+  seedTask(tdb, {
+    id: "task-rollback",
+    userId: "user-a",
+    prompt: "rollback-asset",
+    workflowName: "wf",
+    images: [{ localPath: "/api/generated/task-rollback/img_0.png" }],
+  });
+  /* 拦 INSERT INTO asset，让插行在事务内抛错 —— 库行回滚、文件已复制（mock 记了 id）。 */
+  const hook = armStatementFailure(
+    (sql, method) => (method === "run" || method === "all") && /insert into "asset"/i.test(sql),
+  );
+  await expect(
+    caller().createFromTask({
+      taskId: "task-rollback",
+      scope: "public",
+      category: "character",
+    }),
+  ).rejects.toBeDefined();
+  expect(hook.hits()).toBe(1);
+  expect(tdb.$tables.users.length).toBeGreaterThan(0); // 库还在（事务没把整库回滚）
+  const assetRows = tdb.$sqlTrace.filter((sql) => /insert into "asset"/i.test(sql));
+  expect(assetRows.length).toBeGreaterThan(0); // 确实走到插行那一步
+  expect(removeAssetStoreDir).toHaveBeenCalled();
 });
 
 describe("asset.createFromTask —— 同目录去重（ISSUE #4937）", () => {
@@ -454,6 +487,22 @@ describe("asset.createFromUrl —— 远端结果入库", () => {
     expect(rows.items).toHaveLength(1);
     expect(rows.items[0]?.prompt).toBe("银发蓝瞳少女脸部特写");
     expect(rows.items[0]?.localPath).toMatch(/\/api\/generated\/assets\//);
+  });
+
+  it("同一张远端图重复点击只落一行一份文件（#6063）", async () => {
+    const input = {
+      category: "character" as const,
+      prompt: "同一张脸",
+      scope: "public" as const,
+      sourceUrl: "https://example.com/same.png",
+    };
+    const first = await caller().createFromUrl(input);
+    const second = await caller().createFromUrl(input);
+    expect(first).toEqual({ created: 1, duplicated: 0, skipped: 0 });
+    expect(second).toEqual({ created: 0, duplicated: 1, skipped: 0 });
+    const rows = await caller().list({ scope: "public", category: "character" });
+    expect(rows.items).toHaveLength(1);
+    expect(writeBufferIntoAssetStore).toHaveBeenCalledTimes(1);
   });
 
   it("项目档缺项目 id 时拒绝", async () => {

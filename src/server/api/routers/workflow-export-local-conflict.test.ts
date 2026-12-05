@@ -7,7 +7,7 @@ import type * as EnvfileModule from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/importSource";
 
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -168,6 +168,25 @@ describe("exportForLocalEdit mode（#5659）", () => {
     expect(res.created).toBe(false);
     expect(res.template.id).toBe("disk-1");
     expect(tdb.$tables.workflowTemplates.filter((r) => r.userId === "user-a").length).toBe(before);
+  });
+
+  it("block：目标文件已存在时 wx 拒绝，既有文件内容不变（#6062）", async () => {
+    seedWorkflowTemplate(tdb, {
+      id: "cloud-1",
+      userId: "user-a",
+      name: "x",
+      rawJson: RAW,
+      sourcePath: null,
+    });
+    /* 与导出同名（ComfyAPP-cloud-1-x.json）的目标文件已存在，且没有任何本地行占着它 ——
+     * block 必须从「探测 + 写」这一步就拒绝，不能靠 existsSync 后再写覆盖。 */
+    const target = path.join(workDir, "ComfyAPP-cloud1-x.json");
+    writeFileSync(target, "sentinel-existing", "utf8");
+    await expect(caller().exportForLocalEdit({ id: "cloud-1" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(readFileSync(target, "utf8")).toBe("sentinel-existing");
+    expect(tdb.$tables.workflowTemplates.some((r) => r.sourcePath === target)).toBe(false);
   });
 
   it("并发两个同名在线来源转本地：只有一个成功，不产生两条磁盘行", async () => {
