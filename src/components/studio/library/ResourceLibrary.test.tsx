@@ -117,6 +117,17 @@ describe("ResourceLibrary", () => {
     );
   });
 
+  it("错误出口的「重试」保留 24px 点区，不再压成裸文字（#5955）", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("网络不可用")));
+    render(<ResourceLibrary />);
+
+    const retry = await screen.findByRole("button", { name: "重试" });
+    expect(retry.className).toContain("h-6");
+    expect(retry.className).toContain("px-2");
+    expect(retry.className).not.toContain("p-0");
+    expect(retry.className).not.toContain("h-auto");
+  });
+
   it("没有活跃项目时给出引导，并可一键切到「跨项目」", async () => {
     window.localStorage.clear();
     const fetchMock = mockFetch(BODY);
