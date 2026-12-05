@@ -224,7 +224,9 @@ function WorkflowGridView({
               {workflow.taskType ?? "工作流"}
             </div>
             <div className="flex min-w-0 items-center gap-1">
-              <span className="min-w-0 flex-1 truncate text-xs font-medium">{workflow.name}</span>
+              <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
+                {workflow.name}
+              </TruncatedText>
               {sameName && <span className="text-warning text-3xs">同名</span>}
             </div>
             <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">

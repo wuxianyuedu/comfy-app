@@ -345,6 +345,22 @@ describe("探针 ⑤：长文本没有看全的途径（§3.16.2 第 7 条）", 
     expect(found[0]?.level).toBe("P2");
   });
 
+  it("标签串（tags.join）也算身份类文本 ⇒ 候选（#6098）", () => {
+    const found = audit.probeLongText(
+      '<span className="block w-full truncate">{style.tags.join(" · ")}</span>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  it("端点 / URL 文本也算身份类文本 ⇒ 候选（#6098）", () => {
+    const found = audit.probeLongText(
+      '<span className="text-2xs truncate">{previewResult.endpoint}</span>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+  });
+
   it("界面自己写的短标签（label / title）不受此限 ⇒ 不报", () => {
     const found = audit.probeLongText('<span className="truncate">{entry.label}</span>', "a.tsx");
     expect(found).toEqual([]);
