@@ -44,6 +44,9 @@ export type AssetListItem = Omit<RouterOutputs["asset"]["list"]["items"][number]
   createdAt: string;
 };
 
+/** 列表行的完整形状（createdAt 已是字符串）：网格 / 选择集共用。 */
+export type AssetRow = AssetListItem & { createdAt: string };
+
 /** 详情接口的行形状（含完整生成参数快照）。 */
 export type AssetDetail = RouterOutputs["asset"]["detail"];
 
@@ -56,6 +59,8 @@ export type AssetLibraryController = {
   closeDetail: () => void;
   /** 删除（非阻塞确认由视图挂 ConfirmDialog 承接）。 */
   confirmRemove: () => Promise<void>;
+  /** 批量删除（#5811）：逐条删，汇总一条成功 / 失败提示。 */
+  confirmRemoveMany: (ids: ReadonlyArray<string>) => Promise<void>;
   /** 删除进行中（按钮禁用）。 */
   deleting: boolean;
   /** 详情弹层的内容（打开时现取；关闭时为 null）。 */
@@ -165,6 +170,25 @@ export function useAssetLibrary(): AssetLibraryController {
     refresh();
   }, [deleteMutation, refresh, removeTarget, toast]);
 
+  const confirmRemoveMany = useCallback(
+    async (ids: ReadonlyArray<string>): Promise<void> => {
+      if (ids.length === 0) {
+        return;
+      }
+      const results = await Promise.allSettled(ids.map((id) => deleteMutation.mutateAsync({ id })));
+      const failed = results.filter((result) => result.status === "rejected").length;
+      const ok = results.length - failed;
+      refresh();
+      if (ok > 0) {
+        toast.info(`已删除 ${String(ok)} 份资产`);
+      }
+      if (failed > 0) {
+        toast.error(`${String(failed)} 份资产删除失败，请稍后重试`);
+      }
+    },
+    [deleteMutation, refresh, toast],
+  );
+
   const uploadMutation = useMutation(trpc.asset.createFromUpload.mutationOptions());
   const uploadFiles = useCallback(
     async (files: Array<File>) => {
@@ -250,6 +274,7 @@ export function useAssetLibrary(): AssetLibraryController {
   return {
     category,
     confirmRemove,
+    confirmRemoveMany,
     deleting: deleteMutation.isPending,
     detail: detailQ.isSuccess ? detailQ.data : null,
     /* 详情读取失败 ≠ 不存在（#5982 P0）：isError 时把错误文本给到视图，

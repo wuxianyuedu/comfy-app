@@ -10,6 +10,9 @@ import type { AssetFoldersController } from "./hooks/use-asset-folders";
 
 afterEach(cleanup);
 
+const io = vi.hoisted(() => ({ downloadUrl: vi.fn() }));
+vi.mock("~/lib/browser-io", () => ({ downloadUrl: io.downloadUrl }));
+
 /* 取数层是 tRPC，本文件判的是「目录树版式」的形态与编排 —— 两个 controller
  * hook 都给最小快照（与 HistoryList.test.tsx 同一口径：不测数据流）。 */
 let libraryController: AssetLibraryController;
@@ -41,12 +44,20 @@ const assetRow = {
   width: 1024,
 };
 
+const secondAssetRow = {
+  ...assetRow,
+  id: "asset-2",
+  localPath: "/api/generated/assets/asset-2/out.png",
+  name: "晨光少年",
+};
+
 function baseLibraryController(): AssetLibraryController {
   return {
     cancelRemove: vi.fn(),
     category: "character",
     closeDetail: vi.fn(),
     confirmRemove: vi.fn(() => Promise.resolve(undefined)),
+    confirmRemoveMany: vi.fn(() => Promise.resolve(undefined)),
     deleting: false,
     detail: null,
     detailError: null,
@@ -81,6 +92,7 @@ function baseFoldersController(): AssetFoldersController {
     deleteFolder: vi.fn(() => true),
     loading: false,
     moveAsset: vi.fn(() => Promise.resolve(true)),
+    moveAssets: vi.fn(() => Promise.resolve(true)),
     pending: false,
     renameFolder: vi.fn(() => Promise.resolve("少女2")),
     treesByCategory: {
@@ -177,5 +189,45 @@ describe("资产库页面宽度契约（ISSUE #5002）", () => {
     );
     expect(code).toMatch(/<DocumentFrame[\s\S]*?width="full"/);
     expect(code).not.toMatch(/width="wide"/);
+  });
+});
+
+describe("资产库多选与批量动作（#5811）", () => {
+  it("全选当前筛选 → 批量条列出数量；取消选择即清空", () => {
+    libraryController = { ...baseLibraryController(), items: [assetRow, secondAssetRow] };
+    foldersController = baseFoldersController();
+    render(libraryView());
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    expect(screen.getByText("已选 2 份资产")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "取消选择" }));
+    expect(screen.queryByText(/已选 \d+ 份资产/)).toBeNull();
+  });
+
+  it("批量下载对选中的本地文件逐个调用 downloadUrl", () => {
+    libraryController = { ...baseLibraryController(), items: [assetRow, secondAssetRow] };
+    foldersController = baseFoldersController();
+    io.downloadUrl.mockClear();
+    render(libraryView());
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: "批量下载" }));
+    expect(io.downloadUrl).toHaveBeenCalledTimes(2);
+    expect(io.downloadUrl).toHaveBeenCalledWith(assetRow.localPath, assetRow.name);
+  });
+
+  it("批量移动弹窗写清数量，批量删除确认列出数量", () => {
+    libraryController = { ...baseLibraryController(), items: [assetRow, secondAssetRow] };
+    foldersController = baseFoldersController();
+    render(libraryView());
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: "批量移动" }));
+    expect(screen.getByText("移动 2 份资产")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "批量删除" }));
+    expect(screen.getByText(/即将删除选中的 2 份资产/)).toBeTruthy();
   });
 });
