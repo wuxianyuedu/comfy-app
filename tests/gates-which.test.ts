@@ -2,6 +2,7 @@
  * `pnpm gates:which` —— 按改动面回答「该跑哪几条门禁 / 哪份用例 / 该读哪一节规范」（ISSUE #2765）。它治的是「不知道该跑哪条 ⇒ 推上去让平台告诉我红了哪格」，故判据全钉在**读数从哪来**：分档只认钩子文本
  * （`readHookSteps` / `localTierLabels`）与 `ci-incremental-gates` 的收窄登记；用例那半直起 `affected-tests.mjs` 的判决链，取不到读数时**原样带回落差**，不折成空清单（空清单在下游是「什么都不用跑」）。
  * 空改动面 / 取不到基线 / 不认识的旗标 ⇒ 退 2（= 没有结论），不是「没有问题」；`AGENTS.md` 那张人读表与 `scripts/docs/doc-reading-map.mjs` 双向对账，改一边忘另一边当场红。
+ * ISSUE #6066 追加：改动面按「基线 + 工作区」合并算（本仓常态是先改再开分支，HEAD==基线时工作区那半不能被抹掉）；「收窄面登记表为空」与「登记表有项、本次没碰到」在渲染层分开说，不再共用同一句话。
  */
 import { execFileSync, type spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -12,9 +13,11 @@ import { DOC_READING_MAP, matchDocReading } from "../scripts/docs/doc-reading-ma
 import {
   affectedTests,
   classifyHeavySteps,
+  gatesFor,
   parseArgs,
   scriptOf,
 } from "../scripts/gates/gates-which.mjs";
+import { INCREMENTAL_GATES } from "../scripts/ci/ci-incremental-gates.mjs";
 
 const SCRIPT = join(process.cwd(), "scripts", "gates", "gates-which.mjs");
 const AGENTS = join(process.cwd(), "AGENTS.md");
@@ -133,6 +136,74 @@ describe("gates:which —— 门禁分堆（分档与收窄面都转述既有登
     });
     expect(cls.totalSteps).toBe(0);
     expect(cls.heavy).toBe(0);
+  });
+
+  test("registrySize 转述 INCREMENTAL_GATES 长度，且可被注入（ISSUE #6066）", () => {
+    /* 缺省从真仓读（机制不另立第二套读数）。 */
+    expect(classifyHeavySteps(["src/lib/x.ts"], deps).registrySize).toBe(INCREMENTAL_GATES.length);
+    /* 注入覆盖：渲染层据它区分「登记表空」与「登记表有项、本次没碰到」。 */
+    expect(classifyHeavySteps(["src/lib/x.ts"], { ...deps, registrySize: 0 }).registrySize).toBe(0);
+    expect(classifyHeavySteps(["src/lib/x.ts"], { ...deps, registrySize: 3 }).registrySize).toBe(3);
+  });
+});
+
+describe("gates:which —— 收窄面登记表为空 vs 有项（ISSUE #6066 渲染层两分支）", () => {
+  /* 夹具：两步都挂在同一份假登记表上。`registrySize: 0` 时「没有收窄面」这一堆
+   * 被渲染层换话——不能再说成「任何改动都可能让它们红」（那是登记表**有项**时
+   * 才成立的结论）；表一空，这一维今日就不参与判定（#3586 后收窄在 GA 的
+   * `pr-gate.yml` 那一侧）。 */
+  const steps = [
+    { label: "步骤甲", argv: ["node", "scripts/gates/check-format.cjs"] },
+    { label: "步骤乙", argv: ["pnpm", "exec", "tsc", "--noEmit"] },
+  ];
+  const base = {
+    readSteps: () => steps,
+    tierLabels: (): Set<string> => new Set(),
+    faceFor: () => null,
+  };
+
+  test("登记表为空 ⇒ 明说「登记表为空 + 收窄在 GA 侧」，不出「任何改动都可能红」那行", () => {
+    const got0 = gatesFor(["src/lib/x.ts"], { ...base, registrySize: 0 });
+    const lines = got0.lines;
+    const joined = lines.join("\n");
+    expect(joined).toContain("收窄面登记表今日为空");
+    expect(joined).toContain("pr-gate.yml");
+    /* 旧那句以「没有收窄面、」开头的误导行不再出现（新行里出现「任何改动…」是把
+     * 它**判**成错读的那半句，不算回潮）。 */
+    expect(joined).not.toContain("没有收窄面、任何改动都可能让它们红");
+    expect(joined).not.toContain("本次碰到收窄面、会跑：");
+  });
+
+  test("登记表有项但本次全没碰到 ⇒ 保留「本次 0 条 / 任何改动都可能红」两行（既有口径不回退）", () => {
+    const got1 = gatesFor(["src/lib/x.ts"], { ...base, registrySize: 1 });
+    const lines = got1.lines;
+    const joined = lines.join("\n");
+    expect(joined).toContain("本次碰到收窄面、会跑：0 条");
+    expect(joined).toContain("没有收窄面、任何改动都可能让它们红");
+    expect(joined).not.toContain("登记表今日为空");
+  });
+
+  test("登记表有项且本次命中 ⇒ 「会跑 N 条」逐条列出，不出「任何改动都可能红」那行", () => {
+    const cls = {
+      localTier: 0,
+      totalSteps: 2,
+      heavy: 2,
+      hit: [{ label: "步骤甲", script: "scripts/gates/check-format.cjs" }],
+      skippable: [],
+      noFace: [{ label: "步骤乙", script: null }],
+      registrySize: 2,
+    };
+    const got2 = gatesFor(["scripts/gates/check-format.cjs"], {
+      readSteps: () => steps,
+      tierLabels: () => new Set(),
+      faceFor: () => null,
+      classify: () => cls,
+    });
+    const joined = got2.lines.join("\n");
+    expect(joined).toContain("本次碰到收窄面、会跑：1 条");
+    expect(joined).toContain("步骤甲（scripts/gates/check-format.cjs）");
+    /* 命中面存在时「任何改动都可能红」那行仍出（步骤乙确实无登记面），语义不再被空表稀释。 */
+    expect(joined).toContain("没有收窄面、任何改动都可能让它们红");
   });
 });
 
