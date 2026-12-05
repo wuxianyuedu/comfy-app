@@ -27,10 +27,11 @@ const mocks = vi.hoisted(() => {
     creating: false,
     draft: {
       description: "",
+      direction: "anime",
       name: "",
       negativePrompt: "",
       promptTemplate: "",
-      slug: "",
+      purpose: "character",
       tags: "",
     },
     draftOpen: false,
@@ -235,5 +236,27 @@ describe("风格库视图（ISSUE #5069）", () => {
       expect(button.className).toContain("h-6");
       expect(button.className).not.toContain("h-auto");
     }
+  });
+
+  it("新建画风第一步只问元信息：没有手填标识、也没有六格一次摆开（#6107）", () => {
+    mocks.controller.draftOpen = true;
+    render(<StyleLibrary />);
+
+    /* 第一屏：用途 / 方向两题 + 「下一步」，没有任何文本输入。 */
+    expect(screen.getByRole("radiogroup", { name: "画风用途" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "风格方向" })).toBeTruthy();
+    expect(screen.queryByText("画风标识")).toBeNull();
+    expect(screen.queryByText("画风名字")).toBeNull();
+    expect(screen.queryByText("画风提示词描述")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "下一步：填写细节" }));
+    /* 第二屏：名称 / 说明 / 提示词 / 负向词 / 标签，仍然没有「画风标识」这一格。 */
+    expect(screen.getByText("画风名字")).toBeTruthy();
+    expect(screen.getByText("画风提示词描述")).toBeTruthy();
+    expect(screen.queryByText("画风标识")).toBeNull();
+    expect(screen.getByText(/画风标识由「用途 \+ 名字」自动生成/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "← 上一步" }));
+    expect(screen.getByRole("radiogroup", { name: "画风用途" })).toBeTruthy();
   });
 });

@@ -68,6 +68,13 @@ describe("validateFeedbackDraft（校验即类型守卫）", () => {
     expect(validateFeedbackDraft(null)).toBe(false);
   });
 
+  it("元信息可缺省；带了就必须四个字段齐全（#6107）", () => {
+    expect(validateFeedbackDraft(draft())).toBe(true);
+    const meta = { area: "画布", kind: "功能异常", reproducibility: "必现", severity: "一般" };
+    expect(validateFeedbackDraft(draft({ meta }))).toBe(true);
+    expect(validateFeedbackDraft({ ...draft(), meta: { ...meta, area: undefined } })).toBe(false);
+  });
+
   it("畸形 JSON（数组 / null）不当成草稿", () => {
     expect(validateFeedbackDraft([])).toBe(false);
     expect(validateFeedbackDraft(null)).toBe(false);
@@ -101,6 +108,16 @@ describe("buildIssueTitle / buildIssueBody / feedbackFileName", () => {
     expect(body).toContain("本次反馈未附加截图");
     expect(body).toContain("本次反馈未附带诊断日志");
     expect(body).not.toContain("张截图，见");
+  });
+
+  it("元信息进正文的「问题定位」段；没带就不编这一段（#6107）", () => {
+    const meta = { area: "画布", kind: "功能异常", reproducibility: "必现", severity: "阻塞" };
+    const withMeta = buildIssueBody(draft({ meta }), "pkg");
+    expect(withMeta).toContain("## 问题定位");
+    expect(withMeta).toContain("- 界面：画布");
+    expect(withMeta).toContain("- 严重度：阻塞");
+    expect(withMeta).toContain("- 复现：必现");
+    expect(buildIssueBody(draft(), "pkg")).not.toContain("## 问题定位");
   });
 
   it("版本缺值回落到 APP_VERSION（不在正文里写空）", () => {

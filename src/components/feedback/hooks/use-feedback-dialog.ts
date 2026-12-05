@@ -20,6 +20,7 @@ import {
   MAX_IMAGES,
   type FeedbackCliStatus,
   type FeedbackDraft,
+  type FeedbackMeta,
   type FeedbackPublishResult,
 } from "~/lib/feedback/feedback-contract";
 import {
@@ -59,6 +60,8 @@ export type FeedbackController = {
   images: Array<FeedbackImage>;
   /** 诊断日志开关。 */
   includeDiagnostics: boolean;
+  /** 第一步收集的元信息（界面 / 类型 / 严重度 / 复现性）。 */
+  meta: FeedbackMeta;
   /** 打开 CNB 新建 Issue 页（系统默认浏览器，桌面壳内 target=_blank 打不开）。 */
   openIssuePage: () => void;
   /** 打开已建好的 Issue（系统默认浏览器）。 */
@@ -77,6 +80,8 @@ export type FeedbackController = {
   setDescription: (value: string) => void;
   /** 切换诊断日志开关。 */
   setIncludeDiagnostics: (value: boolean) => void;
+  /** 改元信息（局部合并；第一步的选项）。 */
+  setMeta: (patch: Partial<FeedbackMeta>) => void;
   /** 提交反馈（校验 → 落盘 → 给出口）。 */
   submit: () => void;
   /** 本次提交是否正在跑。 */
@@ -92,6 +97,16 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<Array<FeedbackImage>>([]);
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
+  /* 元信息在第一次打开时就有默认档：用户只需改不对的那几枚，不必逐题作答。 */
+  const [meta, setMetaState] = useState<FeedbackMeta>({
+    area: "",
+    kind: "功能异常",
+    reproducibility: "必现",
+    severity: "一般",
+  });
+  const setMeta = useCallback((patch: Partial<FeedbackMeta>) => {
+    setMetaState((prev) => ({ ...prev, ...patch }));
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<FeedbackExportResult | null>(null);
   const [cli, setCli] = useState<FeedbackCliStatus | null>(null);
@@ -167,6 +182,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
       images,
       environment: collectEnvironment(),
       includeDiagnostics,
+      ...(meta.area === "" ? {} : { meta }),
     };
     void submitFeedback(draft)
       .then((res) => {
@@ -181,7 +197,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
         setSubmitting(false);
         lock.exit();
       });
-  }, [description, images, includeDiagnostics, lock, toast]);
+  }, [description, images, includeDiagnostics, lock, meta, toast]);
 
   const copyIssueBody = useCallback(() => {
     if (result?.ok === true) {
@@ -241,6 +257,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
       includeDiagnostics,
       images,
       canAddImage: images.length < MAX_IMAGES && open,
+      meta,
       openIssuePage,
       openPublishedIssue,
       publish,
@@ -252,6 +269,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
       removeImage,
       setDescription,
       setIncludeDiagnostics,
+      setMeta,
       submit,
     }),
     [
@@ -261,6 +279,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
       description,
       includeDiagnostics,
       images,
+      meta,
       open,
       openIssuePage,
       openPublishedIssue,
@@ -272,6 +291,7 @@ export function useFeedbackDialog(open: boolean): FeedbackController {
       addImage,
       removeImage,
       setIncludeDiagnostics,
+      setMeta,
       submit,
     ],
   );

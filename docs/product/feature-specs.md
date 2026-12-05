@@ -2233,6 +2233,10 @@
 - 需求：底部状态栏有「反馈」按钮，点开一个界面填写问题描述、附加截图；
   一键把描述 / 截图 / 运行日志诊断包收成一份本机反馈包，并生成预填好的
   Issue 标题与正文（复制即粘、打开仓库新建 Issue 页即提）。
+- 表单两步（#6107，先元信息再自由文本）：第一步只问「问题发生在哪个界面 /
+  哪类问题 / 严重度 / 能不能复现」（不选界面不能进第二步），第二步才是描述、
+  截图与诊断包；元信息随草稿进正文的「## 问题定位」段（契约
+  `FeedbackDraft.meta` 可缺省，带了就四字段齐全才收）。
 - 行为与验收：① 入口在 `src/components/studio/BrowserStatusBar.tsx` 第 4 区
   （与消息中心 / 日志同栏，全局常驻）；② 落盘由
   `POST /api/feedback/export` 负责，文件名服务端按时刻自造、绝不采用客户端
@@ -2240,7 +2244,7 @@
   `log/exports/feedback-<时刻>/`（`issue.md` + `images/` + 可选 `diagnostics/`），
   回绝对路径与相对路径（回归：`src/app/api/feedback/export/route.test.ts`）；
   ③ 预填正文由 `~/lib/feedback/feedback-contract` 一处生成（浏览器复制与服务端
-  落盘读同一份），含问题描述 / 环境 / 附件说明三段
+  落盘读同一份），含问题描述 /（带了元信息时的）问题定位 / 环境 / 附件说明
   （回归：`src/lib/feedback/feedback-contract.test.ts`）；④ 桌包**不内置** CNB
   凭证（硬规则 17）：运行时探测环境里可执行的 `cnb` cli（身份取进程
   `CNB_TOKEN` 或本机 `cnb login` 登录态），可用则「提交到仓库」一键建单并把
@@ -2738,6 +2742,9 @@
   ⑦ 工具行只留「批量生图」一枚实心主操作；质量打分 / 新建角色 / 预置角色降为
   ghost（文字链级），同步进度作为生成期状态出口保留 outline；全屏行内图标统一
   16px，空态 / 占位保持基元 32px（#5931）。
+  ⑧ 新建角色弹窗走两步：第一步只问用途（主角 / 配角 / 场景用）与风格方向，
+  第二步才是名字 / 原型 / 性别 / 详细描述（原型按用途预填、描述示例按方向变）；
+  编辑角色没有第一步，直接给全字段（#6107）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
   `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
@@ -2879,6 +2886,9 @@
   两条链路都不新造；③ 画风模板含 `{subject}` 时替换主体，否则作为后缀，负向词去重；
   ④ 每格独立失败（一张失败不影响其他画风），有界并发 2；
   ⑤ 新建画风写 `skill.create`，保存后刷新列表并自动勾选，slug 重复给明确冲突提示；
+  **标识不再由用户手填**：第一步只问用途（角色立绘 / 场景 / 特效）与风格方向，
+  第二步填名字 / 说明 / 提示词 / 负向词 / 标签；标识由 `deriveStyleSlug(用途, 名字)`
+  派生（正则校验仍在系统侧，中文名用确定性短哈希兜底）（#6107）；
   ⑥ 本地工作流通道在结果上记 taskId，单格「取消生成」打 `cancelTask` 后退订 SSE 并落到已取消；
   远端模型通道不产生任务行，按钮禁用并明确说明，不能假装取消成功。
 - 落点：`src/components/studio/styles/hooks/use-style-library.ts`（编排，规范 17 ②）、
