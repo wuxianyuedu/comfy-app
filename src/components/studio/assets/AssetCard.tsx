@@ -109,7 +109,7 @@ export const AssetCard = memo(function AssetCard({
           <span
             aria-hidden
             className={cn(
-              "absolute top-2 left-2 z-base flex size-4 items-center justify-center rounded-[4px] border shadow-sm transition-colors",
+              "absolute top-2 left-2 z-base flex size-4 items-center justify-center rounded-xs border shadow-sm transition-colors",
               selected
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-ink/50 bg-panel/90 dark:border-ink/40",
