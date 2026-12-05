@@ -4,7 +4,7 @@
  * 兜底**（虚拟器无读数时 `getVirtualItems()` 为空，网格空白）；量测后只渲染视口附近的行；列数按容器宽度推。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { ProjectOutputs } from "./ProjectOutputs";
 import type { ProjectOutputItem } from "./hooks/use-project-outputs";
@@ -31,23 +31,66 @@ function makeOutputs(n: number): Array<ProjectOutputItem> {
 }
 
 const outputsMock = vi.fn<() => Array<ProjectOutputItem>>(() => []);
+const state = vi.hoisted(() => ({ activeId: "proj-1" as string | null, loading: false }));
 vi.mock("./hooks/use-project-outputs", () => ({
   useProjectOutputs: () => ({
     outputs: outputsMock(),
-    loading: false,
+    loading: state.loading,
     refetch: () => undefined,
   }),
 }));
 /* 页面还读项目索引（项目下拉/封面名）。这里只测网格，索引给最小单项目。 */
 vi.mock("~/lib/project-canvas/canvas-store", () => ({
-  getActiveId: () => "proj-1",
+  getActiveId: () => state.activeId,
   listProjects: () => [{ id: "proj-1", name: "P1" }],
 }));
 
 afterEach(() => {
   cleanup();
   outputsMock.mockReturnValue([]);
+  state.activeId = "proj-1";
+  state.loading = false;
 });
+
+function makeVideoOutput(): ProjectOutputItem {
+  const base = makeOutputs(1)[0];
+  if (!base) {
+    throw new Error("测试夹具至少要有一条产出");
+  }
+  return {
+    ...base,
+    images: [
+      {
+        height: 720,
+        id: "img-video",
+        isCover: true,
+        localPath: "/api/outputs/video.mp4",
+        mediaType: "video",
+        seed: null,
+        width: 1280,
+      },
+    ],
+  };
+}
+
+function captureNavigation(): {
+  detail: Array<unknown>;
+  stop: () => void;
+} {
+  const detail: Array<unknown> = [];
+  const listener = (event: Event) => {
+    if (event instanceof CustomEvent) {
+      detail.push(event.detail);
+    }
+  };
+  window.addEventListener("workspace:navigate", listener);
+  return {
+    detail,
+    stop: () => {
+      window.removeEventListener("workspace:navigate", listener);
+    },
+  };
+}
 
 describe("ProjectOutputs 的产出网格（虚拟化 + 未量测兜底）", () => {
   it("未量测环境（jsdom）⇒ 全量渲染兜底：200 张卡都在，网格不至于一片空白", async () => {
@@ -63,5 +106,60 @@ describe("ProjectOutputs 的产出网格（虚拟化 + 未量测兜底）", () =
     outputsMock.mockReturnValue([]);
     render(<ProjectOutputs />);
     expect(await screen.findByText("还没有产出")).toBeVisible();
+  });
+
+  it("加载骨架与真实网格同列同卡形：aspect-square，载完不跳版（#5956）", async () => {
+    state.loading = true;
+    outputsMock.mockReturnValue([]);
+    const { rerender } = render(<ProjectOutputs />);
+
+    const status = await screen.findByRole("status", { name: "加载中" });
+    expect(status.style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
+    expect(status.querySelectorAll('[data-slot="skeleton"].aspect-square')).toHaveLength(4);
+    expect(status.querySelector(".aspect-video")).toBeNull();
+
+    state.loading = false;
+    outputsMock.mockReturnValue(makeOutputs(4));
+    rerender(<ProjectOutputs />);
+
+    const list = await screen.findByRole("list", { name: "项目产出" });
+    expect(list.style.gridTemplateColumns).toBe(status.style.gridTemplateColumns);
+  });
+
+  it("无产出空态给「去画布跑一次生成」，点击切到画布", async () => {
+    outputsMock.mockReturnValue([]);
+    const nav = captureNavigation();
+    try {
+      render(<ProjectOutputs />);
+      fireEvent.click(await screen.findByRole("button", { name: "去画布跑一次生成" }));
+      expect(nav.detail).toContainEqual({ view: "canvas" });
+    } finally {
+      nav.stop();
+    }
+  });
+
+  it("无活跃项目空态走 EmptyState，并可切到画布新建/打开项目", async () => {
+    state.activeId = null;
+    outputsMock.mockReturnValue([]);
+    const nav = captureNavigation();
+    try {
+      render(<ProjectOutputs />);
+      expect(await screen.findByText("还没有打开任何画布项目")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "去画布新建或打开项目" }));
+      expect(nav.detail).toContainEqual({ view: "canvas" });
+    } finally {
+      nav.stop();
+    }
+  });
+
+  it("视频角标与刷新按钮走 lucide，图标不再手写（#5956）", async () => {
+    outputsMock.mockReturnValue([makeVideoOutput()]);
+    render(<ProjectOutputs />);
+
+    expect(await screen.findByRole("button", { name: "刷新" })).toBeTruthy();
+    expect(document.querySelector("svg.lucide-refresh-cw")).not.toBeNull();
+    expect(document.querySelector("svg.lucide-play")).not.toBeNull();
+    expect(document.querySelector('path[d="M6 4 L16 10 L6 16 Z"]')).toBeNull();
+    expect(screen.queryByText("↻ 刷新")).toBeNull();
   });
 });
