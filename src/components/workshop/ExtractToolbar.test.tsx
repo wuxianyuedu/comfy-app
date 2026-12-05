@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { ExtractLogEntry } from "~/lib/workshop/extraction-log";
 import { ExtractToolbar } from "./ExtractToolbar";
@@ -8,6 +8,13 @@ import { formatClock } from "~/lib/time-format";
 /* 计数桩：判「时刻走统一出口」+「同一组 props 重渲染不重复逐行格式化」。 */
 const clockMock = vi.hoisted(() => vi.fn((value: string | number) => `T${String(value)}`));
 vi.mock("~/lib/time-format", () => ({ formatClock: clockMock }));
+
+const historyClient = vi.hoisted(() => ({
+  fetch: vi.fn<(stage: string, limit: number) => Promise<{ entries: []; ok: boolean }>>(),
+}));
+vi.mock("~/lib/workshop/generation-log-client", () => ({
+  fetchGenerationLogs: (stage: string, limit: number) => historyClient.fetch(stage, limit),
+}));
 
 vi.mock("~/components/workshop/hooks/use-model-catalog", () => ({
   useModelCatalog: () => ({ resolveCandidate: () => ({ label: "m" }) }),
@@ -33,6 +40,7 @@ function renderToolbar(executionLog: Array<ExtractLogEntry>, busy = false) {
       busy={busy}
       channelValue=""
       executionLog={executionLog}
+      logStage="character"
       onChannelValueChange={vi.fn()}
       onExtract={vi.fn()}
       onImportFile={vi.fn()}
@@ -44,6 +52,7 @@ function renderToolbar(executionLog: Array<ExtractLogEntry>, busy = false) {
 afterEach(() => {
   cleanup();
   clockMock.mockClear();
+  historyClient.fetch.mockReset();
 });
 
 describe("ExtractToolbar 执行日志时刻（#5317）", () => {
@@ -62,6 +71,7 @@ describe("ExtractToolbar 执行日志时刻（#5317）", () => {
         busy={false}
         channelValue=""
         executionLog={logs}
+        logStage="character"
         onChannelValueChange={vi.fn()}
         onExtract={vi.fn()}
         onImportFile={vi.fn()}
@@ -69,5 +79,29 @@ describe("ExtractToolbar 执行日志时刻（#5317）", () => {
       />,
     );
     expect(clockMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ExtractToolbar 的进行中与历史出口（#5950）", () => {
+  it("提取中给出 primary 的进行中文案", () => {
+    renderToolbar([], true);
+    expect(screen.getByText("正在调用模型提取角色…")).toHaveClass("text-primary");
+  });
+
+  it("「历史」有 24px 命中区；失败后可重试并恢复", async () => {
+    historyClient.fetch
+      .mockResolvedValueOnce({ entries: [], ok: false })
+      .mockResolvedValueOnce({ entries: [], ok: true });
+    renderToolbar([log("t1", "init", "开始")]);
+
+    const history = screen.getByRole("button", { name: "历史" });
+    expect(history.className).toContain("h-6");
+    expect(history.className).not.toContain("p-0");
+
+    fireEvent.click(history);
+    expect(await screen.findByText(/历史日志拉取失败/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(await screen.findByText("还没有落盘的历史日志。")).toBeTruthy();
+    expect(historyClient.fetch).toHaveBeenCalledTimes(2);
   });
 });
