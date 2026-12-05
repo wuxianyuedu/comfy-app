@@ -249,9 +249,9 @@ if (afterTables <= 0) {
 }
 
 if (afterApplied !== files.length) {
-  /* push 管的既有检出：账本从不写（恒 0），但库结构可能早已与 schema.ts 收敛
-   * （启动链路走 schema 摘要 + push，不读迁移账本）。把这档判成「半途状态、别起应用」
-   * 是误导；只有结构也没对齐时才保留下面那句硬话术。 */
+  /* 账本为空 + 库已有表：这份库不是从这些迁移建起来的（push 建的本地库，
+   * 或第一份迁移中途失败）。两种都不能按「从账本断点继续」处理 —— 断点在
+   * 账本里，而账本是空的；drizzle 会从第 1 份重放并与现有表冲突。 */
   if (afterApplied === 0) {
     const fresh = probeSchemaFresh(root);
     if (fresh.state === "synced") {
@@ -265,6 +265,24 @@ if (afterApplied !== files.length) {
       );
       process.exit(0);
     }
+    fail(
+      [
+        `迁移账本为空，但库里已有 ${afterTables} 张用户表 —— 这份库不是由这 ${files.length} 份迁移建起来的。`,
+        "",
+        "常见两种来源：本地开发用 `pnpm db:push` 按 diff 建库（它不写迁移账），",
+        "或第一份迁移中途失败。两种都会让 drizzle 从第 1 份开始重放、与现有表冲突；",
+        "这里没有「从账本断点继续」可走（断点在账本里，账本是空的）。",
+        `schema 指纹：${fresh.detail}。`,
+        "",
+        "drizzle-kit 的输出（stdout + stderr，真原因常在 stderr）：",
+        output.trim() === "" ? "  (两边都是空的 —— 命令多半没起来)" : output.trim(),
+        "",
+        "可行动作：",
+        "  · 本地开发、结构落后于源码 → `pnpm db:push`（它先打印破坏性语句让确认）；",
+        "  · 要让这个库改由迁移管理 → 先备份 db.sqlite，再用一个空库重跑本命令；",
+        "  · 只回读现状 → SELECT count(*) FROM __drizzle_migrations（库地址取 DATABASE_URL）。",
+      ].join("\n"),
+    );
   }
 
   fail(
