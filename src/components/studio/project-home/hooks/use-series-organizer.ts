@@ -10,6 +10,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC, type RouterOutputs } from "~/trpc/react";
 import { useToast } from "~/components/studio/ToastProvider";
+import { runAsyncAction } from "~/lib/async-action";
+import { downloadJson } from "~/lib/browser-io";
 import { errorText } from "~/lib/error-message";
 
 type Series = RouterOutputs["series"]["list"][number];
@@ -68,6 +70,8 @@ export type SeriesOrganizerController = {
   episodeId: string | null;
   /** 当前选中季下的集列表。 */
   episodes?: Array<Episode>;
+  /** FR-SR-05 ①：导出本季剧集交付清单（逐集成片路径 / 时长 / 分辨率 / 文件大小 / 字幕），下载 JSON。 */
+  exportDeliveryManifest: (seasonId: string) => Promise<void>;
   injectToProduction: (projectId: string) => void;
   /** 反向查询：查看某角色被哪些集引用（FR-SR-03 ②）。 */
   inspectCharacterEpisodes: (characterId: string) => void;
@@ -93,6 +97,8 @@ export type SeriesOrganizerController = {
   seriesList?: Array<Series>;
   unlinkCharacter: (episodeId: string, characterId: string) => void;
   updateCharacter: (id: string, patch: CharacterPatch) => void;
+  /** FR-SR-05：编辑集级元数据（简介 / 封面，title 已有 renameEpisode）。 */
+  updateEpisodeMeta: (id: string, patch: { coverUrl?: string | null; synopsis?: string }) => void;
   /** 工作流模板列表（供「整季生成」选择用）。 */
   workflows?: Array<{ id: string; name: string }>;
 };
@@ -419,6 +425,28 @@ export function useSeriesOrganizer(projectId?: string): SeriesOrganizerControlle
     },
     renameEpisode: (id, title) => {
       updateEpisode.mutate({ id, title });
+    },
+    updateEpisodeMeta: (id, patch) => {
+      updateEpisode.mutate({ id, ...patch });
+    },
+    exportDeliveryManifest: async (sid) => {
+      /* 异步动作反馈唯一出口 `runAsyncAction`；下载收口 `downloadJson`（§16.2.4.10 P5） */
+      await runAsyncAction(
+        async () => {
+          const manifest = await qc.fetchQuery(
+            trpc.series.exportDeliveryManifest.queryOptions({ seasonId: sid }),
+          );
+          downloadJson(manifest, `delivery-manifest-${sid}.json`);
+        },
+        {
+          failureText: "导出交付清单失败",
+          report: (kind, detail) => {
+            if (kind === "err") {
+              toast.error(detail);
+            }
+          },
+        },
+      );
     },
     deleteEpisode: (id) => {
       deleteEpisode.mutate({ id });

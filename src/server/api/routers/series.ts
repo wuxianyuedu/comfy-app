@@ -236,6 +236,8 @@ export const seriesRouter = createTRPCRouter({
         episodeNumber: z.number().int().positive().optional(),
         title: z.string().max(120).optional(),
         synopsis: z.string().max(4000).optional(),
+        /** 集级封面（FR-SR-05 ②：封面可指定；不指定时交付清单缺省回落集行 coverUrl / 合成侧确定默认）。 */
+        coverUrl: z.string().max(2000).nullable().optional(),
         targetDurationSec: z.number().int().positive().optional(),
         /** 集级交付清单（ISSUE #5217）：外来 JSON，读侧逐字段收窄。 */
         delivery: z.unknown().optional(),
@@ -256,6 +258,9 @@ export const seriesRouter = createTRPCRouter({
       }
       if (input.synopsis !== undefined) {
         patch.synopsis = input.synopsis;
+      }
+      if (input.coverUrl !== undefined) {
+        patch.coverUrl = input.coverUrl;
       }
       if (input.targetDurationSec !== undefined) {
         patch.targetDurationSec = input.targetDurationSec;
@@ -284,6 +289,21 @@ export const seriesRouter = createTRPCRouter({
       await ctx.db.delete(episode).where(eq(episode.id, input.id));
       /* SAFETY: 类型断言已复核 */
       return { ok: true as const };
+    }),
+
+  /** 剧集级交付清单导出（FR-SR-05 ① / ISSUE #2821）：逐集聚合成片路径 / 时长 / 分辨率 /
+   *  文件大小 / 字幕文件；缺的字段 null 不臆造；`seasonId` 归属校验与 `episodes` 同口径。 */
+  exportDeliveryManifest: authedProcedure
+    .input(z.object({ seasonId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      await assertSeasonOwner(ctx, input.seasonId);
+      const eps = await ctx.db
+        .select()
+        .from(episode)
+        .where(eq(episode.seasonId, input.seasonId))
+        .orderBy(asc(episode.episodeNumber));
+      const { buildSeasonDeliveryManifest } = await import("~/server/film/episode-delivery");
+      return { episodes: await buildSeasonDeliveryManifest(eps, ctx.user.id) };
     }),
 
   /** 按 projectId 查它归属的集（系列层级下的定位）。无归属返回 null。 */

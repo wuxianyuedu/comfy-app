@@ -167,6 +167,23 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
     });
   }
 
+  /** 按绑定项目取影片（FR-SR-05 剧集交付清单）：每集 `projectId` → 成片；
+   *  多条时取最近一次，`userId` 给出时限定归属（越权与不存在同形返回 null）。 */
+  async findByProjectId(projectId: string, userId?: string): Promise<FilmProject | null> {
+    const rows = await db
+      .select()
+      .from(filmProject)
+      .where(
+        and(
+          eq(filmProject.projectId, projectId),
+          userId === undefined ? undefined : eq(filmProject.userId, userId),
+        ),
+      )
+      .orderBy(desc(filmProject.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   /** 按项目取最近一条影片（ISSUE #3962）：run 起片恢复需要定位与项目关联的
    *  最近一次成片尝试，判断是否已进入可恢复生成态或已终态。 */
   async findLatestByProjectId(
