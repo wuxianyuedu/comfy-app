@@ -53,6 +53,8 @@ type Props = {
   /** 写一条用户可见提示（错误 / 警告）：走控制器统一的提示条，不自建通道。 */
   onNotice: (message: string) => void;
   onOpenModelAdapters: () => void;
+  /** 回到「场景分镜」阶段（空态动作 / 生成镜头来源）。 */
+  onPrevStage: () => void;
   /** 镜头列表所有者（WorkshopPipeline setShots）—— 欢迎函数式补丁。 */
   onShotsChange: React.Dispatch<React.SetStateAction<Array<Shot>>>;
   /** 当前项目 id（空串 = 尚无活跃项目）：与镜头号一起写进任务行做归属。 */
@@ -61,6 +63,25 @@ type Props = {
   shots: Array<Shot>;
   styles: Array<StyleRef>;
 };
+
+/** 无镜头的空态（#5952）：是什么 / 下一步 / 可点动作三段齐。
+ *  从主函数切出（§12.13 函数长度闸）。 */
+function ShotStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
+  return (
+    <EmptyState
+      action={
+        <Button onClick={onPrevStage} size="xs" variant="primary-solid">
+          去「场景分镜」生成镜头
+        </Button>
+      }
+      className="py-10 text-sm"
+      description="镜头由「场景分镜」阶段生成；生成后提示词会自动带入本阶段。"
+      minHeightClass="min-h-40"
+      title="还没有镜头"
+      variant="page"
+    />
+  );
+}
 
 /** 解析高级种子的输入框值：空 / 非数字 → 每次一个新的随机 seed（默认随机）；
  *  有限数字 → 用该固定 seed（pin 住以复现）。 */
@@ -158,6 +179,7 @@ export function ShotStudio({
   onNotice,
   onCancelShot,
   onNextStage,
+  onPrevStage,
 }: Props) {
   /* 模型候选目录（#4834）：与测试模型页同一份读数；按选中模型分流本地 / 远端。 */
   const catalog = useModelCatalog("image", modelSelection.mode);
@@ -430,6 +452,12 @@ export function ShotStudio({
         onGenerateBatch={() => {
           void generateBatch();
         }}
+        onJumpToFailure={() => {
+          const failed = shots.find((shot) => shot.status === "failed");
+          if (failed !== undefined) {
+            setSelectedShotId(failed.id);
+          }
+        }}
         onModelSelectionChange={onModelSelectionChange}
         onOpenModelAdapters={onOpenModelAdapters}
         onSeedChange={setSeedInput}
@@ -440,11 +468,7 @@ export function ShotStudio({
         totalCount={shots.length}
       />
       {shots.length === 0 ? (
-        <EmptyState
-          className="py-10 text-sm"
-          description="暂无镜头数据。请先在「场景分镜」阶段提取或生成分镜 — 镜头提示词会自动带入本阶段。"
-          variant="hint"
-        />
+        <ShotStudioEmpty onPrevStage={onPrevStage} />
       ) : (
         /* 镜头板 + 属性检查器（ISSUE #5324）：左列用可扫的镜头板总览进度，
          * 右列检查器承载选中镜头的全部可编辑属性，按语义分区折叠。 */

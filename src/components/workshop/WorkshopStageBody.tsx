@@ -525,6 +525,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 }}
                 onNotice={showNotice}
                 onOpenModelAdapters={openModelAdapters}
+                onPrevStage={() => {
+                  setTab("storyboard");
+                }}
                 onShotsChange={setShots}
                 projectId={activeProjectId}
                 scenes={scenes}
