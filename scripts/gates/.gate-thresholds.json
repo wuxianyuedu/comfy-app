@@ -285,15 +285,6 @@
       "why": "账本格式的版本戳，不是判红阈值；入账只为「别处新增承重数值时这格不装看不见」。"
     },
     {
-      "file": "scripts/gates/idempotency-scan.cjs",
-      "const": "RULE_VERSION",
-      "value": 1,
-      "unit": "版本戳",
-      "kind": "report",
-      "strictness": "n/a",
-      "why": "幂等/并发棘轮账本（B/C/D/E 四档按文件计条数，规则本体在 idempotency-scan.cjs）的格式版本戳，不是判红阈值 —— 改识别口径才抬它，抬了旧基线数字就不再是同一个量；入账只为「别处新增承重数值时这格不装看不见」。"
-    },
-    {
       "file": "scripts/gates/check-scripts-typecheck.cjs",
       "const": "RULE_VERSION",
       "value": 1,
