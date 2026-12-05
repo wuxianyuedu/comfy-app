@@ -53,6 +53,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 
 const { readStagedPaths } = require("./gate-scan-read.cjs");
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
@@ -393,10 +394,58 @@ function update(found, ledger) {
   return refused > 0 ? 1 : 0;
 }
 
+/**
+ * 台账条目的源文件**不在这一棵树上**时不算「陈旧豁免」（ISSUE #6069）。
+ *
+ * 现场：台账里登记一份新判据的豁免，本地这棵树上源码在、判得绿；而 `pnpm ship`
+ * 阶段 0 的合并态复算（`ship-merge-state.mjs`）把台账从合并树取出来、**铺在基线树
+ * 上跑判据** —— 基线侧还没有那两份新文件，于是判据报「陈旧豁免」，人回本地怎么跑
+ * 都复现不出来（实测：本地 `✓ 109 条`，合并态快照 `✗ 2 条陈旧`）。
+ *
+ * 判决口径不变（「台账说有、源码里没有」在**完整的一棵树上**仍然是红）：区分两件事
+ * 要看那个路径**在 git 里存不存在**，而不是看它在扫描面里有没有被扫到。
+ *
+ * - `git ls-files --error-unmatch <path>`：这一棵树**认这份路径**（在被跟踪的面上）；
+ * - 它不在**索引/HEAD**里 = 这份文件还没随这棵树来 ⇒ 条目的「源码侧」缺席，不是条目陈旧。
+ *
+ * 用 git 而不是 `fs.existsSync`：合并态快照里 `fs` 看到的是「铺出来的那一层」，
+ * 而这里要问的是「这棵树本身认不认这份路径」。仓库外 / 非 git 目录（临时夹具）里
+ * `git` 会失败 —— 那一支回落成老口径（照判陈旧），因为夹具里没有「另一棵树」这个概念。
+ *
+ * @param {string} rel 仓库根相对路径
+ * @returns {boolean} true = 这份路径在这一轮的对象树上缺席（不是台账陈旧）
+ */
+function absentInTree(rel) {
+  /* 夹具与「没有版本控制的一棵树」里没有「另一棵树」这个概念：`.git` 不在就直接回落
+   * 老口径（照判陈旧）。不加这一句的话，`check-ts-nocheck-ledger.cjs` 自己的临时仓库
+   * 用例会全部退化成「`git` 一律 exit 128 ⇒ 每条都当成缺席 ⇒ 陈旧永不报」——
+   * 那是把一条判据悄悄关掉，而不是修一个归因。 */
+  if (!fs.existsSync(path.join(ROOT, ".git"))) {
+    return false;
+  }
+  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。 */
+  if (r.error || (r.status !== 0 && r.status !== 1)) {
+    return false;
+  }
+  return r.status !== 0;
+}
+
 /** 打印与退码。 */
 function report(verdict, scanned, ledgerCount) {
+  /* 陈旧那一向先在「这一轮对象树上缺席」这一格上收窄（见 `absentInTree` 的注释）。 */
+  const staleByAbsence = verdict.stale.filter((p) => absentInTree(p));
+  verdict = { ...verdict, stale: verdict.stale.filter((p) => !absentInTree(p)) };
+  const absenceReading =
+    staleByAbsence.length > 0
+      ? ` · ${staleByAbsence.length} 条条目的源文件不在这棵树上（合并态快照 / 稀疏检出，不算陈旧）`
+      : "";
   console.log(
-    `${TAG} 扫描 ${SCAN_ROOTS.join(" + ")}：${scanned} 份文件 · 带 @ts-nocheck ${verdict.total} 份 · 台账 ${ledgerCount} 条`,
+    `${TAG} 扫描 ${SCAN_ROOTS.join(" + ")}：${scanned} 份文件 · 带 @ts-nocheck ${verdict.total} 份 · 台账 ${ledgerCount} 条${absenceReading}`,
   );
   if (REPORT_ONLY) {
     console.log(`${TAG} （--report：只念读数，不参与退码）`);
