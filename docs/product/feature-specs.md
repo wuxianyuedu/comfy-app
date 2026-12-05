@@ -1312,7 +1312,9 @@
   `production.shots[].id` 与 taskId；从项目建片不复制素材、
   只建关联。未接编辑历史前不露出播放 / 撤销 / 重做空操作；时间线明确
   标注只读示意；镜头属性按来源只读展示；底部状态栏只报可核实的
-  ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。
+  ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。空项目不拿样例冒充产出：
+  项目来源且镜头数为 0 时左栏给空态（含去工坊「镜头生图」的出口）；剧本来源的
+  样例逐行标「示例」、不出现真实状态徽标（#6100）。
 - 落点：`src/server/api/routers/film.ts`、
   `src/components/studio/FilmStudio.tsx`
 

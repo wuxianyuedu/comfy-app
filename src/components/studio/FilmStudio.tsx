@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { AuroraGlow } from "~/components/ui/aurora-background";
 import { StatusDot } from "~/components/ui/status-dot";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
+import { requestProjectSection } from "./project-workspace/project-sections";
 import { useComfyReadiness } from "./hooks/use-comfy-readiness";
 import { useFilmStudio } from "./hooks/use-film-studio";
 import { MOCK_SHOTS, type ShotListItem } from "./film-studio-config";
@@ -33,8 +34,9 @@ export function FilmStudio() {
   /* 当前要评审的镜头（非空即打开评审弹窗）。评审走 AI 文本质检，不合格可抽卡 / 改提示词重生成。 */
   const [reviewShot, setReviewShot] = useState<ShotListItem | null>(null);
 
-  /* 项目来源且该项目确有镜头 → 左栏显示真实镜头（缩略图/时长/状态）；否则维持样例时间轴。 */
-  const isProjectSource = c.shotSource === "project" && c.projectShots.length > 0;
+  /* 项目来源 → 左栏显示该项目真实镜头；来源为项目但一条镜头都没有时左栏给空态，
+   * **不再回落 MOCK_SHOTS**（#6100）。剧本来源仍走样例时间轴（逐行标「示例」）。 */
+  const isProjectSource = c.shotSource === "project";
   const listShots = isProjectSource ? c.projectShots : shots;
   /* 三档兜底：选中的 → 当前列表首项 → 样例的首项（列表可能被删空，
    * `MOCK_SHOTS` 是常量、必有首项）。 */
@@ -62,6 +64,14 @@ export function FilmStudio() {
     setShots((prev) => [...prev.map((prev) => ({ ...prev, selected: false })), newShot]);
     setSelectedShotId(newId);
   }, [shots.length]);
+
+  /* 空态出口：把项目页切到工坊的「镜头生图」分区（项目页容器订阅 project:section）。 */
+  const handleGoToShots = useCallback(() => {
+    const projectId = c.activeProjectId;
+    if (projectId !== null && projectId !== "") {
+      requestProjectSection(projectId, "shots");
+    }
+  }, [c.activeProjectId]);
 
   const comfyLabel = readiness.connecting
     ? "ComfyUI 连接中"
@@ -114,6 +124,7 @@ export function FilmStudio() {
           isProjectSource={isProjectSource}
           listShots={listShots}
           onAddShot={handleAddShot}
+          onGoToShots={handleGoToShots}
           onReviewShot={setReviewShot}
           onSelectShot={handleSelectShot}
           selectedShotId={selectedShotId}
