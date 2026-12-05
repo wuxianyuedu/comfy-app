@@ -501,6 +501,13 @@ export function StyleLibrary() {
                   onCancel={(slug) => {
                     void c.cancelOne(slug);
                   }}
+                  onRetry={
+                    c.generating
+                      ? undefined
+                      : () => {
+                          void c.retryOne(style.slug);
+                        }
+                  }
                   result={c.results[style.slug]}
                 />
               ))}

@@ -63,6 +63,8 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
   renderResult?: (input: {
     onAddToLibrary: (result: ResearchResultMeta) => void;
     onCancel: (id: string) => void;
+    /** 单条重试（与默认卡同形）；生成中不传。 */
+    onRetry?: () => void;
     preset: P;
     result?: ResearchResult;
   }) => ReactNode;
@@ -369,6 +371,25 @@ export function ResearchLibraryView<P extends ResearchPreset>({
               </Button>
               {c.notice !== "" && <span className="text-destructive text-xs">{c.notice}</span>}
             </div>
+            {(c.batchError ?? "") !== "" && (
+              <div
+                className="border-destructive/25 bg-destructive/8 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs"
+                role="alert"
+              >
+                <p className="text-destructive min-w-0 flex-1">
+                  批量生成失败：{c.batchError ?? ""}
+                </p>
+                <Button
+                  onClick={() => {
+                    void c.generate();
+                  }}
+                  size="xs"
+                  variant="danger"
+                >
+                  重试
+                </Button>
+              </div>
+            )}
           </div>
 
           {c.selectedPresets.length > 0 ? (
@@ -388,7 +409,11 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                         c.generating
                           ? undefined
                           : () => {
-                              void c.generate();
+                              if (c.retryOne === undefined) {
+                                void c.generate();
+                                return;
+                              }
+                              void c.retryOne(preset.id);
                             }
                       }
                       result={c.results[preset.id]}
@@ -399,6 +424,15 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                       onCancel: (id) => {
                         void c.cancelOne(id);
                       },
+                      onRetry: c.generating
+                        ? undefined
+                        : () => {
+                            if (c.retryOne === undefined) {
+                              void c.generate();
+                              return;
+                            }
+                            void c.retryOne(preset.id);
+                          },
                       preset,
                       result: c.results[preset.id],
                     })

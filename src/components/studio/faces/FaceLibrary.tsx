@@ -44,6 +44,7 @@ const config: ResearchLibraryViewConfig<FacePreset> = {
 export function FaceLibrary() {
   const c = useFaceLibrary();
   const controller: ResearchLibraryController<FacePreset> = {
+    batchError: "",
     cancelOne: c.cancelOne,
     clearAll: c.clearAll,
     copy: c.copy,

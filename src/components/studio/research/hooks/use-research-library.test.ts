@@ -161,4 +161,24 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     expect(request?.prompt).toContain("sprite sheet 16 frames");
     expect(result.current.results.first?.generationParams).toEqual({ frames: "16" });
   });
+
+  it("retryOne 只重跑指定的一条，不碰其它格（#6113）", async () => {
+    const { result } = renderHook(() => useResearchLibrary(config));
+    act(() => {
+      result.current.togglePreset("second");
+      result.current.setModelSelection({ mode: "T2I", model: "remote-model" });
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(mocks.apiGenerateImage).toHaveBeenCalledTimes(2);
+    mocks.apiGenerateImage.mockClear();
+
+    await act(async () => {
+      await result.current.retryOne("first");
+    });
+    expect(mocks.apiGenerateImage).toHaveBeenCalledTimes(1);
+    expect(mocks.apiGenerateImage.mock.calls[0]?.[0]?.prompt).toBe("prefix, first prompt");
+    expect(result.current.results.first?.status).toBe("done");
+  });
 });

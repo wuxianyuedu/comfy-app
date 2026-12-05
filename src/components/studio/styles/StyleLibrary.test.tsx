@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   const cancelOne = vi.fn();
   const toggleStyle = vi.fn();
   const generate = vi.fn();
+  const retryOne = vi.fn();
   const setSearch = vi.fn();
   const controller = {
     cancelOne,
@@ -44,6 +45,7 @@ const mocks = vi.hoisted(() => {
     preview: "a girl, sakura",
     reload: vi.fn(),
     results: {},
+    retryOne,
     sceneId: "sakura-tree",
     search: "",
     selectAll: vi.fn(),
@@ -74,7 +76,7 @@ const mocks = vi.hoisted(() => {
     toggleStyle,
     userPrompt: "a girl",
   };
-  return { cancelOne, controller, generate, setSearch, toggleStyle };
+  return { cancelOne, controller, generate, retryOne, setSearch, toggleStyle };
 });
 
 vi.mock("./hooks/use-style-library", () => ({ useStyleLibrary: () => mocks.controller }));
@@ -178,6 +180,16 @@ describe("风格库视图（ISSUE #5069）", () => {
     const remote = screen.getByLabelText("取消生成：油画厚涂写实");
     expect(remote.hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("远端通道不可取消")).toBeTruthy();
+  });
+
+  it("失败卡「按同配方重试」只重跑那一格（#6113）", () => {
+    mocks.controller.results = {
+      "anime-illustration": { error: "超时", status: "failed" },
+    };
+    render(<StyleLibrary />);
+    fireEvent.click(screen.getByRole("button", { name: /按同配方重试/ }));
+    expect(mocks.retryOne).toHaveBeenCalledWith("anime-illustration");
+    expect(mocks.generate).not.toHaveBeenCalled();
   });
 
   it("成品卡可加入资产库：本地带 taskId，远端带 URL（#5114）", () => {
