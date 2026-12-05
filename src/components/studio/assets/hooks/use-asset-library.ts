@@ -120,7 +120,9 @@ export type AssetLibraryController = {
 };
 
 /**
- * 资产库的全部逻辑。列表按 take 截断（一次 120 行，超出走「加载更多」）；
+ * 资产库的全部逻辑。列表按服务端 take 截断（默认 120、上限 200），**没有**继续
+ * 加载 —— 界面上的「选择已加载的 N 份」说的就是这一页（ISSUE #6068：此前文档
+ * 写「超出走加载更多」与实现不符，实际没有那一格）；
  * 详情在打开时现取；删除走非阻塞确认（与历史页同一纪律）。
  */
 export function useAssetLibrary(): AssetLibraryController {

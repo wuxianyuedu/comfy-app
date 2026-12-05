@@ -55,7 +55,7 @@ describe("useAssetSelection（#5811）", () => {
     expect(result.current.selectedIds).toEqual(["a", "b", "c"]);
   });
 
-  it("全选当前筛选只加传入的可见项，不冒充整个资产库", () => {
+  it("选择已加载只加传入的可见项，不冒充整个资产库", () => {
     const { result } = renderHook(() => useAssetSelection([A, B, C], "public:character", true));
     act(() => {
       result.current.selectAll([B]);
@@ -93,5 +93,27 @@ describe("useAssetSelection（#5811）", () => {
     /* 回到完整列表且 A/C 已不存在 → 自动剔除。 */
     rerender({ authoritative: true, items: [B] });
     expect(result.current.selectedIds).toEqual(["b"]);
+  });
+
+  it("选择已加载跨搜索累加（ISSUE #6068：刻意设计，界面按「其中 M 份不在当前列表」披露）", () => {
+    /* #6068 定案：保留快照累加语义（与历史页「选择已加载 / 选择筛选结果」里
+     * 「已加载」一档同型），不在 hook 里清空 —— 两次「选择已加载」的并集是
+     * 期望行为，由批量条的披露行告知用户，而不是悄悄换成清空型。 */
+    const { result, rerender } = renderHook(
+      ({ items }) => useAssetSelection(items, "public:character", false),
+      { initialProps: { items: [A, B] } },
+    );
+    act(() => {
+      result.current.selectAll([A, B]);
+    });
+    /* 换搜索词：可见面只剩 C —— 再点一次「选择已加载」是累加，不是替换。 */
+    rerender({ items: [C] });
+    act(() => {
+      result.current.selectAll([C]);
+    });
+    expect(result.current.selectedCount).toBe(3);
+    expect(result.current.selectedIds).toEqual(["a", "b", "c"]);
+    /* 界面披露要的那两个数：总数 3、其中 2 份不在当前列表（C 之外的 a/b）。 */
+    expect(result.current.selectedOutsideCount).toBe(2);
   });
 });
