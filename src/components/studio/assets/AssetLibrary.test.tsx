@@ -58,6 +58,8 @@ function baseLibraryController(): AssetLibraryController {
     closeDetail: vi.fn(),
     confirmRemove: vi.fn(() => Promise.resolve(undefined)),
     confirmRemoveMany: vi.fn(() => Promise.resolve(undefined)),
+    batchReport: null,
+    removingMany: false,
     deleting: false,
     detail: null,
     detailError: null,

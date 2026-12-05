@@ -5,6 +5,33 @@
 
 import { Button } from "~/components/ui/button";
 
+import type { AssetBatchReport } from "./hooks/use-asset-library";
+
+/** #6061 结果条：批量动作成功数 + 逐条点名失败。 */
+export function AssetBatchReportBar({ report }: { report: AssetBatchReport }) {
+  return (
+    <div
+      aria-live="polite"
+      className="border-border bg-surface-1 mb-3 rounded-xl border px-3 py-2 text-xs"
+      role="status"
+    >
+      <span className="text-ink font-medium">
+        {report.action}：成功 {report.ok}
+        {report.failed.length > 0 ? ` · 失败 ${report.failed.length}` : ""}
+      </span>
+      {report.failed.length > 0 && (
+        <ul className="text-destructive mt-1 list-disc pl-4">
+          {report.failed.map((failure) => (
+            <li key={failure.id}>
+              {failure.name}：{failure.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function AssetBatchBar({
   count,
   onClear,

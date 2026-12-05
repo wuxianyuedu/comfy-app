@@ -29,6 +29,8 @@ import {
 } from "~/lib/media/asset-folders";
 
 import { useToast } from "../../ToastProvider";
+import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
+import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
 import { ASSET_CATEGORIES, type AssetCategoryKey } from "../asset-categories";
 
@@ -257,6 +259,7 @@ export function useAssetFolders(input: {
     [invalidate, moveMutation, toast],
   );
 
+  const moveLock = useReentrancyLock();
   const moveAssets = useCallback(
     async (assetIds: ReadonlyArray<string>, targetPath: string): Promise<boolean> => {
       if (assetIds.length === 0) {
@@ -270,23 +273,38 @@ export function useAssetFolders(input: {
           return false;
         }
       }
-      const results = await Promise.allSettled(
-        assetIds.map((id) =>
-          moveMutation.mutateAsync({ id, ...(subdir === null ? {} : { subdir }) }),
-        ),
-      );
-      const failed = results.filter((result) => result.status === "rejected").length;
-      const ok = results.length - failed;
-      if (ok > 0) {
-        invalidate();
-        toast.info(`已移动 ${String(ok)} 份资产`);
+      // #6061：在飞期间重入 no-op（弹层不能重复提交）
+      if (moveLock.isLocked() || !moveLock.tryEnter()) {
+        return false;
       }
-      if (failed > 0) {
-        toast.error(`${String(failed)} 份资产移动失败，请稍后重试`);
+      try {
+        // #6061：串行逐条（桌面壳 SQLite 单写者，不 N 条并发）+ 逐条点名失败；不并发吞错
+        let ok = 0;
+        const failed: Array<{ id: string; message: string }> = [];
+        for (const id of assetIds) {
+          try {
+            // oxlint-disable-next-line no-await-in-loop -- 逐条移动要按任务汇总成败，不能并发吞错
+            await moveMutation.mutateAsync({ id, ...(subdir === null ? {} : { subdir }) });
+            ok += 1;
+          } catch (error) {
+            failed.push({ id, message: errorText(error, "移动失败") });
+          }
+        }
+        if (ok > 0) {
+          invalidate();
+          toast.info(`已移动 ${String(ok)} 份资产`);
+        }
+        if (failed.length > 0) {
+          toast.error(
+            `${String(failed.length)} 份资产移动失败：${failed.map((f) => `${f.id}（${f.message}）`).join("、")}`,
+          );
+        }
+        return failed.length === 0;
+      } finally {
+        moveLock.exit();
       }
-      return failed === 0;
     },
-    [invalidate, moveMutation, toast],
+    [invalidate, moveLock, moveMutation, toast],
   );
 
   return {
@@ -296,7 +314,7 @@ export function useAssetFolders(input: {
     loading: treeQ.isPending,
     moveAsset,
     moveAssets,
-    pending: renameMutation.isPending || moveMutation.isPending,
+    pending: renameMutation.isPending || moveMutation.isPending || moveLock.isLocked(),
     renameFolder,
     treesByCategory,
   };

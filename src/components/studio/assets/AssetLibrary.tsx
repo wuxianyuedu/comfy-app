@@ -27,7 +27,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { isPathInFolder, rewritePathPrefix, type FolderNode } from "~/lib/media/asset-folders";
 
-import { AssetBatchBar } from "./AssetBatchBar";
+import { AssetBatchBar, AssetBatchReportBar } from "./AssetBatchBar";
 import { AssetCard } from "./AssetCard";
 import { AssetDetailModal } from "./AssetDetailModal";
 import { AssetFolderNameDialog } from "./AssetFolderNameDialog";
@@ -284,6 +284,9 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             />
           )}
 
+          {/* #6061 结果条：批量动作逐条点名失败 */}
+          {c.batchReport !== null && <AssetBatchReportBar report={c.batchReport} />}
+
           {c.loading ? (
             <div
               aria-label="加载中"
@@ -371,6 +374,11 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
           setBatchDeleteOpen(false);
         }}
         onConfirm={() => {
+          // #6060：在飞期间 no-op（`confirmRemoveMany` 自带单飞闸门）+ `pending` 禁用两钮；
+          // 弹窗等动作 settle 之后才关，不在飞期间重复下发
+          if (c.removingMany) {
+            return;
+          }
           const ids = [...selection.selectedIds];
           void c.confirmRemoveMany(ids).then(() => {
             selection.clear();
@@ -378,6 +386,7 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
           });
         }}
         open={batchDeleteOpen}
+        pending={c.removingMany}
         title="删除选中的资产？"
       />
 
