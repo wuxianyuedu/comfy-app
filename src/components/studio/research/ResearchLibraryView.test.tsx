@@ -243,11 +243,12 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
     expect(selectAllBtn.className).not.toContain("h-auto");
   });
 
-  it("预设名 / 结构化详情走 TruncatedText（tooltip 触发器）", () => {
+  it("预设名 / 标签 / 结构化详情走 TruncatedText（tooltip 触发器）", () => {
     render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
-    // PresetRow 里的名称与 details 都被包进 TruncatedText（Hint → data-slot=tooltip-trigger）。
+    // PresetRow 里的名称、tags 与 details 都被包进 TruncatedText（Hint → data-slot=tooltip-trigger）。
     const triggers = [...document.querySelectorAll('[data-slot="tooltip-trigger"]')];
-    expect(triggers.length).toBeGreaterThanOrEqual(2);
+    expect(triggers.length).toBeGreaterThanOrEqual(3);
     expect(triggers.some((el) => el.textContent === "甲服饰")).toBeTruthy();
+    expect(triggers.some((el) => el.textContent === "甲")).toBeTruthy();
   });
 });
