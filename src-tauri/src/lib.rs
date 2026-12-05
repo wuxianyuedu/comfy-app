@@ -1241,7 +1241,11 @@ fn push_tail_section(
     tail: Option<String>,
 ) {
     if let Some(tail) = tail.filter(|t| !t.trim().is_empty()) {
-        sections.push(LaunchLogSection { body: tail, id, title });
+        sections.push(LaunchLogSection {
+            body: tail,
+            id,
+            title,
+        });
     }
 }
 
@@ -1388,10 +1392,15 @@ fn render_launch_log_section(section: &LaunchLogSection) -> String {
 
 /// 段头里的机器可读锚点（`─ 标题 [#id] ─` 中的 `id`）。
 ///
-/// 面板按它把「全部」那一屏切成一份一份（页面侧 `parseSectionId` 是同一条
-/// 判据）。两处都**只看行首那一长串「─ 」之后到第一个 `]` 为止**：段头末尾
-/// 还有个收尾的 `─`，拿「整行以 `]` 结尾」去认会永远认不出来；而整行扫
-/// `[#` 又会让正文里带方括号的一行把一段日志切成两半。
+/// **消费方是页面**（`parseSectionId`，同一条判据）：切「全部 / 每份一屏」发生在
+/// 启动页那侧，壳只负责把 `id` 写进段头。本函数因此只服务本模块的用例 ——
+/// 它守的是那条契约（段头写得出来、id 认得回去），不是生产路径；放进生产面
+/// 会让 `cargo clippy -- -D warnings` 判它 never used。
+///
+/// 两处都**只看行首那一长串「─ 」之后到第一个 `]` 为止**：段头末尾还有个收尾的
+/// `─`，拿「整行以 `]` 结尾」去认会永远认不出来；而整行扫 `[#` 又会让正文里
+/// 带方括号的一行把一段日志切成两半。
+#[cfg(test)]
 fn section_id_of(line: &str) -> Option<&str> {
     let trimmed = line.trim_start();
     let rest = trimmed.strip_prefix('─')?;
@@ -4551,10 +4560,8 @@ mod launch_log_section_tests {
 
     /// 造一个「假检出」：日志目录按 `shell_launch` 的真实布局落，段落才取得出来。
     fn make_checkout(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-        let root = std::env::temp_dir().join(format!(
-            "comfyapp-log-section-{tag}-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("comfyapp-log-section-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let launcher = shell_launch::launcher_dir(root.to_string_lossy().as_ref());
         std::fs::create_dir_all(&launcher).unwrap();
@@ -4622,7 +4629,10 @@ mod launch_log_section_tests {
         assert!(!sections.is_empty(), "假检出里至少有一份日志");
         for section in &sections {
             let text = render_launch_log_section(section);
-            assert_eq!(section_id_of(text.lines().next().unwrap()), Some(section.id));
+            assert_eq!(
+                section_id_of(text.lines().next().unwrap()),
+                Some(section.id)
+            );
         }
         let _ = std::fs::remove_dir_all(&root);
     }
