@@ -14,6 +14,7 @@ function view(over: Partial<ProductionRunView> = {}): ProductionRunView {
     hasScript: false,
     scriptDigest: "",
     characterCount: 0,
+    characters: [],
     shots: [],
     filmRendered: false,
     ...over,

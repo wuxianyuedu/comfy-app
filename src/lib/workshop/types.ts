@@ -297,6 +297,10 @@ export const characterPortraitInputSchema = z.object({
 const characterBaseSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  /** 用户每改一次该角色就 +1（#2623）；旧数据缺省按 0 读，人工裁决据它判新鲜度。 */
+  rev: z.number().int().nonnegative().optional(),
+  /** 人工裁决（#2623 机器衍生字段）：宽容读取，消费侧走 `getRecordHumanVerdict`。 */
+  humanVerdict: z.unknown().optional(),
   ageGender: z.string().default(""), // 年龄/性别
   appearance: z.string().default(""), // 外貌特征
   costume: z.string().default(""), // 服装

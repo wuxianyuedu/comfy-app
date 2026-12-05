@@ -79,6 +79,12 @@ function shotRows(row: { shots: unknown } | null | undefined): Array<Record<stri
   const raw: unknown = row?.shots;
   return Array.isArray(raw) ? raw.filter(isPlainRecord) : [];
 }
+function characterRows(
+  row: { characters: unknown } | null | undefined,
+): Array<Record<string, unknown>> {
+  const raw: unknown = row?.characters;
+  return Array.isArray(raw) ? raw.filter(isPlainRecord) : [];
+}
 const tdb = getTestDb();
 
 beforeEach(() => {
@@ -321,6 +327,52 @@ describe("run 人工侧（#2480）", () => {
         targetId: "missing",
         pass: true,
         note: "",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("setHumanCharacterVerdict → 角色裁决带 mode 与 rev 快照（#2623）", async () => {
+    await seedProduction("proj_h", {
+      characters: [{ id: "c1", rev: 3, name: "阿宁" }],
+    });
+    const res = await createCaller(makeCtx()).setHumanCharacterVerdict({
+      projectId: "proj_h",
+      characterId: "c1",
+      pass: false,
+      note: "衣服不对",
+      mode: "reextract",
+    });
+    expect(res.humanVerdict).toMatchObject({
+      pass: false,
+      note: "衣服不对",
+      rev: 3,
+      mode: "reextract",
+    });
+    let row = await productionRepository.getForUser("user-a", "proj_h");
+    expect(characterRows(row)[0]?.humanVerdict).toMatchObject({
+      pass: false,
+      rev: 3,
+      mode: "reextract",
+    });
+
+    // 人通过时不带 mode（角色卡不需要返工方式）。
+    await createCaller(makeCtx()).setHumanCharacterVerdict({
+      projectId: "proj_h",
+      characterId: "c1",
+      pass: true,
+      note: "",
+    });
+    row = await productionRepository.getForUser("user-a", "proj_h");
+    expect(characterRows(row)[0]?.humanVerdict).toMatchObject({ pass: true, rev: 3 });
+    expect(characterRows(row)[0]?.humanVerdict).not.toHaveProperty("mode");
+
+    await expect(
+      createCaller(makeCtx()).setHumanCharacterVerdict({
+        projectId: "proj_h",
+        characterId: "missing",
+        pass: false,
+        note: "",
+        mode: "rewrite",
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });

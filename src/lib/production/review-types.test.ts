@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { asRecord } from "~/lib/is-record";
 import {
+  applyHumanCharacterVerdict,
   applyHumanRating,
   applyHumanVerdict,
   applyImageReview,
@@ -369,6 +370,10 @@ describe("人工裁决 / 人评分（#2480）", () => {
       rev: 2.7,
       digest: "d",
     });
+    expect(normalizeHumanVerdict({ pass: false, mode: "reextract" })).toMatchObject({
+      mode: "reextract",
+    });
+    expect(normalizeHumanVerdict({ pass: false, mode: "乱写" })).not.toHaveProperty("mode");
   });
 
   it("applyHumanVerdict：写 humanVerdict 不碰 AI 判定；无命中原样返回入参引用", () => {
@@ -386,6 +391,22 @@ describe("人工裁决 / 人评分（#2480）", () => {
     expect(record?.review).toMatchObject({ pass: true });
     expect(record?.imageReview).toMatchObject({ pass: true });
     expect(applyHumanVerdict(entities, "missing", verdict)).toBe(entities);
+  });
+
+  it("applyHumanCharacterVerdict：写角色裁决并保留 mode 快照（#2623）", () => {
+    const verdictWithMode: HumanVerdict = {
+      pass: false,
+      note: "衣服不对",
+      at: "t",
+      rev: 2,
+      mode: "reextract",
+    };
+    const characters = [{ id: "c1", rev: 2, name: "阿宁" }];
+    const out = applyHumanCharacterVerdict(characters, "c1", verdictWithMode);
+    const record = asRecord(out[0]);
+    expect(record?.humanVerdict).toEqual(verdictWithMode);
+    expect(record?.rev).toBe(2);
+    expect(applyHumanCharacterVerdict(characters, "missing", verdictWithMode)).toBe(characters);
   });
 
   it("getRecordHumanVerdict：宽容读；没裁决过 → null", () => {

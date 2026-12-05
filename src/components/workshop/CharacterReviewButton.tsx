@@ -7,8 +7,11 @@
 import { useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
+import { getRecordHumanVerdict, type CharacterVerdictMode } from "~/lib/production/review-types";
+import { setHumanCharacterVerdict } from "~/lib/production/run-client";
 import type { Character } from "~/lib/workshop/types";
 
+import { HumanVerdictRow } from "./HumanVerdictRow";
 import { ReviewVerdictDialogButton } from "./ReviewVerdictDialogButton";
 import { useCharacterReview } from "./hooks/use-character-review";
 
@@ -16,9 +19,24 @@ export type CharacterReviewButtonProps = {
   character: Character;
 };
 
+const VERDICT_MODE_OPTIONS = [
+  { label: "重提取", value: "reextract" },
+  { label: "定向改写", value: "rewrite" },
+];
+
 export function CharacterReviewButton({ character }: CharacterReviewButtonProps) {
   const [projectId] = useState<string>(() => getActiveId() ?? "");
+  const [humanVerdict, setHumanVerdict] = useState(() => getRecordHumanVerdict(character));
   const review = useCharacterReview(projectId);
+
+  const submitVerdict = async (pass: boolean, note: string, mode?: string) => {
+    if (!projectId) {
+      return;
+    }
+    const targetMode: CharacterVerdictMode = mode === "reextract" ? "reextract" : "rewrite";
+    const next = await setHumanCharacterVerdict(projectId, character.id, pass, note, targetMode);
+    setHumanVerdict(next);
+  };
 
   return (
     <ReviewVerdictDialogButton
@@ -29,7 +47,14 @@ export function CharacterReviewButton({ character }: CharacterReviewButtonProps)
         error: review.error,
         review: () => review.review(character.id),
       }}
-      description="由 AI 对这张角色卡的文本设定做质检；不合格请照建议改上方字段后重出定妆照。"
+      description="由 AI 对这张角色卡的文本设定做质检；人工否决可选重提取或定向改写，通过则跳过该角色的返工。"
+      footerExtra={
+        <HumanVerdictRow
+          modeOptions={VERDICT_MODE_OPTIONS}
+          onSubmit={submitVerdict}
+          verdict={humanVerdict}
+        />
+      }
       label="AI 评审这张角色卡"
       title={`角色卡评审 · ${character.name || "未命名角色"}`}
     />

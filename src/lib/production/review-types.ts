@@ -342,12 +342,28 @@ export function weakScoreEntries(
 // AI 再红也定稿。裁决快照用于失效判断——实体在裁决之后又被改过（`rev` 变了 /
 // 剧本指纹变了）→ 旧裁决不再作数，回到 AI 评审循环。
 
+/**
+ * 角色卡被否决后的处理方式（#2623）：
+ *   · reextract —— 按剧本 + 角色名 + 否决理由重抽单张角色卡（visual 字段可能全换）；
+ *   · rewrite   —— 按否决理由定向改写字段，保留人工微调。
+ */
+export type CharacterVerdictMode = "reextract" | "rewrite";
+
+const CHARACTER_VERDICT_MODES: ReadonlyArray<CharacterVerdictMode> = ["reextract", "rewrite"];
+const CHARACTER_VERDICT_MODE_SET = new Set<string>(CHARACTER_VERDICT_MODES);
+
+function isCharacterVerdictMode(value: unknown): value is CharacterVerdictMode {
+  return typeof value === "string" && CHARACTER_VERDICT_MODE_SET.has(value);
+}
+
 /** 一次人工裁决：通过 / 否决 + 一句话理由 + 裁决时的实体快照（失效判据）。 */
 export type HumanVerdict = {
   /** ISO 裁决时间戳。 */
   at: string;
   /** 裁决时的剧本指纹（仅剧本侧，`scriptDigestOf`）；剧本此后变过 → 裁决作废。 */
   digest?: string;
+  /** 角色卡否决后的处理方式（仅角色侧；通过时缺省）。 */
+  mode?: CharacterVerdictMode;
   /** 一句话理由（人读，中文；可空——点个按钮不写字也合法）。 */
   note: string;
   /** 人拍板的结果：true = 定稿放行；false = 否决（触发重出 / 转人改）。 */
@@ -370,6 +386,7 @@ export function normalizeHumanVerdict(raw: unknown): HumanVerdict | null {
     ...(typeof obj.digest === "string" && obj.digest.trim() !== ""
       ? { digest: obj.digest.trim() }
       : {}),
+    ...(isCharacterVerdictMode(obj.mode) ? { mode: obj.mode } : {}),
   };
 }
 
@@ -402,6 +419,18 @@ export function applyHumanVerdict(
     return { ...raw, humanVerdict: verdict };
   });
   return hit ? next : entities;
+}
+
+/**
+ * 写回角色卡人工裁决（#2623）：与 `applyHumanVerdict` 同一份快照式写回，
+ * 独立命名让「否决带 mode」这一层语义在调用点可见。
+ */
+export function applyHumanCharacterVerdict(
+  entities: Array<unknown>,
+  id: string,
+  verdict: HumanVerdict,
+): Array<unknown> {
+  return applyHumanVerdict(entities, id, verdict);
 }
 
 /**

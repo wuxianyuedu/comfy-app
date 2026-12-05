@@ -35,10 +35,10 @@ import { execVideos } from "~/server/agent/run-videos";
 import { recoverFilmStart } from "~/server/agent/run-film-recovery";
 import type { ProductionStage } from "~/lib/production/progress";
 import { errorMessage, errorText } from "~/lib/error-message";
-import { isProjectType, normalizeShotType } from "~/lib/workshop/types";
+import { isProjectType, normalizeShotType, type Character, type Shot } from "~/lib/workshop/types";
 import { execImages } from "~/server/agent/run-images";
 import { execCharacterRefs } from "~/server/agent/run-character-refs";
-import type { Character, Shot } from "~/lib/workshop/types";
+import { execCharacterRedo } from "~/server/agent/run-character-redo";
 import type { Production } from "~/server/db/schema";
 import { sleep } from "~/lib/with-timeout";
 
@@ -97,6 +97,9 @@ function actionLabel(action: RunAction): string {
     case "extract_characters": {
       return "提取角色";
     }
+    case "redo_character": {
+      return action.mode === "reextract" ? "重提取角色卡" : "定向改写角色卡";
+    }
     case "render_character_refs": {
       return "生成角色定妆照";
     }
@@ -130,6 +133,7 @@ export function gateStageFor(action: RunAction): ProductionStage | null {
       return "script";
     }
     case "extract_characters":
+    case "redo_character":
     case "render_character_refs": {
       return "character";
     }
@@ -234,6 +238,7 @@ async function execCharacters(
     .map((c) => ({
       id: workshopUid("char"),
       name: c.name,
+      rev: 0,
       ageGender: "",
       appearance: c.appearance ?? "",
       costume: c.costume ?? "",
@@ -670,6 +675,11 @@ async function advanceRunLoopOnce(
         case "extract_characters": {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacters(userId, projectId, row);
+          break;
+        }
+        case "redo_character": {
+          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+          res = await execCharacterRedo(userId, projectId, run, row, action);
           break;
         }
         case "render_character_refs": {

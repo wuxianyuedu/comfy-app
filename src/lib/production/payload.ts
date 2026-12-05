@@ -240,9 +240,9 @@ export const SHOT_DERIVED_FIELDS = [
   "humanVerdict",
 ] as const;
 
-/** 角色记录上的机器衍生字段（#2623 的人工裁决；rev 随该单补）。 */
+/** 角色记录上的机器衍生字段（#2623 的人工裁决 + 新鲜度 rev）。 */
 /* SAFETY: 类型断言已复核 */
-export const CHARACTER_DERIVED_FIELDS = ["humanVerdict"] as const;
+export const CHARACTER_DERIVED_FIELDS = ["rev", "humanVerdict"] as const;
 
 /** 按同 id 继承机器衍生字段：入参缺键的位从 existing 同 id 记录取现值。
  *  纯函数、不可变；无 id 的入参记录原样保留。 */

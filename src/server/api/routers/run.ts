@@ -22,6 +22,7 @@ import {
   type RunAction,
 } from "~/lib/production/run-types";
 import {
+  applyHumanCharacterVerdict,
   applyHumanRating,
   applyHumanVerdict,
   applyScriptHumanVerdict,
@@ -392,6 +393,52 @@ export const runRouter = createTRPCRouter({
         const nextList = applyHumanVerdict(freshList, input.targetId, verdict);
         await productionRepository.patchContent(ctx.user.id, input.projectId, {
           ...(input.kind === "shot" ? { shots: nextList } : { characters: nextList }),
+        });
+        return verdict;
+      });
+      return { humanVerdict };
+    }),
+
+  /**
+   * 人工裁决一张角色卡（#2623）：否决时必须选 `reextract` / `rewrite`；裁决快照带
+   * 当前 rev，角色随后被重做 / 手改 → rev 变 → 旧裁决失效。
+   */
+  setHumanCharacterVerdict: authedProcedure
+    .input(
+      z.object({
+        projectId: z.string().min(1),
+        characterId: z.string().min(1),
+        pass: z.boolean(),
+        note: z.string().max(200).default(""),
+        mode: z.enum(["reextract", "rewrite"]).default("rewrite"),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const humanVerdict = await withProductionContentLock(input.projectId, async () => {
+        const fresh = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        if (!fresh) {
+          throw missingProductionError();
+        }
+        const characters: Array<unknown> = Array.isArray(fresh.characters) ? fresh.characters : [];
+        const rec = characters.find((item) => isPlainRecord(item) && item.id === input.characterId);
+        if (rec === undefined) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "找不到要裁决的角色卡" });
+        }
+        const revRaw = isPlainRecord(rec) ? rec.rev : undefined;
+        const rev = typeof revRaw === "number" && Number.isFinite(revRaw) ? revRaw : 0;
+        const verdict = {
+          pass: input.pass,
+          note: input.note.trim(),
+          at: new Date().toISOString(),
+          rev,
+          ...(input.pass ? {} : { mode: input.mode }),
+        };
+        const nextList = applyHumanCharacterVerdict(characters, input.characterId, verdict);
+        if (nextList === characters) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "找不到要裁决的角色卡" });
+        }
+        await productionRepository.patchContent(ctx.user.id, input.projectId, {
+          characters: nextList,
         });
         return verdict;
       });

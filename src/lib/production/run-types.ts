@@ -20,6 +20,7 @@ import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import {
   normalizeHumanRating,
   normalizeHumanVerdict,
+  type CharacterVerdictMode,
   type HumanVerdict,
 } from "~/lib/production/review-types";
 
@@ -253,6 +254,15 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
   };
 }
 
+/** 规划器消费的角色卡视图（从 `production.characters` 的未知项归一）。 */
+export type CharacterRunView = {
+  /** 人工裁决（#2623）：`rev` 快照与角色当前 rev 相等才新鲜（有效）。 */
+  humanVerdict?: HumanVerdict | null;
+  id: string;
+  /** 用户每改一次该角色就 +1；缺省 0。 */
+  rev: number;
+};
+
 /** 规划器消费的镜头视图（从 `production.shots` 的未知项归一）。 */
 export type ShotRunView = {
   approved?: boolean;
@@ -270,6 +280,8 @@ export type ShotRunView = {
 /** 由整份 production 归一的规划视图。 */
 export type ProductionRunView = {
   characterCount: number;
+  /** 角色卡的人工裁决视图（#2623）；无 id 的脏项不进这里。 */
+  characters: Array<CharacterRunView>;
   filmRendered: boolean;
   hasScript: boolean;
   /** 还没有定妆照的角色数（#5218）：>0 才有「出角色参考图」这一步。 */
@@ -324,12 +336,25 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
   }
   const characters =
     production && Array.isArray(production.characters) ? production.characters : [];
+  const characterViews: Array<CharacterRunView> = [];
+  for (const item of characters) {
+    const rec = asRecord(item);
+    if (!rec || typeof rec.id !== "string") {
+      continue;
+    }
+    characterViews.push({
+      id: rec.id,
+      rev: typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0,
+      humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
+    });
+  }
   const script = typeof production?.scriptMarkdown === "string" ? production.scriptMarkdown : "";
   const scriptReviewRaw = asRecord(production?.scriptReview);
   return {
     hasScript: script.trim().length > 0,
     scriptDigest: scriptDigestOf(script),
     characterCount: characters.length,
+    characters: characterViews,
     portraitPendingCount: characters.filter((c) => {
       const rec = asRecord(c);
       return rec !== null && !(typeof rec.portraitUrl === "string" && rec.portraitUrl !== "");
@@ -349,6 +374,7 @@ export type RunAction =
   | { kind: "review_script" }
   | { kind: "revise_script" }
   | { kind: "extract_characters" }
+  | { characterId: string; kind: "redo_character"; mode: CharacterVerdictMode }
   | { kind: "render_character_refs" }
   | { kind: "plan_storyboard" }
   | { kind: "render_images"; shotIds: Array<string> }
@@ -404,6 +430,21 @@ export function planNextRunAction(view: ProductionRunView, run: ProductionRun): 
   }
   if (view.characterCount === 0) {
     return { kind: "extract_characters" };
+  }
+  /* 角色卡人工否决（#2623）：人否决且快照新鲜（rev 相等）→ 按否决时选的 mode
+   * 重提取 / 定向改写；成功后角色 rev 自增，旧裁决自然失效。 */
+  if (run.autoReview) {
+    const rejected = view.characters.find(
+      (character) =>
+        character.humanVerdict?.pass === false && character.humanVerdict.rev === character.rev,
+    );
+    if (rejected?.humanVerdict) {
+      return {
+        kind: "redo_character",
+        characterId: rejected.id,
+        mode: rejected.humanVerdict.mode ?? "rewrite",
+      };
+    }
   }
   /* 角色定妆照（#5218）：有图类工作流、有角色还没定妆照、本 run 没试过也没跳过时，
    * 先出参考图再进分镜。失败也置 characterRefsDone，不让坏角色卡把整条 run 卡死。 */

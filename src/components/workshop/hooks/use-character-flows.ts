@@ -58,6 +58,7 @@ export function newCharacter(): Character {
   return {
     id: workshopUid("char"),
     name: "",
+    rev: 0,
     ageGender: "",
     appearance: "",
     costume: "",

@@ -10,7 +10,12 @@ import {
   type ProductionRun,
   type RunAction,
 } from "~/lib/production/run-types";
-import type { HumanVerdict, ReviewMode, ReviewVerdict } from "~/lib/production/review-types";
+import type {
+  CharacterVerdictMode,
+  HumanVerdict,
+  ReviewMode,
+  ReviewVerdict,
+} from "~/lib/production/review-types";
 
 export type RunSnapshot = {
   action: RunAction;
@@ -127,6 +132,27 @@ export async function setHumanVerdict(
     targetId,
     pass,
     note,
+  });
+  return res.humanVerdict;
+}
+
+/**
+ * 人工裁决一张角色卡（#2623）：否决时带处理方式（重提取 / 定向改写）。
+ * 返回落库后的裁决（含当前 rev 快照）。
+ */
+export async function setHumanCharacterVerdict(
+  projectId: string,
+  characterId: string,
+  pass: boolean,
+  note = "",
+  mode: CharacterVerdictMode = "rewrite",
+): Promise<HumanVerdict> {
+  const res = await vanillaApi.run.setHumanCharacterVerdict.mutate({
+    projectId,
+    characterId,
+    pass,
+    note,
+    mode,
   });
   return res.humanVerdict;
 }
