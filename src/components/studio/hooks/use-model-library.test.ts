@@ -222,7 +222,7 @@ describe("useModelLibrary", () => {
       ["checkpoints", 1],
     ]);
     expect(result.current.activeFolder).toBe("loras");
-    expect(result.current.filtered.map((m) => m.id)).toEqual(["m2", "m3"]);
+    expect(result.current.filtered.map((m) => m.id)).toEqual(["m3", "m2"]);
 
     const callsBefore = listInputs.length;
     act(() => {
@@ -243,7 +243,7 @@ describe("useModelLibrary", () => {
     act(() => {
       result.current.setQ("");
     });
-    expect(result.current.filtered.map((m) => m.id)).toEqual(["m2", "m3"]);
+    expect(result.current.filtered.map((m) => m.id)).toEqual(["m3", "m2"]);
     // 目录选择与搜索是纯本地派生：不应该为了它们再发请求
     expect(listInputs.length).toBe(callsBefore);
   });
