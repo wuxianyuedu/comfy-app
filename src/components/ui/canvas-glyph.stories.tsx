@@ -18,9 +18,9 @@ type Story = StoryObj<typeof meta>;
 export const Sizes: Story = {
   render: () => (
     <div className="text-ink flex items-end gap-6">
-      {[16, 20, 24].map((size) => (
+      {([16, 20, 24] satisfies Array<16 | 20 | 24>).map((size) => (
         <div className="flex flex-col items-center gap-2" key={size}>
-          <CanvasGlyph size={size as 16 | 20 | 24} />
+          <CanvasGlyph size={size} />
           <span className="text-ink-faint text-2xs">{size}px</span>
         </div>
       ))}

@@ -88,12 +88,17 @@ describe("CommandPalette 视图语义（#5971）", () => {
     expect(home).toHaveAttribute("data-checked", "false");
   });
 
-  it("每个命令项都把后代导航图标统一为 16px / 2px", () => {
+  it("每个命令项都把后代导航图标统一为 16px，线宽走 lucide 默认 2（不再用 CSS 覆盖）", () => {
     renderPalette();
 
     for (const option of screen.getAllByRole("option")) {
       expect(option).toHaveClass("[&_svg]:size-4!");
-      expect(option).toHaveClass("[&_svg]:stroke-2!");
+      expect(option).not.toHaveClass("[&_svg]:stroke-2!");
+      const icons = option.querySelectorAll("svg");
+      expect(icons.length).toBeGreaterThan(0);
+      for (const icon of icons) {
+        expect(icon.getAttribute("stroke-width")).toBe("2");
+      }
     }
   });
 
