@@ -31,8 +31,12 @@ function makeShot(patch: Partial<Shot> = {}): Shot {
 function renderComposer(shots: Array<Shot>, rendered = false) {
   const onShotsChange = vi.fn<(shots: Array<Shot>) => void>();
   const onRendered = vi.fn();
+  const onGoStoryboard = vi.fn();
+  const onGoVideo = vi.fn();
   render(
     <FinalComposer
+      onGoStoryboard={onGoStoryboard}
+      onGoVideo={onGoVideo}
       onRendered={onRendered}
       onShotsChange={onShotsChange}
       rendered={rendered}
@@ -40,7 +44,7 @@ function renderComposer(shots: Array<Shot>, rendered = false) {
       title="测试项目"
     />,
   );
-  return { onShotsChange, onRendered };
+  return { onShotsChange, onRendered, onGoStoryboard, onGoVideo };
 }
 
 beforeEach(() => {
@@ -52,9 +56,11 @@ afterEach(() => {
 });
 
 describe("FinalComposer 时间线呈现", () => {
-  it("空镜头列表：给引导空态而不是空面板", () => {
-    renderComposer([]);
-    expect(screen.getByText(/暂无分镜数据/)).toBeTruthy();
+  it("空镜头列表：标题 + 说明 + 跳回场景分镜动作（#5954）", () => {
+    const { onGoStoryboard } = renderComposer([]);
+    expect(screen.getByText("还没有镜头")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "去「场景分镜」生成镜头" }));
+    expect(onGoStoryboard).toHaveBeenCalledTimes(1);
   });
 
   it("时间线按镜头列出：未出图的显示「待生成画面」，片段计数如实", () => {
@@ -73,6 +79,14 @@ describe("FinalComposer 时间线呈现", () => {
     expect(screen.getByText(/片段 0\/2/)).toBeTruthy();
     /* 缺片段镜头的静帧占位提示 */
     expect(screen.getByText(/2 个镜头还没有视频片段/)).toBeTruthy();
+  });
+
+  it("缺片段提示带「回视频生成补齐」动作", () => {
+    const { onGoVideo } = renderComposer([
+      makeShot({ id: "s1", imageUrl: "/api/generated/1.png" }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "回「视频生成」补齐" }));
+    expect(onGoVideo).toHaveBeenCalledTimes(1);
   });
 
   it("有图无片段的镜头标注「以静帧占位」，时长缺省按 4s 计入片长", () => {
@@ -94,6 +108,8 @@ describe("FinalComposer 成片出口（#2476）", () => {
     render(
       <FinalComposer
         onComposeFilm={onComposeFilm}
+        onGoStoryboard={vi.fn()}
+        onGoVideo={vi.fn()}
         onRendered={vi.fn()}
         onShotsChange={vi.fn()}
         rendered
@@ -109,6 +125,28 @@ describe("FinalComposer 成片出口（#2476）", () => {
   it("未传入 onComposeFilm 时不渲染出口按钮", () => {
     renderComposer([makeShot({ clipUrl: "/api/generated/1.mp4" })], true);
     expect(screen.queryByRole("button", { name: /去成片合成 MP4/ })).toBeNull();
+  });
+
+  it("导出清单是唯一实心；预览与去成片降档，播放图标 16px（#5954）", () => {
+    render(
+      <FinalComposer
+        onComposeFilm={vi.fn()}
+        onGoStoryboard={vi.fn()}
+        onGoVideo={vi.fn()}
+        onRendered={vi.fn()}
+        onShotsChange={vi.fn()}
+        rendered
+        shots={[makeShot({ clipUrl: "/api/generated/1.mp4" })]}
+        title="测试项目"
+      />,
+    );
+    const exportButton = screen.getByRole("button", { name: "导出合成清单" });
+    const preview = screen.getByRole("button", { name: /串播预览/ });
+    const compose = screen.getByRole("button", { name: /去成片合成 MP4/ });
+    expect(exportButton.className).toContain("bg-primary-500");
+    expect(preview.className).not.toContain("bg-primary-500");
+    expect(compose.className).not.toContain("bg-primary-500");
+    expect(preview.querySelector("svg")?.getAttribute("width")).toBe("16");
   });
 });
 

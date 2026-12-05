@@ -19,6 +19,8 @@ const controller = vi.hoisted(() => ({
   section: {
     customized: false,
     draft: null as Record<string, "independent" | "shared"> | null,
+    loadError: null as string | null,
+    reload: vi.fn(),
     resetToDefault: vi.fn(() => Promise.resolve()),
     resetBusy: false,
     saving: false,
@@ -44,6 +46,7 @@ afterEach(() => {
 function seedController(options?: { customized?: boolean }) {
   controller.section.draft = { ...projectSidebarTabConfig() };
   controller.section.customized = options?.customized ?? false;
+  controller.section.loadError = null;
   controller.section.status = null;
 }
 
@@ -126,6 +129,34 @@ describe("SidebarTabSection 的配置面", () => {
     const call = controller.section.setMode.mock.calls[0];
     expect(call?.[0]).toBe("models");
     expect(call?.[1]).toBe("independent" satisfies SidebarTabMode);
+  });
+
+  it("配置未到货时显示同形骨架，不拿兜底档位冒充已保存（#5960）", () => {
+    controller.section.draft = null;
+    controller.section.loadError = null;
+    render(<SidebarTabSection />);
+    expect(screen.getByText("正在读取页签配置…")).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "模型适配的页签行为" })).toBeNull();
+    /* 启动耗时入口是本机偏好，不受配置面读取影响，仍可正常操作。 */
+    expect(screen.getByRole("radiogroup", { name: "启动耗时入口落点" })).toBeInTheDocument();
+  });
+
+  it("读取失败时给出原因与重试出口（#5960）", async () => {
+    const user = userEvent.setup();
+    controller.section.draft = null;
+    controller.section.loadError = "网络断了";
+    controller.section.reload.mockClear();
+    render(<SidebarTabSection />);
+    expect(screen.getByText(/读取页签配置失败：网络断了/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "重试" }));
+    expect(controller.section.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("启动耗时入口单独成卡，不混进页签清单（#5960）", () => {
+    seedController();
+    render(<SidebarTabSection />);
+    expect(screen.getByText("只存在本机，不随页签配置还原。")).toBeInTheDocument();
+    expect(screen.getByText("入口位置")).toBeInTheDocument();
   });
 
   it("没有「保存」那个按钮了（改一档即存本机，ISSUE #3948）", () => {

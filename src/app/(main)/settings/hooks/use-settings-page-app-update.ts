@@ -24,6 +24,8 @@ export type AppUpdateView = {
   currentVersion: string | null;
   /** 是否在桌面壳内（决定「检测更新」是否可用）。 */
   inShell: boolean;
+  /** 是否已安装更新、等待重启生效。 */
+  installedPendingRestart: boolean;
   /** 最近一次检测/安装的可读结果或提示。 */
   message: string | null;
   /** 下载进度（bytes，total 可能为空），installing 时非空。 */
@@ -45,6 +47,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
    * 点安装」并发发出去的窗口（读 busy 是同一次事件循环里判不出的）。 */
   const lock = useReentrancyLock();
   const [available, setAvailable] = useState(false);
+  const [installedPendingRestart, setInstalledPendingRestart] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [currentVersion, setCurrentVersion] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
     }
     setBusy("checking");
     setMessage(null);
+    setInstalledPendingRestart(false);
     const result = await checkAppUpdateClient();
     setBusy("idle");
     setAvailable(result.available);
@@ -82,6 +86,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
     });
     setBusy("idle");
     setProgress(null);
+    setInstalledPendingRestart(result.triggered);
     // 安装成功后应用通常会退出重启；失败时把可读错误透给用户。
     setMessage(result.triggered ? "更新已安装，应用即将重启…" : result.detail);
     lock.exit();
@@ -99,6 +104,7 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
       inShell: isDesktopShell(),
       busy,
       available,
+      installedPendingRestart,
       version,
       currentVersion,
       message,

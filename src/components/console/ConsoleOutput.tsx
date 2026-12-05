@@ -158,7 +158,7 @@ export function ConsoleOutput({
         <div className="relative w-44 max-w-full">
           <Search
             aria-hidden
-            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2"
+            className="text-ink-fainter pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
           />
           <Input
             aria-label="搜索控制台输出"
@@ -187,7 +187,7 @@ export function ConsoleOutput({
           type="button"
           variant="ghost"
         >
-          <ChevronUp className="size-3.5" data-icon="inline-start" />
+          <ChevronUp className="size-4" data-icon="inline-start" />
         </Button>
         <Button
           aria-label="下一处匹配"
@@ -199,7 +199,7 @@ export function ConsoleOutput({
           type="button"
           variant="ghost"
         >
-          <ChevronDown className="size-3.5" data-icon="inline-start" />
+          <ChevronDown className="size-4" data-icon="inline-start" />
         </Button>
         <Toggle
           className="text-2xs"
@@ -217,7 +217,7 @@ export function ConsoleOutput({
           size="sm"
           variant="outline"
         >
-          <WrapText className="size-3.5" data-icon="inline-start" />
+          <WrapText className="size-4" data-icon="inline-start" />
           自动换行
         </Toggle>
         <Button
@@ -229,7 +229,7 @@ export function ConsoleOutput({
           type="button"
           variant="outline"
         >
-          <Copy className="size-3.5" data-icon="inline-start" />
+          <Copy className="size-4" data-icon="inline-start" />
           复制全部
         </Button>
         <Button
@@ -239,7 +239,7 @@ export function ConsoleOutput({
           type="button"
           variant="outline"
         >
-          <Download className="size-3.5" data-icon="inline-start" />
+          <Download className="size-4" data-icon="inline-start" />
           下载 .log
         </Button>
       </div>
@@ -315,7 +315,12 @@ export function ConsoleOutput({
             variant="panel"
           />
         ) : (
-          <EmptyState icon={Terminal} title={emptyHint} variant="panel" />
+          <EmptyState
+            description={emptyHint}
+            icon={<Terminal className="size-5 opacity-60" />}
+            title="还没有输出"
+            variant="panel"
+          />
         )}
       </div>
 
@@ -335,11 +340,11 @@ export function ConsoleOutput({
           data-testid="console-verdict"
         >
           {stopped ? (
-            <AlertTriangle size={14} />
+            <AlertTriangle size={16} />
           ) : verdictOk ? (
-            <CheckCircle2 size={14} />
+            <CheckCircle2 size={16} />
           ) : (
-            <AlertTriangle size={14} />
+            <AlertTriangle size={16} />
           )}
           <TruncatedText className="min-w-0 truncate">{verdict}</TruncatedText>
         </div>

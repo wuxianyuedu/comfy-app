@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "~/components/ui/button";
+import { X } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { cn } from "~/lib/utils";
@@ -96,7 +97,7 @@ export function InputMappingRow({
           size="icon-sm"
           variant="ghost"
         >
-          ✕
+          <X aria-hidden className="size-4" data-icon="inline-start" />
         </Button>
       </div>
       {(error?.type ?? error?.field) && (
@@ -277,7 +278,7 @@ export function ConstantRow({
           size="icon-sm"
           variant="ghost"
         >
-          ✕
+          <X aria-hidden className="size-4" data-icon="inline-start" />
         </Button>
       </div>
       {(error?.field ?? error?.value) && (

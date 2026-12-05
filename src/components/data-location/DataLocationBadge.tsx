@@ -104,7 +104,12 @@ export function DataLocationBadge({
       {/* `side="top"`：徽标坐在设置卡片正文里，气泡向上让出下方那两行说明；
           与顶栏问号（`side="bottom"`）分档的理由是锚点在屏幕里的位置，不是风格。 */}
       <Hint label={badgeLabel(id)} side="top">
-        <Badge className={HOVER_DEEPEN[entry.category]} size="sm" tone={category.tone}>
+        <Badge
+          className={`${HOVER_DEEPEN[entry.category]} focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none`}
+          size="sm"
+          tabIndex={0}
+          tone={category.tone}
+        >
           <Icon name={category.icon} />
           {category.label}
         </Badge>

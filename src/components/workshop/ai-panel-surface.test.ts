@@ -23,11 +23,11 @@ describe("AI 操作卡片背景中性（#5405 后续）", () => {
     expect(source).toContain("bg-surface rounded-xl border");
   });
 
-  it("标题与按钮的品牌紫保留（只去背景，不去强调）", () => {
+  it("标题品牌紫保留；剧本生成降次级、提取工具仍是主档", () => {
     expect(readSource("ScriptGenerator.tsx")).toContain("text-primary");
     expect(readSource("ExtractToolbar.tsx")).toContain("text-primary");
-    for (const file of AI_PANELS) {
-      expect(readSource(file)).toContain('variant="primary-solid"');
-    }
+    /* 剧本阶段的主操作在左栏「编辑 / 新建剧本」；AI 生成降为次级档（#5949）。 */
+    expect(readSource("ScriptGenerator.tsx")).toContain('variant="outline"');
+    expect(readSource("ExtractToolbar.tsx")).toContain('variant="primary-solid"');
   });
 });

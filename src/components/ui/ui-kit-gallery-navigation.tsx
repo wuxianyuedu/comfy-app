@@ -197,7 +197,7 @@ export function NavigationSection() {
               <SidebarInset>
                 <div className="flex h-full items-center justify-center">
                   <span className="flex items-center gap-1.5 text-xs">
-                    <Cloud aria-hidden className="size-3.5" />
+                    <Cloud aria-hidden className="size-4" />
                     主内容面
                   </span>
                 </div>

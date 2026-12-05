@@ -22,6 +22,13 @@ type SeriesOrganizerProps = {
   projectId?: string;
 };
 
+/* 改名输入是行内裸 input（无边框），必须靠焦点环表达焦点（评审 #5947 / 03 §3.16.2 第 9 条）；
+ * 新建输入有边框，环之外再把边框提到品牌色，键盘焦点在两种形态下都看得见。 */
+const RENAME_INPUT_CLASS =
+  "min-h-6 flex-1 rounded-sm bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50";
+const CREATE_INPUT_CLASS =
+  "border-border bg-surface-1 focus-visible:border-primary-500/60 min-h-6 flex-1 rounded-lg border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50";
+
 /** 集级元数据编辑（FR-SR-05：简介 + 封面；title 在上方行内已改）。纯视图，变更走 `updateEpisodeMeta`。 */
 function EpisodeMetaEditor({
   coverUrl,
@@ -117,7 +124,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
               key={s.id}
             >
               <input
-                className="flex-1 bg-transparent text-sm outline-none"
+                className={RENAME_INPUT_CLASS}
                 defaultValue={s.title}
                 onBlur={(e) => {
                   if (e.target.value && e.target.value !== s.title) {
@@ -148,7 +155,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
         </div>
         <div className="flex items-center gap-2">
           <input
-            className="border-border bg-surface-1 flex-1 rounded-lg border px-2 py-1 text-sm outline-none"
+            className={CREATE_INPUT_CLASS}
             onChange={textHandler(setNewSeries)}
             placeholder="新系列名称"
             value={newSeries}
@@ -182,7 +189,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
               >
                 <span className="text-ink-faint w-6 text-xs">S{se.seasonNumber}</span>
                 <input
-                  className="flex-1 bg-transparent text-sm outline-none"
+                  className={RENAME_INPUT_CLASS}
                   defaultValue={se.title}
                   onBlur={(e) => {
                     if (e.target.value !== se.title) {
@@ -213,7 +220,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
           </div>
           <div className="flex items-center gap-2">
             <input
-              className="border-border bg-surface-1 flex-1 rounded-lg border px-2 py-1 text-sm outline-none"
+              className={CREATE_INPUT_CLASS}
               onChange={textHandler(setNewSeason)}
               placeholder="新季名称（可空）"
               value={newSeason}
@@ -251,7 +258,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
               >
                 <span className="text-ink-faint w-6 text-xs">E{e.episodeNumber}</span>
                 <input
-                  className="flex-1 bg-transparent text-sm outline-none"
+                  className={RENAME_INPUT_CLASS}
                   defaultValue={e.title}
                   onBlur={(ev) => {
                     if (ev.target.value !== e.title) {
@@ -316,7 +323,7 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
           </Button>
           <div className="flex items-center gap-2">
             <input
-              className="border-border bg-surface-1 flex-1 rounded-lg border px-2 py-1 text-sm outline-none"
+              className={CREATE_INPUT_CLASS}
               onChange={textHandler(setNewEpisode)}
               placeholder="新集标题（可空）"
               value={newEpisode}

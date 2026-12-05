@@ -1,10 +1,17 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 
 import { PageHeader } from "~/components/ui/page-header";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import {
+  CATEGORY_IDS,
+  UI_KIT_CATEGORIES,
+  type UiKitCategoryId,
+} from "~/components/ui/ui-kit-gallery-categories";
+import { useSectionScrollSpy } from "~/components/settings/use-section-scroll-spy";
 import { ActionsSection } from "~/components/ui/ui-kit-gallery-actions";
 import { DataSection } from "~/components/ui/ui-kit-gallery-data";
 import { FormsSection } from "~/components/ui/ui-kit-gallery-forms";
@@ -67,6 +74,15 @@ function ThemeToggle() {
 }
 
 export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [activeId, setActiveId] = useState<UiKitCategoryId>(CATEGORY_IDS.tokens);
+  const sectionIds = useMemo(() => UI_KIT_CATEGORIES.map((category) => category.id), []);
+  const { registerSection, scrollToSection } = useSectionScrollSpy({
+    containerRef: scrollRef,
+    sectionIds,
+    activeId,
+    onActiveChange: setActiveId,
+  });
   return (
     <div
       className={cn(
@@ -74,6 +90,7 @@ export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
         fillHeight === true ? "h-full" : "h-[calc(100vh-var(--toolbar-height,48px))]",
       )}
       data-slot="ui-kit-scroll"
+      ref={scrollRef}
     >
       {/* ISSUE #4125：大标题去掉 —— 顶栏（工作区页签 / 独立路由面包屑）已经在说
           「UI 控件总览」，页头再摆一个可见 h1 就是同一屏名两遍。改为 srTitle：
@@ -83,19 +100,42 @@ export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
         help="右上角开关切的是应用全局主题（与设置页同源、会记住选择）。逐 prop 的形态矩阵看 Storybook（pnpm storybook）。"
         srTitle="UI 控件总览"
       />
-      <div className="flex min-h-0 flex-1 gap-8">
-        <aside className="sticky top-0 hidden self-start md:block">
-          <UiKitCategoryNav />
+      <div className="flex gap-8">
+        <aside className="hidden md:block">
+          <div className="sticky top-0">
+            <UiKitCategoryNav
+              activeId={activeId}
+              onSelect={(id) => {
+                scrollToSection(id);
+              }}
+            />
+          </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col gap-10">
-          <TokenWall />
-          <PrimitivesOverviewSection />
-          <ActionsSection />
-          <FormsSection />
-          <OverlaysSection />
-          <NavigationSection />
-          <StatusSection />
-          <DataSection />
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.tokens)}>
+            <TokenWall />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.primitives)}>
+            <PrimitivesOverviewSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.actions)}>
+            <ActionsSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.forms)}>
+            <FormsSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.overlays)}>
+            <OverlaysSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.navigation)}>
+            <NavigationSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.status)}>
+            <StatusSection />
+          </div>
+          <div className="scroll-mt-6" ref={registerSection(CATEGORY_IDS.data)}>
+            <DataSection />
+          </div>
         </div>
       </div>
     </div>

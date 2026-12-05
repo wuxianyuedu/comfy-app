@@ -109,6 +109,8 @@ export type SettingsPageController = {
     currentVersion: string | null;
     /** 是否在桌面壳内（决定「检测更新」是否可用）。 */
     inShell: boolean;
+    /** 是否已安装更新、等待重启生效。 */
+    installedPendingRestart: boolean;
     /** 最近一次检测/安装的可读结果或提示。 */
     message: string | null;
     /** 下载进度（bytes，total 可能为空），installing 时非空。 */
@@ -117,6 +119,8 @@ export type SettingsPageController = {
     version: string | null;
   };
   backupBusy: boolean;
+  /** 备份清单读取失败原因（null = 没有失败）。 */
+  backupListError: string | null;
   backupListLoading: boolean;
   /* 数据库备份 / 恢复（D6）：清单 + 手动备份 + 登记恢复。
    * 「恢复」是两步 —— `restoreFrom` 只写待恢复标记，换文件在下次启动，
@@ -173,6 +177,8 @@ export type SettingsPageController = {
     starting: boolean;
     up: boolean;
   } | null;
+  /** 状态查询失败原因（null = 没有失败）。 */
+  dbStudioStatusError: string | null;
   dbStudioStopping: boolean;
   dismissFlash: () => void;
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
@@ -219,6 +225,10 @@ export type SettingsPageController = {
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
   retry: () => void;
+  /** 重新读取备份清单。 */
+  retryBackupList: () => void;
+  /** 重新查询 Drizzle Studio 状态。 */
+  retryDbStudioStatus: () => void;
   saveLlm: () => Promise<void>;
   /**
    * 偏好落库（即时自动保存的失焦/提交出口，成功静默、仅报错提示）。

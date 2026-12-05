@@ -140,6 +140,17 @@ function ScriptStage({
     [scriptMarkdown],
   );
   const hasScript = scriptMarkdown.trim().length > 0;
+  const scriptSectionRef = React.useRef<HTMLElement | null>(null);
+  /* 生成成功后把视线带回左侧剧本：滚到内容区并把它设为焦点（#5949）。
+   * 目标不是「编辑剧本」按钮 —— 那会顺手打开编辑器，用户只是来核对结果的。 */
+  const revealScript = React.useCallback(() => {
+    const node = scriptSectionRef.current;
+    if (node === null) {
+      return;
+    }
+    node.scrollIntoView({ behavior: "smooth", block: "start" });
+    node.focus({ preventScroll: true });
+  }, []);
 
   return (
     <div
@@ -165,7 +176,12 @@ function ScriptStage({
         <div className="min-w-0">
           {hasScript ? (
             /* ── 已有剧本内容：阅读版心 + 固定工具栏 ── */
-            <section className="border-border bg-surface flex min-w-0 flex-col rounded-2xl border">
+            <section
+              aria-label="剧本内容"
+              className="border-border bg-surface flex min-w-0 flex-col rounded-2xl border"
+              ref={scriptSectionRef}
+              tabIndex={-1}
+            >
               <div className="border-border flex flex-wrap items-center gap-2 border-b px-5 py-3">
                 <h3 className="u-title">剧本内容</h3>
                 <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-0.5 tabular-nums">
@@ -257,8 +273,10 @@ function ScriptStage({
         <aside aria-label="剧本工具" className="min-w-0">
           <StageBoundary label="剧本工具">
             <LazyScriptGenerator
+              hasScript={hasScript}
               meta={meta}
               onMetaChange={setMeta}
+              onRevealScript={revealScript}
               onScriptChange={setScriptMarkdown}
             />
           </StageBoundary>
@@ -507,6 +525,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 }}
                 onNotice={showNotice}
                 onOpenModelAdapters={openModelAdapters}
+                onPrevStage={() => {
+                  setTab("storyboard");
+                }}
                 onShotsChange={setShots}
                 projectId={activeProjectId}
                 scenes={scenes}
@@ -563,6 +584,12 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
             <StageBoundary label="成片合成">
               <LazyFinalComposer
                 onComposeFilm={goToFilm}
+                onGoStoryboard={() => {
+                  setTab("storyboard");
+                }}
+                onGoVideo={() => {
+                  setTab("video");
+                }}
                 onRendered={markRendered}
                 onShotsChange={setShots}
                 rendered={rendered}

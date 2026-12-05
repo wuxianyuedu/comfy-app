@@ -162,7 +162,7 @@ export function HumanVerdictRow({
           }}
           size="sm"
           type="button"
-          variant="outline"
+          variant="primary-solid"
         >
           通过
         </Button>

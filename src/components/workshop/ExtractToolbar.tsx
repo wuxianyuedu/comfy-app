@@ -70,6 +70,10 @@ type ExtractToolbarProps = {
   busy: boolean;
   /** 完整下拉选项值（local::<model> | remote::<model>） */
   channelValue: string;
+  /** 标题下的一句适用场景（#5950）：说明什么时候该走提取、什么时候该用一句话生成。 */
+  description?: string;
+  /** 提取按钮是否作为本屏主操作。默认真（分镜等单入口场景）；角色阶段按是否有剧本切换。 */
+  emphasize?: boolean;
   errorText?: string;
   /** 本次提取的结构化执行日志（模型输入/输出/结果/错误），跑完仍展示 */
   executionLog?: Array<ExtractLogEntry>;
@@ -98,6 +102,8 @@ type ExtractToolbarProps = {
  * 选完模型点「提取」即开始；模型通道的提取过程实时展示在下方。 */
 export function ExtractToolbar({
   title,
+  description,
+  emphasize = true,
   channelValue,
   onChannelValueChange,
   onExtract,
@@ -161,8 +167,11 @@ export function ExtractToolbar({
 
   return (
     <div className="border-border bg-surface rounded-xl border p-3">
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2">
         <span className="text-primary flex items-center text-xs font-medium">{title}</span>
+        {description !== undefined && description !== "" && (
+          <p className="text-muted-foreground text-2xs mt-1 leading-relaxed">{description}</p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ModelCascadeSelect
@@ -182,7 +191,7 @@ export function ExtractToolbar({
             disabled={busy || extractDisabled}
             onClick={onExtract}
             size="xs"
-            variant="primary-solid"
+            variant={emphasize ? "primary-solid" : "outline"}
           >
             {busy ? "提取中…" : "提取"}
           </Button>
@@ -198,6 +207,13 @@ export function ExtractToolbar({
         </Button>
         <FilePicker {...importPicker.inputProps} />
       </div>
+      {busy && (
+        <p className="text-primary text-2xs mt-2">
+          {progressText !== undefined && progressText !== ""
+            ? "正在提取角色…"
+            : "正在调用模型提取角色…"}
+        </p>
+      )}
       {/* 实时流式输出（提取中单独展示，便于跟随 token 累积） */}
       {busy && progressText !== undefined && progressText !== "" && (
         <Disclosure
@@ -266,10 +282,11 @@ export function ExtractToolbar({
             </Disclosure>
             {logStage && (
               <Button
-                className="text-muted-foreground hover:text-primary text-3xs h-auto shrink-0 p-0 font-normal underline underline-offset-2"
+                className="text-muted-foreground hover:text-primary text-2xs shrink-0 px-1 font-normal"
                 onClick={() => {
                   loadHistory();
                 }}
+                size="xs"
                 variant="link"
               >
                 历史
@@ -282,7 +299,18 @@ export function ExtractToolbar({
                 历史日志（含此前会话，保存在 log/workshop/）
               </p>
               {historyFailed ? (
-                <p className="text-destructive text-2xs">历史日志拉取失败：请稍后重试。</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-destructive text-2xs">历史日志拉取失败：请稍后重试。</p>
+                  <Button
+                    onClick={() => {
+                      loadHistory();
+                    }}
+                    size="xs"
+                    variant="outline"
+                  >
+                    重试
+                  </Button>
+                </div>
               ) : history === null ? (
                 <p className="text-muted-foreground text-2xs flex items-center gap-1.5">
                   <Spinner className="size-3" />

@@ -1,0 +1,36 @@
+/**
+ * SizePresetTableModal 的页脚主次（#5987 P1）：这一屏每个格子的 onChange 已即时落盘、
+ * 页脚也写「改动即时生效」，所以没有需要「提交」的动作——原先唯一的实心按钮「完成」
+ * 名不副实（会让人误以为不点就丢）。现降为 ghost 并改名「关闭」。
+ *
+ * 只验弹窗壳的主次，不重测表格本身（表格 / 恢复默认口径在 #3948 已定）。
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+
+vi.mock("./hooks/use-size-preset-table", () => ({
+  useSizePresetTable: () => ({
+    defaults: { image: {}, video: {} },
+    isModified: () => false,
+    resetScene: vi.fn(),
+    setDims: vi.fn(),
+    table: { image: {}, video: {} },
+  }),
+}));
+
+import { SizePresetTableModal } from "./SizePresetTableModal";
+
+afterEach(cleanup);
+
+describe("SizePresetTableModal — 页脚不再有骗人的实心「完成」（#5987 P1）", () => {
+  it("页脚按钮是「关闭」且不是实心主按钮；不再有「完成」", () => {
+    render(<SizePresetTableModal onClose={vi.fn()} />);
+    const close = screen.getByRole("button", { name: "关闭" });
+    expect(close).toBeTruthy();
+    /* ghost：不带 primary-solid 的实心底色。 */
+    expect(close.className).not.toContain("bg-primary-500");
+    expect(screen.queryByRole("button", { name: "完成" })).toBeNull();
+    /* 自动保存说明仍在，用户知道改动即时生效。 */
+    expect(screen.getByText(/改动即时生效并记住/)).toBeTruthy();
+  });
+});

@@ -6,6 +6,7 @@
 
 import { Button } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
+import { displayValue } from "~/lib/display-value";
 import { cn } from "~/lib/utils";
 
 export type WorkshopStageItemProps = {
@@ -18,6 +19,8 @@ export type WorkshopStageItemProps = {
   onSelect: () => void;
   /** 序号（1 起）；未完成时直接显示在徽章里。 */
   ordinal: number;
+  /** 数据不可用时用占位符代替序号（不显示编号进度）。 */
+  ordinalHidden?: boolean;
   /** 该段完成度（0~1）。≥1 即换成勾。 */
   ratio: number;
   /** 完成度小字，由 `stageSubtitle` 算好传入 —— 本件不重复判进度。 */
@@ -28,6 +31,7 @@ export function WorkshopStageItem({
   label,
   subtitle,
   ordinal,
+  ordinalHidden = false,
   ratio,
   isCurrent,
   onSelect,
@@ -64,7 +68,7 @@ export function WorkshopStageItem({
               : "bg-elevated text-muted-foreground",
         )}
       >
-        {done ? <Icon name="check" size={14} /> : ordinal}
+        {done ? <Icon name="check" size={14} /> : ordinalHidden ? displayValue(null) : ordinal}
       </span>
       <div className="leading-tight">
         {/* 选中项的行内文字不再取品牌色：底色回到中性之后品牌语义由框与徽章承载，

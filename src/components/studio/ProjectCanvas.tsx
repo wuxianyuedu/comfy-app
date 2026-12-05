@@ -17,7 +17,6 @@ import "@xyflow/react/dist/style.css";
 
 import { downloadJson } from "~/lib/browser-io";
 import { isPlainRecord } from "~/lib/is-record";
-import { lastSegments } from "~/lib/path-display";
 import { CanvasNode } from "./project-canvas/CanvasNode";
 import { WorkflowNodeArdot } from "./project-canvas/WorkflowNodeArdot";
 import {
@@ -26,7 +25,10 @@ import {
   NODE_META,
   type NodeKind,
 } from "~/lib/project-canvas/canvas-types";
-import { makeFitViewScheduler } from "~/lib/project-canvas/canvas-helpers";
+import {
+  historyTemplateDisplayName,
+  makeFitViewScheduler,
+} from "~/lib/project-canvas/canvas-helpers";
 import type { ProductionProgress } from "~/lib/production/progress";
 import { CanvasProgressIndicator } from "./project-canvas/CanvasProgressIndicator";
 import { useCanvasMenu } from "./project-canvas/hooks/use-canvas-menu";
@@ -246,12 +248,13 @@ function CanvasInner() {
   }, []);
 
   /* 右键菜单 + 落子的一簇回调（抽到 useCanvasMenu，CanvasInner 只留编排，§12.13）。 */
-  const { onPaneContextMenu, createNode, createTestWorkflowNode, onNodeClick } = useCanvasMenu({
-    menu,
-    setMenu,
-    setNodes: setCanvasNodes,
-    screenToFlowPosition,
-  });
+  const { onPaneContextMenu, createNode, createTestWorkflowNode, onNodeClick, openAddMenu } =
+    useCanvasMenu({
+      menu,
+      setMenu,
+      setNodes: setCanvasNodes,
+      screenToFlowPosition,
+    });
 
   const clearCanvas = useCallback(() => {
     if (rf.getNodes().length === 0 && rf.getEdges().length === 0) {
@@ -350,6 +353,7 @@ function CanvasInner() {
 
       {/* 浮动工具栏（居中） */}
       <CanvasToolbar
+        onAddNode={openAddMenu}
         onClear={clearCanvas}
         onExport={exportJson}
         onFitView={() => fitView({ padding: 0.2, duration: 400 })}
@@ -380,9 +384,9 @@ function CanvasInner() {
        *  里打开「日志面板」开关会毫无反应。 */}
       <GlobalStepLogPanel />
 
-      {/* 空态提示 —— 加载中 / 右键引导（仅当项目确实无内容且已加载完成时展示） */}
-      {hydrating && canvasEmpty && <EmptyCanvasHint loading />}
-      {canvasEmpty && !hydrating && <EmptyCanvasHint loading={false} />}
+      {/* 空态提示 —— 加载中 / 建节点引导（仅当项目确实无内容且已加载完成时展示） */}
+      {hydrating && canvasEmpty && <EmptyCanvasHint loading onAddNode={openAddMenu} />}
+      {canvasEmpty && !hydrating && <EmptyCanvasHint loading={false} onAddNode={openAddMenu} />}
 
       {menu && (
         <CanvasContextMenu
@@ -438,7 +442,7 @@ function CanvasInner() {
               onUse={(template) =>
                 placeMediaNode({
                   url: template.cover,
-                  displayName: lastSegments(template.cover, 1) || template.id.slice(0, 12),
+                  displayName: historyTemplateDisplayName(template),
                   mediaType: template.mediaType,
                 })
               }

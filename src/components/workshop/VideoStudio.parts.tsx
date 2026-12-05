@@ -102,14 +102,14 @@ export function ShotCard({
             />
           ) : (
             <div className="text-muted-foreground grid h-full place-items-center">
-              <Icon name="image" size={14} />
+              <Icon name="image" size={16} />
             </div>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-ink text-2xs line-clamp-2 leading-relaxed wrap-break-word">
+          <TruncatedText className="text-ink text-2xs line-clamp-2 leading-relaxed wrap-break-word">
             {videoPrompt(shot) || "(提示词为空)"}
-          </p>
+          </TruncatedText>
           <div className="mt-1.5 flex items-center gap-2">
             <FieldLabel className="text-2xs flex items-center gap-1">
               <span className="text-muted-foreground">时长(s)</span>
@@ -150,7 +150,7 @@ export function ShotCard({
           disabled={clipStatus === "running" || !videoPrompt(shot) || !modelReady}
           onClick={onGenerate}
           size="xs"
-          variant="primary-solid"
+          variant="outline"
         >
           {clipStatus === "running"
             ? "生成中…"

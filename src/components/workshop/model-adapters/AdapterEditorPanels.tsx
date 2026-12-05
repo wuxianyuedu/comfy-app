@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -479,7 +480,8 @@ export function AdapterCard({
             selected={false}
             shape="dashed"
           >
-            ＋ 添加输入映射
+            <Plus aria-hidden className="size-4" data-icon="inline-start" />
+            添加输入映射
           </SelectChip>
           {availableInputTypes.length === 0 && (
             <p className="text-muted-foreground text-2xs">没有可添加的统一输入类型</p>
@@ -525,7 +527,8 @@ export function AdapterCard({
             selected={false}
             shape="dashed"
           >
-            ＋ 添加固定值
+            <Plus aria-hidden className="size-4" data-icon="inline-start" />
+            添加固定值
           </SelectChip>
         </div>
       </div>

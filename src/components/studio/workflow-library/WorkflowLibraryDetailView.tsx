@@ -373,6 +373,12 @@ export function WorkflowLibraryDetailView({
         onClose={() => {
           setUpdateJsonOpen(false);
         }}
+        onGoToIO={() => {
+          /* 断线报告出现后的主操作：关掉弹窗并切到「编辑对外参数」页签
+           * （`DETAIL_TABS` 的 `canvas`）重新接线，接上报告文案所指的入口。 */
+          setUpdateJsonOpen(false);
+          setActiveTab("canvas");
+        }}
         onSubmit={(raw) => {
           void updateJson.submit(workflow.id, raw).then((report) => {
             if (

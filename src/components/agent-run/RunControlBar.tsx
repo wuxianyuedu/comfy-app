@@ -13,6 +13,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { textHandler } from "~/lib/form-props";
 import { formatClock } from "~/lib/time-format";
+import { cn } from "~/lib/utils";
 import { useAgentRun, type AgentRunController } from "./use-agent-run";
 import type { ApprovalMode, RunAction, RunStatus } from "~/lib/production/run-types";
 
@@ -85,22 +86,42 @@ function formatStepTime(ts: string): string {
   return formatClock(d);
 }
 
-export function RunControlBar() {
-  return <RunControlBarView c={useAgentRun()} />;
+export function RunControlBar({ embedded = false }: { embedded?: boolean }) {
+  return <RunControlBarView c={useAgentRun()} embedded={embedded} />;
 }
 
-/** 纯展示部分（单独导出便于按状态直接单测，不必跑真实 hook）。 */
-export function RunControlBarView({ c }: { c: AgentRunController }) {
+/**
+ * 纯展示部分（单独导出便于按状态直接单测，不必跑真实 hook）。
+ *
+ * `embedded` 给「外层已经有卡片容器与标题」的宿主用（项目主页）：去掉自身
+ * `border-b` / 背景 / 内距与「AI 自主成片」标题，只留状态与操作，避免第三层容器
+ * 与双标题。工坊仍走默认档（它是顶在阶段轨上方的横条）。
+ */
+export function RunControlBarView({
+  c,
+  embedded = false,
+}: {
+  c: AgentRunController;
+  embedded?: boolean;
+}) {
   if (!c.projectId) {
     return null;
   }
   const { run } = c;
   const busy = c.busy;
+  /* 嵌在主頁卡片里时，这一屏的唯一实心主按钮归「继续 → 当前阶段」；AI 自主成片
+   * 是可选加速器，用自己的软底档，不再与主行动争夺注意力（#5947 / 03 §3.16.3）。 */
+  const actionVariant = embedded ? "primary" : "default";
 
   return (
-    <div className="border-border-subtle bg-panel z-base flex flex-col gap-2 border-b px-4 py-2.5">
+    <div
+      className={cn(
+        "z-base flex flex-col gap-2",
+        !embedded && "border-border-subtle bg-panel border-b px-4 py-2.5",
+      )}
+    >
       <div className="flex items-center gap-2">
-        <span className="text-ink-field text-sm font-semibold">AI 自主成片</span>
+        {!embedded && <span className="text-ink-field text-sm font-semibold">AI 自主成片</span>}
         <Badge variant={STATUS_BADGE[run.status]}>{STATUS_LABEL[run.status]}</Badge>
         {run.status === "running" || run.status === "awaiting_approval" ? (
           <span className="text-ink-fainter text-xs">下一步：{actionLabel(c.action)}</span>
@@ -169,6 +190,7 @@ export function RunControlBarView({ c }: { c: AgentRunController }) {
             }}
             size="sm"
             type="button"
+            variant={actionVariant}
           >
             {run.status === "idle" ? "启动" : "重新开始"}
           </Button>
@@ -211,6 +233,7 @@ export function RunControlBarView({ c }: { c: AgentRunController }) {
             }}
             size="sm"
             type="button"
+            variant={actionVariant}
           >
             确认，继续
           </Button>
@@ -248,6 +271,7 @@ export function RunControlBarView({ c }: { c: AgentRunController }) {
             }}
             size="sm"
             type="button"
+            variant={actionVariant}
           >
             继续
           </Button>

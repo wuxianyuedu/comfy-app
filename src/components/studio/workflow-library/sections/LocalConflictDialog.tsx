@@ -78,7 +78,14 @@ export function LocalConflictDialog({
         </DialogHeader>
         <div className={`${EMBEDDED_SCROLL_MAX_HEIGHT} overflow-y-auto`}>
           {conflicts.length === 0 ? (
-            <p className="text-muted-foreground text-sm">未发现配置差异。</p>
+            /* 没差异也要说清「为什么还要你选」：两句，沿用 conflicts 那一档 section
+             * 的浅底样式，不另起第三层容器（#5980 P2）。 */
+            <section className="text-muted-foreground rounded-md border p-3 text-sm">
+              <p>两份配置一致，没有可对比的差异。</p>
+              <p className="mt-1">
+                仍可选「另存为新名」保留两份，或「取消」退出；只有明确要替换本地文件才选「覆盖本地」。
+              </p>
+            </section>
           ) : (
             conflicts.map((conflict) => (
               <section className="mb-4 rounded-md border p-3" key={conflict.template.id}>
@@ -102,16 +109,26 @@ export function LocalConflictDialog({
             ))
           )}
         </div>
-        <DialogFooter className="gap-2 sm:justify-end">
-          <Button onClick={onCancel} variant="outline">
-            取消
-          </Button>
-          <Button onClick={onRename} variant="outline">
-            另存为新名
-          </Button>
-          <Button onClick={onOverwrite} variant="destructive">
-            覆盖本地
-          </Button>
+        {/* 主次重排（#5980 P1）：产品默认的「另存为新名」是这一屏唯一实心主按钮，
+            「取消」退到 ghost；不可逆的「覆盖本地」从等距同行里拿出来，移到分隔线
+            下方的独立危险行，用软底 `danger`（非实心红）并点明会丢什么、不可撤销。 */}
+        <DialogFooter className="flex-col sm:flex-col sm:items-stretch">
+          <div className="flex items-center justify-end gap-2">
+            <Button onClick={onCancel} variant="ghost">
+              取消
+            </Button>
+            <Button onClick={onRename} variant="primary-solid">
+              另存为新名
+            </Button>
+          </div>
+          <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <span className="text-muted-foreground text-xs">
+              覆盖会替换既有本地同名文件并丢失其原有配置，此操作不可撤销。
+            </span>
+            <Button onClick={onOverwrite} variant="danger">
+              覆盖本地同名文件（不可撤销）
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -23,6 +23,8 @@ export type ShotStudioToolbarProps = {
   failedCount: number;
   modelSelection: ModelSelection;
   onGenerateBatch: () => void;
+  /** 跳到第一张失败镜头（失败计数芯片的出口，#5952）。 */
+  onJumpToFailure: () => void;
   onModelSelectionChange: (next: ModelSelection) => void;
   onOpenModelAdapters: () => void;
   onSeedChange: (value: string) => void;
@@ -44,6 +46,7 @@ export function ShotStudioToolbar({
   failedCount,
   modelSelection,
   onGenerateBatch,
+  onJumpToFailure,
   onModelSelectionChange,
   onOpenModelAdapters,
   onSeedChange,
@@ -78,7 +81,7 @@ export function ShotStudioToolbar({
             size="xs"
             variant="ghost"
           >
-            <Icon data-icon="inline-start" name="settings" size={12} />
+            <Icon data-icon="inline-start" name="settings" size={16} />
             模型适配
           </Button>
         </div>
@@ -93,9 +96,15 @@ export function ShotStudioToolbar({
             </span>
           )}
           {failedCount > 0 && (
-            <span className="bg-destructive/10 text-destructive text-2xs rounded-full px-2.5 py-1 tabular-nums">
+            <Button
+              aria-label={`跳到失败镜头（${failedCount}）`}
+              className="bg-destructive/10 text-destructive hover:bg-destructive/20 text-2xs rounded-full px-2.5 tabular-nums"
+              onClick={onJumpToFailure}
+              size="xs"
+              variant="ghost"
+            >
               失败 {failedCount}
-            </span>
+            </Button>
           )}
           <Button
             className="h-auto rounded-lg px-4 py-2"
@@ -104,7 +113,11 @@ export function ShotStudioToolbar({
             size="sm"
             variant="primary-solid"
           >
-            {batchBusy ? "批量生成中…" : `批量生图 (${pendingCount})`}
+            {batchBusy
+              ? "批量生成中…"
+              : pendingCount === 0 && totalCount > 0 && doneCount === totalCount
+                ? "本批已全部出图"
+                : `批量生图 (${pendingCount})`}
           </Button>
         </div>
       </div>
@@ -119,7 +132,7 @@ export function ShotStudioToolbar({
         </div>
         <SeedAdvancedField disabled={batchBusy} onChange={onSeedChange} value={seedInput} />
         <p className="text-muted-foreground text-2xs ml-auto">
-          选好模式与模型后，为所有待生成镜头批量出图。
+          批量只补未出图镜头；先单镜试参数，确认后回上方批量。
         </p>
       </div>
     </section>

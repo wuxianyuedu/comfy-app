@@ -165,3 +165,40 @@ describe("ModelTagManager — 可见重命名入口（#4986）", () => {
     expect(screen.queryByRole("button", { name: "重命名 z-image" })).toBeNull();
   });
 });
+
+/* #5986：只读内置行看全 / 图标统一档 / 空态三句话。 */
+describe("ModelTagManager — 只读内置行看全名（#5986 P2）", () => {
+  const longBuiltin: TagItem = {
+    id: "tag-long",
+    name: "一个特别长的内置模型标签名称用于验证截断后仍可看全",
+    builtIn: true,
+    count: 0,
+    modeBindings: [],
+  };
+
+  it("正式包只读行的名称带看全 Hint（tooltip 触发器），不再是无处读全的裸 span", () => {
+    renderManager({ builtinEditable: false, tags: [longBuiltin] });
+    const name = screen.getByText(longBuiltin.name);
+    /* Hint 把 TooltipTrigger 的 data-slot 接管到该 span 上 ⇒ 名称被悬浮看全包住。 */
+    expect(name.dataset.slot).toBe("tooltip-trigger");
+  });
+});
+
+describe("ModelTagManager — 图标档位统一（#5986 P2）", () => {
+  it("重命名 / 删除按钮的图标走 size-4（16px），与关闭 / 标题同档", () => {
+    renderManager();
+    const pen = screen.getByRole("button", { name: "重命名 z-image" }).querySelector("svg");
+    const trash = screen.getByRole("button", { name: "删除 z-image" }).querySelector("svg");
+    expect(pen?.getAttribute("class") ?? "").toContain("size-4");
+    expect(trash?.getAttribute("class") ?? "").toContain("size-4");
+  });
+});
+
+describe("ModelTagManager — 空态三句话（#5986 P3）", () => {
+  it("无标签时说清「是什么 / 建了能干什么 / 下一步」", () => {
+    renderManager({ tags: [] });
+    expect(screen.getByText(/还没有模型标签/)).toBeTruthy();
+    expect(screen.getByText(/在这里新增后/)).toBeTruthy();
+    expect(screen.getByText(/在上方输入名称即可创建/)).toBeTruthy();
+  });
+});

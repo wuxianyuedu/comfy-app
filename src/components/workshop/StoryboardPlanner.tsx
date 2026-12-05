@@ -39,10 +39,7 @@ export function StoryboardPlanner(props: Props) {
     confirmClearShots,
     cancelClearShots,
     polishIsBusy,
-    polishAnyBusy,
-    polishBusyAll,
     polishOne,
-    polishAll,
     setShotApproved,
   } = planner;
 
@@ -61,6 +58,14 @@ export function StoryboardPlanner(props: Props) {
     () => shots.find((shot) => shot.id === selectedReviewId) ?? null,
     [selectedReviewId, shots],
   );
+  /* 「AI 智能拆镜」禁用原因的唯一点（#5951）：未接模型 / 无场景都收进
+   * 按钮的 Hint，不再单独占一条横贯提示。 */
+  const splitHint =
+    config === null || config === undefined
+      ? "未配置 LLM：先到右上角「LLM 设置」接入模型；也可用「从剧本导入」。"
+      : scenes.length === 0
+        ? "先在「剧本」阶段生成场景，再回来拆镜。"
+        : undefined;
 
   return (
     <div className="flex-col gap-4">
@@ -71,7 +76,9 @@ export function StoryboardPlanner(props: Props) {
             <span className="text-muted-foreground">({shots.length})</span>
           </h3>
           <p className="text-muted-foreground mt-1 text-xs">
-            左侧选择镜头，右侧编辑景别、描述与提示词；审批通过后才会进入正式生图。
+            {shots.length > 0
+              ? "下一步：逐镜审批。左侧选择镜头，右侧编辑景别、描述与提示词；审批通过后才会进入正式生图。"
+              : "把剧本拆成可逐镜审批的镜头序列：从剧本导入，或用 AI 智能拆镜。"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -84,53 +91,33 @@ export function StoryboardPlanner(props: Props) {
           >
             ↓ 从剧本导入
           </Button>
-          <Button
-            className="h-auto rounded-lg px-3 py-1.5"
-            disabled={scenes.length === 0 || aiBusy}
-            onClick={handleAISplit}
-            size="xs"
-            variant="primary-solid"
-          >
-            {aiBusy ? (
-              "AI 拆镜中…"
-            ) : (
-              <>
-                <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={13} />
-                AI 智能拆镜
-              </>
-            )}
-          </Button>
+          <Hint label={splitHint} wrap>
+            <Button
+              className="h-auto rounded-lg px-3 py-1.5"
+              disabled={scenes.length === 0 || aiBusy}
+              onClick={handleAISplit}
+              size="xs"
+              variant="primary-solid"
+            >
+              {aiBusy ? (
+                "AI 拆镜中…"
+              ) : (
+                <>
+                  <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={16} />
+                  AI 智能拆镜
+                </>
+              )}
+            </Button>
+          </Hint>
           {shots.length > 0 && (
-            <>
-              <Hint label="用模型把模板提示词润色为更有画面感的生图提示词" wrap>
-                <Button
-                  className="h-auto rounded-lg px-3 py-1.5"
-                  disabled={polishBusyAll || polishAnyBusy || aiBusy}
-                  onClick={() => {
-                    void polishAll();
-                  }}
-                  size="xs"
-                  variant="primary-solid"
-                >
-                  {polishBusyAll ? (
-                    "润色中…"
-                  ) : (
-                    <>
-                      <Icon className="mr-1" data-icon="inline-start" name="sparkles" size={13} />
-                      AI 润色提示词
-                    </>
-                  )}
-                </Button>
-              </Hint>
-              <Button
-                className="border-border text-muted-foreground hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
-                onClick={clearShots}
-                size="xs"
-                variant="outline"
-              >
-                清空
-              </Button>
-            </>
+            <Button
+              className="border-border text-muted-foreground hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+              onClick={clearShots}
+              size="xs"
+              variant="outline"
+            >
+              清空
+            </Button>
           )}
           {/* 出图统一在「镜头生图」页签完成（#5528），这里不再放批量生成。 */}
         </div>
@@ -140,6 +127,8 @@ export function StoryboardPlanner(props: Props) {
       <ExtractToolbar
         busy={extractBusy}
         channelValue={extractChannelValue}
+        description="也可用模型从剧本提取分镜；主操作仍是上方的「AI 智能拆镜」。"
+        emphasize={false}
         errorText={extractError}
         executionLog={extractionLog}
         extractDisabled={!hasScript}
@@ -158,37 +147,48 @@ export function StoryboardPlanner(props: Props) {
         title="从剧本提取分镜"
       />
 
-      {scenes.length === 0 && (
-        <EmptyState
-          className="py-6 text-xs"
-          description="先在「剧本」中创建场景，再点「从剧本导入」或「AI 智能拆镜」自动生成分镜。"
-          variant="hint"
-        />
-      )}
-
-      {(aiProgress || aiError) && (
+      {aiError ? (
         <div
-          className={`rounded-lg px-3 py-2 text-xs ${
-            aiError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
-          }`}
+          className="bg-destructive/10 text-destructive flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+          role="alert"
         >
-          {aiError || aiProgress}
+          <span className="min-w-0 flex-1">{aiError} 修改剧本后重试。</span>
+          <Button
+            disabled={scenes.length === 0 || aiBusy}
+            onClick={handleAISplit}
+            size="xs"
+            variant="outline"
+          >
+            重试
+          </Button>
         </div>
-      )}
-
-      {!config && scenes.length > 0 && (
-        <div className="bg-subtle text-muted-foreground rounded-lg px-3 py-2 text-xs">
-          未配置 LLM。「AI
-          智能拆镜」将不可用，可改用「从剧本导入」（按镜头数模板拆分），或在右上角「LLM
-          设置」接入本地/远端模型。
-        </div>
-      )}
+      ) : aiProgress ? (
+        <div className="bg-primary/10 text-primary rounded-lg px-3 py-2 text-xs">{aiProgress}</div>
+      ) : null}
 
       {shots.length === 0 ? (
         <EmptyState
-          className="py-10 text-sm"
-          description="暂无分镜。导入剧本后，每个场景会按建议镜头数拆分为多个镜头。"
-          variant="hint"
+          action={
+            scenes.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button disabled={aiBusy} onClick={importFromScript} size="xs" variant="outline">
+                  从剧本导入
+                </Button>
+                <Button disabled={aiBusy} onClick={handleAISplit} size="xs" variant="primary">
+                  AI 智能拆镜
+                </Button>
+              </div>
+            ) : undefined
+          }
+          className="py-8 text-sm"
+          description={
+            scenes.length === 0
+              ? "先在「剧本」阶段完成剧本与场景，再回来生成分镜。"
+              : "剧本已有场景，用「从剧本导入」按场景建议拆，或让 AI 智能拆镜。"
+          }
+          minHeightClass="min-h-40"
+          title="还没有分镜"
+          variant="page"
         />
       ) : (
         <>

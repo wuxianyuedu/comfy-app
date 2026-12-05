@@ -20,10 +20,12 @@
  */
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { EmptyState } from "~/components/ui/empty-state";
 import {
   providerFormFromView,
   providerSaveDraft,
@@ -147,7 +149,7 @@ export function ProviderDetail({
         </div>
         {!provider.builtIn && (
           <Button
-            className="text-muted-foreground hover:text-danger-strong text-2xs h-auto shrink-0 rounded px-2 py-0.5"
+            className="text-muted-foreground hover:text-danger-strong shrink-0 rounded-lg"
             onClick={() => {
               setConfirmDelete(true);
             }}
@@ -195,21 +197,37 @@ export function ProviderDetail({
         <h3 className="u-title">模型列表</h3>
         <span className="text-ink-fainter text-2xs tabular-nums">{models.length}</span>
         <Button
-          className="text-muted-foreground hover:text-ink text-2xs ml-auto h-auto rounded-md px-2 py-1"
+          aria-label="添加模型到当前供应商"
+          className="text-muted-foreground hover:text-ink text-2xs ml-auto rounded-md px-2"
           onClick={() => {
             d.openAddModel(provider.id);
           }}
           size="xs"
           variant="outline"
         >
-          ＋ 添加模型
+          <Plus aria-hidden className="size-4" data-icon="inline-start" />
+          添加模型
         </Button>
       </div>
 
       {models.length === 0 ? (
-        <p className="text-muted-foreground text-2xs">
-          这个供应商下还没有模型 —— 点「添加模型」加入模型 ID 与窗口配置。
-        </p>
+        <EmptyState
+          action={
+            <Button
+              onClick={() => {
+                d.openAddModel(provider.id);
+              }}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              添加模型
+            </Button>
+          }
+          description="点「添加模型」加入模型 ID 与窗口配置。"
+          title="这个供应商下还没有模型"
+          variant="panel"
+        />
       ) : (
         <div className="flex flex-col gap-1.5">
           {models.map((model) => (

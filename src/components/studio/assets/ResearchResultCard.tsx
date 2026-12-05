@@ -7,10 +7,12 @@
  * 取数或传输层（规范 17 §17.2 / §18.4）。
  */
 import type { ReactNode } from "react";
-import { FolderPlus, Sparkles } from "lucide-react";
+import { FolderPlus } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { Skeleton } from "~/components/ui/skeleton";
+import { TruncatedText } from "~/components/ui/truncated-text";
 
 import type { AssetCandidate } from "./hooks/use-asset-library";
 import type { AssetCategoryKey } from "./asset-categories";
@@ -58,6 +60,7 @@ export function ResearchResultCard({
   name,
   onAddToLibrary,
   onCancel,
+  onRetry,
   renderMedia,
   result,
 }: {
@@ -67,6 +70,8 @@ export function ResearchResultCard({
   name: string;
   onAddToLibrary: (result: ResearchResultMeta) => void;
   onCancel: (id: string) => void;
+  /** 失败卡的重试出口：按当前勾选与配方重跑（#5933）。 */
+  onRetry?: () => void;
   renderMedia?: (result: ResearchResultMeta) => ReactNode;
   result?: ResearchResultMeta;
 }) {
@@ -74,7 +79,7 @@ export function ResearchResultCard({
   return (
     <div className="border-border bg-subtle/40 flex min-w-0 flex-col gap-2 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm font-medium">{name}</span>
+        <TruncatedText className="truncate text-sm font-medium">{name}</TruncatedText>
         {result?.status === "pending" && (
           <span className="text-muted-foreground text-xs">生成中…</span>
         )}
@@ -131,12 +136,23 @@ export function ResearchResultCard({
           </Button>
         </>
       ) : result?.status === "failed" ? (
-        <p className="text-muted-foreground text-xs leading-relaxed">
-          {result.error ?? "生成失败"}
-        </p>
+        /* 失败就地给「为什么 + 怎么重试」（#5936 P2，§3.16.2 第 8 条）：
+           原因 + 可点的「按同配方重试」（#5933）。 */
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-destructive text-xs leading-relaxed">
+            生成失败：{result.error ?? "未知错误"}。
+          </p>
+          {onRetry !== undefined && (
+            <Button onClick={onRetry} size="xs" variant="outline">
+              按同配方重试
+            </Button>
+          )}
+        </div>
       ) : (
-        <div className="bg-muted/60 flex h-48 items-center justify-center rounded-lg">
-          <Sparkles aria-hidden="true" className="text-muted-foreground size-6" />
+        /* 加载态与成品同形（#5936 P2，§3.16.2 第 8 条）：用占位尺寸的骨架网格，
+           不再居中星标冒充等待。 */
+        <div className="flex h-48 w-full items-center justify-center rounded-lg">
+          <Skeleton className="bg-muted h-full w-full rounded-lg" />
         </div>
       )}
     </div>

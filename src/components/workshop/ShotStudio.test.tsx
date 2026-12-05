@@ -168,6 +168,7 @@ function Harness({
       onNextStage={() => undefined}
       onNotice={onNotice}
       onOpenModelAdapters={() => undefined}
+      onPrevStage={() => undefined}
       onShotsChange={onShotsChange}
       projectId="proj-1"
       scenes={[scene]}
@@ -362,9 +363,39 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
 });
 
 describe("ShotStudio 空态", () => {
-  it("无镜头数据：给引导空态", () => {
+  it("无镜头数据：给标题与跳回场景分镜的动作", () => {
     renderStudio({ shots: [] });
-    expect(screen.getByText(/暂无镜头数据/)).toBeTruthy();
+    expect(screen.getByText("还没有镜头")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "去「场景分镜」生成镜头" })).toBeTruthy();
+  });
+});
+
+describe("ShotStudio 的单镜 / 批量主次（#5952）", () => {
+  it("检查器单镜生成降为 outline，并说明先试参数再批量", () => {
+    renderStudio({ shots: [makeShot({ prompt: "第一镜提示词" })] });
+    const single = screen.getByRole("button", { name: "生成此镜头" });
+    expect(single.className).toContain("border-border");
+    expect(single.className).not.toContain("bg-primary-500");
+    expect(screen.getByText(/先用这一镜试参数/)).toBeTruthy();
+  });
+
+  it("失败计数可点，跳到失败镜头后检查器切到那一镜", async () => {
+    const user = userEvent.setup();
+    renderStudio({
+      shots: [
+        makeShot({ id: "s1", index: 1, prompt: "第一镜提示词" }),
+        makeShot({ id: "s2", index: 2, prompt: "第二镜提示词", status: "failed" }),
+      ],
+    });
+    await user.click(screen.getByRole("button", { name: /跳到失败镜头/ }));
+    expect(screen.getByDisplayValue("第二镜提示词")).toBeTruthy();
+    expect(screen.queryByDisplayValue("第一镜提示词")).toBeNull();
+  });
+
+  it("任务号保留完整值交给 TruncatedText", () => {
+    const taskId = "task_abcdef1234567890";
+    renderStudio({ shots: [makeShot({ taskId })] });
+    expect(screen.getByText(taskId)).toBeTruthy();
   });
 });
 

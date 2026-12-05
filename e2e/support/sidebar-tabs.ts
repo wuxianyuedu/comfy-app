@@ -42,7 +42,7 @@ export async function openFromTempMenu(page: Page, label: string): Promise<void>
  *  与「水合未完」两类竞态都吸收掉。 */
 export async function openFromPalette(page: Page, label: string): Promise<void> {
   await expect(page.locator('[data-slot="sidebar-container"]')).toBeVisible();
-  const input = page.getByPlaceholder("搜索视图或命令…");
+  const input = page.getByPlaceholder("搜索视图…");
   await expect(async () => {
     await page.keyboard.press("Control+k");
     await expect(input).toBeVisible();

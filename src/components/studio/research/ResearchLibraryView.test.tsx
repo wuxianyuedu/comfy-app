@@ -210,3 +210,72 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(mocks.setPromptNote).toHaveBeenCalledWith("侧视，橙红");
   });
 });
+
+/* #5936：五步流程条默认收起为一行（有选中/结果时）、全选清空回到 24px 触控、名称走 TruncatedText。 */
+describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
+  const effectConfig = {
+    ...config,
+    category: "effect" as const,
+    itemLabel: "特效",
+    presetDetails: (preset: { name: string }) => `阶段 ${preset.name} · 粒子 · 循环`,
+    processSteps: [
+      { description: "挑选预设", title: "选特效" },
+      { description: "补充方向", title: "定方向" },
+    ],
+    view: "effects" as const,
+  };
+
+  it("已选预设时流程条收成一行（process-steps-compact），不再占满首屏五格卡", () => {
+    // 默认 mock：selectedPresets 非空、results 空 → 折叠。
+    render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
+    expect(screen.getByTestId("process-steps-compact")).toBeTruthy();
+    // 每个步骤标题仍是独立可寻元素。
+    expect(screen.getByText("选特效")).toBeTruthy();
+    expect(screen.getByText("定方向")).toBeTruthy();
+  });
+
+  it("全选 / 清空按钮不再被 h-auto 压到 24px 以下（走 size=xs 的 h-6）", () => {
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    const selectAllBtn = screen.getByRole("button", { name: "全选" });
+    const clearBtn = screen.getByRole("button", { name: "清空" });
+    expect(selectAllBtn.className).toContain("h-6");
+    expect(clearBtn.className).toContain("h-6");
+    expect(selectAllBtn.className).not.toContain("h-auto");
+  });
+
+  it("预设名 / 标签 / 结构化详情走 TruncatedText（tooltip 触发器）", () => {
+    render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
+    // PresetRow 里的名称、tags 与 details 都被包进 TruncatedText（Hint → data-slot=tooltip-trigger）。
+    const triggers = [...document.querySelectorAll('[data-slot="tooltip-trigger"]')];
+    expect(triggers.length).toBeGreaterThanOrEqual(3);
+    expect(triggers.some((el) => el.textContent === "甲服饰")).toBeTruthy();
+    expect(triggers.some((el) => el.textContent === "甲")).toBeTruthy();
+  });
+
+  it("无匹配时按是否有分类切换文案，并给「清空搜索」出口（#5933）", () => {
+    const original = mocks.controller.filtered;
+    mocks.controller.filtered = [];
+    mocks.controller.query = "不存在";
+    mocks.setQuery.mockClear();
+
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    expect(screen.getByText(/试试别的关键词。/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+    expect(mocks.setQuery).toHaveBeenCalledWith("");
+
+    cleanup();
+    const groupedConfig = {
+      ...config,
+      groupOf: (preset: { category: string }) => preset.category,
+      groups: [
+        { key: "all", label: "全部" },
+        { key: "first", label: "第一类" },
+      ],
+    };
+    render(<ResearchLibraryView config={groupedConfig} controller={mocks.controller} />);
+    expect(screen.getByText(/试试别的关键词或分类。/)).toBeTruthy();
+
+    mocks.controller.filtered = original;
+    mocks.controller.query = "";
+  });
+});

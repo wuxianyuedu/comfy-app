@@ -18,6 +18,7 @@
 
 import { Button } from "~/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { Skeleton } from "~/components/ui/skeleton";
 import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
 import { configurableTabViews } from "~/components/studio/NavItems";
 import { useLaunchTimingsEntryHydrate } from "~/components/studio/logs/use-launch-timings-entry";
@@ -50,87 +51,125 @@ export function SidebarTabSection() {
   useLaunchTimingsEntryHydrate();
   const timingsPlacement = useLaunchTimingsEntryStore((s) => s.placement);
   const setTimingsPlacement = useLaunchTimingsEntryStore((s) => s.setPlacement);
+  /* draft 未到货前不能拿兜底值冒充「已保存」；读失败则给可重试出口。 */
+  const pending = c.draft === null && c.loadError === null;
 
   return (
-    <SettingsCard>
-      <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
-        每个界面点开后是
-        <strong className="text-ink/80">切走保留</strong>
-        （切走后仍占一个页签）还是
-        <strong className="text-ink/80">切走即关</strong>
-        （切走就关、不在页签条上留位置），按项配置 —— 侧栏里的各项，以及从顶栏菜单、
-        命令面板打开的「设置」「UI 控件总览」都在这份清单里。改动即时生效 —— 已经在开的
-        页签按新规则在下次切换时生效。
-      </p>
-      <ul className="flex flex-col gap-1">
-        {items.map((item) => {
-          const mode = c.draft
-            ? (sidebarTabModeOf(item.id, c.draft) ?? FALLBACK_MODE)
-            : FALLBACK_MODE;
-          return (
-            <li
-              className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}
-              key={item.id}
-            >
-              <div className="min-w-0">
-                <div className="text-ink/90 text-sm font-medium">{item.label}</div>
-                <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-                  {MODE_HINT[mode]}
-                </p>
-              </div>
-              <ModeChoice
-                label={item.label}
-                onChange={(next) => {
-                  c.setMode(item.id, next);
-                }}
-                value={mode}
-              />
-            </li>
-          );
-        })}
-      </ul>
-
-      {/* 启动耗时入口落点（ISSUE #5420）：收在右上角菜单（默认）或侧边栏常驻。
-          它是本机偏好、改一格即存，与上面逐项配置的保存通道不同（走 localStorage
-          而非 data/），故单独一行、不进「还原默认」（那枚只还原页签行为）。 */}
-      <div className={`${SETTINGS_ROW_CLASS} mt-3 flex items-start justify-between gap-4`}>
-        <div className="min-w-0">
-          <div className="text-ink/90 text-sm font-medium">启动耗时入口</div>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-            时间线面板的入口放哪：收进右上角应用菜单，或在侧边栏常驻一项。
-          </p>
-        </div>
-        <Choice
-          ariaLabel="启动耗时入口落点"
-          labels={LAUNCH_TIMINGS_ENTRY_LABEL}
-          onChange={setTimingsPlacement}
-          value={timingsPlacement}
-          values={["menu", "sidebar"]}
-        />
-      </div>
-
-      {c.status && (
-        <p className="bg-success/10 text-success-strong mt-3 rounded-lg px-3 py-2 text-xs">
-          {c.status}
+    <>
+      <SettingsCard>
+        <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
+          每个界面点开后是
+          <strong className="text-ink/80">切走保留</strong>
+          （切走后仍占一个页签）还是
+          <strong className="text-ink/80">切走即关</strong>
+          （切走就关、不在页签条上留位置），按项配置 —— 侧栏里的各项，以及从顶栏菜单、
+          命令面板打开的「设置」「UI 控件总览」都在这份清单里。改动即时生效 —— 已经在开的
+          页签按新规则在下次切换时生效。
         </p>
-      )}
-
-      {/* 本机覆盖是「改一格即存」（ISSUE #3948）：配好就落 `data/`，不再有
-          「保存」那一步（改完没点就切走 = 白改，与「尺寸配置表」那一族口径不一）。 */}
-      {c.customized && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button
-            disabled={c.resetBusy}
-            onClick={() => {
-              void c.resetToDefault();
-            }}
-            variant="outline"
+        {pending ? (
+          <div aria-live="polite" className="flex flex-col gap-1" role="status">
+            <span className="text-muted-foreground mb-1 text-xs">正在读取页签配置…</span>
+            {Array.from({ length: 6 }, (_unused, index) => (
+              <div
+                className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}
+                key={index}
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-3 w-56 max-w-full" />
+                </div>
+                <Skeleton className="h-8 w-36 shrink-0 rounded-lg" />
+              </div>
+            ))}
+          </div>
+        ) : c.loadError !== null && c.draft === null ? (
+          <div
+            className="border-warning/30 bg-warning/10 text-warning-strong flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs"
+            role="alert"
           >
-            {c.resetBusy ? "还原中…" : "还原默认"}
-          </Button>
+            <span className="min-w-0 flex-1">读取页签配置失败：{c.loadError}</span>
+            <Button onClick={c.reload} size="sm" variant="outline">
+              重试
+            </Button>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {items.map((item) => {
+              const mode =
+                c.draft === null
+                  ? FALLBACK_MODE
+                  : (sidebarTabModeOf(item.id, c.draft) ?? FALLBACK_MODE);
+              return (
+                <li
+                  className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}
+                  key={item.id}
+                >
+                  <div className="min-w-0">
+                    <div className="text-ink/90 text-sm font-medium">{item.label}</div>
+                    <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                      {MODE_HINT[mode]}
+                    </p>
+                  </div>
+                  <ModeChoice
+                    label={item.label}
+                    onChange={(next) => {
+                      c.setMode(item.id, next);
+                    }}
+                    value={mode}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {c.status && (
+          <p className="bg-success/10 text-success-strong mt-3 rounded-lg px-3 py-2 text-xs">
+            {c.status}
+          </p>
+        )}
+
+        {/* 本机覆盖是「改一格即存」（ISSUE #3948）：配好就落 `data/`，不再有
+          「保存」那一步（改完没点就切走 = 白改，与「尺寸配置表」那一族口径不一）。 */}
+        {c.customized && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button
+              disabled={c.resetBusy}
+              onClick={() => {
+                void c.resetToDefault();
+              }}
+              variant="outline"
+            >
+              {c.resetBusy ? "还原中…" : "还原默认"}
+            </Button>
+          </div>
+        )}
+      </SettingsCard>
+
+      {/* 启动耗时入口落点（ISSUE #5420）：本机偏好、改一格即存，走 localStorage，
+          与页签配置的保存通道不同 —— 单独一张卡，不混进上面的逐项清单。 */}
+      <SettingsCard
+        className="mt-4"
+        description="只存在本机，不随页签配置还原。"
+        title="启动耗时入口"
+      >
+        <div className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}>
+          <div className="min-w-0">
+            <div className="text-ink/90 text-sm font-medium">入口位置</div>
+            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+              时间线面板的入口放哪：收进右上角应用菜单，或在侧边栏常驻一项。
+            </p>
+          </div>
+          <Choice
+            ariaLabel="启动耗时入口落点"
+            labels={LAUNCH_TIMINGS_ENTRY_LABEL}
+            onChange={setTimingsPlacement}
+            value={timingsPlacement}
+            values={["menu", "sidebar"]}
+          />
         </div>
-      )}
-    </SettingsCard>
+      </SettingsCard>
+    </>
   );
 }
 

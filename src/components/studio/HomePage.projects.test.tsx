@@ -136,6 +136,14 @@ describe("HomePage 项目区", () => {
     expect(screen.getAllByText("唯一那条")).toHaveLength(1);
   });
 
+  it("项目删除后 props 变空：最近项目卡同步消失，回到空态（#6039）", () => {
+    const { rerender } = render(<HomePage recentProjects={[project()]} />);
+    expect(screen.getByRole("button", { name: "继续编辑 山与海" })).toBeTruthy();
+    rerender(<HomePage recentProjects={[]} />);
+    expect(screen.queryByRole("button", { name: "继续编辑 山与海" })).toBeNull();
+    expect(screen.getByText("还没有项目")).toBeInTheDocument();
+  });
+
   it("顶部「新手指南 / 查看全部」的命中区达到 24px（#5927）", () => {
     render(
       <HomePage

@@ -38,7 +38,7 @@ const DIALOG_SCENE = { name: "/#命令面板", path: "/" };
 
 async function openCommandPalette(page: Page): Promise<void> {
   await expect(page.locator('[data-slot="sidebar-container"]')).toBeVisible();
-  const input = page.getByPlaceholder("搜索视图或命令…");
+  const input = page.getByPlaceholder("搜索视图…");
   await expect(async () => {
     await page.keyboard.press("Control+k");
     await expect(input).toBeVisible();

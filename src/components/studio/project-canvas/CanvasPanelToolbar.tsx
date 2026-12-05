@@ -29,12 +29,12 @@ export function CanvasPanelToolbar({ active, onSelect, floating = true }: Canvas
     {
       id: "materials",
       label: "素材库",
-      icon: <Folder size={20} strokeWidth={1.8} />,
+      icon: <Folder size={20} />,
     },
     {
       id: "history",
       label: "历史记录",
-      icon: <Clock size={20} strokeWidth={1.8} />,
+      icon: <Clock size={20} />,
     },
   ];
 

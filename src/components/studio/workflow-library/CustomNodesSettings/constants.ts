@@ -20,7 +20,7 @@ export const ROW_STATE_PRESET: Record<
 > = {
   loaded: {
     status: "SUCCEEDED",
-    label: "✓ 已加载",
+    label: "已加载",
     rowCls: "border-success/20 bg-success/5",
     railCls: "border-success/20",
     btn: "border border-success/40 text-success-strong hover:bg-success/10",
@@ -28,7 +28,7 @@ export const ROW_STATE_PRESET: Record<
   },
   outdated: {
     status: "QUEUED",
-    label: "↻ 有更新",
+    label: "有更新",
     rowCls: "border-warning/20 bg-warning/5",
     railCls: "border-warning/20",
     btn: "bg-warning text-white hover:opacity-90",

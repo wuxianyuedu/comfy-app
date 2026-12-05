@@ -4,11 +4,12 @@
  * `CharacterDetailModal` — 角色详情弹窗（ISSUE #5009）：左侧立绘预览（含**全部**
  * 候选立绘切换与勾选删除），右侧档案：原型 / 性别 / 状态 / 完整描述 / 全部特征标签
  * + 生成历史（模型 / 工作流 / 状态 / 时间 / 提示词 / 错误）。
- * 操作：「重新生图」「打分」「编辑」「删除」及「删除选中候选」。
+ * 操作：主操作行「重新生图（唯一实心）」「打分」「编辑」；危险操作区「删除角色」「删除 N 张候选立绘」
+ * （两个删除对象不同，分置带分隔线的 danger 行，见 #5984）。
  * 纯展示组件：数据与回调由 CharacterLibrary 注入（规范 17 §17.2 第③层）。
  */
 import { useState } from "react";
-import { Gauge, RefreshCw, SquarePen, Trash2, X } from "lucide-react";
+import { Gauge, RefreshCw, SquarePen, Trash2, UserRoundX, X } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -22,6 +23,7 @@ import {
 } from "~/components/ui/dialog";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { ViewableImage } from "~/components/ui/image-viewer";
+import { Skeleton } from "~/components/ui/skeleton";
 import { displayValue } from "~/lib/display-value";
 import { formatClock, formatDate } from "~/lib/time-format";
 import { cn } from "~/lib/utils";
@@ -37,6 +39,8 @@ export type CharacterDetailModalProps = {
   deletingPortraits: boolean;
   /** 当前角色的全部生成历史（null = 未取到）。 */
   history: Array<CharacterHistoryRow> | null;
+  /** 生成历史读取失败的原因（#5984 P1-b）：非 null 时历史区换错误态 + 重试，不再冒充「暂无」。 */
+  historyError?: string | null;
   historyLoading: boolean;
   onCancelGeneration?: (id: string) => void;
   onClose: () => void;
@@ -45,6 +49,8 @@ export type CharacterDetailModalProps = {
   onEdit: (id: string) => void;
   onRegenerate: (id: string) => void;
   onRemove: (id: string) => void;
+  /** 重取生成历史（#5984 P1-b）：错误态的「重试」出口。 */
+  onRetryHistory?: () => void;
   onScore: (id: string) => void;
   onTogglePortraitSelection: (url: string) => void;
   /** 弹层开关：详情 id 非空才开——查询的 pending 态不能当开关。 */
@@ -65,6 +71,7 @@ export function CharacterDetailModal({
   character,
   deletingPortraits,
   history,
+  historyError = null,
   historyLoading,
   onCancelGeneration,
   onClose,
@@ -72,6 +79,7 @@ export function CharacterDetailModal({
   onEdit,
   onRegenerate,
   onRemove,
+  onRetryHistory,
   onScore,
   onTogglePortraitSelection,
   open,
@@ -82,6 +90,8 @@ export function CharacterDetailModal({
   const [portraitIndex, setPortraitIndex] = useState(0);
   /** 点历史条目时固定预览那张图；点候选缩略图时清空、回到候选预览。 */
   const [historyUrl, setHistoryUrl] = useState<string | null>(null);
+  /* 提示词 / 错误详情默认折两行，给「展开完整信息」入口看全（#5984 P1-c，§3.16.2 第 7 条）。 */
+  const [historyTextExpanded, setHistoryTextExpanded] = useState(false);
   const portraits = character?.portraits ?? [];
   /* 候选列表最新在前（路由回写时新图插到最前），portraitUrl 恒等于第 0 张。 */
   const activePortrait = portraits[portraitIndex]?.url ?? character?.portraitUrl ?? null;
@@ -117,7 +127,25 @@ export function CharacterDetailModal({
                   .join(" · ")}
           </DialogDescription>
         </DialogHeader>
-        {character === null ? null : (
+        {character === null ? (
+          /* 加载态与真实两列布局同形（#5984 P2）：3:4 立绘占位 + 右侧标题 / 三行 /
+             两枚按钮占位，不再「副标题加载中 + 空正文」一稿两用。 */
+          <div className="flex gap-4">
+            <div className="flex w-56 shrink-0 flex-col gap-2">
+              <Skeleton className="bg-muted aspect-3/4 w-full rounded-lg" />
+              <Skeleton className="bg-muted h-3 w-1/2" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <Skeleton className="bg-muted h-4 w-2/3" />
+              <Skeleton className="bg-muted h-3 w-full" />
+              <Skeleton className="bg-muted h-3 w-5/6" />
+              <div className="mt-auto flex gap-2">
+                <Skeleton className="bg-muted h-8 w-24 rounded-lg" />
+                <Skeleton className="bg-muted h-8 w-20 rounded-lg" />
+              </div>
+            </div>
+          </div>
+        ) : (
           <div className="flex gap-4">
             {/* ── 左：立绘预览 + 全部候选（每张带删除勾选） ── */}
             <div className="w-56 shrink-0">
@@ -220,32 +248,80 @@ export function CharacterDetailModal({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-ink-strong text-xs font-medium">生成历史</p>
                   <span className="text-ink-fainter text-2xs">
-                    {historyLoading ? "读取中…" : `共 ${history?.length ?? 0} 条`}
+                    {historyError === null
+                      ? historyLoading
+                        ? "读取中…"
+                        : `共 ${history?.length ?? 0} 条`
+                      : "读取失败"}
                   </span>
                 </div>
-                {activeHistory === null ? (
-                  <p className="text-ink-fainter text-2xs">
-                    {history === null
-                      ? "暂无生成历史。"
-                      : "点选一张候选立绘或下方历史条目查看生成信息。"}
-                  </p>
-                ) : (
-                  <div className="bg-panel-deep text-2xs flex flex-col gap-1 rounded-lg p-2">
-                    <p className="text-ink-strong">
-                      工作流 {displayValue(activeHistory.workflowName)} · 模型{" "}
-                      {displayValue(activeHistory.modelName)}
+                {historyError === null ? (
+                  history !== null && history.length === 0 ? (
+                    /* 成功返回空数组才叫「暂无」（#5984 P1-b），并给下一步入口。 */
+                    <p className="text-ink-fainter text-2xs">
+                      暂无生成历史，可点「重新生图」发起一次。
                     </p>
-                    <p className="text-ink-faint">
-                      状态 {displayValue(activeHistory.status)} · 时间{" "}
-                      {historyTime(activeHistory.createdAt)} · 产物 {activeHistory.imageCount} 张
+                  ) : activeHistory === null ? (
+                    <p className="text-ink-fainter text-2xs">
+                      {history === null
+                        ? "读取中…"
+                        : "点选一张候选立绘或下方历史条目查看生成信息。"}
                     </p>
-                    <p className="text-ink-faint line-clamp-2">
-                      提示词 {displayValue(activeHistory.prompt)}
-                    </p>
-                    {activeHistory.error === null ? null : (
-                      <p className="text-danger-strong line-clamp-2">
-                        错误 {displayValue(activeHistory.error)}
+                  ) : (
+                    <div className="bg-panel-deep text-2xs flex flex-col gap-1 rounded-lg p-2">
+                      <p className="text-ink-strong">
+                        工作流 {displayValue(activeHistory.workflowName)} · 模型{" "}
+                        {displayValue(activeHistory.modelName)}
                       </p>
+                      <p className="text-ink-faint">
+                        状态 {displayValue(activeHistory.status)} · 时间{" "}
+                        {historyTime(activeHistory.createdAt)} · 产物 {activeHistory.imageCount} 张
+                      </p>
+                      <p
+                        className={cn(
+                          "text-ink-faint",
+                          historyTextExpanded ? "whitespace-pre-wrap" : "line-clamp-2",
+                        )}
+                      >
+                        提示词 {displayValue(activeHistory.prompt)}
+                      </p>
+                      {activeHistory.error === null ? null : (
+                        <p
+                          className={cn(
+                            "text-danger-strong",
+                            historyTextExpanded ? "whitespace-pre-wrap" : "line-clamp-2",
+                          )}
+                        >
+                          错误 {displayValue(activeHistory.error)}
+                        </p>
+                      )}
+                      <Button
+                        className="w-fit px-0"
+                        onClick={() => {
+                          setHistoryTextExpanded((value) => !value);
+                        }}
+                        size="xs"
+                        type="button"
+                        variant="link"
+                      >
+                        {historyTextExpanded ? "收起" : "展开完整信息"}
+                      </Button>
+                    </div>
+                  )
+                ) : (
+                  /* 读取失败 ≠ 从没生成过（#5984 P1-b）：给原因 + 重试，不再冒充空态。 */
+                  <div
+                    className="flex items-center justify-between gap-2"
+                    data-testid="character-history-error"
+                  >
+                    <p className="text-danger-strong text-2xs wrap-break-word">
+                      生成历史读取失败：{historyError}
+                    </p>
+                    {onRetryHistory !== undefined && (
+                      <Button onClick={onRetryHistory} size="xs" type="button" variant="outline">
+                        <RefreshCw aria-hidden className="size-4" data-icon="inline-start" />
+                        重试
+                      </Button>
                     )}
                   </div>
                 )}
@@ -334,29 +410,6 @@ export function CharacterDetailModal({
                   <SquarePen aria-hidden className="size-4" data-icon="inline-start" />
                   编辑
                 </Button>
-                <Button
-                  onClick={() => {
-                    onRemove(character.id);
-                  }}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
-                  删除
-                </Button>
-                <Button
-                  disabled={selectedPortraitUrls.length === 0 || deletingPortraits}
-                  onClick={() => {
-                    onDeleteSelectedPortraits();
-                  }}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
-                  {deletingPortraits ? "删除中…" : `删除选中（${selectedPortraitUrls.length}）`}
-                </Button>
                 <span
                   className={cn(
                     "text-2xs ml-auto rounded-full px-2 py-0.5 font-medium",
@@ -365,6 +418,36 @@ export function CharacterDetailModal({
                 >
                   {CHARACTER_STATUS_LABELS[character.status] ?? character.status}
                 </span>
+              </div>
+
+              {/* ── 危险操作区（#5984 P1-a）── 两个删除对象不同（整角色 vs 勾选的候选立绘），
+                  不再与主操作同排、不再同名近义：各自点明对象、换可区分图标、走软底 danger。
+                  「重新生图」保持这一屏唯一实心（PRODUCT.md 原则 3）。 */}
+              <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
+                <span className="text-ink-fainter text-2xs">危险操作</span>
+                <Button
+                  onClick={() => {
+                    onRemove(character.id);
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="danger"
+                >
+                  <UserRoundX aria-hidden className="size-4" data-icon="inline-start" />
+                  删除角色
+                </Button>
+                <Button
+                  disabled={selectedPortraitUrls.length === 0 || deletingPortraits}
+                  onClick={() => {
+                    onDeleteSelectedPortraits();
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="danger"
+                >
+                  <Trash2 aria-hidden className="size-4" data-icon="inline-start" />
+                  {deletingPortraits ? "删除中…" : `删除 ${selectedPortraitUrls.length} 张候选立绘`}
+                </Button>
               </div>
             </div>
           </div>

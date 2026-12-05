@@ -14,7 +14,14 @@ import { SettingsCard } from "~/components/ui/settings-card";
 import { StatusButton } from "~/components/ui/service-status-row";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 
-export function AppUpdateSection({ c }: { c: ReadySettingsPageController }) {
+export function AppUpdateSection({
+  c,
+}: {
+  c: Pick<
+    ReadySettingsPageController,
+    "appUpdate" | "checkAppUpdate" | "installAppUpdate" | "relaunchApp"
+  >;
+}) {
   /* 当前版本：`currentVersion` 此前只被拼进 detail 文案，界面从未单独列出 ——
      用户想知道"我装的是哪一版"时这一屏一个字都没给。没读取过也不留空白，
      而是说清它从哪来。版本号与「能不能检测更新」是两件事，所以浏览器分支同样给。 */
@@ -56,12 +63,14 @@ export function AppUpdateSection({ c }: { c: ReadySettingsPageController }) {
               onClick={() => {
                 void c.checkAppUpdate();
               }}
-              /* 卡片的**主行动**：缺省档是软底，「保存 / 检测 / 立即备份」这一族
-                 显式提为实心（缺省不实心是有意的，见 service-status-row 的 StatusButton 注释）。 */
-              variant="primary-solid"
+              /* 有可用更新时，「装上新版」才是主操作：检测降为次要档并改文案；
+                 没有更新时检测本身才是这一屏的主动作。 */
+              variant={c.appUpdate.available ? "ghost" : "primary-solid"}
             >
               {c.appUpdate.busy === "checking" ? (
-                <Spinner className="text-primary-foreground size-3.5" />
+                <Spinner className="text-primary-foreground" />
+              ) : c.appUpdate.available ? (
+                "重新检测"
               ) : (
                 "检测更新"
               )}
@@ -72,25 +81,27 @@ export function AppUpdateSection({ c }: { c: ReadySettingsPageController }) {
                 onClick={() => {
                   void c.installAppUpdate();
                 }}
-                variant="success-solid"
+                variant="primary-solid"
               >
                 {c.appUpdate.busy === "installing" ? (
-                  <Spinner className="text-primary-foreground size-3.5" />
+                  <Spinner className="text-primary-foreground" />
                 ) : (
                   "下载并更新"
                 )}
               </StatusButton>
             )}
-            <Button
-              className="text-muted-foreground hover:text-ink h-auto rounded-lg px-4 py-2 font-semibold"
-              disabled={c.appUpdate.busy !== "idle"}
-              onClick={() => {
-                void c.relaunchApp();
-              }}
-              variant="outline"
-            >
-              重启应用
-            </Button>
+            {c.appUpdate.installedPendingRestart && (
+              <Button
+                className="text-muted-foreground hover:text-ink h-auto rounded-lg px-4 py-2 font-semibold"
+                disabled={c.appUpdate.busy !== "idle"}
+                onClick={() => {
+                  void c.relaunchApp();
+                }}
+                variant="outline"
+              >
+                重启应用
+              </Button>
+            )}
           </div>
           {c.appUpdate.busy === "installing" && c.appUpdate.progress && (
             <div className="mt-4">

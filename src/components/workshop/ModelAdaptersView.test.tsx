@@ -244,7 +244,7 @@ describe("模式进树（ISSUE #5401）：右栏不再有 chip 排", () => {
   it("还没配任何模式时，右栏空态指向左栏那条下拉", () => {
     current = baseController({ draft: [] });
     render(<ModelAdaptersView />);
-    expect(screen.getByText(/在左侧这条模型下点「＋ 添加模式」/)).toBeInTheDocument();
+    expect(screen.getByText(/在左侧这条模型下点「添加模式」/)).toBeInTheDocument();
   });
 });
 
@@ -316,6 +316,7 @@ describe("#5770 dirty 状态", () => {
     });
     const { rerender } = render(<ModelAdaptersView />);
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "还原默认" })).toBeDisabled();
 
     current = baseController({
       dirty: true,
@@ -324,6 +325,14 @@ describe("#5770 dirty 状态", () => {
     rerender(<ModelAdaptersView />);
     expect(screen.getByText("有未保存改动")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "还原默认" })).toBeEnabled();
+  });
+
+  it("没有远端模型时用中性表面并给可点的设置入口（#5941）", () => {
+    current = baseController({ candidates: [] });
+    render(<ModelAdaptersView />);
+    expect(screen.getByText(/还没有远端模型/).closest("div")?.className).toContain("bg-subtle");
+    expect(screen.getByRole("button", { name: "去设置 → 远程模型" })).toBeInTheDocument();
   });
 });
 

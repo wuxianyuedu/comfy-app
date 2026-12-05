@@ -36,6 +36,10 @@ export type SidebarTabSectionController = {
   customized: boolean;
   /** 草稿：每一项当前的档位（null = 还没取回）。 */
   draft: SidebarTabConfig | null;
+  /** 读取配置失败的原因（null = 没有失败）。 */
+  loadError: string | null;
+  /** 重新读取配置面。 */
+  reload: () => void;
   /** 「还原默认」进行中。 */
   resetBusy: boolean;
   /** 还原默认：删掉本机覆盖，生效值回落项目默认。 */
@@ -57,6 +61,11 @@ export function useSidebarTabSection(): SidebarTabSectionController {
   const config = query.data?.config;
   const [draft, setDraft] = useState<SidebarTabConfig | null>(config ? { ...config } : null);
   const [status, setStatus] = useState<string | null>(null);
+  const loadError = query.error === null ? null : errorText(query.error, "读取页签配置失败");
+  const { refetch } = query;
+  const reload = useCallback(() => {
+    void refetch();
+  }, [refetch]);
   /** 草稿的同步副本：改一档要在**当前草稿**上改（不是上一帧的闭包值）。
    *  它只在事件与副作用里被读写 —— 渲染期读 ref 拿不到「这一帧的值」，还会让
    *  组件在该重渲染时不重渲染（规范 08 的渲染期纯度）。 */
@@ -117,6 +126,8 @@ export function useSidebarTabSection(): SidebarTabSectionController {
   return {
     customized: isSidebarTabCustomized(query.data?.config, query.data?.projectDefaults),
     draft,
+    loadError,
+    reload,
     resetToDefault,
     resetBusy: actions.resetBusy,
     saving: actions.saving,

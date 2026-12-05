@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo } from "react";
+import { X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -294,7 +295,7 @@ export function AdapterNav({
                                     {a.mode}
                                   </span>
                                 </Button>
-                                {/* 删除模式走二次确认（#3622）：✕ 只记下「待删谁」。 */}
+                                {/* 删除模式走二次确认（#3622）：X 只记下「待删谁」。 */}
                                 <Button
                                   aria-label={`删除模式 ${modeLabel(a.mode)}`}
                                   className="text-muted-foreground/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
@@ -304,7 +305,7 @@ export function AdapterNav({
                                   size="icon-xs"
                                   variant="ghost"
                                 >
-                                  ✕
+                                  <X aria-hidden className="size-4" data-icon="inline-start" />
                                 </Button>
                               </div>
                             );
@@ -323,7 +324,7 @@ export function AdapterNav({
                           options={availableModes
                             .map((t) => t.code)
                             .filter((c) => !usedModes.has(c))}
-                          placeholder="＋ 添加模式"
+                          placeholder="添加模式"
                           value=""
                         />
                       </TreeChildren>
