@@ -36,8 +36,12 @@ type Behavior = {
   /** 非空时 list 抛错 → 覆盖组件错误态 */
   listError?: string;
   models: Array<ModelRow>;
+  /** references 查询次数（验证重试真的重发）。 */
+  referenceCalls?: number;
   /** 模型详情里的引用清单（#5817）。 */
   references?: Array<{ id: string; name: string }>;
+  /** 非空时 references 查询抛错 → 覆盖「引用状态未知」态（#6112）。 */
+  referencesError?: string;
 };
 
 /** 由调用方在 beforeAll 里替换，各用例通过 setBehavior 改值。 */
@@ -68,9 +72,16 @@ const mockRouter = t.router({
     }),
     references: t.procedure
       .input((value: unknown) => value)
-      .query(() => ({
-        workflows: behavior.references ?? [],
-      })),
+      .query(() => {
+        behavior.referenceCalls = (behavior.referenceCalls ?? 0) + 1;
+        if (behavior.referencesError !== undefined && behavior.referencesError !== "") {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: behavior.referencesError,
+          });
+        }
+        return { workflows: behavior.references ?? [] };
+      }),
     delete: t.procedure.input(z.object({ id: z.string() })).mutation(({ input }) => {
       behavior.deleted = [...(behavior.deleted ?? []), input.id];
       return { ok: true, deletedFile: true };
@@ -316,5 +327,37 @@ describe("ModelLibrary · 前端集成（MSW 数据态流转）", () => {
     expect(within(dialog).getByText(/dreamshaper-xl\.safetensors/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "删除模型" }));
     await expect.poll(() => behavior.deleted).toContain("m1");
+  });
+
+  it("引用查询失败：删除保持禁用、说明「引用状态没读到」，重试成功后按真实引用数恢复（#6112）", async () => {
+    setBehavior({
+      models: [ONE_MODEL],
+      referencesError: "引用清单读取失败（模拟）",
+    });
+    renderWithProviders(<ModelLibrary />);
+    await waitFor(
+      () => expect(screen.getByText("dreamshaper-xl.safetensors")).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+    fireEvent.click(screen.getByRole("option"));
+    const detail = await screen.findByRole("complementary", { name: "模型详情" });
+
+    await waitFor(() => expect(within(detail).getByText(/引用清单读取失败/)).toBeInTheDocument());
+    expect(within(detail).getByText("引用状态没读到，先重试。")).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "删除模型" })).toBeDisabled();
+    const callsBefore = behavior.referenceCalls ?? 0;
+
+    /* 下一次查询恢复成功（模拟服务恢复），点重试后应重发并恢复真实引用数。 */
+    setBehavior({
+      references: [{ id: "w1", name: "角色三视图" }],
+      referencesError: undefined,
+    });
+    fireEvent.click(within(detail).getByRole("button", { name: "重试" }));
+    await waitFor(() => expect(within(detail).getByText("角色三视图")).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+    expect(behavior.referenceCalls ?? 0).toBeGreaterThan(callsBefore);
+    expect(within(detail).getByText(/被 1 个工作流引用/)).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "删除模型" })).toBeDisabled();
   });
 });

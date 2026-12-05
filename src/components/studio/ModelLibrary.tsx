@@ -201,12 +201,14 @@ export function ModelLibrary() {
                     setDeleteTarget(c.selectedModel);
                   }
                 }}
+                onRetryReferences={c.retryReferences}
                 onRevealFile={() => {
                   c.revealPath(c.selectedModel?.filePath ?? "", "模型文件");
                 }}
                 references={c.references}
                 referencesError={c.referencesError}
                 referencesLoading={c.referencesLoading}
+                referencesUnknown={c.referencesUnknown}
                 removing={c.removing}
               />
             )}
@@ -514,10 +516,12 @@ function ModelDetailPanel({
   onCopyPath,
   onOpenFolder,
   onRequestDelete,
+  onRetryReferences,
   onRevealFile,
   references,
   referencesError,
   referencesLoading,
+  referencesUnknown,
   removing,
 }: {
   model: ModelRow;
@@ -526,10 +530,12 @@ function ModelDetailPanel({
   onCopyPath: () => void;
   onOpenFolder: () => void;
   onRequestDelete: () => void;
+  onRetryReferences: () => void;
   onRevealFile: () => void;
   references: Array<{ id: string; name: string }>;
   referencesError: string | null;
   referencesLoading: boolean;
+  referencesUnknown: boolean;
   removing: boolean;
 }) {
   const path = model.filePath ?? "";
@@ -626,16 +632,23 @@ function ModelDetailPanel({
             </ul>
           )
         ) : (
-          <p className="text-danger-strong text-2xs">{referencesError}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-danger-strong text-2xs min-w-0 flex-1">{referencesError}</p>
+            <Button onClick={onRetryReferences} size="xs" variant="outline">
+              重试
+            </Button>
+          </div>
         )}
-        {references.length > 0 && (
+        {referencesUnknown ? (
+          <p className="text-warning-strong text-2xs mt-2">引用状态没读到，先重试。</p>
+        ) : references.length > 0 ? (
           <p className="text-warning-strong text-2xs mt-2">
             该模型被 {references.length} 个工作流引用，先解除引用再删除。
           </p>
-        )}
+        ) : null}
         <Button
           className="mt-2 w-full"
-          disabled={references.length > 0 || removing}
+          disabled={references.length > 0 || referencesUnknown || removing}
           onClick={onRequestDelete}
           size="xs"
           variant="outline"
