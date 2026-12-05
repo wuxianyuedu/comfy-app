@@ -11,6 +11,7 @@
  *  完全受父级控制 —— 所有面板状态住在 `useWorkflowImport` 并经 `state` 传入，
  *  好让拖放预填路径（`handlePickedFile`）能在面板打开前填同样的字段。 */
 import { useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
 import { textHandler } from "~/lib/form-props";
@@ -124,7 +125,7 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
               size="icon-sm"
               variant="ghost"
             >
-              ✕
+              <X className="size-4" data-icon="inline-start" />
             </Button>
           </div>
 

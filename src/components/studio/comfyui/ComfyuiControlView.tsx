@@ -109,7 +109,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             size="xs"
             variant="outline"
           >
-            <RefreshCcw aria-hidden className="size-3" data-icon="inline-start" />
+            <RefreshCcw aria-hidden className="size-4" data-icon="inline-start" />
             刷新
           </Button>
         </Hint>
@@ -288,7 +288,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               variant="outline"
             >
               去设置里配置
-              <ArrowRight aria-hidden className="size-3" data-icon="inline-end" />
+              <ArrowRight aria-hidden className="size-4" data-icon="inline-end" />
             </Button>
           </div>
         ) : null}

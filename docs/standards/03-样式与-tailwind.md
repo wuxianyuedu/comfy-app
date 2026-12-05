@@ -1491,6 +1491,8 @@ node scripts/gates/check-design-slop.cjs --update   # 只在「改完代码、�
     行内文字链与表格里的「复制」「删除」最常跌破。
 11. **图标体系（P2）**：一套库（`lucide-react`）、尺寸档 16 / 20 / 24、线宽统一（1.5 或 2）；
     同一屏里混手写 `<svg>` 或每处各写一遍 `strokeWidth`，就是漂移的开始。
+    画布图标统一走 `ui/canvas-glyph`（lucide `PanelsTopLeft`，16 / 20 / 24 + 线宽 2），
+    导航图标统一 20px + lucide 默认线宽；`⚙` / `✕` 这类字符不许当图标（#6102）。
 
 ### 3.16.3 评审分级（P0–P3，写进 PR 与单子）
 

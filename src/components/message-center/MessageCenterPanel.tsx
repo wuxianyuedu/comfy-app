@@ -291,7 +291,7 @@ export function MessageCenterPanel() {
               <EmptyState
                 className="gap-3"
                 description="系统还没推送更新、重启或断开事件；这类提示出现后会记在这里。"
-                icon={<Inbox className="opacity-30" size={44} strokeWidth={1.2} />}
+                icon={Inbox}
                 title="暂无系统消息"
                 variant="panel"
               />

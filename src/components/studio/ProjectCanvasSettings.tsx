@@ -4,6 +4,8 @@
  * 已有自己的完整设置抽屉（网格 / 标尺 / minimap / 缩放，那是工作流画布的关切），故这里不重复；
  * 项目画布只需调试模式开关，状态经同一个 `useCanvasSettings()` store 共享（localStorage `v1`），两边即时互通。
  */
+import { Settings, X } from "lucide-react";
+
 import { useDebugMode } from "./canvas/hooks/use-canvas-settings";
 import { useDebugStore } from "./debug/debug-store";
 import { Hint } from "~/components/ui/hint";
@@ -73,9 +75,7 @@ export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="border-border-strong flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="text-[15px]">
-              ⚙
-            </span>
+            <Settings aria-hidden className="size-4" />
             <span className="text-ink-bright truncate text-[12.5px] font-semibold tracking-wide">
               项目画布设置
             </span>
@@ -87,7 +87,7 @@ export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
             size="icon-xs"
             variant="outline"
           >
-            ✕
+            <X className="size-4" data-icon="inline-start" />
           </Button>
         </div>
 
@@ -137,9 +137,7 @@ export function ProjectSettingsButton({ onClick }: { onClick: () => void }) {
         onClick={onClick}
         variant="outline"
       >
-        <span aria-hidden className="mr-1 align-baseline text-[12.5px]">
-          ⚙
-        </span>
+        <Settings aria-hidden className="size-4" data-icon="inline-start" />
         设置
       </Button>
     </Hint>

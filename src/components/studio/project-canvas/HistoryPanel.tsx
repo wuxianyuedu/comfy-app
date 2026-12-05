@@ -32,12 +32,12 @@ function isHistoryScope(value: unknown): value is HistoryScope {
 
 function KindIcon({ kind }: { kind: TaskMediaType }) {
   if (kind === "video") {
-    return <Video size={16} strokeWidth={1.8} />;
+    return <Video size={16} />;
   }
   if (kind === "audio") {
-    return <Music size={16} strokeWidth={1.8} />;
+    return <Music size={16} />;
   }
-  return <ImageIcon size={16} strokeWidth={1.8} />;
+  return <ImageIcon size={16} />;
 }
 
 /* ── Component ─────────────────────────────────────────────── */

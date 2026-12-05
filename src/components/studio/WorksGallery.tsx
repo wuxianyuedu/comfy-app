@@ -5,6 +5,7 @@
 // ISSUE #4765 起**只显示服务端已有的项目**：不再列出本地还没同步上去的行（新建入口已改为
 // 「先命名、确认后再创建」）。「仅服务端」标保留给「服务端有、本机还没有副本」的行。
 
+import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { Trash2 } from "lucide-react";
 
 import { useToast } from "./ToastProvider";
@@ -145,20 +146,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                     <div
                       className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${WORKS_CATEGORY_ICON_BG}`}
                     >
-                      <svg
-                        fill="none"
-                        height="16"
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        viewBox="0 0 24 24"
-                        width="16"
-                      >
-                        <rect height="18" rx="2" width="18" x="3" y="3" />
-                        <path d="M3 9h18M9 21V9" />
-                        <circle cx="15" cy="15" r="2" />
-                      </svg>
+                      <CanvasGlyph size={16} />
                     </div>
                     <div className="min-w-0 flex-1">
                       {/* 标题要让出右上角那颗悬停删除按钮的宽度。
@@ -218,21 +206,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
               <span
                 className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
               >
-                <svg
-                  aria-hidden
-                  fill="none"
-                  height="22"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                  width="22"
-                >
-                  <rect height="18" rx="2" width="18" x="3" y="3" />
-                  <path d="M3 9h18M9 21V9" />
-                  <circle cx="15" cy="15" r="2" />
-                </svg>
+                <CanvasGlyph size={24} />
               </span>
             }
             minHeightClass="min-h-90"

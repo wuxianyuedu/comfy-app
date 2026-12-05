@@ -1,4 +1,6 @@
 "use client";
+
+import { X } from "lucide-react";
 import { useMemo } from "react";
 import { Hint } from "~/components/ui/hint";
 /* 按需取 JsonViewer（规范 §12.19）：本弹窗只在「查看源文件」时打开，而
@@ -101,7 +103,7 @@ export function SourceModal({ data, loading, error, onClose }: SourceModalProps)
                 size="icon-sm"
                 variant="ghost"
               >
-                ✕
+                <X aria-hidden className="size-4" data-icon="inline-start" />
               </Button>
             </Hint>
           </div>
