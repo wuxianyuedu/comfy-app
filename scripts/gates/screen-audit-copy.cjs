@@ -153,7 +153,7 @@ function parseVocabulary(markdown) {
       const nested = banned.find((other) => other !== variant && other.includes(variant));
       if (nested) {
         throw new Error(
-          `「${concept}」的禁用变体互相包含（「${variant}」⊂「${nested}」）—— 命中会重复计数，先合并成一条`,
+          `「${concept}」的禁用变体互相包含（「${variant}」被「${nested}」包含）—— 命中会重复计数，先合并成一条`,
         );
       }
     }
