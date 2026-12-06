@@ -519,6 +519,7 @@ describe("页头：筛选菜单水平排列（ISSUE #716）", () => {
 
   it("页头把筛选包成一组并交给整行换行，动作组不许被压", () => {
     const header = read("WorkflowLibraryHeader.tsx");
+    const filters = read("WorkflowLibraryFilters.tsx");
 
     /* 根容器换行：排不下时整组落到第二行，而不是把某个下拉挤变形。 */
     expect(header).toMatch(/flex flex-wrap items-center gap-x-3 gap-y-2/);
@@ -528,6 +529,13 @@ describe("页头：筛选菜单水平排列（ISSUE #716）", () => {
     );
     /* 动作组不许被压（规范 03 §3.8.1）。 */
     expect(header).toMatch(/ml-auto flex shrink-0 flex-wrap items-center gap-2/);
+
+    /* #6152：四个无可见文字的 combobox 都要报出自己的用途，
+     * 否则读屏只念「按钮」、语音控制按名字点不到。 */
+    expect(filters).toContain('aria-label="按来源筛选工作流"');
+    expect(filters).toContain('aria-label="按任务类型筛选工作流"');
+    expect(filters).toContain('aria-label="按模型筛选工作流"');
+    expect(header).toContain('aria-label="工作流排序方式"');
 
     /* 屏名不再有可见标题（ISSUE #1847 / #1693）：顶栏与页签常驻写着「工作流库」，
      * 屏内再写一遍是同一个名字出现两次。名字仍从注册表取（`pageHeaderTitle`），
