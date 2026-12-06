@@ -89,7 +89,6 @@ function SegmentedDemo() {
   return (
     <div className="w-56">
       <MultiSegmentPopover
-        ariaLabel="分段选择演示"
         sections={[
           {
             label: "比例",

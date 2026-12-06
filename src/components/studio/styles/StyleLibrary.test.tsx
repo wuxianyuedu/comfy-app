@@ -159,7 +159,7 @@ describe("风格库视图（ISSUE #5069）", () => {
     expect(screen.getAllByText("日系动漫插画").length).toBeGreaterThan(0);
     expect(screen.getAllByText("油画厚涂写实").length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByLabelText("选择画风：油画厚涂写实"));
+    fireEvent.click(screen.getByRole("button", { name: /油画厚涂写实/ }));
     expect(mocks.toggleStyle).toHaveBeenCalledWith("oil-painting");
 
     fireEvent.change(screen.getByLabelText("搜索画风提示词"), { target: { value: "动漫" } });
@@ -241,7 +241,7 @@ describe("风格库视图（ISSUE #5069）", () => {
 
   it("画风名可看全文，「全选 / 清空」命中区达到 24px（#5932）", () => {
     render(<StyleLibrary />);
-    const name = screen.getByLabelText("选择画风：日系动漫插画").querySelector("span");
+    const name = screen.getByRole("button", { name: /日系动漫插画/ }).querySelector("span");
     expect(name?.tagName).toBe("SPAN");
     expect(name?.className).toContain("truncate");
 

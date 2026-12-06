@@ -61,7 +61,7 @@ function StyleRow({
 }) {
   return (
     <Toggle
-      aria-label={`选择画风：${style.name}`}
+      aria-description="选择画风"
       className="h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
       onPressedChange={() => {
         onToggle(style.slug);

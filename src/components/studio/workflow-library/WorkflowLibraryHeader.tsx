@@ -122,7 +122,7 @@ export function WorkflowLibraryHeader({
             value={sortBy}
           />
           <Button
-            aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
+            aria-label={sortDir === "asc" ? "升序（点击切换为降序）" : "降序（点击切换为升序）"}
             className="text-ink-muted hover:text-ink hover:bg-surface-1 h-auto shrink-0 rounded-full px-2 py-1 text-xs"
             onClick={onSortDirToggle}
             variant="ghost"

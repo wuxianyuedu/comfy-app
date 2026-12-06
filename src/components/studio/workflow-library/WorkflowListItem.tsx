@@ -60,8 +60,8 @@ export function WorkflowListItem({
   const disambiguate = sameNameCount > 1;
 
   return (
+    // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- 可访问名来自可见文字（工作流名 + 徽标）；显式 aria-label 会与可见文字不一致（#6153）
     <div
-      aria-label={workflow.name}
       aria-level={level}
       aria-selected={selected}
       className={cn(
