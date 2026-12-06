@@ -37,7 +37,7 @@ export function DataLocationOverview({ format }: { format?: DataLocationRunForma
     <div className="flex flex-col gap-5">
       {groups.map((group) => (
         <section key={group.kind}>
-          <h4 className="text-ink text-sm font-semibold">{group.kindLabel}</h4>
+          <h3 className="text-ink text-sm font-semibold">{group.kindLabel}</h3>
           <div className="mt-1.5 flex flex-col gap-1.5">
             {group.locations.map((location) => (
               <div className={`${SETTINGS_ROW_CLASS} flex flex-col gap-1.5`} key={location.id}>
