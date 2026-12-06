@@ -517,10 +517,18 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             )}
             {/* 提示词背景框：定高 h-16 + 块内滚动，长提示词不再撑开卡片；
                 右上角展开按钮点开大弹窗看全文（用户反馈 #4710）。 */}
+            {/* 非交互滚动区也要进 Tab 序（WCAG 2.1.1）：axe 的
+                scrollable-region-focusable 要求可滚动内容可键盘访问，而
+                jsx-a11y/no-noninteractive-tabindex 的通用判据不认这个形态。 */}
+            {/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- 滚动区必须可聚焦，键盘才能读取被裁掉的提示词（#6160） */}
             <div className="bg-canvas border-border-subtle relative h-16 min-w-0 rounded-lg border">
-              <p className="custom-scrollbar text-ink-strong h-full overflow-y-auto px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap">
+              <p
+                className="custom-scrollbar text-ink-strong focus-visible:ring-primary/50 h-full overflow-y-auto rounded-lg px-3 py-2 pr-8 text-xs leading-relaxed break-words whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none"
+                tabIndex={0}
+              >
                 {task.prompt || "（无提示词）"}
               </p>
+              {/* oxlint-enable jsx-a11y/no-noninteractive-tabindex */}
               <Button
                 aria-label="展开查看完整提示词"
                 className="border-border bg-surface text-ink-faint hover:text-ink-strong absolute top-1 right-1 rounded-md"
@@ -591,14 +599,17 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
               {modeLabelOf(task.type)} · {modelLabelOf(task)}
             </DialogDescription>
           </DialogHeader>
+          {/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- 同卡片预览：滚动区必须可聚焦（#6160） */}
           <div
             className={cn(
-              "custom-scrollbar text-ink-strong overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap",
+              "custom-scrollbar text-ink-strong focus-visible:ring-primary/50 overflow-y-auto rounded-md text-sm leading-relaxed break-words whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none",
               OVERLAY_MAX_HEIGHT,
             )}
+            tabIndex={0}
           >
             {task.prompt || "（无提示词）"}
           </div>
+          {/* oxlint-enable jsx-a11y/no-noninteractive-tabindex */}
         </DialogContent>
       </Dialog>
     </div>

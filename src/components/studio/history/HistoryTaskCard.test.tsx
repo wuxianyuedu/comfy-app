@@ -377,6 +377,9 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
     /* 文本自身在块内纵向滚动。 */
     expect(promptEl.className).toContain("overflow-y-auto");
     expect(promptEl.className).toContain("text-xs");
+    /* 滚动区必须是键盘可达的焦点站点（#6160）：axe scrollable-region-focusable。 */
+    expect(promptEl.getAttribute("tabindex")).toBe("0");
+    expect(promptEl.className).toContain("focus-visible:ring-2");
     /* 背景框定高（h-16：留出参考图的位置）、有底色，字号从 sm 降到 xs。 */
     const box = promptEl.parentElement;
     expect(box?.className).toContain("h-16");
@@ -400,6 +403,10 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
 
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain(long);
+    /* 弹窗里的全文区同样可滚动，也必须是焦点站点（#6160）。 */
+    const scrollable = dialog.querySelector<HTMLElement>('[tabindex="0"]');
+    expect(scrollable?.className).toContain("overflow-y-auto");
+    expect(scrollable?.className).toContain("focus-visible:ring-2");
   });
 
   it("模式 + 模型名固定一排不换行（whitespace-nowrap + truncate）", () => {
