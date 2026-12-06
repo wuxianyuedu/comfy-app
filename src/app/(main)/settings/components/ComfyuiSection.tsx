@@ -108,7 +108,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
             <span className="text-muted-foreground">安装形态</span>
             <span
               className={`text-2xs inline-flex items-center rounded-full px-2 py-0.5 font-medium ${
-                desktopManaged ? "bg-primary/15 text-primary" : "bg-subtle text-ink/70"
+                desktopManaged ? "bg-primary/15 text-primary-strong" : "bg-subtle text-ink/70"
               }`}
             >
               {INSTANCE_KIND_LABEL[instanceType]}

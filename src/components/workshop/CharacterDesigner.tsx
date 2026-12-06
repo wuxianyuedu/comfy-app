@@ -98,7 +98,7 @@ function CharacterLoraBinding({
           /* 骨架条（ISSUE #4749）：LoRA 清单加载中的触发器占位；文案与另两处
            * 「进行中」同用 primary（#5950）。 */
           <div className="flex flex-col gap-1.5">
-            <span className="text-primary text-2xs">正在读取 LoRA 清单…</span>
+            <span className="text-primary-strong text-2xs">正在读取 LoRA 清单…</span>
             <Skeleton className="h-9 w-full rounded-md" />
           </div>
         ) : (
@@ -234,7 +234,7 @@ function CharacterCardEditor({
         />
         <Hint label="用 LLM 补全外貌/服装/性格" wrap>
           <Button
-            className="border-primary/40 text-primary hover:bg-primary-soft h-auto rounded-md px-2 py-1"
+            className="border-primary/40 text-primary-strong hover:bg-primary-soft h-auto rounded-md px-2 py-1"
             disabled={aiBusy || genBusy}
             onClick={onPolish}
             size="xs"
@@ -515,7 +515,7 @@ export function CharacterDesigner({
           </p>
         </div>
         <Button
-          className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+          className="border-border text-primary-strong hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
           onClick={add}
           size="xs"
           variant="outline"
@@ -535,7 +535,7 @@ export function CharacterDesigner({
       <div className="grid min-w-0 gap-3 xl:grid-cols-2">
         <div className="border-border bg-surface rounded-xl border p-3">
           <div className="mb-2">
-            <p className="text-primary flex items-center text-xs font-medium">
+            <p className="text-primary-strong flex items-center text-xs font-medium">
               <Icon className="mr-1" name="sparkles" size={16} />
               用一句话生成角色
             </p>
@@ -587,7 +587,7 @@ export function CharacterDesigner({
           {(gen.busy || genProgress || genStatus || genError) && (
             <div className="mt-2">
               {gen.busy && (
-                <p className="text-primary text-xs">
+                <p className="text-primary-strong text-xs">
                   {genProgress
                     ? "正在生成角色…"
                     : `正在调用 ${channelProviderLabel(genEffective.provider)} · ${
@@ -597,7 +597,7 @@ export function CharacterDesigner({
               )}
               {gen.busy && genProgress && (
                 <Disclosure
-                  className="text-primary bg-bg/60 text-2xs rounded-lg px-3 py-2"
+                  className="text-primary-strong bg-bg/60 text-2xs rounded-lg px-3 py-2"
                   defaultOpen
                   marker="caret"
                   trigger="生成过程"
@@ -607,7 +607,9 @@ export function CharacterDesigner({
                   </pre>
                 </Disclosure>
               )}
-              {genStatus && !genError && <p className="text-primary mt-1 text-xs">{genStatus}</p>}
+              {genStatus && !genError && (
+                <p className="text-primary-strong mt-1 text-xs">{genStatus}</p>
+              )}
               {genError && (
                 <p className="bg-destructive/10 text-destructive mt-1 rounded-lg px-3 py-2 text-xs">
                   {genError}

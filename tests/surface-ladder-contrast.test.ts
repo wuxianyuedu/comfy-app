@@ -48,7 +48,7 @@ function token(t: ThemeTokens, name: string): string {
  * 深色档：1.10 —— 本仓的既有下限（`tests/sidebar-state-contrast.test.ts`：
  * 「低于 1.10 实测看不出变化；修复前深色 1.04」）。
  * 浅色档：1.08 —— 浅色色板本身压得扁（卡片离页面底只有 1.06:1），这一档是
- * 「AA 还能过」与「分得开」的交点（控件再深一档，弱文字 `#6b6b76` 就不够 4.5:1）。
+ * 「AA 还能过」与「分得开」的交点（控件再深一档，弱文字 `#5c5c66` 就不够 4.5:1）。
  */
 const MIN_SURFACE_PAIR_DARK = 1.1;
 const MIN_SURFACE_PAIR_LIGHT = 1.08;
@@ -109,6 +109,56 @@ describe("表面阶梯：每一档都要与下面那档分得开（ISSUE #3519�
       expect(
         contrast(token(t, "--color-ink"), surface),
         `${name}（${surface}）上的正文对比度不足 4.5:1`,
+      ).toBeGreaterThanOrEqual(MIN_TEXT_VS_SURFACE);
+    }
+  });
+
+  /* ISSUE #6150：浅色档的辅助文字此前按**纯白**算到 4.50，实际坐在 surface-1 /
+   * surface-2 / canvas-deep 上全都不足（实测 3.57~4.49）；语义文字的 strong 档
+   * 也只在白底上够。这里把「每一档辅助文字 × 每一档实际承载面」钉成 4.5:1 ——
+   * 改 token 时先按最深的承载面算，而不是按白色凑。 */
+  it.for([
+    ["浅色", () => light],
+    ["深色", () => dark],
+  ] as const)("%s：辅助文字压在任一实际承载面上都过 AA", ([, get]) => {
+    const t = get();
+    for (const ink of ["--color-ink-muted", "--color-ink-faint", "--color-ink-fainter"] as const) {
+      for (const surfaceName of [
+        "--color-surface-1",
+        "--color-surface-row",
+        "--color-surface-2",
+        "--color-subtle",
+        "--color-canvas",
+        "--color-canvas-deep",
+        "--color-panel-deep",
+      ] as const) {
+        const surface = token(t, surfaceName);
+        expect(
+          contrast(token(t, ink), surface),
+          `${ink} 压在 ${surfaceName}（${surface}）上不足 4.5:1`,
+        ).toBeGreaterThanOrEqual(MIN_TEXT_VS_SURFACE);
+      }
+    }
+  });
+
+  /* 语义文字的 strong 档同样按「实际承载面」取：旧 success-strong #059669
+   * 压白只有 3.77（11px 小字不达），旧 destructive #e7000b 压浅红底只有
+   * 3.4~4.4。这里至少钉住两者对页面底（白 / 深底）的 AA；带色浅底的
+   * 逐组读数由 `pnpm design:audit:render --theme light --no-shots` 复核。 */
+  it.for([
+    ["浅色", () => light],
+    ["深色", () => dark],
+  ] as const)("%s：语义文字档压页面底过 AA", ([, get]) => {
+    const t = get();
+    const page = token(t, "--color-bg");
+    for (const name of [
+      "--color-success-strong",
+      "--color-warning-strong",
+      "--color-danger-strong",
+    ] as const) {
+      expect(
+        contrast(token(t, name), page),
+        `${name} 压在页面底（${page}）上不足 4.5:1`,
       ).toBeGreaterThanOrEqual(MIN_TEXT_VS_SURFACE);
     }
   });

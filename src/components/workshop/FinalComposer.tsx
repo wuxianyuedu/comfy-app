@@ -212,14 +212,14 @@ export function FinalComposer({
       {/* Summary row */}
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border p-4">
         <span className="text-ink text-sm font-semibold">成片时间线</span>
-        <span className="bg-primary/12 text-primary text-2xs rounded-lg px-3 py-1">
+        <span className="bg-primary/12 text-primary-strong text-2xs rounded-lg px-3 py-1">
           {timeline.length} 镜 · 片长约 {Math.round(totalDuration)}s
         </span>
         <span
           className={`text-2xs rounded-lg px-3 py-1 ${
             clipsDone === timeline.length
               ? "bg-success/15 text-success-strong"
-              : "bg-amber/15 text-amber"
+              : "bg-amber/15 text-warning-strong"
           }`}
         >
           片段 {clipsDone}/{timeline.length}

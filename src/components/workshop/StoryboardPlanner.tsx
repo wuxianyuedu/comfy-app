@@ -83,7 +83,7 @@ export function StoryboardPlanner(props: Props) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+            className="border-border text-primary-strong hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
             disabled={scenes.length === 0 || aiBusy}
             onClick={importFromScript}
             size="xs"
@@ -163,7 +163,9 @@ export function StoryboardPlanner(props: Props) {
           </Button>
         </div>
       ) : aiProgress ? (
-        <div className="bg-primary/10 text-primary rounded-lg px-3 py-2 text-xs">{aiProgress}</div>
+        <div className="bg-primary/10 text-primary-strong rounded-lg px-3 py-2 text-xs">
+          {aiProgress}
+        </div>
       ) : null}
 
       {shots.length === 0 ? (

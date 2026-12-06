@@ -23,7 +23,7 @@ import { channelOptionValue, parseChannelOption } from "~/lib/workshop/channel-o
 function logBadge(kind: ExtractLogEntry["kind"]): string {
   switch (kind) {
     case "init": {
-      return "bg-primary-soft text-primary";
+      return "bg-primary-soft text-primary-strong";
     }
     case "request": {
       return "bg-info/15 text-info-strong";
@@ -168,7 +168,7 @@ export function ExtractToolbar({
   return (
     <div className="border-border bg-surface rounded-xl border p-3">
       <div className="mb-2">
-        <span className="text-primary flex items-center text-xs font-medium">{title}</span>
+        <span className="text-primary-strong flex items-center text-xs font-medium">{title}</span>
         {description !== undefined && description !== "" && (
           <p className="text-muted-foreground text-2xs mt-1 leading-relaxed">{description}</p>
         )}
@@ -197,7 +197,7 @@ export function ExtractToolbar({
           </Button>
         </Hint>
         <Button
-          className="border-border text-primary hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+          className="border-border text-primary-strong hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
           disabled={busy}
           onClick={importPicker.open}
           size="xs"
@@ -208,7 +208,7 @@ export function ExtractToolbar({
         <FilePicker {...importPicker.inputProps} />
       </div>
       {busy && (
-        <p className="text-primary text-2xs mt-2">
+        <p className="text-primary-strong text-2xs mt-2">
           {progressText !== undefined && progressText !== ""
             ? "正在提取角色…"
             : "正在调用模型提取角色…"}
@@ -217,7 +217,7 @@ export function ExtractToolbar({
       {/* 实时流式输出（提取中单独展示，便于跟随 token 累积） */}
       {busy && progressText !== undefined && progressText !== "" && (
         <Disclosure
-          className="text-primary bg-bg/60 text-2xs mt-2 rounded-lg px-3 py-2"
+          className="text-primary-strong bg-bg/60 text-2xs mt-2 rounded-lg px-3 py-2"
           defaultOpen
           marker="caret"
           trigger="提取过程"
@@ -230,7 +230,7 @@ export function ExtractToolbar({
       {statusText !== undefined &&
         statusText !== "" &&
         (errorText === undefined || errorText === "") && (
-          <p className="text-primary mt-2 text-xs">{statusText}</p>
+          <p className="text-primary-strong mt-2 text-xs">{statusText}</p>
         )}
       {errorText !== undefined && errorText !== "" && (
         <p className="bg-destructive/10 text-destructive mt-2 rounded-lg px-3 py-2 text-xs">
@@ -250,7 +250,7 @@ export function ExtractToolbar({
          * 基元 trigger 已是`<button>`，嵌套按钮非法（旧写法靠
          *`stopPropagation` 掩盖），故「开关 + 并列动作」一行排布。 */
         <div className="border-border bg-bg/40 mt-2 rounded-lg border px-3 py-2">
-          <div className="text-primary text-2xs flex items-center gap-2 font-medium">
+          <div className="text-primary-strong text-2xs flex items-center gap-2 font-medium">
             <Disclosure
               marker="caret"
               open={busy ? true : undefined}
@@ -282,7 +282,7 @@ export function ExtractToolbar({
             </Disclosure>
             {logStage && (
               <Button
-                className="text-muted-foreground hover:text-primary text-2xs shrink-0 px-1 font-normal"
+                className="text-muted-foreground hover:text-primary-strong text-2xs shrink-0 px-1 font-normal"
                 onClick={() => {
                   loadHistory();
                 }}
@@ -323,7 +323,7 @@ export function ExtractToolbar({
                   {historyRows.map(({ entry, clock }, i) => (
                     <li className="bg-surface rounded-lg px-2.5 py-2" key={`${entry.ts}-${i}`}>
                       <div className="flex items-center gap-2">
-                        <span className="bg-primary-soft text-primary text-3xs rounded px-1.5 py-0.5 font-medium">
+                        <span className="bg-primary-soft text-primary-strong text-3xs rounded px-1.5 py-0.5 font-medium">
                           {entry.kind}
                         </span>
                         <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate leading-relaxed">

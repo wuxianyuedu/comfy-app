@@ -75,7 +75,7 @@ export function UpdateCheckSection() {
       </div>
       <div className={`${SETTINGS_ROW_CLASS} mb-3 flex flex-wrap items-center gap-3 text-sm`}>
         <Button
-          className="text-primary items-center gap-1.5 px-1 font-medium"
+          className="text-primary-strong items-center gap-1.5 px-1 font-medium"
           disabled={checking}
           onClick={() => {
             void handleManualCheck();

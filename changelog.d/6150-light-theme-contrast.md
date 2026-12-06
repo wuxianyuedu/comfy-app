@@ -1,0 +1,3 @@
+## Fixed
+
+浅色档辅助文字与语义色压在实际底色上不足 4.5:1（#6150）：`ink-muted` / `ink-faint` / `ink-fainter` 按**实际承载面**重算（浅色分别 `#5c5c66` / `#5f5f68` / `#62626b`，压最深浅面 ≥4.61；暗色同步 `#969bb3` / `#9095ae`）；`success-strong` 加深到 `#0b6b4f`（压白 6.50、压绿底 4.97），`warning-strong` / `encap-pending` 加深到 `#92400e`（压白 7.09、压琥珀底 5.63），`--color-destructive` 浅色档改为红-700 `#b91c1c`（压浅红底 4.69–5.44）。同批把 `AnsiLogText` 的 `[INFO]` 绿、日志 error 档、Badge danger tone、tab 未选中档、ProgressBar 标签、workshop 品牌文字等改走语义 token / `-strong` 档。`pnpm design:audit:render --theme light --no-shots` 与 dark 的 axe `color-contrast` 均归零；新增「每一档辅助文字 × 每一档实际承载面」与语义文字压页面底的 AA 回归用例。

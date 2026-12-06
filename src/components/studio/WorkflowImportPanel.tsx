@@ -286,7 +286,7 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
                     <li
                       className={
                         r.status === "success"
-                          ? "text-success"
+                          ? "text-success-strong"
                           : r.status === "failed"
                             ? "text-destructive"
                             : "text-ink-faint"

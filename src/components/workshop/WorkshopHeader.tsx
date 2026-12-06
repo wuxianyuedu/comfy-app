@@ -96,7 +96,9 @@ export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderPro
         <span
           className={cn(
             "rounded-full px-3 py-1.5 text-xs font-medium",
-            pendingCount > 0 ? "bg-amber/15 text-amber" : "bg-success/15 text-success-strong",
+            pendingCount > 0
+              ? "bg-amber/15 text-warning-strong"
+              : "bg-success/15 text-success-strong",
           )}
         >
           {pendingCount > 0 ? `还差 ${pendingCount} 段：${pendingLabels}` : "六段流程已完成"}

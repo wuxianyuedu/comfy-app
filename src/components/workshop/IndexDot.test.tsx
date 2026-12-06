@@ -33,7 +33,7 @@ describe("IndexDot", () => {
     render(<IndexDot index={7} />);
     const dot = screen.getByText("7");
     expect(dot).toHaveClass("grid", "place-items-center", "shrink-0");
-    expect(dot).toHaveClass("bg-primary-soft", "text-primary", "rounded-full");
+    expect(dot).toHaveClass("bg-primary-soft", "text-primary-strong", "rounded-full");
   });
 
   it("className 追加在末尾 —— 调用点要能盖掉缺省（tailwind-merge 后面的赢）", () => {
