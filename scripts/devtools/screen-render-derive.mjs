@@ -252,6 +252,112 @@ export function splitByRegion(findings, wanted) {
 }
 
 /**
+ * 高对比度档（`forced-colors: active`）的原始读数 → 候选 + 读数统计。
+ *
+ * 图标 / 文字与有效底色同色 ⇒ 不可辨（P0：高对比度用户看不到它）。
+ * 纯色块只计读数（系统色覆盖是它的固有风险，逐块提单会变成噪音）。
+ *
+ * @param {null | {
+ *   media: boolean,
+ *   icons: number,
+ *   indistinguishable: Array<{ background: string, foreground: string, name: string, path: string, region: string, tag: string }>,
+ *   text: Array<{ background: string, foreground: string, path: string, region: string, text: string }>,
+ *   colorOnlyBlocks: Array<{ background: string, name: string, path: string, region: string }>
+ * }} raw
+ * @returns {null | {
+ *   candidates: Candidate[],
+ *   stats: { colorOnlyBlocks: number, icons: number, indistinguishable: number, media: boolean, text: number }
+ * }}
+ */
+export function deriveForcedColors(raw) {
+  if (!raw) {
+    return null;
+  }
+  /** @type {Candidate[]} */
+  const candidates = [];
+  for (const item of raw.indistinguishable) {
+    candidates.push({
+      key: `forced-colors|icon|${item.path}`,
+      level: "P0",
+      name: item.name,
+      path: item.path,
+      reason: `forced-colors: active 下前景 ${item.foreground} 与有效底色 ${item.background} 相同，图标不可辨`,
+      region: item.region,
+      rule: "forced-colors-icon",
+    });
+  }
+  for (const item of raw.text) {
+    candidates.push({
+      key: `forced-colors|text|${item.path}`,
+      level: "P0",
+      name: `「${item.text}」`,
+      path: item.path,
+      reason: `forced-colors: active 下文字色 ${item.foreground} 与有效底色 ${item.background} 相同`,
+      region: item.region,
+      rule: "forced-colors-text",
+    });
+  }
+  return {
+    candidates,
+    stats: {
+      colorOnlyBlocks: raw.colorOnlyBlocks.length,
+      icons: raw.icons,
+      indistinguishable: raw.indistinguishable.length,
+      media: raw.media,
+      text: raw.text.length,
+    },
+  };
+}
+
+/**
+ * 减少动效档（`prefers-reduced-motion: reduce`）的原始读数 → 候选 + 读数统计。
+ *
+ * 此刻仍在跑的动画 / 过渡逐处给候选；声明了非零时长的只计读数（那是静态契约在
+ * 运行时的那一半，逐条提单会变成噪音）。
+ *
+ * @param {null | {
+ *   media: boolean,
+ *   running: Array<{ duration: number, infinite: boolean, kind: string, name: string, path: string, region: string }>,
+ *   declared: Array<{ duration: number, kind: string, path: string, property: string, region: string }>
+ * }} raw
+ * @returns {null | {
+ *   candidates: Candidate[],
+ *   stats: {
+ *     animations: number, declared: number, media: boolean, running: number,
+ *     top: Array<{ duration: number, kind: string, path: string, property: string, region: string }>,
+ *     transitions: number
+ *   }
+ * }}
+ */
+export function deriveReducedMotion(raw) {
+  if (!raw) {
+    return null;
+  }
+  const candidates = raw.running.map((item) => ({
+    key: `reduced-motion|${item.kind}|${item.name}|${item.path}`,
+    level: /** @type {const} */ ("P2"),
+    name: `${item.kind} ${item.name}`,
+    path: item.path,
+    reason: `prefers-reduced-motion: reduce 下仍在跑（时长 ${String(item.duration)}ms${
+      item.infinite ? " · 无限循环" : ""
+    }）`,
+    region: item.region,
+    rule: "reduced-motion",
+  }));
+  return {
+    candidates,
+    stats: {
+      animations: raw.declared.filter((item) => item.kind === "animation").length,
+      declared: raw.declared.length,
+      media: raw.media,
+      running: raw.running.length,
+      top: raw.declared.slice(0, 3),
+      transitions: raw.declared.filter((item) => item.kind === "transition").length,
+    },
+  };
+}
+
+/**
  * 文本比较（代码点序，**与语言环境无关**）。
  *
  * 跨机器的排序不能靠 `localeCompare`：CI 的默认 locale 与本机不同时，同一份读数会排出

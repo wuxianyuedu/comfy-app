@@ -13,13 +13,13 @@
     },
     {
       "id": "screen-audit-render",
-      "name": "逐界面设计审计 · 渲染态层（真浏览器里量：axe / 焦点环 / 截断 / 命中区 / 样式统计）",
+      "name": "逐界面设计审计 · 渲染态层（真浏览器里量：axe / 焦点环 / 截断 / 命中区 / 样式统计 / 高对比度 / 减少动效）",
       "notInHook": "要起应用与浏览器、跑一遍是分钟级，且产出是**待人确认的候选** —— 候选不是判决，做成硬闸只会把误报变成噪音",
       "fact": {
         "kind": "on-demand-ledger",
         "script": "screen-render.mjs"
       },
-      "executor": "按需召唤 `pnpm design:audit:render`（= node scripts/devtools/screen-render.mjs；--screen <视图 id|中文名> 单屏、--theme light|dark|both、--json 结构化）。跑它的现场：核实静态候选的真实像素（命中区 / 截断 / 对比度 / 焦点环）、全界面体检逐屏提单（提单前逐条读代码与截图确认，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-render.test.ts 与 tests/screen-render-page.test.ts。"
+      "executor": "按需召唤 `pnpm design:audit:render`（= node scripts/devtools/screen-render.mjs；--screen <视图 id|中文名> 单屏、--theme light|dark|both、--forced-colors 高对比度档、--reduced-motion 减少动效档、--json 结构化）。跑它的现场：核实静态候选的真实像素（命中区 / 截断 / 对比度 / 焦点环）、高对比度下不可辨的图标 / 文字、减少动效下仍在跑的动画 / 过渡、全界面体检逐屏提单（提单前逐条读代码与截图确认，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-render.test.ts 与 tests/screen-render-page.test.ts。"
     },
     {
       "id": "e2e-freshness",

@@ -125,10 +125,12 @@ function renderStyleLine(style) {
  * @param {import("./screen-render.mjs").Reading} reading
  */
 export function renderScreen(index, total, reading) {
-  const themes = reading.themes.length > 0 ? ` · ${reading.themes.join("+")}` : "";
+  const states =
+    reading.states.length > 0 ? reading.states : reading.themes.length > 0 ? reading.themes : [];
+  const themed = states.length > 0 ? ` · ${states.join("+")}` : "";
   const lines = [
     "",
-    `── ${String(index)}/${String(total)} ${reading.label}（${reading.id}）· ${reading.kind}${themes}`,
+    `── ${String(index)}/${String(total)} ${reading.label}（${reading.id}）· ${reading.kind}${themed}`,
   ];
   if (reading.status !== "probed") {
     const kind = reading.status === "unreachable" ? "运行期到不了" : "导航失败";
@@ -160,6 +162,33 @@ export function renderScreen(index, total, reading) {
     }`,
   );
   lines.push(renderStyleLine(reading.style));
+  if (reading.forcedColors) {
+    const forced = reading.forcedColors;
+    lines.push(
+      `   高对比度（forced-colors${forced.media ? "" : " 未生效"}）：图标 ${String(
+        forced.icons,
+      )} 处 · 同色不可辨 ${String(forced.indistinguishable)} 处 · 文字同色 ${String(
+        forced.text,
+      )} 处 · 纯色块无边框无文字 ${String(forced.colorOnlyBlocks)} 处`,
+    );
+  }
+  if (reading.reducedMotion) {
+    const reduced = reading.reducedMotion;
+    lines.push(
+      `   减少动效（prefers-reduced-motion${reduced.media ? "" : " 未生效"}）：在跑 ${String(
+        reduced.running,
+      )} 处 · 非零时长声明 ${String(reduced.declared)} 处（transition ${String(
+        reduced.transitions,
+      )} · animation ${String(reduced.animations)}）`,
+    );
+    for (const item of reduced.top) {
+      lines.push(
+        `     ▸ ${String(item.path)} — ${String(item.kind)} ${String(item.property)} ${String(
+          item.duration,
+        )}ms`,
+      );
+    }
+  }
   lines.push(
     reading.own.length === 0 ? "   候选：无" : renderCandidates(reading.own, "   ").join("\n"),
   );
@@ -211,6 +240,29 @@ export function renderReport(readings, inventoryCount) {
       countBy(everything, "focus-ring"),
     )} 处 · 截断 ${String(countBy(own, "truncated-text"))} 处 · 外壳共享 ${String(shared.length)} 处`,
   );
+  const forcedReadings = probed.filter((reading) => reading.forcedColors !== null);
+  const reducedReadings = probed.filter((reading) => reading.reducedMotion !== null);
+  if (forcedReadings.length > 0 || reducedReadings.length > 0) {
+    const forcedIconTotal = forcedReadings.reduce(
+      (sum, reading) => sum + (reading.forcedColors?.indistinguishable ?? 0),
+      0,
+    );
+    const runningTotal = reducedReadings.reduce(
+      (sum, reading) => sum + (reading.reducedMotion?.running ?? 0),
+      0,
+    );
+    const declaredTotal = reducedReadings.reduce(
+      (sum, reading) => sum + (reading.reducedMotion?.declared ?? 0),
+      0,
+    );
+    lines.push(
+      `媒体档：高对比度 ${String(forcedReadings.length)} 屏（图标同色不可辨 ${String(
+        forcedIconTotal,
+      )} 处）· 减少动效 ${String(reducedReadings.length)} 屏（在跑 ${String(
+        runningTotal,
+      )} 处 · 非零时长声明 ${String(declaredTotal)} 处）`,
+    );
+  }
   readings.forEach((reading, index) => {
     lines.push(...renderScreen(index + 1, readings.length, reading));
   });
