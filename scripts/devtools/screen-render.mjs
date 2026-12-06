@@ -21,6 +21,12 @@
  *
  * 外加每屏明暗两态各一张截图，落 `log/design-audit/shots/`。
  *
+ * 另有两个**可选媒体档**（ISSUE #6168）：
+ * `--forced-colors` 在 `forced-colors: active` 下读「图标 / 文字与有效底色同色（不可辨）」
+ * 与「纯色块无边框无文字」的处数；`--reduced-motion` 在 `prefers-reduced-motion: reduce` 下
+ * 读「仍在跑的 animation / transition」与「声明了非零时长的元素」。两档都只出候选与读数，
+ * 不改变缺省的两个主题态。
+ *
  * ## 口径（五条）
  *
  * · **候选不是判决**：与静态层同一条边界（规范 03 §3.16.4）。判级与取舍归人 / agent。
@@ -50,8 +56,6 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import AxeBuilder from "@axe-core/playwright";
-
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 import { buildInventory } from "../gates/screen-inventory.cjs";
@@ -67,6 +71,8 @@ import {
 import { openScreen } from "./screen-render-nav.mjs";
 import * as derive from "./screen-render-derive.mjs";
 import * as probes from "./screen-render-probes.mjs";
+import { runAxe } from "./screen-render-axe.mjs";
+import { probeMedia } from "./screen-render-media.mjs";
 import { renderReport } from "./screen-render-report.mjs";
 
 /**
@@ -90,9 +96,6 @@ export const OUTPUT_DIR = path.join("log", "design-audit");
 
 /** 一屏最多按多少次 Tab（防焦点陷阱把一次审计拖死）。 */
 export const DEFAULT_MAX_TABS = 400;
-
-/** 跑哪些 axe 规则：WCAG 2.x A/AA（含 2.2 的 `target-size`）+ best-practice。 */
-export const AXE_TAGS = ["best-practice", "wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** 直接走路由的屏（没有 `[data-view]` 容器的那几个）。 */
 const ROUTES = new Map([
@@ -163,6 +166,14 @@ const DECLARED_UNREACHABLE = new Map([
  * @property {string | null} reason 没探到的原因
  * @property {string | null} partial 第二态没跑完时记下的原因（第一态的读数仍有效）
  * @property {string[]} themes 探过的主题
+ * @property {string[]} states 探过的状态（dark / light / forced-colors / reduced-motion）
+ * @property {null | { colorOnlyBlocks: number, icons: number, indistinguishable: number, media: boolean, text: number }} forcedColors
+ *   高对比度档的读数（没跑这一档 = null）
+ * @property {null | {
+ *   animations: number, declared: number, media: boolean, running: number,
+ *   top: Array<{ duration: number, kind: string, path: string, property: string, region: string }>,
+ *   transitions: number
+ * }} reducedMotion 减少动效档的读数（没跑这一档 = null）
  * @property {Candidate[]} own 这一屏自己的候选
  * @property {Candidate[]} shell 落在外壳上的候选（跨屏归并用）
  * @property {SmallTarget[]} smallTargets 实测命中区低于底线（读数）
@@ -194,10 +205,12 @@ export function parseArgs(argv) {
   };
   const themeRaw = (get("--theme") || "both").toLowerCase();
   return {
+    forcedColors: argv.includes("--forced-colors"),
     height: intOr(get("--height"), DEFAULT_HEIGHT),
     help: argv.includes("--help") || argv.includes("-h"),
     json: argv.includes("--json"),
     maxTabs: intOr(get("--max-tabs"), DEFAULT_MAX_TABS),
+    reducedMotion: argv.includes("--reduced-motion"),
     screen: get("--screen") || null,
     seedEmptyProject: argv.includes("--seed-empty-project"),
     serverTimeoutMs: intOr(get("--timeout"), DEFAULT_SERVER_TIMEOUT_MS),
@@ -216,6 +229,10 @@ export function usage() {
     "",
     "  --screen <id|中文名>     只探某一屏（视图 id、settings:<分区>、surface:<名> 或中文名）",
     "  --theme light|dark|both  主题（缺省 both：第一态做全套读数，第二态只跑 axe 与截图）",
+    "  --forced-colors          额外跑一遍 Windows 高对比度档（forced-colors: active）：",
+    "                           读图标 / 文字与有效底色同色的处数、纯色块无边框无文字的处数",
+    "  --reduced-motion         额外跑一遍减少动效档（prefers-reduced-motion: reduce）：",
+    "                           读仍在跑的动画 / 过渡，以及声明了非零时长的元素",
     "  --width <px>             视口宽（缺省 1440）",
     "  --height <px>            视口高（缺省 900）",
     "  --max-tabs <n>           一屏最多按多少次 Tab（缺省 400）",
@@ -292,68 +309,6 @@ export function selectScreens(screens, wanted) {
   return screens.filter(
     (screen) => screen.id === wanted || screen.label.includes(wanted) || screen.kind === wanted,
   );
-}
-
-/**
- * axe 的原始结果压成候选（每条带命中元素、原文与归属）。
- *
- * @param {Awaited<ReturnType<AxeBuilder["analyze"]>>} results `AxeBuilder.analyze()` 的结果
- * @param {string} theme
- * @param {Map<string, string>} regions 命中 target → 归属
- * @returns {Candidate[]}
- */
-function axeCandidates(results, theme, regions) {
-  /** @type {Candidate[]} */
-  const out = [];
-  for (const violation of results.violations ?? []) {
-    for (const node of violation.nodes ?? []) {
-      const target = (node.target ?? []).join(" ");
-      const message = String(node.any?.[0]?.message ?? node.all?.[0]?.message ?? "")
-        .replaceAll(/<[^>]+>/gu, " ")
-        .replaceAll(/\s+/gu, " ")
-        .trim();
-      out.push({
-        contrast: derive.parseContrast(message),
-        help: String(violation.help ?? ""),
-        html: String(node.html ?? "").slice(0, 160),
-        impact: String(violation.impact ?? ""),
-        key: `${String(violation.id)}|${target}`,
-        level: derive.axeLevelOf(String(violation.id ?? ""), message),
-        path: target,
-        reason: message.slice(0, 240),
-        region: regions.get(target) ?? "unknown",
-        rule: `axe:${String(violation.id ?? "")}`,
-        themes: [theme],
-      });
-    }
-  }
-  return out;
-}
-
-/**
- * 跑 axe，并把每条命中的归属查出来。
- *
- * @param {Page} page
- * @param {string} theme
- * @returns {Promise<Candidate[]>}
- */
-async function runAxe(page, theme) {
-  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-  const targets = [];
-  for (const violation of results.violations ?? []) {
-    for (const node of violation.nodes ?? []) {
-      if ((node.target ?? []).every((part) => typeof part === "string")) {
-        targets.push(node.target.join(" "));
-      }
-    }
-  }
-  const described = await page.evaluate(probes.describeTargets, targets);
-  /** @type {Map<string, string>} */
-  const regions = new Map();
-  targets.forEach((target, index) => {
-    regions.set(target, described[index]?.region ?? "unknown");
-  });
-  return axeCandidates(results, theme, regions);
 }
 
 /**
@@ -474,20 +429,23 @@ async function shootFocused(page, step, options, index) {
  *
  * @param {Page} page
  * @param {Plan} plan
- * @param {{ full: boolean, maxTabs: number, root: string, shots: boolean, theme: string }} options
+ * @param {{ forcedColors: boolean, full: boolean, maxTabs: number, reducedMotion: boolean, root: string, shots: boolean, state: string, theme: string }} options
  * @returns {Promise<Omit<Reading, "id" | "kind" | "label">>}
  */
 async function probeScreen(page, plan, options) {
   /** @type {Omit<Reading, "id" | "kind" | "label">} */
   const reading = {
+    forcedColors: null,
     own: [],
     page: null,
     partial: null,
     reason: null,
+    reducedMotion: null,
     scrollers: [],
     shots: {},
     shell: [],
     smallTargets: [],
+    states: [options.state],
     status: "probed",
     style: null,
     tabs: null,
@@ -498,13 +456,20 @@ async function probeScreen(page, plan, options) {
       options.root,
       OUTPUT_DIR,
       "shots",
-      `${slugFor(plan.id)}-${options.theme}.png`,
+      `${slugFor(plan.id)}-${options.state}.png`,
     );
     fs.mkdirSync(path.dirname(shot), { recursive: true });
     await page.screenshot({ path: shot });
-    reading.shots[options.theme] = path.relative(options.root, shot).split(path.sep).join("/");
+    reading.shots[options.state] = path.relative(options.root, shot).split(path.sep).join("/");
   }
-  const findings = await runAxe(page, options.theme);
+  const findings = options.reducedMotion ? [] : await runAxe(page, options.theme);
+  const media = await probeMedia(page, {
+    forcedColors: options.forcedColors,
+    reducedMotion: options.reducedMotion,
+  });
+  findings.push(...media.findings);
+  reading.forcedColors = media.forcedColors;
+  reading.reducedMotion = media.reducedMotion;
   if (options.full) {
     const census = await page.evaluate(probes.censusDom);
     const tabs = await walkFocus(page, options.maxTabs, {
@@ -538,7 +503,14 @@ async function probeScreen(page, plan, options) {
  */
 function mergeInto(target, extra) {
   target.themes = [...new Set([...target.themes, ...extra.themes])];
+  target.states = [...new Set([...target.states, ...extra.states])];
   target.shots = { ...target.shots, ...extra.shots };
+  if (extra.forcedColors) {
+    target.forcedColors = extra.forcedColors;
+  }
+  if (extra.reducedMotion) {
+    target.reducedMotion = extra.reducedMotion;
+  }
   /** @param {Candidate} item */
   const keyOf = (item) => `${String(item.rule)}|${String(item.path)}|${String(item.region)}`;
   for (const item of extra.own) {
@@ -570,14 +542,17 @@ function emptyReading(plan, status, reason) {
     id: plan.id,
     kind: plan.kind,
     label: plan.label,
+    forcedColors: null,
     own: [],
     page: null,
     partial: null,
     reason,
+    reducedMotion: null,
     scrollers: [],
     shots: {},
     shell: [],
     smallTargets: [],
+    states: [],
     status,
     style: null,
     tabs: null,
@@ -607,10 +582,50 @@ function noteFailure(byId, plan, theme, reason, full) {
 }
 
 /**
- * 逐主题、逐屏跑。声明的「运行期到不了」不进浏览器，直接落一条带原因的读数。
+ * 这一跑要探的状态：主题态（第一态做全套）+ 两个可选媒体档（只做各自的读数）。
  *
- * 一个主题开一个浏览器上下文（页内助手随 `addInitScript` 进每一个新文档 —— `goto` 会换文档，
+ * 纯函数，便于单测「旗标解析出来了、但没接到 context 上」这一类失效。
+ *
+ * @param {Pick<ReturnType<typeof parseArgs>, "forcedColors" | "reducedMotion" | "theme">} args
+ * @returns {Array<{ forcedColors: boolean, full: boolean, label: string, reducedMotion: boolean, theme: string }>}
+ */
+export function buildStates(args) {
+  const themes = args.theme === "both" ? ["dark", "light"] : [args.theme];
+  const extraTheme = themes[0] ?? "dark";
+  const states = themes.map((theme, index) => ({
+    forcedColors: false,
+    full: index === 0,
+    label: theme,
+    reducedMotion: false,
+    theme,
+  }));
+  if (args.forcedColors) {
+    states.push({
+      forcedColors: true,
+      full: false,
+      label: "forced-colors",
+      reducedMotion: false,
+      theme: extraTheme,
+    });
+  }
+  if (args.reducedMotion) {
+    states.push({
+      forcedColors: false,
+      full: false,
+      label: "reduced-motion",
+      reducedMotion: true,
+      theme: extraTheme,
+    });
+  }
+  return states;
+}
+
+/**
+ * 逐状态、逐屏跑。声明的「运行期到不了」不进浏览器，直接落一条带原因的读数。
+ *
+ * 一个状态开一个浏览器上下文（页内助手随 `addInitScript` 进每一个新文档 —— `goto` 会换文档，
  * 装一次不够）；几何与焦点跟主题无关，只在第一态读；axe 的对比度随主题变，两态都跑。
+ * 另外两档（`--forced-colors` / `--reduced-motion`）只跑各自的媒体读数与 axe / 截图。
  *
  * @param {Browser} browser
  * @param {Plan[]} plans
@@ -620,7 +635,7 @@ function noteFailure(byId, plan, theme, reason, full) {
  * @returns {Promise<Reading[]>}
  */
 async function runAll(browser, plans, env, args) {
-  const themes = args.theme === "both" ? ["dark", "light"] : [args.theme];
+  const states = buildStates(args);
   /** @type {Map<string, Reading>} */
   const byId = new Map();
   for (const plan of plans) {
@@ -628,10 +643,12 @@ async function runAll(browser, plans, env, args) {
       byId.set(plan.id, emptyReading(plan, "unreachable", plan.unreachable));
     }
   }
-  for (const theme of themes) {
-    // oxlint-disable-next-line no-await-in-loop -- 逐主题**串行**：并开两个浏览器会与 dev server 抢核
+  for (const state of states) {
+    // oxlint-disable-next-line no-await-in-loop -- 逐状态**串行**：并开两个浏览器会与 dev server 抢核
     const context = await browser.newContext({
+      forcedColors: state.forcedColors ? "active" : "none",
       locale: "zh-CN",
+      reducedMotion: state.reducedMotion ? "reduce" : "no-preference",
       viewport: { height: args.height, width: args.width },
     });
     try {
@@ -645,14 +662,14 @@ async function runAll(browser, plans, env, args) {
         } catch {
           /* 隐私模式等场景下写不进去：读到默认态，不当成失败。 */
         }
-      }, theme);
+      }, state.theme);
       // oxlint-disable-next-line no-await-in-loop -- 同上
       const page = await context.newPage();
       for (const plan of plans) {
         if (plan.unreachable !== null) {
           continue;
         }
-        const full = theme === themes[0];
+        const full = state.full;
         try {
           // oxlint-disable-next-line no-await-in-loop -- 逐屏串行：后一屏要复用前一屏已编译好的路由
           const opened = await openScreen(page, env.origin, plan, args.settleMs, {
@@ -662,16 +679,19 @@ async function runAll(browser, plans, env, args) {
             env.onSeed?.(opened.seeded);
           }
           if (!opened.ok) {
-            noteFailure(byId, plan, theme, opened.reason, full);
+            noteFailure(byId, plan, state.label, opened.reason, full);
             continue;
           }
           // oxlint-disable-next-line no-await-in-loop -- 同上
           const reading = await probeScreen(page, plan, {
+            forcedColors: state.forcedColors,
             full,
             maxTabs: args.maxTabs,
+            reducedMotion: state.reducedMotion,
             root: env.root,
             shots: args.shots,
-            theme,
+            state: state.label,
+            theme: state.theme,
           });
           const existing = byId.get(plan.id);
           if (existing) {
@@ -683,7 +703,7 @@ async function runAll(browser, plans, env, args) {
           noteFailure(
             byId,
             plan,
-            theme,
+            state.label,
             error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error),
             full,
           );

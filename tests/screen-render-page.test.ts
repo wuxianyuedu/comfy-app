@@ -19,6 +19,10 @@ import {
   listFocusables,
   readActive,
 } from "../scripts/devtools/screen-render-probes.mjs";
+import {
+  probeForcedColors,
+  probeReducedMotion,
+} from "../scripts/devtools/screen-render-media-probes.mjs";
 import { deriveTruncated, judgeFocus } from "../scripts/devtools/screen-render-derive.mjs";
 
 /**
@@ -164,6 +168,81 @@ describe("真截断：裁了、真放不下、而且不是被收起来的", () =
     expect(census?.interactive.map((item) => item.path)).toContain("button#action");
     expect(census?.scrollers.map((item) => item.path)).toContain("div#scroller");
     expect(census?.page).not.toBeNull();
+  });
+});
+
+describe("高对比度档：前景与有效底色同色 ⇒ 图标 / 文字不可辨", () => {
+  it("同色的图标与文字各算一处；不同的不报；纯色块单独计数", () => {
+    mount(`
+      <main data-slot="sidebar-inset" style="background-color: rgb(9, 9, 9)">
+        <button id="save"><svg id="same" aria-hidden="true" style="color: rgb(9, 9, 9)"><path></path></svg></button>
+        <button id="trash"><svg id="diff" style="color: rgb(20, 20, 20)"><path></path></svg></button>
+        <span id="copy" style="color: rgb(9, 9, 9)">同色文字</span>
+        <div id="swatch" style="background-color: rgb(5, 5, 5)"></div>
+      </main>
+    `);
+    for (const id of ["#same", "#diff", "#copy", "#swatch"]) {
+      show(id);
+    }
+
+    const raw = probeForcedColors();
+    expect(raw?.icons).toBe(2);
+    expect(raw?.indistinguishable).toHaveLength(1);
+    expect(raw?.indistinguishable[0]?.path).toContain("svg#same");
+    expect(raw?.text).toHaveLength(1);
+    expect(raw?.text[0]?.text).toBe("同色文字");
+    expect(raw?.colorOnlyBlocks).toHaveLength(1);
+    expect(raw?.colorOnlyBlocks[0]?.path).toContain("div#swatch");
+  });
+});
+
+describe("减少动效档：仍在跑的动画 / 过渡逐处点名", () => {
+  it("running 的按目标路径给出；隐藏与 aria-hidden 里的跳过", () => {
+    mount(`
+      <main data-slot="sidebar-inset">
+        <div id="spinner"></div>
+        <div aria-hidden="true"><div id="muted"></div></div>
+      </main>
+    `);
+    show("#spinner");
+    show("#muted");
+    const target = document.querySelector("#spinner");
+    const muted = document.querySelector("#muted");
+    const animation = {
+      animationName: "spin",
+      constructor: { name: "CSSAnimation" },
+      effect: {
+        getTiming: () => ({ duration: 1000, iterations: Number.POSITIVE_INFINITY }),
+        target,
+      },
+      playState: "running",
+    };
+    const mutedAnimation = {
+      animationName: "pulse",
+      constructor: { name: "CSSAnimation" },
+      effect: { getTiming: () => ({ duration: 200, iterations: 1 }), target: muted },
+      playState: "running",
+    };
+    const original =
+      typeof document.getAnimations === "function"
+        ? document.getAnimations.bind(document)
+        : () => [];
+    Object.defineProperty(document, "getAnimations", {
+      configurable: true,
+      value: () => [animation, mutedAnimation],
+    });
+    try {
+      const raw = probeReducedMotion();
+      expect(raw?.running).toHaveLength(1);
+      expect(raw?.running[0]?.name).toBe("spin");
+      expect(raw?.running[0]?.infinite).toBe(true);
+      expect(raw?.running[0]?.path).toContain("#spinner");
+    } finally {
+      Object.defineProperty(document, "getAnimations", {
+        configurable: true,
+        value: original,
+      });
+    }
   });
 });
 
