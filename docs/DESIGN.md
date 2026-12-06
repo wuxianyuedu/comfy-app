@@ -78,7 +78,7 @@ typography:
     letterSpacing: 0px
   button-sm:
     fontFamily: "Geist, PingFang SC, Microsoft YaHei, Noto Sans SC, system-ui, sans-serif"
-    fontSize: 12.8px
+    fontSize: 12px
     fontWeight: 500
     lineHeight: 1.25
     letterSpacing: 0px
