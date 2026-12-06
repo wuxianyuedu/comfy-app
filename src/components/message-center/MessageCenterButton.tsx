@@ -34,7 +34,7 @@ export function MessageCenterButton() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`系统消息${unread > 0 ? `，${unread} 条未读` : ""}`}
-        className={`text-2xs relative h-auto gap-1 rounded px-1.5 py-0.5 ${
+        className={`text-2xs relative h-auto min-h-6 gap-1 rounded px-1.5 py-0.5 ${
           open || unread > 0 ? "text-primary" : "text-ink-muted hover:bg-subtle hover:text-ink"
         }`}
         onClick={(event) => {

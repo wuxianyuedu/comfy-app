@@ -3,6 +3,8 @@
 // （应用服务那一格）/ useFps（FPS 归属）/ useSchemaSyncStatus
 // （两个周期源），逐个换桩。
 
+import { readFileSync } from "node:fs";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +19,13 @@ import type { DevServerStatusViewModel } from "./hooks/use-dev-server-status";
 
 const readinessMock = vi.hoisted(() => vi.fn());
 const fpsMock = vi.hoisted(() => vi.fn());
+const schemaSyncMock = vi.hoisted(() =>
+  vi.fn<() => SchemaSyncModule.SchemaSyncStatus>(() => ({
+    phase: "ready",
+    detail: null,
+    canPush: false,
+  })),
+);
 
 vi.mock("./hooks/use-comfy-readiness", () => ({
   useComfyReadiness: readinessMock,
@@ -32,11 +41,7 @@ vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
   const actual = await importOriginal<typeof SchemaSyncModule>();
   return {
     ...actual,
-    useSchemaSyncStatus: (): SchemaSyncModule.SchemaSyncStatus => ({
-      phase: "ready",
-      detail: null,
-      canPush: false,
-    }),
+    useSchemaSyncStatus: schemaSyncMock,
   };
 });
 // 状态栏需要 LogProvider 上下文；这里只关心指标项，换成透传壳。
@@ -404,5 +409,49 @@ describe("BrowserStatusBar 运行目录（ISSUE #5683）", () => {
 
     expect(screen.queryByRole("button", { name: /目录/ })).toBeNull();
     expect(screen.queryByText("目录")).toBeNull();
+  });
+});
+
+describe("BrowserStatusBar 可点目标命中区 ≥24px（#6154）", () => {
+  it("目录 / 安全地址 / 系统消息 / 日志都有 min-h-6", () => {
+    renderBar(
+      viewModel(),
+      60,
+      devServer({
+        checkout: {
+          name: "comfy-app-t3-branch1",
+          root: String.raw`G:\ComfyAPP\comfy-app-t3-branch1`,
+        },
+      }),
+    );
+
+    for (const name of [/目录.*comfy-app-t3-branch1/, /安全/, /系统消息/, /日志面板/]) {
+      const target = screen.getByRole("button", { name });
+      expect(target.className, `${String(name)} 的命中区低于 24px`).toContain("min-h-6");
+    }
+  });
+
+  it("数据库结构两种可点形态（立即同步 / 已同步刷新）都有 min-h-6", () => {
+    schemaSyncMock.mockReturnValue({ phase: "stale", detail: null, canPush: true });
+    renderBar(viewModel(), 60, devServer());
+    expect(
+      screen.getByRole("button", { name: /数据库结构过期.*点击同步/ }).className,
+      "数据库结构过期的同步按钮命中区低于 24px",
+    ).toContain("min-h-6");
+    cleanup();
+
+    schemaSyncMock.mockReturnValue({ phase: "synced", detail: null, canPush: true });
+    renderBar(viewModel(), 60, devServer());
+    expect(
+      screen.getByRole("button", { name: /数据库已同步.*点此刷新/ }).className,
+      "数据库已同步的刷新按钮命中区低于 24px",
+    ).toContain("min-h-6");
+  });
+
+  /* 反馈按钮在本用例里被全局桩（见文件头），读源码钉同一个形态；它的点击行为
+   * 有 FeedbackDialog 的独立用例。 */
+  it("反馈按钮源码带 min-h-6", () => {
+    const feedback = readFileSync("src/components/feedback/FeedbackButton.tsx", "utf8");
+    expect(feedback).toContain("min-h-6");
   });
 });
