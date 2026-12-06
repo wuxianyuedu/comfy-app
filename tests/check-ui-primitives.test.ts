@@ -5396,7 +5396,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   test("P83 只管屏级标题：h2 / h3 的多档微排版不入本条", ({ repo }) => {
     /* 区块级标题刻意保留几档微排版，并成一档会压平层次；判据越界就会
      * 逼下一个人拆掉合理的排版去迎合机器。字号样本用已有档 `text-xs`：
-     * P89 硬闸拦字面 `text-[Npx]`，拿一枚字面量当样本这行源码自己就会红
+     * P89 硬闸拦字面 `text-[ Npx ]`，拿一枚字面量当样本这行源码自己就会红
      *（Tailwind 的源扫描连 `tests/**` 一起读，口径见 03 §3.6.2）。 */
     repo.write(
       "src/components/studio/P83Sections.tsx",
