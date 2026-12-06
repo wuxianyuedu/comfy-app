@@ -3,13 +3,13 @@
   "duties": [
     {
       "id": "screen-audit",
-      "name": "逐界面设计审计（按屏读数 + §3.16.2 评审项候选）",
+      "name": "逐界面设计审计（按屏读数 + §3.16.2 评审项候选 + 文案一致性候选）",
       "notInHook": "按「屏」分组要扫全量视图层文件，且产出是**待人确认的候选**（规范 §3.16.2 写明那几条按文件数判必然误报）—— 做成硬闸只会把误报变成噪音",
       "fact": {
         "kind": "on-demand-ledger",
         "script": "screen-audit.cjs"
       },
-      "executor": "按需召唤 `pnpm design:audit`（= node scripts/gates/screen-audit.cjs；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 改完一屏界面后复核那几屏的读数；② 全界面体检并逐屏提单（提单前逐条读代码确认候选，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts。"
+      "executor": "按需召唤 `pnpm design:audit`（= node scripts/gates/screen-audit.cjs；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 改完一屏界面后复核那几屏的读数；② 全界面体检并逐屏提单（提单前逐条读代码确认候选，候选不是判决）。文案那一节（#6169）按 `docs/PRODUCT.md` 的「界面文案词表」扫 `src` 下生产 `.tsx`，命中禁用变体即给候选（词表坏了退 2）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts 与 tests/screen-audit-copy.test.ts。"
     },
     {
       "id": "screen-audit-render",

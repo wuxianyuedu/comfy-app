@@ -35,7 +35,9 @@ pnpm design:audit --screen assets    # 只看某一屏（视图 id 或中文名�
 pnpm design:audit --json             # 结构化输出（给别处消费）
 ```
 
-它把上面那几把尺按**屏**归并，并给 §3.16.2 第 7–11 条各一条逐处探针。
+它把上面那几把尺按**屏**归并，并给 §3.16.2 第 7–11 条各一条逐处探针；
+第 12 条（文案一致性）按 `docs/PRODUCT.md` 的「界面文案词表」扫全仓生产 `.tsx`，
+命中禁用变体（如「新建画布项目」/「新建创作」）即给候选。
 **候选不是判决**：命中项必须逐条读代码确认后才写进单子 —— 探针给的是
 「这一处值得人看一眼」，不是「这一处错了」。
 
@@ -77,9 +79,9 @@ Tab 走过去看不看得见焦点环、文字截没截、页面横没横向溢�
 
 ## 没有机器判据的那几条（规范本体在 03 §3.16.2）
 
-`polish` 与 `audit` 里都要过一遍、但**刻意不做成门禁**的是 §3.16.2 的第 7–11 条：
-长文本看全途径、空/错/载三句话、焦点环可见、触控目标尺寸、图标体系。判据口径与
-「为什么按文件数判必然误报」的实测读数写在那五条里，这里不另立第二份口径 ——
+`polish` 与 `audit` 里都要过一遍、但**刻意不做成门禁**的是 §3.16.2 的第 7–12 条：
+长文本看全途径、空/错/载三句话、焦点环可见、触控目标尺寸、图标体系、文案一致性。判据口径与
+「为什么按文件数判必然误报」的实测读数写在那几条里，这里不另立第二份口径 ——
 评审时逐屏走一遍，结论按 §3.16.3 的 P 级写进 PR 描述。
 
 ## 收尾（改完必须跑，缺一条 PR 不算完）
@@ -89,6 +91,7 @@ node scripts/gates/check-visual-rhythm.cjs
 node scripts/gates/check-design-slop.cjs
 node scripts/gates/check-motion-contract.cjs
 node scripts/gates/check-theme-colors.cjs
+pnpm design:audit              # 改过界面文案时：按 PRODUCT.md 词表看同义变体候选
 pnpm ui:primitives
 pnpm exec tsc --noEmit
 ```
