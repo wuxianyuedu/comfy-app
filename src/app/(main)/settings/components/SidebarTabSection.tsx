@@ -211,7 +211,7 @@ function Choice<T extends string>({
           nativeButton
           render={
             <Button
-              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
+              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
               size="sm"
               variant="ghost"
             />

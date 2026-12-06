@@ -393,7 +393,6 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
     characterPortrait,
     characterPortraitActions,
     characters,
-    clipDoneCount,
     closeScriptEditor,
     generateShot,
     generating,
@@ -546,9 +545,8 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
           <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-ink u-title">视频工具</h3>
-              <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
-                片段 {clipDoneCount}/{shots.length}
-              </span>
+              {/* 片段进度只在正文报一次（VideoStudio 里那行，与主操作同区）；
+                  这里不再写第二份同一个数（#6108，照生图 stage 的先例）。 */}
             </div>
             <StageBoundary label="视频工具">
               <LazyVideoStudio

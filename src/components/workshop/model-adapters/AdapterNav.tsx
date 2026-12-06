@@ -220,7 +220,7 @@ export function AdapterNav({
                           <span
                             className={cn(
                               "text-2xs shrink-0",
-                              active ? "text-primary/70" : "text-ink-fainter",
+                              active ? "text-primary-strong/70" : "text-ink-fainter",
                             )}
                           >
                             {modeCount} 个模式
@@ -240,7 +240,7 @@ export function AdapterNav({
                           <span
                             className={cn(
                               "text-2xs flex shrink-0 items-center gap-1",
-                              active ? "text-primary/70" : "text-ink-fainter",
+                              active ? "text-primary-strong/70" : "text-ink-fainter",
                             )}
                           >
                             {configured.official && <span>官方</span>}

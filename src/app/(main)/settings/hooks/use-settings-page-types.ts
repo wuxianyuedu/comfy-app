@@ -181,6 +181,8 @@ export type SettingsPageController = {
   dbStudioStatusError: string | null;
   dbStudioStopping: boolean;
   dismissFlash: () => void;
+  /** 手动关掉保存失败提示。 */
+  dismissSaveError: () => void;
   /** 两份草稿；为 null 表示查询还没回来 —— 容器据此走降级 UI，
    *  收窄后传给视图的 controller 里它就是非空的。 */
   drafts: SettingsPageDrafts | null;
@@ -229,6 +231,10 @@ export type SettingsPageController = {
   retryBackupList: () => void;
   /** 重新查询 Drizzle Studio 状态。 */
   retryDbStudioStatus: () => void;
+  /** 重试当前 LLM / 偏好草稿的落库。 */
+  retrySave: () => void;
+  /** 保存失败原因（常驻；null = 没有未处理的保存失败）。 */
+  saveError: string | null;
   saveLlm: () => Promise<void>;
   /**
    * 偏好落库（即时自动保存的失焦/提交出口，成功静默、仅报错提示）。

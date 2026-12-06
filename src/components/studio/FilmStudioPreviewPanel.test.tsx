@@ -1,8 +1,8 @@
 // 成片预览面板的**知情交付**判据（ISSUE #4609）：部分镜头失败的影片照样合成出片
 // （DONE），预览区必须露出「N 镜失败，已用其余 M 镜合成」；全部成功与生成中都不许出现。
 
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { FilmStudioPreviewPanel, type FilmStudioPreviewPanelProps } from "./FilmStudioPreviewPanel";
 import { FILM_SIZE, type Film } from "./film-studio-config";
@@ -38,6 +38,22 @@ function controllerWith(film: Film | null): PreviewController {
 }
 
 afterEach(cleanup);
+
+describe("FilmStudioPreviewPanel — 空成片不再是一整块空白画布（#6104）", () => {
+  it("无成片且不在跑：给标题 + 说明 + 导出动作；禁用时按钮不可点", () => {
+    const onExport = vi.fn();
+    const c = controllerWith(null);
+    const { rerender } = render(<FilmStudioPreviewPanel c={c} onExport={onExport} />);
+    expect(screen.getByText("还没有成片")).toBeInTheDocument();
+    expect(screen.getByText(/先在右栏确认视频工作流/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "导出成片" }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+
+    rerender(<FilmStudioPreviewPanel c={c} exportDisabled onExport={onExport} />);
+    expect(screen.getByText(/先在右栏选择视频工作流/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "导出成片" })).toBeDisabled();
+  });
+});
 
 describe("FilmStudioPreviewPanel — 部分镜头失败的知情提示（#4609）", () => {
   it("DONE 且有失败镜头：露出「N 镜失败，已用其余 M 镜合成」", () => {

@@ -50,7 +50,7 @@ export function AppUpdateSection({
             <p
               className={`mb-4 rounded-lg border px-3 py-2 text-sm ${
                 c.appUpdate.available
-                  ? "border-primary/40 bg-primary/5 text-primary"
+                  ? "border-primary/40 bg-primary/5 text-primary-strong"
                   : "border-border bg-surface-row text-ink/80"
               }`}
             >

@@ -132,7 +132,20 @@ export function FilmStudio() {
 
         {/* ═══ 中：预览 + 时间线 ═══ */}
         <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden p-5 pb-3">
-          <FilmStudioPreviewPanel c={c} />
+          <FilmStudioPreviewPanel
+            c={c}
+            exportDisabled={
+              c.loading ||
+              !c.videoWorkflowId ||
+              (c.shotSource === "project" &&
+                (c.activeProjectId === null ||
+                  c.activeProjectId === "" ||
+                  c.projectShotCount === 0))
+            }
+            onExport={() => {
+              void (c.shotSource === "project" ? c.createFromProject() : c.create());
+            }}
+          />
           <FilmStudioTimeline bgmName={c.bgmName} />
         </main>
 

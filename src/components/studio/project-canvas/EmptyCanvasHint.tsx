@@ -69,7 +69,7 @@ export function EmptyCanvasHint({ loading, onAddNode }: EmptyCanvasHintProps) {
             }}
           />
         </div>
-        <p className="text-ink-bright mt-4 text-[15px] font-semibold">这是一个还没有节点的画布</p>
+        <p className="text-ink-bright mt-4 text-sm font-semibold">这是一个还没有节点的画布</p>
         <p className="text-ink-soft mt-2 text-xs leading-relaxed">
           新建项目或清空画布后，画布都会从这一步开始。
         </p>

@@ -44,6 +44,7 @@ import {
   describeRiskyChanges,
   describeSpawnFailure,
   pendingStatements,
+  preservingPlan,
   pushSchema,
 } from "./db-push-core.mjs";
 import { pnpmCli, spawnSettled } from "../ci/ci-install-deps.mjs";
@@ -167,14 +168,22 @@ function syncSchema() {
   const probe = pushSchema(root, { force: false, verifyConvergence: false });
   const pending = pendingStatements(probe.firstOutput);
   if (pending.length > 0 && !canAutoApply(pending)) {
+    const preserving = preservingPlan(pending);
     fail(
       [
         "这批 schema 变更含会丢数据的语句，db:push 不替你执行：",
         ...describeRiskyChanges(pending).map((line) => `  · ${line}`),
         "",
         "常见成因（ISSUE #5103）：新列写成 `.default(0)` 时 drizzle-kit 0.31 会",
-        "把它当「没有默认值」，生成 `delete from <表>;` 的清表计划。新增 NOT NULL",
-        "列请走 `pnpm db:generate` + `pnpm db:migrate`，先审阅生成的 SQL 再应用。",
+        "把它当「没有默认值」，生成 `delete from <表>;` 的清表计划。",
+        ...(preserving === null
+          ? [
+              "新增 NOT NULL 列请走 `pnpm db:generate` + `pnpm db:migrate`，先审阅生成的 SQL 再应用。",
+            ]
+          : [
+              "这一批可按保数据口径收敛：先执行下面的等价 ADD（跳过清表），再重跑 `pnpm db:push`。",
+              ...preserving.map((item) => `  ${item.alter}`),
+            ]),
         "确认过可以丢这些数据时，手工跑 `pnpm exec drizzle-kit push --force`。",
         "",
         "drizzle 的完整语句清单：",

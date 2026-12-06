@@ -90,9 +90,9 @@ describe("尺寸控件的两类表达", () => {
     renderSize(1856, 1088);
     expect(screen.getByText("自定义")).toBeTruthy();
     /* 限定在步进器里查（同一块控件还有宽/高两个 NumberField，它们的步进按钮
-     *  title 长得一样），且不锁死步进量 —— 那是 `MegapixelStepper` 自己的决定。 */
+     *  可访问名长得一样），且不锁死步进量 —— 那是 `MegapixelStepper` 自己的决定。 */
     const stepper = within(screen.getByTestId("megapixel-stepper"));
-    expect(stepper.getByTitle(/^增加 /)).toBeTruthy();
-    expect(stepper.getByTitle(/^减少 /)).toBeTruthy();
+    expect(stepper.getByRole("button", { name: /^增加 / })).toBeTruthy();
+    expect(stepper.getByRole("button", { name: /^减少 / })).toBeTruthy();
   });
 });

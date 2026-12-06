@@ -12,7 +12,7 @@ export function ParamOwnerTag({ label }: { label?: string }) {
   return (
     <Hint label={`该参数是对外参数「${label}」的落点`}>
       <span
-        className="border-primary/30 bg-primary/10 text-primary-strong shrink-0 rounded-[3px] border px-1.5 py-px text-[9.5px] font-medium"
+        className="border-primary/30 bg-primary/10 text-primary-strong text-3xs shrink-0 rounded-[3px] border px-1.5 py-px font-medium"
         data-testid="wflib-param-owner"
       >
         {label}

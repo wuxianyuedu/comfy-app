@@ -9,6 +9,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useDebouncedLoader } from "~/components/ui/use-debounced-loader";
+import {
+  copyFailureText,
+  useCopyFeedback,
+  type CopyController,
+} from "~/components/ui/use-copy-feedback";
 
 import { vanillaApi } from "~/trpc/vanilla";
 import {
@@ -39,6 +44,7 @@ import {
   findPreset,
   SCENE_PRESETS,
 } from "../style-presets";
+import { deriveStyleSlug, type StyleDirection, type StylePurpose } from "../style-draft";
 
 /** 一条可用画风（skill 行的 UI 视图；tags 从 JSON 字符串解回）。 */
 export type StyleItem = {
@@ -62,22 +68,24 @@ export type StyleResult = {
   url?: string;
 };
 
-/** 新建画风表单的字段。 */
+/** 新建画风表单的字段（标识不在这里：由用途与名称派生，见 style-draft）。 */
 export type NewStyleDraft = {
   description: string;
+  direction: StyleDirection;
   name: string;
   negativePrompt: string;
   promptTemplate: string;
-  slug: string;
+  purpose: StylePurpose;
   tags: string;
 };
 
 const EMPTY_DRAFT: NewStyleDraft = {
   description: "",
+  direction: "anime",
   name: "",
   negativePrompt: "",
   promptTemplate: "",
-  slug: "",
+  purpose: "character",
   tags: "",
 };
 
@@ -213,12 +221,14 @@ export function useStyleLibrary() {
 
   const createStyle = useCallback(async (): Promise<boolean> => {
     const name = draft.name.trim();
-    const slug = draft.slug.trim();
     const promptTemplate = draft.promptTemplate.trim();
-    if (name === "" || slug === "" || promptTemplate === "") {
-      setCreateError("名字、标识与画风提示词描述都要填");
+    if (name === "" || promptTemplate === "") {
+      setCreateError("名字与画风提示词描述都要填");
       return false;
     }
+    /* 标识是系统的内部键：由用途与名称派生，用户不再手填（#6107）；
+     * 正则校验仍留在系统侧，派生器保证形状但这里不信任调用方。 */
+    const slug = deriveStyleSlug(draft.purpose, name);
     if (!/^[a-z0-9-]+$/.test(slug)) {
       setCreateError("标识只允许小写字母、数字与连字符");
       return false;
@@ -334,6 +344,84 @@ export function useStyleLibrary() {
     }
   }, [catalog, modelSelection.model, patchResult, preview, selection, styles]);
 
+  /* 拼好的基础提示词是本屏主角，也常被拿去别处用 ⇒ 给复制出口（#6109）。
+     成败反馈走行内一句：成功不冒充错误色，失败说清可复制物在哪。 */
+  const [copyFeedback, setCopyFeedback] = useState("");
+  const copyPreview: CopyController = useCopyFeedback({
+    onFailure: () => {
+      setCopyFeedback(copyFailureText("提示词"));
+    },
+    onSuccess: () => {
+      setCopyFeedback("已复制提示词");
+    },
+  });
+
+  /** 只重跑一条画风（失败卡上的「按同配方重试」）：不碰其它格结果。 */
+  const retryOne = useCallback(
+    async (slug: string): Promise<void> => {
+      if (generating) {
+        return;
+      }
+      const style = styles.find((item) => item.slug === slug);
+      if (style === undefined) {
+        return;
+      }
+      if (preview.trim() === "") {
+        setNotice("先写提示词，或选一个角色 / 场景");
+        return;
+      }
+      const candidate = catalog.resolveCandidate(modelSelection.model);
+      if (candidate === null) {
+        setNotice("先选一个支持文生图（T2I）的模型");
+        return;
+      }
+      const prompt = applyStyleTemplate(preview, style.promptTemplate);
+      const negative = composeNegativePrompt(BASE_NEGATIVE, style.negativePrompt);
+      const workflowId = workflowIdFromCandidateValue(modelSelection.model);
+      cancelled.current.delete(slug);
+      setNotice("");
+      setGenerating(true);
+      patchResult(slug, { status: "pending" });
+      try {
+        let url: string;
+        let taskId: string | undefined;
+        if (workflowId === "") {
+          url = await apiGenerateImage({ mode: "T2I", model: candidate.name, negative, prompt });
+        } else {
+          const built = await buildLibraryWorkflowInput(workflowId, {
+            negativePrompt: negative,
+            prompt,
+          });
+          taskId = await startLocalGenerate(built.input);
+          if (cancelled.current.has(slug)) {
+            return;
+          }
+          patchResult(slug, { status: "pending", taskId });
+          url = await observeLibraryImageTask(taskId, (id, dispose) => {
+            disposers.current.set(id, dispose);
+          });
+        }
+        if (cancelled.current.has(slug)) {
+          return;
+        }
+        patchResult(slug, {
+          ...(taskId === undefined
+            ? { modelName: candidate.name, negativePrompt: negative, prompt }
+            : { taskId }),
+          status: "done",
+          url,
+        });
+      } catch (error) {
+        if (!cancelled.current.has(slug) && !(error instanceof LibraryTaskCancelledError)) {
+          patchResult(slug, { error: errorMessage(error), status: "failed" });
+        }
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [catalog, generating, modelSelection.model, patchResult, preview, styles],
+  );
+
   /** 单条取消：只对本地工作流通道生效（远端通道没有 task 行）。 */
   const cancelOne = useCallback(
     async (slug: string): Promise<void> => {
@@ -371,6 +459,8 @@ export function useStyleLibrary() {
     catalog,
     characterId,
     clearAll,
+    copyFeedback,
+    copyPreview,
     createError,
     createStyle,
     creating,
@@ -385,6 +475,7 @@ export function useStyleLibrary() {
     preview,
     reload,
     results,
+    retryOne,
     sceneId,
     search,
     selectAll,

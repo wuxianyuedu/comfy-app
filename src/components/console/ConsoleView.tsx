@@ -110,7 +110,7 @@ export function ConsoleView() {
                 value={c.command}
                 {...enter}
                 aria-label="要执行的命令"
-                className={cn("h-8 font-mono text-[12.5px]", "disabled:opacity-70")}
+                className={cn("h-8 font-mono text-xs", "disabled:opacity-70")}
                 disabled={running}
                 maxLength={c.maxCommandChars}
                 placeholder={

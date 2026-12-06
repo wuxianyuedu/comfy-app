@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   const cancelOne = vi.fn();
   const toggleStyle = vi.fn();
   const generate = vi.fn();
+  const retryOne = vi.fn();
   const setSearch = vi.fn();
   const controller = {
     cancelOne,
@@ -22,15 +23,18 @@ const mocks = vi.hoisted(() => {
     },
     characterId: "silver-mage",
     clearAll: vi.fn(),
+    copyFeedback: "",
+    copyPreview: vi.fn(),
     createError: "",
     createStyle: vi.fn(),
     creating: false,
     draft: {
       description: "",
+      direction: "anime",
       name: "",
       negativePrompt: "",
       promptTemplate: "",
-      slug: "",
+      purpose: "character",
       tags: "",
     },
     draftOpen: false,
@@ -43,6 +47,7 @@ const mocks = vi.hoisted(() => {
     preview: "a girl, sakura",
     reload: vi.fn(),
     results: {},
+    retryOne,
     sceneId: "sakura-tree",
     search: "",
     selectAll: vi.fn(),
@@ -73,7 +78,7 @@ const mocks = vi.hoisted(() => {
     toggleStyle,
     userPrompt: "a girl",
   };
-  return { cancelOne, controller, generate, setSearch, toggleStyle };
+  return { cancelOne, controller, generate, retryOne, setSearch, toggleStyle };
 });
 
 vi.mock("./hooks/use-style-library", () => ({ useStyleLibrary: () => mocks.controller }));
@@ -154,7 +159,7 @@ describe("风格库视图（ISSUE #5069）", () => {
     expect(screen.getAllByText("日系动漫插画").length).toBeGreaterThan(0);
     expect(screen.getAllByText("油画厚涂写实").length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByLabelText("选择画风：油画厚涂写实"));
+    fireEvent.click(screen.getByRole("button", { name: /油画厚涂写实/ }));
     expect(mocks.toggleStyle).toHaveBeenCalledWith("oil-painting");
 
     fireEvent.change(screen.getByLabelText("搜索画风提示词"), { target: { value: "动漫" } });
@@ -177,6 +182,16 @@ describe("风格库视图（ISSUE #5069）", () => {
     const remote = screen.getByLabelText("取消生成：油画厚涂写实");
     expect(remote.hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("远端通道不可取消")).toBeTruthy();
+  });
+
+  it("失败卡「按同配方重试」只重跑那一格（#6113）", () => {
+    mocks.controller.results = {
+      "anime-illustration": { error: "超时", status: "failed" },
+    };
+    render(<StyleLibrary />);
+    fireEvent.click(screen.getByRole("button", { name: /按同配方重试/ }));
+    expect(mocks.retryOne).toHaveBeenCalledWith("anime-illustration");
+    expect(mocks.generate).not.toHaveBeenCalled();
   });
 
   it("成品卡可加入资产库：本地带 taskId，远端带 URL（#5114）", () => {
@@ -226,7 +241,7 @@ describe("风格库视图（ISSUE #5069）", () => {
 
   it("画风名可看全文，「全选 / 清空」命中区达到 24px（#5932）", () => {
     render(<StyleLibrary />);
-    const name = screen.getByLabelText("选择画风：日系动漫插画").querySelector("span");
+    const name = screen.getByRole("button", { name: /日系动漫插画/ }).querySelector("span");
     expect(name?.tagName).toBe("SPAN");
     expect(name?.className).toContain("truncate");
 
@@ -235,5 +250,27 @@ describe("风格库视图（ISSUE #5069）", () => {
       expect(button.className).toContain("h-6");
       expect(button.className).not.toContain("h-auto");
     }
+  });
+
+  it("新建画风第一步只问元信息：没有手填标识、也没有六格一次摆开（#6107）", () => {
+    mocks.controller.draftOpen = true;
+    render(<StyleLibrary />);
+
+    /* 第一屏：用途 / 方向两题 + 「下一步」，没有任何文本输入。 */
+    expect(screen.getByRole("radiogroup", { name: "画风用途" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "风格方向" })).toBeTruthy();
+    expect(screen.queryByText("画风标识")).toBeNull();
+    expect(screen.queryByText("画风名字")).toBeNull();
+    expect(screen.queryByText("画风提示词描述")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "下一步：填写细节" }));
+    /* 第二屏：名称 / 说明 / 提示词 / 负向词 / 标签，仍然没有「画风标识」这一格。 */
+    expect(screen.getByText("画风名字")).toBeTruthy();
+    expect(screen.getByText("画风提示词描述")).toBeTruthy();
+    expect(screen.queryByText("画风标识")).toBeNull();
+    expect(screen.getByText(/画风标识由「用途 \+ 名字」自动生成/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "← 上一步" }));
+    expect(screen.getByRole("radiogroup", { name: "画风用途" })).toBeTruthy();
   });
 });

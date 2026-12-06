@@ -21,7 +21,7 @@ import { OverlaysSection } from "~/components/ui/ui-kit-gallery-overlays";
 import { PrimitivesOverviewSection } from "~/components/ui/ui-kit-gallery-primitives";
 import { StatusSection } from "~/components/ui/ui-kit-gallery-status";
 import { TokenWall } from "~/components/ui/ui-kit-gallery-tokens";
-import { cn } from "~/lib/utils";
+import { DocumentFrame } from "~/components/studio/ViewContainer";
 
 /**
  * UI 控件总览（`/ui-kit`，ISSUE #3525）—— 把项目里全部可视化基元摆到同一屏。
@@ -38,8 +38,8 @@ import { cn } from "~/lib/utils";
  * 滚动容器（ISSUE #3798）：这一屏挂在两个地方 —— 工作区视图页签（外层内容列是
  * `overflow-hidden`）与独立路由 `/ui-kit`。两处都不会「由父级替它滚」，所以根节点
  * 必须是自己那根滚动条；否则基元一多就被外层裁掉，滚轮无处可滚、下半屏永远看不到。
- * 高度与 `SettingsView` 同形：页签里由外层给 `h-full`（`fillHeight`），独立路由走
- * 外壳自己的视口档 —— 一份实现，两个挂载点各只负责「多高」。
+ * #6108 起交给 `DocumentFrame`（文档型视图统一容器）：页签里外层给 `h-full`，
+ * 独立路由在页面里套 `APP_VIEWPORT_HEIGHT_CLASS` —— 一份实现，两个挂载点各只负责「多高」。
  */
 
 /** 主题开关：明暗两态一键翻面。 */
@@ -73,7 +73,7 @@ function ThemeToggle() {
   );
 }
 
-export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
+export function UIKitGallery() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeId, setActiveId] = useState<UiKitCategoryId>(CATEGORY_IDS.tokens);
   const sectionIds = useMemo(() => UI_KIT_CATEGORIES.map((category) => category.id), []);
@@ -83,14 +83,14 @@ export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
     activeId,
     onActiveChange: setActiveId,
   });
+  /* 文档型视图的统一容器（#6108）：宽度档与滚动锚由 `DocumentView` 给，
+   * 不再自己写 `max-w-6xl` + 视口高度字面量。 */
   return (
-    <div
-      className={cn(
-        "custom-scrollbar mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-y-auto px-6 py-6",
-        fillHeight === true ? "h-full" : "h-[calc(100vh-var(--toolbar-height,48px))]",
-      )}
-      data-slot="ui-kit-scroll"
-      ref={scrollRef}
+    <DocumentFrame
+      className="flex flex-col gap-6 px-6 py-6"
+      scrollClassName="custom-scrollbar"
+      scrollRef={scrollRef}
+      width="wide"
     >
       {/* ISSUE #4125：大标题去掉 —— 顶栏（工作区页签 / 独立路由面包屑）已经在说
           「UI 控件总览」，页头再摆一个可见 h1 就是同一屏名两遍。改为 srTitle：
@@ -138,6 +138,6 @@ export function UIKitGallery({ fillHeight }: { fillHeight?: boolean }) {
           </div>
         </div>
       </div>
-    </div>
+    </DocumentFrame>
   );
 }

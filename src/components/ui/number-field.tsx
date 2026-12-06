@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { fixed } from "~/lib/number-format";
 
@@ -92,22 +93,23 @@ export function NumberField({
         disabled ? "pointer-events-none opacity-40" : ""
       } ${className ?? ""}`}
     >
-      <Button
-        /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
-           现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
-           「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
-           `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
-        className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
-        disabled={disabled || value <= min}
-        onMouseDown={(event) => {
-          event.preventDefault();
-          decr();
-        }}
-        title={`减少 ${step}`}
-        variant="ghost"
-      >
-        <Minus data-icon="inline-start" size={12} strokeWidth={2.5} />
-      </Button>
+      <Hint accessibleName label={`减少 ${step}`}>
+        <Button
+          /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
+             现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
+             「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
+             `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
+          className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
+          disabled={disabled || value <= min}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            decr();
+          }}
+          variant="ghost"
+        >
+          <Minus data-icon="inline-start" size={12} strokeWidth={2.5} />
+        </Button>
+      </Hint>
       {/* 数值**默认居中**（ISSUE #3948）：步进器两侧各有一颗按钮，数值夹在中间时
           居中读起来更稳；「要一列数字对齐读」的参数行传 `align="left"`。 */}
       <input
@@ -148,22 +150,23 @@ export function NumberField({
         }`}
         disabled={disabled}
       />
-      <Button
-        /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
-           现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
-           「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
-           `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
-        className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
-        disabled={disabled || value >= max}
-        onMouseDown={(event) => {
-          event.preventDefault();
-          incr();
-        }}
-        title={`增加 ${step}`}
-        variant="ghost"
-      >
-        <Plus data-icon="inline-start" size={12} strokeWidth={2.5} />
-      </Button>
+      <Hint accessibleName label={`增加 ${step}`}>
+        <Button
+          /* 按钮**定宽**（`w-6`），不用 `size-6`：`size-6` 同时钉死高度，而步进器
+             现在是有刻度的 `h-7`，定高会让按钮缩在中间、与容器上下缘各空 1px，
+             「＋」看起来就像偏了位置（ISSUE #5665）。宽度仍必须是定值 ——
+             `Button` 基类带 `shrink-0`，宽了它会顶出容器、窄了会挤掉输入区。 */
+          className="text-ink-muted hover:text-ink-bright active:text-ink h-full w-6 shrink-0 rounded-none px-0 hover:bg-transparent dark:hover:bg-transparent"
+          disabled={disabled || value >= max}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            incr();
+          }}
+          variant="ghost"
+        >
+          <Plus data-icon="inline-start" size={12} strokeWidth={2.5} />
+        </Button>
+      </Hint>
     </div>
   );
 }

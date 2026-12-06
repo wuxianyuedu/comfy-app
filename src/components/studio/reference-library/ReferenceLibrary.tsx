@@ -170,7 +170,10 @@ export function ReferenceLibrary() {
                       src={item.localPath}
                     />
                   </div>
-                  <TruncatedText className="text-ink-faint text-2xs truncate">
+                  {/* 素材名是这张卡唯一的身份文本，按「本屏主角」给档
+                      （14px + strong + medium，与资产库同类卡一致）；
+                      下方槽位按钮保持 text-2xs，形成字号阶梯（#6109）。 */}
+                  <TruncatedText className="text-ink-strong truncate text-sm font-medium">
                     {item.name}
                   </TruncatedText>
                   <div className="flex gap-1">
@@ -198,9 +201,9 @@ export function ReferenceLibrary() {
               上一页
             </Button>
             <span className="text-ink-faint text-xs">
-              第 {c.page + 1} 页 · 本页 {c.total} 条
+              第 {c.page + 1} / {c.totalPages} 页 · 共 {c.total} 条
             </span>
-            <Button disabled={c.total < 60} onClick={c.nextPage} size="xs" variant="outline">
+            <Button disabled={!c.hasMore} onClick={c.nextPage} size="xs" variant="outline">
               下一页
             </Button>
           </div>

@@ -12,6 +12,7 @@ import { ChevronDown } from "lucide-react";
 import React, { useMemo } from "react";
 
 import { cn } from "~/lib/utils";
+import { Hint } from "~/components/ui/hint";
 import { useOverlayBoundary } from "~/components/ui/use-overlay-boundary";
 
 type SelectMenuGroup = {
@@ -49,7 +50,8 @@ type SelectMenuProps = {
   groups?: Array<SelectMenuGroup>;
   /**
    * a11y 转发口 · 挂在 Trigger（真正可交互的按钮元素）上。`<FormField>` 的 render prop 会 spread `{ id, "aria-describedby", "aria-invalid" }` 给控件、`<label htmlFor>` 也靠 `id` 关联。
-   * 此前调用点用原生 `<select>` 天然吃这些属性、迁 SelectMenu 需要显式开这一层；`title` 也一并转（不推荐用它替代 Tooltip · 存量调用点保留行为）。
+   * 此前调用点用原生 `<select>` 天然吃这些属性、迁 SelectMenu 需要显式开这一层；`title`
+   * 保留为调用点 API，但**不再落到 DOM** —— 本件用 `<Hint>` 包住 Trigger（ISSUE #6117）。
    */
   id?: string;
   /** 选项值 → 显示文案的映射；缺省时回退到原始值。 */
@@ -170,26 +172,27 @@ export function SelectMenu({
        * 时 trigger 显示 placeholder）。 */
       value={value || null}
     >
-      <SelectPrimitive.Trigger
-        aria-describedby={ariaDescribedby}
-        aria-invalid={ariaInvalid}
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledby}
-        className={cn(TRIGGER_BASE, fullWidth && "w-full", className)}
-        id={id}
-        title={title}
-      >
-        <SelectPrimitive.Value className="flex min-w-0 flex-1 items-center truncate">
-          {display}
-        </SelectPrimitive.Value>
-        <ChevronDown
-          className={cn(
-            /* 与旧实现同款：12×12 自绘箭头 + open 时旋转 180°；
-             * `group` 挂在 Trigger 上、这里靠 `group-data-[open]:` 反应。 */
-            "text-ink-muted size-3 shrink-0 transition-transform group-data-open:rotate-180",
-          )}
-        />
-      </SelectPrimitive.Trigger>
+      <Hint label={title}>
+        <SelectPrimitive.Trigger
+          aria-describedby={ariaDescribedby}
+          aria-invalid={ariaInvalid}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledby}
+          className={cn(TRIGGER_BASE, fullWidth && "w-full", className)}
+          id={id}
+        >
+          <SelectPrimitive.Value className="flex min-w-0 flex-1 items-center truncate">
+            {display}
+          </SelectPrimitive.Value>
+          <ChevronDown
+            className={cn(
+              /* 与旧实现同款：12×12 自绘箭头 + open 时旋转 180°；
+               * `group` 挂在 Trigger 上、这里靠 `group-data-[open]:` 反应。 */
+              "text-ink-muted size-3 shrink-0 transition-transform group-data-open:rotate-180",
+            )}
+          />
+        </SelectPrimitive.Trigger>
+      </Hint>
 
       <SelectPrimitive.Portal>
         <SelectPrimitive.Positioner

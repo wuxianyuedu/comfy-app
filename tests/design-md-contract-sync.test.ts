@@ -196,10 +196,10 @@ describe("docs/DESIGN.md 的 Colors 表与两态取值", () => {
 
   it("负控制：浅档写对、深档写错时只报深档那一格", () => {
     const fixture =
-      "| 弱文字 | `--color-ink-muted` | `#6b6b76` | `#000000` | x |\n" +
+      "| 弱文字 | `--color-ink-muted` | `#5c5c66` | `#000000` | x |\n" +
       "| 表头 | -- | -- | -- | -- |\n";
     const rows = collectHexRows(fixture);
-    expect(rows).toEqual([{ token: "--color-ink-muted", light: "#6b6b76", dark: "#000000" }]);
+    expect(rows).toEqual([{ token: "--color-ink-muted", light: "#5c5c66", dark: "#000000" }]);
     const bad = findHexMismatch(rows, (name, state) =>
       (state === "light" ? light : dark).get(name),
     );
@@ -543,25 +543,15 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
    * ⚠️ 键是**值的字面形式**（`"12.5"` 而非完整类名）：本文件也在 Tailwind 扫描面里，写全一枚就多一条死规则
    *（口径见 `tests/docs-candidate-hygiene.test.ts`）。 */
   const OUT_OF_THEME_SIZES: Record<string, string> = {
-    "7.5": "uppercase 微标（workflow-library/SettingsParts）",
-    "8.5": "圆点徽标里的计数（rounded-full 那种窄胶囊）",
-    "9.5": "胶囊与角标内的文字（pick chip / owner tag / 参数注脚 / 错误列表的 mono 片段）",
     "10": "markdown 行内 code（与 text-3xs 同值，但走的是内联串）",
     "10.5": "markdown pre —— 全库唯一还在用 10.5px 的地方",
     "11": "json-view 主题类与 markdown 的 h6 / table（11px 本身是 text-2xs 的档值）",
-    "11.5": "面板字段标签与次级说明行；同一枚值也是 cb-code-block 的密度",
+    "11.5": "globals.css 里 `.cb-code-block` 的密度（产品调用点已归一到 text-2xs，见 #6110）",
     "12": "markdown h5",
-    "12.5":
-      "控制台与卡片的行密度（两处 pre 的等宽正文、表头行、面板条目标题）；同一枚值也是 markdown h4",
-    "13": "任务详情弹窗的节标题（产物 / 工坊参数 / 工作流参数）",
-    "13.5": "工坊步骤条的标题（与 size-9 序号圆同排）",
+    "12.5": "markdown h4 与 globals.css 里的裸声明（产品调用点已归一到 text-xs，见 #6110）",
     "14": "markdown h3",
-    "15": "面板 / 抽屉 / 日志框的区块标题（也用在 size-9 的序号圆里）",
     "16": "markdown h2",
-    "17": "--text-stage 的字面量抄本（HomePage 的「最近项目」h2）—— 第 8 刀后拿不到类名，而 stage 不是 t-shirt 形状，所以对称判据按来源分治不收它",
     "18": "markdown h1",
-    "22": "队列 / 历史指标带的数值（leading-none + tabular-nums 的大数字，设计稿定的 22px）",
-    "28": "水填图的百分比读数（leading-none + tabular-nums，图形内的数字不是排版）",
   };
 
   it("住在 `@theme` 之外的字号是一张词汇表：新值要先登记角色", () => {
@@ -592,10 +582,15 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
       add(m.groups?.value ?? "", "markdown 渲染器的内联串");
     }
 
+    /* #6110 之后来路 ①（产品调用点的 arbitrary 字面量）是 0 处，`inUse` 只剩来路 ②③。
+     * 判据不能因此空跑：用一段**拆开拼**的样本证明两支匹配式都还收得到值
+     *（拆开是避免候选名进产物，口径同下面 12/13 那条）。 */
+    const probe = "probe-text-" + "[9.5px] probe-font-size: " + "10.5px";
+    expect([...probe.matchAll(TEXT_LITERAL)].length, "调用点那一支的正则漂了").toBe(1);
     expect(
-      inUse.size,
-      "三处来路一枚字号都没收到 —— 判据在空跑（匹配式或路径写漂了）",
-    ).toBeGreaterThanOrEqual(12);
+      [...probe.matchAll(/font-size:\s*(?<value>\d+(?:\.\d+)?)px/g)].length,
+      "font-size 那一支的正则漂了",
+    ).toBe(1);
 
     const unregistered = [...inUse.keys()]
       .filter((v) => OUT_OF_THEME_SIZES[v] === undefined || OUT_OF_THEME_SIZES[v] === "")
@@ -1081,15 +1076,13 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
     expect("text-" + "[10.5px]").toMatch(TEXT_LITERAL);
     /* 量具的射程按**扫到多少文件**判，不按「解出多少条违规」判：后者正是还债要往下压的
      * 那个数，拿它的某一轮量级（从前写的是 100）当下界，等于让判据在每一次成功还债时
-     * 撞墙 —— 存量归上面那条棘轮管，这里只证「扫描面真的看得见代码」。文件数今天实测 955。 */
+     * 撞墙 —— 存量归上面那条棘轮管，这里只证「扫描面真的看得见代码」。文件数今天实测 955。
+     * 字面字号那一条在 #6110 之后是 0 处（P89 硬闸守着），所以射程只由文件数与上面那枚
+     * 样本串证明，不再拿真实命中数当下界。 */
     expect(
       collectProductFiles(SRC_DIR).length,
       "扫描面只剩很少文件 —— 上面每条判据都会「因为看不见代码」而恒绿",
     ).toBeGreaterThan(500);
-    expect(
-      scanProduct(TEXT_LITERAL).length,
-      "扫描面有文件却解不出任何字面字号：正则或剥注释漂了",
-    ).toBeGreaterThan(0);
     expect(TSHIRT_NAME.test("micro"), "非法档名没被识破（形状判据空转）").toBe(false);
     expect(TSHIRT_NAME.test("3xs"), "合法 t-shirt 名被误判").toBe(true);
     for (const fam of FAMILIES) {

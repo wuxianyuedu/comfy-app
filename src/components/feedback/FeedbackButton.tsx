@@ -22,7 +22,7 @@ export function FeedbackButton() {
       <Hint accessibleName label="反馈应用运行问题（问题描述 + 截图 + 日志）">
         <Button
           aria-label="反馈应用运行问题"
-          className="text-2xs text-ink-muted hover:bg-subtle hover:text-ink relative h-auto gap-1 rounded px-1.5 py-0.5"
+          className="text-2xs text-ink-muted hover:bg-subtle hover:text-ink relative h-auto min-h-6 gap-1 rounded px-1.5 py-0.5"
           onClick={() => {
             setOpen(true);
           }}

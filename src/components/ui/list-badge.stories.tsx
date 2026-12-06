@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
+import { Hint } from "~/components/ui/hint";
 import { ListBadge } from "~/components/ui/list-badge";
 
 /**
  * 五档 tone 从 props 派生（与 `button.stories.tsx` 同一口径：不从任何
- * 变体表的返回值上取枚举）。`title` 是**悬停说明**，不是可访问名 ——
- * 徽标本身有可见文字，名字该由文字自己给（规范 §6.1）。
+ * 变体表的返回值上取枚举）。悬停说明由调用点用 `<Hint>` 包住（ISSUE #6117），
+ * 不再走 `ListBadge` 的 `title` prop —— 徽标本身有可见文字，名字该由文字自己给
+ * （规范 §6.1）。
  */
 type ListBadgeTone = NonNullable<React.ComponentProps<typeof ListBadge>["tone"]>;
 
@@ -46,9 +48,9 @@ export const InListRow: Story = {
   render: () => (
     <div className="border-border flex w-72 items-center gap-1.5 overflow-hidden border-b py-1.5">
       <span className="truncate text-xs">角色一致性工作流</span>
-      <ListBadge title="未配置：提示词口未落到端口" tone="warning">
-        对外参数未配置
-      </ListBadge>
+      <Hint label="未配置：提示词口未落到端口">
+        <ListBadge tone="warning">对外参数未配置</ListBadge>
+      </Hint>
       <ListBadge tone="success">本地</ListBadge>
     </div>
   ),

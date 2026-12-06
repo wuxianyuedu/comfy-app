@@ -352,20 +352,21 @@ export function useSettingsPage(options?: {
    * LLM 落库（含远程模型的即时保存出口）、偏好落库，以及落库后连带重取的
    * 实例元数据（安装形态 + 桌面实例的六个存储目录）。注入的是两份草稿、保存
    * 指示器与反馈通道 —— 与 ComfyUI / DbStudio 的运行态无共享 state。 */
-  const { persistLlmDraft, saveLlm, savePrefs } = useSettingsSave({
-    settingsDraft,
-    llmDraft,
-    llmApiKey,
-    setSaving,
-    setLlmApiKey,
-    showFlash,
-    saveSettingM: saveSetting,
-    settingsQ,
-    saveLlmCfgM: saveLlmCfg,
-    llmQ,
-    refetchComfyInstance,
-    refetchComfyStorage,
-  });
+  const { dismissSaveError, persistLlmDraft, retrySave, saveError, saveLlm, savePrefs } =
+    useSettingsSave({
+      settingsDraft,
+      llmDraft,
+      llmApiKey,
+      setSaving,
+      setLlmApiKey,
+      showFlash,
+      saveSettingM: saveSetting,
+      settingsQ,
+      saveLlmCfgM: saveLlmCfg,
+      llmQ,
+      refetchComfyInstance,
+      refetchComfyStorage,
+    });
 
   /* ── 按任务温度 ─────────────────────────────────────────── */
   const patchLlm = useCallback((patch: Partial<LlmConfig>) => {
@@ -497,6 +498,9 @@ export function useSettingsPage(options?: {
     ollamaStopping,
     stopOllama,
     saving,
+    saveError,
+    retrySave,
+    dismissSaveError,
     saveLlm,
     savePrefs,
     flash: flashLatch.value,

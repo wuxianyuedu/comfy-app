@@ -825,16 +825,17 @@ jobs:
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；
           # 自动档（repository_dispatch）没有这个 input ⇒ 空串 ⇒ scope=failed，#3437 原样。
           #
-          # ISSUE #6124 / #6133：这两枚过去读 `github.event.inputs.*`（早先是
-          # `github.event.inputs.relay_scope` / `.run_id`，最近一次是被同一步的邻居
-          # 一起改过一轮才收成这个样子）。`event.inputs` 这个键**只在 `workflow_dispatch`
-          # 上存在**，另外两种事件（`repository_dispatch` / `push`）上求值即报
-          # `Unrecognized named-value`、整个 workflow 校验不过 —— 本文件一旦在镜像仓里
-          # 不合法，GA 侧整个 pr-gate 都不存在，而 CNB 侧只看自己的流水线，一点红都
-          # 不会出现。所以这两枚一律走 `inputs.*`：它既能在两种事件下求值，也是
-          # `workflow_dispatch` 的**规范**取值面（`event.inputs` 已被 GitHub 标为不推荐）。
-          # 上面那两枚（`IID` / `MERGE_SHA`）仍按事件分形态，因为它们在自动档上读的是
-          # `client_payload`，不是同一件事。
-          GA_LOG_SCOPE: ${{ inputs.relay_scope || '' }}
-          GA_LOG_RUN_ID: ${{ inputs.run_id || '' }}
+          # ISSUE #6133：按需档的兜底面**必须先按事件分形态**，不能只写 `inputs.*`。
+          # `inputs` 这个上下文由 GitHub 按事件派生：`workflow_dispatch` / `workflow_call`
+          # 上它整个存在；★ `repository_dispatch` 上它**不存在** ⇒ 本文件唯一的自动触发面
+          # （PR 镜像档派发的 `repository_dispatch`）一进来就 `Unrecognized named-value`，
+          # 整份 workflow 校验不过 ⇒ GA 侧永远不建 run，而 CNB 侧只看自己的流水线，
+          # 一点红都不会出现。同族判据见 ISSUE #3998 记在 `CNB_PULL_REQUEST_IID` /
+          # `MERGE_SHA` 两枚上的那一段（同样是「先判 `github.event_name`」）。
+          #
+          # 语义不变：自动档恒空串 ⇒ `relayScopeFromEnv` 不认识 ⇒ scope=failed（#3437 原样）；
+          # 按需档照旧读 `inputs.*`。`github.event.inputs` 这个已废弃的键在本文件里
+          # 一处都不用（它才是 #6124 / #6133 两单反复修的那条病灶）。
+          GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
+          GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
         run: node scripts/ci/ci-ga-logs-relay.mjs

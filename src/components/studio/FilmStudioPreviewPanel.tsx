@@ -1,7 +1,11 @@
 "use client";
 /* 影片工坊中栏的预览画布（16:9）：分辨率提示、生成中的品牌渐变进度条、
  * 完成后的成片播放器。没有成片时不伪造播放入口。 */
+import { Film } from "lucide-react";
+
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
+import { EmptyState } from "~/components/ui/empty-state";
+import { Button } from "~/components/ui/button";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import type { FilmStudioController } from "./hooks/use-film-studio";
 import { STAGE_LABEL } from "./film-studio-config";
@@ -10,9 +14,16 @@ import { sizeSpecSummary } from "~/lib/media/size-presets";
 export type FilmStudioPreviewPanelProps = {
   /** 面板只消费这四块控制器读数——按 Pick 收窄，测试桩与复用方都不必背整个控制器。 */
   c: Pick<FilmStudioController, "film" | "size" | "fps" | "running">;
+  /** 空态主操作：与顶栏「导出成片」同一动作（#6104）。 */
+  exportDisabled?: boolean;
+  onExport?: () => void;
 };
 
-export function FilmStudioPreviewPanel({ c }: FilmStudioPreviewPanelProps) {
+export function FilmStudioPreviewPanel({
+  c,
+  exportDisabled = false,
+  onExport,
+}: FilmStudioPreviewPanelProps) {
   /* 知情交付（ISSUE #4609）：部分镜头失败的影片照样合成出片（DONE），预览区
    * 顶部露出缺失说明——缺了几镜、用了几镜，别让用户拿到缺段的片子还当它完整。 */
   const totalShotCount = c.film?.shots.length ?? 0;
@@ -25,6 +36,33 @@ export function FilmStudioPreviewPanel({ c }: FilmStudioPreviewPanelProps) {
       <span className="text-ink-fainter bg-canvas-deep text-3xs absolute top-2.5 left-3 rounded px-2 py-0.5 font-mono">
         {sizeSpecSummary(c.size)} · {c.fps}fps
       </span>
+
+      {/* 无成片且不在跑：不再留一整块空白画布（#6104）。 */}
+      {c.film === null && !c.running && (
+        <EmptyState
+          action={
+            onExport === undefined ? undefined : (
+              <Button
+                disabled={exportDisabled}
+                onClick={onExport}
+                size="sm"
+                variant="primary-solid"
+              >
+                导出成片
+              </Button>
+            )
+          }
+          className="absolute inset-0"
+          description={
+            exportDisabled
+              ? "先在右栏选择视频工作流（项目镜头来源还需项目里有镜头），按钮才可用。"
+              : "先在右栏确认视频工作流，再导出成片。"
+          }
+          icon={Film}
+          title="还没有成片"
+          variant="panel"
+        />
+      )}
 
       {/* 影片进度覆盖层（生成中） */}
       {c.film && c.running && (

@@ -66,48 +66,49 @@ export function RgthreeFastGroupsBypasserBody({
             {/* 开关本体 —— 经 context 翻转分组中止状态。用 `ui/toggle` 的 <Toggle>（P77）：
                 单按钮 pressed 语义、自带 aria-pressed/data-pressed/Enter/Space/焦点环，不手拼 aria-pressed；
                 外观留在 style（§16.2.4.2 验收标准是渲染结果不变）；指针事件拦截，避免 ReactFlow 当作拖拽。 */}
-            <Toggle
-              /* 覆盖串要在 `variant` 之后由 `cn()` 合并 —— tailwind-merge 同一属性
-               * 后面的类赢，所以底色 / 圆角 / 内边距 / 悬停底都由这里接管
-               *（§16.2.4.2 第 5 条：基元默认值「成套 + 讲顺序」地覆盖）。 */
-              className="border-0 bg-transparent p-0 hover:bg-transparent"
-              onMouseDown={(event) => {
-                event.stopPropagation();
-              }}
-              onPointerDown={(event) => {
-                event.stopPropagation();
-              }}
-              onPressedChange={() => {
-                ctx.setBypass(group.id, !bypass);
-              }}
-              pressed={bypass}
-              style={{
-                marginLeft: 6,
-                width: 26,
-                height: 14,
-                borderRadius: 7,
-                cursor: "pointer",
-                background: bypass ? "rgba(236, 72, 153, 0.55)" : "rgba(63, 63, 70, 0.55)",
-                border: "1px solid var(--color-border-strong)",
-                position: "relative",
-                flex: "0 0 auto",
-                transition: "background 120ms",
-              }}
-              title={bypass ? "点击取消旁路" : "点击旁路此 group"}
-            >
-              <span
-                style={{
-                  position: "absolute",
-                  top: 1,
-                  left: bypass ? 13 : 1,
-                  width: 10,
-                  height: 10,
-                  borderRadius: 5,
-                  background: bypass ? "var(--color-accent-soft)" : "var(--color-ink-subtle)",
-                  transition: "left 120ms",
+            <Hint label={bypass ? "点击取消旁路" : "点击旁路此 group"}>
+              <Toggle
+                /* 覆盖串要在 `variant` 之后由 `cn()` 合并 —— tailwind-merge 同一属性
+                 * 后面的类赢，所以底色 / 圆角 / 内边距 / 悬停底都由这里接管
+                 *（§16.2.4.2 第 5 条：基元默认值「成套 + 讲顺序」地覆盖）。 */
+                className="border-0 bg-transparent p-0 hover:bg-transparent"
+                onMouseDown={(event) => {
+                  event.stopPropagation();
                 }}
-              />
-            </Toggle>
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                }}
+                onPressedChange={() => {
+                  ctx.setBypass(group.id, !bypass);
+                }}
+                pressed={bypass}
+                style={{
+                  marginLeft: 6,
+                  width: 26,
+                  height: 14,
+                  borderRadius: 7,
+                  cursor: "pointer",
+                  background: bypass ? "rgba(236, 72, 153, 0.55)" : "rgba(63, 63, 70, 0.55)",
+                  border: "1px solid var(--color-border-strong)",
+                  position: "relative",
+                  flex: "0 0 auto",
+                  transition: "background 120ms",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 1,
+                    left: bypass ? 13 : 1,
+                    width: 10,
+                    height: 10,
+                    borderRadius: 5,
+                    background: bypass ? "var(--color-accent-soft)" : "var(--color-ink-subtle)",
+                    transition: "left 120ms",
+                  }}
+                />
+              </Toggle>
+            </Hint>
           </div>
         );
       })}

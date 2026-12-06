@@ -99,6 +99,7 @@ export function WorkflowLibraryFilters({
   return (
     <div className="flex flex-nowrap items-center gap-2" data-testid="workflow-library-filter-row">
       <SelectMenu
+        aria-label="按来源筛选工作流"
         className={TRIGGER_CLS}
         labels={Object.fromEntries(
           SOURCE_OPTIONS.map((key) => [
@@ -120,6 +121,7 @@ export function WorkflowLibraryFilters({
       />
 
       <SelectMenu
+        aria-label="按任务类型筛选工作流"
         className={TRIGGER_CLS}
         labels={Object.fromEntries(
           TYPE_OPTIONS.map((key) => [
@@ -151,6 +153,7 @@ export function WorkflowLibraryFilters({
       />
 
       <SelectMenu
+        aria-label="按模型筛选工作流"
         className={TRIGGER_CLS}
         labels={{
           all: (

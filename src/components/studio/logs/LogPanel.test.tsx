@@ -138,14 +138,18 @@ afterEach(async () => {
 });
 
 /**
- * 级别筛选按钮。用 `title` 前缀定位而不是 role+name：可访问名是「标签 + 数字」（如「警告 2」），
- * 而标题旁那组警告/错误文本里也有一个「警告」，按 `/警告/` 会命中多个元素。按实现给出的
- * `title`（「当前来源的警告：…」）作为稳定锚点。
+ * 级别筛选按钮。按「带 `aria-pressed` 的按钮 + 可见标签前缀」定位，而不是
+ * role+name：可访问名是「标签 + 数字」（如「警告 2」），标题旁那组警告/错误文本里
+ * 也有一个「警告」，按 `/警告/` 会命中多个元素。悬停说明已改走 `<Hint>`（不再有
+ * 原生 `title`，且 trigger 的 `data-slot` 会被接管，ISSUE #6117），`aria-pressed`
+ * 是 toggle 基元给每个选项的状态属性。
  */
 function levelButton(label: string): HTMLElement {
   const button = screen
     .getAllByRole("button")
-    .find((item) => item.getAttribute("title")?.startsWith(`当前来源的${label}：`) === true);
+    .find(
+      (item) => item.hasAttribute("aria-pressed") && item.textContent?.startsWith(label) === true,
+    );
   if (!button) {
     throw new Error(`找不到级别按钮「${label}」`);
   }
@@ -266,8 +270,8 @@ describe("LogPanel 日志面板", () => {
     render(<LogPanel />);
     /* 收缩面板本来就窄：这里报一遍每个来源多少条，只是把宽度再挤掉一块，
      * 而左侧级别按钮上已经写着同样的数字（用户反馈第 4 条）。 */
-    const trigger = document.querySelector('[data-slot="select-trigger"]');
-    const label = trigger?.textContent?.replaceAll(/[\s\u25b2\u25bc\u200b]/g, "") ?? "";
+    const trigger = screen.getByRole("combobox", { name: "按来源筛选" });
+    const label = trigger.textContent?.replaceAll(/[\s\u25b2\u25bc\u200b]/g, "") ?? "";
     /* 扳机上只有这一项的名字——「（按条去重）」是它的一部分，不是数字：
      * 来源下拉的候选里有六个「各数各的那一份」的分项，而「全部来源」是**日志
      * 条数**，不带上这个限定语就会被读成「那六个加起来」（见 ORIGIN_TEXT）。 */
@@ -472,7 +476,7 @@ describe("LogPanel 日志面板", () => {
    * 筛选命中的总条数（与页脚「匹配 N 条」同口径，同一份 filteredLogs）；分档计数
    * 仍在级别按钮上（同一份 `originCounts`），两处数字各管一层、不互相复述。
    * （推倒了 ISSUE #262 五审「标题旁不放任何计数」的旧决策，旧断言随稿改写。） */
-  it("标题旁的总数徽标显示当前筛选命中数，分档计数仍在级别按钮上", () => {
+  it("标题旁的总数徽标显示当前筛选命中数，分档计数仍在级别按钮上", async () => {
     act(() => {
       useLogStore
         .getState()
@@ -491,7 +495,9 @@ describe("LogPanel 日志面板", () => {
     /* 分档计数与完整分类数仍由级别按钮承载（悬浮说明里能读全）。 */
     expect(levelButton("警告").textContent).toContain("警告1");
     expect(levelButton("错误").textContent).toContain("错误1");
-    expect(levelButton("警告").getAttribute("title")).toContain("共 3 条 · 警告 1 · 错误 1");
+    const user = userEvent.setup();
+    await user.hover(levelButton("警告"));
+    expect(await screen.findByText(/共 3 条 · 警告 1 · 错误 1/)).toBeInTheDocument();
   });
 
   it("页脚写出当前看的是哪一段，点一下即去掉该层筛选", async () => {
@@ -544,13 +550,14 @@ describe("LogPanel 日志面板", () => {
     expect(allButton().textContent).toContain("1");
   });
 
-  it("尚无日志时明确说明还没有采集到日志，不提供筛选清空动作", () => {
+  it("尚无日志时说明原因，并给可点的「去 ComfyUI 页」（#6104）", () => {
     render(<LogPanel />);
 
     expect(screen.getByText("暂无日志")).toBeInTheDocument();
-    expect(screen.getByText("当前还没有采集到应用日志。")).toBeInTheDocument();
+    expect(screen.getByText(/去 ComfyUI 页跑一条任务/)).toBeInTheDocument();
     expect(screen.queryByText("没有匹配的日志")).toBeNull();
     expect(screen.queryByRole("button", { name: "清空筛选" })).toBeNull();
+    expect(screen.getByRole("button", { name: "去 ComfyUI 页" })).toBeInTheDocument();
   });
 
   it("筛选无结果时说明当前范围与下一步，不再把有日志说成尚未采集", async () => {
@@ -608,10 +615,10 @@ describe("LogPanel 日志面板", () => {
      * 右侧有很多红白（空白），左边的类别与条数反而最挤」——行头里那两块的位置
      * 本末倒置了。这里按 DOM 顺序钉住「计数 ← … → 下拉」的分工，
      * 中间的弹性空白负责把右边那组推到最右。 */
-    const trigger = header!.querySelector('[data-slot="select-trigger"]');
+    const trigger = screen.getByRole("combobox", { name: "按来源筛选" });
     expect(trigger).not.toBeNull();
     const levelButtons = order.indexOf(levelButton("全部").parentElement!);
-    const triggerHost = order.indexOf(trigger!.closest("div.relative")?.parentElement ?? trigger!);
+    const triggerHost = order.indexOf(trigger.closest("div.relative")?.parentElement ?? trigger);
     const searchBox = header!.querySelector("input")!.closest("div.relative")!;
     const search = order.indexOf(searchBox);
 

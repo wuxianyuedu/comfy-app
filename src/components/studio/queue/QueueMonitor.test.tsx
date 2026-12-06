@@ -181,7 +181,7 @@ describe("QueueMonitor", () => {
     render(<QueueMonitor onOpenComfyui={vi.fn()} />);
     const overview = screen.getByLabelText("队列概览");
 
-    await userEvent.click(within(overview).getByRole("button", { name: /今日完成 0/ }));
+    await userEvent.click(within(overview).getByRole("button", { name: /0 今日完成/ }));
     expect(selectTodayFilter).toHaveBeenCalledWith("succeeded");
 
     await userEvent.click(screen.getByRole("radio", { name: "已完成" }));

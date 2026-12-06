@@ -1,0 +1,3 @@
+## Fixed
+
+原生 `title=` 治理线补上基元组件层（#6117）：新增 P90 —— 锚点是**逐个列出**的基元组件名单（`Toggle` / `Checkbox` / `Badge` / `ListBadge` / `PopoverTrigger` / `SelectTrigger` / `SelectPrimitive.Trigger` / `FieldLabel` / `Textarea` / `ToggleGroupItem`），不按大写前缀猜，`EmptyState title=` / `ConfirmDialog title=` 这类自有 prop 不误伤；同时把 P82 扩到 `ui/**`（`image-viewer` / `json-viewer` / `media-viewer-frame` / `number-field` / `wide-panel` 等 15 处 `<Button title=>`）。35 处调用点同批改走 `<Hint>`；`ListBadge` 删除 `title` prop，`SelectMenu` / `MultiModeSelect` / `OptionListPopover` / `SeedModeButton` 保留对外参数但内部不再把 `title` 落到 DOM。键盘聚焦候选模型 chip 时提示内容可见（同批用例钉住）。

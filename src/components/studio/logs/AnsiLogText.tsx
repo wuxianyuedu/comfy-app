@@ -24,7 +24,7 @@ const ANSI_STYLE_CLASS: Record<AnsiStyleKey, string> = {
   italic: "italic",
   underline: "underline",
   red: "text-red-600 dark:text-red-400",
-  green: "text-green-600 dark:text-green-400",
+  green: "text-success-strong",
   yellow: "text-yellow-600 dark:text-yellow-300",
   blue: "text-blue-600 dark:text-blue-400",
   magenta: "text-fuchsia-600 dark:text-fuchsia-400",

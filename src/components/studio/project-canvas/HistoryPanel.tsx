@@ -70,7 +70,7 @@ export function HistoryPanel({ onClose, projectId, onUse }: HistoryPanelProps) {
     <aside className="bg-panel border-border-strong flex h-full w-90 shrink-0 flex-col overflow-hidden border-l">
       {/* ── Header ── */}
       <div className="border-border-strong flex items-center gap-2 border-b px-4 py-3">
-        <h2 className="text-ink-bright flex-1 text-[15px] font-semibold">历史记录</h2>
+        <h2 className="text-ink-bright flex-1 text-sm font-semibold">历史记录</h2>
         {activeCount > 0 && (
           <Badge size="pill-sm" tone="primary">
             {activeCount} 进行中

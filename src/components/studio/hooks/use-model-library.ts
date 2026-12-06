@@ -47,6 +47,8 @@ export type ModelLibraryController = {
   references: Array<ModelReference>;
   referencesError: string | null;
   referencesLoading: boolean;
+  /** 引用查询失败 = 引用状态**未知**（护栏必须按「不放行」处理，#6112）。 */
+  referencesUnknown: boolean;
   /** 后台同步 / 刷新进行中：不挡首屏，只给轻指示。 */
   refreshing: boolean;
   /** 删除选中的模型（引用非空时服务端拒绝；拒绝文案走 toast）。 */
@@ -57,6 +59,8 @@ export type ModelLibraryController = {
   rescan: () => void;
   /** 失败后的重试（重新拉取列表）。 */
   retry: () => void;
+  /** 重试引用查询（错误分支的出口）。 */
+  retryReferences: () => void;
   /** 在文件管理器里定位路径（打开所在目录 / 定位文件共用）。 */
   revealPath: (path: string, label: string) => void;
   /** 详情侧栏当前模型（不在列表里时为 null，例如刚被删除）。 */
@@ -203,6 +207,9 @@ export function useModelLibrary(): ModelLibraryController {
     },
     [removeMut],
   );
+  const retryReferences = useCallback(() => {
+    void referencesQ.refetch();
+  }, [referencesQ]);
   const revealPath = useCallback(
     (target: string, label: string) => {
       if (target.trim() === "") {
@@ -243,6 +250,9 @@ export function useModelLibrary(): ModelLibraryController {
       referencesQ.error === null || referencesQ.error === undefined
         ? null
         : errorText(referencesQ.error, "引用清单加载失败"),
+    referencesUnknown:
+      selectedModel !== null && referencesQ.error !== null && referencesQ.error !== undefined,
+    retryReferences,
     removeModel,
     removing: removeMut.isPending,
     revealPath,

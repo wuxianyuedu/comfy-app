@@ -2,7 +2,7 @@
 // 数据」与「真的没有工作流」长得一模一样——这里锁住两者不再可混淆。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
@@ -70,18 +70,23 @@ describe("WorkflowLibraryList 三态区分", () => {
     expect(screen.getByText(/日志面板/)).toBeInTheDocument();
   });
 
-  it("确实没有工作流：空态说明下一步（导入 / 配置本地目录）", () => {
-    renderList({});
+  it("确实没有工作流：空态说明下一步，并给可点的「导入工作流」（#6104）", () => {
+    const onImport = vi.fn();
+    renderList({ onImport });
 
     expect(screen.getByText("还没有工作流")).toBeInTheDocument();
-    expect(screen.getByText(/导入工作流|配置本地工作流目录/)).toBeInTheDocument();
+    expect(screen.getByText(/导入 JSON|配置本地工作流目录/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "导入工作流" }));
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("搜索无结果：空态改为「未找到匹配的工作流」，并提示清空搜索", () => {
-    renderList({ search: "不存在的名字" });
+  it("搜索无结果：空态改为「未找到匹配的工作流」，并给可点的「清空搜索」（#6104）", () => {
+    const onSearchChange = vi.fn();
+    renderList({ onSearchChange, search: "不存在的名字" });
 
     expect(screen.getByText("未找到匹配的工作流")).toBeInTheDocument();
-    expect(screen.getByText(/清空搜索框/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索条件" }));
+    expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
   it("有数据时不渲染任何空态", () => {
@@ -226,7 +231,7 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(longName);
   });
 
-  it("对外参数收成一枚 1 字标记，完整说明在 title 里", () => {
+  it("对外参数收成一枚 1 字标记，完整说明在悬停提示里", async () => {
     renderList({
       workflows: [
         row({
@@ -285,21 +290,27 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     expect(screen.queryByText("对外参数未配置")).toBeNull();
     expect(screen.queryByText("对外参数已配置")).toBeNull();
 
-    /* 标记本身带得动信息：✅ 表示配好了，title 里给出口径。 */
-    const mark = screen.getByTitle(/对外参数已配置/);
-    expect(mark.textContent).toBe("✓");
+    /* 标记本身带得动信息：✅ 表示配好了，悬停说明里给出口径。 */
+    const mark = screen.getByText("✓");
+    expect(mark).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.hover(mark);
+    expect(await screen.findByText(/对外参数已配置/)).toBeInTheDocument();
   });
 
-  it("没配对外参数时标记是 ！，title 说清缺哪些口", () => {
+  it("没配对外参数时标记是 ！，悬停说明说清缺哪些口", async () => {
     renderList({
       workflows: [row({ name: "image_SenseNova-U1.5_edit", taskType: "T2I" })],
     });
 
-    const mark = screen.getByTitle(/对外参数未配置/);
-    expect(mark.textContent).toBe("！");
+    const mark = screen.getByText("！");
+    expect(mark).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.hover(mark);
+    expect(await screen.findByText(/对外参数未配置/)).toBeInTheDocument();
   });
 
-  it("列表行徽标按本机契约覆盖列缺口，不回落内置 6 口（ISSUE #4113）", () => {
+  it("列表行徽标按本机契约覆盖列缺口，不回落内置 6 口（ISSUE #4113）", async () => {
     /* 用户把文生图契约改成 4 口（必备 = 提示词 + 尺寸）后，列表行的缺口
      * 清单必须跟着这份覆盖走——不再列出未加入契约的角色 LoRA / LoRA 强度。 */
     modeContractsStub.contracts = [
@@ -313,10 +324,13 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
       workflows: [row({ name: "image_z_image_int8_t2i", taskType: "T2I", defaultMode: "T2I" })],
     });
 
-    const mark = screen.getByTitle(/对外参数未配置/);
-    expect(mark.getAttribute("title")).toContain("种子");
-    expect(mark.getAttribute("title")).not.toContain("角色 LoRA");
-    expect(mark.getAttribute("title")).not.toContain("LoRA 强度");
+    const mark = screen.getByText("！");
+    const user = userEvent.setup();
+    await user.hover(mark);
+    const tip = await screen.findByText(/对外参数未配置/);
+    expect(tip).toHaveTextContent("种子");
+    expect(tip).not.toHaveTextContent("角色 LoRA");
+    expect(tip).not.toHaveTextContent("LoRA 强度");
   });
 
   it("不可执行的工作流仍显示「无可执行内容」（这条是闸门，不是元信息）", () => {
@@ -325,6 +339,13 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     });
 
     expect(screen.getByText("无可执行内容")).toBeInTheDocument();
+  });
+});
+
+describe("列表行的 icon-only 按钮有可访问名（#6152）", () => {
+  it("置顶按钮按工作流名报出「置顶 / 取消置顶」，不是只有「按钮」", () => {
+    renderList({ workflows: [row({ name: "演示工作流" })] });
+    expect(screen.getByRole("button", { name: "置顶 演示工作流" })).toBeInTheDocument();
   });
 });
 
@@ -434,7 +455,7 @@ describe("搜索清空钮（ISSUE #5058）", () => {
 });
 
 describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
-  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", () => {
+  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", async () => {
     const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
     renderList({
       workflows: [
@@ -459,7 +480,9 @@ describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情�
     expect(diskItem?.textContent).not.toContain("标识");
     /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
     expect(diskItem?.textContent).toContain("同名 2");
-    expect(screen.getAllByTitle(/文件名 \/ 修改时间 \/ 标识见详情/).length).toBeGreaterThan(0);
+    const user = userEvent.setup();
+    await user.hover(within(diskItem!).getByText("同名 2"));
+    expect(await screen.findByText(/文件名 \/ 修改时间 \/ 标识见详情/)).toBeInTheDocument();
   });
 });
 

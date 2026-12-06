@@ -184,7 +184,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
         <div className="mt-2 flex flex-col gap-1">
           {busy && (
             <>
-              <p className="text-primary text-2xs">
+              <p className="text-primary-strong text-2xs">
                 正在用 {session.modelLabel || "当前通道"} 生成定妆照…
               </p>
               <Progress
@@ -196,7 +196,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
             </>
           )}
           {session.status && !session.error && (
-            <p className="text-primary text-2xs" role="status">
+            <p className="text-primary-strong text-2xs" role="status">
               {session.status}
             </p>
           )}
@@ -218,7 +218,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
              * （旧写法靠`stopPropagation` 掩盖了这一点，React 会报水合错误）。
              * 故改为「触发开关 + 并列动作」一行排布。 */
             <div className="bg-bg/60 rounded-md px-2 py-1">
-              <div className="text-primary text-3xs flex items-center gap-2">
+              <div className="text-primary-strong text-3xs flex items-center gap-2">
                 <Disclosure
                   className="min-w-0 items-center gap-2"
                   marker="caret"
@@ -247,7 +247,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                   </ul>
                 </Disclosure>
                 <Button
-                  className="text-muted-foreground hover:text-primary text-2xs h-auto shrink-0 p-0 underline underline-offset-2"
+                  className="text-muted-foreground hover:text-primary-strong text-2xs h-auto shrink-0 p-0 underline underline-offset-2"
                   onClick={() => {
                     loadHistory();
                   }}

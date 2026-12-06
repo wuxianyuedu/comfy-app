@@ -258,7 +258,7 @@ export function ShotRow({
             onPolish && (
               <Hint label="用模型润色为更有画面感的提示词" wrap>
                 <Button
-                  className="text-primary hover:bg-primary/10 text-3xs h-auto min-h-6 rounded px-1.5 py-0.5"
+                  className="text-primary-strong hover:bg-primary/10 text-3xs h-auto min-h-6 rounded px-1.5 py-0.5"
                   disabled={polishBusy}
                   onClick={onPolish}
                   size="xs"
@@ -286,7 +286,7 @@ export function ShotRow({
           <p className="text-danger-strong text-2xs mt-1">{polishError}</p>
         )}
         {linkedChars.length > 0 && (
-          <p className="text-primary/70 mt-1 text-xs">
+          <p className="text-primary-strong/70 mt-1 text-xs">
             关联角色：
             {linkedChars.map((linkedChar) => linkedChar.name || "未命名").join("、")}
           </p>

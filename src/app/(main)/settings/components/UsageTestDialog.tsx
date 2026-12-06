@@ -516,7 +516,7 @@ function UsageTestResultPanel({
             {result.videoUrl !== undefined && result.videoUrl !== "" && (
               <Hint label="在系统默认浏览器中打开生成的视频">
                 <Button
-                  className="text-primary h-auto items-center gap-1 p-0 text-xs font-medium"
+                  className="text-primary-strong h-auto items-center gap-1 p-0 text-xs font-medium"
                   onClick={() => {
                     void c.openExternalUrl(result.videoUrl ?? "");
                   }}

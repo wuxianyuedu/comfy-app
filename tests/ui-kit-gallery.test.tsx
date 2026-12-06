@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { UI_KIT_CATEGORIES } from "~/components/ui/ui-kit-gallery-categories";
 import { UIKitGallery } from "~/components/ui/ui-kit-gallery";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
 
 afterEach(cleanup);
 
@@ -83,9 +84,9 @@ describe("UIKitGallery", () => {
     expect(screen.getByRole("button", { name: "深色" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("根节点是独立滚动容器，内容不会被外层裁掉（ISSUE #3798）", () => {
+  it("根节点走文档型容器的滚动层，内容不会被外层裁掉（ISSUE #3798 / #6108）", () => {
     const { container } = render(<UIKitGallery />);
-    const root = container.querySelector('[data-slot="ui-kit-scroll"]');
+    const root = container.querySelector("[data-document-scroll]");
     expect(root).toBeInTheDocument();
     /* 这里锁的正是缺陷本身：少了 `overflow-y-auto`，工作区页签里
        `overflow-hidden` 的外层会把下半屏基元裁掉、滚轮无处可滚。 */
@@ -93,11 +94,11 @@ describe("UIKitGallery", () => {
     expect(root?.className).toContain("custom-scrollbar");
   });
 
-  it("两个挂载点各给一种高度：页签里撑满父级，独立路由用视口档", () => {
-    const { container, rerender } = render(<UIKitGallery fillHeight />);
-    expect(container.querySelector('[data-slot="ui-kit-scroll"]')?.className).toContain("h-full");
-    rerender(<UIKitGallery />);
-    expect(container.querySelector('[data-slot="ui-kit-scroll"]')?.className).toContain("100vh");
+  it("高度归调用方：控件总览自己不再写视口字面量（#6108）", () => {
+    const { container } = render(<UIKitGallery />);
+    expect(container.innerHTML).not.toContain("100vh");
+    /* 独立路由与设置页共用同一份视口档常量（不再各写一遍字面量）。 */
+    expect(APP_VIEWPORT_HEIGHT_CLASS).toContain("100vh");
   });
 
   /**

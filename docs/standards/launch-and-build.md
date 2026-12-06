@@ -3780,6 +3780,14 @@ TTY terminal` 后 **exit 0**，并把 `db.sqlite` 留成 **0 字节**。此时 `
 >
 > - `pnpm db:migrate` 审阅 SQL 后再应用（它是 `scripts/db/db-migrate.mjs`：先判决 `drizzle/` 里有没有迁移，再跑，最后按库里的真事实复核 —— 不看 drizzle-kit 的退出码）。
 >
+> **状态栏「立即同步」会先尝试保数据**（ISSUE #6156）：它先拿一份不写库的清单，
+> 遇到 falsy-0 加列那种「清表 + 带 DEFAULT 的 ADD」时，跳过 `delete from`、
+> 直接执行等价 `ALTER TABLE … ADD … DEFAULT 0 NOT NULL`，再按 force 收剩余的
+> 安全语句（建索引等）。只有保不了数据的删列 / 重建表才按用户在确认弹窗里
+> 确认的丢数据口径走；保数据 ADD 执行失败时停在该档、不退回清表。
+> 实测（库副本，38 行 task）：同步后 `sortOrder` 补上、索引重建、38 行原样保留，
+> 指纹登记为当前 schema。
+>
 > **新增 NOT NULL 整数列别指望 `db:push`**（ISSUE #5103）：drizzle-kit 0.31
 > 把 falsy 的 `0` 当成「没有默认值」，于是给新列生成的计划是
 > `delete from <表>;` + `ALTER TABLE <表> ADD …` —— 清表后才加列。
@@ -3792,17 +3800,19 @@ TTY terminal` 后 **exit 0**，并把 `db.sqlite` 留成 **0 字节**。此时 `
 >
 > - **账本为空的 push 库**（本地开发检出的常态，`__drizzle_migrations` 不存在）：
 >   `db:migrate` 会从 0000 全量重放、撞既有表 —— **走不通**。保数据的收敛路径 =
->   手动补上被拦的那条列（`ALTER TABLE <表> ADD <列> integer DEFAULT 0 NOT NULL`，
+>   状态栏「立即同步」（同步内核会先跳过清表、只补列，见上一段），或手动补上
+>   被拦的那条列（`ALTER TABLE <表> ADD <列> integer DEFAULT 0 NOT NULL`，
 >   SQLite 支持带常量默认值的 NOT NULL 列、存量行回填默认值），再重跑
 >   `node scripts/db/db-sync.mjs`（剩余计划全是安全语句，自动应用并登记指纹）。
->   实测读数与完整现场见 ISSUE #5337。
+>   实测读数与完整现场见 ISSUE #5337 / #6156。
 > - **账本与迁移配套的库**（`db:migrate` 日常维护、账本条数与迁移文件一致）：
 >   走 `pnpm db:generate` + `pnpm db:migrate`，先审阅生成的 SQL（正确形态是
 >   `ALTER TABLE <表> ADD <列> …`），确认无清表 / 删列语句再应用。
 >
 > 撞上 stale 提示时「按提示人工跑一次 `db:push`」这个动作**对含 `delete from`
 > 的批次不成立**（`--force` 会执行清表；不带 force 则当场拦下）——先按上面
-> 两条分流判断，再动手。
+> 两条分流判断；push 库首选状态栏「立即同步」（保数据优先），全流程不需要
+> 手工 SQL。`pnpm db:push` 的失败输出也会把可保数据的等价 ADD 列出来。
 
 **两条建库路「结构等价」不等于「物理同序」**（ISSUE #2655，写在 `db:migrate` 旁边是因为
 只有读这两条路的人才会撞上它）：`db:migrate` 给一张已存在的表补新列只能走
@@ -4117,6 +4127,7 @@ sidecar」两种不同形态的失败。
 | 开发期环境健康的汇总读数（十项三态：工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`，ISSUE #5448） | `tools/start/doctor.ps1`（`-Fix` 做三件幂等的事） | `scripts/doctor/doctor.mjs`（`pnpm doctor:env [--fix] [--json]`；`pnpm run doctor` 为兼容别名，裸 `pnpm doctor` 是 pnpm 内建诊断；**读数不是判据**，不进 pre-commit；`--fix` 一次也不跑 `pnpm install`，硬规则 9） |
 | `.env` 预检的独立入口（此前只有 `scripts/dev.mjs` / `scripts/start.mjs` 内部 import 启动前预检，没有 pnpm 名字，ISSUE #5448） | `tools/start/doctor.ps1`（本项不进双击链路；双击 doctor 会一并念出它的读数） | `scripts/devtools/env-preflight-cli.mjs`（`pnpm env:preflight [--json]`；判据仍是 `scripts/devtools/env-preflight.mjs` 的 `checkEnvFile`，本入口只透传三态） |
 | 逐界面设计审计（按屏读数 + §3.16.2 评审项候选，ISSUE #6085） | `scripts/gates/screen-audit.ps1`（薄入口：定位项目根 → 转交 → 透传退出码；编排不在 .ps1 里） | `scripts/gates/screen-audit.cjs`（`pnpm design:audit`；三层：入口编排 + 探针声明层 `scripts/gates/screen-audit-probes.cjs` + 机器事实层 `scripts/gates/screen-audit-facts.cjs`；清单派生件 `scripts/gates/screen-inventory.cjs`；契约测试 `tests/screen-audit.test.ts`；口径见 `docs/standards/03` §3.16.4） |
+| 逐界面设计审计 · 渲染态层（真浏览器里量：axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区 / 明暗截图，ISSUE #6134） | `scripts/gates/screen-render.ps1`（薄入口：定位项目根 → 转交 → 透传退出码；编排不在 .ps1 里） | `scripts/devtools/screen-render.mjs`（`pnpm design:audit:render`；五层：入口编排 + 到达层 `scripts/devtools/screen-render-nav.mjs` + 页内探针 `scripts/devtools/screen-render-probes.mjs` + 派生函数 `scripts/devtools/screen-render-derive.mjs` + 人读报告 `scripts/devtools/screen-render-report.mjs`；界面清单与静态层同一份 `scripts/gates/screen-inventory.cjs`；契约测试 `tests/screen-render.test.ts`、`tests/screen-render-page.test.ts`；读数与截图落本机 `log/design-audit/`；口径见 `docs/standards/03` §3.16.4） |
 
 **为什么 `.mjs` 里不写中文**：门禁/构建期模块会经 Next 的 `next-code-frame` 渲染，
 而它按**字节**切串——高亮区间端点落在多字节字符内部时 Rust 侧直接 panic、整个

@@ -27,6 +27,7 @@ function baseController() {
     error: null,
     generate: vi.fn(() => Promise.resolve()),
     generating: false,
+    hasMore: false,
     items: [],
     kind: "pose",
     kinds: [
@@ -55,6 +56,7 @@ function baseController() {
       },
     },
     total: 0,
+    totalPages: 1,
   };
 }
 
@@ -79,6 +81,29 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+describe("参考素材库分页（#6115）", () => {
+  it("末页（本页正好 60 条）禁用「下一页」，页码显示总页数 / 总条数", () => {
+    controller.total = 60;
+    controller.totalPages = 1;
+    controller.hasMore = false;
+    render(view());
+    expect(screen.getByText("第 1 / 1 页 · 共 60 条")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
+  });
+
+  it("还有下一页时按总条数启用，点击只翻一页", () => {
+    controller.total = 121;
+    controller.totalPages = 3;
+    controller.hasMore = true;
+    render(view());
+    expect(screen.getByText("第 1 / 3 页 · 共 121 条")).toBeTruthy();
+    const next = screen.getByRole("button", { name: "下一页" });
+    expect(next).not.toBeDisabled();
+    fireEvent.click(next);
+    expect(controller.nextPage).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("参考素材库配方槽（#5813）", () => {

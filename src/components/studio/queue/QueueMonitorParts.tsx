@@ -268,8 +268,8 @@ export function QueueOverview({
             <Button
               aria-label={
                 isTodayCard
-                  ? `${label} ${String(value)}，${selected ? "当前筛选（仅今日）" : "点击筛选今日"}`
-                  : `${label} ${String(value)}，${selected ? "当前筛选" : "点击筛选"}`
+                  ? `${String(value)} ${label}，${selected ? "当前筛选（仅今日）" : "点击筛选今日"}`
+                  : `${String(value)} ${label}，${selected ? "当前筛选" : "点击筛选"}`
               }
               className={`border-border bg-card flex h-auto items-center justify-start gap-3.5 rounded-2xl border p-4 text-left font-normal transition-colors ${selected ? "u-selection-tone border-transparent" : "hover:border-border-strong hover:bg-card"}`}
               key={label}
@@ -288,7 +288,7 @@ export function QueueOverview({
                 <Icon aria-hidden className="size-4" />
               </span>
               <span className="min-w-0">
-                <span className="text-ink-bright block text-[22px] leading-none font-bold tabular-nums">
+                <span className="text-ink-bright block text-xl leading-none font-bold tabular-nums">
                   {String(value)}
                 </span>
                 <span className="text-ink-faint mt-1 block text-xs">{label}</span>
@@ -597,7 +597,7 @@ export const QueueRowLine = memo(function QueueRowLine({
                 输出目录
               </Button>
               <Button
-                aria-label="复制这一条的提交内容，回画布改完再投一次"
+                aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
                 className="text-ink-faint hover:text-primary-strong h-auto gap-1"
                 disabled={busy}
                 onClick={() => {

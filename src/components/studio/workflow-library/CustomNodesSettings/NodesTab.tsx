@@ -164,14 +164,11 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
           <FieldLegend className="text-ink text-sm font-medium" variant="label">
             自定义节点目录
           </FieldLegend>
-          <Badge
-            className="inline-flex items-center gap-1"
-            size="pill-sm"
-            title="解析器只读取这些目录里的 .py、绝不修改其中任何文件"
-            tone="success"
-          >
-            <Lock className="size-4" /> 只读
-          </Badge>
+          <Hint label="解析器只读取这些目录里的 .py、绝不修改其中任何文件">
+            <Badge className="inline-flex items-center gap-1" size="pill-sm" tone="success">
+              <Lock className="size-4" /> 只读
+            </Badge>
+          </Hint>
         </div>
         {savedPaths.length > 0 ? (
           <div className="flex flex-col gap-1">

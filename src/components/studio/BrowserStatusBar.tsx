@@ -84,7 +84,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
     return (
       <Hint label={notice.title}>
         <Button
-          className={`text-2xs h-auto shrink-0 gap-0 rounded px-1 py-0 hover:underline ${tone}`}
+          className={`text-2xs h-auto min-h-6 shrink-0 gap-0 rounded px-1 py-0 hover:underline ${tone}`}
           onClick={() => {
             window.location.reload();
           }}
@@ -100,7 +100,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
       <>
         <Hint label={notice.title}>
           <Button
-            className={`text-2xs h-auto shrink-0 gap-1 rounded px-1 py-0 hover:underline ${tone}`}
+            className={`text-2xs h-auto min-h-6 shrink-0 gap-1 rounded px-1 py-0 hover:underline ${tone}`}
             disabled={pushing}
             onClick={() => {
               setConfirming(true);
@@ -114,7 +114,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
         <ConfirmDialog
           confirmLabel="同步"
           danger
-          description={`${notice.title}\n\n这批变更含「会丢数据」的语句（删列 / 重建表），执行后那些数据无法找回。确认这些数据可以丢弃后再继续。`}
+          description={`${notice.title}\n\n同步会先尝试保数据：跳过多余的清表，只补列 / 建索引；若变更确实包含删列 / 重建表，那些数据无法找回。确认继续同步？`}
           onClose={() => {
             setConfirming(false);
           }}
@@ -179,7 +179,7 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
         aria-label={
           copied.on ? `已复制 ${checkout.name}` : `目录 ${checkout.name}；${checkout.root}`
         }
-        className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto max-w-40 justify-start gap-1 rounded px-1 py-0.5 font-normal"
+        className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto min-h-6 max-w-40 justify-start gap-1 rounded px-1 py-0.5 font-normal"
         onClick={() => {
           copyPath(checkout.root);
         }}
@@ -225,7 +225,7 @@ function AddressItem({ host, pathname }: { host: string; pathname: string }) {
           size-4（16px），属性敌不过 CSS，只有带上 size- 类才真正落到 10px 档。 */}
       <Button
         aria-label={copied.on ? `已复制 ${shown}` : `安全 ${shown}；点击复制完整地址`}
-        className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto w-full justify-start gap-1.5 rounded px-1 py-0.5 text-left font-normal"
+        className="text-ink-soft hover:bg-subtle hover:text-ink text-3xs h-auto min-h-6 w-full justify-start gap-1.5 rounded px-1 py-0.5 text-left font-normal"
         onClick={() => {
           copyUrl(window.location.href);
         }}
@@ -347,7 +347,7 @@ export function BrowserStatusBar() {
             传 accessibleName，让提示文案同时成为 aria-label —— 否则读屏只报一颗匿名按钮。 */}
         <Hint accessibleName label={`日志面板 (${isOpen ? "开" : "关"}) — Ctrl+Shift+L`}>
           <Button
-            className={`text-2xs flex h-auto gap-1 rounded px-1.5 py-0.5 ${
+            className={`text-2xs flex h-auto min-h-6 gap-1 rounded px-1.5 py-0.5 ${
               isOpen ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"
             }`}
             onClick={toggleOpen}

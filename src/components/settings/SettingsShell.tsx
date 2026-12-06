@@ -11,6 +11,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "r
 import { SETTINGS_SECTIONS, type Section } from "~/app/(main)/settings/hooks/use-settings-page";
 import { Button } from "~/components/ui/button";
 import { TreeChildren } from "~/components/ui/tree-rows";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
 import { cn } from "~/lib/utils";
 
 import {
@@ -87,7 +88,7 @@ export type SectionTitleExtra = Partial<Record<Section, ReactNode>>;
 export function SettingsShell({
   section,
   onSelect,
-  className = "h-[calc(100vh-var(--toolbar-height,48px))]",
+  className = APP_VIEWPORT_HEIGHT_CLASS,
   title,
   banner,
   jumpSection,

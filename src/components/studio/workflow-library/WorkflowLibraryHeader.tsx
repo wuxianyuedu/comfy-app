@@ -109,6 +109,7 @@ export function WorkflowLibraryHeader({
             与筛选下拉抢同一档视觉权重。 */}
         <div className="border-border-subtle bg-subtle flex shrink-0 items-center gap-0.5 rounded-full border p-0.5">
           <SelectMenu
+            aria-label="工作流排序方式"
             className="w-auto min-w-24 shrink-0 gap-x-1 rounded-full border-0 bg-transparent px-2.5 py-1 text-xs shadow-none"
             labels={Object.fromEntries(SORT_OPTIONS.map((key) => [key, SORT_LABELS[key]]))}
             onChange={(v) => {
@@ -121,7 +122,7 @@ export function WorkflowLibraryHeader({
             value={sortBy}
           />
           <Button
-            aria-label={sortDir === "asc" ? "切换为降序" : "切换为升序"}
+            aria-label={sortDir === "asc" ? "升序（点击切换为降序）" : "降序（点击切换为升序）"}
             className="text-ink-muted hover:text-ink hover:bg-surface-1 h-auto shrink-0 rounded-full px-2 py-1 text-xs"
             onClick={onSortDirToggle}
             variant="ghost"
