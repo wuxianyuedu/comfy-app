@@ -151,7 +151,7 @@ AIGC:
 - **做功能开发 / 对齐需求**：先读 [产品需求文档](product/README.md) ——
   catalog 定位需求编号、specs 读「行为与验收」，状态词表（已上线 / 灰度 /
   部分实现 / 计划中 / 已退役）以它为准；改用户可见行为的功能同批更新它。
-- **改 UI / 做设计评审**：改完一屏后跑 `pnpm design:audit`（按屏读数 + [03 章 §3.16.2](standards/03-样式与-tailwind.md) 第 7–12 条的评审项候选，含按 [PRODUCT.md](PRODUCT.md) 界面文案词表出的同义变体候选；**候选不是判决**，判级归人），口径见 [03 章 §3.16.4](standards/03-样式与-tailwind.md)。静态读数只说明「写了什么类名」—— 要**实测值**（命中区几像素、对比度几比几、焦点环看不看得见、文字截没截、高对比度下哪些图标看不见、减少动效后还有哪些动画在跑）时跑渲染态那一层 `pnpm design:audit:render`（ISSUE #6134；要起应用与浏览器，明暗截图落本机 `log/design-audit/`，同样**候选不是判决**；`--forced-colors` / `--reduced-motion` 两个可选媒体档见 ISSUE #6168）；配套的评审基准是 [DESIGN.md](DESIGN.md)（怎么画）与 [PRODUCT.md](PRODUCT.md)（为什么这样排）。
+- **改 UI / 做设计评审**：改完一屏后跑 `pnpm design:audit`（按屏读数 + [03 章 §3.16.2](standards/03-样式与-tailwind.md) 第 7–12 条的评审项候选，含按 [PRODUCT.md](PRODUCT.md) 界面文案词表出的同义变体候选；**候选不是判决**，判级归人），口径见 [03 章 §3.16.4](standards/03-样式与-tailwind.md)。静态读数只说明「写了什么类名」—— 要**实测值**（命中区几像素、对比度几比几、焦点环看不看得见、文字截没截、高对比度下哪些图标看不见、减少动效后还有哪些动画在跑、缩到哪一档开始溢出 / 截断）时跑渲染态那一层 `pnpm design:audit:render`（ISSUE #6134；要起应用与浏览器，明暗截图落本机 `log/design-audit/`，同样**候选不是判决**；`--forced-colors` / `--reduced-motion` 两个可选媒体档见 ISSUE #6168，`--matrix` 视口矩阵档见 ISSUE #6167）；配套的评审基准是 [DESIGN.md](DESIGN.md)（怎么画）与 [PRODUCT.md](PRODUCT.md)（为什么这样排）。
 - **说术语/写 Issue/起 PR 标题**：先查 [术语表](glossary.md)——`画布`/`节点`/`运行`/`项目`/`视图` 这类一词多指的词必须带限定词（判别口诀见 glossary §2）。
 - **提交前自查**：按 [13.1 提交前自查清单](standards/13-提交与-code-review.md#131-提交前自查清单) 逐条对照；换行符 LF 与 git-lfs 参数见 [13.7/13.8](standards/13-提交与-code-review.md#137-换行符与提交噪声lf对齐主规范-112)。
 - **Code Review**：对照 [14 反模式速查表](standards/14-反模式速查表.md) + [13.4 Review 维度](standards/13-提交与-code-review.md#134-code-review-重点维度) 逐项检查。
