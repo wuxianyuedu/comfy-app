@@ -14,7 +14,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip
  * 2. 提示是**悬停说明**，不带名字。所以 `Hint` 落在子元素内部时（#6171：日志行头那排级别按钮），
  *    trigger 变成那颗内层节点本身，名字仍来自按钮的可见文字 —— 不要为了「让 trigger 拿到名字」
  *    去补 `accessibleName`：那会让用例与读屏器都改用另一套名字。
- * 3. `wrap` 的那层锚点必须是 `display: contents`：它纯粹是把 trigger 从按钮里挪出来，多出来的盒子会让按钮里多一份层叠宽度（图标按钮的 padding / gap 全部对应不上，`w-full` 的按钮会被收成内容宽）。
+ * 3. `wrap` 分两档，**由调用点说得清自己缺的是盒子还是宽度**：默认那层锚点 `display: contents`
+ *    （子节点是纯 `span` / 函数式内容、自己不要盒子时用它，不生成盒子也就不会在按钮里多一份宽度）；
+ *    子节点带 `flex-1` / `basis-0` / `w-full` 这类**布局类**时传 `wrapBox`，换成 `inline-flex` ——
+ *    `display: contents` 的元素**不生成盒子**，`flex` / `width` 在它身上不生效，父容器会把子节点
+ *    当独立项各自排布（实测：`flex-1 basis-0` 的分格塌回内容宽，ISSUE #6171）。
  * 副作用：`data-slot` 会被 trigger 接管（`data-slot="button"` → `"tooltip-trigger"`，同属性后写覆盖）；全库没有按 `[data-slot=button]` 取元素的样式或门禁，但按 `data-slot` 断言「是不是基元按钮」的用例要同时接受 `tooltip-trigger`。
  * 不要拿本组件当别的触发器的 `render` 承载体（ISSUE #1384）：`Hint` 只吃五个 props、不转发任意 props，而 menu / popover / select 的 Trigger 靠灌入自身触发 props（aria-haspopup / pointerdown / keyboard）接管子元素；`render={<Hint ...><Button/></Hint>}` 会把这串 props 丢在门口（按钮点不开浮层、aria-haspopup 也不在）。正确顺序是别的 trigger 在内、`Hint` 在外（两层 render 合并到同一子元素，互不吞并）；回归判据 `TopBar.test.tsx` 的 aria-haspopup 断言 + `e2e/top-bar-app-menu.spec.ts`。 */
 export type HintProps = {
@@ -32,13 +36,27 @@ export type HintProps = {
   side?: "top" | "bottom" | "left" | "right";
   /** 被提示的控件带 `disabled` 时置真：提示挂到外层锚点，禁用态也能弹。 */
   wrap?: boolean;
+  /**
+   * 与 `wrap` 同用：锚点换成 `inline-flex`（生成盒子）。子节点自己带布局类
+   * （`flex-1` / `basis-0` / `w-full` …）时**必须**开 —— `display: contents` 的锚点不生成盒子，
+   * 那些类在它身上不生效，`flex-1 basis-0` 的分格会塌回内容宽。不带布局类的子节点保持默认档
+   * （锚点不占盒子，见文件头「形态」第 3 条）。
+   */
+  wrapBox?: boolean;
 };
 
 function isEmptyLabel(label: ReactNode): boolean {
   return label === undefined || label === null || label === "" || label === false;
 }
 
-function Hint({ label, side = "top", accessibleName = false, wrap = false, children }: HintProps) {
+function Hint({
+  label,
+  side = "top",
+  accessibleName = false,
+  wrap = false,
+  wrapBox = false,
+  children,
+}: HintProps) {
   const empty = isEmptyLabel(label);
   /* 补名只在「字符串文案 + 子元素没写 aria-label」时做：富文本 label 当名字
    * 会被读屏器整段念成长串，而已有 aria-label 是调用处更精确的判断。 */
@@ -55,9 +73,14 @@ function Hint({ label, side = "top", accessibleName = false, wrap = false, child
   /* `wrap` 只多套一层锚点、不改子元素：可访问名已经在 `target` 上，两件事互不相干。
      此前这里另写了一份 `accessibleName` 逻辑（`wrap` 即 `accessibleName`），
      既与上面的 `autoName` 抢同一件事（两个默认值），又从来没真正把名字传下去。
-     ISSUE #6171：`wrap` 的锚点必须 `display: contents`（见文件头「形态」第 3 条）
-     —— 它只是把 trigger 挪出来的一层壳，不占盒子。 */
-  const trigger = wrap ? <span className="contents">{target}</span> : target;
+     ISSUE #6171：`wrap` 的锚点默认 `display: contents`（见文件头「形态」第 3 条）——
+     它只是把 trigger 挪出来的一层壳，不占盒子；子节点带布局类时由调用点传 `wrapBox`
+     换成 `inline-flex`，因为 `contents` 的锚点不生成盒子、`flex-1` / `w-full` 在它身上不生效。 */
+  const trigger = wrap ? (
+    <span className={wrapBox ? "inline-flex" : "contents"}>{target}</span>
+  ) : (
+    target
+  );
 
   return (
     <Tooltip disabled={empty}>

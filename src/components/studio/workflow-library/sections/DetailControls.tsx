@@ -27,7 +27,7 @@ export function ActionButton({
   variant?: "default" | "danger" | "primary";
 }) {
   return (
-    <Hint label={title ?? label} wrap>
+    <Hint label={title ?? label} wrap wrapBox>
       <Button
         className={[
           "text-2xs h-auto gap-1.5 rounded-lg px-2.5 py-1.5 font-medium",
