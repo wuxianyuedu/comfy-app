@@ -1,0 +1,4 @@
+## Changed
+
+- **推进 `pr-gate.yml` relay step 里那两枚 `GA_LOG_*` 的取证口径：病灶是「`inputs` 上下文按事件派生」而不是「`event.inputs` 已废弃」，赋值形状按事件分形态，判据同批改（#6124 / #6133；本次无诉求单，纯注释与留痕）**：`GA_LOG_SCOPE` / `GA_LOG_RUN_ID` 从「只读 `inputs.*`」收成 `github.event_name == 'repository_dispatch' && '' || inputs.* || ''` —— `inputs` 在 `workflow_dispatch` / `workflow_call` 上整个存在、在 `repository_dispatch` 上**不存在**，只写 `inputs.*` 时本文件唯一的自动触发面一进来就 `Unrecognized named-value`，整份 workflow 校验不过、GA 侧根本不建 run，而 CNB 侧只看自己的流水线 ⇒ 派发成功、PR 上只看到 `GA 回调结论回读` 回读 `state=error`。语义不变：自动档恒空串 ⇒ `scope=failed`（#3437 原样），按需档照旧读 `inputs.*`（#3667 原样）。
+- **不再让「内容已由别的单落地」的碎片占用那张单的号**：本分支上一笔补的 `6133-ga-relay-inputs-shape.md` 描述的那次修复一行都不在本分支（它正文里自己写着「#6131 合并后在主干上先落地；本分支让位那一版」）—— 留着它，发版合并碎片时会把同一个窟窿在两处各记一遍，读者顺着 #6133 找过去看到的是一张已关闭、已被 #6124 覆盖的单子。它纯粹因为阶段 0 的「单子」读数被当成「必须凑出一个号」的闸而生。已删除，改为这一份无号碎片。
