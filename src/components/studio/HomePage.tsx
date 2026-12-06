@@ -7,6 +7,9 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { EmptyState } from "~/components/ui/empty-state";
 import { DocumentFrame } from "./ViewContainer";
+import type { RecentProject } from "./hooks/use-recent-projects";
+
+export type { RecentProject } from "./hooks/use-recent-projects";
 
 /* ── 首页 —— Updream 风全屏仪表盘（对齐 Ardot） ─
   深色主题首页：左侧栏导航（72px）+ 顶栏；内容只有一块「最近项目」区（继续大卡 + 小卡栅格 + 新建入口）。
@@ -14,17 +17,6 @@ import { DocumentFrame } from "./ViewContainer";
   那五块各自都有稳定的常驻入口（侧栏 / 底部状态栏 / 模型库），摆在首页只是重复。
   对齐 Ardot 设计规范：深色极光（#0a0a0f）+ 紫 #8B5CF6 强调。
 */
-
-export type RecentProject = {
-  id: string;
-  /** 项目种类 —— 决定图标与视觉处理 */
-  kind?: "canvas" | "generation" | "workflow" | "video";
-  name: string;
-  /** Secondary line: e.g. "12 节点", "4 张图", "Wan I2V" */
-  subtitle?: string;
-  thumbnails?: Array<string>;
-  updatedAt: string;
-};
 
 /* 卡片类型徽标文案与图标 */
 /* 项目类别色 + 图标。色值仍是 hex，但**只作为内联 style，不走 Tailwind 任意值类**：JIT 扫不到 `bg-[${cfg.color}/15]` 这种运行时模板（此前那条写法从没生效，图标方块一直无底色）；透明档交给 `color-mix`（`kindTint`），不必再手写一份透明色。
@@ -88,7 +80,7 @@ function ResumeProjectCard({
   const thumbs = (proj.thumbnails ?? []).slice(0, 3);
   return (
     <Button
-      aria-label={`继续编辑 ${proj.name}`}
+      aria-description="继续编辑"
       className="group border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2 mt-6 flex h-auto w-full items-stretch gap-4 rounded-xl border p-4 text-left font-normal active:scale-[0.995]"
       onClick={() => {
         onOpen(proj);
