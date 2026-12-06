@@ -245,13 +245,22 @@ function metadataText(meta: EffectMetadata): string {
   return `${LIFECYCLE_LABEL[meta.lifecycle]} · ${MOTION_LABEL[meta.motion]} · ${PARTICLE_LABEL[meta.particles]} · ${String(meta.durationSeconds)}s · ${loop} · ${meta.palette.join("/")}`;
 }
 
+/** 卡片上那一行详情（ISSUE #6158）：配色是 3 个十六进制色值、宽度顶得上另外
+ *  五个字段之和，141 张卡整页每一行都被它撑到截断。卡片只留「阶段 / 运动 /
+ *  粒子 / 时长 / 循环」这五个可扫读的语义字段；配色仍在 `searchText`（检索）
+ *  与 `buildEffectPrompt`（生成）里。 */
+function metadataLabel(meta: EffectMetadata): string {
+  const loop = meta.loop ? "循环" : "单次";
+  return `${LIFECYCLE_LABEL[meta.lifecycle]} · ${MOTION_LABEL[meta.motion]} · ${PARTICLE_LABEL[meta.particles]} · ${String(meta.durationSeconds)}s · ${loop}`;
+}
+
 export function defineEffect(input: EffectInput): EffectPreset {
   const metadata = inferredMetadata(input);
   return { ...input, local: true, metadata, searchText: metadataText(metadata) };
 }
 
 export function effectMetadataLabel(preset: EffectPreset): string {
-  return metadataText(preset.metadata);
+  return metadataLabel(preset.metadata);
 }
 
 export function buildEffectPrompt(preset: EffectPreset): string {

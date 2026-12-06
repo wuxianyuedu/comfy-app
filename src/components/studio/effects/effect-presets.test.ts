@@ -56,8 +56,20 @@ describe("EFFECT_PRESETS", () => {
       expect(particles.has(preset.metadata.particles), preset.id).toBe(true);
       expect(preset.metadata.durationSeconds).toBeGreaterThan(0);
       expect(preset.metadata.palette.length).toBeGreaterThanOrEqual(3);
-      expect(effectMetadataLabel(preset)).toContain(`${String(preset.metadata.durationSeconds)}s`);
+      const label = effectMetadataLabel(preset);
+      expect(label).toContain(`${String(preset.metadata.durationSeconds)}s`);
+      expect(label, "卡片详情不再带配色（ISSUE #6158）").not.toContain("#");
     }
+  });
+
+  it("卡片详情省掉的长串配色仍留在 searchText 里（检索不丢能力）", () => {
+    const sample = EFFECT_PRESETS.find((preset) => preset.metadata.palette.includes("#22d3ee"));
+    expect(sample, "夹具里应该有一条带 #22d3ee 的特效").toBeDefined();
+    if (sample === undefined) {
+      return;
+    }
+    expect(effectMetadataLabel(sample)).not.toContain("#22d3ee");
+    expect(sample.searchText).toContain("#22d3ee");
   });
 
   it("搜索可命中阶段 / 运动 / 粒子 / 时长 / 循环 / 配色元数据", () => {
