@@ -122,10 +122,10 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
   it("选中某模式时右栏给出它的标题（模式码一并写在标题上）", () => {
     render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
-    /* 区块小标题（`SectionLabel`）也是 `h4`，所以按**文案**取这一行：
+    /* 区块小标题（`SectionLabel`）默认 `h2`（无跳级），所以按**文案**取这一行：
        「<模式名> 的统一对外参数」是编辑区独有的那一行。 */
     const heading = screen.getByRole("heading", {
-      level: 4,
+      level: 2,
       name: /的统一对外参数/,
     });
     expect(heading.textContent).toContain("T2I");
