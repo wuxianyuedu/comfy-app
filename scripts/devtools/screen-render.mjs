@@ -27,6 +27,10 @@
  * 读「仍在跑的 animation / transition」与「声明了非零时长的元素」。两档都只出候选与读数，
  * 不改变缺省的两个主题态。
  *
+ * 另有 **视口矩阵档**（ISSUE #6167）：`--matrix` 在同一屏上逐档改视口
+ * （1024×700 / 1280×800 / 1440×900 / 1920×1080），只读横向溢出与截断，不跑 Tab / axe /
+ * 截图；输出「首个出问题的视口」。它是一次独立的读数，不与上面的主题 / 媒体档叠加。
+ *
  * ## 口径（五条）
  *
  * · **候选不是判决**：与静态层同一条边界（规范 03 §3.16.4）。判级与取舍归人 / agent。
@@ -72,8 +76,12 @@ import { openScreen } from "./screen-render-nav.mjs";
 import * as derive from "./screen-render-derive.mjs";
 import * as probes from "./screen-render-probes.mjs";
 import { runAxe } from "./screen-render-axe.mjs";
+import { matrixSizesLabel, runMatrix } from "./screen-render-matrix.mjs";
 import { probeMedia } from "./screen-render-media.mjs";
 import { renderReport } from "./screen-render-report.mjs";
+import { buildStates } from "./screen-render-states.mjs";
+
+export { buildStates };
 
 /**
  * 这几份形状的出处都在探针模块：页内函数序列化之后没有类型可言，形状由 JSDoc 钉。
@@ -156,6 +164,17 @@ const DECLARED_UNREACHABLE = new Map([
  */
 
 /**
+ * 视口矩阵的一行（只读横向溢出与截断；`error` 非空 = 这一档没读成，不是 0 处）。
+ *
+ * @typedef {object} MatrixRow
+ * @property {number} width
+ * @property {number} height
+ * @property {number} overflowPx
+ * @property {number} truncated
+ * @property {string | null} error
+ */
+
+/**
  * 一屏的读数。
  *
  * @typedef {object} Reading
@@ -174,6 +193,12 @@ const DECLARED_UNREACHABLE = new Map([
  *   top: Array<{ duration: number, kind: string, path: string, property: string, region: string }>,
  *   transitions: number
  * }} reducedMotion 减少动效档的读数（没跑这一档 = null）
+ * @property {null | {
+ *   sizes: Array<{ width: number, height: number }>,
+ *   rows: MatrixRow[],
+ *   overflowFirst: MatrixRow | null,
+ *   truncatedFirst: MatrixRow | null
+ * }} matrix 视口矩阵档的读数（没跑这一档 = null）
  * @property {Candidate[]} own 这一屏自己的候选
  * @property {Candidate[]} shell 落在外壳上的候选（跨屏归并用）
  * @property {SmallTarget[]} smallTargets 实测命中区低于底线（读数）
@@ -209,6 +234,7 @@ export function parseArgs(argv) {
     height: intOr(get("--height"), DEFAULT_HEIGHT),
     help: argv.includes("--help") || argv.includes("-h"),
     json: argv.includes("--json"),
+    matrix: argv.includes("--matrix"),
     maxTabs: intOr(get("--max-tabs"), DEFAULT_MAX_TABS),
     reducedMotion: argv.includes("--reduced-motion"),
     screen: get("--screen") || null,
@@ -233,6 +259,8 @@ export function usage() {
     "                           读图标 / 文字与有效底色同色的处数、纯色块无边框无文字的处数",
     "  --reduced-motion         额外跑一遍减少动效档（prefers-reduced-motion: reduce）：",
     "                           读仍在跑的动画 / 过渡，以及声明了非零时长的元素",
+    `  --matrix                 视口矩阵档（${matrixSizesLabel()}）：逐档只读横向溢出 / 截断，`,
+    "                           不跑 Tab / axe / 截图；只跑暗色一态（溢出与明暗无关）",
     "  --width <px>             视口宽（缺省 1440）",
     "  --height <px>            视口高（缺省 900）",
     "  --max-tabs <n>           一屏最多按多少次 Tab（缺省 400）",
@@ -436,6 +464,7 @@ async function probeScreen(page, plan, options) {
   /** @type {Omit<Reading, "id" | "kind" | "label">} */
   const reading = {
     forcedColors: null,
+    matrix: null,
     own: [],
     page: null,
     partial: null,
@@ -543,6 +572,7 @@ function emptyReading(plan, status, reason) {
     kind: plan.kind,
     label: plan.label,
     forcedColors: null,
+    matrix: null,
     own: [],
     page: null,
     partial: null,
@@ -579,45 +609,6 @@ function noteFailure(byId, plan, theme, reason, full) {
     return;
   }
   byId.set(plan.id, emptyReading(plan, "failed", text));
-}
-
-/**
- * 这一跑要探的状态：主题态（第一态做全套）+ 两个可选媒体档（只做各自的读数）。
- *
- * 纯函数，便于单测「旗标解析出来了、但没接到 context 上」这一类失效。
- *
- * @param {Pick<ReturnType<typeof parseArgs>, "forcedColors" | "reducedMotion" | "theme">} args
- * @returns {Array<{ forcedColors: boolean, full: boolean, label: string, reducedMotion: boolean, theme: string }>}
- */
-export function buildStates(args) {
-  const themes = args.theme === "both" ? ["dark", "light"] : [args.theme];
-  const extraTheme = themes[0] ?? "dark";
-  const states = themes.map((theme, index) => ({
-    forcedColors: false,
-    full: index === 0,
-    label: theme,
-    reducedMotion: false,
-    theme,
-  }));
-  if (args.forcedColors) {
-    states.push({
-      forcedColors: true,
-      full: false,
-      label: "forced-colors",
-      reducedMotion: false,
-      theme: extraTheme,
-    });
-  }
-  if (args.reducedMotion) {
-    states.push({
-      forcedColors: false,
-      full: false,
-      label: "reduced-motion",
-      reducedMotion: true,
-      theme: extraTheme,
-    });
-  }
-  return states;
 }
 
 /**
@@ -812,7 +803,16 @@ export async function main(io = {}) {
     const chromium = (await import("@playwright/test")).chromium;
     const launched = await chromium.launch();
     try {
-      readings = await runAll(launched, plans, { origin, root, onSeed: onSeeded }, args);
+      if (args.matrix) {
+        if (args.forcedColors || args.reducedMotion) {
+          process.stderr.write(
+            `${TAG} --matrix 只读溢出 / 截断，忽略 --forced-colors / --reduced-motion。\n`,
+          );
+        }
+        readings = await runMatrix(launched, plans, { origin, root, onSeed: onSeeded }, args);
+      } else {
+        readings = await runAll(launched, plans, { origin, root, onSeed: onSeeded }, args);
+      }
     } finally {
       await launched.close();
     }

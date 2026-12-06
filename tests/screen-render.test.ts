@@ -31,6 +31,11 @@ import {
 } from "../scripts/devtools/screen-render.mjs";
 import * as probes from "../scripts/devtools/screen-render-probes.mjs";
 import * as mediaProbes from "../scripts/devtools/screen-render-media-probes.mjs";
+import {
+  MATRIX_SIZES,
+  matrixSizesLabel,
+  summarizeMatrix,
+} from "../scripts/devtools/screen-render-matrix.mjs";
 import type { Candidate } from "../scripts/devtools/screen-render-derive.mjs";
 import type { Reading } from "../scripts/devtools/screen-render.mjs";
 
@@ -42,6 +47,7 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     kind: "view",
     label: "首页",
     forcedColors: null,
+    matrix: null,
     own: [],
     page: null,
     partial: null,
@@ -102,6 +108,7 @@ describe("参数解析", () => {
     expect(args.help).toBe(false);
     expect(args.forcedColors).toBe(false);
     expect(args.reducedMotion).toBe(false);
+    expect(args.matrix).toBe(false);
   });
 
   it("两个媒体档默认关、点名才开（不改变缺省的那两态）", () => {
@@ -114,6 +121,8 @@ describe("参数解析", () => {
     });
     expect(usage()).toContain("--forced-colors");
     expect(usage()).toContain("--reduced-motion");
+    expect(usage()).toContain("--matrix");
+    expect(usage()).toContain(matrixSizesLabel());
   });
 
   it("状态表：缺省两态；点名媒体档后追加，第一态仍是全套", () => {
@@ -630,6 +639,47 @@ describe("派生：减少动效档（prefers-reduced-motion）", () => {
   });
 });
 
+describe("视口矩阵档（--matrix）", () => {
+  it("默认挡位与可读标签是同一份", () => {
+    expect(MATRIX_SIZES).toEqual([
+      { height: 700, width: 1024 },
+      { height: 800, width: 1280 },
+      { height: 900, width: 1440 },
+      { height: 1080, width: 1920 },
+    ]);
+    expect(matrixSizesLabel()).toBe("1024×700 / 1280×800 / 1440×900 / 1920×1080");
+  });
+
+  it("首个出问题的视口按升序挑；没读成的行不冒充 0", () => {
+    const rows = [
+      { error: null, height: 700, overflowPx: 0, truncated: 2, width: 1024 },
+      { error: null, height: 800, overflowPx: 12, truncated: 3, width: 1280 },
+      { error: null, height: 900, overflowPx: 0, truncated: 0, width: 1440 },
+      { error: "导航失败", height: 1080, overflowPx: 0, truncated: 0, width: 1920 },
+    ];
+    const summary = summarizeMatrix(rows);
+    expect(summary.overflowFirst?.width).toBe(1280);
+    expect(summary.truncatedFirst?.width).toBe(1024);
+  });
+
+  it("全都没问题 ⇒ null；全是没读成 ⇒ null（不是 0 处）", () => {
+    const clean = MATRIX_SIZES.map((size) => ({
+      ...size,
+      error: null,
+      overflowPx: 0,
+      truncated: 0,
+    }));
+    expect(summarizeMatrix(clean)).toEqual({ overflowFirst: null, truncatedFirst: null });
+    const broken = MATRIX_SIZES.map((size) => ({
+      ...size,
+      error: "导航失败",
+      overflowPx: 0,
+      truncated: 0,
+    }));
+    expect(summarizeMatrix(broken)).toEqual({ overflowFirst: null, truncatedFirst: null });
+  });
+});
+
 describe("报告：没探到的屏必须被念出来，候选必须被标成候选", () => {
   it("统计行点名没探到的屏数；结尾逐屏写原因", () => {
     const report = renderReport(
@@ -756,6 +806,36 @@ describe("报告：没探到的屏必须被念出来，候选必须被标成候�
     );
     expect(report).toContain("div#spinner — animation spin 1000ms");
     expect(report).toContain("媒体档：高对比度 1 屏（图标同色不可辨 3 处）· 减少动效 1 屏");
+  });
+
+  it("视口矩阵档：给出首现视口与逐档行，且不冒充跑过 Tab", () => {
+    const rows = [
+      { error: null, height: 700, overflowPx: 0, truncated: 2, width: 1024 },
+      { error: null, height: 800, overflowPx: 12, truncated: 3, width: 1280 },
+      { error: null, height: 900, overflowPx: 0, truncated: 0, width: 1440 },
+      { error: null, height: 1080, overflowPx: 0, truncated: 0, width: 1920 },
+    ];
+    const report = renderReport(
+      [
+        makeReading({
+          matrix: {
+            overflowFirst: rows[1] ?? null,
+            rows,
+            sizes: MATRIX_SIZES,
+            truncatedFirst: rows[0] ?? null,
+          },
+          states: ["matrix"],
+        }),
+      ],
+      1,
+    );
+    expect(report).toContain("视口矩阵：1024×700 / 1280×800 / 1440×900 / 1920×1080");
+    expect(report).toContain("横向溢出首现：1280×800（12px）");
+    expect(report).toContain("截断首现：1024×700（2 处）");
+    expect(report).toContain("▸ 1280×800：溢出 12px · 截断 3 处");
+    // 矩阵档没跑 Tab / axe / 截图：不许长得像跑过。
+    expect(report).not.toContain("Tab：");
+    expect(report).not.toContain("截图：");
   });
 
   it("countBy 把 axe: 整族与前缀分开数", () => {

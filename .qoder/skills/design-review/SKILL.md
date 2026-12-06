@@ -49,11 +49,12 @@ pnpm design:audit:render --screen assets  # 只量某一屏（视图 id 或中�
 pnpm design:audit:render --no-shots       # 只出读数
 pnpm design:audit:render --forced-colors  # 加跑 Windows 高对比度档：同色不可辨的图标 / 文字、纯色块
 pnpm design:audit:render --reduced-motion # 加跑减少动效档：仍在跑的动画 / 过渡、非零时长声明
+pnpm design:audit:render --matrix         # 视口矩阵档：1024×700 / 1280×800 / 1440×900 / 1920×1080 逐档只读溢出 / 截断
 ```
 
 静态读数只说明「写了什么类名」。单子里要写**实测值** —— 命中区几像素、对比度几比几、
 Tab 走过去看不看得见焦点环、文字截没截、页面横没横向溢出、高对比度下哪些图标看不见、
-减少动效后还有哪些动画在跑 —— 时跑它。
+减少动效后还有哪些动画在跑、缩到哪一档开始溢出 / 截断 —— 时跑它。
 它**同样只出候选**：跑一遍是分钟级（要起应用与浏览器），不进门禁；读数与截图落本机、不进库。
 
 ## 九个动词（每个都绑到具体落点，别只说「优化一下」）

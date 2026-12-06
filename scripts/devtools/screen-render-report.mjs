@@ -137,6 +137,34 @@ export function renderScreen(index, total, reading) {
     lines.push(`   没探到（${kind}）：${reading.reason ?? ""}`);
     return lines;
   }
+  if (reading.matrix) {
+    const matrix = reading.matrix;
+    const sizes = matrix.sizes
+      .map((size) => `${String(size.width)}×${String(size.height)}`)
+      .join(" / ");
+    const overflowFirst = matrix.overflowFirst
+      ? `${String(matrix.overflowFirst.width)}×${String(matrix.overflowFirst.height)}（${String(
+          matrix.overflowFirst.overflowPx,
+        )}px）`
+      : "无";
+    const truncatedFirst = matrix.truncatedFirst
+      ? `${String(matrix.truncatedFirst.width)}×${String(matrix.truncatedFirst.height)}（${String(
+          matrix.truncatedFirst.truncated,
+        )} 处）`
+      : "无";
+    lines.push(`   视口矩阵：${sizes}（只读溢出与截断，不跑 Tab / axe / 截图）`);
+    lines.push(`   横向溢出首现：${overflowFirst} · 截断首现：${truncatedFirst}`);
+    for (const row of matrix.rows) {
+      lines.push(
+        row.error === null
+          ? `     ▸ ${String(row.width)}×${String(row.height)}：溢出 ${String(
+              row.overflowPx,
+            )}px · 截断 ${String(row.truncated)} 处`
+          : `     ▸ ${String(row.width)}×${String(row.height)}：未读成（${row.error}）`,
+      );
+    }
+    return lines;
+  }
   const overflow =
     reading.page && reading.page.sw > reading.page.cw + 1
       ? `${String(reading.page.sw - reading.page.cw)}px`
@@ -242,6 +270,20 @@ export function renderReport(readings, inventoryCount) {
   );
   const forcedReadings = probed.filter((reading) => reading.forcedColors !== null);
   const reducedReadings = probed.filter((reading) => reading.reducedMotion !== null);
+  const matrixReadings = probed.filter((reading) => reading.matrix !== null);
+  if (matrixReadings.length > 0) {
+    const overflowScreens = matrixReadings.filter(
+      (reading) => reading.matrix?.overflowFirst !== null,
+    ).length;
+    const truncatedScreens = matrixReadings.filter(
+      (reading) => reading.matrix?.truncatedFirst !== null,
+    ).length;
+    lines.push(
+      `视口矩阵：${String(matrixReadings.length)} 屏（横向溢出 ${String(
+        overflowScreens,
+      )} 屏 · 截断 ${String(truncatedScreens)} 屏）`,
+    );
+  }
   if (forcedReadings.length > 0 || reducedReadings.length > 0) {
     const forcedIconTotal = forcedReadings.reduce(
       (sum, reading) => sum + (reading.forcedColors?.indistinguishable ?? 0),
