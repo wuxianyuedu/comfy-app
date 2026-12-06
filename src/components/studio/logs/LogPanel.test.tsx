@@ -6,6 +6,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LogPanel } from "./LogPanel";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { LOG_PAGE_SIZE, computeOriginCounts, useLogStore } from "./log-store";
 import type { LogEntry } from "./log-store";
 import { setLogColumns, setLogDensity } from "./log-display-prefs";
@@ -399,10 +400,14 @@ describe("LogPanel 日志面板", () => {
     /* 按键位的内容下限同样必须是 fit（`min-w-0` 会把「警告」切成 `警…`，
      * ISSUE #262）。两侧同源是这条修复的要点，缺一边都会重新错开。 */
     expect(button.className).toContain("min-w-fit");
-    /* 标签与计数是**两个**子元素、同行排布。 */
-    expect(button.children).toHaveLength(2);
-    expect(button.children[0]?.textContent).toBe("警告");
-    expect(button.children[1]?.textContent).toContain("1");
+    /* 标签与计数在**同一个** trigger 节点里（`Hint` 要单元素子节点，见
+       `LogFilterBar` 那段说明），仍然是两个并列的子节点。按 `data-slot` 取，
+       不数 `children`：按钮里面多包一层 span 是 `Hint` 的形态，不是判据。 */
+    const trigger = button.querySelector('[data-slot="tooltip-trigger"]');
+    expect(trigger).not.toBeNull();
+    expect(trigger!.children).toHaveLength(2);
+    expect(trigger!.children[0]?.textContent).toBe("警告");
+    expect(trigger!.children[1]?.textContent).toContain("1");
   });
 
   /* ISSUE #262 五审：「不要因为宽度不够导致文字显示成省略号」。省略号需**同时**满足 `text-overflow:
@@ -427,8 +432,9 @@ describe("LogPanel 日志面板", () => {
       expect(button.className).not.toContain("min-w-0");
       expect(button.className).toContain("min-w-fit");
 
-      const labelEl = button.children[0];
-      const countEl = button.children[1];
+      const trigger = button.querySelector('[data-slot="tooltip-trigger"]')!;
+      const labelEl = trigger.children[0];
+      const countEl = trigger.children[1];
       if (!(labelEl instanceof HTMLElement) || !(countEl instanceof HTMLElement)) {
         throw new Error("级别按钮缺少标签或计数子元素");
       }
@@ -468,7 +474,12 @@ describe("LogPanel 日志面板", () => {
     /* 数字是中性灰、显式覆盖继承色，不跟着级别变色。取「弱文字」档而不是更弱的
      * `ink-fainter`：计数是要读的信息，3.2:1 低于小字 AA（#4694）。 */
     for (const label of ["警告", "错误"]) {
-      expect(levelButton(label).children[1]!.className).toContain("text-ink-muted");
+      expect(
+        levelButton(label)
+          .querySelector('[data-slot="log-count-chip"]')!
+          .getAttribute("class")
+          ?.includes("text-ink-muted"),
+      ).toBe(true);
     }
   });
 
@@ -496,7 +507,21 @@ describe("LogPanel 日志面板", () => {
     expect(levelButton("警告").textContent).toContain("警告1");
     expect(levelButton("错误").textContent).toContain("错误1");
     const user = userEvent.setup();
-    await user.hover(levelButton("警告"));
+    /* 悬停要落在**提示的 trigger 上**（按钮里那颗 span）：`Base UI` 只在 trigger
+       自己的 enter 上开浮层，`userEvent.hover` 又只发一个目标，落在包裹它的按钮上
+       不会冒上去。浮层还要 `TooltipProvider`（应用里挂在根布局 `app/layout` 上），
+       本文件的 `render(<LogPanel />)` 不带它 —— 这一条自己包一层，不影响其余用例。 */
+    cleanup();
+    render(
+      <TooltipProvider delay={0}>
+        <LogPanel />
+      </TooltipProvider>,
+    );
+    const trigger = levelButton("警告").querySelector('[data-slot="tooltip-trigger"]');
+    if (!(trigger instanceof HTMLElement)) {
+      throw new Error("级别按钮里没有提示 trigger");
+    }
+    await user.hover(trigger);
     expect(await screen.findByText(/共 3 条 · 警告 1 · 错误 1/)).toBeInTheDocument();
   });
 

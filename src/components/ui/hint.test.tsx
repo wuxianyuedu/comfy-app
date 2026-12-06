@@ -89,7 +89,13 @@ describe("Hint", () => {
      * 与 `accessibleName` 抢同一个默认值。 */
     const button = screen.getByRole("button", { name: "保存" });
     expect(button).toBeDisabled();
-    expect(button.closest("span.inline-flex")).not.toBeNull();
+    /* 锚点是 `display: contents`：它是把 trigger 挪出来的一层壳，**不占盒子**
+       （换成 inline-flex 会在按钮里多出一份宽度，图标按钮的 padding / gap 全对不上，
+       ISSUE #6171）。 */
+    const anchor = button.closest("span");
+    expect(anchor).not.toBeNull();
+    expect(anchor!.className).toContain("contents");
+    expect(anchor!.className).not.toContain("inline-flex");
   });
 
   it("wrap + accessibleName：锚点与补名同时成立（禁用按钮也能有名字）", () => {

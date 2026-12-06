@@ -115,30 +115,22 @@ test.describe("工作区链路 @critical", () => {
    * width/height 对行内盒不生效，画出「4×21 的竖线」；尺寸只有真实浏览器量得出（jsdom 不做布局）。
    * 判据：宽高到位（老形态宽 4px）、宽高相等是圆、把父容器 flex 抽掉再量仍成立——守「尺寸不靠调用处
    * 布局撑着」（原先钉「父容器不是 flex」属实现细节，恒红却不说明退化）。读数用 `getComputedStyle` 而非 `boundingBox()`：`animate-spin` 使外接矩形随角度漂（26×26 / 34×34）。
-   * 宿主原是工作流库首次载入的转圈；#4511 起库内加载态改为骨架占位（不再有 spinner），
-   * 形状守卫换到设置页首屏加载的 `PageLoading`（同一个 `ui/spinner` 出口）。 */
-  test("@critical 设置页加载态的转圈是真的圆，不是一条竖线", async ({ page }) => {
+   * 宿主换过两次：工作流库首次载入的转圈（#4511 骨架化）→ 设置页首屏加载的 `PageLoading`
+   * （#6103 骨架化，那一屏现在渲染 `SettingsLoadingSkeleton`）→ 本屏 `/ui-kit` 的
+   * 「Spinner / Skeleton / PageLoading」一格。**换宿主不是换判据**：要守的始终是
+   * 「`PageLoading` 那根 spinner 在真浏览器里是 36×36 的圆」，落点挑一个加载态不会被
+   * 骨架替掉、且不依赖任何后端数据的面。 */
+  test("@critical 加载态的转圈是真的圆，不是一条竖线", async ({ page }) => {
     await stubBackend(page);
-    /* 把设置读取拖住，制造「加载中」这一刻（isInitialLoad = setting.get 未回来，
-     * 见 use-settings-page-load-status.ts）。 */
-    await page.route("**/api/trpc/**", async (route: Route) => {
-      if (!route.request().url().includes("setting.get")) {
-        await route.fallback();
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 60_000));
-    });
+    /* 控件总览是静态陈列面（不取后端数据），直接进即可。 */
+    await page.goto("/ui-kit");
+    await expect(page.getByRole("heading", { name: "UI 控件总览" })).toBeVisible();
 
-    await page.goto("/workspace");
-    /* 从应用菜单进设置（唯一入口，见 `support/settings-entry`）。这里故意**不等加载完**——
-       要量的就是首屏 `PageLoading` 的那根 spinner，所以不走 `openSettingsView`（它等的是
-       加载完成后的分区导航）。 */
-    await expect(page.getByRole("menu")).toHaveCount(0);
-    await page.getByRole("button", { name: "应用菜单" }).click();
-    await page.getByRole("menu").getByRole("menuitem", { name: "设置" }).click();
-
-    const spinner = page.locator('[data-slot="spinner"]').first();
-    await expect(spinner).toBeVisible({ timeout: 15_000 });
+    /* 取 `PageLoading` 那一颗（`size-9`）：页面上还有几颗 `size-4` 的裸 `Spinner`
+       （提示条 / 局部 loading），`.first()` 会拿错落点 —— 那不是「判据漂了」，
+       是本屏陈列了不止一颗。按 class 选，不按顺序选。 */
+    const spinner = page.locator('[data-slot="spinner"].size-9').first();
+    await expect(spinner).toBeVisible();
 
     /* 量**布局尺寸**（computed width/height），不是 boundingBox：
        spinner 是 `<svg>`，SVG 图形元素没有 offsetWidth/offsetHeight（实测 undefined）；
@@ -442,8 +434,11 @@ test.describe("应用页签与全屏视图 @critical", () => {
     /**
      * 两种定位器不是混用图省事：入口按钮说明走 `Hint`（规范 16 §16.2.3 P82），提示文案渲染成浮层、
      * **不落 `title` 属性**，`getByTitle(/^日志面板/)` 之类匹配不到，只能按可访问名取
-     * `getByRole("button", { name })`（`accessibleName` 写成 `aria-label`）。加宽档（`ui/wide-panel`）
-     * 与来源/级别计数（`LogFilterBar`）仍是刻意的原生 `title`，那几处 `getByTitle` 是对的，别换。 */
+     * `getByRole("button", { name })`（`accessibleName` 写成 `aria-label`）。
+     * 加宽档（`ui/wide-panel`）与级别计数（`LogFilterBar`）**现在都在 `Hint` 里**（#6117 / #6171）——
+     * 那一轮把基元的原生 `title=` 收进治理线，两处提示文案于是只活在浮层里。所以读文案要
+     * 悬停 + 读 `tooltip-content`（`hintText`），点按钮按可访问名取（`getByRole`）。
+     * 别为了省事把 `title=` 加回去：那正是 #6117 要收掉的东西。 */
     /** 弹层矩形的四元组（`settleBox` 的返回形状）。 */
     type Box = { height: number; width: number; x: number; y: number };
 
@@ -490,6 +485,43 @@ test.describe("应用页签与全屏视图 @critical", () => {
         throw new Error("弹层几何始终量不到，无法判定可点性");
       }
       return box;
+    }
+
+    /**
+     * 悬停触发提示、读回浮层文案（`Hint` 的文案不落 `title`，见上面那段定位器说明）。
+     * 只认**当前打开的那一枚** `[data-open]`：上一枚退场动画里仍带 `data-closed` 挂在
+     * DOM 上，全局取会命中两枚。
+     */
+    async function hintText(page: Page, trigger: Locator): Promise<string> {
+      await page.mouse.move(0, 0);
+      await trigger.hover();
+      const bubble = page.locator('[data-slot="tooltip-content"][data-open]');
+      await expect(bubble).toBeVisible();
+      const text = (await bubble.textContent())?.trim() ?? "";
+      /* 让浮层退场再交还给下一个触发点（否则它可能盖住后一枚按钮的几何）。 */
+      await page.mouse.move(0, 0);
+      await expect(bubble).toHaveCount(0);
+      return text;
+    }
+
+    /** 行头级别筛选里那一格 —— 按**可见文字**取（`aria-pressed` 是 toggle 基元给
+     *  每个选项的状态属性，与 `LogPanel.test.tsx` 的 `levelButton` 同一条判据）。
+     *
+     *  不按名字取：`Hint` 落在按钮内部之后，名字不再挂在按钮上（#6171），而
+     *  「标签 + 计数」这两个可见子节点是用户真正看到的东西 —— 判据本来就该钉它。
+     *  ⚠️ 不能用 `[title]` 或 `[aria-label]` 前缀：那一轮把提示从原生 `title=`
+     *  搬进了浮层（#6117），两者都已经不在 DOM 上了。 */
+    function levelButton(page: Page, label: string): Locator {
+      return page
+        .locator("button[aria-pressed]")
+        .filter({ hasText: new RegExp(`^${label}\\d`) })
+        .first();
+    }
+
+    /** 那一格的提示 trigger（`Hint` 接管的那颗节点）：悬停要落在它自己身上，
+     *  Base UI 只在 trigger 的 enter 上开浮层，落在外层按钮不会冒上去。 */
+    function levelTrigger(page: Page, label: string): Locator {
+      return levelButton(page, label).locator('[data-slot="tooltip-trigger"]');
     }
 
     async function openPanel(page: Page) {
@@ -751,8 +783,8 @@ test.describe("应用页签与全屏视图 @critical", () => {
       expect(before).toBeLessThanOrEqual(viewport.width);
       expect(await gapImbalance()).toBeLessThanOrEqual(2);
 
-      await page.getByTitle("加宽").click();
-      await expect(page.getByTitle("收缩")).toBeVisible();
+      await page.getByRole("button", { name: "加宽" }).click();
+      await expect(page.getByRole("button", { name: "收缩" })).toBeVisible();
       const after = await popupWidth((box) => box.width > before);
 
       /* 加宽必须**看得见**：老形态前后相等（按钮点了没反应就是这个现场）。 */
@@ -764,8 +796,8 @@ test.describe("应用页签与全屏视图 @critical", () => {
       expect(await gapImbalance()).toBeLessThanOrEqual(2);
 
       /* 收缩回到默认档，且宽度不残留：同样量落定后的宽度，与开面板时那次比。 */
-      await page.getByTitle("收缩").click();
-      await expect(page.getByTitle("加宽")).toBeVisible();
+      await page.getByRole("button", { name: "收缩" }).click();
+      await expect(page.getByRole("button", { name: "加宽" })).toBeVisible();
       expect(await popupWidth((box) => box.width < after)).toBe(before);
     });
 
@@ -774,7 +806,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
       await stubLogs(page);
       await openPanel(page);
 
-      const allButton = page.getByTitle(/^当前来源的全部：/).first();
+      const allButton = levelButton(page, "全部");
       const trigger = page.getByRole("combobox", { name: "按来源筛选" });
       const search = page.getByPlaceholder(/搜索日志/);
 
@@ -806,10 +838,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
       const boxes = [];
       for (const label of labels) {
         // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
-        const box = await page
-          .getByTitle(new RegExp(`^当前来源的${label}：`))
-          .first()
-          .boundingBox();
+        const box = await levelButton(page, label).boundingBox();
         expect(box).not.toBeNull();
         boxes.push(box!);
       }
@@ -841,9 +870,14 @@ test.describe("应用页签与全屏视图 @critical", () => {
       await stubLogs(page);
       await openPanel(page);
 
+      /* ⓪ 计数说明还在，只是改走浮层（#6117 把原生 `title=` 收进治理线）：
+         文案里那几个数就是本用例后半段要复述的同源数据，撤了提示等于让用户看不到它。 */
+      const hint = await hintText(page, levelTrigger(page, "警告"));
+      expect(hint).toMatch(/^当前来源的警告：\d+ 条/);
+
       /* ① 按钮不被裁：内容宽度不超过可视宽度（被切成 `警…` 时 scrollWidth 会反超）。 */
       for (const label of ["全部", "调试", "信息", "警告", "错误"]) {
-        const button = page.getByTitle(new RegExp(`^当前来源的${label}：`)).first();
+        const button = levelButton(page, label);
         // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
         const box = await button.boundingBox();
         expect(box).not.toBeNull();
@@ -868,19 +902,16 @@ test.describe("应用页签与全屏视图 @critical", () => {
        * 直接切字符串会算出色相错值（实测踩过）。这里借 2D 画布取值——
        * canvas 只认 sRGB，`getComputedStyle` 留在原色彩空间是没用的。 */
       const rgbOf = (label: string) =>
-        page
-          .getByTitle(new RegExp(`^当前来源的${label}：`))
-          .first()
-          .evaluate((el): [number, number, number] => {
-            const color = getComputedStyle(el).color;
-            const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = 1;
-            const ctx = canvas.getContext("2d")!;
-            ctx.fillStyle = color;
-            ctx.fillRect(0, 0, 1, 1);
-            const data = ctx.getImageData(0, 0, 1, 1).data;
-            return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0];
-          });
+        levelButton(page, label).evaluate((el): [number, number, number] => {
+          const color = getComputedStyle(el).color;
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext("2d")!;
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const data = ctx.getImageData(0, 0, 1, 1).data;
+          return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0];
+        });
       const [wr, wg, wb] = await rgbOf("警告");
       const [er, eg, eb] = await rgbOf("错误");
       expect([wr, wg, wb]).not.toEqual([er, eg, eb]);
@@ -890,15 +921,14 @@ test.describe("应用页签与全屏视图 @critical", () => {
       expect(er).toBeGreaterThan(eg + 80);
       expect(er).toBeGreaterThan(eb + 80);
 
-      /* 数字不跟着变色（中性灰）：否则一行里两个高亮块互相稀释。 */
-      const countColor = await page
-        .getByTitle(/^当前来源的警告：/)
+      /* 数字不跟着变色（中性灰）：否则一行里两个高亮块互相稀释。
+         取点用 `data-slot="log-count-chip"`（`LogFilterBar` 给的稳定出口）而不是
+         「按钮的第二个子节点」：级别按钮现在被 `Hint` 的 trigger span 包着，按位置取
+         已经指着两个不同的东西了（#6171）。 */
+      const countColor = await levelButton(page, "警告")
+        .locator('[data-slot="log-count-chip"]')
         .first()
-        .evaluate((el) => {
-          const count = el.children[1];
-          if (!(count instanceof HTMLElement)) {
-            throw new Error("计数节点的第二个子节点不是 HTML 元素");
-          }
+        .evaluate((count) => {
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = 1;
           const ctx = canvas.getContext("2d")!;

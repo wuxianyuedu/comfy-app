@@ -45,14 +45,17 @@ describe("WorkflowNodeActionButton", () => {
     expect(screen.getByRole("button", { name: "B" })).not.toHaveClass("rounded-b-node");
   });
 
-  it("没有 hint 时必须是裸按钮 —— 那层 inline-flex 锚点会把 w-full 收成内容宽", () => {
+  it("没有 hint 时必须是裸按钮 —— 多出的一层盒模型锚点会把 w-full 收成内容宽", () => {
     const { container, rerender } = render(<WorkflowNodeActionButton label="bare" />);
     const bare = screen.getByRole("button", { name: "bare" });
     expect(bare.parentElement).toBe(container);
 
     rerender(<WorkflowNodeActionButton hint="必填参数未填" label="hinted" />);
     const hinted = screen.getByRole("button", { name: "hinted" });
-    expect(hinted.parentElement?.className).toContain("inline-flex");
+    /* 锚点必须**不占盒子**（`display: contents`）：它只是把 trigger 从句柄里挪出来，
+       带 `inline-flex` 时这颗 `w-full` 的按钮会被收成内容宽（ISSUE #6171）。 */
+    expect(hinted.parentElement?.className).toContain("contents");
+    expect(hinted.parentElement?.className).not.toContain("inline-flex");
   });
 
   it("disabled 与 onClick 落在原生 button 上", async () => {
