@@ -193,6 +193,10 @@ overrides:
   #       medium）：11.0.1 落在 `>=11.0.0,<=11.0.6`，锁里另有自然解析的 11.0.5 落在两条
   #       区间交集。取 registry 给的**最小可达修复版** 11.0.8；同时补 `minimatch@11`
   #       键覆盖自然解析的 11.x（只覆 @10 会漏掉 11.0.5）。
+  #       11.0.8 → 11.0.10（ISSUE #6174，GHSA-3924-r96c-gp9w low：共享 matcher 缓存的
+  #       cache-key 权重可被 proto key 绕过）。受影响 `>=11.0.6 <=11.0.9`，首修版 11.0.10；
+  #       registry 元数据里 11.0.10 与 11.0.8 的 dependencies / exports / engines 逐项相同，
+  #       是纯补丁位 ⇒ 两条键一起抬，不新增 override 键。
   #     · glob 13.0.6 → 14.0.2（#1244013，AbortSignal 取消后仍继续遍历文件系统，
   #       `>=9.0.0 <=14.0.1`）。消费方 `@sentry/bundler-plugins@11.9.0` 扫 sourcemap；
   #       14 与 13 的 dependencies / exports / engines 逐项相同。
@@ -202,8 +206,8 @@ overrides:
   #       （`brace-expansion@1` / `@5` 双键就是为同一个形状写的）。
   #     验证面：`pnpm run lint` 真跑 eslint 10 的 config-array 匹配、`pnpm why` 对齐到
   #       新版本且旧 major 一支不动、`pnpm audit --json` 复算、受影响固定清单用例。
-  'minimatch@10': '11.0.8'
-  'minimatch@11': '11.0.8'
+  'minimatch@10': '11.0.10'
+  'minimatch@11': '11.0.10'
   # `glob@13` → 14.0.2 → 14.0.6（GHSA-qxr8-q827-836c，ISSUE #5565）：`ignore` patterns
   # 缺少 `braceExpandMax` 限制（medium，受影响 >=13.0.5 <=14.0.5）；取 registry 给的
   # **最小可达修复版** `14.0.6`，不顺手升 major。

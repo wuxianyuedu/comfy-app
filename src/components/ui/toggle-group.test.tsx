@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
+import { toggleVariants } from "./toggle";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 
 afterEach(cleanup);
+
+describe("Toggle 尺寸档的字号在字阶上（ISSUE #6157）", () => {
+  it("sm 档用 text-xs（12px），不再写 0.8rem（12.8px）", () => {
+    const cls = toggleVariants({ size: "sm" });
+    expect(cls).toContain("text-xs");
+    expect(cls).not.toContain("text-[0.8rem]");
+  });
+});
 
 function renderPair() {
   render(

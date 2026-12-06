@@ -192,4 +192,47 @@ describe("FilmStudio", () => {
     off();
     expect(seen).toContainEqual({ projectId: "proj_redo", section: "shots" });
   });
+
+  /* 地标结构（ISSUE #6170）：这一屏渲染在外壳 `SidebarInset` 的 `<main>` 之内，
+   * 自己再带一个 `<main>` 就是嵌套 + 重复（axe `landmark-main-is-top-level` /
+   * `landmark-no-duplicate-main`），两枚无名 aside 又让 `landmark-unique` 判不出哪个是哪个。
+   * 这里钉住的是**形态**：零 `<main>`、地标各带唯一可访问名。 */
+  it("不自己造 <main>，三枚地标各有唯一可访问名（#6170）", () => {
+    const { container } = render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    expect(container.querySelectorAll("main")).toHaveLength(0);
+    expect(screen.getAllByRole("complementary")).toHaveLength(2);
+    expect(screen.getByRole("complementary", { name: "分镜列表" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "镜头属性" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "成片预览与时间线" })).toBeInTheDocument();
+    /* 地标名互不相同 —— 重名就是 `landmark-unique` 命中的那一形。 */
+    const names = screen
+      .getAllByRole("complementary")
+      .map((node) => node.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  /* `role="status"` 不许挂在 `<footer>` 上（axe `aria-allowed-role`：footer 的地标角色是
+   * contentinfo，不允许再声明 status）。活区落在状态文本容器上，并且真的会播报。 */
+  it("状态栏的 role=status 挂在文本容器而不是 footer 上（#6170）", () => {
+    const { container } = render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+
+    const footer = container.querySelector("footer");
+    expect(footer).not.toBeNull();
+    expect(footer?.getAttribute("role")).toBeNull();
+
+    const live = screen.getByRole("status");
+    expect(live.tagName).toBe("SPAN");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(footer?.contains(live)).toBe(true);
+    expect(live).toHaveTextContent(/ComfyUI 未连接/);
+  });
 });
