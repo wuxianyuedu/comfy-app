@@ -41,7 +41,12 @@ test.describe("UI 控件总览", () => {
 
   test("@critical 全部基元都能用滚轮看到（ISSUE #3798）", async ({ page }) => {
     await page.goto("/ui-kit");
-    const scroller = page.locator('[data-slot="ui-kit-scroll"]');
+    /* 滚动锚用文档型容器的公共标记（`DocumentFrame` 的 `data-document-scroll`），
+       不认本页自己的 `data-slot`：后者是 #6108 之前的写法，那一轮把这一屏并进
+       统一容器时随节点一起没了，而用例当时没跟上 ⇒ 每日档连红三天（ISSUE #6171）。
+       公共标记还有第二个好处 —— 页签与独立路由两个挂载点共用同一份实现，谁都没有
+       理由再给自己发一个新名字。 */
+    const scroller = page.locator("[data-document-scroll]");
     await expect(scroller).toBeVisible();
 
     /* 只断言「有 overflow-y-auto」是空的：容器没溢出时 scrollTop 恒为 0，
