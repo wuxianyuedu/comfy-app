@@ -130,8 +130,15 @@ export function FilmStudio() {
           selectedShotId={selectedShotId}
         />
 
-        {/* ═══ 中：预览 + 时间线 ═══ */}
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden p-5 pb-3">
+        {/* ═══ 中：预览 + 时间线 ═══
+         * 这里是 `section[aria-label]` 而不是 `<main>`：外壳的 `SidebarInset` 已经是本屏唯一的
+         * `<main>`，再套一个会让地标嵌套 + 重复（axe `landmark-main-is-top-level` /
+         * `landmark-no-duplicate-main`，ISSUE #6170）。三段地标各给唯一可访问名，
+         * 读屏的「按地标导航」才分得清左右中（`landmark-unique`）。 */}
+        <section
+          aria-label="成片预览与时间线"
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden p-5 pb-3"
+        >
           <FilmStudioPreviewPanel
             c={c}
             exportDisabled={
@@ -147,19 +154,21 @@ export function FilmStudio() {
             }}
           />
           <FilmStudioTimeline bgmName={c.bgmName} />
-        </main>
+        </section>
 
         {/* ═══ 右：属性面板（280px） ═══ */}
         <FilmStudioPropertyPanel c={c} selectedShot={selectedShot} />
       </div>
 
-      {/* ── Status Bar：只报可核实的生产条件，不再假称连接 / 模型 / GPU 就绪 ── */}
-      <footer
-        className="border-border-subtle bg-panel-deep z-base relative flex h-6 shrink-0 items-center justify-center gap-2 border-t"
-        role="status"
-      >
+      {/* ── Status Bar：只报可核实的生产条件，不再假称连接 / 模型 / GPU 就绪 ──
+       * `role="status"` 挂在内部的文本容器上，不挂在 `<footer>` 上：`footer` 的地标角色是
+       * `contentinfo`，`aria-allowed-role` 不允许它再声明 `status`（ISSUE #6170）。
+       * 活区要播报的也只是那串状态文本，不是一个地标。 */}
+      <footer className="border-border-subtle bg-panel-deep z-base relative flex h-6 shrink-0 items-center justify-center gap-2 border-t">
         <StatusDot sizeClass="size-1.75" state={statusDot} />
-        <span className="text-ink-muted text-2xs">{statusText}</span>
+        <span aria-live="polite" className="text-ink-muted text-2xs" role="status">
+          {statusText}
+        </span>
       </footer>
 
       {/* AI 评审弹窗：镜头行「评审」按钮打开；重生成后刷新左栏镜头列表。 */}

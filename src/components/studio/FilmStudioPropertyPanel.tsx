@@ -24,7 +24,10 @@ type FilmStudioPropertyPanelProps = {
 export function FilmStudioPropertyPanel({ c, selectedShot }: FilmStudioPropertyPanelProps) {
   const isProjectSource = c.shotSource === "project" && c.projectShotCount > 0;
   return (
-    <aside className="border-border-subtle bg-panel-deep flex w-70 shrink-0 flex-col border-l">
+    <aside
+      aria-label="镜头属性"
+      className="border-border-subtle bg-panel-deep flex w-70 shrink-0 flex-col border-l"
+    >
       {/* Header */}
       <div className="border-border-subtle flex h-11 items-center border-b px-4">
         <span className="text-ink-field text-sm font-semibold">镜头属性</span>
