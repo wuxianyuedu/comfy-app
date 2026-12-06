@@ -19,7 +19,7 @@ export function IndexDot({
   return (
     <span
       className={cn(
-        "bg-primary-soft text-primary grid shrink-0 place-items-center rounded-full text-xs font-semibold",
+        "bg-primary-soft text-primary-strong grid shrink-0 place-items-center rounded-full text-xs font-semibold",
         size === "lg" ? "size-7" : "size-6",
         className,
       )}

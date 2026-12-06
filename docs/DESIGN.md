@@ -11,8 +11,8 @@ colors:
   accent: "#fb4599"
   accent-deep: "#c026d3"
   ink: "#1a1a1f"
-  ink-muted: "#6b6b76"
-  ink-fainter: "#767680"
+  ink-muted: "#5c5c66"
+  ink-fainter: "#62626b"
   canvas: "#ffffff"
   surface-card: "#ffffff"
   surface-subtle: "#f7f8fa"
@@ -21,11 +21,11 @@ colors:
   hairline: "#ececf1"
   hairline-strong: "#d6d8dd"
   danger: "#b91c1c"
-  danger-solid: "#e7000b"
+  danger-solid: "#b91c1c"
   success: "#0ea472"
-  success-strong: "#059669"
+  success-strong: "#0b6b4f"
   warning: "#d97706"
-  warning-strong: "#b45309"
+  warning-strong: "#92400e"
   info: "#2563eb"
 typography:
   heading-page:
@@ -300,8 +300,8 @@ components:
 | 品牌渐变中间档         | `--color-accent-deep`                        | `#c026d3`                               | 同值（刻意）                            | `.btn-gradient` 的 50% 那一段（起点 `--color-primary-600`、终点 `--color-accent-soft`，两端不另设 token）                                                                                                                               |
 | 品牌实心底上的字       | `--color-on-brand`                           | `#ffffff`                               | 同值                                    | **它由「底」决定，不是独立美术选择**                                                                                                                                                                                                    |
 | 正文/前景              | `--color-ink`                                | `#1a1a1f`                               | `#ededf2`                               | `html/body` 前景                                                                                                                                                                                                                        |
-| 弱文字                 | `--color-ink-muted`                          | `#6b6b76`                               | `#9a9aad`                               | 副说明、`.u-chip` 常态字                                                                                                                                                                                                                |
-| 极弱文字 / 辅助说明    | `--color-ink-fainter` / `-faintest`          | `#767680` / `#8e8e99`                   | `#7d82a0` / `#6b7088`                   | 行号、placeholder、标签（`#a1a1aa`→`#8e8e99`(3.24，#3770)→`#767680`(4.50 过 AA)；faintest 为装饰性最浅档，#4712）                                                                                                                       |
+| 弱文字                 | `--color-ink-muted`                          | `#5c5c66`                               | `#9a9aad`                               | 副说明、`.u-chip` 常态字（压最深浅面 5.05；旧 `#6b6b76` 压 surface-2 仅 4.18，#6119）                                                                                                                                                  |
+| 极弱文字 / 辅助说明    | `--color-ink-fainter` / `-faintest`          | `#62626b` / `#8e8e99`                   | `#9095ae` / `#6b7088`                   | 行号、placeholder、标签（`#a1a1aa`→`#8e8e99`(3.24，#3770)→`#62626b`(4.61 压实际承载面)；faintest 为装饰性最浅档，#4712）                                                                                                                       |
 | 页面底                 | `--color-bg`                                 | `#ffffff`                               | `#0a0a0b`                               | `html, body` 背景                                                                                                                                                                                                                       |
 | 卡片/浮层表面          | `--color-surface` / `--color-card`           | `#ffffff`                               | `#151518`                               | `bg-card`、`.u-card`                                                                                                                                                                                                                    |
 | 卡片内的行表面         | `--color-surface-row`                        | `#eceef4`                               | `#232326`                               | 设置页卡片内的列表行 / 状态行 / 说明行（`bg-surface-row`，唯一出口 `SETTINGS_ROW_CLASS`）                                                                                                                                               |
@@ -313,16 +313,16 @@ components:
 | 深面板底               | `--color-canvas-deep`                        | `#eef0f4`                               | `#0f0f11`                               | 输入控件、深面板                                                                                                                                                                                                                        |
 | 面板 / 侧栏底          | `--color-panel` / `--color-panel-deep`       | `#ffffff` / `#f0f1f5`                   | `#141416` / `#0f0f11`                   | 顶栏、浮层、侧栏/页脚                                                                                                                                                                                                                   |
 | 节点表面               | `--color-node`                               | `#ffffff`                               | `#2b2b2e`                               | 画布节点、`<option>`                                                                                                                                                                                                                    |
-| 危险（当底）           | `--color-destructive`                        | `oklch(0.577 0.245 27.325)` ⇒ `#e7000b` | `oklch(0.704 0.191 22.216)` ⇒ `#ff6467` | `bg-destructive`、实心危险按钮                                                                                                                                                                                                          |
+| 危险（当底）           | `--color-destructive`                        | `#b91c1c`                               | `oklch(0.704 0.191 22.216)` ⇒ `#ff6467` | `bg-destructive`、实心危险按钮（浅色档取红-700；压 `bg-destructive/10` 4.69–5.44，11px 小字也过 AA，#6119） |
 | 危险（浅底上的字）     | `--color-danger-strong`                      | `#b91c1c`                               | `#fca5a5`                               | `text-danger-strong`                                                                                                                                                                                                                    |
-| 成功                   | `--color-success` / `--color-success-strong` | `#0ea472` / `#059669`                   | `#5be3c4` / `#10b981`                   | 状态绿（strong 浅色 `#10b981`→`#059669`：压白 2.54→3.77，ISSUE #3767）                                                                                                                                                                  |
+| 成功                   | `--color-success` / `--color-success-strong` | `#0ea472` / `#0b6b4f`                   | `#5be3c4` / `#10b981`                   | 状态绿（strong 浅色 `#10b981`→`#059669`→`#0b6b4f`：压白 2.54→3.77→6.50，后者才够 11px 小字，ISSUE #3767 / #6119）                                                                                                                                                                  |
 | 亮彩实心底上的字（绿） | `--color-on-success`                         | `#ffffff`                               | `#06251d`                               | `success-solid` 按钮、`bg-success` 色票（暗色 `#5be3c4` 上白字只有 1.59，翻深墨 10.25，ISSUE #3767）                                                                                                                                    |
 | 亮粉浅底上的字         | `--color-on-accent-soft`                     | `#ffffff`                               | `#2b0a18`                               | `bg-accent-soft` 色票（暗色 `#ff8ac4` 上 primary-strong 只有 1.06，翻深墨 8.35，ISSUE #3768）                                                                                                                                           |
 | 状态点**光晕**（绿）   | `--color-glow-success`                       | `#0ea472`                               | `#34d399`                               | 浅色档就是 `var(--color-success)` 本体；深色档换 400 档浅彩。**两态都必须有**，理由与对比读数见 Known Gaps 那条                                                                                                                         |
 | 状态点**光晕**（琥珀） | `--color-glow-warning`                       | `#d97706`                               | `#fbbf24`                               | 同上，浅色 = `var(--color-warning)`                                                                                                                                                                                                     |
-| 状态点**光晕**（红）   | `--color-glow-danger`                        | `oklch(0.577 0.245 27.325)` ⇒ `#e7000b` | `#fb7185`                               | 同上，浅色 = `var(--color-destructive)`（那颗是超色域 oklch，此格按换算读数写，判据会跳过它 —— 与上方 `--color-destructive` 那一行同格式）                                                                                              |
+| 状态点**光晕**（红）   | `--color-glow-danger`                        | `#b91c1c`                               | `#fb7185`                               | 同上，浅色 = `var(--color-destructive)`（浅色档取红-700） |
 | 品牌**光晕**（紫）     | `--color-glow-brand`                         | `#8557de`                               | `#b79bff`                               | 画布设置按钮那颗小点；连线的光晕直接用 `var(--color-primary)`（它本来就是这个色）                                                                                                                                                       |
-| 警告                   | `--color-warning` / `--color-warning-strong` | `#d97706` / `#b45309`                   | `#f59e0b` / `#fbbf24`                   | 待处理/排队                                                                                                                                                                                                                             |
+| 警告                   | `--color-warning` / `--color-warning-strong` | `#d97706` / `#92400e`                   | `#f59e0b` / `#fbbf24`                   | 待处理/排队                                                                                                                                                                                                                             |
 | 信息                   | `--color-info` / `--color-info-strong`       | `#2563eb` / `#1d4ed8`                   | `#5bc6ff` / `#7dd3fc`                   | 链接/提示                                                                                                                                                                                                                               |
 | 在线状态               | `--color-status-online`                      | `#047857`                               | `#33d499`                               | 「本机/在线」点与字                                                                                                                                                                                                                     |
 
@@ -330,7 +330,7 @@ components:
 
 frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现里有两类东西压不进那个形状：
 
-- **`oklch()` 落 sRGB**：`--color-destructive` 两颗都**超出 sRGB 色域**，浏览器会先做 gamut fit（降 chroma）再画。上表的 hex 是用 canvas 读回来的**实际字节**（浅色 `rgb(231,0,11)`、深色 `rgb(255,100,103)`），不是手写 OKLab 矩阵裁剪的结果——后者给的是 `#e7000b` 但**过程是错的**（朴素裁剪恰好撞近同一个值属于巧合，不可复用到别的色相）。**任何人改这颗色都要用同一个办法重取。**
+- **`oklch()` 落 sRGB**：`--color-destructive` 的**深色档**仍超出 sRGB 色域，浏览器会先做 gamut fit（降 chroma）再画。该格 hex 是用 canvas 读回来的**实际字节**（深色 `rgb(255,100,103)`），不是手写 OKLab 矩阵裁剪的结果。**任何人改这颗色都要用同一个办法重取。**浅色档已在 #6119 改成普通 hex 红-700 `#b91c1c`（原因：旧 oklch 换算值 `#e7000b` 压 `bg-destructive/10` 浅底不足 AA）。
 - **透明度 `/N`**：`bg-primary-500/15` 编译成 `color-mix(in oklab, …)`，frontmatter 里写成等价的 `rgba(141, 80, 226, 0.15)`。混色空间（oklab vs sRGB）会让实际观感有细微差，**以 CSS 为准**。
   **这类压平值没有判据能对账**（`tests/design-md-contract-sync.test.ts` 只做两件事：正文引用的裸 `--color-*` 必须在产物里有声明、Colors 那张贴合表里的单一 hex 必须等于解析值 —— 它不读 frontmatter，文末「维护约定」那条把这个边界记在案）：改一次 token 的值，`colors` 那一块靠人跟手，而 `components` 里以 `rgba()` 写出的**带透明度压平值**、以及 `typography` 段整个，**都不会报红**。实测踩到过的两处：品牌紫深化那一刀漏改 `button-default-hover` / `button-primary-soft` 两颗 rgba；首页撤档后 frontmatter 的 `typography` 里还留着已退役的 `hero-lg`（本文件这次删掉了，而**删它没有任何一条判据会证明删对了**）。⇒ **改色或退役档位时，`colors` / `components` / `typography` 三段要点名重读一遍**，不能只跑判据。
 - **正文一律用 CSS token 名（`--color-*`），不用 `{colors.*}` 引用**。DESIGN.md 的惯例是让散文用 `{colors.primary}` 这类引用把内容接回 frontmatter，但本仓库的 frontmatter 名是**角色**（`hairline`）、CSS 名是**事实来源**（`--color-border`），两套名字不同；写引用会把读者的注意力从「去哪儿改」引开。⇒ **frontmatter 是给工具看的压平视图，正文是给改代码的人看的指针**，两边都以 `globals.css` 收口。
@@ -648,7 +648,7 @@ check-ui-primitives.cjs 的硬闸 P89 从此拦住新增；与 §Shapes ⑤ 那�
 本轮把 **12 处**手抄胶囊迁到基座上（`LlmLocalSection` 已覆盖/推荐、`MessageCenterPanel` 新、`NodesTab` 只读/有更新、`WorkshopEncapsulationPanel` 已配置/未配置、`WorkflowRunLogModal` 来源、`CanvasSettingsPanel` v1、`HistoryPanel` 进行中、`ProjectOutputs` 产出数、`VideoQueueModal` 进行中数）。**颜色归到 tone 表**是签过的口径，实测代价与收益都要如实记下：
 
 - 底色从 α `/15`、`/18`、`/20`、`/30` 统一成 tone 表的 `/10` ⇒ 背景**变浅一档**（品牌紫合成后亮度差约 21–29%），部分字色从 `text-primary` / `text-warning` 换成 `-strong` 档（更深）。`LlmLocalSection` 的「推荐」与 `CanvasSettingsPanel` 的「v1」本来就与 tone 表同值 ⇒ 那两处零变化。
-- **顺带修掉一处不达标的对比度**：`WorkflowRunLogModal` 的来源标签原是 `text-ink-faint`(#a1a1aa) 落在 `bg-subtle`(#f7f8fa) 上，算出来 **2.41:1** —— 连大字号 3:1 都不过；neutral tone 给的 `text-ink-muted`(#6b6b76) 是 **4.95:1**，过 AA 正文。
+- **顺带修掉一处不达标的对比度**：`WorkflowRunLogModal` 的来源标签原是 `text-ink-faint`(#a1a1aa) 落在 `bg-subtle`(#f7f8fa) 上，算出来 **2.41:1** —— 连大字号 3:1 都不过；neutral tone 给的 `text-ink-muted`(#5c5c66) 是 **6.22:1**，过 AA 正文。
 - 描边这条我第一版写错了、实测纠正：**`border-transparent` 只去掉颜色，1px 透明边框照样占布局**（同一串字实测 21px vs 19px）。所以两档 pill 自带 `border-0` —— tone 只给边框色（`border-X/30`）不给宽度，`border-0` 不会被顶回来，调用点也不必再写 `border-transparent`。
 - **高度会涨，这是 `inline-flex` 的固有代价，实测数字如下**：`pill-sm` 对旧的 `py-0.5` 站点 **+2px**（17→19px，宽度不变）；`pill-md` 对 `px-2.5` 站点高 **+2.5px**、宽 −4px；两处原本 `py-px` 的极紧站点（`CanvasSettingsPanel` 的 v1、`WorkflowRunLogModal` 的来源标签）**+6px**（13→19px）。那 13px 来自 inline 盒的行盒算法，Badge 是 `inline-flex`，盒子压不到行盒以下 —— 试过补第三档 `pill-xs`（`py-px`）也只能到 17px，为 2 个站点加第 6 档不值，故不补。那两处的 +6px **不会把行撑高，判据是结构而不是眼力**（这条曾被记成「需要人眼看一次」，其实读 class 就能定）：`CanvasSettingsPanel` 那个 header 行右侧站着一个 `<Button size="icon-xs">`，`ui/button.tsx` 里 `icon-xs` = `size-6` = **24px**，行以 `items-center` 取最高子元素 ⇒ 行高 24px，19px 的徽标撑不动它（同一行的齿轮是 `text-[ 15px ]` × 继承的 1.5 行高 = 22.5px，所以连内层那一组都不靠徽标定高）；`WorkflowRunLogModal` 那行直接写着 **`h-12`**（48px 固定高）。**判据形状记下来**：「换基元会不会把行撑高」= 「该行最高的兄弟元素有没有 ≥ 新高度」，读 class 与既有尺寸档即可判定，不必跑一次界面 —— 只有当该行**就是**由这枚徽标定高时才需要真的看。
 

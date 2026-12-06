@@ -1615,7 +1615,7 @@ token —— 「合并」这一步**不需要动 `ui/` 里的任何一行**，�
 本身）：`@theme inline` 把 `--color-primary` / `--color-accent` / `--color-muted` /
 `--color-border` 四行重定向回别名，而 `@theme` 里同名 token 早有值 —— 编译产物
 里同名两处、后者获胜，**项目 token 的含义被静默换成了别名**。
-`var(--color-muted)` 在浅色下取到 `#f7f8fa`（近白表面）而不是 `#6b6b76`
+`var(--color-muted)` 在浅色下取到 `#f7f8fa`（近白表面）而不是 `#5c5c66`
 （文字灰）—— `.u-chip` / `.u-ghost` 与 `WorkflowNodeJsonPopover` 的小字在浅色
 下几乎看不见，而 tsc / eslint / 主题色扫描器**全绿**。
 

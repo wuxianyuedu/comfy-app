@@ -196,10 +196,10 @@ describe("docs/DESIGN.md 的 Colors 表与两态取值", () => {
 
   it("负控制：浅档写对、深档写错时只报深档那一格", () => {
     const fixture =
-      "| 弱文字 | `--color-ink-muted` | `#6b6b76` | `#000000` | x |\n" +
+      "| 弱文字 | `--color-ink-muted` | `#5c5c66` | `#000000` | x |\n" +
       "| 表头 | -- | -- | -- | -- |\n";
     const rows = collectHexRows(fixture);
-    expect(rows).toEqual([{ token: "--color-ink-muted", light: "#6b6b76", dark: "#000000" }]);
+    expect(rows).toEqual([{ token: "--color-ink-muted", light: "#5c5c66", dark: "#000000" }]);
     const bad = findHexMismatch(rows, (name, state) =>
       (state === "light" ? light : dark).get(name),
     );

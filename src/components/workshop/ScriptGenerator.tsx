@@ -137,7 +137,7 @@ export function ScriptGenerator({
     <div className="flex flex-col gap-5">
       {/* ── 生成剧本（主操作先出场；项目信息是可选的生成参考）── */}
       <section className="border-border bg-surface rounded-xl border p-4">
-        <h3 className="text-primary u-title flex items-center whitespace-nowrap">
+        <h3 className="text-primary-strong u-title flex items-center whitespace-nowrap">
           <Icon className="mr-1.5" name="sparkles" size={16} />
           生成剧本
         </h3>
@@ -214,7 +214,7 @@ export function ScriptGenerator({
           )}
           {aiStatus && !aiError && (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-primary text-xs">{aiStatus}</p>
+              <p className="text-primary-strong text-xs">{aiStatus}</p>
               <Button onClick={onRevealScript} size="xs" variant="link">
                 在左侧查看剧本 →
               </Button>

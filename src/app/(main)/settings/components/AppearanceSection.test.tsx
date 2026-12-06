@@ -182,7 +182,7 @@ describe("AppearanceSection 选中档的悬停值（ISSUE #1925）", () => {
       for (const radio of within(group).getAllByRole("radio")) {
         const cls = radio.className;
         expect(cls).toContain("data-checked:hover:bg-primary-soft");
-        expect(cls).toContain("data-checked:hover:text-primary");
+        expect(cls).toContain("data-checked:hover:text-primary-strong");
         expect(cls).toContain("data-checked:hover:border-primary");
         /* 未选中档的悬停也仍在，且**不含**选中档的底色 —— 两档不能互相串。 */
         expect(tokensOf(radio).has("data-checked:hover:bg-primary-soft")).toBe(true);

@@ -90,13 +90,13 @@ export function AttributeMultiSelect({
       <div className="border-border bg-bg flex flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1.5">
         {value.map((v) => (
           <span
-            className="bg-primary-soft text-primary flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+            className="bg-primary-soft text-primary-strong flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
             key={v}
           >
             {v}
             <Button
               aria-label={`移除 ${v}`}
-              className="text-primary/60 hover:text-danger-strong"
+              className="text-primary-strong/60 hover:text-danger-strong"
               onClick={() => {
                 removeOne(v);
               }}
@@ -119,7 +119,7 @@ export function AttributeMultiSelect({
           <PopoverTrigger
             aria-controls={listboxId}
             aria-expanded={open}
-            className="border-border text-muted-foreground hover:border-primary hover:text-primary ml-1 inline-flex h-auto items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs transition-colors disabled:opacity-40"
+            className="border-border text-muted-foreground hover:border-primary hover:text-primary-strong ml-1 inline-flex h-auto items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs transition-colors disabled:opacity-40"
             disabled={disabled}
             id={panelId}
             ref={triggerRef}
@@ -191,7 +191,9 @@ export function AttributeMultiSelect({
                             toggle(opt);
                           })}
                           className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs transition-colors ${
-                            on ? "bg-primary-soft text-primary" : "text-ink/80 hover:bg-subtle"
+                            on
+                              ? "bg-primary-soft text-primary-strong"
+                              : "text-ink/80 hover:bg-subtle"
                           }`}
                         >
                           <span

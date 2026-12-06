@@ -85,7 +85,7 @@ describe("ExtractToolbar 执行日志时刻（#5317）", () => {
 describe("ExtractToolbar 的进行中与历史出口（#5950）", () => {
   it("提取中给出 primary 的进行中文案", () => {
     renderToolbar([], true);
-    expect(screen.getByText("正在调用模型提取角色…")).toHaveClass("text-primary");
+    expect(screen.getByText("正在调用模型提取角色…")).toHaveClass("text-primary-strong");
   });
 
   it("「历史」有 24px 命中区；失败后可重试并恢复", async () => {

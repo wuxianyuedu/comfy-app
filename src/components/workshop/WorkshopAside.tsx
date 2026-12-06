@@ -113,7 +113,7 @@ export function WorkshopAside({
       {/* Missing materials */}
       <div className="border-border bg-surface rounded-2xl border p-4">
         <div className="mb-3 flex items-center gap-2">
-          <span className="bg-amber/20 text-amber grid size-5.5 place-items-center rounded-lg text-sm font-bold">
+          <span className="bg-amber/20 text-warning-strong grid size-5.5 place-items-center rounded-lg text-sm font-bold">
             !
           </span>
           <span className="text-ink text-sm font-semibold">缺失素材 / 下一步</span>
@@ -137,7 +137,7 @@ export function WorkshopAside({
           ))}
         </div>
         <Button
-          className="bg-amber/10 text-amber hover:bg-amber/15 mt-3 w-full rounded-lg py-2.5 text-xs font-semibold"
+          className="bg-amber/10 text-warning-strong hover:bg-amber/15 mt-3 w-full rounded-lg py-2.5 text-xs font-semibold"
           onClick={onGoScript}
           type="button"
           variant="ghost"

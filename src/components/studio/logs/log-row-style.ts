@@ -21,7 +21,7 @@ export type RowToken = {
 };
 
 /** 日志级别的徽标配色（视图与测试共用同一份表）。级别是**状态语义**，走项目语义 token
- *  （§4.11.1 / P71）：info→`--color-info`、warn→`--color-warning`、error→`--color-destructive`
+ *  （§4.11.1 / P71）：info→`--color-info`、warn→`--color-warning`、error→`--color-danger-strong`
  *  （与 status-badge/alert 同源，消除「log 用 rose、全局用 destructive」的不一致）；debug 走 subtle。
  *  token 内部已含深浅两态，不再写 `dark:`。
  *  视觉稿（Ardot「日志面板 · 重设计」）为**无边框软底**：底色即层级，不再另描一圈边。 */
@@ -29,7 +29,7 @@ export const LEVEL_BADGE_STYLES: Record<LogLevel, string> = {
   debug: "bg-subtle text-ink-muted",
   info: "bg-info/15 text-info-strong",
   warn: "bg-warning/15 text-warning-strong",
-  error: "bg-destructive/15 text-destructive",
+  error: "bg-destructive/15 text-danger-strong",
 };
 
 /** 级别徽标的中文展示名（设计稿以中文级别词替代此前的英文大写）。 */
@@ -63,7 +63,7 @@ export const LEVEL_TEXT_STYLES: Record<LogLevel, string> = {
   debug: "text-ink-soft",
   info: "text-ink-field",
   warn: "text-warning-strong",
-  error: "text-destructive",
+  error: "text-danger-strong",
 };
 
 export function hasAnsi(text: string): boolean {
@@ -224,7 +224,7 @@ export const TOKEN_CLASS: Record<AnsiStyleKey, string> = {
   italic: "italic",
   underline: "underline",
   red: "text-red-600 dark:text-red-400",
-  green: "text-green-600 dark:text-green-400",
+  green: "text-success-strong",
   yellow: "text-amber-600 dark:text-amber-400",
   blue: "text-blue-600 dark:text-blue-400",
   magenta: "text-purple-600 dark:text-purple-400",

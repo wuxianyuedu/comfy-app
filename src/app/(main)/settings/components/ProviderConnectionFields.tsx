@@ -145,7 +145,7 @@ export function ProviderConnectionFields({
             <>
               将清除该供应商的 API Key。
               <Button
-                className="text-primary mx-1 h-auto p-0 underline underline-offset-2"
+                className="text-primary-strong mx-1 h-auto p-0 underline underline-offset-2"
                 onClick={onUndoClearKey}
                 variant="link"
               >
@@ -154,7 +154,7 @@ export function ProviderConnectionFields({
             </>
           ) : (
             <Button
-              className="text-primary h-auto p-0 underline underline-offset-2"
+              className="text-primary-strong h-auto p-0 underline underline-offset-2"
               onClick={onClearKey}
               variant="link"
             >

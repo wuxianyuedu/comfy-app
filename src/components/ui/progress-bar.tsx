@@ -65,7 +65,7 @@ export function ProgressBar({
         <div className="mb-1 flex items-center justify-between gap-2 text-xs">
           <span className="text-ink-muted truncate">{label}</span>
           {showValue && !indeterminate && (
-            <span className="text-primary shrink-0 font-medium tabular-nums">{pct}%</span>
+            <span className="text-primary-strong shrink-0 font-medium tabular-nums">{pct}%</span>
           )}
         </div>
       )}

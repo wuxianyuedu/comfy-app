@@ -47,7 +47,7 @@ const buttonVariants = cva(
           "bg-success text-on-success hover:bg-[color-mix(in_oklch,var(--color-success),black_10%)] focus-visible:border-success focus-visible:ring-success/30",
         "warning-solid":
           "bg-warning-strong text-primary-foreground hover:bg-[color-mix(in_oklch,var(--color-warning-strong),black_10%)] focus-visible:border-warning-strong focus-visible:ring-warning/30",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary-strong underline-offset-4 hover:underline",
       },
       size: {
         default:

@@ -809,7 +809,7 @@ utility 在两态里各有一态取错值」——`bg-card` 编出来是
 `--color-primary: var(--primary)`、`--color-accent`、`--color-muted`、
 `--color-border` 四行。名字在编译产物里出现两次，本块（层内靠后）获胜，于是
 **项目 token 的含义被静默换成了别名**：`var(--color-muted)` 在浅色下取到
-`#f7f8fa`（近白表面）而不是 `#6b6b76`（文字灰），`globals.css` 的 `.u-chip` /
+`#f7f8fa`（近白表面）而不是 `#5c5c66`（文字灰），`globals.css` 的 `.u-chip` /
 `.u-ghost` 与 `WorkflowNodeJsonPopover` 的那些小字在浅色下几乎看不见。
 **tsc / eslint / 主题色扫描器全绿** —— 扫描器扫「写死的色值」，而这里色值本身
 没问题，错的是 token 解析到了另一处同名声明。
