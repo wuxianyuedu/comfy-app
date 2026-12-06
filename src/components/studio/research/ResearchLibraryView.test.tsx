@@ -136,6 +136,11 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
 
     expect(screen.getByRole("button", { name: "复制提示词" })).toBeTruthy();
+    /* 只读提示词框必须真的挂上 FormField 的 label（#6158 同屏审计发现：
+     * render-prop 没把 `a11y.id` spread 到控件上，label 的 htmlFor 指空）。 */
+    expect(screen.getByRole("textbox", { name: /完整正向提示词/ })).toHaveValue(
+      "prefix, first prompt",
+    );
     fireEvent.change(screen.getByLabelText("搜索服饰提示词"), { target: { value: "旗袍" } });
     expect(mocks.setQuery).toHaveBeenCalledWith("旗袍");
 
