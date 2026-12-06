@@ -96,9 +96,12 @@ export function ConsolePresetList({ onFill, disabled }: ConsolePresetListProps) 
                   />
                   <span className="min-w-0 flex-1">
                     <TruncatedText className="block truncate">{item.label}</TruncatedText>
-                    <TruncatedText className="text-ink-fainter text-3xs block truncate">
+                    {/* 说明小字此前单行 `truncate`，240px 侧栏里 33 条预设几乎
+                        每条都被截断（ISSUE #6159）。两行封顶后最长的一条也能读全；
+                        万一仍放不下，外层 `Hint` 的浮层里有完整说明与命令。 */}
+                    <span className="text-ink-fainter text-3xs line-clamp-2 block leading-snug whitespace-normal">
                       {item.desc}
-                    </TruncatedText>
+                    </span>
                   </span>
                 </Button>
               </Hint>
