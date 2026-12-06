@@ -47,6 +47,14 @@
  * `CNB_COMMIT`（`GA_LOG_HEAD_SHA` 缺席时的兜底）、
  * `GA_LOG_MERGE_SHA`（ISSUE #6091：**本地点名的目标提交**，即 `--gh-logs` 目标那一笔）。
  *
+ * ## `head_sha` 的兜底（ISSUE #6189）
+ *
+ * `dispatchRequest` 恒把 `head_sha` 塞进 inputs（缺省是空串），而空串会覆盖 GA 那边的
+ * `default: ""` ⇒ 那一跑 checkout 的是**镜像仓默认分支 HEAD**，与我们要核的 PR 那一笔
+ * 半毛钱关系都没有。于是：`GA_LOG_HEAD_SHA` / `CNB_COMMIT` 都没有时，回落到派发目标
+ * 那一枚（`GA_LOG_MERGE_SHA`，即 PR 的预合并 sha，镜像仓里一定检得出来）——
+ * 仍是同一份取数（`resolveOnDemandContext` 一处判），不另立第二个变量。
+ *
  * ## 为什么会话 sha 要单独一枚（ISSUE #6091）
  *
  * relay 评论 marker 里的 `sha` 取自 GA 侧的 `CNB_PULL_REQUEST_MERGE_SHA` = `pr-gate.yml`
@@ -81,9 +89,13 @@ export function resolveOnDemandContext(env) {
   const repo = String(env.GITHUB_MIRROR_REPO ?? "wuxianyuedu/comfy-app").trim();
   const pr = String(env.GA_LOG_PR_NUMBER ?? "").trim();
   const runId = String(env.GA_LOG_RUN_ID ?? "").trim();
-  const headSha = String(env.GA_LOG_HEAD_SHA ?? env.CNB_COMMIT ?? "").trim();
-  /* 与 `headSha` 分开：前者是 checkout 哪笔，这一枚是 marker 里「这条日志属于哪一笔」。 */
+  /* 与 `mergeSha` 分开：前者是 checkout 哪笔，后者是 marker 里「这条日志属于哪一笔」。 */
   const mergeSha = String(env.GA_LOG_MERGE_SHA ?? "").trim();
+  /* ISSUE #6189：本机点名的那一枚（预合并 sha）在镜像仓里一定检得出来，用它兜
+   * `head_sha` —— 否则空串会覆盖 GA 的缺省，那一跑 checkout 的是默认分支 HEAD。 */
+  /* 两个键都要**非空**才算给了值（`??` 只挡 null / undefined，空串会被当成有值，
+   * 那样兜底就不生效 —— 平台注入空串与没注入在读数上长得一样）。 */
+  const headSha = String(env.GA_LOG_HEAD_SHA || env.CNB_COMMIT || mergeSha).trim();
   /** @type {string[]} */
   const reasons = [];
   if (!token) reasons.push("`GITHUB_MIRROR_TOKEN` 缺席（平台池 imports 那一格没接上？）");
@@ -110,7 +122,11 @@ export function onDemandInputs(c) {
   /* ISSUE #6091：把目标提交带进去，GA 侧 relay marker 才写得出一条有身份的 `sha=`
    * （缺它 ⇒ `sha=` 空串 ⇒ 本地读者既念不出「属于哪一笔」，也判不出「本条落地了没有」）。 */
   if ((c.mergeSha ?? "") !== "") inputs.merge_sha = c.mergeSha ?? "";
-  /* head_sha 由 `dispatchRequest` 自己放进 inputs，这里不重复。 */
+  /* `head_sha` 由 `dispatchRequest` 从 `sha` 那一格放进 inputs（缺它是空串 ⇒ 覆盖 GA 的
+   * 缺省、checkout 到默认分支）；它在 `resolveOnDemandContext` 里已经兜过 #6189 那一条。
+   * 若那一格仍是空串，这里补上 `mergeSha` —— 两条路都能把「检哪一笔」指对人。 */
+  const head = (c.headSha ?? "").trim();
+  if (head === "" && (c.mergeSha ?? "") !== "") return { ...inputs, head_sha: c.mergeSha ?? "" };
   return inputs;
 }
 

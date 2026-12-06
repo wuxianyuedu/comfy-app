@@ -226,7 +226,11 @@ export function resolveRelayContext(env) {
   const prToken = String(env.CNB_PULL_REQUEST_TOKEN ?? "").trim();
   const repo = String(env.CNB_REPO_SLUG ?? "").trim();
   const pr = String(env.CNB_PULL_REQUEST_IID ?? "").trim();
-  const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA ?? "").trim();
+  /* ISSUE #6189：`inputs.head_sha` 是本机点名的那一笔（预合并 sha）—— 派发那一跳一定会
+   * 带上它，而 `CNB_PULL_REQUEST_MERGE_SHA` 在某些派发形态下取到空串。空串的 marker
+   * 读者侧一律不认（#6091），所以这里用同一次派发的目标提交兜底 —— 仍是「这条日志属于
+   * 哪一笔」那一格，不另立变量、不改 marker 形状（`relayIdentitySha` 照旧归一）。 */
+  const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA || env.GA_LOG_MERGE_SHA || "").trim();
   /* ISSUE #3667：按需档可点名另一条已跑完的 run（含判绿的），搬它的 job 日志；
    * 缺省仍是本 run 的 GITHUB_RUN_ID ⇒ #3437 自动路径逐字不变。
    * 用 `||` 不用 `??`（ISSUE #3710）：workflow_dispatch 的 YAML 侧给缺席 input
