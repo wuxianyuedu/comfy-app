@@ -122,6 +122,13 @@ describe("DataLocationOverview", () => {
     }
   });
 
+  it("数据类别标题是 h3（h1→h2→h3 不跳级，#6198 修 axe heading-order）", () => {
+    render(<DataLocationOverview />);
+    const headings = screen.getAllByRole("heading", { level: 3 });
+    expect(headings.length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("heading", { level: 4 })).toHaveLength(0);
+  });
+
   it("迁移正文升到与落点同档的 12px，只把「迁移：」做成微标签（#5967）", () => {
     render(<DataLocationOverview />);
     const labels = screen.getAllByText("迁移：");
