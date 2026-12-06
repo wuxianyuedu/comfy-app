@@ -23,6 +23,7 @@ import {
   describeRiskyChanges,
   describeSpawnFailure,
   pendingStatements,
+  preservingPlan,
   preservingSuggestions,
   pushSchema,
   riskyStatements,
@@ -350,6 +351,32 @@ export function ensureSchemaCurrent(root, options = {}) {
     const dbFile = resolveSqlitePath(root, databaseUrl);
     const existedBefore = fs.existsSync(dbFile);
     const before = schemaDigest(root, databaseUrl);
+
+    /* 先拿一份**不写库**的清单（ISSUE #6156）：drizzle-kit 把 falsy-0 加列误判成
+     * 「无默认值」时，计划里先清表再加列 —— 清表那一步是多余的。用户确认的是
+     * 「执行同步」，不是「必须丢数据」；能保数据就保，保不了再按 --force 走。 */
+    const probe = push(root, { databaseUrl, force: false, forward });
+    if (probe.converged) {
+      /* 确认与点击之间，启动链路 / 另一个进程已经把库同步完了。 */
+      if (want !== null) {
+        writeSchemaFingerprint(root, databaseUrl, want);
+      }
+      return { state: "ready" };
+    }
+    const pending = pendingStatements(probe.firstOutput);
+    const preserving = preservingPlan(pending);
+    if (preserving !== null) {
+      forward("\n这批变更可保数据收敛：跳过清表，先补列 / 建索引…\n");
+      try {
+        applyPreservingAlters(dbFile, preserving);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        /* 保数据这一路失败时**不**退回 force：那正是用户确认弹窗里最坏的形态
+         * （清表），而这里已经证明存在保数据路径，失败原因要留给人工。 */
+        return notSynced(`保数据的补列语句执行失败（未执行清表）：${message}`);
+      }
+    }
+
     const applied = push(root, {
       databaseUrl,
       force: true,
@@ -468,6 +495,22 @@ export function ensureSchemaCurrent(root, options = {}) {
     writeSchemaFingerprint(root, databaseUrl, want);
   }
   return { state: "synced" };
+}
+
+/** 执行「跳过清表」的等价 ADD（ISSUE #6156）：SQLite 支持带常量默认值的
+ *  NOT NULL 列直接 ADD，存量行回填默认值。失败由调用方转成 stale，**不**退 force。
+ * @param {string} dbFile
+ * @param {Array<{ table: string; alter: string }>} suggestions
+ */
+function applyPreservingAlters(dbFile, suggestions) {
+  const db = new DatabaseSync(dbFile);
+  try {
+    for (const item of suggestions) {
+      db.exec(item.alter);
+    }
+  } finally {
+    db.close();
+  }
 }
 
 /** 被 `delete from <表>` 波及的表当前行数（#5368 的「清表行数读数」）。

@@ -3780,6 +3780,14 @@ TTY terminal` 后 **exit 0**，并把 `db.sqlite` 留成 **0 字节**。此时 `
 >
 > - `pnpm db:migrate` 审阅 SQL 后再应用（它是 `scripts/db/db-migrate.mjs`：先判决 `drizzle/` 里有没有迁移，再跑，最后按库里的真事实复核 —— 不看 drizzle-kit 的退出码）。
 >
+> **状态栏「立即同步」会先尝试保数据**（ISSUE #6156）：它先拿一份不写库的清单，
+> 遇到 falsy-0 加列那种「清表 + 带 DEFAULT 的 ADD」时，跳过 `delete from`、
+> 直接执行等价 `ALTER TABLE … ADD … DEFAULT 0 NOT NULL`，再按 force 收剩余的
+> 安全语句（建索引等）。只有保不了数据的删列 / 重建表才按用户在确认弹窗里
+> 确认的丢数据口径走；保数据 ADD 执行失败时停在该档、不退回清表。
+> 实测（库副本，38 行 task）：同步后 `sortOrder` 补上、索引重建、38 行原样保留，
+> 指纹登记为当前 schema。
+>
 > **新增 NOT NULL 整数列别指望 `db:push`**（ISSUE #5103）：drizzle-kit 0.31
 > 把 falsy 的 `0` 当成「没有默认值」，于是给新列生成的计划是
 > `delete from <表>;` + `ALTER TABLE <表> ADD …` —— 清表后才加列。
@@ -3792,17 +3800,19 @@ TTY terminal` 后 **exit 0**，并把 `db.sqlite` 留成 **0 字节**。此时 `
 >
 > - **账本为空的 push 库**（本地开发检出的常态，`__drizzle_migrations` 不存在）：
 >   `db:migrate` 会从 0000 全量重放、撞既有表 —— **走不通**。保数据的收敛路径 =
->   手动补上被拦的那条列（`ALTER TABLE <表> ADD <列> integer DEFAULT 0 NOT NULL`，
+>   状态栏「立即同步」（同步内核会先跳过清表、只补列，见上一段），或手动补上
+>   被拦的那条列（`ALTER TABLE <表> ADD <列> integer DEFAULT 0 NOT NULL`，
 >   SQLite 支持带常量默认值的 NOT NULL 列、存量行回填默认值），再重跑
 >   `node scripts/db/db-sync.mjs`（剩余计划全是安全语句，自动应用并登记指纹）。
->   实测读数与完整现场见 ISSUE #5337。
+>   实测读数与完整现场见 ISSUE #5337 / #6156。
 > - **账本与迁移配套的库**（`db:migrate` 日常维护、账本条数与迁移文件一致）：
 >   走 `pnpm db:generate` + `pnpm db:migrate`，先审阅生成的 SQL（正确形态是
 >   `ALTER TABLE <表> ADD <列> …`），确认无清表 / 删列语句再应用。
 >
 > 撞上 stale 提示时「按提示人工跑一次 `db:push`」这个动作**对含 `delete from`
 > 的批次不成立**（`--force` 会执行清表；不带 force 则当场拦下）——先按上面
-> 两条分流判断，再动手。
+> 两条分流判断；push 库首选状态栏「立即同步」（保数据优先），全流程不需要
+> 手工 SQL。`pnpm db:push` 的失败输出也会把可保数据的等价 ADD 列出来。
 
 **两条建库路「结构等价」不等于「物理同序」**（ISSUE #2655，写在 `db:migrate` 旁边是因为
 只有读这两条路的人才会撞上它）：`db:migrate` 给一张已存在的表补新列只能走
