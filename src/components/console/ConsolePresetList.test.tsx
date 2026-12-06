@@ -53,11 +53,11 @@ describe("ConsolePresetList", () => {
     expect(onFill).not.toHaveBeenCalled();
   });
 
-  it("悬停把**说明小字**补全 —— 被截断掉的正是它（ISSUE #1746）", async () => {
+  it("悬停把**说明小字**补全 —— 它也可能被截断（ISSUE #1746）", async () => {
     const user = userEvent.setup();
     renderList();
-    /* 「一键质量门禁」的说明小字在 240px 的侧栏里必然被 `truncate` 掉，
-       而此前浮层只回显命令，用户悬停也读不到「跑的是哪个脚本」。 */
+    /* 「一键质量门禁」的说明小字在 240px 的侧栏里较长（#6159 起最多两行，
+       仍放不下时才会截断），浮层必须能读到「跑的是哪个脚本」。 */
     const preset = CONSOLE_PRESETS.flatMap((g) => g.items).find((i) => i.id === "check-all")!;
     await user.hover(screen.getByTestId("console-preset-check-all"));
     const box = popup();
@@ -67,6 +67,21 @@ describe("ConsolePresetList", () => {
     expect(box!.textContent).toContain(preset.label);
     expect(box!.textContent).toContain(preset.desc);
     expect(box!.textContent).toContain(preset.command);
+  });
+
+  it("说明小字允许两行，不再单行截断（#6159）", () => {
+    renderList();
+    const preset = CONSOLE_PRESETS.flatMap((g) => g.items).find((i) => i.id === "typecheck");
+    expect(preset).toBeDefined();
+    if (preset === undefined) {
+      return;
+    }
+    const desc = screen.getByText(preset.desc);
+    expect(desc.className).toContain("line-clamp-2");
+    /* Button 基类带 `whitespace-nowrap`：不显式改回 normal，line-clamp 只会在
+     * 一行里横向截断（实测 33 条仍记「多行截断」）。 */
+    expect(desc.className).toContain("whitespace-normal");
+    expect(desc.className).not.toContain("truncate");
   });
 
   it("说明小字都在浮层里给全（不只挑一条）", async () => {
