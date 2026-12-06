@@ -22,6 +22,14 @@ const SEMANTIC_VARIANTS = [
   "warning-solid",
 ] as const;
 
+describe("Button 尺寸档的字号在字阶上（ISSUE #6157）", () => {
+  it("sm 档用 text-xs（12px），不再写 0.8rem（12.8px）", () => {
+    const cls = buttonVariants({ size: "sm" });
+    expect(cls).toContain("text-xs");
+    expect(cls).not.toContain("text-[0.8rem]");
+  });
+});
+
 describe("Button 语义变体", () => {
   it.for(SEMANTIC_VARIANTS)("variant=%s 产出的类是语义 token 类名", (variant) => {
     const cls = buttonVariants({ variant });
