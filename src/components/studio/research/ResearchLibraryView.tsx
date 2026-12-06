@@ -352,7 +352,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             {config.renderGenerationControls?.(c)}
 
             <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
-              {() => <Textarea readOnly rows={5} value={c.prompt} />}
+              {(a11y) => <Textarea {...a11y} readOnly rows={5} value={c.prompt} />}
             </FormField>
 
             <FormField label="生图模型（只列支持文生图的）" />
