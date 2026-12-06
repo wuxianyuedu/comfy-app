@@ -438,6 +438,25 @@ export function installDomRuntime() {
  * @property {{ cw: number, sw: number }} page
  * @property {Array<{ cw: number, path: string, region: string, sw: number }>} scrollers
  * @property {TextReading[]} text
+ * @property {BoxReading[]} boxes 可见盒子的 rect 集合（间距聚类 / 对齐读数用）
+ */
+
+/**
+ * 一个可见盒子的几何读数（ISSUE #6166）。
+ *
+ * `parent` + `sibling` 用来还原 DOM 兄弟关系；`text` 标记它直接承载文字（基线读数用）。
+ *
+ * @typedef {object} BoxReading
+ * @property {number} h
+ * @property {string} parent 父元素路径（根为 ""）
+ * @property {string} path
+ * @property {string} region
+ * @property {number} sibling 在父元素 children 里的下标（DOM 顺序）
+ * @property {string} tag
+ * @property {boolean} text 是否有直接非空文本子节点
+ * @property {number} w
+ * @property {number} x
+ * @property {number} y
  */
 
 /**
@@ -464,6 +483,7 @@ export function censusDom() {
   const root = document.documentElement;
   /** @type {Census} */
   const out = {
+    boxes: [],
     interactive: [],
     page: { cw: root.clientWidth, sw: root.scrollWidth },
     scrollers: [],
@@ -511,6 +531,62 @@ export function censusDom() {
     if (out.scrollers.length >= 12) {
       break;
     }
+  }
+  /* 可见盒子的 rect 集合（ISSUE #6166）：间距聚类与同排对齐的输入。
+   * 跳过 SVG 绘制面（图标内部没有「块与块」的语义）；上限 5000 防超大页面拖死读数。 */
+  const paintTags = new Set([
+    "circle",
+    "clippath",
+    "defs",
+    "ellipse",
+    "filter",
+    "g",
+    "line",
+    "lineargradient",
+    "mask",
+    "path",
+    "polygon",
+    "polyline",
+    "radialgradient",
+    "rect",
+    "stop",
+    "svg",
+    "use",
+  ]);
+  for (const el of document.querySelectorAll("*")) {
+    if (out.boxes.length >= 5000) {
+      break;
+    }
+    if (paintTags.has(el.tagName.toLowerCase())) {
+      continue;
+    }
+    if (api.regionOf(el) === "excluded") {
+      continue;
+    }
+    const rect = api.rectOf(el);
+    if (rect.w < 1 || rect.h < 1 || !api.isVisible(el)) {
+      continue;
+    }
+    let directText = false;
+    for (const child of el.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE && (child.nodeValue ?? "").trim() !== "") {
+        directText = true;
+        break;
+      }
+    }
+    const parent = el.parentElement;
+    out.boxes.push({
+      h: rect.h,
+      parent: parent ? api.pathOf(parent) : "",
+      path: api.pathOf(el),
+      region: api.regionOf(el),
+      sibling: parent ? [...parent.children].indexOf(el) : 0,
+      tag: el.tagName.toLowerCase(),
+      text: directText,
+      w: rect.w,
+      x: rect.x,
+      y: rect.y,
+    });
   }
   return out;
 }
