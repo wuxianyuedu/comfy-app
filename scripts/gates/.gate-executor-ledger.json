@@ -1,8 +1,8 @@
 {
   "onDemand": {
     "screen-audit.cjs": {
-      "why": "**读数器不是闸**：它不判界面好不好，只把「按文件判」的设计判据重新归并成「按屏」的读数，并给 §3.16.2 第 7–11 条各一条逐处探针（输出文件:行 + 证据，**候选不是判决**）。机器事实那一栏取既有判据的**原值**（check-visual-rhythm 的 scanCode / check-design-slop 的 scanSlop）与**同一份登记表**，本工具不重判任何一条规则（§12.20「入口只编排，不发明第二套判定」）。不进 pre-commit / check:all：它按「屏」分组、跑一遍要扫全量视图层，且产出是**待人确认的候选**，做成硬闸只会把误报变成噪音（§3.16.2 早就写明按文件数判焦点环必然误报）。",
-      "who": "逐界面设计评审（ISSUE #6085）：node scripts/gates/screen-audit.cjs（= pnpm design:audit；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 新增 / 改完一屏界面后复核那几屏的读数；② 做全界面体检并逐屏提单时（提单前逐条读代码确认候选）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts。"
+      "why": "**读数器不是闸**：它不判界面好不好，只把「按文件判」的设计判据重新归并成「按屏」的读数，并给 §3.16.2 第 7–11 条各一条逐处探针，第 12 条（文案一致性）按 PRODUCT.md 词表出候选（输出文件:行 + 证据，**候选不是判决**；ISSUE #6169）。机器事实那一栏取既有判据的**原值**（check-visual-rhythm 的 scanCode / check-design-slop 的 scanSlop）与**同一份登记表**，本工具不重判任何一条规则（§12.20「入口只编排，不发明第二套判定」）。不进 pre-commit / check:all：它按「屏」分组、跑一遍要扫全量视图层，且产出是**待人确认的候选**，做成硬闸只会把误报变成噪音（§3.16.2 早就写明按文件数判焦点环必然误报）。",
+      "who": "逐界面设计评审（ISSUE #6085）：node scripts/gates/screen-audit.cjs（= pnpm design:audit；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 新增 / 改完一屏界面后复核那几屏的读数；② 做全界面体检并逐屏提单时（提单前逐条读代码确认候选）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts 与 tests/screen-audit-copy.test.ts。"
     },
     "screen-render.mjs": {
       "why": "**读数器不是闸**（ISSUE #6134）：静态那一层（screen-audit.cjs）读的是源码文本，读不出盒子几何与真实交互；这一层在真浏览器 + 真应用里量它们（axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区 / 样式统计 / 明暗截图）。判据是 axe 的（target-size / color-contrast），焦点环与截断只是读数，它不另写一套判定（§12.20）。不进 pre-commit / check:all：要起应用与浏览器、跑一遍是分钟级，且产出是**待人确认的候选**，做成硬闸只会把误报变成噪音。三态退码（0 读数完整 / 1 用法错 / 2 有可达的屏没探到）说的是「读数全不全」，不是界面好不好 —— 所以按 §13.5.12 的口径走「登记按需召唤」那一格，登记见 .on-demand-duties.json 的 screen-audit-render。",
@@ -1166,6 +1166,10 @@
     "setup-comfy-cli-venv.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "screen-audit-copy.cjs": {
+      "what": "逐界面设计审计的文案一致性候选层（ISSUE #6169）：读 docs/PRODUCT.md 的「界面文案词表」，扫 src 下生产 .tsx，命中禁用变体即出候选，由 screen-audit.cjs 调用",
+      "why": "模块件：被入口 import，本身不是判据 —— 它只按词表出「这一处值得人看一眼」的候选（文件:行 + 证据），判级与取舍仍归人；词表形态坏了才退 2（读数没跑成，不冒充零命中）。"
     },
     "screen-audit-facts.cjs": {
       "what": "逐界面设计审计的机器读数事实层（离档间距 / 主按钮预算 / 调色板裸类 / 渐变文字），由 screen-audit.cjs 调用",

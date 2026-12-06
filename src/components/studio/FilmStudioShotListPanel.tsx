@@ -37,7 +37,10 @@ export function FilmStudioShotListPanel({
   /* 项目来源但一条镜头都没有：给空态，**不**回落样例（#6100）。 */
   const projectEmpty = isProjectSource && listShots.length === 0;
   return (
-    <aside className="border-border-subtle bg-panel-deep flex w-65 shrink-0 flex-col border-r">
+    <aside
+      aria-label="分镜列表"
+      className="border-border-subtle bg-panel-deep flex w-65 shrink-0 flex-col border-r"
+    >
       {/* Header */}
       <div className="border-border-subtle flex h-11 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">

@@ -502,11 +502,12 @@ describe("分层：入口只编排，探针层与事实层各自独立（§12.6 
     expect(ids).toEqual(probesModule.PROBES.map((p) => p.id));
   });
 
-  it("三层各自都在 900 行硬闸之内（§12.6 R5）", () => {
+  it("四层各自都在 900 行硬闸之内（§12.6 R5）", () => {
     for (const rel of [
       "../scripts/gates/screen-audit.cjs",
       "../scripts/gates/screen-audit-probes.cjs",
       "../scripts/gates/screen-audit-facts.cjs",
+      "../scripts/gates/screen-audit-copy.cjs",
     ]) {
       const abs = new URL(rel, import.meta.url);
       const lines = readFileSync(abs, "utf8").split("\n").length;
