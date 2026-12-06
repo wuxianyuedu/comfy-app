@@ -28,4 +28,27 @@ describe("CanvasProgressIndicator", () => {
     );
     expect(getByRole("progressbar")).toBeTruthy();
   });
+
+  /* ISSUE #6164：progress bar 的可见 `label` 不构成可访问名，只传 label 时读屏落到
+   * `aria-progressbar-name` 空名报错。钉住 role=progressbar 的可访问名含「生产进度」
+   * 与百分比；rendered 态另断言。 */
+  it("进度条带可访问名（含可见文案与百分比），不再触发 aria-progressbar-name（#6164）", async () => {
+    const { render } = await import("@testing-library/react");
+    const pct = stageProgressPct({ stage: "storyboard", rendered: false });
+    const { getByRole } = render(
+      <CanvasProgressIndicator progress={{ stage: "storyboard", rendered: false }} />,
+    );
+    const bar = getByRole("progressbar");
+    const name = bar.getAttribute("aria-label") ?? "";
+    expect(name).toContain("生产进度");
+    expect(name).toContain(`${String(pct)}%`);
+  });
+
+  it("已合成态的可访问名保留「已合成」措辞", async () => {
+    const { render } = await import("@testing-library/react");
+    const { getByRole } = render(
+      <CanvasProgressIndicator progress={{ stage: "render", rendered: true }} />,
+    );
+    expect(getByRole("progressbar").getAttribute("aria-label")).toContain("生产进度 · 已合成");
+  });
 });
