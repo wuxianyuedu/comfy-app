@@ -72,6 +72,19 @@ function show(selector: string, width = 100, height = 20): Element {
   return el;
 }
 
+/** 给一个元素一个带位置的盒子（间距 / 对齐读数要 x / y）。 */
+function place(selector: string, x: number, y: number, width: number, height: number): Element {
+  const el = document.querySelector(selector);
+  if (!el) {
+    throw new Error(`测试 DOM 里没有 ${selector}`);
+  }
+  Object.defineProperty(el, "getBoundingClientRect", {
+    configurable: true,
+    value: () => new DOMRect(x, y, width, height),
+  });
+  return el;
+}
+
 /**
  * 给一个元素打上 scroll / client 尺寸（短名 → 真属性名：DOM 实现不算布局，探针读的是真属性）。
  */
@@ -243,6 +256,40 @@ describe("减少动效档：仍在跑的动画 / 过渡逐处点名", () => {
         value: original,
       });
     }
+  });
+});
+
+describe("可见盒子 rect 集合（间距 / 对齐读数的输入）", () => {
+  it("给 x/y/w/h、父路径、兄弟下标与是否有直接文字；svg 绘制面不进", () => {
+    mount(`
+      <main data-slot="sidebar-inset">
+        <div id="row">
+          <button id="a">甲</button>
+          <button id="b">乙</button>
+        </div>
+        <svg id="icon"><path d="M0 0h4v4H0z"/></svg>
+      </main>
+    `);
+    place("#row", 10, 10, 200, 24);
+    place("#a", 10, 10, 40, 20);
+    place("#b", 60, 10, 40, 20);
+    place("#icon", 10, 50, 16, 16);
+
+    const census = censusDom();
+    const a = census?.boxes.find((box) => box.path.includes("button#a"));
+    expect(a).toMatchObject({
+      h: 20,
+      parent: "div#row",
+      sibling: 0,
+      tag: "button",
+      text: true,
+      w: 40,
+      x: 10,
+      y: 10,
+    });
+    const b = census?.boxes.find((box) => box.path.includes("button#b"));
+    expect(b?.sibling).toBe(1);
+    expect(census?.boxes.some((box) => box.tag === "svg" || box.tag === "path")).toBe(false);
   });
 });
 

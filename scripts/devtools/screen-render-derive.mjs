@@ -51,6 +51,7 @@ import { MIN_TARGET_PX } from "./screen-render-probes.mjs";
 /** @typedef {import("./screen-render-probes.mjs").TextReading} TextReading */
 /** @typedef {import("./screen-render-probes.mjs").FocusStep} FocusStep */
 /** @typedef {import("./screen-render-probes.mjs").Census} Census */
+/** @typedef {import("./screen-render-probes.mjs").BoxReading} BoxReading */
 
 /* ── 派生函数（Node 侧，纯函数） ───────────────────────────────────── */
 
@@ -355,6 +356,208 @@ export function deriveReducedMotion(raw) {
       transitions: raw.declared.filter((item) => item.kind === "transition").length,
     },
   };
+}
+
+/**
+ * 两个区间重叠的长度。
+ *
+ * @param {number} aStart
+ * @param {number} aSize
+ * @param {number} bStart
+ * @param {number} bSize
+ * @returns {number}
+ */
+function overlap(aStart, aSize, bStart, bSize) {
+  return Math.min(aStart + aSize, bStart + bSize) - Math.max(aStart, bStart);
+}
+
+/**
+ * 一组数里较小那一半的中位数（偶数个时取靠前那个）。
+ *
+ * @param {number[]} values
+ * @returns {number}
+ */
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/**
+ * 同一容器内相邻兄弟的间距聚类（§3.14.2 的「组内 ≤ 组间一半」的输入）。
+ *
+ * 只看**同父元素**的可见兄弟、按 DOM 顺序取相邻两两的间距（横排取左右间距、
+ * 竖排取上下间距），按像素取整聚类。一个容器里出现**第 3 种间距** ⇒ 一条候选：
+ * 它可能是「组内混用了不同挡位」，也可能是刻意分组 —— 所以候选不是判决。
+ *
+ * @param {{ boxes?: BoxReading[] } | null} census
+ * @returns {{ candidates: Candidate[], stats: { containers: number, mixed: number } }}
+ */
+export function deriveSiblingSpacing(census) {
+  const boxes = census?.boxes ?? [];
+  /** @type {Map<string, BoxReading[]>} */
+  const groups = new Map();
+  for (const box of boxes) {
+    const list = groups.get(box.parent) ?? [];
+    list.push(box);
+    groups.set(box.parent, list);
+  }
+  /** @type {Candidate[]} */
+  const candidates = [];
+  let mixed = 0;
+  for (const [parent, list] of groups) {
+    if (list.length < 2) {
+      continue;
+    }
+    list.sort((a, b) => a.sibling - b.sibling);
+    /** @type {Array<{ a: string, b: string, gap: number }>} */
+    const gaps = [];
+    for (let i = 1; i < list.length; i += 1) {
+      const a = list[i - 1];
+      const b = list[i];
+      if (!a || !b) {
+        continue;
+      }
+      const verticalOverlap = overlap(a.y, a.h, b.y, b.h);
+      const horizontalOverlap = overlap(a.x, a.w, b.x, b.w);
+      let gap = null;
+      if (verticalOverlap > 0 && b.x >= a.x + a.w) {
+        gap = Math.round(b.x - (a.x + a.w));
+      } else if (horizontalOverlap > 0 && b.y >= a.y + a.h) {
+        gap = Math.round(b.y - (a.y + a.h));
+      }
+      if (gap !== null && gap > 0) {
+        /* 亚像素抖动不算「另一种间距」：31.4 / 32.0 / 32.6 是同一个 32px。
+         * 按 2px 一档聚类，避免把四舍五入噪声读成「第 3 种间距」。 */
+        gaps.push({ a: a.path, b: b.path, gap: Math.round(gap / 2) * 2 });
+      }
+    }
+    /** @type {Map<number, number>} */
+    const counts = new Map();
+    for (const item of gaps) {
+      counts.set(item.gap, (counts.get(item.gap) ?? 0) + 1);
+    }
+    if (counts.size < 3) {
+      continue;
+    }
+    mixed += 1;
+    const evidence = [...counts.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([gap, count]) => `${String(gap)}px×${String(count)}`)
+      .join(" · ");
+    const first = gaps[0];
+    candidates.push({
+      key: `sibling-spacing|${parent}`,
+      level: "P2",
+      name: "相邻兄弟间距",
+      path: parent || "(root)",
+      reason: `同一容器内相邻兄弟出现 ${String(counts.size)} 种间距：${evidence}${
+        first ? `；例如 ${first.a} 与 ${first.b} 之间 ${String(first.gap)}px` : ""
+      }`,
+      region: list[0]?.region ?? "unknown",
+      rule: "sibling-spacing",
+    });
+  }
+  return { candidates, stats: { containers: groups.size, mixed } };
+}
+
+/**
+ * 同排元素的「差一点对齐」（§3.14.3 齐边线）：左缘 / 右缘 / 基线（底缘近似）偏差 1–4px。
+ *
+ * 只在**同父元素**里按垂直重叠 > 50% 分行；每行取中位线，偏差恰好 0–1px 视为对齐，
+ * ≥4px 视为刻意不同（不按「差一点」报）。每处只报最小的一类偏差（左 / 右 / 基线）。
+ *
+ * @param {{ boxes?: BoxReading[] } | null} census
+ * @returns {{ candidates: Candidate[], stats: { rows: number, near: number } }}
+ */
+export function deriveNearAlignment(census) {
+  const boxes = census?.boxes ?? [];
+  /** @type {Map<string, BoxReading[]>} */
+  const groups = new Map();
+  for (const box of boxes) {
+    if (box.w < 8 || box.h < 8) {
+      continue;
+    }
+    const list = groups.get(box.parent) ?? [];
+    list.push(box);
+    groups.set(box.parent, list);
+  }
+  /** @type {Candidate[]} */
+  const candidates = [];
+  let rows = 0;
+  for (const list of groups.values()) {
+    if (list.length < 2) {
+      continue;
+    }
+    list.sort((a, b) => a.sibling - b.sibling);
+    /** @type {Array<{ h: number, items: BoxReading[], y: number }>} */
+    const rowBuckets = [];
+    for (const box of list) {
+      const row = rowBuckets.find(
+        (bucket) => overlap(bucket.y, bucket.h, box.y, box.h) > Math.min(bucket.h, box.h) * 0.5,
+      );
+      if (row) {
+        row.items.push(box);
+        const bottom = Math.max(row.y + row.h, box.y + box.h);
+        row.y = Math.min(row.y, box.y);
+        row.h = bottom - row.y;
+      } else {
+        rowBuckets.push({ h: box.h, items: [box], y: box.y });
+      }
+    }
+    for (const row of rowBuckets) {
+      if (row.items.length < 2) {
+        continue;
+      }
+      rows += 1;
+      /** @type {Array<{ dev: number, item: BoxReading, kind: string }>} */
+      const near = [];
+      /**
+       * @param {string} kind
+       * @param {(item: BoxReading) => number} valueOf
+       * @param {(item: BoxReading) => boolean} [accept]
+       */
+      const collect = (kind, valueOf, accept = () => true) => {
+        const items = row.items.filter(accept);
+        if (items.length < 2) {
+          return;
+        }
+        const center = median(items.map(valueOf));
+        for (const item of items) {
+          const dev = Math.abs(valueOf(item) - center);
+          if (dev > 1 && dev < 4) {
+            near.push({ dev, item, kind });
+          }
+        }
+      };
+      collect("左缘", (item) => item.x);
+      collect("右缘", (item) => item.x + item.w);
+      collect(
+        "基线（底缘近似）",
+        (item) => item.y + item.h,
+        (item) => item.text,
+      );
+      /** @type {Map<string, { dev: number, item: BoxReading, kind: string }>} */
+      const best = new Map();
+      for (const item of near) {
+        const existing = best.get(item.item.path);
+        if (!existing || item.dev < existing.dev) {
+          best.set(item.item.path, item);
+        }
+      }
+      for (const { dev, item, kind } of best.values()) {
+        candidates.push({
+          key: `near-alignment|${item.path}|${kind}`,
+          level: "P2",
+          name: kind,
+          path: item.path,
+          reason: `${kind}与同排中位线差 ${String(dev)}px（1–4px：差一点对齐）`,
+          region: item.region,
+          rule: "near-alignment",
+        });
+      }
+    }
+  }
+  return { candidates, stats: { near: candidates.length, rows } };
 }
 
 /**
