@@ -5,44 +5,22 @@ import { useMemo, useState, useCallback, useEffect } from "react";
 import { VideoQueueModal, AppShell } from "~/components/studio";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
+import { useRecentProjects } from "~/components/studio/hooks/use-recent-projects";
 import { useGenerationPauseState } from "~/components/studio/queue/hooks/use-generation-pause-state";
 import { useOpenServerProject } from "~/components/studio/project-canvas/hooks/use-open-server-project";
-import type { RecentProject, WorkspaceView } from "~/components/studio";
+import type { WorkspaceView } from "~/components/studio";
 import { WorkspaceViewStack } from "~/components/studio/WorkspaceViewStack";
 import { globalNavItems, projectTabs } from "~/components/studio/NavItems";
 import { ShellTabs } from "~/components/studio/ShellTabs";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
-import { timeAgo } from "~/lib/time-format";
-import { errorText } from "~/lib/error-message";
 import {
   deleteProjectEverywhere,
   getActiveId,
   getProject,
-  listProjects,
-  reapAllEmptyDrafts,
   type CanvasProject,
 } from "~/lib/project-canvas/canvas-store";
 import { CreateProjectDialog } from "~/components/studio/CreateProjectDialog";
 import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
-
-/* 近期项目列表按**展示字段**逐项比较（ISSUE #4600）：全部相同就复用旧数组引用，
- * 掐掉「编辑期每 500ms 一拍广播 → recentProjects 换引用 → 整壳重渲染」那条税。 */
-function sameRecentProjects(prev: Array<RecentProject>, next: Array<RecentProject>): boolean {
-  if (prev.length !== next.length) {
-    return false;
-  }
-  return prev.every((item, index) => {
-    const candidate = next[index];
-    return (
-      candidate !== undefined &&
-      item.id === candidate.id &&
-      item.name === candidate.name &&
-      item.updatedAt === candidate.updatedAt &&
-      item.subtitle === candidate.subtitle &&
-      item.kind === candidate.kind
-    );
-  });
-}
 
 /* ── 工作区页面 —— Updream 风全屏编辑器 ── */
 
@@ -167,64 +145,17 @@ export default function WorkspacePage() {
     [navigateTo, refreshActiveProject],
   );
 
-  // 最近项目来源是 canvas-store（localStorage），不是 Task 表（Task.type 不含画布项目类型）。
-  // 挂载时 + store 变化时加载：存 localStorage 故 SSR 返回 []，挂载后再水合；
-  // "comfyapp:canvas-store-changed" 事件让首页与 ProjectCanvas 的编辑保持同步，无需整页重载。
-  const [recentProjects, setRecentProjects] = useState<Array<RecentProject>>([]);
-  /* 项目列表的首读状态（#5809）：localStorage 同步读，挂载后一 tick 落定；
-   * 失败必须与「空数据」分开，否则会落成永久骨架。 */
-  const [projectsLoading, setProjectsLoading] = useState(true);
-  const [projectsError, setProjectsError] = useState<string | null>(null);
-  const [projectsReloadKey, setProjectsReloadKey] = useState(0);
-  const retryProjects = useCallback(() => {
-    setProjectsLoading(true);
-    setProjectsReloadKey((key) => key + 1);
-  }, []);
-  useEffect(() => {
-    // 在首页挂载时做一次性清扫：移除较早代码版本
-    // 留在索引里的陈旧空默认名草稿。
-    // 若真清掉了东西就触发 `comfyapp:canvas-store-changed`，好让
-    // 下面的刷新回调重读 `listProjects()`，首页最近项目列表
-    // 无需硬重载就保持干净。
-    reapAllEmptyDrafts();
-    const compute = () => {
-      try {
-        const next = listProjects()
-          .slice(0, 8) // 给 HomePage 内部 recentsExpanded ? 7 : 3 切片留余量
-          .map((project) => {
-            const nodeCount = project.nodes?.length ?? 0;
-            const edgeCount = project.edges?.length ?? 0;
-            return {
-              id: project.id,
-              name: (project.name || "未命名项目").slice(0, 28),
-              updatedAt: project.updatedAt
-                ? (timeAgo(project.updatedAt, { suffix: "修改" }) ?? "刚刚修改")
-                : "刚刚",
-              /* SAFETY: 类型断言已复核 */
-              kind: "canvas" as const,
-              subtitle: nodeCount > 0 ? `${nodeCount} 节点 · ${edgeCount} 连线` : "空画布",
-              thumbnails: [],
-            };
-          });
-        /* 内容没变就复用旧数组引用（ISSUE #4600）：自动保存每 500ms 一拍都会
-         * 广播到这里，而 recentProjects 穿进 WorkspaceViewStack / projectNameOf
-         * —— 引用一换整壳跟着重渲染。展示字段（id/名/时间文案/副标题）全部
-         * 相同就保持旧引用，把「编辑期整壳重渲染」掐掉。 */
-        setRecentProjects((prev) => (sameRecentProjects(prev, next) ? prev : next));
-        setProjectsError(null);
-      } catch (error) {
-        setProjectsError(errorText(error, "项目列表读取失败"));
-      } finally {
-        setProjectsLoading(false);
-      }
-    };
-    compute();
-    /* 重新读取靠**应用事件**（`comfyapp:canvas-store-changed`），不靠依赖数组
-     * —— 收口前这里挂着一个 `useState(0)` 的「票据」却从不自增（注释还写着
-     * 「自增以重新读取」），那个依赖项从来没起过作用（规范 16 §16.2.4.70）。
-     * 唯一的显式重读入口是错误态的「重试」（#5809）。 */
-    return subscribeAppEvent("comfyapp:canvas-store-changed", compute);
-  }, [projectsReloadKey]);
+  /* 最近项目读「本地索引 ∪ 服务端」的并集（ISSUE #6155），与侧栏 /
+   * 「所有项目」屏同一支取数：只读本地索引时，「服务端有一行、索引里没有」
+   * 的项目会在首页落成「还没有项目」空态，而同屏侧栏却列着它。首读状态
+   * （骨架 / 错误 / 重试）与事件订阅都收在 `useRecentProjects` 里。 */
+  const {
+    projects: recentProjects,
+    loading: projectsLoading,
+    error: projectsError,
+    retry: retryProjects,
+    dropProject,
+  } = useRecentProjects();
 
   // ── Handlers ──
   const handleNavSelect = useCallback(
@@ -304,14 +235,13 @@ export default function WorkspacePage() {
   const handleDeleteProject = useCallback(
     (id: string) => {
       deleteProjectEverywhere(id, getProject(id)?.name);
-      /* 删除事件理论上会触发重算；这里再显式摘掉一份，避免事件漏发时首页
-       * 「最近项目」继续挂着已删项目（#6039）。随后重读本地索引对齐持久化。 */
-      setRecentProjects((prev) => prev.filter((project) => project.id !== id));
-      setProjectsReloadKey((key) => key + 1);
+      /* 乐观摘除 + 重读：事件漏发时首页「最近项目」也不会继续挂着已删项目
+       * （#6039）。 */
+      dropProject(id);
       closeProjectTabs(id);
       refreshActiveProject();
     },
-    [closeProjectTabs, refreshActiveProject],
+    [closeProjectTabs, dropProject, refreshActiveProject],
   );
 
   const openableViews = useMemo(
