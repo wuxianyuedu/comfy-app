@@ -342,6 +342,13 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
   });
 });
 
+describe("列表行的 icon-only 按钮有可访问名（#6152）", () => {
+  it("置顶按钮按工作流名报出「置顶 / 取消置顶」，不是只有「按钮」", () => {
+    renderList({ workflows: [row({ name: "演示工作流" })] });
+    expect(screen.getByRole("button", { name: "置顶 演示工作流" })).toBeInTheDocument();
+  });
+});
+
 /* #4464：列表查询硬失败（服务 500 等）是第四态 —— 不能落进「还没有工作流」
  * 的空态（像是工作流全没了），要给失败原因与重试入口。 */
 describe("WorkflowLibraryList 查询失败态（#4464）", () => {
