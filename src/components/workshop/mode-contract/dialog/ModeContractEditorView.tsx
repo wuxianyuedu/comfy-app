@@ -191,12 +191,12 @@ function ModeContractDraftPanel({
       <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-ink-bright text-base font-semibold">
+            <h2 className="text-ink-bright text-base font-semibold">
               {contractModeLabel(draft.mode)} 的统一对外参数
               <span className="text-muted-foreground/70 text-2xs ml-1.5 font-mono">
                 {draft.mode}
               </span>
-            </h4>
+            </h2>
             <Badge size="pill-md" tone={customized ? "warning" : "success"}>
               {customized ? "已改" : "默认"}
             </Badge>
