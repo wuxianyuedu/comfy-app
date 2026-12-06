@@ -14,6 +14,11 @@ import { copyGateDeps } from "./helpers/gate-repo";
 const SCRIPT = path.resolve(__dirname, "../scripts/gates/check-changelog-fragments.cjs");
 const tempDirs: Array<string> = [];
 
+/** execFileSync 抛出的失败对象：只认对象这一层，字段缺省由 `??` 兜底。 */
+function isExecFailure(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
 /**
  * 造一个只含被测碎片的临时仓库（脚本按自身位置解析仓库根，故必须把脚本
  * 一起复制进去，否则扫的还是真实仓库 —— 那样用例会「总是通过」，等于没测）。
@@ -33,11 +38,6 @@ function scanner(files: Record<string, string>) {
     mkdirSync(path.dirname(abs), { recursive: true });
     writeFileSync(abs, content);
   }
-  /** execFileSync 抛出的失败对象：只认对象这一层，字段缺省由 `??` 兜底。 */
-  function isExecFailure(v: unknown): v is Record<string, unknown> {
-    return typeof v === "object" && v !== null;
-  }
-
   const run = (): { ok: boolean; output: string } => {
     try {
       return {
