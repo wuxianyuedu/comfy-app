@@ -208,13 +208,18 @@ overrides:
   # 缺少 `braceExpandMax` 限制（medium，受影响 >=13.0.5 <=14.0.5）；取 registry 给的
   # **最小可达修复版** `14.0.6`，不顺手升 major。
   'glob@13': '14.0.6'
-  # 安全修复（ISSUE #5564，GHSA-ghv9-86vm-4v8m，critical）：cross-spawn 在 Windows
-  # 派生 .bat/.cmd 时未转义参数，可造成命令注入；受影响区间 >=7.0.0 <7.1.0，
-  # 首修版 7.1.0。它是传递依赖（eslint > execa 与 @modelcontextprotocol/sdk 都声明
-  # ^7.0.x），本仓没有直接 import，故按同 major override 抬到 advisory 给的最小
-  # 可达修复版，不动消费方自己声明的 range。键必须带 major：advisory 对 <6.0.7
-  # 另有一条区间，不加 major 的全局 override 会把 6.x 消费方一并顶到 7 上。
-  'cross-spawn@7': '7.1.0'
+  # 安全修复（跨两条 advisory，同一次 override 覆盖）：
+  #   · GHSA-ghv9-86vm-4v8m（critical，ISSUE #5564）：派生 .bat/.cmd 时未转义参数，
+  #     受影响 >=7.0.0 <7.1.0，首修版 7.1.0。
+  #   · GHSA-w3gc-668g-rf8f（high，ISSUE #6173）：命令行不是「纯程序名或路径」时的
+  #     命令注入，受影响 >=7.0.0 <7.1.1，首修版 7.1.1 —— 后一条把前一条的修复版
+  #     也覆盖进受影响区间，所以 override 跟着抬到 7.1.1（这正是 13.5.9 记的
+  #     「overrides 的版本号会被新 advisory 追上」那一形）。
+  # 它是传递依赖（eslint > execa 与 @modelcontextprotocol/sdk 都声明 ^7.0.x），本仓
+  # 没有直接 import，故按同 major override 抬到 advisory 给的最小可达修复版，不动
+  # 消费方自己声明的 range。键必须带 major：advisory 对 <6.0.7 另有一条区间，不加
+  # major 的全局 override 会把 6.x 消费方一并顶到 7 上。
+  'cross-spawn@7': '7.1.1'
 
 patchedDependencies:
   typedoc@0.28.20: patches/typedoc@0.28.20.patch
