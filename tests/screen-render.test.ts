@@ -37,6 +37,7 @@ import {
   summarizeMatrix,
 } from "../scripts/devtools/screen-render-matrix.mjs";
 import type { Candidate } from "../scripts/devtools/screen-render-derive.mjs";
+import type { BoxReading } from "../scripts/devtools/screen-render-probes.mjs";
 import type { Reading } from "../scripts/devtools/screen-render.mjs";
 
 const requireCjs = createRequire(import.meta.url);
@@ -419,6 +420,118 @@ describe("派生：样式统计（真实渲染出的那几种）", () => {
   it("没有文字的一屏不除零", () => {
     expect(derive.deriveStyleStats({ text: [] }).topPairShare).toBe(0);
     expect(derive.deriveStyleStats(null).fontSizes).toEqual([]);
+  });
+});
+
+describe("派生：同容器间距聚类（§3.14.2 的输入）", () => {
+  const box = (overrides: Partial<BoxReading> = {}) => ({
+    h: 20,
+    parent: "row",
+    path: "row > div",
+    region: "view",
+    sibling: 0,
+    tag: "div",
+    text: false,
+    w: 10,
+    x: 0,
+    y: 0,
+    ...overrides,
+  });
+
+  it("同一容器出现第 3 种间距 ⇒ 一条候选；两种不报", () => {
+    const three = derive.deriveSiblingSpacing({
+      boxes: [
+        box({ path: "a", sibling: 0, x: 0 }),
+        box({ path: "b", sibling: 1, x: 18 }),
+        box({ path: "c", sibling: 2, x: 40 }),
+        box({ path: "d", sibling: 3, x: 66 }),
+      ],
+    });
+    expect(three.candidates).toHaveLength(1);
+    expect(three.candidates[0]?.rule).toBe("sibling-spacing");
+    expect(three.candidates[0]?.level).toBe("P2");
+    expect(three.candidates[0]?.reason).toContain("3 种间距：8px×1 · 12px×1 · 16px×1");
+    const two = derive.deriveSiblingSpacing({
+      boxes: [
+        box({ path: "a", sibling: 0, x: 0 }),
+        box({ path: "b", sibling: 1, x: 18 }),
+        box({ path: "c", sibling: 2, x: 40 }),
+      ],
+    });
+    expect(two.candidates).toEqual([]);
+  });
+
+  it("亚像素抖动不算第 3 种间距（31 / 32 / 33 → 同一个 32px）", () => {
+    const found = derive.deriveSiblingSpacing({
+      boxes: [
+        box({ path: "a", sibling: 0, x: 0 }),
+        box({ path: "b", sibling: 1, x: 41 }),
+        box({ path: "c", sibling: 2, x: 83 }),
+        box({ path: "d", sibling: 3, x: 126 }),
+      ],
+    });
+    expect(found.candidates).toEqual([]);
+  });
+
+  it("竖排取上下间距；不同父元素不混在一组", () => {
+    const found = derive.deriveSiblingSpacing({
+      boxes: [
+        box({ h: 20, path: "a", sibling: 0, w: 100, x: 0, y: 0 }),
+        box({ h: 20, path: "b", sibling: 1, w: 100, x: 0, y: 28 }),
+        box({ h: 20, path: "c", sibling: 2, w: 100, x: 0, y: 60 }),
+        box({ h: 20, path: "d", sibling: 3, w: 100, x: 0, y: 96 }),
+        box({ h: 20, parent: "other", path: "e", sibling: 0, x: 0 }),
+        box({ h: 20, parent: "other", path: "f", sibling: 1, x: 300 }),
+      ],
+    });
+    expect(found.candidates[0]?.reason).toContain("3 种间距：8px×1 · 12px×1 · 16px×1");
+    expect(found.stats.containers).toBe(2);
+  });
+});
+
+describe("派生：同排近似对齐（§3.14.3 的输入）", () => {
+  const box = (overrides: Partial<BoxReading> = {}) => ({
+    h: 20,
+    parent: "row",
+    path: "row > div",
+    region: "view",
+    sibling: 0,
+    tag: "div",
+    text: false,
+    w: 10,
+    x: 0,
+    y: 0,
+    ...overrides,
+  });
+
+  it("左缘差 2px ⇒ 一条「差一点对齐」；差 6px 不按近似报", () => {
+    const near = derive.deriveNearAlignment({
+      boxes: [
+        box({ path: "a", sibling: 0, x: 100 }),
+        box({ path: "b", sibling: 1, x: 102 }),
+        box({ path: "c", sibling: 2, x: 103 }),
+      ],
+    });
+    expect(near.candidates).toHaveLength(1);
+    expect(near.candidates[0]?.rule).toBe("near-alignment");
+    expect(near.candidates[0]?.path).toBe("a");
+    expect(near.candidates[0]?.reason).toContain("左缘与同排中位线差 2px");
+    const far = derive.deriveNearAlignment({
+      boxes: [box({ path: "a", sibling: 0, x: 100 }), box({ path: "b", sibling: 1, x: 106 })],
+    });
+    expect(far.candidates).toEqual([]);
+  });
+
+  it("基线（底缘近似）只对直接承载文字的元素读", () => {
+    const found = derive.deriveNearAlignment({
+      boxes: [
+        box({ path: "a", sibling: 0, text: true, x: 0, y: 10 }),
+        box({ path: "b", sibling: 1, text: true, x: 0, y: 12 }),
+        box({ path: "c", sibling: 2, text: false, x: 0, y: 30 }),
+      ],
+    });
+    expect(found.candidates).toHaveLength(1);
+    expect(found.candidates[0]?.reason).toContain("基线（底缘近似）");
   });
 });
 
@@ -836,6 +949,46 @@ describe("报告：没探到的屏必须被念出来，候选必须被标成候�
     // 矩阵档没跑 Tab / axe / 截图：不许长得像跑过。
     expect(report).not.toContain("Tab：");
     expect(report).not.toContain("截图：");
+  });
+
+  it("几何读数在报告里给 N 组间距 / M 处近似对齐，逐条进候选", () => {
+    const report = renderReport(
+      [
+        makeReading({
+          own: [
+            {
+              key: "s",
+              level: "P2",
+              path: "div#row",
+              reason: "同一容器内相邻兄弟出现 3 种间距",
+              region: "view",
+              rule: "sibling-spacing",
+            },
+            {
+              key: "a",
+              level: "P2",
+              path: "button#a",
+              reason: "左缘与同排中位线差 2px",
+              region: "view",
+              rule: "near-alignment",
+            },
+            {
+              key: "b",
+              level: "P2",
+              path: "button#b",
+              reason: "基线（底缘近似）与同排中位线差 3px",
+              region: "view",
+              rule: "near-alignment",
+            },
+          ],
+        }),
+      ],
+      1,
+    );
+    expect(report).toContain("几何读数：非挡位间距 1 组 · 近似对齐失败 2 处");
+    expect(report).toContain("几何：非挡位间距 1 组 · 近似对齐失败 2 处（读数，不是判决）");
+    expect(report).toContain("候选 sibling-spacing（1 处）");
+    expect(report).toContain("候选 near-alignment（2 处）");
   });
 
   it("countBy 把 axe: 整族与前缀分开数", () => {

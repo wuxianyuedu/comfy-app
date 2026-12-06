@@ -189,6 +189,13 @@ export function renderScreen(index, total, reading) {
       reading.partial ? ` · ⚠ 没探完整：${reading.partial}` : ""
     }`,
   );
+  lines.push(
+    `   几何读数：非挡位间距 ${String(countBy(reading.own, "sibling-spacing"))} 组 · 近似对齐失败 ${String(
+      countBy(reading.own, "near-alignment"),
+    )} 处（本屏）· 外壳共享 ${String(countBy(reading.shell, "sibling-spacing"))} 组 / ${String(
+      countBy(reading.shell, "near-alignment"),
+    )} 处（见末尾共享桶）`,
+  );
   lines.push(renderStyleLine(reading.style));
   if (reading.forcedColors) {
     const forced = reading.forcedColors;
@@ -267,6 +274,11 @@ export function renderReport(readings, inventoryCount) {
     )} · 命中区 ${String(countBy(everything, "axe:target-size"))}）· 焦点环 ${String(
       countBy(everything, "focus-ring"),
     )} 处 · 截断 ${String(countBy(own, "truncated-text"))} 处 · 外壳共享 ${String(shared.length)} 处`,
+  );
+  lines.push(
+    `几何：非挡位间距 ${String(countBy(everything, "sibling-spacing"))} 组 · 近似对齐失败 ${String(
+      countBy(everything, "near-alignment"),
+    )} 处（读数，不是判决）`,
   );
   const forcedReadings = probed.filter((reading) => reading.forcedColors !== null);
   const reducedReadings = probed.filter((reading) => reading.reducedMotion !== null);

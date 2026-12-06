@@ -505,7 +505,12 @@ async function probeScreen(page, plan, options) {
       shotsDir: options.shots ? path.resolve(options.root, OUTPUT_DIR, "shots") : null,
       slug: slugFor(plan.id),
     });
-    findings.push(...derive.deriveTruncated(census), ...tabs.candidates);
+    findings.push(
+      ...derive.deriveTruncated(census),
+      ...derive.deriveSiblingSpacing(census).candidates,
+      ...derive.deriveNearAlignment(census).candidates,
+      ...tabs.candidates,
+    );
     if (census === null) {
       /* 页内助手没进文档（addInitScript 没生效）：几何 / 样式那几样读不到 —— 点名，不静默留空。 */
       reading.partial = "页内助手没装上：命中区 / 截断 / 样式读数缺失";
