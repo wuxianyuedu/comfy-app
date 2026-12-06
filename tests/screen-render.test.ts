@@ -20,6 +20,7 @@ import { countBy, renderReport } from "../scripts/devtools/screen-render-report.
 import * as derive from "../scripts/devtools/screen-render-derive.mjs";
 import {
   DEFAULT_MAX_TABS,
+  buildStates,
   main,
   parseArgs,
   planFor,
@@ -29,6 +30,7 @@ import {
   usage,
 } from "../scripts/devtools/screen-render.mjs";
 import * as probes from "../scripts/devtools/screen-render-probes.mjs";
+import * as mediaProbes from "../scripts/devtools/screen-render-media-probes.mjs";
 import type { Candidate } from "../scripts/devtools/screen-render-derive.mjs";
 import type { Reading } from "../scripts/devtools/screen-render.mjs";
 
@@ -39,14 +41,17 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     id: "home",
     kind: "view",
     label: "首页",
+    forcedColors: null,
     own: [],
     page: null,
     partial: null,
     reason: null,
+    reducedMotion: null,
     scrollers: [],
     shots: {},
     shell: [],
     smallTargets: [],
+    states: ["dark"],
     status: "probed",
     style: null,
     tabs: null,
@@ -95,6 +100,37 @@ describe("参数解析", () => {
     expect(args.screen).toBeNull();
     expect(args.json).toBe(false);
     expect(args.help).toBe(false);
+    expect(args.forcedColors).toBe(false);
+    expect(args.reducedMotion).toBe(false);
+  });
+
+  it("两个媒体档默认关、点名才开（不改变缺省的那两态）", () => {
+    expect(parseArgs(["--forced-colors"]).forcedColors).toBe(true);
+    expect(parseArgs(["--reduced-motion"]).reducedMotion).toBe(true);
+    expect(parseArgs(["--forced-colors", "--reduced-motion"])).toMatchObject({
+      forcedColors: true,
+      reducedMotion: true,
+      theme: "both",
+    });
+    expect(usage()).toContain("--forced-colors");
+    expect(usage()).toContain("--reduced-motion");
+  });
+
+  it("状态表：缺省两态；点名媒体档后追加，第一态仍是全套", () => {
+    expect(buildStates({ forcedColors: false, reducedMotion: false, theme: "both" })).toEqual([
+      { forcedColors: false, full: true, label: "dark", reducedMotion: false, theme: "dark" },
+      { forcedColors: false, full: false, label: "light", reducedMotion: false, theme: "light" },
+    ]);
+    const withMedia = buildStates({ forcedColors: true, reducedMotion: true, theme: "dark" });
+    expect(withMedia.map((state) => state.label)).toEqual([
+      "dark",
+      "forced-colors",
+      "reduced-motion",
+    ]);
+    expect(withMedia[1]).toMatchObject({ forcedColors: true, full: false, theme: "dark" });
+    expect(withMedia[2]).toMatchObject({ reducedMotion: true, full: false, theme: "dark" });
+    // 媒体档不做全套读数（几何 / 焦点只在第一态读一遍）。
+    expect(withMedia.slice(1).every((state) => state.full === false)).toBe(true);
   });
 
   it("主题只认 light / dark / both，其余回落 both", () => {
@@ -239,6 +275,8 @@ describe("页内探针必须自包含（序列化进浏览器后模块作用域�
     probes.describeTargets,
     probes.releaseFocus,
     probes.freezeTransitions,
+    mediaProbes.probeForcedColors,
+    mediaProbes.probeReducedMotion,
   ];
 
   it.for(inPage)("%s 不引用模块作用域里的名字", (fn) => {
@@ -475,6 +513,123 @@ describe("axe 原文的读法", () => {
   });
 });
 
+describe("派生：高对比度档（forced-colors）", () => {
+  it("图标 / 文字与有效底色同色 ⇒ P0 候选；纯色块只计读数", () => {
+    const forced = derive.deriveForcedColors({
+      colorOnlyBlocks: [
+        { background: "rgb(1,2,3)", name: "色块", path: "div.swatch", region: "view" },
+      ],
+      icons: 5,
+      indistinguishable: [
+        {
+          background: "rgb(0,0,0)",
+          foreground: "rgb(0,0,0)",
+          name: "保存",
+          path: "svg#save",
+          region: "view",
+          tag: "svg",
+        },
+        {
+          background: "rgb(1,1,1)",
+          foreground: "rgb(1,1,1)",
+          name: "删除",
+          path: "svg#trash",
+          region: "view",
+          tag: "svg",
+        },
+      ],
+      media: true,
+      text: [
+        {
+          background: "rgb(2,2,2)",
+          foreground: "rgb(2,2,2)",
+          path: "span#label",
+          region: "view",
+          text: "同色文字",
+        },
+      ],
+    });
+    expect(forced?.stats).toMatchObject({
+      colorOnlyBlocks: 1,
+      icons: 5,
+      indistinguishable: 2,
+      media: true,
+      text: 1,
+    });
+    expect(forced?.candidates.map((item) => item.rule)).toEqual([
+      "forced-colors-icon",
+      "forced-colors-icon",
+      "forced-colors-text",
+    ]);
+    expect(forced?.candidates[0]?.level).toBe("P0");
+    expect(forced?.candidates[0]?.reason).toContain("不可辨");
+    // 纯色块是读数，不逐块变成候选（避免噪音）。
+    expect(forced?.candidates.some((item) => item.rule === "forced-colors-block")).toBe(false);
+  });
+
+  it("没有原始读数 ⇒ null（这一档没跑，不冒充 0 处）", () => {
+    expect(derive.deriveForcedColors(null)).toBeNull();
+  });
+});
+
+describe("派生：减少动效档（prefers-reduced-motion）", () => {
+  it("仍在跑的动画逐处给候选；声明时长只计读数", () => {
+    const reduced = derive.deriveReducedMotion({
+      declared: [
+        {
+          duration: 150,
+          kind: "transition",
+          path: "button#a",
+          property: "color",
+          region: "view",
+        },
+        {
+          duration: 1000,
+          kind: "animation",
+          path: "div#spinner",
+          property: "spin",
+          region: "view",
+        },
+      ],
+      media: true,
+      running: [
+        {
+          duration: 1000,
+          infinite: true,
+          kind: "CSSAnimation",
+          name: "spin",
+          path: "div#spinner",
+          region: "view",
+        },
+        {
+          duration: 150,
+          infinite: false,
+          kind: "CSSTransition",
+          name: "color",
+          path: "button#a",
+          region: "view",
+        },
+      ],
+    });
+    expect(reduced?.stats).toMatchObject({
+      animations: 1,
+      declared: 2,
+      media: true,
+      running: 2,
+      transitions: 1,
+    });
+    expect(reduced?.candidates).toHaveLength(2);
+    expect(reduced?.candidates[0]?.rule).toBe("reduced-motion");
+    expect(reduced?.candidates[0]?.level).toBe("P2");
+    expect(reduced?.candidates[0]?.reason).toContain("无限循环");
+    expect(reduced?.stats.top).toHaveLength(2);
+  });
+
+  it("没有原始读数 ⇒ null（这一档没跑，不冒充 0 处）", () => {
+    expect(derive.deriveReducedMotion(null)).toBeNull();
+  });
+});
+
 describe("报告：没探到的屏必须被念出来，候选必须被标成候选", () => {
   it("统计行点名没探到的屏数；结尾逐屏写原因", () => {
     const report = renderReport(
@@ -560,6 +715,47 @@ describe("报告：没探到的屏必须被念出来，候选必须被标成候�
       1,
     );
     expect(report).toContain("实测 2.82:1（应 ≥ 4.5:1 · 11px）");
+  });
+
+  it("高对比度 / 减少动效两档的读数在报告里可见", () => {
+    const report = renderReport(
+      [
+        makeReading({
+          forcedColors: {
+            colorOnlyBlocks: 2,
+            icons: 12,
+            indistinguishable: 3,
+            media: true,
+            text: 0,
+          },
+          reducedMotion: {
+            animations: 1,
+            declared: 4,
+            media: true,
+            running: 2,
+            top: [
+              {
+                duration: 1000,
+                kind: "animation",
+                path: "div#spinner",
+                property: "spin",
+                region: "view",
+              },
+            ],
+            transitions: 3,
+          },
+          states: ["dark", "light", "forced-colors", "reduced-motion"],
+        }),
+      ],
+      1,
+    );
+    expect(report).toContain("高对比度（forced-colors）：图标 12 处 · 同色不可辨 3 处");
+    expect(report).toContain("纯色块无边框无文字 2 处");
+    expect(report).toContain(
+      "减少动效（prefers-reduced-motion）：在跑 2 处 · 非零时长声明 4 处（transition 3 · animation 1）",
+    );
+    expect(report).toContain("div#spinner — animation spin 1000ms");
+    expect(report).toContain("媒体档：高对比度 1 屏（图标同色不可辨 3 处）· 减少动效 1 屏");
   });
 
   it("countBy 把 axe: 整族与前缀分开数", () => {
