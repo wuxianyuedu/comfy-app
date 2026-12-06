@@ -145,7 +145,6 @@ export function ProjectSectionRail({
       ))}
 
       <Button
-        aria-label="删除当前项目"
         className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong mt-3 h-auto justify-start gap-2 rounded-xl px-4 py-2.5"
         onClick={onDelete}
         size="sm"

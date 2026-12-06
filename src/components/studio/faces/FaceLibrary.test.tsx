@@ -120,11 +120,11 @@ describe("角色脸库视图（ISSUE #5087 / #5098）", () => {
     render(<FaceLibrary />);
 
     expect(screen.getByRole("button", { name: "复制提示词" })).toBeTruthy();
-    expect(screen.getByLabelText("选择脸部形象：银发清新少女")).toBeTruthy();
-    expect(screen.getByLabelText("选择脸部形象：黑发剑士")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /银发清新少女/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /黑发剑士/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "批量生图（2）" })).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText("选择脸部形象：黑发剑士"));
+    fireEvent.click(screen.getByRole("button", { name: /黑发剑士/ }));
     expect(mocks.toggleFace).toHaveBeenCalledWith("black-swordsman");
     fireEvent.click(screen.getByRole("button", { name: "全选" }));
     expect(mocks.selectAll).toHaveBeenCalledTimes(1);

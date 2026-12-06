@@ -81,7 +81,7 @@ export function QueueActionBar({
         取消全部
       </Button>
       <Button
-        aria-label="立即重新读取队列"
+        aria-label="刷新队列"
         className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
         disabled={refreshing}
         onClick={() => {

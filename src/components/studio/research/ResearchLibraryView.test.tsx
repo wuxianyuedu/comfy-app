@@ -234,7 +234,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     /* 没配详情时每行 2 处截断文字（名称 / tags）。此前详情行写成「在外面判空、
      * 里面仍渲染组件」，空内容也过一次 `TruncatedText` —— 它落到
      * `clipped === false` 分支，是一句额外的裸 `<span>`（量完才翻档）。 */
-    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    const row = screen.getByRole("button", { name: /甲服饰/ });
     expect(row.querySelectorAll("span.truncate").length).toBe(2);
     /* 3 个 span：名称 / description / tags（只有前两个带 truncate）。 */
     expect(row.querySelectorAll("span").length).toBe(3);
@@ -248,7 +248,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
       view: "effects" as const,
     };
     render(<ResearchLibraryView config={withDetails} controller={mocks.controller} />);
-    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    const row = screen.getByRole("button", { name: /甲服饰/ });
     expect(row.querySelectorAll("span.truncate").length).toBe(3);
     /* 详情行确实长出来了：4 个 span。 */
     expect(row.querySelectorAll("span").length).toBe(4);
@@ -284,11 +284,11 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(screen.getByText("序列帧控件")).toBeTruthy();
     expect(screen.getByText("精灵图结果：甲服饰")).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "按特效分类筛选" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "选择特效：乙服饰" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /乙服饰/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "第一类" }));
-    expect(screen.getByRole("button", { name: "选择特效：甲服饰" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "选择特效：乙服饰" })).toBeNull();
+    expect(screen.getByRole("button", { name: /甲服饰/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /乙服饰/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "全选本类" }));
     expect(mocks.selectVisible).toHaveBeenCalledWith(["first"]);

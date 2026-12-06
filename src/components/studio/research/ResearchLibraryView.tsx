@@ -90,7 +90,7 @@ function PresetRow<P extends ResearchPreset>({
 }) {
   return (
     <Toggle
-      aria-label={`选择${label}：${preset.name}`}
+      aria-description={`选择${label}`}
       className="h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
       onPressedChange={() => {
         onToggle(preset.id);
