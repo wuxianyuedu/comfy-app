@@ -448,6 +448,15 @@ describe("BrowserStatusBar 可点目标命中区 ≥24px（#6154）", () => {
     ).toContain("min-h-6");
   });
 
+  it("点「点击同步」的确认弹窗说明会先尝试保数据（#6156）", async () => {
+    schemaSyncMock.mockReturnValue({ phase: "stale", detail: null, canPush: true });
+    renderBar(viewModel(), 60, devServer());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /数据库结构过期.*点击同步/ }));
+    expect(await screen.findByText(/同步会先尝试保数据/)).toBeTruthy();
+    expect(screen.getByText(/若变更确实包含删列/)).toBeTruthy();
+  });
+
   /* 反馈按钮在本用例里被全局桩（见文件头），读源码钉同一个形态；它的点击行为
    * 有 FeedbackDialog 的独立用例。 */
   it("反馈按钮源码带 min-h-6", () => {

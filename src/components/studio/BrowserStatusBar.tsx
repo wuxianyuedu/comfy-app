@@ -114,7 +114,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
         <ConfirmDialog
           confirmLabel="同步"
           danger
-          description={`${notice.title}\n\n这批变更含「会丢数据」的语句（删列 / 重建表），执行后那些数据无法找回。确认这些数据可以丢弃后再继续。`}
+          description={`${notice.title}\n\n同步会先尝试保数据：跳过多余的清表，只补列 / 建索引；若变更确实包含删列 / 重建表，那些数据无法找回。确认继续同步？`}
           onClose={() => {
             setConfirming(false);
           }}

@@ -181,6 +181,11 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
         <Hint label={errorText}>
           <p className="text-muted-foreground mt-2 truncate text-xs">{errorText}</p>
         </Hint>
+        {/* 老库升级最常见的降级原因（ISSUE #6156）：刷新不会让落后的库结构过去，
+            必须先完成一次同步。给出下一步，别让「请刷新重试」变成死循环。 */}
+        <p className="text-ink-faint mt-2 text-xs">
+          若底部状态栏提示「数据库结构过期」，先从那里完成同步（会优先保留现有数据）再点重试。
+        </p>
         {/* 「完整错误」是一个 disclosure：用 `Disclosure` 而不是自绘 chevron +
             条件渲染（规范 16 §16.2.4.13；自绘那份没有 aria-expanded/aria-controls）。
             一排按钮里只有中间那个是折叠开关，其余两个走 `leading`/`trailing`——

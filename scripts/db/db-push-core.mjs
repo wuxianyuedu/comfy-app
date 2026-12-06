@@ -137,13 +137,15 @@ const ADD_COLUMN_STATEMENT = /^ALTER TABLE `(?<table>[^`]+)` ADD .*\bDEFAULT\b/i
  * @returns {Array<{ table: string; alter: string }>} 可保数据的等价语句
  */
 export function preservingSuggestions(statements) {
-  /** @type {Map<string, string>} 表名 → 可保数据的 ADD 语句 */
+  /** @type {Map<string, string[]>} 表名 → 可保数据的 ADD 语句（同表多列时逐条保留） */
   const adds = new Map();
   for (const statement of statements) {
     const m = ADD_COLUMN_STATEMENT.exec(statement.trim());
     const table = m?.groups?.table;
     if (table !== undefined) {
-      adds.set(table, statement.trim());
+      const list = adds.get(table) ?? [];
+      list.push(statement.trim());
+      adds.set(table, list);
     }
   }
   if (adds.size === 0) {
@@ -156,12 +158,48 @@ export function preservingSuggestions(statements) {
     if (table === undefined) {
       continue;
     }
-    const alter = adds.get(table);
-    if (alter !== undefined) {
+    for (const alter of adds.get(table) ?? []) {
       out.push({ table, alter });
     }
   }
   return out;
+}
+
+/**
+ * 「整批都能按保数据口径收敛」的判据（ISSUE #6156）：不只是「能配对出 ADD」，
+ * 还要确认**白名单之外的语句只有那些清表**，且受影响表上的每条 ADD 都带
+ * DEFAULT —— 否则单独执行 ADD 之后仍会剩下一句清表，force 一样会丢数据。
+ *
+ * @param {string[]} statements `pendingStatements` 的结果
+ * @returns {Array<{ table: string; alter: string }> | null} 可保数据执行完的
+ *   等价语句；`null` = 这批变更不能只看清表那一步，仍按用户确认的 force 口径走。
+ */
+export function preservingPlan(statements) {
+  const suggestions = preservingSuggestions(statements);
+  if (suggestions.length === 0) {
+    return null;
+  }
+  const tables = new Set(suggestions.map((item) => item.table));
+  for (const statement of statements) {
+    if (SAFE_STATEMENT.test(statement)) {
+      continue;
+    }
+    const m = DELETE_FROM_STATEMENT.exec(statement.trim());
+    const table = m?.groups?.table;
+    if (table === undefined || !tables.has(table)) {
+      return null;
+    }
+  }
+  /* 同一张表上若有任何一条 ADD 不带 DEFAULT，说明还有「确实需要值」的列
+   * （falsy-0 之外的形态）—— 只跳过清表补不了它，交回 force / 人工。 */
+  for (const statement of statements) {
+    const m = /^ALTER TABLE `(?<table>[^`]+)` ADD /i.exec(statement.trim());
+    const table = m?.groups?.table;
+    if (table !== undefined && tables.has(table) && !ADD_COLUMN_STATEMENT.test(statement.trim())) {
+      return null;
+    }
+  }
+  return suggestions;
 }
 
 /**

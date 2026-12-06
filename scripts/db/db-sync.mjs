@@ -30,7 +30,9 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 /* `--force`：跳过 dry-run 白名单按 `pnpm db:push` 的口径直接应用（含丢数据语句）。
  * 唯一调用方是 POST /api/schema/push —— 用户已在状态栏的确认弹窗里知情并确认；
- * 启动链路 spawn 本脚本时**不带**这个参数，决策权仍归人。 */
+ * 同步内核会先尝试「跳过清表、只补列」的保数据路径（ISSUE #6156），只有保不了
+ * 数据的删列 / 重建表才按确认的丢数据口径走。启动链路 spawn 本脚本时**不带**
+ * 这个参数，决策权仍归人。 */
 const force = process.argv.includes("--force");
 
 writeSchemaSyncStatus(root, { phase: "syncing" });
@@ -39,7 +41,9 @@ writeSchemaSyncStatus(root, { phase: "syncing" });
  * 只认建表 / 建索引 / 加列，不会丢数据 —— 每次都备份会让 `data/backups/` 被
  * 「一次正常启动」填满，3 份保留量反而挤掉真正有价值的那几份。 */
 if (force) {
-  const notice = backupNotice(createBackup(root), { why: "执行会丢结构的同步" });
+  const notice = backupNotice(createBackup(root), {
+    why: "执行同步前备份（保不了数据时仍会丢结构）",
+  });
   for (const line of notice?.lines ?? []) {
     process.stderr.write(`[db-sync] ${line}\n`);
   }
