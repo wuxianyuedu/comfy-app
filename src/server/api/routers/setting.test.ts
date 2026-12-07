@@ -188,7 +188,7 @@ vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";
-import { resolveDownloadDir } from "~/lib/shell/download-path";
+import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
 import { getTestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -568,10 +568,10 @@ describe("setting.revealPath —— 打开本机路径之前的存在性 + 检�
  * 用例断的就是「不接受请求方给的路径」与「目录不在时如实说不在」。
  */
 describe("setting.downloadDir / revealDownloadDir —— 下载落点（#6221）", () => {
-  /** 本机真实的下载目录：由同一个判据算出来，用例不另猜一份。 */
-  const downloadDir = resolveDownloadDir().path;
-
   it("downloadDir 回一个绝对路径，`exists` 与本机事实一致", async () => {
+    /* 落点由**同一个判据**现算（#6221：Windows 那一档要读系统里那份配置，
+     * 自己拼 `<用户目录>/Downloads` 会把「用户改过的下载目录」报错）。 */
+    const downloadDir = (await resolveDownloadDirAsync()).path;
     const res = await createCaller(makeCtx()).downloadDir();
     expect(downloadDir).not.toBeNull();
     expect(res.ok).toBe(true);
@@ -588,6 +588,7 @@ describe("setting.downloadDir / revealDownloadDir —— 下载落点（#6221）
     const spawned = spawnMock.mock.calls.map((call) => JSON.stringify(call[1]));
     expect(spawned.some((args) => args.includes(process.cwd()))).toBe(false);
     /* 说明里念的是**算出来的下载目录**，不是请求方给的那条。 */
+    const downloadDir = (await resolveDownloadDirAsync()).path;
     expect(res.detail).toContain(downloadDir ?? "");
   });
 });
