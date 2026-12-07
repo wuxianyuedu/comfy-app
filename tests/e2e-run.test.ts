@@ -279,6 +279,62 @@ Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or proces
     expect(blockedRun.risky ?? []).toEqual([]);
   });
 
+  /* ISSUE #6238：此前 `probe === "ready" && fresh.state === "unknown"` 短路放行，
+   * 让本机 `db.sqlite` 落后（早于 #5104，缺 `task.sortOrder`）+ 指纹没登记过（`user_version=0`）
+   * 这一形一路打到 Playwright 才红成 `Failed query: insert into "task" (..., "sortOrder", ...)`。
+   * 修在「短路放行改成同 outdated 一样走 dry-run」，下面三条钉住新的三段行为。 */
+
+  it("接线：unknown 指纹 + dry-run 交出「delete from task」⇒ **阻断**（#6238 的现场）", () => {
+    /* 现场是 drizzle 输出里 `delete from task;` 与 `ALTER TABLE `task` ADD `sortOrder` …`
+     * 同批 —— 前者不在安全清单，走 abort；后者带 falsy-0，是 #5103 的形态。
+     * 这里只喂那两条给 `dryRun` 桩，不真起 drizzle。 */
+    const DELETE_THEN_ADD = `No config path provided, using default 'drizzle.config.ts'
+Reading config file 'drizzle.config.ts'
+[✓] Pulling schema from database...
+
+Warning  You are about to execute current statements:
+delete from task;
+ALTER TABLE \`task\` ADD \`sortOrder\` integer DEFAULT 0 NOT NULL;
+CREATE INDEX \`task_claim_order_idx\` ON \`task\` (\`status\`,\`claimedBy\`,\`sortOrder\`,\`createdAt\`);
+
+Error: Interactive prompts require a TTY terminal`;
+    const d = checkSchemaBeforeRun(ROOT, {
+      sync: () => "ready",
+      fresh: () => ({ state: "unknown", detail: "库里没登记过 schema 指纹" }),
+      dryRun: () => ({ firstOutput: DELETE_THEN_ADD }),
+    });
+    expect(d.verdict).toBe("abort");
+    expect(d.reason).toContain("丢数据");
+    /* risky 里必须能读出那句 `delete from task;`（不是「只给条数」）。 */
+    expect(d.risky ?? []).toEqual([expect.stringMatching(/^delete from task;?$/i)]);
+  });
+
+  it("接线：unknown 指纹 + dry-run 全是安全语句 ⇒ 仍放行（旧启动链路的既有行为不变）", () => {
+    const SAFE_OUTPUT = `Warning  You are about to execute current statements:
+CREATE TABLE \`seriesAsset\` (\`id\` text PRIMARY KEY NOT NULL);
+CREATE INDEX \`series_asset_series_idx\` ON \`seriesAsset\` (\`seriesId\`);`;
+    const d = checkSchemaBeforeRun(ROOT, {
+      sync: () => "ready",
+      fresh: () => ({ state: "unknown", detail: "库里没登记过 schema 指纹" }),
+      dryRun: () => ({ firstOutput: SAFE_OUTPUT }),
+    });
+    expect(d.verdict).toBe("proceed");
+    expect(d.reason).toContain("全是安全语句");
+  });
+
+  it("接线：unknown 指纹 + 清单压根没拿到 ⇒ **阻断**（#1956 那形不再短路）", () => {
+    /* 交互卡在列清单之前（改名撞重命名询问），`about to execute` 根本不出现。
+     * 旧逻辑下 `unknown` 直接放行，这一形照样漏；新的走 dry-run 之后
+     * `measured=false` ⇒ `schemaPreflightDecision` 走 #1956 的 abort 出口。 */
+    const d = checkSchemaBeforeRun(ROOT, {
+      sync: () => "ready",
+      fresh: () => ({ state: "unknown", detail: "读不到库里的指纹" }),
+      dryRun: () => ({ firstOutput: BLOCKED_BEFORE_ENUMERATING_OUTPUT }),
+    });
+    expect(d.verdict).toBe("abort");
+    expect(d.reason).toContain("没交出语句清单");
+  });
+
   it("待执行全是安全语句 ⇒ 放行（启动链路会后台应用，与不带这一卡时同行为）", () => {
     const d = schemaPreflightDecision({
       probe: "ready",
