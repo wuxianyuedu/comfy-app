@@ -628,7 +628,7 @@ export async function main(io = {}) {
       const waited = waitedLabel(now(), deadline, budgetMs);
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
-        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha / PR 归户排除）" : ""}`;
+        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
       if (code === CODE.NO_FACT) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
          * 共用一份话术与退码：两处都是「没等到结论」，差别只在前面那句原因。
