@@ -634,3 +634,11 @@ CI / 每日档的读数为准——不要把「本地整档跑过了」写成交
 - 改 `pnpm ship` 的行为（旗标、退出码、四条红线）时：同步改规范 §13.6、project Skill
   `.qoder/skills/ship/SKILL.md` 与本文件硬规则 28 —— 那三份是同一件事的不同读者面，
   少改一处就是给下一个执行者留一份会过期的读数。
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
