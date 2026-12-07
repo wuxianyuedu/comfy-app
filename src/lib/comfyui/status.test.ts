@@ -269,6 +269,8 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     expect(processCommandLines).toHaveBeenCalledWith([39_008]);
     expect(snap.source).toBe("port");
     expect(snap.commandLine).toContain("Comfy-Desktop");
+    /* ISSUE #6246：未配置路径 + 端口上有人应答 ⇒ 「外部实例」，不是含糊的「配置端口上的实例」。 */
+    expect(snap.via).toContain("外部实例");
     expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
   });
 
@@ -278,11 +280,14 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
       pid: 4321,
       failed: false,
-      commandLine: String.raw`"D:\Comfy\python.exe" "D:\Comfy\main.py" --port 8188`,
+      commandLine: String.raw`"C:\Comfy\python_embeded\python.exe" -s "C:\Comfy\main.py" --port 8188`,
     });
     const snap = await getComfyRuntimeSnapshot({ force: true });
     expect(snap.source).toBe("port");
     expect(snap.commandLine).toContain("main.py");
+    /* ISSUE #6246：命令行里出现配置路径下的 main.py ⇒ 「本应用配置路径的实例」。
+     * 同配路径的多检出共用这一档（都在本应用管理内），不区分是哪个检出拉起的。 */
+    expect(snap.via).toContain("本应用配置路径的实例");
   });
 
   it("端口-only 但进程表定位不到：命令行留 null，不编造（#5647）", async () => {
@@ -292,6 +297,26 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     const snap = await getComfyRuntimeSnapshot({ force: true });
     expect(snap.source).toBe("port");
     expect(snap.commandLine).toBeNull();
+    /* ISSUE #6246：拿不到命令行 ⇒ 「无法确认归属」，不编造。 */
+    expect(snap.via).toContain("无法确认归属");
+  });
+
+  it("端口-only 命令行与配置路径不同 ⇒ 外部实例（#6246）", async () => {
+    vi.mocked(getSettingsSync).mockReturnValue(settingsWith(String.raw`C:\Comfy`, 8188));
+    vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(listeningPidsOnPort).mockResolvedValue([99_001]);
+    vi.mocked(processCommandLines).mockResolvedValue(
+      new Map([
+        [
+          99_001,
+          String.raw`"D:\Other\ComfyUI\python.exe" -s "D:\Other\ComfyUI\main.py" --port 8188`,
+        ],
+      ]),
+    );
+    const snap = await getComfyRuntimeSnapshot({ force: true });
+    expect(snap.source).toBe("port");
+    expect(snap.via).toContain("外部实例");
+    expect(snap.via).toContain("命令行与配置路径不同");
   });
 });
 
