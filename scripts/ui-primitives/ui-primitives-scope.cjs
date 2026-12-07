@@ -219,6 +219,9 @@ const UI_ALSO_SCANNED = new Set([
    * 来时 `ui/` 里实测 15 处 Button + 21 处基元组件 `title=`，同批清零。 */
   "P82",
   "P90",
+  /* **P91 也扫 `ui/`**（#6235）：方形盒子 + 文字档 size + data-icon 的组合
+   * 在基元层同样会偏心；判据只认静态字面量，不会因为基元里动态拼装而误报。 */
+  "P91",
 ]);
 
 /**
@@ -473,6 +476,10 @@ const RULE_TIER_IDS = {
      * 小写 host 标签，中间的基元组件层（`<Toggle>` / `<Badge>` / `<PopoverTrigger>`
      * / `<FieldLabel>` / `<Textarea>` …）此前没有判据；一次清零 → 硬闸。 */
     "P90",
+    /* P91（纯图标 Button 误用文字档 size + 方形盒子；#6235）—— 与 P81 同一
+     * 治理线的另一面：P81 要求挂 data-icon，这条要求 icon-only 走 icon-* 档。
+     * 引入时全库 0 处，直接硬闸。 */
+    "P91",
     /* 服务端与跨端的固化出口：入参收窄 / 错误信封 / 报错建议 / 画布节点。 */
     "P41",
     "P32",
@@ -749,6 +756,10 @@ const HARD_GATE_RULES = new Set([
    * 前缀猜，避免误伤 `EmptyState title=` / `ConfirmDialog title=` 这类组件自有
    * prop。引入时 21 处 / 20 文件一次清零，直接进硬闸。 */
   "P90",
+  /* P91（纯图标 Button 误用文字档 size + 方形盒子；#6235）—— P81 的反面：
+   * 它逼调用点挂 data-icon，这条拦住「挂了 data-icon 却仍用文字档」的偏心写法。
+   * 引入时全库 0 处，直接硬闸。 */
+  "P91",
 ]);
 
 module.exports = {

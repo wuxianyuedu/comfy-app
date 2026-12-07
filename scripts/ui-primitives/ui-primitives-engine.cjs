@@ -717,6 +717,108 @@ function isP81IconName(name) {
   return P81_ICON_NAMES.has(name);
 }
 
+/** 文字档 size（`buttonVariants` 的 default / xs / sm / lg）：这些档自带
+ *  `has-data-[icon=inline-start]:pl-*`，和方形盒子一起用会让 icon 偏心。 */
+const TEXT_BUTTON_SIZES = new Set(["xs", "sm", "default", "lg"]);
+
+/** 静态字符串属性值：`"sm"` / `'sm'` / `` `sm` `` / `{"sm"}`；动态值返回 null。 */
+function staticStringValue(raw) {
+  const s = String(raw ?? "").trim();
+  if (s.startsWith("{") && s.endsWith("}")) {
+    const expr = s.slice(1, -1).trim();
+    const q = expr[0];
+    if ((q === '"' || q === "'" || q === "`") && expr.at(-1) === q) {
+      const inner = expr.slice(1, -1);
+      return q === "`" && inner.includes("${") ? null : inner;
+    }
+    return null;
+  }
+  const q = s[0];
+  if ((q === '"' || q === "'" || q === "`") && s.at(-1) === q) {
+    const inner = s.slice(1, -1);
+    return q === "`" && inner.includes("${") ? null : inner;
+  }
+  return null;
+}
+
+/** `className` 里有没有 `size-<数字>`（同一个 utility 同时给宽高，把按钮压成方形）。 */
+function hasSquareSizeClass(className) {
+  return String(className ?? "")
+    .split(/\s+/)
+    .some((token) => /^size-(?:\d+(?:\.\d+)?|px|\[[^\]]+\])$/.test(token));
+}
+
+/** `<Button>` 的直接子节点里有没有带 `data-icon=` 的起始标签（P91）。
+ *  `start` 是 Button 开标签 `>` 之后的下标；深度 1 之外的 icon 不算 ——
+ *  `has-data-[icon=*]` 选择器只吃直接子级（与 P81 同一条边界）。 */
+function hasDirectDataIcon(text, start) {
+  const re = /<(?<closing>\/?)(?<tagName>[A-Za-z][\w.:-]*)/g;
+  re.lastIndex = start;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.groups?.closing === "/") {
+      depth--;
+      if (depth <= 0) {
+        return false;
+      }
+      continue;
+    }
+    const scanned = scanJsxAttrs(text, re.lastIndex);
+    if (!scanned) {
+      return false;
+    }
+    if (depth === 1 && /\bdata-icon\s*=/.test(scanned.attrs)) {
+      return true;
+    }
+    const selfClosing = /\/\s*$/.test(scanned.attrs);
+    if (!selfClosing) {
+      depth++;
+    }
+    re.lastIndex = scanned.end;
+  }
+  return false;
+}
+
+/**
+ * P91：纯图标 `<Button>` 误用文字档 size + 方形盒子（#6235）。
+ *
+ * 命中条件（三条同时）：
+ *   · `size` 缺省（= default）或静态值属于 `{xs, sm, default, lg}`；
+ *   · `className` 静态串里有 `size-<数字>`（宽高同一个 utility，盒子被压方形）；
+ *   · `<Button>` 直接子节点里有带 `data-icon=` 的 icon。
+ *
+ * 这种组合下文字档的 `has-data-[icon=inline-start]:pl-*` 只补左侧，右侧
+ * 停在 `pr-0`/`pr-2`，icon 必然偏心；合规出口是 `size="icon-sm"` 等方形档。
+ * 动态 `size` / `className`（`cn(...)`、变量）静态判不了，**不计**，避免误报。
+ */
+function countIconOnlyButtonBox(text) {
+  const t = stripCommentsCached(text);
+  let n = 0;
+  const re = /<Button(?=[\s/>])/g;
+  while (re.exec(t) !== null) {
+    const scanned = scanJsxAttrs(t, re.lastIndex);
+    if (!scanned) {
+      continue;
+    }
+    const props = parseJsxProps(scanned.attrs);
+    const sizeProp = props.filter((p) => p.name === "size").at(-1);
+    const size = sizeProp === undefined ? "default" : staticStringValue(sizeProp.raw);
+    if (size === null || !TEXT_BUTTON_SIZES.has(size)) {
+      continue;
+    }
+    const classNameProp = props.filter((p) => p.name === "className").at(-1);
+    const className = classNameProp === undefined ? "" : staticStringValue(classNameProp.raw);
+    if (className === null || !hasSquareSizeClass(className)) {
+      continue;
+    }
+    if (hasDirectDataIcon(t, scanned.end)) {
+      n++;
+    }
+  }
+  return n;
+}
+
 module.exports = {
   stripComments,
   stripCommentsCached,
@@ -732,6 +834,8 @@ module.exports = {
   countButtonTitle,
   countHostTitle,
   countPrimitiveTitle,
+  countIconOnlyButtonBox,
+  TEXT_BUTTON_SIZES,
   TITLE_PRIMITIVE_TAGS,
   isBusySlotName,
   isP81IconName,

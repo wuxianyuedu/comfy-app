@@ -137,20 +137,20 @@ ui/（工具生成，界面源码）        ← 尽量不碰
 不许升）→ 清零后升为硬闸（恒为 0）**。顺序不能反：把硬闸建在看不见的存量上，就是
 P82 那次「基线写着 78、真存量 157」的形态。
 
-**当前状态：89 条判据全部是硬闸**（`HARD_GATE_RULES`），棘轮基线 `total` 为 0。
+**当前状态：90 条判据全部是硬闸**（`HARD_GATE_RULES`），棘轮基线 `total` 为 0。
 棘轮这条路径**不是死代码** —— 它是**新引入判据的起步形态**：新判据一上来通常有存量，
 先冻结、清完再升硬闸。`--update` 因此只有一种合法用途：给旧基线里从未出现过的
 rule id 登记起点；任何「已有 rule id 上升」都直接拒绝，硬闸未清零时连登记都不给。
 
 ```bash
-pnpm ui:primitives            # 检查（89 条硬闸须为 0；pre-commit D 组「UI 基元复用棘轮」）
+pnpm ui:primitives            # 检查（90 条硬闸须为 0；pre-commit D 组「UI 基元复用棘轮」）
 pnpm ui:primitives:report     # 只出清单（排批次用，不判失败）
 node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据登记起点
 ```
 
 ##### 16.2.3.1 分层：预计算层 + 判据分档（ISSUE #1747）
 
-这一节回答「这样一个 89 条判据、4800 行的脚本能不能分层」。**「分层」有三种含义，
+这一节回答「这样一个 90 条判据、4800 行的脚本能不能分层」。**「分层」有三种含义，
 只有一种能省时间**，所以先说清哪一种是哪一种：
 
 | 含义                                             | 能不能省 | 为什么                                                                                                                                                                                                               |
@@ -170,7 +170,7 @@ node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据
 实测（1070 份源文件 · 8 核 · 本机）：逐条现剥 **8.6s** / 单文件算一次 **0.4s**；
 整脚本墙钟 **5.1–5.5s → 0.84–0.87s**（约 6 倍）。
 
-**② 判据分档**（`RULE_TIER_IDS`）：把 89 条按「它守的那件事稳不稳」分成两档 ——
+**② 判据分档**（`RULE_TIER_IDS`）：把 90 条按「它守的那件事稳不稳」分成两档 ——
 轴是**出口的稳定度**，不是「代码在哪个目录」：
 
 - **CORE（基元层，80 条）** —— 答「视图层有没有绕过那个已经建好的基元」：出口是
@@ -181,7 +181,7 @@ node scripts/gates/check-ui-primitives.cjs --update   # 只给新引入的判据
   形态还会随业务调整。这一档是**新增判据的入口**：先在这里冻结、清完升硬闸。
 
 **分档不放松任何判据**：两档都是硬闸、都要跑。它只做两件事 ——
-`--report` 与失败输出**按档分组**（89 条一眼看得出「响的是哪一层」），以及
+`--report` 与失败输出**按档分组**（90 条一眼看得出「响的是哪一层」），以及
 **分档本身受机器约束**：每条 rule id 必须**恰好**落在一档里，新增判据忘记登记时
 `tierProblems()` 直接报错（`--report` 少列一条、失败输出漏掉它的形态是**静默**的，
 与 §13.5.12「判据在场 ≠ 判据在跑」同族 —— 这里判的是「判据在场 ≠ 判据被分类」）。
@@ -273,10 +273,11 @@ pnpm ui:primitives:report   # 按档分组出清单（CORE / SURFACE 两段）
 | **P88**     | 视图层 host 元素用原生 `title=`（`<span>` / `<div>` / `<p>` / `<code>` / `<kbd>` …；`iframe` / `object` / `embed` 与 SVG `<title>` 豁免——前者是无障碍强制项、后者是合法落点）                                                        | `~/components/ui/hint` 的 `<Hint label=…>`（Base UI Tooltip，走设计 token、主题化）—— 与 P82 `<Button>` 的出口同一件东西（shadcn composition.md「悬停说明走 Tooltip、不走原生 title」）（见 §16.2.4.77）        |
 | **P89**     | 字面字号 `text-[ 数字px ]`（如 `text-[ 12.5px ]` / `text-[ 15px ]` 这类任意值；正文里这样留空格是为免被 Tailwind 源扫描当成真候选名）                                                                                              | 走 globals.css 的既有字号档（`text-4xs` / `text-3xs` / `text-2xs` / `text-xs` / `text-sm` / `.u-title` …）；要新档先加命名 token，不在调用点写 px                                                                |
 | **P90**     | 本仓基元组件用原生 `title=`（`TITLE_PRIMITIVE_TAGS` **逐个列出**：`Toggle` / `Checkbox` / `Badge` / `ListBadge` / `PopoverTrigger` / `SelectTrigger` / `SelectPrimitive.Trigger` / `FieldLabel` / `Textarea` / `ToggleGroupItem`；`EmptyState title=` 这类组件自有 prop 不列） | 同 P82/P88：`~/components/ui/hint` 的 `<Hint label=…>`；别的触发器在内、`<Hint>` 在外（见 §16.2.4.80）                                                                                                             |
+| **P91**     | 纯图标 Button 误用文字档 size + 方形盒子（`size` 为 default / xs / sm / lg，静态 `className` 含 `size-<数字>`，直接子级 icon 带 `data-icon`）                                                                                         | `size="icon-sm"` 等方形档：文字档自带 `has-data-[icon=inline-start]:pl-*`、只补左侧，icon 必偏心（#6235）                                                                                                             |
 
 **「引入时的起点」不同，不是「性质」不同**：P1/P2/P3 落地时视图里摆着 408 / 10 / 40
 处存量，只能先冻结成棘轮逐批降；P4 之后的大多数判据引入时那个形态已经是 0
-（同批一起清零），所以一上来就是硬闸。**两者现在终点重合：89 条全部是硬闸**。
+（同批一起清零），所以一上来就是硬闸。**两者现在终点重合：90 条全部是硬闸**。
 逐条的名字与实时计数看 `pnpm ui:primitives:report` —— 正文与脚本都不再抄一份清单：
 脚本里那份手写的「P4 自绘滚动条 / … / P66 重入闸门」名字表就漂过一回（写着 66，
 判据早已到 83，而升闸的 12 条一个都没被提到）。
@@ -6335,6 +6336,24 @@ capitalized 组件是有意的（静态判据分不清组件自有 `title` prop 
 判据五档与 P82/P88 逐条同口径（static / dynamic 计违规；empty 等同没写；
 `{...props}` 展开的 unknown 单列人工抽查）。引入时实测 21 处 / 20 文件，一次清零后
 直接进 `HARD_GATE_RULES`，不占棘轮档位。
+
+#### 16.2.4.81 纯图标 Button 不许用文字档 size + 方形盒子（ISSUE #6235 · P91）
+
+P81 要求 Button 里的 icon 带 `data-icon=`，但它不分 icon-only 与 icon+文字、也不看
+size 档。于是「文字档 size + `p-0` + `data-icon`」看起来最省事，却必然偏心：
+`buttonVariants` 的文字档自带 `has-data-[icon=inline-start]:pl-*`，只给左侧塞内边距，
+`p-0` 压不住带 `has-data-` 前缀的条件类 —— 实测 28×28 的按钮里 icon 中心相对
+按钮中心 `dx≈+3px`。
+
+P91 的三条同时成立才计数（`countIconOnlyButtonBox`）：
+
+1. `size` 缺省（= default）或静态值为 `xs` / `sm` / `default` / `lg`；
+2. `className` 静态串里有 `size-<数字>`（同一个 utility 同时给宽高，盒子被压方形）；
+3. `<Button>` **直接子级**有带 `data-icon=` 的 icon。
+
+合规出口是 `size="icon-sm"` 等方形档。`size={expr}` / `className={cn(…)}` 这类动态值
+静态判不了，**不计**（与 P81 的已知边界同一口径）；判据只出确定命中，避免逼调用点
+为了过闸改掉动态 className 的正当写法。
 
 ### 16.3 新增一个组件的标准动作
 
