@@ -3,6 +3,7 @@
 /** 文件级 JSON diff 的左右分栏视图（#6246）：左「当前文件」、右「对比文件」。 */
 import { useMemo } from "react";
 
+import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import {
   splitWorkflowFileHunks,
   type WorkflowFileDiff,
@@ -130,7 +131,9 @@ export function WorkflowFileDiffSplit({
           对比文件 · {compareLabel} · {fileDiff.afterLines} 行
         </p>
       </div>
-      <div className="text-2xs max-h-[70vh] overflow-auto font-mono leading-tight">
+      <div
+        className={`${EMBEDDED_SCROLL_MAX_HEIGHT} text-2xs overflow-auto font-mono leading-tight`}
+      >
         {rows.map((row, index) =>
           row.kind === "hunk" ? (
             <div
