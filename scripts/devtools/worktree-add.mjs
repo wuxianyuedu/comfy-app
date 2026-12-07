@@ -1,16 +1,16 @@
 /**
- * worktree-add.mjs —— 安全建一棵 linked worktree（ISSUE #5174，与 `worktree:remove` 成对）。
+ * worktree-add.mjs —— 安全建一棵 linked worktree（ISSUE #5174 / #6261，与 `worktree:remove` 成对）。
  *
- * 硬规则 30：落点只能是仓库根的 `.worktrees/` 或系统临时目录；不许落在 `.git/` 下
- * （vitest 的 fs.deny 会让用例在模块加载期就 deny），不许把新树的 `node_modules`
- * 指向主检出（`git worktree remove --force` 会顺着链接把主检出依赖整棵删空）。
+ * 硬规则 30：**功能 worktree 统一落仓库根的 `.worktrees/`**；系统临时目录只留给
+ * `base-check.mjs` / `probe-worktree.ts` 这类自动化探针（它们直接调 git，不走本入口）。
+ * 不许落在 `.git/` 下（vitest 的 fs.deny 会让用例在模块加载期就 deny），不许把新树的
+ * `node_modules` 指向主检出（`git worktree remove --force` 会顺着链接把主检出依赖整棵删空）。
  * 「删」已经有工具，「建」是最容易埋下这两个雷的时刻，所以在这里把禁戒变成判据。
  *
- * 用法：`pnpm worktree:add <路径> [--branch <名>|--detach <ref>]`
+ * 用法：`pnpm worktree:add .worktrees/<名> [--branch <名>|--detach <ref>]`
  * 退码：0 = 建好；1 = git 建树失败；2 = 用法 / 落点 / 链接禁戒不成立。
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -25,10 +25,10 @@ const ROOT = process.cwd();
  * `gitDir` 由调用方问 `resolveGitDir()` 取（链接工作树里 `.git` 是文件，硬拼指不到）；
  * 本函数只判形状，不自己拼检出目录。
  *
- * @param {{target:string, root:string, tmp?:string, gitDir?:string}} input
+ * @param {{target:string, root:string, gitDir?:string}} input
  * @returns {{ok:boolean, reason:string}}
  */
-export function checkWorktreeLocation({ target, root, tmp = os.tmpdir(), gitDir = "" }) {
+export function checkWorktreeLocation({ target, root, gitDir = "" }) {
   const p = path.resolve(target);
   /** @param {string} s */
   const norm = (s) => path.resolve(s).replaceAll("\\", "/").toLowerCase();
@@ -46,12 +46,12 @@ export function checkWorktreeLocation({ target, root, tmp = os.tmpdir(), gitDir 
   if (gitDir && inside(gitDir, p)) {
     return { ok: false, reason: "落点在仓库 .git/ 目录内" };
   }
-  if (inside(path.join(root, ".worktrees"), p) || inside(tmp, p)) {
+  if (inside(path.join(root, ".worktrees"), p)) {
     return { ok: true, reason: "" };
   }
   return {
     ok: false,
-    reason: `落点只能是 ${path.join(root, ".worktrees")}/ 或系统临时目录 ${tmp}/ 之下`,
+    reason: `落点只能是 ${path.join(root, ".worktrees")}/ 之下 —— 系统临时目录只留给自动化探针（不走本入口，硬规则 30）`,
   };
 }
 
@@ -71,7 +71,9 @@ function main(argv) {
   const detachAt = rest.indexOf("--detach");
   const target = rest[0];
   if (!target || target.startsWith("-")) {
-    process.stderr.write("用法：pnpm worktree:add <路径> [--branch <名>|--detach <ref>]\n");
+    process.stderr.write(
+      "用法：pnpm worktree:add .worktrees/<名> [--branch <名>|--detach <ref>]\n",
+    );
     return 2;
   }
   if (branchAt !== -1 && detachAt !== -1) {
@@ -117,7 +119,8 @@ function main(argv) {
   }
   process.stdout.write(
     `[worktree:add] ✓ ${path.resolve(target)}\n` +
-      "[worktree:add] 每树自装依赖：pnpm install --frozen-lockfile（不要指向主检出的 node_modules）\n",
+      "[worktree:add] 每树自装依赖：pnpm install --frozen-lockfile（不要指向主检出的 node_modules）\n" +
+      "[worktree:add] 功能完成当次清理：pnpm worktree:remove <路径> → git worktree prune（先摘 worktree、再删分支）\n",
   );
   return 0;
 }
