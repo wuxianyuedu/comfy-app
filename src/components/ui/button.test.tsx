@@ -71,3 +71,40 @@ describe("Button 语义变体", () => {
     }
   });
 });
+
+/**
+ * 纯图标按钮尺寸档的图标尺寸测试（ISSUE #6223）：
+ * icon-sm / icon-lg 档必须显式指定内部图标尺寸，否则图标会偏心（继承默认 size-4 造成比例失调）。
+ * icon-xs 档已有正确配置（size-3），此处顺带验证。
+ */
+describe("Button 纯图标档的图标尺寸（ISSUE #6223）", () => {
+  it("icon-xs 档内部图标用 size-3（12px），与 24px 按钮比例协调", () => {
+    const cls = buttonVariants({ size: "icon-xs" });
+    expect(cls).toContain("size-6");
+    expect(cls).toContain("size-3");
+  });
+
+  it("icon-sm 档内部图标用 size-3.5（14px），与 28px 按钮比例协调", () => {
+    const cls = buttonVariants({ size: "icon-sm" });
+    expect(cls).toContain("size-7");
+    expect(cls).toContain("size-3.5");
+  });
+
+  it("icon-lg 档内部图标用 size-5（20px），与 36px 按钮比例协调", () => {
+    const cls = buttonVariants({ size: "icon-lg" });
+    expect(cls).toContain("size-9");
+    expect(cls).toContain("size-5");
+  });
+
+  it("纯图标档有对应的图标尺寸覆盖，不依赖默认 size-4（防止偏心）", () => {
+    const expectedIconSizes: Record<string, string> = {
+      "icon-xs": "size-3",
+      "icon-sm": "size-3.5",
+      "icon-lg": "size-5",
+    };
+    for (const size of ["icon-xs", "icon-sm", "icon-lg"] as const) {
+      const cls = buttonVariants({ size });
+      expect(cls, `${size} 档应包含对应的图标尺寸`).toContain(expectedIconSizes[size]);
+    }
+  });
+});
