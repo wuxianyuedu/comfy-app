@@ -38,6 +38,7 @@ import {
   waitForExistingInstanceReady,
   type LaunchHost,
 } from "./lifecycle-launch";
+import { findForceStopPortPids } from "./force-stop-locate";
 import { resolveComfyLaunchPlan } from "./launch-path";
 import { findPidForMainPyDetailed, findPidsForMainPy } from "./proc-detect";
 import {
@@ -191,7 +192,7 @@ export async function probeComfyUi(_timeoutMs = 2500): Promise<string | null> {
  *     OS 进程表里定位 PID 再杀树——否则用户点「关闭」只会得到
  *     「不是本应用启动的」而永远关不掉上一会话保活下来的 ComfyUI（ISSUE #100）。
  */
-export async function stopComfyUiProcess(): Promise<{
+export async function stopComfyUiProcess(options: { force?: boolean } = {}): Promise<{
   detail: string;
   ok: boolean;
 }> {
@@ -236,9 +237,24 @@ export async function stopComfyUiProcess(): Promise<{
     } // 无句柄，仅用定位到的 PID
     lookupFailed = lookup.failed;
   }
+  /* 显式强制关闭：只在已确认目标是 ComfyUI（`stillUp`）且常规 PID 定位失败时，
+   * 额外按**实际监听端口**反查。它不会把“任意占端口进程”升级为 kill。 */
+  let portPids: Array<number> = [];
+  let portLookupFailed = false;
+  let comfyUiVerified = false;
+  let localComfyUi = false;
+  if (options.force === true && pid === null && stillUp !== null) {
+    const scan = await findForceStopPortPids(stillUp, snap.port);
+    portPids = scan.pids;
+    portLookupFailed = scan.failed;
+    comfyUiVerified = scan.comfyUiVerified;
+    localComfyUi = scan.localComfyUi;
+  }
   const stopDecision = decideStop({
+    force: options.force === true,
     hasChild: !!child,
     pid,
+    portPids,
     stillUp: stillUp !== null,
   });
   if (stopDecision.kind !== "kill") {
@@ -254,7 +270,7 @@ export async function stopComfyUiProcess(): Promise<{
     /* 查询失败（机器繁忙 / PowerShell 超时）不是「外部实例」的证据：
      * 快照的 unverified 与详细版的 failed 都表示「没查到」不代表「没有」，
      * 这时回报「不是本应用启动的」只会把锅甩给用户（#5646）。 */
-    if (stillUp !== null && (snap.unverified || lookupFailed)) {
+    if (stillUp !== null && (snap.unverified || lookupFailed || portLookupFailed)) {
       return {
         ok: false,
         detail:
@@ -268,7 +284,13 @@ export async function stopComfyUiProcess(): Promise<{
       ? {
           ok: false,
           detail:
-            "ComfyUI 在运行但不是本应用（配置路径）启动的，请在 ComfyUI 自己的窗口/终端中手动关闭",
+            options.force === true
+              ? comfyUiVerified
+                ? localComfyUi
+                  ? "已确认本机 ComfyUI 在运行，但无法定位监听进程 PID；可能是权限不足、反向代理或启动器拦截。请用系统进程管理器查看监听进程，或在 ComfyUI 自己的窗口/终端中关闭"
+                  : "已确认 ComfyUI 在运行，但它不是本机地址；本应用不能从本机进程表强制关闭远端实例，也不会杀本地同端口进程"
+                : "端口有应答但无法确认它是 ComfyUI（可能是其它程序占端口或状态接口异常）；未强制关闭，不会杀任意占端口进程"
+              : "ComfyUI 在运行但本应用定位不到启动来源；普通关闭未命中。可点「强制关闭 ComfyUI」按监听端口再查一次，或在 ComfyUI 自己的窗口/终端中手动关闭",
         }
       : { ok: true, detail: "ComfyUI 未在运行" };
   }
@@ -286,12 +308,13 @@ export async function stopComfyUiProcess(): Promise<{
    * 进程一并回收。bound / 快照定位到的 PID 也在同一集合里（Set 去重），
    * 避免只杀首条命中、另一个继续占着端口让界面卡在「已发送但仍在响应」。 */
   const matched = "error" in plan ? [] : await findPidsForMainPy(plan.mainPy);
-  const targets = new Set<number>([pid, ...matched]);
+  const targets = new Set<number>([pid, ...matched, ...portPids]);
   for (const target of targets) {
     // oxlint-disable-next-line no-await-in-loop -- 逐个回收，顺序执行避免互相踩进程表查询
     const kill = await killProcessTree({
       pid: target,
       detached: st.childDetached === true,
+      force: options.force === true,
     });
     appendRuntimeLog(`[stop] 回收进程树（pid=${target}）：${kill.via}`);
   }

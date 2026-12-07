@@ -43,7 +43,7 @@ import {
   isComfyBusy,
 } from "./comfyui-control-config";
 
-type ConfirmAction = "stop" | "unload" | "unloadCache";
+type ConfirmAction = "stop" | "forceStop" | "unload" | "unloadCache";
 
 export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
   /* 破坏性动作的二次确认（#5818）：关闭会中断生成，卸载会释放显存 / 执行缓存。
@@ -62,6 +62,10 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
   const runConfirmed = () => {
     if (confirmAction === "stop") {
       void c.stopComfy().finally(closeConfirm);
+      return;
+    }
+    if (confirmAction === "forceStop") {
+      void c.stopComfy({ force: true }).finally(closeConfirm);
       return;
     }
     if (confirmAction === "unload") {
@@ -208,6 +212,15 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               >
                 {c.stopping || c.status?.stopping === true ? "关闭中…" : "关闭 ComfyUI"}
               </StatusButton>
+              <StatusButton
+                disabled={busy || !running}
+                onClick={() => {
+                  setConfirmAction("forceStop");
+                }}
+                variant="danger"
+              >
+                强制关闭 ComfyUI
+              </StatusButton>
             </div>
 
             <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
@@ -309,9 +322,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         confirmLabel={
           confirmAction === "stop"
             ? "仍要关闭"
-            : confirmAction === "unloadCache"
-              ? "仍要卸载缓存"
-              : "仍要卸载"
+            : confirmAction === "forceStop"
+              ? "强制关闭"
+              : confirmAction === "unloadCache"
+                ? "仍要卸载缓存"
+                : "仍要卸载"
         }
         danger
         description={
@@ -321,9 +336,15 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
                   ? `ComfyUI 队列里还有 ${String(c.queueRunning)} 条在跑、${String(c.queuePending)} 条排队；关闭会中断它们。`
                   : "关闭会中断正在进行的生成。"
               }已生成的文件不受影响，之后可以重新启动。`
-            : confirmAction === "unloadCache"
-              ? "卸载模型和执行缓存会释放显存与执行缓存；后续任务需要重新加载并重新编译，首次生成会明显变慢。"
-              : "卸载模型会释放显存；后续任务需要重新加载模型，首次生成可能变慢。"
+            : confirmAction === "forceStop"
+              ? `${
+                  queueTotal > 0
+                    ? `ComfyUI 队列里还有 ${String(c.queueRunning)} 条在跑、${String(c.queuePending)} 条排队；`
+                    : ""
+                }强制关闭会终止已确认的 ComfyUI 进程树（包括非本应用启动的实例），正在进行的生成会中断；已生成的文件不受影响。只有能定位监听进程时才会执行，来源无法确认时会说明原因。`
+              : confirmAction === "unloadCache"
+                ? "卸载模型和执行缓存会释放显存与执行缓存；后续任务需要重新加载并重新编译，首次生成会明显变慢。"
+                : "卸载模型会释放显存；后续任务需要重新加载模型，首次生成可能变慢。"
         }
         onClose={closeConfirm}
         onConfirm={runConfirmed}
@@ -332,9 +353,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         title={
           confirmAction === "stop"
             ? "关闭 ComfyUI？"
-            : confirmAction === "unloadCache"
-              ? "卸载模型和执行缓存？"
-              : "卸载模型？"
+            : confirmAction === "forceStop"
+              ? "强制关闭 ComfyUI？"
+              : confirmAction === "unloadCache"
+                ? "卸载模型和执行缓存？"
+                : "卸载模型？"
         }
       />
 

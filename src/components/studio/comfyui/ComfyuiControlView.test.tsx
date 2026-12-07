@@ -414,6 +414,18 @@ describe("ComfyuiControlView", () => {
       expect(stopComfy).toHaveBeenCalledTimes(1);
     });
 
+    it("强制关闭是独立按钮：必须二次确认，并显式传 force=true", () => {
+      const stopComfy = vi.fn(() => Promise.resolve());
+      render(<ComfyuiControlView c={controller({ status: running, stopComfy })} />);
+      fireEvent.click(screen.getByRole("button", { name: "强制关闭 ComfyUI" }));
+      expect(screen.getByRole("dialog", { name: "强制关闭 ComfyUI？" })).toBeTruthy();
+      expect(screen.getByText(/包括非本应用启动的实例/)).toBeTruthy();
+      expect(stopComfy).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "强制关闭" }));
+      expect(stopComfy).toHaveBeenCalledWith({ force: true });
+      expect(stopComfy).not.toHaveBeenCalledWith();
+    });
+
     it("有任务在跑 / 排队时按钮旁给出数量，确认文案说明会中断", () => {
       const stopComfy = vi.fn(() => Promise.resolve());
       render(

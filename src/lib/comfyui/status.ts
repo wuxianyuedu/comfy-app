@@ -43,6 +43,7 @@ import { isRecord } from "~/lib/is-record";
 // 登记进 `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS`。
 import fs from "node:fs";
 import path from "node:path";
+import { listeningPidsOnPort, processCommandLines } from "../../../scripts/launcher-core/procs.mjs";
 import { getSettingsSync } from "../app-settings/app-settings.server";
 import { COMFYUI_DEFAULT_PORT } from "../endpoints";
 import { resolveComfyLaunchPlan } from "./launch-path";
@@ -308,10 +309,25 @@ function comfyLookupCandidates(comfyuiPath: string): Array<{ cmd: string; via: s
  * 用与「按进程判在不在」相同的候选链查一次进程表，命中即返回命令行原文。
  * 查不到 / 查询失败都返回 null（UI 如实显示「未知」，不编造）。
  */
-async function findCommandLineForPortOnly(comfyuiPath: string): Promise<string | null> {
-  if (!comfyuiPath) {
-    return null;
+async function findCommandLineForPortOnly(
+  comfyuiPath: string,
+  port: number | null = null,
+): Promise<string | null> {
+  /* 先按实际监听端口找 PID；不要求实例由本应用 / 配置路径启动，也不要求已配置
+   * comfyuiPath。拿不到命令行就继续走旧的已知 main.py / 启动器匹配兜底。 */
+  if (port !== null && port > 0) {
+    try {
+      const pids = await listeningPidsOnPort(port);
+      const lines = await processCommandLines(pids);
+      for (const commandLine of lines.values()) {
+        if (commandLine) return commandLine;
+      }
+    } catch {
+      /* 归属读取失败不改变“端口上 ComfyUI 在跑”的存活结论；继续兜底 / 留 null。 */
+    }
   }
+  if (!comfyuiPath) return null;
+
   const plan = resolveComfyLaunchPlan(comfyuiPath);
   const cmds: Array<string> = [];
   if (!("error" in plan)) {
@@ -370,7 +386,7 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
     /* 端口-only 场景：用户要在界面上看到「当前实例由什么命令启动」，这里额外
      * 查一次进程表取命令行（用户确认接受这一延迟代价；TTL 缓存会吸收重复问）。
      * 拿不到就如实留 null，UI 显示「未知」，不编造。 */
-    const commandLine = await findCommandLineForPortOnly(comfyuiPath);
+    const commandLine = await findCommandLineForPortOnly(comfyuiPath, configuredPort);
     return {
       running: true,
       pid: null,
