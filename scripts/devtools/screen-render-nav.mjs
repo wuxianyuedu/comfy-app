@@ -123,7 +123,8 @@ async function clickNav(page, label, viewId) {
 }
 
 /**
- * 进第一个项目：先到「所有项目」那一屏（侧栏分组里的「查看全部」），点第一张项目卡。
+ * 进第一个项目：先到「所有项目」那一屏（「项目」分组头行，ISSUE #6232 起它兼作这一屏的
+ * 常驻入口），点第一张项目卡。
  *
  * 项目卡按结构定位 —— 这一屏的**第一个按钮是表头的「刷新」**，不是项目卡：按「第一个按钮」
  * 点会点错（空库里测不出来，读代码读出来的）。
@@ -133,8 +134,9 @@ async function clickNav(page, label, viewId) {
  * @returns {Promise<OpenResult>}
  */
 async function enterProject(page, seed) {
-  /* 侧栏「项目」是可折叠分组的标题（点了只是展开 / 收起）：到「所有项目」那一屏走分组里的「查看全部」。 */
-  const opened = await clickNav(page, "查看全部", "works");
+  /* 「项目」分组头行兼作「所有项目」视图的常驻入口（ISSUE #6232）：直接点它；
+   * #6210 的前缀 + 词边界匹配保证「项目」不误中「新建项目」这类更长的名字。 */
+  const opened = await clickNav(page, "项目", "works");
   if (!opened.ok) {
     return opened;
   }
