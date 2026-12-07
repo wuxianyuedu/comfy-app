@@ -184,10 +184,15 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
     maxBuffer: 32 * 1024 * 1024,
   });
   /* `spawnSync` 把 `error` 声明成 `Error`，而「超时 / 起不来」带的是 ErrnoException
-   * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到（cast 形状同 build-desktop.mjs；
-   * 收窄成 ErrnoException 本身，不并 `| undefined` —— 判空由下面的 `?.` 承担）。 */
-  const spawnError = /** @type {NodeJS.ErrnoException} */ (r.error);
-  if (spawnError?.code === "ETIMEDOUT") {
+   * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到。**运行期守卫收窄**，不走类型断言
+   * （`no-unsafe-type-assertion`：ErrnoException 比 Error 窄，cast 是不安全形态）。 */
+  const spawnError = r.error;
+  if (
+    typeof spawnError === "object" &&
+    spawnError !== null &&
+    "code" in spawnError &&
+    spawnError.code === "ETIMEDOUT"
+  ) {
     writeLog("ERROR", `${label} 超时（${Math.round(timeoutMs / 1000)}s）`);
     return { ok: false, stdout: "", stderr: "" };
   }
