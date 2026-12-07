@@ -771,7 +771,10 @@ jobs:
           # 兜底还有一层：`ci-ga-verdict-callback.mjs` 自己读 `GITHUB_EVENT_PATH` 的
           # payload（脚本里的顺序是 旗标 → payload → 环境变量），两处都指向同一份字段名。
           CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || '' }}
+          # ISSUE #6189：末位兜 `inputs.head_sha`（按需派发恒带它 = PR 的预合并 sha）。
+          # 与下面 relay 那一跳同一口径：缺它时这一格的 sha 是空串，而按需档本来就会把
+          # 派发目标 sha 送进来 —— 结论回调绑的也是这一笔。
+          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
           # ISSUE #3981：CNB 构建历史里回调 build 的标题 —— 不送就一律落到平台缺省
           # （历史现场全是 `API custom event`），认不出属于哪张 PR。取值来自上面
           # 那一步写进 `GITHUB_ENV` 的 `GA_PR_TITLE`（三条路依次回落，见该脚本文件头）；
@@ -819,7 +822,12 @@ jobs:
           CNB_PULL_REQUEST_TOKEN: ${{ secrets.CNB_PULL_REQUEST_TOKEN }}
           CNB_REPO_SLUG: moon-read/comfy-app-t3
           CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || '' }}
+          # ISSUE #6189：`merge_sha` 是「这条日志属于哪一笔」，末位再兜 `inputs.head_sha`
+          # （按需派发恒带它 = PR 的预合并 sha）。只兜**身份**这一格：marker 的 `sha=`
+          # 空串会让本地读者把「搬进来了」读成「没搬」（#6091 / #6124）。
+          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
+          # 同一枚兜给 relay 脚本自己取（它读的是 `GA_LOG_MERGE_SHA`，与上面那格同源）。
+          GA_LOG_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；

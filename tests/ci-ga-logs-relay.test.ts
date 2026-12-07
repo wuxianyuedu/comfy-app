@@ -176,6 +176,21 @@ describe("② 前提：缺一件就是没判过", () => {
     const c = resolveRelayContext({ ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: "" });
     expect(c.ok).toBe(true);
   });
+  /* ISSUE #6189：某些派发形态下 `CNB_PULL_REQUEST_MERGE_SHA` 取到空串，而同一跳的
+   * `GA_LOG_MERGE_SHA`（= 按需派发带出去的预合并 sha）是有值的身份 —— 空串 marker
+   * 读者侧一律不认（#6091），所以用它兜一格。 */
+  it("MARKER 的 `sha=` 缺席时兜同一次派发的目标提交（GA_LOG_MERGE_SHA）", () => {
+    const c = resolveRelayContext({
+      ...BASE_ENV,
+      CNB_PULL_REQUEST_MERGE_SHA: "",
+      GA_LOG_MERGE_SHA: "d".repeat(40),
+    });
+    expect(c).toMatchObject({ ok: true, sha: "d".repeat(40) });
+    /* 两枚都缺席 ⇒ 仍是空串（不编身份，marker 形状不变）。 */
+    expect(resolveRelayContext({ ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: "" })).toMatchObject({
+      sha: "",
+    });
+  });
   it("--dry-run 一条网络都不发", async () => {
     const { out, log } = lines();
     const code = await main({

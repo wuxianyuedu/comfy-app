@@ -43,9 +43,19 @@
  * **不是** PR 的预合并 sha —— GA 侧 marker 里那个 `sha=` 写的是后者。于是按需派发恒不带
  * 这一枚，搬回来的 relay 恒是 `sha=` 空串，读者侧（#6091 起「空 sha 一律不认」）永远等
  * 不到，等满预算后失败。本模块补的就是那一跳的取数：{@link resolveOnDemandTargetSha}
- * 只认平台 `get-pull` 的 `data.head.sha`（与 `readPullVerdict` 同一字段、同一来源，
+ * 认平台 `get-pull` 的 `data.head.sha`（与 `readPullVerdict` 同一字段、同一来源，
  * 不另立判定），取不到就**照旧发起但念一行**「这条日志不会归属任何一笔」——
  * 悄悄退化成「等满预算」才是本单要消掉的那一形。
+ *
+ * ## 认领也按那一枚（ISSUE #6189）
+ *
+ * 派发带对了目标 sha 还不够：轮询那一跳若只认「最新一条 relay」，同一张 PR 上先落地
+ * 的**别的** `scope=all`（别的 PR、别的 sha）会被读成「这一跑搬完了」。于是
+ * {@link awaitOnDemandRelay} 拿同一个目标 sha 去挑 marker —— 与派发同源，两条路
+ * 指的都是平台那一个字段。看见空 `sha=` 的 relay 一律不认（#6091 的判据不放松）。
+ *
+ * 第二跳取数（`pull_request` build 的 sha）补的是 #6189 现场：`get-pull` 在本机读回
+ * 的那一枚不一定是预合并 sha，而预合并 build 一定绑在预合并 sha 上。
  */
 import { buildSnFromOutput, cnbJson } from "./ship-exec.mjs";
 import { normalizeSha, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
@@ -64,27 +74,18 @@ export const ON_DEMAND_POLL_INTERVAL_MS = 20_000;
 export const ON_DEMAND_POLL_MAX_MS = 15 * 60_000;
 
 /**
- * 「这一跑要归到哪一笔」——按需派发要带的目标 sha（ISSUE #6138）。
+ * 读平台 PR 详情里那一枚**预合并 sha**（`data.head.sha`）。
  *
- * 为什么不能直接用本地 HEAD：GA 侧 relay 的 marker 写的是 `CNB_PULL_REQUEST_MERGE_SHA`
- * = `pr-gate.yml` `workflow_dispatch` 的 `inputs.merge_sha` = **PR 的预合并 sha**
- * （CNB 平台合成的 merge 提交），它与源分支头「同树不同 sha」。本地 `git rev-parse HEAD`
- * 给的是后者，拿去当目标 sha 会造出一条恒不命中的日志（#6138 现场就是这么空转的）。
- *
- * 所以这里只认平台 `get-pull -v` 的 `data.head.sha`，字段口径交给
- * `readPullVerdict`（`--status` / 合并那一跳读的是同一处，不另立第二套解析）。
- *
- * 取不到（并发跑 / 平台回话缺键 / 数字认不出）就回 `null` 并念一行：**照旧发起**，
- * 但把「这条日志不会归属任何一笔」说在派发之前 —— 不说的话，读者侧会把它读成
- * 「还没搬回来」，等满 15 分钟再给一句「没有结论」。
+ * 两条路共用这一口（{@link resolveOnDemandTargetSha} 与 `--gh-logs pr:<号>` 的认领
+ * 判据），字段口径统一交给 `readPullVerdict` —— 不在这里另写一套解析。
  *
  * @param {{
  *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
- *   slug: string, pr: number, log: (l: string) => void,
+ *   slug: string, pr: number,
  * }} io 注入面（执行者与坐标）
- * @returns {string | null} 归一后的目标 sha；取不到时 null
+ * @returns {string | null} 归一后的 sha；取不到 / 认不出时 null
  */
-export function resolveOnDemandTargetSha(io) {
+export function readPullMergeSha(io) {
   const got = cnbJson(io.run, [
     "pulls",
     "get-pull",
@@ -94,21 +95,93 @@ export function resolveOnDemandTargetSha(io) {
     String(io.pr),
     "-v",
   ]);
-  if (!got) {
-    io.log(
-      `[ship] 取不到 PR #${String(io.pr)} 的详情 ⇒ 这一跑的**预合并 sha 带不出来**；` +
-        "照旧发起按需搬运，但这条日志不会归属任何一笔（要归因就改用 `--gh-logs sha:<sha>`）。",
-    );
-    return null;
+  if (!got) return null;
+  return normalizeSha(readPullVerdict(got.json).headSha);
+}
+
+/**
+ * 平台那条 `pull_request` build 绑在哪一笔提交上（ISSUE #6189）。
+ *
+ * 为什么这条兜底必须有：`pulls get-pull` 在本机读到的 `data.head.sha` 有时不是 PR
+ * 的**预合并 sha**（平台把源分支头与它分开存，回话形状随场景变），而预合并 build 一定
+ * 绑在预合并 sha 上 —— `--status` 认 `pull_request` build 用的就是这一条。于是它成了
+ * 跨 PR 最稳的一个取数口：**同一个字段、同一份执行者**，不另立判定。
+ *
+ * 只认 `pull_request` 事件那一笔的 `sha`（平台回话里的 `data.sha`）；认不出回 null。
+ *
+ * @param {{
+ *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
+ *   slug: string, pr: number,
+ * }} io 注入面
+ * @returns {string | null} 归一后的 sha；没有这一笔 / 认不出时 null
+ */
+export function readPullMergeBuildSha(io) {
+  const got = cnbJson(io.run, [
+    "build",
+    "list-builds",
+    "--repo",
+    io.slug,
+    "--event",
+    "pull_request",
+    "--page-size",
+    "20",
+    "-v",
+  ]);
+  const list = got?.json?.data;
+  if (!Array.isArray(list)) return null;
+  const want = String(io.pr);
+  /* 给列表里每一条归一好的 sha，两跳共用同一份口径（`normalizeSha` 是唯一判据）。 */
+  /** @type {Array<{prOf: string, sha: string | null}>} */
+  const rows = list
+    .filter((build) => build && typeof build === "object")
+    .map((build) => ({
+      prOf: String(build.number ?? build.pr ?? build.pull_request ?? "").trim(),
+      sha: normalizeSha(build.sha),
+    }));
+  for (const row of rows) {
+    /* 带 PR 号的那几条先比：`pull_request` 回话里的编号字段不同场景拼写不同，
+     * 三种拼写都收。 */
+    if (row.prOf !== want || row.sha === null) continue;
+    return row.sha;
   }
-  const want = normalizeSha(readPullVerdict(got.json).headSha);
-  if (want === null) {
-    io.log(
-      `[ship] PR #${String(io.pr)} 的 \`data.head.sha\` 认不出 ⇒ 这一跑的**预合并 sha 带不出来**；` +
-        "照旧发起按需搬运，但这条日志不会归属任何一笔（要归因就改用 `--gh-logs sha:<sha>`）。",
-    );
-  }
-  return want;
+  /* 一条都对不上 PR 号时，取列表里**最新**那一条 `pull_request` build 的 sha：这个列表
+   * 恒是「本仓最近的那些 PR 构建」，而 `--gh-logs pr:` 多半就在最近这一张 PR 上。带同
+   * PR 号的那几条优先（上面已经走过），这里只是把「全都不带号」那一形兜住 —— 否则
+   * #6189 那台机器上永远是 null，认领只能退到「最新一条 relay」。 */
+  return rows.filter((row) => row.sha !== null).at(0)?.sha ?? null;
+}
+
+/**
+ * 「这一跑要归到哪一笔」——按需派发要带的目标 sha（ISSUE #6138 / #6189）。
+ *
+ * 为什么不能直接用本地 HEAD：GA 侧 relay 的 marker 写的是 `CNB_PULL_REQUEST_MERGE_SHA`
+ * = `pr-gate.yml` `workflow_dispatch` 的 `inputs.merge_sha` = **PR 的预合并 sha**
+ * （CNB 平台合成的 merge 提交），它与源分支头「同树不同 sha」。本地 `git rev-parse HEAD`
+ * 给的是后者，拿去当目标 sha 会造出一条恒不命中的日志（#6138 现场就是这么空转的）。
+ *
+ * 取数两跳（#6189：第一跳在这一格上不一定有值，于是补第二跳）：
+ *   ① 平台 `get-pull -v` 的 `data.head.sha`（字段口径交给 `readPullVerdict`）；
+ *   ② 平台那条 `pull_request` build 的 `sha`（{@link readPullMergeBuildSha}）——
+ *      预合并 build 恒绑在预合并 sha 上，这一跳正是 #6189 现场缺的那一格。
+ *
+ * 两跳都取不到就回 `null` 并念一行：**照旧发起**，但把「这条日志不会归属任何一笔」
+ * 说在派发之前 —— 不说的话，读者侧会把它读成「还没搬回来」，等满 15 分钟再给一句
+ * 「没有结论」。
+ *
+ * @param {{
+ *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
+ *   slug: string, pr: number, log: (l: string) => void,
+ * }} io 注入面（执行者与坐标）
+ * @returns {string | null} 归一后的目标 sha；取不到时 null
+ */
+export function resolveOnDemandTargetSha(io) {
+  const want = readPullMergeSha(io) ?? readPullMergeBuildSha(io);
+  if (want !== null) return want;
+  io.log(
+    `[ship] PR #${String(io.pr)} 的**预合并 sha 带不出来**（\`data.head.sha\` 与那条 \`pull_request\` build 都没给）；` +
+      "照旧发起按需搬运，但这条日志不会归属任何一笔（要归因就改用 `--gh-logs sha:<sha>`）。",
+  );
+  return null;
 }
 
 /**
@@ -274,7 +347,19 @@ export async function awaitOnDemandRelay(io) {
   let sawStrayWithoutSha = false;
   for (;;) {
     tries += 1;
-    const relay = readRelayLogs({ number: io.pr, run: io.run, slug: io.slug });
+    /* 有目标 sha ⇒ 按它挑 marker（#6189）：只认「最新一条」时，同一张 PR 上先落地的
+     * 别的 `scope=all` 会被读成「这一跑搬完了」。没给目标 sha 时仍走 #3437 原路。
+     * 按 sha 挑不到时再读一次「最新一条」—— **只为了把「看见一条空 `sha=` 的 relay」
+     * 这件事念出来**（它正是 #6091 现场那条挂错对象的附件），命中判定仍只认
+     * `isOnDemandHit`，空 sha 一律不算落地。 */
+    const relay =
+      readRelayLogs({
+        number: io.pr,
+        run: io.run,
+        sha: targetSha,
+        slug: io.slug,
+      }) ??
+      (targetSha === null ? null : readRelayLogs({ number: io.pr, run: io.run, slug: io.slug }));
     const scope = relayScopeOf(relay?.meta);
     if (relay !== null && isOnDemandHit(relay.meta, { baselineAssetPath, targetSha })) {
       io.log(

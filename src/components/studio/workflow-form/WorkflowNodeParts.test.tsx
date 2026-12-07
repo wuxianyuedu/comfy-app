@@ -2,7 +2,8 @@
  *（形状由 design-md-contract-sync.test.ts 第七族按标记集合钉着；本文件钉「抽取会不会改变渲染」）。
  * 四件事：基础形状（全宽渐变 + 品牌投影 + h-10.75）与 nodrag nopan 不随 corner/hint 分叉；
  * corner 只改圆角（own 自带下沿圆角、顶角收直角；clipped 四角交还卡片）；
- * hint 决定是否有 inline-flex 锚点（锚点会让内部 w-full 按内容宽定尺寸，故无文案时必须裸按钮）；disabled/onClick 落原生 button。 */
+ * hint 决定是否多一层 inline-flex 锚点（`wrapBox`；`display: contents` 的锚点不生成盒子，
+ * 按钮的 `w-full` 会落空 ⇒ 带布局类的子节点必须走这一档，ISSUE #6171）；disabled/onClick 落原生 button。 */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -45,17 +46,20 @@ describe("WorkflowNodeActionButton", () => {
     expect(screen.getByRole("button", { name: "B" })).not.toHaveClass("rounded-b-node");
   });
 
-  it("没有 hint 时必须是裸按钮 —— 多出的一层盒模型锚点会把 w-full 收成内容宽", () => {
+  it("没有 hint 时必须是裸按钮 —— w-full 不许多出一层不生效的锚点", () => {
     const { container, rerender } = render(<WorkflowNodeActionButton label="bare" />);
     const bare = screen.getByRole("button", { name: "bare" });
     expect(bare.parentElement).toBe(container);
 
     rerender(<WorkflowNodeActionButton hint="必填参数未填" label="hinted" />);
     const hinted = screen.getByRole("button", { name: "hinted" });
-    /* 锚点必须**不占盒子**（`display: contents`）：它只是把 trigger 从句柄里挪出来，
-       带 `inline-flex` 时这颗 `w-full` 的按钮会被收成内容宽（ISSUE #6171）。 */
-    expect(hinted.parentElement?.className).toContain("contents");
-    expect(hinted.parentElement?.className).not.toContain("inline-flex");
+    /* 这颗按钮带 `w-full`，所以锚点必须**走 `wrapBox`**（`inline-flex`，真的生成盒子）：
+       `display: contents` 的锚点不生成盒子，`w-full` 在它身上不生效、按钮收成内容宽
+       （ISSUE #6171 的现场）。反过来，不带的布局类的子节点仍走默认档 `contents`——
+       见 `hint.test.tsx` 的两档判据。 */
+    expect(hinted.parentElement?.className).toContain("inline-flex");
+    expect(hinted.parentElement?.className).not.toContain("contents");
+    expect(hinted).toHaveClass("w-full");
   });
 
   it("disabled 与 onClick 落在原生 button 上", async () => {

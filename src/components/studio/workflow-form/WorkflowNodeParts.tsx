@@ -160,7 +160,9 @@ export function WorkflowNodeActionButton({
     </Button>
   );
   return hint !== undefined && hint !== "" ? (
-    <Hint label={hint} wrap>
+    /* `wrapBox`：那颗按钮自己带 `w-full`，`display: contents` 的锚点不生成盒子 ⇒
+       `w-full` 落空、按钮收成内容宽（ISSUE #6171）。 */
+    <Hint label={hint} wrap wrapBox>
       {button}
     </Hint>
   ) : (

@@ -488,6 +488,10 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     const lines: string[] = [];
     const run = (_cmd: string, args: string[]): ExecResult => {
       const key = args.join(" ");
+      /* ISSUE #6189：两跳都取不到才算「带不出来」——`get-pull` 与那条 build 都空。 */
+      if (key.includes("list-builds")) {
+        return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
+      }
       if (key.includes("get-pull")) {
         return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
       }
@@ -516,9 +520,42 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(text).toContain("按需触发已派发");
   });
 
+  it("`data.head.sha` 认不出 ⇒ 退到那条 pull_request build 的 sha（ISSUE #6189）", () => {
+    const lines: string[] = [];
+    const { calls, run: inner } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { number: PR },
+    });
+    const MERGE = "d".repeat(40);
+    const run = (cmd: string, args: string[]): ExecResult => {
+      if (args.join(" ").includes("list-builds")) {
+        calls.push(args.join(" "));
+        return {
+          error: null,
+          stderr: "",
+          stdout: envelope([
+            { event: "pull_request", number: PR, sha: MERGE },
+            { event: "pull_request", number: PR - 1, sha: "e".repeat(40) },
+          ]),
+          status: 0,
+        };
+      }
+      return inner(cmd, args);
+    };
+    const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
+    expect(got).toBe(MERGE);
+    expect(calls.some((c) => c.includes("list-builds"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("带不出来");
+  });
+
   it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
     const lines: string[] = [];
-    const { run } = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
+    const base = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
+    const run = (cmd: string, args: string[]): ExecResult =>
+      args.join(" ").includes("list-builds")
+        ? { error: null, stderr: "", stdout: envelope([]), status: 0 }
+        : base.run(cmd, args);
     expect(
       resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG }),
     ).toBeNull();
