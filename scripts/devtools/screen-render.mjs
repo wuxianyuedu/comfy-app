@@ -126,9 +126,9 @@ const PROJECT_VIEWS = new Map([
  * 侧栏按钮的可访问名与导航注册表的名字**不一样**的那几屏。
  *
  * 「项目」在侧栏上是**可折叠分组的标题**（点它只是展开 / 收起，不导航）；「所有项目」那一屏的
- * 入口是分组里的「查看全部」。读代码读出来的 —— 点错了也不报错，只是到不了。
+ * 入口是「项目」分组头行（ISSUE #6232）。读代码读出来的 —— 点错了也不报错，只是到不了。
  */
-const NAV_LABELS = new Map([["works", "查看全部"]]);
+const NAV_LABELS = new Map([["works", "项目"]]);
 
 /** 附属界面的打开动作。 */
 /** @type {Map<string, "feedback" | "logs" | "messages" | "palette" | "video-queue">} */

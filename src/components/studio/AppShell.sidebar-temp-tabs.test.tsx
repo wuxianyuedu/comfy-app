@@ -156,6 +156,15 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
     expect(screen.queryByText("临时页签")).toBeNull();
   });
 
+  it("「所有项目」（works）页签也不进这一组（ISSUE #6232：头行是它的常驻代表）", () => {
+    renderShell({
+      activeViewKey: tabKey("works", null),
+      tabs: tabsOf(["home", null], ["works", null]),
+    });
+    /* 只剩首页（常驻）时无可列 ⇒ 整组不渲染。 */
+    expect(screen.queryByText("临时页签")).toBeNull();
+  });
+
   it("当前页高亮（data-active），点某一页把 key 交给 onSelectViewTab", () => {
     const { onSelectViewTab } = renderShell({
       activeViewKey: tabKey("settings", null),
