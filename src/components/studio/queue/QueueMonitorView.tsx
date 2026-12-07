@@ -370,10 +370,12 @@ function QueueRunningSection({
 export const QueueMonitorView = memo(function QueueMonitorView({
   c,
   onOpenComfyui,
+  onOpenVideoQueue,
   tree,
 }: {
   c: QueueMonitorController;
   onOpenComfyui: () => void;
+  onOpenVideoQueue: () => void;
   tree: QueueModelTreeController;
 }) {
   /* 先收成局部常量：属性上的收窄在事件闭包里会失效，不收就得写
@@ -522,6 +524,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
         cancelAllBusy={c.cancelAllBusy}
         hasActive={hasActive}
         lastSyncedAt={c.lastSyncedAt}
+        onOpenVideoQueue={onOpenVideoQueue}
         pauseBusy={c.pauseBusy}
         paused={c.paused}
         refresh={c.refresh}

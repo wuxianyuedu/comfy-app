@@ -131,19 +131,20 @@ const PROJECT_VIEWS = new Map([
 const NAV_LABELS = new Map([["works", "查看全部"]]);
 
 /** 附属界面的打开动作。 */
-/** @type {Map<string, "feedback" | "logs" | "messages" | "palette">} */
+/** @type {Map<string, "feedback" | "logs" | "messages" | "palette" | "video-queue">} */
 const OPENERS = new Map([
   ["surface:command-palette", "palette"],
   ["surface:feedback", "feedback"],
   ["surface:logs", "logs"],
   ["surface:message-center", "messages"],
+  /* 视频队列弹窗的入口在队列屏顶栏（ISSUE #6165）：先切到「队列」，再点「视频队列」。 */
+  ["surface:video-queue", "video-queue"],
 ]);
 
 /** 运行期到不了的屏：逐条写清为什么，不造数据去凑。 */
 const DECLARED_UNREACHABLE = new Map([
   ["surface:agent-review", "要一次带镜头的 Agent 运行数据才会出现（本工具不造运行数据）"],
   ["surface:project-gate", "只在「没有活跃项目」时出现；不清用户的活跃项目去凑这一屏"],
-  ["surface:video-queue", "运行期没有打开者（workspace/page.tsx 自述：队列弹窗目前没有打开者）"],
 ]);
 
 /**
@@ -159,7 +160,7 @@ const DECLARED_UNREACHABLE = new Map([
  * @property {string | null} hash 路由后的锚点（设置分区）
  * @property {string | null} navLabel 侧栏按钮的可访问名
  * @property {string | null} railLabel 项目页左侧列表里的名字
- * @property {null | "feedback" | "logs" | "messages" | "palette"} open 浮层的打开动作
+ * @property {null | "feedback" | "logs" | "messages" | "palette" | "video-queue"} open 浮层的打开动作
  * @property {string | null} unreachable 声明上到不了的原因
  */
 

@@ -304,6 +304,9 @@ export default function WorkspacePage() {
             onOpenComfyui={openComfyui}
             onOpenOnboarding={openOnboarding}
             onOpenProject={handleOpenProject}
+            onOpenVideoQueue={() => {
+              setVideoQueueOpen(true);
+            }}
             onReprintToModelTest={handleReprintToModelTest}
             onRetryProjects={retryProjects}
             onShowAllProjects={handleShowAllProjects}
@@ -327,10 +330,9 @@ export default function WorkspacePage() {
           }}
           onOpenTask={() => {
             setVideoQueueOpen(false);
-            // 任务详情弹层（HistoryDetailModal）挂在历史视图里 —— 在视频队列
-            // 重开入口之前，详情入口以历史视图为准（曾经的独立路由 /create/[id]
-            // 已退役，#2422）。这里不直接开弹层：队列弹窗目前没有打开者，
-            // 为不可达回调接整套详情取数不划算，切到历史视图就是等价在役入口。
+            // 任务详情弹层（HistoryDetailModal）挂在历史视图里 —— 详情入口以历史
+            // 视图为准（曾经的独立路由 /create/[id] 已退役，#2422）。这里不直接
+            // 开弹层：切到历史视图就是等价在役入口。
             navigateTo("history");
           }}
           open={videoQueueOpen}
