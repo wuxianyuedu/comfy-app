@@ -11621,13 +11621,21 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
    不自动登记 `KNOWN_FAILED_FILES`、不自动改判据 —— 那是判断，判据只保证**事实**
    这一半可复算。临时 worktree 建在系统临时目录、跑完即删（`--keep` 保留人工排查）。
 
-   **并行 worktree 的落点口径**（ISSUE #2935 / AGENTS 硬规则 30）：`git worktree add`
-   的目标路径只有两个合法落点 —— 仓内 `.worktrees/`（已入 `.gitignore`，检出内容
-   不进库）或系统临时目录（`mkdtempSync(join(tmpdir(), …))`，本节的 `base-check.mjs`
-   与 `tests/helpers/probe-worktree.ts` 就是后者）。**唯独不许落 `.git/` 下**：
-   Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，落进去的检出里 DOM 档用例
-   在模块加载期就被 deny（报错是 "Cannot find module" 族，指不到真实原因）；且 `.git/`
-   是 git 自己的簿记目录，不是放工作树的地方。契约判据
+   **并行 worktree 的落点口径**（ISSUE #2935 / #6261 / AGENTS 硬规则 30）：
+   `git worktree add` 分两类 —— **功能 worktree**（为某张单并行开发的那一份）统一落
+   仓内 `.worktrees/<名>`（已入 `.gitignore`，检出内容不进库），不再用系统临时目录；
+   **自动化探针的一次性快照**（`scripts/gates/base-check.mjs`、
+   `tests/helpers/probe-worktree.ts`）仍可落系统临时目录
+   （`mkdtempSync(join(tmpdir(), …))`），它们各有「跑完即删 / `--keep` 保留」的生命周期。
+   **清理是完成条件**：PR 合并 / 关闭 / 放弃后，当次从主检出执行
+   `pnpm worktree:remove .worktrees/<名>`（先摘 `node_modules` 链接，再
+   `git worktree remove`）→ `git worktree prune`；顺序必须**先摘 worktree、再删分支** ——
+   分支被另一棵 worktree 检出时 `git branch -D` 会失败，`pnpm ship --clean-branch`
+   那一跳也一样。建树入口 `pnpm worktree:add` 已只收 `.worktrees/` 下的落点
+   （ISSUE #6261）；系统临时目录只留给不经该入口的自动化探针。
+   **禁止落 `.git/` 下**：Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，
+   落进去的检出里 DOM 档用例在模块加载期就被 deny（报错是 "Cannot find module" 族，
+   指不到真实原因）；且 `.git/` 是 git 自己的簿记目录，不是放工作树的地方。契约判据
    `tests/worktree-location.test.ts` 扫全仓调用点守着这条（正/负控在场）。
 
    **worktree 里也不许放指向主检出的 junction / symlink**（ISSUE #4058 现场）：为省一次

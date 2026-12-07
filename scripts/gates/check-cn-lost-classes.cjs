@@ -691,7 +691,7 @@ function stagedSkips() {
   }
   let list;
   try {
-    list = execFileSync("git", ["diff", "--cached", "--name-only"], {
+    list = execFileSync("git", ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], {
       cwd: ROOT,
       encoding: "utf8",
     })
