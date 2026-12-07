@@ -467,6 +467,56 @@ describe("树形列表不横向溢出（#6221）", () => {
   });
 });
 
+/* #6221（第二处）：一级分组与二级分组的「这一组有几个」此前长得不一样 ——
+ * 一级是浅底胶囊、二级是裸数字，字号还小一档；行的左右内距也各写一套
+ * （一级 `px-2`、二级 `pr-1`），于是两级计数的右缘差 4px。层级差只该由
+ * 缩进与字色字重承担，**计数的形态与行内距必须同形**。 */
+describe("一级 / 二级分组行的计数与右侧落点同形（#6221）", () => {
+  function branchRows() {
+    return [...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]')];
+  }
+  /** 分组行里那颗「这一组有几个」的计数 = 行内最后一个 span 的文字。 */
+  function countTextOf(el: HTMLElement) {
+    return el.querySelector("span:last-of-type")?.textContent ?? "";
+  }
+
+  it("两级计数都是同一颗浅底胶囊（底色 / 内距 / 字号一致）", () => {
+    renderList({ workflows: [row({ name: "image_minimax_h3_image_t2i", taskType: "T2I" })] });
+
+    const rows = branchRows();
+    const top = rows.filter((el) => el.getAttribute("aria-level") === "1");
+    const second = rows.filter((el) => el.getAttribute("aria-level") === "2");
+    expect(top.length).toBeGreaterThan(0);
+    expect(second.length).toBeGreaterThan(0);
+
+    /* 计数是行内**唯一**带 `tabular-nums` 的那颗 span（标记与标题都没有它）。 */
+    for (const el of [...top, ...second]) {
+      const count = [...el.querySelectorAll("span")].find((s) =>
+        s.className.includes("tabular-nums"),
+      );
+      expect(countTextOf(el)).toMatch(/^\d+$/);
+      expect(count?.className).toContain("rounded-full");
+      /* 两级用同一档底 `bg-surface-2`（可带透明度后缀，但底 token 必须同一颗）。 */
+      expect(count?.className).toMatch(/\bbg-surface-2(?<alpha>\/\d+)?\b/);
+      expect(count?.className).toContain("px-1.5");
+      expect(count?.className).toContain("text-2xs");
+    }
+  });
+
+  it("两级行的左右内距同档（计数的右缘落在同一条线上）", () => {
+    renderList({ workflows: [row()] });
+
+    const rows = branchRows();
+    const top = rows.find((el) => el.getAttribute("aria-level") === "1");
+    const second = rows.find((el) => el.getAttribute("aria-level") === "2");
+    /* 右内距走同一档 `px-2`（二级若要缩进只在左侧再加一档）。 */
+    expect(top?.className).toContain("px-2");
+    expect(second?.className).toContain("px-2");
+    /* 右缘同档：二级不带自己的右内距（带了自己的值就不再是同一档 px-2）。 */
+    expect(second?.className).not.toMatch(/\spr-\d/);
+  });
+});
+
 describe("搜索清空钮（ISSUE #5058）", () => {
   it("有输入时出现清空钮，点击回调 onSearchChange(空串)", async () => {
     const onSearchChange = vi.fn();
