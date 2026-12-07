@@ -920,20 +920,26 @@
   当前行是磁盘时默认对官方版，官方默认对云端，云端默认对官方（没有则依次回落，
   同来源不参与回落）；只剩同来源版本时 `variants` 为空、页面说明「同来源的副本不参与对比」；
   ② 按节点 id 聚合新增 / 删除 / 改动；每条都显示节点标题与类型（标题 / 类型变化
-  给前后箭头），内部 id 退为次要信息，改动节点再给 widget 槽位值与连线元组差异；
+  给前后箭头），内部 id 退为次要信息；改动节点先给「改了哪些字段」摘要，再给
+  widget 槽位值与连线元组差异；长文本用真正的行级 LCS（只列改动行 + 少量上下文，
+  相同行折叠），成对改动行再叠词级差异标出具体改了哪个词（#6246）；
   ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进语义结果；
   ④ 大 JSON（数百节点）不卡——语义 diff 走服务端 O(n) Map 比对、只回稀疏结果，
   文件级 diff 只回 hunk 行（行数超 20k 标「过大未计算」），不把两份原件送过线；
-  ⑤ 「文件差异（原始 JSON）」区给 git 风格统一 diff：`@@ -a,b +c,d @@` hunk、双行号、
-  `+ / - / 上下文`，相同行按 3 行上下文折叠（#6227）；语义 diff 仍不做通用 JSON diff；
+  ⑤ 「文件差异（原始 JSON）」区给**左右分栏**：左「当前文件」、右「对比文件」，
+  相同行两侧同显、删除只左、增加只右、成对改动两侧各一行；每个 hunk 标归属节点
+  （标题 / `#id` / 类型）或顶层字段名，长行折叠、改动行叠词级高亮；行距按紧凑档
+  （#6227 的统一 diff，#6246 改分栏 + 归属 + 词级高亮）；
   ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
   ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
-  `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff）、
+  `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff + hunk 归属 +
+  左右分栏行）、`src/lib/workflow/text-line-diff.ts`（行级 LCS + 词级差异）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
-  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` +
+  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx`。
   语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
   `structuredPatch`），噪声字段不参与语义判定。
 
