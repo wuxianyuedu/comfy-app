@@ -148,32 +148,35 @@ export function useComfyuiControl() {
     }
   }, [comfyStartM, comfyStatusQ, comfyInstanceQ, toast]);
 
-  const stopComfy = useCallback(async () => {
-    setComfyStopping(true);
-    try {
-      await runAsyncAction(
-        async () => {
-          const result = await comfyStopM.mutateAsync();
-          await comfyStatusQ.refetch();
-          return result;
-        },
-        {
-          report: (kind, text) => {
-            if (kind === "ok") {
-              setLastActionError(null);
-              toast.success(text);
-              return;
-            }
-            setLastActionError({ action: "stop", message: text });
-            toast.error(text);
+  const stopComfy = useCallback(
+    async (options: { force?: boolean } = {}) => {
+      setComfyStopping(true);
+      try {
+        await runAsyncAction(
+          async () => {
+            const result = await comfyStopM.mutateAsync(options);
+            await comfyStatusQ.refetch();
+            return result;
           },
-          failureText: "关闭 ComfyUI 失败",
-        },
-      );
-    } finally {
-      setComfyStopping(false);
-    }
-  }, [comfyStopM, comfyStatusQ, toast]);
+          {
+            report: (kind, text) => {
+              if (kind === "ok") {
+                setLastActionError(null);
+                toast.success(text);
+                return;
+              }
+              setLastActionError({ action: "stop", message: text });
+              toast.error(text);
+            },
+            failureText: "关闭 ComfyUI 失败",
+          },
+        );
+      } finally {
+        setComfyStopping(false);
+      }
+    },
+    [comfyStopM, comfyStatusQ, toast],
+  );
 
   /* ── 卸载模型 / 卸载模型和执行缓存（ISSUE #4637）────────────────
    * 同一个端点（ComfyUI `POST /free`）的两档力度：`freeMemory=false` 只卸

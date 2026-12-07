@@ -14,6 +14,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+vi.mock("../../../scripts/launcher-core/procs.mjs", () => ({
+  listeningPidsOnPort: vi.fn(),
+  processCommandLines: vi.fn(),
+}));
+
 vi.mock("../app-settings/app-settings.server", () => ({
   COMFYUI_DEFAULT_PORT: 8188,
   getSettingsSync: vi.fn(),
@@ -59,6 +64,7 @@ import {
   type ComfyInstallClassify,
   type ComfyInstallKind,
 } from "./instance-kind";
+import { listeningPidsOnPort, processCommandLines } from "../../../scripts/launcher-core/procs.mjs";
 import { findPidForMainPyDetailed, findPidListeningPort } from "./proc-detect";
 import { collectComfyPythonCandidates } from "./env-python";
 import { probeComfyAtPort } from "./probe";
@@ -90,6 +96,8 @@ beforeEach(() => {
   });
   vi.mocked(findPidListeningPort).mockResolvedValue(null);
   vi.mocked(collectComfyPythonCandidates).mockReturnValue([]);
+  vi.mocked(listeningPidsOnPort).mockResolvedValue([]);
+  vi.mocked(processCommandLines).mockResolvedValue(new Map());
   // 快照挂在 globalThis（HMR 单例）+ mock 调用历史都是跨用例共享的：
   // 逐用例重置，否则「未调用」类断言会被上一个用例的调用污染。
   vi.clearAllMocks();
@@ -245,6 +253,23 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     expect(snap.running).toBe(true);
     expect(snap.source).toBe("port");
     expect(snap.port).toBe(8188);
+  });
+
+  it("端口-only：先按实际监听 PID 取命令行；非本应用 / 未配置路径也能显示归属", async () => {
+    vi.mocked(getSettingsSync).mockReturnValue(settingsWith("", 8188));
+    vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
+    vi.mocked(listeningPidsOnPort).mockResolvedValue([39_008]);
+    vi.mocked(processCommandLines).mockResolvedValue(
+      new Map([[39_008, String.raw`"D:\Comfy-Desktop\python.exe" main.py --enable-manager`]]),
+    );
+
+    const snap = await getComfyRuntimeSnapshot({ force: true });
+
+    expect(listeningPidsOnPort).toHaveBeenCalledWith(8188);
+    expect(processCommandLines).toHaveBeenCalledWith([39_008]);
+    expect(snap.source).toBe("port");
+    expect(snap.commandLine).toContain("Comfy-Desktop");
+    expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
   });
 
   it("端口-only 场景补取命令行：进程表命中时带出 CommandLine（#5647）", async () => {

@@ -195,11 +195,14 @@ export const settingRouter = createTRPCRouter({
     }),
 
   /** 手动关闭 ComfyUI（设置页按钮）：杀整棵进程树。
+   *  `force` 只由「强制关闭」显式传入；仍要求已确认 ComfyUI 与安全 PID 定位。
    *  硬规则：cmd/pnpm 外壳单杀会留下 node/python 孤儿锁端口，
    *  Windows 必须 taskkill /T /F，POSIX 用 kill(-pid)。 */
-  comfyStop: authedProcedure.mutation(async () => {
-    return stopComfyUiProcess();
-  }),
+  comfyStop: authedProcedure
+    .input(z.object({ force: z.boolean().optional() }).optional())
+    .mutation(async ({ input }) => {
+      return stopComfyUiProcess(input ?? {});
+    }),
 
   /** 用系统默认浏览器打开运行中的 ComfyUI（设置页「打开查看」按钮） */
   comfyOpen: authedProcedure.mutation(async () => {
