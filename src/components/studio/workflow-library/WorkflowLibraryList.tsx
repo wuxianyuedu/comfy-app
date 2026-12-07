@@ -165,25 +165,23 @@ function WorkflowListToolbar({
       <div className="flex shrink-0 items-center gap-1">
         <Button
           aria-label="列表视图"
-          className="size-7 p-0"
           onClick={() => {
             setViewMode("list");
           }}
-          size="sm"
+          size="icon-sm"
           variant={viewMode === "list" ? "secondary" : "ghost"}
         >
-          <List data-icon="inline-start" size={14} />
+          <List className="size-3.5" data-icon="inline-start" size={14} />
         </Button>
         <Button
           aria-label="网格视图"
-          className="size-7 p-0"
           onClick={() => {
             setViewMode("grid");
           }}
-          size="sm"
+          size="icon-sm"
           variant={viewMode === "grid" ? "secondary" : "ghost"}
         >
-          <LayoutGrid data-icon="inline-start" size={14} />
+          <LayoutGrid className="size-3.5" data-icon="inline-start" size={14} />
         </Button>
       </div>
     </div>

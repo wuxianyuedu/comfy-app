@@ -73,38 +73,24 @@ describe("Button 语义变体", () => {
 });
 
 /**
- * 纯图标按钮尺寸档的图标尺寸测试（ISSUE #6223）：
- * icon-sm / icon-lg 档必须显式指定内部图标尺寸，否则图标会偏心（继承默认 size-4 造成比例失调）。
- * icon-xs 档已有正确配置（size-3），此处顺带验证。
+ * 纯图标按钮的「居中」判据（ISSUE #6223）：图标偏心的根因不是 svg 尺寸，而是
+ * 文字档 size 里的 `has-data-[icon=inline-start]:pl-*` —— 纯图标按钮一旦沿用
+ * `size="sm"` 这类文字档、又给 svg 挂 `data-icon`（P81 要求），左侧就会被塞进
+ * 一段补偿文字间距的内边距，右侧没有 ⇒ 图标水平偏移。所以 icon-only 档必须
+ * 不带任何 `has-data-[icon…]` 内边距 hook（square 且左右对称）。
  */
-describe("Button 纯图标档的图标尺寸（ISSUE #6223）", () => {
-  it("icon-xs 档内部图标用 size-3（12px），与 24px 按钮比例协调", () => {
-    const cls = buttonVariants({ size: "icon-xs" });
-    expect(cls).toContain("size-6");
-    expect(cls).toContain("size-3");
+describe("Button 纯图标档不得带文字档的 inline-icon 内边距 hook（ISSUE #6223）", () => {
+  const ICON_ONLY_SIZES = ["icon", "icon-xs", "icon-sm", "icon-lg"] as const;
+  const TEXT_SIZES = ["default", "xs", "sm", "lg"] as const;
+
+  it.for(ICON_ONLY_SIZES)("%s 档没有 has-data-[icon…] 内边距 hook（纯图标天然对称）", (size) => {
+    expect(buttonVariants({ size })).not.toContain("has-data-[icon");
   });
 
-  it("icon-sm 档内部图标用 size-3.5（14px），与 28px 按钮比例协调", () => {
-    const cls = buttonVariants({ size: "icon-sm" });
-    expect(cls).toContain("size-7");
-    expect(cls).toContain("size-3.5");
-  });
-
-  it("icon-lg 档内部图标用 size-5（20px），与 36px 按钮比例协调", () => {
-    const cls = buttonVariants({ size: "icon-lg" });
-    expect(cls).toContain("size-9");
-    expect(cls).toContain("size-5");
-  });
-
-  it("纯图标档有对应的图标尺寸覆盖，不依赖默认 size-4（防止偏心）", () => {
-    const expectedIconSizes: Record<string, string> = {
-      "icon-xs": "size-3",
-      "icon-sm": "size-3.5",
-      "icon-lg": "size-5",
-    };
-    for (const size of ["icon-xs", "icon-sm", "icon-lg"] as const) {
-      const cls = buttonVariants({ size });
-      expect(cls, `${size} 档应包含对应的图标尺寸`).toContain(expectedIconSizes[size]);
-    }
-  });
+  it.for(TEXT_SIZES)(
+    "%s 档带 inline-icon 内边距 hook（icon+文字才需要，纯图标不得沿用）",
+    (size) => {
+      expect(buttonVariants({ size })).toContain("has-data-[icon");
+    },
+  );
 });

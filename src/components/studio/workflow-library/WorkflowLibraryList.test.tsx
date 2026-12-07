@@ -552,3 +552,27 @@ describe("批量选择（#5733）", () => {
     expect(onSelect).toHaveBeenCalledWith("wf-1");
   });
 });
+
+/**
+ * 纯图标视图切换按钮必须走 icon-only 档（ISSUE #6223）。
+ *
+ * 现场：两枚按钮曾是 `Button size="sm" className="size-7 p-0"` + `data-icon="inline-start"`，
+ * `size="sm"` 里的 `has-data-[icon=inline-start]:pl-1.5` 在 svg 挂 `data-icon`（P81 要求）
+ * 时只给**左侧**塞 6px ⇒ 图标水平偏右约 3px。`p-0` 压不住带 `has-data-` 前缀的条件类。
+ * 这里钉住「不带 inline-icon 内边距 hook + 方形 icon-sm」这条形状判据（浏览器像素读数
+ * 在 e2e/ui-kit-gallery.spec.ts 的纯图标档用例里）。
+ */
+describe("WorkflowLibraryList 纯图标视图切换按钮（ISSUE #6223）", () => {
+  it("列表 / 网格两枚走 icon-sm 方形档，不带文字档的 inline-icon 内边距 hook", () => {
+    renderList({ workflows: [row()] });
+
+    for (const name of ["列表视图", "网格视图"] as const) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className, `${name} 不得带 has-data-[icon…] 内边距 hook`).not.toContain(
+        "has-data-[icon",
+      );
+      expect(button.className, `${name} 应是 icon-sm 的方形档`).toContain("size-7");
+      expect(button.className, `${name} 不应再手写 p-0 补丁`).not.toContain("p-0");
+    }
+  });
+});

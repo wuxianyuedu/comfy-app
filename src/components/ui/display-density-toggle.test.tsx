@@ -71,4 +71,19 @@ describe("DisplayDensityToggle", () => {
     screen.getByRole("radio", { name: "列表视图" }).click();
     expect(onChange).toHaveBeenCalledWith("list");
   });
+
+  /* ISSUE #6223：两枚是**纯图标**按钮，必须走 icon-only 档 —— 沿用文字档
+   * （`Button size="default"`）会带进 `has-data-[icon=inline-start]:pl-2`，
+   * 在 svg 挂 `data-icon`（P81 要求）时只给左侧加 8px 内边距 ⇒ 图标偏心。
+   * 这里钉住「不带 inline-icon 内边距 hook + square」这条形状判据。 */
+  it("两枚纯图标按钮走 icon-only 档：无 inline-icon 内边距 hook、盒子为方形", () => {
+    renderToggle("grid");
+    for (const name of ["网格视图", "列表视图"] as const) {
+      const el = screen.getByRole("radio", { name });
+      expect(el.className, `${name} 不得带 has-data-[icon…] 内边距 hook`).not.toContain(
+        "has-data-[icon",
+      );
+      expect(el.className, `${name} 应是 icon-sm 的方形档`).toContain("size-7");
+    }
+  });
 });
