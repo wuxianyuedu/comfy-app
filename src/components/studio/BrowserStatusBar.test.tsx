@@ -26,6 +26,8 @@ const schemaSyncMock = vi.hoisted(() =>
     canPush: false,
   })),
 );
+/* 日志面板的计数可改：错误数 > 0 时按钮会出现数字徽标（#6181 的可访问名判据）。 */
+const logState = vi.hoisted(() => ({ error: 0, isOpen: false }));
 
 vi.mock("./hooks/use-comfy-readiness", () => ({
   useComfyReadiness: readinessMock,
@@ -48,7 +50,7 @@ vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
 vi.mock("./logs/LogProvider", () => ({
   useLogPanel: <T,>(
     selector: (state: { counts: { error: number }; isOpen: boolean; toggleOpen: () => void }) => T,
-  ) => selector({ isOpen: false, counts: { error: 0 }, toggleOpen: noop }),
+  ) => selector({ isOpen: logState.isOpen, counts: { error: logState.error }, toggleOpen: noop }),
 }));
 // 应用服务那一格的 controller 换成桩：判据本身在 ~/lib/dev-server-status
 // 有独立用例，这里只断言「状态栏把状态渲染成用户看得见的文案与色调」。
@@ -101,6 +103,8 @@ function noop() {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  logState.error = 0;
+  logState.isOpen = false;
 });
 
 const GIB = 1024 * 1024 * 1024;
@@ -292,6 +296,18 @@ describe("BrowserStatusBar 纯图标按钮的可访问名", () => {
     expect(trigger).toBeInTheDocument();
     /* 名字由 aria-label 给（可见文字仍为空）：换成只写 title 就守不住读屏这条路。 */
     expect(trigger.getAttribute("aria-label")).toMatch(/^日志面板/);
+    expect(trigger.getAttribute("aria-label")).not.toContain("条错误");
+  });
+
+  it("错误数 > 0 时可见计数徽标进入可访问名（#6181）", () => {
+    logState.error = 6;
+    renderBar(viewModel());
+
+    const trigger = screen.getByRole("button", { name: /日志面板 \(关\)，6 条错误/ });
+    expect(trigger).toBeInTheDocument();
+    /* 徽标「6」是这颗按钮唯一可见的文字：名字必须包含它，否则 Label in Name 不成立
+     * （axe label-content-name-mismatch）。 */
+    expect(trigger.textContent).toContain("6");
   });
 });
 
