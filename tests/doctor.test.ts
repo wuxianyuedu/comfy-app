@@ -38,6 +38,11 @@ import {
 } from "../scripts/doctor/doctor-checks.mjs";
 import { runPnpmSync } from "../scripts/launcher-core/shell.mjs";
 
+/** `JSON.parse` 返回 any；先落 unknown 再用守卫收窄，避免 no-unsafe-* 一片。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 describe("三态归一（`item` / `combineStates` / `countStates`）", () => {
   test("没见过的态一律落 unknown —— 不许被当成绿，也不许被当成缺", () => {
     expect(item({ id: "x", title: "t", state: "weird" }).state).toBe("unknown");
@@ -345,6 +350,24 @@ describe("pnpm 命令入口：内建 doctor 不得截获项目体检（#5899）"
     expect(explicitAlias.error).toBeNull();
     expect(explicitAlias.status).toBe(0);
     expect(explicitAlias.stdout).toContain("pnpm doctor:env            只读体检（默认）");
+  });
+
+  test("`--json` 的 stdout 只有一份可解析 JSON（#6272）", () => {
+    const got = runPnpmSync(["--silent", "doctor:env", "--json"], {
+      cwd: process.cwd(),
+      timeoutMs: 120_000,
+    });
+    expect(got.error).toBeNull();
+    /* 体检可能因本机环境退 1（缺项）；这里只钉 stdout 形态，不断言环境全绿。 */
+    const parsed: unknown = JSON.parse(got.stdout);
+    if (!isRecord(parsed)) {
+      throw new Error("doctor --json 的 stdout 不是 JSON 对象");
+    }
+    const doc = parsed;
+    expect(typeof doc.code).toBe("number");
+    expect(typeof doc.counts).toBe("object");
+    expect(Array.isArray(doc.items)).toBe(true);
+    expect(got.stdout).not.toContain(">>>");
   });
 });
 

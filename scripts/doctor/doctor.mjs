@@ -37,7 +37,10 @@
  *
  * 用法：
  *   pnpm doctor:env            只读体检（默认）
- *   pnpm doctor:env --json     机器读（`{ code, counts, items }`）
+ *   pnpm --silent doctor:env --json
+ *                              机器读（`{ code, counts, items }`；`--json` 自动关回显，
+ *                              pnpm 的 `$ node` banner 要靠 `--silent` 避开，或直接
+ *                              `node scripts/doctor/doctor.mjs --json`）
  *   pnpm doctor:env --fix      先把三件幂等的事做掉，再重新体检一遍
  *
  * 退出码：0 = 十项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。
@@ -164,6 +167,8 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
       "用法：\n" +
         "  pnpm doctor:env            只读体检（默认）\n" +
         "  pnpm doctor:env --json     机器读（code / counts / items）\n" +
+        "    机器读要 stdout 只有 JSON：用 `pnpm --silent doctor:env --json`\n" +
+        "    （或 `node scripts/doctor/doctor.mjs --json`）—— pnpm banner 不归本脚本管\n" +
         "  pnpm doctor:env --fix      先做三件幂等的事（接 hooks / env:init / comfy-cli venv），再体检\n" +
         "退出码：0 = 全 ok；1 = 有缺；2 = 有没量到或用法错\n",
     );
@@ -171,6 +176,12 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
   }
   const root = opts.root ?? ROOT;
   const json = argv.includes("--json");
+  /* 机器读只留 JSON：命令回显（`>>> pnpm -v`）默认走 stdout，会让 `JSON.parse(stdout)`
+   * 直接失败（#6272）。pnpm 自己那行 `$ node …` banner 由调用方用 `--silent` 或
+   * 直接 `node` 入口避开；工具能关的那一半在这里关掉。 */
+  if (json) {
+    process.env.COMFYAPP_ECHO_COMMANDS = "0";
+  }
 
   if (opts.fix ?? argv.includes("--fix")) {
     for (const action of FIX_ACTIONS) {

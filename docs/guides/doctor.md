@@ -1,7 +1,8 @@
 # 开发期环境体检：`pnpm doctor:env`
 
 > 回答一句话：**我这个检出全不全、能不能直接开工。**
-> 用法：`pnpm doctor:env`（只读）/ `pnpm doctor:env --json`（机器读）/ `pnpm doctor:env --fix`。
+> 用法：`pnpm doctor:env`（只读）/ `pnpm --silent doctor:env --json`（机器读；`--json` 会自动关掉 `>>>` 回显，pnpm 的 `$ node …` banner 要靠 `--silent`）/ `pnpm doctor:env --fix`。
+> 直接入口：`node scripts/doctor/doctor.mjs --json` 也只输出一份 JSON。
 > `pnpm run doctor` 是保留的兼容别名。**裸 `pnpm doctor` 是 pnpm 内建的安装环境诊断，不会运行本项目体检**（ISSUE #5899）。
 > Windows 双击：`tools\start\doctor.ps1`（`-Fix` 等价 `--fix`）。
 
