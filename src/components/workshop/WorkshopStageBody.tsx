@@ -21,6 +21,7 @@ import { StageHint } from "~/components/workshop/StageHint";
 import { DraftIntegrityHint } from "~/components/workshop/DraftIntegrityHint";
 import { Disclosure } from "~/components/ui/disclosure";
 import { StageFrame } from "~/components/workshop/StageFrame";
+import { StageShell } from "~/components/workshop/StageShell";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
 import { useMarkdownHtml } from "~/components/workshop/hooks/use-markdown-html";
 
@@ -429,17 +430,19 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
   return (
     <>
       {tab === "script" && (
-        <ScriptStage
-          meta={meta}
-          openScriptEditor={openScriptEditor}
-          scenes={scenes}
-          scriptDropZone={scriptDropZone}
-          scriptMarkdown={scriptMarkdown}
-          scriptPicker={scriptPicker}
-          scriptPreviewHtml={scriptPreviewHtml}
-          setMeta={setMeta}
-          setScriptMarkdown={setScriptMarkdown}
-        />
+        <StageShell>
+          <ScriptStage
+            meta={meta}
+            openScriptEditor={openScriptEditor}
+            scenes={scenes}
+            scriptDropZone={scriptDropZone}
+            scriptMarkdown={scriptMarkdown}
+            scriptPicker={scriptPicker}
+            scriptPreviewHtml={scriptPreviewHtml}
+            setMeta={setMeta}
+            setScriptMarkdown={setScriptMarkdown}
+          />
+        </StageShell>
       )}
 
       {/* ── Tab: Character ── */}
@@ -447,8 +450,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 不再套「角色工具」外层卡片：角色卡自己就是主从双栏，外层再包一层
-              只会形成双边框、并把标题层级压成「工具 → 设计」两级。 */}
-          <div className="mt-4 min-w-0">
+              只会形成双边框、并把标题层级压成「工具 → 设计」两级。容器形态由
+              `StageShell` 一处承重（ISSUE #6139），标题由段内组件自带。 */}
+          <StageShell>
             <StageBoundary label="角色工具">
               <LazyCharacterDesigner
                 characters={characters}
@@ -470,7 +474,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -479,7 +483,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 分镜自己就是主从双栏；「下一阶段」收进阶段头部，不再悬浮在卡片之间。 */}
-          <div className="mt-4 min-w-0">
+          <StageShell>
             <StageBoundary label="分镜工具">
               <LazyStoryboardPlanner
                 characters={characters}
@@ -498,7 +502,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -508,7 +512,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 生图阶段自带「工具栏 + 镜头板 + 检查器」；外层不再包卡、不再写第二份计数
               （统计在工具栏里与主操作同区）。 */}
-          <div className="mt-4 min-w-0">
+          <StageShell>
             <StageBoundary label="生图工具">
               <LazyShotStudio
                 characters={characters}
@@ -534,7 +538,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -542,12 +546,10 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "video" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-ink u-title">视频工具</h3>
-              {/* 片段进度只在正文报一次（VideoStudio 里那行，与主操作同区）；
-                  这里不再写第二份同一个数（#6108，照生图 stage 的先例）。 */}
-            </div>
+          {/* 此前这里是自包一张卡 + 自写标题；生图 stage 立下的「外层不再包卡」
+              现在由 `StageShell` 承重（ISSUE #6139），标题走壳的标题位 ——
+              VideoStudio 自己没有段级标题，这一格由壳给。 */}
+          <StageShell title="视频工具">
             <StageBoundary label="视频工具">
               <LazyVideoStudio
                 modelSelection={modelSelections.video ?? { mode: "", model: "" }}
@@ -570,7 +572,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 shots={shots}
               />
             </StageBoundary>
-          </section>
+          </StageShell>
         </>
       )}
 
@@ -578,7 +580,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "render" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
+          {/* 成片此前有卡无题（靠「忘了写」与视频对齐）；现在同样走壳、不包卡，
+              标题补进壳的标题位 —— FinalComposer 没有段级标题，这一格由壳给。 */}
+          <StageShell title="成片合成">
             <StageBoundary label="成片合成">
               <LazyFinalComposer
                 onComposeFilm={goToFilm}
@@ -595,7 +599,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 title={meta.title || "未命名项目"}
               />
             </StageBoundary>
-          </section>
+          </StageShell>
         </>
       )}
 
