@@ -27,7 +27,12 @@ function walk(dir: string): Array<string> {
 }
 
 /**
- * `data-slot` 的值集合。只认**字面量**写法（`data-slot="foo"`）——
+ * `data-slot` 的值集合。认**两种**真实来源：
+ *   ① `data-slot="foo"` 字面量；
+ *   ② Base UI `useRender` / `mergeProps` 的 `slot: "foo"` —— 它在运行期同样写成
+ *      `data-slot`（`sidebar-menu-button` / `sidebar-group-label` 就是这一形态，
+ *      DOM 里实测有这两个 slot）。只认 ① 会把这类组件误报成「源码里不存在」。
+ *
  * 动态拼出来的（`data-slot={name}`）本仓库没有这种形态，真出现了这条判据
  * 会因「查无此名」而红，那是正确形态的红（它在告诉你：口径变了）。
  */
@@ -36,7 +41,7 @@ export function collectDataSlots(): { files: number; slots: Set<string> } {
   const files = walk(SRC_DIR);
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(/data-slot="(?<slot>[^"]+)"/g)) {
+    for (const m of text.matchAll(/(?:data-slot="|slot:\s*")(?<slot>[^"]+)"/g)) {
       const slot = m.groups?.slot ?? "";
       if (slot !== "") {
         slots.add(slot);
