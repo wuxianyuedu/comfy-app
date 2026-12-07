@@ -37,7 +37,7 @@ import type { ProductionStage } from "~/lib/production/progress";
 import { errorMessage, errorText } from "~/lib/error-message";
 import { isProjectType, normalizeShotType, type Character, type Shot } from "~/lib/workshop/types";
 import { execImages } from "~/server/agent/run-images";
-import { execCharacterRefs } from "~/server/agent/run-character-refs";
+import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
 import { execCharacterRedo } from "~/server/agent/run-character-redo";
 import type { Production } from "~/server/db/schema";
 import { sleep } from "~/lib/with-timeout";
@@ -103,6 +103,9 @@ function actionLabel(action: RunAction): string {
     case "render_character_refs": {
       return "生成角色定妆照";
     }
+    case "render_character_three_views": {
+      return "生成角色三视图";
+    }
     case "plan_storyboard": {
       return "规划分镜";
     }
@@ -134,7 +137,8 @@ export function gateStageFor(action: RunAction): ProductionStage | null {
     }
     case "extract_characters":
     case "redo_character":
-    case "render_character_refs": {
+    case "render_character_refs":
+    case "render_character_three_views": {
       return "character";
     }
     case "plan_storyboard": {
@@ -685,6 +689,11 @@ async function advanceRunLoopOnce(
         case "render_character_refs": {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacterRefs(userId, projectId, run, row);
+          break;
+        }
+        case "render_character_three_views": {
+          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+          res = await execCharacterThreeViews(userId, projectId, run, row);
           break;
         }
         case "plan_storyboard": {

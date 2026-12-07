@@ -12,7 +12,11 @@ import { shotSizeFor } from "~/lib/film/film-size";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { appendRunStep, type ProductionRun } from "~/lib/production/run-types";
 import { withPortraitCandidate } from "~/lib/workshop/character-portrait";
-import { needsPerformance } from "~/lib/workshop/acting-reference";
+import {
+  needsPerformance,
+  needsThreeView,
+  threeViewPromptOf,
+} from "~/lib/workshop/acting-reference";
 import { generateActingReference } from "~/server/film/acting-reference";
 import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
 import type { Character } from "~/lib/workshop/types";
@@ -120,6 +124,81 @@ export async function execCharacterRefs(
     summary,
     run: appendRunStep(
       { ...run, characterRefsDone: true },
+      {
+        detail: summary,
+        kind: made.size === targets.length ? "info" : "warn",
+        ok: true,
+        ts: new Date().toISOString(),
+      },
+    ),
+  };
+}
+
+/**
+ * 角色三视图执行器（ISSUE #6264）：定妆照之后的一步，从每个角色的定妆照派生正/侧/背三视图，
+ * 回写 `threeViewUrl`。复用图类工作流（`synthesizeFirstFrame` 带定妆照作参考）。
+ * 单角色失败只记日志、不阻断；没配图类工作流则整步跳过。三视图随后经 `threeViewRefsOf`
+ * 回流进镜头生图参考（大角度变化锁身份）。
+ */
+export async function execCharacterThreeViews(
+  userId: string,
+  projectId: string,
+  run: ProductionRun,
+  row: Production,
+): Promise<CharacterRefsResult> {
+  if (!run.imageWorkflowId) {
+    return {
+      ok: true,
+      summary: "未配置图类工作流，跳过角色三视图",
+      run: { ...run, characterThreeViewsDone: true },
+    };
+  }
+  const characters = isCharacterArray(row.characters) ? row.characters : [];
+  const targets = characters.filter((character) => needsThreeView(character));
+  if (targets.length === 0) {
+    return { ok: true, summary: "角色三视图已齐", run: { ...run, characterThreeViewsDone: true } };
+  }
+
+  const made = new Map<string, string>();
+  for (const character of targets) {
+    const portrait = character.portraitUrl;
+    if (typeof portrait !== "string" || portrait === "") {
+      continue;
+    }
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一张图类工作流
+      const url = await synthesizeFirstFrame({
+        negative: buildCharacterNegative(character),
+        projectId,
+        prompt: threeViewPromptOf(character),
+        referenceImages: [portrait],
+        seed: randomSeed(),
+        size: shotSizeFor(),
+        userId,
+        workflowId: run.imageWorkflowId,
+      });
+      made.set(character.id, url);
+    } catch {
+      // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
+    }
+  }
+
+  await withProductionContentLock(projectId, async () => {
+    const fresh = await productionRepository.getForUser(userId, projectId);
+    const freshCharacters = isCharacterArray(fresh?.characters) ? fresh.characters : [];
+    const merged = freshCharacters.map((character) => {
+      const url = made.get(character.id);
+      return url === undefined ? character : { ...character, threeViewUrl: url };
+    });
+    await productionRepository.patchContent(userId, projectId, { characters: merged });
+  });
+
+  const summary = `角色三视图：${made.size}/${targets.length} 成功`;
+  return {
+    ok: true,
+    summary,
+    run: appendRunStep(
+      { ...run, characterThreeViewsDone: true },
       {
         detail: summary,
         kind: made.size === targets.length ? "info" : "warn",

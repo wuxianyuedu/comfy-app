@@ -98,6 +98,7 @@ describe("toRunView", () => {
       characterCount: 0,
       characters: [],
       portraitPendingCount: 0,
+      threeViewPendingCount: 0,
       shots: [],
       filmRendered: false,
       scriptHumanVerdict: null,
@@ -312,6 +313,39 @@ describe("planNextRunAction", () => {
     expect(planNextRunAction(withCharacter, run({ status: "running" }))).toEqual({
       kind: "plan_storyboard",
     });
+  });
+
+  it("角色三视图：定妆照齐了才插入这一步，已尝试 / 跳过 / 无图工作流都不再插入（#6264）", () => {
+    // 定妆照已齐（portraitPendingCount 0），但还有角色没三视图。
+    const withThreeViewPending = view({
+      characterCount: 1,
+      hasScript: true,
+      portraitPendingCount: 0,
+      shots: [{ approved: true, hasClip: false, hasImage: true, id: "a", rev: 1 }],
+      threeViewPendingCount: 1,
+    });
+    expect(
+      planNextRunAction(
+        withThreeViewPending,
+        run({ characterRefsDone: true, imageWorkflowId: "wf-img", status: "running" }),
+      ),
+    ).toEqual({ kind: "render_character_three_views" });
+    // 已尝试过这一步 ⇒ 不再插入。
+    expect(
+      planNextRunAction(
+        withThreeViewPending,
+        run({
+          characterRefsDone: true,
+          characterThreeViewsDone: true,
+          imageWorkflowId: "wf-img",
+          status: "running",
+        }),
+      ),
+    ).not.toEqual({ kind: "render_character_three_views" });
+    // 没配图类工作流 ⇒ 不插。
+    expect(
+      planNextRunAction(withThreeViewPending, run({ characterRefsDone: true, status: "running" })),
+    ).not.toEqual({ kind: "render_character_three_views" });
   });
 
   it("镜头级审批：未批准不进生图，全部未批准时温和等点头（#5216）", () => {
