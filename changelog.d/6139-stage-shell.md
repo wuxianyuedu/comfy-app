@@ -15,7 +15,7 @@
       **标题补进壳的标题位**（`成片合成`）—— FinalComposer 没有段级标题，这一格由壳给，
       是显式决定而不是「忘了写」；
     - 剧本：内容包进 `<StageShell>`（段内的拖拽投放区与内容卡不变，那些是剧本自己的版面）。
-  - 用例（`workshop-stage-shell.test.tsx`）：
+  - 用例（`WorkshopStageShell.test.tsx`）：
     - 源码扫描钉「六个互斥 stage 分支全部渲染 `<StageShell`」（逐段锚点判，漏一段点名到段）；
     - 钉「容器字面量只活在 StageShell.tsx 一处」（宿主里再出现 `<div className="mt-4 min-w-0">`
       或旧的有卡 section 字面量即红；`StageFallback` 骨架与剧本页内的内容卡合法共用同档形状，
