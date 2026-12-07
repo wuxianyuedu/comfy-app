@@ -23,7 +23,11 @@ export type StageFrameProps = {
 
 export function StageFrame({ actions, children, description, hint, step, title }: StageFrameProps) {
   return (
-    <div className="min-w-0">
+    /* `flex h-full min-h-0 flex-col`：工坊的内容区是一条「吃满剩余高度」的链
+       （`WorkshopPipeline` 的滚动层 → 网格 → 本帧 → 各段），段内那些要贴到窗口
+       底部的区块才拿得到确定的剩余高度。缺了它，本帧退成内容高度、`flex-1`
+       的下游全变成「按内容撑开」（ISSUE #6218 的现场）。 */
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
       {/* 头部一行回答三个问题：这是哪一步、还剩几步、下一步做什么。
           主操作与胶囊同排靠右，不悬浮在内容卡片之间。 */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">

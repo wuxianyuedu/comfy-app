@@ -34,16 +34,19 @@ export function StageShell({ card = false, children, count, title }: StageShellP
       {count}
     </div>
   ) : null;
+  /* 两条分支都吃满父级剩余高度（`flex-1` + `min-h-0`，与 `StageFrame` 同一个
+   * 高度链）：段内「贴到窗口底部」的区块需要一份确定的高度，退成内容高度时
+   * 它的 `flex-1` 只能按内容撑开（ISSUE #6218）。 */
   if (card) {
     return (
-      <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
+      <section className="border-border bg-surface mt-4 min-h-0 flex-1 rounded-2xl border p-5">
         {heading}
         {children}
       </section>
     );
   }
   return (
-    <div className="mt-4 min-w-0">
+    <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
       {heading}
       {children}
     </div>
