@@ -62,3 +62,61 @@ export function performanceRefsOf(
   }
   return [...urls];
 }
+
+/* ── 角色三视图（ISSUE #6264）：正/侧/背角度锚点，比单张正面定妆照更能扛大角度变化 ── */
+
+/** 三视图的固定约束：一张图里排正/侧/背全身，比例与设计细节跨视图一致。 */
+export const THREE_VIEW_CONSTRAINTS = [
+  "character turnaround sheet",
+  "front view, side view and back view arranged in one image",
+  "identical proportions, hairstyle, outfit and colors across all three views",
+  "neutral studio background, even lighting, full body visible",
+  "no text, labels or annotations",
+];
+
+/** 生成三视图用的提示词：角色身份描述 + 三视图约束。 */
+export function threeViewPromptOf(character: Character): string {
+  const identity = buildCharacterPrompt(character);
+  return [identity, ...THREE_VIEW_CONSTRAINTS].filter((part) => part !== "").join(", ");
+}
+
+/** 有定妆照、还没有三视图的角色才需要生成；脏值当没有（口径同 needsPerformance）。 */
+export function needsThreeView(character: {
+  portraitUrl?: unknown;
+  threeViewUrl?: unknown;
+}): boolean {
+  const portrait = character.portraitUrl;
+  const threeView = character.threeViewUrl;
+  return (
+    typeof portrait === "string" &&
+    portrait !== "" &&
+    !(typeof threeView === "string" && threeView !== "")
+  );
+}
+
+/** 按角色 id 收本镜可用的三视图地址（去重、只认字符串；外来 characters 逐字段收窄）。 */
+export function threeViewRefsOf(
+  characters: unknown,
+  characterIds: ReadonlyArray<string>,
+): Array<string> {
+  if (!Array.isArray(characters)) {
+    return [];
+  }
+  const ids = new Set(characterIds);
+  const urls = new Set<string>();
+  for (const item of characters) {
+    const rec = asRecord(item);
+    if (rec === null) {
+      continue;
+    }
+    const id = rec.id;
+    if (typeof id !== "string" || !ids.has(id)) {
+      continue;
+    }
+    const url = rec.threeViewUrl;
+    if (typeof url === "string" && url !== "") {
+      urls.add(url);
+    }
+  }
+  return [...urls];
+}
