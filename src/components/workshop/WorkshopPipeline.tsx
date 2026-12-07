@@ -103,7 +103,7 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
         {/* 整屏**一条**纵向滚动条收在这里。原先根上是 `min-h-screen`（在壳里等于
             又开一个视口高），调用点再包一层 `h-full overflow-y-auto` —— 两条滚动条
             叠着，内容一高就各滚各的。外框吃满父级、这一层自己滚，滚动条只剩一条。 */}
-        <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
           <WorkshopHeader
             health={controller.health}
             progressPct={controller.progressPct}
@@ -132,7 +132,10 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
             项目页内嵌（hideStageRail）时轨道由项目页左列表承担，收成两列。 */}
           <div
             className={cn(
-              "grid grid-cols-1 gap-5 p-6",
+              /* `min-h-0 flex-1`：内容区吃满滚动层的剩余高度（滚动层是 flex 列），
+                 三列里的阶段内容才拿得到「到底还剩多少高度」—— 段内那些贴到窗口
+                 底部的区块靠它定位（ISSUE #6218）。 */
+              "grid min-h-0 flex-1 grid-cols-1 gap-5 p-6",
               hideStageRail
                 ? focused
                   ? "lg:grid-cols-[1fr]"

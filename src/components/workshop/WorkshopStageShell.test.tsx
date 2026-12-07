@@ -44,7 +44,7 @@ describe("六个 stage 走同一个外壳件（ISSUE #6139）", () => {
       '<section className="border-border bg-surface mt-4 rounded-2xl border p-5">',
     );
     const shell = stripComments(readSource("StageShell.tsx"));
-    expect(shell).toContain('"mt-4 min-w-0"');
+    expect(shell).toContain('"mt-4 flex min-h-0 min-w-0 flex-1 flex-col"');
     expect(shell).toContain("rounded-2xl border p-5");
   });
 
@@ -62,7 +62,7 @@ describe("StageShell 渲染契约", () => {
     cleanup();
   });
 
-  it("缺省不包卡：容器是 `mt-4 min-w-0` 的 div，无标题行", () => {
+  it("缺省不包卡：容器是吃满剩余高度的 div，无标题行", () => {
     const { container } = render(
       <StageShell>
         <p>内容</p>
@@ -72,6 +72,10 @@ describe("StageShell 渲染契约", () => {
     expect(wrapper?.tagName).toBe("DIV");
     expect(wrapper?.className).toContain("mt-4");
     expect(wrapper?.className).toContain("min-w-0");
+    /* `flex-1` + `min-h-0`：段内「贴到窗口底部」的区块靠这条高度链拿确定高度
+     * （ISSUE #6218）。缺了它本件退成内容高度，下游 `flex-1` 全变成按内容撑开。 */
+    expect(wrapper?.className).toContain("flex-1");
+    expect(wrapper?.className).toContain("min-h-0");
     expect(wrapper?.className).not.toContain("rounded-2xl");
     expect(screen.getByText("内容")).toBeTruthy();
   });

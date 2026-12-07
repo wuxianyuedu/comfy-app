@@ -155,9 +155,12 @@ function ScriptStage({
 
   return (
     <div
-      className={[scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : ""].join(
-        " ",
-      )}
+      /* 吃满段内剩余高度（父级 `StageShell` 已给 `flex-1`）：剧本卡片要一路
+         撑到内容区底边，内层正文区才用得上 `flex-1`（ISSUE #6218）。 */
+      className={[
+        "flex min-h-0 flex-1 flex-col",
+        scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : "",
+      ].join(" ")}
       onDragEnter={scriptDropZone.onDragEnter}
       onDragLeave={scriptDropZone.onDragLeave}
       onDragOver={scriptDropZone.onDragOver}
@@ -173,13 +176,16 @@ function ScriptStage({
         </p>
       )}
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {hasScript ? (
             /* ── 已有剧本内容：阅读版心 + 固定工具栏 ── */
             <section
               aria-label="剧本内容"
-              className="border-border bg-surface flex min-w-0 flex-col rounded-2xl border"
+              /* `h-full` + `min-h-0`：外层 `div.min-w-0` 是网格项、被拉满列高，
+                 卡片跟着吃满，正文区才能用 `flex-1` 一路撑到内容区底部；
+                 `min-h-0` 是 flex 子项被允许缩到内容以下的那个前提。 */
+              className="border-border bg-surface flex h-full min-h-0 min-w-0 flex-col rounded-2xl border"
               ref={scriptSectionRef}
               tabIndex={-1}
             >
@@ -208,10 +214,16 @@ function ScriptStage({
                 </div>
               </div>
               {/* 阅读版心：正文行宽收在 70~76 字符，长剧本也按「一页纸」居中，
-                  不再横向铺满整屏（行宽过宽会明显降低阅读速度）。 */}
-              <div
-                className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 max-h-[calc(100vh-19rem)] min-h-80 overflow-y-auto p-6`}
-              >
+                  不再横向铺满整屏（行宽过宽会明显降低阅读速度）。
+
+                  高度走 `flex-1`（父级 `section` 是 `flex-col`）而不是
+                  `max-h-[calc(100vh-19rem)]`：那个魔法数取的是「一屏减去顶栏 / 段头 /
+                  工具栏」的总和，短剧本不溢出时滚动条就停在文字末尾、离窗口底部还剩
+                  一大截（ISSUE #6218 的现场）。改成吃满剩余高度 —— 卡片底边贴着
+                  内容区底边，滚动条因此贴到窗口底部；剧本比一屏长时代滚动条仍照旧
+                  出现。`min-h-80` 保住空 / 短剧本时的最小阅读高度（不必再加
+                  `min-h-0`：`min-h-*` 是同一个属性，后者会把这 20rem 的最小高度盖掉）。 */}
+              <div className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 min-h-80 flex-1 p-6`}>
                 <div
                   className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
                   dangerouslySetInnerHTML={{
@@ -428,7 +440,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
   } = props;
 
   return (
-    <>
+    /* 段容器也吃满：`StageFrame` 之下到各段之间若退成内容高度，
+       段内「贴到窗口底部」的区块就只剩内容高度可用（ISSUE #6218）。 */
+    <div className="flex min-h-0 flex-1 flex-col">
       {tab === "script" && (
         <StageShell>
           <ScriptStage
@@ -615,7 +629,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
           />
         </StageBoundary>
       )}
-    </>
+    </div>
   );
 }
 
