@@ -1,10 +1,11 @@
-// Next 的「往 AGENTS.md 写托管块」契约（ISSUE #3669 的 16.5 续章）。
+// Next 的「往 AGENTS.md 写托管块」契约（ISSUE #3669；升级提醒见 ISSUE #6247）。
 //
-// 背景：Next 16 起 `next dev` 会往仓库根的 AGENTS.md 追加托管块；16.5 又把
-// `experimental.agentUpgrade` 的默认改成 `'security'`（config-shared.js），于是
-// dev / build 再追加一块 `nextjs-agent-upgrade`（升级提醒委托给代理）。本仓
-// AGENTS.md 是协作规范本体且已入库 ⇒ 这两处都会被写成与工作无关的稳定脏改动，
-// 且「要不要升级依赖」的决策权会被挪到 Next 的提示里。配置必须显式关闭两者。
+// 背景：Next 16 起 `next dev` 会往仓库根的 AGENTS.md 维护三段托管内容，各自独立开关：
+//   · `agentRules`（默认 true）——「This is NOT the Next.js you know」整段；
+//   · `agentUpgrade`（16.5 起默认 `'security'`）—— 升级提醒工作流说明；
+//   · `agentFeedback`（默认 false）—— 让代理向 Next 回传反馈。
+// 本仓：`agentRules` / `agentFeedback` 关闭（规范文件不该被 Next 写规则或让它代发反馈），
+// `agentUpgrade` 取 `'security'`（只在安全公告命中时打断 dev，CI 不查公告）。
 //
 // 判据用源码文本（与 `next-config-turbopack-cache.test.ts` 同一套风格）：import
 // next.config.js 会连带执行 env 推导与 CI 槽分支，超出本契约要守护的范围。
@@ -14,21 +15,37 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "..");
 
-describe("next.config.js 不许 Next 往 AGENTS.md 写块（ISSUE #3669 / Next 16.5）", () => {
-  it("显式关闭 agentRules 与 agentUpgrade（16.5 的 agentUpgrade 默认是 'security'）", () => {
+/** 配置里 `agentUpgrade` 赋值的右侧（去掉引号与行尾逗号）。 */
+function agentUpgradeValue(): string {
+  const source = readFileSync(path.join(ROOT, "next.config.js"), "utf8");
+  const m = /\bagentUpgrade\s*:\s*(?<rhs>[^\n]+)/u.exec(source);
+  expect(m?.groups?.rhs, "next.config.js 里找不到 agentUpgrade 的赋值").toBeTruthy();
+  return (m?.groups?.rhs ?? "")
+    .trim()
+    .replace(/,$/u, "")
+    .trim()
+    .replaceAll(/^["']|["']$/gu, "");
+}
+
+describe("next.config.js 的 AGENTS.md 托管块契约（ISSUE #3669 / #6247）", () => {
+  it("agentRules 关闭；agentUpgrade 取允许的提醒档（security / latest / experimental-future）", () => {
     const source = readFileSync(path.join(ROOT, "next.config.js"), "utf8");
     expect(source).toMatch(/\bagentRules\s*:\s*false\b/u);
-    expect(source).toMatch(/\bagentUpgrade\s*:\s*false\b/u);
+    expect(["security", "latest", "experimental-future"]).toContain(agentUpgradeValue());
   });
 
-  it("AGENTS.md 里没有任何 Next 托管块（dev / build 不许写规范文件）", () => {
+  it("AGENTS.md 只允许 nextjs-agent-upgrade 一块托管内容（rules / feedback 不许出现）", () => {
     const agents = readFileSync(path.join(ROOT, "AGENTS.md"), "utf8");
-    for (const marker of [
-      "nextjs-agent-rules",
-      "nextjs-agent-upgrade",
+    expect(agents, "agentRules: false 仍被写进了 AGENTS.md").not.toContain("nextjs-agent-rules");
+    expect(agents, "agentFeedback 未开启却被写进了 AGENTS.md").not.toContain(
       "nextjs-agent-feedback",
-    ] as const) {
-      expect(agents, `AGENTS.md 里出现了 Next 托管块 ${marker}`).not.toContain(marker);
-    }
+    );
+    /* upgrade 块由 `next dev` 写：允许存在，但必须成对（半块 = 被手工改坏）。 */
+    const begins = agents.split("<!-- BEGIN:nextjs-agent-upgrade -->").length - 1;
+    const ends = agents.split("<!-- END:nextjs-agent-upgrade -->").length - 1;
+    expect(
+      begins,
+      `AGENTS.md 里 nextjs-agent-upgrade 块不成对（BEGIN ${begins} / END ${ends}）`,
+    ).toBe(ends);
   });
 });
