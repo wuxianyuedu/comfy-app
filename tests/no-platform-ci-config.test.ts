@@ -2170,6 +2170,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(script).toContain("exit 2");
     expect(script).toContain("exit 0");
     expect(script).toContain("exit 1");
+    /* #6240：回调自己念出「我该挂在哪笔预合并 sha 上」（`target_check=bound|other-sha`）——
+     * 回读格按 sha 归户判断「这条不是我跑的」时，第一个被怀疑的对象就是这一条；
+     * 日志自己先说清楚，比事后去猜绑错了没有便宜得多。 */
+    expect(script).toContain("${CNB_PULL_REQUEST_MERGE_SHA:-}");
+    expect(script).toContain("target_check=");
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
     /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
