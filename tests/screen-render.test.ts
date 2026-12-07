@@ -210,8 +210,8 @@ describe("导航计划：清单里每一屏都有且只有一种到达方式", (
     expect(plan.navLabel).toBe("模型");
     expect(plan.railLabel).toBeNull();
     expect(plan.open).toBeNull();
-    // 侧栏「项目」是折叠分组的标题（点了不导航）：「所有项目」那一屏走分组里的「查看全部」。
-    expect(planFor({ id: "works", kind: "view", label: "项目" }).navLabel).toBe("查看全部");
+    // 侧栏「项目」分组头行兼作「所有项目」视图的入口（ISSUE #6232）。
+    expect(planFor({ id: "works", kind: "view", label: "项目" }).navLabel).toBe("项目");
   });
 
   it("项目级视图：先进项目，再点左侧列表里的那一项", () => {
