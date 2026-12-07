@@ -504,20 +504,28 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     §12.20），编排层一次也不代写标题与正文（§13.10.12）。汇报骨架的第五节形状见
     `scripts/platform/session-report.mjs`，口径见 §13.10.9 末段与 §13.10.14。
 
-30. **并行 worktree 的落点：仓内 `.worktrees/` 或系统临时目录，唯独不许 `.git/` 下**
-    （ISSUE #2935 / §13.6.2）：`git worktree add` 的目标路径只有两种合法落点 ——
-    仓库根的 `.worktrees/`（已入 `.gitignore`，检出内容不进库）或系统临时目录
-    （`mkdtempSync(join(tmpdir(), …))`，`scripts/gates/base-check.mjs` 与
-    `tests/helpers/probe-worktree.ts` 的既有做法）。**禁止落在 `.git/` 下**：Vite/vitest
-    的 `server.fs.deny` 默认含 `**/.git/**`，落在那下面的检出里 DOM 档用例在模块加载期
-    就被 deny，报错是 "Cannot find module" 族、指不到真实原因；且 `.git/` 是 git 自己的
-    簿记目录，不是放工作树的地方。**worktree 里也不许放指向主检出的 junction / symlink**
-    （尤其 `node_modules`，ISSUE #4058 现场）：`git worktree remove` 的删除会沿链接递归
-    进目标，把主检出的依赖整棵删空（实测 `ls node_modules` = 0 项、三条门禁命令全部
-    `Command not found`，只能 `pnpm install --frozen-lockfile` 重装）；共享依赖每树自装，
-    删 worktree 前先拆链。**这条有契约判据**：`tests/worktree-location.test.ts`
-    扫全仓 `worktree add` 调用点，落点表达式带 `.git` 路径分量（或 git 目录解析器）即红，
-    正/负控在场，并钉住在册调用点不许消失。
+30. **并行 worktree 的落点：功能 worktree 统一仓内 `.worktrees/`，完成当次清理，不许 `.git/` 下**
+    （ISSUE #2935 / #6261 / §13.6.2）：`git worktree add` 的落点分两类 ——
+    **功能 worktree**（为某张单并行开发的那一份）统一落仓库根 `.worktrees/<名>`
+    （已入 `.gitignore`，检出内容不进库），不再拿系统临时目录做功能落点；
+    **自动化探针的一次性快照**（`scripts/gates/base-check.mjs`、
+    `tests/helpers/probe-worktree.ts`）仍可落系统临时目录
+    （`mkdtempSync(join(tmpdir(), …))`），它们各有「跑完即删 / `--keep` 保留」的生命周期。
+    **清理是完成条件，不是可选项**：PR 合并 / 关闭 / 放弃后，当次从主检出执行
+    `pnpm worktree:remove .worktrees/<名>`（它先摘 `node_modules` 链接再注销 worktree）→
+    `git worktree prune`。顺序必须**先摘 worktree、再删分支**：分支被另一棵 worktree
+    检出时 `git branch -D` 会失败，`pnpm ship --clean-branch` 那一跳也一样。
+    建树入口 `pnpm worktree:add` 已只收 `.worktrees/` 下的落点（ISSUE #6261）。
+    **禁止落在 `.git/` 下**：Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，
+    落在那下面的检出里 DOM 档用例在模块加载期就被 deny，报错是 "Cannot find module" 族、
+    指不到真实原因；且 `.git/` 是 git 自己的簿记目录，不是放工作树的地方。
+    **worktree 里也不许放指向主检出的 junction / symlink**（尤其 `node_modules`，
+    ISSUE #4058 现场）：`git worktree remove` 的删除会沿链接递归进目标，把主检出的依赖
+    整棵删空（实测 `ls node_modules` = 0 项、三条门禁命令全部 `Command not found`，
+    只能 `pnpm install --frozen-lockfile` 重装）；共享依赖每树自装，删 worktree 前先拆链。
+    **这条有契约判据**：`tests/worktree-location.test.ts` 扫全仓 `worktree add` 调用点，
+    落点表达式带 `.git` 路径分量（或 git 目录解析器）即红；功能 worktree 的落点必须指向
+    `.worktrees/`（探针快照的临时目录不在此列），正/负控在场，并钉住在册调用点不许消失。
 
 31. **UI 改动改完要截图、在诉求单（Issue）里回复**（ISSUE #3630 / §13.12）：改了用户
     看得见的界面（组件 / 样式 / 布局 / 交互 / 文案位置 / 暗色与主题），交付时**必须**附上

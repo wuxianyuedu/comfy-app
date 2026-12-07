@@ -1,7 +1,9 @@
 /**
- * worktree 落点契约（ISSUE #2935 / AGENTS 硬规则 30 / §13.6.2）：只许仓内 `.worktrees/` 或系统临时目录；
- * 落 `.git/` 下会被 Vite/vitest 的 `server.fs.deny` 在加载期挡成 "Cannot find module" 族（#2935 现场），
- * 且那是 git 自己的簿记目录。本文件扫文本（import 图追不到），登记在固定结构清单；被禁形状的夹具一律拼接写出。
+ * worktree 落点契约（ISSUE #2935 / #6261 / AGENTS 硬规则 30 / §13.6.2）：
+ * 功能 worktree 统一仓内 `.worktrees/`；自动化探针的一次性快照可用系统临时目录；
+ * 两类都不许落 `.git/` 下（会被 Vite/vitest 的 `server.fs.deny` 在加载期挡成
+ * "Cannot find module" 族，且那是 git 自己的簿记目录）。本文件扫文本（import 图追不到），
+ * 登记在固定结构清单；被禁形状的夹具一律拼接写出。
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -111,7 +113,7 @@ describe("worktree 落点契约（#2935 / 硬规则 30）", () => {
     ).toEqual([]);
   });
 
-  it("正控：`.worktrees/` 与系统临时目录落点不误伤（既有实现就是这么做的）", () => {
+  it("正控：`.worktrees/` 与探针临时目录落点不误伤（两类各守自己的生命周期）", () => {
     const benign = [
       'git(["worktree", "add", ".worktrees/probe-x", "HEAD"]);',
       'git("worktree add .worktrees/probe HEAD");',
@@ -121,8 +123,36 @@ describe("worktree 落点契约（#2935 / 硬规则 30）", () => {
     const wrong = benign.filter((src) => flagsGitDir(src));
     expect(
       wrong,
-      "这几条被误伤了 —— 仓内 `.worktrees/` 与系统临时目录都是合法落点，" +
-        "把它们一起拦下会让人绕开判据（口径：临时目录或 `.worktrees/` 均可，唯独不许 `.git/`）。",
+      "这几条被误伤了 —— 功能 worktree 的 `.worktrees/` 与自动化探针的临时目录都是合法落点，" +
+        "把它们一起拦下会让人绕开判据（口径：功能落 `.worktrees/`，探针快照可临时目录，唯独不许 `.git/`）。",
+    ).toEqual([]);
+  });
+
+  /**
+   * 功能 worktree 的落点（#6261）：探针文件之外出现 `worktree add` 时，落点表达式必须
+   * 指向 `.worktrees/`。探针文件（base-check / probe-worktree）是自动化的一次性快照，
+   * 各自有「跑完即删」的生命周期，继续允许系统临时目录。
+   */
+  it("scripts/ 下的功能 worktree 调用点（探针 / 入口工具之外）落点必须指向 `.worktrees/`", () => {
+    const PROBE_WORKTREE_FILES = new Set(["scripts/gates/base-check.mjs"]);
+    /* 建树入口本身直接调 git，但落点由 `checkWorktreeLocation()` 判 —— 它的用例在
+     * `tests/worktree-add.test.ts`，这里只钉住这层排除不是静默的。 */
+    const LOCATION_GUARDED_FILES = new Set(["scripts/devtools/worktree-add.mjs"]);
+    expect(
+      readFileSync(join(REPO_ROOT, "scripts/devtools/worktree-add.mjs"), "utf8"),
+      "worktree-add.mjs 不再调用 checkWorktreeLocation —— 那这层排除就成了静默放行",
+    ).toContain("checkWorktreeLocation(");
+    const offenders = collectCallSites()
+      /* 用例里的临时树是自动化探针（`tests/**` 自己跑完即删），不在「功能落点」这一格；
+       * 这一格判的是 `scripts/` 下将来新增的功能入口。 */
+      .filter((site) => site.rel.startsWith("scripts/"))
+      .filter((site) => !PROBE_WORKTREE_FILES.has(site.rel))
+      .filter((site) => !LOCATION_GUARDED_FILES.has(site.rel))
+      .filter((site) => !site.window.includes(".worktrees"))
+      .map((site) => `  · ${site.rel}: ${site.window.trim()}`);
+    expect(
+      offenders,
+      `这些 worktree 调用点没有把功能 worktree 落到 \`.worktrees/\` —— 系统临时目录只留给自动化探针的一次性快照（跑完即删 / --keep 保留），人做功能统一落仓内 \`.worktrees/<名>\`（#6261 / 硬规则 30）：\n${offenders.join("\n")}`,
     ).toEqual([]);
   });
 
