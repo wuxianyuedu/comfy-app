@@ -409,6 +409,12 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   run "品牌浅底用法(结构性表面不得用品牌色当面)" node scripts/gates/brand-soft-surface-uses.cjs --staged
   run "选中态形状(选中用框不用品牌底)" node scripts/gates/selection-tone-uses.cjs --staged
   run "内联样式注入" node scripts/gates/check-inline-style.cjs --staged
+  # `cn()` 静默丢类（ISSUE #6230，规范 16 §16.2.3.3）：`<Button className="…">` 里
+  # 同维度写了两个档时，尾风合并按**冲突组**留一个、另一个消失 —— 不报错、不警告，
+  # 只有盯渲染结果才看得出来（`text-2xs` 被基类的 `text-sm` 顶掉就是这一形）。
+  # 对照面取自 `button.tsx` 自己那份 `cva` 表（逐变体），`cn` 取仓库装的那一份：
+  # 两边任一取不到都退 2（没有结论，不是「没有违规」）。纯读文件、零网络、零子进程。
+  run "cn() 静默丢类" node scripts/gates/check-cn-lost-classes.cjs --staged
   run "跨文件重复块" node scripts/gates/check-code-duplication.cjs --staged
   run "模块循环依赖(硬闸)" node scripts/gates/check-circular-deps.cjs --staged
   # ── 第三批挪进 D0 的判据（#5830）──────────────────────────────────────
