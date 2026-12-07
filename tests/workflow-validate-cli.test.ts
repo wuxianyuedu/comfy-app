@@ -2,9 +2,10 @@
  * 工作流 JSON 离线校验 CLI（ISSUE #5411）：判据纯函数 + 命令出口。
  * 判据只有一份，命令层只做读文件 / 打印 / 定退出码 —— 这里两层都钉。
  */
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -472,5 +473,65 @@ describe("批量 / 目录模式（#5429）", () => {
     } finally {
       cleanup();
     }
+  });
+
+  it("--json 下目录级三态也是 JSON 文档（#6270）", async () => {
+    const { dir, cleanup } = tempDir();
+    try {
+      const empty = capture();
+      expect(await runValidationBatch({ dir, json: true, log: empty.log })).toBe(2);
+      const emptyDoc = parseObject(empty.lines.join("\n"));
+      expect(emptyDoc.dir).toBe(dir);
+      expect(emptyDoc.fatal).toEqual(expect.objectContaining({ code: "NO_JSON_FILES" }));
+      expect(emptyDoc.files).toEqual([]);
+      expect(emptyDoc.summary).toEqual({ failed: 0, passed: 0, total: 0 });
+
+      const missing = capture();
+      expect(
+        await runValidationBatch({ dir: join(dir, "nope"), json: true, log: missing.log }),
+      ).toBe(2);
+      expect(parseObject(missing.lines.join("\n")).fatal).toEqual(
+        expect.objectContaining({ code: "DIR_NOT_FOUND" }),
+      );
+
+      const notDir = join(dir, "plain.json");
+      writeFileSync(notDir, JSON.stringify(raw()));
+      const file = capture();
+      expect(await runValidationBatch({ dir: notDir, json: true, log: file.log })).toBe(2);
+      expect(parseObject(file.lines.join("\n")).fatal).toEqual(
+        expect.objectContaining({ code: "NOT_DIRECTORY" }),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+const ROOT = resolve(import.meta.dirname, "..");
+
+/** 真起一次 CLI（`--import tsx` 的入口与 `pnpm workflow:validate` 同一条）。 */
+function runCli(args: Array<string>) {
+  return spawnSync(
+    process.execPath,
+    ["--import", "tsx", join(ROOT, "scripts/devtools/workflow-validate.mjs"), ...args],
+    { cwd: ROOT, encoding: "utf8", timeout: 60_000 },
+  );
+}
+
+describe("workflow:validate CLI 出口（#6270）", () => {
+  it("--help / -h 打印用法并退 0，不再把旗标当路径", () => {
+    for (const flag of ["--help", "-h"]) {
+      const got = runCli([flag]);
+      expect(got.status, got.stderr).toBe(0);
+      expect(got.stdout).toContain("用法：pnpm workflow:validate");
+      expect(got.stderr).not.toContain("目录不存在");
+    }
+  });
+
+  it("未知旗标退 2 并点名，不再落成「目录不存在」", () => {
+    const got = runCli(["--jsno", "nope.json"]);
+    expect(got.status).toBe(2);
+    expect(got.stderr).toContain("不认识的参数：--jsno");
+    expect(got.stderr).not.toContain("目录不存在");
   });
 });

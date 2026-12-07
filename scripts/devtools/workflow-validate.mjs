@@ -8,7 +8,8 @@
  * CLI 不重抄一份（#5428）。没量到 object_info 时落「没量到」，不判「都齐」，
  * 也不因此变红。
  *
- * 用法：`pnpm workflow:validate <file.json> [--json] [--comfy-url <url>]`
+ * 用法：`pnpm workflow:validate <file.json | dir> [--json] [--recursive] [--comfy-url <url>]`
+ *   `--help` / `-h` 打印用法；未知旗标退 2，不再当路径。
  * 退出码：0 = 无 error（warning 只提示）；1 = 有 error；2 = 用法错 / 读不到文件 / JSON 解析失败。
  */
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -139,6 +140,9 @@ export function runValidation({
  * 批量/目录模式（#5429）：只做遍历与汇总，判据仍走 `runValidation`。
  * 目录不存在 / 没有 JSON 文件都退 2 并说清是哪种，不静默冒充通过。
  *
+ * `--json` 下这三个**目录级前置失败**也必须是 JSON 文档（#6270）：
+ * 文件级的 `JSON_PARSE` / `IO_READ` 已在 #5903 修好，目录级此前仍打人读中文行。
+ *
  * @param {{ dir: string, json?: boolean, recursive?: boolean, log?: (s: string) => void, objectInfoKeys?: ReadonlySet<string> | null, uiOnlyTypes?: ReadonlySet<string>, objectInfoStatus?: string, readText?: (file: string) => Promise<string> }} opts
  * @returns {Promise<number>}
  */
@@ -152,22 +156,44 @@ export async function runValidationBatch({
   objectInfoStatus = "未启用",
   readText = async (file) => String(await readFile(file, "utf8")),
 }) {
+  /**
+   * 目录级前置失败：人读仍是原句；`--json` 落一份机器可读文档（#6270）。
+   * @param {"DIR_NOT_FOUND" | "NOT_DIRECTORY" | "NO_JSON_FILES"} code
+   * @param {string} message
+   * @returns {number}
+   */
+  const fatalBatch = (code, message) => {
+    if (json) {
+      log(
+        JSON.stringify(
+          {
+            dir,
+            files: [],
+            fatal: { code, message },
+            summary: { failed: 0, passed: 0, total: 0 },
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      log(`[workflow:validate] ${message}`);
+    }
+    return 2;
+  };
   /** @type {import("node:fs").Stats} */
   let statResult;
   try {
     statResult = await statOf(dir);
   } catch {
-    log(`[workflow:validate] 目录不存在或读不到：${dir}`);
-    return 2;
+    return fatalBatch("DIR_NOT_FOUND", `目录不存在或读不到：${dir}`);
   }
   if (!statResult.isDirectory()) {
-    log(`[workflow:validate] 不是目录：${dir}`);
-    return 2;
+    return fatalBatch("NOT_DIRECTORY", `不是目录：${dir}`);
   }
   const files = await listJsonFiles(dir, recursive);
   if (files.length === 0) {
-    log(`[workflow:validate] 目录下没有 JSON 文件：${dir}`);
-    return 2;
+    return fatalBatch("NO_JSON_FILES", `目录下没有 JSON 文件：${dir}`);
   }
   /** @type {Array<{ file: string, code: number, report: import("../lib/workflow-validate.mjs").Report | null, fatal: FatalResult | null }>} */
   const results = await Promise.all(
@@ -325,8 +351,18 @@ async function prepareOnline(comfyUrl) {
 
 /** @param {string[]} argv */
 async function main(argv) {
+  const usage =
+    "用法：pnpm workflow:validate <file.json | dir> [--json] [--recursive] [--comfy-url <url>]\n" +
+    "  离线校验 ComfyUI RAW 工作流；给了 --comfy-url 才补节点类存在性判据。\n" +
+    "  退出码：0 全过 · 1 有错误 · 2 用法错 / 读不到文件 / 目录里没有 JSON。\n" +
+    "  --help / -h 打印本说明。\n";
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(usage);
+    return 0;
+  }
   const json = argv.includes("--json");
   const recursive = argv.includes("--recursive");
+  const knownFlags = new Set(["--json", "--recursive", "--comfy-url"]);
   /** @type {string | null} */
   let comfyUrl = null;
   /** @type {string[]} */
@@ -342,7 +378,7 @@ async function main(argv) {
     if (arg === "--comfy-url") {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("-")) {
-        process.stderr.write("--comfy-url 缺少取值\n");
+        process.stderr.write(`--comfy-url 缺少取值\n${usage}`);
         return 2;
       }
       comfyUrl = value;
@@ -350,15 +386,14 @@ async function main(argv) {
       continue;
     }
     if (arg.startsWith("-")) {
-      positional.push(arg);
+      if (!knownFlags.has(arg)) {
+        process.stderr.write(`[workflow:validate] 不认识的参数：${arg}\n${usage}`);
+        return 2;
+      }
       continue;
     }
     positional.push(arg);
   }
-  const usage =
-    "用法：pnpm workflow:validate <file.json | dir> [--json] [--recursive] [--comfy-url <url>]\n" +
-    "  离线校验 ComfyUI RAW 工作流；给了 --comfy-url 才补节点类存在性判据。\n" +
-    "  退出码：0 全过 · 1 有错误 · 2 用法错 / 读不到文件 / 目录里没有 JSON。\n";
   if (positional.length !== 1) {
     process.stderr.write(usage);
     return 2;
