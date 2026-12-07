@@ -1,8 +1,10 @@
 // 「对比」页签的同名变体切换（#5634）：目标不再让用户手输 id，而是把
 // 磁盘 / 官方 / 云端的同名版本横排成可点选的 chip。
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 
 import { WorkflowDiffTab } from "./WorkflowDiffTab";
@@ -73,5 +75,37 @@ describe("WorkflowDiffTab 同名变体", () => {
     expect(screen.getByText(/\+ - link-B/)).toBeInTheDocument();
     /* 未改动的整段标题不再摊开（只作为折叠计数出现）。 */
     expect(screen.queryByText(/# Guide/)).toBeNull();
+  });
+
+  it("改动节点显示标题 / 类型 / id，并可展开 git 风格文件 diff（#6227）", async () => {
+    const before = {
+      nodes: [
+        { id: "28", type: "MarkdownNote", title: "提示词", inputs: [], widgets_values: ["a"] },
+      ],
+    };
+    const after = {
+      nodes: [
+        { id: "28", type: "MarkdownNote", title: "提示词 v2", inputs: [], widgets_values: ["b"] },
+      ],
+    };
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson(before, after)}
+        error={null}
+        fileDiff={diffWorkflowFiles(before, after)}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+
+    expect(screen.getAllByText(/提示词 v2/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/#28/)).toBeInTheDocument();
+    expect(screen.getByText(/参数 1 项 · 连线 0 处/)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+    expect(screen.getByText(/@@ -\d+,\d+ \+\d+,\d+ @@/)).toBeInTheDocument();
   });
 });

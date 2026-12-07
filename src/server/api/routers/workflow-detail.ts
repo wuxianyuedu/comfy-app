@@ -9,6 +9,7 @@ import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { workflowOriginOf } from "~/lib/workflow/workflow-list-types";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
 
 export const workflowDetailProcedures = {
@@ -77,7 +78,7 @@ export const workflowDetailProcedures = {
         target = defaultVariant === undefined ? null : (byId.get(defaultVariant.id) ?? null);
       }
       if (target === null) {
-        return { diff: null, target: null, variants };
+        return { diff: null, fileDiff: null, target: null, variants };
       }
       return {
         target: {
@@ -87,6 +88,7 @@ export const workflowDetailProcedures = {
         },
         variants,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
+        fileDiff: diffWorkflowFiles(self.rawJson, target.rawJson),
       };
     }),
 
