@@ -297,6 +297,34 @@ export function buildWorkshopMcpServer(): McpServer {
   );
 
   server.registerTool(
+    "workshop_preview_script_impact",
+    {
+      title: "预览剧本改动影响面",
+      description:
+        "只读：给定新剧本 Markdown，回答「哪些镜头会受影响」——replanShotIds（需重规划，所在场景实质变/增删场景/改类型基调）、reimageShotIds（仅重出图，角色外观变）、untouchedShotIds（含已定稿，绝不牵连）、tier（none/character/scene/structural）。不写库、不起生成。用于决定「仅重规划受影响镜」还是「全量重拆」。",
+      inputSchema: {
+        sessionId: z.string(),
+        markdown: z.string().describe("拟改成的新剧本 Markdown"),
+      },
+    },
+    async (args) => json(await orchestrator.previewScriptImpact(args.sessionId, args.markdown)),
+  );
+
+  server.registerTool(
+    "workshop_apply_script_impact",
+    {
+      title: "按影响面选择性重生成",
+      description:
+        "把剧本改动落成选择性重生成：受影响镜头标 stale 并重指向新场景（按标题匹配），未受影响镜头（含已定稿）原样返回、绝不重算；随后生图/生视频批量按 stale 挑重跑目标。写回新剧本与场景。返回同 preview 的影响面结论。",
+      inputSchema: {
+        sessionId: z.string(),
+        markdown: z.string().describe("改成的新剧本 Markdown"),
+      },
+    },
+    async (args) => json(await orchestrator.applyScriptImpact(args.sessionId, args.markdown)),
+  );
+
+  server.registerTool(
     "workshop_set_storyboard",
     {
       title: "写入分镜",

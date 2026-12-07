@@ -285,3 +285,123 @@ describe("generateImage 按生效表折算宽高（ISSUE #3972）", () => {
     expect(payload?.size).toBe("1280x720");
   });
 });
+
+/* ── 剧本改动 → 受影响镜头选择性重生成（ISSUE #6263）──────────────────
+ * 判的是接线：preview 只读给出影响面、apply 把受影响镜标 stale + 重指向新场景，
+ * 且未受影响镜（含已定稿）绝不被牵连。四档语义本体在 script-impact.test.ts 判，
+ * 这里只钉「读状态 / 重解析 / 写回」这一段真把结论落对了。 */
+describe("剧本改动影响面接线（ISSUE #6263）", () => {
+  const OLD_SCRIPT = `# 场景1 · 天台(黄昏)
+Δ 小满爬上天台。
+V1 小满：你是谁？
+
+# 场景2 · 出租屋(夜晚)
+Δ 小满回到屋里。
+V2 小满：今天真奇怪。`;
+
+  // 只动场景1 的正文；场景2 逐字不变。
+  const NEW_SCRIPT = `# 场景1 · 天台(黄昏)
+Δ 小满激动地冲上天台，风吹乱头发。
+V1 小满：我们谈谈未来。
+
+# 场景2 · 出租屋(夜晚)
+Δ 小满回到屋里。
+V2 小满：今天真奇怪。`;
+
+  /** 用 setScript 走确定性解析拿到真实 sceneId，再手工挂两镜（一镜在场景1、一镜已定稿在场景2）。 */
+  async function seedTwoScenesTwoShots(id: string) {
+    await orchestrator.setScript(id, OLD_SCRIPT);
+    const state = store.get(id)!;
+    const scene1 = state.scenes.find((s) => s.heading.includes("天台"))!;
+    const scene2 = state.scenes.find((s) => s.heading.includes("出租屋"))!;
+    state.shots = [
+      {
+        id: "shot_1",
+        index: 1,
+        sceneId: scene1.id,
+        sceneHeading: scene1.heading,
+        shotType: "medium",
+        description: "小满上天台",
+        characterIds: [],
+        prompt: "旧提示词1",
+        negativePrompt: "",
+        params: {},
+        status: "done",
+        imageUrl: "/api/generated/shot_1.png",
+      },
+      {
+        id: "shot_2",
+        index: 2,
+        sceneId: scene2.id,
+        sceneHeading: scene2.heading,
+        shotType: "wide",
+        description: "小满回屋",
+        characterIds: [],
+        prompt: "旧提示词2",
+        negativePrompt: "",
+        params: {},
+        status: "done",
+        imageUrl: "/api/generated/shot_2.png",
+        approved: true,
+      },
+    ];
+    store.set(id, state);
+  }
+
+  it("preview：改场景1 → 场景1 的镜进 replan、场景2 已定稿镜 untouched；不落任何写", async () => {
+    const id = await orchestrator.createSession({ idea: "impact-preview-6263" });
+    await seedTwoScenesTwoShots(id);
+    const before = structuredClone(store.get(id)!);
+
+    const impact = await orchestrator.previewScriptImpact(id, NEW_SCRIPT);
+
+    expect(impact.tier).toBe("scene");
+    expect(impact.replanShotIds).toEqual(["shot_1"]);
+    expect(impact.untouchedShotIds).toEqual(["shot_2"]);
+    // 只读：状态一个字都没变。
+    expect(store.get(id)).toEqual(before);
+  });
+
+  it("apply：受影响镜标 stale + 重指向新场景；未受影响镜（含已定稿）原样、绝不重算", async () => {
+    const id = await orchestrator.createSession({ idea: "impact-apply-6263" });
+    await seedTwoScenesTwoShots(id);
+    const oldScene1Id = store.get(id)!.scenes.find((s) => s.heading.includes("天台"))!.id;
+
+    const impact = await orchestrator.applyScriptImpact(id, NEW_SCRIPT);
+    expect(impact.replanShotIds).toEqual(["shot_1"]);
+
+    const after = store.get(id)!;
+    const shot1 = after.shots.find((s) => s.id === "shot_1")!;
+    const shot2 = after.shots.find((s) => s.id === "shot_2")!;
+    // 受影响镜：标 stale、sceneId 重指向新解析出的场景1（旧 id 已随重解析失效）。
+    expect(shot1.status).toBe("stale");
+    expect(shot1.sceneId).not.toBe(oldScene1Id);
+    expect(shot1.sceneId).toBe(after.scenes.find((s) => s.heading.includes("天台"))!.id);
+    // 未受影响镜：状态、产物、批准位、提示词全部原样（绝不被牵连重算）。
+    expect(shot2.status).toBe("done");
+    expect(shot2.imageUrl).toBe("/api/generated/shot_2.png");
+    expect(shot2.approved).toBe(true);
+    expect(shot2.prompt).toBe("旧提示词2");
+    // 剧本正文确实写回。
+    expect(after.meta.scriptMarkdown).toBe(NEW_SCRIPT);
+  });
+
+  it("apply：纯标点 / 空白改动 → 零镜被标 stale（不牵连，正文照常更新）", async () => {
+    const id = await orchestrator.createSession({ idea: "impact-none-6263" });
+    await seedTwoScenesTwoShots(id);
+    const punctuationOnly = NEW_SCRIPT.replace("你是谁", "你是谁。").replace(
+      "冲上天台",
+      "冲上天台 ",
+    );
+    // 场景2 逐字不变；场景1 相对 OLD 仍是实质改动，这里改用「相对当前(OLD)只动标点」的脚本。
+    const typoOnly = OLD_SCRIPT.replace("爬上天台", "爬上天台。");
+
+    const impact = await orchestrator.applyScriptImpact(id, typoOnly);
+    expect(impact.tier).toBe("none");
+    expect(impact.replanShotIds).toEqual([]);
+    expect(impact.reimageShotIds).toEqual([]);
+    const after = store.get(id)!;
+    expect(after.shots.every((s) => s.status === "done")).toBe(true);
+    expect(punctuationOnly).toBeTruthy();
+  });
+});

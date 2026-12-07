@@ -6,10 +6,12 @@
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
+import { analyzeScriptImpact } from "~/lib/workshop/script-impact";
 import {
   buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
+  matchSceneByHeading,
   mergeCharacterDrafts,
   parseExtractedCharacters,
   parseExtractedShots,
@@ -290,6 +292,76 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
 
 export function setScript(id: string, markdown: string, parse = true) {
   return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
+}
+
+/* ── 剧本改动 → 受影响镜头的选择性重生成（ISSUE #6263）────────────────
+ *
+ * 现状 `buildStoryboard(force=true)` 是全量重拆：改一个字也重出整张镜头表、覆盖已定稿的镜。
+ * 下面两函数把「改了哪里 → 哪些镜受影响」接进来：
+ *   · `previewScriptImpact`：只读，回答「若把剧本改成 newMarkdown，哪些镜要重规划 / 只重出图 /
+ *     不动、整体哪一档」。界面 / MCP 据此给「仅重规划 N 镜 / 全量重规划」的选择，不落任何写。
+ *   · `applyScriptImpact`：把影响面落到状态——受影响镜重指向新场景（按标题匹配，因为
+ *     重解析会换 sceneId）+ 标 `stale`，未受影响镜**原样返回、绝不重算**（不牵连已定稿）。
+ *     之后生图 / 生视频批量按 `stale` 挑重跑目标（既有逐镜幂等闸跳过非 stale 的 done 镜）。
+ * 判据本体在纯函数 `~/lib/workshop/script-impact`（四档 + 逐镜归类），本层只做「读状态 /
+ * 重解析 / 写回」的接线。 */
+
+function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
+  return parseIdeaToScenes(markdown, {
+    title: meta.title,
+    type: meta.type,
+    tone: meta.tone,
+    logline: meta.logline,
+  });
+}
+
+/** 只读预览：把剧本改成 newMarkdown 会波及哪些镜（不写库、不起生成）。 */
+export async function previewScriptImpact(id: string, newMarkdown: string) {
+  const { state } = await load(id);
+  const newScenes = parseScenesFor(state.meta, newMarkdown);
+  const impact = analyzeScriptImpact({
+    // setScript 只换正文，不动类型 / 基调 ⇒ metaChanged 恒 false；结构性由场景数变化触发。
+    newCharacters: state.characters,
+    newScenes,
+    oldCharacters: state.characters,
+    oldScenes: state.scenes,
+    shots: state.shots,
+  });
+  return impact;
+}
+
+async function applyScriptImpactImpl(id: string, newMarkdown: string) {
+  const { state, baseline } = await load(id);
+  const newScenes = parseScenesFor(state.meta, newMarkdown);
+  const impact = analyzeScriptImpact({
+    newCharacters: state.characters,
+    newScenes,
+    oldCharacters: state.characters,
+    oldScenes: state.scenes,
+    shots: state.shots,
+  });
+  const affected = new Set([...impact.replanShotIds, ...impact.reimageShotIds]);
+  /* 只对受影响镜重算：未受影响镜（含已定稿）原样返回，绝不进 rebuildShotPrompts——
+   * 否则「重算」会重写它们的 prompt 对象，把「不牵连」变成「全量重算」。 */
+  const affectedShots = state.shots.filter((shot) => affected.has(shot.id));
+  const repointed = affectedShots.map((shot) => {
+    const newScene = matchSceneByHeading(shot.sceneHeading, newScenes);
+    return { ...shot, sceneId: newScene?.id ?? shot.sceneId, status: "stale" as const };
+  });
+  const rebuilt = new Map(
+    rebuildShotPrompts(repointed, newScenes, state.characters).map((s) => [s.id, s]),
+  );
+  state.shots = state.shots.map((shot) => rebuilt.get(shot.id) ?? shot);
+  state.meta = { ...state.meta, scriptMarkdown: newMarkdown };
+  state.scenes = newScenes;
+  state.stage = advancePipelineStage(state.stage, "storyboard");
+  await repo.updateState(id, state, baseline);
+  return impact;
+}
+
+/** 落地影响面：受影响镜标 stale + 重指向新场景，未受影响镜不动。返回影响面结论。 */
+export function applyScriptImpact(id: string, newMarkdown: string) {
+  return sessionMutationMutex.run(id, () => applyScriptImpactImpl(id, newMarkdown));
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────
