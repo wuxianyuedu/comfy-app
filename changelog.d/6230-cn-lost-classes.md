@@ -22,3 +22,16 @@
   `cva()` 的**最后一个实参**，合并序列里排在基串 / 变体 / 尺寸之后，同组时赢的是调用处。
   这条位置**必须留在原处**：改回 `cn(className, buttonVariants(…))` 会让视图层几十处
   `text-2xs` / `px-2` 一类覆盖整片失效，且不报错 —— 新判据守的就是这一格。
+
+## Fixed
+
+- **判据自己的 `stripComments` 换成共享件（#6230）** —— 新判据落地时顺手抄了一份
+  「剥注释」小机，`tests/strip-comments-single-source.test.ts`（§12.18 复用优先）当场
+  红：名字面台账之外又多一份副本。改成读 `tests/helpers/strip-comments.ts` 那一份 ——
+  它是 TS + ESM，而门禁是纯 CJS、调用点又是同步的，所以判据自己用 Node 的同步 ESM
+  加载钩子（`resolve` 短接 `file://`、`load` 把 `module-typescript` 那一档交回默认
+  loader）读一次，读完注销；读不到 ⇒ 退 2（没有结论，不是「没有违规」）。
+- **同批补齐登记**：新判据进 D0 后，两处「应然清单」跟着点账 ——
+  `scripts/base-check/declared-hook-steps.mjs`（D0 名单，`tests/commit-gate-tier.test.ts`
+  双向对账）与 `tests/doc-check-hook-wiring.test.ts` 的 `FORM_PREPASS`（D0 成员与顺序）；
+  门禁自测夹具补拷 `tests/helpers/strip-comments.ts`（判据按仓库相对路径读它）。

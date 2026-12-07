@@ -64,6 +64,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { registerHooks } = require("node:module");
+const { pathToFileURL } = require("node:url");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
@@ -77,6 +79,71 @@ const SCAN_DIRS = ["src/components", "src/app"];
 const BUTTON_PATH = "src/components/ui/button.tsx";
 /** 需要走两跳的 `buttonVariants` 别名（同一份实现，两种落点）。 */
 const BUTTON_TAGS = ["Button", "ButtonLink"];
+
+/* ── 剥注释：唯一实现在 `tests/helpers/strip-comments.ts`（§12.18） ──────
+ *
+ * 本脚本要先剥注释再找 `cva(` / 类串（注释里正当会写到这两个形状，不剥会读出
+ * 一张空表）。**不再自己抄一份**：那是名字面台账之外的第二份副本，
+ * `tests/strip-comments-single-source.test.ts` 会当场红（§12.18 复用优先）。
+ *
+ * 为什么不能用 `require` / 顶层 `await import()`：那份实现是 TS + ESM，
+ * `require()` 不认 `export` 与类型注解，而 `await` 会把整份门禁变成异步 ——
+ * 调用点（`readCvaStrings` / 扫描循环）全是同步的。
+ *
+ * 所以本脚本**按 Node 的同步 ESM 钩子自己读一次**：`resolve` 把 `file://` 短接成
+ * URL（`require()` 收到路径串认不出说明符），`load` 把 `module-typescript` 那一档
+ * 显式交回 Node 自己的默认 loader（它认类型注解，只是 `require()` 这条路不上报这一档）
+ * —— 源码解析一次也不在本脚本里重写。钩子只服务这一个 import、读完立刻注销，
+ * 之后没有别的模块经过它。
+ *
+ * 读不到 / 导出缺失 ⇒ `null` ⇒ `main()` 退 2（没有结论，不是「没有违规」）。
+ * 也刻意不在模块加载期崩：顶层异常会把「判不了」这条路一起堵死，读者只看得到
+ * 一句 module not found。
+ */
+const STRIP_COMMENTS_PATH = path.join(ROOT, "tests/helpers/strip-comments.ts");
+
+/**
+ * 同步读一个 TS / ESM 模块，回它的命名空间（读不到回 `null`）。
+ *
+ * @param {string} absPath 目标文件绝对路径
+ * @returns {Record<string, unknown> | null}
+ */
+function importTsModule(absPath) {
+  try {
+    if (!fs.existsSync(absPath)) {
+      return null;
+    }
+    const url = pathToFileURL(absPath).href;
+    const hooks = registerHooks({
+      resolve(specifier, context, nextResolve) {
+        return specifier.startsWith("file:")
+          ? { url: specifier, shortCircuit: true }
+          : nextResolve(specifier, context);
+      },
+      load(href, context, nextLoad) {
+        return nextLoad(
+          href,
+          context.format === "module-typescript"
+            ? { ...context, format: "module-typescript" }
+            : context,
+        );
+      },
+    });
+    try {
+      return require(url);
+    } finally {
+      hooks.deregister();
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** 顶层只取一次：它不随输入变，重复走一遍加载钩子只是白花时间。 */
+const sharedStripComments = (() => {
+  const mod = importTsModule(STRIP_COMMENTS_PATH);
+  return mod && typeof mod.stripComments === "function" ? mod.stripComments : null;
+})();
 
 /* ── `cn()` 本体的取用 ────────────────────────────────────────────────── */
 
@@ -123,7 +190,7 @@ function readCvaStrings(text) {
   /* 先剥注释再找 `cva(` —— 文件头与函数注释里会写到这个形状（解释口径时躲不开），
    * 不剥的话 `indexOf` 会命中注释里那一个、读出一张空表（实测：`readButtonBases`
    * 返回 null，判据答「判不了」）。 */
-  const code = stripComments(text);
+  const code = sharedStripComments(text);
   const cvaAt = code.indexOf("cva(");
   if (cvaAt === -1) {
     return null;
@@ -170,7 +237,7 @@ function readCvaStrings(text) {
 function readVariantNames(text) {
   /* 先剥注释：变体表的条目之间夹着大段说明，里面既有引号串也有逗号 ——
    * 不剥的话 `primary-solid` 那一档会连同它的引号串一起被跳过（实测少认两档）。 */
-  const src = stripComments(text);
+  const src = sharedStripComments(text);
   const at = src.indexOf("variant: {");
   if (at === -1) {
     return [];
@@ -290,54 +357,6 @@ function variantSegment(text, variant) {
 }
 
 /* ── 采集：视图里的类串片段 ─────────────────────────────────────────── */
-
-/** 剥 `//` 与块注释（保留换行）。注释里写的类串是说明，不是实现。 */
-function stripComments(src) {
-  let out = "";
-  let i = 0;
-  let inBlock = false;
-  let inLine = false;
-  while (i < src.length) {
-    const ch = src[i];
-    const nx = src[i + 1];
-    if (inLine) {
-      if (ch === "\n") {
-        inLine = false;
-        out += "\n";
-      } else {
-        out += " ";
-      }
-      i += 1;
-      continue;
-    }
-    if (inBlock) {
-      if (ch === "*" && nx === "/") {
-        inBlock = false;
-        out += "  ";
-        i += 2;
-        continue;
-      }
-      out += ch === "\n" ? "\n" : " ";
-      i += 1;
-      continue;
-    }
-    if (ch === "/" && nx === "/") {
-      inLine = true;
-      out += "  ";
-      i += 2;
-      continue;
-    }
-    if (ch === "/" && nx === "*") {
-      inBlock = true;
-      out += "  ";
-      i += 2;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
 
 /** 从 `from` 处的引号起吃掉一整串（模板串要吃平衡的 `${…}`），返回结束下标。 */
 function skipString(src, from) {
@@ -706,6 +725,13 @@ function main() {
     );
     process.exit(2);
   }
+  if (!sharedStripComments) {
+    console.error(
+      "[cn-lost-classes] 判不了：取不到 `tests/helpers/strip-comments.ts` 的 `stripComments`。\n" +
+        "  剥注释是这条判据的前置（注释里也有 `cva(` 与类串），取不到就没有对照面 —— 不是「没有违规」。",
+    );
+    process.exit(2);
+  }
   const bases = readButtonBases();
   if (!bases || bases.size === 0) {
     console.error(
@@ -717,7 +743,7 @@ function main() {
 
   const findings = [];
   for (const rel of SCAN_DIRS.flatMap((d) => walk(d))) {
-    const text = stripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+    const text = sharedStripComments(fs.readFileSync(path.join(ROOT, rel), "utf8"));
     /** 记一条命中：`at` 是这一段类串在文件里的起点，行号按它算。 */
     const push = (row) =>
       findings.push({

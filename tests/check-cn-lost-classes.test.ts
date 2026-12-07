@@ -21,6 +21,8 @@ const { test, expect } = defineGateRepo({
     /* 基元与它的实现都按相对路径读/解析，这里给沙箱一份**真源**。 */
     { from: "src/components/ui/button.tsx", to: "src/components/ui/button.tsx" },
     { from: "src/lib/utils.ts", to: "src/lib/utils.ts" },
+    /* 剥注释走共享件（§12.18）：判据按仓库相对路径读它，沙箱里少这一份就答「判不了」。 */
+    { from: "tests/helpers/strip-comments.ts", to: "tests/helpers/strip-comments.ts" },
   ],
   files: {
     /* `loadCn()` 要求 `src/lib/utils.ts` **原样转出** `cn` —— 拷真源正是这个形状。 */
