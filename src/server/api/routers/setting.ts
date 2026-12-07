@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve as resolvePath, relative as relativePath } from "node:path";
 
 import { z } from "zod";
@@ -39,7 +38,7 @@ import {
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 import { isHttpUrl } from "~/lib/url-scheme";
 import { revealPathInFileManager } from "~/lib/shell/reveal-path";
-import { resolveDownloadDir } from "~/lib/shell/download-path";
+import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
 import { CPU_LIMIT_MODES } from "~/lib/comfyui/cpu-limit";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import type { DataLocationRunFormat } from "~/lib/data-location/data-locations";
@@ -292,8 +291,8 @@ export const settingRouter = createTRPCRouter({
    *
    *  `exists` 如实回答：目录还没被建过时（新装系统、从没下过东西）不替用户创建，
    *  前端据此把「打开下载目录」换成一句「还没有下载目录」，而不是点开一个报错。 */
-  downloadDir: authedProcedure.query(() => {
-    const dir = resolveDownloadDir({ xdgUserDirs: readXdgUserDirs() }).path;
+  downloadDir: authedProcedure.query(async () => {
+    const dir = (await resolveDownloadDirAsync()).path;
     if (dir === null) {
       return { exists: false, ok: false, path: null };
     }
@@ -308,7 +307,7 @@ export const settingRouter = createTRPCRouter({
    *  路径，服务端自己算出下载目录再把它交出去 —— 请求方连「开哪个目录」都决定
    *  不了，可控面比 `revealPath` 小，不是又开了一道「执行任意路径」的门。 */
   revealDownloadDir: authedProcedure.mutation(async () => {
-    const dir = resolveDownloadDir({ xdgUserDirs: readXdgUserDirs() }).path;
+    const dir = (await resolveDownloadDirAsync()).path;
     if (dir === null) {
       return { detail: "这台机器上没有可访问的下载目录（拿不到用户目录）", ok: false };
     }
@@ -397,21 +396,6 @@ function diskDownloadProbe(dir: string): (candidate: string) => boolean {
       return false;
     }
   };
-}
-
-/** 读 Linux 桌面环境的下载目录配置（`~/.config/user-dirs.dirs`）；其它平台不读。
- *
- * 读不到就回 null —— 「没有这条配置」与「配置里没写下载目录」在
- * `resolveDownloadDir` 里同归「默认 `~/Downloads`」，不必在这里区分。 */
-function readXdgUserDirs(): string | null {
-  if (process.platform !== "linux") {
-    return null;
-  }
-  try {
-    return readFileSync(resolvePath(homedir(), ".config", "user-dirs.dirs"), "utf8");
-  } catch {
-    return null;
-  }
 }
 
 function projectScopedProbe(): (candidate: string) => boolean {
