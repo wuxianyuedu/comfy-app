@@ -452,6 +452,12 @@ describe("setting 的状态读与进程动作", () => {
     expect(studioOpenMock).toHaveBeenCalledTimes(1);
   });
 
+  it("comfyStop：force 只在显式传入时透传，普通关闭不携带强制标记", async () => {
+    const caller = createCaller(makeCtx());
+    await caller.comfyStop({ force: true });
+    expect(stopComfyMock).toHaveBeenCalledWith({ force: true });
+  });
+
   it("comfyFree：运行中委托 freeComfyMemory（unload_models 恒 true，freeMemory 透传）", async () => {
     freeMemoryMock.mockResolvedValueOnce({ ok: true, detail: "已卸载模型并释放执行缓存" });
     const res = await createCaller(makeCtx()).comfyFree({ freeMemory: true });
