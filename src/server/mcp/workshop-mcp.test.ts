@@ -41,6 +41,18 @@ const orchestrator = vi.hoisted(() => ({
     return [{ id: "c1" }];
   }),
   buildStoryboard: vi.fn(() => ({ shotCount: 1 })),
+  previewScriptImpact: vi.fn(() => ({
+    replanShotIds: [],
+    reimageShotIds: [],
+    untouchedShotIds: [],
+    tier: "none",
+  })),
+  applyScriptImpact: vi.fn(() => ({
+    replanShotIds: ["s1"],
+    reimageShotIds: [],
+    untouchedShotIds: [],
+    tier: "scene",
+  })),
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {
     seen.shots = list;
     return [{ id: "s1" }];
@@ -112,6 +124,8 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
     characters: [{ id: "c1", name: "阿明", styleTags: "皮克斯" }],
   },
   workshop_build_storyboard: SESSION,
+  workshop_preview_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
+  workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_set_storyboard: {
     ...SESSION,
     shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
@@ -142,6 +156,8 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_extract_characters: "extractCharacters",
   workshop_set_characters: "setCharacters",
   workshop_build_storyboard: "buildStoryboard",
+  workshop_preview_script_impact: "previewScriptImpact",
+  workshop_apply_script_impact: "applyScriptImpact",
   workshop_set_storyboard: "setStoryboard",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
@@ -209,7 +225,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(20);
+    expect(names.length).toBe(22);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
