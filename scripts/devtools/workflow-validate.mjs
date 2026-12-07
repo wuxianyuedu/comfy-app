@@ -430,8 +430,29 @@ async function main(argv) {
   let text;
   try {
     text = String(await readFile(target, "utf8"));
-  } catch {
-    process.stderr.write(`[workflow:validate] 读不到文件：${target}\n`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    if (json) {
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            file: target,
+            fatal: "文件读取失败",
+            issues: [
+              {
+                level: "error",
+                code: "IO_READ",
+                message: `读不到文件：${target}（${detail}）`,
+              },
+            ],
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    } else {
+      process.stderr.write(`[workflow:validate] 读不到文件：${target}\n`);
+    }
     return 2;
   }
   return runValidation({ file: target, json, text, ...online });
