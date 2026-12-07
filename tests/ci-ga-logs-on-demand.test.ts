@@ -112,6 +112,25 @@ describe("② 请求体：只带非空 inputs，复用 dispatchRequest", () => {
     expect(resolveOnDemandContext(BASE_ENV)).toMatchObject({ mergeSha: "", ok: true });
   });
 
+  /* ISSUE #6189：`head_sha` 空串会覆盖 GA 的缺省 ⇒ 那一跑 checkout 到默认分支 HEAD，
+   * 与要核的 PR 那一笔无关。本机点名的那一枚（预合并 sha）在镜像仓里一定检得出来。 */
+  it("只有 GA_LOG_MERGE_SHA 时，head_sha 回落到它（不落到空串）", () => {
+    const c = resolveOnDemandContext({
+      ...BASE_ENV,
+      CNB_COMMIT: "",
+      GA_LOG_MERGE_SHA: "a".repeat(40),
+    });
+    expect(c).toMatchObject({ headSha: "a".repeat(40), mergeSha: "a".repeat(40), ok: true });
+    /* 显式给了 GA_LOG_HEAD_SHA 就听它的（顺序不变）。 */
+    expect(
+      resolveOnDemandContext({
+        ...BASE_ENV,
+        GA_LOG_HEAD_SHA: "b".repeat(40),
+        GA_LOG_MERGE_SHA: "a".repeat(40),
+      }),
+    ).toMatchObject({ headSha: "b".repeat(40) });
+  });
+
   it("dry-run：不发网络，请求体带 inputs 且不含令牌", async () => {
     const { out, log } = lines();
     const code = await main({
