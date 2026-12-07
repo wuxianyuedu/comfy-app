@@ -5,6 +5,12 @@
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 import { advancePipelineStage } from "~/lib/workshop/types";
+import {
+  estimateRunCost,
+  type CostUnitPrices,
+  type RunEstimate,
+} from "~/lib/production/cost-ledger";
+import { REVIEW_MAX_RETRY } from "~/lib/production/run-types";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import { analyzeScriptImpact } from "~/lib/workshop/script-impact";
 import {
@@ -196,6 +202,47 @@ export async function listSessions() {
 
 export function getSession(id: string) {
   return repo.getSession(id);
+}
+
+/**
+ * 执行前预估（ISSUE #6265，只读）：按当前镜头数投影「这一集大概要跑多少次生成」，
+ * 用与事后归集**同一把尺**（`estimateRunCost` 共享 `priceCounts`）折成费用。
+ * 不写库、不起生成。每次生成的 GPU 秒 / API 次数由调用方给（本机 ComfyUI 档传 `localOnly`
+ * ⇒ 费用如实落 null + 「本机 GPU，无按次成本」，不冒充 0 元 远端价）。
+ * 生图次数含 gacha/reprompt 上界（`REVIEW_MAX_RETRY`，与自主 run 的收敛上限同口径）。
+ */
+export async function estimateRun(
+  id: string,
+  opts: {
+    apiCallsPerGeneration: number;
+    gpuSecondsPerImage: number;
+    gpuSecondsPerVideo: number;
+    localOnly?: boolean;
+    prices: CostUnitPrices;
+  },
+): Promise<{
+  estimate: RunEstimate;
+  imageGenerations: number;
+  shotCount: number;
+  videoGenerations: number;
+}> {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  const shotCount = state.shots.length;
+  // 每镜至少一张图；不合格最多再抽 REVIEW_MAX_RETRY 次 → 生图次数上界。
+  const imageGenerations = shotCount * (1 + REVIEW_MAX_RETRY);
+  const videoGenerations = shotCount;
+  const gpuSeconds =
+    imageGenerations * Math.max(opts.gpuSecondsPerImage, 0) +
+    videoGenerations * Math.max(opts.gpuSecondsPerVideo, 0);
+  const apiCalls = (imageGenerations + videoGenerations) * Math.max(opts.apiCallsPerGeneration, 0);
+  const estimate = estimateRunCost(
+    { apiCalls, gpuSeconds, localOnly: opts.localOnly === true },
+    opts.prices,
+  );
+  return { estimate, imageGenerations, shotCount, videoGenerations };
 }
 
 export async function deleteSession(id: string) {
