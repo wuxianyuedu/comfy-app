@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { diffWorkflowFiles } from "./workflow-file-diff";
+import { diffWorkflowFiles, splitWorkflowFileHunks } from "./workflow-file-diff";
 
 const base = {
   last_node_id: 2,
@@ -39,6 +39,11 @@ describe("diffWorkflowFiles", () => {
     expect(removed?.text).toContain("20");
     expect(added?.text).toContain("30");
     expect(hunk.lines.some((line) => line.kind === "context")).toBe(true);
+    /* #6246：hunk 带归属节点、能拆成左右分栏行。 */
+    expect(hunk.nodes).toEqual([{ id: "1", title: "采样", type: "KSampler" }]);
+    const rows = splitWorkflowFileHunks(d.hunks);
+    expect(rows[0]).toMatchObject({ kind: "hunk", nodes: hunk.nodes });
+    expect(rows.some((row) => row.kind === "changed")).toBe(true);
   });
 
   it("相距很远的两处改动 → 多个 hunk（不是把中间整段摊开）", () => {
@@ -69,6 +74,38 @@ describe("diffWorkflowFiles", () => {
     const fromText = diffWorkflowFiles(JSON.stringify(base), JSON.stringify(after));
     const fromObject = diffWorkflowFiles(base, after);
     expect(fromText.hunks.map((h) => h.header)).toEqual(fromObject.hunks.map((h) => h.header));
+  });
+
+  it("不在节点内的 hunk 标顶层字段（#6246）", () => {
+    const before = { ...structuredClone(base), extra: { ds: { scale: 1 } } };
+    const after = { ...structuredClone(base), extra: { ds: { scale: 2 } } };
+    const d = diffWorkflowFiles(before, after);
+    expect(d.hunks).toHaveLength(1);
+    expect(d.hunks[0]!.nodes).toEqual([]);
+    expect(d.hunks[0]!.section).toBe("extra");
+  });
+
+  it("左右分栏：成对增删合成 changed，删除只给左侧、增加只给右侧", () => {
+    const after = structuredClone(base);
+    after.nodes[0]!.widgets_values[0] = 30;
+    after.nodes[1]!.title = "解码 v2";
+    const rows = splitWorkflowFileHunks(diffWorkflowFiles(base, after).hunks);
+    const changed = rows.filter((row) => row.kind === "changed");
+    expect(changed.length).toBeGreaterThan(0);
+    for (const row of changed) {
+      expect(row.beforeText).not.toBeNull();
+      expect(row.afterText).not.toBeNull();
+      expect(row.beforeLine).not.toBeNull();
+      expect(row.afterLine).not.toBeNull();
+    }
+    for (const row of rows.filter((item) => item.kind === "removed")) {
+      expect(row.beforeText).not.toBeNull();
+      expect(row.afterText).toBeNull();
+    }
+    for (const row of rows.filter((item) => item.kind === "added")) {
+      expect(row.afterText).not.toBeNull();
+      expect(row.beforeText).toBeNull();
+    }
   });
 
   it("超过行数预算：tooLarge，不冒充一致", () => {

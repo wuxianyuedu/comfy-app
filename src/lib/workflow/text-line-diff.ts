@@ -1,19 +1,26 @@
 /**
- * 两段文本的**行级**差异（#5878）：把长文本（如 MarkdownNote 的整段 markdown）
- * 拆成行，折叠首尾相同的行，只把真正不同的行摊出来 —— 对比页签此前用
- * `String(before) → String(after)` 整串 dump，一个字变了也要读两段长文才知道改了哪。
+ * 两段文本的**行级**差异（#5878 / #6246）：把长文本（如 MarkdownNote 的整段 markdown）
+ * 拆成行，做真正的行级 LCS（`diff` 包的 `diffLines`），只把改动行与少量上下文摊出来，
+ * 相同行折叠。此前只算公共前缀 / 后缀，一处改动就会把中间整段都列成删除 + 新增，
+ * 这是「节点改动看起来一团糟」的直接原因（#6246）。
  *
- * 算法：最长公共前缀 / 后缀行 + 中间差异全列（不做行内字符级 diff：markdown 行
- * 动辄几百字，行级已经足够把"改了哪几行"钉住）。纯函数、不碰 React / IO（§17 第①层）。
+ * 纯函数、不碰 React / IO（§17 第①层）。
  */
+import { diffLines, diffWords } from "diff";
 
-export type TextLineDiffRow = {
-  kind: "context" | "added" | "removed";
+export type TextLineDiffRow =
+  | { afterLine: number; kind: "added"; text: string }
+  | { beforeLine: number; kind: "removed"; text: string }
+  | { afterLine: number; beforeLine: number; kind: "context"; text: string }
+  | { count: number; kind: "folded" };
+
+export type TextInlineDiffPart = {
+  kind: "added" | "context" | "removed";
   text: string;
 };
 
 export type TextLineDiff = {
-  /** 折叠掉的首尾相同行数（展示时提示"省略 N 行相同内容"）。 */
+  /** 折叠掉的相同行总数（展示时提示"省略 N 行相同内容"）。 */
   folded: number;
   rows: Array<TextLineDiffRow>;
 };
@@ -27,54 +34,143 @@ function linesOf(text: string): Array<string> {
 }
 
 /**
- * 计算行级差异。`context` 保留 `contextLines` 行上下文，其余相同行折叠进 folded。
- * 相同文本返回 `folded = 行数`、rows 为空（调用方据此显示"内容一致"）。
+ * `diffLines` 的 chunk 文本 → 行数组。chunk 的末尾换行是分隔符，不是一行空行；
+ * 但 chunk 中间的 `\n\n` 真的是一个空行（markdown 段落间距），必须保留。
+ */
+function chunkLines(value: string): Array<string> {
+  if (value === "") {
+    return [];
+  }
+  const normalized = value.replaceAll("\r\n", "\n");
+  const parts = normalized.split("\n");
+  if (normalized.endsWith("\n")) {
+    parts.pop();
+  }
+  return parts;
+}
+
+/**
+ * 计算行级差异。`contextLines` 是每个改动点两侧保留的上下文行数；其余相同行折叠成
+ * `folded` 行。相同文本返回 `folded = 行数`、rows 为空（调用方据此显示"内容一致"）。
  */
 export function textLineDiff(before: string, after: string, contextLines = 2): TextLineDiff {
-  const left = linesOf(before);
-  const right = linesOf(after);
-
-  /* 归一化后完全一致：没有差异可摊，整段折叠（调用方显示"内容一致"）。 */
-  if (before.replaceAll("\r\n", "\n") === after.replaceAll("\r\n", "\n")) {
-    return { folded: left.length, rows: [] };
+  const left = before.replaceAll("\r\n", "\n");
+  const right = after.replaceAll("\r\n", "\n");
+  if (left === right) {
+    return { folded: linesOf(left).length, rows: [] };
   }
 
-  let prefix = 0;
-  while (prefix < left.length && prefix < right.length && left[prefix] === right[prefix]) {
-    prefix++;
-  }
-  let suffix = 0;
-  while (
-    suffix < left.length - prefix &&
-    suffix < right.length - prefix &&
-    left[left.length - 1 - suffix] === right[right.length - 1 - suffix]
-  ) {
-    suffix++;
-  }
+  const parts = diffLines(
+    left === "" || left.endsWith("\n") ? left : `${left}\n`,
+    right === "" || right.endsWith("\n") ? right : `${right}\n`,
+  );
+  const changeIndexes = parts
+    .map((part, index) => (part.added || part.removed ? index : -1))
+    .filter((index) => index >= 0);
+  const firstChange = changeIndexes[0] ?? -1;
+  const lastChange = changeIndexes.at(-1) ?? -1;
 
   const rows: Array<TextLineDiffRow> = [];
-  const head = Math.min(prefix, contextLines);
-  const tail = Math.min(suffix, contextLines);
-  /* 前缀上下文取「公共前缀的最后 head 行」（紧挨差异之前），不是开头 head 行。 */
-  for (let i = prefix - head; i < prefix; i++) {
-    rows.push({ kind: "context", text: left[i] ?? "" });
-  }
-  for (let i = prefix; i < left.length - suffix; i++) {
-    rows.push({ kind: "removed", text: left[i] ?? "" });
-  }
-  for (let i = prefix; i < right.length - suffix; i++) {
-    rows.push({ kind: "added", text: right[i] ?? "" });
-  }
-  /* 尾部上下文取「公共后缀的前 tail 行」（紧挨差异之后），不是末尾 tail 行。 */
-  const tailStart = right.length - suffix;
-  for (let i = tailStart; i < tailStart + tail; i++) {
-    rows.push({ kind: "context", text: right[i] ?? "" });
+  let folded = 0;
+  let beforeLine = 1;
+  let afterLine = 1;
+
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index];
+    if (part === undefined) {
+      continue;
+    }
+    const textLines = chunkLines(part.value);
+    if (part.removed) {
+      for (const text of textLines) {
+        rows.push({ beforeLine, kind: "removed", text });
+        beforeLine += 1;
+      }
+      continue;
+    }
+    if (part.added) {
+      for (const text of textLines) {
+        rows.push({ afterLine, kind: "added", text });
+        afterLine += 1;
+      }
+      continue;
+    }
+
+    /* 相同行块：按位置决定保留头/尾各几行；中间折叠。 */
+    const total = textLines.length;
+    let headKeep = 0;
+    let tailKeep = 0;
+    if (index < firstChange) {
+      tailKeep = Math.min(total, contextLines);
+    } else if (index > lastChange) {
+      headKeep = Math.min(total, contextLines);
+    } else {
+      headKeep = Math.min(total, contextLines);
+      tailKeep = Math.min(total - headKeep, contextLines);
+    }
+    const foldCount = Math.max(0, total - headKeep - tailKeep);
+
+    for (let i = 0; i < headKeep; i++) {
+      rows.push({
+        afterLine,
+        beforeLine,
+        kind: "context",
+        text: textLines[i] ?? "",
+      });
+      beforeLine += 1;
+      afterLine += 1;
+    }
+    if (foldCount > 0) {
+      rows.push({ count: foldCount, kind: "folded" });
+      folded += foldCount;
+      beforeLine += foldCount;
+      afterLine += foldCount;
+    }
+    for (let i = total - tailKeep; i < total; i++) {
+      rows.push({
+        afterLine,
+        beforeLine,
+        kind: "context",
+        text: textLines[i] ?? "",
+      });
+      beforeLine += 1;
+      afterLine += 1;
+    }
   }
 
-  return {
-    folded: prefix - head + suffix - tail,
-    rows,
-  };
+  return { folded, rows };
+}
+
+/**
+ * 一对改动行的**行内**词级差异（#6246）：一行里只改了一个词时，行级差异仍会把整行
+ * 摊开（长 prompt 这一行可能有几千字）。这里给出词块，并把过长的相同词块截成
+ * 「前 N 字… + …后 N 字」，前端只在改动片段上加红/绿底，读者一眼能定位到词。
+ *
+ * 返回的是同一串 parts：`removed` 只属于当前值、`added` 只属于对比值、`context` 两侧共有。
+ */
+export function inlineTextDiff(
+  before: string,
+  after: string,
+  contextChars = 48,
+): Array<TextInlineDiffPart> {
+  const parts = diffWords(before, after).map((part) => ({
+    kind: part.added
+      ? ("added" as const)
+      : part.removed
+        ? ("removed" as const)
+        : ("context" as const),
+    text: part.value,
+  }));
+  const out: Array<TextInlineDiffPart> = [];
+  for (const part of parts) {
+    if (part.kind !== "context" || part.text.length <= contextChars * 2) {
+      out.push(part);
+      continue;
+    }
+    out.push({ kind: "context", text: `${part.text.slice(0, contextChars)}…` });
+    out.push({ kind: "context", text: `…${part.text.slice(-contextChars)}` });
+  }
+  return out;
 }
 
 /** 这段值是否值得用行级差异展开：含换行且足够长。短值走原来的单行 before → after。 */
