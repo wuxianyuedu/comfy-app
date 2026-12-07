@@ -18,6 +18,7 @@ import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
 import { isLongText, textLineDiff } from "~/lib/workflow/text-line-diff";
 import { clampText } from "~/lib/text-clamp";
+import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
@@ -90,6 +91,7 @@ function WidgetValueDiff({
 
 export function WorkflowDiffTab({
   diff,
+  fileDiff,
   target,
   error,
   loading,
@@ -98,6 +100,8 @@ export function WorkflowDiffTab({
 }: {
   diff: Diff | null | undefined;
   error: string | null;
+  /** 两份 RAW 的文件级统一 diff（#6227）；旧装配不传时整块不渲染。 */
+  fileDiff?: WorkflowFileDiff | null;
   loading: boolean;
   onTargetChange: (id: string | undefined) => void;
   target: Target | null | undefined;
@@ -168,12 +172,22 @@ export function WorkflowDiffTab({
       `目标：${target.name}（${SOURCE_LABELS[target.source]}）`,
       `节点：新增 ${diff.added.length} · 删除 ${diff.removed.length} · 改动 ${diff.changed.length}`,
       `顶层连线差异：${diff.linkChanges.length}`,
-      ...diff.added.map((n) => `+ ${n.id} ${n.type ?? ""} ${n.title ?? ""}`),
-      ...diff.removed.map((n) => `- ${n.id} ${n.type ?? ""} ${n.title ?? ""}`),
-      ...diff.changed.map((n) => `~ ${n.id}`),
+      ...(fileDiff !== undefined && fileDiff !== null
+        ? [
+            `文件差异：${fileDiff.identical ? "两份一致" : fileDiff.tooLarge ? "文件过大未计算" : `${String(fileDiff.hunks.length)} 个 hunk`}`,
+          ]
+        : []),
+      ...diff.added.map((n) => `+ ${n.title ?? n.id}${n.type === undefined ? "" : ` (${n.type})`}`),
+      ...diff.removed.map(
+        (n) => `- ${n.title ?? n.id}${n.type === undefined ? "" : ` (${n.type})`}`,
+      ),
+      ...diff.changed.map(
+        (n) =>
+          `~ ${n.titleAfter ?? n.titleBefore ?? n.id}${n.afterType === undefined ? "" : ` (${n.afterType})`}`,
+      ),
     ];
     return lines.join("\n");
-  }, [diff, target]);
+  }, [diff, fileDiff, target]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -298,39 +312,74 @@ export function WorkflowDiffTab({
               <AccordionContent className="flex flex-col gap-2">
                 {filtered.added.map((node) => (
                   <p className="text-ink-muted text-xs" key={`a-${node.id}`}>
-                    + {node.id} {node.type ?? ""} {node.title ?? ""}
+                    <span className="text-success-strong">+</span>{" "}
+                    <span className="text-ink-strong">
+                      {node.title ?? node.type ?? `节点 ${node.id}`}
+                    </span>
+                    <span className="text-ink-faint">
+                      {" "}
+                      #{node.id}
+                      {node.type ? ` · ${node.type}` : ""}
+                    </span>
                   </p>
                 ))}
                 {filtered.removed.map((node) => (
                   <p className="text-ink-muted text-xs" key={`r-${node.id}`}>
-                    − {node.id} {node.type ?? ""} {node.title ?? ""}
+                    <span className="text-danger-strong">−</span>{" "}
+                    <span className="text-ink-strong">
+                      {node.title ?? node.type ?? `节点 ${node.id}`}
+                    </span>
+                    <span className="text-ink-faint">
+                      {" "}
+                      #{node.id}
+                      {node.type ? ` · ${node.type}` : ""}
+                    </span>
                   </p>
                 ))}
-                {filtered.changed.map((node) => (
-                  <div className="border-border rounded-lg border p-2" key={`c-${node.id}`}>
-                    <p className="text-ink-strong text-xs">
-                      ~ {node.id}
-                      {node.beforeType !== undefined && node.afterType !== undefined
-                        ? ` · ${node.beforeType} → ${node.afterType}`
-                        : ""}
-                    </p>
-                    {node.widgets.map((w) => (
-                      <WidgetValueDiff
-                        after={w.after}
-                        before={w.before}
-                        key={w.slot}
-                        slot={w.slot}
-                      />
-                    ))}
-                    {node.links.map((link) => (
-                      <p className="text-ink-faint text-2xs" key={`${link.id}-${link.kind}`}>
-                        连线 {String(link.id)} {link.kind}
-                        {link.before === undefined ? "" : ` · 前: ${JSON.stringify(link.before)}`}
-                        {link.after === undefined ? "" : ` · 后: ${JSON.stringify(link.after)}`}
+                {filtered.changed.map((node) => {
+                  const title = node.titleAfter ?? node.titleBefore;
+                  const type = node.afterType ?? node.beforeType;
+                  return (
+                    <div className="border-border rounded-lg border p-2" key={`c-${node.id}`}>
+                      <p className="text-ink-strong text-xs">
+                        <span className="text-warning-strong">~</span> {title ?? `节点 ${node.id}`}
+                        <span className="text-ink-faint">
+                          {" "}
+                          #{node.id}
+                          {type ? ` · ${type}` : ""}
+                        </span>
                       </p>
-                    ))}
-                  </div>
-                ))}
+                      {node.titleBefore !== node.titleAfter && (
+                        <p className="text-ink-faint text-2xs">
+                          标题：{node.titleBefore ?? "（无）"} → {node.titleAfter ?? "（无）"}
+                        </p>
+                      )}
+                      {node.beforeType !== node.afterType && (
+                        <p className="text-ink-faint text-2xs">
+                          类型：{node.beforeType ?? "（无）"} → {node.afterType ?? "（无）"}
+                        </p>
+                      )}
+                      <p className="text-ink-faint text-2xs">
+                        参数 {node.widgets.length} 项 · 连线 {node.links.length} 处
+                      </p>
+                      {node.widgets.map((w) => (
+                        <WidgetValueDiff
+                          after={w.after}
+                          before={w.before}
+                          key={w.slot}
+                          slot={w.slot}
+                        />
+                      ))}
+                      {node.links.map((link) => (
+                        <p className="text-ink-faint text-2xs" key={`${link.id}-${link.kind}`}>
+                          连线 {String(link.id)} {link.kind}
+                          {link.before === undefined ? "" : ` · 前: ${JSON.stringify(link.before)}`}
+                          {link.after === undefined ? "" : ` · 后: ${JSON.stringify(link.after)}`}
+                        </p>
+                      ))}
+                    </div>
+                  );
+                })}
                 {filtered.added.length === 0 &&
                   filtered.removed.length === 0 &&
                   filtered.changed.length === 0 && (
@@ -355,6 +404,70 @@ export function WorkflowDiffTab({
                 )}
               </AccordionContent>
             </AccordionItem>
+            {fileDiff !== undefined && fileDiff !== null && (
+              <AccordionItem value="file">
+                <AccordionTrigger className="text-sm">
+                  文件差异（原始 JSON）
+                  {fileDiff.identical
+                    ? " · 两份一致"
+                    : fileDiff.tooLarge
+                      ? " · 文件过大未计算"
+                      : ` · ${String(fileDiff.hunks.length)} 个 hunk`}
+                </AccordionTrigger>
+                <AccordionContent>
+                  {fileDiff.identical ? (
+                    <p className="text-ink-faint text-xs">两份原始 JSON 完全一致。</p>
+                  ) : fileDiff.tooLarge ? (
+                    <p className="text-ink-faint text-xs">
+                      文件行数超过预算（前 {fileDiff.beforeLines} 行 / 后 {fileDiff.afterLines}{" "}
+                      行）， 未计算文件级差异；节点级差异仍可用。
+                    </p>
+                  ) : (
+                    <div className="border-border-subtle bg-canvas-deep text-2xs overflow-x-auto rounded-md border p-2 font-mono">
+                      <div className="flex min-w-max flex-col gap-2">
+                        {fileDiff.hunks.map((hunk, hunkIndex) => (
+                          <div className="flex flex-col gap-px" key={`${hunk.header}-${hunkIndex}`}>
+                            {hunkIndex > 0 && <p className="text-ink-fainter">…</p>}
+                            <p className="text-info-strong">{hunk.header}</p>
+                            {hunk.lines.map((line, lineIndex) => (
+                              <p
+                                className={
+                                  line.kind === "added"
+                                    ? "text-success-strong"
+                                    : line.kind === "removed"
+                                      ? "text-danger-strong"
+                                      : line.kind === "meta"
+                                        ? "text-ink-fainter italic"
+                                        : "text-ink-faint"
+                                }
+                                key={`${hunk.header}-${lineIndex}`}
+                              >
+                                <span className="text-ink-fainter inline-block w-10 text-right select-none">
+                                  {line.beforeLine ?? ""}
+                                </span>
+                                <span className="text-ink-fainter ml-2 inline-block w-10 text-right select-none">
+                                  {line.afterLine ?? ""}
+                                </span>
+                                <span className="ml-2 whitespace-pre">
+                                  {line.kind === "added"
+                                    ? "+"
+                                    : line.kind === "removed"
+                                      ? "-"
+                                      : line.kind === "meta"
+                                        ? "\\"
+                                        : " "}
+                                  {line.text}
+                                </span>
+                              </p>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+            )}
           </Accordion>
         </>
       )}

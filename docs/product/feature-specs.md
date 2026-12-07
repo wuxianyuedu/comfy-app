@@ -919,17 +919,23 @@
   也不列另一条磁盘，同源互比只会得到 0 差异，ISSUE #5682），横排成可点选的 chip；
   当前行是磁盘时默认对官方版，官方默认对云端，云端默认对官方（没有则依次回落，
   同来源不参与回落）；只剩同来源版本时 `variants` 为空、页面说明「同来源的副本不参与对比」；
-  ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
-  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
-  ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
+  ② 按节点 id 聚合新增 / 删除 / 改动；每条都显示节点标题与类型（标题 / 类型变化
+  给前后箭头），内部 id 退为次要信息，改动节点再给 widget 槽位值与连线元组差异；
+  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进语义结果；
+  ④ 大 JSON（数百节点）不卡——语义 diff 走服务端 O(n) Map 比对、只回稀疏结果，
+  文件级 diff 只回 hunk 行（行数超 20k 标「过大未计算」），不把两份原件送过线；
+  ⑤ 「文件差异（原始 JSON）」区给 git 风格统一 diff：`@@ -a,b +c,d @@` hunk、双行号、
+  `+ / - / 上下文`，相同行按 3 行上下文折叠（#6227）；语义 diff 仍不做通用 JSON diff；
+  ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
-  ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
-- 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
+  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
+- 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
+  `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
-  **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
+  语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
+  `structuredPatch`），噪声字段不参与语义判定。
 
 #### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
 
