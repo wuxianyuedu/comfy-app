@@ -17,6 +17,10 @@
  * `--force` 可跳过节流立即检查。拿不到最新版本信息（离线 / PyPI 不可达）或升级
  * 失败都只记日志并保持已安装版本——venv 仍可用，不阻断启动。
  *
+ * PyPI 源（ISSUE #6217）：所有 pip 网络调用带 `-i <镜像>`，取值链
+ * `PIP_INDEX_URL`（进程环境变量）> `.env` 同名键 > 仓内默认（清华 TUNA）——
+ * 默认进仓让「所有人执行时」直接受益；换源 / 回官方源见 `pipIndexUrl()` 的 JSDoc。
+ *
  * POSIX 前置（与 Windows 侧的不对称，#2197 定的口径）：`python3 -m venv` 依赖
  * 系统的 `ensurepip`（Debian/Ubuntu 系要单独的 `python3-venv` 包）。缺件时本脚本
  * **不静默安装**（装系统包要 sudo，不是脚本该做的事），而是打印一条可复制的
@@ -36,7 +40,14 @@ import path from "node:path";
 import process from "node:process";
 
 import { PYTHON_MIN_VERSION } from "../ci/ci-env-probe.mjs";
+import {
+  UpgradeCheckIntervalHours,
+  compareVersions,
+  saveUpgradeState,
+  upgradeCheckDue,
+} from "./comfy-cli-upgrade-state.mjs";
 import { runGateStep, whichCommand } from "../launcher-core/shell.mjs";
+import { parseEnvFile } from "./env-preflight.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -47,16 +58,72 @@ const RunDir = path.join(ROOT, "run");
 const LogFile = path.join(LogDir, "comfy-cli-setup.log");
 const StatusFile = path.join(RunDir, "comfy-cli-setup.json");
 const VenvDir = path.join(ROOT, "python-venv", "comfy-cli");
-const UpgradeStateFile = path.join(RunDir, "comfy-cli-upgrade-check.json");
 
 const isWin = process.platform === "win32";
 const VenvPy = isWin
   ? path.join(VenvDir, "Scripts", "python.exe")
   : path.join(VenvDir, "bin", "python");
 
-/** 最新版检查的最小间隔（小时）：启动是高频动作，没必要每次都联网问 PyPI。 */
-const UpgradeCheckIntervalHours = 24;
 const STEP_TIMEOUT_DEFAULT_MS = 900_000;
+
+/* ── PyPI 源（ISSUE #6217）────────────────────────────────────────────
+ * 两台机器直连 pypi.org 连 1800s 都装不上一个 comfy-cli（超时日志在
+ * log/tools/comfy-cli-setup.log），根因是网络层。镜像进仓：默认给清华
+ * TUNA，所有人跑 `doctor:env --fix` 直接受益，不靠每人先配机器；
+ * `PIP_INDEX_URL`（进程环境变量优先，其次 `.env`）可换源，显式给
+ * `https://pypi.org/simple` 即回官方。 */
+
+const PIP_INDEX_ENV_KEY = "PIP_INDEX_URL";
+const DEFAULT_PIP_INDEX_URL = "https://pypi.tuna.tsinghua.edu.cn/simple";
+
+/**
+ * 解析本仓 `.env` 里的一个键（走 `env-preflight` 那同一条最小解析，不引第二份）。
+ *
+ * @param {string} file
+ * @param {string} key
+ * @returns {string | null} 键不存在或值为空串时 null
+ */
+function readEnvKey(file, key) {
+  if (!existsSync(file)) {
+    return null;
+  }
+  const value = parseEnvFile(readFileSync(file, "utf8")).get(key);
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+/**
+ * 本轮 pip 用的 PyPI 源。取值链：进程环境变量 `PIP_INDEX_URL` > `.env` 同名键 >
+ * 仓内默认镜像。`source` 一起返回 —— 日志要念「用了哪个源、为什么」，
+ * 失败时才能看出是不是源的问题。
+ *
+ * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options]
+ *        （`env` 缺省取 `process.env`；注入形状收窄成 string|undefined 的 Record，
+ *        不绑 NodeJS.ProcessEnv —— 测试喂部分键的对象不该被 NODE_ENV 必填卡住）
+ * @returns {{ url: string, source: "环境变量" | ".env" | "仓内默认" }}
+ */
+export function pipIndexUrl(options = {}) {
+  const env = options.env ?? process.env;
+  const envFile = options.envFile ?? path.join(ROOT, ".env");
+  const fromProcess = env[PIP_INDEX_ENV_KEY];
+  if (typeof fromProcess === "string" && fromProcess.trim() !== "") {
+    return { url: fromProcess.trim(), source: "环境变量" };
+  }
+  const fromFile = readEnvKey(envFile, PIP_INDEX_ENV_KEY);
+  if (fromFile !== null) {
+    return { url: fromFile, source: ".env" };
+  }
+  return { url: DEFAULT_PIP_INDEX_URL, source: "仓内默认" };
+}
+
+/**
+ * pip 网络调用的源参数（`-i <url>`）。本地操作（`pip show` / `-c import`）不收。
+ *
+ * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options] 与 {@link pipIndexUrl} 同参（测试注入用）
+ * @returns {string[]}
+ */
+export function pipIndexArgs(options = {}) {
+  return ["-i", pipIndexUrl(options).url];
+}
 
 /** 按行追加到本次运行的日志（写失败不改主流程结论）。
  *
@@ -117,9 +184,15 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
     maxBuffer: 32 * 1024 * 1024,
   });
   /* `spawnSync` 把 `error` 声明成 `Error`，而「超时 / 起不来」带的是 ErrnoException
-   * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到（cast 形状同 ci-cp936-exit.mjs）。 */
-  const spawnError = /** @type {NodeJS.ErrnoException | undefined} */ (r.error);
-  if (spawnError?.code === "ETIMEDOUT") {
+   * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到。**运行期守卫收窄**，不走类型断言
+   * （`no-unsafe-type-assertion`：ErrnoException 比 Error 窄，cast 是不安全形态）。 */
+  const spawnError = r.error;
+  if (
+    typeof spawnError === "object" &&
+    spawnError !== null &&
+    "code" in spawnError &&
+    spawnError.code === "ETIMEDOUT"
+  ) {
     writeLog("ERROR", `${label} 超时（${Math.round(timeoutMs / 1000)}s）`);
     return { ok: false, stdout: "", stderr: "" };
   }
@@ -178,7 +251,12 @@ function ensureComfyMcpInstalled() {
     return true;
   }
   writeStatus("pip", "正在安装 comfy-mcp（工作区 MCP 用）…");
-  const ok = runStep("安装 comfy-mcp", VenvPy, ["-m", "pip", "install", "comfy-mcp"], 1_800_000).ok;
+  const ok = runStep(
+    "安装 comfy-mcp",
+    VenvPy,
+    ["-m", "pip", "install", ...pipIndexArgs(), "comfy-mcp"],
+    1_800_000,
+  ).ok;
   if (ok) {
     writeLog("OK", "comfy-mcp 安装完成");
     return true;
@@ -188,8 +266,8 @@ function ensureComfyMcpInstalled() {
     "comfy-mcp 安装失败 —— 工作区 MCP 服务器 comfy-mcp 将不可用（不影响工作流执行）",
   );
   const pipCmd = isWin
-    ? String.raw`python-venv\comfy-cli\Scripts\python.exe -m pip install comfy-mcp`
-    : "python-venv/comfy-cli/bin/python -m pip install comfy-mcp";
+    ? `${String.raw`python-venv\comfy-cli\Scripts\python.exe -m pip install`} ${pipIndexArgs().join(" ")} comfy-mcp`
+    : `python-venv/comfy-cli/bin/python -m pip install ${pipIndexArgs().join(" ")} comfy-mcp`;
   process.stderr.write(
     `[setup-comfy-cli-venv] comfy-mcp 安装失败，工作区 MCP（comfy-mcp）将不可用；` +
       `可手工执行：${pipCmd}\n`,
@@ -214,7 +292,7 @@ function getLatestComfyCliVersion() {
   const r = runStep(
     "查询 comfy-cli 最新版本",
     VenvPy,
-    ["-m", "pip", "index", "versions", "comfy-cli"],
+    ["-m", "pip", "index", "versions", ...pipIndexArgs(), "comfy-cli"],
     180_000,
   );
   if (!r.ok) {
@@ -231,72 +309,6 @@ function getLatestComfyCliVersion() {
  * @param {string} right
  * @returns {number}
  */
-function compareVersions(left, right) {
-  const pa = String(left).split(/[.+-]/);
-  const pb = String(right).split(/[.+-]/);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
-    const na = Number.parseInt(pa[i] ?? "0", 10);
-    const nb = Number.parseInt(pb[i] ?? "0", 10);
-    if (Number.isNaN(na) || Number.isNaN(nb)) {
-      return String(pa[i] ?? "").localeCompare(String(pb[i] ?? ""));
-    }
-    if (na !== nb) {
-      return na - nb;
-    }
-  }
-  return 0;
-}
-
-function readUpgradeState() {
-  try {
-    return JSON.parse(readFileSync(UpgradeStateFile, "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-/** 记下这次检查的时刻与两端版号（节流读的就是这一份）。
- *
- * @param {string} installed
- * @param {string} latest
- */
-function saveUpgradeState(installed, latest) {
-  try {
-    mkdirSync(RunDir, { recursive: true });
-    writeFileSync(
-      UpgradeStateFile,
-      JSON.stringify({
-        last_check_at: new Date().toISOString(),
-        installed,
-        latest,
-      }),
-      "utf8",
-    );
-  } catch {
-    /* 节流状态写失败不影响主流程 */
-  }
-}
-
-/** 距上次检查是否已到最小间隔（`--force` 直接放行）。
- *
- * @param {boolean} force
- * @returns {boolean}
- */
-function upgradeCheckDue(force) {
-  if (force) {
-    return true;
-  }
-  const state = readUpgradeState();
-  if (!state?.last_check_at) {
-    return true;
-  }
-  const last = Date.parse(state.last_check_at);
-  if (Number.isNaN(last)) {
-    return true;
-  }
-  return Date.now() - last >= UpgradeCheckIntervalHours * 3_600_000;
-}
-
 /** 在 PATH 上找可用的基础 Python（python / python3 / py 启动器）。 */
 function findBasePython() {
   for (const name of ["python", "python3", "py"]) {
@@ -331,6 +343,12 @@ function printPosixVenvGuide() {
 function main() {
   const force = process.argv.includes("--force") || process.argv.includes("-f");
   writeLog("INFO", "=== comfy-cli 环境检查开始 ===");
+  const index = pipIndexUrl();
+  writeLog(
+    "INFO",
+    `PyPI 源：${index.url}（出处：${index.source}；换源：PIP_INDEX_URL 环境变量或 .env 同名键，` +
+      `官方源给 https://pypi.org/simple）`,
+  );
 
   if (existsSync(VenvPy) && isComfyCliInstalled()) {
     const installed = getInstalledComfyCliVersion();
@@ -372,7 +390,7 @@ function main() {
     const up = runStep(
       "升级 comfy-cli",
       VenvPy,
-      ["-m", "pip", "install", "--upgrade", "comfy-cli"],
+      ["-m", "pip", "install", ...pipIndexArgs(), "--upgrade", "comfy-cli"],
       1_800_000,
     );
     if (up.ok) {
@@ -433,14 +451,28 @@ function main() {
 
   writeStatus("pip", "正在安装 comfy-cli（首次较慢）…");
 
-  if (!runStep("升级 pip", VenvPy, ["-m", "pip", "install", "--upgrade", "pip"], 600_000).ok) {
+  if (
+    !runStep(
+      "升级 pip",
+      VenvPy,
+      ["-m", "pip", "install", ...pipIndexArgs(), "--upgrade", "pip"],
+      600_000,
+    ).ok
+  ) {
     writeStatus("error", "升级 pip 失败，详见 log/tools/comfy-cli-setup.log", {
       failed: true,
     });
     return 1;
   }
 
-  if (!runStep("安装 comfy-cli", VenvPy, ["-m", "pip", "install", "comfy-cli"], 1_800_000).ok) {
+  if (
+    !runStep(
+      "安装 comfy-cli",
+      VenvPy,
+      ["-m", "pip", "install", ...pipIndexArgs(), "comfy-cli"],
+      1_800_000,
+    ).ok
+  ) {
     writeStatus("error", "安装 comfy-cli 失败，详见 log/tools/comfy-cli-setup.log", {
       failed: true,
     });
