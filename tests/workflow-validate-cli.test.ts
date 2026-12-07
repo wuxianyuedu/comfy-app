@@ -534,4 +534,15 @@ describe("workflow:validate CLI 出口（#6270）", () => {
     expect(got.stderr).toContain("不认识的参数：--jsno");
     expect(got.stderr).not.toContain("目录不存在");
   });
+
+  it("单文件读不到且 --json：stdout 一份 JSON，带 IO_READ 与 fatal（#6274）", () => {
+    const missing = join(tmpdir(), `workflow-validate-missing-${String(process.pid)}.json`);
+    const got = runCli([missing, "--json"]);
+    expect(got.status).toBe(2);
+    const doc = parseObject(got.stdout);
+    expect(doc.file).toBe(missing);
+    expect(doc.fatal).toBe("文件读取失败");
+    expect(doc.issues).toEqual([expect.objectContaining({ level: "error", code: "IO_READ" })]);
+    expect(got.stderr).not.toContain("读不到文件");
+  });
 });
