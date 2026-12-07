@@ -34,7 +34,7 @@ export type SpriteSheetMetadata = {
   rows: number;
 };
 
-export type ZipEntry = { data: Uint8Array; name: string };
+type ZipEntry = { data: Uint8Array; name: string };
 
 function safeStem(name: string): string {
   return name.replaceAll(/[\\/:*?"<>|]/g, "-").trim() || "effect";
