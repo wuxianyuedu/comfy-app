@@ -341,7 +341,6 @@ function printPosixVenvGuide() {
 
 /** 主流程。返回退出码。 */
 function main() {
-  // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- 两个布尔位取或；`??` 会把 false 当「有值」短路掉第二个检查
   const force = process.argv.includes("--force") || process.argv.includes("-f");
   writeLog("INFO", "=== comfy-cli 环境检查开始 ===");
   const index = pipIndexUrl();
