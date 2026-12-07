@@ -115,7 +115,7 @@ export function errorMessage(e: unknown, fallback: string): string {
  * 用途：把「服务不可达」与「业务失败」分开 —— 前者要说的是「本地服务可能已退出，
  * 重试或去 ComfyUI 页」，后者说的是「这次请求本身有问题」。判据与
  * {@link errorMessage} 的网络层翻译**共用同一份词表**
- * （{@link NETWORK_ERROR_TRANSLATIONS}），不另写一套正则：两处漂移会让同一句
+ * （`NETWORK_ERROR_TRANSLATIONS`，本文件私有），不另写一套正则：两处漂移会让同一句
  * 失败在两个地方给出不同结论。
  *
  * **中止 / 传输层包装不算**（`TRANSPORT_WRAPPER_RE`）：React Query 取消上一轮

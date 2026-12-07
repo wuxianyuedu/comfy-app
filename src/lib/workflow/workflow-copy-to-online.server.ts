@@ -23,11 +23,11 @@ import type { WorkflowTemplate } from "~/server/db/schema";
 import { remapForUpdate, type BrokenWire } from "./workflow-update-remap";
 import { parseModesJson } from "./workflow-types";
 
-type OnlineCopyOrigin = "official" | "cloud";
+export type OnlineCopyOrigin = "official" | "cloud";
 
 export type OnlineCopyStrategy = "overwrite" | "create-new";
 
-type OnlineCopyResult = {
+export type OnlineCopyResult = {
   /** 更新已有在线行时，新图里消失的端口线（与 #4377 同一份上报）。 */
   broken?: Array<BrokenWire>;
   created: boolean;

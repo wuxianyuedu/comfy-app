@@ -11,7 +11,7 @@ import { cpus } from "node:os";
 
 import { clamp } from "~/lib/clamp";
 
-type CpuTimesLike = {
+export type CpuTimesLike = {
   idle: number;
   irq: number;
   nice: number;
