@@ -31,6 +31,9 @@ const RULE_PARTS = [
   /* P90 单列一片：本仓基元组件原生 `title=`（#6117）—— P82 只认 `<Button>`、
    * P88 只认小写 host 标签，中间的基元组件层此前没有判据。 */
   require("./ui-primitives-rules-p90.cjs"),
+  /* P91 单列一片：纯图标 Button 误用文字档 size + 方形盒子（#6235）——
+   * P81 只判 data-icon 有没有，不区分 icon-only 与 icon+文字，也不看 size 档。 */
+  require("./ui-primitives-rules-p91.cjs"),
 ];
 
 /** 判据定义的合并表。键序 = 分片的拼接顺序，`Object.keys(RULES)` 的顺序被
