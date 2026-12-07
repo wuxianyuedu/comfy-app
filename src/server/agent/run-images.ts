@@ -16,7 +16,7 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
 } from "~/lib/workshop/storyboard-quality";
-import { performanceRefsOf } from "~/lib/workshop/acting-reference";
+import { performanceRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
 import {
   normalizeReferenceRoles,
   orderedReferences,
@@ -118,6 +118,7 @@ export async function execImages(
       performance: performanceRefsOf(row.characters, shot.characterIds ?? []),
       shotImages,
       shotRoles: roles,
+      threeViews: threeViewRefsOf(row.characters, shot.characterIds ?? []),
     });
     const annotation = referenceRoleAnnotation(
       references.map((reference) => reference.role),

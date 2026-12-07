@@ -319,6 +319,13 @@ const characterBaseSchema = z.object({
     .string()
     .optional()
     .describe("角色表演参考视频地址（开口/转头/眨眼/呼吸的短参照）；留空回落定妆照"),
+  /** 角色三视图（ISSUE #6264）：从定妆照派生的正/侧/背角度锚点，镜头生图时作为额外参考图
+   *  注入（大角度变化比单张正面定妆照锁得更稳）。圣经 `threeView` 锚点读此字段；
+   *  没配三视图工作流或生成失败时留空，回落定妆照、不冒充已备齐。 */
+  threeViewUrl: z
+    .string()
+    .optional()
+    .describe("角色三视图（正/侧/背）地址；作为镜头生图的角度锚点，留空回落定妆照"),
   params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
   /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
    *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的

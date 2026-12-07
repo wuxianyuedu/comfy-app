@@ -71,6 +71,25 @@ describe("orderedReferences", () => {
       { role: "identity", url: "a.png" },
     ]);
   });
+
+  it("三视图（ISSUE #6264）排在表演参考之后、镜头自带图之前，按 identity 锁身份", () => {
+    const result = orderedReferences({
+      performance: ["acting.mp4"],
+      shotImages: ["face.png"],
+      threeViews: ["tv.png"],
+    });
+    expect(result).toEqual([
+      { role: "identity", url: "acting.mp4" },
+      { role: "identity", url: "tv.png" },
+      { role: "identity", url: "face.png" },
+    ]);
+  });
+
+  it("三视图空地址跳过，不占槽", () => {
+    expect(orderedReferences({ threeViews: ["", "tv.png"] })).toEqual([
+      { role: "identity", url: "tv.png" },
+    ]);
+  });
 });
 
 describe("配方槽位 → 统一职责映射（ISSUE #5336）", () => {
