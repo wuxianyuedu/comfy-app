@@ -86,7 +86,9 @@ function renderList() {
       desc.className = "item-desc";
       desc.textContent = tool.description.split("\n")[0] ?? "";
       button.append(name, desc);
-      button.addEventListener("click", () => select(tool));
+      button.addEventListener("click", () => {
+        select(tool);
+      });
       list.append(button);
     }
   }
