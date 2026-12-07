@@ -126,6 +126,11 @@ describe("归属：这一处属于这一屏、浮层，还是外壳", () => {
     expect(api().regionOf(show("#current"))).toBe("view");
   });
 
+  it("standalone 路由的内容区由页面根 data-view 标记（/settings 不套侧栏壳）", () => {
+    mount(`<div class="contents" data-view="settings"><p id="copy">设置分区</p></div>`);
+    expect(api().regionOf(show("#copy"))).toBe("view");
+  });
+
   it("路由页没有 data-view：落在外壳 main 里的就是这一屏", () => {
     mount(`<main data-slot="sidebar-inset"><p id="copy">路由页上的一段字</p></main>`);
     expect(api().regionOf(show("#copy"))).toBe("view");

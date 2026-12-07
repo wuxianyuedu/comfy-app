@@ -30,5 +30,11 @@ export default function SettingsPage() {
     () => sectionFromLocationHash(window.location.hash),
     () => null,
   );
-  return <SettingsView initialSection={initialSection} />;
+  return (
+    /* 独立路由没有 `main[data-slot="sidebar-inset"]`：给渲染态审计一条
+       「内容区即这一屏」的明确标记（#6204），`contents` 不改变布局。 */
+    <div className="contents" data-view="settings">
+      <SettingsView initialSection={initialSection} />
+    </div>
+  );
 }
