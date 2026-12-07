@@ -70,7 +70,7 @@ import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
  * 拉宽时一起变宽。按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible
  * 并藏掉名称，免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
 
 /* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
  * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`

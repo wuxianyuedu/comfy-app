@@ -1617,7 +1617,9 @@ textarea::-webkit-scrollbar {
    ② **大位移 → 去掉位移、保留淡入**。抽屉与导航面板的位移只在开合那一瞬，
       晕动症敏感的正是在这 200~350ms 里整块面板横扫。这里只把 `translate` 归零，
       `opacity`/`scale` 那条过渡留着 —— 既保住「它出现了」的反馈，也不再把内容
-      从屏幕边上推过去。
+      从屏幕边上推过去。侧栏开合（面板 width/left/right + 菜单项尺寸）同属这一档，
+      把 `transition-duration` 归零（#6195）—— 收起/展开时内容横向重排，和抽屉
+      横扫同一量级。
    ③ **短程 hover / focus 反馈 → 不动**。128 行 `transition-*` 里只有 13 行带
       显式时长，其余走 Tailwind 默认 150ms；这类「指针移上去那一档底色」的
       位移量为 0，与 WCAG 2.3.3 关心的大面积/视差运动不是一回事。全局关掉会让
@@ -1645,5 +1647,16 @@ textarea::-webkit-scrollbar {
   [data-slot="navigation-menu-content"] {
     translate: none !important;
     transform: none !important;
+  }
+
+  /* ② 侧栏开合：整块面板的 width / left / right（200ms）与菜单项的
+     width / height / padding（150ms）是同一段大位移；③ 的底色过渡在收起 /
+     展开时跟着 layout 一起抖，这里整段归零（#6195）。 */
+  [data-slot="sidebar"],
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-rail"],
+  [data-slot="sidebar-group-label"],
+  [data-slot="sidebar-menu-button"] {
+    transition-duration: 0s !important;
   }
 }
