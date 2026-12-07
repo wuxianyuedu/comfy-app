@@ -65,6 +65,28 @@ function kindTint(color: string, percent: number): string {
   return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 }
 
+/* 类别徽标共享形态（#6179）：10px 文字此前用**类型色**写在 `kindTint(color,15)` 浅色底上，
+ * 浅色档对比度只有 1.54:1（`#22d3ee` on `#d7f2f8`，应 ≥4.5:1，axe P0）。规范 03 §3.6.1「类型色例外」
+ * 只豁免「不得改用 token」，**不解决浅色底可读性**。
+ * 修法（issue 建议的 `text-ink-strong` 浅色档可读规则）：
+ * - **浅色档**徽标文字走 `text-ink-strong`（`--color-ink-strong` light `#3f3f46`）；
+ * - **暗色档保持现状**：`dark:[color:var(--kind-color)]` 还原 `cfg.color` 类型色文字；
+ * - 类型色**不删**：icon 仍 `color: cfg.color`、载体底 `kindTint(15)`、ring `kindTint(30)` 不变；
+ * - `KIND_CONFIG` 类型色表不动、`EXEMPT_TABLES` 不动；`--kind-color` 只供 dark 文字还原。
+ * 两处徽标（大卡 + 小卡）共用，防孪生（§12.12）。 */
+const kindBadgeClass =
+  "text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset text-ink-strong dark:[color:var(--kind-color)]";
+
+function kindBadgeStyle(color: string): React.CSSProperties {
+  return {
+    backgroundColor: kindTint(color, 15),
+    /* SAFETY: 类型断言已复核 */
+    ["--kind-color" as string]: color,
+    /* SAFETY: 类型断言已复核 */
+    ["--tw-ring-color" as string]: kindTint(color, 30),
+  };
+}
+
 /**
  * 「继续最近项目」大卡 —— 最近动过的那一个，给一整个位置。小卡栅格回答「我有哪些项目」，而回到首页的人第一句通常是「我上次做到哪儿了」：前者要扫，后者要一键回去。
  * 刻意留在本文件内：它要用 `KIND_CONFIG` / `kindConfigOf` / `kindTint` 这份类别色表（已按 §3.6.1 在 `check-theme-colors` 登记），搬出去要么把内部表导出、要么再抄一份色表 —— 两条都是 §12.12 的孪生对。
@@ -114,15 +136,7 @@ function ResumeProjectCard({
       {/* 右：类别 + 名字 + 副信息 + 更新时间 */}
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
         <div className="flex items-center gap-2">
-          <span
-            className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
-            style={{
-              color: cfg.color,
-              backgroundColor: kindTint(cfg.color, 15),
-              /* SAFETY: 类型断言已复核 */
-              ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
-            }}
-          >
+          <span className={kindBadgeClass} style={kindBadgeStyle(cfg.color)}>
             {cfg.label}
           </span>
           <TruncatedText className="text-ink-bright group-hover:text-ink min-w-0 flex-1 truncate text-sm font-semibold transition-colors">
@@ -350,15 +364,7 @@ export function HomePage({
                       <TruncatedText className="text-ink-bright group-hover:text-ink truncate text-sm font-medium transition-colors">
                         {proj.name}
                       </TruncatedText>
-                      <span
-                        className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
-                        style={{
-                          color: cfg.color,
-                          backgroundColor: kindTint(cfg.color, 15),
-                          /* SAFETY: 类型断言已复核 */
-                          ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
-                        }}
-                      >
+                      <span className={kindBadgeClass} style={kindBadgeStyle(cfg.color)}>
                         {cfg.label}
                       </span>
                     </div>
