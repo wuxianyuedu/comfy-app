@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
 import { countBy, renderReport } from "../scripts/devtools/screen-render-report.mjs";
+import { navNamePattern } from "../scripts/devtools/screen-render-nav.mjs";
 import * as derive from "../scripts/devtools/screen-render-derive.mjs";
 import {
   DEFAULT_MAX_TABS,
@@ -1021,5 +1022,29 @@ describe("CLI 三态", () => {
 
   it("--screen 一个屏都没匹配上：用法错，退 1（不起浏览器）", async () => {
     expect(await main({ argv: ["--screen", "根本没有这一屏"] })).toBe(1);
+  });
+});
+
+describe("侧栏导航项的可访问名匹配（ISSUE #6210）", () => {
+  /* clickNav 此前用 `exact: true` 比完整可访问名；导航项带角标（队列在「生图已暂停」
+   * 时多一枚「暂停」）后可访问名变成「队列 暂停」，精确匹配找不到，整屏探测卡死。
+   * 修法是「名字前缀 + 词边界」；这里钉匹配层——渲染真侧栏需要 Playwright，纯函数
+   * 判据是它的确定性等价。 */
+  it("导航项带角标仍能找到：可访问名「队列 暂停」命中「队列」", () => {
+    const pattern = navNamePattern("队列");
+    expect(pattern.test("队列")).toBe(true);
+    expect(pattern.test("队列 暂停")).toBe(true);
+    expect(pattern.test("队列　暂停")).toBe(true); // 全角空格分隔的角标同义
+  });
+
+  it("词边界不误中更长的名字：`队列` 不命中「队列屏」", () => {
+    expect(navNamePattern("队列").test("队列屏")).toBe(false);
+    expect(navNamePattern("设置").test("设置中心")).toBe(false);
+  });
+
+  it("正则元字符按字面匹配：含括号的视图名不炸匹配", () => {
+    const pattern = navNamePattern("消息(1)");
+    expect(pattern.test("消息(1)")).toBe(true);
+    expect(pattern.test("消息(12)")).toBe(false);
   });
 });
