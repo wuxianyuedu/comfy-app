@@ -9876,6 +9876,33 @@ job 5m + 派发/排队余量 5m ⇒ 70m；不变式由 `tests/ci-ga-verdict-read
 单独改任何一处都会当场红。2 与 1 一样折成 `pull_request` build 的退码，**保护分支与 `ship` 仍认这条
 build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 
+**归属归户：一条 context 集合不等于「本跑的判决」（ISSUE #6240）**。上面的
+「只认 `cnb/api_trigger_ga_verdict/*` + 后写覆盖前写」漏了一件事：`pulls/{n}/commit-statuses`
+是**按 sha 分会话**的，而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调 ——
+#6237 现场（2026-12-07）：`sha=3a9b4242`（预合并 sha）上那条 `conclusion=failure`
+属于更早的时刻，`CNB_COMMIT=aebc2aec`（分支 sha）那跑自己的 `pull_request` 事件
+已被 `cancel-in-progress` 换代掉，于是它那笔回调挂到了一笔永远等不到 PR 事件的旧 sha 上。
+回读格在这一段窗口里把**别人的红读成了本 PR 的判决**（`--diagnose` 也只看得见这一格），
+而 PR 评论里 `GA_LOG_RELAY_V1 run=47785554037 sha=6eae4fa7` 明写本分支 GA 已判绿。
+
+判据收成两条**能自证**的证据（`belongsToOtherRun`）：
+
+| 证据 | 从哪来 | 读法 |
+| ---- | ------ | ---- |
+| `sha` | commit-status 项的 `sha` 与 `CNB_PULL_REQUEST_MERGE_SHA`（`.cnb.yml` 显式 `--sha` 传） | 两边都非空且不等 ⇒ 不是本跑 |
+| `pr` | `target_url` 里的 PR 号（平台给回调 build 标的归属） | 两边都非空且不等 ⇒ 不是本跑 |
+
+两条**都取到且都不指向本跑**才「不入账」；任何一条取不到就照旧入账（不改老形态）。
+不入账与「没有」在判决上是同一档：本跑一份没有 ⇒ 继续等、到预算即 2，
+**不是 1**（别人的红没有资格替本 PR 下判决），也不打「错误日志怎么取」那句提示
+（那是判红才给的）。同一跑里仍是后写覆盖前写，但**「同一跑」按流水线 id 判**：
+换了代（`cancel-in-progress` 之后）时旧代那条可能比新代晚写，跨代比时间会把
+新代的绿被旧代的红翻掉，所以换了代就**先到者为准**。
+
+回调 build 自己那一侧同批补一行日志身份读数（`target_check=bound|other-sha`）：
+`GA_CALLBACK_SHA` 与 `CNB_PULL_REQUEST_MERGE_SHA` 不同时明写 `other-sha` —— 这条
+「我该挂在哪笔上」比事后回读去猜便宜得多。它只加日志，三态与 `GA_VERDICT` 折叠一字未动。
+
 **「陪着 GA 挂」这一格治的不是预算长度**（#5807 的一次往返，两次都要读懂）：
 
 - 试过的一版：把预算压到 **30m**（派发者口径「PR 的 GA 回调上限改为 30 分钟」），

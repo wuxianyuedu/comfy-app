@@ -126,16 +126,114 @@ function field(value, key) {
 }
 
 /**
- * 从 `ListPullCommitStatuses` 的应答里取本族 context 的**最后一条终态**。
+ * 从一个可能不是对象的值里按字符串键取值（`field` 的别名，读起来更贴切）。
+ *
+ * @param {unknown} value 任意值
+ * @param {string} key 键名
+ * @returns {unknown} 值；取不到时 undefined
+ */
+function itemField(value, key) {
+  return field(value, key);
+}
+
+/**
+ * 这条回调 context 的流水线 id（`cnb/api_trigger_ga_verdict/<pipelineId>`）。
+ *
+ * 回调 build 的 sn 形如 `<pipelineId>-<序号>`，所以 context 的第二段就是它。
+ * 认不出时回空串 —— 一律按「认不出就跑赢不了」处置（见 {@link belongsToThisRun}）。
+ *
+ * @param {unknown} context commit-status 的 context
+ * @returns {string} 流水线 id；认不出时空串
+ */
+export function pipelineIdOf(context) {
+  const rest = String(context ?? "")
+    .slice(STATUS_PREFIX.length)
+    .replace(/^\/+/, "");
+  const id = rest.split("/")[0] ?? "";
+  /* 平台把流水线名缀在后面（`<pipelineId>(<name>)`）：名字不参与「同一跑」的判定 ——
+   * 它取决于流水线配置，而换了代的是 id。 */
+  return id.replace(/\([^)]*\)\s*$/, "").trim();
+}
+
+/**
+ * 从目标链接里认 PR 号（`…/pulls/6237` 与旧形态 `…/pull/6237` 都认）。
+ *
+ * 回调 build 是 `POST /{repo}/-/build/start` 起的，平台把它的 `target_url` 指成
+ * 那条 PR —— 这是**平台自己标注的归属**，不是我们猜的。认不出回空串（不猜）。
+ *
+ * @param {unknown} url commit-status 的 `target_url`
+ * @returns {string} PR 号；认不出时空串
+ */
+export function prOfTargetUrl(url) {
+  const m = /\/pulls?\/(?<pr>\d+)/.exec(String(url ?? ""));
+  return m?.groups?.pr ?? "";
+}
+
+/**
+ * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。
+ *
+ * 此前只按 context 前缀 `cnb/api_trigger_ga_verdict` 挑，再「后写覆盖前写」取最新 ——
+ * 而那条 context 集合是**按 sha 分会话**的：本 PR 的预合并 sha 上若躺着一笔更早的
+ * 回调（#6237 现场：`sha=3a9b4242`、`conclusion=failure`），它就会在「本跑的回调还
+ * 没到」那段窗口里被当成「本 PR 的判决」读成红。（`head_sha` 的 build 被 `cancel-
+ * in-progress` 换代之后，本跑自己那笔回调会挂到一笔永远等不到 PR 事件的旧 sha 上，
+ * 于是那个窗口可以很长。）
+ *
+ * 归属只认两条**能自证**的证据，两条都不成立才「不入账」：
+ *
+ *   1. `sha` —— 这条 status 的 sha 就是本跑的预合并 sha（平台按 sha 分会话，本来
+ *      就该分，这里只是把它读出来而不是丢掉）；
+ *   2. `target_url` 里的 PR 号 —— 平台给回调 build 标的归属，与本 PR 同一个号。
+ *
+ * 证据**取不到**时（不带 sha / 链接认不出 / 我们自己的 sha 缺失）照旧入账（从前是什么
+ * 形态现在还是什么形态，不作恶）；只有**两条都取到且都不指向本跑**才判「不是我的」。
+ *
+ * @param {unknown} item 一条 commit-status
+ * @param {{sha?: string, pr?: string}} run 本跑的预合并 sha 与 PR 号（缺失时为空串）
+ * @returns {boolean} true ⇒ 与本跑无关，不入账
+ */
+export function belongsToOtherRun(item, run) {
+  const mineSha = String(run?.sha ?? "")
+    .trim()
+    .toLowerCase();
+  const theirsSha = String(itemField(item, "sha") ?? "")
+    .trim()
+    .toLowerCase();
+  if (mineSha !== "" && theirsSha !== "" && mineSha !== theirsSha) {
+    return true;
+  }
+  const minePr = String(run?.pr ?? "").trim();
+  const theirsPr = prOfTargetUrl(itemField(item, "target_url"));
+  if (minePr !== "" && theirsPr !== "" && minePr !== theirsPr) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 从 `ListPullCommitStatuses` 的应答里取本族 context 的**本跑终态**。
  *
  * 同一条 context 平台按「后写覆盖前写」收（探针 `cnb-edc-1k6subhok` 一族）；
  * 多条并存时取 `updated_at` 最新的那条，不按数组顺序猜。非终态（pending /
  * running）也算一条读数，由调用方继续等。
  *
+ * 两处收窄（ISSUE #6240）：
+ *
+ *   · **先按归属筛**（{@link belongsToOtherRun}）：别人的 sha / 别人的 PR 那几条
+ *     不计入本读数的候选 —— 它们是「平台上另有一笔旧判决」，不是「本跑判了什么」；
+ *   · **再判「同一跑里的新旧」**：候选的 `target_url` 认得出流水线 id 时，只跟
+ *     **同一 id** 的候选比时间。换了代（本跑的回调挂在一笔被判成 `cancel-in-progress`
+ *     的旧 sha 上）时，旧代那条虽然也指向同一个 PR，却可能比新代**晚写**——
+ *     跨代比时间会把新代的绿被旧代的红翻掉。
+ *
+ * `others` 是本读数**看见了但没入账**的那些（别人 sha / 别人 PR），只作日志读数用；
+ * 它不参与退码判定 —— 不入账与「没有」在判决上是同一档（继续等 / 没判过）。
+ *
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
- * @returns {{present: boolean, state: string, context: string}}
+ * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha 与 PR 号（缺省 = 不按归属筛）
+ * @returns {{present: boolean, state: string, context: string, others: Array<{context: string, state: string, sha: string, pr: string}>}}
  */
-export function readCallbackStatus(payload) {
+export function readCallbackStatus(payload, run = {}) {
   const data = field(payload, "data");
   const raw =
     [payload, data, field(data, "statuses"), field(payload, "statuses")].find((candidate) =>
@@ -145,27 +243,55 @@ export function readCallbackStatus(payload) {
     const context = String(field(item, "context") ?? "");
     return context.startsWith(STATUS_PREFIX);
   });
-  if (ours.length === 0) {
-    return { context: "", present: false, state: "" };
-  }
-  let latest = ours[0];
-  let latestAt = String(field(latest, "updated_at") ?? field(latest, "created_at") ?? "");
-  for (const item of ours.slice(1)) {
-    const at = String(field(item, "updated_at") ?? field(item, "created_at") ?? "");
-    if (at >= latestAt) {
-      latest = item;
-      latestAt = at;
+  /** @type {Array<{context: string, state: string, sha: string, pr: string}>} */
+  const others = [];
+  const mine = ours.filter((item) => {
+    if (belongsToOtherRun(item, run)) {
+      others.push({
+        context: String(field(item, "context") ?? ""),
+        pr: prOfTargetUrl(field(item, "target_url")),
+        sha: String(field(item, "sha") ?? ""),
+        state: String(field(item, "state") ?? field(item, "status") ?? "").toLowerCase(),
+      });
+      return false;
+    }
+    return true;
+  });
+  /** @param {unknown} item 一条候选 commit-status */
+  const readOf = (item) => ({
+    at: String(field(item, "updated_at") ?? field(item, "created_at") ?? ""),
+    id: pipelineIdOf(field(item, "context")),
+  });
+  let latest;
+  if (mine.length > 0) {
+    latest = mine[0];
+    for (const item of mine.slice(1)) {
+      const candidate = readOf(item);
+      const best = readOf(latest);
+      const sameRun = candidate.id !== "" && candidate.id === best.id;
+      /* 同一跑：后写覆盖前写；跨代：**先到者为准**（只让同 id 的候选互相比时间）。 */
+      const wins = sameRun ? candidate.at >= best.at : sameRun;
+      if (wins) {
+        latest = item;
+      }
     }
   }
   return {
-    context: String(field(latest, "context") ?? ""),
-    present: true,
-    state: String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
+    others,
+    present: latest !== undefined,
+    state:
+      latest === undefined
+        ? ""
+        : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
   };
 }
 
 /**
  * 把一条读数折成三态（绿 / 红 / 还没判完）。
+ *
+ * 只有「别人那几份」入不了账（`others` 非空、本跑一份没有）时仍是 `NO_FACT`：
+ * 那条 context 集合里确实躺着一笔旧判决，但它不是本跑判了什么（ISSUE #6240）。
  *
  * @param {{present: boolean, state: string}} status 本族读数
  * @returns {number} 0 绿 / 1 红 / 2 还没判完或没判过
@@ -261,6 +387,10 @@ export async function main(io = {}) {
   const fetchImpl = io.fetchImpl ?? fetch;
   const pr = (readOption(argv, "--pr") || env.CNB_PULL_REQUEST_IID || "").trim();
   const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || "").trim();
+  /* 本跑的预合并 sha（ISSUE #6240）：归属判据的主证据 —— 这条 status 集合本身就是
+   * 「按 sha 分会话」的，读的时候不该把它丢掉。平台在 PR build 上注入
+   * `CNB_PULL_REQUEST_MERGE_SHA`；缺席时归属判据退化成「只认 target_url 的 PR 号」。 */
+  const mergeSha = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
   const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
   const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const budgetRaw = Number(readOption(argv, "--budget-ms") || DEFAULT_BUDGET_MS);
@@ -319,6 +449,8 @@ export async function main(io = {}) {
   const deadline = now() + budgetMs;
   let lastState;
   let lastPresent;
+  /** 已经念过的「不入账」读数（同一笔每 10s 念一次会淹掉日志）。 */
+  const seenOthers = new Set();
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -360,9 +492,23 @@ export async function main(io = {}) {
       log("[ga-readout] 应答不是 JSON ⇒ 没取到读数");
       return CODE.NO_FACT;
     }
-    const status = readCallbackStatus(payload);
+    const status = readCallbackStatus(payload, { pr, sha: mergeSha });
     lastPresent = status.present;
     lastState = status.state;
+    /* 看见了、但**不是本跑**的那几条（别人的 sha / 别人的 PR）：念一次读数就够了。
+     * 它们是「平台上另有一笔旧判决」，折成 emoji 没有任何依据 —— 不入账，也不静默吞掉。 */
+    for (const other of status.others) {
+      const otherKey = `${other.context}|${other.sha}|${other.state}`;
+      if (seenOthers.has(otherKey)) {
+        continue;
+      }
+      seenOthers.add(otherKey);
+      log(
+        `[ga-readout] 不入账：平台上另一笔回调（sha=${other.sha.slice(0, 8) || "(未标)"} · ` +
+          `pr=${other.pr || "(未标)"} · state=${other.state || "(空)"}）不是本跑（` +
+          `sha=${mergeSha.slice(0, 8) || "(未给)"} · pr=${pr}）的结论`,
+      );
+    }
     const code = verdictFromStatus(status);
     if (code !== CODE.NO_FACT || now() >= deadline) {
       /* 「没判过」那一档要能把「等了多久、预算多少」念出来（#3593）：
@@ -371,7 +517,7 @@ export async function main(io = {}) {
       const waited = waitedLabel(now(), deadline, budgetMs);
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
-        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）`;
+        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha / PR 归户排除）" : ""}`;
       if (code === CODE.NO_FACT) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
          * 共用一份话术与退码：两处都是「没等到结论」，差别只在前面那句原因。

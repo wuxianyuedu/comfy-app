@@ -7,15 +7,21 @@
  *   ② success ⇒ 绿、failure/error ⇒ 红、pending / 缺席 / 未知词 ⇒ 没判过（fail-closed）；
  *   ③ 三种信封形状都能收，收不到是空读数而不是抛；
  *   ④ 前提不全 / 平台没回 / 到预算仍非终态 ⇒ 2，绝不静默成绿；
- *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）。
+ *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）；
+ *   ⑥ **别的 sha / 别的 PR 的旧回调不入账**（ISSUE #6240）：那条 context 集合是按
+ *      sha 分会话的，「后写覆盖前写」只在**同一跑**里成立 —— 证据不对的那几条既不
+ *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  belongsToOtherRun,
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
+  pipelineIdOf,
+  prOfTargetUrl,
   readCallbackStatus,
   STATUS_PREFIX,
   verdictFromStatus,
@@ -502,5 +508,122 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
     const lines: string[] = [];
     expect(await main({ argv: [], env: {}, log: collect(lines) })).toBe(2);
     expect(lines.join("\n")).not.toContain("错误日志怎么取");
+  });
+});
+
+describe("别的 sha / 别的 PR 的旧回调不入账（ISSUE #6240）", () => {
+  /** #6237 现场那两条 context（预合并 sha 是 `3a9b4242…`，属于更早的时刻）。 */
+  const MERGE_SHA = "3a9b4242aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const OTHER_SHA = "6eae4fa7bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const row = (over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    state: "failure",
+    target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/pulls/6237",
+    updated_at: "2026-12-07T01:59:00Z",
+    sha: MERGE_SHA,
+    ...over,
+  });
+
+  it("归属判据：sha 或 target_url 的 PR 号指向别人 ⇒ 不是本跑", () => {
+    expect(belongsToOtherRun(row(), { pr: "6237", sha: MERGE_SHA })).toBe(false);
+    expect(belongsToOtherRun(row(), { pr: "6237", sha: OTHER_SHA })).toBe(true);
+    expect(
+      belongsToOtherRun(row({ target_url: "…/pulls/6200" }), { pr: "6237", sha: MERGE_SHA }),
+    ).toBe(true);
+    /* 证据取不到就不作恶：不带 sha / 链接认不出 / 我们自己的 sha 缺席，一律照旧入账。 */
+    expect(belongsToOtherRun(row({ sha: undefined }), { pr: "6237", sha: "" })).toBe(false);
+    expect(belongsToOtherRun(row({ target_url: "" }), { pr: "6237", sha: "" })).toBe(false);
+    expect(belongsToOtherRun(row(), {})).toBe(false);
+  });
+
+  it("两个解析器：流水线 id 与 target_url 里的 PR 号", () => {
+    expect(pipelineIdOf(`${STATUS_PREFIX}/cnb-5cs-1k97rld65-002(GA 判决回调)`)).toBe(
+      "cnb-5cs-1k97rld65-002",
+    );
+    expect(pipelineIdOf("cnb/api_trigger_daily/x")).toBe("");
+    expect(prOfTargetUrl("https://cnb.cool/o/r/-/pulls/6237?x=1")).toBe("6237");
+    expect(prOfTargetUrl("https://cnb.cool/o/r/-/pull/1")).toBe("1");
+    expect(prOfTargetUrl("")).toBe("");
+  });
+
+  it("只有别人那份 ⇒ 不入账（present=false，那几条进 others）；本跑到了就照样判", () => {
+    const payload = {
+      data: [row(), row({ sha: OTHER_SHA, state: "success", updated_at: "2026-12-07T02:30:00Z" })],
+    };
+    const only = readCallbackStatus({ data: [row()] }, { pr: "6237", sha: OTHER_SHA });
+    expect(only.present).toBe(false);
+    expect(only.others).toHaveLength(1);
+    expect(only.others[0]).toMatchObject({ pr: "6237", sha: MERGE_SHA, state: "failure" });
+    expect(verdictFromStatus(only)).toBe(2);
+    /* 两份里认得出本跑那份 ⇒ 取它，别人的那份仍列在 others（读数，不改判决）。 */
+    const mine = readCallbackStatus(payload, { pr: "6237", sha: OTHER_SHA });
+    expect(mine).toMatchObject({ present: true, state: "success" });
+    expect(mine.others).toHaveLength(1);
+  });
+
+  it("同一跑里后写覆盖前写；换了代（流水线 id 不同）时先到者为准", () => {
+    const sameRun = readCallbackStatus(
+      {
+        data: [
+          row({ state: "failure", updated_at: "2026-12-07T01:00:00Z" }),
+          row({ state: "success", updated_at: "2026-12-07T02:00:00Z" }),
+        ],
+      },
+      { pr: "6237", sha: MERGE_SHA },
+    );
+    expect(sameRun.state).toBe("success");
+    /* 旧代那条晚写（同一 PR、同一 sha，只是 pipeline id 不同）：不许把新代翻掉。 */
+    const acrossGenerations = readCallbackStatus(
+      {
+        data: [
+          row({ context: `${STATUS_PREFIX}/cnb-new-1(GA 判决回调)`, state: "success" }),
+          row({
+            context: `${STATUS_PREFIX}/cnb-old-1(GA 判决回调)`,
+            state: "failure",
+            updated_at: "2026-12-07T03:00:00Z",
+          }),
+        ],
+      },
+      { pr: "6237", sha: MERGE_SHA },
+    );
+    expect(acrossGenerations.state).toBe("success");
+  });
+
+  it("主流程：#6237 现场 —— 平台只有别人 sha 那笔 failure，到预算 ⇒ 2（不是 1）", async () => {
+    const lines: string[] = [];
+    let n = 0;
+    const code = await main({
+      argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1"],
+      env: { CNB_PULL_REQUEST_MERGE_SHA: OTHER_SHA, CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({ json: () => Promise.resolve({ data: [row()] }), ok: true, status: 200 }),
+      now: () => (n++ === 0 ? 0 : 60_000),
+      sleep: () => undefined,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("不入账");
+    expect(all).toContain("不是本跑");
+    expect(all).toContain("status 缺席");
+    /* 别人的红不许被读成 PR 的决定，也不许被读成「有日志可取」（那是判红才给的提示）。 */
+    expect(all).not.toContain("错误日志怎么取");
+  });
+
+  it("主流程：--sha 显式给本跑 sha ⇒ 认得出本跑那份并照常折退码", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA.toUpperCase()],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [row({ state: "success" })] }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).not.toContain("不入账");
   });
 });
