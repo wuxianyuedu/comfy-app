@@ -66,7 +66,27 @@ async function waitActiveView(page, viewId) {
 }
 
 /**
- * 点侧栏一枚导航项（按可访问名精确匹配）。
+ * 侧栏导航项的可访问名匹配（ISSUE #6210）：**名字前缀 + 词边界**，不是完整名精确匹配。
+ *
+ * 导航项可以在名字后面挂角标（队列在「生图已暂停」时多一枚「暂停」，可访问名变成
+ * 「队列 暂停」）—— `exact: true` 比的是完整可访问名，角标一挂就找不到。词边界
+ * `(?:\s|$)` 保证「队列」不误中「队列屏」这类更长的名字。
+ *
+ * @param {string} label 侧栏导航项的本名（不含角标）
+ * @returns {RegExp}
+ */
+export function navNamePattern(label) {
+  /* String.raw 两处都是「源码里不写 `\\`」的清零批形态：替换串 `\$&` = 反斜杠 + 命中文。 */
+  const escaped = label.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  return new RegExp(String.raw`^${escaped}(?:\s|$)`, "u");
+}
+
+/**
+ * 点侧栏一枚导航项（可访问名 = 名字 + 可选角标，前缀 + 词边界匹配）。
+ *
+ * 侧栏找不到时回落**命令面板**：同一函数还依赖「侧栏分组展开」——分组折叠时按钮
+ * 根本不在 DOM 里（ISSUE #6210 读出的第二形态）。面板两条都不受影响，读数工具
+ * 要的是「到达那一屏」，不是「必须点侧栏」；两路都失败才报错，原因并排给出。
  *
  * @param {Page} page
  * @param {string} label
@@ -74,20 +94,32 @@ async function waitActiveView(page, viewId) {
  * @returns {Promise<OpenResult>}
  */
 async function clickNav(page, label, viewId) {
-  const button = page.getByRole("button", { exact: true, name: label }).first();
+  const button = page.getByRole("button", { name: navNamePattern(label) }).first();
+  let visible = false;
   try {
     await button.waitFor({ state: "visible", timeout: 15_000 });
+    visible = true;
   } catch {
-    return { ok: false, reason: `侧栏上找不到「${label}」` };
+    /* 侧栏上没有这一项（分组折叠着 / 角标把名字改了）—— 落到命令面板那一路。 */
   }
-  if (await button.isDisabled()) {
-    return { ok: false, reason: `侧栏「${label}」是禁用的（即将推出）` };
+  if (visible) {
+    if (await button.isDisabled()) {
+      return { ok: false, reason: `侧栏「${label}」是禁用的（即将推出）` };
+    }
+    await button.click({ timeout: 15_000 });
+    if (await waitActiveView(page, viewId)) {
+      return { ok: true };
+    }
+    return { ok: false, reason: `点了侧栏「${label}」之后，「${viewId}」视图没有成为当前页` };
   }
-  await button.click({ timeout: 15_000 });
-  if (await waitActiveView(page, viewId)) {
-    return { ok: true };
+  const viaPalette = await openViewViaPalette(page, label, viewId);
+  if (viaPalette.ok) {
+    return viaPalette;
   }
-  return { ok: false, reason: `点了侧栏「${label}」之后，「${viewId}」视图没有成为当前页` };
+  return {
+    ok: false,
+    reason: `侧栏上找不到「${label}」（侧栏分组可能折叠着）；命令面板这一路也没到：${viaPalette.reason}`,
+  };
 }
 
 /**
