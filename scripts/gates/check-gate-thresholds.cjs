@@ -348,11 +348,15 @@ function absentInTree(file) {
   if (!isGitCheckout()) {
     return false;
   }
-  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const r = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "ls-files", "--error-unmatch", "--", file],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   if (r.error || (r.status !== 0 && r.status !== 1)) {
     return false;
   }
