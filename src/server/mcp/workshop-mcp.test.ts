@@ -53,6 +53,12 @@ const orchestrator = vi.hoisted(() => ({
     untouchedShotIds: [],
     tier: "scene",
   })),
+  estimateRun: vi.fn(() => ({
+    estimate: { apiCalls: 0, gpuSeconds: 0, unmeasured: ["本机 GPU（无按次成本）"] },
+    imageGenerations: 3,
+    shotCount: 1,
+    videoGenerations: 1,
+  })),
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {
     seen.shots = list;
     return [{ id: "s1" }];
@@ -126,6 +132,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_build_storyboard: SESSION,
   workshop_preview_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
+  workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_set_storyboard: {
     ...SESSION,
     shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
@@ -158,6 +165,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_build_storyboard: "buildStoryboard",
   workshop_preview_script_impact: "previewScriptImpact",
   workshop_apply_script_impact: "applyScriptImpact",
+  workshop_estimate_run: "estimateRun",
   workshop_set_storyboard: "setStoryboard",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
@@ -225,7 +233,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(22);
+    expect(names.length).toBe(23);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
