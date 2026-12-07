@@ -87,6 +87,8 @@ describe("workflow.diff 同名变体", () => {
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();
+    expect(result.fileDiff?.identical).toBe(false);
+    expect(result.fileDiff?.hunks.length).toBeGreaterThan(0);
   });
 
   it("只剩另一条同来源的磁盘行 → variants 为空、target/diff 为空（#5682）", async () => {
