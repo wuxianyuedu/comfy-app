@@ -279,10 +279,34 @@ describe("decideStop — 关闭流程判决", () => {
     });
   });
 
-  it("在跑但定位不到 PID（别人启动的实例）→ 不动手，交给用户自己关", () => {
+  it("在跑但定位不到 PID（别人启动的实例）→ 普通关闭不动手，交给用户自己关", () => {
     expect(decideStop({ hasChild: false, pid: null, stillUp: true })).toEqual({
       kind: "foreign-running",
     });
+  });
+
+  it("force + 已确认 ComfyUI + 监听端口反查到 PID → 杀树（不要求本应用 / 配置路径启动）", () => {
+    expect(
+      decideStop({
+        force: true,
+        hasChild: false,
+        pid: null,
+        portPids: [456, 789],
+        stillUp: true,
+      }),
+    ).toEqual({ kind: "kill", pid: 456, kindLabel: "按监听端口定位到的进程" });
+  });
+
+  it("force 也不能在目标未确认或仍定位不到 PID 时乱杀", () => {
+    expect(decideStop({ force: true, hasChild: false, pid: null, stillUp: false })).toEqual({
+      kind: "not-running",
+    });
+    expect(decideStop({ force: true, hasChild: false, pid: null, stillUp: true })).toEqual({
+      kind: "foreign-running",
+    });
+    expect(
+      decideStop({ force: true, hasChild: false, pid: null, portPids: [0], stillUp: true }),
+    ).toEqual({ kind: "foreign-running" });
   });
 
   it("本来就没在跑 → not-running（不报错、不留「关闭中」窗口）", () => {

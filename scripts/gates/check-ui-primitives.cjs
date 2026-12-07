@@ -25,7 +25,7 @@
  *   —— P1~P3 起初走的是**棘轮**（按文件记账、只许降不许升，与
  *      `check-ui-logic-separation.cjs` / `check-theme-colors.cjs` 同一口径，基线
  *      `scripts/gates/.ui-primitives-baseline.json`）。存量清零后它们与其余判据一样进了
- *      `HARD_GATE_RULES`：**现在 89 条全部须为 0**。棘轮这条路径留着，是给
+ *      `HARD_GATE_RULES`：**现在 90 条全部须为 0**。棘轮这条路径留着，是给
  *      **新引入的判据**起步用的（先冻结存量 → 清零 → 升硬闸，顺序不能反，
  *      见 P82 那条的教训）。
  *
@@ -313,7 +313,7 @@
  *   · `*.test.*` / `__tests__/**` 测试里的 DOM 与 mock 不算视图实现。
  *
  * 用法：
- *   node scripts/gates/check-ui-primitives.cjs            # 检查（89 条硬闸全部须为 0）
+ *   node scripts/gates/check-ui-primitives.cjs            # 检查（90 条硬闸全部须为 0）
  *   node scripts/gates/check-ui-primitives.cjs --strict   # 基线下调也失败（强制收紧）
  *   node scripts/gates/check-ui-primitives.cjs --report   # 只出清单，不判失败（排批次用）
  *   node scripts/gates/check-ui-primitives.cjs --update   # 只给**新引入的棘轮判据**登记起点
@@ -331,7 +331,7 @@ const STRICT = ARGS.has("--strict");
 const BASELINE = path.join(__dirname, ".ui-primitives-baseline.json");
 
 /* 文本引擎（剥注释 / JSX 平衡扫描 / 属性解析）单独立一份 —— 见那条文件头的
- * 「分层」说明。判据（89 条 rule）按 ISSUE #1811 拆在 ui-primitives-rules-*.cjs
+ * 「分层」说明。判据（90 条 rule）按 ISSUE #1811 拆在 ui-primitives-rules-*.cjs
  * 四份分片里，本脚本只借机器与合并后的 RULES。 */
 /* 引擎 helper 按本脚本实际用量解构（core no-unused-vars 守着）。 */
 const { countButtonTitle } = require("../ui-primitives/ui-primitives-engine.cjs");
@@ -555,7 +555,7 @@ function writeBaseline(files) {
 }
 
 function main() {
-  /* 分档自检**放在最前面**：判据还没跑就先保证「89 条每条都有档位」——
+  /* 分档自检**放在最前面**：判据还没跑就先保证「90 条每条都有档位」——
    * 等到失败输出里才发现某条没被分类，那时人已经在看红、不会去补分类。 */
   const tierBad = tierProblems();
   if (tierBad.length) {
@@ -657,7 +657,7 @@ function main() {
         }
       }
     }
-    /* 按档分组输出：89 条平铺看不出「响的是地基层还是业务面」——
+    /* 按档分组输出：90 条平铺看不出「响的是地基层还是业务面」——
      * 档位口径见文件头「分层」一节。 */
     for (const tier of TIER_ORDER) {
       const ids = Object.keys(RULES).filter((id) => tierOf(id) === tier);
@@ -693,7 +693,7 @@ function main() {
 
   /* 「先有基线才能判」只对**棘轮**成立：硬闸的判据是「恒为 0」，跟基线在不在
    * 没关系。把两者绑死会造出一个假前置 —— 全库判据都升成硬闸之后，删掉基线文件
-   * 竟能让门禁报「先跑 --update」而不去数那 89 条（`--update` 此时还会被硬闸拒，
+   * 竟能让门禁报「先跑 --update」而不去数那 90 条（`--update` 此时还会被硬闸拒，
    * 于是门禁自己把自己锁死）。 */
   const hasRatchetRules = Object.keys(RULES).some((id) => !HARD_GATE_RULES.has(id));
   if (!baseFiles && hasRatchetRules) {
@@ -740,7 +740,7 @@ function main() {
     `[ui-primitives] 硬闸判据 ${HARD_GATE_RULES.size} 条（全部须为 0）：` +
       `${hardGateHits(now).length} 处命中`,
   );
-  /* 分档读数：89 条里哪一档在响 —— 全绿时不打（避免每次提交都多两行噪声），
+  /* 分档读数：90 条里哪一档在响 —— 全绿时不打（避免每次提交都多两行噪声），
    * 有命中时它是「这次该往哪个方向看」的第一条线索。 */
   if (hardGateHits(now).length) {
     const hitIds = new Set(

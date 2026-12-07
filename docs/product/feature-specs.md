@@ -919,17 +919,23 @@
   也不列另一条磁盘，同源互比只会得到 0 差异，ISSUE #5682），横排成可点选的 chip；
   当前行是磁盘时默认对官方版，官方默认对云端，云端默认对官方（没有则依次回落，
   同来源不参与回落）；只剩同来源版本时 `variants` 为空、页面说明「同来源的副本不参与对比」；
-  ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
-  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
-  ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
+  ② 按节点 id 聚合新增 / 删除 / 改动；每条都显示节点标题与类型（标题 / 类型变化
+  给前后箭头），内部 id 退为次要信息，改动节点再给 widget 槽位值与连线元组差异；
+  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进语义结果；
+  ④ 大 JSON（数百节点）不卡——语义 diff 走服务端 O(n) Map 比对、只回稀疏结果，
+  文件级 diff 只回 hunk 行（行数超 20k 标「过大未计算」），不把两份原件送过线；
+  ⑤ 「文件差异（原始 JSON）」区给 git 风格统一 diff：`@@ -a,b +c,d @@` hunk、双行号、
+  `+ / - / 上下文`，相同行按 3 行上下文折叠（#6227）；语义 diff 仍不做通用 JSON diff；
+  ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
-  ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
-- 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
+  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
+- 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
+  `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
-  **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
+  语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
+  `structuredPatch`），噪声字段不参与语义判定。
 
 #### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
 
@@ -1489,6 +1495,14 @@
   影响；卸载说明后续任务需重新加载 / 重新编译；动作进行中确认按钮保持 pending，
   不重复发请求。运行 / 排队中有任务时在「关闭」旁显示「当前有 N 条在跑 · M 条
   排队」，确认文案同步带上数量。
+  **强制关闭（#6228）**：关闭旁另有独立「强制关闭 ComfyUI」，仍要显式二次
+  确认。普通关闭定位不到 PID、或实例不是本应用 / 配置路径启动时，用户可显式
+  请求 `force`；服务端仍要求 `probeComfyUi` 已确认 ComfyUI 正在响应，常规
+  PID 定位失败后按实际监听端口反查 PID，再经 `killProcessTree` 终止整棵进程树
+  （POSIX 用 `SIGKILL`，Windows 用 `taskkill /T /F`）。**不把“任意占端口
+  进程”当作 ComfyUI**；目标未确认、PID 仍未定位、进程表查询失败、权限不足、
+  反向代理或启动器拦截等情况如实返回原因。已生成文件不受影响；队列中的任务
+  会被中断。
   启动日志逐行的 `[out]` / `[err]` 是标准输出 / 标准错误**流标记**、不代表是否
   出错（INFO 级日志也可能走 stderr），界面常驻一行释义；每行写入时间戳可
   一键隐藏 / 显示，隐藏只改展示、不改落盘原文与滚动跟随。

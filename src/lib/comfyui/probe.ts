@@ -68,3 +68,32 @@ export async function probeBaseOnce(base: string, timeoutMs = 1500): Promise<str
     return null;
   }
 }
+
+/** `/system_stats` 响应是否可确认来自 ComfyUI。
+ *  `probeBaseOnce` 只判“端口有应答”；**强制 kill** 这种难撤销动作要更强身份证据：
+ *  ComfyUI 的 `system.comfyui_version` 是 `server.py` 固定填的非空字符串。 */
+export function isComfyUiSystemStatsPayload(payload: unknown): boolean {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    return false;
+  }
+  const system = "system" in payload ? payload.system : undefined;
+  if (system === null || typeof system !== "object" || Array.isArray(system)) {
+    return false;
+  }
+  const version = "comfyui_version" in system ? system.comfyui_version : undefined;
+  return typeof version === "string" && version.trim() !== "";
+}
+
+/** 对已有 `/system_stats` 应答再取一次并核对 ComfyUI 身份；失败一律不可作 kill 依据。 */
+export async function verifyComfyUiAtBase(base: string, timeoutMs = 1500): Promise<boolean> {
+  try {
+    const response = await fetch(`${base}/system_stats`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) return false;
+    const payload: unknown = await response.json();
+    return isComfyUiSystemStatsPayload(payload);
+  } catch {
+    return false;
+  }
+}

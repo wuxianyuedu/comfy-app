@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import {
@@ -14,7 +15,6 @@ import {
 import { RenameProjectDialog } from "./RenameProjectDialog";
 import { Separator } from "~/components/ui/separator";
 import { useHotkey } from "~/components/ui/use-hotkey";
-import { Disclosure } from "~/components/ui/disclosure";
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { cn } from "~/lib/utils";
 import {
@@ -94,6 +94,8 @@ export type SidebarProject = {
  *  右键菜单）+ 查看全部 / 新建项目。右键菜单与改名对话框的状态只在本组消费，
  *  随组件一起搬；菜单与对话框走 Portal，DOM 位置不影响呈现。 */
 function SidebarProjectsGroup({
+  /** 当前视图（WorkspaceView）：头行的选中态 / 打开态判据读它（ISSUE #6232）。 */
+  active,
   activeProjectId,
   insideProject,
   onCloseViewTab,
@@ -104,6 +106,7 @@ function SidebarProjectsGroup({
   projects,
   viewTabs,
 }: {
+  active: WorkspaceView;
   activeProjectId: string | null;
   insideProject: boolean;
   onCloseViewTab?: (key: string) => void;
@@ -117,6 +120,11 @@ function SidebarProjectsGroup({
   viewTabs?: Array<ViewTab>;
 }) {
   const toast = useToast();
+  /* 头行 chevron 的受控开合（ISSUE #6232）：面板缺省展开（与旧 Disclosure 的
+   * defaultOpen 同口径）；标签位的「打开视图」不受面板开合影响，两件事正交。 */
+  const [projectsPanelOpen, setProjectsPanelOpen] = useState(true);
+  /* 「所有项目」视图的页签开着哪一张（头行打开态与 ✕ 的判据，与全局导航项同款）。 */
+  const worksTab = viewTabs?.find((tab) => tab.view === PROJECTS_ENTRY.id && isTabClosable(tab));
   /* 「项目」行的右键菜单（ISSUE #4808）：开在右键那个点上（与画布菜单
      CanvasContextMenu 同一手法 —— 受控 DropdownMenu + 零尺寸 fixed 锚点），
      全局兜底 AppContextMenu 靠 `defaultPrevented` 让位。目前有「编辑名称」
@@ -138,120 +146,171 @@ function SidebarProjectsGroup({
         <SidebarGroupContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <Disclosure
-                className={cn(
-                  "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  "rounded-md p-2 text-sm font-medium [&_svg]:size-4 [&_svg]:shrink-0",
-                  /* 缩略态：整行落成与全局项同形的 48px 方块 —— 折叠标记
-                   与文字都让位，只留分组图标（否则这一行宽过图标轨、
-                   `overflow-hidden` 把它裁掉一半）。 */
-                  "group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
-                  "group-data-[collapsible=icon]:**:data-[slot=disclosure-marker]:hidden",
-                )}
-                defaultOpen
-                marker="chevron"
-                panelClassName="mt-1"
-                trigger={
-                  <>
-                    {PROJECTS_ENTRY.icon}
-                    <span className="group-data-[collapsible=icon]:hidden">
+              {/* 「项目」分组头行 = 「所有项目」视图（`works`）的常驻导航项（ISSUE #6232）：
+               * 此前整行只是一个折叠开关，打开这一屏要么点组内「查看全部」、要么经命令面板，
+               * 打开后还得去「临时页签」组找那条「项目」页签。现在头行拆成两个动作点：
+               *   · 标签位（图标 + 「项目」）＝ 打开 / 激活 `works` 视图；打开态与全局导航项
+               *     同款（胶片 + 悬停 ✕），**不做「点行切换关闭」**——与全局项口径一致，
+               *     关走悬停 ✕，避免误点关掉正在看的屏；
+               *   · chevron ＝ 独立的折叠按钮（收起 / 展开项目列表），与标签位分开点击区
+               *     —— Disclosure 的 Trigger 是整行一个按钮包不住双动作行，故直接用同族
+               *     基元（`@base-ui/react/collapsible`）拼：chevron 是 Trigger（aria-expanded
+               *     由基元挂），受控 `open` 由本地 state 管。
+               * 图标轨：头行收成 48px 方块（与全局项同形，#1691），chevron 隐藏 —— 导航分组
+               * 在图标轨上本就没有折叠控制，48px 里也塞不下三个动作。 */}
+              <CollapsiblePrimitive.Root
+                className="w-full"
+                data-slot="projects-group"
+                onOpenChange={setProjectsPanelOpen}
+                open={projectsPanelOpen}
+              >
+                <div className="group/menu-item relative flex items-center gap-1">
+                  <CollapsiblePrimitive.Trigger
+                    aria-label={projectsPanelOpen ? "收起项目列表" : "展开项目列表"}
+                    className={cn(
+                      "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md",
+                      "text-ink-muted hover:text-ink",
+                      /* 图标轨上折叠控制隐藏（见上）：这一档只剩「打开视图」一个动作。 */
+                      "group-data-[collapsible=icon]:hidden",
+                    )}
+                    data-slot="projects-group-toggle"
+                  >
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-4 transition-transform",
+                        projectsPanelOpen && "rotate-90",
+                      )}
+                    />
+                  </CollapsiblePrimitive.Trigger>
+                  <SidebarMenuButton
+                    className={cn(
+                      /* 关闭按钮悬停时行背景也带上悬停色（同全局导航项的组悬停接法）。 */
+                      "group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground",
+                      /* #5059：折叠态打开项放开 overflow，让悬浮拉宽的胶片不被裁。 */
+                      worksTab !== undefined && "group-data-[collapsible=icon]:overflow-visible",
+                    )}
+                    isActive={active === PROJECTS_ENTRY.id}
+                    onClick={onShowAllProjects}
+                    size="sm"
+                    tooltip={PROJECTS_ENTRY.label}
+                  >
+                    {worksTab ? (
+                      <span
+                        className={cn(
+                          OPEN_TAB_GLYPH_CLASS,
+                          active === PROJECTS_ENTRY.id && OPEN_TAB_ACTIVE_SHADOW_CLASS,
+                        )}
+                        data-active={active === PROJECTS_ENTRY.id ? "" : undefined}
+                        data-open-state="true"
+                      >
+                        {PROJECTS_ENTRY.icon}
+                      </span>
+                    ) : (
+                      PROJECTS_ENTRY.icon
+                    )}
+                    <span className="group-data-[collapsible=icon]:sr-only">
                       {PROJECTS_ENTRY.label}
                     </span>
-                  </>
-                }
-              >
-                <SidebarMenu>
-                  {projects.map((project) => {
-                    /* 这个项目当前开着哪些页签（ISSUE #4770）：任一项目类页签
-                       挂着它 = 界面打开。打开态与关闭按钮和上方导航项同一套。 */
-                    const openProjectTabs =
-                      viewTabs?.filter((tab) => tab.projectId === project.id) ?? [];
-                    return (
-                      /* 行级悬停用独立组名 `group/row`（ISSUE #4812）：本面板嵌在
-                         外层「项目」行（也是一个带 `group/menu-item` 的
-                         SidebarMenuItem）里，Tailwind 命名组变体是「任一祖先命中」
-                         —— 悬停面板里任意一行都会让外层 li 处于 :hover，行内反馈
-                         就会串到别的行上。行级变体（按钮背景 / 关闭按钮浮现）只认
-                         本行的 li，外层不带 `group/row`，串色链条断在这里。 */
-                      <SidebarMenuItem className="group/row" key={project.id}>
-                        <SidebarMenuButton
-                          className={cn(
-                            "group-hover/row:bg-sidebar-accent group-hover/row:text-sidebar-accent-foreground",
-                            /* #5059：与全局导航项同款 —— 折叠态打开项放开 overflow，
-                               让悬浮拉宽的胶片不被裁；名称显式隐藏不漏出轨外。 */
-                            openProjectTabs.length > 0 &&
-                              "group-data-[collapsible=icon]:overflow-visible",
-                          )}
-                          isActive={insideProject && project.id === activeProjectId}
-                          onClick={() => {
-                            onOpenProject(project.id);
-                          }}
-                          onContextMenu={(event) => {
-                            /* 右键 = 项目菜单（编辑名称，ISSUE #4808）：
-                               preventDefault 让全局兜底菜单（AppContextMenu）让位。 */
-                            event.preventDefault();
-                            setContextTarget({
-                              project,
-                              x: event.clientX,
-                              y: event.clientY,
-                            });
-                          }}
-                          size="sm"
-                          tooltip={project.name}
-                        >
-                          {/* 缩略图标：展开态与缩略态都要有，否则收起后
-                            按钮里只剩一个空格子（名称被 `truncate` 掉）。 */}
-                          {openProjectTabs.length > 0 ? (
-                            /* 打开态（与上方导航项同款）：图标落进品牌色浅底胶片，
-                               读起来是「这个项目的界面开着」。 */
-                            <span
-                              className={cn(
-                                OPEN_TAB_GLYPH_CLASS,
-                                insideProject && project.id === activeProjectId && "shadow-none",
-                              )}
-                              data-open-state="true"
-                            >
-                              <CanvasGlyph size={16} />
-                            </span>
-                          ) : (
-                            <CanvasGlyph size={16} />
-                          )}
-                          <span className="group-data-[collapsible=icon]:sr-only">
-                            {project.name}
-                          </span>
-                        </SidebarMenuButton>
-                        {openProjectTabs.length > 0 ? (
-                          /* 关闭按钮（悬停浮现）：关掉这个项目开着的**全部**页签
-                             —— 侧栏这一行表达的是「项目界面」这个整体，不是其中
-                             某一页；逐页关走项目内页签自己的出口。悬停组用行级
-                             `row`（ISSUE #4812：不吃外层「项目」行的悬停）。 */
-                          <SidebarRowClose
-                            group="row"
-                            label={project.name}
-                            onClose={() => {
-                              for (const tab of openProjectTabs) {
-                                onCloseViewTab?.(tab.key);
-                              }
+                  </SidebarMenuButton>
+                  {worksTab ? (
+                    <SidebarRowClose
+                      label={PROJECTS_ENTRY.label}
+                      onClose={() => {
+                        onCloseViewTab?.(worksTab.key);
+                      }}
+                    />
+                  ) : null}
+                </div>
+                <CollapsiblePrimitive.Panel
+                  className="mt-1 w-full"
+                  data-slot="projects-panel"
+                  hiddenUntilFound
+                >
+                  <SidebarMenu>
+                    {projects.map((project) => {
+                      /* 这个项目当前开着哪些页签（ISSUE #4770）：任一项目类页签
+                   挂着它 = 界面打开。打开态与关闭按钮和上方导航项同一套。 */
+                      const openProjectTabs =
+                        viewTabs?.filter((tab) => tab.projectId === project.id) ?? [];
+                      return (
+                        /* 行级悬停用独立组名 `group/row`（ISSUE #4812）：行内反馈只认
+                     本行的 li，不吃外层分组的悬停（串色链条断在这里）。 */
+                        <SidebarMenuItem className="group/row" key={project.id}>
+                          <SidebarMenuButton
+                            className={cn(
+                              "group-hover/row:bg-sidebar-accent group-hover/row:text-sidebar-accent-foreground",
+                              /* #5059：与全局导航项同款 —— 折叠态打开项放开 overflow，
+                           让悬浮拉宽的胶片不被裁；名称显式隐藏不漏出轨外。 */
+                              openProjectTabs.length > 0 &&
+                                "group-data-[collapsible=icon]:overflow-visible",
+                            )}
+                            isActive={insideProject && project.id === activeProjectId}
+                            onClick={() => {
+                              onOpenProject(project.id);
                             }}
-                          />
-                        ) : null}
-                      </SidebarMenuItem>
-                    );
-                  })}
-                  <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onShowAllProjects} size="sm" tooltip="查看全部">
-                      <LayoutGrid />
-                      <span>查看全部</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onNewProject} size="sm" tooltip="新建项目">
-                      <Plus />
-                      <span>新建项目</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </Disclosure>
+                            onContextMenu={(event) => {
+                              /* 右键 = 项目菜单（编辑名称，ISSUE #4808）：
+                           preventDefault 让全局兜底菜单（AppContextMenu）让位。 */
+                              event.preventDefault();
+                              setContextTarget({
+                                project,
+                                x: event.clientX,
+                                y: event.clientY,
+                              });
+                            }}
+                            size="sm"
+                            tooltip={project.name}
+                          >
+                            {/* 缩略图标：展开态与缩略态都要有，否则收起后
+                        按钮里只剩一个空格子（名称被 `truncate` 掉）。 */}
+                            {openProjectTabs.length > 0 ? (
+                              /* 打开态（与上方导航项同款）：图标落进品牌色浅底胶片，
+                           读起来是「这个项目的界面开着」。 */
+                              <span
+                                className={cn(
+                                  OPEN_TAB_GLYPH_CLASS,
+                                  insideProject && project.id === activeProjectId && "shadow-none",
+                                )}
+                                data-open-state="true"
+                              >
+                                <CanvasGlyph size={16} />
+                              </span>
+                            ) : (
+                              <CanvasGlyph size={16} />
+                            )}
+                            <span className="group-data-[collapsible=icon]:sr-only">
+                              {project.name}
+                            </span>
+                          </SidebarMenuButton>
+                          {openProjectTabs.length > 0 ? (
+                            /* 关闭按钮（悬停浮现）：关掉这个项目开着的**全部**页签
+                         —— 侧栏这一行表达的是「项目界面」这个整体，不是其中
+                         某一页；逐页关走项目内页签自己的出口。悬停组用行级
+                         `row`（ISSUE #4812：不吃外层「项目」行的悬停）。 */
+                            <SidebarRowClose
+                              group="row"
+                              label={project.name}
+                              onClose={() => {
+                                for (const tab of openProjectTabs) {
+                                  onCloseViewTab?.(tab.key);
+                                }
+                              }}
+                            />
+                          ) : null}
+                        </SidebarMenuItem>
+                      );
+                    })}
+                    <SidebarMenuItem>
+                      <SidebarMenuButton onClick={onNewProject} size="sm" tooltip="新建项目">
+                        <Plus />
+                        <span>新建项目</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                </CollapsiblePrimitive.Panel>
+              </CollapsiblePrimitive.Root>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroupContent>
@@ -438,11 +497,19 @@ export function AppShell({
   const navItems = sidebarNavItems();
 
   /* 「临时页签」组列的视图页签：侧栏常驻项不重复列（ISSUE #3740）；项目类页签
-     也不列（ISSUE #4798：项目在「项目」分组里已有打开态，再列一条是重复）——
+     也不列（ISSUE #4798：项目在「项目」分组里已有打开态，再列一条是重复）；
+     「所有项目」（works）也不列（ISSUE #6232：它的常驻代表是「项目」分组头行）——
      这里只剩瞬时页签（设置等）与桌面壳 iframe 页签。首页属于常驻项，一并不进。 */
   const pinnedViewIds = sidebarPinnedViewIds();
   const stripTabs =
-    viewTabs?.filter((tab) => !pinnedViewIds.has(tab.view) && !isProjectTab(tab.view)) ?? [];
+    viewTabs?.filter(
+      (tab) =>
+        !pinnedViewIds.has(tab.view) &&
+        !isProjectTab(tab.view) &&
+        /* 「所有项目」（works）也不列（ISSUE #6232）：它的常驻代表是「项目」分组头行，
+         *  再列一条临时页签是与头行字面撞车的重复。 */
+        tab.view !== PROJECTS_ENTRY.id,
+    ) ?? [];
 
   /* 「用户此刻在这个项目里」判据是**视图位置**而非存储里的活跃 id：活跃 id 跨视图常驻
      （新建项目、从最近项目进来都会写），首页 / 模型 / 历史等全局视图上没有任何项目内容，
@@ -582,6 +649,7 @@ export function AppShell({
             {/* 「项目」分组（拆成子组件 —— §12.13：右键菜单把本函数顶过 400 行闸；
                 内容与右键菜单的说明见 `SidebarProjectsGroup`）。 */}
             <SidebarProjectsGroup
+              active={active}
               activeProjectId={activeProjectId}
               insideProject={insideProject}
               onCloseViewTab={onCloseViewTab}

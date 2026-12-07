@@ -5946,6 +5946,88 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     expect(code, output).toBe(0);
   });
 
+  /* ── P91「纯图标 Button 误用文字档 size + 方形盒子」（硬闸，#6235）──────
+   * 文字档 size 自带 `has-data-[icon=inline-start]:pl-*`，与 `size-N` 方形盒子
+   * 同用只会补左侧；合规出口是 `size="icon-sm"` 等方形档。 */
+  test("P91 文字档 size + size-N + 直接子 data-icon → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P91TextSizeSquare.tsx",
+      [
+        "export function V() {",
+        "  return (",
+        '    <Button size="sm" className="size-7 p-0">',
+        '      <List data-icon="inline-start" size={14} />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P91");
+    expect(output).toContain("P91TextSizeSquare.tsx");
+  });
+
+  test("P91 size 缺省 = default 文字档，同样命中", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P91DefaultSquare.tsx",
+      [
+        "export function V() {",
+        "  return (",
+        '    <Button className="size-6 p-0">',
+        '      <X data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P91");
+  });
+
+  test("P91 方形档 size=icon-sm / 文字档非方形 / icon 非直接子级 / 动态 className 均不命中", ({
+    repo,
+  }) => {
+    repo.write(
+      "src/components/studio/P91Negatives.tsx",
+      [
+        "export function A() {",
+        "  return (",
+        '    <Button size="icon-sm" className="size-7">',
+        '      <List data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+        "export function B() {",
+        "  return (",
+        '    <Button size="sm">',
+        '      <Plus data-icon="inline-start" /> 新建',
+        "    </Button>",
+        "  );",
+        "}",
+        "export function C() {",
+        "  return (",
+        '    <Button size="sm" className="size-7">',
+        "      <span>",
+        '        <Plus data-icon="inline-start" />',
+        "      </span>",
+        "    </Button>",
+        "  );",
+        "}",
+        "export function D({ cls }: { cls: string }) {",
+        "  return (",
+        '    <Button size="sm" className={cls}>',
+        '      <Plus data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
   test("P82 也扫 ui/ 内部：<Button title=…> → 阻断（#6117）", ({ repo }) => {
     repo.write(
       "src/components/ui/P82UiButtonTitle.tsx",

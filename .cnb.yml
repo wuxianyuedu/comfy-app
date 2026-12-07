@@ -1147,11 +1147,22 @@
   # 为什么不是 `.comfy-ci/mirror-dispatch.json`（ISSUE #3148 那套）：镜像格自 #3418 起
   # 在**另一条流水线**上，工作区不共用，那个文件在本格这里永远不存在。
   # 读数取不到（列表没答 / 那一跑还没起来 / 正文读不到）⇒ 什么都不改，照旧按预算等。
+  #
+  # **归属归户（ISSUE #6240）**：`pulls/{n}/commit-statuses` 是按 sha 分会话的，
+  # 而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调（#6237 现场：`sha=3a9b4242`
+  # 那笔 `conclusion=failure` 属于更早的时刻，它自己那跑的 `pull_request` 事件被
+  # `cancel-in-progress` 换代掉了）。只按 context 前缀挑 + 「后写覆盖前写」，就会在
+  # 「本跑的回调还没到」那段窗口里把别人的红读成本 PR 的判决。所以本格显式把
+  # `CNB_PULL_REQUEST_MERGE_SHA` 递进去当归属主证据（脚本按「sha 相同」或
+  # 「target_url 里是同一个 PR 号」收下，两条证据都取到且都不指向本跑 ⇒ 不入账）。
+  # 不入账与「没有」在判决上是同一档（继续等 / 没判过），fail-closed 方向不变。
   - name: GA 回调结论回读
     # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
     # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
     # no-platform-ci-config 的质量门禁段钉住）。
-    script: node scripts/ci/ci-ga-verdict-readout.mjs
+    # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
+    # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
+    script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
     # 包住站内短轮询预算（脚本 DEFAULT_BUDGET_MS 70m = GA 最重 job 60m + 回调 5m +
     # 余量，对齐见 #3593；不变式由 ci-ga-verdict-readout.test.ts 现算 pr-gate.yml 钉住）
     # + 进程开销。旧 45m/60m 都会比 GA 的最坏路径先死 —— GA 正常跑满才回调时，
@@ -1810,12 +1821,21 @@ master:
             cnb_sha=${CNB_COMMIT:-}
             short=$(printf '%s' "$sha" | cut -c1-8)
             cnb_short=$(printf '%s' "$cnb_sha" | cut -c1-8)
+            merge_sha=${CNB_PULL_REQUEST_MERGE_SHA:-}
+            merge_short=$(printf '%s' "$merge_sha" | cut -c1-8)
+            target=unbound
+            if [ -n "$sha" ] && [ "$sha" = "$merge_sha" ]; then
+              target=bound
+            elif [ -n "$sha" ] && [ -n "$merge_sha" ]; then
+              target=other-sha
+            fi
             match=match
             if [ -n "$sha" ] && [ -n "$cnb_sha" ] && [ "$sha" != "$cnb_sha" ]; then
               match=mismatch
             fi
             echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"
             echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
+            echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

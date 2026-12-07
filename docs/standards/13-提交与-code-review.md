@@ -212,6 +212,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/selection-tone-uses.cjs --staged # 选中态形状**硬闸**：选中态前缀后不许跟 `bg-primary*`（选中用框不用品牌底）；`bg-primary/N` 存量按文件挂账、只减不增（见 03 §3.6.6）
 ✅ node scripts/gates/check-comfyui-port-contract.cjs # ComfyUI 端口口径一致性（见 launch-and-build §5）
 ✅ node scripts/gates/check-inline-style.cjs --staged # 视图层不得动态注入 <style>（见 03 §3.5）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-cn-lost-classes.cjs --staged # `cn()` 静默丢类**硬闸**：`<Button>` 的 `className` 里同维度写了两个档时，尾风合并按冲突组留一个、另一个消失（见 16 §16.2.3.3）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-code-duplication.cjs --staged # 跨文件重复块硬闸（见 12 §12.12）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
@@ -9874,6 +9875,40 @@ job 5m + 派发/排队余量 5m ⇒ 70m；不变式由 `tests/ci-ga-verdict-read
 现算 `pr-gate.yml` 的 job 预算钉住，`.cnb.yml` 的 stage 外框（75m）再包住它 ——
 单独改任何一处都会当场红。2 与 1 一样折成 `pull_request` build 的退码，**保护分支与 `ship` 仍认这条
 build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
+
+**归属归户：一条 context 集合不等于「本跑的判决」（ISSUE #6240）**。上面的
+「只认 `cnb/api_trigger_ga_verdict/*` + 后写覆盖前写」漏了一件事：`pulls/{n}/commit-statuses`
+是**按 sha 分会话**的，而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调 ——
+#6237 现场（2026-12-07）：`sha=3a9b4242` 上那条 `conclusion=failure` 属于更早的时刻，
+本跑自己的 `pull_request` build 被 `cancel-in-progress` 换代，于是整条回读链在这一段
+窗口里把**别人的红读成了本 PR 的判决**（`--diagnose` 也只看得见那一格），而同一张 PR
+的评论里 `GA_LOG_RELAY_V1 run=47785554037 sha=6eae4fa7` 明写本分支 GA 已判绿。
+
+**归属链有两环，缺一不可**（实测 `list-pull-commit-statuses` 的 status 项**不带 `sha`
+字段**，只有 `state` / `context` / `description` / `target_url` 与时间戳）：
+
+| 环 | 从哪读 | 得到什么 |
+| -- | ------ | -------- |
+| ① `snOfTargetUrl()` | status 项的 `target_url`（就是那笔回调 build 的日志页 `…/build/logs/<sn>#001`） | 构建号 |
+| ② `readCallbackOwners()` | `build get-build-logs --event api_trigger_ga_verdict`（翻页，认出 sn → `sha`） | **那笔回调绑的预合并 sha** |
+
+有了 ② 才有 `belongsToOtherRun()`：**这条 status 对应的回调 build 绑的 sha ≠ 本跑的
+预合并 sha（`CNB_PULL_REQUEST_MERGE_SHA`）⇒ 不入账**。不入账与「没有」在判决上是同一档 ——
+本跑一份没有就继续等、到预算即 2，**不是 1**（别人的红没有资格替本 PR 下判决），
+也不打「错误日志怎么取」那句判红提示。
+
+三条边界：**证据取不到就不作恶**（本跑 sha 缺席 / 那笔 build 没 sha / 构建列表读不到 ⇒
+照旧入账，与改动前逐字同形）；**只读**（不发写请求、不改三态退码的含义）；**认过就缓存**
+（每 10s 一眼，不该每眼翻三页构建列表）。
+
+同一跑里仍是**后写覆盖前写**，但「同一跑」按流水线 id 判：换了代（`cancel-in-progress`
+之后）时旧代那条可能比新代晚写，跨代比时间会把新代的绿被旧代的红翻掉，所以换了代就
+**先到者为准**。
+
+回调 build 自己那一侧同批补一行日志身份读数（`target_check=bound|other-sha`）：
+`GA_CALLBACK_SHA` 与 `CNB_PULL_REQUEST_MERGE_SHA` 不同时明写 `other-sha` —— 但实测
+回调 build 上 `CNB_PULL_REQUEST_MERGE_SHA` 为空（`target=unbound`），所以**归属只能靠
+①②这条链**，不能指望那行日志替它作证。那行只加日志，三态与 `GA_VERDICT` 折叠一字未动。
 
 **「陪着 GA 挂」这一格治的不是预算长度**（#5807 的一次往返，两次都要读懂）：
 

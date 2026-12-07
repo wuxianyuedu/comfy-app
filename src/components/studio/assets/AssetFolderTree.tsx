@@ -315,7 +315,7 @@ function CreateFolderRow({ onCreate, parentLabel }: { onCreate: () => void; pare
   return (
     <Button
       aria-label={`在 ${parentLabel} 下新建子目录`}
-      className="text-ink-fainter hover:border-primary-500/40 hover:text-primary-strong hover:border-border h-auto w-full justify-center gap-1 rounded-md border border-dashed border-transparent px-2 py-1"
+      className="text-ink-fainter hover:border-primary-500/40 hover:text-primary-strong h-auto w-full justify-center gap-1 rounded-md border border-dashed border-transparent px-2 py-1"
       onClick={onCreate}
       size="xs"
       variant="ghost"

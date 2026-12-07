@@ -7,16 +7,22 @@
  *   ② success ⇒ 绿、failure/error ⇒ 红、pending / 缺席 / 未知词 ⇒ 没判过（fail-closed）；
  *   ③ 三种信封形状都能收，收不到是空读数而不是抛；
  *   ④ 前提不全 / 平台没回 / 到预算仍非终态 ⇒ 2，绝不静默成绿；
- *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）。
+ *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）；
+ *   ⑥ **别的 sha 的旧回调不入账**（ISSUE #6240）：那条 context 集合是按
+ *      sha 分会话的，「后写覆盖前写」只在**同一跑**里成立 —— 证据不对的那几条既不
+ *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  belongsToOtherRun,
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
+  readCallbackOwners,
   readCallbackStatus,
+  snOfTargetUrl,
   STATUS_PREFIX,
   verdictFromStatus,
 } from "../scripts/ci/ci-ga-verdict-readout.mjs";
@@ -502,5 +508,179 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
     const lines: string[] = [];
     expect(await main({ argv: [], env: {}, log: collect(lines) })).toBe(2);
     expect(lines.join("\n")).not.toContain("错误日志怎么取");
+  });
+});
+
+describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
+  /** #6237 现场：平台那笔 `conclusion=failure` 属于更早的时刻。 */
+  const MERGE_SHA = "3a9b4242aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const OTHER_SHA = "6eae4fa7bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const snOf = (n: number) => `cnb-2f${n}-1k980ruo0`;
+  /** 一条本族 status（`list-pull-commit-statuses` 的真实形状：**没有 sha 字段**，
+   * `target_url` 指向那笔回调 build 的日志页）。 */
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    description: "failure [29.7s]",
+    state: "failure",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+    updated_at: "2026-12-07T01:59:00Z",
+    ...over,
+  });
+  /** 假执行者：`get-build-logs --event api_trigger_ga_verdict` 回 sn → sha 的表。 */
+  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, _args: string[]) => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({
+      data: {
+        data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })),
+        hasMore: false,
+      },
+    }),
+  });
+
+  it("解析器：从 target_url 认构建号", () => {
+    expect(snOfTargetUrl(`https://cnb.cool/o/r/-/build/logs/${snOf(1)}#001`)).toBe(snOf(1));
+    expect(snOfTargetUrl("https://cnb.cool/o/r/-/pulls/6241")).toBe("");
+    expect(snOfTargetUrl("")).toBe("");
+  });
+
+  it("归属链第一、二环：从 target_url 的 sn 翻构建列表，认回那笔回调绑的 sha", () => {
+    /* 只翻「要找的那几串 sn」；列表里没有的 leave 空。读不到时回空表（调用方据此
+     * 照旧入账，不改判决）—— 这里两档各判一次，避免把「空表」读成「都归别人」。 */
+    const owners = readCallbackOwners({
+      run: ownersRunner({ [snOf(1)]: MERGE_SHA, "cnb-other-1": OTHER_SHA }),
+      slug: "moon-read/comfy-app-t3",
+      sns: [snOf(1)],
+    });
+    expect([...owners]).toEqual([[snOf(1), MERGE_SHA]]);
+    expect(
+      readCallbackOwners({
+        run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+        slug: "moon-read/comfy-app-t3",
+        sns: [snOf(1)],
+      }).size,
+    ).toBe(0);
+  });
+
+  it("归属判据只认 sha：本跑那份入账、别的 sha 那份不入账、证据缺席照旧入账", () => {
+    expect(belongsToOtherRun({ sha: MERGE_SHA }, { sha: MERGE_SHA.toUpperCase() })).toBe(false);
+    expect(belongsToOtherRun({ sha: MERGE_SHA }, { sha: OTHER_SHA })).toBe(true);
+    /* 证据取不到就不作恶：本跑 sha 缺席 / 那笔 build 没 sha 值 ⇒ 照旧入账。 */
+    expect(belongsToOtherRun({ sha: MERGE_SHA }, { sha: "" })).toBe(false);
+    expect(belongsToOtherRun({ sha: "" }, { sha: OTHER_SHA })).toBe(false);
+  });
+
+  it("只有别人那笔 ⇒ 不入账（present=false，进 others）；本跑到了就照样判", () => {
+    const owners = new Map([
+      [snOf(1), MERGE_SHA],
+      [snOf(2), OTHER_SHA],
+    ]);
+    const only = readCallbackStatus({ data: [row(1)] }, { sha: OTHER_SHA }, owners);
+    expect(only.present).toBe(false);
+    expect(only.others).toHaveLength(1);
+    expect(only.others[0]).toMatchObject({ sha: MERGE_SHA, sn: snOf(1), state: "failure" });
+    expect(verdictFromStatus(only)).toBe(2);
+    const mine = readCallbackStatus(
+      { data: [row(1), row(2, { state: "success" })] },
+      { sha: OTHER_SHA },
+      owners,
+    );
+    expect(mine).toMatchObject({ present: true, state: "success" });
+    expect(mine.others).toHaveLength(1);
+  });
+
+  it("同一跑里后写覆盖前写；换了代（流水线 id 不同）时先到者为准", () => {
+    const owners = new Map([
+      [snOf(1), MERGE_SHA],
+      [snOf(2), MERGE_SHA],
+    ]);
+    const sameRun = readCallbackStatus(
+      {
+        data: [
+          row(1, { state: "failure", updated_at: "2026-12-07T01:00:00Z" }),
+          row(2, { state: "success", updated_at: "2026-12-07T02:00:00Z" }),
+        ],
+      },
+      { sha: MERGE_SHA },
+      owners,
+    );
+    expect(sameRun.state).toBe("success");
+    /* 旧代那条晚写（同一 sha，只是 pipeline id 不同）：不许把新代翻掉。 */
+    const acrossGenerations = readCallbackStatus(
+      {
+        data: [
+          row(1, { context: `${STATUS_PREFIX}/cnb-new-1(GA 判决回调)`, state: "success" }),
+          row(2, {
+            context: `${STATUS_PREFIX}/cnb-old-1(GA 判决回调)`,
+            state: "failure",
+            updated_at: "2026-12-07T03:00:00Z",
+          }),
+        ],
+      },
+      { sha: MERGE_SHA },
+      owners,
+    );
+    expect(acrossGenerations.state).toBe("success");
+  });
+
+  it("主流程：#6237 现场 —— 平台只有别人 sha 那笔 failure，到预算 ⇒ 2（不是 1）", async () => {
+    const lines: string[] = [];
+    let n = 0;
+    const code = await main({
+      argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1"],
+      env: { CNB_PULL_REQUEST_MERGE_SHA: OTHER_SHA, CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({ json: () => Promise.resolve({ data: [row(1)] }), ok: true, status: 200 }),
+      now: () => (n++ === 0 ? 0 : 60_000),
+      run: ownersRunner({ [snOf(1)]: MERGE_SHA }),
+      sleep: () => undefined,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("不入账");
+    expect(all).toContain("不是本跑");
+    expect(all).toContain("status 缺席");
+    /* 别人的红不许被读成 PR 的决定，也不许被读成「有日志可取」（那是判红才给的提示）。 */
+    expect(all).not.toContain("错误日志怎么取");
+  });
+
+  it("主流程：本跑那笔在 ⇒ 照常折退码（--sha 大小写不敏感）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6241", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA.toUpperCase()],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [row(1, { state: "success" })] }),
+          ok: true,
+          status: 200,
+        }),
+      run: ownersRunner({ [snOf(1)]: MERGE_SHA }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).not.toContain("不入账");
+  });
+
+  it("归属表读不到（cnb 不可用）⇒ 照旧入账，判决与改动前同形", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
+          ok: true,
+          status: 200,
+        }),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    expect(all).toContain("归属：回调构建列表取不到");
+    expect(all).not.toContain("不入账");
   });
 });

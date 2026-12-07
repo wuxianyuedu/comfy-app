@@ -116,10 +116,10 @@ export function OnlineCopyConfirmDialog({
               {diff.changed.map((n) => (
                 <div className="border-border mt-1 rounded border p-2" key={`c-${n.id}`}>
                   <p>
-                    ~ {n.id}
-                    {n.beforeType !== undefined && n.afterType !== undefined
-                      ? ` · ${n.beforeType} → ${n.afterType}`
-                      : ""}
+                    ~ {n.titleAfter ?? n.id}
+                    {n.beforeType === n.afterType
+                      ? ""
+                      : ` · ${n.beforeType ?? "（无）"} → ${n.afterType ?? "（无）"}`}
                   </p>
                   {n.widgets.map((w) => (
                     <p className="text-ink-faint" key={w.slot}>

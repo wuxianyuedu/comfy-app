@@ -328,6 +328,7 @@ export function WorkflowLibraryDetailView({
             <WorkflowDiffTab
               diff={diff.diff?.diff}
               error={diff.error}
+              fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
               onTargetChange={diff.setTargetId}
               target={diff.diff?.target}
