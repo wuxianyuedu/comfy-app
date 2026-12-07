@@ -12,10 +12,15 @@
 //   · Linux：`XDG_DOWNLOAD_DIR`（`~/.config/user-dirs.dirs` 里那条，桌面环境改过
 //     就用改过的），没有则 `~/Downloads`。
 //
-// 纯 Node、无 `server-only`：值只从 `process.env` / `os.homedir()` 来，不进任何
-// 客户端分块；做成 `.server.ts` 反而会让 `tests/` 里想直接引它的用例多一道屏障。
-//
 // 与「本机下载目录是不是该被创建」无关：这里**不建目录**，没有就如实回一句。
+//
+// 声明形态按 §18.4 取第一类（`server-only`）：消费方只有 tRPC 的 `setting.downloadDir` /
+// `revealDownloadDir` 两条路由，本模块一次也不进浏览器图；同目录的 `reveal-path.ts` 与
+// `open-in-browser.ts` 之所以登记成第三类，是因为它们要能被纯 Node 宿主加载（兄弟件
+// `log-path-tokens` / MCP 通道），本模块没有这条约束 —— 它读的是 `os.homedir()`，脱离
+// 应用宿主就没有意义。
+
+import "server-only";
 
 import { homedir } from "node:os";
 import path from "node:path";
