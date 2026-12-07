@@ -20,8 +20,6 @@ import {
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
-  pipelineIdOf,
-  prOfTargetUrl,
   readCallbackOwners,
   readCallbackStatus,
   snOfTargetUrl,
@@ -529,7 +527,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     ...over,
   });
   /** 假执行者：`get-build-logs --event api_trigger_ga_verdict` 回 sn → sha 的表。 */
-  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, args: string[]) => ({
+  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, _args: string[]) => ({
     error: null,
     status: 0,
     stderr: "",
@@ -545,6 +543,24 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(snOfTargetUrl(`https://cnb.cool/o/r/-/build/logs/${snOf(1)}#001`)).toBe(snOf(1));
     expect(snOfTargetUrl("https://cnb.cool/o/r/-/pulls/6241")).toBe("");
     expect(snOfTargetUrl("")).toBe("");
+  });
+
+  it("归属链第一、二环：从 target_url 的 sn 翻构建列表，认回那笔回调绑的 sha", () => {
+    /* 只翻「要找的那几串 sn」；列表里没有的 leave 空。读不到时回空表（调用方据此
+     * 照旧入账，不改判决）—— 这里两档各判一次，避免把「空表」读成「都归别人」。 */
+    const owners = readCallbackOwners({
+      run: ownersRunner({ [snOf(1)]: MERGE_SHA, "cnb-other-1": OTHER_SHA }),
+      slug: "moon-read/comfy-app-t3",
+      sns: [snOf(1)],
+    });
+    expect([...owners]).toEqual([[snOf(1), MERGE_SHA]]);
+    expect(
+      readCallbackOwners({
+        run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+        slug: "moon-read/comfy-app-t3",
+        sns: [snOf(1)],
+      }).size,
+    ).toBe(0);
   });
 
   it("归属判据只认 sha：本跑那份入账、别的 sha 那份不入账、证据缺席照旧入账", () => {
