@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
@@ -101,22 +101,26 @@ function bootSplash(): {
 }
 
 describe("启动页日志区：横条的归属层", () => {
-  it.each(PAGE_RELS)("%s：横向滚动归 pre，外层纵向归容器", (rel) => {
-    const html = fs.readFileSync(path.join(ROOT, rel), "utf8");
-    const scrollCss = cssBlock(html, ".log-scroll");
-    const preCss = cssBlock(html, ".log-panel pre");
+  /* 参数化一律 `test.for`（规范 §11.15）：一行原样进、回调自己解构。 */
+  test.for(PAGE_RELS.map((rel) => [rel] as const))(
+    "%s：横向滚动归 pre，外层纵向归容器",
+    ([rel]) => {
+      const html = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      const scrollCss = cssBlock(html, ".log-scroll");
+      const preCss = cssBlock(html, ".log-panel pre");
 
-    /* 横条挂在占满内容区宽度的 pre 上 —— 它贴着面板底边横贯整行。 */
-    expect(preCss, "横向滚动要在 pre 上").toContain("overflow-x: auto");
-    /* 纵向滚动只发生在外层；pre 不参与纵向滚动，否则两条条会互相挤压错位。 */
-    expect(scrollCss, "纵向滚动要在 .log-scroll 上").toContain("overflow-y: auto");
-    expect(scrollCss, "外层不许自己长横条").toContain("overflow-x: hidden");
-    /* 左右内边距交给 pre：内边距留在外层会把横条缩进成「文字下面那一小条」。 */
-    expect(scrollCss, "外层只留上下内边距").toMatch(/padding:\s*10px 0;/);
-    expect(preCss, "pre 自带左右内边距").toMatch(/padding:\s*0 12px;/);
-    /* 面板这一级不回滚（横条不许贴到卡片外面去）。 */
-    expect(cssBlock(html, ".log-panel")).toContain("position: relative");
-  });
+      /* 横条挂在占满内容区宽度的 pre 上 —— 它贴着面板底边横贯整行。 */
+      expect(preCss, "横向滚动要在 pre 上").toContain("overflow-x: auto");
+      /* 纵向滚动只发生在外层；pre 不参与纵向滚动，否则两条条会互相挤压错位。 */
+      expect(scrollCss, "纵向滚动要在 .log-scroll 上").toContain("overflow-y: auto");
+      expect(scrollCss, "外层不许自己长横条").toContain("overflow-x: hidden");
+      /* 左右内边距交给 pre：内边距留在外层会把横条缩进成「文字下面那一小条」。 */
+      expect(scrollCss, "外层只留上下内边距").toMatch(/padding:\s*10px 0;/);
+      expect(preCss, "pre 自带左右内边距").toMatch(/padding:\s*0 12px;/);
+      /* 面板这一级不回滚（横条不许贴到卡片外面去）。 */
+      expect(cssBlock(html, ".log-panel")).toContain("position: relative");
+    },
+  );
 });
 
 describe("启动页日志区：贴底与横向归零", () => {
