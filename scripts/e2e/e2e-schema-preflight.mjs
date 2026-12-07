@@ -186,8 +186,9 @@ export function checkSchemaBeforeRun(root = ROOT, reads = {}) {
   /* 「表在 && 指纹相符」这两跳**不在这里重写**：它与空库那一档、与
    * `pnpm db:push` 的空转档问的是同一个问题，判据收在
    * `db-schema-state.mjs` 的 `probeSchemaFresh()`（§12.18 —— 两处各写一份
-   * 必然分叉）。三种结论的分工在这里只有一句：`synced` 放行、`outdated` 付一次
-   * dry-run、`unknown` 不阻断。 */
+   * 必然分叉）。三种结论的分工在这里只有一句：`synced` 放行、`outdated` 与
+   * `unknown`（ISSUE #6238 起）都付一次 dry-run 拿清单——「拿不到指纹」不等于
+   * 「库是好的」。 */
   const probe = sync(root);
   if (probe !== "ready") {
     return schemaPreflightDecision({
@@ -198,15 +199,19 @@ export function checkSchemaBeforeRun(root = ROOT, reads = {}) {
     });
   }
   const fresh = readFresh(root);
-  /* 判据失效（读不到 schema 源 / 读不到库里的指纹）时**不阻断**：那一档
-   * 没有结论可用，而「拿不到结论」不等于「库是旧的」—— 与 `ensureSchemaCurrent`
-   * 报 `unknown` 的同一条口径。 */
-  if (fresh.state === "unknown") {
-    return {
-      verdict: "proceed",
-      reason: `${fresh.detail}（判据失效，不阻断）`,
-    };
-  }
+  /* 指纹读不出（`unknown`）与指纹对不上（`outdated`）**同走 dry-run 那一档**
+   * （ISSUE #6238）：`probeSchemaFresh` 报 `unknown` 的三种成因里，`have === 0`
+   * （库里没登记过 schema 指纹）恰恰是「库落后于当前 schema」的典型形态——那台
+   * 机器的 `db.sqlite` 早于 #5104（2026-11-26 加 `task.sortOrder`）建起来，
+   * `pnpm db:push` 撞上 falsy-0 的 `delete from task;` 清表批次被自己的护栏
+   * 拦下（ISSUE #5103 的现场），指纹因此没登记过。此前这里把「拿不到指纹」读成
+   * 「放行」，那条护栏**在启动链路上生效了、在这一卡上被绕开**——Playwright
+   * 起来后 `generate.generate` 的 INSERT 撞 `no such column: "sortOrder"`、用例
+   * 报 `Failed query: insert into "task" (..., "sortOrder", ...)`（本次现场）。
+   * 口径同 §11.13 / #1956：**「拿不到结论」不等于「库是好的」**——所以这里不再
+   * 短路，让 `dryRunConcluded` 决定：能拿到清单 ⇒ 按清单的判据放行 / 阻断；
+   * 拿不到（drizzle 卡在交互那一档 / 命令没起来 / 只存在 `want === null` 那形
+   * ——schema 源文件本身读不出）⇒ 走 #1956 的阻断出口。 */
   if (fresh.state === "synced") {
     return schemaPreflightDecision({
       probe,
