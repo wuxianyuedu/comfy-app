@@ -69,10 +69,12 @@ describe("WorkflowDiffTab 同名变体", () => {
       />,
     );
 
-    expect(screen.getByText(/#0: 行级差异/)).toBeInTheDocument();
-    expect(screen.getByText(/省略 \d+ 行相同内容/)).toBeInTheDocument();
-    expect(screen.getByText(/- - link-a/)).toBeInTheDocument();
-    expect(screen.getByText(/\+ - link-B/)).toBeInTheDocument();
+    expect(screen.getByText("参数 #0")).toBeInTheDocument();
+    expect(screen.getByText(/行级差异/)).toBeInTheDocument();
+    expect(screen.getAllByText(/省略 \d+ 行相同内容/).length).toBeGreaterThan(0);
+    const widgetDiff = screen.getByTestId("workflow-widget-diff-#0");
+    expect(widgetDiff).toHaveTextContent(/- - link-a/);
+    expect(widgetDiff).toHaveTextContent(/\+ - link-B/);
     /* 未改动的整段标题不再摊开（只作为折叠计数出现）。 */
     expect(screen.queryByText(/# Guide/)).toBeNull();
   });
@@ -102,10 +104,14 @@ describe("WorkflowDiffTab 同名变体", () => {
 
     expect(screen.getAllByText(/提示词 v2/).length).toBeGreaterThan(0);
     expect(screen.getByText(/#28/)).toBeInTheDocument();
-    expect(screen.getByText(/参数 1 项 · 连线 0 处/)).toBeInTheDocument();
+    expect(screen.getByText(/改动 1 项：参数 #0/)).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+    /* #6246：左右分栏标题 + hunk 归属节点。 */
+    expect(screen.getByText(/当前文件 · \d+ 行/)).toBeInTheDocument();
+    expect(screen.getByText(/对比文件 · 同名工作流（官方） · \d+ 行/)).toBeInTheDocument();
+    expect(screen.getByText(/节点：提示词 v2 #28 · MarkdownNote/)).toBeInTheDocument();
     expect(screen.getByText(/@@ -\d+,\d+ \+\d+,\d+ @@/)).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-/** 两份工作流的结构化差异视图（ISSUE #5339 / #5634 / #5734）。 */
+/** 两份工作流的结构化差异视图（ISSUE #5339 / #5634 / #5734 / #6246）。 */
 import { useMemo, useState } from "react";
 import { Copy, Download } from "lucide-react";
 
@@ -16,78 +16,17 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
-import { isLongText, textLineDiff } from "~/lib/workflow/text-line-diff";
-import { clampText } from "~/lib/text-clamp";
 import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
+import { WorkflowFileDiffSplit } from "./WorkflowFileDiffSplit";
+import { WorkflowNodeChanges } from "./WorkflowNodeChanges";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
-
-/** widget 值 → 可展示文本：字符串原样，其余走 JSON（避免 `[object Object]`）。 */
-function displayWidgetValue(value: unknown): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (value === undefined || value === null) {
-    return "";
-  }
-  return JSON.stringify(value) ?? "";
-}
-
-/**
- * 一个 widget 值的前后差异（#5878）：短值沿用单行 `前 → 后`；长文本（如
- * MarkdownNote 的整段 markdown）走行级差异 —— 只列改动行与两行上下文，
- * 相同行折叠，避免把两段长文整串摊开让人逐字找不同。
- */
-function WidgetValueDiff({
-  after,
-  before,
-  slot,
-}: {
-  after: unknown;
-  before: unknown;
-  slot: string;
-}) {
-  if (!isLongText(before) && !isLongText(after)) {
-    return (
-      <p className="text-ink-faint text-2xs">
-        {slot}: {clampText(displayWidgetValue(before), { maxLength: 120 })} →{" "}
-        {clampText(displayWidgetValue(after), { maxLength: 120 })}
-      </p>
-    );
-  }
-  const d = textLineDiff(displayWidgetValue(before), displayWidgetValue(after));
-  return (
-    <div className="border-border-subtle bg-canvas-deep min-w-0 rounded-md border p-1.5">
-      <p className="text-ink-muted text-2xs">
-        {slot}: 行级差异{d.folded > 0 ? ` · 省略 ${d.folded} 行相同内容` : ""}
-      </p>
-      <div className="mt-1 flex flex-col gap-px font-mono">
-        {d.rows.map((row, index) => (
-          <p
-            className={
-              row.kind === "added"
-                ? "text-success-strong"
-                : row.kind === "removed"
-                  ? "text-danger-strong"
-                  : "text-ink-faint"
-            }
-            key={`${row.kind}-${index}`}
-          >
-            {row.kind === "added" ? "+ " : row.kind === "removed" ? "- " : "  "}
-            {clampText(row.text, { maxLength: 200 })}
-          </p>
-        ))}
-        {d.rows.length === 0 && <p className="text-ink-faint text-2xs">（归一化换行后内容一致）</p>}
-      </div>
-    </div>
-  );
-}
 
 export function WorkflowDiffTab({
   diff,
@@ -309,82 +248,12 @@ export function WorkflowDiffTab({
                 节点：新增 {filtered.added.length} · 删除 {filtered.removed.length} · 改动{" "}
                 {filtered.changed.length}
               </AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2">
-                {filtered.added.map((node) => (
-                  <p className="text-ink-muted text-xs" key={`a-${node.id}`}>
-                    <span className="text-success-strong">+</span>{" "}
-                    <span className="text-ink-strong">
-                      {node.title ?? node.type ?? `节点 ${node.id}`}
-                    </span>
-                    <span className="text-ink-faint">
-                      {" "}
-                      #{node.id}
-                      {node.type ? ` · ${node.type}` : ""}
-                    </span>
-                  </p>
-                ))}
-                {filtered.removed.map((node) => (
-                  <p className="text-ink-muted text-xs" key={`r-${node.id}`}>
-                    <span className="text-danger-strong">−</span>{" "}
-                    <span className="text-ink-strong">
-                      {node.title ?? node.type ?? `节点 ${node.id}`}
-                    </span>
-                    <span className="text-ink-faint">
-                      {" "}
-                      #{node.id}
-                      {node.type ? ` · ${node.type}` : ""}
-                    </span>
-                  </p>
-                ))}
-                {filtered.changed.map((node) => {
-                  const title = node.titleAfter ?? node.titleBefore;
-                  const type = node.afterType ?? node.beforeType;
-                  return (
-                    <div className="border-border rounded-lg border p-2" key={`c-${node.id}`}>
-                      <p className="text-ink-strong text-xs">
-                        <span className="text-warning-strong">~</span> {title ?? `节点 ${node.id}`}
-                        <span className="text-ink-faint">
-                          {" "}
-                          #{node.id}
-                          {type ? ` · ${type}` : ""}
-                        </span>
-                      </p>
-                      {node.titleBefore !== node.titleAfter && (
-                        <p className="text-ink-faint text-2xs">
-                          标题：{node.titleBefore ?? "（无）"} → {node.titleAfter ?? "（无）"}
-                        </p>
-                      )}
-                      {node.beforeType !== node.afterType && (
-                        <p className="text-ink-faint text-2xs">
-                          类型：{node.beforeType ?? "（无）"} → {node.afterType ?? "（无）"}
-                        </p>
-                      )}
-                      <p className="text-ink-faint text-2xs">
-                        参数 {node.widgets.length} 项 · 连线 {node.links.length} 处
-                      </p>
-                      {node.widgets.map((w) => (
-                        <WidgetValueDiff
-                          after={w.after}
-                          before={w.before}
-                          key={w.slot}
-                          slot={w.slot}
-                        />
-                      ))}
-                      {node.links.map((link) => (
-                        <p className="text-ink-faint text-2xs" key={`${link.id}-${link.kind}`}>
-                          连线 {String(link.id)} {link.kind}
-                          {link.before === undefined ? "" : ` · 前: ${JSON.stringify(link.before)}`}
-                          {link.after === undefined ? "" : ` · 后: ${JSON.stringify(link.after)}`}
-                        </p>
-                      ))}
-                    </div>
-                  );
-                })}
-                {filtered.added.length === 0 &&
-                  filtered.removed.length === 0 &&
-                  filtered.changed.length === 0 && (
-                    <p className="text-ink-faint text-xs">当前筛选下无节点差异。</p>
-                  )}
+              <AccordionContent>
+                <WorkflowNodeChanges
+                  added={filtered.added}
+                  changed={filtered.changed}
+                  removed={filtered.removed}
+                />
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="links">
@@ -415,56 +284,14 @@ export function WorkflowDiffTab({
                       : ` · ${String(fileDiff.hunks.length)} 个 hunk`}
                 </AccordionTrigger>
                 <AccordionContent>
-                  {fileDiff.identical ? (
-                    <p className="text-ink-faint text-xs">两份原始 JSON 完全一致。</p>
-                  ) : fileDiff.tooLarge ? (
-                    <p className="text-ink-faint text-xs">
-                      文件行数超过预算（前 {fileDiff.beforeLines} 行 / 后 {fileDiff.afterLines}{" "}
-                      行）， 未计算文件级差异；节点级差异仍可用。
-                    </p>
-                  ) : (
-                    <div className="border-border-subtle bg-canvas-deep text-2xs overflow-x-auto rounded-md border p-2 font-mono">
-                      <div className="flex min-w-max flex-col gap-2">
-                        {fileDiff.hunks.map((hunk, hunkIndex) => (
-                          <div className="flex flex-col gap-px" key={`${hunk.header}-${hunkIndex}`}>
-                            {hunkIndex > 0 && <p className="text-ink-fainter">…</p>}
-                            <p className="text-info-strong">{hunk.header}</p>
-                            {hunk.lines.map((line, lineIndex) => (
-                              <p
-                                className={
-                                  line.kind === "added"
-                                    ? "text-success-strong"
-                                    : line.kind === "removed"
-                                      ? "text-danger-strong"
-                                      : line.kind === "meta"
-                                        ? "text-ink-fainter italic"
-                                        : "text-ink-faint"
-                                }
-                                key={`${hunk.header}-${lineIndex}`}
-                              >
-                                <span className="text-ink-fainter inline-block w-10 text-right select-none">
-                                  {line.beforeLine ?? ""}
-                                </span>
-                                <span className="text-ink-fainter ml-2 inline-block w-10 text-right select-none">
-                                  {line.afterLine ?? ""}
-                                </span>
-                                <span className="ml-2 whitespace-pre">
-                                  {line.kind === "added"
-                                    ? "+"
-                                    : line.kind === "removed"
-                                      ? "-"
-                                      : line.kind === "meta"
-                                        ? "\\"
-                                        : " "}
-                                  {line.text}
-                                </span>
-                              </p>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <WorkflowFileDiffSplit
+                    compareLabel={
+                      target === null || target === undefined
+                        ? "对比文件"
+                        : `${target.name}（${SOURCE_LABELS[target.source]}）`
+                    }
+                    fileDiff={fileDiff}
+                  />
                 </AccordionContent>
               </AccordionItem>
             )}
