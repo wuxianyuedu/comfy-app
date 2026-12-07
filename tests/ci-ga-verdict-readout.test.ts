@@ -8,7 +8,7 @@
  *   ③ 三种信封形状都能收，收不到是空读数而不是抛；
  *   ④ 前提不全 / 平台没回 / 到预算仍非终态 ⇒ 2，绝不静默成绿；
  *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）；
- *   ⑥ **别的 sha / 别的 PR 的旧回调不入账**（ISSUE #6240）：那条 context 集合是按
+ *   ⑥ **别的 sha 的旧回调不入账**（ISSUE #6240）：那条 context 集合是按
  *      sha 分会话的，「后写覆盖前写」只在**同一跑**里成立 —— 证据不对的那几条既不
  *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过。
  */
@@ -20,9 +20,6 @@ import {
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
-  pipelineIdOf,
-  prOfTargetUrl,
-  readCallbackOwners,
   readCallbackStatus,
   snOfTargetUrl,
   STATUS_PREFIX,
@@ -529,7 +526,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     ...over,
   });
   /** 假执行者：`get-build-logs --event api_trigger_ga_verdict` 回 sn → sha 的表。 */
-  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, args: string[]) => ({
+  const ownersRunner = (owners: Record<string, string>) => (_cmd: string) => ({
     error: null,
     status: 0,
     stderr: "",
