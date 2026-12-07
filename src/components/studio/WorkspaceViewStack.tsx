@@ -74,6 +74,8 @@ export type WorkspaceViewStackProps = {
   /** 手动重开新手引导（ISSUE #5881）：自动弹窗下线后只剩首页这个入口。 */
   onOpenOnboarding: () => void;
   onOpenProject: (id: string) => void;
+  /** 队列屏的「视频队列」入口：打开只读视频队列弹窗（ISSUE #6165）。 */
+  onOpenVideoQueue: () => void;
   /** 历史页「重试」折好的带参载荷（#4841）：工作区带到测试模型页预填 ——
    *  一次性载荷，落定后由 `onConsume…` 清。 */
   onReprintToModelTest: (payload: ModelTestRetryPayload) => void;
@@ -106,6 +108,7 @@ type ViewRenderDeps = Pick<
   | "onOpenComfyui"
   | "onOpenOnboarding"
   | "onOpenProject"
+  | "onOpenVideoQueue"
   | "onReprintToModelTest"
   | "onRetryProjects"
   | "onShowAllProjects"
@@ -130,6 +133,7 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     onOpenComfyui,
     onOpenOnboarding,
     onOpenProject,
+    onOpenVideoQueue,
     onReprintToModelTest,
     onRetryProjects,
     onShowAllProjects,
@@ -187,7 +191,7 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
     }
 
     case "queue": {
-      return <QueueMonitor onOpenComfyui={onOpenComfyui} />;
+      return <QueueMonitor onOpenComfyui={onOpenComfyui} onOpenVideoQueue={onOpenVideoQueue} />;
     }
 
     case "assets": {
@@ -338,6 +342,7 @@ export function WorkspaceViewStack({
   onShowAllProjects,
   onOpenComfyui,
   onOpenOnboarding,
+  onOpenVideoQueue,
   onDeleteProject,
   settingsSection,
   onConsumeSettingsSection,
@@ -377,6 +382,7 @@ export function WorkspaceViewStack({
       onOpenComfyui,
       onOpenOnboarding,
       onOpenProject,
+      onOpenVideoQueue,
       onReprintToModelTest,
       onRetryProjects,
       onShowAllProjects,
@@ -398,6 +404,7 @@ export function WorkspaceViewStack({
       onOpenComfyui,
       onOpenOnboarding,
       onOpenProject,
+      onOpenVideoQueue,
       onReprintToModelTest,
       onRetryProjects,
       onShowAllProjects,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Pause, Play, RefreshCcw } from "lucide-react";
+import { Ban, Film, Pause, Play, RefreshCcw } from "lucide-react";
 
 import { ViewActions } from "~/components/studio/ViewActions";
 import { Button } from "~/components/ui/button";
@@ -18,6 +18,7 @@ export function QueueActionBar({
   cancelAllBusy,
   hasActive,
   lastSyncedAt,
+  onOpenVideoQueue,
   pauseBusy,
   paused,
   refresh,
@@ -29,6 +30,7 @@ export function QueueActionBar({
   cancelAllBusy: boolean;
   hasActive: boolean;
   lastSyncedAt: number | null;
+  onOpenVideoQueue: () => void;
   pauseBusy: boolean;
   paused: boolean;
   refresh: (showFeedback?: boolean) => void;
@@ -79,6 +81,16 @@ export function QueueActionBar({
       >
         <Ban aria-hidden className="size-3" data-icon="inline-start" />
         取消全部
+      </Button>
+      <Button
+        aria-label="打开视频队列"
+        className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+        onClick={onOpenVideoQueue}
+        size="xs"
+        variant="outline"
+      >
+        <Film aria-hidden className="size-3" data-icon="inline-start" />
+        视频队列
       </Button>
       <Button
         aria-label="刷新队列"

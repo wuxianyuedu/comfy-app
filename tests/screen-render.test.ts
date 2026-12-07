@@ -226,6 +226,16 @@ describe("导航计划：清单里每一屏都有且只有一种到达方式", (
     expect(palette.open).toBe("palette");
     expect(palette.own).toBe("overlay");
     expect(palette.navLabel).toBeNull();
+    /* 视频队列弹窗从队列屏顶栏打开（ISSUE #6165）：不再是「运行期到不了」。 */
+    const videoQueue = planFor({
+      id: "surface:video-queue",
+      kind: "surface",
+      label: "视频队列弹窗",
+    });
+    expect(videoQueue.open).toBe("video-queue");
+    expect(videoQueue.own).toBe("overlay");
+    expect(videoQueue.navLabel).toBeNull();
+    expect(videoQueue.unreachable).toBeNull();
     // 应用外壳没有「打开」这个动作：它读的是外壳自己那一摊。
     const shell = planFor({ id: "surface:shell", kind: "surface", label: "应用外壳" });
     expect(shell.own).toBe("shell");

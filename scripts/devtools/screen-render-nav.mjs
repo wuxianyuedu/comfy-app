@@ -138,7 +138,7 @@ async function enterProject(page, seed) {
  *
  * **会写库**：只在 `--seed-empty-project` 点名时做（缺省一次也不写）。建完应用自己会落到
  * 项目主页（项目已设为活跃）。造的是「一个项目都没有」之后最小的真实状态，不是运行数据 ——
- * 要运行数据才出现的屏（镜头评审 / 视频队列）仍然到不了，不在这里凑。
+ * 要运行数据才出现的屏（镜头评审）仍然到不了，不在这里凑。
  *
  * @param {Page} page
  * @returns {Promise<OpenResult>}
@@ -169,10 +169,50 @@ async function seedEmptyProject(page) {
 }
 
 /**
+ * 用命令面板切到一个视图（不依赖侧栏分组是否展开、导航项是否带「暂停」角标）。
+ *
+ * @param {Page} page
+ * @param {string} label 视图名（命令面板里显示的名字）
+ * @param {string} viewId `[data-view]` 容器 id
+ * @returns {Promise<OpenResult>}
+ */
+async function openViewViaPalette(page, label, viewId) {
+  try {
+    const input = page.getByPlaceholder("搜索视图…");
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- 热键在水合之后才挂上：没开就重按，这是「一次问一次等」的重试
+      if (await input.isVisible()) {
+        break;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- 同上
+      await page.keyboard.press("Control+k");
+      // oxlint-disable-next-line no-await-in-loop -- 同上：给面板一点出现的时间再判
+      await page.waitForTimeout(400);
+    }
+    await input.waitFor({ state: "visible", timeout: 10_000 });
+    await input.fill(label);
+    await page
+      .getByRole("option", { name: new RegExp(label, "u") })
+      .first()
+      .click({ timeout: 15_000 });
+    return (await waitActiveView(page, viewId))
+      ? { ok: true }
+      : { ok: false, reason: `命令面板选中「${label}」之后，「${viewId}」视图没有成为当前页` };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `命令面板里打不开「${label}」：${
+        error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error)
+      }`,
+    };
+  }
+}
+
+/**
  * 打开一个附属界面。
  *
  * @param {Page} page
- * @param {"feedback" | "logs" | "messages" | "palette"} which
+ * @param {"feedback" | "logs" | "messages" | "palette" | "video-queue"} which
  * @returns {Promise<OpenResult>}
  */
 async function openSurface(page, which) {
@@ -190,6 +230,17 @@ async function openSurface(page, which) {
         await page.waitForTimeout(400);
       }
       await input.waitFor({ state: "visible", timeout: 10_000 });
+    } else if (which === "video-queue") {
+      /* 视频队列的入口在队列屏顶栏（ISSUE #6165）：先切到「队列」，再点「视频队列」。
+       * 用命令面板切视图，不依赖侧栏分组是否展开 / 「队列」是否被「暂停」角标改掉可访问名。 */
+      const queue = await openViewViaPalette(page, "队列", "queue");
+      if (!queue.ok) {
+        return queue;
+      }
+      await page.getByRole("button", { name: "打开视频队列" }).click({ timeout: 15_000 });
+      await page
+        .getByRole("dialog", { name: "视频生成队列" })
+        .waitFor({ state: "visible", timeout: 15_000 });
     } else if (which === "logs") {
       await page.keyboard.press("Control+Shift+L");
       await page.locator('[aria-label="应用日志"]').waitFor({ state: "visible", timeout: 15_000 });
