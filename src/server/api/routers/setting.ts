@@ -1,4 +1,5 @@
-import { realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve as resolvePath, relative as relativePath } from "node:path";
 
 import { z } from "zod";
@@ -38,6 +39,7 @@ import {
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 import { isHttpUrl } from "~/lib/url-scheme";
 import { revealPathInFileManager } from "~/lib/shell/reveal-path";
+import { resolveDownloadDir } from "~/lib/shell/download-path";
 import { CPU_LIMIT_MODES } from "~/lib/comfyui/cpu-limit";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import type { DataLocationRunFormat } from "~/lib/data-location/data-locations";
@@ -284,6 +286,38 @@ export const settingRouter = createTRPCRouter({
       return revealPathInFileManager(input.path, projectScopedProbe());
     }),
 
+  /** 本机浏览器的下载落点（#6221）。桌面壳里的下载发起自应用内部，用户看不到
+   *  浏览器那一条下载记录 —— 「下到哪儿了」必须由我们自己说出来，所以这一问既是
+   *  成功提示的第二行，也是「打开下载目录」那枚动作的目标。
+   *
+   *  `exists` 如实回答：目录还没被建过时（新装系统、从没下过东西）不替用户创建，
+   *  前端据此把「打开下载目录」换成一句「还没有下载目录」，而不是点开一个报错。 */
+  downloadDir: authedProcedure.query(() => {
+    const dir = resolveDownloadDir({ xdgUserDirs: readXdgUserDirs() }).path;
+    if (dir === null) {
+      return { exists: false, ok: false, path: null };
+    }
+    return { exists: existsSync(dir), ok: true, path: dir };
+  }),
+
+  /** 把「下载落点」交给文件管理器（#6221）。
+   *
+   *  **为什么不复用 `revealPath`**：那一路的闸是「在检出目录内」—— 下载目录必然
+   *  在检出之外，拿它去开只会得到一句「找不到可在文件管理器里打开的路径」，而用户
+   *  点的正是我们自己报给他的目录。这里把闸换成**更窄**的一条：入参不接受任意
+   *  路径，服务端自己算出下载目录再把它交出去 —— 请求方连「开哪个目录」都决定
+   *  不了，可控面比 `revealPath` 小，不是又开了一道「执行任意路径」的门。 */
+  revealDownloadDir: authedProcedure.mutation(async () => {
+    const dir = resolveDownloadDir({ xdgUserDirs: readXdgUserDirs() }).path;
+    if (dir === null) {
+      return { detail: "这台机器上没有可访问的下载目录（拿不到用户目录）", ok: false };
+    }
+    if (!existsSync(dir)) {
+      return { detail: `下载目录还不存在：${dir}`, ok: false };
+    }
+    return revealPathInFileManager(dir, diskDownloadProbe(dir));
+  }),
+
   /* ── D6 数据库备份 / 恢复（ISSUE #1611 建议默认②③）—— 口径详见 `docs/guides/PRODUCTION-GAPS.md` D6 条目：
    * 保留最近 3 份、落 `<应用根>/data/backups/`（由 `scripts/db/db-backup-core.mjs` 唯一持有）；恢复只给设置页入口
    * （选份 + 确认），但换文件不发生在点按钮那一刻 —— `backupRestore` 只写待恢复标记，真正换文件交给启动链
@@ -343,6 +377,43 @@ export const settingRouter = createTRPCRouter({
  * Next server 里是进程级的；取一次让「服务被换到别的检出」在下一轮请求就生效，而不是等进程重启）。`realpath`
  * 失败（根不存在）时退化为**全拒**，不是全放 —— 闸门失效时默认方向只能更严。比较用归一化后的绝对路径：
  * `realpath` 解掉 `..` 与符号链接，否则检出目录里一条 `link -> C:\Windows` 就能绕过去；分隔符边界交给 `path.relative`（同盘外返回 `..` 开头），比手拼 `root + sep` 少一处平台判据。 */
+/** 「只认这一个目录」的探针：与 `projectScopedProbe` 同形状，但范围收得更窄 ——
+ *  候选必须就是 `dir` 本身（`revealDownloadDir` 在服务端算好了，请求方给不了别的）。
+ *  `realpath` 仍然要过：下载目录可能是符号链接（用户把 Downloads 指到另一块盘）。 */
+function diskDownloadProbe(dir: string): (candidate: string) => boolean {
+  let real: string | null = null;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    real = null;
+  }
+  return (candidate: string) => {
+    if (real === null) {
+      return false;
+    }
+    try {
+      return realpathSync(resolvePath(candidate)) === real;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/** 读 Linux 桌面环境的下载目录配置（`~/.config/user-dirs.dirs`）；其它平台不读。
+ *
+ * 读不到就回 null —— 「没有这条配置」与「配置里没写下载目录」在
+ * `resolveDownloadDir` 里同归「默认 `~/Downloads`」，不必在这里区分。 */
+function readXdgUserDirs(): string | null {
+  if (process.platform !== "linux") {
+    return null;
+  }
+  try {
+    return readFileSync(resolvePath(homedir(), ".config", "user-dirs.dirs"), "utf8");
+  } catch {
+    return null;
+  }
+}
+
 function projectScopedProbe(): (candidate: string) => boolean {
   let root: string | null = null;
   try {

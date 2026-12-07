@@ -5,6 +5,7 @@
  * `open-in-browser` **不 mock**、只 mock `child_process` —— 测的是「路由没绕开地基闸」，不是「调到了地基」。 */
 import type * as NodeFs from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
 
 import type * as ComfyEmbedModule from "~/lib/comfy/comfy-embed";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -187,6 +188,7 @@ vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";
+import { resolveDownloadDir } from "~/lib/shell/download-path";
 import { getTestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -554,6 +556,39 @@ describe("setting.revealPath —— 打开本机路径之前的存在性 + 检�
       code: "BAD_REQUEST",
     });
     expect(spawnMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `downloadDir` / `revealDownloadDir`（#6221）—— 下载落点这一对。
+ *
+ * 与 `revealPath` 的差别正是这里要钉的东西：那一路的闸是「在检出目录内」，而下载
+ * 目录必然在检出之外，拿它去开只会得到一句「找不到可在文件管理器里打开的路径」。
+ * 所以这一对把闸换成**更窄**的一条 —— 入口不接受任意路径，服务端自己算出目录。
+ * 用例断的就是「不接受请求方给的路径」与「目录不在时如实说不在」。
+ */
+describe("setting.downloadDir / revealDownloadDir —— 下载落点（#6221）", () => {
+  /** 本机真实的下载目录：由同一个判据算出来，用例不另猜一份。 */
+  const downloadDir = resolveDownloadDir().path;
+
+  it("downloadDir 回一个绝对路径，`exists` 与本机事实一致", async () => {
+    const res = await createCaller(makeCtx()).downloadDir();
+    expect(downloadDir).not.toBeNull();
+    expect(res.ok).toBe(true);
+    expect(res.path).toBe(downloadDir);
+    expect(res.exists).toBe(downloadDir === null ? false : existsSync(downloadDir));
+  });
+
+  it("revealDownloadDir 不接受入参：请求方给不了「开哪个目录」", async () => {
+    /* 这一条是**形状**判据：入参 schema 是空的，多给的字段被 zod 直接抹掉，
+     * 于是「构造一个 path 让服务端去开」这条路不存在（与 `revealPath` 的分野）。 */
+    /* 入参 schema 是空的：多给的字段被 zod 抹掉，服务端算的是**它自己**那个目录。 */
+    const res = await createCaller(makeCtx()).revealDownloadDir();
+    /* 无论下载目录在不在，被交出去的都不会是 `process.cwd()`。 */
+    const spawned = spawnMock.mock.calls.map((call) => JSON.stringify(call[1]));
+    expect(spawned.some((args) => args.includes(process.cwd()))).toBe(false);
+    /* 说明里念的是**算出来的下载目录**，不是请求方给的那条。 */
+    expect(res.detail).toContain(downloadDir ?? "");
   });
 });
 

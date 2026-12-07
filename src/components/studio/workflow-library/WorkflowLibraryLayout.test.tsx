@@ -112,6 +112,7 @@ function renderHeader(
       onDownload={vi.fn()}
       onEdit={vi.fn()}
       onExportForLocalEdit={vi.fn()}
+      onOpenDownloadDir={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
       onToggleEnabled={vi.fn()}
@@ -259,6 +260,7 @@ describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）"
         onDownload={vi.fn()}
         onEdit={vi.fn()}
         onExportForLocalEdit={vi.fn()}
+        onOpenDownloadDir={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
         onToggleEnabled={vi.fn()}
@@ -324,6 +326,7 @@ describe("详情头部：启用开关与导入画布下线（#5675 / #5676）", 
         onDownload={vi.fn()}
         onEdit={vi.fn()}
         onExportForLocalEdit={vi.fn()}
+        onOpenDownloadDir={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
         onToggleEnabled={onToggleEnabled}

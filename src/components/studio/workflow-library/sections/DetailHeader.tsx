@@ -4,7 +4,16 @@
 // 纯展示；右上角按钮组同款式。
 
 import { useState } from "react";
-import { Download, Edit3, Landmark, RefreshCw, Trash2, Upload, UploadCloud } from "lucide-react";
+import {
+  Download,
+  Edit3,
+  FolderOpen,
+  Landmark,
+  RefreshCw,
+  Trash2,
+  Upload,
+  UploadCloud,
+} from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -107,6 +116,9 @@ type DetailHeaderProps = {
   onEdit: () => void;
   /** 在线行一键转本地编辑副本（#5341）：复制语义，仅在线行。 */
   onExportForLocalEdit: () => void;
+  /** 打开本机下载目录（#6221）：下载是我们发起的，用户看不到浏览器那条下载记录，
+   *  所以「下到哪儿了」要给得出来、也要到得了。 */
+  onOpenDownloadDir: () => void;
   onPublish: () => void;
   onResync: () => void;
   /** 切换启用态（#5676）：禁用后本工作流在所有选用界面消失。 */
@@ -141,6 +153,7 @@ export function DetailHeader({
   onEdit,
   onResync,
   onDownload,
+  onOpenDownloadDir,
   onDelete,
   onExportForLocalEdit,
   onConvertOfficial,
@@ -447,6 +460,17 @@ export function DetailHeader({
             icon={<Download className="size-3.5" />}
             label={busyDownload ? "准备中" : "下载"}
             onClick={onDownload}
+            title="下载这条工作流的 JSON 原件到本机下载目录"
+          />
+          {/* 「下载」与「打开下载目录」是一对（#6221）：桌面壳里的下载发起自应用
+              内部，用户既看不到浏览器的下载条，也没有「文件在哪」的入口 —— 只说一句
+              「已下载」等于把找文件的活儿丢回给用户。按钮摆在下载旁边，
+              与那句提示里的落点互相指认。 */}
+          <ActionButton
+            icon={<FolderOpen className="size-3.5" />}
+            label="下载目录"
+            onClick={onOpenDownloadDir}
+            title="在文件管理器里打开本机下载目录（下载的工作流 JSON 落在这里）"
           />
           {/* 危险操作与中性操作之间加一道细分隔线（#5058）：删除不与日常
               动作混排，视线扫到行尾先遇到隔断再遇到红色，误触概率更低。 */}

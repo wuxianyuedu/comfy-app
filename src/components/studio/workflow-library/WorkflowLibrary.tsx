@@ -298,6 +298,9 @@ export function WorkflowLibrary() {
                 onExportForLocalEdit={(id, name) => {
                   void c.handleExportForLocalEdit(id, name);
                 }}
+                onOpenDownloadDir={() => {
+                  void c.handleOpenDownloadDir();
+                }}
                 onPatchModelTags={c.patchModelTags}
                 onPatchModes={c.patchModes}
                 onPatchParamMap={c.patchParamMap}

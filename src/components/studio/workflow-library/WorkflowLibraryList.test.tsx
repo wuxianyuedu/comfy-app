@@ -437,6 +437,36 @@ describe("分组头吸顶（ISSUE #5622）", () => {
   });
 });
 
+/* #6221：二级分组行此前是 `w-full` + `ml-2` —— 外边距不计入 `width:100%`，
+ * 于是它的右边界比父容器多出 8px，行尾被推出可视区、滚动区多出一条横向滚动条。
+ * 判据钉在「右移必须用 padding 表达」上：`w-full` 的行不许再带 `ml-*`。 */
+describe("树形列表不横向溢出（#6221）", () => {
+  /** 二级分组行 = 比一级多缩进一档的 disclosure-trigger。 */
+  function branchRows(): Array<HTMLElement> {
+    return [...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]')];
+  }
+
+  it("二级分组行用 padding 缩进，不带会撑宽的外边距", () => {
+    renderList({ workflows: [row({ name: "image_minimax_h3_image_t2i", taskType: "T2I" })] });
+
+    const second = branchRows().filter((el) => el.getAttribute("aria-level") === "2");
+    expect(second.length).toBeGreaterThan(0);
+    for (const el of second) {
+      /* 这颗按钮是 `w-full`：任何 `ml-*` 都会让它比父容器宽，右侧内容因此被裁。 */
+      expect(el.className).not.toMatch(/\bml-/);
+      expect(el.className).toContain("pl-4");
+    }
+  });
+
+  it("滚动区兜住横向溢出（行万一超宽，不出现横向滚动条）", () => {
+    renderList({ workflows: [row()] });
+
+    const scroll = document.querySelector(".overflow-y-auto");
+    expect(scroll).not.toBeNull();
+    expect(scroll?.className).toContain("overflow-x-hidden");
+  });
+});
+
 describe("搜索清空钮（ISSUE #5058）", () => {
   it("有输入时出现清空钮，点击回调 onSearchChange(空串)", async () => {
     const onSearchChange = vi.fn();
