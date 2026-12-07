@@ -124,6 +124,14 @@ const config = {
   // 类型正确性仍由独立 `tsc --noEmit`（TS7 native）门禁保证（见 typescript.ignoreBuildErrors）。
   experimental: {
     useTypeScriptCli: true,
+    /* Next 16.5 把 `experimental.agentUpgrade` 的默认从「无」改成 `'security'`：
+     * dev / build 会往仓库根的 AGENTS.md 追加 `nextjs-agent-upgrade` 块（并把升级
+     * 提醒委托给代理）。与上面的 `agentRules: false` 同一个理由（ISSUE #3669）：
+     * 本仓 AGENTS.md 是协作规范本体且已入库，这段追加只会制造与工作无关的稳定脏改动；
+     * 而「要不要升级依赖」由人 / `pnpm ship` 决定，不由 Next 往规范文件里写指令 ⇒
+     * 显式关闭（schema 允许 `false` 字面量）。回归判据见
+     * `tests/next-config-agent-files.test.ts`。 */
+    agentUpgrade: false,
     // ⚠️ Turbopack dev 持久缓存必须关闭（Next 16.4.3 默认 true，config-shared.js L293）。
     // 为什么：16.4 起持久缓存跨会话存活 + turbopack-subscribe 的 hmrVersion 校验
     // （上游 #97966 引入）组合出「整页 reload 死循环」——每次页面加载，主 client 入口
