@@ -1,4 +1,9 @@
-/* ui-customized: 覆盖前先看 docs/standards/16 §16.8（本文件在 shadcn 官方版之上有改动） */
+/* ui-customized: 覆盖前先看 docs/standards/16 §16.8（本文件在 shadcn 官方版之上有改动）
+ *
+ * ⚠️ `className` 必须留在 `cva({ …, className })` 的**最后一个实参**（`cn()` 按顺序合并，
+ * 同组时后写的赢 ⇒ 调用处那一档才压得过基元的 `text-sm` / `px-2.5`）。顺序被改成
+ * `cn(className, buttonVariants(…))` 时，视图层几十处覆盖整片失效，而它**不报错**——
+ * 判据 `scripts/gates/check-cn-lost-classes.cjs` 守着这一格（规范 16 §16.2.3.3）。 */
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
