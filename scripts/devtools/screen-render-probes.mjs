@@ -165,8 +165,10 @@ export function installDomRuntime() {
      *
      * 工作区是常驻视图栈（切走的页签仍挂载、靠 `hidden` + `aria-hidden` 叠着），
      * 所以「在不在这一屏上」要问最近的 `[data-view]` 容器有没有被 `aria-hidden`。
-     * 路由页（首页 / 模型 / 工坊 / 设置 / 控件总览）没有 `[data-view]`，
-     * 它们的内容区是外壳的 `<main data-slot="sidebar-inset">` —— 落在那里面的就是这一屏。
+     * 路由页（首页 / 模型 / 工坊 / 设置 / 控件总览）有两类：套外壳的落在
+     * `main[data-slot="sidebar-inset"]` 里（如首页）；不套外壳的 standalone 路由
+     * 由页面根节点自己写 `data-view`（`/settings` / `/models` / `/ui-kit` /
+     * `/workshop`，见 #6204）。两处都没有的才是真正的 shell。
      * @param {Element} el
      */
     regionOf: (el) => {

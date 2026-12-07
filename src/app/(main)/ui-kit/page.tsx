@@ -16,7 +16,7 @@ export default function UiKitPage() {
    * （`DocumentFrame`），它只吃父级高度；独立路由的父级是整页，于是套视口档。
    * 工作区页签那一路由外壳给 `h-full`，同一份实现两处各自负责高度。 */
   return (
-    <div className={APP_VIEWPORT_HEIGHT_CLASS}>
+    <div className={APP_VIEWPORT_HEIGHT_CLASS} data-view="uiKit">
       <UIKitGallery />
     </div>
   );
