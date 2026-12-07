@@ -200,6 +200,7 @@ export function WorkflowLibraryDetailView({
         onDownload={actions.download}
         onEdit={actions.edit}
         onExportForLocalEdit={actions.exportLocal}
+        onOpenDownloadDir={actions.openDownloadDir}
         onPublish={actions.publish}
         onResync={actions.resync}
         onToggleEnabled={actions.toggleEnabled}

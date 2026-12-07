@@ -54,6 +54,8 @@ export type WorkflowLibraryDetailActions = {
   download: () => void;
   edit: () => void;
   exportLocal: () => void;
+  /** 打开本机下载目录（#6221）。 */
+  openDownloadDir: () => void;
   publish: () => void;
   remove: () => void;
   resync: () => void;
@@ -218,6 +220,7 @@ export function useWorkflowLibraryDetail(
     onEdit,
     onDelete,
     onDownload,
+    onOpenDownloadDir,
     onResync,
     onConvertToOnline,
     onConvertToOfficial,
@@ -407,6 +410,11 @@ export function useWorkflowLibraryDetail(
           onDownload(workflow.id, workflow.name);
         }
       },
+      /* 与「下载」同一屏、不需要选中态的工作流上下文：下载是我们发起的动作，
+         「打开下载目录」是它的落点，用户在任何一行上点它都该到同一个地方去。 */
+      openDownloadDir: () => {
+        onOpenDownloadDir();
+      },
       resync: () => {
         if (workflow) {
           onResync(workflow.id, workflow.name);
@@ -439,6 +447,7 @@ export function useWorkflowLibraryDetail(
       onEdit,
       onDelete,
       onDownload,
+      onOpenDownloadDir,
       onResync,
       onConvertToOnline,
       onConvertToOfficial,

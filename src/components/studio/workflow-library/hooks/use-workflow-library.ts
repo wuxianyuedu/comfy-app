@@ -77,6 +77,8 @@ export type WorkflowLibraryController = {
   handleEditorClose: () => void;
   handleExportForLocalEdit: (id: string, name: string) => Promise<void>;
   handleLoadPending: (pending: PendingRow) => Promise<void>;
+  /** 打开本机下载目录（#6221）：下载由应用发起，用户看不到浏览器的下载记录。 */
+  handleOpenDownloadDir: () => Promise<void>;
   handlePublishToOnline: (id: string, name: string) => Promise<void>;
   handleResync: (id: string, name: string) => Promise<void>;
   /** 切换启用态（#5676）：禁用后该工作流在所有选用界面消失。 */
@@ -197,6 +199,26 @@ const SORT_BY_KEY = "workflow-library-sort-by:v1";
 const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
 
 /** 列表数据与全部交互状态 —— 见文件头注释的分层说明。 */
+/** 绑定模型标签并让标签库跟着刷新（#4102 / #6221 抽出）。
+ *
+ *  两件事必须同批：「绑定」成功之后标签的**占用计数**才会变，而标签库是另一条
+ *  查询（`workflowModel.list`）—— 不 refetch 的话筛选页签上的数字停在旧值，
+ *  用户会以为绑定没生效。抽成独立 hook 是为了让 `useWorkflowLibrary` 本身留在
+ *  函数长度硬闸（§12.13 / 400 行）之内，不做别的抽象。 */
+function usePatchModelTagsWithRefresh(
+  actions: ReturnType<typeof useWorkflowActions>,
+  tagsQuery: { refetch: () => Promise<unknown> },
+) {
+  return useCallback(
+    async (id: string, names: Array<string>) => {
+      const failure = await actions.patchModelTags(id, names);
+      void tagsQuery.refetch();
+      return failure;
+    },
+    [actions, tagsQuery],
+  );
+}
+
 export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
   const trpc = useTRPC();
@@ -414,14 +436,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     load,
   });
 
-  const patchModelTagsAndRefreshTags = useCallback(
-    async (id: string, names: Array<string>) => {
-      const failure = await actions.patchModelTags(id, names);
-      void tagsQ.refetch();
-      return failure;
-    },
-    [actions, tagsQ],
-  );
+  const patchModelTagsAndRefreshTags = usePatchModelTagsWithRefresh(actions, tagsQ);
 
   const batch = useWorkflowBatch({
     applyEnabled: (id, enabled) => setEnabledMut.mutateAsync({ id, enabled }).then(() => undefined),
@@ -574,6 +589,8 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     handleToggleEnabled,
     handleDeleteClick,
     handleDownload: actions.downloadJson,
+    /* 与「下载」成对（#6221）：下载发起自应用内部，用户看不到浏览器那条记录。 */
+    handleOpenDownloadDir: actions.openDownloadDir,
     handleResync: actions.resyncWorkflow,
     handleConvertToOnline: actions.handleConvertToOnline,
     handleConvertToOfficial: actions.handleConvertToOfficial,

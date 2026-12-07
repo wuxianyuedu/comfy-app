@@ -71,6 +71,8 @@ export type WorkflowLibraryDetailProps = {
   onEdit: (id: string) => void;
   /** 在线行一键转本地编辑副本（#5341）：复制语义，落盘跟踪。 */
   onExportForLocalEdit: (id: string, name: string) => void;
+  /** 打开本机下载目录（#6221）：下载是我们发起的，用户看不到浏览器那条下载记录。 */
+  onOpenDownloadDir: () => void;
   /** 持久化模型标签绑定。返回 `null` = 成功；否则为失败文案（唯一性冲突原因，
    *  ISSUE #4102），绑定弹窗就地展示。 */
   onPatchModelTags?: (id: string, names: Array<string>) => Promise<string | null>;
@@ -85,6 +87,8 @@ export type WorkflowLibraryDetailProps = {
   onResync: (id: string, name: string) => void;
   /** 切换启用态（#5676）：禁用后该工作流在所有选用界面消失。 */
   onToggleEnabled?: (id: string, enabled: boolean) => Promise<void>;
+  /** 「打开下载目录」进行中（服务端算目录 + spawn 文件管理器，防双击）。 */
+  openDownloadDirBusy?: boolean;
   /** 详情打开耗时的记账口（ISSUE #4580）：父级在「选中一条工作流」那一刻写入
    *  `performance.now()`，详情数据落定时由视图消费并清回 null。可缺省 —— 测试
    *  夹具与不记账的挂载点不带。 */

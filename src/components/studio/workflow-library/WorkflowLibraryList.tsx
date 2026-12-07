@@ -345,7 +345,11 @@ function WorkflowTreeBranchRow({
         "flex h-auto w-full items-center justify-start rounded-md py-1.5 text-left font-normal hover:bg-subtle",
         isTop
           ? "border-border-subtle text-ink-bright gap-2 border px-2 text-xs font-semibold"
-          : "text-ink-muted ml-2 gap-1.5 pl-2 pr-1 text-xs font-medium",
+          : /* 二级档的右移用 **padding 表达**，不能用 `ml-*`：这颗按钮是 `w-full`
+               （= width:100%），外边距不计入其中，`ml-2` 会让它的右边界比父容器
+               多出 8px —— 行尾被推出可视区、滚动区多出一条横向滚动条（#6221）。
+               缩进仍要读得出来，所以左 padding 加一档、右 padding 保持原档。 */
+            "text-ink-muted gap-1.5 pr-1 pl-4 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
       onClick={onToggle}
@@ -703,7 +707,10 @@ export function WorkflowLibraryList({
           viewMode={viewMode}
         />
       )}
-      <div className="flex-1 overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
+      {/* `overflow-x-hidden` 是兜底：纵向滚动区里的行一旦超宽（长名 + 一排徽标、
+          缩放下的子像素取整），用户会先看到一条横向滚动条再看到内容被裁 —— 而
+          这些行本来就该截断 / 换行，横向滚动在这里没有可读的东西（#6221）。 */}
+      <div className="flex-1 overflow-x-hidden overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
         {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
             就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
         {pendingRows.length > 0 && (
@@ -830,7 +837,11 @@ export function WorkflowLibraryList({
             />
             <div
               aria-label="工作流树"
-              className="focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              /* 聚焦环用 `outline` + `outline-offset` 而不是 `ring` + `ring-offset`：
+                 这颗容器没有底色，`ring-offset` 会在环内垫一圈「透明色」，
+                 在深色面板上等于把环挖断（表现是聚焦时看不出焦点在哪）。
+                 outline 不占布局、贴在容器的外边，语义与 `ring` 相同。 */
+              className="focus-visible:outline-primary/60 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
               onKeyDown={onTreeKeyDown}
               ref={treeRef}
               role="tree"
