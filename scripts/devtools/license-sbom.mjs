@@ -241,6 +241,7 @@ const USAGE = `[license-sbom] 用法：
   license-sbom.mjs check [--in <path>] [--json]
   license-sbom.mjs --help
 说明：--json 是布尔开关；不给 --in 时从本机 pnpm / Cargo 缓存采集。
+机器读要 stdout 只有 JSON：用 \`pnpm --silent license:check --json\`（--json 自动关 \`>>>\` 回显）。
 退出码：0 = 通过 / 已生成；1 = 有 deny；2 = 用法错或读取失败。`;
 
 /**
@@ -294,6 +295,11 @@ export function runLicenseSbomCli(argv, io = {}) {
   if (command === "check" && parsed.values.out !== undefined) {
     writeErr(`[license-sbom] check 不接受 --out\n${USAGE}\n`);
     return 2;
+  }
+  /* 机器读只留 JSON（#6272）：不给 `--in` 时 `collect()` 会跑
+   * `pnpm licenses list --json`，`>>>` 回显默认走 stdout。 */
+  if (parsed.values.json === true) {
+    process.env.COMFYAPP_ECHO_COMMANDS = "0";
   }
 
   try {

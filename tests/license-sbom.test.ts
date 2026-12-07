@@ -197,6 +197,14 @@ describe("CLI 参数与输出契约（#5905）", () => {
     });
   });
 
+  it("无 --in 的采集分支 --json 也只有 JSON（#6272）", () => {
+    const result = cli(["check", "--json"]);
+    expect(result.stdout.startsWith("{")).toBe(true);
+    expect(result.stdout).not.toContain(">>>");
+    const parsed = parseJsonDocument(result.stdout);
+    expect(parsed.componentCount).toBeGreaterThan(0);
+  });
+
   it("deny 时 JSON 仍可解析且退 1；默认人读摘要与 deny 行保持不变", () => {
     withInput("GPL-3.0", (input) => {
       const json = cli(["check", "--in", input, "--json"]);
