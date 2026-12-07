@@ -13,11 +13,11 @@ const ROOT = path.resolve(__dirname, "..");
 
 describe("构建链产出 bundle 报告（ISSUE #6251）", () => {
   it("package.json 的 build 对 next build 带 --analyze", () => {
-    const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
-      scripts?: Record<string, string>;
-    };
-    const build = String(pkg.scripts?.build ?? "");
-    expect(build, "构建脚本里没有 next build --analyze").toContain("next build --analyze");
+    /* 读源码文本而不是 `JSON.parse` 后做类型断言：本仓的 `no-unsafe-*` 规则会把
+     * 「从 any 断言成某个形状」判红（CI 实测这条正是这么红的），而这里要守的只是
+     * 「build 那一行以 next build --analyze 开头」。 */
+    const pkg = readFileSync(path.join(ROOT, "package.json"), "utf8");
+    expect(pkg, "构建脚本里没有 next build --analyze").toContain('"build": "next build --analyze');
   });
 
   it("launch-and-build.md 写明报告落点 .next/diagnostics/analyze", () => {
