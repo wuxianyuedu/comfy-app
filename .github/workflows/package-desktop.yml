@@ -206,6 +206,18 @@ jobs:
       - name: 桌面成品构建（cnb 同款判据一字不改）
         run: pnpm tauri build
 
+      # 构建期 bundle 报告（ISSUE #6251）：`pnpm build` 带 `--analyze`（Next 16.5 起
+      # Turbopack 支持构建期出报告），落 `.next/diagnostics/analyze/`（index.html 是分析
+      # UI，data/ 是逐路由数据与快照）。桌面档每天跑一次，报告只活 7 天；缺件判红 ——
+      # 构建绿 ⇒ 报告必在，缺了说明 `--analyze` 被摘掉或上游改了落点。
+      - name: 上传构建分析报告（Next analyze）
+        uses: actions/upload-artifact@v7
+        with:
+          name: comfyapp-build-analyze
+          path: .next/diagnostics/analyze
+          retention-days: 7
+          if-no-files-found: error
+
       # 免安装版：同一份载荷、不打安装器。输出刻意放在 bundle/ 之外 —— 放进 bundle/
       # 会被下面「安装版」artifact 一起收走，两类成品又混回一处。
       # 组装步只读三件现成产物（壳 / sidecar / static），缺件即红，不重跑任何构建。
