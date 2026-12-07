@@ -1,0 +1,268 @@
+/**
+ * 独立工具台 · HTTP 服务（ISSUE #6219）。
+ *
+ * 启动：`pnpm toolbox [--port <n>]`（默认端口 0 = 由系统分配，启动后打印 URL）。
+ *
+ * ## 它是什么
+ *
+ * 一个**不进主应用**的本地小页面：左边按分组列项目工具（`tools/**\/*.ps1` 与精选
+ * `package.json` 脚本），右边显示文件头注释、命令与运行输出。给不熟项目的人用：
+ * 不需要知道脚本名、不需要先开会话，打开一个 URL 就能按目录选。
+ *
+ * ## 执行面复用
+ *
+ * 子进程不是这里起的：一律交给应用内控制台同一个执行器
+ * `createConsoleRunner()`（单槽 + 看门狗 + 输出上限 + 整树回收）。本服务只做
+ * 目录 / id 校验、把事件翻成 SSE、以及 stop。
+ *
+ * ## 安全边界
+ *
+ * · 只绑 `127.0.0.1`（`LOOPBACK_HOST`），没有鉴权 —— 谁能连上谁就能跑目录里的工具；
+ * · 运行请求只收**工具 id**，命令行由服务端从目录里取，客户端不能传任意命令；
+ * · 目录只含开发工具，不含应用业务端点。
+ */
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+
+import { LOOPBACK_HOST } from "~/lib/endpoints";
+import { parseConsoleLine } from "~/lib/console/console-catalog";
+import { createConsoleRunner } from "~/lib/console/console-run";
+import { MAX_RUN_MS } from "~/lib/console/console-limits";
+
+import { buildToolCatalog, findTool } from "./catalog";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const PUBLIC_DIR = path.join(import.meta.dirname, "public");
+const TAG = "[toolbox]";
+
+const catalog = buildToolCatalog(ROOT);
+const runner = createConsoleRunner();
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+};
+
+function json(res: http.ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  res.writeHead(status, {
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(text),
+  });
+  res.end(text);
+}
+
+/** 读一个 JSON 请求体（上限 32KB —— 请求体只有一个工具 id）。 */
+async function readJson(req: http.IncomingMessage): Promise<unknown> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buf.length;
+    if (size > 32 * 1024) {
+      throw new Error("请求体过大");
+    }
+    chunks.push(buf);
+  }
+  if (chunks.length === 0) {
+    return null;
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function serveStatic(res: http.ServerResponse, urlPath: string): boolean {
+  const file = urlPath === "/" ? "index.html" : urlPath.slice(1);
+  if (!["index.html", "app.js", "style.css"].includes(file)) {
+    return false;
+  }
+  const abs = path.join(PUBLIC_DIR, file);
+  if (!fs.existsSync(abs)) {
+    return false;
+  }
+  const text = fs.readFileSync(abs);
+  res.writeHead(200, {
+    "Cache-Control": "no-store",
+    "Content-Type": CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream",
+    "Content-Length": text.length,
+  });
+  res.end(text);
+  return true;
+}
+
+/** SSE 帧的唯一出口（与 `/api/console/run` 同形：`data: <json>\n\n`）。 */
+function sse(res: http.ServerResponse, payload: unknown): void {
+  try {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  } catch {
+    /* 客户端已断开：由 res 'close' 那一支回收命令。 */
+  }
+}
+
+async function handleRun(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  let body: unknown;
+  try {
+    body = await readJson(req);
+  } catch (error) {
+    json(res, 400, { error: error instanceof Error ? error.message : "请求体不是合法 JSON" });
+    return;
+  }
+  const id =
+    typeof body === "object" && body !== null && "id" in body && typeof body.id === "string"
+      ? body.id
+      : "";
+  const tool = findTool(catalog, id);
+  if (!tool) {
+    json(res, 404, { error: `没有这个工具：${id || "（空）"}` });
+    return;
+  }
+  if (tool.platform === "win32" && process.platform !== "win32") {
+    json(res, 400, { error: `「${tool.label}」是 Windows 入口；本机是 ${process.platform}` });
+    return;
+  }
+  if (tool.command === "") {
+    json(res, 400, { error: `「${tool.label}」在当前平台没有可执行入口` });
+    return;
+  }
+  const parsed = parseConsoleLine(tool.command);
+  if (!parsed.ok) {
+    json(res, 500, { error: `目录里的命令无法解析：${parsed.reason}` });
+    return;
+  }
+  const running = runner.busy();
+  if (running) {
+    const elapsed = Math.max(0, Math.round((Date.now() - running.startedAt) / 1000));
+    json(res, 409, { error: `已有一条命令在运行：${running.command}（已跑 ${elapsed}s）` });
+    return;
+  }
+
+  const runId = randomUUID();
+  res.writeHead(200, {
+    "Cache-Control": "no-store",
+    Connection: "keep-alive",
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "X-Accel-Buffering": "no",
+  });
+  let finished = false;
+  res.on("close", () => {
+    if (!finished) {
+      void runner.cancel();
+      console.warn(`${TAG} 客户端断开，已回收在跑的命令（runId=${runId}）`);
+    }
+  });
+  try {
+    const result = await runner.run(
+      {
+        args: parsed.args,
+        command: parsed.display,
+        cwd: ROOT,
+        file: parsed.file,
+        runId,
+        timeoutMs: MAX_RUN_MS,
+      },
+      (event) => {
+        sse(res, event);
+      },
+    );
+    finished = true;
+    console.log(
+      `${TAG} ${tool.label} 完成 exit=${result.exitCode ?? "null"} killed=${result.killed} 用时=${result.durationMs}ms`,
+    );
+  } catch (error) {
+    finished = true;
+    const message = error instanceof Error ? error.message : String(error);
+    sse(res, { type: "error", message });
+    console.error(`${TAG} ${tool.label} 运行异常：${message}`);
+  } finally {
+    try {
+      res.end();
+    } catch {
+      /* 已经关了 */
+    }
+  }
+}
+
+async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const url = new URL(req.url ?? "/", `http://${LOOPBACK_HOST}`);
+  if (req.method === "GET") {
+    if (url.pathname === "/api/tools") {
+      json(res, 200, catalog);
+      return;
+    }
+    if (url.pathname === "/api/health") {
+      json(res, 200, { ok: true, running: runner.busy() });
+      return;
+    }
+    if (serveStatic(res, url.pathname)) {
+      return;
+    }
+    json(res, 404, { error: "Not found" });
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/stop") {
+    const stopped = await runner.cancel();
+    json(res, 200, { stopped });
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/run") {
+    await handleRun(req, res);
+    return;
+  }
+  json(res, 405, { error: "Method not allowed" });
+}
+
+function parsePort(argv: string[]): number {
+  const at = argv.indexOf("--port");
+  if (at === -1) {
+    return 0;
+  }
+  const value = Number.parseInt(argv[at + 1] ?? "", 10);
+  return Number.isInteger(value) && value > 0 && value < 65_536 ? value : 0;
+}
+
+const server = http.createServer((req, res) => {
+  void handle(req, res).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`${TAG} 请求处理失败：${message}`);
+    if (res.headersSent) {
+      try {
+        res.end();
+      } catch {
+        /* 已经关了 */
+      }
+    } else {
+      json(res, 500, { error: message });
+    }
+  });
+});
+
+const port = parsePort(process.argv.slice(2));
+server.listen(port, LOOPBACK_HOST, () => {
+  const address = server.address();
+  const actual = typeof address === "object" && address !== null ? address.port : port;
+  console.log(`${TAG} 工具台已启动：http://${LOOPBACK_HOST}:${String(actual)}/`);
+  console.log(`${TAG} 目录：${String(catalog.groups.length)} 组 · 平台 ${process.platform}`);
+  console.log(`${TAG} 只绑回环；Ctrl+C 结束（会先回收在跑的命令）`);
+});
+
+/** 退出时回收整棵树（与 console 路由的断开语义一致）。 */
+async function shutdown(): Promise<void> {
+  console.log(`${TAG} 正在退出（回收在跑的命令）…`);
+  await runner.cancel();
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => {
+    process.exit(0);
+  }, 3000).unref();
+}
+
+process.on("SIGINT", () => {
+  void shutdown();
+});
+process.on("SIGTERM", () => {
+  void shutdown();
+});

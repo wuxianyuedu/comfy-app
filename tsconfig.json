@@ -69,6 +69,9 @@
     "temp",
     /* 构建/运行时产物：非源码，且内含第三方 .js（checkJs 会对它们报大量无关错误） */
     "python-venv",
+    /* 独立工具台的浏览器静态资源（ISSUE #6219）：无模块解析、无类型；
+     * 服务端 TS 在 tools/toolbox/server.ts / catalog.ts，仍进类型检查。 */
+    "tools/toolbox/public",
     "start-tauri",
     "build-launcher",
     "dist",

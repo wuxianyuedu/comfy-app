@@ -427,6 +427,7 @@ pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改
 pnpm design:audit:render # 逐界面设计审计 · 渲染态层：起应用在真浏览器里量（axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区 / 明暗截图）；候选不是判决
 pnpm run docs     # 生成 API 文档到 docs/api（必须是 run docs：pnpm docs 是内建命令）
 pnpm storybook    # 起组件工作台（http://127.0.0.1:6006）
+pnpm toolbox      # 独立工具台：按分组列出本仓开发工具（含 tools/**/*.ps1 与 design:audit），显示注释并可运行
 pnpm db:push      # 同步 Drizzle schema 到 db.sqlite（非交互、复核建表结果）
 pnpm env:init     # 生成/补齐本地 .env（随机密钥 + 本地 OAuth 占位值）
 pnpm deps:prune   # 清掉 node_modules/.pnpm 里不在当前依赖图的残留条目（--dry-run 只看清单；pnpm store prune 管不到这一层）

@@ -38,6 +38,10 @@
 > [start/](start/README.md) · [build/](build/README.md) · [docs/](docs/README.md) ·
 > [shadcn-registry/](shadcn-registry/README.md) · [database-studio/](database-studio/README.md) · [scripts/](scripts/README.md)
 > 。本文件保留**全目录视图**与深度说明（打包 / 启动流程 / 排障），不重复各目录的清单。
+>
+> **不想记命令名？用独立工具台**：`pnpm toolbox` 起一个本地页面（不进主应用），按分组列出
+> 本目录的 `.ps1` 入口与精选 `pnpm` 脚本，显示每个工具的文件头注释，点选即运行并实时看输出
+> （指南 [docs/guide-toolbox.md](../docs/guide-toolbox.md)）。
 
 ## 新增入口前先读
 
@@ -77,6 +81,7 @@
 | `docs/generate-api-docs.ps1` | docs/ | 文档 | 一键重生成 API 文档 `docs/api/**`（跨平台等价：`pnpm run docs`；逻辑在 `scripts/docs/generate-api-docs.mjs`，跑 + 验 + 重试在 `scripts/docs/typedoc-run.mjs`） |
 | `shadcn-registry/start-shadcn-registry.ps1` | shadcn-registry/ | 团队 shadcn Registry | 启动本地 shadcn Registry HTTP 服务（`D:/dev/Comfy-APP-T3/registry`，供 `shadcn add @comfy-app-t3/*`） |
 | `README.md` | (根) | 文档 | 本文件 |
+| `toolbox/server.ts` | toolbox/ | 独立工具台 | `pnpm toolbox` 起的本地页面（独立进程，不进主应用）：按分组列出上述入口与精选 `pnpm` 脚本、显示文件头注释、点选运行并实时看输出；只绑 `127.0.0.1`、运行请求只收工具 id（指南 `docs/guide-toolbox.md`） |
 | `database-studio/start-database-studio.ps1` | database-studio/ | 数据库 | 启动 Drizzle Studio（逻辑在 `database-studio/start-database-studio.logic.ps1`） |
 | `scripts/` | scripts/ | 逻辑脚本 | `build/*.ps1` 入口对应的 PowerShell 实现：环境检查 / 打包 / 日志都在这里 |
 | `scripts/Log-Common.ps1` | scripts/ | 公共库 | 构建脚本的统一日志输出（`Log` / `Invoke-Logged` / `Open-Log`，落 `log/tools/*.log`） |
