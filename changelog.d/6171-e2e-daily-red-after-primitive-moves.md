@@ -17,3 +17,11 @@
   每个筛选格的直接父节点变成不带 `flex-1 basis-0` 的 span，五个按钮塌成内容宽、挤在行头
   左侧（#262 那批布局判据全红）。计数 chip 加 `data-slot="log-count-chip"` 给用例一个
   不依赖子节点次序的取点。
+
+### 补：`wrap` 补 `wrapBox` 档（#6200，合入后 CI 暴露的回归）
+
+- `ui/hint` 的 `wrap` 加了第二档 `wrapBox`。`display: contents` 的锚点**不生成盒子**，
+  子节点自带的 `flex-1` / `basis-0` / `w-full` 在它身上不生效 —— 实测两处真实回归：
+  节点底部那颗 `w-full` 的「用此工作流生成」收成内容宽（`WorkflowNodeParts.test.tsx`），
+  `DetailControls` 的按钮组同理。判据：文件头「形态」第 3 条，回归用例
+  `hint.test.tsx` 的「wrapBox 档」。
