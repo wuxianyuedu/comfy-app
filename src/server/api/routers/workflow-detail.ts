@@ -7,7 +7,8 @@ import { TRPCError } from "@trpc/server";
 
 import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { workflowOriginOf } from "~/lib/workflow/workflow-list-types";
+import { DISK_CURRENT_TARGET_ID, workflowOriginOf } from "~/lib/workflow/workflow-list-types";
+import { reimportFromSource } from "~/lib/comfyui/importSource";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
@@ -55,6 +56,51 @@ export const workflowDetailProcedures = {
           source: workflowOriginOf(row),
         }));
       const byId = new Map(sameName.map((row) => [row.id, row]));
+      /* 「磁盘当前内容（相对上次同步）」这一伪目标（#6314）：只读磁盘文件此刻的内容，
+       * 与本行库里存的上次同步快照比，让磁盘 dirty 的工作流在点「同步」覆盖前就看清改了哪些。
+       * 复用只读的 `reimportFromSource`（与 resync 同一读盘解析路，但这里不写库）。 */
+      if (input.targetId === DISK_CURRENT_TARGET_ID) {
+        if (selfSource !== "disk" || self.sourcePath === null || self.sourcePath === "") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "只有磁盘工作流能对比磁盘当前内容" });
+        }
+        const diskTarget = {
+          id: DISK_CURRENT_TARGET_ID,
+          name: "磁盘当前内容",
+          source: "disk" as const,
+        };
+        const re = await reimportFromSource({
+          existingTaskType: self.taskType,
+          sourceChecksum: self.sourceChecksum,
+          sourceMtime: self.sourceMtime,
+          sourcePath: self.sourcePath,
+        });
+        if (re.missing === true) {
+          return {
+            diff: null,
+            diskNote: "磁盘文件已丢失，无法对比当前改动。",
+            fileDiff: null,
+            target: diskTarget,
+            variants,
+          };
+        }
+        if (re.update === undefined) {
+          /* mtime 与库里一致（旗标过期 / 刚同步过）→ 没有可展示的改动。 */
+          return {
+            diff: null,
+            diskNote: "磁盘内容与库中快照一致（可能刚同步过）。",
+            fileDiff: null,
+            target: diskTarget,
+            variants,
+          };
+        }
+        return {
+          diff: diffWorkflowJson(self.rawJson, re.update.rawJson),
+          diskNote: null,
+          fileDiff: diffWorkflowFiles(self.rawJson, re.update.rawJson),
+          target: diskTarget,
+          variants,
+        };
+      }
       let target = input.targetId === undefined ? null : (byId.get(input.targetId) ?? null);
       if (input.targetId !== undefined && target === null) {
         /* 跨名对比也允许：目标不在同名集合里时按 id 再查一次。 */
@@ -78,7 +124,7 @@ export const workflowDetailProcedures = {
         target = defaultVariant === undefined ? null : (byId.get(defaultVariant.id) ?? null);
       }
       if (target === null) {
-        return { diff: null, fileDiff: null, target: null, variants };
+        return { diff: null, diskNote: null, fileDiff: null, target: null, variants };
       }
       return {
         target: {
@@ -87,6 +133,7 @@ export const workflowDetailProcedures = {
           source: workflowOriginOf(target),
         },
         variants,
+        diskNote: null,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
         fileDiff: diffWorkflowFiles(self.rawJson, target.rawJson),
       };
