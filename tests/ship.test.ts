@@ -3007,6 +3007,8 @@ describe("ship-claim：领取 / 结束释放 / 我的领取列表（ISSUE #2213�
   function issueIo(
     opts: {
       commentListFails?: boolean;
+      /** 这个号属于 PR：单子评论路由回 404，评论落在 PR 评论区（ISSUE #6360）。 */
+      commentOnPull?: boolean;
       /** 平台落下来的正文被别人改过（回读只剩「形似」，用于负控制）。 */
       commentRewrite?: (text: string) => string;
       comments?: Array<string>;
@@ -3016,6 +3018,8 @@ describe("ship-claim：领取 / 结束释放 / 我的领取列表（ISSUE #2213�
       listRows?: Array<{ number: number; priority: string; title: string }>;
       pages?: Array<Array<{ number: number; priority: string; title: string }>>;
       postCommentFails?: boolean;
+      /** PR 评论路由也 404（两处都不认这个号）。 */
+      pullPostFails?: boolean;
       state?: string;
       /** 平台落评论时把末尾那个换行收掉（实测口径，ISSUE #2719 的 ⑤）。 */
       stripCommentTail?: boolean;
@@ -3081,10 +3085,51 @@ describe("ship-claim：领取 / 结束释放 / 我的领取列表（ISSUE #2213�
         if (opts.postCommentFails === true) {
           return { status: 0, stdout: "boom", stderr: "", error: null };
         }
+        /* 号在 PR 命名空间时，平台回 404 信封而进程仍退 0（ISSUE #6360 的现场形态）。 */
+        if (opts.commentOnPull === true) {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              status: 404,
+              data: { errcode: 404, errmsg: "not found" },
+            }),
+            stderr: "",
+            error: null,
+          };
+        }
         const text = fs.readFileSync(arg(args, "--body-file"), "utf8");
         const stored = opts.stripCommentTail === true ? text.replace(/\r?\n$/, "") : text;
         comments.unshift(opts.commentRewrite ? opts.commentRewrite(stored) : stored);
         return { status: 0, stdout: json({}), stderr: "", error: null };
+      }
+      if (args[0] === "pulls" && args[1] === "post-pull-comment") {
+        if (opts.pullPostFails === true) {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              status: 404,
+              data: { errcode: 404, errmsg: "not found" },
+            }),
+            stderr: "",
+            error: null,
+          };
+        }
+        const text = fs.readFileSync(arg(args, "--body-file"), "utf8");
+        const stored = opts.stripCommentTail === true ? text.replace(/\r?\n$/, "") : text;
+        comments.unshift(opts.commentRewrite ? opts.commentRewrite(stored) : stored);
+        return { status: 0, stdout: json({}), stderr: "", error: null };
+      }
+      if (args[0] === "pulls" && args[1] === "list-pull-comments") {
+        /* PR 侧没有 `--sort`（ISSUE #3279）；顺序由夹具的「新到旧」保证。 */
+        if (opts.commentListFails === true) {
+          return { status: 0, stdout: "boom", stderr: "", error: null };
+        }
+        return {
+          status: 0,
+          stdout: json(comments.map((body) => ({ body }))),
+          stderr: "",
+          error: null,
+        };
       }
       if (args[0] === "issues" && args[1] === "list-issue-comments") {
         if (opts.commentListFails === true) {
@@ -4081,6 +4126,50 @@ describe("ship-claim：领取 / 结束释放 / 我的领取列表（ISSUE #2213�
         expect(f.calls.slice(said + 1).some((c) => c.includes("list-issue-comments"))).toBe(true);
         expect(f.comments()[0]?.startsWith(`${commentHeader(handle)}\n\n`)).toBe(true);
         expect(f.comments()[0]).toContain("读数：回执两条");
+      } finally {
+        s.cleanup();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("号属于 PR：单子路由 404 ⇒ 自动改走 pulls post-pull-comment，回读也走 PR 侧（#6360）", () => {
+      const f = issueIo({ commentOnPull: true });
+      const s = scratch();
+      const { dir, bodyFile } = commentFixture();
+      try {
+        const code = runComment(f, s, ["--comment", "6348", "--body-file", bodyFile]);
+        expect(code).toBe(CODE.GREEN);
+        expect(f.calls.some((c) => c.includes("post-issue-comment"))).toBe(true);
+        const pullAt = f.calls.findIndex((c) => c.includes("post-pull-comment"));
+        expect(pullAt).toBeGreaterThan(-1);
+        /* 回读必须跟着实际路由切（PR 侧没有 `--sort`，见 ISSUE #3279）。 */
+        const listAt = f.calls.findIndex((c) => c.includes("list-pull-comments"));
+        expect(listAt).toBeGreaterThan(pullAt);
+        expect(f.calls.slice(pullAt + 1).some((c) => c.includes("list-issue-comments"))).toBe(
+          false,
+        );
+        expect(f.log.join("\n")).toContain("改试 PR 评论路由");
+        expect(f.log.join("\n")).toContain("list-pull-comments");
+        expect(f.comments()[0]).toContain("读数：回执两条");
+      } finally {
+        s.cleanup();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("两条路由都 404 ⇒ 2，且失败读数带平台 errcode / errmsg（不再吞成「没跑起来」）", () => {
+      const f = issueIo({ commentOnPull: true, pullPostFails: true });
+      const s = scratch();
+      const { dir, bodyFile } = commentFixture();
+      try {
+        const code = runComment(f, s, ["--comment", "6348", "--body-file", bodyFile]);
+        expect(code).toBe(CODE.NOT_RUN);
+        expect(f.calls.filter((c) => c.includes("post-issue-comment")).length).toBe(1);
+        expect(f.calls.filter((c) => c.includes("post-pull-comment")).length).toBe(1);
+        const said = f.log.join("\n");
+        expect(said).toContain("pull 路由");
+        expect(said).toContain("errcode 404");
+        expect(said).toContain("not found");
       } finally {
         s.cleanup();
         rmSync(dir, { recursive: true, force: true });
