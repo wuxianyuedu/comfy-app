@@ -431,6 +431,12 @@ export function buildWorkshopMcpServer(): McpServer {
         frames: z.number().optional(),
         fps: z.number().optional(),
         useFirstFrame: z.boolean().optional().describe("是否用该镜头已生成的图片作为首帧"),
+        useLipSync: z
+          .boolean()
+          .optional()
+          .describe(
+            "逐镜口型通道开关（ISSUE #6262）：缺省 = 镜头有对白音轨且配了口型工作流就走口型通道；false = 本镜强制走图生视频（不喂音频）",
+          ),
         force: z
           .boolean()
           .optional()
@@ -447,6 +453,7 @@ export function buildWorkshopMcpServer(): McpServer {
           frames: args.frames,
           fps: args.fps,
           useFirstFrame: args.useFirstFrame,
+          useLipSync: args.useLipSync,
           force: args.force,
         }),
       ),
@@ -494,7 +501,7 @@ export function buildWorkshopMcpServer(): McpServer {
     {
       title: "配置 ComfyUI 工作流",
       description:
-        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）与 i2v 视频图。视频通道必须有 videoWorkflow 才能用。",
+        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
       inputSchema: {
         checkpoint: z
           .string()
@@ -508,6 +515,12 @@ export function buildWorkshopMcpServer(): McpServer {
           .unknown()
           .optional()
           .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
+        lipSyncWorkflow: z
+          .unknown()
+          .optional()
+          .describe(
+            "口型同步工作流（ISSUE #6262；含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
+          ),
       },
     },
     async (args) =>
@@ -516,6 +529,7 @@ export function buildWorkshopMcpServer(): McpServer {
           checkpoint: args.checkpoint,
           imageWorkflow: args.imageWorkflow,
           videoWorkflow: args.videoWorkflow,
+          lipSyncWorkflow: args.lipSyncWorkflow,
         }),
       ),
   );
