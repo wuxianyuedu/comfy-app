@@ -186,7 +186,7 @@ export function QueueFloatingPanel() {
           ) : (
             <ListOrdered aria-hidden className="size-3.5" data-icon="inline-start" />
           )}
-          <span className="tabular-nums">{state.label}</span>
+          <span className="tabular-nums">{state.label}</span>{" "}
           <span className="text-ink-faint text-2xs tabular-nums">
             CPU {cpuText(resources.cpuPct)}
           </span>
