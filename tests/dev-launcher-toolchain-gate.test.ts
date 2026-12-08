@@ -832,7 +832,7 @@ describe("内层 spawn pnpm 复用同一形态判据（ISSUE #576 第五轮）",
       PATH: `${dir}${path.delimiter}${hostDir}`,
       PATHEXT: ".COM;.EXE;.BAT;.CMD",
     };
-    const args = ["exec", "next", "dev", "--turbo", "-p", "3734"];
+    const args = ["exec", "next", "dev", "--turbopack", "-p", "3734"];
     const inv = pnpmInvocation(args, { env, platform: "win32" });
     expect(inv, "PATH 上有可用形态时必须给出调用方式").not.toBeNull();
     /* **不钉「选中了哪一个文件」**，只钉「选中的是那个目录里真有的形态、且经宿主起」。原先写死 `candidate === pnpm.CMD`

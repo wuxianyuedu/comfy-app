@@ -287,7 +287,7 @@ const config = {
   // ── dev 期回环两种拼法都要放行（Next 16 的 dev 资源跨源闸门）────────
   // 撞车点：本仓把回环主机统一收成 `127.0.0.1`（硬规则 20 / §12.14，Node fetch
   // 会把 `localhost` 先解析成 `::1`），而 `pnpm dev` 这条裸链路起的是
-  // `next dev --turbo -p <port>`（**不带 `-H`**）—— 此时 Next 认定的规范 dev 源是
+  // `next dev --turbopack -p <port>`（**不带 `-H`**）—— 此时 Next 认定的规范 dev 源是
   // `localhost:<port>`，于是从 `http://127.0.0.1:<port>` 打开页面时，它的
   // `/_next/hmr` WebSocket 被判成跨源并直接掐断（实测：该请求拿到的是「连接被
   // 撕掉」而不是 101，Chrome 侧表现为 `ERR_INVALID_HTTP_RESPONSE`）。HMR 客户端

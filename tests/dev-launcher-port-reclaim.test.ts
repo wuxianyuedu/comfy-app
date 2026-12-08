@@ -1,6 +1,6 @@
 /**
  * 端口残留回收回归护栏（ISSUE #621）：上次 dev server 退出不干净仍听着 `COMFYAPP_PORT`，而 `pidBelongsToRoot`
- * 靠命令行里的检出根路径判定，`pnpm dev -p N` / `pnpm exec next dev --turbo` 都不含它 → 判成「别的程序」只提示不回收。
+ * 靠命令行里的检出根路径判定，`pnpm dev -p N` / `pnpm exec next dev --turbopack` 都不含它 → 判成「别的程序」只提示不回收。
  * 两层判据（`scripts/launcher-core/orchestrator.mjs`）：`usesExplicitPort()` 显式端口前提 + `portOwnershipVerdict()` 应用服务自证；缺前提不动，宁可放过残留不误杀。
  */
 import { spawnSync } from "node:child_process";
@@ -103,7 +103,7 @@ describe("端口残留回收：显式端口 + 应用服务自证（ISSUE #621）
 
   it("next CLI 层同样算自证（端口上的监听者常常是 next-server 这一层）", () => {
     const cmds = {
-      3302: `node ${ROOT}/node_modules/next/dist/bin/next dev --turbo -p 3311 -H 127.0.0.1`,
+      3302: `node ${ROOT}/node_modules/next/dist/bin/next dev --turbopack -p 3311 -H 127.0.0.1`,
     };
     const result = verdictFor(3311, [3302], cmds);
     expect(result.ownership).toBe("own");
@@ -148,7 +148,9 @@ describe("端口残留回收：显式端口 + 应用服务自证（ISSUE #621）
   it("自证判据只认本仓库的应用服务形状，检出根路径是硬前提", () => {
     expect(isApp(`node ${ROOT}/scripts/dev.mjs -p 3311`)).toBe(true);
     expect(isApp(`node ${ROOT}/scripts/start.mjs -p 3311`)).toBe(true);
-    expect(isApp(`node ${ROOT}/node_modules/next/dist/bin/next dev --turbo -p 3311`)).toBe(true);
+    expect(isApp(`node ${ROOT}/node_modules/next/dist/bin/next dev --turbopack -p 3311`)).toBe(
+      true,
+    );
     // 别的检出的服务：路径不在本检出根内
     expect(isApp("node /somewhere/else/scripts/dev.mjs -p 3311")).toBe(false);
     // 只有检出根路径但跑的是别的东西
@@ -259,7 +261,7 @@ describe("cmdlineBelongsToRoot 的路径边界（#4423）", () => {
 
 /**
  * 裸 next dev 的**带引号**命令行（ISSUE #4552）：Windows 的命令行会把脚本路径整个
- * 加引号，node 起 next 的 JS bin 时是 `node "…\bin\next" dev --turbo`——`next` 与
+ * 加引号，node 起 next 的 JS bin 时是 `node "…\bin\next" dev --turbopack`——`next` 与
  * `dev` 之间隔了一个收尾引号。此前 `\s+` 前不容许引号，这一最常见形态被卡在
  * `isAppDevServerCmdline` 的正则外：端口被裸 next dev 占着、`pnpm dev` 报
  * EADDRINUSE，`runningAppInstances()` 的归属读数却报「无实例」，两个读数互相矛盾。
@@ -273,7 +275,7 @@ describe("裸 next dev 的带引号命令行（ISSUE #4552）", () => {
   const nextBin = segments("node_modules/next/dist/bin/next");
 
   it("node + 带引号的 next bin：命中（裸 next dev 最常见的命令行形态）", () => {
-    expect(isApp(`node "${nextBin}" dev --turbo -p 3311`)).toBe(true);
+    expect(isApp(`node "${nextBin}" dev --turbopack -p 3311`)).toBe(true);
   });
 
   it("next.cmd 垫片带引号：命中", () => {
