@@ -35,6 +35,10 @@
  * 在跑时安装会让原生模块被活进程锁死、EPERM 连锁失败。装不装、什么时候装由人决定，
  * doctor 只把「要不要装」念出来。
  *
+ * 另有两件**显式点名**才做的扩展（#6279）：`--fix-index`（建检索索引）与
+ * `--fix-db`（补迁移账本，只跑 `db:migrate`，不跑 `db:push`）；两者支持 `--dry-run`，
+ * 且都不进入默认 `--fix`。
+ *
  * 用法：
  *   pnpm doctor:env            只读体检（默认）
  *   pnpm --silent doctor:env --json
@@ -42,6 +46,9 @@
  *                              pnpm 的 `$ node` banner 要靠 `--silent` 避开，或直接
  *                              `node scripts/doctor/doctor.mjs --json`）
  *   pnpm doctor:env --fix      先把三件幂等的事做掉，再重新体检一遍
+ *   pnpm doctor:env --fix-index [--dry-run]
+ *   pnpm doctor:env --fix-db [--dry-run]
+ *                              显式扩展：建索引 / 补迁移；`--dry-run` 只打印命令
  *
  * 退出码：0 = 十项全 ok；1 = 有「缺」；2 = 有「没量到」或用法错。
  */
@@ -50,6 +57,7 @@ import process from "node:process";
 
 import { combineStates, countStates, STATE_LABEL } from "./doctor-core.mjs";
 import { runChecks } from "./doctor-checks.mjs";
+import { appliedMigrations, migrationFiles } from "./doctor-migrations.mjs";
 import { runGateStep, runPnpmSync } from "../launcher-core/shell.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -88,6 +96,57 @@ export const FIX_ACTIONS = [
         cwd: root,
         timeoutMs: 900_000,
       });
+      return { ok: res.ok, note: firstLines(res.stdout || res.stderr) };
+    },
+  },
+];
+
+/**
+ * `--fix-db` 的前置读数：只有「账本量到了、且确实少于迁移文件」才跑 `db:migrate`。
+ * 账本读不到（库没建 / 表没建）不自动迁移 —— 那是另一类前提，不是「补几份迁移」。
+ *
+ * @param {string} root
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {{skip: boolean, note: string}}
+ */
+export function migrationFixState(root, env = process.env) {
+  const files = migrationFiles(root, env);
+  const applied = appliedMigrations(root, env.DATABASE_URL);
+  if (applied === null) {
+    return { skip: true, note: "迁移账本读不到（库 / 表没建）⇒ 不自动执行 db:migrate" };
+  }
+  if (applied >= files.length) {
+    return { skip: true, note: `迁移已齐（${applied}/${files.length}），无需 db:migrate` };
+  }
+  return { skip: false, note: `待应用 ${files.length - applied} 份迁移` };
+}
+
+/**
+ * 显式扩展动作（#6279）：**不进默认 `--fix`**，必须由人点名。
+ * `command` 是 `--dry-run` 打印的那一行（与人手敲的 pnpm 入口同形）。
+ */
+export const EXTRA_FIX_ACTIONS = [
+  {
+    command: "pnpm agent:index --init",
+    flag: "--fix-index",
+    id: "index",
+    title: "建检索索引（agent:index --init）",
+    run: (/** @type {string} */ root) => {
+      const res = runPnpmSync(["agent:index", "--init"], { cwd: root, timeoutMs: 300_000 });
+      return { ok: res.ok, note: firstLines(res.stdout || res.stderr) };
+    },
+  },
+  {
+    command: "pnpm db:migrate",
+    flag: "--fix-db",
+    id: "db",
+    title: "补迁移账本（db:migrate；不跑 db:push）",
+    run: (/** @type {string} */ root) => {
+      const state = migrationFixState(root);
+      if (state.skip) {
+        return { ok: true, note: state.note };
+      }
+      const res = runPnpmSync(["db:migrate"], { cwd: root, timeoutMs: 300_000 });
       return { ok: res.ok, note: firstLines(res.stdout || res.stderr) };
     },
   },
@@ -153,11 +212,19 @@ export function renderItem(it) {
  * @returns {Promise<number>} 退出码
  */
 export async function main(argv = process.argv.slice(2), opts = {}) {
-  const known = new Set(["--json", "--fix", "--help", "-h"]);
+  const known = new Set([
+    "--json",
+    "--fix",
+    "--fix-index",
+    "--fix-db",
+    "--dry-run",
+    "--help",
+    "-h",
+  ]);
   const unknown = argv.filter((a) => !known.has(a));
   if (unknown.length > 0) {
     process.stderr.write(
-      `${TAG} 不认识的参数：${unknown.join(" / ")} —— 本入口只认 --json / --fix；` +
+      `${TAG} 不认识的参数：${unknown.join(" / ")} —— 本入口只认 --json / --fix / --fix-index / --fix-db / --dry-run；` +
         "拼错的旗标不会生效，退 2 表示这次什么都没查（不是「已就绪」）\n",
     );
     return 2;
@@ -170,12 +237,21 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
         "    机器读要 stdout 只有 JSON：用 `pnpm --silent doctor:env --json`\n" +
         "    （或 `node scripts/doctor/doctor.mjs --json`）—— pnpm banner 不归本脚本管\n" +
         "  pnpm doctor:env --fix      先做三件幂等的事（接 hooks / env:init / comfy-cli venv），再体检\n" +
+        "  pnpm doctor:env --fix-index [--dry-run]  显式建检索索引（agent:index --init）\n" +
+        "  pnpm doctor:env --fix-db [--dry-run]     显式补迁移账本（只跑 db:migrate）\n" +
         "退出码：0 = 全 ok；1 = 有缺；2 = 有没量到或用法错\n",
     );
     return 0;
   }
   const root = opts.root ?? ROOT;
   const json = argv.includes("--json");
+  const dryRun = argv.includes("--dry-run");
+  const runDefaultFix = opts.fix ?? argv.includes("--fix");
+  const extraFixes = EXTRA_FIX_ACTIONS.filter((action) => argv.includes(action.flag));
+  if (dryRun && !runDefaultFix && extraFixes.length === 0) {
+    process.stderr.write(`${TAG} --dry-run 只在 --fix / --fix-index / --fix-db 同场时有意义\n`);
+    return 2;
+  }
   /* 机器读只留 JSON：命令回显（`>>> pnpm -v`）默认走 stdout，会让 `JSON.parse(stdout)`
    * 直接失败（#6272）。pnpm 自己那行 `$ node …` banner 由调用方用 `--silent` 或
    * 直接 `node` 入口避开；工具能关的那一半在这里关掉。 */
@@ -183,8 +259,35 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
     process.env.COMFYAPP_ECHO_COMMANDS = "0";
   }
 
-  if (opts.fix ?? argv.includes("--fix")) {
+  if (runDefaultFix || extraFixes.length > 0) {
     for (const action of FIX_ACTIONS) {
+      if (!runDefaultFix) {
+        continue;
+      }
+      if (dryRun) {
+        if (!json) {
+          process.stdout.write(`${TAG} --dry-run：跳过 ${action.title}（幂等动作，不执行）\n`);
+        }
+        continue;
+      }
+      if (!json) {
+        process.stdout.write(`${TAG} --fix：${action.title} …\n`);
+      }
+      const result = action.run(root);
+      if (!json) {
+        process.stdout.write(
+          `${TAG} --fix：${result.ok ? "已做" : "没做成"}（${action.id}）${result.note ? ` · ${result.note}` : ""}\n`,
+        );
+      }
+    }
+    for (const action of extraFixes) {
+      if (dryRun) {
+        if (!json) {
+          const note = action.id === "db" ? ` · ${migrationFixState(root).note}` : "";
+          process.stdout.write(`${TAG} --dry-run：${action.command}${note}\n`);
+        }
+        continue;
+      }
       if (!json) {
         process.stdout.write(`${TAG} --fix：${action.title} …\n`);
       }
