@@ -429,6 +429,9 @@ const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
   "恢复 node_modules 缓存（灰度）",
   "安装依赖",
   "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）",
+  /* 类型检查的前置（ISSUE #6327）：只生成 `.next/types`，自己不判红；判定仍在
+   * 下一格「类型检查（cnb 同款判据一字不改）」。 */
+  "生成路由类型（typedRoutes 的前置，ISSUE #6327）",
   "Storybook 开发期资源（postinstall 不重跑时现生成）",
   "失败时上传诊断产物",
   "把结论送回 CNB",

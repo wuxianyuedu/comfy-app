@@ -60,4 +60,28 @@ describe("makeRunner：git commit 走受控执行器（#5579）", () => {
       rmSync(dir, { force: true, recursive: true });
     }
   });
+
+  it("--allow-empty 原样透传到受控执行器：干净树上的空提交也真的落地（#6328）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ship-runner-empty-"));
+    try {
+      execFileSync("git", ["-C", dir, "init", "-q"]);
+      execFileSync("git", ["-C", dir, "config", "user.email", "test@example.com"]);
+      execFileSync("git", ["-C", dir, "config", "user.name", "Test"]);
+      execFileSync("git", ["-C", dir, "config", "core.autocrlf", "false"]);
+      /* 干净工作树：不带 --allow-empty 的 `git commit` 必然退 1。 */
+      execFileSync("git", ["-C", dir, "commit", "-q", "--allow-empty", "-m", "init"]);
+
+      const result = makeRunner(dir)("git", ["commit", "--allow-empty", "--message=test: empty"], {
+        timeoutMs: 20_000,
+      });
+      expect(result.commitOutcome).toBe("committed");
+      expect(result.status).toBe(0);
+      expect(result.headAfter).not.toBe(result.headBefore);
+      expect(
+        execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      ).toBe(result.headAfter);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
 });

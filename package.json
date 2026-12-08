@@ -72,7 +72,7 @@
     "build:tracked": "node scripts/build/artifact-run.mjs",
     "build:tracked:dry": "node scripts/build/artifact-run.mjs --dry-run",
     "docs": "node scripts/docs/generate-api-docs.mjs",
-    "typecheck": "node scripts/next-types-clean.mjs && tsc --noEmit",
+    "typecheck": "node scripts/next-types-clean.mjs && next typegen && tsc --noEmit",
     "check:scripts-types": "node scripts/gates/check-scripts-typecheck.cjs",
     "check:all": "node scripts/gates/quality-gate.mjs",
     "check:deps-freshness": "node scripts/gates/check-deps-freshness.mjs",
@@ -148,7 +148,7 @@
     "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
-    "deps:unused": "knip --include files,dependencies,unlisted --no-exit-code"
+    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -219,6 +219,7 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.0.5",
     "axe-core": "^4.14.0",
+    "babel-plugin-react-compiler": "^1.0.0",
     "better-sqlite3": "^13.0.3",
     "drizzle-kit": "^0.31.11",
     "esbuild": "0.28.2",

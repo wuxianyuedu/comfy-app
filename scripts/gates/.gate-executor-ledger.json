@@ -12,6 +12,10 @@
       "why": "要起 Tailwind 引擎、单次约 6s（1500 文件 / 18000 候选），判的是「CSS 等价改写」而非正确性 —— 挂进每次提交是拿 6s 换一个不会天天变的结论（规范 §13.5.12 的成本判据同 §13.5.4）。它的判定档是 --check（源文件候选数须为 0，命中即退 1）—— ISSUE #1811 的 tw4 项已把这条从一个「基线 total: 0 的棘轮」翻成硬闸（删基线、删 --update）。",
       "who": "新增一批视图 / story 文件后，或 03 章 §「spacing canonical」那段被触发时：node scripts/tw4/tw4-canonical-report.mjs --check（红了就 --write 落盘）"
     },
+    "deps-unused.mjs": {
+      "why": "**只读盘点入口，不是判据**（ISSUE #6311 / #5423）：`pnpm deps:unused` 由它注入 `SKIP_ENV_VALIDATION=1` 后转起本地 knip，只把未使用依赖 / 未引用文件 / 幽灵依赖摆到台面上；knip 带 `--no-exit-code`，这一档不判红、不自动删除、不进 pre-commit / check:all（契约测试 `tests/deps-unused.test.ts` 钉住这些口径）。它有三态退码（起不来给非 0），所以按 §13.5.12 登记为按需召唤，不塞进 notGates。",
+      "who": "按需盘点：pnpm deps:unused（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）或 pnpm check:all --mode depsUnused。登记见 scripts/gates/.on-demand-duties.json 的 deps-unused 与 quality-gate 的 run:false；规范见 §12.16 / launch-and-build §9.5。"
+    },
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
       "who": "全量 lint 的两侧复算读数入口（ISSUE #5550）：命令从 package.json 的 lint 现读、本检出真跑一次、基线侧整条交 base-check --json 判归属。跑法：pnpm check:lint:recompute（--no-baseline 只量本检出，--json 出结构化结论）。"

@@ -249,6 +249,16 @@ pre {
 .alt code {
   color: var(--muted);
 }
+.targets {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -302,6 +312,44 @@ button.ghost:hover:not(:disabled) {
 .verdict.bad {
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
+}
+.suggestions {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.suggestions-head {
+  margin-bottom: 8px;
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+.suggestions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#suggestion-select {
+  max-width: 46%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+#suggestion-command {
+  flex: 1;
+  min-width: 0;
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  word-break: break-all;
+}
+#run-suggestion {
+  padding: 7px 14px;
 }
 .output {
   min-height: 180px;

@@ -307,6 +307,13 @@ jobs:
         # 判据，别为平台侧另写一份 —— §12.12 / §12.18）。
         run: node scripts/ci/ci-run-tool.mjs vitest run tests/db-migrate-equivalence.test.ts
 
+      - name: 生成路由类型（typedRoutes 的前置，ISSUE #6327）
+        # `pnpm typecheck` 里已有 `next typegen`，但下面「类型检查」这一格历史上直接跑
+        # `tsc --noEmit`、绕过了 package 脚本 ⇒ `typedRoutes` 的 `.next/types/link.d.ts`
+        # 在 PR 档从未生成，开关静默失效。这里补同一个前置；命令与退码仍由 ci-run-tool
+        # 转述（解析垫片真身、不经宿主 shell）。
+        run: node scripts/ci/ci-run-tool.mjs next typegen
+
       - name: 类型检查（cnb 同款判据一字不改）
         run: node scripts/ci/ci-run-tool.mjs tsc --noEmit
 

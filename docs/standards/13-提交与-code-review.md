@@ -10897,6 +10897,14 @@ worktree、不动工作区与暂存区、不写任何 ref），把这一簇登�
 `tests/ship-exec.test.ts`（执行器分流）与 `tests/ship.test.ts`（三态分类与
 HEAD 回读）钉住这一形。
 
+**受控执行器必须把 `--message=` 之外的旗标一并透传（ISSUE #6328）。** 分流那一层此前只
+从 argv 里摘出 `--message=` 交给 `run-commit.mjs`，执行器再重建 `git commit --message=<msg>`
+—— `--rerun-ci` 的 `--allow-empty` 在两跳之间被丢掉，干净工作树上的 `git commit` 自然退 1；
+钩子明明全过、HEAD 却没前进，ship 把这次「没 allow」读成「提交被门槛拦下」，让人去修一条
+并不存在的红。现在其它旗标走 `SHIP_COMMIT_EXTRA_ARGS_B64`（与消息同一 B64 形状）原样带给
+执行器，非法形状按空数组收；`--allow-empty` 透传后仍**不绕过钩子**（钩子退 1 照样
+`gate_failed`）。正反用例在 `tests/ship-commit-helper.test.ts` 与 `tests/ship-exec.test.ts`。
+
 **`--add` 是封闭暂存面：点名之外不许有「顺便」进提交的文件**（ISSUE #3597）。
 `--add <路径>` 的语义是「这一笔的提交面 = 我点名的这些」，但 `git commit` 吃的是**整个
 index** —— 两步之间没有收口时，任何在调用 ship **之前**就已经暂存的文件都会随本次提交

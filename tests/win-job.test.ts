@@ -36,11 +36,13 @@ describe("Job Object 防孤儿（壳内联实现，唯一出处）", () => {
     /* 这条 pin 的语义是「句柄存进 static 且赋值发生」，不钉锁的错误处理写法：
      * #4248 把 unwrap 换成防中毒形态（unwrap_or_else(PoisonError::into_inner)）
      * 时旧字符串 pin 当场过期（#4259）——两种形态都算在场。 */
+    /* 只钉「解防中毒锁 → 把句柄写进 static」这件事，不钉 cargo fmt 的换行：
+     * 同一句在 rustfmt 下可能摊成三行，换行不是语义（#6315）。 */
     expect(src).toMatch(
-      /\*JOB_HANDLE\.lock\(\)\.(?:unwrap\(\)|unwrap_or_else\(std::sync::PoisonError::into_inner\)) = job;/,
+      /\*JOB_HANDLE\s*\.lock\(\)\s*\.\s*(?:unwrap\(\)|unwrap_or_else\(std::sync::PoisonError::into_inner\)) = job;/,
     );
     expect(src).toMatch(
-      /\*SIDECAR_JOB_HANDLE\.lock\(\)\.(?:unwrap\(\)|unwrap_or_else\(std::sync::PoisonError::into_inner\)) = job;/,
+      /\*SIDECAR_JOB_HANDLE\s*\.lock\(\)\s*\.\s*(?:unwrap\(\)|unwrap_or_else\(std::sync::PoisonError::into_inner\)) = job;/,
     );
   });
 

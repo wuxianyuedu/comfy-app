@@ -53,15 +53,28 @@ export function parseArgs(argv) {
 }
 
 /**
- * 取分区里最近写入的一份日志；没有则 null。
+ * 取分区里最近写入的一份日志；分区目录不存在 / 为空则 null。
  * @param {string} partition
  * @param {number} [now]
+ * @param {string} [root] 测试可注入（缺省 `log/current`）
  */
-export function latestLog(partition, now = Date.now()) {
-  const dir = path.join(LOG_ROOT, partition);
+export function latestLog(partition, now = Date.now(), root = LOG_ROOT) {
+  const dir = path.join(root, partition);
+  /** @type {string[]} */
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch (error) {
+    /* 分区目录不存在是「这个分区还没有日志」，不是故障（ISSUE #6337：
+     * `log/current/dev` 缺失时默认那一跑曾直接 ENOENT）。其他错误（权限等）照旧抛。 */
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
   let best = null;
   let bestMs = -1;
-  for (const name of readdirSync(dir)) {
+  for (const name of names) {
     const file = path.join(dir, name);
     let st;
     try {

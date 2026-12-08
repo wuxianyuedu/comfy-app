@@ -39,6 +39,8 @@ export type ToolEntry = {
   platform: ToolPlatform;
   /** 相对仓库根的来源（`tools/start/doctor.ps1` / `package.json#scripts.design:audit`）。 */
   source: string;
+  /** 会写入 / 影响的目录、文件、数据库或注册表（只读工具为空）。 */
+  targets: string[];
 };
 
 export type ToolGroup = {
@@ -232,6 +234,7 @@ const LONG_SCRIPTS = new Set([
 
 const DANGER_PS1 = new Set([
   "Create-AppShortcut",
+  "agent-index",
   "build-all",
   "build-standalone",
   "build-tauri-release",
@@ -263,6 +266,57 @@ const LONG_PS1 = new Set([
   "take-screenshot",
   "verify-quality",
 ]);
+
+/**
+ * 「会写东西」的工具 → 具体写入 / 影响目标（ISSUE #6335）。
+ *
+ * 只登记 danger 工具；键与 `SCRIPT_GROUPS` 的 `name` / `.ps1` 文件名（去后缀）一致。
+ * 用例会守住「每个 danger 工具至少有一条」—— 新增危险工具却漏写会在单测里红。
+ */
+const SCRIPT_TARGETS: Record<string, string[]> = {
+  "agent:index": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
+  build: [".next/（Next 构建产物）"],
+  "db:backup": ["db-backup-<时间>.sqlite（仓库根，按次命名）"],
+  "db:migrate": ["db.sqlite（库文件；地址可由 DATABASE_URL 覆盖）"],
+  "db:push": ["db.sqlite（表结构；地址可由 DATABASE_URL 覆盖）"],
+  "diag:pack": ["log/diag/diag-pack-<时间>.md（只留最近几份）"],
+  "doc:gen": ["docs/generated/（本机生成，不入库）"],
+  "doc:render": ["docs/generated/（本机生成，不入库）"],
+  "deps:prune": ["node_modules/.pnpm/（只删不在依赖图的条目目录）"],
+  "fetch:daily-shell": ["src-tauri/target/release/app.exe", "Comfy APP.lnk（缺时才补）"],
+  "package:portable": [
+    "src-tauri/target/release/portable-stage/",
+    "src-tauri/target/release/bundle/ComfyAPP-portable.zip",
+  ],
+  "sbom:generate": ["默认只打印到终端；给 --out <路径> 时写该文件"],
+  "target:prune": ["src-tauri/target/（默认只清 */incremental/）"],
+  "version:set": ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml"],
+};
+
+const PS1_TARGETS: Record<string, string[]> = {
+  "Create-AppShortcut": ["Comfy APP.lnk（项目根）"],
+  "agent-index": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
+  "build-all": [
+    "src-tauri/static/",
+    "src-tauri/target/release/",
+    "src-tauri/target/release/bundle/",
+    "dist/desktop/",
+    "Comfy APP.lnk（项目根）",
+  ],
+  "build-standalone": ["src-tauri/static/", "src-tauri/target/release/"],
+  "build-tauri-release": ["src-tauri/static/", "src-tauri/target/release/"],
+  "clean-target": ["src-tauri/target/（默认只清 */incremental/）"],
+  "fetch-daily-shell": ["src-tauri/target/release/app.exe", "Comfy APP.lnk（缺时才补）"],
+  "package-portable": [
+    "src-tauri/target/release/portable-stage/",
+    "src-tauri/target/release/bundle/ComfyAPP-portable.zip",
+  ],
+  "rebuild-static": ["src-tauri/static/"],
+  "register-comfyapp-protocol": [String.raw`Windows 注册表 HKCU\Software\Classes\comfyapp`],
+  "run-local": [".env（只补缺键）", "node_modules/（pnpm install）"],
+  "sync-lint": ["node_modules/（pnpm install）"],
+  "tune-dev-drive": ["git 索引格式 / 提交图（仅 -Apply；双击默认只读）"],
+};
 
 /** 剥 BOM / 统一换行。 */
 function normalize(source: string): string {
@@ -438,7 +492,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** 读 `package.json` 的 `scripts`（形状不对就当空，不抛）。 */
-function readPackageScripts(root: string): Record<string, string> {
+export function readPackageScripts(root: string): Record<string, string> {
   const raw: unknown = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   if (!isRecord(raw)) {
     return {};
@@ -489,6 +543,7 @@ export function buildToolCatalog(
         danger: DANGER_SCRIPTS.has(spec.name),
         longRunning: LONG_SCRIPTS.has(spec.name),
         source: `package.json#scripts.${spec.name}`,
+        targets: SCRIPT_TARGETS[spec.name] ?? [],
       });
     }
     if (items.length > 0) {
@@ -521,6 +576,7 @@ export function buildToolCatalog(
       danger: DANGER_PS1.has(baseName) || dir === "build",
       longRunning: LONG_PS1.has(baseName),
       source: rel,
+      targets: PS1_TARGETS[baseName] ?? [],
     };
     const list: ToolEntry[] = ps1ByGroup.get(dir) ?? [];
     list.push(entry);
