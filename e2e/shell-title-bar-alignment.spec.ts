@@ -12,7 +12,8 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
  *   ① **样式同源**：两种壳形态下的标题行，其 `backgroundColor` / `borderBottomColor`
  *      计算值应完全相同（此前 `bg-panel` vs `bg-sidebar/40` 各写一份，切页那一帧有跳变）；
  *   ② **几何一致**：高度都是 `--spacing-title-bar`（36±1px）、三颗窗口按钮右缘 x 相同、
- *      `button[data-no-drag]` 计数为 3；
+ *      窗口按钮计数为 3（按可访问名数，不按 `data-no-drag` 数 —— 标题行左侧那枚
+ *      「主应用 ↔ ComfyUI 网页」切换（ISSUE #6294）同样带 `data-no-drag`）；
  *   ③ **主窗口侧栏贴顶**（#3807 不回退）+ **整屏页 chrome 标记就位**：整屏页有
  *      `[data-chrome-layout="full"]` 而主窗口没有；两处都不该再有 `data-shell`
  *      （`globals.css` 里那条把 `data-shell` 当选中前缀的让位规则与本单一起删除）。
@@ -96,7 +97,14 @@ async function geometry(page: Page) {
       };
     };
     const bar = document.querySelector('[data-slot="title-bar"]');
-    const controls = bar ? bar.querySelectorAll("button[data-no-drag]") : [];
+    /* 只数三颗窗口按钮（最小化 / 最大化-还原 / 关闭）：标题行左侧的切换按钮同样带
+     * `data-no-drag`（它也不该被拖拽吞掉），按属性整条数会把它算进来。 */
+    const controls = bar
+      ? [...bar.querySelectorAll("button[data-no-drag]")].filter((btn) => {
+          const name = btn.getAttribute("aria-label") ?? "";
+          return ["最大化", "向下还原", "最小化", "关闭"].includes(name);
+        })
+      : [];
     /* 最右边那颗按钮的右缘：主窗口与整屏页都应是**同一个**（窗口按钮被推到右端，
      * ISSUE #1918 说的那格 `flex-1` 兜底不许丢）。 */
     let rightmostButtonRight: number | null = null;

@@ -16,6 +16,7 @@
 import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 import { useStartupForeground } from "./hooks/use-startup-foreground";
 import { useTitleBarDrag, useWindowMaximized, WindowControls } from "./WindowControls";
+import { TitleBarShellSwitch } from "./TitleBarShellSwitch";
 
 /**
  * 窗口控制按钮（最小化 / 最大化-还原 / 关闭）在 `./WindowControls` ——
@@ -48,6 +49,11 @@ export function TitleBar() {
       onDoubleClick={drag.onDoubleClick}
       onPointerDown={drag.onPointerDown}
     >
+      {/* 主应用 ↔ ComfyUI 网页切换（ISSUE #6294）：住在标题行最左端，这是「最顶部
+          那条恒在的 chrome」上唯一的空槽 —— 它只在壳内且 ComfyUI 页开过之后才渲染，
+          没开时这一格不占宽度（组件自己返回 null）。 */}
+      <TitleBarShellSwitch />
+
       {/* 拖拽空白区：撑满整条（页签已退役到侧栏，这里只剩拖拽 + 窗口按钮） */}
       <div aria-hidden className="min-w-2 flex-1" />
 
