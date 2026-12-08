@@ -32,6 +32,59 @@ export const RUNTIME_HEAL_COOLDOWN_MS = 60_000;
 /** 单会话自动重启上限：超限只记日志（界面侧仍会收到通知），不再动手。 */
 export const RUNTIME_HEAL_MAX = 3;
 
+/** dev 进程意外退出后的自愈冷却：重启本身要冷编译，不给它喘息等于自杀式循环。 */
+export const DEV_EXIT_HEAL_COOLDOWN_MS = 60_000;
+
+/** 单会话 dev 意外退出自愈上限：超限退回既有收尾链路，避免坏启动无限重拉。 */
+export const DEV_EXIT_HEAL_MAX = 3;
+
+/**
+ * dev 进程意外退出的有界自愈监听器。
+ *
+ * 桌面壳（prebuilt）仍活着时，dev server 自己退出不应立刻把整棵编排树收走；
+ * 先复用调用方注入的轻量重启动作。启动期 `endLaunch` 还没接线时只交回 null，
+ * 让既有启动失败链路继续负责。
+ *
+ * @param {{log:(m:string,l?:import("./log.mjs").LogLevel)=>void, mode:string, restart:(detail:string)=>Promise<void>, endLaunch:(code:number|null)=>void, hasEndLaunch:()=>boolean, cooldownMs?:number, maxHeals?:number}} ctx
+ * @returns {(code:number|null)=>Promise<void>}
+ */
+export function createDevExitHealListener({
+  log,
+  mode,
+  restart,
+  endLaunch,
+  hasEndLaunch,
+  cooldownMs = DEV_EXIT_HEAL_COOLDOWN_MS,
+  maxHeals = DEV_EXIT_HEAL_MAX,
+}) {
+  let heals = 0;
+  let lastHealAt = 0;
+  return async (code) => {
+    if (!hasEndLaunch()) {
+      return;
+    }
+    const detail = `exit=${code ?? "null"}`;
+    if (mode === "prebuilt" && heals < maxHeals && Date.now() - lastHealAt >= cooldownMs) {
+      heals += 1;
+      lastHealAt = Date.now();
+      log(
+        `dev server 意外退出（${detail}），桌面壳仍在运行，执行运行期自愈重启（第 ${heals}/${maxHeals} 次）。`,
+        "WARN",
+      );
+      try {
+        await restart(detail);
+        return;
+      } catch (error) {
+        log(
+          `dev server 意外退出后的自愈重启失败：${error instanceof Error ? error.message : String(error)}`,
+          "ERROR",
+        );
+      }
+    }
+    endLaunch(code);
+  };
+}
+
 /**
  * 读当前 HEAD 的提交号；git 不可用 / 非检出 → null。
  *

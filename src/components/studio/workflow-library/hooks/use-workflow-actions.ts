@@ -526,6 +526,17 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                   broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；"),
                 );
               }
+              /* #6354：同步改的是**库里那一行**，所以列表行（`diskDirty` 由它派生）
+               * 与详情两份查询都必须作废 —— 只 `load()` 时本地 state 还是旧行，
+               * dirty 停在 true，对比页签的「磁盘当前内容（未同步）」目标与差异
+               * 一个字节都不动，用户看到的是「点了同步、对比却没刷新」。
+               *
+               * 详情缓存（服务端 30s TTL）另有入口侧清（mutation 里的
+               * `invalidateWorkflowDetailCache`），这里失效的是**客户端**那份
+               * react-query 缓存；两者缺一都是「同步完还是旧内容」（ISSUE #288）。 */
+              await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
+              await queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
+              await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
               await load();
             }
             return true;
@@ -534,7 +545,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         );
       });
     },
-    [toast, load, runResync, resyncMut, report],
+    [toast, load, runResync, resyncMut, report, queryClient, trpc],
   );
 
   /** 在线行一键转本地编辑副本（#5341 + ISSUE #5659）：复制语义 —— 在线行原地不动。
