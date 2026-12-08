@@ -33,6 +33,8 @@ import { cn } from "~/lib/utils";
 import type { ModelTestKind } from "./model-test-config";
 import {
   buildModelTree,
+  buildPinnedModelGroups,
+  buildPinnedTree,
   filterModelTreeEntries,
   MODEL_TREE_LAYOUTS,
   modelNameListFromStorage,
@@ -42,6 +44,7 @@ import {
   type ModelTreeEntry,
   type ModelTreeLayoutId,
   type ModelTreeNode,
+  type ModelTreePinnedGroup,
 } from "./model-test-tree";
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
@@ -49,6 +52,23 @@ const LAYOUT_STORAGE_KEY = "comfyapp:model-test:tree-layout";
 /** 收藏 / 最近使用的本地持久化键（#5717）。 */
 const FAVORITES_STORAGE_KEY = "comfyapp:model-test:tree-favorites";
 const RECENT_STORAGE_KEY = "comfyapp:model-test:tree-recent";
+/** 左栏视图页签（#6361）：「模型 / 最近使用 / 收藏」三选一，也跟着持久化。 */
+const VIEW_STORAGE_KEY = "comfyapp:model-test:tree-view";
+
+/** 左栏的视图页签：完整树 / 最近使用 / 收藏。最近使用与收藏各自独占一个
+ *  页签，不再作为置顶组混在完整树里（#6361）。 */
+type ModelTreeViewId = "all" | "favorites" | "recent";
+
+const MODEL_TREE_VIEWS: ReadonlyArray<{ id: ModelTreeViewId; label: string }> = [
+  { id: "all", label: "模型" },
+  { id: "recent", label: "最近使用" },
+  { id: "favorites", label: "收藏" },
+];
+
+function readStoredView(): ModelTreeViewId {
+  const raw = readStorageItem(VIEW_STORAGE_KEY);
+  return MODEL_TREE_VIEWS.find((v) => v.id === raw)?.id ?? "all";
+}
 
 function readStoredLayout(): ModelTreeLayoutId {
   /* 存取走 ~/lib/browser-storage 的收口（P25 硬闸：视图层不自写 localStorage）；
@@ -85,6 +105,21 @@ function generatingCount(node: ModelTreeNode, generatingModels: ReadonlySet<stri
   return values.size;
 }
 
+/** 空态文案：完整树 / 最近使用 / 收藏三种页签各自说清「为什么这里是空的」（#6361）。
+ *  搜索优先 —— 有查询词时统一是「没有匹配」。 */
+function emptyTreeHint(view: ModelTreeViewId, query: string): string {
+  if (normalizeNeedle(query) !== "") {
+    return "没有匹配的模型 —— 换个关键词或清空搜索。";
+  }
+  if (view === "recent") {
+    return "还没有最近用过的模型 —— 在「模型」页签里选中一个模型，它就会出现在这里。";
+  }
+  if (view === "favorites") {
+    return "还没有收藏 —— 选中模型后点「收藏当前模型」，它会单独收在这一列。";
+  }
+  return "还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。";
+}
+
 export function ModelTestTree({
   className,
   currentKind,
@@ -111,6 +146,9 @@ export function ModelTestTree({
   /* 展开表态（键 = 节点 key）。缺键的默认值 = 展开（与「模式契约」的模式导航
    * 同一口径：折叠是「先看别的」的临时动作，默认折着等于把候选藏起来）。 */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  /* 视图页签（#6361）：最近使用 / 收藏各自独占一列，偏好本地持久化；写不进
+   * 就退化为会话内记忆。 */
+  const [view, setViewState] = useState<ModelTreeViewId>(readStoredView);
   /* 搜索 / 收藏 / 最近使用（#5717）：全部本地状态 + browser-storage 持久化，
    * 不改候选协议。 */
   const [query, setQuery] = useState("");
@@ -121,38 +159,26 @@ export function ModelTestTree({
     modelNameListFromStorage(readStorageItem(RECENT_STORAGE_KEY)),
   );
 
+  /* 三块互斥的条目（#6361）：收藏 / 最近使用各自独占页签，完整树里不再重复
+   * 出现（#5717 把它们当置顶组塞进同一棵树，于是每一项显示两遍）。 */
+  const pinned = useMemo(
+    () => buildPinnedModelGroups({ entries, favorites, recent }),
+    [entries, favorites, recent],
+  );
+  const activePinned: ModelTreePinnedGroup | undefined =
+    view === "recent" ? pinned.recent : view === "favorites" ? pinned.favorites : undefined;
+
   const tree = useMemo(() => {
-    const searching = normalizeNeedle(query) !== "";
-    if (searching) {
-      /* 搜索时不摆收藏 / 最近组：只留命中路径，避免同一模型在页面上出现两次。 */
+    if (normalizeNeedle(query) !== "") {
+      /* 搜索始终落在完整树上：命中路径全展开，与当前页签无关 —— 在「最近使用」
+       * 里搜一个没在最近用过的模型，不该什么都不出来。 */
       return buildModelTree(layout, filterModelTreeEntries(entries, query));
     }
-    const favoriteSet = new Set(favorites);
-    /* 收藏优先：已收藏的不再重复进「最近使用」组，保证同一模型只有一个入口。 */
-    const recentOnly = recent.filter((name) => !favoriteSet.has(name));
-    const recentSet = new Set(recentOnly);
-    const pinnedNames = new Set([...favoriteSet, ...recentSet]);
-    const pinnedEntries = entries.filter((entry) => pinnedNames.has(entry.modelName));
-    const restEntries = entries.filter((entry) => !pinnedNames.has(entry.modelName));
-    const groups: Array<ModelTreeNode> = [];
-    const favoriteEntries = pinnedEntries.filter((entry) => favoriteSet.has(entry.modelName));
-    if (favoriteEntries.length > 0) {
-      groups.push({
-        children: buildModelTree(layout, favoriteEntries),
-        key: "pin:favorites",
-        label: "收藏",
-      });
+    if (activePinned !== undefined) {
+      return buildPinnedTree(layout, activePinned);
     }
-    const recentEntries = pinnedEntries.filter((entry) => recentSet.has(entry.modelName));
-    if (recentEntries.length > 0) {
-      groups.push({
-        children: buildModelTree(layout, recentEntries),
-        key: "pin:recent",
-        label: "最近使用",
-      });
-    }
-    return [...groups, ...buildModelTree(layout, restEntries)];
-  }, [entries, favorites, layout, query, recent]);
+    return buildModelTree(layout, pinned.rest);
+  }, [activePinned, entries, layout, pinned.rest, query]);
 
   const selectedEntry = useMemo(
     () =>
@@ -198,6 +224,13 @@ export function ModelTestTree({
     };
     return tree.some(walk);
   }, [tree, expanded, selectedValue, currentKind, currentMode]);
+
+  const setView = (next: ModelTreeViewId) => {
+    setViewState(next);
+    /* 换页签 = 换可见条目集合，旧表态不作数。写失败只当本次会话内有效。 */
+    setExpanded({});
+    writeStorageItem(VIEW_STORAGE_KEY, next);
+  };
 
   const setLayout = (next: ModelTreeLayoutId) => {
     setLayoutState(next);
@@ -350,8 +383,35 @@ export function ModelTestTree({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {/* 搜索 / 收藏 / 最近使用（#5717）：置顶定位，不改候选协议；搜索命中的
-          路径自然展开（树由过滤后的条目重建）。 */}
+      {/* 视图页签（#6361）：最近使用 / 收藏各自独占一列，不再当置顶组混进
+          完整树 —— 那样同一模型会同时出现在顶部组和下面的完整树里，每项显示
+          两遍。计数口径同分组头（不同模型名数，来源副本只算一个）。 */}
+      <div aria-label="切换模型视图" className="flex flex-wrap gap-1.5" role="radiogroup">
+        {MODEL_TREE_VIEWS.map((item) => {
+          const groupEntries =
+            item.id === "recent"
+              ? pinned.recent.entries
+              : item.id === "favorites"
+                ? pinned.favorites.entries
+                : [];
+          const count = new Set(groupEntries.map((entry) => entry.modelName)).size;
+          return (
+            <SelectChip
+              key={item.id}
+              onClick={() => {
+                setView(item.id);
+              }}
+              selected={view === item.id}
+              shape="pill"
+            >
+              {item.label}
+              {item.id === "all" ? "" : ` ${String(count)}`}
+            </SelectChip>
+          );
+        })}
+      </div>
+      {/* 搜索（#5717）：搜索始终落在完整树上，命中路径自然展开（树由过滤后的
+          条目重建）。 */}
       <div className="relative">
         <Search
           aria-hidden
@@ -385,7 +445,9 @@ export function ModelTestTree({
               {selectedFavorite ? "取消收藏" : "收藏当前模型"}
             </Button>
           )}
-          {recent.length > 0 && (
+          {/* 「清除最近使用」只在那一列里有意义（#6361）：完整树里不再有最近
+              使用组，摆在上面会让人以为点一下能把模型从树上清掉。 */}
+          {recent.length > 0 && activePinned === pinned.recent && (
             <Button
               className="text-2xs h-auto px-2 py-1"
               onClick={clearRecent}
@@ -422,9 +484,7 @@ export function ModelTestTree({
         </div>
       ) : tree.length === 0 ? (
         <p className="text-muted-foreground px-2 py-1.5 text-xs leading-relaxed">
-          {normalizeNeedle(query) === ""
-            ? "还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。"
-            : "没有匹配的模型 —— 换个关键词或清空搜索。"}
+          {emptyTreeHint(view, query)}
         </p>
       ) : (
         /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，
