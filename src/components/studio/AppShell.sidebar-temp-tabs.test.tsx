@@ -233,6 +233,26 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
     expect(useShellTabs.getState().tabs.some((tab) => tab.id === "comfyui")).toBe(false);
   });
 
+  it("行的悬停反馈只认本行（group/row），不吃外层 menu-item 组（ISSUE #6282）", () => {
+    useShellTabs.setState(WITH_COMFY);
+    renderShell({
+      activeViewKey: tabKey("settings", null),
+      tabs: tabsOf(["home", null], ["settings", null]),
+    });
+    /* 关闭钮的浮现组名与行底悬停色必须同源：任一处退回 `menu-item` 都会让
+       「指针在哪一行」这件事失效（折叠轨上尤其明显，这是用户报的现场）。 */
+    for (const name of ["设置", "ComfyUI"]) {
+      const row = tempButton(name);
+      expect(row.className).toContain("group-hover/row:bg-sidebar-accent");
+      expect(row.className).not.toContain("group-hover/menu-item:");
+      expect(row.closest('[data-slot="sidebar-menu-item"]')?.className).toContain("group/row");
+    }
+    const closeBtn = tempButton("关闭 设置 页签");
+    expect(closeBtn.className).toContain("group-hover/row:opacity-100");
+    expect(closeBtn.className).toContain("group-focus-within/row:opacity-100");
+    expect(closeBtn.className).not.toContain("group-hover/menu-item:");
+  });
+
   it("没有要列的页签时整组不渲染（不给侧栏添空分组）", () => {
     renderShell({ active: "home", tabs: tabsOf(["home", null]) });
     expect(screen.queryByText("临时页签")).toBeNull();

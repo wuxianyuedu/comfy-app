@@ -544,7 +544,11 @@ export function AppShell({
               SidebarProvider 的 min-h-svh 撑满整屏，内容贴底（或滚到底）时「临时页签」
               组的最后一行会落进这 24px 被盖住、点不到。留 pb-6 与主内容 /
               ScriptMarkdownEditor 同一口径（侧栏底部「设置」此前的避让同形，#987）。 */}
-          <SidebarContent className="pb-6">
+          {/* `data-rail-overflow="visible"`：图标轨上这一列里有「轨外」的东西 ——
+            折叠轨的关闭钮落在按钮右缘外（见 `SidebarRowClose`），而 `SidebarContent`
+            在图标档默认 `overflow-hidden` 会把它整块裁掉（看着在、点不到，
+            ISSUE #6282）。判据收在 `ui/sidebar` 的容器上，这里只声明「本分组要出界」。 */}
+          <SidebarContent className="pb-6" data-rail-overflow="visible">
             <SidebarBrand onHome={onSelect} />
             <SidebarGroup>
               <SidebarGroupContent>
@@ -705,7 +709,10 @@ export function AppShell({
             而顶栏右上角的菜单本来就有一处的「设置」。三处收成一处后此处删除：
             一个动作只留一个入口，也顺带不再需要为底部状态栏 24px 让位的 `pb-6`。 */}
 
-          {/* 边缘热区：点击/拖拽也能开合，官方自带。 */}
+          {/* 边缘热区：点击/拖拽也能开合，官方自带。
+            #6282：图标轨上它要让位给折叠轨的关闭钮（层级 + 悬停组两条），
+              那一档的特例写在 `ui/sidebar` 的 `SidebarRail` 里 —— 在这里传
+              className 传不动判定链（不是这一级拿到的 group 变量）。 */}
           <SidebarRail />
         </Sidebar>
 
