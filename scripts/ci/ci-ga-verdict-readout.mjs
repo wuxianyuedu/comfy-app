@@ -310,6 +310,50 @@ export function readCallbackSnList(payload) {
 }
 
 /**
+ * 按构建号定向问一笔回调 build 绑的 sha（ISSUE #6218 的归属主路）。
+ *
+ * 平台**支持** `get-build-logs --sn <构建号>`（实测：应答里就一条记录，字段与列表档
+ * 逐字同形，带 `sha` / `title` / `event`），所以归属不必靠「翻列表撞见它」——
+ * 那件事在并行 PR 下会**结构性地**失败：每条 PR 都派发、列表按创建时间倒序，
+ * 老 PR 的回调会被别的 PR 的回调挤出三页，而「证据取不到 ⇒ 照旧入账」就把一条
+ * **别人的旧判决**记成了本跑的结论。
+ *
+ * 三条边界与列表档同形：**只读**（一次 GET）、**认不出就当没有**（没答 / 解析不出 /
+ * 没这条记录 ⇒ 回空串，退回翻页那一环）、**不抛**（平台抖动不许把一条本来等得到的
+ * 跑判红 —— 异常在这里就地折成空串）。
+ *
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 构建号
+ * @returns {string} 那笔 build 绑的 sha；认不出时为空串
+ */
+export function readOneCallbackBuild(exec, slug, sn) {
+  if (!sn) {
+    return "";
+  }
+  let res;
+  try {
+    res = cnbJson(exec, [
+      "build",
+      "get-build-logs",
+      "--repo",
+      slug,
+      "--event",
+      "api_trigger_ga_verdict",
+      "--sn",
+      sn,
+      "-v",
+    ]);
+  } catch {
+    /* 定向查自己坏掉不构成结论：退回翻页那一环，判决一个字不改。 */
+    return "";
+  }
+  const list = res ? asArray(res.json) : null;
+  const rec = list?.find((item) => String(item?.sn ?? "") === sn) ?? list?.[0];
+  return String(rec?.sha ?? "").trim();
+}
+
+/**
  * 认「这一族 status 各自绑在哪笔 sha 上」（ISSUE #6240 的归属链第二环）。
  *
  * status 项本身不带 sha（实测），但它带的 `target_url` 是那笔回调 build 的日志页，
@@ -320,6 +364,15 @@ export function readCallbackSnList(payload) {
  * **只读**，且**读不到就不作恶**：列表没答 / 翻页没命中 / 某笔没有 sha 值时，表里
  * 就没有那一项 —— 调用方（`belongsToOtherRun`）按「证据取不到 ⇒ 照旧入账」处置，
  * 与本次改动之前的行为逐字相同。
+ *
+ * **先按构建号定向查，再翻页**（ISSUE #6218）：平台支持
+ * `get-build-logs --sn <构建号>`，一笔一条记录、带 `sha`。轮询按本 PR 各自的
+ * `target_url` 去问，天然只碰这一张 PR 的回调，不必与别的 PR 争那三页列表 ——
+ * 而列表那一档**结构上够不着老 PR 的回调**（每条 PR 都派发、列表按创建时间倒序，
+ * 老 PR 的回调会被别的 PR 的回调挤到三页之外），届时「证据取不到 ⇒ 照旧入账」
+ * 这条安全边际会被一条**旧 PR 的、不属于本跑的**旧判决填满，本跑就去等一个
+ * 它永远等得到的绿 —— 归属判据在最该生效的那一格上反而失效。所以定向查是主路，
+ * 翻页只留作「这一笔定向查没答」的兜底。
  *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
  *   slug: string, sns: string[], maxPages?: number, pageSize?: number,
@@ -341,7 +394,21 @@ export function readCallbackOwners({
     return owners;
   }
   const exec = run ?? makeRunner(path.resolve(import.meta.dirname, "../.."));
-  for (let page = 1; page <= maxPages && owners.size < wanted.size; page += 1) {
+  /* 第一环：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
+   * 于是这条链不再受「别的 PR 的回调把列表挤到三页之外」影响。查不到就落到下一环，
+   * 不给新形态造新失败面 —— 只读、缺证据照旧入账。 */
+  for (const sn of wanted) {
+    const one = readOneCallbackBuild(exec, slug, sn);
+    if (one !== "") {
+      owners.set(sn, one);
+    }
+  }
+  /* 第二环：定向查没答的那几笔，退回按事件翻页（改动前的老路径）。 */
+  const stillWanted = () => [...wanted].filter((sn) => !owners.has(sn));
+  if (stillWanted().length === 0) {
+    return owners;
+  }
+  for (let page = 1; page <= maxPages && stillWanted().length > 0; page += 1) {
     const res = cnbJson(exec, [
       "build",
       "get-build-logs",
@@ -363,10 +430,11 @@ export function readCallbackOwners({
     if (list.length === 0) {
       break;
     }
+    const pending = new Set(stillWanted());
     for (const rec of list) {
       const sn = String(rec?.sn ?? "");
       const sha = String(rec?.sha ?? "").trim();
-      if (wanted.has(sn) && sha !== "") {
+      if (pending.has(sn) && sha !== "") {
         owners.set(sn, sha);
       }
     }

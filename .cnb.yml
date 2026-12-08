@@ -1787,6 +1787,16 @@ master:
   # `CNB_COMMIT` 一并打印作交叉核对：文档没给 `api_trigger*` 事件的取值保证，
   # 两者不一致时以 `GA_CALLBACK_SHA` 为准并明写 `mismatch`，别把绑错的 sha
   # 读成「平台又合成了一棵新树」。只加日志，不改三态退码与 `GA_VERDICT` 折叠。
+  #
+  # **`target_check` 为什么会是 `unbound`**（#6218 实测）：这一档跑在 `api_trigger*`
+  # 事件上，平台不注入 `CNB_PULL_REQUEST_*` 那一族（`CNB_PULL_REQUEST` 也缺席），
+  # 于是 `CNB_PULL_REQUEST_MERGE_SHA` 恒为空 —— 拿「环境变量里有没有它」去区分
+  # 「平台没给」与「派发没带」根本没有分辨力。能把这两件事分开的只有**本 build
+  # 自己的绑定 sha**（`GA_CALLBACK_SHA`，即派发请求体的 `sha`）：它非空而 merge
+  # 那一枚为空 ⇒ `merge-env-absent`（平台形态，不必再查）；它本身为空 ⇒ `unbound`
+  # （派发侧没带 sha，该去核 GA 收尾 job 的读数）；两边都空 ⇒ `no-sha`。
+  # 归属的正主始终是回读格那条「status → `target_url` 的 sn → 构建列表里的 sha」链
+  # （§13.5.33.2），这行日志只负责把「该查哪一侧」说清楚。
   api_trigger_ga_verdict:
     # ── #3529：这条也迁平台池 —— 它是每条 PR 判决的必经链 ──────────
     # GA pr-gate 收尾 job 起这条 build，`GA 结论判定` 把 GA 送回的 verdict
@@ -1823,10 +1833,20 @@ master:
             cnb_short=$(printf '%s' "$cnb_sha" | cut -c1-8)
             merge_sha=${CNB_PULL_REQUEST_MERGE_SHA:-}
             merge_short=$(printf '%s' "$merge_sha" | cut -c1-8)
-            target=unbound
-            if [ -n "$sha" ] && [ "$sha" = "$merge_sha" ]; then
+            # 六态（#6218）：前三种「两边都有 sha、比得出来」，后三种「比不了」——
+            # 而「比不了」的三种指向不同的下一步，不能合成一个 unbound：
+            #   no-sha / unbound      ⇒ 派发侧没带 sha，去核 GA 收尾 job 的读数；
+            #   merge-env-absent      ⇒ 平台形态，这一档不注入 CNB_PULL_REQUEST_*；
+            #   other-sha / bound     ⇒ 两边都有值，比出来的结论（后者才是正主）。
+            if [ -z "$sha" ] && [ -z "$merge_sha" ]; then
+              target=no-sha
+            elif [ -z "$sha" ]; then
+              target=unbound
+            elif [ -z "$merge_sha" ]; then
+              target=merge-env-absent
+            elif [ "$sha" = "$merge_sha" ]; then
               target=bound
-            elif [ -n "$sha" ] && [ -n "$merge_sha" ]; then
+            else
               target=other-sha
             fi
             match=match
