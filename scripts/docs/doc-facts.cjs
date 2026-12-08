@@ -313,10 +313,17 @@ function extractProductCatalogCounts() {
  * 「共 23 张表」在 #2477 / #2508 落地后实际已是 30 张 —— 手写数字没有判据盯守的
  * 必然结果。与上面两个产品计数同族：文档保留直观数字，脚本从 schema 现场数并核对。 */
 function extractSchemaTableCounts() {
+  /* 拆分件必须逐个点名：这份名单只数得到的文件，漏一个就是「现场计数」比真实
+   * 库少几张表，而错的那一侧是判据 —— 文档照着它改反而改错。新增
+   * `src/server/db/schema*.ts` 时同批补进来（`check-doc-references` 的
+   * 现场计数与 `db.sqlite` 的真实表数对不上就是这么发现的）。 */
   const files = [
     "src/server/db/schema-common.ts",
     "src/server/db/schema.ts",
     "src/server/db/schema-series.ts",
+    "src/server/db/schema-character.ts",
+    "src/server/db/schema-generation-control.ts",
+    "src/server/db/schema-workflow.ts",
   ];
   const names = files.flatMap((f) =>
     [...readText(f).matchAll(/^export const (?<name>\w+) = sqliteTable\(/gm)].map(
