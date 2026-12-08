@@ -7,10 +7,11 @@
  * 原始症状）。这里把判据收口成一处：任一次在线立即清零；连续失败达阈值才提交离线，
  * 阈值之内处于容忍期。
  *
- * 为什么放在 `src/lib` 而不是某个 hook 文件里：这条判据有两类消费者 ——
- *   · 组件侧：状态栏/队列各自的轮询 hook（经 `useOfflineGate` 外壳，每实例一台）；
- *   · 非组件侧：系统指标的**全页单点持有者**（`~/lib/comfy/comfy-stats-store`）。
- * lib 不能反向 import `components/**`（硬规则 22），所以本体在这层，hook 只做外壳。
+ * 为什么放在 `src/lib`：判据本体由两个非组件侧的全页单点持有者各自调用 ——
+ *   · 系统指标（`~/lib/comfy/comfy-stats-store`）；
+ *   · 队列状态（`~/lib/comfy/comfy-queue-store`）。
+ * 两者各持一台计数机，stats / queue 的轮询节奏互不污染。`lib` 不能反向 import
+ * `components/**`（硬规则 22），所以本体留在这层，不挂到视图层。
  *
  * 只负责状态机，不碰各自的 setState / 轮询节奏；调用方拿到 `observe` 的返回后自行
  * 决定「保留上一次好数据」还是「翻离线」。

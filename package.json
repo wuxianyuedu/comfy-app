@@ -148,7 +148,7 @@
     "docs:check": "node scripts/gates/check-docs-api.cjs",
     "doc:gen": "node scripts/docs/generate-docs.mjs",
     "check:merged-side-loss": "node scripts/gates/check-merged-side-loss.mjs",
-    "deps:unused": "knip --include files,dependencies,unlisted --no-exit-code"
+    "deps:unused": "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
