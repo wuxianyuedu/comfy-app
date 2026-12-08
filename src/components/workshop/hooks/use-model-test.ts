@@ -710,10 +710,8 @@ export function useModelTest(): ModelTestController {
     [referenceGroup],
   );
 
-  const removeReferenceImage = useCallback(
-    (index: number) => referenceGroup.remove(index),
-    [referenceGroup],
-  );
+  /* 移除参考图：直取子 hook 里已 memo 的那一枚（deps 空、引用恒稳定）。 */
+  const removeReferenceImage = referenceGroup.remove;
 
   /* 请求体组装的唯一入口：本地提交行、预览、真实调用三处共用同一份结果（#3949
    * 需求 8）；值显式入参，生成可带覆盖值（JSON 输入模式，ISSUE #4769）。 */
