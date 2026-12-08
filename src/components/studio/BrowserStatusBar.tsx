@@ -308,7 +308,7 @@ export function BrowserStatusBar() {
   }
 
   return (
-    <div
+    <footer
       aria-label="底部状态栏"
       className="border-border bg-panel text-ink-muted z-toast text-2xs fixed right-0 bottom-0 left-0 flex h-6 items-center gap-3 border-t px-3"
     >
@@ -409,6 +409,6 @@ export function BrowserStatusBar() {
           </span>
         </Hint>
       </div>
-    </div>
+    </footer>
   );
 }
