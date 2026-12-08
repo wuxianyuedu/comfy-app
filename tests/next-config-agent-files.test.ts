@@ -48,4 +48,9 @@ describe("next.config.js 的 AGENTS.md 托管块契约（ISSUE #3669 / #6247）"
       `AGENTS.md 里 nextjs-agent-upgrade 块不成对（BEGIN ${begins} / END ${ends}）`,
     ).toBe(ends);
   });
+
+  it("Request Insights 只在 dev 打开（ISSUE #6305）", () => {
+    const source = readFileSync(path.join(ROOT, "next.config.js"), "utf8");
+    expect(source).toMatch(/\brequestInsights\s*:\s*IS_DEV\b/u);
+  });
 });
