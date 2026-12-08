@@ -895,8 +895,10 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
   });
 
   it("verdictFromStatus 仍是三态那一个出处：第四档读数不另立一份判定", () => {
-    expect(verdictFromStatus({ present: false, others: [{ sha: OTHER_SHA }] })).toBe(2);
-    expect(verdictFromStatus({ present: false, others: [] })).toBe(2);
+    /* 入参照抄 `readCallbackStatus` 的原样返回值：本跑一份没有时 `state` 是空串
+     * （「第四档」不是第四种终态，只是「看见了别人的」，折码仍是 2）。 */
+    expect(verdictFromStatus({ present: false, state: "", others: [{ sha: OTHER_SHA }] })).toBe(2);
+    expect(verdictFromStatus({ present: false, state: "", others: [] })).toBe(2);
   });
 
   it("notOursLines：逐笔念出「谁的」并给出下一动作（不冒充判红）", () => {

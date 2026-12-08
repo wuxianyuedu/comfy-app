@@ -175,7 +175,11 @@ export function onlyOthersRun(status) {
  * 那条 context 集合里确实躺着一笔旧判决，但它不是本跑判了什么（ISSUE #6240）——
  * 要不要**提前收工**由调用方问 {@link onlyOthersRun}，本函数仍是三态那一个出处。
  *
- * @param {{present: boolean, state: string}} status 本族读数
+ * 入参就是 {@link readCallbackStatus} 的原样返回值（`state` 在「本跑一份没有」时是
+ * 空串），照抄那一形由用例直接喂 `{ present, others }` 读第四档 —— 所以形状里带上
+ * `others`，别收窄成 `{present, state}`：那会把「第四档读什么」挡在类型面之外。
+ *
+ * @param {{present: boolean, state: string, others?: Array<{sha: string}>}} status 本族读数
  * @returns {number} 0 绿 / 1 红 / 2 还没判完或没判过
  */
 export function verdictFromStatus(status) {
