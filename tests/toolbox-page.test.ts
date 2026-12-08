@@ -107,32 +107,49 @@ function sse(events: Array<Record<string, unknown>>): string {
   return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 }
 
-async function mount(): Promise<void> {
+async function mount(): Promise<ReturnType<typeof vi.fn>> {
   vi.resetModules();
   document.body.innerHTML = bodyOfIndex();
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: RequestInfo | URL) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url === "/api/tools") {
-        return new Response(JSON.stringify(CATALOG), {
-          headers: { "Content-Type": "application/json" },
-          status: 200,
-        });
-      }
-      if (url === "/api/run") {
-        return new Response(
-          sse([
-            { type: "start", command: "pnpm run check:toolchain" },
-            { type: "out", text: "第一行输出\n" },
-            { type: "exit", code: 0, durationMs: 1200, killed: false },
-          ]),
-          { headers: { "Content-Type": "text/event-stream" }, status: 200 },
-        );
-      }
-      throw new Error(`没预料到的请求：${url}`);
-    }),
-  );
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url === "/api/tools") {
+      return new Response(JSON.stringify(CATALOG), {
+        headers: { "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
+    if (url === "/api/run") {
+      return new Response(
+        sse([
+          { type: "start", command: "pnpm run check:toolchain" },
+          { type: "out", text: "第一行输出\n" },
+          { type: "exit", code: 0, durationMs: 1200, killed: false },
+          {
+            type: "suggestions",
+            id: "check:toolchain",
+            items: [
+              { command: "pnpm db:migrate", label: "迁移" },
+              { command: "pnpm agent:index --init", label: "建索引" },
+            ],
+          },
+        ]),
+        { headers: { "Content-Type": "text/event-stream" }, status: 200 },
+      );
+    }
+    if (url === "/api/run-suggestion") {
+      return new Response(
+        sse([
+          { type: "start", command: "pnpm agent:index --init" },
+          { type: "out", text: "建议执行完成\n" },
+          { type: "exit", code: 0, durationMs: 500, killed: false },
+          { type: "suggestions", id: "check:toolchain", items: [] },
+        ]),
+        { headers: { "Content-Type": "text/event-stream" }, status: 200 },
+      );
+    }
+    throw new Error(`没预料到的请求：${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
   const url = new URL(APP);
   mountCase += 1;
   url.searchParams.set("case", String(mountCase));
@@ -140,9 +157,11 @@ async function mount(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelectorAll("#group-filter option")).toHaveLength(3);
   });
+  return fetchMock;
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
@@ -214,5 +233,57 @@ describe("工具台分类切换", () => {
     expect(need(document.querySelector("#verdict"), "#verdict").textContent).toContain(
       "完成（退出码 0",
     );
+  });
+
+  it("输出里的下一步命令：多条给选项，执行只回传下标", async () => {
+    const fetchMock = await mount();
+    need(item("check:toolchain"), "check:toolchain 列表项").click();
+    /* happy-dom 没有实现 window.confirm：直接换成恒 true，执行建议时走确认后的主路。 */
+    window.confirm = () => true;
+    need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
+    await vi.waitFor(() => {
+      expect(need(document.querySelector<HTMLElement>("#suggestions"), "#suggestions").hidden).toBe(
+        false,
+      );
+    });
+
+    const select = need(
+      document.querySelector<HTMLSelectElement>("#suggestion-select"),
+      "#suggestion-select",
+    );
+    expect(select.hidden).toBe(false);
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "pnpm db:migrate — 迁移",
+      "pnpm agent:index --init — 建索引",
+    ]);
+    expect(
+      need(document.querySelector("#suggestion-command"), "#suggestion-command").textContent,
+    ).toBe("pnpm db:migrate");
+
+    select.value = "1";
+    select.dispatchEvent(new Event("change"));
+    expect(
+      need(document.querySelector("#suggestion-command"), "#suggestion-command").textContent,
+    ).toBe("pnpm agent:index --init");
+    need(document.querySelector<HTMLButtonElement>("#run-suggestion"), "#run-suggestion").click();
+    await vi.waitFor(() => {
+      expect(need(document.querySelector("#output"), "#output").textContent).toContain(
+        "建议执行完成",
+      );
+    });
+    /* 追加而不是覆盖：原诊断还在。 */
+    expect(need(document.querySelector("#output"), "#output").textContent).toContain("第一行输出");
+    /* 新输出没有再给建议 ⇒ 面板收起。 */
+    expect(need(document.querySelector<HTMLElement>("#suggestions"), "#suggestions").hidden).toBe(
+      true,
+    );
+
+    const calls: unknown[][] = fetchMock.mock.calls;
+    const call = calls.find(([url]) => String(url) === "/api/run-suggestion");
+    expect(call).toBeTruthy();
+    const init = call?.[1];
+    const body =
+      typeof init === "object" && init !== null && "body" in init ? init.body : undefined;
+    expect(JSON.parse(String(body))).toEqual({ index: 1, toolId: "check:toolchain" });
   });
 });

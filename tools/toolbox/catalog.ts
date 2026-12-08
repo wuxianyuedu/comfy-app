@@ -438,7 +438,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** 读 `package.json` 的 `scripts`（形状不对就当空，不抛）。 */
-function readPackageScripts(root: string): Record<string, string> {
+export function readPackageScripts(root: string): Record<string, string> {
   const raw: unknown = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   if (!isRecord(raw)) {
     return {};
