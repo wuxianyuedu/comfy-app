@@ -41,7 +41,38 @@ export function pruneOldLogs(files, keep, remove) {
   }
 }
 
+const USAGE = [
+  "用法：pnpm dev:log",
+  "  启动 dev server（scripts/dev.mjs）并把 stdout/stderr 按次落到 log/current/dev/。",
+  "  本入口不认识任何参数：--help 打印本行；不认识的参数退 2、不启动。",
+].join("\n");
+
+/**
+ * 参数契约的纯函数面（ISSUE #6377）：返回 `{code, message}` 表示拒绝执行；
+ * `null` = 零参、按默认行为启动。
+ *
+ * @param {ReadonlyArray<string>} argv
+ * @returns {{code:number, message:string} | null}
+ */
+export function usageFor(argv) {
+  if (argv.includes("--help")) return { code: 2, message: USAGE };
+  if (argv.length > 0) {
+    return {
+      code: 2,
+      message: `不认识的参数：${argv.join(" ")} —— 本入口零参，见 --help。\n${USAGE}`,
+    };
+  }
+  return null;
+}
+
 function main() {
+  /* 用法契约（ISSUE #6377）：--help / 不认识的参数退 2，不拉起任何子进程 ——
+   * 这里的缺省动作是「启动整套 dev server + db-sync」，静默吞旗标的代价比只读工具大。 */
+  const reject = usageFor(process.argv.slice(2));
+  if (reject) {
+    process.stderr.write(`${reject.message}\n`);
+    return reject.code;
+  }
   mkdirSync(LOG_DIR, { recursive: true });
   const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
   const file = path.join(LOG_DIR, logFileName(stamp, process.pid));
@@ -83,9 +114,10 @@ function main() {
       process.exit(code ?? (signal ? 1 : 0));
     });
   });
+  return 0;
 }
 
 /* 只在被直接执行时启动：测试 import 纯函数不能真的拉起 dev server。 */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  process.exitCode = main();
 }
