@@ -340,7 +340,7 @@ export function EditorBody({
             });
             tabHandler.onKeyDown(event);
           }}
-          placeholder="# 剧本标题\n\n## 第一场\n\n（在此处编写完整剧本……）"
+          placeholder={"# 剧本标题\n\n## 第一场\n\n（在此处编写完整剧本……）"}
           ref={textareaRef}
           spellCheck={false}
           style={{ tabSize: 2 }}
