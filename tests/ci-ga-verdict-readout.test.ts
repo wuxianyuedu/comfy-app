@@ -21,6 +21,7 @@ import {
   errorLogsHint,
   main,
   readCallbackOwners,
+  readOneCallbackBuild,
   readCallbackStatus,
   snOfTargetUrl,
   STATUS_PREFIX,
@@ -561,6 +562,71 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
         sns: [snOf(1)],
       }).size,
     ).toBe(0);
+  });
+
+  /* ISSUE #6218：归属不该靠「翻列表撞见它」—— 每条 PR 都派发、列表按创建时间倒序，
+   * 老 PR 的回调会被别的 PR 的回调挤出三页，那时「证据取不到 ⇒ 照旧入账」就会把一条
+   * 别人的旧判决记成本跑的结论。平台支持按构建号定向查，主路换成它。 */
+  it("归属主路：按构建号定向查（--sn）拿得到 sha，且不再翻列表", () => {
+    /** 记下每一次调用，用来证明定向查那一环真的走了 `--sn`。 */
+    const calls: string[][] = [];
+    const onlySn = (args: string[]) => args.includes("--sn") && args.includes(snOf(1));
+    const exec = (_cmd: string, args: string[]) => {
+      calls.push(args);
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: { data: onlySn(args) ? [{ sha: MERGE_SHA, sn: snOf(1) }] : [], hasMore: false },
+        }),
+      };
+    };
+    const owners = readCallbackOwners({
+      run: exec,
+      slug: "moon-read/comfy-app-t3",
+      sns: [snOf(1)],
+    });
+    expect([...owners]).toEqual([[snOf(1), MERGE_SHA]]);
+    /* 定向查命中 ⇒ 一次就够：不该再翻那三页列表。 */
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("--sn");
+  });
+
+  it("定向查没答才退回翻页（老路径逐字保留）", () => {
+    const calls: string[][] = [];
+    /* 定向查（带 `--sn`）一律空答 —— 模拟平台不认这个口径 / 那一刻没这条记录。 */
+    const listOnly = (_cmd: string, args: string[]) => {
+      calls.push(args);
+      const hit = args.includes("--sn") ? [] : [{ sha: MERGE_SHA, sn: snOf(1) }];
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { data: hit } }),
+      };
+    };
+    expect([
+      ...readCallbackOwners({ run: listOnly, slug: "moon-read/comfy-app-t3", sns: [snOf(1)] }),
+    ]).toEqual([[snOf(1), MERGE_SHA]]);
+    expect(calls.some((args) => args.includes("--sn"))).toBe(true);
+    expect(calls.some((args) => args.includes("--page"))).toBe(true);
+  });
+
+  it("定向查自己坏掉不构成结论：不抛、回空串，判决一个字不改", () => {
+    const boom = () => {
+      throw new Error("platform flake");
+    };
+    expect(readOneCallbackBuild(boom, "moon-read/comfy-app-t3", snOf(1))).toBe("");
+    /* 没答（status≠0 / 没有 JSON）与空构建号都回空串，且空号一个请求都不发。 */
+    expect(
+      readOneCallbackBuild(
+        () => ({ error: null, status: 1, stderr: "", stdout: "" }),
+        "r",
+        snOf(1),
+      ),
+    ).toBe("");
+    expect(readOneCallbackBuild(boom, "r", "")).toBe("");
   });
 
   it("归属判据只认 sha：本跑那份入账、别的 sha 那份不入账、证据缺席照旧入账", () => {

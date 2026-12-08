@@ -2175,6 +2175,13 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 日志自己先说清楚，比事后去猜绑错了没有便宜得多。 */
     expect(script).toContain("${CNB_PULL_REQUEST_MERGE_SHA:-}");
     expect(script).toContain("target_check=");
+    /* #6218：`unbound` 不能把三种「比不了」混成一个 —— 这一档平台不注入
+     * `CNB_PULL_REQUEST_*`，所以 merge 那一枚恒空；能分开「平台没给」与「派发没带」
+     * 的只有本 build 自己的绑定 sha。三种读数各自指向不同的下一步，缺一个就又回到
+     * 「看见 unbound 不知道该查哪一侧」。 */
+    for (const state of ["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]) {
+      expect(script, `target_check 少了 \`${state}\` 这一档`).toContain(`target=${state}`);
+    }
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
     /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
