@@ -11,7 +11,9 @@
         "e2e/**/*.ts",
         ".storybook/**/*.{ts,tsx}",
         "tools/**/*.{mjs,cjs,ts}",
-        "*.config.{js,mjs,cjs,ts}"
+        "*.config.{js,mjs,cjs,ts}",
+        "src/server/codefilm/three-page-script.ts",
+        "tests/stubs/server-only.ts"
       ],
       "project": [
         "src/**/*.{ts,tsx,js}",
@@ -27,7 +29,13 @@
         ".next/**",
         "src-tauri/target/**",
         "log/**",
-        ".tmp/**"
+        ".tmp/**",
+        "src/lib/core/index.ts"
+      ],
+      "ignoreDependencies": [
+        "eslint-import-resolver-oxc",
+        "eslint-plugin-jsx-a11y",
+        "typedoc"
       ]
     }
   }

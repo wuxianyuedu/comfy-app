@@ -82,6 +82,16 @@
       "executor": "按需召唤 `pnpm deps:unused` 或 `pnpm check:all --mode depsUnused`（quality-gate run:false；knip --include files,dependencies,unlisted --no-exit-code）；清单收窄到可信后再谈未使用依赖棘轮"
     },
     {
+      "id": "deps-unused-wrapper",
+      "name": "deps:unused 跨平台外壳（注入 SKIP_ENV_VALIDATION 后起本地 knip）",
+      "notInHook": "只读盘点入口：knip 带 --no-exit-code、不判红、不自动删除；fs 侧一次性开销",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "deps-unused.mjs"
+      },
+      "executor": "按需召唤 `pnpm deps:unused`（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）；与 gate-not-in-all 那一行是同一档的两个面 —— 这一行登记外壳本身，那一行登记按需档位，规范见 §12.16 / launch-and-build §9.5"
+    },
+    {
       "id": "commit-claims-vs-facts",
       "name": "提交信息里的声明 ⇄ 那次提交的事实",
       "notInHook": "**本地钩子连形态都看不到**：声明说的是某一次提交的树（「§x.y 照旧保留」），而丢失发生在**平台侧 squash** 那一刻（实测 ad81a912 / bdabd26f / b9bedd37 在 master 上都是单亲，信息里却带 Merge 字样）。判据必须手上有那次提交的事实",

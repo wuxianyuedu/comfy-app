@@ -23,7 +23,7 @@ import "server-only";
 // `/queue` 会**连续**超时，只认 HTTP 会把「正在生成」闪报成「离线」。HTTP 那拍
 // 没读到时回落进程级快照（`status.ts`，不依赖 ComfyUI 的 HTTP 响应能力）——
 // 进程活着就仍算在线。快照的 `unverified`（进程表也查失败）不当作在跑，
-// 瞬时抖动由前端 `useOfflineGate` 的连续失败阈值兜底。
+// 瞬时抖动由 `~/lib/offline-gate` 的连续失败阈值兜底。
 
 import { taskRepository } from "../core/repository-task";
 import { readProgressNodeSteps } from "~/lib/progress";
