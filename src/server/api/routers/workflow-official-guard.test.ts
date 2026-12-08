@@ -118,4 +118,37 @@ describe("官方固件行的写闸门（#5869）", () => {
     expect(res.template.id).toBe(id);
     expect(saveBuiltinWorkflow).toHaveBeenCalledTimes(1);
   });
+
+  it("开发检出：固件写回失败 → 回滚 copy 的 DB 副作用，不留孤儿官方行（#6298 原子性）", async () => {
+    devState.dev = true;
+    const localId = "wf-local-atomic";
+    seedWorkflowTemplate(tdb, {
+      id: localId,
+      userId: USER,
+      name: "原子性磁盘流",
+      origin: "cloud",
+      taskType: "T2I",
+      modes: '["T2I"]',
+      rawJson: { nodes: [{ id: "1", type: "KSampler" }] },
+      paramMap: { "source.mode:T2I": { prompt: "1:1" } },
+      workflowIO: { prompt: { defaultValue: "hi" } },
+      sourcePath: "G:/ComfyUI/user/default/workflows/原子性磁盘流.json",
+    });
+    // 模拟固件写回判红（未封装 / #5148 修复丢失等）—— 真实校验在 saveBuiltinWorkflow 内，
+    // 这里打桩抛错，验 convertToOfficial 是否把上一步 copy 落的官方行回滚掉。
+    vi.mocked(saveBuiltinWorkflow).mockRejectedValueOnce(
+      new Error("工作流固件不一致，拒绝写回：workflowIO 为空"),
+    );
+    const caller = createCaller(makeCtx());
+    await expect(caller.convertToOfficial({ id: localId })).rejects.toThrow(/拒绝写回/);
+    // 原子性：新建的官方行已被回滚删除，不留「DB 有官方行、版本库无固件」半态。
+    const twin = await workflowTemplateRepository.findOnlineTwinForUser(
+      USER,
+      "原子性磁盘流",
+      "official",
+    );
+    expect(twin).toBeNull();
+    // 本地源行原样保留。
+    expect(await workflowTemplateRepository.findByIdForUser(USER, localId)).not.toBeNull();
+  });
 });
