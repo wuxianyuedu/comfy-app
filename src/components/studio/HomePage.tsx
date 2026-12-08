@@ -312,7 +312,7 @@ export function HomePage({
                 )}
               </div>
             }
-            className="mx-auto mt-6 w-full max-w-2xl"
+            className="mt-6 w-full"
             description="新建一个画布项目开始创作；已有生成结果也可以去历史页查看。"
             icon={<LayoutTemplate className="size-7" />}
             minHeightClass="min-h-80"
