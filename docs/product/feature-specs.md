@@ -1036,6 +1036,39 @@
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
+#### FR-WF-27 工作流历史版本与还原（ISSUE #6355）
+
+- 状态：已上线（ISSUE #6355）。
+- 需求：磁盘工作流点「同步」= 用磁盘最新内容**单向覆盖**库里的那一份（在线工作流
+  「从 JSON 更新」同理），覆盖之后上一版没有任何地方留着 —— 用户在 ComfyUI 里改坏了
+  文件、或同步完才发现新版本跑不通时没有回头路。要求：覆盖前自动留底，并且能还原回
+  之前的版本。
+- 行为与验收：
+  1. **覆盖前留一份**：`workflow.resync` 与 `workflow.updateFromJson` 在写库之前把
+     「即将被顶掉的那一版」存进 `workflowTemplateVersion`（RAW 原件逐字 + `positions`
+     + `paramMap` + `workflowIO` + `sourceChecksum` + `sourceMtime` + `taskType`），
+     `reason` 记下是哪个动作顶掉它的（`resync` / `update-json` / `restore`）；
+     快照与主表写入在**同一个事务**里，不留「新版进去了、旧版没留住」的半态。
+     没有 RAW 原件的行不留快照（顶掉它不丢任何东西，也不占上限名额）。
+  2. **上限与裁剪**：每条工作流最多 20 份（`WORKFLOW_VERSION_LIMIT`），**写入时**裁剪，
+     库体积不随使用时长膨胀。
+  3. **详情「历史版本」页签**：逐条列出「同步前的版本 · N 个节点 · 3 小时前」，给「还原」
+     与「删掉这一版」两个动作；没有历史版本时给空态说明「什么动作会产生版本」，
+     不笼统说「没有」。
+  4. **还原 = 整行还回去**：RAW、布局坐标、对外参数连线、对外 IO 编辑、校验和与 mtime
+     一并回填（只回 RAW 会让连线指向已不存在的端口，也会让界面挂一个假的「磁盘有更新」
+     标记）；还原**之前**先把当前版存成一份 `reason=restore` 的快照，所以还原本身可撤销。
+  5. **边界**：删历史版本不动工作流本身；删工作流带着它的历史一起走（FK cascade）；
+     版本读 / 还原 / 删除按 `userId` 鉴权，别人的版本读不到也还不了。
+- 落点：`src/server/db/schema-workflow.ts`（`workflowTemplateVersion`）、
+  `drizzle/0021_workflow_template_version.sql`、
+  `src/lib/core/repository-workflow-template-version.ts`（快照 / 裁剪 / 清单）、
+  `src/lib/workflow/workflow-version.ts`（词表 / 上限 / 摘要纯逻辑）、
+  `src/server/api/routers/workflow-mutations.ts`（两处覆盖前快照）、
+  `src/server/api/routers/workflow-versions.ts`（`versions` / `restoreVersion` /
+  `deleteVersion`）、`src/components/studio/workflow-library/hooks/use-workflow-versions.ts`、
+  `src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx`
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。

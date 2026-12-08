@@ -27,6 +27,8 @@ import { DetailHeader } from "./sections/DetailHeader";
 import { WorkflowNotesTab } from "./sections/WorkflowNotesTab";
 import { WorkflowDiffTab } from "./sections/WorkflowDiffTab";
 import { useWorkflowDiff } from "./hooks/use-workflow-diff";
+import { useWorkflowVersions } from "./hooks/use-workflow-versions";
+import { WorkflowVersionsTab } from "./sections/WorkflowVersionsTab";
 
 /** Tabs 的值来自 `DETAIL_TABS` 的 key；集合外的值忽略。 */
 function isDetailTab(value: unknown): value is DetailTab {
@@ -93,6 +95,8 @@ export function WorkflowLibraryDetailView({
   const [updateJsonOpen, setUpdateJsonOpen] = useState(false);
   /* 对比页签（ISSUE #5339）：差异由服务端纯函数算好，这里只取稀疏结果。 */
   const diff = useWorkflowDiff(workflow?.id ?? "");
+  /* 历史版本页签（#6355）：清单 / 还原 / 删掉某一版。 */
+  const versions = useWorkflowVersions(workflow?.id ?? "");
 
   /* #4463：断线报告属于「那一次更新」，不属于工作流 —— 切换选中工作流时
    * 清掉上一条的报告，B 的弹窗不再一打开就显示 A 的断线清单。 */
@@ -322,6 +326,11 @@ export function WorkflowLibraryDetailView({
           ) : (
             <WorkflowNotesTab notes={controller.notes} />
           )}
+        </TabsContent>
+
+        {/* 历史版本（#6355）：同步 / 更新覆盖前的那些版本，可一键还原。 */}
+        <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" value="versions">
+          <WorkflowVersionsTab controller={versions} name={workflow.name} />
         </TabsContent>
 
         {visibleKeys.includes("diff") && (

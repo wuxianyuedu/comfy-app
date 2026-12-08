@@ -18,6 +18,7 @@
  *                                          TaskWithCover）
  *   项目仓储（repository-project）、任务仓储（repository-task）、
  *   工作流模板仓储（repository-workflow-template）、
+ *   工作流版本快照仓储（repository-workflow-template-version，#6355）、
  *   模型与用户模型配置仓储（repository-model）、
  *   工作流模型标签仓储（repository-model-tag）、
  *   成片与分镜仓储（repository-film）、技能仓储（repository-skill）、
@@ -39,3 +40,4 @@ export * from "./repository-user";
 export * from "./repository-post";
 export * from "./repository-asset";
 export * from "./repository-character-profile";
+export * from "./repository-workflow-template-version";
