@@ -228,7 +228,7 @@ export function EditorToolbar({
 
       <div className="ml-auto flex items-center gap-2">
         <Button
-          className="text-ink-muted hover:bg-subtle hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+          className="text-ink-muted hover:bg-subtle hover:text-ink-bright gap-1.5 rounded-lg px-3"
           onClick={onTogglePreview}
           size="xs"
           variant="ghost"
@@ -267,13 +267,7 @@ export function OutlineSidebar({
           {outline.map((item, index) => (
             <Hint key={`${item.line}-${index}`} label={item.text}>
               <Button
-                className={`hover:bg-subtle hover:text-ink-bright block h-auto w-full truncate rounded-md px-2.5 py-1.5 text-left ${
-                  item.level === 1
-                    ? "text-ink-strong font-medium"
-                    : item.level === 2
-                      ? "text-ink-muted pl-5 font-normal"
-                      : "text-ink-faint pl-8 font-normal"
-                }`}
+                className={`hover:bg-subtle hover:text-ink-bright block w-full truncate rounded-md px-2.5 text-left ${item.level === 1 ? "text-ink-strong font-medium" : item.level === 2 ? "text-ink-muted pl-5 font-normal" : "text-ink-faint pl-8 font-normal"}`}
                 onClick={() => {
                   onJump(item.line);
                 }}

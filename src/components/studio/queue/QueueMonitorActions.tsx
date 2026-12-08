@@ -58,7 +58,7 @@ export function QueueActionBar({
       ) : null}
       <Button
         aria-label={paused ? "恢复生成" : "暂停生成"}
-        className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+        className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
         disabled={pauseBusy}
         onClick={togglePause}
         size="xs"
@@ -73,7 +73,7 @@ export function QueueActionBar({
       </Button>
       <Button
         aria-label="打开取消全部确认"
-        className="border-destructive/40 h-auto gap-1.5 rounded-lg px-3 py-1.5"
+        className="border-destructive/40 gap-1.5 rounded-lg px-3"
         disabled={!hasActive || cancelAllBusy}
         onClick={requestCancelAll}
         size="xs"
@@ -84,7 +84,7 @@ export function QueueActionBar({
       </Button>
       <Button
         aria-label="打开视频队列"
-        className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+        className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
         onClick={onOpenVideoQueue}
         size="xs"
         variant="outline"
@@ -94,7 +94,7 @@ export function QueueActionBar({
       </Button>
       <Button
         aria-label="刷新队列"
-        className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+        className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
         disabled={refreshing}
         onClick={() => {
           refresh(true);
@@ -181,7 +181,7 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
     <div className="border-border bg-card mb-3 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
       <span className="text-ink-muted">已选 {c.selectedIds.size} 条（当前已加载）</span>
       <Button
-        className="h-auto px-2 py-1"
+        className="px-2"
         onClick={() => {
           c.selectAllLoaded(
             c.loadedCount > 0
@@ -195,7 +195,7 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
         全选已加载
       </Button>
       <Button
-        className="h-auto px-2 py-1"
+        className="px-2"
         disabled={c.cancelAllBusy}
         onClick={() => {
           void c.batchCancel();
@@ -206,7 +206,7 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
         批量取消排队
       </Button>
       <Button
-        className="h-auto px-2 py-1"
+        className="px-2"
         onClick={() => {
           void c.batchMoveToFront();
         }}
@@ -216,7 +216,7 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
         批量提前
       </Button>
       <Button
-        className="h-auto px-2 py-1"
+        className="px-2"
         onClick={() => {
           void c.batchRetryFailed();
         }}
@@ -225,7 +225,7 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
       >
         批量重试失败
       </Button>
-      <Button className="h-auto px-2 py-1" onClick={c.clearSelection} size="xs" variant="ghost">
+      <Button className="px-2" onClick={c.clearSelection} size="xs" variant="ghost">
         清除选择
       </Button>
     </div>
@@ -250,7 +250,7 @@ export function QueueListFooter({ c }: { c: QueueMonitorController }) {
           </span>
           {c.hasMore ? (
             <Button
-              className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto rounded-lg px-4 py-1.5"
+              className="border-border bg-subtle text-ink-strong hover:bg-surface-2 rounded-lg px-4"
               disabled={c.loadingMore}
               onClick={c.loadMore}
               size="xs"
@@ -268,7 +268,7 @@ export function QueueListFooter({ c }: { c: QueueMonitorController }) {
             任务加载失败（可能是服务未启动或网络中断）。
           </span>
           <Button
-            className="h-auto rounded-lg px-2.5 py-1"
+            className="rounded-lg px-2.5"
             onClick={() => {
               c.refresh(true);
             }}

@@ -212,7 +212,7 @@ export function MessageCenterPanel() {
 
             <div className="ml-auto flex items-center gap-1">
               <Button
-                className="text-ink-soft hover:bg-subtle hover:text-ink h-auto gap-1.5 rounded-md px-2.5 py-1.5 text-xs"
+                className="text-ink-soft hover:bg-subtle hover:text-ink gap-1.5 rounded-md px-2.5 text-xs"
                 disabled={unread === 0}
                 onClick={markAllRead}
                 size="xs"
@@ -224,7 +224,7 @@ export function MessageCenterPanel() {
               <Button
                 aria-controls="message-center-clear-confirm"
                 aria-expanded={confirmClearOpen}
-                className="text-ink-soft hover:bg-danger/10 hover:text-danger-strong h-auto gap-1.5 rounded-md px-2.5 py-1.5 text-xs"
+                className="text-ink-soft hover:bg-danger/10 hover:text-danger-strong gap-1.5 rounded-md px-2.5 text-xs"
                 disabled={messages.length === 0}
                 onClick={() => {
                   setClearConfirmSnapshot(messages);

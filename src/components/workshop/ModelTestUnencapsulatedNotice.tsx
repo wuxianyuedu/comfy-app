@@ -28,7 +28,7 @@ export function ModelTestUnencapsulatedNotice({
       <div className="mt-2 flex flex-col gap-1">
         {workflows.slice(0, 3).map((workflow) => (
           <Button
-            className="text-2xs h-auto justify-start px-2 py-1 text-left"
+            className="text-2xs justify-start px-2 text-left"
             key={workflow.id}
             onClick={() => {
               onOpen(workflow.id);

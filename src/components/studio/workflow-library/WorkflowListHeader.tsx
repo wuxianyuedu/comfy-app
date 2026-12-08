@@ -61,7 +61,7 @@ export function WorkflowListHeader({
         {search !== "" && (
           <Button
             aria-label="清空搜索"
-            className="text-ink-fainter hover:text-ink-bright absolute top-1/2 right-1.5 size-6 -translate-y-1/2 rounded-md p-0"
+            className="text-ink-fainter hover:text-ink-bright absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md"
             onClick={() => {
               onSearchChange("");
             }}

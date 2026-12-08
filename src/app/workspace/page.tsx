@@ -132,7 +132,7 @@ export default function WorkspacePage() {
   }, []);
 
   // ── 新建项目：先弹命名对话框，确认后再创建（ISSUE #4765）。
-  //    统一入口（侧栏「+新建」、首页卡片、作品库「新建创作」、ProjectGate）都落到这里。
+  //    统一入口（侧栏「+新建」、首页卡片、作品库「新建项目」、ProjectGate）都落到这里。
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const handleProjectCreated = useCallback(
     (_project: CanvasProject) => {
