@@ -20,6 +20,7 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 | `tune-dev-drive.ps1` | 探测开发盘（ReFS / Dev Drive）红利：实测硬链接 / 块克隆 / 稀疏文件，给动作矩阵 | `scripts/dev-drive/dev-drive-tune.mjs`（指南 `docs/guides/dev-drive-refs.md`） |
 | `fetch-daily-shell.ps1` | 从 CNB 站内每日成品获取纯壳：下载 `ComfyAPP-shell.exe` → `src-tauri/target/release/app.exe`，展示同发的构建信息（构建时间 / commit / run / sha256 对账，#4056），缺快捷方式时补根目录 `Comfy APP.lnk` | `scripts/devtools/fetch-daily-shell.mjs` |
 | `doctor.ps1` | 开发期环境体检：十项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`），缺的那项附下一步；`-Fix` 做三件幂等的事（ISSUE #5448） | `scripts/doctor/doctor.mjs` |
+| `toolbox.ps1` | 双击启动独立工具台（按分组列 `tools/**/*.ps1` 与精选 `pnpm` 脚本、显示注释、点选运行），并**自动用系统默认浏览器打开**（ISSUE #6293） | `pnpm toolbox` → `tools/toolbox/server.ts`（入口只做定位 → 转交 → 收尾） |
 | `agent-index.ps1` | 建立本地代码索引（codegraph / zvec-grep），供 MCP 语义检索；双击无参默认 `--init`（ISSUE #4585） | `scripts/platform/agent-index.mjs` |
 
 ## 非 Windows 平台（同一件事的跨平台入口）
@@ -40,3 +41,4 @@ Windows 双击入口，逻辑在 [`../../scripts/`](../../scripts/) 同名或对
 | 探测开发盘红利并调优 | `tune-dev-drive.ps1` | `pnpm dev:drive` |
 | 体检开发环境（十项三态 + 下一步） | `doctor.ps1` | `pnpm doctor:env`（`pnpm run doctor` 为兼容别名；裸 `pnpm doctor` 是 pnpm 内建诊断） |
 | 获取每日纯壳并补齐快捷方式 | `fetch-daily-shell.ps1` | `pnpm fetch:daily-shell` |
+| 打开独立工具台（自动开浏览器） | `toolbox.ps1` | `pnpm toolbox -- --open` |

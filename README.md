@@ -179,6 +179,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 建立代码索引（codegraph / zvec-grep，AI 语义检索用） | `tools/start/agent-index.ps1`                                                  |
 | 看钩子 / 复算的耗时账（人读版）                   | `tools/start/view-timing.ps1`                                                  |
 | 体检本检出的开发环境（缺什么、下一步）            | `tools/start/doctor.ps1`                                                       |
+| 打开独立工具台（按分组选工具并运行，自动开浏览器） | `tools/start/toolbox.ps1`                                                     |
 | 构建发行包（release 壳）                          | `tools/build/*.ps1`（见 `tools/README.md`）                                    |
 
 ### 同一件事在 Linux / macOS / CI 上怎么写
@@ -197,6 +198,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 建库                                      | `pnpm db:push`                                 | （双击启动链路会自动做）           |
 | 生成原文文档                              | `pnpm doc:gen`                                 | `tools/docs/generate-docs.ps1`     |
 | 起组件工作台                              | `pnpm storybook`                               | `tools/start/storybook.ps1`        |
+| 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                       | `tools/start/toolbox.ps1`          |
 | 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                       | `tools/start/take-screenshot.ps1`  |
 | 录一段页面 / 操作的性能 trace（性能取证） | `pnpm perf:trace [路由]`                       | `tools/start/perf-trace.ps1`       |
 | 出一份节点镜像的操作计划（装机提速）      | `pnpm ci:image-plan`                           | （Windows 侧同一条命令）           |
