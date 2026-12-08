@@ -46,6 +46,7 @@ export function WorkflowDiffTab({
   error,
   loading,
   onTargetChange,
+  stale = false,
   variants,
 }: {
   diff: Diff | null | undefined;
@@ -58,6 +59,11 @@ export function WorkflowDiffTab({
   fileDiff?: WorkflowFileDiff | null;
   loading: boolean;
   onTargetChange: (id: string | undefined) => void;
+  /**
+   * 选中目标那一行在**别处**被改写过（例如「同步」刚落库，ISSUE #6354）：
+   * 这份对比是改写之前算的，要点一次对比目标才会重算。省略 = 按最新处理。
+   */
+  stale?: boolean;
   target: Target | null | undefined;
   variants: Array<Variant> | undefined;
 }) {
@@ -199,6 +205,26 @@ export function WorkflowDiffTab({
         <p className="text-destructive text-xs" role="alert">
           {error}
         </p>
+      )}
+      {/* ISSUE #6354：对比目标那一行刚被改写（同步落库）时，下面这份差异是改写
+          之前算的 —— 与其让用户对着旧数字以为「同步没生效」，不如直说并给出动作。
+          反方向的旧读数（磁盘行刚同步、dirty 已翻回 false 却还挂着「未同步」chip）
+          由调用方在 `diskDirty` 上做归一，两边合起来，界面不会自相矛盾。 */}
+      {stale && (
+        <div className="border-border-strong bg-surface-2 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
+          <p className="text-ink-muted text-xs" role="status">
+            对比内容已过期：这条工作流刚被改写（例如刚同步过磁盘内容），下面的差异是改写之前算的。
+          </p>
+          <Button
+            onClick={() => {
+              onTargetChange(target?.id);
+            }}
+            size="sm"
+            variant="outline"
+          >
+            重新对比
+          </Button>
+        </div>
       )}
       {loading && (
         <p className="text-ink-muted text-xs" role="status">

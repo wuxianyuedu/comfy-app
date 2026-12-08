@@ -184,6 +184,44 @@ describe("WorkflowDiffTab 磁盘当前内容对比目标（#6314）", () => {
   });
 });
 
+describe("WorkflowDiffTab 过期读数（ISSUE #6354）", () => {
+  it("stale 时直说「对比内容已过期」，并给出重新对比的入口", () => {
+    const onTargetChange = vi.fn();
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }, { id: "2" }] })}
+        error={null}
+        loading={false}
+        onTargetChange={onTargetChange}
+        stale
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[{ id: "wf-official", name: "同名工作流", source: "official" }]}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("对比内容已过期");
+    fireEvent.click(screen.getByRole("button", { name: "重新对比" }));
+    /* 重算走的是「再选一次当前目标」—— 与切目标同一条路，不另开一个重取通道。 */
+    expect(onTargetChange).toHaveBeenCalledWith("wf-official");
+  });
+
+  it("不 stale 时不出现这句（避免把正常的 0 差异也读成过期）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={null}
+        variants={[]}
+      />,
+    );
+
+    expect(screen.queryByText(/对比内容已过期/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "重新对比" })).toBeNull();
+  });
+});
+
 /* #6353：文件差异要能在「仅差异 / 完整 JSON」两档之间切换；分组头不再是一行下划线文字。 */
 describe("文件差异的两档视图与分组头（#6353）", () => {
   const longFields = Object.fromEntries(
