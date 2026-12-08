@@ -9,12 +9,18 @@ import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { emitAppEvent, subscribeAppEvent } from "~/lib/app-events";
-import { readBrandLogo, restoreBrandLogo, saveBrandLogo } from "~/lib/appearance";
+import {
+  DEFAULT_BRAND_LOGO,
+  readBrandLogo,
+  restoreBrandLogo,
+  saveBrandLogo,
+} from "~/lib/appearance";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SidebarBrand } from "./SidebarBrand";
 
 const STORAGE_KEY = "sidebar-brand-logo";
-const DEFAULT_LOGO = "/brand-logo.svg";
+/** 内置图 = 应用图标本身（`src-tauri/icons/icon.png` 的 128px 下采样）。 */
+const DEFAULT_LOGO = DEFAULT_BRAND_LOGO;
 
 afterEach(() => {
   cleanup();
@@ -22,9 +28,9 @@ afterEach(() => {
 });
 
 function logoImg(): HTMLImageElement {
-  const el: unknown = screen.getByRole("img", { name: "品牌图片" });
+  const el: unknown = screen.getByRole("img", { name: "应用图标" });
   if (!(el instanceof HTMLImageElement)) {
-    throw new Error("品牌图片不是 img 元素");
+    throw new Error("应用图标不是 img 元素");
   }
   return el;
 }
@@ -51,6 +57,25 @@ describe("侧栏品牌图", () => {
     await user.hover(btn);
     const popup = await screen.findByText("主页");
     expect(popup.dataset.slot).toBe("tooltip-content");
+  });
+
+  it("外框是矩形（定高、占满可用宽），图在里面居中且不撑出框", () => {
+    render(<SidebarBrand onHome={vi.fn()} />);
+    const btn = screen.getByRole("button", { name: "主页" });
+    /* 矩形 = 高度自定（`h-12`）+ 宽度占满（`w-full`）。图片自己不定高
+       （`h-full w-auto` + `object-contain`），换过一次的宽扁图不会把框撑高。 */
+    expect(btn.className).toContain("h-12");
+    expect(btn.className).toContain("w-full");
+    const img = logoImg();
+    expect(img.className).toContain("h-full");
+    expect(img.className).toContain("object-contain");
+    expect(img.className).toContain("group-data-[collapsible=icon]:size-8");
+  });
+
+  it("内置图就是应用图标本身（与 src-tauri 的壳图标同源，不是另一张字标）", () => {
+    /* 判据取字面量：`DEFAULT_BRAND_LOGO` 是 /app-icon.png，`public/` 下那份
+       由 `src-tauri/icons/icon.png` 下采样而来 —— 改回旧的宽扁字标这里会红。 */
+    expect(DEFAULT_LOGO).toBe("/app-icon.png");
   });
 
   it("品牌按钮没有悬停背景色（只留焦点环）", () => {

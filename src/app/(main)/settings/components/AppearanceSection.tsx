@@ -179,10 +179,11 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
       </section>
 
       {/* 侧栏顶部的品牌图（#4813 复评）：换图入口从侧栏图标挪到这里。
-          图片存本机 localStorage（与圆角/字体分开存续），不上传、不入库。 */}
+          图片存本机 localStorage（与圆角/字体分开存续），不上传、不入库。
+          默认那张是**应用图标本身**（#6346），与任务栏 / 托盘上那一枚同源。 */}
       <section className="border-border-subtle mt-5 border-t pt-5">
         <GroupHeading
-          description="侧栏左上角的图片，点击可回主页；只存本机，不上传、不入库。"
+          description="侧栏左上角的图片（默认就是应用图标），点击可回主页；只存本机，不上传、不入库。"
           title="品牌图"
         />
         <div className="flex flex-wrap items-center gap-3">
