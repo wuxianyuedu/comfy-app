@@ -354,7 +354,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       <button
         aria-label="Toggle Sidebar"
         className={cn(
-          "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-0.5 sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
+          "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-6 transition-all ease-linear group-data-[side=left]:-right-6 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-0.5 sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
 
           /* 图标轨上让位给折叠轨的关闭钮（ISSUE #6282）—— 两条一起才成立：
            * ①**层级**：rail 是 `z-20`，覆盖「侧栏容器右缘 → 右侧 16px」这条带；

@@ -133,15 +133,20 @@ export function ViewableImage({
   title = "点击查看大图",
 }: ViewableImageProps) {
   const [open, setOpen] = useState(false);
+  /* 失败兜底（`MediaThumbnail` 默认占位）会在按钮里渲染可见文字「图片不可用」；
+   * 可访问名必须把这句可见文字带上（WCAG 2.5.3 label in name，ISSUE #6371）。 */
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (src === undefined || src === null || src === "") {
     return null;
   }
+  const failed = failedSrc === src && fallback === undefined;
   const name = firstText(label, alt);
+  const baseName = name !== null && name !== "" ? `查看大图：${name}` : "查看大图";
   return (
     <>
       <Hint label={title}>
         <Button
-          aria-label={name !== null && name !== "" ? `查看大图：${name}` : "查看大图"}
+          aria-label={failed ? `${baseName}（图片不可用）` : baseName}
           /* `h-full` 而不是 `h-auto`：调用处常在**有确定高度**的盒子里塞它
              （`aspect-square` 网格、定高缩略图位），缩略图的 `h-full` 要有参照
              才撑得满；父级高度是 auto 时 `h-full` 计算为 auto，行为不变。 */
@@ -151,7 +156,15 @@ export function ViewableImage({
           }}
           variant="ghost"
         >
-          <MediaThumbnail alt={alt} className={className} fallback={fallback} src={src} />
+          <MediaThumbnail
+            alt={alt}
+            className={className}
+            fallback={fallback}
+            onLoadError={() => {
+              setFailedSrc(src);
+            }}
+            src={src}
+          />
         </Button>
       </Hint>
       {open && (

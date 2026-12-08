@@ -309,7 +309,7 @@ export function EditorBody({
    * ref 会被`react-hooks/refs` 拦下 —— 因此这里是`onKeyDown={(event) => …}`，
    * 元素上仍只有一个`onKeyDown`，键判据仍只有一处定义。 */
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col">
+    <div className="relative flex min-w-0 flex-1 flex-col">
       {showPreview ? (
         <div
           className={`${SCROLLBAR_VISIBLE_CLASSES} bg-canvas text-ink min-h-0 flex-1 p-6 text-sm leading-7`}
@@ -341,6 +341,6 @@ export function EditorBody({
           value={value}
         />
       )}
-    </main>
+    </div>
   );
 }

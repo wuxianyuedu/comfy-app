@@ -549,7 +549,7 @@ export const QueueRowLine = memo(function QueueRowLine({
               </Button>
               {onMoveToPosition ? (
                 <Button
-                  aria-label="将这一条移动到指定位置"
+                  aria-label="移到…（指定位置）"
                   className="text-ink-faint hover:text-primary-strong gap-1"
                   disabled={busy}
                   onClick={() => {
