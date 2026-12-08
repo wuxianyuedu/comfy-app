@@ -122,3 +122,8 @@ export function workflowOriginOf(row: {
   }
   return row.origin === "official" ? "official" : "cloud";
 }
+
+/** 「对比」页签里「磁盘当前内容（相对上次同步）」这一伪目标的哨兵 id（#6314）。
+ *  它不是一条真实的库行，而是「本磁盘行库里存的快照 vs 磁盘文件此刻的内容」的对比轴；
+ *  仅对 dirty 的磁盘行出现。server 端 `workflow.diff` 认这个 id 时走只读 `reimportFromSource`。 */
+export const DISK_CURRENT_TARGET_ID = "__disk_current__";

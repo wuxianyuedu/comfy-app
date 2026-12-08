@@ -17,6 +17,7 @@ import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedb
 import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
 import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
+import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
@@ -30,6 +31,8 @@ type KindFilter = "all" | "added" | "removed" | "changed";
 
 export function WorkflowDiffTab({
   diff,
+  diskDirty = false,
+  diskNote = null,
   fileDiff,
   target,
   error,
@@ -38,6 +41,10 @@ export function WorkflowDiffTab({
   variants,
 }: {
   diff: Diff | null | undefined;
+  /** 磁盘行相对库里快照有改动时，多给一个「磁盘当前内容」对比目标（#6314）。 */
+  diskDirty?: boolean;
+  /** 对比磁盘当前内容时的读数说明（丢失 / 已一致）；正常有差异时为 null。 */
+  diskNote?: string | null;
   error: string | null;
   /** 两份 RAW 的文件级统一 diff（#6227）；旧装配不传时整块不渲染。 */
   fileDiff?: WorkflowFileDiff | null;
@@ -134,13 +141,26 @@ export function WorkflowDiffTab({
         <p className="text-ink-muted text-xs">同名工作流（磁盘 / 官方 / 云端）：</p>
         {variants === undefined ? (
           <p className="text-ink-faint text-xs">读取同名版本中…</p>
-        ) : variants.length === 0 ? (
+        ) : variants.length === 0 && !diskDirty ? (
           <p className="text-ink-faint text-xs">
             没有其他同名版本可对比（同来源的副本不参与对比）。先把本地工作流转为官方 /
             云端，或在另一来源导入同名工作流。
           </p>
         ) : (
           <div aria-label="选择对比目标" className="flex flex-wrap gap-2" role="radiogroup">
+            {/* 磁盘行有改动时，先给「磁盘当前内容」这一目标：同步前就能看清改了哪些（#6314）。 */}
+            {diskDirty && (
+              <SelectChip
+                key={DISK_CURRENT_TARGET_ID}
+                onClick={() => {
+                  onTargetChange(DISK_CURRENT_TARGET_ID);
+                }}
+                selected={target?.id === DISK_CURRENT_TARGET_ID}
+                shape="pill"
+              >
+                磁盘当前内容（未同步）
+              </SelectChip>
+            )}
             {variants.map((variant) => (
               <SelectChip
                 key={variant.id}
@@ -160,6 +180,11 @@ export function WorkflowDiffTab({
             当前对比：{target.name}（{SOURCE_LABELS[target.source]}）
           </p>
         )}
+        {diskNote !== null && diskNote !== undefined && (
+          <p className="text-ink-muted text-xs" role="status">
+            {diskNote}
+          </p>
+        )}
       </div>
 
       {error !== null && (
@@ -172,9 +197,13 @@ export function WorkflowDiffTab({
           读取差异中…
         </p>
       )}
-      {!loading && diff === null && variants !== undefined && variants.length > 0 && (
-        <p className="text-ink-muted text-xs">没有可对比的目标（同名版本没有可读内容）。</p>
-      )}
+      {!loading &&
+        diff === null &&
+        variants !== undefined &&
+        variants.length > 0 &&
+        target?.id !== DISK_CURRENT_TARGET_ID && (
+          <p className="text-ink-muted text-xs">没有可对比的目标（同名版本没有可读内容）。</p>
+        )}
       {diff !== undefined && diff !== null && filtered !== null && (
         <>
           <div className="flex flex-wrap items-center gap-2">
