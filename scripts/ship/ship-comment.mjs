@@ -62,31 +62,140 @@ export function readCommentBodies({ run, slug, number, route = "issue" }) {
 }
 
 /**
+ * 从 `cnb` 的 JSON 回执里抽失败读数（ISSUE #6360）。
+ *
+ * 只看进程退出码不够：`cnb` 在接口 404 时可能退 0、把错误写进 stdout 的信封
+ * （`{status:404,data:{errcode:404,errmsg:"not found"}}`）。这里把三处原值
+ * （退出码 / status / errcode+errmsg）一起留下，供调用点**念出来**，不再吞成
+ * 一句通用的「没跑起来」。
+ *
+ * @param {any} res `cnbJson` 的返回（或 null）
+ * @returns {{code:number|null, errcode:number|null, errmsg:string, status:number|null}}
+ */
+function commentFailure(res) {
+  const json = res?.json;
+  const data = json && typeof json === "object" ? json.data : undefined;
+  const statusRaw = json && typeof json === "object" ? json.status : undefined;
+  const errRaw = data && typeof data === "object" ? (data.errcode ?? data.error_code) : undefined;
+  const msgRaw = data && typeof data === "object" ? (data.errmsg ?? data.message) : undefined;
+  const code = typeof res?.code === "number" ? res.code : null;
+  const status = Number.isFinite(Number(statusRaw)) ? Number(statusRaw) : null;
+  const errcode = Number.isFinite(Number(errRaw)) ? Number(errRaw) : null;
+  return { code, errcode, errmsg: String(msgRaw ?? ""), status };
+}
+
+/**
+ * 回执是不是失败（进程退出码非 0，或信封里的 status / errcode ≥ 400）。
+ *
+ * @param {any} res `cnbJson` 的返回（或 null）
+ * @param {{code:number|null, errcode:number|null, errmsg:string, status:number|null}} error
+ * @returns {boolean}
+ */
+function commentFailed(res, error) {
+  if (!res) {
+    return true;
+  }
+  if (res.code !== 0) {
+    return true;
+  }
+  return (
+    (error.status !== null && error.status >= 400) ||
+    (error.errcode !== null && error.errcode >= 400)
+  );
+}
+
+/**
+ * 404 是「这个号不在当前命名空间」的唯一判据（issue 号与 PR 号共用编号）。
+ *
+ * @param {{code:number|null, errcode:number|null, errmsg:string, status:number|null}} error
+ * @returns {boolean}
+ */
+function commentNotFound(error) {
+  return error.code === 404 || error.status === 404 || error.errcode === 404;
+}
+
+/**
+ * 把失败读数拼成一行（调用点直接拼进日志）。
+ *
+ * @param {{code?:number|null, errcode?:number|null, errmsg?:string, status?:number|null,
+ *   route?:"issue"|"pull"} | null | undefined} error
+ * @returns {string}
+ */
+export function commentFailureText(error) {
+  if (!error) {
+    return "没有回执（cnb 没起得来 / 输出不是 JSON）";
+  }
+  const bits = [];
+  if (error.route) {
+    bits.push(`${error.route} 路由`);
+  }
+  if (error.code !== null) {
+    bits.push(`退出码 ${error.code}`);
+  }
+  if (error.status !== null) {
+    bits.push(`status ${error.status}`);
+  }
+  if (error.errcode !== null) {
+    bits.push(`errcode ${error.errcode}`);
+  }
+  if (error.errmsg) {
+    bits.push(error.errmsg);
+  }
+  return bits.length === 0 ? "没有回执读数" : bits.join(" · ");
+}
+
+/**
  * 写一条评论并**独立回读**。
  *
- * `posted` 与 `bodies` 分开给，是因为「写那一步没跑起来」与「写成功了、回读没跑起来」
- * 是两件事：前者一条命令都没落地，后者可能已经写上了 —— 把两者念成同一句
- * 「没写上」会让人重复投递（ISSUE #2719 的 ⑤ 记的就是这个方向）。
+ * `route` 缺省时按「issue → PR」自动路由（ISSUE #6360：`--comment` 点的是 PR 号时
+ * `issues post-issue-comment` 404，重试 `pulls post-pull-comment`）。显式给 `route`
+ * 的调用点（建单 / CI 立案链）不受影响。
  *
  * @param {{run:any, log:(s:string)=>void, slug:string, number:number, body:string,
  *   mkTmp:(name:string, text:string)=>string|null, route?:"issue"|"pull"}} ctx
- * @returns {{posted:boolean, bodies:string[] | null}}
+ * @returns {{posted:boolean, bodies:string[] | null, route:"issue"|"pull",
+ *   error?: {code:number|null, errcode:number|null, errmsg:string, status:number|null, route:"issue"|"pull"}}}
  */
-export function appendComment({ run, log, slug, number, body, mkTmp, route = "issue" }) {
-  const onPull = route === "pull";
-  const file = mkTmp(onPull ? "pull-comment" : "issue-comment", body);
+export function appendComment({ run, log, slug, number, body, mkTmp, route }) {
+  const explicit = route ?? null;
+  const file = mkTmp(explicit === "pull" ? "pull-comment" : "issue-comment", body);
   if (!file) {
     log("[ship] ✗ 取不到 git 目录 ⇒ 评论正文没有落点，这一步没有执行者。");
-    return { posted: false, bodies: null };
+    return { posted: false, bodies: null, route: explicit ?? "issue" };
   }
   const tail = ["--repo", slug, "--number", String(number), "--body-file", file, "-v"];
-  const res = onPull
-    ? cnbJson(run, ["pulls", "post-pull-comment", ...tail])
-    : cnbJson(run, ["issues", "post-issue-comment", ...tail]);
-  if (res?.code !== 0) {
-    return { posted: false, bodies: null };
+  /**
+   * @param {"issue"|"pull"} onRoute
+   * @returns {{error:{code:number|null, errcode:number|null, errmsg:string, status:number|null}, res:any}}
+   */
+  const post = (onRoute) => {
+    const res =
+      onRoute === "pull"
+        ? cnbJson(run, ["pulls", "post-pull-comment", ...tail])
+        : cnbJson(run, ["issues", "post-issue-comment", ...tail]);
+    return { error: commentFailure(res), res };
+  };
+  let actual = explicit ?? "issue";
+  let attempt = post(actual);
+  /* 自动路由只认 404：网络 / 权限 / 5xx 不重试（重试也只会换个路由再错一次）。 */
+  if (explicit === null && commentNotFound(attempt.error)) {
+    log(`[ship] #${number} 单子评论路由 404 ⇒ 改试 PR 评论路由（pulls post-pull-comment）。`);
+    actual = "pull";
+    attempt = post(actual);
   }
-  return { posted: true, bodies: readCommentBodies({ run, slug, number, route }) };
+  if (commentFailed(attempt.res, attempt.error)) {
+    return {
+      posted: false,
+      bodies: null,
+      error: { ...attempt.error, route: actual },
+      route: actual,
+    };
+  }
+  return {
+    posted: true,
+    bodies: readCommentBodies({ run, slug, number, route: actual }),
+    route: actual,
+  };
 }
 
 /**

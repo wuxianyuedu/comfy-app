@@ -76,7 +76,7 @@ pnpm ship --gh-prs                                # 只读：列 GitHub 仓库�
                                                   #   dependabot[bot] 那类 PR 只在这一侧存在。值可选：缺省 = open；`open` / `closed` / `all` 按状态列；数字 = 单条详情
 pnpm ship --stage-log [cnb-xxx-yyy] <格名|格 id>   # 只读：念出某一格的日志正文（绿跑也能用）——按格名反查 stageId，认不出/命中多格退 2，不替你挑一格
 pnpm ship --new-issue "fix(x): …" --issue-body-file .git/issue.md --priority P1   # 一步建单：建 → 补提单人标签 → 独立回读（标题/正文人给）
-pnpm ship --comment 2719 --body-file .git/comment.md   # 往已有单子补一条读数：写 → 独立逐字回读（正文只从文件来）
+pnpm ship --comment 2719 --body-file .git/comment.md   # 往已有单子 / PR 补一条读数：写 → 独立逐字回读（号自动路由：单子 404 再试 PR；正文只从文件来）
 pnpm ship --edit-issue 5165 --issue-body-file .git/body.md [--priority P1]
                                                    # 改单子正文（ISSUE #5165）：正文只从文件进，
                                                    # 写后 get-issue 独立逐字回读；不给内联 -m，
@@ -387,9 +387,13 @@ pnpm ship --reap                 # 这一轮结束时收掉本检出**端口上�
     **不替你挑一格**（挑错的那一格也有日志、也带行号，看起来就像证据）。`0` 念的是
     「正文取到了」，不等于「这一格绿了」；取数、归一与「按 sha 归属哪一跑」都和
     `--diagnose` 共用同一份（§13.10.13）。
-13. **往已有单子补读数走 `--comment`，正文只从文件来。**
+13. **往已有单子 / PR 补读数走 `--comment`，正文只从文件来。**
     `pnpm ship --comment <号> --body-file <文件>`：评论（开头那行署名由脚本保证有且只有一行）→
-    **独立 `list-issue-comments --sort -created` 逐字回读**之后才念结论。正文只收文件 ——
+    **独立逐字回读**之后才念结论。号是单子还是 PR **由平台回执判**（ISSUE #6360）：先走
+    `post-issue-comment`，404 再改试 `pulls post-pull-comment`；回读跟着实际路由切
+    （`list-issue-comments --sort -created` / `list-pull-comments`，后者没有 `--sort`）。
+    两处都失败时把平台的 `errcode` / `errmsg` 念出来，不再吞成一句「没跑起来」。
+    正文只收文件 ——
     命令行里的多行与反引号会被 shell / `pnpm run` 吃掉；`--body-file` 与建单那格的
     `--issue-body-file` 是两个对象。**末尾换行先归一再比对**（平台会吞掉文件末尾那一个，
     实测 1818 ⇄ 1817），**带图正文先归一图片资产链接再比对**（ISSUE #3655：平台存评论时把
