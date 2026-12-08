@@ -170,6 +170,42 @@ describe("库与迁移账本", () => {
     expect(describeMigrations({ files: 0, applied: null }).state).toBe("unknown");
   });
 
+  test("push 管理的本地库（指纹 synced + 账本空 / 不存在）⇒ ok，不指人去 db:migrate", () => {
+    const synced = { state: "synced", detail: "指纹相符" };
+    // 账本表在、0 行：本机实测形态（db:push 建库后跑过一次 db:migrate 撞表留空账本）。
+    expect(describeMigrations({ files: 21, applied: 0, fresh: synced }).state).toBe("ok");
+    // 账本表压根没建过：纯 db:push 建库，doctor-migrations 读成 null。
+    expect(describeMigrations({ files: 21, applied: null, fresh: synced }).state).toBe("ok");
+    // 不给下一步（不能再把人指向那条永远不会写账的 db:migrate）。
+    expect(describeMigrations({ files: 21, applied: 0, fresh: synced }).next).toEqual([]);
+  });
+
+  test("指纹 synced 但账本只应用了一部分 ⇒ 仍按缺（与 db-migrate「迁移没应用全」同一判法）", () => {
+    const synced = { state: "synced", detail: "指纹相符" };
+    const r = describeMigrations({ files: 21, applied: 3, fresh: synced });
+    expect(r.state).toBe("missing");
+    expect(r.next.join(" ")).toContain("pnpm db:migrate");
+  });
+
+  test("指纹不相符（outdated）时账本空仍按缺 —— push 管理那一档只在 synced 上成立", () => {
+    const outdated = { state: "outdated", detail: "指纹不一致" };
+    expect(describeMigrations({ files: 21, applied: 0, fresh: outdated }).state).toBe("missing");
+  });
+
+  test("checkDatabase：指纹 synced + 账本 0 ⇒ 库与迁移账本两项都 ok（本机那份 push 库的形态）", () => {
+    const items = checkDatabase("/repo", {
+      exists: true,
+      tables: "ready",
+      fresh: { state: "synced", detail: "指纹相符" },
+      files: 21,
+      applied: 0,
+    });
+    expect(items.map((i: { id: string }) => i.id)).toEqual(["database", "migrations"]);
+    expect(items[0]?.state).toBe("ok");
+    expect(items[1]?.state).toBe("ok");
+    expect(items[1]?.next).toEqual([]);
+  });
+
   test("取数层把「库不存在」与「账本读不到」分成两行两个下一步", () => {
     const items = checkDatabase("/repo", {
       exists: false,

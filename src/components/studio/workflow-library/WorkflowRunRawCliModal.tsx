@@ -246,6 +246,11 @@ export function WorkflowRunRawCliModal({
           >
             {lines.length === 0 ? (
               <EmptyState
+                description={
+                  loaded
+                    ? "旧任务或服务端重启后，内存里的原始输出缓冲已被清空；可以重新运行一次生成。"
+                    : "正在从服务端读取原始输出。"
+                }
                 icon={loaded ? FileJson : undefined}
                 title={loaded ? "暂无完整输出（旧任务或服务端重启后内存缓冲已清空）" : "加载中…"}
                 variant="panel"

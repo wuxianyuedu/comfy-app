@@ -222,6 +222,7 @@ export function checkDatabase(root, probe) {
   const migrations = describeMigrations({
     files: real.files ?? 0,
     applied: real.applied ?? null,
+    fresh: real.fresh ?? { state: "unknown", detail: "没读到指纹" },
   });
   return [
     item({ id: "database", title: "库（db.sqlite / 表 / schema 指纹）", ...db }),

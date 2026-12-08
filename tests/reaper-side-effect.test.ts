@@ -58,12 +58,10 @@ describe("ComfyUI reaper 启动路径（ADR §14 D3：宿主显式起、模块�
   it("Next 侧启动点有且仅有一处，且落在 instrumentation 的 nodejs 分支里", () => {
     const src = read(INSTRUMENTATION_PATH);
     expect(src.match(/startReaper\(\)/g)?.length, "Next 侧启动点数量").toBe(1);
-    // 必须在 `NEXT_RUNTIME === "nodejs"` 分支内：本文件在 Edge runtime 也会执行，
-    // Node-only 模块进了 Edge 图会让构建失败。
-    const nodeBranch = src.slice(
-      src.indexOf('NEXT_RUNTIME === "nodejs"'),
-      src.indexOf('NEXT_RUNTIME === "edge"'),
-    );
+    // 必须在 `NEXT_RUNTIME === "nodejs"` 分支内；本仓没有 Edge runtime
+    //（Next 16 proxy 默认 Node、零 runtime="edge" 路由），instrumentation 不应再留 edge 分支。
+    expect(src).not.toContain('process.env.NEXT_RUNTIME === "edge"');
+    const nodeBranch = src.slice(src.indexOf('NEXT_RUNTIME === "nodejs"'));
     expect(nodeBranch).toContain("startReaper()");
     expect(nodeBranch).toContain("./lib/comfyui/reaper");
   });

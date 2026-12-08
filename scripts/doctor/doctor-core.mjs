@@ -335,7 +335,16 @@ export function describeDepsFreshness(result) {
  * 而库里 `__drizzle_migrations` 记了几条。读数是 `null` 时落 `unknown`（账本表还不存在
  * 也算这一档 —— 那说明迁移一次都没跑过，而不是「差 0 份」）。
  *
- * @param {{ files: number, applied: number | null }} probe
+ * **push 管理的本地库不是「缺」**（与 `db-migrate.mjs` 的前置判决同一口径）：当结构指纹
+ * 已与当前 schema 一致（`fresh.state === "synced"`）而账本为空 / 不存在时，这份库是
+ * `pnpm db:push` 按 diff 建的，迁移账本对它本就没有意义。`db-migrate.mjs`（第 255–267 行）
+ * 遇到这一形态直接 `exit 0`、不补账，所以这里**不能**反过来判「缺」再指人去 `db:migrate`
+ * —— 那条命令对本机这份库永远不会写账，指过去就是一步走不通的死结（ISSUE #5448 落地时
+ * 漏掉的那一档）。判定不新造：`fresh` 用的就是 `db-migrate` 自己转调的 `probeSchemaFresh`
+ * 同一读数（§12.18：转调既有入口，不发明第二套判定）。账本**部分**应用（`applied` 既非
+ * 0 也非 `null`）不在这一档 —— 那与 `db-migrate` 的「迁移没应用全」同一判法，仍按缺处理。
+ *
+ * @param {{ files: number, applied: number | null, fresh?: { state: string, detail: string } }} probe
  * @returns {{ state: DoctorState, detail: string, next: string[] }}
  */
 export function describeMigrations(probe) {
@@ -343,6 +352,13 @@ export function describeMigrations(probe) {
     return {
       state: "unknown",
       detail: "drizzle/ 下没有 .sql —— 本该有迁移文件，这一格判不了",
+      next: [],
+    };
+  }
+  if (probe.fresh?.state === "synced" && (probe.applied === 0 || probe.applied === null)) {
+    return {
+      state: "ok",
+      detail: `本检出的库由 \`pnpm db:push\` 管理（drizzle/ 有 ${probe.files} 份迁移，账本为空、结构指纹已与当前 schema 一致）`,
       next: [],
     };
   }

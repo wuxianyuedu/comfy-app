@@ -60,7 +60,7 @@ export function ConsoleView() {
               另起一个「清空输出」等于给同一个按钮两个名字（#6089）。 */}
           <Button
             aria-label="清屏（清空输出）"
-            className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+            className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
             disabled={running}
             onClick={c.clear}
             size="xs"

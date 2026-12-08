@@ -226,7 +226,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
             关闭、打开查看，以及每一次启动的日志。
           </p>
           <Button
-            className="border-border text-ink-muted hover:text-ink mt-2 h-auto gap-1 rounded-lg px-2.5 py-1"
+            className="border-border text-ink-muted hover:text-ink mt-2 gap-1 rounded-lg px-2.5"
             onClick={() => {
               emitAppEvent("workspace:navigate", { view: "comfyui" });
             }}

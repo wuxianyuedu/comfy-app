@@ -53,7 +53,7 @@ function TabBlockedNotice({
         <div className="border-border-subtle bg-subtle/40 flex max-w-xl items-center gap-2 rounded-md border px-3 py-2">
           <TruncatedText className="text-ink-muted truncate font-mono text-xs">{url}</TruncatedText>
           <Button
-            className="text-ink-muted hover:bg-subtle hover:text-ink-strong h-auto shrink-0 rounded px-2 py-1"
+            className="text-ink-muted hover:bg-subtle hover:text-ink-strong shrink-0 rounded px-2"
             onClick={() => {
               copyUrl(url);
             }}

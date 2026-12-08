@@ -265,7 +265,7 @@ export function VideoQueueModal({
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <Button
-                          className="border-border-strong text-ink-soft hover:bg-subtle h-auto rounded-md px-2.5 py-1"
+                          className="border-border-strong text-ink-soft hover:bg-subtle rounded-md px-2.5"
                           onClick={() => onOpenTask?.(task.id)}
                           size="xs"
                           variant="outline"

@@ -172,7 +172,7 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button
-                  className="border-border-strong text-ink-soft hover:border-primary/40 hover:text-primary h-auto rounded-lg px-3 py-1.5"
+                  className="border-border-strong text-ink-soft hover:border-primary/40 hover:text-primary rounded-lg px-3"
                   onClick={importPicker.open}
                   size="xs"
                   variant="outline"

@@ -42,7 +42,7 @@ export function FilmStudioTopBar({ c }: FilmStudioTopBarProps) {
       {/* 取消按钮（运行中时） */}
       {c.film && c.running && (
         <Button
-          className="border-border text-ink-strong hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
+          className="border-border text-ink-strong hover:bg-surface-2 rounded-lg px-3"
           onClick={() => {
             void c.cancel();
           }}
