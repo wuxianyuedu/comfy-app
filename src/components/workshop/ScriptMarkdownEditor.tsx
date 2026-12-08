@@ -364,7 +364,9 @@ export function ScriptMarkdownEditor({
       </div>
 
       {/* Footer */}
-      <footer className="border-border bg-panel flex h-16 items-center justify-end gap-3 border-t px-6">
+      {/* 右侧 pr-20(80px) 为右下角「创作指挥 Agent」悬浮球(right-24 + size-10 = 占右缘 64px)让位并留 16px 呼吸，
+          避免「保存」主按钮被它盖住(ISSUE #6285，与上方 #35 为状态栏让位同源；80px 角色登记见 .visual-rhythm.json)。 */}
+      <footer className="border-border bg-panel flex h-16 items-center justify-end gap-3 border-t pr-20 pl-6">
         <span className="text-ink-fainter mr-auto text-xs">
           {footerStats.lines} 行 · {footerStats.chars} 字符
         </span>
