@@ -234,4 +234,17 @@ describe("接线形状：探测挂在就绪之后，自愈动作完整且可归�
     expect(region).toContain("watchDevChild(dev)"); // 重启后重新武装退出监听
     expect(region).toContain("writeSession(ROOT, {"); // 刷新会话锚点（新 dev 的 pid）
   });
+
+  it("dev 意外退出在桌面模式下有界自愈，而不是直接把壳留在错误页", () => {
+    const healSrc = fs.readFileSync(
+      path.join(process.cwd(), "scripts", "launcher-core", "runtime-heal.mjs"),
+      "utf8",
+    );
+    expect(launcherSrc).toContain("createDevExitHealListener({");
+    expect(launcherSrc).toContain("mode: args.mode");
+    expect(launcherSrc).toContain('restartDevForReason("dev-exit-heal"');
+    expect(healSrc).toContain("DEV_EXIT_HEAL_MAX");
+    expect(healSrc).toContain("DEV_EXIT_HEAL_COOLDOWN_MS");
+    expect(healSrc).toContain('mode === "prebuilt"');
+  });
 });

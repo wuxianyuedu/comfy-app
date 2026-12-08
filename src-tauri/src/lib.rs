@@ -878,11 +878,12 @@ fn url_reachable_bounded(url: &tauri::Url, budget: Duration) -> bool {
 }
 
 /// main 窗口加载到错误页后的重导航循环：每 2s 探测一次应用地址，恢复可达后
-/// 重新导航；最多约 3 分钟（覆盖 150s 安全网）。RENAVIGATING 防止多次
-/// Finished 事件触发重复循环。
+/// 重新导航。启动期最多约 3 分钟（覆盖 150s 安全网）；交接后本地服务退出时
+/// 给 30 分钟，让外部重启 / 自愈重启后的服务能自动带回应用页。RENAVIGATING
+/// 防止多次 Finished 事件触发重复循环。
 static RENAVIGATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn spawn_renavigate(handle: tauri::AppHandle, url: tauri::Url) {
+fn spawn_renavigate(handle: tauri::AppHandle, url: tauri::Url, stop_when_splash_gone: bool) {
     use std::sync::atomic::Ordering;
     if RENAVIGATING.swap(true, Ordering::SeqCst) {
         return;
@@ -898,13 +899,28 @@ fn spawn_renavigate(handle: tauri::AppHandle, url: tauri::Url) {
             "[ComfyAPP] 应用地址在交换窗口时不可达，进入重导航循环：{}",
             url
         );
-        // 2s × 90 ≈ 180s 预算（覆盖 150s 安全网）—— #2192 起统一走 poll_clock。
-        let mut clock =
-            poll_clock::PollClock::new(Duration::from_secs(180), Duration::from_secs(2));
+        // 启动期 180s 覆盖 150s 安全网；交接后服务可能稍后才被外部拉起，预算
+        // 放宽到 30 分钟，但每拍仍只做一次回环 TCP 探测，成本可控。
+        let budget = if stop_when_splash_gone {
+            Duration::from_secs(180)
+        } else {
+            Duration::from_secs(1800)
+        };
+        let mut clock = poll_clock::PollClock::new(budget, Duration::from_secs(2));
         while !clock.expired() {
             clock.tick();
+            if handle
+                .try_state::<AppState>()
+                .map(|s| s.is_abandoned())
+                .unwrap_or(false)
+            {
+                break;
+            }
+            if handle.get_webview_window("main").is_none() {
+                break;
+            }
             // 启动页已关闭（安全网强制交换 / 用户退出）则无需再重试
-            if handle.get_webview_window("splash").is_none() {
+            if stop_when_splash_gone && handle.get_webview_window("splash").is_none() {
                 break;
             }
             if url_reachable(&url) {
@@ -2696,6 +2712,49 @@ fn main_window_clear_loading_stub(win: &tauri::WebviewWindow, phase: &str) {
     }
 }
 
+/// 交接完成后本地服务退出时贴在错误页上的占位。
+///
+/// 与启动占位不同，这里不能只说「加载中」——用户看到的是「服务没了，壳还在等
+/// 恢复」。原生标题栏仍由 `show_native_title_bar_while_offline` 借出来，关闭
+/// 入口不会被占位盖住。
+const MAIN_OFFLINE_STUB_JS: &str = r#"
+(function () {
+  function paint() {
+    try {
+      var doc = document;
+      if (!doc || !doc.documentElement || !doc.body) return;
+      if (doc.getElementById('__comfyapp_offline_stub')) return;
+      doc.documentElement.style.background = '#151320';
+      var box = doc.createElement('div');
+      box.id = '__comfyapp_offline_stub';
+      box.style.cssText =
+        'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;' +
+        'justify-content:center;flex-direction:column;gap:12px;background:#151320;' +
+        'color:#E5E5E7;font-family:"Microsoft YaHei",system-ui,sans-serif;font-size:13px;text-align:center;padding:24px';
+      box.innerHTML =
+        '<div style="font-size:15px;font-weight:600;color:#7C5CFC">Comfy APP</div>' +
+        '<div>本地服务已退出，正在等待恢复…</div>' +
+        '<div style="color:#9CA3AF">服务恢复后会自动回到应用界面；也可通过标题栏关闭应用。</div>';
+      doc.body.appendChild(box);
+    } catch (e) {}
+  }
+  paint();
+  try {
+    if (window.__comfyappOfflineStubTimer) clearInterval(window.__comfyappOfflineStubTimer);
+    window.__comfyappOfflineStubTimer = setInterval(paint, 1000);
+  } catch (e) {}
+})();
+"#;
+
+/// 让错误页显示「本地服务已退出，正在等待恢复」而不是 Edge 的 ERR_CONNECTION_REFUSED。
+///
+/// 调用方必须同时恢复原生标题栏：占位只覆盖客户区，标题栏上的关闭按钮仍是出口。
+fn main_window_show_offline_stub(win: &tauri::WebviewWindow) {
+    if let Err(e) = win.eval(MAIN_OFFLINE_STUB_JS) {
+        log::warn!("[ComfyAPP] offline loading stub eval failed: {:?}", e);
+    }
+}
+
 /// 探测主窗 URL 是否已经换成应用地址。
 ///
 /// 判据是 **URL 离开 about:blank**，而不是「匹配某个端口」：把 URL 判据写死成
@@ -3407,10 +3466,26 @@ fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
 /// 可见的关闭出口 —— 只能去任务栏杀进程。此时临时恢复原生装饰：原生标题栏
 /// 自带最小化 / 关闭，窗口可正常关（关窗语义仍走 CloseRequested →
 /// closeKeepTray 那条路，与前端那颗关闭按钮同一出口）。
+fn main_window_geometry_is_degenerate(win: &tauri::WebviewWindow) -> bool {
+    let too_small = win
+        .inner_size()
+        .map(|s| s.width < 800 || s.height < 600)
+        .unwrap_or(true);
+    let offscreen = win
+        .outer_position()
+        .map(|p| p.x < -2000 || p.y < -2000 || p.x > 30000 || p.y > 30000)
+        .unwrap_or(false);
+    too_small || offscreen
+}
+
 fn show_native_title_bar_while_offline(win: &tauri::WebviewWindow, why: &str) {
     match win.set_decorations(true) {
         Ok(_) => log::warn!("[ComfyAPP] 已恢复原生标题栏（{why}）：错误页上也有可点的关闭按钮"),
         Err(e) => log::warn!("[ComfyAPP] 恢复原生标题栏失败（{why}）: {e:?}"),
+    }
+    if main_window_geometry_is_degenerate(win) {
+        log::warn!("[ComfyAPP] 错误态主窗几何异常，恢复上次保存的位置 / 尺寸");
+        apply_saved_main_window_state(win);
     }
 }
 
@@ -3448,6 +3523,8 @@ fn on_main_page_finished(handle: &tauri::AppHandle, url: tauri::Url) {
                 restore_custom_title_bar(&main, "应用页面已恢复可达");
             } else {
                 show_native_title_bar_while_offline(&main, "交接后页面不可达（内嵌错误页）");
+                main_window_show_offline_stub(&main);
+                spawn_renavigate(handle.clone(), url.clone(), false);
             }
         }
         log::debug!("[ComfyAPP] window handover already done, ignoring page load");
@@ -3472,7 +3549,7 @@ fn on_main_page_finished(handle: &tauri::AppHandle, url: tauri::Url) {
         log::warn!("[ComfyAPP] swap aborted, app url unreachable: {}", url_str);
         // 页面是内嵌错误页时占位会被导航冲掉：再补一次，直到重导航把真页面带回来
         watch_main_first_paint(handle.clone(), true);
-        spawn_renavigate(handle.clone(), url);
+        spawn_renavigate(handle.clone(), url, true);
         return;
     }
     // 交接的这一刻就把占位清掉，别让它多压一帧真界面；应用侧在根布局挂载时
@@ -4129,6 +4206,40 @@ mod window_startup_tests {
         assert!(
             navigate.contains("show_native_title_bar_while_offline"),
             "安全网强制交换前也要借原生标题栏（主窗可能停在错误页）：{navigate}"
+        );
+    }
+
+    /// 交接后本地服务退出时，不能只把 Edge 错误页顶给用户（ISSUE #6341）。
+    ///
+    /// 现场读数：活窗曾落到 `158x26` 且位于屏幕外，同时主窗反复 Finished 到
+    /// 不可达 URL。判据钉三件事：错误态要修窗口几何、要显示可理解的离线占位、
+    /// 要启动不依赖启动页存在的重导航循环。
+    #[test]
+    fn service_exit_after_handover_keeps_window_usable_and_retries() {
+        let offline = fn_body("fn show_native_title_bar_while_offline");
+        assert!(
+            offline.contains("main_window_geometry_is_degenerate")
+                && offline.contains("apply_saved_main_window_state"),
+            "错误态主窗几何异常时必须恢复上次保存的位置 / 尺寸：{offline}"
+        );
+
+        let finished = fn_body("fn on_main_page_finished");
+        assert!(
+            finished.contains("main_window_show_offline_stub")
+                && finished.contains("spawn_renavigate(handle.clone(), url.clone(), false)"),
+            "交接后页面不可达时必须显示离线占位并进入重导航循环：{finished}"
+        );
+
+        let stub = fn_body("fn main_window_show_offline_stub");
+        assert!(
+            stub.contains("MAIN_OFFLINE_STUB_JS"),
+            "离线占位必须有独立 JS，不能只复用「Application is loading」：{stub}"
+        );
+
+        let renavigate = fn_body("fn spawn_renavigate");
+        assert!(
+            renavigate.contains("stop_when_splash_gone"),
+            "重导航循环必须区分启动期与交接后，交接后不能因 splash 已关而立刻退出：{renavigate}"
         );
     }
 
