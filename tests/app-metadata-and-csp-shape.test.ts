@@ -14,6 +14,18 @@ const modelsPage = readFileSync(
   path.join(root, "src", "app", "(main)", "models", "page.tsx"),
   "utf8",
 );
+const settingsLayout = readFileSync(
+  path.join(root, "src", "app", "(main)", "settings", "layout.tsx"),
+  "utf8",
+);
+const workshopLayout = readFileSync(
+  path.join(root, "src", "app", "(main)", "workshop", "layout.tsx"),
+  "utf8",
+);
+const workspaceLayout = readFileSync(
+  path.join(root, "src", "app", "workspace", "layout.tsx"),
+  "utf8",
+);
 
 /** 取某个导出对象字面量的正文（`export const x … = { … }` 那一段）。 */
 function exportedObjectBody(source: string, exportName: string): string {
@@ -62,6 +74,21 @@ describe("根布局的窗口元数据不再是脚手架残留", () => {
     expect(body, "models 页里找不到 metadata 导出").toBeTruthy();
     expect(body).toContain('title: "模型库"');
     expect(body, "models 页自带品牌后又会被根 template 补一遍，标题会重复").not.toContain(
+      "Comfy-APP",
+    );
+  });
+
+  /* client 页面不能导出 metadata：三条路由各由一个 server layout 补本页标题，
+   * 品牌仍由根 template 统一补（#6297）。 */
+  it.for([
+    [settingsLayout, "设置"],
+    [workshopLayout, "工坊"],
+    [workspaceLayout, "工作台"],
+  ] as const)("client 页面的 server layout 只声明本页标题（%s）", ([source, title]) => {
+    const body = exportedObjectBody(source, "metadata");
+    expect(body, "layout 里找不到 metadata 导出").toBeTruthy();
+    expect(body).toContain(`title: "${title}"`);
+    expect(body, "layout 自带品牌后又会被根 template 补一遍，标题会重复").not.toContain(
       "Comfy-APP",
     );
   });
