@@ -256,9 +256,9 @@
  *                                              #   补 `提单人:` 标签 → 独立 get-issue 回读；
  *                                              #   标题与正文是判断，脚本不代写
  *   pnpm ship --comment 2719 --body-file .git/comment.md
- *                                              # 往已有单子补一条读数：post-issue-comment（正文文件 +
- *                                              #   开头署名）→ 独立 list-issue-comments 逐字回读；
- *                                              #   正文只从文件来（`--issue-body-file` 是建单那格）
+ *                                              # 往已有单子 / PR 补一条读数（号自动路由，ISSUE #6360）：
+ *                                              #   先 post-issue-comment，404 再 post-pull-comment；回读跟着路由切；
+ *                                              #   失败读数带平台 errcode / errmsg；正文只从文件来
  *   pnpm ship --pr-body-file .git/pr.md        # 建 PR 时把这份正文注入到自动事实段**之前**
  *                                              #   （碎片清单 + diffstat 在后，用分隔线隔开）；
  *                                              #   复用已有 PR 时**整篇更新**（给了就覆盖、不给完全不动）；
