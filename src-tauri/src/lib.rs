@@ -2691,6 +2691,27 @@ const MAIN_LOADING_STUB_JS: &str = r#"
 })();
 "#;
 
+/// 让**应用自己**清掉注入的加载占位。
+///
+/// 注入的开头开了一个每 400ms 重新贴一次占位的定时器（内嵌错误页会换掉整个
+/// DOM），它属于**被注入的那次导航**；应用页面加载之后必须把它关掉，否则占位
+/// 会在应用首帧画好之后又盖回来。应用侧无从知道这个定时器的存在（它只认一个
+/// 固定在窗口上的标记），而清理代码只有一行，因此放在前端根布局里——
+/// 判据与调用点见 src/app/layout.tsx 的 clearLaunchLoadingStub。
+fn main_window_clear_loading_stub(win: &tauri::WebviewWindow, phase: &str) {
+    // 清理脚本用 concat! 分组拼出来，避免在源码里出现一行的超长字符串字面量
+    // （可读性差，且编辑器/格式化工具会把行折得看不出结构）。
+    let clear_js = concat!(
+        "try { if (window.__comfyappStubTimer) { ",
+        "clearInterval(window.__comfyappStubTimer); window.__comfyappStubTimer = 0; } ",
+        "var el = document.getElementById('__comfyapp_loading_stub'); ",
+        "if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}",
+    );
+    if let Err(e) = win.eval(clear_js) {
+        log::debug!("[ComfyAPP] clear loading stub failed at {}: {:?}", phase, e);
+    }
+}
+
 /// 交接完成后本地服务退出时贴在错误页上的占位。
 ///
 /// 与启动占位不同，这里不能只说「加载中」——用户看到的是「服务没了，壳还在等
@@ -2724,27 +2745,6 @@ const MAIN_OFFLINE_STUB_JS: &str = r#"
   } catch (e) {}
 })();
 "#;
-
-/// 让**应用自己**清掉注入的加载占位。
-///
-/// 注入的开头开了一个每 400ms 重新贴一次占位的定时器（内嵌错误页会换掉整个
-/// DOM），它属于**被注入的那次导航**；应用页面加载之后必须把它关掉，否则占位
-/// 会在应用首帧画好之后又盖回来。应用侧无从知道这个定时器的存在（它只认一个
-/// 固定在窗口上的标记），而清理代码只有一行，因此放在前端根布局里——
-/// 判据与调用点见 src/app/layout.tsx 的 clearLaunchLoadingStub。
-fn main_window_clear_loading_stub(win: &tauri::WebviewWindow, phase: &str) {
-    // 清理脚本用 concat! 分组拼出来，避免在源码里出现一行的超长字符串字面量
-    // （可读性差，且编辑器/格式化工具会把行折得看不出结构）。
-    let clear_js = concat!(
-        "try { if (window.__comfyappStubTimer) { ",
-        "clearInterval(window.__comfyappStubTimer); window.__comfyappStubTimer = 0; } ",
-        "var el = document.getElementById('__comfyapp_loading_stub'); ",
-        "if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}",
-    );
-    if let Err(e) = win.eval(clear_js) {
-        log::debug!("[ComfyAPP] clear loading stub failed at {}: {:?}", phase, e);
-    }
-}
 
 /// 让错误页显示「本地服务已退出，正在等待恢复」而不是 Edge 的 ERR_CONNECTION_REFUSED。
 ///
