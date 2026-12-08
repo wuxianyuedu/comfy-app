@@ -26,7 +26,7 @@ import { DetailBody, TabContentLoading } from "./sections/DetailBody";
 import { DetailHeader } from "./sections/DetailHeader";
 import { WorkflowNotesTab } from "./sections/WorkflowNotesTab";
 import { WorkflowDiffTab } from "./sections/WorkflowDiffTab";
-import { useWorkflowDiff } from "./hooks/use-workflow-diff";
+import { resolveDiffDiskDirty, useWorkflowDiff } from "./hooks/use-workflow-diff";
 import { requestModelTestOpen } from "~/lib/workflow/model-test-open";
 
 /** Tabs 的值来自 `DETAIL_TABS` 的 key；集合外的值忽略。 */
@@ -103,8 +103,10 @@ export function WorkflowLibraryDetailView({
   /* 在线工作流的「从 JSON 更新」（#4377）：弹窗开关 + 提交 / 断线报告。 */
   const updateJson = useWorkflowUpdateFromJson();
   const [updateJsonOpen, setUpdateJsonOpen] = useState(false);
-  /* 对比页签（ISSUE #5339）：差异由服务端纯函数算好，这里只取稀疏结果。 */
-  const diff = useWorkflowDiff(workflow?.id ?? "");
+  /* 对比页签（ISSUE #5339）：差异由服务端纯函数算好，这里只取稀疏结果。
+   * `dirty` 同时喂给取数层（#6354）：同步成功后 dirty 翻回 false，对比页签要据此
+   * 把「磁盘当前内容（未同步）」这枚 chip 收回去、并把过期读数说清楚。 */
+  const diff = useWorkflowDiff(workflow?.id ?? "", dirty);
 
   /* #4463：断线报告属于「那一次更新」，不属于工作流 —— 切换选中工作流时
    * 清掉上一条的报告，B 的弹窗不再一打开就显示 A 的断线清单。 */
@@ -341,12 +343,13 @@ export function WorkflowLibraryDetailView({
           <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" value="diff">
             <WorkflowDiffTab
               diff={diff.diff?.diff}
-              diskDirty={dirty}
+              diskDirty={resolveDiffDiskDirty(dirty, diff.targetId)}
               diskNote={diff.diff?.diskNote}
               error={diff.error}
               fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
               onTargetChange={diff.setTargetId}
+              stale={diff.stale}
               target={diff.diff?.target}
               variants={diff.variants}
             />
