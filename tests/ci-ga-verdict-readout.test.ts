@@ -10,12 +10,15 @@
  *   ⑤ 明确判红时补「错误日志怎么取」的只读指针（绿 / 没判过 / --json 都不给）；
  *   ⑥ **别的 sha 的旧回调不入账**（ISSUE #6240）：那条 context 集合是按
  *      sha 分会话的，「后写覆盖前写」只在**同一跑**里成立 —— 证据不对的那几条既不
- *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过。
+ *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过；
+ *   ⑦ **判红时念得出「这条红是谁的」**（ISSUE #6369）：context / 回调 build /
+ *     绑的 sha / 写入时刻都从手上已有的读数里取，读者不必再翻另一张单子的日志。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  attributionLines,
   belongsToOtherRun,
   DEFAULT_BUDGET_MS,
   errorLogsHint,
@@ -748,5 +751,107 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     const all = lines.join("\n");
     expect(all).toContain("归属：回调构建列表取不到");
     expect(all).not.toContain("不入账");
+  });
+});
+
+describe("判红时念得出「这条红是谁的」（ISSUE #6369）", () => {
+  const MERGE_SHA = "765a0613aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  /** 一条带完整身份读数的本族 status（`target_url` 指向那笔回调 build 的日志页）。 */
+  const row = (over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    description: "failure [2m42s]",
+    state: "failure",
+    target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-4lm-1k9b0sjh2#001",
+    updated_at: "2026-12-08T14:52:23Z",
+    ...over,
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("解析器把身份读数一起交出来（sn / 绑的 sha / 写入时刻）", () => {
+    const status = readCallbackStatus({ data: [row()] }, { sha: MERGE_SHA });
+    expect(status.sn).toBe("cnb-4lm-1k9b0sjh2");
+    expect(status.updatedAt).toBe("2026-12-08T14:52:23Z");
+    expect(status.context).toBe(`${STATUS_PREFIX}/pipeline-1(GA 判决回调)`);
+    /* 没给归属表 ⇒ sha 认不出（空串），但 sn 与写入时刻照样在。 */
+    expect(status.sha).toBe("");
+  });
+
+  it("归属表给得出 sha ⇒ 读数里带上「是不是本跑」", () => {
+    const owners = new Map([["cnb-4lm-1k9b0sjh2", MERGE_SHA]]);
+    const lines = attributionLines(
+      readCallbackStatus({ data: [row()] }, { sha: MERGE_SHA }, owners),
+      MERGE_SHA,
+    ).join("\n");
+    expect(lines).toContain("回调 build=cnb-4lm-1k9b0sjh2");
+    expect(lines).toContain("绑 sha=765a0613");
+    expect(lines).toContain("写入 2026-12-08T14:52:23Z");
+    expect(lines).toContain("· 本跑");
+  });
+
+  it("绑的 sha 认得出时，读数自己说「是不是本跑」（不让读者去猜）", () => {
+    /* `readCallbackStatus` 拿到归属表后会先把「不是本跑」的那几条筛进 `others`
+     * （#6240），所以「不同源」在解析器那一层表现为 `present=false` —— 这是既有
+     * 归属链的读数，本组用例不重造它。`attributionLines` 自己那一句「不是本跑」
+     * 覆盖的是另一档：**本跑那一笔认不出绑的 sha**（定向查没答）而调用方带着
+     * 别的 sha 去问的情形。 */
+    const status = readCallbackStatus({ data: [row()] }, { sha: MERGE_SHA }, new Map());
+    const other = `029f716a${"b".repeat(32)}`;
+    const lines = attributionLines({ ...status, sha: other }, MERGE_SHA).join("\n");
+    expect(lines).toContain("绑 sha=029f716a");
+    expect(lines).toContain("不是本跑");
+    /* 认不出（空 sha）⇒ 明写「归属不可判」，不冒充本跑也不冒充别人。 */
+    expect(attributionLines({ ...status, sha: "" }, MERGE_SHA).join("\n")).toContain("归属不可判");
+  });
+
+  it("没东西可念时不出空壳行（缺席不是一条读数）", () => {
+    expect(attributionLines({}, MERGE_SHA)).toEqual([]);
+    expect(attributionLines({ context: "", sha: "", sn: "", updatedAt: "" }, "")).toEqual([]);
+  });
+
+  it("主流程判红 ⇒ 归属读数与取日志指针一起念出来", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6365", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [row()] }),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    expect(all).toContain(`这条读数属于：context=${STATUS_PREFIX}`);
+    expect(all).toContain("回调 build=cnb-4lm-1k9b0sjh2");
+    expect(all).toContain("pnpm ship --gh-logs pr:6365");
+  });
+
+  it("--json 仍只给一行机器读数：归属散文不掺进去", async () => {
+    /* 归属链自己的读数是**日志**、不是结论行：`--json` 的契约（一行机器读数）由上面
+     * 那组老用例守着，这里只判「新加的归属散文没有被塞进机器读数那一行」。 */
+    const lines: string[] = [];
+    await main({
+      argv: [
+        "--pr",
+        "6365",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--json",
+        /* 取证那一跳会自己打「归户证据缺席」一行（它不是机器读数，但也不是本组要判
+         * 的东西）；`--json` 的契约由上面那组老用例守着，这里只看归属散文没掺进去。 */
+        "--skip-evidence",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [row()] }),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    const machine = lines.filter((line) => line.trimStart().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(() => {
+      JSON.parse(machine[0] ?? "");
+    }).not.toThrow();
+    expect(lines.join("\n")).not.toContain("这条读数属于");
   });
 });

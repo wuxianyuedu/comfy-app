@@ -221,7 +221,7 @@ export function belongsToOtherRun(owner, run) {
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
  * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha（缺省 = 不按归属筛）
  * @param {Map<string, string>} [owners] 构建号 → 那笔回调 build 绑的 sha
- * @returns {{present: boolean, state: string, context: string, others: Array<{context: string, state: string, sha: string, sn: string}>}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>}}
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map()) {
   const data = field(payload, "data");
@@ -267,14 +267,25 @@ export function readCallbackStatus(payload, run = {}, owners = new Map()) {
       }
     }
   }
+  /* 本跑那一笔的**身份读数**（#6369）：判红时「这条红是谁的」此前只能翻另一张单子的
+   * 日志才拿得到 —— status 项自己带着 context / target_url / updated_at，那串 sn 还
+   * 能回查到它绑的 sha。于是把「我读到的是哪一条」一并交出去，判红那一行就能自己说清。
+   * 取不到（`latest` 缺席）时一律空串：认不出不是判据，只是读数缺席。 */
+  const latestSn = latest === undefined ? "" : snOfTargetUrl(field(latest, "target_url"));
   return {
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     others,
     present: latest !== undefined,
+    sha: latestSn === "" ? "" : (owners.get(latestSn) ?? ""),
+    sn: latestSn,
     state:
       latest === undefined
         ? ""
         : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    updatedAt:
+      latest === undefined
+        ? ""
+        : String(field(latest, "updated_at") ?? field(latest, "created_at") ?? ""),
   };
 }
 
@@ -465,6 +476,46 @@ export function verdictFromStatus(status) {
     return CODE.FAIL;
   }
   return CODE.NO_FACT;
+}
+
+/**
+ * 本条读数**归属于谁**（ISSUE #6369）：判红 / 判绿那一行后面补的身份读数。
+ *
+ * 这一格的读数此前只有一句 `state=failure ⇒ 红`：红的时候读者拿不到「这条 status
+ * 属于哪笔回调、绑的是哪个 sha、什么时候写的」—— 于是 #6365 现场只能翻另一张单子的
+ * 日志才知道「那是 #6367 的 failure」。而这三件读数**本来就在手上**：`context` 与
+ * `updated_at` 是 status 项自带的，`target_url` 的那串 sn 还能回查到它绑的 sha
+ * （{@link readCallbackOwners} 已经查过一轮）。
+ *
+ * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
+ *
+ * @param {{context?: string, sn?: string, sha?: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
+ */
+export function attributionLines(status, mergeSha) {
+  const sn = String(status?.sn ?? "");
+  const sha = String(status?.sha ?? "");
+  const context = String(status?.context ?? "");
+  const updatedAt = String(status?.updatedAt ?? "");
+  if (sn === "" && sha === "" && context === "") {
+    return [];
+  }
+  const mine = String(mergeSha ?? "")
+    .trim()
+    .toLowerCase();
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const relation =
+    sha === "" || mine === ""
+      ? "(归属不可判：缺 sha 读数)"
+      : sha.toLowerCase() === mine
+        ? "本跑"
+        : "**不是本跑**";
+  return [
+    `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
+      `绑 sha=${short(sha)}${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
+  ];
 }
 
 /**
@@ -722,6 +773,13 @@ export async function main(io = {}) {
               })
             : line,
         );
+      }
+      /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
+       * 归谁」的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
+      if (!json) {
+        for (const attrib of attributionLines(status, mergeSha)) {
+          log(attrib);
+        }
       }
       if (!json && code === CODE.FAIL) {
         for (const hint of errorLogsHint(pr)) {

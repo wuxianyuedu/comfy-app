@@ -2185,6 +2185,21 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     for (const state of ["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]) {
       expect(script, `target_check 少了 \`${state}\` 这一档`).toContain(`target=${state}`);
     }
+    /* #6369：同源校验必须**承重**，不能只打印。`pr_check` 那一半是 #6365 现场的
+     * 缺格 —— `sha_check` 分不开「#6365 的回调」与「#6365 接到 #6367 的回调」
+     * （回调绑的 sha 就是它自己那条 build 的 sha，本来就 match）。 */
+    expect(script).toContain("${CNB_PULL_REQUEST_IID:-}");
+    expect(script).toContain("pr_check=");
+    for (const state of ["match", "mismatch"]) {
+      expect(script, `pr_check 少了 \`${state}\` 这一档`).toContain(`${state}`);
+    }
+    expect(script).toContain("callback not of this run:");
+    expect(script).toContain("wait for this run's callback");
+    /* 不同源那条出口必须是 2（没结论），不是 1（红）—— 折红等于拿别人的失败拦本
+     * PR 的合，折绿则是更坏的放行。这条不变式由 `tests/ci-ga-verdict-judge.test.ts`
+     * 拿同一批输入跑两份实现逐行对拍，这里只钉住「那段出口在脚本里」。 */
+    const mismatchExit = script.slice(script.indexOf('if [ -n "$other" ]'));
+    expect(mismatchExit.slice(0, mismatchExit.indexOf("fi") + 2)).toContain("exit 2");
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
     /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
