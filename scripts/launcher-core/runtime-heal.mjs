@@ -45,7 +45,7 @@ export const DEV_EXIT_HEAL_MAX = 3;
  * 先复用调用方注入的轻量重启动作。启动期 `endLaunch` 还没接线时只交回 null，
  * 让既有启动失败链路继续负责。
  *
- * @param {{log:(m:string,l?:string)=>void, mode:string, restart:(detail:string)=>Promise<void>, endLaunch:(code:number|null)=>void, hasEndLaunch:()=>boolean, cooldownMs?:number, maxHeals?:number}} ctx
+ * @param {{log:(m:string,l?:import("./log.mjs").LogLevel)=>void, mode:string, restart:(detail:string)=>Promise<void>, endLaunch:(code:number|null)=>void, hasEndLaunch:()=>boolean, cooldownMs?:number, maxHeals?:number}} ctx
  * @returns {(code:number|null)=>Promise<void>}
  */
 export function createDevExitHealListener({
