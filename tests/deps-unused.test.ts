@@ -145,7 +145,7 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
   it("package.json 暴露 pnpm deps:unused，且 knip 固定版本非 latest", () => {
     const pkg = readPackageJson("package.json");
     expect(pkg.scripts["deps:unused"]).toBe(
-      "knip --include files,dependencies,unlisted --no-exit-code",
+      "node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code",
     );
     expect(pkg.devDependencies.knip).toBe("6.49.0");
     expect(pkg.devDependencies.knip).not.toMatch(/^\^/);
@@ -161,6 +161,16 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(script).not.toContain("--fix");
     expect(script).not.toContain("--allow-remove-files");
     expect(script).not.toContain("--fix-type");
+  });
+
+  it("跨平台外壳注入 SKIP_ENV_VALIDATION，且不经 shell 起本地 knip", () => {
+    const wrapper = read("scripts/devtools/deps-unused.mjs");
+    // knip 把 next.config.js 当入口加载会触发 src/env.js 校验；仓库既有口径是注入这枚旗标
+    expect(wrapper).toContain('SKIP_ENV_VALIDATION: process.env.SKIP_ENV_VALIDATION ?? "1"');
+    // knip 6 的 exports 不暴露 package.json ⇒ 问垫片名字，而不是按包名正推（§12.18 复用）
+    expect(wrapper).toContain('resolveBinEntryByName("knip"');
+    expect(wrapper).not.toContain("shell: true");
+    expect(wrapper).not.toContain("--fix");
   });
 
   it("knip.json 入口齐全、忽略生成物/构建产物，不隐藏 shadcn", () => {
@@ -195,8 +205,18 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
       expect(ignore).toContain(ignored);
     }
 
-    // shadcn 不隐藏：它的「同域消费/barrel 不误报」靠 knip 入口，不靠 ignoreDependencies 掩盖
+    // 字符串路径入口：运行期由 esbuild / vitest 按路径加载，knip 沿静态图看不到
+    expect(entry).toContain("src/server/codefilm/three-page-script.ts");
+    expect(entry).toContain("tests/stubs/server-only.ts");
+    // 架构锚点：被用例按文本断言而非 import 消费，不是活入口也不是死文件
+    expect(ignore).toContain("src/lib/core/index.ts");
+
+    // 配置键 / 动态路径消费方（oxlint settings、a11y 规则表、typedoc bin 路径）
     const ignoredDeps = [...(knip.ignoreDependencies ?? []), ...(ws.ignoreDependencies ?? [])];
+    for (const dep of ["eslint-import-resolver-oxc", "eslint-plugin-jsx-a11y", "typedoc"]) {
+      expect(ignoredDeps).toContain(dep);
+    }
+    // shadcn 不隐藏：它的「同域消费/barrel 不误报」靠 knip 入口，不靠 ignoreDependencies 掩盖
     expect(ignoredDeps).not.toContain("shadcn");
   });
 
