@@ -17,6 +17,20 @@ export function sessionMockBoundary() {
 }
 
 /**
+ * `next/server` 的 `connection()` 替身（ISSUE #6334）：Cache Components 下路由用
+ * `await connection()` 声明「这一跳必须等真实请求」。单测直接调用 Route Handler 时
+ * 没有请求上下文，真实现会抛；只替掉这一枚，`NextResponse` 等出口原样保留。
+ *
+ * @param actual `importOriginal()` 的结果（调用点传入，避免在替身里再 import 一次）
+ */
+export function nextServerConnectionMockBoundary(actual: unknown) {
+  return {
+    ...(typeof actual === "object" && actual !== null ? actual : {}),
+    connection: vi.fn(() => Promise.resolve(undefined)),
+  };
+}
+
+/**
  * 日志静音：`logger` 换成四只空函数，**其余出口原样保留**
  * （`importOriginal` 的结果由调用点传进来 —— 在替身里再 import 一次被测模块
  * 拿到的就是这份 mock 自己，那是自引用，不是「原始实现」）。

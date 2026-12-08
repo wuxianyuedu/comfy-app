@@ -2,14 +2,14 @@
 // 必须对源码改动敏感（本项目最常见的是「边改边看、还没提交」），同时对读不到
 // 的文件保持稳定（不制造假变化）。
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
 import { GET } from "./route";
 
 async function buildId(): Promise<string> {
-  const res = GET();
+  const res = await GET();
   expect(res.headers.get("Cache-Control")).toBe("no-store");
   const raw: unknown = await res.json();
   if (!isRecord(raw)) {
@@ -22,6 +22,13 @@ async function buildId(): Promise<string> {
   }
   return buildId;
 }
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
+});
 
 describe("GET /api/dev/build-id", () => {
   it("同一进程内连续读取稳定（不会自己抖出假变化）", async () => {

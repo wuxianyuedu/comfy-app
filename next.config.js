@@ -106,6 +106,12 @@ const config = {
   // Next 16 稳定键（#6324）：Link / router.push 的内部路由按生成的路由表做编译期校验。
   // 路由类型由 `next typegen` 生成到 .next/types（pnpm typecheck 前置，干净检出也有）。
   typedRoutes: true,
+  // Cache Components（#6334）：Next 16 官方推荐档。`cacheComponents` 统一接管 PPR /
+  // `use cache` / `dynamicIO`；`partialPrefetching` 必须显式打开（官方文档要求），
+  // 否则构建会警告。开启后路由段 `runtime` 配置不可再用，动态数据必须落在
+  // `<Suspense>` 边界内或 `use cache` 函数里 —— 迁移口径见 docs/standards/launch-and-build.md。
+  cacheComponents: true,
+  partialPrefetching: true,
   /* esbuild（codefilm 的 three 场景渲染用它做 bundle）是**服务端外部包**：
    * 它带原生可执行件（@esbuild/win32-x64/esbuild.exe 与 README.md 等非代码文件），
    * Turbopack 把它拉进模块图会报 "Unknown module type"（esbuild.exe / README.md），

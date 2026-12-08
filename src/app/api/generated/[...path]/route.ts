@@ -24,9 +24,6 @@ const SHARED_HEADERS = {
   "Accept-Ranges": "bytes",
 } as const;
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** Node 的 stream/web 与 DOM 的 ReadableStream 类型在 BYOB reader 上不兼容，
  * 运行时是同一个 Web 流规范对象 —— 用结构守卫代替不安全断言。 */
 function isWebReadableStream(value: unknown): value is ReadableStream<Uint8Array> {
