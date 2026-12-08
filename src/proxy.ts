@@ -23,8 +23,10 @@ import { NextResponse, type NextRequest } from "next/server";
  * 文件位置：必须在 `src/` 下与 `app/` 同级。放到 `app/` 里 Next 不会当成 proxy
  * 加载，只会静默失效——构建期不报错，真到要拦请求时才发现「根本没跑」。
  *
- * `sentry.edge.config.ts` 注释里写的「middleware 等 Edge 环境」即指本文件：
- * proxy 是 Edge runtime 的入口（`src/instrumentation.ts` 按 NEXT_RUNTIME 动态引入）。
+ * **运行时**：Next 16 起 proxy 默认、且只支持 **Node.js runtime**（`runtime` 段配置在
+ * proxy 里会直接报错），本仓也没有任何 Edge 路由。所以本文件由
+ * `src/instrumentation.ts` 的 `NEXT_RUNTIME === "nodejs"` 分支里的
+ * `sentry.server.config.ts` 覆盖；`sentry.edge.config.ts` 已随「无 Edge 消费者」删除。
  */
 
 /** 历史产物前缀：旧数据里那种「不带 `api/` 的产物 URL」的形状。 */
