@@ -141,35 +141,25 @@ const config = {
      * 它记录 App Router 请求在开发期的分段耗时（编译 / RSC / 数据），
      * 不改变生产产物；关掉即回到 16.4 行为。 */
     requestInsights: IS_DEV,
-    // ⚠️ Turbopack dev 持久缓存必须关闭（Next 16.4.3 默认 true，config-shared.js L293）。
-    // 为什么：16.4 起持久缓存跨会话存活 + turbopack-subscribe 的 hmrVersion 校验
-    // （上游 #97966 引入）组合出「整页 reload 死循环」——每次页面加载，主 client 入口
-    // 的 chunk list 首条消息是 restart，经 subscribeToClientHmrEvents 推送后
-    // clientHmrVersion 自增；页面随后发出的 turbopack-subscribe 携带构建时刻的旧版本，
-    // 服务端判 mismatch 直接回 RELOAD_PAGE（hot-reloader-turbopack.js 的
-    // turbopack-subscribe 分支），客户端静默 window.location.reload()。新页面自己的
-    // 路由请求又 bump 版本 → 下一轮订阅再次过期 → 无限循环。现场特征：整页每 ~2.3s
-    // 重载一次（dev server 每 cycle 打一条 GET /workspace 200 + ✓ Compiled）、浏览器
-    // console 零报错、无 CSP/ChunkLoadError，任务栏图标随 on_page_load 反复闪烁
-    // （CNB issue #3559「启动后界面不断切换」的真实根因）。
-    // 上游复现与记录：vercel/next.js #100267（16.4.1 起，16.3.8 不复现；
-    // 「plain restart on a cache the previous session had just built looped 3 of 3」
-    // —— 与本项目每次启动都命中上一次会话留下的 .next/dev/cache 的场景一致）。
-    // 官方记录的规避手段就是关掉它（issue 原文：the loop goes away if you …
-    // set experimental.turbopackFileSystemCacheForDev: false）。
-    // 代价：放弃 dev 暖启动的编译缓存（冷启动变慢）；等上游修复（跟踪 #100267）
-    // 后删掉这一行即可回退。
-    //
-    // 想量一次「这个缓存到底值多少」⇒ `COMFY_TURBOPACK_DEV_CACHE=1 pnpm dev` 临时打开
-    // 它（#3943 的第二档，与默认档同一份代码、只差这一格）。**三条边界**：
-    //   · 只认 `"1"` 这一个值，别的一律按关闭处理 —— 回滚循环的代价是一整场调试，
-    //     而「写错一个值 ⇒ 悄悄进另一档」正是这种代价最不该有的来源；
-    //   · **每轮都要重读这一行**：它开的是「上层已经判定有风险的档」，所以启动器
-    //     会在启动日志里念一行 `⚠`（`[dev] Turbopack dev 持久缓存已显式打开`），
-    //     不许安静地跑在风险档上（口径同「降档必须被读出来」，§13.5.25）；
-    //   · 上游 #100267 修好之后**删掉整条分叉**（连同下面那行注释与 `tests/`
-    //     里钉它的那条断言），不是把默认值改成 true。
-    turbopackFileSystemCacheForDev: process.env.COMFY_TURBOPACK_DEV_CACHE === "1",
+    /* Turbopack dev 持久缓存：**观察期默认开启**（ISSUE #6309）。
+     *
+     * 背景（#3559 / 上游 vercel/next.js #100267）：16.4 起持久缓存跨会话存活 +
+     * turbopack-subscribe 的 hmrVersion 校验（上游 #97966）组合出「整页 reload 死循环」——
+     * 每次页面加载主 client 入口的 chunk list 首条是 restart，clientHmrVersion 被推高；
+     * 页面随后发出的 turbopack-subscribe 携带构建时刻的旧版本，服务端判 mismatch 直接回
+     * RELOAD_PAGE，客户端静默 window.location.reload()。现场：整页每 ~2.3s 重载一次
+     * （dev server 每 cycle 打一条 GET /workspace 200 + ✓ Compiled）、console 零报错。
+     *
+     * 为什么现在默认开：16.5 的自动磁盘缓存清理（GC）只在持久缓存开启时才有意义；本仓
+     * 此前默认关、等于这项新能力完全没用上。上游 #100267 仍未关闭，所以这不是「已修」的
+     * 结论，而是**带一键回退的观察期**：
+     *   · 关：`COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev`（只认 `"0"` 关，其余默认开）；
+     *   · 遇整页反复重载：`pnpm dev:cache:report --post` 把版本 / 分支 / HEAD / 最近
+     *     nextjs 日志尾部评论到 ISSUE #6309，作为频率账；
+     *   · 若多个开发者 / 多次检出稳定复现（一周 ≥3 个独立报告），再回退默认值并恢复
+     *     #3559 的原处置；没有报告前不预先判死。
+     * 启动器 `scripts/dev.mjs` 会念一行观察期提示（含回退与上报入口）。 */
+    turbopackFileSystemCacheForDev: process.env.COMFY_TURBOPACK_DEV_CACHE !== "0",
     // #2542 第一格：Turbopack 插件运行时从默认的 childProcesses 换成 workerThreads
     // （Next 16.4.3 config-shared.d.ts L691：'workerThreads' | 'childProcesses' |
     // 'forceWorkerThreads'，默认 childProcesses）。动机是子进程冷启开销：每个插件
