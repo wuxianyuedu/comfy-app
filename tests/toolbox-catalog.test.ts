@@ -217,4 +217,35 @@ describe("buildToolCatalog：两路来源与平台回退", () => {
       expect(tool?.description.length, id).toBeGreaterThan(10);
     }
   });
+
+  it("真仓库：治理/取证类零参入口在目录里，会写文件的标 danger（#6278）", () => {
+    const catalog = buildToolCatalog(ROOT, {
+      platform: "win32",
+      powershellPath: String.raw`C:\Program Files\PowerShell\7\pwsh.exe`,
+    });
+    const ids = [
+      "script:license:check",
+      "script:sbom:generate",
+      "script:diag:pack",
+      "script:deps:triage",
+      "script:version:set",
+      "script:tw4:scan",
+      "script:theme:scan",
+      "script:ui:primitives:report",
+      "script:code:dup-candidates",
+      "script:doc:toc",
+      "script:check:scripts-types",
+      "script:check:idempotency",
+      "script:check:comment-headers",
+      "script:check:merged-side-loss",
+    ];
+    for (const id of ids) {
+      const tool = findTool(catalog, id);
+      expect(tool, id).toBeTruthy();
+      expect(tool?.description.length, id).toBeGreaterThan(8);
+    }
+    for (const id of ["script:sbom:generate", "script:diag:pack", "script:version:set"]) {
+      expect(findTool(catalog, id)?.danger, id).toBe(true);
+    }
+  });
 });
