@@ -1,7 +1,9 @@
 /**
  * 独立工具台 · HTTP 服务（ISSUE #6219）。
  *
- * 启动：`pnpm toolbox [--port <n>]`（默认端口 0 = 由系统分配，启动后打印 URL）。
+ * 启动：`pnpm toolbox [--port <n>] [--open]`（默认端口 0 = 由系统分配，启动后打印 URL）。
+ * `--open` 只给 Windows 双击入口用：监听成功后经 `openUrlInBrowser` 拉起系统默认浏览器
+ * （参数解析在 `args.ts`，双击入口是 `tools/start/toolbox.ps1`）。
  *
  * ## 它是什么
  *
@@ -30,7 +32,9 @@ import { LOOPBACK_HOST } from "~/lib/endpoints";
 import { parseConsoleLine } from "~/lib/console/console-catalog";
 import { createConsoleRunner } from "~/lib/console/console-run";
 import { MAX_RUN_MS } from "~/lib/console/console-limits";
+import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 
+import { parseToolboxArgs } from "./args";
 import { buildToolCatalog, findTool } from "./catalog";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -214,15 +218,6 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   json(res, 405, { error: "Method not allowed" });
 }
 
-function parsePort(argv: string[]): number {
-  const at = argv.indexOf("--port");
-  if (at === -1) {
-    return 0;
-  }
-  const value = Number.parseInt(argv[at + 1] ?? "", 10);
-  return Number.isInteger(value) && value > 0 && value < 65_536 ? value : 0;
-}
-
 const server = http.createServer((req, res) => {
   void handle(req, res).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
@@ -239,13 +234,19 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const port = parsePort(process.argv.slice(2));
-server.listen(port, LOOPBACK_HOST, () => {
+const options = parseToolboxArgs(process.argv.slice(2));
+server.listen(options.port, LOOPBACK_HOST, () => {
   const address = server.address();
-  const actual = typeof address === "object" && address !== null ? address.port : port;
-  console.log(`${TAG} 工具台已启动：http://${LOOPBACK_HOST}:${String(actual)}/`);
+  const actual = typeof address === "object" && address !== null ? address.port : options.port;
+  const url = `http://${LOOPBACK_HOST}:${String(actual)}/`;
+  console.log(`${TAG} 工具台已启动：${url}`);
   console.log(`${TAG} 目录：${String(catalog.groups.length)} 组 · 平台 ${process.platform}`);
   console.log(`${TAG} 只绑回环；Ctrl+C 结束（会先回收在跑的命令）`);
+  if (options.open) {
+    void openUrlInBrowser(url).then(({ detail, ok }) => {
+      console.log(`${TAG} ${ok ? "已请求系统默认浏览器打开" : `自动打开浏览器失败：${detail}`}`);
+    });
+  }
 });
 
 /** 退出时回收整棵树（与 console 路由的断开语义一致）。 */
