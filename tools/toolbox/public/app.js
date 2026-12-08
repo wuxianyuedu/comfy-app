@@ -5,6 +5,7 @@
 const state = {
   catalog: null,
   selected: null,
+  group: "all",
   controller: null,
   running: false,
   output: "",
@@ -28,11 +29,15 @@ function filteredGroups() {
   if (!state.catalog) {
     return [];
   }
+  const scoped =
+    state.group === "all"
+      ? state.catalog.groups
+      : state.catalog.groups.filter((group) => group.id === state.group);
   const query = $("search").value.trim().toLowerCase();
   if (query === "") {
-    return state.catalog.groups;
+    return scoped;
   }
-  return state.catalog.groups
+  return scoped
     .map((group) => ({
       ...group,
       items: group.items.filter((tool) =>
@@ -43,6 +48,36 @@ function filteredGroups() {
       ),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+/** 分类下拉的唯一渲染处：选项带各分类的工具数，选「全部」回到全量。 */
+function renderGroupFilter() {
+  const select = $("group-filter");
+  select.textContent = "";
+  const all = document.createElement("option");
+  all.value = "all";
+  all.textContent = `全部（${allTools().length}）`;
+  select.append(all);
+  for (const group of state.catalog?.groups ?? []) {
+    const option = document.createElement("option");
+    option.value = group.id;
+    option.textContent = `${group.label}（${group.items.length}）`;
+    select.append(option);
+  }
+  select.value = state.group;
+}
+
+/** 切分类：列表只留该组；当前选中的工具不在新组里就自动选该组第一条。 */
+function selectGroup(id) {
+  state.group = id;
+  renderGroupFilter();
+  const visible = filteredGroups().flatMap((group) => group.items);
+  if (visible.length > 0 && !visible.some((tool) => tool.id === state.selected?.id)) {
+    select(visible[0]);
+  } else {
+    renderList();
+  }
+  $("list").scrollTop = 0;
 }
 
 function badge(text, cls) {
@@ -328,6 +363,7 @@ async function load() {
       throw new Error(`HTTP ${response.status}`);
     }
     state.catalog = await response.json();
+    renderGroupFilter();
     renderList();
     setStatus(`就绪 · ${allTools().length} 个工具 · ${state.catalog.platform}`);
     const first = filteredGroups()[0]?.items[0];
@@ -346,7 +382,15 @@ async function load() {
   }
 }
 
+$("group-filter").addEventListener("change", () => {
+  selectGroup($("group-filter").value);
+});
 $("search").addEventListener("input", () => {
+  /* 搜索按「全仓工具」理解：只要开始输入就回到「全部」，避免当前分类把结果挡掉。 */
+  if ($("search").value.trim() !== "" && state.group !== "all") {
+    state.group = "all";
+    renderGroupFilter();
+  }
   renderList();
 });
 $("run").addEventListener("click", () => {
