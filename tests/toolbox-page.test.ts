@@ -1,0 +1,218 @@
+// @vitest-environment happy-dom
+/**
+ * 工具台页面 · 分类切换与搜索回归（ISSUE #6310）。
+ *
+ * 页面是手写静态 JS（`tools/toolbox/public/app.js`，不进 tsc），这里用 happy-dom
+ * 挂上真实 `index.html` 的 body、桩掉 `fetch("/api/tools")`，再原生 import 页面脚本，
+ * 断言「切分类只显示该组」「当前工具不在新组时自动选第一条」「搜索自动回到全部」。
+ *
+ * 页面脚本用**带 query 的原生 import** 加载（不经 Vite 分析，也不拉进 tsc 的
+ * `.ts` 程序图）：每次 mount 换个 query，避免 ESM 缓存把上一份 DOM 的状态带进来。
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const ROOT = process.cwd();
+const INDEX = join(ROOT, "tools", "toolbox", "public", "index.html");
+const APP = pathToFileURL(join(ROOT, "tools", "toolbox", "public", "app.js"));
+let mountCase = 0;
+
+const CATALOG = {
+  generatedAt: "2026-12-08T00:00:00.000Z",
+  platform: "win32",
+  groups: [
+    {
+      id: "script:design",
+      label: "设计审计",
+      hint: "设计审计的提示",
+      items: [
+        tool("design:audit", "design:audit", "设计审计"),
+        tool("design:audit:render", "design:audit:render", "设计审计"),
+      ],
+    },
+    {
+      id: "script:quality",
+      label: "质量门禁",
+      hint: "质量门禁的提示",
+      items: [
+        tool("check:toolchain", "check:toolchain", "质量门禁"),
+        tool("lint", "lint", "质量门禁"),
+      ],
+    },
+  ],
+};
+
+function tool(id: string, label: string, groupLabel: string): Record<string, unknown> {
+  return {
+    id,
+    label,
+    description: `${label} 的说明`,
+    command: `pnpm run ${label}`,
+    groupId: "g",
+    groupLabel,
+    kind: "script",
+    platform: "all",
+    danger: false,
+    longRunning: false,
+    source: `package.json#scripts.${label}`,
+  };
+}
+
+function bodyOfIndex(): string {
+  const html = readFileSync(INDEX, "utf8");
+  const match = /<body>(?<body>[\s\S]*)<\/body>/u.exec(html);
+  if (!match?.groups?.body) {
+    throw new Error("index.html 里读不到 body");
+  }
+  /* `innerHTML` 里的 <script> 会被 happy-dom 尝试加载（脚本加载被禁用 ⇒ DOMException 噪音）。
+   * 页面脚本本来就在下面用原生 import 单独加载，这里只留 DOM 结构。 */
+  return match.groups.body.replaceAll(/<script[\s\S]*?<\/script>/gu, "");
+}
+
+function need<T>(value: T | null, what: string): T {
+  if (value === null) {
+    throw new Error(`缺少 ${what}`);
+  }
+  return value;
+}
+
+function groupSelect(): HTMLSelectElement {
+  return need(document.querySelector<HTMLSelectElement>("#group-filter"), "#group-filter");
+}
+
+function searchBox(): HTMLInputElement {
+  return need(document.querySelector<HTMLInputElement>("#search"), "#search");
+}
+
+function titles(): Array<string | null> {
+  return [...document.querySelectorAll("#list .group-title")].map((node) => node.textContent);
+}
+
+function itemNames(): Array<string | null> {
+  return [...document.querySelectorAll("#list .item-name")].map((node) => node.textContent);
+}
+
+function item(name: string): HTMLElement | null {
+  return (
+    [...document.querySelectorAll<HTMLElement>("#list .item")].find(
+      (node) => node.querySelector(".item-name")?.textContent === name,
+    ) ?? null
+  );
+}
+
+function sse(events: Array<Record<string, unknown>>): string {
+  return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+}
+
+async function mount(): Promise<void> {
+  vi.resetModules();
+  document.body.innerHTML = bodyOfIndex();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/tools") {
+        return new Response(JSON.stringify(CATALOG), {
+          headers: { "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+      if (url === "/api/run") {
+        return new Response(
+          sse([
+            { type: "start", command: "pnpm run check:toolchain" },
+            { type: "out", text: "第一行输出\n" },
+            { type: "exit", code: 0, durationMs: 1200, killed: false },
+          ]),
+          { headers: { "Content-Type": "text/event-stream" }, status: 200 },
+        );
+      }
+      throw new Error(`没预料到的请求：${url}`);
+    }),
+  );
+  const url = new URL(APP);
+  mountCase += 1;
+  url.searchParams.set("case", String(mountCase));
+  await import(/* @vite-ignore */ url.href);
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll("#group-filter option")).toHaveLength(3);
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.innerHTML = "";
+});
+
+describe("工具台分类切换", () => {
+  it("下拉列出「全部」与各分类计数，默认全部", async () => {
+    await mount();
+    const select = groupSelect();
+    expect(select.value).toBe("all");
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "全部（4）",
+      "设计审计（2）",
+      "质量门禁（2）",
+    ]);
+    expect(titles()).toEqual(["设计审计（2）", "质量门禁（2）"]);
+  });
+
+  it("选分类后只显示该组；当前工具不在新组时自动选该组第一条", async () => {
+    await mount();
+    const select = groupSelect();
+    select.value = "script:quality";
+    select.dispatchEvent(new Event("change"));
+    expect(titles()).toEqual(["质量门禁（2）"]);
+    expect(itemNames()).toEqual(["check:toolchain", "lint"]);
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("check:toolchain");
+
+    select.value = "script:design";
+    select.dispatchEvent(new Event("change"));
+    expect(titles()).toEqual(["设计审计（2）"]);
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("design:audit");
+  });
+
+  it("输入搜索自动回到「全部」，并跨分类命中", async () => {
+    await mount();
+    const select = groupSelect();
+    select.value = "script:design";
+    select.dispatchEvent(new Event("change"));
+    expect(titles()).toEqual(["设计审计（2）"]);
+
+    const search = searchBox();
+    search.value = "lint";
+    search.dispatchEvent(new Event("input"));
+    expect(select.value).toBe("all");
+    expect(titles()).toEqual(["质量门禁（1）"]);
+    expect(itemNames()).toEqual(["lint"]);
+  });
+
+  it("日志跟随工具：跑完切走显示空，切回恢复该工具自己的输出", async () => {
+    await mount();
+    /* 初始选中的是第一条 design:audit；先切到 check:toolchain 再跑，
+     * 才能验证「日志挂在跑它的那个工具上」。 */
+    need(item("check:toolchain"), "check:toolchain 列表项").click();
+    need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
+    await vi.waitFor(() => {
+      expect(need(document.querySelector("#verdict"), "#verdict").textContent).toContain(
+        "完成（退出码 0",
+      );
+    });
+    expect(need(document.querySelector("#output"), "#output").textContent).toContain("第一行输出");
+
+    need(item("design:audit"), "design:audit 列表项").click();
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("design:audit");
+    expect(need(document.querySelector("#output"), "#output").textContent).toBe("");
+    expect(need(document.querySelector<HTMLElement>("#verdict"), "#verdict").hidden).toBe(true);
+
+    need(item("check:toolchain"), "check:toolchain 列表项").click();
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("check:toolchain");
+    expect(need(document.querySelector("#output"), "#output").textContent).toContain("第一行输出");
+    expect(need(document.querySelector("#verdict"), "#verdict").textContent).toContain(
+      "完成（退出码 0",
+    );
+  });
+});

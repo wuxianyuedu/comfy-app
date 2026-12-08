@@ -228,6 +228,12 @@ describe("deps:unused (knip 只读清单，ISSUE #5423)", () => {
     expect(row?.fact.gate).toBe("depsUnused");
     expect(row?.executor ?? "").toContain("pnpm deps:unused");
 
+    // 跨平台外壳本身也登记在按需召唤台账（判据执行者台账的 onDemand 那一格）
+    const wrapper = duties.find((d) => d.id === "deps-unused-wrapper");
+    expect(wrapper).toBeDefined();
+    expect(wrapper?.fact.kind).toBe("on-demand-ledger");
+    expect(wrapper?.fact.script).toBe("deps-unused.mjs");
+
     const qualityGate = read("scripts/gates/quality-gate.mjs");
     expect(qualityGate).toMatch(/depsUnused:\s*\{[\s\S]*?run:\s*false/);
     // 不进每次提交硬闸

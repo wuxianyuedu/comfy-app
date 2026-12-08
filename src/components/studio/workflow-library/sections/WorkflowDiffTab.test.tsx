@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 
 import { WorkflowDiffTab } from "./WorkflowDiffTab";
 
@@ -113,5 +114,72 @@ describe("WorkflowDiffTab 同名变体", () => {
     expect(screen.getByText(/对比文件 · 同名工作流（官方） · \d+ 行/)).toBeInTheDocument();
     expect(screen.getByText(/节点：提示词 v2 #28 · MarkdownNote/)).toBeInTheDocument();
     expect(screen.getByText(/@@ -\d+,\d+ \+\d+,\d+ @@/)).toBeInTheDocument();
+  });
+});
+
+describe("WorkflowDiffTab 磁盘当前内容对比目标（#6314）", () => {
+  it("磁盘行 dirty 时出现「磁盘当前内容（未同步）」chip，点击回传哨兵 id", () => {
+    const onTargetChange = vi.fn();
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        error={null}
+        loading={false}
+        onTargetChange={onTargetChange}
+        target={null}
+        variants={[{ id: "wf-official", name: "同名", source: "official" }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "磁盘当前内容（未同步）" }));
+    expect(onTargetChange).toHaveBeenCalledWith(DISK_CURRENT_TARGET_ID);
+  });
+
+  it("dirty 且没有其他同名版本时，仍出现磁盘 chip（不落到「没有其他版本」空态）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={null}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "磁盘当前内容（未同步）" })).toBeInTheDocument();
+    expect(screen.queryByText(/没有其他同名版本可对比/)).toBeNull();
+  });
+
+  it("非 dirty 时不出现磁盘 chip（官方/云端行没有这条对比轴）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={null}
+        variants={[]}
+      />,
+    );
+    expect(screen.queryByRole("radio", { name: "磁盘当前内容（未同步）" })).toBeNull();
+  });
+
+  it("选中磁盘目标后 diskNote（丢失 / 已一致）如实显示", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        diskNote="磁盘文件已丢失，无法对比当前改动。"
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: DISK_CURRENT_TARGET_ID, name: "磁盘当前内容", source: "disk" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("磁盘文件已丢失，无法对比当前改动。");
+    /* 哨兵目标下不再叠一句通用的「没有可对比的目标」。 */
+    expect(screen.queryByText(/没有可对比的目标/)).toBeNull();
   });
 });

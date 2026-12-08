@@ -26,6 +26,7 @@
     "db:inspect": "node scripts/db/db-inspect.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:log": "node scripts/devtools/dev-log.mjs",
+    "dev:cache:report": "node scripts/devtools/report-dev-cache.mjs",
     "deps:guard": "node scripts/devtools/deps-install-guard.mjs",
     "deps:diff": "node scripts/lockfile/deps-diff.mjs",
     "deps:triage": "node scripts/devtools/deps-triage.mjs",

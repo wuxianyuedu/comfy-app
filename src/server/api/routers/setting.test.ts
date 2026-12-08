@@ -12,6 +12,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const {
   spawnMock,
+  execFileMock,
   probeMock,
   fsState,
   getSettingsMock,
@@ -33,6 +34,20 @@ const {
   studioOpenMock,
 } = vi.hoisted(() => ({
   spawnMock: vi.fn<(command: string, args: Array<string>) => unknown>(),
+  // Windows 分支 `readWindowsDownloadsValue` 会 `execFile("reg.exe", …)` 读注册表；Linux CI
+  // 不走这一支（platform!=="win32"），故 CI 绿、Windows 本地缺这枚导出而红（#6308）。
+  // 桩成「注册表读不到」→ 回调一个 error → readWindowsDownloadsValue 回 null →
+  // resolveDownloadDir 回落默认 `~/Downloads`（与真机 reg 键缺失时同路），Promise 也能落地不挂起。
+  execFileMock: vi.fn<
+    (
+      command: string,
+      args: Array<string>,
+      options: unknown,
+      callback: (error: Error | null, stdout: string, stderr: string) => void,
+    ) => void
+  >((_command, _args, _options, callback) => {
+    callback(new Error("execFile unavailable in test"), "", "");
+  }),
   /** 让「取检出根」那一次 `realpath` 抛错的开关（探针在每次调用开头读它）。 */
   fsState: { failRoot: false },
   probeMock: vi.fn<() => Promise<{ embeddable: boolean; reason: string }>>(() =>
@@ -125,7 +140,7 @@ vi.mock("~/server/db", async () => {
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => null) } },
 }));
-vi.mock("child_process", () => ({ spawn: spawnMock }));
+vi.mock("child_process", () => ({ spawn: spawnMock, execFile: execFileMock }));
 /**
  * `realpathSync` 换成「可指挥的代理」：默认原样转给真实实现，只在打开 `fsState.failRoot` 时让
  * **取检出根那一次**（参数正是 `process.cwd()`）抛错。需要它是因为 `projectScopedProbe()` 的失败
