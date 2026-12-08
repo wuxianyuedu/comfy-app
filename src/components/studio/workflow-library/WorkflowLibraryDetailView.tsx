@@ -28,6 +28,8 @@ import { WorkflowNotesTab } from "./sections/WorkflowNotesTab";
 import { WorkflowDiffTab } from "./sections/WorkflowDiffTab";
 import { resolveDiffDiskDirty, useWorkflowDiff } from "./hooks/use-workflow-diff";
 import { requestModelTestOpen } from "~/lib/workflow/model-test-open";
+import { useWorkflowVersions } from "./hooks/use-workflow-versions";
+import { WorkflowVersionsTab } from "./sections/WorkflowVersionsTab";
 
 /** Tabs 的值来自 `DETAIL_TABS` 的 key；集合外的值忽略。 */
 function isDetailTab(value: unknown): value is DetailTab {
@@ -107,6 +109,8 @@ export function WorkflowLibraryDetailView({
    * `dirty` 同时喂给取数层（#6354）：同步成功后 dirty 翻回 false，对比页签要据此
    * 把「磁盘当前内容（未同步）」这枚 chip 收回去、并把过期读数说清楚。 */
   const diff = useWorkflowDiff(workflow?.id ?? "", dirty);
+  /* 历史版本页签（#6355）：清单 / 还原 / 删掉某一版。 */
+  const versions = useWorkflowVersions(workflow?.id ?? "");
 
   /* #4463：断线报告属于「那一次更新」，不属于工作流 —— 切换选中工作流时
    * 清掉上一条的报告，B 的弹窗不再一打开就显示 A 的断线清单。 */
@@ -337,6 +341,11 @@ export function WorkflowLibraryDetailView({
           ) : (
             <WorkflowNotesTab notes={controller.notes} />
           )}
+        </TabsContent>
+
+        {/* 历史版本（#6355）：同步 / 更新覆盖前的那些版本，可一键还原。 */}
+        <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" value="versions">
+          <WorkflowVersionsTab controller={versions} name={workflow.name} />
         </TabsContent>
 
         {visibleKeys.includes("diff") && (
