@@ -33,6 +33,33 @@ const TIMEOUT_MS = envMs("SHIP_COMMIT_TIMEOUT_MS", DEFAULT_TIMEOUT_MS);
 const KILL_GRACE_MS = envMs("SHIP_COMMIT_KILL_GRACE_MS", DEFAULT_KILL_GRACE_MS);
 const message = Buffer.from(process.env.SHIP_COMMIT_MESSAGE_B64 ?? "", "base64").toString("utf8");
 
+/**
+ * 透传 `git commit` 的其它旗标（ISSUE #6328）：`--rerun-ci` 的空提交必须带
+ * `--allow-empty`，而受控执行器此前只重建了 `--message=` —— 旗标在包装层被丢掉，
+ * 干净工作树上的 `git commit` 自然退 1，ship 把这次「没allow」读成「钩子拦下」。
+ * 与消息同一形状走 B64 JSON；形状不合法就空数组，不把外部输入拼进 argv。
+ * @returns {string[]}
+ */
+function extraCommitArgs() {
+  const raw = process.env.SHIP_COMMIT_EXTRA_ARGS_B64;
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(
+      (item) => typeof item === "string" && item.startsWith("--") && !item.includes("\0"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+const commitArgs = ["commit", ...extraCommitArgs(), `--message=${message}`];
+
 /** 读 HEAD（失败给空串，调用方按「没读到」处理）。 */
 function head() {
   try {
@@ -66,7 +93,7 @@ if (message.trim() === "") {
 }
 
 const headBefore = head();
-const child = spawn("git", ["commit", `--message=${message}`], {
+const child = spawn("git", commitArgs, {
   cwd: process.cwd(),
   env: process.env,
   stdio: ["ignore", "pipe", "pipe"],
