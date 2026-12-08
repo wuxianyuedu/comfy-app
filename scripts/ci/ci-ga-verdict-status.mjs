@@ -143,9 +143,13 @@ export function belongsToOtherRun(owner, run) {
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
  * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha（缺省 = 不按归属筛）
  * @param {Map<string, string>} [owners] 构建号 → 那笔回调 build 绑的 sha
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>}}
+ * @param {{payloadSha?: string, ownersRead?: boolean}} [evidence] 认不出来时该怎么说
+ *   (ISSUE #6372 第三跑)：`payloadSha` 是应答信封顶层的 sha（本跑的预合并 sha，
+ *   与这次请求同源），`ownersRead` 表示归属表**问过平台**（哪怕是空的）。两枚只服务
+ *   `unverified` 那一个读数，一律不参与「入不入账」的判定。
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
  */
-export function readCallbackStatus(payload, run = {}, owners = new Map()) {
+export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
   const data = field(payload, "data");
   const raw =
     [payload, data, field(data, "statuses"), field(payload, "statuses")].find((candidate) =>
@@ -194,12 +198,31 @@ export function readCallbackStatus(payload, run = {}, owners = new Map()) {
    * 能回查到它绑的 sha。于是把「我读到的是哪一条」一并交出去，判红那一行就能自己说清。
    * 取不到（`latest` 缺席）时一律空串：认不出不是判据，只是读数缺席。 */
   const latestSn = latest === undefined ? "" : snOfTargetUrl(field(latest, "target_url"));
+  /* 「这一笔认不出是谁的」= 归属表里**没有它的读数**，而本跑的预合并 sha 与归属链
+   * **都问过**（#6372 第三跑的现场）：那一跑环 1 定向查、环 2 翻页全 403（PR 档令牌
+   * 没有 `repo-cnb-history:r`，§3491），于是 `owners` 是空的；而 `#6240` 的安全边际
+   * 把「认不出 ⇒ 照旧入账」当成了结论 —— 结果是**一笔来路不明的 status 直接判红**。
+   *
+   * 这与 `attributionLines` 对同一笔的读数**直接打架**：那边写的是「归属不可判：缺
+   * sha 读数」，这边却折了红。认不出不是判据（读不出来 ≠ 它是本跑的），所以这一档
+   * 与「别人的」同档：不入账、念清楚、退 `2`（fail-closed 拦合）。
+   *
+   * 只在**证据问过、而读不出来**时成立：本跑 sha 缺席、或归属链这一眼压根没问
+   * （`ownersRead` 缺省 `true`，用例给假执行者时按「问过」算），一律保持从前的
+   * 「照旧入账」—— 证据不全不许拿「我不知道」替读者判红。 */
+  /* 「认不出」判的是**值**，不是键在不在：调用方会先把每串 sn 预付成空串（认过就不再
+   * 翻列表的那份缓存），所以 `has()` 恒真 —— 拿它当判据等于这条判据永远不成立。 */
+  const unknownOwner =
+    latest !== undefined && latestSn !== "" && String(owners.get(latestSn) ?? "").trim() === "";
+  const mineKnown =
+    String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
   return {
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     others,
     present: latest !== undefined,
     sha: latestSn === "" ? "" : (owners.get(latestSn) ?? ""),
     sn: latestSn,
+    unverified: unknownOwner && mineKnown && evidence.ownersRead !== false,
     state:
       latest === undefined
         ? ""

@@ -738,24 +738,36 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(lines.join("\n")).not.toContain("不入账");
   });
 
-  it("归属表读不到（cnb 不可用）⇒ 照旧入账，判决与改动前同形", async () => {
+  /* ⚠️ 判据在这一格上**改过**（#6372 第三跑）：从前是「归属表读不到 ⇒ 照旧入账」，
+   * 于是 `cnb` 不可用（PR 档令牌没有 `repo-cnb-history:r`，环 1 / 环 2 全 403）时，
+   * 一笔来路不明的 `failure` 会被**直接折红**—— 而 `attributionLines` 对同一笔念的是
+   * 「归属不可判」。两句话打架，判决站在激进那一边 = 用「我没读到证据」判本 PR 红。
+   * 现在这一档退 `2`（没判过、fail-closed 拦合），下一动作是补读权。
+   * 「照旧入账」那条安全边际没有消失，它退到本跑 sha 也取不到的那一形（见下一组）。 */
+  it("归属表读不到（cnb 不可用）⇒ 认不出是谁的，退 2 而不是折红", async () => {
     const lines: string[] = [];
+    let polls = 0;
     const code = await main({
       argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
       env: { CNB_TOKEN: "t" },
-      fetchImpl: (_url: string, _init: unknown) =>
-        Promise.resolve({
+      fetchImpl: (_url: string, _init: unknown) => {
+        polls += 1;
+        return Promise.resolve({
           json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
           ok: true,
           status: 200,
-        }),
+        });
+      },
       run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
       log: (line) => lines.push(line),
     });
-    expect(code).toBe(1);
+    expect(code).toBe(2);
+    /* 证据读不到不是「再等等就变出来」：一眼收工，不把 70m 预算花在同一个空表上。 */
+    expect(polls).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("归属：回调构建列表取不到");
     expect(all).not.toContain("不入账");
+    expect(all).toContain("认不出归属");
   });
 });
 
@@ -820,7 +832,18 @@ describe("判红时念得出「这条红是谁的」（ISSUE #6369）", () => {
       argv: ["--pr", "6365", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch({ data: [row()] }),
-      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      /* 归户**认得出**（#6372 第三跑起：认不出的那一档退 2，不再折红）——
+       * 这条 build 的 `target_url` 里那串 sn 必须能从平台读回它绑的 sha。 */
+      run: (_cmd: string, args: string[]) => ({
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: {
+            data: args.includes("--sn") ? [{ sha: MERGE_SHA, sn: "cnb-4lm-1k9b0sjh2" }] : [],
+          },
+        }),
+      }),
       log: (line) => lines.push(line),
     });
     expect(code).toBe(1);
@@ -1059,5 +1082,105 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
     const all = lines.join("\n");
     expect(all).toContain("不是本跑的");
     expect(all).toContain(OTHER_SHA.slice(0, 8));
+  });
+});
+
+describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6372 第三跑现场）", () => {
+  /* 现场：`cnb-3n3-1k9b8ijmj`（PR #6372 · sha 78acb63a）。
+   *   · 环 1 定向查 `build get-build-logs --sn <sn>`、环 2 翻页 `--event …` **全 403**
+   *     （PR 档令牌没有 `repo-cnb-history:r`，#3491）⇒ 归属表恒为空；
+   *   · status 里那笔 `state=error` 就是本跑自己的回调，`target_url` 上有它的 sn；
+   *   · 上一版按 `#6240` 的「认不出 ⇒ 照旧入账」把它折成了**红**，而同一进程下一行
+   *     `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」—— 两句话打架，
+   *     判决站在激进那一边，等于用「我没读到证据」判本 PR 红。
+   * 修法：这一档退 `2`（没判过、fail-closed 拦合），并在话术里指到「补读权」。 */
+  const MERGE_SHA = "78acb63acd66422b623a1a01ccea156f803504e8";
+  const sn = "cnb-sm7-1k9b8n4a5";
+  const envelope = {
+    sha: MERGE_SHA,
+    statuses: [
+      {
+        context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`,
+        state: "error",
+        target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+        updated_at: "2026-12-08T16:45:28Z",
+      },
+    ],
+  };
+  /** 平台令牌读不到历史：两环都 403（`status !== 0` ⇒ 脚本回空串）。 */
+  const denied = () => ({ error: null, status: 1, stderr: "403", stdout: "" });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("status 是 error 但归属表读不到 ⇒ 2（不是 1），且一眼收工不把 70m 等完", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope)(url, init);
+      },
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    expect(polls).toBe(1);
+    const all = lines.join("\n");
+    /* 认不出 ⇒ 不许折红：既没有「⇒ 红」那行，也没有判红才给的取日志指针。 */
+    expect(all).not.toContain("⇒ 红");
+    expect(all).not.toContain("错误日志怎么取");
+    expect(all).toContain("认不出归属");
+    /* 下一步是补读权，不是再等一个回调。 */
+    expect(all).toContain("repo-cnb-history:r");
+  });
+
+  it("本跑 sha 也读不到 ⇒ 仍是「照旧入账」（证据不全不作恶，不替读者判红）", () => {
+    /* 字母形态：本跑 sha 与信封 sha 都缺席 ⇒ 连「该挂哪笔」都比不了，此时不许把
+     * 「我不知道」升格成一个退码结论 —— 与 #6240 的安全边际同一条口径。 */
+    const status = readCallbackStatus({ statuses: envelope.statuses }, { sha: "" }, new Map(), {
+      ownersRead: true,
+      payloadSha: "",
+    });
+    expect(status.unverified).toBe(false);
+    expect(verdictFromStatus(status)).toBe(1);
+  });
+
+  it("归属链这一眼压根没问 ⇒ 不判成「认不出」（与从前逐字同形）", () => {
+    const status = readCallbackStatus(
+      { statuses: envelope.statuses },
+      { sha: MERGE_SHA },
+      new Map(),
+      { ownersRead: false, payloadSha: MERGE_SHA },
+    );
+    expect(status.unverified).toBe(false);
+  });
+
+  it("归户认得出绑的是自己的 sha ⇒ unverified 不成立，照常判红", () => {
+    const status = readCallbackStatus(
+      { statuses: envelope.statuses },
+      { sha: MERGE_SHA },
+      new Map([[sn, MERGE_SHA]]),
+      { ownersRead: true, payloadSha: MERGE_SHA },
+    );
+    expect(status.unverified).toBe(false);
+    expect(verdictFromStatus(status)).toBe(1);
+  });
+
+  it("--json 仍只给一行机器读数，这一档也不掺散文", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--json"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch(envelope),
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const machine = lines.filter((line) => line.trim().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(machine[0]).toContain('"code":2');
+    expect(lines.join("\n")).not.toContain("认不出归属");
   });
 });
