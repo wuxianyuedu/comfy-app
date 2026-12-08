@@ -723,4 +723,9 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 跑一次 `pnpm qoder:ignore` 拿到一份比仓里那份更窄的表，而他没有任何理由怀疑它。
   // 同因（读磁盘文本、与本次改动无关也必须响）与上面两条一条方向。
   "tests/qoder-ignore.test.ts",
+  // `--json` 入口的 stdout 纯度（ISSUE #6277）：工具输出被脚本 / CI / 编辑器消费时，
+  // 一次 `JSON.parse(stdout)` 失败会让自动化整段停摆。它的回潮形态（新增一个 `--json`
+  // 入口顺手把命令回显写进 stdout）**不在任何 import 图上** —— 入口是一份独立脚本，
+  // 用例只 spawn 它。doctor / license / inspect:runtime 已各踩过一次，必须每次提交都跑。
+  "tests/tool-json-contract.test.ts",
 ];
