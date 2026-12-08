@@ -69,14 +69,14 @@ export function parseAheadBehind(stdout) {
  * 只把合法 rev-parse 输出当上游名：rev-parse 对不认识的旗标会**回显到 stdout**
  * （ISSUE #6375 的现场），以 `--` 开头的行不可能是分支名，一律按「没有上游」处理。
  *
- * @param {{status:number, stdout:string}} res
+ * @param {{status?: number | null, stdout?: string | null}} res
  */
 export function upstreamName(res) {
   const name = String(res.stdout ?? "")
     .trim()
     .replace(/^\*/, "")
     .trim();
-  if (res.status !== 0 || !name || name.startsWith("--")) return "";
+  if ((res.status ?? 1) !== 0 || !name || name.startsWith("--")) return "";
   return name;
 }
 
