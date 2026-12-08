@@ -37,6 +37,9 @@ export const DETAIL_TABS = [
   /* 对比（ISSUE #5339）：两份工作流 RAW 的结构化差异；与源文件同族轻面板，
    * 与「推送到在线」共用同一份 diff 口径，推送前可先看这次会改什么。 */
   { key: "diff", label: "对比" },
+  /* 历史版本（#6355）：同步 / 更新之前的那些版本，可一键还原。轻页签 —— 只读
+   * 一份清单（摘要列，不含整图），点进才算。 */
+  { key: "versions", label: "历史版本" },
   { key: "source", label: "源文件" },
 ] as const;
 

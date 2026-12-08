@@ -160,8 +160,8 @@
 
 | key                        | 文档形态（保留直观值） | meaning（可读语义）        | source（权威定义文件）                    | extract                                  |
 | -------------------------- | ---------------------- | -------------------------- | ----------------------------------------- | ---------------------------------------- |
-| `db.tables.count`          | `共 30 张表`           | 数据库表总数               | `src/server/db/schema*.ts` 的表定义       | 数 `export const … = sqliteTable(` 行    |
-| `db.tables.business.count` | `业务 26 张`           | 业务表数（非 better-auth） | 同上                                      | 总数 − better-auth 四张                  |
+| `db.tables.count`          | `共 36 张表`           | 数据库表总数               | `src/server/db/schema*.ts` 的表定义       | 数 `export const … = sqliteTable(` 行    |
+| `db.tables.business.count` | `业务 32 张`           | 业务表数（非 better-auth） | 同上                                      | 总数 − better-auth 四张                  |
 
 ---
 

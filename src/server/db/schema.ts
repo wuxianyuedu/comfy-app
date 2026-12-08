@@ -357,91 +357,6 @@ export const taskLog = sqliteTable(
   ],
 );
 
-export const workflowTemplate = sqliteTable(
-  "workflowTemplate",
-  {
-    id: cuid(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    taskType: text("taskType").notNull().default("TXT2IMG"),
-    modes: text("modes").notNull().default("[]"),
-    defaultMode: text("defaultMode"),
-    origin: text("origin").notNull().default("cloud"),
-    /* 启用态（#5676）：停用行不进 workflow.list、拒绝执行；默认 true（存量自动启用）。 */
-    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-    paramMap: text("paramMap", { mode: "json" }),
-    workflowIO: text("workflowIO", { mode: "json" }),
-    rawJson: text("rawJson", { mode: "json" }),
-    /* 列表行的「RAW 原件有内容」物化列（#4557）：workflow.list 不再把 rawJson
-     * 大列整批拉进列表（单行可达数 MB），hasRaw 由仓储在写入 rawJson 时物化
-     * （与 hasRawContent 同一口径：rawJson.nodes 是非空数组）。存量行为 NULL，
-     * 列表查询按用户惰性回填一次。 */
-    hasRaw: integer("hasRaw", { mode: "boolean" }),
-    positions: text("positions", { mode: "json" }),
-    sourcePath: text("sourcePath"),
-    sourceChecksum: text("sourceChecksum"),
-    sourceMtime: integer("sourceMtime"),
-    createdAt: dateNotNull("createdAt")
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [
-    index("wt_user_idx").on(t.userId),
-    // workflow.list 的 listForUser：按 userId 过滤 + createdAt desc 排序。仅有
-    // userId 单列索引时仍需整段临时 B-tree 排序；复合索引让有序扫描走索引。
-    index("wt_user_created_idx").on(t.userId, t.createdAt),
-    // ⚠️ 刻意**没有** (userId, name) 的在线行部分唯一索引（#5338）：在线同名唯一、
-    // 本地行不受名字约束（同名双轨），但 drizzle-kit 0.31 的 push 读不到 WHERE，
-    // partial index 每次都 DROP+CREATE 不收敛。**线上也没有这张索引**：在线行的
-    // 同名唯一靠 db-unique-sweep.mjs 的第 ⑥ 步在 push/migrate 时删重（只删在线行，
-    // 本地磁盘行不连坐，#5679）+ 写入侧的事务内查重；重复导入防重另靠内容校验和
-    // （workflow-mutations）。
-  ],
-);
-
-export const workflowModelTag = sqliteTable(
-  "workflowModelTag",
-  {
-    id: cuid(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    createdAt: dateNotNull("createdAt")
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [
-    uniqueIndex("wmt_user_name_uniq").on(t.userId, t.name),
-    index("wmt_user_idx").on(t.userId),
-  ],
-);
-
-// 显式多对多连接表（不用 ORM 隐式 m2m：关联行能直接被查询/批量取用）
-export const workflowModelTagToWorkflowTemplate = sqliteTable(
-  "workflowModelTag_workflowTemplate",
-  {
-    workflowModelTag: text("workflowModelTag")
-      .notNull()
-      .references(() => workflowModelTag.id, { onDelete: "cascade" }),
-    workflowTemplate: text("workflowTemplate")
-      .notNull()
-      .references(() => workflowTemplate.id, { onDelete: "cascade" }),
-  },
-  (t) => [
-    index("wmtt_wt_idx").on(t.workflowTemplate),
-    /* 反向索引：按标签找它绑定的模板（`templateHasTagIdsWhere` 的 IN 查询），
-     * 没有这侧索引时连接表全扫。 */
-    index("wmtt_tag_idx").on(t.workflowModelTag),
-    // 同一对 (标签, 模板) 只许一行（#3849）：setModelTags 的「删了再插」在并发
-    // 交错时曾落下重复关联行、计数虚高（#3835/#3870 的现场），此前只靠
-    // immediate 事务把交错串行化 —— 这里补上库级兜底。
-    uniqueIndex("wmtt_tag_wt_uniq").on(t.workflowModelTag, t.workflowTemplate),
-  ],
-);
-
 export const llmConfig = sqliteTable("llmConfig", {
   id: text("id").primaryKey(), // "singleton"
   provider: text("provider").notNull().default("local"),
@@ -861,8 +776,6 @@ export type UserModelConfig = InferSelectModel<typeof userModelConfig>;
 export type Favorite = InferSelectModel<typeof favorite>;
 export type Task = InferSelectModel<typeof task>;
 export type TaskImage = InferSelectModel<typeof taskImage>;
-export type WorkflowTemplate = InferSelectModel<typeof workflowTemplate>;
-export type WorkflowModelTag = InferSelectModel<typeof workflowModelTag>;
 export type LlmConfig = InferSelectModel<typeof llmConfig>;
 export type LlmProvider = InferSelectModel<typeof llmProvider>;
 export type LlmProviderInsert = InferInsertModel<typeof llmProvider>;
@@ -885,7 +798,6 @@ export type TaskInsert = InferInsertModel<typeof task>;
 export type ProjectInsert = InferInsertModel<typeof project>;
 export type SkillInsert = InferInsertModel<typeof skill>;
 export type FilmProjectInsert = InferInsertModel<typeof filmProject>;
-export type WorkflowTemplateInsert = InferInsertModel<typeof workflowTemplate>;
 
 // ── FR-SR（#2477）：系列 / 季 / 集 / 角色库五表在本文件触到 900 行文件行数
 // 硬闸（规范 §12.6）后拆到 schema-series.ts，这里原样再导出，故
@@ -897,3 +809,8 @@ export * from "./schema-character";
 
 // ── 生图暂停控制（ISSUE #5055）：单行表，拆出独立文件同理（900 行文件行数硬闸）──
 export * from "./schema-generation-control";
+
+// ── 工作流库四表（#6355）：schema.ts 触到 900 行文件行数硬闸（规范 §12.6）后
+// 拆到 schema-workflow.ts，这里原样再导出，`~/server/db/schema` 的导入面与
+// drizzle-kit 的导出面均无损。
+export * from "./schema-workflow";

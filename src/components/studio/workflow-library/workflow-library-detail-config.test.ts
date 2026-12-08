@@ -20,7 +20,10 @@ describe("详情页签集合（#4963 说明页签）", () => {
     expect(keys).toContain("notes");
     expect(keys.indexOf("notes")).toBe(keys.indexOf("use") + 1);
     expect(keys.indexOf("notes")).toBe(keys.indexOf("diff") - 1);
-    expect(keys.indexOf("diff")).toBe(keys.indexOf("source") - 1);
+    /* #6355：历史版本（`versions`）插在对比与源文件之间 —— 两者都是「这一版相对别的版本」的
+     * 只读面板，紧邻更顺；`diff` 因此不再直接挨着 `source`。 */
+    expect(keys.indexOf("diff")).toBe(keys.indexOf("versions") - 1);
+    expect(keys.indexOf("versions")).toBe(keys.indexOf("source") - 1);
     expect(keys).not.toContain("params");
     expect(DEFAULT_DETAIL_TAB).toBe("canvas");
     expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
@@ -41,6 +44,7 @@ describe("详情页签集合（#4963 说明页签）", () => {
       "use",
       "notes",
       "diff",
+      "versions",
       "source",
     ]);
   });
