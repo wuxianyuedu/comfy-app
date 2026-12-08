@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { logFileName, pruneOldLogs } from "../scripts/devtools/dev-log.mjs";
+import { logFileName, pruneOldLogs, usageFor } from "../scripts/devtools/dev-log.mjs";
 import { parseArgs, PARTITIONS, tailLines } from "../scripts/devtools/logs.mjs";
 
 describe("dev:log 按次命名与轮转", () => {
@@ -22,6 +22,22 @@ describe("dev:log 按次命名与轮转", () => {
       removed.push(p),
     );
     expect(removed.map((p) => path.basename(p))).toEqual(["dev-a.log", "dev-b.log"]);
+  });
+});
+
+describe("dev:log 用法契约（ISSUE #6377：拒执行 ⇒ 不拉起 dev server）", () => {
+  it("--help 给出用法并退 2", () => {
+    const r = usageFor(["--help"]);
+    expect(r?.code).toBe(2);
+    expect(r?.message).toContain("用法：pnpm dev:log");
+  });
+  it("未知旗标被点名拒绝，而不是静默启动", () => {
+    const r = usageFor(["--foo"]);
+    expect(r?.code).toBe(2);
+    expect(r?.message).toContain("--foo");
+  });
+  it("零参放行（null = 按默认行为启动）", () => {
+    expect(usageFor([])).toBeNull();
   });
 });
 
