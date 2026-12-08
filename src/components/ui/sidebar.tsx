@@ -4,7 +4,7 @@ import * as React from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-import { writeCookieItem } from "~/lib/browser-storage";
+import { readCookieItem, writeCookieItem } from "~/lib/browser-storage";
 import { cn } from "~/lib/utils";
 
 /* `useIsMobile` 落 `components/ui/` 而不是官方的 `src/hooks/`：§12.5 明令顶层
@@ -37,11 +37,12 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { PanelLeftIcon } from "lucide-react";
 
-/* 开合态存 cookie 而不是 localStorage —— 它是唯一能被**服务端**读到的通道：
- * `(main)/layout.tsx` 用 `next/headers` 的 `cookies()` 读出来传给 `defaultOpen`，
- * 首屏就是用户上次选的那档，不必等水合（localStorage 只能等客户端，首屏与
- * 客户端不一致就是一次水合不匹配）。写走 `~/lib/browser-storage`（§16.2.4.28
- * 的持久化唯一出口，那里写了 cookie 与 localStorage 的分工）。 */
+/* 开合态存 cookie（不是 localStorage）：写侧已在，读侧在客户端用
+ * `readCookieItem` + `useSyncExternalStore`（server snapshot 默认值、client
+ * snapshot 读 cookie，水合后再采用，避免 mismatch）。**不要再**按旧注释去找
+ * `(main)/layout.tsx` 的服务端读侧 —— 那条路由布局已不存在（ISSUE #6296）；
+ * 工作区页在 `src/app/workspace`，`/` 又是它的 re-export，补 `(main)` layout
+ * 也覆盖不到。 */
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 /* 官方是 7 天 —— 对「记忆型偏好」太短（用户会觉得设置过一周自己变了）；
  * 与 `useWidePanel` 的加宽档（永久）语义对齐，取 1 年。 */
@@ -94,14 +95,26 @@ function SidebarProvider({
   const { narrow, crossings } = useNarrowNavState();
   const [openMobile, setOpenMobile] = React.useState(false);
 
-  /* 内部态；两个 prop 同时给了就是受控（`openProp` 优先）。
-     这一档是**用户偏好**（含 cookie 读出的 `defaultOpen`），不是屏面上生效的那一档。 */
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const preferredOpen = openProp ?? _open;
-
   /* 本次会话里的显式表态，连同「表态时的跨越次数」。窗口再跨越一次阈值即作废 ——
      于是生效态是纯推导，不需要在 effect 里清标记。 */
   const [choice, setChoice] = React.useState<RailChoice | null>(null);
+  /* 内部态；两个 prop 同时给了就是受控（`openProp` 优先）。
+     这一档是**用户偏好**（含 cookie 读出的那一档），不是屏面上生效的那一档。 */
+  const [_open, _setOpen] = React.useState(defaultOpen);
+  /* 客户端读 cookie：server snapshot 恒 null（首帧用 defaultOpen），水合后
+     采用 cookie 里的偏好。不用 useState 初始化，否则服务端/客户端首帧不同会
+     触发水合不一致（ISSUE #6296）。 */
+  const persistedOpen = React.useSyncExternalStore(
+    () => () => undefined,
+    () => {
+      const raw = readCookieItem(SIDEBAR_COOKIE_NAME);
+      return raw === "true" ? true : raw === "false" ? false : null;
+    },
+    () => null,
+  );
+  /* 本次会话点过开关后以 `_open` 为准（cookie 写失败也不丢）；否则用 cookie。 */
+  const preferredOpen = openProp ?? (choice === null ? (persistedOpen ?? _open) : _open);
+
   const collapsed = resolveRailCollapsed({
     narrow,
     crossings,
@@ -110,8 +123,10 @@ function SidebarProvider({
   });
   const open = !collapsed;
   const choiceInForce = choice?.atCrossing === crossings;
-  /* 收起是纪律替用户做的，还是用户自己点的 —— 决定提示怎么说。 */
-  const collapsedByAuto = collapsed && !choiceInForce;
+  /* 收起是纪律替用户做的，还是用户自己选的 —— 决定提示怎么说。
+   * 宽窗 + 偏好 false 是**用户自己的**收起（cookie 读出来的），不能标成自动；
+   * 窄窗仍归纪律（即使偏好也是收起，提醒语说「按窄窗让位」）。 */
+  const collapsedByAuto = collapsed && !choiceInForce && (narrow || preferredOpen);
 
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -125,8 +140,8 @@ function SidebarProvider({
         _setOpen(openState);
       }
 
-      /* 记下这一档：下次启动由服务端读 cookie 传给 `defaultOpen`，
-       * 于是首屏就是它（见文件顶部那段说明）。 */
+      /* 记下这一档：下次启动由客户端 `readCookieItem` + `useSyncExternalStore`
+       * 水合后采用（见文件顶部那段说明，ISSUE #6296）。 */
       writeCookieItem(SIDEBAR_COOKIE_NAME, String(openState), SIDEBAR_COOKIE_MAX_AGE);
     },
     [setOpenProp, open, crossings],
@@ -270,8 +285,14 @@ function Sidebar({
         data-slot="sidebar-gap"
       />
       <div
+        /* `group/menu-item`：图标轨的关闭钮（`studio/SidebarRowClose`）挂在
+         * `group-hover/menu-item` 上，而「行」是 `SidebarMenuButton` 自己的
+         * `group/menu-item` —— 指针落到行**之外**（轨外那 16px 的 ✕、`SidebarRail`
+         * 那条带）时那个组变量不成立，✕ 会在指针下淡出（ISSUE #6282 的现场）。
+         * 容器这一级补一个同名组，让「指针在这一列里」与「指针在这一行上」对同一批
+         * 装饰生效；行自己的组优先级更高，误伤面为零。 */
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
+          "group/menu-item fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
           /* floating / inset 变体的内边距在这里调：两种形态都要给图标档留位。 */
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
@@ -334,6 +355,19 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         aria-label="Toggle Sidebar"
         className={cn(
           "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-0.5 sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
+
+          /* 图标轨上让位给折叠轨的关闭钮（ISSUE #6282）—— 两条一起才成立：
+           * ①**层级**：rail 是 `z-20`，覆盖「侧栏容器右缘 → 右侧 16px」这条带；
+           *   折叠轨的 ✕ 落在按钮右缘外 0~24px（x 39~63），两者重叠的那 16px 里
+           *   rail 在上层，看着有 ✕ 却点不到；
+           * ②**悬停组**：✕ 的浮现判据是 `group-hover/menu-item`（行 = 一个
+           *   menu-item），而 rail 是容器的最后一个孩子、**不在任何 menu-item 里**
+           *   —— 指针一离开行、落到这条带上，行就失去悬停，✕ 在指针下消失，
+           *   用户看到的是「气泡亮着、✕ 不见了」。
+           * 所以这一档 rail（a）收到侧栏容器（z-base）之后，（b）把自己也声明成
+           * 每一行的悬停组命中者（组名由容器那一级提供，见下方 `group/menu-item`）。 */
+          "group-data-[collapsible=icon]:z-0",
+          "group-data-[collapsible=icon]:group-hover/menu-item:opacity-100",
           "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
           "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
           "hover:group-data-[collapsible=offcanvas]:bg-sidebar group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
@@ -412,7 +446,14 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "scrollbar-none flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        /* 图标档 `overflow-hidden` 会把轨外的元素整块裁掉（含命中测试）。折叠轨的
+         * 关闭钮落在按钮右缘外 0~24px（`SidebarRowClose` 的 `right-0
+         * translate-x-full`）—— 裁掉之后「看着在、点不到」，这就是 ISSUE #6282 的
+         * 用户现场（实测命中区只剩轨内那 8px，其余被 `SidebarRail` 与容器接走）。
+         * 所以要在轨外放东西的调用点显式写 `data-rail-overflow="visible"`
+         * （`AppShell` 那两处有折叠轨关闭钮的分组）：这一档不再裁，别的调用点
+         * 保持原样 —— 判据收在容器上，不给每个分组抄一遍。 */
+        "scrollbar-none flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden data-[rail-overflow=visible]:group-data-[collapsible=icon]:overflow-visible",
         className,
       )}
       data-sidebar="content"
@@ -526,13 +567,15 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
  * 不再与「这块区域的底色」混在一起。悬停照旧铺 `--sidebar-accent`：指针落在选中项上时
  * 底色回到悬停档，框仍在（`not-hover:` 只让位给**更淡**的那一档，不撤框）。
  *
- * 图标档（`collapsible=icon`）里指示条要抬到内容之上（#5649）：这一档的按钮是 32px 方形，
- * 「打开态胶片」（studio/AppShell 的 `OPEN_TAB_GLYPH_CLASS`）绝对定位居中、悬停时向右长
- * 8px，会压住画在按钮 left-0 的指示条 —— 收起时那枚「当前页」粗竖线因此整条看不见。
- * 指示条**不外移**（外移会被 `SidebarContent` 图标档的 `overflow-hidden` 裁掉），改为在
- * 这一档把它抬到胶片之上（`z-10`）：竖线仍答「当前在哪一项」，胶片仍答「这一页开着」。 */
+ * 图标档（`collapsible=icon`）：这一档按钮是 32px 方形。#6282 起「当前在哪一项」与
+ * 「这一页开着」各只留一个形状线索 —— 有打开态胶片（studio/AppShell 的
+ * `OPEN_TAB_GLYPH_CLASS`）的项，`AppShell` 在这一档撤掉按钮外框与左缘 `::before` 竖线，
+ * 只留随胶片居中/悬停右扩的那圈框；没有胶片的项仍由这里的 `data-active` 框 + 竖线承担。
+ * 因此本处不再需要 `#5649` 的 `before:z-10`（竖线已在该档淡出）；指示条也不外移
+ * （外移会被 `SidebarContent` 图标档的 `overflow-hidden` 裁掉）。
+ * 外层 transition 补 `box-shadow`：展开/收起时框的变化与胶片那一档 150ms 过渡对齐。 */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-transparent data-active:text-ink data-active:font-medium data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)] before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-primary-strong before:opacity-0 before:transition-opacity data-active:before:opacity-100 group-data-[collapsible=icon]:before:z-10 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  "peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color,box-shadow] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-transparent data-active:text-ink data-active:font-medium data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)] before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-primary-strong before:opacity-0 before:transition-opacity data-active:before:opacity-100 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
     variants: {
       variant: {
@@ -552,6 +595,12 @@ const sidebarMenuButtonVariants = cva(
     },
   },
 );
+
+/* 折叠轨上气泡与按钮右缘的距离（px）：按钮 32px 方形、关闭钮是贴右缘居中
+ * 的 24px 方块（`SidebarRowClose` 的 `right-0 translate-x-full`，右缘落在按钮
+ * 右缘 +24px）。气泡从这里起 —— 直接让到关闭钮右缘之外，两者不再抢同一块地方：
+ * 指针要落到关闭钮上，气泡就不该在它上面。 */
+const SIDEBAR_TOOLTIP_SIDE_OFFSET = 26;
 
 function SidebarMenuButton({
   render,
@@ -600,13 +649,16 @@ function SidebarMenuButton({
       {comp}
       <TooltipContent
         align="center"
-        /* #5059：折叠轨的打开态会把关闭钮收进拉宽后的胶片（右缘 48px）。气泡
-         * 起点从默认 4px 推到 10px，避开关闭钮；样式也收成中性描边 + 更柔的投影
-         * 与大一点的圆角/内边距，不再用抢眼的品牌色描边（两态都成）。 */
+        /* #5059：折叠轨的打开态会把关闭钮收进拉宽后的胶片（右缘 48px）。
+         * 气泡起点从默认 4px 推远，避开关闭钮；样式也收成中性描边 + 更柔的投影
+         * 与大一点的圆角/内边距，不再用抢眼的品牌色描边（两态都成）。
+         * #6282：10px 只挪开了气泡的**起点**，气泡本身仍从按钮右缘 40px 起、
+         * 盖住关闭钮那 24px 方块的左半（实测命中区被吃成只剩 6px，悬停时
+         * 「先冒出气泡、关闭钮不出现」）——气泡整块让到关闭钮之外，见下。 */
         className="border-border/60 rounded-lg px-3 py-2 shadow-lg"
         hidden={state !== "collapsed" || isMobile}
         side="right"
-        sideOffset={10}
+        sideOffset={SIDEBAR_TOOLTIP_SIDE_OFFSET}
         {...tooltip}
       />
     </Tooltip>

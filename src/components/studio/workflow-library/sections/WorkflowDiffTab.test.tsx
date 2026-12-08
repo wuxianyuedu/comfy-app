@@ -1,9 +1,12 @@
 // 「对比」页签的同名变体切换（#5634）：目标不再让用户手输 id，而是把
 // 磁盘 / 官方 / 云端的同名版本横排成可点选的 chip。
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 
 import { WorkflowDiffTab } from "./WorkflowDiffTab";
 
@@ -67,11 +70,179 @@ describe("WorkflowDiffTab 同名变体", () => {
       />,
     );
 
-    expect(screen.getByText(/#0: 行级差异/)).toBeInTheDocument();
-    expect(screen.getByText(/省略 \d+ 行相同内容/)).toBeInTheDocument();
-    expect(screen.getByText(/- - link-a/)).toBeInTheDocument();
-    expect(screen.getByText(/\+ - link-B/)).toBeInTheDocument();
+    expect(screen.getByText("参数 #0")).toBeInTheDocument();
+    expect(screen.getByText(/行级差异/)).toBeInTheDocument();
+    expect(screen.getAllByText(/省略 \d+ 行相同内容/).length).toBeGreaterThan(0);
+    const widgetDiff = screen.getByTestId("workflow-widget-diff-#0");
+    expect(widgetDiff).toHaveTextContent(/- - link-a/);
+    expect(widgetDiff).toHaveTextContent(/\+ - link-B/);
     /* 未改动的整段标题不再摊开（只作为折叠计数出现）。 */
     expect(screen.queryByText(/# Guide/)).toBeNull();
+  });
+
+  it("改动节点显示标题 / 类型 / id，并可展开 git 风格文件 diff（#6227）", async () => {
+    const before = {
+      nodes: [
+        { id: "28", type: "MarkdownNote", title: "提示词", inputs: [], widgets_values: ["a"] },
+      ],
+    };
+    const after = {
+      nodes: [
+        { id: "28", type: "MarkdownNote", title: "提示词 v2", inputs: [], widgets_values: ["b"] },
+      ],
+    };
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson(before, after)}
+        error={null}
+        fileDiff={diffWorkflowFiles(before, after)}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+
+    expect(screen.getAllByText(/提示词 v2/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/#28/)).toBeInTheDocument();
+    expect(screen.getByText(/改动 1 项：参数 #0/)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+    /* #6246：左右分栏标题 + hunk 归属节点。 */
+    expect(screen.getByText(/当前文件 · \d+ 行/)).toBeInTheDocument();
+    expect(screen.getByText(/对比文件 · 同名工作流（官方） · \d+ 行/)).toBeInTheDocument();
+    expect(screen.getByText(/节点：提示词 v2 #28 · MarkdownNote/)).toBeInTheDocument();
+    expect(screen.getByText(/@@ -\d+,\d+ \+\d+,\d+ @@/)).toBeInTheDocument();
+  });
+});
+
+describe("WorkflowDiffTab 磁盘当前内容对比目标（#6314）", () => {
+  it("磁盘行 dirty 时出现「磁盘当前内容（未同步）」chip，点击回传哨兵 id", () => {
+    const onTargetChange = vi.fn();
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        error={null}
+        loading={false}
+        onTargetChange={onTargetChange}
+        target={null}
+        variants={[{ id: "wf-official", name: "同名", source: "official" }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "磁盘当前内容（未同步）" }));
+    expect(onTargetChange).toHaveBeenCalledWith(DISK_CURRENT_TARGET_ID);
+  });
+
+  it("dirty 且没有其他同名版本时，仍出现磁盘 chip（不落到「没有其他版本」空态）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={null}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "磁盘当前内容（未同步）" })).toBeInTheDocument();
+    expect(screen.queryByText(/没有其他同名版本可对比/)).toBeNull();
+  });
+
+  it("非 dirty 时不出现磁盘 chip（官方/云端行没有这条对比轴）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={null}
+        variants={[]}
+      />,
+    );
+    expect(screen.queryByRole("radio", { name: "磁盘当前内容（未同步）" })).toBeNull();
+  });
+
+  it("选中磁盘目标后 diskNote（丢失 / 已一致）如实显示", () => {
+    render(
+      <WorkflowDiffTab
+        diff={null}
+        diskDirty
+        diskNote="磁盘文件已丢失，无法对比当前改动。"
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: DISK_CURRENT_TARGET_ID, name: "磁盘当前内容", source: "disk" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("磁盘文件已丢失，无法对比当前改动。");
+    /* 哨兵目标下不再叠一句通用的「没有可对比的目标」。 */
+    expect(screen.queryByText(/没有可对比的目标/)).toBeNull();
+  });
+});
+
+/* #6353：文件差异要能在「仅差异 / 完整 JSON」两档之间切换；分组头不再是一行下划线文字。 */
+describe("文件差异的两档视图与分组头（#6353）", () => {
+  const longFields = Object.fromEntries(
+    Array.from({ length: 12 }, (_, index) => [`k${String(index)}`, index]),
+  );
+  const longBefore = JSON.stringify(longFields, null, 2);
+  const longAfter = JSON.stringify({ ...longFields, k5: 500 }, null, 2);
+
+  function renderWithFileDiff() {
+    return render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({}, {})}
+        error={null}
+        fileDiff={diffWorkflowFiles(longBefore, longAfter)}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+  }
+
+  it("文件差异块默认「仅差异」，可切到「完整 JSON」并铺开整份文件", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+
+    const region = screen.getByTestId("workflow-file-split");
+    expect(region).toHaveAttribute("data-view", "diff");
+    expect(screen.getByText(/仅差异：\d+ 个 hunk/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "完整 JSON" }));
+    expect(screen.getByTestId("workflow-file-split")).toHaveAttribute("data-view", "full");
+    expect(screen.getByText(/完整：\d+ 行/)).toBeInTheDocument();
+  });
+
+  it("可切到单栏视图：改动行带 + / - 标记，不是两栏并列", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+    await user.click(screen.getByRole("radio", { name: "单栏" }));
+
+    const unified = screen.getByTestId("workflow-file-unified");
+    expect(unified).toHaveAttribute("data-view", "diff");
+    expect(screen.queryByTestId("workflow-file-split")).toBeNull();
+    expect(unified.textContent).toContain("-");
+    expect(unified.textContent).toContain("+");
+  });
+
+  it("分组头是整块可点的按钮，不再靠文字下划线表达可展开", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    const trigger = screen.getByRole("button", { name: /文件差异（原始 JSON）/ });
+    /* 基类带 `hover:underline`（文字链语汇），分组头必须覆盖掉它。 */
+    expect(trigger.className).toContain("hover:no-underline");
+    expect(trigger.className).toContain("rounded-lg");
+    /* 收起 / 展开仍然可用。 */
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
   });
 });

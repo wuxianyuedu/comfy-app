@@ -215,10 +215,14 @@ export function diagnoseComfyStartupFailure(outputLines: Array<string>): string 
 
 /** 停止流程的收尾判决所需事实（`stopComfyUiProcess`）。 */
 export type StopFacts = {
+  /** 显式强制关闭：PID 未知时允许用「已确认是 ComfyUI + 监听端口反查」补定位。 */
+  force?: boolean;
   /** 是否握有本进程拉起的子进程句柄。 */
   hasChild: boolean;
   /** 依据句柄或进程表定位到的 PID。 */
   pid: number | null;
+  /** 按实际监听端口反查到的 PID（仅 force 路径填）。 */
+  portPids?: number[];
   /** 目标是否仍在响应探测。 */
   stillUp: boolean;
 };
@@ -227,10 +231,10 @@ export type StopDecision =
   /** 杀进程树（平台机制由 `~/lib/process/kill-process-tree` 选）。 */
   | {
       kind: "kill";
-      kindLabel: "bound 子进程" | "按配置路径定位到的进程";
+      kindLabel: "bound 子进程" | "按配置路径定位到的进程" | "按监听端口定位到的进程";
       pid: number;
     }
-  /** 在跑但不是本应用按配置路径启动的：只能用户自己关。 */
+  /** 在跑但定位不到 PID；普通关闭只能用户自己关，force 也未查到可杀目标。 */
   | { kind: "foreign-running" }
   /** 本来就没在跑。 */
   | { kind: "not-running" };
@@ -240,7 +244,9 @@ export type StopDecision =
  *
  * 关键点：只要 ComfyUI 还在运行、且能定位到 PID，就**必须**杀树——
  * 「不是我拉起的」不构成放行理由（ISSUE #100：保活实例 / 上一会话遗留的
- * 孤儿也必须关得掉）。只有「在跑但按配置路径定位不到 PID」才交给用户。
+ * 孤儿也必须关得掉）。只有「在跑但定位不到 PID」才交给用户；
+ * `force` 不是跳过安全检查，而是用户明确要求在已确认 ComfyUI 的前提下
+ * 额外用监听端口反查 PID。
  */
 export function decideStop(facts: StopFacts): StopDecision {
   if (facts.pid !== null) {
@@ -249,6 +255,10 @@ export function decideStop(facts: StopFacts): StopDecision {
       pid: facts.pid,
       kindLabel: facts.hasChild ? "bound 子进程" : "按配置路径定位到的进程",
     };
+  }
+  const portPid = facts.portPids?.find((pid) => pid > 0);
+  if (facts.force === true && facts.stillUp && portPid !== undefined) {
+    return { kind: "kill", pid: portPid, kindLabel: "按监听端口定位到的进程" };
   }
   return facts.stillUp ? { kind: "foreign-running" } : { kind: "not-running" };
 }

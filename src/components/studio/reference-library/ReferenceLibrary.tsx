@@ -9,6 +9,7 @@ import { copyFailureText } from "~/components/ui/use-copy-feedback";
 
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
@@ -118,6 +119,11 @@ export function ReferenceLibrary() {
                 </div>
               ))}
             </div>
+          ) : c.error !== null && c.items.length === 0 ? (
+            /* 读失败 ≠ 还没导入数据（#6096）：旧版这里直接落「参考素材库还没有导入数据
+             * + 打开数据目录核对文件」，把服务端异常说成「你的东西不在」，用户去翻目录做
+             * 无关修复。给原因 + 重试。 */
+            <ReadErrorState description={c.error} minHeightClass="min-h-40" onRetry={c.refresh} />
           ) : c.items.length === 0 ? (
             <EmptyState
               action={
@@ -164,7 +170,10 @@ export function ReferenceLibrary() {
                       src={item.localPath}
                     />
                   </div>
-                  <TruncatedText className="text-ink-faint text-2xs truncate">
+                  {/* 素材名是这张卡唯一的身份文本，按「本屏主角」给档
+                      （14px + strong + medium，与资产库同类卡一致）；
+                      下方槽位按钮保持 text-2xs，形成字号阶梯（#6109）。 */}
+                  <TruncatedText className="text-ink-strong truncate text-sm font-medium">
                     {item.name}
                   </TruncatedText>
                   <div className="flex gap-1">
@@ -192,9 +201,9 @@ export function ReferenceLibrary() {
               上一页
             </Button>
             <span className="text-ink-faint text-xs">
-              第 {c.page + 1} 页 · 本页 {c.total} 条
+              第 {c.page + 1} / {c.totalPages} 页 · 共 {c.total} 条
             </span>
-            <Button disabled={c.total < 60} onClick={c.nextPage} size="xs" variant="outline">
+            <Button disabled={!c.hasMore} onClick={c.nextPage} size="xs" variant="outline">
               下一页
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { FormField } from "~/components/ui/form-field";
 import { SectionLabel } from "~/components/ui/section-label";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Textarea } from "~/components/ui/textarea";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { textHandler } from "~/lib/form-props";
 import { isRecord } from "~/lib/is-record";
@@ -162,7 +163,9 @@ export function AdapterTestPanel({
           {testing ? "测试中…" : "测试适配器"}
         </Button>
         {previewResult?.ok && (
-          <span className="text-muted-foreground text-2xs truncate">{previewResult.endpoint}</span>
+          <TruncatedText className="text-muted-foreground text-2xs min-w-0 truncate">
+            {previewResult.endpoint ?? EMPTY_PLACEHOLDER}
+          </TruncatedText>
         )}
       </div>
       {previewResult && (
@@ -377,10 +380,10 @@ export function AdapterCard({
   return (
     <section className="border-border bg-surface mt-4 rounded-xl border p-4">
       <div className="border-border mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
-        <h4 className="text-ink text-sm font-semibold">
+        <h2 className="text-ink text-sm font-semibold">
           {modeLabel(adapter.mode)}
           <span className="text-muted-foreground/60 text-2xs ml-1.5 font-mono">{adapter.mode}</span>
-        </h4>
+        </h2>
         <span className="text-muted-foreground text-xs">
           产物：
           {getWorkflowType(adapter.mode)?.category === "video" ? "视频（video）" : "图片（image）"}

@@ -19,9 +19,6 @@ import type { LlmProvider } from "~/server/db/schema";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** 探测超时：对端不可达时宁可早失败，前端有自己的降级展示。 */
 const PROBE_TIMEOUT_MS = 6000;
 

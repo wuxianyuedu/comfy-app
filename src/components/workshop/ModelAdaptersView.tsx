@@ -27,6 +27,7 @@ import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { Input } from "~/components/ui/input";
 import { WorkspaceFrame } from "~/components/studio/ViewContainer";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
@@ -35,6 +36,7 @@ import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useModelAdapters } from "./hooks/use-model-adapters";
+import { SideNavShell } from "./SideNavShell";
 
 /** 导入文件的两种形态：扁平 `Array<adapters>` 与 `{ models: [{ adapters }] }`。 */
 function pickFirstAdapters(models: unknown): unknown {
@@ -73,6 +75,34 @@ import {
   useAdapterValidation,
 } from "./model-adapters/AdapterViewChrome";
 
+/** 跳到「设置 → 远程模型」的一枚次级出口（error 与 empty 两档都挂同一个动作，§12.12）。 */
+function RemoteModelSettingsButton() {
+  return (
+    <Button
+      onClick={() => {
+        emitAppEvent("workspace:navigate", { section: "llmRemote", view: "settings" });
+      }}
+      size="sm"
+      variant="ghost"
+    >
+      去设置 → 远程模型
+    </Button>
+  );
+}
+
+/** 远端模型配置读取失败的整屏错误态（#6096）：抽出来让主函数保持在 400 行硬闸内。 */
+function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-40"
+      onRetry={onRetry}
+      secondary={<RemoteModelSettingsButton />}
+      title="远端模型配置读取失败"
+    />
+  );
+}
+
 export function ModelAdaptersView() {
   const {
     addMode,
@@ -81,6 +111,7 @@ export function ModelAdaptersView() {
     dirty,
     discardPending,
     draft,
+    error,
     loading,
     message,
     modeContracts,
@@ -88,6 +119,7 @@ export function ModelAdaptersView() {
     officialSaving,
     pendingAction,
     reset,
+    retry,
     save,
     saveOfficial,
     savePending,
@@ -228,12 +260,12 @@ export function ModelAdaptersView() {
         {/* 两栏分屏（与模式契约同一外壳，ISSUE #1870 同款）：左 = 模型树，右 = 当前模型
             的适配编辑区，两栏各自滚动。`min-h-0` 让两栏都能在自己的滚动条里收缩。 */}
         <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-          {/* 左栏：模型 → 模式 的导航树（自己的滚动条，不推正文）。 */}
-          <nav
-            aria-label="选择要配置的模型"
-            className="custom-scrollbar w-56 shrink-0 overflow-y-auto pb-2"
+          {/* 左栏：模型 → 模式 的导航树（自己的滚动条，不推正文）。
+              外壳与模式契约屏同一份 `SideNavShell`（#6108）。 */}
+          <SideNavShell
+            heading={<SectionLabel>选择要配置的模型</SectionLabel>}
+            label="选择要配置的模型"
           >
-            <SectionLabel>选择要配置的模型</SectionLabel>
             {loading ? (
               /* 骨架屏（ISSUE #4749）：与模型树条目同形的占位条。 */
               <div aria-label="加载中" className="flex flex-col gap-2 pt-2" role="status">
@@ -241,6 +273,8 @@ export function ModelAdaptersView() {
                   <Skeleton className="h-8 w-full rounded-lg" key={i} />
                 ))}
               </div>
+            ) : error !== null && candidates.length === 0 ? (
+              <ModelAdaptersErrorState error={error} onRetry={retry} />
             ) : candidates.length === 0 ? (
               <div className="bg-subtle text-ink-muted mt-2 rounded-lg px-3 py-2 text-xs">
                 <p>
@@ -315,7 +349,7 @@ export function ModelAdaptersView() {
                 />
               </>
             )}
-          </nav>
+          </SideNavShell>
 
           {/* 右栏：当前模型的适配编辑区（自己的滚动条）。 */}
           <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">

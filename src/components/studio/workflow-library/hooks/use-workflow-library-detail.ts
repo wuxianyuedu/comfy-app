@@ -54,6 +54,8 @@ export type WorkflowLibraryDetailActions = {
   download: () => void;
   edit: () => void;
   exportLocal: () => void;
+  /** 打开本机下载目录（#6221）。 */
+  openDownloadDir: () => void;
   publish: () => void;
   remove: () => void;
   resync: () => void;
@@ -115,6 +117,8 @@ export type WorkflowLibraryDetailController = {
     currentMs: number | null;
     patch: (ms: number) => Promise<void>;
   };
+  /** 磁盘文件相对库里快照有改动（#6314）：对比页签据此决定要不要给「磁盘当前内容」目标。 */
+  dirty: boolean;
   /** 当前工作流是否启用（#5676）；未选中时按启用处理。 */
   enabled: boolean;
   errorMessage: string | undefined;
@@ -218,6 +222,7 @@ export function useWorkflowLibraryDetail(
     onEdit,
     onDelete,
     onDownload,
+    onOpenDownloadDir,
     onResync,
     onConvertToOnline,
     onConvertToOfficial,
@@ -407,6 +412,11 @@ export function useWorkflowLibraryDetail(
           onDownload(workflow.id, workflow.name);
         }
       },
+      /* 与「下载」同一屏、不需要选中态的工作流上下文：下载是我们发起的动作，
+         「打开下载目录」是它的落点，用户在任何一行上点它都该到同一个地方去。 */
+      openDownloadDir: () => {
+        onOpenDownloadDir();
+      },
       resync: () => {
         if (workflow) {
           onResync(workflow.id, workflow.name);
@@ -439,6 +449,7 @@ export function useWorkflowLibraryDetail(
       onEdit,
       onDelete,
       onDownload,
+      onOpenDownloadDir,
       onResync,
       onConvertToOnline,
       onConvertToOfficial,
@@ -546,6 +557,8 @@ export function useWorkflowLibraryDetail(
     sourceData,
     usable: formatFlags.usable,
     canResync: syncFlags.canResync,
+    /* 磁盘文件相对库里快照有改动（#6314）：对比页签据此决定要不要给「磁盘当前内容」这一目标。 */
+    dirty: syncFlags.dirty,
     /* 存为官方版（#5394 / #5664）：开发版专属的复制入口（仅磁盘行）。 */
     canConvertOfficial: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
     /* 存为在线版（#5338 / #5664）：同上，磁盘行 → 同名 cloud 快照。 */

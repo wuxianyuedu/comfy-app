@@ -211,6 +211,7 @@ describe("asset.createFromTask —— 同目录去重（ISSUE #4937）", () => {
     expect(second.duplicated).toBe(1);
     const list = await caller().list({ scope: "all", category: "all" });
     expect(list.items).toHaveLength(1);
+    expect(list.total).toBe(1);
     expect(list.categories.find((c) => c.category === "scene")?.count).toBe(1);
   });
 

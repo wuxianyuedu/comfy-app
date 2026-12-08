@@ -32,6 +32,9 @@ const SETTINGS_FILE = path.join(process.cwd(), "data", "workshop-comfy-settings.
 export type ComfySettings = {
   checkpoint?: string;
   imageWorkflow?: unknown;
+  /** 口型同步工作流（ISSUE #6264/#6262）：镜头有对白音轨时优先用它，含 {{audio}} 占位；
+   *  没配则回落 videoWorkflow 常规图生视频。 */
+  lipSyncWorkflow?: unknown;
   videoWorkflow?: unknown;
 };
 
@@ -463,7 +466,7 @@ export function buildTxt2ImgWorkflow(input: {
  *  但值本身不再需要是合法 JSON 片段。 */
 export function substitutePlaceholders(
   template: unknown,
-  vars: { image?: string; negative?: string; prompt: string },
+  vars: { audio?: string; image?: string; negative?: string; prompt: string },
 ): unknown {
   let parsed: unknown = template;
   if (typeof template === "string") {
@@ -479,12 +482,13 @@ export function substitutePlaceholders(
 /** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
 function substituteInValue(
   value: unknown,
-  vars: { image?: string; negative?: string; prompt: string },
+  vars: { audio?: string; image?: string; negative?: string; prompt: string },
 ): unknown {
   if (typeof value === "string") {
     let out = value.split("{{prompt}}").join(vars.prompt);
     out = out.split("{{negative}}").join(vars.negative ?? "");
-    return out.split("{{image}}").join(vars.image ?? "");
+    out = out.split("{{image}}").join(vars.image ?? "");
+    return out.split("{{audio}}").join(vars.audio ?? "");
   }
   if (Array.isArray(value)) {
     return value.map((item) => substituteInValue(item, vars));
@@ -610,16 +614,37 @@ export async function generateImageViaComfyUI(input: {
  * 的 videoWorkflow，含 {{prompt}}/{{negative}}/{{image}} 占位）。无模板则明确报错，
  * 因为 i2v 依赖具体模型，无法内置通用图。
  */
+/**
+ * 口型通道选择判据（ISSUE #6262，纯函数）：镜头有对白音轨 **且** 配了口型工作流才走口型通道；
+ * 缺任一项回落常规图生视频。口径同「缺模型落没量到」——不冒充已同步，也不凭空生成。
+ */
+export function shouldUseLipSyncChannel(input: {
+  hasAudio: boolean;
+  hasLipSyncWorkflow: boolean;
+}): boolean {
+  return input.hasAudio === true && input.hasLipSyncWorkflow === true;
+}
+
 export async function submitVideoViaComfyUI(input: {
+  audioDataUrl?: string;
   imageDataUrl?: string;
   negative?: string;
   prompt: string;
   sessionId?: string;
-}): Promise<{ url?: string }> {
+}): Promise<{ url?: string; via?: "lipSync" | "i2v" }> {
   const settings = loadSettings();
-  if (settings.videoWorkflow === undefined || settings.videoWorkflow === null) {
+  /* 口型通道选择判据（ISSUE #6262）：镜头有对白音轨 + 配了口型工作流才走口型通道；
+   * 缺一即回落常规图生视频（口径同「缺模型落没量到」，不冒充已同步）。 */
+  const useLipSync = shouldUseLipSyncChannel({
+    hasAudio: input.audioDataUrl !== undefined && input.audioDataUrl !== "",
+    hasLipSyncWorkflow: settings.lipSyncWorkflow !== undefined && settings.lipSyncWorkflow !== null,
+  });
+  const template = useLipSync ? settings.lipSyncWorkflow : settings.videoWorkflow;
+  if (template === undefined || template === null) {
     throw new Error(
-      "comfyui 视频通道需要 i2v 工作流模板：请在 data/workshop-comfy-settings.json 配置 videoWorkflow（ComfyUI API 格式图，含 {{prompt}}/{{negative}}/{{image}} 占位），导出方法：ComfyUI 里点「Queue Prompt」旁 API 按钮。",
+      useLipSync
+        ? "comfyui 口型通道需要 lipSyncWorkflow 模板：请在 data/workshop-comfy-settings.json 配置 lipSyncWorkflow（含 {{prompt}}/{{image}}/{{audio}} 占位）。"
+        : "comfyui 视频通道需要 i2v 工作流模板：请在 data/workshop-comfy-settings.json 配置 videoWorkflow（ComfyUI API 格式图，含 {{prompt}}/{{negative}}/{{image}} 占位），导出方法：ComfyUI 里点「Queue Prompt」旁 API 按钮。",
     );
   }
   let image: string | undefined;
@@ -627,7 +652,13 @@ export async function submitVideoViaComfyUI(input: {
     const buf = await fetchToBuffer(input.imageDataUrl);
     image = await uploadComfyImage(buf, `workshop-frame-${randomUUID().slice(0, 8)}.png`);
   }
-  const workflow = substitutePlaceholders(settings.videoWorkflow, {
+  let audio: string | undefined;
+  if (useLipSync && input.audioDataUrl !== undefined && input.audioDataUrl !== "") {
+    const buf = await fetchToBuffer(input.audioDataUrl);
+    audio = await uploadComfyImage(buf, `workshop-audio-${randomUUID().slice(0, 8)}.wav`);
+  }
+  const workflow = substitutePlaceholders(template, {
+    audio,
     prompt: input.prompt,
     negative: input.negative,
     image,
@@ -635,5 +666,5 @@ export async function submitVideoViaComfyUI(input: {
   const { files } = await runComfyWorkflow(workflow, {
     sessionId: input.sessionId,
   });
-  return { url: files[0] };
+  return { url: files[0], via: useLipSync ? "lipSync" : "i2v" };
 }

@@ -2,7 +2,7 @@
 // 数据」与「真的没有工作流」长得一模一样——这里锁住两者不再可混淆。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
@@ -70,18 +70,23 @@ describe("WorkflowLibraryList 三态区分", () => {
     expect(screen.getByText(/日志面板/)).toBeInTheDocument();
   });
 
-  it("确实没有工作流：空态说明下一步（导入 / 配置本地目录）", () => {
-    renderList({});
+  it("确实没有工作流：空态说明下一步，并给可点的「导入工作流」（#6104）", () => {
+    const onImport = vi.fn();
+    renderList({ onImport });
 
     expect(screen.getByText("还没有工作流")).toBeInTheDocument();
-    expect(screen.getByText(/导入工作流|配置本地工作流目录/)).toBeInTheDocument();
+    expect(screen.getByText(/导入 JSON|配置本地工作流目录/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "导入工作流" }));
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("搜索无结果：空态改为「未找到匹配的工作流」，并提示清空搜索", () => {
-    renderList({ search: "不存在的名字" });
+  it("搜索无结果：空态改为「未找到匹配的工作流」，并给可点的「清空搜索」（#6104）", () => {
+    const onSearchChange = vi.fn();
+    renderList({ onSearchChange, search: "不存在的名字" });
 
     expect(screen.getByText("未找到匹配的工作流")).toBeInTheDocument();
-    expect(screen.getByText(/清空搜索框/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索条件" }));
+    expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
   it("有数据时不渲染任何空态", () => {
@@ -226,7 +231,7 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(longName);
   });
 
-  it("对外参数收成一枚 1 字标记，完整说明在 title 里", () => {
+  it("对外参数收成一枚 1 字标记，完整说明在悬停提示里", async () => {
     renderList({
       workflows: [
         row({
@@ -285,21 +290,27 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     expect(screen.queryByText("对外参数未配置")).toBeNull();
     expect(screen.queryByText("对外参数已配置")).toBeNull();
 
-    /* 标记本身带得动信息：✅ 表示配好了，title 里给出口径。 */
-    const mark = screen.getByTitle(/对外参数已配置/);
-    expect(mark.textContent).toBe("✓");
+    /* 标记本身带得动信息：✅ 表示配好了，悬停说明里给出口径。 */
+    const mark = screen.getByText("✓");
+    expect(mark).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.hover(mark);
+    expect(await screen.findByText(/对外参数已配置/)).toBeInTheDocument();
   });
 
-  it("没配对外参数时标记是 ！，title 说清缺哪些口", () => {
+  it("没配对外参数时标记是 ！，悬停说明说清缺哪些口", async () => {
     renderList({
       workflows: [row({ name: "image_SenseNova-U1.5_edit", taskType: "T2I" })],
     });
 
-    const mark = screen.getByTitle(/对外参数未配置/);
-    expect(mark.textContent).toBe("！");
+    const mark = screen.getByText("！");
+    expect(mark).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.hover(mark);
+    expect(await screen.findByText(/对外参数未配置/)).toBeInTheDocument();
   });
 
-  it("列表行徽标按本机契约覆盖列缺口，不回落内置 6 口（ISSUE #4113）", () => {
+  it("列表行徽标按本机契约覆盖列缺口，不回落内置 6 口（ISSUE #4113）", async () => {
     /* 用户把文生图契约改成 4 口（必备 = 提示词 + 尺寸）后，列表行的缺口
      * 清单必须跟着这份覆盖走——不再列出未加入契约的角色 LoRA / LoRA 强度。 */
     modeContractsStub.contracts = [
@@ -313,10 +324,13 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
       workflows: [row({ name: "image_z_image_int8_t2i", taskType: "T2I", defaultMode: "T2I" })],
     });
 
-    const mark = screen.getByTitle(/对外参数未配置/);
-    expect(mark.getAttribute("title")).toContain("种子");
-    expect(mark.getAttribute("title")).not.toContain("角色 LoRA");
-    expect(mark.getAttribute("title")).not.toContain("LoRA 强度");
+    const mark = screen.getByText("！");
+    const user = userEvent.setup();
+    await user.hover(mark);
+    const tip = await screen.findByText(/对外参数未配置/);
+    expect(tip).toHaveTextContent("种子");
+    expect(tip).not.toHaveTextContent("角色 LoRA");
+    expect(tip).not.toHaveTextContent("LoRA 强度");
   });
 
   it("不可执行的工作流仍显示「无可执行内容」（这条是闸门，不是元信息）", () => {
@@ -325,6 +339,13 @@ describe("列表项：名称占满剩余宽 + 对外参数精简显示", () => {
     });
 
     expect(screen.getByText("无可执行内容")).toBeInTheDocument();
+  });
+});
+
+describe("列表行的 icon-only 按钮有可访问名（#6152）", () => {
+  it("置顶按钮按工作流名报出「置顶 / 取消置顶」，不是只有「按钮」", () => {
+    renderList({ workflows: [row({ name: "演示工作流" })] });
+    expect(screen.getByRole("button", { name: "置顶 演示工作流" })).toBeInTheDocument();
   });
 });
 
@@ -416,6 +437,86 @@ describe("分组头吸顶（ISSUE #5622）", () => {
   });
 });
 
+/* #6221：二级分组行此前是 `w-full` + `ml-2` —— 外边距不计入 `width:100%`，
+ * 于是它的右边界比父容器多出 8px，行尾被推出可视区、滚动区多出一条横向滚动条。
+ * 判据钉在「右移必须用 padding 表达」上：`w-full` 的行不许再带 `ml-*`。 */
+describe("树形列表不横向溢出（#6221）", () => {
+  /** 二级分组行 = 比一级多缩进一档的 disclosure-trigger。 */
+  function branchRows(): Array<HTMLElement> {
+    return [...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]')];
+  }
+
+  it("二级分组行用 padding 缩进，不带会撑宽的外边距", () => {
+    renderList({ workflows: [row({ name: "image_minimax_h3_image_t2i", taskType: "T2I" })] });
+
+    const second = branchRows().filter((el) => el.getAttribute("aria-level") === "2");
+    expect(second.length).toBeGreaterThan(0);
+    for (const el of second) {
+      /* 这颗按钮是 `w-full`：任何 `ml-*` 都会让它比父容器宽，右侧内容因此被裁。 */
+      expect(el.className).not.toMatch(/\bml-/);
+      expect(el.className).toContain("pl-4");
+    }
+  });
+
+  it("滚动区兜住横向溢出（行万一超宽，不出现横向滚动条）", () => {
+    renderList({ workflows: [row()] });
+
+    const scroll = document.querySelector(".overflow-y-auto");
+    expect(scroll).not.toBeNull();
+    expect(scroll?.className).toContain("overflow-x-hidden");
+  });
+});
+
+/* #6221（第二处）：一级分组与二级分组的「这一组有几个」此前长得不一样 ——
+ * 一级是浅底胶囊、二级是裸数字，字号还小一档；行的左右内距也各写一套
+ * （一级 `px-2`、二级 `pr-1`），于是两级计数的右缘差 4px。层级差只该由
+ * 缩进与字色字重承担，**计数的形态与行内距必须同形**。 */
+describe("一级 / 二级分组行的计数与右侧落点同形（#6221）", () => {
+  function branchRows() {
+    return [...document.querySelectorAll<HTMLElement>('[data-slot="disclosure-trigger"]')];
+  }
+  /** 分组行里那颗「这一组有几个」的计数 = 行内最后一个 span 的文字。 */
+  function countTextOf(el: HTMLElement) {
+    return el.querySelector("span:last-of-type")?.textContent ?? "";
+  }
+
+  it("两级计数都是同一颗浅底胶囊（底色 / 内距 / 字号一致）", () => {
+    renderList({ workflows: [row({ name: "image_minimax_h3_image_t2i", taskType: "T2I" })] });
+
+    const rows = branchRows();
+    const top = rows.filter((el) => el.getAttribute("aria-level") === "1");
+    const second = rows.filter((el) => el.getAttribute("aria-level") === "2");
+    expect(top.length).toBeGreaterThan(0);
+    expect(second.length).toBeGreaterThan(0);
+
+    /* 计数是行内**唯一**带 `tabular-nums` 的那颗 span（标记与标题都没有它）。 */
+    for (const el of [...top, ...second]) {
+      const count = [...el.querySelectorAll("span")].find((s) =>
+        s.className.includes("tabular-nums"),
+      );
+      expect(countTextOf(el)).toMatch(/^\d+$/);
+      expect(count?.className).toContain("rounded-full");
+      /* 两级用同一档底 `bg-surface-2`（可带透明度后缀，但底 token 必须同一颗）。 */
+      expect(count?.className).toMatch(/\bbg-surface-2(?<alpha>\/\d+)?\b/);
+      expect(count?.className).toContain("px-1.5");
+      expect(count?.className).toContain("text-2xs");
+    }
+  });
+
+  it("两级行的左右内距同档（计数的右缘落在同一条线上）", () => {
+    renderList({ workflows: [row()] });
+
+    const rows = branchRows();
+    const top = rows.find((el) => el.getAttribute("aria-level") === "1");
+    const second = rows.find((el) => el.getAttribute("aria-level") === "2");
+    /* 右内距走同一档 `px-2`（二级若要缩进只在左侧再加一档）。 */
+    expect(top?.className).toContain("px-2");
+    expect(second?.className).toContain("px-2");
+    /* 右缘同档：二级不带自己的右内距（带了自己的值就不再是同一档 px-2）。 */
+    expect(second?.className).not.toMatch(/\spr-\d/);
+  });
+});
+
 describe("搜索清空钮（ISSUE #5058）", () => {
   it("有输入时出现清空钮，点击回调 onSearchChange(空串)", async () => {
     const onSearchChange = vi.fn();
@@ -434,7 +535,7 @@ describe("搜索清空钮（ISSUE #5058）", () => {
 });
 
 describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
-  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", () => {
+  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", async () => {
     const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
     renderList({
       workflows: [
@@ -459,7 +560,9 @@ describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情�
     expect(diskItem?.textContent).not.toContain("标识");
     /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
     expect(diskItem?.textContent).toContain("同名 2");
-    expect(screen.getAllByTitle(/文件名 \/ 修改时间 \/ 标识见详情/).length).toBeGreaterThan(0);
+    const user = userEvent.setup();
+    await user.hover(within(diskItem!).getByText("同名 2"));
+    expect(await screen.findByText(/文件名 \/ 修改时间 \/ 标识见详情/)).toBeInTheDocument();
   });
 });
 
@@ -497,5 +600,29 @@ describe("批量选择（#5733）", () => {
     if (normalRow === undefined) throw new Error("找不到工作流行");
     fireEvent.click(normalRow);
     expect(onSelect).toHaveBeenCalledWith("wf-1");
+  });
+});
+
+/**
+ * 纯图标视图切换按钮必须走 icon-only 档（ISSUE #6223）。
+ *
+ * 现场：两枚按钮曾是 `Button size="sm" className="size-7 p-0"` + `data-icon="inline-start"`，
+ * `size="sm"` 里的 `has-data-[icon=inline-start]:pl-1.5` 在 svg 挂 `data-icon`（P81 要求）
+ * 时只给**左侧**塞 6px ⇒ 图标水平偏右约 3px。`p-0` 压不住带 `has-data-` 前缀的条件类。
+ * 这里钉住「不带 inline-icon 内边距 hook + 方形 icon-sm」这条形状判据（浏览器像素读数
+ * 在 e2e/ui-kit-gallery.spec.ts 的纯图标档用例里）。
+ */
+describe("WorkflowLibraryList 纯图标视图切换按钮（ISSUE #6223）", () => {
+  it("列表 / 网格两枚走 icon-sm 方形档，不带文字档的 inline-icon 内边距 hook", () => {
+    renderList({ workflows: [row()] });
+
+    for (const name of ["列表视图", "网格视图"] as const) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className, `${name} 不得带 has-data-[icon…] 内边距 hook`).not.toContain(
+        "has-data-[icon",
+      );
+      expect(button.className, `${name} 应是 icon-sm 的方形档`).toContain("size-7");
+      expect(button.className, `${name} 不应再手写 p-0 补丁`).not.toContain("p-0");
+    }
   });
 });

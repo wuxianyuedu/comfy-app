@@ -37,6 +37,7 @@ vi.mock("./client", () => ({
 vi.mock("./probe", () => ({
   probeComfyAtPort: vi.fn().mockResolvedValue(null),
   probeBaseOnce: vi.fn().mockResolvedValue(null),
+  verifyComfyUiAtBase: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("./launch-path", () => ({
   resolveComfyLaunchPlan: vi.fn().mockReturnValue({
@@ -54,6 +55,9 @@ vi.mock("./proc-detect", () => ({
   findPidsForMainPy: vi.fn().mockResolvedValue([]),
   findPidListeningPort: vi.fn().mockResolvedValue(null),
   findPidForMainPyDetailed: vi.fn().mockResolvedValue({ pid: null, failed: false }),
+}));
+vi.mock("../../../scripts/launcher-core/procs.mjs", () => ({
+  listeningPidsOnPort: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("~/lib/process/process-launch", () => ({
   spawnManaged: vi.fn(),
@@ -599,6 +603,91 @@ describe("关闭流程 — 进程树回收判据", () => {
     expect(process.platform === "win32" || processKillSpy.mock.calls.length > 0).toBe(true);
     processKillSpy.mockRestore();
     vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+  });
+
+  it("force：PID 未知 + 已确认 ComfyUI + 监听端口反查到 PID → 强制杀树（非本应用启动也可）", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { findPidForMainPyDetailed, findPidsForMainPy } = await import("./proc-detect");
+    const { probeComfyBase } = await import("./client");
+    const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
+
+    vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:9123");
+    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: null, failed: false });
+    vi.mocked(findPidsForMainPy).mockResolvedValue([]);
+    vi.mocked(listeningPidsOnPort).mockResolvedValueOnce([4321]);
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    await stopComfyUiProcess({ force: true });
+
+    expect(listeningPidsOnPort).toHaveBeenCalledWith(9123);
+    expect(process.platform === "win32" || processKillSpy.mock.calls.length > 0).toBe(true);
+    processKillSpy.mockRestore();
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+    vi.mocked(listeningPidsOnPort).mockResolvedValue([]);
+  });
+
+  it("force：端口有应答但身份不是 ComfyUI → 不反查 PID、不乱杀任意占端口进程", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { probeComfyBase } = await import("./client");
+    const { verifyComfyUiAtBase } = await import("./probe");
+    const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
+
+    vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:9123");
+    vi.mocked(verifyComfyUiAtBase).mockResolvedValueOnce(false);
+    vi.mocked(listeningPidsOnPort).mockClear();
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    const r = await stopComfyUiProcess({ force: true });
+
+    expect(r.ok).toBe(false);
+    expect(r.detail).toContain("无法确认它是 ComfyUI");
+    expect(listeningPidsOnPort).not.toHaveBeenCalled();
+    expect(processKillSpy).not.toHaveBeenCalled();
+    processKillSpy.mockRestore();
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+  });
+
+  it("force：已确认远端 ComfyUI → 不查本机端口、不杀本地同端口进程", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { probeComfyBase } = await import("./client");
+    const { verifyComfyUiAtBase } = await import("./probe");
+    const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
+
+    vi.mocked(probeComfyBase).mockResolvedValue("http://192.168.1.10:8188");
+    vi.mocked(verifyComfyUiAtBase).mockResolvedValueOnce(true);
+    vi.mocked(listeningPidsOnPort).mockClear();
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    const r = await stopComfyUiProcess({ force: true });
+
+    expect(r.ok).toBe(false);
+    expect(r.detail).toContain("不是本机地址");
+    expect(listeningPidsOnPort).not.toHaveBeenCalled();
+    expect(processKillSpy).not.toHaveBeenCalled();
+    processKillSpy.mockRestore();
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
+  });
+
+  it("force：目标未确认 / 监听端口也找不到 PID → 不乱杀", async () => {
+    const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const { stopComfyUiProcess } = await import("./lifecycle");
+    const { probeComfyBase } = await import("./client");
+    const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
+
+    vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:9123");
+    vi.mocked(listeningPidsOnPort).mockResolvedValueOnce([]);
+    (await import("./status")).resetComfyRuntimeSnapshot();
+
+    const r = await stopComfyUiProcess({ force: true });
+
+    expect(r.ok).toBe(false);
+    expect(listeningPidsOnPort).toHaveBeenCalled();
+    expect(processKillSpy).not.toHaveBeenCalled();
+    processKillSpy.mockRestore();
+    vi.mocked(probeComfyBase).mockResolvedValue(null);
   });
 
   it("进程表查询失败时不甩锅给用户（不报「不是本应用启动的」）（#5646）", async () => {

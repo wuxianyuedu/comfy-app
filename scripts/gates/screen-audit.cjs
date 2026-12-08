@@ -20,6 +20,9 @@
  *      （§12.20「入口只编排，不发明第二套判定」）。
  *   ③ **评审项候选**：§3.16.2 第 7–11 条各给一条**逐处**探针，输出 `文件:行 + 证据`
  *      （`screen-audit-probes.cjs`）。
+ *   ④ **文案一致性候选**：按 `docs/PRODUCT.md` 的「界面文案词表」扫全仓生产 `.tsx`，
+ *      同一概念的禁用变体（如「新建画布项目」/「新建创作」）逐处点名
+ *      （`screen-audit-copy.cjs`，ISSUE #6169）—— 同样只出候选，判级归人。
  *
  * ## 候选不是判决（这条边界必须显眼）
  *
@@ -46,6 +49,7 @@
  * | -- | ---- | ------ |
  * | 声明层 | `screen-audit-probes.cjs` | 六条评审项探针与文本工具（含基元档被 `h-auto`/`p-0` 吃掉） |
  * | 事实层 | `screen-audit-facts.cjs` | 机器读数（既有判据的原值 + 同一份登记表） |
+ * | 文案层 | `screen-audit-copy.cjs` | 按 `docs/PRODUCT.md` 词表扫全仓 `.tsx` 的同义变体候选 |
  * | 机制层 | 本文件 | 清单派生 → 逐屏扫描 → 报告 / CLI |
  *
  * 拆分的理由：三层写在一起时本文件 1056 行，撞上基础设施层文件长度**硬闸**
@@ -55,6 +59,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { buildInventory } = require("./screen-inventory.cjs");
+const copyAudit = require("./screen-audit-copy.cjs");
 const probes = require("./screen-audit-probes.cjs");
 const { readMachineFacts } = require("./screen-audit-facts.cjs");
 
@@ -250,9 +255,11 @@ function renderCandidates(candidates, indent) {
  * @param {ScreenReading[]} readings
  * @param {SharedReading} shared
  * @param {{ missing: string[], drift: string[] }} inventory
+ * @param {ReturnType<typeof copyAudit.collectCopyCandidates> | null} [copy] 文案一致性读数（null = 没跑成）
+ * @param {string | null} [copyError] 文案读数没跑成的原因
  * @returns {string}
  */
-function renderReport(readings, shared, inventory) {
+function renderReport(readings, shared, inventory, copy = null, copyError = null) {
   const lines = [];
   const views = readings.filter((r) => r.kind === "view").length;
   const sections = readings.filter((r) => r.kind === "section").length;
@@ -316,6 +323,13 @@ function renderReport(readings, shared, inventory) {
     lines.push(...renderCandidates(shared.candidates, "   "));
   }
 
+  lines.push("");
+  if (copyError) {
+    lines.push(`── 文案一致性：读数没跑成 —— ${copyError}`);
+  } else if (copy) {
+    lines.push(copyAudit.renderCopyReport(copy));
+  }
+
   return lines.join("\n");
 }
 
@@ -361,6 +375,16 @@ function main(argv) {
   );
   const { readings, shared } = buildReadings(selected, inventory.screens);
 
+  /** @type {ReturnType<typeof copyAudit.collectCopyCandidates> | null} */
+  let copy = null;
+  /** @type {string | null} */
+  let copyError = null;
+  try {
+    copy = copyAudit.collectCopyCandidates();
+  } catch (error) {
+    copyError = error instanceof Error ? error.message : String(error);
+  }
+
   if (json) {
     console.log(
       JSON.stringify(
@@ -369,6 +393,7 @@ function main(argv) {
             screens: readings.length,
             candidates:
               readings.reduce((sum, r) => sum + r.candidates.length, 0) + shared.candidates.length,
+            copyCandidates: copy?.candidates.length ?? 0,
           },
           missing: inventory.missing,
           drift: inventory.drift,
@@ -379,19 +404,27 @@ function main(argv) {
             machine: shared.machine,
             candidates: shared.candidates,
           },
+          copy: copy ?? { error: copyError },
         },
         null,
         2,
       ),
     );
   } else {
-    console.log(renderReport(readings, shared, inventory));
+    console.log(renderReport(readings, shared, inventory, copy, copyError));
   }
 
   if (inventory.missing.length > 0 || inventory.drift.length > 0) {
     console.error(
       `${TAG} 清单不完整（缺 ${inventory.missing.length} 屏 / 漂移 ${inventory.drift.length} 处）—— 退 2：本次读数不覆盖全部界面`,
     );
+    if (copyError) {
+      console.error(`${TAG} 文案一致性读数也没跑成（${copyError}）`);
+    }
+    return 2;
+  }
+  if (copyError) {
+    console.error(`${TAG} 文案一致性读数没跑成（${copyError}）—— 退 2：本次读数不覆盖文案一致性`);
     return 2;
   }
   return 0;
@@ -401,11 +434,14 @@ module.exports = {
   PROBES,
   attributeValue: probes.attributeValue,
   buildReadings,
+  collectCopyCandidates: copyAudit.collectCopyCandidates,
+  collectTsxFiles: copyAudit.collectTsxFiles,
   enclosingTag: probes.enclosingTag,
   lineAt: probes.lineAt,
   literalAt: probes.literalAt,
   openingTag: probes.openingTag,
   ownChildren: probes.ownChildren,
+  parseVocabulary: copyAudit.parseVocabulary,
   probeEmptyState: probes.probeEmptyState,
   probeFocusRing: probes.probeFocusRing,
   probeIconSystem: probes.probeIconSystem,
@@ -414,6 +450,7 @@ module.exports = {
   probeTouchTarget: probes.probeTouchTarget,
   readMachineFacts,
   readScreen,
+  renderCopyReport: copyAudit.renderCopyReport,
   renderReport,
   scanLiterals: probes.scanLiterals,
   stripCommentsKeepLines,

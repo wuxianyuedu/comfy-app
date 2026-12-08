@@ -89,10 +89,17 @@ export function orderedReferences(opts: {
   performance?: ReadonlyArray<string>;
   shotImages?: ReadonlyArray<string>;
   shotRoles?: ReadonlyArray<ReferenceRole>;
+  threeViews?: ReadonlyArray<string>;
 }): Array<{ role: ReferenceRole; url: string }> {
   const result: Array<{ role: ReferenceRole; url: string }> = [];
   for (const url of opts.performance ?? []) {
     if (url !== "") {
+      result.push({ role: "identity", url });
+    }
+  }
+  /* 三视图（ISSUE #6264）：表演参考之后、镜头自带图之前入槽，按 identity 职责锁角色身份。 */
+  for (const url of opts.threeViews ?? []) {
+    if (url !== "" && result.length < MAX_REFERENCE_IMAGES) {
       result.push({ role: "identity", url });
     }
   }

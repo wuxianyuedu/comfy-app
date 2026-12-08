@@ -23,9 +23,6 @@ import {
 } from "~/lib/media/materials";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /* ── 上传白名单：素材库覆盖 image/video/audio/doc 四类 ──
  * 与 src/lib/materials.ts 的 MaterialKind 推断保持一致；
  * 防止任意扩展名/超大体量写入 public 素材目录（OWASP A04/A05）。 */

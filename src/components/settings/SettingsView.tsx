@@ -13,7 +13,7 @@ import { SettingsShell } from "~/components/settings/SettingsShell";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Hint } from "~/components/ui/hint";
-import { PageLoading } from "~/components/ui/page-loading";
+import { Skeleton } from "~/components/ui/skeleton";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { cn } from "~/lib/utils";
@@ -39,6 +39,21 @@ export type SettingsViewProps = {
   /** 目标分区已落定后回调（容器据此清空一次性载荷）。 */
   onConsumeSection?: () => void;
 };
+
+function SettingsLoadingSkeleton() {
+  return (
+    <div aria-label="加载设置" className="flex flex-col gap-8 pb-6" role="status">
+      {SETTINGS_SECTIONS.map((section) => (
+        <section className="flex flex-col gap-3" key={section.id}>
+          <Skeleton className="h-5 w-1/3" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+        </section>
+      ))}
+    </div>
+  );
+}
 
 export function SettingsView({ fillHeight, initialSection, onConsumeSection }: SettingsViewProps) {
   const c = useSettingsPage({
@@ -86,9 +101,7 @@ export function SettingsView({ fillHeight, initialSection, onConsumeSection }: S
 
   /* 打开即先渲染「外壳 + 分区导航」，内容区走三态；不再用整屏 loading 挡导航。 */
   if (c.isInitialLoad) {
-    return (
-      <SettingsShell {...frame} fallback={<PageLoading className="bg-bg min-h-[60vh] pb-6" />} />
-    );
+    return <SettingsShell {...frame} fallback={<SettingsLoadingSkeleton />} />;
   }
 
   if (c.hasError) {
@@ -168,6 +181,11 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
         <Hint label={errorText}>
           <p className="text-muted-foreground mt-2 truncate text-xs">{errorText}</p>
         </Hint>
+        {/* 老库升级最常见的降级原因（ISSUE #6156）：刷新不会让落后的库结构过去，
+            必须先完成一次同步。给出下一步，别让「请刷新重试」变成死循环。 */}
+        <p className="text-ink-faint mt-2 text-xs">
+          若底部状态栏提示「数据库结构过期」，先从那里完成同步（会优先保留现有数据）再点重试。
+        </p>
         {/* 「完整错误」是一个 disclosure：用 `Disclosure` 而不是自绘 chevron +
             条件渲染（规范 16 §16.2.4.13；自绘那份没有 aria-expanded/aria-controls）。
             一排按钮里只有中间那个是折叠开关，其余两个走 `leading`/`trailing`——

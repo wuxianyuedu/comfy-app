@@ -160,6 +160,11 @@
       "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
+      "path": "scripts/gates/check-cn-lost-classes.cjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：cn() 静默丢类（供 .githooks/pre-commit 的 D0 调用，判据见文件头与规范 16 §16.2.3.3）；纯 CJS 门禁、无类型消费方，tsc 面在 scripts 判据档"
+    },
+    {
       "path": "scripts/gates/check-code-duplication.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)"
@@ -538,6 +543,16 @@
       "path": "scripts/ui-primitives/ui-primitives-rules-p88.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的规则表分片：P88（视图层 host 元素用原生 `title=`）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p89.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P89（字面字号 text-[<数字>px]）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p90.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P90（本仓基元组件用原生 `title=`）"
     },
     {
       "path": "scripts/ui-primitives/ui-primitives-rules.cjs",

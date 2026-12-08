@@ -154,7 +154,7 @@ describe("QueueMonitor", () => {
     monitorMock.mockReturnValue(
       controller({ stats: { running: 1, queued: 3, succeededToday: 24, failedToday: 2 } }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const overview = screen.getByLabelText("队列概览");
     expect(overview).toBeInTheDocument();
     expect(within(overview).getByText("运行中")).toBeInTheDocument();
@@ -163,6 +163,14 @@ describe("QueueMonitor", () => {
     expect(within(overview).getByText("24")).toBeInTheDocument();
     expect(within(overview).getByText("今日失败")).toBeInTheDocument();
     expect(within(overview).getByText("2")).toBeInTheDocument();
+  });
+
+  it("「视频队列」入口只转交打开动作（弹窗挂在工作区层）", async () => {
+    const user = userEvent.setup();
+    const onOpenVideoQueue = vi.fn();
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={onOpenVideoQueue} />);
+    await user.click(screen.getByRole("button", { name: "打开视频队列" }));
+    expect(onOpenVideoQueue).toHaveBeenCalledTimes(1);
   });
 
   it("今日卡点的是「今日」筛选；顶部状态 chip 与清除范围分开", async () => {
@@ -178,10 +186,10 @@ describe("QueueMonitor", () => {
         todayOnly: true,
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const overview = screen.getByLabelText("队列概览");
 
-    await userEvent.click(within(overview).getByRole("button", { name: /今日完成 0/ }));
+    await userEvent.click(within(overview).getByRole("button", { name: /0 今日完成/ }));
     expect(selectTodayFilter).toHaveBeenCalledWith("succeeded");
 
     await userEvent.click(screen.getByRole("radio", { name: "已完成" }));
@@ -200,7 +208,7 @@ describe("QueueMonitor", () => {
         ],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const lines = screen.getAllByText(/^工作流 (?:early|late)$/);
     expect(lines.map((el) => el.textContent)).toEqual(["工作流 early", "工作流 late"]);
     expect(screen.getByText("第 1 位")).toBeInTheDocument();
@@ -216,7 +224,7 @@ describe("QueueMonitor", () => {
         recent: [row({ id: "done1", status: "SUCCEEDED" })],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     /* 横幅与启动出口都在，但不是整页空态那套「ComfyUI 未运行」标题。 */
     expect(screen.getByText("ComfyUI 未连接")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /去「ComfyUI」页启动/ })).toBeInTheDocument();
@@ -230,7 +238,7 @@ describe("QueueMonitor", () => {
   it("离线且一条任务都没有：退回整页空态并给启动出口", () => {
     monitorMock.mockReturnValue(controller({ online: false, waitingCount: 0 }));
     const onOpenComfyui = vi.fn();
-    render(<QueueMonitor onOpenComfyui={onOpenComfyui} />);
+    render(<QueueMonitor onOpenComfyui={onOpenComfyui} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("ComfyUI 未运行")).toBeInTheDocument();
     /* 出口的**落点**跟着 ISSUE #1900 改了：启动动作在侧栏「ComfyUI」页，
        不把人送去设置页（那里现在只有路径）。 */
@@ -248,7 +256,7 @@ describe("QueueMonitor", () => {
         runningRows: [row({ id: "r1", status: "RUNNING", progress: 42 })],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText(/^工作流 r1$/)).toBeInTheDocument();
     expect(screen.getByText(/连接后显示耗时与节点明细/)).toBeInTheDocument();
   });
@@ -262,7 +270,7 @@ describe("QueueMonitor", () => {
         openLog,
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const logButtons = screen.getAllByRole("button", {
       name: /查看这一条的执行日志/,
     });
@@ -285,7 +293,7 @@ describe("QueueMonitor", () => {
         moveUp,
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const buttons = screen.getAllByRole("button", { name: "把这一条提前到队首" });
     /* 运行中 / 终态不该有这个动作：服务端也只认 QUEUED。 */
     expect(buttons).toHaveLength(1);
@@ -325,7 +333,7 @@ describe("QueueMonitor", () => {
         paramRows: [{ label: "提示词", value: "一只猫" }],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     const detail = screen.getByRole("button", { name: "查看正在跑这条的统一输入与请求信息" });
     expect(detail).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("统一输入（提交时的参数）")).toBeInTheDocument();
@@ -347,7 +355,7 @@ describe("QueueMonitor", () => {
         closeLog,
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByTestId("queue-log-modal")).toBeInTheDocument();
     expect(watchTaskMock).toHaveBeenCalledTimes(1);
     expect(watchTaskMock).toHaveBeenCalledWith("t-1", expect.anything());
@@ -369,7 +377,7 @@ describe("QueueMonitor", () => {
         ],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("CUDA out of memory")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /重试这一条失败任务/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /复制这一条的提交内容/ })).toBeInTheDocument();
@@ -392,7 +400,7 @@ describe("QueueMonitor", () => {
         ],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("MiniMax H3")).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: "查看这一条的输入参数" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -425,7 +433,7 @@ describe("QueueMonitor", () => {
         ],
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("已按模型筛选：wan2.2")).toBeInTheDocument();
     expect(screen.getByText(/^工作流 mine$/)).toBeInTheDocument();
     expect(screen.queryByText(/^工作流 other$/)).not.toBeInTheDocument();
@@ -454,14 +462,14 @@ describe("QueueMonitor", () => {
         },
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("估算中")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /正在跑的工作流/ })).toBeInTheDocument();
   });
 
   it("读不到任务记录时说明读不到，而不是显示一套空的列表当作准数", () => {
     monitorMock.mockReturnValue(controller({ loadError: "读不到任务记录，后端可能刚重启" }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText(/^读不到任务记录/)).toBeInTheDocument();
   });
 });
@@ -471,7 +479,7 @@ describe("生图暂停 / 恢复（ISSUE #5055）", () => {
     const togglePause = vi.fn();
     const user = userEvent.setup();
     monitorMock.mockReturnValue(controller({ paused: false, togglePause }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
 
     await user.click(screen.getByRole("button", { name: "暂停生成" }));
     expect(togglePause).toHaveBeenCalledTimes(1);
@@ -481,7 +489,7 @@ describe("生图暂停 / 恢复（ISSUE #5055）", () => {
 
   it("暂停中显示「恢复生成」按钮与「生图已暂停」角标", () => {
     monitorMock.mockReturnValue(controller({ paused: true }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: "恢复生成" })).toBeInTheDocument();
     expect(screen.getByText("生图已暂停")).toBeInTheDocument();
@@ -497,26 +505,26 @@ describe("取消全部（ISSUE #5064）", () => {
         requestCancelAll,
       }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     screen.getByRole("button", { name: "打开取消全部确认" }).click();
     expect(requestCancelAll).toHaveBeenCalledTimes(1);
   });
 
   it("没有任务时「取消全部」禁用，不给一个点了没反应的按钮", () => {
     monitorMock.mockReturnValue(controller());
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByRole("button", { name: "打开取消全部确认" })).toBeDisabled();
   });
 
   it("只有终态任务（最近结果）时也禁用：按钮不该亮着却一条都取消不了", () => {
     monitorMock.mockReturnValue(controller({ recent: [row({ id: "done", status: "FAILED" })] }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByRole("button", { name: "打开取消全部确认" })).toBeDisabled();
   });
 
   it("确认弹窗打开时写出破坏面：会中断当前、作废排队，文件不删", () => {
     monitorMock.mockReturnValue(controller({ cancelAllOpen: true }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByText("取消全部任务？")).toBeInTheDocument();
     expect(screen.getByText(/正在生成的这一条会被中断/)).toBeInTheDocument();
     expect(screen.getByText(/已经生成的文件不会删除/)).toBeInTheDocument();
@@ -525,7 +533,7 @@ describe("取消全部（ISSUE #5064）", () => {
   it("弹窗确认按钮点击走 controller 的 confirmCancelAll", () => {
     const confirmCancelAll = vi.fn();
     monitorMock.mockReturnValue(controller({ cancelAllOpen: true, confirmCancelAll }));
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     screen.getByRole("button", { name: "取消全部任务" }).click();
     expect(confirmCancelAll).toHaveBeenCalledTimes(1);
   });
@@ -535,7 +543,7 @@ describe("取消全部（ISSUE #5064）", () => {
     monitorMock.mockReturnValue(
       controller({ cancelAllOpen: true, cancelAllBusy: true, confirmCancelAll }),
     );
-    render(<QueueMonitor onOpenComfyui={vi.fn()} />);
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
     expect(screen.getByRole("button", { name: /取消全部任务/ })).toBeDisabled();
     expect(confirmCancelAll).not.toHaveBeenCalled();
   });

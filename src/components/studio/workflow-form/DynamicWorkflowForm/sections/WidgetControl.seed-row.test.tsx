@@ -91,7 +91,7 @@ describe("WidgetControl · seed 行", () => {
 
   it("chip 与步进器同高（28px 刻度）", () => {
     renderWidget(seedPin());
-    const chip = screen.getByTitle(/控件后行为/);
+    const chip = screen.getByRole("button", { name: "固定值" });
     expect(chip.className).toMatch(/\bh-7\b/);
   });
 

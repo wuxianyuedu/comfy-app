@@ -71,6 +71,7 @@ export function WorkflowLibraryDetailView({
     usable,
     enabled,
     canResync,
+    dirty,
     canConvertOfficial,
     canExportLocal,
     canPublish,
@@ -200,6 +201,7 @@ export function WorkflowLibraryDetailView({
         onDownload={actions.download}
         onEdit={actions.edit}
         onExportForLocalEdit={actions.exportLocal}
+        onOpenDownloadDir={actions.openDownloadDir}
         onPublish={actions.publish}
         onResync={actions.resync}
         onToggleEnabled={actions.toggleEnabled}
@@ -326,7 +328,10 @@ export function WorkflowLibraryDetailView({
           <TabsContent className="min-h-0 flex-1 overflow-y-auto p-5" value="diff">
             <WorkflowDiffTab
               diff={diff.diff?.diff}
+              diskDirty={dirty}
+              diskNote={diff.diff?.diskNote}
               error={diff.error}
+              fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
               onTargetChange={diff.setTargetId}
               target={diff.diff?.target}

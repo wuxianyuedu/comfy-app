@@ -5,12 +5,14 @@
  * `open-in-browser` **不 mock**、只 mock `child_process` —— 测的是「路由没绕开地基闸」，不是「调到了地基」。 */
 import type * as NodeFs from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
 
 import type * as ComfyEmbedModule from "~/lib/comfy/comfy-embed";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const {
   spawnMock,
+  execFileMock,
   probeMock,
   fsState,
   getSettingsMock,
@@ -32,6 +34,20 @@ const {
   studioOpenMock,
 } = vi.hoisted(() => ({
   spawnMock: vi.fn<(command: string, args: Array<string>) => unknown>(),
+  // Windows 分支 `readWindowsDownloadsValue` 会 `execFile("reg.exe", …)` 读注册表；Linux CI
+  // 不走这一支（platform!=="win32"），故 CI 绿、Windows 本地缺这枚导出而红（#6308）。
+  // 桩成「注册表读不到」→ 回调一个 error → readWindowsDownloadsValue 回 null →
+  // resolveDownloadDir 回落默认 `~/Downloads`（与真机 reg 键缺失时同路），Promise 也能落地不挂起。
+  execFileMock: vi.fn<
+    (
+      command: string,
+      args: Array<string>,
+      options: unknown,
+      callback: (error: Error | null, stdout: string, stderr: string) => void,
+    ) => void
+  >((_command, _args, _options, callback) => {
+    callback(new Error("execFile unavailable in test"), "", "");
+  }),
   /** 让「取检出根」那一次 `realpath` 抛错的开关（探针在每次调用开头读它）。 */
   fsState: { failRoot: false },
   probeMock: vi.fn<() => Promise<{ embeddable: boolean; reason: string }>>(() =>
@@ -124,7 +140,7 @@ vi.mock("~/server/db", async () => {
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => null) } },
 }));
-vi.mock("child_process", () => ({ spawn: spawnMock }));
+vi.mock("child_process", () => ({ spawn: spawnMock, execFile: execFileMock }));
 /**
  * `realpathSync` 换成「可指挥的代理」：默认原样转给真实实现，只在打开 `fsState.failRoot` 时让
  * **取检出根那一次**（参数正是 `process.cwd()`）抛错。需要它是因为 `projectScopedProbe()` 的失败
@@ -187,6 +203,7 @@ vi.mock("~/lib/comfy/comfy-embed", async (importOriginal) => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { settingRouter } from "~/server/api/routers/setting";
+import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
 import { getTestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -450,6 +467,12 @@ describe("setting 的状态读与进程动作", () => {
     expect(studioOpenMock).toHaveBeenCalledTimes(1);
   });
 
+  it("comfyStop：force 只在显式传入时透传，普通关闭不携带强制标记", async () => {
+    const caller = createCaller(makeCtx());
+    await caller.comfyStop({ force: true });
+    expect(stopComfyMock).toHaveBeenCalledWith({ force: true });
+  });
+
   it("comfyFree：运行中委托 freeComfyMemory（unload_models 恒 true，freeMemory 透传）", async () => {
     freeMemoryMock.mockResolvedValueOnce({ ok: true, detail: "已卸载模型并释放执行缓存" });
     const res = await createCaller(makeCtx()).comfyFree({ freeMemory: true });
@@ -554,6 +577,40 @@ describe("setting.revealPath —— 打开本机路径之前的存在性 + 检�
       code: "BAD_REQUEST",
     });
     expect(spawnMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `downloadDir` / `revealDownloadDir`（#6221）—— 下载落点这一对。
+ *
+ * 与 `revealPath` 的差别正是这里要钉的东西：那一路的闸是「在检出目录内」，而下载
+ * 目录必然在检出之外，拿它去开只会得到一句「找不到可在文件管理器里打开的路径」。
+ * 所以这一对把闸换成**更窄**的一条 —— 入口不接受任意路径，服务端自己算出目录。
+ * 用例断的就是「不接受请求方给的路径」与「目录不在时如实说不在」。
+ */
+describe("setting.downloadDir / revealDownloadDir —— 下载落点（#6221）", () => {
+  it("downloadDir 回一个绝对路径，`exists` 与本机事实一致", async () => {
+    /* 落点由**同一个判据**现算（#6221：Windows 那一档要读系统里那份配置，
+     * 自己拼 `<用户目录>/Downloads` 会把「用户改过的下载目录」报错）。 */
+    const downloadDir = (await resolveDownloadDirAsync()).path;
+    const res = await createCaller(makeCtx()).downloadDir();
+    expect(downloadDir).not.toBeNull();
+    expect(res.ok).toBe(true);
+    expect(res.path).toBe(downloadDir);
+    expect(res.exists).toBe(downloadDir === null ? false : existsSync(downloadDir));
+  });
+
+  it("revealDownloadDir 不接受入参：请求方给不了「开哪个目录」", async () => {
+    /* 这一条是**形状**判据：入参 schema 是空的，多给的字段被 zod 直接抹掉，
+     * 于是「构造一个 path 让服务端去开」这条路不存在（与 `revealPath` 的分野）。 */
+    /* 入参 schema 是空的：多给的字段被 zod 抹掉，服务端算的是**它自己**那个目录。 */
+    const res = await createCaller(makeCtx()).revealDownloadDir();
+    /* 无论下载目录在不在，被交出去的都不会是 `process.cwd()`。 */
+    const spawned = spawnMock.mock.calls.map((call) => JSON.stringify(call[1]));
+    expect(spawned.some((args) => args.includes(process.cwd()))).toBe(false);
+    /* 说明里念的是**算出来的下载目录**，不是请求方给的那条。 */
+    const downloadDir = (await resolveDownloadDirAsync()).path;
+    expect(res.detail).toContain(downloadDir ?? "");
   });
 });
 

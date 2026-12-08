@@ -125,7 +125,8 @@ export function WorkflowStaticChip({
  * 它是这个形状的唯一出处：画布功能版/视觉稿、库卡片预览与「实际使用」面板此前各写一份
  *（高度 43px vs h-10.75、投影进 class vs style、hover 95 vs 90、variant ghost vs primary-solid），
  * 调用点只许组合、不许复刻（契约 §Components 按标记集合钉着）。
- * hint 传与不传不只是气泡：wrap 的 inline-flex 锚点会让内部 w-full 按钮按内容宽定尺寸 —— 无文案给裸按钮、有文案才套锚点。 */
+ * hint 传与不传不只是气泡：`wrap` 会在按钮外多套一层锚点（`display: contents`，不占盒子）——
+ * 形态仍分两档，但两档的几何一致，`w-full` 不会被收成内容宽（ISSUE #6171）。 */
 export function WorkflowNodeActionButton({
   label,
   disabled = false,
@@ -159,7 +160,9 @@ export function WorkflowNodeActionButton({
     </Button>
   );
   return hint !== undefined && hint !== "" ? (
-    <Hint label={hint} wrap>
+    /* `wrapBox`：那颗按钮自己带 `w-full`，`display: contents` 的锚点不生成盒子 ⇒
+       `w-full` 落空、按钮收成内容宽（ISSUE #6171）。 */
+    <Hint label={hint} wrap wrapBox>
       {button}
     </Hint>
   ) : (

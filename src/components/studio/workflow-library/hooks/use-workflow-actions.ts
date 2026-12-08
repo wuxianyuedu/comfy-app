@@ -10,9 +10,50 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTRPC, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { downloadJson as saveJsonFile } from "~/lib/browser-io";
+import { vanillaApi } from "~/trpc/vanilla";
+import { errorText } from "~/lib/error-message";
 import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { useToast } from "../../ToastProvider";
 import type { WorkflowRow } from "../workflow-library-config";
+
+/** 下载落点（#6221）：成功提示的第二行要回答「下到哪儿了」。
+ *
+ *  桌面壳里的下载发起自应用内部，用户看不到浏览器那一条下载记录 —— 只说文件名
+ *  等于让他自己去找。所以这句话既给人读，也给「打开下载目录」那枚动作定位。
+ *
+ *  落点判据在服务端（`setting.downloadDir`）：浏览器侧的下载目录由**宿主进程**的
+ *  用户目录决定，前端猜不到（打包后 cwd 都不是用户目录）。查询失败不编地址，
+ *  退成一句「可在浏览器 / 系统的下载目录里找到」（仍是可行动的说法）。 */
+export type DownloadTarget = {
+  /** 目录存在（据此决定「打开下载目录」是可用还是换一句说明）。 */
+  exists: boolean;
+  /** 绝对路径；拿不到时为 null。 */
+  path: string | null;
+};
+
+/** 读一次下载落点。查询失败（服务不可达 / 鉴权过期）回 null —— 由
+ *  `describeDownloadTarget` 退成不含地址的那句话，不抛、不挡下载。 */
+async function readDownloadDir(): Promise<DownloadTarget | null> {
+  try {
+    const result = await vanillaApi.setting.downloadDir.query();
+    return { exists: result.exists, path: result.path };
+  } catch {
+    return null;
+  }
+}
+
+/** 把「落点」翻译成 toast 第二行。纯函数，好单测。 */
+export function describeDownloadTarget(target: DownloadTarget | null): string {
+  /* 先取路径再判空：`target?.path` 同时吃掉「没有落点」与「有落点但路径是 null」
+   * 两种情形 —— 它们对用户的含义相同（说不出地址，只能给一句可行动的话）。 */
+  const dirPath = target?.path ?? null;
+  if (dirPath === null) {
+    return "文件可在浏览器 / 系统的下载目录里找到";
+  }
+  return target?.exists === true
+    ? `已保存到本机下载目录：${dirPath}`
+    : `已交给浏览器保存，落点通常是：${dirPath}（该目录还没创建）`;
+}
 
 /** 注入的 mutation 实例只用到 `mutateAsync` 这一面（窄接口口径同
  *  `use-settings-page-save` 的 `MutationLike`）：入参 / 出参类型取自 router
@@ -421,8 +462,17 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
               toast.error("下载失败", "该工作流没有可下载的内容");
               return true;
             }
-            saveJsonFile(payload, `${tpl.name ?? name}.json`);
-            toast.success("已下载工作流", `${tpl.name ?? name}.json`);
+            const filename = `${tpl.name ?? name}.json`;
+            /* 下载没触发（拿不到 DOM / URL）时不能报「已下载」——文件其实没出去，
+             * 用户按提示去下载目录会一无所获（`downloadJson` 起回 boolean 就是为这句）。 */
+            if (!saveJsonFile(payload, filename)) {
+              toast.error(
+                "下载没能开始",
+                "当前运行环境不支持保存文件，可改用「导出 JSON」复制内容",
+              );
+              return true;
+            }
+            toast.success(`已下载：${filename}`, describeDownloadTarget(await readDownloadDir()));
             return true;
           },
           { report, failureText: "下载失败" },
@@ -433,6 +483,24 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [toast, runBundle, trpc, queryClient, report],
   );
+
+  /** 打开本机下载目录（#6221）。
+   *
+   *  「下载」是我们发起的，用户看不到浏览器里的下载条 —— 所以落点既要说出来，
+   *  也要到得了。目录由服务端算（`setting.revealDownloadDir` 自己算目录再交出
+   *  控制权，请求方给不了别的路径），失败原样显示服务端的 detail（硬规则 4）。 */
+  const openDownloadDir = useCallback(async () => {
+    try {
+      const result = await vanillaApi.setting.revealDownloadDir.mutate();
+      if (result.ok) {
+        toast.success("已打开下载目录", result.detail);
+        return;
+      }
+      toast.error("打不开下载目录", result.detail);
+    } catch (error) {
+      toast.error("打不开下载目录", errorText(error, "请求失败"));
+    }
+  }, [toast]);
 
   /** 重新导入本地工作流的源文件并刷新。 */
   const resyncWorkflow = useCallback(
@@ -547,6 +615,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     patchParamMap,
     patchWorkflowIO,
     downloadJson,
+    openDownloadDir,
     resyncWorkflow,
     handleConvertToOnline,
     handleConvertToOfficial,

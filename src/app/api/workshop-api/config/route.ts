@@ -13,9 +13,6 @@ import { apiErrorBody } from "~/lib/api-error";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET() {
   const user = await requireRequestUser();
   if (!user) {

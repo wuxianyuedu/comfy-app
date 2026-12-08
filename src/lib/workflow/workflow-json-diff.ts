@@ -187,8 +187,12 @@ export function diffWorkflowJson(before: unknown, after: unknown): WorkflowJsonD
       result.changed.push({
         id,
         kind: "changed",
-        ...(typeChanged ? { beforeType: typeOf(old), afterType: typeOf(node) } : {}),
-        ...(titleChanged ? { titleBefore: titleOf(old), titleAfter: titleOf(node) } : {}),
+        /* 身份字段**始终给**（#6227）：对比页签要直接读出「这是哪个节点」；
+         * 只给变化字段会让未改名的节点退化成裸 id。前后箭头由调用方比相等。 */
+        beforeType: typeOf(old),
+        afterType: typeOf(node),
+        titleBefore: titleOf(old),
+        titleAfter: titleOf(node),
         widgets,
         links,
       });

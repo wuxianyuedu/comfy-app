@@ -63,6 +63,8 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
   renderResult?: (input: {
     onAddToLibrary: (result: ResearchResultMeta) => void;
     onCancel: (id: string) => void;
+    /** 单条重试（与默认卡同形）；生成中不传。 */
+    onRetry?: () => void;
     preset: P;
     result?: ResearchResult;
   }) => ReactNode;
@@ -88,7 +90,7 @@ function PresetRow<P extends ResearchPreset>({
 }) {
   return (
     <Toggle
-      aria-label={`选择${label}：${preset.name}`}
+      aria-description={`选择${label}`}
       className="h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
       onPressedChange={() => {
         onToggle(preset.id);
@@ -112,7 +114,10 @@ function PresetRow<P extends ResearchPreset>({
           而 `TruncatedText` 首帧恒按「没截断」渲染、量完才翻档 —— 每次切过去都白挂
           一遍基元，量完再拆掉。特效库那一行是真有内容（144 行全命中）。 */}
       {details === undefined || details === "" ? null : (
-        <TruncatedText className="text-ink-fainter text-2xs block w-full truncate">
+        /* 差异行是 144 条特效真正能互相区分的那一行（阶段 · 运动 · 粒子 · 时长 ·
+           循环 · 配色，`metadataText` 已按分隔符拼好）⇒ 至少与上方通用描述同级：
+           `ink-muted` + `text-xs`，不再是最浅最小的那一档（#6109）。 */
+        <TruncatedText className="text-ink-muted block w-full truncate text-xs">
           {details}
         </TruncatedText>
       )}
@@ -311,6 +316,9 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 <p className="text-muted-foreground text-xs">
                   {c.selectedPresets.map((preset) => preset.name).join(" · ")}
                 </p>
+                {c.selectedPresets.length === 0 && (
+                  <p className="text-warning-strong mt-1 text-xs">{config.emptyHint}</p>
+                )}
               </div>
               <Button
                 disabled={c.prompt === ""}
@@ -344,7 +352,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             {config.renderGenerationControls?.(c)}
 
             <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
-              {() => <Textarea readOnly rows={5} value={c.prompt} />}
+              {(a11y) => <Textarea {...a11y} readOnly rows={5} value={c.prompt} />}
             </FormField>
 
             <FormField label="生图模型（只列支持文生图的）" />
@@ -366,6 +374,25 @@ export function ResearchLibraryView<P extends ResearchPreset>({
               </Button>
               {c.notice !== "" && <span className="text-destructive text-xs">{c.notice}</span>}
             </div>
+            {(c.batchError ?? "") !== "" && (
+              <div
+                className="border-destructive/25 bg-destructive/8 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs"
+                role="alert"
+              >
+                <p className="text-destructive min-w-0 flex-1">
+                  批量生成失败：{c.batchError ?? ""}
+                </p>
+                <Button
+                  onClick={() => {
+                    void c.generate();
+                  }}
+                  size="xs"
+                  variant="danger"
+                >
+                  重试
+                </Button>
+              </div>
+            )}
           </div>
 
           {c.selectedPresets.length > 0 ? (
@@ -385,7 +412,11 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                         c.generating
                           ? undefined
                           : () => {
-                              void c.generate();
+                              if (c.retryOne === undefined) {
+                                void c.generate();
+                                return;
+                              }
+                              void c.retryOne(preset.id);
                             }
                       }
                       result={c.results[preset.id]}
@@ -396,6 +427,15 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                       onCancel: (id) => {
                         void c.cancelOne(id);
                       },
+                      onRetry: c.generating
+                        ? undefined
+                        : () => {
+                            if (c.retryOne === undefined) {
+                              void c.generate();
+                              return;
+                            }
+                            void c.retryOne(preset.id);
+                          },
                       preset,
                       result: c.results[preset.id],
                     })

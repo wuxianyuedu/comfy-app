@@ -65,7 +65,7 @@ export function WorkflowPickChip({
         ),
         suffix:
           option.taskType !== undefined && option.taskType !== "" ? (
-            <span className="bg-subtle text-ink-muted shrink-0 rounded px-1.5 py-0.5 text-[9.5px]">
+            <span className="bg-subtle text-ink-muted text-3xs shrink-0 rounded px-1.5 py-0.5">
               {option.taskType}
             </span>
           ) : undefined,

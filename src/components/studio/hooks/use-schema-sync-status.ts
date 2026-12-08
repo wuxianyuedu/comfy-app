@@ -34,7 +34,8 @@ export type SchemaSyncStatus = {
 /** 状态栏那一格该说什么（纯函数，组件只管把 tone 映射成颜色）。 */
 export type SchemaSyncNotice = {
   /** `stale` / `missing` 且本机有执行件：渲染成「立即同步」按钮（点击后仍要
-   * 过确认弹窗 —— 那批变更会丢数据，按钮只是发起、不是授权）。 */
+   * 过确认弹窗 —— 那批变更可能含丢数据语句，按钮只是发起、不是授权；同步端
+   * 会先尝试保数据收敛，见 ISSUE #6156）。 */
   actionable: boolean;
   /** `ok` 那档是「点一下刷新」的按钮（同步完是一次性事件）。 */
   refreshable: boolean;

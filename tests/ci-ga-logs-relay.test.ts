@@ -12,6 +12,9 @@
  *   ⑧ 送达/判决并列读数（ISSUE #3452）：复用结论折叠、三档自洽、不进 marker；
  *   ⑨ PR 描述镜像（ISSUE #3454）：读改写只换自己那块、人工描述逐字保留、
  *      评论仍是权威读源、专用令牌缺席/GET 失败/PATCH 失败都不改送达结论。
+ *   ⑩ 判绿按需全量：scope=all 收 success job、旧评论（无 scope）回落 failed。
+ *   ⑪ 身份读数（ISSUE #6124）：写者侧不再对「认不出身份」沉默，marker 的 `sha=`
+ *      只写认得出来的值（认不出仍是空串，读者侧判据不改）。
  */
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -24,6 +27,8 @@ import {
   mirrorRelayDescription,
   parseRelayComment,
   relayCommentBody,
+  relayIdentityReadout,
+  relayIdentitySha,
   relayLogs,
   RELAY_DESCRIPTION_END,
   RELAY_MARKER,
@@ -170,6 +175,21 @@ describe("② 前提：缺一件就是没判过", () => {
   it("sha 缺席不阻断（附件名用 noid 兜底）", () => {
     const c = resolveRelayContext({ ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: "" });
     expect(c.ok).toBe(true);
+  });
+  /* ISSUE #6189：某些派发形态下 `CNB_PULL_REQUEST_MERGE_SHA` 取到空串，而同一跳的
+   * `GA_LOG_MERGE_SHA`（= 按需派发带出去的预合并 sha）是有值的身份 —— 空串 marker
+   * 读者侧一律不认（#6091），所以用它兜一格。 */
+  it("MARKER 的 `sha=` 缺席时兜同一次派发的目标提交（GA_LOG_MERGE_SHA）", () => {
+    const c = resolveRelayContext({
+      ...BASE_ENV,
+      CNB_PULL_REQUEST_MERGE_SHA: "",
+      GA_LOG_MERGE_SHA: "d".repeat(40),
+    });
+    expect(c).toMatchObject({ ok: true, sha: "d".repeat(40) });
+    /* 两枚都缺席 ⇒ 仍是空串（不编身份，marker 形状不变）。 */
+    expect(resolveRelayContext({ ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: "" })).toMatchObject({
+      sha: "",
+    });
   });
   it("--dry-run 一条网络都不发", async () => {
     const { out, log } = lines();
@@ -710,5 +730,85 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
     expect(comment?.body).toContain("scope=all");
     expect(comment?.body).toContain("按需全量");
     expect(out.join("\n")).toContain("scope=all");
+  });
+});
+
+describe("⑪ 身份读数：写者侧不再对「认不出哪一笔」沉默（ISSUE #6124）", () => {
+  /* 现场（PR #6118）：按需档连续六次搬运全部落地，marker 里 `sha=` 恒是空串 ——
+   * 读者侧（#6091）收紧成「空 sha 一律不认」之后，写者侧的沉默就变成了
+   * 「搬进来了也认不出」。这一组钉的就是那半边：**有身份要念、没身份更要说**。 */
+  it("relayIdentitySha：只认 7~40 位十六进制；空串 / 非十六进制一律归一成空串", () => {
+    expect(relayIdentitySha(SHA)).toBe(SHA);
+    expect(relayIdentitySha(SHA.slice(0, 8))).toBe(SHA.slice(0, 8));
+    expect(relayIdentitySha("")).toBe("");
+    expect(relayIdentitySha("   ")).toBe("");
+    /* 认出半截的「sha 样子」不算身份：编一个认不出的串进 marker，等于给自己造一条
+     * 恒不命中的日志（#6091 的口径，两处同一判据）。 */
+    expect(relayIdentitySha("pr-6118")).toBe("");
+    expect(relayIdentitySha("A".repeat(40))).toBe("");
+  });
+
+  it("relayIdentityReadout：有身份念短 sha，没有身份明说「本跑没有身份」并点名三处取值口", () => {
+    expect(relayIdentityReadout({ runId: "4242", scope: RELAY_SCOPE.ALL, sha: SHA })).toContain(
+      "本跑身份：run 4242 · sha aaaaaaaa",
+    );
+    const noId = relayIdentityReadout({ runId: "4242", scope: RELAY_SCOPE.ALL, sha: "" });
+    expect(noId).toContain("本跑没有身份");
+    expect(noId).toContain("client_payload.cnb_merge_sha");
+    expect(noId).toContain("GA_LOG_MERGE_SHA");
+    /* 是读数不是判据：念完照样搬，不说「没判过」。 */
+    expect(noId).not.toContain("没判过");
+  });
+
+  it("marker / 评论 / 描述：认不出的 sha 仍写空串（读者侧判据一字不改）", () => {
+    const noId = {
+      assetPath: "u/key/f.b64",
+      bytes: 9,
+      fileName: "f.b64",
+      jobs: 1,
+      pr: "6118",
+      runId: "4242",
+      scope: RELAY_SCOPE.ALL,
+      sha: "",
+    };
+    expect(relayCommentBody(noId)).toContain("run=4242 sha= pr=6118");
+    expect(renderRelayDescriptionBlock(noId)).toContain("run=4242 sha= pr=6118");
+    expect(relayCommentBody(noId)).toContain("sha n/a");
+  });
+
+  it("main 端到端：没有身份时把那一行念出来，且日志照样搬（不改三态）", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 1, name: "heavy-gates" }] }),
+          { headers: { "content-type": "application/json" }, status: 200 },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response("[error] boom", { status: 200 });
+      }
+      return fetchImpl(input, init);
+    };
+    for (const [sha, want] of [
+      [SHA, "本跑身份"],
+      ["", "本跑没有身份"],
+    ] as const) {
+      const { out, log } = lines();
+      // oxlint-disable-next-line no-await-in-loop -- 两态串行各跑一趟，读数分开收
+      const code = await main({
+        argv: [],
+        env: { ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: sha },
+        fetchImpl: gaFetchImpl,
+        gzipSync,
+        log,
+      });
+      expect(code).toBe(CODE.OK);
+      expect(out.join("\n")).toContain(want);
+      /* 身份缺席不拦搬运：评论照样发（这正是 #6124 说的「日志每次都搬进来了」）。 */
+      expect(calls.some((c) => c.method === "POST" && c.url.includes("/comments"))).toBe(true);
+      calls.length = 0;
+    }
   });
 });

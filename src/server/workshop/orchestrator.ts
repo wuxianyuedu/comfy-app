@@ -5,11 +5,19 @@
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 import { advancePipelineStage } from "~/lib/workshop/types";
+import {
+  estimateRunCost,
+  type CostUnitPrices,
+  type RunEstimate,
+} from "~/lib/production/cost-ledger";
+import { REVIEW_MAX_RETRY } from "~/lib/production/run-types";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
+import { analyzeScriptImpact } from "~/lib/workshop/script-impact";
 import {
   buildExtractCharactersMessages,
   buildExtractShotsMessages,
   buildShotsFromEntries,
+  matchSceneByHeading,
   mergeCharacterDrafts,
   parseExtractedCharacters,
   parseExtractedShots,
@@ -196,6 +204,47 @@ export function getSession(id: string) {
   return repo.getSession(id);
 }
 
+/**
+ * 执行前预估（ISSUE #6265，只读）：按当前镜头数投影「这一集大概要跑多少次生成」，
+ * 用与事后归集**同一把尺**（`estimateRunCost` 共享 `priceCounts`）折成费用。
+ * 不写库、不起生成。每次生成的 GPU 秒 / API 次数由调用方给（本机 ComfyUI 档传 `localOnly`
+ * ⇒ 费用如实落 null + 「本机 GPU，无按次成本」，不冒充 0 元 远端价）。
+ * 生图次数含 gacha/reprompt 上界（`REVIEW_MAX_RETRY`，与自主 run 的收敛上限同口径）。
+ */
+export async function estimateRun(
+  id: string,
+  opts: {
+    apiCallsPerGeneration: number;
+    gpuSecondsPerImage: number;
+    gpuSecondsPerVideo: number;
+    localOnly?: boolean;
+    prices: CostUnitPrices;
+  },
+): Promise<{
+  estimate: RunEstimate;
+  imageGenerations: number;
+  shotCount: number;
+  videoGenerations: number;
+}> {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  const shotCount = state.shots.length;
+  // 每镜至少一张图；不合格最多再抽 REVIEW_MAX_RETRY 次 → 生图次数上界。
+  const imageGenerations = shotCount * (1 + REVIEW_MAX_RETRY);
+  const videoGenerations = shotCount;
+  const gpuSeconds =
+    imageGenerations * Math.max(opts.gpuSecondsPerImage, 0) +
+    videoGenerations * Math.max(opts.gpuSecondsPerVideo, 0);
+  const apiCalls = (imageGenerations + videoGenerations) * Math.max(opts.apiCallsPerGeneration, 0);
+  const estimate = estimateRunCost(
+    { apiCalls, gpuSeconds, localOnly: opts.localOnly === true },
+    opts.prices,
+  );
+  return { estimate, imageGenerations, shotCount, videoGenerations };
+}
+
 export async function deleteSession(id: string) {
   return repo.deleteSession(id);
 }
@@ -290,6 +339,76 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
 
 export function setScript(id: string, markdown: string, parse = true) {
   return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
+}
+
+/* ── 剧本改动 → 受影响镜头的选择性重生成（ISSUE #6263）────────────────
+ *
+ * 现状 `buildStoryboard(force=true)` 是全量重拆：改一个字也重出整张镜头表、覆盖已定稿的镜。
+ * 下面两函数把「改了哪里 → 哪些镜受影响」接进来：
+ *   · `previewScriptImpact`：只读，回答「若把剧本改成 newMarkdown，哪些镜要重规划 / 只重出图 /
+ *     不动、整体哪一档」。界面 / MCP 据此给「仅重规划 N 镜 / 全量重规划」的选择，不落任何写。
+ *   · `applyScriptImpact`：把影响面落到状态——受影响镜重指向新场景（按标题匹配，因为
+ *     重解析会换 sceneId）+ 标 `stale`，未受影响镜**原样返回、绝不重算**（不牵连已定稿）。
+ *     之后生图 / 生视频批量按 `stale` 挑重跑目标（既有逐镜幂等闸跳过非 stale 的 done 镜）。
+ * 判据本体在纯函数 `~/lib/workshop/script-impact`（四档 + 逐镜归类），本层只做「读状态 /
+ * 重解析 / 写回」的接线。 */
+
+function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
+  return parseIdeaToScenes(markdown, {
+    title: meta.title,
+    type: meta.type,
+    tone: meta.tone,
+    logline: meta.logline,
+  });
+}
+
+/** 只读预览：把剧本改成 newMarkdown 会波及哪些镜（不写库、不起生成）。 */
+export async function previewScriptImpact(id: string, newMarkdown: string) {
+  const { state } = await load(id);
+  const newScenes = parseScenesFor(state.meta, newMarkdown);
+  const impact = analyzeScriptImpact({
+    // setScript 只换正文，不动类型 / 基调 ⇒ metaChanged 恒 false；结构性由场景数变化触发。
+    newCharacters: state.characters,
+    newScenes,
+    oldCharacters: state.characters,
+    oldScenes: state.scenes,
+    shots: state.shots,
+  });
+  return impact;
+}
+
+async function applyScriptImpactImpl(id: string, newMarkdown: string) {
+  const { state, baseline } = await load(id);
+  const newScenes = parseScenesFor(state.meta, newMarkdown);
+  const impact = analyzeScriptImpact({
+    newCharacters: state.characters,
+    newScenes,
+    oldCharacters: state.characters,
+    oldScenes: state.scenes,
+    shots: state.shots,
+  });
+  const affected = new Set([...impact.replanShotIds, ...impact.reimageShotIds]);
+  /* 只对受影响镜重算：未受影响镜（含已定稿）原样返回，绝不进 rebuildShotPrompts——
+   * 否则「重算」会重写它们的 prompt 对象，把「不牵连」变成「全量重算」。 */
+  const affectedShots = state.shots.filter((shot) => affected.has(shot.id));
+  const repointed = affectedShots.map((shot) => {
+    const newScene = matchSceneByHeading(shot.sceneHeading, newScenes);
+    return { ...shot, sceneId: newScene?.id ?? shot.sceneId, status: "stale" as const };
+  });
+  const rebuilt = new Map(
+    rebuildShotPrompts(repointed, newScenes, state.characters).map((s) => [s.id, s]),
+  );
+  state.shots = state.shots.map((shot) => rebuilt.get(shot.id) ?? shot);
+  state.meta = { ...state.meta, scriptMarkdown: newMarkdown };
+  state.scenes = newScenes;
+  state.stage = advancePipelineStage(state.stage, "storyboard");
+  await repo.updateState(id, state, baseline);
+  return impact;
+}
+
+/** 落地影响面：受影响镜标 stale + 重指向新场景，未受影响镜不动。返回影响面结论。 */
+export function applyScriptImpact(id: string, newMarkdown: string) {
+  return sessionMutationMutex.run(id, () => applyScriptImpactImpl(id, newMarkdown));
 }
 
 // ── 阶段 2：角色卡 ─────────────────────────────────────────────

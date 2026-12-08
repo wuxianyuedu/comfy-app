@@ -43,6 +43,7 @@ import { isRecord } from "~/lib/is-record";
 // 登记进 `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS`。
 import fs from "node:fs";
 import path from "node:path";
+import { listeningPidsOnPort, processCommandLines } from "../../../scripts/launcher-core/procs.mjs";
 import { getSettingsSync } from "../app-settings/app-settings.server";
 import { COMFYUI_DEFAULT_PORT } from "../endpoints";
 import { resolveComfyLaunchPlan } from "./launch-path";
@@ -304,14 +305,65 @@ function comfyLookupCandidates(comfyuiPath: string): Array<{ cmd: string; via: s
 }
 
 /**
+ * 端口-only 场景的归属判据：配置端口上有人应答时，命令行里有没有**本应用配置路径**的
+ * main.py / 解释器。命中 ⇒ 「本应用配置路径的实例」（可能是本检出、也可能是同配路径的
+ * 另一检出——两者都在本应用管理范围内，用户口径见 ISSUE #6246）；不命中 ⇒ 「外部实例」；
+ * 拿不到命令行 ⇒ 「无法确认归属」。
+ *
+ * 判据只看「命令行里有没有配置路径」，不做更细的检出区分（同一份 comfyuiPath 被多个检出
+ * 共用时，用户接受「都在本应用管理内」这一口径，不必区分是哪个检出拉起的）。
+ */
+function classifyPortOwnership(
+  comfyuiPath: string,
+  commandLine: string | null,
+): { owner: "self" | "external" | "unknown"; via: string } {
+  if (commandLine === null || commandLine === "") {
+    return { via: "无法确认归属（端口有人应答，进程表定位不到命令行）", owner: "unknown" };
+  }
+  if (!comfyuiPath) {
+    return { via: "外部实例（本应用未配置路径，端口上有人应答）", owner: "external" };
+  }
+  const plan = resolveComfyLaunchPlan(comfyuiPath);
+  if ("error" in plan) {
+    return { via: "外部实例（配置路径无法解析启动计划）", owner: "external" };
+  }
+  /* 命令行里出现配置路径下的 main.py 或解释器 ⇒ 本应用配置路径的实例。
+   * 用 `includes` 而不是精确匹配：Windows 路径大小写不敏感、命令行可能带引号 /
+   * 反斜杠转义差异。`plan.mainPy` 与 `plan.cmd`（解释器）都算命中。 */
+  const needles = [plan.mainPy, plan.cmd].filter((s) => s !== undefined && s !== "");
+  const lower = commandLine.toLowerCase();
+  for (const needle of needles) {
+    if (lower.includes(needle.toLowerCase())) {
+      return { via: "本应用配置路径的实例（端口探测）", owner: "self" };
+    }
+  }
+  return { via: "外部实例（命令行与配置路径不同）", owner: "external" };
+}
+
+/**
  * 端口-only 场景补取命令行：配置端口上有人应答、但快照没有进程 PID 时，
  * 用与「按进程判在不在」相同的候选链查一次进程表，命中即返回命令行原文。
  * 查不到 / 查询失败都返回 null（UI 如实显示「未知」，不编造）。
  */
-async function findCommandLineForPortOnly(comfyuiPath: string): Promise<string | null> {
-  if (!comfyuiPath) {
-    return null;
+async function findCommandLineForPortOnly(
+  comfyuiPath: string,
+  port: number | null = null,
+): Promise<string | null> {
+  /* 先按实际监听端口找 PID；不要求实例由本应用 / 配置路径启动，也不要求已配置
+   * comfyuiPath。拿不到命令行就继续走旧的已知 main.py / 启动器匹配兜底。 */
+  if (port !== null && port > 0) {
+    try {
+      const pids = await listeningPidsOnPort(port);
+      const lines = await processCommandLines(pids);
+      for (const commandLine of lines.values()) {
+        if (commandLine) return commandLine;
+      }
+    } catch {
+      /* 归属读取失败不改变“端口上 ComfyUI 在跑”的存活结论；继续兜底 / 留 null。 */
+    }
   }
+  if (!comfyuiPath) return null;
+
   const plan = resolveComfyLaunchPlan(comfyuiPath);
   const cmds: Array<string> = [];
   if (!("error" in plan)) {
@@ -370,12 +422,16 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
     /* 端口-only 场景：用户要在界面上看到「当前实例由什么命令启动」，这里额外
      * 查一次进程表取命令行（用户确认接受这一延迟代价；TTL 缓存会吸收重复问）。
      * 拿不到就如实留 null，UI 显示「未知」，不编造。 */
-    const commandLine = await findCommandLineForPortOnly(comfyuiPath);
+    const commandLine = await findCommandLineForPortOnly(comfyuiPath, configuredPort);
+    /* ISSUE #6246：把「是不是本应用启动的」判出来写进 via——此前「配置端口上的实例」
+     * 这句话看不出归属，用户要自己比对命令行。同配路径的多检出共用这一档（都在
+     * 本应用管理内），不区分是哪个检出拉起的。 */
+    const ownership = classifyPortOwnership(comfyuiPath, commandLine);
     return {
       running: true,
       pid: null,
       port: configuredPort,
-      via: "配置端口上的实例",
+      via: ownership.via,
       commandLine,
       unverified: false,
       didQueryProcTable: true,

@@ -185,7 +185,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
                   ? "text-warning-strong"
                   : entry.level === "success"
                     ? "text-success-strong"
-                    : "text-primary",
+                    : "text-primary-strong",
             )}
           >
             {entry.level}
@@ -260,7 +260,7 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
         c.generating ? (
           <div className="border-border bg-surface-1 flex h-44 flex-col items-center justify-center gap-3 rounded-lg border">
             <span className="relative inline-flex size-12 items-center justify-center">
-              <Spinner className="text-primary size-12" />
+              <Spinner className="text-primary-strong size-12" />
               <span className="text-2xs text-primary-strong absolute font-semibold tabular-nums">
                 {c.workflowProgress === null ? "" : `${Math.floor(c.workflowProgress.pct)}%`}
               </span>
@@ -319,7 +319,7 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
       {c.result !== null && c.result.kind !== "chat" && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            className="text-primary h-auto px-0 text-xs"
+            className="text-primary-strong h-auto px-0 text-xs"
             disabled={c.openBusy}
             onClick={() => {
               if (resultUrl !== null) {

@@ -1,4 +1,6 @@
 "use client";
+
+import { X } from "lucide-react";
 import React from "react";
 import { completeChat } from "~/lib/llm/browser";
 import { Hint } from "~/components/ui/hint";
@@ -232,7 +234,7 @@ function LLMSettingsModal({
               size="icon-sm"
               variant="ghost"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </div>
 

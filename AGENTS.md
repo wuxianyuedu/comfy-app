@@ -274,8 +274,12 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    **全量单测不在 PR 档**（§13.5.21）：节点上并行 PR 会把带超时的读数变成不可信的红，且它跑绿
    要刷「整档凭证」——拿并发下的绿刷那张账比不刷更坏。所以全量单测的执行者仍是每天 01:00 那一跑
    （`每日单元测试`）；**全量**那一面不在 PR 档 —— 增量面仍在（GA 侧那两格，见上面那段）。
-   **本地也不跑整档当凭证**（ISSUE #5271 / §11.28）：本地只跑 `pnpm exec vitest run --no-file-parallelism <点名文件…>`
+   **本地也不跑整档当凭证，重活一律跑 CI**（ISSUE #5271 / §11.28）：本地只跑 `pnpm exec vitest run --no-file-parallelism <点名文件…>`
    定性，提交后让 CI 跑并从 `pnpm ship --diagnose` / `--gh-logs` 拿读数；本地整档绿不是任何门禁的证据。
+   **这条同样禁止本机跑 `pnpm run test:coverage` / 不带参数的 `pnpm test:e2e` / `pnpm build` 这类分钟级整档，
+   即使只为「先量一次覆盖率读数」也不行**——本机不是执行者，还会把开发机拖到墙钟上限
+   （实测两次全量覆盖率分别撞 1800s SIGTERM、3600s 预算，被收掉时 `coverage/` 一个字节都没产出）；
+   覆盖率数据从 CI 的 `daily` / `oneshot-unit` 日志与产物取。
    **在册 ≠ 出勤**：「执行者在平台」这句话过去只被「格名在每日清单里」守着，而 2026-10-18→10-22
    五派发零跑完期间账面全绿（ISSUE #2114）。现在有了反面判据：
    `pnpm check:daily-attendance`（0 出勤 / 1 缺勤 / 2 没结论或取不到读数，退 2 **不算绿**），
@@ -504,20 +508,28 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     §12.20），编排层一次也不代写标题与正文（§13.10.12）。汇报骨架的第五节形状见
     `scripts/platform/session-report.mjs`，口径见 §13.10.9 末段与 §13.10.14。
 
-30. **并行 worktree 的落点：仓内 `.worktrees/` 或系统临时目录，唯独不许 `.git/` 下**
-    （ISSUE #2935 / §13.6.2）：`git worktree add` 的目标路径只有两种合法落点 ——
-    仓库根的 `.worktrees/`（已入 `.gitignore`，检出内容不进库）或系统临时目录
-    （`mkdtempSync(join(tmpdir(), …))`，`scripts/gates/base-check.mjs` 与
-    `tests/helpers/probe-worktree.ts` 的既有做法）。**禁止落在 `.git/` 下**：Vite/vitest
-    的 `server.fs.deny` 默认含 `**/.git/**`，落在那下面的检出里 DOM 档用例在模块加载期
-    就被 deny，报错是 "Cannot find module" 族、指不到真实原因；且 `.git/` 是 git 自己的
-    簿记目录，不是放工作树的地方。**worktree 里也不许放指向主检出的 junction / symlink**
-    （尤其 `node_modules`，ISSUE #4058 现场）：`git worktree remove` 的删除会沿链接递归
-    进目标，把主检出的依赖整棵删空（实测 `ls node_modules` = 0 项、三条门禁命令全部
-    `Command not found`，只能 `pnpm install --frozen-lockfile` 重装）；共享依赖每树自装，
-    删 worktree 前先拆链。**这条有契约判据**：`tests/worktree-location.test.ts`
-    扫全仓 `worktree add` 调用点，落点表达式带 `.git` 路径分量（或 git 目录解析器）即红，
-    正/负控在场，并钉住在册调用点不许消失。
+30. **并行 worktree 的落点：功能 worktree 统一仓内 `.worktrees/`，完成当次清理，不许 `.git/` 下**
+    （ISSUE #2935 / #6261 / §13.6.2）：`git worktree add` 的落点分两类 ——
+    **功能 worktree**（为某张单并行开发的那一份）统一落仓库根 `.worktrees/<名>`
+    （已入 `.gitignore`，检出内容不进库），不再拿系统临时目录做功能落点；
+    **自动化探针的一次性快照**（`scripts/gates/base-check.mjs`、
+    `tests/helpers/probe-worktree.ts`）仍可落系统临时目录
+    （`mkdtempSync(join(tmpdir(), …))`），它们各有「跑完即删 / `--keep` 保留」的生命周期。
+    **清理是完成条件，不是可选项**：PR 合并 / 关闭 / 放弃后，当次从主检出执行
+    `pnpm worktree:remove .worktrees/<名>`（它先摘 `node_modules` 链接再注销 worktree）→
+    `git worktree prune`。顺序必须**先摘 worktree、再删分支**：分支被另一棵 worktree
+    检出时 `git branch -D` 会失败，`pnpm ship --clean-branch` 那一跳也一样。
+    建树入口 `pnpm worktree:add` 已只收 `.worktrees/` 下的落点（ISSUE #6261）。
+    **禁止落在 `.git/` 下**：Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，
+    落在那下面的检出里 DOM 档用例在模块加载期就被 deny，报错是 "Cannot find module" 族、
+    指不到真实原因；且 `.git/` 是 git 自己的簿记目录，不是放工作树的地方。
+    **worktree 里也不许放指向主检出的 junction / symlink**（尤其 `node_modules`，
+    ISSUE #4058 现场）：`git worktree remove` 的删除会沿链接递归进目标，把主检出的依赖
+    整棵删空（实测 `ls node_modules` = 0 项、三条门禁命令全部 `Command not found`，
+    只能 `pnpm install --frozen-lockfile` 重装）；共享依赖每树自装，删 worktree 前先拆链。
+    **这条有契约判据**：`tests/worktree-location.test.ts` 扫全仓 `worktree add` 调用点，
+    落点表达式带 `.git` 路径分量（或 git 目录解析器）即红；功能 worktree 的落点必须指向
+    `.worktrees/`（探针快照的临时目录不在此列），正/负控在场，并钉住在册调用点不许消失。
 
 31. **UI 改动改完要截图、在诉求单（Issue）里回复**（ISSUE #3630 / §13.12）：改了用户
     看得见的界面（组件 / 样式 / 布局 / 交互 / 文案位置 / 暗色与主题），交付时**必须**附上
@@ -539,6 +551,9 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     `pnpm design:audit` 并用 `--screen` 限定到那一屏（ISSUE #6085；按屏读数 + §3.16.2
     第 7–11 条的评审项候选）。它**只出候选、不判级** —— 候选要逐条读代码确认，判级与取舍
     仍归人（§3.16.3 的 P0–P3）；口径见 [03 章 §3.16.4](docs/standards/03-样式与-tailwind.md)。
+    要**实测值**时加跑渲染态那一层 `pnpm design:audit:render`（ISSUE #6134；起应用在真浏览器里量
+    axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区，明暗截图落本机 `log/design-audit/`；不进门禁、
+    同样**只出候选**）—— 命中区几像素、对比度几比几、焦点环看不看得见，静态那一层读不出来。
 
 32. **等待要确定性：能立即执行就直接执行，禁止在命令之间插无意义 sleep**（ISSUE #4118）：
     判「上一步完没完」优先**直接执行只读回读口**——如 `pnpm ship --result`（不阻塞、
@@ -631,3 +646,11 @@ CI / 每日档的读数为准——不要把「本地整档跑过了」写成交
 - 改 `pnpm ship` 的行为（旗标、退出码、四条红线）时：同步改规范 §13.6、project Skill
   `.qoder/skills/ship/SKILL.md` 与本文件硬规则 28 —— 那三份是同一件事的不同读者面，
   少改一处就是给下一个执行者留一份会过期的读数。
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -380,6 +380,22 @@ describe("探针 ⑤：长文本没有看全的途径（§3.16.2 第 7 条）", 
     expect(found[0]?.level).toBe("P2");
   });
 
+  it("标签串（tags.join）也算身份类文本 ⇒ 候选（#6098）", () => {
+    const found = audit.probeLongText(
+      '<span className="block w-full truncate">{style.tags.join(" · ")}</span>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  it("端点 / URL 文本也算身份类文本 ⇒ 候选（#6098）", () => {
+    const found = audit.probeLongText(
+      '<span className="text-2xs truncate">{previewResult.endpoint}</span>',
+      "a.tsx",
+    );
+    expect(found).toHaveLength(1);
+  });
+
   it("界面自己写的短标签（label / title）不受此限 ⇒ 不报", () => {
     const found = audit.probeLongText('<span className="truncate">{entry.label}</span>', "a.tsx");
     expect(found).toEqual([]);
@@ -486,11 +502,12 @@ describe("分层：入口只编排，探针层与事实层各自独立（§12.6 
     expect(ids).toEqual(probesModule.PROBES.map((p) => p.id));
   });
 
-  it("三层各自都在 900 行硬闸之内（§12.6 R5）", () => {
+  it("四层各自都在 900 行硬闸之内（§12.6 R5）", () => {
     for (const rel of [
       "../scripts/gates/screen-audit.cjs",
       "../scripts/gates/screen-audit-probes.cjs",
       "../scripts/gates/screen-audit-facts.cjs",
+      "../scripts/gates/screen-audit-copy.cjs",
     ]) {
       const abs = new URL(rel, import.meta.url);
       const lines = readFileSync(abs, "utf8").split("\n").length;

@@ -43,7 +43,7 @@ import {
   isComfyBusy,
 } from "./comfyui-control-config";
 
-type ConfirmAction = "stop" | "unload" | "unloadCache";
+type ConfirmAction = "stop" | "forceStop" | "unload" | "unloadCache";
 
 export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
   /* 破坏性动作的二次确认（#5818）：关闭会中断生成，卸载会释放显存 / 执行缓存。
@@ -64,6 +64,10 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
       void c.stopComfy().finally(closeConfirm);
       return;
     }
+    if (confirmAction === "forceStop") {
+      void c.stopComfy({ force: true }).finally(closeConfirm);
+      return;
+    }
     if (confirmAction === "unload") {
       void c.unloadModels().finally(closeConfirm);
       return;
@@ -81,8 +85,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
   };
   const busy = isComfyBusy(c.status, flags);
   const running = c.status?.up === true;
+  /* 状态查询本身失败（#6096）：既不能断言「未运行」（那会让用户去起第二个实例），
+   * 也要禁用「启动 ComfyUI」——此刻连「有没有在跑」都不知道。 */
+  const unreachable = c.statusError !== null;
   const configHint = comfyConfigHint(c.instance);
-  const statusParts = comfyStatusParts(c.status, flags);
+  const statusParts = comfyStatusParts(c.status, flags, unreachable);
   /* 提示条判据收在 config（#4891 立题、#4959 修正）：视图只渲染，不自拼文案。 */
   const externalInstanceNotice = comfyExternalInstanceNotice(running, c.log.sessions[0]);
 
@@ -109,7 +116,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             size="xs"
             variant="outline"
           >
-            <RefreshCcw aria-hidden className="size-3" data-icon="inline-start" />
+            <RefreshCcw aria-hidden className="size-4" data-icon="inline-start" />
             刷新
           </Button>
         </Hint>
@@ -127,9 +134,9 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
           <div className="flex items-center gap-2">
             {/* 绿点保留，运行中加呼吸（ISSUE #4631）：「它在跑」要一眼可见，
                 但过渡态（busy/probing）不呼吸——那不是稳定状态。 */}
-            <StatusDot pulse={running} state={comfyDotState(c.status, flags)} />
+            <StatusDot pulse={running} state={comfyDotState(c.status, flags, unreachable)} />
             {/* 状态行是**活区**（规范 16 §16.2.4）：状态变了自己会刷，读屏得跟着播报。 */}
-            <Hint label={comfyDotTitle(c.status)}>
+            <Hint label={unreachable ? c.statusError : comfyDotTitle(c.status)}>
               <span
                 aria-live="polite"
                 className={`text-ink/80 ${running ? "font-semibold" : ""} ${STATUS_TEXT_CLASS}`}
@@ -183,8 +190,12 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
             <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t pt-3">
               <StatusButton
                 /* 已配置路径才允许启动：`comfyStart` 会拿库里的路径去 spawn，
-                  空路径的失败文案（服务端给的）不如这里提前说清去哪配。 */
-                disabled={busy || running || (!!c.instance && !c.instance.pathConfigured)}
+                   空路径的失败文案（服务端给的）不如这里提前说清去哪配。
+                   #6096：状态读不到（`unreachable`）时也禁用——此刻连「有没有在跑」都不
+                   知道，贸然启动可能起第二个实例；先点顶栏「刷新」拿回状态。 */
+                disabled={
+                  busy || running || unreachable || (!!c.instance && !c.instance.pathConfigured)
+                }
                 onClick={() => {
                   void c.startComfy();
                 }}
@@ -200,6 +211,15 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
                 variant="danger"
               >
                 {c.stopping || c.status?.stopping === true ? "关闭中…" : "关闭 ComfyUI"}
+              </StatusButton>
+              <StatusButton
+                disabled={busy || !running}
+                onClick={() => {
+                  setConfirmAction("forceStop");
+                }}
+                variant="danger"
+              >
+                强制关闭 ComfyUI
               </StatusButton>
             </div>
 
@@ -288,7 +308,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               variant="outline"
             >
               去设置里配置
-              <ArrowRight aria-hidden className="size-3" data-icon="inline-end" />
+              <ArrowRight aria-hidden className="size-4" data-icon="inline-end" />
             </Button>
           </div>
         ) : null}
@@ -302,9 +322,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         confirmLabel={
           confirmAction === "stop"
             ? "仍要关闭"
-            : confirmAction === "unloadCache"
-              ? "仍要卸载缓存"
-              : "仍要卸载"
+            : confirmAction === "forceStop"
+              ? "强制关闭"
+              : confirmAction === "unloadCache"
+                ? "仍要卸载缓存"
+                : "仍要卸载"
         }
         danger
         description={
@@ -314,9 +336,15 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
                   ? `ComfyUI 队列里还有 ${String(c.queueRunning)} 条在跑、${String(c.queuePending)} 条排队；关闭会中断它们。`
                   : "关闭会中断正在进行的生成。"
               }已生成的文件不受影响，之后可以重新启动。`
-            : confirmAction === "unloadCache"
-              ? "卸载模型和执行缓存会释放显存与执行缓存；后续任务需要重新加载并重新编译，首次生成会明显变慢。"
-              : "卸载模型会释放显存；后续任务需要重新加载模型，首次生成可能变慢。"
+            : confirmAction === "forceStop"
+              ? `${
+                  queueTotal > 0
+                    ? `ComfyUI 队列里还有 ${String(c.queueRunning)} 条在跑、${String(c.queuePending)} 条排队；`
+                    : ""
+                }强制关闭会终止已确认的 ComfyUI 进程树（包括非本应用启动的实例），正在进行的生成会中断；已生成的文件不受影响。只有能定位监听进程时才会执行，来源无法确认时会说明原因。`
+              : confirmAction === "unloadCache"
+                ? "卸载模型和执行缓存会释放显存与执行缓存；后续任务需要重新加载并重新编译，首次生成会明显变慢。"
+                : "卸载模型会释放显存；后续任务需要重新加载模型，首次生成可能变慢。"
         }
         onClose={closeConfirm}
         onConfirm={runConfirmed}
@@ -325,9 +353,11 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         title={
           confirmAction === "stop"
             ? "关闭 ComfyUI？"
-            : confirmAction === "unloadCache"
-              ? "卸载模型和执行缓存？"
-              : "卸载模型？"
+            : confirmAction === "forceStop"
+              ? "强制关闭 ComfyUI？"
+              : confirmAction === "unloadCache"
+                ? "卸载模型和执行缓存？"
+                : "卸载模型？"
         }
       />
 

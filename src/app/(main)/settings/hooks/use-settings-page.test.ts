@@ -812,7 +812,7 @@ describe("useSettingsPage", () => {
     expect(result.current.saving).toBe(false);
   });
 
-  it("保存偏好失败 → err 提示 + saving 复位", async () => {
+  it("保存偏好失败 → 常驻 saveError（不再走 3.5s flash），重试成功后清除（#6114）", async () => {
     behavior = { saveSettingsError: "磁盘只读" };
     const { result } = renderHook(() => useSettingsPage(), {
       wrapper: makeWrapper(),
@@ -822,8 +822,16 @@ describe("useSettingsPage", () => {
     await act(async () => {
       await result.current.savePrefs();
     });
-    expect(result.current.flash).toEqual({ kind: "err", text: "磁盘只读" });
+    expect(result.current.flash).toBeNull();
+    expect(result.current.saveError).toBe("磁盘只读");
     expect(result.current.saving).toBe(false);
+
+    behavior = {};
+    act(() => {
+      result.current.retrySave();
+    });
+    await expect.poll(() => result.current.saveError).toBeNull();
+    expect(result.current.flash).toBeNull();
   });
 
   it("dbStudioStatus 查询失败 → 状态为 null 且带错误原因，启动仍可用（#92 / #5965）", async () => {

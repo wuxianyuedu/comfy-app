@@ -36,7 +36,34 @@ async function hoverHint(page: Page, trigger: Locator) {
     throw new Error("量不到该入口的位置");
   }
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator('[data-slot="tooltip-content"][data-open]')).toBeVisible();
+  const popup = page.locator('[data-slot="tooltip-content"][data-open]');
+  await expect(popup).toBeVisible();
+  /* ⚠️ **`toBeVisible()` 不是「几何到位」**：浮层带着入场补间（`zoom-in-95` +
+     `slide-in-from-bottom-2`），首帧的矩形比落定后小一圈、位置也偏低 —— 实测
+     `关闭` 那颗按钮上 top 从 30.8 涨到 39.0 才停。判据是「气泡整体落在标题行
+     下方」，量在补间中途就会读到差几像素的假红（ISSUE #3824 / #6171 现场：
+     基线那一版偶发、`--spacing-title-bar` 一旦被改就近于必红）。
+     所以这里等**矩形本身**稳定，而不是等一个时长（同 `critical-flows` 的
+     `settleBox` 口径：慢机器量早、快机器白等，要的是状态不是时长）。 */
+  await expect
+    .poll(
+      async () => {
+        const a = await popup.boundingBox();
+        await page.waitForTimeout(80);
+        const b = await popup.boundingBox();
+        if (!a || !b) {
+          return false;
+        }
+        return (
+          Math.abs(a.y - b.y) < 0.5 &&
+          Math.abs(a.height - b.height) < 0.5 &&
+          Math.abs(a.x - b.x) < 0.5 &&
+          Math.abs(a.width - b.width) < 0.5
+        );
+      },
+      { timeout: 5000 },
+    )
+    .toBe(true);
 }
 
 test.describe("锚定浮层让出窗口标题行 @critical", () => {

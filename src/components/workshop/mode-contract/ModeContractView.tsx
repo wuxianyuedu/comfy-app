@@ -13,11 +13,11 @@ import { useModeContractUsage } from "./hooks/use-mode-contract-usage";
 export function ModeContractView() {
   const controller = useModeContractEditor();
   /* 取数在第④层（规范 17）：视图与导航只收 prop，不在无 Provider 的用例里发请求。 */
-  const { usage } = useModeContractUsage();
+  const { usage, error: usageError } = useModeContractUsage();
 
   return (
     <WorkspaceFrame className="bg-canvas text-ink">
-      <ModeContractEditorView controller={controller} usage={usage} />
+      <ModeContractEditorView controller={controller} usage={usage} usageError={usageError} />
     </WorkspaceFrame>
   );
 }

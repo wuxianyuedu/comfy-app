@@ -429,6 +429,9 @@ const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
   "恢复 node_modules 缓存（灰度）",
   "安装依赖",
   "安装依赖（allowBuilds 清单见 pnpm-workspace.yaml）",
+  /* 类型检查的前置（ISSUE #6327）：只生成 `.next/types`，自己不判红；判定仍在
+   * 下一格「类型检查（cnb 同款判据一字不改）」。 */
+  "生成路由类型（typedRoutes 的前置，ISSUE #6327）",
   "Storybook 开发期资源（postinstall 不重跑时现生成）",
   "失败时上传诊断产物",
   "把结论送回 CNB",
@@ -2170,6 +2173,18 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(script).toContain("exit 2");
     expect(script).toContain("exit 0");
     expect(script).toContain("exit 1");
+    /* #6240：回调自己念出「我该挂在哪笔预合并 sha 上」（`target_check=bound|other-sha`）——
+     * 回读格按 sha 归户判断「这条不是我跑的」时，第一个被怀疑的对象就是这一条；
+     * 日志自己先说清楚，比事后去猜绑错了没有便宜得多。 */
+    expect(script).toContain("${CNB_PULL_REQUEST_MERGE_SHA:-}");
+    expect(script).toContain("target_check=");
+    /* #6218：`unbound` 不能把三种「比不了」混成一个 —— 这一档平台不注入
+     * `CNB_PULL_REQUEST_*`，所以 merge 那一枚恒空；能分开「平台没给」与「派发没带」
+     * 的只有本 build 自己的绑定 sha。三种读数各自指向不同的下一步，缺一个就又回到
+     * 「看见 unbound 不知道该查哪一侧」。 */
+    for (const state of ["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]) {
+      expect(script, `target_check 少了 \`${state}\` 这一档`).toContain(`target=${state}`);
+    }
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
     /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
@@ -2339,8 +2354,13 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(workflow).toMatch(/^ {6}pr_number:$/m);
     expect(workflow).toMatch(/^ {6}relay_scope:$/m);
     expect(workflow).toMatch(/^ {6}run_id:$/m);
-    expect(workflow).toContain("GA_LOG_SCOPE: ${{ github.event.inputs.relay_scope || '' }}");
-    expect(workflow).toContain("GA_LOG_RUN_ID: ${{ github.event.inputs.run_id || '' }}");
+    /* ISSUE #6124 / #6133：这两枚过去读 `github.event.inputs.*` —— 那个键只在
+     * `workflow_dispatch` 上存在，在 `repository_dispatch` 上求值即被判
+     * 「Unrecognized named-value」，整个 workflow 校验不过（= GA 侧 pr-gate 根本不存在，
+     * 而 CNB 侧只看自己的流水线，一点红都不会出现）。判据收在 relay step 的 env 里
+     * （见本文件末尾那两条断言）：形状**不是**字面「只读 `inputs.*`」，而是「先按事件
+     * 分形态、自动档读 payload 那一侧」—— 只写 `inputs.*` 在 #6133 的现场同样整份
+     * 不合法（`inputs` 上下文在 `repository_dispatch` 上不存在）。 */
     /* ISSUE #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
      * **在自动档上恒取空串** —— `inputs` 这个键在 repository_dispatch 上也存在
      * （值是空串），而 `||` 只在 null / false 时才短路。所以这里钉的是「先按事件
@@ -2394,6 +2414,30 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     const jobBlock = workflow.slice(workflow.indexOf("ga-verdict-callback:"));
     expect(jobBlock).toContain("continue-on-error: true");
     expect(cnb).toContain("name: GA 判决回调（骨架·休眠）");
+    /* ISSUE #6124 / #6133：relay step 的两枚按需 input。钉的是**排除面 + 接线**，
+     * 不钉字面形状 —— #6124 把这条钉成了「只读 `inputs.*`」，而那正是 #6133 的病灶：
+     * `inputs` 上下文在 `repository_dispatch` 上不存在，整份 workflow 校验不过 ⇒
+     * GA 侧永远不建 run，CNB 侧一点红都不出现（静默瘫痪）。所以这里判三件：
+     *   ① 不许再出现已废弃的 `github.event.inputs`（正则判，注释里提名字不算违反）；
+     *   ② 两枚**都按事件分形态**，且短路一侧是 `repository_dispatch`（自动档）；
+     *   ③ 按需档仍读 `inputs.*`（`||` 右侧），语义没被吞掉。 */
+    const relayInputs = {
+      GA_LOG_SCOPE: /^ {10}GA_LOG_SCOPE: .*$/mu.exec(relayStep)?.[0] ?? "",
+      GA_LOG_RUN_ID: /^ {10}GA_LOG_RUN_ID: .*$/mu.exec(relayStep)?.[0] ?? "",
+    };
+    expect(relayStep).not.toMatch(/\$\{\{[^}\n]*github\.event\.inputs/u);
+    for (const [name, line] of Object.entries(relayInputs)) {
+      expect(line, `${name} 不在 relay step 的 env 里`).not.toBe("");
+      /* 自动档短路：`inputs` 上下文在 `repository_dispatch` 上不存在，必须由
+       * `github.event_name` 先分流，否则整份 workflow 在唯一的自动触发面上不合法。 */
+      expect(line, `${name} 没有先判 github.event_name`).toContain(
+        "github.event_name == 'repository_dispatch'",
+      );
+      /* 按需档的取值口仍是 `inputs.*`（写 `event.inputs` 就是又回到本单的病灶）。 */
+      expect(line, `${name} 的按需档没读 inputs.*`).toContain("inputs.");
+    }
+    expect(relayInputs.GA_LOG_SCOPE).toContain("inputs.relay_scope");
+    expect(relayInputs.GA_LOG_RUN_ID).toContain("inputs.run_id");
   });
 
   it("Python 探测入口被登记在 env 里，且真的在盘上", () => {

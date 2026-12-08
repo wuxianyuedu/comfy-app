@@ -46,6 +46,29 @@ const NO_CHANGES_OUTPUT = `[✓] Pulling schema from database...
 [i] No changes detected
 `;
 
+/** force 前那次 dry-run 的默认形态：含一句保不了数据的删列（不是 falsy-0 清表）。 */
+const RISKY_DROP_OUTPUT = `[✓] Pulling schema from database...
+
+ Warning  You are about to execute current statements:
+
+ALTER TABLE \`user\` DROP COLUMN \`legacy\`;
+
+Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or process.stdout.isTTY is false).
+`;
+
+/** falsy-0 加列形态：清表 + 同表带 DEFAULT 的 ADD（ISSUE #6156 的现场）：
+ * 清表那一步是 drizzle 误判，跳过它、只执行 ADD 就能保数据收敛。 */
+const PRESERVING_DRY_OUTPUT = `[✓] Pulling schema from database...
+
+ Warning  You are about to execute current statements:
+
+delete from task;
+ALTER TABLE \`task\` ADD \`sortOrder\` integer DEFAULT 0 NOT NULL;
+CREATE INDEX \`task_claim_order_idx\` ON \`task\` (\`status\`,\`sortOrder\`);
+
+Error: Interactive prompts require a TTY terminal (process.stdin.isTTY or process.stdout.isTTY is false).
+`;
+
 /**
  * **空库**上 `drizzle-kit push`（不带 `--force`）的真实输出（实测 drizzle-kit 0.31.10）：先列待执行语句，再被无 TTY 挡下、库不动。这一档是 ISSUE 现场：库文件在、一张表都没有（无 TTY 上留下的就是 0 字节文件）。
  * 过去 `ensureSchemaCurrent` 直接 `return missing` ⇒ `/api/health` 恒 503、启动器空等 180s 再回收整棵树；现在必须能自动建起来 —— 首次建表只产生下面这两类语句，全在自动应用白名单里。
@@ -127,6 +150,19 @@ function columnsOf(file: string, table: string): Array<string> {
         }
         return String(row.name);
       });
+  } finally {
+    db.close();
+  }
+}
+
+function countRows(file: string, table: string): number {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const row: unknown = db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get();
+    if (typeof row !== "object" || row === null || !("count" in row)) {
+      throw new Error(`COUNT(*) 读不到 ${table} 的行数`);
+    }
+    return Number(row.count);
   } finally {
     db.close();
   }
@@ -422,18 +458,18 @@ describe("ensureSchemaCurrent —— 三条出口", () => {
 
 describe("ensureSchemaCurrent —— force 路径（状态栏「立即同步」）", () => {
   /**
-   * force 路径的 stub：**不该**有 dry-run（那次不带 --force 的调用是启动链路
-   * 的判据来源，force 意味着用户已在确认弹窗里知情），只接受一次 --force。
+   * force 路径的 stub：先用不带 --force 的调用拿清单（ISSUE #6156：能保数据
+   * 就不清表），确认保不了数据才进 --force。`dryOutput` 默认是「保不了数据的
+   * 删列」，于是照旧走 force；要判保数据路径就传 falsy-0 形态。
    */
   function forceStub(options: {
     applyChanges?: () => void;
     /** drizzle 说 No changes detected（并发的那份同步先做完了）。 */
+    dryOutput?: string;
     noChanges?: boolean;
   }): (root: string, opts?: Record<string, unknown>) => PushResult {
+    const dryOutput = options.dryOutput ?? RISKY_DROP_OUTPUT;
     return (_root, opts) => {
-      if (opts?.force !== true) {
-        throw new Error("force 路径不应发起 dry-run");
-      }
       if (options.noChanges === true) {
         return {
           converged: true,
@@ -443,6 +479,17 @@ describe("ensureSchemaCurrent —— force 路径（状态栏「立即同步」�
           error: null,
           firstOutput: NO_CHANGES_OUTPUT,
           finalOutput: NO_CHANGES_OUTPUT,
+        };
+      }
+      if (opts?.force !== true) {
+        return {
+          converged: /No changes detected/i.test(dryOutput),
+          alreadyCurrent: false,
+          invocationFailed: false,
+          blockedByTty: !/No changes detected/i.test(dryOutput),
+          error: null,
+          firstOutput: dryOutput,
+          finalOutput: dryOutput,
         };
       }
       options.applyChanges?.();
@@ -457,6 +504,42 @@ describe("ensureSchemaCurrent —— force 路径（状态栏「立即同步」�
       };
     };
   }
+
+  it("falsy-0 清表计划：跳过清表先补列，再 force 收剩余（数据不丢，#6156）", async () => {
+    const { ensureSchemaCurrent, schemaFingerprint } =
+      await import("../scripts/db/db-schema-state.mjs");
+    makeDb(
+      dbFile,
+      "db.exec(\"INSERT INTO task (id, status) VALUES ('t1', 'DONE'), ('t2', 'DONE')\")",
+    );
+    const state = ensureSchemaCurrent(root, {
+      databaseUrl,
+      forward: collectForward().forward,
+      force: true,
+      push: forceStub({
+        dryOutput: PRESERVING_DRY_OUTPUT,
+        applyChanges: () => {
+          /* 补列由 ensureSchemaCurrent 自己做；这里只模拟 drizzle 把剩下的
+           * 安全语句（建索引）应用掉。 */
+          execFileSync(
+            process.execPath,
+            [
+              "-e",
+              `const { DatabaseSync } = require("node:sqlite");
+               const db = new DatabaseSync(${JSON.stringify(dbFile)});
+               db.exec("CREATE INDEX task_claim_order_idx ON task (status, sortOrder)");
+               db.close();`,
+            ],
+            { stdio: "pipe" },
+          );
+        },
+      }),
+    });
+    expect(state.state).toBe("synced");
+    expect(columnsOf(dbFile, "task"), "补列成功").toContain("sortOrder");
+    expect(countRows(dbFile, "task"), "清表被跳过，存量行不丢").toBe(2);
+    expect(readUserVersion(dbFile)).toBe(schemaFingerprint(root));
+  });
 
   it("用户确认后，含丢数据的变更也按 --force 应用并登记指纹", async () => {
     const { ensureSchemaCurrent, schemaFingerprint } =

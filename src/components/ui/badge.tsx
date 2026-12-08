@@ -18,7 +18,7 @@ const badgeVariants = cva(
           "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary-strong underline-offset-4 hover:underline",
       },
       /** 尺寸轴（P67 PR-4）：`default` = 通用胶囊（base 的 h-5 / px-2 / py-0.5 / rounded-4xl / text-xs 全生效，这里不重复给）；
        * `sm` = 密集行内元信息档（h-auto + rounded-md + px-1.5 + py-0.5 + text-3xs）；`xs` = 极窄列表小徽标（px-1 + py-px + text-4xs + leading-tight，行高不撑破列表基线）。 */
@@ -36,7 +36,7 @@ const badgeVariants = cva(
       tone: {
         success: "border-success/30 bg-success/10 text-success-strong",
         warning: "border-warning/30 bg-warning/10 text-warning-strong",
-        danger: "border-destructive/30 bg-destructive/10 text-destructive",
+        danger: "border-destructive/30 bg-destructive/10 text-danger-strong",
         primary: "border-primary-500/30 bg-primary-500/10 text-primary-strong",
         neutral: "border-border-strong bg-subtle text-ink-muted",
       },

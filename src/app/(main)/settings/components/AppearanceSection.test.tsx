@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as AppearanceModule from "~/lib/appearance";
+import { DEFAULT_BRAND_LOGO } from "~/lib/appearance";
 import { isRecord } from "~/lib/is-record";
 
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
@@ -182,7 +183,7 @@ describe("AppearanceSection 选中档的悬停值（ISSUE #1925）", () => {
       for (const radio of within(group).getAllByRole("radio")) {
         const cls = radio.className;
         expect(cls).toContain("data-checked:hover:bg-primary-soft");
-        expect(cls).toContain("data-checked:hover:text-primary");
+        expect(cls).toContain("data-checked:hover:text-primary-strong");
         expect(cls).toContain("data-checked:hover:border-primary");
         /* 未选中档的悬停也仍在，且**不含**选中档的底色 —— 两档不能互相串。 */
         expect(tokensOf(radio).has("data-checked:hover:bg-primary-soft")).toBe(true);
@@ -302,7 +303,7 @@ describe("AppearanceSection 品牌图（#4813 复评）", () => {
 
   it("默认展示内置图，选中图片后即时替换并写回本机", async () => {
     render(<AppearanceSection c={controller("dark")} />);
-    await expect.poll(() => brandImg().getAttribute("src")).toBe("/brand-logo.svg");
+    await expect.poll(() => brandImg().getAttribute("src")).toBe(DEFAULT_BRAND_LOGO);
     fireEvent.click(screen.getByRole("button", { name: "选择图片" }));
     const found: unknown = document.querySelector('input[type="file"]');
     if (!(found instanceof HTMLInputElement)) {
@@ -321,7 +322,7 @@ describe("AppearanceSection 品牌图（#4813 复评）", () => {
     render(<AppearanceSection c={controller("dark")} />);
     await expect.poll(() => brandImg().getAttribute("src")).toBe("data:image/png;base64,CUSTOM");
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
-    expect(brandImg().getAttribute("src")).toBe("/brand-logo.svg");
+    expect(brandImg().getAttribute("src")).toBe(DEFAULT_BRAND_LOGO);
     expect(window.localStorage.getItem("sidebar-brand-logo")).toBeNull();
   });
 });

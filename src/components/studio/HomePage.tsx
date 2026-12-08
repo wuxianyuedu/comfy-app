@@ -7,6 +7,9 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { EmptyState } from "~/components/ui/empty-state";
 import { DocumentFrame } from "./ViewContainer";
+import type { RecentProject } from "./hooks/use-recent-projects";
+
+export type { RecentProject } from "./hooks/use-recent-projects";
 
 /* ── 首页 —— Updream 风全屏仪表盘（对齐 Ardot） ─
   深色主题首页：左侧栏导航（72px）+ 顶栏；内容只有一块「最近项目」区（继续大卡 + 小卡栅格 + 新建入口）。
@@ -14,17 +17,6 @@ import { DocumentFrame } from "./ViewContainer";
   那五块各自都有稳定的常驻入口（侧栏 / 底部状态栏 / 模型库），摆在首页只是重复。
   对齐 Ardot 设计规范：深色极光（#0a0a0f）+ 紫 #8B5CF6 强调。
 */
-
-export type RecentProject = {
-  id: string;
-  /** 项目种类 —— 决定图标与视觉处理 */
-  kind?: "canvas" | "generation" | "workflow" | "video";
-  name: string;
-  /** Secondary line: e.g. "12 节点", "4 张图", "Wan I2V" */
-  subtitle?: string;
-  thumbnails?: Array<string>;
-  updatedAt: string;
-};
 
 /* 卡片类型徽标文案与图标 */
 /* 项目类别色 + 图标。色值仍是 hex，但**只作为内联 style，不走 Tailwind 任意值类**：JIT 扫不到 `bg-[${cfg.color}/15]` 这种运行时模板（此前那条写法从没生效，图标方块一直无底色）；透明档交给 `color-mix`（`kindTint`），不必再手写一份透明色。
@@ -73,6 +65,28 @@ function kindTint(color: string, percent: number): string {
   return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 }
 
+/* 类别徽标共享形态（#6179）：10px 文字此前用**类型色**写在 `kindTint(color,15)` 浅色底上，
+ * 浅色档对比度只有 1.54:1（`#22d3ee` on `#d7f2f8`，应 ≥4.5:1，axe P0）。规范 03 §3.6.1「类型色例外」
+ * 只豁免「不得改用 token」，**不解决浅色底可读性**。
+ * 修法（issue 建议的 `text-ink-strong` 浅色档可读规则）：
+ * - **浅色档**徽标文字走 `text-ink-strong`（`--color-ink-strong` light `#3f3f46`）；
+ * - **暗色档保持现状**：`dark:[color:var(--kind-color)]` 还原 `cfg.color` 类型色文字；
+ * - 类型色**不删**：icon 仍 `color: cfg.color`、载体底 `kindTint(15)`、ring `kindTint(30)` 不变；
+ * - `KIND_CONFIG` 类型色表不动、`EXEMPT_TABLES` 不动；`--kind-color` 只供 dark 文字还原。
+ * 两处徽标（大卡 + 小卡）共用，防孪生（§12.12）。 */
+const kindBadgeClass =
+  "text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset text-ink-strong dark:[color:var(--kind-color)]";
+
+function kindBadgeStyle(color: string): React.CSSProperties {
+  return {
+    backgroundColor: kindTint(color, 15),
+    /* SAFETY: 类型断言已复核 */
+    ["--kind-color" as string]: color,
+    /* SAFETY: 类型断言已复核 */
+    ["--tw-ring-color" as string]: kindTint(color, 30),
+  };
+}
+
 /**
  * 「继续最近项目」大卡 —— 最近动过的那一个，给一整个位置。小卡栅格回答「我有哪些项目」，而回到首页的人第一句通常是「我上次做到哪儿了」：前者要扫，后者要一键回去。
  * 刻意留在本文件内：它要用 `KIND_CONFIG` / `kindConfigOf` / `kindTint` 这份类别色表（已按 §3.6.1 在 `check-theme-colors` 登记），搬出去要么把内部表导出、要么再抄一份色表 —— 两条都是 §12.12 的孪生对。
@@ -88,7 +102,7 @@ function ResumeProjectCard({
   const thumbs = (proj.thumbnails ?? []).slice(0, 3);
   return (
     <Button
-      aria-label={`继续编辑 ${proj.name}`}
+      aria-description="继续编辑"
       className="group border-border bg-surface-1 hover:border-border-strong hover:bg-surface-2 mt-6 flex h-auto w-full items-stretch gap-4 rounded-xl border p-4 text-left font-normal active:scale-[0.995]"
       onClick={() => {
         onOpen(proj);
@@ -122,18 +136,10 @@ function ResumeProjectCard({
       {/* 右：类别 + 名字 + 副信息 + 更新时间 */}
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
         <div className="flex items-center gap-2">
-          <span
-            className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
-            style={{
-              color: cfg.color,
-              backgroundColor: kindTint(cfg.color, 15),
-              /* SAFETY: 类型断言已复核 */
-              ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
-            }}
-          >
+          <span className={kindBadgeClass} style={kindBadgeStyle(cfg.color)}>
             {cfg.label}
           </span>
-          <TruncatedText className="text-ink-bright group-hover:text-ink min-w-0 flex-1 truncate text-[15px] font-semibold transition-colors">
+          <TruncatedText className="text-ink-bright group-hover:text-ink min-w-0 flex-1 truncate text-sm font-semibold transition-colors">
             {proj.name}
           </TruncatedText>
         </div>
@@ -216,7 +222,7 @@ export function HomePage({
         className={recentProjects.length === 0 ? "flex flex-1 flex-col justify-center" : undefined}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-ink-field text-[17px] font-semibold">最近项目</h2>
+          <h2 className="text-ink-field text-lg font-semibold">最近项目</h2>
           <div className="flex items-center gap-3">
             {/* 新手引导的**唯一**入口（ISSUE #5881）：弹窗不再自动弹，只从这里手动打开。 */}
             {onOpenOnboarding !== undefined && (
@@ -306,7 +312,7 @@ export function HomePage({
                 )}
               </div>
             }
-            className="mx-auto mt-6 w-full max-w-2xl"
+            className="mt-6 w-full"
             description="新建一个画布项目开始创作；已有生成结果也可以去历史页查看。"
             icon={<LayoutTemplate className="size-7" />}
             minHeightClass="min-h-80"
@@ -324,7 +330,7 @@ export function HomePage({
               <div className="text-info-strong/70 group-hover:text-info-strong flex size-7 items-center justify-center rounded-xl transition-colors">
                 <Plus size={24} />
               </div>
-              <span className="text-ink-muted group-hover:text-info-strong text-[12.5px] font-medium transition-colors">
+              <span className="text-ink-muted group-hover:text-info-strong text-xs font-medium transition-colors">
                 新建画布项目
               </span>
             </Button>
@@ -358,19 +364,11 @@ export function HomePage({
                       <TruncatedText className="text-ink-bright group-hover:text-ink truncate text-sm font-medium transition-colors">
                         {proj.name}
                       </TruncatedText>
-                      <span
-                        className="text-3xs shrink-0 rounded-md px-1.5 py-0.5 font-medium ring-1 ring-inset"
-                        style={{
-                          color: cfg.color,
-                          backgroundColor: kindTint(cfg.color, 15),
-                          /* SAFETY: 类型断言已复核 */
-                          ["--tw-ring-color" as string]: kindTint(cfg.color, 30),
-                        }}
-                      >
+                      <span className={kindBadgeClass} style={kindBadgeStyle(cfg.color)}>
                         {cfg.label}
                       </span>
                     </div>
-                    <div className="text-ink-fainter mt-1 flex items-center gap-2 text-[11.5px]">
+                    <div className="text-ink-fainter text-2xs mt-1 flex items-center gap-2">
                       {proj.subtitle !== undefined && proj.subtitle !== "" && (
                         <span>{proj.subtitle}</span>
                       )}

@@ -14,27 +14,8 @@ import { cn } from "~/lib/utils";
 import { WorkshopStageItem } from "~/components/workshop/WorkshopStageItem";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
 import type { ProjectOverview } from "~/lib/production/project-home";
+import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import type { ProjectSection } from "./project-sections";
-
-/** 与 `NavItems` 同形的入口图标：画布沿用它的自绘 svg，其余用 lucide 同名件。 */
-function CanvasIcon() {
-  return (
-    <svg
-      fill="none"
-      height="16"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-      width="16"
-    >
-      <rect height="18" rx="2" width="18" x="3" y="3" />
-      <path d="M3 9h18M9 21V9" />
-      <circle cx="15" cy="15" r="2" />
-    </svg>
-  );
-}
 
 type RailEntry = {
   icon: ReactNode;
@@ -46,7 +27,7 @@ type RailEntry = {
 /** 非编号入口：概览 / 画布 + 素材与成果。编号的工坊六段走 `WorkshopStageItem`。 */
 const ENTRIES: Array<RailEntry> = [
   { id: "overview", label: "概览", subtitle: "项目状态与入口", icon: <Home size={16} /> },
-  { id: "canvas", label: "画布", subtitle: "自由编排节点工作流", icon: <CanvasIcon /> },
+  { id: "canvas", label: "画布", subtitle: "自由编排节点工作流", icon: <CanvasGlyph size={16} /> },
 ];
 
 const TAIL_ENTRIES: Array<RailEntry> = [
@@ -164,7 +145,6 @@ export function ProjectSectionRail({
       ))}
 
       <Button
-        aria-label="删除当前项目"
         className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong mt-3 h-auto justify-start gap-2 rounded-xl px-4 py-2.5"
         onClick={onDelete}
         size="sm"

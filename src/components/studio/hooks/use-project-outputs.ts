@@ -7,6 +7,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
 
 export type ProjectOutputImage = {
@@ -40,6 +41,8 @@ export type ProjectOutputItem = {
 };
 
 export type ProjectOutputsController = {
+  /** 产出读取失败的可读原因（#6068 同族：读失败 ≠ 没有产出）。null = 没失败。 */
+  error: string | null;
   loading: boolean;
   outputs: Array<ProjectOutputItem>;
   refetch: () => void;
@@ -71,6 +74,7 @@ export function useProjectOutputs(projectId: string | null): ProjectOutputsContr
   }, [outputsQ]);
 
   return {
+    error: outputsQ.isError ? errorText(outputsQ.error, "产出读取失败") : null,
     outputs,
     loading: outputsQ.isLoading,
     refetching: outputsQ.isFetching,

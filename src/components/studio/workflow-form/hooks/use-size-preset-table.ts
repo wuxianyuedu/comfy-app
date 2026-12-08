@@ -13,9 +13,11 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   getSizePresetDefaults,
   getSizePresetDefaultsServerSnapshot,
+  getSizePresetSaveError,
   getSizePresetServerSnapshot,
   getSizePresetTable,
   resetSizePresetScene,
+  retrySizePresetPersist,
   setSizePresetDims,
   subscribeSizePresetTable,
 } from "~/lib/media/size-preset-store";
@@ -34,6 +36,10 @@ export type SizePresetTableController = {
   isModified: (scene: SizeScene) => boolean;
   /** 把某场景整表恢复默认（另一个场景不受影响）。 */
   resetScene: (scene: SizeScene) => void;
+  /** 重试落盘当前表；成功后清除 saveError。 */
+  retryPersist: () => void;
+  /** 最近一次落盘失败原因（null = 已落盘 / 尚未失败）。 */
+  saveError: string | null;
   /** 改一格：场景 + 比例行 + 分辨率档。 */
   setDims: (scene: SizeScene, ratioLabel: string, tier: ResolutionTier, size: SizeDims) => void;
   /** 当前生效的尺寸表（用户改过的覆盖默认表）。 */
@@ -51,6 +57,11 @@ export function useSizePresetTable(): SizePresetTableController {
     getSizePresetDefaults,
     getSizePresetDefaultsServerSnapshot,
   );
+  const saveError = useSyncExternalStore(
+    subscribeSizePresetTable,
+    getSizePresetSaveError,
+    () => null,
+  );
   const setDims = useCallback(
     (scene: SizeScene, ratioLabel: string, tier: ResolutionTier, size: SizeDims) => {
       setSizePresetDims(scene, ratioLabel, tier, size);
@@ -62,6 +73,10 @@ export function useSizePresetTable(): SizePresetTableController {
     resetSizePresetScene(scene);
   }, []);
 
+  const retryPersist = useCallback(() => {
+    void retrySizePresetPersist();
+  }, []);
+
   const isModified = useCallback(
     (scene: SizeScene) => sceneIsModified(scene, table, defaults),
     [defaults, table],
@@ -71,6 +86,8 @@ export function useSizePresetTable(): SizePresetTableController {
     defaults,
     isModified,
     resetScene,
+    retryPersist,
+    saveError,
     setDims,
     table,
   };

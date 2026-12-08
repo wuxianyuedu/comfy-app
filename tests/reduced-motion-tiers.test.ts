@@ -32,6 +32,15 @@ const DISPLACEMENT_SELECTORS = [
   '[data-slot="sheet-content"]',
   '[data-slot="navigation-menu-content"]',
 ] as const;
+/* 侧栏开合是整块面板的 width / left / right（200ms）+ 菜单项尺寸（150ms）：
+ * 同属「大位移」，reduce 档下时长归零（#6195）。 */
+const SIDEBAR_MOTION_SELECTORS = [
+  '[data-slot="sidebar"]',
+  '[data-slot="sidebar-container"]',
+  '[data-slot="sidebar-rail"]',
+  '[data-slot="sidebar-group-label"]',
+  '[data-slot="sidebar-menu-button"]',
+] as const;
 
 /**
  * 切出 `@media (prefers-reduced-motion: reduce)` 的块体。用花括号配平而非「找下一个 `}`」：块里有嵌套规则，粗切会在
@@ -123,6 +132,16 @@ describe("prefers-reduced-motion 三档分治（规范 06 §6.7）", () => {
     expect(body, "reduce 块不许写 transition: none，那会把淡入一起杀掉").not.toMatch(
       /transition:\s*none/,
     );
+  });
+
+  it("② 侧栏开合的大位移时长归零（#6195）", () => {
+    const body = block ?? "";
+    const missing = SIDEBAR_MOTION_SELECTORS.filter((s) => !body.includes(s));
+    expect(missing, "这些侧栏大位移落点没被降级：").toEqual([]);
+    expect(
+      /transition-duration:\s*0s\s*!important/.test(body),
+      "侧栏大位移必须把 transition-duration 归零（!important：工具类的时长优先级更高）",
+    ).toBe(true);
   });
 
   it("③ 短程反馈是刻意豁免：不许出现全局一把梭的写法", () => {

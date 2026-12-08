@@ -66,10 +66,13 @@ export async function copyText(text: string): Promise<boolean> {
  * `type` 默认 `application/json;charset=utf-8`（此前 7 份里 6 份是 JSON）；
  * 纯文本导出传 `text/plain;charset=utf-8`。**带上 charset 才能保证中文
  * 文件名之外的内容不乱码**。
+ *
+ * 回 `boolean`：没有 DOM / `URL` 时它什么也没做（服务端渲染、受限的嵌入环境），
+ * 那种情况调用处要说「下载没发生」，不能当成功报「已下载」。
  */
-export function downloadBlob(blob: Blob, filename: string): void {
+export function downloadBlob(blob: Blob, filename: string): boolean {
   if (typeof document === "undefined" || typeof URL === "undefined") {
-    return;
+    return false;
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -79,23 +82,26 @@ export function downloadBlob(blob: Blob, filename: string): void {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return true;
 }
 
+/* 三个下载出口都回 `boolean`（#6221）：**没触发**和**触发了**在调用处是两句
+ * 不同的话 —— 不答的话「点了没反应」只能被当成成功，用户拿不到任何交代。 */
 export function downloadText(
   text: string,
   filename: string,
   type = "application/json;charset=utf-8",
-): void {
+): boolean {
   const blob = new Blob([text], { type });
-  downloadBlob(blob, filename);
+  return downloadBlob(blob, filename);
 }
 
 /**
  * 把对象按缩进 JSON 下载（此前 6 份下载里有一半只是为了这一件事）。
  * 单独给一支是因为调用处不必各自记得 `JSON.stringify(x, null, 2)` 与类型。
  */
-export function downloadJson(value: unknown, filename: string): void {
-  downloadText(JSON.stringify(value, null, 2), filename);
+export function downloadJson(value: unknown, filename: string): boolean {
+  return downloadText(JSON.stringify(value, null, 2), filename);
 }
 
 /**

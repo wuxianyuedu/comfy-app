@@ -8,6 +8,7 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Hint } from "~/components/ui/hint";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { TreeChildren } from "~/components/ui/tree-rows";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
@@ -188,67 +189,66 @@ export function AdapterNav({
                 const configured = sourceOf(c.name);
                 return (
                   <div className="flex flex-col gap-0.5" key={c.name}>
-                    {/* 全名悬停提示走 `ui/hint`（P82：原生 title= 不走）——行名
-                       truncate 后看不全，Hover 看全名是这一行的显性需求。 */}
-                    <Hint label={c.name}>
-                      <Button
-                        aria-checked={active}
-                        className={cn(
-                          "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
-                          /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）。 */
-                          active
-                            ? "u-selection text-ink hover:bg-subtle"
-                            : "text-ink-muted hover:text-ink",
-                        )}
-                        data-model={c.name}
-                        data-roving-id={c.name}
-                        onClick={() => {
-                          onSelectModel(c.name);
-                        }}
-                        onKeyDown={(e) => {
-                          handleRovingKeyDown(e, allModelNames, c.name, onSelectModel);
-                        }}
-                        role="radio"
-                        tabIndex={c.name === modelRovingTarget ? 0 : -1}
-                        variant="ghost"
-                      >
-                        <span className="min-w-0 flex-1 truncate text-left">{c.name}</span>
-                        {(() => {
-                          const modeCount = active ? draft.length : (configured?.modes.length ?? 0);
-                          return modeCount > 0 ? (
-                            <span
-                              className={cn(
-                                "text-2xs shrink-0",
-                                active ? "text-primary/70" : "text-ink-fainter",
-                              )}
-                            >
-                              {modeCount} 个模式
-                            </span>
-                          ) : null;
-                        })()}
-                        {configured && (
-                          <Hint
-                            label={
-                              configured.official && configured.cloud
-                                ? "官方基线打底，本机云端同名模式覆盖"
-                                : configured.official
-                                  ? "来自官方基线"
-                                  : "来自本机云端存档"
-                            }
+                    {/* 全名看全走 `TruncatedText` 基元（与列表 / 详情同一形态）。 */}
+                    <Button
+                      aria-checked={active}
+                      className={cn(
+                        "h-auto w-full justify-start gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium",
+                        /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）。 */
+                        active
+                          ? "u-selection text-ink hover:bg-subtle"
+                          : "text-ink-muted hover:text-ink",
+                      )}
+                      data-model={c.name}
+                      data-roving-id={c.name}
+                      onClick={() => {
+                        onSelectModel(c.name);
+                      }}
+                      onKeyDown={(e) => {
+                        handleRovingKeyDown(e, allModelNames, c.name, onSelectModel);
+                      }}
+                      role="radio"
+                      tabIndex={c.name === modelRovingTarget ? 0 : -1}
+                      variant="ghost"
+                    >
+                      <TruncatedText className="min-w-0 flex-1 truncate text-left">
+                        {c.name}
+                      </TruncatedText>
+                      {(() => {
+                        const modeCount = active ? draft.length : (configured?.modes.length ?? 0);
+                        return modeCount > 0 ? (
+                          <span
+                            className={cn(
+                              "text-2xs shrink-0",
+                              active ? "text-primary-strong/70" : "text-ink-fainter",
+                            )}
                           >
-                            <span
-                              className={cn(
-                                "text-2xs flex shrink-0 items-center gap-1",
-                                active ? "text-primary/70" : "text-ink-fainter",
-                              )}
-                            >
-                              {configured.official && <span>官方</span>}
-                              {configured.cloud && <span>云端</span>}
-                            </span>
-                          </Hint>
-                        )}
-                      </Button>
-                    </Hint>
+                            {modeCount} 个模式
+                          </span>
+                        ) : null;
+                      })()}
+                      {configured && (
+                        <Hint
+                          label={
+                            configured.official && configured.cloud
+                              ? "官方基线打底，本机云端同名模式覆盖"
+                              : configured.official
+                                ? "来自官方基线"
+                                : "来自本机云端存档"
+                          }
+                        >
+                          <span
+                            className={cn(
+                              "text-2xs flex shrink-0 items-center gap-1",
+                              active ? "text-primary-strong/70" : "text-ink-fainter",
+                            )}
+                          >
+                            {configured.official && <span>官方</span>}
+                            {configured.cloud && <span>云端</span>}
+                          </span>
+                        </Hint>
+                      )}
+                    </Button>
 
                     {/* 第二层：这个模型已配置的模式。**只在选中的模型上展开** ——
                        未选中的模型折着，左栏才不会变成一屏两层的长树。 */}

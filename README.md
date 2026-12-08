@@ -179,6 +179,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 建立代码索引（codegraph / zvec-grep，AI 语义检索用） | `tools/start/agent-index.ps1`                                                  |
 | 看钩子 / 复算的耗时账（人读版）                   | `tools/start/view-timing.ps1`                                                  |
 | 体检本检出的开发环境（缺什么、下一步）            | `tools/start/doctor.ps1`                                                       |
+| 打开独立工具台（按分组选工具并运行，自动开浏览器） | `tools/start/toolbox.ps1`                                                     |
 | 构建发行包（release 壳）                          | `tools/build/*.ps1`（见 `tools/README.md`）                                    |
 
 ### 同一件事在 Linux / macOS / CI 上怎么写
@@ -197,6 +198,7 @@ comfy-cli 解释器」填它的绝对路径即可，留空时行上的错误与�
 | 建库                                      | `pnpm db:push`                                 | （双击启动链路会自动做）           |
 | 生成原文文档                              | `pnpm doc:gen`                                 | `tools/docs/generate-docs.ps1`     |
 | 起组件工作台                              | `pnpm storybook`                               | `tools/start/storybook.ps1`        |
+| 打开独立工具台（自动开浏览器）            | `pnpm toolbox -- --open`                       | `tools/start/toolbox.ps1`          |
 | 截「改后真实运行」界面（UI 改动交付截图） | `pnpm screenshot [路由]`                       | `tools/start/take-screenshot.ps1`  |
 | 录一段页面 / 操作的性能 trace（性能取证） | `pnpm perf:trace [路由]`                       | `tools/start/perf-trace.ps1`       |
 | 出一份节点镜像的操作计划（装机提速）      | `pnpm ci:image-plan`                           | （Windows 侧同一条命令）           |
@@ -424,8 +426,10 @@ pnpm test         # Vitest 单元测试
 pnpm shell:smoke  # 真实 Windows 会话的壳冒烟（前台 / Z 序 / 闪烁收口；需先重编 release 壳，见 §11.10.4）
 pnpm test:e2e     # Playwright e2e
 pnpm design:audit # 逐界面设计审计：按屏读数 + 评审项候选（改完一屏用 --screen 复核那屏；候选不是判决）
+pnpm design:audit:render # 逐界面设计审计 · 渲染态层：起应用在真浏览器里量（axe 逐屏 / Tab 焦点环 / 真截断 / 实测命中区 / 明暗截图）；候选不是判决
 pnpm run docs     # 生成 API 文档到 docs/api（必须是 run docs：pnpm docs 是内建命令）
 pnpm storybook    # 起组件工作台（http://127.0.0.1:6006）
+pnpm toolbox      # 独立工具台：按分组列出本仓开发工具（含 tools/**/*.ps1 与 design:audit），显示注释并可运行
 pnpm db:push      # 同步 Drizzle schema 到 db.sqlite（非交互、复核建表结果）
 pnpm env:init     # 生成/补齐本地 .env（随机密钥 + 本地 OAuth 占位值）
 pnpm deps:prune   # 清掉 node_modules/.pnpm 里不在当前依赖图的残留条目（--dry-run 只看清单；pnpm store prune 管不到这一层）

@@ -446,11 +446,15 @@ function absentInTree(rel) {
     return false;
   }
   /* 先看这一轮的对象树上**认不认**这份路径（索引里有没有它）。 */
-  const tracked = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const tracked = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "ls-files", "--error-unmatch", "--", rel],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   /* `git` 起不来 / 不是仓库（128 之类）：没有「另一棵树」可问 ⇒ 回落老口径。 */
   if (tracked.error || (tracked.status !== 0 && tracked.status !== 1)) {
     return false;
@@ -467,11 +471,15 @@ function absentInTree(rel) {
    * 为什么要 `--cached`：`git ls-files --error-unmatch` 的默认列是**并集**（索引 ∪
    * 工作树）—— 一个 `git add` 过的文件被删掉之后它照样报 exit 0，拿它单独判会把
    * 「真的删了」读成「还没进来」（实测：那条用例在本机就是这么绿的）。 */
-  const cached = spawnSync("git", ["ls-files", "--cached", "--error-unmatch", "--", rel], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const cached = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "ls-files", "--cached", "--error-unmatch", "--", rel],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   if (cached.status !== 0) {
     return true;
   }

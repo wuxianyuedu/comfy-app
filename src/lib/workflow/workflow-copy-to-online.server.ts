@@ -32,6 +32,9 @@ type OnlineCopyResult = {
   broken?: Array<BrokenWire>;
   created: boolean;
   droppedIOKeys?: Array<string>;
+  /** 撤销本次复制的 DB 副作用（#6298）：新建 → 删新行；覆盖 → 还原 twin 旧值 + 删覆盖前快照。
+   *  只有「转为官方」会在固件写回失败时调用它；转云端 / 推送不写固件，忽略即可。 */
+  rollback: () => Promise<void>;
   template: WorkflowTemplate;
   twinId: string;
 };
@@ -82,7 +85,7 @@ export async function copyLocalWorkflowToOnline(input: {
     if (input.strategy === "overwrite") {
       // #5732：覆盖前保留可恢复快照（同来源、同名带时间戳），避免静默丢失旧稳定版。
       const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
-      await workflowTemplateRepository.createImported({
+      const snapshot = await workflowTemplateRepository.createImported({
         userId,
         name: `${twin.name}（覆盖前快照 ${stamp}）`,
         taskType: twin.taskType ?? existing.taskType,
@@ -118,6 +121,20 @@ export async function copyLocalWorkflowToOnline(input: {
         template: updated,
         broken: remap.broken,
         droppedIOKeys: remap.droppedIOKeys,
+        // 覆盖的撤销：把 twin 还原成覆盖前的旧值，再删掉那条覆盖前快照（#6298）。
+        rollback: async () => {
+          await workflowTemplateRepository.update(twin.id, {
+            rawJson: twin.rawJson,
+            positions: twin.positions,
+            paramMap: twin.paramMap,
+            workflowIO: twin.workflowIO,
+            taskType: twin.taskType,
+            modes: twin.modes,
+            defaultMode: twin.defaultMode,
+          });
+          await workflowTemplateRepository.delete(snapshot.id);
+          invalidateWorkflowDetailCache(userId, twin.id);
+        },
       };
     }
     // create-new：走后面的新建云端行路径
@@ -136,5 +153,14 @@ export async function copyLocalWorkflowToOnline(input: {
     origin,
   });
   invalidateWorkflowDetailCache(userId, created.id);
-  return { created: true, twinId: created.id, template: created };
+  return {
+    created: true,
+    twinId: created.id,
+    template: created,
+    // 新建的撤销：删掉这条刚落的在线行（#6298，固件写回失败时不留孤儿）。
+    rollback: async () => {
+      await workflowTemplateRepository.delete(created.id);
+      invalidateWorkflowDetailCache(userId, created.id);
+    },
+  };
 }

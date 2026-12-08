@@ -61,6 +61,7 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     dirty: false,
     discardPending: vi.fn(),
     draft: [],
+    error: null,
     loading: false,
     message: null,
     modeContracts: stubModeContracts(),
@@ -68,6 +69,7 @@ function baseController(over: Partial<ModelAdaptersController> = {}): ModelAdapt
     officialSaving: false,
     pendingAction: null,
     reset: vi.fn(),
+    retry: vi.fn(),
     save: vi.fn(() => Promise.resolve(true)),
     saveOfficial: vi.fn(() => Promise.resolve()),
     savePending: vi.fn(() => Promise.resolve()),
@@ -423,5 +425,16 @@ describe("#5763 契约覆盖与必填校验", () => {
     render(<ModelAdaptersView />);
     expect(screen.getByText(/必填口 prompt 未映射/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "保存适配器" })).toBeDisabled();
+  });
+
+  it("配置读取失败且没有候选时不再显示「还没有远端模型」，而是错误 + 重试（#6096）", () => {
+    current = baseController({
+      candidates: [],
+      error: "远端模型配置读取失败：服务未就绪",
+    });
+    render(<ModelAdaptersView />);
+    expect(screen.getByRole("alert").textContent).toContain("远端模型配置读取失败");
+    expect(screen.queryByText(/还没有远端模型/)).toBeNull();
+    expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
   });
 });

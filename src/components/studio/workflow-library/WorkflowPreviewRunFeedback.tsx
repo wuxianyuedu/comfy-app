@@ -5,7 +5,7 @@
  * 结果产物、失败原因与缺参提醒只在「实际使用」页签显示 —— 编辑对外参数是
  * 配置界面，不应展示上一次运行的结果与错误。 */
 
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { ViewableImage } from "~/components/ui/image-viewer";
@@ -193,7 +193,7 @@ export function WorkflowPreviewRunFeedback({
               size="icon-xs"
               variant="ghost"
             >
-              ✕
+              <X aria-hidden className="size-4" data-icon="inline-start" />
             </Button>
           </div>
         </div>

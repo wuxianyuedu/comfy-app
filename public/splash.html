@@ -205,7 +205,10 @@
        更多行；窗口被用户拉大时也不会在面板下方留空白。 */
     /* 外层：**不回滚**，只为「回到最新」按钮提供定位上下文，并把剩余高度
        分给里面的滚动容器。按钮若直接挂在滚动容器里，它会随日志内容一起滚
-       上去——右下角是它唯一有用的位置，所以定位上下文必须在外层。 */
+       上去——右下角是它唯一有用的位置，所以定位上下文必须在外层。
+       **水平方向也不滚**（overflow: hidden）：超宽日志那一级横滚只发生在
+       正文上（见下面 .log-scroll 与 pre 的分工），面板这一级只负责把它收到
+       自己的底边——否则横条会长在日志文字的最末一行下面，而不是窗口底部。 */
     .log-panel {
       display: none;
       /* 日志面板里要能选中复制现场（见 pre 的 user-select: text）。
@@ -257,13 +260,18 @@
       border-color: var(--violet);
       background: rgba(124, 92, 252, 0.16);
     }
-    /* 滚动容器（真正的 overflow-y: auto）。日志面板里的一切滚动都发生在这里，
-       贴底判据读的也是它。高度由 flex 给足（面板列布局的剩余空间）。 */
+    /* 滚动容器：纵向滚动发生在这一级（贴底判据读的也是它）。高度由 flex
+       给足（面板列布局的剩余空间）；上下内边距在这里，左右内边距交给 pre
+       —— 横向滚动条属于内容区，它得贴着面板底边横贯整行，不能被内边距缩进
+       成「文字末尾下面那一小条」。 */
     .log-scroll {
       flex: 1 1 auto;
       min-height: 0;
-      padding: 10px 12px;
+      padding: 10px 0;
       overflow-y: auto;
+      /* 纵向滚动发生在这一级、横向发生在里面的 pre 上（两个方向各归一层）：
+       这一级横向不滚，超宽的那几行才不会把整块日志推出窗口右缘。 */
+      overflow-x: hidden;
     }
     .log-panel pre {
       margin: 0;
@@ -272,9 +280,12 @@
       line-height: 1.5;
       color: var(--muted);
       /* 一行一条日志：不折行、超宽横向滚动。让每一行都完整地待在一行里，
-         读日志才是「扫一眼」；折行的日志会让人分不清哪一行的尾巴接到了哪儿。 */
+         读日志才是「扫一眼」；折行的日志会让人分不清哪一行的尾巴接到了哪儿。
+         横条挂在这一层：它占满内容区宽度、紧贴面板底边，而不是缩在内边距里
+         跟着文字的最后一行走（那正是「滚动条停在文字下方」那一次的样子）。 */
       white-space: pre;
       overflow-x: auto;
+      padding: 0 12px;
       /* 日志内容允许选中复制，便于把启动卡住的现场发给协作者 */
       user-select: text;
       cursor: text;
@@ -806,10 +817,21 @@
       renderLogFollow();
     }
 
+    /** 横向归零（超宽日志的「回到最新」那一跳）。
+     *
+     * 横滚发生在 pre 上、纵滚发生在 .log-scroll 上（两个方向各归一层，
+     * 横条因此贴在面板底边而不是日志文字的最后一行下面）。所以贴底要写
+     * 两处：只写外层的话，用户横着拖出去看过长行之后再点「回到最新」，
+     * 纵向到底了、横向还停在半截。 */
+    function resetLogScrollLeft() {
+      if (logPre) logPre.scrollLeft = 0;
+    }
+
     /** 回到最新：立刻贴底并恢复跟随（「回到最新」按钮的唯一入口）。 */
     function jumpLogToLatest() {
       logFollow = true;
       if (logScroll) logScroll.scrollTop = logScroll.scrollHeight;
+      resetLogScrollLeft();
       renderLogFollow();
     }
 

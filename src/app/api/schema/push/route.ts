@@ -12,9 +12,8 @@ import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 /**
  * `POST /api/schema/push` —— 状态栏「立即同步」按钮的执行端：`stale` / `missing` 意味着启动时的自动同步没能把库带到当前 schema（dry-run 白名单判出这批变更含
  * 删列 / 重建表这类会丢数据的语句，启动链路不替用户决定），此前只能让用户去终端跑 `pnpm db:push`；本端点在确认弹窗后以 `--force` 口径 spawn 一次 `db-sync.mjs`，
- * 结果照旧写 `log/current/tools/schema-sync.json`（页面 2s 轮询原样拿到迁移，不引入第二条状态通道）。守卫三层、失败方向都是「不执行」：相位非 stale/missing → 409；`syncing` → 409（两个 drizzle 并发写同一库）；执行件不在（桌包刻意不带）→ 404，前端据 `canPush` 不显示按钮。
+ * 同步端会**先尝试跳过多余的清表、只补列**（ISSUE #6156），保不了数据才按确认的丢数据口径走；结果照旧写 `log/current/tools/schema-sync.json`（页面 2s 轮询原样拿到迁移，不引入第二条状态通道）。守卫三层、失败方向都是「不执行」：相位非 stale/missing → 409；`syncing` → 409（两个 drizzle 并发写同一库）；执行件不在（桌包刻意不带）→ 404，前端据 `canPush` 不显示按钮。
  */
-export const dynamic = "force-dynamic";
 
 /** 同进程内的并发闸：spawn 与子进程写下 `syncing` 之间有个窗口，双击会撞上。
  *  挂 globalThis 而不是模块顶层（#4455）：dev 的 HMR 会重置模块变量，而闸要

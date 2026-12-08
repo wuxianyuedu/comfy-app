@@ -393,6 +393,8 @@ describe("品牌图的读写与广播", () => {
   it("没换过时读内置图，键名沿用历史那颗（老用户已换的图照常显示）", () => {
     expect(BRAND_LOGO_STORAGE_KEY).toBe("sidebar-brand-logo");
     expect(readBrandLogo()).toBe(DEFAULT_BRAND_LOGO);
+    /* 内置图 = 应用图标本身（#6346），不是那张宽扁的 COMFY 字标。 */
+    expect(DEFAULT_BRAND_LOGO).toBe("/app-icon.png");
     window.localStorage.setItem(BRAND_LOGO_STORAGE_KEY, "data:image/png;base64,OLD");
     expect(readBrandLogo()).toBe("data:image/png;base64,OLD");
   });

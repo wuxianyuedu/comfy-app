@@ -152,6 +152,30 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
+  /* ISSUE #6189：relay marker 的 `sha=` 是「这条日志属于哪一笔」。`CNB_PULL_REQUEST_MERGE_SHA`
+   * 在某些派发形态下取到空串，而按需派发恒带 `inputs.head_sha`（= PR 的预合并 sha）——
+   * 末位兜它一格，否则 marker 是空 sha、本地读者一律不认（#6091），日志搬来了也读不到。
+   * 同样必须先判 `github.event_name`（`repository_dispatch` 上 `inputs` 不存在，#6133）。 */
+  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`（先按事件分形态）", () => {
+    const text = read(".github/workflows/pr-gate.yml");
+    /** 每一处 `key:` 赋值（同名键在两个 step 上各有一枚，**两处都要兜**）。 */
+    const values = (key: string) =>
+      text
+        .split("\n")
+        .filter((l) => l.trim().startsWith(`${key}:`))
+        .map((l) => l.trim());
+    for (const key of ["CNB_PULL_REQUEST_MERGE_SHA", "GA_LOG_MERGE_SHA"]) {
+      const hits = values(key);
+      expect(hits.length, `${key} 不在场`).toBeGreaterThan(0);
+      for (const value of hits) {
+        expect(value, `${key} 没先按事件分形态`).toContain(
+          "github.event_name == 'repository_dispatch'",
+        );
+        expect(value, `${key} 没有兜 inputs.head_sha`).toContain("inputs.head_sha");
+      }
+    }
+  });
+
   it("每日档与桌包档带定时（北京时间 01:37 / 03:37），cron 逐字", () => {
     /** 定时 cron 的登记（档位 → cron 字面值）。 */
     const crons: Record<string, string> = { daily: "37 17 * * *", package: "37 19 * * *" };

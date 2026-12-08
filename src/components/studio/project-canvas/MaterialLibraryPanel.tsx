@@ -79,7 +79,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
     <aside className="bg-panel border-border-strong flex h-full w-90 shrink-0 flex-col overflow-hidden border-l">
       {/* ── Header ── */}
       <div className="border-border-strong flex items-center gap-2 border-b px-4 py-3">
-        <h2 className="text-ink-bright flex-1 text-[15px] font-semibold">素材库</h2>
+        <h2 className="text-ink-bright flex-1 text-sm font-semibold">素材库</h2>
         <Hint
           accessibleName
           label={`素材保存在 ${ARTIFACT_ROOT_DIR}/materials 下，可直接把文件丢进对应分类目录`}
@@ -191,7 +191,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
             {uploading ? (
               <Spinner className="size-4" />
             ) : (
-              <Plus data-icon="inline-start" size={16} strokeWidth={1.8} />
+              <Plus data-icon="inline-start" size={16} />
             )}
           </Button>
         </Hint>

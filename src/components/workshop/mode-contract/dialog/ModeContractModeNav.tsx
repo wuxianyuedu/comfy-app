@@ -259,7 +259,7 @@ export function ModeContractModeNav({
                         <span
                           className={cn(
                             "text-2xs shrink-0",
-                            active ? "text-primary/70" : "text-ink-fainter",
+                            active ? "text-primary-strong/70" : "text-ink-fainter",
                           )}
                         >
                           已改

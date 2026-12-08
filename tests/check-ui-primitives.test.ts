@@ -5394,10 +5394,10 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
   });
 
   test("P83 只管屏级标题：h2 / h3 的多档微排版不入本条", ({ repo }) => {
-    /* 区块级标题刻意保留 11–14px 的几档，并成一档会压平层次；判据越界就会
-     * 逼下一个人拆掉合理的排版去迎合机器。样本取 12.5px —— 它是调用点**还在用**的
-     * 一档字面量：拿一枚已退役的值当样本，这行源码自己就会变成产物里那条死规则的唯一
-     * 出处（Tailwind 的源扫描连 `tests/**` 一起读，实测过；口径见 03 §3.6.2）。 */
+    /* 区块级标题刻意保留几档微排版，并成一档会压平层次；判据越界就会
+     * 逼下一个人拆掉合理的排版去迎合机器。字号样本用已有档 `text-xs`：
+     * P89 硬闸拦字面 `text-[ Npx ]`，拿一枚字面量当样本这行源码自己就会红
+     *（Tailwind 的源扫描连 `tests/**` 一起读，口径见 03 §3.6.2）。 */
     repo.write(
       "src/components/studio/P83Sections.tsx",
       [
@@ -5405,7 +5405,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
         "  return (",
         "    <>",
         '      <h2 className="text-sm font-semibold">筛选</h2>',
-        '      <h3 className="text-[12.5px] font-semibold tracking-wider">节点</h3>',
+        '      <h3 className="text-xs font-semibold tracking-wider">节点</h3>',
         "    </>",
         "  );",
         "}",
@@ -5856,6 +5856,187 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     );
     const { code, output } = repo.run();
     expect(code, output).toBe(0);
+  });
+
+  /* ── P90「本仓基元组件用原生 `title=`」（硬闸，ISSUE #6117）
+   * P82 只认 `<Button>`、P88 只认小写 host 标签，中间的基元组件层
+   * （`<Toggle>` / `<Badge>` / `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` …）
+   * 此前没有判据。锚点是**逐个列出的** `TITLE_PRIMITIVE_TAGS`，不是按
+   * capitalization 前缀猜 —— 所以组件自有的 `title` prop（EmptyState / ConfirmDialog）
+   * 必须不被误伤。
+   */
+
+  test("P90 基元组件 <Toggle title=…> → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90ToggleTitle.tsx",
+      [
+        "export function V() {",
+        '  return <Toggle title="当前模型（始终可用）">qwen3:14b</Toggle>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ToggleTitle.tsx");
+  });
+
+  test("P90 <ListBadge title=…> → 阻断（它曾把 title 透传给 <Badge>）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90ListBadgeTitle.tsx",
+      [
+        "export function V() {",
+        '  return <ListBadge title="没有可执行内容">无可执行内容</ListBadge>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90ListBadgeTitle.tsx");
+  });
+
+  test("P90 也扫 ui/ 内部：<SelectPrimitive.Trigger title=…> → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/ui/P90UiTriggerTitle.tsx",
+      [
+        "export function V() {",
+        '  return <SelectPrimitive.Trigger title="选择来源">全部</SelectPrimitive.Trigger>;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P90");
+    expect(output).toContain("P90UiTriggerTitle.tsx");
+  });
+
+  test("P90 不误伤组件自有的 title prop（EmptyState / ConfirmDialog）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90OwnTitleProp.tsx",
+      [
+        "export function V() {",
+        '  return <EmptyState icon="Terminal" title="暂无数据" />;',
+        "}",
+        "export function W() {",
+        '  return <ConfirmDialog title="删除这条记录？" />;',
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  test("P90 改用 <Hint label=…> 包装不计（出口侧）", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P90HintWrapped.tsx",
+      [
+        'import { Hint } from "~/components/ui/hint";',
+        "",
+        "export function V() {",
+        "  return (",
+        '    <Hint label="当前模型（始终可用）">',
+        "      <Toggle>qwen3:14b</Toggle>",
+        "    </Hint>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  /* ── P91「纯图标 Button 误用文字档 size + 方形盒子」（硬闸，#6235）──────
+   * 文字档 size 自带 `has-data-[icon=inline-start]:pl-*`，与 `size-N` 方形盒子
+   * 同用只会补左侧；合规出口是 `size="icon-sm"` 等方形档。 */
+  test("P91 文字档 size + size-N + 直接子 data-icon → 阻断", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P91TextSizeSquare.tsx",
+      [
+        "export function V() {",
+        "  return (",
+        '    <Button size="sm" className="size-7 p-0">',
+        '      <List data-icon="inline-start" size={14} />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P91");
+    expect(output).toContain("P91TextSizeSquare.tsx");
+  });
+
+  test("P91 size 缺省 = default 文字档，同样命中", ({ repo }) => {
+    repo.write(
+      "src/components/studio/P91DefaultSquare.tsx",
+      [
+        "export function V() {",
+        "  return (",
+        '    <Button className="size-6 p-0">',
+        '      <X data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P91");
+  });
+
+  test("P91 方形档 size=icon-sm / 文字档非方形 / icon 非直接子级 / 动态 className 均不命中", ({
+    repo,
+  }) => {
+    repo.write(
+      "src/components/studio/P91Negatives.tsx",
+      [
+        "export function A() {",
+        "  return (",
+        '    <Button size="icon-sm" className="size-7">',
+        '      <List data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+        "export function B() {",
+        "  return (",
+        '    <Button size="sm">',
+        '      <Plus data-icon="inline-start" /> 新建',
+        "    </Button>",
+        "  );",
+        "}",
+        "export function C() {",
+        "  return (",
+        '    <Button size="sm" className="size-7">',
+        "      <span>",
+        '        <Plus data-icon="inline-start" />',
+        "      </span>",
+        "    </Button>",
+        "  );",
+        "}",
+        "export function D({ cls }: { cls: string }) {",
+        "  return (",
+        '    <Button size="sm" className={cls}>',
+        '      <Plus data-icon="inline-start" />',
+        "    </Button>",
+        "  );",
+        "}",
+      ].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(0);
+  });
+
+  test("P82 也扫 ui/ 内部：<Button title=…> → 阻断（#6117）", ({ repo }) => {
+    repo.write(
+      "src/components/ui/P82UiButtonTitle.tsx",
+      ["export function V() {", '  return <Button title="关闭">x</Button>;', "}"].join("\n"),
+    );
+    const { code, output } = repo.run();
+    expect(code, output).toBe(1);
+    expect(output).toContain("P82");
+    expect(output).toContain("P82UiButtonTitle.tsx");
   });
 
   /* ── 分层（ISSUE #1747）：预计算层 + 判据分档 ────────────────────────

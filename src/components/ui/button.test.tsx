@@ -22,6 +22,14 @@ const SEMANTIC_VARIANTS = [
   "warning-solid",
 ] as const;
 
+describe("Button 尺寸档的字号在字阶上（ISSUE #6157）", () => {
+  it("sm 档用 text-xs（12px），不再写 0.8rem（12.8px）", () => {
+    const cls = buttonVariants({ size: "sm" });
+    expect(cls).toContain("text-xs");
+    expect(cls).not.toContain("text-[0.8rem]");
+  });
+});
+
 describe("Button 语义变体", () => {
   it.for(SEMANTIC_VARIANTS)("variant=%s 产出的类是语义 token 类名", (variant) => {
     const cls = buttonVariants({ variant });
@@ -62,4 +70,27 @@ describe("Button 语义变体", () => {
       expect(() => buttonVariants({ variant: v })).not.toThrow();
     }
   });
+});
+
+/**
+ * 纯图标按钮的「居中」判据（ISSUE #6223）：图标偏心的根因不是 svg 尺寸，而是
+ * 文字档 size 里的 `has-data-[icon=inline-start]:pl-*` —— 纯图标按钮一旦沿用
+ * `size="sm"` 这类文字档、又给 svg 挂 `data-icon`（P81 要求），左侧就会被塞进
+ * 一段补偿文字间距的内边距，右侧没有 ⇒ 图标水平偏移。所以 icon-only 档必须
+ * 不带任何 `has-data-[icon…]` 内边距 hook（square 且左右对称）。
+ */
+describe("Button 纯图标档不得带文字档的 inline-icon 内边距 hook（ISSUE #6223）", () => {
+  const ICON_ONLY_SIZES = ["icon", "icon-xs", "icon-sm", "icon-lg"] as const;
+  const TEXT_SIZES = ["default", "xs", "sm", "lg"] as const;
+
+  it.for(ICON_ONLY_SIZES)("%s 档没有 has-data-[icon…] 内边距 hook（纯图标天然对称）", (size) => {
+    expect(buttonVariants({ size })).not.toContain("has-data-[icon");
+  });
+
+  it.for(TEXT_SIZES)(
+    "%s 档带 inline-icon 内边距 hook（icon+文字才需要，纯图标不得沿用）",
+    (size) => {
+      expect(buttonVariants({ size })).toContain("has-data-[icon");
+    },
+  );
 });

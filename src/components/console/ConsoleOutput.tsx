@@ -27,7 +27,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Toggle } from "~/components/ui/toggle";
-import { Spinner } from "~/components/ui/spinner";
+import { Skeleton } from "~/components/ui/skeleton";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useScrollFollow } from "~/components/ui/use-scroll-follow";
 import { useToast } from "~/components/studio/ToastProvider";
@@ -256,7 +256,7 @@ export function ConsoleOutput({
           perLine ? (
             <pre
               className={cn(
-                "text-ink-strong font-mono text-[12.5px] leading-relaxed",
+                "text-ink-strong font-mono text-xs leading-relaxed",
                 wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
               )}
             >
@@ -301,7 +301,7 @@ export function ConsoleOutput({
           ) : (
             <pre
               className={cn(
-                "text-ink-strong font-mono text-[12.5px] leading-relaxed",
+                "text-ink-strong font-mono text-xs leading-relaxed",
                 wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
               )}
             >
@@ -309,11 +309,22 @@ export function ConsoleOutput({
             </pre>
           )
         ) : running ? (
-          <EmptyState
-            icon={<Spinner className="size-5 opacity-60" />}
-            title="命令已提交，等待输出…"
-            variant="panel"
-          />
+          /* 等待输出：不用居中转圈占满整块；4~6 行等宽横条与日志行同形。 */
+          <div
+            aria-label="等待输出"
+            className={cn(
+              "text-ink-strong font-mono text-xs leading-relaxed",
+              wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
+            )}
+            role="status"
+          >
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="mt-2 h-4 w-5/6" />
+            <Skeleton className="mt-2 h-4 w-1/2" />
+            <Skeleton className="mt-2 h-4 w-2/3" />
+            <Skeleton className="mt-2 h-4 w-4/5" />
+            <Skeleton className="mt-2 h-4 w-1/3" />
+          </div>
         ) : (
           <EmptyState
             description={emptyHint}
@@ -330,7 +341,7 @@ export function ConsoleOutput({
       {verdict !== null && verdict !== "" && (
         <div
           className={cn(
-            "flex shrink-0 items-center gap-2 border-t px-4 py-2 text-[12.5px]",
+            "flex shrink-0 items-center gap-2 border-t px-4 py-2 text-xs",
             stopped
               ? "border-border bg-warning/10 text-warning-strong"
               : verdictOk

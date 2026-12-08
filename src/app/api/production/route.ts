@@ -40,9 +40,6 @@ import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { audit } from "~/server/lib/audit";
 import { env } from "~/env";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** 版本冲突：正常业务结果（另一个检出先写了），用它从 immediate 事务里退出，
  *  避免在事务外再写一份「这一轮是否作废」的布尔守卫（规范 16 P31）。 */
 class StaleProductionWrite extends Error {}

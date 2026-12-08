@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   const clearAll = vi.fn();
   const copy = vi.fn();
   const generate = vi.fn();
+  const retryOne = vi.fn();
   const selectAll = vi.fn();
   const selectVisible = vi.fn();
   const setPromptNote = vi.fn();
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => {
     },
   ];
   const controller = {
+    batchError: "",
     cancelOne,
     catalog: { resolveCandidate: () => null },
     clearAll,
@@ -46,12 +48,14 @@ const mocks = vi.hoisted(() => {
     generationParams: {},
     modelSelection: { mode: "T2I", model: "wf::1" },
     notice: "",
+    retryOne,
     prompt: "prefix, first prompt",
     promptNote: "",
     query: "",
     results: {} as Record<
       string,
       {
+        error?: string;
         prompt?: string;
         status: "pending" | "cancelling" | "cancelled" | "done" | "failed";
         taskId?: string;
@@ -75,6 +79,7 @@ const mocks = vi.hoisted(() => {
     copy,
     generate,
     presets,
+    retryOne,
     selectAll,
     selectVisible,
     setPromptNote,
@@ -131,6 +136,11 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     render(<ResearchLibraryView config={config} controller={mocks.controller} />);
 
     expect(screen.getByRole("button", { name: "复制提示词" })).toBeTruthy();
+    /* 只读提示词框必须真的挂上 FormField 的 label（#6158 同屏审计发现：
+     * render-prop 没把 `a11y.id` spread 到控件上，label 的 htmlFor 指空）。 */
+    expect(screen.getByRole("textbox", { name: /完整正向提示词/ })).toHaveValue(
+      "prefix, first prompt",
+    );
     fireEvent.change(screen.getByLabelText("搜索服饰提示词"), { target: { value: "旗袍" } });
     expect(mocks.setQuery).toHaveBeenCalledWith("旗袍");
 
@@ -142,6 +152,15 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(mocks.copy).toHaveBeenCalledWith("prefix, first prompt");
     fireEvent.click(screen.getByRole("button", { name: "批量生图（2）" }));
     expect(mocks.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("未勾选时把 emptyHint 渲染在界面上，批量生图禁用（#6104）", () => {
+    mocks.controller.selectedIds = [];
+    mocks.controller.selectedPresets = [];
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+
+    expect(screen.getByText("先选一件")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "批量生图（0）" })).toBeDisabled();
   });
 
   it("本地通道结果把 taskId 送进入库弹窗", () => {
@@ -166,6 +185,38 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(dialog.dataset.taskId).toBe("");
   });
 
+  it("失败卡按单条重试：默认分支调 retryOne，不再重跑整批（#6113）", () => {
+    mocks.controller.results = { first: { error: "超时", status: "failed" } };
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    fireEvent.click(screen.getByRole("button", { name: "按同配方重试" }));
+    expect(mocks.retryOne).toHaveBeenCalledWith("first");
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it("自定义 renderResult 也拿到单条 onRetry（特效库同形，#6113）", () => {
+    mocks.controller.results = { first: { error: "超时", status: "failed" } };
+    const customConfig = {
+      ...config,
+      renderResult: ({ onRetry }: { onRetry?: () => void }) => (
+        <button onClick={onRetry} type="button">
+          自定义重试
+        </button>
+      ),
+    };
+    render(<ResearchLibraryView config={customConfig} controller={mocks.controller} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "自定义重试" })[0]!);
+    expect(mocks.retryOne).toHaveBeenCalledWith("first");
+  });
+
+  it("整批失败单独一档：显示原因 + 重试（#6113）", () => {
+    mocks.controller.batchError = "调度失败";
+    render(<ResearchLibraryView config={config} controller={mocks.controller} />);
+    expect(screen.getByText(/批量生成失败：调度失败/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
+    mocks.controller.batchError = "";
+  });
+
   it("结果卡的两个动作名都把可见文字包含进去（WCAG 2.5.3 label in name）", () => {
     mocks.controller.results = {
       first: { status: "pending", taskId: "task-local" },
@@ -188,7 +239,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     /* 没配详情时每行 2 处截断文字（名称 / tags）。此前详情行写成「在外面判空、
      * 里面仍渲染组件」，空内容也过一次 `TruncatedText` —— 它落到
      * `clipped === false` 分支，是一句额外的裸 `<span>`（量完才翻档）。 */
-    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    const row = screen.getByRole("button", { name: /甲服饰/ });
     expect(row.querySelectorAll("span.truncate").length).toBe(2);
     /* 3 个 span：名称 / description / tags（只有前两个带 truncate）。 */
     expect(row.querySelectorAll("span").length).toBe(3);
@@ -202,7 +253,7 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
       view: "effects" as const,
     };
     render(<ResearchLibraryView config={withDetails} controller={mocks.controller} />);
-    const row = screen.getByRole("button", { name: "选择服饰：甲服饰" });
+    const row = screen.getByRole("button", { name: /甲服饰/ });
     expect(row.querySelectorAll("span.truncate").length).toBe(3);
     /* 详情行确实长出来了：4 个 span。 */
     expect(row.querySelectorAll("span").length).toBe(4);
@@ -238,11 +289,11 @@ describe("调研页共用视图（ISSUE #5125 / #5126）", () => {
     expect(screen.getByText("序列帧控件")).toBeTruthy();
     expect(screen.getByText("精灵图结果：甲服饰")).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "按特效分类筛选" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "选择特效：乙服饰" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /乙服饰/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "第一类" }));
-    expect(screen.getByRole("button", { name: "选择特效：甲服饰" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "选择特效：乙服饰" })).toBeNull();
+    expect(screen.getByRole("button", { name: /甲服饰/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /乙服饰/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "全选本类" }));
     expect(mocks.selectVisible).toHaveBeenCalledWith(["first"]);
@@ -344,11 +395,12 @@ describe("ResearchLibraryView — 流程条/触控/看全（#5936）", () => {
    */
   it("预设名 / 标签 / 结构化详情都走 TruncatedText", () => {
     render(<ResearchLibraryView config={effectConfig} controller={mocks.controller} />);
-    /* 「甲服饰」在页面上出现两处（预设行 + 右侧「已选」摘要），按 className 认那一行里的。 */
+    /* 「甲服饰」在页面上出现两处（预设行 + 右侧「已选」摘要），按 className 认那一行里的。
+       差异行的灰度档 #6109 起是 `ink-muted`：它至少与通用描述同级，不再是最浅一档。 */
     for (const [text, hint] of [
       ["甲服饰", "text-sm font-medium"],
       ["甲", "text-2xs"],
-      ["阶段 甲服饰 · 粒子 · 循环", "text-ink-fainter"],
+      ["阶段 甲服饰 · 粒子 · 循环", "text-ink-muted"],
     ] as const) {
       const el = screen.getAllByText(text).find((node) => node.className.includes(hint));
       expect(el, `${text} 应由 TruncatedText 承载（类名含 ${hint}）`).toBeDefined();

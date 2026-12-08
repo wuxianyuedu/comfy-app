@@ -225,6 +225,7 @@ export function WorkflowLibrary() {
             onDragLeave={c.importState.onListDragLeave}
             onDragOver={c.importState.onListDragOver}
             onDrop={c.importState.onListDrop}
+            onImport={c.toggleImport}
             onLoadPending={(pending) => {
               void c.handleLoadPending(pending);
             }}
@@ -296,6 +297,9 @@ export function WorkflowLibrary() {
                 onEdit={c.handleEdit}
                 onExportForLocalEdit={(id, name) => {
                   void c.handleExportForLocalEdit(id, name);
+                }}
+                onOpenDownloadDir={() => {
+                  void c.handleOpenDownloadDir();
                 }}
                 onPatchModelTags={c.patchModelTags}
                 onPatchModes={c.patchModes}

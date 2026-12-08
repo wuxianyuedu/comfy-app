@@ -1147,11 +1147,22 @@
   # 为什么不是 `.comfy-ci/mirror-dispatch.json`（ISSUE #3148 那套）：镜像格自 #3418 起
   # 在**另一条流水线**上，工作区不共用，那个文件在本格这里永远不存在。
   # 读数取不到（列表没答 / 那一跑还没起来 / 正文读不到）⇒ 什么都不改，照旧按预算等。
+  #
+  # **归属归户（ISSUE #6240）**：`pulls/{n}/commit-statuses` 是按 sha 分会话的，
+  # 而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调（#6237 现场：`sha=3a9b4242`
+  # 那笔 `conclusion=failure` 属于更早的时刻，它自己那跑的 `pull_request` 事件被
+  # `cancel-in-progress` 换代掉了）。只按 context 前缀挑 + 「后写覆盖前写」，就会在
+  # 「本跑的回调还没到」那段窗口里把别人的红读成本 PR 的判决。所以本格显式把
+  # `CNB_PULL_REQUEST_MERGE_SHA` 递进去当归属主证据（脚本按「sha 相同」或
+  # 「target_url 里是同一个 PR 号」收下，两条证据都取到且都不指向本跑 ⇒ 不入账）。
+  # 不入账与「没有」在判决上是同一档（继续等 / 没判过），fail-closed 方向不变。
   - name: GA 回调结论回读
     # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
     # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
     # no-platform-ci-config 的质量门禁段钉住）。
-    script: node scripts/ci/ci-ga-verdict-readout.mjs
+    # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
+    # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
+    script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
     # 包住站内短轮询预算（脚本 DEFAULT_BUDGET_MS 70m = GA 最重 job 60m + 回调 5m +
     # 余量，对齐见 #3593；不变式由 ci-ga-verdict-readout.test.ts 现算 pr-gate.yml 钉住）
     # + 进程开销。旧 45m/60m 都会比 GA 的最坏路径先死 —— GA 正常跑满才回调时，
@@ -1776,6 +1787,16 @@ master:
   # `CNB_COMMIT` 一并打印作交叉核对：文档没给 `api_trigger*` 事件的取值保证，
   # 两者不一致时以 `GA_CALLBACK_SHA` 为准并明写 `mismatch`，别把绑错的 sha
   # 读成「平台又合成了一棵新树」。只加日志，不改三态退码与 `GA_VERDICT` 折叠。
+  #
+  # **`target_check` 为什么会是 `unbound`**（#6218 实测）：这一档跑在 `api_trigger*`
+  # 事件上，平台不注入 `CNB_PULL_REQUEST_*` 那一族（`CNB_PULL_REQUEST` 也缺席），
+  # 于是 `CNB_PULL_REQUEST_MERGE_SHA` 恒为空 —— 拿「环境变量里有没有它」去区分
+  # 「平台没给」与「派发没带」根本没有分辨力。能把这两件事分开的只有**本 build
+  # 自己的绑定 sha**（`GA_CALLBACK_SHA`，即派发请求体的 `sha`）：它非空而 merge
+  # 那一枚为空 ⇒ `merge-env-absent`（平台形态，不必再查）；它本身为空 ⇒ `unbound`
+  # （派发侧没带 sha，该去核 GA 收尾 job 的读数）；两边都空 ⇒ `no-sha`。
+  # 归属的正主始终是回读格那条「status → `target_url` 的 sn → 构建列表里的 sha」链
+  # （§13.5.33.2），这行日志只负责把「该查哪一侧」说清楚。
   api_trigger_ga_verdict:
     # ── #3529：这条也迁平台池 —— 它是每条 PR 判决的必经链 ──────────
     # GA pr-gate 收尾 job 起这条 build，`GA 结论判定` 把 GA 送回的 verdict
@@ -1810,12 +1831,31 @@ master:
             cnb_sha=${CNB_COMMIT:-}
             short=$(printf '%s' "$sha" | cut -c1-8)
             cnb_short=$(printf '%s' "$cnb_sha" | cut -c1-8)
+            merge_sha=${CNB_PULL_REQUEST_MERGE_SHA:-}
+            merge_short=$(printf '%s' "$merge_sha" | cut -c1-8)
+            # 六态（#6218）：前三种「两边都有 sha、比得出来」，后三种「比不了」——
+            # 而「比不了」的三种指向不同的下一步，不能合成一个 unbound：
+            #   no-sha / unbound      ⇒ 派发侧没带 sha，去核 GA 收尾 job 的读数；
+            #   merge-env-absent      ⇒ 平台形态，这一档不注入 CNB_PULL_REQUEST_*；
+            #   other-sha / bound     ⇒ 两边都有值，比出来的结论（后者才是正主）。
+            if [ -z "$sha" ] && [ -z "$merge_sha" ]; then
+              target=no-sha
+            elif [ -z "$sha" ]; then
+              target=unbound
+            elif [ -z "$merge_sha" ]; then
+              target=merge-env-absent
+            elif [ "$sha" = "$merge_sha" ]; then
+              target=bound
+            else
+              target=other-sha
+            fi
             match=match
             if [ -n "$sha" ] && [ -n "$cnb_sha" ] && [ "$sha" != "$cnb_sha" ]; then
               match=mismatch
             fi
             echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"
             echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
+            echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

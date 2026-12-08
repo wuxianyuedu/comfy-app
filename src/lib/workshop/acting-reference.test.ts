@@ -6,8 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   ACTING_CONSTRAINTS,
   needsPerformance,
+  needsThreeView,
   performancePromptOf,
   performanceRefsOf,
+  THREE_VIEW_CONSTRAINTS,
+  threeViewPromptOf,
+  threeViewRefsOf,
 } from "./acting-reference";
 import type { Character } from "./types";
 
@@ -65,5 +69,43 @@ describe("performanceRefsOf", () => {
       ),
     ).toEqual(["a.mp4"]);
     expect(performanceRefsOf("x", ["c1"])).toEqual([]);
+  });
+});
+
+describe("threeViewPromptOf（ISSUE #6264）", () => {
+  it("角色身份描述 + 正/侧/背三视图约束", () => {
+    const prompt = threeViewPromptOf(character());
+    expect(prompt).toContain("白发，苍白肤色");
+    expect(prompt).toContain("黑色皮衣");
+    for (const constraint of THREE_VIEW_CONSTRAINTS) {
+      expect(prompt).toContain(constraint);
+    }
+    expect(prompt).toContain("front view, side view and back view");
+  });
+});
+
+describe("needsThreeView", () => {
+  it("有定妆照且没有三视图才需要生成；脏值当没有", () => {
+    expect(needsThreeView(character())).toBe(true);
+    expect(needsThreeView(character({ threeViewUrl: "/api/generated/tv.png" }))).toBe(false);
+    expect(needsThreeView(character({ portraitUrl: undefined }))).toBe(false);
+    expect(needsThreeView(character({ portraitUrl: "" }))).toBe(false);
+  });
+});
+
+describe("threeViewRefsOf", () => {
+  it("只收本镜出场角色的三视图，去重且只认字符串", () => {
+    expect(
+      threeViewRefsOf(
+        [
+          { id: "c1", threeViewUrl: "tv1.png" },
+          { id: "c2", threeViewUrl: "tv2.png" },
+          { id: "c3", threeViewUrl: 42 },
+          null,
+        ],
+        ["c1", "c3"],
+      ),
+    ).toEqual(["tv1.png"]);
+    expect(threeViewRefsOf("x", ["c1"])).toEqual([]);
   });
 });

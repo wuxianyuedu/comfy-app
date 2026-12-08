@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { fireAndForget, runAsyncAction } from "~/lib/async-action";
+import { errorText } from "~/lib/error-message";
 import { useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 import { openComfyTab, type OpenComfyTabResult } from "~/lib/comfy/comfy-tab-client";
@@ -147,32 +148,35 @@ export function useComfyuiControl() {
     }
   }, [comfyStartM, comfyStatusQ, comfyInstanceQ, toast]);
 
-  const stopComfy = useCallback(async () => {
-    setComfyStopping(true);
-    try {
-      await runAsyncAction(
-        async () => {
-          const result = await comfyStopM.mutateAsync();
-          await comfyStatusQ.refetch();
-          return result;
-        },
-        {
-          report: (kind, text) => {
-            if (kind === "ok") {
-              setLastActionError(null);
-              toast.success(text);
-              return;
-            }
-            setLastActionError({ action: "stop", message: text });
-            toast.error(text);
+  const stopComfy = useCallback(
+    async (options: { force?: boolean } = {}) => {
+      setComfyStopping(true);
+      try {
+        await runAsyncAction(
+          async () => {
+            const result = await comfyStopM.mutateAsync(options);
+            await comfyStatusQ.refetch();
+            return result;
           },
-          failureText: "关闭 ComfyUI 失败",
-        },
-      );
-    } finally {
-      setComfyStopping(false);
-    }
-  }, [comfyStopM, comfyStatusQ, toast]);
+          {
+            report: (kind, text) => {
+              if (kind === "ok") {
+                setLastActionError(null);
+                toast.success(text);
+                return;
+              }
+              setLastActionError({ action: "stop", message: text });
+              toast.error(text);
+            },
+            failureText: "关闭 ComfyUI 失败",
+          },
+        );
+      } finally {
+        setComfyStopping(false);
+      }
+    },
+    [comfyStopM, comfyStatusQ, toast],
+  );
 
   /* ── 卸载模型 / 卸载模型和执行缓存（ISSUE #4637）────────────────
    * 同一个端点（ComfyUI `POST /free`）的两档力度：`freeMemory=false` 只卸
@@ -340,7 +344,19 @@ export function useComfyuiControl() {
     await unloadModelsWithCache();
   }, [lastActionError, startComfy, stopComfy, unloadModels, unloadModelsWithCache]);
 
+  /* #6096：状态查询本身失败（服务端没答 / 连接断）且没有可用旧数据时，不能断言
+   * 「未运行」——那是把「读不到」说成「没在跑」。这里在 `return` 之前算好，避免在对象
+   * 字面量里对 `comfyStatusQ` 做控制流收窄。 */
+  const statusError =
+    status === undefined || status === null
+      ? comfyStatusQ.isError
+        ? errorText(comfyStatusQ.error, "ComfyUI 状态读取失败")
+        : null
+      : null;
+
   return {
+    /** 状态查询本身失败的可读原因（#6096：读失败 ≠ ComfyUI 未运行）。null = 有答复 / 还在首帧。 */
+    statusError,
     /** 运行态（四态投影见 `comfyui-control-config`）。 */
     status: status
       ? {

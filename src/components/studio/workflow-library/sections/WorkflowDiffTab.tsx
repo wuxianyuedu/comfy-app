@@ -1,6 +1,6 @@
 "use client";
 
-/** 两份工作流的结构化差异视图（ISSUE #5339 / #5634 / #5734）。 */
+/** 两份工作流的结构化差异视图（ISSUE #5339 / #5634 / #5734 / #6246）。 */
 import { useMemo, useState } from "react";
 import { Copy, Download } from "lucide-react";
 
@@ -16,80 +16,32 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
-import { isLongText, textLineDiff } from "~/lib/workflow/text-line-diff";
-import { clampText } from "~/lib/text-clamp";
+import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
+import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 import type { RouterOutputs } from "~/trpc/react";
 
 import { SOURCE_LABELS } from "../workflow-library-config";
+import { WorkflowFileDiffSplit } from "./WorkflowFileDiffSplit";
+import { WorkflowNodeChanges } from "./WorkflowNodeChanges";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
 
-/** widget 值 → 可展示文本：字符串原样，其余走 JSON（避免 `[object Object]`）。 */
-function displayWidgetValue(value: unknown): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (value === undefined || value === null) {
-    return "";
-  }
-  return JSON.stringify(value) ?? "";
-}
-
 /**
- * 一个 widget 值的前后差异（#5878）：短值沿用单行 `前 → 后`；长文本（如
- * MarkdownNote 的整段 markdown）走行级差异 —— 只列改动行与两行上下文，
- * 相同行折叠，避免把两段长文整串摊开让人逐字找不同。
+ * 分组头的触发行（#6353）：底色 / 悬停 / 焦点都在**整条**上，不是「一行蓝色下划线」。
+ * 基类的 `hover:underline` 在这里被覆盖掉 —— 那是文字链的语汇，商业级工具的分组头
+ * 用「整块可点 + 圆角悬停底 + 右侧 chevron」表达可展开。
  */
-function WidgetValueDiff({
-  after,
-  before,
-  slot,
-}: {
-  after: unknown;
-  before: unknown;
-  slot: string;
-}) {
-  if (!isLongText(before) && !isLongText(after)) {
-    return (
-      <p className="text-ink-faint text-2xs">
-        {slot}: {clampText(displayWidgetValue(before), { maxLength: 120 })} →{" "}
-        {clampText(displayWidgetValue(after), { maxLength: 120 })}
-      </p>
-    );
-  }
-  const d = textLineDiff(displayWidgetValue(before), displayWidgetValue(after));
-  return (
-    <div className="border-border-subtle bg-canvas-deep min-w-0 rounded-md border p-1.5">
-      <p className="text-ink-muted text-2xs">
-        {slot}: 行级差异{d.folded > 0 ? ` · 省略 ${d.folded} 行相同内容` : ""}
-      </p>
-      <div className="mt-1 flex flex-col gap-px font-mono">
-        {d.rows.map((row, index) => (
-          <p
-            className={
-              row.kind === "added"
-                ? "text-success-strong"
-                : row.kind === "removed"
-                  ? "text-danger-strong"
-                  : "text-ink-faint"
-            }
-            key={`${row.kind}-${index}`}
-          >
-            {row.kind === "added" ? "+ " : row.kind === "removed" ? "- " : "  "}
-            {clampText(row.text, { maxLength: 200 })}
-          </p>
-        ))}
-        {d.rows.length === 0 && <p className="text-ink-faint text-2xs">（归一化换行后内容一致）</p>}
-      </div>
-    </div>
-  );
-}
+const SECTION_TRIGGER_CLASS =
+  "items-center gap-1.5 rounded-lg border-0 px-3 py-2 hover:bg-subtle hover:no-underline focus-visible:ring-2";
 
 export function WorkflowDiffTab({
   diff,
+  diskDirty = false,
+  diskNote = null,
+  fileDiff,
   target,
   error,
   loading,
@@ -97,7 +49,13 @@ export function WorkflowDiffTab({
   variants,
 }: {
   diff: Diff | null | undefined;
+  /** 磁盘行相对库里快照有改动时，多给一个「磁盘当前内容」对比目标（#6314）。 */
+  diskDirty?: boolean;
+  /** 对比磁盘当前内容时的读数说明（丢失 / 已一致）；正常有差异时为 null。 */
+  diskNote?: string | null;
   error: string | null;
+  /** 两份 RAW 的文件级统一 diff（#6227）；旧装配不传时整块不渲染。 */
+  fileDiff?: WorkflowFileDiff | null;
   loading: boolean;
   onTargetChange: (id: string | undefined) => void;
   target: Target | null | undefined;
@@ -168,12 +126,22 @@ export function WorkflowDiffTab({
       `目标：${target.name}（${SOURCE_LABELS[target.source]}）`,
       `节点：新增 ${diff.added.length} · 删除 ${diff.removed.length} · 改动 ${diff.changed.length}`,
       `顶层连线差异：${diff.linkChanges.length}`,
-      ...diff.added.map((n) => `+ ${n.id} ${n.type ?? ""} ${n.title ?? ""}`),
-      ...diff.removed.map((n) => `- ${n.id} ${n.type ?? ""} ${n.title ?? ""}`),
-      ...diff.changed.map((n) => `~ ${n.id}`),
+      ...(fileDiff !== undefined && fileDiff !== null
+        ? [
+            `文件差异：${fileDiff.identical ? "两份一致" : fileDiff.tooLarge ? "文件过大未计算" : `${String(fileDiff.hunks.length)} 个 hunk`}`,
+          ]
+        : []),
+      ...diff.added.map((n) => `+ ${n.title ?? n.id}${n.type === undefined ? "" : ` (${n.type})`}`),
+      ...diff.removed.map(
+        (n) => `- ${n.title ?? n.id}${n.type === undefined ? "" : ` (${n.type})`}`,
+      ),
+      ...diff.changed.map(
+        (n) =>
+          `~ ${n.titleAfter ?? n.titleBefore ?? n.id}${n.afterType === undefined ? "" : ` (${n.afterType})`}`,
+      ),
     ];
     return lines.join("\n");
-  }, [diff, target]);
+  }, [diff, fileDiff, target]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -181,13 +149,26 @@ export function WorkflowDiffTab({
         <p className="text-ink-muted text-xs">同名工作流（磁盘 / 官方 / 云端）：</p>
         {variants === undefined ? (
           <p className="text-ink-faint text-xs">读取同名版本中…</p>
-        ) : variants.length === 0 ? (
+        ) : variants.length === 0 && !diskDirty ? (
           <p className="text-ink-faint text-xs">
             没有其他同名版本可对比（同来源的副本不参与对比）。先把本地工作流转为官方 /
             云端，或在另一来源导入同名工作流。
           </p>
         ) : (
           <div aria-label="选择对比目标" className="flex flex-wrap gap-2" role="radiogroup">
+            {/* 磁盘行有改动时，先给「磁盘当前内容」这一目标：同步前就能看清改了哪些（#6314）。 */}
+            {diskDirty && (
+              <SelectChip
+                key={DISK_CURRENT_TARGET_ID}
+                onClick={() => {
+                  onTargetChange(DISK_CURRENT_TARGET_ID);
+                }}
+                selected={target?.id === DISK_CURRENT_TARGET_ID}
+                shape="pill"
+              >
+                磁盘当前内容（未同步）
+              </SelectChip>
+            )}
             {variants.map((variant) => (
               <SelectChip
                 key={variant.id}
@@ -207,6 +188,11 @@ export function WorkflowDiffTab({
             当前对比：{target.name}（{SOURCE_LABELS[target.source]}）
           </p>
         )}
+        {diskNote !== null && diskNote !== undefined && (
+          <p className="text-ink-muted text-xs" role="status">
+            {diskNote}
+          </p>
+        )}
       </div>
 
       {error !== null && (
@@ -219,9 +205,13 @@ export function WorkflowDiffTab({
           读取差异中…
         </p>
       )}
-      {!loading && diff === null && variants !== undefined && variants.length > 0 && (
-        <p className="text-ink-muted text-xs">没有可对比的目标（同名版本没有可读内容）。</p>
-      )}
+      {!loading &&
+        diff === null &&
+        variants !== undefined &&
+        variants.length > 0 &&
+        target?.id !== DISK_CURRENT_TARGET_ID && (
+          <p className="text-ink-muted text-xs">没有可对比的目标（同名版本没有可读内容）。</p>
+        )}
       {diff !== undefined && diff !== null && filtered !== null && (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -289,60 +279,37 @@ export function WorkflowDiffTab({
             </div>
           </div>
 
-          <Accordion defaultValue={["nodes", "links"]} multiple>
-            <AccordionItem value="nodes">
-              <AccordionTrigger className="text-sm">
-                节点：新增 {filtered.added.length} · 删除 {filtered.removed.length} · 改动{" "}
-                {filtered.changed.length}
+          <Accordion className="flex flex-col gap-2" defaultValue={["nodes", "links"]} multiple>
+            <AccordionItem
+              className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+              value="nodes"
+            >
+              <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                <span className="text-ink-strong text-xs font-medium">节点改动</span>
+                <span className="text-ink-faint text-2xs tabular-nums">
+                  新增 {filtered.added.length} · 删除 {filtered.removed.length} · 改动{" "}
+                  {filtered.changed.length}
+                </span>
               </AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2">
-                {filtered.added.map((node) => (
-                  <p className="text-ink-muted text-xs" key={`a-${node.id}`}>
-                    + {node.id} {node.type ?? ""} {node.title ?? ""}
-                  </p>
-                ))}
-                {filtered.removed.map((node) => (
-                  <p className="text-ink-muted text-xs" key={`r-${node.id}`}>
-                    − {node.id} {node.type ?? ""} {node.title ?? ""}
-                  </p>
-                ))}
-                {filtered.changed.map((node) => (
-                  <div className="border-border rounded-lg border p-2" key={`c-${node.id}`}>
-                    <p className="text-ink-strong text-xs">
-                      ~ {node.id}
-                      {node.beforeType !== undefined && node.afterType !== undefined
-                        ? ` · ${node.beforeType} → ${node.afterType}`
-                        : ""}
-                    </p>
-                    {node.widgets.map((w) => (
-                      <WidgetValueDiff
-                        after={w.after}
-                        before={w.before}
-                        key={w.slot}
-                        slot={w.slot}
-                      />
-                    ))}
-                    {node.links.map((link) => (
-                      <p className="text-ink-faint text-2xs" key={`${link.id}-${link.kind}`}>
-                        连线 {String(link.id)} {link.kind}
-                        {link.before === undefined ? "" : ` · 前: ${JSON.stringify(link.before)}`}
-                        {link.after === undefined ? "" : ` · 后: ${JSON.stringify(link.after)}`}
-                      </p>
-                    ))}
-                  </div>
-                ))}
-                {filtered.added.length === 0 &&
-                  filtered.removed.length === 0 &&
-                  filtered.changed.length === 0 && (
-                    <p className="text-ink-faint text-xs">当前筛选下无节点差异。</p>
-                  )}
+              <AccordionContent className="px-3">
+                <WorkflowNodeChanges
+                  added={filtered.added}
+                  changed={filtered.changed}
+                  removed={filtered.removed}
+                />
               </AccordionContent>
             </AccordionItem>
-            <AccordionItem value="links">
-              <AccordionTrigger className="text-sm">
-                顶层连线差异 {filtered.linkChanges.length}
+            <AccordionItem
+              className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+              value="links"
+            >
+              <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                <span className="text-ink-strong text-xs font-medium">顶层连线差异</span>
+                <span className="text-ink-faint text-2xs tabular-nums">
+                  {filtered.linkChanges.length}
+                </span>
               </AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-1">
+              <AccordionContent className="flex flex-col gap-1 px-3">
                 {filtered.linkChanges.map((link) => (
                   <p className="text-ink-faint text-xs" key={`${String(link.id)}-${link.kind}`}>
                     {String(link.id)} {link.kind}
@@ -355,6 +322,33 @@ export function WorkflowDiffTab({
                 )}
               </AccordionContent>
             </AccordionItem>
+            {fileDiff !== undefined && fileDiff !== null && (
+              <AccordionItem
+                className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+                value="file"
+              >
+                <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                  <span className="text-ink-strong text-xs font-medium">文件差异（原始 JSON）</span>
+                  <span className="text-ink-faint text-2xs tabular-nums">
+                    {fileDiff.identical
+                      ? "两份一致"
+                      : fileDiff.tooLarge
+                        ? "文件过大未计算"
+                        : `${String(fileDiff.hunks.length)} 个 hunk`}
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="px-3">
+                  <WorkflowFileDiffSplit
+                    compareLabel={
+                      target === null || target === undefined
+                        ? "对比文件"
+                        : `${target.name}（${SOURCE_LABELS[target.source]}）`
+                    }
+                    fileDiff={fileDiff}
+                  />
+                </AccordionContent>
+              </AccordionItem>
+            )}
           </Accordion>
         </>
       )}

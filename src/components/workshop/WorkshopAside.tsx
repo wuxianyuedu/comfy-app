@@ -63,7 +63,7 @@ function ModelSummaryRow({
       type="button"
       variant="ghost"
     >
-      <span className="flex-1 truncate text-xs">{label}</span>
+      <TruncatedText className="flex-1 truncate text-xs">{label}</TruncatedText>
       <span
         className={cn(
           "text-2xs max-w-[55%] truncate rounded-md px-2 py-1",
@@ -113,7 +113,7 @@ export function WorkshopAside({
       {/* Missing materials */}
       <div className="border-border bg-surface rounded-2xl border p-4">
         <div className="mb-3 flex items-center gap-2">
-          <span className="bg-amber/20 text-amber grid size-5.5 place-items-center rounded-lg text-sm font-bold">
+          <span className="bg-amber/20 text-warning-strong grid size-5.5 place-items-center rounded-lg text-sm font-bold">
             !
           </span>
           <span className="text-ink text-sm font-semibold">缺失素材 / 下一步</span>
@@ -125,7 +125,7 @@ export function WorkshopAside({
                 aria-hidden
                 className={cn("size-2.5 rounded-full", item.done ? "bg-success" : "bg-warning")}
               />
-              <span className="text-ink flex-1 text-[12.5px]">{item.label}</span>
+              <span className="text-ink flex-1 text-xs">{item.label}</span>
               <span className="text-faint text-2xs">
                 {item.done
                   ? "已完成"
@@ -137,7 +137,7 @@ export function WorkshopAside({
           ))}
         </div>
         <Button
-          className="bg-amber/10 text-amber hover:bg-amber/15 mt-3 w-full rounded-lg py-2.5 text-xs font-semibold"
+          className="bg-amber/10 text-warning-strong hover:bg-amber/15 mt-3 w-full rounded-lg py-2.5 text-xs font-semibold"
           onClick={onGoScript}
           type="button"
           variant="ghost"
@@ -200,9 +200,7 @@ export function WorkshopAside({
               <span className="bg-elevated grid size-8 place-items-center rounded-lg">
                 <Icon className="text-muted-foreground" name="file" size={14} />
               </span>
-              <TruncatedText className="text-ink flex-1 truncate text-[12.5px]">
-                {name}
-              </TruncatedText>
+              <TruncatedText className="text-ink flex-1 truncate text-xs">{name}</TruncatedText>
               <span className="text-faint bg-subtle text-2xs rounded-md px-2 py-1">{tag}</span>
             </div>
           ))}

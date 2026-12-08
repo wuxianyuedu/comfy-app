@@ -3,13 +3,23 @@
   "duties": [
     {
       "id": "screen-audit",
-      "name": "逐界面设计审计（按屏读数 + §3.16.2 评审项候选）",
+      "name": "逐界面设计审计（按屏读数 + §3.16.2 评审项候选 + 文案一致性候选）",
       "notInHook": "按「屏」分组要扫全量视图层文件，且产出是**待人确认的候选**（规范 §3.16.2 写明那几条按文件数判必然误报）—— 做成硬闸只会把误报变成噪音",
       "fact": {
         "kind": "on-demand-ledger",
         "script": "screen-audit.cjs"
       },
-      "executor": "按需召唤 `pnpm design:audit`（= node scripts/gates/screen-audit.cjs；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 改完一屏界面后复核那几屏的读数；② 全界面体检并逐屏提单（提单前逐条读代码确认候选，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts。"
+      "executor": "按需召唤 `pnpm design:audit`（= node scripts/gates/screen-audit.cjs；--screen <视图 id> 单屏、--json 结构化）。跑它的两个现场：① 改完一屏界面后复核那几屏的读数；② 全界面体检并逐屏提单（提单前逐条读代码确认候选，候选不是判决）。文案那一节（#6169）按 `docs/PRODUCT.md` 的「界面文案词表」扫 `src` 下生产 `.tsx`，命中禁用变体即给候选（词表坏了退 2）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-audit.test.ts 与 tests/screen-audit-copy.test.ts。"
+    },
+    {
+      "id": "screen-audit-render",
+      "name": "逐界面设计审计 · 渲染态层（真浏览器里量：axe / 焦点环 / 截断 / 命中区 / 样式统计 / 高对比度 / 减少动效）",
+      "notInHook": "要起应用与浏览器、跑一遍是分钟级，且产出是**待人确认的候选** —— 候选不是判决，做成硬闸只会把误报变成噪音",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "screen-render.mjs"
+      },
+      "executor": "按需召唤 `pnpm design:audit:render`（= node scripts/devtools/screen-render.mjs；--screen <视图 id|中文名> 单屏、--theme light|dark|both、--forced-colors 高对比度档、--reduced-motion 减少动效档、--matrix 视口矩阵档、--json 结构化）。跑它的现场：核实静态候选的真实像素（命中区 / 截断 / 对比度 / 焦点环）、高对比度下不可辨的图标 / 文字、减少动效下仍在跑的动画 / 过渡、同一屏在小窗口矩阵里从哪一档开始横向溢出 / 截断、同容器相邻兄弟的间距聚类与同排 1–4px 的「差一点对齐」、全界面体检逐屏提单（提单前逐条读代码与截图确认，候选不是判决）。规范见 docs/standards/03 §3.16.4，用例见 tests/screen-render.test.ts 与 tests/screen-render-page.test.ts。"
     },
     {
       "id": "e2e-freshness",
@@ -70,6 +80,16 @@
         "gate": "depsUnused"
       },
       "executor": "按需召唤 `pnpm deps:unused` 或 `pnpm check:all --mode depsUnused`（quality-gate run:false；knip --include files,dependencies,unlisted --no-exit-code）；清单收窄到可信后再谈未使用依赖棘轮"
+    },
+    {
+      "id": "deps-unused-wrapper",
+      "name": "deps:unused 跨平台外壳（注入 SKIP_ENV_VALIDATION 后起本地 knip）",
+      "notInHook": "只读盘点入口：knip 带 --no-exit-code、不判红、不自动删除；fs 侧一次性开销",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "deps-unused.mjs"
+      },
+      "executor": "按需召唤 `pnpm deps:unused`（= node scripts/devtools/deps-unused.mjs --include files,dependencies,unlisted --no-exit-code）；与 gate-not-in-all 那一行是同一档的两个面 —— 这一行登记外壳本身，那一行登记按需档位，规范见 §12.16 / launch-and-build §9.5"
     },
     {
       "id": "commit-claims-vs-facts",

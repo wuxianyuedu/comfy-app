@@ -194,6 +194,9 @@ function runCommitViaHelper(cwd, args, opts) {
     return null;
   }
   const message = messageArg.slice("--message=".length);
+  /* 除 --message= 之外的旗标原样透传（ISSUE #6328）：`--rerun-ci` 的 `--allow-empty`
+   * 此前在这里被丢掉，执行器只重建了普通 `git commit`，干净树必然退 1。 */
+  const extraArgs = args.slice(1).filter((arg) => arg !== messageArg);
   const budget = opts.timeoutMs ?? commitBudgetMs();
   const headBefore = runGateStep("git", ["rev-parse", "HEAD"], {
     cwd,
@@ -208,6 +211,7 @@ function runCommitViaHelper(cwd, args, opts) {
       ...process.env,
       ...opts.env,
       SHIP_COMMIT_MESSAGE_B64: Buffer.from(message, "utf8").toString("base64"),
+      SHIP_COMMIT_EXTRA_ARGS_B64: Buffer.from(JSON.stringify(extraArgs), "utf8").toString("base64"),
       SHIP_COMMIT_TIMEOUT_MS: String(budget),
     },
   });

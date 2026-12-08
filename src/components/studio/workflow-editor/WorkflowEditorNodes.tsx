@@ -226,7 +226,7 @@ export const WorkflowNoteNode = React.memo(function WorkflowNoteNode({
          *  markdown 主体才会正好停在作者设定的尺寸上，
          *  而不是少掉一整条标题栏的高度。 */
         <div
-          className="flex shrink-0 items-center gap-1.5 px-2.5 text-[11.5px] leading-tight font-bold"
+          className="text-2xs flex shrink-0 items-center gap-1.5 px-2.5 leading-tight font-bold"
           style={{
             height: NODE_TITLE_H,
             background: titleBg,

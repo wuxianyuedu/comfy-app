@@ -37,27 +37,29 @@ export function DisplayDensityToggle({
       <Hint accessibleName label="网格视图">
         <SelectChip
           aria-label="网格视图"
-          className="h-auto rounded-md p-1"
+          className="rounded-md p-0"
           onClick={() => {
             onChange("grid");
           }}
           selected={value === "grid"}
           shape="compact"
+          size="icon-sm"
         >
-          <LayoutGrid data-icon="inline-start" size={14} />
+          <LayoutGrid className="size-3.5" data-icon="inline-start" size={14} />
         </SelectChip>
       </Hint>
       <Hint accessibleName label="列表视图">
         <SelectChip
           aria-label="列表视图"
-          className="h-auto rounded-md p-1"
+          className="rounded-md p-0"
           onClick={() => {
             onChange("list");
           }}
           selected={value === "list"}
           shape="compact"
+          size="icon-sm"
         >
-          <List data-icon="inline-start" size={14} />
+          <List className="size-3.5" data-icon="inline-start" size={14} />
         </SelectChip>
       </Hint>
     </div>

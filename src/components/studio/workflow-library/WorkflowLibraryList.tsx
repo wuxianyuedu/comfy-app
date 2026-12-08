@@ -34,6 +34,7 @@ import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
 import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
+import { WorkflowListEmptyState } from "./WorkflowListEmptyState";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
@@ -78,6 +79,8 @@ type WorkflowLibraryListProps = {
   onDragLeave?: DragEventHandler<HTMLDivElement>;
   onDragOver?: DragEventHandler<HTMLDivElement>;
   onDrop?: DragEventHandler<HTMLDivElement>;
+  /** 空态出口：打开导入工作流面板（与页头同一动作）。 */
+  onImport?: () => void;
   onLoadPending?: (pending: PendingRow) => void;
   onRefresh?: () => void;
   onSearchChange: (value: string) => void;
@@ -162,25 +165,23 @@ function WorkflowListToolbar({
       <div className="flex shrink-0 items-center gap-1">
         <Button
           aria-label="列表视图"
-          className="size-7 p-0"
           onClick={() => {
             setViewMode("list");
           }}
-          size="sm"
+          size="icon-sm"
           variant={viewMode === "list" ? "secondary" : "ghost"}
         >
-          <List data-icon="inline-start" size={14} />
+          <List className="size-3.5" data-icon="inline-start" size={14} />
         </Button>
         <Button
           aria-label="网格视图"
-          className="size-7 p-0"
           onClick={() => {
             setViewMode("grid");
           }}
-          size="sm"
+          size="icon-sm"
           variant={viewMode === "grid" ? "secondary" : "ghost"}
         >
-          <LayoutGrid data-icon="inline-start" size={14} />
+          <LayoutGrid className="size-3.5" data-icon="inline-start" size={14} />
         </Button>
       </div>
     </div>
@@ -224,7 +225,9 @@ function WorkflowGridView({
               {workflow.taskType ?? "工作流"}
             </div>
             <div className="flex min-w-0 items-center gap-1">
-              <span className="min-w-0 flex-1 truncate text-xs font-medium">{workflow.name}</span>
+              <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
+                {workflow.name}
+              </TruncatedText>
               {sameName && <span className="text-warning text-3xs">同名</span>}
             </div>
             <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
@@ -326,10 +329,14 @@ function WorkflowTreeBranchRow({
   node: WorkflowTreeNode;
   onToggle: () => void;
 }) {
-  /* 一级是「分区头」、二级是「子分类」，两级要有明显层级差（#5869）：
-   * 一级给浅底 + 更亮的字 + 胶囊计数，二级只留轻量文字并向右缩进 ——
-   * 此前两级共用同一套 class，只差一档字重，读起来像同一层。这里只动视觉
-   * token（surface/ink），不引入品牌色当背景面（§3.6.1）。 */
+  /* 一级是「分区头」、二级是「子分类」，两级的**层级关系只由缩进表达**
+   * （#6221）：字号、行内 padding、行右侧那颗计数（底色 + 内距 + 字号）
+   * 两级完全一致 —— 此前二级少了背景、字号小一档、左右内距各自一套，
+   * 于是同一棵树里「一级有胶囊计数、二级只有一个裸数字」，而且两级数字的
+   * 右侧落点差 4px（一级 `px-2` = 8px、二级 `pr-1` = 4px），看着像没对齐。
+   * 计数要不要胶囊应该跟「它是不是这一组的数量」走，不跟层级走。
+   * 剩下的差别只有三样：字色（同名 token 的强弱两档）、字重（semibold /
+   * medium）、以及二级多一档左内距。仍不引入品牌色当背景面（§3.6.1）。 */
   const isTop = depth === 0;
   return (
     <Button
@@ -337,10 +344,14 @@ function WorkflowTreeBranchRow({
       aria-level={depth + 1}
       className={cn(
         stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "flex h-auto w-full items-center justify-start rounded-md py-1.5 text-left font-normal hover:bg-subtle",
+        "flex h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
         isTop
-          ? "border-border-subtle text-ink-bright gap-2 border px-2 text-xs font-semibold"
-          : "text-ink-muted ml-2 gap-1.5 pl-2 pr-1 text-xs font-medium",
+          ? "border-border-subtle text-ink-bright border text-xs font-semibold"
+          : /* 二级的右移用 **padding 表达**，不能用 `ml-*`：这颗按钮是 `w-full`
+               （= width:100%），外边距不计入其中，`ml-2` 会让它的右边界比父容器
+               多出 8px —— 行尾被推出可视区、滚动区多出一条横向滚动条（#6221）。
+               缩进仍要读得出来，所以左内距加一档、右内距与一级同档。 */
+            "text-ink-muted pl-4 text-xs font-medium",
       )}
       data-slot="disclosure-trigger"
       onClick={onToggle}
@@ -360,12 +371,12 @@ function WorkflowTreeBranchRow({
         ›
       </span>
       <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.label}</TruncatedText>
+      {/* 计数两级同形（#6221）：它是「这一组里有多少个工作流」，与层级无关 ——
+          一级给胶囊、二级给裸数字会让同一列数字有两种读法。字色仍分层级。 */}
       <span
         className={cn(
-          "shrink-0 tabular-nums",
-          isTop
-            ? "bg-surface-2 text-ink-soft rounded-full px-1.5 py-px text-2xs"
-            : "text-muted-foreground text-2xs",
+          "text-2xs shrink-0 rounded-full px-1.5 py-px tabular-nums",
+          isTop ? "bg-surface-2 text-ink-soft" : "bg-surface-2/60 text-ink-muted",
         )}
       >
         {leafCount(node)}
@@ -509,6 +520,7 @@ export function WorkflowLibraryList({
   onDragEnter,
   onDragLeave,
   onDrop,
+  onImport,
   fileErr = null,
   pendingLoading = {},
 }: WorkflowLibraryListProps) {
@@ -697,7 +709,10 @@ export function WorkflowLibraryList({
           viewMode={viewMode}
         />
       )}
-      <div className="flex-1 overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
+      {/* `overflow-x-hidden` 是兜底：纵向滚动区里的行一旦超宽（长名 + 一排徽标、
+          缩放下的子像素取整），用户会先看到一条横向滚动条再看到内容被裁 —— 而
+          这些行本来就该截断 / 换行，横向滚动在这里没有可读的东西（#6221）。 */}
+      <div className="flex-1 overflow-x-hidden overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
         {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
             就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
         {pendingRows.length > 0 && (
@@ -791,15 +806,11 @@ export function WorkflowLibraryList({
             variant="error"
           />
         ) : empty ? (
-          <EmptyState
-            description={
-              search
-                ? "换个关键词，或清空搜索框看全部。"
-                : (localRootsHint ??
-                  "点右上角「导入工作流」粘贴 JSON，或在设置里配置本地工作流目录后自动扫描。")
-            }
-            minHeightClass="min-h-40"
-            title={search ? "未找到匹配的工作流" : "还没有工作流"}
+          <WorkflowListEmptyState
+            localRootsHint={localRootsHint}
+            onImport={onImport}
+            onSearchChange={onSearchChange}
+            search={search}
           />
         ) : viewMode === "grid" ? (
           <WorkflowGridView
@@ -828,7 +839,11 @@ export function WorkflowLibraryList({
             />
             <div
               aria-label="工作流树"
-              className="focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              /* 聚焦环用 `outline` + `outline-offset` 而不是 `ring` + `ring-offset`：
+                 这颗容器没有底色，`ring-offset` 会在环内垫一圈「透明色」，
+                 在深色面板上等于把环挖断（表现是聚焦时看不出焦点在哪）。
+                 outline 不占布局、贴在容器的外边，语义与 `ring` 相同。 */
+              className="focus-visible:outline-primary/60 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
               onKeyDown={onTreeKeyDown}
               ref={treeRef}
               role="tree"

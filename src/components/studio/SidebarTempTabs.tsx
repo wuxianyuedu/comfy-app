@@ -58,6 +58,14 @@ export type SidebarTempTabsProps = {
   viewTabs: Array<ViewTab>;
 };
 
+/* 行内反馈走本行的独立组名 `group/row`（ISSUE #6282）：与项目分组行同款
+ * （ISSUE #4812）。用通用的 `group/menu-item` 时，Tailwind 命名组变体是「任一
+ * 祖先命中」—— 而侧栏行的关闭钮按同一组名浮现，任一处嵌套都会串色。本组目前
+ * 没有嵌套行，功能上等价；差别在可维护性：再加一层分组也不会忽然让本组各行
+ * 的关闭钮一起亮起来。 */
+const TEMP_TAB_ROW_CLASS =
+  "group-hover/row:bg-sidebar-accent group-hover/row:text-sidebar-accent-foreground";
+
 /** 侧栏「临时页签」分组 —— 上层按「有没有要列的页签」决定挂不挂。 */
 export function SidebarTempTabs({
   viewTabs,
@@ -85,9 +93,9 @@ export function SidebarTempTabs({
             const label = viewTabLabel(tab.view, projectNameOf?.(tab.projectId));
             const icon = NAV_ITEMS.find((item) => item.id === tab.view)?.icon;
             return (
-              <SidebarMenuItem key={tab.key}>
+              <SidebarMenuItem className="group/row" key={tab.key}>
                 <SidebarMenuButton
-                  className="group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground"
+                  className={TEMP_TAB_ROW_CLASS}
                   isActive={active}
                   onClick={() => {
                     onSelectViewTab?.(tab.key);
@@ -99,6 +107,7 @@ export function SidebarTempTabs({
                 </SidebarMenuButton>
                 {isTabClosable(tab) ? (
                   <SidebarRowClose
+                    group="row"
                     label={label}
                     onClose={() => {
                       onCloseViewTab?.(tab.key);
@@ -110,9 +119,9 @@ export function SidebarTempTabs({
           })}
 
           {iframeTabs.map((tab) => (
-            <SidebarMenuItem key={tab.id}>
+            <SidebarMenuItem className="group/row" key={tab.id}>
               <SidebarMenuButton
-                className="group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground"
+                className={TEMP_TAB_ROW_CLASS}
                 isActive={tab.id === activeIframeTabId}
                 onClick={() => {
                   onActivateIframeTab(tab.id);
@@ -124,6 +133,7 @@ export function SidebarTempTabs({
               </SidebarMenuButton>
               {tab.closable ? (
                 <SidebarRowClose
+                  group="row"
                   label={tab.label}
                   onClose={() => {
                     onCloseIframeTab(tab.id);

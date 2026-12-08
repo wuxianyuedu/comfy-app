@@ -31,11 +31,16 @@ function makeOutputs(n: number): Array<ProjectOutputItem> {
 }
 
 const outputsMock = vi.fn<() => Array<ProjectOutputItem>>(() => []);
-const state = vi.hoisted(() => ({ activeId: "proj-1" as string | null, loading: false }));
+const state = vi.hoisted(() => ({
+  activeId: "proj-1" as string | null,
+  loading: false,
+  error: null as string | null,
+}));
 vi.mock("./hooks/use-project-outputs", () => ({
   useProjectOutputs: () => ({
     outputs: outputsMock(),
     loading: state.loading,
+    error: state.error,
     refetch: () => undefined,
   }),
 }));
@@ -50,6 +55,7 @@ afterEach(() => {
   outputsMock.mockReturnValue([]);
   state.activeId = "proj-1";
   state.loading = false;
+  state.error = null;
 });
 
 function makeVideoOutput(): ProjectOutputItem {
@@ -161,5 +167,17 @@ describe("ProjectOutputs 的产出网格（虚拟化 + 未量测兜底）", () =
     expect(document.querySelector("svg.lucide-play")).not.toBeNull();
     expect(document.querySelector('path[d="M6 4 L16 10 L6 16 Z"]')).toBeNull();
     expect(screen.queryByText("↻ 刷新")).toBeNull();
+  });
+
+  it("列表查询失败进 error 档，不显示「还没有产出」空态（#6096）", async () => {
+    outputsMock.mockReturnValue([]);
+    state.error = "产出读取失败：服务返回了非预期内容";
+    render(<ProjectOutputs />);
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("还没有产出")).toBeNull();
+    expect(screen.getByText("产出读取失败")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /重试/ })).toBeTruthy();
+    expect(screen.getByText(/服务返回了非预期内容/)).toBeTruthy();
   });
 });

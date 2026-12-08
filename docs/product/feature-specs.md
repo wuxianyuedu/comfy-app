@@ -209,17 +209,19 @@
 #### FR-WS-12 侧栏品牌图片（左上角图片可自定义替换）
 
 - 状态：已上线
-- 需求：工作区侧栏左上角展示一张品牌图片；图片**点击回主页**（悬停提示「主页」，且无悬停背景框），
-  换图入口在「设置 → 外观」；首页导航项与其它项同一选中口径。默认品牌图的
-  `COMFY` 字样使用显式品牌紫色（#5907），不再依赖 `<img>` 无法继承的
-  `currentColor`，暗色下清晰可辨；用户自定义图不重新着色。
-- 行为与验收：默认展示内置图片；在「设置 → 外观 → 品牌图」选本地图片后即时替换并持久化到本机
-  （localStorage），刷新后仍保留；「恢复默认」回到内置图并清掉自定义。侧栏图随广播即时更新，
-  但点击只回主页、不再打开文件选择框。首页是固定落点；当前视图停在该页时，首页导航项与
-  其它视图一样显示选中态（`isActive` / `data-active`），切到别的视图后不亮（#5689）。
-  图片不上传服务端、不入库。
+- 需求：工作区侧栏左上角是一个**矩形**品牌位，位里展示品牌图；图片**点击回主页**
+  （悬停提示「主页」，且无悬停背景框），换图入口在「设置 → 外观」；首页导航项与其它项同一选中口径。
+  **默认品牌图就是应用图标本身**（`public/app-icon.png`，取自 `src-tauri/icons/icon.png`
+  的 128px 下采样，与任务栏 / 托盘 / 安装包上那一枚同源，#6346）——不再是一张带 `COMFY`
+  字样的宽扁字标，用户不必再猜「哪个才是这个应用」；用户自定义图不重新着色。
+- 行为与验收：矩形位定高、占满侧栏可用宽（`h-12 w-full`），图在框内居中并且不撑高框子
+  （换过宽扁图时下面导航项不会被推走）；折叠成图标轨时退到 `size-8`。默认展示应用图标；
+  在「设置 → 外观 → 品牌图」选本地图片后即时替换并持久化到本机（localStorage），刷新后仍保留；
+  「恢复默认」回到应用图标并清掉自定义。侧栏图随广播即时更新，但点击只回主页、
+  不再打开文件选择框。首页是固定落点；当前视图停在该页时，首页导航项与其它视图一样显示
+  选中态（`isActive` / `data-active`），切到别的视图后不亮（#5689）。图片不上传服务端、不入库。
 - 落点：`src/components/studio/SidebarBrand.tsx`、`src/components/studio/AppShell.tsx`、
-  `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/brand-logo.svg`
+  `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/app-icon.png`
 
 #### FR-WS-13 首页项目区（继续大卡 / 空态 / 加载 / 失败）
 
@@ -919,17 +921,29 @@
   也不列另一条磁盘，同源互比只会得到 0 差异，ISSUE #5682），横排成可点选的 chip；
   当前行是磁盘时默认对官方版，官方默认对云端，云端默认对官方（没有则依次回落，
   同来源不参与回落）；只剩同来源版本时 `variants` 为空、页面说明「同来源的副本不参与对比」；
-  ② 按节点 id 聚合新增 / 删除 / 改动，改动节点内可见 widget 槽位值差异与连线元组差异；
-  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进结果；
-  ④ 大 JSON（数百节点）不卡——服务端 O(n) Map 比对、只回稀疏结果，前端折叠展示；
-  ⑤ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
+  ② 按节点 id 聚合新增 / 删除 / 改动；每条都显示节点标题与类型（标题 / 类型变化
+  给前后箭头），内部 id 退为次要信息；改动节点先给「改了哪些字段」摘要，再给
+  widget 槽位值与连线元组差异；长文本用真正的行级 LCS（只列改动行 + 少量上下文，
+  相同行折叠），成对改动行再叠词级差异标出具体改了哪个词（#6246）；
+  ③ `pos` / `flags` / `last_node_id` / 子图 UUID / 数组顺序等编辑器噪声不进语义结果；
+  ④ 大 JSON（数百节点）不卡——语义 diff 走服务端 O(n) Map 比对、只回稀疏结果，
+  文件级 diff 只回 hunk 行（行数超 20k 标「过大未计算」），不把两份原件送过线；
+  ⑤ 「文件差异（原始 JSON）」区给**左右分栏**：左「当前文件」、右「对比文件」，
+  相同行两侧同显、删除只左、增加只右、成对改动两侧各一行；每个 hunk 标归属节点
+  （标题 / `#id` / 类型）或顶层字段名，长行折叠、改动行叠词级高亮；行距按紧凑档
+  （#6227 的统一 diff，#6246 改分栏 + 归属 + 词级高亮）；
+  ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
-  ⑥ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
-- 落点：`src/lib/workflow/workflow-json-diff.ts`（唯一纯函数）、
+  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
+- 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
+  `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff + hunk 归属 +
+  左右分栏行）、`src/lib/workflow/text-line-diff.ts`（行级 LCS + 词级差异）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
-  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx`。
-  **不引入 diff 库**：通用 JSON diff 会把噪声字段全列出来，语义投影仍需再写一层。
+  的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` +
+  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx`。
+  语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
+  `structuredPatch`），噪声字段不参与语义判定。
 
 #### FR-WF-21 导入期高耗时参数预检（ISSUE #5148）
 
@@ -1292,6 +1306,7 @@
 
 - 状态：已上线（批量提交已退役）
 - 需求：视频类任务的队列可集中查看；4s 轮询刷新。
+- 入口：队列屏顶部操作条「视频队列」按钮（ISSUE #6165）。
 - 行为与验收：**只读**——批量提交草稿页签已整格撤掉（#2169），
   本弹窗不再承担提交；点任务进详情（入口以历史视图为准，
   见 #2422）。
@@ -1312,7 +1327,9 @@
   `production.shots[].id` 与 taskId；从项目建片不复制素材、
   只建关联。未接编辑历史前不露出播放 / 撤销 / 重做空操作；时间线明确
   标注只读示意；镜头属性按来源只读展示；底部状态栏只报可核实的
-  ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。
+  ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。空项目不拿样例冒充产出：
+  项目来源且镜头数为 0 时左栏给空态（含去工坊「镜头生图」的出口）；剧本来源的
+  样例逐行标「示例」、不出现真实状态徽标（#6100）。
 - 落点：`src/server/api/routers/film.ts`、
   `src/components/studio/FilmStudio.tsx`
 
@@ -1486,13 +1503,30 @@
   影响；卸载说明后续任务需重新加载 / 重新编译；动作进行中确认按钮保持 pending，
   不重复发请求。运行 / 排队中有任务时在「关闭」旁显示「当前有 N 条在跑 · M 条
   排队」，确认文案同步带上数量。
+  **强制关闭（#6228）**：关闭旁另有独立「强制关闭 ComfyUI」，仍要显式二次
+  确认。普通关闭定位不到 PID、或实例不是本应用 / 配置路径启动时，用户可显式
+  请求 `force`；服务端仍要求 `probeComfyUi` 已确认 ComfyUI 正在响应，常规
+  PID 定位失败后按实际监听端口反查 PID，再经 `killProcessTree` 终止整棵进程树
+  （POSIX 用 `SIGKILL`，Windows 用 `taskkill /T /F`）。**不把“任意占端口
+  进程”当作 ComfyUI**；目标未确认、PID 仍未定位、进程表查询失败、权限不足、
+  反向代理或启动器拦截等情况如实返回原因。已生成文件不受影响；队列中的任务
+  会被中断。
   启动日志逐行的 `[out]` / `[err]` 是标准输出 / 标准错误**流标记**、不代表是否
   出错（INFO 级日志也可能走 stderr），界面常驻一行释义；每行写入时间戳可
   一键隐藏 / 显示，隐藏只改展示、不改落盘原文与滚动跟随。
   运行中状态区另起一行显示当前实例的**启动命令行原文**（解释器 + main.py +
   参数），用于判断实例归属与排查端口占用；端口-only 且进程表定位不到时如实
   显示「未知」，不编造（#5647）。
+  **标题行的主应用 ↔ ComfyUI 网页切换（#6294）**：桌面壳顶部标题栏左侧常驻一枚
+  切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌 iframe
+  页签）之间一键来回，不必为看网页另外占一个临时页签。按钮文案说的是**按下去会
+  去哪**（停在日志页上是「打开 ComfyUI 网页」，停在网页上是「返回主应用」）；页
+  还没开过时这一按会当场把页签开出来（与「打开查看」同一份页签参数、同 id 不叠
+  重复页签），后端未运行则该按钮禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态
+  没有这条标题栏，按钮不渲染。
 - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
+  `src/components/studio/TitleBarShellSwitch.tsx`（切换按钮）、
+  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）、
   `src/components/studio/logs/RuntimeLogBox.tsx`、
   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
 
@@ -1535,6 +1569,23 @@
 - 行为与验收：解释器路径填在「设置 → 创作后端」；留空时行上的错误
   与建议可读（指向指南第 4 点），不静默失败。
 - 落点：`docs/guide-executor-host.md`、设置「创作后端」分区
+
+#### FR-CU-06 标题行主应用 ↔ ComfyUI 网页切换
+
+- 状态：已上线
+- 需求（#6294）：桌面壳顶部标题栏左侧常驻一枚切换按钮，在「ComfyUI 日志界面」
+  （主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间
+  一键来回，不必为看网页另外占一个临时页签。
+- 行为与验收：按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
+  网页」，停在网页上是「返回主应用」；按钮永远指向另一个去处，不存在按了原地
+  不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
+  开过时当场开页签（与「打开查看」同一份页签参数，同 id 只刷新、不叠重复页签）。
+  后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
+  后端在不在跑不影响「返回主应用」这一档。浏览器 / dev 形态没有这条标题栏，
+  按钮不渲染。按钮带 `data-no-drag`，落在标题行拖拽区里也点得动。
+- 落点：`src/components/studio/TitleBarShellSwitch.tsx`（按钮）、
+  `src/components/studio/hooks/use-title-bar-shell-switch.ts`（取数与动作）、
+  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）
 
 ---
 
@@ -2231,6 +2282,10 @@
 - 需求：底部状态栏有「反馈」按钮，点开一个界面填写问题描述、附加截图；
   一键把描述 / 截图 / 运行日志诊断包收成一份本机反馈包，并生成预填好的
   Issue 标题与正文（复制即粘、打开仓库新建 Issue 页即提）。
+- 表单两步（#6107，先元信息再自由文本）：第一步只问「问题发生在哪个界面 /
+  哪类问题 / 严重度 / 能不能复现」（不选界面不能进第二步），第二步才是描述、
+  截图与诊断包；元信息随草稿进正文的「## 问题定位」段（契约
+  `FeedbackDraft.meta` 可缺省，带了就四字段齐全才收）。
 - 行为与验收：① 入口在 `src/components/studio/BrowserStatusBar.tsx` 第 4 区
   （与消息中心 / 日志同栏，全局常驻）；② 落盘由
   `POST /api/feedback/export` 负责，文件名服务端按时刻自造、绝不采用客户端
@@ -2238,7 +2293,7 @@
   `log/exports/feedback-<时刻>/`（`issue.md` + `images/` + 可选 `diagnostics/`），
   回绝对路径与相对路径（回归：`src/app/api/feedback/export/route.test.ts`）；
   ③ 预填正文由 `~/lib/feedback/feedback-contract` 一处生成（浏览器复制与服务端
-  落盘读同一份），含问题描述 / 环境 / 附件说明三段
+  落盘读同一份），含问题描述 /（带了元信息时的）问题定位 / 环境 / 附件说明
   （回归：`src/lib/feedback/feedback-contract.test.ts`）；④ 桌包**不内置** CNB
   凭证（硬规则 17）：运行时探测环境里可执行的 `cnb` cli（身份取进程
   `CNB_TOKEN` 或本机 `cnb login` 登录态），可用则「提交到仓库」一键建单并把
@@ -2736,6 +2791,9 @@
   ⑦ 工具行只留「批量生图」一枚实心主操作；质量打分 / 新建角色 / 预置角色降为
   ghost（文字链级），同步进度作为生成期状态出口保留 outline；全屏行内图标统一
   16px，空态 / 占位保持基元 32px（#5931）。
+  ⑧ 新建角色弹窗走两步：第一步只问用途（主角 / 配角 / 场景用）与风格方向，
+  第二步才是名字 / 原型 / 性别 / 详细描述（原型按用途预填、描述示例按方向变）；
+  编辑角色没有第一步，直接给全字段（#6107）。
 - 落点：`src/components/studio/characters/CharacterLibrary.tsx`（视图）、
   `src/components/studio/characters/hooks/use-character-library.ts`（逻辑层）、
   `src/components/studio/NavItems.tsx` + `WorkspaceViewStack.tsx` + `LazyViews.tsx`（导航 / 渲染）
@@ -2877,6 +2935,9 @@
   两条链路都不新造；③ 画风模板含 `{subject}` 时替换主体，否则作为后缀，负向词去重；
   ④ 每格独立失败（一张失败不影响其他画风），有界并发 2；
   ⑤ 新建画风写 `skill.create`，保存后刷新列表并自动勾选，slug 重复给明确冲突提示；
+  **标识不再由用户手填**：第一步只问用途（角色立绘 / 场景 / 特效）与风格方向，
+  第二步填名字 / 说明 / 提示词 / 负向词 / 标签；标识由 `deriveStyleSlug(用途, 名字)`
+  派生（正则校验仍在系统侧，中文名用确定性短哈希兜底）（#6107）；
   ⑥ 本地工作流通道在结果上记 taskId，单格「取消生成」打 `cancelTask` 后退订 SSE 并落到已取消；
   远端模型通道不产生任务行，按钮禁用并明确说明，不能假装取消成功。
 - 落点：`src/components/studio/styles/hooks/use-style-library.ts`（编排，规范 17 ②）、

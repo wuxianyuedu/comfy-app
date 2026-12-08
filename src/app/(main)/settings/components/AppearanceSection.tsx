@@ -172,17 +172,18 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
                 <Icon className="text-primary" size={20} />
                 {label}
               </span>
-              <span className="text-xs opacity-80">{hint}</span>
+              <span className="text-xs">{hint}</span>
             </RadioGroupItem>
           ))}
         </RadioGroup>
       </section>
 
       {/* 侧栏顶部的品牌图（#4813 复评）：换图入口从侧栏图标挪到这里。
-          图片存本机 localStorage（与圆角/字体分开存续），不上传、不入库。 */}
+          图片存本机 localStorage（与圆角/字体分开存续），不上传、不入库。
+          默认那张是**应用图标本身**（#6346），与任务栏 / 托盘上那一枚同源。 */}
       <section className="border-border-subtle mt-5 border-t pt-5">
         <GroupHeading
-          description="侧栏左上角的图片，点击可回主页；只存本机，不上传、不入库。"
+          description="侧栏左上角的图片（默认就是应用图标），点击可回主页；只存本机，不上传、不入库。"
           title="品牌图"
         />
         <div className="flex flex-wrap items-center gap-3">
@@ -279,7 +280,7 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
         />
       </section>
       {(notPersisted || brandNotPersisted) && (
-        <p className="text-warning mt-3 text-xs">
+        <p className="text-warning-strong mt-3 text-xs">
           浏览器拒绝了本地存储：本次设置立即生效，但下次打开会回到默认值。
         </p>
       )}
@@ -331,7 +332,7 @@ function StepRow({
             render={
               <Button
                 /* 同主题卡：小圆点选中指示器在药丸形态只会叠在文字上，隐藏。 */
-                className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary data-unchecked:border-border data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
+                className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
                 size="sm"
                 variant="ghost"
               />

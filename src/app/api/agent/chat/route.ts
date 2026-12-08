@@ -15,9 +15,6 @@ import { isRecord } from "~/lib/is-record";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type AgentToolCall = { arguments: string; id: string; name: string };
 
 function isAgentToolCall(v: unknown): v is AgentToolCall {

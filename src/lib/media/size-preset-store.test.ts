@@ -35,7 +35,7 @@ type ServerPayload = {
   table?: SizePresetTable;
 } | null;
 
-function mockFetch(payload: ServerPayload) {
+function mockFetch(payload: ServerPayload, putStatus: number | (() => number) = 200) {
   const puts: Array<unknown> = [];
   const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
     const method = (init?.method ?? "GET").toUpperCase();
@@ -44,7 +44,11 @@ function mockFetch(payload: ServerPayload) {
       const bodyText = typeof raw === "string" ? raw : "null";
       const body = JSON.parse(bodyText) as unknown;
       puts.push(body);
-      return Promise.resolve(new Response(bodyText, { status: 200 }));
+      return Promise.resolve(
+        new Response(bodyText, {
+          status: typeof putStatus === "function" ? putStatus() : putStatus,
+        }),
+      );
     }
     return Promise.resolve(
       new Response(payload === null ? "null" : JSON.stringify(payload), { status: 200 }),
@@ -171,6 +175,28 @@ describe("size-preset-store（ISSUE #3788：应用数据 + 项目默认两层）
     expect(cell(store.getSizePresetTable(), "image", "1:1 正方", "2k")).toEqual({
       width: 3000,
       height: 3000,
+    });
+  });
+
+  it("落盘失败先留在 saveError，重试成功后清除（#6114）", async () => {
+    let status = 200;
+    const puts = mockFetch(serverPayload(), () => status);
+    const store = await loadStore();
+    await store.hydrateSizePresetsFromServer();
+    await expect.poll(() => store.getSizePresetSaveError()).toBeNull();
+
+    status = 500;
+    store.setSizePresetDims("image", "16:9 横屏", "2k", { width: 1234, height: 567 });
+    await expect.poll(() => store.getSizePresetSaveError()).toContain("HTTP 500");
+
+    status = 200;
+    const before = puts.length;
+    await store.retrySizePresetPersist();
+    expect(store.getSizePresetSaveError()).toBeNull();
+    expect(puts.length).toBeGreaterThan(before);
+    expect(cell(asTable(puts.at(-1)), "image", "16:9 横屏", "2k")).toEqual({
+      width: 1234,
+      height: 567,
     });
   });
 });

@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { AppShell } from "./AppShell";
 import { ToastProvider } from "./ToastProvider";
-import { tabKey } from "./workspace-tabs";
+import { tabKey, type ViewTab } from "./workspace-tabs";
 import { renameProject } from "~/lib/project-canvas/canvas-store";
 
 /* CommandPalette 新增的「其他」组用 useRouter 导航：测试环境没有 App Router 上下文，按
@@ -71,33 +71,44 @@ const PROJECTS = [
   { id: "proj_b", name: "角色设定集" },
 ];
 
-function renderShell(handlers: { onDeleteProject?: (id: string) => void } = {}) {
+function renderShell(
+  opts: {
+    active?: "home" | "works";
+    onCloseViewTab?: (key: string) => void;
+    onDeleteProject?: (id: string) => void;
+    viewTabs?: Array<ViewTab>;
+  } = {},
+) {
   const onOpenProject = vi.fn();
+  const onShowAllProjects = vi.fn();
   const { container } = render(
     /* 「项目」分组的右键菜单会用到 toast（删除成功回执）：ToastProvider 在应用里
        由根布局全局挂载，这里按真实层级包上。 */
     <ToastProvider>
       <AppShell
-        active="home"
+        active={opts.active ?? "home"}
         activeProjectId="proj_a"
-        onDeleteProject={handlers.onDeleteProject}
+        onCloseViewTab={opts.onCloseViewTab}
+        onDeleteProject={opts.onDeleteProject}
         onNewProject={vi.fn()}
         onOpenProject={onOpenProject}
         onOpenSettings={vi.fn()}
         onSelect={vi.fn()}
-        onShowAllProjects={vi.fn()}
+        onShowAllProjects={onShowAllProjects}
         projects={PROJECTS}
+        viewTabs={opts.viewTabs}
       >
         <div />
       </AppShell>
     </ToastProvider>,
   );
-  return { container, onOpenProject };
+  return { container, onOpenProject, onShowAllProjects };
 }
 
-/** 「项目」分组 = 含「查看全部」那一条按钮的那个 `data-slot="sidebar-group"`。 */
+/** 「项目」分组 = 含「项目」头行（ISSUE #6232 起它兼作所有项目视图的入口）的那一个
+ *  `data-slot="sidebar-group"`。 */
 function projectGroup(): HTMLElement {
-  const btn = screen.getByRole("button", { name: "查看全部" });
+  const btn = screen.getByRole("button", { name: "项目" });
   const group = btn.closest('[data-slot="sidebar-group"]');
   if (!(group instanceof HTMLElement)) {
     throw new Error("没找到「项目」分组容器（data-slot=sidebar-group）");
@@ -137,14 +148,60 @@ describe("侧栏「项目」分组的缩略态", () => {
     }
   });
 
-  it("「查看全部 / 新建项目」也在同一个分组里、也带图标", () => {
+  it("「新建项目」在分组面板里、带图标；「查看全部」撤了（头行兼作入口，ISSUE #6232）", () => {
     renderShell();
     const group = projectGroup();
-    for (const label of ["查看全部", "新建项目"]) {
-      const btn = screen.getByRole("button", { name: label });
-      expect(group.contains(btn)).toBe(true);
-      expect(btn.querySelector("svg")).not.toBeNull();
-    }
+    const newBtn = screen.getByRole("button", { name: "新建项目" });
+    expect(group.contains(newBtn)).toBe(true);
+    expect(newBtn.querySelector("svg")).not.toBeNull();
+    /* 入口语义收归头行（与头行字面撞车的重复按钮不再有）。 */
+    expect(screen.queryByRole("button", { name: "查看全部" })).toBeNull();
+  });
+});
+
+/** 「项目」头行兼作「所有项目」视图（`works`）的入口（ISSUE #6232）。 */
+describe("侧栏「项目」头行的入口语义（ISSUE #6232）", () => {
+  const worksTab = { key: tabKey("works", null), projectId: null, view: "works" as const };
+
+  it("点头行把「打开所有项目」交给 onShowAllProjects（入口收归头行）", () => {
+    const { onShowAllProjects } = renderShell();
+    fireEvent.click(screen.getByRole("button", { name: "项目" }));
+    expect(onShowAllProjects).toHaveBeenCalledTimes(1);
+  });
+
+  it("works 页签开着时头行进打开态：胶片（data-open-state）+ 悬停 ✕ 关那张页签", () => {
+    const onCloseViewTab = vi.fn();
+    renderShell({ onCloseViewTab, viewTabs: [worksTab] });
+    const header = screen.getByRole("button", { name: "项目" });
+    expect(header.querySelector('[data-open-state="true"]')).not.toBeNull();
+    /* SidebarRowClose 的可访问名与交互面（pointerDown）与项目行同款。 */
+    fireEvent.pointerDown(screen.getByRole("button", { name: "关闭 项目 页签" }));
+    expect(onCloseViewTab).toHaveBeenCalledWith(worksTab.key);
+  });
+
+  it("chevron 只管折叠面板（aria-label 随开合切换）；点标签位仍打开视图 —— 两件事正交", () => {
+    const { onShowAllProjects } = renderShell();
+    /* 面板缺省展开 ⇒ 初始 aria-label 是「收起」。 */
+    const toggle = screen.getByRole("button", { name: "收起项目列表" });
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "展开项目列表" })).toBeTruthy();
+    /* 折叠之后入口仍可用：面板开合与「打开视图」互不影响。 */
+    fireEvent.click(screen.getByRole("button", { name: "项目" }));
+    expect(onShowAllProjects).toHaveBeenCalledTimes(1);
+  });
+
+  it("chevron 折叠按钮在图标轨隐藏（48px 里塞不下三个动作；导航分组在轨上本就没有折叠控制）", () => {
+    renderShell();
+    const toggle = screen.getByRole("button", { name: "收起项目列表" });
+    expect(toggle.className).toContain("group-data-[collapsible=icon]:hidden");
+  });
+
+  it("当前就停在「所有项目」屏时头行挂选中态（与全局项同口径，#5689）", () => {
+    renderShell({ active: "works", viewTabs: [worksTab] });
+    const header = screen.getByRole("button", { name: "项目" });
+    /* `data-active=""` 是「挂着」的形态；dataset 读不到 ⇒ undefined。 */
+    expect(header.dataset.active).toBeDefined();
+    expect(header.querySelector("[data-active]")).not.toBeNull();
   });
 });
 

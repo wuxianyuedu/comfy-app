@@ -534,6 +534,84 @@ function countHostTitle(text) {
   return res;
 }
 
+/** P90 的锚点：本仓基元组件里会**把 `title` 透传到 DOM** 的那批。
+ *
+ * 必须**逐个列出**，不能按前缀 / 目录猜：`EmptyState title=` / `ConfirmDialog title=`
+ * / `GroupHeading title=` 这些是组件自有 prop（渲染成可见标题或结构），不是原生
+ * tooltip —— 按 `<[A-Z]` 猜会把它们一起误伤。
+ *
+ * 新增基元时若它把 `...props` 原样铺到 DOM 上，要在这里补一行；反之组件把 `title`
+ * 当自有 prop 消费的，不要加。名单越短越好：这里每多一个名字，就多一片「悬停说明
+ * 必须走 Hint」的强制面。
+ */
+const TITLE_PRIMITIVE_TAGS = [
+  "Badge",
+  "Checkbox",
+  "FieldLabel",
+  "ListBadge",
+  "PopoverTrigger",
+  "SelectPrimitive.Trigger",
+  "SelectTrigger",
+  "Textarea",
+  "Toggle",
+  "ToggleGroupItem",
+];
+
+/** 把名单编成一条 alternation：按长度倒序，`SelectPrimitive.Trigger` 先于
+ *  `SelectTrigger`（避免短名把长名截断），`.` 按字面量转义。 */
+const TITLE_PRIMITIVE_RE = new RegExp(
+  `<(${[...TITLE_PRIMITIVE_TAGS]
+    .sort((a, b) => b.length - a.length)
+    .map((tag) => tag.replaceAll(".", String.raw`\.`))
+    .join("|")})(?=[\\s/>])`,
+  "g",
+);
+
+/** 扫本仓基元组件（`TITLE_PRIMITIVE_TAGS`）上的原生 `title=`（P90）。
+ *
+ * 与 `countButtonTitle` / `countHostTitle` 同一口径（剥注释 → 平衡扫描属性段 →
+ * 整名匹配 → 五档判定，`violations = static + dynamic`）。P82 只认 `<Button>`、
+ * P88 只认小写 host 标签，两者之间的**基元组件层**（`<Toggle>` / `<Badge>` /
+ * `<PopoverTrigger>` / `<FieldLabel>` / `<Textarea>` …）此前没有任何判据认识 ——
+ * 它们的 `title` 照样落到 DOM，也就照样只有鼠标悬浮才看得到。
+ */
+function countPrimitiveTitle(text) {
+  const t = stripCommentsCached(text);
+  const res = {
+    clean: 0,
+    empty: 0,
+    static: 0,
+    dynamic: 0,
+    unknown: 0,
+    violations: 0,
+    unknownHits: [],
+  };
+  const re = new RegExp(TITLE_PRIMITIVE_RE.source, "g");
+  let m;
+  while ((m = re.exec(t)) !== null) {
+    const scanned = scanJsxAttrs(t, re.lastIndex);
+    if (!scanned) {
+      continue;
+    }
+    const props = parseJsxProps(scanned.attrs);
+    const titles = props.filter((p) => p.name === "title");
+    if (titles.length) {
+      /* 同名重复时取最后一个（JSX 后者覆盖前者）。 */
+      const tier = classifyTitleValue(titles.at(-1));
+      res[tier]++;
+      if (tier === "static" || tier === "dynamic") {
+        res.violations++;
+      }
+    } else if (props.some((p) => p.kind === "spread")) {
+      res.unknown++;
+      res.unknownHits.push(m.index);
+    } else {
+      res.clean++;
+    }
+  }
+  return res;
+}
+
 /** P37 的「忙碌位」名字判据：按变量名区分「忙碌位」与「选中位」（与 P30 同款）。 */
 function isBusySlotName(name) {
   return /[Bb]usy/.test(name) || /^\w*[Rr]etry\w*Id$/.test(name);
@@ -639,6 +717,108 @@ function isP81IconName(name) {
   return P81_ICON_NAMES.has(name);
 }
 
+/** 文字档 size（`buttonVariants` 的 default / xs / sm / lg）：这些档自带
+ *  `has-data-[icon=inline-start]:pl-*`，和方形盒子一起用会让 icon 偏心。 */
+const TEXT_BUTTON_SIZES = new Set(["xs", "sm", "default", "lg"]);
+
+/** 静态字符串属性值：`"sm"` / `'sm'` / `` `sm` `` / `{"sm"}`；动态值返回 null。 */
+function staticStringValue(raw) {
+  const s = String(raw ?? "").trim();
+  if (s.startsWith("{") && s.endsWith("}")) {
+    const expr = s.slice(1, -1).trim();
+    const q = expr[0];
+    if ((q === '"' || q === "'" || q === "`") && expr.at(-1) === q) {
+      const inner = expr.slice(1, -1);
+      return q === "`" && inner.includes("${") ? null : inner;
+    }
+    return null;
+  }
+  const q = s[0];
+  if ((q === '"' || q === "'" || q === "`") && s.at(-1) === q) {
+    const inner = s.slice(1, -1);
+    return q === "`" && inner.includes("${") ? null : inner;
+  }
+  return null;
+}
+
+/** `className` 里有没有 `size-<数字>`（同一个 utility 同时给宽高，把按钮压成方形）。 */
+function hasSquareSizeClass(className) {
+  return String(className ?? "")
+    .split(/\s+/)
+    .some((token) => /^size-(?:\d+(?:\.\d+)?|px|\[[^\]]+\])$/.test(token));
+}
+
+/** `<Button>` 的直接子节点里有没有带 `data-icon=` 的起始标签（P91）。
+ *  `start` 是 Button 开标签 `>` 之后的下标；深度 1 之外的 icon 不算 ——
+ *  `has-data-[icon=*]` 选择器只吃直接子级（与 P81 同一条边界）。 */
+function hasDirectDataIcon(text, start) {
+  const re = /<(?<closing>\/?)(?<tagName>[A-Za-z][\w.:-]*)/g;
+  re.lastIndex = start;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.groups?.closing === "/") {
+      depth--;
+      if (depth <= 0) {
+        return false;
+      }
+      continue;
+    }
+    const scanned = scanJsxAttrs(text, re.lastIndex);
+    if (!scanned) {
+      return false;
+    }
+    if (depth === 1 && /\bdata-icon\s*=/.test(scanned.attrs)) {
+      return true;
+    }
+    const selfClosing = /\/\s*$/.test(scanned.attrs);
+    if (!selfClosing) {
+      depth++;
+    }
+    re.lastIndex = scanned.end;
+  }
+  return false;
+}
+
+/**
+ * P91：纯图标 `<Button>` 误用文字档 size + 方形盒子（#6235）。
+ *
+ * 命中条件（三条同时）：
+ *   · `size` 缺省（= default）或静态值属于 `{xs, sm, default, lg}`；
+ *   · `className` 静态串里有 `size-<数字>`（宽高同一个 utility，盒子被压方形）；
+ *   · `<Button>` 直接子节点里有带 `data-icon=` 的 icon。
+ *
+ * 这种组合下文字档的 `has-data-[icon=inline-start]:pl-*` 只补左侧，右侧
+ * 停在 `pr-0`/`pr-2`，icon 必然偏心；合规出口是 `size="icon-sm"` 等方形档。
+ * 动态 `size` / `className`（`cn(...)`、变量）静态判不了，**不计**，避免误报。
+ */
+function countIconOnlyButtonBox(text) {
+  const t = stripCommentsCached(text);
+  let n = 0;
+  const re = /<Button(?=[\s/>])/g;
+  while (re.exec(t) !== null) {
+    const scanned = scanJsxAttrs(t, re.lastIndex);
+    if (!scanned) {
+      continue;
+    }
+    const props = parseJsxProps(scanned.attrs);
+    const sizeProp = props.filter((p) => p.name === "size").at(-1);
+    const size = sizeProp === undefined ? "default" : staticStringValue(sizeProp.raw);
+    if (size === null || !TEXT_BUTTON_SIZES.has(size)) {
+      continue;
+    }
+    const classNameProp = props.filter((p) => p.name === "className").at(-1);
+    const className = classNameProp === undefined ? "" : staticStringValue(classNameProp.raw);
+    if (className === null || !hasSquareSizeClass(className)) {
+      continue;
+    }
+    if (hasDirectDataIcon(t, scanned.end)) {
+      n++;
+    }
+  }
+  return n;
+}
+
 module.exports = {
   stripComments,
   stripCommentsCached,
@@ -653,6 +833,10 @@ module.exports = {
   classifyTitleValue,
   countButtonTitle,
   countHostTitle,
+  countPrimitiveTitle,
+  countIconOnlyButtonBox,
+  TEXT_BUTTON_SIZES,
+  TITLE_PRIMITIVE_TAGS,
   isBusySlotName,
   isP81IconName,
   P81_ICON_NAMES,

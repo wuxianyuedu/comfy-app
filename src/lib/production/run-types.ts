@@ -56,6 +56,8 @@ export type ProductionRun = {
   awaitingStage: ProductionStage | null;
   /** 角色定妆照步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出；#5218）。 */
   characterRefsDone?: boolean;
+  /** 角色三视图步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出；#6264）。 */
+  characterThreeViewsDone?: boolean;
   error: string | null;
   /** 已触发出片的时间戳（非空=已 kick render，引擎下一步只等 rendered、不重复起）。 */
   filmStartedAt: string;
@@ -122,6 +124,7 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   processedShotRev: {},
   autoReview: false,
   characterRefsDone: false,
+  characterThreeViewsDone: false,
   skipCharacterRefs: false,
   reviewedShotRev: {},
   reviewAttempts: {},
@@ -235,6 +238,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     processedShotRev: parseRevMap(obj.processedShotRev),
     autoReview: obj.autoReview === true,
     characterRefsDone: obj.characterRefsDone === true,
+    characterThreeViewsDone: obj.characterThreeViewsDone === true,
     skipCharacterRefs: obj.skipCharacterRefs === true,
     reviewedShotRev: parseRevMap(obj.reviewedShotRev),
     reviewAttempts: parseRevMap(obj.reviewAttempts),
@@ -291,6 +295,8 @@ export type ProductionRunView = {
   /** 剧本人工裁决（#2480）：`digest` 快照与当前剧本指纹相等才新鲜（有效）。没裁决过 → null/缺省。 */
   scriptHumanVerdict?: HumanVerdict | null;
   shots: Array<ShotRunView>;
+  /** 有定妆照但还没有三视图的角色数（#6264）：>0 才有「出角色三视图」这一步。 */
+  threeViewPendingCount?: number;
 };
 
 /** production 行的最浅读法（字段都可能是未知 JSON，这里宽容读）。 */
@@ -359,6 +365,15 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
       const rec = asRecord(c);
       return rec !== null && !(typeof rec.portraitUrl === "string" && rec.portraitUrl !== "");
     }).length,
+    threeViewPendingCount: characters.filter((c) => {
+      const rec = asRecord(c);
+      return (
+        rec !== null &&
+        typeof rec.portraitUrl === "string" &&
+        rec.portraitUrl !== "" &&
+        !(typeof rec.threeViewUrl === "string" && rec.threeViewUrl !== "")
+      );
+    }).length,
     shots,
     filmRendered: normalizeProductionProgress(production?.progress).rendered,
     scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
@@ -376,6 +391,7 @@ export type RunAction =
   | { kind: "extract_characters" }
   | { characterId: string; kind: "redo_character"; mode: CharacterVerdictMode }
   | { kind: "render_character_refs" }
+  | { kind: "render_character_three_views" }
   | { kind: "plan_storyboard" }
   | { kind: "render_images"; shotIds: Array<string> }
   | { kind: "review_shots"; shotIds: Array<string> }
@@ -455,6 +471,16 @@ export function planNextRunAction(view: ProductionRunView, run: ProductionRun): 
     run.imageWorkflowId !== ""
   ) {
     return { kind: "render_character_refs" };
+  }
+  /* 角色三视图（#6264）：定妆照齐了、有图类工作流、还有角色没三视图、本 run 没试过这一步时，
+   * 从定妆照派生正/侧/背角度锚点。失败也置 characterThreeViewsDone，不卡死整条 run。 */
+  if (
+    !run.skipCharacterRefs &&
+    !run.characterThreeViewsDone &&
+    (view.threeViewPendingCount ?? 0) > 0 &&
+    run.imageWorkflowId !== ""
+  ) {
+    return { kind: "render_character_three_views" };
   }
   if (view.shots.length === 0) {
     return { kind: "plan_storyboard" };

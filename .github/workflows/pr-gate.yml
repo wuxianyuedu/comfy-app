@@ -307,6 +307,13 @@ jobs:
         # 判据，别为平台侧另写一份 —— §12.12 / §12.18）。
         run: node scripts/ci/ci-run-tool.mjs vitest run tests/db-migrate-equivalence.test.ts
 
+      - name: 生成路由类型（typedRoutes 的前置，ISSUE #6327）
+        # `pnpm typecheck` 里已有 `next typegen`，但下面「类型检查」这一格历史上直接跑
+        # `tsc --noEmit`、绕过了 package 脚本 ⇒ `typedRoutes` 的 `.next/types/link.d.ts`
+        # 在 PR 档从未生成，开关静默失效。这里补同一个前置；命令与退码仍由 ci-run-tool
+        # 转述（解析垫片真身、不经宿主 shell）。
+        run: node scripts/ci/ci-run-tool.mjs next typegen
+
       - name: 类型检查（cnb 同款判据一字不改）
         run: node scripts/ci/ci-run-tool.mjs tsc --noEmit
 
@@ -771,7 +778,10 @@ jobs:
           # 兜底还有一层：`ci-ga-verdict-callback.mjs` 自己读 `GITHUB_EVENT_PATH` 的
           # payload（脚本里的顺序是 旗标 → payload → 环境变量），两处都指向同一份字段名。
           CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || '' }}
+          # ISSUE #6189：末位兜 `inputs.head_sha`（按需派发恒带它 = PR 的预合并 sha）。
+          # 与下面 relay 那一跳同一口径：缺它时这一格的 sha 是空串，而按需档本来就会把
+          # 派发目标 sha 送进来 —— 结论回调绑的也是这一笔。
+          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
           # ISSUE #3981：CNB 构建历史里回调 build 的标题 —— 不送就一律落到平台缺省
           # （历史现场全是 `API custom event`），认不出属于哪张 PR。取值来自上面
           # 那一步写进 `GITHUB_ENV` 的 `GA_PR_TITLE`（三条路依次回落，见该脚本文件头）；
@@ -819,11 +829,28 @@ jobs:
           CNB_PULL_REQUEST_TOKEN: ${{ secrets.CNB_PULL_REQUEST_TOKEN }}
           CNB_REPO_SLUG: moon-read/comfy-app-t3
           CNB_PULL_REQUEST_IID: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number || '' }}
-          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || '' }}
+          # ISSUE #6189：`merge_sha` 是「这条日志属于哪一笔」，末位再兜 `inputs.head_sha`
+          # （按需派发恒带它 = PR 的预合并 sha）。只兜**身份**这一格：marker 的 `sha=`
+          # 空串会让本地读者把「搬进来了」读成「没搬」（#6091 / #6124）。
+          CNB_PULL_REQUEST_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
+          # 同一枚兜给 relay 脚本自己取（它读的是 `GA_LOG_MERGE_SHA`，与上面那格同源）。
+          GA_LOG_MERGE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_merge_sha || inputs.merge_sha || inputs.head_sha || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；
           # 自动档（repository_dispatch）没有这个 input ⇒ 空串 ⇒ scope=failed，#3437 原样。
-          GA_LOG_SCOPE: ${{ github.event.inputs.relay_scope || '' }}
-          GA_LOG_RUN_ID: ${{ github.event.inputs.run_id || '' }}
+          #
+          # ISSUE #6133：按需档的兜底面**必须先按事件分形态**，不能只写 `inputs.*`。
+          # `inputs` 这个上下文由 GitHub 按事件派生：`workflow_dispatch` / `workflow_call`
+          # 上它整个存在；★ `repository_dispatch` 上它**不存在** ⇒ 本文件唯一的自动触发面
+          # （PR 镜像档派发的 `repository_dispatch`）一进来就 `Unrecognized named-value`，
+          # 整份 workflow 校验不过 ⇒ GA 侧永远不建 run，而 CNB 侧只看自己的流水线，
+          # 一点红都不会出现。同族判据见 ISSUE #3998 记在 `CNB_PULL_REQUEST_IID` /
+          # `MERGE_SHA` 两枚上的那一段（同样是「先判 `github.event_name`」）。
+          #
+          # 语义不变：自动档恒空串 ⇒ `relayScopeFromEnv` 不认识 ⇒ scope=failed（#3437 原样）；
+          # 按需档照旧读 `inputs.*`。`github.event.inputs` 这个已废弃的键在本文件里
+          # 一处都不用（它才是 #6124 / #6133 两单反复修的那条病灶）。
+          GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
+          GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
         run: node scripts/ci/ci-ga-logs-relay.mjs

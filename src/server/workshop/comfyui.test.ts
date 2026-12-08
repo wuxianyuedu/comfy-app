@@ -23,6 +23,7 @@ import {
   postComfyPrompt,
   resetWorkshopComfyBase,
   resolveComfyBase,
+  shouldUseLipSyncChannel,
   sizeDimsForImage,
   substitutePlaceholders,
 } from "./comfyui";
@@ -298,5 +299,29 @@ describe("substitutePlaceholders（#4414）", () => {
     expect(() => substitutePlaceholders("{not-json", { prompt: "p" })).toThrow(
       /工作流模板不是合法 JSON/,
     );
+  });
+
+  it("{{audio}} 占位按值替换（ISSUE #6262 口型通道）", () => {
+    const audioTemplate = { "3": { class_type: "LoadAudio", inputs: { audio: "{{audio}}" } } };
+    const out = asRecord(substitutePlaceholders(audioTemplate, { audio: "a.wav", prompt: "p" }))!;
+    expect(asRecord(asRecord(out["3"])!.inputs)!.audio).toBe("a.wav");
+  });
+
+  it("没给 audio 时 {{audio}} 替换成空串，不残留占位符", () => {
+    const audioTemplate = { "3": { inputs: { audio: "{{audio}}" } } };
+    const out = asRecord(substitutePlaceholders(audioTemplate, { prompt: "p" }))!;
+    expect(asRecord(asRecord(out["3"])!.inputs)!.audio).toBe("");
+  });
+});
+
+describe("shouldUseLipSyncChannel（ISSUE #6262）", () => {
+  it("有对白音轨 + 配了口型工作流才走口型通道", () => {
+    expect(shouldUseLipSyncChannel({ hasAudio: true, hasLipSyncWorkflow: true })).toBe(true);
+  });
+
+  it("缺任一项回落常规图生视频（不冒充已同步）", () => {
+    expect(shouldUseLipSyncChannel({ hasAudio: false, hasLipSyncWorkflow: true })).toBe(false);
+    expect(shouldUseLipSyncChannel({ hasAudio: true, hasLipSyncWorkflow: false })).toBe(false);
+    expect(shouldUseLipSyncChannel({ hasAudio: false, hasLipSyncWorkflow: false })).toBe(false);
   });
 });

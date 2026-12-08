@@ -112,7 +112,7 @@ export const assetRouter = createTRPCRouter({
         }
         subdirPrefix = normalized;
       }
-      const items = await assetRepository.listByUser({
+      const baseFilter = {
         userId: ctx.user.id,
         scope: input.scope,
         category: input.category,
@@ -120,16 +120,22 @@ export const assetRouter = createTRPCRouter({
         projectId: input.projectId,
         q: input.q,
         subdirPrefix,
-        skip: input.skip,
-        take: input.take,
-      });
-      const categoryCounts = await assetRepository.countByCategory({
-        userId: ctx.user.id,
-        scope: input.scope,
-        mediaType: input.mediaType,
-        projectId: input.projectId,
-        q: input.q,
-      });
+      };
+      const [items, categoryCounts, total] = await Promise.all([
+        assetRepository.listByUser({
+          ...baseFilter,
+          skip: input.skip,
+          take: input.take,
+        }),
+        assetRepository.countByCategory({
+          userId: ctx.user.id,
+          scope: input.scope,
+          mediaType: input.mediaType,
+          projectId: input.projectId,
+          q: input.q,
+        }),
+        assetRepository.countByUser(baseFilter),
+      ]);
       return {
         items: items.map((row) => ({
           id: row.id,
@@ -147,6 +153,7 @@ export const assetRouter = createTRPCRouter({
           hasParams: row.params !== null && row.params !== undefined,
         })),
         categories: categoryCounts,
+        total,
       };
     }),
 

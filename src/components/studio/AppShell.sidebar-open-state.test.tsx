@@ -333,22 +333,43 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(onCloseViewTab).toHaveBeenCalledWith(tabKey("console", null));
   });
 
-  it("折叠态选中项的粗竖线抬到打开态胶片之上，收起时也看得见（#5649）", () => {
+  it("折叠态打开项的选中框只画在胶片上：外层框与左竖线在该档淡出（#6282）", () => {
     renderShell({
       active: "models",
       tabs: tabsOf("models"),
       defaultSidebarOpen: false,
     });
     expectCollapsedContext();
-    /* 竖线画在按钮的 `before:` 伪元素上（left-0 的品牌色指示条）。图标轨里打开态
-     * 胶片绝对定位居中、悬停时还会向右长 8px，会把这条竖线盖住 —— 收起时那枚
-     * 「当前在哪一项」的粗竖线因此整条看不见。竖线**不外移**（外移会被
-     * `SidebarContent` 图标档的 overflow-hidden 裁掉），改为在图标轨这一档把它
-     * 抬到胶片之上（z-10）。 */
+    /* #5649 的 z-10 抬竖线在 32px 里叠出「外框 + 内框 + 竖线 + 焦点环」四层紫；
+     * #6282 改为一个状态一条线索：框只留在会居中/悬停右扩的胶片上。 */
     const button = screen.getByRole("button", { name: "模型" });
-    expect(button.className).toContain("group-data-[collapsible=icon]:before:z-10");
-    /* 竖线仍在按钮内左缘（left-0），没有被搬到按钮外。 */
+    expect(button.className).toContain("group-data-[collapsible=icon]:data-[active]:shadow-none");
+    expect(button.className).toContain("group-data-[collapsible=icon]:before:opacity-0");
+    expect(button.className).not.toContain("before:z-10");
+    /* 基类仍保留展开态的框与左竖线；被折叠档的覆盖类压制，不是删掉。 */
+    expect(button.className).toContain(
+      "data-active:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
+    );
     expect(button.className).toContain("before:left-0");
+    const glyph = button.querySelector<HTMLElement>('[data-open-state="true"]');
+    expect(glyph?.className).toContain(
+      "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]",
+    );
+    expect(glyph?.dataset.active).toBe("");
+  });
+
+  it("折叠态选中但未打开页签的项仍保留外层框与左竖线，线索不丢（#6282）", () => {
+    /* 没有打开态胶片可挂框，不能把它也一起撤掉。 */
+    renderShell({ active: "home", tabs: [], defaultSidebarOpen: false });
+    expectCollapsedContext();
+    const button = screen.getByRole("button", { name: "首页" });
+    expect(button.dataset.active).toBe("");
+    expect(button.className).not.toContain(
+      "group-data-[collapsible=icon]:data-[active]:shadow-none",
+    );
+    expect(button.className).toContain("data-active:before:opacity-100");
+    expect(button.className).toContain("before:left-0");
+    expect(button.querySelector('[data-open-state="true"]')).toBeNull();
   });
 
   it("展开态回归：关闭按钮仍是行右缘形态（right-2），无折叠隐藏类", () => {

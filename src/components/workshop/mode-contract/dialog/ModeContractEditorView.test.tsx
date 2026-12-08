@@ -122,10 +122,10 @@ describe("模式契约编辑器的两栏布局（ISSUE #1870）", () => {
 
   it("选中某模式时右栏给出它的标题（模式码一并写在标题上）", () => {
     render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
-    /* 区块小标题（`SectionLabel`）也是 `h4`，所以按**文案**取这一行：
+    /* 区块小标题（`SectionLabel`）默认 `h2`（无跳级），所以按**文案**取这一行：
        「<模式名> 的统一对外参数」是编辑区独有的那一行。 */
     const heading = screen.getByRole("heading", {
-      level: 4,
+      level: 2,
       name: /的统一对外参数/,
     });
     expect(heading.textContent).toContain("T2I");
@@ -250,5 +250,28 @@ describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
 
     renderView(null);
     expect(screen.queryByText("交回代码库")).toBeNull();
+  });
+});
+
+/* #6096：使用量两条查询任一失败时，页眉那一行「0 条工作流 · 0 个适配器」不能被写成 0——
+ * 那在这里有「真实为 0」的语义。视图 `usageError` prop 非 null 时那一格换成「使用量读取失败」。 */
+describe("使用量错误档（#6096）", () => {
+  it("usageError 非 null 时那一行不再显示 0，改成「使用量读取失败」", () => {
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I")}
+        usage={EMPTY_USAGE}
+        usageError="模式契约使用量读取失败：服务未就绪"
+      />,
+    );
+    expect(screen.getByText("使用量读取失败")).toBeTruthy();
+    expect(screen.queryByText(/0 条工作流/)).toBeNull();
+    expect(screen.queryByText(/0 个适配器/)).toBeNull();
+  });
+
+  it("usageError 为 null 时保留既有读数（0 条工作流 · 0 个适配器）", () => {
+    render(<ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />);
+    expect(screen.getByText(/0 条工作流 · 0 个适配器/)).toBeTruthy();
+    expect(screen.queryByText("使用量读取失败")).toBeNull();
   });
 });

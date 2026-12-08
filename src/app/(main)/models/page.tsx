@@ -11,7 +11,7 @@ export const metadata = { title: "模型库" };
  */
 export default function ModelsPage() {
   return (
-    <div className="py-6">
+    <div className="py-6" data-view="models">
       <ModelLibrary />
     </div>
   );

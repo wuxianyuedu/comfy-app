@@ -18,7 +18,12 @@
  * · **派红自动回读不伸手**（`onDemand` 缺席的旧调用方行为逐字不变）；
  * · 呈现仍走调用方给的 `renderRelayLogs` 与 `renderHelpers()`，本模块不抄第二份。
  */
-import { ensureOnDemandLogs, triggerOnDemandLogs } from "./ship-ga-logs-on-demand.mjs";
+import {
+  ensureOnDemandLogs,
+  readPullMergeBuildSha,
+  readPullMergeSha,
+  triggerOnDemandLogs,
+} from "./ship-ga-logs-on-demand.mjs";
 import { findRelayComment, resolveRelayLogs } from "./ship-ga-logs-cnb.mjs";
 import { CODE } from "./ship-core.mjs";
 
@@ -44,6 +49,53 @@ import { CODE } from "./ship-core.mjs";
  */
 
 /**
+ * `pr:` 形态该认领哪一笔的 relay（ISSUE #6189）。
+ *
+ * 三条路，按可信度排：
+ *
+ *   ① 显式 `--gh-logs sha:<sha>` —— 用户点名了，说了算；
+ *   ② 平台 PR 的**预合并 sha**（`pulls get-pull` 的 `data.head.sha`，口径见
+ *      `readPullMergeSha`）—— GA 侧 marker 里那个 `sha=` 写的就是它；
+ *   ③ 那一条 `pull_request` build 绑的 sha（`readPullMergeBuildSha`）—— 预合并 build
+ *      恒绑在预合并 sha 上，这一跳补的是 #6189 现场（②那一口在本机读回的可能不是它）。
+ *
+ * 本地 HEAD（`io.headSha`，源分支头）**不进这条链**：它与预合并 sha「同树不同 sha」，
+ * 拿它当认领条件会让第一笔判红 relay 恒判成 sha-mismatch —— 那正是本单的现场。
+ *
+ * 三跳都取不到才退回「最新一条」（`null`），由调用方念出「本次没有 sha 判据」。
+ *
+ * @param {CnbFirstCtx} ctx 上下文（要 `io.cnbIo` 与 `number`）
+ * @param {string | null} explicit 显式 `sha:<sha>`（null = 没点名）
+ * @returns {string | null} 目标 sha；取不到时 null
+ */
+function pickPrClaimSha(ctx, explicit) {
+  const { io, log, number } = ctx;
+  if (explicit !== null) return explicit;
+  if (!io.cnbIo) return null;
+  const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
+  const sure = readPullMergeSha({ ...cnb, pr: number });
+  if (sure !== null) return sure;
+  const fromBuild = readPullMergeBuildSha({ ...cnb, pr: number });
+  if (fromBuild !== null) {
+    log(
+      `[ship] PR #${String(number)} 的 \`data.head.sha\` 读不出 ⇒ 认领改按那条 \`pull_request\` build 的 sha ${shortOf(fromBuild)}`,
+    );
+    return fromBuild;
+  }
+  return null;
+}
+
+/**
+ * 8 位短 sha（只在本模块念读数用，呈现层有它自己的那几件）。
+ *
+ * @param {string} sha sha 读数
+ * @returns {string} 前 8 位
+ */
+function shortOf(sha) {
+  return String(sha ?? "").slice(0, 8);
+}
+
+/**
  * `pr:` 形态的站内优先分支。
  *
  * 调用方给的 `helpers` 里，三件 sha 工具与呈现件都在这儿（键名见 {@link ShaHelpers}）。
@@ -66,14 +118,21 @@ export async function runCnbFirstLogs(ctx) {
       { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
       helpers.renderHelpers(),
     );
+  /* ISSUE #6138 / #6189：`pr:` 形态的认领与派发都以 **PR 的预合并 sha** 为目标，不是
+   * 本地 HEAD。`headSha`（源分支头）与 marker 里那个预合并 sha「同树不同 sha」，
+   * **故意不进**这一条链 —— 拿它当目标 sha 只会造出一条恒不命中的日志（那正是本单现场）。
+   * 取数在 `pickPrClaimSha`（认领）与 `pickOnDemandTargetSha`（派发）里，两处都不认本地
+   * HEAD；dry-run 那一档只读不写，照样取，于是计划里念出来的就是真会发出去的那一枚。 */
   if (io.dryRun) {
     if (io.onDemand) {
+      /* ISSUE #6189：派发的目标 sha 与上面认领那一路同源（{@link pickPrClaimSha}）——
+       * 计划里念出来的就是真会发出去的那一枚，也是随后会去认领的那一枚。 */
       triggerOnDemandLogs({
         ...cnb,
         dryRun: true,
+        explicitSha: pickPrClaimSha({ helpers, io, log, number }, io.sha ?? null),
         log,
         pr: number,
-        targetSha: io.sha ?? io.headSha ?? null,
       });
       log(
         `[ship] --dry-run 计划：随后轮询 CNB PR #${String(number)} 的 scope=all relay 评论并站内读回（一条写动作都不发）。`,
@@ -82,10 +141,10 @@ export async function runCnbFirstLogs(ctx) {
     return null;
   }
   try {
-    /* ISSUE #5890：`pr:` 形态要的是**当前 HEAD 那一跑**的日志，不是「最近一次有人搬过
-     * 的那一条」。目标 sha 的优先级：显式 `sha:<sha>` > `headSha`（调用方从 PR HEAD 读）
-     * > 不给（按需搬运那条链显式传 null，行为逐字不变）。 */
-    const wantSha = io.sha ?? io.headSha ?? null;
+    /* ISSUE #5890：`pr:` 形态要的是**这一跑**的日志，不是「最近一次有人搬过的那一条」。
+     * 目标 sha 的优先级见 `pickPrClaimSha`：显式 `sha:<sha>` > PR 的预合并 sha >
+     * 那条 `pull_request` build 的 sha > 不给（#6189）。**本地 HEAD 不在这一串里**。 */
+    const wantSha = pickPrClaimSha({ helpers, io, log, number }, io.sha ?? null);
     const relay = resolveRelayLogs({ ...cnb, number, sha: wantSha });
     if (relay.failed === "none" && relay.text !== null && relay.meta) {
       log(
@@ -99,9 +158,16 @@ export async function runCnbFirstLogs(ctx) {
        * sha 的日志冒充当前失败；也不再退回 GitHub 链路替它猜 —— 但**按需搬运照常发起**：
        * 这一跑判红而 GA 还没搬，正是该按需搬一次的时刻。 */
       log(
-        `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay，但没有当前 HEAD ${shortRelaySha(wantSha)} 那一笔` +
+        `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay，但没有目标 sha ${shortRelaySha(wantSha)} 那一笔` +
           `（列表里的是 ${relay.shas.map((x) => shortRelaySha(x)).join(" · ") || "（空）"}）⇒ ` +
           "不拿旧 sha 的日志冒充当前失败。",
+      );
+      /* ISSUE #6189：把本地 HEAD 与目标 sha 的关系念出来 —— 两者在 PR 场景**恒不同**
+       * （本地是源分支头，目标是平台预合并 sha），不念的话读者会以为「对不上 = 取错了」。
+       * 顺带给出点名出口：真要看某一笔就 `--gh-logs sha:<那一笔>`。 */
+      log(
+        `[ship] 目标 sha 是 PR 的预合并 sha（不是本地 HEAD：本地是 ${shortRelaySha(io.headSha)}，两者「同树不同 sha」）；` +
+          "要核某一笔提交就点名 `--gh-logs sha:<sha>`。",
       );
       if (io.onDemand) {
         log(
@@ -118,7 +184,10 @@ export async function runCnbFirstLogs(ctx) {
           pr: number,
           sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
           /* ISSUE #6091：把这一跑的身份一路带到触发与命中判据上 —— 不带它，按需搬回来
-           * 的 relay 是 `sha=`（空串），命中退化成「附件路径变了」。 */
+           * 的 relay 是 `sha=`（空串），命中退化成「附件路径变了」。
+           * ISSUE #6138 / #6189：递的就是上面认领用的那一枚（显式指令 > 预合并 sha >
+           * `pull_request` build 的 sha）—— 认领与派发**同源**，不出现「等的是 A、
+           * 发出去的是 B」那种永远等不到的等待。 */
           targetSha: wantSha,
         });
         if (ensured.relay && shaMatches(wantSha, ensured.relay.meta.sha)) {
@@ -130,7 +199,7 @@ export async function runCnbFirstLogs(ctx) {
         }
       }
       log(
-        `[ship] ⇒ **当前 HEAD 无可用 GA 日志附件**（这一跑 GA 还没把日志搬进 CNB）。` +
+        `[ship] ⇒ **当前这一跑无可用 GA 日志附件**（目标 sha ${shortRelaySha(wantSha)}：GA 还没把日志搬进 CNB）。` +
           `要核这一跑本身先 \`pnpm ship --diagnose <sn>\`，等 relay 写完再回读一次 \`--gh-logs pr:${String(number)}\`。`,
       );
       return CODE.GREEN;
@@ -149,6 +218,7 @@ export async function runCnbFirstLogs(ctx) {
         now: io.onDemand.now,
         pr: number,
         sleep: io.onDemand.sleep ?? (() => Promise.resolve()),
+        /* ISSUE #6138 / #6189：同一条认领用的目标 sha（见上）。 */
         targetSha: wantSha,
       });
       if (ensured.relay) {
@@ -161,7 +231,9 @@ export async function runCnbFirstLogs(ctx) {
         "[ship] 按需搬运没拿到日志（派发后没有新 relay 落地）⇒ 退回 GitHub 链路（快速回退留盘，缺的只是日志）",
       );
     } else if (stale === null) {
-      log("[ship] CNB 侧没有 GA 日志 relay 评论 ⇒ 退回 GitHub 链路（快速回退留盘）");
+      log(
+        `[ship] CNB 侧没有 GA 日志 relay 评论 ⇒ 退回 GitHub 链路（快速回退留盘；目标 sha ${shortRelaySha(wantSha)} 的那一跑还没搬过日志）`,
+      );
     } else {
       log("[ship] CNB 侧有 relay 评论但附件没读回 ⇒ 退回 GitHub 链路（不重复发起搬运）");
     }

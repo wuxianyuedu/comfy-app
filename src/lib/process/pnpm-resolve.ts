@@ -476,10 +476,10 @@ function resetInvocationCacheEntry(
 }
 
 /** `resolveCommandInvocation()` 的选项：{@link WhichCommandOptions} 再加一枚
- *  「垫片名字先在 `.bin` 里问一次」的开关（{@link CommandInvocationOptions.mjsBinRoot}）。 */
+ *  「垫片名字先在 `.bin` 里问一次」的开关（`CommandInvocationOptions.mjsBinRoot`）。 */
 export type CommandInvocationOptions = WhichCommandOptions & {
   /** `<root>/node_modules/.bin` 的**检出根**；给了它就先问「这个垫片名字归谁」
-   *  （{@link resolveBinEntryByName} 同一解法），拿到包真身的 JS 入口就用
+   *  （脚本层的 `resolveBinEntryByName` 同一解法），拿到包真身的 JS 入口就用
    *  `process.execPath` 起 —— 全平台同一条路、`shell: false` 恒定。 */
   mjsBinRoot?: string;
 };

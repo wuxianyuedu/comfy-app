@@ -82,15 +82,36 @@ export function MaterialLibraryContent({
   return (
     <div className="min-w-0 flex-1 overflow-y-auto px-2 pb-4">
       {loading ? (
-        /* Skeleton */
-        <div className="flex-col gap-1 px-2 pt-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div className="flex items-center gap-3 py-2" key={`skeleton-${i}`}>
-              <Skeleton className="bg-subtle size-9 shrink-0 rounded-lg" />
-              <Skeleton className="bg-subtle h-3 flex-1 rounded" />
-            </div>
-          ))}
-        </div>
+        /* Skeleton：与真实内容同形；按 `display` 分网格/列表两支，复用 `gridColsClass`。 */
+        display === "grid" ? (
+          <div
+            aria-label="加载素材"
+            className={`grid ${gridColsClass} gap-2 px-1 pt-1`}
+            role="status"
+          >
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                className="border-border-strong bg-subtle rounded-lg border"
+                key={`skeleton-${i}`}
+              >
+                <Skeleton className="aspect-square rounded-none" />
+                <Skeleton className="mx-2 my-1.5 h-3 w-3/4" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div aria-label="加载素材" className="flex flex-col gap-0.5" role="status">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div className="flex items-center gap-3 rounded-lg px-2 py-2.5" key={`skeleton-${i}`}>
+                <Skeleton className="size-9 shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="mt-1 h-3 w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )
       ) : showItems ? (
         items.length === 0 ? (
           <EmptyState

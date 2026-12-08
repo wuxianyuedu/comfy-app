@@ -41,11 +41,14 @@ import { recallMessageCenterOpener } from "./MessageCenterButton";
  * 于是「加了一档分档、忘了配图标与色调」不会拖到运行期才显形（此前这里是
  * `Record<string, …>` + 运行时 `?? KIND_META.info!` 兜底，配色表漏一档就静默
  * 退化成 info 那一档）。 */
+/* 四档 kind 全部落在 success / warning / danger / info 语义色内（#6106）：
+ * 品牌紫只留给「当前选中 / 强调」，不拿来当「有更新」的状态色 ——
+ * 最常见的 update 曾经最抢眼，与「出事了」的 offline 分不开。 */
 const KIND_META: Record<MessageKind, { icon: typeof Bell; ring: string; tint: string }> = {
   update: {
     icon: RefreshCw,
-    tint: "text-primary-strong bg-primary/15",
-    ring: "border-primary/25",
+    tint: "text-info-strong bg-info/15",
+    ring: "border-info/25",
   },
   restart: {
     icon: RotateCcw,
@@ -61,8 +64,8 @@ const KIND_META: Record<MessageKind, { icon: typeof Bell; ring: string; tint: st
   },
   info: {
     icon: Bell,
-    tint: "text-info-strong bg-info/15",
-    ring: "border-info/25",
+    tint: "text-ink-muted bg-subtle",
+    ring: "border-border",
   },
 };
 
@@ -201,7 +204,7 @@ export function MessageCenterPanel() {
                   </span>
                 )}
               </span>
-              <span className="text-ink-bright text-sm font-semibold">消息中心</span>
+              <span className="text-ink-bright u-title">消息中心</span>
               <span className="text-ink-muted text-xs">
                 {messages.length ? `${messages.length} 条 · ${unread} 条未读` : "暂无消息"}
               </span>
@@ -291,7 +294,7 @@ export function MessageCenterPanel() {
               <EmptyState
                 className="gap-3"
                 description="系统还没推送更新、重启或断开事件；这类提示出现后会记在这里。"
-                icon={<Inbox className="opacity-30" size={44} strokeWidth={1.2} />}
+                icon={Inbox}
                 title="暂无系统消息"
                 variant="panel"
               />

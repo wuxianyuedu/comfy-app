@@ -95,18 +95,16 @@ if (
   );
 }
 
-/* 风险档必须被读出来（#3943）：`COMFY_TURBOPACK_DEV_CACHE=1` 打开的是 Turbopack
- * dev 持久缓存，而这一档在 Next 16.4.3 上与 turbopack-subscribe 的 hmrVersion 校验
- * 组合出过「整页每 ~2.3s 硬重载一次」的死循环（默认档为此关着它，见 next.config.js
- * 那段注释与 #3559）。它保留的唯一用途是**量一次这个缓存值多少编译时间**，所以：
- * 打开的那一刻必须有人看见。用户看到的现象是「界面自己在刷」而不是一条报错，没人
- * 会在那种现场回头找启动日志里少没少一行提示 —— 因此这行提示是这一档的入口条件，
- * 不是装饰。判据（值只认 "1"）在配置那一侧，这里只负责说出来。 */
-if (process.env.COMFY_TURBOPACK_DEV_CACHE === "1") {
+/* 观察期提示（#6309）：Turbopack dev 持久缓存在 16.5 观察期**默认开启**，
+ * `COMFY_TURBOPACK_DEV_CACHE=0` 才关。开启时 16.5 的自动磁盘缓存清理才有对象；
+ * 但 #3559 / 上游 #100267 的整页重载循环仍未确认修复，所以每次启动都要让人看见
+ * 「这一档现在开着、出问题怎么回退 / 上报」——用户看到的是「界面自己在刷」而不是
+ * 一条报错，没人会回头翻启动日志找开关。 */
+if (process.env.COMFY_TURBOPACK_DEV_CACHE !== "0") {
   process.stderr.write(
-    "[dev.mjs] ⚠ Turbopack dev 持久缓存已显式打开（COMFY_TURBOPACK_DEV_CACHE=1）：\n" +
-      "[dev.mjs]   若界面开始整页反复重载（约每 2 秒一次、console 无报错），先去掉这个变量——\n" +
-      "[dev.mjs]   那是 Next 16.4.3 的已知回滚循环（#3559 / 上游 #100267）。量完就收掉它。\n",
+    "[dev.mjs] Turbopack dev 持久缓存默认开启（#6309 观察期；16.5 自动磁盘缓存清理依赖它）：\n" +
+      "[dev.mjs]   若界面开始整页反复重载（约每 2 秒一次、console 无报错）：\n" +
+      "[dev.mjs]   `pnpm dev:cache:report --post` 上报到 ISSUE #6309；临时关闭用 `COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev`。\n",
   );
 }
 
@@ -176,7 +174,7 @@ if (!nextBin) {
   );
   process.exit(1);
 }
-const nextArgs = ["dev", "--turbo", "-p", String(port)];
+const nextArgs = ["dev", "--turbopack", "-p", String(port)];
 // 显式指定监听地址时透传：Windows 上不固定 127.0.0.1 会被解析到 ::1（IPv6），
 // 导致按 127.0.0.1 做的健康检查失败（启动器传 -H 127.0.0.1 即为此）。
 if (hostname) {

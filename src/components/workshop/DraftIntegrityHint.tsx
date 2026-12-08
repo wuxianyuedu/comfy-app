@@ -62,12 +62,12 @@ export function DraftIntegrityHint({ issues, onGoTo }: DraftIntegrityHintProps) 
   const jumpTo = lines[0]?.tab ?? "shots";
 
   return (
-    <div className="border-amber/30 bg-amber/10 text-amber mt-4 rounded-xl border px-4 py-2.5 text-xs">
+    <div className="border-amber/30 bg-amber/10 text-warning-strong mt-4 rounded-xl border px-4 py-2.5 text-xs">
       <div className="flex items-center gap-2">
         <Icon className="shrink-0" name="info" size={13} />
         <span className="flex-1">{summary}</span>
         <Button
-          className="bg-amber/15 text-amber hover:bg-amber/25 font-medium"
+          className="bg-amber/15 text-warning-strong hover:bg-amber/25 font-medium"
           onClick={() => {
             onGoTo(jumpTo);
           }}
@@ -80,7 +80,7 @@ export function DraftIntegrityHint({ issues, onGoTo }: DraftIntegrityHintProps) 
       </div>
       {/* 清单是「哪几条」这一格的答案：只报「有脏数据」等于没报 —— 用户面对 20 张卡片
        *  猜不出是哪一张，最后只会当成界面在瞎忙。 */}
-      <ul className="text-amber/80 mt-2 flex flex-col gap-1 pl-5">
+      <ul className="text-warning-strong/80 mt-2 flex flex-col gap-1 pl-5">
         {shown.map((line) => (
           <li className="list-disc" key={line.label}>
             <span className="font-medium">{line.label}</span>

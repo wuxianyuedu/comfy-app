@@ -21,6 +21,7 @@ import { StageHint } from "~/components/workshop/StageHint";
 import { DraftIntegrityHint } from "~/components/workshop/DraftIntegrityHint";
 import { Disclosure } from "~/components/ui/disclosure";
 import { StageFrame } from "~/components/workshop/StageFrame";
+import { StageShell } from "~/components/workshop/StageShell";
 import { STAGE_DEFS } from "~/components/workshop/stage-config";
 import { useMarkdownHtml } from "~/components/workshop/hooks/use-markdown-html";
 
@@ -154,9 +155,12 @@ function ScriptStage({
 
   return (
     <div
-      className={[scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : ""].join(
-        " ",
-      )}
+      /* 吃满段内剩余高度（父级 `StageShell` 已给 `flex-1`）：剧本卡片要一路
+         撑到内容区底边，内层正文区才用得上 `flex-1`（ISSUE #6218）。 */
+      className={[
+        "flex min-h-0 flex-1 flex-col",
+        scriptDropZone.active ? "outline-info/60 outline-2 -outline-offset-2" : "",
+      ].join(" ")}
       onDragEnter={scriptDropZone.onDragEnter}
       onDragLeave={scriptDropZone.onDragLeave}
       onDragOver={scriptDropZone.onDragOver}
@@ -172,13 +176,16 @@ function ScriptStage({
         </p>
       )}
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {hasScript ? (
             /* ── 已有剧本内容：阅读版心 + 固定工具栏 ── */
             <section
               aria-label="剧本内容"
-              className="border-border bg-surface flex min-w-0 flex-col rounded-2xl border"
+              /* `h-full` + `min-h-0`：外层 `div.min-w-0` 是网格项、被拉满列高，
+                 卡片跟着吃满，正文区才能用 `flex-1` 一路撑到内容区底部；
+                 `min-h-0` 是 flex 子项被允许缩到内容以下的那个前提。 */
+              className="border-border bg-surface flex h-full min-h-0 min-w-0 flex-col rounded-2xl border"
               ref={scriptSectionRef}
               tabIndex={-1}
             >
@@ -207,10 +214,16 @@ function ScriptStage({
                 </div>
               </div>
               {/* 阅读版心：正文行宽收在 70~76 字符，长剧本也按「一页纸」居中，
-                  不再横向铺满整屏（行宽过宽会明显降低阅读速度）。 */}
-              <div
-                className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 max-h-[calc(100vh-19rem)] min-h-80 overflow-y-auto p-6`}
-              >
+                  不再横向铺满整屏（行宽过宽会明显降低阅读速度）。
+
+                  高度走 `flex-1`（父级 `section` 是 `flex-col`）而不是
+                  `max-h-[calc(100vh-19rem)]`：那个魔法数取的是「一屏减去顶栏 / 段头 /
+                  工具栏」的总和，短剧本不溢出时滚动条就停在文字末尾、离窗口底部还剩
+                  一大截（ISSUE #6218 的现场）。改成吃满剩余高度 —— 卡片底边贴着
+                  内容区底边，滚动条因此贴到窗口底部；剧本比一屏长时代滚动条仍照旧
+                  出现。`min-h-80` 保住空 / 短剧本时的最小阅读高度（不必再加
+                  `min-h-0`：`min-h-*` 是同一个属性，后者会把这 20rem 的最小高度盖掉）。 */}
+              <div className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 min-h-80 flex-1 p-6`}>
                 <div
                   className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
                   dangerouslySetInnerHTML={{
@@ -393,7 +406,6 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
     characterPortrait,
     characterPortraitActions,
     characters,
-    clipDoneCount,
     closeScriptEditor,
     generateShot,
     generating,
@@ -428,19 +440,23 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
   } = props;
 
   return (
-    <>
+    /* 段容器也吃满：`StageFrame` 之下到各段之间若退成内容高度，
+       段内「贴到窗口底部」的区块就只剩内容高度可用（ISSUE #6218）。 */
+    <div className="flex min-h-0 flex-1 flex-col">
       {tab === "script" && (
-        <ScriptStage
-          meta={meta}
-          openScriptEditor={openScriptEditor}
-          scenes={scenes}
-          scriptDropZone={scriptDropZone}
-          scriptMarkdown={scriptMarkdown}
-          scriptPicker={scriptPicker}
-          scriptPreviewHtml={scriptPreviewHtml}
-          setMeta={setMeta}
-          setScriptMarkdown={setScriptMarkdown}
-        />
+        <StageShell>
+          <ScriptStage
+            meta={meta}
+            openScriptEditor={openScriptEditor}
+            scenes={scenes}
+            scriptDropZone={scriptDropZone}
+            scriptMarkdown={scriptMarkdown}
+            scriptPicker={scriptPicker}
+            scriptPreviewHtml={scriptPreviewHtml}
+            setMeta={setMeta}
+            setScriptMarkdown={setScriptMarkdown}
+          />
+        </StageShell>
       )}
 
       {/* ── Tab: Character ── */}
@@ -448,8 +464,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 不再套「角色工具」外层卡片：角色卡自己就是主从双栏，外层再包一层
-              只会形成双边框、并把标题层级压成「工具 → 设计」两级。 */}
-          <div className="mt-4 min-w-0">
+              只会形成双边框、并把标题层级压成「工具 → 设计」两级。容器形态由
+              `StageShell` 一处承重（ISSUE #6139），标题由段内组件自带。 */}
+          <StageShell>
             <StageBoundary label="角色工具">
               <LazyCharacterDesigner
                 characters={characters}
@@ -471,7 +488,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -480,7 +497,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 分镜自己就是主从双栏；「下一阶段」收进阶段头部，不再悬浮在卡片之间。 */}
-          <div className="mt-4 min-w-0">
+          <StageShell>
             <StageBoundary label="分镜工具">
               <LazyStoryboardPlanner
                 characters={characters}
@@ -499,7 +516,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -509,7 +526,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
           <StagePrereqHint prereq={prereq} setTab={setTab} />
           {/* 生图阶段自带「工具栏 + 镜头板 + 检查器」；外层不再包卡、不再写第二份计数
               （统计在工具栏里与主操作同区）。 */}
-          <div className="mt-4 min-w-0">
+          <StageShell>
             <StageBoundary label="生图工具">
               <LazyShotStudio
                 characters={characters}
@@ -535,7 +552,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 styles={styles}
               />
             </StageBoundary>
-          </div>
+          </StageShell>
         </>
       )}
 
@@ -543,13 +560,10 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "video" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-ink u-title">视频工具</h3>
-              <span className="text-muted-foreground bg-subtle text-2xs rounded-lg px-3 py-1">
-                片段 {clipDoneCount}/{shots.length}
-              </span>
-            </div>
+          {/* 此前这里是自包一张卡 + 自写标题；生图 stage 立下的「外层不再包卡」
+              现在由 `StageShell` 承重（ISSUE #6139），标题走壳的标题位 ——
+              VideoStudio 自己没有段级标题，这一格由壳给。 */}
+          <StageShell title="视频工具">
             <StageBoundary label="视频工具">
               <LazyVideoStudio
                 modelSelection={modelSelections.video ?? { mode: "", model: "" }}
@@ -572,7 +586,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 shots={shots}
               />
             </StageBoundary>
-          </section>
+          </StageShell>
         </>
       )}
 
@@ -580,7 +594,9 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
       {tab === "render" && (
         <>
           <StagePrereqHint prereq={prereq} setTab={setTab} />
-          <section className="border-border bg-surface mt-4 rounded-2xl border p-5">
+          {/* 成片此前有卡无题（靠「忘了写」与视频对齐）；现在同样走壳、不包卡，
+              标题补进壳的标题位 —— FinalComposer 没有段级标题，这一格由壳给。 */}
+          <StageShell title="成片合成">
             <StageBoundary label="成片合成">
               <LazyFinalComposer
                 onComposeFilm={goToFilm}
@@ -597,7 +613,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
                 title={meta.title || "未命名项目"}
               />
             </StageBoundary>
-          </section>
+          </StageShell>
         </>
       )}
 
@@ -613,7 +629,7 @@ export function WorkshopStageViews(props: WorkshopStageViewDeps) {
           />
         </StageBoundary>
       )}
-    </>
+    </div>
   );
 }
 

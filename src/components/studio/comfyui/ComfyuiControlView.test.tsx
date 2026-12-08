@@ -33,6 +33,7 @@ beforeEach(() => {
 function controller(over: Partial<ComfyuiControlController> = {}): ComfyuiControlController {
   return {
     status: null,
+    statusError: null,
     instance: {
       pathConfigured: true,
       instanceType: "portable",
@@ -159,6 +160,20 @@ describe("ComfyuiControlView", () => {
     render(<ComfyuiControlView c={controller({ starting: true })} />);
     expect(screen.getByText("ComfyUI 正在启动…")).toBeInTheDocument();
     expect(screen.queryByText("ComfyUI 未运行")).not.toBeInTheDocument();
+  });
+
+  /* #6096：状态查询本身失败（服务端没答 / 连接断）时不能断言「未运行」（那会让用户
+   * 据旧结论起第二个实例），也不能允许点「启动 ComfyUI」——先让状态刷新拿回读数。 */
+  it("状态查询失败：文案是「状态读取失败」而不是「未运行」，且「启动」禁用", () => {
+    render(
+      <ComfyuiControlView
+        c={controller({ status: null, statusError: "ComfyUI 状态读取失败：连接被拒" })}
+      />,
+    );
+    expect(screen.getByText(/ComfyUI 状态读取失败/)).toBeInTheDocument();
+    expect(screen.queryByText("ComfyUI 未运行")).not.toBeInTheDocument();
+    const start = screen.getByRole("button", { name: "启动 ComfyUI" });
+    expect(start).toBeDisabled();
   });
 
   it("探测进行中：文案是「检测中」而不是「未运行」（外部实例不被先误报一次）", () => {
@@ -397,6 +412,18 @@ describe("ComfyuiControlView", () => {
       fireEvent.click(screen.getByRole("button", { name: "关闭 ComfyUI" }));
       fireEvent.click(screen.getByRole("button", { name: "仍要关闭" }));
       expect(stopComfy).toHaveBeenCalledTimes(1);
+    });
+
+    it("强制关闭是独立按钮：必须二次确认，并显式传 force=true", () => {
+      const stopComfy = vi.fn(() => Promise.resolve());
+      render(<ComfyuiControlView c={controller({ status: running, stopComfy })} />);
+      fireEvent.click(screen.getByRole("button", { name: "强制关闭 ComfyUI" }));
+      expect(screen.getByRole("dialog", { name: "强制关闭 ComfyUI？" })).toBeTruthy();
+      expect(screen.getByText(/包括非本应用启动的实例/)).toBeTruthy();
+      expect(stopComfy).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "强制关闭" }));
+      expect(stopComfy).toHaveBeenCalledWith({ force: true });
+      expect(stopComfy).not.toHaveBeenCalledWith();
     });
 
     it("有任务在跑 / 排队时按钮旁给出数量，确认文案说明会中断", () => {

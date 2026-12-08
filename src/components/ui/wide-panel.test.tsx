@@ -3,10 +3,12 @@
  * 同形写法（`useState` + 两处三元 + 按钮文案与图标）由一处给出，`widthClass` / `toggleLabel` 不可能不一致；
  * ② 补上的行为 —— **加宽态跨挂载保持**，没有记录时用调用处给的默认档。⚠️ 每个用例都要 `resetWidePanelsForTest()`，
  * `WIDE_PANELS` 是模块级单例、跨用例会串。 */
-import { act, render, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ModalWidth } from "./dialog-width";
+import { TooltipProvider } from "./tooltip";
 import { resetWidePanelsForTest, useWidePanel, WidePanelToggle } from "./wide-panel";
 
 const WIDTHS: ModalWidth = { base: "w-5xl", wide: "w-[calc(100vw-16px)]" };
@@ -117,11 +119,18 @@ describe("useWidePanel", () => {
 });
 
 describe("WidePanelToggle", () => {
-  it("按钮的 title 与 aria-label 同源（改名不会漏一处）", () => {
+  it("按钮的悬停说明与 aria-label 同源（改名不会漏一处）", async () => {
+    const user = userEvent.setup();
     const { result } = renderHook(() => useWidePanel("b1", WIDTHS));
-    const { getByRole } = render(<WidePanelToggle panel={result.current} />);
-    const btn = getByRole("button", { name: "加宽" });
-    expect(btn.getAttribute("title")).toBe("加宽");
+    render(
+      <TooltipProvider delay={0}>
+        <WidePanelToggle panel={result.current} />
+      </TooltipProvider>,
+    );
+    const btn = screen.getByRole("button", { name: "加宽" });
+    expect(btn).not.toHaveAttribute("title");
+    await user.hover(btn);
+    expect(await screen.findByText("加宽")).toBeInTheDocument();
   });
 
   it("点击切换档位（并把档位落到 localStorage）", () => {

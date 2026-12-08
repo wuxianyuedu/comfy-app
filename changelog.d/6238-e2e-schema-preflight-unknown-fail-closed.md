@@ -1,0 +1,3 @@
+## Fixed
+
+- **`pnpm test:e2e` 的 schema 预检不再短路放行「指纹读不出」（ISSUE #6238）**：本机 `db.sqlite` 早于 #5104（2026-11-26 加 `task.sortOrder`）、且 `pnpm db:push` 撞上 falsy-0 的 `delete from task;` 清表批次被自己的护栏拦下（ISSUE #5103 的现场）时，`probeSchemaFresh` 报 `unknown`（"库里没登记过 schema 指纹"）。此前 `checkSchemaBeforeRun` 里那一条 `if (fresh.state === "unknown") return "proceed"` 直接把这一形放行到 Playwright，用例最后红在 `Failed query: insert into "task" (..., "sortOrder", ...)` 上，读起来像主链路缺陷、真因是本机库没同步。现在 `unknown` 与 `outdated` **同走 dry-run 那一档**，让 `dryRunConcluded` 决定：拿到清单 ⇒ 按清单的判据放行 / 阻断；拿不到 ⇒ 走 #1956 的阻断出口。#1834 的原始判据不变（`synced` 仍零成本放行）。用例：`tests/e2e-run.test.ts` 新增三条接线（`unknown + delete from task` ⇒ 阻断带清单；`unknown + 全是安全语句` ⇒ 仍放行；`unknown + 清单压根没拿到` ⇒ 走 #1956 那形）。

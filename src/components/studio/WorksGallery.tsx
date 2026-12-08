@@ -5,6 +5,7 @@
 // ISSUE #4765 起**只显示服务端已有的项目**：不再列出本地还没同步上去的行（新建入口已改为
 // 「先命名、确认后再创建」）。「仅服务端」标保留给「服务端有、本机还没有副本」的行。
 
+import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { Trash2 } from "lucide-react";
 
 import { useToast } from "./ToastProvider";
@@ -12,6 +13,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { EmptyState } from "~/components/ui/empty-state";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
@@ -113,7 +115,26 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
       />
 
       {loading ? (
-        <p className="text-ink-muted py-10 text-center text-sm">正在读取项目列表…</p>
+        /* 与真实内容同形的骨架：同 `grid-cols-2 sm:grid-cols-3 lg:grid-cols-4` 卡片网格，不用居中灰字。 */
+        <section aria-label="加载项目列表" className="mb-10" role="status">
+          <div className="mb-4 flex items-baseline justify-between">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-12" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                className="border-border-subtle bg-card rounded-2xl border p-3.5"
+                key={`skeleton-${i}`}
+              >
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <Skeleton className="mt-2 h-4 w-3/4" />
+                <Skeleton className="mt-2 h-3 w-full" />
+                <Skeleton className="mt-1.5 h-3 w-2/3" />
+              </div>
+            ))}
+          </div>
+        </section>
       ) : projects.length > 0 ? (
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
@@ -145,20 +166,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                     <div
                       className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${WORKS_CATEGORY_ICON_BG}`}
                     >
-                      <svg
-                        fill="none"
-                        height="16"
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        viewBox="0 0 24 24"
-                        width="16"
-                      >
-                        <rect height="18" rx="2" width="18" x="3" y="3" />
-                        <path d="M3 9h18M9 21V9" />
-                        <circle cx="15" cy="15" r="2" />
-                      </svg>
+                      <CanvasGlyph size={16} />
                     </div>
                     <div className="min-w-0 flex-1">
                       {/* 标题要让出右上角那颗悬停删除按钮的宽度。
@@ -213,26 +221,25 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
       ) : (
         <section>
           <EmptyState
-            description="点击右上角「新建创作」开始你的第一个工作流，或者在工作流库载入模板。"
+            action={
+              onOpenTask === undefined ? undefined : (
+                <Button
+                  onClick={() => {
+                    onOpenTask("new");
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  新建创作
+                </Button>
+              )
+            }
+            description="还没有画布项目。新建一个开始工作，或到工作流库载入模板。"
             icon={
               <span
                 className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
               >
-                <svg
-                  aria-hidden
-                  fill="none"
-                  height="22"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                  width="22"
-                >
-                  <rect height="18" rx="2" width="18" x="3" y="3" />
-                  <path d="M3 9h18M9 21V9" />
-                  <circle cx="15" cy="15" r="2" />
-                </svg>
+                <CanvasGlyph size={24} />
               </span>
             }
             minHeightClass="min-h-90"

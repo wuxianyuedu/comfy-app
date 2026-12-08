@@ -1061,6 +1061,8 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ],
   ["选中态形状(选中用框不用品牌底)", "node scripts/gates/selection-tone-uses.cjs --staged"],
   ["内联样式注入", "node scripts/gates/check-inline-style.cjs --staged"],
+  /* `cn()` 静默丢类（ISSUE #6230）：纯读文件、零网络、零子进程，与上面几条同量级。 */
+  ["cn() 静默丢类", "node scripts/gates/check-cn-lost-classes.cjs --staged"],
   ["跨文件重复块", "node scripts/gates/check-code-duplication.cjs --staged"],
   ["模块循环依赖(硬闸)", "node scripts/gates/check-circular-deps.cjs --staged"],
   /* 第三批挪进 D0 的七条（#5830）：D 组里剩下的、带 `--staged` 的判据全部搬进来

@@ -619,6 +619,15 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
           })}`,
         };
       }
+      /* ISSUE #6138：按需派发要的**预合并 sha** 从这里读（本地 HEAD 与它同树不同 sha）。 */
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { head: { sha: "c".repeat(40) }, number: 3195 } })}`,
+        };
+      }
       if (key.includes("get-files")) {
         return {
           error: null,
@@ -717,7 +726,10 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
       onDemand: { intervalMs: 1, maxMs: 10_000, sleep: () => Promise.resolve() },
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(io.calls).toHaveLength(0);
+    /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha（PR 的预合并 sha），
+     * 所以 dry-run 允许一次只读的 `get-pull`；写动作一个都不许有 —— 判的是这一条。 */
+    expect(io.calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
+    expect(io.calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
     expect(r.text).toContain("--dry-run 计划：cnb build start-build");
     expect(r.text).toContain("api_trigger_ga_logs");
   });
@@ -727,8 +739,10 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
  * 现场：PR #5868 的 HEAD 换了四笔，`--gh-logs pr:5868` 每次都返回 bdae1455 那条旧
  * run；判红是真红，日志挂错了提交，于是「当前 HEAD 为什么红」根本无法归因。
  * 这一组钉两件：**命中这一笔就念出身份读数**、**没有这一笔就明说没有**。 */
-describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
+describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
   const HEAD_SHA = "e".repeat(40);
+  /** 平台 PR 的**预合并 sha**：relay marker 里那个 `sha=` 就是它（ISSUE #6189）。 */
+  const MERGE_SHA = "d".repeat(40);
   const OLD_SHA = "c".repeat(40);
   const RELAY_LOG = [
     "== run 5555 / job「heavy-gates」（failure）==",
@@ -763,6 +777,15 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
             stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
           };
         }
+        /* ISSUE #6189：`pr:` 形态的认领目标取平台 PR 的**预合并 sha**（`data.head.sha`）。 */
+        if (key.includes("get-pull")) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: `status: 200\n${JSON.stringify({ data: { head: { sha: MERGE_SHA }, number: 5868 } })}`,
+          };
+        }
         return { error: null, status: 0, stderr: "", stdout: "{}" };
       },
       slug: "moon-read/comfy-app-t3",
@@ -782,7 +805,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
     expect(parseGhLogsTarget("sha:")).toEqual({ bad: "sha:", kind: null });
   });
 
-  it("pr: 形态不拿旧 sha 的日志冒充当前 HEAD：明说「当前 HEAD 无可用 GA 日志」", async () => {
+  it("pr: 形态不拿旧 sha 的日志冒充当前这一跑：明说「当前这一跑无可用 GA 日志」", async () => {
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -797,8 +820,11 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
       input: "pr:5868",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain("当前 HEAD 无可用 GA 日志附件");
+    expect(r.text).toContain("当前这一跑无可用 GA 日志附件");
     expect(r.text).toContain(OLD_SHA.slice(0, 8));
+    /* ISSUE #6189：认领目标是 PR 的预合并 sha，不是本地 HEAD —— 两者「同树不同 sha」。 */
+    expect(r.text).toContain(`没有目标 sha ${MERGE_SHA.slice(0, 8)} 那一笔`);
+    expect(r.text).toContain(`本地是 ${HEAD_SHA.slice(0, 8)}`);
     /* 不冒充：旧 sha 的正文一行都没念出来。 */
     expect(r.text).not.toContain("##[error]Process completed with exit code 1.");
     /* 也不拿 GitHub 链路去猜同一笔旧提交。 */
@@ -821,8 +847,16 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
           stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k90abc" } })}`,
         };
       }
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { head: { sha: MERGE_SHA }, number: 5868 } })}`,
+        };
+      }
       if (key.includes("list-comments")) {
-        const sha = triggered ? HEAD_SHA : OLD_SHA;
+        const sha = triggered ? MERGE_SHA : OLD_SHA;
         return {
           error: null,
           status: 0,
@@ -850,27 +884,162 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890）", () => {
     expect(r.code).toBe(CODE.GREEN);
     expect(r.text).toContain("不拿旧 sha 的日志冒充当前失败");
     expect(r.text).toContain("按需触发已派发");
-    expect(r.text).toContain(`与目标 sha ${HEAD_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
   });
 
-  it("pr: 形态命中当前 HEAD：身份读数念出「属于哪一笔、是否一致」", async () => {
+  it("pr: 形态命中预合并 sha：身份读数念出「属于哪一笔、是否一致」", async () => {
     const r = await runOnce({
-      cnbIo: staleOnlyCnbIo(HEAD_SHA),
+      cnbIo: staleOnlyCnbIo(MERGE_SHA),
       env: {},
       headSha: HEAD_SHA,
       input: "pr:5868",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · sha ${HEAD_SHA.slice(0, 8)}`);
-    expect(r.text).toContain(`与目标 sha ${HEAD_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain(`CNB 侧 relay 身份：run 47113908167 · sha ${MERGE_SHA.slice(0, 8)}`);
+    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
   });
 
-  it("不给 sha 判据时如实念出来（读到的是最新一条 relay，未必属于当前 HEAD）", async () => {
-    const r = await runOnce({ cnbIo: staleOnlyCnbIo(), env: {}, input: "pr:5868" });
+  it("平台也取不到预合并 sha 时如实念出来（读到的是最新一条 relay，未必属于这一跑）", async () => {
+    /* 三跳都取不到：没有显式 sha、`get-pull` 没有 `head.sha`、也没有那条 build。 */
+    const noShaCnb = staleOnlyCnbIo();
+    const inner = noShaCnb.run;
+    noShaCnb.run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("get-pull") || key.includes("list-builds")) {
+        return { error: null, status: 0, stderr: "", stdout: "{}" };
+      }
+      return inner(_cmd, args);
+    };
+    const r = await runOnce({ cnbIo: noShaCnb, env: {}, input: "pr:5868" });
     expect(r.code).toBe(CODE.GREEN);
     expect(r.text).toContain("本次没有 sha 判据");
+  });
+
+  /* ISSUE #6189 现场：`get-pull` 在本机读回的 `data.head.sha` 不是预合并 sha（平台把
+   * 源分支头与它分开存），而 GA 侧 marker 里写的是预合并 sha ⇒ 第一笔判红 relay 恒判成
+   * sha-mismatch。第二跳改取那条 `pull_request` build 绑的 sha（预合并 build 恒绑在
+   * 预合并 sha 上），认领就命中了。 */
+  it("`data.head.sha` 读不到预合并 sha ⇒ 退到那条 pull_request build 的 sha 去认领", async () => {
+    const asset = "u/key/red.b64";
+    const marker = `<!-- ${RELAY_MARKER} run=47650795330 sha=${MERGE_SHA} pr=5868 jobs=4 bytes=99 -->\n[f.b64](/-/files/${asset})`;
+    const calls: string[] = [];
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      calls.push(key);
+      /* 第一跳：`data.head.sha` 读不到（PR 详情那一口在本机可能缺这一键），
+       * 于是认领要退到第二跳 —— `pull_request` build 的 sha（#6189 现场）。 */
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { number: 5868 } })}`,
+        };
+      }
+      if (key.includes("list-builds")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({
+            /* 平台回话新在前：最新那一条才是这次的预合并 build。 */
+            data: [
+              { event: "pull_request", number: 5868, sha: MERGE_SHA },
+              { event: "pull_request", number: 5868, sha: OLD_SHA },
+            ],
+          })}`,
+        };
+      }
+      if (key.includes("list-comments")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: [{ body: marker, id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      env: {},
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    /* 念出了改按 build 认领这一跳（读者要知道「认的是哪一枚」）。 */
+    expect(r.text).toContain("认领改按那条 `pull_request` build 的 sha");
+    expect(r.text).toContain(MERGE_SHA.slice(0, 8));
+    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
+    expect(r.text).toContain("##[error]Process completed with exit code 1.");
+  });
+
+  it("按需派发带出去的就是认领用的那一枚（`GA_LOG_MERGE_SHA` = 预合并 sha）", async () => {
+    let triggeredArgs: string[] = [];
+    const asset = "u/key/new.b64";
+    const markerFor = (sha: string) =>
+      `<!-- ${RELAY_MARKER} run=47651071911 sha=${sha} pr=5868 jobs=4 bytes=99 scope=all -->\n[f.b64](/-/files/${asset})`;
+    const run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("start-build")) {
+        triggeredArgs = args;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k91abc" } })}`,
+        };
+      }
+      if (key.includes("get-pull")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: { head: { sha: MERGE_SHA }, number: 5868 } })}`,
+        };
+      }
+      if (key.includes("list-comments")) {
+        const sha = triggeredArgs.length > 0 ? MERGE_SHA : OLD_SHA;
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: [{ body: markerFor(sha), id: "1" }] })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      cnbIo: { run, slug: "moon-read/comfy-app-t3" },
+      env: {},
+      headSha: HEAD_SHA,
+      input: "pr:5868",
+      onDemand: { intervalMs: 1, maxMs: 10_000, sleep: () => Promise.resolve() },
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    /* 认领与派发同源：派发那一跳带的就是预合并 sha，不是本地 HEAD。 */
+    expect(triggeredArgs).toContain(`GA_LOG_MERGE_SHA=${MERGE_SHA}`);
+    expect(triggeredArgs).not.toContain(`GA_LOG_MERGE_SHA=${HEAD_SHA}`);
+    expect(r.text).toContain("站内回读命中");
+    expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
   });
 
   it("sha: 形态：CNB 站内没有这一笔 ⇒ 不编造，报「当前提交无可用 GA 日志」", async () => {

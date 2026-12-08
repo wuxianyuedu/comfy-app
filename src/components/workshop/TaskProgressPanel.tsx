@@ -46,7 +46,7 @@ function StageRow({
       {done ? (
         <CircleCheck aria-hidden className="text-success size-3.5 shrink-0" />
       ) : (
-        <Spinner aria-hidden className="text-primary size-3.5 shrink-0" />
+        <Spinner aria-hidden className="text-primary-strong size-3.5 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">

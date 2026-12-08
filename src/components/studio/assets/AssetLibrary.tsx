@@ -18,6 +18,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { EmptyState } from "~/components/ui/empty-state";
+import { ReadErrorState } from "~/components/ui/read-error-state";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
@@ -62,6 +63,62 @@ export type AssetLibraryProps = {
   /** 空态次入口：去历史页挑结果（由视图栈接线）。 */
   onOpenHistory?: () => void;
 };
+
+/** 资产列表「无数据」那一格的两档（#6096）：错误优先，回落到既有空态。 */
+function AssetListStates({
+  canUpload,
+  empty,
+  error,
+  onOpenHistory,
+  onRetry,
+  onUpload,
+}: {
+  canUpload: boolean;
+  empty: { hint: string; title: string };
+  error: string | null;
+  onOpenHistory?: () => void;
+  onRetry: () => void;
+  onUpload: () => void;
+}) {
+  if (error !== null) {
+    return <AssetListErrorState error={error} onRetry={onRetry} />;
+  }
+  return (
+    <EmptyState
+      action={
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {canUpload && (
+            <Button onClick={onUpload} size="sm" type="button">
+              <Upload className="size-4" data-icon="inline-start" />
+              上传文件
+            </Button>
+          )}
+          {onOpenHistory !== undefined && (
+            <Button onClick={onOpenHistory} size="sm" type="button" variant="outline">
+              去历史页挑结果
+            </Button>
+          )}
+        </div>
+      }
+      description={empty.hint}
+      icon={<History className="size-8" />}
+      minHeightClass="min-h-75"
+      title={empty.title}
+    />
+  );
+}
+
+/** 资产列表读取失败的整屏错误态（#6096）：抽出来让 `AssetLibrary` 主体保持在 400 行硬闸内。 */
+function AssetListErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-75"
+      onRetry={onRetry}
+      title="资产列表读取失败"
+    />
+  );
+}
 
 export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
   const c = useAssetLibrary();
@@ -179,22 +236,23 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
             <AssetFolderTree
               category={c.category}
               categoryTotals={folders.categoryTotals}
+              error={folders.error}
               loading={folders.loading}
               onCreateFolder={(parentPath) => {
                 setFolderNameRequest({ mode: "create", parentPath });
               }}
               onDeleteFolder={setFolderToDelete}
               onDropAssets={(ids, path) => {
-                void (async () => {
-                  const ok = await folders.moveAssets(ids, path);
+                void folders.moveAssets(ids, path).then((ok) => {
                   if (ok) {
                     selection.clear();
                   }
-                })();
+                });
               }}
               onRenameFolder={(path, name) => {
                 setFolderNameRequest({ mode: "rename", name, path });
               }}
+              onRetry={folders.retry}
               onSelectCategory={(category) => {
                 selection.clear();
                 c.switchCategory(category);
@@ -302,26 +360,13 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
               ))}
             </div>
           ) : c.items.length === 0 ? (
-            <EmptyState
-              action={
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {c.scope === "public" && (
-                    <Button onClick={uploadPicker.open} size="sm" type="button">
-                      <Upload className="size-4" data-icon="inline-start" />
-                      上传文件
-                    </Button>
-                  )}
-                  {onOpenHistory !== undefined && (
-                    <Button onClick={onOpenHistory} size="sm" type="button" variant="outline">
-                      去历史页挑结果
-                    </Button>
-                  )}
-                </div>
-              }
-              description={c.empty.hint}
-              icon={<History className="size-8" />}
-              minHeightClass="min-h-75"
-              title={c.empty.title}
+            <AssetListStates
+              canUpload={c.scope === "public"}
+              empty={c.empty}
+              error={c.listError}
+              onOpenHistory={onOpenHistory}
+              onRetry={c.refresh}
+              onUpload={uploadPicker.open}
             />
           ) : (
             <div className="grid gap-3.5" style={assetGridStyle(c.size)}>

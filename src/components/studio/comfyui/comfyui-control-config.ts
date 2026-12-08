@@ -43,10 +43,16 @@ export function isComfyBusy(
 /**
  * 运行状态 → 圆点语义（纯派生）。顺序是载荷：「过渡态」优先于「探测中」——
  * 启动/关闭过程中状态查询也会返回类似 probing 的形态，先认过渡态才不会误显示「未运行」红点。
+ *
+ * `unreachable`（#6096）：状态**查询本身失败**（服务端没答 / 连接断）—— 与「答了、但
+ * ComfyUI 没在跑」是两件事，不能都归到 `down`（那会在读失败时断言「未运行」，用户据此
+ * 去启动第二个实例）。运行 / 过渡 / 探测三态是服务端明确答复的结论，优先；只在「什么都没
+ * 答复」时 `unreachable` 才把结论从 `down` 换成 `idle`（灰点：不是「没运行」，是「不知道」）。
  */
 export function comfyDotState(
   status: ComfyRuntimeStatus | null,
   flags: { starting: boolean; stopping: boolean },
+  unreachable = false,
 ): StatusDotState {
   if (status?.up === true) {
     return "up";
@@ -56,6 +62,9 @@ export function comfyDotState(
   }
   if (status?.probing === true) {
     return "probing";
+  }
+  if (unreachable) {
+    return "idle";
   }
   return "down";
 }
@@ -70,6 +79,8 @@ export type ComfyStatusParts = {
   commandLine: string | null;
   /** 主文案（运行中即「ComfyUI 运行中」）；读屏与肉眼同一句。 */
   lead: string;
+  /** 状态读取本身失败（#6096）：true 时视图禁用「启动 ComfyUI」，避免据旧结论起第二个实例。 */
+  unreachable?: boolean;
   /** 运行中的访问地址（已去掉括号），无地址时为 null。 */
   url: string | null;
   /** 启动方式，无则 null（视图在它前面补 `·`）。 */
@@ -79,6 +90,7 @@ export type ComfyStatusParts = {
 export function comfyStatusParts(
   status: ComfyRuntimeStatus | null,
   flags: { starting: boolean; stopping: boolean },
+  unreachable = false,
 ): ComfyStatusParts {
   if (status?.up === true) {
     return {
@@ -97,6 +109,16 @@ export function comfyStatusParts(
   if (status?.probing === true) {
     return { lead: "ComfyUI 状态检测中…", url: null, via: null, commandLine: null };
   }
+  /* 什么都没答复时区分两种：查询本身失败（读不到 ≠ 没在跑，#6096）与「答了、确实没跑」。 */
+  if (unreachable) {
+    return {
+      lead: "ComfyUI 状态读取失败",
+      unreachable: true,
+      url: null,
+      via: null,
+      commandLine: null,
+    };
+  }
   return { lead: "ComfyUI 未运行", url: null, via: null, commandLine: null };
 }
 
@@ -106,8 +128,9 @@ export function comfyStatusParts(
 export function comfyStatusText(
   status: ComfyRuntimeStatus | null,
   flags: { starting: boolean; stopping: boolean },
+  unreachable = false,
 ): string {
-  const parts = comfyStatusParts(status, flags);
+  const parts = comfyStatusParts(status, flags, unreachable);
   const base = parts.url === null ? "" : `（${parts.url}）`;
   const via = parts.via === null ? "" : `·${parts.via}`;
   return `${parts.lead}${base}${via}`;

@@ -34,8 +34,9 @@ describe("HomePage 项目区", () => {
         ]}
       />,
     );
-    /* 大卡的可访问名是「继续编辑 X」，小卡是普通按钮 —— 两条都在页面上。 */
-    expect(screen.getByRole("button", { name: "继续编辑 第一条" })).toBeTruthy();
+    /* 大卡的可访问名来自可见文字（项目名 + 类别 + 副标题 + 时间），小卡是普通按钮 ——
+     * 两条都在页面上。动作词「继续编辑」在 aria-description 里，不进名字（#6153）。 */
+    expect(screen.getByRole("button", { name: /第一条/ })).toBeTruthy();
     expect(screen.getAllByText("第二条").length).toBe(1);
     /* 第一条不能再以栅格小卡的身份出现第二次。 */
     expect(screen.getAllByText("第一条")).toHaveLength(1);
@@ -59,7 +60,7 @@ describe("HomePage 项目区", () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "继续编辑 画布大卡那条" }));
+    fireEvent.click(screen.getByRole("button", { name: /画布大卡那条/ }));
     expect(onOpenCanvasProject).toHaveBeenCalledWith("c1");
 
     /* 栅格里的画布项目：必须走同一个入口。 */
@@ -84,7 +85,7 @@ describe("HomePage 项目区", () => {
         recentProjects={[]}
       />,
     );
-    expect(screen.queryByRole("button", { name: /^继续编辑/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /最近动过/ })).toBeNull();
     expect(screen.getByText("还没有项目")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "正在加载项目" })).toBeNull();
 
@@ -132,16 +133,56 @@ describe("HomePage 项目区", () => {
 
   it("只有一条项目时：大卡在，栅格不重复它（只剩新建入口）", () => {
     render(<HomePage recentProjects={[project({ id: "only", name: "唯一那条" })]} />);
-    expect(screen.getByRole("button", { name: "继续编辑 唯一那条" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /唯一那条/ })).toBeTruthy();
     expect(screen.getAllByText("唯一那条")).toHaveLength(1);
   });
 
   it("项目删除后 props 变空：最近项目卡同步消失，回到空态（#6039）", () => {
     const { rerender } = render(<HomePage recentProjects={[project()]} />);
-    expect(screen.getByRole("button", { name: "继续编辑 山与海" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /山与海/ })).toBeTruthy();
     rerender(<HomePage recentProjects={[]} />);
-    expect(screen.queryByRole("button", { name: "继续编辑 山与海" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /山与海/ })).toBeNull();
     expect(screen.getByText("还没有项目")).toBeInTheDocument();
+  });
+
+  it("类别徽标浅色档文字走 text-ink-strong、暗色还原类型色；canvas/generation/workflow/video 全覆盖（#6179）", () => {
+    const kinds = ["canvas", "generation", "workflow", "video"] as const;
+    const kindColor: Record<(typeof kinds)[number], string> = {
+      canvas: "#22d3ee",
+      generation: "#a78bfa",
+      workflow: "#34d399",
+      video: "#fbbf24",
+    };
+    const label: Record<(typeof kinds)[number], string> = {
+      canvas: "画布",
+      generation: "生成",
+      workflow: "工作流",
+      video: "视频",
+    };
+    render(
+      <HomePage
+        recentProjects={kinds.map((kind, i) => project({ id: `k${i}`, kind, name: `项目${i}` }))}
+      />,
+    );
+    for (const kind of kinds) {
+      const badge = screen.getByText(label[kind]);
+      const cls = badge.className;
+      /* 浅色档可读：徽标文字 `text-ink-strong`，不再把类型色直接当 10px 文字色。 */
+      expect(cls, `${kind} 徽标未用 text-ink-strong`).toContain("text-ink-strong");
+      /* 暗色档保持现状：`.dark` 还原类型色文字。 */
+      expect(cls, `${kind} 徽标未还原暗色类型色`).toContain("dark:[color:var(--kind-color)]");
+      expect(cls).toContain("text-3xs");
+      expect(cls).toContain("ring-1");
+      expect(cls).toContain("ring-inset");
+      const style = badge.getAttribute("style") ?? "";
+      /* 类型色不删：仍供 tint/ring/dark 文字；不再 inline `color`。 */
+      expect(style, `${kind} 仍 inline color`).not.toMatch(/(?:^|;\s*)color\s*:/);
+      expect(badge.style.color).toBe("");
+      expect(badge.style.getPropertyValue("--kind-color")).toBe(kindColor[kind]);
+      /* happy-dom 不解析 `background-color: color-mix(...)`（会丢掉该属性），载体底 15% 交给
+         rendered `design:audit` 复核（issue 读数 `background #d7f2f8`）；这里钉 ring CSS var。 */
+      expect(style).toContain(`color-mix(in srgb, ${kindColor[kind]} 30%, transparent)`);
+    }
   });
 
   it("顶部「新手指南 / 查看全部」的命中区达到 24px（#5927）", () => {
@@ -161,7 +202,7 @@ describe("HomePage 项目区", () => {
 
   it("类别徽标统一 16px；新建卡片的 Plus 用 24 且不单独改线宽（#5927）", () => {
     render(<HomePage recentProjects={[project({ thumbnails: [] })]} />);
-    const resume = screen.getByRole("button", { name: "继续编辑 山与海" });
+    const resume = screen.getByRole("button", { name: /山与海/ });
     expect(resume.querySelector("svg")?.getAttribute("width")).toBe("16");
 
     const newCard = screen.getByRole("button", { name: "新建画布项目" });

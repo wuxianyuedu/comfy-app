@@ -10,7 +10,7 @@
  * 只做组合与弹层（规范 17 §17.2 第④层）。
  */
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Copy, Plus, Search } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
 import {
@@ -29,6 +29,7 @@ import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { PageHeader } from "~/components/ui/page-header";
 import { SelectMenu } from "~/components/ui/select-menu";
+import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { Toggle } from "~/components/ui/toggle";
@@ -41,6 +42,12 @@ import {
   type StyleItem,
   type StyleResult,
 } from "./hooks/use-style-library";
+import {
+  STYLE_DIRECTION_OPTIONS,
+  STYLE_PROMPT_PLACEHOLDER,
+  STYLE_PURPOSE_OPTIONS,
+  styleTagDefaults,
+} from "./style-draft";
 import { ANIME_CHARACTER_PRESETS, SCENE_PRESETS } from "./style-presets";
 
 function StyleRow({
@@ -54,7 +61,7 @@ function StyleRow({
 }) {
   return (
     <Toggle
-      aria-label={`选择画风：${style.name}`}
+      aria-description="选择画风"
       className="h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
       onPressedChange={() => {
         onToggle(style.slug);
@@ -69,9 +76,9 @@ function StyleRow({
         {style.description}
       </span>
       {style.tags.length > 0 && (
-        <span className="text-muted-foreground text-2xs block w-full truncate">
+        <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
           {style.tags.join(" · ")}
-        </span>
+        </TruncatedText>
       )}
     </Toggle>
   );
@@ -92,105 +99,167 @@ function NewStyleForm({
   onChange: (patch: Partial<NewStyleDraft>) => void;
   onSubmit: () => void;
 }) {
+  /* 两步（#6107）：第一步只问用途与风格方向；标识由系统派生，用户不再手填。 */
+  const [step, setStep] = useState<"meta" | "detail">("meta");
+  const metaStep = step === "meta";
   return (
     <div className="border-border bg-subtle/40 mt-3 flex flex-col gap-2 rounded-xl border p-3">
       <p className="text-sm font-medium">新建画风（写进画风库，所有页面共享）</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <FormField label="画风名字">
-          {(a11y) => (
-            <Input
-              {...a11y}
-              onChange={(event) => {
-                onChange({ name: event.target.value });
+      {metaStep ? (
+        <>
+          <div>
+            <p className="text-ink-strong mb-1 text-xs font-medium">这个画风用在哪儿</p>
+            <div aria-label="画风用途" className="flex flex-wrap gap-1.5" role="radiogroup">
+              {STYLE_PURPOSE_OPTIONS.map((option) => (
+                <SelectChip
+                  key={option.value}
+                  onClick={() => {
+                    onChange({ purpose: option.value });
+                  }}
+                  selected={draft.purpose === option.value}
+                  shape="pill"
+                >
+                  <span>{option.label}</span>
+                </SelectChip>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-ink-strong mb-1 text-xs font-medium">风格方向</p>
+            <div aria-label="风格方向" className="flex flex-wrap gap-1.5" role="radiogroup">
+              {STYLE_DIRECTION_OPTIONS.map((option) => (
+                <SelectChip
+                  key={option.value}
+                  onClick={() => {
+                    onChange({ direction: option.value });
+                  }}
+                  selected={draft.direction === option.value}
+                  shape="pill"
+                >
+                  <span>{option.label}</span>
+                </SelectChip>
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => {
+                /* 进入第二步时把元信息落到标签默认值（用户可改）。 */
+                if (draft.tags.trim() === "") {
+                  onChange({ tags: styleTagDefaults(draft.purpose, draft.direction) });
+                }
+                setStep("detail");
               }}
-              placeholder="如：水彩童书风"
-              value={draft.name}
-            />
-          )}
-        </FormField>
-        <FormField label="画风标识">
-          {(a11y) => (
-            <Input
-              {...a11y}
-              onChange={(event) => {
-                onChange({ slug: event.target.value });
+              size="sm"
+            >
+              下一步：填写细节
+            </Button>
+            <Button onClick={onCancel} size="sm" variant="outline">
+              取消
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Button
+            className="text-ink-fainter self-start"
+            onClick={() => {
+              setStep("meta");
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            ← 上一步
+          </Button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <FormField label="画风名字">
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  onChange={(event) => {
+                    onChange({ name: event.target.value });
+                  }}
+                  placeholder="如：水彩童书风"
+                  value={draft.name}
+                />
+              )}
+            </FormField>
+            <FormField label="画风说明">
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  onChange={(event) => {
+                    onChange({ description: event.target.value });
+                  }}
+                  placeholder="一句话说明这种画风"
+                  value={draft.description}
+                />
+              )}
+            </FormField>
+          </div>
+          <FormField label="画风提示词描述">
+            {(a11y) => (
+              <Textarea
+                {...a11y}
+                onChange={(event) => {
+                  onChange({ promptTemplate: event.target.value });
+                }}
+                placeholder={STYLE_PROMPT_PLACEHOLDER[draft.direction]}
+                rows={3}
+                value={draft.promptTemplate}
+              />
+            )}
+          </FormField>
+          <FormField label="画风负向词">
+            {(a11y) => (
+              <Input
+                {...a11y}
+                onChange={(event) => {
+                  onChange({ negativePrompt: event.target.value });
+                }}
+                placeholder="选填：这种画风要排除的词"
+                value={draft.negativePrompt}
+              />
+            )}
+          </FormField>
+          <FormField label="画风标签">
+            {(a11y) => (
+              <Input
+                {...a11y}
+                onChange={(event) => {
+                  onChange({ tags: event.target.value });
+                }}
+                placeholder="选填：逗号分隔，便于搜索"
+                value={draft.tags}
+              />
+            )}
+          </FormField>
+          <p className="text-ink-fainter text-2xs">
+            画风标识由「用途 + 名字」自动生成，可在画风列表里按名字搜索。
+          </p>
+          {createError !== "" && <p className="text-destructive text-xs">{createError}</p>}
+          <div className="flex gap-2">
+            <Button
+              disabled={creating}
+              onClick={() => {
+                onSubmit();
               }}
-              placeholder="watercolor-storybook"
-              value={draft.slug}
-            />
-          )}
-        </FormField>
-      </div>
-      <FormField label="画风说明">
-        {(a11y) => (
-          <Input
-            {...a11y}
-            onChange={(event) => {
-              onChange({ description: event.target.value });
-            }}
-            placeholder="一句话说明这种画风"
-            value={draft.description}
-          />
-        )}
-      </FormField>
-      <FormField label="画风提示词描述">
-        {(a11y) => (
-          <Textarea
-            {...a11y}
-            onChange={(event) => {
-              onChange({ promptTemplate: event.target.value });
-            }}
-            placeholder="英文画风词，可用 {subject} 指代主体"
-            rows={3}
-            value={draft.promptTemplate}
-          />
-        )}
-      </FormField>
-      <FormField label="画风负向词">
-        {(a11y) => (
-          <Input
-            {...a11y}
-            onChange={(event) => {
-              onChange({ negativePrompt: event.target.value });
-            }}
-            placeholder="选填：这种画风要排除的词"
-            value={draft.negativePrompt}
-          />
-        )}
-      </FormField>
-      <FormField label="画风标签">
-        {(a11y) => (
-          <Input
-            {...a11y}
-            onChange={(event) => {
-              onChange({ tags: event.target.value });
-            }}
-            placeholder="选填：逗号分隔，便于搜索"
-            value={draft.tags}
-          />
-        )}
-      </FormField>
-      {createError !== "" && <p className="text-destructive text-xs">{createError}</p>}
-      <div className="flex gap-2">
-        <Button
-          disabled={creating}
-          onClick={() => {
-            onSubmit();
-          }}
-          size="sm"
-        >
-          保存画风
-        </Button>
-        <Button
-          onClick={() => {
-            onCancel();
-          }}
-          size="sm"
-          variant="outline"
-        >
-          取消
-        </Button>
-      </div>
+              size="sm"
+            >
+              保存画风
+            </Button>
+            <Button
+              onClick={() => {
+                onCancel();
+              }}
+              size="sm"
+              variant="outline"
+            >
+              取消
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -403,9 +472,27 @@ export function StyleLibrary() {
               selection={c.modelSelection}
             />
             {c.preview !== "" && (
-              <p className="text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 text-xs leading-relaxed">
-                拼好的基础提示词：{c.preview}
-              </p>
+              <div className="bg-muted/50 flex items-start justify-between gap-2 rounded-lg px-3 py-2">
+                {/* 这一屏的主角是拼好的提示词（随后套进每个画风），按正文级给档，
+                    不再比上面可编辑的输入框还轻（#6109）。 */}
+                <p className="text-ink-strong text-sm leading-relaxed">
+                  拼好的基础提示词：{c.preview}
+                </p>
+                <Button
+                  disabled={c.preview === ""}
+                  onClick={() => {
+                    c.copyPreview(c.preview);
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  <Copy className="size-4" data-icon="inline-start" />
+                  复制提示词
+                </Button>
+              </div>
+            )}
+            {c.copyFeedback !== "" && (
+              <p className="text-muted-foreground text-xs">{c.copyFeedback}</p>
             )}
             <div className="flex items-center gap-3">
               <Button
@@ -432,6 +519,13 @@ export function StyleLibrary() {
                   onCancel={(slug) => {
                     void c.cancelOne(slug);
                   }}
+                  onRetry={
+                    c.generating
+                      ? undefined
+                      : () => {
+                          void c.retryOne(style.slug);
+                        }
+                  }
                   result={c.results[style.slug]}
                 />
               ))}

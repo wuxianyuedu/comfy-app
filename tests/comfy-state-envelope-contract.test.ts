@@ -14,6 +14,14 @@ import {
 import type { ComfyStateChange } from "~/lib/comfyui/state-watch";
 import { noteComfyStateChange, resetComfyStateWatchForTest } from "~/lib/comfyui/state-watch";
 
+/* Cache Components（#6334）：GET 里 `await connection()` 声明请求时执行；单测直接
+ * 调路由没有请求上下文，只替掉这一枚（NextResponse 等出口保留真实现）。 */
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } = await import("./helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
+});
+
 /** 客户端写的是相对 URL，而路由读的是 `new URL(request.url)` —— 不补成绝对形式，
  *  那一句会直接抛（然后被客户端的 catch 吞成「这一轮没有变化」，表现是永远收不到帧）。 */
 const BASE = "http://127.0.0.1:3000";

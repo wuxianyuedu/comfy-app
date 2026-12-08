@@ -8,6 +8,7 @@ import { Search } from "lucide-react";
 import { textHandler } from "~/lib/form-props";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Input } from "~/components/ui/input";
 import { useLogPanel } from "./LogProvider";
@@ -42,8 +43,14 @@ export const FILTER_LABELS: Array<{ label: string; value: LogFilter }> = [
  * 计数是要读的信息，取「弱文字」档（5.0:1）而不是更弱的「辅助说明」档 `ink-fainter`（3.2:1，低于小字 AA）。
  */
 function CountChip({ value }: { value: number }) {
+  /* `data-slot="log-count-chip"`：计数是这一格的数据本体，而它的取点路径已经
+   * 换过一轮（`Hint` 进来之后按钮里面多了一层 span），按位置取迟早再断一次。
+   * 给它一个名字，用例与后来的人都从名字取。 */
   return (
-    <span className="text-ink-muted text-2xs w-[4ch] shrink-0 text-right tabular-nums">
+    <span
+      className="text-ink-muted text-2xs w-[4ch] shrink-0 text-right tabular-nums"
+      data-slot="log-count-chip"
+    >
       {value}
     </span>
   );
@@ -96,11 +103,24 @@ export function LogFilterBar({
               option.value === filter ? FILTER_SELECTED_ITEM_STYLES : ""
             }`}
             key={option.value}
-            title={`当前来源的${option.label}：${originCounts[option.value]} 条（该来源共 ${originCounts.all} 条 · 警告 ${originCounts.warn} · 错误 ${originCounts.error}）`}
             value={option.value}
           >
-            <span className="whitespace-nowrap">{option.label}</span>
-            <CountChip value={originCounts[option.value]} />
+            {/* `Hint` 必须**在按钮里面**（ISSUE #6171）：它是 Trigger 的 `render` 承载体，
+                会把自己那个无语义 `<span class="inline-flex">` 留在按钮外面。包在外面的写法
+                让每个筛选格的直接父节点变成那颗不带 `flex-1 basis-0` 的 span —— 等分算式的
+                一半落在它身上，五个按钮于是塌成「内容宽」并挤在行头左侧（#262 那批布局判据
+                当场红）。提示是按钮自己的补充说明，挂在按钮里面既不动盒子、也不用再关心
+                分组容器的直接子元素是什么。
+                ⚠️ 别把它挪到**内容**上：那样 trigger 是另一个元素，悬停按钮边缘不弹提示，
+                可访问名也不会落到按钮上（它落在里面那个 span 上）。 */}
+            <Hint
+              label={`当前来源的${option.label}：${originCounts[option.value]} 条（该来源共 ${originCounts.all} 条 · 警告 ${originCounts.warn} · 错误 ${originCounts.error}）`}
+            >
+              <span className="flex items-center justify-center gap-1.5">
+                <span className="whitespace-nowrap">{option.label}</span>
+                <CountChip value={originCounts[option.value]} />
+              </span>
+            </Hint>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

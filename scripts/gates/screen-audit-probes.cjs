@@ -630,8 +630,11 @@ function probeLongText(src, rel) {
      * 不是界面自己写的标签（`{label}` / `{entry.label}` / `{c.title}` 这类短标签
      * 规范明说「本来就短得不会截断的标签不受此限」）。 */
     const identity =
-      /\.\s*(?:name|fileName|filename|path)\b/.test(children) ||
-      /\{\s*(?:name|fileName|filename|path)\s*\}/.test(children);
+      /\.\s*(?:name|fileName|filename|path|endpoint|url|baseUrl|baseURL)\b/.test(children) ||
+      /\{\s*(?:name|fileName|filename|path|endpoint|url)\s*\}/.test(children) ||
+      /* 标签串（`style.tags.join(" · ")`）也是身份类文本：它描述这一行「是什么」，
+       * 截断后用户同样分不清（#6098）。 */
+      /\.\s*tags\b[^\n]*\.join\(/.test(children);
     if (!identity) {
       continue;
     }

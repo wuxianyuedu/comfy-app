@@ -4,7 +4,7 @@
  * 「视频」模式。这里钉撤掉后的形态：弹窗里不再有该入口（radiogroup / 草稿行 / 提交按钮都没有），队列照常渲染。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { VideoQueueModal } from "./VideoQueueModal";
@@ -17,8 +17,8 @@ vi.mock("~/lib/media/video-queue-client", () => ({
 
 afterEach(cleanup);
 
-function renderModal() {
-  render(<VideoQueueModal onClose={() => undefined} open />);
+function renderModal(onOpenCreateVideo?: () => void) {
+  render(<VideoQueueModal onClose={() => undefined} onOpenCreateVideo={onOpenCreateVideo} open />);
 }
 
 const oneTask: VideoTask = {
@@ -51,12 +51,13 @@ describe("VideoQueueModal：队列只读视图（批量提交已整格撤掉，#
     expect(screen.getByRole("button", { name: "详情" })).toBeVisible();
   });
 
-  it("空队列走 EmptyState：title + description 说清为什么空、下一步去哪（规范 03 §3.16.2 第 8 条）", async () => {
-    renderModal();
+  it("空队列走 EmptyState：title + description + 可点的「去创作台生成视频」（#6104）", async () => {
+    const onOpenCreateVideo = vi.fn();
+    renderModal(onOpenCreateVideo);
     expect(await screen.findByText("暂无视频生成任务")).toBeVisible();
-    expect(
-      screen.getByText("本队列只显示已提交的 VIDEO 任务；新视频请到创作台『视频』模式生成。"),
-    ).toBeVisible();
+    expect(screen.getByText("本队列只显示已提交的 VIDEO 任务。")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "去创作台生成视频" }));
+    expect(onOpenCreateVideo).toHaveBeenCalledTimes(1);
   });
 
   it("「刷新」是 24px 命中区的图标按钮（WCAG 2.5.8，§3.16.2 第 10 条），点击直连 loadTasks", async () => {

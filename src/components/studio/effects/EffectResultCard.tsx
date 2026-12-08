@@ -15,12 +15,14 @@ export function EffectResultCard({
   id,
   onAddToLibrary,
   onCancel,
+  onRetry,
   preset,
   result,
 }: {
   id: string;
   onAddToLibrary: (result: ResearchResultMeta) => void;
   onCancel: (id: string) => void;
+  onRetry?: () => void;
   preset: EffectPreset;
   result?: ResearchResult;
 }) {
@@ -31,6 +33,7 @@ export function EffectResultCard({
       name={preset.name}
       onAddToLibrary={onAddToLibrary}
       onCancel={onCancel}
+      onRetry={onRetry}
       renderMedia={(media) => (
         <SpriteSheetPreview
           key={`${preset.id}-${result?.taskId ?? media.url ?? ""}`}

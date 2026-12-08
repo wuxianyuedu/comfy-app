@@ -16,6 +16,7 @@ import { ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Hint } from "~/components/ui/hint";
+import { TruncatedText } from "~/components/ui/truncated-text";
 import { Input } from "~/components/ui/input";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { SelectMenu } from "~/components/ui/select-menu";
@@ -415,9 +416,9 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                   const wireSubs = option?.subs.filter((sub) => sub.wire) ?? [];
                                   return (
                                     <div className="mb-1" key={port.name}>
-                                      <p className="text-muted-foreground/70 text-3xs truncate">
+                                      <TruncatedText className="text-muted-foreground/70 text-3xs block truncate">
                                         {port.name}
-                                      </p>
+                                      </TruncatedText>
                                       <WidgetField
                                         choices={choices}
                                         name={port.name}
@@ -440,9 +441,9 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                             .filter((sub) => !sub.wire)
                                             .map((sub) => (
                                               <div className="mb-1" key={sub.name}>
-                                                <p className="text-muted-foreground/70 text-3xs truncate">
+                                                <TruncatedText className="text-muted-foreground/70 text-3xs block truncate">
                                                   {sub.name}
-                                                </p>
+                                                </TruncatedText>
                                                 <WidgetField
                                                   choices={sub.choices}
                                                   name={`${port.name}.${sub.name}`}

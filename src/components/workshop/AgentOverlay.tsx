@@ -146,7 +146,7 @@ export function AgentOverlay({
       {/* Header */}
       <div className="border-border flex items-center gap-2 border-b px-4 py-3">
         <span className="text-2xs u-gradient-brand flex size-6 items-center justify-center rounded-full font-bold text-white">
-          <Icon className="text-white" name="bot" size={13} />
+          <Icon className="text-white" name="bot" size={16} />
         </span>
         <div className="flex-1">
           <h3 className="text-ink u-title">创作指挥 Agent</h3>
@@ -159,7 +159,7 @@ export function AgentOverlay({
           size="icon-xs"
           variant="ghost"
         >
-          <Icon data-icon="inline-start" name="x" size={14} />
+          <Icon data-icon="inline-start" name="x" size={16} />
         </Button>
       </div>
 
@@ -167,7 +167,7 @@ export function AgentOverlay({
       {toolRuns.length > 0 && (
         <div className="border-border bg-bg/60 max-h-28 shrink-0 overflow-y-auto border-b px-4 py-2">
           <div className="text-muted-foreground text-3xs mb-1.5 flex items-center gap-1.5 font-medium">
-            <Icon className="inline" name="loader" size={11} />
+            <Icon className="inline" name="loader" size={16} />
             工作过程
           </div>
           <div className="flex-col gap-1">
@@ -312,7 +312,7 @@ export function AgentOverlay({
           {busy ? (
             <Spinner className="size-3.5" />
           ) : (
-            <Icon data-icon="inline-start" name="arrowup" size={14} />
+            <Icon data-icon="inline-start" name="arrowup" size={16} />
           )}
         </Button>
       </div>
@@ -358,7 +358,7 @@ export function AgentFab({
         onClick={onOpen}
         style={{ right: offset.right, bottom: offset.bottom }}
       >
-        <Icon data-icon="inline-start" name="bot" size={18} />
+        <Icon data-icon="inline-start" name="bot" size={16} />
       </Button>
     </Hint>
   );

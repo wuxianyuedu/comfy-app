@@ -89,7 +89,31 @@ describe("Hint", () => {
      * 与 `accessibleName` 抢同一个默认值。 */
     const button = screen.getByRole("button", { name: "保存" });
     expect(button).toBeDisabled();
-    expect(button.closest("span.inline-flex")).not.toBeNull();
+    /* 锚点是 `display: contents`：它是把 trigger 挪出来的一层壳，**不占盒子**
+       （换成 inline-flex 会在按钮里多出一份宽度，图标按钮的 padding / gap 全对不上，
+       ISSUE #6171）。 */
+    const anchor = button.closest("span");
+    expect(anchor).not.toBeNull();
+    expect(anchor!.className).toContain("contents");
+    expect(anchor!.className).not.toContain("inline-flex");
+  });
+
+  it("wrapBox 档：锚点换成 inline-flex，子节点的布局类才落得到盒子上（#6171）", () => {
+    render(
+      wrap(
+        <Hint label="稍后重试" wrap wrapBox>
+          <Button className="w-full">生成</Button>
+        </Hint>,
+      ),
+    );
+    /* `display: contents` 的锚点**不生成盒子** ⇒ 子节点的 `w-full` /
+       `flex-1 basis-0` 在它身上不生效，父容器把子节点当独立项各自排布
+       （实测：等分分格塌回内容宽，ISSUE #6171）。要拿宽度的子节点走这一档。 */
+    const button = screen.getByRole("button", { name: "生成" });
+    const anchor = button.closest("span");
+    expect(anchor).not.toBeNull();
+    expect(anchor!.className).toContain("inline-flex");
+    expect(anchor!.className).not.toContain("contents");
   });
 
   it("wrap + accessibleName：锚点与补名同时成立（禁用按钮也能有名字）", () => {

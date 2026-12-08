@@ -212,6 +212,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/selection-tone-uses.cjs --staged # 选中态形状**硬闸**：选中态前缀后不许跟 `bg-primary*`（选中用框不用品牌底）；`bg-primary/N` 存量按文件挂账、只减不增（见 03 §3.6.6）
 ✅ node scripts/gates/check-comfyui-port-contract.cjs # ComfyUI 端口口径一致性（见 launch-and-build §5）
 ✅ node scripts/gates/check-inline-style.cjs --staged # 视图层不得动态注入 <style>（见 03 §3.5）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-cn-lost-classes.cjs --staged # `cn()` 静默丢类**硬闸**：`<Button>` 的 `className` 里同维度写了两个档时，尾风合并按冲突组留一个、另一个消失（见 16 §16.2.3.3）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-code-duplication.cjs --staged # 跨文件重复块硬闸（见 12 §12.12）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
@@ -9875,6 +9876,58 @@ job 5m + 派发/排队余量 5m ⇒ 70m；不变式由 `tests/ci-ga-verdict-read
 单独改任何一处都会当场红。2 与 1 一样折成 `pull_request` build 的退码，**保护分支与 `ship` 仍认这条
 build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 
+**归属归户：一条 context 集合不等于「本跑的判决」（ISSUE #6240）**。上面的
+「只认 `cnb/api_trigger_ga_verdict/*` + 后写覆盖前写」漏了一件事：`pulls/{n}/commit-statuses`
+是**按 sha 分会话**的，而本 PR 的预合并 sha 集合里可能还躺着**另一笔**回调 ——
+#6237 现场（2026-12-07）：`sha=3a9b4242` 上那条 `conclusion=failure` 属于更早的时刻，
+本跑自己的 `pull_request` build 被 `cancel-in-progress` 换代，于是整条回读链在这一段
+窗口里把**别人的红读成了本 PR 的判决**（`--diagnose` 也只看得见那一格），而同一张 PR
+的评论里 `GA_LOG_RELAY_V1 run=47785554037 sha=6eae4fa7` 明写本分支 GA 已判绿。
+
+**归属链有两环，缺一不可**（实测 `list-pull-commit-statuses` 的 status 项**不带 `sha`
+字段**，只有 `state` / `context` / `description` / `target_url` 与时间戳）：
+
+| 环 | 从哪读 | 得到什么 |
+| -- | ------ | -------- |
+| ① `snOfTargetUrl()` | status 项的 `target_url`（就是那笔回调 build 的日志页 `…/build/logs/<sn>#001`） | 构建号 |
+| ② `readCallbackOwners()` | `build get-build-logs --event api_trigger_ga_verdict`（翻页，认出 sn → `sha`） | **那笔回调绑的预合并 sha** |
+
+有了 ② 才有 `belongsToOtherRun()`：**这条 status 对应的回调 build 绑的 sha ≠ 本跑的
+预合并 sha（`CNB_PULL_REQUEST_MERGE_SHA`）⇒ 不入账**。不入账与「没有」在判决上是同一档 ——
+本跑一份没有就继续等、到预算即 2，**不是 1**（别人的红没有资格替本 PR 下判决），
+也不打「错误日志怎么取」那句判红提示。
+
+三条边界：**证据取不到就不作恶**（本跑 sha 缺席 / 那笔 build 没 sha / 构建列表读不到 ⇒
+照旧入账，与改动前逐字同形）；**只读**（不发写请求、不改三态退码的含义）；**认过就缓存**
+（每 10s 一眼，不该每眼翻三页构建列表）。
+
+同一跑里仍是**后写覆盖前写**，但「同一跑」按流水线 id 判：换了代（`cancel-in-progress`
+之后）时旧代那条可能比新代晚写，跨代比时间会把新代的绿被旧代的红翻掉，所以换了代就
+**先到者为准**。
+
+回调 build 自己那一侧同批补一行日志身份读数（`target_check=bound|other-sha`）：
+`GA_CALLBACK_SHA` 与 `CNB_PULL_REQUEST_MERGE_SHA` 不同时明写 `other-sha` —— 但实测
+回调 build 上 `CNB_PULL_REQUEST_MERGE_SHA` 为空（`target=unbound`），所以**归属只能靠
+①②这条链**，不能指望那行日志替它作证。那行只加日志，三态与 `GA_VERDICT` 折叠一字未动。
+
+**归属链第一环读的是「定向查」不是列表**（ISSUE #6218）：`readCallbackOwners()` 拿到 sn 之后
+先按构建号问一笔（`build get-build-logs --sn <构建号>`，应答就一条记录、字段与列表档逐字同形），
+翻列表退回**只兜底**。原因不是性能，是**覆盖**：每条 PR 都派发、列表按创建时间倒序，笔数上来
+之后一条老 PR 的回调会被别的 PR 的回调挤出那三页，而「证据取不到 ⇒ 照旧入账」那条安全边际
+届时会把一条**别人的旧判决**记成本跑的结论 —— 判据在最该生效的那一格上反而失效。定向查按
+`target_url` 里那串 sn 去问，只碰这一张 PR 的回调，与时序无关。两条边界照旧：认不出（没答 /
+解析不出 / 没这条记录）⇒ 回空串并退回翻页；异常就地折成空串（平台抖动不许把一条本来等得到
+的跑判红）。判据在 `tests/ci-ga-verdict-readout.test.ts` 的 #6218 三组（定向查命中即止 /
+没答才翻页 / 坏掉不抛）。
+
+**同一格日志那行 `target_check` 分成五档**（同一单）：它原先只有
+`bound|other-sha|unbound`，而 `unbound` 把「平台没给」与「派发没带」混成了一个读数 ——
+这一档跑在 `api_trigger*` 事件上、平台**不注入** `CNB_PULL_REQUEST_*`（连
+`CNB_PULL_REQUEST` 都缺席），所以 `CNB_PULL_REQUEST_MERGE_SHA` 恒为空，光看它分不出这两种。
+能分开的只有**本 build 自己的绑定 sha**（`GA_CALLBACK_SHA`，即派发请求体的 `sha`）：
+`no-sha`（两边都空）/ `unbound`（派发侧没带）/ `merge-env-absent`（平台形态）/
+`other-sha` / `bound`。前两种要查派发侧，第三种不必再查；归属正主仍是①②那条链。
+
 **「陪着 GA 挂」这一格治的不是预算长度**（#5807 的一次往返，两次都要读懂）：
 
 - 试过的一版：把预算压到 **30m**（派发者口径「PR 的 GA 回调上限改为 30 分钟」），
@@ -10844,6 +10897,14 @@ worktree、不动工作区与暂存区、不写任何 ref），把这一簇登�
 `tests/ship-exec.test.ts`（执行器分流）与 `tests/ship.test.ts`（三态分类与
 HEAD 回读）钉住这一形。
 
+**受控执行器必须把 `--message=` 之外的旗标一并透传（ISSUE #6328）。** 分流那一层此前只
+从 argv 里摘出 `--message=` 交给 `run-commit.mjs`，执行器再重建 `git commit --message=<msg>`
+—— `--rerun-ci` 的 `--allow-empty` 在两跳之间被丢掉，干净工作树上的 `git commit` 自然退 1；
+钩子明明全过、HEAD 却没前进，ship 把这次「没 allow」读成「提交被门槛拦下」，让人去修一条
+并不存在的红。现在其它旗标走 `SHIP_COMMIT_EXTRA_ARGS_B64`（与消息同一 B64 形状）原样带给
+执行器，非法形状按空数组收；`--allow-empty` 透传后仍**不绕过钩子**（钩子退 1 照样
+`gate_failed`）。正反用例在 `tests/ship-commit-helper.test.ts` 与 `tests/ship-exec.test.ts`。
+
 **`--add` 是封闭暂存面：点名之外不许有「顺便」进提交的文件**（ISSUE #3597）。
 `--add <路径>` 的语义是「这一笔的提交面 = 我点名的这些」，但 `git commit` 吃的是**整个
 index** —— 两步之间没有收口时，任何在调用 ship **之前**就已经暂存的文件都会随本次提交
@@ -11586,13 +11647,21 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
    不自动登记 `KNOWN_FAILED_FILES`、不自动改判据 —— 那是判断，判据只保证**事实**
    这一半可复算。临时 worktree 建在系统临时目录、跑完即删（`--keep` 保留人工排查）。
 
-   **并行 worktree 的落点口径**（ISSUE #2935 / AGENTS 硬规则 30）：`git worktree add`
-   的目标路径只有两个合法落点 —— 仓内 `.worktrees/`（已入 `.gitignore`，检出内容
-   不进库）或系统临时目录（`mkdtempSync(join(tmpdir(), …))`，本节的 `base-check.mjs`
-   与 `tests/helpers/probe-worktree.ts` 就是后者）。**唯独不许落 `.git/` 下**：
-   Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，落进去的检出里 DOM 档用例
-   在模块加载期就被 deny（报错是 "Cannot find module" 族，指不到真实原因）；且 `.git/`
-   是 git 自己的簿记目录，不是放工作树的地方。契约判据
+   **并行 worktree 的落点口径**（ISSUE #2935 / #6261 / AGENTS 硬规则 30）：
+   `git worktree add` 分两类 —— **功能 worktree**（为某张单并行开发的那一份）统一落
+   仓内 `.worktrees/<名>`（已入 `.gitignore`，检出内容不进库），不再用系统临时目录；
+   **自动化探针的一次性快照**（`scripts/gates/base-check.mjs`、
+   `tests/helpers/probe-worktree.ts`）仍可落系统临时目录
+   （`mkdtempSync(join(tmpdir(), …))`），它们各有「跑完即删 / `--keep` 保留」的生命周期。
+   **清理是完成条件**：PR 合并 / 关闭 / 放弃后，当次从主检出执行
+   `pnpm worktree:remove .worktrees/<名>`（先摘 `node_modules` 链接，再
+   `git worktree remove`）→ `git worktree prune`；顺序必须**先摘 worktree、再删分支** ——
+   分支被另一棵 worktree 检出时 `git branch -D` 会失败，`pnpm ship --clean-branch`
+   那一跳也一样。建树入口 `pnpm worktree:add` 已只收 `.worktrees/` 下的落点
+   （ISSUE #6261）；系统临时目录只留给不经该入口的自动化探针。
+   **禁止落 `.git/` 下**：Vite/vitest 的 `server.fs.deny` 默认含 `**/.git/**`，
+   落进去的检出里 DOM 档用例在模块加载期就被 deny（报错是 "Cannot find module" 族，
+   指不到真实原因）；且 `.git/` 是 git 自己的簿记目录，不是放工作树的地方。契约判据
    `tests/worktree-location.test.ts` 扫全仓调用点守着这条（正/负控在场）。
 
    **worktree 里也不许放指向主检出的 junction / symlink**（ISSUE #4058 现场）：为省一次
@@ -13245,6 +13314,28 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
   判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由
   主模块递进去 —— 不复制第二份实现（§12.18）。
+- **身份链的两半都要有执行者：读者侧收紧 ⇒ 写者侧不能沉默（ISSUE #6124）**：#6091 把读者
+  侧的判据收紧成「marker 的 `sha=` 认不出就不算这一跑落地」，但**写者侧当时一声不响** ——
+  按需档连续六次搬运全部落地、marker 全是 `sha=`（空串），读者看到的是「派发后没有新 relay
+  落地」。两处对不上：
+  **① GA 侧取值面**。`pr-gate.yml` 那一格的两枚 `GA_LOG_SCOPE` / `GA_LOG_RUN_ID` 过去写
+  `github.event.inputs.*`。`event.inputs` 这个键**只在 `workflow_dispatch` 上存在**，在
+  `repository_dispatch` / `push` 上求值即被 GitHub 判 `Unrecognized named-value`、整个
+  workflow 校验不过 —— 而本文件不合法 = 镜像仓里 pr-gate 根本不存在，CNB 侧只看自己的
+  流水线，**一点红都不会出现**（这正是 #6091 那批「送了也没兑现」的现场读数能成立的原因）。
+  现在这两枚一律走 `inputs.*`：两种事件下都能求值，也是 `workflow_dispatch` 的规范取值面
+  （`event.inputs` 已被 GitHub 标为不推荐）。同一格里的 `CNB_PULL_REQUEST_IID` /
+  `CNB_PULL_REQUEST_MERGE_SHA` **仍按事件分形态** —— 它们在自动档上读的是 `client_payload`，
+  不是同一件事（#3998 的口径一字未改）。
+  **② 写者侧要念出来**。`ci-ga-logs-relay.mjs` 把身份判据收成 `relayIdentitySha` 一处
+  （只认 7~40 位十六进制；认不出的**照旧**写空串，读者侧判据一字不动），新增
+  `relayIdentityReadout` 在**搬运之前**打一行：有身份念 `run <id> · sha <短 sha>`，没有身份
+  明说「本跑没有身份」并点名三处取值口（自动档 `client_payload.cnb_merge_sha` / 按需档
+  `GA_LOG_MERGE_SHA` / 本机 `--env`）。它**只念、不改三态** —— 身份缺席不构成「没判过」，
+  日志正文照样搬进 CNB，缺的只是归因能力。
+  判据 `tests/ci-ga-logs-relay.test.ts` ⑪ 组（归一化 / 读数两态 / marker 仍留空串 / 端到端
+  不改三态）+ `tests/no-platform-ci-config.test.ts` 的 #3667 那一格（钉 `inputs.*`，且
+  relay step 的 env 里不许再出现 `github.event.inputs`）。
 - 台面直接念出：run id + URL、失败 job 名、失败 step 名、该 step 的**全部** `##[error]` 注解、
   失败 step 的原始日志窗口（head 20 + tail 120，带 `[head]` / `[tail]` 标记并写明省略行数）、
   以及**一行结论**（环境侧 / 内容判据 / 混合 / 未判定 —— 按失败 step / job 名归类，不发明第二套判定）。

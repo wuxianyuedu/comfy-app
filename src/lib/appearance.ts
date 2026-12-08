@@ -33,8 +33,19 @@ export const APPEARANCE_STORAGE_KEY = "comfyapp:appearance-v1";
  * 侧栏品牌图 —— 与主题 / 字体同属「外观」，但它的字节是 data URL（可能很大），
  * 不能塞进 `comfyapp:appearance-v1` 那份 JSON 里连坐：一张图写失败不该把圆角、
  * 字体一起带走。键名沿用 #4814 引入时的那颗，老用户已换的图照旧读得回来。
+ *
+ * 内置图换成**应用图标本身**（ISSUE #6346）：左上角那个方框里以前躺的是一张
+ * 带 `COMFY` 字样的宽扁字标，与应用在任务栏 / 托盘 / 安装包上的图标是两个东西 ——
+ * 用户找不到「哪个才是这个应用」。现在那份字节取自 `src-tauri/icons/icon.png`
+ * 的 128px 下采样（`public/app-icon.png`），与壳图标同源、不为侧栏单独画第二份。
+ * 为什么不直接引用 `src-tauri/icons/icon.png`：那棵树不进 web 产物
+ * （`bundle.resources` 只装 `static/`，页面的静态资源只认 `public/`），
+ * 运行期取不到。为什么不退化成 `next build` 前从 `src-tauri` 现拷一遍：
+ * `output: "standalone"` 下 `public/` 的同步发生在 standalone 根，现拷的那一份
+ * 落不进 `.next/static`，本地 dev 有图、桌包里没有 —— 静默的「只有打包后看不出来」。
+ * 尺寸 128 是两档共用的上限：折叠轨 32px 下 4x 清晰，展开态最宽不到 128。
  */
-export const DEFAULT_BRAND_LOGO = "/brand-logo.svg";
+export const DEFAULT_BRAND_LOGO = "/app-icon.png";
 export const BRAND_LOGO_STORAGE_KEY = "sidebar-brand-logo";
 
 /** 读当前品牌图；没换过 / 读失败都回内置图。 */

@@ -1,7 +1,8 @@
 # 开发期环境体检：`pnpm doctor:env`
 
 > 回答一句话：**我这个检出全不全、能不能直接开工。**
-> 用法：`pnpm doctor:env`（只读）/ `pnpm doctor:env --json`（机器读）/ `pnpm doctor:env --fix`。
+> 用法：`pnpm doctor:env`（只读）/ `pnpm --silent doctor:env --json`（机器读；`--json` 会自动关掉 `>>>` 回显，pnpm 的 `$ node …` banner 要靠 `--silent`）/ `pnpm doctor:env --fix`。
+> 直接入口：`node scripts/doctor/doctor.mjs --json` 也只输出一份 JSON。
 > `pnpm run doctor` 是保留的兼容别名。**裸 `pnpm doctor` 是 pnpm 内建的安装环境诊断，不会运行本项目体检**（ISSUE #5899）。
 > Windows 双击：`tools\start\doctor.ps1`（`-Fix` 等价 `--fix`）。
 
@@ -67,6 +68,14 @@
 **一次也不跑 `pnpm install`**：硬规则 9 —— dev server 在跑时安装，`@libsql/win32-x64-msvc`
 那类原生件会被活进程锁住，EPERM 连锁失败并拖垮后续每条 pnpm 命令。装不装、什么时候装由人决定，
 doctor 只把「要不要装」念出来（并提醒先 `pnpm deps:guard`）。
+
+**另有两件必须显式点名**（#6279，默认 `--fix` 不碰）：
+
+4. `--fix-index`：跑 `pnpm agent:index --init` 建检索索引；
+5. `--fix-db`：只在「迁移账本量到了、且少于 `drizzle/` 文件数」时跑 `pnpm db:migrate`
+   （**不跑 `db:push` / `db:backup`**；账本读不到就不自动迁移）。
+
+两者都可加 `--dry-run`：只打印将要执行的命令与迁移读数，不调用子进程。改本地库 / 索引仍由人点名。
 
 ## 5. 边界（它不是什么）
 

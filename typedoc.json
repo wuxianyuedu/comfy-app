@@ -8,20 +8,19 @@
     "scripts/db/db-backup-core.mjs"
   ],
   "out": "docs/api",
-  "exclude": [
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "**/node_modules/**",
-    "**/workflows/**"
-  ],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx", "**/node_modules/**", "**/workflows/**"],
   "excludePrivate": true,
   "excludeProtected": true,
   "excludeInternal": true,
   "readme": "none",
   "searchInComments": true,
+  "intentionallyNotExported": ["CpuTimesLike", "OnlineCopyOrigin", "OnlineCopyResult", "ZipEntry"],
   "externalSymbolLinkMappings": {
     "@types/node": {
       "\"child_process\".spawn": "#"
+    },
+    "Comfy-APP-T3": {
+      "NETWORK_ERROR_TRANSLATIONS": "#"
     }
   }
 }

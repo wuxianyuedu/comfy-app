@@ -16,9 +16,18 @@ vi.mock("~/lib/core/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+/* 磁盘当前内容对比（#6314）走只读的 reimportFromSource；这里只覆盖它，其余导出原样转给真实模块。 */
+const reimportMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/comfyui/importSource", async (importOriginal) => {
+  const mod = await importOriginal<typeof ImportSourceModule>();
+  return { ...mod, reimportFromSource: reimportMock };
+});
+
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
+import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
+import type * as ImportSourceModule from "~/lib/comfyui/importSource";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -87,6 +96,8 @@ describe("workflow.diff 同名变体", () => {
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();
+    expect(result.fileDiff?.identical).toBe(false);
+    expect(result.fileDiff?.hunks.length).toBeGreaterThan(0);
   });
 
   it("只剩另一条同来源的磁盘行 → variants 为空、target/diff 为空（#5682）", async () => {
@@ -155,5 +166,53 @@ describe("workflow.diff 同名变体", () => {
     await expect(caller().diff({ id: "wf-disk", targetId: "nope" })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
+  });
+});
+
+describe("workflow.diff 磁盘当前内容对比（#6314）", () => {
+  beforeEach(() => {
+    reimportMock.mockReset();
+  });
+
+  it("磁盘行 + 哨兵目标：用只读 reimportFromSource 取磁盘当前内容，diff 快照 vs 磁盘", async () => {
+    const RAW_NEW = { nodes: [{ id: "n1" }, { id: "n2" }, { id: "n9" }] };
+    reimportMock.mockResolvedValueOnce({
+      update: {
+        rawJson: RAW_NEW,
+        positions: null,
+        paramMap: null,
+        taskType: "T2I",
+        sourceChecksum: "new",
+        sourceMtime: 999,
+      },
+    });
+    const result = await caller().diff({ id: "wf-disk", targetId: DISK_CURRENT_TARGET_ID });
+    expect(result.target?.id).toBe(DISK_CURRENT_TARGET_ID);
+    expect(result.diskNote).toBeNull();
+    /* 库里快照 RAW_DISK = [n1,n2] vs 磁盘 [n1,n2,n9] → 新增 n9。 */
+    expect(result.diff?.added.map((n) => n.id)).toEqual(["n9"]);
+    expect(reimportMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("磁盘文件已丢失 → diskNote 说明、diff 为空、不抛", async () => {
+    reimportMock.mockResolvedValueOnce({ missing: true });
+    const result = await caller().diff({ id: "wf-disk", targetId: DISK_CURRENT_TARGET_ID });
+    expect(result.diff).toBeNull();
+    expect(result.diskNote).toContain("磁盘文件已丢失");
+    expect(result.target?.id).toBe(DISK_CURRENT_TARGET_ID);
+  });
+
+  it("磁盘其实与库一致（旗标过期）→ diskNote 说明、diff 为空", async () => {
+    reimportMock.mockResolvedValueOnce({ unchanged: true });
+    const result = await caller().diff({ id: "wf-disk", targetId: DISK_CURRENT_TARGET_ID });
+    expect(result.diff).toBeNull();
+    expect(result.diskNote).toContain("一致");
+  });
+
+  it("非磁盘行（官方）用哨兵目标 → BAD_REQUEST", async () => {
+    await expect(
+      caller().diff({ id: "wf-official", targetId: DISK_CURRENT_TARGET_ID }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(reimportMock).not.toHaveBeenCalled();
   });
 });

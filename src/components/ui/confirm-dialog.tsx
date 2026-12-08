@@ -51,9 +51,9 @@ export type ConfirmDialogProps = {
   title: string;
 };
 
-const ICON_WARN = <TriangleAlert size={22} strokeWidth={1.8} />;
+const ICON_WARN = <TriangleAlert size={24} />;
 
-const ICON_INFO = <Info size={22} strokeWidth={1.8} />;
+const ICON_INFO = <Info size={24} />;
 
 export function ConfirmDialog({
   open,
@@ -134,7 +134,7 @@ export function ConfirmDialog({
               {accentIcon}
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-ink text-[15px] leading-tight font-semibold" id={titleId}>
+              <h2 className="text-ink text-sm leading-tight font-semibold" id={titleId}>
                 {title}
               </h2>
               {Boolean(description) && (

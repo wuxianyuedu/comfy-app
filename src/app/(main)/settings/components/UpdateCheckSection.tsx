@@ -20,11 +20,12 @@ import { DataLocationBadge } from "~/components/data-location/DataLocationBadge"
 
 export function UpdateCheckSection() {
   const updateCheckEnabled = useUpdateCheckStore((s) => s.enabled);
+  const checked = useUpdateCheckStore((s) => s.checked);
   const dirty = useUpdateCheckStore((s) => s.dirty);
   const checking = useUpdateCheckStore((s) => s.checking);
   const [manualStatus, setManualStatus] = useState<string | null>(null);
   const handleManualCheck = async () => {
-    setManualStatus("检测中…");
+    setManualStatus(null);
     const impl = useUpdateCheckStore.getState().manualImpl;
     if (!impl) {
       setManualStatus("检测服务未注册：当前可能是开发模式，或桌面壳未启动；请在桌面壳内重试。");
@@ -35,9 +36,21 @@ export function UpdateCheckSection() {
       setManualStatus("检测服务尚未建立基线或请求失败；稍后重试一次。");
       return;
     }
-    const st = useUpdateCheckStore.getState();
-    setManualStatus(st.dirty ? "存在需重启的改动" : "未检测到需重启的改动");
+    /* 成功结果由 store 的 checked / dirty 表达；这里不再另存一份，避免它
+     * 长期盖住「已关闭运行期检测」等状态（#6116）。 */
   };
+
+  /* 三态 + 关开关一档（#6116）：没查过 ≠ 查过且没问题。 */
+  const status = updateCheckEnabled
+    ? (manualStatus ??
+      (checking
+        ? "检测中…"
+        : checked
+          ? dirty
+            ? "存在需重启的改动"
+            : "未检测到需重启的改动"
+          : "尚未检测"))
+    : "已关闭运行期检测";
 
   return (
     <SettingsCard title="本地更新检测" titleExtra={<DataLocationBadge id="update-check" />}>
@@ -62,7 +75,7 @@ export function UpdateCheckSection() {
       </div>
       <div className={`${SETTINGS_ROW_CLASS} mb-3 flex flex-wrap items-center gap-3 text-sm`}>
         <Button
-          className="text-primary items-center gap-1.5 px-1 font-medium"
+          className="text-primary-strong items-center gap-1.5 px-1 font-medium"
           disabled={checking}
           onClick={() => {
             void handleManualCheck();
@@ -73,9 +86,7 @@ export function UpdateCheckSection() {
           {checking ? <Spinner /> : <RefreshCw data-icon="inline-start" size={20} />}
           立即检测本地更新
         </Button>
-        <span className="text-muted-foreground text-xs">
-          {manualStatus ?? (dirty ? "存在需重启的改动" : "未检测到需重启的改动")}
-        </span>
+        <span className="text-muted-foreground text-xs">{status}</span>
       </div>
     </SettingsCard>
   );

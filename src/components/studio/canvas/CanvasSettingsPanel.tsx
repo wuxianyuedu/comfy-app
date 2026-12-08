@@ -1,9 +1,12 @@
 "use client";
+
 /* ── 画布设置面板（右侧抽屉，宽 340px） ──
  * 由 <CanvasSettingsButton> 打开；按 Esc、点遮罩或点 × 都会关闭。
  * 状态经 props 传入（settings / update / reset），本组件不持有存储 ——
  * 唯一事实源在 `hooks/use-canvas-settings.ts`。
  */
+import { Settings, X } from "lucide-react";
+
 import type { ReactNode } from "react";
 
 import { fixed } from "~/lib/number-format";
@@ -54,10 +57,8 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
         {/* Header bar */}
         <div className="border-border-strong flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="text-[15px]">
-              ⚙
-            </span>
-            <span className="text-ink-bright truncate text-[12.5px] font-semibold tracking-wide">
+            <Settings aria-hidden className="size-4" />
+            <span className="text-ink-bright truncate text-xs font-semibold tracking-wide">
               画布设置
             </span>
             <Badge className="font-mono" size="pill-sm" tone="neutral">
@@ -71,7 +72,7 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
             size="icon-xs"
             variant="outline"
           >
-            ✕
+            <X aria-hidden className="size-4" data-icon="inline-start" />
           </Button>
         </div>
 
@@ -265,7 +266,7 @@ function SliderRow({
 }) {
   return (
     <FieldLabel className="block">
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[11.5px]">
+      <div className="text-2xs mb-1 flex items-baseline justify-between gap-2">
         <Hint label={tooltip}>
           <span className="text-ink-soft">{label}</span>
         </Hint>
@@ -288,7 +289,7 @@ function ToggleRow({
   value: boolean;
 }) {
   return (
-    <FieldLabel className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px]">
+    <FieldLabel className="text-2xs flex cursor-pointer items-center justify-between gap-2">
       <Hint label={tooltip}>
         <span className="text-ink-soft">{label}</span>
       </Hint>

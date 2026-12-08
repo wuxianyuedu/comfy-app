@@ -139,4 +139,15 @@ describe("QueueFloatingPanel", () => {
     expect(root?.className).toContain("z-canvas-max");
     expect(root?.className).not.toContain("z-toast");
   });
+
+  it("入口可拖动摆位（#6290）：根节点带拖动手柄形态", () => {
+    const { container } = renderPanel(view());
+    const root = container.firstElementChild;
+    // useDraggablePosition 的落点走内联 style（right/bottom），不再写死 right-4 bottom-10。
+    expect(root?.className).toContain("cursor-grab");
+    expect(root?.className).toContain("touch-none");
+    expect(root?.className).toContain("fixed");
+    expect(container.innerHTML).not.toContain("right-4");
+    expect(container.innerHTML).not.toContain("bottom-10");
+  });
 });

@@ -32,7 +32,17 @@ export const ACCESSORY_PRESETS: ReadonlyArray<AccessoryPreset> = [
   ...accessoryPresetsProp,
 ];
 
-export const ACCESSORY_CATEGORIES = ["发饰", "面饰", "颈饰", "手饰", "腰饰", "道具"] as const;
+/** 分类键从数据 `tags[0]` 派生，不手写常量：新增预设自动获得 chip，不会漏分类。 */
+export const ACCESSORY_CATEGORIES: ReadonlyArray<string> = [
+  ...new Set(
+    ACCESSORY_PRESETS.map((preset) => preset.tags[0] ?? "").filter((category) => category !== ""),
+  ),
+];
+
+/** 装饰分类键：`tags[0]`，每个预设都落在一枚 chip 下。 */
+export function accessoryCategoryOf(preset: ResearchPreset): string {
+  return preset.tags[0] ?? "";
+}
 
 export function findAccessoryPreset(id: string): AccessoryPreset | null {
   return ACCESSORY_PRESETS.find((preset) => preset.id === id) ?? null;

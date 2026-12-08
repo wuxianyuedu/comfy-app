@@ -294,7 +294,7 @@ export async function processCommandLine(pid) {
  *  动作完全相反。这里再加一层：**跑的是本仓库的应用服务脚本或 next CLI**。
  *
  *  形状来自实测的链路：编排器起服务是 `pnpm dev -p N -H 127.0.0.1`
- *  接着 node 起 scripts/dev.mjs，再由它经 pnpm exec 起 next dev --turbo
+ *  接着 node 起 scripts/dev.mjs，再由它经 pnpm exec 起 next dev --turbopack
  *  → `node …/next/dist/bin/next dev` → `next-server`。端口上的监听者可能是其中
  *  任意一层，因此三种形状都认（都要求命令行含检出根路径）。
  *  @param {string} cmdline @param {string} [root] @returns {boolean} */
@@ -313,7 +313,7 @@ export function isAppDevServerCmdline(cmdline, root = process.cwd()) {
     return true;
   }
   /* Windows 的命令行会把脚本路径整个加引号：node 起 next 的 JS bin 时是
-   * `node "…\bin\next" dev --turbo`——`next` 与 `dev` 之间隔了一个收尾引号。
+   * `node "…\bin\next" dev --turbopack`——`next` 与 `dev` 之间隔了一个收尾引号。
    * 此前 `\s+` 前不容许引号，这一最常见形态被卡在正则外（ISSUE #4552：端口被
    * 裸 next dev 占着、`pnpm dev` 报 EADDRINUSE，归属读数却报「无实例」）。
    * `["']?` 容许这个收尾引号；`dev|start` 后仍要 `\b`，`next devtools` /

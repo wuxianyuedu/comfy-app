@@ -33,6 +33,7 @@ import { DataLocationBadge } from "~/components/data-location/DataLocationBadge"
 import { cn } from "~/lib/utils";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
+import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
 import { ContractFormPreview } from "./ContractFormPreview";
 import { ContractHistoryControls } from "./ContractHistoryControls";
@@ -55,10 +56,13 @@ function LabelWithId({ label, id }: { id: string; label: string }) {
 export function ModeContractEditorView({
   controller,
   usage,
+  usageError = null,
 }: {
   controller: ModeContractEditorController;
   /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
   usage: ReadonlyMap<string, ModeUsage>;
+  /** 使用量读数失败（#6096）：非 null 时那一行显示「读取失败」而非折算出的 0。 */
+  usageError?: string | null;
 }) {
   const { mode, draft, stored } = controller;
   /* 开发检出才画「交回代码库」（ISSUE #5879）：判据来自探活那条通道
@@ -79,14 +83,16 @@ export function ModeContractEditorView({
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-        {/* 左栏：分类树（自己的滚动条，不推正文）。 */}
-        <nav
-          aria-label="模式契约导航"
-          className="border-border-subtle bg-surface-1/60 custom-scrollbar w-56 shrink-0 overflow-y-auto rounded-xl border p-3"
+        {/* 左栏：分类树（自己的滚动条，不推正文）。
+            外壳与模型适配屏同一份 `SideNavShell`（#6108）。 */}
+        <SideNavShell
+          heading={
+            /* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
+                后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */
+            <SectionLabel>选择要配置的模式</SectionLabel>
+          }
+          label="模式契约导航"
         >
-          {/* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
-              后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */}
-          <SectionLabel>选择要配置的模式</SectionLabel>
           <ModeContractModeNav
             activeMode={mode}
             onBatchApply={(modes) => {
@@ -102,7 +108,7 @@ export function ModeContractEditorView({
             unsavedMode={controller.dirty ? mode : null}
             usage={usage}
           />
-        </nav>
+        </SideNavShell>
 
         {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
         <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
@@ -113,6 +119,7 @@ export function ModeContractEditorView({
               controller={controller}
               draft={draft}
               usage={usage.get(draft.mode)}
+              usageError={usageError}
             />
           ) : (
             <p className="text-muted-foreground pt-2 text-sm">
@@ -138,6 +145,7 @@ function ModeContractDraftPanel({
   controller,
   draft,
   usage,
+  usageError = null,
 }: {
   /** 检出身份（`null` = 分发产物）：只决定开发期那一块画不画。 */
   appRuntime: AppRuntime;
@@ -145,6 +153,8 @@ function ModeContractDraftPanel({
   controller: ModeContractEditorController;
   draft: ModeContract;
   usage: ModeUsage | undefined;
+  /** 使用量读数失败（#6096）：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
+  usageError?: string | null;
 }) {
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
@@ -181,12 +191,12 @@ function ModeContractDraftPanel({
       <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-ink-bright text-base font-semibold">
+            <h2 className="text-ink-bright text-base font-semibold">
               {contractModeLabel(draft.mode)} 的统一对外参数
               <span className="text-muted-foreground/70 text-2xs ml-1.5 font-mono">
                 {draft.mode}
               </span>
-            </h4>
+            </h2>
             <Badge size="pill-md" tone={customized ? "warning" : "success"}>
               {customized ? "已改" : "默认"}
             </Badge>
@@ -197,7 +207,9 @@ function ModeContractDraftPanel({
         </div>
         <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
           <span className="tabular-nums">
-            {usage?.workflows ?? 0} 条工作流 · {usage?.models ?? 0} 个适配器
+            {usageError === null
+              ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
+              : /* 折算出的 0 在 error 档不再出现（#6096）。 */ "使用量读取失败"}
           </span>
         </div>
       </div>
