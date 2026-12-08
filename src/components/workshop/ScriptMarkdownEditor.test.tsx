@@ -91,3 +91,15 @@ describe("ScriptMarkdownEditor 空态占位（#6284）", () => {
     expect(placeholder).toBe("# 剧本标题\n\n## 第一场\n\n（在此处编写完整剧本……）");
   });
 });
+
+describe("ScriptMarkdownEditor 页脚为右下角 Agent 悬浮球让位（#6285）", () => {
+  it("「保存」所在页脚右侧预留 ≥ FAB 占位（pr-16/20/24），不被悬浮球盖住", () => {
+    render(<Harness initial="" />);
+    const save = screen.getByRole("button", { name: "保存" });
+    const footer = save.closest("footer");
+    expect(footer, "保存按钮应在页脚内").not.toBeNull();
+    const cls = footer?.className ?? "";
+    // FAB 默认 right-24 + size-10 ≈ 占右缘 64px；页脚右内距须 ≥ pr-16(64px) 才让得开。
+    expect(cls).toMatch(/pr-(16|20|24|28|32)/);
+  });
+});
