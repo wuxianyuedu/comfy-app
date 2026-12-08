@@ -60,28 +60,34 @@ import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
  * 所以折叠态把它**绝对定位**到按钮中心（absolute + left-1/2 + translate），图标回到按钮
  * 中心，与裸图标同列。
  * 尺寸两档都取 size-7（28px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
- * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。28px 的胶片居中在 32px 的按钮里，
- * 左右各让出 2px —— 左缘那 2px 留给「当前页」粗竖线（`data-active:before`，见 `ui/sidebar`
- * 的菜单按钮变体）：胶片不再铺满按钮把竖线整条盖住，收起时竖线照样看得见。
- * 悬停时那枚方形向右长 8px（w calc(100%+8px)）：胶片以按钮中心为锚，居中生长 4px，
- * 左缘那 2px 会被压住 —— 竖线因此由 `ui/sidebar` 那一档抬到胶片之上
- * （`group-data-[collapsible=icon]:before:z-10`），悬停时竖线也始终可读。
- * 选中框画在这块底上（`OPEN_TAB_ACTIVE_SHADOW_CLASS`），于是「框」与「底」是同一个视觉对象，
- * 拉宽时一起变宽。按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible
- * 并藏掉名称，免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
+ * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。28px 的胶片居中在 32px 的按钮里。
+ * 折叠档选中**只留这一枚胶片上的框**（`OPEN_TAB_ACTIVE_SHADOW_CLASS`）——一个状态一个形状
+ * 线索：框与会居中/悬停右扩的胶片同生同灭；按钮外层的 `data-active:shadow` 与左缘
+ * `::before` 竖线在这一档淡出（`COLLAPSED_SINGLE_SELECTION_CUE_CLASS`），否则 32px 里会叠出
+ * 外 32px 框 + 内 28px 框 + 竖线 + 焦点环四层紫（#6282）。未打开页签的项没有这枚胶片，
+ * 仍由 `ui/sidebar` 基类的框 + 竖线承担，线索不丢。
+ * 按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible 并藏掉名称，
+ * 免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
   "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
 
 /* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
  * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`
  * 整个盖掉，只剩左缘一条 —— 就是这单的现场）。把框挂到底上，它与底同生同灭、
- * 悬停拉宽时一起变宽。
+ * 悬停拉宽时一起变宽。#6282 起同时**撤掉按钮外层那圈框与左竖线**，避免两圈紫框
+ * 与竖线在 32px 内叠出；未打开页签的项不走这一档，仍用基类的框 + 竖线。
  * 选择器的两处讲究都是实测出来的：①要用 `data-[active]:`，裸的 `[data-active]:`
  * 会被编译成 `:is(data-active)`（把方括号当元素名，永不命中）；②`group-data-[…]:`
  * 要排在前面，这样折叠档这条才排到变体里 `data-active:shadow`（同一组、后出现者
  * 胜）之后，展开态继续由变体负责、这块底在展开态不画框。 */
 const OPEN_TAB_ACTIVE_SHADOW_CLASS =
   "group-data-[collapsible=icon]:data-[active]:shadow-[inset_0_0_0_1px_var(--color-selection-edge)]";
+
+/* 有打开态胶片的项在折叠档撤掉「按钮外层框 + 左缘竖线」，只留胶片上的那一圈
+ * （#6282）：两个修饰组都比基类 `data-active:*` 多一层 `.group[data-collapsible=icon]`，
+ * 优先级更高；`cn` 的变体不同也不会把基类字符串合掉（用例仍钉基类）。 */
+const COLLAPSED_SINGLE_SELECTION_CUE_CLASS =
+  "group-data-[collapsible=icon]:data-[active]:shadow-none group-data-[collapsible=icon]:before:opacity-0";
 
 /** 侧栏底部「项目」分组里列出的一条项目（只需 id + 展示名）。 */
 export type SidebarProject = {
@@ -190,6 +196,8 @@ function SidebarProjectsGroup({
                       "group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground",
                       /* #5059：折叠态打开项放开 overflow，让悬浮拉宽的胶片不被裁。 */
                       worksTab !== undefined && "group-data-[collapsible=icon]:overflow-visible",
+                      /* #6282：打开态项折叠档只留胶片框，撤外层框 + 左竖线。 */
+                      worksTab !== undefined && COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
                     )}
                     isActive={active === PROJECTS_ENTRY.id}
                     onClick={onShowAllProjects}
@@ -245,6 +253,8 @@ function SidebarProjectsGroup({
                            让悬浮拉宽的胶片不被裁；名称显式隐藏不漏出轨外。 */
                               openProjectTabs.length > 0 &&
                                 "group-data-[collapsible=icon]:overflow-visible",
+                              /* #6282：打开态项折叠档只留胶片框，撤外层框 + 左竖线。 */
+                              openProjectTabs.length > 0 && COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
                             )}
                             isActive={insideProject && project.id === activeProjectId}
                             onClick={() => {
@@ -271,8 +281,15 @@ function SidebarProjectsGroup({
                               <span
                                 className={cn(
                                   OPEN_TAB_GLYPH_CLASS,
-                                  insideProject && project.id === activeProjectId && "shadow-none",
+                                  /* #6282：项目行的选中框也移到胶片上（与全局导航项同款），撤掉原先的 `shadow-none` —— 外层框已由上一行在折叠档取消。 */
+                                  insideProject &&
+                                    project.id === activeProjectId &&
+                                    OPEN_TAB_ACTIVE_SHADOW_CLASS,
                                 )}
+                                /* 同为按钮不转发的选中态：在胶片上按同一条件显式标一遍。 */
+                                data-active={
+                                  insideProject && project.id === activeProjectId ? "" : undefined
+                                }
                                 data-open-state="true"
                               >
                                 <CanvasGlyph size={16} />
@@ -574,6 +591,8 @@ export function AppShell({
                                用 sr-only 而非 hidden，保留折叠态的可访问名。 */
                               openTab !== undefined &&
                                 "group-data-[collapsible=icon]:overflow-visible",
+                              /* #6282：打开态项折叠档只留胶片框，撤外层框 + 左竖线。 */
+                              openTab !== undefined && COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
                             )}
                             disabled={!enabled}
                             /* 首页与其它导航项同一口径（#5689）：当前就停在这一页时
