@@ -39,4 +39,12 @@ describe("next.config.js typedRoutes 契约（ISSUE #6324）", () => {
     const tsconfig = readFileSync(path.join(ROOT, "tsconfig.json"), "utf8");
     expect(tsconfig).toContain('".next/types/**/*.ts"');
   });
+
+  it("PR 档在 tsc 之前生成路由类型（#6327：执行者不许绕过 package 脚本）", () => {
+    const workflow = readFileSync(path.join(ROOT, ".github/workflows/pr-gate.yml"), "utf8");
+    const typegenAt = workflow.indexOf("next typegen");
+    const tscAt = workflow.indexOf("ci-run-tool.mjs tsc --noEmit");
+    expect(typegenAt, "pr-gate.yml 里没有 next typegen").toBeGreaterThanOrEqual(0);
+    expect(tscAt, "pr-gate.yml 里没有 ci-run-tool.mjs tsc --noEmit").toBeGreaterThan(typegenAt);
+  });
 });
