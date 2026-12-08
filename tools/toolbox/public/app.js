@@ -167,10 +167,14 @@ function select(tool) {
 function logFor(id) {
   let log = state.logs.get(id);
   if (!log) {
-    log = { output: "", verdict: null };
+    log = { output: "", verdict: null, suggestions: [] };
     state.logs.set(id, log);
   }
   return log;
+}
+
+function selectedLog() {
+  return state.selected ? state.logs.get(state.selected.id) : null;
 }
 
 function renderVerdict(verdict) {
@@ -185,12 +189,48 @@ function renderVerdict(verdict) {
   box.className = `verdict ${verdict.ok ? "ok" : "bad"}`;
 }
 
+/** 输出里识别出的「下一步命令」：单条显示命令，多条给下拉选项，都带执行按钮。 */
+function renderSuggestions() {
+  const box = $("suggestions");
+  const select = $("suggestion-select");
+  const command = $("suggestion-command");
+  const button = $("run-suggestion");
+  const items = selectedLog()?.suggestions ?? [];
+  if (items.length === 0) {
+    box.hidden = true;
+    select.hidden = true;
+    select.textContent = "";
+    command.textContent = "";
+    button.disabled = true;
+    return;
+  }
+  box.hidden = false;
+  if (items.length > 1) {
+    select.hidden = false;
+    select.textContent = "";
+    items.forEach((item, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = item.label ? `${item.command} — ${item.label}` : item.command;
+      select.append(option);
+    });
+    select.value = "0";
+    command.textContent = items[0]?.command ?? "";
+  } else {
+    select.hidden = true;
+    select.textContent = "";
+    command.textContent = items[0]?.command ?? "";
+  }
+  button.disabled = state.running;
+}
+
 /** 右侧输出面板只画当前选中工具那一份日志。 */
 function renderOutput() {
-  const log = state.selected ? state.logs.get(state.selected.id) : null;
+  const log = selectedLog();
   $("output").textContent = log?.output ?? "";
   $("output").scrollTop = $("output").scrollHeight;
   renderVerdict(log?.verdict ?? null);
+  renderSuggestions();
 }
 
 function appendTo(id, text) {
@@ -225,9 +265,19 @@ function setRunning(running) {
   setStatus(
     running ? "运行中…" : `就绪 · ${allTools().length} 个工具 · ${state.catalog?.platform ?? ""}`,
   );
+  renderSuggestions();
 }
 
 function handleEvent(event) {
+  if (event.type === "suggestions") {
+    if (typeof event.id === "string") {
+      logFor(event.id).suggestions = Array.isArray(event.items) ? event.items : [];
+      if (state.selected?.id === event.id) {
+        renderSuggestions();
+      }
+    }
+    return;
+  }
   const id = state.runningId;
   if (!id) {
     return;
@@ -288,26 +338,18 @@ function consumeSse(buffer) {
   }
 }
 
-async function runSelected() {
-  const tool = state.selected;
-  if (!tool || state.running) {
-    return;
-  }
-  if (tool.platform === "win32" && state.catalog?.platform !== "win32") {
-    return;
-  }
-  if (tool.danger || tool.longRunning) {
-    const reasons = [
-      tool.danger ? "这条会改文件 / 数据库。" : "",
-      tool.longRunning ? "这条可能跑几分钟。" : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    if (!window.confirm(`运行「${tool.label}」？\n\n${reasons}`)) {
-      return;
+/** `/api/run` 与 `/api/run-suggestion` 共用：日志重置（或追加）、SSE 消费与按钮收口。 */
+async function streamRun(tool, request, append) {
+  const log = logFor(tool.id);
+  log.suggestions = [];
+  log.verdict = null;
+  if (append) {
+    if (log.output !== "") {
+      log.output += "\n\n";
     }
+  } else {
+    log.output = "";
   }
-  state.logs.set(tool.id, { output: "", verdict: null });
   state.sawExit = false;
   state.runningId = tool.id;
   renderOutput();
@@ -316,10 +358,10 @@ async function runSelected() {
   state.controller = controller;
   let response;
   try {
-    response = await fetch("/api/run", {
+    response = await fetch(request.url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: tool.id }),
+      body: JSON.stringify(request.body),
       signal: controller.signal,
     });
   } catch (error) {
@@ -386,6 +428,51 @@ async function runSelected() {
   }
 }
 
+async function runSelected() {
+  const tool = state.selected;
+  if (!tool || state.running) {
+    return;
+  }
+  if (tool.platform === "win32" && state.catalog?.platform !== "win32") {
+    return;
+  }
+  if (tool.danger || tool.longRunning) {
+    const reasons = [
+      tool.danger ? "这条会改文件 / 数据库。" : "",
+      tool.longRunning ? "这条可能跑几分钟。" : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    if (!window.confirm(`运行「${tool.label}」？\n\n${reasons}`)) {
+      return;
+    }
+  }
+  await streamRun(tool, { body: { id: tool.id }, url: "/api/run" }, false);
+}
+
+/** 执行输出里识别出的「下一步命令」：只回传工具 id + 下标，命令由服务端取。 */
+async function runSuggestion() {
+  const tool = state.selected;
+  if (!tool || state.running) {
+    return;
+  }
+  const items = selectedLog()?.suggestions ?? [];
+  const select = $("suggestion-select");
+  const index = select.hidden ? 0 : Number.parseInt(select.value, 10);
+  const item = items[index];
+  if (!item) {
+    return;
+  }
+  if (
+    !window.confirm(
+      `执行建议命令？\n\n${item.command}\n\n可能写库 / 装依赖；输出会追加在「${tool.label}」下面。`,
+    )
+  ) {
+    return;
+  }
+  await streamRun(tool, { body: { index, toolId: tool.id }, url: "/api/run-suggestion" }, true);
+}
+
 async function stopSelected() {
   setStatus("正在停止…");
   try {
@@ -400,7 +487,7 @@ function clearOutput() {
   if (!tool) {
     return;
   }
-  state.logs.set(tool.id, { output: "", verdict: null });
+  state.logs.set(tool.id, { output: "", verdict: null, suggestions: [] });
   renderOutput();
 }
 
@@ -443,6 +530,14 @@ $("search").addEventListener("input", () => {
 });
 $("run").addEventListener("click", () => {
   void runSelected();
+});
+$("suggestion-select").addEventListener("change", () => {
+  const items = selectedLog()?.suggestions ?? [];
+  const index = Number.parseInt($("suggestion-select").value, 10);
+  $("suggestion-command").textContent = items[index]?.command ?? "";
+});
+$("run-suggestion").addEventListener("click", () => {
+  void runSuggestion();
 });
 $("stop").addEventListener("click", () => {
   void stopSelected();

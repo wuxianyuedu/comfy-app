@@ -20,7 +20,9 @@
  * ## 安全边界
  *
  * · 只绑 `127.0.0.1`（`LOOPBACK_HOST`），没有鉴权 —— 谁能连上谁就能跑目录里的工具；
- * · 运行请求只收**工具 id**，命令行由服务端从目录里取，客户端不能传任意命令；
+ * · 运行请求只收**工具 id**；执行「下一步命令」只收 `{ toolId, index }`。命令行由服务端
+ *   从目录 / 上次输出里取，建议命令还要过「package.json 真实脚本 / `scripts/**.mjs`」白名单，
+ *   客户端不能传任意命令；
  * · 目录只含开发工具，不含应用业务端点。
  */
 import { randomUUID } from "node:crypto";
@@ -29,20 +31,32 @@ import http from "node:http";
 import path from "node:path";
 
 import { LOOPBACK_HOST } from "~/lib/endpoints";
-import { parseConsoleLine } from "~/lib/console/console-catalog";
+import { parseConsoleLine, type ParsedConsoleLine } from "~/lib/console/console-catalog";
 import { createConsoleRunner } from "~/lib/console/console-run";
 import { MAX_RUN_MS } from "~/lib/console/console-limits";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 
 import { parseToolboxArgs } from "./args";
-import { buildToolCatalog, findTool } from "./catalog";
+import { buildToolCatalog, findTool, readPackageScripts } from "./catalog";
+import {
+  collectSuggestions,
+  isAllowedSuggestedCommand,
+  type CommandSuggestion,
+} from "./suggestions";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PUBLIC_DIR = path.join(import.meta.dirname, "public");
 const TAG = "[toolbox]";
 
+/** `parseConsoleLine` 判定可执行之后的那一支。 */
+type RunnableLine = Extract<ParsedConsoleLine, { ok: true }>;
+
 const catalog = buildToolCatalog(ROOT);
 const runner = createConsoleRunner();
+/** 建议命令的白名单：`package.json` 里真实存在的脚本名。 */
+const allowedScripts = new Set(Object.keys(readPackageScripts(ROOT)));
+/** 每个工具最近一次运行识别出的「下一步命令」；执行建议时只认这里存的下标。 */
+const suggestionsByTool = new Map<string, CommandSuggestion[]>();
 
 const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -136,14 +150,30 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse): P
     json(res, 500, { error: `目录里的命令无法解析：${parsed.reason}` });
     return;
   }
-  const running = runner.busy();
-  if (running) {
-    const elapsed = Math.max(0, Math.round((Date.now() - running.startedAt) / 1000));
-    json(res, 409, { error: `已有一条命令在运行：${running.command}（已跑 ${elapsed}s）` });
+  if (rejectIfBusy(res)) {
     return;
   }
+  await streamRun(res, tool, parsed, randomUUID());
+}
 
-  const runId = randomUUID();
+/** 单槽忙碌时回 409（两个运行入口共用）。 */
+function rejectIfBusy(res: http.ServerResponse): boolean {
+  const running = runner.busy();
+  if (!running) {
+    return false;
+  }
+  const elapsed = Math.max(0, Math.round((Date.now() - running.startedAt) / 1000));
+  json(res, 409, { error: `已有一条命令在运行：${running.command}（已跑 ${elapsed}s）` });
+  return true;
+}
+
+/** `/api/run` 与 `/api/run-suggestion` 共用的执行 + SSE 出口。 */
+async function streamRun(
+  res: http.ServerResponse,
+  tool: { id: string; label: string },
+  parsed: RunnableLine,
+  runId: string,
+): Promise<void> {
   res.writeHead(200, {
     "Cache-Control": "no-store",
     Connection: "keep-alive",
@@ -157,6 +187,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse): P
       console.warn(`${TAG} 客户端断开，已回收在跑的命令（runId=${runId}）`);
     }
   });
+  let output = "";
   try {
     const result = await runner.run(
       {
@@ -168,17 +199,23 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse): P
         timeoutMs: MAX_RUN_MS,
       },
       (event) => {
+        if (event.type === "out" && typeof event.text === "string") {
+          output += event.text;
+        }
         sse(res, event);
       },
     );
     finished = true;
+    const items = collectSuggestions(output, { root: ROOT, scripts: allowedScripts });
+    suggestionsByTool.set(tool.id, items);
+    sse(res, { id: tool.id, items, type: "suggestions" });
     console.log(
-      `${TAG} ${tool.label} 完成 exit=${result.exitCode ?? "null"} killed=${result.killed} 用时=${result.durationMs}ms`,
+      `${TAG} ${tool.label} 完成 exit=${result.exitCode ?? "null"} killed=${result.killed} 用时=${result.durationMs}ms · 建议 ${String(items.length)} 条`,
     );
   } catch (error) {
     finished = true;
     const message = error instanceof Error ? error.message : String(error);
-    sse(res, { type: "error", message });
+    sse(res, { message, type: "error" });
     console.error(`${TAG} ${tool.label} 运行异常：${message}`);
   } finally {
     try {
@@ -187,6 +224,57 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse): P
       /* 已经关了 */
     }
   }
+}
+
+/** 执行「下一步命令」：只收 `{ toolId, index }`，命令由服务端从上次输出里取并再校验。 */
+async function handleRunSuggestion(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): Promise<void> {
+  let body: unknown;
+  try {
+    body = await readJson(req);
+  } catch (error) {
+    json(res, 400, { error: error instanceof Error ? error.message : "请求体不是合法 JSON" });
+    return;
+  }
+  const toolId =
+    typeof body === "object" && body !== null && "toolId" in body && typeof body.toolId === "string"
+      ? body.toolId
+      : "";
+  const index =
+    typeof body === "object" && body !== null && "index" in body && typeof body.index === "number"
+      ? body.index
+      : -1;
+  const tool = findTool(catalog, toolId);
+  if (!tool) {
+    json(res, 404, { error: `没有这个工具：${toolId || "（空）"}` });
+    return;
+  }
+  if (tool.platform === "win32" && process.platform !== "win32") {
+    json(res, 400, { error: `「${tool.label}」是 Windows 入口；本机是 ${process.platform}` });
+    return;
+  }
+  const items = suggestionsByTool.get(tool.id) ?? [];
+  const item = Number.isInteger(index) && index >= 0 ? items[index] : undefined;
+  if (!item) {
+    json(res, 404, { error: "没有这条建议命令：先运行一次这个工具" });
+    return;
+  }
+  /* 双保险：存的时候已过滤过一次，执行前再按同一份白名单核一遍。 */
+  if (!isAllowedSuggestedCommand(item.command, { root: ROOT, scripts: allowedScripts })) {
+    json(res, 400, { error: "这条建议命令不在允许的形态里" });
+    return;
+  }
+  const parsed = parseConsoleLine(item.command);
+  if (!parsed.ok) {
+    json(res, 500, { error: `建议命令无法解析：${parsed.reason}` });
+    return;
+  }
+  if (rejectIfBusy(res)) {
+    return;
+  }
+  await streamRun(res, tool, parsed, randomUUID());
 }
 
 async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -213,6 +301,10 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   }
   if (req.method === "POST" && url.pathname === "/api/run") {
     await handleRun(req, res);
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/run-suggestion") {
+    await handleRunSuggestion(req, res);
     return;
   }
   json(res, 405, { error: "Method not allowed" });
