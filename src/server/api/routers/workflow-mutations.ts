@@ -39,6 +39,10 @@ import path from "node:path";
 
 import { saveBuiltinWorkflow } from "~/lib/workflow/builtin-workflows/store.server";
 import {
+  seedFromWorkflowRow,
+  validateBuiltinWorkflow,
+} from "~/lib/workflow/builtin-workflows/registry";
+import {
   assertOfficialConvertAllowed,
   assertOfficialWritable,
   syncOfficialFirmware,
@@ -791,6 +795,20 @@ export const workflowMutationProcedures = {
         }
         if (existing.sourcePath === null) {
           return { ok: true, converted: false };
+        }
+        /* 原子性（#6298）：未封装的磁盘行若走到下面，`copyLocalWorkflowToOnline` 会先把
+         * 官方 DB 行落库，再由 `saveBuiltinWorkflow` 校验固件并抛错 —— 抛错时官方行不回滚，
+         * 正留下 805–806 注释声称要避免的「DB 有官方行、版本库无固件」半态（重试还会撞同名 CONFLICT）。
+         * 故在碰 DB 之前先按本地行做一次固件一致性预检：未封装就地拒绝、零 DB 副作用，
+         * 并把内部校验子句翻成可行动指引。 */
+        const preProblems = validateBuiltinWorkflow(seedFromWorkflowRow(existing));
+        if (preProblems.length > 0) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message:
+              `工作流尚未封装完整，不能存为官方版（${preProblems.join("；")}）。` +
+              `请先在「编辑对外参数」配置好 模式 / 对外连线 / 模式默认值，并关闭 caption 扩写 thinking，再重试。`,
+          });
         }
         const result = await copyLocalWorkflowToOnline({
           existing,

@@ -118,4 +118,36 @@ describe("官方固件行的写闸门（#5869）", () => {
     expect(res.template.id).toBe(id);
     expect(saveBuiltinWorkflow).toHaveBeenCalledTimes(1);
   });
+
+  it("开发检出：未封装的磁盘行存为官方版 → 就地拒绝且零 DB 副作用（#6298 原子性）", async () => {
+    devState.dev = true;
+    const localId = "wf-local-unencapsulated";
+    seedWorkflowTemplate(tdb, {
+      id: localId,
+      userId: USER,
+      name: "未封装磁盘流",
+      origin: "cloud",
+      taskType: "T2I",
+      modes: "[]",
+      rawJson: { nodes: [{ id: "1", type: "KSampler" }] },
+      paramMap: null,
+      workflowIO: null,
+      sourcePath: "G:/ComfyUI/user/default/workflows/未封装磁盘流.json",
+    });
+    const caller = createCaller(makeCtx());
+    const env = await errorEnvelope(caller.convertToOfficial({ id: localId }));
+    expect(env).toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(env.message).toContain("尚未封装完整");
+    // 预检发生在写库之前：既没写固件，也没建官方行（不留「DB 有官方行、版本库无固件」半态）。
+    expect(saveBuiltinWorkflow).not.toHaveBeenCalled();
+    const twin = await workflowTemplateRepository.findOnlineTwinForUser(
+      USER,
+      "未封装磁盘流",
+      "official",
+    );
+    expect(twin).toBeNull();
+    // 本地源行原样保留。
+    const kept = await workflowTemplateRepository.findByIdForUser(USER, localId);
+    expect(kept?.sourcePath).not.toBeNull();
+  });
 });
