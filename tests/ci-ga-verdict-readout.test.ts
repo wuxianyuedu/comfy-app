@@ -1136,6 +1136,32 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(all).toContain("repo-cnb-history:r");
   });
 
+  it("那一笔还没终态（pending）⇒ 照旧等，不拿「没读权」替 GA 抢答", async () => {
+    /* `cnb-m8e-1k9ba2upc` 现场：`state=pending`（回调 build 还在跑、GA 结论在路上），
+     * 而这一档当时一看认不出就收工退 2 —— 等于用「我没读权」替 GA 抢答，而它随后
+     * 就把 `success` 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等。 */
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1200"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch({
+          ...envelope,
+          statuses: [{ ...envelope.statuses[0], state: "pending" }],
+        })(url, init);
+      },
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    /* 预算到点仍是没判过（2），但**不是**一眼收工：它一直在等。 */
+    expect(code).toBe(2);
+    expect(polls).toBeGreaterThan(1);
+    expect(lines.join("\n")).toContain("继续等");
+    expect(lines.join("\n")).not.toContain("认不出归属");
+  });
+
   it("本跑 sha 也读不到 ⇒ 仍是「照旧入账」（证据不全不作恶，不替读者判红）", () => {
     /* 字母形态：本跑 sha 与信封 sha 都缺席 ⇒ 连「该挂哪笔」都比不了，此时不许把
      * 「我不知道」升格成一个退码结论 —— 与 #6240 的安全边际同一条口径。 */

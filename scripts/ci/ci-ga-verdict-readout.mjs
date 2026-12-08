@@ -133,6 +133,9 @@ export const DEFAULT_POLL_MS = 10 * 1000;
 const GREEN_STATES = new Set(["success"]);
 const RED_STATES = new Set(["failure", "error"]);
 
+/** 跑完了的那几个词（绿词 ∪ 红词）。只用来回答「还值不值得等」，不参与折码。 */
+const TERMINAL_STATES = new Set([...GREEN_STATES, ...RED_STATES]);
+
 /**
  * 一次 HTTP 读数的最小形状（注入面用）。
  *
@@ -180,11 +183,22 @@ export function onlyOthersRun(status) {
  * 打架，判决站在激进的那一边。认不出 ⇒ 退 `2`（没判过，fail-closed 拦合），
  * 与「别人的红」同一个出口，差别仍在话术：这一笔要先补**读权**，不是等下一个回调。
  *
- * @param {{unverified?: boolean}} status 本族读数
- * @returns {boolean} true ⇒ 本跑那一笔认不出归属，按没判过收工
+ * **但「认不出」只有在那笔已经跑完时才收工**（`cnb-m8e-1k9ba2upc` 现场）：那一跑
+ * 的 `state=pending` —— 回调 build 还在跑、GA 的结论就在路上，可这一档当时一看
+ * 认不出就收工退 2，等于**用「我没读权」替 GA 抢答**，而它随后就把 `success`
+ * 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等，那一支不归本条管；
+ * 只有终态（`success` / `failure` / `error`）还认不出，才是「再等也变不出证据」。
+ *
+ * @param {{unverified?: boolean, state?: string}} status 本族读数
+ * @returns {boolean} true ⇒ 本跑那一笔已终态却认不出归属，按没判过收工
  */
 export function unverifiedStatus(status) {
-  return status.unverified === true;
+  if (status.unverified !== true) {
+    return false;
+  }
+  /* 终态集合与 {@link verdictFromStatus} 同源（它才是三态那一个出处），这里只问
+   * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。 */
+  return TERMINAL_STATES.has(String(status.state ?? "").toLowerCase());
 }
 
 /**

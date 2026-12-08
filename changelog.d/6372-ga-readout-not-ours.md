@@ -64,3 +64,8 @@
   （`verdictFromStatus` 的 JSDoc 入参形状没跟上`others`），本条修的是**运行期判据**
   （读不出归属那一档被折成了红）。合并时两处在同一份 JSDoc 上相遇，按并集取：
   形状带上 `others` **且**带上 `unverified`。
+- 同批修掉这一档自己的一个抢答（`cnb-m8e-1k9ba2upc` 现场）：「认不出」起初**不看
+  终态**就一眼收工 —— 而那一跑的回调 `state=pending`、GA 的结论还在路上，于是
+  `exit 2` 先落地，随后 GA 把 `success` 送了回来（`cnb-aag-1k9baanci`）。等于用
+  「我没读权」替 GA 抢答。现在只有那一笔**已终态**（`success` / `failure` / `error`）
+  仍认不出才收工；没终态照旧继续等，预算与 #3593 / #5807 同一条口径。
