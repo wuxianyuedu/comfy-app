@@ -109,7 +109,7 @@
     "coverage:readout": "node scripts/affected-tests/coverage-readout.mjs",
     "mcp:stdio": "tsx tools/workshop-mcp-stdio.ts",
     "mcp:http": "tsx tools/workshop-mcp-http.ts",
-    "toolbox": "tsx tools/toolbox/server.ts",
+    "toolbox": "node tools/toolbox/entry.mjs",
     "perf:log-store": "tsx tools/measure-log-store.ts",
     "storybook": "node scripts/devtools/storybook.mjs dev",
     "storybook:build": "node scripts/devtools/storybook.mjs build",

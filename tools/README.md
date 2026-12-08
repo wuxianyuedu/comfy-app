@@ -41,7 +41,8 @@
 >
 > **不想记命令名？用独立工具台**：`pnpm toolbox` 起一个本地页面（不进主应用），按分组列出
 > 本目录的 `.ps1` 入口与精选 `pnpm` 脚本，显示每个工具的文件头注释，点选即运行并实时看输出
-> （指南 [docs/guide-toolbox.md](../docs/guide-toolbox.md)）。
+> （指南 [docs/guide-toolbox.md](../docs/guide-toolbox.md)）。**Windows 双击
+> `start/toolbox.ps1` 即用**，它会自动用系统默认浏览器打开页面。
 
 ## 新增入口前先读
 
@@ -71,6 +72,7 @@
 | `start/agent-index.ps1` | start/ | 开发环境 | 建立/体检 codegraph 与 zvec-grep 本地代码索引（逻辑 `scripts/platform/agent-index.mjs`，= `pnpm agent:index --init`；双击无参默认 `--init`，ISSUE #4585） |
 | `start/view-timing.ps1` | start/ | 耗时账 | 看钩子 / 复算耗时账的人读汇总：pre-commit D0 逐次逐步 + push 前合并前复算逐格中位数（逻辑 `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`，= `pnpm timing:view`；`-Target precommit\|premerge` 选一份，`--last N` / `--json` 原样透传，ISSUE #4766） |
 | `start/doctor.ps1` | start/ | 开发环境 | 开发期环境健康的汇总读数：十项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`），缺的那一项附可执行下一步（逻辑 `scripts/doctor/doctor.mjs`，= `pnpm doctor:env [--fix] [--json]`；`-Fix` 只做三件幂等的事，一次也不跑 `pnpm install`，ISSUE #5448） |
+| `start/toolbox.ps1` | start/ | 独立工具台 | 双击启动独立工具台并**自动用系统默认浏览器打开**（转交 `pnpm toolbox`；服务端加 `--open`，仍只绑 `127.0.0.1`、运行请求只收工具 id；指南 `docs/guide-toolbox.md`，ISSUE #6293） |
 | `build/build-tauri-release.ps1` | build/ | 壳 | 构建 `src-tauri/target/release/app.exe`（唯一入口；prebuilt / tauri dev 都用它） |
 | `build/build-standalone.ps1` | build/ | 壳（standalone 用） | 完整生产构建独立壳：`pnpm tauri build --no-bundle`，产出不连 dev server 的可分发壳 |
 | `build/build-all.ps1` | build/ | 一键编排 | `pnpm tauri build`（app.exe + nsis/msi 安装包）→ 在仓库根生成 `Comfy APP.lnk` 双击入口 → 发布到项目内 `dist\desktop` 留 2 份（规范 §7.7） |
@@ -118,6 +120,7 @@
 | `start/agent-index.ps1` | `scripts/platform/agent-index.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
 | `start/view-timing.ps1` | `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
 | `start/doctor.ps1` | `scripts/doctor/doctor.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
+| `start/toolbox.ps1` | `tools/toolbox/server.ts`（经 `pnpm toolbox` 转交；入口只做定位 → 转交 → 收尾，服务端逻辑不进 `.ps1`） |
 | `start/start-desktop.ps1` | —（自检逻辑内联在入口里，不另起逻辑脚本） |
 
 > **启动类入口原先平铺在仓库根**（`start-web.ps1` / `run-local.ps1` …），2026-09-04

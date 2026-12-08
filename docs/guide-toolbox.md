@@ -8,6 +8,18 @@
 
 ## 启动
 
+### Windows：双击即用（推荐给不熟项目的人）
+
+双击 `tools\start\toolbox.ps1`：启动工具台，并在监听成功后**自动用系统默认浏览器
+打开**它打印出来的地址 —— 不用先开终端，也不用手动复制 URL。停止时回到那个
+PowerShell 窗口按 `Ctrl+C`（会先回收在跑的命令）。
+
+> 首次使用前需把「双击 `.ps1`」关联成运行：右键
+> `scripts\devtools\enable-ps1-double-click.ps1` →「使用 PowerShell 运行」。
+> 浏览器没能自动打开不是启动失败：窗口里会打印地址与原因，手动打开即可。
+
+### 终端（全平台）
+
 ```bash
 pnpm toolbox
 # 默认端口由系统分配，启动后打印：
@@ -18,6 +30,12 @@ pnpm toolbox
 
 ```bash
 pnpm run toolbox -- --port 4319
+```
+
+要在终端启动时也自动打开浏览器（双击入口内部就是这么传的）：
+
+```bash
+pnpm run toolbox -- --open
 ```
 
 浏览器打开打印出来的 `http://127.0.0.1:<port>/` 即可。`Ctrl+C` 结束；结束前会先回收
