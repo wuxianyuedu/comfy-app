@@ -135,6 +135,12 @@ const config = {
      * 另一块「This is NOT the Next.js you know」，那块仍关闭）。回归判据见
      * `tests/next-config-agent-files.test.ts`。 */
     agentUpgrade: "security",
+    /* Next 16.5 的 Request Insights（新诊断工具，ISSUE #6305）：只在 dev 开，
+     * 生产构建关。用法：dev 跑起来后
+     * `pnpm exec next experimental-request-insights list` / `get <id>`。
+     * 它记录 App Router 请求在开发期的分段耗时（编译 / RSC / 数据），
+     * 不改变生产产物；关掉即回到 16.4 行为。 */
+    requestInsights: IS_DEV,
     // ⚠️ Turbopack dev 持久缓存必须关闭（Next 16.4.3 默认 true，config-shared.js L293）。
     // 为什么：16.4 起持久缓存跨会话存活 + turbopack-subscribe 的 hmrVersion 校验
     // （上游 #97966 引入）组合出「整页 reload 死循环」——每次页面加载，主 client 入口
