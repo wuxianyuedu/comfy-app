@@ -22,6 +22,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   hasBrowserStorage,
+  readCookieItem,
   readStorageItem,
   readStorageJson,
   removeStorageItem,
@@ -224,6 +225,31 @@ describe("writeCookieItem", () => {
     } finally {
       if (original) {
         Object.defineProperty(document, "cookie", original);
+      }
+    }
+  });
+});
+
+describe("readCookieItem（#6296）", () => {
+  it("写进去再读回来；值里的空格 / 分号编码后不劫持属性串", () => {
+    expect(writeCookieItem("comfyapp:read", "false", 60)).toBe(true);
+    expect(readCookieItem("comfyapp:read")).toBe("false");
+    expect(writeCookieItem("comfyapp:read2", "a; b = c", 60)).toBe(true);
+    expect(readCookieItem("comfyapp:read2")).toBe("a; b = c");
+  });
+
+  it("没存过 / 编码坏值 / 没有 document → null，不抛", () => {
+    expect(readCookieItem("comfyapp:never-read")).toBeNull();
+    document.cookie = "comfyapp:bad=%E0%A4%A; path=/";
+    expect(readCookieItem("comfyapp:bad")).toBeNull();
+
+    const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Reflect.deleteProperty(globalThis, "document");
+    try {
+      expect(readCookieItem("comfyapp:read")).toBeNull();
+    } finally {
+      if (original) {
+        Object.defineProperty(globalThis, "document", original);
       }
     }
   });

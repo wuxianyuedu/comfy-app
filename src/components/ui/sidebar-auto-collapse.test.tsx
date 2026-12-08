@@ -40,6 +40,8 @@ function isFunctionListener(cb: EventListenerOrEventListenerObject): cb is () =>
 
 beforeEach(() => {
   listeners.clear();
+  /* 每个用例从「没存过偏好」开始：cookie 是跨用例共享的宿主状态。 */
+  document.cookie = "sidebar_state=; max-age=0; path=/";
   window.matchMedia = (query: string): MediaQueryList => ({
     get matches() {
       const max = /max-width:\s*(?<maxWidth>\d+)px/.exec(query)?.groups?.maxWidth;
@@ -173,5 +175,19 @@ describe("窄窗下左轨自动让位", () => {
       screen.getByRole("button", { name: "开关导航" }).click();
     });
     expect(writeSpy).toHaveBeenCalled();
+  });
+});
+
+describe("cookie 里的开合偏好（#6296）", () => {
+  it("cookie=false：宽窗水合后采用收起，而不是永远回到默认展开", () => {
+    document.cookie = "sidebar_state=false; path=/";
+    mount();
+    expect(state()).toBe("collapsed");
+    expect(isAuto()).toBe("false");
+  });
+
+  it("cookie 缺失：仍用 defaultOpen（默认展开）", () => {
+    mount();
+    expect(state()).toBe("expanded");
   });
 });
