@@ -6,10 +6,13 @@
 // 视图层不新增请求。
 
 import { Activity, ListOrdered } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { Hint } from "~/components/ui/hint";
-import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
+import { Popover, PopoverContent } from "~/components/ui/popover";
 import { StatusDot } from "~/components/ui/status-dot";
+import { Button } from "~/components/ui/button";
+import { useDraggablePosition } from "~/components/ui/use-draggable-position";
 import {
   selectVisibleResourceMetrics,
   STALE_RESOURCE_NOTE,
@@ -22,6 +25,12 @@ import { displayValue } from "~/lib/display-value";
 import { fmtBytes } from "~/lib/format-bytes";
 import { comfyQueueNotice, useComfyQueue, type ComfyQueueView } from "../hooks/use-comfy-queue";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+
+// 「执行总控」浮窗可拖动摆位（#6290）：与右下角「创作指挥 Agent」悬浮球同用
+// `useDraggablePosition`（拖动 + localStorage 记忆）。默认落点仍是原 `right-4 bottom-10`
+// （16 / 40px）；用户拖到哪记到哪，两个右下角浮层不再被迫永久堆叠。
+const EXEC_PANEL_POSITION_KEY = "comfyapp:exec-panel-position:v1";
+const EXEC_PANEL_DEFAULT_OFFSET = { right: 16, bottom: 40 };
 
 type ButtonState = {
   label: string;
@@ -122,9 +131,23 @@ export function QueueFloatingPanel() {
   const activeTabId = useShellTabs((s) => s.activeTabId);
   const view = useComfyQueue();
   const resources = useComfyReadiness();
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+  // 拖动钩子的 onClick 只在「位移没超阈值」时触发 → 点击展开 / 收起；真拖过则只摆位不误开。
+  const drag = useDraggablePosition<HTMLDivElement>({
+    defaultOffset: EXEC_PANEL_DEFAULT_OFFSET,
+    onClick: () => {
+      setOpen((prev) => !prev);
+    },
+    storageKey: EXEC_PANEL_POSITION_KEY,
+  });
 
   // 与底部状态栏同口径：内嵌 ComfyUI 页签时隐藏，避免覆盖页内底部控件。
   if (activeTabId !== MAIN_TAB_ID) {
+    return null;
+  }
+  // 首帧还没量到落点就不渲染，避免默认位闪一下再跳到记住的位置（与 Agent 悬浮球同口径）。
+  if (drag.offset === null) {
     return null;
   }
 
@@ -132,13 +155,30 @@ export function QueueFloatingPanel() {
   const dotState = state.tone === "active" ? "up" : state.tone === "queued" ? "busy" : "idle";
 
   return (
-    // 页面级浮动入口停在这一档（#5914）：高于页面内容与吸顶筛选，低于模态（90）、
-    // 下拉（100）与 Toast（1000）—— 对话框打开时它不该压在遮罩之上。
-    <div className="z-canvas-max fixed right-4 bottom-10">
-      <Popover>
-        <PopoverTrigger
+    <Hint label="执行总控（可拖动改变位置，点击展开）" side="left">
+      {/* 页面级浮动入口停在这一档（#5914）：高于页面内容与吸顶筛选，低于模态（90）、
+          下拉（100）与 Toast（1000）—— 对话框打开时它不该压在遮罩之上。位置走拖动记忆（#6290）。 */}
+      <div
+        className={`z-canvas-max fixed touch-none ${drag.dragging ? "cursor-grabbing" : "cursor-grab"}`}
+        ref={(el) => {
+          anchorRef.current = el;
+          drag.elementCallbackRef(el);
+        }}
+        style={{ bottom: drag.offset.bottom, right: drag.offset.right }}
+        {...drag.handleProps}
+      >
+        <Popover onOpenChange={setOpen} open={open}>
+          <PopoverContent anchor={anchorRef} className="w-80" side="top">
+            <DetailLines view={view} />
+            <ResourceLines resources={resources} />
+          </PopoverContent>
+        </Popover>
+        <Button
+          aria-expanded={open}
           aria-label={`执行总控：${state.label} CPU ${cpuText(resources.cpuPct)}`}
-          className="bg-panel text-ink border-border hover:bg-subtle inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-lg"
+          className="bg-panel text-ink border-border hover:bg-subtle h-auto gap-2 rounded-full border px-3 py-1.5 text-xs font-normal shadow-lg"
+          size="xs"
+          variant="outline"
         >
           <StatusDot pulse={state.tone === "active"} sizeClass="size-1.5" state={dotState} />
           {state.tone === "active" ? (
@@ -150,12 +190,8 @@ export function QueueFloatingPanel() {
           <span className="text-ink-faint text-2xs tabular-nums">
             CPU {cpuText(resources.cpuPct)}
           </span>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-80" side="top">
-          <DetailLines view={view} />
-          <ResourceLines resources={resources} />
-        </PopoverContent>
-      </Popover>
-    </div>
+        </Button>
+      </div>
+    </Hint>
   );
 }
