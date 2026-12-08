@@ -13,6 +13,9 @@
  *      翻红也不翻绿，本跑一份没有就照旧等 / 照旧没判过；
  *   ⑦ **判红时念得出「这条红是谁的」**（ISSUE #6369）：context / 回调 build /
  *     绑的 sha / 写入时刻都从手上已有的读数里取，读者不必再翻另一张单子的日志。
+ *   ⑧ **看见的回调一笔都不是本跑 ⇒ 提前收工**（ISSUE #6372）：那几笔认得出绑的
+ *     别的预合并 sha，本跑的回调再等也不会从它们变出来 —— 退码仍是 2（没结论、
+ *     fail-closed 拦合），但话术要说清是哪一种「没判过」，别让读者去查错误的方向。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -23,6 +26,8 @@ import {
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
+  notOursLines,
+  onlyOthersRun,
   readCallbackOwners,
   readOneCallbackBuild,
   readCallbackStatus,
@@ -853,5 +858,130 @@ describe("判红时念得出「这条红是谁的」（ISSUE #6369）", () => {
       JSON.parse(machine[0] ?? "");
     }).not.toThrow();
     expect(lines.join("\n")).not.toContain("这条读数属于");
+  });
+});
+
+describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（ISSUE #6372）", () => {
+  const MERGE_SHA = "029f716aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const OTHER_SHA = "e3ff192ccccccccccccccccccccccccccccccccc";
+  const snOf = (n: number) => `cnb-cb-${n}`;
+  /** 一条带身份读数的本族 status；`target_url` 指向那笔回调 build 的日志页。 */
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`,
+    description: "error [4s]",
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+    updated_at: "2026-12-08T16:13:31Z",
+    ...over,
+  });
+  /** 归属链的假执行者：按 sn 回那笔 build 绑的 sha（形状照平台的 `-v` 信封）。 */
+  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, _args: string[]) => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({
+      data: { data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })), hasMore: false },
+    }),
+  });
+
+  it("onlyOthersRun：一笔都认不出 sha ⇒ 不算「只属于别人」（证据不全不作恶）", () => {
+    expect(onlyOthersRun({ present: false, others: [] })).toBe(false);
+    expect(onlyOthersRun({ present: false, others: [{ sha: "" }] })).toBe(false);
+    expect(onlyOthersRun({ present: true, others: [{ sha: OTHER_SHA }] })).toBe(false);
+    expect(onlyOthersRun({ present: false, others: [{ sha: OTHER_SHA }] })).toBe(true);
+    expect(
+      onlyOthersRun({ present: false, others: [{ sha: OTHER_SHA }, { sha: MERGE_SHA }] }),
+    ).toBe(true);
+  });
+
+  it("verdictFromStatus 仍是三态那一个出处：第四档读数不另立一份判定", () => {
+    expect(verdictFromStatus({ present: false, others: [{ sha: OTHER_SHA }] })).toBe(2);
+    expect(verdictFromStatus({ present: false, others: [] })).toBe(2);
+  });
+
+  it("notOursLines：逐笔念出「谁的」并给出下一动作（不冒充判红）", () => {
+    const lines = notOursLines(
+      { others: [{ context: "", sn: snOf(1), sha: OTHER_SHA, state: "error" }] },
+      MERGE_SHA,
+    ).join("\n");
+    expect(lines).toContain(snOf(1));
+    expect(lines).toContain(OTHER_SHA.slice(0, 8));
+    expect(lines).toContain(MERGE_SHA.slice(0, 8));
+    expect(lines).toContain("不同源");
+    expect(lines).toContain("为什么不折红/折绿");
+    expect(lines).toContain("ci-ga-verdict-callback.mjs");
+  });
+
+  it("主流程：#6365 现场 —— 只有别人 sha 那笔 failure ⇒ 一秒不轮询，exit 2 并念出是哪一笔", async () => {
+    const lines: string[] = [];
+    let fetched = 0;
+    const code = await main({
+      argv: ["--pr", "6365", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) => {
+        fetched += 1;
+        return Promise.resolve({
+          json: () => Promise.resolve({ data: [row(1)] }),
+          ok: true,
+          status: 200,
+        });
+      },
+      run: ownersRunner({ [snOf(1)]: OTHER_SHA }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    /* 只读一眼就该收工：不该把 70m 预算花在一个永远不会变成「本跑的结论」的东西上。 */
+    expect(fetched).toBe(1);
+    const all = lines.join("\n");
+    expect(all).toContain("不是本跑的");
+    expect(all).toContain(snOf(1));
+    /* 别人的失败不许被读成本 PR 的红，也不许给出「错误日志怎么取」（那是判红才给的提示）。 */
+    expect(all).not.toContain("错误日志怎么取");
+  });
+
+  it("主流程：别人那笔 + 本跑那笔并存 ⇒ 照常折本跑的退码", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [row(1), row(2, { state: "success" })] }),
+          ok: true,
+          status: 200,
+        }),
+      run: ownersRunner({ [snOf(1)]: OTHER_SHA, [snOf(2)]: MERGE_SHA }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).not.toContain("不是本跑的");
+  });
+
+  it("--json 仍只给一行机器读数（第四档读数不掺散文）", async () => {
+    const lines: string[] = [];
+    await main({
+      argv: [
+        "--pr",
+        "6365",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--json",
+        "--skip-evidence",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [row(1)] }),
+          ok: true,
+          status: 200,
+        }),
+      run: ownersRunner({ [snOf(1)]: OTHER_SHA }),
+      log: (line) => lines.push(line),
+    });
+    const machine = lines.filter((line) => line.trimStart().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain("不是本跑的");
   });
 });
