@@ -249,6 +249,16 @@ pre {
 .alt code {
   color: var(--muted);
 }
+.targets {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -156,6 +156,12 @@ function select(tool) {
   $("alt").hidden = !(tool.altCommand && tool.altCommand !== tool.command);
   $("alt").textContent = tool.altCommand ? `跨平台等价：${tool.altCommand}` : "";
   $("source").textContent = `来源：${tool.source}`;
+  const targets = tool.targets ?? [];
+  $("targets").hidden = targets.length === 0;
+  $("targets").textContent =
+    targets.length === 0
+      ? ""
+      : `会写入 / 影响：\n${targets.map((target) => `· ${target}`).join("\n")}`;
   $("run").disabled = state.running || blocked;
   $("run").title = blocked ? "当前平台不能运行这个入口" : "";
   $("stop").disabled = !state.running;
@@ -437,13 +443,19 @@ async function runSelected() {
     return;
   }
   if (tool.danger || tool.longRunning) {
-    const reasons = [
-      tool.danger ? "这条会改文件 / 数据库。" : "",
-      tool.longRunning ? "这条可能跑几分钟。" : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    if (!window.confirm(`运行「${tool.label}」？\n\n${reasons}`)) {
+    const reasons = [];
+    if (tool.danger) {
+      const targets = (tool.targets ?? []).map((target) => `· ${target}`).join("\n");
+      reasons.push(
+        targets === ""
+          ? "这条会改文件 / 数据库（未登记具体目标）。"
+          : `会写入 / 影响：\n${targets}`,
+      );
+    }
+    if (tool.longRunning) {
+      reasons.push("这条可能跑几分钟。");
+    }
+    if (!window.confirm(`运行「${tool.label}」？\n\n${reasons.join("\n\n")}`)) {
       return;
     }
   }
