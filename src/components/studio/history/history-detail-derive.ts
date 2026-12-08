@@ -589,11 +589,16 @@ export function buildReprintPayload(args: {
  * 「参考图组」表单状态而不是统一输入值，data URL 长载荷折进表单反而
  * 会把旧任务的图静默带进下一次生成 —— 由用户在测试页重新添加。 */
 
-/** 「重试 → 测试模型预填」的跨页载荷（生产侧历史页，消费侧测试模型页）。 */
-export type ModelTestRetryPayload = ReprintPayload & {
-  /** 发起重试的任务 id：测试页预填提示里亮出来源，一眼知道在重跑哪一条。 */
-  sourceTaskId: string;
-  /** 原任务所用工作流库条目 id（`params.workflow`）：测试页候选里能对上时预选。 */
+/** 「重试 → 测试模型预填」的跨页载荷（生产侧历史页，消费侧测试模型页）。
+ *
+ *  取值留空即「不预填」：工作流库「测试」直送（#6358）复用的是同一条预填
+ *  通道 —— 它只要求「选中这条工作流」，参数由用户在测试页自己填。 */
+export type ModelTestRetryPayload = Partial<ReprintPayload> & {
+  /** 发起重试的任务 id：测试页预填提示里亮出来源，一眼知道在重跑哪一条。
+   *  工作流库直送没有来源任务，留空。 */
+  sourceTaskId?: string;
+  /** 原任务所用工作流库条目 id（`params.workflow`）：测试页候选里能对上时预选；
+   *  工作流库「测试」直送的载荷就是它。 */
   workflowId?: string;
 };
 
