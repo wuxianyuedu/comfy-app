@@ -9,7 +9,7 @@
  * 分层按 §11.1 / §11.2：判定是纯函数（逐支钉死），取数层的 IO 一律注入假读数 ——
  * 这份用例**不真去读 `.env` / 库 / git**，也不起任何外部命令。
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   combineStates,
@@ -36,6 +36,7 @@ import {
   checkToolchain,
   runChecks,
 } from "../scripts/doctor/doctor-checks.mjs";
+import { EXTRA_FIX_ACTIONS, main, migrationFixState } from "../scripts/doctor/doctor.mjs";
 import { runPnpmSync } from "../scripts/launcher-core/shell.mjs";
 
 /** `JSON.parse` 返回 any；先落 unknown 再用守卫收窄，避免 no-unsafe-* 一片。 */
@@ -381,5 +382,46 @@ describe("`checkEnv` 只翻译 env-preflight 的结论", () => {
   test("`SKIP_ENV_VALIDATION` 下与 src/env.js 同口径 ⇒ ok", () => {
     const it = checkEnv("/definitely/not/a/checkout", { SKIP_ENV_VALIDATION: "1" });
     expect(it.state).toBe("ok");
+  });
+});
+
+describe("显式修复扩展（#6279）", () => {
+  test("迁移账本读不到 ⇒ 不自动执行 db:migrate", () => {
+    const state = migrationFixState("/definitely/not/a/checkout", {
+      ...process.env,
+      COMFY_DB_MIGRATIONS_DIR: "/definitely/not/a/checkout/drizzle",
+      DATABASE_URL: "file:/definitely/not/a/checkout/db.sqlite",
+    });
+    expect(state.skip).toBe(true);
+    expect(state.note).toContain("不自动执行");
+  });
+
+  test("`--fix-index --dry-run` 只打印命令，不跑动作", async () => {
+    const writes: Array<string> = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown): boolean => {
+      writes.push(String(chunk));
+      return true;
+    });
+    try {
+      const code = await main(["--fix-index", "--dry-run"], {
+        checks: () => Promise.resolve([]),
+      });
+      expect(code).toBe(0);
+      expect(writes.join("")).toContain("pnpm agent:index --init");
+      expect(writes.join("")).not.toContain("--fix：建检索索引");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("`--dry-run` 不带任何修复旗标 ⇒ 用法错退 2", async () => {
+    const code = await main(["--dry-run"], { checks: () => Promise.resolve([]) });
+    expect(code).toBe(2);
+  });
+
+  test("扩展动作的 flag / command 与默认 --fix 分离", () => {
+    expect(EXTRA_FIX_ACTIONS.map((a) => a.flag)).toEqual(["--fix-index", "--fix-db"]);
+    expect(EXTRA_FIX_ACTIONS.find((a) => a.id === "db")?.command).toBe("pnpm db:migrate");
+    expect(EXTRA_FIX_ACTIONS.every((a) => a.command.startsWith("pnpm "))).toBe(true);
   });
 });
