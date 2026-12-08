@@ -248,4 +248,27 @@ describe("buildToolCatalog：两路来源与平台回退", () => {
       expect(findTool(catalog, id)?.danger, id).toBe(true);
     }
   });
+
+  it("真仓库：danger 工具都登记具体写入 / 影响目标（#6335）", () => {
+    const catalog = buildToolCatalog(ROOT, {
+      platform: "win32",
+      powershellPath: String.raw`C:\Program Files\PowerShell\7\pwsh.exe`,
+    });
+    const danger = catalog.groups.flatMap((group) => group.items).filter((tool) => tool.danger);
+    expect(danger.length).toBeGreaterThan(10);
+    for (const tool of danger) {
+      expect(tool.targets.length, tool.id).toBeGreaterThan(0);
+    }
+    for (const text of ["agent:index", "db:migrate", "build-all"]) {
+      const tool = danger.find((item) => item.label.includes(text));
+      expect(tool, text).toBeTruthy();
+      expect(tool?.targets.join(" "), text).not.toBe("");
+    }
+    const agent = findTool(catalog, "script:agent:index");
+    expect(agent?.targets.join(" ")).toContain(".codegraph/");
+    expect(agent?.targets.join(" ")).toContain(".zvec-grep/");
+    const migrate = findTool(catalog, "script:db:migrate");
+    expect(migrate?.targets.join(" ")).toContain("db.sqlite");
+    expect(findTool(catalog, "script:design:audit")?.targets).toEqual([]);
+  });
 });

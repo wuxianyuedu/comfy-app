@@ -29,7 +29,10 @@ const CATALOG = {
       label: "设计审计",
       hint: "设计审计的提示",
       items: [
-        tool("design:audit", "design:audit", "设计审计"),
+        tool("design:audit", "design:audit", "设计审计", {
+          danger: true,
+          targets: [".codegraph/（索引）"],
+        }),
         tool("design:audit:render", "design:audit:render", "设计审计"),
       ],
     },
@@ -45,7 +48,12 @@ const CATALOG = {
   ],
 };
 
-function tool(id: string, label: string, groupLabel: string): Record<string, unknown> {
+function tool(
+  id: string,
+  label: string,
+  groupLabel: string,
+  options: { danger?: boolean; targets?: string[] } = {},
+): Record<string, unknown> {
   return {
     id,
     label,
@@ -55,9 +63,10 @@ function tool(id: string, label: string, groupLabel: string): Record<string, unk
     groupLabel,
     kind: "script",
     platform: "all",
-    danger: false,
+    danger: options.danger ?? false,
     longRunning: false,
     source: `package.json#scripts.${label}`,
+    targets: options.targets ?? [],
   };
 }
 
@@ -285,5 +294,22 @@ describe("工具台分类切换", () => {
     const body =
       typeof init === "object" && init !== null && "body" in init ? init.body : undefined;
     expect(JSON.parse(String(body))).toEqual({ index: 1, toolId: "check:toolchain" });
+  });
+
+  it("会改文件的工具：详情与确认框都写出具体目标", async () => {
+    await mount();
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("design:audit");
+    expect(need(document.querySelector("#targets"), "#targets").textContent).toContain(
+      "· .codegraph/（索引）",
+    );
+
+    let message = "";
+    window.confirm = (text?: string) => {
+      message = text ?? "";
+      return false;
+    };
+    need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
+    expect(message).toContain("会写入 / 影响：");
+    expect(message).toContain("· .codegraph/（索引）");
   });
 });
