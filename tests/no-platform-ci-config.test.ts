@@ -2191,7 +2191,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(script).toContain("${CNB_PULL_REQUEST_IID:-}");
     expect(script).toContain("pr_check=");
     for (const state of ["match", "mismatch"]) {
-      expect(script, `pr_check 少了 \`${state}\` 这一档`).toContain(`${state}`);
+      expect(script, `pr_check 少了 \`${state}\` 这一档`).toContain(state);
     }
     expect(script).toContain("callback not of this run:");
     expect(script).toContain("wait for this run's callback");
