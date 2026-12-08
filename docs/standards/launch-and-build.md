@@ -3345,10 +3345,13 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 
 **实测读数（基线 `47c8d99a`，2026-10-27 本机，同一次运行内分段计时；不是预估）**：
 
-> ⚠️ **这张表的数不带到今天**。同日落地的 `dbea217c`（ISSUE #2542）把 Turbopack 的插件运行时
-> 换成 `workerThreads`，它自己记的读数是 **`next build` 冷 88s→43s / 暖 83s→36s** ——
-> 也就是下面「产物装配 225.9s（其中 `1/4` 那条链 152.9s）」这一行今天会明显偏大。
-> 要今天的数就照本节末那两条命令再跑一次，**别引用本表**（AGENTS「文档里的秒数都要带出处问一句」）。
+> ⚠️ **这张表的数不带到今天，也不在 `workerThreads` 名下。** ISSUE #2542 当时评估过
+> `experimental.turbopackPluginRuntimeStrategy = "workerThreads"`（历史碎片记的读数是
+> `next build` 冷 88s→43s / 暖 83s→36s），但**配置里从未落地这个键**：Next 16.5 在
+> Node ≥24.13.1 会按 nodejs/node#65100 的 worker teardown bug 自动降级回
+> `childProcesses`（`next/dist/server/config.js` 的 `affectedNodeRange` 分支），本仓
+> engines 下限 26.12.1 ⇒ 那组读数今天不可复现，也不能拿它解释本表的偏差。
+> 要今天的数就照本节末那两条命令再跑一次，**别引用本表或那组历史读数**（AGENTS「文档里的秒数都要带出处问一句」）。
 
 > **16.5.0 的本机基线**（2026-12-07，ISSUE #6252）：暖态 `Compiled` **106–111s**（16.4.6 为
 > 138s）、`.next/cache` **441–446 MB**（16.4.6 为 497–502 MB）、冷态编译**没有结论**（同版本两次
