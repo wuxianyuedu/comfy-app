@@ -15,9 +15,6 @@ import { killProcessTreeByImage } from "~/lib/process/kill-process-tree";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { safeFetch } from "~/lib/network/outbound-url.server";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** Ollama 默认端口；与 ollama-start 路由保持一致。 */
 /* 端口取自 `~/lib/endpoints` 的单一事实源 —— 它同时被设置页 placeholder、
  *  llmConfig 的入库默认值与 MCP 侧 LLM 兜底读取，本地再写一个字面量就又是一处

@@ -156,9 +156,9 @@ describe("POST /api/comfy/ensure", () => {
     expect(probeComfyUi.mock.calls[0]?.[0]).toBeLessThan(5000);
   });
 
-  it("必须 force-dynamic：这个端点被缓存等于「启动中」永远不变", async () => {
+  it("Cache Components：不再导出旧 route segment config（POST 不会被预渲染）", async () => {
     const mod = await import("./route");
-    expect(mod.dynamic).toBe("force-dynamic");
-    expect(mod.runtime).toBe("nodejs");
+    expect("dynamic" in mod).toBe(false);
+    expect("runtime" in mod).toBe(false);
   });
 });

@@ -18,9 +18,6 @@ import { unauthorizedResponse } from "~/server/lib/error-response";
 import { loadSizePresetLayers, saveSizePresetTable } from "~/lib/media/size-preset.server";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** 项目默认那份 + 生效表。 */
 export async function GET() {
   const user = await requireRequestUser();

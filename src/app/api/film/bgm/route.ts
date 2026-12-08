@@ -11,9 +11,6 @@ import { extOfPath, stemOfPath } from "~/lib/media/mime-ext";
 import { filmBgmRoot } from "~/lib/media/output-paths";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 // 安全（OWASP A04/A05）：白名单音频类型并限制大小。
 const ALLOWED_MIME = new Set([
   "audio/mpeg",

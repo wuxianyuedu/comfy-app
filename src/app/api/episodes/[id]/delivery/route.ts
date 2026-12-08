@@ -15,9 +15,6 @@ import { requireRequestUser } from "~/server/auth/request-user";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { episode, season, series } from "~/server/db/schema";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireRequestUser();
   if (user === null) {

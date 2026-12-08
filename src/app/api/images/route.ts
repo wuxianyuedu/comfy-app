@@ -11,9 +11,6 @@ import { unauthorizedResponse } from "~/server/lib/error-response";
  * 四道判据按序：会话 → 文件名形状 → 类别枚举 → 上游状态；`type` 只认 input/output/temp。
  */
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** ComfyUI 的三种文件类别；不是枚举的一律 400，不交给上游去猜。 */
 const MEDIA_TYPES = new Set(["input", "output", "temp"]);
 

@@ -12,9 +12,6 @@ import {
 import { apiErrorDetail } from "~/lib/api-error";
 import { usageTestEntry } from "./entry";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /**
  * POST /api/llm/test-usage —— 按用途（chat / image / video）发起**一次真实调用**。请求解析、连接参数回落（弹窗内填的 → 条目已保存的 → 全局）
  * 与上游调用都在 `usage-test.server`，与「继续等待」路由（`./query`）逐字共用一份 —— 两个动作对同一上游必须发出同一形状的请求，密钥解析同一口径。

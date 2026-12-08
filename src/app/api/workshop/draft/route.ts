@@ -19,9 +19,6 @@ import { apiErrorBody } from "~/lib/api-error";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const UNAUTHORIZED = () => unauthorizedResponse();
 
 function projectIdFrom(q: string | null): string | null {
