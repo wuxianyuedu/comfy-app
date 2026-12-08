@@ -247,17 +247,17 @@ export function ReferenceLibrary() {
                     <>
                       <Button
                         aria-label={`预览 ${slot.label}`}
-                        className="size-10 shrink-0 overflow-hidden rounded-lg p-0"
+                        className="shrink-0 overflow-hidden rounded-lg"
                         onClick={() => {
                           setPreview({ label: slot.label, path: slot.localPath });
                         }}
-                        size="xs"
+                        size="icon-lg"
                         type="button"
                         variant="ghost"
                       >
                         <MediaThumbnail
                           alt={slot.label}
-                          className="size-10 object-cover"
+                          className="size-full object-cover"
                           src={slot.localPath}
                         />
                       </Button>

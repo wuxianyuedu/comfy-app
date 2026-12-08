@@ -49,7 +49,7 @@ function bodySummary(nodeCount: number, edgeCount: number): string {
 export type WorksGalleryProps = {
   /** 打开一个项目（设为活跃 + 跳到项目主页）。 */
   onOpenCanvasProject?: (id: string) => void;
-  /** 「新建创作」按钮触发 —— 项目页保留它作为跳到生成器的入口。 */
+  /** 「新建项目」按钮触发 —— 项目页保留它作为跳到生成器的入口。 */
   onOpenTask?: (id: string) => void;
 };
 
@@ -88,7 +88,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
               onClick={() => onOpenTask?.("new")}
               variant="primary-solid"
             >
-              新建创作
+              新建项目
             </Button>
           </>
         }
@@ -202,7 +202,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                        **兜底** —— 万一别的文案更宽，按钮也不会被字透出来。 */}
                   <Button
                     aria-label={`删除项目「${displayName}」`}
-                    className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong text-2xs bg-card z-base absolute top-2 right-2 h-auto gap-1 rounded-md px-1.5 py-1 whitespace-nowrap opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="text-ink-muted hover:bg-danger/15 hover:text-danger-strong text-2xs bg-card z-base absolute top-2 right-2 gap-1 rounded-md px-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={(event) => {
                       event.stopPropagation();
                       requestDelete(project.id);
@@ -230,7 +230,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                   size="sm"
                   variant="outline"
                 >
-                  新建创作
+                  新建项目
                 </Button>
               )
             }

@@ -72,7 +72,7 @@ export function ModelTagPicker({ meta }: { meta: MetaEditorController }) {
     <>
       <Hint label={`${label}（点击管理模型标签绑定）`}>
         <Button
-          className="border-border bg-subtle text-ink-strong hover:bg-surface-2 hover:text-ink text-2xs inline-flex h-auto max-w-65 gap-1.5 rounded-lg px-2.5 py-1.5"
+          className="border-border bg-subtle text-ink-strong hover:bg-surface-2 hover:text-ink text-2xs inline-flex max-w-65 gap-1.5 rounded-lg px-2.5"
           onClick={() => {
             setOpen((value) => !value);
           }}
@@ -104,11 +104,7 @@ export function ModelTagPicker({ meta }: { meta: MetaEditorController }) {
               const selected = draft === name;
               return (
                 <Button
-                  className={`flex h-auto items-center gap-2 rounded-md px-2 py-1.5 text-left ${
-                    selected
-                      ? "u-selection text-ink"
-                      : "text-ink-strong hover:bg-subtle font-normal"
-                  }`}
+                  className={`flex items-center gap-2 rounded-md px-2 text-left ${selected ? "u-selection text-ink" : "text-ink-strong hover:bg-subtle font-normal"}`}
                   key={name}
                   onClick={() => {
                     /* 单选：点已选中的取消绑定，点别的换绑。 */

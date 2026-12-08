@@ -287,7 +287,7 @@ describe("WorksGallery 删除确认", () => {
 });
 
 describe("WorksGallery 空态与加载态", () => {
-  it("一条项目都没有：给空态 + 可点的「新建创作」（#6104）", () => {
+  it("一条项目都没有：给空态 + 可点的「新建项目」（#6104）", () => {
     const onOpenTask = vi.fn();
     controllerMock.mockReturnValue(controller());
     render(
@@ -298,7 +298,7 @@ describe("WorksGallery 空态与加载态", () => {
     expect(screen.getByText("还没有画布项目")).toBeInTheDocument();
     // 列表那一节的小标题（「画布项目 (N)」）在这档下不该在。
     expect(screen.queryByRole("heading", { name: /画布项目/ })).toBeNull();
-    const creates = screen.getAllByRole("button", { name: "新建创作" });
+    const creates = screen.getAllByRole("button", { name: "新建项目" });
     // 页头 + 空态各一枚；空态那枚在最后。
     creates.at(-1)?.click();
     expect(onOpenTask).toHaveBeenCalledWith("new");
@@ -320,7 +320,7 @@ describe("WorksGallery 头部动作", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("「新建创作」通知容器（视图自己不知道跳到哪去）", () => {
+  it("「新建项目」通知容器（视图自己不知道跳到哪去）", () => {
     const onOpenTask = vi.fn();
     controllerMock.mockReturnValue(controller());
     render(
@@ -328,7 +328,7 @@ describe("WorksGallery 头部动作", () => {
         <WorksGallery onOpenTask={onOpenTask} />
       </ToastProvider>,
     );
-    screen.getAllByRole("button", { name: "新建创作" })[0]?.click();
+    screen.getAllByRole("button", { name: "新建项目" })[0]?.click();
     expect(onOpenTask).toHaveBeenCalledTimes(1);
   });
 });

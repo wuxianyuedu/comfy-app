@@ -180,7 +180,7 @@ describe("reapAllEmptyDrafts", () => {
 
 /* ISSUE #1501：回收的两条闸都不许碰「用户此刻站着的那个项目」。
  *
- * 首页「新建画布项目」走的 `createProject` 会立刻落一行
+ * 首页「新建项目」走的 `createProject` 会立刻落一行
  *「零节点零连线 + 名字 = 未命名」的索引 —— 它**正好命中**空草稿哨兵，
  * 于是刷新时被 `reapAllEmptyDrafts`（workspace 页面挂载即调）清掉，
  * active-id 跟着被清，`openableViews` 就不再列那六个项目页签。

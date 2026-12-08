@@ -298,7 +298,7 @@ export function HomePage({
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button onClick={onNewProject} size="sm">
                   <Plus data-icon="inline-start" size={14} />
-                  新建画布项目
+                  新建项目
                 </Button>
                 {onShowAllProjects !== undefined && (
                   <Button onClick={onShowAllProjects} size="sm" variant="outline">
@@ -331,7 +331,7 @@ export function HomePage({
                 <Plus size={24} />
               </div>
               <span className="text-ink-muted group-hover:text-info-strong text-xs font-medium transition-colors">
-                新建画布项目
+                新建项目
               </span>
             </Button>
 

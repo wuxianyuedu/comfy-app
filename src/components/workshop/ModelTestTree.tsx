@@ -372,7 +372,7 @@ export function ModelTestTree({
           {selectedEntry !== undefined && (
             <Button
               aria-label={selectedFavorite ? "取消收藏当前模型" : "收藏当前模型"}
-              className="text-2xs h-auto px-2 py-1"
+              className="text-2xs px-2"
               onClick={toggleSelectedFavorite}
               size="xs"
               type="button"
@@ -387,7 +387,7 @@ export function ModelTestTree({
           )}
           {recent.length > 0 && (
             <Button
-              className="text-2xs h-auto px-2 py-1"
+              className="text-2xs px-2"
               onClick={clearRecent}
               size="xs"
               type="button"

@@ -144,7 +144,7 @@ export function ShotSizePicker({
         footer={
           <div className="flex items-center gap-2">
             <Button
-              className="border-border-strong text-ink-muted hover:bg-subtle hover:text-ink-bright text-3xs h-auto rounded-md px-2 py-1"
+              className="border-border-strong text-ink-muted hover:bg-subtle hover:text-ink-bright text-3xs rounded-md px-2"
               onClick={() => {
                 setTableOpen(true);
               }}

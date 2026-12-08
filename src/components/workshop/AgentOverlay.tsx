@@ -258,7 +258,7 @@ export function AgentOverlay({
         {/* 上滚后的可见出口：不给它，用户只会觉得「AI 不回复了」。 */}
         {!follow.following && (
           <Button
-            className="text-2xs absolute bottom-3 left-1/2 h-auto -translate-x-1/2 rounded-full px-3 py-1 shadow-lg"
+            className="text-2xs absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 shadow-lg"
             onClick={follow.jumpToLatest}
             size="xs"
             variant="primary-solid"

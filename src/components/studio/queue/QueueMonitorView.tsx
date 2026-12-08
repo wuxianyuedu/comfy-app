@@ -74,7 +74,7 @@ function RunningCard({ c, running }: { c: QueueMonitorController; running: Runni
         <Button
           aria-expanded={c.expandedId === running.id}
           aria-label="查看正在跑这条的统一输入与请求信息"
-          className="h-auto gap-1"
+          className="gap-1"
           onClick={() => {
             c.toggleExpanded(running.id);
           }}
@@ -85,7 +85,7 @@ function RunningCard({ c, running }: { c: QueueMonitorController; running: Runni
         </Button>
         <Button
           aria-label="查看正在跑这条的执行日志"
-          className="h-auto gap-1"
+          className="gap-1"
           onClick={() => {
             c.openLog({
               id: running.id,
@@ -207,7 +207,7 @@ function QueueListSections({
             </p>
             {filterLabel ? (
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 onClick={onClearFilter}
                 size="xs"
                 variant="outline"
@@ -256,7 +256,7 @@ function QueueListSections({
             </p>
             {filterLabel ? (
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 onClick={onClearFilter}
                 size="xs"
                 variant="outline"
@@ -265,7 +265,7 @@ function QueueListSections({
               </Button>
             ) : c.todayOnly ? (
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 onClick={c.clearTodayFilter}
                 size="xs"
                 variant="outline"
@@ -325,7 +325,7 @@ function QueueRunningSection({
               <div className="mt-3 flex justify-end gap-1">
                 <Button
                   aria-label="查看正在跑这条的执行日志"
-                  className="h-auto gap-1"
+                  className="gap-1"
                   onClick={() => {
                     c.openLog({
                       id: row.id,
@@ -553,7 +553,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
           />
           <div className="mt-2">
             <Button
-              className="h-auto rounded-lg px-2.5 py-1"
+              className="rounded-lg px-2.5"
               onClick={() => {
                 c.refresh(true);
               }}
@@ -573,7 +573,7 @@ export const QueueMonitorView = memo(function QueueMonitorView({
           <AlertDescription>{banner.description}</AlertDescription>
           <AlertAction>
             <Button
-              className="border-warning/40 text-warning-strong hover:bg-warning/10 h-auto gap-1 rounded-lg px-2.5 py-1"
+              className="border-warning/40 text-warning-strong hover:bg-warning/10 gap-1 rounded-lg px-2.5"
               onClick={onOpenComfyui}
               size="xs"
               variant="outline"
