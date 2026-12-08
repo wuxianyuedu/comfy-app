@@ -3,7 +3,7 @@
 // WorkflowLibraryDetail 的纯展示视图：只消费 controller，不发请求、不算业务
 // 规则，交互一律通过 controller.actions 上抛。
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state";
 import { ErrorBoundary } from "~/components/ui/error-boundary";
@@ -27,6 +27,7 @@ import { DetailHeader } from "./sections/DetailHeader";
 import { WorkflowNotesTab } from "./sections/WorkflowNotesTab";
 import { WorkflowDiffTab } from "./sections/WorkflowDiffTab";
 import { resolveDiffDiskDirty, useWorkflowDiff } from "./hooks/use-workflow-diff";
+import { requestModelTestOpen } from "~/lib/workflow/model-test-open";
 import { useWorkflowVersions } from "./hooks/use-workflow-versions";
 import { WorkflowVersionsTab } from "./sections/WorkflowVersionsTab";
 
@@ -89,6 +90,17 @@ export function WorkflowLibraryDetailView({
   } = controller;
   /* dev server 重建后懒分块可能已被换掉，这一块自己给出路（与画布预览同款）。 */
   const ioChunkFallback = useLazyChunkFallback("IO 预览");
+
+  /* 「测试」的落点（#6358）：把这条工作流记为一次性目标并切到「测试模型」视图。
+   * 能不能落位与「为什么落不了」由测试页判（它才持有候选清单），这里只管发请求
+   * —— 判据与报错文案都收在 model-test-config 的纯函数里，不在这里各写一遍。 */
+  const testTarget = useCallback(() => {
+    if (workflow === null) {
+      return;
+    }
+    const mode = activeMode ?? workflow.defaultMode ?? workflow.taskType ?? "";
+    requestModelTestOpen(workflow.id, mode);
+  }, [workflow, activeMode]);
 
   /* 在线工作流的「从 JSON 更新」（#4377）：弹窗开关 + 提交 / 断线报告。 */
   const updateJson = useWorkflowUpdateFromJson();
@@ -210,6 +222,7 @@ export function WorkflowLibraryDetailView({
         onOpenDownloadDir={actions.openDownloadDir}
         onPublish={actions.publish}
         onResync={actions.resync}
+        onTest={testTarget}
         onToggleEnabled={actions.toggleEnabled}
         onUpdateJson={() => {
           setUpdateJsonOpen(true);

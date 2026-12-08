@@ -15,6 +15,12 @@ import { candidateValue, type TestCandidate } from "../model-test-config";
 export function useModelTestReprint(args: {
   /** 候选清单（未按模式收窄的全量）：预选按它找同款工作流。 */
   candidates: Array<TestCandidate>;
+  /** 预填载荷里的工作流 id 不在候选里时（工作流库「测试」直送，#6358）的
+   *  兜底定位：按它自己切用途 / 模式。返回 false = 这条工作流今天不可测
+   *  （已停用 / 未封装 / 没挂模型标签），调用侧据此给原因。 */
+  fallbackLocate?: (
+    workflowId: string,
+  ) => { kind: "image" | "video" | "chat"; mode: string; model: string } | null;
   /** 参考图组（预填应用时清空：载荷刻意不携带旧任务的参考图）。 */
   referenceGroup: { reset: () => void };
   /** 当前选中的候选取值（预选只在它为空时补，不覆盖用户已选）。 */
@@ -36,6 +42,7 @@ export function useModelTestReprint(args: {
 } {
   const {
     candidates,
+    fallbackLocate,
     referenceGroup,
     selectedModel,
     setKindState,
@@ -55,9 +62,14 @@ export function useModelTestReprint(args: {
    * 旧图静默跟跑不是重试的语义。同款工作流的预选见下方候选就绪补选效应。 */
   const applyReprintPrefill = useCallback(
     (payload: ModelTestRetryPayload) => {
-      setKindState(sceneFromMode(payload.mode));
+      /* 载荷可以不带 mode（工作流库「测试」直送只要求「选中这条」，#6358）：
+       * 那时不动模式 —— 由候选就绪后的补选按工作流声明摆位。 */
+      const mode = payload.mode ?? "";
+      if (mode !== "") {
+        setKindState(sceneFromMode(mode));
+        setModeState(mode);
+      }
       setSelectedModel("");
-      setModeState(payload.mode);
       referenceGroup.reset();
       setReprintPrefill(payload);
     },
@@ -88,8 +100,28 @@ export function useModelTestReprint(args: {
     const matched = candidates.find((candidate) => candidate.workflow?.id === workflowId);
     if (matched !== undefined) {
       setSelectedModel(candidateValue(matched));
+      return;
     }
-  }, [candidates, reprintPrefill, selectedModel, setSelectedModel, workflowsReady]);
+    /* 候选里对不上（#6358：工作流库「测试」直送一条今天不可测的工作流）：
+     *  按工作流自己的声明摆位，让页面落到那一格，原因由调用侧给用户看 ——
+     *  静默停在「选择一个模型开始测试」等于没说明任何事。 */
+    const located = fallbackLocate?.(workflowId) ?? null;
+    if (located === null) {
+      return;
+    }
+    setKindState(located.kind);
+    setModeState(located.mode);
+    setSelectedModel(located.model);
+  }, [
+    candidates,
+    fallbackLocate,
+    reprintPrefill,
+    selectedModel,
+    setKindState,
+    setModeState,
+    setSelectedModel,
+    workflowsReady,
+  ]);
 
   return { reprintPrefill, dropReprintPrefill, applyReprintPrefill };
 }
