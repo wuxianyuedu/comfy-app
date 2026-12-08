@@ -2513,6 +2513,21 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       gaStepBlock(".github/workflows/oneshot-e2e.yml", "全量E2E（cnb 同款判据一字不改）"),
       "单跑 E2E（oneshot-e2e.yml）没有显式声明 `COMFY_E2E_SERVER: start` —— 与每日档同一份判据",
     ).toContain('COMFY_E2E_SERVER: "start"');
+    /* 单跑口声明了 start，就必须也有「生产构建」这个前置（ISSUE #6374）：旧四格从每日档
+     * 搬来了 start 却漏了构建 ⇒ 新 runner 的 `.next` 为空，`pnpm start` 在 launch 阶段
+     * 红，`runtime-budget` 永远到不了。顺序断言与 daily 那条同一口径。 */
+    const oneSteps = stepNames(readFileAt(ROOT, ".github/workflows/oneshot-e2e.yml"));
+    const oneE2eAt = oneSteps.findIndex((n) => n.startsWith("全量E2E"));
+    const oneBuildAt = oneSteps.findIndex((n) => n.startsWith("生产构建"));
+    expect(
+      oneBuildAt,
+      "单跑 E2E（oneshot-e2e.yml）没有「生产构建」step —— 它声明了 `COMFY_E2E_SERVER: start`，" +
+        "webServer 起的是 `pnpm start`，产物必须由这一步提供",
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      oneBuildAt,
+      "单跑 E2E（oneshot-e2e.yml）的「生产构建」必须排在「全量E2E」之前",
+    ).toBeLessThan(oneE2eAt);
   });
 
   it("`每日浏览器安装` 的入口在盘上（#3504 起执行者是 GA daily.yml 那一格）", () => {
