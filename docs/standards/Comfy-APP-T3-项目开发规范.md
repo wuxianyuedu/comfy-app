@@ -13,19 +13,19 @@
 
 ## 1. 项目总览与技术栈
 
-| 维度 | 选型 | 说明 |
-|---|---|---|
-| 框架 | Next.js 16.3（App Router, Turbopack） | `next dev --turbo` 开发 |
-| 语言 | TypeScript 7（strict） | `tsc --noEmit` 零错误为提交门槛 |
-| 全栈类型安全 | tRPC 11 + @tanstack/react-query | superjson 序列化 |
-| ORM | Drizzle ORM + SQLite | schema 在 `src/server/db/schema.ts`，服务端驱动以 `src/server/db.ts` 的 import 为准，数据访问收敛到 `src/lib/core/repository*` |
-| 认证 | better-auth | 会话接入 tRPC context；版本以 `package.json` 为准 |
-| 样式 | Tailwind CSS 4 | `@tailwindcss/postcss` |
-| 画布 | @xyflow/react 12 | 工作流画布 + 项目画布 |
-| 状态 | zustand 5 | 轻量全局状态（debug-store 等） |
-| 校验 | zod 4 | 所有输入边界 |
-| 桌面壳 | Tauri 2 | 套壳 WebView2 |
-| 日志 | pino + pino-pretty | 服务端结构化日志 |
+| 维度         | 选型                                  | 说明                                                                                                                           |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 框架         | Next.js 16.5（App Router, Turbopack） | `next dev --turbopack` 开发                                                                                                    |
+| 语言         | TypeScript 7（strict）                | `tsc --noEmit` 零错误为提交门槛                                                                                                |
+| 全栈类型安全 | tRPC 11 + @tanstack/react-query       | superjson 序列化                                                                                                               |
+| ORM          | Drizzle ORM + SQLite                  | schema 在 `src/server/db/schema.ts`，服务端驱动以 `src/server/db.ts` 的 import 为准，数据访问收敛到 `src/lib/core/repository*` |
+| 认证         | better-auth                           | 会话接入 tRPC context；版本以 `package.json` 为准                                                                              |
+| 样式         | Tailwind CSS 4                        | `@tailwindcss/postcss`                                                                                                         |
+| 画布         | @xyflow/react 12                      | 工作流画布 + 项目画布                                                                                                          |
+| 状态         | zustand 5                             | 轻量全局状态（debug-store 等）                                                                                                 |
+| 校验         | zod 4                                 | 所有输入边界                                                                                                                   |
+| 桌面壳       | Tauri 2                               | 套壳 WebView2                                                                                                                  |
+| 日志         | pino + pino-pretty                    | 服务端结构化日志                                                                                                               |
 
 **开发端口**：dev server `localhost:3100` —— 这一行保留的是**静态链**的直观值，
 由 `tests/check-doc-references.test.ts` 钉着（别按「文档里不要写死端口」那条去删它）。
@@ -92,14 +92,14 @@ lib（纯函数） ← 任意层
 
 完整细则见《Comfy-APP-T3-命名规范》（v1.1），核心硬约束：
 
-| 对象 | 规范 | 反例 |
-|---|---|---|
-| 文件 | kebab-case；域前缀按语义演进（`workflow-*` 取代 `wf-*`） | `wfNode.tsx` |
-| 组件 | PascalCase；文件与导出组件同名 | `workflowNode` |
-| 变量/函数 | camelCase，禁止单字母变量（循环索引除外） | `let x = ...` |
-| 常量 | UPPER_SNAKE_CASE，模块级 | `const maxZoom` |
-| CSS 类 | kebab-case，Tailwind 原子类优先 | `camelCaseClass` |
-| 领域术语 | 统一术语表（workflow/project-canvas/studio 等），禁止混用近义词 | updream/canvas 混用 |
+| 对象      | 规范                                                            | 反例                |
+| --------- | --------------------------------------------------------------- | ------------------- |
+| 文件      | kebab-case；域前缀按语义演进（`workflow-*` 取代 `wf-*`）        | `wfNode.tsx`        |
+| 组件      | PascalCase；文件与导出组件同名                                  | `workflowNode`      |
+| 变量/函数 | camelCase，禁止单字母变量（循环索引除外）                       | `let x = ...`       |
+| 常量      | UPPER_SNAKE_CASE，模块级                                        | `const maxZoom`     |
+| CSS 类    | kebab-case，Tailwind 原子类优先                                 | `camelCaseClass`    |
+| 领域术语  | 统一术语表（workflow/project-canvas/studio 等），禁止混用近义词 | updream/canvas 混用 |
 
 **统一术语表**：领域词汇的唯一所指与代码落点见 [术语表](../glossary.md)——尤其「三种画布」（项目画布 / 工作流编辑器画布 / 旧流程画布）与 `节点`/`运行`/`项目` 这类一词多指的词，写文档/注释/Issue 时必须带限定词。新增域概念时同步登记术语表。
 
@@ -153,12 +153,12 @@ lib（纯函数） ← 任意层
 
 所有颜色、尺寸、圆角、阴影必须从 `src/app/globals.css` 的 `@theme` 取值，禁止在组件里写死十六进制或像素值。
 
-| 用途 | Token 示例 | 组件写法 |
-|---|---|---|
-| 背景 | `--color-surface-0` / `--color-surface-1` | `bg-surface-0` |
-| 边框 | `--color-border-subtle` | `border-border-subtle` |
-| 文字 | `--color-ink` / `--color-muted` | `text-ink` |
-| 布局尺寸 | `--panel-right-width` | `w-(--panel-right-width)` |
+| 用途     | Token 示例                                | 组件写法                  |
+| -------- | ----------------------------------------- | ------------------------- |
+| 背景     | `--color-surface-0` / `--color-surface-1` | `bg-surface-0`            |
+| 边框     | `--color-border-subtle`                   | `border-border-subtle`    |
+| 文字     | `--color-ink` / `--color-muted`           | `text-ink`                |
+| 布局尺寸 | `--panel-right-width`                     | `w-(--panel-right-width)` |
 
 反例：`bg-[ #0a0a0f ]`、`border-white/6`、`style={{ width: 360 }}`。
 
@@ -176,7 +176,7 @@ lib（纯函数） ← 任意层
 <aside
   className={cn(
     "transition-all duration-300 ease-out",
-    rightPanelOpen ? "w-(--panel-right-width) opacity-100" : "w-0 opacity-0 pointer-events-none"
+    rightPanelOpen ? "w-(--panel-right-width) opacity-100" : "w-0 opacity-0 pointer-events-none",
   )}
 >
   {rightPanel}
@@ -255,17 +255,18 @@ React 19 已移除 `setState-in-render` 豁免并新增严格 hooks 规则，`es
 <body 说明动机与关键决策>
 ```
 
-| type | 场景 |
-|---|---|
-| feat | 新功能 |
-| perf | 性能优化 |
-| refactor | 重构（行为不变） |
-| fix | 缺陷修复 |
-| chore | 构建/脚本/依赖/杂项 |
-| docs | 文档 |
-| test | 测试 |
+| type     | 场景                |
+| -------- | ------------------- |
+| feat     | 新功能              |
+| perf     | 性能优化            |
+| refactor | 重构（行为不变）    |
+| fix      | 缺陷修复            |
+| chore    | 构建/脚本/依赖/杂项 |
+| docs     | 文档                |
+| test     | 测试                |
 
 **硬性要求**：
+
 - 一个提交只做一件事；多语义改动**分提交**落库。
 - 提交前甄别无关文件（`temp/`、`python-venv/`、调试 html、临时脚本）移出暂存。
 - 相关配套文件（文档、辅助脚本）与代码改动同提交或紧随提交。
@@ -310,14 +311,14 @@ CHANGELOG 写**对外差异**。完整细则见
 
 ### 6.1 画布性能模式（已落地，后续改动必须遵守）
 
-| 手法 | 要求 |
-|---|---|
-| 视口裁剪 | 编辑画布必须开启 `onlyRenderVisibleElements`，禁止全量挂载节点 DOM |
-| 节点 memo | 画布节点/边组件必须 `React.memo`；回调引用必须稳定 |
-| 订阅收敛 | 全局/高频 store 订阅（如 `transform`）只在需要时挂载：弹层类交互拆出"仅打开时订阅"的子组件，关闭时零订阅 |
-| 边惰性化 | `defaultEdgeOptions` 设 `deletable/reconnectable=false`，`onEdgeClick` 首访激活单条边；大图（>300 边）未触碰边零交互成本 |
-| 颜色表 | MiniMap/节点配色使用模块级 Map + 稳定回调，禁止内联箭头导致的重渲染 |
-| 模块级常量 | `nodeTypes`/`edgeTypes`/`defaultEdgeOptions` 一律模块级 |
+| 手法       | 要求                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 视口裁剪   | 编辑画布必须开启 `onlyRenderVisibleElements`，禁止全量挂载节点 DOM                                                       |
+| 节点 memo  | 画布节点/边组件必须 `React.memo`；回调引用必须稳定                                                                       |
+| 订阅收敛   | 全局/高频 store 订阅（如 `transform`）只在需要时挂载：弹层类交互拆出"仅打开时订阅"的子组件，关闭时零订阅                 |
+| 边惰性化   | `defaultEdgeOptions` 设 `deletable/reconnectable=false`，`onEdgeClick` 首访激活单条边；大图（>300 边）未触碰边零交互成本 |
+| 颜色表     | MiniMap/节点配色使用模块级 Map + 稳定回调，禁止内联箭头导致的重渲染                                                      |
+| 模块级常量 | `nodeTypes`/`edgeTypes`/`defaultEdgeOptions` 一律模块级                                                                  |
 
 ### 6.2 列表与数据
 
@@ -335,17 +336,17 @@ CHANGELOG 写**对外差异**。完整细则见
 
 已沉淀的可复用模式：
 
-| 模式 | 适用场景 | 落地方案（范例） |
-|---|---|---|
-| 大组件拆分三件套 | 组件文件过大（>1000 行），混合编排、持久化、CRUD | 持久化 effect 抽 `useProjectPersistence` hook；纯函数逻辑抽 `canvas-helpers.ts`；CRUD 状态与方法抽 `useProjectManager` hook；容器只保留编排与 JSX（范例：`ProjectCanvas.tsx` 拆分） |
-| 多形态节点类型洞 | 节点 data 形态随 type 变化，遍历时需按类型分派 | 必须用 discriminated union（`type` 字面量判别），禁止 `as unknown as` 双重断言；遍历先守卫窄化（`isCanvasNode`）再访问字段（范例：`canvas-types.ts` CanvasNodeType） |
-| 节点 id 工厂 | 多处重复 `n_${Date.now()}_${random}` 生成节点 id | 收敛为单一工厂 `makeNodeId()`，禁止散落内联生成（范例：`canvas-helpers.ts`） |
-| fitView 时序 | 依赖 setTimeout 魔法数字等待布局完成 | 用 `onInit` / `requestAnimationFrame` 双保险，禁止裸 setTimeout（范例：`makeFitViewScheduler`） |
-| 渲染链路分组 | 调试标签平铺无层级，难以区分画布级/节点级模块 | `RenderChainModule.scope` 字段区分 `canvas`（容器/编排/状态）与 `node`（节点渲染/工具），DebugChainFooter 按组分行渲染（范例：`DebugChainFooter.tsx` + 各 `*-render-chain.ts`） |
-| 弱元数据回退推断 | 元数据由外部服务富化、该服务不可达时字段为空（ComfyUI 离线 → `workflowIO` 无 `type`），下游按类型分派的功能**静默退化**（控件变纯文本框、组合选择器整块消失），用户只看到「组件不见了」而不报错 | 分派函数对空类型做**分级回退**：先按 `defaultValue` 实际类型，再按名称/标签关键词推断；回退判据与 `inferDimensionGroup` 共用同一张名字表（中文标签 宽度/高度/比例/纵横 也认），避免「分组认得出、控件认不出」的错位（那条「DimensionControl 消失」回归的中文侧）。**关键约束**：回退出的数值控件**不许造默认值**——`defaultValue` 缺失时 `defaultInputValues` 不下发该键，否则 ComfyUI 离线时静默下发一个猜出的数字会污染出图结果（与在线状态得到不同 payload，即「结果不一致」）。根上把 `type`/`defaultValue` 在**保存 IO 映射时**用图内字面量固化进库（`persistEnrichedWorkflowIO`，离线可用、不依赖 object_info），GET 时把存档值当兜底基线，富化链路查不到该节点也不退化成 `*`。回退逻辑是纯函数，**必须有单测锁定**，否则极易在下一次类型重构中静默回归（范例：`workflow-io.ts` 的 `inferControlFromName` + `defaultInputValues` + `inferDimensionGroup`，测试见 `workflow-io.test.ts` / `workflow-detail-io.test.ts`） |
-| exhaustive-deps 三分类处置 | 清理 `react/exhaustive-deps` 时机械地照规则加减依赖，导致副作用被放大或功能回归 | 先判定属于哪一类再动手：**真缺失**（补上，往往顺带修复潜在 bug——fitView effect 缺 `nodes.length` 会让异步填充的画布永不 fit）、**不必要依赖**（模块级导出 / setState 等恒定引用，直接移除）、**规则静态盲区**（「重算触发器」「按 id 触发」这类无法被静态推断的意图，逐处 `eslint-disable-next-line` 并写明理由，禁止文件级 disable）。补依赖前一律先判断「该依赖每次渲染是否为新引用」（范例：`WorkflowEditorInner.tsx` fitView effect、`GlobalStepLogPanel.tsx` cachedIds） |
-| 不稳引用自激循环 | `useQuery` / `useMutation` 的返回值放进 effect 依赖数组（含依赖它们的 `useCallback`），而该 effect 里又做写动作（mutation / refetch） | 「挂载时跑一次」的 effect 依赖数组收成 `[]`，最新一份实现收进 ref（赋值写在另一个 effect 里，不写渲染期）；effect 在**零交互下持续打请求**是这类缺陷的特征，单测不重渲染时看不见，回归测试须 `rerender()` 数轮断言请求计数不增长（范例：`use-model-library.ts` / `use-model-folder-config.ts` / `use-workflow-library.ts`，判据与实测见 [08 §8.5.1](08-异步与副作用.md#851-依赖写全的反面不稳引用会把跑一次变成每次渲染都跑issue-1803)） |
-| 规则关闭后的失效指令回收 | 为消除某类告警而在配置层关闭规则后，代码里原有的行内 `eslint-disable` 变成「未使用的 disable 指令」，在 `reportUnusedDisableDirectives` 下又是一批新告警 | 关闭规则与回收失效指令必须**成对进行**：改完配置立刻 `eslint --fix`，否则只是把告警从一类搬到另一类（范例：关闭 `@next/next/no-img-element` 后回收 8 处失效 disable） |
+| 模式                       | 适用场景                                                                                                                                                                                        | 落地方案（范例）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 大组件拆分三件套           | 组件文件过大（>1000 行），混合编排、持久化、CRUD                                                                                                                                                | 持久化 effect 抽 `useProjectPersistence` hook；纯函数逻辑抽 `canvas-helpers.ts`；CRUD 状态与方法抽 `useProjectManager` hook；容器只保留编排与 JSX（范例：`ProjectCanvas.tsx` 拆分）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 多形态节点类型洞           | 节点 data 形态随 type 变化，遍历时需按类型分派                                                                                                                                                  | 必须用 discriminated union（`type` 字面量判别），禁止 `as unknown as` 双重断言；遍历先守卫窄化（`isCanvasNode`）再访问字段（范例：`canvas-types.ts` CanvasNodeType）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 节点 id 工厂               | 多处重复 `n_${Date.now()}_${random}` 生成节点 id                                                                                                                                                | 收敛为单一工厂 `makeNodeId()`，禁止散落内联生成（范例：`canvas-helpers.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| fitView 时序               | 依赖 setTimeout 魔法数字等待布局完成                                                                                                                                                            | 用 `onInit` / `requestAnimationFrame` 双保险，禁止裸 setTimeout（范例：`makeFitViewScheduler`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 渲染链路分组               | 调试标签平铺无层级，难以区分画布级/节点级模块                                                                                                                                                   | `RenderChainModule.scope` 字段区分 `canvas`（容器/编排/状态）与 `node`（节点渲染/工具），DebugChainFooter 按组分行渲染（范例：`DebugChainFooter.tsx` + 各 `*-render-chain.ts`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 弱元数据回退推断           | 元数据由外部服务富化、该服务不可达时字段为空（ComfyUI 离线 → `workflowIO` 无 `type`），下游按类型分派的功能**静默退化**（控件变纯文本框、组合选择器整块消失），用户只看到「组件不见了」而不报错 | 分派函数对空类型做**分级回退**：先按 `defaultValue` 实际类型，再按名称/标签关键词推断；回退判据与 `inferDimensionGroup` 共用同一张名字表（中文标签 宽度/高度/比例/纵横 也认），避免「分组认得出、控件认不出」的错位（那条「DimensionControl 消失」回归的中文侧）。**关键约束**：回退出的数值控件**不许造默认值**——`defaultValue` 缺失时 `defaultInputValues` 不下发该键，否则 ComfyUI 离线时静默下发一个猜出的数字会污染出图结果（与在线状态得到不同 payload，即「结果不一致」）。根上把 `type`/`defaultValue` 在**保存 IO 映射时**用图内字面量固化进库（`persistEnrichedWorkflowIO`，离线可用、不依赖 object_info），GET 时把存档值当兜底基线，富化链路查不到该节点也不退化成 `*`。回退逻辑是纯函数，**必须有单测锁定**，否则极易在下一次类型重构中静默回归（范例：`workflow-io.ts` 的 `inferControlFromName` + `defaultInputValues` + `inferDimensionGroup`，测试见 `workflow-io.test.ts` / `workflow-detail-io.test.ts`） |
+| exhaustive-deps 三分类处置 | 清理 `react/exhaustive-deps` 时机械地照规则加减依赖，导致副作用被放大或功能回归                                                                                                                 | 先判定属于哪一类再动手：**真缺失**（补上，往往顺带修复潜在 bug——fitView effect 缺 `nodes.length` 会让异步填充的画布永不 fit）、**不必要依赖**（模块级导出 / setState 等恒定引用，直接移除）、**规则静态盲区**（「重算触发器」「按 id 触发」这类无法被静态推断的意图，逐处 `eslint-disable-next-line` 并写明理由，禁止文件级 disable）。补依赖前一律先判断「该依赖每次渲染是否为新引用」（范例：`WorkflowEditorInner.tsx` fitView effect、`GlobalStepLogPanel.tsx` cachedIds）                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 不稳引用自激循环           | `useQuery` / `useMutation` 的返回值放进 effect 依赖数组（含依赖它们的 `useCallback`），而该 effect 里又做写动作（mutation / refetch）                                                           | 「挂载时跑一次」的 effect 依赖数组收成 `[]`，最新一份实现收进 ref（赋值写在另一个 effect 里，不写渲染期）；effect 在**零交互下持续打请求**是这类缺陷的特征，单测不重渲染时看不见，回归测试须 `rerender()` 数轮断言请求计数不增长（范例：`use-model-library.ts` / `use-model-folder-config.ts` / `use-workflow-library.ts`，判据与实测见 [08 §8.5.1](08-异步与副作用.md#851-依赖写全的反面不稳引用会把跑一次变成每次渲染都跑issue-1803)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 规则关闭后的失效指令回收   | 为消除某类告警而在配置层关闭规则后，代码里原有的行内 `eslint-disable` 变成「未使用的 disable 指令」，在 `reportUnusedDisableDirectives` 下又是一批新告警                                        | 关闭规则与回收失效指令必须**成对进行**：改完配置立刻 `eslint --fix`，否则只是把告警从一类搬到另一类（范例：关闭 `@next/next/no-img-element` 后回收 8 处失效 disable）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 **升级依赖前**：先 grep 全库 API 使用点评估破坏性变更（如 zod 4 把 `z.string().url()` 等 format 方法**降级为 `@deprecated` 别名**（未移除，故编译器不报——须按上游类型声明的 `@deprecated` 注释主动扫；替代写法是顶层 `z.url()` / `z.email()` / `z.uuid()`）、`z.record` 改双参、`.default({})` 类型收窄；zustand 5 迁移 `zustand/react/shallow`），改完必须 `tsc --noEmit` 零错误。
 
@@ -353,13 +354,13 @@ CHANGELOG 写**对外差异**。完整细则见
 
 ## 7. 测试与质量规范
 
-| 门禁 | 命令 | 要求 |
-|---|---|---|
-| 类型 | `pnpm typecheck`（tsc --noEmit） | 零错误 |
-| Lint | `pnpm lint`（eslint 9） | 零 error |
-| 格式 | `pnpm format:check`（oxfmt，改动面）／`pnpm format:report`（全量盘点） | 改动面零 diff；printWidth 迁移存量用 `report` 查，见文档集 13 §13.5.1.1 |
-| 单测 | `pnpm test`（vitest） | 全绿；纯函数必须覆盖 |
-| 生产构建 | `pnpm build`（next build） | 涉及构建链改动时必跑 |
+| 门禁     | 命令                                                                   | 要求                                                                    |
+| -------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 类型     | `pnpm typecheck`（tsc --noEmit）                                       | 零错误                                                                  |
+| Lint     | `pnpm lint`（eslint 9）                                                | 零 error                                                                |
+| 格式     | `pnpm format:check`（oxfmt，改动面）／`pnpm format:report`（全量盘点） | 改动面零 diff；printWidth 迁移存量用 `report` 查，见文档集 13 §13.5.1.1 |
+| 单测     | `pnpm test`（vitest）                                                  | 全绿；纯函数必须覆盖                                                    |
+| 生产构建 | `pnpm build`（next build）                                             | 涉及构建链改动时必跑                                                    |
 
 - 单测聚焦纯函数与可单元化的业务逻辑（见 `docs/guides/TESTING.md`）；API 文档由 `pnpm run docs`（typedoc）生成。
 - 提交门槛最低要求：`typecheck` + 相关单测通过。
@@ -379,13 +380,13 @@ CHANGELOG 写**对外差异**。完整细则见
 
 ## 9. 文档规范
 
-| 文档 | 位置 | 更新时机 |
-|---|---|---|
-| 项目开发规范（本文档） | `docs/` | 架构/规范变更时 |
-| 命名规范 | 项目 docs 或 output 归档 | 命名规则变更时 |
-| 测试说明 | `docs/guides/TESTING.md` | 测试体系变更时 |
-| 更新日志 | `changelog.d/`（碎片）→ `CHANGELOG.md`（并入） | 用户可感知的变更随 PR 落碎片文件（见 §5.4） |
-| API 文档 | `docs/api`（typedoc 生成，**不提交进 git** —— ISSUE #2231） | 本地想看：`pnpm run docs` 生成一份（只在本机，`pnpm docs` 是 pnpm 内建命令、会抢走脚本）；平台侧那一格「每日 API 文档生成与自检」每天 01:00 生成一份自己用并判它可不可用（2026-11-05 从 PR 侧降到每日档，ISSUE #2537：最晚次日 01:00 暴露、窗口 ≤24h；详见规范 13 §13.5.5.1 / §13.5.23）。**没有「一并提交」这回事** |
+| 文档                   | 位置                                                        | 更新时机                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 项目开发规范（本文档） | `docs/`                                                     | 架构/规范变更时                                                                                                                                                                                                                                                                                                      |
+| 命名规范               | 项目 docs 或 output 归档                                    | 命名规则变更时                                                                                                                                                                                                                                                                                                       |
+| 测试说明               | `docs/guides/TESTING.md`                                    | 测试体系变更时                                                                                                                                                                                                                                                                                                       |
+| 更新日志               | `changelog.d/`（碎片）→ `CHANGELOG.md`（并入）              | 用户可感知的变更随 PR 落碎片文件（见 §5.4）                                                                                                                                                                                                                                                                          |
+| API 文档               | `docs/api`（typedoc 生成，**不提交进 git** —— ISSUE #2231） | 本地想看：`pnpm run docs` 生成一份（只在本机，`pnpm docs` 是 pnpm 内建命令、会抢走脚本）；平台侧那一格「每日 API 文档生成与自检」每天 01:00 生成一份自己用并判它可不可用（2026-11-05 从 PR 侧降到每日档，ISSUE #2537：最晚次日 01:00 暴露、窗口 ≤24h；详见规范 13 §13.5.5.1 / §13.5.23）。**没有「一并提交」这回事** |
 
 - 代码行为变更必须同步相关文档；文档与代码同提交。
 - 长文档用目录 + 表格 + 示例，禁止大段无结构文字。
@@ -418,7 +419,7 @@ pnpm build && pnpm start   # 生产预览
 
 ---
 
-*本文档随项目演进持续维护；任何与既有规范的冲突以本文档最新版本为准。*
+_本文档随项目演进持续维护；任何与既有规范的冲突以本文档最新版本为准。_
 
 ---
 
@@ -429,11 +430,13 @@ pnpm build && pnpm start   # 生产预览
 **现象**：画布点击展开子工作流后，加载覆盖层长时间无恢复（实测约 10 分钟无响应后手动关闭）。
 
 **排查链路**（按序）：
+
 1. 前端下钻链路：`onEnterSubgraph → fetchDetail({subgraphUid}) → tRPC subgraph 接口`；`workflow-editor-detail-loader.ts` 有 sessionStorage 冷/热缓存 + `latestRequestIdRef` 竞态守卫。
 2. 服务端：`src/lib/comfyui/workflow-detail.ts` 的 `buildSubgraphDetail` / `buildWorkflowDetailFull`，带 120s 内存缓存，无死锁路径。
 3. 底层依赖：`raw.ts fetchObjectInfo` 请求 ComfyUI `object_info`（~4.7MB），超时 `AbortSignal.timeout(20s)`；**ComfyUI 不可达时每次请求都白等 20s 才返回 null**，是卡顿主因。
 
 **加固方案**（commit `2715e7d`）：
+
 - `fetchObjectInfo` 增加**失败负缓存**：失败后 30s 内直接返回 null，避免 ComfyUI 未启动时反复拖慢 20s。
 - 详情加载冷路径增加 **60s 超时兜底**（`withTimeout` + `Promise.race`，vanilla tRPC client 不支持传 signal）：后端长时间不返回时抛错提示，不再无限转圈。
 
@@ -448,6 +451,7 @@ pnpm build && pnpm start   # 生产预览
 **判定**：`git diff -w --numstat` 对比普通 diff，若行数骤减即为换行噪声；`git ls-files --eol` 查看 index/工作区换行状态。
 
 **处理**：
+
 - 工作区文件批量转为 LF：读取文件字节流，将 `\r\n` 替换为 `\n` 后写回（Python 脚本即可，注意二进制读写避免编码损坏）。
 - 提交时使用 `git -c core.autocrlf=false add <file>` 让 LF 原样入库，避免 autocrlf 的 clean 过滤再次改写换行；`core.autocrlf=true` 时 clean 会把 CRLF 转 LF 入库、checkout 又转回 CRLF，造成工作区与 index 反复不一致。
 - 提交前必须复查 `git diff HEAD~1 HEAD --numstat`，确认换行统一为 LF 后无异常噪声混入。

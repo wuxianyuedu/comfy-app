@@ -174,7 +174,7 @@ if (!nextBin) {
   );
   process.exit(1);
 }
-const nextArgs = ["dev", "--turbo", "-p", String(port)];
+const nextArgs = ["dev", "--turbopack", "-p", String(port)];
 // 显式指定监听地址时透传：Windows 上不固定 127.0.0.1 会被解析到 ::1（IPv6），
 // 导致按 127.0.0.1 做的健康检查失败（启动器传 -H 127.0.0.1 即为此）。
 if (hostname) {
