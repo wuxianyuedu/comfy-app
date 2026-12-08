@@ -187,11 +187,7 @@ export function UsageTestDialog({
                       label={already ? `已有 ${preset.key} 字段行，直接改那行即可` : preset.hint}
                     >
                       <Button
-                        className={`text-2xs h-auto rounded-full px-2 py-1 ${
-                          already
-                            ? "bg-primary/5 border-primary/50 text-primary"
-                            : "text-muted-foreground hover:text-ink border-border"
-                        }`}
+                        className={`text-2xs rounded-full px-2 ${already ? "bg-primary/5 border-primary/50 text-primary" : "text-muted-foreground hover:text-ink border-border"}`}
                         onClick={() => {
                           d.addPresetField(preset.key);
                         }}
@@ -464,7 +460,7 @@ function UsageFieldEditor({
       </div>
 
       <Button
-        className="text-muted-foreground hover:text-ink border-border mb-3 h-auto rounded-lg border-dashed px-3 py-1.5 text-xs"
+        className="text-muted-foreground hover:text-ink border-border mb-3 rounded-lg border-dashed px-3 text-xs"
         onClick={() => {
           d.addField();
         }}

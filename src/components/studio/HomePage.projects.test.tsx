@@ -89,7 +89,7 @@ describe("HomePage 项目区", () => {
     expect(screen.getByText("还没有项目")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "正在加载项目" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "新建画布项目" }));
+    fireEvent.click(screen.getByRole("button", { name: "新建项目" }));
     expect(onNewProject).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "查看全部项目" }));
     expect(onShowAllProjects).toHaveBeenCalledTimes(1);
@@ -205,7 +205,7 @@ describe("HomePage 项目区", () => {
     const resume = screen.getByRole("button", { name: /山与海/ });
     expect(resume.querySelector("svg")?.getAttribute("width")).toBe("16");
 
-    const newCard = screen.getByRole("button", { name: "新建画布项目" });
+    const newCard = screen.getByRole("button", { name: "新建项目" });
     const plus = newCard.querySelector("svg");
     expect(plus?.getAttribute("width")).toBe("24");
     expect(plus?.getAttribute("stroke-width")).not.toBe("1.6");
@@ -245,7 +245,7 @@ describe("首页内容面（#5418：五块「没什么用」的区块已撤）",
   it("快捷入口卡与两张状态卡都不再渲染", () => {
     const { container } = render(<HomePage recentProjects={[project()]} />);
     const text = container.textContent ?? "";
-    /* 「新建画布」刻意不在这张 checklist 里：最近项目区的虚线卡叫「新建画布项目」，
+    /* 「新建画布」刻意不在这张 checklist 里：最近项目区的虚线卡叫「新建项目」，
        它属于项目区、必须留着 —— 撤掉的是那张带副标题的**入口卡**（按可访问名判）。 */
     for (const label of ["全链路工坊", "工作流库", "本机算力", "模型概览"]) {
       expect(text).not.toContain(label);

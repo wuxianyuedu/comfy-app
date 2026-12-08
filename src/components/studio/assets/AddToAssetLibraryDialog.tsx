@@ -313,16 +313,11 @@ export function AddToAssetLibraryDialog({
         )}
 
         <div className="flex items-center justify-end gap-2.5">
-          <Button
-            className="h-auto rounded-lg px-4 py-1.5"
-            onClick={onClose}
-            size="xs"
-            variant="outline"
-          >
+          <Button className="rounded-lg px-4" onClick={onClose} size="xs" variant="outline">
             取消
           </Button>
           <Button
-            className="h-auto rounded-lg px-4 py-1.5"
+            className="rounded-lg px-4"
             disabled={!canSubmit || pending}
             onClick={submit}
             size="xs"

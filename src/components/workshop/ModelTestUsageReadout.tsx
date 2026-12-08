@@ -72,7 +72,7 @@ export function ModelTestUsageReadout({ usage }: { usage: ModelTestUsage }) {
             <span>{formatCost(cost)}（估算）</span>
           )}
           <Button
-            className="text-2xs h-auto px-1.5 py-0.5"
+            className="text-2xs px-1.5"
             onClick={() => {
               setEditorOpen(true);
             }}

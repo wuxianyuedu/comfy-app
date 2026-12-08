@@ -22,7 +22,7 @@ export function HistoryBatchBar({
       {c.filteredCount > 0 && (
         <div aria-label="批量选择与操作" className="mb-3 flex flex-wrap items-center gap-2">
           <Button
-            className="border-border text-ink-faint hover:text-ink-bright h-auto rounded-lg px-2.5 py-1"
+            className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-2.5"
             onClick={c.selection.selectLoaded}
             size="xs"
             variant="outline"
@@ -30,7 +30,7 @@ export function HistoryBatchBar({
             选择已加载
           </Button>
           <Button
-            className="border-border text-ink-faint hover:text-ink-bright h-auto rounded-lg px-2.5 py-1"
+            className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-2.5"
             onClick={c.selection.selectFiltered}
             size="xs"
             variant="outline"
@@ -45,7 +45,7 @@ export function HistoryBatchBar({
           {c.selection.count > 0 && (
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 disabled={c.batch.busy}
                 onClick={() => {
                   onAddToLibrary(c.tasks.filter((task) => c.selection.ids.has(task.id)));
@@ -56,7 +56,7 @@ export function HistoryBatchBar({
                 加入资产库
               </Button>
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 disabled={c.batch.busy}
                 onClick={() => {
                   void c.batch.copySelected();
@@ -67,7 +67,7 @@ export function HistoryBatchBar({
                 复制参数
               </Button>
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 disabled={c.batch.busy}
                 onClick={() => {
                   void c.batch.openFolders();
@@ -78,7 +78,7 @@ export function HistoryBatchBar({
                 打开输出目录
               </Button>
               <Button
-                className="text-danger-strong h-auto rounded-lg px-2.5 py-1"
+                className="text-danger-strong rounded-lg px-2.5"
                 disabled={c.batch.busy}
                 onClick={c.batch.removeSelected}
                 size="xs"
@@ -87,7 +87,7 @@ export function HistoryBatchBar({
                 删除记录
               </Button>
               <Button
-                className="h-auto rounded-lg px-2.5 py-1"
+                className="rounded-lg px-2.5"
                 disabled={c.batch.busy}
                 onClick={c.selection.clear}
                 size="xs"

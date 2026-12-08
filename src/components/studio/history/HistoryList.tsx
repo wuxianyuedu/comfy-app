@@ -129,7 +129,7 @@ export function HistoryList({
           value={c.sort}
         />
         <Button
-          className="border-border text-ink-faint hover:text-ink-bright h-auto rounded-lg px-3 py-1.5"
+          className="border-border text-ink-faint hover:text-ink-bright rounded-lg px-3"
           onClick={c.refresh}
           size="xs"
           variant="outline"
@@ -317,7 +317,7 @@ export function HistoryList({
             </span>
             {c.canLoadMore ? (
               <Button
-                className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto rounded-lg px-4 py-1.5"
+                className="border-border bg-subtle text-ink-strong hover:bg-surface-2 rounded-lg px-4"
                 disabled={c.loadingMore}
                 onClick={c.loadMore}
                 size="xs"
