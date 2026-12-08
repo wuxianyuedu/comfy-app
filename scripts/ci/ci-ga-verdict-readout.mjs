@@ -72,6 +72,7 @@ import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
+  field,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -346,7 +347,16 @@ export async function main(io = {}) {
   /* 本跑的预合并 sha（ISSUE #6240）：归属判据的主证据 —— 这条 status 集合本身就是
    * 「按 sha 分会话」的，读的时候不该把它丢掉。平台在 PR build 上注入
    * `CNB_PULL_REQUEST_MERGE_SHA`；缺席时归属判据退化成「只认 target_url 的 PR 号」。 */
-  const mergeSha = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /* 本跑的预合并 sha。`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` 是第一来源，但这一格
+   * **取不到它**（#6372 现场：`--sha ""`，平台把 `CNB_PULL_REQUEST_*` 注入到集群侧、
+   * 值不进容器环境 —— #6218 已记过同一件事）。第二来源是**同一次轮询的应答自己**：
+   * `GET /pulls/{n}/commit-statuses` 的信封顶层带 `sha`，那正是这条 PR 的预合并 sha
+   * （实测 `4b901d1e…` = 本跑的 `CNB_PULL_REQUEST_MERGE_SHA`），而同一次请求已经
+   * 用来读 status 了 ⇒ 不多一次网络、不要任何新权限（`repo-cnb-history:r` 那一枚
+   * PR 档拿不到，#3491）。两处都没有才是空串（当时逐条降级为不按归属筛）。 */
+  const mergeShaGiven = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /** 本跑预合并 sha 的**当前值**（信封里那份每眼可能刷新，故不折成常量）。 */
+  let mergeSha = mergeShaGiven;
   const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
   const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const budgetRaw = Number(readOption(argv, "--budget-ms") || DEFAULT_BUDGET_MS);
@@ -473,6 +483,15 @@ export async function main(io = {}) {
       for (const [sn, sha] of found) {
         ownerShaOf.set(sn, sha);
       }
+    }
+    /* 信封自带的 `sha` 一旦读到就收下（见 `mergeSha` 那段注释）：它是这一跑的
+     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。 */
+    const bodySha = String(field(payload, "sha") ?? "").trim();
+    if (mergeSha === "" && bodySha !== "") {
+      mergeSha = bodySha;
+      log(
+        `[ga-readout] 本跑预合并 sha 取自应答信封：${bodySha.slice(0, 8)}（--sha 与平台注入都缺席）`,
+      );
     }
     const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf);
     lastPresent = status.present;

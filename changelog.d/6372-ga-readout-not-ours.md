@@ -26,3 +26,16 @@
   折退码 + 话术」。回读格原样再导出 `STATUS_PREFIX` / `readCallbackStatus` /
   `readCallbackOwners` / `readCallbackSnList` / `readOneCallbackBuild` / `snOfTargetUrl` /
   `belongsToOtherRun` / `pipelineIdOf`，既有 import 逐字不变（一份实现、多个出口）。
+- **真正的根因是「本跑的预合并 sha 读不到」**（#6372 第二跑 `cnb-1t4-1k9b87hel` 现场）：
+  上面那两件都修好之后，线上仍然 `绑 sha=(未标) · (归属不可判：缺 sha 读数)`。三堵墙叠着：
+  ① `--sha` 传的 `CNB_PULL_REQUEST_MERGE_SHA` 在这一格**运行期取不到**（平台把
+  `CNB_PULL_REQUEST_*` 注入到集群侧、值不进容器环境，#6218）；② 想从构建列表反查那笔
+  回调绑的 sha ⇒ **403**，PR 档的令牌没有 `repo-cnb-history:r`（#3491）；③ 于是
+  `mergeSha` 恒为空，`belongsToOtherRun` 的「本跑 sha 缺席 ⇒ 照旧入账」那条安全边际失效，
+  本跑那笔被一直排除到预算到顶。
+  出路在同一次请求里：`GET /pulls/{n}/commit-statuses` 的**信封顶层带 `sha`**，那正是
+  本跑的预合并 sha（实测 `4b901d1e…` = `CNB_PULL_REQUEST_MERGE_SHA`），而这个请求本来就
+  在打、此前只读了 `statuses` 那一半。现在轮询第一眼把它收下（`--sha` 与平台注入都缺席
+  时才取，不覆盖显式给的值）并念一行「取自应答信封」；归属判据一字未改，
+  `#6240` 的按 sha 归户从此在线上真的生效。线上逐字复算：信封 sha=`4b901d1e`、
+  回调 `cnb-1s5-1k9b8b7k7` 绑的就是它 ⇒ `present: true, state: error` ⇒ 本跑判红。

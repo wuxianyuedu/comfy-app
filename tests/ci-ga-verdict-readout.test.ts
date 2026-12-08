@@ -985,3 +985,77 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
     expect(lines.join("\n")).not.toContain("不是本跑的");
   });
 });
+
+describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取不到）", () => {
+  const MERGE_SHA = "4b901d1e05b98573c764fb2090ac7abdecbff45d";
+  const OTHER_SHA = "9f15afe6264042ceeff4aca7b4750b581ec5bf54";
+  const snOf = (n: number) => `cnb-cb-${n}`;
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  /** 与现场同形：信封顶层带 `sha`（本跑预合并 sha），status 项带 `target_url`。 */
+  const envelope = (n: number, over: Record<string, unknown> = {}) => ({
+    sha: MERGE_SHA,
+    statuses: [
+      {
+        context: CTX,
+        state: "error",
+        target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+        updated_at: "2026-12-08T16:38:49Z",
+      },
+    ],
+    ...over,
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("本跑那笔（归户认得出绑的就是信封 sha）⇒ 照常判红，不被当成别人", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      /* 不给 `--sha`、env 里也没有 —— 与 CI 那一格逐字同形。 */
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch(envelope(1)),
+      run: (_cmd: string, args: string[]) => ({
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: { data: args.includes("--sn") ? [{ sha: MERGE_SHA, sn: snOf(1) }] : [] },
+        }),
+      }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    expect(all).toContain("本跑预合并 sha 取自应答信封");
+    /* 归户认出来了 ⇒ 不入账那一行不该出现，也不该走「不是本跑的」。 */
+    expect(all).not.toContain("不入账");
+    expect(all).toContain("本跑");
+  });
+
+  it("归户认得出、但那笔绑的是别人的 sha ⇒ 提前收工 exit 2", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope(1))(url, init);
+      },
+      run: (_cmd: string, args: string[]) => ({
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: { data: args.includes("--sn") ? [{ sha: OTHER_SHA, sn: snOf(1) }] : [] },
+        }),
+      }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    expect(polls).toBe(1);
+    const all = lines.join("\n");
+    expect(all).toContain("不是本跑的");
+    expect(all).toContain(OTHER_SHA.slice(0, 8));
+  });
+});

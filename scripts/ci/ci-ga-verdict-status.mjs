@@ -45,7 +45,7 @@ function isRecord(value) {
  * @param {string} key 键名
  * @returns {unknown} 值；取不到时 undefined
  */
-function field(value, key) {
+export function field(value, key) {
   return isRecord(value) ? value[key] : undefined;
 }
 
