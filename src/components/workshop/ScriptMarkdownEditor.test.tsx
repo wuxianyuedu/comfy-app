@@ -79,3 +79,15 @@ describe("ScriptMarkdownEditor 渲染期成本（#4341 / #4384）", () => {
     expect(screen.getByText("3 行 · 16 字符")).toBeInTheDocument();
   });
 });
+
+describe("ScriptMarkdownEditor 空态占位（#6284）", () => {
+  it("空态 placeholder 用真换行渲染剧本骨架，不含字面反斜杠-n", () => {
+    render(<Harness initial="" />);
+    const editor = screen.getByRole("textbox");
+    const placeholder = editor.getAttribute("placeholder") ?? "";
+    // 回归点：此前 placeholder 写成 JSX 字符串属性，`\n` 原样进 DOM 成两字符乱码。
+    expect(placeholder).toContain("\n");
+    expect(placeholder).not.toContain(String.raw`\n`);
+    expect(placeholder).toBe("# 剧本标题\n\n## 第一场\n\n（在此处编写完整剧本……）");
+  });
+});
