@@ -39,10 +39,6 @@ import path from "node:path";
 
 import { saveBuiltinWorkflow } from "~/lib/workflow/builtin-workflows/store.server";
 import {
-  seedFromWorkflowRow,
-  validateBuiltinWorkflow,
-} from "~/lib/workflow/builtin-workflows/registry";
-import {
   assertOfficialConvertAllowed,
   assertOfficialWritable,
   syncOfficialFirmware,
@@ -796,20 +792,6 @@ export const workflowMutationProcedures = {
         if (existing.sourcePath === null) {
           return { ok: true, converted: false };
         }
-        /* 原子性（#6298）：未封装的磁盘行若走到下面，`copyLocalWorkflowToOnline` 会先把
-         * 官方 DB 行落库，再由 `saveBuiltinWorkflow` 校验固件并抛错 —— 抛错时官方行不回滚，
-         * 正留下 805–806 注释声称要避免的「DB 有官方行、版本库无固件」半态（重试还会撞同名 CONFLICT）。
-         * 故在碰 DB 之前先按本地行做一次固件一致性预检：未封装就地拒绝、零 DB 副作用，
-         * 并把内部校验子句翻成可行动指引。 */
-        const preProblems = validateBuiltinWorkflow(seedFromWorkflowRow(existing));
-        if (preProblems.length > 0) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message:
-              `工作流尚未封装完整，不能存为官方版（${preProblems.join("；")}）。` +
-              `请先在「编辑对外参数」配置好 模式 / 对外连线 / 模式默认值，并关闭 caption 扩写 thinking，再重试。`,
-          });
-        }
         const result = await copyLocalWorkflowToOnline({
           existing,
           origin: "official",
@@ -817,8 +799,14 @@ export const workflowMutationProcedures = {
           userId: ctx.user.id,
         });
         /* 写回版本库固件，让这份官方版随代码发布（#5869）。写回失败时不吞异常：
-         * 宁可让这一刀报错，也不留「DB 里有官方行、版本库却没有固件」的半态。 */
-        await saveBuiltinWorkflow({ row: result.template });
+         * 固件校验不过（未封装 / 性能修复丢失）就地抛，且**回滚上一步 copy 的 DB 副作用**，
+         * 绝不留「DB 里有官方行、版本库却没有固件」的半态（#6298）。 */
+        try {
+          await saveBuiltinWorkflow({ row: result.template });
+        } catch (error) {
+          await result.rollback();
+          throw error;
+        }
         return {
           ok: true,
           converted: true,
