@@ -15,7 +15,9 @@ const SRC = join(process.cwd(), "src");
  * 值只用于失败时点名「谁掉回零了」，不参与断言计算。
  */
 const REQUIRED_CONSUMERS: Record<string, string> = {
-  card: "模型卡片（ModelCard 的卡片外壳）",
+  /* `card` 的登记随 #5418/#5419 撤掉 ModelCard 时已失效：唯一现役引用是
+   * `ui/settings-card`（ui/ 内部的薄封装，本判据刻意不算业务消费点）。按 §16.2.3
+   * 从清单里摘掉，而不是为了让计数非零再拉一个假消费点回来。 */
   badge: "模型卡片上的类型徽标",
   input: "设置页 / 表单里的文本输入",
   textarea: "设置页提示词、工作流导入 JSON、影片剧本",

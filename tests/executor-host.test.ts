@@ -150,9 +150,20 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
         id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'QUEUED',
         promptId TEXT, finishedAt TEXT, createdAt TEXT NOT NULL,
         workflowName TEXT, params TEXT, execPayload TEXT, claimedBy TEXT,
-        claimedAt TEXT
+        sortOrder INTEGER NOT NULL DEFAULT 0, claimedAt TEXT
       )`,
     );
+    /* 领取路径还会读生图暂停单行表（generationControl），缺表时 claim-tick 以
+     * 「Failed query」退出 1 —— 与任务列一样，这是夹具落后于真库 schema。 */
+    db.exec(
+      `CREATE TABLE generationControl (
+        id TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
+        pausedAt TEXT, updatedAt TEXT NOT NULL
+      )`,
+    );
+    db.prepare(
+      "INSERT INTO generationControl (id, paused, updatedAt) VALUES ('singleton', 0, datetime('now'))",
+    ).run();
     const staleAt = new Date(Date.now() - 120_000).toISOString().replace("T", " ").slice(0, 23);
     db.prepare("INSERT INTO task (id,status,createdAt,workflowName) VALUES (?,'QUEUED',?,?)").run(
       "inline-queued-1",
