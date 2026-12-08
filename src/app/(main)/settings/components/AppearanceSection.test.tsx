@@ -302,7 +302,7 @@ describe("AppearanceSection 品牌图（#4813 复评）", () => {
 
   it("默认展示内置图，选中图片后即时替换并写回本机", async () => {
     render(<AppearanceSection c={controller("dark")} />);
-    await expect.poll(() => brandImg().getAttribute("src")).toBe("/brand-logo.svg");
+    await expect.poll(() => brandImg().getAttribute("src")).toBe("/app-icon.png");
     fireEvent.click(screen.getByRole("button", { name: "选择图片" }));
     const found: unknown = document.querySelector('input[type="file"]');
     if (!(found instanceof HTMLInputElement)) {
@@ -321,7 +321,7 @@ describe("AppearanceSection 品牌图（#4813 复评）", () => {
     render(<AppearanceSection c={controller("dark")} />);
     await expect.poll(() => brandImg().getAttribute("src")).toBe("data:image/png;base64,CUSTOM");
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
-    expect(brandImg().getAttribute("src")).toBe("/brand-logo.svg");
+    expect(brandImg().getAttribute("src")).toBe("/app-icon.png");
     expect(window.localStorage.getItem("sidebar-brand-logo")).toBeNull();
   });
 });

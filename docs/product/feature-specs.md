@@ -209,17 +209,20 @@
 #### FR-WS-12 侧栏品牌图片（左上角图片可自定义替换）
 
 - 状态：已上线
-- 需求：工作区侧栏左上角展示一张品牌图片；图片**点击回主页**（悬停提示「主页」，且无悬停背景框），
-  换图入口在「设置 → 外观」；首页导航项与其它项同一选中口径。默认品牌图的
-  `COMFY` 字样使用显式品牌紫色（#5907），不再依赖 `<img>` 无法继承的
-  `currentColor`，暗色下清晰可辨；用户自定义图不重新着色。
+- 需求：工作区侧栏左上角展示一张品牌图片，形状是**矩形**（展开档定高 48px、占满侧栏可用宽，
+  图在框内等比缩放，换过宽扁的自定义图也不撑高框子、不推走下面的导航项）；折叠成图标轨时
+  退到 32px 方块。图片**点击回主页**（悬停提示「主页」，且无悬停背景框），
+  换图入口在「设置 → 外观」；首页导航项与其它项同一选中口径。默认品牌图是
+  **应用图标本体**（`public/app-icon.png`，取自 `src-tauri/icons/icon.png` 的 128px 下采样，
+  与任务栏 / 托盘 / 安装包同源）；用户自定义图不重新着色、不被裁切改形。
 - 行为与验收：默认展示内置图片；在「设置 → 外观 → 品牌图」选本地图片后即时替换并持久化到本机
   （localStorage），刷新后仍保留；「恢复默认」回到内置图并清掉自定义。侧栏图随广播即时更新，
   但点击只回主页、不再打开文件选择框。首页是固定落点；当前视图停在该页时，首页导航项与
   其它视图一样显示选中态（`isActive` / `data-active`），切到别的视图后不亮（#5689）。
-  图片不上传服务端、不入库。
+  图片不上传服务端、不入库。副本与壳图标同源这件事由
+  `tests/app-icon-source-of-truth.test.ts` 钉住（正方形 RGBA、边长是壳图标的整数分之一）。
 - 落点：`src/components/studio/SidebarBrand.tsx`、`src/components/studio/AppShell.tsx`、
-  `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/brand-logo.svg`
+  `src/app/(main)/settings/components/AppearanceSection.tsx`、`src/lib/appearance.ts`、`public/app-icon.png`
 
 #### FR-WS-13 首页项目区（继续大卡 / 空态 / 加载 / 失败）
 

@@ -34,7 +34,7 @@ export const APPEARANCE_STORAGE_KEY = "comfyapp:appearance-v1";
  * 不能塞进 `comfyapp:appearance-v1` 那份 JSON 里连坐：一张图写失败不该把圆角、
  * 字体一起带走。键名沿用 #4814 引入时的那颗，老用户已换的图照旧读得回来。
  */
-export const DEFAULT_BRAND_LOGO = "/brand-logo.svg";
+export const DEFAULT_BRAND_LOGO = "/app-icon.png";
 export const BRAND_LOGO_STORAGE_KEY = "sidebar-brand-logo";
 
 /** 读当前品牌图；没换过 / 读失败都回内置图。 */

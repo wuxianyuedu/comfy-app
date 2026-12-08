@@ -14,7 +14,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { SidebarBrand } from "./SidebarBrand";
 
 const STORAGE_KEY = "sidebar-brand-logo";
-const DEFAULT_LOGO = "/brand-logo.svg";
+const DEFAULT_LOGO = "/app-icon.png";
 
 afterEach(() => {
   cleanup();
@@ -60,6 +60,32 @@ describe("侧栏品牌图", () => {
        必须有 ! 覆盖类把它压成透明，否则悬停还是会长出背景框。 */
     expect(btn.className).toContain("hover:bg-transparent!");
     expect(btn.className).toContain("bg-transparent!");
+  });
+
+  it("展开档是矩形：定高占满侧栏可用宽，图在框内 object-contain 不撑高", () => {
+    render(<SidebarBrand onHome={vi.fn()} />);
+    const btn = screen.getByRole("button", { name: "主页" });
+    /* 矩形 = 定高 + 撑满宽：只写定高不写宽度，命中区会缩到图的固有宽度，
+       点击面积随自定义图变化（换过宽扁图时观感又变回图标）。 */
+    expect(btn.className).toContain("h-12");
+    expect(btn.className).toContain("w-full");
+    /* 折叠档的 `size-8!` 必须带变体前缀：裸写会在展开档就把框压成方块。 */
+    expect(btn.className).not.toMatch(/(?:^|\s)size-8!/u);
+    /* `h-full` 会把框撑成图的固有比例（宽扁自定义图把下面的导航项推走）；
+       `object-contain` 让图在框内等比缩放、不越出矩形。 */
+    const img = logoImg();
+    expect(img.className).toContain("object-contain");
+    expect(img.className).toContain("max-h-full");
+    expect(img.className).not.toMatch(/(?:^|\s)h-full(?:\s|$)/u);
+  });
+
+  it("折叠成图标轨时退到 32px 方块（与菜单项图标档同口径）", () => {
+    render(<SidebarBrand onHome={vi.fn()} />);
+    const btn = screen.getByRole("button", { name: "主页" });
+    /* 折叠档靠 `group-data-[collapsible=icon]` 变体跟随 SidebarProvider 的
+       data 属性，不另起一套 state。 */
+    expect(btn.className).toContain("group-data-[collapsible=icon]:size-8!");
+    expect(logoImg().className).toContain("group-data-[collapsible=icon]:size-8");
   });
 
   it("挂载后读回本机自定义图：换图入口虽挪走，旧数据仍显示", async () => {
