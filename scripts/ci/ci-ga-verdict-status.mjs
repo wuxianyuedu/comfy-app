@@ -29,6 +29,15 @@ import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";
 
 /**
+ * 「还没判完」的状态词（小写）。
+ *
+ * 这些档**没有结论可折**，处置是「继续等」—— 归属读没读到都不影响它（ISSUE #6372
+ * 第四跑：本跑那笔 `state=pending` 被判成「认不出归属」，一秒收工、话术还指到补读权，
+ * 而它该等的是那 70m 预算里本跑自己的结论）。
+ */
+const NON_TERMINAL_STATES = new Set(["", "pending", "running", "queued", "waiting"]);
+
+/**
  * 是能按键取值的对象吗（不做类型断言）。
  *
  * @param {unknown} value 任意值
@@ -143,10 +152,11 @@ export function belongsToOtherRun(owner, run) {
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
  * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha（缺省 = 不按归属筛）
  * @param {Map<string, string>} [owners] 构建号 → 那笔回调 build 绑的 sha
- * @param {{payloadSha?: string, ownersRead?: boolean}} [evidence] 认不出来时该怎么说
- *   (ISSUE #6372 第三跑)：`payloadSha` 是应答信封顶层的 sha（本跑的预合并 sha，
- *   与这次请求同源），`ownersRead` 表示归属表**问过平台**（哪怕是空的）。两枚只服务
- *   `unverified` 那一个读数，一律不参与「入不入账」的判定。
+ * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>}} [evidence]
+ *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
+ *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
+ *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
+ *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
  * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
@@ -211,9 +221,29 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * （`ownersRead` 缺省 `true`，用例给假执行者时按「问过」算），一律保持从前的
    * 「照旧入账」—— 证据不全不许拿「我不知道」替读者判红。 */
   /* 「认不出」判的是**值**，不是键在不在：调用方会先把每串 sn 预付成空串（认过就不再
-   * 翻列表的那份缓存），所以 `has()` 恒真 —— 拿它当判据等于这条判据永远不成立。 */
-  const unknownOwner =
-    latest !== undefined && latestSn !== "" && String(owners.get(latestSn) ?? "").trim() === "";
+   * 翻列表的那份缓存），所以 `has()` 恒真 —— 拿它当判据等于这条判据永远不成立。
+   *
+   * 但「值是空的」还不够（ISSUE #6372 第四跑 `cnb-fmq-1k9b9qfsi` 现场）：归属链
+   * 两环都跑了、都答了空，而本跑那一笔**明明是 `state=pending`**（未终态、该继续等
+   * 那 70m 预算），却被判成「认不出归属」一秒收工，话术还把下一动作指到补读权 ——
+   * `pending` 这一档从来不需要 sha 才能判：它没结论，等就是了。
+   * 所以 `unverified` 只在**本笔已是终态候选**、且归属链**问过平台却没给出记录**
+   * 时成立：两枚证据（`ownersUnanswered` 点名的 sn、或「一笔都没问成」这一整表缺席）
+   * 任一在场即可。没问过（用例给假执行者 / 平台没答 / 本笔 pending）⇒ 保持从前的
+   * 「照旧入账」，一个退码都不改。 */
+  const ownerValue = latest === undefined ? "" : String(owners.get(latestSn) ?? "").trim();
+  const ownerAsked =
+    latestSn !== "" &&
+    (evidence.ownersUnanswered?.has?.(latestSn) === true ||
+      (evidence.ownersUnanswered === undefined && owners.size === 0));
+  const unknownOwner = latest !== undefined && latestSn !== "" && ownerValue === "" && ownerAsked;
+  /* 只有**已经报出终态**的那一笔才谈得上「认不出 ⇒ 不许折红」：`pending` / `running`
+   * 这类本来就没有结论可折，它们的处置是「继续等」，与归属读没读到无关。 */
+  const terminalish =
+    latest !== undefined &&
+    !NON_TERMINAL_STATES.has(
+      String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    );
   const mineKnown =
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
   return {
@@ -222,7 +252,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     present: latest !== undefined,
     sha: latestSn === "" ? "" : (owners.get(latestSn) ?? ""),
     sn: latestSn,
-    unverified: unknownOwner && mineKnown && evidence.ownersRead !== false,
+    unverified: unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false,
     state:
       latest === undefined
         ? ""
@@ -332,7 +362,9 @@ export function readOneCallbackBuild(exec, slug, sn) {
  *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
  *   slug: string, sns: string[], maxPages?: number, pageSize?: number,
- *   log?: (line: string) => void}} io 执行者、仓库、要找的构建号
+ *   log?: (line: string) => void, unanswered?: Set<string> | null}} io 执行者、仓库、要找的构建号
+ *   `unanswered` 是**输出面**（ISSUE #6372 第四跑）：两环都问完仍没读到的 sn 逐个写进去，
+ *   与「这张表里没有它的读数」分开 —— 只有它能支撑「认不出归属」那一档结论。
  * @returns {Map<string, string>} 构建号 → 那笔 build 绑的 sha（认不出的不进表）
  */
 export function readCallbackOwners({
@@ -342,22 +374,35 @@ export function readCallbackOwners({
   maxPages = 3,
   pageSize = 100,
   log = () => {},
+  unanswered = null,
 }) {
   /** @type {Map<string, string>} */
   const owners = new Map();
   const wanted = new Set(sns.filter(Boolean));
-  if (run === null || wanted.size === 0) {
+  /* 仓库 slug 缺席 ⇒ 一次请求都不发：`cnb build get-build-logs --repo undefined` 只会
+   * 换来一句平台错误，而那一形在读数上会被读成「问过、没答」（ISSUE #6372 第四跑那次
+   * 复核就是这么差点读错的）。没问过就是没问过 —— 证据不全不作恶。 */
+  if (run === null || wanted.size === 0 || !slug) {
     return owners;
   }
+  /* 「问过平台、它没给」的构建号（ISSUE #6372 第四跑）：第四档原来的判据只有
+   * 「值读回来是空的」，而**没问过**与**问过但没答**在读数上长得一模一样 ——
+   * 于是本跑那笔 `state=pending`（明明未终态、该继续等）会被判成「认不出归属」
+   * 一秒收工、还念着「补读权」。这一枚把两种缺席分开：它只收**真的发过请求、
+   * 平台没给出可用记录**的 sn。取不到就不改判决（证据不全不作恶）。 */
+  /** @type {Set<string>} */
+  const asked = unanswered ?? new Set();
   const exec = run ?? makeRunner(path.resolve(import.meta.dirname, "../.."));
   /* 第一环：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
    * 于是这条链不再受「别的 PR 的回调把列表挤到三页之外」影响。查不到就落到下一环，
    * 不给新形态造新失败面 —— 只读、缺证据照旧入账。 */
   for (const sn of wanted) {
     const one = readOneCallbackBuild(exec, slug, sn);
-    if (one !== "") {
-      owners.set(sn, one);
+    if (one === "") {
+      asked.add(sn);
+      continue;
     }
+    owners.set(sn, one);
   }
   /* 第二环：定向查没答的那几笔，退回按事件翻页（改动前的老路径）。 */
   const stillWanted = () => [...wanted].filter((sn) => !owners.has(sn));
@@ -381,9 +426,23 @@ export function readCallbackOwners({
     const list = res ? asArray(res.json) : null;
     if (!list) {
       log("[ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）");
+      /* 两环都问完仍没读到 ⇒ 这几笔是「问过、平台没给」，留给第四档判「认不出」。 */
+      for (const sn of stillWanted()) {
+        asked.add(sn);
+      }
       break;
     }
     if (list.length === 0) {
+      /* 同上：**答了空数组**与**取不到**是两个读数，而两者都是「问过、没给出记录」。
+       * 现场那一形（#6372 第四跑）正是这一支：两环各答 `data: []`，日志里一行都没留 ——
+       * 读的人分不出「没问过」与「问过没答」，而这两档的下一步完全不同。 */
+      for (const sn of stillWanted()) {
+        asked.add(sn);
+      }
+      log(
+        `[ga-readout] 归属：平台答了空表（翻页 ${page} 页）⇒ 这几笔问过但没给出记录：` +
+          `${stillWanted().join(", ") || "(无)"}（不等于「没问过」，见下一行结论）`,
+      );
       break;
     }
     const pending = new Set(stillWanted());
@@ -392,6 +451,7 @@ export function readCallbackOwners({
       const sha = String(rec?.sha ?? "").trim();
       if (pending.has(sn) && sha !== "") {
         owners.set(sn, sha);
+        asked.delete(sn);
       }
     }
     if (list.length < pageSize) {

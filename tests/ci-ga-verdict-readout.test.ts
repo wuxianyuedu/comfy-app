@@ -1210,3 +1210,123 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(lines.join("\n")).not.toContain("认不出归属");
   });
 });
+
+describe("「认不出归属」只对问过平台、且本笔已报终态的那一笔成立（#6372 第四跑）", () => {
+  /* 现场：`cnb-fmq-1k9b9qfsi`（PR #6372 · sha ff51260f）。那一跑唯一的红格是
+   * `stage-0 GA 回调结论回读`，而它的日志与自己的话术打架：
+   *   · 归属链两环**都跑了、都答了空**（`build get-build-logs --sn …` 与翻页列表
+   *     各答 `data: []`；注意它连「列表取不到」那一行都没打 ⇒ 是「问过、没答」，不是
+   *     「没问过」）；
+   *   · 本跑那一笔是 `state=pending`（未终态，本该继续等那 70m 预算）；
+   *   · 却打出 `结论：exit 2 —— 本跑那一笔**认不出归属**` 并一秒收工，把下一动作指到
+   *     「补读权 `repo-cnb-history:r`」—— 而补了读权，那一笔也还是 pending。
+   * 修法：`unverified` 加两条前提 ——「归属链问过平台却没给出记录」（新读数
+   * `ownersUnanswered`）与「本笔已经报出终态」（pending 那一档本来就没有结论可折）。
+   * 判据仍在 `verdictFromStatus` 那一个出处，一个退码词都没改。 */
+  const MERGE_SHA = "ff51260f388514c8592137115f33046065af6b07";
+  const sn = "cnb-89a-1k9ba1c0j";
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  /** 与现场同形：信封顶层带本跑 sha，status 项带那笔回调 build 的日志页。 */
+  const envelope = (state: string) => ({
+    sha: MERGE_SHA,
+    statuses: [
+      {
+        context: CTX,
+        state,
+        target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+        updated_at: "2026-12-08T17:08:21Z",
+      },
+    ],
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 归属链两环**都答了空**：这才是现场那一形（没答 ≠ 没问）。 */
+  const emptyAnswer = (_cmd: string, _args: string[]) => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({ data: { data: [], hasMore: false } }),
+  });
+
+  it("本跑那笔是 pending、归属链问过没答 ⇒ 继续等（不再一秒收工、不念「认不出」）", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6372",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        /* 预算压到 40ms、轮询间隔 10ms：到点前必然多看一眼 —— 一眼收工的那一版
+         * （修复前）在这里恒为 1，而 `polls > 1` 就是「它在等」的当场读数。 */
+        "--budget-ms",
+        "40",
+        "--poll-ms",
+        "10",
+        "--skip-evidence",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope("pending"))(url, init);
+      },
+      run: emptyAnswer,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    /* 真的是**等满预算**才退回来，而不是一眼收工。 */
+    expect(polls).toBeGreaterThan(1);
+    const all = lines.join("\n");
+    expect(all).not.toContain("认不出归属");
+    expect(all).not.toContain("repo-cnb-history:r");
+  });
+
+  it("本跑那笔报出终态、归属链问过没答 ⇒ 仍按「认不出」退 2（第三跑那一档不倒退）", () => {
+    const asked = new Set([sn]);
+    const status = readCallbackStatus(envelope("error"), { sha: MERGE_SHA }, new Map(), {
+      ownersRead: true,
+      ownersUnanswered: asked,
+      payloadSha: MERGE_SHA,
+    });
+    expect(status.unverified).toBe(true);
+    expect(verdictFromStatus(status)).toBe(1);
+  });
+
+  it("本跑那笔报出终态、但这一笔压根没问过平台 ⇒ 照旧入账（证据不全不作恶）", () => {
+    /* `ownersUnanswered` 在场但**没有**这一串 sn：这一眼没问它，就不许把
+     * 「我不知道」升格成结论 —— 与 #6240 的安全边际同一条口径。 */
+    const status = readCallbackStatus(envelope("error"), { sha: MERGE_SHA }, new Map(), {
+      ownersRead: true,
+      ownersUnanswered: new Set<string>(),
+      payloadSha: MERGE_SHA,
+    });
+    expect(status.unverified).toBe(false);
+    expect(verdictFromStatus(status)).toBe(1);
+  });
+
+  it("--json 仍只给一行机器读数（这一档不掺散文）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6372",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--json",
+        "--budget-ms",
+        "1",
+        "--poll-ms",
+        "1",
+        "--skip-evidence",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch(envelope("pending")),
+      run: emptyAnswer,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const machine = lines.filter((line) => line.trim().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(machine[0]).toContain('"code":2');
+  });
+});

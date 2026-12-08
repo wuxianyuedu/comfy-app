@@ -487,6 +487,10 @@ export async function main(io = {}) {
   const seenOthers = new Set();
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
+  /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
+   *  与上面那张表里的空值不同：空值只是「这张表没有它的读数」，而这一枚是
+   *  「归属链问过、它没答」的当场读数 —— 只有它能支撑「认不出归属」这一档结论。 */
+  const ownerUnanswered = new Set();
   /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
    * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
@@ -547,9 +551,19 @@ export async function main(io = {}) {
     }
     const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
     if (unknownSns.length > 0) {
-      const found = readCallbackOwners({ log, run: ownersRun, slug: repo, sns: unknownSns });
+      const found = readCallbackOwners({
+        log,
+        run: ownersRun,
+        slug: repo,
+        sns: unknownSns,
+        unanswered: ownerUnanswered,
+      });
       for (const [sn, sha] of found) {
         ownerShaOf.set(sn, sha);
+      }
+      /* 上一轮没答成、这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
+      for (const sn of found.keys()) {
+        ownerUnanswered.delete(sn);
       }
     }
     /* 信封自带的 `sha` 一旦读到就收下（见 `mergeSha` 那段注释）：它是这一跑的
@@ -567,6 +581,7 @@ export async function main(io = {}) {
     const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf, {
       ownersRead: true,
       payloadSha: bodySha,
+      ownersUnanswered: ownerUnanswered,
     });
     lastPresent = status.present;
     lastState = status.state;
