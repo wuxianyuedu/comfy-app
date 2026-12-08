@@ -270,8 +270,14 @@ function Sidebar({
         data-slot="sidebar-gap"
       />
       <div
+        /* `group/menu-item`：图标轨的关闭钮（`studio/SidebarRowClose`）挂在
+         * `group-hover/menu-item` 上，而「行」是 `SidebarMenuButton` 自己的
+         * `group/menu-item` —— 指针落到行**之外**（轨外那 16px 的 ✕、`SidebarRail`
+         * 那条带）时那个组变量不成立，✕ 会在指针下淡出（ISSUE #6282 的现场）。
+         * 容器这一级补一个同名组，让「指针在这一列里」与「指针在这一行上」对同一批
+         * 装饰生效；行自己的组优先级更高，误伤面为零。 */
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
+          "group/menu-item fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
           /* floating / inset 变体的内边距在这里调：两种形态都要给图标档留位。 */
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
@@ -334,6 +340,19 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         aria-label="Toggle Sidebar"
         className={cn(
           "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-0.5 sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
+
+          /* 图标轨上让位给折叠轨的关闭钮（ISSUE #6282）—— 两条一起才成立：
+           * ①**层级**：rail 是 `z-20`，覆盖「侧栏容器右缘 → 右侧 16px」这条带；
+           *   折叠轨的 ✕ 落在按钮右缘外 0~24px（x 39~63），两者重叠的那 16px 里
+           *   rail 在上层，看着有 ✕ 却点不到；
+           * ②**悬停组**：✕ 的浮现判据是 `group-hover/menu-item`（行 = 一个
+           *   menu-item），而 rail 是容器的最后一个孩子、**不在任何 menu-item 里**
+           *   —— 指针一离开行、落到这条带上，行就失去悬停，✕ 在指针下消失，
+           *   用户看到的是「气泡亮着、✕ 不见了」。
+           * 所以这一档 rail（a）收到侧栏容器（z-base）之后，（b）把自己也声明成
+           * 每一行的悬停组命中者（组名由容器那一级提供，见下方 `group/menu-item`）。 */
+          "group-data-[collapsible=icon]:z-0",
+          "group-data-[collapsible=icon]:group-hover/menu-item:opacity-100",
           "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
           "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
           "hover:group-data-[collapsible=offcanvas]:bg-sidebar group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
@@ -412,7 +431,14 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "scrollbar-none flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        /* 图标档 `overflow-hidden` 会把轨外的元素整块裁掉（含命中测试）。折叠轨的
+         * 关闭钮落在按钮右缘外 0~24px（`SidebarRowClose` 的 `right-0
+         * translate-x-full`）—— 裁掉之后「看着在、点不到」，这就是 ISSUE #6282 的
+         * 用户现场（实测命中区只剩轨内那 8px，其余被 `SidebarRail` 与容器接走）。
+         * 所以要在轨外放东西的调用点显式写 `data-rail-overflow="visible"`
+         * （`AppShell` 那两处有折叠轨关闭钮的分组）：这一档不再裁，别的调用点
+         * 保持原样 —— 判据收在容器上，不给每个分组抄一遍。 */
+        "scrollbar-none flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden data-[rail-overflow=visible]:group-data-[collapsible=icon]:overflow-visible",
         className,
       )}
       data-sidebar="content"
@@ -555,6 +581,12 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
+/* 折叠轨上气泡与按钮右缘的距离（px）：按钮 32px 方形、关闭钮是贴右缘居中
+ * 的 24px 方块（`SidebarRowClose` 的 `right-0 translate-x-full`，右缘落在按钮
+ * 右缘 +24px）。气泡从这里起 —— 直接让到关闭钮右缘之外，两者不再抢同一块地方：
+ * 指针要落到关闭钮上，气泡就不该在它上面。 */
+const SIDEBAR_TOOLTIP_SIDE_OFFSET = 26;
+
 function SidebarMenuButton({
   render,
   isActive = false,
@@ -602,13 +634,16 @@ function SidebarMenuButton({
       {comp}
       <TooltipContent
         align="center"
-        /* #5059：折叠轨的打开态会把关闭钮收进拉宽后的胶片（右缘 48px）。气泡
-         * 起点从默认 4px 推到 10px，避开关闭钮；样式也收成中性描边 + 更柔的投影
-         * 与大一点的圆角/内边距，不再用抢眼的品牌色描边（两态都成）。 */
+        /* #5059：折叠轨的打开态会把关闭钮收进拉宽后的胶片（右缘 48px）。
+         * 气泡起点从默认 4px 推远，避开关闭钮；样式也收成中性描边 + 更柔的投影
+         * 与大一点的圆角/内边距，不再用抢眼的品牌色描边（两态都成）。
+         * #6282：10px 只挪开了气泡的**起点**，气泡本身仍从按钮右缘 40px 起、
+         * 盖住关闭钮那 24px 方块的左半（实测命中区被吃成只剩 6px，悬停时
+         * 「先冒出气泡、关闭钮不出现」）——气泡整块让到关闭钮之外，见下。 */
         className="border-border/60 rounded-lg px-3 py-2 shadow-lg"
         hidden={state !== "collapsed" || isMobile}
         side="right"
-        sideOffset={10}
+        sideOffset={SIDEBAR_TOOLTIP_SIDE_OFFSET}
         {...tooltip}
       />
     </Tooltip>
