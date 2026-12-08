@@ -21,7 +21,7 @@ vi.mock("~/lib/comfyui/custom-nodes-manifest.server", () => ({
   customNodesManifestPath: pathMock,
 }));
 
-import { GET, dynamic, runtime } from "./route";
+import { GET } from "./route";
 
 /** 只有 `{ error: { code, message } }` 这一种形状才继续；否则直接让用例失败。 */
 function errorOf(body: unknown): { code: string; message: string } {
@@ -143,11 +143,10 @@ describe("成功路径：原文直出，不经第二轮解析", () => {
 });
 
 describe("构建期取数口径", () => {
-  it("每次请求真读盘：runtime=nodejs、dynamic=force-dynamic", () => {
-    // 少了这两行，Next 可以把清单烘成静态响应 —— 于是「解析完不重进页面就不更新」
-    // 会以另一种形态回来，而且这一次连 fetch 都是 200。
-    expect(runtime).toBe("nodejs");
-    expect(dynamic).toBe("force-dynamic");
+  it("不再导出旧 route segment config（Cache Components）", async () => {
+    const mod = await import("./route");
+    expect("dynamic" in mod).toBe(false);
+    expect("runtime" in mod).toBe(false);
   });
 
   it("两次请求各读一次盘（没有隐藏的模块级缓存）", async () => {

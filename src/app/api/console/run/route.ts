@@ -13,8 +13,6 @@ import { isLoopbackRequest } from "~/lib/console/console-guard";
 import { consoleSlot, recordConsoleHistory } from "~/lib/console/console-registry";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-
 /**
  * 端点：POST /api/console/run —— 应用内控制台唯一执行入口（ISSUE #1327）：体 `{ command: string }`，回 SSE 流 `start`→`out`→`exit`，
  * 流结束即命令结束（一次性输出无需回放，代价是流中断即回收命令）。守卫三道缺一不可：回环 `isLoopbackRequest`（判据贴本层）

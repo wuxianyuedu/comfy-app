@@ -15,9 +15,6 @@ import { uniqueStamp } from "~/lib/unique-id";
 import { extForMime } from "~/lib/media/mime-ext";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /* 未知 MIME 一律当图片存：ComfyUI 的 LoadImage 按扩展名认文件，
  * 没有扩展名会被拒；这里的入参已过 resolveMediaBytes 收窄（非图片会被拒在上游）。 */
 const DEFAULT_EXT = "png";

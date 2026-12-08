@@ -1,12 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { LAUNCH_STATUS_FILE, parseLaunchStatusText } from "~/lib/shell/launch-timings";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * 端点：GET /api/dev/launch-timings —— 回上一次启动的逐阶段耗时（#4327）。
@@ -18,7 +15,11 @@ export const dynamic = "force-dynamic";
  * ——「没有读数」是正常状态（纯浏览器开发、壳的兜底快照阶段），404 会被
  * 显示成接口挂了（§10.3.1）。
  */
-export function GET() {
+export async function GET() {
+  /* Cache Components（#6334）：这些端点必须在每次请求时重新采集（缓存住就会停在
+   * 第一次的快照）。`connection()` 等价于旧 `dynamic = "force-dynamic"`。 */
+  await connection();
+
   const file = path.join(process.cwd(), "run", LAUNCH_STATUS_FILE);
   let phases: unknown = null;
   let totalMs: number | null = null;

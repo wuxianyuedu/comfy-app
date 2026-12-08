@@ -5,9 +5,6 @@ import { NextResponse } from "next/server";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { getServerBootId, getServerRunId } from "~/lib/shell/dev-server-id";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** 环回主机名：探活跨源放行的白名单（#4195，来源构造见
  * `~/lib/shell/dev-server-probe-url`——页面在 localhost / ::1 上时探活改打
  * 127.0.0.1，对浏览器是跨源 fetch，必须回显 Origin 才能读到响应体）。 */

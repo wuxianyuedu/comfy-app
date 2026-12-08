@@ -39,7 +39,6 @@ const ALLOWED_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "im
 /** 单张图片上限（解码后字节）：防一张图把反馈包与内存撑爆。 */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** 当次反馈的一张待写图片（data URL 已在服务端解析过）。 */
