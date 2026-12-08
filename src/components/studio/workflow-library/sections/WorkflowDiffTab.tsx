@@ -29,6 +29,14 @@ type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
 
+/**
+ * 分组头的触发行（#6353）：底色 / 悬停 / 焦点都在**整条**上，不是「一行蓝色下划线」。
+ * 基类的 `hover:underline` 在这里被覆盖掉 —— 那是文字链的语汇，商业级工具的分组头
+ * 用「整块可点 + 圆角悬停底 + 右侧 chevron」表达可展开。
+ */
+const SECTION_TRIGGER_CLASS =
+  "items-center gap-1.5 rounded-lg border-0 px-3 py-2 hover:bg-subtle hover:no-underline focus-visible:ring-2";
+
 export function WorkflowDiffTab({
   diff,
   diskDirty = false,
@@ -297,13 +305,19 @@ export function WorkflowDiffTab({
             </div>
           </div>
 
-          <Accordion defaultValue={["nodes", "links"]} multiple>
-            <AccordionItem value="nodes">
-              <AccordionTrigger className="text-sm">
-                节点：新增 {filtered.added.length} · 删除 {filtered.removed.length} · 改动{" "}
-                {filtered.changed.length}
+          <Accordion className="flex flex-col gap-2" defaultValue={["nodes", "links"]} multiple>
+            <AccordionItem
+              className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+              value="nodes"
+            >
+              <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                <span className="text-ink-strong text-xs font-medium">节点改动</span>
+                <span className="text-ink-faint text-2xs tabular-nums">
+                  新增 {filtered.added.length} · 删除 {filtered.removed.length} · 改动{" "}
+                  {filtered.changed.length}
+                </span>
               </AccordionTrigger>
-              <AccordionContent>
+              <AccordionContent className="px-3">
                 <WorkflowNodeChanges
                   added={filtered.added}
                   changed={filtered.changed}
@@ -311,11 +325,17 @@ export function WorkflowDiffTab({
                 />
               </AccordionContent>
             </AccordionItem>
-            <AccordionItem value="links">
-              <AccordionTrigger className="text-sm">
-                顶层连线差异 {filtered.linkChanges.length}
+            <AccordionItem
+              className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+              value="links"
+            >
+              <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                <span className="text-ink-strong text-xs font-medium">顶层连线差异</span>
+                <span className="text-ink-faint text-2xs tabular-nums">
+                  {filtered.linkChanges.length}
+                </span>
               </AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-1">
+              <AccordionContent className="flex flex-col gap-1 px-3">
                 {filtered.linkChanges.map((link) => (
                   <p className="text-ink-faint text-xs" key={`${String(link.id)}-${link.kind}`}>
                     {String(link.id)} {link.kind}
@@ -329,16 +349,21 @@ export function WorkflowDiffTab({
               </AccordionContent>
             </AccordionItem>
             {fileDiff !== undefined && fileDiff !== null && (
-              <AccordionItem value="file">
-                <AccordionTrigger className="text-sm">
-                  文件差异（原始 JSON）
-                  {fileDiff.identical
-                    ? " · 两份一致"
-                    : fileDiff.tooLarge
-                      ? " · 文件过大未计算"
-                      : ` · ${String(fileDiff.hunks.length)} 个 hunk`}
+              <AccordionItem
+                className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+                value="file"
+              >
+                <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                  <span className="text-ink-strong text-xs font-medium">文件差异（原始 JSON）</span>
+                  <span className="text-ink-faint text-2xs tabular-nums">
+                    {fileDiff.identical
+                      ? "两份一致"
+                      : fileDiff.tooLarge
+                        ? "文件过大未计算"
+                        : `${String(fileDiff.hunks.length)} 个 hunk`}
+                  </span>
                 </AccordionTrigger>
-                <AccordionContent>
+                <AccordionContent className="px-3">
                   <WorkflowFileDiffSplit
                     compareLabel={
                       target === null || target === undefined

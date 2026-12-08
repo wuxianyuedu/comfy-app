@@ -24,8 +24,12 @@ const toast = {
 
 vi.mock("../../ToastProvider", () => ({ useToast: () => toast }));
 
+type QueryFiltersSentinel = { input?: { id?: string }; sentinel: string };
+
+/** `invalidateQueries` 的入参在本组里永远是我们自己造的哨兵对象 —— 签名上是
+ *  tRPC 的 QueryFilters，断言只关心 `sentinel` / `input` 两个字段。 */
 const mocks = vi.hoisted(() => ({
-  invalidateQueries: vi.fn(() => Promise.resolve()),
+  invalidateQueries: vi.fn((_filters?: QueryFiltersSentinel) => Promise.resolve()),
   resync: vi.fn(),
 }));
 
@@ -96,9 +100,7 @@ describe("同步成功后作废对比要读的那几份缓存（ISSUE #6354）",
       await hook.result.current.resyncWorkflow("wf-1", "demo");
     });
 
-    const sentinels = mocks.invalidateQueries.mock.calls.map(
-      (call) => (call[0] as { sentinel: string }).sentinel,
-    );
+    const sentinels = mocks.invalidateQueries.mock.calls.map((call) => call[0]?.sentinel);
     /* detail / detailFull 是详情面板与富化 IO 的数据源（服务端那份 TTL 缓存在
      * mutation 里清，客户端这份只能在这里清）；list 是 `diskDirty` 的来源 ——
      * 它不重拉，对比页签就会一直挂着「磁盘当前内容（未同步）」。 */
@@ -115,8 +117,8 @@ describe("同步成功后作废对比要读的那几份缓存（ISSUE #6354）",
     });
 
     const detailCall = mocks.invalidateQueries.mock.calls
-      .map((call) => call[0] as { input?: { id?: string }; sentinel: string })
-      .find((filters) => filters.sentinel === "detail");
+      .map((call) => call[0])
+      .find((filters) => filters?.sentinel === "detail");
     expect(detailCall?.input).toEqual({ id: "wf-1" });
   });
 

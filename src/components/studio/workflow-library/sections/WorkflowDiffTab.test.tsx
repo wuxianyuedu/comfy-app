@@ -221,3 +221,66 @@ describe("WorkflowDiffTab 过期读数（ISSUE #6354）", () => {
     expect(screen.queryByRole("button", { name: "重新对比" })).toBeNull();
   });
 });
+
+/* #6353：文件差异要能在「仅差异 / 完整 JSON」两档之间切换；分组头不再是一行下划线文字。 */
+describe("文件差异的两档视图与分组头（#6353）", () => {
+  const longFields = Object.fromEntries(
+    Array.from({ length: 12 }, (_, index) => [`k${String(index)}`, index]),
+  );
+  const longBefore = JSON.stringify(longFields, null, 2);
+  const longAfter = JSON.stringify({ ...longFields, k5: 500 }, null, 2);
+
+  function renderWithFileDiff() {
+    return render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({}, {})}
+        error={null}
+        fileDiff={diffWorkflowFiles(longBefore, longAfter)}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+  }
+
+  it("文件差异块默认「仅差异」，可切到「完整 JSON」并铺开整份文件", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+
+    const region = screen.getByTestId("workflow-file-split");
+    expect(region).toHaveAttribute("data-view", "diff");
+    expect(screen.getByText(/仅差异：\d+ 个 hunk/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "完整 JSON" }));
+    expect(screen.getByTestId("workflow-file-split")).toHaveAttribute("data-view", "full");
+    expect(screen.getByText(/完整：\d+ 行/)).toBeInTheDocument();
+  });
+
+  it("可切到单栏视图：改动行带 + / - 标记，不是两栏并列", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    await user.click(screen.getByRole("button", { name: /文件差异（原始 JSON）/ }));
+    await user.click(screen.getByRole("radio", { name: "单栏" }));
+
+    const unified = screen.getByTestId("workflow-file-unified");
+    expect(unified).toHaveAttribute("data-view", "diff");
+    expect(screen.queryByTestId("workflow-file-split")).toBeNull();
+    expect(unified.textContent).toContain("-");
+    expect(unified.textContent).toContain("+");
+  });
+
+  it("分组头是整块可点的按钮，不再靠文字下划线表达可展开", async () => {
+    const user = userEvent.setup();
+    renderWithFileDiff();
+    const trigger = screen.getByRole("button", { name: /文件差异（原始 JSON）/ });
+    /* 基类带 `hover:underline`（文字链语汇），分组头必须覆盖掉它。 */
+    expect(trigger.className).toContain("hover:no-underline");
+    expect(trigger.className).toContain("rounded-lg");
+    /* 收起 / 展开仍然可用。 */
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+});
