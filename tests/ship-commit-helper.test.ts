@@ -57,7 +57,7 @@ function writeHook(dir: string, body: string): void {
 
 function runHelper(
   dir: string,
-  input: { message: string; timeoutMs: number },
+  input: { extraArgs?: Array<string>; message: string; timeoutMs: number },
 ): {
   headAfter: string;
   headBefore: string;
@@ -71,6 +71,10 @@ function runHelper(
     env: {
       ...process.env,
       SHIP_COMMIT_MESSAGE_B64: Buffer.from(input.message, "utf8").toString("base64"),
+      SHIP_COMMIT_EXTRA_ARGS_B64: Buffer.from(
+        JSON.stringify(input.extraArgs ?? []),
+        "utf8",
+      ).toString("base64"),
       SHIP_COMMIT_TIMEOUT_MS: String(input.timeoutMs),
       SHIP_COMMIT_KILL_GRACE_MS: "1000",
     },
@@ -122,6 +126,32 @@ describe("run-commit.mjs（#5579）", () => {
     expect(result.headBefore).toBe(headBefore);
     expect(result.headAfter).not.toBe(headBefore);
     expect(git(dir, ["rev-parse", "HEAD"]).trim()).toBe(result.headAfter);
+  });
+
+  it("--allow-empty 透传后，干净树也能提交（#6328 的回归）", () => {
+    const dir = initRepo();
+    const headBefore = git(dir, ["rev-parse", "HEAD"]).trim();
+    const result = runHelper(dir, {
+      message: "test: empty",
+      timeoutMs: 20_000,
+      extraArgs: ["--allow-empty"],
+    });
+    expect(result.outcome).toBe("committed");
+    expect(result.status).toBe(0);
+    expect(result.headAfter).not.toBe(headBefore);
+  });
+
+  it("--allow-empty 不绕过钩子：钩子退 1 仍是 gate_failed，HEAD 不动", () => {
+    const dir = initRepo();
+    const headBefore = git(dir, ["rev-parse", "HEAD"]).trim();
+    writeHook(dir, "#!/bin/sh\necho 'hook says no' >&2\nexit 1\n");
+    const result = runHelper(dir, {
+      message: "test: empty but blocked",
+      timeoutMs: 20_000,
+      extraArgs: ["--allow-empty"],
+    });
+    expect(result.outcome).toBe("gate_failed");
+    expect(result.headAfter).toBe(headBefore);
   });
 
   it("钩子退 1 ⇒ gate_failed，HEAD 不动", () => {
