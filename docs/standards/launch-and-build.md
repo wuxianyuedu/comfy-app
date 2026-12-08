@@ -664,29 +664,33 @@ Turbopack（`next dev` / `next build` 里的那一步），而 `next dev` 是**�
 甚至「Next 抽风」，而真相只是没重建）。只想让**首屏**不再等编译、又确实在改代码 ⇒
 用下面 1.8.2 的实验档，别换挡。
 
-#### 1.8.2 实验档：`COMFY_TURBOPACK_DEV_CACHE=1`（只用来量代价）
+#### 1.8.2 观察期默认开：Turbopack dev 持久缓存（`COMFY_TURBOPACK_DEV_CACHE=0` 回退）
 
-dev 档的首屏编译之所以每次都要重来，是因为 `next.config.js` 把 Turbopack 的
+dev 档的首屏编译此前每次都要重来，是因为 `next.config.js` 把 Turbopack 的
 **dev 持久缓存关掉了**（`experimental.turbopackFileSystemCacheForDev`）。关它的理由
 是实打实的现场事故：Next 16.4.3 默认开它，与 turbopack-subscribe 的 hmrVersion 校验
 组合出**整页每 ~2.3s 硬重载一次**的死循环（#3559 / 上游 vercel/next.js #100267，
-机制与逐条排查见 `next.config.js` 该键上方那段注释）。在拿到「本次 DOM 的截图」之前
-**没有判据**能保证它在你的检出上不再出现：真出现时用户看到的是「界面自己在刷」，
-console 一条报错都没有。
+机制与逐条排查见 `next.config.js` 该键上方那段注释）。真出现时用户看到的是「界面自己
+在刷」，console 一条报错都没有。
 
-因此这一档按「实验开关」的形态保留，而不是把默认值改回去：
+**#6309 起改为观察期默认开启**：16.5 的自动磁盘缓存清理（GC）只在持久缓存开启时有
+意义，默认关等于这项新能力完全没用上；上游 #100267 仍未关闭，所以配一键回退与频率账：
 
-- 打开：`COMFY_TURBOPACK_DEV_CACHE=1 pnpm dev`（**只认 `"1"`**，写别的等于关闭）；
-- 打开时 `scripts/dev.mjs` 会在启动日志里念一行 `⚠`，并写明「看到整页反复重载就先去掉
-  它」—— 风险档必须被读出来，不许安静地跑在上面（口径同「降档必须被读出来」）；
-- 它**值多少**：只认**同机、同依赖、同一次提交**的前后比（冷启动到首屏可交互的墙钟），
-  没有任何文档里的数字可以替你作证（历史上「装依赖」这类读数在冷 / 暖两态之间差数倍，
-  见 `docs/audits/2026-10-21-timing-baseline-refs-volume.md`）；
-- 收掉它：量完就 `unset`。**上游 #100267 修好之后删掉整条分叉**（连同配置里那段注释与
-  `tests/next-config-turbopack-cache.test.ts` 的断言），不是把默认值改成 true。
+- 默认：`pnpm dev` 即开启；`COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev` 才关闭（**只认 `"0"`**
+  关，写 `1` 或别的值都保持开启）；
+- 每次启动 `scripts/dev.mjs` 念一行观察期提示：出问题用
+  `pnpm dev:cache:report --post` 上报到 ISSUE #6309，临时关闭用上面的 `=0`；
+- 上报工具采集平台 / Node / Next / 分支 / HEAD / 缓存档 / 最近 nextjs 日志尾部；
+  默认只落 `.tmp/dev-cache-report.md`，`--post` 才评论（平台写动作走 `pnpm ship --comment`）；
+- **观察期判断**：单子评论就是频率账。若多个开发者 / 多次检出稳定复现（如一周 ≥3 个
+  独立报告），再回退默认值并恢复 #3559 的原处置；没有报告前不预先判死。
+- 它**值多少**：只认同机、同依赖、同一次提交的前后比（冷启动到首屏可交互的墙钟），
+  文档里的数字不能替你作证（冷 / 暖两态差数倍，见
+  `docs/audits/2026-10-21-timing-baseline-refs-volume.md`）；
+- **上游 #100267 修好之后**删掉整条分叉与观察期提示（不是继续把默认值改来改去）。
 
-契约由 `tests/next-config-turbopack-cache.test.ts` 钉住三条：默认必须是关闭、
-分叉只认字符串 `"1"`、配置里不许出现裸 `true`。
+契约由 `tests/next-config-turbopack-cache.test.ts` 钉住两条：默认开启（只认 `"0"` 关）、
+赋值里不许再出现裸 `true` / 「只认 1 开」的旧形状。
 
 #### 1.8.3 别往「把 `.ts` 预编译成 `.js` 再跑」这条路上走
 
