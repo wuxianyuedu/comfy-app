@@ -38,6 +38,7 @@ import { SectionCard } from "./ModelTestSectionCard";
 import { useModelTest } from "./hooks/use-model-test";
 import { useModelTestTree } from "./hooks/use-model-test-tree";
 import { useUnencapsulatedWorkflows } from "./hooks/use-unencapsulated-workflows";
+import { previewCandidateEntries } from "./ui-preview-candidates";
 import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
 import { ModelTestRunHistory } from "./ModelTestRunHistory";
 import { classifyModelTestError, runsForScope } from "./model-test-runs";
@@ -50,6 +51,10 @@ const QueueTaskLogModal = dynamic(() =>
 );
 
 type ModelTestController = ReturnType<typeof useModelTest>;
+
+/** 截图预习用的候选（只在 `NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 打开时用，
+ *  机制与用例见 `ui-preview-candidates.ts`）。 */
+const PREVIEW_CANDIDATES = previewCandidateEntries();
 
 /** 空态引导（还没选模型时占住中栏）：三步指路，不出现任何网络 / 导航动作。 */
 function OnboardingPanel({ c }: { c: ModelTestController }) {
@@ -120,6 +125,12 @@ function LeftColumn({
 
   /* 条目为空时区分「没取到」与「真的没有候选」（#5709）：前者给错误态 +
    * 重试，后者才是「去设置页添加」的引导。 */
+  /* 本机没有可测候选时，`NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 可挂一份**示例**
+   * 候选（只为本页截图核对形态）：它替换的是「有没有候选」这一格，取数 / 选中 /
+   * 生成链路一行不改，没开环境变量时 `PREVIEW_CANDIDATES` 恒为空、行为与今天一致。 */
+  const usePreview = tree.entries.length === 0 && PREVIEW_CANDIDATES.length > 0;
+  const treeEntries = usePreview ? PREVIEW_CANDIDATES : tree.entries;
+
   const treeHasError =
     tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
 
@@ -141,7 +152,7 @@ function LeftColumn({
               <Skeleton className="h-9 w-full rounded-lg" key={i} />
             ))}
           </div>
-        ) : tree.entries.length === 0 ? (
+        ) : treeEntries.length === 0 ? (
           treeHasError ? (
             <ModelTestCatalogNotice
               compact
@@ -166,7 +177,7 @@ function LeftColumn({
             className="min-h-0 flex-1 text-sm"
             currentKind={c.kind}
             currentMode={c.mode}
-            entries={tree.entries}
+            entries={treeEntries}
             generatingModels={c.generatingModels}
             loading={false}
             onSelect={handleTreeSelect}
