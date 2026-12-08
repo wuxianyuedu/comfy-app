@@ -1209,6 +1209,92 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(machine[0]).toContain('"code":2');
     expect(lines.join("\n")).not.toContain("认不出归属");
   });
+
+  /* ---- #6372 第四跑 `cnb-m8e-1k9ba2upc` 现场：认不出归属的两个方向都错了一格 ---- */
+
+  it("未终态（pending）时不做「认不出」收工：等到终态才是结论", async () => {
+    /* 现场读数：`回调 build=cnb-aag-1k9baanci · state=pending · 绑 sha=(未标)` ⇒ 4m 收工，
+     * 而那一笔三秒后就 `success`。归属读权等不来，结论等得来 —— 所以这里等到的
+     * 终态必须被读出来（退 0 / 日志写「绿」），而不是继续退 2。 */
+    const lines: string[] = [];
+    const states = ["pending", "pending", "success"];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: () => {
+        const state = states[Math.min(polls, states.length - 1)] ?? "success";
+        polls += 1;
+        return Promise.resolve({
+          json: () =>
+            Promise.resolve({
+              sha: MERGE_SHA,
+              statuses: [
+                {
+                  context: CTX,
+                  state,
+                  target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+                  updated_at: "2026-12-08T17:13:27Z",
+                },
+              ],
+            }),
+          ok: true,
+          status: 200,
+        });
+      },
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(polls).toBe(3);
+    const all = lines.join("\n");
+    expect(all).toContain("未终态");
+    expect(all).not.toContain("认不出归属");
+  });
+
+  it("终态 success + 认不出归属 ⇒ 仍判绿，不拿读不到的读权拦已到的结论", async () => {
+    /* GA 自己把绿送到了；归属只说明「查不到这条 status 属于哪一跑」，不说明绿不成立。 */
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        sha: MERGE_SHA,
+        statuses: [
+          {
+            context: CTX,
+            state: "success",
+            target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+            updated_at: "2026-12-08T17:13:27Z",
+          },
+        ],
+      }),
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    const all = lines.join("\n");
+    expect(all).toContain("⇒ 绿");
+    expect(all).not.toContain("认不出归属");
+  });
+
+  it("终态 error + 认不出归属 ⇒ 仍是 2 且一眼收工（这一档一个字没改）", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope)(url, init);
+      },
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    expect(polls).toBe(1);
+    expect(lines.join("\n")).toContain("认不出归属");
+  });
 });
 
 describe("「认不出归属」只对问过平台、且本笔已报终态的那一笔成立（#6372 第四跑）", () => {

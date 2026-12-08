@@ -189,16 +189,24 @@ export function onlyOthersRun(status) {
  * 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等，那一支不归本条管；
  * 只有终态（`success` / `failure` / `error`）还认不出，才是「再等也变不出证据」。
  *
+ * 而且**绿不算**：`success` 是 GA 自己把结论送到了，归属只说明「查不到这条 status
+ * 属于哪一跑」，不说明这条绿不成立。把它降成 2 等于拿一枚读不到的读权去拦一个已经
+ * 送到的结论 —— fail-closed 拦的是「没结论」，不是「结论来了但信使的工牌没带」。
+ * 红仍然算（`failure` / `error`）：把别人的红折成本跑的红是拿别人的失败拦合，
+ * 那一半的理由一个字没变。
+ *
  * @param {{unverified?: boolean, state?: string}} status 本族读数
- * @returns {boolean} true ⇒ 本跑那一笔已终态却认不出归属，按没判过收工
+ * @returns {boolean} true ⇒ 本跑那一笔已跑完、且折出来的不是绿，却认不出归属
  */
 export function unverifiedStatus(status) {
   if (status.unverified !== true) {
     return false;
   }
+  const state = String(status.state ?? "").toLowerCase();
   /* 终态集合与 {@link verdictFromStatus} 同源（它才是三态那一个出处），这里只问
-   * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。 */
-  return TERMINAL_STATES.has(String(status.state ?? "").toLowerCase());
+   * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。
+   * 绿再单独放行：它是「结论到了」，归属读不出来不该盖住它。 */
+  return TERMINAL_STATES.has(state) && !GREEN_STATES.has(state);
 }
 
 /**
