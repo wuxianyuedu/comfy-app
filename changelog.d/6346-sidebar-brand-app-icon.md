@@ -7,3 +7,11 @@
   下采样（`public/app-icon.png`，新增判据 `tests/app-icon-source-of-truth.test.ts`
   钉住两边同源）。旧的 `public/brand-logo.svg` 退役；「设置 → 外观 → 品牌图」的自定义
   与恢复默认行为不变。
+
+重新生成 `public/app-icon.png`（换了壳图标就必须跑一次）：
+
+```bash
+python3 -c "from PIL import Image; \
+  Image.open('src-tauri/icons/icon.png').convert('RGBA') \
+    .resize((128,128), Image.LANCZOS).save('public/app-icon.png', optimize=True)"
+```

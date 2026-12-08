@@ -10,10 +10,8 @@
  * 对得上（`app-icon.png` 是 512→128 的 LANCZOS 下采样，不逐像素相等，所以比的是
  * 缩回 128 之后的 RGB 距离）。不判「好不好看」——那归人看截图。
  *
- * 重新生成（换了壳图标就必须跑一次）：
- *   python3 -c "from PIL import Image; \
- *     Image.open('src-tauri/icons/icon.png').convert('RGBA') \
- *       .resize((128,128), Image.LANCZOS).save('public/app-icon.png', optimize=True)"
+ * 重新生成（换了壳图标就必须跑一次）：把壳图标按 128×128 用 LANCZOS 下采样写进
+ * `public/app-icon.png`，命令原文见 `changelog.d/6346-sidebar-brand-app-icon.md`。
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
