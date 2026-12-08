@@ -95,6 +95,18 @@ function itemNames(): Array<string | null> {
   return [...document.querySelectorAll("#list .item-name")].map((node) => node.textContent);
 }
 
+function item(name: string): HTMLElement | null {
+  return (
+    [...document.querySelectorAll<HTMLElement>("#list .item")].find(
+      (node) => node.querySelector(".item-name")?.textContent === name,
+    ) ?? null
+  );
+}
+
+function sse(events: Array<Record<string, unknown>>): string {
+  return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+}
+
 async function mount(): Promise<void> {
   vi.resetModules();
   document.body.innerHTML = bodyOfIndex();
@@ -107,6 +119,16 @@ async function mount(): Promise<void> {
           headers: { "Content-Type": "application/json" },
           status: 200,
         });
+      }
+      if (url === "/api/run") {
+        return new Response(
+          sse([
+            { type: "start", command: "pnpm run check:toolchain" },
+            { type: "out", text: "第一行输出\n" },
+            { type: "exit", code: 0, durationMs: 1200, killed: false },
+          ]),
+          { headers: { "Content-Type": "text/event-stream" }, status: 200 },
+        );
       }
       throw new Error(`没预料到的请求：${url}`);
     }),
@@ -166,5 +188,31 @@ describe("工具台分类切换", () => {
     expect(select.value).toBe("all");
     expect(titles()).toEqual(["质量门禁（1）"]);
     expect(itemNames()).toEqual(["lint"]);
+  });
+
+  it("日志跟随工具：跑完切走显示空，切回恢复该工具自己的输出", async () => {
+    await mount();
+    /* 初始选中的是第一条 design:audit；先切到 check:toolchain 再跑，
+     * 才能验证「日志挂在跑它的那个工具上」。 */
+    need(item("check:toolchain"), "check:toolchain 列表项").click();
+    need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
+    await vi.waitFor(() => {
+      expect(need(document.querySelector("#verdict"), "#verdict").textContent).toContain(
+        "完成（退出码 0",
+      );
+    });
+    expect(need(document.querySelector("#output"), "#output").textContent).toContain("第一行输出");
+
+    need(item("design:audit"), "design:audit 列表项").click();
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("design:audit");
+    expect(need(document.querySelector("#output"), "#output").textContent).toBe("");
+    expect(need(document.querySelector<HTMLElement>("#verdict"), "#verdict").hidden).toBe(true);
+
+    need(item("check:toolchain"), "check:toolchain 列表项").click();
+    expect(need(document.querySelector("#label"), "#label").textContent).toBe("check:toolchain");
+    expect(need(document.querySelector("#output"), "#output").textContent).toContain("第一行输出");
+    expect(need(document.querySelector("#verdict"), "#verdict").textContent).toContain(
+      "完成（退出码 0",
+    );
   });
 });
