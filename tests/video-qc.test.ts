@@ -14,6 +14,7 @@ import {
 const reading = (over: Partial<VideoQcReading> = {}): VideoQcReading => ({
   durationSec: 3,
   expectedSec: 3,
+  hasAudio: false,
   hasClip: true,
   ...over,
 });
@@ -59,6 +60,37 @@ describe("视频质检阈值", () => {
     expect(report.unmeasured.length).toBeGreaterThan(0);
     expect(report.items).toEqual([]);
     expect(hasQcFailure(report)).toBe(false);
+  });
+
+  it("带对白镜头才判口型：低分失败 / 缺读数没量到 / 无对白不要求（ISSUE #6262）", () => {
+    const low = evaluateVideoQc(
+      reading({
+        hasAudio: true,
+        firstFrameHashMatches: true,
+        identityScore: 0.95,
+        flickerScore: 0.05,
+        distortionScore: 0.02,
+        motionAlignment: 0.9,
+        lipSyncScore: 0.4,
+      }),
+    );
+    expect(low.items.map((item) => item.code)).toContain("LIP_SYNC_MISMATCH");
+    expect(hasQcFailure(low)).toBe(true);
+
+    const missing = evaluateVideoQc(reading({ hasAudio: true }));
+    expect(missing.unmeasured).toContain("口型与对白");
+
+    const noAudio = evaluateVideoQc(
+      reading({
+        firstFrameHashMatches: true,
+        identityScore: 0.95,
+        flickerScore: 0.05,
+        distortionScore: 0.02,
+        motionAlignment: 0.9,
+      }),
+    );
+    expect(noAudio.items.map((item) => item.code)).not.toContain("LIP_SYNC_MISMATCH");
+    expect(noAudio.unmeasured).not.toContain("口型与对白");
   });
 });
 

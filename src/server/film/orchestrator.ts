@@ -22,6 +22,11 @@ import { cancelTask } from "~/lib/comfyui/enqueue";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
+import {
+  lipSyncFallbackNotice,
+  lipSyncWorkflowTemplate,
+  shouldUseLipSyncChannel,
+} from "~/server/workshop/comfyui";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import { FILM_COMPOSE_SIZE, NATIVE_SHOT_VIDEO_SIZE, shotSizeFor } from "~/lib/film/film-size";
 import { z } from "zod";
@@ -35,7 +40,8 @@ import { resolveFilmFirstFrame } from "./first-frame";
 import { extractTailFrameUrl } from "./tail-frame";
 import { resolveVoice, ttsParamsOf, type VoiceBinding } from "./voice-track";
 import { coverageOrderIssues, coveragePromptSuffix } from "~/lib/workshop/coverage";
-import { ensureShotAudio } from "./audio-task";
+import { ensureShotAudio, prepareShotAudio } from "./audio-task";
+import { createLipSyncVideoTask } from "./lip-sync-task";
 import {
   buildSelectionLog,
   selectionCandidatesOf,
@@ -574,12 +580,25 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
 async function generateVideoShot(
   userId: string,
   shot: { negative?: string | null; params?: unknown; prompt: string },
-): Promise<string> {
+  refs: { projectId?: string | null; shotId?: string | null } = {},
+): Promise<{ lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" }> {
   // params 是外来 JSON：当成宽松对象读，非对象按空对象处理（各字段仍逐字段 typeof 校验）。
   const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
 
   const videoWorkflowId = typeof params.videoWorkflowId === "string" ? params.videoWorkflowId : "";
-  if (!videoWorkflowId) {
+  /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
+   * 报缺工作流——先合成首帧再发现没工作流会白烧一次出图。 */
+  const audioPath = typeof params.audioPath === "string" ? params.audioPath : "";
+  const lipSyncTemplate = lipSyncWorkflowTemplate();
+  const lipSyncFallback = lipSyncFallbackNotice({
+    hasAudio: audioPath !== "",
+    hasLipSyncWorkflow: lipSyncTemplate !== null,
+  });
+  const useLipSync = shouldUseLipSyncChannel({
+    hasAudio: audioPath !== "",
+    hasLipSyncWorkflow: lipSyncTemplate !== null,
+  });
+  if (!useLipSync && !videoWorkflowId) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "镜头缺少「工作流库视频工作流 id」，无法本地生成",
@@ -634,31 +653,61 @@ async function generateVideoShot(
     });
   }
 
+  const frames = typeof params.frames === "number" ? params.frames : 81;
+  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
+  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  /* 覆盖镜把机位约束接在镜头提示词之后：保留基础动作的站位/方向/服装。 */
+  const effectivePrompt =
+    coverageFrom === ""
+      ? shot.prompt
+      : `${shot.prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
+  /* 口型通道（ISSUE #6262）：有对白音轨 + 配了口型工作流时，落一条 API 口型任务；
+   * 缺任一项回落工作流库图生视频，并把回落读数交给调用方落日志 / params。 */
+  if (useLipSync) {
+    const taskId = await createLipSyncVideoTask({
+      audioRef: audioPath,
+      imageName: inputImage,
+      negative: shot.negative ?? undefined,
+      params: { duration, fps, frames, size },
+      projectId: refs.projectId,
+      prompt: effectivePrompt,
+      shotId: refs.shotId,
+      template: lipSyncTemplate,
+      userId,
+    });
+    return { taskId, via: "lipSync" };
+  }
+
+  if (!videoWorkflowId) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "镜头缺少「工作流库视频工作流 id」，无法本地生成",
+    });
+  }
   const { taskId } = await createWorkflowRunTask({
     userId,
     workflowId: videoWorkflowId,
     values: {
-      /* 覆盖镜把机位约束接在镜头提示词之后：保留基础动作的站位/方向/服装。 */
-      prompt:
-        coverageFrom === ""
-          ? shot.prompt
-          : `${shot.prompt}, ${coveragePromptSuffix(params.coveragePreset)}`,
+      prompt: effectivePrompt,
       ...(shot.negative !== null && shot.negative !== "" ? { negativePrompt: shot.negative } : {}),
       firstFrame: inputImage,
-      frames: typeof params.frames === "number" ? params.frames : 81,
+      frames,
       /* 秒制时长口拿秒、帧制口拿帧（ISSUE #5139）；两种单位都随载荷下发，
        * 由端口按自己的落点挑，不再把 49 帧当 49 秒。 */
-      duration:
-        typeof params.duration === "number"
-          ? params.duration
-          : (typeof params.frames === "number" ? params.frames : 81) /
-            (typeof params.fps === "number" && params.fps > 0 ? params.fps : 16),
+      duration,
       size,
       seed: randomSeed(),
     },
   });
 
-  return taskId;
+  const result: { lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" } = {
+    taskId,
+    via: "i2v",
+  };
+  if (lipSyncFallback !== null) {
+    result.lipSyncFallback = lipSyncFallback;
+  }
+  return result;
 }
 
 // ── start (autopilot) ───────────────────────────────────────
@@ -690,6 +739,9 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
   }
 
   await appendFilmLog(id, "info", `开始逐镜生成（共 ${shots.length} 镜）`);
+  /* 配了口型工作流的影片才走「先等对白音轨」的前置（ISSUE #6262）：没配的影片
+   * 保持既有顺序（视频先起、TTS 后起），不为自己不消费的音频多等一轮。 */
+  const wantLipSync = lipSyncWorkflowTemplate() !== null;
 
   for (const shot of shots) {
     /* 每轮先重读影片状态（ISSUE #3867）：用户在逐镜提交中途取消（或影片已因
@@ -703,18 +755,62 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
       return;
     }
     try {
+      /* 口型前置（ISSUE #6262）：配了口型工作流时，先让本镜对白音轨落盘，
+       * 再提交视频；TTS 失败 / 超时只记回落提示，视频照走 i2v。 */
+      let shotParams = shot.params;
+      let audioPrepError = "";
+      if (wantLipSync) {
+        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：视频提交前必须拿到本镜音轨
+        const prepared = await prepareShotAudio({
+          filmId: id,
+          params: shot.params,
+          shotId: shot.id,
+          userId: film.userId,
+        });
+        if (prepared.audioPath !== "") {
+          shotParams = { ...asRecord(shot.params), audioPath: prepared.audioPath };
+        } else if (prepared.error !== "") {
+          audioPrepError = prepared.error;
+        }
+      }
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-      const taskId = await generateVideoShot(film.userId, {
-        prompt: shot.prompt,
-        negative: shot.negative,
-        params: shot.params,
-      });
+      const generated = await generateVideoShot(
+        film.userId,
+        {
+          prompt: shot.prompt,
+          negative: shot.negative,
+          params: shotParams,
+        },
+        { projectId: film.projectId, shotId: shot.shotId },
+      );
+      if (audioPrepError !== "" && generated.via === "i2v") {
+        generated.lipSyncFallback = `对白音轨未就绪（${audioPrepError}）⇒ 本镜回落图生视频，口型未同步`;
+      }
+      const taskId = generated.taskId;
       try {
         // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await filmShotRepository.markQueued(shot.id, taskId);
-        /* 逐镜对白（ISSUE #5244）：有 ttsParams 才起任务，失败只记日志、不改视频镜头态。 */
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：视频任务排队后再起对白任务
-        await ensureShotAudio(film.userId, id, shot.id, shot.params);
+        /* 片段生成通道留痕（ISSUE #6262）：lipSync = 真喂了音频，i2v = 回落；
+         * 有对白没配口型工作流时同一条里带可见回落提示。 */
+        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：记账后同一镜的通道读数
+        await filmShotRepository.patchParams(shot.id, {
+          lipSyncNotice: generated.lipSyncFallback ?? "",
+          videoVia: generated.via,
+        });
+        if (generated.lipSyncFallback !== undefined) {
+          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：回落提示要落在该镜日志里
+          await appendFilmLog(
+            id,
+            "warn",
+            `镜头 ${shot.order + 1} 口型回落：${generated.lipSyncFallback}`,
+          );
+        }
+        /* 逐镜对白（ISSUE #5244）：有 ttsParams 才起任务，失败只记日志、不改视频镜头态。
+         * 口型影片已在视频前等过音轨（上面的 prepareShotAudio），这里不再重复起任务。 */
+        if (!wantLipSync) {
+          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：视频任务排队后再起对白任务
+          await ensureShotAudio(film.userId, id, shot.id, shot.params);
+        }
       } catch (error) {
         /* 记账失败的补偿（ISSUE #3867）：任务行已真实建立、会被执行器领取——
          * 只把镜头标 FAILED 会留下一个照跑的孤儿任务。先取消它再记账。 */
