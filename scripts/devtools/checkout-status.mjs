@@ -51,6 +51,36 @@ export function worktreePaths(stdout) {
 }
 
 /**
+ * `git rev-list --left-right --count <branch>...<upstream>` 的两列计数：
+ * **左 = 只在 branch 侧（ahead），右 = 只在上游侧（behind）**（ISSUE #6375）。
+ *
+ * @param {string} stdout
+ * @returns {{ahead:number, behind:number}}
+ */
+export function parseAheadBehind(stdout) {
+  const [ahead, behind] = String(stdout ?? "")
+    .trim()
+    .split(/\s+/)
+    .map((n) => Number(n) || 0);
+  return { ahead: ahead ?? 0, behind: behind ?? 0 };
+}
+
+/**
+ * 只把合法 rev-parse 输出当上游名：rev-parse 对不认识的旗标会**回显到 stdout**
+ * （ISSUE #6375 的现场），以 `--` 开头的行不可能是分支名，一律按「没有上游」处理。
+ *
+ * @param {{status:number, stdout:string}} res
+ */
+export function upstreamName(res) {
+  const name = String(res.stdout ?? "")
+    .trim()
+    .replace(/^\*/, "")
+    .trim();
+  if (res.status !== 0 || !name || name.startsWith("--")) return "";
+  return name;
+}
+
+/**
  * @param {{fetch?:boolean, log?:(s:string)=>void}} ctx
  */
 export async function checkoutStatus({
@@ -65,13 +95,13 @@ export async function checkoutStatus({
   const head = git(["rev-parse", "--short", "HEAD"]).stdout.trim();
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
   log(`[status:checkout] HEAD ${head || "?"} · 分支 ${branch || "(游离)"}`);
-  const upstream = git(["rev-parse", "--abbrev-symbol", "--quiet", "@{upstream}"]);
-  if (upstream.status === 0 && upstream.stdout.trim()) {
-    const up = upstream.stdout.trim().replace(/^\*/, "").trim();
-    const counts = git(["rev-list", "--left-right", "--count", `${branch}...${up}`]);
-    const [behind, ahead] = (counts.stdout || "").trim().split(/\s+/).map(Number);
+  const upstream = upstreamName(git(["rev-parse", "--abbrev-ref", "--quiet", "@{upstream}"]));
+  if (upstream) {
+    const counts = parseAheadBehind(
+      git(["rev-list", "--left-right", "--count", `${branch}...${upstream}`]).stdout,
+    );
     log(
-      `  上游 ${up} · ahead ${Number(ahead ?? 0)} / behind ${Number(behind ?? 0)}${fetch ? "（已刷新引用）" : "（未刷新引用，不声称最新）"}`,
+      `  上游 ${upstream} · ahead ${counts.ahead} / behind ${counts.behind}${fetch ? "（已刷新引用）" : "（未刷新引用，不声称最新）"}`,
     );
   } else {
     log("  上游：无");
