@@ -161,20 +161,46 @@ export function writeStorageJson(key: string, value: unknown): boolean {
  * （口径同 `writeStorageItem`，返回是否写成功）。
  *
  * **为什么这个模块里会出现 cookie**：本模块是「把一件小事留下来」的唯一入口，
- * 而 cookie 是 localStorage 之外的第二条通道 —— 它的独特之处是**服务端读得
- * 到**：`(main)/layout.tsx` 能用 `next/headers` 的 `cookies()` 读出来直接传给
- * `SidebarProvider` 的 `defaultOpen`，于是首屏就渲染成用户上次选的样子，不必
- * 等水合（localStorage 只能等客户端，首屏与客户端不一致就是一次水合不匹配）。
+ * 而 cookie 是 localStorage 之外的第二条通道，也是唯一能被**服务端**读到的通道
+ * （`next/headers` 的 `cookies()`）。但本仓当前没有给侧栏偏好配 server 读侧
+ * （ISSUE #6296：旧注释指向的 `(main)/layout.tsx` 已不存在），所以现在只用
+ * 客户端读：`readCookieItem` + `useSyncExternalStore` 的 server snapshot 默认值，
+ * 水合后再采用 cookie，不产生水合不一致。
  *
  * 代价要清楚：名称空间是所有 cookie 共享的一个字符串；有效期必须显式给
  * `max-age`（不给就是会话级、关窗即忘）；清理粒度与 localStorage 不同
  * （浏览器里「清除 Cookie」与「清除本地存储」是两个开关）。所以**只在
- * 「必须让服务端读到」这一种情况下用它**，其余一律 `writeStorageItem`。
- *
- * 读侧刻意不在这里提供：服务端读走 `next/headers`，客户端读只能作为水合后的
- * 修补（首帧仍要用服务端给的初始值），两者都不是「读一件小事」这个形状 ——
- * 等真有第二个消费方时再按那时的形状加。
+ * 「必须让服务端读到 / 已有写侧」这一种情况下用它**，其余一律 `writeStorageItem`。
  */
+
+/**
+ * 读一个 cookie（只读；没有浏览器 / 读失败回 `null`）。
+ *
+ * 这是 `writeCookieItem` 的客户端读侧，**不是** Next 服务端 `cookies()` 的替代：
+ * server component / route handler 仍应直接用 `next/headers`。客户端用它配
+ * `useSyncExternalStore`：server snapshot 给默认值、client snapshot 给 cookie，
+ * 水合后自然采用，不会 mismatch（#6296）。
+ */
+export function readCookieItem(name: string): string | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  try {
+    for (const part of document.cookie.split(";")) {
+      const trimmed = part.trim();
+      const eq = trimmed.indexOf("=");
+      if (eq === -1 || trimmed.slice(0, eq) !== name) {
+        continue;
+      }
+      return decodeURIComponent(trimmed.slice(eq + 1));
+    }
+    return null;
+  } catch {
+    /* 编码坏值 / 宿主禁用 cookie：读不到就当没存过。 */
+    return null;
+  }
+}
+
 export function writeCookieItem(name: string, value: string, maxAgeSeconds: number): boolean {
   if (typeof document === "undefined") {
     return false;
