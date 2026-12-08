@@ -799,8 +799,14 @@ export const workflowMutationProcedures = {
           userId: ctx.user.id,
         });
         /* 写回版本库固件，让这份官方版随代码发布（#5869）。写回失败时不吞异常：
-         * 宁可让这一刀报错，也不留「DB 里有官方行、版本库却没有固件」的半态。 */
-        await saveBuiltinWorkflow({ row: result.template });
+         * 固件校验不过（未封装 / 性能修复丢失）就地抛，且**回滚上一步 copy 的 DB 副作用**，
+         * 绝不留「DB 里有官方行、版本库却没有固件」的半态（#6298）。 */
+        try {
+          await saveBuiltinWorkflow({ row: result.template });
+        } catch (error) {
+          await result.rollback();
+          throw error;
+        }
         return {
           ok: true,
           converted: true,
