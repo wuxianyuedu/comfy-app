@@ -103,6 +103,9 @@ const config = {
   // Tauri 桌面壳生产链路：输出 standalone（server.js + 裁剪版 node_modules），
   // 由 scripts/build-desktop.mjs 组装进 src-tauri/static，并以 Node sidecar 运行
   output: "standalone",
+  // Next 16 稳定键（#6324）：Link / router.push 的内部路由按生成的路由表做编译期校验。
+  // 路由类型由 `next typegen` 生成到 .next/types（pnpm typecheck 前置，干净检出也有）。
+  typedRoutes: true,
   /* esbuild（codefilm 的 three 场景渲染用它做 bundle）是**服务端外部包**：
    * 它带原生可执行件（@esbuild/win32-x64/esbuild.exe 与 README.md 等非代码文件），
    * Turbopack 把它拉进模块图会报 "Unknown module type"（esbuild.exe / README.md），

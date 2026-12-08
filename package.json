@@ -72,7 +72,7 @@
     "build:tracked": "node scripts/build/artifact-run.mjs",
     "build:tracked:dry": "node scripts/build/artifact-run.mjs --dry-run",
     "docs": "node scripts/docs/generate-api-docs.mjs",
-    "typecheck": "node scripts/next-types-clean.mjs && tsc --noEmit",
+    "typecheck": "node scripts/next-types-clean.mjs && next typegen && tsc --noEmit",
     "check:scripts-types": "node scripts/gates/check-scripts-typecheck.cjs",
     "check:all": "node scripts/gates/quality-gate.mjs",
     "check:deps-freshness": "node scripts/gates/check-deps-freshness.mjs",
