@@ -4,7 +4,7 @@ import * as React from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-import { writeCookieItem } from "~/lib/browser-storage";
+import { readCookieItem, writeCookieItem } from "~/lib/browser-storage";
 import { cn } from "~/lib/utils";
 
 /* `useIsMobile` 落 `components/ui/` 而不是官方的 `src/hooks/`：§12.5 明令顶层
@@ -37,11 +37,12 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { PanelLeftIcon } from "lucide-react";
 
-/* 开合态存 cookie 而不是 localStorage —— 它是唯一能被**服务端**读到的通道：
- * `(main)/layout.tsx` 用 `next/headers` 的 `cookies()` 读出来传给 `defaultOpen`，
- * 首屏就是用户上次选的那档，不必等水合（localStorage 只能等客户端，首屏与
- * 客户端不一致就是一次水合不匹配）。写走 `~/lib/browser-storage`（§16.2.4.28
- * 的持久化唯一出口，那里写了 cookie 与 localStorage 的分工）。 */
+/* 开合态存 cookie（不是 localStorage）：写侧已在，读侧在客户端用
+ * `readCookieItem` + `useSyncExternalStore`（server snapshot 默认值、client
+ * snapshot 读 cookie，水合后再采用，避免 mismatch）。**不要再**按旧注释去找
+ * `(main)/layout.tsx` 的服务端读侧 —— 那条路由布局已不存在（ISSUE #6296）；
+ * 工作区页在 `src/app/workspace`，`/` 又是它的 re-export，补 `(main)` layout
+ * 也覆盖不到。 */
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 /* 官方是 7 天 —— 对「记忆型偏好」太短（用户会觉得设置过一周自己变了）；
  * 与 `useWidePanel` 的加宽档（永久）语义对齐，取 1 年。 */
@@ -94,14 +95,26 @@ function SidebarProvider({
   const { narrow, crossings } = useNarrowNavState();
   const [openMobile, setOpenMobile] = React.useState(false);
 
-  /* 内部态；两个 prop 同时给了就是受控（`openProp` 优先）。
-     这一档是**用户偏好**（含 cookie 读出的 `defaultOpen`），不是屏面上生效的那一档。 */
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const preferredOpen = openProp ?? _open;
-
   /* 本次会话里的显式表态，连同「表态时的跨越次数」。窗口再跨越一次阈值即作废 ——
      于是生效态是纯推导，不需要在 effect 里清标记。 */
   const [choice, setChoice] = React.useState<RailChoice | null>(null);
+  /* 内部态；两个 prop 同时给了就是受控（`openProp` 优先）。
+     这一档是**用户偏好**（含 cookie 读出的那一档），不是屏面上生效的那一档。 */
+  const [_open, _setOpen] = React.useState(defaultOpen);
+  /* 客户端读 cookie：server snapshot 恒 null（首帧用 defaultOpen），水合后
+     采用 cookie 里的偏好。不用 useState 初始化，否则服务端/客户端首帧不同会
+     触发水合不一致（ISSUE #6296）。 */
+  const persistedOpen = React.useSyncExternalStore(
+    () => () => undefined,
+    () => {
+      const raw = readCookieItem(SIDEBAR_COOKIE_NAME);
+      return raw === "true" ? true : raw === "false" ? false : null;
+    },
+    () => null,
+  );
+  /* 本次会话点过开关后以 `_open` 为准（cookie 写失败也不丢）；否则用 cookie。 */
+  const preferredOpen = openProp ?? (choice === null ? (persistedOpen ?? _open) : _open);
+
   const collapsed = resolveRailCollapsed({
     narrow,
     crossings,
@@ -110,8 +123,10 @@ function SidebarProvider({
   });
   const open = !collapsed;
   const choiceInForce = choice?.atCrossing === crossings;
-  /* 收起是纪律替用户做的，还是用户自己点的 —— 决定提示怎么说。 */
-  const collapsedByAuto = collapsed && !choiceInForce;
+  /* 收起是纪律替用户做的，还是用户自己选的 —— 决定提示怎么说。
+   * 宽窗 + 偏好 false 是**用户自己的**收起（cookie 读出来的），不能标成自动；
+   * 窄窗仍归纪律（即使偏好也是收起，提醒语说「按窄窗让位」）。 */
+  const collapsedByAuto = collapsed && !choiceInForce && (narrow || preferredOpen);
 
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -125,8 +140,8 @@ function SidebarProvider({
         _setOpen(openState);
       }
 
-      /* 记下这一档：下次启动由服务端读 cookie 传给 `defaultOpen`，
-       * 于是首屏就是它（见文件顶部那段说明）。 */
+      /* 记下这一档：下次启动由客户端 `readCookieItem` + `useSyncExternalStore`
+       * 水合后采用（见文件顶部那段说明，ISSUE #6296）。 */
       writeCookieItem(SIDEBAR_COOKIE_NAME, String(openState), SIDEBAR_COOKIE_MAX_AGE);
     },
     [setOpenProp, open, crossings],
