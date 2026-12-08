@@ -85,6 +85,10 @@ export const env = createEnv({
      * `NEXT_PUBLIC_*` 由 Next 在构建期内联，拼错只会恒 undefined —— 所以它必须
      * 在这里声明（`check-env-contract.cjs` 判读取点 ⇄ schema 成对）。 */
     NEXT_PUBLIC_PERF_COLLECT: z.enum(["0", "1"]).optional(),
+    /* 「测试模型」左栏的截图预习开关（ISSUE #6361）：置 "1" 时给这一屏挂一份
+     * 示例候选，只为核对分组 / 页签 / 计数的形态 —— 开发机上通常一个候选都
+     * 没有，形态改动没法截图。默认不设 ⇒ 行为与今天完全一致。 */
+    NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES: z.enum(["1"]).optional(),
   },
 
   /**
@@ -100,6 +104,8 @@ export const env = createEnv({
     COMFYAPP_ACTIVITY_SOURCE: process.env.COMFYAPP_ACTIVITY_SOURCE,
     COMFYAPP_PERF_COLLECT: process.env.COMFYAPP_PERF_COLLECT,
     NEXT_PUBLIC_PERF_COLLECT: process.env.NEXT_PUBLIC_PERF_COLLECT,
+    NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
+      process.env.NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES,
     NODE_ENV: process.env.NODE_ENV,
     LOG_LEVEL: process.env.LOG_LEVEL,
     SENTRY_DSN: process.env.SENTRY_DSN,
