@@ -142,6 +142,11 @@ function loadSettings(): ComfySettings {
   return settingsMemo.load();
 }
 
+/** 口型工作流模板（ISSUE #6262）：没配回 `null`。工坊⑤与自主 run 的逐镜路由共用这一份。 */
+export function lipSyncWorkflowTemplate(): unknown {
+  return loadSettings().lipSyncWorkflow ?? null;
+}
+
 /** 丢掉缓存的 ComfyUI base，让下一次 `resolveComfyBase()` 重新探测。与 `~/lib/comfyui/client.ts` 的
  * `resetComfyBase()` 同语义（两处缓存此前只有那侧有出口，ISSUE #2194）：ComfyUI 重启后可能落在另一个
  * 端口（配置端口被占用时自行 +1），不清就钉死在死端口上整个进程周期。执行者是本模块的
@@ -625,20 +630,35 @@ export function shouldUseLipSyncChannel(input: {
   return input.hasAudio === true && input.hasLipSyncWorkflow === true;
 }
 
+/**
+ * 有对白但没配口型工作流时的**可见回落读数**（ISSUE #6262）：不阻断生成，
+ * 但必须能指到「这一镜的嘴没被音频驱动」。没有对白 / 配了工作流 ⇒ `null`。
+ */
+export function lipSyncFallbackNotice(input: {
+  hasAudio: boolean;
+  hasLipSyncWorkflow: boolean;
+}): string | null {
+  if (input.hasAudio !== true || input.hasLipSyncWorkflow === true) {
+    return null;
+  }
+  return "本镜有对白音轨，但未配置 lipSyncWorkflow ⇒ 本镜回落图生视频，口型未同步；在 data/workshop-comfy-settings.json 配置含 {{audio}} 的口型工作流后重出即可。";
+}
+
 export async function submitVideoViaComfyUI(input: {
   audioDataUrl?: string;
   imageDataUrl?: string;
   negative?: string;
   prompt: string;
   sessionId?: string;
-}): Promise<{ url?: string; via?: "lipSync" | "i2v" }> {
+}): Promise<{ lipSyncFallback?: string; url?: string; via?: "lipSync" | "i2v" }> {
   const settings = loadSettings();
   /* 口型通道选择判据（ISSUE #6262）：镜头有对白音轨 + 配了口型工作流才走口型通道；
    * 缺一即回落常规图生视频（口径同「缺模型落没量到」，不冒充已同步）。 */
-  const useLipSync = shouldUseLipSyncChannel({
-    hasAudio: input.audioDataUrl !== undefined && input.audioDataUrl !== "",
-    hasLipSyncWorkflow: settings.lipSyncWorkflow !== undefined && settings.lipSyncWorkflow !== null,
-  });
+  const hasAudio = input.audioDataUrl !== undefined && input.audioDataUrl !== "";
+  const hasLipSyncWorkflow =
+    settings.lipSyncWorkflow !== undefined && settings.lipSyncWorkflow !== null;
+  const useLipSync = shouldUseLipSyncChannel({ hasAudio, hasLipSyncWorkflow });
+  const fallback = lipSyncFallbackNotice({ hasAudio, hasLipSyncWorkflow });
   const template = useLipSync ? settings.lipSyncWorkflow : settings.videoWorkflow;
   if (template === undefined || template === null) {
     throw new Error(
@@ -666,5 +686,12 @@ export async function submitVideoViaComfyUI(input: {
   const { files } = await runComfyWorkflow(workflow, {
     sessionId: input.sessionId,
   });
-  return { url: files[0], via: useLipSync ? "lipSync" : "i2v" };
+  const result: { lipSyncFallback?: string; url?: string; via?: "lipSync" | "i2v" } = {
+    url: files[0],
+    via: useLipSync ? "lipSync" : "i2v",
+  };
+  if (fallback !== null) {
+    result.lipSyncFallback = fallback;
+  }
+  return result;
 }

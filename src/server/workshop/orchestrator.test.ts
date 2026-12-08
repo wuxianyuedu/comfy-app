@@ -10,6 +10,7 @@ import { isProjectType, type Character, type Shot } from "~/lib/workshop/types";
 import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
 import { generateImageViaApi } from "./api-channel";
+import { submitVideoViaComfyUI } from "./comfyui";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
  * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表。 */
@@ -249,6 +250,64 @@ describe("workshop orchestrator 全流程", () => {
     expect(r.url).toBe("file://comfy/v.mp4");
     const after = await orchestrator.getSession(id);
     expect(after?.shots[0]?.clipUrl).toBe("file://comfy/v.mp4");
+  });
+
+  it("有对白音轨时把音频真喂进口型通道，并把 via / 回落读数写回镜头（ISSUE #6262）", async () => {
+    const id = await orchestrator.createSession({ idea: "lipsync-shot" });
+    await orchestrator.setIdea(id, "x");
+    await orchestrator.generateScript(id);
+    await orchestrator.extractCharacters(id);
+    const board = await orchestrator.buildStoryboard(id);
+    const shot = board.shots[0]!;
+    await orchestrator.setStoryboard(id, [
+      { ...shot, audioUrl: "https://cdn.example/voice.mp3", dialogue: "雨，停。" },
+    ]);
+    vi.mocked(submitVideoViaComfyUI).mockResolvedValueOnce({
+      url: "file://comfy/lip.mp4",
+      via: "lipSync",
+    });
+
+    const r = await orchestrator.submitVideo(id, {
+      shotId: shot.id,
+      channel: "comfyui",
+    });
+
+    expect(r).toMatchObject({ via: "lipSync", url: "file://comfy/lip.mp4" });
+    expect(submitVideoViaComfyUI).toHaveBeenCalledWith(
+      expect.objectContaining({ audioDataUrl: "https://cdn.example/voice.mp3" }),
+    );
+    const after = await orchestrator.getSession(id);
+    expect(after?.shots[0]?.videoVia).toBe("lipSync");
+    expect(after?.shots[0]?.lipSyncNotice).toBeUndefined();
+  });
+
+  it("逐镜关掉口型通道 ⇒ 不喂音频、写可见提示（ISSUE #6262）", async () => {
+    const id = await orchestrator.createSession({ idea: "lipsync-off" });
+    await orchestrator.setIdea(id, "x");
+    await orchestrator.generateScript(id);
+    await orchestrator.extractCharacters(id);
+    const board = await orchestrator.buildStoryboard(id);
+    const shot = board.shots[0]!;
+    await orchestrator.setStoryboard(id, [
+      { ...shot, audioUrl: "https://cdn.example/voice.mp3", dialogue: "雨，停。" },
+    ]);
+    vi.mocked(submitVideoViaComfyUI).mockResolvedValueOnce({
+      url: "file://comfy/i2v.mp4",
+      via: "i2v",
+    });
+
+    await orchestrator.submitVideo(id, {
+      shotId: shot.id,
+      channel: "comfyui",
+      useLipSync: false,
+    });
+
+    expect(submitVideoViaComfyUI).toHaveBeenCalledWith(
+      expect.objectContaining({ audioDataUrl: undefined }),
+    );
+    const after = await orchestrator.getSession(id);
+    expect(after?.shots[0]?.videoVia).toBe("i2v");
+    expect(after?.shots[0]?.lipSyncNotice).toContain("已手动关闭口型同步");
   });
 
   it("composeFinal 产出合成清单路径", async () => {

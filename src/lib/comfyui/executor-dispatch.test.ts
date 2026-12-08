@@ -308,6 +308,27 @@ describe("领取 → 提交（两种载荷都只交 comfy-cli）", () => {
     expect(logsOf("t-raw").some((m) => m.includes("任务已从队列领取"))).toBe(true);
   });
 
+  it("API 格式载荷（无 nodes）走 prompt 字段，不冒充 UI 图（ISSUE #6262）", async () => {
+    openWs();
+    const apiGraph = {
+      "1": { class_type: "LoadAudio", inputs: { audio: "voice.mp3" } },
+    };
+    const repo = fakeRepo({
+      claimNextQueued: vi.fn(() => Promise.resolve(["t-api"])),
+      findExecJob: vi.fn(() =>
+        Promise.resolve({ workflowName: "lip-sync", execPayload: apiGraph, params: {} }),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "inline" });
+
+    expect(await mod.claimAndDispatchOnce()).toBe("t-api");
+    expect(cli.executeViaComfyCli).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: "t-api", prompt: apiGraph }),
+    );
+    const call = vi.mocked(cli.executeViaComfyCli).mock.calls.at(-1)?.[0];
+    expect(call?.rawJson).toBeUndefined();
+  });
+
   it("params.timeoutMs 进 Job 并登记到看门狗（#5378）", async () => {
     openWs();
     const repo = fakeRepo({
