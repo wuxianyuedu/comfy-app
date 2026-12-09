@@ -716,6 +716,88 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     expect(r.text).toContain("退回 GitHub 链路");
   });
 
+  /* ── ISSUE #6439：两条取数路都断时，把「为什么」念出来 ──────────────
+   * 现场：`assets get-files` 恒 500，本机又没有 GitHub 令牌 ⇒ 屏幕上只剩一句
+   * 「取不到」，读者分不出是平台故障还是自己没配令牌。 */
+  it("附件读不回时念出平台的 status / 原话，并声明回退路缺令牌（两条都断）", async () => {
+    const io = onDemandCnbIo({ alreadyThere: true, attachment: "", scope: "all" });
+    io.run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("list-comments")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({
+            data: [
+              {
+                body: `<!-- ${RELAY_MARKER} run=4242 sha=${"c".repeat(40)} pr=3195 jobs=1 bytes=99 -->\n[f](/-/files/u/key/old.b64)`,
+                id: "1",
+              },
+            ],
+          })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 500\n${JSON.stringify({
+            data: { message: "500 服务端内部错误：Internal Server Error" },
+            status: 500,
+          })}`,
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({ cnbIo: io, env: {}, input: "pr:3195" });
+    expect(r.code).toBe(CODE.GREEN);
+    /* ① 缺因进读数：不是一句含糊的「没读回」。 */
+    expect(r.text).toContain("500 服务端内部错误");
+    expect(r.text).toContain("status 500");
+    /* ② 回退路那一侧的能力也要摆出来（没有令牌 ⇒ 它取不到正文）。 */
+    expect(r.text).toContain("未设置令牌");
+    expect(r.text).toContain("两条取数路都断");
+    /* ③ 判定一个字没动：这不构成「判红」，也不构成「日志为空」。 */
+    expect(r.text).toContain("这不是「判红」也不是「日志为空」");
+  });
+
+  it("配了令牌时念的是「回退能取正文」，不说「两条都断」", async () => {
+    const io = onDemandCnbIo({ alreadyThere: true, attachment: "", scope: "all" });
+    io.run = (_cmd: string, args: string[]) => {
+      const key = args.join(" ");
+      if (key.includes("list-comments")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: `status: 200\n${JSON.stringify({
+            data: [
+              {
+                body: `<!-- ${RELAY_MARKER} run=4242 sha=${"c".repeat(40)} pr=3195 jobs=1 bytes=99 -->\n[f](/-/files/u/key/old.b64)`,
+                id: "1",
+              },
+            ],
+          })}`,
+        };
+      }
+      if (key.includes("get-files")) {
+        return { error: null, status: 0, stderr: "", stdout: "{}" };
+      }
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const r = await runOnce({
+      cnbIo: io,
+      env: { GITHUB_MIRROR_TOKEN: "ghp_placeholder" },
+      fetchImpl: fakeGhFetch(),
+      input: "pr:3195",
+    });
+    expect(r.code).toBe(CODE.GREEN);
+    expect(r.text).toContain("回退能取正文");
+    expect(r.text).not.toContain("两条取数路都断");
+  });
+
   it("--dry-run 只念触发计划，一条 cnb 写动作都不发", async () => {
     const io = onDemandCnbIo({ attachment: "" });
     const r = await runOnce({

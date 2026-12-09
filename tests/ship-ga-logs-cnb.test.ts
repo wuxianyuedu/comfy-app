@@ -7,7 +7,9 @@
  *   ③ `decodeRelayPayload` 的 gzip→base64 往返，坏数据回 null 不抛；
  *   ④ `readRelayLogs` 三跳任一缺席回 null（由调用方退回 GitHub 链路，不改三态）；
  *   ⑤ `resolveRelayLogs` 按 sha 挑 marker（ISSUE #5890）：不同 sha 的 relay 不会互相冒充，
- *      挑不到时**说清是哪一种没读到**（没有 marker / 没有这一笔 / 读失败）。
+ *      挑不到时**说清是哪一种没读到**（没有 marker / 没有这一笔 / 读失败）；
+ *   ⑥ 读失败要**念出原因**（ISSUE #6439）：平台 500 / `data` 不是文本 / base64 坏掉
+ *      各有各的话术，不许再静默 `null` —— 那一格曾被读成「日志不存在」。
  * 另钉 marker 身份读数与相对/绝对链接两种形状（与 relay 侧同一份 `parseRelayComment`）。
  */
 import { gzipSync } from "node:zlib";
@@ -16,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
   decodeRelayPayload,
+  fetchRelayAttachment,
   findRelayComment,
   listRelayComments,
   normalizeSha,
@@ -100,6 +103,89 @@ describe("② 读附件：只认 data 字符串", () => {
       readRelayAttachment(fakeRun({ "get-files": JSON.stringify({ status: 200 }) }), "a/b", ASSET),
     ).toBeNull();
     expect(readRelayAttachment(fakeRun({ "get-files": "not json" }), "a/b", ASSET)).toBeNull();
+  });
+});
+
+describe("⑥ 读不到时把「为什么」念出来（ISSUE #6439）", () => {
+  /* 现场：`assets get-files` 恒 500，`readRelayAttachment` 静默 null，屏幕上只剩
+   * 「取不到」—— 读者分不出是平台故障、附件坏了，还是本工作区没权限。 */
+  it("平台 500（无 data、带 status + message）⇒ 缺因里点名 status 与平台原话", () => {
+    const failed = `status: 500\n${JSON.stringify({
+      data: { message: "500 服务端内部错误：Internal Server Error" },
+      status: 500,
+    })}`;
+    const got = fetchRelayAttachment(fakeRun({ "get-files": failed }), "a/b", ASSET);
+    expect(got.text).toBeNull();
+    expect(got.why).toContain("status 500");
+    expect(got.why).toContain("Internal Server Error");
+  });
+
+  it("信封里有 errcode 时一并念出来（不认识的消息也不吞）", () => {
+    const failed = `status: 403\n${JSON.stringify({ data: { errcode: 403 }, status: 403 })}`;
+    expect(fetchRelayAttachment(fakeRun({ "get-files": failed }), "a/b", ASSET).why).toContain(
+      "errcode 403",
+    );
+  });
+
+  it("data 不是文本 / 根本不是 JSON ⇒ 各有各的说法，都不回空串", () => {
+    const notText = fetchRelayAttachment(
+      fakeRun({ "get-files": envelope({ x: 1 }) }),
+      "a/b",
+      ASSET,
+    );
+    expect(notText.text).toBeNull();
+    expect(notText.why).toContain("不是文本");
+
+    const notJson = fetchRelayAttachment(fakeRun({ "get-files": "not json" }), "a/b", ASSET);
+    expect(notJson.text).toBeNull();
+    expect(notJson.why).toContain("没有回出可解析的 JSON");
+  });
+
+  it("读到了就没有缺因（why 恒 null，不编一句话出来）", () => {
+    const b64 = Buffer.from("hello").toString("base64");
+    const got = fetchRelayAttachment(fakeRun({ "get-files": envelope(b64) }), "a/b", ASSET);
+    expect(got.text).toBe(b64);
+    expect(got.why).toBeNull();
+  });
+
+  it("resolveRelayLogs 把缺因挂到 attachment / payload 两格上", () => {
+    /* 这两条自己造 marker 列表，不去够那一组 describe 里的局部函数（作用域不同）。 */
+    const list = `status: 200\n${JSON.stringify({
+      data: [
+        {
+          body: `<!-- ${RELAY_MARKER} run=5555 sha=${SHA} pr=6439 jobs=1 bytes=9 -->\n[n](/-/files/${ASSET})`,
+          id: "1",
+        },
+      ],
+    })}`;
+    const failed = `status: 500\n${JSON.stringify({ data: { message: "boom" }, status: 500 })}`;
+    const attachment = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "get-files": failed, "list-comments": list }),
+      sha: SHA,
+      slug: "a/b",
+    });
+    expect(attachment.failed).toBe("attachment");
+    expect(attachment.why).toContain("boom");
+
+    const payload = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "get-files": envelope("bad!!!"), "list-comments": list }),
+      sha: SHA,
+      slug: "a/b",
+    });
+    expect(payload.failed).toBe("payload");
+    expect(payload.why).toContain("base64 → gzip → 正文这一跳坏了");
+
+    /* 「没有这一笔」不是读失败，不该带缺因（两者不是同一件事）。 */
+    const mismatch = resolveRelayLogs({
+      number: 1,
+      run: fakeRun({ "get-files": envelope("x"), "list-comments": list }),
+      sha: "f".repeat(40),
+      slug: "a/b",
+    });
+    expect(mismatch.failed).toBe("sha-mismatch");
+    expect(mismatch.why).toBeNull();
   });
 });
 
