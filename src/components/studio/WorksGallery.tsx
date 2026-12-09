@@ -49,7 +49,7 @@ function bodySummary(nodeCount: number, edgeCount: number): string {
 export type WorksGalleryProps = {
   /** 打开一个项目（设为活跃 + 跳到项目主页）。 */
   onOpenCanvasProject?: (id: string) => void;
-  /** 「新建项目」按钮触发 —— 项目页保留它作为跳到生成器的入口。 */
+  /** 「新建」按钮触发 —— 项目页保留它作为跳到生成器的入口。 */
   onOpenTask?: (id: string) => void;
 };
 
@@ -88,7 +88,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
               onClick={() => onOpenTask?.("new")}
               variant="primary-solid"
             >
-              新建项目
+              新建
             </Button>
           </>
         }
@@ -97,7 +97,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
            词边界也不能交给缩进：JSX 把换行处空白当内容渲染，中文句又不该有词间空格 —— 外层文本与 `<span>` 之间不留空白、也不把词切开，渲染出来才是「列表以服务端为准」。 */
         description={
           <>
-            画布项目，按时间倒序排列。列表以
+            项目里装着画布、工坊内容、素材与成片；这里按时间倒序排列，以
             <span className="text-ink-bright font-medium">服务端</span>
             为准，只显示已同步到服务端的项目。
           </>
@@ -139,7 +139,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-ink-strong text-sm font-semibold">
-              画布项目{" "}
+              项目{" "}
               <span className="text-ink-fainter ml-1 text-xs font-normal">({projects.length})</span>
             </h2>
             <span className="text-ink-fainter text-2xs">可继续编辑</span>
@@ -230,11 +230,11 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                   size="sm"
                   variant="outline"
                 >
-                  新建项目
+                  新建
                 </Button>
               )
             }
-            description="还没有画布项目。新建一个开始工作，或到工作流库载入模板。"
+            description="还没有项目。新建一个开始工作，或到工作流库载入模板。"
             icon={
               <span
                 className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
@@ -243,7 +243,7 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
               </span>
             }
             minHeightClass="min-h-90"
-            title="还没有画布项目"
+            title="还没有项目"
           />
         </section>
       )}

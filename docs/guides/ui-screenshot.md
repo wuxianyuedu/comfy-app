@@ -39,11 +39,40 @@ Windows 上也可以双击 `tools\start\take-screenshot.ps1`（逻辑是同一�
 
 ## 前置（一次性）
 
+干净容器里**先跑这两条**，再跑 `pnpm screenshot`：
+
+```bash
+pnpm env:init                                              # ① 生成 .env（应用启动时要读它）
+pnpm exec playwright install chromium chromium-headless-shell   # ② 两个下载物都要装
+```
+
 | 需要什么                 | 怎么装                                                          | 缺了会怎样                                                                   |
 | ------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Node + pnpm + 依赖       | `pnpm install`                                                  | 脚本起不来                                                                   |
-| 浏览器二进制（chromium） | `pnpm exec playwright install chromium chromium-headless-shell` | 脚本会把这条命令原样打出来（它不自动下载）                                   |
 | 本地 `.env`              | `pnpm env:init`                                                 | **应用起不来**（dev server 的环境预检会直接退出，不会「先打印 Ready 再崩」） |
+| 浏览器二进制（两件）     | `pnpm exec playwright install chromium chromium-headless-shell` | 脚本会把这条命令原样打出来（它不自动下载）                                   |
+
+两道前置**各报各的、都指得到出口**（脚本按「`.env` → 浏览器」的顺序各问一次，缺哪个就
+只报哪个，不让你起完服务再撞第二道）：
+
+```
+$ pnpm screenshot works
+[screenshot] ✗ 环境配置未就绪（应用起不来，截图也就无从谈起）：
+找不到 /workspace/.env —— 应用启动时必须读它。
+[screenshot]   补齐：pnpm env:init（只补缺失的键，不覆盖已有配置）
+
+$ pnpm env:init && pnpm screenshot works      # 装完 .env 之后轮到第二道
+[screenshot] ✗ 浏览器不可用：
+[e2e] ✗ Executable doesn't exist at …/chromium_headless_shell-1248/…/chrome-headless-shell
+[e2e]   补它：pnpm exec playwright install chromium chromium-headless-shell
+```
+
+> **为什么是两个下载物**：无头档要的是 `chromium-headless-shell`（Playwright 的
+> headless 档专用包，落点是 `chromium_headless_shell-<revision>/`），与完整 `chromium`
+> （`chromium-<revision>/`）是**两个独立下载物** —— 只装 `chromium`，无头截图仍然报
+> `Executable doesn't exist`，而报错里那串路径属于另一个目录名，容易被读成「装过了」。
+> 判据本身只有一份：`e2e/support/preflight-browser.mjs` 的 `BROWSER_INSTALL_HINT`
+> （e2e 与截图入口共用）。
 
 > 仓库里**本来就有**这套能力：`@playwright/test` 是 devDependency、e2e 那 20 多份 spec 天天在用。
 > 此前缺的只是「把某一屏拍下来」这一格入口，于是每次 UI 改动都以「当前无可用的图形化运行与截图环境」收场。
@@ -129,7 +158,8 @@ pnpm exec cnb issues comment --number <诉求单号> --body "改后截图：<ass
 
 1. `pnpm screenshot`（本仓自己的无头截图，**首选**）；
 2. 应用已经在跑 ⇒ `pnpm screenshot /路由 --no-server`；
-3. 浏览器没装 ⇒ 脚本会打出安装命令，装完再试；
+3. 浏览器没装 ⇒ 脚本会打出安装命令（两件都要装），装完再试；
+3.1 缺 `.env` ⇒ 脚本会提示 `pnpm env:init`，补完再试（干净容器里这一步最先撞到）；
 4. 本机根本没有可运行环境（容器 / 无头 CI / 缺 `.env`）⇒ **如实写明「本次截不了图 + 原因 + 建议怎么人工复核」**，
    不拿文字描述冒充截图、不跳过这一格。
 

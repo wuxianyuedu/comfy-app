@@ -310,7 +310,6 @@ export function StorybookScreenFrame({
       <AppShell
         active={activeView}
         activeProjectId={activeProjectId}
-        onNewProject={() => undefined}
         onOpenProject={() => undefined}
         onOpenSettings={() => undefined}
         onSelect={() => undefined}

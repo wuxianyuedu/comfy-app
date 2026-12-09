@@ -200,7 +200,6 @@ describe("AppShell 侧栏头部", () => {
         <AppShell
           active="home"
           activeProjectId={null}
-          onNewProject={vi.fn()}
           onOpenProject={vi.fn()}
           onOpenSettings={vi.fn()}
           onSelect={vi.fn()}

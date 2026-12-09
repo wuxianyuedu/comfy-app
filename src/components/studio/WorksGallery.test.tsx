@@ -93,17 +93,29 @@ afterEach(() => {
 
 describe("WorksGallery 说明文案", () => {
   /* 判据是**渲染后的可见文本**，不是源码字符串：源码里「有没有星号」可以靠
-   * 肉眼核，但「星号会不会被渲染出来」只有这一层答得了。 */
-  it("把「服务端」排成强调，而不是把 Markdown 星号印到界面上", () => {
+   * 肉眼核，但「星号会不会被渲染出来」只有这一层答得了。
+     取值直接走页头那句副说明：它由文本 + `<span>` 拼成，`getByText` 拆不开这种
+     跨元素结构（改一个字就会让三个用例整片报「找不到」而看不出真原因）。 */
+  function descriptionText(): string {
     renderWith();
-    const text = screen.getByText(/列表以/).textContent ?? "";
-    expect(text).toContain("列表以服务端为准");
+    return document.querySelector("p.text-ink-muted")?.textContent ?? "";
+  }
+
+  it("把「服务端」排成强调，而不是把 Markdown 星号印到界面上", () => {
+    const text = descriptionText();
+    expect(text).toContain("服务端为准");
     expect(text, "裸的 Markdown 星号会原样显示给用户").not.toContain("**");
   });
 
+  it("说明句说的是「项目」而不是「画布项目」（#6390：项目已含工坊内容与成片）", () => {
+    const text = descriptionText();
+    expect(text).toContain("画布");
+    expect(text, "项目已经不是单纯的画布，首词说成「画布项目」会把它讲窄").not.toMatch(/^画布项目/);
+    expect(text).toContain("服务端为准");
+  });
+
   it("词边界没有让 JSX 缩进带出多余空白", () => {
-    renderWith();
-    const text = screen.getByText(/列表以/).textContent ?? "";
+    const text = descriptionText();
     // 中文句子里不该出现词间空格（JSX 会把换行处的空白当内容渲染）。
     expect(text).not.toContain("服务端 为准");
     expect(text).not.toContain("列表以 服务端");
@@ -287,7 +299,7 @@ describe("WorksGallery 删除确认", () => {
 });
 
 describe("WorksGallery 空态与加载态", () => {
-  it("一条项目都没有：给空态 + 可点的「新建项目」（#6104）", () => {
+  it("一条项目都没有：给空态 + 可点的「新建」（#6104 / #6390）", () => {
     const onOpenTask = vi.fn();
     controllerMock.mockReturnValue(controller());
     render(
@@ -295,10 +307,10 @@ describe("WorksGallery 空态与加载态", () => {
         <WorksGallery onOpenTask={onOpenTask} />
       </ToastProvider>,
     );
-    expect(screen.getByText("还没有画布项目")).toBeInTheDocument();
-    // 列表那一节的小标题（「画布项目 (N)」）在这档下不该在。
-    expect(screen.queryByRole("heading", { name: /画布项目/ })).toBeNull();
-    const creates = screen.getAllByRole("button", { name: "新建项目" });
+    expect(screen.getByText("还没有项目")).toBeInTheDocument();
+    // 列表那一节的小标题（「项目 (N)」）在这档下不该在（页头那个 h1 是「所有项目」）。
+    expect(screen.queryByRole("heading", { name: /^项目\s*\(/ })).toBeNull();
+    const creates = screen.getAllByRole("button", { name: "新建" });
     // 页头 + 空态各一枚；空态那枚在最后。
     creates.at(-1)?.click();
     expect(onOpenTask).toHaveBeenCalledWith("new");
@@ -307,7 +319,7 @@ describe("WorksGallery 空态与加载态", () => {
   it("首次取数未落定：与真实卡片网格同形的骨架，不是把空列表当成结论", () => {
     renderWith({ loading: true, projects: [] });
     expect(screen.getByRole("status", { name: "加载项目列表" })).toBeInTheDocument();
-    expect(screen.queryByText("还没有画布项目")).not.toBeInTheDocument();
+    expect(screen.queryByText("还没有项目")).not.toBeInTheDocument();
     expect(screen.queryByText(/正在读取项目列表/)).not.toBeInTheDocument();
   });
 });
@@ -320,7 +332,7 @@ describe("WorksGallery 头部动作", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("「新建项目」通知容器（视图自己不知道跳到哪去）", () => {
+  it("「新建」通知容器（视图自己不知道跳到哪去）", () => {
     const onOpenTask = vi.fn();
     controllerMock.mockReturnValue(controller());
     render(
@@ -328,7 +340,7 @@ describe("WorksGallery 头部动作", () => {
         <WorksGallery onOpenTask={onOpenTask} />
       </ToastProvider>,
     );
-    screen.getAllByRole("button", { name: "新建项目" })[0]?.click();
+    screen.getAllByRole("button", { name: "新建" })[0]?.click();
     expect(onOpenTask).toHaveBeenCalledTimes(1);
   });
 });

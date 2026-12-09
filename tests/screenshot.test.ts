@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +9,7 @@ import {
   DEFAULT_WIDTH,
   SCREENSHOT_DIR,
   clickSelector,
+  envProblemHint,
   isMsysMangledRoute,
   main,
   normalizeRoute,
@@ -121,6 +124,49 @@ describe("screenshot 帮助文本", () => {
      * 没设它，缺了会报误导性的 Resource not found（ISSUE #4162）。 */
     expect(text).toContain("--repo moon-read/comfy-app-t3");
     expect(text).toContain("log/screenshots");
+  });
+
+  it("把两条一次性前置写进帮助（缺 .env / 缺浏览器二进制，ISSUE #6395）", () => {
+    const text = usage();
+    /* 干净容器里最先撞到的两道：`pnpm env:init` 与那件 headless shell 二进制。
+     * 只写「去装浏览器」不够 —— 无头档走的不是 `chromium` 那一份（两个下载物）。 */
+    expect(text).toContain("pnpm env:init");
+    expect(text).toContain("pnpm exec playwright install chromium chromium-headless-shell");
+    expect(text).toContain("chromium-headless-shell");
+  });
+});
+
+describe("envProblemHint —— 起应用前先判 .env（ISSUE #6395）", () => {
+  it("缺 .env 时给出可行动提示，且点名 pnpm env:init", () => {
+    /* 判据复用 env-preflight（与 pnpm dev / 编排器同一份），这里只判「它被念出来了」。 */
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shot-env-"));
+    try {
+      const hint = envProblemHint(dir, {});
+      expect(hint).not.toBeNull();
+      expect(hint).toContain("pnpm env:init");
+      expect(hint).toContain(".env");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(".env 齐全（三枚必填非空）时返回 null —— 不误报", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shot-env-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, ".env"),
+        [
+          `BETTER_AUTH_SECRET=${"a".repeat(64)}`,
+          "BETTER_AUTH_GITHUB_CLIENT_ID=placeholder",
+          "BETTER_AUTH_GITHUB_CLIENT_SECRET=placeholder",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      expect(envProblemHint(dir, {})).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
