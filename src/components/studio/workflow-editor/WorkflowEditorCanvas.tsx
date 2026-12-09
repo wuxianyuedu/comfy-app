@@ -14,6 +14,7 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
+import { CANVAS_CONTROLS_LABELS } from "../canvas/canvas-controls-labels";
 import { CanvasGrid, ZoomIndicator, CanvasRulers } from "../WorkflowCanvasDecorations";
 import { CanvasSettingsButton } from "../canvas/CanvasSettingsButton";
 import { CanvasRecenterButton } from "../canvas/CanvasRecenterButton";
@@ -229,7 +230,7 @@ export function WorkflowEditorCanvas({
       {/* Controls / MiniMap 的配色由 globals.css 的 `.react-flow__controls*`
           / `.react-flow__minimap*` token 规则统一负责（画布与项目画布共用），
           组件侧不再叠加写死的暗色覆盖类。 */}
-      <Controls showInteractive={false} />
+      <Controls {...CANVAS_CONTROLS_LABELS} showInteractive={false} />
       {canvasSettings.showMiniMap && (
         <MiniMap
           ariaLabel="小地图：拖动或点击切换主画布焦点"
