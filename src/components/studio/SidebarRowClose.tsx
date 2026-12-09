@@ -30,11 +30,16 @@ export function SidebarRowClose({
   label: string;
   onClose: () => void;
 }) {
-  /* 悬停组类名必须写字面量（Tailwind 按字面扫描，动态拼串不会被编译进去）。 */
+  /* 悬停组类名必须写字面量（Tailwind 按字面扫描，动态拼串不会被编译进去）。
+   * 行级组之外再挂一条**列级** `menu-column`（仅折叠图标轨那一档）：✕ 在折叠档落在
+   * 本行 li 之外（`translate-x-full`），指针移到 ✕ 或 rail 带上时行组不成立，✕ 会在
+   * 指针下淡出（ISSUE #6282 的现场）。列级组名由 `ui/sidebar` 的容器提供，
+   * **不能**复用行级组名 —— 那会让整列的行内反馈一起串色（ISSUE #6392）。 */
+  const columnKeepVisible = "group-hover/menu-column:group-data-[collapsible=icon]:opacity-100";
   const hover =
     group === "row"
-      ? "group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-      : "group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100";
+      ? `group-hover/row:opacity-100 group-focus-within/row:opacity-100 ${columnKeepVisible}`
+      : `group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 ${columnKeepVisible}`;
   return (
     <Button
       aria-label={`关闭 ${label} 页签`}
