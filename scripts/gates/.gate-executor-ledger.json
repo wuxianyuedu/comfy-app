@@ -24,31 +24,49 @@
   "entrypoints": {
     "check-deps-freshness.mjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "只判「这次提交有没有动依赖面」那一小档（输入面收窄；未触发即退 0、零输出）。这一形不代表整条判据在开工前跑过 —— 立案现场（ISSUE #2385 / #2530）就是有人把它读成了全部。",
-        "executors": [".githooks/pre-commit"]
+        "executors": [
+          ".githooks/pre-commit"
+        ]
       },
       {
-        "flags": ["--json"],
+        "flags": [
+          "--json"
+        ],
         "judges": "同一个全档判定，换成机器读的输出：由 `pnpm ship` 阶段 0 取 `code` / `installDrift.state` / `envBroken` 念一行，并把结论并进退出码三态。",
-        "executors": ["scripts/ship/ship-preflight.mjs"]
+        "executors": [
+          "scripts/ship/ship-preflight.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "硬规则 25 那句「开工前跑一次」那一档：②（分叉点基准的依赖漂移）+ ③（装了没装对）全判，不收窄输入面。",
-        "executors": ["package.json", "scripts/gates/quality-gate.mjs"]
+        "executors": [
+          "package.json",
+          "scripts/gates/quality-gate.mjs"
+        ]
       }
     ],
     "check-dead-exports.cjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "输入面收窄那一档：只在本次提交动了地基层时扫全树（本地提交档与 CI 的重档预演同一形）。",
-        "executors": [".githooks/pre-commit", "scripts/ci/ci-heavy-gates.mjs"]
+        "executors": [
+          ".githooks/pre-commit",
+          "scripts/ci/ci-heavy-gates.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "整档扫，不收窄 —— 2026-11-05 起由 GA `pr-gate.yml` 的「重档静态判据」job 执行（`ci-heavy-gates.mjs` 剥掉 `--staged` 就是这一形）；`.cnb.yml` 里只留恢复用的原文注释，台账靠它核这一形的命令形状。",
-        "executors": [".cnb.yml"]
+        "executors": [
+          ".cnb.yml"
+        ]
       }
     ]
   },
@@ -1664,6 +1682,10 @@
     "ship-gh-logs-cnb-first.mjs": {
       "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
       "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
+    },
+    "screenshot-view-routes.mjs": {
+      "what": "`pnpm screenshot <路由>` 的**判定零件**：「这个位置参数是侧栏 view 名，还是应用内路由」的唯一出处（ISSUE #6394）",
+      "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回判定结果（`viewNameVerdict()` / `isRegisteredRoute()`），本身不判任何东西的成败 —— 0 处 process.exit，退码由调用方（screenshot.mjs 的 main 返回 2）落。它的判决面「名字表 ⇄ NavItems.tsx 不漂移」由 tests/screenshot-view-routes.test.ts 与 tests/screenshot.test.ts 当执行者。"
     }
   }
 }
