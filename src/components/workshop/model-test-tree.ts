@@ -526,12 +526,16 @@ export type ModelTreePinnedGroup = {
 };
 
 /**
- * 把一份条目切成「收藏 / 最近使用 / 其余」三块（#5717 / #6361）。
+ * 把一份条目切成「收藏 / 最近使用」两块置顶页签（#5717 / #6361）。
  *
- * 三块是**互斥**的：已收藏的不再进最近使用，两者都不再出现在完整树里 ——
- * 同一模型在页面上只有一个入口。最早的做法（#5717）把两块置顶组塞进完整树
- * 顶部，于是「最近使用」既是顶部组、又在下面完整树里出现一遍（#6361 截图里
- * 每一项显示两遍）。
+ * 两块之间互斥：已收藏的不再重复进最近使用。
+ *
+ * **这里不再产出「其余」那块**：曾经它用来把已置顶的条目从「模型」页签里摘走
+ * （#6361 治「同一项显示两遍」），但摘除是按条目算的，没算「摘完这个用途还剩
+ * 什么」—— 一个用途的全部条目都恰好进了最近使用，整组就静默消失，界面上只剩
+ * 「对话」（实测：把最近使用设成两条图片工作流，图片分组即不见，而搜索仍能命中）。
+ * 页签本来就是互斥视图，「模型」列全部、「最近使用」列其子集是正常语义，重叠
+ * 不构成重复显示；重复显示的病根是**同一棵树里**叠一层置顶组，那由页签拆分解决。
  */
 export function buildPinnedModelGroups(args: {
   entries: ReadonlyArray<ModelTreeEntry>;
@@ -540,12 +544,10 @@ export function buildPinnedModelGroups(args: {
 }): {
   favorites: ModelTreePinnedGroup;
   recent: ModelTreePinnedGroup;
-  rest: Array<ModelTreeEntry>;
 } {
   const favoriteSet = new Set(args.favorites);
   const recentOnly = args.recent.filter((name) => !favoriteSet.has(name));
   const recentSet = new Set(recentOnly);
-  const pinned = new Set([...favoriteSet, ...recentSet]);
   return {
     favorites: {
       entries: args.entries.filter((entry) => favoriteSet.has(entry.modelName)),
@@ -557,7 +559,6 @@ export function buildPinnedModelGroups(args: {
       key: "pin:recent",
       label: "最近使用",
     },
-    rest: args.entries.filter((entry) => !pinned.has(entry.modelName)),
   };
 }
 
