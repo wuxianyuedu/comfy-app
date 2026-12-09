@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "comfyuiVersion": "0.45.5",
+    "generatedAt": 1796810918342
+  },
   "classes": {
     "SaveImage": {
       "at": 1796748571156,
@@ -34,32 +38,8 @@
             "extra_pnginfo"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "IMAGE"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "images"
-        ],
         "name": "SaveImage",
-        "display_name": "Save Image",
-        "description": "Saves the input images to your ComfyUI output directory.",
-        "python_module": "nodes",
-        "category": "image",
-        "output_node": true,
-        "has_intermediate_output": false,
-        "search_aliases": [
-          "save",
-          "save image",
-          "export image",
-          "output image",
-          "write image",
-          "download"
-        ],
-        "essentials_category": "Basics"
+        "python_module": "nodes"
       }
     },
     "ResolutionSelector": {
@@ -130,38 +110,8 @@
             "preview"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "INT",
-          "INT"
-        ],
-        "output_is_list": [
-          false,
-          false
-        ],
-        "output_name": [
-          "width",
-          "height"
-        ],
-        "output_tooltips": [
-          "Calculated width in pixels multiplied by the selected multiple.",
-          "Calculated height in pixels multiplied by the selected multiple."
-        ],
-        "output_matchtypes": null,
         "name": "ResolutionSelector",
-        "display_name": "Resolution Selector",
-        "description": "Calculate width and height from aspect ratio and megapixel target. Useful for setting up Empty Latent Image dimensions.",
-        "python_module": "comfy_extras.nodes_resolution",
-        "category": "utilities",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": null,
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_resolution"
       }
     },
     "UNETLoader": {
@@ -221,24 +171,8 @@
             "weight_dtype"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "MODEL"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "MODEL"
-        ],
         "name": "UNETLoader",
-        "display_name": "Load Diffusion Model",
-        "description": "",
-        "python_module": "nodes",
-        "category": "model/loaders",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "search_aliases": []
+        "python_module": "nodes"
       }
     },
     "CLIPLoader": {
@@ -328,24 +262,8 @@
             "device"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "CLIP"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "CLIP"
-        ],
         "name": "CLIPLoader",
-        "display_name": "Load CLIP",
-        "description": "Recipes:\nsd: clip-l\nstable cascade: clip-g\nsd3: t5 xxl / clip-g / clip-l\nstable audio: t5 base\nmochi: t5 xxl\ncogvideox: t5 xxl (226-token padding)\ncosmos: old t5 xxl\nlumina2: gemma 2 2B\nwan: umt5 xxl\nhidream: llama-3.1 (Recommend) or t5\nomnigen2: qwen vl 2.5 3B\njoyimage: qwen3-vl 8B\nlens: gpt-oss-20b\npixeldit: gemma 2 2B elm\nminimax: MiniMax H3 Qwen3-VL or Music3 Qwen/RVQ\nflux3: qwen3-vl 4B\nfibo2: qwen3-vl 4B",
-        "python_module": "nodes",
-        "category": "model/loaders",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "search_aliases": []
+        "python_module": "nodes"
       }
     },
     "VAELoader": {
@@ -383,24 +301,8 @@
             "vae_name"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "VAE"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "VAE"
-        ],
         "name": "VAELoader",
-        "display_name": "Load VAE",
-        "description": "",
-        "python_module": "nodes",
-        "category": "model/loaders",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "search_aliases": []
+        "python_module": "nodes"
       }
     },
     "MiniMaxH3ImageConditioning": {
@@ -481,38 +383,8 @@
             "images"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "CONDITIONING",
-          "LATENT"
-        ],
-        "output_is_list": [
-          false,
-          false
-        ],
-        "output_name": [
-          "positive",
-          "LATENT"
-        ],
-        "output_tooltips": [
-          null,
-          null
-        ],
-        "output_matchtypes": null,
         "name": "MiniMaxH3ImageConditioning",
-        "display_name": "MiniMax H3 Image Conditioning",
-        "description": "Text-to-image, or with images an edit guided by them. The prompt refers to them as <Picture 1>, <Picture 2>, ...",
-        "python_module": "comfy_extras.nodes_minimax_h3",
-        "category": "model/conditioning/minimax",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": null,
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_minimax_h3"
       }
     },
     "ConditioningZeroOut": {
@@ -530,27 +402,8 @@
             "conditioning"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "CONDITIONING"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "CONDITIONING"
-        ],
         "name": "ConditioningZeroOut",
-        "display_name": "Conditioning Zero Out",
-        "description": "",
-        "python_module": "nodes",
-        "category": "model/conditioning/transform",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "search_aliases": [
-          "null conditioning",
-          "clear conditioning"
-        ]
+        "python_module": "nodes"
       }
     },
     "TextGenerateV2": {
@@ -1030,41 +883,8 @@
             "system_prompt"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "STRING",
-          "STRING"
-        ],
-        "output_is_list": [
-          false,
-          false
-        ],
-        "output_name": [
-          "generated_text",
-          "thinking"
-        ],
-        "output_tooltips": [
-          null,
-          null
-        ],
-        "output_matchtypes": null,
         "name": "TextGenerateV2",
-        "display_name": "Generate Text",
-        "description": "",
-        "python_module": "comfy_extras.nodes_textgen",
-        "category": "text",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": [
-          "LLM",
-          "gemma"
-        ],
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_textgen"
       }
     },
     "PrimitiveStringMultiline": {
@@ -1085,39 +905,8 @@
             "value"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "STRING"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "STRING"
-        ],
-        "output_tooltips": [
-          null
-        ],
-        "output_matchtypes": null,
         "name": "PrimitiveStringMultiline",
-        "display_name": "Text (Multiline)",
-        "description": "",
-        "python_module": "comfy_extras.nodes_primitive",
-        "category": "utilities/primitive",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": [
-          "text",
-          "string",
-          "text box",
-          "prompt"
-        ],
-        "essentials_category": "Basics",
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_primitive"
       }
     },
     "PreviewAny": {
@@ -1136,32 +925,8 @@
             "source"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "STRING"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "STRING"
-        ],
         "name": "PreviewAny",
-        "display_name": "Preview as Text",
-        "description": "Preview any input value as text.",
-        "python_module": "comfy_extras.nodes_preview_any",
-        "category": "utilities",
-        "output_node": true,
-        "has_intermediate_output": false,
-        "search_aliases": [
-          "preview",
-          "preview text",
-          "show output",
-          "inspect",
-          "debug",
-          "print value",
-          "show text"
-        ]
+        "python_module": "comfy_extras.nodes_preview_any"
       }
     },
     "KSampler": {
@@ -1317,35 +1082,8 @@
             "denoise"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "LATENT"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "LATENT"
-        ],
         "name": "KSampler",
-        "display_name": "KSampler",
-        "description": "Uses the provided model, positive and negative conditioning to denoise the latent image.",
-        "python_module": "nodes",
-        "category": "model/sampling",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "output_tooltips": [
-          "The denoised latent."
-        ],
-        "search_aliases": [
-          "sampler",
-          "sample",
-          "generate",
-          "denoise",
-          "diffuse",
-          "txt2img",
-          "img2img"
-        ]
+        "python_module": "nodes"
       }
     },
     "StringReplace": {
@@ -1380,39 +1118,8 @@
             "replace"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "STRING"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "STRING"
-        ],
-        "output_tooltips": [
-          null
-        ],
-        "output_matchtypes": null,
         "name": "StringReplace",
-        "display_name": "Replace Text",
-        "description": "",
-        "python_module": "comfy_extras.nodes_string",
-        "category": "text",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": [
-          "replace",
-          "find and replace",
-          "substitute",
-          "swap text"
-        ],
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_string"
       }
     },
     "ComfySwitchNode": {
@@ -1457,42 +1164,8 @@
             "on_true"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "COMFY_MATCHTYPE_V3"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "output"
-        ],
-        "output_tooltips": [
-          null
-        ],
-        "output_matchtypes": [
-          "switch"
-        ],
         "name": "ComfySwitchNode",
-        "display_name": "If/Else Switch",
-        "description": "",
-        "python_module": "comfy_extras.nodes_logic",
-        "category": "utilities/logic",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": true,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": [
-          "if",
-          "then",
-          "switch",
-          "conditional",
-          "branch"
-        ],
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_logic"
       }
     },
     "VAEDecode": {
@@ -1520,32 +1193,8 @@
             "vae"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "IMAGE"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "IMAGE"
-        ],
         "name": "VAEDecode",
-        "display_name": "VAE Decode",
-        "description": "Decodes latent images back into pixel space images.",
-        "python_module": "nodes",
-        "category": "model/latent",
-        "output_node": false,
-        "has_intermediate_output": false,
-        "output_tooltips": [
-          "The decoded image."
-        ],
-        "search_aliases": [
-          "decode",
-          "decode latent",
-          "latent to image",
-          "render latent"
-        ]
+        "python_module": "nodes"
       }
     },
     "JsonExtractString": {
@@ -1573,40 +1222,8 @@
             "key"
           ]
         },
-        "is_input_list": false,
-        "output": [
-          "STRING"
-        ],
-        "output_is_list": [
-          false
-        ],
-        "output_name": [
-          "STRING"
-        ],
-        "output_tooltips": [
-          null
-        ],
-        "output_matchtypes": null,
         "name": "JsonExtractString",
-        "display_name": "Extract Text from JSON",
-        "description": "Extract a key's value from the first valid JSON object in the text, including Markdown code blocks.",
-        "python_module": "comfy_extras.nodes_string",
-        "category": "text",
-        "output_node": false,
-        "deprecated": false,
-        "experimental": false,
-        "dev_only": false,
-        "api_node": false,
-        "price_badge": null,
-        "search_aliases": [
-          "json",
-          "extract json",
-          "parse json",
-          "json value",
-          "read json"
-        ],
-        "essentials_category": null,
-        "has_intermediate_output": false
+        "python_module": "comfy_extras.nodes_string"
       }
     }
   }
