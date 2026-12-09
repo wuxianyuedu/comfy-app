@@ -110,6 +110,10 @@ export const E2E_DIR = "e2e";
  *   SchemaVerdict
  */
 
+/** 预检收集器的默认环境（空环境；`ProcessEnv` 在本仓类型面要求 NODE_ENV 键）。 */
+/** @type {NodeJS.ProcessEnv} */
+const EMPTY_PREFLIGHT_ENV = { NODE_ENV: "test" };
+
 /**
  * 起 Playwright 之前的**三条短路判据**，各交一句「要么说话、要么拦下」（ISSUE #1998）。
  *
@@ -138,7 +142,7 @@ export const E2E_DIR = "e2e";
  * }}
  */
 export function makePreflightCollectors({
-  env = /** @type {NodeJS.ProcessEnv} */ ({}),
+  env = EMPTY_PREFLIGHT_ENV,
   cwd,
   schema = checkSchemaBeforeRun,
   python = checkPythonReady,
@@ -459,7 +463,11 @@ async function main(argv) {
       reason: exit.reason,
     });
   }
-  const extra = argv.filter((a) => a !== "--dry-run");
+  /* oneshot-e2e 的 spec 输入（ISSUE #6381）：经环境变量传、不拼 shell 字符串；
+   * 它按**位置参数**透传给 Playwright（与本地 `pnpm test:e2e e2e/x.spec.ts` 同义），
+   * 因此 `planRun` 不用特判，`isWholeTrackRun` 也会把它判成「子集、不记账」。 */
+  const envSpec = String(process.env.COMFY_E2E_SPEC ?? "").trim();
+  const extra = [...argv.filter((a) => a !== "--dry-run"), ...(envSpec === "" ? [] : [envSpec])];
   const run = planRun(extra);
   if (dryRun) {
     process.stdout.write(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);

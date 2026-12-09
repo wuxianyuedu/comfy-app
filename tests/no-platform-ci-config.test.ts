@@ -2543,6 +2543,14 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       oneBuildAt,
       "单跑 E2E（oneshot-e2e.yml）的「生产构建」必须排在「全量E2E」之前",
     ).toBeLessThan(oneE2eAt);
+    /* #6381：失败 spec 要可见 + 支持只跑一个 spec（取数时不必整档）。 */
+    const oneText = readFileAt(ROOT, ".github/workflows/oneshot-e2e.yml");
+    expect(oneText, "oneshot-e2e 没有 spec 输入 —— 无法只跑一个 spec 取读数").toContain("spec:");
+    expect(oneText).toContain("COMFY_E2E_SPEC: ${{ inputs.spec }}");
+    expect(oneText, "oneshot-e2e 失败时没有把失败 spec 转成注解").toContain(
+      "summarize-playwright-failures.mjs",
+    );
+    expect(oneText, "oneshot-e2e 失败时没有上传 Playwright 产物").toContain("upload-artifact@v7");
   });
 
   it("`每日浏览器安装` 的入口在盘上（#3504 起执行者是 GA daily.yml 那一格）", () => {
