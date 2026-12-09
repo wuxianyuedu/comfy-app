@@ -79,6 +79,7 @@ import {
 } from "../../e2e/support/preflight-ports.mjs";
 import { resolveFakeComfyuiPort } from "../../e2e/support/fake-comfyui-endpoint.mjs";
 import { reclaimOwnAppPort, reclaimOwnFakePort } from "../../e2e/support/reclaim-ports.mjs";
+import { prepareE2EDatabase } from "../../e2e/support/e2e-database.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 import {
   checkPythonReady,
@@ -549,6 +550,15 @@ async function main(argv) {
       );
     }
   }
+  /* E2E 专用空库（ISSUE #6386）：开发库里的暂停状态 / 上一跑残留的 QUEUED 任务
+   * 会让主链路排在它们后面、60s 内到不了终态。空库同时隔离这两层，也不碰开发者的
+   * 真实队列；schema 由下面的空库预检建齐。 */
+  const e2eDatabaseUrl = prepareE2EDatabase(ROOT);
+  env.DATABASE_URL = e2eDatabaseUrl;
+  process.env.DATABASE_URL = e2eDatabaseUrl;
+  process.stdout.write(
+    `[e2e-run] 数据库：E2E 专用空库（${e2eDatabaseUrl}）—— 不使用开发库的暂停 / 队列状态\n`,
+  );
   env[E2E_PREFLIGHT_ENV_KEY] = encodePreflight(preflight);
   /* webServer 起 `pnpm dev|start`，而平台节点（服务账号会话）的 PATH 里没有 pnpm
    * （ISSUE #2281）。把**这一步解析出来的**可执行文件交给配置 —— 配置那边只读这一个
