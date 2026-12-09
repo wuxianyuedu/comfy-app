@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { BrowserContext } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -24,6 +25,7 @@ function samplesWith(
   steady: number,
   steadyCount = ROUNDS - DISCARD_ROUNDS,
 ): Array<number | null> {
+  /* 斜坡若干轮 + 稳态若干轮；`null` 是「读不到」这一档的合法取值。 */
   return [
     ...Array.from({ length: DISCARD_ROUNDS }, () => warmup),
     ...Array.from({ length: steadyCount }, () => steady),
@@ -115,14 +117,14 @@ describe("单轮超时的处置：重测那一轮，别的异常照旧抛（ISSU
    */
   type Nav = { fail: Error } | { load: number | null };
 
-  /** 造一串导航：`{rounds}` 里每一项是该轮**第一次**导航的应答，重测一律给 `steady` 读数。 */
-  function plan(rounds: Array<Nav | null>, steady: number): Nav[] {
-    const navs: Nav[] = [];
+  /** 造一串导航：`rounds` 里每一项是该轮**第一次**导航的应答，重测一律给 `steady` 读数。 */
+  function plan(rounds: Array<Nav | null>, steady: number): Array<Nav> {
+    const navs: Array<Nav> = [];
     for (let i = 0; i < ROUNDS; i++) {
-      const first = rounds[i];
-      navs.push(first === null || first === undefined ? { load: 900 - i } : first);
+      const first: Nav = rounds[i] ?? { load: 900 - i };
+      navs.push(first);
       /* 后面若还有重测（`fail` 那一条之外），给稳态读数 —— 判「重测成功」的那一条。 */
-      if (first !== null && first !== undefined && "fail" in first) {
+      if ("fail" in first) {
         navs.push({ load: steady });
       }
     }
@@ -130,35 +132,40 @@ describe("单轮超时的处置：重测那一轮，别的异常照旧抛（ISSU
   }
 
   /** 一个只会 `newPage()` / `goto()` / `close()` 的假上下文：每次 `goto` 消费 `navs` 的下一项。 */
-  function fakeContext(navs: Nav[]) {
+  function fakeContext(navs: Array<Nav>) {
     /** 打开过的 page 数（= 导航次数）。 */
     let opened = 0;
     let cursor = 0;
     const context = {
-      newPage: async () => {
+      newPage: () => {
         opened += 1;
         const index = cursor;
         cursor += 1;
-        const step = navs[Math.min(index, navs.length - 1)] as Nav;
-        return {
+        /* 序列用尽后一直停在最后一格（那批用例只需「总有一个应答」）。 */
+        const step: Nav = navs[Math.min(index, navs.length - 1)] ?? { load: null };
+        return Promise.resolve({
           /* 假 page 没有资源要收 —— 真 page 的 `close()` 在 `collectSamples` 的 `finally` 里，
-           * 这条用例判的是「异常怎么处置」，不是关闭语义。 */
-          // oxlint-disable-next-line no-empty-function -- 资源由真实现收；这里只需要一个可 await 的壳
-          close: async () => {},
-          goto: async () => {
-            if ("fail" in step) {
-              throw step.fail;
-            }
-          },
-          evaluate: async () =>
-            "load" in step && step.load !== null
-              ? { loadEventEnd: step.load, firstContentfulPaint: 250 }
-              : { loadEventEnd: null, firstContentfulPaint: null },
-        };
+           * 这条用例判的是「异常怎么处置」，不是关闭语义。三个方法都只给「可 await 的壳」：
+           * 写成 `async` 而体内无 await 会撞 `require-await`，空函数体再撞 `no-empty-function`。 */
+          close: () => Promise.resolve(),
+          goto: () => ("fail" in step ? Promise.reject(step.fail) : Promise.resolve()),
+          /* 假 `evaluate` 同样只要一个可 await 的读数壳。 */
+          evaluate: () =>
+            Promise.resolve(
+              "load" in step && step.load !== null
+                ? { loadEventEnd: step.load, firstContentfulPaint: 250 }
+                : { loadEventEnd: null, firstContentfulPaint: null },
+            ),
+        });
       },
     };
-    /* SAFETY: 类型断言已复核 */
-    return { context: context as never, openedCount: () => opened };
+    /**
+     * 假壳只实现 `collectSamples` 用到的那三个方法（`newPage` / `page.goto` / `page.evaluate`
+     * 与 `page.close`），签名与 `BrowserContext` 上同名方法一致。真 `BrowserContext` 另有 40 多个
+     * 成员，这里刻意不给，所以断言写成 `unknown` 中转 —— 那是**结构化收窄**，不是「类型对不上」。
+     */
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 假壳按结构收窄到 BrowserContext 的三个方法，签名逐个对得上
+    return { context: context as unknown as BrowserContext, openedCount: () => opened };
   }
 
   it("一轮超时 ⇒ 只重测那一轮，读数落在原有轮次上（不占轮次、不丢样本）", async () => {
