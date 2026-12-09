@@ -64,7 +64,6 @@ function ShellHarness({
           activeProjectId={projects[0]?.id ?? null}
           activeViewKey={withTabs ? activeTab?.key : undefined}
           onCloseViewTab={() => undefined}
-          onNewProject={() => undefined}
           onOpenProject={() => undefined}
           onOpenSettings={() => undefined}
           onSelect={() => undefined}
