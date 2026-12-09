@@ -151,6 +151,13 @@ const PURE_NODE_HOSTS = [
   // 可覆盖）。只有 `node:fs`/`node:path` 的 value import；消费方是 reaper（Next 侧与
   // 宿主侧经 tsx 双宿主加载），加 `server-only` 会让宿主侧加载即 throw，按第三类登记。
   "src/lib/comfyui/host-heartbeat.ts",
+  // object-info-disk-cache.ts：object_info 的两层磁盘缓存（编译期基线 + 本机
+  // data/ 快照，离线时 COMBO 候选兜底）。只有 `node:fs`/`node:path` 的 value
+  // import + 一条对 raw.ts 的 **type** import（运行期 erased）；消费方是
+  // workflow-detail-combo（经 workflow-detail / workflow-run.server 被 Next 与
+  // MCP stdio 宿主双宿主加载），加 `server-only` 会让 MCP 宿主加载即 throw
+  //（与 size-preset-fs.server.ts 头注同一口径），按第三类登记。
+  "src/lib/comfyui/object-info-disk-cache.ts",
 ];
 
 type Report = {

@@ -36,6 +36,7 @@ import {
   buildParamEntries,
   parseParamMapping,
   resolveMapping,
+  type BlockedComboInput,
 } from "~/lib/workflow/workflow-param-mapping";
 import { exposedCustomKindOf, isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import type { WorkflowIOEntry, WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
@@ -110,6 +111,9 @@ export type SizeSpecValue = {
 
 /** 一次封装的结果。 */
 export type EncapsulatedInputs = {
+  /** 尺寸比例口「候选列表拿不到（COMBO options 缺失）」的落点清单 —— 调用方
+   *  据此**拦下入队**（发短标签必被服务端校验拒收）。空数组 = 无此问题。 */
+  blocked: Array<BlockedComboInput>;
   /** 契约槽位 id → 主落点 ioKey（resolveMapping 的结果；null = 未连线）。
    *  参考图装载计划（#4376）据此把文件名扇出到追加端口。 */
   resolved: Record<string, string | null>;
@@ -555,7 +559,7 @@ export function buildEncapsulatedInputs(args: {
     mountReferenceCapacity,
   } = args;
   if (!io || typeof io !== "object") {
-    return { workflowInputs: [], unmatched: [], resolved: {} };
+    return { workflowInputs: [], unmatched: [], resolved: {}, blocked: [] };
   }
   /* 参考图上限（ISSUE #4537）：这条工作流实际最多使用 N 张参考图。组载荷前先把
    * 工坊喂来的图片截断到上限（未配置 = 不设限，跟随模式契约槽位）——落点映射与
@@ -578,7 +582,7 @@ export function buildEncapsulatedInputs(args: {
   });
   const mapping = parseParamMapping(paramMap);
   const resolved = resolveMapping(entries, io, mapping, effectiveMode);
-  const { inputs, unmatched } = applyParamMapping({
+  const { inputs, unmatched, blocked } = applyParamMapping({
     io,
     entries,
     mapping,
@@ -654,7 +658,7 @@ export function buildEncapsulatedInputs(args: {
       reported.add(id);
     }
   }
-  return { workflowInputs: inputs, unmatched: [...reported], resolved };
+  return { workflowInputs: inputs, unmatched: [...reported], resolved, blocked };
 }
 
 /* ── unmatched 的用户口径 ──────────────────────────────────────────────
@@ -703,4 +707,18 @@ export function describeUnmatchedInputs(unmatched: ReadonlyArray<string>): strin
     labels.push(label);
   }
   return `以下设置本次未生效（工作流没有连到对应端口的线，已沿用工作流内默认值）：${labels.join("、")}。可到工作流库给该工作流连线，或换用其它工作流`;
+}
+
+/** blocked 尺寸比例口 → 一句对齐校验失败格式的可行动提示（多条逐行）。
+ *
+ *  「候选列表拿不到」不是配置错误而是**环境不可用**（ComfyUI 不可达且两层
+ *  object_info 缓存都没有基线兜底）——发猜测值必被服务端拒收，调用方在入队
+ *  前拦下并把这段话直接给用户。 */
+export function describeBlockedComboInputs(blocked: ReadonlyArray<BlockedComboInput>): string {
+  return blocked
+    .map(
+      (b) =>
+        `  · 节点 ${b.nodeId} 的「${b.name}」输入：候选列表不可得（ComfyUI 不可达且无本地缓存），已拦下入队；请先启动 ComfyUI 后重试`,
+    )
+    .join("\n");
 }

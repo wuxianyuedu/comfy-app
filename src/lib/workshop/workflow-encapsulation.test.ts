@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildEncapsulatedInputs,
+  describeBlockedComboInputs,
   describeUnmatchedInputs,
   exposedValueOf,
   negativeAsPositiveText,
@@ -1190,5 +1191,34 @@ describe("负向词折进正向词（#5042）", () => {
     expect(negativeAsPositiveText("低质量,blurry;文字")).toBe("无低质量，无blurry，无文字");
     expect(negativeAsPositiveText("  ")).toBe("");
     expect(negativeAsPositiveText("，、")).toBe("");
+  });
+});
+
+describe("blocked：比例口候选列表拿不到（COMBO options 缺失）", () => {
+  it("封装结果如实带出 blocked 落点（拦下入队的判据）", () => {
+    const io: WorkflowIOMap = {
+      ar: {
+        direction: "input",
+        kind: "widget",
+        nodeId: "19",
+        name: "aspect_ratio",
+        type: "COMBO",
+      },
+    };
+    const res = buildEncapsulatedInputs({
+      io,
+      paramMap: wire("T2I", { "size-aspect": "ar" }),
+      mode: "T2I",
+      values: { size: sizeSpec({ ratio: "1:1" }) },
+    });
+    expect(res.blocked).toEqual([{ nodeId: "19", name: "aspect_ratio" }]);
+    expect(res.workflowInputs.find((item) => item.name === "aspect_ratio")).toBeUndefined();
+  });
+
+  it("describeBlockedComboInputs：逐行给出节点号与口径，空清单给空串", () => {
+    expect(describeBlockedComboInputs([{ nodeId: "19", name: "aspect_ratio" }])).toContain(
+      "· 节点 19 的「aspect_ratio」输入：候选列表不可得",
+    );
+    expect(describeBlockedComboInputs([])).toBe("");
   });
 });
