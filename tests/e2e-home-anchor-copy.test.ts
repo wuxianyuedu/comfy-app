@@ -1,0 +1,116 @@
+/**
+ * e2e 首页锚点的文案漂移判据（ISSUE #6397）。
+ *
+ * 现场：#6367 按 `docs/PRODUCT.md` 词表把首页入口从禁用变体「新建画布项目」收敛成推荐词
+ * 「新建项目」，同批只改了 `src` 与单测，`e2e/support/home-anchors.ts` 还钉着旧字面量
+ * ⇒ 每日全量档 7 条首页用例一起红（`waiting for getByRole('button', { name: '新建画布项目' })`
+ * 到超时）。这条红 PR 档抓不到：全量 E2E 只在每日档跑，而文案清理那一笔的「受影响用例」
+ * 里不含 e2e spec —— 所以判据必须落在**单测档**里，改文案那一笔当场红。
+ *
+ * 判三件事（都复用既有执行者，不新写词表解析）：
+ * ① 锚点常量必须是词表里的**推荐词**，且**仍然逐字存在于它所锚的那一屏的产品源码里**；
+ * ② 选择器位上不许出现任何**禁用变体**（注释里讲历史不算，只看真会去匹配屏幕的位置）；
+ * ③ 取元素一律先收窄到 `[data-view="home"]` 子树，不许退回全页 `.first()` 撞名字。
+ */
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const requireCjs = createRequire(import.meta.url);
+
+type VocabularyRow = { banned: string[]; concept: string; note: string; preferred: string };
+type CopyModule = { parseVocabulary: (markdown: string) => VocabularyRow[] };
+
+/** cjs 出口的窄化沿用 `tests/screen-audit-copy.test.ts` 那一套：先 unknown，再守卫。 */
+function isCopyModule(value: unknown): value is CopyModule {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "parseVocabulary" in value &&
+    typeof value.parseVocabulary === "function"
+  );
+}
+
+const loadedCopy: unknown = requireCjs("../scripts/gates/screen-audit-copy.cjs");
+if (!isCopyModule(loadedCopy)) {
+  throw new Error("文案一致性模块的出口形状不对（缺 parseVocabulary）");
+}
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const ANCHORS_FILE = "e2e/support/home-anchors.ts";
+
+/** 锚点常量 → 它锚的那一屏的产品源码（字符串级归属，一处一个出处）。 */
+const LABEL_TO_PRODUCT_SOURCE: Record<string, string> = {
+  HOME_ENTRY_CARD_LABEL: "src/components/studio/HomePage.tsx",
+};
+
+/** 去掉块注释与行注释，只留代码 —— 注释里讲历史不算选择器。 */
+function stripComments(source: string): string {
+  return source.replaceAll(/\/\*[\s\S]*?\*\//gu, "").replaceAll(/^\s*\/\/.*$/gmu, "");
+}
+
+const anchorsSource = readFileSync(path.join(ROOT, ANCHORS_FILE), "utf8");
+const code = stripComments(anchorsSource);
+const vocabulary = loadedCopy.parseVocabulary(
+  readFileSync(path.join(ROOT, "docs/PRODUCT.md"), "utf8"),
+);
+const banned = new Set(vocabulary.flatMap((row) => row.banned));
+
+/** 取 `export const <名字> = "<字面量>"` 的值。 */
+function exportedLabel(name: string): string {
+  const matched = new RegExp(`export const ${name} = "(?<value>[^"]+)"`, "u").exec(code);
+  const label = matched?.groups?.value;
+  if (!label) {
+    throw new Error(`${ANCHORS_FILE} 里应当有 export const ${name} = "…"`);
+  }
+  return label;
+}
+
+/** 选择器位上的字面量：真会拿去匹配屏幕的那几个串。 */
+function selectorLiterals(): string[] {
+  const found = [
+    ...code.matchAll(/(?:name|hasText):\s*"(?<label>[^"]+)"/gu),
+    ...code.matchAll(/getByText\(\s*"(?<label>[^"]+)"/gu),
+    ...code.matchAll(/(?:_LABEL|_TITLE)\s*=\s*"(?<label>[^"]+)"/gu),
+  ];
+  return found.flatMap((match) => (match.groups?.label ? [match.groups.label] : []));
+}
+
+describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {
+  it.each(Object.keys(LABEL_TO_PRODUCT_SOURCE))("%s 仍是词表推荐词", (name) => {
+    const label = exportedLabel(name);
+    expect(
+      vocabulary.some((row) => row.preferred === label),
+      `锚点「${label}」不是任何概念的推荐词（可能已被收敛或改名）`,
+    ).toBe(true);
+    expect(banned.has(label), `锚点「${label}」是词表里的禁用变体`).toBe(false);
+  });
+
+  it.each(Object.entries(LABEL_TO_PRODUCT_SOURCE))(
+    "%s 仍逐字出现在它所锚的那一屏里",
+    (name, file) => {
+      const label = exportedLabel(name);
+      const product = readFileSync(path.join(ROOT, file), "utf8");
+      expect(
+        product.includes(label),
+        `锚点「${label}」在 ${file} 里已经找不到 —— 改文案那一笔没同步 e2e 锚点（#6397 的形状）`,
+      ).toBe(true);
+    },
+  );
+
+  it("选择器位上不许出现禁用变体", () => {
+    for (const literal of selectorLiterals()) {
+      expect(banned.has(literal), `锚点选择器用了禁用变体「${literal}」`).toBe(false);
+    }
+  });
+
+  it("取元素先收窄到首页视图，不退回全页 .first()", () => {
+    /* 侧栏底部也有一枚「新建项目」：全页匹配会先命中它，把「首页坏了」与「侧栏坏了」
+       混成同一条红。锚点必须走 homeView(page) 收窄。 */
+    expect(code).toContain('[data-view="home"]');
+    expect(code).toMatch(/homeView\(page\)\.getByRole\("button"/u);
+    expect(code).not.toMatch(/\.first\(\)/u);
+  });
+});
