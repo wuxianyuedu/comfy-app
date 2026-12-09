@@ -641,10 +641,10 @@ export async function main(io = {}) {
        * `readCallbackStatus` 折成空串（认不出 ⇒ 读数里没有结论），于是这里不能再用
        * 通用那句 `state=（空）⇒ 还没判完` —— 那会把「我没读权」念成「GA 还没送回」。
        * 结论行只念一句「没有可判的结论」，`unverifiedLines()` 紧接着说清是哪种没判过。 */
+      const othersNote = status.others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : "";
       const line =
         status.unverified && code !== CODE.OK
-          ? `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
-            `${status.others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
+          ? `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）${othersNote}`
           : status.present
             ? `[ga-readout] ${STATUS_PREFIX}：state=${status.rawState || status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
             : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
