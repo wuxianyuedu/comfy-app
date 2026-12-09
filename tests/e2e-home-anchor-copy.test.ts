@@ -21,6 +21,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "./helpers/strip-comments";
+
 const requireCjs = createRequire(import.meta.url);
 
 type VocabularyRow = { banned: string[]; concept: string; note: string; preferred: string };
@@ -48,11 +50,6 @@ const ANCHORS_FILE = "e2e/support/home-anchors.ts";
 const LABEL_TO_PRODUCT_SOURCE: Record<string, string> = {
   HOME_ENTRY_CARD_LABEL: "src/components/studio/HomePage.tsx",
 };
-
-/** 去掉块注释与行注释，只留代码 —— 注释里讲历史不算选择器。 */
-function stripComments(source: string): string {
-  return source.replaceAll(/\/\*[\s\S]*?\*\//gu, "").replaceAll(/^\s*\/\/.*$/gmu, "");
-}
 
 const anchorsSource = readFileSync(path.join(ROOT, ANCHORS_FILE), "utf8");
 const code = stripComments(anchorsSource);
