@@ -90,7 +90,6 @@ function renderShell(
         activeProjectId="proj_a"
         onCloseViewTab={opts.onCloseViewTab}
         onDeleteProject={opts.onDeleteProject}
-        onNewProject={vi.fn()}
         onOpenProject={onOpenProject}
         onOpenSettings={vi.fn()}
         onSelect={vi.fn()}
@@ -148,14 +147,17 @@ describe("侧栏「项目」分组的缩略态", () => {
     }
   });
 
-  it("「新建项目」在分组面板里、带图标；「查看全部」撤了（头行兼作入口，ISSUE #6232）", () => {
+  it("分组面板里只有项目行；「新建项目」撤了、「查看全部」由头行兼作（#6232 / #6390）", () => {
     renderShell();
     const group = projectGroup();
-    const newBtn = screen.getByRole("button", { name: "新建项目" });
-    expect(group.contains(newBtn)).toBe(true);
-    expect(newBtn.querySelector("svg")).not.toBeNull();
+    /* 新建入口收归「所有项目」屏与首页（ISSUE #6390）：侧栏那条与项目界面上的
+       入口重复，留着就是两处各说一句「在这建」。 */
+    expect(screen.queryByRole("button", { name: "新建项目" })).toBeNull();
     /* 入口语义收归头行（与头行字面撞车的重复按钮不再有）。 */
     expect(screen.queryByRole("button", { name: "查看全部" })).toBeNull();
+    for (const project of PROJECTS) {
+      expect(group.contains(screen.getByRole("button", { name: project.name }))).toBe(true);
+    }
   });
 });
 
@@ -224,7 +226,6 @@ describe("侧栏「项目」分组的打开态（ISSUE #4770）", () => {
           active="project"
           activeProjectId="proj_a"
           onCloseViewTab={onCloseViewTab}
-          onNewProject={vi.fn()}
           onOpenProject={vi.fn()}
           onOpenSettings={vi.fn()}
           onSelect={vi.fn()}
@@ -324,7 +325,6 @@ describe("侧栏「项目」面板的行级悬停组（ISSUE #4812）", () => {
           active="project"
           activeProjectId="proj_a"
           onCloseViewTab={vi.fn()}
-          onNewProject={vi.fn()}
           onOpenProject={vi.fn()}
           onOpenSettings={vi.fn()}
           onSelect={vi.fn()}

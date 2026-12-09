@@ -92,7 +92,6 @@ function renderShell(
         activeProjectId="p1"
         activeViewKey={opts.activeViewKey}
         onCloseViewTab={handlers.onCloseViewTab}
-        onNewProject={vi.fn()}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
         onOpenView={handlers.onOpenView}

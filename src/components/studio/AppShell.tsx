@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
@@ -97,7 +97,8 @@ export type SidebarProject = {
 
 /** 侧栏底部「项目」分组（从 `AppShell` 拆出 —— §12.13：#4808 的右键菜单把
  *  `AppShell` 函数顶过 400 行闸）：入口行的折叠面板 + 项目行（打开态 / 关页签 /
- *  右键菜单）+ 查看全部 / 新建项目。右键菜单与改名对话框的状态只在本组消费，
+ *  右键菜单）。新建项目的入口只留在「所有项目」屏与首页（ISSUE #6390：侧栏那条
+ *  与项目界面上的入口重复）。右键菜单与改名对话框的状态只在本组消费，
  *  随组件一起搬；菜单与对话框走 Portal，DOM 位置不影响呈现。 */
 function SidebarProjectsGroup({
   /** 当前视图（WorkspaceView）：头行的选中态 / 打开态判据读它（ISSUE #6232）。 */
@@ -106,7 +107,6 @@ function SidebarProjectsGroup({
   insideProject,
   onCloseViewTab,
   onDeleteProject,
-  onNewProject,
   onOpenProject,
   onShowAllProjects,
   projects,
@@ -119,7 +119,6 @@ function SidebarProjectsGroup({
   /** 删除项目（上层负责：本地+服务端一并删、关该项目页签、刷新活跃项目），
    *  与项目页左列表的删除入口同一条链路。 */
   onDeleteProject?: (id: string) => void;
-  onNewProject: () => void;
   onOpenProject: (id: string) => void;
   onShowAllProjects: () => void;
   projects: Array<SidebarProject>;
@@ -319,12 +318,6 @@ function SidebarProjectsGroup({
                         </SidebarMenuItem>
                       );
                     })}
-                    <SidebarMenuItem>
-                      <SidebarMenuButton onClick={onNewProject} size="sm" tooltip="新建项目">
-                        <Plus />
-                        <span>新建项目</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
                   </SidebarMenu>
                 </CollapsiblePrimitive.Panel>
               </CollapsiblePrimitive.Root>
@@ -433,8 +426,6 @@ export type AppShellProps = {
   onCloseViewTab?: (key: string) => void;
   /** 删除项目（侧栏「项目」行右键菜单）：上层负责删本地+服务端、关页签、刷新。 */
   onDeleteProject?: (id: string) => void;
-  /** 新建项目 → 建一条 proj_* 并进画布。 */
-  onNewProject: () => void;
   /** 点开某个项目 → 进入项目界面（画布为其默认页签）。 */
   onOpenProject: (id: string) => void;
   /** 打开设置 —— 切到 `settings` **视图页签**（与历史 / 队列 / 控制台同一套），
@@ -469,7 +460,6 @@ export function AppShell({
   activeProjectId,
   onOpenProject,
   onShowAllProjects,
-  onNewProject,
   viewTabs,
   activeViewKey,
   generationPaused = false,
@@ -677,7 +667,6 @@ export function AppShell({
               insideProject={insideProject}
               onCloseViewTab={onCloseViewTab}
               onDeleteProject={onDeleteProject}
-              onNewProject={onNewProject}
               onOpenProject={onOpenProject}
               onShowAllProjects={onShowAllProjects}
               projects={projects}
