@@ -21,7 +21,7 @@
  */
 
 /** @typedef {"error"|"warning"} Level */
-/** @typedef {{ level: Level, code: string, message: string }} Issue */
+/** @typedef {{ level: Level, code: string, message: string, suggestions?: string[] }} Issue */
 
 /** 判定结果：问题清单 + 供人核对的读数（节点数 / 模式 / 落点数）。 */
 /**
@@ -286,9 +286,60 @@ export function validateWorkflow(parsed) {
   return { issues, stats };
 }
 
+/** 编辑距离（大小写不敏感）；只用于给缺失节点类给出候选，不改变节点类匹配。 */
+/** @param {string} source @param {string} target @returns {number} */
+function levenshteinDistance(source, target) {
+  const sourceLower = source.toLowerCase();
+  const targetLower = target.toLowerCase();
+  let previous = Array.from({ length: targetLower.length + 1 }, (_, index) => index);
+  let current = Array.from({ length: targetLower.length + 1 }, () => 0);
+  for (let sourceIndex = 1; sourceIndex <= sourceLower.length; sourceIndex += 1) {
+    current[0] = sourceIndex;
+    for (let targetIndex = 1; targetIndex <= targetLower.length; targetIndex += 1) {
+      const substitutionCost =
+        sourceLower[sourceIndex - 1] === targetLower[targetIndex - 1] ? 0 : 1;
+      current[targetIndex] = Math.min(
+        (previous[targetIndex] ?? 0) + 1,
+        (current[targetIndex - 1] ?? 0) + 1,
+        (previous[targetIndex - 1] ?? 0) + substitutionCost,
+      );
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[targetLower.length] ?? 0;
+}
+
+/** 返回最接近的已注册节点类；只给建议，不自动改名，也不放宽存在性判据。 */
+/**
+ * @param {string} type
+ * @param {readonly string[]} candidates
+ * @param {number} [limit]
+ * @param {number} [minScore]
+ * @returns {string[]}
+ */
+function closestMatches(type, candidates, limit = 3, minScore = 0.45) {
+  const normalizedType = type.trim();
+  if (normalizedType === "") {
+    return [];
+  }
+  return candidates
+    .map((candidate) => {
+      const longestLength = Math.max(normalizedType.length, candidate.length, 1);
+      const score = 1 - levenshteinDistance(normalizedType, candidate) / longestLength;
+      return { candidate, score };
+    })
+    .filter(({ score }) => score >= minScore)
+    .sort((a, b) => b.score - a.score || a.candidate.localeCompare(b.candidate))
+    .slice(0, limit)
+    .map(({ candidate }) => candidate);
+}
+
 /**
  * 在线那一趟的节点类存在性判据（#5428）：纯函数，只吃 object_info 的键集合与
  * 前端专用节点白名单，不碰网络；CLI 负责取数并在没量到时如实跳过这一趟。
+ * 缺失节点类额外给出最接近的已注册类名建议，但不据此自动修复。
  *
  * 两种 RAW 形态都扫：顶层 nodes 与 definitions.subgraphs 里的 nodes —— 子图里的
  * 节点类同样会在执行期按 object_info 校验，只扫顶层会漏。
@@ -338,13 +389,17 @@ export function checkNodeClasses(parsed, objectInfoKeys, uiOnlyTypes) {
         ),
       );
     } else {
-      issues.push(
-        issue(
-          "error",
-          "NODE_CLASS_MISSING",
-          `节点类 ${type} 不在 object_info：未安装、改名或当前实例不可用。`,
-        ),
+      const suggestions = closestMatches(type, [...objectInfoKeys]);
+      const hint = suggestions.length === 0 ? "" : ` 最接近：${suggestions.join("、")}。`;
+      const finding = issue(
+        "error",
+        "NODE_CLASS_MISSING",
+        `节点类 ${type} 不在 object_info：未安装、改名或当前实例不可用。${hint}`,
       );
+      if (suggestions.length > 0) {
+        finding.suggestions = suggestions;
+      }
+      issues.push(finding);
     }
   }
   return issues;
