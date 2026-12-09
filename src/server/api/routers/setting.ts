@@ -42,6 +42,11 @@ import { resolveDownloadDirAsync } from "~/lib/shell/download-path";
 import { CPU_LIMIT_MODES } from "~/lib/comfyui/cpu-limit";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import type { DataLocationRunFormat } from "~/lib/data-location/data-locations";
+import {
+  getObjectInfoCacheSnapshot,
+  readCachedObjectInfoClass,
+} from "~/lib/comfyui/object-info-disk-cache";
+import { getObjectInfoMemoryCacheStatus } from "~/lib/comfyui/raw";
 
 /** `save` 入参里**影响运行态判据**的那几项：路径 / 端口 / 启动参数 / 解释器。
  *
@@ -173,6 +178,25 @@ export const settingRouter = createTRPCRouter({
       path: settings.comfyuiPath,
     };
   }),
+
+  /**
+   * object_info 缓存概览（设置页「诊断」组）：三层缓存的只读统计。
+   * 基线 / 本机快照 / 运行时内存各自的类数与时间，加合并后的类清单；
+   * 只下发表层统计与类的元信息，完整 `def` 走 `objectInfoCacheClass` 按类取，
+   * 避免一次吐全量 object_info（实测 ~4.7 MB）。
+   */
+  objectInfoCacheStatus: authedProcedure.query(async () => {
+    const [disk, memory] = await Promise.all([
+      getObjectInfoCacheSnapshot(),
+      Promise.resolve(getObjectInfoMemoryCacheStatus()),
+    ]);
+    return { disk, memory };
+  }),
+
+  /** 按类名读单个生效定义（查看界面展开 JSON 用）。查不到返回 null。 */
+  objectInfoCacheClass: authedProcedure
+    .input(z.object({ name: z.string().min(1).max(256) }))
+    .query(async ({ input }) => ({ def: await readCachedObjectInfoClass(input.name) })),
 
   /** 手动启动 ComfyUI（设置页按钮）：未运行时按配置路径拉起并等待就绪。
    *  不传 timeoutMs = 不设硬超时——冷加载慢没有准数，误报「启动超时」时

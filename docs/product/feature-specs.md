@@ -2117,11 +2117,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十二个设置分区
+#### FR-ST-01 十三个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十二分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志。
+- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
+  object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2261,6 +2262,26 @@
   不为了「扁平」牺牲可辨识性；⑤ 不改主题预设与全局圆角 / 颜色 token。
 - 落点：`src/components/ui/settings-card.tsx`、
   `src/app/(main)/settings/components/LlmLocalSection.tsx`
+
+#### FR-ST-09 object_info 缓存查看（#6427）
+
+- 状态：已上线
+- 需求：设置页「诊断」组提供只读的 object_info 缓存查看：把编译期基线、本机
+  快照、运行时内存三层缓存的统计与来源展示出来，供排查 COMBO 候选缺失 / 短标签
+  派值 / 校验拦下入队。
+- 行为与验收：① 概览展示三层各自的类数、基线播种的 ComfyUI 版本与生成时间、
+  本机快照最近刷新时间、内存全量/按类缓存命中与负缓存状态；② 类清单按类名与
+  python 模块搜索，每行标出生效来源（编译基线 / 本机快照，判据与合并时 `at`
+  大者胜一致）、候选字段数与最近确认时间；③ 点开某类才按类读取完整 def 并用
+  JSON 查看器展开，首屏不下发全量 object_info（实测 ~4.7 MB）；④ 缓存读取失败
+  给用户可见的错误与重试，不静默；⑤ 基线入库 JSON 只保留消费方读取的 def 字段
+  （input / input_order / python_module / name），并带播种版本 meta；同步脚本合并
+  本机快照时对同名类候选的实质变化给出冲突提示，不静默覆盖。
+- 落点：`src/lib/comfyui/object-info-disk-cache.ts`（只读 accessor）、
+  `src/lib/comfyui/raw.ts`（内存缓存状态）、
+  `src/server/api/routers/setting.ts`（只读 procedure）、
+  `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
+  `tools/scripts/object-info-baseline-sync.mjs`
 
 ---
 
