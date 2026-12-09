@@ -137,7 +137,7 @@ describe("② 清单与仓库同步：漏登记新 store 会红", () => {
       const src = readFileSync(file, "utf8");
       expect(src).toContain("store-selector-hooks.mjs");
       /* 反向：名单本体不许再落在配置里 —— 落回去就等于把唯一出处又拆成两份。 */
-      expect(/const STORE_SELECTOR_HOOKS = \[/.test(src)).toBe(false);
+      expect(src.includes("const STORE_SELECTOR_HOOKS = [")).toBe(false);
     }
   });
 });
