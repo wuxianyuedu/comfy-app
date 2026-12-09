@@ -54,13 +54,20 @@ import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
- * #5566 折叠档收成图标方形、#5649 折叠档不再变大）：
- * 展开态是 size-7 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
+ * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：
+ * 展开态是 size-6 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
  * 胶片若参与流内排版会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐 ——
  * 所以折叠态把它**绝对定位**到按钮中心（absolute + left-1/2 + translate），图标回到按钮
- * 中心，与裸图标同列。
- * 尺寸两档都取 size-7（28px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
- * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。28px 的胶片居中在 32px 的按钮里。
+ * 中心，与裸图标同列 —— 注意这时 left 是负的（滚到左缘外 8px），宽度百分数是
+ * 按「按钮内容盒 + 8px」算的，所以任何 100%+N 的写法都会把右缘顶出按钮。
+ * 尺寸两档都取 size-6（24px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
+ * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。
+ * #6390 起从 28px 收到 24px 并让内层图标小一档（视觉 14px）：32px 的按钮里 28px 的方底
+ * 只剩 2px 边距，配上**比内容盒还大**的 16px 图标（基类 [&_svg]:size-4 压过内联 size），
+ * 读起来就是「背景框不住图标」；悬浮右扩的那几像素还会再顶出去（它就是这单的现场）。
+ * 现在方底 24px（按钮里留 4px）+ 图标 14px（离底边 5px）；悬浮那一下也收在按钮里
+ * （100%-5px，24px → 27px）—— 100% 是「滚到左缘外 8px 之后」的宽度（32px），
+ * 所以 100%+N 一律越框。实测悬停 27px 时左 11 / 右 38，按钮右缘 40，四边都在框内。
  * 折叠档选中**只留这一枚胶片上的框**（`OPEN_TAB_ACTIVE_SHADOW_CLASS`）——一个状态一个形状
  * 线索：框与会居中/悬停右扩的胶片同生同灭；按钮外层的 `data-active:shadow` 与左缘
  * `::before` 竖线在这一档淡出（`COLLAPSED_SINGLE_SELECTION_CUE_CLASS`），否则 32px 里会叠出
@@ -69,10 +76,10 @@ import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
  * 按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible 并藏掉名称，
  * 免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-hover/menu-column:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+  "bg-primary-soft text-primary-strong inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-hover/menu-column:group-data-[collapsible=icon]:w-[calc(100%-5px)] [&_svg]:size-3.5";
 
 /* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
- * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`
+ * 比框大一圈的方块，悬停向右扩之后还会把画在按钮上的 `data-active:shadow`
  * 整个盖掉，只剩左缘一条 —— 就是这单的现场）。把框挂到底上，它与底同生同灭、
  * 悬停拉宽时一起变宽。#6282 起同时**撤掉按钮外层那圈框与左竖线**，避免两圈紫框
  * 与竖线在 32px 内叠出；未打开页签的项不走这一档，仍用基类的框 + 竖线。
