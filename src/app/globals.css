@@ -166,6 +166,7 @@
   --color-canvas-ruler-shadow:
     0 0 3px rgb(255 255 255 / 0.9), 0 0 1px rgb(255 255 255 / 0.9); /* 标尺文字描边 (light default) */
   --color-canvas-deep: #eef0f4; /* 输入控件/深面板底 (light default) */
+  --color-canvas-minimap-bg: #f6f7f9; /* 小地图背景 (light default) */
   --color-canvas-minimap-mask: rgb(0 0 0 / 0.12); /* 小地图非视口遮罩 (light default) */
   --color-canvas-grid-dot: rgb(0 0 0 / 0.22); /* 画布点阵底纹 (light default) */
   /* 画布网格**线**色。与上一行 `--color-canvas-grid-dot` 有意不同：**这里不烤 α**。
@@ -499,6 +500,7 @@
   --color-canvas-ruler-shadow:
     0 0 3px rgb(10 10 15 / 0.95), 0 0 1px rgb(10 10 15 / 0.95); /* 标尺文字描边 */
   --color-canvas-deep: #0f0f11; /* 输入控件/深面板底 */
+  --color-canvas-minimap-bg: #0a0a0b; /* 小地图背景 */
   --color-canvas-minimap-mask: rgb(0 0 0 / 0.78); /* 小地图非视口遮罩 */
   --color-canvas-grid-dot: rgb(255 255 255 / 0.22); /* 画布点阵底纹 */
   /* 网格线深档 = 原写死色相（slate-400），深色主题下像素不变；α 见 `@theme` 的说明。 */
@@ -904,6 +906,10 @@ textarea::-webkit-scrollbar {
   );
 }
 .react-flow__minimap {
+  /* React Flow 自带 `.react-flow__minimap { background: … }`；经它的主题变量取值，
+     不用组件侧重复写色，也不让后加载的默认样式把背景重置为白。 */
+  --xy-minimap-background-color: var(--color-canvas-minimap-bg);
+  background-color: var(--color-canvas-minimap-bg);
   z-index: 60 !important;
 }
 .react-flow__minimap-svg {
