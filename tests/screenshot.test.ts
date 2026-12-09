@@ -11,14 +11,17 @@ import {
   clickSelector,
   envProblemHint,
   isMsysMangledRoute,
+  main,
   normalizeRoute,
   outputPathFor,
   parseArgs,
   shouldDetachServer,
+  renderViewNameRejection,
   slugForRoute,
   themeList,
   usage,
 } from "../scripts/devtools/screenshot.mjs";
+import { viewNameVerdict } from "../scripts/screenshot-view-routes.mjs";
 
 /**
  * `scripts/devtools/screenshot.mjs` 的判据（ISSUE #3780）：截图这件事此前**没有入口** ——
@@ -236,5 +239,46 @@ describe("clickSelector —— 点击后再截（ISSUE #5867）", () => {
     };
     await clickSelector(page, "nav button");
     expect(clicked).toBe(true);
+  });
+});
+
+/** #6394：侧栏 view 名不是路由 —— 拒绝并念出可复跑的形状，不静默拍一张 404。 */
+describe("viewNameVerdict 接线 —— 起应用之前就拒绝（ISSUE #6394）", () => {
+  it("main 对已知 view 名退 2，且不碰浏览器 / 不起应用", async () => {
+    /* 只换掉「哪条路由算 view 名」的判定面没有意义 —— 这里判的是**接线**：
+     * main 在 resolveAppPort / 浏览器预检之前就返回，所以哪怕本机没装 chromium
+     * 也拿得到这个退出码（那两条路一走就会是另一条报错）。 */
+    expect(await main({ argv: ["works"] })).toBe(2);
+    expect(await main({ argv: ["history"] })).toBe(2);
+  }, 20_000);
+
+  it("真路由不被这一格拦下", () => {
+    /* /settings 是路由：本机没浏览器时它会死在预检（同样退 2），但不该出现
+     * 「这是侧栏 view 名」的拒绝文案 —— 判据放在 viewNameVerdict 上。 */
+    expect(viewNameVerdict("/settings")).toBeNull();
+    expect(viewNameVerdict("/workspace")).toBeNull();
+  });
+
+  it("拒绝文案给出可直接抄的命令（路由 + 点击选择器）", () => {
+    const verdict = viewNameVerdict("/works");
+    expect(verdict).not.toBeNull();
+    const text = renderViewNameRejection({ verdict: verdict!, args: parseArgs(["works"]) });
+    expect(text).toContain("pnpm screenshot /workspace --click \"button:has-text('项目')\"");
+    expect(text).toContain("不是应用内路由");
+  });
+
+  it("已带 --click 时点出「先到 /workspace 再跑」", () => {
+    const verdict = viewNameVerdict("history");
+    const text = renderViewNameRejection({
+      verdict: verdict!,
+      args: parseArgs(["history", "--click", "button:has-text('历史')"]),
+    });
+    expect(text).toContain("--click");
+  });
+
+  it("help 里点明 view 名不是路由，并给形状", () => {
+    const text = usage();
+    expect(text).toContain("不是侧栏 view 名");
+    expect(text).toContain("button:has-text");
   });
 });

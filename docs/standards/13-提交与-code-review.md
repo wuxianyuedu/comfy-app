@@ -13613,6 +13613,13 @@ devDependency、e2e 天天在用），此前缺的只是「把某一屏拍下来
 都以「当前无可用的图形化运行与截图环境」收场。完整用法（前置、选项、明暗两态、上传命令、
 发不出图时的处置顺序）见 [guides/ui-screenshot.md](../guides/ui-screenshot.md)。
 
+**第一个位置参数只认应用内路由，侧栏 view 名不是路由**（ISSUE #6394）：本仓多数「屏」是
+`/workspace` 上切 view（`WorkspaceViewStack` 按 `NavItems` 的 view id 切组件），没有自己的
+URL —— `pnpm screenshot works` 拍到的是 `/works` 上的 404 空态，而**404 页看起来「渲染正常」、
+读数一句都不红**。脚本现在对已知 view 名**在起应用之前就拒绝**（退 2）并念出可复跑的
+形状（路由 + `--click "button:has-text('<侧栏项名>')"`），表只有一处出处：
+`scripts/screenshot-view-routes.mjs`。拍完请打开图看一眼 —— 这一格没有任何判据能替你判。
+
 #### 13.12.3 怎么发（操作面 = 现有附件/评论命令，不造第二套）
 
 Issue 侧的两条现成命令就够了（形状见 cnb-upload-attachment skill）：
