@@ -37,6 +37,7 @@ import {
   decodePreflight,
   encodePreflight,
   probePortOccupied,
+  readServerMode,
   runPreflight,
 } from "../e2e/support/preflight-ports.mjs";
 import { COMFYUI_DEFAULT_PORT } from "../src/lib/endpoints";
@@ -365,15 +366,34 @@ describe("探针真的探（拿真 HTTP 服务喂它，不复刻一份实现）"
   it("pre-flight 结论经一行 JSON 往返，两栏不串位", () => {
     const encoded = encodePreflight({ appOccupied: true, fakeOccupied: false });
     expect(encoded).not.toContain("\n");
-    expect(decodePreflight(encoded)).toEqual({
+    /* 往返会多出 `serverMode` 那一格（ISSUE #6409：负载形态档跟着这条通道走），
+     * 所以断言的是「端口两栏各归各位」而不是整份相等。 */
+    expect(decodePreflight(encoded)).toMatchObject({
       appOccupied: true,
       fakeOccupied: false,
     });
     // 反着来一次：只有两栏真的各归各位才可能同时对上。
-    expect(decodePreflight(encodePreflight({ appOccupied: false, fakeOccupied: true }))).toEqual({
+    expect(
+      decodePreflight(encodePreflight({ appOccupied: false, fakeOccupied: true })),
+    ).toMatchObject({
       appOccupied: false,
       fakeOccupied: true,
     });
+  });
+
+  it("负载形态档跟着 pre-flight 一起走：编码带上、解码认得出（ISSUE #6409）", () => {
+    /* 这一格的失效形态是**静默**的：档位丢了不会报错，只让「同跑被抢核」与「这台机器就该这么慢」
+     * 在读数上同形 —— 那正是 #6409 判不了根因的原因。所以两向都钉。 */
+    const decoded = decodePreflight(encodePreflight({ appOccupied: false, fakeOccupied: false }));
+    expect(["dev", "start"]).toContain(decoded?.serverMode);
+    /* 老版本编码出来的那一行（没有这个键）照旧可用：它是增强，不是判据地基。 */
+    const legacy = decodePreflight('{"appOccupied":true,"fakeOccupied":false}');
+    expect(legacy).toEqual({ appOccupied: true, fakeOccupied: false });
+    expect(legacy).not.toHaveProperty("serverMode");
+    /* 认不出的值当作没有，而不是让整份结论作废。 */
+    expect(
+      decodePreflight('{"appOccupied":true,"fakeOccupied":false,"serverMode":"production"}'),
+    ).toEqual({ appOccupied: true, fakeOccupied: false });
   });
 
   it("读不出 pre-flight 结论 ⇒ null（是「不知道」，不是「没有」）", () => {
@@ -391,6 +411,23 @@ describe("探针真的探（拿真 HTTP 服务喂它，不复刻一份实现）"
       appOccupied: true,
       fakeOccupied: false,
     });
+  });
+
+  it("`readServerMode` 与 `resolveWebServerCommand` 同形（ISSUE #6409）", async () => {
+    /* 档位要进失败话术、也要进采样器的说明，两处都读这一份 —— 而它必须与配置那边
+     * （`resolveWebServerCommand`）给同一个答案，否则日志说 dev、跑的其实是 start。
+     * 手工 `pnpm exec playwright test` 时 pre-flight 根本不存在，缺省只能靠这两者同形兜住。 */
+    const { resolveWebServerCommand, E2E_SERVER_COMMANDS } = await import("../playwright.config");
+    for (const env of [
+      { NODE_ENV: "test" },
+      { NODE_ENV: "test", CI: "1" },
+      { NODE_ENV: "test", PNPM_START: "1" },
+      { NODE_ENV: "test", COMFY_E2E_SERVER: "dev", CI: "1" },
+      { NODE_ENV: "test", COMFY_E2E_SERVER: "start" },
+    ] as Array<NodeJS.ProcessEnv>) {
+      const expected = resolveWebServerCommand(env) === E2E_SERVER_COMMANDS.start ? "start" : "dev";
+      expect(readServerMode(env), JSON.stringify(env)).toBe(expected);
+    }
   });
 
   it("`globalSetup` 侧的读法：拿不到结论一律 null（不阻断、也不误报复用）", () => {
