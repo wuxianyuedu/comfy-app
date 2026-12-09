@@ -47,6 +47,7 @@ import { spawn } from "node:child_process";
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { checkEnvFile } from "./env-preflight.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 
 /** 截图落点（相对仓库根）—— `/log/` 在 `.gitignore` 里，图不进库。 */
@@ -268,8 +269,37 @@ export function usage() {
     "  --no-server             不自己起应用（应用必须已经在跑）",
     "  -h, --help              显示帮助",
     "",
+    "首次使用（一次性；缺了本命令会自己把该跑的命令报出来）：",
+    "  pnpm env:init                                              # 生成 .env（应用启动时要读它）",
+    "  pnpm exec playwright install chromium chromium-headless-shell",
+    "                                                             # 两个下载物：无头档走 headless shell，只装 chromium 不够",
+    "",
     "截图落本机（log/ 不进库）；上传到诉求单走现成命令：",
     "  pnpm exec cnb issues upload-image --repo moon-read/comfy-app-t3 --file <上面打印的路径> --number <诉求单号>",
+  ].join("\n");
+}
+
+/**
+ * 起应用**之前**先判 `.env`（判据与 `pnpm dev` / 编排器同一份：`env-preflight.mjs`）。
+ *
+ * 为什么放在起服务之前：这条预检住进 dev server 里，所以缺 `.env` 时截图脚本收到的是
+ * 「应用起不来（退出码 1）+ 一段 dev server 的日志尾巴」—— 判据在，但读者要自己从日志里
+ * 认出那是 `.env` 的事（ISSUE #6395 的现场）。这里提前问一次，把可行动的那一条直接念出来；
+ * **不另立判据**（复用 `checkEnvFile`），也不改启动链的任何行为。
+ *
+ * @param {string} root 项目根（绝对路径）
+ * @param {Record<string, string | undefined>} envVars
+ * @returns {string | null} 可行动提示；通过返回 null
+ */
+export function envProblemHint(root, envVars = process.env) {
+  const problem = checkEnvFile(root, envVars);
+  if (!problem) {
+    return null;
+  }
+  return [
+    "[screenshot] ✗ 环境配置未就绪（应用起不来，截图也就无从谈起）：",
+    problem.message,
+    "[screenshot]   补齐：pnpm env:init（只补缺失的键，不覆盖已有配置）",
   ].join("\n");
 }
 
@@ -499,6 +529,14 @@ export async function main(io = {}) {
   const root = io.root ?? resolveRepoRoot();
   const port = resolveAppPort(root);
   const origin = `http://127.0.0.1:${port}`;
+
+  /* 两道一次性前置各报各的、都指得到出口（ISSUE #6395）：
+   * ① `.env`（上游：应用根本起不来）② 浏览器二进制（下游：起得来但截不了图）。 */
+  const envHint = envProblemHint(root);
+  if (envHint) {
+    process.stderr.write(`${envHint}\n`);
+    return 2;
+  }
 
   const browser = await checkBrowserReady();
   if (browser.verdict !== "ready") {
