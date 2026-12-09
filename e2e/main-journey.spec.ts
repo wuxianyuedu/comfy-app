@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { resolveAppPort, resolveRepoRoot } from "../scripts/app-port.mjs";
 import { isRecord, isUnknownArray } from "../src/lib/is-record";
 import { isTerminalTaskStatus } from "../src/lib/task-state";
 import { unwrapTrpcJsonl } from "./support/trpc-response";
@@ -53,12 +54,8 @@ function rawWorkflow(text: string) {
   };
 }
 
-/**
- * 调一条 tRPC procedure（query / mutation 共用），返回它的**返回值**。形态照 `src/trpc/link.ts`：query `GET /api/trpc/<proc>?batch=1&input=<superjson 载荷>`、mutation `POST ...?batch=1` 载荷在 body；必须带 `trpc-accept: application/jsonl`（否则 400 "Streaming requests must be batched"）；响应前几行是 head/result/data 的 promise 递进、**最后一行才是真数据**（见 `e2e/support/trpc-stub.ts` 文件头）。
- * 不经 `page.evaluate` 调应用自己的 client：那会把「用例怎么发请求」与「界面怎么发请求」绑死（重构客户端就红一片）；这里要断言的只是服务端真收到这条调用、真落了库，请求用最朴素的形式最接近事实。
- */
-async function trpcCall(
-  page: Page,
+async function trpcCallWith(
+  client: Pick<APIRequestContext, "get" | "post">,
   procedure: string,
   input: unknown,
   kind: "query" | "mutation",
@@ -75,10 +72,10 @@ async function trpcCall(
       : `/api/trpc/${procedure}?batch=1`;
   const res =
     kind === "query"
-      ? await page.request.get(url, {
+      ? await client.get(url, {
           headers: { "trpc-accept": "application/jsonl" },
         })
-      : await page.request.post(url, {
+      : await client.post(url, {
           headers: {
             "content-type": "application/json",
             "trpc-accept": "application/jsonl",
@@ -96,6 +93,15 @@ async function trpcCall(
   return unwrapTrpcJsonl(body, procedure);
 }
 
+async function trpcCall(
+  page: Page,
+  procedure: string,
+  input: unknown,
+  kind: "query" | "mutation",
+): Promise<unknown> {
+  return trpcCallWith(page.request, procedure, input, kind);
+}
+
 /** query 的薄封装（多数调用是它）。 */
 function trpcQuery(page: Page, procedure: string, input?: unknown) {
   return trpcCall(page, procedure, input, "query");
@@ -105,6 +111,40 @@ function trpcQuery(page: Page, procedure: string, input?: unknown) {
 function trpcMutation(page: Page, procedure: string, input: unknown) {
   return trpcCall(page, procedure, input, "mutation");
 }
+
+/** 主链路两条用例都要真派发**生图**任务：暂停状态落库（ISSUE #5055）后重启仍保持，
+ *  本机若停过队列，任务会一直停在 QUEUED、60s 后报成「执行链断了」。
+ *  `beforeAll` 先读一次：原来在暂停就跑完这一轮、结束后恢复，不静默改用户状态。 */
+let pauseBeforeRun = false;
+
+test.beforeAll(async ({ playwright }) => {
+  const client = await playwright.request.newContext({
+    baseURL: `http://localhost:${resolveAppPort(resolveRepoRoot())}`,
+  });
+  try {
+    const state = await trpcCallWith(client, "generationControl.pauseState", undefined, "query");
+    pauseBeforeRun = isRecord(state) && state.paused === true;
+    if (pauseBeforeRun) {
+      await trpcCallWith(client, "generationControl.setPaused", { paused: false }, "mutation");
+    }
+  } finally {
+    await client.dispose();
+  }
+});
+
+test.afterAll(async ({ playwright }) => {
+  if (!pauseBeforeRun) {
+    return;
+  }
+  const client = await playwright.request.newContext({
+    baseURL: `http://localhost:${resolveAppPort(resolveRepoRoot())}`,
+  });
+  try {
+    await trpcCallWith(client, "generationControl.setPaused", { paused: true }, "mutation");
+  } finally {
+    await client.dispose();
+  }
+});
 
 /** tRPC 返回的列表：不是数组按空列表处理（原 `(listed ?? [])` 的读法）。 */
 function recordList(value: unknown): Array<Record<string, unknown>> {
