@@ -201,7 +201,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(close.className).toContain("group-data-[collapsible=icon]:delay-100");
   });
 
-  it("折叠态打开态胶片绝对定位居中，尺寸与展开态一致（#5649）", () => {
+  it("折叠态打开态胶片绝对定位居中，尺寸与展开态一致（#5649 / #6390）", () => {
     renderShell({
       active: "history",
       tabs: tabsOf("history", "models"),
@@ -210,11 +210,13 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expectCollapsedContext();
     const glyph = document.querySelector('[data-open-state="true"]');
     expect(glyph, "打开态项应有胶片").not.toBeNull();
-    /* 折叠态胶片 absolute 居中；尺寸两档都取 size-7（28px）—— 收起后图标背景
-     * **不比展开档大**（#5649：此前折叠档是 size-8，铺满 32px 的按钮，收起反而
-     * 变大；同一枚图标在两档里应当同大）。 */
+    /* 折叠态胶片 absolute 居中；尺寸两档都取 size-6（24px）—— 收起后图标背景
+     * **不比展开档大**（#5649：折叠档曾是 size-8，铺满 32px 的按钮，收起反而
+     * 变大；#6390 又从 28px 收到 24px，让 32px 的按钮里留出 4px 边距，
+     * 背景不再「框不住」16px 的图标）。 */
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:absolute");
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-7");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-6");
+    expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:size-7");
     expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:size-8");
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:left-1/2");
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:top-1/2");
@@ -226,12 +228,18 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(glyph!.className).not.toContain(
       "group-focus-within/menu-item:group-data-[collapsible=icon]:-left-2",
     );
+    /* #6390：拉宽这一档**收进按钮**，一像素都不越出 32px 的按钮 —— 100% 是滚到左缘外
+     * 那 8px 之后的宽度（32px），再 +8 / +4 都会顶出按钮：实测 +4px 得 36px、右缘 42px，
+     * 按钮右缘 40px，越 2px。改成 100%-5px：静止 24px → 悬停 27px，左 11 / 右 38，在框内。
+     * 容器更窄时（按钮 31px）按比例缩，同样不越框。 */
     expect(glyph!.className).toContain(
-      "group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]",
+      "group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)]",
     );
     expect(glyph!.className).toContain(
-      "group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]",
+      "group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)]",
     );
+    expect(glyph!.className).not.toContain("w-[calc(100%+8px)]");
+    expect(glyph!.className).not.toContain("w-[calc(100%+4px)]");
   });
 
   it("折叠态底片只向右拉宽、左缘不动，关闭钮贴底片右侧不挡图标（#5059 反馈）", () => {
@@ -294,9 +302,11 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     expect(glyph, "打开态项应有胶片").not.toBeNull();
     /* 这一档的底不再 `inset-0` 铺满按钮（32px），而是与展开态对齐的方形 ——
      * 铺满时底会比框大一圈、悬停向右长 8px 还会把框整个盖掉（#5566 的现场）。
-     * 折叠档与展开档同取 size-7（#5649：收起后图标背景不比展开时大）。 */
+     * 折叠档与展开档同取 size-6（#5649 / #6390：收起后图标背景不比展开时大，
+     * 且要在 32px 的按钮里留出边距）。 */
     expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:inset-0");
-    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-7");
+    expect(glyph!.className).toContain("group-data-[collapsible=icon]:size-6");
+    expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:size-7");
     expect(glyph!.className).not.toContain("group-data-[collapsible=icon]:size-8");
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:left-1/2");
     expect(glyph!.className).toContain("group-data-[collapsible=icon]:top-1/2");
