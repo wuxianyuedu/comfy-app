@@ -22,6 +22,7 @@
     "check:toolchain": "node scripts/gates/check-pnpm-available.mjs",
     "setup:comfy-cli-venv": "node scripts/devtools/setup-comfy-cli-venv.mjs",
     "dev:drive": "node scripts/dev-drive/dev-drive-tune.mjs",
+    "dev:next": "node scripts/dev-next/dev-next.mjs",
     "db:studio": "drizzle-kit studio",
     "db:inspect": "node scripts/db/db-inspect.mjs",
     "dev": "node scripts/dev.mjs",

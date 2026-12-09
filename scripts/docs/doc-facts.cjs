@@ -57,6 +57,11 @@ const SCOPED_DOCS = [
   /* 开发期环境体检指南（ISSUE #5448）：它列出的九/十个转调对象（`scripts/**` 的路径）
    * 与三条 pnpm 命令都是会失效的引用 —— 漂了就会指着一个不存在的入口，纳入校验。 */
   "docs/guides/doctor.md",
+  /* 开发下一步聚合读数指南（ISSUE #6429）：它点名的四个出处（`docs/guides/PRODUCTION-GAPS.md`、
+   * `docs/product/feature-catalog.md` / `team-architecture-roadmap.md`）与实现件
+   * （`scripts/dev-next/dev-next.mjs`）、`pnpm dev:next` 命令都是会失效的引用 —— 漂了就会指着一个
+   * 不存在的入口，纳入校验。 */
+  "docs/guides/dev-next.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名
    * 都来自源码，漂了就会指着一个不存在的位置 —— 与 `sync-after-pull.md` 同类，纳入校验。 */
   "docs/guides/ci-node-image.md",

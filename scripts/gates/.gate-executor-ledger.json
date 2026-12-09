@@ -791,6 +791,10 @@
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "dev-next.mjs": {
+      "what": "「接下来开发什么」的只读聚合读数入口（需求未做 / 生产缺口 / 路线阶段 / 开放工单），由 pnpm dev:next 跑（ISSUE #6429）",
+      "why": "读数器不是闸：它运行时转调各出处原值、只归并呈现，不复制清单、不判「先做哪条」（排序归人）；恒退 0（仅未知旗标退 2），不进 pre-commit / check:all（同类先例 doctor.mjs / gates-which.mjs）。某源读不到点名「没读到」而非折成 0 条。口径见 docs/guides/dev-next.md 与 tests/dev-next.test.ts。"
+    },
     "doctor-deps.mjs": {
       "what": "诊断零件（体检项），由 pnpm doctor* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
