@@ -297,7 +297,13 @@ export default defineConfig({
   workers: resolveE2eWorkers(process.env),
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: [["list"]],
+  /* E2E 失败摘要（#6381）：oneshot-e2e 在失败时要让「哪个 spec 红了」可见 ——
+   * `COMFY_E2E_JSON_REPORT=1` 时多写一份 machine-readable results.json（本地默认
+   * 仍只有 list，不额外产文件）。摘要脚本读它并转成 check-run 注解。 */
+  reporter:
+    process.env.COMFY_E2E_JSON_REPORT === "1"
+      ? [["list"], ["json", { outputFile: "test-results/results.json" }]]
+      : [["list"]],
   timeout: 60_000,
   use: {
     baseURL: appOrigin,

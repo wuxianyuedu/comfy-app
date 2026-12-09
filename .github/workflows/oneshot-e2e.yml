@@ -24,6 +24,10 @@ on:
         description: 要跑 E2E 的那一笔 sha（留空 = 默认分支 HEAD）
         required: false
         default: ""
+      spec:
+        description: 只跑某个 spec（如 e2e/runtime-budget.spec.ts；留空 = 全量）
+        required: false
+        default: ""
 
 concurrency:
   group: oneshot-e2e
@@ -38,7 +42,7 @@ env:
 jobs:
   oneshot-e2e:
     runs-on: ubuntu-26.04
-    # 四格预算之和（20 + 30 + 20 + 45）量级之上的整数档。
+    # 五格预算之和（20 + 30 + 30 + 20 + 45）量级之上的整数档。
     timeout-minutes: 120
     steps:
       - name: 检出（按派发那笔 sha）
@@ -87,4 +91,23 @@ jobs:
         timeout-minutes: 45
         env:
           COMFY_E2E_SERVER: "start"
+          # 只跑一个 spec（#6381）：留空 = 全量；值按位置参数透传，不拼 shell。
+          COMFY_E2E_SPEC: ${{ inputs.spec }}
+          # 失败时写 machine-readable 报告，供下一步转成 check-run 注解。
+          COMFY_E2E_JSON_REPORT: "1"
         run: node scripts/e2e/e2e-run.mjs
+
+      - name: 失败用例摘要（失败 spec → check-run 注解，ISSUE #6381）
+        if: failure()
+        env:
+          COMFY_E2E_RESULTS_JSON: test-results/results.json
+        run: node scripts/e2e/summarize-playwright-failures.mjs
+
+      - name: 上传 Playwright 失败产物（report / trace / error-context）
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
