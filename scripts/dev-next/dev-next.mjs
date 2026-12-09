@@ -182,10 +182,16 @@ export function parseRoadmapPhases(text) {
 }
 
 /** 工单优先级的排序键：P0<P1<P2<P3<空值，同级按号倒序。 */
+/**
+ * @param {string} priority
+ * @returns {number}
+ */
 function issueRank(priority) {
   const p = String(priority || "").toUpperCase();
+  /** @type {Record<string, number>} */
   const order = { P0: 0, P1: 1, P2: 2, P3: 3 };
-  return p in order ? order[p] : 9;
+  const rank = order[p];
+  return rank === undefined ? 9 : rank;
 }
 
 /**
@@ -194,11 +200,12 @@ function issueRank(priority) {
  * 纯函数，交进来的是文本：解析失败 / 结构不对 ⇒ 抛错，由调用方落「没读到」（不折成 0 条）。
  *
  * @param {string} jsonText
- * @returns {Array<{ number: number, title: string, priority: string }>}
+ * @returns {Item[]}
  */
 export function parseOpenIssues(jsonText) {
   const parsed = JSON.parse(jsonText);
-  const list = Array.isArray(parsed.data) ? parsed.data : [];
+  /** @type {Array<{ number?: unknown, title?: unknown, priority?: unknown }>} */
+  const list = Array.isArray(parsed?.data) ? parsed.data : [];
   const rows = list
     .map((it) => ({
       number: Number(it.number),
