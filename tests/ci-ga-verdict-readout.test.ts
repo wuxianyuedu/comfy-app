@@ -33,6 +33,7 @@ import {
   readCallbackStatus,
   snOfTargetUrl,
   STATUS_PREFIX,
+  unverifiedStatus,
   verdictFromStatus,
 } from "../scripts/ci/ci-ga-verdict-readout.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
@@ -1249,7 +1250,11 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(polls).toBe(3);
     const all = lines.join("\n");
     expect(all).toContain("未终态");
-    expect(all).not.toContain("认不出归属");
+    /* 前两眼 `state=pending`：`unverified` 要「已终态」才成立，这两眼**不念**认不出。
+     * 第三眼 GA 把 `success` 送到了，`unverified` 成立（归属仍读不到），但绿要放行 ——
+     * 这一档的结论行因此是「⇒ 绿」，不是「认不出归属」的收工话术。 */
+    expect(all).toContain("⇒ 绿");
+    expect(all).not.toContain("没有可判的结论");
   });
 
   it("终态 success + 认不出归属 ⇒ 仍判绿，不拿读不到的读权拦已到的结论", async () => {
@@ -1375,7 +1380,13 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
       payloadSha: MERGE_SHA,
     });
     expect(status.unverified).toBe(true);
-    expect(verdictFromStatus(status)).toBe(1);
+    /* #6422 起 `state` 在这一档是空串（读数不带别人的结论），原始终态另放 `rawState`
+     * —— 判「跑完了没有」仍读它，但**折红不再走这里**：认不出归属的执行者
+     * （`unverifiedStatus`）把它折成 `NO_FACT`，`verdictFromStatus` 只看 `state`。 */
+    expect(status.state).toBe("");
+    expect(status.rawState).toBe("error");
+    expect(unverifiedStatus(status)).toBe(true);
+    expect(verdictFromStatus(status)).toBe(2);
   });
 
   it("本跑那笔报出终态、但这一笔压根没问过平台 ⇒ 照旧入账（证据不全不作恶）", () => {
@@ -1408,6 +1419,121 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch(envelope("pending")),
       run: emptyAnswer,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const machine = lines.filter((line) => line.trim().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(machine[0]).toContain('"code":2');
+  });
+});
+
+describe("「认不出归属」那一档的读数不带别人的终态（#6422 现场）", () => {
+  /* 现场：PR #6424 连跑三跑（`cnb-fk3-1k9d43jqo` / `cnb-q2s-1k9d4jr0g` /
+   * `cnb-lld-1k9d590it`），三跑的 `stage-0` 日志都是同一个矛盾形状：
+   *
+   *     [ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）
+   *     [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 4m / 预算 70m）
+   *     [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）
+   *
+   * 上一行那个 `error` 读起来像「本跑判了红、只是没认出来」，而下一行刚说过「认不出
+   * 就不是本跑的结论」。两句话打架的成因是读数层：`readCallbackStatus` 在
+   * `unverified` 成立时仍然把**入账那一条**的 `state` 原样带出去，而这一档在判定上
+   * 等于「没判过」（退码 2，走 `verdictFromStatus` 那一个出处）。
+   *
+   * 退码一个字没改：这一组只钉**读数**，不钉判定。 */
+  const MERGE_SHA = "62d2828ca93c5bd6ef825e37bb55c6d002a30a3c";
+  const OTHER_SHA = "22c9e2f1941a4574cea93836be31f91abd6b23ba";
+  const snOf = (n: number) => `cnb-cb-${n}`;
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    context: CTX,
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+    updated_at: "2026-12-09T10:27:04Z",
+    ...over,
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 平台令牌读不到历史：两环都 403（`status !== 0` ⇒ 脚本回空串）。 */
+  const denied = () => ({ error: null, status: 1, stderr: "403", stdout: "" });
+
+  it("认不出 ⇒ 读数里没有 state，退码仍是 2", () => {
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [row(1)] },
+      { sha: MERGE_SHA },
+      new Map(),
+      { ownersRead: true, ownersUnanswered: new Set([snOf(1)]), payloadSha: MERGE_SHA },
+    );
+    expect(status.unverified).toBe(true);
+    /* 结论那一位（`state`）在这一档必须是空的：认不出 ⇒ 没有可折的结论。 */
+    expect(status.state).toBe("");
+    expect(verdictFromStatus(status)).toBe(2);
+  });
+
+  it("认得出 ⇒ state 照旧带出来（这一档一个字没改）", () => {
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [row(1)] },
+      { sha: MERGE_SHA },
+      new Map([[snOf(1), MERGE_SHA]]),
+      { ownersRead: true, payloadSha: MERGE_SHA },
+    );
+    expect(status.unverified).toBe(false);
+    expect(status.state).toBe("error");
+    expect(verdictFromStatus(status)).toBe(1);
+  });
+
+  it("主流程：认不出归属时结论行不再念 state，也不许把线上那一形读成「⇒ 红」", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6424", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ sha: MERGE_SHA, statuses: [row(1)] }),
+      run: denied,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    /* 读数自洽：结论行说「认不出」，就不该同时摆出一个别人的终态。 */
+    expect(all).toContain("没有可判的结论");
+    expect(all).not.toContain("state=error ⇒ 还没判完");
+    expect(all).not.toContain("⇒ 红");
+    expect(all).toContain("认不出归属");
+  });
+
+  it("别人的那笔已终态、本跑的还没到 ⇒ 不把别人的 error 念成本跑在读的那一笔", async () => {
+    /* 这一形是 #6422 的**同族**：平台那份 statuses 集合里躺着别人的一笔 `error`。
+     * 归户认得出它绑的是别人的 sha（`others`），于是本跑「一笔都没有」——
+     * 只能退 2，且读数里不许出现别人那个 `error ⇒ 红`。 */
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6424", "--repo", "moon-read/comfy-app-t3"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ sha: MERGE_SHA, statuses: [row(1)] }),
+      run: (_cmd: string, args: string[]) => ({
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: { data: args.includes("--sn") ? [{ sha: OTHER_SHA, sn: snOf(1) }] : [] },
+        }),
+      }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("不是本跑的");
+    expect(all).not.toContain("⇒ 红");
+    expect(all).not.toContain("错误日志怎么取");
+  });
+
+  it("--json 仍只给一行机器读数（这一档不掺散文）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6424", "--repo", "moon-read/comfy-app-t3", "--json", "--skip-evidence"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ sha: MERGE_SHA, statuses: [row(1)] }),
+      run: denied,
       log: (line) => lines.push(line),
     });
     expect(code).toBe(2);

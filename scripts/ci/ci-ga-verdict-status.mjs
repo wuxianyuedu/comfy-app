@@ -157,7 +157,7 @@ export function belongsToOtherRun(owner, run) {
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
  *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, rawState: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
   const data = field(payload, "data");
@@ -246,17 +246,42 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     );
   const mineKnown =
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
+  const unverified = unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false;
+  /* 「认不出」那一档的 `state` **不许借用别人的终态**（#6422 现场）：`unverified` 成立
+   * 意味着入账的这一笔归属不可判，而它此刻的终态是 `failure` / `error` 还是 `success`，
+   * 判定上**一律等于没判过**（退码 `2`）。此前的返回值把它的 `state` 原样带出去，于是
+   * 同一份日志上下两行打架：
+   *
+   *     [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 4m / 预算 70m）
+   *     [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）
+   *
+   * 上一行那个 `error` 读者只会读成「本跑判了红，只是没认出来」—— 而它其实**不是**
+   * 结论（认不出 ⇒ 不入账，与「没有」同档）。第三跑那次的 `error` 甚至可能属于平台上
+   * 另一笔回调。所以这一档把 `state` 折成空串：读数里没有结论，话术由
+   * `unverifiedLines()` 单独说清。退码一个字不改（仍走 `verdictFromStatus` 的 `2`）。 */
+  const rawState =
+    latest === undefined
+      ? ""
+      : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase();
+  /* 「认不出」那一档的 `state` **不带别人的终态**（#6422 现场）：`unverified` 成立时
+   * 入账那一条的归属不可判，它此刻的终态是 `failure` / `error` 还是 `success`，在
+   * 「折成三态」这件事上**一律等于没判过**。此前把它的 `state` 原样带出去，于是同一
+   * 份日志上下两行打架：上一行 `state=error ⇒ 还没判完`，下一行 `本跑那一笔认不出
+   * 归属`。原始终态另放 `rawState`：「跑完了没有 / 送的是不是绿」仍要它（未终态继续
+   * 等、绿放行，见 {@link ../../ci-ga-verdict-readout.mjs} 的 `unverifiedStatus`）。 */
+  const state = unverified ? "" : rawState;
   return {
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     others,
     present: latest !== undefined,
     sha: latestSn === "" ? "" : (owners.get(latestSn) ?? ""),
     sn: latestSn,
-    unverified: unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false,
-    state:
-      latest === undefined
-        ? ""
-        : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    unverified,
+    /* 已入账那一条的**原始**终态。「这一笔跑完了没有 / 它送的是不是绿」仍然要它：
+     * 未终态那一档要继续等、绿要放行（#6372 第四跑）。`state` 才是「折成三态」的
+     * 那一份读数，判据仍走 `verdictFromStatus` 那一个出处。 */
+    rawState,
+    state,
     updatedAt:
       latest === undefined
         ? ""

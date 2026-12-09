@@ -195,14 +195,17 @@ export function onlyOthersRun(status) {
  * 红仍然算（`failure` / `error`）：把别人的红折成本跑的红是拿别人的失败拦合，
  * 那一半的理由一个字没变。
  *
- * @param {{unverified?: boolean, state?: string}} status 本族读数
+ * @param {{unverified?: boolean, state?: string, rawState?: string}} status 本族读数
  * @returns {boolean} true ⇒ 本跑那一笔已跑完、且折出来的不是绿，却认不出归属
  */
 export function unverifiedStatus(status) {
   if (status.unverified !== true) {
     return false;
   }
-  const state = String(status.state ?? "").toLowerCase();
+  /* 读**已入账那一条的原始终态**，不是 `status.state`（#6422 现场）：判「跑完了没有」
+   * 需要真实终态，而 `state` 在 `unverified` 成立时已被读数层折成空串（认不出 ⇒ 没有
+   * 可折的结论）。两件事各用各的字段，谁也不顶替谁。 */
+  const state = String(status.rawState ?? status.state ?? "").toLowerCase();
   /* 终态集合与 {@link verdictFromStatus} 同源（它才是三态那一个出处），这里只问
    * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。
    * 绿再单独放行：它是「结论到了」，归属读不出来不该盖住它。 */
@@ -220,7 +223,7 @@ export function unverifiedStatus(status) {
  * 空串），照抄那一形由用例直接喂 `{ present, others }` 读第四档 —— 所以形状里带上
  * `others`，别收窄成 `{present, state}`：那会把「第四档读什么」挡在类型面之外。
  *
- * @param {{present: boolean, state: string, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
+ * @param {{present: boolean, state: string, rawState?: string, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
  * @returns {number} 0 绿 / 1 红 / 2 还没判完或没判过
  */
 export function verdictFromStatus(status) {
@@ -232,6 +235,13 @@ export function verdictFromStatus(status) {
   }
   if (RED_STATES.has(status.state)) {
     return CODE.FAIL;
+  }
+  /* 「认不出归属」那一档（`unverified`）：读数层把 `state` 折成空串（不带别人的结论，
+   * #6422），但**绿要放行** —— 「结论送到了」这件事不该被「查不到这条 status 属于
+   * 哪一跑」盖住。红一律不走这里：它由 {@link unverifiedStatus} 折成 `NO_FACT`
+   * （别人的红不许拦本 PR 的合）。所以这一档只读 `rawState` 里的绿词。 */
+  if (status.unverified === true && GREEN_STATES.has(String(status.rawState ?? ""))) {
+    return CODE.OK;
   }
   return CODE.NO_FACT;
 }
@@ -627,9 +637,17 @@ export async function main(io = {}) {
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
-      const line = status.present
-        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
-        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
+      /* 「认不出归属」那一档的**结论行**（#6422 现场）：`state` 在这一档已被
+       * `readCallbackStatus` 折成空串（认不出 ⇒ 读数里没有结论），于是这里不能再用
+       * 通用那句 `state=（空）⇒ 还没判完` —— 那会把「我没读权」念成「GA 还没送回」。
+       * 结论行只念一句「没有可判的结论」，`unverifiedLines()` 紧接着说清是哪种没判过。 */
+      const line =
+        status.unverified && code !== CODE.OK
+          ? `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
+            `${status.others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
+          : status.present
+            ? `[ga-readout] ${STATUS_PREFIX}：state=${status.rawState || status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
+            : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
       if (code === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
          * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。
@@ -686,10 +704,11 @@ export async function main(io = {}) {
      * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：70m 预算下这条每 10s
      * 打一行、同文重复 ⇒ 读的人看不到自己在预算的哪一段，只能数行数；
      * 行数也不是答案——每一步的间隔不同（含失败退避那一支）。 */
-    const waiting =
-      status.state === ""
+    const waiting = status.unverified
+      ? "本跑那一笔认不出归属（读不出来 ≠ 它是本跑的），继续等能认得出的那一笔"
+      : (status.rawState ?? status.state) === ""
         ? "回调 build 已建档、尚未跑到结论判定（排队/启动中）"
-        : `state=${status.state}`;
+        : `state=${status.rawState}`;
     log(
       `[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态，${waitedLabel(now(), deadline, budgetMs)}），继续等`,
     );
