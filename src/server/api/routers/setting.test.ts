@@ -275,13 +275,24 @@ describe("setting.get", () => {
 describe("setting.objectInfoCacheStatus / objectInfoCacheClass", () => {
   it("概览回三层统计，不掺完整 def（避免下发全量 object_info）", async () => {
     const res = await createCaller(makeCtx()).objectInfoCacheStatus();
-    expect(res.disk).toMatchObject({
-      baseline: { classCount: expect.any(Number), meta: expect.any(Object) },
-      local: { classCount: expect.any(Number), updatedAt: expect.any(Number) },
-      merged: { classCount: expect.any(Number) },
-      classes: expect.any(Array),
-    });
-    expect(res.memory).toMatchObject({ full: expect.any(Object), inflight: expect.any(Boolean) });
+    expect(typeof res.disk.baseline.classCount).toBe("number");
+    expect(typeof res.disk.baseline.meta.generatedAt).toBe("number");
+    expect(typeof res.disk.local.classCount).toBe("number");
+    expect(typeof res.disk.local.updatedAt).toBe("number");
+    expect(typeof res.disk.merged.classCount).toBe("number");
+    expect(Array.isArray(res.disk.classes)).toBe(true);
+    expect(typeof res.memory.full.classCount).toBe("number");
+    expect(typeof res.memory.inflight).toBe("boolean");
+    /* 类清单只带元信息，不下发完整 def。 */
+    for (const item of res.disk.classes) {
+      expect(Object.keys(item).sort()).toEqual([
+        "at",
+        "comboFieldCount",
+        "name",
+        "pythonModule",
+        "source",
+      ]);
+    }
   });
 
   it("按类读定义：查不到的类回 null", async () => {
