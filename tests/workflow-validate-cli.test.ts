@@ -244,6 +244,55 @@ describe("在线节点类存在性（#5428）", () => {
     ]);
   });
 
+  it("缺失节点类给出最接近的已注册类，但仍然保持 NODE_CLASS_MISSING", () => {
+    const workflow = raw({
+      nodes: [{ id: 1, type: "KSamper", inputs: [], outputs: [] }],
+      links: [],
+    });
+    const issues = checkNodeClasses(
+      workflow,
+      new Set(["LoadImage", "KSampler", "SaveImage"]),
+      uiOnly,
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.code).toBe("NODE_CLASS_MISSING");
+    expect(issues[0]?.suggestions?.[0]).toBe("KSampler");
+    expect(issues[0]?.message).toContain("最接近：KSampler");
+    expect(issues[0]?.message).not.toContain("自动");
+  });
+
+  it("没有足够相近的候选时不编造建议", () => {
+    const workflow = raw({
+      nodes: [{ id: 1, type: "CompletelyUnrelatedNode", inputs: [], outputs: [] }],
+      links: [],
+    });
+    const issues = checkNodeClasses(workflow, new Set(["KSampler", "LoadImage"]), uiOnly);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.suggestions).toBeUndefined();
+    expect(issues[0]?.message).not.toContain("最接近");
+  });
+
+  it("候选按相近度排序、最多返回三条", () => {
+    const workflow = raw({
+      nodes: [{ id: 1, type: "KSamper", inputs: [], outputs: [] }],
+      links: [],
+    });
+    const issues = checkNodeClasses(
+      workflow,
+      new Set([
+        "KSampler",
+        "KSamplerAdvanced",
+        "KSamplerSimple",
+        "KSample",
+        "KSamplerX",
+        "LoadImage",
+      ]),
+      uiOnly,
+    );
+    expect(issues[0]?.suggestions).toHaveLength(3);
+    expect(issues[0]?.suggestions?.[0]).toBe("KSampler");
+  });
+
   it("子图里的节点类型一起扫，不漏执行期会校验的那部分", () => {
     const workflow = raw({
       nodes: [{ id: 1, type: "LoadImage", inputs: [], outputs: [] }],
