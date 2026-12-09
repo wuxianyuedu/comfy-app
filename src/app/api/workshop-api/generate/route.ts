@@ -20,9 +20,6 @@ import { unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function POST(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {

@@ -9,11 +9,23 @@ import { filmShotRepository, taskRepository } from "~/lib/core/repository";
 import { asRecord } from "~/lib/is-record";
 import { errorText } from "~/lib/error-message";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
+import { sleep } from "~/lib/with-timeout";
 import { appendFilmLog } from "./film-log";
 import { shouldRetryTts } from "./voice-track";
 
 /** 逐镜音频同步消费的最小镜头形状（ISSUE #5320）：导出后随 `syncShotAudio` 的签名进 API 文档。 */
 export type ShotWithParams = { id: string; params: unknown };
+
+/** 一次「确保音频任务就绪」的读数（ISSUE #6262）：产物 / 任务 / 失败原因三选一。 */
+export type EnsureShotAudioResult = {
+  audioPath: string;
+  error: string;
+  taskId: string;
+};
+
+/** 口型通道前置等音频的上限 / 间隔：TTS 是短任务，5 分钟足够；超时按失败降级。 */
+const AUDIO_WAIT_TIMEOUT_MS = 5 * 60_000;
+const AUDIO_WAIT_INTERVAL_MS = 2000;
 
 function isResultImages(v: unknown): v is Array<{ localPath?: string; mediaType?: unknown }> {
   return Array.isArray(v);
@@ -25,18 +37,19 @@ export async function ensureShotAudio(
   filmId: string,
   shotId: string,
   params: unknown,
-): Promise<void> {
+): Promise<EnsureShotAudioResult> {
+  const empty = { audioPath: "", error: "", taskId: "" };
   const rec = asRecord(params) ?? {};
   const workflowId = typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "";
   const values = asRecord(rec.ttsParams);
   if (workflowId === "" || values === null) {
-    return;
+    return empty;
   }
   if (typeof rec.audioPath === "string" && rec.audioPath !== "") {
-    return;
+    return { ...empty, audioPath: rec.audioPath };
   }
   if (typeof rec.audioTaskId === "string" && rec.audioTaskId !== "") {
-    return;
+    return { ...empty, taskId: rec.audioTaskId };
   }
   const attempts =
     typeof rec.audioAttempts === "number" && Number.isFinite(rec.audioAttempts)
@@ -44,7 +57,7 @@ export async function ensureShotAudio(
       : 0;
   const lastError = typeof rec.audioError === "string" ? rec.audioError : "";
   if (attempts > 0 && !shouldRetryTts(attempts - 1, lastError)) {
-    return;
+    return { ...empty, error: lastError || "对白音轨重试次数已用尽" };
   }
   try {
     const { taskId } = await createWorkflowRunTask({ userId, workflowId, values });
@@ -53,6 +66,7 @@ export async function ensureShotAudio(
       audioTaskId: taskId,
     });
     await appendFilmLog(filmId, "info", `镜头对白音轨已排队：${taskId}`);
+    return { ...empty, taskId };
   } catch (error: unknown) {
     const message = errorText(error, "TTS 任务创建失败");
     await filmShotRepository.patchParams(shotId, {
@@ -60,7 +74,79 @@ export async function ensureShotAudio(
       audioError: message,
     });
     await appendFilmLog(filmId, "warn", `镜头对白音轨创建失败：${message}`);
+    return { ...empty, error: message };
   }
+}
+
+/**
+ * 口型通道前置（ISSUE #6262）：等该镜对白音轨真的落盘再提交视频。
+ *
+ * 为什么必须串行等：口型工作流的 `{{audio}}` 只能填已经上传到 ComfyUI input 的
+ * 文件名；「先起视频、后起 TTS」的既有顺序拿不到音频，只能回落 i2v。这里只在
+ * **配了口型工作流**的影片里走这条前置，TTS 失败 / 超时**不阻断视频**——返回
+ * 失败原因，由调用方记一条可见回落提示后照常走图生视频。
+ */
+export async function prepareShotAudio(input: {
+  filmId: string;
+  params: unknown;
+  shotId: string;
+  userId: string;
+}): Promise<{ audioPath: string; error: string }> {
+  const rec = asRecord(input.params) ?? {};
+  if (typeof rec.audioPath === "string" && rec.audioPath !== "") {
+    return { audioPath: rec.audioPath, error: "" };
+  }
+  const started = await ensureShotAudio(input.userId, input.filmId, input.shotId, input.params);
+  if (started.audioPath !== "") {
+    return { audioPath: started.audioPath, error: "" };
+  }
+  if (started.taskId === "") {
+    return { audioPath: "", error: started.error };
+  }
+  const deadline = Date.now() + AUDIO_WAIT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    /* 轮询任务行而不是订阅进程内事件：执行器可能在 host 进程（P3 §5 ADR §14 D1），
+     * 库行是两宿主共同的收口源（与 `syncShotAudio` / 首帧等候同口径）。 */
+    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：每次都要拿到最新任务状态
+    const rows = await taskRepository.findExecutionProgressMany([started.taskId]);
+    const task = rows.find((row) => row.id === started.taskId);
+    if (task?.status === "SUCCEEDED") {
+      const outputs = isResultImages(task.resultImages) ? task.resultImages : [];
+      const audio = outputs.find((item) => item.mediaType === "audio") ?? outputs[0];
+      const localPath = typeof audio?.localPath === "string" ? audio.localPath : "";
+      if (localPath === "") {
+        const error = "TTS 任务成功但没有产物";
+        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：终态读数落库后再返回
+        await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
+        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：同一失败原因的可见留痕
+        await appendFilmLog(input.filmId, "warn", `镜头对白音轨${error}`);
+        return { audioPath: "", error };
+      }
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：先写回产物再返回路径
+      await filmShotRepository.patchParams(input.shotId, { audioPath: localPath });
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：成功留痕与写回同一格
+      await appendFilmLog(
+        input.filmId,
+        "success",
+        `镜头对白音轨已就绪（口型通道前置）：${localPath}`,
+      );
+      return { audioPath: localPath, error: "" };
+    }
+    if (task?.status === "FAILED" || task?.status === "CANCELLED") {
+      const error = "TTS 任务失败";
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：清任务 id 后再返回失败
+      await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：失败原因的可见留痕
+      await appendFilmLog(input.filmId, "warn", `镜头对白音轨失败，本镜回落图生视频：${error}`);
+      return { audioPath: "", error };
+    }
+    // oxlint-disable-next-line no-await-in-loop -- 轮询间隔：任务未到终态，等下一拍再看
+    await sleep(AUDIO_WAIT_INTERVAL_MS);
+  }
+  const error = "等待对白音轨超时";
+  await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
+  await appendFilmLog(input.filmId, "warn", `镜头对白音轨${error}，本镜回落图生视频`);
+  return { audioPath: "", error };
 }
 
 /**

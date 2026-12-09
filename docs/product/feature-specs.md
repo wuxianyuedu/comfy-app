@@ -1036,6 +1036,39 @@
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
+#### FR-WF-27 工作流历史版本与还原（ISSUE #6355）
+
+- 状态：已上线（ISSUE #6355）。
+- 需求：磁盘工作流点「同步」= 用磁盘最新内容**单向覆盖**库里的那一份（在线工作流
+  「从 JSON 更新」同理），覆盖之后上一版没有任何地方留着 —— 用户在 ComfyUI 里改坏了
+  文件、或同步完才发现新版本跑不通时没有回头路。要求：覆盖前自动留底，并且能还原回
+  之前的版本。
+- 行为与验收：
+  1. **覆盖前留一份**：`workflow.resync` 与 `workflow.updateFromJson` 在写库之前把
+     「即将被顶掉的那一版」存进 `workflowTemplateVersion`（RAW 原件逐字 + `positions`
+     + `paramMap` + `workflowIO` + `sourceChecksum` + `sourceMtime` + `taskType`），
+     `reason` 记下是哪个动作顶掉它的（`resync` / `update-json` / `restore`）；
+     快照与主表写入在**同一个事务**里，不留「新版进去了、旧版没留住」的半态。
+     没有 RAW 原件的行不留快照（顶掉它不丢任何东西，也不占上限名额）。
+  2. **上限与裁剪**：每条工作流最多 20 份（`WORKFLOW_VERSION_LIMIT`），**写入时**裁剪，
+     库体积不随使用时长膨胀。
+  3. **详情「历史版本」页签**：逐条列出「同步前的版本 · N 个节点 · 3 小时前」，给「还原」
+     与「删掉这一版」两个动作；没有历史版本时给空态说明「什么动作会产生版本」，
+     不笼统说「没有」。
+  4. **还原 = 整行还回去**：RAW、布局坐标、对外参数连线、对外 IO 编辑、校验和与 mtime
+     一并回填（只回 RAW 会让连线指向已不存在的端口，也会让界面挂一个假的「磁盘有更新」
+     标记）；还原**之前**先把当前版存成一份 `reason=restore` 的快照，所以还原本身可撤销。
+  5. **边界**：删历史版本不动工作流本身；删工作流带着它的历史一起走（FK cascade）；
+     版本读 / 还原 / 删除按 `userId` 鉴权，别人的版本读不到也还不了。
+- 落点：`src/server/db/schema-workflow.ts`（`workflowTemplateVersion`）、
+  `drizzle/0021_workflow_template_version.sql`、
+  `src/lib/core/repository-workflow-template-version.ts`（快照 / 裁剪 / 清单）、
+  `src/lib/workflow/workflow-version.ts`（词表 / 上限 / 摘要纯逻辑）、
+  `src/server/api/routers/workflow-mutations.ts`（两处覆盖前快照）、
+  `src/server/api/routers/workflow-versions.ts`（`versions` / `restoreVersion` /
+  `deleteVersion`）、`src/components/studio/workflow-library/hooks/use-workflow-versions.ts`、
+  `src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx`
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
@@ -1829,9 +1862,12 @@
   库内补完映射后切回本页时自动重取工作流清单，候选无需刷新页面即可恢复。
   点叶子一次回填用途 / 模式 / 模型三态，树的分组节点保留「N 模型」与「N 生成中」
   读数。搜索 / 收藏 / 最近使用（#5717）：树上方即时搜索模型名 / 来源（中英文）/
-  用途，命中路径自动展开；当前选中模型可一键收藏，收藏与最近使用各成**置顶
-  分组**（收藏优先、互不重复），最近使用按真实选择更新并可一键清除；两者
-  本地持久化，不改候选协议。
+  用途，命中路径自动展开（搜索始终落在完整树上，与当前页签无关）；当前选中模型
+  可一键收藏；最近使用按真实选择更新，收藏与最近使用**各有独立页签**
+  （#6361：「模型 / 最近使用 / 收藏」，见左栏顶部三枚 chip，页签带模型数），
+  两块条目**互斥**且不再出现在完整树里 —— 同一模型在页面上只有一个入口；
+  最近使用页签内可一键清除，空页签给各自的引导文案；三块偏好（页签 / 布局 /
+  最近使用与收藏清单）均本地持久化，不改候选协议。
   读数。计数按语义分开（#5712）：用途 / 模式 / 模型组数**不同模型名**——同一
   模型的磁盘 / 官方 / 云端来源副本只算一个模型；来源组数来源变体（磁盘 / 官方 /
   云端 = 去重后的工作流数，远端 / 本地 = 去重后的模型数），行上带「模型 / 工作流」
@@ -2486,17 +2522,22 @@
 
 #### FR-QA-05 生视频质量口径
 
-- 状态：质检判据 / 返修队列 / 生视频后独立审批停点已上线（ISSUE #5504）；片段级人审能否掉一条仍未实现。
+- 状态：质检判据 / 返修队列 / 生视频后独立审批停点已上线（ISSUE #5504）；片段级人审能否掉一条仍未实现；口型通道与「口型与对白」质检项已接入（ISSUE #6262）。
 - 返修出口与 FR-QA-10 硬一致性门禁共用（`src/lib/workshop/qc-report.ts` 的 `groupQcReports`）。
-- 需求：片段首帧即关键帧、时长与分镜一致、片段级可重试可审批。
+- 需求：片段首帧即关键帧、时长与分镜一致、片段级可重试可审批；有对白的镜头嘴部运动由对白音轨驱动，而不是后期贴音。
 - 行为与验收：① 首帧确实是 `Shot.imageUrl`（是图生视频，不是文生视频另起一张）；
   ② `clipStatus` 有终态、失败可单独重跑；③ 片段时长与分镜设定一致（差一个数量级 = 参数没传进工作流）；
   ④ 合成前所有镜头 `clipUrl` 非空；⑤ 片段级审批（人能否掉一条片段）⇒ 当前未实现；
-  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差）按阈值判，
+  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差 / 口型与对白）按阈值判，
   外部评测读数写入 `Shot.videoQC`，本仓只收口阈值、不做视频解码或模型推理；
   ⑦ 缺读数落「没量到」——既不冒充通过、也不判失败，给人补评测的可见出口；
   ⑧ 失败项进返修队列并阻断「去合成」，只有达标（没量到不阻断）才放行；
-  ⑨ 生视频后有独立停点（`render_videos`→`video`），与成片合成（`render_film`→`render`）分开。
+  ⑨ 生视频后有独立停点（`render_videos`→`video`），与成片合成（`render_film`→`render`）分开；
+  ⑩ **口型通道**：镜头有 `audioUrl` 且配置了 `lipSyncWorkflow` 时，工坊 MCP 与自主 run 的逐镜
+  生成都走口型通道（`Shot.videoVia=lipSync`，任务可追到 `{{audio}}` 音频）；缺对白或未配工作流
+  回落图生视频，并在 `Shot.lipSyncNotice` / 影片日志里给出可见提示，不阻断后续阶段。
+  逐镜可用 `useLipSync:false` 单独关掉；「口型与对白」只在带对白的镜头上要求读数，
+  缺评测分落「没量到」。
 
 #### FR-QA-06 合成质量口径
 

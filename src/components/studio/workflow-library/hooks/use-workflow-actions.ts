@@ -288,6 +288,23 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const toast = useToast();
+
+  /** 一次「库里那一行被改写」之后要作废的客户端缓存（ISSUE #6354）。
+   *
+   *  `detail` 是详情面板的数据源、`detailFull` 是带服务端富化 IO 的那一份（预览
+   *  表单读它）、`list` 是所有按行数据派生的角标与对比页签目标的来源 —— 漏掉
+   *  `list`，本地 rows 就还是旧行，「磁盘当前内容（未同步）」会一直挂在盘上。
+   *  三处调用点（patchWorkflowIO / patchParamMap / resyncWorkflow）共用这一份，
+   *  别再各抄一遍（§12.12）。 */
+  const invalidateWorkflowCaches = useCallback(
+    async (id: string) => {
+      await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
+      await queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
+      await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
+    },
+    [trpc, queryClient],
+  );
+
   const [conflictDialog, setConflictDialog] = useState<LocalConflictDialogState | null>(null);
   /* 反馈通道适配：**成功静默**（这一批动作大多刷新列表即可见，
    * 再弹一句是噪声），失败走 toast（规范 16 §16.2.4.30）。 */
@@ -410,14 +427,12 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
       await runAsyncAction(
         async () => {
           await updateMut.mutateAsync({ id, paramMap });
-          await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
-          await queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
-          await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
+          await invalidateWorkflowCaches(id);
         },
         { report, failureText: "更新参数映射失败" },
       );
     },
-    [updateMut, trpc, queryClient, report],
+    [updateMut, invalidateWorkflowCaches, report],
   );
 
   /** 整体落库 workflowIO（详情预览里改 seed「控件后行为」等参数级配置）。
@@ -429,14 +444,12 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
       await runAsyncAction(
         async () => {
           await updateMut.mutateAsync({ id, workflowIO });
-          await queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
-          await queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
-          await queryClient.invalidateQueries(trpc.workflow.list.queryFilter());
+          await invalidateWorkflowCaches(id);
         },
         { report, failureText: "更新参数配置失败" },
       );
     },
-    [updateMut, trpc, queryClient, report],
+    [updateMut, invalidateWorkflowCaches, report],
   );
 
   /** 下载当前工作流 JSON —— 下载的是**这条工作流自己的原件**
@@ -526,6 +539,15 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                   broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；"),
                 );
               }
+              /* #6354：同步改的是**库里那一行**，所以列表行（`diskDirty` 由它派生）
+               * 与详情两份查询都必须作废 —— 只 `load()` 时本地 state 还是旧行，
+               * dirty 停在 true，对比页签的「磁盘当前内容（未同步）」目标与差异
+               * 一个字节都不动，用户看到的是「点了同步、对比却没刷新」。
+               *
+               * 详情缓存（服务端 30s TTL）另有入口侧清（mutation 里的
+               * `invalidateWorkflowDetailCache`），这里失效的是**客户端**那份
+               * react-query 缓存；两者缺一都是「同步完还是旧内容」（ISSUE #288）。 */
+              await invalidateWorkflowCaches(id);
               await load();
             }
             return true;
@@ -534,7 +556,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         );
       });
     },
-    [toast, load, runResync, resyncMut, report],
+    [toast, load, runResync, resyncMut, report, invalidateWorkflowCaches],
   );
 
   /** 在线行一键转本地编辑副本（#5341 + ISSUE #5659）：复制语义 —— 在线行原地不动。

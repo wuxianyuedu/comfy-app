@@ -1,32 +1,28 @@
 "use client";
 
-/** 文件级 JSON diff 的左右分栏视图（#6246）：左「当前文件」、右「对比文件」。 */
-import { useMemo } from "react";
+/**
+ * 文件级 JSON diff 的左右分栏视图（#6246）：左「当前文件」、右「对比文件」。
+ *
+ * 「仅差异 / 完整 JSON」两档（#6353）住在这里而不是再起一个组件：两档是**同一份
+ * hunk 的两个投影**（`mergeWorkflowFileFullRows` 只是把被折叠的上下文补回来），
+ * 差异取数在纯函数里，渲染也共用这套行样式 —— 起第二个组件等于把行样式抄两遍。
+ */
+import { useMemo, useState } from "react";
+import { Columns2, ListTree } from "lucide-react";
 
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
+import { SelectChip } from "~/components/ui/select-chip";
 import {
+  mergeWorkflowFileFullRows,
   splitWorkflowFileHunks,
   type WorkflowFileDiff,
-  type WorkflowFileDiffNodeRef,
+  type WorkflowFileDiffView,
   type WorkflowFileSplitRow,
 } from "~/lib/workflow/workflow-file-diff";
-import { inlineTextDiff, type TextInlineDiffPart } from "~/lib/workflow/text-line-diff";
 import { clampText } from "~/lib/text-clamp";
 
-/** 单行超过这个长度就折叠：JSON 里的一整段 markdown / prompt 会把两栏一起撑爆。 */
-const MAX_LINE_CHARS = 260;
-
-function ownerLabel(nodes: Array<WorkflowFileDiffNodeRef>, section?: string): string {
-  if (nodes.length === 0) {
-    return section === undefined ? "顶层字段" : `顶层字段：${section}`;
-  }
-  return `节点：${nodes
-    .map((node) => {
-      const name = node.title ?? node.type ?? `节点 ${node.id}`;
-      return `${name} #${node.id}${node.type === undefined ? "" : ` · ${node.type}`}`;
-    })
-    .join("、")}`;
-}
+import { WorkflowFileDiffUnified } from "./WorkflowFileDiffUnified";
+import { diffOwnerLabel, InlineDiffByText, MAX_DIFF_LINE_CHARS } from "./WorkflowFileDiffShared";
 
 function splitCellClass(row: WorkflowFileSplitRow, side: "after" | "before"): string {
   if (row.kind === "context") {
@@ -52,47 +48,22 @@ function marker(row: WorkflowFileSplitRow, side: "after" | "before"): string {
   return row.kind === "removed" ? " " : "+";
 }
 
-function InlineParts({
-  parts,
-  side,
-}: {
-  parts: Array<TextInlineDiffPart>;
-  side: "after" | "before";
-}) {
-  return (
-    <>
-      {parts
-        .filter((part) => (side === "before" ? part.kind !== "added" : part.kind !== "removed"))
-        .map((part, index) => (
-          <span
-            className={
-              part.kind === "context"
-                ? ""
-                : side === "before"
-                  ? "bg-danger/20 text-danger-strong rounded-sm"
-                  : "bg-success/20 text-success-strong rounded-sm"
-            }
-            key={`${part.kind}-${String(index)}`}
-          >
-            {part.text}
-          </span>
-        ))}
-    </>
-  );
-}
-
 /** 一行两侧文本：改动行用词级差异标出真正变的词，普通行过长则折叠，避免整屏都是同一条长文。 */
 function LineContent({ row, side }: { row: WorkflowFileSplitRow; side: "after" | "before" }) {
   const text = side === "before" ? row.beforeText : row.afterText;
   if (row.kind === "changed") {
     return (
-      <InlineParts parts={inlineTextDiff(row.beforeText ?? "", row.afterText ?? "")} side={side} />
+      <InlineDiffByText
+        counterpart={side === "before" ? (row.afterText ?? "") : (row.beforeText ?? "")}
+        side={side}
+        text={side === "before" ? (row.beforeText ?? "") : (row.afterText ?? "")}
+      />
     );
   }
   if (text === null) {
     return null;
   }
-  return <>{clampText(text, { maxLength: MAX_LINE_CHARS })}</>;
+  return <>{clampText(text, { maxLength: MAX_DIFF_LINE_CHARS })}</>;
 }
 
 /**
@@ -106,6 +77,8 @@ export function WorkflowFileDiffSplit({
   compareLabel: string;
   fileDiff: WorkflowFileDiff;
 }) {
+  const [view, setView] = useState<WorkflowFileDiffView>("diff");
+  const [layout, setLayout] = useState<"split" | "unified">("split");
   const rows = useMemo(() => splitWorkflowFileHunks(fileDiff.hunks), [fileDiff.hunks]);
 
   if (fileDiff.identical) {
@@ -120,56 +93,116 @@ export function WorkflowFileDiffSplit({
     );
   }
 
+  const hunks = view === "full" ? mergeWorkflowFileFullRows(fileDiff.hunks, fileDiff) : rows;
+
   return (
-    <div
-      className="border-border-subtle bg-canvas-deep overflow-hidden rounded-md border"
-      data-testid="workflow-file-split"
-    >
-      <div className="border-border-subtle bg-canvas-base text-ink-muted text-2xs grid grid-cols-2 border-b leading-tight">
-        <p className="min-w-0 px-2 py-1">当前文件 · {fileDiff.beforeLines} 行</p>
-        <p className="border-border-subtle min-w-0 border-l px-2 py-1">
-          对比文件 · {compareLabel} · {fileDiff.afterLines} 行
-        </p>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div aria-label="差异视图" className="flex gap-1" role="radiogroup">
+          <SelectChip
+            onClick={() => {
+              setView("full");
+            }}
+            selected={view === "full"}
+            shape="compact"
+          >
+            完整 JSON
+          </SelectChip>
+          <SelectChip
+            onClick={() => {
+              setView("diff");
+            }}
+            selected={view === "diff"}
+            shape="compact"
+          >
+            仅差异
+          </SelectChip>
+        </div>
+        <div aria-label="排列方式" className="flex gap-1" role="radiogroup">
+          <SelectChip
+            onClick={() => {
+              setLayout("split");
+            }}
+            selected={layout === "split"}
+            shape="compact"
+          >
+            <Columns2 aria-hidden="true" data-icon="inline-start" size={12} />
+            左右对照
+          </SelectChip>
+          <SelectChip
+            onClick={() => {
+              setLayout("unified");
+            }}
+            selected={layout === "unified"}
+            shape="compact"
+          >
+            <ListTree aria-hidden="true" data-icon="inline-start" size={12} />
+            单栏
+          </SelectChip>
+        </div>
+        <span className="text-ink-fainter text-2xs ml-auto">
+          {view === "full"
+            ? `完整：${String(fileDiff.afterLines)} 行`
+            : `仅差异：${String(fileDiff.hunks.length)} 个 hunk`}
+        </span>
       </div>
-      <div
-        className={`${EMBEDDED_SCROLL_MAX_HEIGHT} text-2xs overflow-auto font-mono leading-tight`}
-      >
-        {rows.map((row, index) =>
-          row.kind === "hunk" ? (
-            <div
-              className="border-border-subtle bg-canvas-base text-ink-muted flex flex-wrap items-baseline gap-x-2 border-y px-2 py-0.5"
-              key={`hunk-${String(index)}`}
-            >
-              <span className="text-info-strong">{row.header}</span>
-              <span className="text-ink-faint">{ownerLabel(row.nodes ?? [], row.section)}</span>
-            </div>
-          ) : (
-            <div
-              className="grid min-h-[1.4em] grid-cols-[2.5rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)]"
-              key={`line-${String(index)}`}
-            >
-              <span className="text-ink-fainter px-1 text-right select-none">
-                {row.beforeLine ?? ""}
-              </span>
-              <span
-                className={`min-w-0 px-1 break-words whitespace-pre-wrap ${splitCellClass(row, "before")}`}
-              >
-                {marker(row, "before")}
-                <LineContent row={row} side="before" />
-              </span>
-              <span className="border-border-subtle text-ink-fainter border-l px-1 text-right select-none">
-                {row.afterLine ?? ""}
-              </span>
-              <span
-                className={`min-w-0 px-1 break-words whitespace-pre-wrap ${splitCellClass(row, "after")}`}
-              >
-                {marker(row, "after")}
-                <LineContent row={row} side="after" />
-              </span>
-            </div>
-          ),
-        )}
-      </div>
+      {layout === "unified" ? (
+        <WorkflowFileDiffUnified fileDiff={fileDiff} view={view} />
+      ) : (
+        <div
+          className="border-border-subtle bg-canvas-deep overflow-hidden rounded-md border"
+          data-testid="workflow-file-split"
+          data-view={view}
+        >
+          <div className="border-border-subtle bg-canvas-base text-ink-muted text-2xs grid grid-cols-2 border-b leading-tight">
+            <p className="min-w-0 px-2 py-1">当前文件 · {fileDiff.beforeLines} 行</p>
+            <p className="border-border-subtle min-w-0 border-l px-2 py-1">
+              对比文件 · {compareLabel} · {fileDiff.afterLines} 行
+            </p>
+          </div>
+          <div
+            className={`${EMBEDDED_SCROLL_MAX_HEIGHT} text-2xs overflow-auto font-mono leading-tight`}
+          >
+            {hunks.map((row, index) =>
+              row.kind === "hunk" ? (
+                <div
+                  className="border-border-subtle bg-canvas-base text-ink-muted flex flex-wrap items-baseline gap-x-2 border-y px-2 py-0.5"
+                  key={`hunk-${String(index)}`}
+                >
+                  <span className="text-info-strong">{row.header}</span>
+                  <span className="text-ink-faint">
+                    {diffOwnerLabel(row.nodes ?? [], row.section)}
+                  </span>
+                </div>
+              ) : (
+                <div
+                  className="grid min-h-[1.4em] grid-cols-[2.5rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)]"
+                  key={`line-${String(index)}`}
+                >
+                  <span className="text-ink-fainter px-1 text-right select-none">
+                    {row.beforeLine ?? ""}
+                  </span>
+                  <span
+                    className={`min-w-0 px-1 break-words whitespace-pre-wrap ${splitCellClass(row, "before")}`}
+                  >
+                    {marker(row, "before")}
+                    <LineContent row={row} side="before" />
+                  </span>
+                  <span className="border-border-subtle text-ink-fainter border-l px-1 text-right select-none">
+                    {row.afterLine ?? ""}
+                  </span>
+                  <span
+                    className={`min-w-0 px-1 break-words whitespace-pre-wrap ${splitCellClass(row, "after")}`}
+                  >
+                    {marker(row, "after")}
+                    <LineContent row={row} side="after" />
+                  </span>
+                </div>
+              ),
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

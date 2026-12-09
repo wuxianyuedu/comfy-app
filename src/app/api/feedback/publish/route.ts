@@ -29,7 +29,6 @@ import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
  * 由 `LOG_EXPORT_DIR` + 白名单形状拼出来，防止任意文件被读走或上传。
  */
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** 反馈包名：只认服务端 export 路由自造的 `feedback-<时刻>` 形状。 */

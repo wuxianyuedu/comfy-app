@@ -596,6 +596,9 @@ export type SubmitVideoInput = {
   prompt?: string;
   shotId: string;
   useFirstFrame?: boolean;
+  /** 逐镜口型通道开关（ISSUE #6262）：缺省 = 有对白音轨且配了口型工作流就走；
+   *  false = 本镜强制走常规图生视频（不喂音频）。 */
+  useLipSync?: boolean;
 };
 
 async function submitVideoImpl(id: string, input: SubmitVideoInput) {
@@ -617,18 +620,39 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
     if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
       imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
     }
+    /* 逐镜口型接线（ISSUE #6262）：有对白音轨时把音频真喂进口型通道；
+     * `useLipSync === false` 是逐镜关掉它的显式开关。 */
+    const hasAudio = shot.audioUrl !== undefined && shot.audioUrl !== "";
+    const audioDataUrl =
+      input.useLipSync === false || !hasAudio
+        ? undefined
+        : await resolveMediaDataUrl(String(shot.audioUrl));
     const r = await submitVideoViaComfyUI({
       prompt: input.prompt ?? shot.description,
       negative: input.negative ?? shot.negativePrompt,
       imageDataUrl,
+      audioDataUrl,
       sessionId: id,
     });
+    shot.videoVia = r.via;
+    if (input.useLipSync === false && hasAudio) {
+      shot.lipSyncNotice = "已手动关闭口型同步：本镜走图生视频，口型未由音频驱动。";
+    } else if (r.lipSyncFallback === undefined) {
+      delete shot.lipSyncNotice;
+    } else {
+      shot.lipSyncNotice = r.lipSyncFallback;
+    }
     if (r.url !== undefined && r.url !== "") {
       shot.clipUrl = r.url;
       shot.clipStatus = "done";
     }
     await repo.updateState(id, state, baseline);
-    return { url: r.url, channel: "comfyui" };
+    return {
+      url: r.url,
+      channel: "comfyui",
+      via: r.via,
+      ...(r.lipSyncFallback === undefined ? {} : { lipSyncFallback: r.lipSyncFallback }),
+    };
   }
   let imageDataUrl: string | undefined;
   if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
@@ -641,6 +665,14 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
     frames: input.frames,
     fps: input.fps,
   });
+  /* API 通道不接口型工作流（ISSUE #6262）：有对白时如实标记「未同步」，
+   * 不把图生视频的产物冒充成口型通道产物。 */
+  shot.videoVia = "i2v";
+  if (shot.audioUrl !== undefined && shot.audioUrl !== "") {
+    shot.lipSyncNotice = "API 视频通道不接口型工作流：本镜走图生视频，口型未同步。";
+  } else {
+    delete shot.lipSyncNotice;
+  }
   if (result.url !== undefined && result.url !== "") {
     shot.clipUrl = result.url;
     shot.clipStatus = "done";

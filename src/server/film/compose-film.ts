@@ -96,10 +96,14 @@ function wordTimingsOfParams(params: unknown): Array<WordTiming> | null {
 // ── 回写：成片合成完成 → 统一项目逐镜 clip + 完成状态（Phase 5 / §6.3 + §7）──
 /** 合成成片里一个镜头的结果（用于把逐镜视频回写进统一项目的对应 Shot）。 */
 export type FilmShotClip = {
+  /** 有对白但没配口型工作流时的可见回落提示（ISSUE #6262）。 */
+  lipSyncNotice?: string;
   /** 关联的统一镜头 id（production.shots[].id）；自由建片的镜头为 null（跳过）。 */
   shotId: string | null;
   status: ShotStatus;
   videoPath: string | null;
+  /** 片段生成通道（ISSUE #6262）：lipSync = 口型通道，i2v = 图生视频回落。 */
+  videoVia?: "lipSync" | "i2v";
 };
 
 // production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
@@ -145,6 +149,10 @@ export async function syncFilmToProject(
         ...shot,
         clipUrl: clip.videoPath ?? undefined,
         clipStatus: "done",
+        ...(clip.videoVia === undefined ? {} : { videoVia: clip.videoVia }),
+        ...(clip.lipSyncNotice === undefined || clip.lipSyncNotice === ""
+          ? {}
+          : { lipSyncNotice: clip.lipSyncNotice }),
       };
     });
 
@@ -587,11 +595,20 @@ export async function composeFilm(id: string) {
         await syncFilmToProject(
           film.userId,
           film.projectId,
-          finalShots.map((s) => ({
-            shotId: s.shotId ?? null,
-            videoPath: s.videoPath ?? null,
-            status: isFilmShotStatus(s.status) ? s.status : "IDLE",
-          })),
+          finalShots.map((s) => {
+            const rec = asRecord(s.params) ?? {};
+            const via =
+              rec.videoVia === "lipSync" || rec.videoVia === "i2v" ? rec.videoVia : undefined;
+            return {
+              shotId: s.shotId ?? null,
+              videoPath: s.videoPath ?? null,
+              status: isFilmShotStatus(s.status) ? s.status : "IDLE",
+              ...(via === undefined ? {} : { videoVia: via }),
+              ...(typeof rec.lipSyncNotice === "string"
+                ? { lipSyncNotice: rec.lipSyncNotice }
+                : {}),
+            };
+          }),
         );
       } catch (error) {
         await appendFilmLog(id, "warn", `已合成，但回写项目失败：${errorText(error, "未知错误")}`);

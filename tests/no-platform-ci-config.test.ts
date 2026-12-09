@@ -2185,6 +2185,21 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     for (const state of ["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]) {
       expect(script, `target_check 少了 \`${state}\` 这一档`).toContain(`target=${state}`);
     }
+    /* #6369：同源校验必须**承重**，不能只打印。`pr_check` 那一半是 #6365 现场的
+     * 缺格 —— `sha_check` 分不开「#6365 的回调」与「#6365 接到 #6367 的回调」
+     * （回调绑的 sha 就是它自己那条 build 的 sha，本来就 match）。 */
+    expect(script).toContain("${CNB_PULL_REQUEST_IID:-}");
+    expect(script).toContain("pr_check=");
+    for (const state of ["match", "mismatch"]) {
+      expect(script, `pr_check 少了 \`${state}\` 这一档`).toContain(state);
+    }
+    expect(script).toContain("callback not of this run:");
+    expect(script).toContain("wait for this run's callback");
+    /* 不同源那条出口必须是 2（没结论），不是 1（红）—— 折红等于拿别人的失败拦本
+     * PR 的合，折绿则是更坏的放行。这条不变式由 `tests/ci-ga-verdict-judge.test.ts`
+     * 拿同一批输入跑两份实现逐行对拍，这里只钉住「那段出口在脚本里」。 */
+    const mismatchExit = script.slice(script.indexOf('if [ -n "$other" ]'));
+    expect(mismatchExit.slice(0, mismatchExit.indexOf("fi") + 2)).toContain("exit 2");
     expect(script).toContain("conclusion=$v sha=$short -> success");
     expect(script).toContain("conclusion=$v sha=$short -> failure");
     /* 平台池是 sh 容器：PowerShell 残留（前缀 / $env: 取值 / Write-Host）零容忍。 */
@@ -2513,6 +2528,21 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       gaStepBlock(".github/workflows/oneshot-e2e.yml", "全量E2E（cnb 同款判据一字不改）"),
       "单跑 E2E（oneshot-e2e.yml）没有显式声明 `COMFY_E2E_SERVER: start` —— 与每日档同一份判据",
     ).toContain('COMFY_E2E_SERVER: "start"');
+    /* 单跑口声明了 start，就必须也有「生产构建」这个前置（ISSUE #6374）：旧四格从每日档
+     * 搬来了 start 却漏了构建 ⇒ 新 runner 的 `.next` 为空，`pnpm start` 在 launch 阶段
+     * 红，`runtime-budget` 永远到不了。顺序断言与 daily 那条同一口径。 */
+    const oneSteps = stepNames(readFileAt(ROOT, ".github/workflows/oneshot-e2e.yml"));
+    const oneE2eAt = oneSteps.findIndex((n) => n.startsWith("全量E2E"));
+    const oneBuildAt = oneSteps.findIndex((n) => n.startsWith("生产构建"));
+    expect(
+      oneBuildAt,
+      "单跑 E2E（oneshot-e2e.yml）没有「生产构建」step —— 它声明了 `COMFY_E2E_SERVER: start`，" +
+        "webServer 起的是 `pnpm start`，产物必须由这一步提供",
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      oneBuildAt,
+      "单跑 E2E（oneshot-e2e.yml）的「生产构建」必须排在「全量E2E」之前",
+    ).toBeLessThan(oneE2eAt);
   });
 
   it("`每日浏览器安装` 的入口在盘上（#3504 起执行者是 GA daily.yml 那一格）", () => {

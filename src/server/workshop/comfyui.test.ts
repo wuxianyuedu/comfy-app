@@ -20,6 +20,7 @@ import {
   buildTxt2ImgWorkflow,
   createSettingsFileMemo,
   generateImageViaComfyUI,
+  lipSyncFallbackNotice,
   postComfyPrompt,
   resetWorkshopComfyBase,
   resolveComfyBase,
@@ -323,5 +324,13 @@ describe("shouldUseLipSyncChannel（ISSUE #6262）", () => {
     expect(shouldUseLipSyncChannel({ hasAudio: false, hasLipSyncWorkflow: true })).toBe(false);
     expect(shouldUseLipSyncChannel({ hasAudio: true, hasLipSyncWorkflow: false })).toBe(false);
     expect(shouldUseLipSyncChannel({ hasAudio: false, hasLipSyncWorkflow: false })).toBe(false);
+  });
+
+  it("有对白但没配工作流 ⇒ 给出可见回落提示；无对白 / 已配置 ⇒ 不报", () => {
+    expect(lipSyncFallbackNotice({ hasAudio: true, hasLipSyncWorkflow: false })).toContain(
+      "未配置 lipSyncWorkflow",
+    );
+    expect(lipSyncFallbackNotice({ hasAudio: false, hasLipSyncWorkflow: false })).toBeNull();
+    expect(lipSyncFallbackNotice({ hasAudio: true, hasLipSyncWorkflow: true })).toBeNull();
   });
 });

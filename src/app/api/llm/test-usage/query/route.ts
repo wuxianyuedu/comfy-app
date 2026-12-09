@@ -8,9 +8,6 @@ import {
 import { apiErrorDetail } from "~/lib/api-error";
 import { usageTestEntry } from "../entry";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /**
  * POST /api/llm/test-usage/query —— 对已提交的异步视频任务再轮询一轮（「继续等待」）。
  * 关键：只查既有任务、**绝不重新提交** —— 不会重复扣费 / 生成第二个视频；连接参数、轮询地址与超时口径与提交路由共用 `usage-test.server` 同一份实现。

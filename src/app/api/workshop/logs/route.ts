@@ -15,9 +15,6 @@ import {
 import { appendGenerationLogs, readGenerationLogs } from "~/lib/workshop/generation-log.server";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function POST(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {

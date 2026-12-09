@@ -3,11 +3,13 @@
 # `web_trigger_e2e` / `api_trigger_e2e` 两条触发口派发（`--preset e2e`）落到本 workflow。
 # 保留「只跑一档」粒度：想只看 E2E 那一格的答案时点触发口，不必等 daily.yml 的整轮。
 #
-# step 清单逐字对位 CNB `.oneshot-e2e` 锚点退役前的四格：
-#   安装依赖 → 同步数据库表结构 → 浏览器安装 → 全量E2E（`COMFY_E2E_SERVER=start`，
-#   与每日档同款：E2E 自起 server，消费的是构建链之外的同仓源码形态）。
-# ⚠️ 浏览器安装排在全量E2E 之前是顺序判据（CNB 侧同一条）：缺件时 E2E 只红在
-#    launch 那一跳，指不到真正缺的那一格。
+# step 清单对位 CNB `.oneshot-e2e` 锚点退役前的四格，并补上 `COMFY_E2E_SERVER=start`
+# 必需的**生产构建**（旧四格漏了它 ⇒ `pnpm start` 找不到 `.next`，整档在 launch 阶段红，
+# `runtime-budget` 永远到不了；ISSUE #6374）：
+#   安装依赖 → 同步数据库表结构 → 生产构建 → 浏览器安装 → 全量E2E
+#   （`COMFY_E2E_SERVER=start`，与每日档同款：E2E 自起 server，消费同一次生产构建的产物）。
+# ⚠️ 浏览器安装 / 生产构建排在全量E2E 之前是顺序判据（与 daily.yml 同一条）：缺件时 E2E
+#   只红在 launch 那一跳，指不到真正缺的那一格。
 #
 # 形态口径同 oneshot-build.yml 文件头（裸 install / 无 cp936 外壳 / 无 schedule）。
 name: Oneshot e2e (mirror)
@@ -63,6 +65,16 @@ jobs:
       - name: 同步数据库表结构（cnb 同款判据一字不改）
         timeout-minutes: 30
         run: node scripts/db/db-push.mjs
+
+      - name: 生产构建（全量E2E 的 start 档前置；cnb 同款判据一字不改）
+        # `COMFY_E2E_SERVER=start` 的 webServer 是 `pnpm start`，它只认 `.next` 里已有的
+        # 生产构建产物；新 runner 上不跑这一步，整档必红在 webServer 的
+        # 「Could not find a production build」+ 180s 超时（ISSUE #6374 / #2281 同源）。
+        # 与 daily.yml、oneshot-build.yml 同一入口，不另写第二套构建。
+        timeout-minutes: 30 # 与 daily.yml 的「生产构建」同预算
+        env:
+          COMFY_CI_BUILD_CACHE: "1"
+        run: node scripts/ci/ci-daily-build.mjs
 
       - name: 浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）
         timeout-minutes: 20

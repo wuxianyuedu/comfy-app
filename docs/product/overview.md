@@ -213,13 +213,13 @@ Next 路由只有登录与三个历史挂载点（§4.3）。
 
 ## 6. 数据与账号
 
-- **数据库**：SQLite（Drizzle ORM），schema 唯一出处
-  `src/server/db/schema.ts` —— 共 **33 张表**：better-auth 4 张
-  （`user` / `session` / `account` / `verification`）+ 业务 29 张。
+- **数据库**：SQLite（Drizzle ORM），schema 拆件同目录（`schema*.ts`，唯一出处
+  仍是 `~/server/db/schema` 这一导出面）—— 共 **36 张表**：better-auth 4 张
+  （`user` / `session` / `account` / `verification`）+ 业务 32 张。
   业务表按域分五组：
   - 任务与产物：`task` / `taskImage` / `taskLog`；
-  - 工作流族：`workflowTemplate` / `workflowModelTag` /
-    `workflowModelTag_workflowTemplate`；
+  - 工作流族：`workflowTemplate` / `workflowTemplateVersion`（历史版本）/
+    `workflowModelTag` / `workflowModelTag_workflowTemplate`；
   - 创作族：`project` / `production` / `filmProject` / `filmShot` /
     `workshopSession` / `workshopDraft` / `skill` / `asset`（#4868 资产库）；
   - 系列与剧集族：`series` / `season` / `episode` / `character` /

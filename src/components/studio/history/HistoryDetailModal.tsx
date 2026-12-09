@@ -163,7 +163,7 @@ function DetailHeader({
           wrap
         >
           <Button
-            className="border-border text-ink-muted hover:border-border-strong hover:text-ink h-auto gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
+            className="border-border text-ink-muted hover:border-border-strong hover:text-ink gap-1.5 rounded-lg px-2.5 text-xs font-medium"
             disabled={current === null || current.id === "" || actions.openFolderBusy}
             onClick={() => {
               if (current === null || current.id === "") {
@@ -185,7 +185,7 @@ function DetailHeader({
               wrap
             >
               <Button
-                className="border-border text-ink-muted hover:border-border-strong hover:text-ink h-auto rounded-lg px-2.5 py-1.5 text-xs font-medium"
+                className="border-border text-ink-muted hover:border-border-strong hover:text-ink rounded-lg px-2.5 text-xs font-medium"
                 disabled={actions.downloading}
                 onClick={() => {
                   if (current === null || current.id === "") {

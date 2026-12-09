@@ -108,6 +108,7 @@ import {
 import { resolveExecutorMode } from "./launcher-core/executor-mode.mjs";
 import { pruneTimestampedLogs, syncNextCache } from "./launcher-core/worktree.mjs";
 import {
+  createDevExitHealListener,
   createRuntimeRouteWatch,
   describeRuntimeHealCause,
   readGitHead,
@@ -622,20 +623,25 @@ export async function run(argv = process.argv.slice(2)) {
    * 换 —— 否则「重启后 dev 崩了」不会被收尾。旧对象被我们主动回收时先摘掉监听，
    * 不然「自己回收自己」会当场被当成意外退出，把整棵进程树一起收走。 */
   /** @type {{ child: import("node:child_process").ChildProcess,
-   *           listener: (code: number | null) => void } | null} */
+   *           listener: (code: number | null) => Promise<void> } | null} */
   let devWatch = null;
   /** 常驻收尾的解析器（step 11 填进来；dev 退出时由 watchDevChild 的监听器调它）。 */
   /** @type {((end: { who: string, code: number }) => void) | null} */
   let resolveLaunchEnd = null;
-
+  const devExitHealListener = createDevExitHealListener({
+    log,
+    mode: args.mode,
+    restart: (detail) => restartDevForReason("dev-exit-heal", detail),
+    endLaunch: (code) => resolveLaunchEnd?.({ who: "dev", code: code ?? 0 }),
+    hasEndLaunch: () => resolveLaunchEnd !== null,
+  });
   /** 把「dev 退出」接到常驻收尾的解析器上（每次换 dev 都要重新接一次）。
    * @param {import("node:child_process").ChildProcess} child */
   function watchDevChild(child) {
     if (devWatch) {
       devWatch.child.off("exit", devWatch.listener);
     }
-    /** @type {(code: number | null) => void} */
-    const listener = (code) => resolveLaunchEnd?.({ who: "dev", code: code ?? 0 });
+    const listener = devExitHealListener;
     devWatch = { child, listener };
     child.once("exit", listener);
   }

@@ -55,9 +55,9 @@ describe("恢复扫描的启动点：Next 侧一处，且只一处", () => {
     expect(src.indexOf("installStreamCapture")).toBeLessThan(src.indexOf("startReaper"));
     expect(src.indexOf("startReaper")).toBeLessThan(src.indexOf("startDispatchLoop"));
     expect(src.indexOf("startDispatchLoop")).toBeLessThan(src.indexOf("resumeStalledFilms"));
-    // Edge runtime 的分支里不许出现（Node-only / server-only 模块进 Edge 图会构建失败）。
-    const edge = src.slice(src.indexOf('process.env.NEXT_RUNTIME === "edge"'));
-    expect(edge).not.toMatch("resumeStalledFilms");
+    // 本仓没有 Edge runtime（Next 16 proxy 默认 Node、零 runtime="edge" 路由），
+    // instrumentation 不应再留 edge 分支；Node-only / server-only 模块因此不会被带进 Edge 图。
+    expect(src).not.toContain('process.env.NEXT_RUNTIME === "edge"');
   });
 
   it("执行宿主不另起一条扫描（它没有 HTTP 入口，也不该读 film 域）", () => {

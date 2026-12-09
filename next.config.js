@@ -106,6 +106,12 @@ const config = {
   // Next 16 稳定键（#6324）：Link / router.push 的内部路由按生成的路由表做编译期校验。
   // 路由类型由 `next typegen` 生成到 .next/types（pnpm typecheck 前置，干净检出也有）。
   typedRoutes: true,
+  // Cache Components（#6334）：Next 16 官方推荐档。`cacheComponents` 统一接管 PPR /
+  // `use cache` / `dynamicIO`；`partialPrefetching` 必须显式打开（官方文档要求），
+  // 否则构建会警告。开启后路由段 `runtime` 配置不可再用，动态数据必须落在
+  // `<Suspense>` 边界内或 `use cache` 函数里 —— 迁移口径见 docs/standards/launch-and-build.md。
+  cacheComponents: true,
+  partialPrefetching: true,
   /* esbuild（codefilm 的 three 场景渲染用它做 bundle）是**服务端外部包**：
    * 它带原生可执行件（@esbuild/win32-x64/esbuild.exe 与 README.md 等非代码文件），
    * Turbopack 把它拉进模块图会报 "Unknown module type"（esbuild.exe / README.md），
@@ -163,11 +169,15 @@ const config = {
      *     #3559 的原处置；没有报告前不预先判死。
      * 启动器 `scripts/dev.mjs` 会念一行观察期提示（含回退与上报入口）。 */
     turbopackFileSystemCacheForDev: process.env.COMFY_TURBOPACK_DEV_CACHE !== "0",
-    // #2542 第一格：Turbopack 插件运行时从默认的 childProcesses 换成 workerThreads
-    // （Next 16.4.3 config-shared.d.ts L691：'workerThreads' | 'childProcesses' |
-    // 'forceWorkerThreads'，默认 childProcesses）。动机是子进程冷启开销：每个插件
-    // 作业起一个真进程（Windows 上进程冷启最贵），换 worker 线程省掉进程冷启与
-    // IPC 序列化。判法见 issue #2542：冷/暖 next build 墙钟前后对比，不达标即回退。
+    // #2542 第一格（历史结论，**本仓不设这个键**）：Turbopack 插件运行时曾评估从
+    // 默认的 childProcesses 换成 workerThreads（Next 16.4.3 config-shared.d.ts：
+    // 'workerThreads' | 'childProcesses' | 'forceWorkerThreads'），当时记录的冷/暖
+    // build 收益只在 Node <24.13.1 成立。当前 engines 下限是 26.12.1，Next 16.5 会按
+    // nodejs/node#65100 的 worker teardown bug 在 Node ≥24.13.1 自动降级回
+    // childProcesses（见 next/dist/server/config.js 的 affectedNodeRange 分支）——
+    // 所以这里**刻意不写 turbopackPluginRuntimeStrategy**：写了只会多一条降级告警，
+    // 拿不到那组读数。不要用 `forceWorkerThreads` 绕过（Node 26 有进程 abort 风险）。
+    // 历史读数与当时的验收口径见 changelog.d/2542-turbopack-plugin-runtime.md。
     // #2081 后续（issue #2521）：依赖缓存槽把作业 node_modules 接成指向项目根外的
     // junction，Turbopack 对 next build 硬拒（Symlink ... is invalid, it points out of
     // the filesystem root）。Next 16.4.3 起提供 experimental.turbopackAdditionalRoots，

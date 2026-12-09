@@ -1,11 +1,8 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import { getServerBootId } from "~/lib/shell/dev-server-id";
 import { readDepsFreshness } from "~/lib/shell/deps-freshness.server";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /** 本机源码改动是否已进入当前运行图 —— 被观测的模块（相对仓库根）。 */
 const WATCHED_MODULES = [
@@ -36,7 +33,11 @@ function moduleFingerprints(): string {
  * 另回 bootId（只有它变才是真重启）、restartReason/restartDetail（重启原因，归因失败为 null）、
  * depsStale/depsState（依赖面陈旧与否，不随重启变，无法判定为 null）。
  */
-export function GET() {
+export async function GET() {
+  /* Cache Components（#6334）：这些端点必须在每次请求时重新采集（缓存住就会停在
+   * 第一次的快照）。`connection()` 等价于旧 `dynamic = "force-dynamic"`。 */
+  await connection();
+
   const bootId = getServerBootId();
   const buildId = `${bootId}|${moduleFingerprints()}`;
   const restartReason = process.env.COMFYAPP_RESTART_REASON ?? null;

@@ -1,8 +1,9 @@
 /**
  * `GET /api/comfy/stats` —— 状态栏显存/内存格的轮询端点（规范 §10 降级要求的落点）。钉四件：有数据按采集器形状转发并补 `processAlive: true` 但不许覆盖采集器字段；
  * 读不到时回落进程级快照 `{ online:false, processAlive: snap.running }`（跑图 GPU 满载时 `/system_stats` 连续超时，只认 HTTP 会把「正在生成」闪报成「未运行」），降级包永远带 `online`；
- * `force-dynamic` 不能掉（被缓存后状态栏永远停在第一次的值 —— 只会静默坏，是本用例长期存在的理由）。
+ * `await connection()` 不能掉（被缓存后状态栏永远停在第一次的值 —— 只会静默坏，是本用例长期存在的理由）。
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSystemStats = vi.fn<() => Promise<unknown>>();
@@ -26,6 +27,13 @@ beforeEach(() => {
   sampleCpuUsage.mockReturnValue(undefined);
   // 默认「进程也不在」：只有专门验回落的用例才需要覆盖它。
   getComfyRuntimeSnapshot.mockResolvedValue({ running: false });
+});
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
 });
 
 describe("GET /api/comfy/stats", () => {
@@ -120,9 +128,11 @@ describe("GET /api/comfy/stats", () => {
     });
   });
 
-  it("必须 force-dynamic：GET 被缓存就等于状态栏停在第一次的数", async () => {
+  it("Cache Components：GET 显式 connection()，不再用旧 route segment config", async () => {
     const mod = await import("./route");
-    expect(mod.dynamic).toBe("force-dynamic");
-    expect(mod.runtime).toBe("nodejs");
+    expect("dynamic" in mod).toBe(false);
+    expect("runtime" in mod).toBe(false);
+    const src = readFileSync(new URL("route.ts", import.meta.url), "utf8");
+    expect(src).toContain("await connection()");
   });
 });

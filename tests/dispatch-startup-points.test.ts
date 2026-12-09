@@ -112,18 +112,10 @@ describe("派发循环的启动点：每宿主一处，且只一处", () => {
     }
     expect(src.indexOf("installStreamCapture")).toBeLessThan(src.indexOf("startReaper"));
     expect(src.indexOf("startReaper")).toBeLessThan(src.indexOf("startDispatchLoop"));
-    /* Edge runtime 的分支里不许出现（Node-only 模块进 Edge 图会构建失败）。
-     * `slice(-1)` 只给最后一个字符，所以起点必须先验：标记没了 ⇒ 这两条 `not.toMatch`
-     * 判的是一份一字符的文本，而账面仍是绿。 */
-    const edgeAt = src.indexOf('process.env.NEXT_RUNTIME === "edge"');
-    expect(
-      edgeAt,
-      "src/instrumentation.ts 里找不到 edge 分支的起点标记 —— slice(-1) 会切成最后一个字符，" +
-        "下面两条「Edge 里不许出现」就在判空文",
-    ).not.toBe(-1);
-    const edge = src.slice(edgeAt);
-    expect(edge).not.toMatch("startDispatchLoop");
-    expect(edge).not.toMatch("startReaper");
+    /* 本仓没有 Edge runtime（Next 16 proxy 默认 Node、零 `runtime = "edge"` 路由），
+     * instrumentation 不应再留 edge 分支；这条同时钉「未来误加 Edge 分支时，
+     * Node-only 模块不会因为一个裸 import 被静态带进 Edge 图」。 */
+    expect(src).not.toContain('process.env.NEXT_RUNTIME === "edge"');
   });
 
   it("host 侧不另起一条循环：它驱动同一个 claimAndDispatchOnce", () => {

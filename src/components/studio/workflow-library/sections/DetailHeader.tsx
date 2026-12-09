@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   Download,
   Edit3,
+  FlaskConical,
   FolderOpen,
   Landmark,
   RefreshCw,
@@ -121,6 +122,8 @@ type DetailHeaderProps = {
   onOpenDownloadDir: () => void;
   onPublish: () => void;
   onResync: () => void;
+  /** 「测试」：打开「测试模型」页并选中这条工作流（#6358）。 */
+  onTest: () => void;
   /** 切换启用态（#5676）：禁用后本工作流在所有选用界面消失。 */
   onToggleEnabled: (enabled: boolean) => void;
   onUpdateJson: () => void;
@@ -152,6 +155,7 @@ export function DetailHeader({
   meta,
   onEdit,
   onResync,
+  onTest,
   onDownload,
   onOpenDownloadDir,
   onDelete,
@@ -385,6 +389,15 @@ export function DetailHeader({
             onClick={onEdit}
             title="在工作流编辑器中打开"
             variant="primary"
+          />
+          {/* 「测试」（#6358）：把这条工作流送到「测试模型」页并预选它。跳不过去
+              时**说明原因**由落位侧给（模型标签 / 工坊封装 / 候选三条判据），按钮
+              本身不置灰 —— 置灰等于「什么都不说」，而诉求要的正是那句说明。 */}
+          <ActionButton
+            icon={<FlaskConical className="size-3.5" />}
+            label="测试"
+            onClick={onTest}
+            title="到「测试模型」页试跑这条工作流（预选它；跳不过去会说明原因）"
           />
           {showUpdateJson && (
             <ActionButton

@@ -518,6 +518,62 @@ export function modelNameListFromStorage(raw: string | null): Array<string> {
   }
 }
 
+/** 置顶组（「最近使用 / 收藏」页签与树内分组共用一份口径）。 */
+export type ModelTreePinnedGroup = {
+  entries: Array<ModelTreeEntry>;
+  key: string;
+  label: string;
+};
+
+/**
+ * 把一份条目切成「收藏 / 最近使用 / 其余」三块（#5717 / #6361）。
+ *
+ * 三块是**互斥**的：已收藏的不再进最近使用，两者都不再出现在完整树里 ——
+ * 同一模型在页面上只有一个入口。最早的做法（#5717）把两块置顶组塞进完整树
+ * 顶部，于是「最近使用」既是顶部组、又在下面完整树里出现一遍（#6361 截图里
+ * 每一项显示两遍）。
+ */
+export function buildPinnedModelGroups(args: {
+  entries: ReadonlyArray<ModelTreeEntry>;
+  favorites: ReadonlyArray<string>;
+  recent: ReadonlyArray<string>;
+}): {
+  favorites: ModelTreePinnedGroup;
+  recent: ModelTreePinnedGroup;
+  rest: Array<ModelTreeEntry>;
+} {
+  const favoriteSet = new Set(args.favorites);
+  const recentOnly = args.recent.filter((name) => !favoriteSet.has(name));
+  const recentSet = new Set(recentOnly);
+  const pinned = new Set([...favoriteSet, ...recentSet]);
+  return {
+    favorites: {
+      entries: args.entries.filter((entry) => favoriteSet.has(entry.modelName)),
+      key: "pin:favorites",
+      label: "收藏",
+    },
+    recent: {
+      entries: args.entries.filter((entry) => recentSet.has(entry.modelName)),
+      key: "pin:recent",
+      label: "最近使用",
+    },
+    rest: args.entries.filter((entry) => !pinned.has(entry.modelName)),
+  };
+}
+
+/** 独立的「最近使用 / 收藏」页签里的树：分组维度跟着当前布局走 —— 用户选
+ *  「按来源」时这一列也按来源摆，不会切过去变回按用途。 */
+export function buildPinnedTree(
+  layout: ModelTreeLayoutId,
+  group: ModelTreePinnedGroup,
+): Array<ModelTreeNode> {
+  const children = buildModelTree(layout, group.entries);
+  if (children.length === 0) {
+    return [];
+  }
+  return [{ children, key: group.key, label: group.label }];
+}
+
 /** 收藏开关：已在列表里则移除，否则追加（保持插入顺序）。 */
 export function toggleModelName(list: ReadonlyArray<string>, name: string): Array<string> {
   return list.includes(name) ? list.filter((item) => item !== name) : [...list, name];

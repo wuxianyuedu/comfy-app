@@ -38,6 +38,23 @@
  * 多打几行只读提示，把这条入口念出来。绿 / 没判过都不打，避免「没判过」被读成
  * 「有日志可取」；不改三态、不改退码、不发网络请求，`--json` 仍只给一行机器读数。
  *
+ * ## 看见的回调一笔都不是本跑 ⇒ 提前收工（ISSUE #6372）
+ *
+ * `GA 结论判定` 那一格（`api_trigger_ga_verdict`）按设计**不注入**
+ * `CNB_PULL_REQUEST_*`（#6218 实测），所以它新增的 `pr_check` 永远比不了、永远落
+ * `match` —— 那一格里唯一分得开的只有「回调自己带的 sha」。**能判「这笔回调是不是
+ * 本 PR 的」的只有本格**：它查得到平台的 commit-statuses，也回读得出每笔回调 build
+ * 绑的 sha（{@link readCallbackOwners}）。
+ *
+ * 于是 #6240 的「按 sha 归户」在 #6372 又多了一档：归户之后**一笔本跑的都没有**、
+ * 而看见的那几笔全部认得出绑的是别人的 sha ⇒ 本跑的回调再等也不会从它们变出来。
+ * 这一档与「没判过」**同一个退码**（`2`，fail-closed 拦合），但话术要说清是哪一种，
+ * 并且不再把 70m 预算花完 —— 否则 PR 就挂着等一个永远不会来的结论（#6372 的第一跑
+ * 正是如此：`status` 里只有 `pr=6367 / sha=e3ff192c` 那笔，本跑 `sha` 根本不是它）。
+ *
+ * 判据只认已有的归属读数，不比 PR 号：status 项自始至终没有「我属于哪张 PR」这个
+ * 字段（#6240 已踩过）。任何一笔认不出 sha ⇒ 不算「只属于别人」，照旧等。
+ *
  * ## 用法
  *
  * ```text
@@ -54,9 +71,29 @@ import process from "node:process";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
+import {
+  field,
+  readCallbackOwners,
+  readCallbackSnList,
+  readCallbackStatus,
+  STATUS_PREFIX,
+} from "./ci-ga-verdict-status.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
-import { asArray } from "../ship/ship-build.mjs";
-import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
+import { makeRunner } from "../ship/ship-exec.mjs";
+
+/* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`（R5 的 900 行硬闸拆出来的）；这里
+ * 原样再导出，让既有 import（用例、`tests/no-platform-ci-config.test.ts` 那一族）逐字
+ * 不变 —— 一份实现、多个出口（§12.18）。 */
+export {
+  belongsToOtherRun,
+  pipelineIdOf,
+  readCallbackOwners,
+  readCallbackSnList,
+  readCallbackStatus,
+  readOneCallbackBuild,
+  snOfTargetUrl,
+  STATUS_PREFIX,
+} from "./ci-ga-verdict-status.mjs";
 
 /** 单次读数请求的墙钟预算（#4446）：无 `signal` 的 fetch 在对端不回话时会挂到
  *  undici 的默认超时；与同族请求层（`ci-github-verdict-request.mjs` 的 30s 档）
@@ -67,9 +104,6 @@ const REQUEST_TIMEOUT_MS = 30_000;
  *  不再直接把剩余的二三十分钟预算丢掉——预算内记一行读数、按退避阶梯续轮；
  *  连续 3 次仍发不出去才落「没判过」（fail-closed 方向不变）。 */
 const MAX_CONSECUTIVE_REQUEST_FAILURES = 3;
-
-/** 回调/占位共用的 context 前缀（与 `CALLBACK_EVENT` 同源）。 */
-export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";
 
 /** CNB OpenAPI 的缺省服务地址。 */
 export const DEFAULT_API_ENDPOINT = "https://api.cnb.cool";
@@ -99,6 +133,9 @@ export const DEFAULT_POLL_MS = 10 * 1000;
 const GREEN_STATES = new Set(["success"]);
 const RED_STATES = new Set(["failure", "error"]);
 
+/** 跑完了的那几个词（绿词 ∪ 红词）。只用来回答「还值不值得等」，不参与折码。 */
+const TERMINAL_STATES = new Set([...GREEN_STATES, ...RED_STATES]);
+
 /**
  * 一次 HTTP 读数的最小形状（注入面用）。
  *
@@ -107,351 +144,83 @@ const RED_STATES = new Set(["failure", "error"]);
  */
 
 /**
- * 是能按键取值的对象吗（不做类型断言）。
+ * 这条读数**只属于别人那一跑**吗（ISSUE #6372）：看见的那几笔回调全部认得出绑的
+ * sha，而一笔都不是本跑的预合并 sha。
  *
- * @param {unknown} value 任意值
- * @returns {value is Record<string, unknown>} true ⇒ 可按键取值
+ * 与 {@link verdictFromStatus} 的「没判过」分开念的是**下一步**：`CODE.NO_FACT`
+ * 是「再等等，本跑的回调会来」；本函数那一档是「来的那一笔不属于本跑，等也等不到」——
+ * 后者退码与前者**同一个**（都是 2、fail-closed 拦合），差别只在话术与提前收工。
+ *
+ * #6372 第一跑的现场：`--sha` 传的是 `CNB_PULL_REQUEST_MERGE_SHA`，而平台把
+ * `CNB_PULL_REQUEST_*` 注入到**集群侧**、值不进容器环境 ⇒ 本跑 sha 恒为空 ⇒
+ * {@link belongsToOtherRun} 的「本跑 sha 缺席 ⇒ 照旧入账」那条安全边际被一笔绑着别人
+ * sha 的旧回调填满，本跑那笔反而被一直排除在外，直到涨到 70m 预算。
+ *
+ * 判据只认**已有**的归属读数（那笔 build 绑的 sha），不比 PR 号：status 项自始至终
+ * 没有「我属于哪张 PR」这个字段（#6240 已踩过）。任何一笔认不出 sha ⇒ 不算「只属于
+ * 别人」（证据不全不作恶，照旧等满预算）。
+ *
+ * @param {{present: boolean, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
+ * @returns {boolean} true ⇒ 看见的回调没有一笔是本跑的
  */
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * 从一个可能不是对象的值里按字符串键取值（不做类型断言）。
- *
- * @param {unknown} value 任意值
- * @param {string} key 键名
- * @returns {unknown} 值；取不到时 undefined
- */
-function field(value, key) {
-  return isRecord(value) ? value[key] : undefined;
-}
-
-/**
- * 这条回调 context 的流水线 id（`cnb/api_trigger_ga_verdict/<pipelineId>`）。
- *
- * 回调 build 的 sn 形如 `<pipelineId>-<序号>`，所以 context 的第二段就是它。
- * 认不出时回空串 —— 一律按「认不出就跑赢不了」处置（见 {@link belongsToThisRun}）。
- *
- * @param {unknown} context commit-status 的 context
- * @returns {string} 流水线 id；认不出时空串
- */
-export function pipelineIdOf(context) {
-  const rest = String(context ?? "")
-    .slice(STATUS_PREFIX.length)
-    .replace(/^\/+/, "");
-  const id = rest.split("/")[0] ?? "";
-  /* 平台把流水线名缀在后面（`<pipelineId>(<name>)`）：名字不参与「同一跑」的判定 ——
-   * 它取决于流水线配置，而换了代的是 id。 */
-  return id.replace(/\([^)]*\)\s*$/, "").trim();
-}
-
-/**
- * 从 `target_url` 里认那笔回调 build 的构建号（`…/build/logs/<sn>#001`）。
- *
- * 平台给回调 build 的 target_url 就是它自己的日志页 —— 那串 sn 是**归属链的第一环**：
- * 拿它去 `get-build-logs` 能读到那笔 build 绑的 sha，而那个 sha 才是「这条 status
- * 属于哪一跑」的证据。status 项本身**不带 sha 字段**（实测
- * `list-pull-commit-statuses` 只回 `state` / `context` / `description` / `target_url` /
- * 时间戳），所以这一步不是可选的。
- *
- * @param {unknown} url commit-status 的 `target_url`
- * @returns {string} 构建号；认不出时空串
- */
-export function snOfTargetUrl(url) {
-  const m = /\/build\/logs\/(?<sn>cnb-[\w.-]+)/.exec(String(url ?? ""));
-  return m?.groups?.sn ?? "";
-}
-
-/**
- * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。
- *
- * 此前只按 context 前缀 `cnb/api_trigger_ga_verdict` 挑，再「后写覆盖前写」取最新 ——
- * 而那条 context 集合是**按 sha 分会话**的：本 PR 的预合并 sha 集合里若躺着一笔更早
- * 的回调（#6237 现场：`sha=3a9b4242`、`conclusion=failure`），它就会在「本跑的回调还
- * 没到」那段窗口里被当成「本 PR 的判决」读成红。（`pull_request` build 被
- * `cancel-in-progress` 换代之后，本跑自己那笔回调会挂到一笔永远等不到 PR 事件的旧
- * sha 上，于是那个窗口可以很长。）
- *
- * 归属只认一条**能自证**的证据：**这条 status 对应的回调 build 自己绑的 sha**
- * （`assignedSha`，由 `readCallbackOwners()` 从 target_url 那串 sn 回读得到）与本跑
- * 的预合并 sha 是否相同。取不到（没有 sha / 本跑的 sha 也不在场）就不作恶 ——
- * 照旧入账，与从前同形态。
- *
- * 为什么不比 PR 号（#6240 第一版踩过）：`target_url` 指**回调 build 的日志页**，
- * 不指向 PR；而回调 build 的 `eventUrl` 是 commit 页、`sourceRef` 是 `master` ——
- * 它自始至终没有「我属于哪张 PR」这个字段。唯一能把它和本跑对上的是 sha。
- *
- * @param {{sha?: string}} owner 这条 status 对应的回调 build 归属读数
- * @param {{sha?: string}} run 本跑的预合并 sha（缺失时为空串）
- * @returns {boolean} true ⇒ 与本跑无关，不入账
- */
-export function belongsToOtherRun(owner, run) {
-  const mine = String(run?.sha ?? "")
-    .trim()
-    .toLowerCase();
-  const theirs = String(owner?.sha ?? "")
-    .trim()
-    .toLowerCase();
-  if (mine === "" || theirs === "") {
+export function onlyOthersRun(status) {
+  if (status.present || status.unverified) {
     return false;
   }
-  return mine !== theirs;
+  const seen = Array.isArray(status.others) ? status.others : [];
+  return seen.length > 0 && seen.every((item) => String(item?.sha ?? "").trim() !== "");
 }
 
 /**
- * 从 `ListPullCommitStatuses` 的应答里取本族 context 的**本跑终态**。
+ * 本跑那一笔**认不出是谁的**（ISSUE #6372 第三跑）：归属表里没有它的 sha 读数，而
+ * 本跑 sha 与归属链**都问过**（是那一跑「环 1 定向查 + 环 2 翻页全 403」的现场，
+ * PR 档令牌没有 `repo-cnb-history:r`）。
  *
- * 同一条 context 平台按「后写覆盖前写」收（探针 `cnb-edc-1k6subhok` 一族）；
- * 多条并存时取 `updated_at` 最新的那条，不按数组顺序猜。非终态（pending /
- * running）也算一条读数，由调用方继续等。
+ * 这一档与「别人的」同档处置，理由是同一条：**「读不出来」不是「它是本跑的」**。
+ * `#6240` 的安全边际把「认不出 ⇒ 照旧入账」写成了结论，于是那一跑的结果是
+ * **一笔来路不明的 status 直接判红**，而同一个进程下一行的
+ * `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」—— 两句话互相
+ * 打架，判决站在激进的那一边。认不出 ⇒ 退 `2`（没判过，fail-closed 拦合），
+ * 与「别人的红」同一个出口，差别仍在话术：这一笔要先补**读权**，不是等下一个回调。
  *
- * 两处收窄（ISSUE #6240）：
+ * **但「认不出」只有在那笔已经跑完时才收工**（`cnb-m8e-1k9ba2upc` 现场）：那一跑
+ * 的 `state=pending` —— 回调 build 还在跑、GA 的结论就在路上，可这一档当时一看
+ * 认不出就收工退 2，等于**用「我没读权」替 GA 抢答**，而它随后就把 `success`
+ * 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等，那一支不归本条管；
+ * 只有终态（`success` / `failure` / `error`）还认不出，才是「再等也变不出证据」。
  *
- *   · **先按归属筛**（{@link belongsToOtherRun}）：`owners` 里认得出「这笔回调绑的是
- *     哪个 sha」、而它**不是**本跑的 sha 时，这条 status 不计入候选 —— 它是「平台上
- *     另有一笔旧判决」，不是「本跑判了什么」；
- *   · **再判「同一跑里的新旧」**：候选里认得出流水线 id 时只跟**同一 id** 的候选比
- *     时间。换了代（本跑的回调挂在一笔被判成 `cancel-in-progress` 的旧 sha 上）时，
- *     旧代那条可能比新代**晚写** —— 跨代比时间会把新代的绿被旧代的红翻掉。
+ * 而且**绿不算**：`success` 是 GA 自己把结论送到了，归属只说明「查不到这条 status
+ * 属于哪一跑」，不说明这条绿不成立。把它降成 2 等于拿一枚读不到的读权去拦一个已经
+ * 送到的结论 —— fail-closed 拦的是「没结论」，不是「结论来了但信使的工牌没带」。
+ * 红仍然算（`failure` / `error`）：把别人的红折成本跑的红是拿别人的失败拦合，
+ * 那一半的理由一个字没变。
  *
- * `others` 是本读数**看见了但没入账**的那些，只作日志读数用；它不参与退码判定 ——
- * 不入账与「没有」在判决上是同一档（继续等 / 没判过）。
- *
- * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
- * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha（缺省 = 不按归属筛）
- * @param {Map<string, string>} [owners] 构建号 → 那笔回调 build 绑的 sha
- * @returns {{present: boolean, state: string, context: string, others: Array<{context: string, state: string, sha: string, sn: string}>}}
+ * @param {{unverified?: boolean, state?: string}} status 本族读数
+ * @returns {boolean} true ⇒ 本跑那一笔已跑完、且折出来的不是绿，却认不出归属
  */
-export function readCallbackStatus(payload, run = {}, owners = new Map()) {
-  const data = field(payload, "data");
-  const raw =
-    [payload, data, field(data, "statuses"), field(payload, "statuses")].find((candidate) =>
-      Array.isArray(candidate),
-    ) ?? [];
-  const ours = raw.filter((item) => {
-    const context = String(field(item, "context") ?? "");
-    return context.startsWith(STATUS_PREFIX);
-  });
-  /** @type {Array<{context: string, state: string, sha: string, sn: string}>} */
-  const others = [];
-  const mine = ours.filter((item) => {
-    const sn = snOfTargetUrl(field(item, "target_url"));
-    const sha = owners.get(sn) ?? "";
-    if (belongsToOtherRun({ sha }, run)) {
-      others.push({
-        context: String(field(item, "context") ?? ""),
-        sha,
-        sn,
-        state: String(field(item, "state") ?? field(item, "status") ?? "").toLowerCase(),
-      });
-      return false;
-    }
-    return true;
-  });
-  /** @param {unknown} item 一条候选 commit-status */
-  const readOf = (item) => ({
-    at: String(field(item, "updated_at") ?? field(item, "created_at") ?? ""),
-    id: pipelineIdOf(field(item, "context")),
-  });
-  let latest;
-  if (mine.length > 0) {
-    latest = mine[0];
-    for (const item of mine.slice(1)) {
-      const candidate = readOf(item);
-      const best = readOf(latest);
-      const sameRun = candidate.id !== "" && candidate.id === best.id;
-      /* 同一跑：后写覆盖前写；跨代：**先到者为准**（只让同 id 的候选互相比时间）。 */
-      if (sameRun && candidate.at >= best.at) {
-        latest = item;
-      }
-    }
+export function unverifiedStatus(status) {
+  if (status.unverified !== true) {
+    return false;
   }
-  return {
-    context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
-    others,
-    present: latest !== undefined,
-    state:
-      latest === undefined
-        ? ""
-        : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
-  };
-}
-
-/**
- * 把应答里本族 status 的 `target_url` 摊成 sn 清单（去重、保序）。
- *
- * 归属链第一环：没有 sn 就没法问「绑的是哪笔 sha」。取不到（链接不是 build 日志页）
- * 的那几条不进清单 —— 它们在 {@link readCallbackStatus} 里同样入不了归属表，
- * 按「证据缺席 ⇒ 照旧入账」处置。
- *
- * @param {unknown} payload 平台应答
- * @returns {string[]} 构建号清单
- */
-export function readCallbackSnList(payload) {
-  const data = field(payload, "data");
-  const raw =
-    [payload, data, field(data, "statuses"), field(payload, "statuses")].find((candidate) =>
-      Array.isArray(candidate),
-    ) ?? [];
-  /** @type {string[]} */
-  const out = [];
-  for (const item of raw) {
-    const context = String(field(item, "context") ?? "");
-    if (!context.startsWith(STATUS_PREFIX)) {
-      continue;
-    }
-    const sn = snOfTargetUrl(field(item, "target_url"));
-    if (sn !== "" && !out.includes(sn)) {
-      out.push(sn);
-    }
-  }
-  return out;
-}
-
-/**
- * 按构建号定向问一笔回调 build 绑的 sha（ISSUE #6218 的归属主路）。
- *
- * 平台**支持** `get-build-logs --sn <构建号>`（实测：应答里就一条记录，字段与列表档
- * 逐字同形，带 `sha` / `title` / `event`），所以归属不必靠「翻列表撞见它」——
- * 那件事在并行 PR 下会**结构性地**失败：每条 PR 都派发、列表按创建时间倒序，
- * 老 PR 的回调会被别的 PR 的回调挤出三页，而「证据取不到 ⇒ 照旧入账」就把一条
- * **别人的旧判决**记成了本跑的结论。
- *
- * 三条边界与列表档同形：**只读**（一次 GET）、**认不出就当没有**（没答 / 解析不出 /
- * 没这条记录 ⇒ 回空串，退回翻页那一环）、**不抛**（平台抖动不许把一条本来等得到的
- * 跑判红 —— 异常在这里就地折成空串）。
- *
- * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
- * @param {string} slug 仓库 slug
- * @param {string} sn 构建号
- * @returns {string} 那笔 build 绑的 sha；认不出时为空串
- */
-export function readOneCallbackBuild(exec, slug, sn) {
-  if (!sn) {
-    return "";
-  }
-  let res;
-  try {
-    res = cnbJson(exec, [
-      "build",
-      "get-build-logs",
-      "--repo",
-      slug,
-      "--event",
-      "api_trigger_ga_verdict",
-      "--sn",
-      sn,
-      "-v",
-    ]);
-  } catch {
-    /* 定向查自己坏掉不构成结论：退回翻页那一环，判决一个字不改。 */
-    return "";
-  }
-  const list = res ? asArray(res.json) : null;
-  const rec = list?.find((item) => String(item?.sn ?? "") === sn) ?? list?.[0];
-  return String(rec?.sha ?? "").trim();
-}
-
-/**
- * 认「这一族 status 各自绑在哪笔 sha 上」（ISSUE #6240 的归属链第二环）。
- *
- * status 项本身不带 sha（实测），但它带的 `target_url` 是那笔回调 build 的日志页，
- * 那串 sn 在**构建列表**里有一条记录，记录上有 `sha` —— 那就是这条 status 归属的
- * 预合并 sha。于是：一次 `get-build-logs --event api_trigger_ga_verdict` 翻页，把
- * sn → sha 摊成一张表，交给 {@link readCallbackStatus} 比对本跑的 sha。
- *
- * **只读**，且**读不到就不作恶**：列表没答 / 翻页没命中 / 某笔没有 sha 值时，表里
- * 就没有那一项 —— 调用方（`belongsToOtherRun`）按「证据取不到 ⇒ 照旧入账」处置，
- * 与本次改动之前的行为逐字相同。
- *
- * **先按构建号定向查，再翻页**（ISSUE #6218）：平台支持
- * `get-build-logs --sn <构建号>`，一笔一条记录、带 `sha`。轮询按本 PR 各自的
- * `target_url` 去问，天然只碰这一张 PR 的回调，不必与别的 PR 争那三页列表 ——
- * 而列表那一档**结构上够不着老 PR 的回调**（每条 PR 都派发、列表按创建时间倒序，
- * 老 PR 的回调会被别的 PR 的回调挤到三页之外），届时「证据取不到 ⇒ 照旧入账」
- * 这条安全边际会被一条**旧 PR 的、不属于本跑的**旧判决填满，本跑就去等一个
- * 它永远等得到的绿 —— 归属判据在最该生效的那一格上反而失效。所以定向查是主路，
- * 翻页只留作「这一笔定向查没答」的兜底。
- *
- * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
- *   slug: string, sns: string[], maxPages?: number, pageSize?: number,
- *   log?: (line: string) => void}} io 执行者、仓库、要找的构建号
- * @returns {Map<string, string>} 构建号 → 那笔 build 绑的 sha（认不出的不进表）
- */
-export function readCallbackOwners({
-  run,
-  slug,
-  sns,
-  maxPages = 3,
-  pageSize = 100,
-  log = () => {},
-}) {
-  /** @type {Map<string, string>} */
-  const owners = new Map();
-  const wanted = new Set(sns.filter(Boolean));
-  if (run === null || wanted.size === 0) {
-    return owners;
-  }
-  const exec = run ?? makeRunner(path.resolve(import.meta.dirname, "../.."));
-  /* 第一环：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
-   * 于是这条链不再受「别的 PR 的回调把列表挤到三页之外」影响。查不到就落到下一环，
-   * 不给新形态造新失败面 —— 只读、缺证据照旧入账。 */
-  for (const sn of wanted) {
-    const one = readOneCallbackBuild(exec, slug, sn);
-    if (one !== "") {
-      owners.set(sn, one);
-    }
-  }
-  /* 第二环：定向查没答的那几笔，退回按事件翻页（改动前的老路径）。 */
-  const stillWanted = () => [...wanted].filter((sn) => !owners.has(sn));
-  if (stillWanted().length === 0) {
-    return owners;
-  }
-  for (let page = 1; page <= maxPages && stillWanted().length > 0; page += 1) {
-    const res = cnbJson(exec, [
-      "build",
-      "get-build-logs",
-      "--repo",
-      slug,
-      "--event",
-      "api_trigger_ga_verdict",
-      "--page",
-      String(page),
-      "--page-size",
-      String(pageSize),
-      "-v",
-    ]);
-    const list = res ? asArray(res.json) : null;
-    if (!list) {
-      log("[ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）");
-      break;
-    }
-    if (list.length === 0) {
-      break;
-    }
-    const pending = new Set(stillWanted());
-    for (const rec of list) {
-      const sn = String(rec?.sn ?? "");
-      const sha = String(rec?.sha ?? "").trim();
-      if (pending.has(sn) && sha !== "") {
-        owners.set(sn, sha);
-      }
-    }
-    if (list.length < pageSize) {
-      break;
-    }
-  }
-  return owners;
+  const state = String(status.state ?? "").toLowerCase();
+  /* 终态集合与 {@link verdictFromStatus} 同源（它才是三态那一个出处），这里只问
+   * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。
+   * 绿再单独放行：它是「结论到了」，归属读不出来不该盖住它。 */
+  return TERMINAL_STATES.has(state) && !GREEN_STATES.has(state);
 }
 
 /**
  * 把一条读数折成三态（绿 / 红 / 还没判完）。
  *
  * 只有「别人那几份」入不了账（`others` 非空、本跑一份没有）时仍是 `NO_FACT`：
- * 那条 context 集合里确实躺着一笔旧判决，但它不是本跑判了什么（ISSUE #6240）。
+ * 那条 context 集合里确实躺着一笔旧判决，但它不是本跑判了什么（ISSUE #6240）——
+ * 要不要**提前收工**由调用方问 {@link onlyOthersRun}，本函数仍是三态那一个出处。
  *
- * @param {{present: boolean, state: string}} status 本族读数
+ * 入参就是 {@link readCallbackStatus} 的原样返回值（`state` 在「本跑一份没有」时是
+ * 空串），照抄那一形由用例直接喂 `{ present, others }` 读第四档 —— 所以形状里带上
+ * `others`，别收窄成 `{present, state}`：那会把「第四档读什么」挡在类型面之外。
+ *
+ * @param {{present: boolean, state: string, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
  * @returns {number} 0 绿 / 1 红 / 2 还没判完或没判过
  */
 export function verdictFromStatus(status) {
@@ -465,6 +234,46 @@ export function verdictFromStatus(status) {
     return CODE.FAIL;
   }
   return CODE.NO_FACT;
+}
+
+/**
+ * 本条读数**归属于谁**（ISSUE #6369）：判红 / 判绿那一行后面补的身份读数。
+ *
+ * 这一格的读数此前只有一句 `state=failure ⇒ 红`：红的时候读者拿不到「这条 status
+ * 属于哪笔回调、绑的是哪个 sha、什么时候写的」—— 于是 #6365 现场只能翻另一张单子的
+ * 日志才知道「那是 #6367 的 failure」。而这三件读数**本来就在手上**：`context` 与
+ * `updated_at` 是 status 项自带的，`target_url` 的那串 sn 还能回查到它绑的 sha
+ * （{@link readCallbackOwners} 已经查过一轮）。
+ *
+ * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
+ *
+ * @param {{context?: string, sn?: string, sha?: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
+ */
+export function attributionLines(status, mergeSha) {
+  const sn = String(status?.sn ?? "");
+  const sha = String(status?.sha ?? "");
+  const context = String(status?.context ?? "");
+  const updatedAt = String(status?.updatedAt ?? "");
+  if (sn === "" && sha === "" && context === "") {
+    return [];
+  }
+  const mine = String(mergeSha ?? "")
+    .trim()
+    .toLowerCase();
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const relation =
+    sha === "" || mine === ""
+      ? "(归属不可判：缺 sha 读数)"
+      : sha.toLowerCase() === mine
+        ? "本跑"
+        : "**不是本跑**";
+  return [
+    `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
+      `绑 sha=${short(sha)}${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
+  ];
 }
 
 /**
@@ -483,6 +292,72 @@ export function errorLogsHint(pr) {
     "[ga-readout] 判红了：本格只站内回读 GA 送回的结论（commit-statuses），这里没有失败 job 的日志正文。",
     `[ga-readout] 错误日志怎么取：\`pnpm ship --gh-logs pr:${pr}\`（优先从 CNB 站内读判红日志附件，无需出站 github.com，也不需要 GitHub 令牌）。`,
     "[ga-readout] 同一份附件链也挂在本 PR 的评论与描述里，可直接点开；CNB 侧缺席会如实念一行并退回 GitHub 链路。",
+  ];
+}
+
+/**
+ * 「来的回调不是本跑的」那一档的人读读数（ISSUE #6372）。
+ *
+ * 这一档**不是**判红、也不是判绿：读到的那几笔回调都认得出绑的 sha，而一笔都不是
+ * 本跑的预合并 sha。把它印成红是拿别人的失败拦本 PR 的合（#6365 现场），印成绿是
+ * 更坏的放行 —— 所以它和「没判过」同档（退码 `2`），但**话术**必须说清是哪一种没
+ * 判过，否则读者只看到「status 缺席」会去查错误的方向。
+ *
+ * 只读：不改三态退码、不发网络请求，也不进 `--json` 那一行机器读数。
+ *
+ * @param {{others: Array<{sn: string, sha: string, state: string, context: string}>}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function notOursLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const seen = Array.isArray(status?.others) ? status.others : [];
+  const lines = [
+    `[ga-readout] 结论：exit 2 —— 没判过本跑的结论（平台上那 ${seen.length} 笔回调都不是本跑的）`,
+  ];
+  for (const other of seen) {
+    lines.push(
+      `[ga-readout]   回调 build=${other.sn || "(未标)"} · 绑 sha=${short(String(other.sha ?? ""))} · ` +
+        `state=${other.state || "(空)"} ⇒ 与本跑 sha=${short(String(mergeSha ?? ""))} 不同源，不入账`,
+    );
+  }
+  lines.push(
+    "[ga-readout] 为什么不折红/折绿：别人的红折成本 PR 的红 = 拿别人的失败拦合，别人的绿折成本 PR 的绿 = 更坏的放行。",
+    "[ga-readout] 下一动作：核 GA 收尾 job 送回来的那笔回调绑的是不是本 PR 的预合并 sha" +
+      "（派发侧读 `CNB_PULL_REQUEST_MERGE_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+  );
+  return lines;
+}
+
+/**
+ * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
+ *
+ * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
+ * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
+ * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
+ *
+ * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
+ * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
+ * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
+ * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function unverifiedLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 归属链两环都没答：定向查 `build get-build-logs --sn <构建号>` 与翻页",
+    "  `--event api_trigger_ga_verdict`。PR 档令牌缺 `repo-cnb-history:r`（#3491）时这两环",
+    "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
+    "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
+    "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
   ];
 }
 
@@ -548,7 +423,16 @@ export async function main(io = {}) {
   /* 本跑的预合并 sha（ISSUE #6240）：归属判据的主证据 —— 这条 status 集合本身就是
    * 「按 sha 分会话」的，读的时候不该把它丢掉。平台在 PR build 上注入
    * `CNB_PULL_REQUEST_MERGE_SHA`；缺席时归属判据退化成「只认 target_url 的 PR 号」。 */
-  const mergeSha = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /* 本跑的预合并 sha。`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` 是第一来源，但这一格
+   * **取不到它**（#6372 现场：`--sha ""`，平台把 `CNB_PULL_REQUEST_*` 注入到集群侧、
+   * 值不进容器环境 —— #6218 已记过同一件事）。第二来源是**同一次轮询的应答自己**：
+   * `GET /pulls/{n}/commit-statuses` 的信封顶层带 `sha`，那正是这条 PR 的预合并 sha
+   * （实测 `4b901d1e…` = 本跑的 `CNB_PULL_REQUEST_MERGE_SHA`），而同一次请求已经
+   * 用来读 status 了 ⇒ 不多一次网络、不要任何新权限（`repo-cnb-history:r` 那一枚
+   * PR 档拿不到，#3491）。两处都没有才是空串（当时逐条降级为不按归属筛）。 */
+  const mergeShaGiven = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /** 本跑预合并 sha 的**当前值**（信封里那份每眼可能刷新，故不折成常量）。 */
+  let mergeSha = mergeShaGiven;
   const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
   const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const budgetRaw = Number(readOption(argv, "--budget-ms") || DEFAULT_BUDGET_MS);
@@ -611,10 +495,19 @@ export async function main(io = {}) {
   const seenOthers = new Set();
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
+  /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
+   *  与上面那张表里的空值不同：空值只是「这张表没有它的读数」，而这一枚是
+   *  「归属链问过、它没答」的当场读数 —— 只有它能支撑「认不出归属」这一档结论。 */
+  const ownerUnanswered = new Set();
   /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
    * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
-  const ownersRun = "run" in io && io.run ? io.run : null;
+  const ownersRun =
+    "run" in io && io.run !== undefined
+      ? /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */ (
+          io.run
+        )
+      : makeRunner(path.resolve(import.meta.dirname, "../.."));
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -666,12 +559,38 @@ export async function main(io = {}) {
     }
     const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
     if (unknownSns.length > 0) {
-      const found = readCallbackOwners({ log, run: ownersRun, slug: repo, sns: unknownSns });
+      const found = readCallbackOwners({
+        log,
+        run: ownersRun,
+        slug: repo,
+        sns: unknownSns,
+        unanswered: ownerUnanswered,
+      });
       for (const [sn, sha] of found) {
         ownerShaOf.set(sn, sha);
       }
+      /* 上一轮没答成、这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
+      for (const sn of found.keys()) {
+        ownerUnanswered.delete(sn);
+      }
     }
-    const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf);
+    /* 信封自带的 `sha` 一旦读到就收下（见 `mergeSha` 那段注释）：它是这一跑的
+     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。 */
+    const bodySha = String(field(payload, "sha") ?? "").trim();
+    if (mergeSha === "" && bodySha !== "") {
+      mergeSha = bodySha;
+      log(
+        `[ga-readout] 本跑预合并 sha 取自应答信封：${bodySha.slice(0, 8)}（--sha 与平台注入都缺席）`,
+      );
+    }
+    /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
+     * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
+     * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
+    const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf, {
+      ownersRead: true,
+      payloadSha: bodySha,
+      ownersUnanswered: ownerUnanswered,
+    });
     lastPresent = status.present;
     lastState = status.state;
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
@@ -688,8 +607,22 @@ export async function main(io = {}) {
           `不是本跑（sha=${mergeSha.slice(0, 8) || "(未给)"}）的结论`,
       );
     }
-    const code = verdictFromStatus(status);
-    if (code !== CODE.NO_FACT || now() >= deadline) {
+    /* 「认不出是谁的那一笔」不许判红（#6372 第三跑）：`verdictFromStatus` 仍是三态
+     * 那一个出处，这里只把「证据不足以判它属于本跑」的那一档降回 `NO_FACT` ——
+     * 与「别人的红」同一个出口（`2`，fail-closed 拦合），话术另说。 */
+    const code = unverifiedStatus(status) ? CODE.NO_FACT : verdictFromStatus(status);
+    /* 第四档读数（#6372）：本族一笔都没入账，而看见的那几笔全都认得出绑的是**别人**
+     * 的预合并 sha ⇒ 本跑的回调再等也不会从它们变出来。退码仍走 `CODE.NO_FACT` 的出口
+     * （`2`，fail-closed 拦合），差别只在话术与「不必把 70m 预算等完」——
+     * `verdictFromStatus` 仍是三态那一个出处，这里不另立第二份判定。 */
+    const notOurs = onlyOthersRun(status);
+    /* 「认不出」也是**提前收工**那一支：本跑 sha 与归属链都问过、什么都没读回来
+     * ⇒ 再等一眼也还是同一个空表，等满 70m 不会把读权等出来。 */
+    const notVerifiable = unverifiedStatus(status);
+    /* 「只属于别人」是**提前收工**那一支（#6372）：看见的回调一笔都不是本跑的 ⇒ 再等也
+     * 等不到「本跑的回调变成它」，收工的话术与「派发没发生」同一档（都是没结论）。
+     * 退码不变（`emitNoFact` 恒 `2`），变的只是「不必把 70m 预算花完」。 */
+    if (notOurs || notVerifiable || code !== CODE.NO_FACT || now() >= deadline) {
       /* 「没判过」那一档要能把「等了多久、预算多少」念出来（#3593）：
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
@@ -697,12 +630,22 @@ export async function main(io = {}) {
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
-      if (code === CODE.NO_FACT) {
+      if (code === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
-         * 共用一份话术与退码：两处都是「没等到结论」，差别只在前面那句原因。
+         * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。
          * `--json` 那一档仍只吐一行机器读数（`emitNoFact` 自己那一行），人读的话不掺进去。 */
         if (!json) {
           log(line);
+          if (notOurs) {
+            for (const hint of notOursLines(status, mergeSha)) {
+              log(hint);
+            }
+          }
+          if (notVerifiable) {
+            for (const hint of unverifiedLines(status, mergeSha)) {
+              log(hint);
+            }
+          }
         }
         emitNoFact({
           json,
@@ -722,6 +665,13 @@ export async function main(io = {}) {
               })
             : line,
         );
+      }
+      /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
+       * 归谁」的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
+      if (!json) {
+        for (const attrib of attributionLines(status, mergeSha)) {
+          log(attrib);
+        }
       }
       if (!json && code === CODE.FAIL) {
         for (const hint of errorLogsHint(pr)) {

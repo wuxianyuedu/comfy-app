@@ -2,7 +2,7 @@
 // 与 last-exit 同一族的「读不到」语义——没阻塞过/观测没启动回空数组而不是 404，
 // 那是正常状态，不该被显示成接口故障。
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   eventLoopBeat,
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 async function get(): Promise<{ blocks: unknown[]; running: unknown }> {
-  const res = GET();
+  const res = await GET();
   expect(res.headers.get("Cache-Control")).toBe("no-store");
   const raw: unknown = await res.json();
   if (!isRecord(raw)) {
@@ -29,6 +29,13 @@ async function get(): Promise<{ blocks: unknown[]; running: unknown }> {
   }
   return { blocks: raw.blocks, running: raw.running };
 }
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
+});
 
 describe("GET /api/dev/loop-blocks", () => {
   it("没有任何记录：回空数组 + running 标记（观测未启动也是合法状态）", async () => {

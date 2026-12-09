@@ -1,18 +1,19 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { sampleCpuUsage } from "~/lib/comfy/cpu-usage";
 import { getSystemStats } from "~/lib/comfyui/client";
 import { getComfyRuntimeSnapshot } from "~/lib/comfyui/status";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /**
  * 端点：GET /api/comfy/stats —— 底部状态栏的轮询端点：代理 ComfyUI `/system_stats`，返回显存/内存占用。
- * `force-dynamic` 保证每次都真实探活、不做 GET 缓存；ComfyUI 未运行时返回 `{ online: false }`，前端据此显示「离线」。
+ * `await connection()` 保证每次都真实探活、不做 GET 缓存；ComfyUI 未运行时返回 `{ online: false }`，前端据此显示「离线」。
  * 读不到时回落进程级快照（见下），降级包必须始终带 `online` 字段。
  */
 export async function GET() {
+  /* Cache Components（#6334）：这些端点必须在每次请求时重新采集（缓存住就会停在
+   * 第一次的快照）。`connection()` 等价于旧 `dynamic = "force-dynamic"`。 */
+  await connection();
+
   const cpuUsage = sampleCpuUsage();
   const stats = await getSystemStats();
   // 判据按真值而不是 `!== null`：采集器的类型是 `| null`，可它读的是外部 HTTP 的
