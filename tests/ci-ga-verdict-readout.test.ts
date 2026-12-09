@@ -1654,4 +1654,45 @@ describe("结论行按档念：别人的终态不许冒充本跑的 state（#642
     expect(all).not.toContain(`[ga-readout] ${STATUS_PREFIX}：state=error`);
     expect(all).not.toContain("错误日志怎么取");
   });
+
+  /* PR #6436 的 stage-0 现场：`answerLine` 的「本跑的回调还没到」那一支里有两段
+   * **没有插值**的话术，此前被写成带空 `${}` 的模板串 ⇒
+   * `typescript/no-unnecessary-template-expression`（`check-oxlint-zero-rules.mjs`
+   * 的已清零清单里那一条）在 CI 上判红。判据本体没错，错在话术的形态：
+   * 「结论行分档」这件事改对了，带回来一条零点命中规则的回潮。
+   *
+   * 这里钉两件：① 两支的分档话术逐字还在（修形态不许把话术改丢）；
+   * ② 源码里不许再出现空的模板插值（同一形态第三次回潮就能当场看见）。 */
+  it("#6436：结论行两支的形态 —— 话术逐字还在，且源码里没有空 `${}` 插值", () => {
+    const notOurs = answerLine(
+      { others: [{ sn: snOf(1), state: "error" }], present: false, rawState: "", state: "" },
+      { code: 2, notOurs: true, waited: "已等 3m / 预算 70m" },
+    );
+    expect(notOurs).toContain("本跑的回调还没到");
+    expect(notOurs).toContain("平台上那笔回调绑的不是本跑的 sha");
+    expect(notOurs).not.toContain("state=");
+
+    const unverified = answerLine(
+      {
+        context: "",
+        others: [{ sn: snOf(1), state: "error" }],
+        present: true,
+        rawState: "error",
+        state: "",
+        sn: "",
+        sha: "",
+        unverified: true,
+      },
+      { code: 2, notOurs: false, waited: "已等 3m / 预算 70m" },
+    );
+    expect(unverified).toContain("认不出归属");
+    expect(unverified).toContain("看见的那几笔绑的不是本跑的 sha");
+
+    /* 形态那一半：源码里不许有空插值（`${}`）—— 那正是 #6436 红的那一行。 */
+    const src = readFileSync(
+      new URL("../scripts/ci/ci-ga-verdict-readout.mjs", import.meta.url),
+      "utf8",
+    );
+    expect(src).not.toContain("${}");
+  });
 });

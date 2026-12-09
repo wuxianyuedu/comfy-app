@@ -331,17 +331,16 @@ export function errorLogsHint(pr) {
  */
 export function answerLine(status, { code, notOurs, waited }) {
   const others = Array.isArray(status?.others) ? status.others : [];
+  /* 这两支的说法**自己也带插值**，于是整条就是一个模板串 —— 不拼 `+` 字面量尾巴
+   * （`eslint/prefer-template`），也不拿没有插值的模板串当静态串
+   * （`typescript/no-unnecessary-template-expression`）。两条都在
+   * `check-oxlint-zero-rules.mjs` 的已清零清单里，ISSUE #6436 就是踩了这一格。 */
   if (status?.unverified === true && code !== CODE.OK) {
-    return (
-      `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
-      `${others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
-    );
+    const note = others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : "";
+    return `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）${note}`;
   }
   if (notOurs || (!status?.present && others.length > 0)) {
-    return (
-      `[ga-readout] ${STATUS_PREFIX}：本跑的回调还没到 ⇒ 没有可判的结论（${waited}）` +
-      `；平台上那 ${others.length} 笔回调绑的不是本跑的 sha（已按 sha 归户排除，终态见上一行）`
-    );
+    return `[ga-readout] ${STATUS_PREFIX}：本跑的回调还没到 ⇒ 没有可判的结论（${waited}）；平台上那笔回调绑的不是本跑的 sha（已按 sha 归户排除，终态见上一行）`;
   }
   if (status?.present) {
     const state = status.rawState || status.state || "(空)";
