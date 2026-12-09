@@ -285,14 +285,14 @@ function Sidebar({
         data-slot="sidebar-gap"
       />
       <div
-        /* `group/menu-item`：图标轨的关闭钮（`studio/SidebarRowClose`）挂在
-         * `group-hover/menu-item` 上，而「行」是 `SidebarMenuButton` 自己的
-         * `group/menu-item` —— 指针落到行**之外**（轨外那 16px 的 ✕、`SidebarRail`
-         * 那条带）时那个组变量不成立，✕ 会在指针下淡出（ISSUE #6282 的现场）。
-         * 容器这一级补一个同名组，让「指针在这一列里」与「指针在这一行上」对同一批
-         * 装饰生效；行自己的组优先级更高，误伤面为零。 */
+        /* `group/menu-column`（**不是** `group/menu-item`，ISSUE #6392）：图标轨的关闭钮
+         * （`studio/SidebarRowClose`）与 rail 挂在「指针在这一列里」上，而**行级**反馈
+         * （悬停背景 / 文字高亮 / 折叠档胶片拉宽）挂在每行 li 自己的 `group/menu-item`
+         * 上（见 `SidebarMenuItem`）。Tailwind 命名组变体是「任一同名祖先命中即成立」，
+         * 容器这一级若与行**同名**，指针落在列里任何位置都会让整列一起亮（#6282 当初
+         * 就是这么把 #4812 断掉的串色链条接回来的）。所以列级另起一个组名。 */
         className={cn(
-          "group/menu-item fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
+          "group/menu-column fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) md:flex",
           /* floating / inset 变体的内边距在这里调：两种形态都要给图标档留位。 */
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
@@ -360,14 +360,15 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
            * ①**层级**：rail 是 `z-20`，覆盖「侧栏容器右缘 → 右侧 16px」这条带；
            *   折叠轨的 ✕ 落在按钮右缘外 0~24px（x 39~63），两者重叠的那 16px 里
            *   rail 在上层，看着有 ✕ 却点不到；
-           * ②**悬停组**：✕ 的浮现判据是 `group-hover/menu-item`（行 = 一个
+           * ②**悬停组**：✕ 的浮现判据是行自身的 `group-hover/menu-item`（行 = 一个
            *   menu-item），而 rail 是容器的最后一个孩子、**不在任何 menu-item 里**
            *   —— 指针一离开行、落到这条带上，行就失去悬停，✕ 在指针下消失，
            *   用户看到的是「气泡亮着、✕ 不见了」。
-           * 所以这一档 rail（a）收到侧栏容器（z-base）之后，（b）把自己也声明成
-           * 每一行的悬停组命中者（组名由容器那一级提供，见下方 `group/menu-item`）。 */
+           * 所以这一档 rail（a）收到侧栏容器（z-base）之后，（b）把自己挂到**列级**组
+           * `menu-column`（组名由容器那一级提供，见上方 `group/menu-column`）——
+           * 不能借用行级组名，否则整列的行内反馈会跟着串色（ISSUE #6392）。 */
           "group-data-[collapsible=icon]:z-0",
-          "group-data-[collapsible=icon]:group-hover/menu-item:opacity-100",
+          "group-data-[collapsible=icon]:group-hover/menu-column:opacity-100",
           "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
           "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
           "hover:group-data-[collapsible=offcanvas]:bg-sidebar group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
