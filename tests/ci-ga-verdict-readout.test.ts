@@ -1459,3 +1459,145 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
     expect(machine[0]).toContain('"code":2');
   });
 });
+
+describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE #6437）", () => {
+  /* 现场（PR #6436 · 回调 build `cnb-kmv-1k9dcjcni` · 预合并 sha 39f8699b）：
+   *   · 那几条 status 项**一个 `target_url` 都没有** ⇒ 归属链两环连输入都取不到，
+   *     一笔都问不出去，本跑自己那笔 `failure` 被念成「没判过」；
+   *   · 而回调 build 自己绑着**合并态合成 sha**（6bdbab32），`build get-build-logs
+   *     --sha <预合并 sha> --event api_trigger_ga_verdict` 实测直接命中那一条记录，
+   *     它的 `title` 尾巴就是 `(#6436)`。
+   * 修法：归属链补一环「按本跑预合并 sha 定向枚举」，认出来的按 sn 入表 —— 于是
+   * 「回调自己带的 sha 是不是本跑的」不再靠 `target_url` 那条路，真判决不再被念成
+   * 「没判过」。退码口径一个字没改（红仍是 1、没结论仍是 2）。 */
+  const MERGE_SHA = "39f8699b11111111111111111111111111111111";
+  const MERGED_SHA = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
+  const sn = "cnb-kmv-1k9dcjcni";
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  /** 与现场同形：信封顶层带本跑预合并 sha，status 项**不带 `target_url`**。 */
+  const envelope = {
+    sha: MERGE_SHA,
+    statuses: [{ context: CTX, description: "failure [74ms]", state: "failure" }],
+  };
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 假执行者：只认 `--sha <本跑预合并 sha>` 那一次枚举，其余（定向查 / 翻页）答空。 */
+  const byShaRunner = (record: Record<string, unknown>) => (_cmd: string, args: string[]) => {
+    const narrowed = args.includes("--sha");
+    return {
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify({
+        data: { data: narrowed ? [record] : [], hasMore: false },
+      }),
+    };
+  };
+
+  it("归属链：按本跑预合并 sha 定向枚举认得出那笔回调自报的 PR 号", () => {
+    const owners = readCallbackOwners({
+      run: byShaRunner({
+        eventUrl: `https://cnb.cool/moon-read/comfy-app-t3/-/commit/${MERGED_SHA}`,
+        sha: MERGED_SHA,
+        sn,
+        title: "fix(ci): 结论行不再把别人那几笔的终态念成本跑的 state (#6422) (#6436)",
+      }),
+      slug: "moon-read/comfy-app-t3",
+      sns: [sn],
+      mergeSha: MERGE_SHA,
+    });
+    const owner = owners.get(sn) ?? {};
+    expect(owner).toMatchObject({ pr: "6436", sha: MERGED_SHA });
+    /* 按号认亲：sha 不同源也入账（这正是本单要的那一档）。 */
+    expect(belongsToOtherRun(owner, { pr: "6436", sha: MERGE_SHA })).toBe(false);
+    /* 同一笔在别的 PR 上仍是「别人的」。 */
+    expect(belongsToOtherRun(owner, { pr: "6438", sha: MERGE_SHA })).toBe(true);
+  });
+
+  it("没给本跑 sha ⇒ 这一环不发请求（不缺证据也不编证据）", () => {
+    const seen: string[][] = [];
+    const owners = readCallbackOwners({
+      run: (_cmd, args) => {
+        seen.push(args);
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { data: [] } }),
+        };
+      },
+      slug: "moon-read/comfy-app-t3",
+      sns: [sn],
+    });
+    expect(owners.size).toBe(0);
+    expect(seen.some((args) => args.includes("--sha"))).toBe(false);
+  });
+
+  it("主流程：#6436 现场 —— 没有 target_url 也读得出本跑那笔 failure ⇒ 退 1，不再念「没判过」", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: ["--pr", "6436", "--repo", "moon-read/comfy-app-t3", "--skip-evidence"],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope)(url, init);
+      },
+      run: byShaRunner({
+        eventUrl: `https://cnb.cool/moon-read/comfy-app-t3/-/commit/${MERGED_SHA}`,
+        sha: MERGED_SHA,
+        sn,
+        title: "fix(ci): 结论行不再把别人那几笔的终态念成本跑的 state (#6422) (#6436)",
+      }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    expect(polls).toBeGreaterThan(0);
+    expect(all).toContain("⇒ 红");
+    expect(all).not.toContain("认不出归属");
+    /* 判红那一眼仍给「错误日志怎么取」的入口（真判决出现时才给）。 */
+    expect(all).toContain("pnpm ship --gh-logs pr:6436");
+  });
+
+  /* 这一环按本跑预合并 sha **收窄过**，命中的那几笔本来就是本跑的。所以哪怕它的
+   * `title` 里自带别的号（PR 标题里的指代 `(#N)` 不等于「它属于哪张 PR」），也不能
+   * 因此把它踢出归属表 —— 踢出去就退回「证据缺席 ⇒ 照旧入账」，一串别人的号反而
+   * 变成折红的理由。收窄在前、认亲在后。 */
+  it("主流程：枚举命中的那笔自报了别的号 ⇒ 仍按「本跑」入账（收窄在前、认亲在后）", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6436",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "1",
+        "--poll-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch(envelope)(url, init);
+      },
+      run: byShaRunner({
+        eventUrl: "",
+        sha: MERGED_SHA,
+        sn,
+        title: "fix(ci): 别人那张单 (#6438)",
+      }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(1);
+    expect(polls).toBeGreaterThan(0);
+    /* 判红那一眼同时念得出「这条红是谁的」（#6437 之前这里只会打「(未标)」）。 */
+    const all = lines.join("\n");
+    expect(all).toContain("⇒ 红");
+    expect(all).toContain("回调 build=cnb-kmv-1k9dcjcni");
+    expect(all).not.toContain("(归属不可判：缺 sha 读数)");
+  });
+});
