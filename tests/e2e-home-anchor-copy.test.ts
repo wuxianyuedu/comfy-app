@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { stripComments } from "./helpers/strip-comments";
 
@@ -78,18 +78,23 @@ function selectorLiterals(): string[] {
 }
 
 describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {
-  it.each(Object.keys(LABEL_TO_PRODUCT_SOURCE))("%s 仍是词表推荐词", (name) => {
-    const label = exportedLabel(name);
-    expect(
-      vocabulary.some((row) => row.preferred === label),
-      `锚点「${label}」不是任何概念的推荐词（可能已被收敛或改名）`,
-    ).toBe(true);
-    expect(banned.has(label), `锚点「${label}」是词表里的禁用变体`).toBe(false);
-  });
+  /* 参数化一律 `test.for`（§11.15 硬闸：`it.each` 新增一处即阻断）；
+     一行是一个参数，回调自己解构。 */
+  test.for(Object.keys(LABEL_TO_PRODUCT_SOURCE).map((name) => [name] as const))(
+    "%s 仍是词表推荐词",
+    ([name]) => {
+      const label = exportedLabel(name);
+      expect(
+        vocabulary.some((row) => row.preferred === label),
+        `锚点「${label}」不是任何概念的推荐词（可能已被收敛或改名）`,
+      ).toBe(true);
+      expect(banned.has(label), `锚点「${label}」是词表里的禁用变体`).toBe(false);
+    },
+  );
 
-  it.each(Object.entries(LABEL_TO_PRODUCT_SOURCE))(
+  test.for(Object.entries(LABEL_TO_PRODUCT_SOURCE).map(([name, file]) => [name, file] as const))(
     "%s 仍逐字出现在它所锚的那一屏里",
-    (name, file) => {
+    ([name, file]) => {
       const label = exportedLabel(name);
       const product = readFileSync(path.join(ROOT, file), "utf8");
       expect(
@@ -99,7 +104,7 @@ describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {
     },
   );
 
-  it("选择器位上不许出现禁用变体", () => {
+  test("选择器位上不许出现禁用变体", () => {
     const literals = selectorLiterals();
     expect(literals.length, "锚点文件里应当能扫到选择器文案（扫不到说明写法变了）").toBeGreaterThan(
       0,
@@ -109,7 +114,7 @@ describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {
     }
   });
 
-  it("取首页入口从 main 起，不在页面上裸取", () => {
+  test("取首页入口从 main 起，不在页面上裸取", () => {
     expect(code).toContain(`page.getByRole("main")`);
     expect(code).not.toMatch(/page\.getByRole\("button"/u);
     expect(code).not.toMatch(/page\.getByText\(/u);
