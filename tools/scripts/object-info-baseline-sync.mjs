@@ -14,6 +14,10 @@ const LOCAL = path.join(REPO_ROOT, "data", "object-info-cache.json");
 const BASELINE = path.join(REPO_ROOT, "src/lib/comfyui/object-info-baseline.json");
 const dry = process.argv.includes("--dry");
 
+/** @typedef {{at?: number, def?: unknown}} CachedEntry */
+/** @typedef {{classes?: Record<string, CachedEntry>}} CacheFile */
+
+/** @param {string} file @returns {Promise<CacheFile>} */
 const read = async (file) => {
   try {
     return JSON.parse(await readFile(file, "utf8"));
