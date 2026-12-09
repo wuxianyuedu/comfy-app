@@ -1475,8 +1475,9 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
 
   it("真起一次进程：`--playwright-only` 判不过时**退出码是 1**", () => {
     /* 真起子进程跑一次（不 import）：退出码只在**进程**那一层看得见。用「落点指空目录」造出
-     * 「install 报成功、二进制不在盘上」那一态。补丁只打在 `ci-toolchain-browser.mjs`（两句都在
-     * 那一份里），`ci-toolchain-selfcheck.mjs` 的守卫（`process.exit(main())`）走**真实现**。 */
+     * 「install 报成功、二进制不在盘上」那一态。`ci-toolchain-browser.mjs` 里的可选自取 /
+     * 下载 / 装 / 复验都换成不触网的最短路径；`ci-toolchain-selfcheck.mjs` 的守卫
+     *（`process.exit(main())`）走**真实现**。 */
     const empty = mkdtempSync(path.join(tmpdir(), "pw-empty-"));
     const browserProbe = path.join(ROOT, "scripts", "ci/ci-toolchain-browser.mjs");
     const probe = path.join(ROOT, "scripts", "ci", ".tmp-exitcode-probe.mjs");
@@ -1484,11 +1485,11 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
     const browserSrc = readFileSync(browserProbe, "utf8");
     writeFileSync(backup, browserSrc);
     try {
-      /* ⚠️ 三处补丁都是按源码**原文**替换的（`String.replace` 不匹配时**静默
+      /* ⚠️ 补丁都是按源码**原文**替换的（`String.replace` 不匹配时**静默
        * no-op**），而 `ci-toolchain-browser.mjs` 会变 —— 实测过一次：`install` 那处
        * 在 `runPlaywrightInstall({` 多行化之后就没再匹配上，于是这一条不再判
        * 「退出码转没转出去」，退化成「这台机器装没装浏览器」（多数机器装得上 ⇒
-       * **照样绿**）。所以三处各自判一次「真的改了」，缺一即红。 */
+       * **照样绿**）。所以每处各自判一次「真的改了」，缺一即红。 */
       writeFileSync(
         browserProbe,
         browserSrc
@@ -1505,14 +1506,12 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
             "  const already = browserExecutableExists({ env });",
             "  const already = { ok: false, out: '(probe: 不跳过)' };",
           )
-          // ①″ **自取成功那一支的提前返回**同病、更隐蔽：同样按**真落点**判，而本仓的 Linux 检出
-          //     与自托管节点可能**预装**那一件 ⇒ 自取一「成」就当场返回 0，把「补丁只打在 `already`
-          //     上」的现场顶掉（实测 `STATUS: 0`，输出停在「自取成功：已就位」）。
-          //     锚点取**条件那半句**：`curly` 补 `{}` 后这里是两行，钉整句（含 ` return 0;`）会静默 no-op
-          //     —— 那正是下面对账要抓的形态。
+          // ①″ **自取那一步**不进这个「只验证退出码」的探针：它会真去网络取浏览器，
+          //     在全量负载下可能拖过本用例的 30s 预算。本用例只判 `main()` 的返回值，
+          //     自取 / 下载链路各有独立用例；这里明确让它返回“没取到，走老路”。
           .replace(
-            "if (seeded.ok && browserExecutableExists({ env }).ok) {",
-            "if (false && seeded.ok && browserExecutableExists({ env }).ok) {",
+            "const seeded = seedBrowserOnOwn({ seed, env, root: seedRoot, log });",
+            'const seeded = { ok: false, out: "(probe: 自取不跑)" };',
           )
           // ② 复验指向一个空落点 ⇒ 「退 0 但没落地」那一态
           .replace(
@@ -1522,7 +1521,7 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
             )} } });`,
           ),
       );
-      /* **反向复算**：三处（installation / 两处早退）都必须真的落到盘上。
+      /* **反向复算**：installation / already / 自取 / 复验 / 早退都必须真的落到盘上。
        * 少了任何一处，这一条就变成在测「这台机器装没装浏览器」——那是**恒真**的。 */
       const patchedSrc = readFileSync(browserProbe, "utf8");
       const planted: Array<[string, (s: string) => boolean]> = [
@@ -1532,8 +1531,15 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
           (t) => t.includes("const already = { ok: false, out: '(probe: 不跳过)' }"),
         ],
         [
-          "自取成功那条早退（①″）",
-          (t) => t.includes("if (false && seeded.ok && browserExecutableExists"),
+          "自取那一步（①″）",
+          (t) => t.includes('const seeded = { ok: false, out: "(probe: 自取不跑)" };'),
+        ],
+        [
+          "复验指向空落点（②）",
+          (t) =>
+            t.includes(
+              "browserExecutableExists({ env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH:",
+            ),
         ],
       ];
       for (const [label, hit] of planted) {
