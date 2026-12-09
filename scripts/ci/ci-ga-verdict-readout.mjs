@@ -306,6 +306,53 @@ export function errorLogsHint(pr) {
 }
 
 /**
+ * 终态那一行「本跑到底有没有结论」（#6422 第二跑现场）：**先分档，后念 state**。
+ *
+ * 三档的读数形状不同，此前被同一条通用句式覆盖，于是逐字念出过这一对自相矛盾的行：
+ *
+ *     [ga-readout] 不入账：平台上另一笔回调（build … · state=error）不是本跑的结论
+ *     [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 3m / 预算 70m）
+ *
+ * 第二行那个 `error` 是**别人那笔**的终态（本跑那一笔当时 `latest` 缺席），读者只会
+ * 把它读成「本跑判了红、只是没认出来」。所以：
+ *
+ * - `unverified`（入账那笔认不出归属）⇒ 念「认不出归属 ⇒ 没有可判的结论」；
+ * - `others` 非空而本笔缺席（看见的全是别人的）⇒ 念「本跑的回调还没到」，
+ *   别人的终态一个字都不许折进来（它们已在上面那行「不入账」里念过原值）；
+ * - 其余（真·未终态）⇒ 照旧念本笔自己的 `state`。
+ *
+ * 只读话术：不改三态、不改退码，也不进 `--json` 那一行机器读数。
+ *
+ * @param {{present?: boolean, state?: string, rawState?: string, unverified?: boolean,
+ *   context?: string, sn?: string, sha?: string, updatedAt?: string,
+ *   others?: Array<{context?: string, state: string, sn?: string, sha?: string}>}} status 本族读数
+ * @param {{code: number, notOurs: boolean, waited: string}} ctx 折码结果与等待读数
+ * @returns {string} 一行日志
+ */
+export function answerLine(status, { code, notOurs, waited }) {
+  const others = Array.isArray(status?.others) ? status.others : [];
+  if (status?.unverified === true && code !== CODE.OK) {
+    return (
+      `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
+      `${others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
+    );
+  }
+  if (notOurs || (!status?.present && others.length > 0)) {
+    return (
+      `[ga-readout] ${STATUS_PREFIX}：本跑的回调还没到 ⇒ 没有可判的结论（${waited}）` +
+      `；平台上那 ${others.length} 笔回调绑的不是本跑的 sha（已按 sha 归户排除，终态见上一行）`
+    );
+  }
+  if (status?.present) {
+    const state = status.rawState || status.state || "(空)";
+    return `[ga-readout] ${STATUS_PREFIX}：state=${state} ⇒ ${
+      code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`
+    }`;
+  }
+  return `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）`;
+}
+
+/**
  * 「来的回调不是本跑的」那一档的人读读数（ISSUE #6372）。
  *
  * 这一档**不是**判红、也不是判绿：读到的那几笔回调都认得出绑的 sha，而一笔都不是
@@ -637,17 +684,11 @@ export async function main(io = {}) {
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
-      /* 「认不出归属」那一档的**结论行**（#6422 现场）：`state` 在这一档已被
-       * `readCallbackStatus` 折成空串（认不出 ⇒ 读数里没有结论），于是这里不能再用
-       * 通用那句 `state=（空）⇒ 还没判完` —— 那会把「我没读权」念成「GA 还没送回」。
-       * 结论行只念一句「没有可判的结论」，`unverifiedLines()` 紧接着说清是哪种没判过。 */
-      const line =
-        status.unverified && code !== CODE.OK
-          ? `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
-            `${status.others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
-          : status.present
-            ? `[ga-readout] ${STATUS_PREFIX}：state=${status.rawState || status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
-            : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
+      /* 结论行按**档**念，不按一条通用句式套（#6422 第二跑）：`state` 在「认不出归属」
+       * 与「看见的全是别人的」这两档已被 `readCallbackStatus` 折成空串，套通用句式会把
+       * 「我没读权」或「别人的红」念成「本跑判了红」。分档与话术全在 {@link answerLine}，
+       * 紧跟其后的 `unverifiedLines()` / `notOursLines()` 说清是哪一种没判过。 */
+      const line = answerLine(status, { code, notOurs, waited });
       if (code === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
          * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。

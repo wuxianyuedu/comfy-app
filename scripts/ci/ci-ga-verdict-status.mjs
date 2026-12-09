@@ -157,7 +157,10 @@ export function belongsToOtherRun(owner, run) {
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
  *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
- * @returns {{present: boolean, state: string, rawState: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
+ *   `unattributedState` 是**不入账那一笔的终态**（别人的、或认不出归属的）：`state`
+ *   折成空串时它仍留着原值，让读的人看得见「那个 error 是谁的」，又不许它冒充本跑的
+ *   结论（#6422 第二跑）。
+ * @returns {{present: boolean, state: string, rawState: string, unattributedState: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
   const data = field(payload, "data");
@@ -263,13 +266,21 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     latest === undefined
       ? ""
       : String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase();
-  /* 「认不出」那一档的 `state` **不带别人的终态**（#6422 现场）：`unverified` 成立时
-   * 入账那一条的归属不可判，它此刻的终态是 `failure` / `error` 还是 `success`，在
-   * 「折成三态」这件事上**一律等于没判过**。此前把它的 `state` 原样带出去，于是同一
-   * 份日志上下两行打架：上一行 `state=error ⇒ 还没判完`，下一行 `本跑那一笔认不出
-   * 归属`。原始终态另放 `rawState`：「跑完了没有 / 送的是不是绿」仍要它（未终态继续
-   * 等、绿放行，见 {@link ../../ci-ga-verdict-readout.mjs} 的 `unverifiedStatus`）。 */
-  const state = unverified ? "" : rawState;
+  /* 不入账那几笔（「别人的」「认不出是谁的」）的终态读数（#6422 第二跑现场）。这一档的
+   * 日志曾经把 `others` 里**别人那几条**的终态念成「已入账这一笔的 state」：
+   *
+   *     [ga-readout] 不入账：平台上另一笔回调（build … 绑 sha=… · state=error）不是本跑的结论
+   *     [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 3m / 预算 70m）
+   *
+   * 入账的那一笔当时根本没有 state（`latest` 缺席 / 未终态），那个 `error` 是别人那笔的。
+   * 读的人只会读成「本跑判了红、只是没认出来」—— 被否证的是「这一条有结论」这件事，
+   * 所以这一档的 `state` 折成空串，原值另放 `unattributedState`，话术仍由
+   * `onlyOthersRun` / `unverified` 那两行单独说清。退码一个字不改。 */
+  const unattributed = latest === undefined ? others.length > 0 || unverified : unverified;
+  /* 同一条道理的两个来源：`unverified`（入账那笔认不出归属）与 `others` 非空且本笔
+   * 缺席（看见的全是别人的）。两者都已在前面的分支里念过原值，这里只负责「不许冒充
+   * 本跑的结论」。 */
+  const state = unattributed ? "" : rawState;
   return {
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     others,
@@ -282,6 +293,13 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
      * 那一份读数，判据仍走 `verdictFromStatus` 那一个出处。 */
     rawState,
     state,
+    /* 「不入账那一笔的终态」（#6422 第二跑）：`state` 是折成三态那一份读数，这一枚
+     * 让读的人仍看得见原值，又不让它冒充「本跑有结论」。 */
+    unattributedState: unattributed
+      ? latest === undefined
+        ? (others[0]?.state ?? "")
+        : rawState
+      : "",
     updatedAt:
       latest === undefined
         ? ""

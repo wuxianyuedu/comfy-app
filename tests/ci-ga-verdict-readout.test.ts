@@ -16,11 +16,14 @@
  *   ⑧ **看见的回调一笔都不是本跑 ⇒ 提前收工**（ISSUE #6372）：那几笔认得出绑的
  *     别的预合并 sha，本跑的回调再等也不会从它们变出来 —— 退码仍是 2（没结论、
  *     fail-closed 拦合），但话术要说清是哪一种「没判过」，别让读者去查错误的方向。
+ *   ⑨ **别人的终态不许被念成本跑的 `state=`**（#6422 第二跑）：结论行按档念，
+ *     那一档的 `state` 折成空串、原值另放 `unattributedState`。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  answerLine,
   attributionLines,
   belongsToOtherRun,
   DEFAULT_BUDGET_MS,
@@ -716,7 +719,10 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     const all = lines.join("\n");
     expect(all).toContain("不入账");
     expect(all).toContain("不是本跑");
-    expect(all).toContain("status 缺席");
+    /* 结论行按档念（#6422 第二跑）：看见的全是别人的 ⇒ 念「本跑的回调还没到」，
+     * 不再借用「status 缺席」那句 —— 那句话读不出「平台上确实有别的回调」这件事。 */
+    expect(all).toContain("本跑的回调还没到");
+    expect(all).not.toContain("status 缺席");
     /* 别人的红不许被读成 PR 的决定，也不许被读成「有日志可取」（那是判红才给的提示）。 */
     expect(all).not.toContain("错误日志怎么取");
   });
@@ -1540,5 +1546,112 @@ describe("「认不出归属」那一档的读数不带别人的终态（#6422 �
     const machine = lines.filter((line) => line.trim().startsWith("{"));
     expect(machine).toHaveLength(1);
     expect(machine[0]).toContain('"code":2');
+  });
+});
+
+describe("结论行按档念：别人的终态不许冒充本跑的 state（#6422 第二跑）", () => {
+  const MERGE_SHA = "0b1c2d3eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const OTHER_SHA = "9f8e7d6cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const snOf = (n: number) => `cnb-2f${n}-1k980ruo0`;
+  /** 一条本族 status（真实形状：没有 sha 字段，`target_url` 指回调 build 的日志页）。 */
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    description: "error [3m12s]",
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+    updated_at: "2026-12-09T12:16:10Z",
+    ...over,
+  });
+  /** 归属链答「这笔绑的是别人那份预合并 sha」。 */
+  const ownersRunner = (_cmd: string, args: string[]) => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({
+      data: { data: args.includes("--sn") ? [{ sha: OTHER_SHA, sn: snOf(1) }] : [] },
+    }),
+  });
+
+  it("解析器：别人那笔缺席本跑 ⇒ state 为空串，原值另放 unattributedState", () => {
+    const owners = new Map([[snOf(1), OTHER_SHA]]);
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, data: [row(1)] },
+      { sha: MERGE_SHA },
+      owners,
+    );
+    /* 这一笔入不了账，「本跑有没有结论」在没有结论这一边 —— 那个 error 是别人的。 */
+    expect(status.present).toBe(false);
+    expect(status.state).toBe("");
+    expect(status.unattributedState).toBe("error");
+    expect(status.others).toHaveLength(1);
+    expect(status.others.at(0)?.sha).toBe(OTHER_SHA);
+  });
+
+  it("结论行：这一档念「本跑的回调还没到」，一个字都不提别人的 state=error", () => {
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, data: [row(1)] },
+      { sha: MERGE_SHA },
+      new Map([[snOf(1), OTHER_SHA]]),
+    );
+    const line = answerLine(status, { code: 2, notOurs: true, waited: "已等 3m / 预算 70m" });
+    expect(line).toContain("本跑的回调还没到");
+    expect(line).not.toContain("state=error");
+    expect(line).not.toContain("⇒ 红");
+  });
+
+  it("结论行：认不出归属那一档念「认不出归属」，也不借别人的 state（对照）", () => {
+    const line = answerLine(
+      {
+        context: "",
+        others: [],
+        present: true,
+        rawState: "error",
+        state: "",
+        sn: "",
+        sha: "",
+        unverified: true,
+      },
+      { code: 2, notOurs: false, waited: "已等 4m / 预算 70m" },
+    );
+    expect(line).toContain("认不出归属");
+    expect(line).not.toContain("state=error");
+  });
+
+  it("结论行：本跑真未终态时照旧念自己的 state（别把正常档一起改坏）", () => {
+    const line = answerLine(
+      { others: [], present: true, rawState: "pending", state: "pending" },
+      { code: 2, notOurs: false, waited: "已等 1m / 预算 70m" },
+    );
+    expect(line).toContain("state=pending");
+    expect(line).toContain("还没判完");
+  });
+
+  it("主流程：#6422 现场的日志形状 —— 别人的 error 不许被念成本跑的 state=error", async () => {
+    const lines: string[] = [];
+    let fetched = 0;
+    const code = await main({
+      argv: ["--pr", "6424", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) => {
+        fetched += 1;
+        return Promise.resolve({
+          json: () => Promise.resolve({ sha: MERGE_SHA, data: [row(1)] }),
+          ok: true,
+          status: 200,
+        });
+      },
+      run: ownersRunner,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    /* 一笔都不入账、看见的那几笔全认得出是别人的 ⇒ 一秒不轮询就该收工。 */
+    expect(fetched).toBe(1);
+    const all = lines.join("\n");
+    /* 认得出是别人的那几笔照旧念原值（那是「不入账」那一行的职责）。 */
+    expect(all).toContain("不入账");
+    expect(all).toContain(snOf(1));
+    /* 但结论行不许把那个 error 折成「本跑判了红」。 */
+    expect(all).not.toContain(`[ga-readout] ${STATUS_PREFIX}：state=error`);
+    expect(all).not.toContain("错误日志怎么取");
   });
 });
