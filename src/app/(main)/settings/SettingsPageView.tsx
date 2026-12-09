@@ -23,6 +23,7 @@ import { DatabaseSection } from "./components/DatabaseSection";
 import { DataLocationSection } from "./components/DataLocationSection";
 import { ExitSection } from "./components/ExitSection";
 import { LogCategorySection } from "./components/LogCategorySection";
+import { ObjectInfoCacheSection } from "./components/ObjectInfoCacheSection";
 import { LlmLocalSection } from "./components/LlmLocalSection";
 import { LlmRemoteSection } from "./components/LlmRemoteSection";
 import { SidebarTabSection } from "./components/SidebarTabSection";
@@ -68,6 +69,8 @@ export function SettingsPageView({
         sizePresets: <SizePresetSection />,
         exit: <ExitSection c={c} />,
         logs: <LogCategorySection />,
+        /* object_info 缓存查看：自取数，不进主 hook（首屏不额外发查询）。 */
+        objectInfoCache: <ObjectInfoCacheSection />,
       }) satisfies Record<Section, React.ReactNode>,
     [c],
   );
