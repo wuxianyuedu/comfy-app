@@ -34,6 +34,15 @@
  * pnpm screenshot / --no-server                # 应用已经在跑，别自己起
  * ```
  *
+ * ## 侧栏 view 名不是路由（ISSUE #6394）
+ *
+ * 本仓多数「屏」是 `/workspace` 上的 view 切换（`WorkspaceViewStack` 按
+ * `NavItems` 的 view id 切组件），**没有独立路由**：`pnpm screenshot works`
+ * 拍到的是 `/works` 上的 404 空态，而那张 404 看起来「渲染正常」、读数不红。
+ * 所以第一个位置参数**只认真实 Next 路由**；看着像已知 view id / 侧栏项名的
+ * 取值一律拒绝并念出可复跑的形状（{@link viewNameVerdict}）。脚本不另立判定：
+ * view 名字表与报错里的点击选择器都由 `../screenshot-view-routes.mjs` 那一处给。
+ *
  * Git Bash（MSYS）注意：以 `/` 开头的参数会被路径转换翻成 Windows 路径
  * （实测 `/settings` → `D:/Program Files/Git/settings`，ISSUE #4161）。
  * 出口任选其一：`MSYS_NO_PATHCONV=1` 前缀；路由以 `//` 开头（双斜杠不参与
@@ -48,6 +57,7 @@ import { spawn } from "node:child_process";
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
+import { viewNameVerdict } from "../screenshot-view-routes.mjs";
 
 /** 截图落点（相对仓库根）—— `/log/` 在 `.gitignore` 里，图不进库。 */
 export const SCREENSHOT_DIR = path.join("log", "screenshots");
@@ -250,12 +260,45 @@ export function outputPathFor(input) {
   return path.resolve(input.root, SCREENSHOT_DIR, name);
 }
 
+/**
+ * 把 {@link viewNameVerdict} 的结论念成人话（可复跑命令直接可抄）。
+ *
+ * @param {{verdict: import("../screenshot-view-routes.mjs").ViewNameVerdict, args: ScreenshotArgs}} input
+ * @returns {string}
+ */
+export function renderViewNameRejection(input) {
+  const { verdict, args } = input;
+  const lines = [
+    `「${verdict.input}」是侧栏 view 名，不是应用内路由 —— 本仓的多数「屏」是 /workspace 上切 view，`,
+    "没有自己的 URL（照原样截到的是 404 空态，而 404 页看起来像正常渲染）。",
+    "",
+    "非路由屏的现成形状（点开侧栏那一项再截）：",
+    `  pnpm screenshot /workspace --click "${verdict.click}"`,
+  ];
+  if (verdict.route) {
+    lines.push(
+      "",
+      verdict.route === "/workspace"
+        ? `「${verdict.label}」就是 /workspace 这一页上的 view（点它之前得先到那儿）。`
+        : `这一屏确实是路由：直接把路由写在第一位：`,
+      `  pnpm screenshot ${verdict.route}`,
+    );
+  }
+  if (args.click) {
+    lines.push(
+      "",
+      `（本次已带 --click "${args.click}"，但它点之前得先到 /workspace —— 路由换成 /workspace 再跑。）`,
+    );
+  }
+  return lines.join("\n");
+}
+
 /** 帮助文本。 */
 export function usage() {
   return [
     "用法：pnpm screenshot [路由] [选项]",
     "",
-    "  路由                    应用内路由（缺省 /）",
+    "  路由                    应用内路由，**不是侧栏 view 名**（缺省 /）",
     "  --out <path>            输出 PNG 路径（缺省 log/screenshots/<路由>-<主题>.png）",
     "  --theme light|dark|both  主题（缺省 both = 明暗两态各一张）",
     "  --width <px>            视口宽（缺省 1440）",
@@ -267,6 +310,11 @@ export function usage() {
     "  --timeout <ms>          起应用时等它监端口的上限（缺省 180000）",
     "  --no-server             不自己起应用（应用必须已经在跑）",
     "  -h, --help              显示帮助",
+    "",
+    "侧栏 view 名不是路由：「所有项目 / 历史 / 队列 / 设置」这类屏是 /workspace 上切 view，",
+    "没有自己的 URL。本脚本只认真实路由（/settings 是路由，works 不是）；传了已知 view 名会",
+    "被拒绝，并把可复跑的形状念出来。非路由屏的现成形状：",
+    "  pnpm screenshot /workspace --click \"button:has-text('历史')\" --theme dark",
     "",
     "截图落本机（log/ 不进库）；上传到诉求单走现成命令：",
     "  pnpm exec cnb issues upload-image --repo moon-read/comfy-app-t3 --file <上面打印的路径> --number <诉求单号>",
@@ -494,6 +542,15 @@ export async function main(io = {}) {
         "[screenshot]   · 路由以 // 开头（双斜杠不参与转换）：pnpm screenshot //settings\n" +
         "[screenshot]   · 去掉开头斜杠：pnpm screenshot settings\n",
     );
+    return 2;
+  }
+  /* 侧栏 view 名不是路由（ISSUE #6394）：静默 `page.goto()` 拍到的是 404 空态，
+   * 而 404 页看起来「渲染正常」、读数不红 —— 那是最坏的形态。已知 view 名 / 侧栏
+   * 项名一律拒绝，并念出可复跑的形状；**不替调用方拍板**（不自动改成 --click），
+   * 因为 view 到底能不能点到要看当前界面的入口在不在。 */
+  const verdict = viewNameVerdict(args.route);
+  if (verdict) {
+    process.stderr.write(`[screenshot] ✗ ${renderViewNameRejection({ verdict, args })}\n`);
     return 2;
   }
   const root = io.root ?? resolveRepoRoot();

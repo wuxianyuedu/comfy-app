@@ -10,6 +10,25 @@
 pnpm screenshot /settings      # 起应用 → 无头 chromium 打开 /settings → 明暗两态各截一张
 ```
 
+## ⚠️ 侧栏 view 名不是路由（ISSUE #6394）
+
+第一个位置参数只认**应用内路由**。本仓多数「屏」是 `/workspace` 上切 view
+（`WorkspaceViewStack` 按 `NavItems` 的 view id 切组件），**没有自己的 URL**：
+
+| 想拍的屏             | 侧栏 view 名        | 照它写会怎样                       | 正确形状                                          |
+| -------------------- | ------------------- | ---------------------------------- | ------------------------------------------------- |
+| 所有项目             | `works`             | `/works` 是 404 空态               | `pnpm screenshot /workspace --click "button:has-text('项目')"` |
+| 历史 / 队列 / 控制台 | `history` / `queue` / `console` | 同上，404 看起来「渲染正常」 | `pnpm screenshot /workspace --click "button:has-text('<侧栏项名>')"`（历史 / 队列 / 控制台） |
+| 设置                 | `settings`          | 被拒并念出真路由                   | `pnpm screenshot /settings`（它是真路由）         |
+| 工作区首页           | `home`              | `/home` 同样是 404                 | `pnpm screenshot /workspace`                      |
+
+`pnpm screenshot works` 这类写法**不会静默拍一张 404**：脚本在起应用之前就拒绝
+（退 2），并把它认出的可复跑命令打出来。名字表与点击选择器只有一处出处：
+`scripts/screenshot-view-routes.mjs`（与 `src/components/studio/NavItems.tsx` 由
+`tests/screenshot-view-routes.test.ts` 对账）。
+
+拍完请**打开图看一眼**：404 空态不会让任何读数变红（这正是本单的现场）。
+
 Windows 上也可以双击 `tools\start\take-screenshot.ps1`（逻辑是同一份 `scripts/devtools/screenshot.mjs`）。
 
 > **Git Bash（MSYS）注意**（ISSUE #4161）：以 `/` 开头的路由参数会被 MSYS 路径
@@ -37,7 +56,7 @@ pnpm screenshot /settings --theme dark         # 只截暗色
 pnpm screenshot / --out D:\tmp\home.png        # 指定落点（一个文件放两态没意义 ⇒ 只截一张）
 pnpm screenshot /workspace --full-page         # 整页而不是只截视口
 pnpm screenshot /settings --wait-for "text=本地模型"  # 等某个元素出现再截（首屏数据落定的可靠信号）
-pnpm screenshot / --click "button:has-text('模式契约')"  # 加载后点开某个控件再截（非路由的 sidebar view）
+pnpm screenshot /workspace --click "button:has-text('模式契约')"  # 加载后点开某个控件再截（非路由的 sidebar view）
 pnpm screenshot / --no-server                  # 应用已经在跑，别自己起
 pnpm screenshot --help                         # 全部选项
 ```
@@ -63,9 +82,13 @@ dataLocation / sizePresets / exit / logs。
 加载后点开对应导航项再截，不必再写一次性 Playwright 脚本：
 
 ```bash
-pnpm screenshot / --click "button:has-text('模式契约')" --theme both
-pnpm screenshot / --click "button:has-text('模式契约')" --theme dark --out log/screenshots/issue-5867.png
+pnpm screenshot /workspace --click "button:has-text('模式契约')" --theme both
+pnpm screenshot /workspace --click "button:has-text('控制台')" --theme dark --out log/screenshots/issue-5867.png
 ```
+
+路由与点击的搭配口径：**能直接到的那一页就用路由**（`/settings`、`/workspace`），
+**到不了的那一屏就路由 + `--click`**（侧栏 view 一律落在 `/workspace` 上，`/` 是
+启动页、不保证有侧栏）。
 
 点击在 `--wait-for` 之后、截图之前发生；同名多项时取第一项（侧栏与页头各有一枚同名按钮
 也不会报 strict 错）。点开后再选一个具体条目（例如某个模式行）可配合第二个 `--click` 用法
