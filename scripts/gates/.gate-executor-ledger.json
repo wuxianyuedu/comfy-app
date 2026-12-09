@@ -1149,6 +1149,10 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "summarize-playwright-failures.mjs": {
+      "what": "oneshot-e2e 失败诊断零件：读 Playwright JSON 报告，把失败 spec 转成 GitHub ::error 注解并打印摘要",
+      "why": "报告型不是判据：它只在 E2E 那一步已失败后运行，不回写任何判决、不改变退出码；失败与否仍由 Playwright / E2E 那一步决定，所以不占判据表。"
+    },
     "session-report.mjs": {
       "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
