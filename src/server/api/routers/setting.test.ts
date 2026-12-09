@@ -270,6 +270,28 @@ describe("setting.get", () => {
   });
 });
 
+// ─────────────────────────── objectInfoCache（#6427） ───────────────────────────
+
+describe("setting.objectInfoCacheStatus / objectInfoCacheClass", () => {
+  it("概览回三层统计，不掺完整 def（避免下发全量 object_info）", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheStatus();
+    expect(res.disk).toMatchObject({
+      baseline: { classCount: expect.any(Number), meta: expect.any(Object) },
+      local: { classCount: expect.any(Number), updatedAt: expect.any(Number) },
+      merged: { classCount: expect.any(Number) },
+      classes: expect.any(Array),
+    });
+    expect(res.memory).toMatchObject({ full: expect.any(Object), inflight: expect.any(Boolean) });
+  });
+
+  it("按类读定义：查不到的类回 null", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheClass({
+      name: "DefinitelyAbsentClass_6427",
+    });
+    expect(res.def).toBeNull();
+  });
+});
+
 // ──────────────────────────────── runtimeFormat ────────────────────────────────
 
 describe("setting.runtimeFormat —— 本次运行是检出还是分发（ISSUE #5450）", () => {
