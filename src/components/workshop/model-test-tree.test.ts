@@ -317,7 +317,7 @@ describe("搜索 / 收藏 / 最近使用（#5717）", () => {
     ]);
   });
 
-  it("置顶组切三块：收藏优先、最近使用去重、完整树里一条都不重复（#6361）", () => {
+  it("置顶两块互斥：收藏优先、最近使用去重；「模型」页签吃完整条目（#6361 / #6440）", () => {
     const groups = buildPinnedModelGroups({
       entries,
       favorites: ["agnes"],
@@ -326,8 +326,9 @@ describe("搜索 / 收藏 / 最近使用（#5717）", () => {
     expect(groups.favorites.entries.map((entry) => entry.modelName)).toEqual(["agnes"]);
     /* 收藏过的不再重复进最近使用。 */
     expect(groups.recent.entries.map((entry) => entry.modelName)).toEqual(["z-image"]);
-    /* 完整树里只剩「既没收藏、也不在最近使用」的条目 —— 这正是「每项显示两遍」的病根。 */
-    expect(groups.rest).toEqual([]);
+    /* 不再产出「其余」那块：模型页签列全部条目。摘除是按条目算的，没算「摘完
+     * 这个用途还剩什么」—— 一个用途全部条目都在最近使用时整组会静默消失。 */
+    expect("rest" in groups).toBe(false);
     expect(groups.favorites.key).toBe("pin:favorites");
     expect(groups.recent.label).toBe("最近使用");
   });

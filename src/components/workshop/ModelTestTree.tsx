@@ -159,8 +159,12 @@ export function ModelTestTree({
     modelNameListFromStorage(readStorageItem(RECENT_STORAGE_KEY)),
   );
 
-  /* 三块互斥的条目（#6361）：收藏 / 最近使用各自独占页签，完整树里不再重复
-   * 出现（#5717 把它们当置顶组塞进同一棵树，于是每一项显示两遍）。 */
+  /* 「最近使用 / 收藏」是两块置顶页签（#6361 拆页签、#6440 定口径）：页签之间
+     互斥视图，所以「模型」页签**照旧列全部条目** —— 曾经这里用 `pinned.rest`
+     把已置顶的条目从模型页签摘走，摘除按条目算、没算「摘完这个用途还剩什么」，
+     于是一个用途的全部条目恰好都在最近使用时整组静默消失（界面上只剩「对话」，
+     而搜索仍能命中）。重复显示的病根是**同一棵树里**叠一层置顶组，那由页签
+     拆分解决，不需要摘除。 */
   const pinned = useMemo(
     () => buildPinnedModelGroups({ entries, favorites, recent }),
     [entries, favorites, recent],
@@ -177,8 +181,8 @@ export function ModelTestTree({
     if (activePinned !== undefined) {
       return buildPinnedTree(layout, activePinned);
     }
-    return buildModelTree(layout, pinned.rest);
-  }, [activePinned, entries, layout, pinned.rest, query]);
+    return buildModelTree(layout, entries);
+  }, [activePinned, entries, layout, query]);
 
   const selectedEntry = useMemo(
     () =>
