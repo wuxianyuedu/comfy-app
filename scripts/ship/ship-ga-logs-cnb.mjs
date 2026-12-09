@@ -170,7 +170,69 @@ export function pickRelayForSha(hits, sha) {
 }
 
 /**
- * 读回一条附件正文（纯文本 base64）。
+ * 把一次 `assets get-files` 的应答翻成**一行缺因**（ISSUE #6439）。
+ *
+ * 为什么这一格非有不可：`--gh-logs` 过去在这一步静默 `null`，屏幕只剩
+ * 「取不到」，读者分不出是「附件坏了」「平台 500」还是「本工作区没有这一族的读权限」。
+ * 这一格只**念原因**，一个判据都不动（三态 / 退码 / 是否退回 GitHub 链路照旧）。
+ *
+ * 回 `null` 表示这一份**读到了**（此时不该有缺因）；否则回一句人读得懂的话。
+ *
+ * @param {{json: any, code: number, raw: string, stderr: string} | null} res `cnbJson` 的回话
+ * @returns {string | null} 一行缺因；读到了时 null
+ */
+export function describeAttachmentMiss(res) {
+  if (!res) return "`cnb assets get-files` 没有回出可解析的 JSON（命令缺失，或这一跳没起来）";
+  const envelopeStatus = res.json?.status;
+  const errcode = res.json?.errcode ?? res.json?.data?.errcode;
+  const message =
+    res.json?.data?.message ?? res.json?.message ?? res.json?.errmsg ?? res.json?.data?.errmsg;
+  const said = [
+    errcode === undefined ? "" : `errcode ${String(errcode)}`,
+    String(message ?? "").trim(),
+  ]
+    .filter((x) => x !== "")
+    .join(" · ");
+  /* 平台把故障回在信封的 `data` 里（`{data:{message}}`），所以「`data` 不是字符串」
+   * 与「整个信封没 `data`」是同一件事的两种形状，两处都要把那句平台原话带上。 */
+  const data = "data" in res.json ? res.json.data : undefined;
+  if (typeof data !== "string") {
+    const bits = [`status ${String(envelopeStatus ?? res.code)}`];
+    if (said !== "") bits.push(said);
+    const shape =
+      data === undefined
+        ? "没回正文"
+        : `的 \`data\` 不是文本（读到 ${data === null ? "null" : typeof data}）`;
+    return `\`cnb assets get-files\`${shape}（${bits.join(" · ")}）`;
+  }
+  return null;
+}
+
+/**
+ * 读回一条附件正文（纯文本 base64），**顺带回一句缺因**。
+ *
+ * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
+ * @param {string} slug 仓库路径
+ * @param {string} assetPath `/-/files/` 之后那一段
+ * @returns {{text:string|null, why:string|null}} 正文；读不到时 `why` 说明为什么
+ */
+export function fetchRelayAttachment(run, slug, assetPath) {
+  const res = cnbJson(run, ["assets", "get-files", "--repo", slug, "--filePath", assetPath, "-v"]);
+  const why = describeAttachmentMiss(res);
+  /* `why === null` 只可能在 `res` 有 `data` 字符串时成立（见 `describeAttachmentMiss`），
+   * 这里再答一次「不是字符串就回缺因」是为了让类型收窄有出处，不是第二套判据。 */
+  const text = res?.json?.data;
+  if (why !== null || typeof text !== "string") {
+    return { text: null, why: why ?? "`cnb assets get-files` 没回正文" };
+  }
+  return { text, why: null };
+}
+
+/**
+ * 只要正文那一口（`fetchRelayAttachment` 的薄封装）。
+ *
+ * 保留这一口是因为「读不回来」与「为什么读不回来」在两个层次上被问：只想拿正文的
+ * 调用方不该被迫接一个它不用的原因字符串，而 `--gh-logs` 的读数层必须拿到原因。
  *
  * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
  * @param {string} slug 仓库路径
@@ -178,11 +240,7 @@ export function pickRelayForSha(hits, sha) {
  * @returns {string | null} 正文；读不到时 null
  */
 export function readRelayAttachment(run, slug, assetPath) {
-  const res = cnbJson(run, ["assets", "get-files", "--repo", slug, "--filePath", assetPath, "-v"]);
-  if (!res?.json || !("data" in res.json)) return null;
-  const data = res.json.data;
-  if (typeof data !== "string") return null;
-  return data;
+  return fetchRelayAttachment(run, slug, assetPath).text;
 }
 
 /**
@@ -260,25 +318,32 @@ export function pickRelayMeta(io) {
  *   meta: {run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null,
  *   text: string | null,
  *   failed: "none" | "no-marker" | "sha-mismatch" | "attachment" | "payload",
+ *   why: string | null,
  * }}
  *   `failed` 的词表就是「没读到」的四种真相：`none` 才是读到了；`no-marker` 连一条 relay
  *   都没有；`sha-mismatch` 有 relay 但没有这一笔的；`attachment` / `payload` 是读失败。
+ *   `why` 是「读失败」时的**一行缺因**（ISSUE #6439）：`attachment` 之下带平台的
+ *   status / errcode / message，`payload` 之下说明 base64 / gzip 哪一跳坏掉。
  */
 export function resolveRelayLogs(io) {
   const { hits, read } = listRelayComments(io.run, io.slug, io.number);
   const want = normalizeSha(io.sha);
   const seen = pickRelayForSha(hits, want ?? "").shas;
   if (hits.length === 0) {
-    return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null };
+    return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null, why: null };
   }
   if (want === null) {
     /* 没有 sha 判据时按「最新一条」读（#3437 原行为），这时不判 mismatch。 */
     const meta = hits.at(-1) ?? null;
-    if (!meta) return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null };
+    if (!meta) {
+      return { failed: "no-marker", listed: read, meta: null, shas: seen, text: null, why: null };
+    }
     return readOne(io, meta, seen, true);
   }
   const { match } = pickRelayForSha(hits, want);
-  if (!match) return { failed: "sha-mismatch", listed: read, meta: null, shas: seen, text: null };
+  if (!match) {
+    return { failed: "sha-mismatch", listed: read, meta: null, shas: seen, text: null, why: null };
+  }
   return readOne(io, match, seen, true);
 }
 
@@ -289,14 +354,25 @@ export function resolveRelayLogs(io) {
  * @param {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}} meta marker
  * @param {string[]} shas 列表里出现过的 sha（新→旧）
  * @param {boolean} listed 评论列表读到了没有
- * @returns {{listed:boolean, shas:string[], meta:any, text:string|null, failed:"none"|"attachment"|"payload"}}
+ * @returns {{listed:boolean, shas:string[], meta:any, text:string|null, failed:"none"|"attachment"|"payload", why:string|null}}
  */
 function readOne(io, meta, shas, listed) {
-  const b64 = readRelayAttachment(io.run, io.slug, meta.assetPath);
-  if (!b64) return { failed: "attachment", listed, meta, shas, text: null };
-  const text = decodeRelayPayload(b64);
-  if (!text) return { failed: "payload", listed, meta, shas, text: null };
-  return { failed: "none", listed, meta, shas, text };
+  const got = fetchRelayAttachment(io.run, io.slug, meta.assetPath);
+  if (got.text === null) {
+    return { failed: "attachment", listed, meta, shas, text: null, why: got.why };
+  }
+  const text = decodeRelayPayload(got.text);
+  if (!text) {
+    return {
+      failed: "payload",
+      listed,
+      meta,
+      shas,
+      text: null,
+      why: "附件正文读回了，但 base64 → gzip → 正文这一跳坏了（附件不是本链路的 .b64 形状）",
+    };
+  }
+  return { failed: "none", listed, meta, shas, text, why: null };
 }
 
 /** marker 字符串再导出一份，给调用方拼「CNB 侧缺席」的诊断行用。 */
