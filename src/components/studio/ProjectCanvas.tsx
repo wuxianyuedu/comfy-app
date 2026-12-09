@@ -17,7 +17,7 @@ import "@xyflow/react/dist/style.css";
 
 import { downloadJson } from "~/lib/browser-io";
 import { isPlainRecord } from "~/lib/is-record";
-import { CANVAS_CONTROLS_LABELS } from "./canvas/canvas-controls-labels";
+import { CANVAS_CONTROLS_ARIA_LABELS } from "./canvas/canvas-controls-labels";
 import { CanvasNode } from "./project-canvas/CanvasNode";
 import { WorkflowNodeArdot } from "./project-canvas/WorkflowNodeArdot";
 import {
@@ -286,6 +286,7 @@ function CanvasInner() {
       onDrop={onCanvasDrop}
     >
       <ReactFlow
+        ariaLabelConfig={CANVAS_CONTROLS_ARIA_LABELS}
         defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
         defaultEdges={INITIAL_EDGES}
         defaultNodes={INITIAL_NODES}
@@ -337,7 +338,7 @@ function CanvasInner() {
             / `.react-flow__minimap*` token 规则统一负责（工作流画布与项目
             画布共用），组件侧不再叠加写死的暗色覆盖 —— 此前这里写死
             `#0D0818` / `#0B0712`，Light 下两条浮层仍是黑块。 */}
-        <Controls {...CANVAS_CONTROLS_LABELS} />
+        <Controls />
         <MiniMap
           ariaLabel="小地图：拖动或点击切换主画布焦点"
           maskColor="var(--color-canvas-minimap-mask)"
