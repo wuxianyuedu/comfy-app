@@ -86,7 +86,9 @@ import { makeRunner } from "../ship/ship-exec.mjs";
  * 不变 —— 一份实现、多个出口（§12.18）。 */
 export {
   belongsToOtherRun,
+  ownerOf,
   pipelineIdOf,
+  prOfBuild,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -247,14 +249,17 @@ export function verdictFromStatus(status) {
  *
  * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
  *
- * @param {{context?: string, sn?: string, sha?: string, updatedAt?: string}} status 本族读数
+ * @param {{context?: string, sn?: string, sha?: string, pr?: string, updatedAt?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {string} [myPr] 本 PR 号（ISSUE #6442：自报 PR 号才是主证据，缺省时退回只看 sha）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
  */
-export function attributionLines(status, mergeSha) {
+export function attributionLines(status, mergeSha, myPr = "") {
   const sn = String(status?.sn ?? "");
   const sha = String(status?.sha ?? "");
   const context = String(status?.context ?? "");
+  const shownPr = String(status?.pr ?? "");
+  const pr = String(myPr ?? "").trim();
   const updatedAt = String(status?.updatedAt ?? "");
   if (sn === "" && sha === "" && context === "") {
     return [];
@@ -264,15 +269,23 @@ export function attributionLines(status, mergeSha) {
     .toLowerCase();
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  /* 归属结论与 `belongsToOtherRun` **同一判据、同一顺序**（ISSUE #6442）：先看自报的
+   * PR 号，再退回 sha。两处各判一份正是 #6442 记的那个「一处折 2、另一处说缺 sha
+   * 读数」的自相矛盾 —— 这里是它的人读面，判据只能有一个出处。 */
   const relation =
-    sha === "" || mine === ""
-      ? "(归属不可判：缺 sha 读数)"
-      : sha.toLowerCase() === mine
+    pr !== "" && shownPr !== ""
+      ? shownPr === pr
         ? "本跑"
-        : "**不是本跑**";
+        : `**不是本跑**（自报 PR #${shownPr}）`
+      : sha === "" || mine === ""
+        ? "(归属不可判：缺 sha 读数)"
+        : sha.toLowerCase() === mine
+          ? "本跑"
+          : "**不是本跑**";
   return [
     `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
-      `绑 sha=${short(sha)}${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
+      `绑 sha=${short(sha)}${shownPr ? ` · 自报 PR #${shownPr}` : ""}` +
+      `${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
   ];
 }
 
@@ -431,6 +444,10 @@ export async function main(io = {}) {
    * 用来读 status 了 ⇒ 不多一次网络、不要任何新权限（`repo-cnb-history:r` 那一枚
    * PR 档拿不到，#3491）。两处都没有才是空串（当时逐条降级为不按归属筛）。 */
   const mergeShaGiven = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /* 「本分支头」那一份 sha（ISSUE #6442）：回调 build 绑的是**合并态**合成提交，标题形如
+   * `Merged <head> into <base>` —— 它的 `commitTitle` 里那个 head 就是本分支头。归属
+   * 判据第二层拿它比，比只比预合并 sha 多一条能对上的路（预合并 sha 与它天然不同源）。 */
+  const headSha = (readOption(argv, "--head-sha") || env.CNB_PULL_REQUEST_HEAD_SHA || "").trim();
   /** 本跑预合并 sha 的**当前值**（信封里那份每眼可能刷新，故不折成常量）。 */
   let mergeSha = mergeShaGiven;
   const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
@@ -586,7 +603,7 @@ export async function main(io = {}) {
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
      * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
-    const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf, {
+    const status = readCallbackStatus(payload, { headSha, pr, sha: mergeSha }, ownerShaOf, {
       ownersRead: true,
       payloadSha: bodySha,
       ownersUnanswered: ownerUnanswered,
@@ -669,7 +686,7 @@ export async function main(io = {}) {
       /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
        * 归谁」的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
       if (!json) {
-        for (const attrib of attributionLines(status, mergeSha)) {
+        for (const attrib of attributionLines(status, mergeSha, pr)) {
           log(attrib);
         }
       }

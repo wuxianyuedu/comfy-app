@@ -95,6 +95,57 @@ export function snOfTargetUrl(url) {
 }
 
 /**
+ * 归一化归属表的**一项**（ISSUE #6442）。
+ *
+ * 归属表此前是 `sn → sha` 一张 map，判据只看 sha 那一枚；而 sha 在本跑上**必然
+ * 不同源**（回调 build 绑的是合并态合成提交），于是本跑那一笔永远被判成别人的。
+ * 现在表里能放整条记录（`{sha, title, eventUrl}`），判据才拿得到「这笔自报了哪张
+ * PR」这条正向证据。老的 `sn → "sha"` 形态逐字兼容（折成只有 sha 一项）。
+ *
+ * @param {unknown} value 表里那一项：字符串（老形态）或记录
+ * @returns {{sha: string, title: string, eventUrl: string, pr: string}} 归一化后的归属读数
+ */
+export function ownerOf(value) {
+  if (typeof value === "string") {
+    return { sha: value, title: "", eventUrl: "", pr: "" };
+  }
+  const owner = {
+    sha: String(field(value, "sha") ?? "").trim(),
+    title: String(field(value, "title") ?? "").trim(),
+    eventUrl: String(field(value, "eventUrl") ?? "").trim(),
+  };
+  return { ...owner, pr: prOfBuild(owner) };
+}
+
+/**
+ * 从一笔回调 build 的记录里认它自报的 **PR 号**（ISSUE #6442）。
+ *
+ * 两处现成字段都带号，任一处认得出就算（都来自平台原值，不做推测）：
+ *
+ *   · `title`：PR 档的回调 build 标题带着合并前的 PR 标题与号，尾巴是 `(#<PR号>)`；
+ *   · `eventUrl`：指向那笔提交的页面，PR 事件下形如 `…/-/pulls/<号>`。
+ *
+ * 认不出时回空串 —— 调用方据此**退回 sha 那一层**，不许把「没读到号」当成
+ * 「它是别人的」。
+ *
+ * @param {{title?: unknown, eventUrl?: unknown}} owner 那笔回调 build 的归属读数
+ * @returns {string} PR 号（纯数字串）；认不出时空串
+ */
+export function prOfBuild(owner) {
+  const title = String(owner?.title ?? "");
+  const tail = /\(#(?<pr>\d+)\)\s*$/.exec(title);
+  if (tail?.groups?.pr) {
+    return tail.groups.pr;
+  }
+  const url = /\/pulls\/(?<pr>\d+)(?:[/?#]|$)/.exec(String(owner?.eventUrl ?? ""));
+  if (url?.groups?.pr) {
+    return url.groups.pr;
+  }
+  const titled = /#(?<pr>\d{2,})\b/.exec(title);
+  return titled?.groups?.pr ?? "";
+}
+
+/**
  * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。
  *
  * 此前只按 context 前缀 `cnb/api_trigger_ga_verdict` 挑，再「后写覆盖前写」取最新 ——
@@ -104,30 +155,47 @@ export function snOfTargetUrl(url) {
  * `cancel-in-progress` 换代之后，本跑自己那笔回调会挂到一笔永远等不到 PR 事件的旧
  * sha 上，于是那个窗口可以很长。）
  *
- * 归属只认一条**能自证**的证据：**这条 status 对应的回调 build 自己绑的 sha**
- * （`assignedSha`，由 `readCallbackOwners()` 从 target_url 那串 sn 回读得到）与本跑
- * 的预合并 sha 是否相同。取不到（没有 sha / 本跑的 sha 也不在场）就不作恶 ——
- * 照旧入账，与从前同形态。
+ * 归属判据（ISSUE #6442 改口径）**不是「sha 相等」**：回调 build 自己绑的 sha 是
+ * **合并态**那个合成提交（现场 `sha=6bdbab32`，`commitTitle` 是 "Merged <head> into
+ * <base>"），而本跑的占位预合并 sha 是另一个值（`39f8699b`）—— 拿它们做等号，本跑
+ * 那一笔**必然**被判成「别人的」，回读格于是永远读不出「这笔就是本跑的」。
  *
- * 为什么不比 PR 号（#6240 第一版踩过）：`target_url` 指**回调 build 的日志页**，
- * 不指向 PR；而回调 build 的 `eventUrl` 是 commit 页、`sourceRef` 是 `master` ——
- * 它自始至终没有「我属于哪张 PR」这个字段。唯一能把它和本跑对上的是 sha。
+ * 现在的判据分三层，只认**回调 build 自报**的字段（都不含推测）：
  *
- * @param {{sha?: string}} owner 这条 status 对应的回调 build 归属读数
- * @param {{sha?: string}} run 本跑的预合并 sha（缺失时为空串）
+ *   1. 自报 PR 号（`title` 里的 `(#<PR号>)`、`eventUrl` 里的 PR 路径）：带号且不是本跑
+ *      ⇒ 别人的；带号且是本跑 ⇒ 入账（这一档**优先**，sha 不同源不影响）；
+ *   2. 没带号时退回 sha：与本跑预合并 sha 或**本分支头 sha**（`headSha`）相同 ⇒ 入账；
+ *      两者都读得到、都不是它 ⇒ 别人的；
+ *   3. 什么都没读到 ⇒ 不作恶，照旧入账（证据缺席不替读者判）。
+ *
+ * 为什么不只是「比 PR 号」（#6240 第一版的顾虑仍成立）：`target_url` 指回调 build 的
+ * 日志页、不指向 PR；能带 PR 号的是 `title` / `eventUrl`，而这两枚在「平台没给」
+ * 时是空的 —— 所以它只是**主证据**，缺席时要退回 sha 那一层，而不是判成「别人的」。
+ *
+ * @param {{sha?: string, title?: string, eventUrl?: string}} owner 这条 status 对应的回调 build 归属读数
+ * @param {{sha?: string, headSha?: string, pr?: string}} run 本跑读数：预合并 sha、本分支头 sha、本 PR 号
  * @returns {boolean} true ⇒ 与本跑无关，不入账
  */
 export function belongsToOtherRun(owner, run) {
-  const mine = String(run?.sha ?? "")
-    .trim()
-    .toLowerCase();
-  const theirs = String(owner?.sha ?? "")
-    .trim()
-    .toLowerCase();
-  if (mine === "" || theirs === "") {
+  /** @param {unknown} v 原值 @returns {string} 小写去空白后的 sha */
+  const norm = (v) =>
+    String(v ?? "")
+      .trim()
+      .toLowerCase();
+  const pr = String(run?.pr ?? "").trim();
+  const claimed = prOfBuild(owner);
+  /* 第一层：回调 build 自报了 PR 号。它比 sha 可靠 —— sha 那一层天然不同源（见上）。 */
+  if (pr !== "" && claimed !== "") {
+    return claimed !== pr;
+  }
+  /* 第二层：没自报 PR 号，才退回 sha 比对。`headSha` 是「本分支头」—— 合并态 shai
+   * 对应 `Merged <head> into <base>` 里的 head，回调 build 绑的往往正是它。 */
+  const theirs = norm(owner?.sha);
+  const mine = [norm(run?.sha), norm(run?.headSha)].filter((v) => v !== "");
+  if (theirs === "" || mine.length === 0) {
     return false;
   }
-  return mine !== theirs;
+  return !mine.includes(theirs);
 }
 
 /**
@@ -150,14 +218,15 @@ export function belongsToOtherRun(owner, run) {
  * 不入账与「没有」在判决上是同一档（继续等 / 没判过）。
  *
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
- * @param {{sha?: string, pr?: string}} [run] 本跑的预合并 sha（缺省 = 不按归属筛）
- * @param {Map<string, string>} [owners] 构建号 → 那笔回调 build 绑的 sha
+ * @param {{sha?: string, headSha?: string, pr?: string}} [run] 本跑读数：预合并 sha、本分支头 sha、本 PR 号
+ * @param {Map<string, string | {sha?: string, title?: string, eventUrl?: string}>} [owners]
+ *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
  *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
   const data = field(payload, "data");
@@ -169,15 +238,16 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     const context = String(field(item, "context") ?? "");
     return context.startsWith(STATUS_PREFIX);
   });
-  /** @type {Array<{context: string, state: string, sha: string, sn: string}>} */
+  /** @type {Array<{context: string, state: string, sha: string, sn: string, pr: string}>} */
   const others = [];
   const mine = ours.filter((item) => {
     const sn = snOfTargetUrl(field(item, "target_url"));
-    const sha = owners.get(sn) ?? "";
-    if (belongsToOtherRun({ sha }, run)) {
+    const owner = ownerOf(owners.get(sn));
+    if (belongsToOtherRun(owner, run)) {
       others.push({
         context: String(field(item, "context") ?? ""),
-        sha,
+        pr: owner.pr,
+        sha: owner.sha,
         sn,
         state: String(field(item, "state") ?? field(item, "status") ?? "").toLowerCase(),
       });
@@ -231,7 +301,8 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 时成立：两枚证据（`ownersUnanswered` 点名的 sn、或「一笔都没问成」这一整表缺席）
    * 任一在场即可。没问过（用例给假执行者 / 平台没答 / 本笔 pending）⇒ 保持从前的
    * 「照旧入账」，一个退码都不改。 */
-  const ownerValue = latest === undefined ? "" : String(owners.get(latestSn) ?? "").trim();
+  const latestOwner = latest === undefined ? ownerOf("") : ownerOf(owners.get(latestSn));
+  const ownerValue = latestOwner.sha;
   const ownerAsked =
     latestSn !== "" &&
     (evidence.ownersUnanswered?.has?.(latestSn) === true ||
@@ -250,7 +321,8 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     others,
     present: latest !== undefined,
-    sha: latestSn === "" ? "" : (owners.get(latestSn) ?? ""),
+    pr: latestOwner.pr,
+    sha: latestSn === "" ? "" : latestOwner.sha,
     sn: latestSn,
     unverified: unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false,
     state:
@@ -311,11 +383,13 @@ export function readCallbackSnList(payload) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 构建号
- * @returns {string} 那笔 build 绑的 sha；认不出时为空串
+ * @returns {{sha: string, title: string, eventUrl: string, pr: string}} 那笔 build 的归属读数
+ *   （ISSUE #6442：不止 sha —— 判「这笔是不是本跑的」还要 `title` / `eventUrl` 里的 PR 号）；
+ *   认不出时各字段为空串
  */
 export function readOneCallbackBuild(exec, slug, sn) {
   if (!sn) {
-    return "";
+    return ownerOf("");
   }
   let res;
   try {
@@ -332,11 +406,11 @@ export function readOneCallbackBuild(exec, slug, sn) {
     ]);
   } catch {
     /* 定向查自己坏掉不构成结论：退回翻页那一环，判决一个字不改。 */
-    return "";
+    return ownerOf("");
   }
   const list = res ? asArray(res.json) : null;
   const rec = list?.find((item) => String(item?.sn ?? "") === sn) ?? list?.[0];
-  return String(rec?.sha ?? "").trim();
+  return ownerOf(rec ?? "");
 }
 
 /**
@@ -365,7 +439,9 @@ export function readOneCallbackBuild(exec, slug, sn) {
  *   log?: (line: string) => void, unanswered?: Set<string> | null}} io 执行者、仓库、要找的构建号
  *   `unanswered` 是**输出面**（ISSUE #6372 第四跑）：两环都问完仍没读到的 sn 逐个写进去，
  *   与「这张表里没有它的读数」分开 —— 只有它能支撑「认不出归属」那一档结论。
- * @returns {Map<string, string>} 构建号 → 那笔 build 绑的 sha（认不出的不进表）
+ * @returns {Map<string, {sha: string, title: string, eventUrl: string, pr: string}>}
+ *   构建号 → 那笔 build 的归属读数（认不出的不进表；有读数但没 sha 的仍进表 ——
+ *   它的 `title` 里可能带着 PR 号，那才是 ISSUE #6442 之后的主证据）
  */
 export function readCallbackOwners({
   run,
@@ -376,7 +452,7 @@ export function readCallbackOwners({
   log = () => {},
   unanswered = null,
 }) {
-  /** @type {Map<string, string>} */
+  /** @type {Map<string, {sha: string, title: string, eventUrl: string, pr: string}>} */
   const owners = new Map();
   const wanted = new Set(sns.filter(Boolean));
   /* 仓库 slug 缺席 ⇒ 一次请求都不发：`cnb build get-build-logs --repo undefined` 只会
@@ -398,7 +474,9 @@ export function readCallbackOwners({
    * 不给新形态造新失败面 —— 只读、缺证据照旧入账。 */
   for (const sn of wanted) {
     const one = readOneCallbackBuild(exec, slug, sn);
-    if (one === "") {
+    /* 「问过、答的是空」才算没答（ISSUE #6442）：一条记录只要带上 `title` 里的 PR 号
+     * 就已经够认亲了，不该因为 `sha` 那一格是空就整个作废。 */
+    if (one.sha === "" && one.pr === "") {
       asked.add(sn);
       continue;
     }
@@ -448,9 +526,9 @@ export function readCallbackOwners({
     const pending = new Set(stillWanted());
     for (const rec of list) {
       const sn = String(rec?.sn ?? "");
-      const sha = String(rec?.sha ?? "").trim();
-      if (pending.has(sn) && sha !== "") {
-        owners.set(sn, sha);
+      const one = ownerOf(rec ?? {});
+      if (pending.has(sn) && (one.sha !== "" || one.pr !== "")) {
+        owners.set(sn, one);
         asked.delete(sn);
       }
     }

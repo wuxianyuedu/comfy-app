@@ -562,7 +562,9 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
       slug: "moon-read/comfy-app-t3",
       sns: [snOf(1)],
     });
-    expect([...owners]).toEqual([[snOf(1), MERGE_SHA]]);
+    /* 表里那一项是整条归属读数（ISSUE #6442）：sha 之外还要 `title` / `eventUrl`
+     * 里的 PR 号 —— 判「这笔是不是本跑的」靠的正是它。 */
+    expect([...owners]).toEqual([[snOf(1), { eventUrl: "", pr: "", sha: MERGE_SHA, title: "" }]]);
     expect(
       readCallbackOwners({
         run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
@@ -595,7 +597,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
       slug: "moon-read/comfy-app-t3",
       sns: [snOf(1)],
     });
-    expect([...owners]).toEqual([[snOf(1), MERGE_SHA]]);
+    expect(owners.get(snOf(1))?.sha).toBe(MERGE_SHA);
     /* 定向查命中 ⇒ 一次就够：不该再翻那三页列表。 */
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("--sn");
@@ -614,27 +616,68 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
         stdout: JSON.stringify({ data: { data: hit } }),
       };
     };
-    expect([
-      ...readCallbackOwners({ run: listOnly, slug: "moon-read/comfy-app-t3", sns: [snOf(1)] }),
-    ]).toEqual([[snOf(1), MERGE_SHA]]);
+    expect(
+      readCallbackOwners({ run: listOnly, slug: "moon-read/comfy-app-t3", sns: [snOf(1)] }).get(
+        snOf(1),
+      )?.sha,
+    ).toBe(MERGE_SHA);
     expect(calls.some((args) => args.includes("--sn"))).toBe(true);
     expect(calls.some((args) => args.includes("--page"))).toBe(true);
   });
 
-  it("定向查自己坏掉不构成结论：不抛、回空串，判决一个字不改", () => {
+  it("定向查自己坏掉不构成结论：不抛、回空读数，判决一个字不改", () => {
     const boom = () => {
       throw new Error("platform flake");
     };
-    expect(readOneCallbackBuild(boom, "moon-read/comfy-app-t3", snOf(1))).toBe("");
-    /* 没答（status≠0 / 没有 JSON）与空构建号都回空串，且空号一个请求都不发。 */
+    const nothing = { eventUrl: "", pr: "", sha: "", title: "" };
+    expect(readOneCallbackBuild(boom, "moon-read/comfy-app-t3", snOf(1))).toEqual(nothing);
+    /* 没答（status≠0 / 没有 JSON）与空构建号都回空读数，且空号一个请求都不发。 */
     expect(
       readOneCallbackBuild(
         () => ({ error: null, status: 1, stderr: "", stdout: "" }),
         "r",
         snOf(1),
       ),
-    ).toBe("");
-    expect(readOneCallbackBuild(boom, "r", "")).toBe("");
+    ).toEqual(nothing);
+    expect(readOneCallbackBuild(boom, "r", "")).toEqual(nothing);
+  });
+
+  /* ISSUE #6442 的根因形状：回调 build 自己绑的 sha 是**合并态**合成提交
+   * （`commitTitle` 里 "Merged <head> into <base>"），与本跑的占位预合并 sha
+   * 天然不同源 —— 拿它们做等号，本跑那一笔永远被判成「别人的」。 */
+  it("归属判据改用回调 build 自报的 PR 号：sha 不同源也认得出本跑那一笔", () => {
+    const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
+    const PRERELEASE = "39f8699b0000000000000000000000000000000";
+    const owner = { eventUrl: "", sha: MERGED, title: "fix(ci): 回读 (#6436) (#6438)" };
+    /* 自报本跑号 ⇒ 入账（sha 完全对不上也入账，这正是本单要的那一档）。 */
+    expect(belongsToOtherRun(owner, { pr: "6438", sha: PRERELEASE })).toBe(false);
+    /* 自报别人的号 ⇒ 不入账。 */
+    expect(belongsToOtherRun(owner, { pr: "6436", sha: PRERELEASE })).toBe(true);
+    /* 没自报号 ⇒ 退回 sha 那一层：与本跑预合并 sha 或本分支头 sha 任一相同即入账。 */
+    expect(belongsToOtherRun({ sha: MERGED }, { pr: "6438", sha: PRERELEASE })).toBe(true);
+    expect(
+      belongsToOtherRun({ sha: MERGED }, { headSha: MERGED, pr: "6438", sha: PRERELEASE }),
+    ).toBe(false);
+    /* 什么都没读到 ⇒ 证据缺席不作恶，照旧入账。 */
+    expect(belongsToOtherRun({}, { pr: "6438", sha: PRERELEASE })).toBe(false);
+  });
+
+  /* 本单的另一半期望：**读数自洽** —— `readCallbackStatus` 判「本跑」时，
+   * `attributionLines` 对同一笔也必须念「本跑」，不许一处折码、另一处说缺 sha。 */
+  it("归属与身份读数同源：自报本跑号时两处都念「本跑」", () => {
+    const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
+    const owners = new Map([[snOf(1), { eventUrl: "", sha: MERGED, title: "fix(ci): x (#6442)" }]]);
+    const status = readCallbackStatus(
+      { data: [row(1)] },
+      { pr: "6442", sha: "39f8699b0000000000000000000000000000000" },
+      owners,
+    );
+    expect(status).toMatchObject({ present: true, pr: "6442", state: "failure" });
+    expect(verdictFromStatus(status)).toBe(1);
+    const lines = attributionLines(status, "", "6442").join("\n");
+    expect(lines).toContain("本跑");
+    expect(lines).not.toContain("归属不可判");
+    expect(lines).not.toContain("不是本跑");
   });
 
   it("归属判据只认 sha：本跑那份入账、别的 sha 那份不入账、证据缺席照旧入账", () => {
