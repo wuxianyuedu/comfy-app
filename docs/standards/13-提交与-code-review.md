@@ -9891,6 +9891,17 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 | -- | ------ | -------- |
 | ① `snOfTargetUrl()` | status 项的 `target_url`（就是那笔回调 build 的日志页 `…/build/logs/<sn>#001`） | 构建号 |
 | ② `readCallbackOwners()` | `build get-build-logs --event api_trigger_ga_verdict`（翻页，认出 sn → `sha`） | **那笔回调绑的预合并 sha** |
+| ③ **按本跑 sha 定向枚举**（#6437） | `build get-build-logs --sha <本跑预合并 sha> --event api_trigger_ga_verdict` | 本跑那一笔回调自己（带 `title` 里自报的 `(#<PR号>)`） |
+
+③ 是**唯一不以 `target_url` 起头的一环**，也是 #6437 现场唯一能走通的一环：平台那份
+`GET /pulls/{n}/commit-statuses` 的应答里 `target_url` **不是必有的**（#6436 那几条一个都
+没有），①②两环于是连输入都取不到，「一笔都问不出去」⇒ 本跑自己那笔真判决被念成
+「没判过」。回调 build 自己绑着本跑的预合并 sha，按它问一次就够，既不要那个链接、也不要
+列表翻页在 PR 档上拿不到的读权（`repo-cnb-history:r`，#3491）。
+
+这一环按本跑 sha **收窄过**，命中的本来就是本跑的：即使它自报了别的号（`title` 里那串
+`(#N)` 是 PR 标题自带的指代，不等于「它属于哪张 PR」），也**不许**因此掉出归属表 ——
+掉了就退回「证据缺席 ⇒ 照旧入账」，一串别人的号反而变成折红的理由。收窄在前、认亲在后。
 
 有了 ② 才有 `belongsToOtherRun()`：**这条 status 对应的回调 build 绑的 sha ≠ 本跑的
 预合并 sha（`CNB_PULL_REQUEST_MERGE_SHA`）⇒ 不入账**。不入账与「没有」在判决上是同一档 ——

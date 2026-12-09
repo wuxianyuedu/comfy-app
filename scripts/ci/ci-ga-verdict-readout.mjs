@@ -249,7 +249,7 @@ export function verdictFromStatus(status) {
  *
  * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
  *
- * @param {{context?: string, sn?: string, sha?: string, pr?: string, updatedAt?: string}} status 本族读数
+ * @param {{context?: string, sn?: string, sha?: string, pr?: string, updatedAt?: string, mergeSha?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
  * @param {string} [myPr] 本 PR 号（ISSUE #6442：自报 PR 号才是主证据，缺省时退回只看 sha）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
@@ -264,7 +264,11 @@ export function attributionLines(status, mergeSha, myPr = "") {
   if (sn === "" && sha === "" && context === "") {
     return [];
   }
-  const mine = String(mergeSha ?? "")
+  /* 本跑的预合并 sha：显式传的是第一来源，`status` 自己带着的那一份（`readCallbackStatus`
+   * 从应答信封 / 按本跑 sha 枚举里读回来的）是第二来源 —— ISSUE #6437 现场这一格
+   * 在 `--sha` 与平台注入都缺席时，只有 status 上那一份取得到；不认它就会把一条
+   * 认得出是本跑的读数念成「归属不可判」。 */
+  const mine = String(mergeSha || status?.mergeSha || "")
     .trim()
     .toLowerCase();
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
@@ -574,31 +578,45 @@ export async function main(io = {}) {
         ownerShaOf.set(item, "");
       }
     }
-    const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
-    if (unknownSns.length > 0) {
-      const found = readCallbackOwners({
-        log,
-        run: ownersRun,
-        slug: repo,
-        sns: unknownSns,
-        unanswered: ownerUnanswered,
-      });
-      for (const [sn, sha] of found) {
-        ownerShaOf.set(sn, sha);
-      }
-      /* 上一轮没答成、这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
-      for (const sn of found.keys()) {
-        ownerUnanswered.delete(sn);
-      }
-    }
     /* 信封自带的 `sha` 一旦读到就收下（见 `mergeSha` 那段注释）：它是这一跑的
-     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。 */
+     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。
+     * ⚠️ 这一段**必须排在归属链之前**：归属链的「按本跑 sha 定向枚举」（ISSUE #6437）
+     * 拿的就是这一份值 —— 排在前者永远看到上一眼（首眼为空）的旧值。 */
     const bodySha = String(field(payload, "sha") ?? "").trim();
     if (mergeSha === "" && bodySha !== "") {
       mergeSha = bodySha;
       log(
         `[ga-readout] 本跑预合并 sha 取自应答信封：${bodySha.slice(0, 8)}（--sha 与平台注入都缺席）`,
       );
+    }
+    const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
+    /* 「按本跑预合并 sha 定向枚举」（ISSUE #6437）：`fromTargetUrl` 收「从 status 项的
+     * `target_url` 认出来的那几笔」，`byRunSha` 收「按本跑 sha 枚举出来的那几笔」。
+     * 后者是**归属链的另一端**（前几环都从 `target_url` 起头，而平台那份 status 项
+     * 可以不带它 —— #6436 现场一条都没有 ⇒ 一笔都问不出去）。认出来的按 sn 入表，
+     * 与前者走同一张表；`ownersRead` 也靠这两份非空来数「这一眼到底问成没问成」。 */
+    /** @type {{byRunSha: Map<string, {sha?: string, title?: string, eventUrl?: string}>, fromTargetUrl: number}} */
+    const attribution = { byRunSha: new Map(), fromTargetUrl: 0 };
+    if (unknownSns.length > 0 || (ownerShaOf.size === 0 && mergeSha !== "")) {
+      const found = readCallbackOwners({
+        log,
+        run: ownersRun,
+        slug: repo,
+        sns: unknownSns,
+        mergeSha,
+        unanswered: ownerUnanswered,
+      });
+      const linked = new Set(readCallbackSnList(payload));
+      for (const [sn, owner] of found) {
+        ownerShaOf.set(sn, owner);
+        if (linked.has(sn)) {
+          attribution.fromTargetUrl += 1;
+        } else {
+          attribution.byRunSha.set(sn, owner);
+        }
+        /* 这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
+        ownerUnanswered.delete(sn);
+      }
     }
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
@@ -607,6 +625,7 @@ export async function main(io = {}) {
       ownersRead: true,
       payloadSha: bodySha,
       ownersUnanswered: ownerUnanswered,
+      ...attribution,
     });
     lastPresent = status.present;
     lastState = status.state;
