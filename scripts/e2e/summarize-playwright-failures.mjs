@@ -14,14 +14,35 @@
  */
 import fs from "node:fs";
 
+/**
+ * Playwright JSON reporter 的最小形状（只收本脚本用到的字段）。
+ *
+ * @typedef {{ status?: string, error?: { message?: string, value?: string } }} PlaywrightResult
+ * @typedef {{ results?: PlaywrightResult[] }} PlaywrightTest
+ * @typedef {{ file?: string, title?: string, ok?: boolean, tests?: PlaywrightTest[] }} PlaywrightSpec
+ * @typedef {{ specs?: PlaywrightSpec[], suites?: PlaywrightSuite[] }} PlaywrightSuite
+ * @typedef {{ suites?: PlaywrightSuite[], errors?: Array<{ message?: string }> }} PlaywrightReport
+ */
+
 const resultsPath = process.env.COMFY_E2E_RESULTS_JSON ?? "test-results/results.json";
 
-/** GitHub workflow command 的 message 转义。 */
+/**
+ * GitHub workflow command 的 message 转义。
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
 function escapeAnnotation(value) {
   return String(value).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
 
-/** 递归收集 `ok === false` 的 spec。 */
+/**
+ * 递归收集 `ok === false` 的 spec。
+ *
+ * @param {PlaywrightSuite} suite
+ * @param {PlaywrightSpec[]} out
+ * @returns {void}
+ */
 function collectFailures(suite, out) {
   for (const spec of suite.specs ?? []) {
     if (spec.ok === false) {
@@ -33,7 +54,12 @@ function collectFailures(suite, out) {
   }
 }
 
-/** 一条 spec 的失败信息：优先取最后一个非 passed 的 result。 */
+/**
+ * 一条 spec 的失败信息：优先取最后一个非 passed 的 result。
+ *
+ * @param {PlaywrightSpec} spec
+ * @returns {string}
+ */
 function failureMessage(spec) {
   const results = (spec.tests ?? []).flatMap((test) => test.results ?? []);
   const failed = [...results].reverse().find((result) => result.status !== "passed");
@@ -46,6 +72,7 @@ function main() {
     console.log(`[e2e-summary] 没有 ${resultsPath}（这一跑可能没到写报告的阶段）`);
     return 0;
   }
+  /** @type {PlaywrightReport} */
   let data;
   try {
     data = JSON.parse(fs.readFileSync(resultsPath, "utf8"));
@@ -53,6 +80,7 @@ function main() {
     console.log(`[e2e-summary] 解析 ${resultsPath} 失败：${String(error)}`);
     return 0;
   }
+  /** @type {PlaywrightSpec[]} */
   const failures = [];
   for (const suite of data.suites ?? []) {
     collectFailures(suite, failures);
