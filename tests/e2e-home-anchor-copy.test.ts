@@ -4,13 +4,16 @@
  * 现场：#6367 按 `docs/PRODUCT.md` 词表把首页入口从禁用变体「新建画布项目」收敛成推荐词
  * 「新建项目」，同批只改了 `src` 与单测，`e2e/support/home-anchors.ts` 还钉着旧字面量
  * ⇒ 每日全量档 7 条首页用例一起红（`waiting for getByRole('button', { name: '新建画布项目' })`
- * 到超时）。这条红 PR 档抓不到：全量 E2E 只在每日档跑，而文案清理那一笔的「受影响用例」
- * 里不含 e2e spec —— 所以判据必须落在**单测档**里，改文案那一笔当场红。
+ * 到超时，单跑同样红 —— 不是 flake）。锚点本身已由 #6400 校正；**这条判据补的是「为什么会无声漂」**：
+ * 全量 E2E 只在每日档跑，而文案清理那一笔的「受影响用例」里不含 e2e spec，PR 档抓不到。
+ * 所以判据落在单测档：下一次改首页文案而没同步锚点，当场红。
  *
- * 判三件事（都复用既有执行者，不新写词表解析）：
- * ① 锚点常量必须是词表里的**推荐词**，且**仍然逐字存在于它所锚的那一屏的产品源码里**；
- * ② 选择器位上不许出现任何**禁用变体**（注释里讲历史不算，只看真会去匹配屏幕的位置）；
- * ③ 取元素一律先收窄到 `[data-view="home"]` 子树，不许退回全页 `.first()` 撞名字。
+ * 判四件事（都复用既有执行者，不新写词表解析）：
+ * ① 锚点常量必须是词表里的**推荐词**；
+ * ② 它**仍然逐字存在于它所锚的那一屏的产品源码里**（字符串级归属，一处一个出处）；
+ * ③ 选择器位上不许出现任何**禁用变体**（注释里讲历史不算，只看真会去匹配屏幕的位置）；
+ * ④ 取入口一律从 `getByRole("main")` 起，不许在页面上裸取 —— 裸取会把「首页坏了」与
+ *    「别处坏了」混成同一条红（#6390 撤掉侧栏入口前，全页 `.first()` 会先命中侧栏那一枚）。
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -73,7 +76,6 @@ function selectorLiterals(): string[] {
   const found = [
     ...code.matchAll(/(?:name|hasText):\s*"(?<label>[^"]+)"/gu),
     ...code.matchAll(/getByText\(\s*"(?<label>[^"]+)"/gu),
-    ...code.matchAll(/(?:_LABEL|_TITLE)\s*=\s*"(?<label>[^"]+)"/gu),
   ];
   return found.flatMap((match) => (match.groups?.label ? [match.groups.label] : []));
 }
@@ -101,16 +103,18 @@ describe("e2e 首页锚点与文案词表同源（ISSUE #6397）", () => {
   );
 
   it("选择器位上不许出现禁用变体", () => {
-    for (const literal of selectorLiterals()) {
+    const literals = selectorLiterals();
+    expect(literals.length, "锚点文件里应当能扫到选择器文案（扫不到说明写法变了）").toBeGreaterThan(
+      0,
+    );
+    for (const literal of literals) {
       expect(banned.has(literal), `锚点选择器用了禁用变体「${literal}」`).toBe(false);
     }
   });
 
-  it("取元素先收窄到首页视图，不退回全页 .first()", () => {
-    /* 侧栏底部也有一枚「新建项目」：全页匹配会先命中它，把「首页坏了」与「侧栏坏了」
-       混成同一条红。锚点必须走 homeView(page) 收窄。 */
-    expect(code).toContain('[data-view="home"]');
-    expect(code).toMatch(/homeView\(page\)\.getByRole\("button"/u);
-    expect(code).not.toMatch(/\.first\(\)/u);
+  it("取首页入口从 main 起，不在页面上裸取", () => {
+    expect(code).toContain(`page.getByRole("main")`);
+    expect(code).not.toMatch(/page\.getByRole\("button"/u);
+    expect(code).not.toMatch(/page\.getByText\(/u);
   });
 });

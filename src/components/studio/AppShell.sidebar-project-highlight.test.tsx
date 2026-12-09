@@ -52,7 +52,6 @@ function renderShell(active: WorkspaceView) {
       <AppShell
         active={active}
         activeProjectId="p-active"
-        onNewProject={vi.fn()}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
         onSelect={vi.fn()}

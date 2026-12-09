@@ -132,7 +132,8 @@ export default function WorkspacePage() {
   }, []);
 
   // ── 新建项目：先弹命名对话框，确认后再创建（ISSUE #4765）。
-  //    统一入口（侧栏「+新建」、首页卡片、作品库「新建项目」、ProjectGate）都落到这里。
+  //    统一入口（首页卡片、「所有项目」屏的新建、ProjectGate）都落到这里。侧栏那条
+  //    已撤（ISSUE #6390：项目界面本身就有入口，重复）。
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const handleProjectCreated = useCallback(
     (_project: CanvasProject) => {
@@ -275,7 +276,6 @@ export default function WorkspacePage() {
           generationPaused={generationPaused}
           onCloseViewTab={closeViewTabByKey}
           onDeleteProject={handleDeleteProject}
-          onNewProject={handleNewProject}
           onOpenProject={handleOpenServerProject}
           onOpenSettings={openSettings}
           onOpenView={navigateTo}
