@@ -34,14 +34,18 @@ import {
   sidebarPinnedViewIds,
   sidebarNavItems,
   isProjectTab,
+  isSidebarLibraryItem,
+  sidebarLibraryStartIndex,
   PROJECTS_ENTRY,
   type OpenableView,
   type WorkspaceView,
 } from "./NavItems";
+import { useSidebarLibraryGroupStore } from "./sidebar-library-group-store";
 import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
 import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
+import { SidebarLibraryGroupHeader } from "./SidebarLibraryGroupHeader";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarRowClose } from "./SidebarRowClose";
@@ -510,6 +514,18 @@ export function AppShell({
      （它已经撤到顶栏右上角的菜单里，见 `sidebarNavItems` 的说明）。 */
   const navItems = sidebarNavItems();
 
+  /* 「素材库」分组（八个沉淀型库共用一个可折叠分类）：组头插在组内第一项之前，
+     收起时组内行整行隐藏。折叠态是本机偏好（`useSidebarLibraryGroupStore`），
+     默认展开；水合放在挂载后 —— 侧栏全局常驻，创建期读 storage 会撞 SSR 首帧
+     与客户端首帧不一致（与 `launch-timings-entry-store` 同一族坑，ISSUE #5011）。 */
+  const libraryGroupOpen = useSidebarLibraryGroupStore((state) => state.open);
+  const hydrateLibraryGroup = useSidebarLibraryGroupStore((state) => state.hydrate);
+  const toggleLibraryGroup = useSidebarLibraryGroupStore((state) => state.toggle);
+  const libraryGroupStart = sidebarLibraryStartIndex(navItems);
+  useEffect(() => {
+    hydrateLibraryGroup();
+  }, [hydrateLibraryGroup]);
+
   /* 「临时页签」组列的视图页签：侧栏常驻项不重复列（ISSUE #3740）；项目类页签
      也不列（ISSUE #4798：项目在「项目」分组里已有打开态，再列一条是重复）；
      「所有项目」（works）也不列（ISSUE #6232：它的常驻代表是「项目」分组头行）——
@@ -556,6 +572,12 @@ export function AppShell({
                     const startsGroup =
                       item.group !== undefined && itemIndex > 0 && item.group !== previousGroup;
                     const subdued = item.group === "configure";
+                    /* 「素材库」组内行：收起时整行隐藏（`hidden` 落成 display:none，
+                       同时退出 Tab 序 —— 收起的组不该还能被键盘走进去）。组头自己
+                       就是分隔线，这一项前不再补一条 `Separator`（两条线夹一行文字）。 */
+                    const inLibraryGroup = isSidebarLibraryItem(item);
+                    const libraryRowHidden = inLibraryGroup && !libraryGroupOpen;
+                    const showsLibraryHeader = itemIndex === libraryGroupStart;
                     /* 这一项的视图当前开着哪一页（ISSUE #3740）：侧栏顶部列的是全局项，
                        无项目维度，取第一张命中的页签即可。首页是固定页签（恒在、不可关），
                        `isTabClosable` 判它为不可关 ⇒ 不会拿到打开态。 */
@@ -564,12 +586,20 @@ export function AppShell({
                     );
                     return (
                       <Fragment key={item.id}>
-                        {startsGroup && (
+                        {/* 「素材库」组头：插在组内第一项之前（下标取自注册表，
+                          新增一个库只改注册表那一行，组头会自动把它收进同一族）。 */}
+                        {showsLibraryHeader && (
+                          <SidebarLibraryGroupHeader
+                            onToggle={toggleLibraryGroup}
+                            open={libraryGroupOpen}
+                          />
+                        )}
+                        {startsGroup && !showsLibraryHeader && (
                           <SidebarMenuItem aria-hidden className="pointer-events-none px-2 py-1">
                             <Separator className="bg-border-subtle" />
                           </SidebarMenuItem>
                         )}
-                        <SidebarMenuItem>
+                        <SidebarMenuItem className={cn(libraryRowHidden && "hidden")}>
                           {/* 未上线的视图留在列表里但禁用：移除会让「以后有这个」这件事消失，
                           禁用则给出「即将推出」（`tooltip` 里写明）。 */}
                           <SidebarMenuButton

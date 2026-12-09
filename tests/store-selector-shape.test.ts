@@ -1,6 +1,6 @@
 /**
  * 「视图层 store selector 不许现拼对象 / 现造新数组」判据自身的用例（ISSUE #1780），与 router 信封那份同构：三层缺一都会静默失效。
- * ① 真扫 `src/**` 按名字匹配 store 订阅 hook，断言无对象字面量 / `.map`·`.filter` 造数组，并断言扫描面非空（路径写错时「零命中」像「全修好了」）；② `oxlint.parity.config.mjs`（#2777 起判决主体）的 `STORE_SELECTOR_HOOKS` 必须覆盖全部 `create<...>()` 出来的 zustand store（漏登记 = 新 store 失去保护）。
+ * ① 真扫 `src/**` 按名字匹配 store 订阅 hook，断言无对象字面量 / `.map`·`.filter` 造数组，并断言扫描面非空（路径写错时「零命中」像「全修好了」）；② 名单的唯一出处 `scripts/lib/store-selector-hooks.mjs`（#6415 起两份配置都 import 它，不再各抄一份）必须覆盖全部 `create<...>()` 出来的 zustand store（漏登记 = 新 store 失去保护）。
  * ③ 用真 oxlint CLI 最小探针验行为：反模式必须报、合法写法必须不报 ——「有配置 ≠ 配置在跑」（§11.7）。按**名字**限定而非 `/^use[A-Z]/` 泛匹配的理由见判决配置注释（`useMemo`/`useState` 的合法写法会被泛匹配全报）。
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -61,10 +61,14 @@ const EXTRA_SUBSCRIBERS = [
   "useLogPanel",
 ];
 
-/** 从配置源码取 `STORE_SELECTOR_HOOKS` 清单（不在此重抄一份）。 */
-function configuredHooks(file = CONFIG): Array<string> {
+/** 名单与两条规则项的唯一出处（#6415 起两份配置都 import 它，不再各抄一份）。 */
+const ROSTER = path.join(ROOT, "scripts/lib/store-selector-hooks.mjs");
+
+/** 从唯一出处取 `STORE_SELECTOR_HOOKS` 清单（不在此重抄一份）。 */
+function configuredHooks(file = ROSTER): Array<string> {
   const src = readFileSync(file, "utf8");
-  const block = /const STORE_SELECTOR_HOOKS = \[(?<block>[\s\S]*?)\];/.exec(src)?.groups?.block;
+  const block = /STORE_SELECTOR_HOOKS = (?:Object\.freeze\()?\[(?<block>[\s\S]*?)\]/.exec(src)
+    ?.groups?.block;
   if (block === undefined || block === "") {
     return [];
   }
@@ -128,13 +132,19 @@ describe("② 清单与仓库同步：漏登记新 store 会红", () => {
     expect(configuredHooks().length).toBeGreaterThan(3);
   });
 
-  it("判决配置与全量评估尺的清单逐字一致（两份都是闸的输入）", () => {
-    expect(configuredHooks(RULER_CONFIG)).toEqual(configuredHooks());
+  it("两份配置都 import 唯一出处，不再各抄一份名单（#6415：抄两份就得再写一条对照用例）", () => {
+    for (const file of [CONFIG, RULER_CONFIG]) {
+      const src = readFileSync(file, "utf8");
+      expect(src).toContain("store-selector-hooks.mjs");
+      /* 反向：名单本体不许再落在配置里 —— 落回去就等于把唯一出处又拆成两份。 */
+      expect(src.includes("const STORE_SELECTOR_HOOKS = [")).toBe(false);
+    }
   });
 });
 
 describe("③ selector 真的会响", () => {
-  const src = readFileSync(CONFIG, "utf8");
+  /* 两条 selector 的定义现在住在唯一出处里（#6415），探针取的就是那一份。 */
+  const src = readFileSync(ROSTER, "utf8");
 
   /** 从配置里取出两条真实 selector（模板变量换成清单内容），不在此重抄定义。 */
   function realSelectors(): Array<string> {
