@@ -605,7 +605,15 @@ function sizeValueForPin(
       return height;
     }
     case "size-aspect": {
-      const label = aspectLabelForDims(width, height, raw.options);
+      /* 显式 COMBO 且候选缺失（object_info 不可达且两层缓存都没有）时**不猜**：
+       * 猜出来的短标签（"16:9"）必然不在端口声明的候选表（"16:9 (Widescreen)"）
+       * 里，只会被服务端校验拒收 —— 返回 undefined，由调用方按 `blocked` 拦下
+       * 入队。自由文本口（无 COMBO 类型事实）没有候选表可对，沿用短标签。 */
+      const options = Array.isArray(raw.options) ? raw.options : [];
+      if (raw.type === "COMBO" && options.length === 0) {
+        return undefined;
+      }
+      const label = aspectLabelForDims(width, height, options);
       return label ?? undefined;
     }
     case "size-resolution": {
@@ -641,6 +649,9 @@ function sizeValueForPin(
   }
 }
 
+/** 尺寸比例口「候选列表拿不到」的上报条目：端口还在、值派不出 —— 拦下入队用。 */
+export type BlockedComboInput = { name: string; nodeId: string };
+
 /** 把映射落到运行时载荷：对外值 → `workflowInputs` 三元组。
  *
  *  · 作者画过线的口：用户值只落到那条线指向的端口（线说了算，避免把整节点默认值
@@ -657,11 +668,18 @@ export function applyParamMapping(args: {
    *  换算同源。缺省 = 编译进包的项目默认快照。 */
   table?: SizePresetTable;
   values: Record<string, unknown>;
-}): { inputs: Array<MappedInput>; unmatched: Array<string> } {
+}): {
+  /** 尺寸比例口「候选列表拿不到（COMBO options 缺失）」的落点清单 —— 调用方
+   *  据此拦下入队（发一个猜测值必被服务端校验拒收，见 `sizeValueForPin`）。 */
+  blocked: Array<BlockedComboInput>;
+  inputs: Array<MappedInput>;
+  unmatched: Array<string>;
+} {
   const { io, entries, mapping, values, mode, table } = args;
   const resolved = resolveMapping(entries, io, mapping, mode);
   const inputs: Array<MappedInput> = [];
   const unmatched: Array<string> = [];
+  const blocked: Array<BlockedComboInput> = [];
   const seen = new Set<string>();
 
   const push = (ioKey: string, value: unknown) => {
@@ -708,7 +726,8 @@ export function applyParamMapping(args: {
     const targets = wiredTargetsForEntry({ target });
     let pushed = false;
     for (const target of targets) {
-      if (!io?.[target.ioKey]) {
+      const raw = io?.[target.ioKey];
+      if (!raw) {
         continue;
       }
       const perPort = sizeValueForPin(io, entry, target.ioKey, supplied, {
@@ -716,6 +735,16 @@ export function applyParamMapping(args: {
         table,
       });
       if (perPort === undefined) {
+        /* 比例口的候选列表拿不到：不是「没连线」而是「有落点、派不出值」——
+         * 发猜测值必被拒收，如实记进 blocked 让调用方拦下入队（与 unmatched 的
+         * 「值未生效，用图内默认」语义分开）。只认**显式 COMBO**（`type` 事实
+         * 保留在库里）：连到自由文本口的旧连线仍按原样派短标签，不误伤。 */
+        if (entry.cls === "size-aspect" && raw.type === "COMBO") {
+          const options = Array.isArray(raw.options) ? raw.options : [];
+          if (options.length === 0) {
+            blocked.push({ nodeId: runtimeNodeId(raw), name: raw.name });
+          }
+        }
         continue;
       }
       push(target.ioKey, perPort);
@@ -734,7 +763,7 @@ export function applyParamMapping(args: {
    *  比例 / 像素量与步数 / CFG 混在一起），逐个下发它们的工作流默认值会把作者
    *  没连过的口一起写进载荷。连线的意义就是声明落点 —— 没连就是「未配置」，
    *  工作流图内自带的默认值照旧生效。 */
-  return { inputs, unmatched };
+  return { inputs, unmatched, blocked };
 }
 
 /* ── 对外参数卡片的视觉常量（纯派生，无 React / 无 IO） ──

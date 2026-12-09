@@ -379,3 +379,34 @@ describe("buildLibraryWorkflowInput 参考图随任务落库（ISSUE #4910）", 
     expect("referenceImages" in result.input).toBe(false);
   });
 });
+
+describe("buildLibraryWorkflowInput 拦下入队（比例口候选列表拿不到）", () => {
+  it("COMBO 比例口无候选 + 用户给了尺寸 → throw，不发必错短标签", async () => {
+    detailFullResult = {
+      id: "wf-1",
+      name: "flux3",
+      taskType: "T2I",
+      defaultMode: "T2I",
+      availableModes: ["T2I"],
+      workflowIO: {
+        "19::widget::aspect_ratio": {
+          direction: "input",
+          kind: "widget",
+          nodeId: "19",
+          name: "aspect_ratio",
+          type: "COMBO",
+        },
+      },
+      paramMap: { source: { "mode:T2I": { "size-aspect": "19::widget::aspect_ratio" } } },
+      imageInputPorts: [],
+    };
+    await expect(
+      buildLibraryWorkflowInput(
+        "wf-1",
+        { prompt: "x", size: { ratio: "1:1", clarity: "1M" } },
+        "T2I",
+        ["prompt", "size"],
+      ),
+    ).rejects.toThrow(/候选列表不可得/);
+  });
+});

@@ -33,7 +33,11 @@ import {
   modeUsesLastFrame,
 } from "~/lib/workflow/workflow-exposed-params";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import { buildEncapsulatedInputs, type WorkshopExposedValues } from "./workflow-encapsulation";
+import {
+  buildEncapsulatedInputs,
+  describeBlockedComboInputs,
+  type WorkshopExposedValues,
+} from "./workflow-encapsulation";
 import {
   referenceLoaderBindingsForMode,
   referenceLoaderMax,
@@ -372,7 +376,7 @@ export async function buildLibraryWorkflowInput(
     graphImagePorts: detail?.imageInputPorts,
     mountNodeIds: referenceLoaderMountNodes(detail?.paramMap),
   });
-  const { workflowInputs, unmatched, resolved } = buildEncapsulatedInputs({
+  const { workflowInputs, unmatched, resolved, blocked } = buildEncapsulatedInputs({
     io,
     paramMap: detail?.paramMap ?? null,
     mode,
@@ -384,6 +388,14 @@ export async function buildLibraryWorkflowInput(
     table: getSizePresetTable(),
     mountReferenceCapacity: mountReferenceCapacityOf(mountPorts),
   });
+  /* 尺寸比例口的候选列表拿不到（object_info 不可达且两层缓存都没有）：拦下入队
+   * —— 发一个猜出来的短标签（"16:9"）必被服务端校验拒收（表现为「工作流校验
+   * 未通过」），把这种必错提交挡在创建任务行之前，文案对齐现有校验失败格式。 */
+  if (blocked.length > 0) {
+    throw new Error(
+      `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
+    );
+  }
   /* 参考图装载计划（#4376）：绑定了装载预设 / 追加端口的参考图槽位，把文件名
    * 扇出到全部目标端口，并给执行期下发「端点 → 预设」计划（计划随任务行自含）。
    * 预设清单现取一次（清单很小）；取不到 → 不下发计划，相关入口回落裸
