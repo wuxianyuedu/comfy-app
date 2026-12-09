@@ -86,16 +86,20 @@ describe("parseGaps", () => {
 describe("parseCatalogPending", () => {
   it("留灰度 / 计划中，去已上线 / 已退役，跳过表头与分隔行", () => {
     const rows = parseCatalogPending(CATALOG_TEXT);
-    expect(rows.map((r) => r.id)).toEqual(["FR-QE-02", "FR-MC-04"]);
-    expect(rows[0].status).toContain("灰度");
+    expect(rows).toEqual([
+      { id: "FR-QE-02", requirement: "执行器两档", status: "灰度（开关默认 inline）" },
+      { id: "FR-MC-04", requirement: "应用更新", status: "计划中（P0-2）" },
+    ]);
   });
 });
 
 describe("parseRoadmapPhases", () => {
   it("只读 §3 阶段表的第一 / 二列，跳过表头与分隔行", () => {
     const phases = parseRoadmapPhases(ROADMAP_TEXT);
-    expect(phases.map((p) => p.phase)).toEqual(["① 本机内", "② 团队基础"]);
-    expect(phases[0].scope).toBe("评审包导出");
+    expect(phases).toEqual([
+      { phase: "① 本机内", scope: "评审包导出" },
+      { phase: "② 团队基础", scope: "RBAC" },
+    ]);
   });
 });
 
