@@ -53,7 +53,11 @@ const slimDef = (def) => {
   return out;
 };
 
-/** 普通对象守卫（排除 null / 数组）。 @param {unknown} v */
+/**
+ * 普通对象守卫（排除 null / 数组）。
+ * @param {unknown} v
+ * @returns {v is Record<string, unknown>}
+ */
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** 取一个 def 里的 COMBO 候选集合（用于冲突对比）。 @param {Record<string, unknown>} def */
@@ -84,7 +88,11 @@ const comboCandidates = (def) => {
   return out;
 };
 
-/** 两个候选集合是否有实质差异（忽略顺序，比对称差）。 */
+/**
+ * 两个候选集合是否有实质差异（忽略顺序，比对称差）。
+ * @param {Set<string>} a
+ * @param {Set<string>} b
+ */
 const candidatesDiffer = (a, b) => {
   if (a.size !== b.size) {
     return true;
