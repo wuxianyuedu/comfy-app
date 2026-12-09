@@ -1617,6 +1617,29 @@ describe("结论行按档念：别人的终态不许冒充本跑的 state（#642
     expect(line).not.toContain("state=error");
   });
 
+  it("结论行：#6436 现场 —— `rawState=pending` 也念「认不出归属」，不许念成 state=pending", () => {
+    /* `unverified` 与折出来的号是两件事：`rawState=pending` 时 `verdictFromStatus` 与
+     * `unverifiedStatus` 各读各的字段，于是 `code` 可能是 0 —— 但归属认不出就是认不出，
+     * 结论行必须与紧跟着的 `unverifiedLines()` 说同一件事。 */
+    const status = {
+      context: "",
+      others: [],
+      present: true,
+      rawState: "pending",
+      state: "",
+      sha: "",
+      sn: "",
+      unverified: true,
+    };
+    const line = answerLine(status, { code: 2, notOurs: false, waited: "已等 3m / 预算 70m" });
+    expect(line).toContain("认不出归属");
+    expect(line).not.toContain("state=pending");
+    /* 绿那一侧仍先放行（#6372）：结论已经到了，读不到的读权不该盖住它。 */
+    expect(
+      answerLine(status, { code: 0, notOurs: false, waited: "已等 3m / 预算 70m" }),
+    ).not.toContain("认不出归属");
+  });
+
   it("结论行：本跑真未终态时照旧念自己的 state（别把正常档一起改坏）", () => {
     const line = answerLine(
       { others: [], present: true, rawState: "pending", state: "pending" },

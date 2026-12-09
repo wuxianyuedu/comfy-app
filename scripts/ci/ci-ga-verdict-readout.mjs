@@ -331,6 +331,16 @@ export function errorLogsHint(pr) {
  */
 export function answerLine(status, { code, notOurs, waited }) {
   const others = Array.isArray(status?.others) ? status.others : [];
+  /* 绿一律先放行（#6372 定下的那条）：`unverified` 只说明「查不到这条 status 属于
+   * 哪一跑」，不说明「这条绿不成立」—— 拿一枚读不到的读权去拦一个已经送到的结论，
+   * 是这一档最不该做的事。判据取现成读数 `code`（`verdictFromStatus` 是它唯一的
+   * 出处），这里不另算一遍。
+   *
+   * 剩下两档一律念「认不出归属」，**不看 `code`**（#6436 现场）：未终态（`rawState`
+   * 是 `pending` / `running`）的那一笔也会判出 `unverified`，它的 `code` 走的是
+   * 「还没判完」那一侧，上一版于是落进下面那句通用句式念 `state=pending`，而紧跟
+   * 着的 `unverifiedLines()` 念的是「认不出归属」—— 两张嘴又对不上。归属认不出就是
+   * 认不出，念哪一句与折出来是几号无关。 */
   if (status?.unverified === true && code !== CODE.OK) {
     return (
       `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
