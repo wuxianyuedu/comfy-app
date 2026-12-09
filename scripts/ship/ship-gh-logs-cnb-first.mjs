@@ -96,6 +96,34 @@ function shortOf(sha) {
 }
 
 /**
+ * 「退回 GitHub 链路」这一句话**到底能不能兑现**（ISSUE #6439）。
+ *
+ * 过去这一跳只念「退回 GitHub 链路」，读者于是以为日志随后就会有 —— 而没有令牌时
+ * 那条路根本走不通（`ship-gh-logs.mjs` 只念一行「未设置令牌 ⇒ 跳过」就退）。
+ * 两环一起断的现场（#6439：CNB 侧附件 500 + 本机无令牌）就这样被念成一句含糊的
+ * 「取不到」，看不出是**两条路都断**。
+ *
+ * 这一格只**读环境**、只**念读数**：不改三态、不改退码、不发一条请求。
+ *
+ * @param {Record<string, any>} io 注入面（读 `env`）
+ * @returns {string} 一句人读得懂的回退能力读数
+ */
+export function ghFallbackReadout(io) {
+  const env = io.env ?? {};
+  const hasMirror = String(env.GITHUB_MIRROR_TOKEN ?? "").trim() !== "";
+  const hasToken = String(env.GITHUB_TOKEN ?? "").trim() !== "";
+  if (hasMirror || hasToken) {
+    return `GitHub 出站链路这一侧：令牌就位（${hasMirror ? "GITHUB_MIRROR_TOKEN" : "GITHUB_TOKEN"}）⇒ 回退能取正文`;
+  }
+  return (
+    "GitHub 出站链路这一侧：**未设置令牌**（GITHUB_MIRROR_TOKEN / GITHUB_TOKEN 都没有）" +
+    "⇒ 这一跳只会念一行跳过，取不到任何正文。要补这一格就在本机 `.env` 里配一枚带 `actions: read` 的令牌；" +
+    "不配也能绕：失败**哪一格 / 哪个 step** 可从公开 API `GET /repos/<镜像仓>/actions/runs/<id>/jobs` 读到（只给元数据），" +
+    "失败**行**要靠本地重跑对应的门禁脚本。"
+  );
+}
+
+/**
  * `pr:` 形态的站内优先分支。
  *
  * 调用方给的 `helpers` 里，三件 sha 工具与呈现件都在这儿（键名见 {@link ShaHelpers}）。
@@ -234,8 +262,15 @@ export async function runCnbFirstLogs(ctx) {
       log(
         `[ship] CNB 侧没有 GA 日志 relay 评论 ⇒ 退回 GitHub 链路（快速回退留盘；目标 sha ${shortRelaySha(wantSha)} 的那一跑还没搬过日志）`,
       );
+      log(`[ship] ${ghFallbackReadout(io)}`);
     } else {
-      log("[ship] CNB 侧有 relay 评论但附件没读回 ⇒ 退回 GitHub 链路（不重复发起搬运）");
+      /* ISSUE #6439：这一格过去只说「附件没读回」，不说**为什么** —— 读者分不出是
+       * 平台 500、附件坏了，还是本工作区没有这一族的读权限。原因来自
+       * `resolveRelayLogs` 的 `why`（`describeAttachmentMiss` 那一口），判定一字不改。 */
+      log(
+        `[ship] CNB 侧有 relay 评论但附件没读回（${relay.why ?? "原因未知"}）⇒ 退回 GitHub 链路（不重复发起搬运）`,
+      );
+      log(`[ship] ${ghFallbackReadout(io)}`);
     }
   } catch (error) {
     log(`[ship] CNB 侧读回异常 ⇒ 退回 GitHub 链路（不改三态）：${String(error)}`);
