@@ -68,7 +68,6 @@ function renderShell(
         defaultSidebarOpen={opts.defaultSidebarOpen}
         generationPaused={opts.generationPaused}
         onCloseViewTab={onCloseViewTab}
-        onNewProject={vi.fn()}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
         onSelect={onSelect}
