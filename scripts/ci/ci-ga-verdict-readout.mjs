@@ -342,10 +342,8 @@ export function answerLine(status, { code, notOurs, waited }) {
    * 着的 `unverifiedLines()` 念的是「认不出归属」—— 两张嘴又对不上。归属认不出就是
    * 认不出，念哪一句与折出来是几号无关。 */
   if (status?.unverified === true && code !== CODE.OK) {
-    return (
-      `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）` +
-      `${others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : ""}`
-    );
+    const othersText = others.length > 0 ? "；看见的那几笔绑的不是本跑的 sha" : "";
+    return `[ga-readout] ${STATUS_PREFIX}：本跑那一笔认不出归属 ⇒ 没有可判的结论（${waited}）${othersText}`;
   }
   if (notOurs || (!status?.present && others.length > 0)) {
     return (
