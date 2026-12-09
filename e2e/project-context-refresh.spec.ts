@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createNamedProject, expectHomeReady } from "./support/home-anchors";
 
 /**
- * 「新建画布项目 → 刷新」之后用户仍在项目上下文里（ISSUE #1501）。缺陷在 localStorage 与页面挂载之间：首页 `createProject()`
+ * 「新建项目 → 刷新」之后用户仍在项目上下文里（ISSUE #1501）。缺陷在 localStorage 与页面挂载之间：首页 `createProject()`
  * 落的「零节点零连线 + 未命名」那行正好命中空草稿哨兵，刷新时被 `reapAllEmptyDrafts()` 清掉、active-id 跟着被清。
  * jsdom 只判得到 store（canvas-store.test.ts），判不到「挂载 → 清扫 → 上下文重建」；必须同一 page 里 reload。
  *

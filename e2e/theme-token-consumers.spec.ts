@@ -335,7 +335,8 @@ test.describe("主题 token 在真产物里可解析（§3.6.1.1 产物侧）", 
   test("二次代入：经 --xy-background-pattern-color-props 取到的仍是同一个色", async ({ page }) => {
     /* ⚠️ 这里刻意**不写** `waitUntil: "domcontentloaded"`（原先有）。立案读数：全量必红、隔离单跑必绿，红在点「新建画布项目」后等不到 `[data-view="project"]`，失败瞬间的无障碍快照显示页签**只有「首页」**、卡还在原位 —— 点击根本没生效。
      * 只有全量复现：本地跑 `pnpm dev`（Turbopack 按需编译），DCL 不要求 JS chunk 到位，冷编译时 chunk 晚于 DCL —— 按钮可见可点也 enabled，但 React handler 还没挂上，`createProject()` 压根没被调用；隔离复跑编译是热的，chunk 赶得上 DCL。
-     * 默认的 `load` 把「脚本都到位」当作前提，与同级 `project-context-refresh.spec.ts` 同一口径（它点的是同一个按钮）。这不是「加等待绕过红」：`load` 才是这条用户路径成立的前提。 */
+     * 默认的 `load` 把「脚本都到位」当作前提，与同级 `project-context-refresh.spec.ts` 同一口径（它点的是同一个按钮）。这不是「加等待绕过红」：`load` 才是这条用户路径成立的前提。
+     * （上面那句里的「新建画布项目」是**当时**的屏上文案：#6367 已按词表把它收敛成推荐词「新建项目」，锚点收在 `support/home-anchors`，漂移由 `tests/e2e-home-anchor-copy.test.ts` 判 —— 别照这句去搜旧字面量，ISSUE #6397。） */
     await page.goto("/workspace");
     /* 开画布那一屏 —— 这既是「CSS 进 DOM」的前提，也让它成为一个**真的**用户路径：
        真实用户看到网格线，正是因为他打开了画布。
