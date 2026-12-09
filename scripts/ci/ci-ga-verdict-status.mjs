@@ -221,12 +221,21 @@ export function belongsToOtherRun(owner, run) {
  * @param {{sha?: string, headSha?: string, pr?: string}} [run] 本跑读数：预合并 sha、本分支头 sha、本 PR 号
  * @param {Map<string, string | {sha?: string, title?: string, eventUrl?: string}>} [owners]
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
- * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>}} [evidence]
+ * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
+ *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
+ *   fromTargetUrl?: number}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
  *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ *   `byRunSha` / `fromTargetUrl` 只服务「按本跑 sha 枚举出来的那一笔」（ISSUE #6437）：
+ *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
+ *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
+ *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
+ *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
+ *   「归属不可判」。
  */
 export function readCallbackStatus(payload, run = {}, owners = new Map(), evidence = {}) {
   const data = field(payload, "data");
@@ -240,6 +249,18 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
   });
   /** @type {Array<{context: string, state: string, sha: string, sn: string, pr: string}>} */
   const others = [];
+  /* 「按本跑预合并 sha 枚举出来的那一笔」（ISSUE #6437）：status 项不带 `target_url`
+   * 时认不出构建号，可这不等于「本跑没判过」—— 归属链的另一端已经按本跑 sha 问出了
+   * 那笔回调。它的身份读数单独记下：只在这一条 status 自己能认出的证据全缺席时兜底，
+   * 判决一个字不改（入账 / 折码仍走原有那一条链）。 */
+  const byRun = new Map(
+    [...(evidence.byRunSha instanceof Map ? evidence.byRunSha : new Map())].map(([sn, owner]) => [
+      sn,
+      ownerOf(owner),
+    ]),
+  );
+  /** 兜底身份读数：本跑 sha 枚举只命中一笔时才用它（多笔时「这条 status 是哪一笔」无解）。 */
+  const onlyOneEnum = byRun.size === 1 ? [...byRun].at(0) : undefined;
   const mine = ours.filter((item) => {
     const sn = snOfTargetUrl(field(item, "target_url"));
     const owner = ownerOf(owners.get(sn));
@@ -277,7 +298,11 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 日志才拿得到 —— status 项自己带着 context / target_url / updated_at，那串 sn 还
    * 能回查到它绑的 sha。于是把「我读到的是哪一条」一并交出去，判红那一行就能自己说清。
    * 取不到（`latest` 缺席）时一律空串：认不出不是判据，只是读数缺席。 */
-  const latestSn = latest === undefined ? "" : snOfTargetUrl(field(latest, "target_url"));
+  const latestFromUrl = latest === undefined ? "" : snOfTargetUrl(field(latest, "target_url"));
+  /* 这一条 status 自己认不出构建号（平台没给 `target_url`）、而归属链按本跑 sha
+   * 恰好枚举出一笔 ⇒ 用那一笔的身份读数兜底（ISSUE #6437：否则判红那一眼会念
+   * 「回调 build=(未标) · 归属不可判」，把一条真判决读成来路不明）。 */
+  const latestSn = latestFromUrl === "" ? (onlyOneEnum?.[0] ?? "") : latestFromUrl;
   /* 「这一笔认不出是谁的」= 归属表里**没有它的读数**，而本跑的预合并 sha 与归属链
    * **都问过**（#6372 第三跑的现场）：那一跑环 1 定向查、环 2 翻页全 403（PR 档令牌
    * 没有 `repo-cnb-history:r`，§3491），于是 `owners` 是空的；而 `#6240` 的安全边际
@@ -301,7 +326,14 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 时成立：两枚证据（`ownersUnanswered` 点名的 sn、或「一笔都没问成」这一整表缺席）
    * 任一在场即可。没问过（用例给假执行者 / 平台没答 / 本笔 pending）⇒ 保持从前的
    * 「照旧入账」，一个退码都不改。 */
-  const latestOwner = latest === undefined ? ownerOf("") : ownerOf(owners.get(latestSn));
+  /* 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
+   * 是从「按本跑 sha 枚举出来的那一笔」兜底来的，不在 `owners` 里）⇒ 用它自己的读数。 */
+  const latestOwner =
+    latest === undefined
+      ? ownerOf("")
+      : onlyOneEnum !== undefined && latestFromUrl === ""
+        ? onlyOneEnum[1]
+        : ownerOf(owners.get(latestSn));
   const ownerValue = latestOwner.sha;
   const ownerAsked =
     latestSn !== "" &&
@@ -319,6 +351,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
   return {
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
+    mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),
     others,
     present: latest !== undefined,
     pr: latestOwner.pr,
@@ -434,9 +467,19 @@ export function readOneCallbackBuild(exec, slug, sn) {
  * 它永远等得到的绿 —— 归属判据在最该生效的那一格上反而失效。所以定向查是主路，
  * 翻页只留作「这一笔定向查没答」的兜底。
  *
+ * **另一端：按本跑预合并 sha 定向枚举**（ISSUE #6437）。前面那几环都从 status 项的
+ * `target_url` 起头，而那份链接在平台应答里**不是必有的** —— 现场（PR #6436 ·
+ * `cnb-kmv-1k9dcjcni`）那几条 status 一个 `target_url` 都没有，于是「一笔都问不出去」，
+ * 本跑自己那笔 `failure` 被念成「没判过」。可是**回调 build 自己就绑着本跑的预合并
+ * sha**（`build get-build-logs --sha <预合并 sha> --event api_trigger_ga_verdict`
+ * 实测直接命中一条记录，带 `title` 里的 `(#<PR号>)`）—— 这条最短的路从没被走过。
+ * 它不依赖 `target_url`、也不依赖列表翻页的 PR 档读权，只要调用方递得进本跑 sha。
+ * 只读、认不出照旧不作恶（与另几环同一条安全边际）。
+ *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
- *   slug: string, sns: string[], maxPages?: number, pageSize?: number,
+ *   slug: string, sns: string[], mergeSha?: string, maxPages?: number, pageSize?: number,
  *   log?: (line: string) => void, unanswered?: Set<string> | null}} io 执行者、仓库、要找的构建号
+ *   （`mergeSha` 是本跑的预合并 sha，第三环用它定向枚举；缺席时第三环不发请求）
  *   `unanswered` 是**输出面**（ISSUE #6372 第四跑）：两环都问完仍没读到的 sn 逐个写进去，
  *   与「这张表里没有它的读数」分开 —— 只有它能支撑「认不出归属」那一档结论。
  * @returns {Map<string, {sha: string, title: string, eventUrl: string, pr: string}>}
@@ -447,6 +490,7 @@ export function readCallbackOwners({
   run,
   slug,
   sns,
+  mergeSha = "",
   maxPages = 3,
   pageSize = 100,
   log = () => {},
@@ -458,7 +502,10 @@ export function readCallbackOwners({
   /* 仓库 slug 缺席 ⇒ 一次请求都不发：`cnb build get-build-logs --repo undefined` 只会
    * 换来一句平台错误，而那一形在读数上会被读成「问过、没答」（ISSUE #6372 第四跑那次
    * 复核就是这么差点读错的）。没问过就是没问过 —— 证据不全不作恶。 */
-  if (run === null || wanted.size === 0 || !slug) {
+  /* `wanted` 为空也可以往下走（ISSUE #6437）：平台那份 status 项可能一个 `target_url`
+   * 都没有，于是「从链接认构建号」的输入本身缺席 —— 而按本跑 sha 定向枚举那一段
+   * 恰恰不需要 sn，它是这一形下唯一的归属证据。 */
+  if (run === null || (wanted.size === 0 && String(mergeSha ?? "").trim() === "") || !slug) {
     return owners;
   }
   /* 「问过平台、它没给」的构建号（ISSUE #6372 第四跑）：第四档原来的判据只有
@@ -469,7 +516,7 @@ export function readCallbackOwners({
   /** @type {Set<string>} */
   const asked = unanswered ?? new Set();
   const exec = run ?? makeRunner(path.resolve(import.meta.dirname, "../.."));
-  /* 第一环：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
+  /* 环 1：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
    * 于是这条链不再受「别的 PR 的回调把列表挤到三页之外」影响。查不到就落到下一环，
    * 不给新形态造新失败面 —— 只读、缺证据照旧入账。 */
   for (const sn of wanted) {
@@ -482,8 +529,51 @@ export function readCallbackOwners({
     }
     owners.set(sn, one);
   }
-  /* 第二环：定向查没答的那几笔，退回按事件翻页（改动前的老路径）。 */
+  /** 还没认出归属的那几笔（三环共用一份判据，别各算一份）。 */
   const stillWanted = () => [...wanted].filter((sn) => !owners.has(sn));
+  /* 环 3：按本跑的预合并 sha 定向枚举（ISSUE #6437）。前两环都要 status 项的
+   * `target_url` 起头，而平台并非总给那个链接（#6436 现场一条都没有）；回调 build
+   * 自己绑的正是本跑预合并 sha，按它问一次就把「本跑那一笔是谁」直接读了出来。
+   * 只认 `--sha` 命中的那几笔；问不到（没答 / 空表 / 坏掉）一个字不改，照旧落回
+   * 「证据缺席 ⇒ 照旧入账」那条安全边际。 */
+  const shaKey = mergeSha.trim();
+  if (shaKey !== "") {
+    let res;
+    try {
+      res = cnbJson(exec, [
+        "build",
+        "get-build-logs",
+        "--repo",
+        slug,
+        "--event",
+        "api_trigger_ga_verdict",
+        "--sha",
+        shaKey,
+        "-v",
+      ]);
+    } catch {
+      /* 这一环坏掉不构成结论：另两环照旧跑。 */
+      res = null;
+    }
+    const bySha = res ? asArray(res.json) : null;
+    if (bySha) {
+      /* 这一环**按本跑预合并 sha 收窄过**，命中的那几笔本来就是本跑的：即使它自报了
+       * 别的号（`title` 里那串 `(#N)` 是 PR 标题自带的指代，不等于它属于哪张 PR），
+       * 也不能让它掉出归属表 —— 掉了就退回「证据缺席 ⇒ 照旧入账」，一串别人的号
+       * 反而变成折红的理由。收窄在前、认亲在后，这一环只负责「是谁」不负责「属于谁」。 */
+      /* 这一环按本跑 sha 收窄过：命中的每一笔都记进表（没有要先「在 wanted 里」这个
+       * 前提 —— `target_url` 缺席时 `wanted` 本来就是空的）。 */
+      for (const rec of bySha) {
+        const sn = String(rec?.sn ?? "");
+        if (sn === "") {
+          continue;
+        }
+        owners.set(sn, ownerOf(rec ?? {}));
+        asked.delete(sn);
+      }
+    }
+  }
+  /* 环 2 / 环 4：另几环都没认出来的那几笔，退回按事件翻页（改动前的老路径）。 */
   if (stillWanted().length === 0) {
     return owners;
   }
@@ -504,7 +594,7 @@ export function readCallbackOwners({
     const list = res ? asArray(res.json) : null;
     if (!list) {
       log("[ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）");
-      /* 两环都问完仍没读到 ⇒ 这几笔是「问过、平台没给」，留给第四档判「认不出」。 */
+      /* 各环都问完仍没读到 ⇒ 这几笔是「问过、平台没给」，留给第四档判「认不出」。 */
       for (const sn of stillWanted()) {
         asked.add(sn);
       }
