@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import awesomeness from "oxlint-config-awesomeness";
 import { defineConfig } from "oxlint";
 
+/* store selector 名单与两条规则项的唯一出处（#6415 从本文件与
+ * `oxlint.parity.config.mjs` 各抄一份的形态拆出来 —— 两份都是同一条闸的输入，
+ * 名单超过 900 行硬闸时唯一的出口是拆，见该模块文件头）。 */
+import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
+
 /**
  * awesomeness 预设会把若干外部 jsPlugin 挂进来，但本仓未必逐个直接安装；
  * 单独用评估尺配置跑 oxlint 时，任一插件解析失败都会让整份配置加载失败（#3488）。
@@ -92,20 +97,6 @@ function parseReactVersion(): string {
   }
   return version;
 }
-
-/** 视图层做**精确订阅**的 store hook 名单（单一出处，与 `oxlint.parity.config.mjs` 同口径）。
- *  <#3157 起 eslint 已退役，判决面只有这两份 oxlint 配置>：新增 store 时同步加一行，
- *  `tests/store-selector-shape.test.ts` 会核清单完整性。 */
-const STORE_SELECTOR_HOOKS = [
-  "useDebugStore",
-  "useLaunchTimingsEntryStore",
-  "useLogCategoryStore",
-  "useLogPanel",
-  "useLogStore",
-  "useMessageCenterStore",
-  "useShellTabs",
-  "useUpdateCheckStore",
-];
 
 /* ── 分层边界（替 eslint-plugin-boundaries；oxlint 下用该原插件经 `jsPlugins` 跑，
  *  官方有 oxlint-integration 示例 / Sanity 生产配置这么干）。
@@ -197,20 +188,8 @@ export default defineConfig({
       },
     ],
     // 视图层 store selector 形态：禁止现拼对象 / 现造新数组（ISSUE #1780）。
-    // 与 eslint 版同 selector，经 eslint-js(no-restricted-syntax) 跑。
-    "eslint-js/no-restricted-syntax": [
-      "error",
-      {
-        selector: `CallExpression[callee.name=/^(${STORE_SELECTOR_HOOKS.join("|")})$/] > ArrowFunctionExpression[body.type="ObjectExpression"]`,
-        message:
-          "store selector 里现拼对象字面量 = 每次 store 写入都返回新引用（字段没变也重渲染）。改成只返回原始值/稳定引用，或把派生下沉进 store；useShallow 是最后手段（规范 01 §1.2 / 07 §7.15.1）。",
-      },
-      {
-        selector: `CallExpression[callee.name=/^(${STORE_SELECTOR_HOOKS.join("|")})$/] > ArrowFunctionExpression CallExpression[callee.property.name=/^(map|filter|slice|concat|sort|split)$/]`,
-        message:
-          "store selector 里用 .map/.filter/.slice 造新数组 = 每次求值都是新引用（字段没变也重渲染）。把它下沉进 store 或抽成 store 内的稳定切片（规范 01 §1.2）。",
-      },
-    ],
+    // 名单与两条规则项的唯一出处见 `scripts/lib/store-selector-hooks.mjs`。
+    "eslint-js/no-restricted-syntax": ["error", ...storeSelectorEntries],
     /* 组件声明形态：具名组件一律 `function` 声明，匿名 / 内联两类形态都收。
      *
      * 预设默认反着来（要求具名组件写成箭头 + 变量），在本仓等于要动 811 处 / 430 份 ——

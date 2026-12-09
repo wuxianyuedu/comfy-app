@@ -1519,6 +1519,10 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "store-selector-hooks.mjs": {
+      "what": "oxlint 两份配置共用的 store selector 名单与规则项数据（#6415 从 900 行硬闸下拆出来）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "story-surface.mjs": {
       "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
