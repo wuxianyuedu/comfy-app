@@ -27,10 +27,10 @@ import { callbackBuildDenied, readOneCallbackBuild } from "./ci-ga-verdict-probe
 import { ABSENT_MARK, DENIED_MARK, ownerOf } from "./ci-ga-verdict-status.mjs";
 
 /**
- * 归属表的一项（形状的唯一出处是 `ci-ga-verdict-status.mjs` 的 `Owner` typedef：
+ * 归属表的一项（形状的唯一出处是 `ci-ga-verdict-owner.mjs` 的 `Owner` typedef：
  * 那份是「把应答折成读数」的那一端，本模块只往里写）。
  *
- * @typedef {import("./ci-ga-verdict-status.mjs").Owner} Owner
+ * @typedef {import("./ci-ga-verdict-owner.mjs").Owner} Owner
  */
 
 /**
