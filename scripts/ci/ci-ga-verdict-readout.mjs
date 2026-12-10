@@ -68,7 +68,7 @@
 import path from "node:path";
 import process from "node:process";
 
-import { IDENTITY_NO_INPUT } from "./ci-ga-verdict-owner.mjs";
+import { IDENTITY_NO_CONTENT, IDENTITY_NO_INPUT } from "./ci-ga-verdict-owner.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
 /* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
@@ -354,8 +354,13 @@ export async function main(io = {}) {
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
   /** 构建号 → 「回调自报身份」这一格日志**读成了什么**（ISSUE #6452 / #6476）。
-   *  读一次就缓存：每 10s 一眼时不该每眼都去读同一格日志 —— 而且这一读是**两次**
-   *  平台调用（认格 id + 读日志），一次都不该在轮询里重复。 */
+   *
+   *  缓存只缓存**认出来了的那一份**（ISSUE #6493）：每 10s 一眼时不该每眼都去读同一格
+   *  日志 —— 而且这一读是**两次**平台调用（认格 id + 读日志）。但「没认出来」不能跟着
+   *  缓存到底：那一读可能发生在回调 build **还没跑到结论判定**的时候，那时 `stage-0`
+   *  在平台上只有骨架（PR #6487 现场：读的那一眼已等 6m，回调还在排队；等它跑完，同一
+   *  格有 89 行、第 86 行就是 `callback self sha=… pr=…`）。缓存一个「当时为空」的读数
+   *  等于把这一跑唯一一条走得通的归属证据永久判死。 */
   const selfReported = new Map();
   /**
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
@@ -364,7 +369,12 @@ export async function main(io = {}) {
    * @returns {{identity: {pr: string, sha: string}, mark: string}} 身份 + 缺席形态
    */
   const identityReadingOf = (sn) => {
-    if (!selfReported.has(sn)) {
+    const cached = selfReported.get(sn);
+    /** 这一眼读成了什么（认出来的那份与没认出来的那份都要能交回调用方）。 */
+    let latest = cached;
+    /* 认出来了才认缓存（ISSUE #6493）：没认出来的那一份可能只是「那一刻平台上还没有」，
+     * 轮询下一眼要重新问一次 —— 认不出仍是 `2`，这里改的只是「要不要再读一眼」。 */
+    if (cached === undefined || cached.identity.pr === "" || cached.identity.sha === "") {
       /* 那一格到底是「读不到」还是「读到了但没那一行」—— 两者在旧读数上同形，现场为
        * 这个多烧了两跑（ISSUE #6479）。`shape` 是那一跳的**读数**，只念、不判。 */
       let shape = "";
@@ -378,7 +388,11 @@ export async function main(io = {}) {
                 }`;
               },
             });
-      selfReported.set(sn, reading);
+      latest = reading;
+      /* 认出来的才落缓存（ISSUE #6493）：没认出来的那一份下一眼要重读，不落。 */
+      if (reading.identity.pr !== "" && reading.identity.sha !== "") {
+        selfReported.set(sn, reading);
+      }
       /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
        * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
        * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
@@ -398,7 +412,9 @@ export async function main(io = {}) {
         log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
       }
     }
-    return selfReported.get(sn);
+    return latest === undefined
+      ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT }
+      : latest;
   };
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
@@ -607,10 +623,20 @@ export async function main(io = {}) {
      * ⇒ **一条判据都没接上**，直到预算见底。
      * 所以这一档**不挂在 `unverified` 上**：它只问「本笔终态了吗」+「归属还读得出来吗」，
      * 与 `unverified` / `unrecognizedTerminal` 那两条（都要求「归属表是全空的」）互补。 */
+    /* ⚠️ **自报身份这条路还读得到东西时不算「结构性不到」**（ISSUE #6493 现场）：
+     * 线上（PR #6487 · 回读格 `cnb-1nj-1k9gd264g`）那一跑终态 + 全 403，按这一档
+     * 6m13s 就收工退了 2 —— 而回调 build `cnb-294-1k9gdda6d` 当时**还在排队**，
+     * 「自报身份」那一跳读回的是骨架；等它跑完，同一格有 89 行、第 86 行就是
+     * `callback self sha=f1b467b4… pr=6487`。也就是说那一刻的 `no-content` 是
+     * **"还没写上去"**，不是"永远读不到"—— 拿它替 GA 抢答正是 #6452 记过的那个错。
+     * 所以只在自报身份这条路**也**认不出时才收工（`IDENTITY_NO_LINE` 那一档：读到了、
+     * 里面确实没有那一行，再等也等不到）。退码一个字不改。 */
+    const identityStillPossible = lastIdentityMark === IDENTITY_NO_CONTENT;
     const terminalUnreachable =
       status.present &&
       status.terminal === true &&
       code === CODE.NO_FACT &&
+      !identityStillPossible &&
       (status.absent === true || status.denied === true);
     /* 「本笔已是终态、而我不认识它」也是**提前收工**那一支（ISSUE #6477）：
      * 现场（PR #6466 · `cnb-tvv-1k9fpk6im`）本跑 sha 三个来源全空 ⇒ `unverified` 恒假

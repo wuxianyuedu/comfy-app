@@ -2050,6 +2050,69 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(all).not.toContain("而是**补读权**");
   });
 
+  /**
+   * 复现 ISSUE #6493 的现场：**自报身份那一读发生在回调还在跑的时候**。
+   *
+   * 线上（PR #6487 · 回读格 `cnb-1nj-1k9gd264g`）：那一跑已等 6m，回调 build
+   * `cnb-294-1k9gdda6d` 还在排队，「自报身份」这一跳读回的是**骨架**（没 content），
+   * 而同一格等它跑完有 89 行、第 86 行就是 `callback self sha=f1b467b4… pr=6487`。
+   *
+   * 旧实现把「没认出来」也缓存到底（`selfReported.set` 无条件落）⇒ 这一跑唯一走得通的
+   * 归属证据被永久判死。缓存只该缓存**认出来了的那一份**：没认出来就下一眼重读。
+   * 退码一个字不改（认不出仍是 `2`）。 */
+  it("自报身份第一眼没认出来 ⇒ 下一眼重读，认出来就认得出本跑（#6493 现场）", async () => {
+    const lines: string[] = [];
+    let reads = 0;
+    let polls = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6487",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "600",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      /* 前一眼 pending（回调还在排队 —— 就是现场那一刻），之后才落终态；而那条自报行
+       * 也是**第二眼**才写上去的。收工判定若把「这一刻读不到」当成「永远读不到」，
+       * 这一跑就再也拿不到那条证据。 */
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        const state = polls === 1 ? "pending" : "failure";
+        return fakeFetch({ statuses: [described(state)] })(url, init);
+      },
+      log: (line) => lines.push(line),
+      /* 第一眼（含它内部的两次探测）：那条格还是骨架；**第二眼**才写上去 —— 就是现场
+       * 「读的时候回调还在排队、读完它才落盘」那一刻。 */
+      run: (cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return forbidden(cmd, args);
+        }
+        reads += 1;
+        if (polls <= 1) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({ data: { duration: 1 } }),
+          };
+        }
+        return callbackLog("6487", MERGE_SHA)(cmd, args);
+      },
+    });
+    /* 认出来了就是本跑的`failure` ⇒ 红。 */
+    expect(code).toBe(1);
+    expect(reads).toBeGreaterThan(1);
+    const all = lines.join("\n");
+    expect(all).not.toContain("认不出归属");
+  });
+
   it("主流程：status 自报了本跑身份 ⇒ 三环全 403 也照样读出本跑的判决", async () => {
     const lines: string[] = [];
     const code = await main({
