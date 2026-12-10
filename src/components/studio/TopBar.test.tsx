@@ -55,6 +55,15 @@ const themeMock = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
 vi.mock("next-themes", () => ({ useTheme: () => themeMock }));
+/* 「ComfyUI 视图内切换按钮」的真实实现自带 tRPC / Toast 依赖；本文件只判 TopBar 的
+ * 装配契约（这颗在哪个视图挂、哪个视图不挂），故换成可见桩。按钮自身的行为在
+ * `ComfyuiViewSwitch.test.tsx` 判。 */
+vi.mock("./ComfyuiViewSwitch", async () => {
+  const { createElement } = await import("react");
+  return {
+    ComfyuiViewSwitch: () => createElement("div", { "data-testid": "comfyui-view-switch" }),
+  };
+});
 
 /** 工具条里的 `SidebarTrigger` 依赖 `ui/sidebar` 的 context，得包一层 provider。 */
 function renderTopBar(active: Parameters<typeof TopBar>[0]["active"]) {
@@ -108,6 +117,17 @@ describe("TopBar", () => {
 
     renderTopBar("home");
     expect(screen.queryByRole("button", { name: "说明" })).toBeNull();
+  });
+
+  /* 「ComfyUI 日志↔网页」切换按钮（ISSUE #6294 落点修正）：只在侧栏选中 ComfyUI
+     这一视图时挂到标题右侧，其它视图不挂 —— 诉求原话「不是所有界面都显示」。 */
+  it("ComfyUI 视图在标题右侧挂切换按钮，其它视图不挂（ISSUE #6294）", () => {
+    const comfy = renderTopBar("comfyui");
+    expect(screen.getByTestId("comfyui-view-switch")).toBeTruthy();
+    comfy.unmount();
+
+    renderTopBar("home");
+    expect(screen.queryByTestId("comfyui-view-switch")).toBeNull();
   });
 
   /* ISSUE #1384：应用菜单那颗此前把 `<Hint>` 套在 `DropdownMenuTrigger` 的 `render` 里，menu 的触发 props

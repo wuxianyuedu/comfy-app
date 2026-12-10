@@ -1553,18 +1553,19 @@
   运行中状态区另起一行显示当前实例的**启动命令行原文**（解释器 + main.py +
   参数），用于判断实例归属与排查端口占用；端口-only 且进程表定位不到时如实
   显示「未知」，不编造（#5647）。
-  **标题行的主应用 ↔ ComfyUI 网页切换（#6294）**：桌面壳顶部标题栏左侧常驻一枚
-  切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌 iframe
-  页签）之间一键来回，不必为看网页另外占一个临时页签。按钮文案说的是**按下去会
-  去哪**（停在日志页上是「打开 ComfyUI 网页」，停在网页上是「返回主应用」）；页
-  还没开过时这一按会当场把页签开出来（与「打开查看」同一份页签参数、同 id 不叠
-  重复页签），后端未运行则该按钮禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态
-  没有这条标题栏，按钮不渲染。
-- 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
-  `src/components/studio/TitleBarShellSwitch.tsx`（切换按钮）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）、
-  `src/components/studio/logs/RuntimeLogBox.tsx`、
-  `src/lib/comfyui/client.ts`（`freeComfyMemory`）
+   **ComfyUI 视图内的日志界面 ↔ 网页界面切换（#6294）**：在顶栏「ComfyUI」标题
+   右侧放一枚切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌
+   iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。这一枚只在侧栏选中
+   ComfyUI 这一视图时出现（不是所有界面都显示），ComfyUI 网页页签也不再进侧栏
+   「临时页签」组。按钮文案说的是**按下去会去哪**（停在日志页上是「打开 ComfyUI
+   网页」，停在网页上是「返回 ComfyUI 界面」）；页还没开过时这一按会当场把页签开
+   出来（与「打开查看」同一份页签参数、同 id 不叠重复页签），后端未运行则该按钮
+   禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态没有内嵌页签可切，按钮不渲染。
+ - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
+   `src/components/studio/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
+   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）、
+   `src/components/studio/logs/RuntimeLogBox.tsx`、
+   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
 
 #### FR-CU-02 就绪探测与 ensure
 
@@ -1606,22 +1607,25 @@
   与建议可读（指向指南第 4 点），不静默失败。
 - 落点：`docs/guide-executor-host.md`、设置「创作后端」分区
 
-#### FR-CU-06 标题行主应用 ↔ ComfyUI 网页切换
+#### FR-CU-06 ComfyUI 视图内日志界面 ↔ 网页界面切换
 
-- 状态：已上线
-- 需求（#6294）：桌面壳顶部标题栏左侧常驻一枚切换按钮，在「ComfyUI 日志界面」
-  （主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间
-  一键来回，不必为看网页另外占一个临时页签。
-- 行为与验收：按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
-  网页」，停在网页上是「返回主应用」；按钮永远指向另一个去处，不存在按了原地
-  不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
+- 状态：已上线（落点修正：从窗口标题行移到顶栏标题右侧、收窄到只在 ComfyUI 视图）
+- 需求（#6294）：在侧栏选中 ComfyUI 后，于顶栏「ComfyUI」标题右侧放一枚切换按钮，
+  在「ComfyUI 日志界面」（主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌
+  iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。
+- 行为与验收：这一枚只在侧栏选中 ComfyUI 这一视图时出现（不是所有界面都显示），
+  ComfyUI 网页页签也不再进侧栏「临时页签」组 —— 日志界面与网页界面都收在 ComfyUI
+  视图内部来回切。按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
+  网页」，停在网页上是「返回 ComfyUI 界面」；按钮永远指向另一个去处，不存在按了
+  原地不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
   开过时当场开页签（与「打开查看」同一份页签参数，同 id 只刷新、不叠重复页签）。
   后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
-  后端在不在跑不影响「返回主应用」这一档。浏览器 / dev 形态没有这条标题栏，
-  按钮不渲染。按钮带 `data-no-drag`，落在标题行拖拽区里也点得动。
-- 落点：`src/components/studio/TitleBarShellSwitch.tsx`（按钮）、
-  `src/components/studio/hooks/use-title-bar-shell-switch.ts`（取数与动作）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）
+  后端在不在跑不影响「返回 ComfyUI 界面」这一档。浏览器 / dev 形态没有内嵌页签可切，
+  按钮不渲染。
+- 落点：`src/components/studio/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
+  `active === "comfyui"` 条件挂载）、
+  `src/components/studio/hooks/use-comfyui-view-switch.ts`（取数与动作）、
+  `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）
 
 ---
 

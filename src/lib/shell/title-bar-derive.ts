@@ -3,6 +3,9 @@
 // 为什么独立成模块：标题栏要不要启用、拖拽区如何避让可交互元素，都属于
 // 「删掉 JSX 还能跑的判据」，按规范 17 §17.2 归第①层（配置 / 纯派生），
 // 可脱离 React 单测；视图层只消费这些函数的结果。
+//
+// 「主应用 ↔ ComfyUI 网页」切换器（ISSUE #6294）此前住在这里，现随落点修正
+// 移到 `~/lib/shell/comfyui-view-switch` —— 它已不再是标题栏 chrome 的一部分。
 
 /** 是否需要渲染「自定义标题栏」（即页签是否搬到窗口标题行）。
  *
@@ -48,84 +51,3 @@ export const WINDOW_BUTTON_LABELS: Record<WindowButtonKind, string> = {
   restore: "向下还原",
   close: "关闭",
 };
-
-/* ── 标题行左侧的「主应用 ↔ 内嵌页」切换器（ISSUE #6294）──────────────
- * 诉求原话：「最顶部的标题栏，能不能加一个切换按钮，可以切换 ComfyUI 日志界面
- * 和 ComfyUI 的网页界面，现在打开 ComfyUI 还要占用一个临时页签」。
- *
- * 判据收在这里（第①层纯派生）：哪一档、按钮文案、主行动动词，都是「删掉 JSX
- * 还能跑」的判断。视图（`TitleBarShellSwitch`）只渲染结论。
- */
-
-/** 标题行切换器停在哪个应用的页面上（`main` = 主应用里的 ComfyUI 日志界面）。 */
-export type TitleBarShellSwitchSlot = "main" | "comfyui";
-
-/** ComfyUI 内嵌页的稳定页签 id：与 `openComfyAtUrl` 用的是同一个（同 id 只刷新、不叠重复页签）。 */
-export const COMFYUI_SHELL_TAB_ID = "comfyui";
-
-/**
- * 切换器的两个去处 —— 「切到 ComfyUI 网页」与「切回主应用」。
- *
- * 按钮**永远指向另一个去处**（停在主应用时给「去网页」，停在网页时给「回主应用」），
- * 所以它不可能是一颗按下去原地不动的按钮。
- */
-export type TitleBarShellSwitchTarget = "comfyui" | "main";
-
-/**
- * 切换器要不要显示：只在**桌面壳**里。
- *
- * 浏览器 / dev 没有系统标题栏可让位，也就没有「最顶部的标题栏」这条 chrome
- * （`ShellTabs` 连 `TitleBar` 都不挂）。
- *
- * 与「页开没开」无关：诉求要的是「不必为看网页多占一个临时页签」，所以这一颗从
- * 第一步就得在（点了才把页开出来）。代价是它对后端有依赖 —— 没开页又没在跑时
- * 按钮禁用并说清原因，而不是按下去才报错（见 `comfyShellSwitchAction`）。
- */
-export function shouldShowTitleBarShellSwitch(input: { desktop: boolean }): boolean {
-  return input.desktop;
-}
-
-/** 当前停在哪一档：`comfyui` 只看是不是 ComfyUI 那一个页签，别的内嵌页签都算主应用。 */
-export function titleBarShellSlot(activeTabId: string): TitleBarShellSwitchSlot {
-  return activeTabId === COMFYUI_SHELL_TAB_ID ? "comfyui" : "main";
-}
-
-/** 这一档按下去要去哪 —— 正是另一个去处。 */
-export function titleBarShellSwitchTarget(
-  slot: TitleBarShellSwitchSlot,
-): TitleBarShellSwitchTarget {
-  return slot === "main" ? "comfyui" : "main";
-}
-
-/**
- * 按钮文案：说的是**按下去会去哪**，不是「现在在哪」。
- *
- * 回主应用那一档写「返回主应用」而不是「主应用」—— `AppShell` 里那片「主应用内容」
- * 是整棵工作区（首页 / 工坊 / 设置…全在里面），「返回」比一个名词更像一次动作，
- * 也让「我按了会离开这一页」在按下之前就说清楚。
- */
-export function titleBarShellSwitchLabel(target: TitleBarShellSwitchTarget): string {
-  return target === "main" ? "返回主应用" : "打开 ComfyUI 网页";
-}
-
-/**
- * 主应用那一档按下去要做什么 —— 三档动作，由调用方执行。
- *
- *   - `activate`：ComfyUI 页已打开 ⇒ 直接切过去（不重载 iframe）；
- *   - `open`：还没打开且后端在跑 ⇒ 交给 `openComfyAtUrl` 开页签（探内嵌 → 开页签）；
- *   - `unavailable`：还没打开且后端不在跑 ⇒ 什么都不做，只说清「先去启动」。
- *
- * 「后端在不在跑」是调用方给的**已经拿到的**结论（`refetch` 的那一次）；本函数
- * 不自己判断、也不猜。
- */
-export type ComfySwitchAction = "activate" | "open" | "unavailable";
-
-export function comfyShellSwitchAction(input: {
-  comfyTabOpen: boolean;
-  reachable: boolean;
-}): ComfySwitchAction {
-  if (input.comfyTabOpen) {
-    return "activate";
-  }
-  return input.reachable ? "open" : "unavailable";
-}
