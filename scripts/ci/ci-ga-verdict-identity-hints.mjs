@@ -32,6 +32,53 @@
  */
 
 /**
+ * 「自报身份没认出来」时，那一格**到底是哪种没读到**（ISSUE #6490）。
+ *
+ * 旧读数只有一句「那几格日志里没有 `callback sha=… pr=…` 这一行」，而它也被用在
+ * `(no-content)`（平台只回骨架）与 `(denied)`（读权 403）上 —— 读者照着去查「那一笔
+ * 没跑到判定格 / 日志被截断」，查的是一个没有病因的方向。成因不同、下一步不同，
+ * 所以按 `ci-ga-verdict-owner.mjs` 那几枚 `IDENTITY_*` 标记逐个给一句。
+ *
+ * **只喂话术，不参与判定**：认不出仍是 `2`（fail-closed 拦合）。
+ *
+ * @param {string} mark {@link identityReadingOfCallbackLog} 的那一枚读数（认得出时是 `(read)`）
+ * @returns {string} 这一档的人读成因（认得出 / 空串时给「成因未标」）
+ */
+export function missReasonOf(mark = "") {
+  /** 标记 → 这一档的人读成因。 */
+  const reasons = {
+    "(no-content)": "那几格只回了骨架、没读到日志正文",
+    "(no-line)": "读到的日志里没有 `callback sha=… pr=…` 这一行",
+    "(denied)": "那一次读被读权挡回来了（403）",
+    "(no-input)": "连构建号都没有，这一路根本没跑",
+    "(broken)": "读不成（执行者出错 / 平台非 403 地回了个别的）",
+  };
+  return /** @type {Record<string, string>} */ (reasons)[mark] ?? "成因未标";
+}
+
+/**
+ * 「自报身份」那条路这一眼读成了什么 —— 那一行汇总读数的正文（ISSUE #6490）。
+ *
+ * 拆出来是因为回读格本体已经顶到 R5 之前的行数上限（`ci-ga-verdict-readout.mjs`
+ * 402 行），而这一行**是话术**、不是机制：把它与 {@link missReasonOf} 放在一起，
+ * 那一格就只剩一个调用点。
+ *
+ * @param {{pr: string, sha: string}} identity 自报的身份（认不出时两枚空串）
+ * @param {string} mark 这条路走到了哪一步（`(read)` / `(no-content)` / …）
+ * @param {string} [shape] 那一格的行数读数（`第 一格（stage-0）· 89 行`）
+ * @returns {string} 一行读数正文（不含 `[ga-readout]` 前缀）
+ */
+export function identityLine(identity, mark = "", shape = "") {
+  const pr = String(identity?.pr ?? "");
+  const sha = String(identity?.sha ?? "");
+  const read =
+    pr !== "" || sha !== ""
+      ? `pr=${pr || "(未标)"} · sha=${sha.slice(0, 8) || "(未标)"}`
+      : `没认出来（${missReasonOf(mark)}）`;
+  return `${read}${shape === "" ? "" : ` · ${shape}`}`;
+}
+
+/**
  * 「回调自报身份」那条出路这一跑走到了哪一步（ISSUE #6476）。
  *
  * 现场（PR #6466 · `cnb-qfp-1k9g0vhg2` · stage-0，2m11s 后 exit 2）这一格一边把
