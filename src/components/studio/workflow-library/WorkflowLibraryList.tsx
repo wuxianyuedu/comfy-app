@@ -625,6 +625,7 @@ export function WorkflowLibraryList({
       <WorkflowListItem
         batchSelected={batch?.selectedIds.has(row.workflow.id) ?? false}
         favorite={!!favorites[row.workflow.id]}
+        layout={layout}
         level={row.depth + 1}
         onClick={() => {
           markRecent(row.workflow.id);
