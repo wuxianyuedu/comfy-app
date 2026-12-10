@@ -10,3 +10,10 @@
   - 两种形状都读不回时，缺因里把两种形状**并列念出来**；附件链为空时明说「`/-/files/` 之后
     什么都没有」并跳过调用。
   - **判定一个字没动**：三态、退码、「取不到 ≠ 判红」全部照旧，本单只修可读性与成功率。
+
+## Fixed（CI 红）
+
+- **补过 oxfmt 格式闸**：`tests/ship-ga-logs-cnb.test.ts` 里那处
+  `expect(assetPathCandidates(...)).toEqual([...])` 被 oxfmt 判成多行可合并（PR 的
+  `typecheck-db-format` 与重档 `oxfmt 格式` 两格同时红在它上面）。本提交只跑
+  `pnpm exec oxfmt <该文件>`，断言的语义一个字没动。

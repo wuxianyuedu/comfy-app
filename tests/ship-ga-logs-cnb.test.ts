@@ -378,10 +378,7 @@ describe("⑦ 两种附件路径形状都试（ISSUE #6434）", () => {
   it("候选形状：逐字那一段排第一，去掉首段的排第二（三段以上才有第二候选）", () => {
     expect(assetPathCandidates("u/key/f.b64")).toEqual(["u/key/f.b64"]);
     expect(assetPathCandidates("u/key/sub/f.b64")).toEqual(["u/key/sub/f.b64", "key/sub/f.b64"]);
-    expect(assetPathCandidates("/u/key/sub/f.b64")).toEqual([
-      "u/key/sub/f.b64",
-      "key/sub/f.b64",
-    ]);
+    expect(assetPathCandidates("/u/key/sub/f.b64")).toEqual(["u/key/sub/f.b64", "key/sub/f.b64"]);
     expect(assetPathCandidates("")).toEqual([]);
   });
 
