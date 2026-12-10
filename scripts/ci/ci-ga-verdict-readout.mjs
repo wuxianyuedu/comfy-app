@@ -386,10 +386,12 @@ export async function main(io = {}) {
         ownersRun === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
           : identityReadingOfCallbackLog(ownersRun, repo, sn, {
+              /* 「读的是哪一格」按**平台答回来的格 id** 念（ISSUE #6488）：旧读数念的是
+               * 「第一格 / 第二格」，而现场（PR #6484 · `cnb-p79-1k9gb2o1o`）那一格回的
+               * 是 `prepare` 的日志、真正的判定格叫别的名字 —— 话术自己都说不出这一点，
+               * 读的人只能去猜「第一格是哪个」。 */
               probe: (one) => {
-                shape = `第 ${one.second ? "二" : "一"}格（${one.stage}）· ${
-                  one.ok ? `${one.lines} 行` : "没读到 content"
-                }`;
+                shape = `${one.stageId || "(未标)"} · ${one.ok ? `${one.lines} 行` : "没读到 content"}`;
               },
             });
       selfReported.set(sn, reading);

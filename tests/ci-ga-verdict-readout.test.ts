@@ -1846,20 +1846,23 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(CALLBACK_STAGE_NAME).toBe("GA 结论判定");
   });
 
-  it("先按 stage-0 直接读日志：不在同一个已知形状上白付一次被拒的 get-build-status", () => {
-    /* 现场（`cnb-akk-1k9g1e74u`）：回调流水线就是一格 `stage-0`，而认格 id 那条
-     * `get-build-status` 要构建历史读权（PR 档恒 403）。旧写法无条件先问它一次 ——
-     * 拿到 403 才回落 `stage-0`，然后才读得到日志。判据一个字没改，省的是白跑一趟。 */
+  it("认格 id 那条 403 也不挡路：回落到 stage-0 照旧认得出自报身份", () => {
+    /* 认格 id 那条 `get-build-status` 要构建历史读权（PR 档恒 403，`#3491`）——
+     * 它读不到时 `callbackStageId()` 回落 `stage-0`，而**第一读就是它**
+     * （ISSUE #6488：先按名字查到的格读，不再「先蒙 `stage-0`、认不出再问结构」——
+     * 那一蒙在 `stage-0` 不是判定格时会把答案蒙没，现场 PR #6484 ·
+     * `cnb-p79-1k9gb2o1o` 那一跑就是读到了 `Prepare` 的回显）。
+     *
+     * 这一条钉住的是「回落之后照旧读得到」：403 不是结论，判据一个字没松。 */
     const seen: string[] = [];
     const spy = (cmd: string, args: string[]) => {
       seen.push(args[1] ?? "");
-      /* 这条只答 403：真去问它，返回的就是空内容 —— 那一版会读不到身份。 */
       return cmd === "cnb" && args[1] === "get-build-status"
         ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
         : callbackLog("6466", MERGE_SHA)(cmd, args);
     };
     expect(identityOfCallbackLog(spy, "moon-read/x", sn)).toEqual({ pr: "6466", sha: MERGE_SHA });
-    expect(seen).not.toContain("get-build-status");
+    expect(seen).toContain("get-build-status");
   });
 
   /* ISSUE #6479 现场（PR #6466 · `cnb-unc-1k9g1utg9`）：「`stage-0` 读得到日志」被当成
@@ -1875,8 +1878,10 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       pr: "6466",
       sha: MERGE_SHA,
     });
-    /* 两格都认不出（403 让 `callbackStageId()` 回落 stage-0）⇒ 空串，判决一个字不改；
-     * 但它确实问了第二次 —— 「多读一次」是这里的代价，改的是「认得出」。 */
+    /* 两格都认不出（403 让 `callbackStageId()` 回落 stage-0）⇒ 空串，判决一个字不改。
+     * 第二读仍然发生（ISSUE #6488 保留了 `#6479` 的方向：读到的这一格里**既没有**自报行、
+     * **也没有**那段 sh 的调用字样 ⇒ 证据不足以说「就是这一格」，认一次格 id 才便宜）——
+     * 「多读一次」是这里的代价，改的是「认得出」。第一读读的是**按名字查到的那一格**。 */
     const blind = twoStages({ lookupStatus: 403, named: ["y"], stage0: ["x"] });
     expect(identityOfCallbackLog(blind.run, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
     expect(blind.calls.filter((one) => one.includes("get-build-stage")).length).toBe(2);

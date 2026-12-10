@@ -20,7 +20,10 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { judgeVerdict, JUDGE_CODE, targetCheck } from "../scripts/ci/ci-ga-verdict-judge.mjs";
-import { identityFromStage } from "../scripts/ci/ci-ga-verdict-owner.mjs";
+import {
+  identityFromStage,
+  identityReadingOfCallbackLog,
+} from "../scripts/ci/ci-ga-verdict-owner.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -52,6 +55,13 @@ function inlineScript(): string {
   }
   return body.join("\n");
 }
+
+/**
+ * 一格假日志的形状：`.cnb.yml` 的整段 sh 被**回显**时只有源码行，真正跑出来的自报行是另一份。
+ */
+type ContentOf = (stageId: string) => string[];
+/** 假执行者的调用记录（`calls` 是逐条命令串，供断言「问了哪几格」）。 */
+type StageBox = { calls: string[]; content: ContentOf };
 
 const SCRIPT = inlineScript();
 /** 内联那份要落成临时文件才能交给 `sh` 跑：`git.enable: false` 时工作区没有代码，
@@ -245,8 +255,12 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       /* `text` 一并带上（ISSUE #6487）：它是那一格**读到的正文**，只供话术分开
        * 「真没有那一行」与「有、只是判据没认下」—— 这里只判「这一格确实读到了正文」。 */
       expect(read.text).toContain("[ga-verdict] callback self ");
+      /* `hasScript` 是「这一格出现过那段 sh 的调用字样」那一枚读数（ISSUE #6488）——
+       * 自报行在这儿，换格救不了；这里只判它跟着一起交出来了。 */
       expect(read).toEqual(
-        both ? { pr: wantPr, sha: wantSha, text: read.text } : { pr: "", sha: "", text: read.text },
+        both
+          ? { pr: wantPr, sha: wantSha, text: read.text, hasScript: true }
+          : { pr: "", sha: "", text: read.text, hasScript: true },
       );
     }
   });
@@ -264,7 +278,7 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
   it("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
     const inline = runInline(BASE);
     const read = identityFromStage({ json: { data: { content: inline.lines } } });
-    expect(read).toEqual({ pr: "6365", sha: SHA_MINE, text: read.text });
+    expect(read).toEqual({ pr: "6365", sha: SHA_MINE, text: read.text, hasScript: true });
   });
 
   it("旧形状（字面量 `\\n` 一行）仍认不出 —— 认不出才是那一跑的事实", () => {
@@ -274,7 +288,102 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
     const old = `[ga-verdict] ${SHA_MINE.slice(0, 31)}\\npr=6365 sha=${SHA_MINE}`;
     const read = identityFromStage({ json: { data: { content: [old] } } });
     /* 认不出，但**正文照旧交出去**（ISSUE #6487）：话术靠它说「这一格读到了什么」，
-     * 而不是一律念「里面没有那一行」。 */
-    expect(read).toEqual({ pr: "", sha: "", text: old });
+     * 而不是一律念「里面没有那一行」。
+     *
+     * `hasScript` 在这一形上是**假**：这一行开头是 `[ga-verdict] <短 sha>`，不是
+     * `[ga-verdict] callback …` —— 那一族字样（{@link carriesCallbackScript} 认的那一条）
+     * 压根没落地。于是它落回「这一格读到的不是判定格、该去问结构」那一档（ISSUE #6488），
+     * 话术才不会把「换了一格也救不了」和「读错了格」混成一句。 */
+    expect(read).toEqual({ pr: "", sha: "", text: old, hasScript: false });
+  });
+});
+
+describe("自报身份那一格：读的是按名字查到的判定格，不是蒙出来的 `stage-0`（ISSUE #6488）", () => {
+  /* 现场（PR #6484 · `cnb-p79-1k9gb2o1o` · 回调 `cnb-bd8-1k9gb8ci7`）：`stage-0` 回的 89 行
+   * 里第 39 行是**那段 sh 的源码**（`echo "[ga-verdict] callback self sha=$sha pr=$pr"`）、
+   * 第 87 行才是执行出来的自报行 —— 而 `stage-0` 这一格的真名是 `prepare`
+   * （`get-build-status` 的 `stages[]` 这么写着），判定格另有其名。
+   *
+   * 旧判据只看「认没认出自报身份」：认不出就再问一次流水线结构 —— 这一半是对的。
+   * 这一组钉住的是另一半：真去问了之后，读的必须是**按名字查到的那一格**，
+   * 而不是同一个 `stage-0` 再读一遍。 */
+  const SELF_SHA = "a".repeat(40);
+  const TARGET_SCRIPT = ["role=${GA_ROLE:-}", 'echo "[ga-verdict] callback self sha=$sha pr=$pr"'];
+  /** @type {ContentOf} 判定格跑得出自报行、其余格只有源码回显 */
+  const stageAware: ContentOf = (stageId) =>
+    stageId === "prepare" ? TARGET_SCRIPT : [`[ga-verdict] callback self sha=${SELF_SHA} pr=6484`];
+  const STAGES = [
+    { status: "success", name: "Prepare", id: "prepare" },
+    { status: "success", name: "GA 结论判定", id: "stage-verdict" },
+  ];
+  /**
+   * 假执行者：日志按格 id 分，流水线结构按名字给。
+   *
+   * @param {{calls: string[], content: ContentOf}} box 调用记录与逐格日志
+   * @returns {(cmd: string, args: string[]) => {stdout: string, stderr: string}} 平台执行者
+   */
+  const runner = (box: StageBox) => (_cmd: string, args: string[]) => {
+    box.calls.push(args.join(" "));
+    if (args.includes("get-build-stage")) {
+      const stageId = args[args.indexOf("--stageId") + 1] ?? "";
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ status: 200, data: { content: box.content(stageId) } }),
+      };
+    }
+    return {
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify({
+        status: 200,
+        data: { pipelinesStatus: { "sn-001": { stages: STAGES } } },
+      }),
+    };
+  };
+  /**
+   * 按顺序取出被问过的格 id（只看 `get-build-stage` 那几条）。
+   *
+   * @param {string[]} calls 全部调用
+   * @returns {string[]} 格 id 序列
+   */
+  const askedOf = (calls: string[]): string[] =>
+    calls
+      .filter((one) => one.includes("get-build-stage"))
+      .map((one) => one.split("--stageId ")[1]?.split(" ")[0] ?? "");
+
+  it("`stage-0` 只有源码行 ⇒ 按名字问到判定格再读，认出真身份", () => {
+    /* `stage-0` 这一格的真名是 `prepare`：它把 `.cnb.yml` 的整段 sh 回显一遍，
+     * 自报行只以**源码**形态出现（`sha=$sha`）—— 所以按「认没认出」判它是没蒙对。 */
+    const box: StageBox = { calls: [], content: stageAware };
+    const read = identityReadingOfCallbackLog(runner(box), "o/r", "sn");
+    expect(read.identity).toEqual({ pr: "6484", sha: SELF_SHA });
+    expect(read.mark).toBe("(read)");
+    /* 读的必须是**按名字查到的那一格**（`GA 结论判定`），不是蒙出来的 `stage-0` ——
+     * 那一蒙读的是 `prepare` 的回显，自报行压根不在里面（ISSUE #6488 现场）。 */
+    expect(askedOf(box.calls)).toEqual(["stage-verdict"]);
+    expect(box.calls.some((one) => one.includes("get-build-status"))).toBe(true);
+  });
+
+  it("`stage-0` 里那段 sh 的调用字样在 ⇒ 一次都不再问流水线结构（换格救不了）", () => {
+    /* 两形都钉住：
+     *   · 自报行**执行出来了**、只是没认下（ISSUE #6480 那一形的字面量 `\n`）；
+     *   · 自报行只以**源码**形态在（`prepare` 的回显）。
+     * 两种情况下「再问一次流水线结构」读到的都还是同一格 —— 所以不必再问，下一步是
+     * 换通路（派发侧送 `GA_CALLBACK_SHA`），不是换格。 */
+    for (const content of [
+      [`[ga-verdict] callback self sha=${SELF_SHA}\\npr=6484 sha=${SELF_SHA}`],
+      TARGET_SCRIPT,
+    ]) {
+      const box: StageBox = { calls: [], content: () => content };
+      const read = identityReadingOfCallbackLog(runner(box), "o/r", "sn");
+      expect(read.identity).toEqual({ pr: "", sha: "" });
+      expect(read.mark).toBe("(no-line)");
+      /* 只读一格：这一格里那段 sh 的调用字样在 ⇒ 换格救不了，不必再读第二遍。 */
+      expect(askedOf(box.calls)).toEqual(["stage-verdict"]);
+      expect(read.text).toContain("[ga-verdict] callback self ");
+    }
   });
 });
