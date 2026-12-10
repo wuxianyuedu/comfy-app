@@ -29,6 +29,7 @@ import {
   absentLines,
   notOursLines,
   onlyOthersRun,
+  otherRunLines,
   ownersDenied,
   ownersDeniedLines,
   ownerShaMissingLines,
@@ -55,6 +56,7 @@ import {
   renderDispatchEvidence,
 } from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
+import { finishHints } from "../scripts/ci/ci-ga-verdict-verdict.mjs";
 
 const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`;
 const OWN = "cnb/pull_request/pipeline-1(质量门禁)";
@@ -670,14 +672,20 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   /* ISSUE #6442 的根因形状：回调 build 自己绑的 sha 是**合并态**合成提交
    * （`commitTitle` 里 "Merged <head> into <base>"），与本跑的占位预合并 sha
    * 天然不同源 —— 拿它们做等号，本跑那一笔永远被判成「别人的」。 */
-  it("归属判据改用回调 build 自报的 PR 号：sha 不同源也认得出本跑那一笔", () => {
+  it("自报 PR 号先回答「号是谁的」：是别张 PR ⇒ 别人的；是本 PR ⇒ 还要过 sha 那一层", () => {
     const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
     const PRERELEASE = "39f8699b0000000000000000000000000000000";
     const owner = { eventUrl: "", sha: MERGED, title: "fix(ci): 回读 (#6436) (#6438)" };
-    /* 自报本跑号 ⇒ 入账（sha 完全对不上也入账，这正是本单要的那一档）。 */
-    expect(belongsToOtherRun(owner, { pr: "6438", sha: PRERELEASE })).toBe(false);
-    /* 自报别人的号 ⇒ 不入账。 */
+    /* 自报别张 PR 的号 ⇒ 别人的（这一层与 sha 无不同源无关）。 */
     expect(belongsToOtherRun(owner, { pr: "6436", sha: PRERELEASE })).toBe(true);
+    /* 自报本 PR 的号、而绑的 sha 就是本跑预合并 sha ⇒ 入账（同源那一端也合上了）。 */
+    expect(belongsToOtherRun(owner, { pr: "6438", sha: MERGED })).toBe(false);
+    /* ⚠️ **自报本 PR 的号，不等于「这是本跑的」**（ISSUE #6472 · 现场 PR #6466 ·
+     * `cnb-6fk-1k9g1p35t`）：`pull_request` build 被 `cancel-in-progress` 换代之后，
+     * 上一代 run 的回调挂在一笔永远等不到 PR 事件的旧 sha 上 —— 号是本 PR 的，绑的
+     * sha 却不是本跑那一枚。旧判据在这一格 `return false`（入账），于是「本 PR 的旧跑」
+     * 被当成本跑判了红/绿；现在它落进 `others`，话术另行念（`otherRunLines`）。 */
+    expect(belongsToOtherRun(owner, { pr: "6438", sha: PRERELEASE })).toBe(true);
     /* 没自报号 ⇒ 退回 sha 那一层：与本跑预合并 sha 或本分支头 sha 任一相同即入账。 */
     expect(belongsToOtherRun({ sha: MERGED }, { pr: "6438", sha: PRERELEASE })).toBe(true);
     expect(
@@ -692,11 +700,8 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   it("归属与身份读数同源：自报本跑号时两处都念「本跑」", () => {
     const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
     const owners = new Map([[snOf(1), { eventUrl: "", sha: MERGED, title: "fix(ci): x (#6442)" }]]);
-    const status = readCallbackStatus(
-      { data: [row(1)] },
-      { pr: "6442", sha: "39f8699b0000000000000000000000000000000" },
-      owners,
-    );
+    /* 绑的 sha 就是本跑预合并 sha：自报号 + 同源 sha 两枚合上，才是「本跑那一笔」。 */
+    const status = readCallbackStatus({ data: [row(1)] }, { pr: "6442", sha: MERGED }, owners);
     expect(status).toMatchObject({ present: true, pr: "6442", state: "failure" });
     expect(verdictFromStatus(status)).toBe(1);
     const lines = attributionLines(status, "", "6442").join("\n");
@@ -1578,10 +1583,14 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
     });
     const owner = owners.get(sn) ?? {};
     expect(owner).toMatchObject({ pr: "6436", sha: MERGED_SHA });
-    /* 按号认亲：sha 不同源也入账（这正是本单要的那一档）。 */
-    expect(belongsToOtherRun(owner, { pr: "6436", sha: MERGE_SHA })).toBe(false);
+    /* 「按号定向枚举」这一环认出了它自报的 PR 号 —— 这是本单要的那一半（读数不再缺号）。 */
+    /* 号对了、绑的 sha 不是本跑的（合并态合成提交）⇒ **不是这一跑的**（ISSUE #6472：
+     * 自报本 PR 号只证明「它属于这张 PR」，不证明「它是这一跑判的」）。 */
+    expect(belongsToOtherRun(owner, { pr: "6436", sha: MERGE_SHA })).toBe(true);
     /* 同一笔在别的 PR 上仍是「别人的」。 */
     expect(belongsToOtherRun(owner, { pr: "6438", sha: MERGE_SHA })).toBe(true);
+    /* 绑的 sha 就是本跑那一枚 ⇒ 入账。 */
+    expect(belongsToOtherRun(owner, { pr: "6436", sha: MERGED_SHA })).toBe(false);
   });
 
   it("没给本跑 sha ⇒ 这一环不发请求（不缺证据也不编证据）", () => {
@@ -2471,6 +2480,138 @@ describe("认出了归属、只是记录里没有 sha ⇒ 不念「来路不明�
     expect(all).toContain("认得出是本跑的");
     expect(all).not.toContain("认不出归属");
     /* 终态 + 归属读不到 ⇒ 不再把 70m 预算走满。 */
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+  });
+});
+
+describe("看见的那一笔认得出是别的跑的 ⇒ 不念「认不出归属」", () => {
+  /* 现场（PR #6466 · `cnb-6fk-1k9g1p35t` · stage-0「GA 回调结论回读」· 53s · exit 2）：
+   *
+   *   L9  [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）
+   *   L10 [ga-readout]   回调 build=cnb-unc-1k9g1utg9 · state=error · 绑 sha=(未标) · 本跑 sha=b40a63d8
+   *   L12 [ga-readout]   归属链三环全被读权挡回来了（403）… 所以「补读权」不是下一动作
+   *   L14 ...那条走得通的路 … **这一跑也没认出这一笔**
+   *
+   * 而同一笔回调的自报身份**是认得出的**（`cnb-unc-1k9g1utg9` 的日志里逐字写着
+   * `callback sha=b40a63d8… pr=6466`）：它属于本 PR、只是不属于**这一跑**
+   * （`pull_request` build 被 `cancel-in-progress` 换代之后，上一代 run 的回调挂在一笔
+   * 永远等不到 PR 事件的旧 sha 上）。于是入账判据把它排除、`status.others` 非空、
+   * 而话术却走了「认不出」那一档 —— 把人指去补读权 / 送 `GA_CALLBACK_SHA`。
+   * 判据一个字不改：退码仍是 2（fail-closed 拦合）。
+   */
+  const MERGE_SHA = `b40a63d8${"a".repeat(32)}`;
+  /** 本分支头 sha（预合并 sha 与它不同源；回调 build 自报的 sha 与它同源）。 */
+  const MERGE_HEAD_SHA = `c01a90b6${"d".repeat(32)}`;
+  /** 回调自己日志里自报的那枚 sha（合并态合成提交）——**不是**本跑预合并 sha。 */
+  const MERGED_SHA = `2f94fa74${"b".repeat(32)}`;
+  const sn = "cnb-unc-1k9g1utg9";
+  const CTX_LOCAL = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  /** 一条终态 status：带 `target_url`（认得出构建号）、state=error。 */
+  const row = () => ({
+    context: CTX_LOCAL,
+    description: "error [2.4s]",
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T13:23:27Z",
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("readCallbackStatus：自报 PR 号是本跑、绑的 sha 是别的 ⇒ 收进 others 并带出 pr", () => {
+    /* `headSha` 是唯一与本跑自报 sha **同源**的那一端（回调 build 绑的是
+     * `Merged <head> into <base>` 的 head 合成提交）：拿它对号，才比得出来
+     * 「号是本 PR、跑不是这一跑」（ISSUE #6472 现场）。 */
+    const status = readCallbackStatus(
+      { data: [row()] },
+      { headSha: MERGE_HEAD_SHA, pr: "6466", sha: MERGE_SHA },
+      new Map(),
+      {
+        identityOf: () => ({ pr: "6466", sha: MERGED_SHA }),
+        ownersRead: true,
+        denied: true,
+        ownersUnanswered: new Set([sn]),
+      },
+    );
+    /* 「别人那几笔」是**排除了**的意思：它不入账（`present` 为假），但那笔回调的
+     * 身份读数、PR 号、状态都留着 —— 收工话术靠它们说清「认得出它不是这一跑的」。 */
+    expect(status.present).toBe(false);
+    expect(status.others).toHaveLength(1);
+    expect(status.others[0]).toMatchObject({ pr: "6466", sn, state: "error" });
+  });
+
+  it("otherRunLines：念出成因与下一动作，不把人指去补读权", () => {
+    const text = otherRunLines({ context: CTX_LOCAL, sha: "", sn, state: "error" }, MERGE_SHA, [
+      { pr: "6466", sha: `2f94fa74${"b".repeat(32)}`, sn, state: "error" },
+    ]).join("\n");
+    expect(text).toContain("exit 2");
+    expect(text).toContain("是本 PR 的、但不是本跑的");
+    expect(text).toContain("本跑自己的那笔回调还没送到");
+    expect(text).toContain("--rerun-ci");
+    /* 这两条在「已经认出来了」的现场都不成立，念出来就是把人指向错的修复面。 */
+    expect(text).not.toContain("补读权");
+    expect(text).not.toContain("GA_CALLBACK_SHA");
+  });
+
+  it("finishHints：otherRun 那一档先于「认不出」念（两句话不许打架）", () => {
+    const status = {
+      context: CTX_LOCAL,
+      sha: "",
+      sn,
+      state: "error",
+      others: [
+        { pr: "6466", sha: `2f94fa74${"b".repeat(32)}`, sn: "cnb-unc-1k9g1utg9", state: "error" },
+      ],
+    };
+    const hints = finishHints({
+      status,
+      mergeSha: MERGE_SHA,
+      notOurs: false,
+      ownerShaMissing: false,
+      terminalUnknown: true,
+      terminalUnreachable: true,
+      ownerIdentifiedBySelfReport: false,
+      notVerifiable: true,
+      otherRun: true,
+    }).join("\n");
+    expect(hints).toContain("是本 PR 的、但不是本跑的");
+    expect(hints).not.toContain("认不出归属");
+  });
+
+  it("回读格现场：认得出是别的跑的 ⇒ 一眼收工、念对成因", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--head-sha",
+        MERGE_HEAD_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [row()] })(url, init),
+      /* 归属链全被读权挡回来（403），身份只从回调**自己的日志**里读得到 —— 正是现场那一形。 */
+      run: () => ({ error: "forbidden", status: 403, stderr: "", stdout: "" }),
+      identityOf: () => ({ pr: "6466", sha: MERGED_SHA }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    /* 认得出它属于本 PR、跑不是这一跑 ⇒ 只说「别的跑的」，不再念「认不出归属」。 */
+    expect(all).not.toContain("认不出归属");
+    expect(all).toContain("不是本跑");
+    expect(all).toContain("2f94fa74");
+    /* 判据一个字不改：别人的红不许被折成本 PR 的红。 */
+    expect(all).not.toContain("错误日志怎么取");
+    /* 已入别的跑那一档 ⇒ 不必把 70m 预算走满。 */
     expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
   });
 });

@@ -183,11 +183,14 @@ export function identityOfCallbackLog(exec, slug, sn) {
  *
  * 现在的判据分三层，只认**回调 build 自报**的字段（都不含推测）：
  *
- *   1. 自报 PR 号（`title` 里的 `(#<PR号>)`、`eventUrl` 里的 PR 路径）：带号且不是本跑
- *      ⇒ 别人的；带号且是本跑 ⇒ 入账（这一档**优先**，sha 不同源不影响）；
- *   2. 没带号时退回 sha：与本跑预合并 sha 或**本分支头 sha**（`headSha`）相同 ⇒ 入账；
- *      两者都读得到、都不是它 ⇒ 别人的；
- *   3. 什么都没读到 ⇒ 不作恶，照旧入账（证据缺席不替读者判）。
+ *   1. 自报 PR 号（`title` 里的 `(#<PR号>)`、`eventUrl` 里的 PR 路径）：带号且**不是**
+ *      本跑 ⇒ 别人的。带号且是本跑**不再直接入账**（ISSUE #6472：号只证明「它属于这张
+ *      PR」，不证明「它是这一跑的」），交给下一层；
+ *   2. 退回 sha：与本跑预合并 sha 或**本分支头 sha**（`headSha`）相同 ⇒ 入账；
+ *      两者都读得到、都不是它 ⇒ 别人的。**回调自报的那枚 sha 不进这一层**
+ *      （合并态合成提交与本跑 sha 天然不同源，拿来比等于把本跑恒判成别人的）；
+ *   3. 什么都没读到 / 自报号是本 PR 而绑的 sha 比不出来 ⇒ 不作恶，照旧入账
+ *      （证据缺席不替读者判）。
  *
  * 为什么不只是「比 PR 号」（#6240 第一版的顾虑仍成立）：`target_url` 指回调 build 的
  * 日志页、不指向 PR；能带 PR 号的是 `title` / `eventUrl`，而这两枚在「平台没给」
@@ -210,9 +213,16 @@ export function belongsToOtherRun(owner, run) {
    * 路径。三者任一认得出就算自报 —— 判据仍只有一个出处（`prOfBuild`），这里只是不把
    * 已经认出来的那一份再丢一次。 */
   const claimed = String(owner?.pr ?? "").trim() || prOfBuild(owner);
-  /* 第一层：回调 build 自报了 PR 号。它比 sha 可靠 —— sha 那一层天然不同源（见上）。 */
-  if (pr !== "" && claimed !== "") {
-    return claimed !== pr;
+  /* 第一层：回调 build 自报了 PR 号。它比 sha 可靠 —— sha 那一层天然不同源（见上）。
+   *
+   * **自报 PR 号只证明「它属于这张 PR」，不证明「它是这一跑的」**（ISSUE #6472 · 现场
+   * PR #6466 · `cnb-6fk-1k9g1p35t`）：`pull_request` build 被 `cancel-in-progress` 换代
+   * 之后，上一代 run 的回调挂在一笔永远等不到 PR 事件的旧 sha 上 —— 它自报的 PR 号
+   * 就是本 PR，绑的 sha 却不是本跑的预合并 sha。于是「号对得上」不再等于「入账」：
+   * 号**不是**本跑的 ⇒ 别人的；号是本跑的 ⇒ 还要过下一层（`sha` 不同源那一侧不比）。
+   * 拿它们做等号的是第二层，这一层只回答「号是谁的」。 */
+  if (pr !== "" && claimed !== "" && claimed !== pr) {
+    return true;
   }
   /* 第二层：没自报 PR 号，才退回 sha 比对。`headSha` 是「本分支头」—— 合并态 sha
    * 对应 `Merged <head> into <base>` 里的 head，回调 build 绑的往往正是它。
@@ -225,13 +235,17 @@ export function belongsToOtherRun(owner, run) {
    * （ISSUE #6473 现场：`绑 sha=(未标) · 本跑 sha=954cc50e`，于是本跑那笔 `state=error`
    * 的回调被挤进 `others`，日志念「认不出归属」而 `attributionLines` 同时念「(未标)」）。
    *
-   * 所以自报 sha 只在「它证明得了自己不是本跑的」那一侧生效：自报 PR 号读过、而它就是
-   * 本跑号时入账（第一层已经处理），读不出 PR 号时**不作恶**（退回第三层，照旧入账）。
-   * `owner.selfReported` 就是那枚读数（`owner.sha` 的来源是不是回调自报）。 */
-  if (owner?.selfReported === true) {
-    return false;
-  }
+   * 所以自报 sha **不与本跑预合并 sha 做等号**。但它还有一端**同源**：`run.headSha`
+   * （本分支头）—— 回调 build 绑的合并态 sha 正是 `Merged <head> into <base>` 里的那个
+   * head 合成提交。于是这一层不比 `run.sha`，却**比 `run.headSha`**：两边都读得到、
+   * 且对不上 ⇒ 它是本 PR 的**另一跑**（ISSUE #6472 现场：`pull_request` build 被
+   * `cancel-in-progress` 换代，上一代 run 的回调挂在一笔旧 sha 上）。读不到 `headSha`
+   * ⇒ 比不出来，照旧不作恶（入账）。`owner.selfReported` 就是那枚读数。 */
   const theirs = norm(owner?.sha);
+  if (owner?.selfReported === true && theirs !== "") {
+    const head = norm(run?.headSha);
+    return head !== "" && theirs !== head;
+  }
   const mine = [norm(run?.sha), norm(run?.headSha)].filter((v) => v !== "");
   if (theirs === "" || mine.length === 0) {
     return false;
