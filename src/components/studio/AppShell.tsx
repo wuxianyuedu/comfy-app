@@ -56,6 +56,7 @@ import { useTitleBarSlot } from "./TitleBarSlot";
 import { isTabClosable, type ViewTab } from "./workspace-tabs";
 import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
  * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：
@@ -501,6 +502,13 @@ export function AppShell({
   const activateShellTab = useShellTabs((s) => s.activateTab);
   const closeShellTab = useShellTabs((s) => s.closeTab);
   const iframeTabs = useMemo(() => shellTabs.filter((tab) => tab.id !== MAIN_TAB_ID), [shellTabs]);
+  /* 「临时页签」组不再列 ComfyUI 网页页签（ISSUE #6294 落点修正）：ComfyUI 的日志界面
+     与网页界面都收在侧栏「ComfyUI」内部，由顶栏标题右侧的切换按钮来回切，不占临时页签。
+     iframe 仍照常挂载渲染 —— 下面 `ShellTabContent` 用的是完整 `iframeTabs`。 */
+  const tempTabsIframe = useMemo(
+    () => iframeTabs.filter((tab) => tab.id !== COMFYUI_SHELL_TAB_ID),
+    [iframeTabs],
+  );
   /* iframe 页签激活 = 主应用内容整体让位（CSS 隐藏、保持挂载）。侧栏不在让位
      之列 —— 它是页签切换器的宿主（#4770），藏掉它用户就切不回主应用了
      （ISSUE #4898 的现场）。 */
@@ -714,11 +722,11 @@ export function AppShell({
               —— 瞬时页（设置等）、项目类页（工坊·某项目）与桌面壳 iframe 页（ComfyUI），
               状态与其它侧栏项同一套（当前页高亮、悬停浮现关闭按钮）。没有要列的页签时
               整组不渲染，不给侧栏添一条空分组。#4792：排在「项目」分组之后。 */}
-            {stripTabs.length + iframeTabs.length > 0 ? (
+            {stripTabs.length + tempTabsIframe.length > 0 ? (
               <SidebarTempTabs
                 activeIframeTabId={shellActiveTabId}
                 activeViewKey={activeViewKey}
-                iframeTabs={iframeTabs}
+                iframeTabs={tempTabsIframe}
                 onActivateIframeTab={activateShellTab}
                 onCloseIframeTab={closeShellTab}
                 onCloseViewTab={onCloseViewTab}

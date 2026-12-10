@@ -1,18 +1,22 @@
 /**
- * 标题行「主应用 ↔ ComfyUI 网页」切换按钮的接线（ISSUE #6294）。
+ * 顶栏标题右侧的「ComfyUI 日志界面 ↔ 网页界面」切换按钮接线（ISSUE #6294）。
  *
- * 用户的现场：最顶部那条标题栏上，希望能随时在「ComfyUI 日志界面」（主应用里的
- * ComfyUI 视图）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间来回切，不必为了看
- * 网页多占一个临时页签。判据是用户看得见的结构与动作（规范 11.2）：按钮在不在、
- * 说的是按下去会去哪、按下去页签真的切了 / 真的能开出来，以及后端没运行时不是
- * 一颗按下去才报错的按钮。
+ * 用户的现场：在侧栏选中 ComfyUI 后，界面标题右侧要有一枚按钮，随时在「ComfyUI
+ * 日志界面」（主应用里的 ComfyUI 视图）与「ComfyUI 网页界面」（内嵌 iframe 页签）
+ * 之间来回切，不必为了看网页多占一个临时页签。本轮把此前放在窗口标题行、对所有
+ * 视图恒显的落点修正到「顶栏标题右侧、只在 comfyui 视图」。
+ *
+ * 「只在 comfyui 视图出现」这一维度是 `TopBar` 的条件渲染（`active === "comfyui"`），
+ * 由 `TopBar.test.tsx` 判；本文件判这颗按钮自身的行为：在不在（壳形态）、说的是
+ * 按下去会去哪、按下去页签真的切了 / 真的能开出来，以及后端没运行时不是一颗按下
+ * 去才报错的按钮。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
-import { TitleBarShellSwitch } from "./TitleBarShellSwitch";
+import { ComfyuiViewSwitch } from "./ComfyuiViewSwitch";
 import { ToastProvider } from "./ToastProvider";
 
 /** 壳形态：`true` = 桌面壳（打 Tauri 注入的全局标记），`false` = 浏览器 / dev。 */
@@ -89,20 +93,20 @@ afterEach(() => {
 function renderSwitch() {
   return render(
     <ToastProvider>
-      <TitleBarShellSwitch />
+      <ComfyuiViewSwitch />
     </ToastProvider>,
   );
 }
 
-describe("标题行切换器（ISSUE #6294）", () => {
-  it("浏览器 / dev 形态不渲染（那条标题行本身不存在）", () => {
+describe("ComfyUI 视图内切换器（ISSUE #6294）", () => {
+  it("浏览器 / dev 形态不渲染（网页走系统浏览器新标签，没有内嵌页签可切）", () => {
     setShellForm(false);
     useShellTabs.setState(WITH_COMFY);
     renderSwitch();
     expect(screen.queryByRole("button", { name: "打开 ComfyUI 网页" })).toBeNull();
   });
 
-  it("停在主应用、ComfyUI 页已开着：文案是「打开 ComfyUI 网页」，按下去切过去且不重探", () => {
+  it("停在日志界面、ComfyUI 页已开着：文案是「打开 ComfyUI 网页」，按下去切过去且不重探", () => {
     useShellTabs.setState(WITH_COMFY);
     renderSwitch();
     fireEvent.click(screen.getByRole("button", { name: "打开 ComfyUI 网页" }));
@@ -112,10 +116,10 @@ describe("标题行切换器（ISSUE #6294）", () => {
     expect(statusState.refetch).not.toHaveBeenCalled();
   });
 
-  it("停在 ComfyUI 页上：文案翻成「返回主应用」，按下去回到主应用", () => {
+  it("停在 ComfyUI 网页上：文案翻成「返回 ComfyUI 界面」，按下去回到日志界面", () => {
     useShellTabs.setState({ ...WITH_COMFY, activeTabId: "comfyui" });
     renderSwitch();
-    fireEvent.click(screen.getByRole("button", { name: "返回主应用" }));
+    fireEvent.click(screen.getByRole("button", { name: "返回 ComfyUI 界面" }));
     expect(useShellTabs.getState().activeTabId).toBe(MAIN_TAB_ID);
   });
 
@@ -142,17 +146,10 @@ describe("标题行切换器（ISSUE #6294）", () => {
     expect(screen.getByRole("button", { name: "打开 ComfyUI 网页" })).toBeDisabled();
   });
 
-  it("停在 ComfyUI 页上时与本机后端无关：后端不在跑也照样能回主应用", () => {
+  it("停在 ComfyUI 网页上时与本机后端无关：后端不在跑也照样能回日志界面", () => {
     useShellTabs.setState({ ...WITH_COMFY, activeTabId: "comfyui" });
     statusState.data = { up: false, base: "" };
     renderSwitch();
-    expect(screen.getByRole("button", { name: "返回主应用" })).toBeEnabled();
-  });
-
-  it("按钮挂在拖拽区里带 data-no-drag（点了不会被拖拽吞掉）", () => {
-    useShellTabs.setState(WITH_COMFY);
-    renderSwitch();
-    const button = screen.getByRole("button", { name: "打开 ComfyUI 网页" });
-    expect(button.closest("[data-no-drag]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "返回 ComfyUI 界面" })).toBeEnabled();
   });
 });
