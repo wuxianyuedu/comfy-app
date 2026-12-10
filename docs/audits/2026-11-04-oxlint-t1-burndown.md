@@ -1421,55 +1421,82 @@
 按职责把「纯数据 + 读数」这一批拆出去，与 `scripts/lib/store-selector-hooks.mjs` 同一条出口），
 配置里只 `import` 一行引用。
 
-### 4.2 有存量（35 条 / 8940 处 / 2031 份，待分批）
+### 4.2 有存量（35 条 / 9014 处 / 2042 份，已随 #6455 抬成判决项 + 按文件挂账）
 
-根目录 `--type-aware` 探针，面 = `src tests scripts e2e tools .storybook`。**探针配置必须放在仓库根**：
-override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只会扫到 `.tmp/` 自己 —— 第一版读数就是这么错的
-（「0 命中」其实是「没扫到」，同 #5578 的「少扫一份就退 2」）。
+根目录 `--type-aware` 探针，面 = `src tests scripts e2e tools .storybook` + 根级 `*.config.*`。
+**探针配置必须放在仓库根**：override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只会扫到 `.tmp/` 自己
+—— 第一版读数就是这么错的（「0 命中」其实是「没扫到」，同 #5578 的「少扫一份就退 2」）。
 
-| 规则                                               | 处数 | 份数 |
-| -------------------------------------------------- | ---- | ---- |
-| `typescript/no-non-null-assertion`                 | 1719 | 290  |
-| `typescript/no-unnecessary-condition`              | 1481 | 542  |
-| `no-console`                                       | 1171 | 191  |
-| `react/function-component-definition`              | 1097 | 602  |
-| `unicorn/filename-case`                            | 682  | 682  |
-| `typescript/array-type`                            | 462  | 116  |
-| `curly`                                            | 448  | 121  |
-| `max-nested-callbacks`                             | 389  | 102  |
-| `typescript/no-var-requires`                       | 352  | 112  |
-| `max-lines`                                        | 294  | 294  |
-| `no-shadow`                                        | 182  | 110  |
-| `no-underscore-dangle`                             | 156  | 58   |
-| `max-depth`                                        | 130  | 45   |
-| `typescript/promise-function-async`                | 120  | 82   |
-| `typescript/no-dynamic-delete`                     | 63   | 41   |
-| `typescript/use-unknown-in-catch-callback-variable`| 36   | 33   |
-| `unicorn/no-process-exit`                          | 24   | 18   |
-| `react/rule-suppression`                           | 20   | 16   |
-| `react/button-has-type`                            | 19   | 8    |
-| `no-param-reassign`                                | 18   | 6    |
-| `no-script-url`                                    | 12   | 7    |
-| `react/globals`                                    | 9    | 8    |
-| `react/immutability`                               | 9    | 5    |
-| `import/no-cycle`                                  | 8    | 7    |
-| `default-case`                                     | 6    | 5    |
-| `max-classes-per-file`                             | 6    | 6    |
-| `no-alert`                                         | 4    | 3    |
-| `no-eval`                                          | 4    | 4    |
-| `typescript/no-invalid-void-type`                  | 4    | 3    |
-| `unicorn/no-document-cookie`                       | 4    | 3    |
-| `react/no-danger`                                  | 3    | 3    |
-| `react/purity`                                     | 3    | 2    |
-| `react/no-clone-element`                           | 2    | 2    |
-| `import/export`                                    | 2    | 1    |
-| `no-implicit-coercion`                             | 1    | 1    |
-| **合计 35 条**                                     | **8940** | —  |
+**状态：已开。** 35 条规则本体已进判决面 `rules:`（值照抄预设、severity 抬到 error），存量在
+`overrides[]` 里按**逐字文件路径**挂账 —— 新增文件不继承豁免，新代码必须遵守。
+规则本体与逐文件名单同一份出处：`scripts/lib/oxlint-full-ruleset-stock.mjs` +
+`scripts/lib/oxlint-full-ruleset-stock/`（一条规则一份 `{ 路径: 处数 }`，超 380 行按份切，
+只为守住 `max-lines` 400 行的硬口径）。**逐文件明细只放那里，本文不抄第二份**：
+3500+ 行的表与模块重复，两次维护必然漂移；本文记的是逐条读数、批次与状态。
 
-**下一批从哪儿切**：小件先清 —— `no-eval`（4/4，全是 splash 用例里 `window.eval` 跑内联页脚本，
-属刻意用法，要的是选项而不是改代码）与 `react/rule-suppression`（20/16，压的是 `oxlint-disable` 的写法）；
-大件（`typescript/no-non-null-assertion` 1719/290、`typescript/no-unnecessary-condition` 1481/542、
-`react/function-component-definition` 1097/602）属清污批形态，按本章第三节那套「文件级挂账 + 分批清」。
+读数（2026-12-10，合并 `af6c16aeb` 后重测；比 #6444 那份多 74 处 / 11 份，是这之间合入的提交带的）：
+
+| 批 | 规则                                                | 处数 | 份数 | 清账形状                                     |
+| -- | --------------------------------------------------- | ---- | ---- | -------------------------------------------- |
+| A  | `no-implicit-coercion`                              | 1    | 1    | 改写处，选项 `allow: ["!!"]` 照抄预设        |
+| A  | `import/export`                                     | 2    | 1    | 补缺失导出                                   |
+| A  | `react/no-clone-element`                            | 2    | 2    | 换 cloneElement 的写法                       |
+| A  | `react/no-danger`                                   | 3    | 3    | 拆 dangerouslySetInnerHTML                   |
+| A  | `react/purity`                                      | 3    | 2    | React Compiler 纯净性                        |
+| A  | `no-alert`                                          | 4    | 3    | 换应用内弹窗                                 |
+| A  | `no-eval`                                           | 4    | 4    | 见下面的读数口径（`window.eval`，属刻意用法） |
+| A  | `typescript/no-invalid-void-type`                   | 4    | 3    | 换 `void` 的用法                             |
+| A  | `unicorn/no-document-cookie`                        | 4    | 3    | 换 storage / 服务端                           |
+| A  | `default-case`                                      | 6    | 5    | 补 default 分支                              |
+| A  | `max-classes-per-file`                              | 6    | 6    | 拆文件                                       |
+| A  | `import/no-cycle`                                   | 8    | 7    | 断环（类型下沉/懒加载）                      |
+| A  | `react/globals`                                     | 9    | 8    | React Compiler 全局引用                      |
+| A  | `react/immutability`                                | 9    | 5    | React Compiler 不可变                        |
+| A  | `no-script-url`                                     | 12   | 7    | 换 `javascript:` 链接                        |
+| A  | `no-param-reassign`                                 | 18   | 6    | 改局部变量                                   |
+| A  | `react/button-has-type`                             | 19   | 8    | 补 `type`                                    |
+| A  | `react/rule-suppression`                            | 20   | 16   | 清 `oxlint-disable` 写法（#3438 同族）       |
+| A  | `unicorn/no-process-exit`                           | 26   | 19   | 换退出通道                                   |
+| B  | `typescript/use-unknown-in-catch-callback-variable` | 36   | 33   | 回调参数 `unknown`                           |
+| B  | `typescript/no-dynamic-delete`                      | 63   | 41   | 换 `delete` 的写法                           |
+| B  | `typescript/promise-function-async`                 | 120  | 82   | 逐处判断（选项 `checkArrowFunctions:false`） |
+| B  | `max-depth`                                         | 127  | 45   | 拆函数（阈值 4）                             |
+| B  | `no-underscore-dangle`                              | 156  | 58   | 改名 / 收窄（allow 表照抄预设）              |
+| B  | `no-shadow`                                         | 184  | 110  | 改名                                         |
+| C  | `max-lines`                                         | 295  | 295  | 拆文件（阈值 400，skipBlankLines/skipComments） |
+| C  | `typescript/no-var-requires`                        | 352  | 112  | 换 import                                    |
+| C  | `max-nested-callbacks`                              | 389  | 102  | 拆回调（阈值 3）                             |
+| C  | `curly`                                             | 452  | 121  | 补花括号（`--fix` 可吃大半）                 |
+| C  | `typescript/array-type`                             | 488  | 117  | `T[]` → `Array<T>`（预设口径 generic）       |
+| D  | `unicorn/filename-case`                              | 684  | 684  | 改文件名（kebab-case，纯 rename）            |
+| D  | `react/function-component-definition`               | 1100 | 604  | 组件声明改箭头函数（预设口径）               |
+| D  | `no-console`                                        | 1178 | 192  | 换 logger / 删调试输出                       |
+| D  | `typescript/no-unnecessary-condition`               | 1509 | 550  | 删多余判断（类型感知，选项照抄预设）         |
+| D  | `typescript/no-non-null-assertion`                  | 1721 | 291  | 换可选链 / 收窄                              |
+| —  | **合计 35 条**                                      | **9014** | **3546**（按规则计）/ **2042**（去重） | —                    |
+
+**读数口径的两个坑**（都踩过，记下来）：
+
+1. `no-eval` 的 4 处全在 splash 用例里 `window.eval(...)`：只有探针**声明了 `window` 全局**
+   （`globals: { window: "readonly" }`，与判决面 TS 档同口径）才出信号，不声明会读成 0 处 ——
+   「0 命中」于是成了「没扫到」。`typescript/no-unnecessary-condition` 的
+   `allowConstantLoopConditions` 与 `react/function-component-definition` 的 `arrow-function`
+   同理：选项漏抄，读数就不是同一件事。
+2. 挂账名单是逐字路径，但 oxlint 的 `overrides[].files` 是 **glob**：`[...path]` / `[id]` 里的
+   方括号会被当成字符类，那份文件直接漏出判决面（实测：`src/app/api/generated/[...path]/route.ts`
+   照旧报 `no-unnecessary-condition`）。模块里统一转 `[[]` / `[]]` 再交给配置。
+
+**判据不是探针自报，是判决口本身**（2026-12-10 实测）：
+
+- `pnpm lint`（全仓 `--type-aware --deny-warnings`，面与 CI 逐字一致）**exit 0**，45s；
+- 把挂账块整批摘掉再扫 → **35 条 / 9014 处 / 逐文件处数与上表逐条相等**（挂账既没多也没漏，
+  且 35 条都真的在判 —— 不是「写了一个不存在的规则名」的假绿）；
+- 正控：新建一份 `console.log` + `v!.a` 的文件 → 当场报 `eslint(no-console)` +
+  `typescript(no-non-null-assertion)` 两条。
+
+同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
+（该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
+改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
@@ -1568,14 +1595,16 @@ override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只�
 `no-tiny-text`（9 / 6）属阈值档，要先拍阈值再动；`zod-v4-no-deprecated-schema-apis`（13 / 3）
 跟 zod 升级路径绑定，单独一批。
 
-35 条**非插件面**的存量（8940 处 / 2031 份）已另开单交接：#6455。
+35 条**非插件面**的存量（8940 处 / 2031 份）已随 #6455 开成判决项 + 按文件挂账：
+读数与状态见 §4.2，清账批次见 §4.5。
 
 ### 4.4 插件面收口：55 条按逐字路径挂账、1 条并入零命中批、`anti-slop` 判「不开」
 
 §4.3 说「56 条有存量」是按**全脸**读的；判决面只判 `src/**`，所以按判决面重算：
 
 - **55 条**在 `src` 里有存量（387 条「规则 × 文件」条目）⇒ 规则本体开给新代码，存量按**逐字路径**
-  挂账在 `scripts/lib/oxlint-react-doctor-ledger.mjs`。做法与 T1 的 `typescript/no-unsafe-type-assertion`
+  挂账在 `scripts/lib/oxlint-react-doctor-ledger.mjs`（名单连同块注释超过 `max-lines` 400 行
+  ⇒ 数据按份切到同目录的 `-p1` / `-p2`，口径只写在那份模块的文件头）。做法与 T1 的 `typescript/no-unsafe-type-assertion`
   块、B5 清账批同一条：路径是字面量、不是 glob，**新增文件不自动继承豁免**；清一份删一行。
 - `no-async-event-handler-without-reentry-guard` 全仓唯一那 1 处命中落在 `src` 之外 ⇒ 对判决面就是
   零命中，**并入零命中批**（375 条），不需要挂账。
@@ -1600,4 +1629,19 @@ override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只�
 
 结论：留给「安全边界策略」那一类单子重新拍口径，不在清污节奏里硬推。
 
+### 4.5 分批清账（本单只开规则 + 挂账，清账按批开单）
+
+切法：**小件先清、结构规模类跟上、大件最后按文件啃**。每批的「已清」= 该规则模块里的行被删掉、
+对应文件的规则回到判决面；整条清完就删模块与 `fullRulesetStock` 里那一行，并把 4.2 表里的状态改掉。
+
+| 批 | 内容                                            | 处数 | 份数（按规则计 / 去重） | 备注                                                          |
+| -- | ----------------------------------------------- | ---- | ---- | -------------------------------------------------------------------- |
+| A  | 19 条 ≤26 处的小件                              | 160  | 109 / 105 | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族 |
+| B  | 6 条中等件（`no-shadow`、`max-depth` 等）        | 686  | 369 / 320 | 多为改名 / 拆函数，可一条规则一刀                                   |
+| C  | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等） | 1976 | 747 / 629 | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                |
+| D  | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644 | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单  |
+
+**不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
+「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，
+不因「全规则档」重启。
 

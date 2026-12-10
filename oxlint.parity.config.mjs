@@ -44,6 +44,14 @@ import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
  * 那里（本文件已顶 900 行硬闸，见 `scripts/lib/oxlint-full-ruleset-batch.mjs` 文件头）。 */
 import { fullRulesetOverrides } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
 
+/* 「全规则档」**有存量**的 35 条（ISSUE #6455）：规则本体 + 逐文件挂账名单同住一个模块，
+ * 本文件只 spread 进来。为什么走「开规则 + 按文件挂账」、值照抄预设的口径、清账怎么记，
+ * 都在那里（本文件已顶 900 行硬闸，35 条 × 逐字路径也装不下）。 */
+import {
+  fullRulesetStockOverrides,
+  fullRulesetStockRules,
+} from "./scripts/lib/oxlint-full-ruleset-stock.mjs";
+
 /** react 的实际版本（去掉 `^` / `~` 前缀）。
  *
  * `eslint-plugin-react` 的 `no-deprecated` 靠 `settings.react.version` 判「这条 API 在这个
@@ -144,6 +152,10 @@ export default defineConfig({
     "eslint/prefer-named-capture-group": "error",
     "typescript/require-await": "error",
     "typescript/no-unsafe-type-assertion": "error",
+    /* ── 「全规则档」有存量的 35 条（ISSUE #6455）──
+     * 规则本体在这里（新代码必须遵守），存量按逐字文件路径挂账在 `overrides[]` 末档；
+     * 两份数据同出 `scripts/lib/oxlint-full-ruleset-stock.mjs`，读数与批次见台账 §4.2 / §4.3。 */
+    ...fullRulesetStockRules,
   },
 
   overrides: [
@@ -873,17 +885,13 @@ export default defineConfig({
       ],
       rules: { "no-control-regex": "off" },
     },
-    {
-      /* `typescript/no-unsafe-type-assertion` 存量挂账（清账批次 `B5`）：608 份 / 1496 处 —— 根目录
-       * --type-aware 探针实测（2026-11-04），不是估读。下面每行 = 一份文件 + 该文件存量处数
-       * （「存量 N 处 · 清账目标 B5 · 新代码不禁用」）；名单是逐字路径而不是 glob，
-       * 所以新增文件**不自动继承**豁免。清账进度见 `docs/audits/2026-11-04-oxlint-t1-burndown.md`。 */
-      files: [],
-      rules: { "typescript/no-unsafe-type-assertion": "off" },
-    },
     /* 「全规则档」两批（ISSUE #6444）：文件面与规则清单都在
      * `scripts/lib/oxlint-full-ruleset-batch.mjs` 的 `fullRulesetOverrides` —— 为什么
      * 两批的文件面不同、成本读数多少，也在那里的注释里；本处只引用，不抄第二份。 */
     ...fullRulesetOverrides,
+    /* 「全规则档」有存量的 35 条（ISSUE #6455）的挂账块：每条规则一档，`files` 是逐字路径
+     * （不是 glob，新增文件不继承），规则置 off。名单与逐份处数同出
+     * `scripts/lib/oxlint-full-ruleset-stock.mjs`。 */
+    ...fullRulesetStockOverrides,
   ],
 });
