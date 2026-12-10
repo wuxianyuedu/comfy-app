@@ -2761,16 +2761,16 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
    *   [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）
    *   [ga-readout]   回调 build=cnb-p8c-1k9g3j237 · state=error · 绑 sha=(未标) · 本跑 sha=587096b5
    *
-   * 而同一笔回调 build **自己的日志**里那行自报身份是好的：
+   * 而同一笔回调 build **自己的那一格日志**里那行自报身份是好的：
    *   `[ga-verdict] callback self sha=587096b5… pr=6480`
    * —— `identityOfCallbackLog()` 认得出（自报行形状那一条已由 #6480 修好）。
    *
    * 根因在 `describedOf(item)`：构建号只从 `target_url` 取，而平台那份 status 项
-   * 可以不带它（同一跑里 `latestSn` 是靠 `onlyOneEnum` 兜的）⇒ 注入的 `identityOf`
-   * 一次都没被调用，那条唯一不要构建历史读权的路白放着。
+   * 可以不带它（同一跑里 `latestSn` 就是靠 `onlyOneEnum` 兜的）⇒ 注入的
+   * `identityOf` 一次都没被调用，那条唯一不要构建历史读权的路白放着。
    */
-  const MERGE_SHA = `587096b5${"c".repeat(32)}`;
-  const sn = "cnb-p8c-1k9g3j237";
+  const FALLBACK_SHA = `587096b5${"c".repeat(32)}`;
+  const fallbackSn = "cnb-p8c-1k9g3j237";
   const CTX_LOCAL = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   /** 平台那一形：status 项**不带** `target_url`，state=error。 */
   const rowWithoutUrl = () => ({
@@ -2783,34 +2783,34 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
   it("describedOf 回落到「本跑 sha 只枚举出一笔」的那个 sn，自报身份被问到", () => {
     const status = readCallbackStatus(
       { data: [rowWithoutUrl()] },
-      { pr: "6480", sha: MERGE_SHA },
+      { pr: "6480", sha: FALLBACK_SHA },
       new Map(),
       {
-        byRunSha: new Map([[sn, { sha: MERGE_SHA, title: "… (#6480)", eventUrl: "" }]]),
-        identityOf: () => ({ pr: "6480", sha: MERGE_SHA }),
+        byRunSha: new Map([[fallbackSn, { eventUrl: "", sha: FALLBACK_SHA, title: "… (#6480)" }]]),
+        identityOf: () => ({ pr: "6480", sha: FALLBACK_SHA }),
         ownersRead: true,
       },
     );
     /* 自报身份被问到 ⇒ 认得出来，不再念「认不出归属」。 */
     expect(status.pr).toBe("6480");
-    expect(status.sha).toBe(MERGE_SHA);
+    expect(status.sha).toBe(FALLBACK_SHA);
     /* 枚举那一笔的归属是**归属链**读回来的（同源 sha），不是回调自报 ⇒ `selfReported`
      * 仍是 `false`：判红那一行据此照常用它做等号。 */
     expect(status.selfReported).toBe(false);
     expect(status.unrecognizedTerminal).toBe(false);
   });
 
-  it("枚举出**多笔**时不猜：仍认不出，退码不松（认不出仍是 2）", () => {
+  it("枚举出**多笔**时不猜：仍认不出，判据一个字没松", () => {
     const status = readCallbackStatus(
       { data: [rowWithoutUrl()] },
-      { pr: "6480", sha: MERGE_SHA },
+      { pr: "6480", sha: FALLBACK_SHA },
       new Map(),
       {
         byRunSha: new Map([
-          [sn, { sha: MERGE_SHA, title: "… (#6480)", eventUrl: "" }],
-          ["cnb-other-000000000", { sha: MERGE_SHA, title: "… (#6480)", eventUrl: "" }],
+          [fallbackSn, { eventUrl: "", sha: FALLBACK_SHA, title: "… (#6480)" }],
+          ["cnb-other-000000000", { eventUrl: "", sha: FALLBACK_SHA, title: "… (#6480)" }],
         ]),
-        identityOf: () => ({ pr: "6480", sha: MERGE_SHA }),
+        identityOf: () => ({ pr: "6480", sha: FALLBACK_SHA }),
         ownersRead: true,
       },
     );
@@ -2827,7 +2827,7 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
         "--repo",
         "moon-read/comfy-app-t3",
         "--sha",
-        MERGE_SHA,
+        FALLBACK_SHA,
         "--skip-evidence",
         "--budget-ms",
         "60000",
@@ -2837,14 +2837,14 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
       env: { CNB_TOKEN: "t" },
       fetchImpl: (_url: string, _init: unknown) =>
         Promise.resolve({
-          json: () => Promise.resolve({ sha: MERGE_SHA, statuses: [rowWithoutUrl()] }),
+          json: () => Promise.resolve({ sha: FALLBACK_SHA, statuses: [rowWithoutUrl()] }),
           ok: true,
           status: 200,
         }),
-      /* 归属链：按本跑 sha 枚举出的那一笔认得出（`perRunRecord`），按 sn 定向查读不到。 */
+      log: (line) => lines.push(line),
+      /* 归属链：按本跑 sha 枚举出的那一笔认得出，按 sn 定向查读不到。 */
       run: (_cmd: string, args: string[]) => {
-        const sha = args.indexOf("--sha");
-        if (sha !== -1) {
+        if (args.includes("--sha")) {
           return {
             error: null,
             status: 0,
@@ -2854,8 +2854,8 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
                 data: [
                   {
                     eventUrl: "",
-                    sha: MERGE_SHA,
-                    sn,
+                    sha: FALLBACK_SHA,
+                    sn: fallbackSn,
                     title: "fix(ci): 自报行改成一行 (#6480)",
                   },
                 ],
@@ -2870,7 +2870,6 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
           stdout: JSON.stringify({ data: { data: [] } }),
         };
       },
-      log: (line) => lines.push(line),
     });
     /* 那一笔终态是 error ⇒ 折红（1）。修复前它是「认不出归属」→ 2。 */
     expect(code).toBe(1);
