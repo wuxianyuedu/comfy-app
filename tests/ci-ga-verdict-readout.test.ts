@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import {
   attributionLines,
   belongsToOtherRun,
+  callbackSnOf,
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
@@ -2425,5 +2426,43 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
     expect(evidence?.note).not.toContain("平台没答");
     /* 退码一个字不改：取证只是增益，永远不改结论。 */
     expect(evidence?.absent).toBeUndefined();
+  });
+  it("话术里能念出回调 build 的构建号（认得出就该给出可粘贴的那条命令）", () => {
+    /* 现场（`cnb-l16-1k9g074ha`）那两条可走的路都要「先认出回调 build 是哪一笔、再读
+     * 它的日志」—— 而那串号本格早就读到了（`status.sn` / `callbackSnOf`）。 */
+    const text = absentLines({ context: CTX, sha: "", sn, state: "error" }, MERGE_SHA).join("\n");
+    expect(text).toContain(sn);
+    expect(text).toContain("get-build-stage");
+    /* 认不出构建号时不写那条命令（否则会印出一个空号让读者粘贴）。 */
+    const blank = absentLines({ context: CTX, sha: "", sn: "", state: "error" }, MERGE_SHA).join(
+      "\n",
+    );
+    expect(blank).not.toContain("get-build-stage");
+  });
+
+  it("callbackSnOf：`target_url` 缺席时仍然认得出本跑那一笔", () => {
+    /* 平台那份 status 项可以不带 `target_url`（#6436），而「哪一条是本跑的」由归属表
+     * 那份读数回答 —— 判据与 `readCallbackStatus` 同一份（`snOfTargetUrl`）。 */
+    expect(
+      callbackSnOf(
+        { statuses: [{ context: CTX, state: "error" }] },
+        { pr: "6466", sha: MERGE_SHA },
+        new Map(),
+      ),
+    ).toBe("");
+    const withUrl = {
+      statuses: [statusOf("error")],
+    };
+    /* 归属表里认得出这一笔绑的是本跑的 sha ⇒ 收下；绑别的 sha ⇒ 不收。 */
+    expect(
+      callbackSnOf(withUrl, { pr: "6466", sha: MERGE_SHA }, new Map([[sn, { sha: MERGE_SHA }]])),
+    ).toBe(sn);
+    expect(
+      callbackSnOf(
+        withUrl,
+        { pr: "6466", sha: MERGE_SHA },
+        new Map([[sn, { sha: "e".repeat(40) }]]),
+      ),
+    ).toBe("");
   });
 });

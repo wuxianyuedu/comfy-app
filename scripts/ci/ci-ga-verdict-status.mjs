@@ -30,7 +30,7 @@ import { callbackBuildDenied, readOneCallbackBuild } from "./ci-ga-verdict-probe
 /* 单笔定向探针住在 `ci-ga-verdict-probe.mjs`（R5 的 900 行硬闸拆出来的）；这里原样再
  * 导出，让既有 import（用例、`ci-ga-verdict-readout.mjs` 的转出口）逐字不变 ——
  * 一份实现、多个出口（§12.18）。 */
-export { callbackBuildDenied, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
+export { callbackBuildDenied, callbackSnOf, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
 
 /** 回调/占位共用的 context 前缀（与 `CALLBACK_EVENT` 同源）。 */
 export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";

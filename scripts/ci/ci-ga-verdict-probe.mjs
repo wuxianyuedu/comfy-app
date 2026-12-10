@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * `ci-ga-verdict-probe.mjs` —— 归属链上「**按构建号问一笔**」的两个只读探针
- * （ISSUE #6218 / #6452）。
+ * `ci-ga-verdict-probe.mjs` —— 归属链上「**按构建号问一笔**」的只读探针，外加一个
+ * 「本跑那一笔叫什么」的纯读数（ISSUE #6218 / #6452 / #6477）。
  *
  * ## 为什么单独一份
  *
@@ -22,7 +22,13 @@
 import { asArray } from "../ship/ship-build.mjs";
 import { cnbJson } from "../ship/ship-exec.mjs";
 
-import { ownerOf } from "./ci-ga-verdict-status.mjs";
+import {
+  belongsToOtherRun,
+  field,
+  ownerOf,
+  snOfTargetUrl,
+  STATUS_PREFIX,
+} from "./ci-ga-verdict-status.mjs";
 
 /* ⚠️ 这一行是**反向依赖**（probe → status），而 status 又会 import 本模块 ——
  * 两个 ESM 模块互相 import 时只要**取值发生在调用期**（不发生在模块求值期）就没有
@@ -118,4 +124,56 @@ export function callbackBuildDenied(exec, slug, sn) {
   return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(
     `${String(stdout ?? "")}\n${String(stderr ?? "")}`,
   );
+}
+
+/**
+ * 从**本跑自己的那一条 status 项**里认出回调 build 的构建号（ISSUE #6477 复核第二跑）。
+ *
+ * 现场（`cnb-l16-1k9g074ha` · stage-0 · 2m17s）那一格值得修的地方不在判据、在**线索**：
+ *
+ *   L18   回调 build=cnb-0bq-1k9g0au6l · state=error · 绑 sha=(未标)
+ *   L28   这条读数属于：… · 回调 build=cnb-0bq-1k9g0au6l · … · (归属不可判：缺 sha 读数)
+ *
+ * 构建号**已经在手上了**，而话术里那两条可走的路（① 读回调 build 自己的日志认它自报的
+ * 身份）却要读者先自己把它认出来 —— 认它的那条判据就在本模块里（`snOfTargetUrl` 从
+ * `target_url` 取），只是此前没有交回给话术。这里补一个只读的取值口：调用方拿不到
+ * 构建号时自己算，别在话术里再写一遍正则。
+ *
+ * 认不出（没有 `target_url` / 链接里没有 sn）⇒ 空串，话术退回「自己去看那条 status」。
+ *
+ * @param {unknown} payload 平台的 `commit-statuses` 应答
+ * @param {{pr?: string, sha?: string, headSha?: string}} run 本跑读数（预合并 sha / 本分支头 / PR 号）
+ * @param {Map<string, {sha?: string, pr?: string, title?: string, eventUrl?: string}>} [owners] 归属表
+ * @returns {string} 本跑那一笔的构建号；认不出时为空串
+ */
+export function callbackSnOf(payload, run = {}, owners = new Map()) {
+  const data = field(payload, "data");
+  const raw =
+    [payload, data, field(data, "statuses"), field(payload, "statuses")].find((candidate) =>
+      Array.isArray(candidate),
+    ) ?? [];
+  /** 本跑那一笔的构建号（多条并列时取 `updated_at` 最新那条，与 `readCallbackStatus` 同一口径）。 */
+  let sn = "";
+  let best = "";
+  for (const item of raw) {
+    if (!String(field(item, "context") ?? "").startsWith(STATUS_PREFIX)) {
+      continue;
+    }
+    const candidate = snOfTargetUrl(field(item, "target_url"));
+    if (candidate === "") {
+      continue;
+    }
+    /* 归属表里有它的读数 ⇒ 走同一条「是不是别人的」判据（一份实现、两个出口）。 */
+    const owner = owners.get(candidate);
+    /* `ownerOf()` 本身就把 `title` / `eventUrl` 折成了 `pr`，别在这里重折一遍。 */
+    if (owner !== undefined && belongsToOtherRun(ownerOf(owner), run)) {
+      continue;
+    }
+    const at = String(field(item, "updated_at") ?? field(item, "created_at") ?? "");
+    if (sn === "" || at >= best) {
+      sn = candidate;
+      best = at;
+    }
+  }
+  return sn;
 }

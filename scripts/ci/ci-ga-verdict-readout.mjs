@@ -76,6 +76,7 @@ import {
   DENIED_MARK,
   field,
   identityOfCallbackLog,
+  callbackSnOf,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -102,6 +103,7 @@ export {
   ownerOf,
   pipelineIdOf,
   prOfBuild,
+  callbackSnOf,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -635,6 +637,13 @@ export async function main(io = {}) {
       ownersUnanswered: ownerUnanswered,
       ...attribution,
     });
+    /* 本跑那一笔的构建号（ISSUE #6477 复核第二跑）：`status.sn` 从 `target_url` 认得出，
+     * 而平台那份 status 项**可以不带那个链接**（#6436 现场一条都没有）。认不出时退回
+     * `callbackSnOf()` —— 它认的正是同一件事（`snOfTargetUrl` 那一份实现），只是把
+     * 「哪一条是本跑的」那层筛也一并做了。话术里那两条可走的路都要先知道这串号。 */
+    if (status.sn === "") {
+      status.sn = callbackSnOf(payload, { headSha, pr, sha: mergeSha }, ownerShaOf);
+    }
     lastPresent = status.present;
     lastState = status.state;
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
