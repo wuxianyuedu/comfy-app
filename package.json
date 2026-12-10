@@ -236,6 +236,7 @@
     "oxlint": "1.90.0",
     "oxlint-config-awesomeness": "4.7.1",
     "oxlint-plugin-eslint": "1.90.0",
+    "oxlint-plugin-react-doctor": "0.9.23",
     "oxlint-tsgolint": "^7.0.2005",
     "postcss": "^8.5.31",
     "shadcn": "^4.22.1",
