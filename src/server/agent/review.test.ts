@@ -514,7 +514,6 @@ describe("autoselectShotImage", () => {
         scores: { 对齐: { score: 5, note: "" } },
       });
 
-    console.log("DEBUG row:", (await productionRepository.getForUser(USER, PROJ))?.id);
     const res = await autoselectShotImage(USER, PROJ, "shot-1", ["task-a", "task-b"]);
     expect(res.winnerTaskId).toBe("task-b");
     expect(res.winnerImageUrl).toBe("/generated/task-b/1.png");
