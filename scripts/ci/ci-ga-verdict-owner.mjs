@@ -134,6 +134,39 @@ export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
 }
 
 /**
+ * 日志里的 ANSI 上色序列（`\u001b[39m` 那一族）。
+ *
+ * 用 `String.fromCharCode` 拼那个 ESC：正则字面量里写裸的 ESC 会被 lint 判成「匹配控制
+ * 字符」，而这里要处理的正是它。一份实现、两个调用点（§12.18）。
+ *
+ * @returns {RegExp} 匹配一条颜色序列
+ */
+function stripOf() {
+  const esc = String.fromCharCode(27);
+  return new RegExp(`${esc}\\[[0-9;]*m`, "g");
+}
+
+/**
+ * 从**已剥色**的日志正文里认那句自报身份（`[ga-verdict] callback sha=… pr=…`）。
+ *
+ * 拆出来是因为「认哪一格」与「怎么认」是两件事（ISSUE #6479）：调用方拿它做
+ * 「这一格算不算蒙对了」的判据，而最终返回的那一份也走同一个认法。
+ *
+ * @param {string} text 已剥掉 ANSI 的日志正文
+ * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时两枚都是空串）
+ */
+function selfReportedOf(text) {
+  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+    text,
+  );
+  const groups = hit?.groups;
+  if (groups?.pr === undefined || groups.sha === undefined) {
+    return { pr: "", sha: "" };
+  }
+  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
+}
+
+/**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
  *
  * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
@@ -287,20 +320,30 @@ export function identityReadingOfCallbackLog(exec, slug, sn) {
         stageId,
         "-v",
       ]);
-    /* ⚠️ 「`stage-0` 读得到日志」**不等于**「格 id 蒙对了」（ISSUE #6479 现场
-     * `cnb-unc-1k9g1utg9`）：那一跑 `stage-0` 回来的 `content` 是**非空**的，但它只有
-     * 这一段 sh 的前半截（`role=${GA_ROLE:-}` 那一族的**源码行**），没有执行出来的
-     * `[ga-verdict] callback sha=… pr=…`。于是旧判据（只看 `content` 是不是数组）
-     * 认为「读到了 ⇒ 不必再问」，自报身份永远认不出，日志念「这一跑也没认出这一笔」。
+    /* ⚠️ 「`stage-0` 读得到日志」**不等于**「格 id 蒙对了」（ISSUE #6479 · PR #6480
+     * 现场 `cnb-7j4-1k9g3p6ee`）：那一跑 `stage-0` 回来的应答**有 `data`、没有
+     * `content`** —— 按旧判据（`content` 是不是数组）它已经算「读错了」，于是去问一次
+     * 流水线结构，而那一枚要构建历史读权、在 PR 档恒 403（#3491）⇒ 两格都没读到，
+     * 读数落在 `IDENTITY_NO_CONTENT` / `IDENTITY_BROKEN`，把「这一格没正文」念成了
+     * 唯一结论。
      *
-     * 判据改成**认出自报身份**才算蒙对：没认出来就再去问一次流水线结构（那一枚要
-     * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，于是这一路退化成
-     * 「同一个格读第二遍」—— 多一次读、不改任何判决）。 */
+     * 判据换成「**认出了自报身份**才叫蒙对」：认不出就再问一次流水线结构（403 时
+     * `callbackStageId()` 自己回落到 `stage-0`，这一路退化成「同一个格读第二遍」——
+     * 多一次读、不改任何判决）。这样「读到了但没那一行」也有第二次机会，不必先假定
+     * 平台没给正文。 */
+    /** @param {ReturnType<typeof cnbJson>} reading 那一格的读数 @returns {{pr: string, sha: string}} 自报身份 */
+    const identityOf = (reading) => {
+      const content = reading ? field(field(reading.json, "data"), "content") : null;
+      const text = Array.isArray(content) ? content.map((one) => String(one ?? "")).join("\n") : "";
+      return selfReportedOf(text);
+    };
     res = stage(callbackStageId(exec, slug, sn, { skipLookup: true }));
-    if (identityFromStage(res).sha === "") {
-      const retry = stage(callbackStageId(exec, slug, sn));
-      if (identityFromStage(retry).sha !== "") {
-        res = retry;
+    if (identityOf(res).pr === "") {
+      const again = stage(callbackStageId(exec, slug, sn));
+      /* 第二次读到东西才换掉第一次的应答：两格都空时保留第一次那份，读数（`mark`）
+       * 才不会从 `NO_CONTENT` 漂成 `BROKEN`。 */
+      if (again !== null && again !== undefined) {
+        res = again;
       }
     }
   } catch (error) {
@@ -325,17 +368,12 @@ export function identityReadingOfCallbackLog(exec, slug, sn) {
   /* 日志带 ANSI 上色，先把转义序列剥掉再匹配 —— 否则 `pr=` 前面会夹着一个 ESC
    * （`\u001b[39m` 那一族）。用 `String.fromCharCode` 拼那个字符：正则字面量里写裸的
    * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。 */
-  const esc = String.fromCharCode(27);
-  const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
-  const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
-  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
-    text,
-  );
-  const groups = hit?.groups;
-  if (groups?.pr === undefined || groups.sha === undefined) {
+  const text = content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n");
+  const self = selfReportedOf(text);
+  if (self.pr === "") {
     return miss(IDENTITY_NO_LINE);
   }
-  return { identity: { pr: groups.pr, sha: groups.sha.toLowerCase() }, mark: IDENTITY_READ };
+  return { identity: self, mark: IDENTITY_READ };
 }
 
 /**
