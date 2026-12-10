@@ -201,9 +201,10 @@ describe("ModelTestTree", () => {
     const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
     expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
-    /* 用途 / 模式 / 模型三层各有一枚「1 生成中」（同一取值按组去重）；
-     * 单来源的来源已收成叶子（#5896），不再多一枚分组徽标。 */
-    expect(screen.getAllByText("1 生成中")).toHaveLength(3);
+    /* 用途 / 模式 / 模型三层各有一枚「生成中」圆点徽标（数量 1，同一取值按组去重）；
+     * 可见只剩圆点 + 数字，「生成中」三字收进 aria-label（本轮）。单来源收成叶子
+     * （#5896），不再多一枚分组徽标。 */
+    expect(screen.getAllByLabelText("1 个生成中")).toHaveLength(3);
   });
 
   it("计数口径：用途/模式组按模型名去重，模型名级不显示计数（#5712 / 本轮）", () => {
