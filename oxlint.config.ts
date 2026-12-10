@@ -16,6 +16,14 @@ import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
  */
 const awesomenessJsPlugins = awesomeness.jsPlugins ?? [];
 
+/** 评估尺自己也声明的那几个 jsPlugin（规则留在 extends 里，插件只在该尺上挂一次）。
+ *
+ * `react-doctor` 是唯一一员（ISSUE #6444）：它已装成依赖，判决面也挂了同一对
+ * name/specifier（`tests/oxlint-jsplugin-rules.test.ts` 整组对拍）。所以不把它留给
+ * extends：预设的 `jsPlugins` 与本尺自己的 `jsPlugins` 各声明一次同名插件会撞车，
+ * 于是插件在本尺声明、规则仍来自预设（`removedRulePrefixes` 不剥它）。 */
+const OWN_JSPLUGIN_SPECIFIERS = new Set(["oxlint-plugin-react-doctor"]);
+
 const resolvableJsPlugins = awesomenessJsPlugins.filter((plugin) => {
   if (typeof plugin === "string") {
     return plugin.startsWith("oxlint-config-awesomeness/");
@@ -48,6 +56,12 @@ for (const plugin of awesomenessJsPlugins) {
   if (plugin.specifier.startsWith("oxlint-config-awesomeness/")) {
     continue;
   }
+
+  // 本尺自己声明的插件（`react-doctor`）不剥规则：插件挂在本尺上，规则才是预设给的那份。
+  if (OWN_JSPLUGIN_SPECIFIERS.has(plugin.specifier)) {
+    continue;
+  }
+
   removedRulePrefixes.add(plugin.name);
 }
 
@@ -140,12 +154,15 @@ export default defineConfig({
   ],
   // `eslint` 是 oxlint 原生保留名，oxlint-plugin-eslint 必须显式别名成 eslint-js。
   // eslint-plugin-boundaries 经 jsPlugins 跑（用 resolver 解析别名导入）。
-  // `unused-imports` 与判决配置整组同源（#3440 整组逐字对拍）：别名必须 5 个都声明；
+  // `unused-imports` 与判决配置整组同源（#3440 整组逐字对拍）：别名必须都声明；
   // 其规则 `unused-imports/no-unused-imports` 已跟开（见下方 TS 档，与判决配置同批生效）。
+  // `react-doctor` 同样整组同源（ISSUE #6444）：判决面开的是它 0 命中的那 374 条，
+  // 本尺拿它与 extends 来的预设规则，做「全量还剩多少」的读数面。
   jsPlugins: [
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
+    { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
     { name: "unused-imports", specifier: "eslint-plugin-unused-imports" },
   ],
