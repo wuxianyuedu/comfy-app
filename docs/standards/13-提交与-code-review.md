@@ -10451,6 +10451,28 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 要看下一段拥塞期里碰壳 PR 的 `Restore cache` / `Save cache` / apt 段日志；timeout 掐在
 解包段的场景（下载快、解包慢到 8 分钟）在实测里没出现过，dpkg 收尾是保险不是已验路径。
 
+##### 13.5.33.13 两种附件路径形状都试：把「试错两次才猜到」收成一次读（ISSUE #6434）
+
+**改的是读的成功率与缺因文案，不是判定。** 同一份 GA 日志附件在平台上挂着**两套**路径
+形状，差别只在第一段：
+
+| 形状 | 谁认它 | 本仓哪里在用 |
+| ---- | ------ | ------------ |
+| `<uid>/<uuid>/<文件名>` | `cnb assets get-files --filePath <这段>` | relay 写进评论的相对链（上传应答 `assets.path` 尾段）；`ship-ga-logs-cnb.mjs` 的读法 |
+| `<issues\|pulls>/<数字 ID>/<key>/<文件名>` | `cnb pulls get-files` / `cnb issues get-files` | 评论链落库后平台补出来的那一种；`cnb-api` skill「图片与附件解析」登记的就是它 |
+
+喂错一条就是 `404 / errcode 5`。原现场（#6424 排障）是按评论链去喂 `pulls get-files` 撞上
+404，换成另一种才对，试错两次才猜到 —— 属硬规则 27「方法型教训」那一档，所以收成代码与
+文档两处，不再留在会话里。
+
+**落地**：`ship-ga-logs-cnb.mjs` 新增 `assetPathCandidates()`（三段以上的路径多给一个
+「去掉首段」的候选），`fetchRelayAttachment()` 逐字那一段读不到时再试它；逐字那一段命中
+就**不**多发调用（顺序判据不动）。两种形状都读不回时缺因把两种形状**并列念出来**；
+附件链为空时明说并由调用方跳过调用。模块头注与本节各登记一次「手工复现两条都可以」。
+
+**判定一个字没动**：三态、退码、「取不到 ≠ 判红」全部照旧；取不到仍然只回 `null`、
+由调用方退回 GitHub 链路。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：

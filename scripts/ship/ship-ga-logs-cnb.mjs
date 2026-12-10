@@ -19,6 +19,18 @@
  * 与平台注入的 `CNB_TOKEN`，开发机上不必再配一遍令牌。`assets get-files` 的 `-v`
  * 输出是平台 JSON 信封，`data` 是附件正文（纯文本 base64），逐字读回不受二进制损坏。
  *
+ * ## 附件路径的两种代际形状（手工复现时最容易踩的一格，ISSUE #6434）
+ *
+ * 评论里那条链的 `/-/files/` 尾段有**两套读法**，差别只在第一段：
+ *
+ *   · `<uid>/<uuid>/<文件名>` —— `cnb assets get-files --filePath <这段>` 认的形状
+ *     （上传应答 `assets.path` 的尾段，也就是本模块写进评论的那个相对链）；
+ *   · `<issues|pulls>/<数字 ID>/<key>/<文件名>` —— `cnb pulls get-files` /
+ *     `cnb issues get-files` 认的形状（评论链落库后由平台补出来的那一种）。
+ *
+ * 两者对同一份附件都成立，喂错一条就是 `404 / errcode 5`。本模块两种都试着读
+ * （见 `assetPathCandidates`），所以手工复现时**两条都可以**，不必先猜是哪一代。
+ *
  * ## 边界
  *
  *   · **取不到 ≠ 判红**：任何一步没读到都只回 `null`，由调用方退回 GitHub 链路，
@@ -208,6 +220,42 @@ export function describeAttachmentMiss(res) {
   return null;
 }
 
+/** 平台附件路径的两种代际形状（ISSUE #6434）。
+ *
+ * 同一份附件有两套读法，差别只在**路径的第一段**：
+ *   · `<issues|pulls>/<数字 ID>/<key>/<文件名>` —— `cnb pulls get-files` /
+ *     `cnb issues get-files` 认的形态（评论里那条链落库后的形状就是它）；
+ *   · `<uid>/<uuid>/<文件名>` —— `cnb assets get-files` 认的形态（上传应答
+ *     `assets.path` 的尾段，也就是 relay 写进评论的那个相对链）。
+ *
+ * 过去读者只试后者（`assetPath` 逐字来自评论里的 `/-/files/<tail>`，看似自洽），
+ * 可选评人手工复现时按评论链去喂 `cnb pulls get-files` 是更自然的一步，而那条路在
+ * 相对链形状上会 404。于是「按文档手工取」与「脚本里能取」两套形状并存、谁也说不清
+ * 另一套（ISSUE #6434 的现场：试错两次才猜到）。
+ *
+ * 这一族**只多给一个候选、不改顺序判据**：先按链里那一段逐字试，没读到再按「去掉首段」
+ * 试一次；两次都读不回才回缺因，且缺因里把两种形状并列念出来。
+ */
+const ASSET_PATH_ALT_MIN_SEGMENTS = 3;
+
+/**
+ * 平台附件路径的候选形状（逐字那一段排第一，去掉首段的形状排第二）。
+ *
+ * 去掉首段只在「至少三段」时才做：`<uid>/<uuid>/<文件名>` 本身就是三段，去掉首段会
+ * 变成两段，那是另一份文件的路径、不是本附件的别名。
+ *
+ * @param {string} assetPath `/-/files/` 之后那一段
+ * @returns {string[]} 候选（可能只有一个：形状认不出时不吃这一跳）
+ */
+export function assetPathCandidates(assetPath) {
+  const raw = String(assetPath ?? "").replace(/^\/+/u, "");
+  if (raw === "") return [];
+  const segs = raw.split("/");
+  if (segs.length < ASSET_PATH_ALT_MIN_SEGMENTS + 1) return [raw];
+  const alt = segs.slice(1).join("/");
+  return alt === "" || alt === raw ? [raw] : [raw, alt];
+}
+
 /**
  * 读回一条附件正文（纯文本 base64），**顺带回一句缺因**。
  *
@@ -217,15 +265,28 @@ export function describeAttachmentMiss(res) {
  * @returns {{text:string|null, why:string|null}} 正文；读不到时 `why` 说明为什么
  */
 export function fetchRelayAttachment(run, slug, assetPath) {
-  const res = cnbJson(run, ["assets", "get-files", "--repo", slug, "--filePath", assetPath, "-v"]);
-  const why = describeAttachmentMiss(res);
-  /* `why === null` 只可能在 `res` 有 `data` 字符串时成立（见 `describeAttachmentMiss`），
-   * 这里再答一次「不是字符串就回缺因」是为了让类型收窄有出处，不是第二套判据。 */
-  const text = res?.json?.data;
-  if (why !== null || typeof text !== "string") {
-    return { text: null, why: why ?? "`cnb assets get-files` 没回正文" };
+  const candidates = assetPathCandidates(assetPath);
+  if (candidates.length === 0) {
+    return { text: null, why: "评论里的附件链是空的（`/-/files/` 之后什么都没有）" };
   }
-  return { text, why: null };
+  /** @type {string[]} */
+  const misses = [];
+  for (const path of candidates) {
+    const res = cnbJson(run, ["assets", "get-files", "--repo", slug, "--filePath", path, "-v"]);
+    const why = describeAttachmentMiss(res);
+    /* `why === null` 只可能在 `res` 有 `data` 字符串时成立（见 `describeAttachmentMiss`），
+     * 这里再答一次「不是字符串就回缺因」是为了让类型收窄有出处，不是第二套判据。 */
+    const text = res?.json?.data;
+    if (why === null && typeof text === "string") return { text, why: null };
+    misses.push(why ?? "`cnb assets get-files` 没回正文");
+  }
+  /* 两种形状都没读到：缺因里**并列念出两种形状**（ISSUE #6434）—— 试错两次才猜到
+   * 的那件事，下一个人不必再猜一遍。判定一字不动：仍然是「这一份没读到」。 */
+  const extra =
+    candidates.length > 1
+      ? `；两种附件路径形状（\`<issues|pulls>/<数字 ID>/<key>/<文件名>\` 与 \`<uid>/<uuid>/<文件名>\`）都试过`
+      : "";
+  return { text: null, why: `${misses.join("；")}${extra}` };
 }
 
 /**
