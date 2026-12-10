@@ -20,6 +20,12 @@
  * @module scripts/ci/ci-ga-verdict-hints — 「认不出归属」那几档的人读读数
  */
 
+import { identityMarkLines } from "./ci-ga-verdict-identity-hints.mjs";
+
+/**
+ * @typedef {import("./ci-ga-verdict-identity-hints.mjs").Why} Why
+ */
+
 /**
  * 「这笔回调已经是终态，但本跑一个 sha 都没读到」那一档的人读读数（ISSUE #6477）。
  *
@@ -108,9 +114,35 @@ export function notOursLines(status, mergeSha) {
  *
  * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {Why} [why] 可选读数
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
-export function unverifiedLines(status, mergeSha) {
+/**
+ * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
+ *
+ * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
+ * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
+ * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
+ *
+ * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
+ * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
+ * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
+ * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {Why} [why] 可选读数
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+/**
+ * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {Why} [why] 可选读数（`identity` 是「自报身份」这条路的缺席形态）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({})) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   return [
@@ -122,6 +154,7 @@ export function unverifiedLines(status, mergeSha) {
     "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
     "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
     "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+    ...identityMarkLines(why.identity),
   ];
 }
 
@@ -137,11 +170,15 @@ export function unverifiedLines(status, mergeSha) {
  *     `get-build-stage` 走 `repo-cnb-trigger:r` —— 派发那一跳用的就是它）；
  *   · 派发侧把预合并 sha 直接送进 `env`（`GA_CALLBACK_SHA`），回读侧按它定向枚举。
  *
+ * ①这条出路**这一跑走没走通**由 `why.identity` 补一句（ISSUE #6476）：只把路线印成
+ * 「可走的」而不说它为什么没走通，读者会照着去查一个「什么都读不回来」的函数。
+ *
  * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {Why} [why] 可选读数（`identity` 是「自报身份」这条路的缺席形态）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
-export function ownersDeniedLines(status, mergeSha) {
+export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({})) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   return [
@@ -162,6 +199,9 @@ export function ownersDeniedLines(status, mergeSha) {
     "  剩下的一条：派发侧把预合并 sha 直接送进 `env`",
     "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`），回读侧按它定向枚举。",
     "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了（ISSUE #6477）。",
+    /* ①这条路**这一跑**走到了哪一步（ISSUE #6476）：上面那句「也没认出这一笔」只说结论，
+     * 成因有四种、下一步各不相同（换证据 / 换通路 / 看一眼执行者），逐条念。 */
+    ...identityMarkLines(why.identity),
   ];
 }
 
@@ -193,7 +233,7 @@ export function buildNo(status) {
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
-export function absentLines(status, mergeSha) {
+export function absentLines(status, mergeSha, why = /** @type {Why} */ ({})) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   const sn = buildNo(status);
@@ -220,6 +260,7 @@ export function absentLines(status, mergeSha) {
     "  装好之前退码仍是 2（fail-closed 拦合）；预算走不走满看本笔状态（ISSUE #6477）：",
     "  本笔已报终态 ⇒ 一眼收工（等下去的唯一指望是归属读数，而它与执行者同居一条链），",
     "  未终态 ⇒ 照旧等满（执行者缺席不是「本跑的回调不会来」）。",
+    ...identityMarkLines(why.identity),
   ];
 }
 
