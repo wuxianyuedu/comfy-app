@@ -22,18 +22,12 @@
 import { asArray } from "../ship/ship-build.mjs";
 import { cnbJson } from "../ship/ship-exec.mjs";
 
-import {
-  belongsToOtherRun,
-  field,
-  ownerOf,
-  snOfTargetUrl,
-  STATUS_PREFIX,
-} from "./ci-ga-verdict-status.mjs";
-
-/* ⚠️ 这一行是**反向依赖**（probe → status），而 status 又会 import 本模块 ——
- * 两个 ESM 模块互相 import 时只要**取值发生在调用期**（不发生在模块求值期）就没有
- * 死循环：`ownerOf` 是函数声明（hoisted），本模块只在函数体里用它。别把这里的用法
- * 挪到模块顶层（顶层取值会撞上 TDZ）。 */
+/* 取值 / 认号原语与「这一笔是谁的」那几层判据都住在**叶子模块**里（ISSUE #6472 拆出来的
+ * `ci-ga-verdict-ids.mjs` / `ci-ga-verdict-owner.mjs`）—— 直接从那里 import，别绕回
+ * `ci-ga-verdict-status.mjs`：那一份**又会 import 本模块**，绕回去就是一条读起来像
+ * 死循环的反向依赖（虽然取值发生在调用期、ESM 不会真炸）。 */
+import { field, snOfTargetUrl, STATUS_PREFIX } from "./ci-ga-verdict-ids.mjs";
+import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
 
 /**
  * 按构建号定向问一笔回调 build 绑的 sha（ISSUE #6218 的归属主路）。
@@ -143,7 +137,7 @@ export function callbackBuildDenied(exec, slug, sn) {
  *
  * @param {unknown} payload 平台的 `commit-statuses` 应答
  * @param {{pr?: string, sha?: string, headSha?: string}} run 本跑读数（预合并 sha / 本分支头 / PR 号）
- * @param {Map<string, {sha?: string, pr?: string, title?: string, eventUrl?: string}>} [owners] 归属表
+ * @param {Map<string, unknown>} [owners] 归属表（值是 `ownerOf()` 的产物，也可能是裸 sha 串）
  * @returns {string} 本跑那一笔的构建号；认不出时为空串
  */
 export function callbackSnOf(payload, run = {}, owners = new Map()) {

@@ -150,7 +150,9 @@ export function ownersDeniedLines(status, mergeSha) {
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
     "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
-    ...(status.sn ? [`[ga-readout]   本跑那一笔的构建号已在手上：\`${status.sn}\``] : []),
+    ...(buildNo(status)
+      ? [`[ga-readout]   本跑那一笔的构建号已在手上：\`${buildNo(status)}\``]
+      : []),
     "  可走的两条：① 回读侧认回调自报的身份（它自己日志里那句 `callback sha=… pr=…`，",
     "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）；",
     "  ② 派发侧把预合并 sha 直接送进 `env`",
@@ -158,6 +160,20 @@ export function ownersDeniedLines(status, mergeSha) {
     "  在自报身份到位之前，这一格**不再把预算走满**当它不是「还没判完」时（ISSUE #6477）：",
     "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了。",
   ];
+}
+
+/**
+ * 本跑那一笔回调 build 的构建号（ISSUE #6477 复核第二跑）。
+ *
+ * 两处来源都认：`status.callbackSn`（`readCallbackStatus` 折好的那一枚，`target_url`
+ * 缺席时它会退回 `callbackSnOf()`）、以及老的 `status.sn`（只认 `target_url`）。
+ * 空串就是认不出 —— 调用方据此**不写**那条 `get-build-stage` 命令（不印一个空号）。
+ *
+ * @param {{callbackSn?: string, sn?: string}} status 本族读数
+ * @returns {string} 构建号；认不出时空串
+ */
+export function buildNo(status) {
+  return String(status?.callbackSn ?? "").trim() || String(status?.sn ?? "").trim();
 }
 
 /**
@@ -177,9 +193,10 @@ export function ownersDeniedLines(status, mergeSha) {
 export function absentLines(status, mergeSha) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const sn = buildNo(status);
   return [
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
-    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+    `[ga-readout]   回调 build=${sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
     "  也不是读权：归属链与开跑前取证都经 `makeRunner()` 在 PATH 上找 `cnb`，找不到就一条请求",
@@ -187,10 +204,10 @@ export function absentLines(status, mergeSha) {
     /* 构建号已经在手上时把它念出来（ISSUE #6477 复核第二跑）：现场那一跑的两条可走路线
      * 都要「先认出回调 build 是哪一笔、再读它的日志」—— 而那串号本格早就读到了，
      * 让读者自己去翻 status 是白付一次成本。认不出（`target_url` 缺席）就不写这行。 */
-    ...(status.sn
+    ...(sn
       ? [
-          `[ga-readout]   回调 build 的构建号已在手上：\`${status.sn}\` —— 装上 \`cnb\` 之后，`,
-          `  \`cnb build get-build-stage --sn ${status.sn} --pipelineId ${status.sn}-001 --stageId stage-0 -v\``,
+          `[ga-readout]   回调 build 的构建号已在手上：\`${sn}\` —— 装上 \`cnb\` 之后，`,
+          `  \`cnb build get-build-stage --sn ${sn} --pipelineId ${sn}-001 --stageId stage-0 -v\``,
           "  读得到它自己日志里那句 `[ga-verdict] callback sha=… pr=…`（`repo-cnb-trigger:r`，",
           "  PR 档就有），归属链断掉时那条路走得通。",
         ]
@@ -200,5 +217,40 @@ export function absentLines(status, mergeSha) {
     "  装好之前退码仍是 2（fail-closed 拦合）；预算走不走满看本笔状态（ISSUE #6477）：",
     "  本笔已报终态 ⇒ 一眼收工（等下去的唯一指望是归属读数，而它与执行者同居一条链），",
     "  未终态 ⇒ 照旧等满（执行者缺席不是「本跑的回调不会来」）。",
+  ];
+}
+
+/**
+ * 「这一笔的 PR 号读到了、但归属链没给出它绑的 sha」那一档的人读读数（ISSUE #6472）。
+ *
+ * 与 {@link unverifiedLines} **判的不是同一件事**：那一档是「连这笔是谁都读不出来」，
+ * 而这一档的形态是**认出来了**（`build get-build-logs --sn <构建号>` 回了一条记录、
+ * 自报的 PR 号就是本跑，见 `belongsToOtherRun` 那一层），只是那条记录里**没有 sha
+ * 字段** —— 少一枚「能对上号」的证据，不等于来路不明。
+ *
+ * 现场（PR #6466 · `cnb-9kj-1k9fvtout5`）这一跑退 `2` 的读数正是这样：记录带
+ * `title`（`… (#6466)`）、sha 为 null ⇒ `ownerOf().sha` 空 ⇒ 上一版把它算进
+ * 「认不出归属」，一笔终态的本跑回调既折不成红也别无下一步。
+ *
+ * 收工时说清「认得出、但缺哪一枚」，下一动作是**补那条记录上的 sha**（派发侧把
+ * 预合并 sha 送进 `env`，`GA_CALLBACK_SHA`）—— 不是补读权、不是等下一个回调。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function ownerShaMissingLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 这一笔回调**认得出是本跑的**，但它绑的 sha 读不到",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 归属链回了一条记录、自报的 PR 号就是本跑（`belongsToOtherRun` 已认下），",
+    "  可那条记录里**没有 sha 字段** —— 少的是一枚能对上号的证据，不是「来路不明」。",
+    "  判红 / 判绿要的正是那一枚（读不出来 ≠ 它是本跑的），所以这一笔仍走 exit 2。",
+    "[ga-readout] 下一动作：让派发侧把预合并 sha 直接送进 `env`（`GA_CALLBACK_SHA`，见",
+    "  `scripts/ci/ci-ga-verdict-callback.mjs`），或让回调记录带上它自己的 `sha`；",
+    "  补读权不是这一档的出路（记录读到了，缺的是记录里那个字段）。",
   ];
 }
