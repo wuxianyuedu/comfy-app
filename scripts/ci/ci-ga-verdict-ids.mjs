@@ -69,3 +69,29 @@ export function snOfTargetUrl(url) {
   const m = /\/build\/logs\/(?<sn>cnb-[\w.-]+)/.exec(String(url ?? ""));
   return m?.groups?.sn ?? "";
 }
+
+/**
+ * 本跑的预合并 sha 与「本分支头 sha」——**取值**，不含判据（ISSUE #6240 / #6442）。
+ *
+ * 两枚都要说清各来源的强弱，否则下一个读的人会以为「少给了一个 `--sha` 就是没绑」：
+ *
+ *   · 预合并 sha：`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` 是第一来源，但这一格**取不到
+ *     它**（#6372 现场：`--sha ""`，平台把 `CNB_PULL_REQUEST_*` 注入到集群侧、值不进
+ *     容器环境 —— #6218 已记过同一件事）。第二来源是同一次轮询的应答信封顶层 `sha`
+ *     （`GET /pulls/{n}/commit-statuses` 自己带的那个，实测正是本跑的预合并 sha）——
+ *     不多一次网络、不要任何新读权（`repo-cnb-history:r` 那一枚 PR 档拿不到，#3491）。
+ *   · 本分支头 sha（`--head-sha` / `CNB_PULL_REQUEST_HEAD_SHA`）：回调 build 绑的是
+ *     **合并态**合成提交（标题形如 `Merged <head> into <base>`），它的 `commitTitle`
+ *     里那个 head 就是本分支头 —— 归属判据第二层拿它比，比只比预合并 sha 多一条
+ *     能对上的路（预合并 sha 与它天然不同源）。
+ *
+ * @param {{option: (name: string) => string, env: Record<string, string | undefined>}} io
+ *   选项读取器（`--sha` / `--head-sha`）与环境
+ * @returns {{mergeShaGiven: string, headSha: string}} 两枚原值（取不到时为空串）
+ */
+export function readRunShas({ option, env }) {
+  return {
+    mergeShaGiven: (option("--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim(),
+    headSha: (option("--head-sha") || env.CNB_PULL_REQUEST_HEAD_SHA || "").trim(),
+  };
+}

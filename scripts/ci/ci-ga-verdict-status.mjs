@@ -41,10 +41,17 @@ export {
   callbackStageId,
   belongsToOtherRun,
   identityOfCallbackLog,
+  identityReadingOfCallbackLog,
   ownerOf,
   prOfBuild,
 } from "./ci-ga-verdict-owner.mjs";
-export { field, pipelineIdOf, snOfTargetUrl, STATUS_PREFIX } from "./ci-ga-verdict-ids.mjs";
+export {
+  field,
+  pipelineIdOf,
+  readRunShas,
+  snOfTargetUrl,
+  STATUS_PREFIX,
+} from "./ci-ga-verdict-ids.mjs";
 
 /**
  * 「归属链被读权挡回来了」这一枚读数（ISSUE #6452）。

@@ -61,10 +61,13 @@ export function finishLine({ status, codeWithOwner, waited, prefix }) {
  * 缺一枚对号证据（sha）、执行者缺席、读权被拒、只属于别人 —— 五档的下一动作各不相同，
  * 合成一句就等于把读者指向错的修复面。
  *
+ * `identityMark` 是「回调自报身份」那条出路这一跑的缺席形态（ISSUE #6476）：只喂话术，
+ * 不参与任何判决（认不出仍走 `2`）。
+ *
  * @param {{status: any, mergeSha: string, notOurs: boolean, ownerShaMissing: boolean,
  *   terminalUnknown: boolean, terminalUnreachable: boolean,
  *   ownerIdentifiedBySelfReport: boolean, notVerifiable: boolean,
- *   otherRun?: boolean}} io 读数与已折好的布尔
+ *   identityMark?: string, otherRun?: boolean}} io 读数与已折好的布尔
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
 export function finishHints(io) {
@@ -73,6 +76,10 @@ export function finishHints(io) {
   /* 「看见的那一笔已认出是别的跑的」（`otherRun`）优先于下面那两条「认不出」的指针：
    * 认出来了就不该再念「认不出」（见 `otherRunLines` 那段注释）。 */
   const { otherRun = false } = io;
+  /* 「回调自报身份」那条出路这一跑走到了哪一步（ISSUE #6476）：上面那几档都会把
+   * 「认回调自报的身份」印成可走的路，可它自己这一跑走没走通一个字都没念 ——
+   * 三种成因（读权 403 / 应答没日志正文 / 日志里没那一行）的下一步完全不同。 */
+  const why = { identity: io.identityMark ?? "" };
   /** @type {string[]} */
   const out = [];
   if (notOurs) {
@@ -104,8 +111,8 @@ export function finishHints(io) {
       ...(ownerIdentifiedBySelfReport
         ? ownerShaMissingLines(status, mergeSha)
         : status.absent
-          ? absentLines(status, mergeSha)
-          : ownersDeniedLines(status, mergeSha)),
+          ? absentLines(status, mergeSha, why)
+          : ownersDeniedLines(status, mergeSha, why)),
     );
   }
   /* `terminalUnknown` / `terminalUnreachable` 与 `notVerifiable` 可能同时为真 ——
@@ -115,10 +122,10 @@ export function finishHints(io) {
       ...(ownerIdentifiedBySelfReport
         ? ownerShaMissingLines(status, mergeSha)
         : status.absent
-          ? absentLines(status, mergeSha)
+          ? absentLines(status, mergeSha, why)
           : status.denied
-            ? ownersDeniedLines(status, mergeSha)
-            : unverifiedLines(status, mergeSha)),
+            ? ownersDeniedLines(status, mergeSha, why)
+            : unverifiedLines(status, mergeSha, why)),
     );
   }
   return out;
