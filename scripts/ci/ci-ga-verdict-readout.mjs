@@ -115,6 +115,7 @@ export {
  * `tests/no-platform-ci-config.test.ts` 那一族按这个入口 import，逐字不变。 */
 export {
   absentLines,
+  identityNotRecognizedLines,
   notOursLines,
   otherRunLines,
   ownerShaMissingLines,
@@ -320,6 +321,7 @@ export async function main(io = {}) {
     if (evidence.state === "failed") {
       /* 一秒都不轮询：派发没发生 ⇒ GA 那一跑不存在 ⇒ 回调永远不会来。退码仍是 2
        * （没判过 = fail-closed 拦合），只是不再把 70m 预算花在一个不存在的结果上。 */
+      /* 派发没发生 ⇒ 这一跑既没有状态也没有在场证明，两枚都是定值。 */
       return emitNoFact({ json, log, present: false, state: "", waitedMs: 0 });
     }
   }
@@ -382,10 +384,17 @@ export async function main(io = {}) {
        * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
       if (!json) {
         const { pr: hitPr, sha: hitSha } = reading.identity;
+        /* 两枚各自判（ISSUE #6487 · PR #6487 现场）：认法是 `sha=` 与 `pr=` 落在**同一行**
+         * 且两枚都非空才算认出（`selfReportedOf`），可这里那一行字念的是「那几格日志里
+         * 有没有这一行」—— 旧判据只在**两枚都空**时才说「没有」，只读到一枚时念出来的
+         * 是 `sha=(未标)` / `pr=(未标)` 这种半截读数，读者会以为读到了那一行、只是少了
+         * 一枚值。所以「没有那一行」与「有那一行但少一枚」要分开念。 */
         const read =
           hitPr === "" && hitSha === ""
             ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
-            : `pr=${hitPr || "(未标)"} · sha=${hitSha.slice(0, 8) || "(未标)"}`;
+            : hitPr === "" || hitSha === ""
+              ? `只读到半截（sha=${hitSha.slice(0, 8) || "(未标)"} · pr=${hitPr || "(未标)"}）`
+              : `pr=${hitPr} · sha=${hitSha.slice(0, 8)}`;
         log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
       }
     }
@@ -658,6 +667,9 @@ export async function main(io = {}) {
       /* 终局那一行与「为什么收工」那几段住在 `ci-ga-verdict-verdict.mjs`（R5 拆件）：
        * 这里只把已判完的几枚读数交过去，本文件不再长一截话术。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
+      /* 已等的墙钟：收工那一段三条出口（没判过 / 判红判绿 / `--json`）读的是**同一枚**
+       * 读数，算三次是同一个表达式的三份抄件（§12.12）。 */
+      const waitedMs = Math.max(0, now() - (deadline - budgetMs));
       const line = finishLine({
         status,
         codeWithOwner,
@@ -685,23 +697,10 @@ export async function main(io = {}) {
             log(hint);
           }
         }
-        emitNoFact({
-          json,
-          log,
-          present: lastPresent,
-          state: lastState,
-          waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-        });
+        emitNoFact({ json, log, present: lastPresent, state: lastState, waitedMs });
       } else {
         log(
-          json
-            ? JSON.stringify({
-                code,
-                state: lastState,
-                present: lastPresent,
-                waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-              })
-            : line,
+          json ? JSON.stringify({ code, state: lastState, present: lastPresent, waitedMs }) : line,
         );
       }
       /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
