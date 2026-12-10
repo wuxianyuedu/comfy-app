@@ -43,6 +43,16 @@ export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";
 export const DENIED_MARK = "(denied)";
 
 /**
+ * 回调流水线里那一格的名字（`.cnb.yml` 的 `api_trigger_ga_verdict` 段）。
+ *
+ * `get-build-stage` 要的是**格 id**（`stage-0`），不是名字 —— 而那条流水线只有一格
+ * 自定义 stage（`prepare` / `stage-0` / `beforeEnd` / `debugDetection` / `end`），
+ * 所以按名字在 `get-build-status` 的 `stages[]` 里认 id，认不出时退回 `stage-0`
+ * （现场实测的那一格）。
+ */
+export const CALLBACK_STAGE_NAME = "GA 结论判定";
+
+/**
  * 「还没判完」的状态词（小写）。
  *
  * 这些档**没有结论可折**，处置是「继续等」—— 归属读没读到都不影响它（ISSUE #6372
@@ -160,36 +170,114 @@ export function prOfBuild(owner) {
 }
 
 /**
- * 从 status 项的 `description` 里认那笔回调**自报的身份**（ISSUE #6452）。
+ * 回调流水线里那一格的**格 id**（`stage-0` 这一形）。
  *
- * 这一格是唯一一条**不依赖任何读权**的归属证据：平台把回调 build 的终态写进预合并
- * sha 的 commit-statuses 时，`description` 后半段由回调自己的 sh 拼成 ——
- * `.cnb.yml` 的 `GA 结论判定` 那一段 `echo "[ga-verdict] $short\npr=$pr sha=$sha"`，
- * `$pr` 是派发侧送进来的 PR 号、`$sha` 是回调 build 绑的预合并 sha。两条都是
- * **回调自报的原值**，不是推测。
+ * 从 `get-build-status` 的 `stages[]` 里按名字认；认不出（平台没答 / 名字变了）时
+ * 退回现场实测的 `stage-0` —— 那条流水线只定义了一格自定义 stage，退路只有一条。
  *
- * 为什么需要它：归属链的其它每一环都读构建历史（`get-build-logs`，要
- * `repo-cnb-history:r`），而 PR 档那枚令牌没有这一枚权限（#3491 / #3446：这条路在
- * PR 事件上**没有开关可改**）⇒ 三环全 403、归属表恒为空，本跑自己的终态被判成
- * 「认不出归属」。本函数把「问不出来的读权」换回「本来就在手上的字段」。
- *
- * 认不出（没有 `pr=` / `sha=` 这两枚，或值非法）⇒ 各字段空串，调用方照旧退回
- * 原来的三层判据 —— 证据缺席不作恶，一个退码都不改。
- *
- * @param {unknown} description commit-status 的 `description`
- * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 构建号
+ * @returns {string} 格 id
  */
-export function identityOfDescription(description) {
-  const text = String(description ?? "");
-  /* 先摘掉那串构建短号：它同样是 8 位十六进制，`^sha=` 会被它骗到（现场的
-   * `description` 就是 `98b6cb7a\npr=6436 sha=<40 位>` 这一形）。 */
-  const rest = text.replace(/^\s*(?:sha=)?[0-9a-f]{7,8}(?=\s|$)/i, " ");
-  const pr = /\bpr=(?<pr>\d+)(?![0-9])/.exec(rest);
-  const sha = /\bsha=(?<sha>[0-9a-f]{40})(?![0-9a-f])/i.exec(rest);
-  return { pr: pr?.groups?.pr ?? "", sha: (sha?.groups?.sha ?? "").toLowerCase() };
+export function callbackStageId(exec, slug, sn) {
+  try {
+    const res = cnbJson(exec, ["build", "get-build-status", "--repo", slug, "--sn", sn, "-v"]);
+    const pipelines = field(field(res?.json, "data"), "pipelinesStatus");
+    if (isRecord(pipelines)) {
+      for (const one of Object.values(pipelines)) {
+        const stages = field(one, "stages");
+        if (!Array.isArray(stages)) {
+          continue;
+        }
+        const named = stages.find((it) => String(field(it, "name") ?? "") === CALLBACK_STAGE_NAME);
+        const id = String(field(named, "id") ?? "").trim();
+        if (id !== "") {
+          return id;
+        }
+      }
+    }
+  } catch {
+    /* 认不出就用退路，不给这一格造新失败面。 */
+  }
+  return "stage-0";
 }
 
 /**
+ * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
+ *
+ * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
+ * `--event` 翻页 / `--sha` 定向枚举）都走 `get-build-logs`，要 `repo-cnb-history:r`,
+ * 而 PR 档那枚令牌没有这一枚权限（#3491 / #3446：这条路在 PR 事件上也没有开关可改）
+ * ⇒ 三环全 403、归属表恒为空，本跑自己的终态被判成「认不出归属」。
+ *
+ * 但**回调 build 的日志本身**是另一枚权限（`repo-cnb-trigger:r`）—— 那正是派发那一跳
+ * 用的权限，PR 档上一定在。而那段 sh（`.cnb.yml` 的 `GA 结论判定`）自己就把身份念了
+ * 出来：`[ga-verdict] callback sha=<预合并 sha> (short=…) pr=<号> role=callback`。
+ * 于是从 status 项的 `target_url` 取出 sn、按 sn 读回它那一格，就能把「这笔是谁的」
+ * 问出来 —— 不多一次写、不需要新的读权。
+ *
+ * 平台**不让我们**写 `commit-status.description`（实测：写进去的是回调 build 自己的
+ * 终态摘要 `success [4.7s]`，回读到的也是它；那条路走不通，别再试第二次）。
+ *
+ * 认不出（读不到 / 日志里没有那一行 / 值非法）⇒ 各字段空串，调用方照旧退回原来的三层
+ * 判据 —— 证据缺席不作恶，一个退码都不改。
+ *
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
+ * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ */
+export function identityOfCallbackLog(exec, slug, sn) {
+  /** @type {{pr: string, sha: string}} */
+  const empty = { pr: "", sha: "" };
+  if (!sn || !slug) {
+    return empty;
+  }
+  let res;
+  try {
+    /* `get-build-stage` 要 `pipelineId` 与**格 id**：回调流水线只有一格（sn 自带流水线
+     * id：`<pipelineId>-001`），格 id 从 `get-build-status` 的 `stages[]` 按名字认，
+     * 认不出时退回现场实测的 `stage-0`。 */
+    res = cnbJson(exec, [
+      "build",
+      "get-build-stage",
+      "--repo",
+      slug,
+      "--sn",
+      sn,
+      "--pipelineId",
+      `${sn}-001`,
+      "--stageId",
+      callbackStageId(exec, slug, sn),
+      "-v",
+    ]);
+  } catch {
+    /* 读日志这一环坏掉不构成结论：退回原来的三层判据。 */
+    return empty;
+  }
+  const content = res ? field(field(res.json, "data"), "content") : null;
+  if (!Array.isArray(content)) {
+    return empty;
+  }
+  /* 日志带 ANSI 上色，先把转义序列剥掉再匹配 —— 否则 `pr=` 前面会夹着一个 ESC
+   * （`\u001b[39m` 那一族）。用 `String.fromCharCode` 拼那个字符：正则字面量里写裸的
+   * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。 */
+  const esc = String.fromCharCode(27);
+  const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
+  const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
+  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+    text,
+  );
+  const groups = hit?.groups;
+  if (groups?.pr === undefined || groups.sha === undefined) {
+    return empty;
+  }
+  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
+}
+
+/**
+ * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。/**
  * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。
  *
  * 此前只按 context 前缀 `cnb/api_trigger_ga_verdict` 挑，再「后写覆盖前写」取最新 ——
@@ -227,10 +315,10 @@ export function belongsToOtherRun(owner, run) {
       .trim()
       .toLowerCase();
   const pr = String(run?.pr ?? "").trim();
-  /* 自报的 PR 号有三个来源，按可靠度排：`owner.pr`（已经由 `prOfBuild` 折过一遍的
-   * 那一位，含 `description` 里那枚 `pr=`，ISSUE #6452）、`title` 尾巴的 `(#N)`、
-   * `eventUrl` 的 PR 路径。三者任一认得出就算自报 —— 判据仍只有一个出处
-   * （`prOfBuild`），这里只是不把已经认出来的那一份再丢一次。 */
+  /* 自报的 PR 号有三个来源，按可靠度排：`owner.pr`（已经折过一遍的那一位，含从回调
+   * 日志里认出来的 `pr=`，ISSUE #6452）、`title` 尾巴的 `(#N)`、`eventUrl` 的 PR
+   * 路径。三者任一认得出就算自报 —— 判据仍只有一个出处（`prOfBuild`），这里只是不把
+   * 已经认出来的那一份再丢一次。 */
   const claimed = String(owner?.pr ?? "").trim() || prOfBuild(owner);
   /* 第一层：回调 build 自报了 PR 号。它比 sha 可靠 —— sha 那一层天然不同源（见上）。 */
   if (pr !== "" && claimed !== "") {
@@ -271,7 +359,8 @@ export function belongsToOtherRun(owner, run) {
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
- *   fromTargetUrl?: number, denied?: boolean}} [evidence]
+ *   fromTargetUrl?: number, denied?: boolean,
+ *   identityOf?: (sn: string) => {pr: string, sha: string}}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
@@ -279,6 +368,9 @@ export function belongsToOtherRun(owner, run) {
  *   `denied` 表示归属链**被读权挡回来了**（ISSUE #6452）：这一档不许被读成「问过、
  *   平台没给出记录」（那是「认不出归属」，处置是收工），而是「这条路走不通」（处置是
  *   照旧等满预算）。
+ *   `identityOf(sn)` 是**不依赖构建历史读权**的归属证据（ISSUE #6452）：按构建号读回
+ *   回调 build 自己的日志、从里面认出它自报的 `pr=` / `sha=`。调用方带缓存注入；不给
+ *   就整条退回原来的三层判据。
  *   `byRunSha` / `fromTargetUrl` 只服务「按本跑 sha 枚举出来的那一笔」（ISSUE #6437）：
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
@@ -312,12 +404,21 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
   );
   /** 兜底身份读数：本跑 sha 枚举只命中一笔时才用它（多笔时「这条 status 是哪一笔」无解）。 */
   const onlyOneEnum = byRun.size === 1 ? [...byRun].at(0) : undefined;
-  /* status 项自己那一份自报身份（ISSUE #6452）：`description` 里那两枚
-   * `pr=<号> sha=<40 位>` 由回调 build 的 sh 自己拼 —— 唯一一条**不要读权**的归属
-   * 证据（其余各环都要 `repo-cnb-history:r`，PR 档拿不到，#3491）。归属链没认出这一
-   * 笔时用它补位，认出来了就以归属链那份为准（同一判据、同一个 `belongsToOtherRun`）。 */
+  /* status 项自己那一份自报身份（ISSUE #6452）：回调 build **自己的日志**里那句
+   * `callback sha=… pr=…` —— 唯一一条**不要构建历史读权**的归属证据（三环都要
+   * `repo-cnb-history:r`，PR 档拿不到，#3491；而日志走 `repo-cnb-trigger:r`，就是派发
+   * 那一跳用的那枚）。归属链没认出这一笔时用它补位，认出来了就以归属链那份为准
+   * （同一判据、同一个 `belongsToOtherRun`）。 */
   /** @param {unknown} item 一条候选 commit-status @returns {{pr: string, sha: string}} */
-  const describedOf = (item) => identityOfDescription(field(item, "description"));
+  const describedOf = (item) => {
+    const sn = snOfTargetUrl(field(item, "target_url"));
+    /* `identityOf` 是注入面（调用方自己带缓存，别在这里每眼重读日志）；不给就不认，
+     * 退回原来的三层判据 —— 与「证据缺席不作恶」同一条。 */
+    if (sn === "" || !(evidence.identityOf instanceof Function)) {
+      return { pr: "", sha: "" };
+    }
+    return evidence.identityOf(sn) ?? { pr: "", sha: "" };
+  };
   const mine = ours.filter((item) => {
     const sn = snOfTargetUrl(field(item, "target_url"));
     const fromChain = ownerOf(owners.get(sn));

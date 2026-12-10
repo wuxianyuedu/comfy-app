@@ -158,12 +158,11 @@ export function judgeVerdict(env) {
     `[ga-verdict] callback cnb_commit=${cnbSha} (short=${cnbShort}) sha_check=${shaCheck}`,
     `[ga-verdict] callback merge_sha=${mergeSha} (short=${mergeShort}) pr=${pr} target_pr=${pr} target_check=${target}`,
     `[ga-verdict] callback cnb_pr=${cnbPr} pr_check=${prCheck}`,
-    /* 结论明细进 status 的 `description`（ISSUE #6452）：平台把本 build 的终态写进
-     * 预合并 sha 的 commit-statuses 时，`description` 由两条**源分支代码读不到**的
-     * 身份读数拼成 —— 本 build 自报的 PR 号与绑定 sha。回读格于是有一条不依赖
-     * `target_url`、也不依赖构建历史读权（`repo-cnb-history:r`，PR 档令牌拿不到，
-     * #3491）的归属证据。与 `.cnb.yml` 那段内联 sh 逐行同形（对拍见
-     * `tests/ci-ga-verdict-judge.test.ts`）。 */
+    /* 回调**自报的身份**（ISSUE #6452）：这一行是回读格在「没有构建历史读权」时唯一
+     * 拿得到的归属证据 —— 它读的是本 build 自己的日志（`get-build-stage`，
+     * `repo-cnb-trigger:r`，正是派发那一跳用的那枚），而 `.cnb.yml` 的内联 sh 与这里
+     * 逐行同形（对拍见 `tests/ci-ga-verdict-judge.test.ts`）。平台不让我们写 status 的
+     * `description`（实测回读到的仍是回调 build 自己的终态摘要），别再试第二次。 */
     `[ga-verdict] ${short}`,
     `pr=${pr} sha=${sha}`,
   ];

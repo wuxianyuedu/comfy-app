@@ -10489,14 +10489,17 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 
 | 层次 | 改了什么 | 落在哪 |
 | ---- | -------- | ------ |
-| 证据 | `.cnb.yml` 的 `GA 结论判定` 往 commit-status 的 `description` 里写 `pr=<号> sha=<40 位>`（回调 build **自己就有**的两枚原值）；`readCallbackStatus` 在归属链认不出那一笔时用 `identityOfDescription()` 补位 | `.cnb.yml` 的 `api_trigger_ga_verdict` 段 / `scripts/ci/ci-ga-verdict-status.mjs` |
+| 证据 | 回调 build **自己的日志**里那句 `[ga-verdict] callback sha=… pr=…`：`get-build-stage` 走 `repo-cnb-trigger:r`（派发那一跳用的就是它），`identityOfCallbackLog()` 按 status 项的 sn 读回那一格把两枚认出来，`readCallbackStatus` 在归属链认不出那一笔时用它补位 | `scripts/ci/ci-ga-verdict-status.mjs` |
 | 判据 | 新增 `denied` 读数（`callbackBuildDenied()` 直接读执行者 stderr 认 403，因为 403 那一形 stdout 为空、`cnbJson` 回 `null`）：「问不出来」不再等于「还没等到」，这一档**不提前收工** | `ci-ga-verdict-status.mjs` / `ci-ga-verdict-readout.mjs` 的 `ownersDenied()` |
 | 话术 | `ownersDeniedLines()` 替掉原先把「补读权」印成下一动作的那一段，改成两条走得通的路 | `ci-ga-verdict-readout.mjs` |
 
-**为什么 `description` 这条路走得通**：它不依赖 `target_url`（平台那份 status 项可以不带，
-#6436 现场一条都没有）、不依赖构建历史读权（PR 档拿不到）、也不多一次网络 —— 那两枚就在
-平台已经写好的字段里。别人的回调自报了别的号 ⇒ 照样由 `belongsToOtherRun` 判成不入账，
-**别人的红仍不许折成本跑的红**。
+**⚠️ 平台不接受写 `commit-status.description`**（实测）：往那里注入身份读数之后，回读到的
+仍是回调 build 自己的终态摘要（`success [4.7s]`）—— 那条路不通，别再试第二次。可走的是
+**回调自己的日志**：它不依赖 `target_url`（平台那份 status 项可以不带，#6436 现场一条都
+没有，sn 从 `target_url` 认不出来时也能退到「按本跑 sha 定向枚举」那一环），不依赖构建
+历史读权（三环要 `repo-cnb-history:r`，PR 档拿不到），只走 `repo-cnb-trigger:r` —— 而那
+正是派发那一跳自己就在用的那枚。别人的回调自报了别的号 ⇒ 照样由 `belongsToOtherRun`
+判成不入账，**别人的红仍不许折成本跑的红**。
 
 **两份执行者同批改**：`.cnb.yml` 的内联 sh 与 `scripts/ci/ci-ga-verdict-judge.mjs` 逐行对拍
 （`tests/ci-ga-verdict-judge.test.ts`），只改一边当场红。

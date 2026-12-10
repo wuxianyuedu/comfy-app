@@ -74,6 +74,7 @@ import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-ev
 import {
   DENIED_MARK,
   field,
+  identityOfCallbackLog,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -407,8 +408,8 @@ export function unverifiedLines(status, mergeSha) {
  * `repo-cnb-history:r` **没有开关可改**（`#3446` 的现场原话，`.cnb.yml` 里也记过
  * 同一件事）—— 把它印成「下一动作」等于把人指向一条走不通的路。可走的那两条是：
  *
- *   · 回读侧认**回调自报的身份**（status 项的 `description` 里 `pr=… sha=…`，
- *     由 `.cnb.yml` 的 `GA 结论判定` 自己念出来）；
+ *   · 回读侧认**回调自报的身份**（它自己日志里那句 `callback sha=… pr=…`，
+ *     `get-build-stage` 走 `repo-cnb-trigger:r` —— 派发那一跳用的就是它）；
  *   · 派发侧把预合并 sha 直接送进 `env`（`GA_CALLBACK_SHA`），回读侧按它定向枚举。
  *
  * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
@@ -424,8 +425,9 @@ export function ownersDeniedLines(status, mergeSha) {
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
     "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
-    "  可走的两条：① 回读侧认回调自报的身份（status 的 `description` 里 `pr=… sha=…`，",
-    "  由 `.cnb.yml` 的 `GA 结论判定` 自己念）；② 派发侧把预合并 sha 直接送进 `env`",
+    "  可走的两条：① 回读侧认回调自报的身份（它自己日志里那句 `callback sha=… pr=…`，",
+    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）；",
+    "  ② 派发侧把预合并 sha 直接送进 `env`",
     "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
     "  在自报身份到位之前，这一格**照旧把预算走满**（读权缺席不是「本跑的回调不会来」）。",
   ];
@@ -585,6 +587,24 @@ export async function main(io = {}) {
           io.run
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
+  /** 构建号 → 回调 build 自报的身份（ISSUE #6452）。读一次就缓存：每 10s 一眼时不该
+   *  每眼都去读同一格日志。空值也缓存（「认过、认不出」与「还没认」要分得开）。 */
+  const selfReported = new Map();
+  /**
+   * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
+   *
+   * @param {string} sn 回调 build 的构建号
+   * @returns {{pr: string, sha: string}} 自报的身份（认不出时为空串）
+   */
+  const identityOf = (sn) => {
+    if (selfReported.has(sn)) {
+      return selfReported.get(sn);
+    }
+    const hit =
+      ownersRun === null ? { pr: "", sha: "" } : identityOfCallbackLog(ownersRun, repo, sn);
+    selfReported.set(sn, hit);
+    return hit;
+  };
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -682,6 +702,7 @@ export async function main(io = {}) {
      * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
     const status = readCallbackStatus(payload, { headSha, pr, sha: mergeSha }, ownerShaOf, {
       denied: ownerDenied.has(DENIED_MARK),
+      identityOf,
       ownersRead: true,
       payloadSha: bodySha,
       ownersUnanswered: ownerUnanswered,
