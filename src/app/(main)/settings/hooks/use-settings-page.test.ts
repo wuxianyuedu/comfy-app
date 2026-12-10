@@ -19,6 +19,8 @@ import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 import { resetComfyStateClientForTest } from "~/lib/comfy/comfy-state-client";
 import { getComfyStateChange, resetComfyStateWatchForTest } from "~/lib/comfyui/state-watch";
 import { probeOllama, startOllama } from "~/lib/llm/ollama-client";
+import { ollamaBaseUrl } from "~/lib/endpoints";
+import type * as EndpointsModule from "~/lib/endpoints";
 
 import { useSettingsPage, type LlmConfig, type Settings } from "./use-settings-page";
 
@@ -26,6 +28,16 @@ vi.mock("~/lib/llm/ollama-client", () => ({
   probeOllama: vi.fn(),
   startOllama: vi.fn(),
 }));
+
+/* 回归 #6425：Base URL 留空时那条提示里的示例地址必须**真的取自 `endpoints.ts`**。
+ * 不拿真实常量值做断言 —— 今天两边都是 `127.0.0.1:11434`，写死字面量与取值在同一天
+ * 都是绿的，只在默认端口未来改动时才分得出对错。这里把 `ollamaBaseUrl` 换成与真实
+ * 默认值刻意不同的哨兵值：文案若又写回字面量，断言当场红。
+ * （规范 §12.14：默认端口单点定义；只收这一处实例，不新增扫描器。） */
+vi.mock("~/lib/endpoints", async (importOriginal) => {
+  const actual = await importOriginal<typeof EndpointsModule>();
+  return { ...actual, ollamaBaseUrl: (): string => "http://sentinel.invalid:9999" };
+});
 
 /* 桌面壳探测：默认 true（壳内），让「打开查看 → 内嵌页签」那组用例继续走原路径。
  * 浏览器形态用例（新浏览器页签）在 beforeEach 里把它翻成 false。 */
@@ -499,6 +511,23 @@ describe("useSettingsPage", () => {
     });
     expect(result.current.ollamaStatus).toBe("down");
     expect(result.current.ollamaModels).toEqual([]);
+  });
+
+  it("测试连接：Base URL 留空 → 提示里的示例地址取自 endpoints（§12.14，回归 #6425）", async () => {
+    const { result } = renderHook(() => useSettingsPage(), {
+      wrapper: makeWrapper(),
+    });
+    await expect.poll(() => result.current.drafts).not.toBeNull();
+    await act(async () => {
+      /* 只有空白也算「未填」：兼容用户在字段里敲了空格的情形。 */
+      await result.current.testConnection("   ");
+    });
+    expect(result.current.flash).toEqual({
+      kind: "err",
+      text: `请先填写 Base URL（例如 ${ollamaBaseUrl()}）`,
+    });
+    /* 哨兵值证明示例地址来自单点定义而非文案字面量（见文件头那次 endpoints mock）。 */
+    expect(result.current.flash?.text).toContain("http://sentinel.invalid:9999");
   });
 
   it("本地 provider 时探测 Ollama；切到远端后不再探测", async () => {
