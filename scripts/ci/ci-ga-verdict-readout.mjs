@@ -87,6 +87,7 @@ import {
 import {
   absentLines,
   notOursLines,
+  ownerShaMissingLines,
   ownersDeniedLines,
   unrecognizedTerminalLines,
   unverifiedLines,
@@ -115,6 +116,7 @@ export {
 export {
   absentLines,
   notOursLines,
+  ownerShaMissingLines,
   ownersDeniedLines,
   unrecognizedTerminalLines,
   unverifiedLines,
@@ -617,8 +619,14 @@ export async function main(io = {}) {
         } else {
           attribution.byRunSha.set(sn, owner);
         }
-        /* 这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
-        ownerUnanswered.delete(sn);
+        /* 这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数（ISSUE #6472）。但「**问到了记录**」
+         * 与「**读到了它能对号的那枚 sha**」是两件事：记录读回来、自报 PR 号是本跑、
+         * 而记录里没有 `sha` 字段时（PR #6466 · `cnb-9kj-1k9fvtout5` 现场），那枚读数
+         * 必须留着 —— `readCallbackStatus` 的「认得出、只是缺 sha」那一档（`ownerAsked`）
+         * 靠它，扫掉就退回「照旧入账」，一笔本跑终态会被折成红。 */
+        if (owner.sha !== "") {
+          ownerUnanswered.delete(sn);
+        }
       }
     }
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
@@ -693,6 +701,17 @@ export async function main(io = {}) {
      * 现场那一跑正是两枚标记同时在（环 1 / 环 3 `ENOENT`、环 2 403），于是
      * `deniedEarly` 为假、预算被走满。 */
     const terminalUnknown = status.unrecognizedTerminal === true;
+    /* 「认得出是本跑的、只是它绑的 sha 读不到」（ISSUE #6472）：与上一档**同一类收工
+     * 依据**（本笔已是终态 ⇒ 再等也还是同一行读数），但成因与下一动作完全不同 ——
+     * PR #6466 现场（`cnb-9kj-1k9fvtout5`）那一跑：记录读到了、`title` 里自报
+     * `(#6466)`，而记录上没有 sha 字段。话术必须先于「认不出」那一档念。 */
+    const ownerShaMissing = status.ownerShaMissing === true;
+    /* 认得出归属、只是读不到它绑的 sha ⇒ **同一类收工依据、不是「认不出」**（ISSUE #6472）：
+     * `unverifiedStatus` 只管「认不出」那一档，这里补上这一档的 `NO_FACT` —— 否则一笔
+     * 已认出本跑、记录却缺 sha 的终态回调会被折成红（PR #6466 · `cnb-9kj-1k9fvtout5`
+     * 现场正是这样：`state=error` 直接判红，而 sha 一个都没读到）。
+     * 三态的唯一出处仍是 `verdictFromStatus`，这里只把「归属读数不全」那一档降回没结论。 */
+    const codeWithOwner = ownerShaMissing ? CODE.NO_FACT : code;
     /* 「只属于别人」是**提前收工**那一支（#6372）：看见的回调一笔都不是本跑的 ⇒ 再等也
      * 等不到「本跑的回调变成它」，收工的话术与「派发没发生」同一档（都是没结论）。
      * 退码不变（`emitNoFact` 恒 `2`），变的只是「不必把 70m 预算花完」。 */
@@ -700,8 +719,9 @@ export async function main(io = {}) {
       notOurs ||
       deniedEarly ||
       terminalUnknown ||
+      ownerShaMissing ||
       unverifiedUnreachable ||
-      code !== CODE.NO_FACT ||
+      codeWithOwner !== CODE.NO_FACT ||
       now() >= deadline
     ) {
       /* 「没判过」那一档要能把「等了多久、预算多少」念出来（#3593）：
@@ -709,9 +729,9 @@ export async function main(io = {}) {
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
       const line = status.present
-        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
+        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${codeWithOwner === CODE.OK ? "绿" : codeWithOwner === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
-      if (code === CODE.NO_FACT || notOurs) {
+      if (codeWithOwner === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
          * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。
          * `--json` 那一档仍只吐一行机器读数（`emitNoFact` 自己那一行），人读的话不掺进去。 */
@@ -719,6 +739,13 @@ export async function main(io = {}) {
           log(line);
           if (notOurs) {
             for (const hint of notOursLines(status, mergeSha)) {
+              log(hint);
+            }
+          }
+          if (ownerShaMissing) {
+            /* 与 `terminalUnknown` 同一类收工依据、成因不同（ISSUE #6472）：这一档要先念，
+             * 因为「认不出」那句话在**认得出**的现场是错的。 */
+            for (const hint of ownerShaMissingLines(status, mergeSha)) {
               log(hint);
             }
           }
@@ -777,12 +804,12 @@ export async function main(io = {}) {
           log(attrib);
         }
       }
-      if (!json && code === CODE.FAIL) {
+      if (!json && codeWithOwner === CODE.FAIL) {
         for (const hint of errorLogsHint(pr)) {
           log(hint);
         }
       }
-      return code;
+      return codeWithOwner;
     }
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
      * 判定」那一格——排队 / 启动中。这正是「GA 侧已经跑完、CNB 侧还没有结果」
