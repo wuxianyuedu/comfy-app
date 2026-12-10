@@ -731,10 +731,13 @@ export async function main(io = {}) {
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
-      /* 「已报终态」与「还没判完」不许共用一句话（ISSUE #6477 复核那一跑）：那一跑的
-       * 终局那行念 `state=error ⇒ 还没判完（已等 2m / 预算 70m）`，读的人只会觉得
-       * 「它明明红了、为什么说没判完」。本笔已是终态时要说得出「终态归谁」——
-       * 认不出归属就是认不出，不是「没跑完」。退码不变（仍走 `2` 那个出口）。 */
+      /* 这一行说的是「**这一笔**状态是什么、我据此判了什么」（ISSUE #6461 复核 / #6477）：
+       * `state=error` 明明是终态，旧话术却一律写「还没判完（已等 2m / 预算 70m）」——
+       * 读者看到「红了还在等」只会以为是循环没退出。真正没判的是**归属**（`2` 那一档
+       * 走 `unrecognizedTerminalLines` / `absentLines` / `ownersDeniedLines` 说清了），
+       * 状态本身是判得出的。所以终态那一档单独说「这一笔没有可用判决」，而**没报终态**
+       * 的才说「还没判完」—— 两者的下一步不同：前者收工，后者继续等。
+       * 判据一个字没松：退码仍走 `2` 那个出口。 */
       const line = status.present
         ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${
             code === CODE.OK
@@ -742,8 +745,8 @@ export async function main(io = {}) {
               : code === CODE.FAIL
                 ? "红"
                 : status.terminal === true
-                  ? `已是终态，但归属读数取不到（${waited}）`
-                  : `还没判完（${waited}）`
+                  ? `这一笔没有可用判决（已是终态，${waited}）`
+                  : `这一笔没有可用判决（${waited}）`
           }`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
       if (code === CODE.NO_FACT || notOurs) {
