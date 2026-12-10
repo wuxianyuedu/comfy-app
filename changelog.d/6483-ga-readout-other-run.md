@@ -21,3 +21,11 @@
      改念成因（上一代 run 的回调）与下一动作（等本跑那笔 / `pnpm ship --rerun-ci`）。
   ③ **不叠两段同义话术**：`finishHints()` 里 `otherRun` 先于 `terminalUnreachable` /
      `notVerifiable` 两支，认出来了就不再念「认不出归属」。
+
+  **补丁（ISSUE #6485 · PR 上那跑现场）**：上面 ① 有一条前提没写下来 ——「自报 sha 与
+  分支头对不上 ⇒ 另一跑」只在**本跑预合并 sha 也读到了**时才成立。`pull_request` 事件里
+  `CNB_PULL_REQUEST_MERGE_SHA` 不进容器（`.cnb.yml` 那一行取到的就是空串），`run.sha`
+  于是缺，只剩 `run.headSha` 在；而回调自报的 sha 是合并态合成提交、本来就与分支头不同源，
+  `theirs !== head` 这一半恒成真 ⇒ **本跑自己那笔回调被稳稳判成「别人的」**，回读格念
+  「是本 PR 的、但不是本跑的」并把结论锁在 `2`。现在先要求预合并 sha 在场；读不到就是
+  **比不出来**（第三层的口径，不作恶）。

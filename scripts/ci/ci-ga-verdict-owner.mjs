@@ -238,13 +238,22 @@ export function belongsToOtherRun(owner, run) {
    * 所以自报 sha **不与本跑预合并 sha 做等号**。但它还有一端**同源**：`run.headSha`
    * （本分支头）—— 回调 build 绑的合并态 sha 正是 `Merged <head> into <base>` 里的那个
    * head 合成提交。于是这一层不比 `run.sha`，却**比 `run.headSha`**：两边都读得到、
-   * 且对不上 ⇒ 它是本 PR 的**另一跑**（ISSUE #6472 现场：`pull_request` build 被
+   * 且对不上 ⇒ 它是本 PR 的**另一跑**（ISSUE #6485 现场：`pull_request` build 被
    * `cancel-in-progress` 换代，上一代 run 的回调挂在一笔旧 sha 上）。读不到 `headSha`
-   * ⇒ 比不出来，照旧不作恶（入账）。`owner.selfReported` 就是那枚读数。 */
+   * ⇒ 比不出来，照旧不作恶（入账）。`owner.selfReported` 就是那枚读数。
+   *
+   * ⚠️ 那条「对不上 ⇒ 别人的」只在**本跑的预合并 sha 也读到过**时成立（ISSUE #6485
+   * 现场 · PR 上那一跑）：`pull_request` 事件里 `CNB_PULL_REQUEST_MERGE_SHA` 不进容器
+   * （`.cnb.yml` 里那一行取到的就是空串），`run.sha` 与 `run.headSha` 于是都缺 ——
+   * 而回调自报的 sha 是**合并态合成提交**，本来就不等于分支头。两端凑在一起，
+   * `head !== ""` 那一半不成立，`theirs !== head` 却恒成立 ⇒ 本跑自己那笔回调被稳稳
+   * 判成「别人的」，回读格念「是本 PR 的、但不是本跑的」并把结论锁在 `2`。
+   * 所以先要求「本跑预合并 sha 读到过」：那才是「两笔不同的跑」能站住的前提，
+   * 读不到就是**比不出来**（第三层的口径，不作恶）。 */
   const theirs = norm(owner?.sha);
   if (owner?.selfReported === true && theirs !== "") {
     const head = norm(run?.headSha);
-    return head !== "" && theirs !== head;
+    return norm(run?.sha) !== "" && head !== "" && theirs !== head;
   }
   const mine = [norm(run?.sha), norm(run?.headSha)].filter((v) => v !== "");
   if (theirs === "" || mine.length === 0) {

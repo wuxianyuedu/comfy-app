@@ -695,6 +695,34 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(belongsToOtherRun({}, { pr: "6438", sha: PRERELEASE })).toBe(false);
   });
 
+  /* 上面那条「对不上 ⇒ 别人的」有一个前提：**本跑预合并 sha 读到过**（ISSUE #6485 ·
+   * PR 上那跑现场）。`pull_request` 事件里 `CNB_PULL_REQUEST_MERGE_SHA` 不进容器，
+   * `--sha ""` ⇒ `run.sha` 缺；`run.headSha` 也在，于是旧写法只留 `theirs !== head`
+   * 半边成立 —— 而回调自报的 sha 是合并态合成提交，本来就与分支头不同源，于是
+   * **本跑自己那笔回调被稳稳判成「别人的」**，结论锁在 `2`。 */
+  it("本跑预合并 sha 读不到时，「与分支头对不上」不构成「别人的」", () => {
+    const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
+    const HEAD = "edcd9a0871374d9c85ca72fe14a305e5493b2d34";
+    /* 自报 sha ≠ 分支头，而本跑预合并 sha 缺席 ⇒ 比不出来，照旧入账（不作恶）。 */
+    expect(
+      belongsToOtherRun({ sha: MERGED, selfReported: true }, { headSha: HEAD, pr: "6485" }),
+    ).toBe(false);
+    /* 预合并 sha 在场、两端都读得到 ⇒ 仍按「对不上就是另一跑」判（判据没松）。 */
+    expect(
+      belongsToOtherRun(
+        { sha: MERGED, selfReported: true },
+        { headSha: HEAD, pr: "6485", sha: "1f00f00d00000000000000000000000000000000" },
+      ),
+    ).toBe(true);
+    /* 自报 sha 与分支头相同呢？那是本跑那一笔（合成提交的 head），入账。 */
+    expect(
+      belongsToOtherRun(
+        { sha: HEAD, selfReported: true },
+        { headSha: HEAD, pr: "6485", sha: "1f00f00d00000000000000000000000000000000" },
+      ),
+    ).toBe(false);
+  });
+
   /* 本单的另一半期望：**读数自洽** —— `readCallbackStatus` 判「本跑」时，
    * `attributionLines` 对同一笔也必须念「本跑」，不许一处折码、另一处说缺 sha。 */
   it("归属与身份读数同源：自报本跑号时两处都念「本跑」", () => {
