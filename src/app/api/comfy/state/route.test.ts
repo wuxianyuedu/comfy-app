@@ -1,9 +1,10 @@
 /**
  * `GET /api/comfy/state` —— 设置页「运行态变了」的长轮询通道（路由只翻 `?since=` 与 HTTP 帧）。
  * 出口：有更新 → 200 + 载荷；窗口内无更新 → 204（客户端据此再发一轮）；不带 `since` → 立刻回当前快照。
- * `force-dynamic` 不能掉（长轮询被缓存就成了永远回同一个答案）。
+ * `await connection()` 不能掉（长轮询被缓存就成了永远回同一个答案）。
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { noteComfyStateChange, resetComfyStateWatchForTest } from "~/lib/comfyui/state-watch";
 
@@ -15,6 +16,13 @@ async function get(query = ""): Promise<Response> {
   const { GET } = await import("./route");
   return GET(new Request(`http://localhost/api/comfy/state${query}`));
 }
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
+});
 
 describe("GET /api/comfy/state", () => {
   it("since 之后有更新 → 200 + 那次变化的载荷", async () => {
@@ -45,9 +53,11 @@ describe("GET /api/comfy/state", () => {
     });
   });
 
-  it("必须 force-dynamic + nodejs（缓存住 = 永远回同一个答案）", async () => {
+  it("Cache Components：GET 显式 connection()，不再用旧 route segment config", async () => {
     const mod = await import("./route");
-    expect(mod.dynamic).toBe("force-dynamic");
-    expect(mod.runtime).toBe("nodejs");
+    expect("dynamic" in mod).toBe(false);
+    expect("runtime" in mod).toBe(false);
+    const src = readFileSync(new URL("route.ts", import.meta.url), "utf8");
+    expect(src).toContain("await connection()");
   });
 });

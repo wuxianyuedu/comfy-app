@@ -592,6 +592,16 @@ export async function runGhLogs(io) {
   const token = resolveGhToken(env);
   if (token === "") {
     log("[ship] 未设置令牌 ⇒ 跳过 GH 日志回读（GITHUB_MIRROR_TOKEN / GITHUB_TOKEN）");
+    /* ISSUE #6439：`pr:` 形态走到这里时，站内那一条路已经当场断过（上面各有各的缺因），
+     * 现在这条回退路也断 ⇒ 必须明说「两条都断」，而不是留一句「取不到」让读者猜。
+     * 只念读数：三态 / 退码一个字不动。 */
+    if (target.kind === "pr" && io.cnbIo) {
+      log(
+        `[ship] ⇒ 本次两条取数路都断：CNB 站内那一路的原因见上（relay 缺席 / 附件读不回 / 按需搬运没落地），` +
+          `GitHub 出站这一路缺令牌 ⇒ **PR #${String(target.number)} 的 GA 日志正文取不到**。` +
+          "这不是「判红」也不是「日志为空」——要判红先 `pnpm ship --diagnose`，要看失败行按上面那几句给的出口走。",
+      );
+    }
     return CODE.GREEN;
   }
   if (!io.repo) {

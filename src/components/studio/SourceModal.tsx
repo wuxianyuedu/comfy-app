@@ -112,7 +112,7 @@ export function SourceModal({ data, loading, error, onClose }: SourceModalProps)
           <div className="border-border-strong flex items-center gap-3 border-b px-5 py-2">
             <span className="flex-1" />
             <Button
-              className="border-border-strong text-ink-soft hover:bg-subtle h-auto rounded-md px-3 py-1.5"
+              className="border-border-strong text-ink-soft hover:bg-subtle rounded-md px-3"
               disabled={!activeText}
               onClick={downloadCurrent}
               size="xs"

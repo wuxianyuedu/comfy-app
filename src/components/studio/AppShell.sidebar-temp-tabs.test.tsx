@@ -1,8 +1,10 @@
 /**
  * 侧栏「临时页签」组（ISSUE #4770）：顶部页签栏退役后，已打开的页签改在左侧栏列出。
  * 判用户能看见的结构（规范 11.2）：组里列了谁、当前页高亮、点关闭把 key 交给
- * `onCloseViewTab`、桌面壳 iframe 页签（ComfyUI）同组列出且可切可关。
+ * `onCloseViewTab`、桌面壳 iframe 页签同组列出且可切可关。
  * 首页是固定页签（侧栏常驻项），不进这一组。
+ * ComfyUI 网页页签是例外（ISSUE #6294 落点修正）：它不再进「临时页签」组，而是收进
+ * 侧栏「ComfyUI」视图内部、由顶栏标题右侧的切换按钮来回切；其它 iframe 页签仍照常列。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -56,6 +58,16 @@ const WITH_COMFY = {
   activeTabId: MAIN_TAB_ID,
 };
 
+/** 主应用 + 一个「非 ComfyUI」的 iframe 页签：用来证明「临时页签」组仍照常列
+ *  其它内嵌页签，本轮只把 ComfyUI 那一枚特例收进视图内部（ISSUE #6294）。 */
+const WITH_PREVIEW = {
+  tabs: [
+    { id: MAIN_TAB_ID, label: "主应用", url: null, closable: false },
+    { id: "preview", label: "预览页", url: "http://127.0.0.1:9000", closable: true },
+  ],
+  activeTabId: MAIN_TAB_ID,
+};
+
 afterEach(() => {
   cleanup();
   useShellTabs.setState(MAIN_ONLY);
@@ -92,7 +104,6 @@ function renderShell(
         activeProjectId="p1"
         activeViewKey={opts.activeViewKey}
         onCloseViewTab={handlers.onCloseViewTab}
-        onNewProject={vi.fn()}
         onOpenProject={vi.fn()}
         onOpenSettings={vi.fn()}
         onOpenView={handlers.onOpenView}
@@ -203,45 +214,53 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
     expect(onOpenView).toHaveBeenCalledWith("canvas");
   });
 
-  it("桌面壳 iframe 页签（ComfyUI）同组列出；它激活时视图页签不亮", () => {
-    useShellTabs.setState({
-      tabs: [
-        { id: MAIN_TAB_ID, label: "主应用", url: null, closable: false },
-        { id: "comfyui", label: "ComfyUI", url: "http://127.0.0.1:8188", closable: true },
-      ],
-      activeTabId: "comfyui",
-    });
+  it("ComfyUI iframe 页签不再进「临时页签」组（ISSUE #6294：收进 ComfyUI 视图内部）", () => {
+    useShellTabs.setState(WITH_COMFY);
     renderShell({
       activeViewKey: tabKey("settings", null),
       tabs: tabsOf(["home", null], ["settings", null]),
     });
-    expect(tempButton("ComfyUI").dataset.active).toBeDefined();
+    /* 组里照常列瞬时页（设置），但不列 ComfyUI 那一枚 iframe 页签。 */
+    const names = [...tempGroup().querySelectorAll("button")].map((btn) => btn.textContent ?? "");
+    expect(names.some((name) => name.includes("设置"))).toBe(true);
+    expect(names.some((name) => name.includes("ComfyUI"))).toBe(false);
+    /* 但 iframe 仍照常挂载渲染在内容列 —— 收进视图内部不等于不再内嵌。 */
+    expect(screen.getByTitle("ComfyUI").tagName).toBe("IFRAME");
+  });
+
+  it("其它桌面壳 iframe 页签（非 ComfyUI）仍同组列出；它激活时视图页签不亮", () => {
+    useShellTabs.setState({ ...WITH_PREVIEW, activeTabId: "preview" });
+    renderShell({
+      activeViewKey: tabKey("settings", null),
+      tabs: tabsOf(["home", null], ["settings", null]),
+    });
+    expect(tempButton("预览页").dataset.active).toBeDefined();
     /* iframe 页签激活时，主应用整体被盖住 —— 视图页签即使是 activeViewKey 也不亮。 */
     expect(tempButton("设置").dataset.active).toBeUndefined();
   });
 
-  it("点 iframe 页签切换它，点它的关闭按钮关掉它（走 shell-tabs-store）", () => {
-    useShellTabs.setState(WITH_COMFY);
+  it("点其它 iframe 页签切换它，点它的关闭按钮关掉它（走 shell-tabs-store）", () => {
+    useShellTabs.setState(WITH_PREVIEW);
     renderShell({
       activeViewKey: tabKey("settings", null),
       tabs: tabsOf(["home", null], ["settings", null]),
     });
-    fireEvent.click(tempButton("ComfyUI"));
-    expect(useShellTabs.getState().activeTabId).toBe("comfyui");
+    fireEvent.click(tempButton("预览页"));
+    expect(useShellTabs.getState().activeTabId).toBe("preview");
 
-    fireEvent.pointerDown(tempButton("关闭 ComfyUI 页签"));
-    expect(useShellTabs.getState().tabs.some((tab) => tab.id === "comfyui")).toBe(false);
+    fireEvent.pointerDown(tempButton("关闭 预览页 页签"));
+    expect(useShellTabs.getState().tabs.some((tab) => tab.id === "preview")).toBe(false);
   });
 
   it("行的悬停反馈只认本行（group/row），不吃外层 menu-item 组（ISSUE #6282）", () => {
-    useShellTabs.setState(WITH_COMFY);
+    useShellTabs.setState(WITH_PREVIEW);
     renderShell({
       activeViewKey: tabKey("settings", null),
       tabs: tabsOf(["home", null], ["settings", null]),
     });
     /* 关闭钮的浮现组名与行底悬停色必须同源：任一处退回 `menu-item` 都会让
        「指针在哪一行」这件事失效（折叠轨上尤其明显，这是用户报的现场）。 */
-    for (const name of ["设置", "ComfyUI"]) {
+    for (const name of ["设置", "预览页"]) {
       const row = tempButton(name);
       expect(row.className).toContain("group-hover/row:bg-sidebar-accent");
       expect(row.className).not.toContain("group-hover/menu-item:");
@@ -269,17 +288,19 @@ describe("iframe 页签激活时外壳仍可见（ISSUE #4898）", () => {
     activeTabId: "comfyui",
   };
 
-  it("ComfyUI 页签激活：侧栏（切换器宿主）仍可见，iframe 落在内容列，主应用内容让位", () => {
+  it("ComfyUI 页签激活：侧栏不被整棵藏、iframe 落内容列、主应用内容让位（ISSUE #4898）", () => {
     useShellTabs.setState(COMFY_ACTIVE);
     renderShell({
       active: "home",
       tabs: tabsOf(["home", null]),
       children: <div data-testid="main-content">主应用内容</div>,
     });
-    /* 切回主应用的入口在场：侧栏「临时页签」组还在、ComfyUI 行亮着。
-       此前整棵壳被 `hidden`，切换器随侧栏一起消失，用户被困在 iframe 里。 */
-    expect(screen.getByText("临时页签")).not.toBeNull();
-    expect(tempButton("ComfyUI").dataset.active).toBeDefined();
+    /* 侧栏（导航 + 切换器宿主）不被整棵 `hidden` —— 此前 iframe 激活时整棵壳被藏，
+       用户被困。ComfyUI 收进视图内部后「临时页签」组不再列它，这里改用侧栏头部那颗
+       「主页」按钮在场来证明侧栏仍渲染（active=home 时顶栏标题也叫「首页」，按文本
+       查会撞两处）；桌面壳里 comfyui 视图的切回入口是顶栏那枚切换按钮（见
+       `ComfyuiViewSwitch.test.tsx`）。 */
+    expect(screen.getByRole("button", { name: "主页" })).toBeTruthy();
     /* iframe 渲染在内容列里（title = 页签名），不再是整窗覆盖。 */
     expect(screen.getByTitle("ComfyUI").tagName).toBe("IFRAME");
     /* 主应用内容让位：CSS 隐藏（保持挂载），不是卸载。 */

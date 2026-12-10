@@ -325,11 +325,19 @@ async function claimAndDispatchOnceInner(options?: {
     const outputNodeIds = sanitizeOutputNodeIds(
       isRecord(paramsRaw) ? paramsRaw.outputNodeIds : undefined,
     );
+    /* 执行载荷两形态（ISSUE #6262）：工作流库的行是 RAW UI 格式（有 `nodes`），
+     * 口型通道这类直接由 API 格式图入队的行没有 `nodes`。UI 形态走 `rawJson`
+     *（comfy-cli 做 UI→API 转换），API 形态走 `prompt`（原样提交）——
+     * 两者在 `executeViaComfyCli` 里本来就是两条分支，这里只负责把载荷放到
+     * 对应字段上；拿错字段的表现是「UI 图被当 API 图直接提交」而不是报错。 */
+    const payload = row.execPayload;
+    const isUiGraph = isRecord(payload) && Array.isArray(payload.nodes);
+    const isApiGraph = isRecord(payload) && !isUiGraph;
     const job: Job = {
       taskId,
       timeoutMs,
       workflowName: row.workflowName,
-      rawJson: row.execPayload,
+      ...(isApiGraph ? { prompt: payload } : { rawJson: payload }),
       overrides: Array.isArray(overridesRaw) ? overridesRaw : undefined,
       ...(loaderPlan === undefined ? {} : { loaderPlan }),
       ...(outputNodeIds === undefined ? {} : { outputNodeIds }),

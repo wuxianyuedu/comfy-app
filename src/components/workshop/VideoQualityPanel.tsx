@@ -21,6 +21,7 @@ const CODE_LABEL: Record<QcItem["code"], string> = {
   FIRST_FRAME_MISMATCH: "首帧不一致",
   FLICKER: "闪烁异常",
   IDENTITY_DRIFT: "身份漂移",
+  LIP_SYNC_MISMATCH: "口型与对白",
   MOTION_MISMATCH: "运动不符",
 };
 
@@ -50,6 +51,7 @@ function queueOf(shots: Array<Shot>) {
         ...shot.videoQC,
         durationSec: shot.videoQC?.durationSec ?? shot.duration,
         expectedSec: shot.duration,
+        hasAudio: (shot.audioUrl ?? "") !== "" || (shot.dialogue ?? "") !== "",
         hasClip: shot.clipStatus === "done" && Boolean(shot.clipUrl),
       },
     })),
@@ -59,6 +61,9 @@ function queueOf(shots: Array<Shot>) {
 export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
   const queue = queueOf(shots);
   const failed = new Map(queue.failed.map((item) => [item.shotId, item.codes]));
+  const lipSyncNotices = shots.filter(
+    (shot) => typeof shot.lipSyncNotice === "string" && shot.lipSyncNotice !== "",
+  );
 
   return (
     <section
@@ -129,6 +134,18 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
         <p className="text-muted-foreground mt-2 text-xs">
           以下镜头缺质检读数（不按通过记账，也不阻断）：{queue.unmeasured.join("、")}。
         </p>
+      )}
+      {lipSyncNotices.length > 0 && (
+        <ul
+          aria-label="口型通道回落提示"
+          className="text-muted-foreground mt-2 flex flex-col gap-1 text-xs"
+        >
+          {lipSyncNotices.map((shot) => (
+            <li key={shot.id}>
+              <span className="font-mono">{shot.id}</span>：{shot.lipSyncNotice}
+            </li>
+          ))}
+        </ul>
       )}
       {shots.length > 0 && failed.size === 0 && queue.unmeasured.length > 0 && (
         <p className="text-muted-foreground mt-1 text-xs">

@@ -9891,6 +9891,17 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 | -- | ------ | -------- |
 | ① `snOfTargetUrl()` | status 项的 `target_url`（就是那笔回调 build 的日志页 `…/build/logs/<sn>#001`） | 构建号 |
 | ② `readCallbackOwners()` | `build get-build-logs --event api_trigger_ga_verdict`（翻页，认出 sn → `sha`） | **那笔回调绑的预合并 sha** |
+| ③ **按本跑 sha 定向枚举**（#6437） | `build get-build-logs --sha <本跑预合并 sha> --event api_trigger_ga_verdict` | 本跑那一笔回调自己（带 `title` 里自报的 `(#<PR号>)`） |
+
+③ 是**唯一不以 `target_url` 起头的一环**，也是 #6437 现场唯一能走通的一环：平台那份
+`GET /pulls/{n}/commit-statuses` 的应答里 `target_url` **不是必有的**（#6436 那几条一个都
+没有），①②两环于是连输入都取不到，「一笔都问不出去」⇒ 本跑自己那笔真判决被念成
+「没判过」。回调 build 自己绑着本跑的预合并 sha，按它问一次就够，既不要那个链接、也不要
+列表翻页在 PR 档上拿不到的读权（`repo-cnb-history:r`，#3491）。
+
+这一环按本跑 sha **收窄过**，命中的本来就是本跑的：即使它自报了别的号（`title` 里那串
+`(#N)` 是 PR 标题自带的指代，不等于「它属于哪张 PR」），也**不许**因此掉出归属表 ——
+掉了就退回「证据缺席 ⇒ 照旧入账」，一串别人的号反而变成折红的理由。收窄在前、认亲在后。
 
 有了 ② 才有 `belongsToOtherRun()`：**这条 status 对应的回调 build 绑的 sha ≠ 本跑的
 预合并 sha（`CNB_PULL_REQUEST_MERGE_SHA`）⇒ 不入账**。不入账与「没有」在判决上是同一档 ——
@@ -10439,6 +10450,62 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 **边界（没假装已验）**：拥塞时段「第一跑付满下载、失败留档、下一跑命中收敛」的实际读数，
 要看下一段拥塞期里碰壳 PR 的 `Restore cache` / `Save cache` / apt 段日志；timeout 掐在
 解包段的场景（下载快、解包慢到 8 分钟）在实测里没出现过，dpkg 收尾是保险不是已验路径。
+
+##### 13.5.33.13 两种附件路径形状都试：把「试错两次才猜到」收成一次读（ISSUE #6434）
+
+**改的是读的成功率与缺因文案，不是判定。** 同一份 GA 日志附件在平台上挂着**两套**路径
+形状，差别只在第一段：
+
+| 形状 | 谁认它 | 本仓哪里在用 |
+| ---- | ------ | ------------ |
+| `<uid>/<uuid>/<文件名>` | `cnb assets get-files --filePath <这段>` | relay 写进评论的相对链（上传应答 `assets.path` 尾段）；`ship-ga-logs-cnb.mjs` 的读法 |
+| `<issues\|pulls>/<数字 ID>/<key>/<文件名>` | `cnb pulls get-files` / `cnb issues get-files` | 评论链落库后平台补出来的那一种；`cnb-api` skill「图片与附件解析」登记的就是它 |
+
+喂错一条就是 `404 / errcode 5`。原现场（#6424 排障）是按评论链去喂 `pulls get-files` 撞上
+404，换成另一种才对，试错两次才猜到 —— 属硬规则 27「方法型教训」那一档，所以收成代码与
+文档两处，不再留在会话里。
+
+**落地**：`ship-ga-logs-cnb.mjs` 新增 `assetPathCandidates()`（三段以上的路径多给一个
+「去掉首段」的候选），`fetchRelayAttachment()` 逐字那一段读不到时再试它；逐字那一段命中
+就**不**多发调用（顺序判据不动）。两种形状都读不回时缺因把两种形状**并列念出来**；
+附件链为空时明说并由调用方跳过调用。模块头注与本节各登记一次「手工复现两条都可以」。
+
+**判定一个字没动**：三态、退码、「取不到 ≠ 判红」全部照旧；取不到仍然只回 `null`、
+由调用方退回 GitHub 链路。
+
+##### 13.5.33.14 `description` 里那两枚自报身份：归属不必先有读权（ISSUE #6452）
+
+**改的是「归属证据从哪来」与「问不出来的那一档怎么处置」，不是三态判据。** 承重退码一个字
+没动：读到绿仍是 `0`、读到红仍是 `1`、没结论仍是 `2`（fail-closed 拦合）。
+
+现场（PR #6432 · build `cnb-nlp-1k9epus9g` / `cnb-npn-1k9f2un8h`）：`GA 回调结论回读`
+这一格跑在 `pull_request` build 上，令牌没有 `repo-cnb-history:r`（#3491）—— 归属链三环
+（`--sn` 定向查 / `--event` 翻页 / `--sha` 定向枚举）**全部 403**，归属表恒为空。此时
+`unverifiedStatus()` 把「本笔已终态 + 归属链问过没答」折成 `NO_FACT` 并走**提前收工**
+那一支：现场最短 **2.1s** 就退 2，70m 预算根本没机会用上，日志还把下一动作指到
+「补读权 `repo-cnb-history:r`」—— 而那枚读权在 PR 事件上**没有开关可改**（#3446）。
+
+三处同批落地：
+
+| 层次 | 改了什么 | 落在哪 |
+| ---- | -------- | ------ |
+| 证据 | 回调 build **自己的日志**里那句 `[ga-verdict] callback sha=… pr=…`：`get-build-stage` 走 `repo-cnb-trigger:r`（派发那一跳用的就是它），`identityOfCallbackLog()` 按 status 项的 sn 读回那一格把两枚认出来，`readCallbackStatus` 在归属链认不出那一笔时用它补位 | `scripts/ci/ci-ga-verdict-status.mjs` |
+| 判据 | 新增 `denied` 读数（`callbackBuildDenied()` 直接读执行者 stderr 认 403，因为 403 那一形 stdout 为空、`cnbJson` 回 `null`）：「问不出来」不再等于「还没等到」，这一档**不提前收工** | `ci-ga-verdict-status.mjs` / `ci-ga-verdict-readout.mjs` 的 `ownersDenied()` |
+| 话术 | `ownersDeniedLines()` 替掉原先把「补读权」印成下一动作的那一段，改成两条走得通的路 | `ci-ga-verdict-readout.mjs` |
+
+**⚠️ 平台不接受写 `commit-status.description`**（实测）：往那里注入身份读数之后，回读到的
+仍是回调 build 自己的终态摘要（`success [4.7s]`）—— 那条路不通，别再试第二次。可走的是
+**回调自己的日志**：它不依赖 `target_url`（平台那份 status 项可以不带，#6436 现场一条都
+没有，sn 从 `target_url` 认不出来时也能退到「按本跑 sha 定向枚举」那一环），不依赖构建
+历史读权（三环要 `repo-cnb-history:r`，PR 档拿不到），只走 `repo-cnb-trigger:r` —— 而那
+正是派发那一跳自己就在用的那枚。别人的回调自报了别的号 ⇒ 照样由 `belongsToOtherRun`
+判成不入账，**别人的红仍不许折成本跑的红**。
+
+**两份执行者同批改**：`.cnb.yml` 的内联 sh 与 `scripts/ci/ci-ga-verdict-judge.mjs` 逐行对拍
+（`tests/ci-ga-verdict-judge.test.ts`），只改一边当场红。
+
+**顺手收掉两处 `--json` 契约泄漏**：未终态那行等待读数与归属链的人读散文原先不过 `json`
+闸，机器档可能被几行散文打断；此后 `--json` 恒为一行。
 
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
@@ -13494,7 +13561,7 @@ push 这几条流水线上，要去哪条流水线、哪一格看取决于触发
 这与 `ci-workspace-probe.mjs` 那条「job 标签只取 basename、两跑并排一模一样」是同一类病：
 **读数在日志里读不出来，与没有读数等价**。
 
-#### 13.10.17 往已有单子补一条读数：`--comment` / `--body-file`（ISSUE #2719）
+#### 13.10.17 往已有单子 / PR 补一条读数：`--comment` / `--body-file`（ISSUE #2719 / #6360）
 
 排障现场最常缺的入口是**「我已经有结论了，怎么把它写在单子上」**：`--claim` / `--release` 写的是
 两句固定的状态评论，`--close-issue` 只跟验真的关单走，`--new-issue` 是建新的。于是「补一条读数」
@@ -13505,15 +13572,23 @@ push 这几条流水线上，要去哪条流水线、哪一格看取决于触发
 pnpm ship --comment 2719 --body-file .git/comment.md
 ```
 
+**号是单子还是 PR 不由人点名，由平台回执判**（ISSUE #6360）：先走
+`issues post-issue-comment`；回执是 404（单子号与 PR 号共用编号空间）才改试
+`pulls post-pull-comment`。回读跟着**实际路由**切：单子侧是
+`list-issue-comments --sort -created`，PR 侧是 `list-pull-comments`（没有 `--sort`，
+ISSUE #3279）。两处都失败时，失败读数里必须带平台的 `errcode` / `errmsg` 与路由名，
+不许吞成一句「没跑起来」——「路径走错了」与「cnb 不在」是两件事。
+
 **五条口径，每一条都是刻意的**：
 
 1. **正文只从文件来**（`--body-file`，没有 argv 形态）。评论正文是多行判断（症状 / 读数 / 因果），
    而命令行里的多行会被 `pnpm run` 改成字面量 `\n`、反引号会被 shell 当命令替换吃掉 ——
    §13.6 那条「多行提交信息一律 `--message-file`」是同一件事的两个对象。`--body-file` 与建单那格的
-   `--issue-body-file` **不是同一枚旗标**：前者是「往已有单子写的一段话」，后者是「新单子的正文」。
+   `--issue-body-file` **不是同一枚旗标**：前者是「往已有单子 / PR 写的一段话」，后者是「新单子的正文」。
    只给 `--body-file` 而没有 `--comment` ⇒ 退 2（不做「猜它是给哪张单的」）。
 2. **写后独立回读、逐字比对，但先归一一个末尾换行**。回执不算结论（§13.6.1 的同一纪律）：
-   写成功之后拉一次 `list-issue-comments --sort -created`，找到这一条再比正文。平台会**吞掉文件
+   写成功之后按**实际落点**拉一次评论列表（单子 `list-issue-comments --sort -created`、
+   PR `list-pull-comments`），找到这一条再比正文。平台会**吞掉文件
    末尾那一个换行**（实测发出去 1818 字、读回来 1817），所以比对前两边各去掉**一个**末尾换行
    （`\r?\n$`）；除此之外任何差异（多吞的字符、被改写的行）都退 1，并把两边的原始长度与归一后的
    长度一起打出来 —— 少了几个字与「末尾换行差一个」在终端里长得一模一样，读数里要能分开。
@@ -13529,16 +13604,19 @@ pnpm ship --comment 2719 --body-file .git/comment.md
 **退码与失败语义**：
 
 - 正文文件读不到 / 正文为空 ⇒ 退 2（空评论不是「一条短读数」，多半是文件路径打错）；
-- `post-issue-comment` 没跑起来 ⇒ 退 2；
+- `post-issue-comment` 与回退的 `post-pull-comment` 都没跑起来 ⇒ 退 2，**读数里带路由名与平台的
+  `errcode` / `errmsg`**（ISSUE #6360：不再只说「没跑起来」）；
 - **写成功但回读没跑起来 ⇒ 退 2，且话术明说「别急着重跑」** —— 这一格没有任何 idempotency marker，
-  重跑的后果可能是同一条读数挂两遍；先去看单子。
+  重跑的后果可能是同一条读数挂两遍；先去看单子 / PR。
 - 回读里正文与发出去的不一致 ⇒ 退 1（公开状态不是你写的那段话）。
-- `--dry-run` 只打印计划（往哪张单、多少字、首行），一条也不写。
+- `--dry-run` 只打印计划（往哪张单 / PR、多少字、首行、先试哪条路由），一条也不写。
 
 负控制（回归在 `tests/ship.test.ts` 的 `--comment` 组）：成功路径与「先写后读」的顺序；
-末尾换行容差（`"a\n\nb\n"` 读回成 `"a\n\nb"` 算相同，`"a\n\nb\n\n"` 不算）；不一致 ⇒ 1 且只发一次
-写命令；写失败与回读失败是两档不同的话术；缺正文 / 空正文 ⇒ 2 且零 `cnb` 调用；与 `--claim` 同跑、
-以及孤立的 `--body-file` ⇒ 2；`--dry-run` 零写入。
+号属于 PR 时单子路由 404 ⇒ 自动改走 `pulls post-pull-comment`，且回读走
+`list-pull-comments`（不带 `--sort`）；两条路由都 404 ⇒ 退 2 且日志带 `errcode 404` /
+`not found`；末尾换行容差（`"a\n\nb\n"` 读回成 `"a\n\nb"` 算相同，`"a\n\nb\n\n"` 不算）；
+不一致 ⇒ 1 且只发一次写命令；写失败与回读失败是两档不同的话术；缺正文 / 空正文 ⇒ 2 且零
+`cnb` 调用；与 `--claim` 同跑、以及孤立的 `--body-file` ⇒ 2；`--dry-run` 零写入。
 
 ### 13.11 随手改与 TODO 记录规范
 
@@ -13601,6 +13679,13 @@ Reviewer 在 Code Review 中发现未记录的新债务时，应要求：
 devDependency、e2e 天天在用），此前缺的只是「把某一屏拍下来」这一格入口，于是每次 UI 改动
 都以「当前无可用的图形化运行与截图环境」收场。完整用法（前置、选项、明暗两态、上传命令、
 发不出图时的处置顺序）见 [guides/ui-screenshot.md](../guides/ui-screenshot.md)。
+
+**第一个位置参数只认应用内路由，侧栏 view 名不是路由**（ISSUE #6394）：本仓多数「屏」是
+`/workspace` 上切 view（`WorkspaceViewStack` 按 `NavItems` 的 view id 切组件），没有自己的
+URL —— `pnpm screenshot works` 拍到的是 `/works` 上的 404 空态，而**404 页看起来「渲染正常」、
+读数一句都不红**。脚本现在对已知 view 名**在起应用之前就拒绝**（退 2）并念出可复跑的
+形状（路由 + `--click "button:has-text('<侧栏项名>')"`），表只有一处出处：
+`scripts/screenshot-view-routes.mjs`。拍完请打开图看一眼 —— 这一格没有任何判据能替你判。
 
 #### 13.12.3 怎么发（操作面 = 现有附件/评论命令，不造第二套）
 

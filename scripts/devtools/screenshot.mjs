@@ -34,6 +34,15 @@
  * pnpm screenshot / --no-server                # 应用已经在跑，别自己起
  * ```
  *
+ * ## 侧栏 view 名不是路由（ISSUE #6394）
+ *
+ * 本仓多数「屏」是 `/workspace` 上的 view 切换（`WorkspaceViewStack` 按
+ * `NavItems` 的 view id 切组件），**没有独立路由**：`pnpm screenshot works`
+ * 拍到的是 `/works` 上的 404 空态，而那张 404 看起来「渲染正常」、读数不红。
+ * 所以第一个位置参数**只认真实 Next 路由**；看着像已知 view id / 侧栏项名的
+ * 取值一律拒绝并念出可复跑的形状（{@link viewNameVerdict}）。脚本不另立判定：
+ * view 名字表与报错里的点击选择器都由 `../screenshot-view-routes.mjs` 那一处给。
+ *
  * Git Bash（MSYS）注意：以 `/` 开头的参数会被路径转换翻成 Windows 路径
  * （实测 `/settings` → `D:/Program Files/Git/settings`，ISSUE #4161）。
  * 出口任选其一：`MSYS_NO_PATHCONV=1` 前缀；路由以 `//` 开头（双斜杠不参与
@@ -47,7 +56,9 @@ import { spawn } from "node:child_process";
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { checkEnvFile } from "./env-preflight.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
+import { viewNameVerdict } from "../screenshot-view-routes.mjs";
 
 /** 截图落点（相对仓库根）—— `/log/` 在 `.gitignore` 里，图不进库。 */
 export const SCREENSHOT_DIR = path.join("log", "screenshots");
@@ -250,12 +261,45 @@ export function outputPathFor(input) {
   return path.resolve(input.root, SCREENSHOT_DIR, name);
 }
 
+/**
+ * 把 {@link viewNameVerdict} 的结论念成人话（可复跑命令直接可抄）。
+ *
+ * @param {{verdict: import("../screenshot-view-routes.mjs").ViewNameVerdict, args: ScreenshotArgs}} input
+ * @returns {string}
+ */
+export function renderViewNameRejection(input) {
+  const { verdict, args } = input;
+  const lines = [
+    `「${verdict.input}」是侧栏 view 名，不是应用内路由 —— 本仓的多数「屏」是 /workspace 上切 view，`,
+    "没有自己的 URL（照原样截到的是 404 空态，而 404 页看起来像正常渲染）。",
+    "",
+    "非路由屏的现成形状（点开侧栏那一项再截）：",
+    `  pnpm screenshot /workspace --click "${verdict.click}"`,
+  ];
+  if (verdict.route) {
+    lines.push(
+      "",
+      verdict.route === "/workspace"
+        ? `「${verdict.label}」就是 /workspace 这一页上的 view（点它之前得先到那儿）。`
+        : `这一屏确实是路由：直接把路由写在第一位：`,
+      `  pnpm screenshot ${verdict.route}`,
+    );
+  }
+  if (args.click) {
+    lines.push(
+      "",
+      `（本次已带 --click "${args.click}"，但它点之前得先到 /workspace —— 路由换成 /workspace 再跑。）`,
+    );
+  }
+  return lines.join("\n");
+}
+
 /** 帮助文本。 */
 export function usage() {
   return [
     "用法：pnpm screenshot [路由] [选项]",
     "",
-    "  路由                    应用内路由（缺省 /）",
+    "  路由                    应用内路由，**不是侧栏 view 名**（缺省 /）",
     "  --out <path>            输出 PNG 路径（缺省 log/screenshots/<路由>-<主题>.png）",
     "  --theme light|dark|both  主题（缺省 both = 明暗两态各一张）",
     "  --width <px>            视口宽（缺省 1440）",
@@ -268,8 +312,42 @@ export function usage() {
     "  --no-server             不自己起应用（应用必须已经在跑）",
     "  -h, --help              显示帮助",
     "",
+    "首次使用（一次性；缺了本命令会自己把该跑的命令报出来）：",
+    "  pnpm env:init                                              # 生成 .env（应用启动时要读它）",
+    "  pnpm exec playwright install chromium chromium-headless-shell",
+    "                                                             # 两个下载物：无头档走 headless shell，只装 chromium 不够",
+    "",
+    "侧栏 view 名不是路由：「所有项目 / 历史 / 队列 / 设置」这类屏是 /workspace 上切 view，",
+    "没有自己的 URL。本脚本只认真实路由（/settings 是路由，works 不是）；传了已知 view 名会",
+    "被拒绝，并把可复跑的形状念出来。非路由屏的现成形状：",
+    "  pnpm screenshot /workspace --click \"button:has-text('历史')\" --theme dark",
+    "",
     "截图落本机（log/ 不进库）；上传到诉求单走现成命令：",
     "  pnpm exec cnb issues upload-image --repo moon-read/comfy-app-t3 --file <上面打印的路径> --number <诉求单号>",
+  ].join("\n");
+}
+
+/**
+ * 起应用**之前**先判 `.env`（判据与 `pnpm dev` / 编排器同一份：`env-preflight.mjs`）。
+ *
+ * 为什么放在起服务之前：这条预检住进 dev server 里，所以缺 `.env` 时截图脚本收到的是
+ * 「应用起不来（退出码 1）+ 一段 dev server 的日志尾巴」—— 判据在，但读者要自己从日志里
+ * 认出那是 `.env` 的事（ISSUE #6395 的现场）。这里提前问一次，把可行动的那一条直接念出来；
+ * **不另立判据**（复用 `checkEnvFile`），也不改启动链的任何行为。
+ *
+ * @param {string} root 项目根（绝对路径）
+ * @param {Record<string, string | undefined>} envVars
+ * @returns {string | null} 可行动提示；通过返回 null
+ */
+export function envProblemHint(root, envVars = process.env) {
+  const problem = checkEnvFile(root, envVars);
+  if (!problem) {
+    return null;
+  }
+  return [
+    "[screenshot] ✗ 环境配置未就绪（应用起不来，截图也就无从谈起）：",
+    problem.message,
+    "[screenshot]   补齐：pnpm env:init（只补缺失的键，不覆盖已有配置）",
   ].join("\n");
 }
 
@@ -496,9 +574,26 @@ export async function main(io = {}) {
     );
     return 2;
   }
+  /* 侧栏 view 名不是路由（ISSUE #6394）：静默 `page.goto()` 拍到的是 404 空态，
+   * 而 404 页看起来「渲染正常」、读数不红 —— 那是最坏的形态。已知 view 名 / 侧栏
+   * 项名一律拒绝，并念出可复跑的形状；**不替调用方拍板**（不自动改成 --click），
+   * 因为 view 到底能不能点到要看当前界面的入口在不在。 */
+  const verdict = viewNameVerdict(args.route);
+  if (verdict) {
+    process.stderr.write(`[screenshot] ✗ ${renderViewNameRejection({ verdict, args })}\n`);
+    return 2;
+  }
   const root = io.root ?? resolveRepoRoot();
   const port = resolveAppPort(root);
   const origin = `http://127.0.0.1:${port}`;
+
+  /* 两道一次性前置各报各的、都指得到出口（ISSUE #6395）：
+   * ① `.env`（上游：应用根本起不来）② 浏览器二进制（下游：起得来但截不了图）。 */
+  const envHint = envProblemHint(root);
+  if (envHint) {
+    process.stderr.write(`${envHint}\n`);
+    return 2;
+  }
 
   const browser = await checkBrowserReady();
   if (browser.verdict !== "ready") {

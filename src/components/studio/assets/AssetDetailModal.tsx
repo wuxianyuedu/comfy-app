@@ -205,7 +205,7 @@ export function AssetDetailModal({
                 {hasParams && (
                   <div className="flex flex-col items-start gap-1">
                     <Button
-                      className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto w-fit rounded-lg px-3 py-1.5"
+                      className="border-border bg-subtle text-ink-strong hover:bg-surface-2 w-fit rounded-lg px-3"
                       onClick={() => {
                         copyParam(JSON.stringify(params ?? {}, null, 2));
                       }}
@@ -247,7 +247,7 @@ export function AssetDetailModal({
                     </ul>
                     <div className="flex flex-col items-start gap-1">
                       <Button
-                        className="border-border bg-subtle text-ink-strong hover:bg-surface-2 h-auto w-fit rounded-lg px-3 py-1.5"
+                        className="border-border bg-subtle text-ink-strong hover:bg-surface-2 w-fit rounded-lg px-3"
                         onClick={() => {
                           copyRecipePrompt(referencePromptOf(recipe).positive);
                         }}

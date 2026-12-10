@@ -11,8 +11,6 @@ import { extOfPath } from "~/lib/media/mime-ext";
 import { fixed } from "~/lib/number-format";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-
 /** ComfyUI 不可达（未运行 / 端口不通）的判据：这些形态才值得触发自动启动。 */
 function isUnreachable(msg: string): boolean {
   return /fetch failed|ECONNREFUSED|ENOTFOUND|instance is not running/i.test(msg);

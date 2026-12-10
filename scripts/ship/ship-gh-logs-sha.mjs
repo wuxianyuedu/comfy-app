@@ -215,8 +215,11 @@ export async function runShaLogs(ctx) {
         return CODE.GREEN;
       }
       if (relay.failed !== "no-marker") {
+        /* ISSUE #6439：`attachment` / `payload` 两种读失败要各自念一句「为什么」——
+         * 只念「没有这一笔」会把「附件读不回」冒充成「没搬过」。 */
+        const why = relay.failed === "sha-mismatch" ? "" : `（${relay.why ?? "原因未知"}）`;
         log(
-          `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay 但没有 ${short} 这一笔` +
+          `[ship] CNB 侧有 ${String(relay.shas.length)} 笔 relay 但没有 ${short} 这一笔${why}` +
             `（列表里的是 ${relay.shas.map((x) => shortRelaySha(x)).join(" · ") || "（空）"}）⇒ 改走 GA 按 sha 直取`,
         );
       }

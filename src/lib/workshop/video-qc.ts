@@ -20,6 +20,7 @@ export const VIDEO_QC_THRESHOLDS = {
   durationToleranceSec: 0.5,
   flickerMax: 0.15,
   identityMin: 0.85,
+  lipSyncMin: 0.75,
   motionMin: 0.8,
 } as const;
 
@@ -30,7 +31,11 @@ export const videoQcReadingSchema = z.looseObject({
   firstFrameHashMatches: z.boolean().optional(),
   flickerScore: z.number().min(0).max(1).optional(),
   hasClip: z.boolean().default(false),
+  /** 本镜是否带对白音轨（ISSUE #6262）：只有带对白的镜头才要求口型读数。 */
+  hasAudio: z.boolean().default(false),
   identityScore: z.number().min(0).max(1).optional(),
+  /** 口型与对白对齐分（ISSUE #6262）：外部评测写入，缺项按「没量到」。 */
+  lipSyncScore: z.number().min(0).max(1).optional(),
   motionAlignment: z.number().min(0).max(1).optional(),
 });
 export type VideoQcReading = z.infer<typeof videoQcReadingSchema>;
@@ -41,6 +46,7 @@ export type VideoQcCode =
   | "FIRST_FRAME_MISMATCH"
   | "FLICKER"
   | "IDENTITY_DRIFT"
+  | "LIP_SYNC_MISMATCH"
   | "MOTION_MISMATCH";
 
 export type QcItem = BaseQcItem<VideoQcCode>;
@@ -52,13 +58,14 @@ const NAMES: Record<QcItem["code"], string> = {
   FIRST_FRAME_MISMATCH: "首帧不一致",
   FLICKER: "闪烁异常",
   IDENTITY_DRIFT: "角色身份漂移",
+  LIP_SYNC_MISMATCH: "口型与对白",
   MOTION_MISMATCH: "镜头运动不符合度",
 };
 
 /** 归一化外部读数：脏值按「没量到」处理，不让坏数据炸掉质检面板。 */
 export function normalizeQcReading(raw: unknown): VideoQcReading {
   const parsed = videoQcReadingSchema.safeParse(raw);
-  return parsed.success ? parsed.data : { hasClip: false };
+  return parsed.success ? parsed.data : { hasAudio: false, hasClip: false };
 }
 
 /** 判一份读数；每项缺读数进 unmeasured，不进 items。 */
@@ -118,6 +125,17 @@ export function evaluateVideoQc(input: unknown): QcReport {
     missing("MOTION_MISMATCH");
   } else if (motion < VIDEO_QC_THRESHOLDS.motionMin) {
     fail("MOTION_MISMATCH", `运动符合度 ${motion} < ${VIDEO_QC_THRESHOLDS.motionMin}`);
+  }
+
+  /* 口型与对白（ISSUE #6262）：只有带对白的镜头才要求这一项；没读数落「没量到」，
+   * 不拿「没有对白」冒充「口型对齐」。 */
+  if (r.hasAudio) {
+    const lipSync = r.lipSyncScore;
+    if (lipSync === undefined) {
+      missing("LIP_SYNC_MISMATCH");
+    } else if (lipSync < VIDEO_QC_THRESHOLDS.lipSyncMin) {
+      fail("LIP_SYNC_MISMATCH", `口型对齐分 ${lipSync} < ${VIDEO_QC_THRESHOLDS.lipSyncMin}`);
+    }
   }
 
   return { items, unmeasured };

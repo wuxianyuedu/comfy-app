@@ -10,6 +10,11 @@
  */
 import { isRecord } from "~/lib/is-record";
 import { union, uniqueSorted } from "~/lib/ordered-set";
+import {
+  persistObjectInfoClasses,
+  readAllCachedObjectInfo,
+  readCachedObjectInfoClasses,
+} from "~/lib/comfyui/object-info-disk-cache";
 import { fetchObjectInfo, fetchObjectInfoClasses } from "~/lib/comfyui/raw";
 import { localModelFileNames } from "~/lib/models";
 import { modelFoldersForField } from "~/lib/model-types";
@@ -69,10 +74,23 @@ export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
   const ensureObjectInfo = async () => {
     if (_comboObjectInfo === undefined) {
       /* 有类名集合就只拉用到的 class（ISSUE #5641），否则沿用全量入口。 */
-      _comboObjectInfo =
+      const fetched =
         classTypes === undefined
           ? await fetchObjectInfo()
           : await fetchObjectInfoClasses(classTypes);
+      if (fetched === null) {
+        /* 离线回落磁盘快照：ComfyUI 停机窗口期候选列表依旧可得，
+         * 派值侧不再落成短标签（表现为「工作流校验未通过」）。 */
+        _comboObjectInfo =
+          classTypes === undefined
+            ? await readAllCachedObjectInfo()
+            : await readCachedObjectInfoClasses(classTypes);
+      } else {
+        /* 在线成功：随这次拉取刷新磁盘缓存（write-behind，见
+         * object-info-disk-cache.ts 头注）——「存到项目里、定期拉取更新」。 */
+        persistObjectInfoClasses(fetched);
+        _comboObjectInfo = fetched;
+      }
     }
     return _comboObjectInfo;
   };

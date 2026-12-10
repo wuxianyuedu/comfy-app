@@ -270,6 +270,39 @@ describe("setting.get", () => {
   });
 });
 
+// ─────────────────────────── objectInfoCache（#6427） ───────────────────────────
+
+describe("setting.objectInfoCacheStatus / objectInfoCacheClass", () => {
+  it("概览回三层统计，不掺完整 def（避免下发全量 object_info）", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheStatus();
+    expect(typeof res.disk.baseline.classCount).toBe("number");
+    expect(typeof res.disk.baseline.meta.generatedAt).toBe("number");
+    expect(typeof res.disk.local.classCount).toBe("number");
+    expect(typeof res.disk.local.updatedAt).toBe("number");
+    expect(typeof res.disk.merged.classCount).toBe("number");
+    expect(Array.isArray(res.disk.classes)).toBe(true);
+    expect(typeof res.memory.full.classCount).toBe("number");
+    expect(typeof res.memory.inflight).toBe("boolean");
+    /* 类清单只带元信息，不下发完整 def。 */
+    for (const item of res.disk.classes) {
+      expect(Object.keys(item).sort()).toEqual([
+        "at",
+        "comboFieldCount",
+        "name",
+        "pythonModule",
+        "source",
+      ]);
+    }
+  });
+
+  it("按类读定义：查不到的类回 null", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheClass({
+      name: "DefinitelyAbsentClass_6427",
+    });
+    expect(res.def).toBeNull();
+  });
+});
+
 // ──────────────────────────────── runtimeFormat ────────────────────────────────
 
 describe("setting.runtimeFormat —— 本次运行是检出还是分发（ISSUE #5450）", () => {

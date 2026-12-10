@@ -7,8 +7,6 @@ import { parseValidationErrors } from "~/lib/comfyui/validation";
 import { isTerminalTaskStatus, TASK_STREAM_STATUS_NOT_FOUND } from "~/lib/task-state";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
 
-export const runtime = "nodejs";
-
 /** 回放行的 seq 读取（旧 `task.logs` 列里的历史行没有 seq → 0）：游标按它比大小，
  *  不对 unknown 做类型断言。 */
 function replaySeq(entry: unknown): number {

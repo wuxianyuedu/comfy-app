@@ -17,7 +17,7 @@ vi.mock("~/lib/core/repository", () => ({
 }));
 vi.mock("./film-log", () => ({ appendFilmLog: appendLog }));
 
-import { ensureShotAudio, syncShotAudio } from "./audio-task";
+import { ensureShotAudio, prepareShotAudio, syncShotAudio } from "./audio-task";
 
 const withTts = {
   audioAttempts: 0,
@@ -60,6 +60,39 @@ describe("ensureShotAudio", () => {
       audioError: "Gateway Timeout",
     });
     expect(createTask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("prepareShotAudio（口型通道前置，ISSUE #6262）", () => {
+  it("已有 audioPath ⇒ 直接复用，不再建 TTS 任务", async () => {
+    const r = await prepareShotAudio({
+      filmId: "f",
+      params: { ...withTts, audioPath: "/api/generated/a.mp3" },
+      shotId: "s",
+      userId: "u",
+    });
+    expect(r).toEqual({ audioPath: "/api/generated/a.mp3", error: "" });
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
+  it("TTS 任务成功 ⇒ 返回产物路径并写回 audioPath", async () => {
+    findProgress.mockResolvedValueOnce([
+      {
+        id: "tts-1",
+        resultImages: [{ localPath: "/generated/a.mp3", mediaType: "audio" }],
+        status: "SUCCEEDED",
+      },
+    ]);
+    const r = await prepareShotAudio({ filmId: "f", params: withTts, shotId: "s", userId: "u" });
+    expect(r).toEqual({ audioPath: "/generated/a.mp3", error: "" });
+    expect(patchParams).toHaveBeenCalledWith("s", { audioPath: "/generated/a.mp3" });
+  });
+
+  it("TTS 失败 ⇒ 返回可读原因（不抛、由调用方回落 i2v）", async () => {
+    findProgress.mockResolvedValueOnce([{ id: "tts-1", status: "FAILED" }]);
+    const r = await prepareShotAudio({ filmId: "f", params: withTts, shotId: "s", userId: "u" });
+    expect(r).toEqual({ audioPath: "", error: "TTS 任务失败" });
+    expect(patchParams).toHaveBeenCalledWith("s", { audioError: "TTS 任务失败", audioTaskId: "" });
   });
 });
 

@@ -1393,3 +1393,180 @@
 - **不建议开**：`no-standalone-expect`(279/23，全是 `tests/helpers/**` 里的共用断言 helper，属合法用法)、`expect-expect`(9/7，抽样 5 条全是 `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是 `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、`prefer-importing-vitest-globals`(53，同理方向不对)。
 - 噪声档（命中 1300–10714，不建议）：`prefer-expect-assertions`(10714/841)、`require-test-timeout`(10590/837)、`prefer-strict-equal`(3179/476)、`prefer-to-be-truthy`(1868/445)、`prefer-to-be-falsy`(1756/386)、`no-conditional-in-test`(1453/307)、`require-mock-type-parameters`(1308/239)、`max-expects`(1213/232)、`no-hooks`(670/435)、`require-top-level-describe`(601/412)。
 - jest 插件与本仓无关（60 条），跳过。
+
+## 四、全规则档缺口（ISSUE #6444，2026-12-10 读数）
+
+> 起因：单子「oxlint 全规则档 654 条需要启用」。仓库里查不到 654 这个口径（`git grep 654` 无命中），
+> 所以下面按**可核实的三层**拆开，而不是拿一个对不上的数字下结论。
+
+**面**：预设 `oxlint-config-awesomeness` 实测 **621 条（开着 559）**；判决面
+`oxlint.parity.config.mjs`（含 overrides）实测 **400 条**。预设那 559 条按命名空间分：
+
+| 类                                   | 条数 | 处置                                                                                                                       |
+| ------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 本仓挂得上、判决面已开               | 48   | 无缺口                                                                                                                     |
+| 本仓挂得上、判决面没开               | 45   | **本单的工作面**，见下两节                                                                                                 |
+| 属本仓未安装的外部 jsPlugin          | 466  | `react-doctor` 一族 431、`anti-slop` 16、`perfectionist` 6 …；引用即 `Plugin '…' not found`（#3488）。装不装是另一个决定。**这个 466 的口径已由 §4.3 重算为 460**（它把「预设随包自带」算成了「未安装」） |
+
+### 4.1 免费档（10 条，0 命中，已随本单启用）
+
+`eqeqeq`、`no-throw-literal`、`no-void`（预设带 `{ allowAsStatement: true }`）、
+`prefer-promise-reject-errors`、`prefer-template`、`unicode-bom`、
+`typescript/consistent-type-definitions`（预设口径 `type`）、`typescript/no-import-type-side-effects`、
+`unicorn/prefer-node-protocol`、`unicorn/prefer-number-properties`。
+
+判据不是探针自报，是**判决口本身**：抬上去之后 `pnpm lint`（全仓 `--type-aware`）50s 仍 exit 0。
+
+规则清单落在 `scripts/lib/oxlint-full-ruleset-batch.mjs`（`oxlint.parity.config.mjs` 已顶到 900 行硬闸，
+按职责把「纯数据 + 读数」这一批拆出去，与 `scripts/lib/store-selector-hooks.mjs` 同一条出口），
+配置里只 `import` 一行引用。
+
+### 4.2 有存量（35 条 / 8940 处 / 2031 份，待分批）
+
+根目录 `--type-aware` 探针，面 = `src tests scripts e2e tools .storybook`。**探针配置必须放在仓库根**：
+override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只会扫到 `.tmp/` 自己 —— 第一版读数就是这么错的
+（「0 命中」其实是「没扫到」，同 #5578 的「少扫一份就退 2」）。
+
+| 规则                                               | 处数 | 份数 |
+| -------------------------------------------------- | ---- | ---- |
+| `typescript/no-non-null-assertion`                 | 1719 | 290  |
+| `typescript/no-unnecessary-condition`              | 1481 | 542  |
+| `no-console`                                       | 1171 | 191  |
+| `react/function-component-definition`              | 1097 | 602  |
+| `unicorn/filename-case`                            | 682  | 682  |
+| `typescript/array-type`                            | 462  | 116  |
+| `curly`                                            | 448  | 121  |
+| `max-nested-callbacks`                             | 389  | 102  |
+| `typescript/no-var-requires`                       | 352  | 112  |
+| `max-lines`                                        | 294  | 294  |
+| `no-shadow`                                        | 182  | 110  |
+| `no-underscore-dangle`                             | 156  | 58   |
+| `max-depth`                                        | 130  | 45   |
+| `typescript/promise-function-async`                | 120  | 82   |
+| `typescript/no-dynamic-delete`                     | 63   | 41   |
+| `typescript/use-unknown-in-catch-callback-variable`| 36   | 33   |
+| `unicorn/no-process-exit`                          | 24   | 18   |
+| `react/rule-suppression`                           | 20   | 16   |
+| `react/button-has-type`                            | 19   | 8    |
+| `no-param-reassign`                                | 18   | 6    |
+| `no-script-url`                                    | 12   | 7    |
+| `react/globals`                                    | 9    | 8    |
+| `react/immutability`                               | 9    | 5    |
+| `import/no-cycle`                                  | 8    | 7    |
+| `default-case`                                     | 6    | 5    |
+| `max-classes-per-file`                             | 6    | 6    |
+| `no-alert`                                         | 4    | 3    |
+| `no-eval`                                          | 4    | 4    |
+| `typescript/no-invalid-void-type`                  | 4    | 3    |
+| `unicorn/no-document-cookie`                       | 4    | 3    |
+| `react/no-danger`                                  | 3    | 3    |
+| `react/purity`                                     | 3    | 2    |
+| `react/no-clone-element`                           | 2    | 2    |
+| `import/export`                                    | 2    | 1    |
+| `no-implicit-coercion`                             | 1    | 1    |
+| **合计 35 条**                                     | **8940** | —  |
+
+**下一批从哪儿切**：小件先清 —— `no-eval`（4/4，全是 splash 用例里 `window.eval` 跑内联页脚本，
+属刻意用法，要的是选项而不是改代码）与 `react/rule-suppression`（20/16，压的是 `oxlint-disable` 的写法）；
+大件（`typescript/no-non-null-assertion` 1719/290、`typescript/no-unnecessary-condition` 1481/542、
+`react/function-component-definition` 1097/602）属清污批形态，按本章第三节那套「文件级挂账 + 分批清」。
+
+**不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
+`unicorn/no-useless-length-check`，不因「全规则档」重启。
+
+### 4.3 插件面：`react-doctor`（ISSUE #6444 第二批，2026-12-10）
+
+**先纠正上一节那个「466 条」**：它混了两件事 —— 真没装（引用即 `Plugin '…' not found`，同 #3488），
+与装了但判决面没注册。按命名空间逐条枚举，预设 4.7.1 的 701 条里属外部 jsPlugin 的共 **460 条**：
+
+| 命名空间                | 条数 | 处置                                                                                                                         |
+| ----------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `react-doctor/*`        | 432  | 本批新装 `oxlint-plugin-react-doctor@0.9.23`，见下                                                                           |
+| `anti-slop/*`           | 17   | **预设随包自带**（不是没装）；16 条开着的全有存量 5192 处（最高 `no-unknown-parameters` 949 处 / 464 份），0 条可开           |
+| `perfectionist/*`       | 6    | 不装：`sort-jsx-props` / `sort-interfaces` / `sort-object-types` 3 条已由 `check-oxlint-zero-rules.mjs` 的 ZERO_RULES 守      |
+| `awesomeness/*`         | 2    | 随包自带；`no-novel-comments` 早就按目录登记例外（#2924），`require-disable-reason` 59 处                                     |
+| `@nkzw/*`               | 1    | 不装：为 1 条规则加一个依赖不划算                                                                                             |
+| `no-only-tests/*`       | 1    | 不装：与已开的 `vitest/no-focused-tests` 判的是同一件事                                                                       |
+| `unused-imports/*`      | 1    | 本仓早就装了、判决面也开着（#3440），全仓 0 命中                                                                              |
+
+`react-doctor` 那 432 条按根级 `--type-aware` 探针实测（面 = `pnpm lint` 的同一张脸）：
+
+- **374 条 0 命中** ⇒ 抬成判决项（`scripts/lib/oxlint-full-ruleset-batch.mjs` 的
+  `reactDoctorFreeTier`），文件面收在 `src/**` —— 理由与成本读数见 `oxlint.parity.config.mjs` 该块的注释；
+- **56 条有存量**（525 处 / 294 份）⇒ 本批不开，逐条见下表；
+- **2 条预设自己写 `off`**（`no-impure-call-at-module-scope`、`async-await-in-loop`）⇒ 照预设不开。
+
+**为什么值得装这个依赖**：本仓就是它会判的那套栈 —— react `^19.3.1`、@tanstack/react-query
+`^5.104.5`、zustand `^5.0.16`、zod `^4.6.7`、Next 16。零命中名单里 `query/*` 9 条、`zustand/*` 4 条、
+`zod/*` 2 条、`nextjs/*` 18 条全是这套栈的真判据；`rn/*`（29）、`ink/*`（20）、`tanstack-start/*`（16）
+这几族在本仓是 no-op —— 插件自己按「文件里有没有 import 那个库」短路，不产生额外读数。
+
+**56 条有存量的读数**（处数 / 份数，本批不开）：
+
+| 规则 | 处数 | 份数 |
+| --- | --- | --- |
+| `react-doctor/js-combine-iterations` | 108 | 79 |
+| `react-doctor/js-set-map-lookups` | 58 | 41 |
+| `react-doctor/no-giant-component` | 53 | 52 |
+| `react-doctor/no-cramped-container-padding` | 41 | 30 |
+| `react-doctor/shadcn-icon-button-requires-label` | 39 | 17 |
+| `react-doctor/server-sequential-independent-await` | 22 | 16 |
+| `react-doctor/no-json-parse-stringify-clone` | 16 | 8 |
+| `react-doctor/zod-v4-no-deprecated-schema-apis` | 13 | 3 |
+| `react-doctor/js-flatmap-filter` | 11 | 9 |
+| `react-doctor/prefer-module-scope-pure-function` | 11 | 11 |
+| `react-doctor/js-index-maps` | 9 | 9 |
+| `react-doctor/no-tiny-text` | 9 | 6 |
+| `react-doctor/no-side-effect-in-state-updater-function` | 8 | 5 |
+| `react-doctor/no-adjust-state-on-prop-change` | 8 | 6 |
+| `react-doctor/rerender-lazy-ref-init` | 7 | 7 |
+| `react-doctor/no-pass-data-to-parent` | 6 | 6 |
+| `react-doctor/no-pass-live-state-to-parent` | 6 | 3 |
+| `react-doctor/no-fetch-response-used-without-status-check` | 6 | 6 |
+| `react-doctor/no-inline-exhaustive-style` | 6 | 5 |
+| `react-doctor/no-all-caps-body-text` | 5 | 5 |
+| `react-doctor/no-impure-state-updater` | 5 | 4 |
+| `react-doctor/no-small-form-control-text` | 5 | 5 |
+| `react-doctor/no-img-without-dimensions` | 5 | 5 |
+| `react-doctor/no-placeholder-only-field` | 5 | 3 |
+| `react-doctor/server-hoist-static-io` | 5 | 5 |
+| `react-doctor/no-ref-current-in-render` | 4 | 3 |
+| `react-doctor/no-loading-flag-reset-outside-finally` | 4 | 3 |
+| `react-doctor/prefer-module-scope-static-value` | 4 | 4 |
+| `react-doctor/zod-v4-prefer-top-level-string-formats` | 3 | 1 |
+| `react-doctor/async-parallel` | 3 | 3 |
+| `react-doctor/effect-needs-cleanup` | 3 | 3 |
+| `react-doctor/no-hover-only-reveal` | 3 | 2 |
+| `react-doctor/no-unguarded-browser-global-in-render-or-hook-init` | 3 | 1 |
+| `react-doctor/no-unguarded-browser-global-at-module-scope` | 3 | 1 |
+| `react-doctor/rerender-memo-with-default-value` | 2 | 2 |
+| `react-doctor/no-locale-format-in-render` | 2 | 2 |
+| `react-doctor/no-prop-callback-in-render` | 2 | 2 |
+| `react-doctor/js-cache-property-access` | 2 | 2 |
+| `react-doctor/rendering-hydration-no-flicker` | 2 | 2 |
+| `react-doctor/no-ungated-tailwind-animation` | 2 | 2 |
+| `react-doctor/no-redundant-display-class` | 1 | 1 |
+| `react-doctor/no-eager-new-in-use-state-initializer` | 1 | 1 |
+| `react-doctor/no-enter-submit-without-ime-composition-guard` | 1 | 1 |
+| `react-doctor/rendering-conditional-render` | 1 | 1 |
+| `react-doctor/no-layout-transition-inline` | 1 | 1 |
+| `react-doctor/no-set-state-after-await-in-effect` | 1 | 1 |
+| `react-doctor/no-async-event-handler-without-reentry-guard` | 1 | 1 |
+| `react-doctor/no-derived-useState` | 1 | 1 |
+| `react-doctor/no-hydration-branch-on-browser-global` | 1 | 1 |
+| `react-doctor/no-invisible-focus-control` | 1 | 1 |
+| `react-doctor/no-tailwind-layout-transition` | 1 | 1 |
+| `react-doctor/rerender-state-only-in-handlers` | 1 | 1 |
+| `react-doctor/no-chain-state-updates` | 1 | 1 |
+| `react-doctor/nextjs-no-side-effect-in-get-handler` | 1 | 1 |
+| `react-doctor/prefer-dvh-over-vh` | 1 | 1 |
+| `react-doctor/async-defer-await` | 1 | 1 |
+| **合计 56 条** | **525** | — |
+
+**下一批从哪儿切**：`js-combine-iterations`（108 / 79）与 `js-set-map-lookups`（58 / 41）是纯改写、
+判据无争议，先清；`no-giant-component`（53 / 52）、`no-cramped-container-padding`（41 / 30）、
+`no-tiny-text`（9 / 6）属阈值档，要先拍阈值再动；`zod-v4-no-deprecated-schema-apis`（13 / 3）
+跟 zod 升级路径绑定，单独一批。
+
+35 条**非插件面**的存量（8940 处 / 2031 份）已另开单交接：#6455。
+

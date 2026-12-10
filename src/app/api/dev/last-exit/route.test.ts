@@ -4,7 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { APP_SERVICE_EXIT_FILE } from "~/lib/shell/app-service-exit";
 import { isRecord } from "~/lib/is-record";
@@ -35,7 +35,7 @@ function writeRecord(body: unknown): void {
 }
 
 async function get(): Promise<{ currentRunId: unknown; record: unknown }> {
-  const res = GET();
+  const res = await GET();
   expect(res.headers.get("Cache-Control")).toBe("no-store");
   const raw: unknown = await res.json();
   if (!isRecord(raw)) {
@@ -43,6 +43,13 @@ async function get(): Promise<{ currentRunId: unknown; record: unknown }> {
   }
   return { currentRunId: raw.currentRunId, record: raw.record };
 }
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
+});
 
 describe("GET /api/dev/last-exit", () => {
   it("回记录原文与当前 runId（判「说的是不是上一次」由调用方做）", async () => {
@@ -63,7 +70,7 @@ describe("GET /api/dev/last-exit", () => {
 
   it("没有记录时回 record: null 而不是 404（「没原因可讲」是正常状态）", async () => {
     fs.rmSync(FILE, { force: true });
-    const res = GET();
+    const res = await GET();
     expect(res.status).toBe(200);
     const raw: unknown = await res.json();
     if (!isRecord(raw)) {
@@ -75,7 +82,7 @@ describe("GET /api/dev/last-exit", () => {
   it("记录坏掉时按「没有原因可讲」处理，不 500（消费者是已经出故障时的界面）", async () => {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
     fs.writeFileSync(FILE, "{ 这不是 JSON", "utf8");
-    const res = GET();
+    const res = await GET();
     expect(res.status).toBe(200);
     const raw: unknown = await res.json();
     if (!isRecord(raw)) {

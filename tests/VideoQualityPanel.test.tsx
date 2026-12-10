@@ -30,6 +30,20 @@ describe("VideoQualityPanel", () => {
     expect(hasBlockingQcFailure(shots)).toBe(false);
   });
 
+  it("口型回落提示逐镜可见（ISSUE #6262）", () => {
+    render(
+      <VideoQualityPanel
+        shots={[
+          shot("a", {
+            lipSyncNotice: "本镜有对白音轨，但未配置 lipSyncWorkflow ⇒ 本镜回落图生视频",
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByRole("list", { name: "口型通道回落提示" })).toBeTruthy();
+    expect(screen.getByText(/未配置 lipSyncWorkflow/)).toBeTruthy();
+  });
+
   it("质检失败项进返修队列并阻断进合成", () => {
     const shots = [
       shot("a", {
@@ -39,6 +53,7 @@ describe("VideoQualityPanel", () => {
           expectedSec: 3,
           firstFrameHashMatches: true,
           flickerScore: 0.1,
+          hasAudio: false,
           hasClip: true,
           identityScore: 0.95,
           motionAlignment: 0.95,
@@ -60,6 +75,7 @@ describe("VideoQualityPanel", () => {
           expectedSec: 3,
           firstFrameHashMatches: true,
           flickerScore: 0.1,
+          hasAudio: false,
           hasClip: true,
           identityScore: 0.95,
           motionAlignment: 0.95,
@@ -93,6 +109,7 @@ describe("VideoQualityPanel", () => {
           expectedSec: 3,
           firstFrameHashMatches: true,
           flickerScore: 0.1,
+          hasAudio: false,
           hasClip: true,
           identityScore: 0.95,
           motionAlignment: 0.95,

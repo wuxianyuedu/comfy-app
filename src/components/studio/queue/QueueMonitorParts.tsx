@@ -224,7 +224,7 @@ export function QueueOverview({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               aria-label="清除今日范围"
-              className="text-2xs h-auto rounded-full px-2.5 py-1"
+              className="text-2xs rounded-full px-2.5"
               onClick={onClearToday}
               size="xs"
               variant="outline"
@@ -248,7 +248,7 @@ export function QueueOverview({
               当前已加载范围内未命中，可能在未加载任务中。
             </span>
             <Button
-              className="h-auto rounded-lg px-2.5 py-1"
+              className="rounded-lg px-2.5"
               disabled={loadingMore}
               onClick={onLoadMore}
               size="xs"
@@ -500,7 +500,7 @@ export const QueueRowLine = memo(function QueueRowLine({
             <Button
               aria-expanded={paramsExpanded}
               aria-label="查看这一条的输入参数"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+              className="text-ink-faint hover:text-primary-strong gap-1"
               onClick={() => {
                 onToggleParams?.(row.id);
               }}
@@ -519,7 +519,7 @@ export const QueueRowLine = memo(function QueueRowLine({
           {terminal || row.status === "RUNNING" ? (
             <Button
               aria-label="查看这一条的执行日志"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+              className="text-ink-faint hover:text-primary-strong gap-1"
               onClick={() => {
                 onOpenLog(row);
               }}
@@ -536,7 +536,7 @@ export const QueueRowLine = memo(function QueueRowLine({
             <>
               <Button
                 aria-label="把这一条提前到队首"
-                className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                className="text-ink-faint hover:text-primary-strong gap-1"
                 disabled={busy}
                 onClick={() => {
                   onMoveUp(row);
@@ -549,8 +549,8 @@ export const QueueRowLine = memo(function QueueRowLine({
               </Button>
               {onMoveToPosition ? (
                 <Button
-                  aria-label="将这一条移动到指定位置"
-                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  aria-label="移到…（指定位置）"
+                  className="text-ink-faint hover:text-primary-strong gap-1"
                   disabled={busy}
                   onClick={() => {
                     const raw = window.prompt("移动到第几位？（1 为队首）", "1");
@@ -572,7 +572,7 @@ export const QueueRowLine = memo(function QueueRowLine({
               {row.status === "FAILED" && onRetry ? (
                 <Button
                   aria-label="重试这一条失败任务"
-                  className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                  className="text-ink-faint hover:text-primary-strong gap-1"
                   disabled={busy}
                   onClick={() => {
                     onRetry(row);
@@ -585,7 +585,7 @@ export const QueueRowLine = memo(function QueueRowLine({
               ) : null}
               <Button
                 aria-label="打开这一条的输出目录"
-                className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                className="text-ink-faint hover:text-primary-strong gap-1"
                 disabled={busy}
                 onClick={() => {
                   onOpenFolder(row);
@@ -598,7 +598,7 @@ export const QueueRowLine = memo(function QueueRowLine({
               </Button>
               <Button
                 aria-label="复制去重投（复制这一条的提交内容，回画布改完再投一次）"
-                className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+                className="text-ink-faint hover:text-primary-strong gap-1"
                 disabled={busy}
                 onClick={() => {
                   onCopy(row);
@@ -613,7 +613,7 @@ export const QueueRowLine = memo(function QueueRowLine({
           ) : (
             <Button
               aria-label="取消这一条"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+              className="text-ink-faint hover:text-primary-strong gap-1"
               disabled={busy}
               onClick={() => {
                 onCancel(row);

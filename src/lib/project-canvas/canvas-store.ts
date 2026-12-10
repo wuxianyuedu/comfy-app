@@ -522,7 +522,7 @@ export function clearActiveIfDraft(pid: string): void {
  * 两边只留差异）。
  *
  * `pid` 是**当前活跃项目**时一律不可回收：用户此刻正站在里面。
- * 这条是 ISSUE #1501 的根因 —— 首页「新建画布项目」走的 `createProject`
+ * 这条是 ISSUE #1501 的根因 —— 首页「新建项目」走的 `createProject`
  * 会立刻落一行「零节点零连线 + 名字 = 未命名」的索引，于是它**正好命中**
  * 空草稿哨兵，刷新时被这里清掉、连带清掉 active-id，六个项目页签随之消失
  *（`openableViews` 只在 active 非空时列它们）。而沉淀在 `project` 表里的

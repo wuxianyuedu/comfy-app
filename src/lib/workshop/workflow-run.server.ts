@@ -28,7 +28,11 @@ import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { SizePresetTable } from "~/lib/media/size-presets";
-import { buildEncapsulatedInputs, type WorkshopExposedValues } from "./workflow-encapsulation";
+import {
+  buildEncapsulatedInputs,
+  describeBlockedComboInputs,
+  type WorkshopExposedValues,
+} from "./workflow-encapsulation";
 import { loadModeContracts } from "./mode-contract.server";
 
 /** 一次工作流库执行的入参：提示词 / 尺寸 / 参考图等对外参数 + 任务归属。 */
@@ -109,7 +113,7 @@ export function buildWorkflowRunParams(
   ctx: WorkflowRunContext,
   values: WorkshopExposedValues,
 ): Record<string, unknown> {
-  const { workflowInputs } = buildEncapsulatedInputs({
+  const { workflowInputs, blocked } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
     mode: ctx.mode,
@@ -117,6 +121,14 @@ export function buildWorkflowRunParams(
     contractIds: ctx.contractIds,
     table: ctx.sizeTable,
   });
+  /* 尺寸比例口候选列表拿不到（object_info 不可达且两层缓存没有基线兜底）：
+   * 拦下入队 —— 猜出的短标签必被 comfy-cli 对照校验拒收（与视图层
+   * buildLibraryWorkflowInput 同一条拦截，文案对齐校验失败格式）。 */
+  if (blocked.length > 0) {
+    throw new Error(
+      `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
+    );
+  }
   return {
     workflow: ctx.tpl.id,
     /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */

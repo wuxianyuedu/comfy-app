@@ -15,7 +15,6 @@ import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
  * 报 bug 要的现场（run.json / 崩溃残留 / 原始回执）面板看不到。打包复用 `scripts/launcher-core/run.mjs` 的 `exportDiagnostics()`
  * —— 同一实现不抄第二遍，该脚本在桌包载荷里、脱离仓库仍可用。落点 `log/exports/`。
  */
-export const dynamic = "force-dynamic";
 
 /** 打包是 IO 密集的同步活（几十 MB 的 zip），给它一个明确上限而不是让它挂住请求。 */
 export const maxDuration = 60;

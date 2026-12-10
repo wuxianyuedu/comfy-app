@@ -59,8 +59,48 @@ function readTable(file, table, limit) {
   }
 }
 
+const USAGE_TEXT =
+  '用法：pnpm db:inspect [--table <名>] [--limit N] [--sql "<只读 SELECT>"] [--json]\n' +
+  "  只读核对 db.sqlite：integrity_check、表清单与行数、schema 指纹；--sql 只接受 SELECT/WITH。\n" +
+  "  退码：0 = 读到；1 = 库损坏 / 查询失败；2 = 用法错 / 库不存在。\n";
+
+const KNOWN_FLAGS = ["--json", "--table", "--limit", "--sql"];
+
+/**
+ * 用法契约的纯函数面（ISSUE #6378）：返回要拒绝的用法错；`null` = 放行。
+ * 关键点：旗标缺席时**没有值位**——不能拿 `indexOf+1` 当「值的位置」，
+ * 否则 argv[0] 恒被豁免（#6378 现场：`--help` 因此被吞、静默照跑）。
+ *
+ * @param {string[]} argv
+ * @returns {{code:number, message:string} | null}
+ */
+export function usageReject(argv) {
+  if (argv.includes("--help")) return null;
+  /** @type {number[]} */
+  const valueSlots = [];
+  for (const flag of ["--table", "--limit", "--sql"]) {
+    const at = argv.indexOf(flag);
+    if (at !== -1) valueSlots.push(at + 1);
+  }
+  const bad = argv.filter((a, i) => !KNOWN_FLAGS.includes(a) && !valueSlots.includes(i));
+  if (bad.length > 0) {
+    return { code: 2, message: `${USAGE_TEXT}不认识的参数：${bad.join(" ")}\n` };
+  }
+  return null;
+}
+
 /** @param {string[]} argv */
 function main(argv) {
+  /* 用法契约（ISSUE #6378）：--help 打印用法退 0；未知参数退 2、不执行检查。 */
+  if (argv.includes("--help")) {
+    process.stdout.write(USAGE_TEXT);
+    return 0;
+  }
+  const reject = usageReject(argv);
+  if (reject) {
+    process.stderr.write(reject.message);
+    return reject.code;
+  }
   const json = argv.includes("--json");
   const tableAt = argv.indexOf("--table");
   const limitAt = argv.indexOf("--limit");
@@ -68,16 +108,8 @@ function main(argv) {
   const table = tableAt === -1 ? null : String(argv[tableAt + 1] ?? "");
   const limit = limitAt === -1 ? 10 : Number(argv[limitAt + 1] ?? 10);
   const sql = sqlAt === -1 ? null : String(argv[sqlAt + 1] ?? "");
-  const bad = argv.filter(
-    (a, i) =>
-      !["--json", "--table", "--limit", "--sql"].includes(a) &&
-      ![tableAt + 1, limitAt + 1, sqlAt + 1].includes(i),
-  );
-  if (bad.length > 0 || (sql && !checkReadOnlySql(sql).ok)) {
-    process.stderr.write(
-      `用法：pnpm db:inspect [--table <名>] [--limit N] [--sql "<只读 SELECT>"] [--json]\n` +
-        `${sql ? checkReadOnlySql(sql).reason : bad.join(" ")}\n`,
-    );
+  if (sql && !checkReadOnlySql(sql).ok) {
+    process.stderr.write(`${USAGE_TEXT}${checkReadOnlySql(sql).reason}\n`);
     return 2;
   }
   const file = resolveSqlitePath(ROOT);

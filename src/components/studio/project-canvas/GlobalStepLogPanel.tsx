@@ -304,6 +304,11 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
               className="bg-canvas-deep/60"
               emptySlot={
                 <EmptyState
+                  description={
+                    taskId === null
+                      ? "运行一次生成后，执行步骤会按阶段显示在这里。"
+                      : "这个任务还没有步骤日志；生成开始后会实时追加。"
+                  }
                   icon={FileText}
                   title={taskId === null ? "运行生成后此处会显示执行步骤日志" : "等待日志…"}
                   variant="panel"

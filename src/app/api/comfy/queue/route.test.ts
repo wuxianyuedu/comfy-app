@@ -1,8 +1,9 @@
 /**
  * `GET /api/comfy/queue` —— 状态栏「排队/在跑」格的轮询端点（路由只有一行，守的是分工）。
  * 「不可达 → `online:false`」的降级归采集器（`queue-status.server`），路由不再兜（两处都兜会分叉）；
- * 采集器抛错路由不吞（AGENTS 硬规则 4）；`force-dynamic` 不能掉（被缓存后排队数停在第一次的快照）。
+ * 采集器抛错路由不吞（AGENTS 硬规则 4）；`await connection()` 不能掉（被缓存后排队数停在第一次的快照）。
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const collectComfyQueueStatus = vi.fn<() => Promise<unknown>>();
@@ -13,6 +14,13 @@ vi.mock("~/lib/comfyui/queue-status.server", () => ({
 
 beforeEach(() => {
   collectComfyQueueStatus.mockReset();
+});
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal();
+  const { nextServerConnectionMockBoundary } =
+    await import("../../../../../tests/helpers/wire-mock-boundary");
+  return nextServerConnectionMockBoundary(actual);
 });
 
 describe("GET /api/comfy/queue", () => {
@@ -51,9 +59,11 @@ describe("GET /api/comfy/queue", () => {
     await expect(GET()).rejects.toThrow("ECONNREFUSED");
   });
 
-  it("必须 force-dynamic + nodejs（缓存住就等于进度停在第一次的快照）", async () => {
+  it("Cache Components：GET 显式 connection()，不再用旧 route segment config", async () => {
     const mod = await import("./route");
-    expect(mod.dynamic).toBe("force-dynamic");
-    expect(mod.runtime).toBe("nodejs");
+    expect("dynamic" in mod).toBe(false);
+    expect("runtime" in mod).toBe(false);
+    const src = readFileSync(new URL("route.ts", import.meta.url), "utf8");
+    expect(src).toContain("await connection()");
   });
 });

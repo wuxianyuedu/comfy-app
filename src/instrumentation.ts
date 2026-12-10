@@ -12,11 +12,11 @@
  *     它们的模块图编译（每支都要拉起一大片 server 代码）曾占掉暖启动就绪时间的
  *     一半（ISSUE #4137 的实测读数）。
  *
- * 注意：本文件在 Node.js 与 Edge 两种 runtime 下都会执行，
- * 必须按 runtime 分别加载对应配置，禁止在此处引入 server-only 模块；
- * Node-only 分件因此一律走动态 import（不能进 Edge 图）。进程级兜底也因此
- * 住在 `.server.ts` 里（ISSUE #4568）：`process.on` 写在本体里会被 Edge 编译面
- * 静态看到，每次编译都刷「not supported in the Edge Runtime」。
+ * 注意：本仓当前只有 Node.js runtime（Next 16 的 proxy 默认 Node，仓库没有
+ * `runtime = "edge"` 路由）。仍按 `NEXT_RUNTIME === "nodejs"` 守分支：未来若真的
+ * 加 Edge 路由，Node-only 模块不会因为一个裸 import 被静态带进 Edge 图。本文件
+ * 禁止引入 server-only 模块；Node-only 分件一律走动态 import，进程级兜底因此
+ * 住在 `.server.ts`（ISSUE #4568）。
  */
 
 export async function register() {
@@ -157,8 +157,5 @@ export async function register() {
       .catch((error: unknown) => {
         console.error(`[boot] 启动分支汇总失败：${String(error)}`);
       });
-  }
-  if (process.env.NEXT_RUNTIME === "edge") {
-    await import("./sentry.edge.config");
   }
 }

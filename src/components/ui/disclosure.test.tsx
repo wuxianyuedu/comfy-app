@@ -146,7 +146,10 @@ describe("Disclosure", () => {
      * 就是这样排的）。 */
     const root = container.querySelector('[data-slot="disclosure"]');
     expect(root?.className).toContain("flex");
-    expect(root?.querySelector('[data-slot="disclosure-trigger"]')).not.toBeNull();
+    const trigger = root?.querySelector('[data-slot="disclosure-trigger"]');
+    expect(trigger).not.toBeNull();
+    /* 触发行至少 24px 高（§3.16.2 第 10 条；#6371 的渲染态实测 21px）。 */
+    expect(trigger?.className).toContain("min-h-6");
     /* 面板是「独占一行」的那块：Root 是 flex 行时它靠 `basis-full` 换行，
      * 基类 `w-full` 保证它不被内容宽度挤窄。 */
     const panel = container.querySelector('[data-slot="disclosure-panel"]');

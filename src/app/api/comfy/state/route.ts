@@ -1,9 +1,6 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { getComfyStateChange, waitForComfyStateChange } from "~/lib/comfyui/state-watch";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /** 长轮询窗口（毫秒）。 */
 const LONG_POLL_MS = 25_000;
@@ -14,6 +11,10 @@ const LONG_POLL_MS = 25_000;
  * `?since=<n>` 缺省=当前快照。它只说「变了，重新来问一次」，真正的四态仍由 `setting.comfyStatus` 给出。
  */
 export async function GET(request: Request): Promise<Response> {
+  /* Cache Components（#6334）：这些端点必须在每次请求时重新采集（缓存住就会停在
+   * 第一次的快照）。`connection()` 等价于旧 `dynamic = "force-dynamic"`。 */
+  await connection();
+
   const change = await waitForComfyStateChange(readSince(request), LONG_POLL_MS);
   if (change === null) {
     /* 什么都不发：204 是「这一轮没有变化」，客户端据此再发一轮。 */

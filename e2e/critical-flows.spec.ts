@@ -75,7 +75,7 @@ test.describe("工作区链路 @critical", () => {
     }
 
     /* 画布 / 工坊是项目内页签：没进项目时它们**不在侧栏**。首页保留的项目区入口
-     * 只有「新建画布项目」，不再放「全链路工坊」独立入口卡；已由 `expectHomeReady` 钉住。 */
+     * 只有「新建项目」，不再放「全链路工坊」独立入口卡；已由 `expectHomeReady` 钉住。 */
 
     // 最近项目分区存在（空态也要有标题，不能整段消失）
     await expect(page.getByRole("heading", { name: "最近项目" })).toBeVisible();

@@ -4,8 +4,6 @@ import { NotFoundError } from "~/lib/core/errors";
 import { taskRepository } from "~/lib/core/repository-task";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
 
-export const runtime = "nodejs";
-
 /* 返回某次执行累积的 comfy-cli 完整原始输出（按行、不截断），供排障「查看完整输出」入口
  *（面板里的 `[comfy-cli 原始]`/stdout/stderr 防刷屏已截断）。
  * 读库里那一列而非本进程内存（P3 §5 ADR §14 D1 的 4-B2）：原文执行侧收口时整包落库，

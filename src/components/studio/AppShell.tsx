@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
@@ -34,14 +34,18 @@ import {
   sidebarPinnedViewIds,
   sidebarNavItems,
   isProjectTab,
+  isSidebarLibraryItem,
+  sidebarLibraryStartIndex,
   PROJECTS_ENTRY,
   type OpenableView,
   type WorkspaceView,
 } from "./NavItems";
+import { useSidebarLibraryGroupStore } from "./sidebar-library-group-store";
 import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
 import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
+import { SidebarLibraryGroupHeader } from "./SidebarLibraryGroupHeader";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarRowClose } from "./SidebarRowClose";
@@ -52,15 +56,23 @@ import { useTitleBarSlot } from "./TitleBarSlot";
 import { isTabClosable, type ViewTab } from "./workspace-tabs";
 import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
- * #5566 折叠档收成图标方形、#5649 折叠档不再变大）：
- * 展开态是 size-7 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
+ * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：
+ * 展开态是 size-6 浅底胶片；折叠成图标轨时按钮内容盒只有 16px（size-8! + p-2!），
  * 胶片若参与流内排版会 overflow 并把图标推右 6px，与临时页签的裸图标不对齐 ——
  * 所以折叠态把它**绝对定位**到按钮中心（absolute + left-1/2 + translate），图标回到按钮
- * 中心，与裸图标同列。
- * 尺寸两档都取 size-7（28px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
- * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。28px 的胶片居中在 32px 的按钮里。
+ * 中心，与裸图标同列 —— 注意这时 left 是负的（滚到左缘外 8px），宽度百分数是
+ * 按「按钮内容盒 + 8px」算的，所以任何 100%+N 的写法都会把右缘顶出按钮。
+ * 尺寸两档都取 size-6（24px）：折叠档**不比展开档大** —— 收起后图标背景与展开时同大，
+ * 读起来是同一枚图标，而不是「收起反而变大」（#5649）。
+ * #6390 起从 28px 收到 24px 并让内层图标小一档（视觉 14px）：32px 的按钮里 28px 的方底
+ * 只剩 2px 边距，配上**比内容盒还大**的 16px 图标（基类 [&_svg]:size-4 压过内联 size），
+ * 读起来就是「背景框不住图标」；悬浮右扩的那几像素还会再顶出去（它就是这单的现场）。
+ * 现在方底 24px（按钮里留 4px）+ 图标 14px（离底边 5px）；悬浮那一下也收在按钮里
+ * （100%-5px，24px → 27px）—— 100% 是「滚到左缘外 8px 之后」的宽度（32px），
+ * 所以 100%+N 一律越框。实测悬停 27px 时左 11 / 右 38，按钮右缘 40，四边都在框内。
  * 折叠档选中**只留这一枚胶片上的框**（`OPEN_TAB_ACTIVE_SHADOW_CLASS`）——一个状态一个形状
  * 线索：框与会居中/悬停右扩的胶片同生同灭；按钮外层的 `data-active:shadow` 与左缘
  * `::before` 竖线在这一档淡出（`COLLAPSED_SINGLE_SELECTION_CUE_CLASS`），否则 32px 里会叠出
@@ -69,10 +81,10 @@ import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
  * 按钮本身有 relative 可承载 absolute；折叠态打开项显式开 overflow-visible 并藏掉名称，
  * 免得扩出的底片被按钮裁掉 / 名称从轨里漏出来。 */
 const OPEN_TAB_GLYPH_CLASS =
-  "bg-primary-soft text-primary-strong inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%+8px)]";
+  "bg-primary-soft text-primary-strong inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-[width,box-shadow] duration-150 motion-reduce:transition-none group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1/2 group-data-[collapsible=icon]:left-1/2 group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:-translate-x-1/2 group-data-[collapsible=icon]:-translate-y-1/2 group-data-[collapsible=icon]:rounded-sm group-hover/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-focus-within/menu-item:group-data-[collapsible=icon]:w-[calc(100%-5px)] group-hover/menu-column:group-data-[collapsible=icon]:w-[calc(100%-5px)] [&_svg]:size-3.5";
 
 /* 折叠档的选中框挂在打开态底上（#5566）：这一档的底不再铺满按钮（那不只是一个
- * 比框大一圈的方块，悬停向右长 8px 之后还会把画在按钮上的 `data-active:shadow`
+ * 比框大一圈的方块，悬停向右扩之后还会把画在按钮上的 `data-active:shadow`
  * 整个盖掉，只剩左缘一条 —— 就是这单的现场）。把框挂到底上，它与底同生同灭、
  * 悬停拉宽时一起变宽。#6282 起同时**撤掉按钮外层那圈框与左竖线**，避免两圈紫框
  * 与竖线在 32px 内叠出；未打开页签的项不走这一档，仍用基类的框 + 竖线。
@@ -97,7 +109,8 @@ export type SidebarProject = {
 
 /** 侧栏底部「项目」分组（从 `AppShell` 拆出 —— §12.13：#4808 的右键菜单把
  *  `AppShell` 函数顶过 400 行闸）：入口行的折叠面板 + 项目行（打开态 / 关页签 /
- *  右键菜单）+ 查看全部 / 新建项目。右键菜单与改名对话框的状态只在本组消费，
+ *  右键菜单）。新建项目的入口只留在「所有项目」屏与首页（ISSUE #6390：侧栏那条
+ *  与项目界面上的入口重复）。右键菜单与改名对话框的状态只在本组消费，
  *  随组件一起搬；菜单与对话框走 Portal，DOM 位置不影响呈现。 */
 function SidebarProjectsGroup({
   /** 当前视图（WorkspaceView）：头行的选中态 / 打开态判据读它（ISSUE #6232）。 */
@@ -106,7 +119,6 @@ function SidebarProjectsGroup({
   insideProject,
   onCloseViewTab,
   onDeleteProject,
-  onNewProject,
   onOpenProject,
   onShowAllProjects,
   projects,
@@ -119,7 +131,6 @@ function SidebarProjectsGroup({
   /** 删除项目（上层负责：本地+服务端一并删、关该项目页签、刷新活跃项目），
    *  与项目页左列表的删除入口同一条链路。 */
   onDeleteProject?: (id: string) => void;
-  onNewProject: () => void;
   onOpenProject: (id: string) => void;
   onShowAllProjects: () => void;
   projects: Array<SidebarProject>;
@@ -319,12 +330,6 @@ function SidebarProjectsGroup({
                         </SidebarMenuItem>
                       );
                     })}
-                    <SidebarMenuItem>
-                      <SidebarMenuButton onClick={onNewProject} size="sm" tooltip="新建项目">
-                        <Plus />
-                        <span>新建项目</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
                   </SidebarMenu>
                 </CollapsiblePrimitive.Panel>
               </CollapsiblePrimitive.Root>
@@ -433,8 +438,6 @@ export type AppShellProps = {
   onCloseViewTab?: (key: string) => void;
   /** 删除项目（侧栏「项目」行右键菜单）：上层负责删本地+服务端、关页签、刷新。 */
   onDeleteProject?: (id: string) => void;
-  /** 新建项目 → 建一条 proj_* 并进画布。 */
-  onNewProject: () => void;
   /** 点开某个项目 → 进入项目界面（画布为其默认页签）。 */
   onOpenProject: (id: string) => void;
   /** 打开设置 —— 切到 `settings` **视图页签**（与历史 / 队列 / 控制台同一套），
@@ -469,7 +472,6 @@ export function AppShell({
   activeProjectId,
   onOpenProject,
   onShowAllProjects,
-  onNewProject,
   viewTabs,
   activeViewKey,
   generationPaused = false,
@@ -500,6 +502,13 @@ export function AppShell({
   const activateShellTab = useShellTabs((s) => s.activateTab);
   const closeShellTab = useShellTabs((s) => s.closeTab);
   const iframeTabs = useMemo(() => shellTabs.filter((tab) => tab.id !== MAIN_TAB_ID), [shellTabs]);
+  /* 「临时页签」组不再列 ComfyUI 网页页签（ISSUE #6294 落点修正）：ComfyUI 的日志界面
+     与网页界面都收在侧栏「ComfyUI」内部，由顶栏标题右侧的切换按钮来回切，不占临时页签。
+     iframe 仍照常挂载渲染 —— 下面 `ShellTabContent` 用的是完整 `iframeTabs`。 */
+  const tempTabsIframe = useMemo(
+    () => iframeTabs.filter((tab) => tab.id !== COMFYUI_SHELL_TAB_ID),
+    [iframeTabs],
+  );
   /* iframe 页签激活 = 主应用内容整体让位（CSS 隐藏、保持挂载）。侧栏不在让位
      之列 —— 它是页签切换器的宿主（#4770），藏掉它用户就切不回主应用了
      （ISSUE #4898 的现场）。 */
@@ -512,6 +521,18 @@ export function AppShell({
   /* 侧栏列表 —— 与 `globalNavItems()` 的差别只有一处：设置不在侧栏列
      （它已经撤到顶栏右上角的菜单里，见 `sidebarNavItems` 的说明）。 */
   const navItems = sidebarNavItems();
+
+  /* 「素材库」分组（八个沉淀型库共用一个可折叠分类）：组头插在组内第一项之前，
+     收起时组内行整行隐藏。折叠态是本机偏好（`useSidebarLibraryGroupStore`），
+     默认展开；水合放在挂载后 —— 侧栏全局常驻，创建期读 storage 会撞 SSR 首帧
+     与客户端首帧不一致（与 `launch-timings-entry-store` 同一族坑，ISSUE #5011）。 */
+  const libraryGroupOpen = useSidebarLibraryGroupStore((state) => state.open);
+  const hydrateLibraryGroup = useSidebarLibraryGroupStore((state) => state.hydrate);
+  const toggleLibraryGroup = useSidebarLibraryGroupStore((state) => state.toggle);
+  const libraryGroupStart = sidebarLibraryStartIndex(navItems);
+  useEffect(() => {
+    hydrateLibraryGroup();
+  }, [hydrateLibraryGroup]);
 
   /* 「临时页签」组列的视图页签：侧栏常驻项不重复列（ISSUE #3740）；项目类页签
      也不列（ISSUE #4798：项目在「项目」分组里已有打开态，再列一条是重复）；
@@ -559,6 +580,12 @@ export function AppShell({
                     const startsGroup =
                       item.group !== undefined && itemIndex > 0 && item.group !== previousGroup;
                     const subdued = item.group === "configure";
+                    /* 「素材库」组内行：收起时整行隐藏（`hidden` 落成 display:none，
+                       同时退出 Tab 序 —— 收起的组不该还能被键盘走进去）。组头自己
+                       就是分隔线，这一项前不再补一条 `Separator`（两条线夹一行文字）。 */
+                    const inLibraryGroup = isSidebarLibraryItem(item);
+                    const libraryRowHidden = inLibraryGroup && !libraryGroupOpen;
+                    const showsLibraryHeader = itemIndex === libraryGroupStart;
                     /* 这一项的视图当前开着哪一页（ISSUE #3740）：侧栏顶部列的是全局项，
                        无项目维度，取第一张命中的页签即可。首页是固定页签（恒在、不可关），
                        `isTabClosable` 判它为不可关 ⇒ 不会拿到打开态。 */
@@ -567,12 +594,20 @@ export function AppShell({
                     );
                     return (
                       <Fragment key={item.id}>
-                        {startsGroup && (
+                        {/* 「素材库」组头：插在组内第一项之前（下标取自注册表，
+                          新增一个库只改注册表那一行，组头会自动把它收进同一族）。 */}
+                        {showsLibraryHeader && (
+                          <SidebarLibraryGroupHeader
+                            onToggle={toggleLibraryGroup}
+                            open={libraryGroupOpen}
+                          />
+                        )}
+                        {startsGroup && !showsLibraryHeader && (
                           <SidebarMenuItem aria-hidden className="pointer-events-none px-2 py-1">
                             <Separator className="bg-border-subtle" />
                           </SidebarMenuItem>
                         )}
-                        <SidebarMenuItem>
+                        <SidebarMenuItem className={cn(libraryRowHidden && "hidden")}>
                           {/* 未上线的视图留在列表里但禁用：移除会让「以后有这个」这件事消失，
                           禁用则给出「即将推出」（`tooltip` 里写明）。 */}
                           <SidebarMenuButton
@@ -677,7 +712,6 @@ export function AppShell({
               insideProject={insideProject}
               onCloseViewTab={onCloseViewTab}
               onDeleteProject={onDeleteProject}
-              onNewProject={onNewProject}
               onOpenProject={onOpenProject}
               onShowAllProjects={onShowAllProjects}
               projects={projects}
@@ -688,11 +722,11 @@ export function AppShell({
               —— 瞬时页（设置等）、项目类页（工坊·某项目）与桌面壳 iframe 页（ComfyUI），
               状态与其它侧栏项同一套（当前页高亮、悬停浮现关闭按钮）。没有要列的页签时
               整组不渲染，不给侧栏添一条空分组。#4792：排在「项目」分组之后。 */}
-            {stripTabs.length + iframeTabs.length > 0 ? (
+            {stripTabs.length + tempTabsIframe.length > 0 ? (
               <SidebarTempTabs
                 activeIframeTabId={shellActiveTabId}
                 activeViewKey={activeViewKey}
-                iframeTabs={iframeTabs}
+                iframeTabs={tempTabsIframe}
                 onActivateIframeTab={activateShellTab}
                 onCloseIframeTab={closeShellTab}
                 onCloseViewTab={onCloseViewTab}

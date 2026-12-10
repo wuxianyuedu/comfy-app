@@ -432,6 +432,11 @@ const shotBaseSchema = z.object({
   transition: optionalEnum(TRANSITIONS), // 与下一镜的转场
   clipStatus: optionalEnum(SHOT_STATUSES),
   clipUrl: z.string().optional(), // 生成的视频片段地址
+  /** 本镜片段由哪条通道生成（ISSUE #6262）：lipSync = 口型通道，i2v = 图生视频（含回落）。
+   *  缺省 = 生成侧没留痕（旧草稿），不按任何一条冒充。 */
+  videoVia: optionalEnum(["lipSync", "i2v"]),
+  /** 有对白但没配口型工作流时的可见回落提示（ISSUE #6262）。留空 = 没有回落可报。 */
+  lipSyncNotice: z.string().optional(),
   /** 生成选段（ISSUE #5299）：一段生成里可保留多个可用选段，成片合成按第一段裁剪；
    *  留空 = 用整段，老数据不破。 */
   segments: z

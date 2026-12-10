@@ -298,7 +298,7 @@ export function SampleResponsePreview({
             <div className="flex flex-wrap gap-1">
               {samplePaths.map((pth) => (
                 <Button
-                  className="text-2xs h-auto rounded px-1.5 py-0.5 font-mono"
+                  className="text-2xs rounded px-1.5 font-mono"
                   key={pth}
                   onClick={() => {
                     onPickPath(pth);

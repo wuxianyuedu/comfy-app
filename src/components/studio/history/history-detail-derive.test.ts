@@ -805,8 +805,8 @@ describe("buildModelTestRetryPayload（#4841：历史「重试」带参预填测
       contracts: null,
     });
     expect(payload.mode).toBe("T2I");
-    expect(payload.inputs.prompt).toBe("赛博朋克城市夜景");
-    expect(payload.inputs["aspect-ratio"]).toBe("16:9");
+    expect(payload.inputs?.prompt).toBe("赛博朋克城市夜景");
+    expect(payload.inputs?.["aspect-ratio"]).toBe("16:9");
   });
 
   it("带来源任务 id 与工作流 id 线索（测试页据此预选同款工作流）", () => {

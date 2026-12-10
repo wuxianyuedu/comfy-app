@@ -168,7 +168,7 @@ function HistoryTaskActionBar({
     <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
       <Button
         aria-label="详情：查看这一条的任务"
-        className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+        className="text-ink-faint hover:text-primary-strong gap-1"
         onClick={() => {
           onOpenDetail(task.id);
         }}
@@ -184,7 +184,7 @@ function HistoryTaskActionBar({
           render={
             <Button
               aria-label="更多操作"
-              className="text-ink-faint hover:text-primary-strong h-auto gap-1"
+              className="text-ink-faint hover:text-primary-strong gap-1"
               size="xs"
               variant="ghost"
             />
@@ -239,7 +239,7 @@ function HistoryTaskActionBar({
       <div className="ml-auto flex items-center gap-1.5">
         {st.isActive && (
           <Button
-            className="h-auto rounded-lg px-2.5 py-1"
+            className="rounded-lg px-2.5"
             onClick={() => {
               onCancel(task.id);
             }}
@@ -251,7 +251,7 @@ function HistoryTaskActionBar({
         )}
         {(failed || task.status === "SUCCEEDED") && (
           <Button
-            className="border-primary/40 text-primary-strong hover:bg-primary/10 h-auto rounded-lg border px-2.5 py-1"
+            className="border-primary/40 text-primary-strong hover:bg-primary/10 rounded-lg border px-2.5"
             disabled={retrying}
             onClick={() => {
               onRetry(task);
@@ -263,7 +263,7 @@ function HistoryTaskActionBar({
           </Button>
         )}
         <Button
-          className="text-ink-faint hover:text-danger-strong h-auto rounded-lg px-2.5 py-1"
+          className="text-ink-faint hover:text-danger-strong rounded-lg px-2.5"
           onClick={() => {
             onRemove(task.id);
           }}
@@ -562,7 +562,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
             <Button
               aria-expanded={hoverPinned}
               aria-label={hoverPinned ? "收起操作按钮" : "显示操作按钮"}
-              className="text-ink-faint hover:text-ink-strong h-auto px-2 py-1"
+              className="text-ink-faint hover:text-ink-strong px-2"
               onClick={() => {
                 setHoverPinned((prev) => !prev);
               }}

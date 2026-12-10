@@ -90,7 +90,9 @@ export function ModelTestComparePanel({
       aria-label="多模型对比"
       className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4 shadow-sm"
     >
+      {/* 多模型对比是次要入口（本轮：不再撑满整行去压过「生成」主按钮，收成内容宽度）。 */}
       <SelectChip
+        className="self-start"
         onClick={() => {
           setEnabled((previous) => !previous);
         }}

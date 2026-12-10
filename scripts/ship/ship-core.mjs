@@ -708,9 +708,10 @@ export function planCommands(st) {
   }
   if (st.comment) {
     /* `--comment` 与领取 / 结束共用同一份「写 + 回读」原语（`ship-comment.mjs`）。
-     * 原语有两档落点：单子评论区与 PR 评论区 —— PR 那一档只由 CI 立案链调用，
-     * 走不到 `ship` 的命令行；这里把它一起列出来，理由与上面那三格相同：这本账
-     * 要的是「源码里每一个 cnb 工具都有一条对应的计划行」，不是「这一跑会发哪几条」。 */
+     * 原语有两档落点：单子评论区与 PR 评论区 —— `--comment` 的号属于 PR 时，
+     * 单子路由 404 后自动改走 PR 路由（ISSUE #6360）。两档都列出来：这本账
+     * 要的是「源码里每一个 cnb 工具都有一条对应的计划行」，不是「这一跑会发哪几条」。
+     * PR 回读**不带** `--sort`（`pulls list-pull-comments` 没有这一项，ISSUE #3279）。 */
     p.push(
       `cnb issues post-issue-comment --repo ${st.slug} --number <号> --body-file <git目录>/comfy-ship-tmp/ship-issue-comment-<pid>.tmp -v`,
     );
@@ -720,9 +721,7 @@ export function planCommands(st) {
     p.push(
       `cnb pulls post-pull-comment --repo ${st.slug} --number <号> --body-file <git目录>/comfy-ship-tmp/pull-comment-<pid>.tmp -v`,
     );
-    p.push(
-      `cnb pulls list-pull-comments --repo ${st.slug} --number <号> --sort -created --page-size 100 -v`,
-    );
+    p.push(`cnb pulls list-pull-comments --repo ${st.slug} --number <号> --page-size 100 -v`);
   }
   /* 截图回帖（ISSUE #5191）：上传是这一格独有的 cnb 工具，计划里必须有对应行；
    * 回帖与回读与 `--comment` 共用原语，集合去重后不会多出条目。 */

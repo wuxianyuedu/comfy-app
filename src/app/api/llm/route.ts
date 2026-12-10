@@ -16,9 +16,6 @@ import { unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const PROVIDER_TYPES: ReadonlyArray<LLMProviderType> = ["local", "remote"];
 
 function isLLMProviderType(v: unknown): v is LLMProviderType {

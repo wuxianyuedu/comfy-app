@@ -8,9 +8,10 @@
  *    `right-0 translate-x-full`），而 `SidebarContent` 图标档默认 `overflow-hidden`
  *    会把它整块裁掉（含命中测试）。所以要在轨外放东西的列必须显式声明
  *    `data-rail-overflow="visible"`。
- * ② **悬停组**：✕ 的浮现判据是 `group-hover/menu-item`，而 `SidebarRail`
+ * ② **悬停组**：✕ 的浮现判据是行自身的 `group-hover/menu-item`，而 `SidebarRail`
  *    （轨右缘那条 16px 热区）是容器的最后一个孩子、不在任何 menu-item 里 ——
- *    指针一到那条带上，行失去悬停，✕ 就在指针下淡出。
+ *    指针一到那条带上，行失去悬停，✕ 就在指针下淡出。热区因此挂**列级**组
+ *    `menu-column`（ISSUE #6392：借行级组名会让整列一起串色，见下面第 ④ 条）。
  * ③ **层级**：`SidebarRail` 是 `z-20`、`SidebarContent` 里的是 `z-base`，
  *    重叠的那 16px 里热区压住 ✕，点下去变成「切换侧栏」。
  *
@@ -86,11 +87,14 @@ describe("图标轨的轨外关闭钮可达（ISSUE #6282）", () => {
     expect(content?.className).toContain("group-data-[collapsible=icon]:overflow-hidden");
   });
 
-  it("② 轨道热区在图标档接住行级的悬停组（否则指针进热区、✕ 就淡出）", () => {
+  it("② 轨道热区在图标档接住**列级**悬停组（否则指针进热区、✕ 就淡出）", () => {
     const { rail } = renderRail();
     expect(rail?.className).toContain(
-      "group-data-[collapsible=icon]:group-hover/menu-item:opacity-100",
+      "group-data-[collapsible=icon]:group-hover/menu-column:opacity-100",
     );
+    /* 反向（ISSUE #6392）：热区不许借用行级组名 —— 那要求容器与行同名，
+       于是「指针在列里」被读成「指针在这一行上」，整列行内反馈一起串色。 */
+    expect(rail?.className).not.toContain("group-hover/menu-item");
   });
 
   it("③ 轨道热区在图标档让到侧栏容器之下（否则热区压住 ✕ 的命中区）", () => {
@@ -101,5 +105,20 @@ describe("图标轨的轨外关闭钮可达（ISSUE #6282）", () => {
     expect(container?.className).toContain("fixed inset-y-0 z-10");
     /* 展开态不动：热区仍在最上层（图标档那两条都带 group-data 前缀）。 */
     expect(rail?.className).toContain("absolute inset-y-0 z-20");
+  });
+
+  /**
+   * ④ 悬停组名的归属（ISSUE #6392）：行级反馈（悬停背景 / 文字高亮）只认本行。
+   * 现场读数（真浏览器，master `e2515609`）：悬停「首页」时 `:hover` 里只有首页，
+   * 但 12 项计算背景同时变成 `rgb(42,42,45)`（`--sidebar-accent`）—— 因为容器与
+   * 每行 li 曾挂**同名**的 `group/menu-item`，而 Tailwind 命名组变体是「任一同名
+   * 祖先命中即成立」。列级让位需求（#6282）改走独立组名 `menu-column`。
+   */
+  it("④ 行级组名只属于每一行，容器不带（同名 ⇒ 整列一起亮）", () => {
+    const { container } = renderRail();
+    const li = document.querySelector('[data-slot="sidebar-menu-item"]');
+    expect(li?.className).toContain("group/menu-item");
+    expect(container?.className).not.toContain("group/menu-item");
+    expect(container?.className).toContain("group/menu-column");
   });
 });

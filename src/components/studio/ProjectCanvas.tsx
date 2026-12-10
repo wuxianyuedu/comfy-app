@@ -17,6 +17,7 @@ import "@xyflow/react/dist/style.css";
 
 import { downloadJson } from "~/lib/browser-io";
 import { isPlainRecord } from "~/lib/is-record";
+import { CANVAS_CONTROLS_ARIA_LABELS } from "./canvas/canvas-controls-labels";
 import { CanvasNode } from "./project-canvas/CanvasNode";
 import { WorkflowNodeArdot } from "./project-canvas/WorkflowNodeArdot";
 import {
@@ -285,6 +286,7 @@ function CanvasInner() {
       onDrop={onCanvasDrop}
     >
       <ReactFlow
+        ariaLabelConfig={CANVAS_CONTROLS_ARIA_LABELS}
         defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
         defaultEdges={INITIAL_EDGES}
         defaultNodes={INITIAL_NODES}

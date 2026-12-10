@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,15 +9,19 @@ import {
   DEFAULT_WIDTH,
   SCREENSHOT_DIR,
   clickSelector,
+  envProblemHint,
   isMsysMangledRoute,
+  main,
   normalizeRoute,
   outputPathFor,
   parseArgs,
   shouldDetachServer,
+  renderViewNameRejection,
   slugForRoute,
   themeList,
   usage,
 } from "../scripts/devtools/screenshot.mjs";
+import { viewNameVerdict } from "../scripts/screenshot-view-routes.mjs";
 
 /**
  * `scripts/devtools/screenshot.mjs` 的判据（ISSUE #3780）：截图这件事此前**没有入口** ——
@@ -119,6 +125,49 @@ describe("screenshot 帮助文本", () => {
     expect(text).toContain("--repo moon-read/comfy-app-t3");
     expect(text).toContain("log/screenshots");
   });
+
+  it("把两条一次性前置写进帮助（缺 .env / 缺浏览器二进制，ISSUE #6395）", () => {
+    const text = usage();
+    /* 干净容器里最先撞到的两道：`pnpm env:init` 与那件 headless shell 二进制。
+     * 只写「去装浏览器」不够 —— 无头档走的不是 `chromium` 那一份（两个下载物）。 */
+    expect(text).toContain("pnpm env:init");
+    expect(text).toContain("pnpm exec playwright install chromium chromium-headless-shell");
+    expect(text).toContain("chromium-headless-shell");
+  });
+});
+
+describe("envProblemHint —— 起应用前先判 .env（ISSUE #6395）", () => {
+  it("缺 .env 时给出可行动提示，且点名 pnpm env:init", () => {
+    /* 判据复用 env-preflight（与 pnpm dev / 编排器同一份），这里只判「它被念出来了」。 */
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shot-env-"));
+    try {
+      const hint = envProblemHint(dir, {});
+      expect(hint).not.toBeNull();
+      expect(hint).toContain("pnpm env:init");
+      expect(hint).toContain(".env");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(".env 齐全（三枚必填非空）时返回 null —— 不误报", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shot-env-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, ".env"),
+        [
+          `BETTER_AUTH_SECRET=${"a".repeat(64)}`,
+          "BETTER_AUTH_GITHUB_CLIENT_ID=placeholder",
+          "BETTER_AUTH_GITHUB_CLIENT_SECRET=placeholder",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      expect(envProblemHint(dir, {})).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("normalizeRoute —— Git Bash 的 MSYS 路径转换恢复（ISSUE #4161）", () => {
@@ -190,5 +239,46 @@ describe("clickSelector —— 点击后再截（ISSUE #5867）", () => {
     };
     await clickSelector(page, "nav button");
     expect(clicked).toBe(true);
+  });
+});
+
+/** #6394：侧栏 view 名不是路由 —— 拒绝并念出可复跑的形状，不静默拍一张 404。 */
+describe("viewNameVerdict 接线 —— 起应用之前就拒绝（ISSUE #6394）", () => {
+  it("main 对已知 view 名退 2，且不碰浏览器 / 不起应用", async () => {
+    /* 只换掉「哪条路由算 view 名」的判定面没有意义 —— 这里判的是**接线**：
+     * main 在 resolveAppPort / 浏览器预检之前就返回，所以哪怕本机没装 chromium
+     * 也拿得到这个退出码（那两条路一走就会是另一条报错）。 */
+    expect(await main({ argv: ["works"] })).toBe(2);
+    expect(await main({ argv: ["history"] })).toBe(2);
+  }, 20_000);
+
+  it("真路由不被这一格拦下", () => {
+    /* /settings 是路由：本机没浏览器时它会死在预检（同样退 2），但不该出现
+     * 「这是侧栏 view 名」的拒绝文案 —— 判据放在 viewNameVerdict 上。 */
+    expect(viewNameVerdict("/settings")).toBeNull();
+    expect(viewNameVerdict("/workspace")).toBeNull();
+  });
+
+  it("拒绝文案给出可直接抄的命令（路由 + 点击选择器）", () => {
+    const verdict = viewNameVerdict("/works");
+    expect(verdict).not.toBeNull();
+    const text = renderViewNameRejection({ verdict: verdict!, args: parseArgs(["works"]) });
+    expect(text).toContain("pnpm screenshot /workspace --click \"button:has-text('项目')\"");
+    expect(text).toContain("不是应用内路由");
+  });
+
+  it("已带 --click 时点出「先到 /workspace 再跑」", () => {
+    const verdict = viewNameVerdict("history");
+    const text = renderViewNameRejection({
+      verdict: verdict!,
+      args: parseArgs(["history", "--click", "button:has-text('历史')"]),
+    });
+    expect(text).toContain("--click");
+  });
+
+  it("help 里点明 view 名不是路由，并给形状", () => {
+    const text = usage();
+    expect(text).toContain("不是侧栏 view 名");
+    expect(text).toContain("button:has-text");
   });
 });

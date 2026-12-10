@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Boxes, Compass, History, ListChecks } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Hint } from "~/components/ui/hint";
 import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
@@ -20,6 +21,7 @@ import { PageHeader } from "~/components/ui/page-header";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import { requestWorkflowOpen } from "~/lib/workflow/workflow-library-open";
+import { takePendingModelTestOpen } from "~/lib/workflow/model-test-open";
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
@@ -35,9 +37,11 @@ import { ModelTestComparePanel } from "./ModelTestComparePanel";
 import { ModelTestInputCard } from "./ModelTestInputCard";
 import { ModelTestTree } from "./ModelTestTree";
 import { SectionCard } from "./ModelTestSectionCard";
+import { modelTestTargetForWorkflow } from "./model-test-open-target";
 import { useModelTest } from "./hooks/use-model-test";
 import { useModelTestTree } from "./hooks/use-model-test-tree";
 import { useUnencapsulatedWorkflows } from "./hooks/use-unencapsulated-workflows";
+import { previewCandidateEntries } from "./ui-preview-candidates";
 import { LogsCard, ModelTestResultPanel } from "./ModelTestResultPanel";
 import { ModelTestRunHistory } from "./ModelTestRunHistory";
 import { classifyModelTestError, runsForScope } from "./model-test-runs";
@@ -50,6 +54,14 @@ const QueueTaskLogModal = dynamic(() =>
 );
 
 type ModelTestController = ReturnType<typeof useModelTest>;
+
+/** 工作流库「测试」直送的落位结果提示（#6358）：选中 = 报一句「点生成即可」，
+ *  落不了 = 说清哪条判据没过。 */
+type ModelTestOpenNotice = { kind: "blocked" | "selected"; text: string };
+
+/** 截图预习用的候选（只在 `NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 打开时用，
+ *  机制与用例见 `ui-preview-candidates.ts`）。 */
+const PREVIEW_CANDIDATES = previewCandidateEntries();
 
 /** 空态引导（还没选模型时占住中栏）：三步指路，不出现任何网络 / 导航动作。 */
 function OnboardingPanel({ c }: { c: ModelTestController }) {
@@ -120,6 +132,12 @@ function LeftColumn({
 
   /* 条目为空时区分「没取到」与「真的没有候选」（#5709）：前者给错误态 +
    * 重试，后者才是「去设置页添加」的引导。 */
+  /* 本机没有可测候选时，`NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES` 可挂一份**示例**
+   * 候选（只为本页截图核对形态）：它替换的是「有没有候选」这一格，取数 / 选中 /
+   * 生成链路一行不改，没开环境变量时 `PREVIEW_CANDIDATES` 恒为空、行为与今天一致。 */
+  const usePreview = tree.entries.length === 0 && PREVIEW_CANDIDATES.length > 0;
+  const treeEntries = usePreview ? PREVIEW_CANDIDATES : tree.entries;
+
   const treeHasError =
     tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
 
@@ -141,7 +159,7 @@ function LeftColumn({
               <Skeleton className="h-9 w-full rounded-lg" key={i} />
             ))}
           </div>
-        ) : tree.entries.length === 0 ? (
+        ) : treeEntries.length === 0 ? (
           treeHasError ? (
             <ModelTestCatalogNotice
               compact
@@ -166,7 +184,7 @@ function LeftColumn({
             className="min-h-0 flex-1 text-sm"
             currentKind={c.kind}
             currentMode={c.mode}
-            entries={tree.entries}
+            entries={treeEntries}
             generatingModels={c.generatingModels}
             loading={false}
             onSelect={handleTreeSelect}
@@ -190,6 +208,11 @@ export function ModelTestView({
 }) {
   const c = useModelTest();
   const unencapsulated = useUnencapsulatedWorkflows(c.kind);
+  /* 工作流库「测试」直送（#6358）：库里某条工作流点「测试」→ 切到本页并预选它
+   * （预选走历史「重试」同一条预填通道，`c.reprintPrefill` 带 workflowId）。
+   * 选中成功就只留一句来源提示；落不了位时把**原因**留在页面上（诉求原文：
+   * 「如果不能跳转要说明原因」），读一次即消。 */
+  const [openNotice, setOpenNotice] = useState<ModelTestOpenNotice | null>(null);
   /* 选中的本地工作流声明「尺寸取自首图」时，尺寸口不可配置（工坊链路本就不下发
    * 尺寸值），改为只读展示第一张参考图的实际像素。远端通道没有工作流声明，不受影响。 */
   const sizeFromReference =
@@ -220,6 +243,32 @@ export function ModelTestView({
     // 不进依赖（进去了也会因会话 state 变化反复触发）。
     // oxlint-disable-next-line react/exhaustive-deps
   }, [pendingReprint]);
+  /* 工作流库「测试」直送（#6358）：读走一次性请求，判落位、应用同一条预填、
+   * 落不了就把原因留下来。候选要等三份取数 settle 才有意义 —— 首帧还空着就
+   * 下「没有候选」的结论会误报（与重试预填的 `workflowsReady` 同一条理由）。 */
+  const locatorReady = c.catalogReady && !c.loading;
+  useEffect(() => {
+    if (!locatorReady) {
+      return;
+    }
+    const request = takePendingModelTestOpen();
+    if (request === null) {
+      return;
+    }
+    const target = modelTestTargetForWorkflow({
+      candidates: c.allCandidates,
+      mode: request.mode,
+      workflow: c.workflowForLocate(request.workflowId),
+    });
+    c.applyReprintPrefill({ workflowId: request.workflowId });
+    setOpenNotice(
+      target.ok
+        ? { kind: "selected", text: "已选中这条工作流，确认参数后点「生成」即可测试。" }
+        : { kind: "blocked", text: target.reasonText },
+    );
+    // 请求是一次性命令：读走即消费，不随会话 state 变化重跑。
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [locatorReady]);
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const openLogScreen = () => {
     if (c.taskId === null || c.taskId === "") {
@@ -270,9 +319,35 @@ export function ModelTestView({
         />
       )}
 
+      {/* 工作流库「测试」直送的结果（#6358）：选中了就说一句「点生成即可」，
+          落不了位就说清是哪一条判据没过 —— 诉求原文是「如果不能跳转要说明原因」，
+          静默停在空态等于什么都没说。点一下即消，不常驻占版面。 */}
+      {openNotice !== null && (
+        <div
+          className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+            openNotice.kind === "selected"
+              ? "bg-info/10 text-info-strong"
+              : "bg-warning/10 text-warning-strong"
+          }`}
+          data-testid="model-test-open-notice"
+          role="status"
+        >
+          <span className="min-w-0 flex-1">{openNotice.text}</span>
+          <Button
+            className="h-auto shrink-0 p-0 text-xs underline"
+            onClick={() => {
+              setOpenNotice(null);
+            }}
+            variant="ghost"
+          >
+            知道了
+          </Button>
+        </div>
+      )}
+
       {/* 历史页「重试」带来的预填提示（#4841）：亮出来源任务，说清下一步是
           「点生成才算重试」；用户改任意输入后预填层退场，这条也随之消失。 */}
-      {c.reprintPrefill !== null && (
+      {c.reprintPrefill?.sourceTaskId !== undefined && (
         <p
           className="bg-info/10 text-info-strong flex items-center gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed"
           role="status"
@@ -342,6 +417,7 @@ export function ModelTestView({
                   {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
                   等宽字体行，不再挤在窄右栏里 */}
                   <LogsCard
+                    failed={c.error !== null && !cancelled}
                     logs={c.taskLogs}
                     onOpenScreen={c.taskId === null ? undefined : openLogScreen}
                   />

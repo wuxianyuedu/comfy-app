@@ -54,6 +54,7 @@ const shotRepo = vi.hoisted(() => ({
   markFailedShotsIdle: vi.fn((_filmId: string) => undefined),
   markQueued: vi.fn((_shotId: string, _taskId: string) => undefined),
   markFailed: vi.fn((_shotId: string) => undefined),
+  patchParams: vi.fn((_shotId: string, _patch: Record<string, unknown>) => undefined),
   updateFromTask: vi.fn((_shotId: string, _patch: unknown) => undefined),
 }));
 const taskRepo = vi.hoisted(() => ({
@@ -95,6 +96,44 @@ const synthFirstFrameMock = vi.hoisted(() =>
     Promise.resolve("firstframe.png"),
   ),
 );
+
+/* 口型通道（ISSUE #6262）：路由判据与任务创建都是外部能力，桩掉后只断言
+ * 「这一镜走了哪条通道 / 落了什么读数」。 */
+const lipSyncTemplateMock = vi.hoisted(() => vi.fn((): unknown => null));
+const shouldUseLipSyncChannelMock = vi.hoisted(() =>
+  vi.fn((input: { hasAudio: boolean; hasLipSyncWorkflow: boolean }) => {
+    return input.hasAudio && input.hasLipSyncWorkflow;
+  }),
+);
+const lipSyncFallbackNoticeMock = vi.hoisted(() =>
+  vi.fn((input: { hasAudio: boolean; hasLipSyncWorkflow: boolean }) => {
+    return input.hasAudio && !input.hasLipSyncWorkflow ? "未配置口型工作流" : null;
+  }),
+);
+const createLipSyncTaskMock = vi.hoisted(() =>
+  vi.fn<(input: Record<string, unknown>) => Promise<string>>(() => Promise.resolve("lip-task-1")),
+);
+vi.mock("~/server/workshop/comfyui", () => ({
+  lipSyncFallbackNotice: lipSyncFallbackNoticeMock,
+  lipSyncWorkflowTemplate: lipSyncTemplateMock,
+  shouldUseLipSyncChannel: shouldUseLipSyncChannelMock,
+}));
+vi.mock("./lip-sync-task", () => ({
+  createLipSyncVideoTask: createLipSyncTaskMock,
+}));
+const prepareAudioMock = vi.hoisted(() =>
+  vi.fn((_input: Record<string, unknown>) => Promise.resolve({ audioPath: "", error: "" })),
+);
+const ensureAudioMock = vi.hoisted(() =>
+  vi.fn((_userId: string, _filmId: string, _shotId: string, _params: unknown) =>
+    Promise.resolve({ audioPath: "", error: "", taskId: "" }),
+  ),
+);
+vi.mock("./audio-task", () => ({
+  ensureShotAudio: ensureAudioMock,
+  prepareShotAudio: prepareAudioMock,
+  syncShotAudio: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("~/lib/core/repository", () => ({
   filmRepository: filmRepo,
@@ -237,6 +276,19 @@ beforeEach(() => {
   llmStructured.mockResolvedValue([]);
   filmRepo.listByStatus.mockResolvedValue([]);
   schemaReadyMock.mockReturnValue(true);
+  /* 口型桩（ISSUE #6262）：每条用例从「没配工作流、音频前置为空」起步，
+   * 由用例自己覆盖；`clearAllMocks` 只清调用记录，不清 mockReturnValue。 */
+  lipSyncTemplateMock.mockReturnValue(null);
+  lipSyncFallbackNoticeMock.mockImplementation(
+    (input: { hasAudio: boolean; hasLipSyncWorkflow: boolean }) =>
+      input.hasAudio && !input.hasLipSyncWorkflow ? "未配置口型工作流" : null,
+  );
+  shouldUseLipSyncChannelMock.mockImplementation(
+    (input: { hasAudio: boolean; hasLipSyncWorkflow: boolean }) =>
+      input.hasAudio && input.hasLipSyncWorkflow,
+  );
+  prepareAudioMock.mockResolvedValue({ audioPath: "", error: "" });
+  createLipSyncTaskMock.mockResolvedValue("lip-task-1");
 });
 
 describe("cancelFilm — 取消要撤到任务层，不能只改界面状态", () => {
@@ -489,6 +541,102 @@ describe("startFilm — 定稿首帧直用 + 秒制时长（ISSUE #5141 / #5139�
     expect(values.firstFrame).toBe("film_ff_uploaded.png");
     expect(values.frames).toBe(49);
     expect(values.duration).toBe(3.06);
+  });
+});
+
+describe("startFilm — 口型通道接线（ISSUE #6262）", () => {
+  it("有对白音轨 + 配了口型工作流 ⇒ 走口型任务，不再走工作流库视频任务", async () => {
+    lipSyncTemplateMock.mockReturnValue({ "1": { inputs: { audio: "{{audio}}" } } });
+    shouldUseLipSyncChannelMock.mockReturnValue(true);
+    filmRepo.findById
+      .mockResolvedValueOnce({
+        id: "f-lip",
+        projectId: "p-lip",
+        userId: "u1",
+        status: "GENERATING",
+      })
+      .mockResolvedValueOnce({
+        id: "f-lip",
+        projectId: "p-lip",
+        userId: "u1",
+        status: "GENERATING",
+      })
+      .mockResolvedValue({ id: "f-lip", projectId: "p-lip", userId: "u1", status: "CANCELLED" });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs-lip",
+        order: 0,
+        prompt: "对白镜头",
+        negative: null,
+        shotId: "shot-lip",
+        params: {
+          firstFrame: "/api/generated/frame.png",
+          frames: 49,
+          fps: 16,
+          ttsParams: { text: "对白" },
+          ttsWorkflowId: "wf-tts",
+          videoWorkflowId: "wf-v",
+        },
+      },
+    ]);
+    resolveFirstFrameMock.mockResolvedValue("frame-uploaded.png");
+    prepareAudioMock.mockResolvedValue({
+      audioPath: "/api/generated/voice.mp3",
+      error: "",
+    });
+
+    await startFilm("f-lip");
+
+    expect(prepareAudioMock).toHaveBeenCalledWith(
+      expect.objectContaining({ filmId: "f-lip", shotId: "fs-lip", userId: "u1" }),
+    );
+    expect(createLipSyncTaskMock).toHaveBeenCalledTimes(1);
+    expect(createLipSyncTaskMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audioRef: "/api/generated/voice.mp3",
+        imageName: "frame-uploaded.png",
+        projectId: "p-lip",
+        shotId: "shot-lip",
+      }),
+    );
+    expect(createRunTaskMock).not.toHaveBeenCalled();
+    expect(shotRepo.patchParams).toHaveBeenCalledWith(
+      "fs-lip",
+      expect.objectContaining({ videoVia: "lipSync" }),
+    );
+  });
+
+  it("有对白但没配口型工作流 ⇒ 回落图生视频，并把可见提示写进 params / 日志", async () => {
+    lipSyncTemplateMock.mockReturnValue(null);
+    shouldUseLipSyncChannelMock.mockReturnValue(false);
+    lipSyncFallbackNoticeMock.mockReturnValue("未配置口型工作流");
+    filmRepo.findById
+      .mockResolvedValueOnce({ id: "f-i2v", userId: "u1", status: "GENERATING" })
+      .mockResolvedValueOnce({ id: "f-i2v", userId: "u1", status: "GENERATING" })
+      .mockResolvedValue({ id: "f-i2v", userId: "u1", status: "CANCELLED" });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs-i2v",
+        order: 0,
+        prompt: "对白镜头",
+        negative: null,
+        params: {
+          audioPath: "/api/generated/voice.mp3",
+          firstFrame: "/api/generated/frame.png",
+          videoWorkflowId: "wf-v",
+        },
+      },
+    ]);
+    resolveFirstFrameMock.mockResolvedValue("frame-uploaded.png");
+
+    await startFilm("f-i2v");
+
+    expect(createLipSyncTaskMock).not.toHaveBeenCalled();
+    expect(createRunTaskMock).toHaveBeenCalledTimes(1);
+    expect(shotRepo.patchParams).toHaveBeenCalledWith(
+      "fs-i2v",
+      expect.objectContaining({ lipSyncNotice: "未配置口型工作流", videoVia: "i2v" }),
+    );
   });
 });
 

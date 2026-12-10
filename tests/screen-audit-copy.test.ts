@@ -7,7 +7,8 @@
  *    失效形态是「词表写坏了，工具静默返回 0 个候选」，比不报更坏。
  * ② **扫描**（临时目录）—— 命中禁用变体要给 `文件:行`；注释 / 测试 / Storybook、
  *    以及推荐词本身不能变成候选（误报会让读数没人看）。
- * ③ **验收**（真仓库）—— ISSUE 点名的「新建画布项目 / 新建创作」必须真的出现在读数里。
+ * ③ **验收**（真仓库）—— 词表仍把「新建画布项目 / 新建创作」收敛到「新建项目」；
+ *    真仓库禁用量当前为 0（#6350 已清），报告渲染用夹具覆盖。
  * ④ **接入**—— `pnpm design:audit` 的人读报告要把文案那一节带出来。
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -232,24 +233,32 @@ describe("扫描：禁用变体给候选，推荐词只计出现率", () => {
   });
 });
 
-describe("验收：ISSUE #6169 点名的同义变体在真仓库读数里被点名", () => {
-  it("「新建画布项目 / 新建创作」都落在「新建项目」这个概念下", () => {
+describe("验收：词表仍收敛「新建项目」，真仓库已清零（#6350）", () => {
+  it("「新建画布项目 / 新建创作」都落在「新建项目」这个概念下；真仓库候选为 0", () => {
     const result = copy.collectCopyCandidates({ root: REPO_ROOT });
     const row = result.concepts.find((concept) => concept.preferred === "新建项目");
     expect(row, "PRODUCT.md 词表里没有「新建项目」这一行").toBeTruthy();
     expect(row?.banned).toEqual(expect.arrayContaining(["新建画布项目", "新建创作"]));
-    const files = (row?.variantHits ?? []).map((hit) => hit.file);
-    expect(files).toContain("src/components/studio/HomePage.tsx");
-    expect(files).toContain("src/components/studio/WorksGallery.tsx");
+    /* #6350 已把真仓库里的禁用变体清零；这里钉住「词表仍在、命中已归零」两件事。 */
+    expect(result.candidates).toEqual([]);
   });
 
-  it("人读报告把两个变体都念出来，并声明「候选不是判决」", () => {
-    const result = copy.collectCopyCandidates({ root: REPO_ROOT });
-    const report = copy.renderCopyReport(result);
-    expect(report).toContain("候选不是判决");
-    expect(report).toContain("新建画布项目");
-    expect(report).toContain("新建创作");
-    expect(report).toContain("src/components/studio/HomePage.tsx:");
+  it("人读报告把两个变体都念出来，并声明「候选不是判决」（夹具）", () => {
+    withFixture(
+      {
+        "docs/PRODUCT.md": VOCAB,
+        "src/components/studio/HomePage.tsx": "export const a = <span>新建画布项目</span>;",
+        "src/components/studio/WorksGallery.tsx": "export const b = <span>新建创作</span>;",
+      },
+      (root) => {
+        const result = copy.collectCopyCandidates({ root });
+        const report = copy.renderCopyReport(result);
+        expect(report).toContain("候选不是判决");
+        expect(report).toContain("新建画布项目");
+        expect(report).toContain("新建创作");
+        expect(report).toContain("src/components/studio/HomePage.tsx:");
+      },
+    );
   });
 
   it("design:audit 的人读报告接入文案那一节（传第 4 参才出现）", () => {
@@ -270,7 +279,9 @@ describe("验收：ISSUE #6169 点名的同义变体在真仓库读数里被点�
     };
     const withCopy = audit.renderReport([], shared, { drift: [], missing: [] }, result);
     expect(withCopy).toContain("[screen-audit:copy]");
-    expect(withCopy).toContain("新建创作");
+    /* 真仓库已清零（#6350）：接入仍然在，读数落在「候选：无」。 */
+    expect(withCopy).toContain("禁用变体命中 0 处");
+    expect(withCopy).toContain("候选：无");
     const withoutCopy = audit.renderReport([], shared, { drift: [], missing: [] });
     expect(withoutCopy).not.toContain("[screen-audit:copy]");
   });

@@ -9,7 +9,6 @@ import { corsHeadersFor } from "~/lib/shell/splash-origin";
  * 还要探 schema：`SELECT 1` 在库文件 0 字节时照样成功（`drizzle-kit push` 无 TTY 静默失败，
  * 见 scripts/db/db-push.mjs），会漏报「表没建」整档（规范 §9.2 第 3 条）——表没建 = 503 + `db: empty`。
  */
-export const dynamic = "force-dynamic";
 
 /**
  * 数据库没就绪时给用户看的一句可行动的话：先说自己会好（桌包首启正是零表形态，把

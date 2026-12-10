@@ -1,12 +1,16 @@
 "use client";
 
-/* ── 标题行「主应用 ↔ ComfyUI 网页」切换的业务逻辑（第②层，规范 17 §17.2）──
- * 诉求（ISSUE #6294）：最顶部的标题栏加一枚切换按钮，在「ComfyUI 日志界面」
- * （主应用里的 ComfyUI 视图）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间来回
- * 切，不必再为看网页多占一个临时页签。
+/* ── 侧栏「ComfyUI」页内部「日志界面 ↔ 网页界面」切换的业务逻辑（第②层，规范 17 §17.2）──
+ * 诉求（ISSUE #6294）：在侧栏选中 ComfyUI 后，于界面标题右侧加一枚切换按钮，在
+ * 「ComfyUI 日志界面」（主应用里的 ComfyUI 视图）与「ComfyUI 网页界面」（内嵌 iframe
+ * 页签）之间来回切，不必再为看网页多占一个临时页签。
  *
- * 三条判断都在这里，视图（`TitleBarShellSwitch`）只渲染：
- *   ① 壳形态（浏览器里没有这条标题行）；
+ * 落点修正（本轮）：此前这枚住在窗口标题行、对所有视图恒显；现按诉求收窄到「只在
+ * 顶栏标题右侧、ComfyUI 视图」出现。视图维度由装配层（`TopBar` 的
+ * `active === "comfyui"` 条件渲染）决定挂不挂，本 hook 只判壳形态与切换行为。
+ *
+ * 三条判断都在这里，视图（`ComfyuiViewSwitch`）只渲染：
+ *   ① 这一颗在不在（桌面壳；浏览器形态没有内嵌页签可切）；
  *   ② 这一按去哪个去处（永远与当前档相反）；
  *   ③ 去 ComfyUI 网页那一路：页已开 ⇒ 直接切；没开且后端在跑 ⇒ 当场开页签
  *      （复用 `openComfyAtUrl`，与「打开查看」同一份页签参数，同 id 只刷新、
@@ -25,31 +29,31 @@ import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 import {
   COMFYUI_SHELL_TAB_ID,
   comfyShellSwitchAction,
-  shouldShowTitleBarShellSwitch,
-  titleBarShellSlot,
-  titleBarShellSwitchLabel,
-  titleBarShellSwitchTarget,
-  type TitleBarShellSwitchSlot,
-} from "~/lib/shell/title-bar-derive";
+  comfyuiViewSwitchLabel,
+  comfyuiViewSwitchSlot,
+  comfyuiViewSwitchTarget,
+  shouldShowComfyuiViewSwitch,
+  type ComfyuiViewSwitchSlot,
+} from "~/lib/shell/comfyui-view-switch";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { useTRPC } from "~/trpc/react";
 
-export type TitleBarShellSwitchController = {
+export type ComfyuiViewSwitchController = {
   /** 当前停在哪一档（`main` = 主应用里的 ComfyUI 日志界面）。 */
-  activeSlot: TitleBarShellSwitchSlot;
+  activeSlot: ComfyuiViewSwitchSlot;
   /** 正在开页签（探内嵌 → 开页签），期间按钮转 pending。 */
   busy: boolean;
   /** 这一颗现在点不点得动：去网页但后端不在跑时禁用（不是「按了才报错」）。 */
   disabled: boolean;
-  /** 按下去会去哪一句（停在主应用时是「打开 ComfyUI 网页」）。 */
+  /** 按下去会去哪一句（停在日志界面时是「打开 ComfyUI 网页」）。 */
   label: string;
-  /** 切到另一个去处（去 ComfyUI 网页 / 回主应用）。 */
+  /** 切到另一个去处（去 ComfyUI 网页 / 回日志界面）。 */
   switchTo: () => void;
-  /** 这一颗在不在：只在桌面壳里。 */
+  /** 这一颗在不在：桌面壳（视图维度由 `TopBar` 的条件渲染决定）。 */
   visible: boolean;
 };
 
-export function useTitleBarShellSwitch(): TitleBarShellSwitchController {
+export function useComfyuiViewSwitch(): ComfyuiViewSwitchController {
   const trpc = useTRPC();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -68,12 +72,12 @@ export function useTitleBarShellSwitch(): TitleBarShellSwitchController {
   );
 
   const comfyTabOpen = tabs.some((tab) => tab.id === COMFYUI_SHELL_TAB_ID);
-  const activeSlot = titleBarShellSlot(activeTabId);
-  const target = titleBarShellSwitchTarget(activeSlot);
+  const activeSlot = comfyuiViewSwitchSlot(activeTabId);
+  const target = comfyuiViewSwitchTarget(activeSlot);
   /* 没拿到快照（`pending` / 没挂 Provider 的渲染路径）一律按「不可达」处理：
    * 本组件只在桌面壳里渲染，而那条路径上 Provider 一定在。 */
   const reachable = statusQuery.data?.up === true;
-  /* 去网页那一路才依赖后端；回主应用与本机后端无关，永远点得动。 */
+  /* 去网页那一路才依赖后端；回日志界面与本机后端无关，永远点得动。 */
   const disabled = busy || (target === "comfyui" && !comfyTabOpen && !reachable);
 
   const switchTo = useCallback(() => {
@@ -97,7 +101,8 @@ export function useTitleBarShellSwitch(): TitleBarShellSwitchController {
           reachable: fresh.data?.up === true && base !== "",
         });
         if (action === "unavailable" || base === "") {
-          toast.error("ComfyUI 未在运行 —— 先到侧栏「ComfyUI」页点「启动 ComfyUI」");
+          /* 这一颗只在 ComfyUI 视图里出现，用户已经在这页 —— 直接指本页的启动按钮。 */
+          toast.error("ComfyUI 未在运行 —— 先点本页的「启动 ComfyUI」");
           return;
         }
         /* 与 ComfyUI 视图的「打开查看」同一份页签参数（#5053）：同 id 只刷新，
@@ -112,7 +117,7 @@ export function useTitleBarShellSwitch(): TitleBarShellSwitchController {
         }
       } catch {
         /* 打开是**用户点的这一下**的事：失败已经有可见出口（提示条 + 页签内说明），
-         * 这里不再往外抛，免得把标题行的渲染打挂。 */
+         * 这里不再往外抛，免得把顶栏的渲染打挂。 */
         toast.error("打开 ComfyUI 网页失败");
       } finally {
         setBusy(false);
@@ -124,8 +129,8 @@ export function useTitleBarShellSwitch(): TitleBarShellSwitchController {
     activeSlot,
     busy,
     disabled,
-    label: titleBarShellSwitchLabel(target),
+    label: comfyuiViewSwitchLabel(target),
     switchTo,
-    visible: shouldShowTitleBarShellSwitch({ desktop: isDesktopShell() }),
+    visible: shouldShowComfyuiViewSwitch({ desktop: isDesktopShell() }),
   };
 }

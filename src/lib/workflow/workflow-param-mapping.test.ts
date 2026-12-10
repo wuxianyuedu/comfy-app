@@ -1047,6 +1047,42 @@ describe("applyParamMapping — 尺寸各项各自取值", () => {
     ]);
     expect(read("9::widget::text")).toEqual([{ nodeId: "9", name: "text", value: "一只猫" }]);
   });
+
+  it("显式 COMBO 的比例口候选缺失：不发短标签，blocked 如实点名（拦下入队）", () => {
+    const io: WorkflowIOMap = {
+      "19::widget::aspect_ratio": pin("19", "aspect_ratio", { type: "COMBO" }),
+    };
+    const entries = buildParamEntries(io, { mode: "T2I" });
+    const { inputs, unmatched, blocked } = applyParamMapping({
+      io,
+      entries,
+      mapping: { manualByMode: { T2I: { "size-aspect": "19::widget::aspect_ratio" } } },
+      values: { size: "1024x1024" },
+      mode: "T2I",
+    });
+    /* object_info 富化 + 两层缓存都没有 → 候选表拿不到。猜短标签（"1:1"）必被
+     *  comfy-cli 对照校验拒收 —— 不写值，交给调用方拦下入队。 */
+    expect(inputs.find((item) => item.name === "aspect_ratio")).toBeUndefined();
+    expect(blocked).toEqual([{ nodeId: "19", name: "aspect_ratio" }]);
+    /* blocked ≠ unmatched：有落点、派不出值，不是「没连线」。 */
+    expect(unmatched).toContain("size-aspect");
+  });
+
+  it("自由文本口的旧连线不误伤：没有 COMBO 类型事实时照旧派短标签", () => {
+    const io: WorkflowIOMap = {
+      "19::widget::ratio_text": pin("19", "ratio_text", { defaultValue: "1:1" }),
+    };
+    const entries = buildParamEntries(io, { mode: "T2I" });
+    const { inputs, blocked } = applyParamMapping({
+      io,
+      entries,
+      mapping: { manualByMode: { T2I: { "size-aspect": "19::widget::ratio_text" } } },
+      values: { size: "1024x1024" },
+      mode: "T2I",
+    });
+    expect(inputs.find((item) => item.name === "ratio_text")?.value).toBe("1:1");
+    expect(blocked).toEqual([]);
+  });
 });
 
 describe("buildParamEntries — 按「该模式生效的契约」列口（contractIds）", () => {

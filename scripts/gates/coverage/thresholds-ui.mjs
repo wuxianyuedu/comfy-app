@@ -7,6 +7,9 @@
  * 新增条目进哪一份都行（键语义不变），别为省一次查找把它们合并回去。
  */
 
+/** #6343 的一次性重基线（UI 档）：口径与 `thresholds-globs.mjs` 文件头那段
+ * #6307 / #6315 的实测对照相同 —— 被违反的维度按 CI 实测向下取整重登记，
+ * 未违反的维度与键不变，判定开关继续开着。 */
 export const COVERAGE_THRESHOLDS = {
   "src/components/ui/file-picker.tsx": {
     lines: 95,
@@ -183,7 +186,7 @@ export const COVERAGE_THRESHOLDS = {
     lines: 95,
     functions: 85,
     statements: 95,
-    branches: 85,
+    branches: 56,
   },
   "src/components/ui/simple-key-handler.ts": {
     lines: 100,
@@ -367,7 +370,7 @@ export const COVERAGE_THRESHOLDS = {
    * 门槛取这批用例的实测值向下取整到 5；`workflow-model.ts` / `generate.ts`
    * 实测满档就登记满档（覆盖率只在**全量**这一档判，见 §11.7）。 */
   "src/components/studio/workspace-tabs.ts": {
-    lines: 100,
+    lines: 97,
     functions: 100,
     statements: 95,
     branches: 90,

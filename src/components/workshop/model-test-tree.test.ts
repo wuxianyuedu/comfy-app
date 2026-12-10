@@ -5,6 +5,8 @@ import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 
 import {
   buildModelTree,
+  buildPinnedModelGroups,
+  buildPinnedTree,
   filterModelTreeEntries,
   modelNameListFromStorage,
   modelTreeCountOf,
@@ -313,6 +315,41 @@ describe("搜索 / 收藏 / 最近使用（#5717）", () => {
       "d",
       "e",
     ]);
+  });
+
+  it("置顶两块互斥：收藏优先、最近使用去重；「模型」页签吃完整条目（#6361 / #6440）", () => {
+    const groups = buildPinnedModelGroups({
+      entries,
+      favorites: ["agnes"],
+      recent: ["agnes", "z-image", "agnes"],
+    });
+    expect(groups.favorites.entries.map((entry) => entry.modelName)).toEqual(["agnes"]);
+    /* 收藏过的不再重复进最近使用。 */
+    expect(groups.recent.entries.map((entry) => entry.modelName)).toEqual(["z-image"]);
+    /* 不再产出「其余」那块：模型页签列全部条目。摘除是按条目算的，没算「摘完
+     * 这个用途还剩什么」—— 一个用途全部条目都在最近使用时整组会静默消失。 */
+    expect("rest" in groups).toBe(false);
+    expect(groups.favorites.key).toBe("pin:favorites");
+    expect(groups.recent.label).toBe("最近使用");
+  });
+
+  it("置顶页签的树跟着当前布局走，空组不造空壳（#6361）", () => {
+    const groups = buildPinnedModelGroups({
+      entries,
+      favorites: [],
+      recent: ["z-image"],
+    });
+    const kindTree = buildPinnedTree("kind", groups.recent);
+    expect(kindTree).toHaveLength(1);
+    expect(kindTree[0]?.key).toBe("pin:recent");
+    expect(kindTree[0]?.children.map((node) => node.label)).toEqual(["图片"]);
+
+    /* 换成按来源布局时同一份条目按来源摆，不会切页签就变回按用途。 */
+    const sourceTree = buildPinnedTree("source", groups.recent);
+    expect(sourceTree[0]?.children.map((node) => node.label)).toEqual(["磁盘"]);
+
+    /* 空组 → 空树（由调用方给空态文案）。 */
+    expect(buildPinnedTree("kind", groups.favorites)).toEqual([]);
   });
 
   it("本地存储清单：坏 JSON / 非字符串项安全丢弃", () => {

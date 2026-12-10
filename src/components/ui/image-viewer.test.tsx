@@ -332,6 +332,12 @@ describe("ViewableImage", () => {
     expect(view.getByText("缩略图")).not.toBeNull();
   });
 
+  it("图片加载失败后，可访问名包含可见的兜底文字（label in name，#6371）", () => {
+    const view = render(<ViewableImage alt="结果图" src={SRC} />);
+    fireEvent.error(view.baseElement.querySelector("img")!);
+    expect(view.getByRole("button", { name: "查看大图：结果图（图片不可用）" })).toBeTruthy();
+  });
+
   it("没有 src 时整块不渲染", () => {
     const view = render(<ViewableImage alt="x" src={null} />);
     expect(view.container.innerHTML).toBe("");

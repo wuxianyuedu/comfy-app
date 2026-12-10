@@ -306,6 +306,9 @@
   同步上去的行不再列出（新项目由「首次推送成功」事件带回列表）。
   项目**删除**有两个入口：「所有项目」屏的逐卡删除，与项目页左侧列表底部的
   「删除项目」（确认后本地与服务端一并删、该项目页签关闭回落首页）。
+  项目**新建**入口只在「所有项目」屏与首页（#6390：侧栏「项目」分组里那条重复
+  入口已撤）；「所有项目」屏的按钮与空态文案都叫「新建」、说明句不再把项目说成
+  「画布项目」（项目里同时装画布、工坊内容、素材与成片）。
 - 行为与验收：本地 store 是交互真值、服务端是持久真值；
   项目 id 客户端生成、服务端 upsert 不重发 id。
 - 删除级联（#4737）：删项目 = 删掉它在库与盘上的全部痕迹——production
@@ -1036,6 +1039,39 @@
   `src/components/studio/workflow-library/WorkflowListItem.tsx`、
   `src/components/studio/workflow-library/WorkflowLibraryList.tsx`
 
+#### FR-WF-27 工作流历史版本与还原（ISSUE #6355）
+
+- 状态：已上线（ISSUE #6355）。
+- 需求：磁盘工作流点「同步」= 用磁盘最新内容**单向覆盖**库里的那一份（在线工作流
+  「从 JSON 更新」同理），覆盖之后上一版没有任何地方留着 —— 用户在 ComfyUI 里改坏了
+  文件、或同步完才发现新版本跑不通时没有回头路。要求：覆盖前自动留底，并且能还原回
+  之前的版本。
+- 行为与验收：
+  1. **覆盖前留一份**：`workflow.resync` 与 `workflow.updateFromJson` 在写库之前把
+     「即将被顶掉的那一版」存进 `workflowTemplateVersion`（RAW 原件逐字 + `positions`
+     + `paramMap` + `workflowIO` + `sourceChecksum` + `sourceMtime` + `taskType`），
+     `reason` 记下是哪个动作顶掉它的（`resync` / `update-json` / `restore`）；
+     快照与主表写入在**同一个事务**里，不留「新版进去了、旧版没留住」的半态。
+     没有 RAW 原件的行不留快照（顶掉它不丢任何东西，也不占上限名额）。
+  2. **上限与裁剪**：每条工作流最多 20 份（`WORKFLOW_VERSION_LIMIT`），**写入时**裁剪，
+     库体积不随使用时长膨胀。
+  3. **详情「历史版本」页签**：逐条列出「同步前的版本 · N 个节点 · 3 小时前」，给「还原」
+     与「删掉这一版」两个动作；没有历史版本时给空态说明「什么动作会产生版本」，
+     不笼统说「没有」。
+  4. **还原 = 整行还回去**：RAW、布局坐标、对外参数连线、对外 IO 编辑、校验和与 mtime
+     一并回填（只回 RAW 会让连线指向已不存在的端口，也会让界面挂一个假的「磁盘有更新」
+     标记）；还原**之前**先把当前版存成一份 `reason=restore` 的快照，所以还原本身可撤销。
+  5. **边界**：删历史版本不动工作流本身；删工作流带着它的历史一起走（FK cascade）；
+     版本读 / 还原 / 删除按 `userId` 鉴权，别人的版本读不到也还不了。
+- 落点：`src/server/db/schema-workflow.ts`（`workflowTemplateVersion`）、
+  `drizzle/0021_workflow_template_version.sql`、
+  `src/lib/core/repository-workflow-template-version.ts`（快照 / 裁剪 / 清单）、
+  `src/lib/workflow/workflow-version.ts`（词表 / 上限 / 摘要纯逻辑）、
+  `src/server/api/routers/workflow-mutations.ts`（两处覆盖前快照）、
+  `src/server/api/routers/workflow-versions.ts`（`versions` / `restoreVersion` /
+  `deleteVersion`）、`src/components/studio/workflow-library/hooks/use-workflow-versions.ts`、
+  `src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx`
+
 #### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
 
 - 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
@@ -1517,18 +1553,19 @@
   运行中状态区另起一行显示当前实例的**启动命令行原文**（解释器 + main.py +
   参数），用于判断实例归属与排查端口占用；端口-only 且进程表定位不到时如实
   显示「未知」，不编造（#5647）。
-  **标题行的主应用 ↔ ComfyUI 网页切换（#6294）**：桌面壳顶部标题栏左侧常驻一枚
-  切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌 iframe
-  页签）之间一键来回，不必为看网页另外占一个临时页签。按钮文案说的是**按下去会
-  去哪**（停在日志页上是「打开 ComfyUI 网页」，停在网页上是「返回主应用」）；页
-  还没开过时这一按会当场把页签开出来（与「打开查看」同一份页签参数、同 id 不叠
-  重复页签），后端未运行则该按钮禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态
-  没有这条标题栏，按钮不渲染。
-- 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
-  `src/components/studio/TitleBarShellSwitch.tsx`（切换按钮）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）、
-  `src/components/studio/logs/RuntimeLogBox.tsx`、
-  `src/lib/comfyui/client.ts`（`freeComfyMemory`）
+   **ComfyUI 视图内的日志界面 ↔ 网页界面切换（#6294）**：在顶栏「ComfyUI」标题
+   右侧放一枚切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌
+   iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。这一枚只在侧栏选中
+   ComfyUI 这一视图时出现（不是所有界面都显示），ComfyUI 网页页签也不再进侧栏
+   「临时页签」组。按钮文案说的是**按下去会去哪**（停在日志页上是「打开 ComfyUI
+   网页」，停在网页上是「返回 ComfyUI 界面」）；页还没开过时这一按会当场把页签开
+   出来（与「打开查看」同一份页签参数、同 id 不叠重复页签），后端未运行则该按钮
+   禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态没有内嵌页签可切，按钮不渲染。
+ - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
+   `src/components/studio/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
+   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）、
+   `src/components/studio/logs/RuntimeLogBox.tsx`、
+   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
 
 #### FR-CU-02 就绪探测与 ensure
 
@@ -1570,22 +1607,25 @@
   与建议可读（指向指南第 4 点），不静默失败。
 - 落点：`docs/guide-executor-host.md`、设置「创作后端」分区
 
-#### FR-CU-06 标题行主应用 ↔ ComfyUI 网页切换
+#### FR-CU-06 ComfyUI 视图内日志界面 ↔ 网页界面切换
 
-- 状态：已上线
-- 需求（#6294）：桌面壳顶部标题栏左侧常驻一枚切换按钮，在「ComfyUI 日志界面」
-  （主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间
-  一键来回，不必为看网页另外占一个临时页签。
-- 行为与验收：按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
-  网页」，停在网页上是「返回主应用」；按钮永远指向另一个去处，不存在按了原地
-  不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
+- 状态：已上线（落点修正：从窗口标题行移到顶栏标题右侧、收窄到只在 ComfyUI 视图）
+- 需求（#6294）：在侧栏选中 ComfyUI 后，于顶栏「ComfyUI」标题右侧放一枚切换按钮，
+  在「ComfyUI 日志界面」（主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌
+  iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。
+- 行为与验收：这一枚只在侧栏选中 ComfyUI 这一视图时出现（不是所有界面都显示），
+  ComfyUI 网页页签也不再进侧栏「临时页签」组 —— 日志界面与网页界面都收在 ComfyUI
+  视图内部来回切。按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
+  网页」，停在网页上是「返回 ComfyUI 界面」；按钮永远指向另一个去处，不存在按了
+  原地不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
   开过时当场开页签（与「打开查看」同一份页签参数，同 id 只刷新、不叠重复页签）。
   后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
-  后端在不在跑不影响「返回主应用」这一档。浏览器 / dev 形态没有这条标题栏，
-  按钮不渲染。按钮带 `data-no-drag`，落在标题行拖拽区里也点得动。
-- 落点：`src/components/studio/TitleBarShellSwitch.tsx`（按钮）、
-  `src/components/studio/hooks/use-title-bar-shell-switch.ts`（取数与动作）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）
+  后端在不在跑不影响「返回 ComfyUI 界面」这一档。浏览器 / dev 形态没有内嵌页签可切，
+  按钮不渲染。
+- 落点：`src/components/studio/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
+  `active === "comfyui"` 条件挂载）、
+  `src/components/studio/hooks/use-comfyui-view-switch.ts`（取数与动作）、
+  `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）
 
 ---
 
@@ -1829,9 +1869,12 @@
   库内补完映射后切回本页时自动重取工作流清单，候选无需刷新页面即可恢复。
   点叶子一次回填用途 / 模式 / 模型三态，树的分组节点保留「N 模型」与「N 生成中」
   读数。搜索 / 收藏 / 最近使用（#5717）：树上方即时搜索模型名 / 来源（中英文）/
-  用途，命中路径自动展开；当前选中模型可一键收藏，收藏与最近使用各成**置顶
-  分组**（收藏优先、互不重复），最近使用按真实选择更新并可一键清除；两者
-  本地持久化，不改候选协议。
+  用途，命中路径自动展开（搜索始终落在完整树上，与当前页签无关）；当前选中模型
+  可一键收藏；最近使用按真实选择更新，收藏与最近使用**各有独立页签**
+  （#6361：「模型 / 最近使用 / 收藏」，见左栏顶部三枚 chip，页签带模型数），
+  两块条目**互斥**且不再出现在完整树里 —— 同一模型在页面上只有一个入口；
+  最近使用页签内可一键清除，空页签给各自的引导文案；三块偏好（页签 / 布局 /
+  最近使用与收藏清单）均本地持久化，不改候选协议。
   读数。计数按语义分开（#5712）：用途 / 模式 / 模型组数**不同模型名**——同一
   模型的磁盘 / 官方 / 云端来源副本只算一个模型；来源组数来源变体（磁盘 / 官方 /
   云端 = 去重后的工作流数，远端 / 本地 = 去重后的模型数），行上带「模型 / 工作流」
@@ -2078,11 +2121,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十二个设置分区
+#### FR-ST-01 十三个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十二分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志。
+- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
+  object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2222,6 +2266,26 @@
   不为了「扁平」牺牲可辨识性；⑤ 不改主题预设与全局圆角 / 颜色 token。
 - 落点：`src/components/ui/settings-card.tsx`、
   `src/app/(main)/settings/components/LlmLocalSection.tsx`
+
+#### FR-ST-09 object_info 缓存查看（#6427）
+
+- 状态：已上线
+- 需求：设置页「诊断」组提供只读的 object_info 缓存查看：把编译期基线、本机
+  快照、运行时内存三层缓存的统计与来源展示出来，供排查 COMBO 候选缺失 / 短标签
+  派值 / 校验拦下入队。
+- 行为与验收：① 概览展示三层各自的类数、基线播种的 ComfyUI 版本与生成时间、
+  本机快照最近刷新时间、内存全量/按类缓存命中与负缓存状态；② 类清单按类名与
+  python 模块搜索，每行标出生效来源（编译基线 / 本机快照，判据与合并时 `at`
+  大者胜一致）、候选字段数与最近确认时间；③ 点开某类才按类读取完整 def 并用
+  JSON 查看器展开，首屏不下发全量 object_info（实测 ~4.7 MB）；④ 缓存读取失败
+  给用户可见的错误与重试，不静默；⑤ 基线入库 JSON 只保留消费方读取的 def 字段
+  （input / input_order / python_module / name），并带播种版本 meta；同步脚本合并
+  本机快照时对同名类候选的实质变化给出冲突提示，不静默覆盖。
+- 落点：`src/lib/comfyui/object-info-disk-cache.ts`（只读 accessor）、
+  `src/lib/comfyui/raw.ts`（内存缓存状态）、
+  `src/server/api/routers/setting.ts`（只读 procedure）、
+  `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
+  `tools/scripts/object-info-baseline-sync.mjs`
 
 ---
 
@@ -2486,17 +2550,22 @@
 
 #### FR-QA-05 生视频质量口径
 
-- 状态：质检判据 / 返修队列 / 生视频后独立审批停点已上线（ISSUE #5504）；片段级人审能否掉一条仍未实现。
+- 状态：质检判据 / 返修队列 / 生视频后独立审批停点已上线（ISSUE #5504）；片段级人审能否掉一条仍未实现；口型通道与「口型与对白」质检项已接入（ISSUE #6262）。
 - 返修出口与 FR-QA-10 硬一致性门禁共用（`src/lib/workshop/qc-report.ts` 的 `groupQcReports`）。
-- 需求：片段首帧即关键帧、时长与分镜一致、片段级可重试可审批。
+- 需求：片段首帧即关键帧、时长与分镜一致、片段级可重试可审批；有对白的镜头嘴部运动由对白音轨驱动，而不是后期贴音。
 - 行为与验收：① 首帧确实是 `Shot.imageUrl`（是图生视频，不是文生视频另起一张）；
   ② `clipStatus` 有终态、失败可单独重跑；③ 片段时长与分镜设定一致（差一个数量级 = 参数没传进工作流）；
   ④ 合成前所有镜头 `clipUrl` 非空；⑤ 片段级审批（人能否掉一条片段）⇒ 当前未实现；
-  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差）按阈值判，
+  ⑥ 可量化质检项（首帧一致 / 身份相似度 / 闪烁 / 肢体畸变 / 运动符合度 / 时长偏差 / 口型与对白）按阈值判，
   外部评测读数写入 `Shot.videoQC`，本仓只收口阈值、不做视频解码或模型推理；
   ⑦ 缺读数落「没量到」——既不冒充通过、也不判失败，给人补评测的可见出口；
   ⑧ 失败项进返修队列并阻断「去合成」，只有达标（没量到不阻断）才放行；
-  ⑨ 生视频后有独立停点（`render_videos`→`video`），与成片合成（`render_film`→`render`）分开。
+  ⑨ 生视频后有独立停点（`render_videos`→`video`），与成片合成（`render_film`→`render`）分开；
+  ⑩ **口型通道**：镜头有 `audioUrl` 且配置了 `lipSyncWorkflow` 时，工坊 MCP 与自主 run 的逐镜
+  生成都走口型通道（`Shot.videoVia=lipSync`，任务可追到 `{{audio}}` 音频）；缺对白或未配工作流
+  回落图生视频，并在 `Shot.lipSyncNotice` / 影片日志里给出可见提示，不阻断后续阶段。
+  逐镜可用 `useLipSync:false` 单独关掉；「口型与对白」只在带对白的镜头上要求读数，
+  缺评测分落「没量到」。
 
 #### FR-QA-06 合成质量口径
 

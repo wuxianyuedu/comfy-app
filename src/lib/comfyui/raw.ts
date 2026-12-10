@@ -390,6 +390,37 @@ const _objectInfoClassCache = new Map<string, { at: number; def: ObjectInfoClass
 const _objectInfoClassFailedAt = new Map<string, number>();
 const _objectInfoClassInflight = new Map<string, Promise<ObjectInfoClassDef | null>>();
 
+/** 运行时内存缓存的只读状态（设置页「object_info 缓存」分区用）。
+ *  只报统计，不下发完整对象（全量 ~4.7 MB）；时间戳为 0 表示该层从未命中。 */
+export function getObjectInfoMemoryCacheStatus(): {
+  full: { ageMs: number; at: number; cached: boolean; classCount: number };
+  inflight: boolean;
+  negativeCache: { active: boolean; failedAt: number };
+  perClass: { count: number; newestAt: number; oldestAt: number };
+} {
+  const now = Date.now();
+  const full = _objectInfoCache;
+  const classTimes = [..._objectInfoClassCache.values()].map((e) => e.at);
+  return {
+    full: {
+      cached: full !== null,
+      at: full?.at ?? 0,
+      classCount: full ? Object.keys(full.data).length : 0,
+      ageMs: full ? now - full.at : 0,
+    },
+    perClass: {
+      count: _objectInfoClassCache.size,
+      oldestAt: classTimes.length ? Math.min(...classTimes) : 0,
+      newestAt: classTimes.length ? Math.max(...classTimes) : 0,
+    },
+    negativeCache: {
+      active: _objectInfoFailedAt > 0 && now - _objectInfoFailedAt < 30_000,
+      failedAt: _objectInfoFailedAt,
+    },
+    inflight: _objectInfoInflight !== null,
+  };
+}
+
 export function fetchObjectInfoClass(classType: string): Promise<ObjectInfoClassDef | null> {
   if (classType === "") {
     return Promise.resolve(null);
@@ -426,8 +457,22 @@ async function fetchObjectInfoClassOnce(classType: string): Promise<ObjectInfoCl
       _objectInfoClassFailedAt.set(classType, Date.now());
       return null;
     }
-    /* SAFETY: 类型断言已复核 —— 外层只校验「是对象」，内部字段由读取点按形态兜底。 */
-    const def = parsed.data as ObjectInfoClassDef;
+    /* 按类端点与全量同形状：返回的是「类名 → 类定义」**信封**
+     * （实测 `/api/object_info/KSampler` → `{"KSampler": {...}}`）。这里解出
+     * 裸定义再入缓存 —— 此前把整个信封当类定义存，下游 `oi[classType].input`
+     * 永远取不到，按类路径的 COMBO 候选静默解析失败（表现为派值落成短标签、
+     * 被 comfy-cli 校验拒收）。 */
+    const envelope = isPlainRecord(parsed.data) ? parsed.data : undefined;
+    const rawDef = envelope?.[classType];
+    if (!isPlainRecord(rawDef)) {
+      _objectInfoClassFailedAt.set(classType, Date.now());
+      return null;
+    }
+    /* 未知对象 → 类定义：逐键拷贝（开放形状），不用 `as` —— 严格档禁不安全断言。 */
+    const def: ObjectInfoClassDef = {};
+    for (const [key, item] of Object.entries(rawDef)) {
+      def[key] = item;
+    }
     _objectInfoClassCache.set(classType, { at: Date.now(), def });
     return def;
   } catch {

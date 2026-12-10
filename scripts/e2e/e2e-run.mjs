@@ -79,6 +79,7 @@ import {
 } from "../../e2e/support/preflight-ports.mjs";
 import { resolveFakeComfyuiPort } from "../../e2e/support/fake-comfyui-endpoint.mjs";
 import { reclaimOwnAppPort, reclaimOwnFakePort } from "../../e2e/support/reclaim-ports.mjs";
+import { prepareE2EDatabase } from "../../e2e/support/e2e-database.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 import {
   checkPythonReady,
@@ -110,6 +111,10 @@ export const E2E_DIR = "e2e";
  *   SchemaVerdict
  */
 
+/** 预检收集器的默认环境（空环境；`ProcessEnv` 在本仓类型面要求 NODE_ENV 键）。 */
+/** @type {NodeJS.ProcessEnv} */
+const EMPTY_PREFLIGHT_ENV = { NODE_ENV: "test" };
+
 /**
  * 起 Playwright 之前的**三条短路判据**，各交一句「要么说话、要么拦下」（ISSUE #1998）。
  *
@@ -138,7 +143,7 @@ export const E2E_DIR = "e2e";
  * }}
  */
 export function makePreflightCollectors({
-  env = /** @type {NodeJS.ProcessEnv} */ ({}),
+  env = EMPTY_PREFLIGHT_ENV,
   cwd,
   schema = checkSchemaBeforeRun,
   python = checkPythonReady,
@@ -459,7 +464,11 @@ async function main(argv) {
       reason: exit.reason,
     });
   }
-  const extra = argv.filter((a) => a !== "--dry-run");
+  /* oneshot-e2e 的 spec 输入（ISSUE #6381）：经环境变量传、不拼 shell 字符串；
+   * 它按**位置参数**透传给 Playwright（与本地 `pnpm test:e2e e2e/x.spec.ts` 同义），
+   * 因此 `planRun` 不用特判，`isWholeTrackRun` 也会把它判成「子集、不记账」。 */
+  const envSpec = String(process.env.COMFY_E2E_SPEC ?? "").trim();
+  const extra = [...argv.filter((a) => a !== "--dry-run"), ...(envSpec === "" ? [] : [envSpec])];
   const run = planRun(extra);
   if (dryRun) {
     process.stdout.write(`[e2e-run] ${run.label} → playwright ${run.args.join(" ")}\n`);
@@ -549,6 +558,15 @@ async function main(argv) {
       );
     }
   }
+  /* E2E 专用空库（ISSUE #6386）：开发库里的暂停状态 / 上一跑残留的 QUEUED 任务
+   * 会让主链路排在它们后面、60s 内到不了终态。空库同时隔离这两层，也不碰开发者的
+   * 真实队列；schema 由下面的空库预检建齐。 */
+  const e2eDatabaseUrl = prepareE2EDatabase(ROOT);
+  env.DATABASE_URL = e2eDatabaseUrl;
+  process.env.DATABASE_URL = e2eDatabaseUrl;
+  process.stdout.write(
+    `[e2e-run] 数据库：E2E 专用空库（${e2eDatabaseUrl}）—— 不使用开发库的暂停 / 队列状态\n`,
+  );
   env[E2E_PREFLIGHT_ENV_KEY] = encodePreflight(preflight);
   /* webServer 起 `pnpm dev|start`，而平台节点（服务账号会话）的 PATH 里没有 pnpm
    * （ISSUE #2281）。把**这一步解析出来的**可执行文件交给配置 —— 配置那边只读这一个

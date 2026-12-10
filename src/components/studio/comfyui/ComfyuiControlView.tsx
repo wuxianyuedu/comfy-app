@@ -109,7 +109,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
         <Hint label="立刻再问一次本机后端的状态">
           <Button
             aria-label="刷新 ComfyUI 状态"
-            className="border-border text-ink-faint hover:text-ink-bright h-auto gap-1.5 rounded-lg px-3 py-1.5"
+            className="border-border text-ink-faint hover:text-ink-bright gap-1.5 rounded-lg px-3"
             onClick={() => {
               void c.refreshStatus();
             }}
@@ -228,7 +228,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
                 <DropdownMenuTrigger
                   render={
                     <Button
-                      className="border-border text-ink-muted hover:text-ink-strong h-auto rounded-lg px-3 py-1.5"
+                      className="border-border text-ink-muted hover:text-ink-strong rounded-lg px-3"
                       disabled={busy || c.freeing || !running}
                       size="xs"
                       variant="outline"
@@ -277,7 +277,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
               可能原因：ComfyUI 未启动、路径/端口配置不正确，或本机服务暂时不可达。
             </p>
             <Button
-              className="border-danger/30 text-danger-strong hover:bg-danger-soft mt-2 h-auto gap-1 rounded-lg px-2.5 py-1"
+              className="border-danger/30 text-danger-strong hover:bg-danger-soft mt-2 gap-1 rounded-lg px-2.5"
               onClick={() => {
                 void c.retryLastAction();
               }}
@@ -295,7 +295,7 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
           <div className="border-warning/40 bg-warning/10 mb-3 rounded-lg border px-3 py-2">
             <p className="text-warning-strong text-xs leading-relaxed">{configHint}</p>
             <Button
-              className="border-warning/40 text-warning-strong hover:bg-warning/10 mt-2 h-auto gap-1 rounded-lg px-2.5 py-1"
+              className="border-warning/40 text-warning-strong hover:bg-warning/10 mt-2 gap-1 rounded-lg px-2.5"
               onClick={() => {
                 emitAppEvent("workspace:navigate", {
                   view: "settings",

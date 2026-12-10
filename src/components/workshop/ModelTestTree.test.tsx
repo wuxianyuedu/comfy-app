@@ -126,7 +126,11 @@ describe("ModelTestTree", () => {
     await userEvent.setup().click(diskLeaf);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith("image", "T2I", "wf::1");
-    /* 叶子只显示模型名与来源，不显示工作流名；点完树仍在页面上。 */
+    /* 叶子只显示模型名与来源，不显示工作流名；点完树仍在页面上。
+     * 点过一次 = 进了「最近使用」（#6361 拆页签 / #6440 定口径）：「模型」页签
+     * 照旧列它 —— 按条目摘除会让整个用途分组静默消失；它同时也在「最近使用」里。 */
+    expect(document.querySelector('[data-model-value="wf::1"]')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
     expect(document.querySelector('[data-model-value="wf::1"]')).toBeInTheDocument();
     expect(screen.queryByText(/工作流A|工作流B/)).toBeNull();
   });
@@ -202,7 +206,7 @@ describe("ModelTestTree", () => {
     expect(screen.getAllByText("1 生成中")).toHaveLength(3);
   });
 
-  it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {
+  it("计数口径：用途/模式组按模型名去重，模型名级不显示计数（#5712 / 本轮）", () => {
     renderTree();
     const textOf = (key: string) =>
       document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
@@ -210,9 +214,9 @@ describe("ModelTestTree", () => {
      * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
     expect(textOf("kind:image")).toContain("3 模型");
     expect(textOf("kind:image:T2I")).toContain("3 模型");
-    /* 模型组 = 1；按用途布局里单来源收成可点叶（#5896），磁盘 / 云端各自
-     * 是一片叶子，不再有「来源组」那层计数徽标。 */
-    expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
+    /* 模型名级不再显示计数（本轮）：模型名占的空间有限、且它本就代表一个模型，
+     * 「N 模型」是冗余 —— 这一层分组头里不应出现「模型」字样。 */
+    expect(textOf("kind:image:T2I:model:z-image")).not.toContain("模型");
     expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-model-value="wf::3"]')).toHaveLength(1);
   });
@@ -350,19 +354,24 @@ describe("模型树搜索与常用模型（#5717）", () => {
     expect(screen.getByText(/没有匹配的模型/)).toBeInTheDocument();
   });
 
-  it("收藏当前模型：置顶「收藏」分组并写入本地存储，重挂仍保留", () => {
+  it("收藏当前模型：写入本地存储，「模型」页签仍列它，「收藏」页签里也在，重挂仍保留", async () => {
     renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
     fireEvent.click(screen.getByRole("button", { name: "收藏当前模型" }));
     expect(window.localStorage.getItem(FAVORITES_KEY)).toContain("agnes-image");
-    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
+    /* 收藏不把它从「模型」页签里摘走（#6440）：摘走会让整个用途分组静默消失。 */
+    expect(document.querySelectorAll('[data-model-value="agnes"]')).toHaveLength(1);
+
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^收藏/ }));
+    expect(document.querySelector('[data-model-value="agnes"]')).not.toBeNull();
 
     cleanup();
     renderTree({ currentKind: "image", currentMode: "T2I", selectedValue: "agnes" });
-    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "取消收藏当前模型" })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^收藏/ }));
+    expect(document.querySelector('[data-model-value="agnes"]')).not.toBeNull();
   });
 
-  it("最近使用按真实选择更新并可清除", async () => {
+  it("最近使用按真实选择更新、独占一个页签，并可清除", async () => {
     renderTree();
     const diskLeaf = document.querySelector('[data-model-value="wf::1"]');
     if (diskLeaf === null) {
@@ -370,11 +379,130 @@ describe("模型树搜索与常用模型（#5717）", () => {
     }
     await userEvent.setup().click(diskLeaf);
     expect(window.localStorage.getItem(RECENT_KEY)).toContain("z-image");
-    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+
+    /* 「模型」页签里照旧有它（#6440）：置顶页签是子集视图，不是从主列里搬走。 */
+    expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
+
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "清除最近使用" }));
     expect(window.localStorage.getItem(RECENT_KEY)).toBe("[]");
-    expect(screen.queryByText("最近使用", { exact: true })).toBeNull();
+    expect(screen.getByText(/还没有最近用过的模型/)).toBeInTheDocument();
+  });
+});
+
+/* ISSUE #6361：最近使用多了以后，原来「置顶组 + 完整树」的排法让每一项显示
+ * 两遍，而且整列太长。改成三个视图页签（模型 / 最近使用 / 收藏）。
+ * ISSUE #6440 定口径：页签是**互斥视图**而不是互斥集合 —— 「模型」列全部条目，
+ * 「最近使用 / 收藏」各列自己的子集；曾经为此把置顶项从「模型」里摘走，导致
+ * 一个用途的全部条目都在最近使用时整组静默消失。 */
+describe("最近使用 / 收藏独占页签（#6361）", () => {
+  const RECENT_KEY = "comfyapp:model-test:tree-recent";
+  const FAVORITES_KEY = "comfyapp:model-test:tree-favorites";
+  const VIEW_KEY = "comfyapp:model-test:tree-view";
+
+  it("三个页签在场，默认停在「模型」页签", () => {
+    renderTree();
+    expect(screen.getByRole("radio", { name: "模型" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: /^最近使用/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^收藏/ })).toBeInTheDocument();
+    expect(window.localStorage.getItem(VIEW_KEY)).toBeNull();
+  });
+
+  it("「模型」页签列全部条目，同一模型在树里只出现一次（置顶组不叠在同一棵树上）", async () => {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image"]));
+    renderTree();
+    /* #6440：置顶不摘走主列的条目 —— 摘走会让整个用途分组静默消失。 */
+    expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-model-value="wf::2"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-model-value="wf::3"]')).toHaveLength(1);
+    /* 一份来源 = 一片叶：z-image 的三个来源副本各自一片，不因为进了最近使用
+       就在同一棵树上再多叠一层（#5717 的病根）。 */
+    const treeBox = screen.getByRole("radiogroup", { name: "用途 / 模式 / 模型树" });
+    expect(within(treeBox).queryByText("最近使用", { exact: true })).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    /* 页签里按当前布局成树：z-image 的三份来源副本各一片叶，互不重复。 */
+    expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
+    expect(document.querySelector('[data-model-value="agnes"]')).toBeNull();
+    /* 最近使用只呈现为**一层**分组头（buildPinnedTree 的那层），页签上的
+       「最近使用」不是树节点；旧的 #5717 排法会在完整树里再叠一层同名分组
+       且每条重复一遍 —— 树里出现两层才是回归。 */
+    expect(within(treeBox).getAllByText("最近使用", { exact: true })).toHaveLength(1);
+    expect(within(treeBox).queryByText("模型", { exact: true })).toBeNull();
+  });
+
+  it("某用途的全部条目都在最近使用时，「模型」页签里该用途分组仍在（#6440 现场）", () => {
+    /* 现场：两条图片工作流恰好都在「最近使用」里，主列只剩「对话」——
+       用户读成「图片模型没了」，而搜 flux 又能搜到。 */
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image", "agnes-image"]));
+    renderTree();
+    const treeBox = screen.getByRole("radiogroup", { name: "用途 / 模式 / 模型树" });
+    expect(within(treeBox).getByText("图片", { exact: true })).toBeInTheDocument();
+    expect(within(treeBox).getByText("对话", { exact: true })).toBeInTheDocument();
+  });
+
+  it("页签计数 = 不同模型名数；收藏优先，收藏过的不再重复进最近使用", async () => {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image", "agnes-image"]));
+    window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(["agnes-image"]));
+    renderTree();
+    expect(screen.getByRole("radio", { name: /^最近使用/ }).textContent).toBe("最近使用 1");
+    expect(screen.getByRole("radio", { name: /^收藏/ }).textContent).toBe("收藏 1");
+
+    /* 收藏页签里是 agnes-image，最近使用里只有 z-image。 */
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^收藏/ }));
+    expect(document.querySelector('[data-model-value="agnes"]')).not.toBeNull();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    expect(document.querySelector('[data-model-value="agnes"]')).toBeNull();
+    expect(document.querySelector('[data-model-value="wf::1"]')).not.toBeNull();
+  });
+
+  it("页签偏好写入本地存储，重挂后恢复", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    expect(window.localStorage.getItem(VIEW_KEY)).toBe("recent");
+
+    cleanup();
+    renderTree();
+    expect(screen.getByRole("radio", { name: /^最近使用/ }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(screen.getByText(/还没有最近用过的模型/)).toBeInTheDocument();
+  });
+
+  it("搜索与当前页签无关：搜索始终落在完整树上", async () => {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image"]));
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    fireEvent.change(screen.getByLabelText("搜索模型"), { target: { value: "agnes" } });
+    expect(document.querySelector('[data-model-value="agnes"]')).not.toBeNull();
+  });
+
+  it("「清除最近使用」只在最近使用页签里出现", async () => {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image"]));
+    renderTree();
+    expect(screen.queryByRole("button", { name: "清除最近使用" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    expect(screen.getByRole("button", { name: "清除最近使用" })).toBeInTheDocument();
+  });
+
+  it("空页签给各自的空态文案", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^收藏/ }));
+    expect(screen.getByText(/还没有收藏/)).toBeInTheDocument();
+  });
+
+  it("最近使用的叶子点选仍回填三态并更新最近使用", async () => {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(["z-image"]));
+    const { onSelect } = renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^最近使用/ }));
+    const leaf = document.querySelector('[data-model-value="wf::2"]');
+    if (leaf === null) {
+      throw new Error("最近使用页签里找不到官方来源叶子");
+    }
+    await userEvent.setup().click(leaf);
+    expect(onSelect).toHaveBeenCalledWith("image", "I2I", "wf::2");
   });
 });
 

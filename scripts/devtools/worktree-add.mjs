@@ -9,6 +9,10 @@
  *
  * 用法：`pnpm worktree:add .worktrees/<名> [--branch <名>|--detach <ref>]`
  * 退码：0 = 建好；1 = git 建树失败；2 = 用法 / 落点 / 链接禁戒不成立。
+ *
+ * `--branch` 是**本工具**的旗标，不是 git 的：`git worktree add` 只认 `-b <新分支>` /
+ * `-B`，原样透传 `--branch` 会被 git 报成 `unknown option`（退 129）。翻译只在
+ * {@link worktreeAddArgs} 一处做，用例直接断言这一份 argv。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -64,6 +68,26 @@ function hasDependencyLink(target) {
   }
 }
 
+/**
+ * 建树那条 git 命令的 argv（**唯一**做 `--branch` → `-b` 翻译的地方）。
+ *
+ * `git worktree add` 的分支参数只有短旗标 `-b`（新建）/ `-B`（重置并新建）——
+ * 本入口的 `--branch` 属于本工具，原样透传会被 git 判成 `unknown option`（退 129，
+ * ISSUE #6407 的现场）。纯函数：给用例一个能直接断言的 argv，不必真建树。
+ *
+ * @param {{ target: string, branch?: string | null, detach?: string | null }} input
+ * @returns {string[]}
+ */
+export function worktreeAddArgs({ target, branch = null, detach = null }) {
+  if (branch) {
+    return ["worktree", "add", target, "-b", branch];
+  }
+  if (detach) {
+    return ["worktree", "add", target, "--detach", detach];
+  }
+  return ["worktree", "add", target];
+}
+
 /** @param {string[]} argv */
 function main(argv) {
   const rest = [...argv];
@@ -78,6 +102,16 @@ function main(argv) {
   }
   if (branchAt !== -1 && detachAt !== -1) {
     process.stderr.write("[worktree:add] --branch 与 --detach 互斥，一次只选一种。\n");
+    return 2;
+  }
+  const branch = branchAt === -1 ? null : String(rest[branchAt + 1] ?? "");
+  const detach = detachAt === -1 ? null : String(rest[detachAt + 1] ?? "");
+  if (!branch && branchAt !== -1) {
+    process.stderr.write("[worktree:add] --branch 少了分支名。\n");
+    return 2;
+  }
+  if (!detach && detachAt !== -1) {
+    process.stderr.write("[worktree:add] --detach 少了起点引用。\n");
     return 2;
   }
   const verdict = checkWorktreeLocation({
@@ -100,13 +134,7 @@ function main(argv) {
     process.stderr.write(`[worktree:add] ✗ ${target} 已存在，拒绝覆盖。\n`);
     return 2;
   }
-  const mode =
-    branchAt === -1
-      ? detachAt === -1
-        ? []
-        : ["--detach", String(rest[detachAt + 1] ?? "")]
-      : ["--branch", String(rest[branchAt + 1] ?? "")];
-  const res = runGateStep("git", ["worktree", "add", path.resolve(target), ...mode], {
+  const res = runGateStep("git", worktreeAddArgs({ target, branch, detach }), {
     cwd: ROOT,
     timeoutMs: 120_000,
     echo: true,

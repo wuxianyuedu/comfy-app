@@ -115,6 +115,7 @@ function renderHeader(
       onOpenDownloadDir={vi.fn()}
       onPublish={vi.fn()}
       onResync={vi.fn()}
+      onTest={vi.fn()}
       onToggleEnabled={vi.fn()}
       onUpdateJson={onUpdateJson}
       showUpdateJson={row.source === "cloud" || row.source === "official"}
@@ -263,6 +264,7 @@ describe("详情头部：磁盘工作流存为快照（#5394 / #5634 / #5664）"
         onOpenDownloadDir={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
+        onTest={vi.fn()}
         onToggleEnabled={vi.fn()}
         onUpdateJson={vi.fn()}
         showUpdateJson={false}
@@ -329,6 +331,7 @@ describe("详情头部：启用开关与导入画布下线（#5675 / #5676）", 
         onOpenDownloadDir={vi.fn()}
         onPublish={vi.fn()}
         onResync={vi.fn()}
+        onTest={vi.fn()}
         onToggleEnabled={onToggleEnabled}
         onUpdateJson={vi.fn()}
         showUpdateJson={false}
@@ -685,5 +688,63 @@ describe("详情头部：开发版本机覆盖超时（ISSUE #5386）", () => {
     await userEvent.type(input, "7");
     await userEvent.click(screen.getByRole("button", { name: "保存本机覆盖" }));
     expect(patchDevTimeout).toHaveBeenCalledWith(420_000);
+  });
+});
+
+describe("详情头部：测试入口（#6358）", () => {
+  it("每条工作流都有「测试」按钮，点击上抛 onTest", () => {
+    const row = headerRow({ source: "disk" });
+    const onTest = vi.fn();
+    render(
+      <DetailHeader
+        busyConvertOfficial={false}
+        busyDownload={false}
+        busyExport={false}
+        busyPublish={false}
+        busyResync={false}
+        busyToggleEnabled={false}
+        busyUpdateJson={false}
+        canConvertOfficial={false}
+        canExportLocal={false}
+        canPublish={false}
+        canResync={false}
+        enabled
+        isTechnical={false}
+        meta={meta}
+        missing={false}
+        onConvertOfficial={vi.fn()}
+        onDelete={vi.fn()}
+        onDownload={vi.fn()}
+        onEdit={vi.fn()}
+        onExportForLocalEdit={vi.fn()}
+        onOpenDownloadDir={vi.fn()}
+        onPublish={vi.fn()}
+        onResync={vi.fn()}
+        onTest={onTest}
+        onToggleEnabled={vi.fn()}
+        onUpdateJson={vi.fn()}
+        showUpdateJson={false}
+        usable
+        workflow={row}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "测试" }));
+    expect(onTest).toHaveBeenCalledTimes(1);
+  });
+
+  it("测试按钮不因状态置灰：跳不过去的理由要说在页面上，不是把按钮变灰", () => {
+    /* 诉求原文「如果不能跳转要说明原因」（#6358）—— 置灰的按钮一句话都不说。
+       判据读源码：`测试` 那一枚不许带 disabled。 */
+    const header = readFileSync(path.resolve(__dirname, "sections/DetailHeader.tsx"), "utf8");
+    const at = header.indexOf('label="测试"');
+    expect(at).toBeGreaterThan(-1);
+    const tag = header.slice(header.lastIndexOf("<ActionButton", at), at);
+    expect(tag).not.toContain("disabled");
+  });
+
+  it("详情视图把「测试」接成「请求打开测试模型并选中本条」", () => {
+    const src = readFileSync(path.resolve(__dirname, "WorkflowLibraryDetailView.tsx"), "utf8");
+    expect(src).toContain("requestModelTestOpen(workflow.id");
+    expect(src).toContain("onTest={testTarget}");
   });
 });

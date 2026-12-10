@@ -37,9 +37,6 @@ import { apiErrorDetail } from "~/lib/api-error";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const REPORT = path.join(process.cwd(), "src/generated/customNodes.report.json");
 
 /* 解析自定义节点的扫描根目录。

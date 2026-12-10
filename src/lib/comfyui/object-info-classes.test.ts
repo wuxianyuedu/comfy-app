@@ -37,9 +37,17 @@ function stubFetch(handler: (url: string) => { json: unknown; ok: boolean }): Ar
     vi.fn((url: string) => {
       calls.push({ url });
       const { ok, json } = handler(url);
+      /* 真实按类端点返回「类名 → 类定义」**信封**（实测
+       * `/api/object_info/KSampler` → `{"KSampler": {...}}`）—— 桩按真实形态
+       * 包一层，别再用裸定义喂（那会把「信封没解开」这类缺陷放过去）。 */
+      const className = decodeURIComponent(url.split("/api/object_info/")[1] ?? "");
+      const payload =
+        className && json !== null && typeof json === "object" && !Array.isArray(json)
+          ? { [className]: json }
+          : json;
       return Promise.resolve({
         ok,
-        json: () => Promise.resolve(json),
+        json: () => Promise.resolve(payload),
       });
     }),
   );

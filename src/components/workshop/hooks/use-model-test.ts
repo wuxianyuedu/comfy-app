@@ -72,6 +72,7 @@ import {
   type ModeTab,
   type TestCandidate,
 } from "../model-test-config";
+import { useWorkflowLocate, type ModelTestWorkflowTarget } from "./use-workflow-locate";
 import { useWorkflowModeDefaults } from "./use-workflow-mode-defaults";
 
 /** 空适配器索引的稳定引用：查询数据未到时兜底，让 useMemo 依赖不逐渲染变化。 */
@@ -81,7 +82,7 @@ const EMPTY_ADAPTERS_BY_MODEL: AdaptersByModel = {};
  *  定义住在 use-model-test-generate（生成动作的产物类型），这里再导出。 */
 export type { ModelTestResult };
 
-export type ModelTestController = {
+export type ModelTestController = ModelTestWorkflowTarget & {
   /** 选中模型的适配器草稿（workshopAdaptersGet 的解析结果）。 */
   adapters: Array<RemoteModeAdapter>;
   /** 追加若干张参考图（读成 data URL 后落组；上限 8 张）。 */
@@ -226,6 +227,8 @@ export function useTestCatalog(args: {
 }): {
   adapters: Array<RemoteModeAdapter>;
   adaptersByModel: AdaptersByModel | undefined;
+  /** 未按用途 / 模式收窄的全部候选（含跨用途的工作流条目，#6358）。 */
+  allCandidates: Array<TestCandidate>;
   candidates: Array<TestCandidate>;
   contract: Parameters<typeof contractTestRows>[0];
   /** 三份候选来源（配置 / 工作流 / 契约）各自的失败读数（#5709）：全 null =
@@ -348,6 +351,12 @@ export function useTestCatalog(args: {
     () => testCandidatesForKind(kind, [...configuredCandidates, ...workflowCandidates]),
     [configuredCandidates, workflowCandidates, kind],
   );
+  /* 未按用途 / 模式收窄的全部候选（#6358）：工作流库「测试」直送要在它里面
+   * 找目标工作流 —— 按收窄后的清单找，跨用途的条目会被误读成「没有候选」。 */
+  const allCandidates = useMemo(
+    () => [...configuredCandidates, ...workflowCandidates],
+    [configuredCandidates, workflowCandidates],
+  );
 
   /* 选中的候选：下拉的取值空间是「模型名 / wf::<工作流id>」（candidateValue）。 */
   const selectedCandidate = useMemo<TestCandidate | null>(
@@ -433,12 +442,9 @@ export function useTestCatalog(args: {
     [kind, adaptersByModelQ.data, candidates],
   );
 
-  /* 模式收窄（ISSUE #3778 问题 3）：远端候选只保留配了当前模式适配器的 ——
-   * 左栏页签徽标的「N 模型」与下拉是同一份读数，页签说 0 模型时下拉不再出现
-   * 不支持该模式的模型。适配器索引未到时远端候选先不收窄（避免下拉先空后跳）。
-   * 工作流候选（#4080 评论 4）按 modes / taskType 的**声明**判模式支持 ——
-   * 模式码是工坊与库之间唯一的生成模式判据，不从内容类别反推。
-   * 对话没有「模式」维度（#4080）：本地 / 远端候选都不做收窄。 */
+  /* 模式收窄（#3778 问题 3 / #4080 评论 4）：远端候选只留配了当前模式适配器的
+   * （页签徽标的「N 模型」与下拉是同一份读数），工作流候选按 modes / taskType 的
+   * 声明判支持；适配器索引未到时远端先不收窄（避免下拉先空后跳），对话无模式维度。 */
   const modeCandidates = useMemo<Array<TestCandidate>>(() => {
     if (kind === "chat") {
       return candidates;
@@ -469,6 +475,7 @@ export function useTestCatalog(args: {
   return {
     adapters,
     adaptersByModel: adaptersByModelQ.data,
+    allCandidates,
     candidates,
     contract,
     errors,
@@ -489,11 +496,9 @@ export function useModelTest(): ModelTestController {
   const trpc = useTRPC();
   const [kind, setKindState] = useState<ModelTestKind>("image");
   const [selectedModel, setSelectedModel] = useState("");
-  /* 模式由左栏页签直接选定（#3635）：初值与切用途时都取该用途的第一个生成类
-   * 模式，不从「选中模型的适配器」播种 —— 模式先选，模型是在下拉里挑执行者。 */
+  /* 模式由左栏页签选（#3635）：初值取该用途第一个生成类模式，不从适配器播种。
+   * 运行态按「用途 + 模式 + 模型」一格一份（#4080 评论 12，含表单值）。 */
   const [mode, setModeState] = useState(() => defaultModeForKind("image"));
-  /* 运行态按「用途 + 模式 + 模型」一格一份（#4080 评论 12）：状态 / 请求读数 /
-   * 执行日志 / 产物 / **表单值**互相隔离，不同模型可以同时测试。 */
   const [sessions, setSessions] = useState<Record<string, ModelTestSession>>({});
   const runHistory = useModelTestRuns();
 
@@ -545,6 +550,7 @@ export function useModelTest(): ModelTestController {
   const {
     adapters,
     adaptersByModel,
+    allCandidates,
     candidates,
     contract,
     errors: catalogErrorsRaw,
@@ -571,9 +577,13 @@ export function useModelTest(): ModelTestController {
     mode,
   );
 
+  /* 工作流库「测试」的落位（#6358）收在 useWorkflowLocate。 */
+  const workflowTarget = useWorkflowLocate(allCandidates, workflowsReady);
+
   /* 历史「重试」预填（#4841）收在 useModelTestReprint；这里只接线。 */
   const { reprintPrefill, dropReprintPrefill, applyReprintPrefill } = useModelTestReprint({
     candidates,
+    fallbackLocate: workflowTarget.fallbackLocate,
     referenceGroup,
     selectedModel,
     setKindState,
@@ -602,7 +612,7 @@ export function useModelTest(): ModelTestController {
     if (reprintPrefill === null || reprintPrefill.mode !== mode) {
       return base;
     }
-    return { ...base, ...pickWorkshopInputValues(reprintPrefill.inputs) };
+    return { ...base, ...pickWorkshopInputValues(reprintPrefill.inputs ?? {}) };
   }, [activeSession.values, mode, workflowDefaults, workflowDefaultsReady, reprintPrefill]);
 
   /* 下拉只显示模型标签；同名候选由左栏树的来源目录区分，无标签工作流已在候选过滤阶段移除。 */
@@ -700,12 +710,8 @@ export function useModelTest(): ModelTestController {
     [referenceGroup],
   );
 
-  const removeReferenceImage = useCallback(
-    (index: number) => {
-      referenceGroup.remove(index);
-    },
-    [referenceGroup],
-  );
+  /* 移除参考图：直取子 hook 里已 memo 的那一枚（deps 空、引用恒稳定）。 */
+  const removeReferenceImage = referenceGroup.remove;
 
   /* 请求体组装的唯一入口：本地提交行、预览、真实调用三处共用同一份结果（#3949
    * 需求 8）；值显式入参，生成可带覆盖值（JSON 输入模式，ISSUE #4769）。 */
@@ -824,6 +830,7 @@ export function useModelTest(): ModelTestController {
   const generatingIndex = useMemo(() => summarizeGeneratingSessions(sessions), [sessions]);
 
   return {
+    ...workflowTarget,
     candidates: modeCandidates,
     catalogErrors,
     catalogRetrying,

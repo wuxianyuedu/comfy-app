@@ -518,6 +518,63 @@ export function modelNameListFromStorage(raw: string | null): Array<string> {
   }
 }
 
+/** 置顶组（「最近使用 / 收藏」页签与树内分组共用一份口径）。 */
+export type ModelTreePinnedGroup = {
+  entries: Array<ModelTreeEntry>;
+  key: string;
+  label: string;
+};
+
+/**
+ * 把一份条目切成「收藏 / 最近使用」两块置顶页签（#5717 / #6361）。
+ *
+ * 两块之间互斥：已收藏的不再重复进最近使用。
+ *
+ * **这里不再产出「其余」那块**：曾经它用来把已置顶的条目从「模型」页签里摘走
+ * （#6361 治「同一项显示两遍」），但摘除是按条目算的，没算「摘完这个用途还剩
+ * 什么」—— 一个用途的全部条目都恰好进了最近使用，整组就静默消失，界面上只剩
+ * 「对话」（实测：把最近使用设成两条图片工作流，图片分组即不见，而搜索仍能命中）。
+ * 页签本来就是互斥视图，「模型」列全部、「最近使用」列其子集是正常语义，重叠
+ * 不构成重复显示；重复显示的病根是**同一棵树里**叠一层置顶组，那由页签拆分解决。
+ */
+export function buildPinnedModelGroups(args: {
+  entries: ReadonlyArray<ModelTreeEntry>;
+  favorites: ReadonlyArray<string>;
+  recent: ReadonlyArray<string>;
+}): {
+  favorites: ModelTreePinnedGroup;
+  recent: ModelTreePinnedGroup;
+} {
+  const favoriteSet = new Set(args.favorites);
+  const recentOnly = args.recent.filter((name) => !favoriteSet.has(name));
+  const recentSet = new Set(recentOnly);
+  return {
+    favorites: {
+      entries: args.entries.filter((entry) => favoriteSet.has(entry.modelName)),
+      key: "pin:favorites",
+      label: "收藏",
+    },
+    recent: {
+      entries: args.entries.filter((entry) => recentSet.has(entry.modelName)),
+      key: "pin:recent",
+      label: "最近使用",
+    },
+  };
+}
+
+/** 独立的「最近使用 / 收藏」页签里的树：分组维度跟着当前布局走 —— 用户选
+ *  「按来源」时这一列也按来源摆，不会切过去变回按用途。 */
+export function buildPinnedTree(
+  layout: ModelTreeLayoutId,
+  group: ModelTreePinnedGroup,
+): Array<ModelTreeNode> {
+  const children = buildModelTree(layout, group.entries);
+  if (children.length === 0) {
+    return [];
+  }
+  return [{ children, key: group.key, label: group.label }];
+}
+
 /** 收藏开关：已在列表里则移除，否则追加（保持插入顺序）。 */
 export function toggleModelName(list: ReadonlyArray<string>, name: string): Array<string> {
   return list.includes(name) ? list.filter((item) => item !== name) : [...list, name];

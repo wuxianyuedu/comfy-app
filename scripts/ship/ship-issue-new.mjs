@@ -30,7 +30,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isExplicitSource } from "../platform/dev-handle.mjs";
-import { appendComment, sameCommentBody, stripTrailingNewline } from "./ship-comment.mjs";
+import {
+  appendComment,
+  commentFailureText,
+  sameCommentBody,
+  stripTrailingNewline,
+} from "./ship-comment.mjs";
 import { CODE } from "./ship-core.mjs";
 import { cnbJson } from "./ship-exec.mjs";
 import {
@@ -84,11 +89,16 @@ export function runAppendIssueComment({
 }
 
 /**
- * `--comment <号>` 的入口：往一张**已有**单子下写一条不属于任何状态动作的评论
- * （回执、读数、定性说明），写完**逐字回读**（ISSUE #2719）。
+ * `--comment <号>` 的入口：往一张**已有的**单子 / PR 下写一条不属于任何状态动作的
+ * 评论（回执、读数、定性说明），写完**逐字回读**（ISSUE #2719 / #6360）。
  *
  * 为什么要有这一格：这条链此前只能由人现写一份一次性脚本（`makeRunner` → `post-issue-comment`
  * → `list-issue-comments` 回读），而「要写一条评论」这件事在 #2712 的收尾里发生了两次。
+ *
+ * 号是单子还是 PR 由**平台回执**判（ISSUE #6360）：先走单子路由
+ * `issues post-issue-comment`，404 再改试 PR 路由 `pulls post-pull-comment`；回读
+ * 跟着实际路由切（PR 侧是 `pulls list-pull-comments`）。两处都失败时把平台的
+ * `errcode` / `errmsg` 念出来，不再吞成一句「没跑起来」。
  *
  * 四条边界：
  *   · **正文只从文件读**（`--body-file`）。argv 内联那一族被反引号挖过洞（§13.6 记过
@@ -133,7 +143,8 @@ export function runIssueComment({
   if (dryRun) {
     log(
       `[ship] --dry-run：#${number} 将发一条评论（正文 ${bodyFile}，长度 ${read.text.length} 字，` +
-        `首行「${read.text.split(/\r?\n/)[0] ?? ""}」），再 list-issue-comments 回读比对；一条都没写。`,
+        `首行「${read.text.split(/\r?\n/)[0] ?? ""}」），写后回读比对（先试单子路由，` +
+        `404 再试 PR 路由）；一条都没写。`,
     );
     return CODE.GREEN;
   }
@@ -148,7 +159,8 @@ export function runIssueComment({
   if (!wrote.posted) {
     log(
       `[ship] #${number} 评论写那一步没跑起来 ⇒ 不念「已评论」` +
-        "（下一动作：确认 cnb 与仓库 slug，再重跑一次这条命令）。",
+        `${wrote.error ? `（${commentFailureText(wrote.error)}）` : ""}。` +
+        "下一动作：确认 cnb 与仓库 slug，再重跑一次这条命令。",
     );
     return CODE.NOT_RUN;
   }
@@ -171,7 +183,9 @@ export function runIssueComment({
     return CODE.RED;
   }
   log(
-    `[ship] ✓ #${number} 评论已回读（list-issue-comments，逐字相同）：` +
+    `[ship] ✓ #${number} 评论已回读（${
+      wrote.route === "pull" ? "list-pull-comments" : "list-issue-comments"
+    }，逐字相同）：` +
       `${stripTrailingNewline(read.text).length} 字 · 首行「${String(hit).split(/\r?\n/)[0] ?? ""}」`,
   );
   return CODE.GREEN;
