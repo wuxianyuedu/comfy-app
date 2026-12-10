@@ -2785,6 +2785,74 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     stdout: JSON.stringify({ data: { content: ["Runner[10.0.0.1][docker] $ node judge.mjs"] } }),
   });
 
+  /* ISSUE #6479 · PR #6480 现场（`cnb-7j4-1k9g3p6ee`）：`stage-0` 回来的应答**有 `data`
+   * 没有 `content`**，按旧判据（`content` 是不是数组）它已经算「这一格读错了」，于是去
+   * 问一次流水线结构 —— 而那一枚要构建历史读权、PR 档恒 403（#3491）⇒ 两格都没读到，
+   * 读数落在 `no-content`，把「这一格没正文」念成了唯一结论。
+   *
+   * 判据换成「**认出了自报身份**才叫蒙对」：第一格认不出就再问一次格 id，第二次读到了
+   * 就换掉第一次的应答（两格都空时保留第一次那份，`mark` 才不会从 `no-content` 漂走）。 */
+  it("stage-0 没正文但按名字查到的那一格有自报行 ⇒ 认得出（#6479 现场）", () => {
+    const selfLine = `[ga-verdict] callback sha=${MERGE_SHA} (short=${MERGE_SHA.slice(0, 8)}) pr=6466 role=callback`;
+    /**
+     * 两格各回什么：`stage-0` 回骨架、按名字查到的那一格回 `content`。`lookupStatus` 是
+     * 「问流水线结构」那一跳的应答（403 ⇒ `callbackStageId()` 回落 `stage-0`）。
+     *
+     * @param {{lookupStatus?: number, selfLine?: string, stage0?: string[]}} io 两格的读数
+     * @returns {(cmd: string, args: string[]) => unknown} 假执行者
+     */
+    const twoStages = (io: { lookupStatus?: number; selfLine?: string; stage0?: string[] }) => {
+      const lookupStatus = io.lookupStatus ?? 200;
+      return (_cmd: string, args: string[]) => {
+        if (args.includes("get-build-status")) {
+          return lookupStatus === 403
+            ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
+            : {
+                error: null,
+                status: 0,
+                stderr: "",
+                stdout: JSON.stringify({
+                  data: {
+                    pipelinesStatus: {
+                      "p-001": { stages: [{ id: "stage-9", name: CALLBACK_STAGE_NAME }] },
+                    },
+                  },
+                }),
+              };
+        }
+        const id = args[args.indexOf("--stageId") + 1];
+        if (id === "stage-0") {
+          return io.stage0 === undefined
+            ? {
+                error: null,
+                status: 0,
+                stderr: "",
+                stdout: JSON.stringify({ data: { duration: 1 } }),
+              }
+            : {
+                error: null,
+                status: 0,
+                stderr: "",
+                stdout: JSON.stringify({ data: { content: io.stage0 } }),
+              };
+        }
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { content: [io.selfLine ?? selfLine] } }),
+        };
+      };
+    };
+    /* 现场形态：stage-0 只有骨架、真格答得出自报行 ⇒ 认得出。 */
+    expect(identityReadingOfCallbackLog(twoStages({}), "moon-read/x", sn).mark).toBe(IDENTITY_READ);
+    /* 两格都读不到（真格 403 回落 stage-0、stage-0 也是骨架）⇒ 仍是 `no-content` ——
+     * 读数不许从「这一格没正文」漂成「执行者坏了」。 */
+    expect(
+      identityReadingOfCallbackLog(twoStages({ lookupStatus: 403 }), "moon-read/x", sn).mark,
+    ).toBe(IDENTITY_NO_CONTENT);
+  });
+
   it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
     expect(identityReadingOfCallbackLog(denied, "moon-read/x", sn)).toEqual({
       identity: { pr: "", sha: "" },

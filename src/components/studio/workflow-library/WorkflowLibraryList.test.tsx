@@ -473,6 +473,103 @@ describe("叶子行按分组维度抑制重复徽标（#6467）", () => {
   });
 });
 
+/* #6471：「最近使用 / 收藏」从内联混排改为独立视图页签（照测试模型 #6361/#6440）。
+ * 页签是互斥**视图**：默认「全部」渲染分组树 + 置顶组，不再把最近使用 / 收藏叠进树里。 */
+describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）", () => {
+  const VIEW_KEY = "comfyapp:workflow-library:tree-view";
+  const FAV_KEY = "workflow-library-favorites:v1";
+  const PIN_KEY = "workflow-library-pinned:v1";
+  const REC_KEY = "workflow-library-recents:v1";
+  const LAYOUT_KEY = "comfyapp:workflow-library:tree-layout";
+  const MODE_KEY = "workflow-library-view-mode:v1";
+  const KEYS = [VIEW_KEY, FAV_KEY, PIN_KEY, REC_KEY, LAYOUT_KEY, MODE_KEY];
+  beforeEach(() => {
+    for (const key of KEYS) localStorage.removeItem(key);
+  });
+  afterEach(() => {
+    for (const key of KEYS) localStorage.removeItem(key);
+  });
+  const a = () => row({ id: "wf-a", name: "工作流甲" });
+  const b = () => row({ id: "wf-b", name: "工作流乙" });
+  async function pickView(label: string): Promise<void> {
+    await userEvent.setup().click(screen.getByRole("radio", { name: new RegExp(`^${label}`) }));
+  }
+
+  it("默认「全部」：渲染分组树，不再内联「最近使用 / 收藏」平铺组", () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-b"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByRole("radio", { name: /^全部/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^最近使用/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^收藏/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("treeitem").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("最近使用", { exact: true })).toBeNull();
+    expect(screen.queryByText("收藏", { exact: true })).toBeNull();
+  });
+
+  it("「全部」里置顶成组，且不在树里重复出现", () => {
+    localStorage.setItem(PIN_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByText("置顶", { exact: true })).toBeInTheDocument();
+    const leafA = screen
+      .getAllByRole("treeitem")
+      .filter((el) => el.textContent?.includes("工作流甲"));
+    expect(leafA).toHaveLength(1);
+  });
+
+  it("切到「最近使用」：只平铺最近项、出现「清除最近使用」，树不再渲染", async () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+
+    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("工作流甲")).toBeInTheDocument();
+    expect(screen.queryByText("工作流乙")).toBeNull();
+    expect(screen.getByRole("button", { name: "清除最近使用" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("工作流树")).toBeNull();
+  });
+
+  it("切到「收藏」：只平铺收藏项，无「清除最近使用」", async () => {
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-b"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("收藏");
+
+    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("工作流乙")).toBeInTheDocument();
+    expect(screen.queryByText("工作流甲")).toBeNull();
+    expect(screen.queryByRole("button", { name: "清除最近使用" })).toBeNull();
+  });
+
+  it("页签计数：最近使用 / 收藏带条数，「全部」不带", () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-a", "wf-b"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByRole("radio", { name: /^全部/ }).textContent).toBe("全部");
+    expect(screen.getByRole("radio", { name: /^最近使用/ }).textContent).toBe("最近使用 1");
+    expect(screen.getByRole("radio", { name: /^收藏/ }).textContent).toBe("收藏 2");
+  });
+
+  it("视图选择写进 localStorage 并在重挂载后保持", async () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+    expect(localStorage.getItem(VIEW_KEY)).toBe("recent");
+
+    cleanup();
+    renderList({ workflows: [a(), b()] });
+    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+  });
+
+  it("「最近使用」为空时给该页签的空态，不是全局空态", async () => {
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+    expect(screen.getByText(/还没有最近使用的工作流/)).toBeInTheDocument();
+  });
+});
+
 /* ISSUE #5622：分组下的工作流一多，滚下去就看不到分组名 —— 分组头吸顶，
  * 底色要跟侧栏一致（`bg-panel-deep`），否则滚过去的行会从标签下面透出来。 */
 describe("分组头吸顶（ISSUE #5622）", () => {

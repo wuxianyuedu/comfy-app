@@ -134,6 +134,61 @@ export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
 }
 
 /**
+ * 日志里的 ANSI 上色序列（`\u001b[39m` 那一族）。
+ *
+ * 用 `String.fromCharCode` 拼那个 ESC：正则字面量里写裸的 ESC 会被 lint 判成「匹配控制
+ * 字符」，而这里要处理的正是它。一份实现、两个调用点（§12.18）。
+ *
+ * @returns {RegExp} 匹配一条颜色序列
+ */
+function stripOf() {
+  const esc = String.fromCharCode(27);
+  return new RegExp(`${esc}\\[[0-9;]*m`, "g");
+}
+
+/**
+ * 从**已剥色**的日志正文里认那句自报身份（`[ga-verdict] callback sha=… pr=…`）。
+ *
+ * 拆出来是因为「认哪一格」与「怎么认」是两件事（ISSUE #6479）：调用方拿它做
+ * 「这一格算不算蒙对了」的判据，而最终返回的那一份也走同一个认法。
+ *
+ * @param {string} text 已剥掉 ANSI 的日志正文
+ * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时两枚都是空串）
+ */
+function selfReportedOf(text) {
+  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+    text,
+  );
+  const groups = hit?.groups;
+  if (groups?.pr === undefined || groups.sha === undefined) {
+    return { pr: "", sha: "" };
+  }
+  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
+}
+
+/**
+ * 从一格日志的应答里认出回调自报的身份（`identityOfCallbackLog` 的那一半纯函数）。
+ *
+ * 拆出来是为了让「读了两格、认哪一格」那件事只判一次：调用方先试 `stage-0`、没认出来
+ * 再问一次流水线结构，两处走的是**同一份**认法（一份实现、两个调用点，§12.18）。
+ *
+ * 认法在 {@link selfReportedOf} 里（`sha=` 与 `pr=` 要落在**同一行**）：应答里只有那段
+ * sh 的源码行（`role=${GA_ROLE:-}` 那一族）时认不出 —— 正是要它认不出（ISSUE #6479）。
+ *
+ * @param {ReturnType<typeof cnbJson>} res 那一格的读数（`get-build-stage` 的应答）
+ * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
+ */
+export function identityFromStage(res) {
+  const content = res ? field(field(res.json, "data"), "content") : null;
+  if (!Array.isArray(content)) {
+    return { pr: "", sha: "" };
+  }
+  return selfReportedOf(
+    content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n"),
+  );
+}
+
+/**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
  *
  * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
@@ -156,44 +211,12 @@ export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
- * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ * @param {{probe?: (reading: {lines: number, ok: boolean, second: boolean, stage: string}) => void}} [out]
+ *   读数出口（ISSUE #6479）：把「哪一格、读没读到、几行」交回调用方 —— 它是**读数**，
+ *   不参与任何判定；不给就一个字都不写。
+ * @returns {{identity: {pr: string, sha: string}, mark: string}} 自报身份 + 这一路走到哪一步
+ *   （`mark` 见 {@link IDENTITY_READ} 一族）
  */
-/**
- * 从一格日志的应答里认出回调自报的身份（`identityOfCallbackLog` 的那一半纯函数）。
- *
- * 拆出来是为了让「读了两格、认哪一格」那件事只判一次：调用方先试 `stage-0`、没认出来
- * 再问一次流水线结构，两处走的是**同一份**认法（一份实现、两个调用点，§12.18）。
- *
- * @param {ReturnType<typeof cnbJson>} res 那一格的读数（`get-build-stage` 的应答）
- * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
- */
-export function identityFromStage(res) {
-  /** @type {{pr: string, sha: string}} */
-  const empty = { pr: "", sha: "" };
-  const content = res ? field(field(res.json, "data"), "content") : null;
-  if (!Array.isArray(content)) {
-    return empty;
-  }
-  /* 日志带 ANSI 上色，先把转义序列剥掉再匹配 —— 否则 `pr=` 前面会夹着一个 ESC
-   * （`\u001b[39m` 那一族）。用 `String.fromCharCode` 拼那个字符：正则字面量里写裸的
-   * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。
-   *
-   * 这条正则要求 `sha=` 与 `pr=` 在**同一行**里 —— 那一行就是 `.cnb.yml` 的
-   * `echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"`。
-   * 上面那种「只有源码行、没有执行行」的应答于是认不出，正是要它认不出（#6479）。 */
-  const esc = String.fromCharCode(27);
-  const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
-  const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
-  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
-    text,
-  );
-  const groups = hit?.groups;
-  if (groups?.pr === undefined || groups.sha === undefined) {
-    return empty;
-  }
-  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
-}
-
 /**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
  *
@@ -256,17 +279,18 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
         stageId,
         "-v",
       ]);
-    /* ⚠️ 「`stage-0` 读得到日志」**不等于**「格 id 蒙对了」（ISSUE #6479 现场
-     * `cnb-unc-1k9g1utg9`）：那一跑 `stage-0` 回来的 `content` 是**非空**的，但它只有
-     * 这一段 sh 的前半截（`role=${GA_ROLE:-}` 那一族的**源码行**），没有执行出来的
-     * `[ga-verdict] callback sha=… pr=…`。于是旧判据（只看 `content` 是不是数组）
-     * 认为「读到了 ⇒ 不必再问」，自报身份永远认不出，日志念「这一跑也没认出这一笔」。
+    /* ⚠️ 「`stage-0` 读得到日志」**不等于**「格 id 蒙对了」（ISSUE #6479 的两形现场）：
+     *   · `cnb-unc-1k9g1utg9`：`stage-0` 回来的 `content` **非空**，但只有这段 sh 的前半截
+     *     （`role=${GA_ROLE:-}` 那一族的**源码行**），没有执行出来的自报行；
+     *   · `cnb-7j4-1k9g3p6ee`：`stage-0` 回来的应答**有 `data`、没有 `content`**（骨架）。
+     * 旧判据（`content` 是不是数组）把两形都读成「这一格读错了 / 读到了 ⇒ 不必再问」，
+     * 于是按名字查到的那一格从来没被认真读过，自报身份永远认不出。
      *
-     * 判据改成**认出自报身份**才算蒙对：没认出来就再去问一次流水线结构（那一枚要
-     * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，于是这一路退化成
+     * 判据换成「**认出了自报身份**才叫蒙对」：认不出就再问一次流水线结构（那一枚要
+     * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，这一路退化成
      * 「同一个格读第二遍」—— 多一次读、不改任何判决）。 */
     /**
-     * 读一格日志，并把它认成自报身份（ISSUE #6479 的三件读数：`ok` / `lines` / `read`）。
+     * 读一格日志，并把它认成自报身份。
      *
      * @param {string} stageId 格 id
      * @returns {{lines: number, ok: boolean, read: {pr: string, sha: string}, res: ReturnType<typeof cnbJson>}}
@@ -288,9 +312,11 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
       };
     };
     const first = probe(callbackStageId(exec, slug, sn, { skipLookup: true }));
-    /* 认不出来 ⇒ 再去问一次流水线结构（可能是格 id 不对，不是日志里真没有那一行）。 */
     const second = first.read.pr === "" || first.read.sha === "";
-    const picked = second ? probe(callbackStageId(exec, slug, sn)) : first;
+    const again = second ? probe(callbackStageId(exec, slug, sn)) : first;
+    /* 第二次读到东西才换掉第一次那份应答：两格都空时保留第一次的读数，`mark` 才不会从
+     * `(no-content)` 漂成 `(broken)`（ISSUE #6479 的第二形现场）。 */
+    const picked = again.read.pr !== "" || again.ok || !first.ok ? again : first;
     /* 读数出口（ISSUE #6479）：只念、不判 —— 调用方拿它把「哪一格、读没读到、几行」
      * 写进日志，归属判决仍走返回值那一条链。 */
     out.probe?.({
