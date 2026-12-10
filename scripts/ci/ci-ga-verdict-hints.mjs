@@ -298,3 +298,50 @@ export function ownerShaMissingLines(status, mergeSha) {
     "  补读权不是这一档的出路（记录读到了，缺的是记录里那个字段）。",
   ];
 }
+
+/**
+ * 「看见的那一笔回调是**别的跑的**」那一档的人读读数。
+ *
+ * 与 {@link ownersDeniedLines} / {@link ownerShaMissingLines} 的**现场形态不同**：
+ * 那两档是「本跑那一笔读不出来」，而这一档是**读出来了、并且认得出它不是本跑的**
+ * （`belongsToOtherRun` 已按自报 PR 号 / 绑的 sha 认下）—— 归属链与回调自报身份
+ * **都工作了**，缺的是「本跑自己的那笔回调」还没送到。
+ *
+ * 现场（PR #6466 · `cnb-6fk-1k9g1p35t` · stage-0）：回调 `b40a63d8` 自报 `pr=6466`，
+ * 而入账判据比的是 PR 号这一端 —— 它是本 PR 的、只是不是**这一跑**（那一笔挂在
+ * 被 `cancel-in-progress` 换代的上一代 run 上）。此前这一档落到 `ownersDeniedLines`，
+ * 念成「本跑那一笔**认不出归属**」并把人指去补读权 / 送 `GA_CALLBACK_SHA` —— 那两条
+ * 在「已经认出来了」的现场都不成立。判据一个字不改（退码仍是 `2`，fail-closed 拦合），
+ * 变的只是成因与下一动作。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {Array<{sn?: string, sha?: string, pr?: string, state?: string}>} [others] 认得出不属于本跑的那几笔
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function otherRunLines(status, mergeSha, others = []) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const seen = (Array.isArray(others) ? others : [])
+    .slice(0, 3)
+    .map(
+      (item) =>
+        `  · build ${String(item?.sn ?? "").trim() || "(未标)"} · ` +
+        `自报 pr=${String(item?.pr ?? "").trim() || "(未标)"} · ` +
+        `绑 sha=${short(String(item?.sha ?? ""))} · state=${String(item?.state ?? "").trim() || "(空)"}`,
+    );
+  return [
+    "[ga-readout] 结论：exit 2 —— 平台上那一笔回调**是本 PR 的、但不是本跑的**",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    ...(seen.length > 0 ? ["[ga-readout]   认得出不属于本跑的那几笔："] : []),
+    ...seen,
+    "[ga-readout] 归属链与回调自报身份都工作了：回读格认得出它是谁、也认得出它不是这一跑的",
+    "  （`belongsToOtherRun` 按自报 PR 号 / 绑的 sha 认下）—— 缺的不是读权、也不是 sha 读数，",
+    "  而是**本跑自己的那笔回调还没送到**。",
+    "[ga-readout] 下一动作：等本跑那笔回调（`pull_request` build 被 `cancel-in-progress` 换代之后，",
+    "  上一代 run 的回调会挂在一笔永远等不到 PR 事件的旧 sha 上，这个窗口可以很长）；",
+    "  `pnpm ship --diagnose` 看本跑那一笔的构建终态，必要时 `pnpm ship --rerun-ci` 重派流水线。",
+    "  这一档判红没有依据、判绿更没有，所以退码仍是 2（fail-closed 拦合）。",
+  ];
+}

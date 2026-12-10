@@ -115,6 +115,7 @@ export {
 export {
   absentLines,
   notOursLines,
+  otherRunLines,
   ownerShaMissingLines,
   ownersDeniedLines,
   unrecognizedTerminalLines,
@@ -241,9 +242,12 @@ export function emitNoFact({ json, state, present, waitedMs, log }) {
 /**
  * 主流程：站内短轮询，直到拿到终态或预算到顶。
  *
- * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null}} io
+ * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null, identityOf?: (sn: string) => {pr: string, sha: string}}} io
  *   `run` 是**取证**那一跳的平台执行者（`cnb build …`）；不注入时不取证 —— 取证是
  *   让「等一个不存在的东西」提前收工的增益，缺席时退回「照旧等满预算」的老行为。
+ *   `identityOf` 是**只读**的身份读数替身（回调 build 自己日志里那句
+ *   `callback sha=… pr=…`）：与 `run` 同一条「证据缺席不作恶」的口径，它不参与任何
+ *   判决，只替用例把现场那一形摆出来（归属链 403 时唯一还走得到的那条证据）。
  * @returns {Promise<number>} 0 绿 / 1 红 / 2 没判过
  */
 export async function main(io = {}) {
@@ -409,7 +413,15 @@ export async function main(io = {}) {
    * @param {string} sn 回调 build 的构建号
    * @returns {{pr: string, sha: string}} 自报的身份（认不出时为空串）
    */
-  const identityOf = (sn) => identityReadingOf(sn).identity;
+  const identityOf = (sn) => {
+    /* 注入面优先（用例给假身份就不碰平台）：与 `io.run` 同一条「证据缺席不作恶」的
+     * 口径 —— 但这一枚是**只读**的身份读数，替身不会伪造判决，只替我们把现场那一形
+     * 摆出来（PR #6466：三环全 403，身份只能从回调日志里读）。 */
+    if (io.identityOf instanceof Function) {
+      return io.identityOf(sn);
+    }
+    return identityReadingOf(sn).identity;
+  };
   /**
    * 这枚「唯一的出路」这一跑走到了哪一步（ISSUE #6476）：`(read) / denied /
    * no-content / no-line / no-input / broken`，口径与 `DENIED_MARK` / `ABSENT_MARK`
@@ -420,6 +432,7 @@ export async function main(io = {}) {
    * @returns {string} 缺席形态（`ci-ga-verdict-owner.mjs` 的那六枚之一）
    */
   const identityMarkOf = (sn) => identityReadingOf(sn).mark;
+
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -632,6 +645,13 @@ export async function main(io = {}) {
      * `status.pr` / `status.sha` 里那份自报身份）。 */
     const ownerIdentifiedBySelfReport =
       status.present === true && status.unverified !== true && status.pr !== "";
+    /* 「看见的那一笔**认得出不是本跑的**」这一档（现场 PR #6466 · `cnb-6fk-1k9g1p35t`）。
+     * 与上面那一枚**判的不是同一件事**：那里是「认出来了、只是缺一枚 sha」，这里是
+     * 「认得出它不是这一跑的」（`belongsToOtherRun` 已按自报 PR 号 / 绑的 sha 认下，
+     * 收进 `status.others`）。缺的不是读权、也不是 sha 读数，而是**本跑自己的那笔
+     * 回调还没送到** —— 指着「补读权 / 送 `GA_CALLBACK_SHA`」是错的下一步。
+     * 只在**本跑这一笔一个都没入账**时成立：入账了就不是这一档。 */
+    const otherRun = status.others.length > 0 && status.present !== true;
     /* 认得出归属、只是读不到它绑的 sha ⇒ **同一类收工依据、不是「认不出」**（ISSUE #6472）：
      * `unverifiedStatus` 只管「认不出」那一档，这里补上这一档的 `NO_FACT` —— 否则一笔
      * 已认出本跑、记录却缺 sha 的终态回调会被折成红（PR #6466 · `cnb-9kj-1k9fvtout5`
@@ -675,6 +695,7 @@ export async function main(io = {}) {
             terminalUnreachable,
             ownerIdentifiedBySelfReport,
             notVerifiable,
+            otherRun,
             identityMark: lastIdentityMark,
           })) {
             log(hint);
