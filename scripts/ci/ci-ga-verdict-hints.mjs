@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+/**
+ * `ci-ga-verdict-hints.mjs` —— GA 回读族里**「这一档是谁、下一动作是什么」的人读读数**
+ * 中，专治「认不出归属」那几档的那一份（ISSUE #6477）。
+ *
+ * ## 为什么单独一份
+ *
+ * 与 `ci-ga-verdict-status.mjs` / `ci-ga-verdict-probe.mjs` 拆出来时同一个理由：
+ * `ci-ga-verdict-readout.mjs` 是那条链的**机制层**（轮询、归属、折三态），而这几档
+ * 是**声明层**（每多一种缺席就多一段散文，长的是数据不是逻辑）。混在一份里时，
+ * 后者会先把前者推到 `check-infra-file-size.cjs` 的 900 行硬闸上 —— 而那一闸没有
+ * 基线可登记（§12.6 R5），撞上去就是阻断。
+ *
+ * ## 判据一个字都不在这里
+ *
+ * 本模块只把**调用方已经判完的**几枚布尔折成句子：`absent` / `denied` /
+ * `unrecognizedTerminal` 全是 `ci-ga-verdict-status.mjs` 的输出面。这里不读平台、
+ * 不改退码、不决定收不收工（那些在 `ci-ga-verdict-readout.mjs` 的轮询里）。
+ *
+ * @module scripts/ci/ci-ga-verdict-hints — 「认不出归属」那几档的人读读数
+ */
+
+/**
+ * 「这笔回调已经是终态，但本跑一个 sha 都没读到」那一档的人读读数（ISSUE #6477）。
+ *
+ * 与 {@link unverifiedLines} / {@link absentLines} / {@link ownersDeniedLines} 同档
+ * （都是 `2`、都是 fail-closed 拦合），差别在**它能收工**：前三档要等预算走满，是因为
+ * 归属读数「可能下一眼就答出来」；而本跑 sha 三个来源（`--sha` / 平台注入 / 应答信封）
+ * **全空**这件事不会因为多等而改变，status 又已经是终态 ⇒ 再等只是重复同一句读数。
+ *
+ * 现场（PR #6466 · `cnb-tvv-1k9fpk6im`）：每 10s 一行 `state=error（未终态…继续等）`
+ * 打满 70m 才收工，而那一笔从一开始就是终态。这句话把它读不出归属的两个成因分开念。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @param {{absent?: boolean, denied?: boolean}} [why] 归属链为什么读不到
+ *   （执行者缺席 / 读权被拒）—— 两档的下一动作不同，话术要分开念
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function unrecognizedTerminalLines(status, mergeSha, why = {}) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**，且本跑 sha 一个都没读到",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 成因：这一笔回调**已经是终态**，而本跑的预合并 sha 三个来源全空",
+    "  （`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` / 应答信封顶层 `sha`）⇒ 归属判据没有",
+    "  比对的那一端，既折不成红（读不出来 ≠ 它是本跑的），也无从「等下一个回调」——",
+    "  平台对这一笔已经报出终态，再等一眼也还是同一行读数。",
+    why.absent === true
+      ? "[ga-readout]   本格没有 `cnb` CLI（执行者不在场）⇒ 归属链一条请求都发不出去，" +
+        "「等一等就有归属读数」这条路在这里根本不存在。"
+      : why.denied === true
+        ? "[ga-readout]   归属链三环被读权挡回来（403）⇒「等一等就有归属读数」这条路不成立。"
+        : "[ga-readout]   归属链问过平台但没给出记录 ⇒ 这一眼先收工，预算不再走满。",
+    "[ga-readout] 下一动作：让派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`），",
+    "  或让本格的 `cnb` 与读权到位；在那之前这一格仍是 exit 2（fail-closed 拦合）。",
+  ];
+}
+
+/**
+ * 「来的回调不是本跑的」那一档的人读读数（ISSUE #6372）。
+ *
+ * 这一档**不是**判红、也不是判绿：读到的那几笔回调都认得出绑的 sha，而一笔都不是
+ * 本跑的预合并 sha。把它印成红是拿别人的失败拦本 PR 的合（#6365 现场），印成绿是
+ * 更坏的放行 —— 所以它和「没判过」同档（退码 `2`），但**话术**必须说清是哪一种没
+ * 判过，否则读者只看到「status 缺席」会去查错误的方向。
+ *
+ * 只读：不改三态退码、不发网络请求，也不进 `--json` 那一行机器读数。
+ *
+ * @param {{others: Array<{sn: string, sha: string, state: string, context: string}>}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function notOursLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const seen = Array.isArray(status?.others) ? status.others : [];
+  const lines = [
+    `[ga-readout] 结论：exit 2 —— 没判过本跑的结论（平台上那 ${seen.length} 笔回调都不是本跑的）`,
+  ];
+  for (const other of seen) {
+    lines.push(
+      `[ga-readout]   回调 build=${other.sn || "(未标)"} · 绑 sha=${short(String(other.sha ?? ""))} · ` +
+        `state=${other.state || "(空)"} ⇒ 与本跑 sha=${short(String(mergeSha ?? ""))} 不同源，不入账`,
+    );
+  }
+  lines.push(
+    "[ga-readout] 为什么不折红/折绿：别人的红折成本 PR 的红 = 拿别人的失败拦合，别人的绿折成本 PR 的绿 = 更坏的放行。",
+    "[ga-readout] 下一动作：核 GA 收尾 job 送回来的那笔回调绑的是不是本 PR 的预合并 sha" +
+      "（派发侧读 `CNB_PULL_REQUEST_MERGE_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+  );
+  return lines;
+}
+
+/**
+ * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
+ *
+ * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
+ * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
+ * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
+ *
+ * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
+ * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
+ * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
+ * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function unverifiedLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 归属链两环都没答：定向查 `build get-build-logs --sn <构建号>` 与翻页",
+    "  `--event api_trigger_ga_verdict`。PR 档令牌缺 `repo-cnb-history:r`（#3491）时这两环",
+    "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
+    "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
+    "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+  ];
+}
+
+/**
+ * 「归属链被读权挡回来了」那一档的人读读数（ISSUE #6452）。
+ *
+ * 与 {@link unverifiedLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一动作
+ * 完全不同**：那一档要的是「补读权」，而 PR 事件那枚令牌（`#3491`）上
+ * `repo-cnb-history:r` **没有开关可改**（`#3446` 的现场原话，`.cnb.yml` 里也记过
+ * 同一件事）—— 把它印成「下一动作」等于把人指向一条走不通的路。可走的那两条是：
+ *
+ *   · 回读侧认**回调自报的身份**（它自己日志里那句 `callback sha=… pr=…`，
+ *     `get-build-stage` 走 `repo-cnb-trigger:r` —— 派发那一跳用的就是它）；
+ *   · 派发侧把预合并 sha 直接送进 `env`（`GA_CALLBACK_SHA`），回读侧按它定向枚举。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function ownersDeniedLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
+    "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
+    "  可走的两条：① 回读侧认回调自报的身份（它自己日志里那句 `callback sha=… pr=…`，",
+    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）；",
+    "  ② 派发侧把预合并 sha 直接送进 `env`",
+    "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+    "  在自报身份到位之前，这一格**不再把预算走满**当它不是「还没判完」时（ISSUE #6477）：",
+    "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了。",
+  ];
+}
+
+/**
+ * 「这一格根本没有 `cnb` CLI」那一档的人读读数（ISSUE #6461）。
+ *
+ * 与 {@link ownersDeniedLines} 同档（都是 `2`、都是 fail-closed 拦合），但成因更前一层：
+ * **执行者不在场**。此前它与「平台没答」共用同一句读数（`cnb` 不可用 / 平台没答），
+ * 于是读的人去查令牌、查端点、查读权 —— 三条都不是病因，真正要做的只有一件事：
+ * 把 `cnb` 装上（`.cnb/ci-image/Dockerfile` 里那一步，只有平台池那几条流水线吃它）。
+ *
+ * 这一档同样是「读不到 ≠ 它是本跑的」，退码一个字不改。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function absentLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
+    "  也不是读权：归属链与开跑前取证都经 `makeRunner()` 在 PATH 上找 `cnb`，找不到就一条请求",
+    "  都发不出去。这一档此前与「平台没答」共用一句读数，读者会被指去查错的方向。",
+    "  下一动作：让本格的容器/节点上真的有 `cnb`（平台池那几条流水线吃的是",
+    "  `.cnb/ci-image/Dockerfile`，那里已经装过：`npm install -g @cnbcool/cnb-cli`）。",
+    "  装好之前这一格**照旧把预算走满**并退 2（执行者缺席不是「本跑的回调不会来」）。",
+  ];
+}

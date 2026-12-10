@@ -392,7 +392,7 @@ export function belongsToOtherRun(owner, run) {
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, unrecognizedTerminal: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -548,8 +548,28 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     !NON_TERMINAL_STATES.has(
       String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
     );
+  /* 本跑的预合并 sha 有没有读到（#6240 的三层来源：`--sha` / 平台注入 / 应答信封）。
+   * 它是「认不出归属」那一档的前提之一：连「本跑是哪一笔」都还不知道时，判「认不出」
+   * 等于拿缺席当结论（证据不全不作恶）。 */
   const mineKnown =
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
+  /* 「本笔已是终态，但我不认识它」（ISSUE #6477 · PR #6466 现场 `cnb-tvv-1k9fpk6im`）。
+   *
+   * 与 {@link unverified} **不是**同一档，差别在 `mineKnown`：那里要求本跑 sha 读到过
+   * （才有资格说「读回来这串 sha 不是我的」），而现场的形态恰恰是**本跑 sha 一个都没
+   * 读到**（`--sha ""`、平台注入不进容器、信封顶层也没有）—— 于是 `mineKnown` 恒假、
+   * `unverified` 恒假，这一笔 `state=error` 的终态回调既折不成红（认不出是谁的）、
+   * 也收不了工，只能每一眼念一次「state=error（未终态）」把 70m 预算走满。
+   *
+   * 收工的依据不是「认出了它是谁的」，而是**再等下去也不会有新读数**：平台已经对这一笔
+   * 报出终态（`error` / `failure` / `success`），status 不会因为多等 70m 而改变；变的只
+   * 可能是「归属读数到了」—— 而归属链在**执行者缺席 / 全 403** 时结构性地到不了
+   * （`absent` / `denied`），这两种都不是「等一等就有」。
+   *
+   * 退码一个字不改：这一档仍是 `2`（没判过、fail-closed 拦合）。差别只在「不必把预算
+   * 花在一个已经落定、而我又认不出归属的读数上」，以及话术说得出成因。 */
+  const unrecognizedTerminal =
+    latest !== undefined && ownerValue === "" && terminalish && !mineKnown;
   return {
     absent,
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
@@ -561,6 +581,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     sha: latestSn === "" ? "" : latestOwner.sha,
     sn: latestSn,
     unverified: unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false,
+    unrecognizedTerminal,
     state:
       latest === undefined
         ? ""

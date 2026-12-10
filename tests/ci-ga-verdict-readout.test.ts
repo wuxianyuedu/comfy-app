@@ -31,6 +31,7 @@ import {
   onlyOthersRun,
   ownersDenied,
   ownersDeniedLines,
+  unrecognizedTerminalLines,
   readCallbackOwners,
   readOneCallbackBuild,
   readCallbackStatus,
@@ -1170,10 +1171,12 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
 
   it("status 是 error 但归属表读不到 ⇒ 2（不是 1），且不把 70m 等完", async () => {
-    /* ⚠️ ISSUE #6452 改了「一眼收工」这一半：`denied` 与「平台答了空表」分开之后，
-     * 这一形是**读权被拒**（403）⇒ 「我读不出来」不再等于「本跑的回调不会来」，
-     * 所以它照旧把预算走满（下面的 `polls` 断言从 1 改成 > 1）。退码一个字没变（2），
-     * 「不许折红」那三条断言也一字未动。 */
+    /* 收工那一半被改过两次，两次的判据都留在这一行：
+     *   · #6452：`denied` 与「平台答了空表」分开之后，403 那一形不再**一眼**收工
+     *     （那时的断言是 `polls > 1`）——「我读不出来」不等于「本跑的回调不会来」；
+     *   · #6477：可那一改把**终态**那一档也拖住了（现场 PR #6466 的 `error` 读了 70m）。
+     *     本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了
+     *     ⇒ 回到一眼收工。退码一个字没变（2），「不许折红」那三条断言也一字未动。 */
     const lines: string[] = [];
     let polls = 0;
     const code = await main({
@@ -1196,7 +1199,8 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
       log: (line) => lines.push(line),
     });
     expect(code).toBe(2);
-    expect(polls).toBeGreaterThan(1);
+    /* 终态 + 结构性读不到 ⇒ 收工（#6477）。 */
+    expect(polls).toBe(1);
     const all = lines.join("\n");
     /* 认不出 ⇒ 不许折红：既没有「⇒ 红」那行，也没有判红才给的取日志指针。 */
     expect(all).not.toContain("⇒ 红");
@@ -1360,9 +1364,14 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(all).not.toContain("认不出归属");
   });
 
-  it("终态 error + 认不出归属 ⇒ 仍是 2，但读权被拒时等满预算（ISSUE #6452 改了这一半）", async () => {
-    /* 退码与「认不出」这个结论一个字没改；改的是「一眼收工」那一半 —— `denied` 与
-     * 「平台答了空表」分开之后，403 那一形不再替 GA 抢答（现场 2.1s 收工）。 */
+  it("终态 error + 认不出归属 ⇒ 仍是 2，且读权被拒时**也**收工（ISSUE #6477 再改这一半）", async () => {
+    /* 退码与「认不出」这个结论一个字没改。收工那一半改过两次：
+     *   · #6452：`denied` 与「平台答了空表」分开之后，403 那一形不再**一眼**收工
+     *     （现场 2.1s 收工读起来像替 GA 抢答）；
+     *   · #6477：那条「不提前收工」把**终态**那一档也一起拖住了 —— 现场
+     *     （PR #6466 · `cnb-tvv-1k9fpk6im`）本笔从第一眼就是 `error`，却按「还没判完」
+     *     读了 70m。本笔已是终态时，等的只可能是归属读数，而 403 下那一份结构性到不了。
+     * ⇒ 现在收工，话术说清成因（`ownersDeniedLines` 末行也同步改掉了「走满预算」）。 */
     const lines: string[] = [];
     let polls = 0;
     const code = await main({
@@ -1385,7 +1394,8 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
       log: (line) => lines.push(line),
     });
     expect(code).toBe(2);
-    expect(polls).toBeGreaterThan(1);
+    /* 终态 ⇒ 不再把预算走满（#6477）。 */
+    expect(polls).toBe(1);
     expect(lines.join("\n")).toContain("认不出归属");
   });
 });
@@ -1804,10 +1814,11 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(text).toContain("没有开关可改");
     expect(text).toContain("日志");
     expect(text).toContain("GA_CALLBACK_SHA");
-    expect(text).toContain("预算走满");
+    /* #6477 之后：终态不再把预算走满 —— 这句话术跟着改，别让日志与行为打架。 */
+    expect(text).not.toContain("照旧把预算走满");
   });
 
-  it("主流程：终态 error + 三环 403 + status 没自报身份 ⇒ 等满预算才退 2（不是 2.1s 收工）", async () => {
+  it("主流程：终态 error + 三环 403 + status 没自报身份 ⇒ 收工退 2（ISSUE #6477：终态不再走满预算）", async () => {
     const lines: string[] = [];
     let polls = 0;
     const code = await main({
@@ -1836,8 +1847,9 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       run: forbidden,
     });
     expect(code).toBe(2);
-    /* 「读不出来」不是「本跑的回调不会来」：预算走满，不提前收工。 */
-    expect(polls).toBeGreaterThan(1);
+    /* 本笔已是终态、而归属链**结构性**读不到（403）⇒ 再等也等不到新读数（#6477）。
+     * 「读不出来」仍不是「本跑的回调不会来」，所以退码照旧是 2、话术照旧说清成因。 */
+    expect(polls).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
     expect(all).toContain("没有开关可改");
@@ -2003,7 +2015,7 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
     expect(out.has(ABSENT_MARK)).toBe(false);
   });
 
-  it("absentLines：下一动作是「把 cnb 装上」，且照旧退 2 走满预算", () => {
+  it("absentLines：下一动作是「把 cnb 装上」，退码仍是 2", () => {
     const text = absentLines({ context: CTX, sha: "", sn, state: "error" }, MERGE_SHA).join("\n");
     expect(text).toContain("exit 2");
     expect(text).toContain("没有 `cnb` CLI");
@@ -2141,5 +2153,124 @@ describe("执行者不在场时，回读格不能拿「没钱 / 没答」冒充�
     const all = lines.join("\n");
     expect(all).toContain("没有 `cnb` CLI");
     expect(all).not.toContain("没有开关可改");
+  });
+});
+
+describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（ISSUE #6477）", () => {
+  /* 现场（PR #6466 · `cnb-tvv-1k9fpk6im` · `GA 回调结论回读`，1h10m 后 exit 2）：
+   *
+   *   [ga-readout] 归属：回调构建列表取不到（平台没答 / 应答读不成列表）⇒ 归户证据缺席
+   *   [ga-readout] cnb/api_trigger_ga_verdict：state=error（未终态，已等 33m / 预算 70m），继续等
+   *
+   * 那一笔回调**从第一眼起就是终态**（`error`），而循环把它当「还没判完」读了 70 分钟。
+   * 成因：`unverified`（认不出归属）那一支只在 `denied !== true` 时提前收工 —— 而现场
+   * 环 1 / 环 3 是 `ENOENT`（执行者缺席）、环 2 是 403，`deniedEarly` 为假 ⇒ 预算走满。
+   * 判据一个字没松：退码仍是 2（fail-closed 拦合），变的只是「不必等一个已经落定的读数」。
+   */
+  const MERGE_SHA = `7d2e5a01${"e".repeat(32)}`;
+  const sn = "cnb-o6j-1k9fpo63j";
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const terminal = (state: string) => ({
+    context: CTX,
+    description: `${state} [4s]`,
+    state,
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T10:59:57Z",
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 403 那一形：平台答了，但 PR 档令牌没有 `repo-cnb-history:r`（#3491）。 */
+  const deniedExec = () => ({
+    error: null,
+    status: 1,
+    stderr: "status: 403 Forbidden: missing scope repo-cnb-history:r",
+    stdout: "",
+  });
+
+  it("403 全程挡回来 + 终态 ⇒ 一眼收工（不退化成 70m 空转），退码仍是 2", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      /* 信封顶层救回本跑 sha ⇒ `unverified` 成立，正是现场那一形。 */
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [terminal("error")] })(url, init),
+      log: (line) => lines.push(line),
+      run: deniedExec,
+    });
+    expect(code).toBe(2);
+    /* 收工了才会只念一次等待行之外的终局读数 —— 走满预算的话这里会是几十行。 */
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+    expect(lines.join("\n")).not.toContain("照旧把预算走满");
+  });
+
+  it("执行者缺席 + 终态 ⇒ 同样收工（结构性读不到不是「还没等到」）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [terminal("error")] })(url, init),
+      log: (line) => lines.push(line),
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+    });
+    expect(code).toBe(2);
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+  });
+
+  it("本笔仍是 pending ⇒ 照旧等（收工只管终态，不拿「读不出来」替 GA 抢答）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "60",
+        "--poll-ms",
+        "5",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [terminal("pending")] })(url, init),
+      log: (line) => lines.push(line),
+      run: deniedExec,
+    });
+    expect(code).toBe(2);
+    /* 未终态 ⇒ 一直等到预算（这里预算 60ms，只要出现过等待行就说明没提前收工）。 */
+    expect(lines.some((line) => line.includes("继续等"))).toBe(true);
+  });
+
+  it("unrecognizedTerminalLines：成因是「本跑 sha 一个都没读到」，下一动作分开念", () => {
+    const text = unrecognizedTerminalLines({ context: CTX, sha: "", sn, state: "error" }, "", {
+      absent: true,
+    }).join("\n");
+    expect(text).toContain("exit 2");
+    expect(text).toContain("已经是终态");
+    expect(text).toContain("三个来源全空");
+    expect(text).toContain("没有 `cnb` CLI");
+    expect(text).toContain("GA_CALLBACK_SHA");
   });
 });
