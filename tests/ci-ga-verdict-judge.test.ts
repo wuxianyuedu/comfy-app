@@ -20,6 +20,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { judgeVerdict, JUDGE_CODE, targetCheck } from "../scripts/ci/ci-ga-verdict-judge.mjs";
+import { identityFromStage } from "../scripts/ci/ci-ga-verdict-owner.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -212,4 +213,36 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       expect(inline.code).toBe(node.code);
     });
   }
+
+  /* ISSUE #6480：自报身份那一行**必须是一行**，而且与回读格的正则同形。
+   *
+   * 上面那一批对拍逐行比得到 —— 但它们比的是「两份执行者彼此像不像」，而这两份
+   * **一起**错在同一个形状上时照样全绿。现场错法：`echo "[ga-verdict] $short\npr=… sha=…"`
+   * 在 `sh` 内建 `echo` 里不解释 `\n`，线上真正落地的是**一行字面量**
+   * （`[ga-verdict] <short>\npr=<号> sha=<sha>`），而 Node 那份抛两行 —— 两边都不满足
+   * 「`sha=<40位>` 与 `pr=` 同一行」，回读格于是永远认不出本跑自报的身份，
+   * PR 档（三环归属 403）下这一格恒退 2。
+   *
+   * 所以这里不比对，直接判「线上那一份能被认出来」：读内联 sh 的真实输出，喂给回读格
+   * 那一条正则的同一份认法（`identityFromStage`）。 */
+  it("线上那份自报行认得出身份（一行、sha 与 pr 同行）", () => {
+    for (const [name, env] of CASES) {
+      const inline = runInline(env);
+      const content = inline.lines;
+      const self = content.filter((line) => line.startsWith("[ga-verdict] callback self "));
+      expect(self.length, `${name}：自报行应当恰好一条`).toBe(1);
+      expect(self[0]).not.toContain(String.raw`\n`);
+      /* 入参是 `cnbJson` 的解析结果（`{ json }`），不是原始 exec 结果 —— 给错了形状
+       * 这一格会**静默**认不出（`field(res.json, …)` 取不到 content），断言就变成
+       * 「在验一个自己没有输入的空转函数」。 */
+      const read = identityFromStage({ code: 0, json: { data: { content } }, raw: "", stderr: "" });
+      /* 值本身也必须是「和 env 对得上」的那一份：只判「认得出」会漏掉「认得是别人」。
+       * 判**空串**的用例（`GA_CALLBACK_SHA` / `GA_PR_NUMBER` 缺席）在这一格认不出是
+       * 对的 —— 身份缺席时什么都不自报比自报一个空值更好（`sha=` 撞不上 40 位）。 */
+      const wantSha = (env.GA_CALLBACK_SHA ?? "").toLowerCase();
+      const wantPr = env.GA_PR_NUMBER ?? "";
+      const both = wantSha !== "" && wantPr !== "";
+      expect(read).toEqual(both ? { pr: wantPr, sha: wantSha } : { pr: "", sha: "" });
+    }
+  });
 });

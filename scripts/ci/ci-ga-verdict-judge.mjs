@@ -163,8 +163,13 @@ export function judgeVerdict(env) {
      * `repo-cnb-trigger:r`，正是派发那一跳用的那枚），而 `.cnb.yml` 的内联 sh 与这里
      * 逐行同形（对拍见 `tests/ci-ga-verdict-judge.test.ts`）。平台不让我们写 status 的
      * `description`（实测回读到的仍是回调 build 自己的终态摘要），别再试第二次。 */
-    `[ga-verdict] ${short}`,
-    `pr=${pr} sha=${sha}`,
+    /* ⚠️ 自报行**一行一条**（ISSUE #6480）：旧写法在这里抛两行 `[ga-verdict] <short>` /
+     * `pr=<号> sha=<sha>`，而内联 sh 那边是一个 `echo "…\n…"` —— `echo` 内建不解释
+     * `\n`，线上真正落地的是**一行字面量**（`\n` 原样、`sha=` 在 `pr=` 后面），两侧
+     * 从来不是同形：`tests/ci-ga-verdict-judge.test.ts` 的对拍只在这一格之前就分岔的
+     * 形态上没撞见，而回读格要的正则是「`sha=<40位>` 与 `pr=` 同一行」⇒ 线上那份
+     * 永远认不出自报身份。现在两份都只打一行，且形状就是 `.cnb.yml` 那一行。 */
+    `[ga-verdict] callback self sha=${sha} pr=${pr}`,
   ];
   if (role !== "callback") {
     lines.push("[ga-verdict] role is not callback, inconclusive (not a pass)");

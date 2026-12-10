@@ -46,6 +46,8 @@ import {
   DENIED_MARK,
   identityOfCallbackLog,
 } from "../scripts/ci/ci-ga-verdict-status.mjs";
+/* 自报身份的认法本体在 `owner` 那一份，`status` 只是转出去（#6480 直接对认法立案）。 */
+import { identityFromStage } from "../scripts/ci/ci-ga-verdict-owner.mjs";
 /* `callbackSnOf` 住在探针那一份（它与 `readOneCallbackBuild` / `callbackBuildDenied`
  * 同一族：都是「按一笔问出来」的读数；`status` 那边只是原样再导出，这里直接取实现）。 */
 import { callbackSnOf } from "../scripts/ci/ci-ga-verdict-probe.mjs";
@@ -1815,6 +1817,41 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     const blind = twoStages({ lookupStatus: 403, named: ["y"], stage0: ["x"] });
     expect(identityOfCallbackLog(blind.run, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
     expect(blind.calls.filter((one) => one.includes("get-build-stage")).length).toBe(2);
+  });
+
+  /* ISSUE #6480 现场（PR #6480 · `cnb-24f-1k9g2imlm` · stage-0 · 2m53s）：`.cnb.yml` 那段
+   * 内联 sh 里的自报行写成 `echo "[ga-verdict] $short\npr=$pr sha=$sha"` —— **`sh` 的
+   * `echo` 内建不解释 `\n`**，于是线上真正落地的是**一行字面量**：
+   *
+   *   `[ga-verdict] <short>\npr=<号> sha=<sha>`
+   *
+   * 而这条正则要「`sha=<40位>` 与 `pr=` 在**同一行**、且 `sha=` 在前」——两个条件都不满足
+   * ⇒ 自报身份**恒认不出**。PR 档三环归属全 403，这一条是本格唯一的归属证据，于是整格
+   * 恒退 `2`（fail-closed 拦合，PR 永远绿不了）。
+   *
+   * 修法在 `.cnb.yml` 那一侧（改成一行 `echo "[ga-verdict] callback self sha=… pr=…"`），
+   * 这里钉住两侧：**旧形状必须认不出**（否则这条用例只是在验一个空转的正则），
+   * **新形状必须认得出**，且认出来的就是那两个值。 */
+  it(`自报行必须是「sha 与 pr 同一行」那一形（#6480：字面量 ${String.raw`\n`} 那一形认不出）`, () => {
+    /** 一格日志的读数（`get-build-stage` 应答的解析结果那一层）。 */
+    const read = (line: string) =>
+      identityFromStage({ code: 0, json: { data: { content: [line] } }, raw: "", stderr: "" });
+    /* 旧形状（线上真正落地的那一行）：认不出 —— 这正是 #6480 的病。 */
+    expect(read(`[ga-verdict] ${MERGE_SHA.slice(0, 8)}\\npr=6480 sha=${MERGE_SHA}`)).toEqual({
+      pr: "",
+      sha: "",
+    });
+    /* 新形状：一行、sha 在前、pr 在后。 */
+    expect(read(`[ga-verdict] callback self sha=${MERGE_SHA} pr=6480`)).toEqual({
+      pr: "6480",
+      sha: MERGE_SHA,
+    });
+    /* 老的自报行（#6452 那一形）仍在认：它是 `callback sha=… (short=…) pr=…`。 */
+    expect(
+      read(
+        `[ga-verdict] callback sha=${MERGE_SHA} (short=${MERGE_SHA.slice(0, 8)}) pr=6480 role=callback`,
+      ),
+    ).toEqual({ pr: "6480", sha: MERGE_SHA });
   });
 
   it("自报的 PR 号就是本跑 ⇒ 入账（不靠构建历史读权也认得出本跑那一笔）", () => {
