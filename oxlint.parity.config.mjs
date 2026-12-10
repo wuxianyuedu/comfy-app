@@ -40,6 +40,10 @@ import { defineConfig } from "oxlint";
  * 出口是拆，见 `scripts/lib/store-selector-hooks.mjs` 文件头）。 */
 import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
 
+/* 「全规则档」免费档批（ISSUE #6444）的规则清单：拆到独立模块的理由与逐条读数都在
+ * 那里（本文件已顶 900 行硬闸，见 `scripts/lib/oxlint-full-ruleset-batch.mjs` 文件头）。 */
+import { fullRulesetFreeTier } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
+
 /** react 的实际版本（去掉 `^` / `~` 前缀）。
  *
  * `eslint-plugin-react` 的 `no-deprecated` 靠 `settings.react.version` 判「这条 API 在这个
@@ -875,6 +879,13 @@ export default defineConfig({
        * 所以新增文件**不自动继承**豁免。清账进度见 `docs/audits/2026-11-04-oxlint-t1-burndown.md`。 */
       files: [],
       rules: { "typescript/no-unsafe-type-assertion": "off" },
+    },
+    /* 「全规则档」免费档批（ISSUE #6444）：规则清单、为什么是这 10 条、余下 35 条的
+     * 存量与 466 条未安装插件的口径，都写在 `scripts/lib/oxlint-full-ruleset-batch.mjs`
+     * 的文件头；本处只引用，不抄第二份。 */
+    {
+      files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
+      rules: fullRulesetFreeTier,
     },
   ],
 });
