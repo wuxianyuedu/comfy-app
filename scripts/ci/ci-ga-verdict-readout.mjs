@@ -72,6 +72,7 @@ import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
+  ABSENT_MARK,
   DENIED_MARK,
   field,
   identityOfCallbackLog,
@@ -434,6 +435,36 @@ export function ownersDeniedLines(status, mergeSha) {
 }
 
 /**
+ * 「这一格根本没有 `cnb` CLI」那一档的人读读数（ISSUE #6461）。
+ *
+ * 与 {@link ownersDeniedLines} 同档（都是 `2`、都是 fail-closed 拦合），但成因更前一层：
+ * **执行者不在场**。此前它与「平台没答」共用同一句读数（`cnb` 不可用 / 平台没答），
+ * 于是读的人去查令牌、查端点、查读权 —— 三条都不是病因，真正要做的只有一件事：
+ * 把 `cnb` 装上（`.cnb/ci-image/Dockerfile` 里那一步，只有平台池那几条流水线吃它）。
+ *
+ * 这一档同样是「读不到 ≠ 它是本跑的」，退码一个字不改。
+ *
+ * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
+ * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
+ */
+export function absentLines(status, mergeSha) {
+  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
+  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  return [
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
+    "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
+    "  也不是读权：归属链与开跑前取证都经 `makeRunner()` 在 PATH 上找 `cnb`，找不到就一条请求",
+    "  都发不出去。这一档此前与「平台没答」共用一句读数，读者会被指去查错的方向。",
+    "  下一动作：让本格的容器/节点上真的有 `cnb`（平台池那几条流水线吃的是",
+    "  `.cnb/ci-image/Dockerfile`，那里已经装过：`npm install -g @cnbcool/cnb-cli`）。",
+    "  装好之前这一格**照旧把预算走满**并退 2（执行者缺席不是「本跑的回调不会来」）。",
+  ];
+}
+
+/**
  * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
  *
  * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
@@ -576,7 +607,9 @@ export async function main(io = {}) {
    *  「归属链问过、它没答」的当场读数 —— 只有它能支撑「认不出归属」这一档结论。 */
   const ownerUnanswered = new Set();
   /** 「归属链被读权挡回来了」（ISSUE #6452）：三环里任何一环 403 就记进来。
-   *  与上面那一枚同为**输出面**，区别是它回答的是「这条路走不通」而不是「问过没答」。 */
+   *  与上面那一枚同为**输出面**，区别是它回答的是「这条路走不通」而不是「问过没答」。
+   *  同一个集合里还挂着 {@link ABSENT_MARK}（ISSUE #6461）—— 那是**比 403 更前一层**
+   *  的缺席（这台机器上根本没有 `cnb`），两档的下一动作完全不同，所以分开念。 */
   const ownerDenied = new Set();
   /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
    * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
@@ -771,9 +804,12 @@ export async function main(io = {}) {
             /* 读权被拒与「平台答了空表」不是一件事（ISSUE #6452）：前者的下一动作
              * 是「走另一条证据」（回调自报的 `description`）或「等预算走满」，不是
              * 「补读权」—— 那枚读权在 PR 事件上根本没有开关可改。 */
-            for (const hint of status.denied
-              ? ownersDeniedLines(status, mergeSha)
-              : unverifiedLines(status, mergeSha)) {
+            const absent = ownerDenied.has(ABSENT_MARK);
+            for (const hint of absent
+              ? absentLines(status, mergeSha)
+              : status.denied
+                ? ownersDeniedLines(status, mergeSha)
+                : unverifiedLines(status, mergeSha)) {
               log(hint);
             }
           }

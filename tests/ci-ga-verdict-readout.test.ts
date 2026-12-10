@@ -26,6 +26,7 @@ import {
   DEFAULT_BUDGET_MS,
   errorLogsHint,
   main,
+  absentLines,
   notOursLines,
   onlyOthersRun,
   ownersDenied,
@@ -38,10 +39,16 @@ import {
   verdictFromStatus,
 } from "../scripts/ci/ci-ga-verdict-readout.mjs";
 import {
+  ABSENT_MARK,
   CALLBACK_STAGE_NAME,
   DENIED_MARK,
   identityOfCallbackLog,
 } from "../scripts/ci/ci-ga-verdict-status.mjs";
+import {
+  executorAbsent,
+  readDispatchEvidence,
+  renderDispatchEvidence,
+} from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
 
 const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`;
@@ -1887,5 +1894,178 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(code).toBe(2);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.startsWith("{")).toBe(true);
+  });
+});
+
+describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI（ISSUE #6461）", () => {
+  /* 现场（PR #6460 · `cnb-qi7-1k9fhn8aj` 的 `stage-0 GA 回调结论回读`，success 1m10s）：
+   *
+   *   L2  [ga-readout] 取证：构建列表取不到（`cnb` 不可用 / 平台没答）⇒ 无法判断派发发生没发生
+   *   L8  [ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）
+   *
+   * 这一格跑在**平台池 Linux 容器**里，而那个容器没有 `cnb` —— `makeRunner()` 每次都是
+   * `ENOENT`。同一份代码在本机（`cnb` 在 PATH 上）读同一笔回调 build 是正常的，所以
+   * 问题不在代码能不能读到，而在这台机器上**执行者根本不在场**。
+   *
+   * 修法两半（判据一个字不松，拿不到证据仍是 `2`）：
+   *   ① 两种缺席在读数上分开 —— 执行者缺席要说得出它的名字与下一动作；
+   *   ② 其余缺席的话术把「`cnb` 不可用」摘掉，别再把读者指去查令牌 / 端点。
+   */
+  const MERGE_SHA = `7f1c2d3e${"b".repeat(32)}`;
+  const sn = "cnb-qi7-1k9fhn8aj";
+  /** 执行者不在场的那一形：spawn 层 `ENOENT`（`makeRunner` 的原样回执）。 */
+  const absent = () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" });
+  /** 平台答了、但读不成列表（与「没有 cnb」截然不同的一档）。 */
+  const refused = () => ({ error: null, status: 1, stderr: "boom", stdout: "" });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  const described = (state: string) => ({
+    context: CTX,
+    description: `${state} [4.7s]`,
+    state,
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T08:46:11Z",
+  });
+
+  it("executorAbsent 只认 spawn 层那一枚错误码", () => {
+    expect(executorAbsent({ error: "ENOENT", status: -1 })).toBe(true);
+    expect(executorAbsent({ error: null, status: -1 })).toBe(true);
+    /* 平台答了（哪怕答的是 1 / 403）不算缺席：那说明命令起起来了。 */
+    expect(executorAbsent({ error: null, status: 1, stderr: "403 Forbidden" })).toBe(false);
+    expect(executorAbsent({ error: null, status: 0 })).toBe(false);
+    /* 字符串 / null（人读错误那一族）一律不算 —— 缺席只有 spawn 层那个形状。 */
+    expect(executorAbsent(null)).toBe(false);
+    expect(executorAbsent("ENOENT")).toBe(false);
+  });
+
+  it("取证：执行者缺席时念得出「没有 cnb」，不再说成「平台没答」", () => {
+    const evidence = readDispatchEvidence({ pr: 6460, run: absent, slug: "moon-read/x" });
+    expect(evidence?.state).toBe("unknown");
+    expect(evidence?.absent).toBe(true);
+    expect(evidence?.note).toContain("没有 `cnb` CLI");
+    /* 旧话术那句「`cnb` 不可用 / 平台没答」把病因读成平台侧 —— 这一档不是。 */
+    expect(evidence?.note).not.toContain("不可用");
+    if (evidence === null) {
+      throw new Error("取证读数缺席 —— 这个用例的输入是确定的，不该是 null");
+    }
+    const text = renderDispatchEvidence(evidence).join("\n");
+    expect(text).toContain("cnbcool/cnb-cli");
+    expect(text).toContain("不改任何结论");
+  });
+
+  it("取证：平台答了但读不成列表 ⇒ 仍是「取不到」，但不提「cnb 不可用」", () => {
+    const evidence = readDispatchEvidence({ pr: 6460, run: refused, slug: "moon-read/x" });
+    expect(evidence?.state).toBe("unknown");
+    expect(evidence?.absent).toBeUndefined();
+    expect(evidence?.note).toContain("构建列表取不到");
+    expect(evidence?.note).not.toContain("不可用");
+    if (evidence === null) {
+      throw new Error("取证读数缺席 —— 这个用例的输入是确定的，不该是 null");
+    }
+    const text = renderDispatchEvidence(evidence).join("\n");
+    expect(text).not.toContain("cnbcool/cnb-cli");
+  });
+
+  it("归属链：三环全 ENOENT ⇒ 传得出那一枚读数（与 403 分得开）", () => {
+    const out = new Set<string>();
+    const owners = readCallbackOwners({
+      deniedOut: out,
+      log: () => undefined,
+      mergeSha: MERGE_SHA,
+      run: absent,
+      slug: "moon-read/comfy-app-t3",
+      sns: [sn],
+      unanswered: new Set<string>(),
+    });
+    expect(owners.size).toBe(0);
+    expect(out.has(ABSENT_MARK)).toBe(true);
+    /* 不是 403 那一档：两档的下一动作完全不同（装工具 vs 换证据）。 */
+    expect(out.has(DENIED_MARK)).toBe(false);
+  });
+
+  it("归属链：403 那一档不会被读成执行者缺席", () => {
+    const out = new Set<string>();
+    readCallbackOwners({
+      deniedOut: out,
+      log: () => undefined,
+      mergeSha: MERGE_SHA,
+      run: (_cmd: string, _args: string[]) => ({
+        error: null,
+        status: 1,
+        stderr: "status: 403 Forbidden: missing scope repo-cnb-history:r",
+        stdout: "",
+      }),
+      slug: "moon-read/comfy-app-t3",
+      sns: [sn],
+      unanswered: new Set<string>(),
+    });
+    expect(out.has(DENIED_MARK)).toBe(true);
+    expect(out.has(ABSENT_MARK)).toBe(false);
+  });
+
+  it("absentLines：下一动作是「把 cnb 装上」，且照旧退 2 走满预算", () => {
+    const text = absentLines({ context: CTX, sha: "", sn, state: "error" }, MERGE_SHA).join("\n");
+    expect(text).toContain("exit 2");
+    expect(text).toContain("没有 `cnb` CLI");
+    expect(text).toContain("cnbcool/cnb-cli");
+    expect(text).toContain("预算走满");
+    /* 不许把「令牌 / 端点 / 读权」印成病因 —— 这一档三条都不是。 */
+    expect(text).toContain("不是令牌");
+  });
+
+  it("主流程：执行者缺席 + 终态认不出 ⇒ 话术指向装工具，退码仍是 2", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6460",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "40",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ statuses: [described("error")] })(url, init),
+      log: (line) => lines.push(line),
+      run: absent,
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("没有 `cnb` CLI");
+    expect(all).toContain("cnbcool/cnb-cli");
+    /* 走不通的那条指针不许再出现（403 那一档才有它）。 */
+    expect(all).not.toContain("没有开关可改");
+  });
+
+  it("主流程：开跑前取证念出执行者缺席（不是「平台没答」）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6460",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--budget-ms",
+        "1",
+        "--poll-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => fakeFetch({ statuses: [] })(url, init),
+      log: (line) => lines.push(line),
+      run: absent,
+    });
+    expect(code).toBe(2);
+    const evidenceLine = lines.find((line) => line.includes("取证："));
+    expect(evidenceLine).toBeDefined();
+    expect(evidenceLine).toContain("没有 `cnb` CLI");
+    /* 旧话术那句「`cnb` 不可用 / 平台没答」把它读成平台的问题 —— 这一档不是。 */
+    expect(evidenceLine).not.toContain("不可用");
   });
 });

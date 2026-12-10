@@ -24,6 +24,13 @@ import path from "node:path";
 
 import { asArray } from "../ship/ship-build.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
+import { probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
+import { callbackBuildDenied, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
+
+/* 单笔定向探针住在 `ci-ga-verdict-probe.mjs`（R5 的 900 行硬闸拆出来的）；这里原样再
+ * 导出，让既有 import（用例、`ci-ga-verdict-readout.mjs` 的转出口）逐字不变 ——
+ * 一份实现、多个出口（§12.18）。 */
+export { callbackBuildDenied, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
 
 /** 回调/占位共用的 context 前缀（与 `CALLBACK_EVENT` 同源）。 */
 export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";
@@ -41,6 +48,14 @@ export const STATUS_PREFIX = "cnb/api_trigger_ga_verdict";
  * 抢答**（#6372 第四跑同一个错、只是从「pending 抢答」换成了「403 抢答」）。
  */
 export const DENIED_MARK = "(denied)";
+
+/**
+ * 「这一跳的执行者不在场」（ISSUE #6461）：与 {@link DENIED_MARK} 同一个输出面，
+ * 回答的是再前一步的问题 —— 那些 403 与空表，是「有 `cnb` 但没读权」，还是**这台
+ * 机器上根本没有 `cnb`**？后者的下一步不是补读权、也不是等预算，是把它装上。
+ * 两种缺席在旧读数上长得一样（都只剩「取不到」），读者会被指去查错的方向。
+ */
+export const ABSENT_MARK = "(absent)";
 
 /**
  * 回调流水线里那一格的名字（`.cnb.yml` 的 `api_trigger_ga_verdict` 段）。
@@ -580,97 +595,6 @@ export function readCallbackSnList(payload) {
 }
 
 /**
- * 按构建号定向问一笔回调 build 绑的 sha（ISSUE #6218 的归属主路）。
- *
- * 平台**支持** `get-build-logs --sn <构建号>`（实测：应答里就一条记录，字段与列表档
- * 逐字同形，带 `sha` / `title` / `event`），所以归属不必靠「翻列表撞见它」——
- * 那件事在并行 PR 下会**结构性地**失败：每条 PR 都派发、列表按创建时间倒序，
- * 老 PR 的回调会被别的 PR 的回调挤出三页，而「证据取不到 ⇒ 照旧入账」就把一条
- * **别人的旧判决**记成了本跑的结论。
- *
- * 三条边界与列表档同形：**只读**（一次 GET）、**认不出就当没有**（没答 / 解析不出 /
- * 没这条记录 ⇒ 回空串，退回翻页那一环）、**不抛**（平台抖动不许把一条本来等得到的
- * 跑判红 —— 异常在这里就地折成空串）。
- *
- * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
- * @param {string} slug 仓库 slug
- * @param {string} sn 构建号
- * @returns {{sha: string, title: string, eventUrl: string, pr: string}} 那笔 build 的归属读数
- *   （ISSUE #6442：不止 sha —— 判「这笔是不是本跑的」还要 `title` / `eventUrl` 里的 PR 号）；
- *   认不出时各字段为空串
- */
-export function readOneCallbackBuild(exec, slug, sn) {
-  if (!sn) {
-    return ownerOf("");
-  }
-  let res;
-  try {
-    res = cnbJson(exec, [
-      "build",
-      "get-build-logs",
-      "--repo",
-      slug,
-      "--event",
-      "api_trigger_ga_verdict",
-      "--sn",
-      sn,
-      "-v",
-    ]);
-  } catch {
-    /* 定向查自己坏掉不构成结论：退回翻页那一环，判决一个字不改。 */
-    return ownerOf("");
-  }
-  const list = res ? asArray(res.json) : null;
-  const rec = list?.find((item) => String(item?.sn ?? "") === sn) ?? list?.[0];
-  return ownerOf(rec ?? "");
-}
-
-/**
- * 这一笔定向查**是不是被读权挡回来的**（ISSUE #6452）。
- *
- * `readOneCallbackBuild` 的「读不到」有两形，而它们的下一步完全不同：
- *
- *   · 平台答了、只是没这条记录 ⇒ 「问过没答」，归属链这条路是通的；
- *   · 平台答 403（PR 档令牌没有 `repo-cnb-history:r`，`#3491`）⇒ 这条路**走不通**，
- *     再问一百眼还是 403，而补那枚读权在 PR 事件上**没有开关可改**（`#3446`）。
- *
- * 回读格要的正是这个区分：前者可以「认不出归属」，后者不许提前收工、也不许把
- * 「补读权」印成下一动作。只读一次、结果由调用方决定怎么用。
- *
- * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
- * @param {string} slug 仓库 slug
- * @param {string} sn 构建号
- * @returns {boolean} true ⇒ 这一笔被读权挡回来了
- */
-export function callbackBuildDenied(exec, slug, sn) {
-  if (!sn || !slug) {
-    return false;
-  }
-  /* 这里**不能**只 `cnbJson`：403 那一形的 stdout 是空的，`cnbJson` 于是回 `null` ——
-   * 而「解析不出 JSON」与「被拒绝」在那一层长得一模一样。读原始 stderr 才分得开。 */
-  let res;
-  try {
-    res = exec("cnb", [
-      "build",
-      "get-build-logs",
-      "--repo",
-      slug,
-      "--event",
-      "api_trigger_ga_verdict",
-      "--sn",
-      sn,
-      "-v",
-    ]);
-  } catch (error) {
-    return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(String(error));
-  }
-  const { stdout, stderr } = /** @type {{stdout?: unknown, stderr?: unknown}} */ (res ?? {});
-  return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(
-    `${String(stdout ?? "")}\n${String(stderr ?? "")}`,
-  );
-}
-
-/**
  * 认「这一族 status 各自绑在哪笔 sha 上」（ISSUE #6240 的归属链第二环）。
  *
  * status 项本身不带 sha（实测），但它带的 `target_url` 是那笔回调 build 的日志页，
@@ -749,6 +673,10 @@ export function readCallbackOwners({
   /** @param {unknown} result 执行者回执 / 人读错误 @returns {boolean} 是不是读权被拒 */
   const isDenied = (result) =>
     /\b403\b|permission|forbidden|unauthor|not allowed/i.test(execText(result));
+  /* 「执行者不在场」（ISSUE #6461）：`cnb` 不在 PATH 上时三环全部落进「取不到」，
+   * 与「平台没答」同形 —— 分开它是因为下一步完全不同（装工具 vs 换证据 / 补读权）。
+   * 判据住在 `ci-ga-verdict-executor.mjs`，与取证 / 回读格共用一份（§12.18）。 */
+  let absent = false;
   const wanted = new Set(sns.filter(Boolean));
   /* 仓库 slug 缺席 ⇒ 一次请求都不发：`cnb build get-build-logs --repo undefined` 只会
    * 换来一句平台错误，而那一形在读数上会被读成「问过、没答」（ISSUE #6372 第四跑那次
@@ -774,6 +702,8 @@ export function readCallbackOwners({
       /* 读权被拒与「答了空表」分开记（ISSUE #6452）：前者不是证据缺席，是这条路
        * 走不通 —— 只有后者撑得起「认不出归属」那一档结论。 */
       denied = denied || callbackBuildDenied(exec, slug, sn);
+      /* 再往上一层：这一笔压根没发出去（`cnb` 不在场，ISSUE #6461）。 */
+      absent = probeExecutorAbsent(exec);
       asked.add(sn);
       continue;
     }
@@ -807,6 +737,7 @@ export function readCallbackOwners({
       denied = denied || isDenied(String(error));
       res = null;
     }
+    absent = probeExecutorAbsent(exec);
     const bySha = res ? asArray(res.json) : null;
     if (bySha) {
       /* 这一环**按本跑预合并 sha 收窄过**，命中的那几笔本来就是本跑的：即使它自报了
@@ -844,9 +775,14 @@ export function readCallbackOwners({
       "-v",
     ]);
     denied = denied || isDenied(res);
+    absent = probeExecutorAbsent(exec);
     const list = res ? asArray(res.json) : null;
     if (!list) {
-      log("[ga-readout] 归属：回调构建列表取不到 ⇒ 归户证据缺席（照旧入账，不改判决）");
+      log(
+        absent
+          ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
+          : "[ga-readout] 归属：回调构建列表取不到（平台没答 / 应答读不成列表）⇒ 归户证据缺席（照旧入账，不改判决）",
+      );
       /* 各环都问完仍没读到 ⇒ 这几笔是「问过、平台没给」，留给第四档判「认不出」。 */
       for (const sn of stillWanted()) {
         asked.add(sn);
@@ -884,6 +820,11 @@ export function readCallbackOwners({
    * 同一个输出面上（同为 Set，非空即「这一眼问过」），判据只有一处出处。 */
   if (denied) {
     deniedOut?.add(DENIED_MARK);
+  }
+  /* 执行者不在场也交回调用方（ISSUE #6461）：它比 403 更前面一层 —— 前者是
+   * 「换条证据、补读权」的事，后者是「把 cnb 装上」的事，日志里要说得出是哪一种。 */
+  if (absent) {
+    deniedOut?.add(ABSENT_MARK);
   }
   return owners;
 }
