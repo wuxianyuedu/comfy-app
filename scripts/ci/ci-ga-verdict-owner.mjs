@@ -90,13 +90,73 @@ export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
  * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
  */
+/**
+ * 从一格日志的应答里认出回调自报的身份（`identityOfCallbackLog` 的那一半纯函数）。
+ *
+ * 拆出来是为了让「读了两格、认哪一格」那件事只判一次：调用方先试 `stage-0`、没认出来
+ * 再问一次流水线结构，两处走的是**同一份**认法（一份实现、两个调用点，§12.18）。
+ *
+ * @param {ReturnType<typeof cnbJson>} res 那一格的读数（`get-build-stage` 的应答）
+ * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
+ */
+export function identityFromStage(res) {
+  /** @type {{pr: string, sha: string}} */
+  const empty = { pr: "", sha: "" };
+  const content = res ? field(field(res.json, "data"), "content") : null;
+  if (!Array.isArray(content)) {
+    return empty;
+  }
+  /* 日志带 ANSI 上色，先把转义序列剥掉再匹配 —— 否则 `pr=` 前面会夹着一个 ESC
+   * （`\u001b[39m` 那一族）。用 `String.fromCharCode` 拼那个字符：正则字面量里写裸的
+   * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。
+   *
+   * 这条正则要求 `sha=` 与 `pr=` 在**同一行**里 —— 那一行就是 `.cnb.yml` 的
+   * `echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"`。
+   * 上面那种「只有源码行、没有执行行」的应答于是认不出，正是要它认不出（#6479）。 */
+  const esc = String.fromCharCode(27);
+  const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
+  const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
+  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+    text,
+  );
+  const groups = hit?.groups;
+  if (groups?.pr === undefined || groups.sha === undefined) {
+    return empty;
+  }
+  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
+}
+
+/**
+ * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
+ *
+ * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
+ * `--event` 翻页 / `--sha` 定向枚举）都走 `get-build-logs`，要 `repo-cnb-history:r`,
+ * 而 PR 档那枚令牌没有这一枚权限（#3491 / #3446：这条路在 PR 事件上也没有开关可改）
+ * ⇒ 三环全 403、归属表恒为空，本跑自己的终态被判成「认不出归属」。
+ *
+ * 但**回调 build 的日志本身**是另一枚权限（`repo-cnb-trigger:r`）—— 那正是派发那一跳
+ * 用的权限，PR 档上一定在。而那段 sh（`.cnb.yml` 的 `GA 结论判定`）自己就把身份念了
+ * 出来：`[ga-verdict] callback sha=<预合并 sha> (short=…) pr=<号> role=callback`。
+ * 于是从 status 项的 `target_url` 取出 sn、按 sn 读回它那一格，就能把「这笔是谁的」
+ * 问出来 —— 不多一次写、不需要新的读权。
+ *
+ * 平台**不让我们**写 `commit-status.description`（实测：写进去的是回调 build 自己的
+ * 终态摘要 `success [4.7s]`，回读到的也是它；那条路走不通，别再试第二次）。
+ *
+ * 认不出（读不到 / 日志里没有那一行 / 值非法）⇒ 各字段空串，调用方照旧退回原来的三层
+ * 判据 —— 证据缺席不作恶，一个退码都不改。
+ *
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
+ * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ */
 export function identityOfCallbackLog(exec, slug, sn) {
   /** @type {{pr: string, sha: string}} */
   const empty = { pr: "", sha: "" };
   if (!sn || !slug) {
     return empty;
   }
-  let res;
   try {
     /* `get-build-stage` 要 `pipelineId` 与**格 id**：回调流水线只有一格（sn 自带流水线
      * id：`<pipelineId>-001`），格 id 从 `get-build-status` 的 `stages[]` 按名字认，
@@ -122,34 +182,24 @@ export function identityOfCallbackLog(exec, slug, sn) {
         stageId,
         "-v",
       ]);
-    res = stage(callbackStageId(exec, slug, sn, { skipLookup: true }));
-    if (!Array.isArray(res ? field(field(res.json, "data"), "content") : null)) {
-      /* `stage-0` 认错了（平台换了格 id）才去问一次流水线结构 —— 那一枚要构建历史
-       * 读权，403 就照旧退回 `empty`，与改动前同一个出口。 */
-      res = stage(callbackStageId(exec, slug, sn));
+    /* ⚠️ 「`stage-0` 读得到日志」**不等于**「格 id 蒙对了」（ISSUE #6479 现场
+     * `cnb-unc-1k9g1utg9`）：那一跑 `stage-0` 回来的 `content` 是**非空**的，但它只有
+     * 这一段 sh 的前半截（`role=${GA_ROLE:-}` 那一族的**源码行**），没有执行出来的
+     * `[ga-verdict] callback sha=… pr=…`。于是旧判据（只看 `content` 是不是数组）
+     * 认为「读到了 ⇒ 不必再问」，自报身份永远认不出，日志念「这一跑也没认出这一笔」。
+     *
+     * 判据改成**认出自报身份**才算蒙对：没认出来就再去问一次流水线结构（那一枚要
+     * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，于是这一路退化成
+     * 「同一个格读第二遍」—— 多一次读、不改任何判决）。 */
+    const read = identityFromStage(stage(callbackStageId(exec, slug, sn, { skipLookup: true })));
+    if (read.pr !== "" && read.sha !== "") {
+      return read;
     }
+    return identityFromStage(stage(callbackStageId(exec, slug, sn)));
   } catch {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据。 */
     return empty;
   }
-  const content = res ? field(field(res.json, "data"), "content") : null;
-  if (!Array.isArray(content)) {
-    return empty;
-  }
-  /* 日志带 ANSI 上色，先把转义序列剥掉再匹配 —— 否则 `pr=` 前面会夹着一个 ESC
-   * （`\u001b[39m` 那一族）。用 `String.fromCharCode` 拼那个字符：正则字面量里写裸的
-   * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。 */
-  const esc = String.fromCharCode(27);
-  const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
-  const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
-  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
-    text,
-  );
-  const groups = hit?.groups;
-  if (groups?.pr === undefined || groups.sha === undefined) {
-    return empty;
-  }
-  return { pr: groups.pr, sha: groups.sha.toLowerCase() };
 }
 
 /**
