@@ -19,10 +19,78 @@
  * @module scripts/ci/ci-ga-verdict-owner — 「这一笔回调是谁的」那几层判据
  */
 import { cnbJson } from "../ship/ship-exec.mjs";
+import { executorAbsent } from "./ci-ga-verdict-executor.mjs";
 import { field, isRecord } from "./ci-ga-verdict-ids.mjs";
 
 /** 回调流水线里那一格的名字（`.cnb.yml` 的 `GA 结论判定`）。 */
 export const CALLBACK_STAGE_NAME = "GA 结论判定";
+
+/**
+ * 「回调自报身份」这条证据**这条路上走到了哪一步**（ISSUE #6476）。
+ *
+ * 五枚都在 {@link identityReadingOfCallbackLog} 的输出面上，与 `ABSENT_MARK` /
+ * `DENIED_MARK`（ISSUE #6461 / #6452）同一个用法：**读数，不是判据** —— 认不出仍是
+ * `{pr: "", sha: ""}`，退码一个字不改。分得开是因为下一步完全不同：
+ *
+ *   · {@link IDENTITY_DENIED} —— 这枚证据被读权挡回来了 ⇒ 换证据（派发侧送 sha）；
+ *   · {@link IDENTITY_NO_CONTENT} / {@link IDENTITY_NO_LINE} —— 读到了、里面没有那一行
+ *     ⇒ 换通路（回填 `GA_CALLBACK_SHA`），别再指望日志；
+ *   · {@link IDENTITY_BROKEN} —— 读不成（执行者出错 / 平台非 403 地回了个空的）⇒
+ *     看一眼那一笔与执行者，别按「读权没有」处置；
+ */
+export const IDENTITY_READ = "(read)";
+export const IDENTITY_DENIED = "(denied)";
+export const IDENTITY_NO_CONTENT = "(no-content)";
+export const IDENTITY_NO_LINE = "(no-line)";
+export const IDENTITY_NO_INPUT = "(no-input)";
+export const IDENTITY_BROKEN = "(broken)";
+
+/** 「读权被挡回来」的判据（与 `readCallbackOwners` 的 `isDenied` 同源，一处口径）。 */
+const REFUSED_PATTERN = /\b403\b|permission|forbidden|unauthor|not allowed/i;
+
+/**
+ * 「这一格日志读不成」里，**是不是被读权挡回来的**（ISSUE #6476）。
+ *
+ * 为什么要再问一次：`cnbJson` 取不到 / 解析不出时**回 `null` 而不抛**，于是 403 与
+ * 「平台答了个别的」在它那一层已经长得一模一样。而这两档的下一步完全不同 ——
+ * 403 是「换证据」（与归属链三环同一枚读权，`repo-cnb-history:r` 在 PR 事件上没有
+ * 开关可改），其余是「看一眼那一笔与执行者」。所以这里按 `callbackBuildDenied`
+ * 的口径重发一次同形请求、读**原始回执**的 `stdout + stderr`（只读、一次，
+ * 且只在这一笔已经读不成时才问）。
+ *
+ * 读权判据与 `readCallbackOwners` 的 `isDenied` 同源（`403|permission|forbidden|
+ * unauthor|not allowed`），一处口径、两个消费点（§12.18）。
+ *
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号
+ * @returns {boolean} true ⇒ 被读权挡回来了
+ */
+function refusedReading(exec, slug, sn) {
+  let res;
+  try {
+    res = exec("cnb", [
+      "build",
+      "get-build-stage",
+      "--repo",
+      slug,
+      "--sn",
+      sn,
+      "--pipelineId",
+      `${sn}-001`,
+      "--stageId",
+      callbackStageId(exec, slug, sn),
+      "-v",
+    ]);
+  } catch (error) {
+    const box = /** @type {{stdout?: unknown, stderr?: unknown}} */ (error ?? {});
+    return REFUSED_PATTERN.test(
+      `${String(error ?? "")}\n${String(box.stdout ?? "")}\n${String(box.stderr ?? "")}`,
+    );
+  }
+  const { stdout, stderr } = /** @type {{stdout?: unknown, stderr?: unknown}} */ (res ?? {});
+  return REFUSED_PATTERN.test(`${String(stdout ?? "")}\n${String(stderr ?? "")}`);
+}
 
 /**
  * 回调流水线里那一格的**格 id**（`stage-0` 这一形）。
@@ -152,13 +220,16 @@ export function identityFromStage(res) {
  * @param {{probe?: (reading: {lines: number, ok: boolean, second: boolean, stage: string}) => void}} [out]
  *   读数出口（ISSUE #6479）：把「哪一格、读没读到、几行」交回调用方 —— 它是**读数**，
  *   不参与任何判定；不给就一个字都不写。
- * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ * @returns {{identity: {pr: string, sha: string}, mark: string}} 自报身份 + 这一路走到哪一步
+ *   （`mark` 见 {@link IDENTITY_READ} 一族）
  */
-export function identityOfCallbackLog(exec, slug, sn, out = {}) {
+export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
   /** @type {{pr: string, sha: string}} */
   const empty = { pr: "", sha: "" };
+  /** @param {string} mark 缺席形态 @returns {{identity: {pr: string, sha: string}, mark: string}} */
+  const miss = (mark) => ({ identity: empty, mark });
   if (!sn || !slug) {
-    return empty;
+    return miss(IDENTITY_NO_INPUT);
   }
   try {
     /* `get-build-stage` 要 `pipelineId` 与**格 id**：回调流水线只有一格（sn 自带流水线
@@ -194,36 +265,73 @@ export function identityOfCallbackLog(exec, slug, sn, out = {}) {
      * 判据改成**认出自报身份**才算蒙对：没认出来就再去问一次流水线结构（那一枚要
      * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，于是这一路退化成
      * 「同一个格读第二遍」—— 多一次读、不改任何判决）。 */
-    /** @param {string} stageId 格 id @returns {{lines: number, ok: boolean, read: {pr: string, sha: string}}} 那一格的读数与认法结果 */
+    /**
+     * 读一格日志，并把它认成自报身份（ISSUE #6479 的三件读数：`ok` / `lines` / `read`）。
+     *
+     * @param {string} stageId 格 id
+     * @returns {{lines: number, ok: boolean, read: {pr: string, sha: string}, res: ReturnType<typeof cnbJson>}}
+     *   那一格的读数与认法结果（`res` 是原始应答，判「读权 403 vs 平台回了个别的」要用）
+     */
     const probe = (stageId) => {
       const res = stage(stageId);
       const content = res ? field(field(res.json, "data"), "content") : null;
       return {
         /* 这一格的三件读数（ISSUE #6479）：`ok` 是「平台答了且带 content」、`lines` 是
-         * 行数、`hit` 是认没认出自报身份。三件分开念，才能把「这一格读不到」与
-         * 「读到了但没有那一行」分开 —— 现场为「两者同形」多烧了两跑。 */
+         * 行数、`read` 是认没认出自报身份。三件分开念，才能把「这一格读不到」与
+         * 「读到了但没有那一行」分开 —— 现场为「两者同形」多烧了两跑。
+         * `res` 一并带出去：那两格的应答正是判「读权 403 vs 平台回了个别的」的原始回执
+         * （ISSUE #6476），别为了拿它再问平台一遍。 */
+        res,
         ok: Array.isArray(content),
         lines: Array.isArray(content) ? content.length : 0,
         read: identityFromStage(res),
       };
     };
     const first = probe(callbackStageId(exec, slug, sn, { skipLookup: true }));
-    let picked = first;
-    if (first.read.pr === "" || first.read.sha === "") {
-      picked = probe(callbackStageId(exec, slug, sn));
-    }
-    /* 读数出口只念、不判：调用方拿它写一行日志，判决仍走返回值。 */
+    /* 认不出来 ⇒ 再去问一次流水线结构（可能是格 id 不对，不是日志里真没有那一行）。 */
+    const second = first.read.pr === "" || first.read.sha === "";
+    const picked = second ? probe(callbackStageId(exec, slug, sn)) : first;
+    /* 读数出口（ISSUE #6479）：只念、不判 —— 调用方拿它把「哪一格、读没读到、几行」
+     * 写进日志，归属判决仍走返回值那一条链。 */
     out.probe?.({
       lines: picked.lines,
       ok: picked.ok,
-      second: first.read.pr === "" || first.read.sha === "",
-      stage: picked === first ? "stage-0" : "stage-lookup",
+      second,
+      stage: second ? "stage-lookup" : "stage-0",
     });
-    return picked.read;
-  } catch {
-    /* 读日志这一环坏掉不构成结论：退回原来的三层判据。 */
-    return empty;
+    if (picked.read.pr !== "" && picked.read.sha !== "") {
+      return { identity: picked.read, mark: IDENTITY_READ };
+    }
+    /* 走到了这一步但没认出来 —— 三种成因的下一步完全不同（ISSUE #6476），所以按**这一格
+     * 的原始回执**分开念，而不是笼统给一句「没认出来」：
+     *   · 平台根本没答（`cnbJson` 回 `null` 而不抛）⇒ 再问一次原始回执，把「读权 403」
+     *     从「读不成」里分出来；
+     *   · 答了但没有 `content`（平台对已过清理期的跑只回骨架）⇒ 那条路对这一笔没有正文；
+     *   · 答了、有正文、只是没有那一行 ⇒ 换通路（回填 `GA_CALLBACK_SHA`）。 */
+    if (picked.res === null || picked.res === undefined) {
+      return miss(refusedReading(exec, slug, sn) ? IDENTITY_DENIED : IDENTITY_BROKEN);
+    }
+    return miss(picked.ok ? IDENTITY_NO_LINE : IDENTITY_NO_CONTENT);
+  } catch (error) {
+    /* 读日志这一环坏掉不构成结论：退回原来的三层判据 —— 但要**说清是哪种坏**
+     * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
+    return miss(executorAbsent(error) ? IDENTITY_NO_INPUT : IDENTITY_BROKEN);
   }
+}
+
+/**
+ * 自报身份那条路的**老出口**：认出来了给 `{pr, sha}`，认不出给两枚空串（ISSUE #6452）。
+ *
+ * 与 {@link identityReadingOfCallbackLog} 是同一份实现的两个调用点（§12.18）：那一份
+ * 多交一枚「这条路走到哪一步」的读数（ISSUE #6476），这一份给不需要那枚读数的调用方。
+ *
+ * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号
+ * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
+ */
+export function identityOfCallbackLog(exec, slug, sn) {
+  return identityReadingOfCallbackLog(exec, slug, sn).identity;
 }
 
 /**

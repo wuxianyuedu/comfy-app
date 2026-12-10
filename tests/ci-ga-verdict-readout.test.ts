@@ -32,6 +32,7 @@ import {
   ownersDenied,
   ownersDeniedLines,
   ownerShaMissingLines,
+  identityMarkLines,
   unrecognizedTerminalLines,
   readCallbackOwners,
   readOneCallbackBuild,
@@ -45,10 +46,17 @@ import {
   CALLBACK_STAGE_NAME,
   DENIED_MARK,
   identityOfCallbackLog,
+  identityReadingOfCallbackLog,
 } from "../scripts/ci/ci-ga-verdict-status.mjs";
 /* `callbackSnOf` 住在探针那一份（它与 `readOneCallbackBuild` / `callbackBuildDenied`
  * 同一族：都是「按一笔问出来」的读数；`status` 那边只是原样再导出，这里直接取实现）。 */
 import { callbackSnOf } from "../scripts/ci/ci-ga-verdict-probe.mjs";
+import {
+  IDENTITY_DENIED,
+  IDENTITY_NO_CONTENT,
+  IDENTITY_NO_LINE,
+  IDENTITY_READ,
+} from "../scripts/ci/ci-ga-verdict-owner.mjs";
 import {
   executorAbsent,
   readDispatchEvidence,
@@ -2734,5 +2742,183 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
         new Map([[sn, { sha: "e".repeat(40) }]]),
       ),
     ).toBe("");
+  });
+});
+
+describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSUE #6476）", () => {
+  /* 现场（PR #6466 · `cnb-qfp-1k9g0vhg2` · stage-0，2m11s 后 exit 2）那一格念的是：
+   *
+   *   [ga-readout] 归属链三环全被读权挡回来了（403）… 可走的两条：① 回读侧认回调
+   *   自报的身份（它自己日志里那句 `callback sha=… pr=…`，见 `identityOfCallbackLog`）
+   *
+   * —— 它把**自己那条唯一的出路**印成「可走的」，却一个字都没说那条路这一跑为什么
+   * 没走通。而 `identityReadingOfCallbackLog` 的三种「认不出」（403 / 应答里没有
+   * `content` / 有日志但没那一行）在旧读数上长得一模一样，下一步完全不同。
+   *
+   * 判据一个字没松：认不出仍是 `2`（fail-closed 拦合），变的只是读数。 */
+  const MERGE_SHA = `d1e56e95${"c".repeat(32)}`;
+  const sn = "cnb-mn8-1k9g13fft";
+  const CTX_LOCAL = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const row = () => ({
+    context: CTX_LOCAL,
+    description: "error [4s]",
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T13:08:27Z",
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 读权被挡回来（403）—— 与归属链三环同一枚读权。 */
+  const denied = () => ({ error: null, status: 1, stderr: "403 Forbidden", stdout: "" });
+  /** 平台对已过清理期的跑只回骨架：`data` 在、`content` 不在。 */
+  const noContent = () => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({ data: { duration: 2146 } }),
+  });
+  /** 读到了日志，里面没有那一行（那一笔没跑到判定格 / 日志被截断）。 */
+  const noLine = () => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({ data: { content: ["Runner[10.0.0.1][docker] $ node judge.mjs"] } }),
+  });
+
+  it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
+    expect(identityReadingOfCallbackLog(denied, "moon-read/x", sn)).toEqual({
+      identity: { pr: "", sha: "" },
+      mark: IDENTITY_DENIED,
+    });
+    expect(identityReadingOfCallbackLog(noContent, "moon-read/x", sn)).toEqual({
+      identity: { pr: "", sha: "" },
+      mark: IDENTITY_NO_CONTENT,
+    });
+    expect(identityReadingOfCallbackLog(noLine, "moon-read/x", sn)).toEqual({
+      identity: { pr: "", sha: "" },
+      mark: IDENTITY_NO_LINE,
+    });
+    /* 老出口一个字不改：认不出仍是空读数（既有调用方的契约）。 */
+    expect(identityOfCallbackLog(denied, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
+    /* 认出来了就报 (read) —— 这一档不进任何「缺席」话术。 */
+    const replied = (_cmd: string, args: string[]) => {
+      if (!args.includes("get-build-stage")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: {
+            content: [
+              `[ga-verdict] callback sha=${MERGE_SHA} (short=d1e56e95) pr=6466 role=callback`,
+            ],
+          },
+        }),
+      };
+    };
+    expect(identityReadingOfCallbackLog(replied, "moon-read/x", sn)).toEqual({
+      identity: { pr: "6466", sha: MERGE_SHA },
+      mark: IDENTITY_READ,
+    });
+  });
+
+  it("identityMarkLines：认出来了 / 没问过 ⇒ 什么都不念", () => {
+    expect(identityMarkLines(IDENTITY_READ)).toEqual([]);
+    expect(identityMarkLines("")).toEqual([]);
+  });
+
+  it("identityMarkLines：三种缺席各自的下一动作不同（别把它们念成同一句话）", () => {
+    const deniedText = identityMarkLines(IDENTITY_DENIED).join("\n");
+    const goneText = identityMarkLines(IDENTITY_NO_CONTENT).join("\n");
+    const noLineText = identityMarkLines(IDENTITY_NO_LINE).join("\n");
+    expect(deniedText).toContain("也被读权挡回来了");
+    expect(goneText).toContain("没有日志正文");
+    expect(noLineText).toContain("没有");
+    expect(noLineText).toContain("[ga-verdict] callback");
+    /* 三档都指向同一条走得通的出路，且都明说「不改判决」。 */
+    for (const text of [deniedText, goneText, noLineText]) {
+      expect(text).toContain("GA_CALLBACK_SHA");
+      expect(text).toContain("退码仍是 2");
+    }
+  });
+
+  it("ownersDeniedLines：把「①认自报身份」这条出路自己的读数念出来（现场那一跑）", () => {
+    const text = ownersDeniedLines({ sn, sha: "", state: "error", context: CTX_LOCAL }, MERGE_SHA, {
+      identity: IDENTITY_DENIED,
+    }).join("\n");
+    /* 原来那句「那条走得通的路」原样保留 —— 判据与出路都没变。 */
+    expect(text).toContain("走得通的路");
+    /* 新增的是：那条路这一跑也走不通，以及它的成因。 */
+    expect(text).toContain("也被读权挡回来了");
+  });
+
+  it("回读格现场：identity 403 ⇒ 退 2（判据未松），且念出「那条路也走不通」", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "30000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => fakeFetch({ data: [row()] })(url, init),
+      log: (line) => lines.push(line),
+      run: denied,
+    });
+    /* 判据一个字没松：认不出归属 ⇒ 2（fail-closed 拦合），不是红也不是绿。 */
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("认不出归属");
+    expect(all).toContain("也被读权挡回来了");
+    /* 终态 + 结构性读不到 ⇒ 不再把 70m 预算走满（ISSUE #6477 的口径没变）。 */
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+  });
+
+  it("回读格现场：日志里没有那一行 ⇒ 指向「换通路」，不是「换证据」", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "30000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => fakeFetch({ data: [row()] })(url, init),
+      log: (line) => lines.push(line),
+      /* 归属链三环 403、而「读日志」这一环答了日志但没有那一行：两条路都断，但成因不同。 */
+      run: (_cmd: string, args: string[]) =>
+        args.includes("get-build-stage")
+          ? {
+              error: null,
+              status: 0,
+              stderr: "",
+              stdout: JSON.stringify({
+                data: { content: ["Runner[10.0.0.1][docker] $ node judge.mjs"] },
+              }),
+            }
+          : { error: null, status: 1, stderr: "403 Forbidden", stdout: "" },
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("没有");
+    expect(all).toContain("[ga-verdict] callback");
   });
 });
