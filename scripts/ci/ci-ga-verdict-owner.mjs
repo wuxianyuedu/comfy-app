@@ -164,7 +164,9 @@ export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
  * 拆出来是为了让「读了两格、认哪一格」那件事只判一次：调用方先试 `stage-0`、没认出来
  * 再问一次流水线结构，两处走的是**同一份**认法（一份实现、两个调用点，§12.18）。
  *
- * @param {ReturnType<typeof cnbJson>} res 那一格的读数（`get-build-stage` 的应答）
+ * @param {{json?: unknown} | null} res 那一格的读数（`get-build-stage` 的应答；
+ *   认的是 `json.data.content` 这一条，所以只声明这一条就够 —— 用例不必造出
+ *   完整的 `ExecResult`）
  * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
  */
 export function identityFromStage(res) {
@@ -179,14 +181,17 @@ export function identityFromStage(res) {
    * ESC 会被 lint 判成「匹配控制字符」，而这里要处理的正是它。
    *
    * 这条正则要求 `sha=` 与 `pr=` 在**同一行**里 —— 那一行就是 `.cnb.yml` 的
-   * `echo "[ga-verdict] callback sha=$sha (short=$short) pr=$pr role=$role"`。
-   * 上面那种「只有源码行、没有执行行」的应答于是认不出，正是要它认不出（#6479）。 */
+   * `echo "[ga-verdict] callback self sha=$sha pr=$pr"`。
+   * 上面那种「只有源码行、没有执行行」的应答于是认不出，正是要它认不出（#6479）。
+   * 反过来「自带字面量 `\n` 的一行」也认不出（ISSUE #6480 现场：`echo` 内建不解释
+   * `\n`，旧写法落地的正是这一形，线上那份自报身份从来认不出）。 */
   const esc = String.fromCharCode(27);
   const strip = new RegExp(`${esc}\\[[0-9;]*m`, "g");
   const text = content.map((line) => String(line ?? "").replaceAll(strip, "")).join("\n");
-  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
-    text,
-  );
+  const hit =
+    /\[ga-verdict\] callback (?:self )?sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+      text,
+    );
   const groups = hit?.groups;
   if (groups?.pr === undefined || groups.sha === undefined) {
     return empty;
