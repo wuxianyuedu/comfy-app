@@ -3022,6 +3022,58 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     ).toBe(IDENTITY_NO_CONTENT);
   });
 
+  /**
+   * 复现 ISSUE #6492 的现场：**第一格认得出身份、第二格认不出**，旧判据把第一份换掉。
+   *
+   * 线上那一跑（PR #6487 · 回读格 `cnb-65t-1k9gc0eg4`）两条读数同时成立，看着自相矛盾：
+   *
+   *   · 回调 build `cnb-1oi-1k9gcc6pt` 的 `stage-0` 有 89 行，第 86 行就是
+   *     `[ga-verdict] callback self sha=dfe7c1d4… pr=6487`；
+   *   · 而回读格念的是「第二格（stage-lookup）· 没读到 content ⇒ 没认出来」。
+   *
+   * 病在换应答那一句 `again.read.pr !== "" || again.ok || !first.ok ? again : first`：
+   * 第二次只要**带了 content 数组**（哪怕里面一个自报行都没有）就整体换成第二份。按名字
+   * 查到的那一格若与 `stage-0` 不是同一格（回调流水线的 Ends 族也会被按名字命中），
+   * 第二份就是一条认不出身份的空应答 —— 第一份里那句本来认得出的自报行被换掉了。
+   *
+   * 判据只该认「认出身份」这一件事：两份都认不出时留行数多的那一份。 */
+  it("第一格认得出、第二格只是带了空 content ⇒ 认第一格（#6492 现场）", () => {
+    const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6492`;
+    const run = (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-status")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: {
+              pipelinesStatus: {
+                "p-001": { stages: [{ id: "stage-9", name: CALLBACK_STAGE_NAME }] },
+              },
+            },
+          }),
+        };
+      }
+      const id = args[args.indexOf("--stageId") + 1];
+      const content =
+        id === "stage-0"
+          ? [
+              `[ga-verdict] callback sha=${MERGE_SHA} (short=${MERGE_SHA.slice(0, 8)}) pr=6492 role=callback`,
+              selfLine,
+            ]
+          : [`[ga-verdict] role is not callback, inconclusive (not a pass)`];
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { content } }),
+      };
+    };
+    const reading = identityReadingOfCallbackLog(run, "moon-read/x", sn);
+    expect(reading.mark).toBe(IDENTITY_READ);
+    expect(reading.identity).toEqual({ pr: "6492", sha: MERGE_SHA.toLowerCase() });
+  });
+
   it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
     expect(identityReadingOfCallbackLog(denied, "moon-read/x", sn)).toEqual({
       identity: { pr: "", sha: "" },
