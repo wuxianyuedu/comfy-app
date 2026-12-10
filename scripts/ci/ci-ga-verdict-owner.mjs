@@ -149,9 +149,12 @@ export function identityFromStage(res) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
+ * @param {{probe?: (reading: {lines: number, ok: boolean, second: boolean, stage: string}) => void}} [out]
+ *   读数出口（ISSUE #6479）：把「哪一格、读没读到、几行」交回调用方 —— 它是**读数**，
+ *   不参与任何判定；不给就一个字都不写。
  * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
  */
-export function identityOfCallbackLog(exec, slug, sn) {
+export function identityOfCallbackLog(exec, slug, sn, out = {}) {
   /** @type {{pr: string, sha: string}} */
   const empty = { pr: "", sha: "" };
   if (!sn || !slug) {
@@ -191,11 +194,32 @@ export function identityOfCallbackLog(exec, slug, sn) {
      * 判据改成**认出自报身份**才算蒙对：没认出来就再去问一次流水线结构（那一枚要
      * 构建历史读权，403 时 `callbackStageId()` 自己回落到 `stage-0`，于是这一路退化成
      * 「同一个格读第二遍」—— 多一次读、不改任何判决）。 */
-    const read = identityFromStage(stage(callbackStageId(exec, slug, sn, { skipLookup: true })));
-    if (read.pr !== "" && read.sha !== "") {
-      return read;
+    /** @param {string} stageId 格 id @returns {{lines: number, ok: boolean, read: {pr: string, sha: string}}} 那一格的读数与认法结果 */
+    const probe = (stageId) => {
+      const res = stage(stageId);
+      const content = res ? field(field(res.json, "data"), "content") : null;
+      return {
+        /* 这一格的三件读数（ISSUE #6479）：`ok` 是「平台答了且带 content」、`lines` 是
+         * 行数、`hit` 是认没认出自报身份。三件分开念，才能把「这一格读不到」与
+         * 「读到了但没有那一行」分开 —— 现场为「两者同形」多烧了两跑。 */
+        ok: Array.isArray(content),
+        lines: Array.isArray(content) ? content.length : 0,
+        read: identityFromStage(res),
+      };
+    };
+    const first = probe(callbackStageId(exec, slug, sn, { skipLookup: true }));
+    let picked = first;
+    if (first.read.pr === "" || first.read.sha === "") {
+      picked = probe(callbackStageId(exec, slug, sn));
     }
-    return identityFromStage(stage(callbackStageId(exec, slug, sn)));
+    /* 读数出口只念、不判：调用方拿它写一行日志，判决仍走返回值。 */
+    out.probe?.({
+      lines: picked.lines,
+      ok: picked.ok,
+      second: first.read.pr === "" || first.read.sha === "",
+      stage: picked === first ? "stage-0" : "stage-lookup",
+    });
+    return picked.read;
   } catch {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据。 */
     return empty;
