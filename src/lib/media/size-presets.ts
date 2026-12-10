@@ -202,9 +202,18 @@ export function megapixelsForSize(
   if (!Number.isFinite(raw) || raw <= 0) {
     return null;
   }
-  const digits = typeof defaultValue === "number" && !Number.isInteger(defaultValue) ? 1 : 0;
-  const factor = 10 ** digits;
-  const rounded = Math.round(raw * factor) / factor;
+  let digits = typeof defaultValue === "number" && !Number.isInteger(defaultValue) ? 1 : 0;
+  let factor = 10 ** digits;
+  let rounded = Math.round(raw * factor) / factor;
+  /* 百万像素口是 FLOAT 连续量（见 SIZE_CLARITY_PRESETS 注释）：端口默认值常是 `1.0`，
+   * 而 JS 里 `Number.isInteger(1.0)===true` —— 若照它按 0 位取整，0.1M 这类小档会被
+   * `Math.round` 塌成 0、判 null、连了线的口也被跳过（用户报的「像素量没传过去」）。
+   * 取整后塌 0 但 raw 实际 > 0 时，补小数位直到能表达非零值（上限 3 位）。 */
+  while (rounded === 0 && digits < 3) {
+    digits += 1;
+    factor = 10 ** digits;
+    rounded = Math.round(raw * factor) / factor;
+  }
   return rounded > 0 ? rounded : null;
 }
 
