@@ -1165,6 +1165,38 @@
   # 判决站在激进那一边。现在这一档降回 `2`（没判过、fail-closed 拦合）并一眼收工：
   # 「读不出来」不是「它是本跑的」，再等一眼也还是同一个空表。本跑 sha 也缺席、
   # 或归属链这一眼压根没问 ⇒ 仍按从前的「照旧入账」，证据不全不作恶。
+  #
+  # **本格依赖构建历史读数（ISSUE #6461）**：开跑前取证与归属链三环都经
+  # `makeRunner()` 在 PATH 上找 `cnb`，而**装它的那一句只写在 `.cnb/ci-image/Dockerfile`**
+  # （平台池那几条流水线吃它）。现场（PR #6460 · `cnb-qi7-1k9fhn8aj` · 本格 success 1m10s）
+  # 那一形是 `ENOENT`：取证恒念「构建列表取不到」、归属链恒念「归户证据缺席」——
+  # 与「平台没答 / 读权被拒」在旧读数上长得一模一样，读者会去查令牌、查端点、查读权，
+  # 三条都不是病因。现在两种缺席在脚本里分得开（`executorAbsent()` / `ABSENT_MARK`），
+  # 日志会直接念「这一格没有 `cnb` CLI」并给出下一动作。判据没松：拿不到证据仍是 `2`。
+  #
+  # **终态不再走满预算（ISSUE #6477）**：本笔一旦**已报出终态**（`error` / `failure` /
+  # `success`），等下去的唯一指望就是「归属读数下一眼答出来」—— 而执行者缺席（`ENOENT`）
+  # 与读权被拒（403）都是**结构性**的，那一份到不了。现场（PR #6466 · `cnb-tvv-1k9fpk6im`）
+  # 那一笔从第一眼起就是 `state=error`，却被当成「未终态」读了 70m 才收工。
+  # 现在这一档一眼收工，退码照旧 `2`（fail-closed 拦合），话术念清成因与下一动作
+  # （派发侧送 `GA_CALLBACK_SHA` / 把 `cnb` 装上）。`pending` 那一档**一字未改**：
+  # 它还有得等，不拿「读不出来」替 GA 抢答。
+  #
+  # **终态读数不许被念成「还没判完」（ISSUE #6477 线上复核那一跑）**：现场
+  # （`cnb-3jn-1k9fuqqso` · 本格 · 2m27s）终局那一行念的是 `state=error ⇒ 还没判完
+  # （已等 2m / 预算 70m）` —— `error` 明明是终态。而成因比话术更实在：上一版那两条
+  # 收工口（`unverifiedUnreachable` / `unrecognizedTerminal`）都要求「归属表全空」，
+  # 现场那张表**非空**（环 1 / 环 3 先认出了一笔）⇒ 一条判据都没接上，预算照旧走满。
+  # 现在读数自带 `terminal`、收工口换成 `terminalUnreachable`（终态 + 执行者缺席 /
+  # 403，**不要求归属表全空**），`pending` 那档一字未改；取证侧也把 403 与「平台没答」
+  # 分开念了。判据与退码一个字没松：拿不到证据仍是 `2`。
+  #
+  # **「认出了归属、只是记录里没有 sha」另算一档（ISSUE #6472）**：现场（PR #6466 ·
+  # `cnb-9kj-1k9fvtout5`）`get-build-logs --sn` 回了一条记录、`title` 里自报 `(#6466)`
+  # ——归属已经认下，而那条记录**没有 sha 字段**。上一版把它算进「认不出归属」，
+  # 于是一笔本跑的 `state=error` 终态被直接判红（sha 一个都没读到）。现在这一档念
+  # 「认得出、缺 sha」并退 `2`（认不出不是判据，缺证据也不是红），下一动作是补那条
+  # 记录上的 sha（派发侧 `GA_CALLBACK_SHA`），不是补读权。
   - name: GA 回调结论回读
     # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
     # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
@@ -1889,7 +1921,11 @@ master:
             # build 自己的日志**走的是 `repo-cnb-trigger:r`（派发那一跳用的那枚）。
             # 平台不许我们写 status 的 `description`（实测回读到的仍是本 build 自己的
             # 终态摘要 `success [4.7s]`），所以身份只能从日志这一侧念出来。
-            echo "[ga-verdict] $short\npr=$pr sha=$sha"
+            # ⚠️ 自报行**一行一条、`sha=` 在前**（ISSUE #6480 现场）：`echo` 内建不解释
+            # `\n`，旧写法原样打出一行字面量（`[ga-verdict] <short>\npr=<号> sha=<sha>`），
+            # 而回读格那条正则要 `sha=<40位>` 与 `pr=` 在**同一行**且 `sha=` 在前 ⇒
+            # 自报身份恒认不出，PR 档（三环归属 403）下这一格恒退 2。
+            echo "[ga-verdict] callback self sha=$sha pr=$pr"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

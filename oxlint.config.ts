@@ -81,17 +81,27 @@ const withoutRemovedPluginRules = (rules: PresetRules | undefined): PresetRules 
   return Object.fromEntries(entries);
 };
 
+/** 逐项浅拷贝 override 并替换 rules：评估尺只剔除本检出加载不到的外部 jsPlugin 规则。
+ *
+ * 写成 for-of 而不是 `.map((override) => ({ ...override }))`：后者会被 `oxc/no-map-spread`
+ * 判成「在 map 里展开对象」，而那条 disable 指令在本文件上**两头都不成立** ——
+ * 评估尺里它是要压的真命中，判决面里这条 perf 规则压根没开 ⇒ 指令被判成死豁免
+ * （`reportUnusedDisableDirectives` 报 warn），全仓 `pnpm lint` 退 1。改写成循环，两个面都干净。 */
+const evaluableOverrides = (overrides: NonNullable<(typeof awesomeness)["overrides"]>) => {
+  const result: typeof overrides = [];
+  for (const override of overrides) {
+    result.push({ ...override, rules: withoutRemovedPluginRules(override.rules) });
+  }
+  return result;
+};
+
 // SAFETY: awesomeness 预设来自已安装包；评估尺只剔除当前检出不可独立加载的外部 jsPlugin
 // 及其规则，不改写其余预设语义。extends 接受预设配置对象，这里按原始结构做浅映射生成可独立评估版本。
 const awesomenessForEval = {
   ...awesomeness,
   jsPlugins: resolvableJsPlugins,
   rules: withoutRemovedPluginRules(awesomeness.rules),
-  // oxlint-disable-next-line oxc/no-map-spread -- 逐项浅拷贝 override 并替换 rules；这里保持声明式写法，避免与 prefer-object-spread 冲突。
-  overrides: (awesomeness.overrides ?? []).map((override) => ({
-    ...override,
-    rules: withoutRemovedPluginRules(override.rules),
-  })),
+  overrides: evaluableOverrides(awesomeness.overrides ?? []),
 } as typeof awesomeness;
 
 /** react 的实际版本（去掉 `^` / `~` 前缀）。

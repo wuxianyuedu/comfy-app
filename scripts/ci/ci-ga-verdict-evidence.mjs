@@ -46,6 +46,11 @@ import path from "node:path";
 import { asArray } from "../ship/ship-build.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { cnbRecords } from "../platform/cnb-fields.mjs";
+import { probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
+
+/* 判据住在 `ci-ga-verdict-executor.mjs`（本族三处共用一份，§12.18）；这里原样再导出，
+ * 既有 import（用例 / 回读格）逐字不变。 */
+export { executorAbsent, probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
 import { readMirrorCell } from "../gates/check-mirror-attendance.mjs";
 
 /** 本仓检出根（`scripts/` 的上一层）—— 缺省执行者在这里起 `cnb`，不靠继承的工作目录。 */
@@ -104,6 +109,17 @@ export function mirrorCandidateSns(records, pr) {
 }
 
 /**
+ * 「执行者不在场」的哨兵（ISSUE #6461）。
+ *
+ * 与「平台答了个空 / 没答」分开的**唯一**目的，是让日志念得出一句说得清的话 ——
+ * 前者要做的动作是「把 `cnb` 装上」，后者是「查令牌 / 查端点 / 查读权」。
+ * 两者在三态读数里都是 `unknown`、退码一个字不改（fail-closed 方向不动）。
+ * 判据本身（`executorAbsent()` / `probeExecutorAbsent()`）在
+ * `ci-ga-verdict-executor.mjs`，本族三处共用一份（§12.18）。
+ */
+const ABSENT = Symbol("cnb-absent");
+
+/**
  * 读「本跑到底派发了没有」。**取不到读数不是错**（见模块头：那一档退化成照旧等）。
  *
  * @param {object} io
@@ -113,26 +129,52 @@ export function mirrorCandidateSns(records, pr) {
  * @param {number} io.pr 本 PR 号
  * @param {(line: string) => void} [io.log] 读数通道（只念，不改结论）
  * @returns {{state: "dispatched" | "failed" | "unknown", shape: string, evidence: string,
- *   sn: string, note: string} | null} 三态读数（`null` = 没有执行者，不取证）；
- *   `unknown` 的 `note` 说清「为什么只能等下去」
+ *   sn: string, note: string, absent?: boolean} | null} 三态读数（`null` = 没有执行者，
+ *   不取证）；`unknown` 的 `note` 说清「为什么只能等下去」，`absent: true` 表示**执行者
+ *   不在场**（`cnb` 起不来，ISSUE #6461）而不是「平台没答」
  */
 export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
   if (run === null || !Number.isInteger(pr) || pr <= 0) {
     return null;
   }
   const exec = run ?? makeRunner(DEFAULT_ROOT);
-  /** @param {string} note @returns {{state: "unknown", shape: string, evidence: string, sn: string, note: string}} */
-  const unknown = (note) => ({
+  /** @param {string} note @param {boolean} [absent] 是不是「执行者不在场」 @returns {{state: "unknown", shape: string, evidence: string, sn: string, note: string, absent?: boolean}} */
+  const unknown = (note, absent = false) => ({
     state: /** @type {"unknown"} */ ("unknown"),
     shape: "",
     evidence: "",
     sn: "",
     note,
+    ...(absent ? { absent: true } : {}),
   });
   /** 候选：本 PR 的 `pull_request` 构建，新→旧。 */
   const candidates = collectCandidateSns({ run: exec, pr, slug });
+  if (candidates === ABSENT) {
+    /* 执行者不在场（ISSUE #6461）：这一支此前与「平台没答」共用一句「`cnb` 不可用 /
+     * 平台没答」，读者分不出该装工具还是该查令牌。话术分开，退码不动。 */
+    return unknown(
+      "这一格没有 `cnb` CLI（执行者不在场，不是平台没答）⇒ 无法判断派发发生没发生",
+      true,
+    );
+  }
   if (candidates === null) {
-    return unknown("构建列表取不到（`cnb` 不可用 / 平台没答）⇒ 无法判断派发发生没发生");
+    /* 这一支今天是线上最常见的那一形（ISSUE #6461 复核）：`cnb` **在**这台机器上
+     * （同一份代码在本机读同一个仓库读得出构建列表），而这一格上 `cnb build …` 的应答
+     * 读不成列表 —— PR 事件注入的 `CNB_TOKEN` 缺 `repo-cnb-history:r`（#3491），平台回
+     * 403 / 空体，`cnbJson()` 一律折成 `null`。所以话术不许只写「平台没答」：它把读者
+     * 指向「平台挂了」，而真正的下一动作是「换一条不依赖构建历史读权的证据」。
+     * 「执行者不在场」（`ABSENT`）是另一支、已在上面分开。
+     *
+     * 再补一次**定向探针**（ISSUE #6477 复核那一跑）：上面那段是把「令牌缺枚读权」
+     * 当成这一形的成因陈述，而不是**读数**。`readListDenied()` 真去看一眼应答里有没有
+     * 403 形状，于是「被读权挡回来」与「平台没答 / 应答坏掉」在同一格日志里分得开。
+     * 判据一个字不改：仍是 `unknown`，照旧按预算等（取证只是增益，读不到不许判红）。 */
+    return unknown(
+      readListDenied({ run: exec, pr, slug })
+        ? "构建列表被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`）⇒ 无法判断派发发生没发生"
+        : "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，" +
+            "见 #3491）⇒ 无法判断派发发生没发生",
+    );
   }
   if (candidates.length === 0) {
     return unknown("构建列表里没有本 PR 的 pull_request 构建 ⇒ 无法判断派发发生没发生");
@@ -169,15 +211,61 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
 }
 
 /**
+ * 这一跳的「构建列表取不到」**是不是被读权挡回来的**（ISSUE #6477）。
+ *
+ * 与 {@link probeExecutorAbsent} 同一个位置、互补的一档：那一枚分的是「执行者不在场」，
+ * 这一枚分的是「执行者在、但读权不在」—— 前者要装工具，后者要换证据（或补那枚在 PR
+ * 事件上没有开关的读权，`#3446`）。两者在三态读数里都是 `unknown`、退码一个字不改。
+ *
+ * 判据是**一份应答**里有没有 403 形状，和 `ci-ga-verdict-status.mjs` 的 `isDenied()`
+ * 同一口径（那天那一条只服务归属链，本模块此前只探了 ENOENT 那一半）。
+ *
+ * @param {{run: (cmd: string, args: string[]) => any, slug: string, pr: number}} io 执行者与目标
+ * @returns {boolean} true ⇒ 平台用 403 回了这一跳
+ */
+function readListDenied({ run, slug, pr }) {
+  if (!slug || !Number.isInteger(pr) || pr <= 0) {
+    return false;
+  }
+  let res;
+  try {
+    res = run("cnb", [
+      "build",
+      "get-build-logs",
+      "--repo",
+      slug,
+      "--event",
+      "pull_request",
+      "--page",
+      "1",
+      "--page-size",
+      "1",
+      "-v",
+    ]);
+  } catch (error) {
+    /* 探测自己坏掉不构成结论：证据不全不作恶（与 `probeExecutorAbsent` 同一条）。 */
+    return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(String(error));
+  }
+  /* 只读两个键、不做类型断言：执行者回执是 `any`，断言会被 lint 判成不安全断言。 */
+  const stdout = res === null || typeof res !== "object" ? "" : String(res.stdout ?? "");
+  const stderr = res === null || typeof res !== "object" ? "" : String(res.stderr ?? "");
+  return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(`${stdout}\n${stderr}`);
+}
+
+/**
  * 翻页取本 PR 的候选 sn（新→旧、去重保序）。
  *
  * @param {{run: (cmd: string, args: string[]) => any, slug: string, pr: number}} io
- * @returns {Array<string> | null} 候选；一页都取不到时 null（= 没跑起来）
+ * @returns {Array<string> | typeof ABSENT | null} 候选；执行者不在场时 {@link ABSENT}；
+ *   其余取不到（平台没答 / 坏掉）时 null
  */
 function collectCandidateSns({ run, slug, pr }) {
   /** @type {string[]} */
   const out = [];
   let sawPage = false;
+  /* 「这一眼看的是执行者缺席」的那一枚（ISSUE #6461）：只要有一页的失败形状是
+   * `ENOENT`，这一跳就不是「平台没答」，而是「这台机器上没有 cnb」。 */
+  let absent = false;
   for (let page = 1; page <= EVIDENCE_MAX_PAGES; page += 1) {
     const res = cnbJson(run, [
       "build",
@@ -194,6 +282,7 @@ function collectCandidateSns({ run, slug, pr }) {
     ]);
     const list = res ? asArray(res.json) : null;
     if (!list) {
+      absent = absent || probeExecutorAbsent(run);
       break;
     }
     sawPage = true;
@@ -214,14 +303,18 @@ function collectCandidateSns({ run, slug, pr }) {
       break;
     }
   }
-  return sawPage ? out : null;
+  if (sawPage) {
+    return out;
+  }
+  return absent ? ABSENT : null;
 }
 
 /**
  * 把三态读数折成一句给日志看的话（`--json` 那一档仍只吐机器读数，不走它）。
  *
  * @param {{state: "dispatched" | "failed" | "unknown", shape: string, evidence: string,
- *   sn: string, note: string}} evidence 取证读数（非 null；null 表示没取证，调用方自己跳过）
+ *   sn: string, note: string, absent?: boolean}} evidence 取证读数（非 null；null 表示没取证，
+ *   调用方自己跳过）
  * @returns {string[]} 逐行（含下一动作）
  */
 export function renderDispatchEvidence(evidence) {
@@ -235,6 +328,15 @@ export function renderDispatchEvidence(evidence) {
       "[ga-readout] ⇒ 不再等 GA 结论：推送镜像失败时 GitHub 侧根本不会有 run，回调永远不会来；",
       "[ga-readout]   这种等的不是结果，是等一个不存在的东西（exit 2 = 没判过，不是判红）。",
       "[ga-readout]   下一动作：修镜像格那一跳（形状见 `pnpm check:mirror-attendance --hours 2 --json`），修好后重跑本 PR。",
+    ];
+  }
+  /* 「执行者不在场」那一档要把**下一动作**说清（ISSUE #6461）：它与「平台没答」共用过
+   * 同一句读数，而两者的下一步完全不同 —— 前者是装工具，后者才是查令牌 / 端点 / 读权。 */
+  if (evidence.absent === true) {
+    return [
+      `[ga-readout] 取证：${evidence.note} ⇒ 照旧按预算等结论（不改任何结论）`,
+      "[ga-readout]   下一动作：本格所在的容器/节点上没有 `cnb`（`.cnb/ci-image/Dockerfile` 里那句",
+      "[ga-readout]   `npm install -g @cnbcool/cnb-cli` 只有吃这份镜像的流水线才有）。装上它之后再说。",
     ];
   }
   return [`[ga-readout] 取证：${evidence.note} ⇒ 照旧按预算等结论（不改任何结论）`];
