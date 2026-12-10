@@ -32,7 +32,14 @@
  * 由 `.mjs` 配置在构建期静态 import，不带 `server-only`。
  */
 
-/** 「全规则档」里今天 0 命中的那 10 条（ISSUE #6444）。 */
+/**
+ * 「全规则档」里今天 0 命中的那 10 条（ISSUE #6444）。
+ *
+ * 类型直接钉成 oxlint 自己的 `DummyRuleMap`：不注解的话对象字面量会被 widen 成 `string`，
+ * 在 `oxlint.parity.config.mjs` 的 `rules:` 处报 TS2322（脚本档 tsc 棘轮零容忍新增）。
+ *
+ * @type {import("oxlint").DummyRuleMap}
+ */
 export const fullRulesetFreeTier = {
   /* eslint 核心（6 条） */
   eqeqeq: "error",
