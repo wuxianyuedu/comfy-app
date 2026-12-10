@@ -272,8 +272,20 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    *
    * 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
    * 是从「按本跑 sha 枚举出来的那一笔」兜底来的，不在 `owners` 里）⇒ 用它自己的读数。 */
-  const selfDescribed =
-    latest === undefined ? { pr: "", sha: "", selfReported: false } : describedOf(latest);
+  /* 身份读数提两层来源（ISSUE #6472 / #6473）：先看回调**自己的日志**自报的那一份
+   * （`describedOf`，上游 `#6473` 已把它接上并带上 `selfReported`），再退回归属链那条
+   * 记录里 `title` 自报的 PR 号（`ownerOf` 已折好）—— 后者是「记录读到了、只是没有
+   * sha 字段」那一形（PR #6466 · `cnb-9kj-1k9fvtout5`）唯一的对号证据。两处都认不出来
+   * 才是真的「认不出」。 */
+  const selfDescribed = (() => {
+    const described =
+      latest === undefined ? { pr: "", sha: "", selfReported: false } : describedOf(latest);
+    if (described.pr !== "" || described.sha !== "") {
+      return described;
+    }
+    const fromChain = ownerOf(latest === undefined ? undefined : owners.get(latestSn));
+    return { pr: fromChain.pr, sha: fromChain.sha, selfReported: false };
+  })();
   const latestOwner = (() => {
     if (latest === undefined) {
       return ownerOf("");
