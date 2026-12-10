@@ -1694,6 +1694,10 @@
     "screenshot-view-routes.mjs": {
       "what": "`pnpm screenshot <路由>` 的**判定零件**：「这个位置参数是侧栏 view 名，还是应用内路由」的唯一出处（ISSUE #6394）",
       "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回判定结果（`viewNameVerdict()` / `isRegisteredRoute()`），本身不判任何东西的成败 —— 0 处 process.exit，退码由调用方（screenshot.mjs 的 main 返回 2）落。它的判决面「名字表 ⇄ NavItems.tsx 不漂移」由 tests/screenshot-view-routes.test.ts 与 tests/screenshot.test.ts 当执行者。"
+    },
+    "oxlint-react-doctor-ledger.mjs": {
+      "what": "react-doctor 55 条有存量规则的逐字路径挂账（ISSUE #6444，纯数据）",
+      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
     }
   }
 }
