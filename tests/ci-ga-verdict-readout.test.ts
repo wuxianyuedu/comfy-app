@@ -3422,4 +3422,99 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
     expect(code).toBe(1);
     expect(lines.join("\n")).not.toContain("认不出归属");
   });
+
+  /* 但「兜底读数拿得到归属」不等于「兜底那条路问得到自报身份」（ISSUE #6491 现场 ·
+   * PR #6484 · build `cnb-mki-1k9gbii4v`）：
+   *
+   *   [ga-readout] 自报身份：build cnb-f44-1k9gboqor ⇒ 没认出来（那几格只回了骨架 …）
+   *   [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**
+   *
+   * 而同一格日志里那行自报身份**认得出**（手工按同一个 sn 读回来：
+   * `[ga-verdict] callback self sha=91e76812… pr=6484`）。根因同上一条，只是反了一边：
+   * `describedOf` 已经会回落，而**喂给归属链的那张表**只收得到「从 `target_url` 认出来的」
+   * 那些 sn —— 枚举出来的那一笔永远不进表 ⇒ 永远没人去问它的自报身份。
+   *
+   * 判据一个字不改：退 2 仍是退 2（fail-closed 拦合）。这里验的是「本来问得到的证据，
+   * 这一跑真的去问了」。 */
+  it("枚举出来的那一笔也要被问自报身份：不再念「没认出来」（#6491 现场）", async () => {
+    const lines: string[] = [];
+    const asked: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6484",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        FALLBACK_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({
+          json: () => Promise.resolve({ sha: FALLBACK_SHA, statuses: [rowWithoutUrl()] }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line) => lines.push(line),
+      run: (_cmd: string, args: string[]) => {
+        /* 读那一格日志：自报身份就在里面（现场原话，ANSI 上色照抄）。这一支必须排在最前 ——
+         * `get-build-stage` 的命令行里也带 `--sn`，先撞上下面那支就会把它当成「定向查」。 */
+        if (args.includes("get-build-stage")) {
+          asked.push(args[args.indexOf("--sn") + 1] ?? "");
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({
+              data: {
+                content: [
+                  `\u001b[37m[ga-verdict] callback self sha=${FALLBACK_SHA} pr=6484\u001b[39m`,
+                ],
+              },
+            }),
+          };
+        }
+        /* 按本跑 sha 枚举：恰好命中一笔（就是本跑那一笔）。 */
+        if (args.includes("--sha")) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({
+              data: {
+                data: [{ eventUrl: "", sha: FALLBACK_SHA, sn: fallbackSn, title: "… (#6484)" }],
+              },
+            }),
+          };
+        }
+        /* 按 sn 定向查：读权 403（PR 档那一枚读权恒缺）。 */
+        if (args.includes("--sn")) {
+          return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+        }
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { data: [] } }),
+        };
+      },
+    });
+    /* ① 那一笔真的被问过（修复前 `asked` 是空的 —— 没人去读它那一格）。 */
+    expect(asked).toContain(fallbackSn);
+    /* ② 读数是「认出来了」，不再是「没认出来」。 */
+    const text = lines.join("\n");
+    expect(text).toContain(`自报身份：build ${fallbackSn}`);
+    expect(text).toContain("pr=6484");
+    expect(text).not.toContain("没认出来");
+    expect(text).not.toContain("认不出归属");
+    /* ③ 同一格只读一次（走的是回读格那份缓存，别一次枚举读两遍平台）。 */
+    expect(asked.filter((one) => one === fallbackSn)).toHaveLength(1);
+    /* ④ 判决一个字不改：自报了本跑、终态 error ⇒ 折红（1）。 */
+    expect(code).toBe(1);
+  });
 });

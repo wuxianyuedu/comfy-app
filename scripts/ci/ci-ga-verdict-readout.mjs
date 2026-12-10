@@ -384,8 +384,7 @@ export async function main(io = {}) {
    */
   const identityReadingOf = (sn) => {
     if (!selfReported.has(sn)) {
-      /* 那一格到底是「读不到」还是「读到了但没那一行」—— 两者在旧读数上同形，现场为
-       * 这个多烧了两跑（ISSUE #6479）。`shape` 是那一跳的**读数**，只念、不判。 */
+      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行），只念、不判（ISSUE #6479）。 */
       let shape = "";
       const reading =
         ownersRun === null
@@ -416,19 +415,13 @@ export async function main(io = {}) {
   };
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
+   * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
    *
    * @param {string} sn 回调 build 的构建号
    * @returns {{pr: string, sha: string}} 自报的身份（认不出时为空串）
    */
-  const identityOf = (sn) => {
-    /* 注入面优先（用例给假身份就不碰平台）：与 `io.run` 同一条「证据缺席不作恶」的
-     * 口径 —— 但这一枚是**只读**的身份读数，替身不会伪造判决，只替我们把现场那一形
-     * 摆出来（PR #6466：三环全 403，身份只能从回调日志里读）。 */
-    if (io.identityOf instanceof Function) {
-      return io.identityOf(sn);
-    }
-    return identityReadingOf(sn).identity;
-  };
+  const identityOf = (sn) =>
+    io.identityOf instanceof Function ? io.identityOf(sn) : identityReadingOf(sn).identity;
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -526,6 +519,12 @@ export async function main(io = {}) {
           ownerUnanswered.delete(sn);
         }
       }
+    }
+    /* 枚举出来的那一笔也进这张表（ISSUE #6491）：`target_url` 缺席时它就是这条 status 的
+     * 构建号，而 `unknownSns` 只收这张表的键。多笔时无解，与 `onlyOneEnum` 同一条前提。 */
+    const one = attribution.byRunSha.size === 1 ? attribution.byRunSha.entries().next() : null;
+    if (unknownSns.length === 0 && one?.done === false) {
+      ownerShaOf.set(one.value[0], one.value[1]);
     }
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
