@@ -473,6 +473,16 @@ export async function main(io = {}) {
     const hit =
       ownersRun === null ? { pr: "", sha: "" } : identityOfCallbackLog(ownersRun, repo, sn);
     selfReported.set(sn, hit);
+    /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
+     * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
+     * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
+    if (!json) {
+      const read =
+        hit.pr === "" && hit.sha === ""
+          ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
+          : `pr=${hit.pr || "(未标)"} · sha=${hit.sha.slice(0, 8) || "(未标)"}`;
+      log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}`);
+    }
     return hit;
   };
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
