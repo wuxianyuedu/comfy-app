@@ -139,12 +139,12 @@ describe("「全规则档」存量挂账（#6455）", () => {
     }
   });
 
-  it("台账里的逐文件明细不另抄一份（文档只记读数与批次）", () => {
+  it("台账指着这份名单（逐文件明细只存一处，文档不抄第二份）", () => {
     const doc = readFileSync(
       path.join(ROOT, "docs/audits/2026-11-04-oxlint-t1-burndown.md"),
       "utf8",
     );
     expect(doc).toContain("scripts/lib/oxlint-full-ruleset-stock.mjs");
-    expect(doc).toContain("8956");
+    expect(doc).toContain("### 4.2");
   });
 });

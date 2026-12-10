@@ -1,9 +1,11 @@
 ## Changed
 
 - **「全规则档」余下 35 条有存量的规则一次全开，存量按逐字文件路径挂账**（判决面
-  `oxlint.parity.config.mjs`，规则数 410 → **445**）。这 35 条是 `oxlint-config-awesomeness`
+  `oxlint.parity.config.mjs`，**784 → 819 条规则**；本单只 +35，另 +374 是并行落地的
+  react-doctor 那批 #6463）。这 35 条是 `oxlint-config-awesomeness`
   里本仓挂得上、判决面此前没开、全仓有命中的那一批；一次全开会让判决口从 0 诊断变成
-  **8956 处 / 2034 份**（2026-12-10 根目录 `--type-aware` 探针），`pnpm lint` 当场红 ——
+  **8972 处 / 2034 份**（2026-12-10 根目录 `--type-aware` 探针，
+  合并 `2da8680b4` 后重测），`pnpm lint` 当场红 ——
   所以走 T1 语义规则批（#3167）那套：**规则本体开在 `rules:`**（新代码必须遵守），
   **存量在 `overrides[]` 里按逐字路径挂账**（不是 glob，新增文件不自动继承豁免）。
   规则值与选项照抄预设（`no-unnecessary-condition` 的 `allowConstantLoopConditions`、
@@ -33,7 +35,7 @@
 ## 验收（2026-12-10 实测）
 
 - `pnpm lint`（全仓 `--type-aware --deny-warnings`，与 CI 逐字同一张面）**exit 0**，45s；
-- 把挂账块整批摘掉再扫 ⇒ **35 条 / 8956 处、逐文件处数与读数表逐条相等**（挂账既没多也没漏，
+- 把挂账块整批摘掉再扫 ⇒ **35 条 / 8972 处、逐文件处数与读数表逐条相等**（挂账既没多也没漏，
   且 35 条都真的在判 —— 不是「写了个不存在的规则名」的假绿）；
 - 正控：新建一份带 `console.log` + `v!.a` 的文件 ⇒ 当场报 `eslint(no-console)` +
   `typescript(no-non-null-assertion)`。

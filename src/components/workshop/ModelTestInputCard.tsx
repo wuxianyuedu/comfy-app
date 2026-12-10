@@ -292,27 +292,39 @@ export function ModelTestInputCard({
       {c.kind === "chat" && <ModelTestChatParameterControls c={c} />}
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button
-          className="h-10 rounded-lg px-6"
-          disabled={c.generating}
-          onClick={() => {
-            if (jsonMode) {
-              runJsonAction("generate");
-              return;
-            }
-            void c.generate();
-          }}
-          variant="primary-solid"
+        {/* 生成是唯一主操作（本轮：加宽，并把通道说明从旁边的灰字改成 hover 提示，
+            不再用一行技术文案与主按钮争视觉分量）。 */}
+        <Hint
+          label={
+            c.kind === "chat"
+              ? "真实调用被测模型 —— 本地模型走设置里配置的本地服务，远端模型按名直连。"
+              : c.selectedWorkflow === null
+                ? "真实调用，按上游计费 —— 与工坊生成走同一条通道。"
+                : "真实运行本地工作流 —— 与工坊生成走同一条本地通道（ComfyUI）。"
+          }
         >
-          <Play className="size-4" data-icon="inline-start" />
-          {c.generating
-            ? c.kind === "chat"
-              ? "发送中…"
-              : "生成中…"
-            : c.kind === "chat"
-              ? "发送"
-              : "生成"}
-        </Button>
+          <Button
+            className="h-10 rounded-lg px-8"
+            disabled={c.generating}
+            onClick={() => {
+              if (jsonMode) {
+                runJsonAction("generate");
+                return;
+              }
+              void c.generate();
+            }}
+            variant="primary-solid"
+          >
+            <Play className="size-4" data-icon="inline-start" />
+            {c.generating
+              ? c.kind === "chat"
+                ? "发送中…"
+                : "生成中…"
+              : c.kind === "chat"
+                ? "发送"
+                : "生成"}
+          </Button>
+        </Hint>
         {c.generating && (
           <Button
             className="h-10 rounded-lg px-4"
@@ -324,13 +336,6 @@ export function ModelTestInputCard({
             {c.kind === "chat" ? "取消发送" : "取消生成"}
           </Button>
         )}
-        <span className="text-2xs text-muted-foreground">
-          {c.kind === "chat"
-            ? "真实调用被测模型 —— 本地模型走设置里配置的本地服务，远端模型按名直连。"
-            : c.selectedWorkflow === null
-              ? "真实调用，按上游计费 —— 与工坊生成走同一条通道。"
-              : "真实运行本地工作流 —— 与工坊生成走同一条本地通道（ComfyUI）。"}
-        </span>
       </div>
 
       <ModelTestProgressPanel

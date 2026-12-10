@@ -40,9 +40,9 @@ import { defineConfig } from "oxlint";
  * 出口是拆，见 `scripts/lib/store-selector-hooks.mjs` 文件头）。 */
 import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
 
-/* 「全规则档」免费档批（ISSUE #6444）的规则清单：拆到独立模块的理由与逐条读数都在
+/* 「全规则档」两批（ISSUE #6444）的规则清单：拆到独立模块的理由与逐条读数都在
  * 那里（本文件已顶 900 行硬闸，见 `scripts/lib/oxlint-full-ruleset-batch.mjs` 文件头）。 */
-import { fullRulesetFreeTier } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
+import { fullRulesetOverrides } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
 
 /* 「全规则档」**有存量**的 35 条（ISSUE #6455）：规则本体 + 逐文件挂账名单同住一个模块，
  * 本文件只 spread 进来。为什么走「开规则 + 按文件挂账」、值照抄预设的口径、清账怎么记，
@@ -105,6 +105,7 @@ export default defineConfig({
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
+    { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
     { name: "unused-imports", specifier: "eslint-plugin-unused-imports" },
   ],
@@ -884,13 +885,10 @@ export default defineConfig({
       ],
       rules: { "no-control-regex": "off" },
     },
-    /* 「全规则档」免费档批（ISSUE #6444）：规则清单、为什么是这 10 条、余下 35 条的
-     * 存量与 466 条未安装插件的口径，都写在 `scripts/lib/oxlint-full-ruleset-batch.mjs`
-     * 的文件头；本处只引用，不抄第二份。 */
-    {
-      files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
-      rules: fullRulesetFreeTier,
-    },
+    /* 「全规则档」两批（ISSUE #6444）：文件面与规则清单都在
+     * `scripts/lib/oxlint-full-ruleset-batch.mjs` 的 `fullRulesetOverrides` —— 为什么
+     * 两批的文件面不同、成本读数多少，也在那里的注释里；本处只引用，不抄第二份。 */
+    ...fullRulesetOverrides,
     /* 「全规则档」有存量的 35 条（ISSUE #6455）的挂账块：每条规则一档，`files` 是逐字路径
      * （不是 glob，新增文件不继承），规则置 off。名单与逐份处数同出
      * `scripts/lib/oxlint-full-ruleset-stock.mjs`。 */

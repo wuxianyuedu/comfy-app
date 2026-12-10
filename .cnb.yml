@@ -1883,6 +1883,13 @@ master:
             echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
             echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
             echo "[ga-verdict] callback cnb_pr=$cnb_pr pr_check=$pr_match"
+            # 回调自报的身份（ISSUE #6452）：这一行是回读格在「没有构建历史读权」
+            # 时唯一拿得到的归属证据。三环归属都要 `repo-cnb-history:r`，而 PR 档令牌
+            # 拿不到（#3491）、那枚读权在 PR 事件上也没有开关可改（#3446）—— 但**本
+            # build 自己的日志**走的是 `repo-cnb-trigger:r`（派发那一跳用的那枚）。
+            # 平台不许我们写 status 的 `description`（实测回读到的仍是本 build 自己的
+            # 终态摘要 `success [4.7s]`），所以身份只能从日志这一侧念出来。
+            echo "[ga-verdict] $short\npr=$pr sha=$sha"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

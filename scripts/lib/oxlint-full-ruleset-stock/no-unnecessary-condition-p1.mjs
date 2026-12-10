@@ -1,10 +1,10 @@
 /**
  * 「全规则档」存量挂账 · `typescript/no-unnecessary-condition`（ISSUE #6455），第 1/2 份。
  *
- * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1484 处 / 544 份**，不是估读。
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1491 处 / 544 份**，不是估读。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
- * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.3。
+ * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.4。
  *
  * 按份切（每份 ≤380 行）只为守住 `max-lines` 400 行的硬口径：台账不给自己开豁免。
  *
@@ -67,8 +67,8 @@ export const stock = {
   "scripts/ci/ci-ga-verdict-evidence.mjs": 2,
   "scripts/ci/ci-ga-verdict-judge.mjs": 1,
   "scripts/ci/ci-ga-verdict-placeholder.mjs": 1,
-  "scripts/ci/ci-ga-verdict-readout.mjs": 15,
-  "scripts/ci/ci-ga-verdict-status.mjs": 11,
+  "scripts/ci/ci-ga-verdict-readout.mjs": 18,
+  "scripts/ci/ci-ga-verdict-status.mjs": 15,
   "scripts/ci/ci-gate-names.mjs": 5,
   "scripts/ci/ci-github-verdict-decide.mjs": 1,
   "scripts/ci/ci-github-verdict-logs.mjs": 4,
