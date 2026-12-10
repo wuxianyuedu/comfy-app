@@ -191,7 +191,9 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
       log: collect(lines),
     });
     expect(code).toBe(2);
-    expect(lines.join("\n")).toContain("还没判完");
+    /* 这一行说「这一笔状态是什么、据此判了什么」—— 旧的「还没判完」在
+     * `state=error`（终态）时会自相矛盾（ISSUE #6461 复核）。 */
+    expect(lines.join("\n")).toContain("这一笔没有可用判决");
     /* 「没判过」要念出已等墙钟与预算（#3593）：别让「GA 还在预算里跑」与
      * 「GA 压根没起跑」共用一句无声的 state=pending。 */
     expect(lines.join("\n")).toContain("已等");

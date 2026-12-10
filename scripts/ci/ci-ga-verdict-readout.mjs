@@ -708,8 +708,12 @@ export async function main(io = {}) {
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
+      /* 这一行说的是「**这一笔**状态是什么、我据此判了什么」（ISSUE #6461 复核）：
+       * `state=error` 明明是终态，旧话术却一律写「还没判完（已等 2m / 预算 70m）」——
+       * 读者看到「红了还在等」只会以为是循环没退出。真正没判的是**归属**（`2` 那一档
+       * 走 `unrecognizedTerminalLines` 说清了），状态本身是判得出的。 */
       const line = status.present
-        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
+        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `这一笔没有可用判决（${waited}）`}`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
       if (code === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
