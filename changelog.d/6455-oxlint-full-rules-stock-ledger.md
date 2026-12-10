@@ -14,7 +14,7 @@
   `scripts/lib/oxlint-full-ruleset-stock/`（一条规则一份 `{ 路径: 处数 }`；超 380 行按份切，
   只为守住 `max-lines` 400 行 —— 台账不给自己开豁免）。清一份删一行，整条清完删模块与
   `LEDGER` 那一行；批次切法（A 小件 19 条 / B 中等 6 条 / C 规模类 5 条 / D 大件 5 条）与
-  逐条读数写进 `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.3，逐文件明细不抄第二份。
+  逐条读数写进 `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5，逐文件明细不抄第二份。
 - 挂账名单的逐字路径要转 glob 才能交给 `overrides[].files`：`[...path]` / `[id]` 的方括号是
   字符类语法，原样写进去那份文件直接漏出判决面（实测 `src/app/api/generated/[...path]/route.ts`
   照旧报 `no-unnecessary-condition`）。模块里统一 `[` → `[[]`、`]` → `[]]`。

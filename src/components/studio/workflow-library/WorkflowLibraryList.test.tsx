@@ -403,14 +403,72 @@ describe("列表只单行显示（#4667）", () => {
     expect(screen.queryByText("特殊模型标签乙")).toBeNull();
   });
 
-  it("任务类型徽标保留在树叶子行上（基本信息；分组标题也显示同一文案）", () => {
+  it("按来源布局下叶子行不再重复类型徽标（#6467：分组标题已写「文生图」）", () => {
     renderList({ workflows: [row({ name: "image_z_image_int8_t2i", taskType: "T2I" })] });
 
-    /* 树形化后「文生图」同时出现在分组标题与叶子行的类型徽标上，所以按行
-     * （treeitem）断言徽标仍在，而不是用全局单命中查询。 */
+    /* 树形化后「文生图」出现在二级分组标题上；此前叶子行又挂一枚类型徽标，
+     * 是纯重复（#6467）。现在默认「按来源」布局下叶子行不再带这枚徽标。 */
     const leaf = screen
       .getAllByRole("treeitem")
       .find((el) => el.textContent?.includes("image_z_image_int8_t2i"));
+    expect(leaf?.textContent).not.toContain("文生图");
+  });
+});
+
+/* #6467：分组标题已经说明的维度，叶子行不再重复徽标。默认「按来源」一级=来源、
+ * 二级=用途，两枚都重复；「按用途」只重复用途（来源仍留）；「按模型」两枚都不重复。
+ * 快捷区（置顶 / 收藏 / 最近使用）是平铺列表、不隶属分组页签，两枚都保留。 */
+describe("叶子行按分组维度抑制重复徽标（#6467）", () => {
+  /* 布局偏好写进 localStorage 并跨用例存活；本块会点选「按用途 / 按模型」，
+   * 不逐条清掉就会污染后面的用例（它们默认按「按来源」布局断言二级分组行）。 */
+  const LAYOUT_KEY = "comfyapp:workflow-library:tree-layout";
+  beforeEach(() => {
+    localStorage.removeItem(LAYOUT_KEY);
+  });
+  afterEach(() => {
+    localStorage.removeItem(LAYOUT_KEY);
+  });
+  function leafOf(name: string): HTMLElement | undefined {
+    return screen.getAllByRole("treeitem").find((el) => el.textContent?.includes(name));
+  }
+  async function pickLayout(label: string): Promise<void> {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("radio", { name: label }));
+  }
+  function diskT2i(): WorkflowRow {
+    return row({
+      id: "d1",
+      name: "image_flux3_klein_t2i",
+      taskType: "T2I",
+      source: "disk",
+      sourcePath: "D:/w/a.json",
+    });
+  }
+
+  it("按来源：行内既不显示来源徽标、也不显示类型徽标", () => {
+    renderList({ workflows: [diskT2i()] });
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).toContain("image_flux3_klein_t2i");
+    expect(leaf?.textContent).not.toContain("磁盘");
+    expect(leaf?.textContent).not.toContain("文生图");
+  });
+
+  it("按用途：类型徽标收掉，来源徽标仍保留", async () => {
+    renderList({ workflows: [diskT2i()] });
+    await pickLayout("按用途");
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).not.toContain("文生图");
+    expect(leaf?.textContent).toContain("磁盘");
+  });
+
+  it("按模型：来源与类型两枚徽标都保留", async () => {
+    renderList({ workflows: [diskT2i()] });
+    await pickLayout("按模型");
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).toContain("磁盘");
     expect(leaf?.textContent).toContain("文生图");
   });
 });

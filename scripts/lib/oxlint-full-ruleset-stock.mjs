@@ -23,7 +23,7 @@
  * 每条规则一份名单（超过 380 行按份切，只为守住 `max-lines` 400 行），内容是
  * `{ 相对路径: 该文件存量处数 }`：清一份就删一行，那份文件的规则随之回到判决面；
  * 整条规则清完就删掉它的模块与下面 `fullRulesetStock` 里的那一行。读数、批次切法与逐条出处见
- * `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.4。
+ * `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
  *
  * §18.4 三选一：本模块是第三类（纯数据、零 Node 内建 import、零依赖），由 `.mjs` 配置在构建期
  * 静态 import，不带 `server-only`。
