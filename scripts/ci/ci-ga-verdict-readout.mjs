@@ -274,6 +274,19 @@ export async function main(io = {}) {
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;
   const pollMs = Number.isFinite(pollRaw) && pollRaw > 0 ? pollRaw : DEFAULT_POLL_MS;
   const json = argv.includes("--json");
+  /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` **全部**只会换回 404 / 空体，而它们在旧读数上
+   * 与「读权 403」「平台没答」长得一模一样（ISSUE #6479 现场就是这么绕了两跑：`stage-0`
+   * 报「没读到 content」、按名字查又报「被 403 挡回来」，其实两条都只是 slug 为空）。
+   * `.cnb.yml` 那一格只传 `--sha` / `--pr`，slug 全靠 `CNB_REPO_SLUG` 注入 —— 它缺席时
+   * 先把它念出来。**这不是前提门禁**：平台那条读 status 的 GET 与 slug 无关，照样跑，
+   * 退码也一个字不改（认不出归属仍是 `2`）。 */
+  if (!json && repo === "") {
+    log(
+      "[ga-readout] 仓库 slug 缺席（`--repo` / `CNB_REPO_SLUG` 都空）⇒ 归属链与取证那几条 " +
+        "`cnb build …` 只会换回 404，读不到任何日志；下一动作是先把它带上。",
+    );
+  }
+
   const reasons = [];
   if (!/^\d+$/.test(pr)) {
     reasons.push("PR 编号缺席（--pr / CNB_PULL_REQUEST_IID）");
@@ -362,12 +375,31 @@ export async function main(io = {}) {
    */
   const identityReadingOf = (sn) => {
     if (!selfReported.has(sn)) {
-      selfReported.set(
-        sn,
+      /* 那一格到底是「读不到」还是「读到了但没那一行」—— 两者在旧读数上同形，现场为
+       * 这个多烧了两跑（ISSUE #6479）。`shape` 是那一跳的**读数**，只念、不判。 */
+      let shape = "";
+      const reading =
         ownersRun === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT }
-          : identityReadingOfCallbackLog(ownersRun, repo, sn),
-      );
+          : identityReadingOfCallbackLog(ownersRun, repo, sn, {
+              probe: (one) => {
+                shape = `第 ${one.second ? "二" : "一"}格（${one.stage}）· ${
+                  one.ok ? `${one.lines} 行` : "没读到 content"
+                }`;
+              },
+            });
+      selfReported.set(sn, reading);
+      /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
+       * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
+       * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
+      if (!json) {
+        const { pr: hitPr, sha: hitSha } = reading.identity;
+        const read =
+          hitPr === "" && hitSha === ""
+            ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
+            : `pr=${hitPr || "(未标)"} · sha=${hitSha.slice(0, 8) || "(未标)"}`;
+        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
+      }
     }
     return selfReported.get(sn);
   };

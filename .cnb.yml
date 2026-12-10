@@ -1921,7 +1921,11 @@ master:
             # build 自己的日志**走的是 `repo-cnb-trigger:r`（派发那一跳用的那枚）。
             # 平台不许我们写 status 的 `description`（实测回读到的仍是本 build 自己的
             # 终态摘要 `success [4.7s]`），所以身份只能从日志这一侧念出来。
-            echo "[ga-verdict] $short\npr=$pr sha=$sha"
+            # ⚠️ 自报行**一行一条、`sha=` 在前**（ISSUE #6480 现场）：`echo` 内建不解释
+            # `\n`，旧写法原样打出一行字面量（`[ga-verdict] <short>\npr=<号> sha=<sha>`），
+            # 而回读格那条正则要 `sha=<40位>` 与 `pr=` 在**同一行**且 `sha=` 在前 ⇒
+            # 自报身份恒认不出，PR 档（三环归属 403）下这一格恒退 2。
+            echo "[ga-verdict] callback self sha=$sha pr=$pr"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

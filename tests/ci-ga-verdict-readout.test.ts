@@ -148,6 +148,25 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(await main({ argv: [], env: {}, log: collect([]) })).toBe(2);
   });
 
+  /* ISSUE #6479 现场：`.cnb.yml` 那一格只传 `--sha` / `--pr`，slug 全靠 `CNB_REPO_SLUG`
+   * 注入。它缺席时那几条 `cnb build …` 只会换回 404，读不到任何日志 —— 而旧读数里
+   * 这与「读权 403」「平台没答」同形（现场为这个绕了两跑）。先把「slug 缺席」念出来。
+   * **不是前提门禁**：平台的 status GET 与 slug 无关，照样跑，退码一个字不改。 */
+  it("仓库 slug 缺席 ⇒ 先把成因念出来（不拿 404 冒充读权 / 平台没答）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "3378", "--budget-ms", "1"],
+      env: { ...baseEnv },
+      fetchImpl: fakeFetch({ data: [] }),
+      log: collect(lines),
+      now: freshExpiredNow(),
+      run: () => ({ error: null, status: 1, stderr: "404 Not Found", stdout: "" }),
+      sleep: () => undefined,
+    });
+    expect(code).toBe(2);
+    expect(lines.join("\n")).toContain("仓库 slug 缺席");
+  });
+
   it("dry-run 不发起请求，也不冒充绿", async () => {
     const lines: string[] = [];
     expect(
@@ -1726,6 +1745,46 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   };
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /**
+   * 两格日志的假执行者（ISSUE #6479）：`stage-0` 回 `stage0`，按名字查到的那一格回 `named`。
+   *
+   * 现场形态是「`stage-0` 读得到但只有源码行、真格才有自报行」—— 用它验「认不出就该再问」。
+   *
+   * @param {{lookupStatus?: number, named: string[], stage0: string[]}} io 两格各回什么
+   * @returns {{calls: string[], run: (cmd: string, args: string[]) => unknown}} 执行者与调用记录
+   */
+  const twoStages = (io: { lookupStatus?: number; named: string[]; stage0: string[] }) => {
+    const calls: string[] = [];
+    const lookupStatus = io.lookupStatus ?? 200;
+    const run = (cmd: string, args: string[]) => {
+      calls.push(`${cmd} ${args.join(" ")}`);
+      if (args.includes("get-build-status")) {
+        return lookupStatus === 403
+          ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
+          : {
+              error: null,
+              status: 0,
+              stderr: "",
+              stdout: JSON.stringify({
+                data: {
+                  pipelinesStatus: {
+                    "p-001": { stages: [{ id: "stage-9", name: CALLBACK_STAGE_NAME }] },
+                  },
+                },
+              }),
+            };
+      }
+      const id = args[args.indexOf("--stageId") + 1];
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { content: id === "stage-0" ? io.stage0 : io.named } }),
+      };
+    };
+    return { calls, run };
+  };
+
   /** 三环全被读权挡回来（403）—— 现场那一形。 */
   const forbidden = (_cmd: string, _args: string[]) => ({
     error: null,
@@ -1763,6 +1822,26 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     };
     expect(identityOfCallbackLog(spy, "moon-read/x", sn)).toEqual({ pr: "6466", sha: MERGE_SHA });
     expect(seen).not.toContain("get-build-status");
+  });
+
+  /* ISSUE #6479 现场（PR #6466 · `cnb-unc-1k9g1utg9`）：「`stage-0` 读得到日志」被当成
+   * 「格 id 蒙对了」。那一跑 `stage-0` 回的 `content` 非空，但只有那段 sh 的前半截
+   * （`role=${GA_ROLE:-}` 那一族的**源码行**），没有执行出来的自报行 —— 于是旧判据
+   * 「读到了 ⇒ 不必再问」让自报身份永远认不出，日志念「这一跑也没认出这一笔」，
+   * 而按名字查到的那一格其实答得出 `callback sha=… pr=…`。 */
+  it("stage-0 读得到日志但认不出自报身份 ⇒ 仍去问一次流水线结构（#6479 现场）", () => {
+    const selfLine = `[ga-verdict] callback sha=${MERGE_SHA} (short=${MERGE_SHA.slice(0, 8)}) pr=6466 role=callback`;
+    /* 现场形态：stage-0 只有源码行，真格有自报行 ⇒ 认得出。 */
+    const doc = twoStages({ named: [selfLine], stage0: ["role=${GA_ROLE:-}"] });
+    expect(identityOfCallbackLog(doc.run, "moon-read/x", sn)).toEqual({
+      pr: "6466",
+      sha: MERGE_SHA,
+    });
+    /* 两格都认不出（403 让 `callbackStageId()` 回落 stage-0）⇒ 空串，判决一个字不改；
+     * 但它确实问了第二次 —— 「多读一次」是这里的代价，改的是「认得出」。 */
+    const blind = twoStages({ lookupStatus: 403, named: ["y"], stage0: ["x"] });
+    expect(identityOfCallbackLog(blind.run, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
+    expect(blind.calls.filter((one) => one.includes("get-build-stage")).length).toBe(2);
   });
 
   it("自报的 PR 号就是本跑 ⇒ 入账（不靠构建历史读权也认得出本跑那一笔）", () => {
