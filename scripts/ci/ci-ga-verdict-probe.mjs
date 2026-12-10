@@ -45,7 +45,7 @@ import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 构建号
- * @returns {{sha: string, title: string, eventUrl: string, pr: string}} 那笔 build 的归属读数
+ * @returns {{sha: string, title: string, eventUrl: string, pr: string, selfReported: boolean}} 那笔 build 的归属读数
  *   （ISSUE #6442：不止 sha —— 判「这笔是不是本跑的」还要 `title` / `eventUrl` 里的 PR 号）；
  *   认不出时各字段为空串
  */

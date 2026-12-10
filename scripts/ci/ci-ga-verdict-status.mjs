@@ -115,7 +115,7 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *
  * @param {unknown} payload 平台应答（数组 / `{data:[]}` / `{data:{statuses:[]}}`）
  * @param {{sha?: string, headSha?: string, pr?: string}} [run] 本跑读数：预合并 sha、本分支头 sha、本 PR 号
- * @param {Map<string, string | {sha?: string, title?: string, eventUrl?: string}>} [owners]
+ * @param {Map<string, string | {sha?: string, title?: string, eventUrl?: string, selfReported?: boolean}>} [owners]
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
@@ -137,7 +137,7 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -171,24 +171,36 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * `repo-cnb-history:r`，PR 档拿不到，#3491；而日志走 `repo-cnb-trigger:r`，就是派发
    * 那一跳用的那枚）。归属链没认出这一笔时用它补位，认出来了就以归属链那份为准
    * （同一判据、同一个 `belongsToOtherRun`）。 */
-  /** @param {unknown} item 一条候选 commit-status @returns {{pr: string, sha: string}} */
+  /** @param {unknown} item 一条候选 commit-status @returns {{pr: string, sha: string, selfReported: boolean}} */
   const describedOf = (item) => {
     const sn = snOfTargetUrl(field(item, "target_url"));
     /* `identityOf` 是注入面（调用方自己带缓存，别在这里每眼重读日志）；不给就不认，
      * 退回原来的三层判据 —— 与「证据缺席不作恶」同一条。 */
     if (sn === "" || !(evidence.identityOf instanceof Function)) {
-      return { pr: "", sha: "" };
+      return { pr: "", sha: "", selfReported: false };
     }
-    return evidence.identityOf(sn) ?? { pr: "", sha: "" };
+    const hit = evidence.identityOf(sn) ?? { pr: "", sha: "" };
+    /* 这一份是**回调自己报的**（不是归属链查回来的）：它带的 sha 是合并态合成提交，
+     * 与本跑预合并 sha 天然不同源 ⇒ {@link belongsToOtherRun} 的第二层不许拿它做等号
+     * （ISSUE #6473）。认不出来（两枚都空）时这一枚也就没有意义。 */
+    return { pr: hit.pr, sha: hit.sha, selfReported: hit.pr !== "" || hit.sha !== "" };
   };
   const mine = ours.filter((item) => {
     const sn = snOfTargetUrl(field(item, "target_url"));
     const fromChain = ownerOf(owners.get(sn));
     const described = describedOf(item);
+    /* 归属链没认出这一笔 ⇒ 用它自报的那一份；`selfReported` 一起带上，让第二层知道
+     * 这枚 sha 不是归属链查回来的（ISSUE #6473）。归属链认出来了就以它为准 —— 那一份
+     * 是同源的 sha，比自报的那一枚更能证明「是不是本跑」。 */
     const owner =
       fromChain.sha !== "" || fromChain.pr !== ""
         ? fromChain
-        : { ...fromChain, pr: described.pr, sha: described.sha };
+        : {
+            ...fromChain,
+            pr: described.pr,
+            selfReported: described.selfReported,
+            sha: described.sha,
+          };
     if (belongsToOtherRun(owner, run)) {
       others.push({
         context: String(field(item, "context") ?? ""),
@@ -251,8 +263,17 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 时成立：两枚证据（`ownersUnanswered` 点名的 sn、或「一笔都没问成」这一整表缺席）
    * 任一在场即可。没问过（用例给假执行者 / 平台没答 / 本笔 pending）⇒ 保持从前的
    * 「照旧入账」，一个退码都不改。 */
-  /* 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
+  /* **回调自报的身份也算「认出来了」**（ISSUE #6472 · PR #6466 · `cnb-1k3-1k9g0qftj`
+   * 现场）：那一跑三环全 403（`owners` 为空），而 `identityOfCallbackLog` 从回调 build
+   * **自己的日志**里读出了 `callback sha=7834f58e pr=6466` —— 归属其实认得出来，缺的
+   * 只是「记录里那个 sha」这一条路。旧判据只看 `owners`，于是这条现成的自报身份被
+   * 浪费掉，日志念的是「认不出归属」。所以身份读数提到前面算（`describedOf` 的缓存
+   * 由调用方注入），`ownerAsked` / `ownerShaMissing` / `unknownOwner` 都改看它。
+   *
+   * 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
    * 是从「按本跑 sha 枚举出来的那一笔」兜底来的，不在 `owners` 里）⇒ 用它自己的读数。 */
+  const selfDescribed =
+    latest === undefined ? { pr: "", sha: "", selfReported: false } : describedOf(latest);
   const latestOwner = (() => {
     if (latest === undefined) {
       return ownerOf("");
@@ -260,15 +281,23 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     if (onlyOneEnum !== undefined && latestFromUrl === "") {
       return onlyOneEnum[1];
     }
+    /* 归属表认出来了就以它为准（同一判据，`belongsToOtherRun` 已认下）；认不出来就
+     * 退回回调**自己的日志**自报的身份（ISSUE #6452 / #6472）—— 那是唯一一条不要
+     * 构建历史读权的证据（`repo-cnb-trigger:r`），而归属表恰恰是在 403 那一档恒空的。
+     * 判红 / 判绿那一行于是念得出「这笔绑的是哪个 sha、自报的是哪张 PR」，读者不必
+     * 先去补一枚 PR 档上根本没有开关的读权。 */
     const fromChain = ownerOf(owners.get(latestSn));
     if (fromChain.sha !== "" || fromChain.pr !== "") {
       return fromChain;
     }
-    /* 归属链没认出这一笔 ⇒ 退回 status 自己那份自报身份（ISSUE #6452）：判红 /
-     * 判绿那一行于是念得出「这笔绑的是哪个 sha、自报的是哪张 PR」，而读者不必先去
-     * 补一枚 PR 档上根本没有开关的读权。 */
-    const described = describedOf(latest);
-    return { ...fromChain, pr: described.pr, sha: described.sha };
+    /* `selfReported` 一起交出去：人读面（`attributionLines`）据此不拿这枚 sha 做等号
+     * —— 自报的 sha 是合并态合成提交，等号必然不等（ISSUE #6473）。 */
+    return {
+      ...fromChain,
+      pr: selfDescribed.pr,
+      selfReported: selfDescribed.selfReported,
+      sha: selfDescribed.sha,
+    };
   })();
   const ownerValue = latestOwner.sha;
   const ownerAsked =
@@ -374,6 +403,9 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     callbackSn: latestSn === "" ? callbackSnOf(payload, run, owners) : latestSn,
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     denied,
+    /* 这一笔的 sha 是**回调自报**的那一份（ISSUE #6473）：人读面据此不许拿它与本跑
+     * 预合并 sha 做等号 —— 自报的 sha 本来就是合并态合成提交，等号必然不等。 */
+    selfReported: latestOwner.selfReported === true,
     mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),
     others,
     present: latest !== undefined,
