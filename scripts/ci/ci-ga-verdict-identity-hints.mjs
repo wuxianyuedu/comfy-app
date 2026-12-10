@@ -69,8 +69,8 @@ export function missReasonOf(mark = "") {
  * @returns {string} 一行读数正文（不含 `[ga-readout]` 前缀）
  */
 export function identityLine(identity, mark = "", shape = "") {
-  const pr = String(identity?.pr ?? "");
-  const sha = String(identity?.sha ?? "");
+  const pr = String(identity.pr);
+  const sha = String(identity.sha);
   const read =
     pr !== "" || sha !== ""
       ? `pr=${pr || "(未标)"} · sha=${sha.slice(0, 8) || "(未标)"}`
