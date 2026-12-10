@@ -77,14 +77,19 @@ function readStoredLayout(): ModelTreeLayoutId {
   return MODEL_TREE_LAYOUTS.find((l) => l.id === raw)?.id ?? "kind";
 }
 
-/** 「生成中」小徽标（ISSUE #4838 的同款形态）：呼吸圆点 + 文案。给 `count`
- *  = 数量（「N 生成中」，分组节点用）；不给 = 单模型标记（「生成中」，叶子用）。
- *  走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
+/** 「生成中」徽标（ISSUE #4838 同款形态的省空间版，本轮）：可见只剩一颗呼吸圆点
+ *  （分组级再带一个数量），「生成中」三个字收进 `aria-label` 留给读屏 —— 左栏窄，
+ *  文字占横向空间。走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
 export function GeneratingBadge({ className, count }: { className?: string; count?: number }) {
   return (
-    <Badge className={className} size="pill-md" tone="warning">
+    <Badge
+      aria-label={count === undefined ? "生成中" : `${count} 个生成中`}
+      className={className}
+      size="pill-md"
+      tone="warning"
+    >
       <StatusDot pulse sizeClass="size-1.5" state="busy" />
-      {count === undefined ? "生成中" : `${count} 生成中`}
+      {count === undefined ? null : <span className="tabular-nums">{count}</span>}
     </Badge>
   );
 }
