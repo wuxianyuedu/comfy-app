@@ -13,10 +13,11 @@
  * 这些形态的漂移从下一笔提交起就被拦。判据不是探针自报，是**判决口本身**：
  * 抬上去之后 `pnpm lint`（全仓 `--type-aware`）exit 0（2026-12-10 实测，50s）。
  *
- * 另外 35 条**有存量**（合计 8940 处 / 2031 份：`typescript/no-non-null-assertion` 1719、
- * `typescript/no-unnecessary-condition` 1481、`no-console` 1171、
- * `react/function-component-definition` 1097、`unicorn/filename-case` 682 …）—— 逐条读数、
- * 口径与下一批顺序见 `docs/audits/2026-11-04-oxlint-t1-burndown.md` 的「四、全规则档缺口」。
+ * 另外 35 条**有存量**（合计 8956 处 / 2034 份：`typescript/no-non-null-assertion` 1721、
+ * `typescript/no-unnecessary-condition` 1484、`no-console` 1178、
+ * `react/function-component-definition` 1097、`unicorn/filename-case` 682 …）已随 ISSUE #6455 一并
+ * 抬成判决项，存量按逐字路径挂账在 `./oxlint-full-ruleset-stock.mjs`（清账分批见
+ * `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.3）—— 本模块只管那 10 条 0 命中的。
  *
  * 预设里另有 466 条属本仓**未安装**的外部 jsPlugin（`react-doctor` 一族 431 条等），
  * 引用即 `Plugin '…' not found`（#3488 同一形态），不在本批范围。
