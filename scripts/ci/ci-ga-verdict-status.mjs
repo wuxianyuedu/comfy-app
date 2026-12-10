@@ -259,7 +259,21 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    *
    * 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
    * 是从「按本跑 sha 枚举出来的那一笔」兜底来的，不在 `owners` 里）⇒ 用它自己的读数。 */
-  const selfDescribed = latest === undefined ? { pr: "", sha: "" } : describedOf(latest);
+  /* 身份读数提两层来源（ISSUE #6472）：归属链认出**这一笔没 sha** 时先看 `title` 里的
+   * PR 号（`ownerOf` 已折好），再退回回调**自己的日志**自报的那一份 —— 后者是唯一一条
+   * 不要构建历史读权的证据（`get-build-stage` 走 `repo-cnb-trigger:r`），而归属链恰恰
+   * 在 403 那一档恒空。两处认不出来才是真的「认不出」。 */
+  const selfDescribed = (() => {
+    if (latest === undefined) {
+      return { pr: "", sha: "" };
+    }
+    const described = describedOf(latest);
+    if (described.pr !== "" || described.sha !== "") {
+      return described;
+    }
+    const fromChain = ownerOf(owners.get(latestSn));
+    return { pr: fromChain.pr, sha: fromChain.sha };
+  })();
   const latestOwner = (() => {
     if (latest === undefined) {
       return ownerOf("");

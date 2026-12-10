@@ -38,3 +38,7 @@
   「这一笔是谁的」那几层判据（`ownerOf` / `prOfBuild` / `belongsToOtherRun` /
   `callbackStageId` / `identityOfCallbackLog` / `CALLBACK_STAGE_NAME`）搬进
   `ci-ga-verdict-owner.mjs`。两份都从原入口原样再导出，既有 import 逐字不变。
+
+- 收工话术同批按 R5 再拆一件：`ci-ga-verdict-verdict.mjs`（`finishLine` / `finishHints`）
+  接管「终局那一行 + 为什么收工那几段」，readout 只把已判完的几枚读数交过去 ——
+  每多一种「认不认得出来」的形态就多一段散文，那一截不该继续挤在轮询文件里。
