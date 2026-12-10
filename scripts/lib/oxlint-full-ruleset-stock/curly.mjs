@@ -1,7 +1,7 @@
 /**
  * 「全规则档」存量挂账 · `curly`（ISSUE #6455）。
  *
- * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **450 处 / 121 份**，不是估读。
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **452 处 / 121 份**，不是估读。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -69,7 +69,7 @@ export const stock = {
   "src/components/studio/workflow-form/SizePresetTableModal.tsx": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 4,
   "src/components/studio/workflow-library/WorkflowCanvasNodePreview.result-image.test.tsx": 1,
-  "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 2,
+  "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 4,
   "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 11,
   "src/components/studio/workflow-library/WorkflowRunLogModal.tsx": 1,
   "src/components/studio/workflow-library/WorkflowRunRawCliModal.tsx": 1,

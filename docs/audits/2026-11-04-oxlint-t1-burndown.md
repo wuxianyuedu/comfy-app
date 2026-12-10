@@ -1421,7 +1421,7 @@
 按职责把「纯数据 + 读数」这一批拆出去，与 `scripts/lib/store-selector-hooks.mjs` 同一条出口），
 配置里只 `import` 一行引用。
 
-### 4.2 有存量（35 条 / 8997 处 / 2039 份，已随 #6455 抬成判决项 + 按文件挂账）
+### 4.2 有存量（35 条 / 9014 处 / 2042 份，已随 #6455 抬成判决项 + 按文件挂账）
 
 根目录 `--type-aware` 探针，面 = `src tests scripts e2e tools .storybook` + 根级 `*.config.*`。
 **探针配置必须放在仓库根**：override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只会扫到 `.tmp/` 自己
@@ -1434,7 +1434,7 @@
 只为守住 `max-lines` 400 行的硬口径）。**逐文件明细只放那里，本文不抄第二份**：
 3500+ 行的表与模块重复，两次维护必然漂移；本文记的是逐条读数、批次与状态。
 
-读数（2026-12-10，合并 `57ba90183` 后重测；比 #6444 那份多 57 处 / 8 份，是这之间合入的提交带的）：
+读数（2026-12-10，合并 `af6c16aeb` 后重测；比 #6444 那份多 74 处 / 11 份，是这之间合入的提交带的）：
 
 | 批 | 规则                                                | 处数 | 份数 | 清账形状                                     |
 | -- | --------------------------------------------------- | ---- | ---- | -------------------------------------------- |
@@ -1466,14 +1466,14 @@
 | C  | `max-lines`                                         | 295  | 295  | 拆文件（阈值 400，skipBlankLines/skipComments） |
 | C  | `typescript/no-var-requires`                        | 352  | 112  | 换 import                                    |
 | C  | `max-nested-callbacks`                              | 389  | 102  | 拆回调（阈值 3）                             |
-| C  | `curly`                                             | 450  | 121  | 补花括号（`--fix` 可吃大半）                 |
-| C  | `typescript/array-type`                             | 482  | 117  | `T[]` → `Array<T>`（预设口径 generic）       |
-| D  | `unicorn/filename-case`                              | 682  | 682  | 改文件名（kebab-case，纯 rename）            |
-| D  | `react/function-component-definition`               | 1097 | 602  | 组件声明改箭头函数（预设口径）               |
+| C  | `curly`                                             | 452  | 121  | 补花括号（`--fix` 可吃大半）                 |
+| C  | `typescript/array-type`                             | 488  | 117  | `T[]` → `Array<T>`（预设口径 generic）       |
+| D  | `unicorn/filename-case`                              | 684  | 684  | 改文件名（kebab-case，纯 rename）            |
+| D  | `react/function-component-definition`               | 1100 | 604  | 组件声明改箭头函数（预设口径）               |
 | D  | `no-console`                                        | 1178 | 192  | 换 logger / 删调试输出                       |
-| D  | `typescript/no-unnecessary-condition`               | 1505 | 549  | 删多余判断（类型感知，选项照抄预设）         |
+| D  | `typescript/no-unnecessary-condition`               | 1509 | 550  | 删多余判断（类型感知，选项照抄预设）         |
 | D  | `typescript/no-non-null-assertion`                  | 1721 | 291  | 换可选链 / 收窄                              |
-| —  | **合计 35 条**                                      | **8997** | **3542**（按规则计）/ **2039**（去重） | —                    |
+| —  | **合计 35 条**                                      | **9014** | **3546**（按规则计）/ **2042**（去重） | —                    |
 
 **读数口径的两个坑**（都踩过，记下来）：
 
@@ -1489,7 +1489,7 @@
 **判据不是探针自报，是判决口本身**（2026-12-10 实测）：
 
 - `pnpm lint`（全仓 `--type-aware --deny-warnings`，面与 CI 逐字一致）**exit 0**，45s；
-- 把挂账块整批摘掉再扫 → **35 条 / 8997 处 / 逐文件处数与上表逐条相等**（挂账既没多也没漏，
+- 把挂账块整批摘掉再扫 → **35 条 / 9014 处 / 逐文件处数与上表逐条相等**（挂账既没多也没漏，
   且 35 条都真的在判 —— 不是「写了一个不存在的规则名」的假绿）；
 - 正控：新建一份 `console.log` + `v!.a` 的文件 → 当场报 `eslint(no-console)` +
   `typescript(no-non-null-assertion)` 两条。
@@ -1638,8 +1638,8 @@
 | -- | ----------------------------------------------- | ---- | ---- | -------------------------------------------------------------------- |
 | A  | 19 条 ≤26 处的小件                              | 160  | 109 / 105 | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族 |
 | B  | 6 条中等件（`no-shadow`、`max-depth` 等）        | 686  | 369 / 320 | 多为改名 / 拆函数，可一条规则一刀                                   |
-| C  | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等） | 1968 | 747 / 629 | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                |
-| D  | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6183 | 2316 / 1641 | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单  |
+| C  | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等） | 1976 | 747 / 629 | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                |
+| D  | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644 | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单  |
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
 「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，

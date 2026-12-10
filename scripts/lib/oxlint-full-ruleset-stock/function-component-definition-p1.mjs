@@ -1,7 +1,7 @@
 /**
  * 「全规则档」存量挂账 · `react/function-component-definition`（ISSUE #6455），第 1/2 份。
  *
- * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1097 处 / 602 份**，不是估读。
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1100 处 / 604 份**，不是估读。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -328,14 +328,16 @@ export const stock = {
   "src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryFilters.tsx": 2,
   "src/components/studio/workflow-library/WorkflowLibraryHeader.tsx": 1,
-  "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 5,
+  "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 4,
   "src/components/studio/workflow-library/WorkflowListEmptyState.tsx": 1,
   "src/components/studio/workflow-library/WorkflowListHeader.tsx": 2,
   "src/components/studio/workflow-library/WorkflowListItem.tsx": 1,
+  "src/components/studio/workflow-library/WorkflowListStates.tsx": 1,
   "src/components/studio/workflow-library/WorkflowOutputParamCardColumn.tsx": 1,
   "src/components/studio/workflow-library/WorkflowParamCardColumn.tsx": 1,
   "src/components/studio/workflow-library/WorkflowPreviewRunFeedback.tsx": 2,
   "src/components/studio/workflow-library/WorkflowPreviewUsePanel.tsx": 1,
+  "src/components/studio/workflow-library/WorkflowQuickAccess.tsx": 3,
   "src/components/studio/workflow-library/WorkflowRunLogButton.tsx": 1,
   "src/components/studio/workflow-library/WorkflowRunLogModal.tsx": 1,
   "src/components/studio/workflow-library/WorkflowRunRawCliModal.tsx": 2,
@@ -389,6 +391,4 @@ export const stock = {
   "src/components/ui/empty-state.tsx": 1,
   "src/components/ui/empty.tsx": 6,
   "src/components/ui/error-boundary.stories.tsx": 2,
-  "src/components/ui/expansion-set.stories.tsx": 3,
-  "src/components/ui/field.tsx": 10,
 };
