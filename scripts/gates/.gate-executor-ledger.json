@@ -355,6 +355,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-daily-attendance.mjs": {
+      "what": "GA `daily.yml` 每日出勤取数面与纯函数判定（judgeGaAttendance / fetchGaDailyRuns），拆出 check-daily-attendance.mjs 避开基础设施层 900 行硬闸",
+      "why": "模块件：被 `scripts/gates/check-daily-attendance.mjs` import，本身不是独立判据、不 `process.exit`、不另立第二套退码；判决入口仍是 `pnpm check:daily-attendance`。"
+    },
     "ci-ga-daily-bundle-escalation.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -391,6 +395,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-attribution.mjs": {
+      "what": "GA 回调归属的人读面（把「这一笔是谁的」压成 attributionLines 那几行散文），由 ci-ga-verdict-readout.mjs 与 ci-ga-verdict-verdict.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ci-ga-verdict-callback.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -399,11 +407,43 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-executor.mjs": {
+      "what": "GA 回调回读格开跑前的执行者取证（`cnb` 在不在、去哪找），由 ci-ga-verdict-readout.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-hints.mjs": {
+      "what": "GA 回调回读格收尾时的下一动作话术（补读权 / 立案 / 复跑各自怎么说），由 ci-ga-verdict-readout.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-ids.mjs": {
+      "what": "GA 回调这一族的应答取值件（field / isRecord / 从 URL 认构建号 / 从 context 认流水线 id），被判据与入口共同 import",
+      "why": "共享实现件：被同族多份脚本 import，它自己不判任何东西（只从平台应答里取原值）"
+    },
+    "ci-ga-verdict-judge.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-owner.mjs": {
+      "what": "GA 回调归属的判据层（自报身份的认法 / belongsToOtherRun 两层判据），由 ci-ga-verdict-status.mjs 与 ci-ga-verdict-readout.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-owners.mjs": {
+      "what": "GA 回调归属链（按构建号定向查 / 按本跑 sha 枚举 / 翻页），由 ci-ga-verdict-readout.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ci-ga-verdict-placeholder.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-probe.mjs": {
+      "what": "GA 回调归属链的单笔取证（定向查一笔回调 build 的读数 / 读权被拒的认法），由 ci-ga-verdict-owners.mjs 调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ci-ga-verdict-readout.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-status.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
@@ -411,12 +451,8 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "ci-ga-verdict-judge.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-status.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+    "ci-ga-verdict-verdict.mjs": {
+      "what": "GA 回调回读格的终局话术（终局那一行怎么念、为什么收工那几段），由 ci-ga-verdict-readout.mjs 调用",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-gate-names.mjs": {
@@ -613,6 +649,10 @@
     },
     "cnb-fields.mjs": {
       "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "comfy-cli-upgrade-state.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "command-echo.mjs": {
@@ -835,10 +875,6 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "comfy-cli-upgrade-state.mjs": {
-      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "env-preflight.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -967,6 +1003,10 @@
       "what": "base-check.mjs 的零件（干净快照 / 合并态 / 链路报告），由 base-check.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "idempotency-scan.cjs": {
+      "what": "幂等/并发判据的规则本体（五档识别口径与 classify，被 check-idempotency.cjs require，并被其自测与 AST 聚合档路径覆盖）",
+      "why": "模块件：它没有自己的判决（不读基线、不 exit、不点名），判定链全在 check-idempotency.cjs —— 拆出去只为避开基础设施层 900 行硬闸（§12.6 R5 姊妹档），声明层与机制层分开。"
+    },
     "include.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1054,6 +1094,10 @@
     "oxlint-full-ruleset-batch.mjs": {
       "what": "「全规则档」免费档批的规则清单（ISSUE #6444，纯数据）",
       "why": "纯数据模块：只被 oxlint.parity.config.mjs 静态 import 当 rules 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
+    },
+    "oxlint-react-doctor-ledger.mjs": {
+      "what": "react-doctor 55 条有存量规则的逐字路径挂账（ISSUE #6444，纯数据）",
+      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
     },
     "package-bin-entry.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
@@ -1171,26 +1215,6 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "screenshot.mjs": {
-      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "server-timings.mjs": {
-      "what": "scripts 下的实现件",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "summarize-playwright-failures.mjs": {
-      "what": "oneshot-e2e 失败诊断零件：读 Playwright JSON 报告，把失败 spec 转成 GitHub ::error 注解并打印摘要",
-      "why": "报告型不是判据：它只在 E2E 那一步已失败后运行，不回写任何判决、不改变退出码；失败与否仍由 Playwright / E2E 那一步决定，所以不占判据表。"
-    },
-    "session-report.mjs": {
-      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "setup-comfy-cli-venv.mjs": {
-      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
     "screen-audit-copy.cjs": {
       "what": "逐界面设计审计的文案一致性候选层（ISSUE #6169）：读 docs/PRODUCT.md 的「界面文案词表」，扫 src 下生产 .tsx，命中禁用变体即出候选，由 screen-audit.cjs 调用",
       "why": "模块件：被入口 import，本身不是判据 —— 它只按词表出「这一处值得人看一眼」的候选（文件:行 + 证据），判级与取舍仍归人；词表形态坏了才退 2（读数没跑成，不冒充零命中）。"
@@ -1215,13 +1239,13 @@
       "what": "逐界面设计审计渲染态层的派生函数（把页内探针与 axe 的读数压成候选：实测命中区 / 真截断 / 样式统计 / 焦点判读 / 对比度原文解析），由 screen-render.mjs 与 screen-render-report.mjs 调用",
       "why": "模块件：被入口 import，本身不是判据 —— 纯函数、不碰 DOM，只出候选（候选不是判决），判据（axe 的 target-size / color-contrast）是 axe 的，它不另写一套（§12.20）。"
     },
-    "screen-render-media-probes.mjs": {
-      "what": "逐界面设计审计渲染态层的媒体档页内探针（forced-colors 下同色不可辨的图标 / 文字、纯色块；prefers-reduced-motion 下仍在跑的动画 / 过渡、非零时长声明），由 screen-render-media.mjs 调用",
-      "why": "模块件：被入口 import，本身不是判据 —— 页内函数自包含、只做读数；是否要改、判几级仍归人（候选不是判决）。"
-    },
     "screen-render-matrix.mjs": {
       "what": "逐界面设计审计渲染态层的视口矩阵档（1024×700 / 1280×800 / 1440×900 / 1920×1080 逐档只读横向溢出与截断，不跑 Tab / axe / 截图；挑出首个出问题的视口），由 screen-render.mjs 调用",
       "why": "模块件：被入口 import，本身不是判据 —— 只做逐档读数与首现视口的汇总；要不要改、判几级仍归人（候选不是判决）。文件长度硬闸（§12.6 R5）逼出来的分层。"
+    },
+    "screen-render-media-probes.mjs": {
+      "what": "逐界面设计审计渲染态层的媒体档页内探针（forced-colors 下同色不可辨的图标 / 文字、纯色块；prefers-reduced-motion 下仍在跑的动画 / 过渡、非零时长声明），由 screen-render-media.mjs 调用",
+      "why": "模块件：被入口 import，本身不是判据 —— 页内函数自包含、只做读数；是否要改、判几级仍归人（候选不是判决）。"
     },
     "screen-render-media.mjs": {
       "what": "逐界面设计审计渲染态层的媒体档编排（把两个页内探针的原始读数交给派生函数，返回候选与统计），由 screen-render.mjs 调用",
@@ -1242,6 +1266,26 @@
     "screen-render-states.mjs": {
       "what": "逐界面设计审计渲染态层的状态表（主题态 + 可选 forced-colors / reduced-motion 媒体档），由 screen-render.mjs 调用",
       "why": "模块件：被入口 import，本身不是判据 —— 纯函数，只回答「这一跑要开哪几个 context」；文件长度硬闸（§12.6 R5）逼出来的分层。"
+    },
+    "screenshot-view-routes.mjs": {
+      "what": "`pnpm screenshot <路由>` 的**判定零件**：「这个位置参数是侧栏 view 名，还是应用内路由」的唯一出处（ISSUE #6394）",
+      "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回判定结果（`viewNameVerdict()` / `isRegisteredRoute()`），本身不判任何东西的成败 —— 0 处 process.exit，退码由调用方（screenshot.mjs 的 main 返回 2）落。它的判决面「名字表 ⇄ NavItems.tsx 不漂移」由 tests/screenshot-view-routes.test.ts 与 tests/screenshot.test.ts 当执行者。"
+    },
+    "screenshot.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "server-timings.mjs": {
+      "what": "scripts 下的实现件",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "session-report.mjs": {
+      "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "setup-comfy-cli-venv.mjs": {
+      "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "sha-shape.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
@@ -1342,6 +1386,10 @@
     "ship-ga-logs-on-demand.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-gh-logs-cnb-first.mjs": {
+      "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
+      "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
     },
     "ship-gh-logs-sha.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
@@ -1543,6 +1591,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "summarize-playwright-failures.mjs": {
+      "what": "oneshot-e2e 失败诊断零件：读 Playwright JSON 报告，把失败 spec 转成 GitHub ::error 注解并打印摘要",
+      "why": "报告型不是判据：它只在 E2E 那一步已失败后运行，不回写任何判决、不改变退出码；失败与否仍由 Playwright / E2E 那一步决定，所以不占判据表。"
+    },
     "suspended-gate-tests.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1655,6 +1707,10 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "vrt.mjs": {
+      "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
+      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
+    },
     "wait-for-ship.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1674,30 +1730,6 @@
     "worktree.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "vrt.mjs": {
-      "what": "视觉回归（VRT）的稳定性复验与基线采集（--stability / --capture / --compare），读 scripts/devtools/.vrt-stories.json 里显式列出的 story id，对 storybook-static 逐张截图并比 sha1",
-      "why": "不是判据：「两轮是否一致」是**对环境的读数**（回答「这台 runner 能不能作基线来源」），不是对本次改动内容的判决；接进门禁链会让它在每次提交上重跑一遍 3 分钟构建。首期只由 .github/workflows/vrt-stability.yml 在改到 VRT 本体时跑一次，结论进 docs/audits/2026-12-03-visual-regression-evaluation.md 的决策门。"
-    },
-    "idempotency-scan.cjs": {
-      "what": "幂等/并发判据的规则本体（五档识别口径与 classify，被 check-idempotency.cjs require，并被其自测与 AST 聚合档路径覆盖）",
-      "why": "模块件：它没有自己的判决（不读基线、不 exit、不点名），判定链全在 check-idempotency.cjs —— 拆出去只为避开基础设施层 900 行硬闸（§12.6 R5 姊妹档），声明层与机制层分开。"
-    },
-    "ci-ga-daily-attendance.mjs": {
-      "what": "GA `daily.yml` 每日出勤取数面与纯函数判定（judgeGaAttendance / fetchGaDailyRuns），拆出 check-daily-attendance.mjs 避开基础设施层 900 行硬闸",
-      "why": "模块件：被 `scripts/gates/check-daily-attendance.mjs` import，本身不是独立判据、不 `process.exit`、不另立第二套退码；判决入口仍是 `pnpm check:daily-attendance`。"
-    },
-    "ship-gh-logs-cnb-first.mjs": {
-      "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
-      "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
-    },
-    "screenshot-view-routes.mjs": {
-      "what": "`pnpm screenshot <路由>` 的**判定零件**：「这个位置参数是侧栏 view 名，还是应用内路由」的唯一出处（ISSUE #6394）",
-      "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回判定结果（`viewNameVerdict()` / `isRegisteredRoute()`），本身不判任何东西的成败 —— 0 处 process.exit，退码由调用方（screenshot.mjs 的 main 返回 2）落。它的判决面「名字表 ⇄ NavItems.tsx 不漂移」由 tests/screenshot-view-routes.test.ts 与 tests/screenshot.test.ts 当执行者。"
-    },
-    "oxlint-react-doctor-ledger.mjs": {
-      "what": "react-doctor 55 条有存量规则的逐字路径挂账（ISSUE #6444，纯数据）",
-      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
     }
   }
 }
