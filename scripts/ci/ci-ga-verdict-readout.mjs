@@ -734,6 +734,9 @@ export async function main(io = {}) {
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
      * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
     const status = readCallbackStatus(payload, { headSha, pr, sha: mergeSha }, ownerShaOf, {
+      /* 两枚成因都从同一个 Set 里取（`readCallbackOwners` 的输出面），但折成的布尔
+       * **各是各的**（ISSUE #6461）：执行者缺席比 403 更前一层，下一动作完全不同。 */
+      absent: ownerDenied.has(ABSENT_MARK),
       denied: ownerDenied.has(DENIED_MARK),
       identityOf,
       ownersRead: true,
@@ -801,11 +804,12 @@ export async function main(io = {}) {
             }
           }
           if (notVerifiable) {
-            /* 读权被拒与「平台答了空表」不是一件事（ISSUE #6452）：前者的下一动作
-             * 是「走另一条证据」（回调自报的 `description`）或「等预算走满」，不是
-             * 「补读权」—— 那枚读权在 PR 事件上根本没有开关可改。 */
-            const absent = ownerDenied.has(ABSENT_MARK);
-            for (const hint of absent
+            /* 三种缺席的下一动作各不相同，所以逐条分开念（ISSUE #6452 / #6461）：
+             *   · `absent` —— 这一格根本没有 `cnb`，把工具装上；
+             *   · `denied` —— 有 `cnb` 但没读权，走回调自报身份那条路；
+             *   · 其余 —— 问过、平台没给记录。
+             * 三者都**不许**被读成「本跑的回调不会来」，预算照旧走满。 */
+            for (const hint of status.absent
               ? absentLines(status, mergeSha)
               : status.denied
                 ? ownersDeniedLines(status, mergeSha)

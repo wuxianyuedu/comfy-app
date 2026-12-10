@@ -2069,3 +2069,77 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
     expect(evidenceLine).not.toContain("不可用");
   });
 });
+
+describe("执行者不在场时，回读格不能拿「没钱 / 没答」冒充「有结论」（ISSUE #6461）", () => {
+  /* 线上复核（PR #6466 · `cnb-tvv-1k9fpk6im` · `stage-0`，1h10m 后红）暴露了同一族的
+   * 第三处：`readCallbackStatus()` 收的是 `owners`（归属表，`Map`），而 `absent` 只挂在
+   * `deniedOut` 那个 `Set` 上 —— 于是「这台机器上没有 `cnb`」在**调用方这一层又要重算
+   * 一次**，而它选错了证据（拿归属表是否为空去猜，现场正好是非空，猜成「没答」）。
+   * 那一跑 L660 于是念成「认不出归属 · exit 2」，而不是「这一格没有 cnb」。
+   *
+   * 修法：读数**自带**一枚布尔（`status.absent`），两个 `Set` 只负责把成因交出去。
+   * 判据仍只有一条（`executorAbsent()`），回读格不再自己猜。 */
+  const MERGE_SHA = `5a4c3b2f${"c".repeat(32)}`;
+  const sn = "cnb-o6j-1k9fpo63j";
+  const absent = () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" });
+  const described = (state: string) => ({
+    context: CTX,
+    description: `${state} [4s]`,
+    state,
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T10:59:57Z",
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("readCallbackStatus 自带 absent 读数（不再让调用方去猜两枚 Set）", () => {
+    const deniedOut = new Set<string>();
+    const owners = readCallbackOwners({
+      deniedOut,
+      log: () => undefined,
+      mergeSha: MERGE_SHA,
+      run: absent,
+      slug: "moon-read/comfy-app-t3",
+      sns: [sn],
+      unanswered: new Set<string>(),
+    });
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [described("error")] },
+      { pr: "6466", sha: MERGE_SHA },
+      owners,
+      { absent: deniedOut.has(ABSENT_MARK), payloadSha: MERGE_SHA, ownersRead: true },
+    );
+    expect(status.absent).toBe(true);
+    expect(status.denied).toBe(false);
+  });
+
+  it("主流程：归属表非空也确实认不出时，话术仍落「没有 cnb」而不是「补读权」", async () => {
+    /* 现场那一形：归属链在环 1 / 环 3 上先认出了一笔（表非空），才在环 2 上撞到
+     * `ENOENT`。旧的 `ownerDenied.has(ABSENT_MARK) && owners.size === 0` 于是整条落空。 */
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "40",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [described("error")] })(url, init),
+      log: (line) => lines.push(line),
+      run: absent,
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(all).toContain("没有 `cnb` CLI");
+    expect(all).not.toContain("没有开关可改");
+  });
+});

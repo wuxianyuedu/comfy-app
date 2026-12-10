@@ -374,12 +374,14 @@ export function belongsToOtherRun(owner, run) {
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
- *   fromTargetUrl?: number, denied?: boolean,
+ *   fromTargetUrl?: number, denied?: boolean, absent?: boolean,
  *   identityOf?: (sn: string) => {pr: string, sha: string}}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
  *   （哪怕是空表），`ownersUnanswered` 是**真发过请求、平台没给出可用记录**的那几串
  *   sn。三枚只服务 `unverified` 那一个读数，一律不参与「入不入账」的判定。
+ *   `absent` 表示**这一格根本没有 `cnb`**（ISSUE #6461）：它比 403 更前一层，下一动作是
+ *   「把工具装上」而不是「换证据 / 补读权」。
  *   `denied` 表示归属链**被读权挡回来了**（ISSUE #6452）：这一档不许被读成「问过、
  *   平台没给出记录」（那是「认不出归属」，处置是收工），而是「这条路走不通」（处置是
  *   照旧等满预算）。
@@ -390,7 +392,7 @@ export function belongsToOtherRun(owner, run) {
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -532,6 +534,12 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 「问过没答」，而是「这条路走不通」。回读格据此不许提前收工、也不许把「补读权」
    * 印成下一动作 —— 判据在调用方，这里只把读数交出去。 */
   const denied = evidence.denied === true;
+  /* 「这一格根本没有 `cnb`」（ISSUE #6461）：由调用方把 {@link ABSENT_MARK} 折成布尔再传进
+   * 来。**读数自带这一枚**，不让调用方拿「归属表是不是空的」去猜 —— 现场（PR #6466 ·
+   * `cnb-tvv-1k9fpk6im`）那一跑里归属表**非空**（环 1 / 环 3 先认出了一笔，才在环 2 上撞到
+   * `ENOENT`），于是「表空 ⇒ 没答 / 表非空 ⇒ 被挡」这个二分把它读成了「没答」，L660 念的
+   * 是「认不出归属」而不是「这一格没有 cnb」。 */
+  const absent = evidence.absent === true;
   const unknownOwner = latest !== undefined && latestSn !== "" && ownerValue === "" && ownerAsked;
   /* 只有**已经报出终态**的那一笔才谈得上「认不出 ⇒ 不许折红」：`pending` / `running`
    * 这类本来就没有结论可折，它们的处置是「继续等」，与归属读没读到无关。 */
@@ -543,6 +551,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
   const mineKnown =
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
   return {
+    absent,
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     denied,
     mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),
