@@ -823,7 +823,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     /* 证据读不到不是「再等等就变出来」：一眼收工，不把 70m 预算花在同一个空表上。 */
     expect(polls).toBe(1);
     const all = lines.join("\n");
-    expect(all).toContain("归属：回调构建列表取不到");
+    expect(all).toContain("归属：回调构建列表读不成");
     expect(all).not.toContain("不入账");
     expect(all).toContain("认不出归属");
   });
@@ -1969,7 +1969,10 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
     const evidence = readDispatchEvidence({ pr: 6460, run: refused, slug: "moon-read/x" });
     expect(evidence?.state).toBe("unknown");
     expect(evidence?.absent).toBeUndefined();
-    expect(evidence?.note).toContain("构建列表取不到");
+    expect(evidence?.note).toContain("构建列表读不成");
+    /* 这一形在线上最常见（ISSUE #6461 复核）：`cnb` 在、令牌缺 `repo-cnb-history:r`。
+     * 话术要把这条真实成因与下一动作念出来，不许只写「平台没答」。 */
+    expect(evidence?.note).toContain("repo-cnb-history:r");
     expect(evidence?.note).not.toContain("不可用");
     if (evidence === null) {
       throw new Error("取证读数缺席 —— 这个用例的输入是确定的，不该是 null");
@@ -2415,7 +2418,9 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
     const evidence = readDispatchEvidence({ pr: 6466, run: deniedExec, slug: "moon-read/x" });
     expect(evidence?.state).toBe("unknown");
     expect(evidence?.note).toContain("403");
-    expect(evidence?.note).toContain("不是平台没答");
+    /* 两种「取不到」在读数上分得开：被读权挡回来 ≠ 平台没答。 */
+    expect(evidence?.note).toContain("被读权挡回来了");
+    expect(evidence?.note).not.toContain("平台没答");
     /* 退码一个字不改：取证只是增益，永远不改结论。 */
     expect(evidence?.absent).toBeUndefined();
   });

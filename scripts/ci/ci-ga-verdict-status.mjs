@@ -839,7 +839,8 @@ export function readCallbackOwners({
       log(
         absent
           ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
-          : "[ga-readout] 归属：回调构建列表取不到（平台没答 / 应答读不成列表）⇒ 归户证据缺席（照旧入账，不改判决）",
+          : "[ga-readout] 归属：回调构建列表读不成（令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，见 #3491）" +
+              "⇒ 归户证据缺席（照旧入账，不改判决）",
       );
       /* 各环都问完仍没读到 ⇒ 这几笔是「问过、平台没给」，留给第四档判「认不出」。 */
       for (const sn of stillWanted()) {
