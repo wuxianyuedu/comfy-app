@@ -28,7 +28,7 @@
  *                                  `node scripts/dev-next/dev-next.mjs --json`）
  *   pnpm dev:next --no-issues    不联网、只读仓内三处（离线 / 无 cnb 时用）
  *   pnpm dev:next --limit N      每个来源最多列 N 条（默认 40，0 = 不限），计数仍给全量
- *   pnpm dev:next --help
+ *   pnpm dev:next --help         打印本用法说明后退出（退码 0）
  *
  * 退出码：正常读数恒 0；未知旗标 / 用法错退 2（**退 2 表示这一格什么都没读，不是「没有下一步」**）。
  */
