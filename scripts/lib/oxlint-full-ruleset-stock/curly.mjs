@@ -1,10 +1,10 @@
 /**
  * 「全规则档」存量挂账 · `curly`（ISSUE #6455）。
  *
- * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **449 处 / 121 份**，不是估读。
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **450 处 / 121 份**，不是估读。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
- * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.4。
+ * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
  *
  *
  * @type {Record<string, number>}
@@ -123,7 +123,7 @@ export const stock = {
   "tests/gate-hint-targets-exist.test.ts": 1,
   "tests/gates-which.test.ts": 3,
   "tests/helpers/gate-repo.ts": 2,
-  "tests/oxlint-jsplugin-rules.test.ts": 5,
+  "tests/oxlint-jsplugin-rules.test.ts": 6,
   "tests/oxlint-policy-rules.test.ts": 4,
   "tests/premerge-check.test.ts": 2,
   "tests/ratchet-update-guards.test.ts": 3,

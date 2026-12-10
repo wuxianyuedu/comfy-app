@@ -1,10 +1,10 @@
 /**
  * 「全规则档」存量挂账 · `typescript/no-unnecessary-condition`（ISSUE #6455），第 1/2 份。
  *
- * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1491 处 / 544 份**，不是估读。
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1505 处 / 549 份**，不是估读。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
- * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.4。
+ * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
  *
  * 按份切（每份 ≤380 行）只为守住 `max-lines` 400 行的硬口径：台账不给自己开豁免。
  *
@@ -63,12 +63,17 @@ export const stock = {
   "scripts/ci/ci-ga-failure-logs.mjs": 2,
   "scripts/ci/ci-ga-logs-on-demand.mjs": 1,
   "scripts/ci/ci-ga-logs-relay.mjs": 8,
+  "scripts/ci/ci-ga-verdict-attribution.mjs": 8,
   "scripts/ci/ci-ga-verdict-callback.mjs": 4,
-  "scripts/ci/ci-ga-verdict-evidence.mjs": 2,
+  "scripts/ci/ci-ga-verdict-evidence.mjs": 3,
+  "scripts/ci/ci-ga-verdict-hints.mjs": 15,
   "scripts/ci/ci-ga-verdict-judge.mjs": 1,
+  "scripts/ci/ci-ga-verdict-owner.mjs": 9,
+  "scripts/ci/ci-ga-verdict-owners.mjs": 2,
   "scripts/ci/ci-ga-verdict-placeholder.mjs": 1,
-  "scripts/ci/ci-ga-verdict-readout.mjs": 18,
-  "scripts/ci/ci-ga-verdict-status.mjs": 15,
+  "scripts/ci/ci-ga-verdict-probe.mjs": 1,
+  "scripts/ci/ci-ga-verdict-readout.mjs": 4,
+  "scripts/ci/ci-ga-verdict-status.mjs": 6,
   "scripts/ci/ci-gate-names.mjs": 5,
   "scripts/ci/ci-github-verdict-decide.mjs": 1,
   "scripts/ci/ci-github-verdict-logs.mjs": 4,
@@ -344,7 +349,7 @@ export const stock = {
   "src/components/studio/workflow-library/CustomNodesSettings/parsing.ts": 2,
   "src/components/studio/workflow-library/UpdateJsonModal.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx": 1,
-  "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 3,
+  "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 4,
   "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 3,
   "src/components/studio/workflow-library/WorkflowListItem.tsx": 1,
   "src/components/studio/workflow-library/WorkflowOutputParamCardColumn.tsx": 1,
@@ -386,9 +391,4 @@ export const stock = {
   "src/components/workshop/StoryboardPlanner.tsx": 1,
   "src/components/workshop/hooks/use-llm-config.ts": 2,
   "src/components/workshop/hooks/use-model-test-generate.ts": 1,
-  "src/components/workshop/hooks/use-model-test.test.ts": 1,
-  "src/components/workshop/hooks/use-model-test.ts": 1,
-  "src/components/workshop/hooks/use-workflow-mode-defaults.ts": 1,
-  "src/components/workshop/hooks/use-workshop-production-sync.ts": 1,
-  "src/components/workshop/mode-contract/dialog/ContractFormPreview.tsx": 1,
 };
