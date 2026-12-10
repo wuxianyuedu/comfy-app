@@ -33,7 +33,9 @@
  * | `@nkzw/*` / `no-only-tests/*` | 1 + 1 | 不装：分别为 1 条规则，后者与已开的 `vitest/no-focused-tests` 重复 |
  * | `unused-imports/*` | 1 | 本仓已装且判决面已开（#3440） |
  *
- * `react-doctor` 那 432 条里有 374 条全仓 0 命中 ⇒ 抬成判决项（下面 `reactDoctorFreeTier`）；
+ * `react-doctor` 那 432 条里有 374 条全仓 0 命中、另有 1 条只在 `src/**` 之外命中
+ * （判决面只判 `src/**`，所以对它是 0 命中）⇒ 共 **375 条**抬成判决项（下面
+ * `reactDoctorFreeTier`）；
  * 56 条有存量（525 处 / 294 份，逐条见台账「四之二」）；余 2 条预设自己写 `off`
  * （`no-impure-call-at-module-scope` / `async-await-in-loop`），照预设不开。
  *
@@ -57,6 +59,7 @@
  * §18.4 三选一：本模块是第三类（纯数据、零 Node 内建 import、零依赖），
  * 由 `.mjs` 配置在构建期静态 import，不带 `server-only`。
  */
+import { reactDoctorLedgerOverrides } from "./oxlint-react-doctor-ledger.mjs";
 
 /**
  * 「全规则档」里今天 0 命中的那 10 条（ISSUE #6444）。
@@ -84,12 +87,15 @@ export const fullRulesetFreeTier = {
 };
 
 /**
- * react-doctor 里今天全仓 0 命中的 374 条（ISSUE #6444 的插件面批次）。
+ * react-doctor 里在判决面（`src/**`）上 0 命中的 375 条（ISSUE #6444 的插件面批次）。
  *
  * 口径与取舍见本文件「插件面」一节；读数出处 = 2026-12-10 根级探针（只开这一族，
  * 扫 `src tests scripts e2e tools .storybook` + 根级 `*.config.*` 的同一张文件面）。
- * **有命中的 56 条不在这里**：那是 525 处 / 294 份存量，逐条读数在
- * `docs/audits/2026-11-04-oxlint-t1-burndown.md` 的「四之二」。
+ * **有存量的 55 条不在这里**：它们按**逐字路径**挂账在
+ * `scripts/lib/oxlint-react-doctor-ledger.mjs`（新增文件不继承豁免，清一份删一行）。
+ *
+ * 375 而不是 374 的那一条是 `no-async-event-handler-without-reentry-guard`：全仓只 1 处
+ * 命中、落在 `src/**` 之外，而本批只判 `src/**` ⇒ 对判决面就是 0 命中。
  *
  * 这份清单是 `oxlint-plugin-react-doctor@0.9.23` + 预设 4.7.1 的**快照**：升这两个包时
  * 重跑探针、把新增的零命中规则手动补进来 —— 升级不会让判决面悄悄变宽，这是刻意的。
@@ -98,6 +104,8 @@ export const fullRulesetFreeTier = {
  */
 export const reactDoctorFreeTier = {
   "react-doctor/anchor-target-exists": "warn",
+  /* 全仓只 1 处命中、落在 `src/**` 之外；本批只判 `src/**` ⇒ 对判决面是 0 命中。 */
+  "react-doctor/no-async-event-handler-without-reentry-guard": "warn",
   "react-doctor/aria-braille-equivalent": "warn",
   "react-doctor/base-ui-dialog-popup-requires-title": "warn",
   "react-doctor/base-ui-field-requires-label": "warn",
@@ -474,7 +482,7 @@ export const reactDoctorFreeTier = {
 };
 
 /**
- * 「全规则档」两批的 override 块（文件面 + 规则清单）。
+ * 「全规则档」三批的 override 块（文件面 + 规则清单）。
  *
  * 为什么整块放这里而不是留在 `oxlint.parity.config.mjs`：那份配置已经顶到基础设施层
  * 900 行硬闸（`check-infra-file-size.cjs` R5 / 规范 §12.6），加完本批是 912 行 ——
@@ -495,4 +503,7 @@ export const reactDoctorFreeTier = {
 export const fullRulesetOverrides = [
   { files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"], rules: fullRulesetFreeTier },
   { files: ["src/**/*.{ts,tsx,js,jsx,mjs,cjs}"], rules: reactDoctorFreeTier },
+  /* 55 条有存量的按逐字路径挂账（`./oxlint-react-doctor-ledger.mjs`）：规则开给新代码，
+   * 存量那几份文件豁免；路径里的 `(` `)` 已转义成 glob 字面量。 */
+  ...reactDoctorLedgerOverrides,
 ];

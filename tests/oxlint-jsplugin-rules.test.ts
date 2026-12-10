@@ -303,4 +303,19 @@ export default {
       rmSync(probeConfig, { force: true });
     }
   });
+
+  it("有存量的那 55 条按逐字路径挂账：全是 src 下的字面量，没有一条 glob", () => {
+    /* 挂账形态的口径（与 T1 的 `no-unsafe-type-assertion` 块一致）：逐字路径 ⇒ 新增文件
+     * **不自动继承**豁免。这条用例守的就是「别把它改回 `src/components/**` 这种 glob」——
+     * 那样存量会被整片豁免掉，判决面等于没开。 */
+    const LEDGER_RULE = "react-doctor/js-combine-iterations";
+    const ledgerBlock = (PARITY.overrides ?? []).find((one) => one.rules?.[LEDGER_RULE] === "off");
+    if (ledgerBlock === undefined) throw new Error(`判决面里没有 ${LEDGER_RULE} 的挂账块`);
+    const files = filesOf(ledgerBlock);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(file.startsWith("src/"), `挂账路径必须在 src 下：${file}`).toBe(true);
+      expect(file.includes("*"), `挂账必须是逐字路径、不许 glob：${file}`).toBe(false);
+    }
+  });
 });
