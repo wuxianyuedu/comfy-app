@@ -140,6 +140,25 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(await main({ argv: [], env: {}, log: collect([]) })).toBe(2);
   });
 
+  /* ISSUE #6479 现场：`.cnb.yml` 那一格只传 `--sha` / `--pr`，slug 全靠 `CNB_REPO_SLUG`
+   * 注入。它缺席时那几条 `cnb build …` 只会换回 404，读不到任何日志 —— 而旧读数里
+   * 这与「读权 403」「平台没答」同形（现场为这个绕了两跑）。先把「slug 缺席」念出来。
+   * **不是前提门禁**：平台的 status GET 与 slug 无关，照样跑，退码一个字不改。 */
+  it("仓库 slug 缺席 ⇒ 先把成因念出来（不拿 404 冒充读权 / 平台没答）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "3378", "--budget-ms", "1"],
+      env: { ...baseEnv },
+      fetchImpl: fakeFetch({ data: [] }),
+      log: collect(lines),
+      now: freshExpiredNow(),
+      run: () => ({ error: null, status: 1, stderr: "404 Not Found", stdout: "" }),
+      sleep: () => undefined,
+    });
+    expect(code).toBe(2);
+    expect(lines.join("\n")).toContain("仓库 slug 缺席");
+  });
+
   it("dry-run 不发起请求，也不冒充绿", async () => {
     const lines: string[] = [];
     expect(
