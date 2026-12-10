@@ -235,7 +235,7 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       /* 入参是 `cnbJson` 的解析结果（`{ json }`），不是原始 exec 结果 —— 给错了形状
        * 这一格会**静默**认不出（`field(res.json, …)` 取不到 content），断言就变成
        * 「在验一个自己没有输入的空转函数」。 */
-      const read = identityFromStage({ code: 0, json: { data: { content } }, raw: "", stderr: "" });
+      const read = identityFromStage({ json: { data: { content } } });
       /* 值本身也必须是「和 env 对得上」的那一份：只判「认得出」会漏掉「认得是别人」。
        * 判**空串**的用例（`GA_CALLBACK_SHA` / `GA_PR_NUMBER` 缺席）在这一格认不出是
        * 对的 —— 身份缺席时什么都不自报比自报一个空值更好（`sha=` 撞不上 40 位）。 */
@@ -244,5 +244,34 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       const both = wantSha !== "" && wantPr !== "";
       expect(read).toEqual(both ? { pr: wantPr, sha: wantSha } : { pr: "", sha: "" });
     }
+  });
+});
+
+describe("自报身份那一行：线上落地的那一行必须被回读格认得出（ISSUE #6480）", () => {
+  /* 现场：`.cnb.yml` 旧写法是 `echo "[ga-verdict] $short\npr=$pr sha=$sha"`，而 `sh`
+   * 的 `echo` **内建不解释 `\n`** —— 线上真正落地的是**一行字面量**
+   * （`[ga-verdict] <short>\npr=<号> sha=<sha>`，`\n` 原样、`sha=` 还排在 `pr=` 后面），
+   * 而回读格的正则要「`sha=<40位>` 与 `pr=` 在同一行、`sha=` 在前」。
+   *
+   * 这一档以前判不出来，因为对拍只比「Node 那份的行 === 内联那份的行」，而两份在那个
+   * 形状上**一起错**：Node 抛两行、内联落一行字面量，谁也没撞见回读格。所以这里的
+   * 判据是**跨模块**的：把内联那份的真实输出喂给回读格的同一份认法。 */
+  it("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
+    const inline = runInline(BASE);
+    expect(identityFromStage({ json: { data: { content: inline.lines } } })).toEqual({
+      pr: "6365",
+      sha: SHA_MINE,
+    });
+  });
+
+  it("旧形状（字面量 `\\n` 一行）仍认不出 —— 认不出才是那一跑的事实", () => {
+    /* 这一条钉住「改形状」不是可选项：旧形状下自报身份**恒认不出**，PR 档三环 403
+     * （#3491）时这一格恒退 2、PR 永远绿不了。放宽正则去认它反而是错的 ——
+     * 那一行里 `\n` 与 `sha=` 的位置都不是回读格要的形状。 */
+    const old = `[ga-verdict] ${SHA_MINE.slice(0, 31)}\\npr=6365 sha=${SHA_MINE}`;
+    expect(identityFromStage({ json: { data: { content: [old] } } })).toEqual({
+      pr: "",
+      sha: "",
+    });
   });
 });

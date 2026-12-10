@@ -21,6 +21,7 @@ import { CODE } from "./ci-github-mirror-push.mjs";
 import {
   absentLines,
   notOursLines,
+  otherRunLines,
   ownerShaMissingLines,
   ownersDeniedLines,
   unrecognizedTerminalLines,
@@ -66,12 +67,15 @@ export function finishLine({ status, codeWithOwner, waited, prefix }) {
  * @param {{status: any, mergeSha: string, notOurs: boolean, ownerShaMissing: boolean,
  *   terminalUnknown: boolean, terminalUnreachable: boolean,
  *   ownerIdentifiedBySelfReport: boolean, notVerifiable: boolean,
- *   identityMark?: string}} io 读数与已折好的布尔
+ *   identityMark?: string, otherRun?: boolean}} io 读数与已折好的布尔
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
 export function finishHints(io) {
   const { status, mergeSha, notOurs, ownerShaMissing, terminalUnknown } = io;
   const { terminalUnreachable, ownerIdentifiedBySelfReport, notVerifiable } = io;
+  /* 「看见的那一笔已认出是别的跑的」（`otherRun`）优先于下面那两条「认不出」的指针：
+   * 认出来了就不该再念「认不出」（见 `otherRunLines` 那段注释）。 */
+  const { otherRun = false } = io;
   /* 「回调自报身份」那条出路这一跑走到了哪一步（ISSUE #6476）：上面那几档都会把
    * 「认回调自报的身份」印成可走的路，可它自己这一跑走没走通一个字都没念 ——
    * 三种成因（读权 403 / 应答没日志正文 / 日志里没那一行）的下一步完全不同。 */
@@ -86,7 +90,10 @@ export function finishHints(io) {
      * 因为「认不出」那句话在**认得出**的现场是错的。 */
     out.push(...ownerShaMissingLines(status, mergeSha));
   }
-  if (terminalUnknown) {
+  if (otherRun && !notOurs) {
+    out.push(...otherRunLines(status, mergeSha, status.others));
+  }
+  if (terminalUnknown && !otherRun) {
     /* 这一档此前只在预算到点那一行里被读成「还没判完」，而成因（本跑 sha 一个都没
      * 读到）一个字都没念 —— 读的人只会看见「state=error 却在等」（ISSUE #6477）。 */
     out.push(
@@ -99,7 +106,7 @@ export function finishHints(io) {
   /* 终态 + 结构性读不到（ISSUE #6477 复核那一跑）：成因与下一动作同 `absent` /
    * `denied` 那两档，只是这一支不要求「归属表全空」。认出来了只是缺一枚 sha 时，
    * 不许再念「认不出归属」（ISSUE #6472）：`cnb-mn8-1k9g13fft` 现场那一句是错的。 */
-  if (terminalUnreachable) {
+  if (terminalUnreachable && !otherRun) {
     out.push(
       ...(ownerIdentifiedBySelfReport
         ? ownerShaMissingLines(status, mergeSha)
@@ -110,7 +117,7 @@ export function finishHints(io) {
   }
   /* `terminalUnknown` / `terminalUnreachable` 与 `notVerifiable` 可能同时为真 ——
    * 上面那两档已经把「为什么收工」说全了，别再叠三行同义的下一动作。 */
-  if (notVerifiable && !terminalUnknown && !terminalUnreachable) {
+  if (notVerifiable && !terminalUnknown && !terminalUnreachable && !otherRun) {
     out.push(
       ...(ownerIdentifiedBySelfReport
         ? ownerShaMissingLines(status, mergeSha)
