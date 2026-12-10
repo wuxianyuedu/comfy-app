@@ -77,6 +77,15 @@ export const CALLBACK_STAGE_NAME = "GA 结论判定";
 const NON_TERMINAL_STATES = new Set(["", "pending", "running", "queued", "waiting"]);
 
 /**
+ * 平台真的报了终态的那几个词（ISSUE #6477 复核那一跑）。
+ *
+ * 与 {@link NON_TERMINAL_STATES} 刻意**不是**补集：前者是「还没轮到 / 在跑」的白名单，
+ * 后者只认这三个 —— 平台将来多出一个没人见过的状态词时，它既不算终态、也不进白名单，
+ * 回读格于是照旧等（证据不全不作恶），而不是凭空替它收工。
+ */
+const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
+
+/**
  * 是能按键取值的对象吗（不做类型断言）。
  *
  * @param {unknown} value 任意值
@@ -392,7 +401,7 @@ export function belongsToOtherRun(owner, run) {
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, unrecognizedTerminal: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -548,6 +557,17 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     !NON_TERMINAL_STATES.has(
       String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
     );
+  /* 本笔**是不是已经报出终态**（ISSUE #6477 复核那一跑）。与 {@link terminalish} 的差别：
+   * 后者是「不在非终态集合里」（空串 / `pending` / `running` / `queued` / `waiting`
+   * 之外都算），而现场那一跑把 `state=error` 的**终态**回调念成「未终态，继续等」——
+   * 收工判据全都没生效，70m 预算一眼一眼走满（`cnb-3jn-1k9fuqqso` · stage-0 · 2m27s 才是
+   * 上一版收工后的读数）。所以把「终态」这一枚独立交出去，由回读格自己拿它看「还值不值得等」：
+   * 回读格那一行的词表是 {@link TERMINAL_STATES}（`success` / `failure` / `error`），
+   * 与折码那一个出处同源 —— 这里只做**读数**，不改任何判决。 */
+  const latestState = String(
+    latest === undefined ? "" : (field(latest, "state") ?? field(latest, "status") ?? ""),
+  ).toLowerCase();
+  const terminal = TERMINAL_MARKERS.has(latestState);
   /* 本跑的预合并 sha 有没有读到（#6240 的三层来源：`--sha` / 平台注入 / 应答信封）。
    * 它是「认不出归属」那一档的前提之一：连「本跑是哪一笔」都还不知道时，判「认不出」
    * 等于拿缺席当结论（证据不全不作恶）。 */
@@ -567,11 +587,19 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * （`absent` / `denied`），这两种都不是「等一等就有」。
    *
    * 退码一个字不改：这一档仍是 `2`（没判过、fail-closed 拦合）。差别只在「不必把预算
-   * 花在一个已经落定、而我又认不出归属的读数上」，以及话术说得出成因。 */
+   * 花在一个已经落定、而我又认不出归属的读数上」，以及话术说得出成因。
+   *
+   * 三枚条件缺一不可（#6477 线上复核那一跑读出来的）：
+   *   · `latest` 在场、且**平台真的报了终态**（{@link TERMINAL_MARKERS}）；
+   *   · `ownerValue === ""` —— 归属读数没认出来；
+   *   · `owners.size === 0` —— 归属表**一笔都没认出**。表非空说明归属链答得出东西
+   *     （现场 `cnb-3jn-1k9fuqqso`：环 1 / 环 3 先认出了一笔），那时「认不出这一笔」
+   *     就只是这一笔的问题，收工会把一条**读得出来**的读数关在门外（下一眼可能就答了）。 */
   const unrecognizedTerminal =
-    latest !== undefined && ownerValue === "" && terminalish && !mineKnown;
+    latest !== undefined && ownerValue === "" && terminalish && !mineKnown && owners.size === 0;
   return {
     absent,
+    terminal,
     context: latest === undefined ? "" : String(field(latest, "context") ?? ""),
     denied,
     mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),

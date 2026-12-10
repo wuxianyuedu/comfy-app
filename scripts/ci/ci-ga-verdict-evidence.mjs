@@ -158,7 +158,15 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
     );
   }
   if (candidates === null) {
-    return unknown("构建列表取不到（平台没答 / 应答读不成构建列表）⇒ 无法判断派发发生没发生");
+    /* 平台答了、答的是 403（ISSUE #6477 复核那一跑）：PR 档令牌没有 `repo-cnb-history:r`
+     * （#3491），而这一枚在 PR 事件上**没有开关可改**（#3446）。它与「平台没答 /
+     * 应答读不成列表」在读数上此前共用一句，读者会去查端点与令牌 —— 那两条都不是病因。
+     * 判据一个字不改：仍是 `unknown`，照旧按预算等（取证只是增益，不能因为读不到就判红）。 */
+    return unknown(
+      readListDenied({ run: exec, pr, slug })
+        ? "构建列表被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`，不是平台没答）⇒ 无法判断派发发生没发生"
+        : "构建列表取不到（平台没答 / 应答读不成构建列表）⇒ 无法判断派发发生没发生",
+    );
   }
   if (candidates.length === 0) {
     return unknown("构建列表里没有本 PR 的 pull_request 构建 ⇒ 无法判断派发发生没发生");
@@ -192,6 +200,48 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
   return unknown(
     `本 PR 的 ${candidates.length} 跑里都读不到镜像格的正文读数 ⇒ 无法判断派发发生没发生`,
   );
+}
+
+/**
+ * 这一跳的「构建列表取不到」**是不是被读权挡回来的**（ISSUE #6477）。
+ *
+ * 与 {@link probeExecutorAbsent} 同一个位置、互补的一档：那一枚分的是「执行者不在场」，
+ * 这一枚分的是「执行者在、但读权不在」—— 前者要装工具，后者要换证据（或补那枚在 PR
+ * 事件上没有开关的读权，`#3446`）。两者在三态读数里都是 `unknown`、退码一个字不改。
+ *
+ * 判据是**一份应答**里有没有 403 形状，和 `ci-ga-verdict-status.mjs` 的 `isDenied()`
+ * 同一口径（那天那一条只服务归属链，本模块此前只探了 ENOENT 那一半）。
+ *
+ * @param {{run: (cmd: string, args: string[]) => any, slug: string, pr: number}} io 执行者与目标
+ * @returns {boolean} true ⇒ 平台用 403 回了这一跳
+ */
+function readListDenied({ run, slug, pr }) {
+  if (!slug || !Number.isInteger(pr) || pr <= 0) {
+    return false;
+  }
+  let res;
+  try {
+    res = run("cnb", [
+      "build",
+      "get-build-logs",
+      "--repo",
+      slug,
+      "--event",
+      "pull_request",
+      "--page",
+      "1",
+      "--page-size",
+      "1",
+      "-v",
+    ]);
+  } catch (error) {
+    /* 探测自己坏掉不构成结论：证据不全不作恶（与 `probeExecutorAbsent` 同一条）。 */
+    return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(String(error));
+  }
+  /* 只读两个键、不做类型断言：执行者回执是 `any`，断言会被 lint 判成不安全断言。 */
+  const stdout = res === null || typeof res !== "object" ? "" : String(res.stdout ?? "");
+  const stderr = res === null || typeof res !== "object" ? "" : String(res.stderr ?? "");
+  return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(`${stdout}\n${stderr}`);
 }
 
 /**

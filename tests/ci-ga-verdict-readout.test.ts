@@ -2020,7 +2020,10 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
     expect(text).toContain("exit 2");
     expect(text).toContain("没有 `cnb` CLI");
     expect(text).toContain("cnbcool/cnb-cli");
-    expect(text).toContain("预算走满");
+    /* 预算走不走满说清判据（#6477 复核：这两句此前自相矛盾 —— 终态说收工、话术说走满）。 */
+    expect(text).toContain("预算走不走满看本笔状态");
+    expect(text).toContain("一眼收工");
+    expect(text).toContain("未终态 ⇒ 照旧等满");
     /* 不许把「令牌 / 端点 / 读权」印成病因 —— 这一档三条都不是。 */
     expect(text).toContain("不是令牌");
   });
@@ -2272,5 +2275,148 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
     expect(text).toContain("三个来源全空");
     expect(text).toContain("没有 `cnb` CLI");
     expect(text).toContain("GA_CALLBACK_SHA");
+  });
+});
+
+describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核那一跑）", () => {
+  /* 现场（`cnb-3jn-1k9fuqqso` · stage-0「GA 回调结论回读」· 2m27s）逐行读数：
+   *
+   *   L15 [ga-readout] cnb/api_trigger_ga_verdict：state=pending（未终态，…），继续等
+   *   L17 [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 2m / 预算 70m）
+   *   L18 [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**
+   *   L20 [ga-readout] 归属链三环全被读权挡回来了（403）
+   *
+   * 两件事同批：①`state=error` 是**终态**，却念成「还没判完」；②归属表**非空**
+   * （归属链先认出了一笔），而收工口 `unverifiedUnreachable` / `unrecognizedTerminal`
+   * 都要求「归属表全空」⇒ 一条判据都没接上。判据一个字不改：退码仍是 2。
+   */
+  const MERGE_SHA = `9b3c7f21${"a".repeat(32)}`;
+  const sn = "cnb-3jn-1k9fuqqso";
+  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const statusOf = (state: string) => ({
+    context: CTX,
+    description: `${state} [2.4s]`,
+    state,
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+    updated_at: "2026-12-10T12:31:05Z",
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 403 那一形：平台答了，但 PR 档令牌没有 `repo-cnb-history:r`（#3491）。 */
+  const deniedExec = () => ({
+    error: null,
+    status: 1,
+    stderr: "status: 403 Forbidden: missing scope repo-cnb-history:r",
+    stdout: "",
+  });
+
+  it("`state=error` 是终态：读数自带 terminal，不被念成「还没判完」", () => {
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [statusOf("error")] },
+      { pr: "6466", sha: MERGE_SHA },
+      new Map(),
+      { payloadSha: MERGE_SHA },
+    );
+    expect(status.state).toBe("error");
+    expect(status.terminal).toBe(true);
+    /* pending 不是终态 —— 它该继续等，判据不拿「读不出来」替 GA 抢答。 */
+    expect(
+      readCallbackStatus(
+        { sha: MERGE_SHA, statuses: [statusOf("pending")] },
+        { pr: "6466", sha: MERGE_SHA },
+        new Map(),
+        { payloadSha: MERGE_SHA },
+      ).terminal,
+    ).toBe(false);
+  });
+
+  it("终态 + 403 ⇒ 收工，且终局那句念「已是终态」而不是「还没判完」", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ sha: MERGE_SHA, statuses: [statusOf("error")] })(url, init),
+      log: (line) => lines.push(line),
+      run: deniedExec,
+    });
+    expect(code).toBe(2);
+    const all = lines.join("\n");
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+    expect(all).toContain("已是终态");
+    expect(all).not.toContain("⇒ 还没判完");
+    /* 话术指向 403 那条走不通的路（自报身份 / `GA_CALLBACK_SHA`），不是「补读权」。 */
+    expect(all).toContain("403");
+  });
+
+  it("终态 + 归属表非空（认出了别的笔）⇒ 同样收工（收工口不挂在「表全空」上）", async () => {
+    /* 现场那一跑正是这一形：环 1 / 环 3 先认出了一笔 → `unverified` 与
+     * `unrecognizedTerminal` 都恒假 → 上一版的收工口一条都接不上。 */
+    const lines: string[] = [];
+    const ownerSn = "cnb-other-1k9fuu000";
+    const exec = (_cmd: string, args: string[]) => {
+      if (args[1] === "get-build-logs" && args.includes("--sn") && args.includes(ownerSn)) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: [{ sha: "f".repeat(40), sn: ownerSn, snList: [ownerSn] }],
+          }),
+        };
+      }
+      return deniedExec();
+    };
+    const code = await main({
+      argv: [
+        "--pr",
+        "6466",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--skip-evidence",
+        "--budget-ms",
+        "60000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({
+          sha: MERGE_SHA,
+          statuses: [
+            statusOf("error"),
+            {
+              context: `${STATUS_PREFIX}/pipeline-2(GA 判决回调（骨架·休眠）)`,
+              description: "error [2s]",
+              state: "error",
+              target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${ownerSn}#001`,
+              updated_at: "2026-12-10T12:31:00Z",
+            },
+          ],
+        })(url, init),
+      log: (line) => lines.push(line),
+      run: exec,
+    });
+    expect(code).toBe(2);
+    expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
+  });
+
+  it("取证：构建列表被 403 挡回来 ⇒ 不再念成「平台没答」", () => {
+    const evidence = readDispatchEvidence({ pr: 6466, run: deniedExec, slug: "moon-read/x" });
+    expect(evidence?.state).toBe("unknown");
+    expect(evidence?.note).toContain("403");
+    expect(evidence?.note).toContain("不是平台没答");
+    /* 退码一个字不改：取证只是增益，永远不改结论。 */
+    expect(evidence?.absent).toBeUndefined();
   });
 });
