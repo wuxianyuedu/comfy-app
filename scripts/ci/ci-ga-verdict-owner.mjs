@@ -132,6 +132,19 @@ export function identityOfCallbackLog(exec, slug, sn) {
 }
 
 /**
+ * 归属表的一项：那笔回调 build 自报 / 被平台记录下来的身份读数。
+ *
+ * `selfReported` 回答的是**这枚 sha 从哪来**（ISSUE #6473）：
+ *   · `false` —— 归属链（`get-build-logs` 一族）读回来的，与本跑预合并 sha 同源，
+ *     可以拿它做等号；
+ *   · `true` —— 回调 build **自己的日志**里那句 `callback sha=… pr=…`（ISSUE #6452），
+ *     那枚 sha 是合并态合成提交，与本跑预合并 sha 天然不同源 ⇒ 等号必然不等，
+ *     所以它只在「自报了本跑的 PR 号」时用来认亲，不用来判「别人的」。
+ *
+ * @typedef {{sha: string, title: string, eventUrl: string, pr: string, selfReported: boolean}} Owner
+ */
+
+/**
  * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。/**
  * 这条回调算不算**本跑自己的结论**（ISSUE #6240）。
  *
@@ -159,7 +172,8 @@ export function identityOfCallbackLog(exec, slug, sn) {
  * 日志页、不指向 PR；能带 PR 号的是 `title` / `eventUrl`，而这两枚在「平台没给」
  * 时是空的 —— 所以它只是**主证据**，缺席时要退回 sha 那一层，而不是判成「别人的」。
  *
- * @param {{sha?: string, pr?: string, title?: string, eventUrl?: string}} owner 这条 status 对应的回调 build 归属读数
+ * @param {{sha?: string, pr?: string, title?: string, eventUrl?: string, selfReported?: boolean}} owner 这条 status 对应的回调 build 归属读数
+ *   （`selfReported: true` 表示 `sha` / `pr` 来自**回调自报**而不是归属链，见第二层那一段）
  * @param {{sha?: string, headSha?: string, pr?: string}} run 本跑读数：预合并 sha、本分支头 sha、本 PR 号
  * @returns {boolean} true ⇒ 与本跑无关，不入账
  */
@@ -179,8 +193,23 @@ export function belongsToOtherRun(owner, run) {
   if (pr !== "" && claimed !== "") {
     return claimed !== pr;
   }
-  /* 第二层：没自报 PR 号，才退回 sha 比对。`headSha` 是「本分支头」—— 合并态 shai
-   * 对应 `Merged <head> into <base>` 里的 head，回调 build 绑的往往正是它。 */
+  /* 第二层：没自报 PR 号，才退回 sha 比对。`headSha` 是「本分支头」—— 合并态 sha
+   * 对应 `Merged <head> into <base>` 里的 head，回调 build 绑的往往正是它。
+   *
+   * 但这一层只对**归属链读回来的** sha 成立：`readCallbackOwners()` 那三环是按构建号 /
+   * 事件 / 本跑预合并 sha 查的，查出来的 sha 与 status 项是同一个来源，拿它比才有意义。
+   * 而**回调自报的那个 sha**（`identityOfCallbackLog()` 从 build 日志里读的
+   * `callback sha=…`）本来就是合并态合成提交 —— 它与本跑预合并 sha 天然不同源
+   * （ISSUE #6442 的整段缘起），拿它做等号等于把**本跑自己那一笔恒定判成别人的**
+   * （ISSUE #6473 现场：`绑 sha=(未标) · 本跑 sha=954cc50e`，于是本跑那笔 `state=error`
+   * 的回调被挤进 `others`，日志念「认不出归属」而 `attributionLines` 同时念「(未标)」）。
+   *
+   * 所以自报 sha 只在「它证明得了自己不是本跑的」那一侧生效：自报 PR 号读过、而它就是
+   * 本跑号时入账（第一层已经处理），读不出 PR 号时**不作恶**（退回第三层，照旧入账）。
+   * `owner.selfReported` 就是那枚读数（`owner.sha` 的来源是不是回调自报）。 */
+  if (owner?.selfReported === true) {
+    return false;
+  }
   const theirs = norm(owner?.sha);
   const mine = [norm(run?.sha), norm(run?.headSha)].filter((v) => v !== "");
   if (theirs === "" || mine.length === 0) {
@@ -197,19 +226,23 @@ export function belongsToOtherRun(owner, run) {
  * 现在表里能放整条记录（`{sha, title, eventUrl}`），判据才拿得到「这笔自报了哪张
  * PR」这条正向证据。老的 `sn → "sha"` 形态逐字兼容（折成只有 sha 一项）。
  *
+ * 这一份读数**来自归属链**（平台构建列表 / 定向查），所以 `sha` 与本跑同源、可以拿它
+ * 做等号 —— `selfReported` 恒 `false`，与回调日志那一份（`selfReported: true`）
+ * 区分开（ISSUE #6473）。
+ *
  * @param {unknown} value 表里那一项：字符串（老形态）或记录
- * @returns {{sha: string, title: string, eventUrl: string, pr: string}} 归一化后的归属读数
+ * @returns {Owner} 归一化后的归属读数
  */
 export function ownerOf(value) {
   if (typeof value === "string") {
-    return { sha: value, title: "", eventUrl: "", pr: "" };
+    return { sha: value, title: "", eventUrl: "", pr: "", selfReported: false };
   }
   const owner = {
     sha: String(field(value, "sha") ?? "").trim(),
     title: String(field(value, "title") ?? "").trim(),
     eventUrl: String(field(value, "eventUrl") ?? "").trim(),
   };
-  return { ...owner, pr: prOfBuild(owner) };
+  return { ...owner, pr: prOfBuild(owner), selfReported: false };
 }
 
 /**

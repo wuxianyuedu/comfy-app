@@ -28,3 +28,11 @@
      （`readListDenied()`，与归属链 `isDenied()` 同一口径），念「被读权挡回来了」而不是
      「平台没答」—— 前者要换证据，后者才是查端点。`absentLines()` 末尾那句「照旧把预算
      走满」改成与行为一致的判据说明（这两句此前自相矛盾）。
+- **认得出回调 build 的构建号就把那条命令念出来**（同一跑的第二处）：现场日志里
+  `回调 build=cnb-0bq-1k9g0au6l` 与下一段「可走的两条：① 读它自己日志里那句
+  `callback sha=… pr=…`」并排出现 —— 那两条路**都要先知道这串号**，而它早就在手上。
+  现在 `absentLines()` / `ownersDeniedLines()` 把它念出来并给出可粘贴的
+  `cnb build get-build-stage --sn … --pipelineId <sn>-001 -v`；`status.sn` 认不出时
+  退回新增的 `callbackSnOf()`（`snOfTargetUrl` 那一份实现 + 归属表那层筛），
+  认不出就**不写**那条命令（不印一个空号）。搬进 `ci-ga-verdict-probe.mjs` 是为了
+  不把 `ci-ga-verdict-status.mjs` 推过 R5 的 900 行硬闸（941 → 889）。

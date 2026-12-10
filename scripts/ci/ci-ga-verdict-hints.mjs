@@ -150,13 +150,33 @@ export function ownersDeniedLines(status, mergeSha) {
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
     "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
-    "  可走的两条：① 回读侧认回调自报的身份（它自己日志里那句 `callback sha=… pr=…`，",
-    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）；",
-    "  ② 派发侧把预合并 sha 直接送进 `env`",
-    "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
-    "  在自报身份到位之前，这一格**不再把预算走满**当它不是「还没判完」时（ISSUE #6477）：",
-    "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了。",
+    /* 构建号已经在手上就念出来（ISSUE #6477 复核第二跑）：下面那几条可走的路都要先
+     * 认出回调 build 是哪一笔、再读它的日志 —— 而那串号本格早就读到了。 */
+    ...(buildNo(status)
+      ? [`[ga-readout]   本跑那一笔的构建号已在手上：\`${buildNo(status)}\``]
+      : []),
+    "  那条走得通的路（回读侧认回调自报的身份：它自己日志里那句 `callback sha=… pr=…`，",
+    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）**这一跑也没认出",
+    "  这一笔** —— 它读到了 sha 却没有 `pr=`，于是归属判据只剩「sha 等不等」这一端，而自报的",
+    "  sha 是合并态合成提交、与本跑预合并 sha 天然不同源（ISSUE #6473）。",
+    "  剩下的一条：派发侧把预合并 sha 直接送进 `env`",
+    "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`），回读侧按它定向枚举。",
+    "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了（ISSUE #6477）。",
   ];
+}
+
+/**
+ * 本跑那一笔回调 build 的构建号（ISSUE #6477 复核第二跑）。
+ *
+ * 两处来源都认：`status.callbackSn`（`readCallbackStatus` 折好的那一枚，`target_url`
+ * 缺席时它会退回 `callbackSnOf()`）、以及老的 `status.sn`（只认 `target_url`）。
+ * 空串就是认不出 —— 调用方据此**不写**那条 `get-build-stage` 命令（不印一个空号）。
+ *
+ * @param {{callbackSn?: string, sn?: string}} status 本族读数
+ * @returns {string} 构建号；认不出时空串
+ */
+export function buildNo(status) {
+  return String(status?.callbackSn ?? "").trim() || String(status?.sn ?? "").trim();
 }
 
 /**
@@ -176,13 +196,25 @@ export function ownersDeniedLines(status, mergeSha) {
 export function absentLines(status, mergeSha) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
+  const sn = buildNo(status);
   return [
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
-    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+    `[ga-readout]   回调 build=${sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
     "  也不是读权：归属链与开跑前取证都经 `makeRunner()` 在 PATH 上找 `cnb`，找不到就一条请求",
     "  都发不出去。这一档此前与「平台没答」共用一句读数，读者会被指去查错的方向。",
+    /* 构建号已经在手上时把它念出来（ISSUE #6477 复核第二跑）：现场那一跑的两条可走路线
+     * 都要「先认出回调 build 是哪一笔、再读它的日志」—— 而那串号本格早就读到了，
+     * 让读者自己去翻 status 是白付一次成本。认不出（`target_url` 缺席）就不写这行。 */
+    ...(sn
+      ? [
+          `[ga-readout]   回调 build 的构建号已在手上：\`${sn}\` —— 装上 \`cnb\` 之后，`,
+          `  \`cnb build get-build-stage --sn ${sn} --pipelineId ${sn}-001 --stageId stage-0 -v\``,
+          "  读得到它自己日志里那句 `[ga-verdict] callback sha=… pr=…`（`repo-cnb-trigger:r`，",
+          "  PR 档就有），归属链断掉时那条路走得通。",
+        ]
+      : []),
     "  下一动作：让本格的容器/节点上真的有 `cnb`（平台池那几条流水线吃的是",
     "  `.cnb/ci-image/Dockerfile`，那里已经装过：`npm install -g @cnbcool/cnb-cli`）。",
     "  装好之前退码仍是 2（fail-closed 拦合）；预算走不走满看本笔状态（ISSUE #6477）：",
