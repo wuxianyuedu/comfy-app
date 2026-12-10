@@ -203,6 +203,7 @@ describe("② 两份 oxlint 配置的清单逐字一致", () => {
       ["boundaries", "eslint-plugin-boundaries"],
       ["eslint-js", "oxlint-plugin-eslint"],
       ["nextjs-js", "@next/eslint-plugin-next"],
+      ["react-doctor", "oxlint-plugin-react-doctor"],
       ["react-js", "eslint-plugin-react"],
       ["unused-imports", "eslint-plugin-unused-imports"],
     ]);
@@ -230,5 +231,76 @@ describe("② 两份 oxlint 配置的清单逐字一致", () => {
     const expectedVersion = packageReactVersion();
     expect(PARITY.settings?.react?.version).toBe(expectedVersion);
     expect(RULER.settings?.react?.version).toBe(expectedVersion);
+  });
+});
+
+/* ── ③ react-doctor 零命中批真的会响（ISSUE #6444 插件面）──────────────────
+ *
+ * 这一族与前两条同形风险：`jsPlugins` 里有别名、`rules` 里写着规则名，都可能只是
+ * 「配置里写了、闸不响」（#2777 的 72 条静默失效就是这么发现的）。所以同样走真 CLI：
+ * 一条违规样本 + 一条合规样本，断言命中集合与插件原文**逐字一致**。
+ *
+ * 只挑其中一条做代表：74 条规则逐条造样本是另一件事，这里要证的是「插件挂上了、
+ * 规则在判决面里、真诊断能冒出来」这三点；规则清单本身由
+ * `scripts/lib/oxlint-full-ruleset-batch.mjs` 与台账读数守。 */
+describe("③ react-doctor 零命中批真的会响（#6444 插件面）", () => {
+  const RULE = "react-doctor/html-no-nested-form";
+  const SRC_GLOB = "src/**/*.{ts,tsx,js,jsx,mjs,cjs}";
+  /** 插件原文（升级 `oxlint-plugin-react-doctor` 时若改文案，这里会红）。 */
+  const MESSAGE =
+    "This form is nested inside another form, which is invalid HTML and can make controls submit through the wrong form. Separate the forms.";
+
+  it("判决面按 src 面引着这批，正/负样本按插件原文命中", () => {
+    /* 判决面真的引着这批：有一块 override 的 rules 里带着 react-doctor 的规则名，
+     * 且文件面是 `src/**`（成本读数见 `scripts/lib/oxlint-full-ruleset-batch.mjs`
+     * 里 `fullRulesetOverrides` 的注释）。 */
+    const doctorBlock = (PARITY.overrides ?? []).find((one) =>
+      Object.keys(one.rules ?? {}).includes(RULE),
+    );
+    if (doctorBlock === undefined) throw new Error(`判决面里没有一块 override 带 ${RULE}`);
+    expect(filesOf(doctorBlock)).toEqual([SRC_GLOB]);
+    expect(doctorBlock.rules?.[RULE]).toBe("warn");
+
+    const dir = mkdtempSync(path.join(tmpdir(), "react-doctor-probe-"));
+    const probeConfig = probeConfigPath("react-doctor-probe.config.mjs");
+    try {
+      writeProbeConfig(
+        probeConfig,
+        `// 本文件由 tests/oxlint-jsplugin-rules.test.ts 每次运行现生成，勿手改。
+export default {
+  categories: {
+    correctness: "off",
+    suspicious: "off",
+    perf: "off",
+    style: "off",
+    restriction: "off",
+    nursery: "off",
+    pedantic: "off",
+  },
+  jsPlugins: [{ name: "react-doctor", specifier: "oxlint-plugin-react-doctor" }],
+  rules: { ${JSON.stringify(RULE)}: "error" },
+};
+`,
+      );
+      const samples: Record<string, string> = {
+        "nested-form.tsx":
+          'export const Bad = () => (\n  <form>\n    <form>\n      <input name="a" />\n    </form>\n  </form>\n);\n',
+        "clean-form.tsx":
+          'export const Good = () => (\n  <form>\n    <input name="a" />\n  </form>\n);\n',
+      };
+      const fixtures: Array<string> = [];
+      for (const [name, code] of Object.entries(samples)) {
+        const file = path.join(dir, name);
+        writeFileSync(file, code, "utf8");
+        fixtures.push(file);
+      }
+
+      const got = runProbe(probeConfig, fixtures);
+      expect(got.get("nested-form.tsx")).toEqual([MESSAGE]);
+      expect(got.get("clean-form.tsx")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(probeConfig, { force: true });
+    }
   });
 });
