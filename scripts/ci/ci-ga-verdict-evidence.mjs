@@ -163,10 +163,17 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
      * 读不成列表 —— PR 事件注入的 `CNB_TOKEN` 缺 `repo-cnb-history:r`（#3491），平台回
      * 403 / 空体，`cnbJson()` 一律折成 `null`。所以话术不许只写「平台没答」：它把读者
      * 指向「平台挂了」，而真正的下一动作是「换一条不依赖构建历史读权的证据」。
-     * 「执行者不在场」（`ABSENT`）是另一支、已在上面分开。 */
+     * 「执行者不在场」（`ABSENT`）是另一支、已在上面分开。
+     *
+     * 再补一次**定向探针**（ISSUE #6477 复核那一跑）：上面那段是把「令牌缺枚读权」
+     * 当成这一形的成因陈述，而不是**读数**。`readListDenied()` 真去看一眼应答里有没有
+     * 403 形状，于是「被读权挡回来」与「平台没答 / 应答坏掉」在同一格日志里分得开。
+     * 判据一个字不改：仍是 `unknown`，照旧按预算等（取证只是增益，读不到不许判红）。 */
     return unknown(
-      "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，" +
-        "见 #3491）⇒ 无法判断派发发生没发生",
+      readListDenied({ run: exec, pr, slug })
+        ? "构建列表被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`）⇒ 无法判断派发发生没发生"
+        : "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，" +
+            "见 #3491）⇒ 无法判断派发发生没发生",
     );
   }
   if (candidates.length === 0) {
@@ -201,6 +208,48 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
   return unknown(
     `本 PR 的 ${candidates.length} 跑里都读不到镜像格的正文读数 ⇒ 无法判断派发发生没发生`,
   );
+}
+
+/**
+ * 这一跳的「构建列表取不到」**是不是被读权挡回来的**（ISSUE #6477）。
+ *
+ * 与 {@link probeExecutorAbsent} 同一个位置、互补的一档：那一枚分的是「执行者不在场」，
+ * 这一枚分的是「执行者在、但读权不在」—— 前者要装工具，后者要换证据（或补那枚在 PR
+ * 事件上没有开关的读权，`#3446`）。两者在三态读数里都是 `unknown`、退码一个字不改。
+ *
+ * 判据是**一份应答**里有没有 403 形状，和 `ci-ga-verdict-status.mjs` 的 `isDenied()`
+ * 同一口径（那天那一条只服务归属链，本模块此前只探了 ENOENT 那一半）。
+ *
+ * @param {{run: (cmd: string, args: string[]) => any, slug: string, pr: number}} io 执行者与目标
+ * @returns {boolean} true ⇒ 平台用 403 回了这一跳
+ */
+function readListDenied({ run, slug, pr }) {
+  if (!slug || !Number.isInteger(pr) || pr <= 0) {
+    return false;
+  }
+  let res;
+  try {
+    res = run("cnb", [
+      "build",
+      "get-build-logs",
+      "--repo",
+      slug,
+      "--event",
+      "pull_request",
+      "--page",
+      "1",
+      "--page-size",
+      "1",
+      "-v",
+    ]);
+  } catch (error) {
+    /* 探测自己坏掉不构成结论：证据不全不作恶（与 `probeExecutorAbsent` 同一条）。 */
+    return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(String(error));
+  }
+  /* 只读两个键、不做类型断言：执行者回执是 `any`，断言会被 lint 判成不安全断言。 */
+  const stdout = res === null || typeof res !== "object" ? "" : String(res.stdout ?? "");
+  const stderr = res === null || typeof res !== "object" ? "" : String(res.stderr ?? "");
+  return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(`${stdout}\n${stderr}`);
 }
 
 /**

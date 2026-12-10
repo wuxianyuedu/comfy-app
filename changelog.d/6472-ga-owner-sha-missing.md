@@ -29,3 +29,12 @@
 
   回归见 `tests/ci-ga-verdict-readout.test.ts` 的 `ISSUE #6472` 那一组（正控：认得出缺
   sha ⇒ `2` 且念对成因；负控：表里没有这一笔 ⇒ 照旧「认不出」；未终态两档都不成立）。
+
+## Changed
+
+- 同批按 R5（`check-infra-file-size.cjs` 的 900 行硬闸，无基线可登记）把
+  `scripts/ci/ci-ga-verdict-status.mjs` 那一刀拆开：取值与认号原语（`field` /
+  `pipelineIdOf` / `snOfTargetUrl` / `STATUS_PREFIX`）搬进 `ci-ga-verdict-ids.mjs`，
+  「这一笔是谁的」那几层判据（`ownerOf` / `prOfBuild` / `belongsToOtherRun` /
+  `callbackStageId` / `identityOfCallbackLog` / `CALLBACK_STAGE_NAME`）搬进
+  `ci-ga-verdict-owner.mjs`。两份都从原入口原样再导出，既有 import 逐字不变。

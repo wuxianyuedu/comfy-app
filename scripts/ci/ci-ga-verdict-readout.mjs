@@ -690,6 +690,28 @@ export async function main(io = {}) {
     /** 终态 + 归属链结构性读不到 ⇒ 再等也等不到新读数（`unverified` 那一支的收工口）。 */
     const unverifiedUnreachable =
       notVerifiable && (status.absent === true || status.denied === true);
+    /* 本笔**已经报出终态**（ISSUE #6477 的收工口）。
+     *
+     * 收工依据只有一句：**再等下去不会有新读数**。平台已经对这一笔报了终态，
+     * status 不会因为多等 70m 而改变 —— 变的只可能是归属读数，而归属读数在两种
+     * **结构性**缺席下永远到不了：
+     *   · `absent`（`cnb` 不在 PATH）—— 这一格一条请求都发不出去；
+     *   · `denied`（403）—— PR 档令牌没有 `repo-cnb-history:r`（#3491），也没有开关可改
+     *     （#3446）。
+     * 其余缺席（问过、平台没给出记录）不在这一档：下一眼可能就答了，照旧等满预算。
+     *
+     * 现场（`cnb-3jn-1k9fuqqso` · stage-0 · 这一格的日志）把两件事读成了矛盾：
+     * 终局那一行念的是 `state=error ⇒ 还没判完`，而每一眼都念「已等 Nm / 预算 70m，
+     * 继续等」。上一版只修了「认不出归属」那一支（`unverified`），而这一跑的
+     * `unverified` 是假的（`owners` 非空）⇒ `unverifiedUnreachable` 也不成立
+     * ⇒ **一条判据都没接上**，直到预算见底。
+     * 所以这一档**不挂在 `unverified` 上**：它只问「本笔终态了吗」+「归属还读得出来吗」，
+     * 与 `unverified` / `unrecognizedTerminal` 那两条（都要求「归属表是全空的」）互补。 */
+    const terminalUnreachable =
+      status.present &&
+      status.terminal === true &&
+      code === CODE.NO_FACT &&
+      (status.absent === true || status.denied === true);
     /* 「本笔已是终态、而我不认识它」也是**提前收工**那一支（ISSUE #6477）：
      * 现场（PR #6466 · `cnb-tvv-1k9fpk6im`）本跑 sha 三个来源全空 ⇒ `unverified` 恒假
      * ⇒ 这笔 `state=error` 的终态回调既折不成红也收不了工，70m 预算被一眼一眼走满。
@@ -719,6 +741,7 @@ export async function main(io = {}) {
       notOurs ||
       deniedEarly ||
       terminalUnknown ||
+      terminalUnreachable ||
       ownerShaMissing ||
       unverifiedUnreachable ||
       codeWithOwner !== CODE.NO_FACT ||
@@ -728,8 +751,23 @@ export async function main(io = {}) {
        * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
        * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
+      /* 这一行说的是「**这一笔**状态是什么、我据此判了什么」（ISSUE #6461 复核 / #6477）：
+       * `state=error` 明明是终态，旧话术却一律写「还没判完（已等 2m / 预算 70m）」——
+       * 读者看到「红了还在等」只会以为是循环没退出。真正没判的是**归属**（`2` 那一档
+       * 走 `unrecognizedTerminalLines` / `absentLines` / `ownersDeniedLines` 说清了），
+       * 状态本身是判得出的。所以终态那一档单独说「这一笔没有可用判决」，而**没报终态**
+       * 的才说「还没判完」—— 两者的下一步不同：前者收工，后者继续等。
+       * 判据一个字没松：退码仍走 `2` 那个出口。 */
       const line = status.present
-        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${codeWithOwner === CODE.OK ? "绿" : codeWithOwner === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
+        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${
+            codeWithOwner === CODE.OK
+              ? "绿"
+              : codeWithOwner === CODE.FAIL
+                ? "红"
+                : status.terminal === true
+                  ? `这一笔没有可用判决（已是终态，${waited}）`
+                  : `这一笔没有可用判决（${waited}）`
+          }`
         : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
       if (codeWithOwner === CODE.NO_FACT || notOurs) {
         /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
@@ -763,7 +801,17 @@ export async function main(io = {}) {
            * 由信封救回 ⇒ `unverified` 成立，而它读不出来的成因是缺席 / 403）——
            * 上面那一档已经把「为什么收工」说全了，别再叠三行同义的下一动作
            * （ISSUE #6477：同时打两段会让「该装工具」与「该补读权」并列，读者二选一）。 */
-          if (notVerifiable && !terminalUnknown) {
+          /* 终态 + 结构性读不到（ISSUE #6477 复核那一跑）：成因与下一动作同 `absent` /
+           * `denied` 那两档，只是这一支不要求「归属表全空」—— 表里认出了别的笔，
+           * 说明归属链**跑得通**，而挡住本笔那一份的是执行者或读权。 */
+          if (terminalUnreachable) {
+            for (const hint of status.absent
+              ? absentLines(status, mergeSha)
+              : ownersDeniedLines(status, mergeSha)) {
+              log(hint);
+            }
+          }
+          if (notVerifiable && !terminalUnknown && !terminalUnreachable) {
             /* 三种缺席的下一动作各不相同，所以逐条分开念（ISSUE #6452 / #6461）：
              *   · `absent` —— 这一格根本没有 `cnb`，把工具装上；
              *   · `denied` —— 有 `cnb` 但没读权，走回调自报身份那条路；

@@ -1,0 +1,30 @@
+## Fixed
+
+- **终态读数不许被念成「还没判完」，且收工口不挂在「归属表全空」上**（ISSUE #6477
+  线上复核那一跑）：`cnb-3jn-1k9fuqqso` · stage-0「GA 回调结论回读」逐行读数里，
+  同一跑同时出现两句互相打架的话 ——
+
+  ```
+  L17 [ga-readout] cnb/api_trigger_ga_verdict：state=error ⇒ 还没判完（已等 2m / 预算 70m）
+  L18 [ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**
+  L20 [ga-readout] 归属链三环全被读权挡回来了（403）
+  ```
+
+  `state=error` 是**终态**，却念成「还没判完」；而上一版那两条收工口
+  （`unverifiedUnreachable` / `unrecognizedTerminal`）都要求「归属表全空」—— 现场那张表
+  **非空**（环 1 / 环 3 先认出了一笔），于是判据一条都没接上，预算照旧走满。
+
+  同批四处，判据一个字没松（退码仍是 `2`，fail-closed 拦合）：
+
+  ① **读数自带终态**：`readCallbackStatus()` 新增 `terminal`（词表 `success` /
+     `failure` / `error`，与折码那一个出处同源），回读格不再拿「未终态」那行去套一个
+     已经落定的读数。
+  ② **收工口互补**：新增 `terminalUnreachable`（本笔终态 + `code === NO_FACT` +
+     `absent` / `denied`），**不要求归属表全空** —— 表非空只说明归属链跑得通，挡住本笔
+     那一份的是执行者或读权，那条链下一眼也不会答。`pending` 那档一字未改。
+  ③ **收窄上一版那一档**：`unrecognizedTerminal` 补上 `owners.size === 0`，与 ② 互补而
+     不重叠（表里认出了别的笔时不该按「认不出」收工）。
+  ④ **取证也分开念**：`readDispatchEvidence()` 在列表取不到时再探一次 403
+     （`readListDenied()`，与归属链 `isDenied()` 同一口径），念「被读权挡回来了」而不是
+     「平台没答」—— 前者要换证据，后者才是查端点。`absentLines()` 末尾那句「照旧把预算
+     走满」改成与行为一致的判据说明（这两句此前自相矛盾）。
