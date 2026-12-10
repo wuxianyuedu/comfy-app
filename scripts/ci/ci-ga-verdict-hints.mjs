@@ -150,12 +150,13 @@ export function ownersDeniedLines(status, mergeSha) {
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
     "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
-    "  可走的两条：① 回读侧认回调自报的身份（它自己日志里那句 `callback sha=… pr=…`，",
-    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）；",
-    "  ② 派发侧把预合并 sha 直接送进 `env`",
-    "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
-    "  在自报身份到位之前，这一格**不再把预算走满**当它不是「还没判完」时（ISSUE #6477）：",
-    "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了。",
+    "  那条走得通的路（回读侧认回调自报的身份：它自己日志里那句 `callback sha=… pr=…`，",
+    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）**这一跑也没认出",
+    "  这一笔** —— 它读到了 sha 却没有 `pr=`，于是归属判据只剩「sha 等不等」这一端，而自报的",
+    "  sha 是合并态合成提交、与本跑预合并 sha 天然不同源（ISSUE #6473）。",
+    "  剩下的一条：派发侧把预合并 sha 直接送进 `env`",
+    "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`），回读侧按它定向枚举。",
+    "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了（ISSUE #6477）。",
   ];
 }
 

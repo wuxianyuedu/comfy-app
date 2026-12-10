@@ -581,8 +581,12 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
       sns: [snOf(1)],
     });
     /* 表里那一项是整条归属读数（ISSUE #6442）：sha 之外还要 `title` / `eventUrl`
-     * 里的 PR 号 —— 判「这笔是不是本跑的」靠的正是它。 */
-    expect([...owners]).toEqual([[snOf(1), { eventUrl: "", pr: "", sha: MERGE_SHA, title: "" }]]);
+     * 里的 PR 号 —— 判「这笔是不是本跑的」靠的正是它。`selfReported: false` 是
+     * ISSUE #6473 加的：这一份来自归属链（与本跑 sha 同源，可以拿它做等号），
+     * 与回调日志那一份区分开。 */
+    expect([...owners]).toEqual([
+      [snOf(1), { eventUrl: "", pr: "", selfReported: false, sha: MERGE_SHA, title: "" }],
+    ]);
     expect(
       readCallbackOwners({
         run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
@@ -647,7 +651,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     const boom = () => {
       throw new Error("platform flake");
     };
-    const nothing = { eventUrl: "", pr: "", sha: "", title: "" };
+    const nothing = { eventUrl: "", pr: "", selfReported: false, sha: "", title: "" };
     expect(readOneCallbackBuild(boom, "moon-read/comfy-app-t3", snOf(1))).toEqual(nothing);
     /* 没答（status≠0 / 没有 JSON）与空构建号都回空读数，且空号一个请求都不发。 */
     expect(
@@ -1766,6 +1770,48 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(status.present).toBe(false);
     expect(status.others).toHaveLength(1);
     expect(status.others[0]?.pr).toBe("6432");
+    expect(verdictFromStatus(status)).toBe(2);
+  });
+
+  /* ISSUE #6473 现场（PR #6466 · build `cnb-l16-1k9g074ha`）：三环 403 ⇒ 只有回调自报那一条
+   * 路走得通，而它**读到了 sha、没读到 `pr=`**。旧判据于是退回「sha 等不等」，而自报的 sha
+   * 是合并态合成提交（与本跑预合并 sha 天然不同源）⇒ 本跑自己那笔 `state=error` 的回调被
+   * 挤进 `others`，日志念「认不出归属」，同一进程下一行 `attributionLines` 又念「(未标)」。
+   *
+   * 判据改法：自报那一份 sha **不参与**「是不是别人的」的等号（它本来就不该参与），
+   * 只有归属链读回来的同源 sha 才拿它比 —— 读不出 PR 号时退回「证据缺席不作恶」。 */
+  it("自报身份只读到 sha、没读到 pr ⇒ 不得判成「别人的」（#6473 现场）", () => {
+    const MERGED = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [described("error")] },
+      { pr: "6432", sha: MERGE_SHA },
+      new Map(),
+      {
+        /* 现场形态：日志那一句只认出了 sha，`pr=` 那半段没读出来。 */
+        identityOf: () => ({ pr: "", sha: MERGED }),
+        ownersRead: true,
+        payloadSha: MERGE_SHA,
+      },
+    );
+    expect(status.others).toHaveLength(0);
+    expect(status.present).toBe(true);
+    expect(status.unverified).toBe(false);
+    expect(verdictFromStatus(status)).toBe(1);
+    /* 读数自洽：同一笔在身份那一行也得念得出它是本跑的。 */
+    expect(attributionLines(status, MERGE_SHA, "6432").join("\n")).not.toContain("不是本跑");
+  });
+
+  it("归属链读回来的 sha 仍按等号判：别人的 sha 不入账（#6442 那一档不许退回去）", () => {
+    const OTHER = `2c0ffee0${"b".repeat(32)}`;
+    const status = readCallbackStatus(
+      { sha: MERGE_SHA, statuses: [described("failure")] },
+      { pr: "6432", sha: MERGE_SHA },
+      new Map([[sn, { eventUrl: "", sha: OTHER, title: "fix(ci): x" }]]),
+      { ownersRead: true, payloadSha: MERGE_SHA },
+    );
+    expect(status.present).toBe(false);
+    expect(status.others).toHaveLength(1);
+    expect(status.others[0]?.sha).toBe(OTHER);
     expect(verdictFromStatus(status)).toBe(2);
   });
 

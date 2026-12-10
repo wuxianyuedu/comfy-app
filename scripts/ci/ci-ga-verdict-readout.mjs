@@ -70,6 +70,10 @@ import process from "node:process";
 
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
+/* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
+ * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
+ * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
+import { attributionLines } from "./ci-ga-verdict-attribution.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
   ABSENT_MARK,
@@ -121,6 +125,8 @@ export {
   unrecognizedTerminalLines,
   unverifiedLines,
 } from "./ci-ga-verdict-hints.mjs";
+
+export { attributionLines } from "./ci-ga-verdict-attribution.mjs";
 
 /** 单次读数请求的墙钟预算（#4446）：无 `signal` 的 fetch 在对端不回话时会挂到
  *  undici 的默认超时；与同族请求层（`ci-github-verdict-request.mjs` 的 30s 档）
@@ -281,61 +287,6 @@ export function verdictFromStatus(status) {
     return CODE.FAIL;
   }
   return CODE.NO_FACT;
-}
-
-/**
- * 本条读数**归属于谁**（ISSUE #6369）：判红 / 判绿那一行后面补的身份读数。
- *
- * 这一格的读数此前只有一句 `state=failure ⇒ 红`：红的时候读者拿不到「这条 status
- * 属于哪笔回调、绑的是哪个 sha、什么时候写的」—— 于是 #6365 现场只能翻另一张单子的
- * 日志才知道「那是 #6367 的 failure」。而这三件读数**本来就在手上**：`context` 与
- * `updated_at` 是 status 项自带的，`target_url` 的那串 sn 还能回查到它绑的 sha
- * （{@link readCallbackOwners} 已经查过一轮）。
- *
- * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
- *
- * @param {{context?: string, sn?: string, sha?: string, pr?: string, updatedAt?: string, mergeSha?: string}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @param {string} [myPr] 本 PR 号（ISSUE #6442：自报 PR 号才是主证据，缺省时退回只看 sha）
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
- */
-export function attributionLines(status, mergeSha, myPr = "") {
-  const sn = String(status?.sn ?? "");
-  const sha = String(status?.sha ?? "");
-  const context = String(status?.context ?? "");
-  const shownPr = String(status?.pr ?? "");
-  const pr = String(myPr ?? "").trim();
-  const updatedAt = String(status?.updatedAt ?? "");
-  if (sn === "" && sha === "" && context === "") {
-    return [];
-  }
-  /* 本跑的预合并 sha：显式传的是第一来源，`status` 自己带着的那一份（`readCallbackStatus`
-   * 从应答信封 / 按本跑 sha 枚举里读回来的）是第二来源 —— ISSUE #6437 现场这一格
-   * 在 `--sha` 与平台注入都缺席时，只有 status 上那一份取得到；不认它就会把一条
-   * 认得出是本跑的读数念成「归属不可判」。 */
-  const mine = String(mergeSha || status?.mergeSha || "")
-    .trim()
-    .toLowerCase();
-  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
-  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  /* 归属结论与 `belongsToOtherRun` **同一判据、同一顺序**（ISSUE #6442）：先看自报的
-   * PR 号，再退回 sha。两处各判一份正是 #6442 记的那个「一处折 2、另一处说缺 sha
-   * 读数」的自相矛盾 —— 这里是它的人读面，判据只能有一个出处。 */
-  const relation =
-    pr !== "" && shownPr !== ""
-      ? shownPr === pr
-        ? "本跑"
-        : `**不是本跑**（自报 PR #${shownPr}）`
-      : sha === "" || mine === ""
-        ? "(归属不可判：缺 sha 读数)"
-        : sha.toLowerCase() === mine
-          ? "本跑"
-          : "**不是本跑**";
-  return [
-    `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
-      `绑 sha=${short(sha)}${shownPr ? ` · 自报 PR #${shownPr}` : ""}` +
-      `${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
-  ];
 }
 
 /**
