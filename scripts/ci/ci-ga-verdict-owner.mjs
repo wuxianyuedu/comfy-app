@@ -147,7 +147,7 @@ function stripOf() {
 }
 
 /**
- * 从**已剥色**的日志正文里认那句自报身份（`[ga-verdict] callback sha=… pr=…`）。
+ * 从**已剥色**的日志正文里认那句自报身份（`[ga-verdict] callback self sha=… pr=…`）。
  *
  * 拆出来是因为「认哪一格」与「怎么认」是两件事（ISSUE #6479）：调用方拿它做
  * 「这一格算不算蒙对了」的判据，而最终返回的那一份也走同一个认法。
@@ -156,9 +156,19 @@ function stripOf() {
  * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时两枚都是空串）
  */
 function selfReportedOf(text) {
-  const hit = /\[ga-verdict\] callback sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
-    text,
-  );
+  /* 自报行要「`sha=<40位>` 与 `pr=` 在**同一行**、`sha=` 在前」—— 那一行就是 `.cnb.yml` 的
+   * `echo "[ga-verdict] callback self sha=$sha pr=$pr"`（`self ` 那一节在过渡期可省，
+   * 老形状不带它）。
+   *
+   * 两种「认不出」都是**要它认不出**：
+   *   · 应答里只有那段 sh 的源码行（`role=${GA_ROLE:-}` 那一族），没有执行出来的自报行
+   *     （ISSUE #6479）；
+   *   · 自带**字面量** `\n` 的一行（ISSUE #6480 现场：`echo` 内建不解释 `\n`，旧写法落地的
+   *     正是这一形，线上那份自报身份从来认不出）。 */
+  const hit =
+    /\[ga-verdict\] callback (?:self )?sha=(?<sha>[0-9a-f]{40})\b[^\n]*?\bpr=(?<pr>\d+)\b/.exec(
+      text,
+    );
   const groups = hit?.groups;
   if (groups?.pr === undefined || groups.sha === undefined) {
     return { pr: "", sha: "" };
@@ -175,7 +185,9 @@ function selfReportedOf(text) {
  * 认法在 {@link selfReportedOf} 里（`sha=` 与 `pr=` 要落在**同一行**）：应答里只有那段
  * sh 的源码行（`role=${GA_ROLE:-}` 那一族）时认不出 —— 正是要它认不出（ISSUE #6479）。
  *
- * @param {ReturnType<typeof cnbJson>} res 那一格的读数（`get-build-stage` 的应答）
+ * @param {{json?: unknown} | null} res 那一格的读数（`get-build-stage` 的应答；
+ *   认的是 `json.data.content` 这一条，所以只声明这一条就够 —— 用例不必造出
+ *   完整的 `ExecResult`）
  * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
  */
 export function identityFromStage(res) {
@@ -198,7 +210,7 @@ export function identityFromStage(res) {
  *
  * 但**回调 build 的日志本身**是另一枚权限（`repo-cnb-trigger:r`）—— 那正是派发那一跳
  * 用的权限，PR 档上一定在。而那段 sh（`.cnb.yml` 的 `GA 结论判定`）自己就把身份念了
- * 出来：`[ga-verdict] callback sha=<预合并 sha> (short=…) pr=<号> role=callback`。
+ * 出来：`[ga-verdict] callback self sha=<预合并 sha> pr=<号>`。
  * 于是从 status 项的 `target_url` 取出 sn、按 sn 读回它那一格，就能把「这笔是谁的」
  * 问出来 —— 不多一次写、不需要新的读权。
  *
@@ -227,7 +239,7 @@ export function identityFromStage(res) {
  *
  * 但**回调 build 的日志本身**是另一枚权限（`repo-cnb-trigger:r`）—— 那正是派发那一跳
  * 用的权限，PR 档上一定在。而那段 sh（`.cnb.yml` 的 `GA 结论判定`）自己就把身份念了
- * 出来：`[ga-verdict] callback sha=<预合并 sha> (short=…) pr=<号> role=callback`。
+ * 出来：`[ga-verdict] callback self sha=<预合并 sha> pr=<号>`。
  * 于是从 status 项的 `target_url` 取出 sn、按 sn 读回它那一格，就能把「这笔是谁的」
  * 问出来 —— 不多一次写、不需要新的读权。
  *
