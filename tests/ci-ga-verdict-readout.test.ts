@@ -3142,6 +3142,54 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(gone).not.toBe(missReasonOf(IDENTITY_NO_LINE));
   });
 
+  /* ISSUE #6490 第三处（PR #6484 · `cnb-mki-1k9gbii4v` · stage-0 · 3m40s 现场）：回读格在
+   * 报告 build `cnb-f44-1k9gboqor` 时它**还在跑**，平台只回骨架 ⇒ `(no-content)`。而这一档
+   * 被缓存了，于是后面几眼（那一笔已经跑完、日志已落地）拿到的还是第一眼那份骨架 ——
+   * 那一笔的正确自报行永远读不到。骨架是**暂时**读数，不是这一笔的结论。 */
+  it("identityReadingOf：`(no-content)` 不进缓存，下一眼能读到就不再是骨架（ISSUE #6490）", async () => {
+    const lines: string[] = [];
+    let stageReads = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6484",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "30000",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => fakeFetch({ data: [row()] })(url, init),
+      log: (line) => lines.push(line),
+      /* 归属链三环 403；`get-build-stage` 第一眼回骨架，之后回真正的自报行。 */
+      run: (_cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+        }
+        stageReads += 1;
+        /* 第一眼骨架；之后回**有正文但没有自报行**的那一份 —— 这样认法仍然是「认不出」，
+         * 退码口径不会因为这条用例而变化，被判的只有「骨架有没有被当成结论缓存」。 */
+        const content =
+          stageReads === 1 ? undefined : ["Runner[10.0.0.1][docker] $ node judge.mjs"];
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: content ? { content } : { duration: 1 } }),
+        };
+      },
+    });
+    /* 退码口径不变：认不出归属仍是「没判过」的 2（fail-closed 拦合）。 */
+    expect(code).toBe(2);
+    /* 那一格被读了不止一次 —— 骨架没被当成结论缓存下来。 */
+    expect(stageReads).toBeGreaterThan(1);
+  });
+
   it("identityLine：认得出念身份，认不出念成因", () => {
     expect(identityLine({ pr: "6484", sha: MERGE_SHA }, IDENTITY_READ)).toBe(
       `pr=6484 · sha=${MERGE_SHA.slice(0, 8)}`,

@@ -68,7 +68,7 @@
 import path from "node:path";
 import process from "node:process";
 
-import { IDENTITY_NO_INPUT } from "./ci-ga-verdict-owner.mjs";
+import { IDENTITY_NO_CONTENT, IDENTITY_NO_INPUT } from "./ci-ga-verdict-owner.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
 /* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
@@ -399,14 +399,18 @@ export async function main(io = {}) {
                 shape = `${one.stageId || "(未标)"} · ${one.ok ? `${one.lines} 行` : "没读到 content"}`;
               },
             });
-      selfReported.set(sn, reading);
-      /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据，读成什么样必须落得
-       * 下痕迹。认不出时**按 mark 分开念**（#6490）：`(no-content)` 是「没读到正文」，不是
-       * 「里面没有那一行」—— 旧写法把两者压成一句，读者被指去查一个没有病因的方向。 */
+      /* 骨架**不是终态读数**（#6490）：`(no-content)` 在「那一笔还在跑 / 日志还没落全」时
+       * 也会出现，这一眼之后它就会变成能读的那一份 ⇒ 这一档不进缓存，每眼重读。 */
+      if (reading.mark !== IDENTITY_NO_CONTENT) {
+        selfReported.set(sn, reading);
+      }
+      /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
+       * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」。 */
       if (!json) {
         const { identity, mark } = reading;
         log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
       }
+      return reading;
     }
     return selfReported.get(sn);
   };
