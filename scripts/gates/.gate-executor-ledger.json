@@ -1051,6 +1051,10 @@
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "oxlint-full-ruleset-batch.mjs": {
+      "what": "「全规则档」免费档批的规则清单（ISSUE #6444，纯数据）",
+      "why": "纯数据模块：只被 oxlint.parity.config.mjs 静态 import 当 rules 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
+    },
     "package-bin-entry.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

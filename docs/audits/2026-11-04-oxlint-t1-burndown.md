@@ -1393,3 +1393,83 @@
 - **不建议开**：`no-standalone-expect`(279/23，全是 `tests/helpers/**` 里的共用断言 helper，属合法用法)、`expect-expect`(9/7，抽样 5 条全是 `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是 `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、`prefer-importing-vitest-globals`(53，同理方向不对)。
 - 噪声档（命中 1300–10714，不建议）：`prefer-expect-assertions`(10714/841)、`require-test-timeout`(10590/837)、`prefer-strict-equal`(3179/476)、`prefer-to-be-truthy`(1868/445)、`prefer-to-be-falsy`(1756/386)、`no-conditional-in-test`(1453/307)、`require-mock-type-parameters`(1308/239)、`max-expects`(1213/232)、`no-hooks`(670/435)、`require-top-level-describe`(601/412)。
 - jest 插件与本仓无关（60 条），跳过。
+
+## 四、全规则档缺口（ISSUE #6444，2026-12-10 读数）
+
+> 起因：单子「oxlint 全规则档 654 条需要启用」。仓库里查不到 654 这个口径（`git grep 654` 无命中），
+> 所以下面按**可核实的三层**拆开，而不是拿一个对不上的数字下结论。
+
+**面**：预设 `oxlint-config-awesomeness` 实测 **621 条（开着 559）**；判决面
+`oxlint.parity.config.mjs`（含 overrides）实测 **400 条**。预设那 559 条按命名空间分：
+
+| 类                                   | 条数 | 处置                                                                                                                       |
+| ------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 本仓挂得上、判决面已开               | 48   | 无缺口                                                                                                                     |
+| 本仓挂得上、判决面没开               | 45   | **本单的工作面**，见下两节                                                                                                 |
+| 属本仓未安装的外部 jsPlugin          | 466  | `react-doctor` 一族 431、`anti-slop` 16、`perfectionist` 6 …；引用即 `Plugin '…' not found`（#3488）。装不装是另一个决定   |
+
+### 4.1 免费档（10 条，0 命中，已随本单启用）
+
+`eqeqeq`、`no-throw-literal`、`no-void`（预设带 `{ allowAsStatement: true }`）、
+`prefer-promise-reject-errors`、`prefer-template`、`unicode-bom`、
+`typescript/consistent-type-definitions`（预设口径 `type`）、`typescript/no-import-type-side-effects`、
+`unicorn/prefer-node-protocol`、`unicorn/prefer-number-properties`。
+
+判据不是探针自报，是**判决口本身**：抬上去之后 `pnpm lint`（全仓 `--type-aware`）50s 仍 exit 0。
+
+规则清单落在 `scripts/lib/oxlint-full-ruleset-batch.mjs`（`oxlint.parity.config.mjs` 已顶到 900 行硬闸，
+按职责把「纯数据 + 读数」这一批拆出去，与 `scripts/lib/store-selector-hooks.mjs` 同一条出口），
+配置里只 `import` 一行引用。
+
+### 4.2 有存量（35 条 / 8940 处 / 2031 份，待分批）
+
+根目录 `--type-aware` 探针，面 = `src tests scripts e2e tools .storybook`。**探针配置必须放在仓库根**：
+override 的 `files` 按配置文件所在目录解析，放在 `.tmp/` 里只会扫到 `.tmp/` 自己 —— 第一版读数就是这么错的
+（「0 命中」其实是「没扫到」，同 #5578 的「少扫一份就退 2」）。
+
+| 规则                                               | 处数 | 份数 |
+| -------------------------------------------------- | ---- | ---- |
+| `typescript/no-non-null-assertion`                 | 1719 | 290  |
+| `typescript/no-unnecessary-condition`              | 1481 | 542  |
+| `no-console`                                       | 1171 | 191  |
+| `react/function-component-definition`              | 1097 | 602  |
+| `unicorn/filename-case`                            | 682  | 682  |
+| `typescript/array-type`                            | 462  | 116  |
+| `curly`                                            | 448  | 121  |
+| `max-nested-callbacks`                             | 389  | 102  |
+| `typescript/no-var-requires`                       | 352  | 112  |
+| `max-lines`                                        | 294  | 294  |
+| `no-shadow`                                        | 182  | 110  |
+| `no-underscore-dangle`                             | 156  | 58   |
+| `max-depth`                                        | 130  | 45   |
+| `typescript/promise-function-async`                | 120  | 82   |
+| `typescript/no-dynamic-delete`                     | 63   | 41   |
+| `typescript/use-unknown-in-catch-callback-variable`| 36   | 33   |
+| `unicorn/no-process-exit`                          | 24   | 18   |
+| `react/rule-suppression`                           | 20   | 16   |
+| `react/button-has-type`                            | 19   | 8    |
+| `no-param-reassign`                                | 18   | 6    |
+| `no-script-url`                                    | 12   | 7    |
+| `react/globals`                                    | 9    | 8    |
+| `react/immutability`                               | 9    | 5    |
+| `import/no-cycle`                                  | 8    | 7    |
+| `default-case`                                     | 6    | 5    |
+| `max-classes-per-file`                             | 6    | 6    |
+| `no-alert`                                         | 4    | 3    |
+| `no-eval`                                          | 4    | 4    |
+| `typescript/no-invalid-void-type`                  | 4    | 3    |
+| `unicorn/no-document-cookie`                       | 4    | 3    |
+| `react/no-danger`                                  | 3    | 3    |
+| `react/purity`                                     | 3    | 2    |
+| `react/no-clone-element`                           | 2    | 2    |
+| `import/export`                                    | 2    | 1    |
+| `no-implicit-coercion`                             | 1    | 1    |
+| **合计 35 条**                                     | **8940** | —  |
+
+**下一批从哪儿切**：小件先清 —— `no-eval`（4/4，全是 splash 用例里 `window.eval` 跑内联页脚本，
+属刻意用法，要的是选项而不是改代码）与 `react/rule-suppression`（20/16，压的是 `oxlint-disable` 的写法）；
+大件（`typescript/no-non-null-assertion` 1719/290、`typescript/no-unnecessary-condition` 1481/542、
+`react/function-component-definition` 1097/602）属清污批形态，按本章第三节那套「文件级挂账 + 分批清」。
+
+**不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
+`unicorn/no-useless-length-check`，不因「全规则档」重启。
