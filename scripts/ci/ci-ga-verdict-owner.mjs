@@ -35,7 +35,14 @@ export const CALLBACK_STAGE_NAME = "GA 结论判定";
  * @param {string} sn 构建号
  * @returns {string} 格 id
  */
-export function callbackStageId(exec, slug, sn) {
+export function callbackStageId(exec, slug, sn, { skipLookup = false } = {}) {
+  /* `skipLookup`（ISSUE #6477 复核第三跑）：调用方要**先**拿 `stage-0` 试一次日志。
+   * 回调流水线只有一格、现场实测就是 `stage-0`，而认格 id 的那条 `get-build-status`
+   * 要构建历史读权（PR 档恒 403，`#3491`）—— 无条件先问它等于在同一个已知形状上
+   * 白付一次被拒请求。跳过它只改「先问谁」，认不出时仍回落 `stage-0`。 */
+  if (skipLookup) {
+    return "stage-0";
+  }
   try {
     const res = cnbJson(exec, ["build", "get-build-status", "--repo", slug, "--sn", sn, "-v"]);
     const pipelines = field(field(res?.json, "data"), "pipelinesStatus");
@@ -93,20 +100,34 @@ export function identityOfCallbackLog(exec, slug, sn) {
   try {
     /* `get-build-stage` 要 `pipelineId` 与**格 id**：回调流水线只有一格（sn 自带流水线
      * id：`<pipelineId>-001`），格 id 从 `get-build-status` 的 `stages[]` 按名字认，
-     * 认不出时退回现场实测的 `stage-0`。 */
-    res = cnbJson(exec, [
-      "build",
-      "get-build-stage",
-      "--repo",
-      slug,
-      "--sn",
-      sn,
-      "--pipelineId",
-      `${sn}-001`,
-      "--stageId",
-      callbackStageId(exec, slug, sn),
-      "-v",
-    ]);
+     * 认不出时退回现场实测的 `stage-0`。
+     *
+     * ⚠️ 这条 `get-build-status` 走的是**构建历史读权**（`repo-cnb-history:r`）—— 它在
+     * PR 档上恒 403（#3491）。所以先试 `stage-0`：认得出就直接读日志（那一步只要
+     * `repo-cnb-trigger:r`，PR 档就有）；认不出才去问 `get-build-status`。
+     * 现场（`cnb-akk-1k9g1e74u`）：回调流水线确实就是一格 `stage-0`，而旧写法无条件先
+     * 问一次 `get-build-status`（403）才回落 —— 同一个已知形状上白付一次被拒请求。 */
+    /** @param {string} stageId 格 id @returns {ReturnType<typeof cnbJson>} 那一格的读数 */
+    const stage = (stageId) =>
+      cnbJson(exec, [
+        "build",
+        "get-build-stage",
+        "--repo",
+        slug,
+        "--sn",
+        sn,
+        "--pipelineId",
+        `${sn}-001`,
+        "--stageId",
+        stageId,
+        "-v",
+      ]);
+    res = stage(callbackStageId(exec, slug, sn, { skipLookup: true }));
+    if (!Array.isArray(res ? field(field(res.json, "data"), "content") : null)) {
+      /* `stage-0` 认错了（平台换了格 id）才去问一次流水线结构 —— 那一枚要构建历史
+       * 读权，403 就照旧退回 `empty`，与改动前同一个出口。 */
+      res = stage(callbackStageId(exec, slug, sn));
+    }
   } catch {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据。 */
     return empty;

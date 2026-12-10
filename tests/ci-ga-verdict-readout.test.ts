@@ -1741,6 +1741,22 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(CALLBACK_STAGE_NAME).toBe("GA 结论判定");
   });
 
+  it("先按 stage-0 直接读日志：不在同一个已知形状上白付一次被拒的 get-build-status", () => {
+    /* 现场（`cnb-akk-1k9g1e74u`）：回调流水线就是一格 `stage-0`，而认格 id 那条
+     * `get-build-status` 要构建历史读权（PR 档恒 403）。旧写法无条件先问它一次 ——
+     * 拿到 403 才回落 `stage-0`，然后才读得到日志。判据一个字没改，省的是白跑一趟。 */
+    const seen: string[] = [];
+    const spy = (cmd: string, args: string[]) => {
+      seen.push(args[1] ?? "");
+      /* 这条只答 403：真去问它，返回的就是空内容 —— 那一版会读不到身份。 */
+      return cmd === "cnb" && args[1] === "get-build-status"
+        ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
+        : callbackLog("6466", MERGE_SHA)(cmd, args);
+    };
+    expect(identityOfCallbackLog(spy, "moon-read/x", sn)).toEqual({ pr: "6466", sha: MERGE_SHA });
+    expect(seen).not.toContain("get-build-status");
+  });
+
   it("自报的 PR 号就是本跑 ⇒ 入账（不靠构建历史读权也认得出本跑那一笔）", () => {
     const status = readCallbackStatus(
       { sha: MERGE_SHA, statuses: [described("failure")] },

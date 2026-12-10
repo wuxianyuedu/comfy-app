@@ -36,3 +36,9 @@
   退回新增的 `callbackSnOf()`（`snOfTargetUrl` 那一份实现 + 归属表那层筛），
   认不出就**不写**那条命令（不印一个空号）。搬进 `ci-ga-verdict-probe.mjs` 是为了
   不把 `ci-ga-verdict-status.mjs` 推过 R5 的 900 行硬闸（941 → 889）。
+- **认格 id 不再先撞一次 403**（同一跑的第三处）：`identityOfCallbackLog()` 读回调 build
+  自己的日志（`get-build-stage`，只要 `repo-cnb-trigger:r`），而它此前**无条件先**问一次
+  `get-build-status` 去认格 id —— 那一条要构建历史读权，PR 档恒 403（#3491）。
+  现场（`cnb-akk-1k9g1e74u`）回调流水线就是一格 `stage-0`，于是每次都在同一个已知形状上
+  白付一次被拒请求，读得到的日志绕了一圈才读到。现在先按 `stage-0` 直接读；认不出才回落
+  那一问（`callbackStageId(..., { skipLookup })`）。判据一个字没改，省的是白跑一趟。
