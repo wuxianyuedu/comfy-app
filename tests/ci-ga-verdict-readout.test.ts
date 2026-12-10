@@ -1969,7 +1969,10 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
     const evidence = readDispatchEvidence({ pr: 6460, run: refused, slug: "moon-read/x" });
     expect(evidence?.state).toBe("unknown");
     expect(evidence?.absent).toBeUndefined();
-    expect(evidence?.note).toContain("构建列表取不到");
+    expect(evidence?.note).toContain("构建列表读不成");
+    /* 这一形在线上最常见（ISSUE #6461 复核）：`cnb` 在、令牌缺 `repo-cnb-history:r`。
+     * 话术要把这条真实成因与下一动作念出来，不许只写「平台没答」。 */
+    expect(evidence?.note).toContain("repo-cnb-history:r");
     expect(evidence?.note).not.toContain("不可用");
     if (evidence === null) {
       throw new Error("取证读数缺席 —— 这个用例的输入是确定的，不该是 null");

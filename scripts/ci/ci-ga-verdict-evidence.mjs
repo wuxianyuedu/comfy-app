@@ -158,7 +158,16 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
     );
   }
   if (candidates === null) {
-    return unknown("构建列表取不到（平台没答 / 应答读不成构建列表）⇒ 无法判断派发发生没发生");
+    /* 这一支今天是线上最常见的那一形（ISSUE #6461 复核）：`cnb` **在**这台机器上
+     * （同一份代码在本机读同一个仓库读得出构建列表），而这一格上 `cnb build …` 的应答
+     * 读不成列表 —— PR 事件注入的 `CNB_TOKEN` 缺 `repo-cnb-history:r`（#3491），平台回
+     * 403 / 空体，`cnbJson()` 一律折成 `null`。所以话术不许只写「平台没答」：它把读者
+     * 指向「平台挂了」，而真正的下一动作是「换一条不依赖构建历史读权的证据」。
+     * 「执行者不在场」（`ABSENT`）是另一支、已在上面分开。 */
+    return unknown(
+      "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，" +
+        "见 #3491）⇒ 无法判断派发发生没发生",
+    );
   }
   if (candidates.length === 0) {
     return unknown("构建列表里没有本 PR 的 pull_request 构建 ⇒ 无法判断派发发生没发生");
