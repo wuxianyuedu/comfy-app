@@ -1,0 +1,71 @@
+/**
+ * 「全规则档」存量挂账 · `no-underscore-dangle`（ISSUE #6455）。
+ *
+ * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **156 处 / 58 份**，不是估读。
+ * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
+ * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
+ * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
+ *
+ *
+ * @type {Record<string, number>}
+ */
+export const stock = {
+  "e2e/appearance-steps.spec.ts": 3,
+  "scripts/affected-tests/affected-tests.mjs": 8,
+  "scripts/build-desktop.mjs": 1,
+  "scripts/gates/check-scripts-typecheck.cjs": 2,
+  "scripts/gates/gates-which.mjs": 6,
+  "scripts/gates/run-ast-gates.cjs": 2,
+  "src/app/api/dev/server-id/route.test.ts": 1,
+  "src/components/message-center/message-center-store-persistence.test.ts": 1,
+  "src/components/message-center/message-center-store.ts": 2,
+  "src/components/studio/WorkflowNodeJsonPopover.tsx": 10,
+  "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 2,
+  "src/components/ui/slider.tsx": 1,
+  "src/lib/comfy/comfy-busy-store.ts": 2,
+  "src/lib/comfy/comfy-liveness-client.ts": 2,
+  "src/lib/comfy/comfy-state-client.ts": 2,
+  "src/lib/comfyui/client.ts": 5,
+  "src/lib/comfyui/execution-graph.ts": 1,
+  "src/lib/comfyui/executor-cli.ts": 3,
+  "src/lib/comfyui/executor-dispatch.test.ts": 4,
+  "src/lib/comfyui/executor-dispatch.ts": 2,
+  "src/lib/comfyui/executor-finalize.ts": 1,
+  "src/lib/comfyui/lifecycle-launch.ts": 3,
+  "src/lib/comfyui/lifecycle.ts": 4,
+  "src/lib/comfyui/liveness-signal.ts": 2,
+  "src/lib/comfyui/localWorkflows.ts": 2,
+  "src/lib/comfyui/object-info-disk-cache.ts": 6,
+  "src/lib/comfyui/queue-signal.server.ts": 2,
+  "src/lib/comfyui/raw.ts": 6,
+  "src/lib/comfyui/reaper.ts": 2,
+  "src/lib/comfyui/state-watch.ts": 2,
+  "src/lib/comfyui/status.ts": 3,
+  "src/lib/comfyui/sweep-negative-cache.ts": 2,
+  "src/lib/comfyui/workflow-detail-combo.ts": 1,
+  "src/lib/comfyui/workflow-detail-raw-inputs.ts": 9,
+  "src/lib/comfyui/workflow-detail-raw.ts": 1,
+  "src/lib/comfyui/workflow-detail.ts": 1,
+  "src/lib/comfyui/workflow-subgraph-parse-graph.ts": 1,
+  "src/lib/comfyui/workflow-subgraph-parse.test.ts": 2,
+  "src/lib/drizzle-studio/lifecycle.test.ts": 1,
+  "src/lib/drizzle-studio/lifecycle.ts": 2,
+  "src/lib/log/event-loop-watch.server.ts": 2,
+  "src/lib/server-cache.ts": 2,
+  "src/lib/shell/boot-branches.server.ts": 1,
+  "src/lib/sqlite-tx-guard.ts": 2,
+  "src/lib/unique-id.ts": 1,
+  "src/server/api/trpc.ts": 3,
+  "src/server/codefilm/three-page-script.ts": 5,
+  "src/server/db.ts": 2,
+  "src/server/film/compose-film.ts": 2,
+  "src/server/lib/audit.test.ts": 4,
+  "src/server/workshop/db.ts": 4,
+  "src/server/workshop/orchestrator.ts": 2,
+  "tests/affected-tests.test.ts": 4,
+  "tests/fixed-gate-input-faces.test.ts": 3,
+  "tests/helpers/jsdom-capability.ts": 1,
+  "tests/log-common-invoke.test.ts": 3,
+  "tests/trpc-surface-executors.test.ts": 1,
+  "tests/workflow-row-shape.test.ts": 1,
+};
