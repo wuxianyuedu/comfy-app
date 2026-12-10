@@ -342,11 +342,9 @@ export async function main(io = {}) {
   const deadline = now() + budgetMs;
   let lastState;
   let lastPresent;
-  /** 本跑那一笔「回调自报身份」这条证据的缺席形态（ISSUE #6476）；没问过时为空串。
-   *  交给 `finishHints()` 折进话术 —— 收工念哪几句的装配在 `ci-ga-verdict-verdict.mjs`。 */
-  let lastIdentityMark = "";
-  /** 已经念过的「不入账」读数（同一笔每 10s 念一次会淹掉日志）。 */
-  const seenOthers = new Set();
+  /* 回调自报身份那条路的读数（#6476 / #6487）：走到哪一步 + 实际读到的正文，只喂话术。 */
+  let lastIdentity = { identityMark: "", identityText: "" };
+  const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
   /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
@@ -375,7 +373,9 @@ export async function main(io = {}) {
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
    *
    * @param {string} sn 回调 build 的构建号
-   * @returns {{identity: {pr: string, sha: string}, mark: string}} 身份 + 缺席形态
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 身份 + 缺席形态 +
+   *   那一格**实际读到的日志正文**（ISSUE #6487：认不出时靠它分「真没有那一行」与
+   *   「有、只是判据没认下」；只喂话术）
    */
   const identityReadingOf = (sn) => {
     if (!selfReported.has(sn)) {
@@ -384,7 +384,7 @@ export async function main(io = {}) {
       let shape = "";
       const reading =
         ownersRun === null
-          ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT }
+          ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
           : identityReadingOfCallbackLog(ownersRun, repo, sn, {
               probe: (one) => {
                 shape = `第 ${one.second ? "二" : "一"}格（${one.stage}）· ${
@@ -422,17 +422,6 @@ export async function main(io = {}) {
     }
     return identityReadingOf(sn).identity;
   };
-  /**
-   * 这枚「唯一的出路」这一跑走到了哪一步（ISSUE #6476）：`(read) / denied /
-   * no-content / no-line / no-input / broken`，口径与 `DENIED_MARK` / `ABSENT_MARK`
-   * 同一族 —— 读数、不改任何判决。现场（PR #6466 · `cnb-qfp-1k9g0vhg2`）那一格一边把
-   * 「认回调自报的身份」印成可走的出路，一边又说不出它为什么没走通。
-   *
-   * @param {string} sn 回调 build 的构建号
-   * @returns {string} 缺席形态（`ci-ga-verdict-owner.mjs` 的那六枚之一）
-   */
-  const identityMarkOf = (sn) => identityReadingOf(sn).mark;
-
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -547,10 +536,11 @@ export async function main(io = {}) {
     });
     lastPresent = status.present;
     lastState = status.state;
-    /* 「回调自报身份」那条路这一跑走到哪一步（ISSUE #6476）：只在本跑那一笔认出了
-     * 构建号时才问（问的是它自己的日志）。这一枚只喂话术 —— 认不出仍是 `2`。 */
+    /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
+     * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
     if (status.sn !== "") {
-      lastIdentityMark = identityMarkOf(status.sn);
+      const { mark = "", text = "" } = identityReadingOf(status.sn);
+      lastIdentity = { identityMark: mark, identityText: text };
     }
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
      * 它们是「平台上另有一笔旧判决」，折成红没有任何依据 —— 不入账，也不静默吞掉。 */
@@ -696,7 +686,7 @@ export async function main(io = {}) {
             ownerIdentifiedBySelfReport,
             notVerifiable,
             otherRun,
-            identityMark: lastIdentityMark,
+            ...lastIdentity,
           })) {
             log(hint);
           }

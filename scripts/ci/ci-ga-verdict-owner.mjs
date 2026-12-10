@@ -185,19 +185,26 @@ function selfReportedOf(text) {
  * 认法在 {@link selfReportedOf} 里（`sha=` 与 `pr=` 要落在**同一行**）：应答里只有那段
  * sh 的源码行（`role=${GA_ROLE:-}` 那一族）时认不出 —— 正是要它认不出（ISSUE #6479）。
  *
+ * 认不出时**把读到的日志段一并交出去**（ISSUE #6487）：现场（PR #6484 ·
+ * `cnb-9j5-1k9ga3dpm`）那一格拿到的是 89 行**执行出来的**日志 —— 自报行形状完全正确
+ * （`[ga-verdict] callback self sha=55ec54f2… pr=6484`），而回读侧念的是「那几格日志里
+ * 没有 `callback sha=… pr=…` 这一行」。于是「真没有那一行」与「认它的判据在这一形上
+ * 不成立」在读数上同形，读者被指去查一个没有病因的方向。所以这里把「读到了什么」
+ * 也交出来，话术才说得出这两者的差别（`identityMarkLines` 的 `(no-line)` 那一档）。
+ *
  * @param {{json?: unknown} | null} res 那一格的读数（`get-build-stage` 的应答；
  *   认的是 `json.data.content` 这一条，所以只声明这一条就够 —— 用例不必造出
  *   完整的 `ExecResult`）
- * @returns {{pr: string, sha: string}} 自报的身份；认不出时两枚都是空串
+ * @returns {{pr: string, sha: string, text: string}} 自报的身份（认不出时两枚都是空串）
+ *   + 这一格**已剥色**的日志正文（读不到 `content` 时为空串；只供读数，不参与判定）
  */
 export function identityFromStage(res) {
   const content = res ? field(field(res.json, "data"), "content") : null;
   if (!Array.isArray(content)) {
-    return { pr: "", sha: "" };
+    return { pr: "", sha: "", text: "" };
   }
-  return selfReportedOf(
-    content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n"),
-  );
+  const text = content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n");
+  return { ...selfReportedOf(text), text };
 }
 
 /**
@@ -226,8 +233,10 @@ export function identityFromStage(res) {
  * @param {{probe?: (reading: {lines: number, ok: boolean, second: boolean, stage: string}) => void}} [out]
  *   读数出口（ISSUE #6479）：把「哪一格、读没读到、几行」交回调用方 —— 它是**读数**，
  *   不参与任何判定；不给就一个字都不写。
- * @returns {{identity: {pr: string, sha: string}, mark: string}} 自报身份 + 这一路走到哪一步
- *   （`mark` 见 {@link IDENTITY_READ} 一族）
+ * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
+ *   这一路走到哪一步（`mark` 见 {@link IDENTITY_READ} 一族）+ 那一格**已剥色**的日志正文
+ *   （ISSUE #6487：认不出时用它分「那儿真没有那一行」与「有、只是判据没认下」；
+ *   同样是读数，不参与判定）
  */
 /**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
@@ -255,14 +264,25 @@ export function identityFromStage(res) {
  * @param {{probe?: (reading: {lines: number, ok: boolean, second: boolean, stage: string}) => void}} [out]
  *   读数出口（ISSUE #6479）：把「哪一格、读没读到、几行」交回调用方 —— 它是**读数**，
  *   不参与任何判定；不给就一个字都不写。
- * @returns {{identity: {pr: string, sha: string}, mark: string}} 自报身份 + 这一路走到哪一步
- *   （`mark` 见 {@link IDENTITY_READ} 一族）
+ * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
+ *   这一路走到哪一步（`mark` 见 {@link IDENTITY_READ} 一族）+ 那一格**已剥色**的日志正文
+ *   （ISSUE #6487：认不出时用它分「那儿真没有那一行」与「有、只是判据没认下」；
+ *   同样是读数，不参与判定）
  */
 export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
   /** @type {{pr: string, sha: string}} */
   const empty = { pr: "", sha: "" };
-  /** @param {string} mark 缺席形态 @returns {{identity: {pr: string, sha: string}, mark: string}} */
-  const miss = (mark) => ({ identity: empty, mark });
+  /**
+   * 这一路没认出来。
+   *
+   * `text` 是**那一格读到的日志正文**（ISSUE #6487）：认不出时它是唯一能分开
+   * 「那儿真没有 `callback sha=… pr=…` 那一行」与「有、只是判据没认下」的读数。
+   *
+   * @param {string} mark 缺席形态
+   * @param {string} [text] 已剥色的日志正文（读不到时为空串）
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}}
+   */
+  const miss = (mark, text = "") => ({ identity: empty, mark, text });
   if (!sn || !slug) {
     return miss(IDENTITY_NO_INPUT);
   }
@@ -305,8 +325,10 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 读一格日志，并把它认成自报身份。
      *
      * @param {string} stageId 格 id
-     * @returns {{lines: number, ok: boolean, read: {pr: string, sha: string}, res: ReturnType<typeof cnbJson>}}
-     *   那一格的读数与认法结果（`res` 是原始应答，判「读权 403 vs 平台回了个别的」要用）
+     * @returns {{lines: number, ok: boolean, read: {pr: string, sha: string, text: string},
+     *   res: ReturnType<typeof cnbJson>}}
+     *   那一格的读数与认法结果（`read.text` 是**实际读到的正文**，ISSUE #6487；`res` 是原始
+     *   应答，判「读权 403 vs 平台回了个别的」要用）
      */
     const probe = (stageId) => {
       const res = stage(stageId);
@@ -338,7 +360,13 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
       stage: second ? "stage-lookup" : "stage-0",
     });
     if (picked.read.pr !== "" && picked.read.sha !== "") {
-      return { identity: picked.read, mark: IDENTITY_READ };
+      /* `identity` 只装两枚身份读数（契约与 `identityOfCallbackLog` 的老出口逐字对齐）：
+       * 正文另开一格 `text`，别混进那个对象 —— 否则每个既有调用方都凭空多一个字段。 */
+      return {
+        identity: { pr: picked.read.pr, sha: picked.read.sha },
+        mark: IDENTITY_READ,
+        text: picked.read.text,
+      };
     }
     /* 走到了这一步但没认出来 —— 三种成因的下一步完全不同（ISSUE #6476），所以按**这一格
      * 的原始回执**分开念，而不是笼统给一句「没认出来」：
@@ -349,7 +377,11 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
     if (picked.res === null || picked.res === undefined) {
       return miss(refusedReading(exec, slug, sn) ? IDENTITY_DENIED : IDENTITY_BROKEN);
     }
-    return miss(picked.ok ? IDENTITY_NO_LINE : IDENTITY_NO_CONTENT);
+    /* 有正文却没认出那一行 ⇒ 把正文一起带出去（ISSUE #6487）：现场（PR #6484 ·
+     * `cnb-9j5-1k9ga3dpm`）那一格读到的 89 行里自报行形状完全正确，而话术念的是
+     * 「里面没有这一行」—— 读者被指去查一个没有病因的方向。有正文才带，没正文时
+     * `(no-content)` 那一档本来就是「平台对已过清理期的跑只回骨架」，带一份空串没有意义。 */
+    return miss(picked.ok ? IDENTITY_NO_LINE : IDENTITY_NO_CONTENT, picked.read.text);
   } catch (error) {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据 —— 但要**说清是哪种坏**
      * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
@@ -369,7 +401,8 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
  * @returns {{pr: string, sha: string}} 自报的 PR 号与绑定 sha（认不出时为空串）
  */
 export function identityOfCallbackLog(exec, slug, sn) {
-  return identityReadingOfCallbackLog(exec, slug, sn).identity;
+  const { identity } = identityReadingOfCallbackLog(exec, slug, sn);
+  return { pr: identity.pr, sha: identity.sha };
 }
 
 /**

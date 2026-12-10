@@ -242,7 +242,12 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       const wantSha = (env.GA_CALLBACK_SHA ?? "").toLowerCase();
       const wantPr = env.GA_PR_NUMBER ?? "";
       const both = wantSha !== "" && wantPr !== "";
-      expect(read).toEqual(both ? { pr: wantPr, sha: wantSha } : { pr: "", sha: "" });
+      /* `text` 一并带上（ISSUE #6487）：它是那一格**读到的正文**，只供话术分开
+       * 「真没有那一行」与「有、只是判据没认下」—— 这里只判「这一格确实读到了正文」。 */
+      expect(read.text).toContain("[ga-verdict] callback self ");
+      expect(read).toEqual(
+        both ? { pr: wantPr, sha: wantSha, text: read.text } : { pr: "", sha: "", text: read.text },
+      );
     }
   });
 });
@@ -258,10 +263,8 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
    * 判据是**跨模块**的：把内联那份的真实输出喂给回读格的同一份认法。 */
   it("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
     const inline = runInline(BASE);
-    expect(identityFromStage({ json: { data: { content: inline.lines } } })).toEqual({
-      pr: "6365",
-      sha: SHA_MINE,
-    });
+    const read = identityFromStage({ json: { data: { content: inline.lines } } });
+    expect(read).toEqual({ pr: "6365", sha: SHA_MINE, text: read.text });
   });
 
   it("旧形状（字面量 `\\n` 一行）仍认不出 —— 认不出才是那一跑的事实", () => {
@@ -269,9 +272,9 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
      * （#3491）时这一格恒退 2、PR 永远绿不了。放宽正则去认它反而是错的 ——
      * 那一行里 `\n` 与 `sha=` 的位置都不是回读格要的形状。 */
     const old = `[ga-verdict] ${SHA_MINE.slice(0, 31)}\\npr=6365 sha=${SHA_MINE}`;
-    expect(identityFromStage({ json: { data: { content: [old] } } })).toEqual({
-      pr: "",
-      sha: "",
-    });
+    const read = identityFromStage({ json: { data: { content: [old] } } });
+    /* 认不出，但**正文照旧交出去**（ISSUE #6487）：话术靠它说「这一格读到了什么」，
+     * 而不是一律念「里面没有那一行」。 */
+    expect(read).toEqual({ pr: "", sha: "", text: old });
   });
 });

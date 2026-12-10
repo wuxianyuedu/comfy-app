@@ -25,7 +25,10 @@
  * `identity` 是「回调自报身份」这条出路的缺席形态（{@link identityMarkLines}）——
  * 它只喂话术，不参与任何判决。
  *
- * @typedef {{identity?: string}} Why
+ * `identityText` 是那一格**实际读到的日志正文**（已剥色，ISSUE #6487）—— 只在
+ * `(no-line)` 那一档用得上：它把「那儿真没有那一行」与「有、只是判据没认下」分开。
+ *
+ * @typedef {{identity?: string, identityText?: string}} Why
  */
 
 /**
@@ -47,12 +50,15 @@
  * 的读数（与 `absent` / `denied` 两枚同一族：证据缺席要分得开）。
  *
  * @param {string} [mark] {@link identityReadingOfCallbackLog} 的那一枚读数
+ * @param {string} [text] 那一格**已剥色**的日志正文（ISSUE #6487）：只在 `(no-line)`
+ *   那一档用 —— 给了它，话术才说得出「读到的正文里到底有没有那一行」，而不是一律念
+ *   「里面没有这一行」。空串照旧按「没读到正文」念，不猜。
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；认出来了或是空串时为空数组
  */
-export function identityMarkLines(mark = "") {
+export function identityMarkLines(mark = "", text = "") {
   const suffix = "（这一枚只改读数，不改判决：退码仍是 2，fail-closed 拦合）";
-  /** @param {string} text 正文 @returns {string} 正文 + 统一后缀 */
-  const withSuffix = (text) => `${text}${suffix}`;
+  /** @param {string} body 正文 @returns {string} 正文 + 统一后缀 */
+  const withSuffix = (body) => `${body}${suffix}`;
   if (mark === "(denied)") {
     return [
       "[ga-readout]   回读侧那条「认回调自报身份」的路**这一跑也被读权挡回来了**（403）⇒",
@@ -69,6 +75,20 @@ export function identityMarkLines(mark = "") {
     ];
   }
   if (mark === "(no-line)") {
+    /* 「读到了日志、里面没有那一行」这句话此前是**推定**，不是读数（ISSUE #6487）：
+     * 现场（PR #6484 · `cnb-9j5-1k9ga3dpm`）那一格回来 89 行执行日志，自报行形状完全
+     * 正确，话术却念「里面没有这一行」—— 把人指向「没跑到判定格 / 日志被截断」这个
+     * 没有病因的方向。正文在手（`text` 非空）就按正文念：认得出那一行就明说「有、只是
+     * 没认下」（判据那一侧的问题），认不出才继续念「真没有」。 */
+    const seen = text.split("\n").filter((line) => line.includes("[ga-verdict] callback self"));
+    if (seen.length > 0) {
+      return [
+        "[ga-readout]   回读侧那条「认回调自报身份」的路**读到了日志、里面确有** `[ga-verdict] callback self …`",
+        `  ${seen.length} 行（首行照录）：\`${(seen[0] ?? "").trim()}\``,
+        "  ⇒ 那是**认它的判据**在这一形上没认下，不是「那一笔没跑到判定格」——",
+        withSuffix("  查 `selfReportedOf` 那一行正则，别去查日志有没有落地。"),
+      ];
+    }
     return [
       "[ga-readout]   回读侧那条「认回调自报身份」的路**读到了日志、里面没有** `[ga-verdict] callback …`",
       withSuffix(

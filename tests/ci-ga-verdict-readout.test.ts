@@ -3024,18 +3024,22 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   });
 
   it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
+    /* `text` 是那一格**读到的正文**（ISSUE #6487）：`(no-content)` 没有正文 ⇒ 空串，
+     * 而 `(no-line)` 恰恰是「读到了、认不下」—— 正文必须在，话术才说得出两者的差别。 */
     expect(identityReadingOfCallbackLog(denied, "moon-read/x", sn)).toEqual({
       identity: { pr: "", sha: "" },
       mark: IDENTITY_DENIED,
+      text: "",
     });
     expect(identityReadingOfCallbackLog(noContent, "moon-read/x", sn)).toEqual({
       identity: { pr: "", sha: "" },
       mark: IDENTITY_NO_CONTENT,
+      text: "",
     });
-    expect(identityReadingOfCallbackLog(noLine, "moon-read/x", sn)).toEqual({
-      identity: { pr: "", sha: "" },
-      mark: IDENTITY_NO_LINE,
-    });
+    const noLineRead = identityReadingOfCallbackLog(noLine, "moon-read/x", sn);
+    expect(noLineRead.mark).toBe(IDENTITY_NO_LINE);
+    expect(noLineRead.identity).toEqual({ pr: "", sha: "" });
+    expect(noLineRead.text).not.toBe("");
     /* 老出口一个字不改：认不出仍是空读数（既有调用方的契约）。 */
     expect(identityOfCallbackLog(denied, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
     /* 认出来了就报 (read) —— 这一档不进任何「缺席」话术。 */
@@ -3056,9 +3060,11 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         }),
       };
     };
-    expect(identityReadingOfCallbackLog(replied, "moon-read/x", sn)).toEqual({
+    const read = identityReadingOfCallbackLog(replied, "moon-read/x", sn);
+    expect(read).toEqual({
       identity: { pr: "6466", sha: MERGE_SHA },
       mark: IDENTITY_READ,
+      text: read.text,
     });
   });
 
@@ -3080,6 +3086,39 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
       expect(text).toContain("GA_CALLBACK_SHA");
       expect(text).toContain("退码仍是 2");
     }
+  });
+
+  /* ISSUE #6487 现场（PR #6484 · `cnb-9j5-1k9ga3dpm` · stage-0）：那一格回来 89 行**执行
+   * 出来的**日志，自报行形状完全正确
+   * （`[ga-verdict] callback self sha=55ec54f2… pr=6484`），而回读格念的是「那几格日志里
+   * 没有 `callback sha=… pr=…` 这一行」—— 读者于是去查「那一笔没跑到判定格 / 日志被
+   * 截断」，查的是一个没有病因的方向。所以要钉住：**正文在手时说正文**。 */
+  it("identityMarkLines：日志里确有自报行时，不许再念「里面没有那一行」（ISSUE #6487）", () => {
+    const line = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6484`;
+    const text = identityMarkLines(IDENTITY_NO_LINE, `role=callback\n${line}`).join("\n");
+    expect(text).toContain("确有");
+    /* 那一行照录出来：读者要能当场看见它长什么样，而不是读一句转述。 */
+    expect(text).toContain(line);
+    /* 不许再指「没跑到判定格 / 日志被截断」那两条走不通的下一动作。 */
+    expect(text).not.toContain("里面没有");
+    expect(text).not.toContain("日志被截断");
+    /* 判据一个字没松：仍是 fail-closed 的 2。 */
+    expect(text).toContain("退码仍是 2");
+  });
+
+  it("identityMarkLines：正文里真没有那一行 ⇒ 照旧念「没有」（有正文不等于有那一行）", () => {
+    const text = identityMarkLines(
+      IDENTITY_NO_LINE,
+      "role=callback\nsha=${GA_CALLBACK_SHA:-}",
+    ).join("\n");
+    expect(text).toContain("里面没有");
+    expect(text).not.toContain("确有");
+  });
+
+  it("identityMarkLines：读不到正文（空串）⇒ 不猜，仍念「没有」", () => {
+    /* `(no-line)` 而 `text` 为空是「这一格没读到正文」—— 不拿空串推出「确认没有」，
+     * 也不推出「有但没认下」，照旧念原来那一句（退回改动之前的行为）。 */
+    expect(identityMarkLines(IDENTITY_NO_LINE, "").join("\n")).toContain("里面没有");
   });
 
   it("ownersDeniedLines：把「①认自报身份」这条出路自己的读数念出来（现场那一跑）", () => {
