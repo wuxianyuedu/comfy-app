@@ -823,7 +823,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     /* 证据读不到不是「再等等就变出来」：一眼收工，不把 70m 预算花在同一个空表上。 */
     expect(polls).toBe(1);
     const all = lines.join("\n");
-    expect(all).toContain("归属：回调构建列表取不到");
+    expect(all).toContain("归属：回调构建列表读不成");
     expect(all).not.toContain("不入账");
     expect(all).toContain("认不出归属");
   });
