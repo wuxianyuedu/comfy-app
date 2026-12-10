@@ -10,6 +10,8 @@
  *      挑不到时**说清是哪一种没读到**（没有 marker / 没有这一笔 / 读失败）；
  *   ⑥ 读失败要**念出原因**（ISSUE #6439）：平台 500 / `data` 不是文本 / base64 坏掉
  *      各有各的话术，不许再静默 `null` —— 那一格曾被读成「日志不存在」。
+ *   ⑦ 附件路径的**两种代际形状**都试（ISSUE #6434）：`<uid>/<uuid>/<文件名>` 读不到时
+ *      退回 `<issues|pulls>/<数字 ID>/<key>/<文件名>`；都读不回时把两种形状念出来。
  * 另钉 marker 身份读数与相对/绝对链接两种形状（与 relay 侧同一份 `parseRelayComment`）。
  */
 import { gzipSync } from "node:zlib";
@@ -17,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
+  assetPathCandidates,
   decodeRelayPayload,
   fetchRelayAttachment,
   findRelayComment,
@@ -363,5 +366,78 @@ describe("⑤ 按 sha 挑 relay（ISSUE #5890）", () => {
       slug: "a/b",
     });
     expect(corrupt.failed).toBe("payload");
+  });
+});
+
+describe("⑦ 两种附件路径形状都试（ISSUE #6434）", () => {
+  /* 现场：评论里的相对链是 `assets.path` 的尾段（`<uid>/<uuid>/<文件名>`），
+   * 而 `cnb pulls get-files` / `cnb issues get-files` 认的是
+   * `pulls|issues/<数字 ID>/<key>/<文件名>`。只试前者时「按评论链手工复现」会 404 ——
+   * 下面这组钉住「两条形状都试」与「都试过仍读不回时把两种形状念出来」。 */
+
+  it("候选形状：逐字那一段排第一，去掉首段的排第二（三段以上才有第二候选）", () => {
+    expect(assetPathCandidates("u/key/f.b64")).toEqual(["u/key/f.b64"]);
+    expect(assetPathCandidates("u/key/sub/f.b64")).toEqual(["u/key/sub/f.b64", "key/sub/f.b64"]);
+    expect(assetPathCandidates("/u/key/sub/f.b64")).toEqual([
+      "u/key/sub/f.b64",
+      "key/sub/f.b64",
+    ]);
+    expect(assetPathCandidates("")).toEqual([]);
+  });
+
+  it("逐字那一段读得到就**不**试第二种（顺序判据不动，不多发一次调用）", () => {
+    const calls: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      calls.push(args.join(" "));
+      return { error: null, status: 0, stderr: "", stdout: envelope("BODY") };
+    };
+    expect(readRelayAttachment(run, "a/b", "u/key/sub/f.b64")).toBe("BODY");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("u/key/sub/f.b64");
+  });
+
+  it("回退形状命中时回正文、且 why 恒 null", () => {
+    const run = (_cmd: string, args: string[]): ExecResult =>
+      args.includes("key/sub/f.b64")
+        ? { error: null, status: 0, stderr: "", stdout: envelope("BODY") }
+        : { error: null, status: 0, stderr: "", stdout: JSON.stringify({ status: 404 }) };
+    const got = fetchRelayAttachment(run, "a/b", "u/key/sub/f.b64");
+    expect(got.text).toBe("BODY");
+    expect(got.why).toBeNull();
+  });
+
+  it("两种形状都没读到 ⇒ 缺因把两种形状并列念出来（试错两次才猜到的那件事）", () => {
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      expect(args.join(" ")).toContain("get-files");
+      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ status: 404 }) };
+    };
+    const got = fetchRelayAttachment(run, "a/b", "u/key/sub/f.b64");
+    expect(got.text).toBeNull();
+    expect(got.why).toContain("<issues|pulls>/<数字 ID>/<key>/<文件名>");
+    expect(got.why).toContain("<uid>/<uuid>/<文件名>");
+  });
+
+  it("只有一个候选时不说「都试过」（三段形状没有第二种读法）", () => {
+    const run = (): ExecResult => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify({ status: 404 }),
+    });
+    const got = fetchRelayAttachment(run, "a/b", "u/key/f.b64");
+    expect(got.text).toBeNull();
+    expect(got.why).not.toContain("都试过");
+  });
+
+  it("附件链是空的 ⇒ 缺因说清是哪一格空，不去发无意义的调用", () => {
+    let called = false;
+    const run = (): ExecResult => {
+      called = true;
+      return { error: null, status: 0, stderr: "", stdout: "{}" };
+    };
+    const got = fetchRelayAttachment(run, "a/b", "");
+    expect(got.text).toBeNull();
+    expect(got.why).toContain("/-/files/` 之后什么都没有");
+    expect(called).toBe(false);
   });
 });
