@@ -3033,6 +3033,30 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
     updated_at: "2026-12-10T13:55:25Z",
   });
 
+  /* PR #6466 那一形：枚举出来的**记录里没有 sha 字段**（`ownerOf` 的 `.sha` 空着），
+   * 于是「记录给出对号证据」这条端到端到不了。而同一笔回调 build **自己的日志**里
+   * 那句自报身份就在 —— 两者是同一笔，别因为记录缺一格就把现成的读数扔掉
+   * （ISSUE #6486 的第二处：`latestOwner` 的 `onlyOneEnum` 那一支）。 */
+  it("枚举记录缺 sha 字段 ⇒ 身份读数退到回调自报那一份（PR #6466 那一形）", () => {
+    const status = readCallbackStatus(
+      { data: [rowWithoutUrl()] },
+      { pr: "6466", sha: FALLBACK_SHA },
+      new Map(),
+      {
+        byRunSha: new Map([[fallbackSn, { eventUrl: "", sha: "", title: "… (#6466)" }]]),
+        identityOf: () => ({ pr: "6466", sha: FALLBACK_SHA }),
+        ownersRead: true,
+      },
+    );
+    expect(status.pr).toBe("6466");
+    expect(status.sha).toBe(FALLBACK_SHA);
+    /* 这枚 sha 来自**回调自报**（记录里那一格是空的）⇒ `selfReported` 为真：人读面
+     * 据此不拿它与本跑预合并 sha 做等号（自报的 sha 是合并态合成提交，ISSUE #6473）。 */
+    expect(status.selfReported).toBe(true);
+    expect(status.unrecognizedTerminal).toBe(false);
+    expect(status.ownerShaMissing).toBe(false);
+  });
+
   it("describedOf 回落到「本跑 sha 只枚举出一笔」的那个 sn，自报身份被问到", () => {
     const status = readCallbackStatus(
       { data: [rowWithoutUrl()] },

@@ -316,7 +316,15 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
       return ownerOf("");
     }
     if (onlyOneEnum !== undefined && latestFromUrl === "") {
-      return onlyOneEnum[1];
+      const enrolled = onlyOneEnum[1];
+      /* 记录读回来了、可它**没有 sha 字段**（PR #6466 那一形）⇒ 这一项给不出对号
+       * 证据，而回调**自己的日志**里那句自报身份就有（ISSUE #6486 第二处：两者是同
+       * 一笔，别因为记录缺一格就把现成的读数扔掉）。`selfReported` 一起带上，人读面
+       * 据此不拿这枚 sha 做等号。 */
+      if (enrolled.sha === "" && selfDescribed.pr !== "") {
+        return selfDescribed;
+      }
+      return enrolled;
     }
     /* 归属表认出来了就以它为准（同一判据，`belongsToOtherRun` 已认下）；认不出来就
      * 退回回调**自己的日志**自报的身份（ISSUE #6452 / #6472）—— 那是唯一一条不要
