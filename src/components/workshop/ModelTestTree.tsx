@@ -349,6 +349,10 @@ export function ModelTestTree({
      * 来源组数工作流变体 —— 同一模型挂磁盘 / 官方 / 云端三条工作流时，模型组
      * 显示 1，来源组显示各自的 1 工作流，不再把来源副本当成多个模型。 */
     const nodeCount = modelTreeCountOf(node);
+    /* 模型名级（聚合同名候选的那一层，label 就是模型名）不再显示「N 模型」计数
+       （本轮）：它本就代表一个模型，计数冗余，且模型名占的空间有限，让位给名字。
+       用途 / 模式 / 来源级仍按 #5712 口径计数。 */
+    const isModelNameNode = node.modelName !== undefined && node.mode === undefined;
     return (
       <Disclosure
         className={cn(
@@ -372,9 +376,11 @@ export function ModelTestTree({
               {node.label}
             </TruncatedText>
             {running > 0 && <GeneratingBadge count={running} />}
-            <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
-              {nodeCount.count} {nodeCount.unit}
-            </span>
+            {!isModelNameNode && (
+              <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
+                {nodeCount.count} {nodeCount.unit}
+              </span>
+            )}
           </span>
         }
       >

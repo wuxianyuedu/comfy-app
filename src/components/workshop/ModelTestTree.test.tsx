@@ -206,7 +206,7 @@ describe("ModelTestTree", () => {
     expect(screen.getAllByText("1 生成中")).toHaveLength(3);
   });
 
-  it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {
+  it("计数口径：用途/模式组按模型名去重，模型名级不显示计数（#5712 / 本轮）", () => {
     renderTree();
     const textOf = (key: string) =>
       document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
@@ -214,9 +214,9 @@ describe("ModelTestTree", () => {
      * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
     expect(textOf("kind:image")).toContain("3 模型");
     expect(textOf("kind:image:T2I")).toContain("3 模型");
-    /* 模型组 = 1；按用途布局里单来源收成可点叶（#5896），磁盘 / 云端各自
-     * 是一片叶子，不再有「来源组」那层计数徽标。 */
-    expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
+    /* 模型名级不再显示计数（本轮）：模型名占的空间有限、且它本就代表一个模型，
+     * 「N 模型」是冗余 —— 这一层分组头里不应出现「模型」字样。 */
+    expect(textOf("kind:image:T2I:model:z-image")).not.toContain("模型");
     expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-model-value="wf::3"]')).toHaveLength(1);
   });

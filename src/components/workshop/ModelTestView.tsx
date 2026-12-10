@@ -417,6 +417,7 @@ export function ModelTestView({
                   {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
                   等宽字体行，不再挤在窄右栏里 */}
                   <LogsCard
+                    failed={c.error !== null && !cancelled}
                     logs={c.taskLogs}
                     onOpenScreen={c.taskId === null ? undefined : openLogScreen}
                   />
