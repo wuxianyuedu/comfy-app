@@ -2352,6 +2352,22 @@ describe("认出了归属、只是记录里没有 sha ⇒ 不念「来路不明�
     expect(status.unrecognizedTerminal).toBe(false);
   });
 
+  it("归属表全 403 空、而回调自报身份认得出 ⇒ 也算「认出了归属」（现场 cnb-1k3-1k9g0qftj）", () => {
+    /* PR #6466 那一跑：三环全 403（`owners` 为空），`identityOfCallbackLog` 从回调
+     * build 自己的日志里读出 `callback sha=7834f58e pr=6466`。旧判据只看 `owners`，
+     * 于是这条现成的自报身份被浪费，日志念「认不出归属」。 */
+    const status = readCallbackStatus({ data: [row()] }, { pr: "6466" }, new Map(), {
+      identityOf: () => ({ pr: "6466", sha: `7834f58e${"b".repeat(32)}` }),
+      ownersRead: true,
+      ownersUnanswered: new Set([sn]),
+    });
+    /* sha 读到了 ⇒ 两档都不成立：它既不是「认不出」，也不是「认得出但缺 sha」。 */
+    expect(status.unrecognizedTerminal).toBe(false);
+    expect(status.ownerShaMissing).toBe(false);
+    expect(status.pr).toBe("6466");
+    expect(status.sha.startsWith("7834f58e")).toBe(true);
+  });
+
   it("ownerShaMissingLines：说清「认得出、缺 sha」，下一动作不是补读权", () => {
     const text = ownerShaMissingLines({ context: CTX_LOCAL, sha: "", sn, state: "error" }, "").join(
       "\n",

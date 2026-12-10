@@ -250,8 +250,16 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 时成立：两枚证据（`ownersUnanswered` 点名的 sn、或「一笔都没问成」这一整表缺席）
    * 任一在场即可。没问过（用例给假执行者 / 平台没答 / 本笔 pending）⇒ 保持从前的
    * 「照旧入账」，一个退码都不改。 */
-  /* 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
+  /* **回调自报的身份也算「认出来了」**（ISSUE #6472 · PR #6466 · `cnb-1k3-1k9g0qftj`
+   * 现场）：那一跑三环全 403（`owners` 为空），而 `identityOfCallbackLog` 从回调 build
+   * **自己的日志**里读出了 `callback sha=7834f58e pr=6466` —— 归属其实认得出来，缺的
+   * 只是「记录里那个 sha」这一条路。旧判据只看 `owners`，于是这条现成的自报身份被
+   * 浪费掉，日志念的是「认不出归属」。所以身份读数提到前面算（`describedOf` 的缓存
+   * 由调用方注入），`ownerAsked` / `ownerShaMissing` / `unknownOwner` 都改看它。
+   *
+   * 身份读数先看归属表的 sn 那一项；`target_url` 缺席时那一项根本查不到（`latestSn`
    * 是从「按本跑 sha 枚举出来的那一笔」兜底来的，不在 `owners` 里）⇒ 用它自己的读数。 */
+  const selfDescribed = latest === undefined ? { pr: "", sha: "" } : describedOf(latest);
   const latestOwner = (() => {
     if (latest === undefined) {
       return ownerOf("");
@@ -259,15 +267,16 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     if (onlyOneEnum !== undefined && latestFromUrl === "") {
       return onlyOneEnum[1];
     }
+    /* 归属表认出来了就以它为准（同一判据，`belongsToOtherRun` 已认下）；认不出来就
+     * 退回回调**自己的日志**自报的身份（ISSUE #6452 / #6472）—— 那是唯一一条不要
+     * 构建历史读权的证据（`repo-cnb-trigger:r`），而归属表恰恰是在 403 那一档恒空的。
+     * 判红 / 判绿那一行于是念得出「这笔绑的是哪个 sha、自报的是哪张 PR」，读者不必
+     * 先去补一枚 PR 档上根本没有开关的读权。 */
     const fromChain = ownerOf(owners.get(latestSn));
     if (fromChain.sha !== "" || fromChain.pr !== "") {
       return fromChain;
     }
-    /* 归属链没认出这一笔 ⇒ 退回 status 自己那份自报身份（ISSUE #6452）：判红 /
-     * 判绿那一行于是念得出「这笔绑的是哪个 sha、自报的是哪张 PR」，而读者不必先去
-     * 补一枚 PR 档上根本没有开关的读权。 */
-    const described = describedOf(latest);
-    return { ...fromChain, pr: described.pr, sha: described.sha };
+    return { ...fromChain, pr: selfDescribed.pr, sha: selfDescribed.sha };
   })();
   const ownerValue = latestOwner.sha;
   const ownerAsked =
