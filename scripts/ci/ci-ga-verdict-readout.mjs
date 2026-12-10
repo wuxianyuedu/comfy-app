@@ -470,8 +470,19 @@ export async function main(io = {}) {
     if (selfReported.has(sn)) {
       return selfReported.get(sn);
     }
+    let shape = "";
     const hit =
-      ownersRun === null ? { pr: "", sha: "" } : identityOfCallbackLog(ownersRun, repo, sn);
+      ownersRun === null
+        ? { pr: "", sha: "" }
+        : identityOfCallbackLog(ownersRun, repo, sn, {
+            /* 这一格到底是「读不到」还是「读到了但没那一行」—— 两者在旧读数上同形，
+             * 现场为这个多烧了两跑（ISSUE #6479）。只念，不参与任何判定。 */
+            probe: (reading) => {
+              shape = `第 ${reading.second ? "二" : "一"}格（${reading.stage}）· ${
+                reading.ok ? `${reading.lines} 行` : "没读到 content"
+              }`;
+            },
+          });
     selfReported.set(sn, hit);
     /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
      * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
@@ -481,7 +492,7 @@ export async function main(io = {}) {
         hit.pr === "" && hit.sha === ""
           ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
           : `pr=${hit.pr || "(未标)"} · sha=${hit.sha.slice(0, 8) || "(未标)"}`;
-      log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}`);
+      log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
     }
     return hit;
   };
