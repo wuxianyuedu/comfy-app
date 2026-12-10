@@ -3075,6 +3075,20 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     });
   });
 
+  /* ISSUE #6488 现场（PR #6484 · `cnb-9tp-1k9gcg7u`）那一行读数：`shape` 交给话术的是
+   * **平台答回来的格 id**，不是「第一格 / 第二格」—— 那一跑回的是 `stage-0` 的骨架，
+   * 而真正的判定格另有其名，读的人要能一眼看出「读的是哪一格」再去查它。 */
+  it("identityLine：shape 里念的是格 id（不再用「第一格 / 第二格」）", () => {
+    const line = identityLine({ pr: "", sha: "" }, IDENTITY_NO_CONTENT, "stage-0 · 没读到 content");
+    expect(line).toContain("stage-0");
+    expect(line).toContain("没读到 content");
+    expect(line).not.toContain("第一格");
+    /* 认出来了就念身份，不再念缺席理由。 */
+    expect(identityLine({ pr: "6484", sha: MERGE_SHA }, IDENTITY_READ)).toBe(
+      `pr=6484 · sha=${MERGE_SHA.slice(0, 8)}`,
+    );
+  });
+
   it("identityMarkLines：认出来了 / 没问过 ⇒ 什么都不念", () => {
     expect(identityMarkLines(IDENTITY_READ)).toEqual([]);
     expect(identityMarkLines("")).toEqual([]);

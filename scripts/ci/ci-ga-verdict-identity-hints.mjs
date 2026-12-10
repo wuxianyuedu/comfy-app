@@ -65,7 +65,7 @@ export function missReasonOf(mark = "") {
  *
  * @param {{pr: string, sha: string}} identity 自报的身份（认不出时两枚空串）
  * @param {string} mark 这条路走到了哪一步（`(read)` / `(no-content)` / …）
- * @param {string} [shape] 那一格的行数读数（`第 一格（stage-0）· 89 行`）
+ * @param {string} [shape] 那一格的行数读数（`stage-0 · 89 行`，格名是平台答回来的那一个）
  * @returns {string} 一行读数正文（不含 `[ga-readout]` 前缀）
  */
 export function identityLine(identity, mark = "", shape = "") {
