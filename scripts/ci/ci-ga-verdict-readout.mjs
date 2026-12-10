@@ -121,9 +121,14 @@ export {
   unrecognizedTerminalLines,
   unverifiedLines,
 } from "./ci-ga-verdict-hints.mjs";
-export { identityMarkLines } from "./ci-ga-verdict-identity-hints.mjs";
-/* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在
- * `ci-ga-verdict-fold.mjs`：一份实现、多个出口（§12.18），既有 import 逐字不变。 */
+/* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
+ * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
+import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
+
+export { identityLine, identityMarkLines, missReasonOf };
+
+/* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在 `ci-ga-verdict-fold.mjs`：
+ * 一份实现、多个出口（§12.18），既有 import 逐字不变。 */
 import { onlyOthersRun, unverifiedStatus, verdictFromStatus } from "./ci-ga-verdict-fold.mjs";
 
 export {
@@ -393,16 +398,12 @@ export async function main(io = {}) {
               },
             });
       selfReported.set(sn, reading);
-      /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
-       * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
-       * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
+      /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据，读成什么样必须落得
+       * 下痕迹。认不出时**按 mark 分开念**（#6490）：`(no-content)` 是「没读到正文」，不是
+       * 「里面没有那一行」—— 旧写法把两者压成一句，读者被指去查一个没有病因的方向。 */
       if (!json) {
-        const { pr: hitPr, sha: hitSha } = reading.identity;
-        const read =
-          hitPr === "" && hitSha === ""
-            ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
-            : `pr=${hitPr || "(未标)"} · sha=${hitSha.slice(0, 8) || "(未标)"}`;
-        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
+        const { identity, mark } = reading;
+        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
       }
     }
     return selfReported.get(sn);

@@ -33,7 +33,9 @@ import {
   ownersDenied,
   ownersDeniedLines,
   ownerShaMissingLines,
+  identityLine,
   identityMarkLines,
+  missReasonOf,
   unrecognizedTerminalLines,
   readCallbackOwners,
   readOneCallbackBuild,
@@ -3119,6 +3121,30 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     /* `(no-line)` 而 `text` 为空是「这一格没读到正文」—— 不拿空串推出「确认没有」，
      * 也不推出「有但没认下」，照旧念原来那一句（退回改动之前的行为）。 */
     expect(identityMarkLines(IDENTITY_NO_LINE, "").join("\n")).toContain("里面没有");
+  });
+
+  /* ISSUE #6490 第二处（PR #6484 · `cnb-p79-1k9gb2o1o` · stage-0 · 152s 现场）：那一跑念的是
+   * 「那几格日志里没有 `callback sha=… pr=…` 这一行」，而那一格回的是**骨架**（`data` 在、
+   * `content` 不在）—— 「没读到正文」被念成了「读到了、只是没有那一行」，读者于是去查
+   * 「那一笔没跑到判定格 / 日志被截断」，两条都不是病因。 */
+  it("missReasonOf：`(no-content)` 不许念成「里面没有那一行」（ISSUE #6490）", () => {
+    const gone = missReasonOf(IDENTITY_NO_CONTENT);
+    expect(gone).toContain("骨架");
+    expect(gone).toContain("没读到");
+    expect(gone).not.toContain("没有 `callback");
+    /* 反过来：`(no-line)` 才是「读到了、里面没有那一行」。两档必须读得出差别。 */
+    expect(missReasonOf(IDENTITY_NO_LINE)).toContain("没有 `callback");
+    expect(gone).not.toBe(missReasonOf(IDENTITY_NO_LINE));
+  });
+
+  it("identityLine：认得出念身份，认不出念成因", () => {
+    expect(identityLine({ pr: "6484", sha: MERGE_SHA }, IDENTITY_READ)).toBe(
+      `pr=6484 · sha=${MERGE_SHA.slice(0, 8)}`,
+    );
+    /* 认不出时产出的是 `missReasonOf` 那一句 —— 一份出处，不在这里重写一份措辞。 */
+    expect(identityLine({ pr: "", sha: "" }, IDENTITY_NO_CONTENT)).toBe(
+      `没认出来（${missReasonOf(IDENTITY_NO_CONTENT)}）`,
+    );
   });
 
   it("ownersDeniedLines：把「①认自报身份」这条出路自己的读数念出来（现场那一跑）", () => {
