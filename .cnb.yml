@@ -1883,6 +1883,13 @@ master:
             echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
             echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
             echo "[ga-verdict] callback cnb_pr=$cnb_pr pr_check=$pr_match"
+            # 结论明细进 status 的 `description`（ISSUE #6452）：平台把本 build 的终态
+            # 写进预合并 sha 的 commit-statuses 时，`description` 由两条**源分支代码
+            # 读不到**的身份读数拼成 —— 本 build 自报的 PR 号（`GA_PR_NUMBER`）与绑定
+            # sha（`GA_CALLBACK_SHA`）。回读格于是有一条不依赖 `target_url`、也不依赖
+            # 构建历史读权（`repo-cnb-history:r`，PR 档令牌拿不到，#3491）的归属证据。
+            # 只写这一格，不新增日志行（no-platform-ci-config 的日志契约逐行钉着）。
+            echo "[ga-verdict] $short\npr=$pr sha=$sha"
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2

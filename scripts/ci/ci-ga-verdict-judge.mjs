@@ -158,6 +158,14 @@ export function judgeVerdict(env) {
     `[ga-verdict] callback cnb_commit=${cnbSha} (short=${cnbShort}) sha_check=${shaCheck}`,
     `[ga-verdict] callback merge_sha=${mergeSha} (short=${mergeShort}) pr=${pr} target_pr=${pr} target_check=${target}`,
     `[ga-verdict] callback cnb_pr=${cnbPr} pr_check=${prCheck}`,
+    /* 结论明细进 status 的 `description`（ISSUE #6452）：平台把本 build 的终态写进
+     * 预合并 sha 的 commit-statuses 时，`description` 由两条**源分支代码读不到**的
+     * 身份读数拼成 —— 本 build 自报的 PR 号与绑定 sha。回读格于是有一条不依赖
+     * `target_url`、也不依赖构建历史读权（`repo-cnb-history:r`，PR 档令牌拿不到，
+     * #3491）的归属证据。与 `.cnb.yml` 那段内联 sh 逐行同形（对拍见
+     * `tests/ci-ga-verdict-judge.test.ts`）。 */
+    `[ga-verdict] ${short}`,
+    `pr=${pr} sha=${sha}`,
   ];
   if (role !== "callback") {
     lines.push("[ga-verdict] role is not callback, inconclusive (not a pass)");

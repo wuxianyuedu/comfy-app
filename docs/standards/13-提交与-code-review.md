@@ -10473,6 +10473,37 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 **判定一个字没动**：三态、退码、「取不到 ≠ 判红」全部照旧；取不到仍然只回 `null`、
 由调用方退回 GitHub 链路。
 
+##### 13.5.33.14 `description` 里那两枚自报身份：归属不必先有读权（ISSUE #6452）
+
+**改的是「归属证据从哪来」与「问不出来的那一档怎么处置」，不是三态判据。** 承重退码一个字
+没动：读到绿仍是 `0`、读到红仍是 `1`、没结论仍是 `2`（fail-closed 拦合）。
+
+现场（PR #6432 · build `cnb-nlp-1k9epus9g` / `cnb-npn-1k9f2un8h`）：`GA 回调结论回读`
+这一格跑在 `pull_request` build 上，令牌没有 `repo-cnb-history:r`（#3491）—— 归属链三环
+（`--sn` 定向查 / `--event` 翻页 / `--sha` 定向枚举）**全部 403**，归属表恒为空。此时
+`unverifiedStatus()` 把「本笔已终态 + 归属链问过没答」折成 `NO_FACT` 并走**提前收工**
+那一支：现场最短 **2.1s** 就退 2，70m 预算根本没机会用上，日志还把下一动作指到
+「补读权 `repo-cnb-history:r`」—— 而那枚读权在 PR 事件上**没有开关可改**（#3446）。
+
+三处同批落地：
+
+| 层次 | 改了什么 | 落在哪 |
+| ---- | -------- | ------ |
+| 证据 | `.cnb.yml` 的 `GA 结论判定` 往 commit-status 的 `description` 里写 `pr=<号> sha=<40 位>`（回调 build **自己就有**的两枚原值）；`readCallbackStatus` 在归属链认不出那一笔时用 `identityOfDescription()` 补位 | `.cnb.yml` 的 `api_trigger_ga_verdict` 段 / `scripts/ci/ci-ga-verdict-status.mjs` |
+| 判据 | 新增 `denied` 读数（`callbackBuildDenied()` 直接读执行者 stderr 认 403，因为 403 那一形 stdout 为空、`cnbJson` 回 `null`）：「问不出来」不再等于「还没等到」，这一档**不提前收工** | `ci-ga-verdict-status.mjs` / `ci-ga-verdict-readout.mjs` 的 `ownersDenied()` |
+| 话术 | `ownersDeniedLines()` 替掉原先把「补读权」印成下一动作的那一段，改成两条走得通的路 | `ci-ga-verdict-readout.mjs` |
+
+**为什么 `description` 这条路走得通**：它不依赖 `target_url`（平台那份 status 项可以不带，
+#6436 现场一条都没有）、不依赖构建历史读权（PR 档拿不到）、也不多一次网络 —— 那两枚就在
+平台已经写好的字段里。别人的回调自报了别的号 ⇒ 照样由 `belongsToOtherRun` 判成不入账，
+**别人的红仍不许折成本跑的红**。
+
+**两份执行者同批改**：`.cnb.yml` 的内联 sh 与 `scripts/ci/ci-ga-verdict-judge.mjs` 逐行对拍
+（`tests/ci-ga-verdict-judge.test.ts`），只改一边当场红。
+
+**顺手收掉两处 `--json` 契约泄漏**：未终态那行等待读数与归属链的人读散文原先不过 `json`
+闸，机器档可能被几行散文打断；此后 `--json` 恒为一行。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
