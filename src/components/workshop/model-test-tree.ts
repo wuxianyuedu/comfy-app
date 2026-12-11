@@ -35,7 +35,8 @@ export const MODEL_TREE_LAYOUTS: ReadonlyArray<{
 /** 树里的来源目录：工作流三档 + 本地 Ollama + 远端 API 模型。 */
 export type ModelTreeSource = WorkshopWorkflowSource | "local" | "remote";
 
-const TREE_SOURCES: ReadonlyArray<{ id: ModelTreeSource; label: string }> = [
+/** 来源全集（多选筛选的取值空间；顺序即展示顺序，#6534）。 */
+export const TREE_SOURCES: ReadonlyArray<{ id: ModelTreeSource; label: string }> = [
   { id: "disk", label: "磁盘" },
   { id: "official", label: "官方" },
   { id: "cloud", label: "云端" },
@@ -538,6 +539,17 @@ export function filterModelTreeEntries(
       `${entry.modelName} ${entry.label} ${entry.kind} ${MODEL_TEST_KIND_LABELS[entry.kind]} ${entry.source} ${sourceLabel}`,
     );
   });
+}
+
+/** 按「用途 / 来源」多选集合过滤树条目（#6534）。空集合 = 该维什么都不显示；
+ *  传满全部取值 = 该维不筛（等价「全部」）。两维取交集。 */
+export function applyModelTreeFacets(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  facets: { kinds: ReadonlyArray<ModelTestKind>; sources: ReadonlyArray<ModelTreeSource> },
+): Array<ModelTreeEntry> {
+  const kinds = new Set(facets.kinds);
+  const sources = new Set(facets.sources);
+  return entries.filter((entry) => kinds.has(entry.kind) && sources.has(entry.source));
 }
 
 /** 本地存储里的模型名清单（坏数据 / 非字符串一律丢弃，不抛）。 */

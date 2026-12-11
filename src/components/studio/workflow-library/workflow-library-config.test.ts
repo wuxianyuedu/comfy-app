@@ -174,31 +174,37 @@ describe("isTechnicalName 技术文件名识别", () => {
   });
 });
 
-describe("filterPending 待载入行筛选（#4465）", () => {
+describe("filterPending 待载入行筛选（#4465 / #6534 多选）", () => {
   const pending: Array<PendingRow> = [
     { id: "p-1", name: "alpha", sourcePath: "D:/w/alpha.json" },
     { id: "p-2", name: "beta", sourcePath: "D:/w/beta.json" },
   ];
-  const base = { model: "all", search: "", source: "all", type: "all" } as const;
+  const base = {
+    model: "all",
+    search: "",
+    sources: ["disk", "official", "cloud"],
+    types: ["image", "video", "audio"],
+  } as const;
 
   it("无筛选时全量返回；搜索按名称匹配", () => {
     expect(filterPending(pending, base)).toEqual(pending);
     expect(filterPending(pending, { ...base, search: "alp" })).toEqual([pending[0]!]);
   });
 
-  it("切到「官方 / 云端」→ 磁盘待载入项整块隐藏（既有口径）", () => {
-    expect(filterPending(pending, { ...base, source: "official" })).toEqual([]);
-    expect(filterPending(pending, { ...base, source: "cloud" })).toEqual([]);
+  it("只勾「官方 / 云端」（没勾磁盘）→ 磁盘待载入项整块隐藏（既有口径）", () => {
+    expect(filterPending(pending, { ...base, sources: ["official"] })).toEqual([]);
+    expect(filterPending(pending, { ...base, sources: ["cloud"] })).toEqual([]);
   });
 
-  it("类型 / 模型筛选激活 → 待载入项隐藏（与计数口径一致：不进具体分类）", () => {
-    expect(filterPending(pending, { ...base, type: "video" })).toEqual([]);
-    expect(filterPending(pending, { ...base, type: "image" })).toEqual([]);
+  it("类型收窄 / 模型筛选激活 → 待载入项隐藏（与计数口径一致：不进具体分类）", () => {
+    expect(filterPending(pending, { ...base, types: ["video"] })).toEqual([]);
+    expect(filterPending(pending, { ...base, types: ["image"] })).toEqual([]);
     expect(filterPending(pending, { ...base, model: "z-Image" })).toEqual([]);
   });
 
-  it("来源=disk 时待载入项保留（它们本来就来自磁盘）", () => {
-    expect(filterPending(pending, { ...base, source: "disk" })).toEqual(pending);
+  it("勾了磁盘（含全勾）→ 待载入项保留（它们本来就来自磁盘）", () => {
+    expect(filterPending(pending, { ...base, sources: ["disk"] })).toEqual(pending);
+    expect(filterPending(pending, base)).toEqual(pending);
   });
 });
 
@@ -236,13 +242,27 @@ describe("来源三分（#5394）：磁盘 / 官方 / 云端", () => {
     });
   });
 
-  it("filterWorkflows 按三分来源筛选", () => {
-    const base = { model: "all", search: "", type: "all" } as const;
-    expect(filterWorkflows([disk, official, cloud], { ...base, source: "disk" })).toEqual([disk]);
-    expect(filterWorkflows([disk, official, cloud], { ...base, source: "official" })).toEqual([
+  it("filterWorkflows 按来源多选筛选", () => {
+    const base = { model: "all", search: "", types: ["image", "video", "audio"] } as const;
+    expect(filterWorkflows([disk, official, cloud], { ...base, sources: ["disk"] })).toEqual([
+      disk,
+    ]);
+    expect(filterWorkflows([disk, official, cloud], { ...base, sources: ["official"] })).toEqual([
       official,
     ]);
-    expect(filterWorkflows([disk, official, cloud], { ...base, source: "cloud" })).toEqual([cloud]);
+    expect(filterWorkflows([disk, official, cloud], { ...base, sources: ["cloud"] })).toEqual([
+      cloud,
+    ]);
+    /* 多选并集：勾磁盘 + 云端 → 两条都在（顺序按排序，这里只断言集合）。 */
+    expect(
+      filterWorkflows([disk, official, cloud], { ...base, sources: ["disk", "cloud"] })
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(["c", "d"]);
+    /* 全勾 = 不筛该维（等价旧「全部」）。 */
+    expect(
+      filterWorkflows([disk, official, cloud], { ...base, sources: ["disk", "official", "cloud"] }),
+    ).toHaveLength(3);
   });
 });
 
