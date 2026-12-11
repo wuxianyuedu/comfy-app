@@ -130,6 +130,9 @@ export type ModelTreeNode = {
   key: string;
   kind?: ModelTestKind;
   label: string;
+  /** 叶子标签本身就是来源名（#5896 单来源折成叶、#6503 按模型来源收成叶）：
+   *  此时行内不再重复挂同一枚来源徽标（对齐 #6467「祖先已表达的维度不重复」）。 */
+  labelIsSource?: boolean;
   local?: boolean;
   mode?: string;
   modelName?: string;
@@ -245,6 +248,7 @@ function buildSourceAsLeafNodes(
         {
           ...leafNode(entry, key),
           label: sourceLabel(source.id),
+          labelIsSource: true,
           source: source.id,
         } satisfies ModelTreeNode,
       ];
@@ -295,12 +299,13 @@ function buildModelNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
   /**
-   * 按用途布局里的来源层如何收起：
+   * 按用途 / 按来源布局里的来源层如何收起：
    * - `collapse`（#5891，对话）：单一来源时整层去掉，叶子直接挂模型下；
    * - `asLeaf`（#5896，图片 / 视频）：单一来源时来源自己变成一片可点叶子；
-   * - `keep`（按来源 / 按模型布局）：保留来源分组。
+   * - `modelLeaf`（#6503，按来源布局）：来源已是顶层骨架，唯一取值时把模型收成
+   *   直达叶（点开工作流），去掉其下重复的来源分组与同名叶子；多取值保留分组。
    */
-  sourceMode: "collapse" | "asLeaf" | "keep",
+  sourceMode: "collapse" | "asLeaf" | "modelLeaf",
 ): Array<ModelTreeNode> {
   const groups = new Map<string, Array<ModelTreeEntry>>();
   for (const entry of entries) {
@@ -318,6 +323,37 @@ function buildModelNodes(
     }
     const modelKey = `${keyPrefix}model:${modelName}`;
     const sources = new Set(groupEntries.map((entry) => entry.source));
+    /* 「按来源」布局（#6503）：来源已是顶层骨架，模型层再按来源分组纯属重复。
+     * 唯一取值时模型节点直接收成可点叶（点开工作流）；多取值才保留分组消歧。 */
+    if (sourceMode === "modelLeaf") {
+      const values = new Set(groupEntries.map((entry) => entry.value));
+      if (values.size === 1) {
+        const entry = groupEntries[0];
+        if (entry === undefined) {
+          return [];
+        }
+        return [
+          {
+            children: [],
+            entry,
+            key: `${modelKey}:leaf:${entry.value}`,
+            kind: first.kind,
+            label: modelName,
+            modelName,
+            source: entry.source,
+          } satisfies ModelTreeNode,
+        ];
+      }
+      return [
+        {
+          children: dedupeLeaves(groupEntries, (entry) => `leaf:${modelKey}:${entry.value}`),
+          key: modelKey,
+          kind: first.kind,
+          label: modelName,
+          modelName,
+        } satisfies ModelTreeNode,
+      ];
+    }
     if (sourceMode === "collapse" && sources.size === 1) {
       return [
         {
@@ -367,7 +403,7 @@ function buildKindNodes(
     const children: Array<ModelTreeNode> =
       kind === "chat"
         ? forSourceLayout
-          ? buildModelNodes(kindEntries, `${kindKey}:`, "keep")
+          ? buildModelNodes(kindEntries, `${kindKey}:`, "modelLeaf")
           : buildSupplierNodes(kindEntries, `${kindKey}:`)
         : generativeModeCodes(kind).flatMap((code) => {
             const modeEntries = kindEntries.filter((entry) => entry.mode === code);
@@ -379,7 +415,7 @@ function buildKindNodes(
                 children: buildModelNodes(
                   modeEntries,
                   `${kindKey}:${code}:`,
-                  forSourceLayout ? "keep" : "asLeaf",
+                  forSourceLayout ? "modelLeaf" : "asLeaf",
                 ),
                 key: `${kindKey}:${code}`,
                 kind,
@@ -440,7 +476,7 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
       }
       return [
         {
-          children: buildSourceNodes(modeEntries, `${modelKey}:${type.code}:`),
+          children: buildSourceAsLeafNodes(modeEntries, `${modelKey}:${type.code}:`),
           key: `${modelKey}:${type.code}`,
           kind: type.category,
           label: type.label,
@@ -453,7 +489,9 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
       {
         children: [
           ...modeNodes,
-          ...(chatEntries.length === 0 ? [] : buildSourceNodes(chatEntries, `${modelKey}:chat:`)),
+          ...(chatEntries.length === 0
+            ? []
+            : buildSourceAsLeafNodes(chatEntries, `${modelKey}:chat:`)),
         ],
         key: modelKey,
         kind: first.kind,
