@@ -913,6 +913,8 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(all).toContain("归属：回调构建列表读不成");
     expect(all).not.toContain("不入账");
     expect(all).toContain("认不出归属");
+    /* 本跑绿红未知 ≠ 本跑判红（ISSUE #6545）：话术分档锁在这条结论行上。 */
+    expect(all).toContain("绿红未知");
   });
 });
 
@@ -1295,6 +1297,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(all).not.toContain("⇒ 红");
     expect(all).not.toContain("错误日志怎么取");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     /* 那枚读权在 PR 档上改不了 ⇒ 只作为背景出现，不许是下一动作（#6452）。 */
     expect(all).toContain("没有开关可改");
   });
@@ -1496,6 +1499,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     /* 终态 ⇒ 不再把预算走满（#6477）。 */
     expect(polls).toBe(1);
     expect(lines.join("\n")).toContain("认不出归属");
+    expect(lines.join("\n")).toContain("绿红未知");
   });
 });
 
@@ -2110,6 +2114,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(polls).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("没有开关可改");
     /* 不再把人指向那条走不通的路（旧话术里的「补读权」是下一动作）。 */
     expect(all).not.toContain("而是**补读权**");
@@ -4061,6 +4066,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(code).toBe(2);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("也被读权挡回来了");
     /* 终态 + 结构性读不到 ⇒ 不再把 70m 预算走满（ISSUE #6477 的口径没变）。 */
     expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
@@ -4180,6 +4186,7 @@ describe("自报身份那条读数的两处自相矛盾（ISSUE #6487）", () =>
     expect(code).toBe(2);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("没有日志正文");
     expect(all).not.toContain("没有 `pr=`");
   });

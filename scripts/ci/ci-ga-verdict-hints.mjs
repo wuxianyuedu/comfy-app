@@ -47,7 +47,11 @@ export function unrecognizedTerminalLines(status, mergeSha, why = {}) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   return [
-    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**，且本跑 sha 一个都没读到",
+    /* 本跑绿红未知 ≠ 本跑判红（ISSUE #6545）：终态落定而认不出归属时，读者此前会把
+     * 这一行读成「一重跑就失败 / 代码红了」，而同一时刻 GA 侧可能已判绿（#6545 现场：
+     * 回读格退 2 与 GA success 相隔十几秒）。话术把「本跑的判决未知」与「本跑判红」
+     * 在字面上分开，退码一个字不改（仍是 2，fail-closed 拦合）。 */
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属，且本跑 sha 一个都没读到；不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：这一笔回调**已经是终态**，而本跑的预合并 sha 三个来源全空",
@@ -125,7 +129,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   return [
-    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链没给出这一笔的记录：定向查 `build get-build-logs --sn <构建号>`、",
@@ -207,7 +211,7 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   return [
-    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
@@ -265,7 +269,7 @@ export function absentLines(status, mergeSha, why = /** @type {Why} */ ({})) {
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
   const sn = buildNo(status);
   return [
-    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
+    "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
