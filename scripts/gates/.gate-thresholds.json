@@ -22,6 +22,26 @@
       "why": "基础设施层（scripts/tools）同维度硬闸，与 R5 同一把尺子（组内必须同数）。"
     },
     {
+      "file": "scripts/gates/check-file-structure.cjs",
+      "const": "R5_RECOMMENDED_LINES",
+      "value": 500,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "r5-recommended-lines",
+      "why": "R5 推荐规模 / 收缩棘轮触发线（#6511）：基线 > 此值的 src 文件被本次改动修改时必须收缩。调大 = 更少文件受棘轮（更松）。infra 姊妹档本期未接（见规范 §12.6：判据层自身先做 R5 逻辑外提再同数接入）。"
+    },
+    {
+      "file": "scripts/gates/check-file-structure.cjs",
+      "const": "R5_SHRINK_STEP",
+      "value": 30,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-stricter",
+      "group": "r5-shrink-step",
+      "why": "R5 收缩棘轮每次触碰至少降的台阶（#6511）：允许上限 = max(推荐, 基线 − 本值)。调大 = 每次必须降更多（更严）。infra 侧后续接入时须与本值同数。"
+    },
+    {
       "file": "scripts/gates/check-function-length.cjs",
       "const": "HINT_LINES",
       "value": 400,
