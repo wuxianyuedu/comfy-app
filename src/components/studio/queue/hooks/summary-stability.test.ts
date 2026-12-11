@@ -2,7 +2,7 @@
  *  不让每 ~2.2 秒的 COUNT 轮询击穿统计卡与整张队列视图的 memo。 */
 import { describe, expect, it } from "vitest";
 
-import { sameStats } from "./use-queue-monitor";
+import { sameStats } from "../queue-monitor-config";
 
 describe("sameStats", () => {
   it("四个计数都相同判等价（即使每轮是新对象）", () => {

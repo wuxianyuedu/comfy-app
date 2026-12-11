@@ -58,6 +58,18 @@ export function bucketQueueRows(rows: ReadonlyArray<QueueRow>): QueueBuckets {
 /** 顶部指标带的四格读数（纯派生，视图只渲染）。今日终态按真实结束时刻统计，
  * 历史任务在今天重跑完成也能计入；缺少结束时刻的旧数据才退回创建时刻。
  * 窗口版只作首帧兜底：正式口径走 {@link queueStatsFromCounts} 的服务端全量计数。 */
+/** summary 四个计数的内容判等：轮询每轮都给新对象，值没变就不该换引用，
+ *  否则 stats 一变、整张队列视图跟着重渲（#5158）。 */
+export function sameStats(prev: QueueStats | null, next: QueueStats): boolean {
+  return (
+    prev !== null &&
+    prev.failedToday === next.failedToday &&
+    prev.queued === next.queued &&
+    prev.running === next.running &&
+    prev.succeededToday === next.succeededToday
+  );
+}
+
 export type QueueStats = {
   failedToday: number;
   queued: number;
