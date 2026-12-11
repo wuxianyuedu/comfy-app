@@ -267,6 +267,13 @@ export async function main(io = {}) {
   const pollRaw = Number(readOption(argv, "--poll-ms") || DEFAULT_POLL_MS);
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;
   const pollMs = Number.isFinite(pollRaw) && pollRaw > 0 ? pollRaw : DEFAULT_POLL_MS;
+  /* 终态后那一读前先等多久（ISSUE #6519）：平台把那一格的正文写上去要时间，落终态立刻
+   * 读仍然读在写完之前（PR #6513 现场：落终态后那一读还是骨架，隔几分钟同一格 89 行）。
+   * 默认就是下一拍的间隔（10s）；单独一枚而不是复用 `pollMs`，是因为它只影响这一读 ——
+   * 后续各眼的间隔与预算一个字不动。 */
+  const finalLookRaw = Number(readOption(argv, "--final-look-wait-ms") || pollMs);
+  const finalLookWaitMs =
+    Number.isFinite(finalLookRaw) && finalLookRaw >= 0 ? finalLookRaw : pollMs;
   const json = argv.includes("--json");
   /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` 只会换回 404 / 空体，而它们在旧读数上与「读权
    * 403」「平台没答」长得一模一样（ISSUE #6479 现场为这绕了两跑）。**不是前提门禁**：
@@ -331,6 +338,17 @@ export async function main(io = {}) {
   let lastPresent;
   /* 回调自报身份那条路的读数（#6476 / #6487）：走到哪一步 + 实际读到的正文，只喂话术。 */
   let lastIdentity = { identityMark: "", identityText: "" };
+  /**
+   * 收工口要的那一份「终态后那一眼到底等了多久、读到了什么」（ISSUE #6519）。
+   *
+   * 三个数只有在这一读真发生过时才有值；没发生过就是「没等」，读者据此分开
+   * 「没等到正文」与「压根没等到」（后者是判据没走到那条路）。
+   *
+   * @param {{at: {mark?: string}, done: boolean, waitedMs: number}} io 这一读的状态
+   * @returns {{waitedMs: number, mark: string}} 读数（`done` 为假时 `mark` 是空串）
+   */
+  const lastFinalLook = ({ at, done, waitedMs }) =>
+    done ? { waitedMs, mark: at.mark ?? "" } : { waitedMs: 0, mark: "" };
   const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
@@ -362,6 +380,10 @@ export async function main(io = {}) {
    * 靠 `terminalLookPending()` 拿这两枚判（判据住在 `ci-ga-verdict-verdict.mjs`）。 */
   let finalLook = { mark: "", pending: false };
   let finalLookDone = false;
+  /* 「这一次为终态后的那一眼等了几毫秒」（ISSUE #6519）：平台把那一格的正文写上去要时间，
+   * 落终态立刻读仍然读在写完之前。等一拍再读；这一枚只喂读数，不改判决 ——
+   * 读者要能分开「没等 / 等了但没读到 / 等了读到了」三件事。 */
+  let finalLookWaitedMs = 0;
   /* 「回调自报身份」这条证据的读取与缓存搬去了 `ci-ga-verdict-identity-reader.mjs` 的
    * `makeIdentityReader()`（ISSUE #6506）：缓存规则是**策略**，每多一种「这一读没认出来」
    * 的成因长的都是它，轮询链一个字都不用动 —— 它要在这份文件里做的只有交几个出口。 */
@@ -571,10 +593,19 @@ export async function main(io = {}) {
      * 「自报身份」那一格可能正好在这之后才写完。读完再走同一条收工判定（认不出仍是 `2`）。 */
     if (terminalLookPending({ status, stop, at: finalLook, done: finalLookDone })) {
       finalLookDone = true;
+      /* 先等一拍再读（ISSUE #6519）：落终态与那一格写完正文不是同一刻，立刻读还是骨架。
+       * 只等这一跑剩下的预算，不多花 —— 预算到顶时等 0 毫秒，读数如实念「没等」
+       * （那不是「读作通过」，它仍按认不出折 `2`）。 */
+      finalLookWaitedMs = Math.max(0, Math.min(finalLookWaitMs, deadline - now()));
+      if (finalLookWaitedMs > 0) {
+        // oxlint-disable-next-line no-await-in-loop -- 这一等是本次重读序的一部分
+        await sleep(finalLookWaitedMs);
+      }
       if (!json) {
         log(
           "[ga-readout] 回调已落终态，而「自报身份」那一格这一刻还是骨架 ⇒ 落终态之后再读一眼" +
-            `（${finalLook.mark || "(未读)"}；这一读只为认身份，不改判决）`,
+            `（${finalLook.mark || "(未读)"}；先等 ${Math.round(finalLookWaitedMs / 1000)}s 再读，` +
+            "这一读只为认身份，不改判决）",
         );
       }
       identityReadingOf(status.sn);
@@ -611,6 +642,11 @@ export async function main(io = {}) {
         status,
         waited: waitedLabel(now(), deadline, budgetMs),
         waitedWall: Math.max(0, now() - (deadline - budgetMs)),
+        finalLook: lastFinalLook({
+          at: finalLook,
+          done: finalLookDone,
+          waitedMs: finalLookWaitedMs,
+        }),
       });
     }
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
