@@ -3191,6 +3191,156 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(reading.identity).toEqual({ pr: "6499", sha: MERGE_SHA.toLowerCase() });
   });
 
+  /**
+   * 复现 ISSUE #6500 的现场：回调 build 一启动，判定格就挂在排行榜上（`duration=0`、
+   * 没有正文），而平台答回来的格名**就是** `GA 结论判定`。
+   *
+   * 线上（PR #6499 · 回读格 `cnb-dap-1k9hei6ee` · 回调 build `cnb-u38-1k9hepfvb`）那一跑：
+   *
+   *   · 第一眼读到的正是这一格 —— 平台答了，但 `content` 还没有（那一笔刚 `start`）；
+   *   · 回读格据此念「`stage-0` · 没读到 content」，并把这一份**落进了缓存**；
+   *   · 4m 后回调那格写完 89 行（第 86 行就是 `callback self sha=6396d538… pr=6499`），
+   *     回读格却每眼都交回缓存里那份 `(no-content)` ⇒ 终态 `state=error` 折成 `2`，
+   *     那一枚不要构建历史读权的归属证据被缓存的**第一眼**永久判死。
+   *
+   * 两条成因必须分开念：`(no-content)` 在「已过清理期」那一档下一步是换通路
+   * （`GA_CALLBACK_SHA`），在「还没跑到」这一档下一步是再等一眼。
+   */
+  it("判定格还没跑到（骨架 + 格名 GA 结论判定）⇒ 不再问一遍结构（#6500）", () => {
+    const calls: string[][] = [];
+    const run = (_cmd: string, args: string[]) => {
+      calls.push(args);
+      /* 平台答了这一格、也答了它的名字，只是还没写正文。 */
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } }),
+      };
+    };
+    const seen: { stageName?: string }[] = [];
+    const reading = identityReadingOfCallbackLog(run, "moon-read/x", sn, {
+      probe: (one) => seen.push(one),
+    });
+    expect(reading.mark).toBe(IDENTITY_NO_CONTENT);
+    /* 一次 `get-build-status`（第一读的格 id）+ 一次 `get-build-stage`；**没有**第二读。 */
+    expect(calls.filter((args) => args.includes("get-build-status"))).toHaveLength(1);
+    expect(calls.filter((args) => args.includes("get-build-stage"))).toHaveLength(1);
+    /* 读数里带得出「这一格叫什么」—— 那是「还没跑到」与「已过清理期」唯一分得开的地方。 */
+    expect(seen[0]?.stageName).toBe(CALLBACK_STAGE_NAME);
+  });
+
+  /**
+   * 「骨架不落缓存」那半（ISSUE #6493 / #6500）：判定格**还没跑到**的那一眼读回来的是
+   * 骨架，而它在下一眼就会变成能读的那一份 —— 落进缓存就等于把整跑唯一的归属证据判死。
+   *
+   * 线上形状（PR #6499 · 回读格 `cnb-dap-1k9hei6ee` · 回调 build `cnb-u38-1k9hepfvb`）：
+   * 第一眼 `stage-0` 有 `data`、`name=GA 结论判定`、没有 `content`；第二眼同一格 89 行、
+   * 第 86 行就是 `callback self sha=6396d538… pr=6499`。
+   */
+  it("判定格先回骨架、后回正文 ⇒ 第二眼要认得出（骨架不落缓存，#6500）", async () => {
+    const mergeSha = `6396d538${"c".repeat(32)}`;
+    let stageReads = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-status")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: {
+              pipelinesStatus: {
+                "p-001": { stages: [{ id: "stage-0", name: CALLBACK_STAGE_NAME }] },
+              },
+            },
+          }),
+        };
+      }
+      stageReads += 1;
+      /* 第一眼：那一格挂着、没正文；之后：正文写好了。 */
+      const data =
+        stageReads === 1
+          ? { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME }
+          : {
+              content: [
+                `[ga-verdict] callback cnb_commit=${mergeSha} (short=6396d538) sha_check=match`,
+                `[ga-verdict] callback self sha=${mergeSha} pr=6499`,
+              ],
+              id: "stage-0",
+              name: CALLBACK_STAGE_NAME,
+            };
+      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
+    };
+    let eyes = 0;
+    const lines: string[] = [];
+    /* 时钟：前两眼在预算内，第三眼到顶 —— 轮询链跑三眼就收工，退码仍是 2（fail-closed）。 */
+    const now = () => {
+      eyes += 1;
+      return eyes <= 4 ? 0 : 60_000;
+    };
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        "--budget-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: (line) => lines.push(line),
+      now,
+      run,
+      sleep: () => undefined,
+    });
+    const text = lines.join("\n");
+    /* 第二眼认出了自报身份 ⇒ 读数里有那一份，且不再停在「没读到 content」。
+     * 行形：`自报身份：build <sn> ⇒ pr=6499 · sha=6396d538 · stage-0（GA 结论判定） · 2 行 · 自报行 命中` */
+    expect(text).toContain("pr=6499 · sha=6396d538");
+    expect(text).toContain("自报行 命中");
+    /* 第一眼那份 `(no-content)` 的读数**不许**被缓存下来跟着走到底。 */
+    expect(text.split("没读到 content").length - 1).toBeLessThanOrEqual(1);
+    /* 自报身份这条证据**认得出**了（那是本单要的那一格读数）；这一跑的红仍来自
+     * commit-status 本身（`state=error`），与认没认出身份无关 —— 判据一个字没动。 */
+    expect(code).toBe(1);
+    expect(stageReads).toBeGreaterThan(1);
+  });
+
+  it("identityFromStage：格名与「算不算判定格」是原始读数，不参与认身份（#6500）", () => {
+    const skeleton = identityFromStage({
+      json: { data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } },
+    });
+    expect(skeleton).toMatchObject({
+      isVerdictStage: true,
+      pr: "",
+      stageName: CALLBACK_STAGE_NAME,
+    });
+    /* `prepare` 那一格（整段 sh 回显）不算判定格。 */
+    const prepare = identityFromStage({
+      json: { data: { content: ["role=${GA_ROLE:-}"], name: "prepare" } },
+    });
+    expect(prepare.isVerdictStage).toBe(false);
+    /* 平台没答名字时两枚都给得出来「没有」，不猜。 */
+    expect(identityFromStage({ json: { data: {} } })).toMatchObject({
+      isVerdictStage: false,
+      stageName: "",
+    });
+  });
+
   it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
     /* `text` 是那一格**读到的正文**（ISSUE #6487）：`(no-content)` 没有正文 ⇒ 空串，
      * 而 `(no-line)` 恰恰是「读到了、认不下」—— 正文必须在，话术才说得出两者的差别。 */
@@ -3908,6 +4058,15 @@ describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
      * 同时成立。没读到正文时只有「没读到」这一件事说得出口。 */
     expect(shapeOf({ lines: 0, ok: false, stageId: "stage-0" })).toBe("stage-0 · 没读到 content");
     expect(shapeOf({ ok: false })).not.toContain("自报行");
+  });
+
+  it("shapeOf：念得出平台答回来的格名（ISSUE #6500）", () => {
+    /* 现场那三条读数打架的根因之一：`stage-0` 的真名**就是** `GA 结论判定`，而读数里
+     * 只有 `stage-0` —— 读的人没法把「这一格是判定格」与「没读到 content」对上。 */
+    expect(shapeOf({ ok: false, stageId: "stage-0", stageName: "GA 结论判定" })).toBe(
+      "stage-0（GA 结论判定） · 没读到 content",
+    );
+    expect(shapeOf({ hit: true, lines: 89, ok: true, stageId: "stage-0" })).not.toContain("（");
   });
 
   it("shapeOf：读到正文 ⇒ 行数与自报行命中与否一起念（ISSUE #6494）", () => {

@@ -96,17 +96,37 @@ export function identityLine(identity, mark = "", shape = "") {
  *
  * 只喂话术、不参与判决（认不出仍是 `2`，fail-closed 拦合）。
  *
- * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean}} one 那一格的读数
+ * 「这一格叫什么」一并念（ISSUE #6500）：平台答回来的 `name` 是 `GA 结论判定` 时，那一格
+ * 就是判定格本身 —— 现场（PR #6499 · `cnb-u38-1k9hepfvb`）三条读数因此看着打架：`stage-0`
+ * 是判定格（有 89 行、第 86 行就是自报行），而回读格念「`stage-0` · 没读到 content」。
+ * 格名只在平台真的答了它时才念，答不上来就说「平台没答名字」，不猜。
+ *
+ * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean,
+ *   stageName?: string}} one 那一格的读数
  * @returns {string} 一行人读读数（格名缺席时也照念其余两半，不吞掉）
  */
 export function shapeOf(one = {}) {
-  const stage = String(one.stageId ?? "") || "(未标)";
+  const stage = `${String(one.stageId ?? "") || "(未标)"}${stageTitleOf(one.stageName)}`;
   if (one.ok !== true) {
     return `${stage} · 没读到 content`;
   }
   /* 有正文才谈「那一行在不在」：`hit` 缺省按「未见」念 —— 那是保守的一侧，
    * 与 `(no-line)` 这一档本身的含义一致（认不出就是没命中）。 */
   return `${stage} · ${Number(one.lines ?? 0)} 行 · 自报行 ${one.hit === true ? "命中" : "未见"}`;
+}
+
+/**
+ * 格名那半截读数（ISSUE #6500）：`"GA 结论判定"` → `` `（GA 结论判定）` ``。
+ *
+ * 平台没答名字时回空串 —— 「答了个没名字的格」与「没问过」在读数上必须分得开，
+ * 所以不写「(未标)」那一档（那是 `stageId` 的写法，两者不是同一件事）。
+ *
+ * @param {string} [name] 平台答回来的格名（`get-build-stage` 应答的 `data.name`）
+ * @returns {string} 括号那一段，或空串
+ */
+function stageTitleOf(name) {
+  const text = String(name ?? "").trim();
+  return text === "" ? "" : `（${text}）`;
 }
 
 /**
@@ -148,8 +168,14 @@ export function identityMarkLines(mark = "", text = "") {
   if (mark === "(no-content)") {
     return [
       "[ga-readout]   回读侧那条「认回调自报身份」的路**这一次读到了应答、里面没有日志正文**",
-      "  （平台对已过清理期的跑只回骨架）⇒ 那一行 `callback sha=…` 已经不在了，等下一笔也等不到；",
+      "  ⇒ 平台对已过清理期的跑只回骨架的情形下那一行 `callback sha=…` 已经不在了、等下一笔也等不到，",
       withSuffix("  改走派发侧（`GA_CALLBACK_SHA` 送进 `env`）。"),
+      /* ISSUE #6500：骨架**不等于**那一行不在了。回调 build 的判定格一启动就挂在排行榜上
+       * （`duration=0`），那时它当然没有正文；而格式 `stage-0（GA 结论判定）` 那一行读数
+       * 已经把「这一格就是判定格」摆出来了 —— 两种情况一个已过清理期、一个还没跑到，
+       * 下一步是反的（换通路 vs 再等一眼）。 */
+      "[ga-readout]   而格名是 `GA 结论判定` 时，骨架另有成因：这一笔**还没跑到那一格**",
+      withSuffix("  ⇒ 别照「已过清理期」处置（等一眼，见 ISSUE #6500）。"),
     ];
   }
   if (mark === "(no-line)") {

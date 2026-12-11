@@ -399,8 +399,15 @@ export async function main(io = {}) {
       cached.identity.sha === "" ||
       cached.mark === IDENTITY_NO_CONTENT
     ) {
-      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行），只念、不判（ISSUE #6479）。 */
+      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行 / 自报行命中没命中），只念、
+       * 不判（ISSUE #6479 / #6494）。 */
       let shape = "";
+      /* 这一眼读到的那一格**是不是「还没跑到」的判定格**（ISSUE #6500）：回调 build 一启动
+       * 判定格就挂在排行榜上（`duration=0`、无正文），而平台答回来的格名正是
+       * `GA 结论判定`。那一形要的是**再等一眼**，不是「换通路」—— 而它此前一落缓存就把
+       * 整跑唯一的归属证据判死了（PR #6499 · `cnb-u38-1k9hepfvb` 现场：读到骨架的那一眼
+       * 之后回调才写完 89 行，回读格却一直念着缓存里那份 `(no-content)`）。 */
+      let pendingVerdictStage = false;
       const reading =
         ownersRun === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
@@ -414,13 +421,17 @@ export async function main(io = {}) {
                * content」、另一行说「里面没有那一行」，而同一次读其实回得来 89 行）。 */
               probe: (one) => {
                 shape = shapeOf(one);
+                pendingVerdictStage =
+                  one.ok !== true && String(one.stageName ?? "").includes("GA 结论判定");
               },
             });
-      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。 */
+      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。
+       * 「骨架」有两种成因，只有**已过清理期**那一种该落缓存：判定格还没跑到的那一眼
+       * （`pendingVerdictStage`）下一眼就会变成能读的那一份（ISSUE #6500）。 */
       if (
         reading.identity.pr !== "" &&
         reading.identity.sha !== "" &&
-        reading.mark !== IDENTITY_NO_CONTENT
+        (reading.mark !== IDENTITY_NO_CONTENT || !pendingVerdictStage)
       ) {
         selfReported.set(sn, reading);
       }
