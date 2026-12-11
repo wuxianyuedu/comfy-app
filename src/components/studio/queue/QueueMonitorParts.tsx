@@ -696,7 +696,7 @@ export function RunningDetails({
             variant="request"
           />
         )}
-        <p className="text-muted-foreground text-2xs mt-2">
+        <p className="text-ink-soft text-2xs mt-2">
           实际请求（模型适配器翻译后发往上游的读数）是实时预览，没有随任务落库；这里显示的是提交时落库的统一输入。
         </p>
       </div>
