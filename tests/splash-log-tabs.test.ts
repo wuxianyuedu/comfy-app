@@ -13,6 +13,7 @@
  * 用例在 jsdom 里**真跑内联 `<script>`**（与 splash-log-scroll-follow 同一装载
  * 方式）：壳 IPC 一律不可用，日志正文由用例直接喂给页面自己的整读入口。
  */
+import { evaluatePageScript } from "./helpers/page-script";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -23,15 +24,6 @@ const ROOT = process.cwd();
 /** 用例读**内嵌进壳的那一份**（窗口会加载的名字），与 splash-log-scroll-follow 同源。 */
 const PAGE_REL = "src-tauri/splash-assets/index.html";
 const PAGE_HTML = fs.readFileSync(path.join(ROOT, PAGE_REL), "utf8");
-
-function pageScript(html: string): string {
-  const match = /<script>(?<body>[\s\S]*?)<\/script>/i.exec(html);
-  const body = match?.groups?.body ?? "";
-  if (body === "") {
-    throw new Error(`${PAGE_REL} 里找不到内联 <script>`);
-  }
-  return body;
-}
 
 /** 页面脚本交出的那几件事（本组用例的读法，不是实现）。 */
 type SplashLogTabs = {
@@ -69,9 +61,7 @@ function bootSplash(): SplashLogTabs {
   };
   window.fetch = () => Promise.reject(new Error("网络在用例里不可用"));
 
-  const evaluated: unknown = window.eval(
-    `${pageScript(PAGE_HTML)}\n;({ showLog, selectLogSection })`,
-  );
+  const evaluated = evaluatePageScript(PAGE_HTML, "{ showLog, selectLogSection }");
   if (!isSplashLogTabs(evaluated)) {
     throw new Error("启动页脚本没有交出 showLog / selectLogSection —— 内联脚本被改了？");
   }

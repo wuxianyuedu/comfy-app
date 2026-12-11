@@ -136,6 +136,12 @@ const ZERO_RULES = [
   { rule: "no-script-url", issue: "#6444（A 批：12 处 / 7 份，全是测试夹具的逐行禁用）" },
   { rule: "typescript/no-invalid-void-type", issue: "#6444（A 批：4 处 / 3 份）" },
   { rule: "unicorn/no-document-cookie", issue: "#6444（A 批：4 处 / 3 份）" },
+  // ── 「全规则档」A 批第二块（5 条，#6444）：本批的形态与理由见台账 §4.2 的进度段。
+  { rule: "no-param-reassign", issue: "#6444（A 批二：18 处 / 6 份，全部真改写）" },
+  { rule: "react/no-danger", issue: "#6444（A 批二：3 处收成 ui/trusted-html 一处台账禁用）" },
+  { rule: "no-eval", issue: "#6444（A 批二：4 处收成 tests/helpers/page-script 一处台账禁用）" },
+  { rule: "react/no-clone-element", issue: "#6444（A 批二：2 处台账禁用，理由写在调用点）" },
+  { rule: "react/globals", issue: "#6444（A 批二：9 处台账禁用，测试探针形态）" },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。

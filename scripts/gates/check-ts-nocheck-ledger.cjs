@@ -490,32 +490,32 @@ function absentInTree(rel) {
 function report(verdict, scanned, ledgerCount) {
   /* 陈旧那一向先在「这一轮对象树上缺席」这一格上收窄（见 `absentInTree` 的注释）。 */
   const staleByAbsence = verdict.stale.filter((p) => absentInTree(p));
-  verdict = { ...verdict, stale: verdict.stale.filter((p) => !absentInTree(p)) };
+  const current = { ...verdict, stale: verdict.stale.filter((p) => !absentInTree(p)) };
   const absenceReading =
     staleByAbsence.length > 0
       ? ` · ${staleByAbsence.length} 条条目的源文件不在这棵树上（合并态快照 / 稀疏检出，不算陈旧）`
       : "";
   console.log(
-    `${TAG} 扫描 ${SCAN_ROOTS.join(" + ")}：${scanned} 份文件 · 带 @ts-nocheck ${verdict.total} 份 · 台账 ${ledgerCount} 条${absenceReading}`,
+    `${TAG} 扫描 ${SCAN_ROOTS.join(" + ")}：${scanned} 份文件 · 带 @ts-nocheck ${current.total} 份 · 台账 ${ledgerCount} 条${absenceReading}`,
   );
   if (REPORT_ONLY) {
     console.log(`${TAG} （--report：只念读数，不参与退码）`);
-    for (const p of verdict.added) {
+    for (const p of current.added) {
       console.log(`${TAG}   + ${p}`);
     }
-    for (const p of verdict.stale) {
+    for (const p of current.stale) {
       console.log(`${TAG}   - ${p}`);
     }
-    for (const r of verdict.reasonless) {
+    for (const r of current.reasonless) {
       console.log(`${TAG}   ? ${r.path}：${r.why}`);
     }
     return 0;
   }
-  if (verdict.added.length > 0) {
+  if (current.added.length > 0) {
     console.error(
-      `${TAG} ✗ ${verdict.added.length} 份**清单外新增**的 @ts-nocheck：豁免不许「写一行就生效」。`,
+      `${TAG} ✗ ${current.added.length} 份**清单外新增**的 @ts-nocheck：豁免不许「写一行就生效」。`,
     );
-    for (const p of verdict.added) {
+    for (const p of current.added) {
       console.error(`${TAG}   · ${p}`);
     }
     console.error(
@@ -523,9 +523,9 @@ function report(verdict, scanned, ledgerCount) {
         `或在 ${LEDGER_REL} 加一条并写清它凭什么还进不了 —— 后者要先答「它属于哪一类、退出条件是什么」。`,
     );
   }
-  if (verdict.stale.length > 0) {
-    console.error(`${TAG} ✗ ${verdict.stale.length} 条**陈旧豁免**：台账说有，源码里已经没有了。`);
-    for (const p of verdict.stale) {
+  if (current.stale.length > 0) {
+    console.error(`${TAG} ✗ ${current.stale.length} 条**陈旧豁免**：台账说有，源码里已经没有了。`);
+    for (const p of current.stale) {
       console.error(`${TAG}   · ${p}`);
     }
     console.error(
@@ -533,9 +533,9 @@ function report(verdict, scanned, ledgerCount) {
         `这张表就开始说假话 —— 而它此后不会再有任何一次机会被发现。`,
     );
   }
-  if (verdict.reasonless.length > 0) {
-    console.error(`${TAG} ✗ ${verdict.reasonless.length} 份豁免没有可读的理由：`);
-    for (const r of verdict.reasonless) {
+  if (current.reasonless.length > 0) {
+    console.error(`${TAG} ✗ ${current.reasonless.length} 份豁免没有可读的理由：`);
+    for (const r of current.reasonless) {
       console.error(`${TAG}   · ${r.path}：${r.why}`);
     }
     console.error(
@@ -543,8 +543,8 @@ function report(verdict, scanned, ledgerCount) {
         `并同步 ${LEDGER_REL} 的 reason。「历史遗留」不是理由，它说的是这件事还没有答案。`,
     );
   }
-  if (verdict.added.length + verdict.stale.length + verdict.reasonless.length === 0) {
-    console.log(`${TAG} ✓ 台账与事实相符（${verdict.total} 份豁免都还在承重、都有理由）。`);
+  if (current.added.length + current.stale.length + current.reasonless.length === 0) {
+    console.log(`${TAG} ✓ 台账与事实相符（${current.total} 份豁免都还在承重、都有理由）。`);
     return 0;
   }
   return 1;
