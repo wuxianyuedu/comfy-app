@@ -25,6 +25,7 @@ import {
   belongsToOtherRun,
   DEFAULT_BUDGET_MS,
   errorLogsHint,
+  greenCredentialLines,
   main,
   absentLines,
   notOursLines,
@@ -3726,5 +3727,115 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
     expect(asked.filter((one) => one === fallbackSn)).toHaveLength(1);
     /* ④ 判决一个字不改：自报了本跑、终态 error ⇒ 折红（1）。 */
     expect(code).toBe(1);
+  });
+});
+
+describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
+  const MERGE_SHA = "765a0613aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const row = (over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    description: "success [2m42s]",
+    state: "success",
+    target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-4lm-1k9b0sjh2#001",
+    updated_at: "2026-12-10T14:52:23Z",
+    ...over,
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+  /** 归属链的假执行者：`--sn` 定向查得出这一笔绑的 sha，别的形状一律空表。 */
+  const ownerRun = (sha: string) => (_cmd: string, args: string[]) => ({
+    error: null,
+    status: 0,
+    stderr: "",
+    stdout: JSON.stringify({
+      data: { data: args.includes("--sn") ? [{ sha, sn: "cnb-4lm-1k9b0sjh2" }] : [] },
+    }),
+  });
+
+  it("认出了归属 ⇒ 明写「不是恰好等到绿」", () => {
+    const text = greenCredentialLines({
+      present: true,
+      pr: "6478",
+      sn: "cnb-4lm-1k9b0sjh2",
+      state: "success",
+    }).join("\n");
+    expect(text).toContain("认出了归属");
+    expect(text).toContain("自报 PR #6478");
+    expect(text).toContain("不是「恰好等到绿」");
+    expect(text).not.toContain("归属未认出");
+  });
+
+  it("归属未认出 ⇒ 恒有一行，且按成因说下一步", () => {
+    /* 三环全 403（#6478 的现场形）与没有 `cnb` 是两档，下一动作不同。 */
+    const denied = greenCredentialLines({
+      denied: true,
+      present: true,
+      state: "success",
+    }).join("\n");
+    expect(denied).toContain("归属未认出");
+    expect(denied).toContain("403");
+    const absent = greenCredentialLines({ absent: true, present: true, state: "success" }).join(
+      "\n",
+    );
+    expect(absent).toContain("没有 `cnb` CLI");
+    /* 两档都必须明写「这是读数、不是判据」—— 别让人把绿读成被降级了。 */
+    for (const one of [denied, absent]) {
+      expect(one).toContain("这是读数、不是判据");
+    }
+  });
+
+  it("主流程判绿 ⇒ 凭据那一行在，退码仍是 0（读数不改三态）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6478", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [row()] }),
+      run: ownerRun(MERGE_SHA),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    const all = lines.join("\n");
+    expect(all).toContain("凭什么是绿的");
+    expect(all).toContain("认出了归属");
+  });
+
+  it("归属读不出来时绿照样是绿：退码 0，但凭据念「归属未认出」", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6478", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [row()] }),
+      /* 归属链每一环都被读权挡回来（PR 档令牌没有 `repo-cnb-history:r`，#3491）。 */
+      run: () => ({ error: null, status: 1, stderr: "403 Forbidden", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    const all = lines.join("\n");
+    expect(all).toContain("凭什么是绿的：**归属未认出**");
+    expect(all).toContain("这是读数、不是判据");
+  });
+
+  it("--json 不掺这条凭据（机器读数仍只有一行）", async () => {
+    const lines: string[] = [];
+    await main({
+      argv: [
+        "--pr",
+        "6478",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--json",
+        "--skip-evidence",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [row()] }),
+      run: ownerRun(MERGE_SHA),
+      log: (line) => lines.push(line),
+    });
+    expect(lines.join("\n")).not.toContain("凭什么是绿的");
+    const machine = lines.filter((line) => line.trimStart().startsWith("{"));
+    expect(machine).toHaveLength(1);
+    expect(JSON.parse(machine[0] ?? "{}")).toMatchObject({ code: 0, present: true });
   });
 });
