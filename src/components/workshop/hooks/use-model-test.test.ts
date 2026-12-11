@@ -242,6 +242,8 @@ const UPSTREAM_ROW: ApiCallDebugRow = {
 };
 
 beforeEach(() => {
+  /* 运行记录现在 localStorage 写穿（#6527）：逐例清干净，避免上一例落盘的记录被下一例 hydrate 进来。 */
+  localStorage.clear();
   /* 预览有 600ms 去抖：整档走假定时器（等异步落定的合法形态之一）。 */
   vi.useFakeTimers();
   configData = {

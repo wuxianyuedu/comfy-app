@@ -1,4 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { isRecord } from "~/lib/is-record";
+import { readStorageItem, removeStorageItem, writeStorageJson } from "~/lib/browser-storage";
 
 import type { ModelTestResult, ModelTestUsage } from "./model-test-result";
 import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-test-config";
@@ -61,26 +64,120 @@ export function runsForScope(
   return scope === "all" ? [...runs] : runs.filter((run) => run.sessionKey === currentSessionKey);
 }
 
+/* 运行记录此前只活在组件的 useState 里，关掉应用窗口再打开就全没了（ISSUE #6527）。
+ * 工作流库的同类记录（`~/lib/workflow/workflow-run-store`）早已做 localStorage 写穿
+ *（「整个应用窗口关掉再打开后仍能恢复」），这里跟上同一套地基：挂载时 hydrate、
+ * 变更后写穿、清空落盘、按 sessionKey 保留最近 30 条、坏数据丢弃、监听 `storage`
+ * 事件跨窗口同步。SSR / 隐私模式 / 配额满由 `~/lib/browser-storage` 静默降级为仅会话内。 */
+
+const RUNS_STORAGE_KEY = "workshop:model-test-runs:v1";
+const MAX_PER_SESSION = 30;
+
+/** 落库记录的最小可信形状：只认几个承重字段，缺任一即当坏数据丢弃（不显示假记录）。 */
+function isStoredModelTestRun(value: unknown): value is ModelTestRun {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.sessionKey === "string" &&
+    typeof value.startedAt === "number" &&
+    typeof value.durationMs === "number" &&
+    typeof value.kind === "string" &&
+    typeof value.status === "string"
+  );
+}
+
+/** 从存储恢复：非数组 / 解析失败 / 坏条目一律丢弃，不回落假数据。 */
+function hydrateRuns(): Array<ModelTestRun> {
+  const raw = readStorageItem(RUNS_STORAGE_KEY);
+  if (raw === null) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(isStoredModelTestRun).map((item) => ({
+      ...item,
+      referenceImages: Array.isArray(item.referenceImages) ? item.referenceImages : [],
+      values: isRecord(item.values) ? item.values : {},
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** 按 sessionKey 各保留最近 `MAX_PER_SESSION` 条（数组头是新记录）。 */
+function trimPerSession(runs: Array<ModelTestRun>): Array<ModelTestRun> {
+  const counts = new Map<string, number>();
+  return runs.filter((item) => {
+    const count = (counts.get(item.sessionKey) ?? 0) + 1;
+    counts.set(item.sessionKey, count);
+    return count <= MAX_PER_SESSION;
+  });
+}
+
+/** 从 id（`<startedAt>-<序号>`）取末尾序号，用于恢复后越过已有最大值、避免新 id 撞车。 */
+function sequenceOf(id: string): number {
+  const matched = /-(?<seq>\d+)$/.exec(id);
+  return matched?.groups?.seq === undefined ? 0 : Number(matched.groups.seq);
+}
+
 export function useModelTestRuns() {
-  const [runs, setRuns] = useState<Array<ModelTestRun>>([]);
+  const [runs, setRuns] = useState<Array<ModelTestRun>>(hydrateRuns);
   const sequence = useRef(0);
+
   const recordRun = useCallback((input: ModelTestRunInput) => {
     sequence.current += 1;
     const run: ModelTestRun = {
       ...input,
       id: `${String(input.startedAt)}-${String(sequence.current)}`,
     };
-    setRuns((previous) => {
-      const counts = new Map<string, number>();
-      return [run, ...previous].filter((item) => {
-        const count = (counts.get(item.sessionKey) ?? 0) + 1;
-        counts.set(item.sessionKey, count);
-        return count <= 30;
-      });
-    });
+    setRuns((previous) => trimPerSession([run, ...previous]));
   }, []);
   const clearRuns = useCallback(() => {
     setRuns([]);
+    removeStorageItem(RUNS_STORAGE_KEY);
   }, []);
+
+  /* 从恢复出来的记录里把序号计数器垫到已有最大值之后，避免重开后新生成的 id 与恢复来的撞车。
+   * 只在 effect 里动 ref（不在渲染期读写），且只升不降。 */
+  useEffect(() => {
+    let max = 0;
+    for (const run of runs) {
+      max = Math.max(max, sequenceOf(run.id));
+    }
+    if (max > sequence.current) {
+      sequence.current = max;
+    }
+  }, [runs]);
+
+  /* 写穿：runs 变化后落盘。首帧不写（挂载值本就是存储内容，写回是空转；且 clearRuns
+   * 的 removeStorageItem 不该被紧随的首帧 effect 又写回一份空表）。 */
+  const skipNextPersist = useRef(true);
+  useEffect(() => {
+    if (skipNextPersist.current) {
+      skipNextPersist.current = false;
+      return;
+    }
+    writeStorageJson(RUNS_STORAGE_KEY, runs);
+  }, [runs]);
+
+  /* 跨窗口同步：别的窗口写了这份记录时，本窗口按存储重新 hydrate（与 workflow-run-store 同形）。 */
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === RUNS_STORAGE_KEY) {
+        setRuns(hydrateRuns());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
   return { clearRuns, recordRun, runs };
 }
