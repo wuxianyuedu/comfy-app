@@ -103,10 +103,8 @@ function PresetRow<P extends ResearchPreset>({
       <TruncatedText className="block w-full truncate text-sm font-medium">
         {preset.name}
       </TruncatedText>
-      <span className="text-muted-foreground block w-full text-xs leading-snug">
-        {preset.description}
-      </span>
-      <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
+      <span className="text-ink-soft block w-full text-xs leading-snug">{preset.description}</span>
+      <TruncatedText className="text-ink-muted text-2xs block w-full truncate">
         {preset.tags.join(" · ")}
       </TruncatedText>
       {/* 详情行**只在有内容时**才出现（#6089）：条件写成 `TruncatedText` 外面那层
@@ -174,7 +172,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                 </span>
                 <span className="min-w-0">
                   <span className="text-ink block text-xs font-medium">{step.title}</span>
-                  <span className="text-muted-foreground text-2xs mt-0.5 block leading-snug">
+                  <span className="text-ink-soft text-2xs mt-0.5 block leading-snug">
                     {step.description}
                   </span>
                 </span>
@@ -183,7 +181,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           </ol>
         ) : (
           <p
-            className="text-muted-foreground text-2xs mb-4 flex flex-wrap items-center gap-1"
+            className="text-ink-muted text-2xs mb-4 flex flex-wrap items-center gap-1"
             data-testid="process-steps-compact"
           >
             {config.processSteps.map((step, index) => (
@@ -221,7 +219,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+              className="text-ink-muted absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
             />
             <Input
               aria-label={`搜索${config.itemLabel}提示词`}
@@ -233,7 +231,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
               value={c.query}
             />
           </div>
-          <div className="text-muted-foreground my-2 flex items-center justify-between text-xs">
+          <div className="text-ink-muted my-2 flex items-center justify-between text-xs">
             <span>
               已选 {c.selectedIds.length} / {config.presets.length} 种{config.itemLabel}
               {groups.length > 0
@@ -274,7 +272,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
           >
             {visible.length === 0 && (
               <div className="flex flex-col items-start gap-2">
-                <p className="text-muted-foreground text-xs">
+                <p className="text-ink-soft text-xs">
                   没有匹配的{config.itemLabel}，
                   {groups.length > 0 ? "试试别的关键词或分类。" : "试试别的关键词。"}
                 </p>
@@ -313,7 +311,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
                     ? "未选择"
                     : `已选 ${c.selectedPresets.length} 种${config.itemLabel}`}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-ink-muted text-xs">
                   {c.selectedPresets.map((preset) => preset.name).join(" · ")}
                 </p>
                 {c.selectedPresets.length === 0 && (
@@ -445,7 +443,7 @@ export function ResearchLibraryView<P extends ResearchPreset>({
             </div>
           ) : null}
 
-          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <p className="text-ink-soft flex items-center gap-1.5 text-xs">
             <Sparkles aria-hidden="true" className="size-4" />
             {config.footnote}
           </p>

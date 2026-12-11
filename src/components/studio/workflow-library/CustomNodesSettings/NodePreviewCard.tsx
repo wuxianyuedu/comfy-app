@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { colorFor, type ManifestNodeRaw } from "~/config/custom-nodes";
 import { PortRow, WidgetValueChip } from "./SettingsParts";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
+import { cn } from "~/lib/utils";
+import type { CustomNodesSettingsController } from "./hooks/use-custom-nodes-settings";
 
 /* ──────────────────────────────────────────────────────────────────────── */
 /* NodePreviewCard —— 一个自定义节点的小型 ComfyUI 风预览。       */
@@ -160,15 +163,13 @@ export function NodePreviewCard({
                   </div>
                 ))}
                 {widgets.length > 32 && (
-                  <div className="text-muted-foreground text-3xs pl-3">
-                    … +{widgets.length - 32} more
-                  </div>
+                  <div className="text-ink-muted text-3xs pl-3">… +{widgets.length - 32} more</div>
                 )}
               </div>
             )}
 
             {typed.length === 0 && widgets.length === 0 && outputs.length === 0 && (
-              <div className="text-muted-foreground text-3xs py-1 text-center italic">
+              <div className="text-ink-muted text-3xs py-1 text-center italic">
                 无输入 / 输出参数
               </div>
             )}
@@ -187,10 +188,130 @@ export function NodePreviewCard({
           </div>
         )
       ) : (
-        <div className="text-muted-foreground text-3xs px-2.5 py-1.5 italic">
+        <div className="text-ink-soft text-3xs px-2.5 py-1.5 italic">
           清单中未找到该节点（可能解析后未重导入此包）
         </div>
       )}
     </div>
   );
 }
+
+/* ── 卡片之外的两件：单张卡的外壳与其窗口化列表（从 NodesTab 原样搬来） ── */
+
+/** 单包节点卡窗口化列表的三个常量。 */
+/** 折叠态卡片的行高估计：一行标题（px-2.5 + 文本行）—— 展开后由
+ * `measureElement` 实测接管，估计值只影响首帧与滚动条预算。 */
+const CARD_ROW_ESTIMATE_PX = 44;
+/** 卡间距，与 fallback 档的 `gap-1` 同一个值。 */
+const CARD_GAP_PX = 4;
+/** 卡列表的滚动视口上限：超过就容器内滚，不再把页面撑成几千像素。 */
+const CARD_LIST_MAX_H_CLASS = "max-h-120 overflow-y-auto";
+
+/** 单张卡（从层 3 的 `nodeTypeList.map` 里原样提出 —— 窗口化只改「哪几张在场」，
+ * 不改卡本身的任何形态/行为）。 */
+const CardRow = ({
+  ct,
+  manifestByNode,
+  nodeCardExpansion,
+}: {
+  ct: string;
+  manifestByNode: CustomNodesSettingsController["manifestByNode"];
+  nodeCardExpansion: CustomNodesSettingsController["nodeCardExpansion"];
+}) => {
+  return (
+    <NodePreviewCard
+      data={manifestByNode[ct]}
+      expanded={nodeCardExpansion.isExpanded(ct)}
+      fallbackName={ct}
+      onToggle={() => {
+        nodeCardExpansion.toggle(ct);
+      }}
+    />
+  );
+};
+
+/**
+ * 单包节点卡的窗口化列表。用独立滚动容器而非文档滚动锚：
+ * 多包可同时展开，offsetTop 会随其它面板开合漂移。TreeChildren 仍是行容器；
+ * 未量测环境（jsdom clientHeight 恒 0）退化为全量渲染，否则清单变空白。
+ */
+export const NodeCardList = ({
+  nodeTypeList,
+  manifestByNode,
+  nodeCardExpansion,
+}: {
+  manifestByNode: CustomNodesSettingsController["manifestByNode"];
+  nodeCardExpansion: CustomNodesSettingsController["nodeCardExpansion"];
+  nodeTypeList: Array<string>;
+}) => {
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  // 与 ModelLibrary / ProjectOutputs 同一条误报豁免：virtualizer 的读数只在
+  // 本组件 render 内消费，不外传给被 memo 的子组件。
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: nodeTypeList.length,
+    getScrollElement: () => scrollEl,
+    estimateSize: () => CARD_ROW_ESTIMATE_PX + CARD_GAP_PX,
+    overscan: 6,
+    gap: CARD_GAP_PX,
+  });
+  const measured = (scrollEl?.clientHeight ?? 0) > 0;
+
+  const renderCard = useCallback(
+    (ct: string) => (
+      <CardRow
+        ct={ct}
+        key={ct}
+        manifestByNode={manifestByNode}
+        nodeCardExpansion={nodeCardExpansion}
+      />
+    ),
+    [manifestByNode, nodeCardExpansion],
+  );
+
+  if (!measured) {
+    return (
+      <div className={cn("flex flex-col gap-1", CARD_LIST_MAX_H_CLASS)} ref={setScrollEl}>
+        {nodeTypeList.map(renderCard)}
+      </div>
+    );
+  }
+  return (
+    <div className={CARD_LIST_MAX_H_CLASS} ref={setScrollEl}>
+      <div
+        style={{
+          position: "relative",
+          height: virtualizer.getTotalSize(),
+          width: "100%",
+        }}
+      >
+        {virtualizer.getVirtualItems().map((vi) => {
+          const ct = nodeTypeList[vi.index];
+          if (ct === undefined) {
+            return null;
+          }
+          return (
+            <div
+              data-index={vi.index}
+              key={vi.key}
+              ref={virtualizer.measureElement}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${vi.start}px)`,
+              }}
+            >
+              <CardRow
+                ct={ct}
+                manifestByNode={manifestByNode}
+                nodeCardExpansion={nodeCardExpansion}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

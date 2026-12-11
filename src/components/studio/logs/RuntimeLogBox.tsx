@@ -248,7 +248,7 @@ function LogToolbar({
           </Button>
         </Hint>
         <Button
-          className="text-muted-foreground text-2xs rounded px-2"
+          className="text-ink-muted text-2xs rounded px-2"
           onClick={() => {
             void log.refresh();
           }}
@@ -307,7 +307,7 @@ function LogBody({
           <AnsiLogText segments={segments} />
         </span>
       ) : (
-        <span className="text-muted-foreground">{emptyHint}</span>
+        <span className="text-ink-soft">{emptyHint}</span>
       )}
     </div>
   );
