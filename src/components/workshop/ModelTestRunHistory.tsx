@@ -149,7 +149,7 @@ export function ModelTestRunHistory({
       <div className="flex flex-wrap items-center gap-2">
         <History className="text-primary-strong size-4" />
         <h2 className="text-sm font-semibold">运行记录</h2>
-        <span className="text-2xs text-muted-foreground">最近 {String(runs.length)} 次</span>
+        <span className="text-2xs text-ink-muted">最近 {String(runs.length)} 次</span>
         {onScopeChange !== undefined && (
           <div aria-label="运行记录范围" className="flex items-center gap-1" role="radiogroup">
             <SelectChip
@@ -174,7 +174,7 @@ export function ModelTestRunHistory({
         )}
         <Button
           aria-label="清空运行记录"
-          className="text-muted-foreground ml-auto h-auto px-2 py-1"
+          className="text-ink-muted ml-auto h-auto px-2 py-1"
           onClick={onClear}
           size="sm"
           variant="ghost"
@@ -183,7 +183,7 @@ export function ModelTestRunHistory({
           清空
         </Button>
       </div>
-      <p className="text-muted-foreground text-2xs">勾选任意两次运行，可逐项对比参数与结果。</p>
+      <p className="text-ink-soft text-2xs">勾选任意两次运行，可逐项对比参数与结果。</p>
       <ol className="flex flex-col gap-2">
         {rows.map(({ run, clock }) => (
           <li
@@ -209,7 +209,7 @@ export function ModelTestRunHistory({
               {statusLabel[run.status]}
             </span>
             <span className="text-ink text-xs font-medium tabular-nums">{clock}</span>
-            <span className="text-muted-foreground text-2xs tabular-nums">
+            <span className="text-ink-muted text-2xs tabular-nums">
               {durationText(run.durationMs)}
               {formatUsageSummary(run.usage) === null
                 ? null
@@ -222,7 +222,7 @@ export function ModelTestRunHistory({
                 ? ` · ${String(run.referenceImages.length)} 张参考图`
                 : ""}
             </span>
-            <span className="text-muted-foreground text-2xs">
+            <span className="text-ink-muted text-2xs">
               {run.status === "failed"
                 ? classifyModelTestError(run.error)
                 : MODEL_TEST_KIND_LABELS[run.kind]}
@@ -252,7 +252,7 @@ export function ModelTestRunHistory({
           </div>
           <div className="overflow-x-auto">
             <Table className="text-2xs w-full text-left">
-              <TableHeader className="text-muted-foreground">
+              <TableHeader className="text-ink-muted">
                 <TableRow>
                   <TableHead className="px-3 py-2 font-medium">参数</TableHead>
                   <TableHead className="px-3 py-2 font-medium">运行 A</TableHead>
