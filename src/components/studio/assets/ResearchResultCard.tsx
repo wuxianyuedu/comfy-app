@@ -80,15 +80,9 @@ export function ResearchResultCard({
     <div className="border-border bg-subtle/40 flex min-w-0 flex-col gap-2 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2">
         <TruncatedText className="truncate text-sm font-medium">{name}</TruncatedText>
-        {result?.status === "pending" && (
-          <span className="text-muted-foreground text-xs">生成中…</span>
-        )}
-        {result?.status === "cancelling" && (
-          <span className="text-muted-foreground text-xs">取消中…</span>
-        )}
-        {result?.status === "cancelled" && (
-          <span className="text-muted-foreground text-xs">已取消</span>
-        )}
+        {result?.status === "pending" && <span className="text-ink-muted text-xs">生成中…</span>}
+        {result?.status === "cancelling" && <span className="text-ink-muted text-xs">取消中…</span>}
+        {result?.status === "cancelled" && <span className="text-ink-muted text-xs">已取消</span>}
         {result?.status === "done" && <span className="text-success-strong text-xs">已完成</span>}
         {result?.status === "failed" && <span className="text-destructive text-xs">失败</span>}
       </div>
@@ -109,7 +103,7 @@ export function ResearchResultCard({
             取消生成
           </Button>
           {result.taskId === undefined ? (
-            <span className="text-muted-foreground text-2xs">远端通道不可取消</span>
+            <span className="text-ink-muted text-2xs">远端通道不可取消</span>
           ) : null}
         </div>
       ) : null}

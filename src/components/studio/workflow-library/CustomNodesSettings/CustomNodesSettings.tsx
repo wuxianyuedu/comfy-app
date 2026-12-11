@@ -59,7 +59,7 @@ export function CustomNodesSettings({ tone = "outline" }: { tone?: "outline" | "
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-ink text-base font-semibold">导入自定义节点</h3>
               <Button
-                className="text-muted-foreground hover:bg-subtle hover:text-ink rounded-lg px-2 py-1"
+                className="text-ink-muted hover:bg-subtle hover:text-ink rounded-lg px-2 py-1"
                 onClick={() => {
                   ctrl.setOpen(false);
                 }}
@@ -70,7 +70,7 @@ export function CustomNodesSettings({ tone = "outline" }: { tone?: "outline" | "
               </Button>
             </div>
 
-            <p className="text-muted-foreground mb-3 text-xs">
+            <p className="text-ink-soft mb-3 text-xs">
               节点目录自动取自 设置 → 创作后端 中配置的 ComfyUI 路径下的{" "}
               <code className="font-mono">custom_nodes</code> 目录，无需手动填写。
             </p>
