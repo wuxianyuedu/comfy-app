@@ -27,6 +27,9 @@ import { field, isRecord } from "./ci-ga-verdict-ids.mjs";
  * 因为两者回答的不是同一个问题。 */
 const CALLBACK_SELF_MARK = /\[ga-verdict\] callback (?:self )?sha=/;
 
+/** 平台在 `status` / `state` 两列里说的「这一笔正在写日志」（`Running` / `运行中`）。 */
+const RUNNING_RE = /^(?:running|运行中)$/i;
+
 /** 回调流水线里那一格的名字（`.cnb.yml` 的 `GA 结论判定`）。 */
 export const CALLBACK_STAGE_NAME = "GA 结论判定";
 
@@ -573,6 +576,54 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据 —— 但要**说清是哪种坏**
      * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
     return miss(executorAbsent(error) ? IDENTITY_NO_INPUT : IDENTITY_BROKEN);
+  }
+}
+
+/**
+ * 那一笔回调 build 自己的**状态与最后写入时刻**（ISSUE #6506）。
+ *
+ * 治的是「回读格盯着一笔再也不会动的回调 build 走满 70m 预算」：现场（PR #6499 ·
+ * 回调 `cnb-kfc-1k9i2k1qh`）`Pending` 12 次之后转 `State=Failed`，`updateTime` 96s 里
+ * 13 眼一个字都没变，而回读格每一眼念的都是「排队/启动中」。
+ *
+ * 取的是 `get-build-status` 里那一笔的 `status` / `state` / `updateTime` 原值 ——
+ * **只念、不判**：要不要据此重送由调用方按「签名连续不动」判（`ci-ga-verdict-rerun.mjs`）。
+ * 读不到（构建历史读权 403、平台没答、执行者缺席）⇒ 四枚空串，调用方据此**不计数**
+ * —— 「没读到」不许被当成「没在动」（那会把它变成一条自己重跑自己的放大器）。
+ *
+ * @param {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号
+ * @returns {{running: boolean, stageCn: string, stateCn: string, updateTime: string}}
+ *   `running` ⇒ 这一笔**正在写日志**的正面证据（平台词汇 `Running` / `运行中`）；
+ *   其余三枚是原值（读不到时全空串）
+ */
+export function callbackBuildClockOf(exec, slug, sn) {
+  /** @type {{running: boolean, stageCn: string, stateCn: string, updateTime: string}} */
+  const none = { running: false, stageCn: "", stateCn: "", updateTime: "" };
+  if (typeof exec !== "function" || !slug || !sn) {
+    return none;
+  }
+  try {
+    const res = cnbJson(exec, ["build", "get-build-status", "--repo", slug, "--sn", sn, "-v"]);
+    const data = field(res?.json, "data");
+    const pipelines = field(data, "pipelinesStatus");
+    /* 取第一条流水线的读数（回调 build 只有一条；多笔时取顶端那一笔，与
+     * `callbackStageId()` 遍历 `pipelinesStatus` 的口径一致）。 */
+    const top = isRecord(pipelines) ? Object.values(pipelines).at(0) : undefined;
+    const stateCn = String(field(top, "state") ?? field(data, "state") ?? "").trim();
+    const stageCn = String(field(top, "status") ?? field(data, "status") ?? "").trim();
+    return {
+      /* 平台在 `status` / `state` 两列里用的词是 `Running` / `运行中`（现场
+       * `Pending` / `Failed` 那一族见单子正文）—— 两列任一命中都算「在跑」。 */
+      running: RUNNING_RE.test(stageCn) || RUNNING_RE.test(stateCn),
+      stageCn,
+      stateCn,
+      updateTime: String(field(top, "updateTime") ?? field(data, "updateTime") ?? "").trim(),
+    };
+  } catch {
+    /* 读不到不构成结论：四枚空串 ⇒ 调用方不计数（与 `ownerDenied` 那条安全边际同源）。 */
+    return none;
   }
 }
 

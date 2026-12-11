@@ -53,6 +53,14 @@
     ]
   },
   "notGates": {
+    "ci-ga-verdict-identity-reader.mjs": {
+      "what": "回读格「回调自报身份」那条证据的读取与缓存策略（什么才落缓存 / 哪一档不落 / 念哪一行），由 ci-ga-verdict-readout.mjs 造出读取器后每眼调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认法是 owner 那一份、认不出仍是 2），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-rerun.mjs": {
+      "what": "GA 回读格「同一笔回调 build 连续不动 ⇒ 请派发侧再送一次」那一枚读数与动作（签名 / 累计 / 准入 / 发请求的先后），由 ci-ga-verdict-readout.mjs 的轮询链调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认不出结论仍是 2，它只决定要不要重送），所以不占判据表那一格。"
+    },
     "affected-graph.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

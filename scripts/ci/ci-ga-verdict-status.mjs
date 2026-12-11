@@ -38,6 +38,7 @@ import { callbackBuildDenied, callbackSnOf, readOneCallbackBuild } from "./ci-ga
 export { callbackBuildDenied, callbackSnOf, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
 export {
   CALLBACK_STAGE_NAME,
+  callbackBuildClockOf,
   callbackStageId,
   belongsToOtherRun,
   identityOfCallbackLog,

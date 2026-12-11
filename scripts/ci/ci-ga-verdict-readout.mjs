@@ -68,15 +68,10 @@
 import path from "node:path";
 import process from "node:process";
 
-import {
-  IDENTITY_NO_CONTENT,
-  IDENTITY_NO_INPUT,
-  isVerdictStageOf,
-  shapeOf,
-} from "./ci-ga-verdict-owner.mjs";
+import { shapeOf } from "./ci-ga-verdict-owner.mjs";
 import { executorVersionOf } from "./ci-ga-verdict-executor.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
-import { readOption } from "./ci-ga-verdict-callback.mjs";
+
 /* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
  * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
  * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
@@ -89,9 +84,9 @@ import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-ev
 import {
   ABSENT_MARK,
   DENIED_MARK,
+  callbackBuildClockOf,
   readRunShas,
   field,
-  identityReadingOfCallbackLog,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -104,6 +99,13 @@ import {
  * 是同一份读数的两个消费面，拆开住会把两份本文件各自顶到 `max-lines` 的余量上。 */
 import { finishAndExit, stopDecision } from "./ci-ga-verdict-verdict.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
+/* 「回调 build 不动了就再送一次」那一枚读数（ISSUE #6506）住在独立一份里：累计 / 准入 /
+ * 该不该重跑 / 念什么，与轮询链隔开 —— 判据与退码一个字都不在那里。 */
+import { handleStall } from "./ci-ga-verdict-rerun.mjs";
+/* 「回调自报身份」这条证据的读取与缓存（ISSUE #6506 从这份文件搬出去）：缓存规则是
+ * **策略**，每多一种「这一读没认出来」的成因长的都是它，轮询链一个字都不用动。 */
+import { makeIdentityReader } from "./ci-ga-verdict-identity-reader.mjs";
+import { readOption, sendCallback } from "./ci-ga-verdict-callback.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 
 /* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`（R5 的 900 行硬闸拆出来的）；这里
@@ -233,20 +235,18 @@ export function waitedLabel(nowMs, deadlineMs, budgetMs) {
  * @returns {number} 恒为 `CODE.NO_FACT`
  */
 export function emitNoFact({ json, state, present, waitedMs, log }) {
-  /** @type {number} */
-  const code = CODE.NO_FACT;
   log(
     json
-      ? JSON.stringify({ code, state, present, waitedMs })
+      ? JSON.stringify({ code: CODE.NO_FACT, state, present, waitedMs })
       : "[ga-readout] 结论：exit 2 —— 没判过（fail-closed：没等到结论不许合）",
   );
-  return code;
+  return CODE.NO_FACT;
 }
 
 /**
  * 主流程：站内短轮询，直到拿到终态或预算到顶。
  *
- * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null, identityOf?: (sn: string) => {pr: string, sha: string}}} io
+ * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, callbackFetch?: import("./ci-ga-verdict-callback.mjs").FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null, identityOf?: (sn: string) => {pr: string, sha: string}}} io
  *   `run` 是**取证**那一跳的平台执行者（`cnb build …`）；不注入时不取证 —— 取证是
  *   让「等一个不存在的东西」提前收工的增益，缺席时退回「照旧等满预算」的老行为。
  *   `identityOf` 是**只读**的身份读数替身（回调 build 自己日志里那句
@@ -364,102 +364,30 @@ export async function main(io = {}) {
   /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
    * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
-  const ownersRun =
+  const resolvedRun =
     "run" in io && io.run !== undefined
       ? /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */ (
           io.run
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
-  /** 构建号 → 「回调自报身份」这一格日志**读成了什么**（ISSUE #6452 / #6476）。
-   *
-   *  缓存只缓存**认出来了的那一份**（ISSUE #6493）：每 10s 一眼时不该每眼都去读同一格
-   *  日志 —— 而且这一读是**两次**平台调用（认格 id + 读日志）。但「没认出来」不能跟着
-   *  缓存到底：那一读可能发生在回调 build **还没跑到结论判定**的时候，那时 `stage-0`
-   *  在平台上只有骨架（PR #6487 现场：读的那一眼已等 6m，回调还在排队；等它跑完，同一
-   *  格有 89 行、第 86 行就是 `callback self sha=… pr=…`）。缓存一个「当时为空」的读数
-   *  等于把这一跑唯一一条走得通的归属证据永久判死。 */
-  const selfReported = new Map();
-  /**
-   * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
-   *
-   * @param {string} sn 回调 build 的构建号
-   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 身份 + 缺席形态 +
-   *   那一格**实际读到的日志正文**（ISSUE #6487：认不出时靠它分「真没有那一行」与
-   *   「有、只是判据没认下」；只喂话术）
-   */
-  const identityReadingOf = (sn) => {
-    const cached = selfReported.get(sn);
-    /* 什么才落缓存，一条判据两半：**认出来了的**才认缓存（ISSUE #6493），而**骨架**
-     * `(no-content)` 不落（ISSUE #6490 第三处）—— 它只是「那一笔还在跑 / 日志还没落全」
-     * 的暂时形态，下一眼同一格就会变成能读的那一份；缓存一个「当时为空」的读数等于把
-     * 这一跑唯一一条走得通的归属证据永久判死。
-     *
-     * 更前的成因（ISSUE #6493 现场）：没认出来的那一份可能只是「那一刻平台上还没有」，
-     * 轮询下一眼要重新问一次 —— 认不出仍是 `2`，这里改的只是「要不要再读一眼」。 */
-    if (
-      cached === undefined ||
-      cached.identity.pr === "" ||
-      cached.identity.sha === "" ||
-      cached.mark === IDENTITY_NO_CONTENT
-    ) {
-      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行 / 自报行命中没命中），只念、
-       * 不判（ISSUE #6479 / #6494）。 */
-      let shape = "";
-      /* 这一眼读到的那一格**是不是「还没跑到」的判定格**（ISSUE #6500）：回调 build 一启动
-       * 判定格就挂在排行榜上（`duration=0`、无正文），而平台答回来的格名正是
-       * `GA 结论判定`。那一形要的是**再等一眼**，不是「换通路」—— 而它此前一落缓存就把
-       * 整跑唯一的归属证据判死了（PR #6499 · `cnb-u38-1k9hepfvb` 现场：读到骨架的那一眼
-       * 之后回调才写完 89 行，回读格却一直念着缓存里那份 `(no-content)`）。 */
-      let pendingVerdictStage = false;
-      const reading =
-        ownersRun === null
-          ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
-          : identityReadingOfCallbackLog(ownersRun, repo, sn, {
-              /* 「读的是哪一格」按**平台答回来的格 id** 念（ISSUE #6488）：旧读数念的是
-               * 「第一格 / 第二格」，而现场（PR #6484 · `cnb-p79-1k9gb2o1o`）那一格回的
-               * 是 `prepare` 的日志、真正的判定格叫别的名字 —— 话术自己都说不出这一点，
-               * 读的人只能去猜「第一格是哪个」。 */
-              /* 「格名 / 几行 / 自报行命中没命中」合成**同一行**读数（ISSUE #6494）：
-               * 拆两行念时读者得先自己对齐才知道它们打不打架（现场：一行说「没读到
-               * content」、另一行说「里面没有那一行」，而同一次读其实回得来 89 行）。 */
-              probe: (one) => {
-                /* 两个出口都只读 `one`（`out.probe` 的契约对象）：形状与判据住在一起
-                 * （ISSUE #6499 —— 形状漂开时这两条读数会一起静默失效）。 */
-                shape = shapeOf(one);
-                pendingVerdictStage = one.ok !== true && isVerdictStageOf(one);
-              },
-            });
-      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。
-       * 「骨架」有两种成因，只有**已过清理期**那一种该落缓存：判定格还没跑到的那一眼
-       * （`pendingVerdictStage`）下一眼就会变成能读的那一份（ISSUE #6500）。 */
-      if (
-        reading.identity.pr !== "" &&
-        reading.identity.sha !== "" &&
-        (reading.mark !== IDENTITY_NO_CONTENT || !pendingVerdictStage)
-      ) {
-        selfReported.set(sn, reading);
-      }
-      /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
-       * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」；
-       * `(no-line)` 而正文在手时由 `identityLine` 转述那一行（ISSUE #6487）。 */
-      if (!json) {
-        const { identity, mark } = reading;
-        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
-        /* 「读到了骨架」那一档补一行**执行者读数**（ISSUE #6494 / #6493）：同一份日志线上
-         * 读不到、本机读得到时，两边已知的唯一差别是容器里那份 `cnb` CLI 的版本
-         * （镜像装的是构建时的 latest）。这条只念**这一跳实际跑的那一版**，不改判决。 */
-        if (mark === IDENTITY_NO_CONTENT && !json) {
-          log(
-            `[ga-readout]   执行者：cnb ${ownersRun === null ? "(这一跑没有执行者)" : executorVersionOf(ownersRun) || "(读不到版本)"}`,
-          );
-        }
-      }
-      return reading;
-    }
-    /* 缓存命中 ⇒ 交回那一份；一次都没读过 ⇒ 与「没问过」同形（`text` 是契约必填那枚，
-     * ISSUE #6487：缺了它调用方分不开「有正文但没那一行」与「压根没读到」）。 */
-    return cached ?? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" };
-  };
+  /** 同上，但类型收窄成「一定有执行者」——`callbackBuildClockOf()` 的入参要它。 */
+  /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult)} */
+  const ownersRun =
+    resolvedRun ?? (() => ({ error: "ENOENT", status: -1, stdout: "", stderr: "" }));
+  /* 「同一笔回调 build 连续几眼一动不动」的累计（ISSUE #6506）：连了几眼 / 上一眼那份签名 /
+   * 这一轮重送了几次 / 距上一次重送过了几眼。四枚只由 `handleStall()` 改 —— 计数与准入的
+   * 先后本身就是判据的一半（现场：`Pending` 12 次后转 `State=Failed`、`updateTime` 不动）。 */
+  let rerunState = { reruns: 0, signature: "", sinceRerun: 0, stall: 0 };
+  /* 「回调自报身份」这条证据的读取与缓存搬去了 `ci-ga-verdict-identity-reader.mjs` 的
+   * `makeIdentityReader()`（ISSUE #6506）：缓存规则是**策略**，每多一种「这一读没认出来」
+   * 的成因长的都是它，轮询链一个字都不用动 —— 它要在这份文件里做的只有交几个出口。 */
+  const identityReadingOf = makeIdentityReader({
+    json,
+    log,
+    repo,
+    run: ownersRun,
+    version: executorVersionOf,
+  });
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
    * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
@@ -595,6 +523,22 @@ export async function main(io = {}) {
       const { mark = "", text = "" } = identityReadingOf(status.sn);
       lastIdentity = { identityMark: mark, identityText: text };
     }
+    /* 「这一笔再等也不会动」⇒ 请 GA 侧再送一次（ISSUE #6506）：判据、累计、准入、发请求与
+     * 那句读数全在 `handleStall()` 里（它要在这份文件里做的只有交读数与接回累计）。 */
+    // oxlint-disable-next-line no-await-in-loop -- 重送是轮询里的一步，串行才有意义
+    rerunState = await handleStall({
+      clockOf: (sn) => callbackBuildClockOf(ownersRun, repo, sn),
+      /* 重送与派发那一跳**同一份**请求形状（§12.18）：`sendCallback` 就是那一条。 */
+      send: (ctx) =>
+        sendCallback({ ctx: { endpoint, repo, token, ...ctx }, fetchImpl: io.callbackFetch, log }),
+      counted: rerunState,
+      log,
+      pr,
+      sha: mergeSha,
+      silence: json,
+      sn: status.sn,
+      state: lastState,
+    });
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
      * 它们是「平台上另有一笔旧判决」，折成红没有任何依据 —— 不入账，也不静默吞掉。 */
     for (const other of status.others) {
