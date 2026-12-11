@@ -40,6 +40,7 @@ import {
   missReasonOf,
   shapeOf,
   unrecognizedTerminalLines,
+  unverifiedLines,
   readCallbackOwners,
   readOneCallbackBuild,
   readCallbackStatus,
@@ -883,7 +884,8 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
    * 于是 `cnb` 不可用（PR 档令牌没有 `repo-cnb-history:r`，环 1 / 环 2 全 403）时，
    * 一笔来路不明的 `failure` 会被**直接折红**—— 而 `attributionLines` 对同一笔念的是
    * 「归属不可判」。两句话打架，判决站在激进那一边 = 用「我没读到证据」判本 PR 红。
-   * 现在这一档退 `2`（没判过、fail-closed 拦合），下一动作是补读权。
+   * 现在这一档退 `2`（没判过、fail-closed 拦合）。「下一动作」那半句见 ISSUE #6538：
+   * 不再念「补读权」（PR 事件上没有开关可改，#3446）。
    * 「照旧入账」那条安全边际没有消失，它退到本跑 sha 也取不到的那一形（见下一组）。 */
   it("归属表读不到（cnb 不可用）⇒ 认不出是谁的，退 2 而不是折红", async () => {
     const lines: string[] = [];
@@ -1234,7 +1236,9 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
    *   · 上一版按 `#6240` 的「认不出 ⇒ 照旧入账」把它折成了**红**，而同一进程下一行
    *     `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」—— 两句话打架，
    *     判决站在激进那一边，等于用「我没读到证据」判本 PR 红。
-   * 修法：这一档退 `2`（没判过、fail-closed 拦合），并在话术里指到「补读权」。 */
+   * 修法：这一档退 `2`（没判过、fail-closed 拦合）。
+   * ⚠️ 「下一动作」那半句改过一版（ISSUE #6538）：原先念「补读权」，可那一枚读权在 PR
+   * 事件上**没有开关可改**（#3446），印成下一动作只把人指向一条走不通的路。 */
   const MERGE_SHA = "78acb63acd66422b623a1a01ccea156f803504e8";
   const sn = "cnb-sm7-1k9b8n4a5";
   const envelope = {
@@ -2022,6 +2026,38 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(ownersDenied({})).toBe(false);
     /* 读数缺席不是「被拒」：`denied` 只认那一枚明写的 true。 */
     expect(ownersDenied({ denied: false })).toBe(false);
+  });
+
+  /* ISSUE #6538：这一档（「问过没答 / 没问过」）与 `ownersDeniedLines`（403 那一档）是
+   * 同一件事的两个出口，但只有后者在 #6452 / #6476 那一轮改了话术。前者留在「补读权 +
+   * 送 GA_CALLBACK_SHA」这套 #6437 之后已经过期的口径上 —— 而两套数字都查得住：
+   *
+   *   · `repo-cnb-history:r` 在 PR 事件上**没有开关可改**（#3446）⇒ 「补读权」不是下一动作；
+   *   · `GA_CALLBACK_SHA` **早就在送**（`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），
+   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-owners.mjs` 环 3）⇒ 它不是待办；
+   *   · 而那枚 sha 换不来读权：环 3 与环 1 / 环 2 **共用** `get-build-logs` 与同一个 403。
+   *     「送 sha 就能读出来」是这句话术真正的误导处。
+   *
+   * 判据一个字没改：这一档仍退 `2`（fail-closed 拦合）。 */
+  it("unverifiedLines：三环都念出来，且不把「补读权 / 送 GA_CALLBACK_SHA」印成下一动作", () => {
+    const text = unverifiedLines(
+      { context: CTX, sha: MERGE_SHA, sn, state: "error" },
+      MERGE_SHA,
+    ).join("\n");
+    expect(text).toContain("exit 2");
+    /* 三环都点到名（旧话术只数「两环」，而 #6437 之后归属链是三环）。 */
+    expect(text).toContain("--sn");
+    expect(text).toContain("--sha");
+    expect(text).toContain("--event");
+    /* 三环共用同一枚读权 —— 这是「送 sha 换不来读权」那句话的因果前提。 */
+    expect(text).toContain("repo-cnb-history:r");
+    /* 两条过期路线都必须被**明说成不是下一动作**，而不是被印成下一动作。 */
+    expect(text).toContain("没有开关");
+    expect(text).toContain("GA_CALLBACK_SHA");
+    expect(text).toContain("都**不是**下一动作");
+    /* 唯一还走得通的那条：回调自己的日志（`repo-cnb-trigger:r`）。 */
+    expect(text).toContain("get-build-stage");
+    expect(text).toContain("repo-cnb-trigger:r");
   });
 
   it("ownersDeniedLines：下一动作是走得通的那两条，不再印「补读权」", () => {
