@@ -21,12 +21,16 @@ import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
   awaitOnDemandRelay,
   ensureOnDemandLogs,
+  findInFlightOnDemand,
   isOnDemandHit,
+  matchesOnDemandRun,
   ON_DEMAND_EVENT,
+  ON_DEMAND_LIST_PAGE_SIZE,
   onDemandTriggerArgs,
   pickOnDemandTargetSha,
   readOnDemandRunTitle,
   resolveOnDemandTargetSha,
+  reuseReadoutLines,
   triggerOnDemandLogs,
 } from "../scripts/ship/ship-ga-logs-on-demand.mjs";
 
@@ -59,6 +63,8 @@ const PR_MERGE_SHA = "a".repeat(40);
 /** 每次调用时由 `nextComments` 决定「这一眼 CNB 上有没有评论」，模拟 relay 晚到。 */
 function fakeRun(opts: {
   attachment: string;
+  /** `get-build-logs --event api_trigger_ga_logs` 的回话（去重那一读，ISSUE #6520）。 */
+  builds?: unknown[];
   comments: () => unknown[];
   /** `get-pull` 的回话（缺省给一份带 `data.head.sha` 的详情）。 */
   pull?: unknown;
@@ -68,6 +74,11 @@ function fakeRun(opts: {
   const run = (_cmd: string, args: string[]): ExecResult => {
     const key = args.join(" ");
     calls.push(key);
+    if (key.includes("get-build-logs")) {
+      /* 缺省给一份空列表：老用例（去重那一读之前写的）里这一条命令从来没被发过，
+       * 「没有在跑的」是它们隐含的前提 —— 保持它，不悄悄改那些用例的语义。 */
+      return { error: null, stderr: "", stdout: envelope(opts.builds ?? []), status: 0 };
+    }
     if (key.includes("start-build")) {
       return (
         opts.startBuild ?? {
@@ -227,9 +238,15 @@ describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
     });
     expect(r.ok).toBe(true);
     /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha，所以 dry-run 允许
-     * 一次 `get-pull`（只读）。写动作一个都不许有 —— 判的是这一条。 */
+     * 一次 `get-pull`（只读）；ISSUE #6520 起再加一次去重只读（`get-build-logs`）——
+     * 计划里念出来的才是真会走的那条路（去重命中时**连计划里都没有** `start-build`）。
+     * 写动作一个都不许有 —— 判的是这一条。 */
     expect(calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
-    expect(calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
+    /* 只读那两条：`get-pull`（取目标 sha）与 `get-build-logs`（去重，ISSUE #6520）。 */
+    const unexpected = calls.filter(
+      (c) => !c.startsWith("pulls get-pull") && !c.startsWith("build get-build-logs"),
+    );
+    expect(unexpected).toEqual([]);
     expect(lines.join("\n")).toContain("--dry-run 计划");
   });
 });
@@ -697,5 +714,184 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(onDemandTriggerArgs(SLUG, PR).some((a) => a.startsWith("GA_LOG_MERGE_SHA="))).toBe(
       false,
     );
+  });
+});
+
+/**
+ * ISSUE #6520：一轮里连发四条同 sha 的 `#manual` run。
+ *
+ * #6497 只修了展示面（run 标题带上 `PR #<号>` 与标题），而「一组同形 run 彼此无关」这件事
+ * 还在：派发跳从来没问过「这一轮是不是已经有人在搬」。这一组钉的是**派发那一跳**的去重判据
+ * （不是 workflow 内的 `concurrency` —— 那是硬砍，会把另一条真该跑的一起砍掉）。
+ */
+describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISSUE #6520）", () => {
+  /** 平台 `get-build-logs --event api_trigger_ga_logs` 一行（只给判据要的那三枚）。 */
+  const row = (sn: string, status: string, eventUrl: string) => ({ eventUrl, sn, status });
+
+  it("eventUrl 逐字认号：PR 号 / issue 号共用一套编号，不许按子串命中", () => {
+    expect(
+      matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}#pipeline-1`, PR, null),
+    ).toBe(true);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}?a=1`, PR, null)).toBe(true);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}0`, PR, null)).toBe(false);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}1`, PR, null)).toBe(false);
+    /* 空地址认不出任何东西（「地址缺席」不是「命中本 PR」）。 */
+    expect(matchesOnDemandRun("", PR, null)).toBe(false);
+    /* 给了目标 sha 就要它在地址里；地址里没有 sha 时**不因此否掉**（老形态 entry）。 */
+    const want = PR_MERGE_SHA;
+    expect(
+      matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}?merge_sha=${want}`, PR, want),
+    ).toBe(true);
+    /* 「地址里没有 sha」那一支**不因此否掉**：平台的 entry 不一定带 `merge_sha`，
+     * 否掉的话正在跑的那一条永远认不出来。与「地址里带着**别的** sha」（下面那条）
+     * 是两件事 —— 后者才是明确的「不是这一笔」。 */
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}`, PR, want)).toBe(true);
+    expect(
+      matchesOnDemandRun(
+        `https://cnb.cool/x/-/pulls/${String(PR)}?merge_sha=${"b".repeat(40)}`,
+        PR,
+        want,
+      ),
+    ).toBe(false);
+  });
+
+  it("有没落终态的同类跑 ⇒ 复用，不再 start-build（并念出凭什么复用）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [
+        row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`),
+        row("cnb-done-1", "success", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`),
+      ],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.reused).toBe(true);
+    expect(r.sn).toBe("cnb-live-1");
+    /* **一次写动作都没发** —— 这是本单的正题。 */
+    expect(calls.some((c) => c.includes("start-build"))).toBe(false);
+    const text = lines.join("\n");
+    expect(text).toContain("按需派发去重");
+    expect(text).toContain("cnb-live-1");
+    expect(text).toContain("不另起一条");
+    /* 已落终态的那一条不算「有人在搬」（否则一次搬运完就再也派不出去了）。 */
+    expect(text).not.toContain("cnb-done-1");
+  });
+
+  it("在跑的是**别的 PR** ⇒ 照旧派发（去重只认本 PR 本 sha）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [row("cnb-other-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR + 1)}`)],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.reused).toBe(false);
+    expect(r.sn).toBe("cnb-test-1k79abc");
+    expect(calls.some((c) => c.includes("start-build"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("按需派发去重");
+  });
+
+  it("读不到构建列表 ⇒ 照旧派发，并明说「读不到 ≠ 没有在跑的」", () => {
+    const lines: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      const key = args.join(" ");
+      if (key.includes("get-build-logs")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      if (key.includes("start-build")) {
+        return { error: null, stderr: "", stdout: envelope({ sn: "cnb-test-1k79abc" }), status: 0 };
+      }
+      return {
+        error: null,
+        stderr: "",
+        stdout: envelope({ head: { sha: PR_MERGE_SHA }, number: PR }),
+        status: 0,
+      };
+    };
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.reused).toBe(false);
+    expect(r.sn).toBe("cnb-test-1k79abc");
+    expect(lines.join("\n")).toContain("读不到 ≠ 没有在跑的");
+  });
+
+  it("findInFlightOnDemand：只有「没落终态 + 本 PR」同时成立才算复用", () => {
+    const ok = (builds: unknown[]) => {
+      const { run } = fakeRun({ attachment: "", builds, comments: () => [] });
+      return findInFlightOnDemand({
+        log: () => undefined,
+        pr: PR,
+        run,
+        slug: SLUG,
+        targetSha: null,
+      });
+    };
+    expect(ok([])).toEqual({ reuse: false, sn: null, status: "" });
+    expect(
+      ok([row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]),
+    ).toEqual({ reuse: true, sn: "cnb-live-1", status: "pending" });
+    /* 终态词表里的都不算「有人在搬」。 */
+    for (const status of ["success", "error", "cancel", "skipped"]) {
+      expect(
+        ok([row("cnb-x-1", status, `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]).reuse,
+      ).toBe(false);
+    }
+    /* `status` 是空 ⇒ 判不出它还在不在跑，按「不确定」处理（不拿它当「有人在搬」拦下一次派发）。 */
+    expect(ok([row("cnb-x-1", "", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]).reuse).toBe(
+      false,
+    );
+    /* 翻不满也就是翻不满：有界扫，行数就是这一读的面。 */
+    expect(ON_DEMAND_LIST_PAGE_SIZE).toBeGreaterThan(0);
+  });
+
+  it("复用那一段必念出「凭什么复用」与「要重发怎么走」（静默复用与静默重复一样坏）", () => {
+    const lines = reuseReadoutLines({
+      pr: PR,
+      sn: null,
+      status: "pending",
+      targetSha: PR_MERGE_SHA,
+    });
+    expect(lines.join("\n")).toContain("(平台没给 sn)");
+    expect(lines.join("\n")).toContain("本跳一次写动作都没发");
+    expect(lines.join("\n")).toContain("--gh-logs sha:");
+  });
+
+  it("dry-run 也走同一条判据：去重命中的计划里不许出现 start-build", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: true,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.reused).toBe(true);
+    expect(lines.join("\n")).not.toContain("--dry-run 计划：cnb build start-build");
+    expect(calls.some((c) => c.includes("start-build"))).toBe(false);
   });
 });
