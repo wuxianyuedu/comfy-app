@@ -322,9 +322,10 @@ describe("分组头吸顶（ISSUE #5622）", () => {
   });
 });
 
-/* ISSUE #4997：左栏 aside 是**普通静态栏**——不吸顶、不设 max-h / 内部滚动、
- * 高度随内容（h-fit 都不用）。钉住 ModelTestView 里 aside 的类，防止这套
- * 「吸附 + 内部滚动 + 拉伸填补空白」的形态回流（#4983 / #4991 的账）。 */
+/* 左栏 aside 的高度契约（#6528 取代 ISSUE #4997 的「静态栏」口径）：xl 三栏各自
+ * 封顶在显示区高度、栏内滚动（与中/右栏的 #4983 / #4991 同口径），所以 aside 现在
+ * **带** max-h + overflow-y-auto。仍不许回流的是「吸顶」与「用 h-fit 把高度交还给内容」
+ * —— 那两种会让三栏底部重新错位。#6528 之前这条钉的是「不设 max-h / 不内部滚动」。 */
 /* ISSUE #5082：模型名是密集列表行，叶子用 11px 具名档（text-2xs）——
  * 14px 默认档会把「MiniMax H3 Image」这类长名字截成省略号。 */
 describe("叶子模型名的字号契约（ISSUE #5082）", () => {
@@ -343,15 +344,17 @@ describe("叶子模型名的字号契约（ISSUE #5082）", () => {
   });
 });
 
-describe("左栏 aside 的静态栏契约（ISSUE #4997）", () => {
-  it("aside 不带 sticky / max-h / 内部滚动 / h-fit 类", () => {
+describe("左栏 aside 的封顶滚动契约（#6528 取代 ISSUE #4997）", () => {
+  it("aside 与中/右栏同口径封顶滚动，且不吸顶、不用 h-fit 交还高度", () => {
     /* happy-dom 里 import.meta.url 不是 file:// 协议，改按 cwd 相对路径读源码
      * （vitest 的 cwd = 仓库根）。 */
     const source = readFileSync("src/components/workshop/ModelTestView.tsx", "utf8");
     const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
+    /* 中/右栏那两件的同一条串（#4983 / #4991），三栏必须逐字一致 —— 任一侧改口径
+     * 都会让底部重新错位，所以这里钉的是字面串而不是「有没有 max-h」。 */
+    expect(asideClass).toContain("xl:max-h-[calc(100dvh-96px)]");
+    expect(asideClass).toContain("xl:overflow-y-auto");
     expect(asideClass).not.toContain("sticky");
-    expect(asideClass).not.toContain("max-h-");
-    expect(asideClass).not.toContain("overflow-y-auto");
     expect(asideClass).not.toContain("h-fit");
     /* 宽屏下的定宽仍在。 */
     expect(asideClass).toContain("xl:w-64");
