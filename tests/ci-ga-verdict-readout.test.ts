@@ -3927,6 +3927,53 @@ describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
     expect(shapeOf({ hit: true, lines: 3, ok: true })).toContain("(未标) · 3 行");
   });
 
+  /**
+   * 复现 ISSUE #6499 的现场：那一行「格名 / 几行 / 自报行命中没命中」的读数是**空的**。
+   *
+   * 症状（PR #6499 · 回读格 `cnb-dap-1k9hei6ee` 的 L51–L56）：连念三遍
+   * `stage-0 · 没读到 content`，而同一跑 `get-build-stage` 明明回得来正文。
+   *
+   * 根因不在 `shapeOf` 的判据里，在**它和入口契约不是同一个形状**：
+   * `identityReadingOfCallbackLog` 的 `out.probe` 交出 `{stageId, ok, lines, hit}`，
+   * 而回读格把整个回调参数递给 `shapeOf` —— 那四枚一个也不在 `one` 上，
+   * 于是 `ok !== true` 恒成立，读数永远是 `(未标) · 没读到 content`。
+   *
+   * 只验 `shapeOf` 自己（上一组）抓不住这一形：它的输入是手造的、形状永远对。
+   * 所以这一条走**端到端**：真跑一次 `identityReadingOfCallbackLog`，把 `probe`
+   * 收到的那个对象原样喂给 `shapeOf`，读数必须念得出格名与行数。
+   */
+  it("out.probe 交出的那枚读数，shapeOf 念得出格名与行数（ISSUE #6499）", () => {
+    const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6499`;
+    const content = [selfLine, ...Array.from({ length: 74 }, () => "[noise]")];
+    const run = (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-status")) {
+        /* PR 档令牌没有 `repo-cnb-history:r` ⇒ 这一跳恒 403，`callbackStageId()`
+         * 回落 `stage-0` —— 现场就是这一形。 */
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      const id = args[args.indexOf("--stageId") + 1];
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify(
+          id === "stage-0" ? { data: { content } } : { data: { content: [selfLine] } },
+        ),
+      };
+    };
+    const box = { shape: "" };
+    const reading = identityReadingOfCallbackLog(run, "moon-read/x", "cnb-4ht-1k9hdl48b", {
+      probe: (one: { hit?: boolean; lines?: number; ok?: boolean; stageId?: string }) => {
+        box.shape = shapeOf(one);
+      },
+    });
+    /* 认出来了（这一条与判决无关，只保证走的是「读到了正文」那一侧）。 */
+    expect(reading.mark).toBe(IDENTITY_READ);
+    /* 读数念得出平台答回来的格 id 与行数 —— 恒空那一形当场红。 */
+    expect(box.shape).toBe("stage-0 · 75 行 · 自报行 命中");
+    expect(box.shape).not.toContain("没读到 content");
+  });
+
   it("identityFromStage 的 hit 与「认没认下」分开（ISSUE #6494）", () => {
     /* 自报行在、值不合法 ⇒ hit 为真而身份仍认不出（成因在判据这一侧）。 */
     const bad = identityFromStage({

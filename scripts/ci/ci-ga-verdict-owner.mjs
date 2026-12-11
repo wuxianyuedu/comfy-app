@@ -260,6 +260,41 @@ export function identityFromStage(res) {
 }
 
 /**
+ * 那一格**这一次读到了什么**：格名 / 有没有正文 / 几行 / 自报行命中没命中（ISSUE #6494）。
+ *
+ * 现场（PR #6487 · `cnb-294-1k9gdda6d`）这一格的两行读数是分开念的：
+ *
+ *   [ga-readout] 自报身份：build cnb-294-… ⇒ 没认出来（那几格日志里没有 `callback …` 这一行）· 第二格 · 没读到 content
+ *
+ * 两句话**同时成立就是自相矛盾** —— 自报行在不在，只有「读到没读到正文」与「那一行
+ * 命中没命中」摆在一起才读得出来。所以合成一枚：
+ *
+ *   · `ok=false` ⇒ `没读到 content`（此时**不**说「里面没有那一行」）；
+ *   · `ok=true`  ⇒ `<n> 行 · 自报行 命中`／`· 自报行 未见`（`lines` 与 `hit` 一起念）。
+ *
+ * ⚠️ **住在这一份，因为它与 {@link identityReadingOfCallbackLog} 的 `out.probe` 契约
+ * 是同一件事的两半**（ISSUE #6499 现场）：`probe` 交出的就是 `{stageId, ok, lines, hit}`，
+ * 而它原先被放在话术模块里、由回读格把**整个 `one`** 递进来 —— `one` 里有没有那四枚
+ * 取决于入口契约，于是每一跑都念成 `(未标) · 没读到 content`（读数恒空、没人看得见）。
+ * 判据与它的输入形状放在一起，再用端到端那一组用例钉住（`tests/ci-ga-verdict-readout.test.ts`），
+ * 这一形就不会再在没人看得见的地方退化。
+ *
+ * 只喂话术、不参与判决（认不出仍是 `2`，fail-closed 拦合）。
+ *
+ * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean}} one 那一格的读数
+ * @returns {string} 一行人读读数（格名缺席时也照念其余两半，不吞掉）
+ */
+export function shapeOf(one = {}) {
+  const stage = String(one.stageId ?? "") || "(未标)";
+  if (one.ok !== true) {
+    return `${stage} · 没读到 content`;
+  }
+  /* 有正文才谈「那一行在不在」：`hit` 缺省按「未见」念 —— 那是保守的一侧，
+   * 与 `(no-line)` 这一档本身的含义一致（认不出就是没命中）。 */
+  return `${stage} · ${Number(one.lines ?? 0)} 行 · 自报行 ${one.hit === true ? "命中" : "未见"}`;
+}
+
+/**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
  *
  * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
