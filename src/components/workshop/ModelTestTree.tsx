@@ -311,6 +311,10 @@ export function ModelTestTree({
       /* roving tabindex（#5714）：选中叶子是唯一 Tab 停点；没有可见选中时
        * 第一片可见叶子兜底，保证 Tab 能一次进入树。 */
       const tabIndex = selected || (!selectedVisible && leavesInOrder.length === 1) ? 0 : -1;
+      /* #6503：叶子标签本身就是来源名（asLeaf 折叠）、或来源已由顶层分组承担
+         （按来源布局）时，不再重复挂同一枚来源徽标；其余（对话列的远端 / 本地）
+         来源未被任何祖先分组表达，保留徽标便于扫读。 */
+      const showSourceBadge = node.labelIsSource !== true && layout !== "source";
       /* 叶子是密集列表行：用 11px 具名档（text-2xs），否则长模型名（如
        * MiniMax H3 Image）在侧栏里会被截成省略号（#5082）。 */
       return (
@@ -337,14 +341,15 @@ export function ModelTestTree({
             {node.label}
           </TruncatedText>
           {generatingModels.has(entry.value) && <GeneratingBadge />}
-          {/* 来源目录已经承担分组；行上保留同一枚语义标签，便于快速扫读。 */}
-          {entry.source === "remote" || entry.source === "local" ? (
-            <Badge size="pill-md" tone="neutral">
-              {entry.source === "remote" ? "远端" : "本地"}
-            </Badge>
-          ) : (
-            <SourceTag source={entry.source} />
-          )}
+          {showSourceBadge ? (
+            entry.source === "remote" || entry.source === "local" ? (
+              <Badge size="pill-md" tone="neutral">
+                {entry.source === "remote" ? "远端" : "本地"}
+              </Badge>
+            ) : (
+              <SourceTag source={entry.source} />
+            )
+          ) : null}
         </Button>
       );
     }
