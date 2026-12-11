@@ -492,8 +492,13 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
          * 平台只回骨架（`data` 在、`content` 不在），与「`data` 压根没有」（读错了格 /
          * 应答形状变了）。旧读数把两者念成同一句，而下一步完全不同。这里把应答里
          * **实际有哪些键**交出去（只念键名、不念内容），读者不必再去猜。 */
+        /* 两段：应答顶层键 + `data` 内部的键（`data` 不在时标 `(no-data)`）。后者是
+         * 「平台答了、只是这一格没有正文」与「`data` 的形状根本是另一套」的分水岭
+         * （ISSUE #6506 现场复核：顶层键齐全、`data` 也在，而 `content` 仍不是数组）。 */
         shape:
-          res === null || res === undefined ? "(no-json)" : Object.keys(res.json ?? {}).join(","),
+          res === null || res === undefined
+            ? "(no-json)"
+            : `${Object.keys(res.json ?? {}).join(",")} | data=${dataKeysOf(res.json)}`,
         read: identityFromStage(res),
       };
     };
@@ -584,6 +589,19 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
     return miss(executorAbsent(error) ? IDENTITY_NO_INPUT : IDENTITY_BROKEN);
   }
+}
+
+/**
+ * 一份 `get-build-stage` 应答里 `data` 的那几个键（只念键名、不念内容；`data` 不是对象时
+ * 回 `(no-data)`）。ISSUE #6506 现场复核用：它把「平台答了、只是这一格没有正文」与
+ * 「`data` 的形状根本是另一套」分开 —— 两者下一步完全不同。
+ *
+ * @param {unknown} json 应答体
+ * @returns {string} `data` 的键名（逗号分隔）或 `(no-data)`
+ */
+function dataKeysOf(json) {
+  const data = field(json, "data");
+  return isRecord(data) ? Object.keys(data).join(",") : "(no-data)";
 }
 
 /**
