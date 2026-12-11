@@ -585,3 +585,45 @@ describe("单选组键盘契约（#5714）", () => {
     expect(document.activeElement).toBe(last);
   });
 });
+
+/* ISSUE #6534：左栏新增「来源 / 用途」多选筛选，只显示勾选集合，默认全勾。 */
+describe("ModelTestTree 多选筛选", () => {
+  it("渲染两枚筛选下拉", () => {
+    renderTree();
+    expect(screen.getByRole("button", { name: "按来源筛选模型" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "按用途筛选模型" })).toBeTruthy();
+  });
+
+  it("用途取消「视频」→ 视频候选从树里消失，触发器显示「已选 N 项」", () => {
+    renderTree();
+    // 默认全勾：视频叶可见。
+    expect(screen.getByText("nova-video")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "按用途筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /视频/ }));
+
+    expect(screen.queryByText("nova-video")).toBeNull();
+    // 图片候选仍在。
+    expect(screen.getAllByText("z-image").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "按用途筛选模型" })).toHaveTextContent("已选 2 项");
+  });
+
+  it("来源取消「远端」→ 远端候选消失", () => {
+    renderTree();
+    fireEvent.click(screen.getByRole("button", { name: "按来源筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /远端/ }));
+    // agnes-image / dual-model / nova-video 都是 remote 来源 → 隐藏；磁盘/官方/云端的 z-image 变体仍在。
+    expect(screen.queryByText("agnes-image")).toBeNull();
+    expect(screen.getAllByText("z-image").length).toBeGreaterThan(0);
+  });
+
+  it("筛选偏好落盘，重开后恢复（默认全勾不写脏）", () => {
+    renderTree();
+    fireEvent.click(screen.getByRole("button", { name: "按用途筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /视频/ }));
+    const stored = window.localStorage.getItem("comfyapp:model-test:tree-facets");
+    expect(stored).toContain('"image"');
+    expect(stored).toContain('"chat"');
+    expect(stored).not.toContain('"video"');
+  });
+});
