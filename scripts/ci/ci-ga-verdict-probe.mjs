@@ -19,15 +19,20 @@
  *
  * @module scripts/ci/ci-ga-verdict-probe — 归属链的单笔定向探针
  */
-import { asArray } from "../ship/ship-build.mjs";
-import { cnbJson } from "../ship/ship-exec.mjs";
-
 /* 取值 / 认号原语与「这一笔是谁的」那几层判据都住在**叶子模块**里（ISSUE #6472 拆出来的
  * `ci-ga-verdict-ids.mjs` / `ci-ga-verdict-owner.mjs`）—— 直接从那里 import，别绕回
  * `ci-ga-verdict-status.mjs`：那一份**又会 import 本模块**，绕回去就是一条读起来像
  * 死循环的反向依赖（虽然取值发生在调用期、ESM 不会真炸）。 */
+/* 回调事件名与派发 / 归属链另几环**同一枚常量**（`CALLBACK_EVENT`）：本模块这一处
+ * 此前写的是字面量，而 `readCallbackBuildRecord()` 走同一枚常量 —— 改名那天两处会
+ * 静默分成两份命令（ISSUE #6563）。 */
+import { CALLBACK_EVENT } from "./ci-ga-verdict-callback.mjs";
 import { field, snOfTargetUrl, STATUS_PREFIX } from "./ci-ga-verdict-ids.mjs";
 import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
+/* 「这份应答怎么认成一条记录」只有一处判据（`pickCallbackRecord`）：环 1 的归属读数与
+ * 「从记录认身份」（ISSUE #6550）问的是**逐字同一条**命令，各认一遍就是同一笔 build 上
+ * 两个结论（ISSUE #6563）。这里只借它，不另立第二套认法。 */
+import { readCallbackBuildRecord } from "./ci-ga-verdict-identity-record.mjs";
 
 /**
  * 按构建号定向问一笔回调 build 绑的 sha（ISSUE #6218 的归属主路）。
@@ -50,29 +55,11 @@ import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
  *   认不出时各字段为空串
  */
 export function readOneCallbackBuild(exec, slug, sn) {
-  if (!sn) {
-    return ownerOf("");
-  }
-  let res;
-  try {
-    res = cnbJson(exec, [
-      "build",
-      "get-build-logs",
-      "--repo",
-      slug,
-      "--event",
-      "api_trigger_ga_verdict",
-      "--sn",
-      sn,
-      "-v",
-    ]);
-  } catch {
-    /* 定向查自己坏掉不构成结论：退回翻页那一环，判决一个字不改。 */
-    return ownerOf("");
-  }
-  const list = res ? asArray(res.json) : null;
-  const rec = list?.find((item) => String(item?.sn ?? "") === sn) ?? list?.[0];
-  return ownerOf(rec ?? "");
+  /* 「问一次 + 认成一条记录」整段复用（ISSUE #6563）：同一条命令、同一份应答认法。
+   * 环 1 与 `identityFromBuildRecord()` 从这条记录上各取自己要的字段 —— 「认不出」于是
+   * 只剩一种口径（两边都建在「有没有这条记录」上），不再出现「一边说认不出、另一边
+   * 在同一份应答里读出了 sha」。 */
+  return ownerOf(readCallbackBuildRecord(exec, slug, sn) ?? "");
 }
 
 /**
@@ -106,7 +93,7 @@ export function callbackBuildDenied(exec, slug, sn) {
       "--repo",
       slug,
       "--event",
-      "api_trigger_ga_verdict",
+      CALLBACK_EVENT,
       "--sn",
       sn,
       "-v",

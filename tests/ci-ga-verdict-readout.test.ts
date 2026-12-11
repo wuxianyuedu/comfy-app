@@ -64,7 +64,10 @@ import {
   identityFromStage,
 } from "../scripts/ci/ci-ga-verdict-owner.mjs";
 /* 第二条通路拆在 `identity-record` 那一份（R5 900 行硬闸，ISSUE #6550）。 */
-import { identityFromBuildRecord } from "../scripts/ci/ci-ga-verdict-identity-record.mjs";
+import {
+  identityFromBuildRecord,
+  pickCallbackRecord,
+} from "../scripts/ci/ci-ga-verdict-identity-record.mjs";
 import { executorVersionOf } from "../scripts/ci/ci-ga-verdict-executor.mjs";
 /* `callbackSnOf` 住在探针那一份（它与 `readOneCallbackBuild` / `callbackBuildDenied`
  * 同一族：都是「按一笔问出来」的读数；`status` 那边只是原样再导出，这里直接取实现）。 */
@@ -4014,6 +4017,56 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(identityFromBuildRecord(answering({ data: [record] }), "moon-read/x", "")).toEqual({
       identity: { pr: "", sha: "" },
     });
+  });
+
+  /**
+   * 同一份应答，两个出口必须给同一个「认不出」口径（ISSUE #6563）。
+   *
+   * 环 1（`readOneCallbackBuild`）与「从记录认身份」（`identityFromBuildRecord`）此前各挑
+   * 一遍记录、各决定「读不到时怎么落」—— 于是同一笔 build 上，一边说「认不出」并记
+   * `asked`、另一边却在同一份应答里读出了 sha，日志里两行读数自相矛盾。现在两者共用
+   * `readCallbackBuildRecord()`，「认出 / 认不出」只剩一个判据。
+   */
+  it("同一份应答两个出口同口径：认得出的一起认得出，认不出的一起认不出（ISSUE #6563）", () => {
+    /** @param {unknown} payload 应答体 @returns {(cmd: string, args: string[]) => unknown} */
+    const answering = (payload: unknown) => () => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify(payload),
+    });
+    const withSha = { data: [{ sha: MERGE_SHA, sn, title: "chore(r5): 棘轮收窄 (#6521)" }] };
+    /* ① 记录带 sha：两边都认得出（身份那一侧交出 sha + PR 号，环 1 交出同一条记录）。 */
+    const owner = readOneCallbackBuild(answering(withSha), "moon-read/x", sn);
+    expect(owner.sha).toBe(MERGE_SHA.toLowerCase());
+    expect(owner.pr).toBe("6521");
+    expect(identityFromBuildRecord(answering(withSha), "moon-read/x", sn).identity.sha).toBe(
+      owner.sha,
+    );
+    /* ② 记录没有 sha：这一笔**问到了**（环 1 拿得到 title 里的号），只是没有 sha ——
+     * 身份那一侧于是老实交空，两边不再互相打脸（一边「认得出、只缺 sha」、另一边
+     * 「什么都没读到」）。 */
+    const noSha = { data: [{ sn, title: "chore(r5): 棘轮收窄 (#6521)" }] };
+    expect(readOneCallbackBuild(answering(noSha), "moon-read/x", sn).pr).toBe("6521");
+    expect(identityFromBuildRecord(answering(noSha), "moon-read/x", sn).identity.sha).toBe("");
+    /* ③ 一条记录都没有 / 应答读不成：两边同形 —— 空读数（环 1 落「问过没答」，身份那侧落
+     * `(no-content)`），一个字都不猜。 */
+    expect(readOneCallbackBuild(answering({ data: [] }), "moon-read/x", sn).sha).toBe("");
+    expect(identityFromBuildRecord(answering({ data: [] }), "moon-read/x", sn).identity).toEqual({
+      pr: "",
+      sha: "",
+    });
+    /* 认记录那一步本身：`sn` 对得上优先，对不上取首条，应答读不成回 `null`。 */
+    expect(pickCallbackRecord({ data: [{ sn: "cnb-x", sha: "aa" }] }, sn)).toEqual({
+      sn: "cnb-x",
+      sha: "aa",
+    });
+    expect(pickCallbackRecord({ data: { data: [{ sn, sha: MERGE_SHA }] } }, sn)).toEqual({
+      sn,
+      sha: MERGE_SHA,
+    });
+    expect(pickCallbackRecord({ data: "不是数组" }, sn)).toBeNull();
+    expect(pickCallbackRecord(null, sn)).toBeNull();
   });
 
   it("identityLine：认得出念身份，认不出念成因", () => {
