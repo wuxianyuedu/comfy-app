@@ -1901,14 +1901,33 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       dockerfile,
       "装完没自证 —— `cnb` 不在 PATH / 包没解开时镜像照样构建成功，那一格仍然空转",
     ).toContain("cnb --version");
+    /* **版本必须钉死**（ISSUE #6493 / #6494 现场）：`get-build-stage` 的应答形状
+     * 随 CLI 版本变（`-v` 的包裹层、无正文时是否回骨架），不钉的话「镜像什么时候
+     * 重建」就是一个看不见的输入 —— 同一份代码、同一个 sn，开发机读得到 89 行、
+     * 容器里只回骨架。实测（PR #6499 · `cnb-qgm-1k9he1j2m` 回读格 L21）：不钉时
+     * 容器里是 1.19.11，开发机是 1.25.25。
+     *
+     * 判**装的那一行带具体版本号**，不是「文件里某处出现过版本号」：`@latest`
+     * 与不带版本的 `-g` 是同一件事（跟着线上漂）。 */
+    expect(
+      dockerfile,
+      "`@cnbcool/cnb-cli` 没钉版本 —— 变的是镜像重建时机，看不见的那个输入又回来了",
+    ).toMatch(/^RUN npm install -g @cnbcool\/cnb-cli@\d+\.\d+\.\d+ && cnb --version$/m);
     /* 反例：只写注释不算装（与「入口计数面只认会被执行的 script 行」同一条口径）。
      * 把 RUN 那行注释掉，判据必须当场红，否则它守不住「删装法只留说明」那一形。 */
     const commented = dockerfile.replace(
-      /^RUN npm install -g @cnbcool\/cnb-cli && cnb --version$/m,
-      "# RUN npm install -g @cnbcool/cnb-cli && cnb --version",
+      /^RUN npm install -g @cnbcool\/cnb-cli@[\d.]+ && cnb --version$/m,
+      "# RUN npm install -g @cnbcool/cnb-cli@1.25.25 && cnb --version",
     );
     expect(commented).not.toBe(dockerfile);
     expect(/^RUN .*@cnbcool\/cnb-cli/m.test(commented)).toBe(false);
+    /* 反例：去掉版本号（退回 `@latest`）也必须红。 */
+    const floating = dockerfile.replace(
+      /^RUN npm install -g @cnbcool\/cnb-cli@[\d.]+/m,
+      "RUN npm install -g @cnbcool/cnb-cli",
+    );
+    expect(floating).not.toBe(dockerfile);
+    expect(/^RUN npm install -g @cnbcool\/cnb-cli@\d/m.test(floating)).toBe(false);
   });
 
   it("自托管主列「GitHub 镜像同步」已停用，推送出口只在平台池那一条（ISSUE #3418）", () => {
