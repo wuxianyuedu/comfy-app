@@ -23,7 +23,7 @@ const BADGE_CLASS = "text-3xs shrink-0 rounded px-1.5 py-0.5 font-medium";
 const REQUIRED_CLASS = "border-0 bg-destructive/15 text-destructive";
 
 /** 可选：灰底带描边（常态，不抢视线）。 */
-const OPTIONAL_CLASS = "border border-border-strong bg-subtle text-muted-foreground/80";
+const OPTIONAL_CLASS = "border border-border-strong bg-subtle text-ink-muted/80";
 
 /** 某个口的必填 / 可选状态（只读徽标）。 */
 export function ContractRequiredBadge({ required }: { required: boolean }) {

@@ -47,24 +47,24 @@ export function ModelTestUsageReadout({ usage }: { usage: ModelTestUsage }) {
   return (
     <>
       <dl className="text-2xs grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        <dt className="text-muted-foreground">Token</dt>
+        <dt className="text-ink-muted">Token</dt>
         <dd className="tabular-nums">
           入 {countText(usage.promptTokens)} / 出 {countText(usage.completionTokens)} / 总{" "}
           {countText(usage.totalTokens)}
         </dd>
         {usage.cachedTokens !== undefined && (
           <>
-            <dt className="text-muted-foreground">缓存命中</dt>
+            <dt className="text-ink-muted">缓存命中</dt>
             <dd className="tabular-nums">{countText(usage.cachedTokens)}</dd>
           </>
         )}
-        <dt className="text-muted-foreground">首 Token</dt>
+        <dt className="text-ink-muted">首 Token</dt>
         <dd className="tabular-nums">
           {usage.firstTokenMs === null || usage.firstTokenMs === undefined
             ? "未提供（非流式）"
             : `${String(usage.firstTokenMs)} ms`}
         </dd>
-        <dt className="text-muted-foreground">费用</dt>
+        <dt className="text-ink-muted">费用</dt>
         <dd className="flex items-center gap-1.5 tabular-nums">
           {cost === null ? (
             <span>未配置（点「单价设置」）</span>

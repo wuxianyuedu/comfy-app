@@ -59,7 +59,7 @@ export function ContractImpactPanel({
       </p>
       {(workflows > 0 || models > 0) && (
         <Disclosure
-          className="text-muted-foreground hover:text-ink text-xs"
+          className="text-ink-muted hover:text-ink text-xs"
           marker="chevron"
           panelClassName="mt-2 flex flex-col gap-1 text-xs"
           trigger={<>查看使用方清单</>}

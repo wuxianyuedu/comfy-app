@@ -103,7 +103,7 @@ export function ModelTestComparePanel({
       </SelectChip>
       {enabled && (
         <>
-          <p className="text-muted-foreground text-2xs leading-relaxed">
+          <p className="text-ink-soft text-2xs leading-relaxed">
             勾选同一模式下的候选，用当前输入并行测试。远端按上游计费、本地占用 ComfyUI
             队列；每格可单独取消。
           </p>
@@ -143,9 +143,7 @@ export function ModelTestComparePanel({
               <Play className="size-4" data-icon="inline-start" />
               并行（会计费）{String(selected.length)} 个模型
             </Button>
-            {selected.length < 2 && (
-              <span className="text-muted-foreground text-2xs">至少选 2 个</span>
-            )}
+            {selected.length < 2 && <span className="text-ink-muted text-2xs">至少选 2 个</span>}
           </div>
         </>
       )}
@@ -163,7 +161,7 @@ export function ModelTestComparePanel({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold">{label}</span>
-                  <span className="text-muted-foreground text-2xs ml-auto">
+                  <span className="text-ink-muted text-2xs ml-auto">
                     {session?.generating === true
                       ? "进行中"
                       : latestRun === undefined
@@ -184,7 +182,7 @@ export function ModelTestComparePanel({
                       statusOf(session) === "成功" && "bg-success/10 text-success-strong",
                       statusOf(session) === "失败" && "bg-destructive/10 text-destructive",
                       statusOf(session) === "生成中" && "bg-warning/10 text-warning-strong",
-                      statusOf(session) === "待生成" && "bg-subtle text-muted-foreground",
+                      statusOf(session) === "待生成" && "bg-subtle text-ink-muted",
                     )}
                   >
                     {statusOf(session)}

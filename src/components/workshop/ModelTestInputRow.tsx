@@ -69,7 +69,7 @@ function ImageInputRow({
           {...a11y}
           accept="image/*"
           className={cn(
-            "border-border bg-surface-1 text-muted-foreground hover:border-primary/60 hover:text-ink-soft h-auto w-full flex-col gap-1 rounded-lg border border-dashed px-4 py-4 text-xs",
+            "border-border bg-surface-1 text-ink-muted hover:border-primary/60 hover:text-ink-soft h-auto w-full flex-col gap-1 rounded-lg border border-dashed px-4 py-4 text-xs",
             dropZone.active && "border-primary/60 bg-primary/8 text-primary-strong",
             disabled && "pointer-events-none opacity-50",
           )}
@@ -81,7 +81,7 @@ function ImageInputRow({
         >
           <ImagePlus className="size-4" />
           <span>上传图片</span>
-          <span className="text-2xs text-muted-foreground/80">点击或拖拽图片到此处</span>
+          <span className="text-2xs text-ink-muted/80">点击或拖拽图片到此处</span>
         </FilePickerButton>
       ) : (
         <>
@@ -105,7 +105,7 @@ function ImageInputRow({
           </FilePickerButton>
           <Button
             aria-label={`清除${label}`}
-            className="text-muted-foreground/60 hover:text-danger-strong h-auto px-2 py-1 text-xs"
+            className="text-ink-muted/60 hover:text-danger-strong h-auto px-2 py-1 text-xs"
             onClick={onClear}
             size="sm"
             variant="ghost"
