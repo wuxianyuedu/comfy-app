@@ -442,6 +442,11 @@ const DOMAIN_EXEMPT = new Set([
    * 进任何子域都会让其余消费方反向依赖它。与 `async-pool` / `with-timeout`
    * 同款：异步编排原语，顶层单例。 */
   "src/lib/async-mutex.ts",
+  /* `async-mutex` 的两个**内部拆件**（`max-classes-per-file`，ISSUE #6444）：入口
+   * `async-mutex.ts` 已按上面那条登记为顶层单例，拆件只被入口 re-export、不被任何域
+   * 直接消费 —— 放进某个子域会让那个域变成「锁」的上游，与 `endpoints` 同款。 */
+  "src/lib/async-mutex-core.ts",
+  "src/lib/async-mutex-keyed.ts",
 ]);
 
 /* R2 豁免:src/ 根下的 Next 约定文件。proxy.ts(Next 16 起取代 middleware.ts)
