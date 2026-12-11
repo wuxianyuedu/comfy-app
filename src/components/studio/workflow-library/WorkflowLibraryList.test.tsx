@@ -21,6 +21,9 @@ vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
 afterEach(cleanup);
 
 beforeEach(() => {
+  /* 视图页签选择会写 localStorage（#6551 的未载入页签也走同一存储键）；逐例清干净，
+   * 否则点过「未载入」的读法会串到后面的树用例行。 */
+  localStorage.clear();
   modeContractsStub.contracts = [];
 });
 
@@ -98,55 +101,68 @@ describe("WorkflowLibraryList 三态区分", () => {
   });
 });
 
-// 未载入的本地工作流：整行曾整体是 <button>，点哪儿都直接载入 —— 用户只是想
-// 看看名字就会误触。行为约定改为「载入动作只挂在右侧按钮上」。
-describe("未载入的本地工作流：只有右侧按钮能载入", () => {
+// 未载入的本地工作流（#6551）：做成顶端独立页签，与最近使用/收藏同级；载入动作仍只挂
+// 右侧按钮（整行不可点，沿用既有约定）。「全部」页签不再内联这块。
+describe("未载入页签（#6551）", () => {
   const pending: PendingRow = {
     id: "pending-1",
     name: "分镜剧照洗图_Qwen-Edit-2511",
     sourcePath: "D:/Comfy-Desktop/workflows/story.json",
   };
 
-  it("点击整行（名称）不载入", () => {
+  function openPendingTab() {
+    fireEvent.click(screen.getByRole("radio", { name: /未载入/ }));
+  }
+
+  it("顶部出现「未载入 N」页签，与最近使用/收藏同级", () => {
+    renderList({ workflows: [row()], pendingRows: [pending] });
+    expect(screen.getByRole("radio", { name: /未载入 1/ })).toBeInTheDocument();
+  });
+
+  it("「全部」页签不再内联未载入块", () => {
+    renderList({ workflows: [row()], pendingRows: [pending] });
+    expect(screen.queryByText(/未载入的磁盘工作流（1）/)).toBeNull();
+  });
+
+  it("切到未载入页签：列出未载入项，点击整行（名称）不载入", () => {
     const onLoadPending = vi.fn();
     renderList({ pendingRows: [pending], onLoadPending });
+    openPendingTab();
 
+    expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
     fireEvent.click(screen.getByText(pending.name));
-
     expect(onLoadPending).not.toHaveBeenCalled();
   });
 
-  it("已有工作流时，未载入项仍显示（不被树挤到看不见）", () => {
-    renderList({ workflows: [row()], pendingRows: [pending] });
-
-    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
-    expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
-    expect(screen.getByText(pending.name)).toBeInTheDocument();
-  });
-
-  it("点击右侧「载入」按钮才载入该行", () => {
+  it("未载入页签里点右侧「载入」按钮才载入该行", () => {
     const onLoadPending = vi.fn();
     renderList({ pendingRows: [pending], onLoadPending });
+    openPendingTab();
 
     fireEvent.click(screen.getByRole("button", { name: "载入" }));
-
     expect(onLoadPending).toHaveBeenCalledTimes(1);
     expect(onLoadPending).toHaveBeenCalledWith(pending);
   });
 
-  it("载入中：按钮禁用并改文案，避免重复载入同一份文件", () => {
+  it("未载入页签里载入中：按钮禁用并改文案", () => {
     const onLoadPending = vi.fn();
     renderList({
       pendingRows: [pending],
       onLoadPending,
       pendingLoading: { [pending.id]: true },
     });
+    openPendingTab();
 
     const button = screen.getByRole("button", { name: /载入中/ });
     expect(button).toBeDisabled();
-
     fireEvent.click(button);
     expect(onLoadPending).not.toHaveBeenCalled();
+  });
+
+  it("无未载入项时切过去给空态文案", () => {
+    renderList({ workflows: [row()], pendingRows: [] });
+    openPendingTab();
+    expect(screen.getByText(/没有未载入的磁盘工作流/)).toBeInTheDocument();
   });
 });
 

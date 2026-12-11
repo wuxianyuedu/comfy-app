@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
-import { Download, LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import {
   deriveFormatFlags,
   sourceOf,
@@ -20,13 +20,11 @@ import {
 } from "./workflow-library-config";
 
 import { Button } from "~/components/ui/button";
-import { Hint } from "~/components/ui/hint";
 
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
-import { StatusDot } from "~/components/ui/status-dot";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
@@ -49,7 +47,12 @@ import {
   VIEW_TAB_STORAGE_KEY,
   type WorkflowTreeViewId,
 } from "./workflow-library-views";
-import { WorkflowRowSection, WorkflowViewPane, WorkflowViewTabs } from "./WorkflowQuickAccess";
+import {
+  WorkflowPendingPane,
+  WorkflowRowSection,
+  WorkflowViewPane,
+  WorkflowViewTabs,
+} from "./WorkflowQuickAccess";
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
@@ -505,14 +508,16 @@ export function WorkflowLibraryList({
       .filter((row): row is WorkflowRow => !!row)
       .slice(0, 20);
   }, [recents, workflows]);
-  /* 视图页签计数：全部 = 工作流总数；最近使用 / 收藏 = 各自平铺列表的行数。 */
+  /* 视图页签计数：全部 = 工作流总数；最近使用 / 收藏 = 各自平铺列表的行数；
+   * 未载入（#6551）= 磁盘扫到但未载入的占位行数。 */
   const viewCounts = useMemo<Record<WorkflowTreeViewId, number>>(
     () => ({
       all: workflows.length,
       favorites: favoriteRows.length,
+      pending: pendingRows.length,
       recent: recentRows.length,
     }),
-    [favoriteRows.length, recentRows.length, workflows.length],
+    [favoriteRows.length, recentRows.length, workflows.length, pendingRows.length],
   );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const flatRows = useMemo(() => {
@@ -672,42 +677,6 @@ export function WorkflowLibraryList({
           缩放下的子像素取整），用户会先看到一条横向滚动条再看到内容被裁 —— 而
           这些行本来就该截断 / 换行，横向滚动在这里没有可读的东西（#6221）。 */}
       <div className="flex-1 overflow-x-hidden overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
-        {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
-            就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
-        {view === "all" && pendingRows.length > 0 && (
-          <div className="border-info/25 bg-info/4 mb-2 rounded-xl border border-dashed p-2.5">
-            <p className="text-info-strong text-3xs mb-2 flex items-center gap-1.5 font-medium">
-              <StatusDot sizeClass="size-1.5" state="probing" />
-              未载入的磁盘工作流（{pendingRows.length}）
-            </p>
-            <ul className="flex flex-col gap-1">
-              {pendingRows.map((pending) => {
-                const loadingPending = pendingLoading[pending.id] === true;
-                return (
-                  <li key={pending.id}>
-                    <div className="border-border-subtle bg-subtle flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2">
-                      <Hint label={pending.name}>
-                        <span className="text-ink-strong text-2xs truncate">{pending.name}</span>
-                      </Hint>
-                      <Hint label={`载入「${pending.name}」`} wrap>
-                        <Button
-                          className="text-3xs h-auto shrink-0 gap-1 rounded-md px-2 py-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={loadingPending}
-                          onClick={() => onLoadPending?.(pending)}
-                          variant="info"
-                        >
-                          <Download className="size-3" data-icon="inline-start" />
-                          {loadingPending ? "载入中…" : "载入"}
-                        </Button>
-                      </Hint>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
         {empty ? (
           <WorkflowListStates
             loadError={loadError}
@@ -720,21 +689,31 @@ export function WorkflowLibraryList({
             stalled={stalled}
           />
         ) : isFlatView ? (
-          <WorkflowViewPane
-            batch={batch}
-            clearRecent={clearRecent}
-            favorites={favorites}
-            markRecent={markRecent}
-            onSelect={onSelect}
-            pinned={pinned}
-            rows={view === "recent" ? recentRows : favoriteRows}
-            sameNameCounts={sameNameCounts}
-            selectedId={selectedId}
-            selectionMode={selectionMode}
-            toggleFavorite={toggleFavorite}
-            togglePin={togglePin}
-            view={view}
-          />
+          view === "pending" ? (
+            <WorkflowPendingPane
+              onLoadPending={(pending) => {
+                onLoadPending?.(pending);
+              }}
+              pendingLoading={pendingLoading}
+              pendingRows={pendingRows}
+            />
+          ) : (
+            <WorkflowViewPane
+              batch={batch}
+              clearRecent={clearRecent}
+              favorites={favorites}
+              markRecent={markRecent}
+              onSelect={onSelect}
+              pinned={pinned}
+              rows={view === "recent" ? recentRows : favoriteRows}
+              sameNameCounts={sameNameCounts}
+              selectedId={selectedId}
+              selectionMode={selectionMode}
+              toggleFavorite={toggleFavorite}
+              togglePin={togglePin}
+              view={view}
+            />
+          )
         ) : viewMode === "grid" ? (
           <WorkflowGridView
             markRecent={markRecent}
@@ -745,6 +724,14 @@ export function WorkflowLibraryList({
           />
         ) : (
           <div className="flex flex-col gap-3">
+            {/* 「全部」页签在「无已载入但有未载入」时给一句指向未载入页签的提示，
+                避免整块空白（#5634 的可发现性由未载入页签的计数徽标 + 这一句共同承担）。 */}
+            {workflows.length === 0 && pendingRows.length > 0 && (
+              <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
+                还没有已载入的工作流 —— 切到「未载入」页签载入磁盘上的 {pendingRows.length}{" "}
+                个工作流。
+              </p>
+            )}
             <WorkflowRowSection
               batch={batch}
               favorites={favorites}

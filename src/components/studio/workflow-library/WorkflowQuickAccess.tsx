@@ -4,12 +4,14 @@
 // 既过文件长度硬闸，也让「置顶 / 最近使用 / 收藏」这类平铺列表有唯一实现。
 // 口径对齐测试模型 `ModelTestTree`（#6361 拆页签 / #6440 定口径）。
 
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
+import { StatusDot } from "~/components/ui/status-dot";
 import { normalizeNeedle } from "~/lib/list-filter";
-import type { WorkflowRow } from "./workflow-library-config";
+import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { WorkflowListItem } from "./WorkflowListItem";
 import {
@@ -141,6 +143,61 @@ export function WorkflowViewPane({
         rows={rows}
         {...handlers}
       />
+    </div>
+  );
+}
+
+/** 「未载入」视图面板（#6551）：磁盘扫到但还没载入的工作流，载入动作只挂在右侧按钮上
+ *  （整行不可点，沿用既有约定）；无未载入项时给该页签的空态。 */
+export function WorkflowPendingPane({
+  onLoadPending,
+  pendingLoading,
+  pendingRows,
+}: {
+  onLoadPending: (pending: PendingRow) => void;
+  pendingLoading: Record<string, boolean>;
+  pendingRows: Array<PendingRow>;
+}) {
+  if (pendingRows.length === 0) {
+    return (
+      <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
+        {emptyViewHint("pending")}
+      </p>
+    );
+  }
+  return (
+    <div className="border-info/25 bg-info/4 rounded-xl border border-dashed p-2.5">
+      <p className="text-info-strong text-3xs mb-2 flex items-center gap-1.5 font-medium">
+        <StatusDot sizeClass="size-1.5" state="probing" />
+        未载入的磁盘工作流（{pendingRows.length}）
+      </p>
+      <ul className="flex flex-col gap-1">
+        {pendingRows.map((pending) => {
+          const loadingPending = pendingLoading[pending.id] === true;
+          return (
+            <li key={pending.id}>
+              <div className="border-border-subtle bg-subtle flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2">
+                <Hint label={pending.name}>
+                  <span className="text-ink-strong text-2xs truncate">{pending.name}</span>
+                </Hint>
+                <Hint label={`载入「${pending.name}」`} wrap>
+                  <Button
+                    className="text-3xs h-auto shrink-0 gap-1 rounded-md px-2 py-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={loadingPending}
+                    onClick={() => {
+                      onLoadPending(pending);
+                    }}
+                    variant="info"
+                  >
+                    <Download className="size-3" data-icon="inline-start" />
+                    {loadingPending ? "载入中…" : "载入"}
+                  </Button>
+                </Hint>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
