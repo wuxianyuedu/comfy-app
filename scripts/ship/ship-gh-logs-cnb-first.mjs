@@ -155,7 +155,7 @@ export async function runCnbFirstLogs(ctx) {
     if (io.onDemand) {
       /* ISSUE #6189：派发的目标 sha 与上面认领那一路同源（{@link pickPrClaimSha}）——
        * 计划里念出来的就是真会发出去的那一枚，也是随后会去认领的那一枚。 */
-      triggerOnDemandLogs({
+      const planned = triggerOnDemandLogs({
         ...cnb,
         dryRun: true,
         explicitSha: pickPrClaimSha({ helpers, io, log, number }, io.sha ?? null),
@@ -163,7 +163,9 @@ export async function runCnbFirstLogs(ctx) {
         pr: number,
       });
       log(
-        `[ship] --dry-run 计划：随后轮询 CNB PR #${String(number)} 的 scope=all relay 评论并站内读回（一条写动作都不发）。`,
+        planned.reused
+          ? `[ship] --dry-run：去重命中 ⇒ 真跑也不会再派发，随后直接等 PR #${String(number)} 上那一跑的 relay 落地（一条写动作都不发）。`
+          : `[ship] --dry-run 计划：随后轮询 CNB PR #${String(number)} 的 scope=all relay 评论并站内读回（一条写动作都不发）。`,
       );
     }
     return null;
