@@ -509,13 +509,10 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * —— 平台答回来的 `name` 写着 `GA 结论判定`。此时它当然一个自报行都没有，`hasScript`
      * 也是假；再问一次结构只会读回同一格（PR 档 `get-build-status` 恒 403），白付一次读。 */
     const pendingVerdict = first.read.isVerdictStage === true && !first.ok;
-    /* 骨架**一律不再问一遍结构**（ISSUE #6510）：已经过清理期的骨架重问一次还是同一格、
-     * 同一份骨架，收益为零；判定格还没写到的那一形更明确 —— 下一动作是「等写完再读」。
-     * 这一条与上面 `pendingVerdict` 是同一件事的两半（`pendingVerdict` 只是它带格名的那一支）。 */
-    /* ⚠️ 第二读**现在只服务「这一格有正文、但里面不像自报行」那一种**（`first.ok` 为真）；
-     * 骨架（`first.ok` 为假）一律不问，成因同上面 `pendingVerdict` 那一段 —— 而且这一读
-     * 与终态后那一读是同一次（#6510），重复问只会在同一个形状上白付一次请求。 */
-    const second = misinterpreted && !first.read.hasScript && !pendingVerdict && first.ok;
+    /* `pendingVerdict` 只是「骨架不必再问」里带格名的那一支；没答格名的骨架同样不必问
+     * （已过清理期的骨架重问一次还是同一格、同一份骨架）。**一次读 ≠ 两份读数**：这一条
+     * 只省掉那次白付的请求，`first` / `again` 两份里挑哪一份仍走下面那条判据。 */
+    const second = misinterpreted && !first.read.hasScript && !pendingVerdict;
     const again = second ? probe(callbackStageId(exec, slug, sn, { skipLookup: true })) : first;
     /* 选哪一份读数，只认**认出身份**这一件事（ISSUE #6492）：第一次认出就留第一次，
      * 两次都认不出就留第一次 —— `mark` 才不会从 `(no-content)` 漂成 `(broken)`
