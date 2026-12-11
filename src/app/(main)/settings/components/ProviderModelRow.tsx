@@ -103,7 +103,7 @@ export function ProviderModelRow({
                 : `${kind === "image" ? "图像端点" : "视频端点"} ${String(model.endpointPath ?? "")}`
             }
           >
-            <p className="text-muted-foreground text-2xs truncate">
+            <p className="text-ink-muted text-2xs truncate">
               {isChat ? (
                 <>
                   上下文 {formatContextWindow(model.contextWindow)} · 输出{" "}
@@ -124,7 +124,7 @@ export function ProviderModelRow({
         </div>
         <Hint label="按实际用法发起一次真实生成调用（参数可在弹窗内自定义）">
           <Button
-            className="text-muted-foreground text-2xs rounded px-1.5"
+            className="text-ink-muted text-2xs rounded px-1.5"
             onClick={() => {
               usage.openUsageTest(kind, {
                 name: model.name,
@@ -141,7 +141,7 @@ export function ProviderModelRow({
         </Hint>
         <Hint label={isChat ? "编辑窗口 / 输入类型 / 模型能力 / 推理映射" : "编辑用途 / 模型 ID"}>
           <Button
-            className="text-muted-foreground text-2xs rounded px-1.5"
+            className="text-ink-muted text-2xs rounded px-1.5"
             onClick={() => {
               d.openEditModel(model);
             }}
@@ -155,7 +155,7 @@ export function ProviderModelRow({
           <Hint label="移除该模型（即时保存）">
             <Button
               aria-label={`移除模型 ${model.name}`}
-              className="text-muted-foreground hover:text-danger-strong"
+              className="text-ink-muted hover:text-danger-strong"
               onClick={() => {
                 void onAction(p.deleteModel(model.id));
               }}

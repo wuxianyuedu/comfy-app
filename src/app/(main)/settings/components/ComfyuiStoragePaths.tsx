@@ -30,9 +30,9 @@ function StorageDirLine({ dir, shared }: { dir: StoragePathRow["dirs"][number]; 
         </span>
       </Hint>
       {dir.source !== null && dir.source !== "" && (
-        <span className="text-muted-foreground text-2xs">（来自 {dir.source}）</span>
+        <span className="text-ink-muted text-2xs">（来自 {dir.source}）</span>
       )}
-      {!dir.exists && <span className="text-muted-foreground text-2xs">· 目录不存在</span>}
+      {!dir.exists && <span className="text-ink-muted text-2xs">· 目录不存在</span>}
     </li>
   );
 }
@@ -47,7 +47,7 @@ export function ComfyuiStoragePaths({ storage }: { storage: DesktopStoragePaths 
     <section aria-label="实例目录（只读）" className="border-border mb-4 border-t pt-3">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="text-ink text-sm font-medium">实例目录（只读）</h3>
-        <span className="text-muted-foreground text-xs">模型 / 输入 / 输出指向哪些盘符</span>
+        <span className="text-ink-muted text-xs">模型 / 输入 / 输出指向哪些盘符</span>
       </div>
       <dl className="flex flex-col gap-2">
         {buildStorageRows(storage).map((row) => (
@@ -59,7 +59,7 @@ export function ComfyuiStoragePaths({ storage }: { storage: DesktopStoragePaths 
             <dt className="text-ink text-xs font-medium">{row.label}</dt>
             <dd>
               {row.dirs.length === 0 ? (
-                <p className="text-muted-foreground text-xs">未配置共享目录</p>
+                <p className="text-ink-soft text-xs">未配置共享目录</p>
               ) : (
                 <ul className="flex flex-col gap-0.5">
                   {row.dirs.map((dir) => (
@@ -71,7 +71,7 @@ export function ComfyuiStoragePaths({ storage }: { storage: DesktopStoragePaths 
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground mt-2 text-xs">{describeStorageHint(storage)}</p>
+      <p className="text-ink-soft mt-2 text-xs">{describeStorageHint(storage)}</p>
     </section>
   );
 }

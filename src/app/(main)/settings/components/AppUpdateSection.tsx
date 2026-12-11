@@ -26,7 +26,7 @@ export function AppUpdateSection({
      用户想知道"我装的是哪一版"时这一屏一个字都没给。没读取过也不留空白，
      而是说清它从哪来。版本号与「能不能检测更新」是两件事，所以浏览器分支同样给。 */
   const versionLine = (
-    <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+    <p className="text-ink-muted mb-3 text-xs leading-relaxed">
       当前版本：
       <span className="text-ink tabular-nums">{c.appUpdate.currentVersion ?? "尚未读取"}</span>
       {c.appUpdate.currentVersion !== null && c.appUpdate.currentVersion !== ""
@@ -40,7 +40,7 @@ export function AppUpdateSection({
       {versionLine}
       {c.appUpdate.inShell ? (
         <>
-          <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
+          <p className="text-ink-soft mb-4 text-xs leading-relaxed">
             检测 ComfyAPP 应用是否有新版本，需要时可下载并自动安装更新。 更新源与签名公钥由{" "}
             <code className="text-ink/80">src-tauri/tauri.conf.json</code> 的{" "}
             <code className="text-ink/80">plugins.updater</code> 配置；
@@ -92,7 +92,7 @@ export function AppUpdateSection({
             )}
             {c.appUpdate.installedPendingRestart && (
               <Button
-                className="text-muted-foreground hover:text-ink h-auto rounded-lg px-4 py-2 font-semibold"
+                className="text-ink-muted hover:text-ink h-auto rounded-lg px-4 py-2 font-semibold"
                 disabled={c.appUpdate.busy !== "idle"}
                 onClick={() => {
                   void c.relaunchApp();
@@ -125,7 +125,7 @@ export function AppUpdateSection({
                   }}
                 />
               </div>
-              <p className="text-muted-foreground mt-1.5 text-xs">
+              <p className="text-ink-muted mt-1.5 text-xs">
                 正在下载更新…（
                 {c.appUpdate.progress.total !== undefined && c.appUpdate.progress.total !== 0
                   ? `${fmtBytes(c.appUpdate.progress.downloaded)} / ${fmtBytes(c.appUpdate.progress.total)}`
@@ -136,7 +136,7 @@ export function AppUpdateSection({
           )}
         </>
       ) : (
-        <p className="text-muted-foreground text-xs leading-relaxed">
+        <p className="text-ink-soft text-xs leading-relaxed">
           当前运行在浏览器 / 开发模式，非桌面壳内，无法检测应用更新。 请使用打包后的桌面版。
         </p>
       )}

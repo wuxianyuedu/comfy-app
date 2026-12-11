@@ -57,7 +57,7 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
           description 渲染在带分隔线的标题行里，没有标题的卡片上它就是一行假标题）
           —— 降为正文首段；存放位置徽标上移到分区大标题右侧。 */}
       <SettingsCard>
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           每个供应商维护自己的 Base URL / API
           Key；接口格式在模型上（同一供应商下不同用途的模型可以各用一套协议）
         </p>
@@ -94,7 +94,7 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
             role="status"
           >
             <aside aria-label="正在读取供应商列表" className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground text-2xs mb-1">正在读取本机供应商配置…</span>
+              <span className="text-ink-muted text-2xs mb-1">正在读取本机供应商配置…</span>
               {Array.from({ length: 4 }, (_unused, index) => (
                 <div
                   className="bg-surface-row flex flex-col gap-2 rounded-lg px-3 py-2.5"
@@ -160,7 +160,7 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
                         <Hint
                           label={`${owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}${provider.hasApiKey ? " · 已配密钥" : ""}`}
                         >
-                          <span className="text-muted-foreground text-2xs block truncate">
+                          <span className="text-ink-muted text-2xs block truncate">
                             {owned === 0 ? "暂无模型" : `已启用 ${enabledCount}/${owned}`}
                             {provider.hasApiKey ? " · 已配密钥" : ""}
                           </span>
@@ -183,7 +183,7 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
               })}
 
               <Button
-                className="text-muted-foreground hover:text-ink text-2xs mt-1 h-auto rounded-md px-2 py-1.5"
+                className="text-ink-muted hover:text-ink text-2xs mt-1 h-auto rounded-md px-2 py-1.5"
                 onClick={() => {
                   d.openAddProvider();
                 }}
@@ -225,7 +225,7 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
           </div>
         )}
 
-        <p className="text-muted-foreground text-2xs leading-relaxed">
+        <p className="text-ink-soft text-2xs leading-relaxed">
           「测试连接」按当前填写的 Base URL / 格式 /
           密钥探测接口（不生成、不耗额度）；「测试生成」按实际用法发起一次真实调用（参数可在弹窗内自定义，图片
           /

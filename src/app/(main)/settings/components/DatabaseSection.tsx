@@ -63,7 +63,7 @@ export function DatabaseSection({ c }: { c: DatabaseController }) {
       {/* 「本分区是什么」那一段搬进了导航行右侧的说明（`sectionSummary`）——
           它回答的是导航问题，读一遍就不再需要，留着只会把第一个控件推到折叠线
           以下。这里只留**答案在别处拿不到的那句**：界面托管在官方远端域名上。 */}
-      <p className="text-muted-foreground mb-3 text-xs">
+      <p className="text-ink-soft mb-3 text-xs">
         Drizzle Studio 的界面托管在官方远端页面（
         <code className="text-ink/80">local.drizzle.studio</code>
         ），本地只起一个回连端口；点「打开查看」会用系统默认浏览器打开它。
@@ -138,7 +138,7 @@ export function DatabaseSection({ c }: { c: DatabaseController }) {
         fileName="drizzle-studio-runtime.log"
         log={c.dbStudioLog}
       />
-      <p className="text-muted-foreground mt-3 text-xs">
+      <p className="text-ink-soft mt-3 text-xs">
         说明：Drizzle Studio 需要本机开发依赖 （node_modules 里的
         drizzle-kit）。双击桌面壳的开发模式可用； 若当前是不可携带完整 node_modules 的 standalone
         打包，启动时会 提示未找到 drizzle-kit。

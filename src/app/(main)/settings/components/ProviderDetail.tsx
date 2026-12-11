@@ -224,7 +224,7 @@ export function ProviderDetail({
         </div>
         {provider.builtIn && p.presetEditable && (
           <Button
-            className="text-muted-foreground hover:text-ink shrink-0 rounded-lg"
+            className="text-ink-muted hover:text-ink shrink-0 rounded-lg"
             disabled={presetState === "saving"}
             onClick={() => {
               void saveAsPreset();
@@ -237,7 +237,7 @@ export function ProviderDetail({
         )}
         {!provider.builtIn && (
           <Button
-            className="text-muted-foreground hover:text-danger-strong shrink-0 rounded-lg"
+            className="text-ink-muted hover:text-danger-strong shrink-0 rounded-lg"
             onClick={() => {
               setConfirmDelete(true);
             }}
@@ -250,7 +250,7 @@ export function ProviderDetail({
       </div>
 
       {provider.builtIn && (
-        <p className="text-muted-foreground text-2xs mb-3 leading-relaxed">
+        <p className="text-ink-soft text-2xs mb-3 leading-relaxed">
           预置供应商：在下方填好 API Key 即可使用；Base URL 与模型清单随应用预置，
           升级时只补缺、不会覆盖你的密钥 / 启停 / 改名。模型可以停用，供应商本身不可删除。
           {p.presetEditable && (
@@ -301,7 +301,7 @@ export function ProviderDetail({
         <span className="text-ink-fainter text-2xs tabular-nums">{models.length}</span>
         <Button
           aria-label="添加模型到当前供应商"
-          className="text-muted-foreground hover:text-ink text-2xs ml-auto rounded-md px-2"
+          className="text-ink-muted hover:text-ink text-2xs ml-auto rounded-md px-2"
           onClick={() => {
             d.openAddModel(provider.id);
           }}

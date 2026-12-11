@@ -162,7 +162,7 @@ export function AppearanceSection({ c }: { c: ReadySettingsPageController }) {
               nativeButton
               render={
                 <Button
-                  className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! flex-col items-start justify-start gap-1.5 rounded-xl border p-4 text-left whitespace-normal transition-colors **:data-[slot=radio-group-indicator]:hidden"
+                  className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! flex-col items-start justify-start gap-1.5 rounded-xl border p-4 text-left whitespace-normal transition-colors **:data-[slot=radio-group-indicator]:hidden"
                   variant="ghost"
                 />
               }
@@ -293,7 +293,7 @@ function GroupHeading({ title, description }: { description: string; title: stri
   return (
     <div className="mb-3">
       <h3 className="text-ink text-sm font-semibold">{title}</h3>
-      <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{description}</p>
+      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
     </div>
   );
 }
@@ -316,7 +316,7 @@ function StepRow({
     <div className="mt-5">
       <div className="mb-2 flex flex-wrap items-baseline gap-2">
         <span className="text-ink text-sm font-semibold">{label}</span>
-        <span className="text-muted-foreground text-xs">{hint}</span>
+        <span className="text-ink-soft text-xs">{hint}</span>
       </div>
       {/* 同主题卡：单选组的方向键契约由 `RadioGroup` 基元给（见上面那段注释）。 */}
       <RadioGroup
@@ -332,7 +332,7 @@ function StepRow({
             render={
               <Button
                 /* 同主题卡：小圆点选中指示器在药丸形态只会叠在文字上，隐藏。 */
-                className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
+                className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
                 size="sm"
                 variant="ghost"
               />
@@ -403,7 +403,7 @@ function FontRow({
         <Badge variant={isDefault ? "secondary" : "outline"}>
           {isDefault ? "默认字体" : "自定义字体"}
         </Badge>
-        <span className="text-muted-foreground text-xs">{hint}</span>
+        <span className="text-ink-soft text-xs">{hint}</span>
       </div>
       {/* 当前栈按部分陈列：每一项都带「什么时候在用」的说明（ISSUE #4059 补充意见）——
           首项优先使用，其余是各平台缺字时的回退。陈列默认按运行平台过滤（ISSUE #4700）：
@@ -413,13 +413,13 @@ function FontRow({
           .filter((group) => group.items.length > 0)
           .map((group) => (
             <div className="flex flex-wrap items-start gap-1.5" key={group.slot}>
-              <span className="text-muted-foreground min-w-24 shrink-0">{group.label}</span>
+              <span className="text-ink-muted min-w-24 shrink-0">{group.label}</span>
               <div className="flex flex-wrap gap-1">
                 {group.items.map((item, i) => (
                   <Hint key={`${group.slot}-${item}-${i}`} label={item}>
                     <span className="bg-surface-2 text-ink inline-flex items-center gap-1.5 rounded px-1.5 py-0.5">
                       {describeFontPart(item)}
-                      <span className="text-muted-foreground">{fontRoleNote(item, i === 0)}</span>
+                      <span className="text-ink-muted">{fontRoleNote(item, i === 0)}</span>
                     </span>
                   </Hint>
                 ))}
@@ -467,7 +467,7 @@ function FontRow({
       </div>
       {/* 平台切换是「只读陈列」的查看过滤，放到字体输入之后：改字体不必先回答平台。 */}
       <div className="mt-2 flex items-center justify-end gap-2 text-xs">
-        <span className="text-muted-foreground">查看其他平台</span>
+        <span className="text-ink-muted">查看其他平台</span>
         <Select
           onValueChange={(next) => {
             const found = platformOptions.find((option) => option.value === next);
@@ -576,7 +576,7 @@ function FontFileLoader({
           }
         }}
       >
-        <span className="text-muted-foreground">拖入字体文件，或</span>
+        <span className="text-ink-muted">拖入字体文件，或</span>
         <Button
           disabled={busy}
           onClick={() => {
