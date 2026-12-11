@@ -72,7 +72,11 @@ import {
   renderDispatchEvidence,
 } from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
-import { finishHints, stopDecision } from "../scripts/ci/ci-ga-verdict-verdict.mjs";
+import {
+  finishHints,
+  stopDecision,
+  terminalLookPending,
+} from "../scripts/ci/ci-ga-verdict-verdict.mjs";
 
 const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`;
 const OWN = "cnb/pull_request/pipeline-1(质量门禁)";
@@ -3320,6 +3324,199 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(stageReads).toBeGreaterThan(1);
   });
 
+  /**
+   * 复现 ISSUE #6499 的现场（本单 #6510 要修的那一格）：**收工发生在「那一格」写完之前**。
+   *
+   * 线上三跑是同一形状：回调那一笔**一上来就是终态**（`state=error`），而自报身份要读的
+   * `stage-0` 那一刻只有一个骨架（`data` 在、`content` 不在）；9.8s 后同一格 89 行、第 86 行
+   * 就是 `[ga-verdict] callback self sha=… pr=6499`。
+   *
+   * 「骨架不落缓存」（#6500）只覆盖**未终态**那一半 —— 终态那一形当场收工，循环退出，
+   * 于是**再也没有第二眼**。这一条守的就是那一眼：落终态之后再读一次那一格。
+   *
+   * 判据与退码一个字不改：这一跑的红仍来自 `state=error` 本身，绿的场景同理。
+   *
+   * **一次性**：那一读是在**同一眼**里补的，不是下一拍 —— 这条不靠时钟推进。
+   */
+  it("回调已经落终态、那一格还是骨架 ⇒ 收工之前再读一眼（#6510 / #6499 现场）", async () => {
+    const mergeSha = `6396d538${"c".repeat(32)}`;
+    let skels = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (!args.includes("get-build-stage")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      /* 首眼（含它内部的两次探测）全是骨架，**落终态之后补的那一读**才拿到正文 ——
+       * 就是现场那 9.8s。第三读是终态后那一读（第一读被 `identityOf` 那一跳用掉）。 */
+      skels += 1;
+      const data =
+        skels <= 3
+          ? { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME }
+          : {
+              content: [`[ga-verdict] callback self sha=${mergeSha} pr=6499`],
+              id: "stage-0",
+              name: CALLBACK_STAGE_NAME,
+            };
+      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
+    };
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        "--budget-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: (line) => lines.push(line),
+      sleep: () => undefined,
+      run,
+    });
+    const text = lines.join("\n");
+    /* 那一格**在落终态之后又被读了一遍**（首眼两次 + 终态后一次），就是那一眼认出了
+     * 自报身份 —— 修复之前这里只会读到「没认出来」并当场退 2。 */
+    expect(skels).toBe(4);
+    expect(text).toContain("落终态之后再读一眼");
+    expect(text).toContain("pr=6499");
+    expect(text).toContain("自报行 命中");
+    /* 判据与退码一个字没动：认出了身份，但归属仍读不出来 ⇒ 仍是 `2`（fail-closed）。 */
+    expect(code).toBe(2);
+  });
+
+  it("终态之后那一读**只读一次**：仍是骨架也不反复读（#6510）", async () => {
+    const mergeSha = `6396d538${"c".repeat(32)}`;
+    let stageReads = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (!args.includes("get-build-stage")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      stageReads += 1;
+      /* 全程骨架（已过清理期那一形）：重读也变不出正文 —— 不许每眼读一次。 */
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } }),
+      };
+    };
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        "--budget-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: () => undefined,
+      sleep: () => undefined,
+      run,
+    });
+    /* 首眼三读（`identityOf` 那一跳 + `callbackStageId()` 403 后的两读）+ 终态后那一读
+     * = 4；再多就是「每眼都读」。 */
+    expect(stageReads).toBe(4);
+    expect(code).toBe(2);
+  });
+
+  it("认得出身份时不再重读（收益为零的那一读不做，#6510）", async () => {
+    const mergeSha = `6396d538${"c".repeat(32)}`;
+    let stageReads = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (!args.includes("get-build-stage")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      stageReads += 1;
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({
+          data: { content: [`[ga-verdict] callback self sha=${mergeSha} pr=6499`] },
+        }),
+      };
+    };
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        "--budget-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: () => undefined,
+      sleep: () => undefined,
+      run,
+    });
+    /* 首眼就认出了 ⇒ 终态后不再读第二遍。 */
+    expect(stageReads).toBe(1);
+    expect(code).toBe(1);
+  });
+
+  it("terminalLookPending：三枚条件缺一不可，读过了就不再欠（#6510）", () => {
+    const io = (over = {}) => ({
+      at: { mark: IDENTITY_NO_CONTENT, pending: true },
+      done: false,
+      status: { terminal: true },
+      stop: { stop: true },
+      ...over,
+    });
+    expect(terminalLookPending(io())).toBe(true);
+    /* 没收工 ⇒ 下一眼本来就会重读（#6500 那一半），这里不该再抢一次。 */
+    expect(terminalLookPending(io({ stop: { stop: false } }))).toBe(false);
+    /* 未终态同理：等待链自己会读，轮不到这一枚。 */
+    expect(terminalLookPending(io({ status: { terminal: false } }))).toBe(false);
+    /* 那一眼认出来了（或读权被挡）⇒ 再读一次收益为零。 */
+    expect(terminalLookPending(io({ at: { mark: "(read)", pending: false } }))).toBe(false);
+    /* 已经读过一次 ⇒ 这一跑再也不会重读。 */
+    expect(terminalLookPending(io({ done: true }))).toBe(false);
+  });
+
   it("identityFromStage：格名与「算不算判定格」是原始读数，不参与认身份（#6500）", () => {
     const skeleton = identityFromStage({
       json: { data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } },
@@ -4242,9 +4439,10 @@ describe("回读格本体的 max-lines 余量（ISSUE #6491）", () => {
       const one = line.trim();
       return one !== "" && !one.startsWith("//") && !one.startsWith("*") && !one.startsWith("/*");
     }).length;
-    /* `skipBlankLines` + `skipComments` 的粗口径（实测 381 行）：真判据仍是 oxlint 的
-     * `max-lines`（400），这条只是不让它再一次贴到 402 那种位置上。 */
-    expect(counted).toBeLessThan(392);
+    /* `skipBlankLines` + `skipComments` 的粗口径（实测 393 行）：真判据仍是 oxlint 的
+     * `max-lines`（400），这条只是不让它再一次贴到 402 那种位置上（ISSUE #6491 的原则：
+     * 余量要留够一次话术追加，别等下一个 PR 再撞一次）。 */
+    expect(counted).toBeLessThan(398);
     expect(source).toContain("finishAndExit");
     expect(source).toContain("stopDecision");
   });

@@ -523,6 +523,9 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * —— 平台答回来的 `name` 写着 `GA 结论判定`。此时它当然一个自报行都没有，`hasScript`
      * 也是假；再问一次结构只会读回同一格（PR 档 `get-build-status` 恒 403），白付一次读。 */
     const pendingVerdict = first.read.isVerdictStage === true && !first.ok;
+    /* `pendingVerdict` 只是「骨架不必再问」里带格名的那一支；没答格名的骨架同样不必问
+     * （已过清理期的骨架重问一次还是同一格、同一份骨架）。**一次读 ≠ 两份读数**：这一条
+     * 只省掉那次白付的请求，`first` / `again` 两份里挑哪一份仍走下面那条判据。 */
     const second = misinterpreted && !first.read.hasScript && !pendingVerdict;
     const again = second ? probe(callbackStageId(exec, slug, sn, { skipLookup: true })) : first;
     /* 选哪一份读数，只认**认出身份**这一件事（ISSUE #6492）：第一次认出就留第一次，
@@ -554,9 +557,12 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * `[ga-verdict] callback` 那一段的出现与否判，不经过 `selfReportedOf()`（那一份
      * 才是「认下没认下」的判据，两者打架时读者要看得见）。 */
     out.probe?.({
+      /* 「这一格是不是骨架」也是**原始**读数（ISSUE #6510）：收工口靠它决定「落终态之后要不要
+       * 再读一眼」。答了 `data`、没有 `content` 就是骨架 —— 两种成因（已过清理期 / 判定格
+       * 还没写到）都算，下一动作由这一读之后再分。 */
+      ok: picked.ok,
       hit: picked.read.hit,
       lines: picked.lines,
-      ok: picked.ok,
       shape: picked.shape,
       stageId: picked.stageId,
       stageName: picked.read.stageName,

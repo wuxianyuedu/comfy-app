@@ -76,9 +76,7 @@ import { CODE } from "./ci-github-mirror-push.mjs";
  * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
  * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
 import { attributionLines, greenCredentialLines } from "./ci-ga-verdict-attribution.mjs";
-/* 「判红了，日志去哪取」那条提示（`ci-ga-verdict-hint-logs.mjs`，`max-lines` 400 行
- * 口径切出来的那份）：这里只 import 一次给主流程用，出口另在下面用一枚 `export {}`
- * 转出去 —— 同一份实现、两个出口（§12.18），不写第二条 `export … from` 的重复引用。 */
+/* 「判红了，日志去哪取」那条提示（`max-lines` 400 行口径切出来的那份）：主流程用 + 下面转出。 */
 import { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
@@ -92,12 +90,10 @@ import {
   readCallbackStatus,
   STATUS_PREFIX,
 } from "./ci-ga-verdict-status.mjs";
-/* 「这一档是谁、下一动作是什么」那几段人读读数住在 `ci-ga-verdict-hints.mjs`
- * （与上面那一层同一个理由：声明层与机制层分开，R5 的 900 行硬闸才够不着）。
- * 这里 import 进来给轮询用，再原样导出给既有 import（用例 / `no-platform-ci-config`）。 */
-/* `stopDecision` 也住在那儿（ISSUE #6491 / #6496）：收工口那几枚布尔与 `finishHints`
- * 是同一份读数的两个消费面，拆开住会把两份本文件各自顶到 `max-lines` 的余量上。 */
-import { finishAndExit, stopDecision } from "./ci-ga-verdict-verdict.mjs";
+/* 收工话术与收工判定住在 `ci-ga-verdict-verdict.mjs`（`finishAndExit` / `stopDecision` /
+ * `terminalLookPending`，ISSUE #6491 / #6496 / #6510）：同一份读数的几个消费面，
+ * 拆开住会把本文件顶到 `max-lines` 的余量上。 */
+import { finishAndExit, stopDecision, terminalLookPending } from "./ci-ga-verdict-verdict.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
 /* 「回调 build 不动了就再送一次」那一枚读数（ISSUE #6506）住在独立一份里：累计 / 准入 /
  * 该不该重跑 / 念什么，与轮询链隔开 —— 判据与退码一个字都不在那里。 */
@@ -108,9 +104,8 @@ import { makeIdentityReader } from "./ci-ga-verdict-identity-reader.mjs";
 import { readOption, sendCallback } from "./ci-ga-verdict-callback.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 
-/* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`（R5 的 900 行硬闸拆出来的）；这里
- * 原样再导出，让既有 import（用例、`tests/no-platform-ci-config.test.ts` 那一族）逐字
- * 不变 —— 一份实现、多个出口（§12.18）。 */
+/* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`；这里原样再导出，既有 import 逐字
+ * 不变（一份实现、多个出口，§12.18）。 */
 export {
   belongsToOtherRun,
   ownerOf,
@@ -195,29 +190,21 @@ export const DEFAULT_POLL_MS = 10 * 1000;
 /* 绿 / 红 / 终态三个词表住在 `ci-ga-verdict-verdict.mjs`（折三态那一个出处）——
  * 这里 import 回来给轮询用，别在本文件再写一份。 */
 
-/**
- * 一次 HTTP 读数的最小形状（注入面用）。
- *
- * @typedef {{ok: boolean, status: number, json: () => Promise<any>}} FetchResponse
- * @typedef {(url: string, init: {headers: Record<string, string>}) => Promise<FetchResponse>} FetchLike
- */
+/* 一次 HTTP 读数的最小形状（注入面用），既有调用方逐字不变。 */
+/** @typedef {{ok: boolean, status: number, json: () => Promise<any>}} FetchResponse */
+/** @typedef {(url: string, init: {headers: Record<string, string>}) => Promise<FetchResponse>} FetchLike */
 
-/* 判红时「日志怎么取」那条提示住在 `ci-ga-verdict-hint-logs.mjs`（`max-lines` 400 行
- * 口径切出来的）；这里再导出一次，既有调用面（本文件主流程 + 用例的转出口）逐字不变 ——
- * 一份实现、多个出口（§12.18）。 */
+/* 判红时「日志怎么取」那条提示住在 `ci-ga-verdict-hint-logs.mjs`（`max-lines` 400 行口径
+ * 切出来的）；这里再导出一次，既有调用面逐字不变（§12.18）。 */
 export { errorLogsHint };
 
 /**
- * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
- *
- * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
- * 未终态那一支原先只打一句同文，读的人在长预算里看不到自己走到哪一段，
- * 只能数行数 —— 而行数不是答案（间隔里有失败退避那一支，长度并不相等）。
+ * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）：终态那一行与每一眼
+ * 未终态**共用一份**（后者原先只打同文，读的人在长预算里看不到自己走到哪一段）。
  *
  * @param {number} nowMs 当前时刻
  * @param {number} deadlineMs 预算到顶的时刻
  * @param {number} budgetMs 总预算
- * @returns {string} 形如 `已等 3m / 预算 70m`
  */
 export function waitedLabel(nowMs, deadlineMs, budgetMs) {
   const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
@@ -267,8 +254,7 @@ export async function main(io = {}) {
   const fetchImpl = io.fetchImpl ?? fetch;
   const pr = (readOption(argv, "--pr") || env.CNB_PULL_REQUEST_IID || "").trim();
   const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || "").trim();
-  /* 本跑的预合并 sha 与「本分支头 sha」（ISSUE #6240 / #6442）：取值与各来源的强弱
-   * 都收在 `readRunShas` 一处 —— 这条链上还有两处要用它们，别在这里再抄一遍。 */
+  /* 本跑预合并 sha 与分支头 sha（ISSUE #6240 / #6442）：取值与强弱都收在 `readRunShas`。 */
   const { mergeShaGiven, headSha } = readRunShas({
     option: (name) => readOption(argv, name),
     env,
@@ -282,12 +268,9 @@ export async function main(io = {}) {
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;
   const pollMs = Number.isFinite(pollRaw) && pollRaw > 0 ? pollRaw : DEFAULT_POLL_MS;
   const json = argv.includes("--json");
-  /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` **全部**只会换回 404 / 空体，而它们在旧读数上
-   * 与「读权 403」「平台没答」长得一模一样（ISSUE #6479 现场就是这么绕了两跑：`stage-0`
-   * 报「没读到 content」、按名字查又报「被 403 挡回来」，其实两条都只是 slug 为空）。
-   * `.cnb.yml` 那一格只传 `--sha` / `--pr`，slug 全靠 `CNB_REPO_SLUG` 注入 —— 它缺席时
-   * 先把它念出来。**这不是前提门禁**：平台那条读 status 的 GET 与 slug 无关，照样跑，
-   * 退码也一个字不改（认不出归属仍是 `2`）。 */
+  /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` 只会换回 404 / 空体，而它们在旧读数上与「读权
+   * 403」「平台没答」长得一模一样（ISSUE #6479 现场为这绕了两跑）。**不是前提门禁**：
+   * 平台那条读 status 的 GET 与 slug 无关，照样跑，退码也一个字不改。 */
   if (!json && repo === "") {
     log(
       "[ga-readout] 仓库 slug 缺席（`--repo` / `CNB_REPO_SLUG` 都空）⇒ 归属链与取证那几条 " +
@@ -316,9 +299,8 @@ export async function main(io = {}) {
     log(`[ga-readout] DRY-RUN：GET ${url}`);
     return CODE.NO_FACT;
   }
-  /* 开跑前先问一句「派发到底发生没发生」（派发者口径：等的是 GA 的结果，推送镜像
-   * 失败时那个结果永远不会来）。三态里只有 `failed` 会提前收工：`dispatched` 与
-   * `unknown` 都照旧按预算等 —— 取证自己坏掉不许把一条本来等得到的跑提前判红。 */
+  /* 开跑前先问「派发到底发生没发生」（等的是 GA 的结果，推送镜像失败时那个结果永远不会来）。
+   * 只有 `failed` 提前收工：`dispatched` / `unknown` 照旧按预算等。 */
   const evidence = argv.includes("--skip-evidence")
     ? null
     : readDispatchEvidence({
@@ -366,9 +348,7 @@ export async function main(io = {}) {
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
   const resolvedRun =
     "run" in io && io.run !== undefined
-      ? /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */ (
-          io.run
-        )
+      ? io.run
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
   /** 同上，但类型收窄成「一定有执行者」——`callbackBuildClockOf()` 的入参要它。 */
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult)} */
@@ -378,16 +358,35 @@ export async function main(io = {}) {
    * 这一轮重送了几次 / 距上一次重送过了几眼。四枚只由 `handleStall()` 改 —— 计数与准入的
    * 先后本身就是判据的一半（现场：`Pending` 12 次后转 `State=Failed`、`updateTime` 不动）。 */
   let rerunState = { reruns: 0, signature: "", sinceRerun: 0, stall: 0 };
+  /* 「上一读形态 / 终态后读过没」（ISSUE #6510）：收工之前要不要为那一格补一次读数，
+   * 靠 `terminalLookPending()` 拿这两枚判（判据住在 `ci-ga-verdict-verdict.mjs`）。 */
+  let finalLook = { mark: "", pending: false };
+  let finalLookDone = false;
   /* 「回调自报身份」这条证据的读取与缓存搬去了 `ci-ga-verdict-identity-reader.mjs` 的
    * `makeIdentityReader()`（ISSUE #6506）：缓存规则是**策略**，每多一种「这一读没认出来」
    * 的成因长的都是它，轮询链一个字都不用动 —— 它要在这份文件里做的只有交几个出口。 */
-  const identityReadingOf = makeIdentityReader({
+  const readIdentity = makeIdentityReader({
     json,
     log,
     repo,
     run: ownersRun,
     version: executorVersionOf,
   });
+  /**
+   * 同一读再包一层，把「这一格这一刻是不是骨架」这枚**原始读数**交回给收工口
+   * （ISSUE #6510）：`terminalLookPending()` 要它决定「落终态之后要不要再读一眼」，
+   * 而读取与缓存那一份只认身份与话术。`pending` 不按 `mark` 反推 —— 认不出时
+   * `(no-content)` 之外还有 `(denied)` / `(broken)`，它们的下一动作不同。
+   *
+   * @param {string} sn 回调 build 的构建号
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 与
+   *   {@link makeIdentityReader} 同一份契约（逐字不加字段 —— 调用方按三枚消费）
+   */
+  const identityReadingOf = (sn) => {
+    const reading = readIdentity(sn);
+    finalLook = { mark: reading.mark, pending: reading.pending === true };
+    return reading;
+  };
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
    * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
@@ -553,27 +552,11 @@ export async function main(io = {}) {
           `不是本跑（sha=${mergeSha.slice(0, 8) || "(未给)"}）的结论`,
       );
     }
-    /* 「认不出是谁的那一笔」不许判红（#6372 第三跑）：`verdictFromStatus` 仍是三态
-     * 那一个出处，这里只把「证据不足以判它属于本跑」的那一档降回 `NO_FACT` ——
-     * 与「别人的红」同一个出口（`2`，fail-closed 拦合），话术另说。 */
+    /* 「认不出是谁的那一笔」不许判红（#6372）：三态仍只由 `verdictFromStatus` 折，这里只把
+     * 「证据不足以判它属于本跑」那一档降回 `NO_FACT`（`2`，fail-closed 拦合）。 */
     const code = unverifiedStatus(status) ? CODE.NO_FACT : verdictFromStatus(status);
-    /* 第四档读数（#6372）：本族一笔都没入账，而看见的那几笔全都认得出绑的是**别人**
-     * 的预合并 sha ⇒ 本跑的回调再等也不会从它们变出来。退码仍走 `CODE.NO_FACT` 的出口
-     * （`2`，fail-closed 拦合），差别只在话术与「不必把 70m 预算等完」——
-     * `verdictFromStatus` 仍是三态那一个出处，这里不另立第二份判定。 */
     const notOurs = onlyOthersRun(status);
-    /* 收工口那几枚布尔搬去了 `ci-ga-verdict-verdict.mjs`（ISSUE #6491 / #6496）：
-     * 它们是 `status` 读数的**声明层折法**，与那里的 `finishLine` / `finishHints` 是同
-     * 一份读数的两个消费面。搬出去的理由与那一段的注释一并搬了过去；这里只取结果，
-     * 轮询链一行未动、退码一个字未改。 */
-    const stop = stopDecision({
-      status,
-      code,
-      deadline,
-      at: now(),
-    });
-    /* 话术那几段要的几枚读数（`finishHints` 的入参契约）与收工判定同源：**同一份**
-     * `stopDecision()` 的返回值，别在这里按老名字再折一遍（§12.12）。 */
+    const stop = stopDecision({ status, code, deadline, at: now() });
     const {
       codeWithOwner,
       terminalUnknown,
@@ -584,6 +567,18 @@ export async function main(io = {}) {
     } = stop;
     /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。 */
     const notVerifiable = unverifiedStatus(status);
+    /* 终态之后那一眼（#6510 / #6499 现场）：`stopDecision()` 只看这一眼，而回调刚落终态时
+     * 「自报身份」那一格可能正好在这之后才写完。读完再走同一条收工判定（认不出仍是 `2`）。 */
+    if (terminalLookPending({ status, stop, at: finalLook, done: finalLookDone })) {
+      finalLookDone = true;
+      if (!json) {
+        log(
+          "[ga-readout] 回调已落终态，而「自报身份」那一格这一刻还是骨架 ⇒ 落终态之后再读一眼" +
+            `（${finalLook.mark || "(未读)"}；这一读只为认身份，不改判决）`,
+        );
+      }
+      identityReadingOf(status.sn);
+    }
     if (stop.stop) {
       /* 收工那一刻念什么、退什么住在 `ci-ga-verdict-verdict.mjs` 的 `finishAndExit()`
        * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去

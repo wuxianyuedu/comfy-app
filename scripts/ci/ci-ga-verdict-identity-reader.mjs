@@ -42,8 +42,11 @@ import { identityLine, shapeOf } from "./ci-ga-verdict-identity-hints.mjs";
  *   repo: string, json: boolean, log: (line: string) => void,
  *   version: (exec: any) => string}} io 平台执行者、仓库 slug、`--json` 档、日志出口、
  *   版本读数（只探一次、由本模块持有）
- * @returns {(sn: string) => {identity: {pr: string, sha: string}, mark: string, text: string}}
- *   按构建号读那一份（认不出时两枚空串 + 那一路走到了哪一步）
+ * @returns {(sn: string) => {identity: {pr: string, sha: string}, mark: string, text: string,
+ *   pending: boolean}} 按构建号读那一份（认不出时两枚空串 + 那一路走到了哪一步）；
+ *   `pending` 是**这一读是不是骨架**的原始读数（ISSUE #6510：收工口靠它决定
+ *   「落终态之后要不要再读一眼」，不按 `mark` 反推 —— 认不出时 `(no-content)` 之外
+ *   还有 `(denied)` / `(broken)`，下一动作完全不同）
  */
 export function makeIdentityReader(io) {
   /** 构建号 → 认出来了的那一份读数（缓存规则见上）。 */
@@ -55,9 +58,9 @@ export function makeIdentityReader(io) {
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
    *
    * @param {string} sn 回调 build 的构建号
-   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 身份 +
-   *   缺席形态 + 那一格**实际读到的日志正文**（ISSUE #6487：认不出时靠它分「真没有那一行」
-   *   与「有、只是判据没认下」；只喂话术）
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string,
+   *   pending: boolean}} 身份 + 缺席形态 + 那一格**实际读到的日志正文**（ISSUE #6487：
+   *   认不出时靠它分「真没有那一行」与「有、只是判据没认下」；只喂话术）+ 这一读是不是骨架
    */
   return (sn) => {
     const cached = cache.get(sn);
@@ -86,9 +89,14 @@ export function makeIdentityReader(io) {
        * 与「答了但不是判定格」分开 —— 落在「可以落缓存」那一侧，与旧行为一致）。 */
       /** @type {boolean | undefined} */
       let pendingVerdictStage;
+      /** 这一读是不是骨架（ISSUE #6510，取自 `probe` 原始读数）：收工口要靠它决定
+       * 「落终态之后要不要再读一眼」—— 骨架的两种成因都算。 */
+      let pending = false;
       /** 那一格应答里**实际有哪些顶层键**（ISSUE #6506 现场复核：`(no-content)` 的两种
        * 成因 —— 平台只回骨架 vs `data` 压根没有 —— 旧读数念成同一句，下一步完全不同）。 */
       let responseShape = "";
+      /** @type {{identity: {pr: string, sha: string}, mark: string, text: string,
+       *   pending?: boolean}} 认身份那一读的结论（`pending` 在返回前按原始读数补上）。 */
       const reading =
         io.run === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
@@ -106,6 +114,7 @@ export function makeIdentityReader(io) {
                 shape = shapeOf(one);
                 responseShape = one.shape ?? "";
                 pendingVerdictStage = one.ok !== true && isVerdictStageOf(one);
+                pending = one.ok !== true;
               },
             });
       /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。
@@ -114,6 +123,14 @@ export function makeIdentityReader(io) {
        * （ISSUE #6500）—— 所以它与「骨架不落」是同一件事，不必再判一次 mark。 */
       if (reading.identity.pr !== "" && reading.identity.sha !== "" && !pendingVerdictStage) {
         cache.set(sn, reading);
+      }
+      /* 骨架那一枚随读数交出去（ISSUE #6510）：它不参与缓存判据（上面的 `if` 已经按
+       * `pendingVerdictStage` 分过），只是让收工口看得见「这一格这一刻只有骨架」。 */
+      reading.pending = pending;
+      /* 缓存里存的是**认出来了的那一份**，`pending` 对它恒假（认出身份必然读到正文）；
+       * 补上这一枚是为了契约形状只有一份，读者不必分「缓存命中缺不缺字段」。 */
+      if (cache.has(sn)) {
+        cache.get(sn).pending = false;
       }
       /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
        * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」；
@@ -138,10 +155,14 @@ export function makeIdentityReader(io) {
           }
         }
       }
-      return reading;
+      /* 返回面把 `pending` 收成必填（缓存里那份也补过同一枚）：读者不必分「缓存命中
+       * 缺不缺字段」。 */
+      return { ...reading, pending };
     }
     /* 缓存命中 ⇒ 交回那一份；一次都没读过 ⇒ 与「没问过」同形（`text` 是契约必填那枚，
      * ISSUE #6487：缺了它调用方分不开「有正文但没那一行」与「压根没读到」）。 */
-    return cached ?? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" };
+    return (
+      cached ?? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, pending: false, text: "" }
+    );
   };
 }
