@@ -86,3 +86,64 @@ export function attributionLines(status, mergeSha, myPr = "") {
       `${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
   ];
 }
+
+/**
+ * 判绿那一行的**凭据**（ISSUE #6478）：这条 `success` 是本格**认出了归属**之后收下的，
+ * 还是「结论到了、归属没认出」放行的？
+ *
+ * ## 为什么绿档也要念
+ *
+ * `unverifiedStatus()` 刻意**不拦绿**（fail-closed 拦的是「没结论」，而 `success` 是
+ * 结论已经送到了，见 `ci-ga-verdict-fold.mjs`）—— 这条决定是对的，但它的代价是：
+ * 「归属读不出来」这件事在绿档上**零信息量**。`#6478` 的现场正是如此：整个跑的归属链
+ * 三环全 403、回调自报身份那条路也没认出，而这一格照样绿着放行 —— 于是同一条零信息量
+ * 的绿连着几天长出了三次红（#6469 / #6472 / #6479 那一族）。
+ *
+ * 所以这里把「凭什么是绿的」明写出来。**这是读数、不是判据**：它不参与退码、不改三态
+ * （绿仍是 `0`）、不进 `--json` 那一行机器读数。分档依据全是 `readCallbackStatus()`
+ * 已经折好的那几枚（同一判据、同一出处，§12.18）：
+ *
+ *   · `verified` —— 认出了归属（自报 PR 号是本跑，或绑的 sha 对得上）；
+ *   · 其余四档 —— 各说各的成因与下一动作，与判红那几支话术同一套词（{@link
+ *     attributionLines} 那一行紧跟其后，读者不必翻两处）。
+ *
+ * @param {{present?: boolean, state?: string, sn?: string, sha?: string, pr?: string,
+ *   unverified?: boolean, ownerShaMissing?: boolean, unrecognizedTerminal?: boolean,
+ *   absent?: boolean, denied?: boolean}} status 本族读数
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；未认出归属时**恒有一行**
+ */
+export function greenCredentialLines(status) {
+  const sn = String(status?.sn ?? "");
+  const verified = status?.present === true && status?.pr !== "" && status?.pr !== undefined;
+  if (verified) {
+    return [
+      `[ga-readout] 凭什么是绿的：认出了归属 —— 这笔 \`success\` 自报 PR #${String(status.pr)}` +
+        `${sn === "" ? "" : `（回调 build=${sn}）`}，是本跑送回来的结论（不是「恰好等到绿」）。`,
+    ];
+  }
+  /* 五档的成因与下一动作：与判红那几支同一套词（`ci-ga-verdict-hints.mjs`）。
+   * 用有序表而不是嵌套三元（`no-negated-condition` 那一族判据在这个形状上是清零档）。
+   * 最后一档是兜底：本跑那一笔在、就是认不出与它对号的那张工牌。 */
+  const causes = [
+    [
+      status?.denied === true,
+      "归属链被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`，#3491）",
+    ],
+    [status?.absent === true, "这一格没有 `cnb` CLI（spawn 层 ENOENT），归属链一条请求都发不出去"],
+    [
+      status?.unverified === true,
+      "认得出的那条记录里没有能与本跑对号的 sha（归属链问过、平台没给出能比的读数）",
+    ],
+    [status?.ownerShaMissing === true, "归属链认出了这一笔、但记录里没有 sha 字段"],
+    [status?.present === true, "没有能与本跑对号的自报 PR 号（回调自报身份那条路也没认出）"],
+  ];
+  const why =
+    causes.find(([hit]) => hit)?.[1] ?? "平台那份 status 项里没有本跑这一笔可认的归属读数";
+  return [
+    "[ga-readout] 凭什么是绿的：**归属未认出** —— 绿来自 GA 送回来的结论恰好是 " +
+      `\`${String(status?.state ?? "success")}\`，不是本格认出了归属。`,
+    `[ga-readout]   成因：${why}。`,
+    "[ga-readout]   这是读数、不是判据：绿仍然算数（fail-closed 拦的是「没结论」，不是「信使的工牌没带」）；",
+    "[ga-readout]   但这一档要记账 —— 归属链连续读不出来时，同一条零信息量的绿会长出下一次红。",
+  ];
+}

@@ -74,7 +74,10 @@ import { readOption } from "./ci-ga-verdict-callback.mjs";
 /* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
  * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
  * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
-import { attributionLines } from "./ci-ga-verdict-attribution.mjs";
+import { attributionLines, greenCredentialLines } from "./ci-ga-verdict-attribution.mjs";
+/* 「判红了，日志去哪取」那条提示（`ci-ga-verdict-hint-logs.mjs`，`max-lines` 400 行
+ * 口径切出来的那份）：这里只 import 一次给主流程用，出口另在下面用一枚 `export {}`
+ * 转出去 —— 同一份实现、两个出口（§12.18），不写第二条 `export … from` 的重复引用。 */
 import { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
@@ -140,7 +143,7 @@ export {
   verdictFromStatus,
 } from "./ci-ga-verdict-fold.mjs";
 
-export { attributionLines } from "./ci-ga-verdict-attribution.mjs";
+export { attributionLines, greenCredentialLines } from "./ci-ga-verdict-attribution.mjs";
 
 /** 单次读数请求的墙钟预算（#4446）：无 `signal` 的 fetch 在对端不回话时会挂到
  *  undici 的默认超时；与同族请求层（`ci-github-verdict-request.mjs` 的 30s 档）
@@ -189,7 +192,7 @@ export const DEFAULT_POLL_MS = 10 * 1000;
 /* 判红时「日志怎么取」那条提示住在 `ci-ga-verdict-hint-logs.mjs`（`max-lines` 400 行
  * 口径切出来的）；这里再导出一次，既有调用面（本文件主流程 + 用例的转出口）逐字不变 ——
  * 一份实现、多个出口（§12.18）。 */
-export { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
+export { errorLogsHint };
 
 /**
  * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
@@ -690,10 +693,9 @@ export async function main(io = {}) {
       /* 终局那一行与「为什么收工」那几段住在 `ci-ga-verdict-verdict.mjs`（R5 拆件）：
        * 这里只把已判完的几枚读数交过去，本文件不再长一截话术。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
-      /* 已等的墙钟：收工那一段三条出口（没判过 / 判红判绿 / `--json`）读的是**同一枚**
-       * 读数，算三次是同一个表达式的三份抄件（§12.12）。 */
-      const waitedMs = Math.max(0, now() - (deadline - budgetMs));
-      const line = finishLine({
+      /* 已等的墙钟：收工那一段三条出口读数的是**同一枚**（§12.12）。 */
+      const waitedWall = Math.max(0, now() - (deadline - budgetMs));
+      const summary = finishLine({
         status,
         codeWithOwner,
         waited,
@@ -704,7 +706,7 @@ export async function main(io = {}) {
          * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。
          * `--json` 那一档仍只吐一行机器读数（`emitNoFact` 自己那一行），人读的话不掺进去。 */
         if (!json) {
-          log(line);
+          log(summary);
           for (const hint of finishHints({
             status,
             mergeSha,
@@ -720,11 +722,12 @@ export async function main(io = {}) {
             log(hint);
           }
         }
-        emitNoFact({ json, log, present: lastPresent, state: lastState, waitedMs });
+        emitNoFact({ json, log, present: lastPresent, state: lastState, waitedMs: waitedWall });
       } else {
-        log(
-          json ? JSON.stringify({ code, state: lastState, present: lastPresent, waitedMs }) : line,
-        );
+        /* 机器读数那一行与上面 `emitNoFact` 同形（`--json` 只有一行，§6478 的绿档凭据
+         * 与人读归属**都不掺进去**）：两处都是一行 JSON，本文件不再抄第二份拼装。 */
+        const machine = { code, present: lastPresent, state: lastState, waitedMs: waitedWall };
+        log(json ? JSON.stringify(machine) : summary);
       }
       /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
        * 归谁」的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
@@ -732,6 +735,14 @@ export async function main(io = {}) {
         for (const attrib of attributionLines(status, mergeSha, pr)) {
           log(attrib);
         }
+      }
+      /* 绿档单独补一行**凭据**（ISSUE #6478）：「认出了归属才绿」与「结论恰好是绿、
+       * 归属没认出」在旧读数上长得一模一样，而后者是零信息量的绿 —— 同一条零信息量
+       * 的绿连着长出了 #6469 / #6472 / #6479 那一族红。`unverifiedStatus()` 刻意不拦绿
+       * （fail-closed 拦的是「没结论」），所以这一支只把「凭什么是绿的」说明白：
+       * 读数、不是判据 —— 不改三态、不进 `--json`。 */
+      if (!json && codeWithOwner === CODE.OK) {
+        log(greenCredentialLines(status).join("\n"));
       }
       if (!json && codeWithOwner === CODE.FAIL) {
         for (const hint of errorLogsHint(pr)) {
