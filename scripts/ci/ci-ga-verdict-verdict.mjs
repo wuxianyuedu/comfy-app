@@ -287,9 +287,8 @@ export function finishHints(io) {
  *     terminalUnreachable: boolean, ownerIdentifiedBySelfReport: boolean,
  *     notVerifiable: boolean, otherRun: boolean, identityMark?: string,
  *     identityText?: string},
- *   attributionLines: (status: any, mergeSha: string, pr: string) => string[],
- *   greenCredentialLines: (status: any) => string[],
- *   errorLogsHint: (pr: string) => string[]}} io 读数与几个话术出口
+ *   attributionLines: Function, greenCredentialLines: Function,
+ *   errorLogsHint: Function}} io 读数与几个话术出口
  * @returns {number} 这一跑的退码（与搬来之前逐字相同）
  */
 export function finishAndExit(io) {
@@ -350,9 +349,8 @@ export function finishAndExit(io) {
  * 都不掺进去）—— 这个判断原样搬来，不在这里再折一遍。
  *
  * @param {{json: boolean, status: any, mergeSha: string, pr: string, codeWithOwner: number,
- *   attributionLines: (status: any, mergeSha: string, pr: string) => string[],
- *   greenCredentialLines: (status: any) => string[],
- *   errorLogsHint: (pr: string) => string[]}} io 读数与三个话术出口
+ *   attributionLines: Function, greenCredentialLines: Function,
+ *   errorLogsHint: Function}} io 读数与三个话术出口
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀；`--json` 时为空数组）
  */
 export function finishReadings(io) {
