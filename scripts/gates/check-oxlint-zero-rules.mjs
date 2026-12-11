@@ -142,6 +142,9 @@ const ZERO_RULES = [
   { rule: "no-eval", issue: "#6444（A 批二：4 处收成 tests/helpers/page-script 一处台账禁用）" },
   { rule: "react/no-clone-element", issue: "#6444（A 批二：2 处台账禁用，理由写在调用点）" },
   { rule: "react/globals", issue: "#6444（A 批二：9 处台账禁用，测试探针形态）" },
+  // ── 「全规则档」A 批第四块（2 条，#6444）：Compiler 语义，零台账禁用。
+  { rule: "react/purity", issue: "#6444（A 批四：3 处，渲染期不纯调用改挂载时取 / 提交后写）" },
+  { rule: "react/immutability", issue: "#6444（A 批四：9 处，改「渲染期只读 + 提交后写」）" },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。
