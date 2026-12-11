@@ -16,8 +16,8 @@ import { WorkflowLibraryFilters } from "./WorkflowLibraryFilters";
 import {
   HEADER_ACTION_OUTLINE_BTN,
   type SortBy,
-  type SourceFilter,
-  type TypeFilter,
+  type WorkflowSource,
+  type WorkflowTypeCategory,
 } from "./workflow-library-config";
 import type { ModelTagCount } from "./WorkflowLibraryFilters";
 
@@ -28,16 +28,16 @@ type WorkflowLibraryHeaderProps = {
   onModelFilterChange: (v: string) => void;
   onSortByChange: (v: SortBy) => void;
   onSortDirToggle: () => void;
-  onSourceFilterChange: (v: SourceFilter) => void;
+  onSourceFiltersChange: (v: Array<WorkflowSource>) => void;
   onToggleAnimePack: () => void;
   onToggleImport: () => void;
-  onTypeFilterChange: (v: TypeFilter) => void;
+  onTypeFiltersChange: (v: Array<WorkflowTypeCategory>) => void;
   sortBy: SortBy;
   sortDir: "asc" | "desc";
   sourceCounts: { all: number; cloud: number; disk: number; official: number };
-  sourceFilter: SourceFilter;
+  sourceFilters: ReadonlyArray<WorkflowSource>;
   typeCounts: { all: number; audio: number; image: number; video: number };
-  typeFilter: TypeFilter;
+  typeFilters: ReadonlyArray<WorkflowTypeCategory>;
 };
 
 const SORT_OPTIONS: Array<SortBy> = [
@@ -64,11 +64,11 @@ function isSortBy(value: string): value is SortBy {
 export function WorkflowLibraryHeader({
   onToggleAnimePack,
   onToggleImport,
-  sourceFilter,
-  onSourceFilterChange,
+  sourceFilters,
+  onSourceFiltersChange,
   sourceCounts,
-  typeFilter,
-  onTypeFilterChange,
+  typeFilters,
+  onTypeFiltersChange,
   typeCounts,
   modelFilter,
   onModelFilterChange,
@@ -98,12 +98,12 @@ export function WorkflowLibraryHeader({
           modelTags={modelTags}
           onManageModels={onManageModels}
           onModelFilterChange={onModelFilterChange}
-          onSourceFilterChange={onSourceFilterChange}
-          onTypeFilterChange={onTypeFilterChange}
+          onSourceFiltersChange={onSourceFiltersChange}
+          onTypeFiltersChange={onTypeFiltersChange}
           sourceCounts={sourceCounts}
-          sourceFilter={sourceFilter}
+          sourceFilters={sourceFilters}
           typeCounts={typeCounts}
-          typeFilter={typeFilter}
+          typeFilters={typeFilters}
         />
         {/* 排序 + 方向是一组（#5908）：收进同一枚浅底胶囊，不再两枚描边按钮
             与筛选下拉抢同一档视觉权重。 */}

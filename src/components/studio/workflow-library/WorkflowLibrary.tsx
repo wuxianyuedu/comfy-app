@@ -95,16 +95,16 @@ export function WorkflowLibrary() {
         onSortDirToggle={() => {
           c.setSortDir(c.sortDir === "asc" ? "desc" : "asc");
         }}
-        onSourceFilterChange={c.setSourceFilter}
+        onSourceFiltersChange={c.setSourceFilters}
         onToggleAnimePack={c.toggleAnimePack}
         onToggleImport={c.toggleImport}
-        onTypeFilterChange={c.setTypeFilter}
+        onTypeFiltersChange={c.setTypeFilters}
         sortBy={c.sortBy}
         sortDir={c.sortDir}
         sourceCounts={c.sourceCounts}
-        sourceFilter={c.sourceFilter}
+        sourceFilters={c.sourceFilters}
         typeCounts={c.typeCounts}
-        typeFilter={c.typeFilter}
+        typeFilters={c.typeFilters}
       />
 
       {c.showAnimePack && <AnimeWorkflowPackPanel />}
