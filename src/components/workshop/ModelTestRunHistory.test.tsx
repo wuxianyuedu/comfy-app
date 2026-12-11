@@ -34,7 +34,13 @@ afterEach(cleanup);
 describe("ModelTestRunHistory", () => {
   it("没有运行记录时不渲染空面板", () => {
     render(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={[]} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[]}
+      />,
     );
     expect(screen.queryByText("运行记录")).toBeNull();
   });
@@ -45,6 +51,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("new", "第二条", "failed"), run("old", "第一条")]}
       />,
     );
@@ -68,6 +75,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("new", `${prefix}B`), run("old", `${prefix}A`)]}
       />,
     );
@@ -88,6 +96,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={onRetry}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -109,6 +118,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -128,6 +138,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -144,7 +155,13 @@ describe("ModelTestRunHistory", () => {
     const onClear = vi.fn();
     const runs = [run("a", "A"), run("b", "B"), run("c", "C")];
     render(
-      <ModelTestRunHistory generating={false} onClear={onClear} onRetry={onRetry} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={onClear}
+        onRetry={onRetry}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     const boxes = screen.getAllByRole("checkbox");
     fireEvent.click(boxes[0]!);
@@ -166,6 +183,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("a", "A")]}
       />,
     );
@@ -178,12 +196,59 @@ describe("ModelTestRunHistory", () => {
     const runs = [run("a", "A"), run("b", "B")];
     clockMock.mockClear();
     const view = render(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     expect(clockMock).toHaveBeenCalledTimes(2);
     view.rerender(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     expect(clockMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("点「查看」把该次运行整份交回 onView（#6576）", () => {
+    const onView = vi.fn();
+    const target = run("a", "A");
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={onView}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "查看 T1700000000000 的运行" }));
+    expect(onView).toHaveBeenCalledWith(target);
+  });
+
+  it("勾选两次运行后，A/B 区并排给出两次运行的结果（#6576）", () => {
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[run("new", "第二条"), run("old", "第一条")]}
+      />,
+    );
+    for (const box of screen.getAllByRole("checkbox").slice(0, 2)) {
+      fireEvent.click(box);
+    }
+    expect(screen.getByText("运行 A 结果")).toBeTruthy();
+    expect(screen.getByText("运行 B 结果")).toBeTruthy();
+    // 两条 chat 运行的产物文本都摆出来。
+    expect(screen.getAllByText("pong").length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -24,8 +24,6 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { displayNameFromUrl } from "~/components/ui/media-drag-source";
 import { FieldLabel } from "~/components/ui/field";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
-import { ViewableImage } from "~/components/ui/image-viewer";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { displayValue } from "~/lib/display-value";
@@ -35,6 +33,7 @@ import { formatClock } from "~/lib/time-format";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { classifyModelTestError } from "./model-test-runs";
 import { CopyTextButton } from "./CopyTextButton";
+import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
 import type { useModelTest } from "./hooks/use-model-test";
 import { RequestDetailSection } from "./ModelTestRequestDetail";
 import { TaskProgressPanel } from "./TaskProgressPanel";
@@ -199,7 +198,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
 }
 
 /** 产物卡：按运行状态给预览形态（生成中进度环 / 完成预览 / 空占位）。 */
-function ResultCard({ c, identity }: { c: ResultCardController; identity?: string }) {
+function ResultCard({ c }: { c: ResultCardController }) {
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const state = c.generating
     ? "generating"
@@ -221,7 +220,7 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
       <ImageIcon className="text-ink-muted/60 size-8" />
     );
   return (
-    <Panel hint={identity ?? "工坊同款产物提取 · 图片可缩放查看"} icon={<ImageIcon />} title="产物">
+    <Panel icon={<ImageIcon />} title="产物">
       <div className="flex items-center gap-2">
         <span className="text-2xs text-ink-muted">状态</span>
         <StatusChip
@@ -287,33 +286,26 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
             {state === "error" ? c.error : "生成完成后在这里展示产物，点开可进查看器缩放"}
           </EmptySlot>
         )
+      ) : c.result.kind === "chat" ? (
+        <div className="border-border bg-surface-1 overflow-hidden rounded-lg border">
+          <div className="max-h-96 overflow-auto">
+            <pre className="text-2xs text-ink p-4 font-mono whitespace-pre-wrap">
+              {c.result.text}
+            </pre>
+            <div className="border-border/60 flex justify-end border-t px-4 py-2">
+              <CopyTextButton label="复制回复" text={c.result.text} />
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="border-border bg-surface-1 overflow-hidden rounded-lg border">
-          {c.result.kind === "image" ? (
-            <ViewableImage
-              alt="生成结果"
-              className="max-h-96 w-full object-contain"
-              label="生成结果"
-              src={c.result.url}
-            />
-          ) : c.result.kind === "video" ? (
-            <MediaThumbnail
-              alt="生成结果"
-              as="video"
-              className="max-h-96 w-full object-contain"
-              controls
-              src={c.result.url}
-            />
-          ) : (
-            <div className="max-h-96 overflow-auto">
-              <pre className="text-2xs text-ink p-4 font-mono whitespace-pre-wrap">
-                {c.result.text}
-              </pre>
-              <div className="border-border/60 flex justify-end border-t px-4 py-2">
-                <CopyTextButton label="复制回复" text={c.result.text} />
-              </div>
-            </div>
-          )}
+          <ModelTestMediaPreview
+            alt="生成结果"
+            className="max-h-96 w-full object-contain"
+            kind={c.result.kind}
+            src={c.result.url}
+            zoomable
+          />
         </div>
       )}
 
@@ -427,12 +419,10 @@ export function LogsCard({
 export function ModelTestResultPanel({
   c,
   excerptPretty,
-  identity,
   onExcerptPretty,
 }: {
   c: ResultPanelController;
   excerptPretty: boolean;
-  identity?: string;
   onExcerptPretty: (pretty: boolean) => void;
 }) {
   const hasDetails = c.requestRows.length > 0 || c.responseRows.length > 0;
@@ -440,7 +430,7 @@ export function ModelTestResultPanel({
     /* max-h 与中/左栏同口径（ISSUE #4983/#4991）：右栏也封顶在显示区域高度，
      * 超出在栏内滚动——三栏都不把页面撑出滚动条。 */
     <div className="flex h-fit w-full shrink-0 flex-col gap-4 xl:max-h-[calc(100dvh-96px)] xl:w-80 xl:overflow-y-auto">
-      <ResultCard c={c} identity={identity} />
+      <ResultCard c={c} />
       {/* 分节点进度可视化（#4811：从中栏挪到右栏「请求」原来的位置）：解析执行日志
           里的 comfy-cli progress/executing 事件按节点出条（#4743）；无进度事件
           （对话 / API 中继）不渲染。 */}

@@ -16,7 +16,7 @@ import {
   type ModelTestKind,
   type TestCandidate,
 } from "../model-test-config";
-import { useTestCatalog } from "./use-model-test";
+import { useTestCatalog } from "./use-model-test-catalog";
 
 export type ModelCatalog = {
   /** 未按模式收窄的全部候选（摘要卡等只读展示用 —— 按取值反查显示名，
