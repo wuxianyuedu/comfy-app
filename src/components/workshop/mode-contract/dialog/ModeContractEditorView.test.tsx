@@ -275,3 +275,36 @@ describe("使用量错误档（#6096）", () => {
     expect(screen.queryByText("使用量读取失败")).toBeNull();
   });
 });
+
+/* ISSUE #6514：seed 口那一行挂「控件后行为」四态芯片（复用画布那颗 SeedModeButton），
+ * 作者点开选一档即写回契约草稿（经 controller.setDraft）。 */
+describe("seed 口的四态编辑", () => {
+  it("seed 行渲染四态芯片，当前值作触发器文案；选一档写回 draft.seedMode", () => {
+    const setDraft = vi.fn();
+    const draft: ModeContract = {
+      mode: "T2I",
+      inputs: ["prompt", "seed"],
+      required: ["prompt"],
+      seedMode: "fixed",
+    };
+    render(
+      <ModeContractEditorView
+        controller={stubController("T2I", { draft, setDraft })}
+        usage={EMPTY_USAGE}
+      />,
+    );
+    // 触发器显示当前四态的中文标签（fixed → 固定值）。
+    fireEvent.click(screen.getByRole("button", { name: /固定值/ }));
+    // 选「递减值」→ 写回草稿的 seedMode。
+    fireEvent.click(screen.getByRole("option", { name: /递减值/ }));
+    expect(setDraft).toHaveBeenCalledWith(expect.objectContaining({ seedMode: "decrement" }));
+  });
+
+  it("没有 seed 口的契约不渲染四态芯片", () => {
+    const draft: ModeContract = { mode: "T2I", inputs: ["prompt"], required: ["prompt"] };
+    render(
+      <ModeContractEditorView controller={stubController("T2I", { draft })} usage={EMPTY_USAGE} />,
+    );
+    expect(screen.queryByText(/控件后行为/)).toBeNull();
+  });
+});

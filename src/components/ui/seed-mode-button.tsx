@@ -6,11 +6,12 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
+import type { SeedMode } from "~/lib/workflow/seed-mode";
 
-/** seed 模式 —— ComfyUI `control_after_generate` 的映射。每条含
- *  ComfyUI 取值、中文标签，以及浮层里用的两行说明
- *（对应 Ardot「控件后行为」四选项面板）。 */
-const SEED_MODES: Array<{ hint: string; label: string; value: string }> = [
+/** seed 模式 —— ComfyUI `control_after_generate` 的映射。取值域是
+ *  `~/lib/workflow/seed-mode` 的 `SeedMode`（唯一出处），这里只补中文标签
+ *  与浮层里的两行说明（对应 Ardot「控件后行为」四选项面板）。 */
+const SEED_MODES: Array<{ hint: string; label: string; value: SeedMode }> = [
   { value: "fixed", label: "固定值", hint: "数值不变" },
   { value: "increment", label: "递增值", hint: "数值+1 或切换到下一个选项" },
   { value: "decrement", label: "递减值", hint: "数值-1 或切换到上一个选项" },

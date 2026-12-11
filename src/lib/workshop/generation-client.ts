@@ -33,11 +33,13 @@ import {
   modeUsesLastFrame,
 } from "~/lib/workflow/workflow-exposed-params";
 import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import { isSeedMode, toComfySeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
 import {
   buildEncapsulatedInputs,
   describeBlockedComboInputs,
   type WorkshopExposedValues,
 } from "./workflow-encapsulation";
+import type { ModeContract } from "./model-mode-contract";
 import {
   referenceLoaderBindingsForMode,
   referenceLoaderMax,
@@ -315,15 +317,14 @@ export type LibraryWorkflowBuildResult = {
   usesLastFrame: boolean;
 };
 
-/** 该模式**生效的契约口清单**（成品配置 + 本机覆盖合并后的注册表，含作者
- *  自定义口）。注册表读不到（接口缺失 / 查询失败）→ `undefined`，调用方回落
- *  内置默认契约 —— 生成链路不因注册表不可用而阻断。 */
-async function loadEffectiveContractIds(
-  mode: string | null,
-): Promise<ReadonlyArray<string> | undefined> {
+/** 该模式**生效的那份契约**（成品配置 + 本机覆盖合并后的注册表，含作者自定义口
+ *  与 seed 口四态）。注册表读不到（接口缺失 / 查询失败）→ `undefined`，调用方回落
+ *  内置默认（口清单走 `derivedModeContract`，seed 四态不额外下发）—— 生成链路不因
+ *  注册表不可用而阻断。 */
+async function loadEffectiveContract(mode: string | null): Promise<ModeContract | undefined> {
   try {
     const rows = await vanillaApi.llm.modeContractsGet.query();
-    return rows.contracts.find((c) => c.mode === upperToken(mode))?.inputs;
+    return rows.contracts.find((c) => c.mode === upperToken(mode));
   } catch {
     return undefined;
   }
@@ -367,7 +368,7 @@ export async function buildLibraryWorkflowInput(
    * 含作者自定义口）里该模式那一条 —— 作者在模式契约里改过的口径（如加参考图
    * 槽）在工坊链路真的生效；注册表读不到时回落内置默认契约（不阻断生成）。
    * 封装页签的流程测试仍以显式入参优先。 */
-  const effectiveContractIds = contractIds ?? (await loadEffectiveContractIds(mode));
+  const effectiveContractIds = contractIds ?? (await loadEffectiveContract(mode))?.inputs;
   /* 参考图挂载节点（ISSUE #4534 / #4856）：按 image_0..N 规律展开出的参考图口
    * （按槽位序）——作者没连线的槽位自动接线到这些口上，不必逐口手连。
    * 先于封装计算：挂载容量要参与「参考图丢失」的补报判定（超出契约口数但仍在
@@ -434,6 +435,33 @@ export async function buildLibraryWorkflowInput(
       }
     } catch {
       /* 预设清单取不到 → 不下发计划（裸 LoadImage 兜底），不阻断生成。 */
+    }
+  }
+  /* seed「控件后行为」四态 → `control_after_generate`（ISSUE #6514）。工坊 / 测试模型
+   * 这条本地通道此前只下发 seed 值、从不下发 control_after_generate。现在按两级口径补上：
+   *   ① 工作流 IO 里作者给这一 seed 口自己配了 seedMode → 以作者为准；
+   *   ② 否则取该模式**生效契约**的 seedMode（契约级默认，默认 random）。
+   * 只有当 seed 口确实连到了某个节点（`resolved.seed` → io 里的 nodeId）时才下发，
+   * 且值合法才发；读不到契约 / 没连 seed 口 / 四态非法 → 不发（沿用工作流图内自带的
+   * control_after_generate，不阻断生成）。落点由执行侧 `applyRawOverrides` 写进 seed 后
+   * 的哨兵槽，与画布 / 库预览的 `seedModeOverrides` 同一份折算（`toComfySeedMode`）。 */
+  const seedIoKey = resolved.seed;
+  const seedEntry = typeof seedIoKey === "string" && seedIoKey !== "" ? io?.[seedIoKey] : undefined;
+  const seedNodeId = seedEntry?.nodeId;
+  if (typeof seedNodeId === "string" && seedNodeId !== "") {
+    const ownSeedMode: SeedMode | undefined = isSeedMode(seedEntry?.seedMode)
+      ? seedEntry?.seedMode
+      : undefined;
+    const contractSeedMode = ownSeedMode ?? (await loadEffectiveContract(mode))?.seedMode;
+    if (isSeedMode(contractSeedMode)) {
+      finalInputs = [
+        ...finalInputs,
+        {
+          name: "control_after_generate",
+          nodeId: seedNodeId,
+          value: toComfySeedMode(contractSeedMode),
+        },
+      ];
     }
   }
   /* 尺寸**不**再带 `size`（"WxH"）兼容字段：尺寸只以「比例 + 分辨率」或

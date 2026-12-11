@@ -14,6 +14,8 @@ import {
   modeContractInputIdLabel,
   type ModeContract,
 } from "~/lib/workshop/model-mode-contract";
+import { isSeedMode } from "~/lib/workflow/seed-mode";
+import { SeedModeButton } from "~/components/ui/seed-mode-button";
 import {
   contractInputTypeInfo,
   contractModeLabel,
@@ -495,6 +497,18 @@ function ContractInputRow({
             srLabel={label}
           />
         </Hint>
+        {/* seed 口的「控件后行为」四态（ISSUE #6514）：复用画布那颗 `SeedModeButton`
+            （不另造控件），选中的值即本模式契约配的 seed 四态，写回草稿后随自动保存落盘。 */}
+        {input === "seed" && (
+          <SeedModeButton
+            mode={draft.seedMode}
+            onPick={(value) => {
+              if (isSeedMode(value)) {
+                controller.setDraft({ ...draft, seedMode: value });
+              }
+            }}
+          />
+        )}
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
         {/* 顺序**就是**工坊对外的参数顺序（序号即数组下标），
