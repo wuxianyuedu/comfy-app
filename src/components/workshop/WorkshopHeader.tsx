@@ -61,9 +61,7 @@ export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderPro
           同一件事说两遍，两处口径不一致时用户先撞上的是矛盾。总数没丢 —— 折成左边
           一个数字；「还差哪几段」仍是右侧胶囊的文字表述（色觉之外还有一条路径）。 */}
       <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-        <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
-          总进度 {progressPct}%
-        </span>
+        <span className="text-ink-muted text-2xs shrink-0 tabular-nums">总进度 {progressPct}%</span>
         <div
           aria-label="工坊流程健康度"
           className="flex min-w-0 flex-1 items-center gap-2"
