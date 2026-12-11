@@ -101,6 +101,43 @@ export function readPullMergeSha(io) {
 }
 
 /**
+ * 读平台 PR 的标题与单号（ISSUE #6497）—— 只服务 run 标题那一格，不参与任何判定。
+ *
+ * 现场：按需派发（`workflow_dispatch`）没有 PR 号，`pr-gate.yml` 的 `run-name` 于是
+ * 渲染成 `PR #manual · <sha>`，GA 的 run 列表上几十条同形条目只剩 sha —— 既认不出
+ * 在修什么，也读不出「这是按需档」与「自动档漏了 PR 号」的区别。
+ *
+ * `label` 取 `PR #<号>`（与自动档的远端格式同一句）；`title` 是平台 `data.title`。
+ * 两者都走 `readPullVerdict` 的同一份解析（字段口径不另立）。取不到时都回空串，
+ * 那一档 run 标题退回只念 sha —— **不编标题**。
+ *
+ * @param {{run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string, pr: number}} io 注入面
+ * @returns {{label: string, title: string}} 直接可送进 `workflow_dispatch` inputs 的两段
+ */
+export function readOnDemandRunTitle(io) {
+  const got = cnbJson(io.run, [
+    "pulls",
+    "get-pull",
+    "--repo",
+    io.slug,
+    "--number",
+    String(io.pr),
+    "-v",
+  ]);
+  if (!got) return { label: "", title: "" };
+  const { number, title } = readPullVerdict(got.json);
+  const n = number === null ? String(io.pr).trim() : String(number);
+  /* 标题归一成单行：run 标题是展示面，换行 / 制表符落进去只会把同一句读成好几行
+   * （与 `ci-mirror-payload.mjs` 的 `normalizeRunTitle` 同一口径，那边有长度预算，
+   * 这边只压空白 —— 截断交给 GA 侧那同一把）。 */
+  const flat = String(title ?? "")
+    .replaceAll(/\p{Cc}+/gu, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return { label: /^\d+$/u.test(n) ? `PR #${n}` : "", title: flat };
+}
+
+/**
  * 平台那条 `pull_request` build 绑在哪一笔提交上（ISSUE #6189）。
  *
  * 为什么这条兜底必须有：`pulls get-pull` 在本机读到的 `data.head.sha` 有时不是 PR
@@ -222,16 +259,27 @@ export function pickOnDemandTargetSha(io) {
  * 写进 marker 的 `sha=`，本地才判得出「派发出去的那一条到底落地了没有」。过去不带，
  * 于是按需搬回来的 relay 恒是 `sha=`（空串），命中判据退化成「附件路径变了就算落地」。
  *
+ * ISSUE #6497：再多带 `GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE` 两枚（取到才有）—— GA 侧
+ * `run-name` 用它们拼 run 标题，run 列表上才念得出「在修什么」。它们**只影响展示**：
+ * 取不到就没有这两枚，标题退回只念 sha，判据与服务端一字不动。
+ *
  * @param {string} slug CNB 仓库路径
  * @param {number} pr PR 号
  * @param {string | null} [targetSha] 目标提交（`--gh-logs` 想读哪一笔；没有就不带）
+ * @param {{label?: string, title?: string}} [runTitle] run 标题那两段（{@link readOnDemandRunTitle}）
  * @returns {string[]} `cnb` 的参数
  */
-export function onDemandTriggerArgs(slug, pr, targetSha = null) {
+export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}) {
   /** @type {string[]} */
   const env = [`GA_LOG_PR_NUMBER=${String(pr)}`];
   const want = normalizeSha(targetSha);
   if (want !== null) env.push(`GA_LOG_MERGE_SHA=${want}`);
+  /* 空串**不带**：`start-build --env` 传一枚空值等于让 GA 那一侧读到空串，
+   * 与「没有这一枚」在 run 标题上长得一样，但会让人以为派发侧填过它。 */
+  const label = String(runTitle.label ?? "").trim();
+  const title = String(runTitle.title ?? "").trim();
+  if (label !== "") env.push(`GA_LOG_PR_LABEL=${label}`);
+  if (title !== "") env.push(`GA_LOG_PR_TITLE=${title}`);
   return [
     "build",
     "start-build",
@@ -271,7 +319,10 @@ export function triggerOnDemandLogs(io) {
     run: io.run,
     slug: io.slug,
   });
-  const args = onDemandTriggerArgs(io.slug, io.pr, targetSha);
+  /* run 标题那两段（ISSUE #6497）：dry-run 也照读 —— 它是只读动作，计划里念出来的
+   * 就是真会带出去的那两枚，而不是「计划里有、实跑时没有」。 */
+  const runTitle = readOnDemandRunTitle({ pr: io.pr, run: io.run, slug: io.slug });
+  const args = onDemandTriggerArgs(io.slug, io.pr, targetSha, runTitle);
   if (io.dryRun) {
     io.log(`[ship] --dry-run 计划：cnb ${args.join(" ")}（一条写动作都不发）`);
     return { ok: true, raw: "", sn: null, targetSha };
