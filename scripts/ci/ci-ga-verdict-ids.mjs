@@ -95,3 +95,33 @@ export function readRunShas({ option, env }) {
     headSha: (option("--head-sha") || env.CNB_PULL_REQUEST_HEAD_SHA || "").trim(),
   };
 }
+
+/**
+ * 从一笔回调 build 的记录里认它自报的 **PR 号**（ISSUE #6442）。
+ *
+ * 两处现成字段都带号，任一处认得出就算（都来自平台原值，不做推测）：
+ *
+ *   · `title`：PR 档的回调 build 标题带着合并前的 PR 标题与号，尾巴是 `(#<PR号>)`；
+ *   · `eventUrl`：指向那笔提交的页面，PR 事件下形如 `…/-/pulls/<号>`。
+ *
+ * 认不出时回空串 —— 调用方据此**退回 sha 那一层**，不许把「没读到号」当成
+ * 「它是别人的」。
+ *
+ * @param {{title?: unknown, eventUrl?: unknown} | null | undefined} owner 那笔回调 build 的
+ *   归属读数（`null` / `undefined` 也认 —— 记录缺席时调用方原样递进来）
+ * @returns {string} PR 号（纯数字串）；认不出时空串
+ */
+export function prOfBuild(owner) {
+  const box = /** @type {{title?: unknown, eventUrl?: unknown} | null | undefined} */ (owner);
+  const title = String(box?.title ?? "");
+  const tail = /\(#(?<pr>\d+)\)\s*$/.exec(title);
+  if (tail?.groups?.pr) {
+    return tail.groups.pr;
+  }
+  const url = /\/pulls\/(?<pr>\d+)(?:[/?#]|$)/.exec(String(box?.eventUrl ?? ""));
+  if (url?.groups?.pr) {
+    return url.groups.pr;
+  }
+  const titled = /#(?<pr>\d{2,})\b/.exec(title);
+  return titled?.groups?.pr ?? "";
+}

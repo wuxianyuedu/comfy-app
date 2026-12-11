@@ -63,6 +63,8 @@ import {
   IDENTITY_READ,
   identityFromStage,
 } from "../scripts/ci/ci-ga-verdict-owner.mjs";
+/* 第二条通路拆在 `identity-record` 那一份（R5 900 行硬闸，ISSUE #6550）。 */
+import { identityFromBuildRecord } from "../scripts/ci/ci-ga-verdict-identity-record.mjs";
 import { executorVersionOf } from "../scripts/ci/ci-ga-verdict-executor.mjs";
 /* `callbackSnOf` 住在探针那一份（它与 `readOneCallbackBuild` / `callbackBuildDenied`
  * 同一族：都是「按一笔问出来」的读数；`status` 那边只是原样再导出，这里直接取实现）。 */
@@ -3849,7 +3851,10 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("missReasonOf：`(no-content)` 不许念成「里面没有那一行」（ISSUE #6490）", () => {
     const gone = missReasonOf(IDENTITY_NO_CONTENT);
     expect(gone).toContain("骨架");
-    expect(gone).toContain("没读到");
+    /* ISSUE #6550：骨架之后还有第二条路（构建记录），两条都不通才落这一档 ——
+     * 这句话要念出「两条都试过了」，别把读者指去查日志正文那条已经试过的路。 */
+    expect(gone).toContain("构建记录");
+    expect(gone).toContain("两条路");
     expect(gone).not.toContain("没有 `callback");
     /* 反过来：`(no-line)` 才是「读到了、里面没有那一行」。两档必须读得出差别。 */
     expect(missReasonOf(IDENTITY_NO_LINE)).toContain("没有 `callback");
@@ -3902,6 +3907,113 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(code).toBe(2);
     /* 那一格被读了不止一次 —— 骨架没被当成结论缓存下来。 */
     expect(stageReads).toBeGreaterThan(1);
+  });
+
+  /**
+   * 复现 ISSUE #6550 的现场：**同一枚令牌、同一版 CLI，CI 里拿到骨架、本机拿到 89 行**。
+   *
+   * PR #6521 那一跑（回调 build `cnb-jq2-1k9ie3v84`）：
+   *
+   *   · `get-build-stage` 只回骨架（`data` 在、`content` 不在）⇒ 落 `(no-content)`；
+   *   · 结果这一格每次抖动都折成「没判过」并拦合，而那一笔回调**就是本跑的**。
+   *
+   * 修法不是放宽判据，是**换证据源**：骨架之后走 `get-build-logs --sn` 那条（构建记录上
+   * 有 `sha`，标题 / `eventUrl` 里有 PR 号），它不读日志正文，所以「正文骨架」这一形打不到
+   * 它。两条都空才落 `(no-content)` —— 退码仍是 2。
+   */
+  it("骨架之后换构建记录认身份：`get-build-logs --sn` 答得出绑的 sha（ISSUE #6550）", () => {
+    const calls: string[][] = [];
+    /**
+     * 假执行者：两格都是骨架（平台那一侧只回 `duration`），构建记录那一侧答得出 sha。
+     *
+     * @param {boolean} recordHasSha 构建记录里有没有 sha（负控：没有 ⇒ 仍是 `(no-content)`）
+     * @returns {(cmd: string, args: string[]) => unknown} 假执行者
+     */
+    const run = (recordHasSha: boolean) => (_cmd: string, args: string[]) => {
+      calls.push(args);
+      if (args.includes("get-build-logs")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: [
+              recordHasSha
+                ? {
+                    createTime: "2026-12-11T19:36:00Z",
+                    eventUrl: "https://cnb.cool/moon-read/comfy-app-t3/-/pulls/6521",
+                    sha: MERGE_SHA,
+                    sn,
+                    title: "chore(r5): 棘轮收窄 (#6521)",
+                  }
+                : { createTime: "2026-12-11T19:36:00Z", sn, title: "(没绑 sha 的那一笔)" },
+            ],
+          }),
+        };
+      }
+      if (args.includes("get-build-status")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      /* 两格都只有骨架。 */
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify({ data: { duration: 2146 } }),
+      };
+    };
+    const reading = identityReadingOfCallbackLog(run(true), "moon-read/x", sn);
+    expect(reading.mark).toBe(IDENTITY_READ);
+    expect(reading.identity).toEqual({ pr: "6521", sha: MERGE_SHA.toLowerCase() });
+    /* 这一读**真的**走了第二条路（不是靠日志正文蒙中的）。 */
+    expect(calls.some((args) => args.includes("get-build-logs"))).toBe(true);
+
+    /* 负控：构建记录也没绑 sha ⇒ 两条都不通，照旧落 `(no-content)`（退码口径一个字不改）。 */
+    expect(identityReadingOfCallbackLog(run(false), "moon-read/x", sn).mark).toBe(
+      IDENTITY_NO_CONTENT,
+    );
+  });
+
+  /**
+   * `identityFromBuildRecord` 自己那一面：应答的两种信封都认、没有 sha 就当没认出来。
+   *
+   * 两种信封实测都出现过（列表直挂 `data` / 套一层），只认一种会在那一形上静默回空 ——
+   * 而回空在这里等于「这条证据也没了」，正是本单要治的那个折。
+   */
+  it("identityFromBuildRecord：两种信封都认，没 sha 就当没认出来（ISSUE #6550）", () => {
+    const record = { sha: MERGE_SHA, sn, title: "fix: 某件事 (#6521)" };
+    /** @param {unknown} payload 应答体 @returns {(cmd: string, args: string[]) => unknown} */
+    const answering = (payload: unknown) => () => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify(payload),
+    });
+    const want = { identity: { pr: "6521", sha: MERGE_SHA.toLowerCase() } };
+    /* 信封一：列表直挂 `data`。 */
+    expect(identityFromBuildRecord(answering({ data: [record] }), "moon-read/x", sn)).toEqual(want);
+    /* 信封二：套一层 `data.data`（`fetchBuildList` 记过的那两种形状之一）。 */
+    expect(
+      identityFromBuildRecord(answering({ data: { data: [record] } }), "moon-read/x", sn),
+    ).toEqual(want);
+    /* 没有 sha ⇒ 两枚空串（调用方据此落 `(no-content)`，不猜）。 */
+    expect(
+      identityFromBuildRecord(
+        answering({ data: [{ sn, title: "(没绑 sha)" }] }),
+        "moon-read/x",
+        sn,
+      ),
+    ).toEqual({ identity: { pr: "", sha: "" } });
+    /* 平台没答 / 执行者坏了 / 连构建号都没有 ⇒ 同一形状，都不抛。 */
+    const boom = () => {
+      throw new Error("cnb 不在场");
+    };
+    expect(identityFromBuildRecord(boom, "moon-read/x", sn)).toEqual({
+      identity: { pr: "", sha: "" },
+    });
+    expect(identityFromBuildRecord(answering({ data: [record] }), "moon-read/x", "")).toEqual({
+      identity: { pr: "", sha: "" },
+    });
   });
 
   it("identityLine：认得出念身份，认不出念成因", () => {

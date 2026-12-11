@@ -47,7 +47,7 @@
 export function missReasonOf(mark = "") {
   /** 标记 → 这一档的人读成因。 */
   const reasons = {
-    "(no-content)": "那几格只回了骨架、没读到日志正文",
+    "(no-content)": "那几格只回了骨架（构建记录那条也认不出），两条路都没读到身份",
     "(no-line)": "读到的日志里没有 `callback sha=… pr=…` 这一行",
     "(denied)": "那一次读被读权挡回来了（403）",
     "(no-input)": "连构建号都没有，这一路根本没跑",
@@ -129,7 +129,11 @@ export function identityMarkLines(mark = "", text = "") {
   if (mark === "(no-content)") {
     return [
       "[ga-readout]   回读侧那条「认回调自报身份」的路**这一次读到了应答、里面没有日志正文**",
-      "  ⇒ 平台对已过清理期的跑只回骨架的情形下那一行 `callback sha=…` 已经不在了、等下一笔也等不到，",
+      /* ISSUE #6550：骨架之后**先换通路再喊缺**，别把「日志正文读不到」当成「身份没了」——
+       * 这一跑已经试过 `get-build-logs --sn`（构建记录上的 sha + 标题/事件链接里的 PR 号），
+       * 两条都空才落到这一档。所以这句念的是「两条都不通」，不是「日志没正文」。 */
+      "  ⇒ 也试过构建记录那条（`get-build-logs --sn`，不读正文）同样没认出来，",
+      "  平台对已过清理期的跑只回骨架的情形下那一行 `callback sha=…` 已经不在了、等下一笔也等不到，",
       withSuffix("  改走派发侧（`GA_CALLBACK_SHA` 送进 `env`）。"),
       /* ISSUE #6500：骨架**不等于**那一行不在了。回调 build 的判定格一启动就挂在排行榜上
        * （`duration=0`），那时它当然没有正文；而格式 `stage-0（GA 结论判定）` 那一行读数
