@@ -35,15 +35,31 @@
 | 3 | `mode-contract` 模式契约 | 28 | **#6537 已改**（正文 8 / 辅助 20） |
 | 4 | `workshop` 工坊 | 24 | **#6541 已改**（正文 7 / 辅助 17） |
 | 5 | `model-adapters` 模型适配 | 20 | **#6541 已改**（正文 8 / 辅助 12） |
-| 6 | `style` 风格库 | 6 | 待排 |
-| 7 | `settings` 设置 | 4 | 待排 |
-| 8 | `effects` 特效库 | 3 | 待排 |
-| 9 | `project` 主页 | 2 | 待排 |
-| 10 | `queue` 队列 | 1 | 待排 |
+| 6 | `style` 风格库 | 6 | **#6549 已改**（正文 2 / 辅助 4） |
+| 7 | `settings` 设置 | 4 | **#6549 已改**（正文 1 / 辅助 3） |
+| 8 | `effects` 特效库 | 3 | **#6549 已改**（正文 0 / 辅助 3） |
+| 9 | `project` 主页 | 2 | **#6549 已改**（正文 0 / 辅助 2） |
+| 10 | `queue` 队列 | 1 | **#6549 已改**（正文 1 / 辅助 0） |
 | — | 其余 38 屏（`home` / `canvas` / `models` / `assets` / …） | 0 | 无需动 |
 
-前五屏（174 处里的 158，≈91%）**全部归零**（#6459 `workflows` / #6537 `model-test`·`mode-contract` /
-#6541 `workshop`·`model-adapters`）。余下是长尾 16 处，按同一口径逐屏收即可。
+**48 屏全部归零**（#6459 `workflows` / #6537 `model-test`·`mode-contract` / #6541 `workshop`·`model-adapters` /
+#6549 长尾五屏）。
+
+### 2.1 余下存量的真分布（按目录，本批后 375 处）
+
+「屏」这一维收完之后，`src` 里还有 375 处，**大头不在屏上**：
+
+| 目录 | 处数 |
+| ---- | ---- |
+| `src/components/workshop` | 147 |
+| `src/app/(main)` | 128 |
+| `src/components/ui` | 52 |
+| `src/components/studio` | 44 |
+| `src/app/error.tsx` · `global-error.tsx` · `not-found.tsx` | 3 |
+| `src/components/data-location` | 1 |
+
+所以下一轮该按**目录**推进，不是按屏 —— 记在这里，免得下一轮又从「逐屏」重来。
+判断口径不变（正文提亮 / 辅助换名 / 装饰与播报位不动），只是推进单位换成目录。
 
 ## 3. 本批落地：`workflows` 屏
 
