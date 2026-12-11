@@ -2,7 +2,7 @@
 // 数据」与「真的没有工作流」长得一模一样——这里锁住两者不再可混淆。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
@@ -705,35 +705,35 @@ describe("搜索清空钮（ISSUE #5058）", () => {
   });
 });
 
-describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
-  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", async () => {
+describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895 / #6562）", () => {
+  it("同名工作流的列表行不显示文件名 / 修改时间 / 标识，也不再显示「同名 N」徽标", () => {
     const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
     renderList({
       workflows: [
         row({
           id: "951cps1234567890",
-          name: "同名工作流",
+          name: "dup-name",
           source: "disk",
-          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          sourcePath: "D:/Comfy-Desktop/workflows/dup-name.json",
           diskMtimeSec: mtimeSec,
         }),
-        row({ id: "off1234567890abcd", name: "同名工作流", source: "official" }),
+        row({ id: "off1234567890abcd", name: "dup-name", source: "official" }),
       ],
     });
 
-    const diskItem = screen
+    const items = screen
       .getAllByRole("treeitem")
-      .find((el) => el.textContent?.includes("同名 2"));
-    expect(diskItem).toBeTruthy();
-    /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
-    expect(diskItem?.textContent).not.toContain("同名工作流.json");
-    expect(diskItem?.textContent).not.toContain("修改于");
-    expect(diskItem?.textContent).not.toContain("标识");
-    /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
-    expect(diskItem?.textContent).toContain("同名 2");
-    const user = userEvent.setup();
-    await user.hover(within(diskItem!).getByText("同名 2"));
-    expect(await screen.findByText(/文件名 \/ 修改时间 \/ 标识见详情/)).toBeInTheDocument();
+      .filter((el) => el.textContent?.includes("dup-name"));
+    // 两份同名工作流都渲染成独立行（磁盘 / 官方）。
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
+      expect(item.textContent).not.toContain("dup-name.json");
+      expect(item.textContent).not.toContain("修改于");
+      expect(item.textContent).not.toContain("标识");
+      /* #6562：不再显示「同名 N」徽标。 */
+      expect(item.textContent).not.toMatch(/同名/);
+    }
   });
 });
 

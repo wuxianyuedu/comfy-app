@@ -27,7 +27,6 @@ import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
-import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
 import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
@@ -190,13 +189,11 @@ function WorkflowListToolbar({
 function WorkflowGridView({
   onSelect,
   markRecent,
-  sameNameCounts,
   selectedId,
   workflows,
 }: {
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
-  sameNameCounts: Map<string, number>;
   selectedId?: string | null;
   selectionMode?: boolean;
   workflows: Array<WorkflowRow>;
@@ -205,7 +202,6 @@ function WorkflowGridView({
     <div className="grid grid-cols-2 gap-2">
       {workflows.map((workflow) => {
         const { usable } = deriveFormatFlags(workflow);
-        const sameName = (sameNameCounts.get(normalizeNeedle(workflow.name)) ?? 1) > 1;
         return (
           <Button
             className={cn(
@@ -227,7 +223,6 @@ function WorkflowGridView({
               <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
                 {workflow.name}
               </TruncatedText>
-              {sameName && <span className="text-warning text-3xs">同名</span>}
             </div>
             <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
               <span>{sourceOf(workflow)}</span>
@@ -488,14 +483,6 @@ export function WorkflowLibraryList({
   const tree = useMemo(() => buildWorkflowTree(layout, treeWorkflows), [layout, treeWorkflows]);
   /* 两个落点各自装了什么（#5686）：徽标旁那两行简述的数据来源。 */
   const usage = useMemo(() => storageUsageByLocation(workflows), [workflows]);
-  const sameNameCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of workflows) {
-      const key = normalizeNeedle(row.name);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [workflows]);
   const favoriteRows = useMemo(
     () => workflows.filter((row) => favorites[row.id]),
     [favorites, workflows],
@@ -598,7 +585,6 @@ export function WorkflowLibraryList({
           togglePin(row.workflow.id);
         }}
         pinned={!!pinned[row.workflow.id]}
-        sameNameCount={sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1}
         selected={selectedId === row.workflow.id}
         selectionMode={selectionMode}
         tabIndex={-1}
@@ -706,7 +692,6 @@ export function WorkflowLibraryList({
               onSelect={onSelect}
               pinned={pinned}
               rows={view === "recent" ? recentRows : favoriteRows}
-              sameNameCounts={sameNameCounts}
               selectedId={selectedId}
               selectionMode={selectionMode}
               toggleFavorite={toggleFavorite}
@@ -718,7 +703,6 @@ export function WorkflowLibraryList({
           <WorkflowGridView
             markRecent={markRecent}
             onSelect={onSelect}
-            sameNameCounts={sameNameCounts}
             selectedId={selectedId}
             workflows={workflows}
           />
@@ -740,7 +724,6 @@ export function WorkflowLibraryList({
               onSelect={onSelect}
               pinned={pinned}
               rows={pinnedRows}
-              sameNameCounts={sameNameCounts}
               selectedId={selectedId}
               selectionMode={selectionMode}
               toggleFavorite={toggleFavorite}
