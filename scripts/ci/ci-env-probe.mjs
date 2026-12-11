@@ -793,5 +793,6 @@ export function envProbe({
  * `Python 可用性` 在自托管节点上就栽在这上面：两步双双空转，缺 Python 一路滑到
  * 18 分钟后的 E2E 才暴露）。判据见 `tests/script-main-guard.test.ts`。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(envProbe());
+  // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+  process.exitCode = envProbe();
 }

@@ -151,6 +151,11 @@ const ZERO_RULES = [
     rule: "eslint/no-alert",
     issue: "#6444（A 批：队列换成 ConfirmDialog / 输入弹窗，工具台换 <dialog>）",
   },
+  // ── #6444「全规则档」A 批第六块（2026-12-11）：21 处改 exitCode / return，4 处留台账禁用。
+  {
+    rule: "unicorn/no-process-exit",
+    issue: "#6444（A 批六：21 处改 exitCode / return；4 处「必须当场退出」留台账禁用）",
+  },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。
