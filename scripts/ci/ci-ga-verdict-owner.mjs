@@ -22,6 +22,11 @@ import { cnbJson } from "../ship/ship-exec.mjs";
 import { executorAbsent } from "./ci-ga-verdict-executor.mjs";
 import { field, isRecord } from "./ci-ga-verdict-ids.mjs";
 
+/** 自报行**出现过**的判据（不含值校验：`sha=` 那一位非法也算出现过 —— 那是「认不下的
+ * 成因在判据这一侧」的现场，ISSUE #6494）。与 `selfReportedOf()` 的取值正则分开住，
+ * 因为两者回答的不是同一个问题。 */
+const CALLBACK_SELF_MARK = /\[ga-verdict\] callback (?:self )?sha=/;
+
 /** 回调流水线里那一格的名字（`.cnb.yml` 的 `GA 结论判定`）。 */
 export const CALLBACK_STAGE_NAME = "GA 结论判定";
 
@@ -230,18 +235,28 @@ export function carriesCallbackScript(text) {
  * @param {{json?: unknown} | null} res 那一格的读数（`get-build-stage` 的应答；
  *   认的是 `json.data.content` 这一条，所以只声明这一条就够 —— 用例不必造出
  *   完整的 `ExecResult`）
- * @returns {{pr: string, sha: string, text: string, hasScript: boolean}} 自报的身份（认不出时
- *   两枚都是空串）+ 这一格**已剥色**的日志正文（读不到 `content` 时为空串；只供读数，
- *   不参与判定）+ 这一格**出现过那段 sh 的调用字样**没有（{@link carriesCallbackScript}，
- *   是「读错了格」与「那一笔没跑到判定格」的见面礼，见 ISSUE #6488）
+ * @returns {{pr: string, sha: string, text: string, hasScript: boolean, hit: boolean}}
+ *   自报的身份（认不出时两枚都是空串）+ 这一格**已剥色**的日志正文（读不到 `content` 时
+ *   为空串；只供读数，不参与判定）+ 这一格**出现过那段 sh 的调用字样**没有
+ *   （{@link carriesCallbackScript}，是「读错了格」与「那一笔没跑到判定格」的见面礼，
+ *   见 ISSUE #6488）+ 这一格**出现过自报行**没有（`hit`：与「认没认下」是两个问题，
+ *   见 ISSUE #6494）
  */
 export function identityFromStage(res) {
   const content = res ? field(field(res.json, "data"), "content") : null;
   if (!Array.isArray(content)) {
-    return { pr: "", sha: "", text: "", hasScript: false };
+    return { pr: "", sha: "", text: "", hasScript: false, hit: false };
   }
   const text = content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n");
-  return { ...selfReportedOf(text), text, hasScript: carriesCallbackScript(text) };
+  /* `hit` 是「这一格的正文里**出现过**自报行」这一件事的**原始**读数（ISSUE #6494）：
+   * 与「认没认下」（`selfReportedOf` 那两个捕获组）分开 —— 现场两种成因（真没有 /
+   * 有、只是判据没认下）下一步完全不同，而旧读数把它们念成同一句。 */
+  return {
+    ...selfReportedOf(text),
+    text,
+    hasScript: carriesCallbackScript(text),
+    hit: CALLBACK_SELF_MARK.test(text),
+  };
 }
 
 /**
@@ -267,7 +282,7 @@ export function identityFromStage(res) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
- * @param {{probe?: (reading: {lines: number, ok: boolean, stageId: string}) => void}} [out]
+ * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -298,7 +313,7 @@ export function identityFromStage(res) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
- * @param {{probe?: (reading: {lines: number, ok: boolean, stageId: string}) => void}} [out]
+ * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -363,7 +378,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      *
      * @param {string} stageId 格 id
      * @returns {{stageId: string, lines: number, ok: boolean,
-     *   read: {pr: string, sha: string, text: string, hasScript: boolean},
+     *   read: {pr: string, sha: string, text: string, hasScript: boolean, hit: boolean},
      *   res: ReturnType<typeof cnbJson>}}
      *   那一格的读数与认法结果（`read.text` 是**实际读到的正文**，ISSUE #6487；`res` 是原始
      *   应答，判「读权 403 vs 平台回了个别的」要用）
@@ -424,7 +439,17 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 写进日志，归属判决仍走返回值那一条链。 */
     /* 契约只有三枚（`stageId` / `ok` / `lines`）：调用方念的是**平台答回来的格 id**，
      * 「第几格」那一枚没有读者（ISSUE #6488 已把它换掉）。 */
-    out.probe?.({ lines: picked.lines, ok: picked.ok, stageId: picked.stageId });
+    /* `hit` 是「这一格里**有没有**自报行」的读数（ISSUE #6494）：`(no-line)` 那一档
+     * 话术此前只能念「里面没有那一行」—— 而它其实有两种成因（真没有 / 有、只是判据
+     * 没认下），分不开是因为读数里没带上「命中没命中」。这里是**原始**命中：按
+     * `[ga-verdict] callback` 那一段的出现与否判，不经过 `selfReportedOf()`（那一份
+     * 才是「认下没认下」的判据，两者打架时读者要看得见）。 */
+    out.probe?.({
+      hit: picked.read.hit,
+      lines: picked.lines,
+      ok: picked.ok,
+      stageId: picked.stageId,
+    });
     if (picked.read.pr !== "" && picked.read.sha !== "") {
       /* `identity` 只装两枚身份读数（契约与 `identityOfCallbackLog` 的老出口逐字对齐）：
        * 正文另开一格 `text`，别混进那个对象 —— 否则每个既有调用方都凭空多一个字段。 */

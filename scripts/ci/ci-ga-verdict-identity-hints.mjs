@@ -65,7 +65,10 @@ export function missReasonOf(mark = "") {
  *
  * @param {{pr: string, sha: string}} identity 自报的身份（认不出时两枚空串）
  * @param {string} mark 这条路走到了哪一步（`(read)` / `(no-content)` / …）
- * @param {string} [shape] 那一格的行数读数（`stage-0 · 89 行`，格名是平台答回来的那一个）
+ * @param {string} [shape] 那一格的读数（`stage-0 · 89 行 · 自报行 命中`／`· 自报行 未见`），
+ *   见 {@link shapeOf}：**格名 / 行数 / 自报行命中与否**是同一件事的三半，拆两行念时
+ *   读的人得先自己对齐才知道它们打不打架（ISSUE #6494 现场：一行说「没读到 content」、
+ *   另一行说「里面没有那一行」，而同一次读其实回得来 89 行）
  * @returns {string} 一行读数正文（不含 `[ga-readout]` 前缀）
  */
 export function identityLine(identity, mark = "", shape = "") {
@@ -76,6 +79,34 @@ export function identityLine(identity, mark = "", shape = "") {
       ? `pr=${pr || "(未标)"} · sha=${sha.slice(0, 8) || "(未标)"}`
       : `没认出来（${missReasonOf(mark)}）`;
   return `${read}${shape === "" ? "" : ` · ${shape}`}`;
+}
+
+/**
+ * 那一格**这一次读到了什么**：格名 / 有没有正文 / 几行 / 自报行命中没命中（ISSUE #6494）。
+ *
+ * 现场（PR #6487 · `cnb-294-1k9gdda6d`）这一格的两行读数是分开念的：
+ *
+ *   [ga-readout] 自报身份：build cnb-294-… ⇒ 没认出来（那几格日志里没有 `callback …` 这一行）· 第二格 · 没读到 content
+ *
+ * 两句话**同时成立就是自相矛盾** —— 自报行在不在，只有「读到没读到正文」与「那一行
+ * 命中没命中」摆在一起才读得出来。所以合成一枚：
+ *
+ *   · `ok=false` ⇒ `没读到 content`（此时**不**说「里面没有那一行」）；
+ *   · `ok=true`  ⇒ `<n> 行 · 自报行 命中`／`· 自报行 未见`（`lines` 与 `hit` 一起念）。
+ *
+ * 只喂话术、不参与判决（认不出仍是 `2`，fail-closed 拦合）。
+ *
+ * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean}} one 那一格的读数
+ * @returns {string} 一行人读读数（格名缺席时也照念其余两半，不吞掉）
+ */
+export function shapeOf(one = {}) {
+  const stage = String(one.stageId ?? "") || "(未标)";
+  if (one.ok !== true) {
+    return `${stage} · 没读到 content`;
+  }
+  /* 有正文才谈「那一行在不在」：`hit` 缺省按「未见」念 —— 那是保守的一侧，
+   * 与 `(no-line)` 这一档本身的含义一致（认不出就是没命中）。 */
+  return `${stage} · ${Number(one.lines ?? 0)} 行 · 自报行 ${one.hit === true ? "命中" : "未见"}`;
 }
 
 /**

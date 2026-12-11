@@ -38,6 +38,7 @@ import {
   identityMarkLines,
   identityNotRecognizedLines,
   missReasonOf,
+  shapeOf,
   unrecognizedTerminalLines,
   readCallbackOwners,
   readOneCallbackBuild,
@@ -59,7 +60,9 @@ import {
   IDENTITY_NO_CONTENT,
   IDENTITY_NO_LINE,
   IDENTITY_READ,
+  identityFromStage,
 } from "../scripts/ci/ci-ga-verdict-owner.mjs";
+import { executorVersionOf } from "../scripts/ci/ci-ga-verdict-executor.mjs";
 /* `callbackSnOf` 住在探针那一份（它与 `readOneCallbackBuild` / `callbackBuildDenied`
  * 同一族：都是「按一笔问出来」的读数；`status` 那边只是原样再导出，这里直接取实现）。 */
 import { callbackSnOf } from "../scripts/ci/ci-ga-verdict-probe.mjs";
@@ -69,7 +72,7 @@ import {
   renderDispatchEvidence,
 } from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
-import { finishHints } from "../scripts/ci/ci-ga-verdict-verdict.mjs";
+import { finishHints, stopDecision } from "../scripts/ci/ci-ga-verdict-verdict.mjs";
 
 const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`;
 const OWN = "cnb/pull_request/pipeline-1(质量门禁)";
@@ -3837,5 +3840,162 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
     const machine = lines.filter((line) => line.trimStart().startsWith("{"));
     expect(machine).toHaveLength(1);
     expect(JSON.parse(machine[0] ?? "{}")).toMatchObject({ code: 0, present: true });
+  });
+});
+
+/**
+ * 收工口那一组读数（ISSUE #6491 / #6494 / #6496）。
+ *
+ * 这三张单改的都是**读数**，判据一个没动：认不出仍是 `2`（fail-closed 拦合）。所以这
+ * 一组验的是「读数说得对不对」，不是「判决变没变」—— 每一条都同时钉住退码。
+ */
+describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
+  const MERGE_SHA = "765a0613aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const okRow = (over: Record<string, unknown> = {}) => ({
+    context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+    description: "success [1m]",
+    state: "success",
+    target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-4lm-1k9b0sjh2#001",
+    updated_at: "2026-12-08T14:52:23Z",
+    ...over,
+  });
+  const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
+    Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
+
+  it("shapeOf：没读到正文时**不说**「里面没有那一行」（ISSUE #6494）", () => {
+    /* 现场那两行读数的自相矛盾就出在这里：`没读到 content` 与「里面没有这一行」
+     * 同时成立。没读到正文时只有「没读到」这一件事说得出口。 */
+    expect(shapeOf({ lines: 0, ok: false, stageId: "stage-0" })).toBe("stage-0 · 没读到 content");
+    expect(shapeOf({ ok: false })).not.toContain("自报行");
+  });
+
+  it("shapeOf：读到正文 ⇒ 行数与自报行命中与否一起念（ISSUE #6494）", () => {
+    expect(shapeOf({ hit: true, lines: 89, ok: true, stageId: "stage-0" })).toBe(
+      "stage-0 · 89 行 · 自报行 命中",
+    );
+    /* `hit` 缺省按「未见」念：那是保守的一侧，与 `(no-line)` 的含义一致。 */
+    expect(shapeOf({ lines: 12, ok: true, stageId: "prepare" })).toBe(
+      "prepare · 12 行 · 自报行 未见",
+    );
+    /* 格名读不到也照念其余两半（不吞掉读数）。 */
+    expect(shapeOf({ hit: true, lines: 3, ok: true })).toContain("(未标) · 3 行");
+  });
+
+  it("identityFromStage 的 hit 与「认没认下」分开（ISSUE #6494）", () => {
+    /* 自报行在、值不合法 ⇒ hit 为真而身份仍认不出（成因在判据这一侧）。 */
+    const bad = identityFromStage({
+      json: { data: { content: ["[ga-verdict] callback self sha=zzz pr="] } },
+    });
+    expect(bad.hit).toBe(true);
+    expect(bad.pr).toBe("");
+    /* 自报行不在 ⇒ hit 为假（那一格真没有这一行）。 */
+    const none = identityFromStage({
+      json: { data: { content: ["[ga-verdict] callback conclusion=success"] } },
+    });
+    expect(none.hit).toBe(false);
+  });
+
+  it("骨架那一档补执行者版本，退码不变（ISSUE #6494 / #6493）", async () => {
+    const lines: string[] = [];
+    const code = await main({
+      argv: ["--pr", "6493", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({ data: [okRow()] }),
+      /* 日志那一格只回骨架（有 `data`、没有 `content`）—— 线上那一形。 */
+      run: (_cmd: string, args: string[]) => {
+        if (args.includes("--version")) {
+          return { error: null, status: 0, stderr: "", stdout: "1.24.0\n" };
+        }
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { status: "running" } }),
+        };
+      },
+      log: (line) => lines.push(line),
+    });
+    /* 判据一个字没松：归属认不出时绿照样是绿，只是读数把执行者版本摆出来。 */
+    expect(code).toBe(0);
+    expect(lines.join("\n")).toContain("执行者：cnb 1.24.0");
+  });
+
+  it("版本读不到时给空串，不编一个（ISSUE #6494）", () => {
+    expect(executorVersionOf(() => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }))).toBe(
+      "",
+    );
+  });
+
+  it("终态 + 全 403 + 认不出归属 ⇒ 一眼收工，退码仍 2（ISSUE #6496）", () => {
+    /* 救它的是 `unverifiedUnreachable`（`unverified` + `denied`），不是那条够不到的
+     * `terminalUnreachable` —— 两支条件同形，读者别把它记成后者的功劳。 */
+    const decision = stopDecision({
+      at: 0,
+      code: 2,
+      deadline: 10_000,
+      status: {
+        absent: false,
+        denied: true,
+        others: [],
+        present: true,
+        terminal: true,
+        unverified: true,
+      },
+    });
+    expect(decision.stop).toBe(true);
+    expect(decision.codeWithOwner).toBe(2);
+  });
+
+  it("归属表非空（认出了别的笔）⇒ 同样收工（ISSUE #6496）", () => {
+    const decision = stopDecision({
+      at: 0,
+      code: 2,
+      deadline: 10_000,
+      status: {
+        absent: false,
+        denied: true,
+        others: [],
+        present: true,
+        terminal: true,
+        unverified: false,
+      },
+    });
+    expect(decision.stop).toBe(true);
+    expect(decision.codeWithOwner).toBe(2);
+  });
+
+  it("预算没到、判据也没接上 ⇒ 继续等（ISSUE #6496）", () => {
+    const decision = stopDecision({
+      at: 0,
+      code: 2,
+      deadline: 10_000,
+      status: {
+        absent: false,
+        denied: true,
+        others: [],
+        present: false,
+        terminal: false,
+        unverified: false,
+      },
+    });
+    expect(decision.stop).toBe(false);
+  });
+});
+
+describe("回读格本体的 max-lines 余量（ISSUE #6491）", () => {
+  it("留在 400 行口径以下，且话术搬去了同族模块", () => {
+    const source = readFileSync(
+      new URL("../scripts/ci/ci-ga-verdict-readout.mjs", import.meta.url),
+      "utf8",
+    );
+    const counted = source.split("\n").filter((line) => {
+      const one = line.trim();
+      return one !== "" && !one.startsWith("//") && !one.startsWith("*") && !one.startsWith("/*");
+    }).length;
+    /* `skipBlankLines` + `skipComments` 的粗口径（实测 381 行）：真判据仍是 oxlint 的
+     * `max-lines`（400），这条只是不让它再一次贴到 402 那种位置上。 */
+    expect(counted).toBeLessThan(392);
+    expect(source).toContain("finishAndExit");
+    expect(source).toContain("stopDecision");
   });
 });
