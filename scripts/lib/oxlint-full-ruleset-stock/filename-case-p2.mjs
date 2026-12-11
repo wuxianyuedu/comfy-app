@@ -110,6 +110,7 @@ export const stock = {
   "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 1,
   "src/components/studio/workflow-library/WorkflowListEmptyState.tsx": 1,
+  "src/components/studio/workflow-library/WorkflowListHeader.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowListHeader.tsx": 1,
   "src/components/studio/workflow-library/WorkflowListItem.tsx": 1,
   "src/components/studio/workflow-library/WorkflowListStates.tsx": 1,
