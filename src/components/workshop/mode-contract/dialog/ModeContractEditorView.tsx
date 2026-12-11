@@ -50,7 +50,7 @@ function LabelWithId({ label, id }: { id: string; label: string }) {
   return (
     <>
       {label}
-      <span className="text-muted-foreground/60 text-2xs ml-1 font-mono">{id}</span>
+      <span className="text-ink-muted/60 text-2xs ml-1 font-mono">{id}</span>
     </>
   );
 }
@@ -124,7 +124,7 @@ export function ModeContractEditorView({
               usageError={usageError}
             />
           ) : (
-            <p className="text-muted-foreground pt-2 text-sm">
+            <p className="text-ink-soft pt-2 text-sm">
               从左侧选一条模式，配置它对外有哪些统一输入。
             </p>
           )}
@@ -176,7 +176,7 @@ function ModeContractDraftPanel({
         ? "text-warning-strong"
         : controller.saved
           ? "text-success-strong"
-          : "text-muted-foreground"
+          : "text-ink-muted"
       : "text-danger-strong";
   const [selectedInputs, setSelectedInputs] = useState<Array<ModeContract["inputs"][number]>>([]);
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
@@ -195,9 +195,7 @@ function ModeContractDraftPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-ink-bright text-base font-semibold">
               {contractModeLabel(draft.mode)} 的统一对外参数
-              <span className="text-muted-foreground/70 text-2xs ml-1.5 font-mono">
-                {draft.mode}
-              </span>
+              <span className="text-ink-muted/70 text-2xs ml-1.5 font-mono">{draft.mode}</span>
             </h2>
             <Badge size="pill-md" tone={customized ? "warning" : "success"}>
               {customized ? "已改" : "默认"}
@@ -251,9 +249,9 @@ function ModeContractDraftPanel({
           {/* 口径说明：回答「这套规则怎么理解」，不是「这一步填什么」——
               因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
           <Disclosure
-            className="text-muted-foreground hover:text-ink text-xs"
+            className="text-ink-muted hover:text-ink text-xs"
             marker="chevron"
-            panelClassName="text-muted-foreground mt-2 flex flex-col gap-2 text-xs"
+            panelClassName="text-ink-muted mt-2 flex flex-col gap-2 text-xs"
             trigger={<>口径说明（必备口、尺寸的两类写法）</>}
           >
             <p>
@@ -476,7 +474,7 @@ function ContractInputRow({
             </span>
             <LabelWithId id={input} label={label} />
             {kind && (
-              <span className="text-muted-foreground bg-subtle border-border-strong text-2xs ml-2 rounded border px-1.5 py-0.5">
+              <span className="text-ink-muted bg-subtle border-border-strong text-2xs ml-2 rounded border px-1.5 py-0.5">
                 {customInputKindLabel(kind)}
               </span>
             )}
@@ -516,7 +514,7 @@ function ContractInputRow({
         <span className="flex items-center gap-0.5">
           <Button
             aria-label={`上移 ${label}`}
-            className="text-muted-foreground/70 hover:text-ink disabled:opacity-25"
+            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
             disabled={index === 0}
             onClick={() => {
               controller.moveInput(input, -1);
@@ -528,7 +526,7 @@ function ContractInputRow({
           </Button>
           <Button
             aria-label={`下移 ${label}`}
-            className="text-muted-foreground/70 hover:text-ink disabled:opacity-25"
+            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
             disabled={index === draft.inputs.length - 1}
             onClick={() => {
               controller.moveInput(input, 1);
@@ -551,7 +549,7 @@ function ContractInputRow({
         >
           <Button
             aria-label={`移除 ${label}`}
-            className="text-muted-foreground/60 hover:text-danger-strong disabled:opacity-25"
+            className="text-ink-muted/60 hover:text-danger-strong disabled:opacity-25"
             disabled={draft.inputs.length <= 1}
             onClick={() => {
               controller.removeInput(input);
