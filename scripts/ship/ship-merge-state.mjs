@@ -184,6 +184,25 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, file.stdoutBytes ?? Buffer.from(file.stdout, "utf8"));
   }
+  /* 合并态相对基线**改动过的其它文件**也要覆盖进来（ISSUE #6511 暴露的盲区）：
+   * 只覆盖账本，会让「本次 PR 给门禁源码加了新常量并入了账」这种改动，在快照里退化成
+   * 「基线的源码（没有该常量）+ 合并后的账（有该条目）」——判据据此报「账里定位不到源码」，
+   * 是假红。以「基线 ↔ 合并树」的差异文件为准叠加，判的才是真合并态。账本仍走上面那条
+   * 「取不到即无结论」的硬语义；这里对差异文件宽松：合并树里没有 = 本次删了它 → 从快照移除。 */
+  const diff = run("git", ["diff", "--name-only", baseRef, tree], { encoding: "utf8" });
+  if (diff.status === 0) {
+    for (const raw of (diff.stdout || "").split(/\r?\n/).filter(Boolean)) {
+      const rel = raw.split("\\").join("/");
+      const file = run("git", ["cat-file", "blob", `${tree}:${rel}`], { encoding: "buffer" });
+      const target = path.join(dir, rel);
+      if (file.status !== 0) {
+        rmSync(target, { force: true });
+        continue;
+      }
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, file.stdoutBytes ?? Buffer.from(file.stdout, "utf8"));
+    }
+  }
   /* 快照目录**自己就是一个 git 仓库**（ISSUE #6069）。
    *
    * 为什么需要它：`check-ts-nocheck-ledger` / `check-gate-thresholds` 要回答
