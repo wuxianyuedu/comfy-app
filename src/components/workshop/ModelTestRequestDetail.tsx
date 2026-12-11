@@ -109,7 +109,7 @@ export function RequestDetailSection(props: {
         </div>
       )}
       <div className="flex items-center gap-1.5">
-        <span className="text-muted-foreground text-2xs">响应摘要</span>
+        <span className="text-ink-muted text-2xs">响应摘要</span>
         <SelectChip
           onClick={() => {
             onExcerptPretty(true);
@@ -150,22 +150,20 @@ export function RequestDetailSection(props: {
             ) : variant === "request" ? (
               /* 实际请求行（ISSUE #3995）：生成前「未发送」，点生成后翻成
                   「已发送」—— 行保留（#4080 评论 13）。 */
-              <span className="bg-elevated text-muted-foreground text-2xs rounded-full px-2 py-0.5 tabular-nums">
+              <span className="bg-elevated text-ink-muted text-2xs rounded-full px-2 py-0.5 tabular-nums">
                 {sent ? "已发送" : "未发送"}
               </span>
             ) : (
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-2xs tabular-nums",
-                  row.ok
-                    ? "bg-elevated text-muted-foreground"
-                    : "bg-destructive/10 text-destructive",
+                  row.ok ? "bg-elevated text-ink-muted" : "bg-destructive/10 text-destructive",
                 )}
               >
                 {row.status === null ? "网络失败" : `HTTP ${String(row.status)}`}
               </span>
             )}
-            <span className="text-muted-foreground text-2xs">
+            <span className="text-ink-muted text-2xs">
               {row.phase === "relay"
                 ? "本地提交"
                 : row.phase === "local-task"
@@ -179,7 +177,7 @@ export function RequestDetailSection(props: {
                         : "视频轮询"}
             </span>
             {row.durationMs !== null && (
-              <span className="text-muted-foreground text-2xs tabular-nums">
+              <span className="text-ink-muted text-2xs tabular-nums">
                 {String(row.durationMs)}ms
               </span>
             )}
@@ -192,7 +190,7 @@ export function RequestDetailSection(props: {
           </pre>
           {formattedRows[i]?.excerptText !== null &&
             formattedRows[i]?.excerptText !== undefined && (
-              <pre className="text-muted-foreground border-border/60 text-2xs overflow-x-auto border-t px-3 py-2 font-mono break-all whitespace-pre-wrap">
+              <pre className="text-ink-soft border-border/60 text-2xs overflow-x-auto border-t px-3 py-2 font-mono break-all whitespace-pre-wrap">
                 {formattedRows[i]?.excerptText}
               </pre>
             )}
@@ -202,7 +200,7 @@ export function RequestDetailSection(props: {
           「比例 + 分辨率」按本机尺寸表换算出的等价写法（适配器映射了
           哪个就下发哪个）—— 在这里讲清楚，不让人猜。 */}
       {variant === "request" && !sent && (
-        <p className="text-muted-foreground text-2xs">
+        <p className="text-ink-soft text-2xs">
           megapixels / multiple 由所选「比例 + 分辨率」按本机尺寸表换算得出 （与 resolution
           同口的等价写法），随请求一并下发；适配器映射了哪个 就下发哪个。
         </p>

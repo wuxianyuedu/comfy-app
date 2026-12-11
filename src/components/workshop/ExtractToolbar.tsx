@@ -178,7 +178,7 @@ export function ExtractToolbar({
       <div className="mb-2">
         <span className="text-primary-strong flex items-center text-xs font-medium">{title}</span>
         {description !== undefined && description !== "" && (
-          <p className="text-muted-foreground text-2xs mt-1 leading-relaxed">{description}</p>
+          <p className="text-ink-muted text-2xs mt-1 leading-relaxed">{description}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export function ExtractToolbar({
           marker="caret"
           trigger="提取过程"
         >
-          <pre className="text-muted-foreground text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
+          <pre className="text-ink-muted text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
             {progressText}
           </pre>
         </Disclosure>
@@ -246,7 +246,7 @@ export function ExtractToolbar({
         </p>
       )}
       {extractDisabled && !busy && (errorText === undefined || errorText === "") && (
-        <p className="text-muted-foreground text-2xs mt-2">
+        <p className="text-ink-soft text-2xs mt-2">
           {extractDisabledReason ?? "从剧本提取暂不可用"}
         </p>
       )}
@@ -274,10 +274,10 @@ export function ExtractToolbar({
                       >
                         {logBadgeLabel(entry.kind)}
                       </span>
-                      <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate leading-relaxed">
+                      <TruncatedText className="text-ink-muted text-2xs min-w-0 flex-1 truncate leading-relaxed">
                         {entry.summary}
                       </TruncatedText>
-                      <span className="text-muted-foreground/60 text-3xs shrink-0">{clock}</span>
+                      <span className="text-ink-muted/60 text-3xs shrink-0">{clock}</span>
                     </div>
                     {entry.detail !== undefined && entry.detail !== "" && (
                       <pre className="bg-bg/70 text-ink-subtle text-2xs mt-1.5 max-h-32 overflow-y-auto rounded px-2 py-1.5 leading-relaxed break-all whitespace-pre-wrap">
@@ -290,7 +290,7 @@ export function ExtractToolbar({
             </Disclosure>
             {logStage && (
               <Button
-                className="text-muted-foreground hover:text-primary-strong text-2xs shrink-0 px-1 font-normal"
+                className="text-ink-muted hover:text-primary-strong text-2xs shrink-0 px-1 font-normal"
                 onClick={() => {
                   loadHistory();
                 }}
@@ -303,7 +303,7 @@ export function ExtractToolbar({
           </div>
           {logStage && historyOpen && (
             <div className="border-border/60 mt-2 border-t pt-2">
-              <p className="text-muted-foreground text-3xs">
+              <p className="text-ink-muted text-3xs">
                 历史日志（含此前会话，保存在 log/workshop/）
               </p>
               {historyFailed ? (
@@ -320,12 +320,12 @@ export function ExtractToolbar({
                   </Button>
                 </div>
               ) : history === null ? (
-                <p className="text-muted-foreground text-2xs flex items-center gap-1.5">
+                <p className="text-ink-muted text-2xs flex items-center gap-1.5">
                   <Spinner className="size-3" />
                   历史日志加载中…
                 </p>
               ) : history.length === 0 ? (
-                <p className="text-muted-foreground text-2xs">还没有落盘的历史日志。</p>
+                <p className="text-ink-muted text-2xs">还没有落盘的历史日志。</p>
               ) : (
                 <ul className="mt-1.5 flex max-h-48 flex-col gap-1.5 overflow-y-auto">
                   {historyRows.map(({ entry, clock }, i) => (
@@ -334,10 +334,10 @@ export function ExtractToolbar({
                         <span className="bg-primary-soft text-primary-strong text-3xs rounded px-1.5 py-0.5 font-medium">
                           {entry.kind}
                         </span>
-                        <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate leading-relaxed">
+                        <TruncatedText className="text-ink-muted text-2xs min-w-0 flex-1 truncate leading-relaxed">
                           {entry.summary}
                         </TruncatedText>
-                        <span className="text-muted-foreground/60 text-3xs shrink-0">{clock}</span>
+                        <span className="text-ink-muted/60 text-3xs shrink-0">{clock}</span>
                       </div>
                       {entry.detail !== undefined && entry.detail !== "" && (
                         <pre className="bg-bg/70 text-ink-subtle text-2xs mt-1.5 max-h-32 overflow-y-auto rounded px-2 py-1.5 leading-relaxed break-all whitespace-pre-wrap">

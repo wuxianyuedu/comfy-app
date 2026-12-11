@@ -35,7 +35,7 @@ export function SectionCard({
         <span className="text-primary-strong [&_svg]:size-4">{icon}</span>
         <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
         {hint !== undefined && hint !== "" && (
-          <span className="text-2xs text-muted-foreground ml-auto font-normal">{hint}</span>
+          <span className="text-2xs text-ink-muted ml-auto font-normal">{hint}</span>
         )}
         {actions !== undefined && (
           <span className={cn("flex items-center gap-2", hint === undefined && "ml-auto")}>

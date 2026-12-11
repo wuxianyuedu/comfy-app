@@ -43,7 +43,7 @@ export function ContentVersionPanel({ c, currentSnapshot, entityId, kind }: Prop
     <section aria-label="内容版本" className="border-border-subtle bg-subtle rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="u-title text-sm">内容版本</h4>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           {CONTENT_KIND_LABEL[kind]} · {entityId} · {stack.length} 版
         </span>
       </div>
@@ -80,10 +80,10 @@ export function ContentVersionPanel({ c, currentSnapshot, entityId, kind }: Prop
               className="border-border flex flex-wrap items-center gap-2 border-b py-1.5 text-xs"
               key={item.id}
             >
-              <span className="text-muted-foreground">v{item.version}</span>
+              <span className="text-ink-muted">v{item.version}</span>
               <span className="min-w-0 flex-1">{item.reason}</span>
               {item.branch !== undefined && (
-                <span className="text-muted-foreground">分支 {item.branch}</span>
+                <span className="text-ink-muted">分支 {item.branch}</span>
               )}
               <Button
                 className="h-auto rounded px-2 py-0.5 text-xs"
@@ -149,22 +149,22 @@ export function ContentVersionPanel({ c, currentSnapshot, entityId, kind }: Prop
 
       {selected !== undefined && diff !== null && (
         <div className="mt-3 text-xs">
-          <p className="text-muted-foreground">
+          <p className="text-ink-soft">
             对比 v{selected.version} → 当前：新增 {diff.added.length} · 改动 {diff.changed.length} ·
             删除 {diff.removed.length}
           </p>
           {hasDiff(diff) ? (
             <ul className="mt-1 flex flex-col gap-0.5">
               {[...diff.changed, ...diff.added, ...diff.removed].slice(0, 12).map((key) => (
-                <li className="text-muted-foreground font-mono" key={key}>
+                <li className="text-ink-muted font-mono" key={key}>
                   {key}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">两版内容一致。</p>
+            <p className="text-ink-muted">两版内容一致。</p>
           )}
-          <p className="text-muted-foreground mt-1">
+          <p className="text-ink-soft mt-1">
             选中版本快照可用「回滚」恢复为一条新版本，原版本不动。
           </p>
         </div>
