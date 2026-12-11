@@ -346,9 +346,15 @@ async function shutdown(): Promise<void> {
   console.log(`${TAG} 正在退出（回收在跑的命令）…`);
   await runner.cancel();
   server.close(() => {
+    /* 台账禁用（`no-process-exit`，ISSUE #6444）：工具台是**常驻服务**，`close` 回调
+     * 之后仍可能挂着 keep-alive 连接 / 在跑的子命令；`process.exitCode = 0` 只是等事件
+     * 循环排空，而这里等的正是「排不空」的那一天（那才是下面那个 3s 兜底的理由）。 */
+    // oxlint-disable-next-line unicorn/no-process-exit -- 常驻服务关闭后必须当场退（见上）
     process.exit(0);
   });
   setTimeout(() => {
+    /* 同上：`close` 卡住（挂着请求）时靠这一跳强制退出。 */
+    // oxlint-disable-next-line unicorn/no-process-exit -- close 卡住时的兜底（见上）
     process.exit(0);
   }, 3000).unref();
 }

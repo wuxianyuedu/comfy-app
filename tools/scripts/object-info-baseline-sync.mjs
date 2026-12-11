@@ -159,18 +159,25 @@ if (conflicts.length > 0) {
 }
 if (dry) {
   console.log("--dry：未写文件");
-  process.exit(0);
+} else {
+  /* 写盘那一半放在 `else` 里而不是「`process.exit(0)` 之后」：后者会截断尚未 flush 的
+   * stdout（`no-process-exit`），而这里没有「必须立刻掐断」的理由。 */
+  const version = await probeVersion();
+  const out = {
+    meta: {
+      comfyuiVersion: version,
+      generatedAt: Date.now(),
+    },
+    classes: merged,
+  };
+  await mkdir(path.dirname(BASELINE), { recursive: true });
+  await writeFile(
+    BASELINE,
+    `${JSON.stringify(out, null, 2)}
+`,
+    "utf8",
+  );
+  console.log(
+    `已写入 ${path.relative(REPO_ROOT, BASELINE)}（播种版本 ${version ?? "未知"}，提交进仓库即可让全员开箱即得）`,
+  );
 }
-const version = await probeVersion();
-const out = {
-  meta: {
-    comfyuiVersion: version,
-    generatedAt: Date.now(),
-  },
-  classes: merged,
-};
-await mkdir(path.dirname(BASELINE), { recursive: true });
-await writeFile(BASELINE, `${JSON.stringify(out, null, 2)}\n`, "utf8");
-console.log(
-  `已写入 ${path.relative(REPO_ROOT, BASELINE)}（播种版本 ${version ?? "未知"}，提交进仓库即可让全员开箱即得）`,
-);
