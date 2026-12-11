@@ -72,13 +72,20 @@ export function WorkflowListHeader({
           </Button>
         )}
       </div>
-      <div className="mt-2 flex flex-col gap-1">
+      {/* 两条落点徽标 + 批量选择收成一行（#6560）：此前竖排三行、每行都很短，中间与下方
+          大片留白。徽标并排、批量选择 ml-auto 顶到右侧；窄栏下 flex-wrap 自然回落。 */}
+      <div
+        className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
+        data-testid="workflow-header-meta-row"
+      >
         <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
         <StorageUsageLine id="workflow-library-db" usage={usage.database} />
+        {!empty && onToggleSelectionMode !== undefined && (
+          <span className="ml-auto">
+            <WorkflowBatchToggle onToggle={onToggleSelectionMode} selectionMode={selectionMode} />
+          </span>
+        )}
       </div>
-      {!empty && onToggleSelectionMode !== undefined && (
-        <WorkflowBatchToggle onToggle={onToggleSelectionMode} selectionMode={selectionMode} />
-      )}
     </div>
   );
 }
