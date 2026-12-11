@@ -166,12 +166,12 @@ export function stopDecision({ status, code, deadline, at }) {
  * @returns {boolean} true ⇒ 收工之前先补一次终态后的重读
  */
 export function terminalLookPending({ status, stop, at, done }) {
-  if (done || stop?.stop !== true) {
+  if (done || stop.stop !== true) {
     return false;
   }
   /* 终态那一枚取自 status 原样读数（`readCallbackStatus` 的输出面），不在这里重折 ——
    * `stopDecision()` 用的是同一枚（`status.terminal`）。 */
-  return status?.terminal === true && at?.pending === true;
+  return status.terminal === true && at.pending === true;
 }
 
 /**
