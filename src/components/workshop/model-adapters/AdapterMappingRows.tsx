@@ -30,7 +30,7 @@ export function FieldLabelRow({ label, id }: { id?: string; label: string }) {
     <span className="text-ink/80 text-xs font-medium">
       {label}
       {id !== undefined && id !== "" && (
-        <span className="text-muted-foreground/60 text-2xs ml-1 font-mono">{id}</span>
+        <span className="text-ink-muted/60 text-2xs ml-1 font-mono">{id}</span>
       )}
     </span>
   );
@@ -75,7 +75,7 @@ export function InputMappingRow({
           options={WORKSHOP_INPUT_TYPES.map((t) => t.type)}
           value={row.type}
         />
-        <span aria-hidden className="text-muted-foreground/50 shrink-0 text-xs">
+        <span aria-hidden className="text-ink-muted/50 shrink-0 text-xs">
           →
         </span>
         <input
@@ -92,7 +92,7 @@ export function InputMappingRow({
         />
         <Button
           aria-label={`删除第 ${index + 1} 行输入映射`}
-          className="text-muted-foreground/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
+          className="text-ink-muted/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
           onClick={onRemove}
           size="icon-sm"
           variant="ghost"
@@ -242,7 +242,7 @@ export function ConstantRow({
           <NativeSelectOption value="null">null</NativeSelectOption>
           <NativeSelectOption value="json">JSON</NativeSelectOption>
         </NativeSelect>
-        <span aria-hidden className="text-muted-foreground/50 shrink-0 text-xs">
+        <span aria-hidden className="text-ink-muted/50 shrink-0 text-xs">
           =
         </span>
         {kind === "boolean" ? (
@@ -259,7 +259,7 @@ export function ConstantRow({
             <NativeSelectOption value="false">false</NativeSelectOption>
           </NativeSelect>
         ) : kind === "null" ? (
-          <span className="text-muted-foreground min-w-0 flex-1 px-2 text-xs">null</span>
+          <span className="text-ink-muted min-w-0 flex-1 px-2 text-xs">null</span>
         ) : (
           <input
             aria-label={`${modeLabel(mode)} 第 ${index + 1} 行固定值的取值`}
@@ -273,7 +273,7 @@ export function ConstantRow({
         )}
         <Button
           aria-label={`删除第 ${index + 1} 行固定值`}
-          className="text-muted-foreground/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
+          className="text-ink-muted/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
           onClick={onRemove}
           size="icon-sm"
           variant="ghost"

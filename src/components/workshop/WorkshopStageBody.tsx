@@ -192,11 +192,11 @@ function ScriptStage({
             >
               <div className="border-border flex flex-wrap items-center gap-2 border-b px-5 py-3">
                 <h3 className="u-title">剧本内容</h3>
-                <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-0.5 tabular-nums">
+                <span className="text-ink-muted bg-subtle text-2xs rounded-full px-2.5 py-0.5 tabular-nums">
                   约 {scriptChars} 字
                 </span>
                 {scenes.length > 0 && (
-                  <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-0.5">
+                  <span className="text-ink-muted bg-subtle text-2xs rounded-full px-2.5 py-0.5">
                     场景 {scenes.length}
                   </span>
                 )}
@@ -237,7 +237,7 @@ function ScriptStage({
               <div className="mx-auto flex max-w-2xl flex-col gap-5">
                 <div>
                   <h3 className="u-title">新建剧本</h3>
-                  <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+                  <p className="text-ink-soft mt-1.5 text-xs leading-relaxed">
                     可直接编写 markdown 剧本，或导入本地 .md / .txt 文件 ——
                     也可以把文件直接拖到本页。 右侧「剧本工具」还能用一句话灵感生成完整剧本。
                   </p>
@@ -262,7 +262,7 @@ function ScriptStage({
                   <FilePicker {...scriptPicker.inputProps} />
                 </div>
                 {/* 三步流程：让空态直接回答「写完之后会怎样」，而不是一块空卡片。 */}
-                <ol className="text-muted-foreground text-2xs grid gap-2 leading-relaxed sm:grid-cols-3">
+                <ol className="text-ink-soft text-2xs grid gap-2 leading-relaxed sm:grid-cols-3">
                   <li className="border-border bg-bg/40 rounded-lg border px-3 py-2">
                     <span className="text-ink block font-medium">1 · 写剧本</span>
                     编写 / 导入完整剧本，自动解析场景。
@@ -777,7 +777,7 @@ export function WorkshopStageBody({ controller }: WorkshopStageBodyProps) {
         </>
       }
       step={
-        <span className="text-muted-foreground bg-subtle text-2xs shrink-0 rounded-full px-3 py-1">
+        <span className="text-ink-muted bg-subtle text-2xs shrink-0 rounded-full px-3 py-1">
           阶段 {stageIndex} / {STAGE_DEFS.length}
         </span>
       }
