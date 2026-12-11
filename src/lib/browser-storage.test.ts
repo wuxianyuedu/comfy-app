@@ -240,6 +240,9 @@ describe("readCookieItem（#6296）", () => {
 
   it("没存过 / 编码坏值 / 没有 document → null，不抛", () => {
     expect(readCookieItem("comfyapp:never-read")).toBeNull();
+    /* 测试夹具：要的就是**没经过编码器**的坏值 —— 走 `writeCookieItem` 会被
+     * `encodeURIComponent` 洗成合法串，这条用例就测不到解码兜底。 */
+    // oxlint-disable-next-line no-document-cookie -- 见上一行：坏值必须原样写进去
     document.cookie = "comfyapp:bad=%E0%A4%A; path=/";
     expect(readCookieItem("comfyapp:bad")).toBeNull();
 

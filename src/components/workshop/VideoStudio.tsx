@@ -92,7 +92,9 @@ function isReworkFailedShot(shot: Shot): boolean {
 }
 
 type ReworkDeps = {
-  generate: (shot: Shot) => Promise<GenerateClipResult | void>;
+  /** 返回 `undefined` 表示这一镜没有产物（失败 / 跳过）；**不用** `void` ——
+   *  `void` 只该出现在返回位置（`typescript/no-invalid-void-type`）。 */
+  generate: (shot: Shot) => Promise<GenerateClipResult | undefined>;
   onNotice: (message: string) => void;
   runBatch: (fn: () => Promise<void>) => Promise<void>;
   shots: Array<Shot>;

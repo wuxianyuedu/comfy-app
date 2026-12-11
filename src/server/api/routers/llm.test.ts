@@ -243,6 +243,7 @@ beforeEach(async () => {
 describe("configSave —— 写库之前的地址与枚举闸", () => {
   it("baseUrl 走非 http(s) 协议 → BAD_REQUEST，且一个字都不写库", async () => {
     const upsert = vi.spyOn(llmConfigRepository, "upsertSingleton");
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "http://", "not-a-url"]) {
       // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect(await codeOf(caller().configSave({ baseUrl: bad }))).toBe("BAD_REQUEST");
