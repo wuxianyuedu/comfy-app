@@ -1667,3 +1667,79 @@ describe("仓库卫生：迁移目录不许被测试夹具挪走（ISSUE #4616�
     expect(missing, `这些被跟踪的迁移文件在工作树里缺失：${missing.join("、")}`).toEqual([]);
   });
 });
+
+/* ── R5 收缩棘轮（ISSUE #6511）：900 是硬上限不是目标 —— 改动一个基线 > 推荐(500) 的 src 文件，
+ * 必须至少降一个台阶（朝推荐收敛）。基线取自 git 合并基线（沙箱无 origin ⇒ 回落 HEAD）；不碰不受限；
+ * 无基线（非 git 环境）⇒ 跳过、不误伤。 ── */
+describe("R5 收缩棘轮：改超限文件必须收缩（ISSUE #6511）", () => {
+  /** 写一个恰好 n 行的 .ts（每行一条普通注释，不触发其它规则）。 */
+  function writeSrcLines(rel: string, n: number) {
+    const abs = join(workdir, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    const body = Array.from({ length: n }, (_, i) => `// row ${i + 1}`).join("\n");
+    writeFileSync(abs, `${body}\n`);
+  }
+  function git(args: Array<string>) {
+    execFileSync("git", args, { cwd: workdir, stdio: "ignore" });
+  }
+  /** 把当前工作树作为基线提交（沙箱没有 origin ⇒ 判据的 resolveBaseRef 回落到 HEAD）。 */
+  function commitBase() {
+    git(["init", "-q"]);
+    git(["config", "user.email", "gate@example.com"]);
+    git(["config", "user.name", "gate"]);
+    git(["add", "-A"]);
+    git(["commit", "-q", "-m", "base"]);
+  }
+
+  it("基线 > 推荐、本次改大 → 阻断并点名文件", () => {
+    writeSrcLines("src/lib/comfyui/big.ts", 600);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/big.ts", 610);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toContain("R5 收缩棘轮");
+    expect(output).toContain("src/lib/comfyui/big.ts");
+  });
+
+  it("基线 > 推荐、本次降够一个台阶 → 放行", () => {
+    writeSrcLines("src/lib/comfyui/big.ts", 600);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/big.ts", 560);
+    const { code, output } = run();
+    expect(output).not.toContain("R5 收缩棘轮");
+    expect(code).toBe(0);
+  });
+
+  it("接近推荐：未降到 ≤ 推荐即拦（520→510，上限 500）", () => {
+    writeSrcLines("src/lib/comfyui/near.ts", 520);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/near.ts", 510);
+    expect(run().output).toContain("R5 收缩棘轮");
+  });
+
+  it("基线 ≤ 推荐：不受棘轮，可增长", () => {
+    writeSrcLines("src/lib/comfyui/small.ts", 400);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/small.ts", 480);
+    const { code, output } = run();
+    expect(output).not.toContain("R5 收缩棘轮");
+    expect(code).toBe(0);
+  });
+
+  it("不碰的超限文件：不受限（不是第二道尺寸闸）", () => {
+    writeSrcLines("src/lib/comfyui/untouched.ts", 600);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/other.ts", 10);
+    const { code, output } = run();
+    expect(output).not.toContain("R5 收缩棘轮");
+    expect(code).toBe(0);
+  });
+
+  it("非 git 环境（无基线）：棘轮跳过，硬闸仍在", () => {
+    writeSrcLines("src/lib/comfyui/huge.ts", 901);
+    const { code, output } = run();
+    expect(output).not.toContain("R5 收缩棘轮");
+    expect(output).toContain("R5 超限文件");
+    expect(code).toBe(1);
+  });
+});
