@@ -190,7 +190,9 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
       "utf8",
     );
     const ciSrc = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
-    const sent = [...shipSrc.matchAll(/env\.push\(`(GA_LOG_[A-Z_]+)=/gu)].map((m) => m[1]);
+    const sent = [...shipSrc.matchAll(/env\.push\(`(?<name>GA_LOG_[A-Z_]+)=/gu)].map(
+      (m) => m.groups?.name,
+    );
     expect(sent.length).toBeGreaterThan(0);
     const orphans = sent.filter((name) => !ciSrc.includes(`env.${name}`));
     expect(orphans).toEqual([]);
