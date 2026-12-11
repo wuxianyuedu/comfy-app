@@ -25,6 +25,7 @@ import {
   ON_DEMAND_EVENT,
   onDemandTriggerArgs,
   pickOnDemandTargetSha,
+  readOnDemandRunTitle,
   resolveOnDemandTargetSha,
   triggerOnDemandLogs,
 } from "../scripts/ship/ship-ga-logs-on-demand.mjs";
@@ -106,6 +107,64 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
     expect(args).toContain(`GA_LOG_PR_NUMBER=${String(PR)}`);
     expect(args).toContain("false");
     expect(args).not.toContain("--branch");
+  });
+
+  /* ISSUE #6497：run 列表上的可读性 —— 按需档过去恒是 `PR #manual · <sha>`，
+   * 一堆同形条目只有 sha，认不出「在修什么」。 */
+  it("argv 带上 run 标题那两段（GA_LOG_PR_LABEL / GA_LOG_PR_TITLE），空串不带", () => {
+    const want = "a".repeat(40);
+    const args = onDemandTriggerArgs(SLUG, PR, want, {
+      label: "PR #6513",
+      title: "fix(ci): 标题",
+    });
+    expect(args).toContain("GA_LOG_PR_LABEL=PR #6513");
+    expect(args).toContain("GA_LOG_PR_TITLE=fix(ci): 标题");
+    /* 取不到就不带（不是带一枚空值：那会让人以为派发侧填过它）。 */
+    const bare = onDemandTriggerArgs(SLUG, PR, want, { label: "", title: "" });
+    expect(bare.some((a) => a.startsWith("GA_LOG_PR_LABEL="))).toBe(false);
+    expect(bare.some((a) => a.startsWith("GA_LOG_PR_TITLE="))).toBe(false);
+  });
+
+  it("ship 侧从平台 PR 详情读 run 标题两段；标题归一成单行，取不到回空串", () => {
+    const { run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR, title: "fix(ci): 标题\n第二行" },
+    });
+    expect(readOnDemandRunTitle({ pr: PR, run, slug: SLUG })).toEqual({
+      label: `PR #${String(PR)}`,
+      title: "fix(ci): 标题 第二行",
+    });
+    /* 回读没跑起来 / 没有标题 ⇒ 两段都空串（不编标题）。 */
+    const empty = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR },
+    });
+    expect(readOnDemandRunTitle({ pr: PR, run: empty.run, slug: SLUG })).toEqual({
+      label: `PR #${String(PR)}`,
+      title: "",
+    });
+  });
+
+  it("真触发那一跳把两段带出去，dry-run 也念得出来（只读）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR, title: "fix(ci): 标题" },
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    const start = calls.find((c) => c.includes("start-build")) ?? "";
+    expect(start).toContain("GA_LOG_PR_LABEL=PR #");
+    expect(start).toContain("GA_LOG_PR_TITLE=fix(ci): 标题");
   });
 
   it("契约：事件名在 .cnb.yml 里真有一条同名的顶层流水线（不是凭空造的事件）", () => {

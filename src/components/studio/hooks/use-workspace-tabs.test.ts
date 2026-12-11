@@ -44,6 +44,7 @@ let latest: WorkspaceTabsController | null = null;
  *  名字取 PascalCase 是为了过 `react-hooks/rules-of-hooks`（函数名不以大写开头
  *  时它不认这是个组件）。它在 `.ts` 文件里，不受文件命名规则约束。 */
 function Probe() {
+  // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
   latest = useWorkspaceTabs();
   return null;
 }

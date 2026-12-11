@@ -102,6 +102,72 @@ describe("② 请求体：只带非空 inputs，复用 dispatchRequest", () => {
     ).not.toHaveProperty("merge_sha");
   });
 
+  /* ISSUE #6497：run 列表上的可读性。按需档没有 PR 号，过去 GA 那边恒渲染成
+   * `PR #manual · <sha>` —— 几十条同形条目只有 sha，认不出在修什么。 */
+  it("onDemandInputs 透传 run 标题那两段（pr_label / pr_title），空串不带", () => {
+    expect(
+      onDemandInputs({
+        headSha: "x",
+        pr: "3667",
+        prLabel: "PR #6513",
+        prTitle: "fix(ci): 回调落终态之后，那一眼要再读一次那一格",
+        runId: "",
+      }),
+    ).toEqual({
+      pr_label: "PR #6513",
+      pr_title: "fix(ci): 回调落终态之后，那一眼要再读一次那一格",
+      pr_number: "3667",
+      relay_scope: "all",
+    });
+    /* 取不到就不带 ⇒ GA 侧 `inputs.*` 是空串 ⇒ run 标题退回只念 sha（不编标题）。 */
+    expect(onDemandInputs({ headSha: "x", pr: "3667", runId: "" })).not.toHaveProperty("pr_label");
+    expect(onDemandInputs({ headSha: "x", pr: "3667", runId: "" })).not.toHaveProperty("pr_title");
+  });
+
+  it("resolveOnDemandContext 把 GA_LOG_PR_LABEL / GA_LOG_PR_TITLE 读成 prLabel / prTitle", () => {
+    const c = resolveOnDemandContext({
+      ...BASE_ENV,
+      GA_LOG_PR_LABEL: "PR #6513",
+      GA_LOG_PR_TITLE: "fix(ci): 标题",
+    });
+    expect(c.ok).toBe(true);
+    if (!c.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
+    expect(c.prLabel).toBe("PR #6513");
+    expect(c.prTitle).toBe("fix(ci): 标题");
+    /* 缺席就是空串（不是 undefined）—— 下游按空串判「不带这一枚」。 */
+    const bare = resolveOnDemandContext(BASE_ENV);
+    expect(bare.ok).toBe(true);
+    if (!bare.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
+    expect(bare.prLabel).toBe("");
+    expect(bare.prTitle).toBe("");
+  });
+
+  it("派发前念出「GA run 标题会叫什么」；两段都缺时明说只剩 sha（#6497）", async () => {
+    const withLabel = lines();
+    await main({
+      argv: [],
+      env: { ...BASE_ENV, GA_LOG_PR_LABEL: "PR #6513", GA_LOG_PR_TITLE: "fix(ci): 标题" },
+      fetchImpl: () => Promise.resolve(new Response(null, { status: 204 })),
+      log: withLabel.log,
+    });
+    expect(withLabel.out.join("\n")).toContain(
+      "[ga-logs-on-demand] GA run 标题：PR #6513 · fix(ci): 标题 · <sha>",
+    );
+
+    const bare = lines();
+    await main({
+      argv: [],
+      env: BASE_ENV,
+      fetchImpl: () => Promise.resolve(new Response(null, { status: 204 })),
+      log: bare.log,
+    });
+    expect(bare.out.join("\n")).toContain("只有 sha");
+  });
+
   it("resolveOnDemandContext 把 GA_LOG_MERGE_SHA 读成 mergeSha，与 headSha 分开", () => {
     const c = resolveOnDemandContext({
       ...BASE_ENV,

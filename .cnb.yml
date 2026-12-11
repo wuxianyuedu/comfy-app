@@ -1774,7 +1774,9 @@ master:
   # 与五个固定档刻意**不**共用 `--preset` 注册表：那五个是「跑哪套判据」，这一口
   # 是「把某条已跑完的 run 的日志搬过来」，两件事的前提与去重面都不同。
   # `GA_LOG_PR_NUMBER` 由触发者（`start-build --env`）注入；`GA_LOG_RUN_ID` 可选，
-  # 点名另一条已跑完的绿 run 时连判据都不必重跑。
+  # 点名另一条已跑完的绿 run 时连判据都不必重跑。`GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE`
+  # 同样随 `--env` 进来（ISSUE #6497）：它们只喂 GA 的 `run-name`，让 run 列表上那一行
+  # 念得出「在修什么」，而不是几十条 `PR #manual · <sha>`；缺席即退回只念 sha。
   api_trigger_ga_logs:
     - <<: *ga_dispatch
       name: GA 日志按需搬运（API 触发）

@@ -146,7 +146,7 @@
         "scripts/gates/check-gate-executors.cjs": 92
       },
       "section": "13.5.12",
-      "why": "这 12 行（80 → 92）是 `notGates` 两张表双向核对那一段新写的 JSDoc，由「判据执行者台账」（`scripts/gates/check-gate-executors.cjs`，`.githooks/pre-commit` 的 D 组步骤行；平台侧由复合档「重档静态判据」读同一份钩子注册表跑）敲到 —— 与 `executor` 那一栏逐字同源，不是另立一句承诺（ISSUE #5583）。"
+      "why": "这 12 行（80 → 92）是 `notGates` 两张表双向核对那一段新写的 JSDoc（前 11 行，ISSUE #5583），加上入口执行者判据区分「注释里写着的命令」与「真执行者」那一段新写的 `@type`（1 行，ISSUE #6499）—— 均由 `scripts/gates/check-gate-executors.cjs` 自己的读者收进 tsc 判决面，执行者是「判据执行者台账」（同文件，`.githooks/pre-commit` 的 D 组步骤行；平台侧由复合档「重档静态判据」读同一份钩子注册表跑）—— 与 `executor` 那一栏逐字同源，不是另立一句承诺。"
     }
   ]
 }
