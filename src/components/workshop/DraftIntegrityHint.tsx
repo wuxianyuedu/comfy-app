@@ -84,11 +84,11 @@ export function DraftIntegrityHint({ issues, onGoTo }: DraftIntegrityHintProps) 
         {shown.map((line) => (
           <li className="list-disc" key={line.label}>
             <span className="font-medium">{line.label}</span>
-            <span className="text-muted-foreground"> · {line.reasons.join("；")}</span>
+            <span className="text-ink-muted"> · {line.reasons.join("；")}</span>
           </li>
         ))}
         {hiddenCount > 0 && (
-          <li className="text-muted-foreground list-none">
+          <li className="text-ink-soft list-none">
             另有 {hiddenCount} 条同类问题，跳到对应阶段后可逐条查看
           </li>
         )}
