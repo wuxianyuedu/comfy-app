@@ -67,3 +67,39 @@ export function probeExecutorAbsent(exec) {
     return false;
   }
 }
+
+/**
+ * 这一跳的执行者**是哪一版**（ISSUE #6494 / #6493）。
+ *
+ * 现场：同一仓库、同一个 sn、同一段代码，回读格在 CI 里读不到回调 build 的日志正文
+ * （`(no-content)`），而开发机读得到（89 行、自报行在第 86 行）。两边唯一的已知差别是
+ * **容器里那份 `cnb` CLI**（`.cnb/ci-image/Dockerfile` 装的是**构建镜像时的 latest**），
+ * 而 `get-build-stage` 的应答形状（`-v` 的包裹层、无正文时是否回骨架）随 CLI 版本变。
+ *
+ * 所以「读不到」那一档要能一眼看出**是不是版本差异** —— 同一行日志里给出实际跑的
+ * 那一版。仍然只是**读数**：不参与判决，认不出仍是 `2`（fail-closed 拦合）。
+ *
+ * 取第一行非空输出（`cnb --version` 打的是版本号本身；有的版本会多打一行提示）。
+ * 执行者起不来 / 没输出 ⇒ 空串，话术那边照旧不猜。
+ *
+ * @param {(cmd: string, args: string[]) => unknown} exec 执行者（`makeRunner()` 的产物）
+ * @returns {string} 版本串（读不到时为空串）
+ */
+export function executorVersionOf(exec) {
+  if (typeof exec !== "function") {
+    return "";
+  }
+  try {
+    const res = /** @type {{stdout?: unknown, stderr?: unknown}} */ (
+      exec("cnb", ["--version"]) ?? {}
+    );
+    const line = `${String(res.stdout ?? "")}\n${String(res.stderr ?? "")}`
+      .split("\n")
+      .map((one) => one.trim())
+      .find((one) => one !== "");
+    return String(line ?? "").slice(0, 80);
+  } catch {
+    /* 探测自己坏掉不构成结论：版本那一格留空，别让它变成崩溃（与同文件另两枚同一条）。 */
+    return "";
+  }
+}
