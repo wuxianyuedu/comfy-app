@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /* 工作流「历史版本」页签（ISSUE #6355）：同步 / 更新之前的那些版本在这里，
  * 点「还原」回到某一版。
  *
@@ -36,6 +38,11 @@ function TabEmpty() {
 
 export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabProps) {
   const { busyId, isBusy, loading, remove, restore, versions } = controller;
+  /* 必须在任何 `return` 之前：Hook 不能进条件分支（`react-hooks/rules-of-hooks`）。
+   * `new Date()` 是渲染期的不纯调用（`react/purity`）⇒ **挂载时取一次**；版本列表本身
+   * 在打开时拉取，两者同一时刻。列表常驻时相对时间会停在那一刻 —— 这里不挂定时器：
+   * 本页签是「看一眼最近几版」，不承担逐分钟刷新的职责。 */
+  const [now] = useState(() => new Date());
 
   if (loading && versions.length === 0) {
     return (
@@ -49,7 +56,6 @@ export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabPro
     return <TabEmpty />;
   }
 
-  const now = new Date();
   /* 判据走 `useItemAction` 的出口（`isBusy`）而不是在视图里写 `busyId === version.id`：
    * 忙碌位的比较只该有一处实现（规范 16 §16.2.4.40）。 */
   const anyBusy = busyId !== null;

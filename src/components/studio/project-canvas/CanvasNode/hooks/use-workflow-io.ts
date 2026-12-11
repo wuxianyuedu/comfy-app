@@ -4,7 +4,7 @@
  * 负责共享 wfList / modelTagLib 拉取（模块级在途去重）、所选工作流的动态 IO 表与模式加载、
  * ioKey 渲染期重置、默认值播种 effect 与筛选失效 effect。节点数据与 `patch` 由父级显式传入。
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { reconcileInputValues, type WorkflowIOMap } from "~/components/studio/workflow-io";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type {
@@ -209,6 +209,12 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
    * 表单完整填充（而不是空白），且生成 payload 带上
    * 每个暴露针脚的当前值。只有工作流变化时才重新播种。 */
   const seededFor = useRef<string | null>(null);
+  /* 「重置播种标记」的**唯一出口**：ref 由本 hook 拥有，下游（回调簇 / 生成面板）只拿得到
+   * 这个函数。直接给它们 ref 对象去写 `current` 会被 `react/immutability` 判成「改别人的
+   * props」（#6444 清账批）—— 而「谁能改这把 ref」本来也只该有一处。 */
+  const resetSeededFor = useCallback(() => {
+    seededFor.current = null;
+  }, []);
   useEffect(() => {
     if (
       (d.kind !== "workflow" && d.kind !== "image" && d.kind !== "video" && d.kind !== "picture") ||
@@ -304,5 +310,6 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     sourceFilter,
     setSourceFilter,
     seededFor,
+    resetSeededFor,
   };
 }

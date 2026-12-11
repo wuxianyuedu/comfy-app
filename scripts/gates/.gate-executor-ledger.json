@@ -1033,10 +1033,6 @@
       "what": "幂等/并发判据的规则本体（五档识别口径与 classify，被 check-idempotency.cjs require，并被其自测与 AST 聚合档路径覆盖）",
       "why": "模块件：它没有自己的判决（不读基线、不 exit、不点名），判定链全在 check-idempotency.cjs —— 拆出去只为避开基础设施层 900 行硬闸（§12.6 R5 姊妹档），声明层与机制层分开。"
     },
-    "immutability.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
     "include.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1260,10 +1256,6 @@
     "publish-desktop-bundle.mjs": {
       "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "purity.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
     },
     "python-probe.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",

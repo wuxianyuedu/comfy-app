@@ -6,7 +6,7 @@
 // 让已 memo 的 HistoryTaskCard 全部失效。这里按行的内容指纹比较，值不变就返回
 // 上一次的数组引用，只有真的变了才重建。
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 import { jsonEquals } from "~/lib/production/json-equals";
 import type { TaskItem } from "../history-types";
@@ -92,15 +92,21 @@ function isoText(value: unknown): string | null {
  * 由各页行派生展示用的 TaskItem，并缓存引用：轮询回来内容一致时沿用旧数组。
  * 比较发生在映射之前，避免为「没变的数据」白做 100 次对象展开。
  *
- * 缓存放在每个 hook 实例自带的可变对象里（不是 ref）：这里刻意要在 render 期
- * 读它做判等，ref 会让 react(refs) 规则报警；普通 holder 的语义等价而判据不误伤。
+ * 缓存放在**模块级 WeakMap**、按 hook 实例的令牌分桶：渲染期只读、提交后再写
+ * （`react/immutability` 不许在渲染期改「渲染期创建的值」—— `useState` 的 holder 与
+ * `useRef` 的 `.current` 都在它的判据里；而「上一版结果」本来就不属于渲染状态，
+ * 与 TanStack Query 的 structuralSharing 同一性质）。
  */
+const derivedCache = new WeakMap<object, Holder>();
+
 export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> {
-  const [holder] = useState<Holder>(() => ({ rows: [], tasks: [] }));
-  return useMemo<Array<TaskItem>>(() => {
+  /** 实例令牌：只读、不参与渲染，只用来给 WeakMap 分桶。 */
+  const [token] = useState(() => ({}));
+  const derived = useMemo<Holder>(() => {
+    const holder = derivedCache.get(token) ?? { rows: [], tasks: [] };
     const rows = (pages ?? []).flatMap((page) => page.tasks);
     if (sameRows(holder.rows, rows)) {
-      return holder.tasks;
+      return { rows: holder.rows, tasks: holder.tasks };
     }
     const byId = new Map<string, TaskItem>();
     for (const page of pages ?? []) {
@@ -132,9 +138,12 @@ export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> 
         });
       }
     }
-    const tasks = [...byId.values()];
-    holder.rows = rows;
-    holder.tasks = tasks;
-    return tasks;
-  }, [holder, pages]);
+    return { rows, tasks: [...byId.values()] };
+  }, [token, pages]);
+  /* 写入放在提交之后：判等用的是**上一次提交**的 rows，返回的仍是本次算出的那份；
+   * 下一次渲染（数据内容相同）照样命中缓存、拿到同一个数组引用。 */
+  useEffect(() => {
+    derivedCache.set(token, derived);
+  }, [token, derived]);
+  return derived.tasks;
 }

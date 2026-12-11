@@ -1512,6 +1512,15 @@ A 批至此清 12 条 / 84 处，余 23 条（A 批还剩 7 条：`no-alert` 4�
 `max-classes-per-file` 6、`import/no-cycle` 8、`react/immutability` 9、
 `react/rule-suppression` 20、`unicorn/no-process-exit` 26）。
 
+**清账进度（2026-12-11，A 批第四块：`react/purity` 3 + `react/immutability` 9，零台账禁用）**：
+两族都是 React Compiler 语义，改法只有一条口径 —— **渲染期只读、提交之后才写**。
+`react/purity`：`WorkflowVersionsTab` 的 `new Date()` 与队列的「今天零点」改挂载时 `useState`
+初始化；`queueStats(buckets, new Date())` 改吃同一个零点对象。`react/immutability`：
+`seededFor` 这把 ref 只留在持有它的 `use-workflow-io` 里，下游（回调簇 / 生成面板）改收
+`resetSeededFor()` 函数；两处「缓存上一版结果」的 holder 从 `useState` 对象搬到模块级
+WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`UseRfTableWriters.test` 的观测棚
+改成 `onReady` 回传，不再由子组件写父级的 `sink.current`。挂账 23 → **21 条**。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
