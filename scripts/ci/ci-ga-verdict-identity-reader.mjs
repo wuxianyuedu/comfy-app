@@ -86,6 +86,9 @@ export function makeIdentityReader(io) {
        * 与「答了但不是判定格」分开 —— 落在「可以落缓存」那一侧，与旧行为一致）。 */
       /** @type {boolean | undefined} */
       let pendingVerdictStage;
+      /** 那一格应答里**实际有哪些顶层键**（ISSUE #6506 现场复核：`(no-content)` 的两种
+       * 成因 —— 平台只回骨架 vs `data` 压根没有 —— 旧读数念成同一句，下一步完全不同）。 */
+      let responseShape = "";
       const reading =
         io.run === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
@@ -101,6 +104,7 @@ export function makeIdentityReader(io) {
                 /* 两个出口都只读 `one`（`out.probe` 的契约对象）：形状与判据住在一起
                  * （ISSUE #6499 —— 形状漂开时这两条读数会一起静默失效）。 */
                 shape = shapeOf(one);
+                responseShape = one.shape ?? "";
                 pendingVerdictStage = one.ok !== true && isVerdictStageOf(one);
               },
             });
@@ -127,6 +131,11 @@ export function makeIdentityReader(io) {
             version = io.run === null ? "(这一跑没有执行者)" : io.version(io.run) || "(读不到版本)";
           }
           io.log(`[ga-readout]   执行者：cnb ${version}`);
+          /* 应答里有哪些键（只念键名）：`data` 在 ⇒ 平台答了、只是这一笔还没有正文；
+           * `data` 不在 ⇒ 读错了格，或应答形状变了。两者下一步相反，别念成同一句。 */
+          if (responseShape !== "") {
+            io.log(`[ga-readout]   应答顶层键：${responseShape}`);
+          }
         }
       }
       return reading;

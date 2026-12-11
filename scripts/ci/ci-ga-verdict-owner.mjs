@@ -371,7 +371,7 @@ export function isVerdictStageOf(one) {
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
  * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
- *   stageName?: string}) => void}} [out]
+ *   stageName?: string, shape?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -403,7 +403,7 @@ export function isVerdictStageOf(one) {
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
  * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
- *   stageName?: string}) => void}} [out]
+ *   stageName?: string, shape?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -467,7 +467,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 读一格日志，并把它认成自报身份。
      *
      * @param {string} stageId 格 id
-     * @returns {{stageId: string, lines: number, ok: boolean,
+     * @returns {{stageId: string, lines: number, ok: boolean, shape: string,
      *   read: {pr: string, sha: string, text: string, hasScript: boolean, hit: boolean,
      *     stageName: string, isVerdictStage: boolean},
      *   res: ReturnType<typeof cnbJson>}}
@@ -488,6 +488,12 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
         stageId,
         ok: Array.isArray(content),
         lines: Array.isArray(content) ? content.length : 0,
+        /* 应答形状的**原始读数**（ISSUE #6506 现场复核）：`(no-content)` 有两种成因 ——
+         * 平台只回骨架（`data` 在、`content` 不在），与「`data` 压根没有」（读错了格 /
+         * 应答形状变了）。旧读数把两者念成同一句，而下一步完全不同。这里把应答里
+         * **实际有哪些键**交出去（只念键名、不念内容），读者不必再去猜。 */
+        shape:
+          res === null || res === undefined ? "(no-json)" : Object.keys(res.json ?? {}).join(","),
         read: identityFromStage(res),
       };
     };
@@ -546,6 +552,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
       hit: picked.read.hit,
       lines: picked.lines,
       ok: picked.ok,
+      shape: picked.shape,
       stageId: picked.stageId,
       stageName: picked.read.stageName,
     });
