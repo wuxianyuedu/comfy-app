@@ -62,3 +62,13 @@
   那一形的 `unverified` 为假、`denied` 为真、`code=NO_FACT`，更早的出口本来就轮不到那一条，
   加进去也不会被任何现场走到（撤掉之前实测变异不出红）。
   下次真红时该看的是：回调落终态之后**那一眼**有没有再读一次那一格。
+
+- **`--gh-logs pr:<号>` 的第二跳整条不存在（ISSUE #6499 现场顺手读出来的）**：那一条兜底
+  走的是 `cnb build list-builds` —— `cnb build --help` 的 12 条里没有这条命令（现名
+  `get-build-logs`），于是恒回「未知命令」；而它按 `Array.isArray(data)` 读应答，可
+  `get-build-logs` 实测的形状是 `{data:{data:[…]}}`。两处都不会自己出声：读数只念「认领
+  改按那条 build 的 sha」那一句，而实际上一次都没取到过。于是 `get-pull` 的 `head.sha`
+  读出源分支头（同树不同 sha）时，认领再也退不到预合并 sha，`--gh-logs pr:` 恒念「没有
+  目标 sha 那一笔」。改法：命令名换成 `get-build-logs`，信封交给既有的 `asArray()`
+  （`ship-build.mjs`，ISSUE #2335 踩过同一个坑），用例里那四份假执行者也一并改名 ——
+  它们此前按同一个错名字造应答，所以单测一路绿。
