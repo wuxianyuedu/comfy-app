@@ -197,6 +197,7 @@ export const stock = {
   "src/components/workshop/ModelTestChatParameterControls.tsx": 1,
   "src/components/workshop/ModelTestComparePanel.test.tsx": 1,
   "src/components/workshop/ModelTestComparePanel.tsx": 1,
+  "src/components/workshop/ModelTestFacets.tsx": 1,
   "src/components/workshop/ModelTestInputCard.test.tsx": 1,
   "src/components/workshop/ModelTestInputCard.tsx": 1,
   "src/components/workshop/ModelTestInputRow.test.tsx": 1,

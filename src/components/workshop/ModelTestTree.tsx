@@ -10,7 +10,7 @@
 // （§16.2.4.39）；树构建在 model-test-tree.ts、取数在 hooks/use-model-test-tree.ts，
 // 本文件只管交互与渲染（§17 第③层：不出现 fetch / api.*）。
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Search, Star, Trash2 } from "lucide-react";
 
@@ -26,15 +26,13 @@ import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
-import { isRecord } from "~/lib/is-record";
 import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { cn } from "~/lib/utils";
-import { MultiSelectMenu } from "~/components/ui/multi-select-menu";
 
-import { MODEL_TEST_KINDS, MODEL_TEST_KIND_LABELS, type ModelTestKind } from "./model-test-config";
+import type { ModelTestKind } from "./model-test-config";
+import { ModelTreeFacetBar, useModelTreeFacets } from "./ModelTestFacets";
 import {
-  applyModelTreeFacets,
   buildModelTree,
   buildPinnedModelGroups,
   buildPinnedTree,
@@ -44,12 +42,10 @@ import {
   modelTreeCountOf,
   pushRecentModel,
   toggleModelName,
-  TREE_SOURCES,
   type ModelTreeEntry,
   type ModelTreeLayoutId,
   type ModelTreeNode,
   type ModelTreePinnedGroup,
-  type ModelTreeSource,
 } from "./model-test-tree";
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
@@ -57,8 +53,6 @@ const LAYOUT_STORAGE_KEY = "comfyapp:model-test:tree-layout";
 /** 收藏 / 最近使用的本地持久化键（#5717）。 */
 const FAVORITES_STORAGE_KEY = "comfyapp:model-test:tree-favorites";
 const RECENT_STORAGE_KEY = "comfyapp:model-test:tree-recent";
-/** 来源 / 用途多选筛选的本地持久化键（#6534）。 */
-const FACETS_STORAGE_KEY = "comfyapp:model-test:tree-facets";
 /** 左栏视图页签（#6361）：「模型 / 最近使用 / 收藏」三选一，也跟着持久化。 */
 const VIEW_STORAGE_KEY = "comfyapp:model-test:tree-view";
 
@@ -82,43 +76,6 @@ function readStoredLayout(): ModelTreeLayoutId {
    * 没有浏览器 / 读不到 / 写不进都回落默认布局。 */
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
   return MODEL_TREE_LAYOUTS.find((l) => l.id === raw)?.id ?? "kind";
-}
-
-/** 来源 / 用途多选集合（#6534）。 */
-type ModelTreeFacets = { kinds: Array<ModelTestKind>; sources: Array<ModelTreeSource> };
-
-const ALL_FACETS = (): ModelTreeFacets => ({
-  kinds: [...MODEL_TEST_KINDS],
-  sources: TREE_SOURCES.map((item) => item.id),
-});
-
-const isModelTestKind = (value: unknown): value is ModelTestKind =>
-  typeof value === "string" && (MODEL_TEST_KINDS as ReadonlyArray<string>).includes(value);
-const isModelTreeSource = (value: unknown): value is ModelTreeSource =>
-  typeof value === "string" && TREE_SOURCES.some((item) => item.id === value);
-
-/** 来源 / 用途多选筛选的本地恢复（#6534）：坏数据 / 缺项一律回落「全勾」（= 显示全部）。
- *  只认取值空间内的项，脏值丢弃。 */
-function readStoredFacets(): ModelTreeFacets {
-  const all = ALL_FACETS();
-  const raw = readStorageItem(FACETS_STORAGE_KEY);
-  if (raw === null) {
-    return all;
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) {
-      return all;
-    }
-    return {
-      kinds: Array.isArray(parsed.kinds) ? parsed.kinds.filter(isModelTestKind) : all.kinds,
-      sources: Array.isArray(parsed.sources)
-        ? parsed.sources.filter(isModelTreeSource)
-        : all.sources,
-    };
-  } catch {
-    return all;
-  }
 }
 
 /** 「生成中」徽标（ISSUE #4838 同款形态的省空间版，本轮）：可见只剩一颗呼吸圆点
@@ -168,69 +125,6 @@ function emptyTreeHint(view: ModelTreeViewId, query: string): string {
   }
   return "还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。";
 }
-
-/** 来源 / 用途多选筛选：状态 + 落盘 + 可见条目（#6534）。抽成 hook 让 ModelTestTree 主体
- *  不撑破函数长度硬闸（§12.13）。 */
-function useModelTreeFacets(entries: ReadonlyArray<ModelTreeEntry>) {
-  const [facets, setFacets] = useState(readStoredFacets);
-  const applyFacets = useCallback((next: ModelTreeFacets) => {
-    setFacets(next);
-    writeStorageItem(FACETS_STORAGE_KEY, JSON.stringify(next));
-  }, []);
-  const visibleEntries = useMemo(() => applyModelTreeFacets(entries, facets), [entries, facets]);
-  return { applyFacets, facets, visibleEntries };
-}
-
-/** 稳定选项清单（§5225 G 档：不在渲染期现建 options 数组）；计数走 counts 映射。 */
-const FACET_SOURCE_OPTIONS = TREE_SOURCES.map((item) => ({ label: item.label, value: item.id }));
-const FACET_KIND_OPTIONS = MODEL_TEST_KINDS.map((kind) => ({
-  label: MODEL_TEST_KIND_LABELS[kind],
-  value: kind,
-}));
-
-/** 左栏「来源 / 用途」多选筛选条（#6534）：只显示勾选集合，默认全勾；计数取全量条目。 */
-const ModelTreeFacetBar = ({
-  entries,
-  facets,
-  onChange,
-}: {
-  entries: ReadonlyArray<ModelTreeEntry>;
-  facets: ModelTreeFacets;
-  onChange: (next: ModelTreeFacets) => void;
-}) => {
-  const sourceCounts: Record<string, number> = {};
-  const kindCounts: Record<string, number> = {};
-  for (const entry of entries) {
-    sourceCounts[entry.source] = (sourceCounts[entry.source] ?? 0) + 1;
-    kindCounts[entry.kind] = (kindCounts[entry.kind] ?? 0) + 1;
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <MultiSelectMenu
-        allLabel="全部来源"
-        aria-label="按来源筛选模型"
-        counts={sourceCounts}
-        onChange={(next) => {
-          onChange({ ...facets, sources: next.filter(isModelTreeSource) });
-        }}
-        options={FACET_SOURCE_OPTIONS}
-        popoverMinWidth={150}
-        selected={facets.sources}
-      />
-      <MultiSelectMenu
-        allLabel="全部用途"
-        aria-label="按用途筛选模型"
-        counts={kindCounts}
-        onChange={(next) => {
-          onChange({ ...facets, kinds: next.filter(isModelTestKind) });
-        }}
-        options={FACET_KIND_OPTIONS}
-        popoverMinWidth={150}
-        selected={facets.kinds}
-      />
-    </div>
-  );
-};
 
 export function ModelTestTree({
   className,
