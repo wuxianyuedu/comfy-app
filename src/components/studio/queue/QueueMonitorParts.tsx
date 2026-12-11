@@ -36,6 +36,7 @@ import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { isTerminalTaskStatus, taskStatusLabel } from "~/lib/task-state";
 import type { RouterOutputs } from "~/trpc/react";
 
+import { QueueMoveToPositionDialog } from "./QueueMoveToPositionDialog";
 import type { QueueRow, QueueStats, QueueStatusFilter } from "./queue-monitor-config";
 import {
   QUEUE_STATUS_FILTER_OPTIONS,
@@ -414,6 +415,8 @@ export const QueueRowLine = memo(function QueueRowLine({
   const busy = isBusy(row.id);
   const shownParamRows = paramsExpanded ? paramRows : EMPTY_PARAM_ROWS;
   const terminal = isTerminalTaskStatus(row.status);
+  /* 「移到第几位」的输入弹窗（原来的 `window.prompt`，`no-alert` 清账批换掉）。 */
+  const [moveToPositionOpen, setMoveToPositionOpen] = useState(false);
   return (
     <div className="flex flex-col gap-1 py-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -553,17 +556,25 @@ export const QueueRowLine = memo(function QueueRowLine({
                   className="text-ink-faint hover:text-primary-strong gap-1"
                   disabled={busy}
                   onClick={() => {
-                    const raw = window.prompt("移动到第几位？（1 为队首）", "1");
-                    if (raw === null) return;
-                    const target = Number(raw.trim());
-                    if (!Number.isInteger(target) || target < 1) return;
-                    onMoveToPosition(row, target);
+                    setMoveToPositionOpen(true);
                   }}
                   size="xs"
                   variant="ghost"
                 >
                   移到…
                 </Button>
+              ) : null}
+              {onMoveToPosition && moveToPositionOpen ? (
+                <QueueMoveToPositionDialog
+                  onClose={() => {
+                    setMoveToPositionOpen(false);
+                  }}
+                  onSubmit={(position) => {
+                    setMoveToPositionOpen(false);
+                    onMoveToPosition(row, position);
+                  }}
+                  rowLabel={row.workflowName}
+                />
               ) : null}
             </>
           ) : null}

@@ -1521,6 +1521,15 @@ A 批至此清 12 条 / 84 处，余 23 条（A 批还剩 7 条：`no-alert` 4�
 WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`UseRfTableWriters.test` 的观测棚
 改成 `onReady` 回传，不再由子组件写父级的 `sink.current`。挂账 23 → **21 条**。
 
+**清账进度（2026-12-11，A 批第五块：`import/no-cycle` 8 + `no-alert` 4，零台账禁用）**：
+三处环各拆一个**叶子模块**（拆法都是「共享的那一小块下沉，入口原样转出」，调用方导入路径不变）——
+`executable-resolve.ts` 不再转出 pnpm 那一族（`export … from` 本身就是一条 import，正是环的那半边），
+四条宿主改直接 import `pnpm-resolve.ts`；`affected-launch-spawn` 要的 `SAFE_ARGV_BUDGET` 下沉成
+`affected-argv-budget.mjs`；`freshness-ledger` 与 `freshness-ledger-sync` 互引的四样（档登记 / 谁在写）
+下沉成 `freshness-track.mjs`。`no-alert` 4 处全换真弹窗：队列批量取消走 `ui/confirm-dialog`、
+「移到第几位」新增 `QueueMoveToPositionDialog`（`ui/dialog` + `ui/input`）、工具台（无框架单页）
+用 `<dialog>` + 一个 `confirmAction()` 小件替掉两处阻塞 `confirm()`。挂账 21 → **19 条**。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
@@ -1661,12 +1670,12 @@ WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`Us
 切法：**小件先清、结构规模类跟上、大件最后按文件啃**。每批的「已清」= 该规则模块里的行被删掉、
 对应文件的规则回到判决面；整条清完就删模块与 `fullRulesetStock` 里那一行，并把 4.2 表里的状态改掉。
 
-| 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                                                                        |
-| --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 12 条 / 84 处（纯语法块 7 + 行为面 5）；另 `max-classes-per-file` 清 4/6 份，剩 7 条 / 76 处** |
-| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀                                                                                                                                           |
-| C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                                                                        |
-| D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                                                                          |
+| 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 16 条 / 116 处（纯语法 7 + 行为面 5 + Compiler 语义 2 + 断环/弹窗 2）；另 `max-classes-per-file` 清 4/6 份，剩 5 条 / 64 处** |
+| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀                                                                                                                                                                          |
+| C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                                                                                                       |
+| D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                                                                                                         |
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
 「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，
