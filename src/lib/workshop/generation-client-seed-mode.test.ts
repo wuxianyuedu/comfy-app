@@ -52,7 +52,7 @@ function wireSeed(entrySeedMode?: string) {
 }
 
 const cagOf = (
-  inputs: Array<{ name: string; nodeId: string; value: unknown }> | undefined,
+  inputs: Array<{ name: string; nodeId: string; value?: unknown }> | undefined,
 ): Array<{ name: string; value: unknown }> =>
   (inputs ?? [])
     .filter((i) => i.name === "control_after_generate")
