@@ -47,7 +47,7 @@
       },
       {
         "flags": [],
-        "judges": "整档扫，不收窄 —— 2026-11-05 起由 GA `pr-gate.yml` 的「重档静态判据」job 执行（`ci-heavy-gates.mjs` 剥掉 `--staged` 就是这一形）；`.cnb.yml` 里只留恢复用的原文注释，台账靠它核这一形的命令形状。",
+        "judges": "整档扫，不收窄 —— 2026-11-05 起由 GA `pr-gate.yml` 的「重档静态判据」job 执行（`ci-heavy-gates.mjs` 剥掉 `--staged` 就是这一形）；`.cnb.yml` 里只留恢复用的原文注释（那两行 `# … script:` 仍算调用行形状，`isCallLine()` 只排除 `#`/`//`/`*` **开头**的行），台账靠它核这一形的命令形状。⚠️ 这一条写的执行者**只证明形状、不证明有人在跑**（GA 侧剥旗标发生在 `heavyGateArgv()`，`ci-heavy-gates.mjs` 里没有无旗标形状的调用行）—— 换它别处会当场红（ISSUE #6499）。",
         "executors": [".cnb.yml"]
       }
     ]
