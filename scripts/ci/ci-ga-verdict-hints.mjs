@@ -105,37 +105,16 @@ export function notOursLines(status, mergeSha) {
  *
  * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
  * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
- * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
+ * 证据链把它认下来」—— 等下去不会变出证据。
  *
  * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
  * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
  * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
  * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
  *
- * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @param {Why} [why] 可选读数
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
- */
-/**
- * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
- *
- * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
- * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
- * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
- *
- * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
- * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
- * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
- * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
- *
- * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @param {Why} [why] 可选读数
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
- */
-/**
- * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
+ * **「下一动作」那半句改过一版**（ISSUE #6538）：原先这里写「要补的是**读权**」，
+ * 与 {@link ownersDeniedLines} 同批改掉的正是这一句 —— 那一枚读权在 PR 事件上
+ * **没有开关可改**（#3446），印成下一动作只把人指向一条走不通的路。
  *
  * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
@@ -149,11 +128,20 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
-    "[ga-readout] 归属链两环都没答：定向查 `build get-build-logs --sn <构建号>` 与翻页",
-    "  `--event api_trigger_ga_verdict`。PR 档令牌缺 `repo-cnb-history:r`（#3491）时这两环",
-    "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
-    "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
-    "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
+    "[ga-readout] 归属链没给出这一笔的记录：定向查 `build get-build-logs --sn <构建号>`、",
+    "  按本跑 sha 定向枚举（`--sha <预合并 sha>`）与翻页 `--event api_trigger_ga_verdict`",
+    "  三环共用 `repo-cnb-history:r` 那一枚读权。",
+    /* ⚠️ 这两句是一次**指错方向**的读数修掉的（ISSUE #6538）：
+     *   · 「补读权」—— 该枚读权在 PR 事件上**没有开关可改**（`#3446`），把它印成下一动作
+     *     等于把人指向一条走不通的路。`ownersDeniedLines()` 同批早就改掉了这半句，这一档
+     *     漏了，于是同一格日志里两处对「下一动作」各说各话。
+     *   · 「派发侧把预合并 sha 送进 `env`」—— `GA_CALLBACK_SHA` 早就在送了
+     *     （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），回读侧的按 sha 枚举也早就在跑
+     *     （`ci-ga-verdict-owners.mjs` 环 3）。那枚 sha 解决的是「问什么」，
+     *     **不解决「问得出去」**——枚举那一问与另两环是同一枚读权、同一个 403。 */
+    "[ga-readout] 所以「补读权」与「把 `GA_CALLBACK_SHA` 送进来」都**不是**下一动作：前者在",
+    "  PR 事件上没有开关（#3446），后者早已在送、而它换不来读权。走得通的只剩回调 build",
+    "  自己的日志（`get-build-stage`，走 `repo-cnb-trigger:r`）—— 那条路的读数见下一行。",
     ...identityMarkLines(why.identity, why.identityText ?? ""),
   ];
 }

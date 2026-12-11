@@ -9916,6 +9916,21 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 之后）时旧代那条可能比新代晚写，跨代比时间会把新代的绿被旧代的红翻掉，所以换了代就
 **先到者为准**。
 
+**「下一动作」只认还走得通的那一条（ISSUE #6538）**：归属链三环（`--sn` 定向查 /
+按本跑 sha 定向枚举 / `--event` 翻页）**共用** `get-build-logs` 与同一枚
+`repo-cnb-history:r`。所以判「下一动作」时有两句话不许再说：
+
+- **「补读权」** —— 那枚读权在 PR 事件上**没有开关可改**（#3446），印成下一动作 = 把人指向
+  一条走不通的路；
+- **「派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`）」** —— 它**早就在送**
+  （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`）、回读侧按它枚举**也早在跑**（三环之三，
+  `.cnb.yml` 递 `--sha`）。那枚 sha 解决的是「问什么」（不再依赖 status 项的 `target_url`
+  起头），**不解决「问得出去」**——枚举那一问与另两环是同一个 403。
+
+两条出口（`ownersDeniedLines()` 的 403 那一档、`unverifiedLines()` 的「问过没答 / 没问过」
+那一档）**是同一件事的两半**，话术必须同口径：#6452 / #6476 那一轮只改了前者，后者留在
+#6437 之前的旧口径上（#6538 收掉）。判据与退码一个字不改 —— 两档都是 `2`（fail-closed 拦合）。
+
 回调 build 自己那一侧同批补一行日志身份读数（`target_check=bound|other-sha`）：
 `GA_CALLBACK_SHA` 与 `CNB_PULL_REQUEST_MERGE_SHA` 不同时明写 `other-sha` —— 但实测
 回调 build 上 `CNB_PULL_REQUEST_MERGE_SHA` 为空（`target=unbound`），所以**归属只能靠
