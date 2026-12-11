@@ -45,6 +45,7 @@ export const stock = {
   "scripts/gates/check-env-contract.cjs": 3,
   "scripts/gates/check-eslint-exemptions.cjs": 5,
   "scripts/gates/check-file-structure.cjs": 6,
+  "scripts/gates/file-size-ratchet.cjs": 1,
   "scripts/gates/check-form-field-wiring.cjs": 4,
   "scripts/gates/check-format.cjs": 7,
   "scripts/gates/check-function-length.cjs": 4,
