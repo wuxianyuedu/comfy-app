@@ -195,16 +195,12 @@ export function SpriteSheetPreview({
         >
           <ChevronRight aria-hidden data-icon="inline-start" size={14} />
         </Button>
-        <span
-          aria-live="polite"
-          className="text-muted-foreground text-2xs tabular-nums"
-          role="status"
-        >
+        <span aria-live="polite" className="text-ink-muted text-2xs tabular-nums" role="status">
           第 {frameIndex + 1} / {frameCount} 帧
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted-foreground text-2xs">{effectSequenceLabel(normalized)}</span>
+        <span className="text-ink-muted text-2xs">{effectSequenceLabel(normalized)}</span>
         <div className="flex flex-wrap gap-1.5">
           <Button
             onClick={() => {
