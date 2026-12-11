@@ -109,6 +109,7 @@ function FormControl(props: React.PropsWithChildren) {
   if (!React.isValidElement<Record<string, unknown>>(child)) {
     throw new Error("FormControl 需要一个 React 元素子节点");
   }
+  // oxlint-disable-next-line no-clone-element -- FormControl 的契约就是「把 id / aria-* 合并进调用方给的单个子元素」（Radix Form 同一形态），子元素类型由调用处决定；不 clone 就得要求每个调用处自己拼字段
   return React.cloneElement(child, {
     id: formItemId,
     "aria-describedby": error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId,
