@@ -989,7 +989,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     const inner = noShaCnb.run;
     noShaCnb.run = (_cmd: string, args: string[]) => {
       const key = args.join(" ");
-      if (key.includes("get-pull") || key.includes("list-builds")) {
+      if (key.includes("get-pull") || key.includes("get-build-logs")) {
         return { error: null, status: 0, stderr: "", stdout: "{}" };
       }
       return inner(_cmd, args);
@@ -1020,7 +1020,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
           stdout: `status: 200\n${JSON.stringify({ data: { number: 5868 } })}`,
         };
       }
-      if (key.includes("list-builds")) {
+      if (key.includes("get-build-logs")) {
         return {
           error: null,
           status: 0,
