@@ -68,6 +68,7 @@ import { runMasterMirror } from "../scripts/ci/ci-github-mirror-master.mjs";
 /* 派发 payload 的 PR 标题那一格（run 列表可读性）。 */
 import {
   buildRunName,
+  MANUAL_PR_MARKER,
   normalizeRunTitle,
   pullTitleArgs,
   readPullTitle,
@@ -909,6 +910,18 @@ describe("纯函数", () => {
        * `PR #号 · sha`（与没有这个键的老 payload 渲染出同一句）。 */
       pr_title: "",
     });
+    /* 按需档（没有 PR 号）：`pr_number` 送显式占位词，读的人才分得出「按需档」与
+     * 「自动档漏了 PR 号」（ISSUE #6497）。 */
+    expect(
+      dispatchPayload({
+        baseSha: "",
+        cnbCommit: "",
+        cnbMergeSha: "",
+        headSha: SHA,
+        prNumber: "",
+        ref: "cnb-pr-manual",
+      }).client_payload.pr_number,
+    ).toBe(MANUAL_PR_MARKER);
     /* 给了标题就原样进 payload（归一在 `ci-mirror-payload.mjs` 那一侧做，这里不做二次改写）。 */
     expect(
       dispatchPayload({
@@ -996,8 +1009,20 @@ describe("PR 标题（ci-mirror-payload）", () => {
     /* 缺失 / 空串都退回老格式 —— 不会出现 `PR #3156 ·  · sha` 这种空标题。 */
     expect(buildRunName({ prNumber: "3156", sha: SHA })).toBe(`PR #3156 · ${SHA}`);
     expect(buildRunName({ prNumber: "3156", sha: SHA, title: "   " })).toBe(`PR #3156 · ${SHA}`);
-    /* 手动派发那一档：pr_number 缺席时前缀是 `manual`（与 workflow 的 `|| 'manual'` 同口径）。 */
-    expect(buildRunName({ prNumber: "", sha: SHA })).toBe(`PR #manual · ${SHA}`);
+  });
+
+  it("buildRunName：按需档没有 PR 号 ⇒ 标题与 sha 两段（`<标题> · <sha>`），不编 `manual`（#6497）", () => {
+    /* 现场：`PR #manual · <sha>` 一句里只有 sha，念不出在修什么，也分不出「这是按需档」
+     * 与「自动档漏了 PR 号」。没有 PR 号就不占那一格，标题自己顶上去。 */
+    expect(buildRunName({ prNumber: "", sha: SHA, title: "fix(ci): 在修什么" })).toBe(
+      `fix(ci): 在修什么 · ${SHA}`,
+    );
+    /* 两段都缺 ⇒ 只剩 sha（也不会拼出 `PR #manual`）。 */
+    expect(buildRunName({ prNumber: "", sha: SHA })).toBe(SHA);
+    /* 派发侧显式送标签时，标签照常占位（按需档的标签由派发者点名，不由这里编）。 */
+    expect(buildRunName({ prNumber: MANUAL_PR_MARKER, sha: SHA, title: "x" })).toBe(
+      `PR #manual · x · ${SHA}`,
+    );
   });
 
   it("resolvePrTitle：平台注入的 CNB_PULL_REQUEST_TITLE 优先 —— 不起 cnb 通道（ISSUE #3346）", () => {
@@ -1104,10 +1129,15 @@ describe("PR 标题（ci-mirror-payload）", () => {
     );
     const line = yml.split("\n").find((item) => item.trimStart().startsWith("run-name:")) ?? "";
     expect(line).not.toBe("");
-    /* 标题段用 `|| ''` 兜住「键缺失 / null」，用 `&& ' · '` 做**只在有标题时**出现的分隔符
-     * （两者一起才排得出「空串 ⇒ `PR #号 · sha`」而不是双空格）。 */
-    expect(line).toContain("client_payload.pr_title || ''");
-    expect(line).toContain("client_payload.pr_title && ' · '");
+    /* 三段各自可选（ISSUE #6497）：标签位认 `client_payload.pr_label` / `pr_number`，
+     * 标题位认 `client_payload.pr_title`（手动派发读 `inputs.pr_title`），分隔符只在
+     * 前一段非空时出现 —— 三者一起才排得出「缺哪段都不留空位」。 */
+    expect(line).toContain("client_payload.pr_label");
+    expect(line).toContain("client_payload.pr_number");
+    expect(line).toContain("client_payload.pr_title");
+    expect(line).toContain("github.event.inputs.pr_label");
+    expect(line).toContain("github.event.inputs.pr_title");
+    expect(line).toContain("' · '");
     /* sha 全量留在标题里，且排在标题之后（认领靠整 sha 子串匹配，截断动不到它）。 */
     expect(line).toContain("client_payload.head_sha");
     expect(line.indexOf("pr_title")).toBeLessThan(line.indexOf("head_sha"));

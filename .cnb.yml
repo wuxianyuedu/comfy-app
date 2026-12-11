@@ -924,6 +924,10 @@
   #   ② `scripts/gates/.gate-executor-ledger.json` 里 `check-dead-exports.cjs` 的
   #      「(无旗标)」那一形，认的就是这一行命令的形状 —— 删掉它，台账会报「这一形
   #      没人跑」，而真正的原因是**证明形状的那份原文被删了**。
+  #      ⚠️ 但那两行是 `# … script:` 开头的注释行，`isCallLine()` 只排除 `#`/`//`/`*`
+  #      **开头**的行 —— 这两行不在其中（`#` 之后是 `script:`）。所以它们**不是**执行者，
+  #      台账里 `check-dead-exports.cjs` / `check-reformat-only.cjs` 的无旗标那一形
+  #      写的执行者也不是 `.cnb.yml`（GA 那一侧剥旗标发生在 `heavyGateArgv()` 里）。
   # - name: 格式化提交分离
   #   script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-reformat-only.cjs
   # - name: 零消费导出
@@ -1201,6 +1205,13 @@
     # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
     # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
     # no-platform-ci-config 的质量门禁段钉住）。
+    #
+    # ⚠️ **这段注释里别裸写别的门禁脚本的命令行**（ISSUE #6499 现场）：判据
+    # `scripts/gates/check-gate-executors.cjs` 有**两套**判据，「有没有执行者」按子串比
+    # （`hasExecutor()`）、入口台账那一层按**调用行**比（`isCallLine()`，只排除 `#` / `//` /
+    # `*` 开头的行）。散文里那串命令是 `node scripts/…` 开头的裸行时，前者认得出、后者认不出
+    # —— 于是它既不算「这一形有人跑」、又会让读账的人以为这里是一处执行者。两种口径都对，
+    # 所以这里补的不是判据，而是「别把两种读数混成一句」。
     # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
     # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
     script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
@@ -1763,7 +1774,9 @@ master:
   # 与五个固定档刻意**不**共用 `--preset` 注册表：那五个是「跑哪套判据」，这一口
   # 是「把某条已跑完的 run 的日志搬过来」，两件事的前提与去重面都不同。
   # `GA_LOG_PR_NUMBER` 由触发者（`start-build --env`）注入；`GA_LOG_RUN_ID` 可选，
-  # 点名另一条已跑完的绿 run 时连判据都不必重跑。
+  # 点名另一条已跑完的绿 run 时连判据都不必重跑。`GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE`
+  # 同样随 `--env` 进来（ISSUE #6497）：它们只喂 GA 的 `run-name`，让 run 列表上那一行
+  # 念得出「在修什么」，而不是几十条 `PR #manual · <sha>`；缺席即退回只念 sha。
   api_trigger_ga_logs:
     - <<: *ga_dispatch
       name: GA 日志按需搬运（API 触发）

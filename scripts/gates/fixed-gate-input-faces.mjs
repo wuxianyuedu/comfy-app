@@ -150,9 +150,10 @@ export const INPUT_FACES = [
       ".storybook/data-sources.tsx",
       "scripts/gates/.a11y-axe-known.json",
       "tests/helpers/jsdom-capability.ts",
+      "tests/helpers/quiet-console.ts",
       "tests/a11y-axe-stories.test.ts",
     ],
-    why: "输入是 `src/components/ui/*.stories.tsx` 渲染出来的那棵树及其装饰器数据源：组件与故事的改动会改判决，负债台账与 jsdom 能力件同理；`src/lib/is-record.ts` 是用例直接 import 的共享守卫（ISSUE #3181 B5 子批 23 收窄故事模块时用上），不是 wide 触发面，按「面写它读什么」必须登记（`tests/setup.ts` 与 axe / react 的版本才是 wide 触发面，轮不到这一层）",
+    why: "输入是 `src/components/ui/*.stories.tsx` 渲染出来的那棵树及其装饰器数据源：组件与故事的改动会改判决，负债台账与 jsdom 能力件同理；`src/lib/is-record.ts` 是用例直接 import 的共享守卫（ISSUE #3181 B5 子批 23 收窄故事模块时用上），不是 wide 触发面，按「面写它读什么」必须登记（`tests/setup.ts` 与 axe / react 的版本才是 wide 触发面，轮不到这一层）；`tests/helpers/quiet-console.ts` 是用例直接 import 的静音窗口（ISSUE #6500），它一改就会改「哪些噪声被收走」，同理必须登记",
   },
   {
     test: "tests/gate-executors.test.ts",

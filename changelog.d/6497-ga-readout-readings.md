@@ -65,3 +65,13 @@
   同批：`identityReadingOfCallbackLog` 的第二读只在「这一格有正文、但里面不像自报行」时
   才做（骨架一律不问，起因与 #6500 同一条），`probe` 的原始读数里 `ok` 一枚直接喂上面那条
   判定（不按 `mark` 反推 —— 认不出时 `(no-content)` 之外还有 `(denied)` / `(broken)`）。
+
+- **`--gh-logs pr:<号>` 的第二跳整条不存在（ISSUE #6499 现场顺手读出来的）**：那一条兜底
+  走的是 `cnb build list-builds` —— `cnb build --help` 的 12 条里没有这条命令（现名
+  `get-build-logs`），于是恒回「未知命令」；而它按 `Array.isArray(data)` 读应答，可
+  `get-build-logs` 实测的形状是 `{data:{data:[…]}}`。两处都不会自己出声：读数只念「认领
+  改按那条 build 的 sha」那一句，而实际上一次都没取到过。于是 `get-pull` 的 `head.sha`
+  读出源分支头（同树不同 sha）时，认领再也退不到预合并 sha，`--gh-logs pr:` 恒念「没有
+  目标 sha 那一笔」。改法：命令名换成 `get-build-logs`，信封交给既有的 `asArray()`
+  （`ship-build.mjs`，ISSUE #2335 踩过同一个坑），用例里那四份假执行者也一并改名 ——
+  它们此前按同一个错名字造应答，所以单测一路绿。

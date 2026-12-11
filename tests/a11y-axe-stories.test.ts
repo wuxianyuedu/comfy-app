@@ -12,6 +12,7 @@ import KNOWN from "../scripts/gates/.a11y-axe-known.json";
 
 import { isPlainRecord, isUnknownArray } from "../src/lib/is-record";
 import { installJsdomCapabilityGate } from "./helpers/jsdom-capability";
+import { captureConsole } from "./helpers/quiet-console";
 
 type Finding = { component: string; nodes: number; rule: string };
 
@@ -31,6 +32,10 @@ type MetaShape = {
 type StoryShape = {
   args?: Record<string, unknown>;
   argTypes?: ArgTypes;
+  /** 故事声明的 Storybook 参数。本用例只读一个键：`test.dangerouslyIgnoreUnhandledErrors`
+   *  = 「这条故事**故意**在渲染期抛」（现场见 `use-lazy-chunk-fallback.stories.tsx` 的注释），
+   *  它是「这堆 console 噪声可以收掉」的唯一凭据（ISSUE #6500）。 */
+  parameters?: { test?: { dangerouslyIgnoreUnhandledErrors?: boolean } };
   render?: StoryFn;
 };
 
@@ -105,6 +110,18 @@ const PAINT_SCOPE_RULES_OFF = [
 ];
 
 const RULES_OFF = [...PAGE_SCOPE_RULES_OFF, ...PAINT_SCOPE_RULES_OFF];
+
+/** `axe.run` 的第二参（关掉 RULES_OFF 那一批）。 */
+type AxeOptions = NonNullable<Parameters<typeof axe.run>[1]>;
+
+/* 提到模块级而不是在每个故事的调用点现拼（ISSUE #6500）：那一处外面套着
+ * `describe → it → captureConsole(async …)` 三层回调，再把 `RULES_OFF.map(...)`
+ * 的箭头函数放进去就是第 4 层 —— `max-nested-callbacks`（上限 3）当场红。
+ * 这份选项与故事无关，本来也只需要算一次。 */
+const AXE_OPTIONS: AxeOptions = {
+  resultTypes: ["violations"],
+  rules: Object.fromEntries(RULES_OFF.map((rule) => [rule, { enabled: false }])),
+};
 
 /** 组件文件（`button.tsx`）—— 登记的键用它，不随故事数量漂。 */
 function componentOf(storyFile: string): string {
@@ -184,6 +201,8 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
     const nodeSamples = new Map<string, string>();
     const unrenderable: Array<string> = [];
     const reasons = new Map<string, string>();
+    /* 收了噪声却没在故事里声明「故意报错」的那些键（ISSUE #6500）—— 静音不等于放行。 */
+    const noisyUndeclared: Array<string> = [];
     const argTypeDefaultHits: Array<string> = [];
     let rendered = 0;
 
@@ -220,7 +239,10 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
               : undefined;
         /* 每个故事一趟：渲染 → 判 → **立刻卸载**。放在 afterEach 里做等于没做
          * （见文件头第 ① 条，那一次的假存量比这份名单大两个数量级）。 */
-        let view: ReturnType<typeof render> | null = null;
+        /* 用 holder 而不是 let view = null：赋值发生在 captureConsole 的回调里，
+         * TS 的控制流分析看不到，let 会被**窄化成 null**，后面的 view?.unmount()
+         * 于是报 Property unmount does not exist on type never（本文件实测）。 */
+        const mountedView: { current: ReturnType<typeof render> | null } = { current: null };
         try {
           let tree: ReactNode;
           if (renderFn) {
@@ -236,13 +258,20 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
           if (tree === null || tree === undefined || tree === false || tree === "") {
             throw new Error("render 未返回可判的节点（副作用式 / 空 render）");
           }
-          // render 接受 ReactNode，tree 已经是判过空的节点，无需再压成 ReactElement。
-          view = render(tree);
+          /* 渲染 + axe 跑在一个把 `console.error/warn` 收进内存的窗口里：错误态故事会由
+           * React 与 `ErrorBoundary.componentDidCatch` 各自打一段 stderr，那是**现场**、
+           * 不是缺陷 —— 但它和真错误在 CI 日志里长得一样（ISSUE #6500）。收掉之后
+           * **必须**还判一次「这些故事声明过没有」，见本段末尾那段断言。 */
           // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
-          const results = await axe.run(view.baseElement, {
-            resultTypes: ["violations"],
-            rules: Object.fromEntries(RULES_OFF.map((rule) => [rule, { enabled: false }])),
+          const { value: results, captured } = await captureConsole(async () => {
+            const mounted = render(tree);
+            mountedView.current = mounted;
+            return axe.run(mounted.baseElement, AXE_OPTIONS);
           });
+          const noiseCount = captured.errors.length + captured.warnings.length;
+          if (noiseCount > 0 && story.parameters?.test?.dangerouslyIgnoreUnhandledErrors !== true) {
+            noisyUndeclared.push(`${key}（${noiseCount} 条）`);
+          }
           rendered += 1;
           for (const violation of results.violations) {
             findings.push({
@@ -271,7 +300,7 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
           unrenderable.push(key);
           reasons.set(key, reasonOf(error));
         } finally {
-          view?.unmount();
+          mountedView.current?.unmount();
           cleanup();
         }
       }
@@ -287,6 +316,14 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
     expect(
       argTypeDefaultHits,
       `argTypes 里出现了 defaultValue（${argTypeDefaultHits.join("、")}）—— Storybook 会把它折进 args，而本用例按「{...meta.args, ...story.args}」浅合并。先把它折进合并再登记，别拿与 Storybook 不同的输入判 a11y。`,
+    ).toEqual([]);
+
+    /* 静音不是放行（ISSUE #6500）：打了 stderr 的故事必须在**故事自己**那里声明
+     * `parameters.test.dangerouslyIgnoreUnhandledErrors = true`。没声明却打了 ⇒ 那是没人
+     * 预期的错误，把它点出来，而不是连日志一起收掉当没发生。 */
+    expect(
+      noisyUndeclared,
+      `这些故事渲染时打了 console 输出、却没在故事里声明 parameters.test.dangerouslyIgnoreUnhandledErrors（${noisyUndeclared.join("、")}）—— 要么它是故意报错的现场（去故事里声明），要么是真错（别静音它）`,
     ).toEqual([]);
 
     const actual = asLedger(findings, unrenderable);

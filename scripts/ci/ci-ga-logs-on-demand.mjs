@@ -45,7 +45,9 @@
  * `GA_LOG_RUN_ID`（可选，要搬哪条 GA run；空 = GA 侧本次新跑的那条）、
  * `GA_LOG_HEAD_SHA`（可选，checkout 哪笔；空 = 镜像仓默认分支 HEAD）、
  * `CNB_COMMIT`（`GA_LOG_HEAD_SHA` 缺席时的兜底）、
- * `GA_LOG_MERGE_SHA`（ISSUE #6091：**本地点名的目标提交**，即 `--gh-logs` 目标那一笔）。
+ * `GA_LOG_MERGE_SHA`（ISSUE #6091：**本地点名的目标提交**，即 `--gh-logs` 目标那一笔）、
+ * `GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE`（ISSUE #6497：GA run 标题里那两段，只影响**展示**，
+ * 取不到就不带、标题退回只念 sha）。
  *
  * ## `head_sha` 的兜底（ISSUE #6189）
  *
@@ -82,7 +84,7 @@ export const ON_DEMAND_SCOPE = "all";
  * 收齐前提（纯函数，可注入 env 给用例）。
  *
  * @param {Record<string, string | undefined>} env 进程环境
- * @returns {{ok:true, token:string, repo:string, pr:string, runId:string, headSha:string, mergeSha:string} | {ok:false, reasons:string[]}}
+ * @returns {{ok:true, token:string, repo:string, pr:string, prLabel:string, prTitle:string, runId:string, headSha:string, mergeSha:string} | {ok:false, reasons:string[]}}
  */
 export function resolveOnDemandContext(env) {
   const token = String(env.GITHUB_MIRROR_TOKEN ?? "").trim();
@@ -96,6 +98,10 @@ export function resolveOnDemandContext(env) {
   /* 两个键都要**非空**才算给了值（`??` 只挡 null / undefined，空串会被当成有值，
    * 那样兜底就不生效 —— 平台注入空串与没注入在读数上长得一样）。 */
   const headSha = String(env.GA_LOG_HEAD_SHA || env.CNB_COMMIT || mergeSha).trim();
+  /* run 标题那两段（ISSUE #6497）：由 `ship-ga-logs-on-demand.mjs` 从平台 PR 详情读好后
+   * 随触发命令带进来。缺席就是空串 ⇒ 那一跑在 GA 的 run 列表上只念 sha（老形态）。 */
+  const prLabel = String(env.GA_LOG_PR_LABEL ?? "").trim();
+  const prTitle = String(env.GA_LOG_PR_TITLE ?? "").trim();
   /** @type {string[]} */
   const reasons = [];
   if (!token) reasons.push("`GITHUB_MIRROR_TOKEN` 缺席（平台池 imports 那一格没接上？）");
@@ -103,7 +109,7 @@ export function resolveOnDemandContext(env) {
   if (!/^\d+$/u.test(pr)) reasons.push("`GA_LOG_PR_NUMBER` 缺席或不是纯数字（挂到哪张 PR？）");
   return reasons.length > 0
     ? { ok: false, reasons }
-    : { headSha, mergeSha, ok: true, pr, repo, runId, token };
+    : { headSha, mergeSha, ok: true, pr, prLabel, prTitle, repo, runId, token };
 }
 
 /**
@@ -112,12 +118,17 @@ export function resolveOnDemandContext(env) {
  * 只把非空的值带进 `inputs`：GA `workflow_dispatch` 的空串输入会覆盖 `default: ""`，
  * 语义上等价，但少带几个键让「按需档到底改了哪几格」一眼可读。
  *
- * @param {{pr:string, runId:string, headSha:string, mergeSha?:string}} c 前提
+ * @param {{pr:string, runId:string, headSha:string, mergeSha?:string, prLabel?:string, prTitle?:string}} c 前提
  * @returns {Record<string, string>} `dispatchRequest` 的 `extraInputs`
  */
 export function onDemandInputs(c) {
   /** @type {Record<string, string>} */
   const inputs = { pr_number: c.pr, relay_scope: ON_DEMAND_SCOPE };
+  /* ISSUE #6497：run 标题那两段。`pr_number` 只决定「日志挂到哪张 PR」，而 run 列表上
+   * 那一行是靠 `pr_label` / `pr_title` 念「在修什么」—— 少了它们，按需档在 GA 上
+   * 恒是一条 `PR #manual · <sha>`，几十条同形条目谁也认不出谁。取不到就不带。 */
+  if ((c.prLabel ?? "") !== "") inputs.pr_label = c.prLabel ?? "";
+  if ((c.prTitle ?? "") !== "") inputs.pr_title = c.prTitle ?? "";
   if (c.runId !== "") inputs.run_id = c.runId;
   /* ISSUE #6091：把目标提交带进去，GA 侧 relay marker 才写得出一条有身份的 `sha=`
    * （缺它 ⇒ `sha=` 空串 ⇒ 本地读者既念不出「属于哪一笔」，也判不出「本条落地了没有」）。 */
@@ -160,6 +171,16 @@ export async function main(options = {}) {
   }
   const runPart = ctx.runId === "" ? "" : ` · run=${ctx.runId}`;
   const mergePart = ctx.mergeSha === "" ? "" : ` · merge_sha=${ctx.mergeSha.slice(0, 8)}`;
+  /* run 标题那一念（ISSUE #6497）：派发前把「GA 上会叫什么」念出来，读者不必去 run
+   * 列表里对；两段都缺时这一行就是老形态，一眼能看出「标题没带到」而不是「渲染坏了」。 */
+  const labelPart = [ctx.prLabel, ctx.prTitle].filter((x) => x !== "").join(" · ");
+  if (labelPart === "") {
+    log(
+      "[ga-logs-on-demand] GA run 标题：只有 sha（`GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE` 都没带）⇒ 本跑在 run 列表上认不出「在修什么」",
+    );
+  } else {
+    log(`[ga-logs-on-demand] GA run 标题：${labelPart} · <sha>`);
+  }
   log(
     `[ga-logs-on-demand] 按需发起：PR #${ctx.pr} · scope=${ON_DEMAND_SCOPE}${runPart}${mergePart} → ` +
       `${ctx.repo}/.github/workflows/${ON_DEMAND_WORKFLOW}`,

@@ -30,6 +30,16 @@ import {
 } from "./ci-ga-verdict-hints.mjs";
 
 /**
+ * 收工口那三段话术出口的签名（`@typedef` 而不是逐枚写在内联类型里）：
+ * `attributionLines` 是归属读数、`greenCredentialLines` 是绿档凭据、`errorLogsHint`
+ * 是判红提示，三者都**零档或一档**入参、交一组待念的句子。写成别名是因为内联
+ * 类型里那几枚签名会变成多行英文注释（§12.4.6 的硬闸），而类型本身在代码里
+ * 已有出处，不必在注释里再抄一份。
+ *
+ * @typedef {(...args: any[]) => string[]} Fn 交一组待念句子的话术出口
+ */
+
+/**
  * 收工口那几枚布尔：**这一跑该不该现在退出**与**为什么**（ISSUE #6496 从回读格搬来）。
  *
  * ## 为什么住在这里
@@ -321,8 +331,7 @@ export function finishHints(io) {
  *     terminalUnreachable: boolean, ownerIdentifiedBySelfReport: boolean,
  *     notVerifiable: boolean, otherRun: boolean, identityMark?: string,
  *     identityText?: string},
- *   attributionLines: Function, greenCredentialLines: Function,
- *   errorLogsHint: Function}} io 读数与几个话术出口
+ *   attributionLines: Fn, greenCredentialLines: Fn, errorLogsHint: Fn}} io 读数与几个话术出口
  * @returns {number} 这一跑的退码（与搬来之前逐字相同）
  */
 export function finishAndExit(io) {
@@ -383,8 +392,7 @@ export function finishAndExit(io) {
  * 都不掺进去）—— 这个判断原样搬来，不在这里再折一遍。
  *
  * @param {{json: boolean, status: any, mergeSha: string, pr: string, codeWithOwner: number,
- *   attributionLines: Function, greenCredentialLines: Function,
- *   errorLogsHint: Function}} io 读数与三个话术出口
+ *   attributionLines: Fn, greenCredentialLines: Fn, errorLogsHint: Fn}} io 读数与三个话术出口
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀；`--json` 时为空数组）
  */
 export function finishReadings(io) {
