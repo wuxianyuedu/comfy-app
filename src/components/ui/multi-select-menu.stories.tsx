@@ -9,10 +9,11 @@ import { MultiSelectMenu } from "~/components/ui/multi-select-menu";
  * 与 `MultiModeSelect`（工作流模式编辑器，带默认模式指针 + 分类页签 + 草稿事务）不同，本件即时 onChange、无草稿。
  */
 const OPTIONS = [
-  { count: 3, label: "磁盘工作流", value: "disk" },
-  { count: 1, label: "官方工作流", value: "official" },
-  { count: 7, label: "云端工作流", value: "cloud" },
+  { label: "磁盘工作流", value: "disk" },
+  { label: "官方工作流", value: "official" },
+  { label: "云端工作流", value: "cloud" },
 ];
+const COUNTS = { cloud: 7, disk: 3, official: 1 };
 
 const meta = {
   title: "UI/MultiSelectMenu",
@@ -20,6 +21,7 @@ const meta = {
   args: {
     allLabel: "全部来源",
     "aria-label": "按来源筛选",
+    counts: COUNTS,
     options: OPTIONS,
     selected: OPTIONS.map((option) => option.value),
     onChange: () => undefined,
@@ -31,13 +33,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装：勾选集合住在调用处。 */
-function Demo({ disabled }: { disabled?: boolean }) {
+const Demo = ({ disabled }: { disabled?: boolean }) => {
   const [selected, setSelected] = useState(OPTIONS.map((option) => option.value));
   return (
     <div className="flex w-80 flex-col gap-3">
       <MultiSelectMenu
         allLabel="全部来源"
         aria-label="按来源筛选"
+        counts={COUNTS}
         disabled={disabled}
         onChange={setSelected}
         options={OPTIONS}
@@ -51,7 +54,7 @@ function Demo({ disabled }: { disabled?: boolean }) {
       </p>
     </div>
   );
-}
+};
 
 export const AllSelected: Story = {
   render: () => <Demo />,

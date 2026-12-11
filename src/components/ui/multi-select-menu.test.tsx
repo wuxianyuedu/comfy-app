@@ -5,10 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MultiSelectMenu } from "./multi-select-menu";
 
 const OPTIONS = [
-  { count: 3, label: "磁盘", value: "disk" },
-  { count: 1, label: "官方", value: "official" },
-  { count: 7, label: "云端", value: "cloud" },
+  { label: "磁盘", value: "disk" },
+  { label: "官方", value: "official" },
+  { label: "云端", value: "cloud" },
 ];
+const COUNTS = { cloud: 7, disk: 3, official: 1 };
 
 function open(label: string) {
   // 触发器的可访问名是 aria-label（覆盖可见文案），按它定位再点开。
@@ -108,6 +109,7 @@ describe("MultiSelectMenu", () => {
       <MultiSelectMenu
         allLabel="全部来源"
         aria-label="按来源筛选"
+        counts={COUNTS}
         onChange={() => undefined}
         options={OPTIONS}
         selected={["disk"]}

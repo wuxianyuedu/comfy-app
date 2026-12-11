@@ -181,6 +181,13 @@ function useModelTreeFacets(entries: ReadonlyArray<ModelTreeEntry>) {
   return { applyFacets, facets, visibleEntries };
 }
 
+/** 稳定选项清单（§5225 G 档：不在渲染期现建 options 数组）；计数走 counts 映射。 */
+const FACET_SOURCE_OPTIONS = TREE_SOURCES.map((item) => ({ label: item.label, value: item.id }));
+const FACET_KIND_OPTIONS = MODEL_TEST_KINDS.map((kind) => ({
+  label: MODEL_TEST_KIND_LABELS[kind],
+  value: kind,
+}));
+
 /** 左栏「来源 / 用途」多选筛选条（#6534）：只显示勾选集合，默认全勾；计数取全量条目。 */
 const ModelTreeFacetBar = ({
   entries,
@@ -190,38 +197,40 @@ const ModelTreeFacetBar = ({
   entries: ReadonlyArray<ModelTreeEntry>;
   facets: ModelTreeFacets;
   onChange: (next: ModelTreeFacets) => void;
-}) => (
-  <div className="flex flex-wrap items-center gap-1.5">
-    <MultiSelectMenu
-      allLabel="全部来源"
-      aria-label="按来源筛选模型"
-      onChange={(next) => {
-        onChange({ ...facets, sources: next.filter(isModelTreeSource) });
-      }}
-      options={TREE_SOURCES.map((item) => ({
-        count: entries.filter((entry) => entry.source === item.id).length,
-        label: item.label,
-        value: item.id,
-      }))}
-      popoverMinWidth={150}
-      selected={facets.sources}
-    />
-    <MultiSelectMenu
-      allLabel="全部用途"
-      aria-label="按用途筛选模型"
-      onChange={(next) => {
-        onChange({ ...facets, kinds: next.filter(isModelTestKind) });
-      }}
-      options={MODEL_TEST_KINDS.map((kind) => ({
-        count: entries.filter((entry) => entry.kind === kind).length,
-        label: MODEL_TEST_KIND_LABELS[kind],
-        value: kind,
-      }))}
-      popoverMinWidth={150}
-      selected={facets.kinds}
-    />
-  </div>
-);
+}) => {
+  const sourceCounts: Record<string, number> = {};
+  const kindCounts: Record<string, number> = {};
+  for (const entry of entries) {
+    sourceCounts[entry.source] = (sourceCounts[entry.source] ?? 0) + 1;
+    kindCounts[entry.kind] = (kindCounts[entry.kind] ?? 0) + 1;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <MultiSelectMenu
+        allLabel="全部来源"
+        aria-label="按来源筛选模型"
+        counts={sourceCounts}
+        onChange={(next) => {
+          onChange({ ...facets, sources: next.filter(isModelTreeSource) });
+        }}
+        options={FACET_SOURCE_OPTIONS}
+        popoverMinWidth={150}
+        selected={facets.sources}
+      />
+      <MultiSelectMenu
+        allLabel="全部用途"
+        aria-label="按用途筛选模型"
+        counts={kindCounts}
+        onChange={(next) => {
+          onChange({ ...facets, kinds: next.filter(isModelTestKind) });
+        }}
+        options={FACET_KIND_OPTIONS}
+        popoverMinWidth={150}
+        selected={facets.kinds}
+      />
+    </div>
+  );
+};
 
 export function ModelTestTree({
   className,

@@ -17,8 +17,6 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 
 export type MultiSelectOption = {
-  /** 选项右侧计数徽标（不传则不显示）。 */
-  count?: number;
   label: string;
   value: string;
 };
@@ -28,9 +26,12 @@ type MultiSelectMenuProps = {
   allLabel: string;
   "aria-label": string;
   className?: string;
+  /** 选项值 → 计数徽标（不传或该值缺项则不显示徽标）。 */
+  counts?: Readonly<Record<string, number>>;
   disabled?: boolean;
   /** 勾选集合变化：按 `options` 顺序回传选中值（空数组 = 一项都没勾）。 */
   onChange: (next: Array<string>) => void;
+  /** 选项清单（调用方传**稳定引用**，别在渲染期现建数组——见 §5225 G 档）。 */
   options: ReadonlyArray<MultiSelectOption>;
   /** 浮层最小宽度（px）。 */
   popoverMinWidth?: number;
@@ -48,6 +49,7 @@ export const MultiSelectMenu = ({
   allLabel,
   "aria-label": ariaLabel,
   className,
+  counts,
   disabled = false,
   onChange,
   options,
@@ -113,6 +115,7 @@ export const MultiSelectMenu = ({
         </div>
         {options.map((option) => {
           const checked = selectedSet.has(option.value);
+          const count = counts?.[option.value];
           return (
             <Button
               aria-checked={checked}
@@ -142,7 +145,7 @@ export const MultiSelectMenu = ({
               <TruncatedText className="min-w-0 flex-1 truncate text-sm">
                 {option.label}
               </TruncatedText>
-              {option.count !== undefined && <CountBadge count={option.count} />}
+              {count !== undefined && <CountBadge count={count} />}
             </Button>
           );
         })}

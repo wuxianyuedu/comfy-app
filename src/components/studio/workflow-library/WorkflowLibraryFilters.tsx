@@ -58,6 +58,13 @@ const isSource = (value: string): value is WorkflowSource =>
 const isType = (value: string): value is WorkflowTypeCategory =>
   (WORKFLOW_TYPE_CATEGORIES as ReadonlyArray<string>).includes(value);
 
+/* 稳定引用（§5225 G 档：不在渲染期现建 options 数组）；计数走 counts 映射。 */
+const SOURCE_OPTIONS = WORKFLOW_SOURCES.map((key) => ({ label: SOURCE_LABELS[key], value: key }));
+const TYPE_OPTIONS = WORKFLOW_TYPE_CATEGORIES.map((key) => ({
+  label: TYPE_LABELS[key],
+  value: key,
+}));
+
 /**
  * 筛选触发按钮的统一样式：`w-auto` + `min-w`（选项文案长短不同，固定宽度会
  * 截掉长文案或给短文案留白）。`shrink-0` 是硬要求（规范 03 §3.8.1），排不下
@@ -83,14 +90,15 @@ export function WorkflowLibraryFilters({
         allLabel="全部来源"
         aria-label="按来源筛选工作流"
         className={TRIGGER_CLS}
+        counts={{
+          cloud: sourceCounts.cloud,
+          disk: sourceCounts.disk,
+          official: sourceCounts.official,
+        }}
         onChange={(next) => {
           onSourceFiltersChange(next.filter(isSource));
         }}
-        options={WORKFLOW_SOURCES.map((key) => ({
-          count: sourceCounts[key],
-          label: SOURCE_LABELS[key],
-          value: key,
-        }))}
+        options={SOURCE_OPTIONS}
         popoverMinWidth={170}
         selected={sourceFilters}
       />
@@ -99,14 +107,11 @@ export function WorkflowLibraryFilters({
         allLabel="全部类型"
         aria-label="按任务类型筛选工作流"
         className={TRIGGER_CLS}
+        counts={{ audio: typeCounts.audio, image: typeCounts.image, video: typeCounts.video }}
         onChange={(next) => {
           onTypeFiltersChange(next.filter(isType));
         }}
-        options={WORKFLOW_TYPE_CATEGORIES.map((key) => ({
-          count: typeCounts[key],
-          label: TYPE_LABELS[key],
-          value: key,
-        }))}
+        options={TYPE_OPTIONS}
         popoverMinWidth={150}
         selected={typeFilters}
       />
