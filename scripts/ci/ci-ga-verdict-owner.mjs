@@ -404,10 +404,26 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
     const second = misinterpreted && !first.read.hasScript;
     const again = second ? probe(callbackStageId(exec, slug, sn, { skipLookup: true })) : first;
     /* 第二次读到东西才换掉第一次那份应答：两格都空时保留第一次的读数，`mark` 才不会从
-     * `(no-content)` 漂成 `(broken)`（ISSUE #6479 的第二形现场）。 */
-    const picked = again.read.pr !== "" || again.ok || !first.ok ? again : first;
-    /* 读数出口（ISSUE #6479）：只念、不判 —— 调用方拿它把「平台答回来的是哪一格、读没读到、
-     * 几行」写进日志，归属判决仍走返回值那一条链。 */
+     * `(no-content)` 漂成 `(broken)`（ISSUE #6479 的第二形现场）。
+     *
+     * ⚠️ **第二格认出身份时也是它**（ISSUE #6492 现场）：上一版这里写的是
+     * `again.read.pr !== "" || again.ok || !first.ok ? again : first` —— 只要第二次
+     * 的应答**带 content 数组**（哪怕里面一个自报行都没有）就整体换成第二份。而按名字查
+     * 到的格 id 与现场实测的 `stage-0` 不是同一格时（回调流水线的 Ends 族也会被按名字
+     * 命中），第二份是一条**认不出身份的空应答**，于是第一份里那句本来认得出的
+     * `callback self sha=… pr=…` 被换掉，读数反而念「没读到 content」。
+     * 判据只该认「认出身份」这一件事：两份都认不出时，留**行数多的那一份**（它至少说明
+     * 这条路上读过什么），再退化成第一份。 */
+    const picked =
+      again.read.pr !== "" && again.read.sha !== ""
+        ? again
+        : again.ok && (!first.ok || again.lines > first.lines)
+          ? again
+          : first;
+    /* 读数出口（ISSUE #6479）：只念、不判 —— 调用方拿它把「哪一格、读没读到、几行」
+     * 写进日志，归属判决仍走返回值那一条链。 */
+    /* 契约只有三枚（`stageId` / `ok` / `lines`）：调用方念的是**平台答回来的格 id**，
+     * 「第几格」那一枚没有读者（ISSUE #6488 已把它换掉）。 */
     out.probe?.({ lines: picked.lines, ok: picked.ok, stageId: picked.stageId });
     if (picked.read.pr !== "" && picked.read.sha !== "") {
       /* `identity` 只装两枚身份读数（契约与 `identityOfCallbackLog` 的老出口逐字对齐）：

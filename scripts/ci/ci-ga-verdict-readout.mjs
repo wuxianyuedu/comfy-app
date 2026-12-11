@@ -75,6 +75,7 @@ import { readOption } from "./ci-ga-verdict-callback.mjs";
  * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
  * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
 import { attributionLines } from "./ci-ga-verdict-attribution.mjs";
+import { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
   ABSENT_MARK,
@@ -114,6 +115,7 @@ export {
  * `tests/no-platform-ci-config.test.ts` 那一族按这个入口 import，逐字不变。 */
 export {
   absentLines,
+  identityNotRecognizedLines,
   notOursLines,
   otherRunLines,
   ownerShaMissingLines,
@@ -184,27 +186,10 @@ export const DEFAULT_POLL_MS = 10 * 1000;
  * @typedef {(url: string, init: {headers: Record<string, string>}) => Promise<FetchResponse>} FetchLike
  */
 
-/**
-}
-
-/**
- * 判红那一眼补的人读提示：本格只读 GA 结论，失败 job 的日志正文怎么取。
- *
- * 日志正文由 GA 收尾 job 搬到 CNB（附件 + PR 评论/描述镜像），本地取回入口是
- * `pnpm ship --gh-logs pr:<号>`（站内读、无需出站 github.com）。提示只在**明确判红**
- * 时打（绿 / 没判过都不打），且只读：不改三态、不改退码、不发网络请求。命令形状与
- * `ci-ga-logs-relay.mjs` 评论/描述里那条同源，由用例逐字对账，别两处各写一份形状。
- *
- * @param {string} pr PR 号（IID；前提齐全时必是数字串）
- * @returns {string[]} 逐行日志（每行自带 `[ga-readout]` 前缀）
- */
-export function errorLogsHint(pr) {
-  return [
-    "[ga-readout] 判红了：本格只站内回读 GA 送回的结论（commit-statuses），这里没有失败 job 的日志正文。",
-    `[ga-readout] 错误日志怎么取：\`pnpm ship --gh-logs pr:${pr}\`（优先从 CNB 站内读判红日志附件，无需出站 github.com，也不需要 GitHub 令牌）。`,
-    "[ga-readout] 同一份附件链也挂在本 PR 的评论与描述里，可直接点开；CNB 侧缺席会如实念一行并退回 GitHub 链路。",
-  ];
-}
+/* 判红时「日志怎么取」那条提示住在 `ci-ga-verdict-hint-logs.mjs`（`max-lines` 400 行
+ * 口径切出来的）；这里再导出一次，既有调用面（本文件主流程 + 用例的转出口）逐字不变 ——
+ * 一份实现、多个出口（§12.18）。 */
+export { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
 
 /**
  * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
@@ -341,6 +326,7 @@ export async function main(io = {}) {
     if (evidence.state === "failed") {
       /* 一秒都不轮询：派发没发生 ⇒ GA 那一跑不存在 ⇒ 回调永远不会来。退码仍是 2
        * （没判过 = fail-closed 拦合），只是不再把 70m 预算花在一个不存在的结果上。 */
+      /* 派发没发生 ⇒ 这一跑既没有状态也没有在场证明，两枚都是定值。 */
       return emitNoFact({ json, log, present: false, state: "", waitedMs: 0 });
     }
   }
@@ -371,8 +357,13 @@ export async function main(io = {}) {
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
   /** 构建号 → 「回调自报身份」这一格日志**读成了什么**（ISSUE #6452 / #6476）。
-   *  读一次就缓存：每 10s 一眼时不该每眼都去读同一格日志 —— 而且这一读是**两次**
-   *  平台调用（认格 id + 读日志），一次都不该在轮询里重复。 */
+   *
+   *  缓存只缓存**认出来了的那一份**（ISSUE #6493）：每 10s 一眼时不该每眼都去读同一格
+   *  日志 —— 而且这一读是**两次**平台调用（认格 id + 读日志）。但「没认出来」不能跟着
+   *  缓存到底：那一读可能发生在回调 build **还没跑到结论判定**的时候，那时 `stage-0`
+   *  在平台上只有骨架（PR #6487 现场：读的那一眼已等 6m，回调还在排队；等它跑完，同一
+   *  格有 89 行、第 86 行就是 `callback self sha=… pr=…`）。缓存一个「当时为空」的读数
+   *  等于把这一跑唯一一条走得通的归属证据永久判死。 */
   const selfReported = new Map();
   /**
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
@@ -383,7 +374,20 @@ export async function main(io = {}) {
    *   「有、只是判据没认下」；只喂话术）
    */
   const identityReadingOf = (sn) => {
-    if (!selfReported.has(sn)) {
+    const cached = selfReported.get(sn);
+    /* 什么才落缓存，一条判据两半：**认出来了的**才认缓存（ISSUE #6493），而**骨架**
+     * `(no-content)` 不落（ISSUE #6490 第三处）—— 它只是「那一笔还在跑 / 日志还没落全」
+     * 的暂时形态，下一眼同一格就会变成能读的那一份；缓存一个「当时为空」的读数等于把
+     * 这一跑唯一一条走得通的归属证据永久判死。
+     *
+     * 更前的成因（ISSUE #6493 现场）：没认出来的那一份可能只是「那一刻平台上还没有」，
+     * 轮询下一眼要重新问一次 —— 认不出仍是 `2`，这里改的只是「要不要再读一眼」。 */
+    if (
+      cached === undefined ||
+      cached.identity.pr === "" ||
+      cached.identity.sha === "" ||
+      cached.mark === IDENTITY_NO_CONTENT
+    ) {
       /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行），只念、不判（ISSUE #6479）。 */
       let shape = "";
       const reading =
@@ -398,20 +402,26 @@ export async function main(io = {}) {
                 shape = `${one.stageId || "(未标)"} · ${one.ok ? `${one.lines} 行` : "没读到 content"}`;
               },
             });
-      /* 骨架**不是终态读数**（#6490）：`(no-content)` 在「那一笔还在跑 / 日志还没落全」时
-       * 也会出现，这一眼之后它就会变成能读的那一份 ⇒ 这一档不进缓存，每眼重读。 */
-      if (reading.mark !== IDENTITY_NO_CONTENT) {
+      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。 */
+      if (
+        reading.identity.pr !== "" &&
+        reading.identity.sha !== "" &&
+        reading.mark !== IDENTITY_NO_CONTENT
+      ) {
         selfReported.set(sn, reading);
       }
       /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
-       * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」。 */
+       * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」；
+       * `(no-line)` 而正文在手时由 `identityLine` 转述那一行（ISSUE #6487）。 */
       if (!json) {
         const { identity, mark } = reading;
         log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
       }
       return reading;
     }
-    return selfReported.get(sn);
+    /* 缓存命中 ⇒ 交回那一份；一次都没读过 ⇒ 与「没问过」同形（`text` 是契约必填那枚，
+     * ISSUE #6487：缺了它调用方分不开「有正文但没那一行」与「压根没读到」）。 */
+    return cached ?? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" };
   };
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
@@ -610,10 +620,20 @@ export async function main(io = {}) {
      * ⇒ **一条判据都没接上**，直到预算见底。
      * 所以这一档**不挂在 `unverified` 上**：它只问「本笔终态了吗」+「归属还读得出来吗」，
      * 与 `unverified` / `unrecognizedTerminal` 那两条（都要求「归属表是全空的」）互补。 */
+    /* ⚠️ **自报身份这条路还读得到东西时不算「结构性不到」**（ISSUE #6493 现场）：
+     * 线上（PR #6487 · 回读格 `cnb-1nj-1k9gd264g`）那一跑终态 + 全 403，按这一档
+     * 6m13s 就收工退了 2 —— 而回调 build `cnb-294-1k9gdda6d` 当时**还在排队**，
+     * 「自报身份」那一跳读回的是骨架；等它跑完，同一格有 89 行、第 86 行就是
+     * `callback self sha=f1b467b4… pr=6487`。也就是说那一刻的 `no-content` 是
+     * **"还没写上去"**，不是"永远读不到"—— 拿它替 GA 抢答正是 #6452 记过的那个错。
+     * 所以只在自报身份这条路**也**认不出时才收工（`IDENTITY_NO_LINE` 那一档：读到了、
+     * 里面确实没有那一行，再等也等不到）。退码一个字不改。 */
+    const identityStillPossible = lastIdentity.identityMark === IDENTITY_NO_CONTENT;
     const terminalUnreachable =
       status.present &&
       status.terminal === true &&
       code === CODE.NO_FACT &&
+      !identityStillPossible &&
       (status.absent === true || status.denied === true);
     /* 「本笔已是终态、而我不认识它」也是**提前收工**那一支（ISSUE #6477）：
      * 现场（PR #6466 · `cnb-tvv-1k9fpk6im`）本跑 sha 三个来源全空 ⇒ `unverified` 恒假
@@ -670,6 +690,9 @@ export async function main(io = {}) {
       /* 终局那一行与「为什么收工」那几段住在 `ci-ga-verdict-verdict.mjs`（R5 拆件）：
        * 这里只把已判完的几枚读数交过去，本文件不再长一截话术。 */
       const waited = waitedLabel(now(), deadline, budgetMs);
+      /* 已等的墙钟：收工那一段三条出口（没判过 / 判红判绿 / `--json`）读的是**同一枚**
+       * 读数，算三次是同一个表达式的三份抄件（§12.12）。 */
+      const waitedMs = Math.max(0, now() - (deadline - budgetMs));
       const line = finishLine({
         status,
         codeWithOwner,
@@ -697,23 +720,10 @@ export async function main(io = {}) {
             log(hint);
           }
         }
-        emitNoFact({
-          json,
-          log,
-          present: lastPresent,
-          state: lastState,
-          waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-        });
+        emitNoFact({ json, log, present: lastPresent, state: lastState, waitedMs });
       } else {
         log(
-          json
-            ? JSON.stringify({
-                code,
-                state: lastState,
-                present: lastPresent,
-                waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-              })
-            : line,
+          json ? JSON.stringify({ code, state: lastState, present: lastPresent, waitedMs }) : line,
         );
       }
       /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红

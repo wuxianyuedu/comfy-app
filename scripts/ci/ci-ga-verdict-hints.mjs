@@ -159,6 +159,43 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
 }
 
 /**
+ * 「归类条目读回来的身份没认出来」那两行（ISSUE #6487）。
+ *
+ * 这两行此前**写死了一种成因**（「它读到了 sha 却没有 `pr=`」）。现场（PR #6487 ·
+ * `cnb-65t-1k9gc0eg4`）那一跑的自报行却是完整的
+ * `[ga-verdict] callback self sha=dfe7c1d4… pr=6487` —— 认不出来的原因压根不是缺 `pr=`，
+ * 而是那几格日志里**没有这一行**（平台对已过清理期的跑只回骨架）。把成因写死等于留一句
+ * 「指错方向」的读数，而这里正是被派来「说清为什么没走通」的那一处。
+ *
+ * 所以按 {@link identityMarkLines} 的同一枚词表分档念：认没认出、以及认出的形态
+ * （`read` 那一枚）决定用哪种写法；其余成因一律退回旧的兜底句（那一句对
+ * `no-line` / `no-content` / `denied` / `broken` 都还成立，逐条读数由
+ * `identityMarkLines` 自己补在下面）。
+ *
+ * @param {string} [mark] {@link identityReadingOfCallbackLog} 的那一枚读数
+ * @returns {string[]} 逐行（两行，与旧形状同长度）
+ */
+export function identityNotRecognizedLines(mark = "") {
+  /** 旧兜底句（只改掉那句写死的成因）：成因由下一行 `identityMarkLines` 那条读数补齐。 */
+  const noLine = [
+    "  那条走得通的路（回读侧认回调自报的身份：它自己日志里那句 `callback sha=… pr=…`，",
+    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）**这一跑没认出",
+    "  这一笔** —— 那几格日志里没有可供认出的那一行（成因见下一行读数），于是归属判据只剩",
+    "  「sha 等不等」这一端，而自报的 sha 是合并态合成提交、与本跑预合并 sha 天然不同源（ISSUE #6473）。",
+  ];
+  /* 「认出来了却仍走到这一档」是**另一件事**（自报那份被判成别人的 / 归户没认下它），
+   * 那时该指的不是补读权、也不是再读日志。其余成因（`no-line` / `no-content` / `denied` /
+   * `broken` / `no-input`）一律落兜底句，逐条的成因读数由 `identityMarkLines` 补在下面。 */
+  if (mark === "(read)") {
+    return [
+      "  那条出路**这一跑其实认出来了**（回调自报的身份读得到），而本跑那一笔仍没入账 ——",
+      "  下一动作不是补读权、也不是再读日志，而是等本跑那笔回调送到（或 `pnpm ship --rerun-ci`）。",
+    ];
+  }
+  return noLine;
+}
+
+/**
  * 「归属链被读权挡回来了」那一档的人读读数（ISSUE #6452）。
  *
  * 与 {@link unverifiedLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一动作
@@ -192,15 +229,12 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
     ...(buildNo(status)
       ? [`[ga-readout]   本跑那一笔的构建号已在手上：\`${buildNo(status)}\``]
       : []),
-    "  那条走得通的路（回读侧认回调自报的身份：它自己日志里那句 `callback sha=… pr=…`，",
-    "  走 `get-build-stage` 的 `repo-cnb-trigger:r`，见 `identityOfCallbackLog`）**这一跑也没认出",
-    "  这一笔** —— 自报身份没认出来时，归属判据只剩「sha 等不等」这一端，而自报的",
-    "  sha 是合并态合成提交、与本跑预合并 sha 天然不同源（ISSUE #6473）。",
-    "  ⚠️ 「自报行读得到了但没认出来」有三种：① 那一格回的日志里根本没有那一行（读的是",
-    "  别的格）；② 那一行**形状对不上**正则（ISSUE #6480：内联 sh 的 `echo` 不解释 `\n`，",
-    "  自报行曾原样落地成一行字面量）；③ 那一格是真的、自报行也在，只是没执行出可认的那一形。",
-    "  要分这三种，直接把那格的 `content` 打出来看 —— 上面那条 `get-build-stage` 命令就够了，",
-    "  判据不在这一行话术里。",
+    /* 「这一跑也没认出这一笔」那句与它的**成因**必须一起变（ISSUE #6487 · PR #6487 现场）：
+     * 旧话术把后半句写死成「它读到了 sha 却没有 `pr=`」，而现场那一跑的自报行是
+     * `[ga-verdict] callback self sha=dfe7c1d4… pr=6487` —— 两枚都好好的，日志里那句
+     * 「没认出来（那几格日志里没有这一行）」才是现场读数。写死一种成因 = 下一跑拿到的
+     * 是一句**指错方向**的读数，而这里恰恰是被派来「说清为什么没走通」的那一处。 */
+    ...identityNotRecognizedLines(why.identity),
     "  剩下的一条：派发侧把预合并 sha 直接送进 `env`",
     "  （`GA_CALLBACK_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`），回读侧按它定向枚举。",
     "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了（ISSUE #6477）。",
