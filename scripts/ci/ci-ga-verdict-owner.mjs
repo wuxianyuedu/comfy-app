@@ -27,6 +27,9 @@ import { field, isRecord } from "./ci-ga-verdict-ids.mjs";
  * 因为两者回答的不是同一个问题。 */
 const CALLBACK_SELF_MARK = /\[ga-verdict\] callback (?:self )?sha=/;
 
+/** 平台在 `status` / `state` 两列里说的「这一笔正在写日志」（`Running` / `运行中`）。 */
+const RUNNING_RE = /^(?:running|运行中)$/i;
+
 /** 回调流水线里那一格的名字（`.cnb.yml` 的 `GA 结论判定`）。 */
 export const CALLBACK_STAGE_NAME = "GA 结论判定";
 
@@ -368,7 +371,7 @@ export function isVerdictStageOf(one) {
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
  * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
- *   stageName?: string}) => void}} [out]
+ *   stageName?: string, shape?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -400,7 +403,7 @@ export function isVerdictStageOf(one) {
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
  * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
- *   stageName?: string}) => void}} [out]
+ *   stageName?: string, shape?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -464,7 +467,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 读一格日志，并把它认成自报身份。
      *
      * @param {string} stageId 格 id
-     * @returns {{stageId: string, lines: number, ok: boolean,
+     * @returns {{stageId: string, lines: number, ok: boolean, shape: string,
      *   read: {pr: string, sha: string, text: string, hasScript: boolean, hit: boolean,
      *     stageName: string, isVerdictStage: boolean},
      *   res: ReturnType<typeof cnbJson>}}
@@ -485,6 +488,12 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
         stageId,
         ok: Array.isArray(content),
         lines: Array.isArray(content) ? content.length : 0,
+        /* 应答形状的**原始读数**（ISSUE #6506 现场复核）：`(no-content)` 有两种成因 ——
+         * 平台只回骨架（`data` 在、`content` 不在），与「`data` 压根没有」（读错了格 /
+         * 应答形状变了）。旧读数把两者念成同一句，而下一步完全不同。这里把应答里
+         * **实际有哪些键**交出去（只念键名、不念内容），读者不必再去猜。 */
+        shape:
+          res === null || res === undefined ? "(no-json)" : Object.keys(res.json ?? {}).join(","),
         read: identityFromStage(res),
       };
     };
@@ -543,6 +552,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
       hit: picked.read.hit,
       lines: picked.lines,
       ok: picked.ok,
+      shape: picked.shape,
       stageId: picked.stageId,
       stageName: picked.read.stageName,
     });
@@ -573,6 +583,67 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据 —— 但要**说清是哪种坏**
      * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
     return miss(executorAbsent(error) ? IDENTITY_NO_INPUT : IDENTITY_BROKEN);
+  }
+}
+
+/**
+ * 那一笔回调 build 自己的**状态与进度**（ISSUE #6506）。
+ *
+ * 治的是「回读格盯着一笔再也不会动的回调 build 走满 70m 预算」：现场（PR #6499 ·
+ * 回调 `cnb-kfc-1k9i2k1qh`）`Pending` 12 次之后转 `State=Failed`，回读格每一眼念的
+ * 都是「排队/启动中」—— 而那一笔再等也不会写新日志。
+ *
+ * ⚠️ **`updateTime` 不在应答里**（#6506 现场复核）：`get-build-status` 的
+ * `pipelinesStatus[]` 只有 `id` / `name` / `status` / `duration` / `stages` / `labels` /
+ * `ip`，没有任何时间戳字段。第一版按 `updateTime` 判「没在动」，本机与线上都恒读不到
+ * ⇒ 签名恒空 ⇒ 判据一次都不会触发。现在的签名只用**平台真的答得出来**的那几枚：
+ *   · `status`（流水线级）：`pending` → `running` → 终态；
+ *   · 逐格 `id=status` 串：从「一格都没起」到「哪一格在跑 / 哪一格挂了」每一次都在变。
+ * 两者一起，就是这一笔「走到哪一步了」的全部读数。
+ *
+ * `running` 是「这一笔正在写日志」的正面证据（流水线级或任一格是 `running` / `start`）；
+ * 它只用来**别在它还在推进时重送** —— 慢不等于坏。
+ *
+ * @param {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} exec 平台执行者
+ * @param {string} slug 仓库 slug
+ * @param {string} sn 回调 build 的构建号
+ * @returns {{running: boolean, stageCn: string, stateCn: string, updateTime: string}}
+ *   `running` ⇒ 这一笔正在跑；`stateCn` 是流水线级状态；`stageCn` 是逐格状态串
+ *   （`prepare=success stage-0=error …`）；`updateTime` 该应答**没有**这个字段，
+ *   留着只为兼容既有调用面的形状，恒空串。读不到时四枚全空 —— 调用方据此**不计数**
+ *   （「没读到」不许被当成「没在动」，那会把它变成一条自己重跑自己的放大器）。
+ */
+export function callbackBuildClockOf(exec, slug, sn) {
+  /** @type {{running: boolean, stageCn: string, stateCn: string, updateTime: string}} */
+  const none = { running: false, stageCn: "", stateCn: "", updateTime: "" };
+  if (typeof exec !== "function" || !slug || !sn) {
+    return none;
+  }
+  try {
+    const res = cnbJson(exec, ["build", "get-build-status", "--repo", slug, "--sn", sn, "-v"]);
+    const data = field(res?.json, "data");
+    const pipelines = field(data, "pipelinesStatus");
+    /* 取第一条流水线的读数（回调 build 只有一条；多笔时取顶端那一笔，与
+     * `callbackStageId()` 遍历 `pipelinesStatus` 的口径一致）。 */
+    const top = isRecord(pipelines) ? Object.values(pipelines).at(0) : undefined;
+    const stateCn = String(field(top, "status") ?? field(data, "status") ?? "").trim();
+    const stages = field(top, "stages");
+    const stageCn = Array.isArray(stages)
+      ? stages
+          .map((it) => `${String(field(it, "id") ?? "")}=${String(field(it, "status") ?? "")}`)
+          .join(" ")
+      : "";
+    return {
+      /* 一级在跑，或任一格在跑 / 刚起（`start`）都算 —— 这一笔还在写日志。 */
+      running: RUNNING_RE.test(stateCn) || /(?:^|=)(?:running|start)$/im.test(stageCn),
+      stageCn,
+      stateCn,
+      /* 该应答没有这个字段（见上），留着只为形状兼容。 */
+      updateTime: "",
+    };
+  } catch {
+    /* 读不到不构成结论：四枚空串 ⇒ 调用方不计数（与 `ownerDenied` 那条安全边际同源）。 */
+    return none;
   }
 }
 

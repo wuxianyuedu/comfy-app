@@ -592,6 +592,33 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
     expect(output).toContain("--json");
   });
 
+  test("执行者里只写着那串命令的**注释行** ⇒ 红，并点名那一行（ISSUE #6499 现场）", ({ repo }) => {
+    withProbe(repo);
+    /* 现场形状：台账说这一形的执行者是 `.cnb.yml`，而那份文件里写着这串命令的只有一行
+     * **停用的原文**（`#   script: …`）。旧读数只说「要么改了形状、要么没人跑」，
+     * 而这两种都不是病因 —— 病因是「恢复用的原文被登记成了执行者」，且那一行确实
+     * 长成调用行的样子（`#` 之后是 `script:`，`isCallLine()` 只排除 `#` 开头的行）。
+     * 所以这一档必须单独念一句、并把那一行原样带出来，否则读者照着前两条去查。 */
+    repo.write(".cnb.yml", `  #   script: node scripts/${PROBE}\n`);
+    repo.write(
+      "scripts/gates/.gate-executor-ledger.json",
+      ledgerWith({
+        [PROBE]: [
+          { flags: [], judges: "这一形只在停用的原文里出现过", executors: [".cnb.yml"] },
+          { flags: ["--staged"], judges: "另一形", executors: ["package.json"] },
+        ],
+      }),
+    );
+    repo.write(
+      "package.json",
+      JSON.stringify({ scripts: { a: `node scripts/${PROBE} --staged` } }),
+    );
+    const { code, output } = repo.run();
+    expect(code, "注释行不算执行者").toBe(1);
+    expect(output, "要念出「那一行不是调用行」，不是笼统一句「没人跑」").toContain("不是调用行");
+    expect(output, "要点名那一行").toContain(`script: node scripts/${PROBE}`);
+  });
+
   test("台账条目自己不许空着：没写 judges ⇒ 红", ({ repo }) => {
     withProbe(repo);
     repo.write("package.json", JSON.stringify({ scripts: { a: "x" } }));
