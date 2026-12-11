@@ -111,6 +111,18 @@ const PAINT_SCOPE_RULES_OFF = [
 
 const RULES_OFF = [...PAGE_SCOPE_RULES_OFF, ...PAINT_SCOPE_RULES_OFF];
 
+/** `axe.run` 的第二参（关掉 RULES_OFF 那一批）。 */
+type AxeOptions = NonNullable<Parameters<typeof axe.run>[1]>;
+
+/* 提到模块级而不是在每个故事的调用点现拼（ISSUE #6500）：那一处外面套着
+ * `describe → it → captureConsole(async …)` 三层回调，再把 `RULES_OFF.map(...)`
+ * 的箭头函数放进去就是第 4 层 —— `max-nested-callbacks`（上限 3）当场红。
+ * 这份选项与故事无关，本来也只需要算一次。 */
+const AXE_OPTIONS: AxeOptions = {
+  resultTypes: ["violations"],
+  rules: Object.fromEntries(RULES_OFF.map((rule) => [rule, { enabled: false }])),
+};
+
 /** 组件文件（`button.tsx`）—— 登记的键用它，不随故事数量漂。 */
 function componentOf(storyFile: string): string {
   return `${storyFile.replace("../src/components/ui/", "").replace(".stories.tsx", "")}.tsx`;
@@ -228,7 +240,7 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
         /* 每个故事一趟：渲染 → 判 → **立刻卸载**。放在 afterEach 里做等于没做
          * （见文件头第 ① 条，那一次的假存量比这份名单大两个数量级）。 */
         /* 用 holder 而不是 let view = null：赋值发生在 captureConsole 的回调里，
-         * TS 的控制流分析看不到，let 会被**窄化成 null**，后面的 iew?.unmount()
+         * TS 的控制流分析看不到，let 会被**窄化成 null**，后面的 view?.unmount()
          * 于是报 Property unmount does not exist on type never（本文件实测）。 */
         const mountedView: { current: ReturnType<typeof render> | null } = { current: null };
         try {
@@ -254,10 +266,7 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
           const { value: results, captured } = await captureConsole(async () => {
             const mounted = render(tree);
             mountedView.current = mounted;
-            return axe.run(mounted.baseElement, {
-              resultTypes: ["violations"],
-              rules: Object.fromEntries(RULES_OFF.map((rule) => [rule, { enabled: false }])),
-            });
+            return axe.run(mounted.baseElement, AXE_OPTIONS);
           });
           const noiseCount = captured.errors.length + captured.warnings.length;
           if (noiseCount > 0 && story.parameters?.test?.dangerouslyIgnoreUnhandledErrors !== true) {
