@@ -142,10 +142,13 @@ function LeftColumn({
     tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
 
   return (
-    /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
-     * 高度随内容，底部空隙由页面既有内边距给。 */
+    /* 三栏各自封顶、栏内滚动（#6528 对齐 #4983/#4991）：xl 下左栏与中/右栏同一 max-h +
+     * overflow-y-auto。此前左栏按 #4997 做成「静态栏：不设 max-h / 不内部滚动」，随树内容长高，
+     * 而中/右栏已封顶 —— 左树超出视口时把整行撑过一屏，滚到底时封顶的中/右列下方露白。
+     * 让左栏也封顶滚动后：树超出可栏内看全、页面不出滚动条、三栏底部对齐；分组头吸顶
+     * （stickyTreeHeaderClass）相对左栏这个滚动容器照常工作（#5622 口径）。 */
     <aside
-      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64"
+      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:max-h-[calc(100dvh-96px)] xl:w-64 xl:overflow-y-auto"
       id="model-test-left-column"
     >
       {/* 未封装工作流不进候选树（#5713）：提示放在树上方（树很长），逐条给
