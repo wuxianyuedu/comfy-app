@@ -115,6 +115,8 @@ export type ViewableImageProps = {
   fallback?: MediaFallback;
   /** 查看器标题；缺省用 `alt`。 */
   label?: string;
+  /** 加载成功时回调，拿到底层媒体元素（读自然尺寸 / 宽高比走这里，别自己摸 `naturalWidth`，与 `MediaThumbnail` 同口径；本组件恒为图片，实参即 `<img>`）。 */
+  onLoad?: (media: HTMLImageElement | HTMLVideoElement) => void;
   src?: string | null;
   /** 缩略图上的提示文案（鼠标悬停）。 */
   title?: string;
@@ -130,6 +132,7 @@ export function ViewableImage({
   className,
   label,
   fallback,
+  onLoad,
   title = "点击查看大图",
 }: ViewableImageProps) {
   const [open, setOpen] = useState(false);
@@ -160,6 +163,7 @@ export function ViewableImage({
             alt={alt}
             className={className}
             fallback={fallback}
+            onLoad={onLoad}
             onLoadError={() => {
               setFailedSrc(src);
             }}

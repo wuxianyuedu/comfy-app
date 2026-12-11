@@ -27,7 +27,6 @@ import type { ModelTestRetryPayload } from "~/components/studio/history/history-
 import {
   candidateValue,
   MODEL_TEST_KIND_LABELS,
-  modelTestIdentity,
   modelTestSessionKey,
   type ModelTestKind,
   type UnencapsulatedWorkflow,
@@ -302,13 +301,6 @@ export function ModelTestView({
   };
 
   const hasModel = c.selectedModel !== "";
-  const identity = modelTestIdentity({
-    candidateLabels: c.candidateLabels,
-    kind: c.kind,
-    mode: c.mode,
-    selectedCandidate: c.selectedCandidate,
-    selectedModel: c.selectedModel,
-  });
 
   /* 页面树的条目装配（ISSUE #4916 / #4952）：跨三种用途取候选、按可测模式
      展开成条目；生成中徽标由 generatingModels 集合驱动（#4838 同一读数）。 */
@@ -442,6 +434,10 @@ export function ModelTestView({
                       c.restoreRun(run);
                     }}
                     onScopeChange={setRunScope}
+                    onView={(run) => {
+                      /* 查看该次运行（#6576）：参数 / 参考图 / 产物 / 状态整份载入，不发起生成。 */
+                      c.viewRun(run);
+                    }}
                     runs={runsForScope(
                       c.runs,
                       runScope,
@@ -460,7 +456,6 @@ export function ModelTestView({
               <ModelTestResultPanel
                 c={c}
                 excerptPretty={excerptPretty}
-                identity={identity}
                 onExcerptPretty={setExcerptPretty}
               />
             )}

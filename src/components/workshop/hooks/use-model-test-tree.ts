@@ -13,7 +13,7 @@ import { useTRPC } from "~/trpc/react";
 import { defaultModeForKind } from "../model-test-config";
 import type { ModelTestCatalogErrors } from "../model-test-config";
 import { modelTreeEntriesForKind, type ModelTreeEntry } from "../model-test-tree";
-import { useTestCatalog } from "./use-model-test";
+import { useTestCatalog } from "./use-model-test-catalog";
 
 export type ModelTestTreeCatalog = {
   /** 全部用途的树条目（每条 = 某用途下某模式可测的一个候选）。 */
