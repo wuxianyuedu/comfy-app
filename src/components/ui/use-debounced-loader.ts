@@ -18,19 +18,24 @@ import { beginStaleRun } from "~/lib/stale-run";
  * 在本出口内一次给全，外部只需给值、延迟与「这一轮怎么加载」。
  *
  * 两个差异用参数承载，不复制实现：`immediateWhen` 给「空词立即加载」那一处，
- * `deps` 给搜索词以外会重开一轮的取数维度（scope / folder / 刷新票据）。
+ * `depsKey` 给搜索词以外会重开一轮的取数维度（scope / folder / 刷新票据）。
+ *
+ * 为什么是 `depsKey: string` 而不是 `deps: Array<unknown>`：依赖数组**长度必须固定**，
+ * 而调用处的取数维度各不相同 —— 展开成 `[...deps]` 既让 `react/exhaustive-deps`
+ * 判不了（"complex expression in the dependency array"），也让判据看不出重开条件。
+ * 收成一个由调用处自己拼的可比较键，触发条件就写在调用点那一行上（ISSUE #6444）。
  */
 export function useDebouncedLoader<T>({
   value,
   delayMs,
   load,
-  deps = [],
+  depsKey = "",
   immediateWhen,
 }: {
   /** 防抖窗口（毫秒）。 */
   delayMs: number;
-  /** 搜索词以外会重开一轮的取数依赖（scope / folder / 刷新票据等）。 */
-  deps?: Array<unknown>;
+  /** 搜索词以外会重开一轮的取数维度，拼成**一个可比较的键**（`scope|folder|票据` 这类）。 */
+  depsKey?: string;
   /** 命中该判据时跳过窗口、立即加载（如空搜索词立即回到全量列表）。 */
   immediateWhen?: (value: T) => boolean;
   /** 窗口安静后跑的一轮加载；`commit` 里做这一轮的写入。 */
@@ -61,8 +66,7 @@ export function useDebouncedLoader<T>({
       guard.dispose();
       clearTimeout(timer);
     };
-    /* deps 由调用处逐项给出，长度固定；展开进依赖数组才能让外部维度变化重开一轮。
-     * value 也在依赖里：每敲一字就清旧 timer、作废旧轮次（原版逐字重排 timer 的语义）。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [value, delayMs, ...deps]);
+    /* `depsKey` 由调用处拼好（重开条件写在那一行上）；`value` 也在依赖里：每敲一字就
+     * 清旧 timer、作废旧轮次（原版逐字重排 timer 的语义）。 */
+  }, [value, delayMs, depsKey]);
 }

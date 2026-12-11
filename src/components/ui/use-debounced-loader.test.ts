@@ -102,11 +102,11 @@ describe("useDebouncedLoader", () => {
     await expect.poll(() => loaded.at(-1)).toBe("");
   });
 
-  it("deps 变化时重开一轮（切分类 / 刷新票据）", async () => {
+  it("depsKey 变化时重开一轮（切分类 / 刷新票据）", async () => {
     const load = vi.fn();
     const { rerender } = renderHook(
       ({ ticket }: { ticket: number }) => {
-        useDebouncedLoader({ value: "赛", delayMs: DELAY_MS, load, deps: [ticket] });
+        useDebouncedLoader({ value: "赛", delayMs: DELAY_MS, load, depsKey: String(ticket) });
       },
       { initialProps: { ticket: 0 } },
     );

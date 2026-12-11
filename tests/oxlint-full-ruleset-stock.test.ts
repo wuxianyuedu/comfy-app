@@ -74,7 +74,7 @@ const RULE_NAMES = oxlintRuleNames();
  * 每清完一条规则：删掉它的名单模块与 `fullRulesetStock` 那一行，把 `LEDGERED_RULES` 减一。
  * 这两个数是台账 §4.2 的镜像 —— 对不上说明名单与规则表漂了。 */
 const BATCH_RULES = 35;
-const LEDGERED_RULES = 17;
+const LEDGERED_RULES = 16;
 
 describe("「全规则档」存量挂账（#6455）", () => {
   it("规则表与挂账名单一一对应，且每条都真的挂在 oxlint 规则表里", () => {
