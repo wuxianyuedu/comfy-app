@@ -489,7 +489,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     const run = (_cmd: string, args: string[]): ExecResult => {
       const key = args.join(" ");
       /* ISSUE #6189：两跳都取不到才算「带不出来」——`get-pull` 与那条 build 都空。 */
-      if (key.includes("list-builds")) {
+      if (key.includes("get-build-logs")) {
         return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
       }
       if (key.includes("get-pull")) {
@@ -529,7 +529,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     });
     const MERGE = "d".repeat(40);
     const run = (cmd: string, args: string[]): ExecResult => {
-      if (args.join(" ").includes("list-builds")) {
+      if (args.join(" ").includes("get-build-logs")) {
         calls.push(args.join(" "));
         return {
           error: null,
@@ -545,15 +545,51 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     };
     const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
     expect(got).toBe(MERGE);
-    expect(calls.some((c) => c.includes("list-builds"))).toBe(true);
+    expect(calls.some((c) => c.includes("get-build-logs"))).toBe(true);
     expect(lines.join("\n")).not.toContain("带不出来");
+  });
+
+  /* ISSUE #6499 现场：这一跳的两处形状都错了，而两处都不会自己出声。
+   *
+   *   · 命令名写的是 `list-builds` —— `cnb build --help` 的 12 条里根本没有它
+   *     （现名 `get-build-logs`），于是恒回「未知命令」；用例里那份假执行者按同一个
+   *     错名字造应答，所以单测一路绿；
+   *   · 应答信封是 `{data:{data:[…]}}`（`get-build-logs` 实测就是这个形状），
+   *     而这里按 `Array.isArray(got.json.data)` 读 —— 即使命令名改对了也照样 `null`。
+   *
+   * 两处合起来的后果不是「这一次取不到」，而是**兜底整条不存在**：`get-pull` 的
+   * `head.sha` 读出来是源分支头（同树不同 sha）时，认领就再也退不到预合并 sha，
+   * `--gh-logs pr:<号>` 恒念「没有目标 sha 那一笔」，日志一条都到不了读者手里。 */
+  it("兜底那一跳认的是 `get-build-logs` 与它套一层的信封（#6499 现场）", () => {
+    const MERGE = "f".repeat(40);
+    const calls: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      calls.push(args.join(" "));
+      if (args.includes("get-build-logs")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          /* 实测形状：`data` 不是数组，列表在 `data.data` 里（`asArray()` 收的就是它）。 */
+          stdout: envelope({ data: [{ event: "pull_request", sha: MERGE }], hasMore: false }),
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: envelope({}) };
+    };
+    const lines: string[] = [];
+    expect(resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG })).toBe(
+      MERGE,
+    );
+    /* 命令名本身也要钉住：写回 `list-builds` 时这一条当场红。 */
+    expect(calls.some((c) => c.startsWith("build get-build-logs"))).toBe(true);
+    expect(calls.some((c) => c.includes("list-builds"))).toBe(false);
   });
 
   it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
     const lines: string[] = [];
     const base = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
     const run = (cmd: string, args: string[]): ExecResult =>
-      args.join(" ").includes("list-builds")
+      args.join(" ").includes("get-build-logs")
         ? { error: null, stderr: "", stdout: envelope([]), status: 0 }
         : base.run(cmd, args);
     expect(
