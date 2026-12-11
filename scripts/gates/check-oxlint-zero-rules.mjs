@@ -156,6 +156,12 @@ const ZERO_RULES = [
     rule: "unicorn/no-process-exit",
     issue: "#6444（A 批六：21 处改 exitCode / return；4 处「必须当场退出」留台账禁用）",
   },
+  // ── #6444「全规则档」A 批第七块（2026-12-11）：两个仓储文件按「一文件一类 + 入口转出」拆。
+  {
+    rule: "max-classes-per-file",
+    issue:
+      "#6444（A 批七：6 份全清 —— async-mutex / errors 拆件、两份测试替身、两个仓储拆成 5+2 份）",
+  },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。
