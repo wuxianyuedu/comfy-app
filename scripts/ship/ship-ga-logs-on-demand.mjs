@@ -294,9 +294,10 @@ export function pickOnDemandTargetSha(io) {
  * @param {number} pr PR 号
  * @param {string | null} [targetSha] 目标提交（`--gh-logs` 想读哪一笔；没有就不带）
  * @param {{label?: string, title?: string}} [runTitle] run 标题那两段（{@link readOnDemandRunTitle}）
+ * @param {string | null} [headSha] 镜像仓要 checkout 的那一笔（ISSUE #6189：`GA_LOG_HEAD_SHA`）
  * @returns {string[]} `cnb` 的参数
  */
-export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}) {
+export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}, headSha = null) {
   /** @type {string[]} */
   const env = [`GA_LOG_PR_NUMBER=${String(pr)}`];
   const want = normalizeSha(targetSha);
@@ -307,6 +308,13 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}) {
   const title = String(runTitle.title ?? "").trim();
   if (label !== "") env.push(`GA_LOG_PR_LABEL=${label}`);
   if (title !== "") env.push(`GA_LOG_PR_TITLE=${title}`);
+  /* ISSUE #6358：镜像仓 checkout 哪一笔也必须送进来。`ci-ga-logs-on-demand.mjs` 的
+   * `resolveOnDemandContext` 读的是 `GA_LOG_HEAD_SHA || CNB_COMMIT || merge_sha`，而这一跳
+   * 过去一枚都不传 ⇒ 平台池那一边只能落到 `CNB_COMMIT`（**默认分支 HEAD**），搬回来的
+   * 日志与要核的那笔提交无关。这里给的是目标提交：镜像仓里检得出来，且与 marker 的
+   * `sha=` 同源，不会造出「检的是 A、标的是 B」。 */
+  const head = normalizeSha(headSha);
+  if (head !== null) env.push(`GA_LOG_HEAD_SHA=${head}`);
   return [
     "build",
     "start-build",
@@ -490,7 +498,7 @@ export function triggerOnDemandLogs(io) {
   /* run 标题那两段（ISSUE #6497）：dry-run 也照读 —— 它是只读动作，计划里念出来的
    * 就是真会带出去的那两枚，而不是「计划里有、实跑时没有」。 */
   const runTitle = readOnDemandRunTitle({ pr: io.pr, run: io.run, slug: io.slug });
-  const args = onDemandTriggerArgs(io.slug, io.pr, targetSha, runTitle);
+  const args = onDemandTriggerArgs(io.slug, io.pr, targetSha, runTitle, targetSha);
   /* 派发前先问一句「这一轮是不是已经有人在搬了」（ISSUE #6520）：同 sha 上连着起
    * 四条 `#manual` run 不是平台的问题，是这一跳从来没问过。判据与读数见
    * {@link findInFlightOnDemand} —— 复用与真发都是「这一跳做完了」，差别只在念的那一行。 */

@@ -176,6 +176,24 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
     const start = calls.find((c) => c.includes("start-build")) ?? "";
     expect(start).toContain("GA_LOG_PR_LABEL=PR #");
     expect(start).toContain("GA_LOG_PR_TITLE=fix(ci): 标题");
+    /* ISSUE #6358：镜像仓 checkout 哪一笔也要送进去 —— 平台池那一边读的是
+     * `GA_LOG_HEAD_SHA || CNB_COMMIT || merge_sha`，缺这一枚就落到默认分支 HEAD。 */
+    expect(start).toContain(`GA_LOG_HEAD_SHA=${PR_MERGE_SHA}`);
+  });
+
+  /* ISSUE #6358：这一跳是「船侧只写、`scripts/ci/` 只读」的两半结构 —— 单独看任何一半
+   * 都是对的，合起来才可能「写了没人认」。判据：`--env` 里出现的每一枚 `GA_LOG_*` 都必须
+   * 在 `ci-ga-logs-on-demand.mjs` 里有一个 `env.<名>` 读取点。 */
+  it("契约：送出去的每一枚 GA_LOG_* 都有读取点（写 ⇄ 读不脱钩）", () => {
+    const shipSrc = readFileSync(
+      path.join(ROOT, "scripts/ship/ship-ga-logs-on-demand.mjs"),
+      "utf8",
+    );
+    const ciSrc = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
+    const sent = [...shipSrc.matchAll(/env\.push\(`(GA_LOG_[A-Z_]+)=/gu)].map((m) => m[1]);
+    expect(sent.length).toBeGreaterThan(0);
+    const orphans = sent.filter((name) => !ciSrc.includes(`env.${name}`));
+    expect(orphans).toEqual([]);
   });
 
   it("契约：事件名在 .cnb.yml 里真有一条同名的顶层流水线（不是凭空造的事件）", () => {
