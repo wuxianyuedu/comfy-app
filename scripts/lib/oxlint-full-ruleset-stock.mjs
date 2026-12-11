@@ -94,7 +94,6 @@ import { stock as maxDepth } from "./oxlint-full-ruleset-stock/max-depth.mjs";
 import { stock as promiseFunctionAsync } from "./oxlint-full-ruleset-stock/promise-function-async.mjs";
 import { stock as noDynamicDelete } from "./oxlint-full-ruleset-stock/no-dynamic-delete.mjs";
 import { stock as useUnknownInCatchCallbackVariable } from "./oxlint-full-ruleset-stock/use-unknown-in-catch-callback-variable.mjs";
-import { stock as ruleSuppression } from "./oxlint-full-ruleset-stock/rule-suppression.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -198,7 +197,6 @@ export const fullRulesetStock = [
     rule: "typescript/use-unknown-in-catch-callback-variable",
     files: useUnknownInCatchCallbackVariable,
   },
-  { rule: "react/rule-suppression", files: ruleSuppression },
 ];
 
 /**

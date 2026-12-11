@@ -115,10 +115,10 @@ export function useGenerate({
     return () => {
       guard.dispose();
     };
-    /* patch 是稳定的（setNodes setter + id）—— 故意省略以避免
-     * 重复触发；每个 (status="running", taskId) 只对账一次。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [d.status, taskIdForReconcile]);
+    /* `patch` 是稳定引用（父级 `useCallback([id, setNodes])` 的产物）⇒ 写进依赖不改变
+     * 触发时机，每个 (status="running", taskId) 仍只对账一次；补上它是为了不再需要
+     * 用 `oxlint-disable` 压 `react/exhaustive-deps`（`react/rule-suppression`）。 */
+  }, [d.status, taskIdForReconcile, patch]);
 
   /* ── 图片 / 视频生成 ── */
   const runGenerate = async () => {
