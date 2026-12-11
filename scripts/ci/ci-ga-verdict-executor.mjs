@@ -97,7 +97,11 @@ export function executorVersionOf(exec) {
       .split("\n")
       .map((one) => one.trim())
       .find((one) => one !== "");
-    return String(line ?? "").slice(0, 80);
+    /* 只认**版本号那一行**：`cnb --version` 打的是一串版本号，而假执行者 / 半坏的
+     * 执行者可能回一整段 JSON（用例的 fake runner 就是这样）。读不出数字形态就不猜 ——
+     * 那是「版本读不到」，不是「版本是这坨 JSON」。 */
+    const version = /\d+\.\d+\.\d+/.exec(String(line ?? ""))?.[0] ?? "";
+    return version;
   } catch {
     /* 探测自己坏掉不构成结论：版本那一格留空，别让它变成崩溃（与同文件另两枚同一条）。 */
     return "";

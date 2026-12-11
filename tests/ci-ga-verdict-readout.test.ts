@@ -2103,6 +2103,11 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       /* 第一眼（含它内部的两次探测）：那条格还是骨架；**第二眼**才写上去 —— 就是现场
        * 「读的时候回调还在排队、读完它才落盘」那一刻。 */
       run: (cmd: string, args: string[]) => {
+        /* 版本探针不是「读日志」：它不能算进 `reads`，也不该撞上 403 那条假回执
+         * （ISSUE #6494 新增的执行者读数会问它一次）。 */
+        if (args.includes("--version")) {
+          return { error: null, status: 0, stderr: "", stdout: "1.25.25\n" };
+        }
         if (!args.includes("get-build-stage")) {
           return forbidden(cmd, args);
         }

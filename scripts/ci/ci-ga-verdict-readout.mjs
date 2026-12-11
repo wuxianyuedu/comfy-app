@@ -367,6 +367,8 @@ export async function main(io = {}) {
           io.run
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
+  /** 这一跳的 `cnb` 版本（ISSUE #6494）：只探一次，`null` = 还没问过。 */
+  let /** @type {string | null} */ executorVersion = null;
   /** 构建号 → 「回调自报身份」这一格日志**读成了什么**（ISSUE #6452 / #6476）。
    *
    *  缓存只缓存**认出来了的那一份**（ISSUE #6493）：每 10s 一眼时不该每眼都去读同一格
@@ -434,9 +436,15 @@ export async function main(io = {}) {
          * 读不到、本机读得到时，两边已知的唯一差别是容器里那份 `cnb` CLI 的版本
          * （镜像装的是构建时的 latest）。这条只念**这一跳实际跑的那一版**，不改判决。 */
         if (mark === IDENTITY_NO_CONTENT && !json) {
-          log(
-            `[ga-readout]   执行者：cnb ${ownersRun === null ? "(这一跑没有执行者)" : executorVersionOf(ownersRun) || "(读不到版本)"}`,
-          );
+          /* 版本只探**一次**并缓存（多探一次就是多起一个子进程：这一格是 10s 一眼的
+           * 轮询，探针跟着每眼跑会白耗预算 —— 实测把 40ms 那一档的等待直接吃掉）。 */
+          if (executorVersion === null) {
+            executorVersion =
+              ownersRun === null
+                ? "(这一跑没有执行者)"
+                : executorVersionOf(ownersRun) || "(读不到版本)";
+          }
+          log(`[ga-readout]   执行者：cnb ${executorVersion}`);
         }
       }
       return reading;
@@ -613,19 +621,14 @@ export async function main(io = {}) {
       deadline,
       at: now(),
     });
-    /* 话术那几段要的几枚读数（`finishHints` 的入参契约）与收工判定同源：**同一份**
-     * `stopDecision()` 的返回值，别在这里按老名字再折一遍（§12.12）。 */
-    const {
-      codeWithOwner,
-      terminalUnknown,
-      terminalUnreachable,
-      ownerShaMissing,
-      ownerIdentifiedBySelfReport,
-      otherRun,
-    } = stop;
+    /* 话术要的几枚读数与收工判定同源：**同一份** `stopDecision()` 的返回值（§12.12）。 */
+    const { codeWithOwner } = stop;
     /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。 */
     const notVerifiable = unverifiedStatus(status);
     if (stop.stop) {
+      /* 时钟读一次就够（§12.12）：「已等多久」与「墙钟」是同一枚读数的两半，
+       * 分两次读会在 40ms 那种预算上自相矛盾（`waited=0m` 却已到点）。 */
+      const atExit = now();
       /* 收工那一刻念什么、退什么住在 `ci-ga-verdict-verdict.mjs` 的 `finishAndExit()`
        * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去
        * 只为把这份文件从 `max-lines` 的余量上让开 —— 判据与退码一个字未改。 */
@@ -636,16 +639,7 @@ export async function main(io = {}) {
         emitNoFact,
         errorLogsHint,
         greenCredentialLines,
-        hints: {
-          notOurs,
-          ownerIdentifiedBySelfReport,
-          ownerShaMissing,
-          terminalUnknown,
-          terminalUnreachable,
-          ...lastIdentity,
-          notVerifiable,
-          otherRun,
-        },
+        hints: { notOurs, ...stop, ...lastIdentity, notVerifiable },
         json,
         log,
         mergeSha,
@@ -655,8 +649,8 @@ export async function main(io = {}) {
         pr,
         state: lastState,
         status,
-        waited: waitedLabel(now(), deadline, budgetMs),
-        waitedWall: Math.max(0, now() - (deadline - budgetMs)),
+        waited: waitedLabel(atExit, deadline, budgetMs),
+        waitedWall: Math.max(0, atExit - (deadline - budgetMs)),
       });
     }
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
