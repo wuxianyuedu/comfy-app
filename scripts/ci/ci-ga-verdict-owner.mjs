@@ -20,7 +20,16 @@
  */
 import { cnbJson } from "../ship/ship-exec.mjs";
 import { executorAbsent } from "./ci-ga-verdict-executor.mjs";
-import { field, isRecord } from "./ci-ga-verdict-ids.mjs";
+/* 「第二条通路」拆在 `identity-record` 那一份（ISSUE #6550）：`check-infra-file-size.cjs`
+ * 的 R5 是 900 行硬闸、没有基线可登记，而这一段本来就是另一次平台请求、另一套应答形状，
+ * 不该和「日志正文怎么认」挤在同一份里。 */
+import { identityFromBuildRecord } from "./ci-ga-verdict-identity-record.mjs";
+import { field, isRecord, prOfBuild } from "./ci-ga-verdict-ids.mjs";
+
+/* `prOfBuild` 的家在叶子模块 `ci-ga-verdict-ids.mjs`（ISSUE #6550：`identity-record`
+ * 那一份也要用它，而它 import 本模块 ⇒ 放这里就是一条真的 import 环）。本模块原样
+ * 再导出，既有读者面一个字都不用改。 */
+export { prOfBuild } from "./ci-ga-verdict-ids.mjs";
 
 /** 自报行**出现过**的判据（不含值校验：`sha=` 那一位非法也算出现过 —— 那是「认不下的
  * 成因在判据这一侧」的现场，ISSUE #6494）。与 `selfReportedOf()` 的取值正则分开住，
@@ -580,16 +589,30 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 的原始回执**分开念，而不是笼统给一句「没认出来」：
      *   · 平台根本没答（`cnbJson` 回 `null` 而不抛）⇒ 再问一次原始回执，把「读权 403」
      *     从「读不成」里分出来；
-     *   · 答了但没有 `content`（平台对已过清理期的跑只回骨架）⇒ 那条路对这一笔没有正文；
+     *   · 答了但是没有 `content`（**只回了骨架**）⇒ 换一条**不读日志正文**的通道，
+     *     见下面的 `byId`（ISSUE #6550）；
      *   · 答了、有正文、只是没有那一行 ⇒ 换通路（回填 `GA_CALLBACK_SHA`）。 */
     if (picked.res === null || picked.res === undefined) {
       return miss(refusedReading(exec, slug, sn) ? IDENTITY_DENIED : IDENTITY_BROKEN);
     }
+    if (!picked.ok) {
+      /* ⚠️ ISSUE #6550：这一形（**应答有、正文没有**）此前直接落 `(no-content)`，而它是
+       * 「证据挂在日志正文上」这件事的全部代价 —— CI 里与开发机同一枚令牌、同一版 CLI，
+       * CI 拿到骨架、本机拿到 89 行（PR #6521 · `cnb-8gu-1k9idtpaq`），于是每次抖动都被
+       * 折成「没判过」并拦合。所以骨架之后**再问一次**：这次走那份记录上的原值
+       * （`get-build-logs --sn`，同一片权限域、不读正文）—— 它答得出「这笔绑的 sha」，
+       * 那正是身份的一半；PR 号再从标题 / 事件链接里认（{@link prOfBuild}）。
+       * 两条都空才落 `(no-content)`：**补证据链，不放宽判据**（退码仍是 2）。 */
+      const fromRecord = identityFromBuildRecord(exec, slug, sn);
+      if (fromRecord.identity.sha !== "") {
+        return { identity: fromRecord.identity, mark: IDENTITY_READ, text: "" };
+      }
+      return miss(IDENTITY_NO_CONTENT, picked.read.text);
+    }
     /* 有正文却没认出那一行 ⇒ 把正文一起带出去（ISSUE #6487）：现场（PR #6484 ·
      * `cnb-9j5-1k9ga3dpm`）那一格读到的 89 行里自报行形状完全正确，而话术念的是
-     * 「里面没有这一行」—— 读者被指去查一个没有病因的方向。有正文才带，没正文时
-     * `(no-content)` 那一档本来就是「平台对已过清理期的跑只回骨架」，带一份空串没有意义。 */
-    return miss(picked.ok ? IDENTITY_NO_LINE : IDENTITY_NO_CONTENT, picked.read.text);
+     * 「里面没有这一行」—— 读者被指去查一个没有病因的方向。 */
+    return miss(IDENTITY_NO_LINE, picked.read.text);
   } catch (error) {
     /* 读日志这一环坏掉不构成结论：退回原来的三层判据 —— 但要**说清是哪种坏**
      * （ISSUE #6476）：执行者自己没起来与平台答了个读不成，下一步不同。 */
@@ -822,32 +845,4 @@ export function ownerOf(value) {
     eventUrl: String(field(value, "eventUrl") ?? "").trim(),
   };
   return { ...owner, pr: prOfBuild(owner), selfReported: false };
-}
-
-/**
- * 从一笔回调 build 的记录里认它自报的 **PR 号**（ISSUE #6442）。
- *
- * 两处现成字段都带号，任一处认得出就算（都来自平台原值，不做推测）：
- *
- *   · `title`：PR 档的回调 build 标题带着合并前的 PR 标题与号，尾巴是 `(#<PR号>)`；
- *   · `eventUrl`：指向那笔提交的页面，PR 事件下形如 `…/-/pulls/<号>`。
- *
- * 认不出时回空串 —— 调用方据此**退回 sha 那一层**，不许把「没读到号」当成
- * 「它是别人的」。
- *
- * @param {{title?: unknown, eventUrl?: unknown}} owner 那笔回调 build 的归属读数
- * @returns {string} PR 号（纯数字串）；认不出时空串
- */
-export function prOfBuild(owner) {
-  const title = String(owner?.title ?? "");
-  const tail = /\(#(?<pr>\d+)\)\s*$/.exec(title);
-  if (tail?.groups?.pr) {
-    return tail.groups.pr;
-  }
-  const url = /\/pulls\/(?<pr>\d+)(?:[/?#]|$)/.exec(String(owner?.eventUrl ?? ""));
-  if (url?.groups?.pr) {
-    return url.groups.pr;
-  }
-  const titled = /#(?<pr>\d{2,})\b/.exec(title);
-  return titled?.groups?.pr ?? "";
 }
