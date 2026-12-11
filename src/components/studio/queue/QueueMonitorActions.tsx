@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Ban, Film, Pause, Play, RefreshCcw } from "lucide-react";
 
 import { ViewActions } from "~/components/studio/ViewActions";
@@ -176,7 +177,11 @@ export function CancelSingleDialog({
 
 /** 批量操作条（已选条目时显示）。 */
 export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
+  /* 「批量取消」的确认弹窗（替换 hook 里的 `window.confirm`，ISSUE #6444）。
+   * 选中条数在弹窗里点名：它既是「要取消几条」的读数，也是「选错了没有」的核对面。 */
+  const [confirmBatchCancel, setConfirmBatchCancel] = useState(false);
   if (c.selectedIds.size === 0) return null;
+  const selectedQueuedCount = c.queued.filter((entry) => c.selectedIds.has(entry.row.id)).length;
   return (
     <div className="border-border bg-card mb-3 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">
       <span className="text-ink-muted">已选 {c.selectedIds.size} 条（当前已加载）</span>
@@ -196,15 +201,35 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
       </Button>
       <Button
         className="px-2"
-        disabled={c.cancelAllBusy}
+        disabled={c.cancelAllBusy || selectedQueuedCount === 0}
         onClick={() => {
-          void c.batchCancel();
+          setConfirmBatchCancel(true);
         }}
         size="xs"
         variant="outline"
       >
         批量取消排队
       </Button>
+      <ConfirmDialog
+        cancelLabel="返回"
+        confirmLabel="确认取消"
+        danger
+        description={
+          selectedQueuedCount === 0
+            ? "选中项里没有仍在排队的任务 —— 正在运行的任务请逐条取消（行为不同：会中断生成）。"
+            : `将取消选中的 ${String(selectedQueuedCount)} 条排队任务：它们不会再执行，已产出的文件（如有）不会删除。`
+        }
+        onClose={() => {
+          setConfirmBatchCancel(false);
+        }}
+        onConfirm={() => {
+          setConfirmBatchCancel(false);
+          void c.batchCancel();
+        }}
+        open={confirmBatchCancel}
+        pending={c.cancelAllBusy}
+        title="批量取消排队任务？"
+      />
       <Button
         className="px-2"
         onClick={() => {

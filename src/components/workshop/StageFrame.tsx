@@ -34,7 +34,7 @@ export function StageFrame({ actions, children, description, hint, step, title }
         <div className="min-w-0 flex-1">
           <h2 className="u-title-stage">{title}</h2>
           {description === undefined ? null : (
-            <p className="text-muted-foreground mt-1 max-w-3xl text-xs">{description}</p>
+            <p className="text-ink-soft mt-1 max-w-3xl text-xs">{description}</p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -26,7 +26,10 @@ vi.mock("node:child_process", async (importOriginal) => {
 vi.mock("~/lib/process/kill-process-tree", () => ({
   killProcessTree: () => Promise.resolve({ ok: true, via: "mock" }),
 }));
-vi.mock("~/lib/process/executable-resolve", () => ({
+/* `resolveCommandInvocation` 住在 `~/lib/process/pnpm-resolve`（#6444 断环后调用方直接引用它），
+ * 所以替身也挂在那一路径上 —— 挂在 `executable-resolve` 上会让 pnpm-resolve 的真实现
+ * 拿不到 `realUsabilityProbe`（它是从那边 import 的）。 */
+vi.mock("~/lib/process/pnpm-resolve", () => ({
   resolveCommandInvocation: (name: string, args: Array<string>) => ({
     command: name,
     args,

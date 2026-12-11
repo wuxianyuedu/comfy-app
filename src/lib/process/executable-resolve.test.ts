@@ -22,14 +22,13 @@ import { test as platformTest } from "../../../tests/helpers/platform-fixtures";
 import {
   executableExts,
   executableKind,
-  pnpmInvocation,
-  pnpmJsEntry,
   realUsabilityProbe,
-  resolveCommandInvocation,
   usableCommand,
   whichCommand,
   type UsabilityProbe,
 } from "./executable-resolve";
+/* pnpm 那一族住在 `./pnpm-resolve`（`executable-resolve` 不再转出，见那边的说明）。 */
+import { pnpmInvocation, pnpmJsEntry, resolveCommandInvocation } from "./pnpm-resolve";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "exec-resolve-"));
 let seq = 0;

@@ -368,7 +368,7 @@ export function ModelTestInputCard({
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             c.notice.kind === "ok"
-              ? "bg-subtle text-muted-foreground"
+              ? "bg-subtle text-ink-muted"
               : "bg-destructive/10 text-destructive",
           )}
           role={c.notice.kind === "ok" ? "status" : "alert"}

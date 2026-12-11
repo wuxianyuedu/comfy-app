@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /* 工作流「历史版本」页签（ISSUE #6355）：同步 / 更新之前的那些版本在这里，
  * 点「还原」回到某一版。
  *
@@ -27,7 +29,7 @@ function TabEmpty() {
         <History className="size-7 opacity-40" />
       </div>
       <p className="text-sm">还没有历史版本</p>
-      <p className="text-muted-foreground/70 text-2xs">
+      <p className="text-ink-muted/70 text-2xs">
         磁盘工作流点「同步」、在线工作流点「更新」覆盖当前内容时， 被覆盖掉的那一版会自动留在这里
       </p>
     </div>
@@ -36,6 +38,11 @@ function TabEmpty() {
 
 export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabProps) {
   const { busyId, isBusy, loading, remove, restore, versions } = controller;
+  /* 必须在任何 `return` 之前：Hook 不能进条件分支（`react-hooks/rules-of-hooks`）。
+   * `new Date()` 是渲染期的不纯调用（`react/purity`）⇒ **挂载时取一次**；版本列表本身
+   * 在打开时拉取，两者同一时刻。列表常驻时相对时间会停在那一刻 —— 这里不挂定时器：
+   * 本页签是「看一眼最近几版」，不承担逐分钟刷新的职责。 */
+  const [now] = useState(() => new Date());
 
   if (loading && versions.length === 0) {
     return (
@@ -49,14 +56,13 @@ export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabPro
     return <TabEmpty />;
   }
 
-  const now = new Date();
   /* 判据走 `useItemAction` 的出口（`isBusy`）而不是在视图里写 `busyId === version.id`：
    * 忙碌位的比较只该有一处实现（规范 16 §16.2.4.40）。 */
   const anyBusy = busyId !== null;
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-soft text-2xs">
         「{name}」的历史版本（共 {versions.length} 条，最多保留最近 20 条）。 还原会把 RAW
         原件、布局坐标、对外参数连线与 IO 编辑一并还回去。
       </p>

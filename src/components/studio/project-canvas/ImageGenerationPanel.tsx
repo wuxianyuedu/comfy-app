@@ -38,7 +38,8 @@ export type ImageGenerationPanelProps = {
   /** 顶部 ResultCard 的「替换」回调（image/video 用；picture 忽略） */
   onReplaceResult?: () => void;
   patch: (p: Partial<CanvasNodeData>) => void;
-  seededFor: React.MutableRefObject<string | null>;
+  /** 重置「已按工作流播种」标记（ref 在 `use-workflow-io` 里，本组件只拿到出口）。 */
+  resetSeededFor: () => void;
   setWfModes: React.Dispatch<React.SetStateAction<WorkflowModesState | null>>;
   wfIO: WorkflowIOMap | null;
   wfIOLoading: boolean;
@@ -154,7 +155,7 @@ export function ImageGenerationPanel({
   wfIO,
   wfIOLoading,
   wfListLoading = false,
-  seededFor,
+  resetSeededFor,
   setWfModes,
   onGenerate,
   onReplaceResult,
@@ -237,7 +238,7 @@ export function ImageGenerationPanel({
   }, [modelTagLib, typeFilteredWorkflows]);
 
   const selectType = (code: string) => {
-    seededFor.current = null;
+    resetSeededFor();
     setWfModes(null);
     /* 切类型时若当前模型标签在新类型下没有工作流
      * 也清掉，避免 SelectMenu 残留「幽灵选项」。如仍匹配则保留。 */
@@ -261,7 +262,7 @@ export function ImageGenerationPanel({
     });
   };
   const selectModelTag = (name: string) => {
-    seededFor.current = null;
+    resetSeededFor();
     setWfModes(null);
     // 该模型下若只剩 1 个工作流，就直接选它，避免
     // 「选模型 → 再选工作流」两步。用户既然没歧义（只有 1 个），就不再让人
@@ -297,7 +298,7 @@ export function ImageGenerationPanel({
   };
   const selectWorkflow = (wfId: string) => {
     const wf = wfList.find((wfList) => wfList.id === wfId);
-    seededFor.current = null;
+    resetSeededFor();
     patch({
       workflowId: wfId,
       workflowName: wf?.name,

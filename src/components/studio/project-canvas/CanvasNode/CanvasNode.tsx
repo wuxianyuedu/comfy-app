@@ -77,7 +77,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     setWfModes,
     sourceFilter,
     setSourceFilter,
-    seededFor,
+    resetSeededFor,
   } = useWorkflowIo({ d, patch });
 
   /* 多模式保存：乐观更新 + 失败回滚都在这个 hook 里（视图零 IO）。
@@ -124,7 +124,7 @@ export const CanvasNode = React.memo(function CanvasNode({
       runGenerate,
       saveModes,
       seedModes: d.seedModes,
-      seededFor,
+      resetSeededFor,
       wfList,
     });
 
@@ -145,7 +145,7 @@ export const CanvasNode = React.memo(function CanvasNode({
           pickFile("inputImage");
         }}
         patch={patch}
-        seededFor={seededFor}
+        resetSeededFor={resetSeededFor}
         setWfModes={setWfModes}
         wfIO={wfIO}
         wfIOLoading={wfIOLoading}
@@ -257,7 +257,7 @@ export const CanvasNode = React.memo(function CanvasNode({
               modelTagLib={modelTagLib}
               onGenerate={runGenerate}
               patch={patch}
-              seededFor={seededFor}
+              resetSeededFor={resetSeededFor}
               setWfModes={setWfModes}
               wfIO={wfIO}
               wfIOLoading={wfIOLoading}

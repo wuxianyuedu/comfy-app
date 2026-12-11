@@ -19,7 +19,11 @@
  * `react/no-danger`（3，收成 `ui/trusted-html` 的单一注入点）/
  * `no-eval`（4，收成 `tests/helpers/page-script.ts` 的一处台账禁用）/
  * `react/no-clone-element`（2）、`react/globals`（9）（两族是 API / 测试探针形态，
- * 逐行台账禁用并写理由）。余 23 条。清完的都同批进了
+ * 逐行台账禁用并写理由）。
+ * 第三块清 `max-classes-per-file` 的 4/6 份（余 2 份仓储，另单处理），第四块清
+ * `react/purity`（3）与 `react/immutability`（9）：都是 React Compiler 语义，靠
+ * 「渲染期只读、提交后再写」与「ref 的写入口只留给持有者」两招，**没有**台账禁用。
+ * 余 21 条。清完的都同批进了
  * `scripts/gates/check-oxlint-zero-rules.mjs` 的 ZERO_RULES：回潮在那里当场红。
  *
  * ## 值照抄预设
@@ -92,11 +96,7 @@ import { stock as noDynamicDelete } from "./oxlint-full-ruleset-stock/no-dynamic
 import { stock as useUnknownInCatchCallbackVariable } from "./oxlint-full-ruleset-stock/use-unknown-in-catch-callback-variable.mjs";
 import { stock as noProcessExit } from "./oxlint-full-ruleset-stock/no-process-exit.mjs";
 import { stock as ruleSuppression } from "./oxlint-full-ruleset-stock/rule-suppression.mjs";
-import { stock as immutability } from "./oxlint-full-ruleset-stock/immutability.mjs";
-import { stock as noCycle } from "./oxlint-full-ruleset-stock/no-cycle.mjs";
 import { stock as maxClassesPerFile } from "./oxlint-full-ruleset-stock/max-classes-per-file.mjs";
-import { stock as noAlert } from "./oxlint-full-ruleset-stock/no-alert.mjs";
-import { stock as purity } from "./oxlint-full-ruleset-stock/purity.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -202,11 +202,7 @@ export const fullRulesetStock = [
   },
   { rule: "unicorn/no-process-exit", files: noProcessExit },
   { rule: "react/rule-suppression", files: ruleSuppression },
-  { rule: "react/immutability", files: immutability },
-  { rule: "import/no-cycle", files: noCycle },
   { rule: "max-classes-per-file", files: maxClassesPerFile },
-  { rule: "no-alert", files: noAlert },
-  { rule: "react/purity", files: purity },
 ];
 
 /**

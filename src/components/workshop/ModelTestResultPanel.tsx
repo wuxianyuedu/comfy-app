@@ -85,7 +85,7 @@ function Panel({
         {action === undefined ? (
           hint !== undefined &&
           hint !== "" && (
-            <TruncatedText className="text-2xs text-muted-foreground ml-auto min-w-0 truncate font-normal">
+            <TruncatedText className="text-2xs text-ink-muted ml-auto min-w-0 truncate font-normal">
               {hint}
             </TruncatedText>
           )
@@ -114,7 +114,7 @@ function StatusChip({
         state === "generating" && "bg-warning/10 text-warning-strong",
         state === "cancelled" && "bg-warning/10 text-warning-strong",
         state === "error" && "bg-destructive/10 text-destructive",
-        state === "idle" && "bg-subtle text-muted-foreground",
+        state === "idle" && "bg-subtle text-ink-muted",
       )}
     >
       <span
@@ -176,7 +176,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
           className="text-2xs flex items-start gap-2 px-3 py-1 font-mono"
           key={`${String(entry.t)}-${String(index)}`}
         >
-          <span className="text-muted-foreground shrink-0 tabular-nums">{clock}</span>
+          <span className="text-ink-muted shrink-0 tabular-nums">{clock}</span>
           <span
             className={cn(
               "w-11 shrink-0 font-semibold",
@@ -214,16 +214,16 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
   const resultUrl = c.result !== null && c.result.kind !== "chat" ? c.result.url : null;
   const kindIcon =
     c.result?.kind === "video" ? (
-      <Video className="text-muted-foreground/60 size-8" />
+      <Video className="text-ink-muted/60 size-8" />
     ) : c.result?.kind === "chat" ? (
-      <MessageSquareText className="text-muted-foreground/60 size-8" />
+      <MessageSquareText className="text-ink-muted/60 size-8" />
     ) : (
-      <ImageIcon className="text-muted-foreground/60 size-8" />
+      <ImageIcon className="text-ink-muted/60 size-8" />
     );
   return (
     <Panel hint={identity ?? "工坊同款产物提取 · 图片可缩放查看"} icon={<ImageIcon />} title="产物">
       <div className="flex items-center gap-2">
-        <span className="text-2xs text-muted-foreground">状态</span>
+        <span className="text-2xs text-ink-muted">状态</span>
         <StatusChip
           state={state}
           text={
@@ -242,15 +242,15 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
 
       {latestResponse !== undefined && (
         <dl className="text-2xs grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">端点</dt>
+          <dt className="text-ink-muted">端点</dt>
           <dd className="break-all">{latestResponse.endpoint}</dd>
-          <dt className="text-muted-foreground">耗时</dt>
+          <dt className="text-ink-muted">耗时</dt>
           <dd className="tabular-nums">
             {latestResponse.durationMs === undefined
               ? displayValue(latestResponse.durationMs)
               : `${String(latestResponse.durationMs)} ms`}
           </dd>
-          <dt className="text-muted-foreground">HTTP</dt>
+          <dt className="text-ink-muted">HTTP</dt>
           <dd className="tabular-nums">{displayValue(latestResponse.status)}</dd>
         </dl>
       )}

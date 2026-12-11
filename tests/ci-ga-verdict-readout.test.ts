@@ -40,6 +40,7 @@ import {
   missReasonOf,
   shapeOf,
   unrecognizedTerminalLines,
+  unverifiedLines,
   readCallbackOwners,
   readOneCallbackBuild,
   readCallbackStatus,
@@ -73,6 +74,7 @@ import {
 } from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
 import {
+  finalLookLines,
   finishHints,
   stopDecision,
   terminalLookPending,
@@ -882,7 +884,8 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
    * 于是 `cnb` 不可用（PR 档令牌没有 `repo-cnb-history:r`，环 1 / 环 2 全 403）时，
    * 一笔来路不明的 `failure` 会被**直接折红**—— 而 `attributionLines` 对同一笔念的是
    * 「归属不可判」。两句话打架，判决站在激进那一边 = 用「我没读到证据」判本 PR 红。
-   * 现在这一档退 `2`（没判过、fail-closed 拦合），下一动作是补读权。
+   * 现在这一档退 `2`（没判过、fail-closed 拦合）。「下一动作」那半句见 ISSUE #6538：
+   * 不再念「补读权」（PR 事件上没有开关可改，#3446）。
    * 「照旧入账」那条安全边际没有消失，它退到本跑 sha 也取不到的那一形（见下一组）。 */
   it("归属表读不到（cnb 不可用）⇒ 认不出是谁的，退 2 而不是折红", async () => {
     const lines: string[] = [];
@@ -1233,7 +1236,9 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
    *   · 上一版按 `#6240` 的「认不出 ⇒ 照旧入账」把它折成了**红**，而同一进程下一行
    *     `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」—— 两句话打架，
    *     判决站在激进那一边，等于用「我没读到证据」判本 PR 红。
-   * 修法：这一档退 `2`（没判过、fail-closed 拦合），并在话术里指到「补读权」。 */
+   * 修法：这一档退 `2`（没判过、fail-closed 拦合）。
+   * ⚠️ 「下一动作」那半句改过一版（ISSUE #6538）：原先念「补读权」，可那一枚读权在 PR
+   * 事件上**没有开关可改**（#3446），印成下一动作只把人指向一条走不通的路。 */
   const MERGE_SHA = "78acb63acd66422b623a1a01ccea156f803504e8";
   const sn = "cnb-sm7-1k9b8n4a5";
   const envelope = {
@@ -1388,7 +1393,17 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     const states = ["pending", "pending", "success"];
     let polls = 0;
     const code = await main({
-      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
+      argv: [
+        "--pr",
+        "6372",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        /* 这一条钉的是「等到终态才是结论」这件事本身，不是那一拍有多长：默认那一拍是
+         * 另一眼，用例会空等 10s 并撞上 30s 的用例预算（落终态之后还要再等一拍才收工，
+         * 见 #6519）。等待本身与它的读数由 #6519 那两条钉。 */
+        "--final-look-wait-ms",
+        "0",
+      ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: () => {
         const state = states[Math.min(polls, states.length - 1)] ?? "success";
@@ -2011,6 +2026,38 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(ownersDenied({})).toBe(false);
     /* 读数缺席不是「被拒」：`denied` 只认那一枚明写的 true。 */
     expect(ownersDenied({ denied: false })).toBe(false);
+  });
+
+  /* ISSUE #6538：这一档（「问过没答 / 没问过」）与 `ownersDeniedLines`（403 那一档）是
+   * 同一件事的两个出口，但只有后者在 #6452 / #6476 那一轮改了话术。前者留在「补读权 +
+   * 送 GA_CALLBACK_SHA」这套 #6437 之后已经过期的口径上 —— 而两套数字都查得住：
+   *
+   *   · `repo-cnb-history:r` 在 PR 事件上**没有开关可改**（#3446）⇒ 「补读权」不是下一动作；
+   *   · `GA_CALLBACK_SHA` **早就在送**（`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），
+   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-owners.mjs` 环 3）⇒ 它不是待办；
+   *   · 而那枚 sha 换不来读权：环 3 与环 1 / 环 2 **共用** `get-build-logs` 与同一个 403。
+   *     「送 sha 就能读出来」是这句话术真正的误导处。
+   *
+   * 判据一个字没改：这一档仍退 `2`（fail-closed 拦合）。 */
+  it("unverifiedLines：三环都念出来，且不把「补读权 / 送 GA_CALLBACK_SHA」印成下一动作", () => {
+    const text = unverifiedLines(
+      { context: CTX, sha: MERGE_SHA, sn, state: "error" },
+      MERGE_SHA,
+    ).join("\n");
+    expect(text).toContain("exit 2");
+    /* 三环都点到名（旧话术只数「两环」，而 #6437 之后归属链是三环）。 */
+    expect(text).toContain("--sn");
+    expect(text).toContain("--sha");
+    expect(text).toContain("--event");
+    /* 三环共用同一枚读权 —— 这是「送 sha 换不来读权」那句话的因果前提。 */
+    expect(text).toContain("repo-cnb-history:r");
+    /* 两条过期路线都必须被**明说成不是下一动作**，而不是被印成下一动作。 */
+    expect(text).toContain("没有开关");
+    expect(text).toContain("GA_CALLBACK_SHA");
+    expect(text).toContain("都**不是**下一动作");
+    /* 唯一还走得通的那条：回调自己的日志（`repo-cnb-trigger:r`）。 */
+    expect(text).toContain("get-build-stage");
+    expect(text).toContain("repo-cnb-trigger:r");
   });
 
   it("ownersDeniedLines：下一动作是走得通的那两条，不再印「补读权」", () => {
@@ -3369,6 +3416,10 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         mergeSha,
         "--budget-ms",
         "1",
+        /* 这一条钉的是「读了几次」而不是「等了多久」：把那一拍收成 0，用例不必空等
+         * 10s（等待本身与它的读数由 #6519 那两条钉）。 */
+        "--final-look-wait-ms",
+        "0",
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch({
@@ -3424,6 +3475,8 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         mergeSha,
         "--budget-ms",
         "1",
+        "--final-look-wait-ms",
+        "0",
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch({
@@ -3515,6 +3568,145 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(terminalLookPending(io({ at: { mark: "(read)", pending: false } }))).toBe(false);
     /* 已经读过一次 ⇒ 这一跑再也不会重读。 */
     expect(terminalLookPending(io({ done: true }))).toBe(false);
+  });
+
+  /**
+   * ISSUE #6519：落终态之后那一读**仍然读在正文写完之前**，所以现在先等一拍再读。
+   *
+   * 现场（PR #6513 · build `cnb-kf1-1k9hjp6fn`）：落终态立刻读是骨架，隔几分钟本机读
+   * 同一格是 89 行。这一条钉的是「等」这件事本身 + 「等了几秒」那行读数 ——
+   * 判据一个字不动：认不出仍是 `2`。
+   */
+  it("终态后那一读先等一拍（pollMs）再读，并把等了几秒念出来（#6519）", async () => {
+    const mergeSha = `6396d538${"d".repeat(32)}`;
+    /** 这一跑里每一次「等」的毫秒数（收工那一格也要看得见）。 */
+    const slept: number[] = [];
+    let stageReads = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (!args.includes("get-build-stage")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      stageReads += 1;
+      /* 首眼（含它内部的探测）全是骨架；**等到那一拍之后**才写上去 —— 现场那 9.8s。 */
+      const data =
+        slept.length === 0
+          ? { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME }
+          : {
+              content: [`[ga-verdict] callback self sha=${mergeSha} pr=6519`],
+              id: "stage-0",
+              name: CALLBACK_STAGE_NAME,
+            };
+      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
+    };
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6519",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        /* 预算要装得下那一拍（2000ms 的等待），否则会退化成「等 0 毫秒」那一档。 */
+        "--budget-ms",
+        "30000",
+        /* 那一次等待是**单独一枚**旗标（#6519）：它只影响终态后那一读，后续各眼的间隔
+         * 与预算一个字不动 —— 所以这里把两个数都显式写出来，用例不必空等 10s。 */
+        "--poll-ms",
+        "2000",
+        "--final-look-wait-ms",
+        "2000",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: (line) => lines.push(line),
+      sleep: (ms: number) => {
+        slept.push(ms);
+      },
+      run,
+    });
+    const text = lines.join("\n");
+    /* 落终态之后**等过一拍**才读（`pollMs` 那一档），不是立刻读。 */
+    expect(slept).toContain(2000);
+    /* 等到之后读过来了，自报行命中 —— 那一读有意义。 */
+    expect(text).toContain("pr=6519");
+    expect(text).toContain("自报行 命中");
+    /* 「等了几秒 / 读回什么形态」念成一行（#6519 期望第 1 条）。 */
+    expect(text).toMatch(/终态后那一读：等 2\.0s 再读 build cnb-u38-1k9hepfvb ⇒/);
+    /* 判据一个字不改：归属仍读不出来 ⇒ 仍是 `2`（fail-closed 拦合）。 */
+    expect(code).toBe(2);
+    expect(stageReads).toBeGreaterThan(1);
+  });
+
+  it("终态后那一读等 0 毫秒时也念出来（预算余量不够这一档，#6519）", async () => {
+    const mergeSha = `6396d538${"e".repeat(32)}`;
+    const lines: string[] = [];
+    const code = await main({
+      argv: [
+        "--pr",
+        "6519",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        mergeSha,
+        "--budget-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: fakeFetch({
+        data: [
+          {
+            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+            description: "error [0.1s]",
+            state: "error",
+            target_url:
+              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
+            updated_at: "2026-12-11T02:27:23Z",
+          },
+        ],
+      }),
+      log: (line) => lines.push(line),
+      sleep: () => undefined,
+      run: (_cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+        }
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME },
+          }),
+        };
+      },
+    });
+    /* 「等 0 毫秒」与「等了 10 秒仍读到骨架」的下一动作完全不同 —— 前者要加预算。 */
+    expect(lines.join("\n")).toContain("终态后那一读：等 0.0s");
+    expect(code).toBe(2);
+  });
+
+  it("finalLookLines：没走到那一支就一个字都不念（#6519）", () => {
+    expect(finalLookLines({ status: { sn: "cnb-x-1" } })).toEqual([]);
+    const line = finalLookLines({
+      finalLook: { mark: "(no-content)", waitedMs: 0 },
+      status: { sn: "cnb-x-1" },
+    });
+    expect(line).toHaveLength(1);
+    expect(line[0]).toContain("cnb-x-1");
+    expect(line[0]).toContain("等 0.0s");
+    expect(line[0]).toContain("(no-content)");
   });
 
   it("identityFromStage：格名与「算不算判定格」是原始读数，不参与认身份（#6500）", () => {

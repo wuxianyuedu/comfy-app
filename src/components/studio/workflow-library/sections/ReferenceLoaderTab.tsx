@@ -55,7 +55,7 @@ function MountedNodesPanel({ nodes }: { nodes: ReadonlyArray<ReferenceMountNode>
         <Waypoints className="text-primary-strong size-3.5 shrink-0" />
         <p className="text-ink text-xs font-medium">参考图挂载节点（{nodes.length}）</p>
       </div>
-      <p className="text-muted-foreground/70 text-3xs mt-0.5">
+      <p className="text-ink-muted/70 text-3xs mt-0.5">
         编辑器「参考图挂载」编辑态里点选的节点；参考图槽位按 image_0..N 自动接线到这些节点的图片口。
       </p>
       <ul className="mt-2 flex flex-wrap gap-1.5">

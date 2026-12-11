@@ -298,7 +298,7 @@ export function AdapterNav({
                                 {/* 删除模式走二次确认（#3622）：X 只记下「待删谁」。 */}
                                 <Button
                                   aria-label={`删除模式 ${modeLabel(a.mode)}`}
-                                  className="text-muted-foreground/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
+                                  className="text-ink-muted/60 hover:text-danger-strong shrink-0 hover:bg-transparent"
                                   onClick={() => {
                                     onRemoveMode(a.mode);
                                   }}

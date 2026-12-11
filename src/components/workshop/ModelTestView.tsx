@@ -89,7 +89,7 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
             className="border-border bg-surface-1 text-ink flex items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-xs"
             key={step}
           >
-            <span className="bg-subtle text-muted-foreground text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-bold tabular-nums">
+            <span className="bg-subtle text-ink-muted text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-bold tabular-nums">
               {i + 1}
             </span>
             {step}

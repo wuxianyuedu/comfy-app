@@ -53,7 +53,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { resolveCommandInvocation } from "../../src/lib/process/executable-resolve.ts";
+import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 import { gateStepBudgetMs } from "../launcher-core/shell.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");

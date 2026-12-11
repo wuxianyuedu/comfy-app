@@ -88,7 +88,7 @@ export function UpdateJsonModal({
         <div className="border-border-subtle flex items-center justify-between border-b px-4 py-3">
           <div>
             <h2 className="text-ink text-sm font-semibold">从 JSON 更新工作流</h2>
-            <p className="text-muted-foreground text-3xs">
+            <p className="text-ink-soft text-3xs">
               把新版本的完整工作流 JSON 粘贴到下面。更新会用粘贴的 JSON
               <strong className="text-ink-strong font-medium">整份替换</strong>
               当前工作流内容，操作不可撤销，请先确认这份 JSON 的来源与版本。已编辑的 IO
@@ -120,7 +120,7 @@ export function UpdateJsonModal({
               <p className="text-warning-strong mb-1 font-semibold">
                 更新完成 —— 以下连线在新版本里已断开，请到「编辑对外参数」页签重新配置：
               </p>
-              <ul className="text-muted-foreground list-disc pl-4 font-mono">
+              <ul className="text-ink-soft list-disc pl-4 font-mono">
                 {report.broken.map((wire) => (
                   <li key={`${wire.namespace}-${wire.entryId}-${wire.ioKey}`}>
                     [{wire.namespace}] {wire.entryId} ⇢ {wire.ioKey}

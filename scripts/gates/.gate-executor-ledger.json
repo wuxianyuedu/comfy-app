@@ -24,42 +24,56 @@
   "entrypoints": {
     "check-deps-freshness.mjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "只判「这次提交有没有动依赖面」那一小档（输入面收窄；未触发即退 0、零输出）。这一形不代表整条判据在开工前跑过 —— 立案现场（ISSUE #2385 / #2530）就是有人把它读成了全部。",
-        "executors": [".githooks/pre-commit"]
+        "executors": [
+          ".githooks/pre-commit"
+        ]
       },
       {
-        "flags": ["--json"],
+        "flags": [
+          "--json"
+        ],
         "judges": "同一个全档判定，换成机器读的输出：由 `pnpm ship` 阶段 0 取 `code` / `installDrift.state` / `envBroken` 念一行，并把结论并进退出码三态。",
-        "executors": ["scripts/ship/ship-preflight.mjs"]
+        "executors": [
+          "scripts/ship/ship-preflight.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "硬规则 25 那句「开工前跑一次」那一档：②（分叉点基准的依赖漂移）+ ③（装了没装对）全判，不收窄输入面。",
-        "executors": ["package.json", "scripts/gates/quality-gate.mjs"]
+        "executors": [
+          "package.json",
+          "scripts/gates/quality-gate.mjs"
+        ]
       }
     ],
     "check-dead-exports.cjs": [
       {
-        "flags": ["--staged"],
+        "flags": [
+          "--staged"
+        ],
         "judges": "输入面收窄那一档：只在本次提交动了地基层时扫全树（本地提交档与 CI 的重档预演同一形）。",
-        "executors": [".githooks/pre-commit", "scripts/ci/ci-heavy-gates.mjs"]
+        "executors": [
+          ".githooks/pre-commit",
+          "scripts/ci/ci-heavy-gates.mjs"
+        ]
       },
       {
         "flags": [],
         "judges": "整档扫，不收窄 —— 2026-11-05 起由 GA `pr-gate.yml` 的「重档静态判据」job 执行（`ci-heavy-gates.mjs` 剥掉 `--staged` 就是这一形）；`.cnb.yml` 里只留恢复用的原文注释（那两行 `# … script:` 仍算调用行形状，`isCallLine()` 只排除 `#`/`//`/`*` **开头**的行），台账靠它核这一形的命令形状。⚠️ 这一条写的执行者**只证明形状、不证明有人在跑**（GA 侧剥旗标发生在 `heavyGateArgv()`，`ci-heavy-gates.mjs` 里没有无旗标形状的调用行）—— 换它别处会当场红（ISSUE #6499）。",
-        "executors": [".cnb.yml"]
+        "executors": [
+          ".cnb.yml"
+        ]
       }
     ]
   },
   "notGates": {
-    "ci-ga-verdict-identity-reader.mjs": {
-      "what": "回读格「回调自报身份」那条证据的读取与缓存策略（什么才落缓存 / 哪一档不落 / 念哪一行），由 ci-ga-verdict-readout.mjs 造出读取器后每眼调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认法是 owner 那一份、认不出仍是 2），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-rerun.mjs": {
-      "what": "GA 回读格「同一笔回调 build 连续不动 ⇒ 请派发侧再送一次」那一枚读数与动作（签名 / 累计 / 准入 / 发请求的先后），由 ci-ga-verdict-readout.mjs 的轮询链调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认不出结论仍是 2，它只决定要不要重送），所以不占判据表那一格。"
+    "affected-argv-budget.mjs": {
+      "what": "受影响用例分块 spawn 的命令行长预算常量（SAFE_ARGV_BUDGET）与它的理由",
+      "why": "纯数据：常量唯一出处。拆出来只为断 import/no-cycle（run-affected-tests → segments → spawn 回头要这个常量）；run-affected-tests 原样转出，导入路径不变。"
     },
     "affected-graph.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
@@ -253,6 +267,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-build-ga-readout.mjs": {
+      "what": "回读格 red 的成因分型（正文里有没有 fail-closed 收工那一行 ⇒ 判据收工 / 执行器崩溃 / 读不到），由 ci-build-readout.mjs 转发、ship-diagnose.mjs 的 onDetail 接线消费",
+      "why": "模块件：被判据 / 入口 import，本身不是判据 —— 它不改 classifyBuildOutcome 的 state、不改 --diagnose 的退码（红仍是红），只回答「该去修哪一半」，所以不占判据表那一格。"
+    },
     "ci-build-print.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -409,6 +427,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-hint-logs.mjs": {
+      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "ci-ga-verdict-hints.mjs": {
       "what": "GA 回调回读格收尾时的下一动作话术（补读权 / 立案 / 复跑各自怎么说），由 ci-ga-verdict-readout.mjs 调用",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -416,6 +438,10 @@
     "ci-ga-verdict-identity-hints.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-ga-verdict-identity-reader.mjs": {
+      "what": "回读格「回调自报身份」那条证据的读取与缓存策略（什么才落缓存 / 哪一档不落 / 念哪一行），由 ci-ga-verdict-readout.mjs 造出读取器后每眼调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认法是 owner 那一份、认不出仍是 2），所以不占判据表那一格。"
     },
     "ci-ga-verdict-ids.mjs": {
       "what": "GA 回调这一族的应答取值件（field / isRecord / 从 URL 认构建号 / 从 context 认流水线 id），被判据与入口共同 import",
@@ -445,6 +471,10 @@
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-rerun.mjs": {
+      "what": "GA 回读格「同一笔回调 build 连续不动 ⇒ 请派发侧再送一次」那一枚读数与动作（签名 / 累计 / 准入 / 发请求的先后），由 ci-ga-verdict-readout.mjs 的轮询链调用",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（认不出结论仍是 2，它只决定要不要重送），所以不占判据表那一格。"
+    },
     "ci-ga-verdict-status.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -455,10 +485,6 @@
     },
     "ci-ga-verdict-verdict.mjs": {
       "what": "GA 回调回读格的终局话术（终局那一行怎么念、为什么收工那几段），由 ci-ga-verdict-readout.mjs 调用",
-      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "ci-ga-verdict-hint-logs.mjs": {
-      "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
     "ci-gate-names.mjs": {
@@ -957,6 +983,10 @@
       "what": "新鲜度账的读写实现（一份实现多处调），由各跑法脚本与 freshness-gate.mjs 消费",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "freshness-track.mjs": {
+      "what": "新鲜度账的「档」登记与「谁在写」的判据（FRESHNESS_TRACKS / freshnessTrack / contextSubject / gitUser），从 freshness-ledger.mjs 拆出",
+      "why": "模块件：被判据 / 入口 import，本身不判门禁。拆出来只为断 import/no-cycle（sync 模块要用这四样，留在入口会互相 import）；入口原样转出，导入路径不变。"
+    },
     "full-suite-run.mjs": {
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1032,10 +1062,6 @@
     "idempotency-scan.cjs": {
       "what": "幂等/并发判据的规则本体（五档识别口径与 classify，被 check-idempotency.cjs require，并被其自测与 AST 聚合档路径覆盖）",
       "why": "模块件：它没有自己的判决（不读基线、不 exit、不点名），判定链全在 check-idempotency.cjs —— 拆出去只为避开基础设施层 900 行硬闸（§12.6 R5 姊妹档），声明层与机制层分开。"
-    },
-    "immutability.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
     },
     "include.mjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
@@ -1125,15 +1151,7 @@
       "what": "Next 类型生成的清理动作",
       "why": "一次性动作，由构建链或人手动调起"
     },
-    "no-alert.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
     "no-console.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
-    "no-cycle.mjs": {
       "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
       "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
     },
@@ -1260,10 +1278,6 @@
     "publish-desktop-bundle.mjs": {
       "what": "构建与打包的零件，由 build-desktop.mjs / 各 ci-* 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
-    },
-    "purity.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
     },
     "python-probe.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
