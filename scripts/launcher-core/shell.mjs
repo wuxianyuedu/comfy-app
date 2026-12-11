@@ -36,10 +36,12 @@ import {
   executableKind,
   isWindows,
   powershellHost,
-  pnpmInvocation,
   usableCommand,
   whichCommand,
 } from "../../src/lib/process/executable-resolve.ts";
+/* `pnpmInvocation` 住在同目录的 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出它，
+ * 否则两份模块互相 import 成环）。两者都是跨宿主叶子，`.ts` 扩展名同样必写。 */
+import { pnpmInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 
 /* 本文件自己也要用其中几个（`spawnInGroup` 的 `isWindows`、`runPnpmSync` 的
  * `pnpmInvocation`），所以上面是**真 import** 而不是 `export … from`

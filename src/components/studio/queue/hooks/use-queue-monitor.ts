@@ -187,7 +187,8 @@ function useQueueBatchActions({
       .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
       .map((row) => row.id);
     if (ids.length === 0) return;
-    if (!window.confirm(`将取消 ${ids.length} 条排队任务，取消后不可恢复。确认继续？`)) return;
+    /* 确认由视图层 `ConfirmDialog` 承担（`no-alert`，ISSUE #6444）：原生 `confirm()` 是
+     * 阻塞对话框，内嵌浏览器里未处置时整页卡住。本函数只管「取消这些 id」。 */
     await action.run(null, async () => {
       let ok = 0;
       let fail = 0;
