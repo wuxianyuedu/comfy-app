@@ -285,7 +285,7 @@ function WorkflowTreeBranchRow({
         aria-hidden="true"
         className={cn(
           "inline-block transition-transform",
-          isTop ? "text-ink-soft" : "text-muted-foreground",
+          isTop ? "text-ink-soft" : "text-ink-muted",
           expanded ? "rotate-90" : "",
         )}
       >

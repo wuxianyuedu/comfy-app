@@ -29,7 +29,7 @@ function TabEmpty() {
         <History className="size-7 opacity-40" />
       </div>
       <p className="text-sm">还没有历史版本</p>
-      <p className="text-muted-foreground/70 text-2xs">
+      <p className="text-ink-muted/70 text-2xs">
         磁盘工作流点「同步」、在线工作流点「更新」覆盖当前内容时， 被覆盖掉的那一版会自动留在这里
       </p>
     </div>
@@ -62,7 +62,7 @@ export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabPro
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-soft text-2xs">
         「{name}」的历史版本（共 {versions.length} 条，最多保留最近 20 条）。 还原会把 RAW
         原件、布局坐标、对外参数连线与 IO 编辑一并还回去。
       </p>

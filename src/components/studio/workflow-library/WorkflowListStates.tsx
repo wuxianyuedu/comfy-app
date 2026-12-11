@@ -49,7 +49,7 @@ export function WorkflowListStates({
       <EmptyState
         action={
           <Button
-            className="border-border text-muted-foreground hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
+            className="border-border text-ink-muted hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
             onClick={onRefresh}
             size="sm"
             variant="outline"
@@ -77,7 +77,7 @@ export function WorkflowListStates({
       <EmptyState
         action={
           <Button
-            className="border-border text-muted-foreground hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
+            className="border-border text-ink-muted hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
             onClick={onRefresh}
             size="sm"
             variant="outline"
