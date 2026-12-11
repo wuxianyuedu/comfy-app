@@ -1781,6 +1781,18 @@
   - 一句固定的『必备』」—— 勾上写「必备」、没勾也写「必备」，读的人看不出
     「没勾 = 可选」。徽标形态与工作流库详情卡片列那一枚同源（共用
     `ContractRequiredBadge`，两处不各写一份胶囊类名）。
+- **seed 口带「控件后行为」四态**（#6514）：像 ComfyUI 那样，种子口不再只是一个数字，
+  可配 固定值 / 递增值 / 递减值 / 随机值（映射 ComfyUI 的 `control_after_generate`；前端
+  `random` 下发时折算成 ComfyUI 词表的 `randomize`，其余三个逐字一致）。四态是**模式级
+  默认**：存在契约（`ModeContract.seedMode`）里、随成品配置基线入库（默认 `random`）、
+  `modeContractsSave` 的 zod 入参一并校验、归一化只在契约真有 seed 口且值合法时保留、进
+  「已改」判据。编辑器在 seed 那一行挂画布同款 `SeedModeButton`（复用现成控件，不另造）。
+  生成下发：工坊 / 测试模型这条本地通道（`buildLibraryWorkflowInput`）在 seed 口连线到
+  节点时补一条 `control_after_generate`——工作流 IO 里作者给这一条 seed 口自己配的
+  `seedMode` 压过契约默认；没连线 / 取不到契约 / 非法值则不发（交回工作流图内自带值，
+  不阻断生成）。四态词表（类型 / 合法值 / 校验 / 折算）收成唯一出处
+  `src/lib/workflow/seed-mode.ts`，画布 `seedModeOverrides` 与契约层同用它。消费层（测试
+  模型界面逐次选择）见 #6458。
 - 落点：`src/components/workshop/mode-contract/ModeContractView.tsx`、
   `src/lib/workshop/mode-contract-defaults.json`（完整基线）、
   `src/lib/workshop/mode-contract-registry.ts`（三层合并与差集）、
