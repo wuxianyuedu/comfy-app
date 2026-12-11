@@ -4,7 +4,7 @@
  * （IO 预览富化源，子图就地派生）；③ `graphNodes`。渲染从后到前：分组框 → 便签 → 真实
  * 节点（最上层）。布局优先「已保存坐标」（RAW 导入，与 ComfyUI 一致），否则 BFS 分层。
  * `buildEdges` 留在编辑器本体（与 `setEdges` 同效）；派生结果同步进 viewer/rgthree store。 */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { buildInitialNodes } from "../workflow-editor-build-nodes";
 import { useWorkflowDerivedData } from "../workflow-editor-derived";
@@ -71,6 +71,14 @@ export function useWorkflowGraphDerivation(params: {
   /* P2: 把 detail 派生的查找上下文同步进 viewer / rgthree store，让
    * getNodeJson/getNodeView/getBypass 读到实时 detail（等价于旧 Context
    * 每次用新 props 渲染）。 */
+  /* `workflowId` 走「最新值 ref」：它随 `detail` 一起变（loader 就以它为键取详情），
+   * 单独挂进依赖会在详情落地前先跑一轮、把 store 的 id 提前改成新值而细节还是旧的。
+   * ref 由下面的 effect 在提交后同步 —— 与触发同一拍，读到的就是本次渲染的那一份。 */
+  const workflowIdRef = useRef(workflowId);
+  useEffect(() => {
+    workflowIdRef.current = workflowId;
+  }, [workflowId]);
+
   useEffect(() => {
     viewerApi.setState({
       detail,
@@ -80,16 +88,14 @@ export function useWorkflowGraphDerivation(params: {
       subgraphStackLength,
     });
     rgthreeApi.setState({
-      workflowId,
+      workflowId: workflowIdRef.current,
       detail,
       overrides: rgthreeApi.getState().overrides,
     });
-    /* `workflowId` / `viewerApi` / `rgthreeApi` 有意不入依赖：两个 store 的 hook 返回
-     *  稳定引用，写进依赖只让 linter 满意、不改变触发时机；`workflowId` 随 `detail`
-     *  一起变（loader 就以它为键取详情），单独挂它会在详情落地前先跑一轮，把 store 的
-     *  `workflowId` 提前改成新 id 而细节还是旧的。属规范 §13.4「规则静态盲区」。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [detail, rawMetaById, subgraphRawContext, subgraphStackLength]);
+    /* 两个 store 句柄稳定 ⇒ 写进依赖不改变触发时机；`workflowId` 走上面的 ref（理由见
+     *  那里的注释）。原先整组靠 `oxlint-disable` 压 `react/exhaustive-deps`
+     *（`react/rule-suppression`，ISSUE #6444）。 */
+  }, [detail, rawMetaById, subgraphRawContext, subgraphStackLength, viewerApi, rgthreeApi]);
 
   return { rawMetaById, scopeDetail, outSlotNameById, ioDetailMap, graphNodes };
 }

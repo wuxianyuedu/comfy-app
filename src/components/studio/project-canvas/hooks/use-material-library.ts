@@ -111,7 +111,9 @@ export function useMaterialLibrary({
     value: normalizeNeedle(search),
     delayMs: SEARCH_DEBOUNCE_MS,
     immediateWhen: (q) => q === "",
-    deps: [projectId, scope, folder, reloadKey],
+    /* 重开一轮的条件（切项目 / 切分类 / 进目录 / 刷新票据）拼成一个键：`folder` 为 null
+     * 时用空串占位，保证键长固定、同一条目录不会与「无目录」撞值。 */
+    depsKey: [projectId, scope, folder ?? "", String(reloadKey)].join("|"),
     load: (q, commit) => {
       setLoading(true);
       setLoadError(null);

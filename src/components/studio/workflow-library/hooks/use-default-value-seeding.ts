@@ -44,8 +44,10 @@ export function useDefaultValueSeeding(params: {
     seedRef.current = activeSeedKey;
     baselineRef.current = fresh;
     setValues(fresh);
-    // oxlint-disable-next-line react/exhaustive-deps -- 仅在 workflow/模式变化时整表播种，IO 变化走上面的保覆盖刷新
-  }, [workflowIO, workflowId, effectiveMode]);
+    /* 触发点由 `activeSeedKey` 一句话说清（它 = `workflowId|effectiveMode`）：比原来的两个
+     * 分量更贴「换工作流 / 换模式才整表重播」的语义，也不再有被压掉的依赖
+     *（`react/exhaustive-deps`，ISSUE #6444）。 */
+  }, [workflowIO, activeSeedKey, effectiveMode]);
 
   return { values, setValues };
 }
