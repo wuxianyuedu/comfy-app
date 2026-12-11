@@ -4249,3 +4249,189 @@ describe("回读格本体的 max-lines 余量（ISSUE #6491）", () => {
     expect(source).toContain("stopDecision");
   });
 });
+
+/**
+ * 回读格盯着一笔**再也不会动**的回调 build 走满 70m 预算（ISSUE #6506）。
+ *
+ * 现场（PR #6499 · 回读格 `cnb-9m9-1k9i0sfsk` · 回调 `cnb-kfc-1k9i2k1qh`）：那一笔
+ * `Pending` 12 次之后转 `State=Failed`，`updateTime` 96s 里 13 眼一个字都没动，而回读格
+ * 每一眼念的都是「排队/启动中」，一直念到预算收工退 `2` —— 而它再等也不会变。
+ *
+ * 这一格补的是：**签名连续不动就请 GA 侧再送一次**。判据与退码一个都没松（重送失败 /
+ * 重送之后仍然不动 ⇒ 照原路 `2`，fail-closed 拦合），所以这一组只判两件事 ——
+ * 「该重送时真的重送了」与「不该重送时一次都没发」。
+ */
+describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
+  const MERGE_SHA = "035b6919aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const snOf = (n: number) => `cnb-kfc-1k9i2k1q${n}`;
+  /** 一条带 `target_url` 的 pending status（回读格看到的就是这一形）。 */
+  const row = (n: number) => ({
+    context: `${STATUS_PREFIX}/cnb-asc-1(GA 判决回调)`,
+    description: "pending",
+    state: "pending",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
+    updated_at: "2026-12-11T10:58:53Z",
+  });
+  /**
+   * 归属链 + 状态读数的假执行者。
+   *
+   * `clock` 给那一笔的 `updateTime` / 状态：**每次调用都回同一份**（现场那一形），
+   * 于是签名不变、连续不动成立。
+   */
+  const runner =
+    ({ status, updateTime }: { status: string; updateTime: string }) =>
+    (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-logs")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: { data: [{ sha: MERGE_SHA, sn: snOf(0) }], hasMore: false },
+          }),
+        };
+      }
+      if (args.includes("get-build-status")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            data: { pipelinesStatus: { "p-001": { state: status, status, updateTime } } },
+          }),
+        };
+      }
+      /* 其余几读（自报身份那一格）回空骨架：本组不判它。 */
+      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data: {} }) };
+    };
+
+  it("同一笔一动不动 ⇒ 重送，且隔满一轮才送第二次（预算到点仍是 2）", async () => {
+    const lines: string[] = [];
+    const sent: unknown[] = [];
+    let n = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--poll-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({ json: () => Promise.resolve({ data: [row(0)] }), ok: true, status: 200 }),
+      /* 每一眼推进 1s，预算 40s ⇒ 约 40 眼，够把 `STALL_POLLS`（18）走满一次。 */
+      now: () => n++ * 1000,
+      run: runner({ status: "Pending", updateTime: "2026-12-11T10:58:53Z" }),
+      callbackFetch: (_url: string, init: unknown) => {
+        sent.push(init);
+        return Promise.resolve({
+          json: () => Promise.resolve({ data: { sn: "cnb-rerun-1" } }),
+          ok: true,
+          status: 200,
+        });
+      },
+      sleep: () => undefined,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    /* 预算 40s × 每秒一眼 ≈ 40 眼：第 18 眼送第一次、第 36 眼送第二次（`MAX_RERUNS` 到顶
+     * 之后不再送）—— 「隔满一轮」那道准入条件就在这里被打到过一次，不是每次都立刻重送。 */
+    expect(sent).toHaveLength(2);
+    /* 送出去的是「再跑一次」，不是任何一档结论（读回侧据此判「还没跑完」继续等）。 */
+    /* 请求体是 `startBuildRequest()` 拼的那一份（`body` 里再套一层 JSON）。 */
+    expect(JSON.stringify(sent[0])).toContain(String.raw`GA_VERDICT\":\"rerun`);
+    expect(JSON.stringify(sent[0])).toContain(MERGE_SHA);
+    expect(lines.join("\n")).toContain("连续");
+  });
+
+  it("那一笔还在跑（Running）⇒ 一次都不重送（慢不等于坏）", async () => {
+    const lines: string[] = [];
+    let sent = 0;
+    let n = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--poll-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({ json: () => Promise.resolve({ data: [row(0)] }), ok: true, status: 200 }),
+      now: () => n++ * 1000,
+      run: runner({ status: "Running", updateTime: "2026-12-11T10:58:53Z" }),
+      callbackFetch: () => {
+        sent += 1;
+        return Promise.resolve({ json: () => Promise.resolve({}), ok: true, status: 200 });
+      },
+      sleep: () => undefined,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(2);
+    expect(sent).toBe(0);
+    expect(lines.join("\n")).not.toContain("已重送");
+  });
+
+  it("`Running` 不在场但签名每眼都在变（还在推进）⇒ 也不重送", async () => {
+    let sent = 0;
+    let n = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6499",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--poll-ms",
+        "1",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (_url: string, _init: unknown) =>
+        Promise.resolve({ json: () => Promise.resolve({ data: [row(0)] }), ok: true, status: 200 }),
+      now: () => n++ * 1000,
+      /* 逐格状态串每眼都在变（`stage-0` 从 `pending` 走到 `running`）⇒ 它还在推进。 */
+      run: (_cmd: string, args: string[]) =>
+        args.includes("get-build-status")
+          ? {
+              error: null,
+              status: 0,
+              stderr: "",
+              stdout: JSON.stringify({
+                data: {
+                  pipelinesStatus: {
+                    "p-001": {
+                      stages: [{ id: "stage-0", status: n % 2 === 0 ? "pending" : "running" }],
+                      status: "pending",
+                    },
+                  },
+                },
+              }),
+            }
+          : {
+              error: null,
+              status: 0,
+              stderr: "",
+              stdout: JSON.stringify({
+                data: { data: [{ sha: MERGE_SHA, sn: snOf(0) }], hasMore: false },
+              }),
+            },
+      callbackFetch: () => {
+        sent += 1;
+        return Promise.resolve({ json: () => Promise.resolve({}), ok: true, status: 200 });
+      },
+      sleep: () => undefined,
+      log: () => undefined,
+    });
+    expect(code).toBe(2);
+    expect(sent).toBe(0);
+  });
+});
