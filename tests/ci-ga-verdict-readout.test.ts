@@ -3150,6 +3150,47 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(reading.identity).toEqual({ pr: "6492", sha: MERGE_SHA.toLowerCase() });
   });
 
+  /**
+   * 复现 ISSUE #6499 的现场：两次读**读到的是同一格**，而判据按行数把有正文的那一份换掉了。
+   *
+   * 线上（PR #6499 · 回读格 `cnb-abe-1k9hdfqkh` · 回调 build `cnb-4ht-1k9hdl48b`）三条读数
+   * 同时成立，看着自相矛盾：
+   *
+   *   · `get-build-stage ... --stageId stage-0 -v` 有 **89 行**，第 84 行就是
+   *     `[ga-verdict] callback self sha=035b6919… pr=6499`（平台答回来的 `name` 正是
+   *     `GA 结论判定`，`id` = `stage-0`）；
+   *   · 而回读格念的是「`stage-0` · 没读到 content ⇒ 没认出来」，于是终态 `state=error`
+   *     折成 `2`（认不出归属），唯一一条不要构建历史读权的归属证据被读数自己扔掉。
+   *
+   * 病在选应答那一句：`again.ok && (!first.ok || again.lines > first.lines) ? again : first`
+   * —— PR 档 `get-build-status` 恒 403，`callbackStageId()` 回落 `stage-0`，第二读与第一读
+   * **读的是同一格**；同一份日志比行数，结果在「有正文」与「没正文」之间抖。
+   */
+  it("两读同一格、第一次有正文 ⇒ 认第一次（#6499 现场）", () => {
+    const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6499`;
+    let stageReads = 0;
+    const run = (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-status")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      stageReads += 1;
+      /* 第一读取回那一格的正文；第二读回骨架（平台对已过清理期的跑只回骨架）。 */
+      const content =
+        stageReads === 1
+          ? [`[ga-verdict] callback cnb_commit=${MERGE_SHA} (short=x) sha_check=match`, selfLine]
+          : null;
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify(content === null ? { data: {} } : { data: { content } }),
+      };
+    };
+    const reading = identityReadingOfCallbackLog(run, "moon-read/x", sn);
+    expect(reading.mark).toBe(IDENTITY_READ);
+    expect(reading.identity).toEqual({ pr: "6499", sha: MERGE_SHA.toLowerCase() });
+  });
+
   it("identityReadingOfCallbackLog：三种「认不出」分得开（原来共用一句空读数）", () => {
     /* `text` 是那一格**读到的正文**（ISSUE #6487）：`(no-content)` 没有正文 ⇒ 空串，
      * 而 `(no-line)` 恰恰是「读到了、认不下」—— 正文必须在，话术才说得出两者的差别。 */
