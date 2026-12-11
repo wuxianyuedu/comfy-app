@@ -32,7 +32,21 @@
  * pnpm screenshot / --out D:\tmp\a.png         # 指定落点（只截一张时用）
  * pnpm screenshot /workspace --full-page       # 整页而不是只截视口
  * pnpm screenshot / --no-server                # 应用已经在跑，别自己起
+ * pnpm screenshot /history --settle 5000 --allow-blank  # 明知这一屏是空态/骨架
  * ```
+ *
+ * ## 失败时说得出根因（ISSUE #6470）
+ *
+ * 只打一句 playwright 的 `waitForSelector: Timeout`，等于把「路由点错了 / 页面停在骨架 /
+ * 后端报错」三种完全不同的处境压成同一句话。所以：
+ *
+ * · **失败时念现场**：dev server 日志末 30 行（`startDevServer().log()`，自己起的那一次）
+ *   + 浏览器 `console.error` / `pageerror`（`captureOne` 全程挂监听，判据在
+ *   `./screenshot-diagnostics.mjs`）。日志里若有「`no such column`」那类形状，
+ *   再补一句「开发库 schema 落后 ⇒ `pnpm db:push`」。
+ * · **不把骨架当成功**：未给 `--wait-for` 时，截完先取一次读数（`data-slot="skeleton"`
+ *   还在场 / 可见文本 0 字）⇒ 判到就**不报 ✓、退 1**，并给三条出口；确实要一张空态图
+ *   就显式 `--allow-blank`。
  *
  * ## 侧栏 view 名不是路由（ISSUE #6394）
  *
@@ -59,6 +73,13 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 import { checkEnvFile } from "./env-preflight.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 import { viewNameVerdict } from "../screenshot-view-routes.mjs";
+import {
+  blankAcceptance,
+  blankVerdict,
+  collectBrowserError,
+  describeCaptureFailure,
+  toBlankReading,
+} from "./screenshot-diagnostics.mjs";
 
 /** 截图落点（相对仓库根）—— `/log/` 在 `.gitignore` 里，图不进库。 */
 export const SCREENSHOT_DIR = path.join("log", "screenshots");
@@ -94,6 +115,7 @@ export const DEFAULT_SERVER_TIMEOUT_MS = 180_000;
  *   click: string | null,
  *   settleMs: number,
  *   waitFor: string | null,
+ *   allowBlank: boolean,
  *   startServer: boolean,
  *   serverTimeoutMs: number,
  *   help: boolean,
@@ -135,6 +157,9 @@ export function parseArgs(argv) {
     click: get("--click") || null,
     settleMs: intOr(get("--settle"), DEFAULT_SETTLE_MS),
     waitFor: get("--wait-for") || null,
+    /* 「拍到骨架/空态也算成功」的显式放行（ISSUE #6470）—— 缺省**不**放行：骨架图
+     * 与「改后真实运行」长得一样，静默当成功比报错更坏。 */
+    allowBlank: argv.includes("--allow-blank"),
     startServer: !argv.includes("--no-server"),
     serverTimeoutMs: intOr(get("--timeout"), DEFAULT_SERVER_TIMEOUT_MS),
     help: argv.includes("--help") || argv.includes("-h"),
@@ -306,6 +331,7 @@ export function usage() {
     "  --height <px>           视口高（缺省 900）",
     "  --full-page             整页截图（缺省只截视口）",
     "  --wait-for <选择器>     等某个元素出现再截（首屏数据落定的可靠信号）",
+    "  --allow-blank           允许拍到骨架/空态（缺省不许：这种图不算交付截图、退 1）",
     "  --click <选择器>        页面就绪后点击它再截（sidebar view 等非路由屏的入口）",
     "  --settle <ms>           截图前额外静置毫秒（缺省 2000）",
     "  --timeout <ms>          起应用时等它监端口的上限（缺省 180000）",
@@ -498,12 +524,73 @@ export async function clickSelector(page, selector) {
 }
 
 /**
+ * 这一张图「是不是真界面」的读数（#6470）：骨架标记数 + 可见文本长度。
+ *
+ * 取的是本仓 `Skeleton` 基元自己的标记（`data-slot="skeleton"`，`src/components/ui/skeleton.tsx`），
+ * 不猜类名 / 角色 —— 那些在健康页面上到处都是（`role="status"` 在 `src` 里 72 处）。
+ * 判定本身在 {@link blankVerdict}（纯函数，可单测）；这里只负责从页面取那几个数。
+ *
+ * @param {{evaluate: (fn: () => unknown) => Promise<unknown>}} page
+ * @returns {Promise<{blank: boolean, reason: string}>}
+ */
+export async function probeBlankState(page) {
+  const reading = toBlankReading(
+    await page.evaluate(() => {
+      const skeletons = document.querySelectorAll('[data-slot="skeleton"]').length;
+      const text = document.body.innerText.replaceAll(/\s+/gu, " ").trim();
+      return { skeletons, textLength: text.length };
+    }),
+  );
+  /* 说不出形状（页面换了 evaluate 的返回、字段名漂了）⇒ 按「判不出」处理：
+   * 不拦。误杀会让健康流程每次退 1，那比漏报更坏。 */
+  if (reading === null) {
+    return { blank: false, reason: "" };
+  }
+  return blankVerdict(reading);
+}
+
+/**
+ * 骨架态是有时效的：冷编译的第一趟（本机实测 `/settings` 明暗两态连拍）经常拍到
+ * 「还在转圈」，几秒后同一页就渲完了。所以判到骨架再**有上限地**看几次 ——
+ * 只有「等也等不动」才算疑似卡住（#6467 那种查询报错导致的永远转圈正是这一档）。
+ */
+export const BLANK_PROBE_ATTEMPTS = 3;
+
+/**
+ * 判「这张图是不是真界面」，骨架态时按 `intervalMs` 再看几次（最多 {@link BLANK_PROBE_ATTEMPTS} 次）。
+ *
+ * 多等的时间上限是 `(attempts - 1) × intervalMs`（缺省 settle 2000 ⇒ 最多 +4s），
+ * 只在「确实还有骨架」时才多等 —— 正常页面第一次就返回。
+ *
+ * @param {{evaluate: (fn: () => unknown) => Promise<unknown>}} page
+ * @param {number} intervalMs 两次探之间的间隔（通常就是 --settle 的值）
+ * @param {number} [attempts] 最多看几次
+ * @returns {Promise<{blank: boolean, reason: string}>} 最后一次的判定
+ */
+export async function settleBlankProbe(page, intervalMs, attempts = BLANK_PROBE_ATTEMPTS) {
+  let verdict = await probeBlankState(page);
+  /* oxlint-disable no-await-in-loop -- 有上限的重探就是「看一次、等一会、再看一次」的语义：
+   * 并发发多次只会读到同一刻的 DOM，还会把首屏编译再挤一遍。 */
+  for (let taken = 1; taken < attempts && verdict.blank; taken += 1) {
+    await sleep(intervalMs);
+    verdict = await probeBlankState(page);
+  }
+  /* oxlint-enable no-await-in-loop */
+  return verdict;
+}
+
+/**
  * 截一张图。浏览器没装时按既有提示给出安装命令（`e2e/support/preflight-browser.mjs`）。
+ *
+ * 失败时**不吞现场**（#6470）：`console` / `pageerror` 的 error 级条目收进 `diagnostics`，
+ * 由 `main()` 连同 dev server 日志一起念出来。监听必须在 `page.goto()` **之前**挂上 ——
+ * 挂在后面就漏掉首帧渲染期的报错（那正是「列表一直转圈」最常见的那一类）。
  *
  * @param {{origin: string, route: string, theme: Theme, out: string, width: number,
  *          height: number, fullPage: boolean, settleMs: number, click?: string | null,
- *          waitFor?: string | null, chromium?: typeof import("@playwright/test").chromium}} input
- * @returns {Promise<string>} 落盘路径
+ *          waitFor?: string | null, diagnostics?: string[], probeBlank?: boolean,
+ *          chromium?: typeof import("@playwright/test").chromium}} input
+ * @returns {Promise<{path: string, blank: {blank: boolean, reason: string}}>} 落盘路径与「是不是真界面」
  */
 export async function captureOne(input) {
   const chromium = input.chromium ?? (await import("@playwright/test")).chromium;
@@ -523,6 +610,15 @@ export async function captureOne(input) {
       }
     }, input.theme);
     const page = await context.newPage();
+    const sink = input.diagnostics === undefined ? [] : input.diagnostics;
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        collectBrowserError(sink, `console.error: ${message.text()}`);
+      }
+    });
+    page.on("pageerror", (error) => {
+      collectBrowserError(sink, `pageerror: ${error.message}`);
+    });
     const url = `${input.origin}${input.route}`;
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
     try {
@@ -540,10 +636,16 @@ export async function captureOne(input) {
       await clickSelector(page, input.click);
     }
     await sleep(input.settleMs);
+    /* 判「停在骨架」要在**截图之前**取读数：截完再判，读数与图就不是同一刻的了。
+     * 给了 --wait-for 就不判 —— 调用方已经点名了「什么算落定」，那比启发式可靠。 */
+    const blank =
+      input.probeBlank === true
+        ? await settleBlankProbe(page, input.settleMs)
+        : { blank: false, reason: "" };
     fs.mkdirSync(path.dirname(input.out), { recursive: true });
     await page.screenshot({ path: input.out, fullPage: input.fullPage });
     await context.close();
-    return input.out;
+    return { path: input.out, blank };
   } finally {
     await browser.close();
   }
@@ -603,6 +705,13 @@ export async function main(io = {}) {
 
   /** @type {number | null} */
   let startedPid = null;
+  /* 自己起的那个 dev server 的日志尾巴（`startDevServer` 的 `log()`）—— 失败时要念它
+   * （#6470）。复用已在跑的应用时没有这一段：它的输出去起它的那个终端里。 */
+  /** @type {(() => string) | null} */
+  let serverLog = null;
+  /* 浏览器侧 error 级读数（console.error / pageerror），随截图过程累积。 */
+  /** @type {string[]} */
+  const browserErrors = [];
   if (await isAppUp(origin, { fetchImpl: io.fetchImpl })) {
     process.stdout.write(`[screenshot] 复用已在跑的应用：${origin}\n`);
   } else {
@@ -622,6 +731,7 @@ export async function main(io = {}) {
         fetchImpl: io.fetchImpl,
       });
       startedPid = started.pid;
+      serverLog = started.log;
       process.stdout.write(`[screenshot] 应用已就绪：${origin}\n`);
     } catch (error) {
       process.stderr.write(
@@ -641,13 +751,17 @@ export async function main(io = {}) {
   }
   /** @type {string[]} */
   const written = [];
+  /* 「拍到了骨架/空态」的那些图（#6470）：不报 ✓、最后退 1 —— 骨架图与真界面长得一样，
+   * 静默当成功会让人误以为交付截图已达标。 */
+  /** @type {string[]} */
+  const suspicious = [];
   try {
     /* oxlint-disable no-await-in-loop -- 两态**依次**截：第二态要复用第一态已编译好的
      * 路由（首帧编译是最贵的一段），而且并开两个 chromium 会与 dev server 抢核。 */
     for (const theme of effectiveThemes) {
       const out = outputPathFor({ root, route: args.route, theme, out: args.out });
       process.stdout.write(`[screenshot] 截 ${args.route}（${theme}）…\n`);
-      await captureOne({
+      const shot = await captureOne({
         origin,
         route: args.route,
         theme,
@@ -658,14 +772,39 @@ export async function main(io = {}) {
         click: args.click,
         settleMs: args.settleMs,
         waitFor: args.waitFor,
+        diagnostics: browserErrors,
+        /* 给了 --wait-for 就不判骨架：调用方已经点名了「什么算落定」。 */
+        probeBlank: args.waitFor === null,
       });
+      const gate = blankAcceptance({
+        allowBlank: args.allowBlank,
+        blank: shot.blank,
+        waitFor: args.waitFor,
+      });
+      if (gate.text !== null) {
+        process.stdout.write(`${gate.text}\n`);
+      }
+      if (gate.fail) {
+        suspicious.push(shot.path);
+        continue;
+      }
       written.push(out);
       process.stdout.write(`[screenshot] ✓ ${out}\n`);
     }
     /* oxlint-enable no-await-in-loop */
   } catch (error) {
+    /* 失败时把**已经抓到的现场**一起念出来（#6470）：dev server 日志 + 浏览器 error 级。
+     * 此前这里只有一句 playwright 的 timeout —— 「路由写错 / 停在骨架 / 后端报错」三者
+     * 在读者眼里完全一样，只能自己从头查。 */
     process.stderr.write(
-      `[screenshot] ✗ 截图失败：${error instanceof Error ? error.message : String(error)}\n`,
+      `${describeCaptureFailure({
+        browserErrors,
+        message: error instanceof Error ? error.message : String(error),
+        route: args.route,
+        /* `startDevServer().log()` 返回的是拼好的多行文本；诊断面的边界收的是**行数组**
+         * （`tailLines` 要按行数配额），所以在这里切一次。 */
+        serverLog: serverLog === null ? null : serverLog().split(/\r?\n/u),
+      })}\n`,
     );
     return 1;
   } finally {
@@ -674,6 +813,16 @@ export async function main(io = {}) {
         `[screenshot] 收掉自己起的应用：${reapDevServer({ root, pid: startedPid })}\n`,
       );
     }
+  }
+
+  if (suspicious.length > 0) {
+    process.stderr.write(
+      `[screenshot] ✗ 有 ${String(suspicious.length)} 张图疑似不是真界面（骨架/空态），不给成功读数：\n${suspicious
+        .map((file) => `  ${file}`)
+        .join("\n")}\n` +
+        "[screenshot]   图已落盘，可以先打开看一眼；把它们做成交付截图要走上面「下一步」那三条。\n",
+    );
+    return 1;
   }
 
   process.stdout.write(
