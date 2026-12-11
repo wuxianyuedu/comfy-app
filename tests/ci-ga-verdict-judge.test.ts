@@ -257,10 +257,30 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
       expect(read.text).toContain("[ga-verdict] callback self ");
       /* `hasScript` 是「这一格出现过那段 sh 的调用字样」那一枚读数（ISSUE #6488）——
        * 自报行在这儿，换格救不了；这里只判它跟着一起交出来了。 */
+      /* `hit` 是「这一格出现过自报行」那一枚读数（ISSUE #6494）：两种情形下都为真 ——
+       * 自报行确实落地了，只是值可能不合法（`sha=` / `pr=` 缺席那一形）。 */
+      /* `stageName` / `isVerdictStage` 是平台答回来的格名那两枚读数（ISSUE #6500）：
+       * 这一段喂的应答里没有 `name` ⇒ 两枚都是「没有」，一并钉住。 */
       expect(read).toEqual(
         both
-          ? { pr: wantPr, sha: wantSha, text: read.text, hasScript: true }
-          : { pr: "", sha: "", text: read.text, hasScript: true },
+          ? {
+              pr: wantPr,
+              sha: wantSha,
+              text: read.text,
+              hasScript: true,
+              hit: true,
+              stageName: "",
+              isVerdictStage: false,
+            }
+          : {
+              pr: "",
+              sha: "",
+              text: read.text,
+              hasScript: true,
+              hit: true,
+              stageName: "",
+              isVerdictStage: false,
+            },
       );
     }
   });
@@ -278,7 +298,15 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
   it("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
     const inline = runInline(BASE);
     const read = identityFromStage({ json: { data: { content: inline.lines } } });
-    expect(read).toEqual({ pr: "6365", sha: SHA_MINE, text: read.text, hasScript: true });
+    expect(read).toEqual({
+      pr: "6365",
+      sha: SHA_MINE,
+      text: read.text,
+      hasScript: true,
+      hit: true,
+      stageName: "",
+      isVerdictStage: false,
+    });
   });
 
   it("旧形状（字面量 `\\n` 一行）仍认不出 —— 认不出才是那一跑的事实", () => {
@@ -294,7 +322,17 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
      * `[ga-verdict] callback …` —— 那一族字样（{@link carriesCallbackScript} 认的那一条）
      * 压根没落地。于是它落回「这一格读到的不是判定格、该去问结构」那一档（ISSUE #6488），
      * 话术才不会把「换了一格也救不了」和「读错了格」混成一句。 */
-    expect(read).toEqual({ pr: "", sha: "", text: old, hasScript: false });
+    /* `hit` 在这一形上也是**假**：那一行开头是 `[ga-verdict] <短 sha>`，不是
+     * `[ga-verdict] callback …` —— 「自报行出现过没有」问的正是这一段，它压根没落地。 */
+    expect(read).toEqual({
+      pr: "",
+      sha: "",
+      text: old,
+      hasScript: false,
+      hit: false,
+      stageName: "",
+      isVerdictStage: false,
+    });
   });
 });
 

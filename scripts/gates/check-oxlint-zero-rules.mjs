@@ -126,6 +126,22 @@ const ZERO_RULES = [
     issue: "#2776 / #2923（110 处台账禁用）",
     options: { allowAsStatement: true },
   },
+  // ── 「全规则档」A 批清零（7 条，#6444；台账 §4.5 的第一小块）──────────
+  // 这 7 条是 35 条有存量规则里「纯语法、不动行为」的那一组：清完规则仍开在
+  // `oxlint-full-ruleset-stock.mjs` 的 `rules:` 上判新代码，回潮在这里当场红。
+  { rule: "no-implicit-coercion", issue: "#6444（A 批：1 处）", options: { allow: ["!!"] } },
+  { rule: "import/export", issue: "#6444（A 批：2 处 / 1 份）" },
+  { rule: "default-case", issue: "#6444（A 批：6 处 / 5 份）" },
+  { rule: "react/button-has-type", issue: "#6444（A 批：19 处 / 8 份）" },
+  { rule: "no-script-url", issue: "#6444（A 批：12 处 / 7 份，全是测试夹具的逐行禁用）" },
+  { rule: "typescript/no-invalid-void-type", issue: "#6444（A 批：4 处 / 3 份）" },
+  { rule: "unicorn/no-document-cookie", issue: "#6444（A 批：4 处 / 3 份）" },
+  // ── 「全规则档」A 批第二块（5 条，#6444）：本批的形态与理由见台账 §4.2 的进度段。
+  { rule: "no-param-reassign", issue: "#6444（A 批二：18 处 / 6 份，全部真改写）" },
+  { rule: "react/no-danger", issue: "#6444（A 批二：3 处收成 ui/trusted-html 一处台账禁用）" },
+  { rule: "no-eval", issue: "#6444（A 批二：4 处收成 tests/helpers/page-script 一处台账禁用）" },
+  { rule: "react/no-clone-element", issue: "#6444（A 批二：2 处台账禁用，理由写在调用点）" },
+  { rule: "react/globals", issue: "#6444（A 批二：9 处台账禁用，测试探针形态）" },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。
@@ -182,6 +198,20 @@ function buildRulesObject() {
  */
 const NON_NATIVE_PLUGINS = [{ prefix: "perfectionist", pkg: "eslint-plugin-perfectionist" }];
 
+/**
+ * 规则名 → 它所属的 namespace。
+ *
+ * eslint 核心规则在清单里写的是**裸名**（`default-case` / `no-script-url`），没有 `/`；
+ * 直接 `rule.slice(0, rule.indexOf("/"))` 会在 `indexOf === -1` 时截掉最后一个字符
+ * （实测：`default-case` → `default-cas`，探针配置当场 `Unknown plugin`，闸退 2）。
+ *
+ * @param {string} rule
+ */
+function namespaceOf(rule) {
+  const slash = rule.indexOf("/");
+  return slash === -1 ? "eslint" : rule.slice(0, slash);
+}
+
 /** `plugins:` 声明里**不需要**出现的内建族（eslint 核心规则无需声明）。 */
 const NATIVE_PLUGIN_NO_DECLARATION = new Set(["eslint"]);
 
@@ -204,7 +234,7 @@ function requiredNativePlugins() {
   ]);
   const out = new Set();
   for (const { rule } of ZERO_RULES) {
-    const prefix = rule.slice(0, rule.indexOf("/"));
+    const prefix = namespaceOf(rule);
     if (!exclude.has(prefix)) out.add(prefix);
   }
   return [...out].sort();
@@ -223,9 +253,7 @@ function assertEveryRuleRegistered({ nativePlugins, jsPluginPrefixes }) {
   const defaultOn = new Set(["unicorn", "typescript", "oxc", "eslint"]);
   const covered = new Set([...defaultOn, ...nativePlugins, ...jsPluginPrefixes]);
   const missing = [
-    ...new Set(
-      ZERO_RULES.map(({ rule }) => rule.slice(0, rule.indexOf("/"))).filter((p) => !covered.has(p)),
-    ),
+    ...new Set(ZERO_RULES.map(({ rule }) => namespaceOf(rule)).filter((p) => !covered.has(p))),
   ];
   if (missing.length > 0) {
     console.error(

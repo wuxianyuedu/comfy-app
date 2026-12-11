@@ -144,7 +144,7 @@ describe("useCanvasHydration（#4235）", () => {
   });
 
   it("卸载守卫：await 之后才结算的落库结果不写（发起时快照纪律）", async () => {
-    let release: (value: void) => void = () => undefined;
+    let release: () => void = () => undefined;
     store.hydrateFromServer.mockReturnValue(
       new Promise<void>((resolve) => {
         release = resolve;

@@ -17,6 +17,7 @@
  *
  * @module scripts/ci/ci-ga-verdict-verdict — 收工话术装配
  */
+import { onlyOthersRun, unverifiedStatus } from "./ci-ga-verdict-fold.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import {
   absentLines,
@@ -27,6 +28,148 @@ import {
   unrecognizedTerminalLines,
   unverifiedLines,
 } from "./ci-ga-verdict-hints.mjs";
+
+/**
+ * 收工口那三段话术出口的签名（`@typedef` 而不是逐枚写在内联类型里）：
+ * `attributionLines` 是归属读数、`greenCredentialLines` 是绿档凭据、`errorLogsHint`
+ * 是判红提示，三者都**零档或一档**入参、交一组待念的句子。写成别名是因为内联
+ * 类型里那几枚签名会变成多行英文注释（§12.4.6 的硬闸），而类型本身在代码里
+ * 已有出处，不必在注释里再抄一份。
+ *
+ * @typedef {(...args: any[]) => string[]} Fn 交一组待念句子的话术出口
+ */
+
+/**
+ * 收工口那几枚布尔：**这一跑该不该现在退出**与**为什么**（ISSUE #6496 从回读格搬来）。
+ *
+ * ## 为什么住在这里
+ *
+ * 它们是 `status` 读数的**声明层折法**（一枚读数折一枚布尔），既不读平台、也不改退码；
+ * 与 {@link finishHints} 是同一份读数的两个消费面（一个折布尔、一个折句子）。此前它们
+ * 挤在回读格的轮询函数里，把那份文件顶到了全规则档 `max-lines` 的余量上（ISSUE #6491
+ * 现场：402 / 400，任何 PR 的 GA lint 格都红在这上面），而轮询链一行都不需要动。
+ *
+ * ## 判据一个字都不在这里新立
+ *
+ * 三态的唯一出处仍是 `verdictFromStatus`（`code` 由调用方传来）；这里只回答「还等不等」。
+ *
+ * @param {{status: any, code: number, deadline: number, at: number}} io 读数与已折好的值
+ *   （`at` 是**这一眼的时刻**，调用方的时钟读数）
+ * @returns {{codeWithOwner: number, denyEarly: boolean,
+ *   ownersUnreachable: boolean, ownerShaMissing: boolean, terminalUnknown: boolean,
+ *   terminalUnreachable: boolean, ownerIdentifiedBySelfReport: boolean,
+ *   otherRun: boolean, stop: boolean}} 收工判定那一组读数（`stop` 即「现在退出」）
+ */
+export function stopDecision({ status, code, deadline, at }) {
+  /* 「认不出」也是**提前收工**那一支（ISSUE #6372）：本跑 sha 与归属链都问过、
+   * 什么都没读回来 ⇒ 再等一眼也还是同一个空表，等满 70m 不会把读权等出来。 */
+  const notVerifiable = unverifiedStatus(status);
+  /* 归属链的缺席分两个方向，**收工判定要一起看**（ISSUE #6477）：
+   *   · `denied`（403）—— 读完 ISSUE #6452 那一轮之后，这一支**不再**提前收工；
+   *   · `absent`（`cnb` 不在 PATH）与 `denied` 同类：都是「这条路结构性地走不通」。
+   * 而本笔一旦**已是终态**，等下去的唯一指望就是「归属读数下一眼答出来」——
+   * 结构性缺席下那件事不会发生 ⇒ 收工。
+   *
+   * ⚠️ 两支都**不复述**「本笔已是终态」这一枚：`unverifiedStatus()` 自己只在
+   * 「跑完了、且折出来的不是绿」时成立（`ci-ga-verdict-fold.mjs` 那一段），所以
+   * 「没终态 ⇒ 这两个出口都不成立」是**同一条判据的两半**，不是巧合。ISSUE #6496
+   * 那条口径纠正最后收在这里：不在调用点补一枚 `pending` —— 补了会把
+   * `deniedEarly` 这个**独立出口**在 `state=pending` 时也关掉（实测：`_1k980ruo0`
+   * 那一形从「一眼收工」变成走满预算），那是把判据改严到错的一侧。 */
+  const denyEarly = notVerifiable && status.denied !== true;
+  const ownersUnreachable = notVerifiable && (status.absent === true || status.denied === true);
+  /* 本笔**已经报出终态**（ISSUE #6477 的收工口）。
+   *
+   * 收工依据只有一句：**再等下去不会有新读数**。平台已经对这一笔报了终态，
+   * status 不会因为多等 70m 而改变 —— 变的只可能是归属读数，而归属读数在两种
+   * **结构性**缺席下永远到不了：`absent`（`cnb` 不在 PATH）/ `denied`（403，
+   * PR 档令牌没有 `repo-cnb-history:r`，#3491，且 #3446 记过没有开关可改）。
+   * 其余缺席（问过、平台没给出记录）不在这一档：下一眼可能就答了，照旧等满预算。 */
+  /* ⚠️ 这一支**不挂在 `unverified` 上**：它只问「本笔终态了吗」+「归属还读得出来吗」，
+   * 与「归属表全空」那两条互补（ISSUE #6477 复核那一跑的现场：`unverified` 是假的、
+   * 一条判据都没接上，预算被走满 70m）。 */
+  /* ⚠️ 但「自报身份这条路还读得到东西」时**不算**结构性不到（ISSUE #6493 现场）：
+   * 线上 PR #6487 · 回读格 `cnb-1nj-1k9gd264g` 那一跑终态 + 全 403，按这一档 6m13s
+   * 就收工退了 2 —— 而回调 build `cnb-294-1k9gdda6d` 当时**还在排队**，「自报身份」
+   * 那一跳读回的是骨架；等它跑完，同一格有 89 行、第 86 行就是
+   * `callback self sha=f1b467b4… pr=6487`。那一刻的 `no-content` 是「还没写上去」，
+   * 不是「永远读不到」—— 拿它替 GA 抢答正是 ISSUE #6452 记过的那个错。
+   *
+   * **这一枚守的是哪两支**（ISSUE #6496 的口径纠正）：`(no-content)` 与 `(denied)`
+   * 都只说明「这一眼没读到那一格」，两支下一步都是**等下一次读**，所以两枚都认。
+   * 旧写法只认 `(no-content)`，现场那次读落在 `(denied)`（`cnbJson` 取不到内容回
+   * `null`，`refusedReading()` 再问一次撞到 403）⇒ 护栏空转。
+   *
+   * 它的位置也一并纠正（ISSUE #6496）：旧写法挂在 `terminalUnreachable` 那一条上，
+   * 而那条路**永远轮不到**它 —— 逐形枚举过（见单子正文那张表），更早的出口总会先接上。
+   * 护栏该去的是 403 那一侧真正的出口，也就是上面两支；`terminalUnreachable` 上不再写。 */
+  /* 「本笔已是终态、而我不认识它」也是**提前收工**那一支（ISSUE #6477）：现场
+   * （PR #6466 · `cnb-tvv-1k9fpk6im`）本跑 sha 三个来源全空 ⇒ `unverified` 恒假
+   * ⇒ 这笔 `state=error` 的终态回调既折不成红也收不了工，70m 预算被一眼一眼走满。 */
+  const terminalUnknown = status.unrecognizedTerminal === true;
+  /* 「认得出是本跑的、只是它绑的 sha 读不到」（ISSUE #6472）：与上一档**同一类收工
+   * 依据**（本笔已是终态 ⇒ 再等也还是同一行读数），但成因与下一动作完全不同 ——
+   * PR #6466 现场（`cnb-9kj-1k9fvtout5`）那一跑：记录读到了、`title` 里自报
+   * `(#6466)`，而记录上没有 sha 字段。话术必须先于「认不出」那一档念。 */
+  const ownerShaMissing = status.ownerShaMissing === true;
+  /* 「认出来了、只是少一枚 sha」这一形**也可能来自回调自报身份**（ISSUE #6472 ·
+   * PR #6466 · `cnb-mn8-1k9g13fft` 现场）：三环全 403、`owners` 为空，而
+   * `identityOfCallbackLog` 从回调自己的日志里读出了 `callback sha=d1e56e95 pr=6466`。
+   * 那一跑 `ownerValue` 于是非空、`unverified` 为假，而 `unverifiedUnreachable` 仍为真
+   * —— 收工是对的，可话术会走 `ownersDeniedLines`，念成「本跑那一笔**认不出归属**」，
+   * 与已经认出来的事实打架。这一枚把「已经认出、只是缺一枚对号证据」分出来。 */
+  const ownerIdentifiedBySelfReport =
+    status.present === true && status.unverified !== true && status.pr !== "";
+  /* 「看见的那一笔**认得出不是本跑的**」这一档（现场 PR #6466 · `cnb-6fk-1k9g1p35t`）：
+   * 缺的不是读权、也不是 sha 读数，而是**本跑自己的那笔回调还没送到** —— 指着
+   * 「补读权 / 送 `GA_CALLBACK_SHA`」是错的下一步。只在**本跑这一笔一个都没入账**时成立。 */
+  const otherRun = status.others.length > 0 && status.present !== true;
+  /* 认得出归属、只是读不到它绑的 sha ⇒ **同一类收工依据、不是「认不出」**（ISSUE #6472）：
+   * 三态的唯一出处仍是 `verdictFromStatus`，这里只把「归属读数不全」那一档降回没结论。 */
+  const codeWithOwner = ownerShaMissing ? CODE.NO_FACT : code;
+  /* 「只属于别人」是**提前收工**那一支（#6372）：再等也等不到「本跑的回调变成它」。 */
+  const stop =
+    onlyOthersRun(status) ||
+    denyEarly ||
+    terminalUnknown ||
+    terminalUnreachableOf(status, code) ||
+    ownersUnreachable ||
+    ownerShaMissing ||
+    codeWithOwner !== CODE.NO_FACT ||
+    at >= deadline;
+  return {
+    codeWithOwner,
+    denyEarly,
+    otherRun,
+    ownerIdentifiedBySelfReport,
+    ownerShaMissing,
+    ownersUnreachable,
+    stop,
+    terminalUnknown,
+    terminalUnreachable: terminalUnreachableOf(status, code),
+  };
+}
+
+/**
+ * 「本笔终态 + 归属链结构性读不到」那一枚（ISSUE #6477）。
+ *
+ * 收工依据与 `unverifiedUnreachable` 同一句（再等也不会有新读数），但**不要求归属表
+ * 全空**：`verdictFromStatus` 仍给出 `NO_FACT` 时成立。`identityStillPossible` 那条
+ * 护栏已挪去 `denyEarly` / `ownersUnreachable` 两支（ISSUE #6496：挂在这一条上永远
+ * 轮不到它，逐形枚举见单子正文那张表）。
+ *
+ * @param {any} status `readCallbackStatus()` 的读数
+ * @param {number} code 已折出的码
+ * @returns {boolean} true ⇒ 这一档成立
+ */
+function terminalUnreachableOf(status, code) {
+  return (
+    status.present &&
+    status.terminal === true &&
+    code === CODE.NO_FACT &&
+    (status.absent === true || status.denied === true)
+  );
+}
 
 /**
  * 终局那一行：说清「**这一笔**状态是什么、我据此判了什么」。
@@ -127,6 +270,116 @@ export function finishHints(io) {
             ? ownersDeniedLines(status, mergeSha, why)
             : unverifiedLines(status, mergeSha, why)),
     );
+  }
+  return out;
+}
+
+/**
+ * 收工那一刻**念什么、退什么**（ISSUE #6491 从回读格搬来）。
+ *
+ * 这里是同一个收工口的四句话：终局那一行（`finishLine`）、为什么收工那几段
+ * （`finishHints`）、归属 / 绿档凭据 / 判红提示三段（`finishReadings` 内联的那三件），
+ * 以及「没判过」那个共用出口的通知。它们此前与轮询挤在同一份文件里，而
+ * `ci-ga-verdict-readout.mjs` 顶在 `max-lines` 的余量上（402 / 400，#6491 现场）。
+ *
+ * ## 判据一个字都不在这里
+ *
+ * 收不收工已由 `stopDecision()` 定下；三态由 `verdictFromStatus` 定下。本函数只按
+ * `codeWithOwner` 与 `notOurs` 选出口 —— 与搬到这儿之前逐字同形。
+ *
+ * @param {{json: boolean, status: any, mergeSha: string, pr: string, code: number,
+ *   codeWithOwner: number, notOurs: boolean, waited: string, waitedWall: number,
+ *   present: boolean | undefined, state: string | undefined, prefix: string,
+ *   log: (line: string) => void,
+ *   emitNoFact: (io: {json: boolean, log: (line: string) => void,
+ *     present: boolean | undefined, state: string | undefined, waitedMs: number}) => number,
+ *   hints: {notOurs: boolean, ownerShaMissing: boolean, terminalUnknown: boolean,
+ *     terminalUnreachable: boolean, ownerIdentifiedBySelfReport: boolean,
+ *     notVerifiable: boolean, otherRun: boolean, identityMark?: string,
+ *     identityText?: string},
+ *   attributionLines: Fn, greenCredentialLines: Fn, errorLogsHint: Fn}} io 读数与几个话术出口
+ * @returns {number} 这一跑的退码（与搬来之前逐字相同）
+ */
+export function finishAndExit(io) {
+  const { json, status, mergeSha, pr, code, codeWithOwner, notOurs, log } = io;
+  const summary = finishLine({
+    status,
+    codeWithOwner,
+    waited: io.waited,
+    prefix: `[ga-readout] ${io.prefix}`,
+  });
+  if (codeWithOwner === CODE.NO_FACT || notOurs) {
+    /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路共用
+     * 一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。`--json`
+     * 那一档仍只吐一行机器读数，人读的话不掺进去。 */
+    if (!json) {
+      log(summary);
+      for (const hint of finishHints({ ...io.hints, mergeSha, status, notOurs })) {
+        log(hint);
+      }
+    }
+    io.emitNoFact({
+      json,
+      log,
+      present: io.present,
+      state: io.state,
+      waitedMs: io.waitedWall,
+    });
+    return codeWithOwner;
+  }
+  /* 机器读数那一行与上面 `emitNoFact` 同形（`--json` 只有一行，ISSUE #6478 的绿档凭据
+   * 与人读归属**都不掺进去**）：两处都是一行 JSON，不抄第二份拼装。 */
+  const machine = { code, present: io.present, state: io.state, waitedMs: io.waitedWall };
+  log(json ? JSON.stringify(machine) : summary);
+  for (const line of finishReadings({
+    attributionLines: io.attributionLines,
+    codeWithOwner,
+    errorLogsHint: io.errorLogsHint,
+    greenCredentialLines: io.greenCredentialLines,
+    json,
+    mergeSha,
+    pr,
+    status,
+  })) {
+    log(line);
+  }
+  return codeWithOwner;
+}
+
+/**
+ * 收工时**逐行念出来**的那几段人读读数（ISSUE #6491 从回读格搬来）。
+ *
+ * 三段的开关各是一枚**已判完的读数**（不是判据）：归属读数、绿档凭据、判红提示。
+ * 它们此前与轮询挤在同一份文件里，而 `ci-ga-verdict-readout.mjs` 顶在 `max-lines`
+ * 的余量上（402 / 400，#6491 现场）；搬出来不碰一个字判据：`finishLine()` 与
+ * `finishHints()` 本来就住在这里，这三段正是同一个收工口的另外三句。
+ *
+ * `--json` 那一档**一个字都不念**（机器读数只有一行，§6478 的绿档凭据与归属散文
+ * 都不掺进去）—— 这个判断原样搬来，不在这里再折一遍。
+ *
+ * @param {{json: boolean, status: any, mergeSha: string, pr: string, codeWithOwner: number,
+ *   attributionLines: Fn, greenCredentialLines: Fn, errorLogsHint: Fn}} io 读数与三个话术出口
+ * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀；`--json` 时为空数组）
+ */
+export function finishReadings(io) {
+  if (io.json) {
+    return [];
+  }
+  const { status, mergeSha, pr, codeWithOwner } = io;
+  /** @type {string[]} */
+  const out = [];
+  /* 判红 / 判绿都把「这条 status 是谁的」念出来（ISSUE #6369）：判红时它是「这条红归谁」
+   * 的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
+  out.push(...io.attributionLines(status, mergeSha, pr));
+  /* 绿档单独补一行**凭据**（ISSUE #6478）：「认出了归属才绿」与「结论恰好是绿、归属
+   * 没认出」在旧读数上长得一模一样，而后者是零信息量的绿 —— 同一条零信息量的绿连着
+   * 长出了 #6469 / #6472 / #6479 那一族红。`unverifiedStatus()` 刻意不拦绿
+   * （fail-closed 拦的是「没结论」），所以这一支只把「凭什么是绿的」说明白。 */
+  if (codeWithOwner === CODE.OK) {
+    out.push(...io.greenCredentialLines(status));
+  }
+  if (codeWithOwner === CODE.FAIL) {
+    out.push(...io.errorLogsHint(pr));
   }
   return out;
 }

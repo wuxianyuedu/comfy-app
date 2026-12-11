@@ -122,7 +122,9 @@ function TagDemo() {
           ))}
         </ul>
       )}
-      <button onClick={add}>新增 fresh</button>
+      <button onClick={add} type="button">
+        新增 fresh
+      </button>
       {err !== null && err !== "" && <div data-testid="adderr">{err}</div>}
     </div>
   );

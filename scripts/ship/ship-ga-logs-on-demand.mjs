@@ -58,6 +58,7 @@
  * 的那一枚不一定是预合并 sha，而预合并 build 一定绑在预合并 sha 上。
  */
 import { buildSnFromOutput, cnbJson } from "./ship-exec.mjs";
+import { asArray } from "./ship-build.mjs";
 import { normalizeSha, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
 import { readPullVerdict } from "./ship-core.mjs";
 /* 档位判定只有一份（ISSUE #3667 / 硬规则 24）：`relayScopeOf` 住在呈现层，
@@ -118,7 +119,11 @@ export function readPullMergeSha(io) {
 export function readPullMergeBuildSha(io) {
   const got = cnbJson(io.run, [
     "build",
-    "list-builds",
+    /* #6499 现场：这里原本写的是 `list-builds`，而 `cnb build` 下没有这条命令
+     * （现名 `get-build-logs`，`cnb build --help` 的 12 条里也没有 `list-builds`）⇒
+     * 这一跳恒回「未知命令」、`readPullMergeBuildSha()` 恒 `null`，兜底整条不存在，
+     * 而读数只念「认领改按…」那一句，没人看得出它是被错命令名废掉的。 */
+    "get-build-logs",
     "--repo",
     io.slug,
     "--event",
@@ -127,8 +132,12 @@ export function readPullMergeBuildSha(io) {
     "20",
     "-v",
   ]);
-  const list = got?.json?.data;
-  if (!Array.isArray(list)) return null;
+  /* 信封有两种（裸数组 / `{data:[…]}`），收口在 `asArray()`（`ship-build.mjs`，
+   * ISSUE #2335 那一处踩过同一个坑）—— 不再在本模块抄第二份形状判据。
+   * #6499 现场：这一跳除了命令名写错，`data` 套了一层之后 `Array.isArray` 也不成立，
+   * 于是即使命令名改对了它照样恒 `null`。 */
+  const list = got ? asArray(got.json) : null;
+  if (list === null) return null;
   const want = String(io.pr);
   /* 给列表里每一条归一好的 sha，两跳共用同一份口径（`normalizeSha` 是唯一判据）。 */
   /** @type {Array<{prOf: string, sha: string | null}>} */

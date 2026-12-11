@@ -67,7 +67,9 @@ describe("isAllowedUrl", () => {
 
   it("拦下可执行 / 可脚本化 / 本机协议的 scheme", () => {
     for (const bad of [
+      // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
       "javascript:alert(1)",
+      // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
       "JavaScript:alert(1)",
       "java\tscript:alert(1)",
       "data:text/html,x",
@@ -105,6 +107,7 @@ describe("isAllowedUrl 的边界形态", () => {
   it("scheme 之外还带 query / fragment 的值按 scheme 部分判", async () => {
     const { isAllowedUrl: f } = await import("./sanitize-config");
     expect(f("https://e.com?q=javascript:alert(1)")).toBe(true);
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     expect(f("javascript:alert(1)//x")).toBe(false);
   });
 

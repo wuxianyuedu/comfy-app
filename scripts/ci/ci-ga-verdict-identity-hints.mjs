@@ -65,7 +65,11 @@ export function missReasonOf(mark = "") {
  *
  * @param {{pr: string, sha: string}} identity 自报的身份（认不出时两枚空串）
  * @param {string} mark 这条路走到了哪一步（`(read)` / `(no-content)` / …）
- * @param {string} [shape] 那一格的行数读数（`stage-0 · 89 行`，格名是平台答回来的那一个）
+ * @param {string} [shape] 那一格的读数（`stage-0 · 89 行 · 自报行 命中`／`· 自报行 未见`），
+ *   见 `ci-ga-verdict-owner.mjs` 的 `shapeOf`（那一份与 `out.probe` 的契约是同一件事
+ *   的两半，所以判据住在它旁边）：**格名 / 行数 / 自报行命中与否**是同一件事的三半，拆两行念时
+ *   读的人得先自己对齐才知道它们打不打架（ISSUE #6494 现场：一行说「没读到 content」、
+ *   另一行说「里面没有那一行」，而同一次读其实回得来 89 行）
  * @returns {string} 一行读数正文（不含 `[ga-readout]` 前缀）
  */
 export function identityLine(identity, mark = "", shape = "") {
@@ -77,6 +81,14 @@ export function identityLine(identity, mark = "", shape = "") {
       : `没认出来（${missReasonOf(mark)}）`;
   return `${read}${shape === "" ? "" : ` · ${shape}`}`;
 }
+
+/**
+ * 那一行「格名 / 几行 / 自报行命中没命中」的读数（ISSUE #6494 / #6500）住在
+ * `ci-ga-verdict-owner.mjs` —— 它读的正是 `identityReadingOfCallbackLog` 的 `out.probe`
+ * 交出来的那一份对象，判据与输入形状放一起（ISSUE #6499 现场：两处形状漂开时，
+ * 这条读数恒空而没人看得见）。这里只把它转发出去给既有读者。
+ */
+export { shapeOf } from "./ci-ga-verdict-owner.mjs";
 
 /**
  * 「回调自报身份」那条出路这一跑走到了哪一步（ISSUE #6476）。
@@ -117,8 +129,14 @@ export function identityMarkLines(mark = "", text = "") {
   if (mark === "(no-content)") {
     return [
       "[ga-readout]   回读侧那条「认回调自报身份」的路**这一次读到了应答、里面没有日志正文**",
-      "  （平台对已过清理期的跑只回骨架）⇒ 那一行 `callback sha=…` 已经不在了，等下一笔也等不到；",
+      "  ⇒ 平台对已过清理期的跑只回骨架的情形下那一行 `callback sha=…` 已经不在了、等下一笔也等不到，",
       withSuffix("  改走派发侧（`GA_CALLBACK_SHA` 送进 `env`）。"),
+      /* ISSUE #6500：骨架**不等于**那一行不在了。回调 build 的判定格一启动就挂在排行榜上
+       * （`duration=0`），那时它当然没有正文；而格式 `stage-0（GA 结论判定）` 那一行读数
+       * 已经把「这一格就是判定格」摆出来了 —— 两种情况一个已过清理期、一个还没跑到，
+       * 下一步是反的（换通路 vs 再等一眼）。 */
+      "[ga-readout]   而格名是 `GA 结论判定` 时，骨架另有成因：这一笔**还没跑到那一格**",
+      withSuffix("  ⇒ 别照「已过清理期」处置（等一眼，见 ISSUE #6500）。"),
     ];
   }
   if (mark === "(no-line)") {

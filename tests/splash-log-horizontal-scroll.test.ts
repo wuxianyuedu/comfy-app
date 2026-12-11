@@ -13,6 +13,7 @@
  *
  * 这里同时钉住 CSS（两个方向各归哪一层）与行为（横向归零、纵向贴底互不干扰）。
  */
+import { evaluatePageScript } from "./helpers/page-script";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, test } from "vitest";
@@ -30,13 +31,6 @@ function cssBlock(html: string, selector: string): string {
   const re = new RegExp(String.raw`${escaped}\s*\{([^}]*)\}`, "m");
   const body = re.exec(html)?.[1];
   if (body === undefined) throw new Error(`页面里找不到 ${selector} 的样式块`);
-  return body;
-}
-
-function pageScript(html: string): string {
-  const match = /<script>(?<body>[\s\S]*?)<\/script>/i.exec(html);
-  const body = match?.groups?.body ?? "";
-  if (body === "") throw new Error("启动页里找不到内联 <script>");
   return body;
 }
 
@@ -69,7 +63,7 @@ function bootSplash(): {
   };
   window.fetch = () => Promise.reject(new Error("网络在用例里不可用"));
 
-  const evaluated: unknown = window.eval(`${pageScript(html)}\n;({ renderLog })`);
+  const evaluated = evaluatePageScript(html, "{ renderLog }");
   if (!isSplashInternals(evaluated)) {
     throw new Error("启动页脚本没有交出可调用的 renderLog");
   }

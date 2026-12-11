@@ -9,6 +9,19 @@
  * **存量在 `overrides[]` 里按逐字文件路径挂账**（每条规则一份名单，见 `./oxlint-full-ruleset-stock/`）。
  * 名单是逐字路径而不是 glob —— 新增文件**不自动继承**豁免，这一条是整套机制的重点。
  *
+ * ## 当前进度（2026-12-11）
+ *
+ * 规则表始终是 35 条（清了也不关，继续判新代码）；**挂账名单比它少**，少掉的就是已清完的。
+ * A 批第一块清了 7 条（纯语法，48 处）：`no-implicit-coercion` / `import/export` /
+ * `default-case` / `react/button-has-type` / `no-script-url` /
+ * `typescript/no-invalid-void-type` / `unicorn/no-document-cookie`。
+ * 第二块又清 5 条（行为面，36 处）：`no-param-reassign`（18，真改写）/
+ * `react/no-danger`（3，收成 `ui/trusted-html` 的单一注入点）/
+ * `no-eval`（4，收成 `tests/helpers/page-script.ts` 的一处台账禁用）/
+ * `react/no-clone-element`（2）、`react/globals`（9）（两族是 API / 测试探针形态，
+ * 逐行台账禁用并写理由）。余 23 条。清完的都同批进了
+ * `scripts/gates/check-oxlint-zero-rules.mjs` 的 ZERO_RULES：回潮在那里当场红。
+ *
  * ## 值照抄预设
  *
  * 规则值与选项逐字来自预设（含 `typescript/no-unnecessary-condition` 的
@@ -79,23 +92,11 @@ import { stock as noDynamicDelete } from "./oxlint-full-ruleset-stock/no-dynamic
 import { stock as useUnknownInCatchCallbackVariable } from "./oxlint-full-ruleset-stock/use-unknown-in-catch-callback-variable.mjs";
 import { stock as noProcessExit } from "./oxlint-full-ruleset-stock/no-process-exit.mjs";
 import { stock as ruleSuppression } from "./oxlint-full-ruleset-stock/rule-suppression.mjs";
-import { stock as buttonHasType } from "./oxlint-full-ruleset-stock/button-has-type.mjs";
-import { stock as noParamReassign } from "./oxlint-full-ruleset-stock/no-param-reassign.mjs";
-import { stock as noScriptUrl } from "./oxlint-full-ruleset-stock/no-script-url.mjs";
-import { stock as globals } from "./oxlint-full-ruleset-stock/globals.mjs";
 import { stock as immutability } from "./oxlint-full-ruleset-stock/immutability.mjs";
 import { stock as noCycle } from "./oxlint-full-ruleset-stock/no-cycle.mjs";
-import { stock as defaultCase } from "./oxlint-full-ruleset-stock/default-case.mjs";
 import { stock as maxClassesPerFile } from "./oxlint-full-ruleset-stock/max-classes-per-file.mjs";
 import { stock as noAlert } from "./oxlint-full-ruleset-stock/no-alert.mjs";
-import { stock as noEval } from "./oxlint-full-ruleset-stock/no-eval.mjs";
-import { stock as noInvalidVoidType } from "./oxlint-full-ruleset-stock/no-invalid-void-type.mjs";
-import { stock as noDocumentCookie } from "./oxlint-full-ruleset-stock/no-document-cookie.mjs";
-import { stock as noDanger } from "./oxlint-full-ruleset-stock/no-danger.mjs";
 import { stock as purity } from "./oxlint-full-ruleset-stock/purity.mjs";
-import { stock as importExport } from "./oxlint-full-ruleset-stock/export.mjs";
-import { stock as noCloneElement } from "./oxlint-full-ruleset-stock/no-clone-element.mjs";
-import { stock as noImplicitCoercion } from "./oxlint-full-ruleset-stock/no-implicit-coercion.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -201,23 +202,11 @@ export const fullRulesetStock = [
   },
   { rule: "unicorn/no-process-exit", files: noProcessExit },
   { rule: "react/rule-suppression", files: ruleSuppression },
-  { rule: "react/button-has-type", files: buttonHasType },
-  { rule: "no-param-reassign", files: noParamReassign },
-  { rule: "no-script-url", files: noScriptUrl },
-  { rule: "react/globals", files: globals },
   { rule: "react/immutability", files: immutability },
   { rule: "import/no-cycle", files: noCycle },
-  { rule: "default-case", files: defaultCase },
   { rule: "max-classes-per-file", files: maxClassesPerFile },
   { rule: "no-alert", files: noAlert },
-  { rule: "no-eval", files: noEval },
-  { rule: "typescript/no-invalid-void-type", files: noInvalidVoidType },
-  { rule: "unicorn/no-document-cookie", files: noDocumentCookie },
-  { rule: "react/no-danger", files: noDanger },
   { rule: "react/purity", files: purity },
-  { rule: "import/export", files: importExport },
-  { rule: "react/no-clone-element", files: noCloneElement },
-  { rule: "no-implicit-coercion", files: noImplicitCoercion },
 ];
 
 /**

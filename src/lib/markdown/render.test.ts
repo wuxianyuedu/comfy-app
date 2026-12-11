@@ -66,8 +66,10 @@ describe("markdownToHtml：语法点", () => {
 });
 
 describe("markdownToHtml：XSS 边界", () => {
+  // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
   it("javascript: 链接被剥掉 href（DOMPurify 按真实解析器判，不是前缀正则）", () => {
     const html = markdownToHtml("[x](javascript:alert(1))");
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     expect(html).not.toContain("javascript:");
     /* 文字不丢：链接降级成纯文本。 */
     expect(html).toContain(">x</a>");
@@ -123,6 +125,7 @@ describe("markdownToHtml：XSS 边界", () => {
 
   it("协议白名单在 DOMPurify 归一之后跑：java\tscript: 这类绕过同样被剥", () => {
     const html = markdownToHtml("[x](<java\tscript:alert(1)>)");
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("alert");
   });

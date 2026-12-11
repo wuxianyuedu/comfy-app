@@ -25,6 +25,7 @@ describe("isHttpUrl", () => {
   it.for([
     ["file:///C:/Windows/win.ini"],
     ["file:///etc/passwd"],
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     ["javascript:alert(1)"],
     ["data:text/html,<script>alert(1)</script>"],
     ["mailto:someone@example.com"],
