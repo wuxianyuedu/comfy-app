@@ -591,10 +591,11 @@ describe("单选组键盘契约（#5714）", () => {
 
 /* ISSUE #6534：左栏新增「来源 / 用途」多选筛选，只显示勾选集合，默认全勾。 */
 describe("ModelTestTree 多选筛选", () => {
-  it("渲染两枚筛选下拉", () => {
+  it("渲染两枚筛选下拉，且同处一行容器（#6566）", () => {
     renderTree();
-    expect(screen.getByRole("button", { name: "按来源筛选模型" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "按用途筛选模型" })).toBeTruthy();
+    const row = screen.getByTestId("model-test-facet-row");
+    expect(within(row).getByRole("button", { name: "按来源筛选模型" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "按用途筛选模型" })).toBeTruthy();
   });
 
   it("用途取消「视频」→ 视频候选从树里消失，触发器显示「已选 N 项」", () => {
