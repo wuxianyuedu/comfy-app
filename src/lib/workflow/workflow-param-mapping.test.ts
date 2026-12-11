@@ -961,6 +961,26 @@ describe("applyParamMapping — 尺寸各项各自取值", () => {
     expect(inputs.find((item) => item.name === "width")?.value).toBe(1920);
   });
 
+  it("小像素量（0.1M）不被整数默认值塌成 0 丢弃（本轮 #6474）", () => {
+    const entries = buildParamEntries(sizeIo, { mode: "T2I" });
+    const { inputs } = applyParamMapping({
+      io: sizeIo,
+      entries,
+      mapping: {
+        manualByMode: {
+          T2I: {
+            "size-megapixels": "5::widget::megapixels",
+          },
+        },
+      },
+      values: { size: "320x320" },
+      mode: "T2I",
+    });
+    /* 320×320 ≈ 0.1M：FLOAT 百万像素口的默认值是整数 1，旧逻辑按 0 位取整会把它塌成
+     * 0、判 null、连了线的口也不下发（用户报的「像素量没传过去」）。修复后保留 0.1。 */
+    expect(inputs.find((item) => item.name === "megapixels")?.value).toBe(0.1);
+  });
+
   it("老数据里那条 `size` 键不再被采纳（未配置，作者重连）", () => {
     const entries = buildParamEntries(sizeIo, { mode: "T2I" });
     const { inputs, unmatched } = applyParamMapping({
