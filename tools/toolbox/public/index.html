@@ -74,6 +74,18 @@
       </section>
     </main>
 
+    <!-- 应用内确认（替换 window.confirm）：表单 method=dialog 让按钮直接回写 returnValue。 -->
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2>确认操作</h2>
+        <pre id="confirm-body"></pre>
+        <div class="confirm-actions">
+          <button class="ghost" type="submit" value="cancel">取消</button>
+          <button class="primary" id="confirm-ok" type="submit" value="ok">确认</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="/app.js"></script>
   </body>
 </html>

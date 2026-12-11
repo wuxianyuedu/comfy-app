@@ -24,7 +24,7 @@ function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsa
     <p className="flex min-w-0 items-center gap-1.5">
       <DataLocationBadge id={id} />
       <Hint label={formatStorageUsageDetail(usage)}>
-        <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate">
+        <TruncatedText className="text-ink-muted text-2xs min-w-0 flex-1 truncate">
           {summary}
         </TruncatedText>
       </Hint>

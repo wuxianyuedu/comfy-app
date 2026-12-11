@@ -5101,6 +5101,96 @@ describe("#3620：门禁本体在 GA 的那一跑，读数要说明「绿是谁�
     expect(code).toBe(CODE.NOT_RUN);
     expect(log.join("\n")).toContain("GA 回读未取到终态");
   });
+
+  /* ISSUE #6515：红在「GA 回调结论回读」那一格时，**判据 fail-closed 收工**与
+   * **执行器自己跑挂**在平台读数上一模一样（同一个格名、同一个 `return code 2`），
+   * 而下一动作是反的。这一段钉的是「--diagnose 把它们分开念」的接线。 */
+  const GA_STAGE_STATUS = {
+    status: 200,
+    data: {
+      status: "error",
+      pipelinesStatus: {
+        "p-001": {
+          id: "p-001",
+          name: "质量门禁",
+          stages: [
+            { duration: 1200, id: "prepare", name: "Prepare", status: "success" },
+            {
+              duration: 11_500,
+              error: "任务执行失败，返回码：2, signal: -1",
+              id: "stage-0",
+              name: "GA 回调结论回读",
+              status: "error",
+            },
+            { duration: 3000, id: "stage-1", name: "ESLint（零警告）", status: "error" },
+          ],
+          status: "error",
+        },
+      },
+    },
+  };
+
+  it("--diagnose：回读格 fail-closed 收工 ⇒ 明说「不是执行器崩溃」，并指向真正的红格", () => {
+    const log: Array<string> = [];
+    const stageBody = {
+      status: 200,
+      data: {
+        content: [
+          "[ga-readout] 归属链三环全被读权挡回来了（403）",
+          "[ga-readout] 结论：exit 2 —— 没判过（fail-closed：没等到结论不许合）",
+        ],
+        duration: 11_500,
+        error: "任务执行失败，返回码：2, signal: -1",
+      },
+    };
+    const run = (_cmd: string, args: Array<string>): FakeResult => {
+      if (args[1] === "get-build-status") return ok(JSON.stringify(GA_STAGE_STATUS));
+      if (args[1] === "get-build-stage") {
+        /* 两格都要取：内容按格 id 分流。 */
+        return ok(JSON.stringify(args.includes("stage-0") ? stageBody : { status: 200, data: {} }));
+      }
+      return ok("");
+    };
+    const code = runDiagnose({
+      cnbOk: true,
+      log: (s) => log.push(s),
+      run,
+      slug: "org/repo",
+      sn: "cnb-kf1-1k9hjp6fn",
+    });
+    const text = log.join("\n");
+    expect(text).toContain("fail-closed 收工");
+    expect(text).toContain("不是执行器崩溃");
+    expect(text).toContain("真正的代码红在别的格：ESLint（零警告）");
+    /* 红仍是红：退码不看这段读数。 */
+    expect(code).toBe(CODE.RED);
+  });
+
+  it("--diagnose：回读格正文里没有那句收工读数 ⇒ 念「更可能是自己跑挂了」", () => {
+    const log: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>): FakeResult => {
+      if (args[1] === "get-build-status") return ok(JSON.stringify(GA_STAGE_STATUS));
+      if (args[1] === "get-build-stage") {
+        return ok(
+          JSON.stringify(
+            args.includes("stage-0")
+              ? { data: { content: ["Error: boom", "    at main"] }, error: "返回码：2" }
+              : { data: {} },
+          ),
+        );
+      }
+      return ok("");
+    };
+    const code = runDiagnose({
+      cnbOk: true,
+      log: (s) => log.push(s),
+      run,
+      slug: "org/repo",
+      sn: "cnb-kf1-1k9hjp6fn",
+    });
+    expect(log.join("\n")).toContain("更可能是自己跑挂了");
+    expect(code).toBe(CODE.RED);
+  });
 });
 
 describe("被取消的那一跑：结论是「没有结论」，不是「CI 红」（ISSUE #2158 第 2 条）", () => {

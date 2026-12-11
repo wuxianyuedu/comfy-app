@@ -58,6 +58,8 @@
  * 的那一枚不一定是预合并 sha，而预合并 build 一定绑在预合并 sha 上。
  */
 import { buildSnFromOutput, cnbJson } from "./ship-exec.mjs";
+/* 「列表里那一行是不是本 PR」的取数：平台在这条命令上有两种信封，`asArray` 都认
+ * （与 `--diagnose` 那条归属链是同一份 —— 不在这里再读一遍 `data` / `data.data`）。 */
 import { asArray } from "./ship-build.mjs";
 import { normalizeSha, readRelayLogs } from "./ship-ga-logs-cnb.mjs";
 import { readPullVerdict } from "./ship-core.mjs";
@@ -73,6 +75,31 @@ export const ON_DEMAND_POLL_INTERVAL_MS = 20_000;
 
 /** 轮询墙钟预算：留出 GA 排队 + 三十几格判据的余量，超了就诚实说没结论。 */
 export const ON_DEMAND_POLL_MAX_MS = 15 * 60_000;
+
+/** 去重那一读要翻几行构建列表（ISSUE #6520）：这一口同一 PR 上不会堆很多条，
+ *  20 行足够覆盖「刚发的几条 + 几条旧的」；翻不满也不影响判据（有界扫）。 */
+export const ON_DEMAND_LIST_PAGE_SIZE = 20;
+
+/**
+ * 「这一跑已经不会自己再动了」的状态词表（去重判据的一半，ISSUE #6520）。
+ *
+ * 这里只回答「要不要另起一条」，所以词表要**偏保守**：宁可把「快跑完了」也算作
+ * 「还在跑」（那一趟等它的 relay 就是），也不要把一条真在跑的当成已落地。
+ * 词表来源是平台 `get-build-logs` 的 `status` 原值（`success` / `error` /
+ * `cancel` 是实测见过的三个终态）。
+ */
+export const ON_DEMAND_TERMINAL_STATUS = new Set([
+  "success",
+  "succeed",
+  "error",
+  "failed",
+  "failure",
+  "cancel",
+  "cancelled",
+  "canceled",
+  "skipped",
+  "terminated",
+]);
 
 /**
  * 读平台 PR 详情里那一枚**预合并 sha**（`data.head.sha`）。
@@ -295,6 +322,145 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}) {
 }
 
 /**
+ * 「这一轮是不是已经有人在搬了」——按需派发的去重判据（ISSUE #6520）。
+ *
+ * ## 它补的是哪一格
+ *
+ * #6497 那一轮只修了**展示面**（run 标题带上 `PR #<号>` 与标题）：标题读得懂了，
+ * 而「一轮连发四条同 sha 的 `#manual` run」这件事本身还在 —— 重试、双击、上游重入、
+ * 两个下游同时来要日志，各自起一条 run，彼此之间没有任何可见的关联。
+ *
+ * ## 为什么不在 workflow 里加 `concurrency`
+ *
+ * `concurrency` 是**硬砍**：它会把「另一条真该跑的」一起砍掉（单子正文原话）。去重
+ * 决策必须在**派发那一跳**做，因为只有那里知道「我这一趟要的是哪一笔、哪个 scope」。
+ *
+ * ## 判据只认两件原值
+ *
+ * ① 列表里有一跑**还没落终态**（`status` 不在终态词表里）；
+ * ② 那一跑就是**这一轮**（`eventUrl` 逐字含本 PR 号与本次 id）。
+ *
+ * 两件都成立才复用；任何一件读不到就**照旧派发**并念一行 —— 「没读到」不等于
+ * 「没有在跑的」，静默不派发会让读者等一条永远不会来的搬运。
+ *
+ * ## 复用什么、不复用什么
+ *
+ * 复用 = **不再起一条新的**，并把这几次派发的入参（同样的 `event` / `env`）念出来，
+ * 让读者自己去 `.cnb.yml` 那一口按同一组入参重新派发一次。**不**解析平台侧的
+ * `env` 历史：那是另一套读法，本仓没有坐实过它的形状，拿它去「确认这一跑就是我要的」
+ * 等于用一份没验证过的读数下结论。所以判据刻意只认「同一 PR + 同一 id + 没落终态」，
+ * `scope` 那一维由 id 承担（按需档只有一个 `scope`：`ON_DEMAND_SCOPE`）。
+ *
+ * ⚠️ 这是**读数与派发决策**，不改三态：复用与真发都是 `CODE.OK`（「这一跳做完了」），
+ * 差别只在念的那一行 —— 静默复用与静默重复一样坏。
+ *
+ * @param {{
+ *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
+ *   slug: string, pr: number, targetSha: string | null, log: (l: string) => void,
+ * }} io 注入面
+ * @returns {{reuse: boolean, sn: string | null, status: string}} `reuse` 为真时 `sn` 是
+ *   那一跑的构建号（可能为 null：它确实在跑，只是平台没给 sn）
+ */
+export function findInFlightOnDemand(io) {
+  const got = cnbJson(io.run, [
+    "build",
+    "get-build-logs",
+    "--repo",
+    io.slug,
+    "--event",
+    ON_DEMAND_EVENT,
+    "--page-size",
+    String(ON_DEMAND_LIST_PAGE_SIZE),
+    "-v",
+  ]);
+  const list = got ? (asArray(got.json) ?? asArray(got.json?.data)) : null;
+  if (!list) {
+    io.log(
+      "[ship] 按需派发去重：读不到构建列表 ⇒ 这一趟不判「已经在跑」，照旧派发（读不到 ≠ 没有在跑的）",
+    );
+    return { reuse: false, sn: null, status: "" };
+  }
+  const want = normalizeSha(io.targetSha);
+  const hit = list
+    .filter((b) => b && typeof b.sn === "string")
+    .find((b) => {
+      const status = String(b.status ?? "").toLowerCase();
+      if (ON_DEMAND_TERMINAL_STATUS.has(status) || status === "") {
+        return false;
+      }
+      return matchesOnDemandRun(String(b.eventUrl ?? ""), io.pr, want);
+    });
+  if (!hit) {
+    return { reuse: false, sn: null, status: "" };
+  }
+  return { reuse: true, sn: String(hit.sn), status: String(hit.status ?? "") };
+}
+
+/**
+ * 「列表中这一行是不是**本 PR 本 sha** 的那一跑」（纯函数，用例逐形钉）。
+ *
+ * `eventUrl` 是平台给的那条构建的入口地址，形如
+ * `…/-/pulls/<号>?…` 或 `…/-/issues/<号>…`。这里**逐字认号**而不是按前缀猜：
+ * PR 号与 issue 号共用一套编号，一个 `pull/6513` 的地址里也含 `6513` —— 认的是
+ * 「这一段路径里有一个独立的号」，所以前后必须是分隔符（`/`、`?`、`&`、`=` 或串尾）。
+ *
+ * sha 那一维可选：给了 `targetSha` 就要求「地址里没写 sha 或写的正是它」——
+ *
+ *   · 地址里带着**别的** sha ⇒ 明确的「不是这一笔」（换了个提交去要日志，本来就该另起）；
+ *   · 地址里**没有** sha ⇒ 不因此否掉。按需档的 `merge_sha` 是这一轮才加的，平台上
+ *     早先那批 entry 根本不会带它；否掉的话，正在跑的那一条永远认不出来 —— 而这一读
+ *     存在的全部意义就是「别为已经在跑的事再起一条」。
+ *
+ * @param {string} eventUrl 平台给的入口地址
+ * @param {number} pr PR 号
+ * @param {string | null} targetSha 归一后的目标 sha（null = 不比）
+ * @returns {boolean} 是不是本 PR 本 sha 的那一跑
+ */
+export function matchesOnDemandRun(eventUrl, pr, targetSha) {
+  if (eventUrl === "") {
+    return false;
+  }
+  const wanted = String(pr);
+  /* 号的前后必须落在分隔符上（`/`、`?`、`&`、`=`）或**地址结束**处。地址末尾常常带
+   * 锚点或查询串的开头（`…/pulls/3684#…`），所以 `#` 也算「号到这里为止」——
+   * 漏了它这条判据会把每一条不带查询串的 entry 都判成「不是本 PR」，去重恒不命中。 */
+  const bounded = new RegExp(`(?:^|[/?&=])${wanted}(?=$|[/?#&=])`, "u");
+  if (!bounded.test(eventUrl)) {
+    return false;
+  }
+  if (targetSha === null) {
+    return true;
+  }
+  /* 「地址里没有 sha」与「地址里带着别的 sha」必须分开：只有后者是明确的「不是这一笔」。 */
+  const hasSha = /[0-9a-f]{7,64}/iu.test(eventUrl);
+  if (!hasSha) {
+    return true;
+  }
+  return eventUrl.toLowerCase().includes(targetSha.toLowerCase());
+}
+
+/**
+ * 「复用已在跑的那一跑」该念什么（纯函数，`--dry-run` 与真跑共用；§12.20）。
+ *
+ * 复用这一档必须**说出凭什么复用**：号、状态、以及「要重新派发就照这组入参敲」。
+ * 不念的话读者分不清「没起」与「起过了」—— 那正是 #6520 要消掉的两种静默。
+ *
+ * @param {{sn: string | null, status: string, pr: number, targetSha: string | null}} io 判据读数
+ * @returns {string[]} 逐行读数
+ */
+export function reuseReadoutLines({ sn, status, pr, targetSha }) {
+  const id = sn === null ? "(平台没给 sn)" : sn;
+  const state = status === "" ? "(空)" : status;
+  return [
+    `[ship] 按需派发去重：PR #${String(pr)} 上已有一条**没落终态**的按需搬运在跑` +
+      `（build ${id} · status=${state}，目标 sha ${targetSha === null ? "n/a" : targetSha.slice(0, 8)}）` +
+      "⇒ 这一趟不另起一条，等它落地的 relay 就是这一次要的结果",
+    "[ship]   要重新派发就先去那一跑看它卡在哪，或换 `--gh-logs sha:<其他提交>` 点名另一笔；" +
+      "本跳一次写动作都没发",
+  ];
+}
+
+/**
  * 发一次按需触发。**写动作**，只在显式 `--gh-logs` 那条路上够得着。
  *
  * 目标 sha 缺省时自己取一次（ISSUE #6138：`--gh-logs pr:<n>` 那条路上没人能把它递进来）——
@@ -308,7 +474,9 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}) {
  *   explicitSha?: string | null,
  * }} io `targetSha` 与 `explicitSha` 同义（历史拼写与 `pickOnDemandTargetSha` 的入参名），
  *   先认后者；都没有才按 PR 号去平台取
- * @returns {{ok:boolean, sn:string|null, raw:string, targetSha:string|null}} ok 只表示「读到 sn」或「dry-run 走完计划」；
+ * @returns {{ok:boolean, sn:string|null, raw:string, reused:boolean, targetSha:string|null}}
+ *   ok 只表示「读到 sn」「复用了已在跑的那一跑」或「dry-run 走完计划」；
+ *   `reused` 为真 ⇒ 这一趟**一次写动作都没发**（去重命中，ISSUE #6520），`sn` 是那一跑的号；
  *   `targetSha` 是这一趟真的带出去的那一枚（null = 认不出，日志不会归属任何一笔）
  */
 export function triggerOnDemandLogs(io) {
@@ -323,9 +491,32 @@ export function triggerOnDemandLogs(io) {
    * 就是真会带出去的那两枚，而不是「计划里有、实跑时没有」。 */
   const runTitle = readOnDemandRunTitle({ pr: io.pr, run: io.run, slug: io.slug });
   const args = onDemandTriggerArgs(io.slug, io.pr, targetSha, runTitle);
+  /* 派发前先问一句「这一轮是不是已经有人在搬了」（ISSUE #6520）：同 sha 上连着起
+   * 四条 `#manual` run 不是平台的问题，是这一跳从来没问过。判据与读数见
+   * {@link findInFlightOnDemand} —— 复用与真发都是「这一跳做完了」，差别只在念的那一行。 */
+  const inFlight = findInFlightOnDemand({
+    log: io.log,
+    pr: io.pr,
+    run: io.run,
+    slug: io.slug,
+    targetSha,
+  });
+  if (inFlight.reuse) {
+    for (const line of reuseReadoutLines({
+      pr: io.pr,
+      sn: inFlight.sn,
+      status: inFlight.status,
+      targetSha,
+    })) {
+      io.log(line);
+    }
+    /* 复用这一档**不发写动作**，但也不是「dry-run 走完计划」：它走完了判据。
+     * `targetSha` 照交 —— 随后认领 relay 用的还是它。 */
+    return { ok: true, raw: "", reused: true, sn: inFlight.sn, targetSha };
+  }
   if (io.dryRun) {
     io.log(`[ship] --dry-run 计划：cnb ${args.join(" ")}（一条写动作都不发）`);
-    return { ok: true, raw: "", sn: null, targetSha };
+    return { ok: true, raw: "", reused: false, sn: null, targetSha };
   }
   const r = io.run("cnb", args);
   const raw = `${r.stdout ?? ""}${r.stderr ?? ""}`;
@@ -335,7 +526,7 @@ export function triggerOnDemandLogs(io) {
   const sn = buildSnFromOutput(raw);
   if (sn === null) {
     io.log("[ship] 按需触发没读到 sn ⇒ 这一跳没有结论（不是「发出去了」）；平台原文见上面两行。");
-    return { ok: false, raw, sn: null, targetSha };
+    return { ok: false, raw, reused: false, sn: null, targetSha };
   }
   io.log(`[ship] 按需触发已派发：build ${sn} · https://cnb.cool/${io.slug}/-/build/logs/${sn}`);
   io.log(
@@ -343,7 +534,7 @@ export function triggerOnDemandLogs(io) {
       ? "[ship] 这一趟没带目标提交（认不出 PR 的预合并 sha）⇒ 搬回来的那条日志**不会归属任何一笔**，读者侧不会把它认成「已落地」。"
       : `[ship] 这一趟带的目标提交：${targetSha.slice(0, 8)}（marker 的 \`sha=\` 就是它，读者侧按它认领）`,
   );
-  return { ok: true, raw, sn, targetSha };
+  return { ok: true, raw, reused: false, sn, targetSha };
 }
 
 /**

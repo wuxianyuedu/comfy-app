@@ -809,9 +809,13 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     });
     expect(r.code).toBe(CODE.GREEN);
     /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha（PR 的预合并 sha），
-     * 所以 dry-run 允许一次只读的 `get-pull`；写动作一个都不许有 —— 判的是这一条。 */
+     * 所以 dry-run 允许一次只读的 `get-pull`；ISSUE #6520 又给它添了第二类只读调用
+     * `build get-build-logs`（派发去重的判据面）—— 两类都是读，判据一个字没松：
+     * **写动作一个都不许有**。白名单只放这两条前缀，读以外的任何一跳都会让它红。 */
     expect(io.calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
-    expect(io.calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
+    expect(
+      io.calls.every((c) => c.startsWith("pulls get-pull") || c.startsWith("build get-build-logs")),
+    ).toBe(true);
     expect(r.text).toContain("--dry-run 计划：cnb build start-build");
     expect(r.text).toContain("api_trigger_ga_logs");
   });

@@ -162,7 +162,7 @@ function PresetRow({
         <Hint label={preset.name}>
           <span className="block truncate">
             {preset.name}
-            <span className="text-muted-foreground/60 text-3xs block">
+            <span className="text-ink-muted/60 text-3xs block">
               {preset.steps.length === 0 ? "直连（无处理）" : `${preset.steps.length} 级处理`}
             </span>
           </span>
@@ -170,7 +170,7 @@ function PresetRow({
       </Button>
       <Button
         aria-label={`删除预设 ${preset.name}`}
-        className="text-muted-foreground hover:text-destructive size-6 shrink-0"
+        className="text-ink-muted hover:text-destructive size-6 shrink-0"
         onClick={onDelete}
         size="icon"
         variant="ghost"
@@ -320,7 +320,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
         <div className="border-border-subtle flex items-center justify-between border-b px-4 py-3">
           <div>
             <h2 className="text-ink text-sm font-semibold">参考图装载预设</h2>
-            <p className="text-muted-foreground text-3xs">
+            <p className="text-ink-soft text-3xs">
               描述「一张参考图如何装载进工作流」：LoadImage 之后串哪些处理节点。
               生成时每张参考图按选中预设动态生成这条子图，并连到它该到的所有端口。
             </p>
@@ -350,7 +350,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
               />
             ))}
             {draft.length === 0 && (
-              <p className="text-muted-foreground/70 text-3xs">
+              <p className="text-ink-muted/70 text-3xs">
                 还没有预设。不配预设的参考图按「裸 LoadImage 直连」装载。
               </p>
             )}
@@ -359,18 +359,18 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
           {/* 右列：选中预设的编辑器 */}
           <div className="min-h-0 overflow-y-auto p-4">
             {selected === null ? (
-              <p className="text-muted-foreground text-xs">在左侧选择一个预设进行编辑。</p>
+              <p className="text-ink-soft text-xs">在左侧选择一个预设进行编辑。</p>
             ) : (
               <div className="flex flex-col gap-3">
                 {/* 装载链可视化：LoadImage → 各级处理卡片 */}
                 <div className="border-border/60 bg-surface rounded-xl border p-3">
-                  <p className="text-muted-foreground text-3xs mb-2">
+                  <p className="text-ink-soft text-3xs mb-2">
                     装载链（执行时每张参考图实例化一条；控件值缺省回落节点类默认值）
                   </p>
                   <div className="flex flex-wrap items-stretch gap-2">
                     <div className="border-primary/40 bg-primary/5 w-44 rounded-lg border p-2">
                       <p className="text-ink text-3xs font-semibold">加载图像 (LoadImage)</p>
-                      <p className="text-muted-foreground/70 text-3xs mt-1">
+                      <p className="text-ink-muted/70 text-3xs mt-1">
                         参考图文件名在生成时写入，不用在这里配。
                       </p>
                     </div>
@@ -378,7 +378,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                       const def = defs[step.class];
                       return (
                         <div className="flex items-stretch gap-2" key={`${index}-${step.class}`}>
-                          <ChevronRight className="text-muted-foreground/50 my-auto size-4 shrink-0" />
+                          <ChevronRight className="text-ink-muted/50 my-auto size-4 shrink-0" />
                           <div className="border-border bg-panel w-52 rounded-lg border p-2">
                             <div className="mb-1 flex items-center justify-between gap-1">
                               {/* ComfyUI 类名常很长且 truncate 无出口（#5989 P2）——Hint 悬浮看全类名。 */}
@@ -389,7 +389,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                               </Hint>
                               <Button
                                 aria-label={`移除第 ${index + 1} 级 ${step.class}`}
-                                className="text-muted-foreground hover:text-destructive size-6 shrink-0"
+                                className="text-ink-muted hover:text-destructive size-6 shrink-0"
                                 onClick={() => {
                                   removeStep(index);
                                 }}
@@ -416,7 +416,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                   const wireSubs = option?.subs.filter((sub) => sub.wire) ?? [];
                                   return (
                                     <div className="mb-1" key={port.name}>
-                                      <TruncatedText className="text-muted-foreground/70 text-3xs block truncate">
+                                      <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
                                         {port.name}
                                       </TruncatedText>
                                       <WidgetField
@@ -441,7 +441,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                             .filter((sub) => !sub.wire)
                                             .map((sub) => (
                                               <div className="mb-1" key={sub.name}>
-                                                <TruncatedText className="text-muted-foreground/70 text-3xs block truncate">
+                                                <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
                                                   {sub.name}
                                                 </TruncatedText>
                                                 <WidgetField
@@ -467,7 +467,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                                         </div>
                                       )}
                                       {wireSubs.length > 0 && (
-                                        <p className="text-muted-foreground/60 text-3xs mt-1">
+                                        <p className="text-ink-muted/60 text-3xs mt-1">
                                           {wireSubs.map((sub) => sub.name).join("、")}{" "}
                                           要连线输入，装载链接不了 —— 生成时该端点回落裸装载。
                                         </p>
@@ -518,7 +518,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                     </div>
                   )}
                   {search.trim().length >= 2 && searchResults.length === 0 && (
-                    <p className="text-muted-foreground/70 text-3xs mt-2">
+                    <p className="text-ink-muted/70 text-3xs mt-2">
                       没有匹配的节点类（需要 ComfyUI 在线提供节点目录）。
                     </p>
                   )}
@@ -528,7 +528,7 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
                     「新建」已自动命名「装载预设 N」，用户第一眼应落在 LoadImage + 加节点，
                     而不是被一个名称输入挡住。 */}
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground shrink-0">预设名称</span>
+                  <span className="text-ink-muted shrink-0">预设名称</span>
                   <Input
                     aria-label="预设名称"
                     className="h-8 flex-1 text-xs"
