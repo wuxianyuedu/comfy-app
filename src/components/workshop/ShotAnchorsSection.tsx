@@ -49,7 +49,7 @@ export function ShotAnchorsSection({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-2xs leading-relaxed">
+      <p className="text-ink-soft text-2xs leading-relaxed">
         五锚须逐字复制：相邻镜同一锚不同，成片合成前会提示漂移。留空的锚不参与核对。
       </p>
       {canCopy && (
@@ -70,7 +70,7 @@ export function ShotAnchorsSection({
         const drift = prevValue !== undefined && value !== "" && prevValue !== value;
         return (
           <Field className="gap-1" key={key}>
-            <FieldLabel className="text-muted-foreground text-2xs" htmlFor={`anchor-${key}`}>
+            <FieldLabel className="text-ink-muted text-2xs" htmlFor={`anchor-${key}`}>
               {ANCHOR_LABELS[key]}
             </FieldLabel>
             <Input

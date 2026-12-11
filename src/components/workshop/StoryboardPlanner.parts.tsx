@@ -57,14 +57,14 @@ export function ShotListRow({
       type="button"
       variant="ghost"
     >
-      <span className="text-muted-foreground bg-subtle text-2xs grid size-8 shrink-0 place-items-center rounded-md tabular-nums">
+      <span className="text-ink-muted bg-subtle text-2xs grid size-8 shrink-0 place-items-center rounded-md tabular-nums">
         {String(shot.index).padStart(2, "0")}
       </span>
       <span className="min-w-0 flex-1">
         <span className="text-ink block truncate text-xs font-medium">
           {shot.sceneHeading || `镜头 ${shot.index}`}
         </span>
-        <span className="text-muted-foreground text-2xs block truncate">
+        <span className="text-ink-muted text-2xs block truncate">
           {SHOT_TYPE_LABELS[shot.shotType]} · {shot.prompt.trim() ? "提示词已就绪" : "提示词待生成"}
         </span>
       </span>
@@ -110,7 +110,7 @@ export function ShotRow({
     <div className="border-border bg-surface rounded-xl border p-4">
       <div className="mb-2 flex items-center gap-2">
         <IndexDot index={shot.index} />
-        <span className="text-muted-foreground text-xs">{shot.sceneHeading}</span>
+        <span className="text-ink-muted text-xs">{shot.sceneHeading}</span>
         <ShotStatusBadge status={shot.status} />
         {/* 镜头级人工审批（FR-QA-03 ⑤）：approved===false 不进正式生图；缺省视为已批准 */}
         <div aria-label="镜头审批" className="ml-auto flex items-center gap-1.5" role="group">
@@ -152,7 +152,7 @@ export function ShotRow({
           )}
           <Button
             aria-label="删除镜头"
-            className="text-muted-foreground hover:text-danger-strong"
+            className="text-ink-muted hover:text-danger-strong"
             onClick={() => {
               onRemove(shot.id);
             }}
@@ -166,7 +166,7 @@ export function ShotRow({
 
       <div className="grid gap-2 sm:grid-cols-2">
         {/* Shot type */}
-        <FormField label="景别" labelClassName="text-muted-foreground mb-1 text-xs">
+        <FormField label="景别" labelClassName="text-ink-muted mb-1 text-xs">
           {(field) => (
             <SelectMenu
               {...field}
@@ -187,7 +187,7 @@ export function ShotRow({
         </FormField>
 
         {/* Style */}
-        <FormField label="风格 Skill" labelClassName="text-muted-foreground mb-1 text-xs">
+        <FormField label="风格 Skill" labelClassName="text-ink-muted mb-1 text-xs">
           {(field) => (
             <SelectMenu
               {...field}
@@ -208,7 +208,7 @@ export function ShotRow({
 
       {/* Description */}
       <Textarea
-        className="field-sizing-normal border-border bg-bg text-ink placeholder:text-muted-foreground focus-visible:border-primary mt-2 min-h-0 rounded-md px-2 py-1.5 text-xs"
+        className="field-sizing-normal border-border bg-bg text-ink placeholder:text-ink-muted focus-visible:border-primary mt-2 min-h-0 rounded-md px-2 py-1.5 text-xs"
         onChange={(event) => {
           onUpdate(shot.id, { description: event.target.value });
         }}
@@ -220,7 +220,7 @@ export function ShotRow({
       {/* 角色多选 */}
       {characters.length > 0 && (
         <div className="mt-2">
-          <span className="text-muted-foreground mb-1 block text-xs">出场角色</span>
+          <span className="text-ink-muted mb-1 block text-xs">出场角色</span>
           <div className="flex flex-wrap gap-1.5">
             {characters.map((character) => {
               const on = shot.characterIds.includes(character.id);
@@ -250,7 +250,7 @@ export function ShotRow({
           触发行右侧（始终可见），错误与关联角色留在面板外。 */}
       <div className="bg-subtle mt-3 rounded-lg p-3">
         <Disclosure
-          className="text-muted-foreground text-xs font-medium"
+          className="text-ink-muted text-xs font-medium"
           marker="caret"
           panelClassName="basis-full"
           rootClassName="flex flex-wrap items-center gap-2"

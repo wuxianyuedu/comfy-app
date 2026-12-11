@@ -73,9 +73,9 @@ export function StoryboardPlanner(props: Props) {
         <div>
           <h3 className="u-title">
             分镜规划
-            <span className="text-muted-foreground">({shots.length})</span>
+            <span className="text-ink-muted">({shots.length})</span>
           </h3>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="text-ink-muted mt-1 text-xs">
             {shots.length > 0
               ? "下一步：逐镜审批。左侧选择镜头，右侧编辑景别、描述与提示词；审批通过后才会进入正式生图。"
               : "把剧本拆成可逐镜审批的镜头序列：从剧本导入，或用 AI 智能拆镜。"}
@@ -111,7 +111,7 @@ export function StoryboardPlanner(props: Props) {
           </Hint>
           {shots.length > 0 && (
             <Button
-              className="border-border text-muted-foreground hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
+              className="border-border text-ink-muted hover:bg-subtle h-auto rounded-lg px-3 py-1.5"
               onClick={clearShots}
               size="xs"
               variant="outline"
@@ -198,7 +198,7 @@ export function StoryboardPlanner(props: Props) {
           <div className="grid min-w-0 gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
             <aside aria-label="镜头列表" className="min-w-0">
               <div className="border-border bg-surface rounded-xl border p-2">
-                <div className="text-muted-foreground text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
+                <div className="text-ink-muted text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
                   <span>镜头</span>
                   <span className="tabular-nums">{shots.length}</span>
                 </div>

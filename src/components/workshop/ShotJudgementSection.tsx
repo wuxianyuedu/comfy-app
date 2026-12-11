@@ -61,7 +61,7 @@ export function ShotJudgementSection({
   /* checkStoryboardQuality 的 index 是 1 起镜号；0 是整表级，两者都与该镜相关。 */
   const mine = quality.filter((issue) => issue.index === 0 || issue.index === shot.index + 1);
   if (mine.length === 0 && continuity.length === 0) {
-    return <p className="text-muted-foreground text-2xs">当前镜未发现判据问题。</p>;
+    return <p className="text-ink-muted text-2xs">当前镜未发现判据问题。</p>;
   }
 
   return (
