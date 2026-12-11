@@ -5,14 +5,16 @@
 import { readStorageItem } from "~/lib/browser-storage";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 
-/** 左栏视图页签 id。`all` = 完整分组树（置顶成组）；`recent` / `favorites` 各自独占一列。 */
-export type WorkflowTreeViewId = "all" | "favorites" | "recent";
+/** 左栏视图页签 id。`all` = 完整分组树（置顶成组）；`recent` / `favorites` 各自独占一列；
+ *  `pending`（#6551）= 磁盘扫到但还没载入的工作流，与最近使用 / 收藏同级。 */
+export type WorkflowTreeViewId = "all" | "favorites" | "pending" | "recent";
 
 /** 视图页签定义（顺序即页签顺序）。 */
 export const WORKFLOW_TREE_VIEWS: ReadonlyArray<{ id: WorkflowTreeViewId; label: string }> = [
   { id: "all", label: "全部" },
   { id: "recent", label: "最近使用" },
   { id: "favorites", label: "收藏" },
+  { id: "pending", label: "未载入" },
 ];
 
 /** 视图偏好的本地持久化键（与布局键同风格；写不进退化为会话内记忆）。 */
@@ -37,13 +39,16 @@ export function pickWorkflowItem(
   onSelect(id);
 }
 
-/** 空态文案：最近使用 / 收藏各自说清「为什么这里是空的」（#6471）。 */
+/** 空态文案：最近使用 / 收藏 / 未载入各自说清「为什么这里是空的」（#6471 / #6551）。 */
 export function emptyViewHint(view: WorkflowTreeViewId): string {
   if (view === "recent") {
     return "还没有最近使用的工作流 —— 打开一个工作流后，它会出现在这里。";
   }
   if (view === "favorites") {
     return "还没有收藏 —— 在工作流行上点星标，它就会单独收在这一列。";
+  }
+  if (view === "pending") {
+    return "没有未载入的磁盘工作流 —— 已配置的本地工作流目录里的文件都已载入。";
   }
   return "";
 }
