@@ -154,7 +154,10 @@ function LeftColumn({
       {/* 未封装工作流不进候选树（#5713）：提示放在树上方（树很长），逐条给
           「去封装」直达入口，点击切到工作流库并选中该条。 */}
       <ModelTestUnencapsulatedNotice onOpen={requestWorkflowOpen} workflows={unencapsulated} />
-      <SectionCard icon={<Boxes />} title="用途 / 模式 / 模型">
+      {/* 收窄左右内边距（#6573）：树深层模型名易被截断，卡片 p-4 的左右分量
+          是本面板可直接收窄、又不波及中/右栏与队列页的留白。`cn` 里 `px-*` 排在
+          `p-4` 之后（Tailwind v4 生成序已验证），故横向 8px、纵向仍 16px。 */}
+      <SectionCard className="px-2" icon={<Boxes />} title="用途 / 模式 / 模型">
         {c.loading || tree.loading ? (
           /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
           <div aria-label="加载中" className="flex flex-col gap-2" role="status">
