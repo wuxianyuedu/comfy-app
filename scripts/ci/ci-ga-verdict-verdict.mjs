@@ -141,6 +141,40 @@ export function stopDecision({ status, code, deadline, at }) {
 }
 
 /**
+ * 「回调已经落终态，而落终态之后还没为『自报身份』那一格重读过」（ISSUE #6510）。
+ *
+ * ## 它守的是哪一格
+ *
+ * `stopDecision()` 只看**这一眼**的读数，而回调刚落终态时，「自报身份」要读的那一格可能
+ * **正好在这一眼之后**才写完（PR #6499 三跑都是这一形：收工那一读是骨架，9.8s 后同一格
+ * 89 行、第 86 行就是 `[ga-verdict] callback self sha=… pr=6499`）。在没有这一枚之前，
+ * 那一刻的收工等于把整跑唯一不要构建历史读权的归属证据停在「还没写上去」上。
+ *
+ * ## 它不改任何判决
+ *
+ * 成立时调用方只做一件事：**再读一次**那一格，然后走**同一条**收工判定 —— 认不出仍是
+ * `2`（fail-closed 拦合），落终态也不把预算走满（只多一次读，不等下一拍）。
+ *
+ * ## 只认骨架，且只读一次
+ *
+ * 骨架的两种成因都算（已过清理期 / 判定格还没写到）—— 两者的下一动作本来就要靠这一读
+ * 分开念。认得出、读权被挡（下一动作是换证据）都不重读：再读一次不会变出正文。
+ * `done` 落盘之后这一跑再也不会重读，所以「终态 + 骨架」也走不完 70m 预算。
+ *
+ * @param {{status: any, stop: {stop: boolean}, at: {mark?: string, pending?: boolean},
+ *   done: boolean}} io 读数与已折好的收工结论
+ * @returns {boolean} true ⇒ 收工之前先补一次终态后的重读
+ */
+export function terminalLookPending({ status, stop, at, done }) {
+  if (done || stop?.stop !== true) {
+    return false;
+  }
+  /* 终态那一枚取自 status 原样读数（`readCallbackStatus` 的输出面），不在这里重折 ——
+   * `stopDecision()` 用的是同一枚（`status.terminal`）。 */
+  return status?.terminal === true && at?.pending === true;
+}
+
+/**
  * 「本笔终态 + 归属链结构性读不到」那一枚（ISSUE #6477）。
  *
  * 收工依据与 `unverifiedUnreachable` 同一句（再等也不会有新读数），但**不要求归属表
