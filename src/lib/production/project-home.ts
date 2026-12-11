@@ -51,6 +51,11 @@ function isStageDone(stage: ProductionStage, view: ProductionRunView): boolean {
     case "render": {
       return view.filmRendered;
     }
+    default: {
+      /* `ProductionStage` 是闭集合，这里类型上是 `never`。显式兜底而不是留空：
+       * 新增阶段漏接时当场抛（带值），不会被悄悄算成「未完成」。 */
+      throw new Error(`未知的制作阶段：${String(stage)}`);
+    }
   }
 }
 

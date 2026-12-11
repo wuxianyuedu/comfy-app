@@ -53,8 +53,8 @@ import {
  *
  * 三态的唯一出处仍是 `verdictFromStatus`（`code` 由调用方传来）；这里只回答「还等不等」。
  *
- * @param {{status: any, code: number, deadline: number, at: number,
- *   }} io 读数与已折好的值（`at` 是**这一眼的时刻**）
+ * @param {{status: any, code: number, deadline: number, at: number}} io 读数与已折好的值
+ *   （`at` 是**这一眼的时刻**，调用方的时钟读数）
  * @returns {{codeWithOwner: number, denyEarly: boolean,
  *   ownersUnreachable: boolean, ownerShaMissing: boolean, terminalUnknown: boolean,
  *   terminalUnreachable: boolean, ownerIdentifiedBySelfReport: boolean,

@@ -127,7 +127,7 @@ describe("useInterval", () => {
   it("回调换了新函数也不重建定时器（传新函数不会重置计时）", async () => {
     const first = vi.fn();
     const second = vi.fn();
-    const { rerender } = renderHook<void, { run: () => void }>(
+    const { rerender } = renderHook<undefined, { run: () => void }>(
       (props) => {
         useInterval(props.run, { ms: 1000 });
       },
@@ -298,7 +298,7 @@ describe("useInterval", () => {
 
   it("ms 函数换成新引用：effect 重建定时器、immediate 立即补跑一拍", async () => {
     const run = vi.fn();
-    const { rerender } = renderHook<void, { getMs: () => number }>(
+    const { rerender } = renderHook<undefined, { getMs: () => number }>(
       (props) => {
         useInterval(run, { ms: props.getMs });
       },

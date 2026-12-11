@@ -216,6 +216,11 @@ export function controlForInputType(type: WorkshopInputType): ModelTestControl {
     case "lora-weight": {
       return "text";
     }
+    default: {
+      /* 契约新增输入类型而这里还没接时，降到通用文本框：行为可读（行还在、能填），
+       * 不静默变成「没有控件」。真正的提醒由适配器映射那侧的补齐单承担。 */
+      return "text";
+    }
   }
 }
 

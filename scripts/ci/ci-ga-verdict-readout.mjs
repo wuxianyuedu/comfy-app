@@ -68,7 +68,12 @@
 import path from "node:path";
 import process from "node:process";
 
-import { IDENTITY_NO_CONTENT, IDENTITY_NO_INPUT, shapeOf } from "./ci-ga-verdict-owner.mjs";
+import {
+  IDENTITY_NO_CONTENT,
+  IDENTITY_NO_INPUT,
+  isVerdictStageOf,
+  shapeOf,
+} from "./ci-ga-verdict-owner.mjs";
 import { executorVersionOf } from "./ci-ga-verdict-executor.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
@@ -133,9 +138,9 @@ export {
  * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
 import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
 
-/* `shapeOf` 住在 `ci-ga-verdict-owner.mjs`（ISSUE #6499）：它与 `out.probe` 交出来的
- * `{stageId, ok, lines, hit}` 是同一件事的两半，判据跟输入形状放在一起才不会退化成
- * 「拿整个 one 去念一枚自己不认识的字段」。出口照旧从这里转出去，既有 import 不变。 */
+/* `shapeOf` 的**判据**住在 `ci-ga-verdict-owner.mjs`（ISSUE #6499）：它读的就是
+ * `out.probe` 交出来的那一份对象，两处形状放一起才不会漂开成「读数恒空、没人看得见」。
+ * 出口照旧从这里转出去，既有 import 一字未改。 */
 export { identityLine, identityMarkLines, missReasonOf, shapeOf };
 
 /* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在 `ci-ga-verdict-fold.mjs`：
@@ -365,8 +370,6 @@ export async function main(io = {}) {
           io.run
         )
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
-  /** 这一跳的 `cnb` 版本（ISSUE #6494）：只探一次，`null` = 还没问过。 */
-  let /** @type {string | null} */ executorVersion = null;
   /** 构建号 → 「回调自报身份」这一格日志**读成了什么**（ISSUE #6452 / #6476）。
    *
    *  缓存只缓存**认出来了的那一份**（ISSUE #6493）：每 10s 一眼时不该每眼都去读同一格
@@ -399,8 +402,15 @@ export async function main(io = {}) {
       cached.identity.sha === "" ||
       cached.mark === IDENTITY_NO_CONTENT
     ) {
-      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行），只念、不判（ISSUE #6479）。 */
+      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行 / 自报行命中没命中），只念、
+       * 不判（ISSUE #6479 / #6494）。 */
       let shape = "";
+      /* 这一眼读到的那一格**是不是「还没跑到」的判定格**（ISSUE #6500）：回调 build 一启动
+       * 判定格就挂在排行榜上（`duration=0`、无正文），而平台答回来的格名正是
+       * `GA 结论判定`。那一形要的是**再等一眼**，不是「换通路」—— 而它此前一落缓存就把
+       * 整跑唯一的归属证据判死了（PR #6499 · `cnb-u38-1k9hepfvb` 现场：读到骨架的那一眼
+       * 之后回调才写完 89 行，回读格却一直念着缓存里那份 `(no-content)`）。 */
+      let pendingVerdictStage = false;
       const reading =
         ownersRun === null
           ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
@@ -413,14 +423,19 @@ export async function main(io = {}) {
                * 拆两行念时读者得先自己对齐才知道它们打不打架（现场：一行说「没读到
                * content」、另一行说「里面没有那一行」，而同一次读其实回得来 89 行）。 */
               probe: (one) => {
+                /* 两个出口都只读 `one`（`out.probe` 的契约对象）：形状与判据住在一起
+                 * （ISSUE #6499 —— 形状漂开时这两条读数会一起静默失效）。 */
                 shape = shapeOf(one);
+                pendingVerdictStage = one.ok !== true && isVerdictStageOf(one);
               },
             });
-      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。 */
+      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。
+       * 「骨架」有两种成因，只有**已过清理期**那一种该落缓存：判定格还没跑到的那一眼
+       * （`pendingVerdictStage`）下一眼就会变成能读的那一份（ISSUE #6500）。 */
       if (
         reading.identity.pr !== "" &&
         reading.identity.sha !== "" &&
-        reading.mark !== IDENTITY_NO_CONTENT
+        (reading.mark !== IDENTITY_NO_CONTENT || !pendingVerdictStage)
       ) {
         selfReported.set(sn, reading);
       }
@@ -434,15 +449,9 @@ export async function main(io = {}) {
          * 读不到、本机读得到时，两边已知的唯一差别是容器里那份 `cnb` CLI 的版本
          * （镜像装的是构建时的 latest）。这条只念**这一跳实际跑的那一版**，不改判决。 */
         if (mark === IDENTITY_NO_CONTENT && !json) {
-          /* 版本只探**一次**并缓存（多探一次就是多起一个子进程：这一格是 10s 一眼的
-           * 轮询，探针跟着每眼跑会白耗预算 —— 实测把 40ms 那一档的等待直接吃掉）。 */
-          if (executorVersion === null) {
-            executorVersion =
-              ownersRun === null
-                ? "(这一跑没有执行者)"
-                : executorVersionOf(ownersRun) || "(读不到版本)";
-          }
-          log(`[ga-readout]   执行者：cnb ${executorVersion}`);
+          log(
+            `[ga-readout]   执行者：cnb ${ownersRun === null ? "(这一跑没有执行者)" : executorVersionOf(ownersRun) || "(读不到版本)"}`,
+          );
         }
       }
       return reading;
@@ -619,14 +628,19 @@ export async function main(io = {}) {
       deadline,
       at: now(),
     });
-    /* 话术要的几枚读数与收工判定同源：**同一份** `stopDecision()` 的返回值（§12.12）。 */
-    const { codeWithOwner } = stop;
+    /* 话术那几段要的几枚读数（`finishHints` 的入参契约）与收工判定同源：**同一份**
+     * `stopDecision()` 的返回值，别在这里按老名字再折一遍（§12.12）。 */
+    const {
+      codeWithOwner,
+      terminalUnknown,
+      terminalUnreachable,
+      ownerShaMissing,
+      ownerIdentifiedBySelfReport,
+      otherRun,
+    } = stop;
     /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。 */
     const notVerifiable = unverifiedStatus(status);
     if (stop.stop) {
-      /* 时钟读一次就够（§12.12）：「已等多久」与「墙钟」是同一枚读数的两半，
-       * 分两次读会在 40ms 那种预算上自相矛盾（`waited=0m` 却已到点）。 */
-      const atExit = now();
       /* 收工那一刻念什么、退什么住在 `ci-ga-verdict-verdict.mjs` 的 `finishAndExit()`
        * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去
        * 只为把这份文件从 `max-lines` 的余量上让开 —— 判据与退码一个字未改。 */
@@ -637,7 +651,16 @@ export async function main(io = {}) {
         emitNoFact,
         errorLogsHint,
         greenCredentialLines,
-        hints: { notOurs, ...stop, ...lastIdentity, notVerifiable },
+        hints: {
+          notOurs,
+          ownerIdentifiedBySelfReport,
+          ownerShaMissing,
+          terminalUnknown,
+          terminalUnreachable,
+          ...lastIdentity,
+          notVerifiable,
+          otherRun,
+        },
         json,
         log,
         mergeSha,
@@ -647,8 +670,8 @@ export async function main(io = {}) {
         pr,
         state: lastState,
         status,
-        waited: waitedLabel(atExit, deadline, budgetMs),
-        waitedWall: Math.max(0, atExit - (deadline - budgetMs)),
+        waited: waitedLabel(now(), deadline, budgetMs),
+        waitedWall: Math.max(0, now() - (deadline - budgetMs)),
       });
     }
     /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论

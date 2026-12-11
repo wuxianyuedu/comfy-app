@@ -381,6 +381,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         onClick={toggleSidebar}
         tabIndex={-1}
         {...props}
+        type="button"
       />
     </Hint>
   );

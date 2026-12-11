@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
 import { NAV_AUTO_COLLAPSE_MAX_PX, NAV_EXPANDED_MIN_PX } from "~/lib/layout-budget";
+import { writeCookieItem } from "~/lib/browser-storage";
 
 import { SidebarProvider, useSidebar } from "./sidebar";
 
@@ -41,7 +42,7 @@ function isFunctionListener(cb: EventListenerOrEventListenerObject): cb is () =>
 beforeEach(() => {
   listeners.clear();
   /* 每个用例从「没存过偏好」开始：cookie 是跨用例共享的宿主状态。 */
-  document.cookie = "sidebar_state=; max-age=0; path=/";
+  writeCookieItem("sidebar_state", "", 0);
   window.matchMedia = (query: string): MediaQueryList => ({
     get matches() {
       const max = /max-width:\s*(?<maxWidth>\d+)px/.exec(query)?.groups?.maxWidth;
@@ -180,7 +181,7 @@ describe("窄窗下左轨自动让位", () => {
 
 describe("cookie 里的开合偏好（#6296）", () => {
   it("cookie=false：宽窗水合后采用收起，而不是永远回到默认展开", () => {
-    document.cookie = "sidebar_state=false; path=/";
+    writeCookieItem("sidebar_state", "false", 60);
     mount();
     expect(state()).toBe("collapsed");
     expect(isAuto()).toBe("false");

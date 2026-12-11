@@ -158,27 +158,46 @@ describe("ModelTestTree", () => {
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "dual");
   });
 
-  it("按模型布局：模型 → 模式 → 来源 → 模型叶，同模式多来源都保留", async () => {
+  it("按模型布局：模型 → 模式 → 来源(叶)，同模式多来源都保留（#6503）", async () => {
     const { onSelect } = renderTree();
     await userEvent.setup().click(screen.getByRole("radio", { name: "按模型" }));
 
     expect(document.querySelector('[data-tree-key="model:z-image"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="model:z-image:T2I"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="model:z-image:I2I"]')).not.toBeNull();
-    expect(
-      document.querySelector('[data-tree-key="model:z-image:I2I:source:official"]'),
-    ).not.toBeNull();
 
+    /* #6503：来源收成直达叶（标签 = 来源名），不再在其下挂一片重复模型名的叶子。 */
     const officialLeaf = document.querySelector('[data-model-value="wf::2"]');
     if (officialLeaf === null) {
       throw new Error("模型布局里找不到官方来源叶子");
     }
-    expect(officialLeaf.textContent).toContain("z-image");
     expect(officialLeaf.textContent).toContain("官方");
+    expect(officialLeaf.textContent).not.toContain("z-image");
     expect(screen.queryByText(/工作流A|工作流B/)).toBeNull();
 
     await userEvent.setup().click(officialLeaf);
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "wf::2");
+  });
+
+  it("按用途：来源折成叶时行内不再重复挂来源徽标（#6503）", () => {
+    renderTree();
+    const diskLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskLeaf === null) {
+      throw new Error("按用途布局里找不到磁盘来源叶");
+    }
+    /* 叶子标签已是「磁盘」，徽标抑制后整行只出现一次「磁盘」。 */
+    expect((diskLeaf.textContent ?? "").trim()).toBe("磁盘");
+  });
+
+  it("按来源：模型收成直达叶、来源已由顶层分组承担，行内不再挂来源徽标（#6503）", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
+    const diskModelLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskModelLeaf === null) {
+      throw new Error("按来源布局里找不到 z-image 模型叶");
+    }
+    expect(diskModelLeaf.textContent).toContain("z-image");
+    expect(diskModelLeaf.textContent).not.toContain("磁盘");
   });
 
   it("跨用途选中：图片页里点对话模型，整条切到对话", async () => {

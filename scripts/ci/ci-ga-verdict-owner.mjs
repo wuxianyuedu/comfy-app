@@ -31,6 +31,17 @@ const CALLBACK_SELF_MARK = /\[ga-verdict\] callback (?:self )?sha=/;
 export const CALLBACK_STAGE_NAME = "GA 结论判定";
 
 /**
+ * 平台答回来的**格名**说明这一格就是判定格（ISSUE #6500）。
+ *
+ * 回调流水线里带 `[ga-verdict] callback …` 字样的格不止一格：`prepare` 那一格会把整段
+ * sh **原样回显**（源码行是 `sha=$sha`），判定格才是执行出来的那一行。`probe()` 目前只
+ * 取 `json.data.content`，把平台同一份应答里的 `name` / `id` 丢掉了 —— 于是「这一格
+ * 叫什么」在读数上只剩调用方按名字查到的那件事，而 PR #6499 现场两者**本来就是同一格**
+ * （`id=stage-0`、`name=GA 结论判定`）。
+ */
+const CALLBACK_STAGE_NAME_MARK = /GA\s*结论判定/;
+
+/**
  * 「回调自报身份」这条证据**这条路上走到了哪一步**（ISSUE #6476）。
  *
  * 五枚都在 {@link identityReadingOfCallbackLog} 的输出面上，与 `ABSENT_MARK` /
@@ -235,17 +246,23 @@ export function carriesCallbackScript(text) {
  * @param {{json?: unknown} | null} res 那一格的读数（`get-build-stage` 的应答；
  *   认的是 `json.data.content` 这一条，所以只声明这一条就够 —— 用例不必造出
  *   完整的 `ExecResult`）
- * @returns {{pr: string, sha: string, text: string, hasScript: boolean, hit: boolean}}
+ * @returns {{pr: string, sha: string, text: string, hasScript: boolean, hit: boolean,
+ *   stageName: string, isVerdictStage: boolean}}
  *   自报的身份（认不出时两枚都是空串）+ 这一格**已剥色**的日志正文（读不到 `content` 时
  *   为空串；只供读数，不参与判定）+ 这一格**出现过那段 sh 的调用字样**没有
  *   （{@link carriesCallbackScript}，是「读错了格」与「那一笔没跑到判定格」的见面礼，
  *   见 ISSUE #6488）+ 这一格**出现过自报行**没有（`hit`：与「认没认下」是两个问题，
- *   见 ISSUE #6494）
+ *   见 ISSUE #6494）+ 平台答回来的格名与它算不算判定格（`stageName` / `isVerdictStage`，
+ *   ISSUE #6500：第二次读要不要换全靠它 —— 见 {@link identityReadingOfCallbackLog}）
  */
 export function identityFromStage(res) {
   const content = res ? field(field(res.json, "data"), "content") : null;
+  /* 平台答回来的格名（ISSUE #6500）：读不到正文的那一档也要念得出来，所以它在
+   * 「没有 content」那条早退分支上**先**取好，与正文无关。 */
+  const stageName = String(field(field(res?.json, "data"), "name") ?? "").trim();
+  const isVerdictStage = CALLBACK_STAGE_NAME_MARK.test(stageName);
   if (!Array.isArray(content)) {
-    return { pr: "", sha: "", text: "", hasScript: false, hit: false };
+    return { pr: "", sha: "", text: "", hasScript: false, hit: false, stageName, isVerdictStage };
   }
   const text = content.map((line) => String(line ?? "").replaceAll(stripOf(), "")).join("\n");
   /* `hit` 是「这一格的正文里**出现过**自报行」这一件事的**原始**读数（ISSUE #6494）：
@@ -256,11 +273,13 @@ export function identityFromStage(res) {
     text,
     hasScript: carriesCallbackScript(text),
     hit: CALLBACK_SELF_MARK.test(text),
+    stageName,
+    isVerdictStage,
   };
 }
 
 /**
- * 那一格**这一次读到了什么**：格名 / 有没有正文 / 几行 / 自报行命中没命中（ISSUE #6494）。
+ * 那一格**这一次读到了什么**：格名 / 有没有正文 / 几行 / 自报行命中没命中（ISSUE #6494 / #6500）。
  *
  * 现场（PR #6487 · `cnb-294-1k9gdda6d`）这一格的两行读数是分开念的：
  *
@@ -272,26 +291,57 @@ export function identityFromStage(res) {
  *   · `ok=false` ⇒ `没读到 content`（此时**不**说「里面没有那一行」）；
  *   · `ok=true`  ⇒ `<n> 行 · 自报行 命中`／`· 自报行 未见`（`lines` 与 `hit` 一起念）。
  *
- * ⚠️ **住在这一份，因为它与 {@link identityReadingOfCallbackLog} 的 `out.probe` 契约
- * 是同一件事的两半**（ISSUE #6499 现场）：`probe` 交出的就是 `{stageId, ok, lines, hit}`，
- * 而它原先被放在话术模块里、由回读格把**整个 `one`** 递进来 —— `one` 里有没有那四枚
- * 取决于入口契约，于是每一跑都念成 `(未标) · 没读到 content`（读数恒空、没人看得见）。
- * 判据与它的输入形状放在一起，再用端到端那一组用例钉住（`tests/ci-ga-verdict-readout.test.ts`），
- * 这一形就不会再在没人看得见的地方退化。
+ * 格名那一半只在平台真的答了它时才念（ISSUE #6500）：`stage-0（GA 结论判定）` ——
+ * 「`stage-0` 就叫判定格」与「它只是回落的那一格」在读数上必须分得开，那是「还没跑到」
+ * 与「读错了格」两种成因的见面礼。
+ *
+ * ⚠️ **住在这一份，因为它读的就是 {@link identityReadingOfCallbackLog} 的 `out.probe`
+ * 交出来的那一份对象**（ISSUE #6499 现场）：两处形状漂开时（判据读 `{stageId, ok, lines,
+ * hit}`、入口却把整个回调参数递进来），这条读数**恒空**而没有任何人看得见。判据与输入
+ * 形状放在一起，再由端到端那条用例钉住形状本身。
  *
  * 只喂话术、不参与判决（认不出仍是 `2`，fail-closed 拦合）。
  *
- * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean}} one 那一格的读数
+ * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean,
+ *   stageName?: string}} one 那一格的读数
  * @returns {string} 一行人读读数（格名缺席时也照念其余两半，不吞掉）
  */
 export function shapeOf(one = {}) {
-  const stage = String(one.stageId ?? "") || "(未标)";
+  const stage = `${String(one.stageId ?? "") || "(未标)"}${stageTitleOf(one.stageName)}`;
   if (one.ok !== true) {
     return `${stage} · 没读到 content`;
   }
   /* 有正文才谈「那一行在不在」：`hit` 缺省按「未见」念 —— 那是保守的一侧，
    * 与 `(no-line)` 这一档本身的含义一致（认不出就是没命中）。 */
   return `${stage} · ${Number(one.lines ?? 0)} 行 · 自报行 ${one.hit === true ? "命中" : "未见"}`;
+}
+
+/**
+ * 格名那半截读数（ISSUE #6500）：`"GA 结论判定"` → `` `（GA 结论判定）` ``。
+ *
+ * 平台没答名字时回空串 —— 「答了个没名字的格」与「没问过」在读数上必须分得开，
+ * 所以不写「(未标)」那一档（那是 `stageId` 的写法，两者不是同一件事）。
+ *
+ * @param {string} [name] 平台答回来的格名（`get-build-stage` 应答的 `data.name`）
+ * @returns {string} 括号那一段，或空串
+ */
+function stageTitleOf(name) {
+  const text = String(name ?? "").trim();
+  return text === "" ? "" : `（${text}）`;
+}
+
+/**
+ * 那一格**答的是不是判定格本身**（ISSUE #6500）。
+ *
+ * 回读格据此把「判定格还没写完、正文为骨架」与「读错了格」分开（{@link shapeOf} 念出
+ * 格名只是读数，这一枚才是那个分支的条件）。认的是 {@link CALLBACK_STAGE_NAME_MARK}
+ * 那一份 —— 与 {@link identityFromStage} 里 `isVerdictStage` 同一颗正则，一处定义。
+ *
+ * @param {{stageName?: string} | null | undefined} one `out.probe` 交出来的那一份
+ * @returns {boolean} true ⇒ 平台答回来的格名就是判定格
+ */
+export function isVerdictStageOf(one) {
+  return CALLBACK_STAGE_NAME_MARK.test(String(one?.stageName ?? ""));
 }
 
 /**
@@ -317,7 +367,8 @@ export function shapeOf(one = {}) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
- * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string}) => void}} [out]
+ * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
+ *   stageName?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -348,7 +399,8 @@ export function shapeOf(one = {}) {
  * @param {(cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号（从 status 项的 `target_url` 认出来）
- * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string}) => void}} [out]
+ * @param {{probe?: (reading: {hit: boolean, lines: number, ok: boolean, stageId: string,
+ *   stageName?: string}) => void}} [out]
  *   读数出口（ISSUE #6479 / #6488）：把「**平台答回来的是哪一格**、读没读到、几行」交回
  *   调用方 —— 它是**读数**，不参与任何判定；不给就一个字都不写。
  * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 自报身份 +
@@ -413,7 +465,8 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      *
      * @param {string} stageId 格 id
      * @returns {{stageId: string, lines: number, ok: boolean,
-     *   read: {pr: string, sha: string, text: string, hasScript: boolean, hit: boolean},
+     *   read: {pr: string, sha: string, text: string, hasScript: boolean, hit: boolean,
+     *     stageName: string, isVerdictStage: boolean},
      *   res: ReturnType<typeof cnbJson>}}
      *   那一格的读数与认法结果（`read.text` 是**实际读到的正文**，ISSUE #6487；`res` 是原始
      *   应答，判「读权 403 vs 平台回了个别的」要用）
@@ -451,7 +504,12 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * （ISSUE #6488 现场：那一格回的那几十行里就带着 `[ga-verdict] callback self sha=$sha …`
      * 那段**源码**）。 */
     const misinterpreted = first.read.pr === "" || first.read.sha === "";
-    const second = misinterpreted && !first.read.hasScript;
+    /* 「这一笔还没跑到判定格」同样是**不必再问**的一形（ISSUE #6500）：回调 build 一启动，
+     * 判定格 `stage-0` 就在排行榜上挂着（`duration=0`、没有内容），而那一格**就是**判定格
+     * —— 平台答回来的 `name` 写着 `GA 结论判定`。此时它当然一个自报行都没有，`hasScript`
+     * 也是假；再问一次结构只会读回同一格（PR 档 `get-build-status` 恒 403），白付一次读。 */
+    const pendingVerdict = first.read.isVerdictStage === true && !first.ok;
+    const second = misinterpreted && !first.read.hasScript && !pendingVerdict;
     const again = second ? probe(callbackStageId(exec, slug, sn, { skipLookup: true })) : first;
     /* 选哪一份读数，只认**认出身份**这一件事（ISSUE #6492）：第一次认出就留第一次，
      * 两次都认不出就留第一次 —— `mark` 才不会从 `(no-content)` 漂成 `(broken)`
@@ -467,7 +525,11 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      * 判定格**（平台答回来的 `name` 是 `GA 结论判定`、89 行、第 84 行就是
      * `[ga-verdict] callback self sha=…`）。认不出是**读数**上的事，不该被行数改写。 */
     const picked =
-      again.read.pr !== "" && again.read.sha !== "" ? again : !first.ok && again.ok ? again : first;
+      again.read.pr !== "" && again.read.sha !== ""
+        ? again
+        : again !== first && !first.ok && again.ok
+          ? again
+          : first;
     /* 读数出口（ISSUE #6479）：只念、不判 —— 调用方拿它把「哪一格、读没读到、几行」
      * 写进日志，归属判决仍走返回值那一条链。 */
     /* 契约只有三枚（`stageId` / `ok` / `lines`）：调用方念的是**平台答回来的格 id**，
@@ -482,6 +544,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
       lines: picked.lines,
       ok: picked.ok,
       stageId: picked.stageId,
+      stageName: picked.read.stageName,
     });
     if (picked.read.pr !== "" && picked.read.sha !== "") {
       /* `identity` 只装两枚身份读数（契约与 `identityOfCallbackLog` 的老出口逐字对齐）：
