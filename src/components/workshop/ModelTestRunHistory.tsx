@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { History, RotateCcw, Trash2 } from "lucide-react";
+import { Eye, History, RotateCcw, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -23,6 +23,7 @@ import { formatClock } from "~/lib/time-format";
 import { tailWindow } from "~/lib/page-window";
 import { clampText } from "~/lib/text-clamp";
 import { classifyModelTestError, type ModelTestRun } from "./model-test-runs";
+import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
 import { MODEL_TEST_KIND_LABELS } from "./model-test-config";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 
@@ -79,10 +80,33 @@ const statusLabel = {
   succeeded: "成功",
 } as const;
 
+/** 一次运行的产物缩略（图 / 视频带尺寸，对话给文本片段）：A/B 对比里并排看结果用。 */
+function RunResultPreview({ run }: { run: ModelTestRun }) {
+  if (run.result === null) {
+    return <p className="text-ink-fainter text-2xs">无产物</p>;
+  }
+  if (run.result.kind === "chat") {
+    return (
+      <p className="text-ink-soft text-2xs max-h-40 overflow-y-auto break-words whitespace-pre-wrap">
+        {clampText(run.result.text, { maxLength: 240 })}
+      </p>
+    );
+  }
+  return (
+    <ModelTestMediaPreview
+      alt="运行结果"
+      className="max-h-40 w-full object-contain"
+      kind={run.result.kind}
+      src={run.result.url}
+    />
+  );
+}
+
 export function ModelTestRunHistory({
   generating,
   onClear,
   onRetry,
+  onView,
   onScopeChange,
   runs,
   scope = "current",
@@ -92,6 +116,8 @@ export function ModelTestRunHistory({
   onRetry: (run: ModelTestRun) => void;
   /** 运行记录范围切换（#5716）：不传 = 只显示当前模型（既有调用方不变）。 */
   onScopeChange?: (scope: "all" | "current") => void;
+  /** 「查看该次运行」：把该次运行的参数 / 参考图 / 产物 / 结束状态载入界面（不发起新生成，#6576）。 */
+  onView: (run: ModelTestRun) => void;
   runs: Array<ModelTestRun>;
   scope?: "all" | "current";
 }) {
@@ -228,7 +254,20 @@ export function ModelTestRunHistory({
                 : MODEL_TEST_KIND_LABELS[run.kind]}
             </span>
             <Button
+              aria-label={`查看 ${clock} 的运行`}
               className="ml-auto h-auto px-2 py-1"
+              disabled={generating}
+              onClick={() => {
+                onView(run);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              <Eye className="size-3" data-icon="inline-start" />
+              查看
+            </Button>
+            <Button
+              className="h-auto px-2 py-1"
               disabled={generating}
               onClick={() => {
                 onRetry(run);
@@ -249,6 +288,17 @@ export function ModelTestRunHistory({
         <div className="border-border overflow-hidden rounded-lg border">
           <div className="bg-subtle px-3 py-2 text-xs font-semibold">
             A / B 参数对比 · {String(changedCount)} 项不同
+          </div>
+          {/* 先并排看两次运行的产物（图 / 视频带尺寸，对话给文本），再往下逐项比参数（#6576）。 */}
+          <div className="border-border grid grid-cols-2 gap-3 border-t p-3">
+            {compared.map((run, index) => (
+              <div className="flex min-w-0 flex-col gap-1" key={run.id}>
+                <span className="text-ink-muted text-2xs font-medium">
+                  {index === 0 ? "运行 A 结果" : "运行 B 结果"}
+                </span>
+                <RunResultPreview run={run} />
+              </div>
+            ))}
           </div>
           <div className="overflow-x-auto">
             <Table className="text-2xs w-full text-left">

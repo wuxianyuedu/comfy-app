@@ -205,6 +205,8 @@ export const stock = {
   "src/components/workshop/ModelTestJsonIssues.test.tsx": 1,
   "src/components/workshop/ModelTestJsonIssues.tsx": 1,
   "src/components/workshop/ModelTestLiveRegions.test.tsx": 1,
+  "src/components/workshop/ModelTestMediaPreview.test.tsx": 1,
+  "src/components/workshop/ModelTestMediaPreview.tsx": 1,
   "src/components/workshop/ModelTestProgressPanel.tsx": 1,
   "src/components/workshop/ModelTestRequestDetail.test.tsx": 1,
   "src/components/workshop/ModelTestRequestDetail.tsx": 1,
