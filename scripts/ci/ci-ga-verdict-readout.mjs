@@ -68,7 +68,12 @@
 import path from "node:path";
 import process from "node:process";
 
-import { IDENTITY_NO_CONTENT, IDENTITY_NO_INPUT } from "./ci-ga-verdict-owner.mjs";
+import {
+  IDENTITY_NO_CONTENT,
+  IDENTITY_NO_INPUT,
+  isVerdictStageOf,
+  shapeOf,
+} from "./ci-ga-verdict-owner.mjs";
 import { executorVersionOf } from "./ci-ga-verdict-executor.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 import { readOption } from "./ci-ga-verdict-callback.mjs";
@@ -131,13 +136,11 @@ export {
 } from "./ci-ga-verdict-hints.mjs";
 /* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
  * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
-import {
-  identityLine,
-  identityMarkLines,
-  missReasonOf,
-  shapeOf,
-} from "./ci-ga-verdict-identity-hints.mjs";
+import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
 
+/* `shapeOf` 的**判据**住在 `ci-ga-verdict-owner.mjs`（ISSUE #6499）：它读的就是
+ * `out.probe` 交出来的那一份对象，两处形状放一起才不会漂开成「读数恒空、没人看得见」。
+ * 出口照旧从这里转出去，既有 import 一字未改。 */
 export { identityLine, identityMarkLines, missReasonOf, shapeOf };
 
 /* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在 `ci-ga-verdict-fold.mjs`：
@@ -420,9 +423,10 @@ export async function main(io = {}) {
                * 拆两行念时读者得先自己对齐才知道它们打不打架（现场：一行说「没读到
                * content」、另一行说「里面没有那一行」，而同一次读其实回得来 89 行）。 */
               probe: (one) => {
+                /* 两个出口都只读 `one`（`out.probe` 的契约对象）：形状与判据住在一起
+                 * （ISSUE #6499 —— 形状漂开时这两条读数会一起静默失效）。 */
                 shape = shapeOf(one);
-                pendingVerdictStage =
-                  one.ok !== true && String(one.stageName ?? "").includes("GA 结论判定");
+                pendingVerdictStage = one.ok !== true && isVerdictStageOf(one);
               },
             });
       /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。

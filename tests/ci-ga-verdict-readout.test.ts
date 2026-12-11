@@ -4060,6 +4060,56 @@ describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
     expect(shapeOf({ ok: false })).not.toContain("自报行");
   });
 
+  /**
+   * 复现 ISSUE #6499 的接缝：`out.probe` 交出的那一份对象，`shapeOf` **必须读得懂**。
+   *
+   * `shapeOf` 自己的用例都是手造输入（形状永远对），抓不到「谁把什么递给谁」漂开：
+   * 判据读 `{stageId, ok, lines, hit}`，而入口若把别的对象（例如整个回调参数）递进来，
+   * `ok !== true` 恒成立 ⇒ 读数永远落在 `(未标) · 没读到 content`，**没有任何执行者
+   * 看得见这件事**。所以这条走**端到端**：真跑一次 `identityReadingOfCallbackLog`，
+   * 把 `probe` 收到的那个对象原样喂给 `shapeOf`。
+   */
+  it("out.probe 交出的那枚读数，shapeOf 念得出格名与行数（ISSUE #6499）", () => {
+    const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6499`;
+    const content = [selfLine, ...Array.from({ length: 74 }, () => "[noise]")];
+    /** @param {string} _cmd 命令名 @param {string[]} args 参数 @returns {unknown} 假回执 */
+    const run = (_cmd: string, args: string[]) => {
+      if (args.includes("get-build-status")) {
+        /* PR 档令牌没有 `repo-cnb-history:r` ⇒ 这一跳恒 403，`callbackStageId()`
+         * 回落 `stage-0` —— 现场就是这一形。 */
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      const id = args[args.indexOf("--stageId") + 1];
+      return {
+        error: null,
+        status: 0,
+        stderr: "",
+        stdout: JSON.stringify(
+          id === "stage-0"
+            ? { data: { content, name: "GA 结论判定" } }
+            : { data: { content: [selfLine] } },
+        ),
+      };
+    };
+    const box = { shape: "" };
+    const reading = identityReadingOfCallbackLog(run, "moon-read/x", "cnb-4ht-1k9hdl48b", {
+      probe: (one: {
+        hit?: boolean;
+        lines?: number;
+        ok?: boolean;
+        stageId?: string;
+        stageName?: string;
+      }) => {
+        box.shape = shapeOf(one);
+      },
+    });
+    /* 认出来了（这一条与判决无关，只保证走的是「读到了正文」那一侧）。 */
+    expect(reading.mark).toBe(IDENTITY_READ);
+    /* 读数念得出格 id、格名与行数 —— 恒空那一形当场红。 */
+    expect(box.shape).toBe("stage-0（GA 结论判定） · 75 行 · 自报行 命中");
+    expect(box.shape).not.toContain("没读到 content");
+  });
+
   it("shapeOf：念得出平台答回来的格名（ISSUE #6500）", () => {
     /* 现场那三条读数打架的根因之一：`stage-0` 的真名**就是** `GA 结论判定`，而读数里
      * 只有 `stage-0` —— 读的人没法把「这一格是判定格」与「没读到 content」对上。 */

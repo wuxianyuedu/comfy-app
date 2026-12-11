@@ -279,6 +279,72 @@ export function identityFromStage(res) {
 }
 
 /**
+ * 那一格**这一次读到了什么**：格名 / 有没有正文 / 几行 / 自报行命中没命中（ISSUE #6494 / #6500）。
+ *
+ * 现场（PR #6487 · `cnb-294-1k9gdda6d`）这一格的两行读数是分开念的：
+ *
+ *   [ga-readout] 自报身份：build cnb-294-… ⇒ 没认出来（那几格日志里没有 `callback …` 这一行）· 第二格 · 没读到 content
+ *
+ * 两句话**同时成立就是自相矛盾** —— 自报行在不在，只有「读到没读到正文」与「那一行
+ * 命中没命中」摆在一起才读得出来。所以合成一枚：
+ *
+ *   · `ok=false` ⇒ `没读到 content`（此时**不**说「里面没有那一行」）；
+ *   · `ok=true`  ⇒ `<n> 行 · 自报行 命中`／`· 自报行 未见`（`lines` 与 `hit` 一起念）。
+ *
+ * 格名那一半只在平台真的答了它时才念（ISSUE #6500）：`stage-0（GA 结论判定）` ——
+ * 「`stage-0` 就叫判定格」与「它只是回落的那一格」在读数上必须分得开，那是「还没跑到」
+ * 与「读错了格」两种成因的见面礼。
+ *
+ * ⚠️ **住在这一份，因为它读的就是 {@link identityReadingOfCallbackLog} 的 `out.probe`
+ * 交出来的那一份对象**（ISSUE #6499 现场）：两处形状漂开时（判据读 `{stageId, ok, lines,
+ * hit}`、入口却把整个回调参数递进来），这条读数**恒空**而没有任何人看得见。判据与输入
+ * 形状放在一起，再由端到端那条用例钉住形状本身。
+ *
+ * 只喂话术、不参与判决（认不出仍是 `2`，fail-closed 拦合）。
+ *
+ * @param {{stageId?: string, ok?: boolean, lines?: number, hit?: boolean,
+ *   stageName?: string}} one 那一格的读数
+ * @returns {string} 一行人读读数（格名缺席时也照念其余两半，不吞掉）
+ */
+export function shapeOf(one = {}) {
+  const stage = `${String(one.stageId ?? "") || "(未标)"}${stageTitleOf(one.stageName)}`;
+  if (one.ok !== true) {
+    return `${stage} · 没读到 content`;
+  }
+  /* 有正文才谈「那一行在不在」：`hit` 缺省按「未见」念 —— 那是保守的一侧，
+   * 与 `(no-line)` 这一档本身的含义一致（认不出就是没命中）。 */
+  return `${stage} · ${Number(one.lines ?? 0)} 行 · 自报行 ${one.hit === true ? "命中" : "未见"}`;
+}
+
+/**
+ * 格名那半截读数（ISSUE #6500）：`"GA 结论判定"` → `` `（GA 结论判定）` ``。
+ *
+ * 平台没答名字时回空串 —— 「答了个没名字的格」与「没问过」在读数上必须分得开，
+ * 所以不写「(未标)」那一档（那是 `stageId` 的写法，两者不是同一件事）。
+ *
+ * @param {string} [name] 平台答回来的格名（`get-build-stage` 应答的 `data.name`）
+ * @returns {string} 括号那一段，或空串
+ */
+function stageTitleOf(name) {
+  const text = String(name ?? "").trim();
+  return text === "" ? "" : `（${text}）`;
+}
+
+/**
+ * 那一格**答的是不是判定格本身**（ISSUE #6500）。
+ *
+ * 回读格据此把「判定格还没写完、正文为骨架」与「读错了格」分开（{@link shapeOf} 念出
+ * 格名只是读数，这一枚才是那个分支的条件）。认的是 {@link CALLBACK_STAGE_NAME_MARK}
+ * 那一份 —— 与 {@link identityFromStage} 里 `isVerdictStage` 同一颗正则，一处定义。
+ *
+ * @param {{stageName?: string} | null | undefined} one `out.probe` 交出来的那一份
+ * @returns {boolean} true ⇒ 平台答回来的格名就是判定格
+ */
+export function isVerdictStageOf(one) {
+  return CALLBACK_STAGE_NAME_MARK.test(String(one?.stageName ?? ""));
+}
+
+/**
  * 从回调 build **自己的日志**里认它自报的身份（ISSUE #6452）。
  *
  * 这是本格唯一一条**不要构建历史读权**的归属证据。三环归属（`--sn` 定向查 /
