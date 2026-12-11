@@ -1494,6 +1494,13 @@
 - 正控：新建一份 `console.log` + `v!.a` 的文件 → 当场报 `eslint(no-console)` +
   `typescript(no-non-null-assertion)` 两条。
 
+**清账进度（2026-12-11，A 批第一块）**：7 条纯语法类已清 —— `no-implicit-coercion` 1、
+`import/export` 2、`default-case` 6、`react/button-has-type` 19、`no-script-url` 12、
+`typescript/no-invalid-void-type` 4、`unicorn/no-document-cookie` 4（合计 48 处）。这 7 条已从
+挂账名单里摘掉（模块删除、`fullRulesetStock` 少 7 行），**规则本体仍留在 `rules:` 上判新代码**，
+并同批登记进「已清零规则集」闸（`check-oxlint-zero-rules.mjs` 的 ZERO_RULES，35 → 28 条待清）。
+`no-script-url` 的 12 处是测试夹具（`javascript:` 就是被测对象），按台账禁用形态逐行写了理由。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
@@ -1636,7 +1643,7 @@
 
 | 批 | 内容                                            | 处数 | 份数（按规则计 / 去重） | 备注                                                          |
 | -- | ----------------------------------------------- | ---- | ---- | -------------------------------------------------------------------- |
-| A  | 19 条 ≤26 处的小件                              | 160  | 109 / 105 | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族 |
+| A  | 19 条 ≤26 处的小件                              | 160  | 109 / 105 | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 7 条 / 48 处（纯语法块），剩 12 条 / 112 处** |
 | B  | 6 条中等件（`no-shadow`、`max-depth` 等）        | 686  | 369 / 320 | 多为改名 / 拆函数，可一条规则一刀                                   |
 | C  | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等） | 1976 | 747 / 629 | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                |
 | D  | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644 | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单  |

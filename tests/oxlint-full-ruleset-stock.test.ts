@@ -70,15 +70,24 @@ function tableName(rule: string): string {
 
 const RULE_NAMES = oxlintRuleNames();
 
+/* 本批规则**总数**（规则本体一直开着，不随清账减少）与**还挂着存量**的条数。
+ * 每清完一条规则：删掉它的名单模块与 `fullRulesetStock` 那一行，把 `LEDGERED_RULES` 减一。
+ * 这两个数是台账 §4.2 的镜像 —— 对不上说明名单与规则表漂了。 */
+const BATCH_RULES = 35;
+const LEDGERED_RULES = 28;
+
 describe("「全规则档」存量挂账（#6455）", () => {
   it("规则表与挂账名单一一对应，且每条都真的挂在 oxlint 规则表里", () => {
-    expect(Object.keys(fullRulesetStockRules)).toHaveLength(35);
-    expect(fullRulesetStock).toHaveLength(35);
-    expect(fullRulesetStockOverrides).toHaveLength(35);
+    expect(Object.keys(fullRulesetStockRules)).toHaveLength(BATCH_RULES);
+    expect(fullRulesetStock).toHaveLength(LEDGERED_RULES);
+    expect(fullRulesetStockOverrides).toHaveLength(LEDGERED_RULES);
 
     const ledgerRules = fullRulesetStock.map(({ rule }) => rule);
-    expect(new Set(ledgerRules).size, "挂账名单里有重复规则").toBe(35);
-    expect([...ledgerRules].sort()).toEqual(Object.keys(fullRulesetStockRules).sort());
+    expect(new Set(ledgerRules).size, "挂账名单里有重复规则").toBe(LEDGERED_RULES);
+    /* 名单是规则表的**子集**：清完的规则从名单里摘掉，但规则本身仍留在 `rules:` 上判新代码。 */
+    for (const rule of ledgerRules) {
+      expect(Object.keys(fullRulesetStockRules), `${rule} 不在规则表里`).toContain(rule);
+    }
 
     const unknown = ledgerRules.filter((rule) => !RULE_NAMES.has(tableName(rule)));
     expect(unknown, "这些规则名 oxlint 不认（写错前缀会静默不判）").toEqual([]);

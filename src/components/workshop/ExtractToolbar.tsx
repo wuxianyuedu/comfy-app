@@ -40,6 +40,11 @@ function logBadge(kind: ExtractLogEntry["kind"]): string {
     case "error": {
       return "bg-destructive/15 text-destructive";
     }
+    default: {
+      /* `ExtractLogEntry["kind"]` 是闭集合：新增种类漏接时当场抛，别让它在界面上
+       * 静默显示成「没有样式」。 */
+      throw new Error(`未知的提取日志类型：${String(kind)}`);
+    }
   }
 }
 
@@ -62,6 +67,9 @@ function logBadgeLabel(kind: ExtractLogEntry["kind"]): string {
     }
     case "error": {
       return "错误";
+    }
+    default: {
+      throw new Error(`未知的提取日志类型：${String(kind)}`);
     }
   }
 }
