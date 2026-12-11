@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  BLANK_PROBE_ATTEMPTS,
   DEFAULT_HEIGHT,
   DEFAULT_SETTLE_MS,
   DEFAULT_WIDTH,
@@ -15,6 +16,8 @@ import {
   normalizeRoute,
   outputPathFor,
   parseArgs,
+  probeBlankState,
+  settleBlankProbe,
   shouldDetachServer,
   renderViewNameRejection,
   slugForRoute,
@@ -78,6 +81,13 @@ describe("screenshot 参数解析", () => {
     expect(parseArgs(["--click", "nav button", "/settings"]).route).toBe("/settings");
     expect(parseArgs(["/settings", "--click", "nav button"]).click).toBe("nav button");
   });
+
+  it("--allow-blank 缺省关着（骨架图不许静默当成功，ISSUE #6470）", () => {
+    expect(parseArgs([]).allowBlank).toBe(false);
+    expect(parseArgs(["--allow-blank"]).allowBlank).toBe(true);
+    /* 它不带值 ⇒ 不许吃掉后面的路由。 */
+    expect(parseArgs(["--allow-blank", "/history"]).route).toBe("/history");
+  });
 });
 
 describe("screenshot 落点与主题", () => {
@@ -124,6 +134,9 @@ describe("screenshot 帮助文本", () => {
      * 没设它，缺了会报误导性的 Resource not found（ISSUE #4162）。 */
     expect(text).toContain("--repo moon-read/comfy-app-t3");
     expect(text).toContain("log/screenshots");
+    /* 骨架态不许静默成功（#6470）：放行旗标得在帮助里能被找到，否则读者只会
+     * 反复撞「这张图不算成功」却不知道出口在哪。 */
+    expect(text).toContain("--allow-blank");
   });
 
   it("把两条一次性前置写进帮助（缺 .env / 缺浏览器二进制，ISSUE #6395）", () => {
@@ -239,6 +252,59 @@ describe("clickSelector —— 点击后再截（ISSUE #5867）", () => {
     };
     await clickSelector(page, "nav button");
     expect(clicked).toBe(true);
+  });
+});
+
+/** #6470：拍到的到底是不是真界面 —— 判据在 `screenshot-diagnostics.mjs`，这里判「接线」。 */
+describe("probeBlankState —— 从页面取骨架读数（ISSUE #6470）", () => {
+  /** 只换掉 `page.evaluate` 的读数面，判据仍是真身（`blankVerdict`）。 */
+  const fakePage = (reading: unknown) => ({
+    evaluate: () => Promise.resolve(reading),
+  });
+
+  it("骨架标记还在场 ⇒ 判为骨架（不许报 ✓）", async () => {
+    const verdict = await probeBlankState(fakePage({ skeletons: 3, textLength: 88 }));
+    expect(verdict.blank).toBe(true);
+    expect(verdict.reason).toContain("骨架");
+  });
+
+  it("正常页面判为真界面（不误杀）", async () => {
+    const verdict = await probeBlankState(fakePage({ skeletons: 0, textLength: 300 }));
+    expect(verdict.blank).toBe(false);
+  });
+
+  it("骨架只是「还没渲完」时有上限地再看几次，别把冷编译的第一趟判死", async () => {
+    /* 本机实测：`/settings` 明暗两态连拍时，第一趟（冷编译）真拍到了 52 个骨架，
+     * 第二趟同一页就渲完了。所以骨架态要多看几次，只有「等也等不动」才算卡住。 */
+    const readings = [
+      { skeletons: 52, textLength: 40 },
+      { skeletons: 8, textLength: 200 },
+      { skeletons: 0, textLength: 900 },
+    ];
+    let calls = 0;
+    const page = {
+      evaluate: () => {
+        const reading = readings[Math.min(calls, readings.length - 1)];
+        calls += 1;
+        return Promise.resolve(reading);
+      },
+    };
+    const verdict = await settleBlankProbe(page, 0);
+    expect(verdict.blank).toBe(false);
+    expect(calls).toBe(3);
+  });
+
+  it("一直停在骨架 ⇒ 仍然判为骨架（#6467 的永远转圈）", async () => {
+    let calls = 0;
+    const page = {
+      evaluate: () => {
+        calls += 1;
+        return Promise.resolve({ skeletons: 52, textLength: 40 });
+      },
+    };
+    const verdict = await settleBlankProbe(page, 0);
+    expect(verdict.blank).toBe(true);
+    expect(calls).toBe(BLANK_PROBE_ATTEMPTS);
   });
 });
 

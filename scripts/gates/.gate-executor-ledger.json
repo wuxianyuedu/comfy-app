@@ -1373,6 +1373,10 @@
       "what": "逐界面设计审计渲染态层的状态表（主题态 + 可选 forced-colors / reduced-motion 媒体档），由 screen-render.mjs 调用",
       "why": "模块件：被入口 import，本身不是判据 —— 纯函数，只回答「这一跑要开哪几个 context」；文件长度硬闸（§12.6 R5）逼出来的分层。"
     },
+    "screenshot-diagnostics.mjs": {
+      "what": "`pnpm screenshot` 失败时念什么、以及「这张图是不是真界面」的判定零件（日志尾巴 / 浏览器 error 级 / 开发库漂移提示 / 骨架判定 / 放行判据，ISSUE #6470）",
+      "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回文案与「拦不拦」的结论，本身不判任何东西的成败 —— 0 处 process.exit、0 处 console.*，退码由调用方（screenshot.mjs 的 main）落。它的判决面由 tests/screenshot-diagnostics.test.ts 与 tests/screenshot.test.ts 当执行者。"
+    },
     "screenshot-view-routes.mjs": {
       "what": "`pnpm screenshot <路由>` 的**判定零件**：「这个位置参数是侧栏 view 名，还是应用内路由」的唯一出处（ISSUE #6394）",
       "why": "模块件：被 scripts/devtools/screenshot.mjs import、按调用点返回判定结果（`viewNameVerdict()` / `isRegisteredRoute()`），本身不判任何东西的成败 —— 0 处 process.exit，退码由调用方（screenshot.mjs 的 main 返回 2）落。它的判决面「名字表 ⇄ NavItems.tsx 不漂移」由 tests/screenshot-view-routes.test.ts 与 tests/screenshot.test.ts 当执行者。"
