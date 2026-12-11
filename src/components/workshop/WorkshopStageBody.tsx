@@ -11,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { FilePicker } from "~/components/ui/file-picker";
 import { useScriptImport } from "~/components/workshop/hooks/use-script-import";
 import { Skeleton } from "~/components/ui/skeleton";
+import { TrustedHtml } from "~/components/ui/trusted-html";
 import { Icon } from "~/components/ui/icon";
 import { ErrorBoundary } from "~/components/ui/error-boundary";
 import { useLazyChunkFallback } from "~/components/ui/use-lazy-chunk-fallback";
@@ -224,11 +225,9 @@ function ScriptStage({
                   出现。`min-h-80` 保住空 / 短剧本时的最小阅读高度（不必再加
                   `min-h-0`：`min-h-*` 是同一个属性，后者会把这 20rem 的最小高度盖掉）。 */}
               <div className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 min-h-80 flex-1 p-6`}>
-                <div
+                <TrustedHtml
                   className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
-                  dangerouslySetInnerHTML={{
-                    __html: scriptPreviewHtml,
-                  }}
+                  html={scriptPreviewHtml}
                 />
               </div>
             </section>

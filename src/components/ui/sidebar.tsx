@@ -640,11 +640,8 @@ function SidebarMenuButton({
     return comp;
   }
 
-  if (typeof tooltip === "string") {
-    tooltip = {
-      children: tooltip,
-    };
-  }
+  /* `tooltip` 是入参，不改它：字符串形态先落到局部常量，后面只读这一份。 */
+  const tooltipNode = typeof tooltip === "string" ? { children: tooltip } : tooltip;
 
   return (
     <Tooltip>
@@ -661,7 +658,7 @@ function SidebarMenuButton({
         hidden={state !== "collapsed" || isMobile}
         side="right"
         sideOffset={SIDEBAR_TOOLTIP_SIDE_OFFSET}
-        {...tooltip}
+        {...tooltipNode}
       />
     </Tooltip>
   );

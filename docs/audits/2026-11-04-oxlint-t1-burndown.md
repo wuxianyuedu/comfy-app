@@ -7,13 +7,13 @@
 
 ## 一、规则与批次总览
 
-| 批次 | 规则                                             | 存量处数 | 涉及文件 | 状态                                               |
-| ---- | ------------------------------------------------ | -------- | -------- | -------------------------------------------------- |
-| B1   | `eslint/no-use-before-define（functions:false）` | 75       | 48       | 已清（75 处/48 份）                                |
-| B2   | `no-await-in-loop`                               | 304      | 123      | 已清（保留型：123 份 / 304 处逐行理由，子批1/2/3） |
-| B3   | `typescript/require-await`                       | 754      | 188      | 已清（754 处 / 188 份，子批1–4）                   |
-| B4   | `eslint/prefer-named-capture-group`              | 1094     | 332      | 已清（子批1–12，判决面文件级豁免已整块删除）       |
-| B5   | `typescript/no-unsafe-type-assertion`            | 1496     | 608      | 已清（子批1–35：608/608 份全部摘账 —— 末份 oxlint-jsplugin-rules 随 #3440 落地后收尾；B2–B5 四个批次全部完成）           |
+| 批次 | 规则                                             | 存量处数 | 涉及文件 | 状态                                                                                                           |
+| ---- | ------------------------------------------------ | -------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| B1   | `eslint/no-use-before-define（functions:false）` | 75       | 48       | 已清（75 处/48 份）                                                                                            |
+| B2   | `no-await-in-loop`                               | 304      | 123      | 已清（保留型：123 份 / 304 处逐行理由，子批1/2/3）                                                             |
+| B3   | `typescript/require-await`                       | 754      | 188      | 已清（754 处 / 188 份，子批1–4）                                                                               |
+| B4   | `eslint/prefer-named-capture-group`              | 1094     | 332      | 已清（子批1–12，判决面文件级豁免已整块删除）                                                                   |
+| B5   | `typescript/no-unsafe-type-assertion`            | 1496     | 608      | 已清（子批1–35：608/608 份全部摘账 —— 末份 oxlint-jsplugin-rules 随 #3440 落地后收尾；B2–B5 四个批次全部完成） |
 
 合计：**3727 处 / 1213 份文件级豁免**（同一文件命中多条规则时逐规则各记一行）。
 
@@ -44,11 +44,11 @@
 | `src/lib/shell/app-service-exit.ts`                                                          | 1        | 已清 |
 | `src/components/workshop/hooks/use-workshop-pipeline.ts`                                     | 1        | 已清 |
 | `src/components/studio/workflow-editor/workflow-editor-topbar-config.ts`                     | 1        | 已清 |
-| `scripts/ci/ci-toolchain-browser.mjs`                                                           | 1        | 已清 |
+| `scripts/ci/ci-toolchain-browser.mjs`                                                        | 1        | 已清 |
 | `src/app/api/comfy/state/route.ts`                                                           | 1        | 已清 |
-| `scripts/ci/ci-toolchain-browser-reach.mjs`                                                     | 1        | 已清 |
-| `scripts/ci/ci-toolchain-browser-fetch.mjs`                                                     | 1        | 已清 |
-| `scripts/reformat/reformat-preview-range.mjs`                                                         | 1        | 已清 |
+| `scripts/ci/ci-toolchain-browser-reach.mjs`                                                  | 1        | 已清 |
+| `scripts/ci/ci-toolchain-browser-fetch.mjs`                                                  | 1        | 已清 |
+| `scripts/reformat/reformat-preview-range.mjs`                                                | 1        | 已清 |
 | `src/components/workshop/VideoStudio.parts.tsx`                                              | 1        | 已清 |
 | `src/components/studio/logs/log-record.ts`                                                   | 2        | 已清 |
 | `scripts/dev-launcher.mjs`                                                                   | 7        | 已清 |
@@ -57,13 +57,13 @@
 | `src/components/studio/hooks/use-css-color-token.ts`                                         | 1        | 已清 |
 | `src/components/studio/workflow-library/workflow-library-wire-graph.test.ts`                 | 1        | 已清 |
 | `tests/ps1-consistency.test.ts`                                                              | 1        | 已清 |
-| `scripts/affected-tests/affected-tests.mjs`                                                                 | 2        | 已清 |
+| `scripts/affected-tests/affected-tests.mjs`                                                  | 2        | 已清 |
 | `src/lib/workshop/workflow-run.server.test.ts`                                               | 1        | 已清 |
 | `tests/sqlite-pragma-sites.test.ts`                                                          | 1        | 已清 |
 | `src/components/ui/dialog.test.tsx`                                                          | 3        | 已清 |
 | `src/lib/comfyui/executor-cli-stream.ts`                                                     | 1        | 已清 |
 | `src/components/ui/use-item-errors.ts`                                                       | 1        | 已清 |
-| `scripts/e2e/e2e-run.mjs`                                                                        | 4        | 已清 |
+| `scripts/e2e/e2e-run.mjs`                                                                    | 4        | 已清 |
 | `src/lib/workshop/prompt-builder.ts`                                                         | 1        | 已清 |
 | `src/components/studio/project-canvas/CanvasNode/CanvasNodePrimitives.tsx`                   | 1        | 已清 |
 | `src/lib/workshop/model-mode-contract.ts`                                                    | 1        | 已清 |
@@ -76,11 +76,11 @@
 | `scripts/storybook-checks/story-surface.mjs`                                                 | 2        | 已清 |
 | `src/app/api/custom-nodes/route.test.ts`                                                     | 3        | 已清 |
 | `scripts/launcher-core/worktree.mjs`                                                         | 4        | 已清 |
-| `scripts/gates/check-format.cjs`                                                                   | 2        | 已清 |
+| `scripts/gates/check-format.cjs`                                                             | 2        | 已清 |
 | `src/lib/core/repository-user.ts`                                                            | 1        | 已清 |
 | `src/lib/comfyui/raw.ts`                                                                     | 1        | 已清 |
 | `src/lib/comfyui/lifecycle-exit.ts`                                                          | 1        | 已清 |
-| `scripts/ci/ci-build-readout.mjs`                                                               | 1        | 已清 |
+| `scripts/ci/ci-build-readout.mjs`                                                            | 1        | 已清 |
 | `tests/check-ui-primitives.test.ts`                                                          | 1        | 已清 |
 
 ### B2 · `no-await-in-loop`
@@ -96,21 +96,21 @@
 | `e2e/support/runtime-budget.ts`                                                                 | 4        | 保留（逐行理由） |
 | `e2e/theme-token-consumers.spec.ts`                                                             | 15       | 保留（逐行理由） |
 | `e2e/view-tabs.spec.ts`                                                                         | 3        | 保留（逐行理由） |
-| `scripts/affected-tests/affected-launch-load-retry.mjs`                                                        | 1        | 保留（逐行理由） |
-| `scripts/platform/agent-film.mjs`                                                                        | 2        | 保留（逐行理由） |
-| `scripts/ci/ci-github-mirror-push.mjs`                                                             | 1        | 保留（逐行理由） |
-| `scripts/ci/ci-github-verdict-read.mjs`                                                            | 9        | 保留（逐行理由） |
-| `scripts/ci/ci-token-scopes.mjs`                                                                   | 1        | 保留（逐行理由） |
-| `scripts/e2e/e2e-run.mjs`                                                                           | 1        | 保留（逐行理由） |
+| `scripts/affected-tests/affected-launch-load-retry.mjs`                                         | 1        | 保留（逐行理由） |
+| `scripts/platform/agent-film.mjs`                                                               | 2        | 保留（逐行理由） |
+| `scripts/ci/ci-github-mirror-push.mjs`                                                          | 1        | 保留（逐行理由） |
+| `scripts/ci/ci-github-verdict-read.mjs`                                                         | 9        | 保留（逐行理由） |
+| `scripts/ci/ci-token-scopes.mjs`                                                                | 1        | 保留（逐行理由） |
+| `scripts/e2e/e2e-run.mjs`                                                                       | 1        | 保留（逐行理由） |
 | `scripts/executor-host.mjs`                                                                     | 2        | 保留（逐行理由） |
-| `scripts/db/heal-db.cjs`                                                                           | 5        | 保留（逐行理由） |
+| `scripts/db/heal-db.cjs`                                                                        | 5        | 保留（逐行理由） |
 | `scripts/launcher-core/orchestrator.mjs`                                                        | 4        | 保留（逐行理由） |
 | `scripts/launcher-core/port-reap.mjs`                                                           | 8        | 保留（逐行理由） |
 | `scripts/launcher-core/ready-wait.mjs`                                                          | 3        | 保留（逐行理由） |
 | `scripts/launcher-core/run.mjs`                                                                 | 1        | 保留（逐行理由） |
-| `scripts/affected-tests/run-affected-tests.mjs`                                                                | 1        | 保留（逐行理由） |
-| `scripts/ship/ship-poll.mjs`                                                                         | 1        | 保留（逐行理由） |
-| `scripts/docs/typedoc-run.mjs`                                                                       | 2        | 保留（逐行理由） |
+| `scripts/affected-tests/run-affected-tests.mjs`                                                 | 1        | 保留（逐行理由） |
+| `scripts/ship/ship-poll.mjs`                                                                    | 1        | 保留（逐行理由） |
+| `scripts/docs/typedoc-run.mjs`                                                                  | 2        | 保留（逐行理由） |
 | `src/app/(main)/settings/hooks/use-settings-page-ollama.ts`                                     | 2        | 保留（逐行理由） |
 | `src/app/api/custom-nodes/route.test.ts`                                                        | 2        | 保留（逐行理由） |
 | `src/app/api/custom-nodes/route.ts`                                                             | 2        | 保留（逐行理由） |
@@ -215,14 +215,14 @@
 | 文件                                                                                                 | 存量处数 | 状态 |
 | ---------------------------------------------------------------------------------------------------- | -------- | ---- |
 | `e2e/overlay-boundary.spec.ts`                                                                       | 1        | 已清 |
-| `scripts/gates/check-format.cjs`                                                                           | 1        | 已清 |
-| `scripts/e2e/e2e-run.mjs`                                                                                | 2        | 已清 |
+| `scripts/gates/check-format.cjs`                                                                     | 1        | 已清 |
+| `scripts/e2e/e2e-run.mjs`                                                                            | 2        | 已清 |
 | `scripts/launcher-core/port-reap.mjs`                                                                | 1        | 已清 |
 | `scripts/launcher-core/procs.mjs`                                                                    | 2        | 已清 |
 | `scripts/launcher-core/run.mjs`                                                                      | 1        | 已清 |
-| `scripts/docs/qoder-ignore.mjs`                                                                           | 1        | 已清 |
-| `scripts/tw4/tw4-canonical-report.mjs`                                                                   | 1        | 已清 |
-| `scripts/tw4/tw4-spacing-canonical.mjs`                                                                  | 1        | 已清 |
+| `scripts/docs/qoder-ignore.mjs`                                                                      | 1        | 已清 |
+| `scripts/tw4/tw4-canonical-report.mjs`                                                               | 1        | 已清 |
+| `scripts/tw4/tw4-spacing-canonical.mjs`                                                              | 1        | 已清 |
 | `src/app/(main)/settings/components/BackupSection.test.tsx`                                          | 4        | 已清 |
 | `src/app/(main)/settings/components/ComfyuiSection.test.tsx`                                         | 1        | 已清 |
 | `src/app/(main)/settings/hooks/use-remote-model-dialogs.test.ts`                                     | 7        | 已清 |
@@ -413,143 +413,143 @@
 | `e2e/support/fake-comfyui-server.mjs`                                                  | 1        | 已清 |
 | `e2e/support/preflight-browser.mjs`                                                    | 1        | 已清 |
 | `e2e/theme-token-consumers.spec.ts`                                                    | 9        | 已清 |
-| `scripts/affected-tests/affected-launch-noise-reporter.mjs`                                           | 1        | 已清 |
-| `scripts/affected-tests/affected-tests.mjs`                                                           | 6        | 已清 |
+| `scripts/affected-tests/affected-launch-noise-reporter.mjs`                            | 1        | 已清 |
+| `scripts/affected-tests/affected-tests.mjs`                                            | 6        | 已清 |
 | `scripts/base-check/hook-steps.mjs`                                                    | 6        | 已清 |
-| `scripts/gates/check-allow-builds.cjs`                                                       | 1        | 已清 |
-| `scripts/gates/check-app-version.cjs`                                                        | 3        | 已清 |
-| `scripts/gates/check-barrel-heavy-deps.cjs`                                                  | 5        | 已清 |
-| `scripts/gates/check-changelog-fragments.cjs`                                                | 1        | 已清 |
-| `scripts/gates/check-changelog-versions.cjs`                                                 | 5        | 已清 |
-| `scripts/gates/check-ci-yaml-parse.mjs`                                                      | 1        | 已清 |
-| `scripts/gates/check-circular-deps.cjs`                                                      | 5        | 已清 |
-| `scripts/gates/check-click-keyboard.cjs`                                                     | 3        | 已清 |
-| `scripts/gates/check-code-duplication.cjs`                                                   | 1        | 已清 |
-| `scripts/gates/check-comfyui-port-contract.cjs`                                              | 2        | 已清 |
-| `scripts/gates/check-comment-language.cjs`                                                   | 9        | 已清 |
-| `scripts/gates/check-commit-claims.mjs`                                                      | 8        | 已清 |
-| `scripts/gates/check-cp936-glyphs.cjs`                                                       | 2        | 已清 |
-| `scripts/gates/check-dead-exports.cjs`                                                       | 8        | 已清 |
-| `scripts/gates/check-declaration-readers.cjs`                                                | 2        | 已清 |
-| `scripts/gates/check-doc-gate-refs.cjs`                                                      | 2        | 已清 |
-| `scripts/gates/check-doc-references.cjs`                                                     | 8        | 已清 |
-| `scripts/gates/check-docs-api.cjs`                                                           | 2        | 已清 |
-| `scripts/gates/check-eslint-exemptions.cjs`                                                  | 2        | 已清 |
-| `scripts/gates/check-file-structure.cjs`                                                     | 10       | 已清 |
-| `scripts/gates/check-format.cjs`                                                             | 1        | 已清 |
-| `scripts/gates/check-function-length.cjs`                                                    | 3        | 已清 |
-| `scripts/gates/check-gate-executors.cjs`                                                     | 2        | 已清 |
-| `scripts/gates/check-gate-flag-claims.cjs`                                                   | 11       | 已清 |
-| `scripts/gates/check-import-alias.cjs`                                                       | 6        | 已清 |
-| `scripts/gates/check-infra-file-size.cjs`                                                    | 1        | 已清 |
-| `scripts/gates/check-mirror-attendance.mjs`                                                  | 5        | 已清 |
-| `scripts/gates/check-non-null-assertions.cjs`                                                | 1        | 已清 |
-| `scripts/gates/check-on-demand-duties.cjs`                                                   | 2        | 已清 |
-| `scripts/gates/check-overlay-z.cjs`                                                          | 1        | 已清 |
-| `scripts/gates/check-ps1-consistency.mjs`                                                    | 10       | 已清 |
-| `scripts/gates/check-react-updater-purity.cjs`                                               | 2        | 已清 |
-| `scripts/gates/check-reformat-only.cjs`                                                      | 1        | 已清 |
-| `scripts/gates/check-rust-function-length.cjs`                                               | 1        | 已清 |
-| `scripts/gates/check-scripts-typecheck.cjs`                                                  | 4        | 已清 |
-| `scripts/gates/check-standalone-contents.cjs`                                                | 12       | 已清 |
-| `scripts/gates/check-test-concurrency.cjs`                                                   | 1        | 已清 |
-| `scripts/gates/check-test-environment.cjs`                                                   | 1        | 已清 |
-| `scripts/gates/check-test-it-each.cjs`                                                       | 1        | 已清 |
-| `scripts/gates/check-test-sleep.cjs`                                                         | 1        | 已清 |
-| `scripts/gates/check-test-waitfor.cjs`                                                       | 2        | 已清 |
-| `scripts/gates/check-theme-colors.cjs`                                                       | 6        | 已清 |
-| `scripts/gates/check-title-bar-clearance.cjs`                                                | 1        | 已清 |
-| `scripts/gates/check-tracked-secrets.cjs`                                                    | 1        | 已清 |
-| `scripts/gates/check-tsc-artifact-hint.cjs`                                                  | 8        | 已清 |
-| `scripts/gates/check-tsc-diagnostic-executors.cjs`                                           | 3        | 已清 |
-| `scripts/gates/check-type-assertion-executor.cjs`                                            | 1        | 已清 |
-| `scripts/gates/check-ui-customizations.cjs`                                                  | 2        | 已清 |
-| `scripts/gates/check-ui-logic-separation.cjs`                                                | 5        | 已清 |
-| `scripts/gates/check-ui-primitives.cjs`                                                      | 1        | 已清 |
-| `scripts/gates/check-void-floats.cjs`                                                        | 1        | 已清 |
-| `scripts/ci/ci-actionlint.mjs`                                                            | 1        | 已清 |
-| `scripts/ci/ci-autofix-duties.mjs`                                                        | 2        | 已清 |
-| `scripts/ci/ci-build-classify.mjs`                                                        | 5        | 已清 |
-| `scripts/ci/ci-console-encoding.mjs`                                                      | 3        | 已清 |
-| `scripts/ci/ci-cp936-exit.mjs`                                                            | 1        | 已清 |
-| `scripts/ci/ci-daily-bundle-escalation.mjs`                                               | 3        | 已清 |
-| `scripts/ci/ci-env-probe.mjs`                                                             | 6        | 已清 |
-| `scripts/ci/ci-gate-names.mjs`                                                            | 1        | 已清 |
-| `scripts/ci/ci-github-verdict-chain.mjs`                                                  | 2        | 已清 |
-| `scripts/ci/ci-github-verdict-read.mjs`                                                   | 1        | 已清 |
-| `scripts/ci/ci-image-identity.mjs`                                                        | 2        | 已清 |
-| `scripts/ci/ci-image-plan.mjs`                                                            | 9        | 已清 |
-| `scripts/ci/ci-incremental-gates.mjs`                                                     | 3        | 已清 |
-| `scripts/ci/ci-log.mjs`                                                                   | 1        | 已清 |
-| `scripts/ci/ci-mirror-failure-report.mjs`                                                 | 3        | 已清 |
-| `scripts/ci/ci-mirror-lfs-push.mjs`                                                       | 1        | 已清 |
-| `scripts/ci/ci-pr-failure-issue.mjs`                                                      | 1        | 已清 |
-| `scripts/ci/ci-run-tool.mjs`                                                              | 1        | 已清 |
-| `scripts/ci/ci-token-scopes.mjs`                                                          | 3        | 已清 |
-| `scripts/ci/ci-toolchain-browser-fetch.mjs`                                               | 1        | 已清 |
-| `scripts/ci/ci-toolchain-browser-reach.mjs`                                               | 2        | 已清 |
-| `scripts/ci/ci-toolchain-browser.mjs`                                                     | 6        | 已清 |
-| `scripts/ci/ci-toolchain-pnpm.mjs`                                                        | 1        | 已清 |
-| `scripts/ci/ci-toolchain-python.mjs`                                                      | 2        | 已清 |
-| `scripts/ci/ci-toolchain-selfcheck.mjs`                                                   | 4        | 已清 |
+| `scripts/gates/check-allow-builds.cjs`                                                 | 1        | 已清 |
+| `scripts/gates/check-app-version.cjs`                                                  | 3        | 已清 |
+| `scripts/gates/check-barrel-heavy-deps.cjs`                                            | 5        | 已清 |
+| `scripts/gates/check-changelog-fragments.cjs`                                          | 1        | 已清 |
+| `scripts/gates/check-changelog-versions.cjs`                                           | 5        | 已清 |
+| `scripts/gates/check-ci-yaml-parse.mjs`                                                | 1        | 已清 |
+| `scripts/gates/check-circular-deps.cjs`                                                | 5        | 已清 |
+| `scripts/gates/check-click-keyboard.cjs`                                               | 3        | 已清 |
+| `scripts/gates/check-code-duplication.cjs`                                             | 1        | 已清 |
+| `scripts/gates/check-comfyui-port-contract.cjs`                                        | 2        | 已清 |
+| `scripts/gates/check-comment-language.cjs`                                             | 9        | 已清 |
+| `scripts/gates/check-commit-claims.mjs`                                                | 8        | 已清 |
+| `scripts/gates/check-cp936-glyphs.cjs`                                                 | 2        | 已清 |
+| `scripts/gates/check-dead-exports.cjs`                                                 | 8        | 已清 |
+| `scripts/gates/check-declaration-readers.cjs`                                          | 2        | 已清 |
+| `scripts/gates/check-doc-gate-refs.cjs`                                                | 2        | 已清 |
+| `scripts/gates/check-doc-references.cjs`                                               | 8        | 已清 |
+| `scripts/gates/check-docs-api.cjs`                                                     | 2        | 已清 |
+| `scripts/gates/check-eslint-exemptions.cjs`                                            | 2        | 已清 |
+| `scripts/gates/check-file-structure.cjs`                                               | 10       | 已清 |
+| `scripts/gates/check-format.cjs`                                                       | 1        | 已清 |
+| `scripts/gates/check-function-length.cjs`                                              | 3        | 已清 |
+| `scripts/gates/check-gate-executors.cjs`                                               | 2        | 已清 |
+| `scripts/gates/check-gate-flag-claims.cjs`                                             | 11       | 已清 |
+| `scripts/gates/check-import-alias.cjs`                                                 | 6        | 已清 |
+| `scripts/gates/check-infra-file-size.cjs`                                              | 1        | 已清 |
+| `scripts/gates/check-mirror-attendance.mjs`                                            | 5        | 已清 |
+| `scripts/gates/check-non-null-assertions.cjs`                                          | 1        | 已清 |
+| `scripts/gates/check-on-demand-duties.cjs`                                             | 2        | 已清 |
+| `scripts/gates/check-overlay-z.cjs`                                                    | 1        | 已清 |
+| `scripts/gates/check-ps1-consistency.mjs`                                              | 10       | 已清 |
+| `scripts/gates/check-react-updater-purity.cjs`                                         | 2        | 已清 |
+| `scripts/gates/check-reformat-only.cjs`                                                | 1        | 已清 |
+| `scripts/gates/check-rust-function-length.cjs`                                         | 1        | 已清 |
+| `scripts/gates/check-scripts-typecheck.cjs`                                            | 4        | 已清 |
+| `scripts/gates/check-standalone-contents.cjs`                                          | 12       | 已清 |
+| `scripts/gates/check-test-concurrency.cjs`                                             | 1        | 已清 |
+| `scripts/gates/check-test-environment.cjs`                                             | 1        | 已清 |
+| `scripts/gates/check-test-it-each.cjs`                                                 | 1        | 已清 |
+| `scripts/gates/check-test-sleep.cjs`                                                   | 1        | 已清 |
+| `scripts/gates/check-test-waitfor.cjs`                                                 | 2        | 已清 |
+| `scripts/gates/check-theme-colors.cjs`                                                 | 6        | 已清 |
+| `scripts/gates/check-title-bar-clearance.cjs`                                          | 1        | 已清 |
+| `scripts/gates/check-tracked-secrets.cjs`                                              | 1        | 已清 |
+| `scripts/gates/check-tsc-artifact-hint.cjs`                                            | 8        | 已清 |
+| `scripts/gates/check-tsc-diagnostic-executors.cjs`                                     | 3        | 已清 |
+| `scripts/gates/check-type-assertion-executor.cjs`                                      | 1        | 已清 |
+| `scripts/gates/check-ui-customizations.cjs`                                            | 2        | 已清 |
+| `scripts/gates/check-ui-logic-separation.cjs`                                          | 5        | 已清 |
+| `scripts/gates/check-ui-primitives.cjs`                                                | 1        | 已清 |
+| `scripts/gates/check-void-floats.cjs`                                                  | 1        | 已清 |
+| `scripts/ci/ci-actionlint.mjs`                                                         | 1        | 已清 |
+| `scripts/ci/ci-autofix-duties.mjs`                                                     | 2        | 已清 |
+| `scripts/ci/ci-build-classify.mjs`                                                     | 5        | 已清 |
+| `scripts/ci/ci-console-encoding.mjs`                                                   | 3        | 已清 |
+| `scripts/ci/ci-cp936-exit.mjs`                                                         | 1        | 已清 |
+| `scripts/ci/ci-daily-bundle-escalation.mjs`                                            | 3        | 已清 |
+| `scripts/ci/ci-env-probe.mjs`                                                          | 6        | 已清 |
+| `scripts/ci/ci-gate-names.mjs`                                                         | 1        | 已清 |
+| `scripts/ci/ci-github-verdict-chain.mjs`                                               | 2        | 已清 |
+| `scripts/ci/ci-github-verdict-read.mjs`                                                | 1        | 已清 |
+| `scripts/ci/ci-image-identity.mjs`                                                     | 2        | 已清 |
+| `scripts/ci/ci-image-plan.mjs`                                                         | 9        | 已清 |
+| `scripts/ci/ci-incremental-gates.mjs`                                                  | 3        | 已清 |
+| `scripts/ci/ci-log.mjs`                                                                | 1        | 已清 |
+| `scripts/ci/ci-mirror-failure-report.mjs`                                              | 3        | 已清 |
+| `scripts/ci/ci-mirror-lfs-push.mjs`                                                    | 1        | 已清 |
+| `scripts/ci/ci-pr-failure-issue.mjs`                                                   | 1        | 已清 |
+| `scripts/ci/ci-run-tool.mjs`                                                           | 1        | 已清 |
+| `scripts/ci/ci-token-scopes.mjs`                                                       | 3        | 已清 |
+| `scripts/ci/ci-toolchain-browser-fetch.mjs`                                            | 1        | 已清 |
+| `scripts/ci/ci-toolchain-browser-reach.mjs`                                            | 2        | 已清 |
+| `scripts/ci/ci-toolchain-browser.mjs`                                                  | 6        | 已清 |
+| `scripts/ci/ci-toolchain-pnpm.mjs`                                                     | 1        | 已清 |
+| `scripts/ci/ci-toolchain-python.mjs`                                                   | 2        | 已清 |
+| `scripts/ci/ci-toolchain-selfcheck.mjs`                                                | 4        | 已清 |
 | `scripts/ci-workspace-probe.mjs`                                                       | 1        | 已清 |
-| `scripts/db/db-backup-core.mjs`                                                           | 8        | 已清 |
-| `scripts/db/db-push-core.mjs`                                                             | 9        | 已清 |
-| `scripts/dev-drive/dev-drive-probe.mjs`                                                          | 3        | 已清 |
-| `scripts/docs/doc-facts.cjs`                                                                | 12       | 已清 |
-| `scripts/docs/doc-toc.mjs`                                                                  | 3        | 已清 |
-| `scripts/docs/docs-api-input-closure.mjs`                                                   | 3        | 已清 |
-| `scripts/devtools/env-preflight.mjs`                                                            | 2        | 已清 |
-| `scripts/gates/eslint-gate-canary.mjs`                                                       | 2        | 已清 |
-| `scripts/gates/file-structure-rules.cjs`                                                     | 1        | 已清 |
-| `scripts/freshness/freshness-ledger.mjs`                                                         | 1        | 已清 |
-| `scripts/affected-tests/full-suite-run.mjs`                                                           | 5        | 已清 |
-| `scripts/gates/gate-chain-scripts.cjs`                                                       | 4        | 已清 |
-| `scripts/gates/gate-tier-summary.cjs`                                                        | 2        | 已清 |
-| `scripts/gates/gates-which.mjs`                                                              | 1        | 已清 |
-| `scripts/db/heal-db.cjs`                                                                  | 5        | 已清 |
+| `scripts/db/db-backup-core.mjs`                                                        | 8        | 已清 |
+| `scripts/db/db-push-core.mjs`                                                          | 9        | 已清 |
+| `scripts/dev-drive/dev-drive-probe.mjs`                                                | 3        | 已清 |
+| `scripts/docs/doc-facts.cjs`                                                           | 12       | 已清 |
+| `scripts/docs/doc-toc.mjs`                                                             | 3        | 已清 |
+| `scripts/docs/docs-api-input-closure.mjs`                                              | 3        | 已清 |
+| `scripts/devtools/env-preflight.mjs`                                                   | 2        | 已清 |
+| `scripts/gates/eslint-gate-canary.mjs`                                                 | 2        | 已清 |
+| `scripts/gates/file-structure-rules.cjs`                                               | 1        | 已清 |
+| `scripts/freshness/freshness-ledger.mjs`                                               | 1        | 已清 |
+| `scripts/affected-tests/full-suite-run.mjs`                                            | 5        | 已清 |
+| `scripts/gates/gate-chain-scripts.cjs`                                                 | 4        | 已清 |
+| `scripts/gates/gate-tier-summary.cjs`                                                  | 2        | 已清 |
+| `scripts/gates/gates-which.mjs`                                                        | 1        | 已清 |
+| `scripts/db/heal-db.cjs`                                                               | 5        | 已清 |
 | `scripts/launcher-core/corepack.mjs`                                                   | 2        | 已清 |
 | `scripts/launcher-core/node-runner.mjs`                                                | 4        | 已清 |
 | `scripts/launcher-core/port-reap.mjs`                                                  | 2        | 已清 |
 | `scripts/launcher-core/procs.mjs`                                                      | 1        | 已清 |
-| `scripts/gates/lib-node-only-scan.mjs`                                                       | 8        | 已清 |
+| `scripts/gates/lib-node-only-scan.mjs`                                                 | 8        | 已清 |
 | `scripts/lockfile/lock-diff.mjs`                                                       | 8        | 已清 |
 | `scripts/lockfile/render-lock-diff.mjs`                                                | 1        | 已清 |
-| `scripts/docs/merge-changelog-fragments.mjs`                                                | 4        | 已清 |
-| `scripts/base-check/merged-side-loss-git.mjs`                                                     | 2        | 已清 |
-| `scripts/launcher-core/node-engines.mjs`                                                             | 6        | 已清 |
-| `scripts/lib/package-bin-entry.mjs`                                                        | 2        | 已清 |
-| `scripts/gates/precommit-timing.mjs`                                                         | 4        | 已清 |
-| `scripts/gates/premerge-check.mjs`                                                           | 1        | 已清 |
-| `scripts/gates/premerge-proof.mjs`                                                           | 1        | 已清 |
-| `scripts/reformat/reformat-per-commit.mjs`                                                      | 1        | 已清 |
-| `scripts/reformat/reformat-scan-core.mjs`                                                       | 6        | 已清 |
-| `scripts/devtools/repair-imports.cjs`                                                           | 7        | 已清 |
-| `scripts/affected-tests/run-tests.mjs`                                                                | 2        | 已清 |
-| `scripts/devtools/setup-comfy-cli-venv.mjs`                                                     | 5        | 已清 |
-| `scripts/gates/shell-gate-cargo.mjs`                                                         | 5        | 已清 |
-| `scripts/ship/ship-branches.mjs`                                                            | 1        | 已清 |
-| `scripts/ship/ship-close.mjs`                                                               | 2        | 已清 |
-| `scripts/ship/ship-core.mjs`                                                                | 2        | 已清 |
-| `scripts/ship/ship-exec.mjs`                                                                | 1        | 已清 |
-| `scripts/ship/ship-ticket.mjs`                                                              | 2        | 已清 |
+| `scripts/docs/merge-changelog-fragments.mjs`                                           | 4        | 已清 |
+| `scripts/base-check/merged-side-loss-git.mjs`                                          | 2        | 已清 |
+| `scripts/launcher-core/node-engines.mjs`                                               | 6        | 已清 |
+| `scripts/lib/package-bin-entry.mjs`                                                    | 2        | 已清 |
+| `scripts/gates/precommit-timing.mjs`                                                   | 4        | 已清 |
+| `scripts/gates/premerge-check.mjs`                                                     | 1        | 已清 |
+| `scripts/gates/premerge-proof.mjs`                                                     | 1        | 已清 |
+| `scripts/reformat/reformat-per-commit.mjs`                                             | 1        | 已清 |
+| `scripts/reformat/reformat-scan-core.mjs`                                              | 6        | 已清 |
+| `scripts/devtools/repair-imports.cjs`                                                  | 7        | 已清 |
+| `scripts/affected-tests/run-tests.mjs`                                                 | 2        | 已清 |
+| `scripts/devtools/setup-comfy-cli-venv.mjs`                                            | 5        | 已清 |
+| `scripts/gates/shell-gate-cargo.mjs`                                                   | 5        | 已清 |
+| `scripts/ship/ship-branches.mjs`                                                       | 1        | 已清 |
+| `scripts/ship/ship-close.mjs`                                                          | 2        | 已清 |
+| `scripts/ship/ship-core.mjs`                                                           | 2        | 已清 |
+| `scripts/ship/ship-exec.mjs`                                                           | 1        | 已清 |
+| `scripts/ship/ship-ticket.mjs`                                                         | 2        | 已清 |
 | `scripts/sidecar-name.mjs`                                                             | 1        | 已清 |
-| `scripts/devtools/smoke-executor-host-standalone.mjs`                                           | 1        | 已清 |
-| `scripts/gates/spawn-shell-scan.mjs`                                                         | 1        | 已清 |
-| `scripts/build/standalone-link-repair.mjs`                                                   | 2        | 已清 |
+| `scripts/devtools/smoke-executor-host-standalone.mjs`                                  | 1        | 已清 |
+| `scripts/gates/spawn-shell-scan.mjs`                                                   | 1        | 已清 |
+| `scripts/build/standalone-link-repair.mjs`                                             | 2        | 已清 |
 | `scripts/standalone-private-inputs.mjs`                                                | 7        | 已清 |
 | `scripts/storybook-checks/coverage-ledger.mjs`                                         | 1        | 已清 |
-| `scripts/tw4/tw4-canonical-codemod.cjs`                                                    | 7        | 已清 |
-| `scripts/tw4/tw4-canonical-report.mjs`                                                     | 4        | 已清 |
-| `scripts/tw4/tw4-scan-core.mjs`                                                            | 2        | 已清 |
-| `scripts/tw4/tw4-spacing-canonical.mjs`                                                    | 7        | 已清 |
-| `scripts/ui-primitives/ui-primitives-engine.cjs`                                                     | 2        | 已清 |
-| `scripts/ui-primitives/ui-primitives-rules-p1-p37.cjs`                                               | 12       | 已清 |
-| `scripts/ui-primitives/ui-primitives-rules-p38-p58.cjs`                                              | 3        | 已清 |
-| `scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs`                                              | 2        | 已清 |
-| `scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs`                                              | 12       | 已清 |
-| `scripts/ui-primitives/ui-primitives-rules-p87.cjs`                                                  | 1        | 已清 |
-| `scripts/affected-tests/vitest-projects.cjs`                                                          | 4        | 已清 |
+| `scripts/tw4/tw4-canonical-codemod.cjs`                                                | 7        | 已清 |
+| `scripts/tw4/tw4-canonical-report.mjs`                                                 | 4        | 已清 |
+| `scripts/tw4/tw4-scan-core.mjs`                                                        | 2        | 已清 |
+| `scripts/tw4/tw4-spacing-canonical.mjs`                                                | 7        | 已清 |
+| `scripts/ui-primitives/ui-primitives-engine.cjs`                                       | 2        | 已清 |
+| `scripts/ui-primitives/ui-primitives-rules-p1-p37.cjs`                                 | 12       | 已清 |
+| `scripts/ui-primitives/ui-primitives-rules-p38-p58.cjs`                                | 3        | 已清 |
+| `scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs`                                | 2        | 已清 |
+| `scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs`                                | 12       | 已清 |
+| `scripts/ui-primitives/ui-primitives-rules-p87.cjs`                                    | 1        | 已清 |
+| `scripts/affected-tests/vitest-projects.cjs`                                           | 4        | 已清 |
 | `src/app/api/custom-nodes/route.ts`                                                    | 5        | 已清 |
 | `src/components/studio/canvas/WorkflowEdge.test.tsx`                                   | 3        | 已清 |
 | `src/components/studio/canvas/WorkflowSubgraphNode.test.tsx`                           | 2        | 已清 |
@@ -761,43 +761,43 @@
 | `e2e/theme-token-consumers.spec.ts`                                                                  | 1        | 已清 |
 | `e2e/view-container.spec.ts`                                                                         | 2        | 已清 |
 | `e2e/workshop-health-segments.spec.ts`                                                               | 1        | 已清 |
-| `scripts/affected-tests/affected-launch-retry-scope.mjs`                                                            | 1        | 已清 |
-| `scripts/affected-tests/affected-launch-scope-advice.mjs`                                                           | 1        | 已清 |
-| `scripts/platform/agent-film.mjs`                                                                             | 2        | 已清 |
-| `scripts/platform/agent-index.mjs`                                                                            | 4        | 已清 |
-| `scripts/gates/check-ci-yaml-parse.mjs`                                                                    | 1        | 已清 |
-| `scripts/gates/check-daily-attendance.mjs`                                                                 | 1        | 已清 |
-| `scripts/gates/check-eslint-exemptions.cjs`                                                                | 2        | 已清 |
-| `scripts/gates/check-gate-executors.cjs`                                                                   | 1        | 已清 |
-| `scripts/gates/check-gate-thresholds.cjs`                                                                  | 1        | 已清 |
-| `scripts/gates/check-known-failed-stale.mjs`                                                               | 1        | 已清 |
-| `scripts/gates/check-oxlint-zero-rules.mjs`                                                                | 1        | 已清 |
-| `scripts/ci/ci-cp936-exit.mjs`                                                                          | 1        | 已清 |
-| `scripts/ci/ci-env-probe.mjs`                                                                           | 2        | 已清 |
-| `scripts/ci/ci-github-mirror-push.mjs`                                                                  | 2        | 已清 |
-| `scripts/ci/ci-github-verdict-chain.mjs`                                                                | 5        | 已清 |
-| `scripts/ci/ci-github-verdict-read.mjs`                                                                 | 7        | 已清 |
-| `scripts/ci/ci-image-identity.mjs`                                                                      | 1        | 已清 |
-| `scripts/ci/ci-image-plan.mjs`                                                                          | 2        | 已清 |
-| `scripts/ci/ci-pr-failure-issue.mjs`                                                                    | 2        | 已清 |
-| `scripts/ci/ci-token-scopes.mjs`                                                                        | 1        | 已清 |
-| `scripts/ci/ci-toolchain-browser-reach.mjs`                                                             | 2        | 已清 |
-| `scripts/ci/ci-toolchain-selfcheck.mjs`                                                                 | 2        | 已清 |
+| `scripts/affected-tests/affected-launch-retry-scope.mjs`                                             | 1        | 已清 |
+| `scripts/affected-tests/affected-launch-scope-advice.mjs`                                            | 1        | 已清 |
+| `scripts/platform/agent-film.mjs`                                                                    | 2        | 已清 |
+| `scripts/platform/agent-index.mjs`                                                                   | 4        | 已清 |
+| `scripts/gates/check-ci-yaml-parse.mjs`                                                              | 1        | 已清 |
+| `scripts/gates/check-daily-attendance.mjs`                                                           | 1        | 已清 |
+| `scripts/gates/check-eslint-exemptions.cjs`                                                          | 2        | 已清 |
+| `scripts/gates/check-gate-executors.cjs`                                                             | 1        | 已清 |
+| `scripts/gates/check-gate-thresholds.cjs`                                                            | 1        | 已清 |
+| `scripts/gates/check-known-failed-stale.mjs`                                                         | 1        | 已清 |
+| `scripts/gates/check-oxlint-zero-rules.mjs`                                                          | 1        | 已清 |
+| `scripts/ci/ci-cp936-exit.mjs`                                                                       | 1        | 已清 |
+| `scripts/ci/ci-env-probe.mjs`                                                                        | 2        | 已清 |
+| `scripts/ci/ci-github-mirror-push.mjs`                                                               | 2        | 已清 |
+| `scripts/ci/ci-github-verdict-chain.mjs`                                                             | 5        | 已清 |
+| `scripts/ci/ci-github-verdict-read.mjs`                                                              | 7        | 已清 |
+| `scripts/ci/ci-image-identity.mjs`                                                                   | 1        | 已清 |
+| `scripts/ci/ci-image-plan.mjs`                                                                       | 2        | 已清 |
+| `scripts/ci/ci-pr-failure-issue.mjs`                                                                 | 2        | 已清 |
+| `scripts/ci/ci-token-scopes.mjs`                                                                     | 1        | 已清 |
+| `scripts/ci/ci-toolchain-browser-reach.mjs`                                                          | 2        | 已清 |
+| `scripts/ci/ci-toolchain-selfcheck.mjs`                                                              | 2        | 已清 |
 | `scripts/ci-workspace-probe.mjs`                                                                     | 1        | 已清 |
-| `scripts/affected-tests/coverage-readout.mjs`                                                                       | 2        | 已清 |
+| `scripts/affected-tests/coverage-readout.mjs`                                                        | 2        | 已清 |
 | `scripts/dev-launcher-session.mjs`                                                                   | 1        | 已清 |
-| `scripts/devtools/force-ipv4-dns.cjs`                                                                         | 2        | 已清 |
-| `scripts/freshness/freshness-gate.mjs`                                                                         | 1        | 已清 |
-| `scripts/freshness/freshness-ledger.mjs`                                                                       | 4        | 已清 |
+| `scripts/devtools/force-ipv4-dns.cjs`                                                                | 2        | 已清 |
+| `scripts/freshness/freshness-gate.mjs`                                                               | 1        | 已清 |
+| `scripts/freshness/freshness-ledger.mjs`                                                             | 4        | 已清 |
 | `scripts/launcher-core/orchestrator.mjs`                                                             | 1        | 已清 |
 | `scripts/launcher-core/procs.mjs`                                                                    | 1        | 已清 |
 | `scripts/launcher-core/run.mjs`                                                                      | 1        | 已清 |
-| `scripts/lib/package-bin-entry.mjs`                                                                      | 1        | 已清 |
-| `scripts/gates/premerge-check.mjs`                                                                         | 3        | 已清 |
-| `scripts/gates/premerge-proof.mjs`                                                                         | 2        | 已清 |
-| `scripts/lib/python-probe.mjs`                                                                           | 1        | 已清 |
-| `scripts/docs/qoder-ignore.mjs`                                                                           | 1        | 已清 |
-| `scripts/ship/ship-claim.mjs`                                                                             | 4        | 已清 |
+| `scripts/lib/package-bin-entry.mjs`                                                                  | 1        | 已清 |
+| `scripts/gates/premerge-check.mjs`                                                                   | 3        | 已清 |
+| `scripts/gates/premerge-proof.mjs`                                                                   | 2        | 已清 |
+| `scripts/lib/python-probe.mjs`                                                                       | 1        | 已清 |
+| `scripts/docs/qoder-ignore.mjs`                                                                      | 1        | 已清 |
+| `scripts/ship/ship-claim.mjs`                                                                        | 4        | 已清 |
 | `scripts/standalone-private-inputs.mjs`                                                              | 1        | 已清 |
 | `src/app/(main)/settings/components/AppearanceSection.test.tsx`                                      | 1        | 已清 |
 | `src/app/(main)/settings/components/AppearanceSection.tsx`                                           | 1        | 已清 |
@@ -1368,7 +1368,7 @@
 | -------------------------- | ------------- | --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `eslint/complexity`        | `{ max: 20 }` | 218 / 180       | `{ max: 30 }` → 82 / 76 | **不开**：命中是 `WidgetControl`(49)、`extractSubgraphAnnotations`(37)、`generateShot`(21) 这类状态机/解析器，降复杂度必须重写函数结构，放过半数也只是把阈值挪到 30    |
 | `eslint/max-depth`         | `{ max: 4 }`  | 76 / 28         | `{ max: 5 }` → 19 / 8   | **缓**：`max: 4` 的命中多为解析器/脚本 5–6 层缩进；`max: 5` 只剩 19 处 / 8 份，可作下一批候选，但要先拍阈值                                                            |
-| `eslint/max-params`        | `{ max: 4 }`  | 40 / 33         | `{ max: 5 }` → 9 / 9    | **已开（max: 5，2026-11-10）**：6 参 9 处 + 8 参 1 处全部清零（options 对象化，单 PR），5 参 34 处合规不动（集中在启动链关键脚本）；收 4 是后续候选批次                                              |
+| `eslint/max-params`        | `{ max: 4 }`  | 40 / 33         | `{ max: 5 }` → 9 / 9    | **已开（max: 5，2026-11-10）**：6 参 9 处 + 8 参 1 处全部清零（options 对象化，单 PR），5 参 34 处合规不动（集中在启动链关键脚本）；收 4 是后续候选批次                |
 | `unicorn/max-nested-calls` | 默认 `max: 3` | 727 / 94        | `max: 5` → 19 / 1       | **不开默认口径**：`max: 3` 把 `z.string().max(2000).optional()`、`expect(path.parse(...).root)` 这类链式调用全判违例；只认 `max: 5`（仅 1 份文件），若开必须显式调阈值 |
 
 三条建议（complexity / max-depth / max-nested-calls）都不是「改代码就能绿」的形态：这组规则会逼着重写函数结构，阈值本身有争议，等产品/架构侧拍口径（max-params 已先行落地，见上）。
@@ -1402,11 +1402,11 @@
 **面**：预设 `oxlint-config-awesomeness` 实测 **621 条（开着 559）**；判决面
 `oxlint.parity.config.mjs`（含 overrides）实测 **400 条**。预设那 559 条按命名空间分：
 
-| 类                                   | 条数 | 处置                                                                                                                       |
-| ------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| 本仓挂得上、判决面已开               | 48   | 无缺口                                                                                                                     |
-| 本仓挂得上、判决面没开               | 45   | **本单的工作面**，见下两节                                                                                                 |
-| 属本仓未安装的外部 jsPlugin          | 466  | `react-doctor` 一族 431、`anti-slop` 16、`perfectionist` 6 …；引用即 `Plugin '…' not found`（#3488）。装不装是另一个决定。**这个 466 的口径已由 §4.3 重算为 460**（它把「预设随包自带」算成了「未安装」） |
+| 类                          | 条数 | 处置                                                                                                                                                                                                      |
+| --------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 本仓挂得上、判决面已开      | 48   | 无缺口                                                                                                                                                                                                    |
+| 本仓挂得上、判决面没开      | 45   | **本单的工作面**，见下两节                                                                                                                                                                                |
+| 属本仓未安装的外部 jsPlugin | 466  | `react-doctor` 一族 431、`anti-slop` 16、`perfectionist` 6 …；引用即 `Plugin '…' not found`（#3488）。装不装是另一个决定。**这个 466 的口径已由 §4.3 重算为 460**（它把「预设随包自带」算成了「未安装」） |
 
 ### 4.1 免费档（10 条，0 命中，已随本单启用）
 
@@ -1436,44 +1436,44 @@
 
 读数（2026-12-10，合并 `af6c16aeb` 后重测；比 #6444 那份多 74 处 / 11 份，是这之间合入的提交带的）：
 
-| 批 | 规则                                                | 处数 | 份数 | 清账形状                                     |
-| -- | --------------------------------------------------- | ---- | ---- | -------------------------------------------- |
-| A  | `no-implicit-coercion`                              | 1    | 1    | 改写处，选项 `allow: ["!!"]` 照抄预设        |
-| A  | `import/export`                                     | 2    | 1    | 补缺失导出                                   |
-| A  | `react/no-clone-element`                            | 2    | 2    | 换 cloneElement 的写法                       |
-| A  | `react/no-danger`                                   | 3    | 3    | 拆 dangerouslySetInnerHTML                   |
-| A  | `react/purity`                                      | 3    | 2    | React Compiler 纯净性                        |
-| A  | `no-alert`                                          | 4    | 3    | 换应用内弹窗                                 |
-| A  | `no-eval`                                           | 4    | 4    | 见下面的读数口径（`window.eval`，属刻意用法） |
-| A  | `typescript/no-invalid-void-type`                   | 4    | 3    | 换 `void` 的用法                             |
-| A  | `unicorn/no-document-cookie`                        | 4    | 3    | 换 storage / 服务端                           |
-| A  | `default-case`                                      | 6    | 5    | 补 default 分支                              |
-| A  | `max-classes-per-file`                              | 6    | 6    | 拆文件                                       |
-| A  | `import/no-cycle`                                   | 8    | 7    | 断环（类型下沉/懒加载）                      |
-| A  | `react/globals`                                     | 9    | 8    | React Compiler 全局引用                      |
-| A  | `react/immutability`                                | 9    | 5    | React Compiler 不可变                        |
-| A  | `no-script-url`                                     | 12   | 7    | 换 `javascript:` 链接                        |
-| A  | `no-param-reassign`                                 | 18   | 6    | 改局部变量                                   |
-| A  | `react/button-has-type`                             | 19   | 8    | 补 `type`                                    |
-| A  | `react/rule-suppression`                            | 20   | 16   | 清 `oxlint-disable` 写法（#3438 同族）       |
-| A  | `unicorn/no-process-exit`                           | 26   | 19   | 换退出通道                                   |
-| B  | `typescript/use-unknown-in-catch-callback-variable` | 36   | 33   | 回调参数 `unknown`                           |
-| B  | `typescript/no-dynamic-delete`                      | 63   | 41   | 换 `delete` 的写法                           |
-| B  | `typescript/promise-function-async`                 | 120  | 82   | 逐处判断（选项 `checkArrowFunctions:false`） |
-| B  | `max-depth`                                         | 127  | 45   | 拆函数（阈值 4）                             |
-| B  | `no-underscore-dangle`                              | 156  | 58   | 改名 / 收窄（allow 表照抄预设）              |
-| B  | `no-shadow`                                         | 184  | 110  | 改名                                         |
-| C  | `max-lines`                                         | 295  | 295  | 拆文件（阈值 400，skipBlankLines/skipComments） |
-| C  | `typescript/no-var-requires`                        | 352  | 112  | 换 import                                    |
-| C  | `max-nested-callbacks`                              | 389  | 102  | 拆回调（阈值 3）                             |
-| C  | `curly`                                             | 452  | 121  | 补花括号（`--fix` 可吃大半）                 |
-| C  | `typescript/array-type`                             | 488  | 117  | `T[]` → `Array<T>`（预设口径 generic）       |
-| D  | `unicorn/filename-case`                              | 684  | 684  | 改文件名（kebab-case，纯 rename）            |
-| D  | `react/function-component-definition`               | 1100 | 604  | 组件声明改箭头函数（预设口径）               |
-| D  | `no-console`                                        | 1178 | 192  | 换 logger / 删调试输出                       |
-| D  | `typescript/no-unnecessary-condition`               | 1509 | 550  | 删多余判断（类型感知，选项照抄预设）         |
-| D  | `typescript/no-non-null-assertion`                  | 1721 | 291  | 换可选链 / 收窄                              |
-| —  | **合计 35 条**                                      | **9014** | **3546**（按规则计）/ **2042**（去重） | —                    |
+| 批  | 规则                                                | 处数     | 份数                                   | 清账形状                                        |
+| --- | --------------------------------------------------- | -------- | -------------------------------------- | ----------------------------------------------- |
+| A   | `no-implicit-coercion`                              | 1        | 1                                      | 改写处，选项 `allow: ["!!"]` 照抄预设           |
+| A   | `import/export`                                     | 2        | 1                                      | 补缺失导出                                      |
+| A   | `react/no-clone-element`                            | 2        | 2                                      | 换 cloneElement 的写法                          |
+| A   | `react/no-danger`                                   | 3        | 3                                      | 拆 dangerouslySetInnerHTML                      |
+| A   | `react/purity`                                      | 3        | 2                                      | React Compiler 纯净性                           |
+| A   | `no-alert`                                          | 4        | 3                                      | 换应用内弹窗                                    |
+| A   | `no-eval`                                           | 4        | 4                                      | 见下面的读数口径（`window.eval`，属刻意用法）   |
+| A   | `typescript/no-invalid-void-type`                   | 4        | 3                                      | 换 `void` 的用法                                |
+| A   | `unicorn/no-document-cookie`                        | 4        | 3                                      | 换 storage / 服务端                             |
+| A   | `default-case`                                      | 6        | 5                                      | 补 default 分支                                 |
+| A   | `max-classes-per-file`                              | 6        | 6                                      | 拆文件                                          |
+| A   | `import/no-cycle`                                   | 8        | 7                                      | 断环（类型下沉/懒加载）                         |
+| A   | `react/globals`                                     | 9        | 8                                      | React Compiler 全局引用                         |
+| A   | `react/immutability`                                | 9        | 5                                      | React Compiler 不可变                           |
+| A   | `no-script-url`                                     | 12       | 7                                      | 换 `javascript:` 链接                           |
+| A   | `no-param-reassign`                                 | 18       | 6                                      | 改局部变量                                      |
+| A   | `react/button-has-type`                             | 19       | 8                                      | 补 `type`                                       |
+| A   | `react/rule-suppression`                            | 20       | 16                                     | 清 `oxlint-disable` 写法（#3438 同族）          |
+| A   | `unicorn/no-process-exit`                           | 26       | 19                                     | 换退出通道                                      |
+| B   | `typescript/use-unknown-in-catch-callback-variable` | 36       | 33                                     | 回调参数 `unknown`                              |
+| B   | `typescript/no-dynamic-delete`                      | 63       | 41                                     | 换 `delete` 的写法                              |
+| B   | `typescript/promise-function-async`                 | 120      | 82                                     | 逐处判断（选项 `checkArrowFunctions:false`）    |
+| B   | `max-depth`                                         | 127      | 45                                     | 拆函数（阈值 4）                                |
+| B   | `no-underscore-dangle`                              | 156      | 58                                     | 改名 / 收窄（allow 表照抄预设）                 |
+| B   | `no-shadow`                                         | 184      | 110                                    | 改名                                            |
+| C   | `max-lines`                                         | 295      | 295                                    | 拆文件（阈值 400，skipBlankLines/skipComments） |
+| C   | `typescript/no-var-requires`                        | 352      | 112                                    | 换 import                                       |
+| C   | `max-nested-callbacks`                              | 389      | 102                                    | 拆回调（阈值 3）                                |
+| C   | `curly`                                             | 452      | 121                                    | 补花括号（`--fix` 可吃大半）                    |
+| C   | `typescript/array-type`                             | 488      | 117                                    | `T[]` → `Array<T>`（预设口径 generic）          |
+| D   | `unicorn/filename-case`                             | 684      | 684                                    | 改文件名（kebab-case，纯 rename）               |
+| D   | `react/function-component-definition`               | 1100     | 604                                    | 组件声明改箭头函数（预设口径）                  |
+| D   | `no-console`                                        | 1178     | 192                                    | 换 logger / 删调试输出                          |
+| D   | `typescript/no-unnecessary-condition`               | 1509     | 550                                    | 删多余判断（类型感知，选项照抄预设）            |
+| D   | `typescript/no-non-null-assertion`                  | 1721     | 291                                    | 换可选链 / 收窄                                 |
+| —   | **合计 35 条**                                      | **9014** | **3546**（按规则计）/ **2042**（去重） | —                                               |
 
 **读数口径的两个坑**（都踩过，记下来）：
 
@@ -1501,6 +1501,17 @@
 并同批登记进「已清零规则集」闸（`check-oxlint-zero-rules.mjs` 的 ZERO_RULES，35 → 28 条待清）。
 `no-script-url` 的 12 处是测试夹具（`javascript:` 就是被测对象），按台账禁用形态逐行写了理由。
 
+**清账进度（2026-12-11，A 批第二块：5 条 / 36 处）**：`no-param-reassign` 18（真改写：游标函数改
+局部 `let i`、`argv` / `verdict` / `options` / `tooltip` 的归一化结果落局部常量）；`react/no-danger` 3
+（三处 `dangerouslySetInnerHTML` 收成 `src/components/ui/trusted-html.tsx` 的**唯一注入点**，
+消毒器出处写在那个文件头）；`no-eval` 4（splash 用例的 `window.eval` 收成
+`tests/helpers/page-script.ts` 的一处台账禁用 + 四份用例共用）；`react/no-clone-element` 2、
+`react/globals` 9（前者是「把 prop 合并进任意子元素」的 API 形态、后者全是测试探针把
+controller / setter 挂到模块作用域 —— 两族都逐行台账禁用，理由写在调用点，不假装改写）。
+A 批至此清 12 条 / 84 处，余 23 条（A 批还剩 7 条：`no-alert` 4、`react/purity` 3、
+`max-classes-per-file` 6、`import/no-cycle` 8、`react/immutability` 9、
+`react/rule-suppression` 20、`unicorn/no-process-exit` 26）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
@@ -1513,15 +1524,15 @@
 **先纠正上一节那个「466 条」**：它混了两件事 —— 真没装（引用即 `Plugin '…' not found`，同 #3488），
 与装了但判决面没注册。按命名空间逐条枚举，预设 4.7.1 的 701 条里属外部 jsPlugin 的共 **460 条**：
 
-| 命名空间                | 条数 | 处置                                                                                                                         |
-| ----------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `react-doctor/*`        | 432  | 本批新装 `oxlint-plugin-react-doctor@0.9.23`，见下                                                                           |
-| `anti-slop/*`           | 17   | **预设随包自带**（不是没装）；16 条开着的全有存量 5192 处（最高 `no-unknown-parameters` 949 处 / 464 份），0 条可开           |
-| `perfectionist/*`       | 6    | 不装：`sort-jsx-props` / `sort-interfaces` / `sort-object-types` 3 条已由 `check-oxlint-zero-rules.mjs` 的 ZERO_RULES 守      |
-| `awesomeness/*`         | 2    | 随包自带；`no-novel-comments` 早就按目录登记例外（#2924），`require-disable-reason` 59 处                                     |
-| `@nkzw/*`               | 1    | 不装：为 1 条规则加一个依赖不划算                                                                                             |
-| `no-only-tests/*`       | 1    | 不装：与已开的 `vitest/no-focused-tests` 判的是同一件事                                                                       |
-| `unused-imports/*`      | 1    | 本仓早就装了、判决面也开着（#3440），全仓 0 命中                                                                              |
+| 命名空间           | 条数 | 处置                                                                                                                     |
+| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| `react-doctor/*`   | 432  | 本批新装 `oxlint-plugin-react-doctor@0.9.23`，见下                                                                       |
+| `anti-slop/*`      | 17   | **预设随包自带**（不是没装）；16 条开着的全有存量 5192 处（最高 `no-unknown-parameters` 949 处 / 464 份），0 条可开      |
+| `perfectionist/*`  | 6    | 不装：`sort-jsx-props` / `sort-interfaces` / `sort-object-types` 3 条已由 `check-oxlint-zero-rules.mjs` 的 ZERO_RULES 守 |
+| `awesomeness/*`    | 2    | 随包自带；`no-novel-comments` 早就按目录登记例外（#2924），`require-disable-reason` 59 处                                |
+| `@nkzw/*`          | 1    | 不装：为 1 条规则加一个依赖不划算                                                                                        |
+| `no-only-tests/*`  | 1    | 不装：与已开的 `vitest/no-focused-tests` 判的是同一件事                                                                  |
+| `unused-imports/*` | 1    | 本仓早就装了、判决面也开着（#3440），全仓 0 命中                                                                         |
 
 `react-doctor` 那 432 条按根级 `--type-aware` 探针实测（面 = `pnpm lint` 的同一张脸）：
 
@@ -1537,65 +1548,65 @@
 
 **56 条有存量的读数**（处数 / 份数，本批不开）：
 
-| 规则 | 处数 | 份数 |
-| --- | --- | --- |
-| `react-doctor/js-combine-iterations` | 108 | 79 |
-| `react-doctor/js-set-map-lookups` | 58 | 41 |
-| `react-doctor/no-giant-component` | 53 | 52 |
-| `react-doctor/no-cramped-container-padding` | 41 | 30 |
-| `react-doctor/shadcn-icon-button-requires-label` | 39 | 17 |
-| `react-doctor/server-sequential-independent-await` | 22 | 16 |
-| `react-doctor/no-json-parse-stringify-clone` | 16 | 8 |
-| `react-doctor/zod-v4-no-deprecated-schema-apis` | 13 | 3 |
-| `react-doctor/js-flatmap-filter` | 11 | 9 |
-| `react-doctor/prefer-module-scope-pure-function` | 11 | 11 |
-| `react-doctor/js-index-maps` | 9 | 9 |
-| `react-doctor/no-tiny-text` | 9 | 6 |
-| `react-doctor/no-side-effect-in-state-updater-function` | 8 | 5 |
-| `react-doctor/no-adjust-state-on-prop-change` | 8 | 6 |
-| `react-doctor/rerender-lazy-ref-init` | 7 | 7 |
-| `react-doctor/no-pass-data-to-parent` | 6 | 6 |
-| `react-doctor/no-pass-live-state-to-parent` | 6 | 3 |
-| `react-doctor/no-fetch-response-used-without-status-check` | 6 | 6 |
-| `react-doctor/no-inline-exhaustive-style` | 6 | 5 |
-| `react-doctor/no-all-caps-body-text` | 5 | 5 |
-| `react-doctor/no-impure-state-updater` | 5 | 4 |
-| `react-doctor/no-small-form-control-text` | 5 | 5 |
-| `react-doctor/no-img-without-dimensions` | 5 | 5 |
-| `react-doctor/no-placeholder-only-field` | 5 | 3 |
-| `react-doctor/server-hoist-static-io` | 5 | 5 |
-| `react-doctor/no-ref-current-in-render` | 4 | 3 |
-| `react-doctor/no-loading-flag-reset-outside-finally` | 4 | 3 |
-| `react-doctor/prefer-module-scope-static-value` | 4 | 4 |
-| `react-doctor/zod-v4-prefer-top-level-string-formats` | 3 | 1 |
-| `react-doctor/async-parallel` | 3 | 3 |
-| `react-doctor/effect-needs-cleanup` | 3 | 3 |
-| `react-doctor/no-hover-only-reveal` | 3 | 2 |
-| `react-doctor/no-unguarded-browser-global-in-render-or-hook-init` | 3 | 1 |
-| `react-doctor/no-unguarded-browser-global-at-module-scope` | 3 | 1 |
-| `react-doctor/rerender-memo-with-default-value` | 2 | 2 |
-| `react-doctor/no-locale-format-in-render` | 2 | 2 |
-| `react-doctor/no-prop-callback-in-render` | 2 | 2 |
-| `react-doctor/js-cache-property-access` | 2 | 2 |
-| `react-doctor/rendering-hydration-no-flicker` | 2 | 2 |
-| `react-doctor/no-ungated-tailwind-animation` | 2 | 2 |
-| `react-doctor/no-redundant-display-class` | 1 | 1 |
-| `react-doctor/no-eager-new-in-use-state-initializer` | 1 | 1 |
-| `react-doctor/no-enter-submit-without-ime-composition-guard` | 1 | 1 |
-| `react-doctor/rendering-conditional-render` | 1 | 1 |
-| `react-doctor/no-layout-transition-inline` | 1 | 1 |
-| `react-doctor/no-set-state-after-await-in-effect` | 1 | 1 |
-| `react-doctor/no-async-event-handler-without-reentry-guard` | 1 | 1 |
-| `react-doctor/no-derived-useState` | 1 | 1 |
-| `react-doctor/no-hydration-branch-on-browser-global` | 1 | 1 |
-| `react-doctor/no-invisible-focus-control` | 1 | 1 |
-| `react-doctor/no-tailwind-layout-transition` | 1 | 1 |
-| `react-doctor/rerender-state-only-in-handlers` | 1 | 1 |
-| `react-doctor/no-chain-state-updates` | 1 | 1 |
-| `react-doctor/nextjs-no-side-effect-in-get-handler` | 1 | 1 |
-| `react-doctor/prefer-dvh-over-vh` | 1 | 1 |
-| `react-doctor/async-defer-await` | 1 | 1 |
-| **合计 56 条** | **525** | — |
+| 规则                                                              | 处数    | 份数 |
+| ----------------------------------------------------------------- | ------- | ---- |
+| `react-doctor/js-combine-iterations`                              | 108     | 79   |
+| `react-doctor/js-set-map-lookups`                                 | 58      | 41   |
+| `react-doctor/no-giant-component`                                 | 53      | 52   |
+| `react-doctor/no-cramped-container-padding`                       | 41      | 30   |
+| `react-doctor/shadcn-icon-button-requires-label`                  | 39      | 17   |
+| `react-doctor/server-sequential-independent-await`                | 22      | 16   |
+| `react-doctor/no-json-parse-stringify-clone`                      | 16      | 8    |
+| `react-doctor/zod-v4-no-deprecated-schema-apis`                   | 13      | 3    |
+| `react-doctor/js-flatmap-filter`                                  | 11      | 9    |
+| `react-doctor/prefer-module-scope-pure-function`                  | 11      | 11   |
+| `react-doctor/js-index-maps`                                      | 9       | 9    |
+| `react-doctor/no-tiny-text`                                       | 9       | 6    |
+| `react-doctor/no-side-effect-in-state-updater-function`           | 8       | 5    |
+| `react-doctor/no-adjust-state-on-prop-change`                     | 8       | 6    |
+| `react-doctor/rerender-lazy-ref-init`                             | 7       | 7    |
+| `react-doctor/no-pass-data-to-parent`                             | 6       | 6    |
+| `react-doctor/no-pass-live-state-to-parent`                       | 6       | 3    |
+| `react-doctor/no-fetch-response-used-without-status-check`        | 6       | 6    |
+| `react-doctor/no-inline-exhaustive-style`                         | 6       | 5    |
+| `react-doctor/no-all-caps-body-text`                              | 5       | 5    |
+| `react-doctor/no-impure-state-updater`                            | 5       | 4    |
+| `react-doctor/no-small-form-control-text`                         | 5       | 5    |
+| `react-doctor/no-img-without-dimensions`                          | 5       | 5    |
+| `react-doctor/no-placeholder-only-field`                          | 5       | 3    |
+| `react-doctor/server-hoist-static-io`                             | 5       | 5    |
+| `react-doctor/no-ref-current-in-render`                           | 4       | 3    |
+| `react-doctor/no-loading-flag-reset-outside-finally`              | 4       | 3    |
+| `react-doctor/prefer-module-scope-static-value`                   | 4       | 4    |
+| `react-doctor/zod-v4-prefer-top-level-string-formats`             | 3       | 1    |
+| `react-doctor/async-parallel`                                     | 3       | 3    |
+| `react-doctor/effect-needs-cleanup`                               | 3       | 3    |
+| `react-doctor/no-hover-only-reveal`                               | 3       | 2    |
+| `react-doctor/no-unguarded-browser-global-in-render-or-hook-init` | 3       | 1    |
+| `react-doctor/no-unguarded-browser-global-at-module-scope`        | 3       | 1    |
+| `react-doctor/rerender-memo-with-default-value`                   | 2       | 2    |
+| `react-doctor/no-locale-format-in-render`                         | 2       | 2    |
+| `react-doctor/no-prop-callback-in-render`                         | 2       | 2    |
+| `react-doctor/js-cache-property-access`                           | 2       | 2    |
+| `react-doctor/rendering-hydration-no-flicker`                     | 2       | 2    |
+| `react-doctor/no-ungated-tailwind-animation`                      | 2       | 2    |
+| `react-doctor/no-redundant-display-class`                         | 1       | 1    |
+| `react-doctor/no-eager-new-in-use-state-initializer`              | 1       | 1    |
+| `react-doctor/no-enter-submit-without-ime-composition-guard`      | 1       | 1    |
+| `react-doctor/rendering-conditional-render`                       | 1       | 1    |
+| `react-doctor/no-layout-transition-inline`                        | 1       | 1    |
+| `react-doctor/no-set-state-after-await-in-effect`                 | 1       | 1    |
+| `react-doctor/no-async-event-handler-without-reentry-guard`       | 1       | 1    |
+| `react-doctor/no-derived-useState`                                | 1       | 1    |
+| `react-doctor/no-hydration-branch-on-browser-global`              | 1       | 1    |
+| `react-doctor/no-invisible-focus-control`                         | 1       | 1    |
+| `react-doctor/no-tailwind-layout-transition`                      | 1       | 1    |
+| `react-doctor/rerender-state-only-in-handlers`                    | 1       | 1    |
+| `react-doctor/no-chain-state-updates`                             | 1       | 1    |
+| `react-doctor/nextjs-no-side-effect-in-get-handler`               | 1       | 1    |
+| `react-doctor/prefer-dvh-over-vh`                                 | 1       | 1    |
+| `react-doctor/async-defer-await`                                  | 1       | 1    |
+| **合计 56 条**                                                    | **525** | —    |
 
 **下一批从哪儿切**：`js-combine-iterations`（108 / 79）与 `js-set-map-lookups`（58 / 41）是纯改写、
 判据无争议，先清；`no-giant-component`（53 / 52）、`no-cramped-container-padding`（41 / 30）、
@@ -1641,14 +1652,13 @@
 切法：**小件先清、结构规模类跟上、大件最后按文件啃**。每批的「已清」= 该规则模块里的行被删掉、
 对应文件的规则回到判决面；整条清完就删模块与 `fullRulesetStock` 里那一行，并把 4.2 表里的状态改掉。
 
-| 批 | 内容                                            | 处数 | 份数（按规则计 / 去重） | 备注                                                          |
-| -- | ----------------------------------------------- | ---- | ---- | -------------------------------------------------------------------- |
-| A  | 19 条 ≤26 处的小件                              | 160  | 109 / 105 | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 7 条 / 48 处（纯语法块），剩 12 条 / 112 处** |
-| B  | 6 条中等件（`no-shadow`、`max-depth` 等）        | 686  | 369 / 320 | 多为改名 / 拆函数，可一条规则一刀                                   |
-| C  | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等） | 1976 | 747 / 629 | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                |
-| D  | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644 | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单  |
+| 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 12 条 / 84 处（纯语法块 7 + 行为面 5），剩 7 条 / 76 处** |
+| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀                                                                                                      |
+| C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                                   |
+| D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                                     |
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
 「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，
 不因「全规则档」重启。
-
