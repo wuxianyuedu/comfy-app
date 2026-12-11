@@ -46,7 +46,7 @@ export function ShotAiReviewSection({ onOpenReview, shot }: ShotAiReviewSectionP
   return (
     <div className="flex flex-col gap-2">
       <div className="text-2xs flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground">AI 判定</span>
+        <span className="text-ink-muted">AI 判定</span>
         <span
           className={
             verdict === null ? "text-faint" : verdict.pass ? "text-success" : "text-destructive"
@@ -55,7 +55,7 @@ export function ShotAiReviewSection({ onOpenReview, shot }: ShotAiReviewSectionP
           {verdict === null ? "未评审" : verdict.pass ? "通过" : "未通过"}
         </span>
         {mean !== null && <span className="text-faint">均分 {displayValue(fixed(mean, 1))}</span>}
-        <span className="text-muted-foreground">人工裁决</span>
+        <span className="text-ink-muted">人工裁决</span>
         <span
           className={
             human === null ? "text-faint" : human.pass ? "text-success" : "text-destructive"

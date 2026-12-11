@@ -76,7 +76,7 @@ export function ShotStudioToolbar({
             selection={modelSelection}
           />
           <Button
-            className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto gap-1 rounded-lg px-3 py-1.5"
+            className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto gap-1 rounded-lg px-3 py-1.5"
             onClick={onOpenModelAdapters}
             size="xs"
             variant="ghost"
@@ -87,7 +87,7 @@ export function ShotStudioToolbar({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <span className="text-muted-foreground bg-subtle text-2xs rounded-full px-2.5 py-1 tabular-nums">
+          <span className="text-ink-muted bg-subtle text-2xs rounded-full px-2.5 py-1 tabular-nums">
             已成图 {doneCount}/{totalCount}
           </span>
           {busyCount > 0 && (
@@ -127,11 +127,11 @@ export function ShotStudioToolbar({
         {/* 不用 <label> 包住选择器：它内部会挂尺寸表配置弹窗，弹窗里的输入框
             会被 label 的点击行为抢焦点（弹窗开着、背后的下拉被一起触发）。 */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground shrink-0 whitespace-nowrap">尺寸</span>
+          <span className="text-ink-muted shrink-0 whitespace-nowrap">尺寸</span>
           <ShotSizePicker disabled={batchBusy} onChange={onShotSizeChange} value={shotSize} />
         </div>
         <SeedAdvancedField disabled={batchBusy} onChange={onSeedChange} value={seedInput} />
-        <p className="text-muted-foreground text-2xs ml-auto">
+        <p className="text-ink-soft text-2xs ml-auto">
           批量只补未出图镜头；先单镜试参数，确认后回上方批量。
         </p>
       </div>

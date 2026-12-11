@@ -614,7 +614,7 @@ export function ModelTestTree({
           ))}
         </div>
       ) : tree.length === 0 ? (
-        <p className="text-muted-foreground px-2 py-1.5 text-xs leading-relaxed">
+        <p className="text-ink-muted px-2 py-1.5 text-xs leading-relaxed">
           {entries.length > 0 && visibleEntries.length === 0
             ? "当前筛选把候选都藏起来了 —— 放宽「来源 / 用途」多选，或点全选。"
             : emptyTreeHint(view, query)}

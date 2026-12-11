@@ -72,7 +72,7 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="u-title text-sm">生视频质检</h4>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           通过 {queue.passed.length} · 返修 {queue.failed.length} · 没量到 {queue.unmeasured.length}
         </span>
       </div>
@@ -85,7 +85,7 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
             <li className="flex flex-wrap items-center gap-2 text-xs" key={item.shotId}>
               <Badge tone="danger">返修</Badge>
               <span className="font-mono">{item.shotId}</span>
-              <span className="text-muted-foreground">
+              <span className="text-ink-muted">
                 {item.codes.map((code) => CODE_LABEL[code]).join(" / ")}
               </span>
               {onRework !== undefined && (
@@ -117,10 +117,10 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
       {queue.failed.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           {/* 受控返修（ISSUE #5506）：不覆盖原产物；新任务 vs 原任务变体口径见 controlled-rework。 */}
-          <span className="text-muted-foreground">
+          <span className="text-ink-muted">
             返修动作 {REWORK_KINDS_FOR_QC.map((kind) => reworkKindLabel(kind)).join(" / ")}
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-ink-muted">
             {reworkFormLabel("variant")}不覆盖原产物；{reworkFormLabel("new-task")}生成新任务可追溯
           </span>
           {onReworkFailed !== undefined && (
@@ -131,14 +131,14 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
         </div>
       )}
       {queue.unmeasured.length > 0 && (
-        <p className="text-muted-foreground mt-2 text-xs">
+        <p className="text-ink-soft mt-2 text-xs">
           以下镜头缺质检读数（不按通过记账，也不阻断）：{queue.unmeasured.join("、")}。
         </p>
       )}
       {lipSyncNotices.length > 0 && (
         <ul
           aria-label="口型通道回落提示"
-          className="text-muted-foreground mt-2 flex flex-col gap-1 text-xs"
+          className="text-ink-muted mt-2 flex flex-col gap-1 text-xs"
         >
           {lipSyncNotices.map((shot) => (
             <li key={shot.id}>
@@ -148,7 +148,7 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
         </ul>
       )}
       {shots.length > 0 && failed.size === 0 && queue.unmeasured.length > 0 && (
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="text-ink-soft mt-1 text-xs">
           补齐人脸 / 闪烁 / 畸变等评测读数后，达标项才会计入通过。
         </p>
       )}

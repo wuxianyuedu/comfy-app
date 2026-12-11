@@ -67,12 +67,12 @@ export function ShotCard({
     <div className="border-border bg-surface rounded-xl border p-4">
       <div className="mb-2 flex items-center gap-2">
         <IndexDot index={shot.index} />
-        <TruncatedText className="text-muted-foreground truncate text-xs">
+        <TruncatedText className="text-ink-muted truncate text-xs">
           {shot.sceneHeading}
         </TruncatedText>
         <ClipBadge status={clipStatus} />
         {clipStatus === "running" && (
-          <span className="text-muted-foreground text-3xs">
+          <span className="text-ink-muted text-3xs">
             {progress > 0 ? `${Math.round(progress)}%` : "排队中…"}
           </span>
         )}
@@ -101,7 +101,7 @@ export function ShotCard({
               src={shot.imageUrl}
             />
           ) : (
-            <div className="text-muted-foreground grid h-full place-items-center">
+            <div className="text-ink-muted grid h-full place-items-center">
               <Icon name="image" size={16} />
             </div>
           )}
@@ -112,7 +112,7 @@ export function ShotCard({
           </TruncatedText>
           <div className="mt-1.5 flex items-center gap-2">
             <FieldLabel className="text-2xs flex items-center gap-1">
-              <span className="text-muted-foreground">时长(s)</span>
+              <span className="text-ink-muted">时长(s)</span>
               <Input
                 className="border-border bg-bg text-ink focus-visible:border-primary text-2xs h-auto w-14 rounded-md px-2 py-0.5"
                 max={20}
@@ -127,7 +127,7 @@ export function ShotCard({
               />
             </FieldLabel>
             <FieldLabel className="text-2xs flex items-center gap-1">
-              <span className="text-muted-foreground">运动</span>
+              <span className="text-ink-muted">运动</span>
               <SelectMenu
                 className="bg-subtle! border-border! text-2xs"
                 labels={MOTION_LABELS}
@@ -162,7 +162,7 @@ export function ShotCard({
           /* 只对本机任务可取消：API 直连的 remoteTaskId 是另一套体系，没有
              可取消的本机任务 id。 */
           <Button
-            className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto shrink-0 rounded-lg px-3 py-1.5"
+            className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto shrink-0 rounded-lg px-3 py-1.5"
             onClick={onCancel}
             size="xs"
             variant="secondary"
@@ -183,7 +183,7 @@ export function ShotCard({
       )}
       {(shot.imageUrl === undefined || shot.imageUrl === "") &&
         (error === undefined || error === "") && (
-          <p className="text-muted-foreground text-2xs mt-2">
+          <p className="text-ink-soft text-2xs mt-2">
             该镜头暂无画面 — 将以文生视频方式生成;可回「镜头生图」阶段补图后自动变为图生视频。
           </p>
         )}

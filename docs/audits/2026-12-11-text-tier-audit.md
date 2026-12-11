@@ -45,21 +45,21 @@
 **48 屏全部归零**（#6459 `workflows` / #6537 `model-test`·`mode-contract` / #6541 `workshop`·`model-adapters` /
 #6549 长尾五屏）。
 
-### 2.1 余下存量的真分布（按目录，本批后 375 处）
+### 2.1 余下存量的真分布（按目录，第五批后 228 处）
 
-「屏」这一维收完之后，`src` 里还有 375 处，**大头不在屏上**：
+「屏」这一维收完之后，`src` 里还有 228 处，**大头不在屏上**：
 
-| 目录 | 处数 |
-| ---- | ---- |
-| `src/components/workshop` | 147 |
-| `src/app/(main)` | 128 |
-| `src/components/ui` | 52 |
-| `src/components/studio` | 44 |
-| `src/app/error.tsx` · `global-error.tsx` · `not-found.tsx` | 3 |
-| `src/components/data-location` | 1 |
+| 目录 | 处数 | 状态 |
+| ---- | ---- | ---- |
+| `src/components/workshop` | 0 | **#6555 已清**（147 处：正文提亮 25 / 辅助换名 122） |
+| `src/app/(main)` | 128 | 待排 |
+| `src/components/ui` | 52 | 待排 |
+| `src/components/studio` | 44 | 待排 |
+| `src/app/error.tsx` · `global-error.tsx` · `not-found.tsx` | 3 | 待排 |
+| `src/components/data-location` | 1 | 待排 |
 
-所以下一轮该按**目录**推进，不是按屏 —— 记在这里，免得下一轮又从「逐屏」重来。
-判断口径不变（正文提亮 / 辅助换名 / 装饰与播报位不动），只是推进单位换成目录。
+所以推进单位已经从「屏」换成了**目录**（#6555 是第一批），判断口径不变
+（正文提亮 / 辅助换名 / 装饰与播报位不动），只是不再按屏切。
 
 ## 3. 本批落地：`workflows` 屏
 

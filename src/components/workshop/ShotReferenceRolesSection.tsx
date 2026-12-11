@@ -41,7 +41,7 @@ export function ShotReferenceRolesSection({
   const roles = normalizeReferenceRoles(rawRoles, slots.length);
   if (slots.length === 0) {
     return (
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-soft text-2xs">
         还没有镜头级参考图；先在「参考图与职责」上传，再逐张指定职责。
       </p>
     );
@@ -55,7 +55,7 @@ export function ShotReferenceRolesSection({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-2xs leading-relaxed">
+      <p className="text-ink-soft text-2xs leading-relaxed">
         一张图只负责一件事；禁带项写明「不采用什么」，防素材污染。缺省按身份处理。
       </p>
       {slots.map((filename, index) => {
@@ -95,7 +95,7 @@ export function ShotReferenceRolesSection({
         );
       })}
       <div className="bg-subtle rounded-md p-2">
-        <p className="text-muted-foreground text-3xs mb-1">提示词注解预览</p>
+        <p className="text-ink-muted text-3xs mb-1">提示词注解预览</p>
         <p className="text-ink/80 text-3xs leading-relaxed wrap-break-word">
           {referenceRoleAnnotation(roles, true)}
         </p>

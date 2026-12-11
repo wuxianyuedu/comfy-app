@@ -572,7 +572,7 @@ export function VideoStudio({
           selection={modelSelection}
         />
         <Button
-          className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto gap-1 rounded-lg px-3 py-1.5"
+          className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto gap-1 rounded-lg px-3 py-1.5"
           onClick={onOpenModelAdapters}
           size="xs"
           variant="ghost"
@@ -581,7 +581,7 @@ export function VideoStudio({
           模型适配
         </Button>
         <FieldLabel className="flex items-center gap-2 text-xs">
-          <span className="text-muted-foreground">帧率</span>
+          <span className="text-ink-muted">帧率</span>
           <SelectMenu
             className="bg-subtle! border-border! text-xs"
             onChange={(v) => {
@@ -672,14 +672,14 @@ export function VideoStudio({
         shots={shots}
       />
       {shots.length > 0 && (
-        <p className="text-muted-foreground text-2xs">
+        <p className="text-ink-muted text-2xs">
           已完成 {doneCount}/{shots.length} 片段 —
           片段与首帧会自动进入「成片合成」时间线;可随时回来重跑单个镜头。
         </p>
       )}
       {shots.length > 0 && (
         <Button
-          className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
+          className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
           onClick={onPrevStage}
           size="xs"
           variant="secondary"
