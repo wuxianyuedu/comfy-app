@@ -178,11 +178,29 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * `repo-cnb-history:r`，PR 档拿不到，#3491；而日志走 `repo-cnb-trigger:r`，就是派发
    * 那一跳用的那枚）。归属链没认出这一笔时用它补位，认出来了就以归属链那份为准
    * （同一判据、同一个 `belongsToOtherRun`）。 */
-  /** @param {unknown} item 一条候选 commit-status @returns {{pr: string, sha: string, selfReported: boolean}} */
+  /**
+   * 认一条 status 对应的回调 build 是**谁**（ISSUE #6486）。
+   *
+   * 构建号只从 `target_url` 起头，而平台那份 status 项**不是总给它**（#6436 现场一条
+   * 都没有；#6480 那一跑靠 `onlyOneEnum` 兜的 `latestSn`）。旧写法在 `target_url`
+   * 缺席时直接返回空 —— 于是注入的 `identityOf` **一次都没被调用**，那条唯一不要
+   * 构建历史读权的自报身份路白放着，本跑那一笔终态被念成「认不出归属」、恒退 `2`
+   * （PR #6480 · `cnb-83-1k9g3eqtu` 现场）。
+   *
+   * 回落到 `onlyOneEnum` 的前提是「本跑 sha 只枚举出一笔」——那是同一条兜底
+   * （`latestSn` 也用它），多笔时「这条 status 是哪一笔」本来就无解，不猜。
+   *
+   * @param {unknown} item 一条候选 commit-status
+   * @returns {{pr: string, sha: string, selfReported: boolean}} 自报的身份；认不出时两枚空串
+   */
   const describedOf = (item) => {
-    const sn = snOfTargetUrl(field(item, "target_url"));
+    const linked = snOfTargetUrl(field(item, "target_url"));
+    const sn = linked === "" ? (onlyOneEnum?.[0] ?? "") : linked;
     /* `identityOf` 是注入面（调用方自己带缓存，别在这里每眼重读日志）；不给就不认，
-     * 退回原来的三层判据 —— 与「证据缺席不作恶」同一条。 */
+     * 退回原来的三层判据 —— 与「证据缺席不作恶」同一条。
+     * ⚠️ 这里**只借构建号、不借归属**：枚举出来的那一笔用它去问自报身份是安全的
+     * （那一环本来就按本跑预合并 sha 收窄过），而 `belongsToOtherRun` 那一步照旧
+     * 只看 `target_url` 认得出的那一笔 —— 别把「兜底读数」变成第二条入账路。 */
     if (sn === "" || !(evidence.identityOf instanceof Function)) {
       return { pr: "", sha: "", selfReported: false };
     }
@@ -298,7 +316,15 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
       return ownerOf("");
     }
     if (onlyOneEnum !== undefined && latestFromUrl === "") {
-      return onlyOneEnum[1];
+      const enrolled = onlyOneEnum[1];
+      /* 记录读回来了、可它**没有 sha 字段**（PR #6466 那一形）⇒ 这一项给不出对号
+       * 证据，而回调**自己的日志**里那句自报身份就有（ISSUE #6486 第二处：两者是同
+       * 一笔，别因为记录缺一格就把现成的读数扔掉）。`selfReported` 一起带上，人读面
+       * 据此不拿这枚 sha 做等号。 */
+      if (enrolled.sha === "" && selfDescribed.pr !== "") {
+        return selfDescribed;
+      }
+      return enrolled;
     }
     /* 归属表认出来了就以它为准（同一判据，`belongsToOtherRun` 已认下）；认不出来就
      * 退回回调**自己的日志**自报的身份（ISSUE #6452 / #6472）—— 那是唯一一条不要

@@ -123,9 +123,14 @@ export {
   unrecognizedTerminalLines,
   unverifiedLines,
 } from "./ci-ga-verdict-hints.mjs";
-export { identityMarkLines } from "./ci-ga-verdict-identity-hints.mjs";
-/* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在
- * `ci-ga-verdict-fold.mjs`：一份实现、多个出口（§12.18），既有 import 逐字不变。 */
+/* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
+ * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
+import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
+
+export { identityLine, identityMarkLines, missReasonOf };
+
+/* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在 `ci-ga-verdict-fold.mjs`：
+ * 一份实现、多个出口（§12.18），既有 import 逐字不变。 */
 import { onlyOthersRun, unverifiedStatus, verdictFromStatus } from "./ci-ga-verdict-fold.mjs";
 
 export {
@@ -328,11 +333,9 @@ export async function main(io = {}) {
   const deadline = now() + budgetMs;
   let lastState;
   let lastPresent;
-  /** 本跑那一笔「回调自报身份」这条证据的缺席形态（ISSUE #6476）；没问过时为空串。
-   *  交给 `finishHints()` 折进话术 —— 收工念哪几句的装配在 `ci-ga-verdict-verdict.mjs`。 */
-  let lastIdentityMark = "";
-  /** 已经念过的「不入账」读数（同一笔每 10s 念一次会淹掉日志）。 */
-  const seenOthers = new Set();
+  /* 回调自报身份那条路的读数（#6476 / #6487）：走到哪一步 + 实际读到的正文，只喂话术。 */
+  let lastIdentity = { identityMark: "", identityText: "" };
+  const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
   /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
@@ -366,82 +369,69 @@ export async function main(io = {}) {
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
    *
    * @param {string} sn 回调 build 的构建号
-   * @returns {{identity: {pr: string, sha: string}, mark: string}} 身份 + 缺席形态
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 身份 + 缺席形态 +
+   *   那一格**实际读到的日志正文**（ISSUE #6487：认不出时靠它分「真没有那一行」与
+   *   「有、只是判据没认下」；只喂话术）
    */
   const identityReadingOf = (sn) => {
     const cached = selfReported.get(sn);
-    /** 这一眼读成了什么（认出来的那份与没认出来的那份都要能交回调用方）。 */
-    let latest = cached;
-    /* 认出来了才认缓存（ISSUE #6493）：没认出来的那一份可能只是「那一刻平台上还没有」，
+    /* 什么才落缓存，一条判据两半：**认出来了的**才认缓存（ISSUE #6493），而**骨架**
+     * `(no-content)` 不落（ISSUE #6490 第三处）—— 它只是「那一笔还在跑 / 日志还没落全」
+     * 的暂时形态，下一眼同一格就会变成能读的那一份；缓存一个「当时为空」的读数等于把
+     * 这一跑唯一一条走得通的归属证据永久判死。
+     *
+     * 更前的成因（ISSUE #6493 现场）：没认出来的那一份可能只是「那一刻平台上还没有」，
      * 轮询下一眼要重新问一次 —— 认不出仍是 `2`，这里改的只是「要不要再读一眼」。 */
-    if (cached === undefined || cached.identity.pr === "" || cached.identity.sha === "") {
-      /* 那一格到底是「读不到」还是「读到了但没那一行」—— 两者在旧读数上同形，现场为
-       * 这个多烧了两跑（ISSUE #6479）。`shape` 是那一跳的**读数**，只念、不判。 */
+    if (
+      cached === undefined ||
+      cached.identity.pr === "" ||
+      cached.identity.sha === "" ||
+      cached.mark === IDENTITY_NO_CONTENT
+    ) {
+      /* `shape` 是那一跳的读数（哪一格 / 读没读到 / 几行），只念、不判（ISSUE #6479）。 */
       let shape = "";
       const reading =
         ownersRun === null
-          ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT }
+          ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" }
           : identityReadingOfCallbackLog(ownersRun, repo, sn, {
+              /* 「读的是哪一格」按**平台答回来的格 id** 念（ISSUE #6488）：旧读数念的是
+               * 「第一格 / 第二格」，而现场（PR #6484 · `cnb-p79-1k9gb2o1o`）那一格回的
+               * 是 `prepare` 的日志、真正的判定格叫别的名字 —— 话术自己都说不出这一点，
+               * 读的人只能去猜「第一格是哪个」。 */
               probe: (one) => {
-                shape = `第 ${one.second ? "二" : "一"}格（${one.stage}）· ${
-                  one.ok ? `${one.lines} 行` : "没读到 content"
-                }`;
+                shape = `${one.stageId || "(未标)"} · ${one.ok ? `${one.lines} 行` : "没读到 content"}`;
               },
             });
-      latest = reading;
-      /* 认出来的才落缓存（ISSUE #6493）：没认出来的那一份下一眼要重读，不落。 */
-      if (reading.identity.pr !== "" && reading.identity.sha !== "") {
+      /* 判据与上面 `if` 的入口同一份（认出来才落；骨架不落 —— ISSUE #6493 / #6490）。 */
+      if (
+        reading.identity.pr !== "" &&
+        reading.identity.sha !== "" &&
+        reading.mark !== IDENTITY_NO_CONTENT
+      ) {
         selfReported.set(sn, reading);
       }
-      /* 这一条是**读数**，不是判据（ISSUE #6479）：自报身份那条路是 403 下唯一走得通的
-       * 归属证据，它读成什么样必须落得下痕迹 —— 否则「这一跑也没认出这一笔」和「压根没
-       * 去读它」在日志上长得一模一样（现场就为这个多烧了两跑）。`--json` 那一档不进。 */
+      /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
+       * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」；
+       * `(no-line)` 而正文在手时由 `identityLine` 转述那一行（ISSUE #6487）。 */
       if (!json) {
-        const { pr: hitPr, sha: hitSha } = reading.identity;
-        /* 两枚各自判（ISSUE #6487 · PR #6487 现场）：认法是 `sha=` 与 `pr=` 落在**同一行**
-         * 且两枚都非空才算认出（`selfReportedOf`），可这里那一行字念的是「那几格日志里
-         * 有没有这一行」—— 旧判据只在**两枚都空**时才说「没有」，只读到一枚时念出来的
-         * 是 `sha=(未标)` / `pr=(未标)` 这种半截读数，读者会以为读到了那一行、只是少了
-         * 一枚值。所以「没有那一行」与「有那一行但少一枚」要分开念。 */
-        const read =
-          hitPr === "" && hitSha === ""
-            ? "没认出来（那几格日志里没有 `callback sha=… pr=…` 这一行）"
-            : hitPr === "" || hitSha === ""
-              ? `只读到半截（sha=${hitSha.slice(0, 8) || "(未标)"} · pr=${hitPr || "(未标)"}）`
-              : `pr=${hitPr} · sha=${hitSha.slice(0, 8)}`;
-        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${read}${shape === "" ? "" : ` · ${shape}`}`);
+        const { identity, mark } = reading;
+        log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
       }
+      return reading;
     }
-    return latest === undefined
-      ? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT }
-      : latest;
+    /* 缓存命中 ⇒ 交回那一份；一次都没读过 ⇒ 与「没问过」同形（`text` 是契约必填那枚，
+     * ISSUE #6487：缺了它调用方分不开「有正文但没那一行」与「压根没读到」）。 */
+    return cached ?? { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "" };
   };
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
+   * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
    *
    * @param {string} sn 回调 build 的构建号
    * @returns {{pr: string, sha: string}} 自报的身份（认不出时为空串）
    */
-  const identityOf = (sn) => {
-    /* 注入面优先（用例给假身份就不碰平台）：与 `io.run` 同一条「证据缺席不作恶」的
-     * 口径 —— 但这一枚是**只读**的身份读数，替身不会伪造判决，只替我们把现场那一形
-     * 摆出来（PR #6466：三环全 403，身份只能从回调日志里读）。 */
-    if (io.identityOf instanceof Function) {
-      return io.identityOf(sn);
-    }
-    return identityReadingOf(sn).identity;
-  };
-  /**
-   * 这枚「唯一的出路」这一跑走到了哪一步（ISSUE #6476）：`(read) / denied /
-   * no-content / no-line / no-input / broken`，口径与 `DENIED_MARK` / `ABSENT_MARK`
-   * 同一族 —— 读数、不改任何判决。现场（PR #6466 · `cnb-qfp-1k9g0vhg2`）那一格一边把
-   * 「认回调自报的身份」印成可走的出路，一边又说不出它为什么没走通。
-   *
-   * @param {string} sn 回调 build 的构建号
-   * @returns {string} 缺席形态（`ci-ga-verdict-owner.mjs` 的那六枚之一）
-   */
-  const identityMarkOf = (sn) => identityReadingOf(sn).mark;
-
+  const identityOf = (sn) =>
+    io.identityOf instanceof Function ? io.identityOf(sn) : identityReadingOf(sn).identity;
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -540,6 +530,12 @@ export async function main(io = {}) {
         }
       }
     }
+    /* 枚举出来的那一笔也进这张表（ISSUE #6491）：`target_url` 缺席时它就是这条 status 的
+     * 构建号，而 `unknownSns` 只收这张表的键。多笔时无解，与 `onlyOneEnum` 同一条前提。 */
+    const one = attribution.byRunSha.size === 1 ? attribution.byRunSha.entries().next() : null;
+    if (unknownSns.length === 0 && one?.done === false) {
+      ownerShaOf.set(one.value[0], one.value[1]);
+    }
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
      * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
@@ -556,10 +552,11 @@ export async function main(io = {}) {
     });
     lastPresent = status.present;
     lastState = status.state;
-    /* 「回调自报身份」那条路这一跑走到哪一步（ISSUE #6476）：只在本跑那一笔认出了
-     * 构建号时才问（问的是它自己的日志）。这一枚只喂话术 —— 认不出仍是 `2`。 */
+    /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
+     * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
     if (status.sn !== "") {
-      lastIdentityMark = identityMarkOf(status.sn);
+      const { mark = "", text = "" } = identityReadingOf(status.sn);
+      lastIdentity = { identityMark: mark, identityText: text };
     }
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
      * 它们是「平台上另有一笔旧判决」，折成红没有任何依据 —— 不入账，也不静默吞掉。 */
@@ -631,7 +628,7 @@ export async function main(io = {}) {
      * **"还没写上去"**，不是"永远读不到"—— 拿它替 GA 抢答正是 #6452 记过的那个错。
      * 所以只在自报身份这条路**也**认不出时才收工（`IDENTITY_NO_LINE` 那一档：读到了、
      * 里面确实没有那一行，再等也等不到）。退码一个字不改。 */
-    const identityStillPossible = lastIdentityMark === IDENTITY_NO_CONTENT;
+    const identityStillPossible = lastIdentity.identityMark === IDENTITY_NO_CONTENT;
     const terminalUnreachable =
       status.present &&
       status.terminal === true &&
@@ -718,7 +715,7 @@ export async function main(io = {}) {
             ownerIdentifiedBySelfReport,
             notVerifiable,
             otherRun,
-            identityMark: lastIdentityMark,
+            ...lastIdentity,
           })) {
             log(hint);
           }

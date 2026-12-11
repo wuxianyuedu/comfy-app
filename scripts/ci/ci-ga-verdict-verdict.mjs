@@ -67,7 +67,7 @@ export function finishLine({ status, codeWithOwner, waited, prefix }) {
  * @param {{status: any, mergeSha: string, notOurs: boolean, ownerShaMissing: boolean,
  *   terminalUnknown: boolean, terminalUnreachable: boolean,
  *   ownerIdentifiedBySelfReport: boolean, notVerifiable: boolean,
- *   identityMark?: string, otherRun?: boolean}} io 读数与已折好的布尔
+ *   identityMark?: string, identityText?: string, otherRun?: boolean}} io 读数与已折好的布尔
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
  */
 export function finishHints(io) {
@@ -79,7 +79,7 @@ export function finishHints(io) {
   /* 「回调自报身份」那条出路这一跑走到了哪一步（ISSUE #6476）：上面那几档都会把
    * 「认回调自报的身份」印成可走的路，可它自己这一跑走没走通一个字都没念 ——
    * 三种成因（读权 403 / 应答没日志正文 / 日志里没那一行）的下一步完全不同。 */
-  const why = { identity: io.identityMark ?? "" };
+  const why = { identity: io.identityMark ?? "", identityText: io.identityText ?? "" };
   /** @type {string[]} */
   const out = [];
   if (notOurs) {

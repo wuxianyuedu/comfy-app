@@ -154,7 +154,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
     "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
     "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
     "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
-    ...identityMarkLines(why.identity),
+    ...identityMarkLines(why.identity, why.identityText ?? ""),
   ];
 }
 
@@ -240,7 +240,7 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
     "  本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了（ISSUE #6477）。",
     /* ①这条路**这一跑**走到了哪一步（ISSUE #6476）：上面那句「也没认出这一笔」只说结论，
      * 成因有四种、下一步各不相同（换证据 / 换通路 / 看一眼执行者），逐条念。 */
-    ...identityMarkLines(why.identity),
+    ...identityMarkLines(why.identity, why.identityText ?? ""),
   ];
 }
 
@@ -299,7 +299,7 @@ export function absentLines(status, mergeSha, why = /** @type {Why} */ ({})) {
     "  装好之前退码仍是 2（fail-closed 拦合）；预算走不走满看本笔状态（ISSUE #6477）：",
     "  本笔已报终态 ⇒ 一眼收工（等下去的唯一指望是归属读数，而它与执行者同居一条链），",
     "  未终态 ⇒ 照旧等满（执行者缺席不是「本跑的回调不会来」）。",
-    ...identityMarkLines(why.identity),
+    ...identityMarkLines(why.identity, why.identityText ?? ""),
   ];
 }
 
