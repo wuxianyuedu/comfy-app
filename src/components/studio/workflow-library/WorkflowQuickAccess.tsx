@@ -10,7 +10,6 @@ import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
 import { StatusDot } from "~/components/ui/status-dot";
-import { normalizeNeedle } from "~/lib/list-filter";
 import type { PendingRow, WorkflowRow } from "./workflow-library-config";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { WorkflowListItem } from "./WorkflowListItem";
@@ -28,7 +27,6 @@ type RowHandlers = {
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
   pinned: Record<string, true>;
-  sameNameCounts: Map<string, number>;
   selectedId?: string | null;
   selectionMode?: boolean;
   toggleFavorite: (id: string) => void;
@@ -101,7 +99,6 @@ export function WorkflowRowSection({
             handlers.togglePin(row.id);
           }}
           pinned={!!handlers.pinned[row.id]}
-          sameNameCount={handlers.sameNameCounts.get(normalizeNeedle(row.name)) ?? 1}
           selected={handlers.selectedId === row.id}
           selectionMode={handlers.selectionMode ?? false}
           tabIndex={-1}

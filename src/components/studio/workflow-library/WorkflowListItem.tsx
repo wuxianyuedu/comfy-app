@@ -25,7 +25,6 @@ export function WorkflowListItem({
   workflow,
   selected,
   onClick,
-  sameNameCount,
   tabIndex = -1,
   level = 1,
   favorite = false,
@@ -48,7 +47,6 @@ export function WorkflowListItem({
   onToggleFavorite?: () => void;
   onTogglePin?: () => void;
   pinned?: boolean;
-  sameNameCount: number;
   selected: boolean;
   selectionMode?: boolean;
   tabIndex?: number;
@@ -62,7 +60,6 @@ export function WorkflowListItem({
     paramMap: workflow.paramMap ?? null,
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
-  const disambiguate = sameNameCount > 1;
   /* 分组标题已经说过的维度，行内不再重复（#6467）：
    * - 按来源：一级=来源、二级=用途，两枚都已在标题里 → 都不显；
    * - 按用途：一级=用途 → 类型徽标不显，来源徽标仍有信息量 → 留；
@@ -161,11 +158,6 @@ export function WorkflowListItem({
               {workflow.name}
             </span>
           </Hint>
-          {disambiguate && (
-            <Hint label={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}>
-              <ListBadge tone="warning">同名 {sameNameCount}</ListBadge>
-            </Hint>
-          )}
           {workflow.taskType && !hideTaskTypeChip && (
             <span className="shrink-0">
               <TaskTypeChip taskType={workflow.taskType} />
