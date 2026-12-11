@@ -94,7 +94,6 @@ import { stock as maxDepth } from "./oxlint-full-ruleset-stock/max-depth.mjs";
 import { stock as promiseFunctionAsync } from "./oxlint-full-ruleset-stock/promise-function-async.mjs";
 import { stock as noDynamicDelete } from "./oxlint-full-ruleset-stock/no-dynamic-delete.mjs";
 import { stock as useUnknownInCatchCallbackVariable } from "./oxlint-full-ruleset-stock/use-unknown-in-catch-callback-variable.mjs";
-import { stock as noProcessExit } from "./oxlint-full-ruleset-stock/no-process-exit.mjs";
 import { stock as ruleSuppression } from "./oxlint-full-ruleset-stock/rule-suppression.mjs";
 import { stock as maxClassesPerFile } from "./oxlint-full-ruleset-stock/max-classes-per-file.mjs";
 
@@ -200,7 +199,6 @@ export const fullRulesetStock = [
     rule: "typescript/use-unknown-in-catch-callback-variable",
     files: useUnknownInCatchCallbackVariable,
   },
-  { rule: "unicorn/no-process-exit", files: noProcessExit },
   { rule: "react/rule-suppression", files: ruleSuppression },
   { rule: "max-classes-per-file", files: maxClassesPerFile },
 ];

@@ -433,7 +433,7 @@ function report() {
   console.error("");
   console.error("  规范：docs/standards/launch-and-build.md §1.1（推导算法是跨语言约定，");
   console.error("        四侧实现必须逐字节一致，任一侧改动须四处同步）");
-  process.exit(1);
+  return 1;
 }
 
 /* 只在**被直接执行**时跑检查 —— 被 import 时只暴露判据分类那两个纯函数给用例
@@ -442,7 +442,8 @@ function report() {
 if (require.main === module) {
   main().catch((error) => {
     console.error(`[app-port-vectors] 检查脚本异常：${error?.message}`);
-    process.exit(1);
+    // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+    process.exitCode = 1;
   });
 }
 

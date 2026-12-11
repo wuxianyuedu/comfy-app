@@ -1462,13 +1462,15 @@ describe("工具链自证：装完必须复验（ISSUE #1961）", () => {
  * 实测：复验指到空落点时它打了「报了成功，但那一件二进制不在盘上」并 `return 1`，退出码仍是 0 —— 那段话是给人看的，判据读的是退出码；这两步存在的意义就是「缺件时红」，而它们从来红不了。
  */
 describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
-  it("守卫把 `main()` 的返回值交给 `process.exit()`", () => {
+  it("守卫把 `main()` 的返回值交给 `process.exitCode`", () => {
     const src = readFileSync(path.join(ROOT, "scripts", "ci/ci-toolchain-selfcheck.mjs"), "utf8");
-    /* 按源码形状钉：末尾那一段里必须有 `process.exit(main())`。
+    /* 按源码形状钉：末尾那一段里必须有 `process.exitCode = main()`（或历史的
+     * `process.exit(main())` —— 两者都把返回值交给进程，后者只是会截断未 flush 的
+     * stdout，`unicorn/no-process-exit` 清账时统一改成前者）。
      * 裸 `main();` 正是被吞码的形态 —— 它的表现是「打了未通过、退出码 0」。 */
     const guard = src.slice(src.indexOf("import.meta.filename"));
     expect(
-      /process\.exit\(\s*main\(\)\s*\)/.test(guard),
+      /process\.exitCode\s*=\s*main\(\)|process\.exit\(\s*main\(\)\s*\)/.test(guard),
       "守卫又写成裸 `main();` 了 —— `--python-only` / `--playwright-only` 的 `return 1` 会被吞掉，进程恒退 0",
     ).toBe(true);
   });
@@ -1477,7 +1479,7 @@ describe("工具链自证：退出码必须转出去（ISSUE #1961）", () => {
     /* 真起子进程跑一次（不 import）：退出码只在**进程**那一层看得见。用「落点指空目录」造出
      * 「install 报成功、二进制不在盘上」那一态。`ci-toolchain-browser.mjs` 里的可选自取 /
      * 下载 / 装 / 复验都换成不触网的最短路径；`ci-toolchain-selfcheck.mjs` 的守卫
-     *（`process.exit(main())`）走**真实现**。 */
+     *（`process.exitCode = main()`）走**真实现**。 */
     const empty = mkdtempSync(path.join(tmpdir(), "pw-empty-"));
     const browserProbe = path.join(ROOT, "scripts", "ci/ci-toolchain-browser.mjs");
     const probe = path.join(ROOT, "scripts", "ci", ".tmp-exitcode-probe.mjs");

@@ -14,5 +14,7 @@ async function main() {
 
 main().catch((error) => {
   console.error("[workshop-mcp-stdio] 启动失败:", error);
-  process.exit(1);
+  /* `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stderr。
+   * 起不来的 stdio 服务没有活着的 transport，事件循环自然排空即退。 */
+  process.exitCode = 1;
 });
