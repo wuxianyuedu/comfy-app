@@ -50,9 +50,14 @@ export const MAX_RERUNS = 2;
 /**
  * 这一眼读数里「这一笔还在不在动」的签名。
  *
- * 只取三枚**平台给的原始字段**：`sn`（读的是哪一笔）、`状态` / `State`（平台把 state 写进
- * 中文名或英文名都有）、`updateTime`（最后一笔写入的时刻）。三者全不动才是「没在推进」；
- * 任一变动（含换了 sn）⇒ 归零重数。
+ * 只取**平台真的答得出来**的那几枚：`sn`（读的是哪一笔）、`state`（流水线级 `status`）、
+ * `stageCn`（逐格 `id=status` 串 —— 从「一格都没起」到「哪一格在跑 / 哪一格挂了」每一次
+ * 都在变）。
+ *
+ * ⚠️ **`updateTime` 那一枚在应答里不存在**（#6506 现场复核：`pipelinesStatus[]` 只有
+ * `id` / `name` / `status` / `duration` / `stages` / `labels` / `ip`）。第一版拿它当
+ * 「最后写入时刻」，本机与线上都恒读不到 ⇒ 签名恒空 ⇒ 判据一次都不会触发。它留着只为
+ * 形状兼容，恒空串；真正的「在不在动」由上面那两枚承担。
  *
  * @param {{sn?: unknown, state?: unknown, stateCn?: unknown, updateTime?: unknown}} reading 那一笔的读数
  * @returns {string} 签名（空串表示这一眼没有读数可判）

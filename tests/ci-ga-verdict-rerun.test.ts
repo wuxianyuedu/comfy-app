@@ -90,39 +90,54 @@ describe("rerunContextOf / rerunLine：送的是「再跑一次」，不是判�
   });
 });
 
-describe("callbackBuildClockOf：那一笔自己的状态与最后写入时刻", () => {
+describe("callbackBuildClockOf：那一笔自己的状态与进度", () => {
   const runner = (payload: unknown) => () => ({
     error: null,
     status: 0,
     stderr: "",
     stdout: JSON.stringify(payload),
   });
+  /* 应答形状照平台**真的**那份（#6506 现场复核）：`pipelinesStatus[]` 里没有
+   * `updateTime`，逐格 `stages[]` 才是「走到哪一步」的证据。 */
+  const build = (status: string, stages: Array<{ id: string; status: string }>) => ({
+    data: { pipelinesStatus: { "p-001": { stages, status } } },
+  });
 
-  it("读得到 ⇒ 状态 / 更新时间原样交出；Running 算「在跑」", () => {
+  it("读得到 ⇒ 流水线级状态 + 逐格状态串；Running 算「在跑」", () => {
     const clock = callbackBuildClockOf(
-      runner({
-        data: {
-          pipelinesStatus: {
-            "p-001": { state: "Running", status: "Running", updateTime: "2026-12-11T10:58:53Z" },
-          },
-        },
-      }),
+      runner(build("running", [{ id: "stage-0", status: "running" }])),
       "moon-read/x",
       "cnb-1",
     );
     expect(clock.running).toBe(true);
-    expect(clock.updateTime).toBe("2026-12-11T10:58:53Z");
+    expect(clock.stateCn).toBe("running");
+    expect(clock.stageCn).toBe("stage-0=running");
   });
 
-  it("Pending / Failed 都**不算**在跑（现场那一形）", () => {
+  it("终态那一形（现场）⇒ 不算在跑，而逐格串把「哪一格挂了」念出来", () => {
     const clock = callbackBuildClockOf(
-      runner({ data: { pipelinesStatus: { "p-001": { state: "Failed", status: "Pending" } } } }),
+      runner(
+        build("error", [
+          { id: "prepare", status: "success" },
+          { id: "stage-0", status: "error" },
+        ]),
+      ),
       "moon-read/x",
       "cnb-1",
     );
     expect(clock.running).toBe(false);
-    expect(clock.stateCn).toBe("Failed");
-    expect(clock.stageCn).toBe("Pending");
+    expect(clock.stageCn).toBe("prepare=success stage-0=error");
+  });
+
+  it("`updateTime` 恒空 —— 那一枚在应答里根本不存在", () => {
+    const clock = callbackBuildClockOf(
+      runner(build("error", [{ id: "stage-0", status: "error" }])),
+      "moon-read/x",
+      "cnb-1",
+    );
+    expect(clock.updateTime).toBe("");
+    /* 但签名照样成立（它由状态与逐格串撑起来）。 */
+    expect(stallSignatureOf({ sn: "cnb-1", state: "error", ...clock })).not.toBe("");
   });
 
   it("读不到（403 / 执行者缺席）⇒ 四枚空串，调用方据此不计数", () => {

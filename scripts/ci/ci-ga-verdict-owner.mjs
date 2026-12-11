@@ -580,23 +580,31 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
 }
 
 /**
- * 那一笔回调 build 自己的**状态与最后写入时刻**（ISSUE #6506）。
+ * 那一笔回调 build 自己的**状态与进度**（ISSUE #6506）。
  *
  * 治的是「回读格盯着一笔再也不会动的回调 build 走满 70m 预算」：现场（PR #6499 ·
- * 回调 `cnb-kfc-1k9i2k1qh`）`Pending` 12 次之后转 `State=Failed`，`updateTime` 96s 里
- * 13 眼一个字都没变，而回读格每一眼念的都是「排队/启动中」。
+ * 回调 `cnb-kfc-1k9i2k1qh`）`Pending` 12 次之后转 `State=Failed`，回读格每一眼念的
+ * 都是「排队/启动中」—— 而那一笔再等也不会写新日志。
  *
- * 取的是 `get-build-status` 里那一笔的 `status` / `state` / `updateTime` 原值 ——
- * **只念、不判**：要不要据此重送由调用方按「签名连续不动」判（`ci-ga-verdict-rerun.mjs`）。
- * 读不到（构建历史读权 403、平台没答、执行者缺席）⇒ 四枚空串，调用方据此**不计数**
- * —— 「没读到」不许被当成「没在动」（那会把它变成一条自己重跑自己的放大器）。
+ * ⚠️ **`updateTime` 不在应答里**（#6506 现场复核）：`get-build-status` 的
+ * `pipelinesStatus[]` 只有 `id` / `name` / `status` / `duration` / `stages` / `labels` /
+ * `ip`，没有任何时间戳字段。第一版按 `updateTime` 判「没在动」，本机与线上都恒读不到
+ * ⇒ 签名恒空 ⇒ 判据一次都不会触发。现在的签名只用**平台真的答得出来**的那几枚：
+ *   · `status`（流水线级）：`pending` → `running` → 终态；
+ *   · 逐格 `id=status` 串：从「一格都没起」到「哪一格在跑 / 哪一格挂了」每一次都在变。
+ * 两者一起，就是这一笔「走到哪一步了」的全部读数。
+ *
+ * `running` 是「这一笔正在写日志」的正面证据（流水线级或任一格是 `running` / `start`）；
+ * 它只用来**别在它还在推进时重送** —— 慢不等于坏。
  *
  * @param {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} exec 平台执行者
  * @param {string} slug 仓库 slug
  * @param {string} sn 回调 build 的构建号
  * @returns {{running: boolean, stageCn: string, stateCn: string, updateTime: string}}
- *   `running` ⇒ 这一笔**正在写日志**的正面证据（平台词汇 `Running` / `运行中`）；
- *   其余三枚是原值（读不到时全空串）
+ *   `running` ⇒ 这一笔正在跑；`stateCn` 是流水线级状态；`stageCn` 是逐格状态串
+ *   （`prepare=success stage-0=error …`）；`updateTime` 该应答**没有**这个字段，
+ *   留着只为兼容既有调用面的形状，恒空串。读不到时四枚全空 —— 调用方据此**不计数**
+ *   （「没读到」不许被当成「没在动」，那会把它变成一条自己重跑自己的放大器）。
  */
 export function callbackBuildClockOf(exec, slug, sn) {
   /** @type {{running: boolean, stageCn: string, stateCn: string, updateTime: string}} */
@@ -611,15 +619,20 @@ export function callbackBuildClockOf(exec, slug, sn) {
     /* 取第一条流水线的读数（回调 build 只有一条；多笔时取顶端那一笔，与
      * `callbackStageId()` 遍历 `pipelinesStatus` 的口径一致）。 */
     const top = isRecord(pipelines) ? Object.values(pipelines).at(0) : undefined;
-    const stateCn = String(field(top, "state") ?? field(data, "state") ?? "").trim();
-    const stageCn = String(field(top, "status") ?? field(data, "status") ?? "").trim();
+    const stateCn = String(field(top, "status") ?? field(data, "status") ?? "").trim();
+    const stages = field(top, "stages");
+    const stageCn = Array.isArray(stages)
+      ? stages
+          .map((it) => `${String(field(it, "id") ?? "")}=${String(field(it, "status") ?? "")}`)
+          .join(" ")
+      : "";
     return {
-      /* 平台在 `status` / `state` 两列里用的词是 `Running` / `运行中`（现场
-       * `Pending` / `Failed` 那一族见单子正文）—— 两列任一命中都算「在跑」。 */
-      running: RUNNING_RE.test(stageCn) || RUNNING_RE.test(stateCn),
+      /* 一级在跑，或任一格在跑 / 刚起（`start`）都算 —— 这一笔还在写日志。 */
+      running: RUNNING_RE.test(stateCn) || /(?:^|=)(?:running|start)$/im.test(stageCn),
       stageCn,
       stateCn,
-      updateTime: String(field(top, "updateTime") ?? field(data, "updateTime") ?? "").trim(),
+      /* 该应答没有这个字段（见上），留着只为形状兼容。 */
+      updateTime: "",
     };
   } catch {
     /* 读不到不构成结论：四枚空串 ⇒ 调用方不计数（与 `ownerDenied` 那条安全边际同源）。 */

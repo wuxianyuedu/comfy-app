@@ -4398,7 +4398,7 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
       fetchImpl: (_url: string, _init: unknown) =>
         Promise.resolve({ json: () => Promise.resolve({ data: [row(0)] }), ok: true, status: 200 }),
       now: () => n++ * 1000,
-      /* `updateTime` 每眼都不一样 ⇒ 它还在写日志。 */
+      /* 逐格状态串每眼都在变（`stage-0` 从 `pending` 走到 `running`）⇒ 它还在推进。 */
       run: (_cmd: string, args: string[]) =>
         args.includes("get-build-status")
           ? {
@@ -4408,7 +4408,10 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
               stdout: JSON.stringify({
                 data: {
                   pipelinesStatus: {
-                    "p-001": { state: "Pending", status: "Pending", updateTime: `t-${n}` },
+                    "p-001": {
+                      stages: [{ id: "stage-0", status: n % 2 === 0 ? "pending" : "running" }],
+                      status: "pending",
+                    },
                   },
                 },
               }),
