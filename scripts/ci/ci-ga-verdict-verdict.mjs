@@ -309,6 +309,36 @@ export function finishHints(io) {
 }
 
 /**
+ * 「终态之后那一眼」付出了多少、读回了哪一档（ISSUE #6519）。
+ *
+ * 那一读是整跑唯一不要构建历史读权的归属证据的最后一次机会，而它**落了终态之后仍可能
+ * 读在正文写完之前**（PR #6513 · build `cnb-kf1-1k9hjp6fn` 现场：线上读骨架、隔几分钟
+ * 本机读同一格是 89 行）。所以这一读现在先等一拍再读，而「等了几毫秒 / 读回什么形态」
+ * 必须念出来 —— 不然下一次真红仍然分不开「等了但没追上」与「压根没等到」。
+ *
+ * 是**读数**：`codeWithOwner` 一个字不受它影响，认不出仍是 `2`（fail-closed 拦合）。
+ *
+ * @param {{finalLook?: {waitedMs: number, mark: string}, status: any}} io 这一读的读数与状态
+ * @returns {string[]} 逐行（空数组 = 这次收工没有这一读）
+ */
+export function finalLookLines({ finalLook, status }) {
+  /* 调用方没交这一份读数（`--json`、或这次收工根本没走到那一支）⇒ 一个字都不念：
+   * 「没读到正文」与「没走这条路」的差别在别的读数里已经说过了，这里再念一遍只会
+   * 把日志刷成噪音。**交了**就一定要念，哪怕等 0 毫秒 —— 那是预算余量不够这一档，
+   * 读者的下一动作与「等了 10s 仍读到骨架」完全不同。 */
+  if (!finalLook || finalLook.waitedMs < 0) {
+    return [];
+  }
+  const sn = typeof status?.sn === "string" ? status.sn : "";
+  const mark = finalLook.mark === "" ? "(未读)" : finalLook.mark;
+  const seconds = (finalLook.waitedMs / 1000).toFixed(1);
+  return [
+    `[ga-readout] 终态后那一读：等 ${seconds}s 再读 build ${sn || "(未标)"} ⇒ ${mark}` +
+      "（等的是平台把那一格正文写完；这一读只认身份，认不出仍是 fail-closed 拦合）",
+  ];
+}
+
+/**
  * 收工那一刻**念什么、退什么**（ISSUE #6491 从回读格搬来）。
  *
  * 这里是同一个收工口的四句话：终局那一行（`finishLine`）、为什么收工那几段
@@ -324,6 +354,7 @@ export function finishHints(io) {
  * @param {{json: boolean, status: any, mergeSha: string, pr: string, code: number,
  *   codeWithOwner: number, notOurs: boolean, waited: string, waitedWall: number,
  *   present: boolean | undefined, state: string | undefined, prefix: string,
+ *   finalLook?: {waitedMs: number, mark: string},
  *   log: (line: string) => void,
  *   emitNoFact: (io: {json: boolean, log: (line: string) => void,
  *     present: boolean | undefined, state: string | undefined, waitedMs: number}) => number,
@@ -348,6 +379,9 @@ export function finishAndExit(io) {
      * 那一档仍只吐一行机器读数，人读的话不掺进去。 */
     if (!json) {
       log(summary);
+      for (const line of finalLookLines(io)) {
+        log(line);
+      }
       for (const hint of finishHints({ ...io.hints, mergeSha, status, notOurs })) {
         log(hint);
       }
