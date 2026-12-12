@@ -665,12 +665,19 @@ export function readCallbackOwners({
    * 正是 #6572 在追的那件事，不在这里顺手判。 */
   if (prTokenLacksHistoryScope(env)) {
     absent = probeExecutorAbsent(exec);
-    log(
-      absent
-        ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
-        : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
-            "⇒ 本跑一次构建列表查询都不发，归属走构建记录与标题那两路（照旧入账，不改判决）",
-    );
+    /* 这条缺席**每轮都会走到**（归属链在轮询里，ISSUE #6609：线上 5m46s 那一跑念了约 30 遍）。
+     * 不新造去重机制 —— 直接借本格已有的输出面：`finish()` 要往 `deniedOut` 里置的那枚标记
+     * 第一轮就置进去了，之后每一轮看见它已在 ⇒ 闭嘴。判决面（`denied` / `asked`）照旧每轮一样，
+     * 与 `readout` 里 `seenOthers` 那枚是同一个道理（同一读数每 10s 一遍会淹掉日志）。 */
+    const said = deniedOut?.has(absent ? ABSENT_MARK : DENIED_MARK) ?? false;
+    if (!said) {
+      log(
+        absent
+          ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
+          : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
+              "⇒ 本跑一次构建列表查询都不发，归属走构建记录与标题那两路（照旧入账，不改判决）",
+      );
+    }
     if (!absent) {
       denied = true;
       for (const sn of stillWanted()) {

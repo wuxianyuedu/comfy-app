@@ -5056,6 +5056,33 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
     expect(lines.join("\n")).not.toContain("读不成");
   });
 
+  /* ISSUE #6606 把守卫提到环 3 之前，代价是这条缺席**每轮轮询**都会走到（线上 5m46s 那一跑
+   * 念了约 30 遍）。#6609 借本格已有的输出面去重：第一轮把标记置进 `deniedOut`，之后闭嘴。 */
+  it("同一 deniedOut 连调两轮（轮询形态）⇒ 那句缺席只念一次，判决面每轮一致", () => {
+    const deniedOut = new Set<string>();
+    const unanswered = new Set<string>();
+    const lines: string[] = [];
+    const oneRound = () =>
+      readCallbackOwners({
+        deniedOut,
+        env: PR_ENV,
+        log: (line) => lines.push(line),
+        mergeSha: SHA,
+        run: emptyRunner([]),
+        slug: "moon-read/comfy-app-t3",
+        sns: [buildSn(7)],
+        unanswered,
+      });
+    const first = oneRound();
+    const second = oneRound();
+    const said = lines.filter((line) => line.includes("一次构建列表查询都不发"));
+    expect(said).toHaveLength(1);
+    /* 去重只收散文，判决面一个字不许跟着变。 */
+    expect(second.size).toBe(first.size);
+    expect(deniedOut.has(DENIED_MARK)).toBe(true);
+    expect(unanswered.has(buildSn(7))).toBe(true);
+  });
+
   it("非 PR 档（本机 / GA）⇒ 列表查询照发，能力不被关掉", () => {
     const seen: string[][] = [];
     readCallbackOwners({
