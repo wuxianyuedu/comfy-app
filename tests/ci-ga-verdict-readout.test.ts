@@ -294,6 +294,60 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     }
   });
 
+  /* ISSUE #6617：旧话术在「本跑那一族一行 status 都没有」时也念
+   * 「回调 build 已建档…（排队/启动中）」—— 那是一件没发生过的事被写成现场读数。
+   * 实测那 5 分半全是 GA 判据本体（GA run 执行 138–308s；收尾 job 完成→回调建档 2–8s；
+   * 回调 p50 3.9s），「平台 runner 排队」是个被这句假话喂出来的结论。 */
+  it("未终态·一族都还没有 ⇒ 念「回调尚未派发」，不许说「已建档 / 排队」（ISSUE #6617）", async () => {
+    const lines: string[] = [];
+    let ticks = 0;
+    const code = await main({
+      argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({ data: [] }),
+      /* 注入假执行者（`cnb` 不在场）：这一格判的是**话术形态**，不该为它去起真 CLI ——
+       * 真起一次就是十几秒，而本档已有多条用例卡在 30s 挂钟上限附近（#6578 同一族）。 */
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      now: () => {
+        ticks += 1;
+        return ticks < 3 ? 0 : 60_000;
+      },
+      sleep: () => undefined,
+      log: collect(lines),
+    });
+    expect(code).toBe(2);
+    const waiting = lines.filter((line) => line.includes("未终态"));
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const line of waiting) {
+      expect(line).toContain("回调尚未派发");
+      expect(line).not.toContain("已建档");
+      expect(line).not.toContain("排队");
+    }
+  });
+
+  it("未终态·行在场而 state 为空 ⇒ 这一形才念「已建档」（ISSUE #6617）", async () => {
+    const lines: string[] = [];
+    let ticks = 0;
+    await main({
+      argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({ data: [{ context: CTX, state: "" }] }),
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      now: () => {
+        ticks += 1;
+        return ticks < 3 ? 0 : 60_000;
+      },
+      sleep: () => undefined,
+      log: collect(lines),
+    });
+    const waiting = lines.filter((line) => line.includes("未终态"));
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting[0]).toContain("回调 build 已建档");
+    expect(waiting[0]).not.toContain("回调尚未派发");
+    /* 「排队/启动中」那半句一并收掉：建档在案不等于拿到了起跑时刻。 */
+    expect(waiting[0]).not.toContain("排队");
+  });
+
   it("--json 给机器可读的一行结论", async () => {
     const lines: string[] = [];
     await main({
