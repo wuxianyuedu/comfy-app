@@ -18,6 +18,12 @@ const SEED_MODES: Array<{ hint: string; label: string; value: SeedMode }> = [
   { value: "random", label: "随机值", hint: "每次运行后随机化该值" },
 ];
 
+/** 四态 → 中文标签（标签的唯一出处，运行记录等只读展示也走这里，别再抄一份）。
+ *  未设定（本次没落 control_after_generate）→ 「未设定」。 */
+export function seedModeLabel(mode: SeedMode | undefined): string {
+  return SEED_MODES.find((item) => item.value === mode)?.label ?? "未设定";
+}
+
 /** 是不是 seed 类 widget 输入？（KSampler / 自定义节点的 seed 针脚）。 */
 
 export function isSeedLike(e: { label?: string; name: string }): boolean {
