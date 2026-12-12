@@ -9,13 +9,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isRecord } from "~/lib/is-record";
 
 const { createAppRuntimeLoggerMock, loggerSpies } = vi.hoisted(() => {
-  const loggerSpies = {
+  const spies = {
     error: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
   };
   return {
-    loggerSpies,
+    loggerSpies: spies,
     createAppRuntimeLoggerMock: vi.fn(() => loggerSpies),
   };
 });

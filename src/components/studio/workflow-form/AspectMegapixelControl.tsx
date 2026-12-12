@@ -288,8 +288,8 @@ export function AspectMegapixelControl({
         extra: (
           <MegapixelStepper
             disabled={disabled}
-            onChange={(megapixels) => {
-              apply(aspectValue, megapixels, currentMultiple);
+            onChange={(mp) => {
+              apply(aspectValue, mp, currentMultiple);
             }}
             value={currentMp}
           />

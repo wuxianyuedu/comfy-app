@@ -1611,6 +1611,23 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 
 余 **114 处 / 32 份**。同批确认 `no-shadow` 没有因为这次重构冒出新的（探针逐文件比对账）。
 
+**清账进度（2026-12-12，B 批第三块：`no-shadow` 50 处 / 33 份）**：只动 ≤500 行的文件（>500 行的
+一动就撞 R5「本次须净瘦 30 行」，那些归拆文件批）。三类形态：
+
+- **`setState` 函数式 updater 的回调参数与外层同名**（`prev => prev.map(prev => …)`）：
+  内层改 `item` / `shot`，语义逐字等价。
+- **`map` / `filter` / `find` 回调参数遮蔽同名集合或常量**（`list.map((list) =>`、
+  `presets.find((preset) =>`、`modelTagLib.filter((modelTagLib) =>`）：回调参数换成
+  `row` / `option` / `tag`，被遮蔽的那一侧保持原样。
+- **`vi.hoisted` 工厂里的局部名与外层解构同名**（`const { holders } = vi.hoisted(() => { const holders = … })`）：
+  工厂内改名、返回值键保持原名，导出面不变。
+
+顺带修一处**真缺陷**（不是改名）：`use-dev-server-liveness.ts` 的
+`isPreviousRunExit(record, probe.currentRunId)` 里的 `probe` 一直指**被遮蔽的局部 fetch 结果**
+（外层还有一个 `probe` 是探活 useCallback）—— 改名后这句话才第一次说清楚它读的是谁。
+
+余 **134 处 / 77 份**；其中 110 处在 >500 行文件里。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

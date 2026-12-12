@@ -127,10 +127,10 @@ describe("page-window —— 尾部窗口的增量追加", () => {
   });
 
   it("未满时返回新数组（调用处靠换引用触发渲染）", () => {
-    const items = [1, 2];
-    const out = tailWindowAppend(items, 3, 5);
-    expect(out).not.toBe(items);
-    expect(items).toEqual([1, 2]);
+    const input = [1, 2];
+    const out = tailWindowAppend(input, 3, 5);
+    expect(out).not.toBe(input);
+    expect(input).toEqual([1, 2]);
   });
 
   it("同一形态：与「先展开再取尾部窗口」逐字等价", () => {

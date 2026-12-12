@@ -49,7 +49,7 @@ export function FilmStudio() {
 
   const handleSelectShot = useCallback((id: string) => {
     setSelectedShotId(id);
-    setShots((prev) => prev.map((prev) => ({ ...prev, selected: prev.id === id })));
+    setShots((prev) => prev.map((shot) => ({ ...shot, selected: shot.id === id })));
   }, []);
 
   const handleAddShot = useCallback(() => {
@@ -61,7 +61,7 @@ export function FilmStudio() {
       mode: "img2video",
       status: "IDLE",
     };
-    setShots((prev) => [...prev.map((prev) => ({ ...prev, selected: false })), newShot]);
+    setShots((prev) => [...prev.map((shot) => ({ ...shot, selected: false })), newShot]);
     setSelectedShotId(newId);
   }, [shots.length]);
 

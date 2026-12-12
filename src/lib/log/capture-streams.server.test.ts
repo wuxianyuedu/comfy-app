@@ -40,9 +40,9 @@ async function freshInstall() {
   return mod;
 }
 
-function readCapture(path: string): string {
+function readCapture(file: string): string {
   try {
-    return fs.readFileSync(path, "utf8");
+    return fs.readFileSync(file, "utf8");
   } catch {
     return "";
   }

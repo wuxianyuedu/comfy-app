@@ -55,12 +55,12 @@ function requireState<T>(v: unknown, guard: (x: unknown) => x is T, label: strin
 }
 
 const { holders } = vi.hoisted(() => {
-  const holders: { dialogs: unknown; providers: unknown; usage: unknown } = {
+  const slot: { dialogs: unknown; providers: unknown; usage: unknown } = {
     dialogs: null,
     providers: null,
     usage: null,
   };
-  return { holders };
+  return { holders: slot };
 });
 
 vi.mock("../hooks/use-settings-providers", () => ({

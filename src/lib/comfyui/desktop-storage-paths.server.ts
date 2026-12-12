@@ -200,13 +200,13 @@ export async function resolveDesktopStoragePaths(
     normalizeDirKey(inputDir.path),
     normalizeDirKey(outputDir.path),
   ]);
-  const pushDir = (dir: StorageDirInfo, slot: StorageSlot): void => {
-    const key = normalizeDirKey(dir.path);
+  const pushDir = (storageDir: StorageDirInfo, slot: StorageSlot): void => {
+    const key = normalizeDirKey(storageDir.path);
     if (seen.has(key)) {
       return;
     }
     seen.add(key);
-    shared[slot].push(dir);
+    shared[slot].push(storageDir);
   };
   for (const entry of parsed.entries) {
     const expanded = expandEntry(entry, exists);
@@ -226,8 +226,8 @@ export async function resolveDesktopStoragePaths(
         pushDir({ path: base, exists: exists(base), source: entry.key }, slot);
         continue;
       }
-      for (const dir of dirs) {
-        pushDir(dir, slot);
+      for (const candidate of dirs) {
+        pushDir(candidate, slot);
       }
     }
   }
