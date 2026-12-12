@@ -272,4 +272,26 @@ describe("ModelTestRunHistory", () => {
     expect(screen.getByText("收起参数")).toBeTruthy();
     expect(screen.getByText("seed")).toBeTruthy();
   });
+
+  it("每行显示产物缩略图：图片给小方图、对话给色块、无产物给占位（#6597）", () => {
+    const imgRun: ModelTestRun = {
+      ...run("img", "A"),
+      kind: "image",
+      result: { kind: "image", url: "/generated/a.png" },
+    };
+    const chatRun: ModelTestRun = { ...run("chat", "B"), kind: "chat" };
+    const failedRun: ModelTestRun = { ...run("fail", "C", "failed"), kind: "image", result: null };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[imgRun, chatRun, failedRun]}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "运行结果缩略图" })).toBeTruthy();
+    expect(screen.getByText("回复")).toBeTruthy();
+    expect(screen.getByText("无产物")).toBeTruthy();
+  });
 });

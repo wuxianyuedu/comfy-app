@@ -12,6 +12,7 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { formatDurationMs } from "~/lib/time-format";
 import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
+import type { ModelTestRun } from "./model-test-runs";
 
 type MediaMeta = { durationMs: number | null; size: NaturalSize | null };
 
@@ -79,5 +80,31 @@ export const ModelTestMediaPreview = ({
         </div>
       )}
     </div>
+  );
+};
+
+/** 运行记录每行的产物缩略图（#6597）：图 / 视频给小方图，对话给文字色块，无产物给虚线占位。 */
+export const RunRowThumb = ({ run }: { run: ModelTestRun }) => {
+  if (run.result !== null && run.result.kind !== "chat") {
+    return (
+      <MediaThumbnail
+        alt="运行结果缩略图"
+        as={run.result.kind}
+        className="border-border bg-surface-2 size-12 shrink-0 rounded-md border object-cover"
+        src={run.result.url}
+      />
+    );
+  }
+  if (run.result !== null) {
+    return (
+      <span className="border-border bg-surface-2 text-ink-muted text-3xs flex size-12 shrink-0 items-center justify-center rounded-md border">
+        回复
+      </span>
+    );
+  }
+  return (
+    <span className="border-border text-ink-fainter text-3xs flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed">
+      无产物
+    </span>
   );
 };

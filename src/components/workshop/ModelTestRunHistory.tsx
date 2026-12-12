@@ -24,7 +24,7 @@ import { formatClock } from "~/lib/time-format";
 import { tailWindow } from "~/lib/page-window";
 import { clampText } from "~/lib/text-clamp";
 import { classifyModelTestError, type ModelTestRun } from "./model-test-runs";
-import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
+import { ModelTestMediaPreview, RunRowThumb } from "./ModelTestMediaPreview";
 import { MODEL_TEST_KIND_LABELS } from "./model-test-config";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 
@@ -293,6 +293,7 @@ export function ModelTestRunHistory({
                   toggle(run.id);
                 }}
               />
+              <RunRowThumb run={run} />
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-2xs font-semibold",
