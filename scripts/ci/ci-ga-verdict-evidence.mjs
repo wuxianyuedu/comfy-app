@@ -47,6 +47,9 @@ import { asArray } from "../ship/ship-build.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { cnbRecords } from "../platform/cnb-fields.mjs";
 import { probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
+/* 「这一跑的令牌恒读不到构建列表」的判据（ISSUE #6606）：PR 事件注入的 `CNB_TOKEN` 没有
+ * `repo-cnb-history:r`（#3491）且这一档没有开关（#3446）⇒ 取证那一族列表查询不必发出去。 */
+import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /* 判据住在 `ci-ga-verdict-executor.mjs`（本族三处共用一份，§12.18）；这里原样再导出，
  * 既有 import（用例 / 回读格）逐字不变。 */
@@ -128,12 +131,13 @@ const ABSENT = Symbol("cnb-absent");
  * @param {string} io.slug 仓库路径
  * @param {number} io.pr 本 PR 号
  * @param {(line: string) => void} [io.log] 读数通道（只念，不改结论）
+ * @param {Record<string, string | undefined>} [io.env] 进程环境（判 PR 档形态用；测试可注入）
  * @returns {{state: "dispatched" | "failed" | "unknown", shape: string, evidence: string,
  *   sn: string, note: string, absent?: boolean} | null} 三态读数（`null` = 没有执行者，
  *   不取证）；`unknown` 的 `note` 说清「为什么只能等下去」，`absent: true` 表示**执行者
  *   不在场**（`cnb` 起不来，ISSUE #6461）而不是「平台没答」
  */
-export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
+export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }) {
   if (run === null || !Number.isInteger(pr) || pr <= 0) {
     return null;
   }
@@ -147,6 +151,24 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {} }) {
     note,
     ...(absent ? { absent: true } : {}),
   });
+  /* PR 档恒无 `repo-cnb-history:r`（#3491 / #3446）⇒ 这一族列表查询一次都不发（ISSUE #6606）。
+   * 此前这里每跑发两跳：`collectCandidateSns` 的候选翻页 + `readListDenied()` 那一记
+   * 「是不是被读权挡回来」的再探。后者存在的唯一理由（#6477）是把「被读权挡回来」与
+   * 「平台没答 / 应答坏掉」分开 —— 而在 PR 档这个分野由**事件形状**直接给定，不必再花一次
+   * 请求去问同一件事。执行者不在场仍先判（#6461：装工具与换证据是两种下一步）。
+   * 三态与退码一个字不改：仍是 `unknown`，照旧按预算等结论。 */
+  if (prTokenLacksHistoryScope(env)) {
+    if (probeExecutorAbsent(exec)) {
+      return unknown(
+        "这一格没有 `cnb` CLI（执行者不在场，不是平台没答）⇒ 无法判断派发发生没发生",
+        true,
+      );
+    }
+    return unknown(
+      "这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
+        "⇒ 本跑不发构建列表查询，无法判断派发发生没发生",
+    );
+  }
   /** 候选：本 PR 的 `pull_request` 构建，新→旧。 */
   const candidates = collectCandidateSns({ run: exec, pr, slug });
   if (candidates === ABSENT) {
