@@ -186,7 +186,7 @@ import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repositor
 import type { LlmConfig } from "~/server/db/schema";
 import { llmRouter } from "~/server/api/routers/llm";
 import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/helpers/test-db";
-import { makeCtx } from "../../../../tests/helpers/trpc";
+import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(llmRouter);
 const tdb: TestDb = getTestDb();
@@ -205,13 +205,6 @@ const upsertedConfig = {
   maxTokens: 2048,
   updatedAt: new Date("2026-01-01T00:00:00.000Z"),
 } satisfies LlmConfig;
-
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  return promise.then(
-    () => "OK",
-    (error: { code?: string }) => error?.code ?? "UNKNOWN",
-  );
-}
 
 /** 「保存为预置」写盘那一层收到的入参形状（用例断言用；守卫而不是断言）。 */
 function isWrittenSeed(

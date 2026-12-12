@@ -40,7 +40,7 @@ export function ShotAnchorsSection({
   const setKey = (key: ContinuityAnchorKey, value: string) => {
     const next = { ...normalized };
     if (value.trim() === "") {
-      delete next[key];
+      Reflect.deleteProperty(next, key);
     } else {
       next[key] = value;
     }

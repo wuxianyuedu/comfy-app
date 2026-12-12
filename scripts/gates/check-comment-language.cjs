@@ -436,7 +436,9 @@ async function main() {
   process.exit(1);
 }
 
-main().catch((error) => {
-  console.error(`✗ 注释语言棘轮执行失败:${error?.message ?? error}`);
-  process.exit(1);
-});
+main().catch(
+  /** @param {unknown} error */ (error) => {
+    console.error(`✗ 注释语言棘轮执行失败:${error?.message ?? error}`);
+    process.exit(1);
+  },
+);

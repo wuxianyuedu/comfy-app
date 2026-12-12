@@ -463,11 +463,13 @@ const hb = setInterval(
 let claimHandle = null;
 if (runtimeMode) {
   claimHandle = setInterval(() => {
-    claimTickOnce().catch((error) => {
-      writeLine(
-        `claim-tick 异常（下轮重试）：${error instanceof Error ? error.message : String(error)}`,
-      );
-    });
+    claimTickOnce().catch(
+      /** @param {unknown} error */ (error) => {
+        writeLine(
+          `claim-tick 异常（下轮重试）：${error instanceof Error ? error.message : String(error)}`,
+        );
+      },
+    );
   }, CLAIM_TICK_MS);
 }
 
