@@ -262,6 +262,7 @@ describe("navigateTo 把壳的激活页带回主应用（ISSUE #4898）", () => 
     useShellTabs.setState({
       tabs: [{ id: MAIN_TAB_ID, label: "主应用", url: null, closable: false }],
       activeTabId: MAIN_TAB_ID,
+      comfyuiSlot: "main",
     });
   });
 
@@ -281,6 +282,54 @@ describe("navigateTo 把壳的激活页带回主应用（ISSUE #4898）", () => 
     expect(latest?.activeKey).toBe("history:");
     /* 只改视图页签而不动壳的激活页，表现就是「点了没反应」——内容仍停在 iframe 上
      *（与 `selectTab` 同一口径，#4898 现场侧栏导航点了没反应的根因之一）。 */
+    expect(useShellTabs.getState().activeTabId).toBe(MAIN_TAB_ID);
+  });
+
+  it("切回 ComfyUI 视图：上次停在网页档且页签仍在 → 回网页（#6599）", async () => {
+    useShellTabs.setState({
+      tabs: [
+        { id: MAIN_TAB_ID, label: "主应用", url: null, closable: false },
+        { id: "comfyui", label: "ComfyUI", url: "http://127.0.0.1:8188", closable: true },
+      ],
+      activeTabId: MAIN_TAB_ID,
+      comfyuiSlot: "comfyui",
+    });
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      latest?.navigateTo("comfyui");
+    });
+    expect(useShellTabs.getState().activeTabId).toBe("comfyui");
+  });
+
+  it("切回 ComfyUI 视图：上次是日志档 → 留主应用（#6599）", async () => {
+    useShellTabs.setState({
+      tabs: [
+        { id: MAIN_TAB_ID, label: "主应用", url: null, closable: false },
+        { id: "comfyui", label: "ComfyUI", url: "http://127.0.0.1:8188", closable: true },
+      ],
+      activeTabId: MAIN_TAB_ID,
+      comfyuiSlot: "main",
+    });
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      latest?.navigateTo("comfyui");
+    });
+    expect(useShellTabs.getState().activeTabId).toBe(MAIN_TAB_ID);
+  });
+
+  it("网页档但页签已关 → 回主应用，不复活（#6599）", async () => {
+    useShellTabs.setState({
+      tabs: [{ id: MAIN_TAB_ID, label: "主应用", url: null, closable: false }],
+      activeTabId: MAIN_TAB_ID,
+      comfyuiSlot: "comfyui",
+    });
+    render(createElement(Probe));
+    await expect.poll(() => latest !== null).toBe(true);
+    act(() => {
+      latest?.navigateTo("comfyui");
+    });
     expect(useShellTabs.getState().activeTabId).toBe(MAIN_TAB_ID);
   });
 });

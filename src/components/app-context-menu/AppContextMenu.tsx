@@ -17,6 +17,7 @@ import { Button } from "~/components/ui/button";
 import { zClass } from "~/lib/shell/overlay-z";
 
 import { useComfyFree } from "./hooks/use-comfy-free";
+import { placeContextMenu } from "./place-menu";
 
 type MenuPosition = { x: number; y: number };
 
@@ -70,6 +71,25 @@ export function AppContextMenu() {
     setMenu(null);
   }, []);
 
+  /* 落点（ISSUE #6612）：菜单高度只有挂载后才量得到，所以在 paint 之前
+   * （`useLayoutEffect`）量一次、算一次，再直接写样式 —— 状态里只留鼠标点，
+   * 免得为一次定位多跑一轮 render。规则见 `place-menu.ts` 的文件头。 */
+  React.useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (menu === null || el === null) {
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const placed = placeContextMenu({
+      point: menu,
+      size: { width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    });
+    el.style.left = `${String(placed.left)}px`;
+    el.style.top = `${String(placed.top)}px`;
+    el.style.maxHeight = placed.maxHeight === null ? "" : `${String(placed.maxHeight)}px`;
+  }, [menu]);
+
   const reload = useCallback(() => {
     close();
     window.location.reload();
@@ -100,7 +120,7 @@ export function AppContextMenu() {
   }
   return (
     <div
-      className={`fixed min-w-55 rounded-lg border border-black/10 bg-[#f3f3f3] py-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#292a2d] ${zClass("popup")}`}
+      className={`fixed min-w-55 overflow-y-auto rounded-lg border border-black/10 bg-[#f3f3f3] py-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-[#292a2d] ${zClass("popup")}`}
       ref={menuRef}
       role="menu"
       style={{

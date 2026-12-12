@@ -38,7 +38,7 @@ export const stock = {
   "src/lib/comfyui/object-info-disk-cache.ts": 6,
   "src/lib/comfyui/queue-signal.server.ts": 2,
   "src/lib/comfyui/raw.ts": 6,
-  "src/lib/comfyui/reaper.ts": 2,
+  "src/lib/comfyui/reaper-core.ts": 2,
   "src/lib/comfyui/state-watch.ts": 2,
   "src/lib/comfyui/status.ts": 3,
   "src/lib/comfyui/sweep-negative-cache.ts": 2,

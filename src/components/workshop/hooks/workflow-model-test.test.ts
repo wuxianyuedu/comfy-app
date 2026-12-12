@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applySeedModeOverride } from "./workflow-model-test";
+import { applySeedModeOverride, readSentSeedMode } from "./workflow-model-test";
 
 // #6458：把用户选的 seed 四态覆盖到封装已落好的 control_after_generate 落点上。
 describe("applySeedModeOverride", () => {
@@ -42,5 +42,35 @@ describe("applySeedModeOverride", () => {
       nodeId: "9",
       value: "increment",
     });
+  });
+});
+
+// #6602：从最终下发的 workflowInputs 反解「本次实际生效的四态」，与实际发到
+// ComfyUI 的那一格同源（不再另算一份）。
+describe("readSentSeedMode", () => {
+  it("randomize → random，其余逐字回解", () => {
+    expect(
+      readSentSeedMode([
+        { name: "seed", nodeId: "3", value: 42 },
+        { name: "control_after_generate", nodeId: "3", value: "randomize" },
+      ]),
+    ).toBe("random");
+    expect(
+      readSentSeedMode([{ name: "control_after_generate", nodeId: "3", value: "fixed" }]),
+    ).toBe("fixed");
+    expect(
+      readSentSeedMode([{ name: "control_after_generate", nodeId: "3", value: "increment" }]),
+    ).toBe("increment");
+  });
+
+  it("没落 control_after_generate（工作流没连 seed 口）→ undefined", () => {
+    expect(readSentSeedMode([{ name: "width", nodeId: "5", value: 832 }])).toBeUndefined();
+    expect(readSentSeedMode(undefined)).toBeUndefined();
+  });
+
+  it("非法值（非四态）→ undefined", () => {
+    expect(
+      readSentSeedMode([{ name: "control_after_generate", nodeId: "3", value: "bogus" }]),
+    ).toBe(undefined);
   });
 });

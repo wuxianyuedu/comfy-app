@@ -65,6 +65,7 @@ import { connect } from "./executor-ws";
 import { finalizeFailure } from "./executor-finalize";
 import { registerQueueAnnounce, registerQueueKick } from "./executor-continuation";
 import { clampText, TASK_ERROR_MAX } from "../text-clamp";
+import { summarizeWorkflowParams } from "./workflow-params-summary";
 import { resolveTaskTimeoutMs } from "~/lib/workflow/workflow-timeout";
 /* 生图暂停闸的判据（纯函数，宿主本就加载同一模块）与领取类型同源导入。 */
 import {
@@ -354,6 +355,19 @@ async function claimAndDispatchOnceInner(options?: {
         annotation: "已截断，完整参数见任务记录",
       });
       log(taskId, "info", `输入参数（workflowInputs，${job.overrides.length} 项）：\n${text}`);
+    }
+
+    /* 工作流本身的完整参数（ISSUE #6615）：上面那条只落工坊覆盖的 workflowInputs，
+     * 看不到图里节点自带的其它参数（采样步数 / cfg / 模型名 / 分辨率选择器的比例·
+     * 像素·倍数…）。这里把执行载荷逐节点归一成命名参数再补一条，排障时能看到
+     * 「这张图实际带的所有参数」。长文本缩略、说明节点跳过、按错误列预算截断。 */
+    const paramNodes = summarizeWorkflowParams(payload);
+    if (paramNodes.length > 0) {
+      const paramsText = clampText(JSON.stringify(paramNodes, null, 2), {
+        annotation: "已截断，完整参数见任务记录",
+        maxLength: TASK_ERROR_MAX,
+      });
+      log(taskId, "info", `工作流完整参数（${String(paramNodes.length)} 个节点）：\n${paramsText}`);
     }
 
     /* fire-and-forget + `.catch`：`executeViaComfyCli` 若 reject（resolveComfyBase

@@ -43,7 +43,7 @@ function BackupRow({
       <TruncatedText className="text-ink/80 min-w-0 flex-1 truncate font-mono text-xs">
         {entry.name}
       </TruncatedText>
-      <span className="text-muted-foreground shrink-0 text-xs">
+      <span className="text-ink-muted shrink-0 text-xs">
         {/* 缺值占位符走 `~/lib/display-value`（规范 16 §16.2.3 的 P8）：
             名字形态认不出时刻时 `at` 是 null —— 那与「读到了 0 时刻」是两件事，
             这个出口已经把这条判据收在一处。 */}
@@ -108,7 +108,7 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
             正文段落用它会让一屏里的两档字（14px 正文 / 14px 标签）分不开，
             说明文字反而比它解释的控件更抢眼。卡片标题 → 标签 → 正文 →
             元信息，四档依次是 section / 标签 / 12px / 2xs（§3.10 的字阶表）。 */}
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           备份走 SQLite 的 <code className="text-ink/80">VACUUM INTO</code>
           —— 一条语句拿到一份一致性的
           <strong className="text-ink/80">单文件</strong>
@@ -119,7 +119,7 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
           <strong className="text-ink/80">最近 3 份</strong>
           。本机应用数据（设置 / 模式契约 / 密钥等）随同一刻备份。
         </p>
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           自动备份只在
           <strong className="text-ink/80">会丢结构的同步之前</strong>
           发生一次（<code className="text-ink/80">pnpm db:push</code> 那条带{" "}
@@ -137,21 +137,21 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
           >
             {c.backupBusy ? "备份中…" : "立即备份"}
           </StatusButton>
-          <span className="text-muted-foreground text-xs">
+          <span className="text-ink-soft text-xs">
             备份失败会说明原因（磁盘满 / 库被别的进程独占），不会静默跳过。
           </span>
         </div>
       </SettingsCard>
 
       <SettingsCard title="恢复备份">
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           恢复<strong className="text-ink/80">分两步</strong>
           ：点按钮只是登记一份待恢复的备份，
           <strong className="text-ink/80">真正换文件发生在下次启动</strong>
           （那时应用没在跑）。运行期有多个进程同时持有这个库，就地覆盖{" "}
           <code className="text-ink/80">db.sqlite</code> 等于在别人握着句柄时换掉文件。
         </p>
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           换文件之前会
           <strong className="text-ink/80">自动给当前库再做一份备份</strong> ——
           恢复本身也是一次不可逆操作，恢复错了得有退路。标了
@@ -171,7 +171,7 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
 
         {c.backupListLoading ? (
           <div aria-live="polite" className="flex flex-col gap-2" role="status">
-            <span className="text-muted-foreground text-xs">正在读取备份清单…</span>
+            <span className="text-ink-muted text-xs">正在读取备份清单…</span>
             {Array.from({ length: 3 }, (_unused, index) => (
               <div className={`${SETTINGS_ROW_CLASS} flex items-center gap-3`} key={index}>
                 <Skeleton className="h-4 min-w-0 flex-1" />
@@ -193,9 +193,7 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
             </Button>
           </div>
         ) : c.backups.length === 0 ? (
-          <p className="text-muted-foreground text-xs">
-            还没有备份。点上面的「立即备份」做第一份。
-          </p>
+          <p className="text-ink-soft text-xs">还没有备份。点上面的「立即备份」做第一份。</p>
         ) : (
           <div className="flex flex-col gap-2">
             {c.backups.map((entry) => (
@@ -256,7 +254,7 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
       </SettingsCard>
 
       <SettingsCard title="从指定目录导入">
-        <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-3 text-xs leading-relaxed">
           把另一台机器 / 移动盘上的备份拷回来（#3732）：填一个目录路径，里面认得出
           <code className="text-ink/80">db-backup-*.sqlite</code> 与{" "}
           <code className="text-ink/80">app-data-backup-*/</code>

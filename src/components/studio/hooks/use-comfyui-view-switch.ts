@@ -61,6 +61,7 @@ export function useComfyuiViewSwitch(): ComfyuiViewSwitchController {
   const tabs = useShellTabs((s) => s.tabs);
   const activeTabId = useShellTabs((s) => s.activeTabId);
   const activateTab = useShellTabs((s) => s.activateTab);
+  const setComfyuiSlot = useShellTabs((s) => s.setComfyuiSlot);
 
   /* 与本页共用同一个查询 key：这里不新开请求面，只是读一份已经有的结论。
    * 不轮询（`refetchInterval` 留给 ComfyUI 视图），按下那一下才按需 refetch。 */
@@ -83,11 +84,13 @@ export function useComfyuiViewSwitch(): ComfyuiViewSwitchController {
   const switchTo = useCallback(() => {
     if (target === "main") {
       activateTab(MAIN_TAB_ID);
+      setComfyuiSlot("main");
       return;
     }
     /* 页签一直挂着（切走不卸载）：切过去不重载，也就不必再探一次内嵌策略。 */
     if (comfyTabOpen) {
       activateTab(COMFYUI_SHELL_TAB_ID);
+      setComfyuiSlot("comfyui");
       return;
     }
     /* 还没开过：先问一次真状态（缓存里那份可能是几分钟前的），再决定开不开。 */
@@ -114,6 +117,8 @@ export function useComfyuiViewSwitch(): ComfyuiViewSwitchController {
         });
         if (decision.target === "blocked") {
           toast.error(decision.detail);
+        } else {
+          setComfyuiSlot("comfyui");
         }
       } catch {
         /* 打开是**用户点的这一下**的事：失败已经有可见出口（提示条 + 页签内说明），
@@ -123,7 +128,7 @@ export function useComfyuiViewSwitch(): ComfyuiViewSwitchController {
         setBusy(false);
       }
     })();
-  }, [activateTab, comfyTabOpen, statusQuery, target, toast]);
+  }, [activateTab, comfyTabOpen, setComfyuiSlot, statusQuery, target, toast]);
 
   return {
     activeSlot,

@@ -81,6 +81,8 @@ const startLocalGenerateMock = vi.fn<(input: unknown) => Promise<string>>();
 const watchTaskMock = vi.fn<(taskId: string, handlers: TaskWatchHandlers) => () => void>();
 const cancelLocalTaskMock = vi.fn<(taskId: string) => Promise<void>>();
 const prepareLocalInputImageMock = vi.fn<(image: string) => Promise<string>>();
+/* 运行记录回读「实际使用的 seed」（#6602）：默认无 seed（回落输入值），用例可按需置。 */
+const fetchTaskSnapshotMock = vi.fn<(taskId: string) => Promise<{ seed?: string } | null>>();
 
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
@@ -137,6 +139,7 @@ vi.mock("~/lib/workshop/generation-client", () => ({
   watchTask: (taskId: string, handlers: TaskWatchHandlers) => watchTaskMock(taskId, handlers),
   cancelLocalTask: (taskId: string) => cancelLocalTaskMock(taskId),
   prepareLocalInputImage: (image: string) => prepareLocalInputImageMock(image),
+  fetchTaskSnapshot: (taskId: string) => fetchTaskSnapshotMock(taskId),
   /* workflow-model-test（真实实现）会读这个常量配超时安全阀。 */
   LOCAL_TASK_TIMEOUT_MS: 30 * 60 * 1000,
   WORKSHOP_BATCH_CONCURRENCY: 2,
@@ -274,6 +277,7 @@ beforeEach(() => {
   watchTaskMock.mockReset();
   cancelLocalTaskMock.mockReset();
   prepareLocalInputImageMock.mockReset();
+  fetchTaskSnapshotMock.mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {

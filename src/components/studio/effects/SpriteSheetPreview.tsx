@@ -1,6 +1,18 @@
 "use client";
 
-/** 精灵图结果预览：网格叠加 + 帧元数据 + 下载（规范 17 §17.2 第③层）。 */
+/**
+ * 精灵图预览（规范 17 §17.2 第③层）：**播放核心 + 两处外壳**。
+ *
+ * 本文件导出两个组件，因为播放核心必须被两处复用，而它俩不能各写一份切帧口径：
+ *   · `SpriteSequenceView` —— 只负责画面与播放 / 逐帧，不带导出工具条。特效库的
+ *     结果卡要用它，**历史详情与资产库也要用它**（那里只需要看，不需要导出）；
+ *   · `SpriteSheetPreview`  —— 结果卡外壳：播放核心 + 下载精灵图 / 下载 JSON /
+ *     导出 PNG 序列工具条 + 导出错误提示。
+ *
+ * 为什么不给播放核心单独开一个文件：`src` 下的 `.tsx` 文件必须是 PascalCase（文件组织
+ * 硬规则），而新建文件又要 kebab-case，两条判据互斥 —— 两处同名需求只能共用一个既有
+ * 文件，与 `NodePreviewCard.tsx` 承载 `CardRow` / `NodeCardList` 是同一个做法。
+ */
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Pause, Play } from "lucide-react";
 
@@ -15,6 +27,7 @@ import {
   buildSpriteSheetMetadata,
   exportSpriteSheetSequence,
 } from "~/lib/media/sprite-sheet-export";
+import { spriteRows, type SpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 
 import {
   effectSequenceLabel,
@@ -22,27 +35,27 @@ import {
   normalizeEffectSequence,
 } from "./effect-sequence";
 
-export function SpriteSheetPreview({
-  name,
-  params,
+/**
+ * 「像特效一样播」的画面核心：按 `fps` 推进、暂停、逐帧（切帧靠 `translate`
+ * 百分比裁切，列行数与元数据联动）。`params` 全部来自任务落库的 `sprite`。
+ */
+export const SpriteSequenceView = ({
+  name = "序列帧",
+  sprite,
   src,
 }: {
-  name: string;
-  params: Readonly<Record<string, string>>;
+  /** 只用于画面替代文字；调用点没有更具体的名字时按媒体类型叫。 */
+  name?: string;
+  sprite: SpriteSheetParams;
   src: string;
-}) {
-  const normalized = normalizeEffectSequence(params);
-  const columns = Number(normalized.columns);
-  const rows = effectSequenceRows(normalized);
-  const frameCount = columns * rows;
-  const fps = Number(normalized.fps);
-  const loop = normalized.loop === "true";
+}) => {
+  const { columns, fps, frames, loop } = sprite;
+  const rows = spriteRows(sprite);
+  const frameCount = frames;
   const [ratio, setRatio] = useState<number | null>(null);
-  const [exportError, setExportError] = useState("");
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const frameIndex = Math.min(frame, frameCount - 1);
-  const exportBusy = useBusyAction();
   useInterval(
     () => {
       setFrame((prev) => {
@@ -69,31 +82,6 @@ export function SpriteSheetPreview({
         setFrame(0);
       }
       return !prev;
-    });
-  };
-  const metadata = buildSpriteSheetMetadata({
-    columns,
-    fps: Number(normalized.fps),
-    loop: normalized.loop === "true",
-    name,
-    rows,
-  });
-  const exportSequence = () => {
-    setExportError("");
-    void exportBusy.run(async () => {
-      try {
-        const { zip } = await exportSpriteSheetSequence({
-          columns,
-          fps: Number(normalized.fps),
-          loop: normalized.loop === "true",
-          name,
-          rows,
-          src,
-        });
-        downloadBlob(zip, `${name}-png-sequence.zip`);
-      } catch (error) {
-        setExportError(error instanceof Error ? error.message : String(error));
-      }
     });
   };
 
@@ -125,6 +113,7 @@ export function SpriteSheetPreview({
             />
           </div>
         </div>
+        {/* 静止时露网格线（判断切帧对不对）；播放时藏起来，画面才干净。 */}
         {playing ? null : (
           <svg
             aria-hidden="true"
@@ -199,6 +188,60 @@ export function SpriteSheetPreview({
           第 {frameIndex + 1} / {frameCount} 帧
         </span>
       </div>
+    </div>
+  );
+};
+
+/** 结果卡外壳：播放核心 + 下载 / 导出工具条（导出错误就地提示，不吞掉）。 */
+export const SpriteSheetPreview = ({
+  name,
+  params,
+  src,
+}: {
+  name: string;
+  params: Readonly<Record<string, string>>;
+  src: string;
+}) => {
+  const normalized = normalizeEffectSequence(params);
+  const columns = Number(normalized.columns);
+  const rows = effectSequenceRows(normalized);
+  const [exportError, setExportError] = useState("");
+  const exportBusy = useBusyAction();
+  const sprite = {
+    columns,
+    fps: Number(normalized.fps),
+    frames: Number(normalized.frames),
+    loop: normalized.loop === "true",
+  };
+  const metadata = buildSpriteSheetMetadata({
+    columns,
+    fps: Number(normalized.fps),
+    loop: normalized.loop === "true",
+    name,
+    rows,
+  });
+  const exportSequence = () => {
+    setExportError("");
+    void exportBusy.run(async () => {
+      try {
+        const { zip } = await exportSpriteSheetSequence({
+          columns,
+          fps: Number(normalized.fps),
+          loop: normalized.loop === "true",
+          name,
+          rows,
+          src,
+        });
+        downloadBlob(zip, `${name}-png-sequence.zip`);
+      } catch (error) {
+        setExportError(error instanceof Error ? error.message : String(error));
+      }
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <SpriteSequenceView name={name} sprite={sprite} src={src} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-ink-muted text-2xs">{effectSequenceLabel(normalized)}</span>
         <div className="flex flex-wrap gap-1.5">
@@ -233,4 +276,4 @@ export function SpriteSheetPreview({
       )}
     </div>
   );
-}
+};

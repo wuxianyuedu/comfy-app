@@ -64,19 +64,19 @@ function VideoField({
       const presets = VIDEO_DURATION_PRESETS;
       const cur = Number(current ?? entry.defaultValue ?? DEFAULT_VIDEO_DURATION_PRESET.value);
       const val =
-        presets.find((preset) => preset.value === cur)?.label ??
+        presets.find((option) => option.value === cur)?.label ??
         DEFAULT_VIDEO_DURATION_PRESET.label;
       return (
         <Field label={label}>
           <SelectMenu
             disabled={disabled}
             onChange={(value) => {
-              const preset = presets.find((item) => item.label === value);
-              if (preset) {
-                set(entry.ioKey, preset.value);
+              const picked = presets.find((item) => item.label === value);
+              if (picked) {
+                set(entry.ioKey, picked.value);
               }
             }}
-            options={presets.map((preset) => preset.label)}
+            options={presets.map((option) => option.label)}
             value={val}
           />
         </Field>
@@ -86,18 +86,18 @@ function VideoField({
       const presets = VIDEO_QUALITY_PRESETS;
       const cur = Number(current ?? entry.defaultValue ?? DEFAULT_VIDEO_QUALITY_PRESET.value);
       const val =
-        presets.find((preset) => preset.value === cur)?.label ?? DEFAULT_VIDEO_QUALITY_PRESET.label;
+        presets.find((option) => option.value === cur)?.label ?? DEFAULT_VIDEO_QUALITY_PRESET.label;
       return (
         <Field label={label}>
           <SelectMenu
             disabled={disabled}
             onChange={(value) => {
-              const preset = presets.find((item) => item.label === value);
-              if (preset) {
-                set(entry.ioKey, preset.value);
+              const picked = presets.find((item) => item.label === value);
+              if (picked) {
+                set(entry.ioKey, picked.value);
               }
             }}
-            options={presets.map((preset) => preset.label)}
+            options={presets.map((option) => option.label)}
             value={val}
           />
         </Field>
@@ -108,19 +108,19 @@ function VideoField({
       const presets = DIM_RATIO_PRESETS;
       const cur = Number(current ?? entry.defaultValue ?? DEFAULT_DIM_RATIO_PRESET.ratio);
       const val =
-        presets.find((preset) => Math.abs(preset.ratio - cur) < 0.05)?.label ??
+        presets.find((option) => Math.abs(option.ratio - cur) < 0.05)?.label ??
         DEFAULT_DIM_RATIO_PRESET.label;
       return (
         <Field label={label}>
           <SelectMenu
             disabled={disabled}
             onChange={(value) => {
-              const preset = presets.find((item) => item.label === value);
-              if (preset) {
-                set(entry.ioKey, preset.ratio);
+              const picked = presets.find((item) => item.label === value);
+              if (picked) {
+                set(entry.ioKey, picked.ratio);
               }
             }}
-            options={presets.map((preset) => preset.label)}
+            options={presets.map((option) => option.label)}
             value={val}
           />
         </Field>

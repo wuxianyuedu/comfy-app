@@ -1596,6 +1596,55 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
   返回表达式，两个判据同时成立；语义仍是「入参不动 + 浅拷贝去掉该键」。
 - 两条规则**暂不进**「已清零规则集」闸（没清完），残余名单留在挂账模块里、各写清为什么卡住。
 
+**清账进度（2026-12-12，B 批第二块：`max-depth` 12 处 / 12 份）**：只做「深度 5」（超标一层）
+且不受 R5 收缩棘轮约束的文件 —— 判据（126 处 / 44 份）里深度 6–8 的 13 份、以及 >500 行的
+文件留给拆文件那一批。改法只有三条：
+
+- **抽内层函数**（多数）：`bareCallProblems`（updater-purity）、`r1Problem`（file-structure）、
+  `grewEntries`（scripts-typecheck）、`resolveEntryFromTag`（screen-inventory）、`changedRow`
+  （lock-diff）、`collectFsWriteBindings`（idempotency-scan）、`logShallowReadFailure`
+  （mirror-hosted-await）、`mergeStateVerdict`（ship-preflight）、`recordNodeSample`（a11y 用例）、
+  `countTableRows`（db-schema-state）、`staleEntryLine`（freshness-ledger）。
+- **合并条件**：`use-task-step-log-stream` 的失败日志行与外层 `error` 判据并成一句，
+  再用 `FAILURE_STATUSES` 常量替掉三连 `||`。
+- 逐处跑 `--type-aware` 探针复核；抽出来的函数一律保留原判据字面（只挪位置，不改语义）。
+
+余 **114 处 / 32 份**。同批确认 `no-shadow` 没有因为这次重构冒出新的（探针逐文件比对账）。
+
+**清账进度（2026-12-12，B 批第三块：`no-shadow` 50 处 / 33 份）**：只动 ≤500 行的文件（>500 行的
+一动就撞 R5「本次须净瘦 30 行」，那些归拆文件批）。三类形态：
+
+- **`setState` 函数式 updater 的回调参数与外层同名**（`prev => prev.map(prev => …)`）：
+  内层改 `item` / `shot`，语义逐字等价。
+- **`map` / `filter` / `find` 回调参数遮蔽同名集合或常量**（`list.map((list) =>`、
+  `presets.find((preset) =>`、`modelTagLib.filter((modelTagLib) =>`）：回调参数换成
+  `row` / `option` / `tag`，被遮蔽的那一侧保持原样。
+- **`vi.hoisted` 工厂里的局部名与外层解构同名**（`const { holders } = vi.hoisted(() => { const holders = … })`）：
+  工厂内改名、返回值键保持原名，导出面不变。
+
+顺带修一处**真缺陷**（不是改名）：`use-dev-server-liveness.ts` 的
+`isPreviousRunExit(record, probe.currentRunId)` 里的 `probe` 一直指**被遮蔽的局部 fetch 结果**
+（外层还有一个 `probe` 是探活 useCallback）—— 改名后这句话才第一次说清楚它读的是谁。
+
+余 **134 处 / 77 份**；其中 110 处在 >500 行文件里。
+
+**清账进度（2026-12-12，拆文件第一刀：`reaper.ts` 837 → 三份）**：这是「R5 是 B 批硬边界」
+那条结论的第一次正面处理 —— 凡在 >500 行的文件里改名/抽函数，都要同笔净瘦 30 行，
+所以只能连拆一起做。拆法与收益：
+
+- `reaper-core.ts`（296 行）：依赖注入接缝（`configureReaper` / `resolveTaskRepo`）、
+  tick 常量、`reaperState`（globalThis 单例）、`claimTerminal` / `queueEntries` /
+  `isTaskClaimedInProcess` / `comfyHasActiveWorkflow` —— 三份共用。
+- `reaper-running.ts`（368 行）：RUNNING 侧对账 sweeper。原内联 72 行的「查 /history → 判」
+  抽成 `historyVerdict` / `verdictFromHistory` / `verdictWhenMissing` / `promptStillQueued`
+  四个小件，主循环只剩两句分派（`handleNoPromptIdRow` / `handleRunningRow`）。
+- `reaper.ts`（363 行）：两条 QUEUED sweeper + 生命周期；公开面原样 re-export，
+  调用方（`instrumentation.ts` / `executor-host` 的注入链）零改动。
+
+收益：`max-depth` 在 `reaper.ts` 的 **13 处全清**（现 0）；`max-lines` 那条（837 行）消失；
+`no-underscore-dangle` 的 2 处（`__comfyReaper_v2`）随 globalThis 键搬到 `reaper-core.ts`，
+名单跟着改路径；`no-shadow` 的 1 处随拆分消失。三条规则的**判据与文案逐字未改**。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

@@ -18,6 +18,12 @@ const SEED_MODES: Array<{ hint: string; label: string; value: SeedMode }> = [
   { value: "random", label: "随机值", hint: "每次运行后随机化该值" },
 ];
 
+/** 四态 → 中文标签（标签的唯一出处，运行记录等只读展示也走这里，别再抄一份）。
+ *  未设定（本次没落 control_after_generate）→ 「未设定」。 */
+export function seedModeLabel(mode: SeedMode | undefined): string {
+  return SEED_MODES.find((item) => item.value === mode)?.label ?? "未设定";
+}
+
 /** 是不是 seed 类 widget 输入？（KSampler / 自定义节点的 seed 针脚）。 */
 
 export function isSeedLike(e: { label?: string; name: string }): boolean {
@@ -131,7 +137,10 @@ export function SeedModeButton({
   onPick: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const current = SEED_MODES.find((item) => item.value === mode)?.label ?? "固定值";
+  /* 「当前模式」单一口径：缺省按触发器回退档「固定值」，标签与面板选中态都用它，
+   * 否则会出现「chip 显示固定值、面板里无一项选中」（#6594）。 */
+  const effectiveMode = mode ?? "fixed";
+  const current = SEED_MODES.find((item) => item.value === effectiveMode)?.label ?? "固定值";
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -171,7 +180,7 @@ export function SeedModeButton({
         </div>
         <div className="mt-2.5 flex flex-col gap-1">
           {SEED_MODES.map((item) => {
-            const selected = item.value === mode;
+            const selected = item.value === effectiveMode;
             return (
               <Button
                 aria-selected={selected}

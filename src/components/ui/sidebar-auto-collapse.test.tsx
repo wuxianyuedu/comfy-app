@@ -76,10 +76,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function Probe() {
-  const { state, collapsedByAuto, toggleSidebar } = useSidebar();
+  const { state: sidebarState, collapsedByAuto, toggleSidebar } = useSidebar();
   return (
     <div>
-      <span data-testid="state">{state}</span>
+      <span data-testid="state">{sidebarState}</span>
       <span data-testid="auto">{String(collapsedByAuto)}</span>
       <button onClick={toggleSidebar} type="button">
         开关导航

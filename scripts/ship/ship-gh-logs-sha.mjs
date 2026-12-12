@@ -191,7 +191,8 @@ export function renderRelayLogs(text, meta, io, helpers) {
  */
 export async function runShaLogs(ctx) {
   const { ghRepo, helpers, io, log, sha } = ctx;
-  const { renderRelayLogs, resolveGhToken, shortRelaySha } = helpers;
+  /* 解构名加 `helper` 前缀：本模块自己也有一个 `renderRelayLogs`（同名的实现体在这里）。 */
+  const { renderRelayLogs: helperRenderRelayLogs, resolveGhToken, shortRelaySha } = helpers;
   const short = sha.slice(0, 8);
   /* ── 1. CNB 站内 ──────────────────────────────────────────────── */
   if (io.cnbIo) {
@@ -206,7 +207,7 @@ export async function runShaLogs(ctx) {
         log(
           `[ship] CNB 侧 relay 身份：run ${relay.meta.run} · sha ${shortRelaySha(relay.meta.sha)} · 与目标 sha ${short} 一致`,
         );
-        renderRelayLogs(
+        helperRenderRelayLogs(
           relay.text,
           relay.meta,
           { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
@@ -311,7 +312,7 @@ async function readRunJobLogs(ctx) {
     writeGhLogsFile,
     classifyFailureName,
     classifyFailureOrigin,
-    noteReadFailure,
+    noteReadFailure: helperNoteReadFailure,
     ghRunHtmlUrl,
     SHIP_WINDOW_MAX_BYTES,
     GH_LOGS_DIR,
@@ -333,7 +334,7 @@ async function readRunJobLogs(ctx) {
   }
   const jobsRes = await requestJson(reqIo, runJobsUrl(ghRepo, runId), "job 列表");
   if (!jobsRes.ok) {
-    noteReadFailure(log, "job 列表", jobsRes);
+    helperNoteReadFailure(log, "job 列表", jobsRes);
     return CODE.GREEN;
   }
   const jobs = asList(isRecord(jobsRes.body) ? jobsRes.body.jobs : null);
@@ -376,7 +377,7 @@ async function readRunJobLogs(ctx) {
       `job「${jobName}」日志`,
     );
     if (!logRes.ok) {
-      noteReadFailure(log, `job「${jobName}」日志`, logRes);
+      helperNoteReadFailure(log, `job「${jobName}」日志`, logRes);
       continue;
     }
     if (logRes.text.trim() === "") {

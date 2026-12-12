@@ -65,6 +65,20 @@ import { envInitHint } from "../devtools/env-preflight.mjs";
  */
 
 /**
+ * 合并态复算的结论：判据自己退 1 = 真红（压 RED 并停手）；零失败 = 绿；
+ * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）= 不压码。
+ *
+ * @param {Array<{ status: number | null }>} failures
+ * @returns {"red" | "green" | null}
+ */
+function mergeStateVerdict(failures) {
+  if (failures.length === 0) {
+    return "green";
+  }
+  return failures.some((f) => f.status === 1) ? "red" : null;
+}
+
+/**
  * 跑阶段 0。
  *
  * @param {{
@@ -552,16 +566,15 @@ export async function runPreflightStage(ctx) {
             base: baseRef,
           }),
         );
-        if (merged.failures.length > 0) {
-          /* 判据自己退 1 = 它在合并态上**真的红了** ⇒ 落 RED 停手（这一格唯一的存在理由）。
-           * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）⇒ **不压码**，
-           * 与下面「不可测」同一条口径：量不出来不改变这一轮的结论。 */
-          const red = merged.failures.some((f) => f.status === 1);
-          if (red) {
-            codes.push(CODE.RED);
-            return { action: "finish", codes };
-          }
-        } else {
+        /* 判据自己退 1 = 它在合并态上**真的红了** ⇒ 落 RED 停手（这一格唯一的存在理由）。
+         * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）⇒ **不压码**，
+         * 与下面「不可测」同一条口径：量不出来不改变这一轮的结论。 */
+        const verdict = mergeStateVerdict(merged.failures);
+        if (verdict === "red") {
+          codes.push(CODE.RED);
+          return { action: "finish", codes };
+        }
+        if (verdict === "green") {
           codes.push(CODE.GREEN);
         }
       } finally {

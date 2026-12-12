@@ -955,12 +955,12 @@ describe("日志分类开关过滤", () => {
   });
 
   it("computeFiltered 的 disabled 参数可独立生效", async () => {
-    const { computeFiltered } = await import("./log-store");
+    const { computeFiltered: compute } = await import("./log-store");
     const base = [
       makeEntry({ id: "x1", origin: "app-runtime" }),
       makeEntry({ id: "x2", origin: "app" }),
     ];
-    const open = computeFiltered(base, "all", "", "all");
+    const open = compute(base, "all", "", "all");
     /* SAFETY: 类型断言已复核 */
     const hidden = computeFiltered(base, "all", "", "all", ["app"] as Array<LogCategoryFilter>);
     expect(idsOf(open)).toEqual(["x1", "x2"]);

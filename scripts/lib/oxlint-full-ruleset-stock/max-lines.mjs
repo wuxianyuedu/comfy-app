@@ -168,7 +168,6 @@ export const stock = {
   "src/lib/comfyui/raw-overrides.ts": 1,
   "src/lib/comfyui/raw.ts": 1,
   "src/lib/comfyui/reaper-decisions.test.ts": 1,
-  "src/lib/comfyui/reaper.ts": 1,
   "src/lib/comfyui/reference-loader-chain.ts": 1,
   "src/lib/comfyui/status.test.ts": 1,
   "src/lib/comfyui/types.ts": 1,

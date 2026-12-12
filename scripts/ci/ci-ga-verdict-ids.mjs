@@ -114,7 +114,9 @@ export function readRunShas({ option, env }) {
 export function prOfBuild(owner) {
   const box = /** @type {{title?: unknown, eventUrl?: unknown} | null | undefined} */ (owner);
   const title = String(box?.title ?? "");
-  const tail = /\(#(?<pr>\d+)\)\s*$/.exec(title);
+  /* 尾锚容忍一段 ` · sha=<40hex>` 尾缀（ISSUE #6550：派发侧把绑定的预合并 sha 写进标题，
+   * 让「记录 sha 字段缺席」时身份仍有出处）—— 号仍然只从 `(#N)` 认，不另起第二份来源。 */
+  const tail = /\(#(?<pr>\d+)\)(?:\s*·\s*sha=[0-9a-f]{40})?\s*$/i.exec(title);
   if (tail?.groups?.pr) {
     return tail.groups.pr;
   }
@@ -124,4 +126,24 @@ export function prOfBuild(owner) {
   }
   const titled = /#(?<pr>\d{2,})\b/.exec(title);
   return titled?.groups?.pr ?? "";
+}
+
+/**
+ * 从回调 build 的标题里认派发侧写进去的**绑定 sha**（ISSUE #6550）。
+ *
+ * 为什么需要：归属证据此前只有两处——回调日志正文里那行 `echo`（CI 容器里时读时骨架，
+ * PR #6521 现场：同令牌同版 CLI，本机 89 行 / 容器 no-content）与构建记录的 `sha` 字段
+ * （平台现场出现过**记录带 title 而 sha 为 null**，见 #6466 现场）。标题是派发请求体里
+ * 我们唯一写得出、且 `get-build-logs --sn` 与列表档都原样带回的字段 —— 把绑定的预合并
+ * sha 写进标题，身份就有了一条**不依赖日志正文、也不依赖平台填 sha 字段**的出处。
+ *
+ * 只认 `sha=<40位十六进制>` 这一段（大小写不敏感），认不出回空串 —— 调用方按「没读到」
+ * 处置，不许把读不到当判据。
+ *
+ * @param {unknown} title 标题原值
+ * @returns {string} 40 位 sha；认不出时空串
+ */
+export function shaFromTitle(title) {
+  const hit = /\bsha=(?<sha>[0-9a-f]{40})\b/i.exec(String(title ?? ""));
+  return hit?.groups?.sha ?? "";
 }

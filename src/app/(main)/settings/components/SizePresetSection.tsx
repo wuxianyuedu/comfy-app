@@ -28,7 +28,7 @@ export function SizePresetSection() {
         </span>
       }
     >
-      <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+      <p className="text-ink-soft mb-3 text-xs leading-relaxed">
         生成时「比例 × 分辨率」的宽高都查这张表（图片 / 视频两套口径）。
         改一格即存本机应用数据（data/size-presets.json）；项目默认跟代码走
         （src/lib/media/size-preset-defaults.json）。

@@ -29,17 +29,16 @@
       "kind": "threshold",
       "strictness": "larger-is-looser",
       "group": "r5-recommended-lines",
-      "why": "R5 推荐规模 / 收缩棘轮触发线（#6511）：基线 > 此值的 src 文件被本次改动修改时必须收缩。调大 = 更少文件受棘轮（更松）。infra 姊妹档本期未接（见规范 §12.6：判据层自身先做 R5 逻辑外提再同数接入）。"
+      "why": "R5 推荐规模 / 棘轮触发线（#6511 立，#6601 改判）：基线 > 此值的 src 文件被本次改动改大时即拦（不得增长）；触碰但没改长 ⇒ 放行。调大 = 更少文件受棘轮（更松）。infra 姊妹档本期未接（见规范 §12.6：判据层自身先做 R5 逻辑外提再同数接入）。"
     },
     {
       "file": "scripts/gates/check-file-structure.cjs",
       "const": "R5_SHRINK_STEP",
       "value": 30,
       "unit": "行",
-      "kind": "threshold",
-      "strictness": "larger-is-stricter",
-      "group": "r5-shrink-step",
-      "why": "R5 收缩棘轮每次触碰至少降的台阶（#6511）：允许上限 = max(推荐, 基线 − 本值)。调大 = 每次必须降更多（更严）。infra 侧后续接入时须与本值同数。"
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "R5 棘轮的收缩建议台阶（#6511 立，#6601 起降级为读数）：建议上限 = max(推荐, 基线 − 本值)，只进 `[structure] ⚠️ R5 棘轮读数` 那一行，不进退出码 —— 拦合只看有没有超过基线（原口径把它当允许上限用，把纯触碰、一行没改长的 PR 也硬拦了，现网 PR #6571 连红七次）。只报不拦。infra 侧后续接入时须与本值同数。"
     },
     {
       "file": "scripts/gates/check-function-length.cjs",

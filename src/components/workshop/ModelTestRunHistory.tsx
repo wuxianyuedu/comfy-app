@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, Eye, History, RotateCcw, Trash2 } from "luci
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Hint } from "~/components/ui/hint";
+import { seedModeLabel } from "~/components/ui/seed-mode-button";
 import { SelectChip } from "~/components/ui/select-chip";
 import {
   Table,
@@ -24,7 +25,7 @@ import { formatClock } from "~/lib/time-format";
 import { tailWindow } from "~/lib/page-window";
 import { clampText } from "~/lib/text-clamp";
 import { classifyModelTestError, type ModelTestRun } from "./model-test-runs";
-import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
+import { ModelTestMediaPreview, RunRowThumb } from "./ModelTestMediaPreview";
 import { MODEL_TEST_KIND_LABELS } from "./model-test-config";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 
@@ -40,6 +41,10 @@ function isChatParameterKey(key: string): key is (typeof CHAT_PARAMETER_KEYS)[nu
 }
 
 function parameterValue(run: ModelTestRun, key: string): string | undefined {
+  /* seed 行显示实际使用的 seed（执行侧落库真实值，读不到则回落输入值，#6602）。 */
+  if (key === "seed" && run.actualSeed !== undefined) {
+    return run.actualSeed;
+  }
   if (isChatParameterKey(key)) {
     const value = run.chatParameters?.[key];
     return value === undefined ? undefined : String(value);
@@ -147,6 +152,16 @@ function ParamTable({ runs }: { runs: Array<ModelTestRun> }) {
               </TableRow>
             );
           })}
+          {runs.some((run) => run.seedMode !== undefined) ? (
+            <TableRow className="border-border border-t">
+              <TableCell className="px-3 py-2 font-mono font-medium">seed 模式</TableCell>
+              {runs.map((run, index) => (
+                <TableCell className="px-3 py-2 whitespace-nowrap" key={`sm-${String(index)}`}>
+                  {seedModeLabel(run.seedMode)}
+                </TableCell>
+              ))}
+            </TableRow>
+          ) : null}
           <TableRow className={cn("border-border border-t", referenceDiffer && "bg-warning/5")}>
             <TableCell className="px-3 py-2 font-mono font-medium">参考图组</TableCell>
             {runs.map((run, index) => (
@@ -293,6 +308,7 @@ export function ModelTestRunHistory({
                   toggle(run.id);
                 }}
               />
+              <RunRowThumb run={run} />
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-2xs font-semibold",

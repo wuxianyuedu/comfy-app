@@ -10,6 +10,7 @@
 import {
   buildLibraryWorkflowInput,
   cancelLocalTask,
+  fetchTaskSnapshot,
   LOCAL_TASK_TIMEOUT_MS,
   prepareLocalInputImage,
   startLocalGenerate,
@@ -29,7 +30,12 @@ import {
 import { withTimeoutResult } from "~/lib/with-timeout";
 
 import { isSeedLike } from "~/components/ui/seed-mode-button";
-import { isSeedMode, toComfySeedMode } from "~/lib/workflow/seed-mode";
+import {
+  fromComfySeedMode,
+  isSeedMode,
+  toComfySeedMode,
+  type SeedMode,
+} from "~/lib/workflow/seed-mode";
 
 import {
   numericValue,
@@ -40,11 +46,29 @@ import {
 } from "../model-test-config";
 import { sizeValuesToSpec } from "../model-test-size";
 
-/** 一次本地工作流测试的产物（与测试页既有产物形状对齐：图片 / 视频 URL）。 */
-export type WorkflowTestResult = { kind: "image" | "video"; url: string };
+/** 一次本地工作流测试的产物（与测试页既有产物形状对齐：图片 / 视频 URL）。
+ *  另带回本次**实际用的 seed**（执行侧落库的真实值）与**实际生效的四态**，供运行
+ *  记录如实显示（ISSUE #6602）：随机 / 递增 / 递减 时真实 seed 与输入值不同，四态
+ *  取下发到 seed 节点的 `control_after_generate` 反解值；拿不到则留空由记录侧回落。 */
+export type WorkflowTestResult = {
+  actualSeed?: string;
+  kind: "image" | "video";
+  seedMode?: SeedMode;
+  url: string;
+};
 
 /** workflowInputs 的单项形状（对齐 workflowInputSchema）。 */
 type WorkflowInputEntry = { name: string; nodeId: string; value?: unknown };
+
+/** 从最终下发的 workflowInputs 反解「本次实际生效的四态」：读 seed 节点上的
+ *  `control_after_generate` 值经 `fromComfySeedMode` 折回前端词表。没落这一格
+ *  （工作流没连 seed 口 / 沿图内默认）→ `undefined`，记录侧据此判「未显式设定」。 */
+export function readSentSeedMode(
+  inputs: Array<WorkflowInputEntry> | undefined,
+): SeedMode | undefined {
+  const cag = inputs?.find((i) => i.name === "control_after_generate");
+  return cag === undefined ? undefined : fromComfySeedMode(cag.value);
+}
 
 /** 把用户选的 seed「控件后行为」四态覆盖到封装已落好的 control_after_generate 落点（#6458）。
  *  落点优先取已有 cag 项（build 已按条目 / 契约连到 seed 节点），其次取 seed 值项；两者都没有
@@ -217,11 +241,18 @@ export async function runWorkflowModelTest(args: {
   /* 任务 id 先上抛再订阅：测试页的「大屏查看日志」按钮靠它挂弹窗（弹窗自己
    * 会按 taskId 重连 SSE，与这里的订阅互不影响）。 */
   args.onTaskId?.(taskId);
+  /* 本次实际生效的四态：从**最终下发**的 workflowInputs 反解（含 #6458 的用户覆盖），
+   * 与实际发到 ComfyUI 的那一格同源，不再另算一份（#6602）。 */
+  const seedMode = readSentSeedMode(built.input.workflowInputs);
   let closer: () => void = () => undefined;
   let lastPct = -1;
   const result = await withTimeoutResult<WorkflowTestResult | null>(
     new Promise<WorkflowTestResult>((resolve, reject) => {
       let settled = false;
+      /* 首个想要的产物先记下，到**终态**才收尾：执行侧 finalize 是在写库产物与真实
+       * seed 之后才发终态帧，故 onSettled 之后回读 `task.seed` 一定已落库（#6602）。
+       * 图片测试只要图片、视频测试只要视频（#4596，全库唯一判据 isWantedOutput）。 */
+      let producedUrl: string | null = null;
       /* 取消（abort）本身也要走 settle：此前的 `!signal.aborted` 守卫把取消
        * 路径自己拦死了 —— 点击取消生成毫无效果、要等 30 分钟超时（#4080
        * 评论 12）。终态只判 `settled`；「取消后不再接受产物/失败收尾」由
@@ -256,14 +287,17 @@ export async function runWorkflowModelTest(args: {
           });
         },
         onOutput: (out) => {
-          /* 图片测试只要图片产物、视频测试只要视频产物（#4596，全库唯一判据）。 */
-          if (isWantedOutput(kind, out)) {
-            settleUnlessAborted(() => {
-              resolve({ kind, url: out.url });
-            });
+          if (producedUrl === null && isWantedOutput(kind, out)) {
+            producedUrl = out.url;
           }
         },
         onSettled: (r) => {
+          if (r.ok && producedUrl !== null) {
+            settleUnlessAborted(() => {
+              resolve({ kind, url: producedUrl ?? "" });
+            });
+            return;
+          }
           settleUnlessAborted(() => {
             reject(new Error(r.ok ? "任务完成但没有可用产物" : (r.message ?? "本地任务失败")));
           });
@@ -296,9 +330,25 @@ export async function runWorkflowModelTest(args: {
   if (result === null) {
     throw new Error("本地生成任务超时（30 分钟无响应），已停止等待");
   }
+  /* 实际使用的 seed：执行侧 finalize 把 `task.seed` 写成真实执行值，任务到终态后
+   * 回读快照即可拿到（随机 / 递增 时与用户输入的初始值不同）。读不到（任务失联 /
+   * 老数据）留空，运行记录据此回落输入值。尽力而为，不阻断产物展示。 */
+  let actualSeed: string | undefined;
+  try {
+    actualSeed = (await fetchTaskSnapshot(taskId))?.seed;
+  } catch {
+    actualSeed = undefined;
+  }
   args.onDebug([
     {
-      body: { kind, mode, taskId, workflow: workflow.name },
+      body: {
+        actualSeed,
+        kind,
+        mode,
+        seedMode,
+        taskId,
+        workflow: workflow.name,
+      },
       durationMs: Date.now() - startedAt,
       endpoint: `本地任务 ${taskId.slice(0, 8)}`,
       excerpt: result.url,
@@ -307,5 +357,10 @@ export async function runWorkflowModelTest(args: {
       status: 200,
     },
   ]);
-  return result;
+  return {
+    kind: result.kind,
+    url: result.url,
+    ...(seedMode === undefined ? {} : { seedMode }),
+    ...(actualSeed === undefined ? {} : { actualSeed }),
+  };
 }

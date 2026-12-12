@@ -23,16 +23,10 @@ import { vanillaApi } from "~/trpc/vanilla";
 import { fireAndForget } from "~/lib/async-action";
 import { isFailedTaskStreamStatus } from "~/lib/task-state";
 import type { RouterInputs } from "~/trpc/react";
-import { isPlainRecord, isRecord } from "~/lib/is-record";
+import { isRecord } from "~/lib/is-record";
 import { getSizePresetTable } from "~/lib/media/size-preset-store";
-import type { StyleRef } from "./types";
 import { extractSavedOutputs, type SavedOutput } from "./api-channel-shared";
-import {
-  isVideoMode,
-  modeUsesFirstFrame,
-  modeUsesLastFrame,
-} from "~/lib/workflow/workflow-exposed-params";
-import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import { modeUsesFirstFrame, modeUsesLastFrame } from "~/lib/workflow/workflow-exposed-params";
 import { isSeedMode, toComfySeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
 import {
   buildEncapsulatedInputs,
@@ -50,7 +44,15 @@ import {
   mountImagePortsForNodes,
   mountReferenceCapacityOf,
 } from "./reference-loader-plan";
-import { deriveEncapsulationStatus } from "./workshop-encapsulation-status";
+/* 工作流 / 风格卡清单拉取（含 WorkshopWorkflowOption 等）拆到 generation-client-workflows.ts
+ *（#6602 的文件规模收缩），这里原样再导出，既有调用点 import 不改。 */
+export {
+  fetchWorkshopStyles,
+  fetchWorkshopWorkflows,
+  type WorkshopWorkflowCategory,
+  type WorkshopWorkflowOption,
+  type WorkshopWorkflowSource,
+} from "./generation-client-workflows";
 /* TaskLogEntry 的定义随解析层走（task-log-progress.ts，ISSUE #4854 的模块循环
  * 破环）：本模块是它的消费方之一，再导出让队列 / 日志时间线 / 测试面板等
  * 既有调用点不必改 import。 */
@@ -117,6 +119,11 @@ export type TaskSnapshot = {
   error?: string;
   /** 已落盘产物（本地任务 imageUrl / clipUrl 的真值来源）。 */
   outputs: Array<SavedOutput>;
+  /** 本次实际使用的 seed（执行侧 finalize 落 `actualSeed ?? reqSeed`，见
+   *  `executor-finalize.ts`）。随机 / 递增 / 递减 时与用户输入的初始值不同，
+   *  固定时相同；老任务 / 没跑采样节点 → 缺省。测试模型运行记录回读它显示
+   *  「实际使用的 seed」（ISSUE #6602）。 */
+  seed?: string;
   /** 任务表里的状态原文（SUCCEEDED / FAILED / CANCELLED / RUNNING / QUEUED…）。 */
   status: string;
 };
@@ -136,170 +143,12 @@ export async function fetchTaskSnapshot(taskId: string): Promise<TaskSnapshot | 
     return {
       status,
       ...(typeof task.error === "string" && task.error ? { error: task.error } : {}),
+      ...(typeof task.seed === "string" && task.seed !== "" ? { seed: task.seed } : {}),
       outputs: extractSavedOutputs(task.images),
     };
   } catch {
     return null;
   }
-}
-
-/** 工坊里可选的生成模式：先把工作流按「内容类别（图 / 视频）」分栏，
- *  再在栏内按具体模式（文生图 / 图生图 / 文生视频 / 图生视频…）分类。
- *  工坊按当前阶段只展示对应类别下的工作流。 */
-export type WorkshopWorkflowCategory = "image" | "video";
-
-/** 工作流库来源：磁盘临时版 / 官方固件 / 用户云端存档。 */
-export type WorkshopWorkflowSource = "disk" | "official" | "cloud";
-
-/** 工作流库里的一个可选工作流（工坊「生成资源」下拉用）。 */
-export type WorkshopWorkflowOption = {
-  /** 服务端富化的内容类别（image / video / audio；未知按 image 处理）。 */
-  category: WorkshopWorkflowCategory;
-  /** 对外参数封装就绪：契约必备口「提示词」已有落点，工坊可直接驱动。 */
-  encapsulationReady: boolean;
-  id: string;
-  /** 挂在条目上的模型标签（工作流库「管理模型」维护，如 z-Image）。 */
-  modelTags: Array<string>;
-  /** 该工作流可跑的全部模式码（taskType 常是其中的默认模式）。 */
-  modes: Array<string>;
-  name: string;
-  /** 工作流库落库的 paramMap（含落点线与尺寸来源声明）——测试页据此判断
-   *  「尺寸是否由首张参考图决定」，与封装页读同一份事实。 */
-  paramMap?: Record<string, unknown>;
-  /** 工作流库来源；测试模型树据此区分磁盘 / 官方 / 云端。 */
-  source: WorkshopWorkflowSource;
-  taskType?: string;
-};
-
-/** 工作流列表项 → 工坊选项；字段缺失/异常时给出安全缺省。
- *
- *  类别优先取服务端富化的 typeCategory（由 taskType 在类型体系里查到），
- *  查不到则退到「模式码是否视频」。 */
-function toWorkflowOption(row: Record<string, unknown>): WorkshopWorkflowOption | null {
-  const id = row.id;
-  const name = row.name;
-  if (typeof id !== "string" || typeof name !== "string") {
-    return null;
-  }
-  const taskType = typeof row.taskType === "string" ? row.taskType : undefined;
-  const modes = Array.isArray(row.modes)
-    ? row.modes.filter((mode): mode is string => typeof mode === "string")
-    : [];
-  const declared = row.typeCategory;
-  const category: WorkshopWorkflowCategory =
-    declared === "video"
-      ? "video"
-      : declared === "image"
-        ? "image"
-        : isVideoMode(taskType) || modes.some((mode) => isVideoMode(mode))
-          ? "video"
-          : "image";
-  const modelTags = Array.isArray(row.modelTags)
-    ? row.modelTags.filter((tag): tag is string => typeof tag === "string" && tag !== "")
-    : [];
-  const mode = row.defaultMode ?? taskType ?? modes[0] ?? null;
-  const encapsulationReady = deriveEncapsulationStatus({
-    io: parseWorkflowIOMap(row.workflowIO),
-    paramMap: isPlainRecord(row.paramMap) ? row.paramMap : null,
-    mode: typeof mode === "string" ? mode : null,
-  }).ready;
-  /* 有磁盘路径的一律是临时版；在线行再按官方 / 云端分档。
-   * 老载荷缺 source 时用 origin 兜底，默认与工作流库一致落云端。 */
-  const source: WorkshopWorkflowSource =
-    typeof row.sourcePath === "string" && row.sourcePath !== ""
-      ? "disk"
-      : row.source === "disk" || row.source === "official" || row.source === "cloud"
-        ? row.source
-        : row.origin === "official"
-          ? "official"
-          : "cloud";
-  return {
-    id,
-    name,
-    ...(taskType === undefined ? {} : { taskType }),
-    category,
-    modes,
-    modelTags,
-    encapsulationReady,
-    source,
-    ...(isPlainRecord(row.paramMap) ? { paramMap: row.paramMap } : {}),
-  };
-}
-
-/** 拉取工作流列表，供工坊选择「用哪个工作流库工作流生成」。
- *
- *  workflow.list 的返回形状是 `{ workflows, localPending, localRoots }`
- *  （本地工作流根目录跟踪加入后，#4119）；历史上是裸数组 —— 两种形状都认，
- *  取 `workflows` 数组，否则「生成资源」与测试模型页的候选会恒为空。 */
-export async function fetchWorkshopWorkflows(): Promise<Array<WorkshopWorkflowOption>> {
-  const res = await vanillaApi.workflow.list.query({});
-  /* `workflow.list` 的返回形状演进过（ISSUE #4119）：早期是裸数组，现在是
-   * `{ workflows, localPending, localRoots }`（带本地工作流根目录跟踪字段）。
-   * 两种都认、取 `workflows` 数组 —— 客户端只用得到列表本身；都不是 ⇒ 空列表
-   * （调用点把空当「没有工作流」渲染空态，不抛）。 */
-  const rows: unknown[] = Array.isArray(res)
-    ? res
-    : isRecord(res) && Array.isArray(res.workflows)
-      ? res.workflows
-      : [];
-  const out: Array<WorkshopWorkflowOption> = [];
-  for (const row of rows) {
-    if (!isRecord(row)) {
-      continue;
-    }
-    const option = toWorkflowOption(row);
-    if (option) {
-      out.push(option);
-    }
-  }
-  return out;
-}
-
-/** 技能行 → 风格卡；缺字段的行**丢掉**而不是抛错 —— 少一张风格卡比整块面板
- *  空白好，且这条口在挂载期的三路拉取里，抛出去会被调用点的 catch 吞成「没有技能」。 */
-function toStyleRef(row: Record<string, unknown>): StyleRef | null {
-  const slug = row.slug;
-  const name = row.name;
-  const promptTemplate = row.promptTemplate;
-  if (typeof slug !== "string" || typeof name !== "string" || typeof promptTemplate !== "string") {
-    return null;
-  }
-  return {
-    slug,
-    name,
-    icon: typeof row.icon === "string" ? row.icon : "✨",
-    promptTemplate,
-    negativePrompt: typeof row.negativePrompt === "string" ? row.negativePrompt : undefined,
-    defaultParams: isRecord(row.defaultParams) ? row.defaultParams : undefined,
-  };
-}
-
-/** 拉取技能（风格卡）清单。
- *
- *  口是 tRPC 的 `skill.list`，与成片工作室同一扇门 —— 内置技能种子因此只有一份
- *  （`~/lib/skills-seed`，由仓储的 `ensureBuiltIns` 落库）。
- *
- *  这里原先发的是 `fetch("/api/skills")`，而仓库里**没有这个路由**：请求必然 404，
- *  404 的 HTML 又让 `res.json()` 抛错，被调用点那句 `catch {}` 吞成「没有技能」，
- *  于是工坊的风格卡常年空态、全仓库没有一条判据红过。「客户端写的地址有没有落点」
- *  由 `tests/rest-endpoint-targets.test.ts` 钉住。 */
-export async function fetchWorkshopStyles(): Promise<Array<StyleRef>> {
-  const res = await vanillaApi.skill.list.query();
-  const rows: unknown = res.skills;
-  if (!Array.isArray(rows)) {
-    return [];
-  }
-  const out: Array<StyleRef> = [];
-  for (const row of rows) {
-    if (!isRecord(row)) {
-      continue;
-    }
-    const style = toStyleRef(row);
-    if (style) {
-      out.push(style);
-    }
-  }
-  return out;
 }
 
 /** 一次封装结果 + 该工作流在库里的模式信息（供调用方按模式做提示/校验）。 */

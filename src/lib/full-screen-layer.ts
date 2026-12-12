@@ -141,12 +141,12 @@ export const FULL_SCREEN_LAYER_ABOVE_STATUS_BAR_CLASS = `fixed ${TITLE_BAR_TOP_C
 /**
  * 拼出全屏视图层的完整 class 串（定位 + z-index + 视图自身布局）。
  *
- * @param zClass  z-index 工具类，取自浮层刻度表（规范 16 §16.2.5）：
- *                 全屏视图走 `${zClass("modal")}`，调试类视图可再用 `Z.base`
- * @param extra   该视图自身的布局 class（`flex flex-col` / `bg-bg` 等）
+ * @param zIndexClass 已取好的 z-index 工具类**值**（调用处写 `zClass("modal")`，
+ *                    取自浮层刻度表；调试类视图可再用 `Z.base`）
+ * @param extra       该视图自身的布局 class（`flex flex-col` / `bg-bg` 等）
  */
-export function fullScreenLayerClass(zClass: string, extra = ""): string {
-  const parts = [FULL_SCREEN_LAYER_CLASS, zClass.trim(), extra.trim()];
+export function fullScreenLayerClass(zIndexClass: string, extra = ""): string {
+  const parts = [FULL_SCREEN_LAYER_CLASS, zIndexClass.trim(), extra.trim()];
   return parts.filter(Boolean).join(" ");
 }
 

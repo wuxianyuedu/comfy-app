@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isRecord } from "~/lib/is-record";
 import { readStorageItem, removeStorageItem, writeStorageJson } from "~/lib/browser-storage";
+import type { SeedMode } from "~/lib/workflow/seed-mode";
 
 import type { ModelTestResult, ModelTestUsage } from "./model-test-result";
 import type { ChatParameters, ModelTestKind, ModelTestValues } from "./model-test-config";
 
 export type ModelTestRun = {
+  /** 本次**实际使用**的 seed（执行侧落库的真实值，随机 / 递增 时 ≠ 输入值；固定时相同）。 */
+  actualSeed?: string;
   chatParameters?: ChatParameters;
   durationMs: number;
   endpoint?: string;
@@ -17,6 +20,8 @@ export type ModelTestRun = {
   model: string;
   referenceImages: Array<string>;
   result: ModelTestResult;
+  /** 本次实际生效的 seed「控件后行为」四态；未显式设定（无 control_after_generate）时缺省。 */
+  seedMode?: SeedMode;
   sessionKey: string;
   startedAt: number;
   status: "cancelled" | "failed" | "succeeded";

@@ -57,7 +57,7 @@ export function SidebarTabSection() {
   return (
     <>
       <SettingsCard>
-        <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
+        <p className="text-ink-soft mb-4 text-xs leading-relaxed">
           每个界面点开后是
           <strong className="text-ink/80">切走保留</strong>
           （切走后仍占一个页签）还是
@@ -68,7 +68,7 @@ export function SidebarTabSection() {
         </p>
         {pending ? (
           <div aria-live="polite" className="flex flex-col gap-1" role="status">
-            <span className="text-muted-foreground mb-1 text-xs">正在读取页签配置…</span>
+            <span className="text-ink-muted mb-1 text-xs">正在读取页签配置…</span>
             {Array.from({ length: 6 }, (_unused, index) => (
               <div
                 className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}
@@ -106,7 +106,7 @@ export function SidebarTabSection() {
                 >
                   <div className="min-w-0">
                     <div className="text-ink/90 text-sm font-medium">{item.label}</div>
-                    <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                    <p className="text-ink-soft mt-0.5 text-xs leading-relaxed">
                       {MODE_HINT[mode]}
                     </p>
                   </div>
@@ -156,7 +156,7 @@ export function SidebarTabSection() {
         <div className={`${SETTINGS_ROW_CLASS} flex items-start justify-between gap-4`}>
           <div className="min-w-0">
             <div className="text-ink/90 text-sm font-medium">入口位置</div>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+            <p className="text-ink-soft mt-0.5 text-xs leading-relaxed">
               时间线面板的入口放哪：收进右上角应用菜单，或在侧边栏常驻一项。
             </p>
           </div>
@@ -211,7 +211,7 @@ function Choice<T extends string>({
           nativeButton
           render={
             <Button
-              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
+              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
               size="sm"
               variant="ghost"
             />

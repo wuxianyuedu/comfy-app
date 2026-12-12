@@ -170,9 +170,9 @@ export function useWorkshopProductionSync(
         onStale: () => {
           setServerChanged(true);
           /* 取回服务端那份算可读差异，避免「采纳/忽略」变成盲选（#5530）。 */
-          const projectId = activeProjectRef.current;
-          if (projectId !== null && projectId !== "") {
-            void fetchServerDraft(projectId).then((serverDraft) => {
+          const activeId = activeProjectRef.current;
+          if (activeId !== null && activeId !== "") {
+            void fetchServerDraft(activeId).then((serverDraft) => {
               const summary = describeDraftDifference(latestDraftRef.current, serverDraft);
               setServerChangedSummary(summary);
             });

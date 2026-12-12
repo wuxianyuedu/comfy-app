@@ -235,9 +235,9 @@ describe("loadMarkdownRenderer —— 按需取渲染器", () => {
   });
 
   it("拿到的函数真能渲染（不是把 undefined 转出去）", async () => {
-    const { markdownToHtml } = await loadMarkdownRenderer();
-    expect(markdownToHtml("**粗**")).toContain("<strong>");
-    expect(markdownToHtml("")).toBe("");
+    const { markdownToHtml: lazyToHtml } = await loadMarkdownRenderer();
+    expect(lazyToHtml("**粗**")).toContain("<strong>");
+    expect(lazyToHtml("")).toBe("");
   });
 
   it("与静态出口同源：两条路径的产物逐字相同", async () => {
