@@ -660,8 +660,9 @@ export function readCallbackOwners({
    * （ISSUE #6606：此前每跑最多六个注定 403 的请求 + 两行同义日志）。落进与「被 403 挡回来」
    * **完全相同**的输出面 —— `denied` 置位（「这条路走不通」≠「问过没答」，回读格据此不许提前
    * 收工）、stillWanted 逐个记「问过没答」，判决一个字不改。执行者不在场仍单独分开
-   * （#6461：装工具与换证据是两种下一步）。环 1 的 `--sn` 定向查在另一片域（`repo-cnb-trigger:r`
-   * 族），照旧发 —— 那正是 #6550 之后归属的主路。 */
+   * （#6461：装工具与换证据是两种下一步）。环 1 那条 `--sn` 定向查**照发**：它是 #6550
+   * 之后剩下的另一条归属路，本单不收它 —— 而它在 CI 里读成骨架（`data=errcode,errmsg`）
+   * 正是 #6572 在追的那件事，不在这里顺手判。 */
   if (prTokenLacksHistoryScope(env)) {
     absent = probeExecutorAbsent(exec);
     log(
