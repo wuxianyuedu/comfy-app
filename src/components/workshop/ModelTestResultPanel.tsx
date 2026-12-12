@@ -32,6 +32,7 @@ import { safeFileNameSegment } from "~/lib/safe-name";
 import { formatClock } from "~/lib/time-format";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { classifyModelTestError } from "./model-test-runs";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 import { CopyTextButton } from "./CopyTextButton";
 import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
 import type { useModelTest } from "./hooks/use-model-test";
@@ -348,16 +349,15 @@ function ResultCard({ c }: { c: ResultCardController }) {
   );
 }
 
-/** 日志卡：有日志或运行失败时展开列表，否则只占一行提示（不再撑一块空灰框）。
- *  渲染在**中栏**（生成卡下方）—— 右栏太窄，等宽字体行频繁截断；贴着生成动作
- *  也更好读。头部操作区：「自动滚动」开关（#4743）+「大屏查看」入口（有本地任务才出现）。
- *  文案说用户看得懂的话（本轮：原「卡住时看最后几行定位节点」是开发话术）。 */
+/** 日志卡（中栏，#4743）：整行标题是可折叠开关（状态持久化），折叠只留一行；
+ *  展开后是「自动滚动 / 大屏查看」操作行 + 日志列表。渲染在中栏（右栏太窄，
+ *  等宽字体行频繁截断）。 */
 export function LogsCard({
   failed,
   logs,
   onOpenScreen,
 }: {
-  /** 运行失败：即使没有日志行也展开，给用户留一个看现场的入口。缺省按未失败处理。 */
+  /** 运行失败：即使没有日志行也留一句看现场的提示。缺省按未失败处理。 */
   failed?: boolean;
   logs: Array<TaskLogEntry>;
   /** 打开「大屏查看日志」弹窗；不传 = 当前没有可看的任务（按钮不出现）。 */
@@ -365,53 +365,46 @@ export function LogsCard({
 }) {
   const [autoscroll, setAutoscroll] = useState(true);
   const hasLogs = logs.length > 0;
-  const expanded = hasLogs || failed;
   return (
-    <Panel
-      action={
-        expanded ? (
-          <>
-            <FieldLabel className="text-ink-muted text-2xs flex cursor-pointer items-center gap-1.5 select-none">
-              <Checkbox
-                checked={autoscroll}
-                className="accent-primary size-3.5 cursor-pointer"
-                onCheckedChange={(checked) => {
-                  setAutoscroll(checked === true);
-                }}
-              />
-              自动滚动
-            </FieldLabel>
-            {onOpenScreen !== undefined && (
-              <Button
-                className="text-ink-muted hover:bg-subtle hover:text-ink-strong text-2xs h-auto rounded-md px-2 py-1"
-                onClick={onOpenScreen}
-                size="sm"
-                variant="ghost"
-              >
-                <Maximize2 className="size-3" data-icon="inline-start" />
-                大屏查看
-              </Button>
-            )}
-          </>
-        ) : undefined
-      }
+    <CollapsiblePanel
+      hint={hasLogs ? `最近 ${String(logs.length)} 行` : "点「生成」后实时显示"}
       icon={<ScrollText />}
+      storageKey="workshop:model-test-logs-collapse:v1"
       title="执行日志"
     >
-      {expanded ? (
-        hasLogs ? (
-          <TaskLogSection autoscroll={autoscroll} logs={logs} />
-        ) : (
-          <p className="text-ink-soft text-xs leading-relaxed">
-            运行失败 —— 没有捕获到日志行，请查看上方的失败原因。
-          </p>
-        )
+      <div className="flex flex-wrap items-center gap-2">
+        <FieldLabel className="text-ink-muted text-2xs flex cursor-pointer items-center gap-1.5 select-none">
+          <Checkbox
+            checked={autoscroll}
+            className="accent-primary size-3.5 cursor-pointer"
+            onCheckedChange={(checked) => {
+              setAutoscroll(checked === true);
+            }}
+          />
+          自动滚动
+        </FieldLabel>
+        {onOpenScreen !== undefined && (
+          <Button
+            className="text-ink-muted hover:bg-subtle hover:text-ink-strong text-2xs h-auto rounded-md px-2 py-1"
+            onClick={onOpenScreen}
+            size="sm"
+            variant="ghost"
+          >
+            <Maximize2 className="size-3" data-icon="inline-start" />
+            大屏查看
+          </Button>
+        )}
+      </div>
+      {hasLogs ? (
+        <TaskLogSection autoscroll={autoscroll} logs={logs} />
       ) : (
         <p className="text-ink-soft text-xs leading-relaxed">
-          还没有运行日志 —— 点「生成」后会实时显示在这里。
+          {failed === true
+            ? "运行失败 —— 没有捕获到日志行，请查看上方的失败原因。"
+            : "还没有运行日志 —— 点「生成」后会实时显示在这里。"}
         </p>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 
