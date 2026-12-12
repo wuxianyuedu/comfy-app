@@ -100,6 +100,9 @@ export const TITLE_ENV_KEY = "GA_PR_TITLE";
 /** 送进请求体 `title` 的长度上限（`dto.LogInfo.title` 没有说明长度，这里给个防呆值）。 */
 const TITLE_MAX_LEN = 200;
 
+/** 合法 sha：40 位十六进制。 */
+const SHA_RE = /^[0-9a-f]{40}$/i;
+
 /**
  * 把 PR 标题拼成 build 标题：`<PR 标题> (#<PR号>) · sha=<预合并 sha>`。
  *
@@ -144,9 +147,6 @@ const FAIL_JOB_RESULTS = new Set(["failure", "timed_out", "action_required"]);
 
 /** 被取消 / 需要人工介入的 job result —— 它不是「判据红」（ISSUE #6546）。 */
 const CANCELLED_JOB_RESULT = "cancelled";
-
-/** 合法 sha：40 位十六进制。 */
-const SHA_RE = /^[0-9a-f]{40}$/i;
 
 /**
  * 一次 HTTP 读数的最小形状（注入面用，不给 `typeof fetch` 逼测试做断言）。
