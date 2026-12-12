@@ -133,7 +133,7 @@ export function useSimulatedProgress(tasks: Array<TaskItem>) {
             }
           } else {
             if (prev[task.id] !== null && prev[task.id] !== undefined) {
-              delete next[task.id];
+              Reflect.deleteProperty(next, task.id);
               dirty = true;
             }
           }

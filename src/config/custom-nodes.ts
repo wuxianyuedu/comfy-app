@@ -442,13 +442,13 @@ export async function refreshCustomNodes(base = ""): Promise<number> {
     const count = buildInto(next, manifest, nextPackages);
     // 就地替换对外导出的 const map 内容（消费方持有的是同一引用）。
     for (const k of Object.keys(CUSTOM_NODE_TYPES)) {
-      delete CUSTOM_NODE_TYPES[k];
+      Reflect.deleteProperty(CUSTOM_NODE_TYPES, k);
     }
     Object.assign(CUSTOM_NODE_TYPES, next);
     // 同步包来源映射，让 ComfyNode 不必重新解析 manifest
     // 就能渲染左下角页脚。
     for (const k of Object.keys(CUSTOM_NODE_PACKAGE)) {
-      delete CUSTOM_NODE_PACKAGE[k];
+      Reflect.deleteProperty(CUSTOM_NODE_PACKAGE, k);
     }
     Object.assign(CUSTOM_NODE_PACKAGE, nextPackages);
     /* 表已经换完：把结论记进可读状态并广播一次，让订阅侧（画布的页脚 / 渲染链标注）

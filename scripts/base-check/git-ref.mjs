@@ -194,7 +194,7 @@ export const GIT_ENV_DENY = [
 export function cleanGitEnv() {
   const env = { ...process.env };
   for (const key of GIT_ENV_DENY) {
-    delete env[key];
+    Reflect.deleteProperty(env, key);
   }
   return env;
 }

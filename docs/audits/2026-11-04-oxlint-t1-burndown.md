@@ -1546,6 +1546,105 @@ WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`Us
 `saveLlmSettings` 天然跨仓储，单独一份）。入口文件变 barrel，调用方导入路径零改动；
 `repository.test.ts` 91 条与 `src/lib/llm` 378 条用例照绿。**本规则 6 份全清**。
 
+**清账进度（2026-12-11，A 批收官：`react/rule-suppression` 20 处）**：20 处**全是**
+`oxlint-disable-next-line react/exhaustive-deps`，处置分三档，零禁用：
+
+1. **补进依赖（12 处）**：它们省略的都是稳定引用 —— `patch`（父级 `useCallback([id, setNodes])`）、
+   `applyProduction`（`useCallback([applyDraft, setDraftCache])`）、`fetchDetail` / `updateStack`、
+   `useState` setter、store 句柄（`viewerApi` / `rgthreeApi`）、`activeSeedKey`（`workflowId|mode`
+   的派生串）、测试里的收集数组。稳定引用写进依赖**不改变触发时机**。
+2. **改走「挂载时那份」ref（4 处）**：`useWorkshopTaskRecovery` / `useWorkshopDraftRestore` /
+   `useCanvasHydration` / `useModelLibrary` 的挂载一次性 effect —— 语义就是「用挂载那一刻的
+   回调」，收进 `useRef` 初值比塞进依赖更贴语义（塞进去会变成「回调换了就再跑一次」）。
+3. **改走「最新值」ref（5 处）**：`ModelTestView` ×2、`ReviewVerdictDialogButton`、
+   `AdapterNav`、`graph-derivation`、`ShotReviewDialog` —— 触发点固定（`pendingReprint` /
+   `open` / `q` / `detail`），而 controller / `groups` / `workflowId` 逐渲染换引用；用
+   「提交后同步的最新值 ref」承接，触发时机不变。
+
+顺带两个真修正：`useDebouncedLoader` 的动态长度依赖数组（`[...deps]`）换成调用处拼的
+`depsKey`；`GlobalStepLogPanel` 的 `useMemo` 三条「重算触发器」作为快照参数交给
+`listCachedTaskIds`（判据因此看得见它们参与计算）。
+
+**发现的一件事（值得记）**：去掉 suppression 之后，同一文件里**被静默跳过的 React Compiler
+规则**开始报错了 —— `GlobalStepLogPanel` 的 `setViewTaskId(activeTaskId)`（`react/set-state-in-effect`）
+就是之前被 suppression「顺带豁免」掉的。它改成渲染期「由 props 派生 state」的官方形态
+（同组件条件 setState ＋ 保留 `viewTaskId ?? activeTaskId` 的派生）。也就是说
+`react/rule-suppression` 清账不是删注释，是**把整块之前看不见的判据面打开了**。
+
+A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全清。
+
+**清账进度（2026-12-12，B 批第一块：两条小件清 88 处、余 11 处）**：
+
+- `typescript/no-dynamic-delete` **53 / 63 处** → `Reflect.deleteProperty(obj, key)`（规则文档给的替代
+  形态，语义逐字等价；仓内已有先例）。唯一注意点：`(globalThis as X)[KEY]` 这种外层断言要去掉，
+  否则 Reflect 收到的是一个「值」而不是对象。余下 **10 处**全在 **R5 收缩棘轮**文件里
+  （`WorkflowStores` 2、`WorkflowLibraryList` 2、`use-custom-nodes-settings` 1、`use-workflow-actions` 1、
+  `ShotStudio` / `VideoStudio` / `raw-overrides` / `workflow-param-mapping` 各 1）—— 那些文件 >500 行，
+  碰一次就得再缩 30 行，和 `max-lines` 拆文件是同一件事，留给 C 批。
+- `typescript/use-unknown-in-catch-callback-variable` **35 / 36 处** → 拒绝回调参数标 `unknown`：
+  TS 侧直接写 `(error: unknown)`（体内按 `instanceof Error` / `isPlainRecord` / `isRecord` 收窄）；
+  `.mjs` / `.cjs` 无类型注解，改用 **JSDoc `@param {unknown}`**（`async (error)` 上那一行内联注释
+  不算参数类型，得挂到 `catch(` 的参数位置上）。余下 **1 处**在 `scripts/dev-launcher.mjs`：那份脚本
+  已顶 `scripts/**` 900 行硬闸（899/900），JSDoc 会把 `.catch` 的参数挤成多行、必然越线 —— 与
+  「拆 launcher」同一件事。
+  顺带把 5 份 tRPC 用例各自的 `codeOf` / `envelope` 收进 `tests/helpers/trpc.ts` 的 `trpcErrorCode`
+  （原来 5 份拷贝都在用手写 `(error: { code?: string })` 硬读字段）；`fetch-daily-shell.test.ts` 三个
+  「期望抛错」用例加了一处 `expectError(unknown): Error` 收窄小件。
+- 顺带抽了 `src/lib/omit-key.ts`：6 处「从 Record 摘掉一个键」原在 `setState` 的函数式
+  updater 里，`Reflect.deleteProperty(...)` 作**裸调用语句**会被 `check-react-updater-purity`
+  拦下（updater 必须纯函数、不许副作用调用语句）。收成 `omitKey(prev, key)` 后 updater 是
+  返回表达式，两个判据同时成立；语义仍是「入参不动 + 浅拷贝去掉该键」。
+- 两条规则**暂不进**「已清零规则集」闸（没清完），残余名单留在挂账模块里、各写清为什么卡住。
+
+**清账进度（2026-12-12，B 批第二块：`max-depth` 12 处 / 12 份）**：只做「深度 5」（超标一层）
+且不受 R5 收缩棘轮约束的文件 —— 判据（126 处 / 44 份）里深度 6–8 的 13 份、以及 >500 行的
+文件留给拆文件那一批。改法只有三条：
+
+- **抽内层函数**（多数）：`bareCallProblems`（updater-purity）、`r1Problem`（file-structure）、
+  `grewEntries`（scripts-typecheck）、`resolveEntryFromTag`（screen-inventory）、`changedRow`
+  （lock-diff）、`collectFsWriteBindings`（idempotency-scan）、`logShallowReadFailure`
+  （mirror-hosted-await）、`mergeStateVerdict`（ship-preflight）、`recordNodeSample`（a11y 用例）、
+  `countTableRows`（db-schema-state）、`staleEntryLine`（freshness-ledger）。
+- **合并条件**：`use-task-step-log-stream` 的失败日志行与外层 `error` 判据并成一句，
+  再用 `FAILURE_STATUSES` 常量替掉三连 `||`。
+- 逐处跑 `--type-aware` 探针复核；抽出来的函数一律保留原判据字面（只挪位置，不改语义）。
+
+余 **114 处 / 32 份**。同批确认 `no-shadow` 没有因为这次重构冒出新的（探针逐文件比对账）。
+
+**清账进度（2026-12-12，B 批第三块：`no-shadow` 50 处 / 33 份）**：只动 ≤500 行的文件（>500 行的
+一动就撞 R5「本次须净瘦 30 行」，那些归拆文件批）。三类形态：
+
+- **`setState` 函数式 updater 的回调参数与外层同名**（`prev => prev.map(prev => …)`）：
+  内层改 `item` / `shot`，语义逐字等价。
+- **`map` / `filter` / `find` 回调参数遮蔽同名集合或常量**（`list.map((list) =>`、
+  `presets.find((preset) =>`、`modelTagLib.filter((modelTagLib) =>`）：回调参数换成
+  `row` / `option` / `tag`，被遮蔽的那一侧保持原样。
+- **`vi.hoisted` 工厂里的局部名与外层解构同名**（`const { holders } = vi.hoisted(() => { const holders = … })`）：
+  工厂内改名、返回值键保持原名，导出面不变。
+
+顺带修一处**真缺陷**（不是改名）：`use-dev-server-liveness.ts` 的
+`isPreviousRunExit(record, probe.currentRunId)` 里的 `probe` 一直指**被遮蔽的局部 fetch 结果**
+（外层还有一个 `probe` 是探活 useCallback）—— 改名后这句话才第一次说清楚它读的是谁。
+
+余 **134 处 / 77 份**；其中 110 处在 >500 行文件里。
+
+**清账进度（2026-12-12，拆文件第一刀：`reaper.ts` 837 → 三份）**：这是「R5 是 B 批硬边界」
+那条结论的第一次正面处理 —— 凡在 >500 行的文件里改名/抽函数，都要同笔净瘦 30 行，
+所以只能连拆一起做。拆法与收益：
+
+- `reaper-core.ts`（296 行）：依赖注入接缝（`configureReaper` / `resolveTaskRepo`）、
+  tick 常量、`reaperState`（globalThis 单例）、`claimTerminal` / `queueEntries` /
+  `isTaskClaimedInProcess` / `comfyHasActiveWorkflow` —— 三份共用。
+- `reaper-running.ts`（368 行）：RUNNING 侧对账 sweeper。原内联 72 行的「查 /history → 判」
+  抽成 `historyVerdict` / `verdictFromHistory` / `verdictWhenMissing` / `promptStillQueued`
+  四个小件，主循环只剩两句分派（`handleNoPromptIdRow` / `handleRunningRow`）。
+- `reaper.ts`（363 行）：两条 QUEUED sweeper + 生命周期；公开面原样 re-export，
+  调用方（`instrumentation.ts` / `executor-host` 的注入链）零改动。
+
+收益：`max-depth` 在 `reaper.ts` 的 **13 处全清**（现 0）；`max-lines` 那条（837 行）消失；
+`no-underscore-dangle` 的 2 处（`__comfyReaper_v2`）随 globalThis 键搬到 `reaper-core.ts`，
+名单跟着改路径；`no-shadow` 的 1 处随拆分消失。三条规则的**判据与文案逐字未改**。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
@@ -1686,12 +1785,12 @@ WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`Us
 切法：**小件先清、结构规模类跟上、大件最后按文件啃**。每批的「已清」= 该规则模块里的行被删掉、
 对应文件的规则回到判决面；整条清完就删模块与 `fullRulesetStock` 里那一行，并把 4.2 表里的状态改掉。
 
-| 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                                                                |
-| --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**已清 18 条（含 `max-classes-per-file` 6 份全清）。A 批只剩 `react/rule-suppression` 20 处** |
-| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀                                                                                                                                   |
-| C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                                                                |
-| D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                                                                  |
+| 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**19 条全清（160 处），`max-classes-per-file` 6 份全清** |
+| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀。**两条小件已清 88 处（余 11 处卡在 R5 棘轮 / 900 行硬闸，并入拆文件那一批），剩 4 条整件**  |
+| C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                           |
+| D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                             |
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
 「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，

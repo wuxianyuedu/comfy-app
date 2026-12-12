@@ -87,12 +87,15 @@ export function useSettingsRemoteModels(input: {
 
   /** 模型「实际使用」测试（chat / 生图 / 生视频各一次真实调用）。
    *  网络封装在 lib/llm/usage-test-client，密钥解析在服务端完成。 */
-  const testModelUsageFn = useCallback(async (input: UsageTestInput) => testModelUsage(input), []);
+  const testModelUsageFn = useCallback(
+    async (usageInput: UsageTestInput) => testModelUsage(usageInput),
+    [],
+  );
 
   /** 「继续等待」已提交的异步视频任务（同一条目连接参数 + taskId，只查不重交）。
    *  网络封装在 lib/llm/usage-test-client，密钥解析在服务端完成。 */
   const queryUsageTaskFn = useCallback(
-    async (input: UsageTaskQueryInput) => queryUsageTask(input),
+    async (usageInput: UsageTaskQueryInput) => queryUsageTask(usageInput),
     [],
   );
 

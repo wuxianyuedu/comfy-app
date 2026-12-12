@@ -79,8 +79,8 @@ export function useRequestPreview(args: {
           return { ok: true as const };
         },
         {
-          report: (kind, text) => {
-            if (kind === "err") {
+          report: (reportKind, text) => {
+            if (reportKind === "err") {
               onError(text);
             }
           },

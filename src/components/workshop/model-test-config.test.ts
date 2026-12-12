@@ -22,18 +22,17 @@ import {
   defaultSizeValues,
   fallbackTestRows,
   modeTabsForKind,
-  modelTestIdentity,
   modelTestSessionKey,
   randomPromptFor,
   serializeModelTestJson,
-  sizeSpecToValues,
-  sizeValuesToSpec,
   testCandidatesForKind,
   unencapsulatedWorkflowsForKind,
   workflowIdFromCandidateValue,
   type ModelTestValues,
   type TestCandidate,
 } from "./model-test-config";
+import { modelTestIdentity } from "./model-test-identity";
+import { sizeSpecToValues, sizeValuesToSpec } from "./model-test-size";
 
 const taggedWorkflow: TestCandidate & { workflow: WorkshopWorkflowOption } = {
   baseUrl: null,

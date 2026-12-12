@@ -28,6 +28,9 @@ import { probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
 import { field, pipelineIdOf, snOfTargetUrl, STATUS_PREFIX } from "./ci-ga-verdict-ids.mjs";
 import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
 import { callbackBuildDenied, callbackSnOf, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
+/* 「这一跑的令牌恒读不到构建列表」的判据住在范围件里（ISSUE #6606）：PR 事件注入的
+ * `CNB_TOKEN` 没有 `repo-cnb-history:r`（#3491）且没有开关（#3446）⇒ 列表查询不必发出去。 */
+import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /* 三份原样再导出，让既有 import（用例、`ci-ga-verdict-readout.mjs` 的转出口）逐字
  * 不变 —— 一份实现、多个出口（§12.18）：
@@ -127,7 +130,7 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
- *   fromTargetUrl?: number, denied?: boolean, absent?: boolean,
+ *   fromTargetUrl?: number, denied?: boolean, absent?: boolean, runStartMs?: number,
  *   identityOf?: (sn: string) => {pr: string, sha: string}}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
@@ -141,11 +144,14 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   `identityOf(sn)` 是**不依赖构建历史读权**的归属证据（ISSUE #6452）：按构建号读回
  *   回调 build 自己的日志、从里面认出它自报的 `pr=` / `sha=`。调用方带缓存注入；不给
  *   就整条退回原来的三层判据。
+ *   `runStartMs` 是**本跑回读格的起始时刻**（ISSUE #6624）：终态行的 `updated_at` 早于它 ⇒
+ *   那一行不是本跑写的（重建复用同一枚预合并 sha 时，看到的是上一跑的结论），对本跑当作没有行、
+ *   继续等覆盖。不给 / 读不出那一枚时间 ⇒ 不挡，行为与改动前逐字相同。
  *   `byRunSha` / `fromTargetUrl` 只服务「按本跑 sha 枚举出来的那一笔」（ISSUE #6437）：
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, stale: {at: string, sn: string, state: string} | null, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -257,6 +263,39 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
       }
     }
   }
+  /* 「这一行是谁写的」此前没人问（ISSUE #6624）。预合并 sha 是「分支 tip ⊕ 目标分支」的函数，
+   * 而网页点「重新构建」**不改 tip** ⇒ 复用的还是同一枚合成提交，于是**上一跑**那笔回调写的终态行
+   * 在 sha 上与本跑逐字相同 —— `belongsToOtherRun` 那两层（比 sha、比 PR 号）全都判不出它不是本跑的。
+   * 现场（PR #6571 · 重建 `cnb-uqb-1k9l82tsj`，13:46:40 起跑，33s 收工）：
+   *   L17 `…state=error ⇒ 这一笔没有可用判决（已是终态，已等 0m / 预算 70m）`
+   *   L20 `回调 build=cnb-02k-1k9l3ufqb · state=error · 绑 sha=(未标) · 本跑 sha=337450e8`
+   * 而同一时刻 GA 侧那次新派发（run 48981600142，13:46）**还在跑**（conclusion 为空）——
+   * 用户原话「GA 那边还在跑，cnb 这边已经判结束了」就是这一形。
+   *
+   * ⚠️ 这里**只出读数，不摘行、不改判决**（本单一度试过「早于本跑 ⇒ 当没有这行」，实测撞掉
+   * 33 条既有契约 —— #6477 那一族钉的就是「本笔已终态 + 归属结构性读不出 ⇒ 一眼收工」。根因是
+   * PR 档上回读格**无从分辨**「本跑早到的判决」与「上一跑复用同一枚 sha 的旧判决」：唯一的
+   * 分辨器是时间，而时间两形同值。要真正修掉它，得让**每一跑有自己的对号证据**（派发侧带上
+   * `GA_CALLBACK_SHA` / 重建时平台换掉预合并 sha），不是在这里改严判据。
+   * 于是这一格做能做实的那一半：**把「这行写在本跑开跑之前」说出来**，让读者知道手上的
+   * 结论可能是旧的、以及怎样才拿得到新的（换 tip，不是点重建）。
+   * `runStartMs` 缺席 / 那一枚时间读不出（空、非 ISO）⇒ 一律 `null`，行为与改动前逐字相同。 */
+  const staleRow = (() => {
+    const startMs = evidence.runStartMs;
+    if (latest === undefined || typeof startMs !== "number" || !Number.isFinite(startMs)) {
+      return null;
+    }
+    const at = readOf(latest).at;
+    const writtenAt = Date.parse(at);
+    if (!Number.isFinite(writtenAt) || writtenAt >= startMs) {
+      return null;
+    }
+    return {
+      at,
+      sn: snOfTargetUrl(field(latest, "target_url")),
+      state: String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    };
+  })();
   /* 本跑那一笔的**身份读数**（#6369）：判红时「这条红是谁的」此前只能翻另一张单子的
    * 日志才拿得到 —— status 项自己带着 context / target_url / updated_at，那串 sn 还
    * 能回查到它绑的 sha。于是把「我读到的是哪一条」一并交出去，判红那一行就能自己说清。
@@ -456,6 +495,9 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     others,
     present: latest !== undefined,
     pr: latestOwner.pr,
+    /* 「看见了一行，但那不是本跑写的」（ISSUE #6624）：`{sn, state, at}` 或 `null`。
+     * 它只喂人读那一行话术 —— 入账、退码、早收工三处一个字都不接它（旧行已从 `latest` 摘掉）。 */
+    stale: staleRow,
     sha: latestSn === "" ? "" : latestOwner.sha,
     sn: latestSn,
     ownerShaMissing,
@@ -530,18 +572,24 @@ export function readCallbackSnList(payload) {
  * 本跑自己那笔 `failure` 被念成「没判过」。可是**回调 build 自己就绑着本跑的预合并
  * sha**（`build get-build-logs --sha <预合并 sha> --event api_trigger_ga_verdict`
  * 实测直接命中一条记录，带 `title` 里的 `(#<PR号>)`）—— 这条最短的路从没被走过。
- * 它不依赖 `target_url`、也不依赖列表翻页的 PR 档读权，只要调用方递得进本跑 sha。
+ * 它不依赖 `target_url`，只要调用方递得进本跑 sha。
  * 只读、认不出照旧不作恶（与另几环同一条安全边际）。
+ * ⚠️ 此前这一句写着「也不依赖列表翻页的 PR 档读权」—— **不成立**（ISSUE #6606 复核）：
+ * 它走的是同一个 `build get-build-logs` 端点，只是多带一枚 `--sha` 过滤，要的还是
+ * `repo-cnb-history:r`；PR 档同样 403。于是 PR 档上环 3 与环 2/4 一起不发（见下面那段守卫）。
  *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
  *   slug: string, sns: string[], mergeSha?: string, maxPages?: number, pageSize?: number,
  *   log?: (line: string) => void, unanswered?: Set<string> | null,
- *   deniedOut?: Set<string> | null}} io 执行者、仓库、要找的构建号
+ *   deniedOut?: Set<string> | null, env?: Record<string, string | undefined>}} io
+ *   执行者、仓库、要找的构建号
  *   （`mergeSha` 是本跑的预合并 sha，第三环用它定向枚举；缺席时第三环不发请求）
  *   `unanswered` 是**输出面**（ISSUE #6372 第四跑）：两环都问完仍没读到的 sn 逐个写进去，
  *   与「这张表里没有它的读数」分开 —— 只有它能支撑「认不出归属」那一档结论。
- *   `deniedOut` 也是**输出面**（ISSUE #6452）：三环里有任何一环被读权挡回来（403）时，
- *   往里写 {@link DENIED_MARK} —— 这一档是「这条路走不通」，不是「问过没答」。
+ *   `deniedOut` 也是**输出面**（ISSUE #6452）：三环里有任何一环被读权挡回来（403）、
+ *   或 PR 档根本不必发出去（#6606）时，往里写 {@link DENIED_MARK} ——
+ *   这一档是「这条路走不通」，不是「问过没答」。
+ *   `env` 只用来判档位（{@link prTokenLacksHistoryScope}）；缺省空对象 = 非 PR 档。
  * @returns {Map<string, {sha: string, title: string, eventUrl: string, pr: string}>}
  *   构建号 → 那笔 build 的归属读数（认不出的不进表；有读数但没 sha 的仍进表 ——
  *   它的 `title` 里可能带着 PR 号，那才是 ISSUE #6442 之后的主证据）
@@ -556,6 +604,9 @@ export function readCallbackOwners({
   log = () => {},
   unanswered = null,
   deniedOut = null,
+  /* 缺省**不读宿主环境**（与 `readCallbackOwners` 其余注入面同口径）：档位由调用方给定，
+   * 线上是回读格那份 `io.env ?? process.env`（ISSUE #6606），用例注入假 env。 */
+  env = {},
 }) {
   /** @type {Map<string, {sha: string, title: string, eventUrl: string, pr: string}>} */
   const owners = new Map();
@@ -627,6 +678,53 @@ export function readCallbackOwners({
   }
   /** 还没认出归属的那几笔（三环共用一份判据，别各算一份）。 */
   const stillWanted = () => [...wanted].filter((sn) => !owners.has(sn));
+  /* 输出面交回调用方（三环与「PR 档一次都不发」那一支**共用同一份**，§12.20）。
+   *
+   * 读权被拒这一枚交回调用方（ISSUE #6452）：它不是「认不出」，是「这条路走不通」，
+   * 回读格据此不许提前收工、也不许把「补读权」印成下一动作。挂在 `unanswered` 那个
+   * 同一个输出面上（同为 Set，非空即「这一眼问过」），判据只有一处出处。
+   * 执行者不在场也交回调用方（ISSUE #6461）：它比 403 更前面一层 —— 前者是
+   * 「换条证据、补读权」的事，后者是「把 cnb 装上」的事，日志里要说得出是哪一种。 */
+  const finish = () => {
+    if (denied) {
+      deniedOut?.add(DENIED_MARK);
+    }
+    if (absent) {
+      deniedOut?.add(ABSENT_MARK);
+    }
+    return owners;
+  };
+  /* 环 3 与环 2/4 是**列表**查询（`build get-build-logs` 不带 `--sn`），而 PR 事件注入的
+   * 那枚令牌恒无 `repo-cnb-history:r`（#3491）且这一档没有开关（#3446）⇒ 一次都不发
+   * （ISSUE #6606：此前每跑最多六个注定 403 的请求 + 两行同义日志）。落进与「被 403 挡回来」
+   * **完全相同**的输出面 —— `denied` 置位（「这条路走不通」≠「问过没答」，回读格据此不许提前
+   * 收工）、stillWanted 逐个记「问过没答」，判决一个字不改。执行者不在场仍单独分开
+   * （#6461：装工具与换证据是两种下一步）。环 1 那条 `--sn` 定向查**照发**：它是 #6550
+   * 之后剩下的另一条归属路，本单不收它 —— 而它在 CI 里读成骨架（`data=errcode,errmsg`）
+   * 正是 #6572 在追的那件事，不在这里顺手判。 */
+  if (prTokenLacksHistoryScope(env)) {
+    absent = probeExecutorAbsent(exec);
+    /* 这条缺席**每轮都会走到**（归属链在轮询里，ISSUE #6609：线上 5m46s 那一跑念了约 30 遍）。
+     * 不新造去重机制 —— 直接借本格已有的输出面：`finish()` 要往 `deniedOut` 里置的那枚标记
+     * 第一轮就置进去了，之后每一轮看见它已在 ⇒ 闭嘴。判决面（`denied` / `asked`）照旧每轮一样，
+     * 与 `readout` 里 `seenOthers` 那枚是同一个道理（同一读数每 10s 一遍会淹掉日志）。 */
+    const said = deniedOut?.has(absent ? ABSENT_MARK : DENIED_MARK) ?? false;
+    if (!said) {
+      log(
+        absent
+          ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
+          : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
+              "⇒ 本跑一次构建列表查询都不发，归属走构建记录与标题那两路（照旧入账，不改判决）",
+      );
+    }
+    if (!absent) {
+      denied = true;
+      for (const sn of stillWanted()) {
+        asked.add(sn);
+      }
+    }
+    return finish();
+  }
   /* 环 3：按本跑的预合并 sha 定向枚举（ISSUE #6437）。前两环都要 status 项的
    * `target_url` 起头，而平台并非总给那个链接（#6436 现场一条都没有）；回调 build
    * 自己绑的正是本跑预合并 sha，按它问一次就把「本跑那一笔是谁」直接读了出来。
@@ -732,16 +830,5 @@ export function readCallbackOwners({
       break;
     }
   }
-  /* 读权被拒这一枚交回调用方（ISSUE #6452）：它不是「认不出」，是「这条路走不通」，
-   * 回读格据此不许提前收工、也不许把「补读权」印成下一动作。挂在 `unanswered` 那个
-   * 同一个输出面上（同为 Set，非空即「这一眼问过」），判据只有一处出处。 */
-  if (denied) {
-    deniedOut?.add(DENIED_MARK);
-  }
-  /* 执行者不在场也交回调用方（ISSUE #6461）：它比 403 更前面一层 —— 前者是
-   * 「换条证据、补读权」的事，后者是「把 cnb 装上」的事，日志里要说得出是哪一种。 */
-  if (absent) {
-    deniedOut?.add(ABSENT_MARK);
-  }
-  return owners;
+  return finish();
 }

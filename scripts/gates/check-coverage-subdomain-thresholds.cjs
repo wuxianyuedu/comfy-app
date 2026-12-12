@@ -313,7 +313,7 @@ module.exports = { evaluateSubdomains, MIN_BUCKETS, MIN_SUBDOMAINS };
 if (require.main === module) {
   main().then(
     (code) => process.exit(code),
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       process.stderr.write(`[coverage-subdomain] 执行故障：${error?.stack ?? error}\n`);
       process.exit(2);
     },

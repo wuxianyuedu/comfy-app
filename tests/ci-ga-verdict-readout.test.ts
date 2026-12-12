@@ -143,6 +143,67 @@ describe("三态：fail-closed", () => {
   });
 });
 
+/* ISSUE #6624：网页「重新构建」不改分支 tip ⇒ 预合并 sha 是同一枚合成提交，于是**上一跑**那笔
+ * 回调写的终态行在 sha 上与本跑逐字相同 —— `belongsToOtherRun`（比 sha、比 PR 号）分不出来。
+ * 唯一的分辨器是行自己的 `updated_at` 早不早于本跑回读格的起始。现网那一跑 33s 就收工，
+ * 而 GA 侧的新派发还在跑（PR #6571 · `cnb-uqb-1k9l82tsj` vs run 48981600142）。 */
+describe("上一跑的终态行不作本跑判决（ISSUE #6624）", () => {
+  const START = Date.parse("2026-12-12T13:46:40Z");
+  const OLD_ROW = {
+    context: CTX,
+    state: "error",
+    updated_at: "2026-12-12T12:32:00Z",
+  };
+
+  it("行早于本跑起始 ⇒ 出「上一跑可能」的读数，但**不摘行、不改判决**", () => {
+    const s = readCallbackStatus({ data: [OLD_ROW] }, {}, new Map(), { runStartMs: START });
+    /* 只出读数：判决面与改动前逐字相同（摘行会改掉 #6477 那一族钉死的「一眼收工」）。 */
+    expect(s.present).toBe(true);
+    expect(s.state).toBe("error");
+    expect(verdictFromStatus(s)).toBe(1);
+    expect(s.stale).toMatchObject({ at: OLD_ROW.updated_at, state: "error" });
+    const { stop } = stopDecision({
+      at: START + 1000,
+      code: 1,
+      deadline: START + 70 * 60_000,
+      status: s,
+    });
+    expect(stop).toBe(true);
+  });
+
+  it("行晚于本跑起始 ⇒ 那是本跑写的，照旧入账", () => {
+    const s = readCallbackStatus(
+      { data: [{ context: CTX, state: "success", updated_at: "2026-12-12T13:52:00Z" }] },
+      {},
+      new Map(),
+      { runStartMs: START },
+    );
+    expect(s.present).toBe(true);
+    expect(s.stale).toBeNull();
+    expect(verdictFromStatus(s)).toBe(0);
+  });
+
+  it("没给 runStartMs ⇒ 行为与改动前逐字相同（不新增失败面）", () => {
+    const s = readCallbackStatus({ data: [OLD_ROW] }, {}, new Map(), {});
+    expect(s.present).toBe(true);
+    expect(s.stale).toBeNull();
+    expect(verdictFromStatus(s)).toBe(1);
+  });
+
+  it("那一枚时间读不出（空 / 非时间串）⇒ 不挡", () => {
+    for (const at of ["", "昨天", "not-a-date"]) {
+      const s = readCallbackStatus(
+        { data: [{ context: CTX, state: "error", updated_at: at }] },
+        {},
+        new Map(),
+        { runStartMs: START },
+      );
+      expect(s.stale).toBeNull();
+      expect(s.present).toBe(true);
+    }
+  });
+});
+
 describe("主流程：站内短轮询，前提不全不静默", () => {
   const collect = (into: string[]) => (line: string) => {
     into.push(line);
@@ -292,6 +353,87 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
       expect(line).toContain("已等");
       expect(line).toContain("预算");
     }
+  });
+
+  /* ISSUE #6617：旧话术在「本跑那一族一行 status 都没有」时也念
+   * 「回调 build 已建档…（排队/启动中）」—— 那是一件没发生过的事被写成现场读数。
+   * 实测那 5 分半全是 GA 判据本体（GA run 执行 138–308s；收尾 job 完成→回调建档 2–8s；
+   * 回调 p50 3.9s），「平台 runner 排队」是个被这句假话喂出来的结论。 */
+  it("未终态·一族都还没有 ⇒ 念「回调尚未派发」，不许说「已建档 / 排队」（ISSUE #6617）", async () => {
+    const lines: string[] = [];
+    let ticks = 0;
+    const code = await main({
+      argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({ data: [] }),
+      /* 注入假执行者（`cnb` 不在场）：这一格判的是**话术形态**，不该为它去起真 CLI ——
+       * 真起一次就是十几秒，而本档已有多条用例卡在 30s 挂钟上限附近（#6578 同一族）。 */
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      now: () => {
+        ticks += 1;
+        return ticks < 3 ? 0 : 60_000;
+      },
+      sleep: () => undefined,
+      log: collect(lines),
+    });
+    expect(code).toBe(2);
+    const waiting = lines.filter((line) => line.includes("未终态"));
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const line of waiting) {
+      expect(line).toContain("回调尚未派发");
+      expect(line).not.toContain("已建档");
+      expect(line).not.toContain("排队");
+    }
+  });
+
+  it("未终态·行在场而 state 为空 ⇒ 这一形才念「已建档」（ISSUE #6617）", async () => {
+    const lines: string[] = [];
+    let ticks = 0;
+    await main({
+      argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({ data: [{ context: CTX, state: "" }] }),
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      now: () => {
+        ticks += 1;
+        return ticks < 3 ? 0 : 60_000;
+      },
+      sleep: () => undefined,
+      log: collect(lines),
+    });
+    const waiting = lines.filter((line) => line.includes("未终态"));
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting[0]).toContain("回调 build 已建档");
+    expect(waiting[0]).not.toContain("回调尚未派发");
+    /* 「排队/启动中」那半句一并收掉：建档在案不等于拿到了起跑时刻。 */
+    expect(waiting[0]).not.toContain("排队");
+  });
+
+  /* ISSUE #6624 现网那一形：网页重建不改预合并 sha ⇒ 第一眼看中的是**上一跑**写的终态行，
+   * 33s 就收工，而 GA 那跑还在跑。本单**不摘行**（会改掉 #6477 那一族契约），改为把这件事
+   * 说出来并给出唯一有效的动作（换 tip）。判决与退码一个字不改。 */
+  it("未终态·行比本跑还老 ⇒ 说一次「可能是上一跑的结论」，退码不变（ISSUE #6624）", async () => {
+    const lines: string[] = [];
+    const start = Date.parse("2026-12-12T13:46:40Z");
+    let ticks = 0;
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", "60000", "--poll-ms", "1000"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({
+        data: [{ context: CTX, state: "failure", updated_at: "2026-12-12T12:32:00Z" }],
+      }),
+      log: collect(lines),
+      now: () => start + ticks++ * 5000,
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      sleep: () => undefined,
+    });
+    /* 判决面不变：一条 failure 终态行照旧折红、拦合。 */
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    /* 每 10s 一眼，但那句只说一次（说一次就够读者动手）。 */
+    expect(lines.filter((line) => line.includes("这一行写在本跑开跑之前"))).toHaveLength(1);
+    expect(all).toContain("上一跑");
+    expect(all).toContain("--rerun-ci");
   });
 
   it("--json 给机器可读的一行结论", async () => {
@@ -916,6 +1058,8 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(all).toContain("归属：回调构建列表读不成");
     expect(all).not.toContain("不入账");
     expect(all).toContain("认不出归属");
+    /* 本跑绿红未知 ≠ 本跑判红（ISSUE #6545）：话术分档锁在这条结论行上。 */
+    expect(all).toContain("绿红未知");
   });
 });
 
@@ -1298,6 +1442,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     expect(all).not.toContain("⇒ 红");
     expect(all).not.toContain("错误日志怎么取");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     /* 那枚读权在 PR 档上改不了 ⇒ 只作为背景出现，不许是下一动作（#6452）。 */
     expect(all).toContain("没有开关可改");
   });
@@ -1499,6 +1644,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     /* 终态 ⇒ 不再把预算走满（#6477）。 */
     expect(polls).toBe(1);
     expect(lines.join("\n")).toContain("认不出归属");
+    expect(lines.join("\n")).toContain("绿红未知");
   });
 });
 
@@ -2113,6 +2259,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(polls).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("没有开关可改");
     /* 不再把人指向那条走不通的路（旧话术里的「补读权」是下一动作）。 */
     expect(all).not.toContain("而是**补读权**");
@@ -4007,6 +4154,18 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         sn,
       ),
     ).toEqual({ identity: { pr: "", sha: "" } });
+    /* #6550：记录 `sha` 字段缺席（现场出现过「带 title 而 sha 为 null」），但标题带着
+     * 派发侧写进去的 ` · sha=<40hex>` ⇒ 身份仍认得出 —— 这就是「证据不再只挂在日志
+     * 正文上」的那一半（另一半是标题拼装，见 ci-ga-verdict-callback.test.ts）。 */
+    expect(
+      identityFromBuildRecord(
+        answering({
+          data: [{ sn, title: `fix: 某件事 (#6521) · sha=${MERGE_SHA.toLowerCase()}`, sha: null }],
+        }),
+        "moon-read/x",
+        sn,
+      ),
+    ).toEqual(want);
     /* 平台没答 / 执行者坏了 / 连构建号都没有 ⇒ 同一形状，都不抛。 */
     const boom = () => {
       throw new Error("cnb 不在场");
@@ -4114,6 +4273,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(code).toBe(2);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("也被读权挡回来了");
     /* 终态 + 结构性读不到 ⇒ 不再把 70m 预算走满（ISSUE #6477 的口径没变）。 */
     expect(lines.filter((line) => line.includes("继续等")).length).toBe(0);
@@ -4233,6 +4393,7 @@ describe("自报身份那条读数的两处自相矛盾（ISSUE #6487）", () =>
     expect(code).toBe(2);
     const all = lines.join("\n");
     expect(all).toContain("认不出归属");
+    expect(all).toContain("绿红未知");
     expect(all).toContain("没有日志正文");
     expect(all).not.toContain("没有 `pr=`");
   });
@@ -4988,5 +5149,161 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
     });
     expect(code).toBe(2);
     expect(sent).toBe(0);
+  });
+});
+
+/* ── ISSUE #6606：PR 档令牌恒无 `repo-cnb-history:r`（#3491，且 PR 事件上没有开关 #3446）
+ * ⇒ 构建**列表**查询（`build get-build-logs` 不带 `--sn`）在这一档一次都不该发出去。
+ * 此前每跑最多六次注定 403 的请求（取证翻页 + `readListDenied()` 再探 + 归属环 3 + 归属翻页）
+ * 换两行同义日志。这一组钉三件事：① PR 档零列表请求而 `--sn` 定向查照发；② 输出面与
+ * 「被 403 挡回来」逐字同形（`denied` 语义不许松，回读格据此仍不许提前收工）；
+ * ③ 非 PR 档（本机 / GA）行为一字不改 —— 不许为了少发请求把读得出的能力关掉。 ── */
+describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
+  const PR_ENV = { CNB_PULL_REQUEST_IID: "6606" };
+  const SHA = "7a".repeat(20);
+  const buildSn = (i: number) => `cnb-9zz-1k9test${i}`;
+
+  /** 列表查询的形状：带 `--event` 而不带 `--sn`（环 1 / 探针那条是定向查，另一片域）。 */
+  const isListCall = (args: string[]) => args.includes("--event") && !args.includes("--sn");
+
+  /** 一条「平台答了、但什么都没给」的执行者：既让 `--version` 探得出在场，也让列表读落到空表。 */
+  const emptyRunner = (seen: string[][]) => (_cmd: string, args: string[]) => {
+    seen.push(args);
+    return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
+  };
+
+  it("readCallbackOwners：PR 档 ⇒ 列表请求零发、`--sn` 照发、仍记 denied 与「问过没答」", () => {
+    const seen: string[][] = [];
+    const deniedOut = new Set<string>();
+    const unanswered = new Set<string>();
+    const lines: string[] = [];
+    const owners = readCallbackOwners({
+      deniedOut,
+      env: PR_ENV,
+      log: (line) => lines.push(line),
+      mergeSha: SHA,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+      sns: [buildSn(1)],
+      unanswered,
+    });
+    expect(owners.size).toBe(0);
+    expect(seen.filter(isListCall)).toEqual([]);
+    expect(seen.some((args) => args.includes("--sn"))).toBe(true);
+    /* 与 403 那一支同形：这条路「走不通」而不是「问过没答」，回读格据此不许提前收工。 */
+    expect(deniedOut.has(DENIED_MARK)).toBe(true);
+    expect(unanswered.has(buildSn(1))).toBe(true);
+    /* 那条缺口只念**一次**，且措辞是「不发」而不是「读不成」。 */
+    expect(lines.filter((line) => line.includes("一次构建列表查询都不发"))).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain("读不成");
+  });
+
+  /* ISSUE #6606 把守卫提到环 3 之前，代价是这条缺席**每轮轮询**都会走到（线上 5m46s 那一跑
+   * 念了约 30 遍）。#6609 借本格已有的输出面去重：第一轮把标记置进 `deniedOut`，之后闭嘴。 */
+  it("同一 deniedOut 连调两轮（轮询形态）⇒ 那句缺席只念一次，判决面每轮一致", () => {
+    const deniedOut = new Set<string>();
+    const unanswered = new Set<string>();
+    const lines: string[] = [];
+    const oneRound = () =>
+      readCallbackOwners({
+        deniedOut,
+        env: PR_ENV,
+        log: (line) => lines.push(line),
+        mergeSha: SHA,
+        run: emptyRunner([]),
+        slug: "moon-read/comfy-app-t3",
+        sns: [buildSn(7)],
+        unanswered,
+      });
+    const first = oneRound();
+    const second = oneRound();
+    const said = lines.filter((line) => line.includes("一次构建列表查询都不发"));
+    expect(said).toHaveLength(1);
+    /* 去重只收散文，判决面一个字不许跟着变。 */
+    expect(second.size).toBe(first.size);
+    expect(deniedOut.has(DENIED_MARK)).toBe(true);
+    expect(unanswered.has(buildSn(7))).toBe(true);
+  });
+
+  it("非 PR 档（本机 / GA）⇒ 列表查询照发，能力不被关掉", () => {
+    const seen: string[][] = [];
+    readCallbackOwners({
+      env: {},
+      log: () => undefined,
+      mergeSha: SHA,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+      sns: [buildSn(2)],
+      unanswered: new Set<string>(),
+    });
+    expect(seen.filter(isListCall).length).toBeGreaterThan(0);
+  });
+
+  it("readDispatchEvidence：PR 档 ⇒ 取证一跳都不发（含那记「是不是 403」的再探）", () => {
+    const seen: string[][] = [];
+    const evidence = readDispatchEvidence({
+      env: PR_ENV,
+      log: () => undefined,
+      pr: 6606,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+    });
+    expect(evidence?.state).toBe("unknown");
+    expect(seen.filter((args) => args.includes("get-build-logs"))).toEqual([]);
+    expect(evidence?.note).toContain("恒无 `repo-cnb-history:r`");
+    expect(evidence?.note).toContain("本跑不发构建列表查询");
+  });
+
+  it("readDispatchEvidence：非 PR 档 ⇒ 仍发候选查询，且「读不成」那两档读数留着", () => {
+    const seen: string[][] = [];
+    const evidence = readDispatchEvidence({
+      env: {},
+      log: () => undefined,
+      pr: 6606,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+    });
+    expect(evidence?.state).toBe("unknown");
+    expect(seen.filter((args) => args.includes("get-build-logs")).length).toBeGreaterThan(0);
+  });
+
+  it("主流程：PR 档那一跑里列表请求一次都没发，且那条缺口只念一次", async () => {
+    const lines: string[] = [];
+    let tick = 0;
+    const code = await main({
+      argv: [
+        "--budget-ms",
+        "1",
+        "--pr",
+        "6606",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        SHA,
+        "--skip-evidence",
+      ],
+      env: { CNB_PULL_REQUEST_IID: "6606", CNB_TOKEN: "t" },
+      fetchImpl: () =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [] }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line: string) => {
+        lines.push(line);
+      },
+      run: (_cmd: string, args: string[]) => {
+        if (isListCall(args)) {
+          throw new Error("PR 档不该发构建列表查询（ISSUE #6606）");
+        }
+        return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
+      },
+      now: () => (tick++ === 0 ? 0 : 60_000),
+      sleep: () => undefined,
+    });
+    /* 退码与判决一个字不改：认不出归属仍是 fail-closed 的 2。 */
+    expect(code).toBe(2);
+    expect(lines.filter((line) => line.includes("一次构建列表查询都不发"))).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain("回调构建列表读不成");
   });
 });

@@ -11,11 +11,8 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { cn } from "~/lib/utils";
-import {
-  modelTestIdentity,
-  serializeModelTestJson,
-  type ModelTestControl,
-} from "./model-test-config";
+import { serializeModelTestJson, type ModelTestControl } from "./model-test-config";
+import { modelTestIdentity } from "./model-test-identity";
 import { InputRow } from "./ModelTestInputRow";
 import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
 import { ModelTestProgressPanel } from "./ModelTestProgressPanel";
@@ -282,7 +279,17 @@ export function ModelTestInputCard({
                       }
                     : undefined
                 }
+                onSeedModePick={
+                  /* 只有本地工作流候选才有 ComfyUI 的 control_after_generate；远端 / 对话
+                   * 通道没有 seed 节点，如实不挂 chip（#6458）。 */
+                  row.valueKey === "seed" && c.selectedWorkflow !== null
+                    ? (mode) => {
+                        c.patchValue("seed-mode", mode);
+                      }
+                    : undefined
+                }
                 required={row.required}
+                seedMode={row.valueKey === "seed" ? c.values["seed-mode"] : undefined}
                 value={row.valueKey === null ? "" : (c.values[row.valueKey] ?? "")}
               />
             );

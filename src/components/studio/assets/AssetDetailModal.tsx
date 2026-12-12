@@ -31,7 +31,9 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { Skeleton } from "~/components/ui/skeleton";
 import { ViewableVideo } from "~/components/ui/video-viewer";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
+import { SpriteSequenceView } from "~/components/studio/effects/SpriteSheetPreview";
 import { isPlainRecord } from "~/lib/is-record";
+import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { cn } from "~/lib/utils";
 
 import { assetCategoryLabel, assetScopeLabel, deriveAssetParamRows } from "./asset-categories";
@@ -83,6 +85,9 @@ export function AssetDetailModal({
   });
 
   const params = asset?.params ?? null;
+  /* 精灵图序列（ISSUE #6613）：资产继承任务 `params`，所以特效微调出来的资产
+   * 带着 `params.sprite`；读得出才播，读不出照旧当普通图片。 */
+  const sprite = readSpriteSheetParams(params);
   const paramRows = deriveAssetParamRows(params, { workflowName: asset?.workflowName ?? null });
   /* 徽标 / 表格 / 尾注共用同一个口径（#5982 P1-b）：只看 `deriveAssetParamRows` 的
      实际行数，而不是 `asset.params !== null` —— 后者对 `{}` 或只含空串值的 params
@@ -157,6 +162,11 @@ export function AssetDetailModal({
                     </span>
                   )}
                 </div>
+                {/* 精灵图序列（ISSUE #6613）：特效资产就是一张精灵图，方形预览只看得到
+                    整张网格，这里按特效那样播 / 逐帧；上面的预览保留，仍可点开看原图。 */}
+                {sprite !== null && asset.mediaType === "image" && (
+                  <SpriteSequenceView name={asset.name} sprite={sprite} src={asset.localPath} />
+                )}
                 <p className="text-ink-strong text-sm font-semibold">{asset.name}</p>
                 <p className="text-ink-fainter text-xs">
                   {assetCategoryLabel(asset.category)}

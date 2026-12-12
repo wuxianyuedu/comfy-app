@@ -455,10 +455,12 @@ export async function main(io = {}) {
       jobsJson: jobs.json,
       log,
       runId,
-    }).catch((error) => {
-      log(`[ga-daily-failure] 日志读数异常（不拦立案）：${String(error)}`);
-      return null;
-    });
+    }).catch(
+      /** @param {unknown} error */ (error) => {
+        log(`[ga-daily-failure] 日志读数异常（不拦立案）：${String(error)}`);
+        return null;
+      },
+    );
   }
   /* 完整日志作为 CNB 附件挂进单子（ISSUE #4408）：本地从 CNB 站内直接下载，
    * 不再出站 `api.github.com`。附件传不成就退回「窗口 + 下载端点」的旧形状——

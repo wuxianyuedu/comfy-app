@@ -162,6 +162,11 @@ const ZERO_RULES = [
     issue:
       "#6444（A 批七：6 份全清 —— async-mutex / errors 拆件、两份测试替身、两个仓储拆成 5+2 份）",
   },
+  // ── #6444「全规则档」A 批收官（2026-12-11）：只剩 `react/rule-suppression`
+  {
+    rule: "react/rule-suppression",
+    issue: "#6444（A 批：20 处 exhaustive-deps 豁免全部改成补依赖 / 最新值 ref，零禁用）",
+  },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。

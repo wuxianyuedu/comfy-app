@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -138,13 +138,20 @@ export function AdapterNav({
   );
   const categoryExpansion = useExpansionSet(Object.fromEntries(groups.map((g) => [g.kind, true])));
   const groupKindsKey = groups.map((g) => g.kind).join("|");
+  /* `groups` 与 `categoryExpansion` 都是逐渲染新引用 ⇒ 进依赖会让「搜索词变化时自动展开」
+   * 变成「每渲染都展开一遍」（把用户手动收起又打开）。触发点仍是 `q` / 分组集合
+   *（`groupKindsKey`），两个值经最新值 ref 读（ISSUE #6444，原先靠 `oxlint-disable`）。 */
+  const latestRef = useRef({ categoryExpansion, groups });
+  useEffect(() => {
+    latestRef.current = { categoryExpansion, groups };
+  });
   useEffect(() => {
     if (!q) return;
-    for (const g of groups) {
-      if (!categoryExpansion.isExpanded(g.kind)) categoryExpansion.set(g.kind, true);
+    const { categoryExpansion: expansion, groups: current } = latestRef.current;
+    for (const g of current) {
+      if (!expansion.isExpanded(g.kind)) expansion.set(g.kind, true);
     }
     // 只在搜索词变化时自动展开，避免覆盖用户手动收起。
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- categoryExpansion 身份随 map 变化，用 groupKindsKey 稳定
   }, [q, groupKindsKey]);
   const allModelNames = useMemo(() => groups.flatMap((g) => g.models.map((m) => m.name)), [groups]);
   const modelRovingTarget =

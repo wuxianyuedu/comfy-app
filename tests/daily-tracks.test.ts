@@ -855,7 +855,7 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
     } finally {
       for (const k of ["GIT_AUTHOR_NAME", "CNB_BUILD_USER_NICKNAME", "CNB_BUILD_USER"]) {
         if (saved[k] === undefined) {
-          delete process.env[k];
+          Reflect.deleteProperty(process.env, k);
         } else {
           process.env[k] = saved[k];
         }

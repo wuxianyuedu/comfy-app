@@ -8,7 +8,7 @@
 // `hooks/use-model-test.ts`（第②层）与 `model-test-config.ts`（第①层）；
 // 本文件不出现 fetch / api.*。
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Boxes, Compass, History, ListChecks } from "lucide-react";
 
@@ -27,7 +27,6 @@ import type { ModelTestRetryPayload } from "~/components/studio/history/history-
 import {
   candidateValue,
   MODEL_TEST_KIND_LABELS,
-  modelTestIdentity,
   modelTestSessionKey,
   type ModelTestKind,
   type UnencapsulatedWorkflow,
@@ -237,17 +236,24 @@ export function ModelTestView({
   const [jsonText, setJsonText] = useState("");
   /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
   const [runScope, setRunScope] = useState<"all" | "current">("current");
+  /* `c` 是 controller（每次渲染都是新对象），`onConsumeReprint` 是行内回调 —— 都不该
+   * 进依赖（会让「载荷到达即消费一次」变成「每渲染消费一次」）。用最新值 ref 承接：
+   * 写入放 effect，声明在消费 effect 之前，提交后同一拍就能读到本次渲染的那一份
+   *（ISSUE #6444：原先靠 `oxlint-disable` 表达）。 */
+  const latestRef = useRef({ c, onConsumeReprint });
+  useEffect(() => {
+    latestRef.current = { c, onConsumeReprint };
+  });
   /* 历史页「重试」的带参载荷应用一次即清（#4841）：payload 非 null 的那次
    * 提交里切模式页签 + 预填统一输入；StrictMode 双跑同载荷重复应用无副作用。 */
   useEffect(() => {
     if (pendingReprint === undefined || pendingReprint === null) {
       return;
     }
-    c.applyReprintPrefill(pendingReprint);
-    onConsumeReprint?.();
-    // 载荷到达即消费一次；applyReprintPrefill / onConsumeReprint 身份稳定，
-    // 不进依赖（进去了也会因会话 state 变化反复触发）。
-    // oxlint-disable-next-line react/exhaustive-deps
+    const latest = latestRef.current;
+    latest.c.applyReprintPrefill(pendingReprint);
+    latest.onConsumeReprint?.();
+    // 载荷到达即消费一次；controller / 回调经 `latestRef` 取当次值，见上面的说明。
   }, [pendingReprint]);
   /* 工作流库「测试」直送（#6358）：读走一次性请求，判落位、应用同一条预填、
    * 落不了就把原因留下来。候选要等三份取数 settle 才有意义 —— 首帧还空着就
@@ -261,19 +267,19 @@ export function ModelTestView({
     if (request === null) {
       return;
     }
+    const latest = latestRef.current.c;
     const target = modelTestTargetForWorkflow({
-      candidates: c.allCandidates,
+      candidates: latest.allCandidates,
       mode: request.mode,
-      workflow: c.workflowForLocate(request.workflowId),
+      workflow: latest.workflowForLocate(request.workflowId),
     });
-    c.applyReprintPrefill({ workflowId: request.workflowId });
+    latest.applyReprintPrefill({ workflowId: request.workflowId });
     setOpenNotice(
       target.ok
         ? { kind: "selected", text: "已选中这条工作流，确认参数后点「生成」即可测试。" }
         : { kind: "blocked", text: target.reasonText },
     );
-    // 请求是一次性命令：读走即消费，不随会话 state 变化重跑。
-    // oxlint-disable-next-line react/exhaustive-deps
+    // 请求是一次性命令：读走即消费，不随会话 state 变化重跑（controller 经 `latestRef`）。
   }, [locatorReady]);
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const openLogScreen = () => {
@@ -295,13 +301,6 @@ export function ModelTestView({
   };
 
   const hasModel = c.selectedModel !== "";
-  const identity = modelTestIdentity({
-    candidateLabels: c.candidateLabels,
-    kind: c.kind,
-    mode: c.mode,
-    selectedCandidate: c.selectedCandidate,
-    selectedModel: c.selectedModel,
-  });
 
   /* 页面树的条目装配（ISSUE #4916 / #4952）：跨三种用途取候选、按可测模式
      展开成条目；生成中徽标由 generatingModels 集合驱动（#4838 同一读数）。 */
@@ -435,6 +434,10 @@ export function ModelTestView({
                       c.restoreRun(run);
                     }}
                     onScopeChange={setRunScope}
+                    onView={(run) => {
+                      /* 查看该次运行（#6576）：参数 / 参考图 / 产物 / 状态整份载入，不发起生成。 */
+                      c.viewRun(run);
+                    }}
                     runs={runsForScope(
                       c.runs,
                       runScope,
@@ -453,7 +456,6 @@ export function ModelTestView({
               <ModelTestResultPanel
                 c={c}
                 excerptPretty={excerptPretty}
-                identity={identity}
                 onExcerptPretty={setExcerptPretty}
               />
             )}

@@ -62,5 +62,5 @@ export function recordConsoleHistory(slot: ConsoleSlot, entry: ConsoleHistoryEnt
  */
 export function resetConsoleSlotForTest(): void {
   /* SAFETY: 类型断言已复核 */
-  delete (globalThis as GlobalWithSlot)[SLOT_KEY];
+  Reflect.deleteProperty(globalThis, SLOT_KEY);
 }

@@ -188,16 +188,16 @@ export function clearOutputBindingEdit(
     return base;
   }
   const next: Record<string, unknown> = { ...byOutput };
-  delete next[outputIoKey];
+  Reflect.deleteProperty(next, outputIoKey);
   if (Object.keys(next).length > 0) {
     table[key] = next;
   } else {
-    delete table[key];
+    Reflect.deleteProperty(table, key);
   }
   if (Object.keys(table).length > 0) {
     base[OUTPUT_BINDING_NAMESPACE] = table;
   } else {
-    delete base[OUTPUT_BINDING_NAMESPACE];
+    Reflect.deleteProperty(base, OUTPUT_BINDING_NAMESPACE);
   }
   return base;
 }

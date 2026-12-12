@@ -141,6 +141,26 @@ function collectFiles() {
 }
 
 /** 一个节点的起始行号（`?` 由调用方换成文件名，见 `scanFor` 的 `fix`）。 */
+/**
+ * 命名导入里「本地名 → 原函数名」的 fs 写函数（`writeFile` / `appendFile` …）。
+ *
+ * 两种导入写法在这里塌成同一份读数：`import { writeFile as wf } from "node:fs"`
+ * 记 `{ name: "writeFile", local: "wf" }`，不带别名时 local 与原名相同。
+ *
+ * @param {import("typescript").NamedImports} bindings
+ * @param {{ fsWrite: Array<{ name: string, local: string }>, fsWriteAlias: string | null }} info
+ */
+function collectFsWriteBindings(bindings, info) {
+  for (const el of bindings.elements) {
+    const orig = (el.propertyName ?? el.name).text;
+    if (!FS_WRITE_NAMES.has(orig)) {
+      continue;
+    }
+    info.fsWrite.push({ name: orig, local: el.name.text });
+    info.fsWriteAlias ??= el.name.text;
+  }
+}
+
 function lineOf(sf, node) {
   return `?:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
 }
@@ -174,13 +194,7 @@ function readImports(sf) {
       }
       const bindings = clause?.namedBindings;
       if (bindings && ts.isNamedImports(bindings)) {
-        for (const el of bindings.elements) {
-          const orig = (el.propertyName ?? el.name).text;
-          if (FS_WRITE_NAMES.has(orig)) {
-            info.fsWrite.push({ name: orig, local: el.name.text });
-            info.fsWriteAlias ??= el.name.text;
-          }
-        }
+        collectFsWriteBindings(bindings, info);
       }
       continue;
     }

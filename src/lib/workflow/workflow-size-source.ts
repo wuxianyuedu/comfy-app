@@ -57,12 +57,12 @@ export function withSizeSource(args: {
   if (args.from === "reference-image") {
     namespace[modeKey] = { from: "reference-image" };
   } else {
-    delete namespace[modeKey];
+    Reflect.deleteProperty(namespace, modeKey);
   }
   if (Object.keys(namespace).length > 0) {
     base[NAMESPACE] = namespace;
   } else {
-    delete base[NAMESPACE];
+    Reflect.deleteProperty(base, NAMESPACE);
   }
   return base;
 }

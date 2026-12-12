@@ -105,12 +105,12 @@ export function clearWireEdit(
   }
   const parsed = parseParamMapping(base);
   const byEntry = { ...parsed.manualByMode?.[mode] };
-  delete byEntry[entryId];
+  Reflect.deleteProperty(byEntry, entryId);
   const manualByMode = { ...parsed.manualByMode };
   if (Object.keys(byEntry).length > 0) {
     manualByMode[mode] = byEntry;
   } else {
-    delete manualByMode[mode];
+    Reflect.deleteProperty(manualByMode, mode);
   }
   return serializeParamMapping({ manualByMode }, base);
 }

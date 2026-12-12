@@ -131,6 +131,9 @@ export {
   unrecognizedTerminalLines,
   unverifiedLines,
 } from "./ci-ga-verdict-hints.mjs";
+/* 「那一行比本跑还老」的读数与「只说一次」策略（ISSUE #6624）：话术与策略都在同族件，
+ * 本格只负责每轮叫一次（回读格本体贴着 max-lines 余量，见 #6491）。 */
+import { makeStaleRowWarner } from "./ci-ga-verdict-hints.mjs";
 /* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
  * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
 import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
@@ -311,6 +314,9 @@ export async function main(io = {}) {
   const evidence = argv.includes("--skip-evidence")
     ? null
     : readDispatchEvidence({
+        /* PR 档形态由这枚注入变量判（ISSUE #6606）：注入的令牌恒无 `repo-cnb-history:r`
+         * ⇒ 取证那一族列表查询一次都不发。用例注入假 `env` 即可走另一支。 */
+        env,
         log,
         pr: Number(pr),
         /* `run` 是注入面：用例给假执行者就不碰平台；**不给**时按检出根起 `cnb`
@@ -350,6 +356,8 @@ export async function main(io = {}) {
   const lastFinalLook = ({ at, done, waitedMs }) =>
     done ? { waitedMs, mark: at.mark ?? "" } : { waitedMs: 0, mark: "" };
   const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
+  /* 「那一行比本跑还老」只说一次（ISSUE #6624）：策略在同族件里，这里只拿一个出口。 */
+  const warnStaleRow = makeStaleRowWarner({ json, log });
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
   /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
@@ -489,6 +497,8 @@ export async function main(io = {}) {
     if (unknownSns.length > 0 || (ownerShaOf.size === 0 && mergeSha !== "")) {
       const found = readCallbackOwners({
         deniedOut: ownerDenied,
+        /* 同上（ISSUE #6606）：PR 档 ⇒ 环 3 / 环 2/4 那两族列表查询不发，输出面与「403 挡回来」同形。 */
+        env,
         /* `--json` 只吐机器读数那一行（与「判红提示不给 --json」同一条口径）：归属链
          * 的人读散文不进机器档，否则机器消费方会被几行散文打断。 */
         log: json ? () => {} : log,
@@ -534,10 +544,15 @@ export async function main(io = {}) {
       ownersRead: true,
       payloadSha: bodySha,
       ownersUnanswered: ownerUnanswered,
+      /* 本跑回读格的起始时刻（ISSUE #6624）：早于它的终态行**可能是上一跑**写的（网页重建不改
+       * tip ⇒ 复用同一枚预合并合成提交，sha 上分不出来）。只用来出一条读数，不改判决。 */
+      runStartMs: deadline - budgetMs,
       ...attribution,
     });
     lastPresent = status.present;
     lastState = status.state;
+    /* 那一行比本跑还老 ⇒ 每轮交一次，说一次就够（ISSUE #6624；只说、不摘行）。 */
+    warnStaleRow(status.stale, deadline - budgetMs);
     /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
      * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
     if (status.sn !== "") {
@@ -649,15 +664,21 @@ export async function main(io = {}) {
         }),
       });
     }
-    /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
-     * 判定」那一格——排队 / 启动中。这正是「GA 侧已经跑完、CNB 侧还没有结果」
-     * 体感的来源之一（ISSUE #3924）：把话说全，别让「(空)」被读成判据坏了。
-     * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：70m 预算下这条每 10s
-     * 打一行、同文重复 ⇒ 读的人看不到自己在预算的哪一段，只能数行数；
-     * 行数也不是答案——每一步的间隔不同（含失败退避那一支）。 */
+    /* 「还没等到终态」有**两种形态**，话术必须分开（ISSUE #6617）：
+     *   · `present === false` —— 本跑那一族**一行 status 都没有** ⇒ 回调**还没被派发出来**，
+     *     这一刻 GA 仍在跑它自己的判据。实测这段就是几分钟量级：GA run 执行 138–308s，
+     *     收尾 job 完成 → 回调 build 建档只差 2–8s，回调本身 p50 3.9s（60 笔样本）。
+     *     旧话术在这一支也念「回调 build 已建档…（排队/启动中）」—— 把一件**没发生过**的事
+     *     写成现场读数，正是「平台 runner 排队 4–6 分钟」那个假结论的来源（#6572 正文同病）。
+     *   · `present === true` 而 `state === ""` —— 这一形才是「已建档、还没跑到『GA 结论判定』
+     *     那一格」（ISSUE #3924 当初要分开的就是它：别让「(空)」被读成判据坏了）。
+     * 判据共用 `readCallbackStatus()` 那份 `present`，与终态那一支的「status 缺席」同一条口径，
+     * 不另立一份；「已等多久 / 预算多少」三档同用 `waitedLabel()`（ISSUE #5544），一个字不动。 */
     const waiting =
       status.state === ""
-        ? "回调 build 已建档、尚未跑到结论判定（排队/启动中）"
+        ? status.present
+          ? "回调 build 已建档、还没跑到「GA 结论判定」那一格"
+          : "本跑那一族还没有任何 status 行 ⇒ 回调尚未派发（GA 判定仍在跑）"
         : `state=${status.state}`;
     /* `--json` 只吐机器读数那一行（与归属链散文、判红提示同一条口径）。 */
     if (!json) {
@@ -678,7 +699,7 @@ if (invokedDirectly) {
     (code) => {
       process.exitCode = code;
     },
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[ga-readout] 没判过：${String(error)}`);
       process.exitCode = CODE.NO_FACT;
     },

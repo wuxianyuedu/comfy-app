@@ -12,7 +12,7 @@ async function main() {
   // 进程随 transport 读取 stdin 保持存活；错误走 stderr，不污染协议流。
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error("[workshop-mcp-stdio] 启动失败:", error);
   /* `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stderr。
    * 起不来的 stdio 服务没有活着的 transport，事件循环自然排空即退。 */
