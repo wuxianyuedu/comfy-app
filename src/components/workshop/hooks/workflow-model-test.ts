@@ -28,16 +28,49 @@ import {
 } from "~/lib/workshop/workflow-encapsulation";
 import { withTimeoutResult } from "~/lib/with-timeout";
 
+import { isSeedLike } from "~/components/ui/seed-mode-button";
+import { isSeedMode, toComfySeedMode } from "~/lib/workflow/seed-mode";
+
 import {
   numericValue,
+  SEED_MODE_VALUE_KEY,
   seedValue,
-  sizeValuesToSpec,
   workflowSupportsMode,
   type ModelTestValues,
 } from "../model-test-config";
+import { sizeValuesToSpec } from "../model-test-size";
 
 /** 一次本地工作流测试的产物（与测试页既有产物形状对齐：图片 / 视频 URL）。 */
 export type WorkflowTestResult = { kind: "image" | "video"; url: string };
+
+/** workflowInputs 的单项形状（对齐 workflowInputSchema）。 */
+type WorkflowInputEntry = { name: string; nodeId: string; value?: unknown };
+
+/** 把用户选的 seed「控件后行为」四态覆盖到封装已落好的 control_after_generate 落点（#6458）。
+ *  落点优先取已有 cag 项（build 已按条目 / 契约连到 seed 节点），其次取 seed 值项；两者都没有
+ *  （工作流没连 seed 口）时原样返回，不臆造落点。非法 / 未选四态同样原样返回。 */
+export function applySeedModeOverride(
+  inputs: Array<WorkflowInputEntry> | undefined,
+  rawSeedMode: string | undefined,
+): Array<WorkflowInputEntry> | undefined {
+  if (!isSeedMode(rawSeedMode) || inputs === undefined) {
+    return inputs;
+  }
+  const seedNode =
+    inputs.find((i) => i.name === "control_after_generate") ??
+    inputs.find((i) => isSeedLike({ name: i.name }));
+  if (seedNode === undefined) {
+    return inputs;
+  }
+  return [
+    ...inputs.filter((i) => i.name !== "control_after_generate"),
+    {
+      name: "control_after_generate",
+      nodeId: seedNode.nodeId,
+      value: toComfySeedMode(rawSeedMode),
+    },
+  ];
+}
 
 /** 参考图 / 首帧都是 data URL，本地通道的图片口吃**已上传文件名** —— 逐张经
  *  prepareLocalInputImage 传进 ComfyUI 输入目录（与定妆照参考图同一通道）。
@@ -142,6 +175,12 @@ export async function runWorkflowModelTest(args: {
   });
 
   const built = await buildLibraryWorkflowInput(workflow.id, exposed, mode, args.contractIds);
+  /* 用户在 seed 行选了「控件后行为」四态（#6458）：把 buildLibraryWorkflowInput 已按
+   * 「条目 > 契约」落好的 control_after_generate 覆盖成用户选择（最高优先）。 */
+  built.input.workflowInputs = applySeedModeOverride(
+    built.input.workflowInputs,
+    values[SEED_MODE_VALUE_KEY],
+  );
   const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
   if (unmatchedWarning !== null && unmatchedWarning !== "") {
     args.onNotice?.(unmatchedWarning);

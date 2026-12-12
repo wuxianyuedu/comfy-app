@@ -310,7 +310,7 @@ export function ModelTestRunHistory({
                   ? null
                   : ` · ${formatUsageSummary(run.usage) ?? ""}`}{" "}
                 ·{" "}
-                {Object.keys(run.values).length +
+                {Object.keys(run.values).filter((key) => key !== "seed-mode").length +
                   (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
                 项参数
                 {run.referenceImages.length > 0
