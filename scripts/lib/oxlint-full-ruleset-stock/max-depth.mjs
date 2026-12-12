@@ -2,7 +2,8 @@
  * 「全规则档」存量挂账 · `max-depth`（ISSUE #6455）。
  *
  * 读数：2026-12-10 探针实测 127 处 / 45 份；2026-12-12 清掉 12 处 / 12 份
- *（深度 5 的简单形态：抽内层函数或合并条件），余 **114 处 / 32 份**。
+ *（深度 5 的简单形态：抽内层函数或合并条件），余 114 处 / 32 份；
+ * 2026-12-12 拆 `reaper.ts`（837 行 → 三份）时把它的 13 处一并清完，余 **101 处 / 31 份**。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -27,7 +28,6 @@ export const stock = {
   "src/components/studio/project-canvas/CanvasNode/hooks/use-generate.ts": 3,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-import.ts": 2,
-  "src/lib/comfyui/reaper.ts": 13,
   "src/lib/comfyui/reference-loader-chain.ts": 2,
   "src/lib/comfyui/workflow-detail-io.ts": 1,
   "src/lib/comfyui/workflow-detail-raw-inputs.ts": 6,
