@@ -189,7 +189,12 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
    * 「基线的源码（没有该常量）+ 合并后的账（有该条目）」——判据据此报「账里定位不到源码」，
    * 是假红。以「基线 ↔ 合并树」的差异文件为准叠加，判的才是真合并态。账本仍走上面那条
    * 「取不到即无结论」的硬语义；这里对差异文件宽松：合并树里没有 = 本次删了它 → 从快照移除。 */
-  const diff = run("git", ["diff", "--name-only", baseRef, tree], { encoding: "utf8" });
+  /* `-c core.quotePath=false`：这一跳的输出是**文件路径**，默认的 C 风格转义会把中文 /
+   * 空格折成 `"æ..."`，下面的 `raw.split` 拿到的是转义串而不是路径
+   *（ISSUE #2272 的同一条判据，`tests/git-path-quoting.test.ts` 静态钉住）。 */
+  const diff = run("git", ["-c", "core.quotePath=false", "diff", "--name-only", baseRef, tree], {
+    encoding: "utf8",
+  });
   if (diff.status === 0) {
     for (const raw of (diff.stdout || "").split(/\r?\n/).filter(Boolean)) {
       const rel = raw.split("\\").join("/");

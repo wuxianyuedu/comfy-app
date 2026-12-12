@@ -25,3 +25,10 @@
   `trpcErrorCode`（复用它已写好的 `errorEnvelope` 收窄）；`fetch-daily-shell.test.ts` 三个「期望抛错」
   用例加了一处 `expectError(unknown): Error` 小件。
 - 两条规则**暂不进**「已清零规则集」闸（没清完），残余名单留在挂账模块里，各写清为什么卡住。
+
+## Fixed
+
+- **`scripts/ship/ship-merge-state.mjs` 的 `git diff --name-only` 补 `-c core.quotePath=false`**
+  （#6511 引入、master 上 `tests/git-path-quoting.test.ts` 一直红）：这一跳的输出是文件路径，
+  默认的 C 风格转义会把中文路径折成 `"\346\226\207..."`，下游 `raw.split` 拿到的不是路径。
+  本单 CI 被这条历史红挡住，顺带修掉。
