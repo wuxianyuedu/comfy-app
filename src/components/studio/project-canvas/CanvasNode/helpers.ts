@@ -1,5 +1,6 @@
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import { isSeedLike } from "~/components/ui/seed-mode-button";
 import { isSeedMode, toComfySeedMode } from "~/lib/workflow/seed-mode";
 
 /* 项目级产出：从节点数据里收集「本次生成用到的参考图」，
@@ -41,4 +42,25 @@ export function seedModeOverrides(
     });
   }
   return out;
+}
+
+/* 画布逐次运行的 seed 四态兜底（#6526，对齐 #6514 工坊 / 测试模型口径）：作者在节点上
+ * 现选的 seedModes 优先；没现选的 seed 口用该模式生效契约的 seedMode 兜底，再进
+ * seedModeOverrides。契约缺省 / 非法时原样返回（保持「未选 = 用工作流自带」）。
+ * 只认 seed 类口（isSeedLike），不碰其它数值 widget。 */
+export function withContractSeedDefaults(
+  io: WorkflowIOMap | null,
+  nodeSeedModes: Record<string, string> | undefined,
+  contractSeedMode: string | undefined,
+): Record<string, string> | undefined {
+  if (!io || contractSeedMode === undefined || !isSeedMode(contractSeedMode)) {
+    return nodeSeedModes;
+  }
+  const merged: Record<string, string> = { ...nodeSeedModes };
+  for (const [ioKey, entry] of Object.entries(io)) {
+    if (merged[ioKey] === undefined && isSeedLike({ name: entry.name, label: entry.label })) {
+      merged[ioKey] = contractSeedMode;
+    }
+  }
+  return merged;
 }
