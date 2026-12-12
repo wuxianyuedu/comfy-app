@@ -130,7 +130,7 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   构建号 → 那笔回调 build 的归属读数（sha / title / eventUrl；老的纯 sha 串兼容）
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
- *   fromTargetUrl?: number, denied?: boolean, absent?: boolean,
+ *   fromTargetUrl?: number, denied?: boolean, absent?: boolean, runStartMs?: number,
  *   identityOf?: (sn: string) => {pr: string, sha: string}}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
@@ -144,11 +144,14 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   `identityOf(sn)` 是**不依赖构建历史读权**的归属证据（ISSUE #6452）：按构建号读回
  *   回调 build 自己的日志、从里面认出它自报的 `pr=` / `sha=`。调用方带缓存注入；不给
  *   就整条退回原来的三层判据。
+ *   `runStartMs` 是**本跑回读格的起始时刻**（ISSUE #6624）：终态行的 `updated_at` 早于它 ⇒
+ *   那一行不是本跑写的（重建复用同一枚预合并 sha 时，看到的是上一跑的结论），对本跑当作没有行、
+ *   继续等覆盖。不给 / 读不出那一枚时间 ⇒ 不挡，行为与改动前逐字相同。
  *   `byRunSha` / `fromTargetUrl` 只服务「按本跑 sha 枚举出来的那一笔」（ISSUE #6437）：
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, stale: {at: string, sn: string, state: string} | null, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -260,6 +263,39 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
       }
     }
   }
+  /* 「这一行是谁写的」此前没人问（ISSUE #6624）。预合并 sha 是「分支 tip ⊕ 目标分支」的函数，
+   * 而网页点「重新构建」**不改 tip** ⇒ 复用的还是同一枚合成提交，于是**上一跑**那笔回调写的终态行
+   * 在 sha 上与本跑逐字相同 —— `belongsToOtherRun` 那两层（比 sha、比 PR 号）全都判不出它不是本跑的。
+   * 现场（PR #6571 · 重建 `cnb-uqb-1k9l82tsj`，13:46:40 起跑，33s 收工）：
+   *   L17 `…state=error ⇒ 这一笔没有可用判决（已是终态，已等 0m / 预算 70m）`
+   *   L20 `回调 build=cnb-02k-1k9l3ufqb · state=error · 绑 sha=(未标) · 本跑 sha=337450e8`
+   * 而同一时刻 GA 侧那次新派发（run 48981600142，13:46）**还在跑**（conclusion 为空）——
+   * 用户原话「GA 那边还在跑，cnb 这边已经判结束了」就是这一形。
+   *
+   * ⚠️ 这里**只出读数，不摘行、不改判决**（本单一度试过「早于本跑 ⇒ 当没有这行」，实测撞掉
+   * 33 条既有契约 —— #6477 那一族钉的就是「本笔已终态 + 归属结构性读不出 ⇒ 一眼收工」。根因是
+   * PR 档上回读格**无从分辨**「本跑早到的判决」与「上一跑复用同一枚 sha 的旧判决」：唯一的
+   * 分辨器是时间，而时间两形同值。要真正修掉它，得让**每一跑有自己的对号证据**（派发侧带上
+   * `GA_CALLBACK_SHA` / 重建时平台换掉预合并 sha），不是在这里改严判据。
+   * 于是这一格做能做实的那一半：**把「这行写在本跑开跑之前」说出来**，让读者知道手上的
+   * 结论可能是旧的、以及怎样才拿得到新的（换 tip，不是点重建）。
+   * `runStartMs` 缺席 / 那一枚时间读不出（空、非 ISO）⇒ 一律 `null`，行为与改动前逐字相同。 */
+  const staleRow = (() => {
+    const startMs = evidence.runStartMs;
+    if (latest === undefined || typeof startMs !== "number" || !Number.isFinite(startMs)) {
+      return null;
+    }
+    const at = readOf(latest).at;
+    const writtenAt = Date.parse(at);
+    if (!Number.isFinite(writtenAt) || writtenAt >= startMs) {
+      return null;
+    }
+    return {
+      at,
+      sn: snOfTargetUrl(field(latest, "target_url")),
+      state: String(field(latest, "state") ?? field(latest, "status") ?? "").toLowerCase(),
+    };
+  })();
   /* 本跑那一笔的**身份读数**（#6369）：判红时「这条红是谁的」此前只能翻另一张单子的
    * 日志才拿得到 —— status 项自己带着 context / target_url / updated_at，那串 sn 还
    * 能回查到它绑的 sha。于是把「我读到的是哪一条」一并交出去，判红那一行就能自己说清。
@@ -459,6 +495,9 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     others,
     present: latest !== undefined,
     pr: latestOwner.pr,
+    /* 「看见了一行，但那不是本跑写的」（ISSUE #6624）：`{sn, state, at}` 或 `null`。
+     * 它只喂人读那一行话术 —— 入账、退码、早收工三处一个字都不接它（旧行已从 `latest` 摘掉）。 */
+    stale: staleRow,
     sha: latestSn === "" ? "" : latestOwner.sha,
     sn: latestSn,
     ownerShaMissing,

@@ -143,6 +143,67 @@ describe("三态：fail-closed", () => {
   });
 });
 
+/* ISSUE #6624：网页「重新构建」不改分支 tip ⇒ 预合并 sha 是同一枚合成提交，于是**上一跑**那笔
+ * 回调写的终态行在 sha 上与本跑逐字相同 —— `belongsToOtherRun`（比 sha、比 PR 号）分不出来。
+ * 唯一的分辨器是行自己的 `updated_at` 早不早于本跑回读格的起始。现网那一跑 33s 就收工，
+ * 而 GA 侧的新派发还在跑（PR #6571 · `cnb-uqb-1k9l82tsj` vs run 48981600142）。 */
+describe("上一跑的终态行不作本跑判决（ISSUE #6624）", () => {
+  const START = Date.parse("2026-12-12T13:46:40Z");
+  const OLD_ROW = {
+    context: CTX,
+    state: "error",
+    updated_at: "2026-12-12T12:32:00Z",
+  };
+
+  it("行早于本跑起始 ⇒ 出「上一跑可能」的读数，但**不摘行、不改判决**", () => {
+    const s = readCallbackStatus({ data: [OLD_ROW] }, {}, new Map(), { runStartMs: START });
+    /* 只出读数：判决面与改动前逐字相同（摘行会改掉 #6477 那一族钉死的「一眼收工」）。 */
+    expect(s.present).toBe(true);
+    expect(s.state).toBe("error");
+    expect(verdictFromStatus(s)).toBe(1);
+    expect(s.stale).toMatchObject({ at: OLD_ROW.updated_at, state: "error" });
+    const { stop } = stopDecision({
+      at: START + 1000,
+      code: 1,
+      deadline: START + 70 * 60_000,
+      status: s,
+    });
+    expect(stop).toBe(true);
+  });
+
+  it("行晚于本跑起始 ⇒ 那是本跑写的，照旧入账", () => {
+    const s = readCallbackStatus(
+      { data: [{ context: CTX, state: "success", updated_at: "2026-12-12T13:52:00Z" }] },
+      {},
+      new Map(),
+      { runStartMs: START },
+    );
+    expect(s.present).toBe(true);
+    expect(s.stale).toBeNull();
+    expect(verdictFromStatus(s)).toBe(0);
+  });
+
+  it("没给 runStartMs ⇒ 行为与改动前逐字相同（不新增失败面）", () => {
+    const s = readCallbackStatus({ data: [OLD_ROW] }, {}, new Map(), {});
+    expect(s.present).toBe(true);
+    expect(s.stale).toBeNull();
+    expect(verdictFromStatus(s)).toBe(1);
+  });
+
+  it("那一枚时间读不出（空 / 非时间串）⇒ 不挡", () => {
+    for (const at of ["", "昨天", "not-a-date"]) {
+      const s = readCallbackStatus(
+        { data: [{ context: CTX, state: "error", updated_at: at }] },
+        {},
+        new Map(),
+        { runStartMs: START },
+      );
+      expect(s.stale).toBeNull();
+      expect(s.present).toBe(true);
+    }
+  });
+});
+
 describe("主流程：站内短轮询，前提不全不静默", () => {
   const collect = (into: string[]) => (line: string) => {
     into.push(line);
@@ -346,6 +407,33 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(waiting[0]).not.toContain("回调尚未派发");
     /* 「排队/启动中」那半句一并收掉：建档在案不等于拿到了起跑时刻。 */
     expect(waiting[0]).not.toContain("排队");
+  });
+
+  /* ISSUE #6624 现网那一形：网页重建不改预合并 sha ⇒ 第一眼看中的是**上一跑**写的终态行，
+   * 33s 就收工，而 GA 那跑还在跑。本单**不摘行**（会改掉 #6477 那一族契约），改为把这件事
+   * 说出来并给出唯一有效的动作（换 tip）。判决与退码一个字不改。 */
+  it("未终态·行比本跑还老 ⇒ 说一次「可能是上一跑的结论」，退码不变（ISSUE #6624）", async () => {
+    const lines: string[] = [];
+    const start = Date.parse("2026-12-12T13:46:40Z");
+    let ticks = 0;
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", "60000", "--poll-ms", "1000"],
+      env: baseEnv,
+      fetchImpl: fakeFetch({
+        data: [{ context: CTX, state: "failure", updated_at: "2026-12-12T12:32:00Z" }],
+      }),
+      log: collect(lines),
+      now: () => start + ticks++ * 5000,
+      run: () => ({ error: "ENOENT", status: -1, stderr: "", stdout: "" }),
+      sleep: () => undefined,
+    });
+    /* 判决面不变：一条 failure 终态行照旧折红、拦合。 */
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    /* 每 10s 一眼，但那句只说一次（说一次就够读者动手）。 */
+    expect(lines.filter((line) => line.includes("这一行写在本跑开跑之前"))).toHaveLength(1);
+    expect(all).toContain("上一跑");
+    expect(all).toContain("--rerun-ci");
   });
 
   it("--json 给机器可读的一行结论", async () => {

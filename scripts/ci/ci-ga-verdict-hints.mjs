@@ -377,3 +377,57 @@ export function otherRunLines(status, mergeSha, others = []) {
     "  这一档判红没有依据、判绿更没有，所以退码仍是 2（fail-closed 拦合）。",
   ];
 }
+
+/**
+ * 「看见的那一行**比本跑还老**」那一条读数，连「只说一次 + 不掺机器档」那半条策略（ISSUE #6624）。
+ *
+ * ## 为什么有这一格
+ *
+ * 预合并 sha 是「分支 tip ⊕ 目标分支」的函数：网页点「重新构建」**不改 tip** ⇒ CNB 复用同一枚
+ * 合成提交 ⇒ **上一跑**那笔回调写的终态行在 sha 上与本跑逐字相同，`belongsToOtherRun`
+ * （比自报 PR 号、比绑的 sha）两层全都分不出来。现场（PR #6571 · 重建 `cnb-uqb-1k9l82tsj`，
+ * 13:46:40 起跑、33s 收工）：拿的是 12:32 那一跑的行 `cnb-02k-1k9l3ufqb`，而同一时刻 GA 侧
+ * 新派发的 run 48981600142 **还在跑** —— 用户原话「GA 那边还在跑，cnb 这边已经判结束了」。
+ *
+ * ## 为什么只说不摘行
+ *
+ * 摘掉旧行（「早于本跑 ⇒ 当没有这行」）实测撞掉 33 条既有契约 —— #6477 那一族钉的就是
+ * 「本笔已终态 + 归属结构性读不出 ⇒ 一眼收工」。根因是 PR 档上回读格**没有第二枚分辨器**：
+ * 本跑早到的判决与上一跑的旧判决，除了时间之外读数完全同值，而时间两形同值。真要修，
+ * 得让每一跑有自己的对号证据（派发侧送 `GA_CALLBACK_SHA`，或平台重建时换掉预合并 sha）。
+ * 于是这一格做能做实的那一半：**把「手上的结论可能是旧的」与「怎样才拿得到新的」说出来**，
+ * 判决与退码一个字不改。
+ *
+ * 策略（只说一次 / `--json` 不掺散文）也住在这里：回读格本体已贴着 `max-lines` 的余量
+ * （ISSUE #6491），追加话术的方向就是往外搬。
+ *
+ * @param {{json?: boolean, log: (line: string) => void}} io 出口
+ * @returns {(stale: {at?: string, sn?: string, state?: string} | null, runStartMs: number) => void}
+ *   每轮调一次；只在**第一次**看见「行比本跑老」时念那三行，且 `--json` 那一档一个字都不吐
+ */
+export function makeStaleRowWarner({ json = false, log }) {
+  let warned = false;
+  return (stale, runStartMs) => {
+    if (stale === null || stale === undefined || warned) {
+      return;
+    }
+    warned = true;
+    if (json) {
+      return;
+    }
+    /** @param {unknown} v 任一整读数 @returns {string} 空值念成「未标」 */
+    const short = (v) => String(v ?? "").trim() || "(未标)";
+    log(
+      `[ga-readout] ⚠️ 这一行写在本跑开跑之前（行 ${short(stale.at)} ＜ 本跑 ${new Date(runStartMs).toISOString()}）` +
+        "⇒ 很可能是**上一跑**对同一枚预合并 sha 的结论（ISSUE #6624）",
+    );
+    log(
+      `[ga-readout]   那一笔回调 build=${short(stale.sn)} · state=${short(stale.state)}；` +
+        "网页「重新构建」不改分支 tip ⇒ CNB 复用同一枚合成提交",
+    );
+    log(
+      "[ga-readout]   判决照旧入账（本单不摘行：摘它会改掉 #6477 那一族「一眼收工」的契约）——" +
+        "要拿属于本跑的新结论，请推一笔换 tip（`pnpm ship --rerun-ci`），再点重建只会再看见这一行。",
+    );
+  };
+}
