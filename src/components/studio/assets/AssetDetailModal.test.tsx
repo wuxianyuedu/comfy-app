@@ -165,3 +165,26 @@ async function waitForAlert(): Promise<HTMLElement | null> {
   });
   return document.querySelector<HTMLElement>('[role="alert"]');
 }
+
+describe("AssetDetailModal 特效序列（#6613）", () => {
+  /* 资产入库时原样继承任务 `params`，所以特效产物带得动 `sprite`：
+   * 方形预览只看得到整张网格，这里要能像特效一样播 / 逐帧。 */
+  it("资产带着 params.sprite ⇒ 详情里有播放与逐帧入口", () => {
+    renderModal({
+      asset: makeDetail({ params: { sprite: { columns: 4, fps: 12, frames: 8, loop: true } } }),
+    });
+    expect(screen.getByText("第 1 / 8 帧")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "下一帧" }));
+    expect(screen.getByText("第 2 / 8 帧")).toBeInTheDocument();
+  });
+
+  it("没有该参数 / 形状不对 ⇒ 不出现播放入口（普通资产不变）", () => {
+    renderModal({ asset: makeDetail({ params: { prompt: "a cat" } }) });
+    expect(screen.queryByRole("button", { name: "播放序列" })).toBeNull();
+    cleanup();
+    renderModal({
+      asset: makeDetail({ params: { sprite: { columns: 5, fps: 12, frames: 8 } } }),
+    });
+    expect(screen.queryByRole("button", { name: "播放序列" })).toBeNull();
+  });
+});

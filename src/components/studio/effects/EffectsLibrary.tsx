@@ -15,7 +15,7 @@ import { useResearchLibrary } from "~/components/studio/research/hooks/use-resea
 
 import { EffectResultCard } from "./EffectResultCard";
 import { EffectSequenceControls } from "./EffectSequenceControls";
-import { buildEffectSequenceSuffix } from "./effect-sequence";
+import { buildEffectSequenceSuffix, effectSequenceSprite } from "./effect-sequence";
 import {
   buildEffectNegative,
   buildEffectPrompt,
@@ -67,6 +67,9 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
     />
   ),
   searchPlaceholder: "搜索火焰 / 冲击波 / 像素 / 转场…",
+  /* 序列帧参数随任务落库（ISSUE #6613）：特效产物是一张精灵图，光是「一张 PNG」
+   * 到了历史 / 资产库里就只剩缩略图 —— 把四个数存进去，下游才播得起来。 */
+  taskParams: (params) => ({ sprite: effectSequenceSprite(params) }),
   view: "effects",
 };
 

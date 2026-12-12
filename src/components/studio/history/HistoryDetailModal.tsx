@@ -6,6 +6,7 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { ViewableVideo } from "~/components/ui/video-viewer";
 import { isVideo } from "~/lib/media/media";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
+import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { fetchTaskWorkflow, revealTaskFolder } from "~/lib/history-detail-actions";
@@ -25,6 +26,7 @@ import {
   detailErrorText,
   modelLabelOf,
   modeLabelOf,
+  STATUS_BADGE_CLASS,
   taskDurationTextOf,
 } from "./history-list-derive";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
@@ -36,6 +38,7 @@ import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Disclosure } from "~/components/ui/disclosure";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
+import { SpriteSequenceView } from "~/components/studio/effects/SpriteSheetPreview";
 
 type HistoryDetailModalProps = {
   detail: TaskDetail | null;
@@ -54,14 +57,6 @@ type HistoryDetailModalProps = {
   /** 本任务所用工作流的 IO 定义：参数可读名从它的`label` 查（任务行里只存了
    * pin 名）。工作流已被删除时是空表，参数名如实回落 pin 名。 */
   workflowIO: WorkflowIOMap;
-};
-
-/** 弹窗头部的状态徽标（设计稿 #4710）：语义底 + 同色圆点，键是任务状态原值。 */
-const STATUS_BADGE_CLASS: Record<string, string> = {
-  SUCCEEDED: "bg-success/10 text-success-strong",
-  FAILED: "bg-destructive/10 text-destructive",
-  RUNNING: "bg-info/10 text-info-strong",
-  CANCELLED: "bg-warning/10 text-warning-strong",
 };
 
 /** 提示词这类长文案在参数表里的展示格（ISSUE #4665）：定高 + 纵向滚动，
@@ -271,6 +266,8 @@ export function HistoryDetailModal({
     [workflowParams.topLevelEntries],
   );
   const firstImage = Array.isArray(detail?.images) ? detail.images[0] : undefined;
+  /* 精灵图序列（ISSUE #6613）：任务 params 带 sprite 才是能播的产物，读不出仍当普通图。 */
+  const sprite = useMemo(() => readSpriteSheetParams(detail?.params), [detail?.params]);
 
   if (detailId === null || detailId === "") {
     return null;
@@ -353,13 +350,15 @@ export function HistoryDetailModal({
                               label={`任务产物 ${index + 1}`}
                               src={img.localPath}
                             />
-                          ) : (
+                          ) : sprite === null ? (
                             <ViewableImage
                               alt="任务产物"
                               className="h-44 w-full object-cover"
                               label={`任务产物 ${index + 1}`}
                               src={img.localPath}
                             />
+                          ) : (
+                            <SpriteSequenceView sprite={sprite} src={img.localPath} />
                           )}
                           <a
                             className="bg-surface-2 text-ink hover:bg-surface-2 text-2xs focus-visible:ring-primary/60 absolute top-2 right-2 inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:opacity-100"
@@ -376,10 +375,8 @@ export function HistoryDetailModal({
                   <p className="text-ink-muted text-sm">该任务没有生成图像。</p>
                 )}
 
-                {/* 参考图（ISSUE #4855）：与「产物」同款网格逐张展示，可点开看大图。
-                    文件名经 mediaPreviewUrl 走 /api/images 代理回读（type=input，
-                    与上传回显同一通道）；ComfyUI 侧清掉旧文件时 MediaThumbnail
-                    自带失败占位，文件名始终可读。 */}
+                {/* 参考图（ISSUE #4855）：与「产物」同款网格，可点开看大图；文件名经
+                    mediaPreviewUrl 走 /api/images 代理回读（type=input，与上传回显同一通道）。 */}
                 {referenceImages.length > 0 && (
                   <div>
                     <div className="flex items-center gap-2">
