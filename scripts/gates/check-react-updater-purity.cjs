@@ -84,6 +84,30 @@ const isStateSetter = (callee) => {
  * @param {string} rel 展示用的相对路径（进判据文案）
  * @returns {string[]}
  */
+/**
+ * 函数式 updater + 块体里「裸调用」副作用的逐处读数（一条 updater 一份 statement 列表）。
+ *
+ * @param {import("typescript").SourceFile} sf
+ * @param {string} rel
+ * @param {import("typescript").Expression} callee 触发它的 setter（进文案）
+ * @param {import("typescript").NodeArray<import("typescript").Statement>} statements
+ * @returns {string[]}
+ */
+function bareCallProblems(sf, rel, callee, statements) {
+  const problems = [];
+  for (const stmt of statements) {
+    if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) {
+      continue;
+    }
+    const { line } = sf.getLineAndCharacterOfPosition(stmt.getStart(sf));
+    problems.push(
+      `${rel}:${line + 1} :: 在 ${callee.getText(sf)} 的函数式 updater 内调用 ` +
+        `${stmt.expression.getText(sf).split("\n")[0].slice(0, 60)}`,
+    );
+  }
+  return problems;
+}
+
 function scanTree(sf, rel) {
   const problems = [];
   const visit = (node) => {
@@ -96,16 +120,7 @@ function scanTree(sf, rel) {
           (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) &&
           ts.isBlock(arg.body)
         ) {
-          // 函数式 updater + 块体:逐条语句找「裸调用」副作用
-          for (const stmt of arg.body.statements) {
-            if (ts.isExpressionStatement(stmt) && ts.isCallExpression(stmt.expression)) {
-              const { line } = sf.getLineAndCharacterOfPosition(stmt.getStart(sf));
-              problems.push(
-                `${rel}:${line + 1} :: 在 ${callee.getText(sf)} 的函数式 updater 内调用 ` +
-                  `${stmt.expression.getText(sf).split("\n")[0].slice(0, 60)}`,
-              );
-            }
-          }
+          problems.push(...bareCallProblems(sf, rel, callee, arg.body.statements));
         }
       }
     }

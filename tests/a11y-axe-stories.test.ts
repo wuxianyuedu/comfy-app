@@ -129,6 +129,24 @@ function componentOf(storyFile: string): string {
 }
 
 /** 一条失败原因压成一行（登记表不存它，只打印给人看 —— 见文件头第 ③ 条与「名单怎么改」）。 */
+/**
+ * 违规样本的唯一登记口：每个「组件 | 规则」只留第一条节点的两句证据。
+ *
+ * `node.html` 会被 axe 自己在长属性处截断（实测 `class="border-input focus-v..."`），
+ * 光看它答不出「凭什么报我」；`failureSummary` 才是那半句 —— 它直接说「缺的是可见文本 /
+ * 缺 aria-label / 需要的子角色没渲染」。两个都留，各截 300 字。
+ */
+function recordNodeSample(samples: Map<string, string>, pair: string, violation: axe.Result): void {
+  if (samples.has(pair)) {
+    return;
+  }
+  const first = violation.nodes[0];
+  samples.set(
+    pair,
+    `${first?.failureSummary ?? "?"} ⟵ ${first?.target?.join(" ") ?? "?"}`.slice(0, 300),
+  );
+}
+
 function reasonOf(error: unknown): string {
   if (!(error instanceof Error)) {
     return String(error).slice(0, 200);
@@ -279,20 +297,7 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
               rule: violation.id,
               nodes: violation.nodes.length,
             });
-            const pair = `${component}|${violation.id}`;
-            if (!nodeSamples.has(pair)) {
-              const first = violation.nodes[0];
-              /* `node.html` 会被 axe 自己在长属性处截断（实测 `class="border-input focus-v..."`），
-               * 光看它答不出「凭什么报我」；`failureSummary` 才是那半句 —— 它直接说
-               * 「缺的是可见文本 / 缺 aria-label / 需要的子角色没渲染」。两个都留。 */
-              nodeSamples.set(
-                pair,
-                `${first?.failureSummary ?? "?"} ⟵ ${first?.target?.join(" ") ?? "?"}`.slice(
-                  0,
-                  300,
-                ),
-              );
-            }
+            recordNodeSample(nodeSamples, `${component}|${violation.id}`, violation);
           }
         } catch (error) {
           /* 键里**不带错误文本**（见第 ③ 条）：登记表只承担「这一档覆盖不到它」这一件事。
