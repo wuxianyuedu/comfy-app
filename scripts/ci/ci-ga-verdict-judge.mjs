@@ -180,6 +180,17 @@ export function judgeVerdict(env) {
      * 线上那份恒认不出自报身份。现在两份都只打一行，形状逐字相同。 */
     `[ga-verdict] callback self sha=${sha} pr=${pr}`,
   ];
+  /* `merge-env-absent` 的**处置**（ISSUE #6548）：此前这一档只念状态名、停在「比不了」，
+   * 读者拿不到下一步。它的实情是平台形态 —— `api_trigger*` 这一档不注入
+   * `CNB_PULL_REQUEST_*`，而**本 build 的绑定 sha 就是派发时写进去的预合并 sha**，
+   * 本身就是权威归属键（回读格「按本跑 sha 定向枚举」用的正是同一枚）。
+   * 所以这里明确：不是缺证据、不需要补什么，判决照常按绑定 sha 走。
+   * 与 `.cnb.yml` 内联那段逐行同形（对拍见 `tests/ci-ga-verdict-judge.test.ts`）。 */
+  if (target === MERGE_ENV_ABSENT) {
+    lines.push(
+      "[ga-verdict] target disposition: merge-env-absent -> bound sha is authoritative, readout enumerates callbacks by GA_CALLBACK_SHA (no action here)",
+    );
+  }
   if (role !== "callback") {
     lines.push("[ga-verdict] role is not callback, inconclusive (not a pass)");
     return { code: JUDGE_CODE.NO_FACT, lines };
