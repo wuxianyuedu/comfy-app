@@ -120,7 +120,11 @@ describe("同源校验：别人的 failure 不再把本跑判红（ISSUE #6369�
     expect(judgeVerdict({ ...BASE, GA_VERDICT: "skipped" }).code).toBe(JUDGE_CODE.OK);
     expect(judgeVerdict({ ...BASE, GA_VERDICT: "failure" }).code).toBe(JUDGE_CODE.FAIL);
     expect(judgeVerdict({ ...BASE, GA_VERDICT: "" }).code).toBe(JUDGE_CODE.FAIL);
-    expect(judgeVerdict({ ...BASE, GA_VERDICT: "cancelled" }).code).toBe(JUDGE_CODE.FAIL);
+    /* #6546：被取代 / 取消 ⇒ 2（没判过），话术点名「不是判据红」。 */
+    const cancelled = judgeVerdict({ ...BASE, GA_VERDICT: "cancelled" });
+    expect(cancelled.code).toBe(JUDGE_CODE.NO_FACT);
+    expect(cancelled.lines.join("\n")).toContain("superseded/cancelled, not a red assertion");
+    expect(judgeVerdict({ ...BASE, GA_VERDICT: "unknown" }).code).toBe(JUDGE_CODE.NO_FACT);
   });
 
   it("PR 号不同源 ⇒ 2（#6365 现场：pr=6367 的 failure 被送进 #6365 的结论回读格）", () => {

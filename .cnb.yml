@@ -1833,7 +1833,9 @@ master:
   #
   # 三态（fail-closed）：同源（下段）且 `GA_VERDICT` 是绿词（success/neutral/skipped）
   # ⇒ exit 0；同源、结论是红词或缺席 ⇒ exit 1；`GA_ROLE` 不是 callback、或**回调
-  # 不同源** ⇒ exit 2（没判过 ≠ 判过）。
+  # 不同源** ⇒ exit 2（没判过 ≠ 判过）。被后来的一跑**取代 / 取消**（`unknown` /
+  # `cancelled`，ISSUE #6546）同样 exit 2 —— 用例可能一条断言都没红，折成 1 会让
+  # 「没跑完」与「判据红」在 CNB 侧长得一样。
   #
   # **同源校验（ISSUE #6369 / #6365 现场）**：这一格的读数只对**本跑**有意义。
   # `sha_check=mismatch`（`GA_CALLBACK_SHA` ≠ `CNB_COMMIT`）或 `pr_check=mismatch`
@@ -1962,6 +1964,12 @@ master:
               success | neutral | skipped)
                 echo "[ga-verdict] callback conclusion=$v sha=$short -> success"
                 exit 0
+                ;;
+              # 被后来的一跑取代 / 取消（ISSUE #6546）：折 2（没判过），不冒充判据红。
+              # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的 `unknown | cancelled` 分支同形。
+              unknown | cancelled)
+                echo "[ga-verdict] callback conclusion=$v sha=$short -> inconclusive (superseded/cancelled, not a red assertion)"
+                exit 2
                 ;;
               *)
                 echo "[ga-verdict] callback conclusion=$v sha=$short -> failure"
