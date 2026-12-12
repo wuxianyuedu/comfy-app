@@ -1628,6 +1628,23 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 
 余 **134 处 / 77 份**；其中 110 处在 >500 行文件里。
 
+**清账进度（2026-12-12，拆文件第一刀：`reaper.ts` 837 → 三份）**：这是「R5 是 B 批硬边界」
+那条结论的第一次正面处理 —— 凡在 >500 行的文件里改名/抽函数，都要同笔净瘦 30 行，
+所以只能连拆一起做。拆法与收益：
+
+- `reaper-core.ts`（296 行）：依赖注入接缝（`configureReaper` / `resolveTaskRepo`）、
+  tick 常量、`reaperState`（globalThis 单例）、`claimTerminal` / `queueEntries` /
+  `isTaskClaimedInProcess` / `comfyHasActiveWorkflow` —— 三份共用。
+- `reaper-running.ts`（368 行）：RUNNING 侧对账 sweeper。原内联 72 行的「查 /history → 判」
+  抽成 `historyVerdict` / `verdictFromHistory` / `verdictWhenMissing` / `promptStillQueued`
+  四个小件，主循环只剩两句分派（`handleNoPromptIdRow` / `handleRunningRow`）。
+- `reaper.ts`（363 行）：两条 QUEUED sweeper + 生命周期；公开面原样 re-export，
+  调用方（`instrumentation.ts` / `executor-host` 的注入链）零改动。
+
+收益：`max-depth` 在 `reaper.ts` 的 **13 处全清**（现 0）；`max-lines` 那条（837 行）消失；
+`no-underscore-dangle` 的 2 处（`__comfyReaper_v2`）随 globalThis 键搬到 `reaper-core.ts`，
+名单跟着改路径；`no-shadow` 的 1 处随拆分消失。三条规则的**判据与文案逐字未改**。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
