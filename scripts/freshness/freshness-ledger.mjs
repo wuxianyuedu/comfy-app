@@ -446,21 +446,16 @@ export function checkFreshnessLedger(
             "今天故意不跑就写 `--skip`，那句是决定、只替今天作证。",
         );
       } else if (!waiverToday) {
-        const ms = Date.parse(at);
-        if (!Number.isNaN(ms)) {
-          const at2 = new Date(ms);
-          const stale = freshnessVerdict({ track, at: at2, now, dirtySince });
-          if (stale) {
-            problems.push(
-              `${track.label}（${key}）${stale}${
-                waiver
-                  ? `\n        （上一条是${waiver === "dirtyReason" ? "「不吃这一档」" : "豁免"}、写在 "${at}" —— ` +
-                    `上面那句里的日期是**那次回答的时刻**，不是跑绿的凭证。` +
-                    `豁免只替它写在的那一天作证；过了当天，这一档回到自己的口径上判。）`
-                  : ""
-              }`,
-            );
-          }
+        const line = staleEntryLine({
+          at,
+          dirtySince,
+          key,
+          now,
+          track,
+          waiver: waiver ?? null,
+        });
+        if (line !== null) {
+          problems.push(line);
         }
       }
     }
@@ -474,6 +469,30 @@ export function checkFreshnessLedger(
     }
   }
   return problems;
+}
+
+/**
+ * 「这一档的记账日期已经过期」那一句：日期解不开就不判（`null`），过期才给文案。
+ *
+ * @param {{track: FreshnessTrack, key: string, at: string, now: Date,
+ *          dirtySince: Date | null, waiver: string | null}} input
+ * @returns {string | null}
+ */
+function staleEntryLine({ at, dirtySince, key, now, track, waiver }) {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) {
+    return null;
+  }
+  const stale = freshnessVerdict({ track, at: new Date(ms), now, dirtySince });
+  if (!stale) {
+    return null;
+  }
+  const lineage = waiver
+    ? `\n        （上一条是${waiver === "dirtyReason" ? "「不吃这一档」" : "豁免"}、写在 "${at}" —— ` +
+      `上面那句里的日期是**那次回答的时刻**，不是跑绿的凭证。` +
+      `豁免只替它写在的那一天作证；过了当天，这一档回到自己的口径上判。）`
+    : "";
+  return `${track.label}（${key}）${stale}${lineage}`;
 }
 
 /**

@@ -1596,6 +1596,21 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
   返回表达式，两个判据同时成立；语义仍是「入参不动 + 浅拷贝去掉该键」。
 - 两条规则**暂不进**「已清零规则集」闸（没清完），残余名单留在挂账模块里、各写清为什么卡住。
 
+**清账进度（2026-12-12，B 批第二块：`max-depth` 12 处 / 12 份）**：只做「深度 5」（超标一层）
+且不受 R5 收缩棘轮约束的文件 —— 判据（126 处 / 44 份）里深度 6–8 的 13 份、以及 >500 行的
+文件留给拆文件那一批。改法只有三条：
+
+- **抽内层函数**（多数）：`bareCallProblems`（updater-purity）、`r1Problem`（file-structure）、
+  `grewEntries`（scripts-typecheck）、`resolveEntryFromTag`（screen-inventory）、`changedRow`
+  （lock-diff）、`collectFsWriteBindings`（idempotency-scan）、`logShallowReadFailure`
+  （mirror-hosted-await）、`mergeStateVerdict`（ship-preflight）、`recordNodeSample`（a11y 用例）、
+  `countTableRows`（db-schema-state）、`staleEntryLine`（freshness-ledger）。
+- **合并条件**：`use-task-step-log-stream` 的失败日志行与外层 `error` 判据并成一句，
+  再用 `FAILURE_STATUSES` 常量替掉三连 `||`。
+- 逐处跑 `--type-aware` 探针复核；抽出来的函数一律保留原判据字面（只挪位置，不改语义）。
+
+余 **114 处 / 32 份**。同批确认 `no-shadow` 没有因为这次重构冒出新的（探针逐文件比对账）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

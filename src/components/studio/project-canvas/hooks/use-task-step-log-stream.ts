@@ -44,6 +44,9 @@ const STEP_LOG_LEVELS: ReadonlyArray<StepLogEntry["level"]> = [
   "success",
 ];
 
+/* 「这个终态要不要补一条 error 日志行」的判据：失败类状态才补（见状态帧那一支）。 */
+const FAILURE_STATUSES: ReadonlySet<string> = new Set(["FAILED", "ERROR", "CANCELLED"]);
+
 function isStepLogLevel(v: unknown): v is StepLogEntry["level"] {
   return STEP_LOG_LEVELS.some((level) => level === v);
 }
@@ -232,11 +235,12 @@ export function useTaskStepLogStream(taskId: string | null): TaskStepLogStream {
             }
             if (typeof msg.error === "string") {
               setError(msg.error);
-              /* 失败原因同时补一条 error 日志行：横幅只在顶部显示，用户
-               * 按「错误 / 警告」筛选或回放时间线时看不到它（ISSUE #378）。 */
-              if (st === "FAILED" || st === "ERROR" || st === "CANCELLED") {
-                appendFailureLogLine(tid, msg.error, setLogs);
-              }
+            }
+            /* 失败原因同时补一条 error 日志行：横幅只在顶部显示，用户
+             * 按「错误 / 警告」筛选或回放时间线时看不到它（ISSUE #378）。
+             * 判据与外层 `error` 分开写：两层并成一个条件，少一层嵌套。 */
+            if (typeof msg.error === "string" && FAILURE_STATUSES.has(st)) {
+              appendFailureLogLine(tid, msg.error, setLogs);
             }
           }
           if (Boolean(msg.workflowName) || Boolean(msg.status)) {

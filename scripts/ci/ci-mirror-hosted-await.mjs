@@ -77,6 +77,25 @@ import {
 /** 派发回执的落点根：与 `runMirror` 的 `ROOT` 同一出处（scripts/ 的上一级）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
 /** 失败回话读数：头 / 尾各留几行（中间的以一行「省略」明示）。 */
+/**
+ * @typedef {{ code: number, stderr: string, stdout: string }} GitRead
+ */
+
+/**
+ * 浅取断点落成两形时的原文日志（浅取没通 / 浅取到了但树读不出来）。
+ *
+ * @param {GitRead} fetched 浅取那一跳
+ * @param {GitRead | null} treeRead 树回读那一跳（`null` = 浅取就没成，没有这一跳）
+ * @param {(label: string, read: GitRead) => void} logFailure
+ */
+function logShallowReadFailure(fetched, treeRead, logFailure) {
+  if (fetched.code !== 0) {
+    logFailure("浅取", fetched);
+  } else if (treeRead !== null) {
+    logFailure("浅取后的树回读", treeRead);
+  }
+}
+
 const EXCERPT_HEAD_LINES = 6;
 const EXCERPT_TAIL_LINES = 6;
 /** 失败回话读数：单行封顶多少字符（单 stage 日志整体有 102400 字节上限）。 */
@@ -263,11 +282,7 @@ export async function maybeSkipViaHosted(io, extras = {}) {
         if (remoteTree === "") {
           /* 断点落成了两形（浅取没通 / 浅取到了但树读不出来），原文各留在自己那一跳 ——
            * 只念退出码的话，「128 是哪一类」在日志里无从分辨（ISSUE #3346 现场）。 */
-          if (fetched.code !== 0) {
-            logFailure("浅取", fetched);
-          } else if (remoteTreeRead !== null) {
-            logFailure("浅取后的树回读", remoteTreeRead);
-          }
+          logShallowReadFailure(fetched, remoteTreeRead, logFailure);
           lastNote = `ref 在 ${refSha.slice(0, 8)}，浅取没通（exit ${String(
             fetched.code,
           )}）⇒ 下轮再验`;

@@ -513,6 +513,23 @@ function applyPreservingAlters(dbFile, suggestions) {
   }
 }
 
+/**
+ * 一张表的行数读数；表不存在 / 读不到时 null（跳过这一张，best-effort 不是判据）。
+ *
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @param {string} table
+ * @returns {string | null}
+ */
+function countTableRows(db, table) {
+  try {
+    const row = db.prepare(`SELECT count(*) AS c FROM \`${table}\``).get();
+    return row ? `${table} 当前 ${Number(row.c ?? 0)} 行` : null;
+  } catch {
+    /* 表不存在 / 读不到 —— 跳过这一张 */
+    return null;
+  }
+}
+
 /** 被 `delete from <表>` 波及的表当前行数（#5368 的「清表行数读数」）。
  *  best-effort：库读不到 / 表不存在一律跳过（读数不是判据，不改退码）。
  * @param {string} root
@@ -540,13 +557,9 @@ function rowCountsForClearedTables(root, databaseUrl, statements) {
     try {
       const out = [];
       for (const table of tables) {
-        try {
-          const row = db.prepare(`SELECT count(*) AS c FROM \`${table}\``).get();
-          if (row) {
-            out.push(`${table} 当前 ${Number(row.c ?? 0)} 行`);
-          }
-        } catch {
-          /* 表不存在 / 读不到 —— 跳过这一张 */
+        const line = countTableRows(db, table);
+        if (line !== null) {
+          out.push(line);
         }
       }
       return out;
