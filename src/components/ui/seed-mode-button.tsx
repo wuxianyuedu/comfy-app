@@ -131,7 +131,10 @@ export function SeedModeButton({
   onPick: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const current = SEED_MODES.find((item) => item.value === mode)?.label ?? "固定值";
+  /* 「当前模式」单一口径：缺省按触发器回退档「固定值」，标签与面板选中态都用它，
+   * 否则会出现「chip 显示固定值、面板里无一项选中」（#6594）。 */
+  const effectiveMode = mode ?? "fixed";
+  const current = SEED_MODES.find((item) => item.value === effectiveMode)?.label ?? "固定值";
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -171,7 +174,7 @@ export function SeedModeButton({
         </div>
         <div className="mt-2.5 flex flex-col gap-1">
           {SEED_MODES.map((item) => {
-            const selected = item.value === mode;
+            const selected = item.value === effectiveMode;
             return (
               <Button
                 aria-selected={selected}
