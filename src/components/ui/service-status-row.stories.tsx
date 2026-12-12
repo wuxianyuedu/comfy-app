@@ -46,7 +46,7 @@ export const Default: Story = {
           打开查看
         </StatusButton>
         <StatusButton
-          className="text-muted-foreground hover:text-ink"
+          className="text-ink-muted hover:text-ink"
           onClick={() => undefined}
           variant="outline"
         >
@@ -75,7 +75,7 @@ export const Narrow: Story = {
           打开查看
         </StatusButton>
         <StatusButton
-          className="text-muted-foreground hover:text-ink"
+          className="text-ink-muted hover:text-ink"
           onClick={() => undefined}
           variant="outline"
         >

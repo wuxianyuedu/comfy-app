@@ -56,14 +56,14 @@ export const SelectedVsHover: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">常态</p>
+        <p className="text-ink-muted mb-2 text-xs">常态</p>
         <div className="flex flex-wrap items-center gap-2">
           <SelectChip selected>已选中</SelectChip>
           <SelectChip>未选中</SelectChip>
         </div>
       </div>
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">
+        <p className="text-ink-muted mb-2 text-xs">
           把鼠标移上来：已选中的**不应当**变样（这正是 ISSUE #1423 修掉的那件事）
         </p>
         <div className="flex flex-wrap items-center gap-2">

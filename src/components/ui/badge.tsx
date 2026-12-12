@@ -16,8 +16,8 @@ const badgeVariants = cva(
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
           "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
-        outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-        ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
+        outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-ink-muted",
+        ghost: "hover:bg-muted hover:text-ink-muted dark:hover:bg-muted/50",
         link: "text-primary-strong underline-offset-4 hover:underline",
       },
       /** 尺寸轴（P67 PR-4）：`default` = 通用胶囊（base 的 h-5 / px-2 / py-0.5 / rounded-4xl / text-xs 全生效，这里不重复给）；

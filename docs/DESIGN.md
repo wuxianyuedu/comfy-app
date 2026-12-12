@@ -408,6 +408,13 @@ frontmatter 的 `colors` / `components` 必须是可解析的色值，而实现�
 2. **`/70`、`/60` 的弱提示本来就该更暗**：那类透明度是在辅助档上再削一档，用来表达「不看也不
    影响理解」；把它们当成正文去提亮，等于把「提示」升成「正文」。
 3. **`aria-hidden` 的装饰（折叠箭头、点线）不参与这条讨论** —— 它不上屏给眼睛读。
+4. **原语层（`src/components/ui`）的默认档就是它那个角色的档**：描述件（`CardDescription` /
+   `AlertDescription` / `DialogDescription` / `SheetDescription` / `EmptyDescription` /
+   `ItemDescription` / `FieldDescription` / `FormDescription` / `TableCaption` /
+   `PopoverDescription` / `SectionLabel` 的 `hint`）属**说明段**，默认给 `text-ink-soft`；
+   导航标签（`BreadcrumbList`）、占位（`placeholder:`）、图标、分组标题与快捷键提示属**辅助**，
+   默认给 `text-ink-muted`。**调用点要另一种亮度就覆盖 `className`**，别指望原语去猜「你这一处
+   是不是正文」—— 原语只有一个默认，没有「这一处」。
 
 **执行者**：`tests/text-tier-contrast.test.ts`（四档下限 × 逐承载面 × 明暗两态 + 装饰档的反向
 上界 + 别名同值那一条）。它判的是**档够不够亮**，判不了「这个位置该用哪一档」——
