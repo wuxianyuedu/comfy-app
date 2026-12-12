@@ -28,6 +28,7 @@ import {
   buildLibraryWorkflowInput,
   startLocalGenerate,
   WORKSHOP_BATCH_CONCURRENCY,
+  type GenerateInput,
 } from "~/lib/workshop/generation-client";
 import { apiGenerateImage } from "~/lib/workshop/generation-api-client";
 
@@ -55,6 +56,8 @@ export type ResearchLibraryConfig<P extends ResearchPreset> = {
   negative: () => string;
   /** 本页全部预设（顺序即界面顺序）。 */
   presets: ReadonlyArray<P>;
+  /** 结构化生成参数 → 要并进生成入参的字段（ISSUE #6619）。缺省不写；`null` = 本次无需落库。 */
+  taskParams?: (params: Readonly<Record<string, string>>) => Partial<GenerateInput> | null;
 };
 
 function errorMessage(error: unknown): string {
@@ -100,7 +103,13 @@ async function generateOne<P extends ResearchPreset>(input: {
       negativePrompt: negative,
       prompt,
     });
-    const taskId = await startLocalGenerate(built.input);
+    /* 结构化参数落库（ISSUE #6613）：库里扩展出来的参数（如序列帧的
+     * frames / columns / fps / loop）此前只拼进了提示词后缀，任务行里没有痕迹，
+     * 于是历史 / 资产库只知道「一张图」。这里让库自己声明要并进**入参**的字段。 */
+    const extra = config.taskParams?.(generationParams) ?? null;
+    const taskId = await startLocalGenerate(
+      extra === null ? built.input : { ...built.input, ...extra },
+    );
     /* 先把 taskId 落到那一格，等待产物期间也能单条取消（与脸库 / 风格库同口径）。 */
     onPending(taskId);
     const url = await observeLibraryImageTask(taskId, onDisposer);

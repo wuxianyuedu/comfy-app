@@ -21,6 +21,7 @@
  */
 import { z } from "zod";
 
+import { spriteSheetParamsSchema } from "~/lib/media/sprite-sheet-params";
 import { referenceLoaderPresetSchema } from "~/lib/workshop/reference-loader-preset";
 import { workflowParamMapInputSchema } from "~/lib/workflow/workflow-param-map";
 
@@ -73,6 +74,12 @@ export const generateInputSchema = z.object({
   projectId: z.string().optional(),
   /** 工坊镜头号：只作归属，不参与执行（执行载荷与它无关）。 */
   shotId: z.string().optional(),
+  /** 精灵图序列元数据（ISSUE #6613）：2D 特效产物「像特效一样播 / 逐帧看」所需的那四个数。
+   *  为什么它是**入参字段**而不是调用方往 `params` 里塞：路由把整个入参对象直接当任务
+   *  `params` 落库（`params: { ...data, timeoutMs }`），入参里没有的键会被 zod 剥掉、
+   *  永远到不了任务行；资产库建资产时又原样继承任务 `params`，所以写在这里 = 下游三处
+   *  （历史详情 / 历史卡 / 资产库）都读得到。缺省 = 普通单图。 */
+  sprite: spriteSheetParamsSchema.optional(),
   referenceImages: z.array(z.string()).optional(),
   /** 来源任务（#2483 FR-QA-09）：重绘 / 放大指回原任务，只作追溯展示。 */
   parentId: z.string().optional(),

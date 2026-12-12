@@ -5,6 +5,8 @@
  * 精灵图资产的最小元数据。非法帧列组合在这里统一修正，提示词、控件与
  * 结果预览共享同一份口径。
  */
+import type { SpriteSheetParams } from "~/lib/media/sprite-sheet-params";
+
 export type EffectSequenceParams = {
   columns: string;
   fps: string;
@@ -80,4 +82,21 @@ export function buildEffectSequenceSuffix(params: Readonly<Record<string, string
     "no text",
     normalized.loop === "true" ? "seamless loop" : "single play",
   ].join(", ");
+}
+
+/**
+ * 控件参数（全 string）→ 落库形态（ISSUE #6613）。
+ *
+ * 序列元数据在视图里是四个 `<select>` 的字符串值，而任务行里存的是能直接算网格的
+ * 数字；这一处负责那唯一的转换，写侧不必各自 `Number(...)` 一遍 —— 写错了就会
+ * 存下一份读不回来的行（读侧对形状不对的 `sprite` 一律返回 `null`）。
+ */
+export function effectSequenceSprite(params: Readonly<Record<string, string>>): SpriteSheetParams {
+  const normalized = normalizeEffectSequence(params);
+  return {
+    columns: Number(normalized.columns),
+    fps: Number(normalized.fps),
+    frames: Number(normalized.frames),
+    loop: normalized.loop === "true",
+  };
 }
