@@ -55,8 +55,9 @@
  * failure 无关；`--dry-run` 同口径。两格仍按 fail-closed 退 `2`（没判过 ≠ 判过）：
  * 前提不全（sha / 结论 / 令牌 / 仓库缺席）、或起跑没拿回 `sn`（没发出去）——
  * 绝不把「没发出去」读成绿，也不把「GA 判红」读成「送达失败」。
- * 结论→`GA_VERDICT` 的折叠仍是 fail-closed：只认 success / neutral / skipped，
- * 其余（含 `cancelled` / `startup_failure` / 空串 / 未认得的词）一律折成 failure。
+ * 结论→`GA_VERDICT` 的折叠是三态（ISSUE #6546）：绿词（success / neutral / skipped）
+ * ⇒ `success`；`cancelled`（被后来的一跑取代）⇒ `unknown`（未判定，判定端退 2）；
+ * 其余（`startup_failure` / 空串 / 未认得的词）⇒ `failure`。
  *
  * GA 侧收尾 job 带 `continue-on-error: true`：这一跳是**送结论**，它自己发没
  * 发出去不该反过来改变 GA workflow run 的 conclusion。
@@ -127,8 +128,11 @@ export function buildTitle(title, pr) {
 /** CNB OpenAPI 的缺省服务地址（平台侧可用 `CNB_API_ENDPOINT` 覆盖，同 `ci-token-scopes.mjs`）。 */
 export const DEFAULT_API_ENDPOINT = "https://api.cnb.cool";
 
-/** GA 侧算「红」的 job result 词表；其余（success / skipped）算绿。 */
-const RED_JOB_RESULTS = new Set(["cancelled", "failure", "timed_out", "action_required"]);
+/** GA 侧算「真红」的 job result 词表（判据失败那一族）。 */
+const FAIL_JOB_RESULTS = new Set(["failure", "timed_out", "action_required"]);
+
+/** 被取消 / 需要人工介入的 job result —— 它不是「判据红」（ISSUE #6546）。 */
+const CANCELLED_JOB_RESULT = "cancelled";
 
 /** 合法 sha：40 位十六进制。 */
 const SHA_RE = /^[0-9a-f]{40}$/i;
@@ -156,11 +160,14 @@ export function readOption(argv, name) {
 /**
  * 把 `needs.*.result` 的读数折成一个 workflow-run 风格的 conclusion。
  *
- * 任一红/取消/超时 ⇒ `failure`；全 success / skipped ⇒ `success`；空清单 ⇒
- * 空串（调用方按「没判过」处置，不静默成绿）。
+ * **真红优先**（判据失败 / 超时 / 需人工介入）⇒ `failure`；没有真红而**只有取消**
+ * ⇒ `cancelled`（ISSUE #6546：`pr-gate.yml` 的 `cancel-in-progress` 取代那一跑时，
+ * 受影响用例可能一条断言都没红 —— 把它折成 failure 会让 CNB 侧「被取代」与「判据红」
+ * 长得一样，读者得翻一份 284KB 的 GA 日志才发现没红任何东西）；全 success / skipped ⇒
+ * `success`；空清单 ⇒ 空串（调用方按「没判过」处置，不静默成绿）。
  *
  * @param {string} raw 逗号分隔的 job result
- * @returns {string} `success` / `failure` / 空串
+ * @returns {string} `success` / `failure` / `cancelled` / 空串
  */
 export function conclusionFromJobResults(raw) {
   const parts = String(raw ?? "")
@@ -170,23 +177,40 @@ export function conclusionFromJobResults(raw) {
   if (parts.length === 0) {
     return "";
   }
-  return parts.some((r) => RED_JOB_RESULTS.has(r)) ? "failure" : "success";
+  if (parts.some((r) => FAIL_JOB_RESULTS.has(r))) {
+    return "failure";
+  }
+  if (parts.includes(CANCELLED_JOB_RESULT)) {
+    return CANCELLED_JOB_RESULT;
+  }
+  return "success";
 }
 
 /**
  * 把 GA 的 conclusion 折成回调要送的 `GA_VERDICT` 值。
  *
- * 只认 `success` / `neutral` / `skipped`，其余（含 `cancelled` /
- * `startup_failure` / 空串 / 未认得的词）一律折成 `failure` —— 「GA 没给出可放行的
- * 结论」与「GA 判红」在保护分支上必须是同一种红，否则一次跑挂就会早放行。
+ * 三态（ISSUE #6546 之后）：
+ *   · `success` / `neutral` / `skipped` ⇒ `success`（可放行）；
+ *   · `cancelled` ⇒ `unknown`（**未判定**，不是红也不是绿）—— 被后来的一跑取代时
+ *     用例可能一条都没红，折成 failure 等于拿「没跑完」冒充「判据红」；
+ *   · 其余（`startup_failure` / 空串 / 未认得的词）⇒ `failure` —— 「GA 没给出可放行的
+ *     结论」与「GA 判红」在保护分支上必须是同一种红，否则一次跑挂就会早放行。
+ *
+ * `unknown` 的处置在判定端（`ci-ga-verdict-judge.mjs` 与 `.cnb.yml` 内联那段的
+ * `unknown | cancelled` 分支）：退 `2`（没判过 ≠ 判过），fail-closed 照旧拦合。
  *
  * @param {string} raw GA 的 conclusion 原值
- * @returns {"success" | "failure"} 回调 build 该带的结论
+ * @returns {"success" | "unknown" | "failure"} 回调 build 该带的结论
  */
 export function verdictFromConclusion(raw) {
-  return ["success", "neutral", "skipped"].includes(String(raw ?? "").toLowerCase())
-    ? "success"
-    : "failure";
+  const value = String(raw ?? "").toLowerCase();
+  if (["success", "neutral", "skipped"].includes(value)) {
+    return "success";
+  }
+  if (value === CANCELLED_JOB_RESULT) {
+    return "unknown";
+  }
+  return "failure";
 }
 
 /**
