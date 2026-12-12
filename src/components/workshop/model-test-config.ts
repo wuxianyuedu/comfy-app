@@ -18,14 +18,9 @@ import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import {
   RESOLUTION_TIERS,
   alignMultipleOf,
-  megapixelLabel,
   megapixelsOf,
-  normalizeSizeSpec,
   resolutionDims,
   sceneFromMode,
-  sizeSpecToRelay,
-  type SizeScene,
-  type SizeSpec,
 } from "~/lib/media/size-presets";
 
 /** 本页可测的用途。工坊 API 通道目前有 image / video 两条；chat（#4080）走
@@ -79,7 +74,14 @@ export function randomPromptFor(rand: () => number = Math.random): string {
 
 /** 表单值：按统一输入类型收值。数字类（multiple / duration / seed）也先存
  *  字符串 —— 输入中途不能被 Number("") 折成 0，组装时再转。 */
-export type ModelTestValues = Partial<Record<WorkshopInputType, string>>;
+/** 测试页 seed 行「控件后行为」四态在表单值里的键（不是 ComfyUI 输入口，故独立于
+ *  `WorkshopInputType`；下发时折成 `control_after_generate`，见 #6458）。 */
+export const SEED_MODE_VALUE_KEY = "seed-mode";
+
+/** 一格统一输入表单的取值：按输入类型收值，外加 seed 四态这一非端口键。 */
+export type ModelTestValues = Partial<Record<WorkshopInputType, string>> & {
+  "seed-mode"?: string;
+};
 
 /** 对话测试的采样参数（与图片 / 视频工作流输入分开）。 */
 export type ChatParameters = {
@@ -346,39 +348,6 @@ export function fallbackTestRows(
   return rows;
 }
 
-/* ── 尺寸表单值 ⇄ 工坊尺寸表达（两套形状的桥，ISSUE #3778）──────────────
- *  测试页的表单值按统一输入类型收值（aspect-ratio / megapixels / resolution /
- *  multiple 四键）；尺寸下拉（ShotSizePicker）吃的是 `SizeSpec`（比例 + 清晰度
- *  档 + 倍数）。换算全部走 `size-presets` 的既有纯函数（normalizeSizeSpec /
- *  sizeSpecToRelay），这里只做键位搬运 —— 两处各拼一套换算就会漂移。 */
-
-/** 表单值 → 尺寸表达。分辨率档优先（`resolution` 带档位名）；否则按百万像素
- *  读（"2.5" → "2.5M"）；全空回落默认档（normalizeSizeSpec 的兜底）。 */
-export function sizeValuesToSpec(values: ModelTestValues): SizeSpec {
-  const resolution = values.resolution?.trim() ?? "";
-  const mp = values.megapixels?.trim() ?? "";
-  return normalizeSizeSpec({
-    /* 正向条件（no-negated-condition）：分辨率档优先，其次百万像素，全空交给
-     * normalizeSizeSpec 的默认兜底。 */
-    clarity: resolution === "" ? (mp === "" ? undefined : megapixelLabel(Number(mp))) : resolution,
-    multiple: numericValue(values.multiple),
-    /* 空串原样交给 normalizeRatioLabel（它把空 / 脏值回落默认），不用 || 折 undefined。 */
-    ratio: values["aspect-ratio"]?.trim(),
-  });
-}
-
-/** 尺寸表达 → 表单值：比例短标签、百万像素（分辨率档 = 该档实际总像素）、
- *  对齐倍数、分辨率档位名（百万像素档清空 —— 同一口只带一种表达）。 */
-export function sizeSpecToValues(spec: SizeSpec, scene: SizeScene): ModelTestValues {
-  const relay = sizeSpecToRelay(spec, scene);
-  return {
-    "aspect-ratio": relay.aspectRatio,
-    megapixels: relay.megapixels,
-    multiple: String(relay.multiple),
-    resolution: relay.resolution ?? "",
-  };
-}
-
 /** configGet 下发的脱敏条目里本页关心的最小形状。
  *  `local` = 本地模型（#4080）：两种来源 —— extraModels 里的**字符串**条目
  *  （Ollama 文本候选，只能做对话测试）与**工作流提供的图片/视频模型**（#4080
@@ -465,40 +434,6 @@ export const MODEL_TEST_SOURCE_LABELS = {
   official: "官方",
   remote: "远端",
 } as const;
-
-/** 当前被测对象的完整身份：用途 + 模式 + 模型名 + 来源。 */
-export function modelTestIdentity(args: {
-  candidateLabels: Record<string, string>;
-  kind: ModelTestKind;
-  mode: string;
-  selectedCandidate: TestCandidate | null;
-  selectedModel: string;
-}): string {
-  const { candidateLabels, kind, mode, selectedCandidate, selectedModel } = args;
-  if (selectedModel === "") {
-    return "未选择模型";
-  }
-  const modelName =
-    candidateLabels[selectedModel] ??
-    (selectedCandidate === null ? selectedModel : candidateLabel(selectedCandidate));
-  const workflow = selectedCandidate?.workflow;
-  const source =
-    workflow === undefined
-      ? selectedCandidate?.local === true
-        ? MODEL_TEST_SOURCE_LABELS.local
-        : MODEL_TEST_SOURCE_LABELS.remote
-      : MODEL_TEST_SOURCE_LABELS[workflow.source];
-  const capabilities = selectedCandidate?.capabilities ?? [];
-  return [
-    MODEL_TEST_KIND_LABELS[kind],
-    mode === "" ? null : mode,
-    modelName,
-    source,
-    capabilities.length === 0 ? null : `能力：${capabilities.join(" / ")}`,
-  ]
-    .filter((part): part is string => part !== null && part !== "")
-    .join(" · ");
-}
 
 /** 下拉选项的显示名索引：同名模型仍只显示模型名，来源由树目录承担消歧。 */
 export function buildCandidateLabels(
@@ -758,7 +693,6 @@ export function summarizeGeneratingSessions(
   }
   return { byKind, byMode, models };
 }
-
 /** 尺寸默认档：比例首档（1:1 正方）+ 分辨率首档（1k）。 */
 export const MODEL_TEST_DEFAULT_RATIO = "1:1";
 export const MODEL_TEST_DEFAULT_RESOLUTION = RESOLUTION_TIERS[0];

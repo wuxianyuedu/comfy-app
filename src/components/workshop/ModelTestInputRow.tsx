@@ -11,6 +11,7 @@ import { FilePickerButton } from "~/components/ui/file-picker";
 import { FormField, type FormFieldA11y } from "~/components/ui/form-field";
 import { Input } from "~/components/ui/input";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
+import { SeedModeButton } from "~/components/ui/seed-mode-button";
 import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { useDropZone } from "~/components/ui/use-drop-zone";
@@ -130,7 +131,9 @@ export function InputRow({
   onError,
   onPickFile,
   onRandom,
+  onSeedModePick,
   required,
+  seedMode,
   value,
 }: {
   control: ModelTestControl;
@@ -145,7 +148,11 @@ export function InputRow({
   onPickFile?: (file: File) => void;
   /** 提示词的随机按钮；给了才渲染。 */
   onRandom?: () => void;
+  /** seed 行「控件后行为」四态选择（#6458）：给了才在数字框旁挂 SeedModeButton。 */
+  onSeedModePick?: (mode: string) => void;
   required: boolean;
+  /** 当前 seed 四态（仅 seed 行有意义）。 */
+  seedMode?: string;
   value: string;
 }) {
   const labelNode = (
@@ -217,17 +224,23 @@ export function InputRow({
   return (
     <FormField hint={hint} id={id} label={labelNode} labelClassName="mb-1.5">
       {(a11y) => (
-        <Input
-          {...a11y}
-          className="border-border bg-surface-1 focus:border-primary h-auto w-48 rounded-lg px-3 py-2 text-sm"
-          disabled={disabled}
-          inputMode={control === "duration" || control === "number" ? "numeric" : "text"}
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          placeholder={control === "duration" ? "例如 5（秒）" : undefined}
-          value={value}
-        />
+        <div className="flex items-center gap-2">
+          <Input
+            {...a11y}
+            className="border-border bg-surface-1 focus:border-primary h-auto w-48 rounded-lg px-3 py-2 text-sm"
+            disabled={disabled}
+            inputMode={control === "duration" || control === "number" ? "numeric" : "text"}
+            onChange={(e) => {
+              onChange(e.target.value);
+            }}
+            placeholder={control === "duration" ? "例如 5（秒）" : undefined}
+            value={value}
+          />
+          {/* seed 行才给 onSeedModePick：数字框旁挂「控件后行为」四态 chip（#6458）。 */}
+          {onSeedModePick !== undefined && (
+            <SeedModeButton mode={seedMode} onPick={onSeedModePick} />
+          )}
+        </div>
       )}
     </FormField>
   );

@@ -10,7 +10,8 @@ import { useEffect, useState } from "react";
 import { readNaturalSize } from "~/lib/media/natural-size";
 import { sceneFromMode } from "~/lib/media/size-presets";
 import { ShotSizePicker } from "~/components/workshop/ShotSizePicker";
-import { sizeSpecToValues, sizeValuesToSpec, type ModelTestValues } from "./model-test-config";
+import type { ModelTestValues } from "./model-test-config";
+import { sizeSpecToValues, sizeValuesToSpec } from "./model-test-size";
 
 export type ModelTestSizeFieldProps = {
   disabled?: boolean;
