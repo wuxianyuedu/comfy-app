@@ -5009,3 +5009,132 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
     expect(sent).toBe(0);
   });
 });
+
+/* ── ISSUE #6606：PR 档令牌恒无 `repo-cnb-history:r`（#3491，且 PR 事件上没有开关 #3446）
+ * ⇒ 构建**列表**查询（`build get-build-logs` 不带 `--sn`）在这一档一次都不该发出去。
+ * 此前每跑最多六次注定 403 的请求（取证翻页 + `readListDenied()` 再探 + 归属环 3 + 归属翻页）
+ * 换两行同义日志。这一组钉三件事：① PR 档零列表请求而 `--sn` 定向查照发；② 输出面与
+ * 「被 403 挡回来」逐字同形（`denied` 语义不许松，回读格据此仍不许提前收工）；
+ * ③ 非 PR 档（本机 / GA）行为一字不改 —— 不许为了少发请求把读得出的能力关掉。 ── */
+describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
+  const PR_ENV = { CNB_PULL_REQUEST_IID: "6606" };
+  const SHA = `${"7a".repeat(20)}`;
+  const buildSn = (i: number) => `cnb-9zz-1k9test${i}`;
+
+  /** 列表查询的形状：带 `--event` 而不带 `--sn`（环 1 / 探针那条是定向查，另一片域）。 */
+  const isListCall = (args: string[]) => args.includes("--event") && !args.includes("--sn");
+
+  /** 一条「平台答了、但什么都没给」的执行者：既让 `--version` 探得出在场，也让列表读落到空表。 */
+  const emptyRunner = (seen: string[][]) => (_cmd: string, args: string[]) => {
+    seen.push(args);
+    return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
+  };
+
+  it("readCallbackOwners：PR 档 ⇒ 列表请求零发、`--sn` 照发、仍记 denied 与「问过没答」", () => {
+    const seen: string[][] = [];
+    const deniedOut = new Set<string>();
+    const unanswered = new Set<string>();
+    const lines: string[] = [];
+    const owners = readCallbackOwners({
+      deniedOut,
+      env: PR_ENV,
+      log: (line) => lines.push(line),
+      mergeSha: SHA,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+      sns: [buildSn(1)],
+      unanswered,
+    });
+    expect(owners.size).toBe(0);
+    expect(seen.filter(isListCall)).toEqual([]);
+    expect(seen.some((args) => args.includes("--sn"))).toBe(true);
+    /* 与 403 那一支同形：这条路「走不通」而不是「问过没答」，回读格据此不许提前收工。 */
+    expect(deniedOut.has(DENIED_MARK)).toBe(true);
+    expect(unanswered.has(buildSn(1))).toBe(true);
+    /* 那条缺口只念**一次**，且措辞是「不发」而不是「读不成」。 */
+    expect(lines.filter((line) => line.includes("一次构建列表查询都不发"))).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain("读不成");
+  });
+
+  it("非 PR 档（本机 / GA）⇒ 列表查询照发，能力不被关掉", () => {
+    const seen: string[][] = [];
+    readCallbackOwners({
+      env: {},
+      log: () => undefined,
+      mergeSha: SHA,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+      sns: [buildSn(2)],
+      unanswered: new Set<string>(),
+    });
+    expect(seen.filter(isListCall).length).toBeGreaterThan(0);
+  });
+
+  it("readDispatchEvidence：PR 档 ⇒ 取证一跳都不发（含那记「是不是 403」的再探）", () => {
+    const seen: string[][] = [];
+    const evidence = readDispatchEvidence({
+      env: PR_ENV,
+      log: () => undefined,
+      pr: 6606,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+    });
+    expect(evidence?.state).toBe("unknown");
+    expect(seen.filter((args) => args.includes("get-build-logs"))).toEqual([]);
+    expect(evidence?.note).toContain("恒无 `repo-cnb-history:r`");
+    expect(evidence?.note).toContain("本跑不发构建列表查询");
+  });
+
+  it("readDispatchEvidence：非 PR 档 ⇒ 仍发候选查询，且「读不成」那两档读数留着", () => {
+    const seen: string[][] = [];
+    const evidence = readDispatchEvidence({
+      env: {},
+      log: () => undefined,
+      pr: 6606,
+      run: emptyRunner(seen),
+      slug: "moon-read/comfy-app-t3",
+    });
+    expect(evidence?.state).toBe("unknown");
+    expect(seen.filter((args) => args.includes("get-build-logs")).length).toBeGreaterThan(0);
+  });
+
+  it("主流程：PR 档那一跑里列表请求一次都没发，且那条缺口只念一次", async () => {
+    const lines: string[] = [];
+    let tick = 0;
+    const code = await main({
+      argv: [
+        "--budget-ms",
+        "1",
+        "--pr",
+        "6606",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        SHA,
+        "--skip-evidence",
+      ],
+      env: { CNB_PULL_REQUEST_IID: "6606", CNB_TOKEN: "t" },
+      fetchImpl: () =>
+        Promise.resolve({
+          json: () => Promise.resolve({ data: [] }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line: string) => {
+        lines.push(line);
+      },
+      run: (_cmd: string, args: string[]) => {
+        if (isListCall(args)) {
+          throw new Error("PR 档不该发构建列表查询（ISSUE #6606）");
+        }
+        return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
+      },
+      now: () => (tick++ === 0 ? 0 : 60_000),
+      sleep: () => undefined,
+    });
+    /* 退码与判决一个字不改：认不出归属仍是 fail-closed 的 2。 */
+    expect(code).toBe(2);
+    expect(lines.filter((line) => line.includes("一次构建列表查询都不发"))).toHaveLength(1);
+    expect(lines.join("\n")).not.toContain("回调构建列表读不成");
+  });
+});

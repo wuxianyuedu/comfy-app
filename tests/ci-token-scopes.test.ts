@@ -14,6 +14,7 @@ import {
   classifyReply,
   formatReadout,
   main,
+  prTokenLacksHistoryScope,
   probeAll,
 } from "../scripts/ci/ci-token-scopes.mjs";
 import { stripComments } from "./helpers/strip-comments";
@@ -396,5 +397,24 @@ describe("入口计数面只认会被执行的 script 行（ISSUE #3306）", () 
     const lines = scopeEntryScripts(config);
     expect(lines).toHaveLength(1);
     expect(lines.some((line) => line.includes("--strict"))).toBe(false);
+  });
+});
+
+/* ISSUE #6606：PR 事件注入的那枚令牌恒无 `repo-cnb-history:r`（#3491），而这一档在 PR
+ * 事件上没有开关可改（#3446）⇒ 消费方（取证 / 归属链）据此**不发**注定 403 的构建列表查询。
+ * 判据只用平台注入的事件形状，不花一次网络：`CNB_PULL_REQUEST_IID` 在场 ⇔ 这一跑是 PR 档。 */
+describe("prTokenLacksHistoryScope（PR 档形态，ISSUE #6606）", () => {
+  it("PR 事件注入的变量在场 ⇒ 这一跑读不到构建列表", () => {
+    expect(prTokenLacksHistoryScope({ CNB_PULL_REQUEST_IID: "6606" })).toBe(true);
+  });
+
+  it("空白值不算 PR 档（平台缺省给空串的那一形）", () => {
+    expect(prTokenLacksHistoryScope({ CNB_PULL_REQUEST_IID: "   " })).toBe(false);
+    expect(prTokenLacksHistoryScope({})).toBe(false);
+  });
+
+  it("本机 / GA 侧没有这枚注入变量 ⇒ 不收紧，列表读照旧（不许关掉本来的能力）", () => {
+    expect(prTokenLacksHistoryScope({ CNB_REPO_SLUG: "moon-read/comfy-app-t3" })).toBe(false);
+    expect(prTokenLacksHistoryScope(undefined)).toBe(false);
   });
 });
