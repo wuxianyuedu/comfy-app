@@ -248,13 +248,9 @@ const {
           (rel.startsWith("src/app/") && NEXT_RESERVED.has(base)) ||
           CONVENTION_EXEMPT.has(rel) ||
           isDirectoryIndex;
-        if (isUiDir) {
-          // shadcn 约定:kebab-case,禁止大写开头
-          if (/^[A-Z]/.test(base)) {
-            problems.push(`R1(ui) 组件文件须 kebab-case:${rel}`);
-          }
-        } else if (!reserved && !/^[A-Z]/.test(base)) {
-          problems.push(`R1 组件文件须 PascalCase:${rel}`);
+        const r1 = r1Problem({ base, rel, isUiDir, reserved });
+        if (r1 !== null) {
+          problems.push(r1);
         }
         if (rel.startsWith("src/lib/")) {
           problems.push(`R4 lib 下禁止 .tsx:${rel}`);
@@ -639,6 +635,24 @@ for (const line of renderProximityLines({
  * @param {number} count
  * @returns {string[]}
  */
+/**
+ * R1 的文件名形态判据：命中时返回一句问题文案，没命中返回 null。
+ *
+ * 抽出来只为一个理由 —— 这两支原先与「目录索引 / Next 保留名 / 约定豁免」三层判据
+ * 挤在同一个嵌套里（`max-depth`）；判据本身一个字没改。
+ *
+ * @param {{base: string, rel: string, isUiDir: boolean, reserved: boolean}} file
+ * @returns {string | null}
+ */
+function r1Problem(file) {
+  const { base, rel, isUiDir, reserved } = file;
+  if (isUiDir) {
+    // shadcn 约定:kebab-case,禁止大写开头
+    return /^[A-Z]/.test(base) ? `R1(ui) 组件文件须 kebab-case:${rel}` : null;
+  }
+  return !reserved && !/^[A-Z]/.test(base) ? `R1 组件文件须 PascalCase:${rel}` : null;
+}
+
 function vanishedLine(count) {
   const note = vanishedNote(count).trim();
   return note ? [note] : [];
