@@ -172,6 +172,7 @@ export const stock = {
   "src/components/workshop/CharacterPortraitStudio.test.tsx": 1,
   "src/components/workshop/CharacterPortraitStudio.tsx": 1,
   "src/components/workshop/CharacterReviewButton.tsx": 1,
+  "src/components/workshop/CollapsiblePanel.tsx": 1,
   "src/components/workshop/ConsistencyPanel.tsx": 1,
   "src/components/workshop/ContentVersionPanel.tsx": 1,
   "src/components/workshop/CopyTextButton.test.tsx": 1,
