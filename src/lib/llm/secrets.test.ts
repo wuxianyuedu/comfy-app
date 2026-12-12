@@ -131,8 +131,8 @@ describe("密钥来源", () => {
   it("密钥文件不可读时回落到 LLM_SECRET", async () => {
     // `KEY_FILE` 是模块级常量（import 时按当时的 cwd 求值），所以要把
     // 「文件不可读」造在 import 之前：先建一个同名目录占位。
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(join(sandbox, "data", "llm-secret.key"), { recursive: true });
+    const { mkdirSync: ensureDir } = await import("node:fs");
+    ensureDir(join(sandbox, "data", "llm-secret.key"), { recursive: true });
     process.env.LLM_SECRET = "env-derived-value";
 
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();
@@ -152,8 +152,8 @@ describe("密钥来源", () => {
   });
 
   it("小写 llm_secret 也认（Workshop MCP 侧的历史写法）", async () => {
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(join(sandbox, "data", "llm-secret.key"), { recursive: true });
+    const { mkdirSync: ensureDir } = await import("node:fs");
+    ensureDir(join(sandbox, "data", "llm-secret.key"), { recursive: true });
     process.env.llm_secret = "lowercase-env-value";
 
     const { encryptLlmKey, decryptLlmKey } = await loadSecrets();

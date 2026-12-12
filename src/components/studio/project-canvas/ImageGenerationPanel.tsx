@@ -234,7 +234,7 @@ export function ImageGenerationPanel({
         availableModelTags.add(tag);
       }
     }
-    return modelTagLib.filter((modelTagLib) => availableModelTags.has(modelTagLib.name));
+    return modelTagLib.filter((tag) => availableModelTags.has(tag.name));
   }, [modelTagLib, typeFilteredWorkflows]);
 
   const selectType = (code: string) => {
@@ -297,7 +297,7 @@ export function ImageGenerationPanel({
     }
   };
   const selectWorkflow = (wfId: string) => {
-    const wf = wfList.find((wfList) => wfList.id === wfId);
+    const wf = wfList.find((item) => item.id === wfId);
     resetSeededFor();
     patch({
       workflowId: wfId,

@@ -293,48 +293,48 @@ export const workflowListProcedures = {
        *  预览字段随 #4557 移除：核对后全仓零消费（列表行卡片只渲染名称 / 徽标 /
        *  类型与标签），此前每行对 rawJson 做 JSON.parse + 整图解析只为算这个
        *  没人读的字段 —— 库大时列表线性变慢的主因。 */
-      const enriched: Array<WorkflowListRow> = list.map((list) => {
-        const def = getWorkflowType(normalizeTaskType(list.taskType));
-        const exec = executionShapeOf(list);
+      const enriched: Array<WorkflowListRow> = list.map((row) => {
+        const def = getWorkflowType(normalizeTaskType(row.taskType));
+        const exec = executionShapeOf(row);
 
         let diskMtimeSec: number | null = null;
         let diskDirty = false;
         let diskMissing = false;
-        if (list.sourcePath !== null) {
-          const diskMs = diskMtimeByPath.get(pathKey(list.sourcePath));
+        if (row.sourcePath !== null) {
+          const diskMs = diskMtimeByPath.get(pathKey(row.sourcePath));
           if (diskMs === null || diskMs === undefined) {
             diskMissing = true;
           } else {
             diskMtimeSec = Math.floor(diskMs / 1000);
-            if (typeof list.sourceMtime === "number" && diskMtimeSec > list.sourceMtime) {
+            if (typeof row.sourceMtime === "number" && diskMtimeSec > row.sourceMtime) {
               diskDirty = true;
             }
           }
         }
-        const renamed = renamedFromTo.get(list.id) ?? null;
+        const renamed = renamedFromTo.get(row.id) ?? null;
         return {
-          id: list.id,
-          name: list.name,
-          taskType: list.taskType,
-          modes: parseModesJson(list.modes),
-          defaultMode: list.defaultMode ?? null,
-          createdAt: list.createdAt,
+          id: row.id,
+          name: row.name,
+          taskType: row.taskType,
+          modes: parseModesJson(row.modes),
+          defaultMode: row.defaultMode ?? null,
+          createdAt: row.createdAt,
           /* 走权威读边界：这一列的形状有唯一出处（`WorkflowParamMap`），
            * 路由只负责把它收窄，不在出口再抄一份声明（ISSUE #1460）。 */
-          paramMap: parseWorkflowParamMap(list.paramMap),
-          sourcePath: list.sourcePath,
+          paramMap: parseWorkflowParamMap(row.paramMap),
+          sourcePath: row.sourcePath,
           /* 来源三分（#5394）：有 sourcePath 即磁盘临时版；在线行按 origin 分
            * 随仓库种入的 official 与存用户库的 cloud。 */
-          origin: workflowOriginOf(list),
-          source: workflowOriginOf(list),
-          typeLabel: def?.label ?? list.taskType,
+          origin: workflowOriginOf(row),
+          source: workflowOriginOf(row),
+          typeLabel: def?.label ?? row.taskType,
           typeCategory: def?.category ?? "image",
           typeDescription: def?.description ?? "",
           isGenerative: def?.isGenerative ?? true,
           ...exec,
-          workflowIO: parseWorkflowIOMap(list.workflowIO),
-          modelTags: tagsByName.get(list.id) ?? [],
-          sourceMtimeSec: typeof list.sourceMtime === "number" ? list.sourceMtime : null,
+          workflowIO: parseWorkflowIOMap(row.workflowIO),
+          modelTags: tagsByName.get(row.id) ?? [],
+          sourceMtimeSec: typeof row.sourceMtime === "number" ? row.sourceMtime : null,
           diskMtimeSec,
           diskDirty,
           diskMissing,
@@ -391,11 +391,11 @@ export const workflowListProcedures = {
         }
       }
 
-      const enrichedWithRoot = enriched.map((enriched) => ({
-        ...enriched,
+      const enrichedWithRoot = enriched.map((row) => ({
+        ...row,
         sourceRoot:
-          enriched.sourcePath !== null && localRootsList.length > 0
-            ? findRootFor(enriched.sourcePath, localRootsList)
+          row.sourcePath !== null && localRootsList.length > 0
+            ? findRootFor(row.sourcePath, localRootsList)
             : undefined,
       }));
 
