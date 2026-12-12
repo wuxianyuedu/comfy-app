@@ -13,10 +13,13 @@ import {
 } from "~/lib/workflow/workflow-param-mapping";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 
-import { collectReferenceImages, seedModeOverrides } from "./helpers";
+import { collectReferenceImages, seedModeOverrides, withContractSeedDefaults } from "./helpers";
 
 /** 构造一次生成请求所需的全部输入（都来自节点数据 + 该工作流的 IO 映射）。 */
 export type CanvasGeneratePayloadArgs = {
+  /** 该模式生效契约的 seed 四态默认（#6526）：节点没现选 seedMode 时兜底，与工坊 /
+   *  测试模型同口径。由调用方（异步取契约）传入，本构造保持纯函数。 */
+  contractSeedMode?: string | undefined;
   /** 发起生成的那个节点的数据（工作流 id、对外口的取值、种子控制模式、上游图）。 */
   d: CanvasNodeData;
   /** 项目级产出：归属到哪个画布项目（`getActiveId()` 的结果，由调用点传入）。 */
@@ -36,6 +39,7 @@ export function buildCanvasGeneratePayload({
   wfParamMap,
   wfMode,
   projectId,
+  contractSeedMode,
 }: CanvasGeneratePayloadArgs): GenerateInput {
   /* 有映射表时按「对外参数 → 目标端口」解析：作者画过线的对外口只覆盖他连到的
    * 那个端口（不把该节点别的默认值也塞进去），没连线的对外口仍按工作流默认值
@@ -60,7 +64,12 @@ export function buildCanvasGeneratePayload({
     mapped && mapped.inputs.length > 0
       ? mapped.inputs
       : toWorkflowInputsPayload(wfIO ?? undefined, d.workflowInputs ?? {});
-  const cagInputs = seedModeOverrides(wfIO ?? null, d.seedModes);
+  /* seed 四态：节点现选优先，没现选的 seed 口用该模式契约默认兜底（#6526，与工坊 /
+   * 测试模型同口径）；再折成 control_after_generate 落点。 */
+  const cagInputs = seedModeOverrides(
+    wfIO ?? null,
+    withContractSeedDefaults(wfIO ?? null, d.seedModes, contractSeedMode),
+  );
   const referenceImages = collectReferenceImages(d);
   /* 暴露的引脚取值驱动工作流（不是旧的写死提示词/反向/参考图/步数/CFG/种子字段）。
    * 种子的「生成后控制」模式也并入同一数组（`name=control_after_generate`），
