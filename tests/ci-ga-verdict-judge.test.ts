@@ -193,6 +193,30 @@ describe("日志身份读数一个字都不许丢（#6218 / #6240）", () => {
     );
     expect(seen).toEqual(new Set(["no-sha", "unbound", "merge-env-absent", "bound", "other-sha"]));
   });
+
+  /* #6548：`merge-env-absent` 不能停在「比不了」—— 读数要给出**处置**（绑定 sha 即权威、
+   * 回读按 GA_CALLBACK_SHA 定向枚举），且只在真的这一档时出现。 */
+  it("merge-env-absent 给出可执行的处置行，其它态不念（ISSUE #6548）", () => {
+    const absent = judgeVerdict({
+      GA_ROLE: "callback",
+      GA_CALLBACK_SHA: SHA_MINE,
+      GA_PR_NUMBER: "6548",
+      GA_VERDICT: "success",
+      CNB_COMMIT: SHA_MINE,
+      CNB_PULL_REQUEST_IID: "6548",
+      CNB_PULL_REQUEST_MERGE_SHA: "",
+    });
+    const text = absent.lines.join("\n");
+    expect(text).toContain("target_check=merge-env-absent");
+    expect(text).toContain("bound sha is authoritative");
+    expect(absent.code).toBe(JUDGE_CODE.OK);
+    /* 有对照枚时（bound）不念处置行 —— 它不是「比不了」。 */
+    const bound = judgeVerdict({
+      ...BASE,
+      CNB_PULL_REQUEST_MERGE_SHA: SHA_MINE,
+    });
+    expect(bound.lines.join("\n")).not.toContain("bound sha is authoritative");
+  });
 });
 
 describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执行者逐字同形）", () => {

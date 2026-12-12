@@ -1939,6 +1939,13 @@ master:
             # 而回读格那条正则要 `sha=<40位>` 与 `pr=` 在**同一行**且 `sha=` 在前 ⇒
             # 自报身份恒认不出，PR 档（三环归属 403）下这一格恒退 2。
             echo "[ga-verdict] callback self sha=$sha pr=$pr"
+            # `merge-env-absent` 的处置（ISSUE #6548）：只念状态名会停在「比不了」——
+            # 这一档是平台形态（`api_trigger*` 不注入 CNB_PULL_REQUEST_*），而本 build
+            # 的绑定 sha 就是派发时写进去的预合并 sha，本身就是权威归属键。
+            # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的同名分支逐行同形。
+            if [ "$target" = "merge-env-absent" ]; then
+              echo "[ga-verdict] target disposition: merge-env-absent -> bound sha is authoritative, readout enumerates callbacks by GA_CALLBACK_SHA (no action here)"
+            fi
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2
