@@ -188,6 +188,30 @@ export const OIDC_PROBE = {
 };
 
 /**
+ * 这一跑的令牌是不是**恒**读不到构建列表（ISSUE #6606）。
+ *
+ * PR 事件注入的那枚 `CNB_TOKEN` 没有 `repo-cnb-history:r`（#3491：平台原话
+ * `Missing required scopes: repo-cnb-history:r`），而 #3446 实测**这一档在 PR 事件上
+ * 没有开关可改** —— 于是「去问构建列表」在 PR 档上不是一次失败的重试，是一次注定 403
+ * 的请求。回读格此前每跑为此发最多六个（取证翻页 + 一次「是不是 403」的再探 +
+ * 归属环 3 + 归属翻页），还念两行同义日志，把写死在文档里的事实当新发现报。
+ *
+ * 判据用**平台注入的事件形状**，不用猜也不花一次网络：官方 `build-in-env` 在 PR 事件上
+ * 注入 `CNB_PULL_REQUEST_IID`（本仓 `.cnb.yml` 的 `--pr "${CNB_PULL_REQUEST_IID:-}"` 就是
+ * 用它）。本机与 GA 侧都没有这枚 ⇒ 返回 false，列表读照旧（#6606 验收第 2 条：不许为了
+ * 少发请求把本机的能力关掉）。
+ *
+ * 平台日后若真把那枚读权发给 PR 事件，**翻转点就在这一行**（消费方一个字都不用动）。
+ *
+ * @param {Record<string, string | undefined> | undefined} [env] 进程环境（**无默认**：
+ *   判档必须显式给，否则用例会被宿主环境里恰好存在的那枚变量左右）
+ * @returns {boolean} true ⇒ 这一跑是 PR 档，构建列表查询不必发出去
+ */
+export function prTokenLacksHistoryScope(env) {
+  return String(env?.CNB_PULL_REQUEST_IID ?? "").trim() !== "";
+}
+
+/**
  * 一次探针的执行结果。`error` / `status` / `bodyLen` 三格是**给读数用的诊断面**：
  * 「没拿到答复」的四种成因在只看 `body` 时长得一样，而这一格的用处正是让人分出是哪一种。
  * 三格都不含凭据（错误码 / HTTP 状态 / 长度）。

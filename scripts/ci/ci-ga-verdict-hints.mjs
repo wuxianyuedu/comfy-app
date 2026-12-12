@@ -214,8 +214,9 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
-    "[ga-readout] 归属链三环全被读权挡回来了（403）：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
-    "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作。",
+    "[ga-readout] 归属链那条列表路读不出来：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
+    "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作；",
+    "  #6606 起 PR 档**一次都不发**这类查询（注定 403 的请求不该每跑重发六次再念两行同义日志）。",
     /* 构建号已经在手上就念出来（ISSUE #6477 复核第二跑）：下面那几条可走的路都要先
      * 认出回调 build 是哪一笔、再读它的日志 —— 而那串号本格早就读到了。 */
     ...(buildNo(status)

@@ -311,6 +311,9 @@ export async function main(io = {}) {
   const evidence = argv.includes("--skip-evidence")
     ? null
     : readDispatchEvidence({
+        /* PR 档形态由这枚注入变量判（ISSUE #6606）：注入的令牌恒无 `repo-cnb-history:r`
+         * ⇒ 取证那一族列表查询一次都不发。用例注入假 `env` 即可走另一支。 */
+        env,
         log,
         pr: Number(pr),
         /* `run` 是注入面：用例给假执行者就不碰平台；**不给**时按检出根起 `cnb`
@@ -489,6 +492,8 @@ export async function main(io = {}) {
     if (unknownSns.length > 0 || (ownerShaOf.size === 0 && mergeSha !== "")) {
       const found = readCallbackOwners({
         deniedOut: ownerDenied,
+        /* 同上（ISSUE #6606）：PR 档 ⇒ 环 3 / 环 2/4 那两族列表查询不发，输出面与「403 挡回来」同形。 */
+        env,
         /* `--json` 只吐机器读数那一行（与「判红提示不给 --json」同一条口径）：归属链
          * 的人读散文不进机器档，否则机器消费方会被几行散文打断。 */
         log: json ? () => {} : log,
