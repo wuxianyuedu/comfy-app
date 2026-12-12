@@ -89,16 +89,17 @@ const nearLimitFiles = {};
 const SPLIT_HINT_LINES = 900;
 
 /**
- * **推荐规模 / 收缩棘轮触发线**（ISSUE #6511）：900 是硬上限、不是目标。基线已超此值的文件
- * 一旦被本次改动修改，就必须往这个方向降（见 `file-size-ratchet.cjs` 的 `ratchetCeiling`）。
- * 与 infra 侧那份同数（账 `r5-recommended-lines` 组内必须同数）。
+ * **推荐规模 / 棘轮触发线**（ISSUE #6511，改判见 #6601）：900 是硬上限、不是目标。基线已超此值的
+ * 文件一旦被本次改动**改大**，棘轮即拦（见 `file-size-ratchet.cjs` 的 `ratchetCeiling`）；
+ * 触碰但没改长 ⇒ 放行，只出收缩建议读数。与 infra 侧那份同数（账 `r5-recommended-lines` 组内必须同数）。
  */
 const R5_RECOMMENDED_LINES = 500;
 
 /**
- * **每次触碰至少降的台阶**（ISSUE #6511）：改一个超限文件时，允许上限 = `max(推荐, 基线 − 本值)`，
- * 即至少降这么多行（接近推荐时降到推荐即可，不逼到推荐以下）。与 infra 侧那份同数
- * （账 `r5-shrink-step` 组内必须同数）。
+ * **收缩建议的台阶**（ISSUE #6511 立，#6601 起降级为读数）：建议上限 = `max(推荐, 基线 − 本值)`，
+ * 只进 `[structure]` 那一行读数、**不进退码** —— 拦不拦只看有没有超过基线。
+ * 保留它是为了让「朝推荐收敛」仍有节奏，而不是把拆分工作量强塞进每一笔不相关的触碰。
+ * （账 `r5-shrink-step` 组内必须同数。）
  */
 const R5_SHRINK_STEP = 30;
 
@@ -137,6 +138,7 @@ const {
   baseLineCount,
   changedModifiedFiles,
   ratchetCeiling,
+  ratchetTarget,
   resolveBaseRef,
 } = require("./file-size-ratchet.cjs");
 
@@ -576,10 +578,13 @@ for (const [f, n] of Object.entries(oversizedFiles).sort((a, b) => b[1] - a[1]))
   problems.push(`R5 超限文件(${f} → ${n} 行,阈值 ${SPLIT_HINT_LINES})。拆分(规范 §12.6 R5)`);
 }
 
-// ── R5 的「改动即收缩」棘轮(ISSUE #6511)──
-// 900 是硬上限、不是目标:本次改动**修改过**的、基线 > 推荐的文件,必须至少降一个台阶(朝推荐收敛),
-// 而不是贴墙交差把债留给下一个人。基线取自 git 合并基线(无账本 JSON ⇒ 没有「改账本登记存量」的后门);
-// 不是第二道尺寸闸(不碰的超限文件不受限);取不到基线(非 git / 沙箱无 origin / 新增文件)时跳过、不误伤。
+// ── R5 的「改动不得增长」棘轮(ISSUE #6511 立，#6601 改判)──
+// 900 是硬上限、不是目标:本次改动**修改过**的、基线 > 推荐的文件,**不许改大**(上限就是基线)。
+// 触碰但一行没变长 ⇒ 放行,只出「建议收到 ≤ N 行」的读数 —— 原口径要求每笔触碰至少降 30 行,
+// 把纯改档的 PR 也硬拦了(master 上 >500 行的 src/** 有 150 个;现网 PR #6571 连红七次,#6601)。
+// 基线取自 git 合并基线(无账本 JSON ⇒ 没有「改账本登记存量」的后门);不碰不受限(不是第二道尺寸闸);
+// 取不到基线(非 git / 沙箱无 origin / 新增文件)时跳过、不误伤。
+const ratchetReadings = [];
 (function ratchetOversizedOnTouch() {
   const base = resolveBaseRef();
   if (base === null) {
@@ -605,14 +610,28 @@ for (const [f, n] of Object.entries(oversizedFiles).sort((a, b) => b[1] - a[1]))
     if (was === null) {
       continue;
     }
-    const ceiling = ratchetCeiling(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+    const ceiling = ratchetCeiling(was, R5_RECOMMENDED_LINES);
     if (now > ceiling) {
+      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
       problems.push(
-        `R5 收缩棘轮(${rel}: 基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES},本次须 ≤ ${ceiling} 行,当前 ${now})。把改动落到更小的模块 / 抽子文件(规范 §12.6 R5)`,
+        `R5 收缩棘轮(${rel}: 基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES},不得增长(上限 ${was} 行),当前 ${now})。把改动落到更小的模块 / 抽子文件(规范 §12.6 R5;建议本次收到 ≤ ${suggest} 行)`,
+      );
+    } else if (Number.isFinite(ceiling)) {
+      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+      ratchetReadings.push(
+        `  · ${rel}（基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${now} 行；建议收到 ≤ ${suggest} 行）`,
       );
     }
   }
 })();
+if (ratchetReadings.length > 0) {
+  console.log(
+    `[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦 —— #6601）：${ratchetReadings.length} 个`,
+  );
+  for (const line of ratchetReadings) {
+    console.log(line);
+  }
+}
 
 // ── R5 的临近拆分提醒(只读数、不阻断;ISSUE #3473)──
 // 899 行那一刻什么读数都没有 = 等撞闸才知道要拆,规划的时机已经迟了。
