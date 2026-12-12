@@ -70,7 +70,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  delete process.env[EXECUTOR_ENV_KEY];
+  Reflect.deleteProperty(process.env, EXECUTOR_ENV_KEY);
   warnMock.mockClear();
 });
 

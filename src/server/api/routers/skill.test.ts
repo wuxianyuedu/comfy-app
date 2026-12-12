@@ -21,18 +21,14 @@ import { skillRepository } from "~/lib/core/repository";
 import { BUILTIN_SKILLS } from "~/lib/skills-seed";
 import { skillRouter } from "~/server/api/routers/skill";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
-import { makeCtx } from "../../../../tests/helpers/trpc";
+import { makeCtx, trpcErrorCode } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(skillRouter);
 const tdb: TestDb = getTestDb();
 const caller = () => createCaller(makeCtx());
 
-async function envelope(p: Promise<unknown>): Promise<string> {
-  return p.then(
-    () => "OK",
-    (error: { code?: string }) => error?.code ?? "UNKNOWN",
-  );
-}
+/** 只比错误码（收窄与「成功 = OK」的口径在 `tests/helpers/trpc` 的 `trpcErrorCode`）。 */
+const envelope = trpcErrorCode;
 
 const newSkill = (over: Record<string, unknown> = {}) => ({
   name: "我的技能",

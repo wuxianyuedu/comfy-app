@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, History, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, History, RotateCcw, Trash2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
+import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
 import {
   Table,
@@ -102,6 +103,67 @@ function RunResultPreview({ run }: { run: ModelTestRun }) {
   );
 }
 
+/** 单条 / 两条运行的参数明细表：A/B 对比（2 条，带差异高亮）与行内「展开参数」（1 条）共用一份（#6581）。 */
+function ParamTable({ runs }: { runs: Array<ModelTestRun> }) {
+  const keys = unique(
+    runs.flatMap((run) => [
+      ...Object.keys(run.values).filter(isWorkshopInputType),
+      ...(run.chatParameters === undefined ? [] : CHAT_PARAMETER_KEYS),
+    ]),
+  ).sort();
+  const headers = runs.length === 1 ? ["参数", "值"] : ["参数", "运行 A", "运行 B"];
+  const referenceDiffer =
+    runs.length === 2 && !sameReferenceImages(runs[0]?.referenceImages, runs[1]?.referenceImages);
+  return (
+    <div className="overflow-x-auto">
+      <Table className="text-2xs w-full text-left">
+        <TableHeader className="text-ink-muted">
+          <TableRow>
+            {headers.map((header) => (
+              <TableHead className="px-3 py-2 font-medium" key={header}>
+                {header}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {keys.map((key) => {
+            const raws = runs.map((run) => parameterValue(run, key));
+            const differ = runs.length === 2 && (raws[0] ?? "") !== (raws[1] ?? "");
+            return (
+              <TableRow
+                className={cn("border-border border-t", differ && "bg-warning/5")}
+                key={key}
+              >
+                <TableCell className="px-3 py-2 font-mono font-medium">{key}</TableCell>
+                {raws.map((raw, index) => (
+                  <TableCell
+                    className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap"
+                    key={`v-${String(index)}`}
+                  >
+                    {valueText(raw)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
+          <TableRow className={cn("border-border border-t", referenceDiffer && "bg-warning/5")}>
+            <TableCell className="px-3 py-2 font-mono font-medium">参考图组</TableCell>
+            {runs.map((run, index) => (
+              <TableCell
+                className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap"
+                key={`ref-${String(index)}`}
+              >
+                {referenceValueText(run.referenceImages)}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 export function ModelTestRunHistory({
   generating,
   onClear,
@@ -122,6 +184,8 @@ export function ModelTestRunHistory({
   scope?: "all" | "current";
 }) {
   const [selected, setSelected] = useState<Array<string>>([]);
+  /* 行内「展开参数」：记录哪些运行展开了完整参数表（#6581）。 */
+  const [expanded, setExpanded] = useState<Array<string>>([]);
   const compared = useMemo(() => {
     const ids = new Set(selected);
     return selected.length === 2 ? runs.filter((run) => ids.has(run.id)).reverse() : [];
@@ -139,10 +203,15 @@ export function ModelTestRunHistory({
   /* 每行的展示时刻在行数据里派生一次：列表带轮询刷新，逐行 new Date + Intl
    * 格式化会在每次父渲染重复一遍（#5290）。同一字符串同时喂给 aria-label 与显示文本。 */
   const rows = useMemo(
-    () => runs.map((run) => ({ run, clock: formatClock(run.startedAt) })),
+    () =>
+      runs.map((run) => ({
+        clock: formatClock(run.startedAt),
+        prompt: (run.values.prompt ?? "").trim(),
+        run,
+      })),
     [runs],
   );
-  const { changedCount, referenceImagesDiffer } = useMemo(() => {
+  const changedCount = useMemo(() => {
     const first = compared[0];
     const second = compared[1];
     const changedParameters =
@@ -151,20 +220,19 @@ export function ModelTestRunHistory({
         : parameterKeys.filter(
             (key) => (parameterValue(first, key) ?? "") !== (parameterValue(second, key) ?? ""),
           ).length;
-    const referencesDiffer = !sameReferenceImages(
-      compared[0]?.referenceImages,
-      compared[1]?.referenceImages,
-    );
-    return {
-      changedCount: changedParameters + Number(referencesDiffer),
-      referenceImagesDiffer: referencesDiffer,
-    };
+    const referencesDiffer = !sameReferenceImages(first?.referenceImages, second?.referenceImages);
+    return changedParameters + Number(referencesDiffer);
   }, [compared, parameterKeys]);
   const toggle = (id: string) => {
     setSelected((previous) =>
       previous.includes(id)
         ? previous.filter((item) => item !== id)
         : [...tailWindow(previous, 1), id],
+    );
+  };
+  const toggleExpand = (id: string) => {
+    setExpanded((previous) =>
+      previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
     );
   };
   if (runs.length === 0) {
@@ -211,76 +279,102 @@ export function ModelTestRunHistory({
       </div>
       <p className="text-ink-soft text-2xs">勾选任意两次运行，可逐项对比参数与结果。</p>
       <ol className="flex flex-col gap-2">
-        {rows.map(({ run, clock }) => (
+        {rows.map(({ clock, prompt, run }) => (
           <li
-            className="border-border bg-surface-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2"
+            className="border-border bg-surface-1 flex flex-col gap-2 rounded-lg border px-3 py-2"
             key={run.id}
           >
-            <Checkbox
-              aria-label={`对比 ${clock} 的运行`}
-              checked={selected.includes(run.id)}
-              className="size-3.5"
-              onCheckedChange={() => {
-                toggle(run.id);
-              }}
-            />
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-2xs font-semibold",
-                run.status === "succeeded" && "bg-success/10 text-success-strong",
-                run.status === "failed" && "bg-destructive/10 text-destructive",
-                run.status === "cancelled" && "bg-warning/10 text-warning-strong",
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Checkbox
+                aria-label={`对比 ${clock} 的运行`}
+                checked={selected.includes(run.id)}
+                className="size-3.5"
+                onCheckedChange={() => {
+                  toggle(run.id);
+                }}
+              />
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-2xs font-semibold",
+                  run.status === "succeeded" && "bg-success/10 text-success-strong",
+                  run.status === "failed" && "bg-destructive/10 text-destructive",
+                  run.status === "cancelled" && "bg-warning/10 text-warning-strong",
+                )}
+              >
+                {statusLabel[run.status]}
+              </span>
+              <span className="text-ink text-xs font-medium tabular-nums">{clock}</span>
+              <span className="text-ink-muted text-2xs tabular-nums">
+                {durationText(run.durationMs)}
+                {formatUsageSummary(run.usage) === null
+                  ? null
+                  : ` · ${formatUsageSummary(run.usage) ?? ""}`}{" "}
+                ·{" "}
+                {Object.keys(run.values).filter((key) => key !== "seed-mode").length +
+                  (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
+                项参数
+                {run.referenceImages.length > 0
+                  ? ` · ${String(run.referenceImages.length)} 张参考图`
+                  : ""}
+              </span>
+              <span className="text-ink-muted text-2xs">
+                {run.status === "failed"
+                  ? classifyModelTestError(run.error)
+                  : MODEL_TEST_KIND_LABELS[run.kind]}
+              </span>
+              <Button
+                aria-label={`查看 ${clock} 的运行`}
+                className="ml-auto h-auto px-2 py-1"
+                disabled={generating}
+                onClick={() => {
+                  onView(run);
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                <Eye className="size-3" data-icon="inline-start" />
+                查看
+              </Button>
+              <Button
+                className="h-auto px-2 py-1"
+                disabled={generating}
+                onClick={() => {
+                  onRetry(run);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                <RotateCcw className="size-3" data-icon="inline-start" />
+                按此参数重跑
+              </Button>
+              {run.error !== null && (
+                <p className="text-destructive text-2xs w-full leading-relaxed">{run.error}</p>
               )}
-            >
-              {statusLabel[run.status]}
-            </span>
-            <span className="text-ink text-xs font-medium tabular-nums">{clock}</span>
-            <span className="text-ink-muted text-2xs tabular-nums">
-              {durationText(run.durationMs)}
-              {formatUsageSummary(run.usage) === null
-                ? null
-                : ` · ${formatUsageSummary(run.usage) ?? ""}`}{" "}
-              ·{" "}
-              {Object.keys(run.values).length +
-                (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
-              项参数
-              {run.referenceImages.length > 0
-                ? ` · ${String(run.referenceImages.length)} 张参考图`
-                : ""}
-            </span>
-            <span className="text-ink-muted text-2xs">
-              {run.status === "failed"
-                ? classifyModelTestError(run.error)
-                : MODEL_TEST_KIND_LABELS[run.kind]}
-            </span>
-            <Button
-              aria-label={`查看 ${clock} 的运行`}
-              className="ml-auto h-auto px-2 py-1"
-              disabled={generating}
-              onClick={() => {
-                onView(run);
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              <Eye className="size-3" data-icon="inline-start" />
-              查看
-            </Button>
-            <Button
-              className="h-auto px-2 py-1"
-              disabled={generating}
-              onClick={() => {
-                onRetry(run);
-              }}
-              size="sm"
-              variant="outline"
-            >
-              <RotateCcw className="size-3" data-icon="inline-start" />
-              按此参数重跑
-            </Button>
-            {run.error !== null && (
-              <p className="text-destructive text-2xs w-full leading-relaxed">{run.error}</p>
-            )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Hint label={prompt}>
+                <p className="text-ink-muted text-2xs min-w-0 flex-1 truncate">
+                  {prompt === "" ? "（无提示词）" : prompt}
+                </p>
+              </Hint>
+              <Button
+                aria-expanded={expanded.includes(run.id)}
+                className="text-ink-fainter text-2xs h-auto shrink-0 px-1.5 py-0.5"
+                onClick={() => {
+                  toggleExpand(run.id);
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                {expanded.includes(run.id) ? (
+                  <ChevronDown className="size-3" data-icon="inline-start" />
+                ) : (
+                  <ChevronRight className="size-3" data-icon="inline-start" />
+                )}
+                {expanded.includes(run.id) ? "收起参数" : "展开参数"}
+              </Button>
+            </div>
+            {expanded.includes(run.id) && <ParamTable runs={[run]} />}
           </li>
         ))}
       </ol>
@@ -300,55 +394,7 @@ export function ModelTestRunHistory({
               </div>
             ))}
           </div>
-          <div className="overflow-x-auto">
-            <Table className="text-2xs w-full text-left">
-              <TableHeader className="text-ink-muted">
-                <TableRow>
-                  <TableHead className="px-3 py-2 font-medium">参数</TableHead>
-                  <TableHead className="px-3 py-2 font-medium">运行 A</TableHead>
-                  <TableHead className="px-3 py-2 font-medium">运行 B</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {parameterKeys.map((key) => {
-                  const rawA =
-                    compared[0] === undefined ? undefined : parameterValue(compared[0], key);
-                  const rawB =
-                    compared[1] === undefined ? undefined : parameterValue(compared[1], key);
-                  const a = valueText(rawA);
-                  const b = valueText(rawB);
-                  return (
-                    <TableRow
-                      className={cn(
-                        "border-border border-t",
-                        (rawA ?? "") !== (rawB ?? "") && "bg-warning/5",
-                      )}
-                      key={key}
-                    >
-                      <TableCell className="px-3 py-2 font-mono font-medium">{key}</TableCell>
-                      <TableCell className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap">
-                        {a}
-                      </TableCell>
-                      <TableCell className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap">
-                        {b}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                <TableRow
-                  className={cn("border-border border-t", referenceImagesDiffer && "bg-warning/5")}
-                >
-                  <TableCell className="px-3 py-2 font-mono font-medium">参考图组</TableCell>
-                  <TableCell className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap">
-                    {referenceValueText(compared[0]?.referenceImages)}
-                  </TableCell>
-                  <TableCell className="max-w-64 px-3 py-2 break-all whitespace-pre-wrap">
-                    {referenceValueText(compared[1]?.referenceImages)}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
+          <ParamTable runs={compared} />
         </div>
       )}
     </section>

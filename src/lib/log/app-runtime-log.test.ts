@@ -123,7 +123,7 @@ describe("app-runtime-log 本次运行那一份（不传 file，走 writerFor）
 
   afterEach(() => {
     if (prevLaunchStamp === undefined) {
-      delete process.env[LAUNCH_STAMP_ENV];
+      Reflect.deleteProperty(process.env, LAUNCH_STAMP_ENV);
     } else {
       process.env[LAUNCH_STAMP_ENV] = prevLaunchStamp;
     }
@@ -170,7 +170,7 @@ describe("app-runtime-log 本次运行那一份（不传 file，走 writerFor）
   });
 
   it("读不出名字戳（pnpm dev / 容器 / 测试）⇒ 交回默认时刻，不自己拼一个名字", async () => {
-    delete process.env[LAUNCH_STAMP_ENV];
+    Reflect.deleteProperty(process.env, LAUNCH_STAMP_ENV);
     const log = await freshLogger();
 
     log.info("非双击链路");

@@ -53,6 +53,14 @@ export function makeCtx(opts: { user?: TRPCUser | null } = {}): {
  * 为什么：`rejects.toThrow(原文)` 只比消息，而 500 与 404 可同文案 —— 「越权与不存在同形」就
  * 有判据都不到的洞（裸 `throw new Error` 被 tRPC 归成 INTERNAL_SERVER_ERROR 时照样绿）。
  * 成功时返回 `{ code: "OK" }`，让「本该抛错却没抛」也红得看得见。 */
+/** 一次 tRPC 调用的错误码（成功 = `"OK"`，收窄规则见 `errorEnvelope`）。
+ *
+ * 只比「码」的用例用它：此前各文件各写一份 `(error) => error?.code`，那个写法在 `unknown`
+ * 上读不到 `code`，只能靠断言或 `any`（`use-unknown-in-catch-callback-variable`）。 */
+export async function trpcErrorCode(promise: Promise<unknown>): Promise<string> {
+  return (await errorEnvelope(promise)).code;
+}
+
 export async function errorEnvelope(promise: Promise<unknown>): Promise<{
   code: string;
   message: string;

@@ -64,8 +64,9 @@ describe("ModelTestRunHistory", () => {
     const referenceRow = screen.getByText("参考图组").closest("tr");
     expect(referenceRow?.textContent).toContain("—");
     expect(referenceRow?.textContent).not.toContain("[object");
-    expect(screen.getByText("第一条")).toBeTruthy();
-    expect(screen.getByText("第二条")).toBeTruthy();
+    // 提示词现在既在行内摘要出现、也在 A/B 参数表出现（≥2 处）（#6581）。
+    expect(screen.getAllByText("第一条").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("第二条").length).toBeGreaterThanOrEqual(2);
   });
 
   it("长参数只在展示截断后尾部不同，也计入真实差异", () => {
@@ -250,5 +251,25 @@ describe("ModelTestRunHistory", () => {
     expect(screen.getByText("运行 B 结果")).toBeTruthy();
     // 两条 chat 运行的产物文本都摆出来。
     expect(screen.getAllByText("pong").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("行内显示提示词，点「展开参数」摊开该次运行的完整参数明细（#6581）", () => {
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[run("a", "hello world")]}
+      />,
+    );
+    // 未展开：行内有提示词，但没有单行参数表的「值」表头。
+    expect(screen.getByText("hello world")).toBeTruthy();
+    expect(screen.queryByText("值")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    // 展开后出现单行参数表（表头「值」+ prompt / seed 明细），按钮文案翻转。
+    expect(screen.getByText("值")).toBeTruthy();
+    expect(screen.getByText("收起参数")).toBeTruthy();
+    expect(screen.getByText("seed")).toBeTruthy();
   });
 });

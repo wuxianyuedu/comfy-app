@@ -50,16 +50,25 @@ describe("结论折叠：fail-closed", () => {
     }
   });
 
-  it("红词 / 取消 / 跑挂 / 空串 / 未认得的词一律按红", () => {
-    for (const red of ["failure", "cancelled", "timed_out", "startup_failure", "", "weird"]) {
+  it("红词 / 跑挂 / 空串 / 未认得的词一律按红", () => {
+    for (const red of ["failure", "timed_out", "startup_failure", "", "weird"]) {
       expect(verdictFromConclusion(red)).toBe("failure");
     }
   });
 
-  it("needs.*.result：任一红即红，全 success/skipped 才绿，空清单没结论", () => {
+  /* #6546：被后来的一跑取代（cancelled）不是判据红 —— 折成未判定词 `unknown`，
+   * 判定端退 2（fail-closed 照旧拦合），不再让「没跑完」与「断言红」同形。 */
+  it("cancelled ⇒ `unknown`（未判定，不冒充判据红）", () => {
+    expect(verdictFromConclusion("cancelled")).toBe("unknown");
+    expect(verdictFromConclusion("CANCELLED")).toBe("unknown");
+  });
+
+  it("needs.*.result：真红优先，只有取消算取消，全 success/skipped 才绿，空清单没结论", () => {
     expect(conclusionFromJobResults("success, success, skipped")).toBe("success");
     expect(conclusionFromJobResults("success, failure, skipped")).toBe("failure");
-    expect(conclusionFromJobResults("success, cancelled")).toBe("failure");
+    /* 取消与真红同时在场 ⇒ 仍按红（真红优先，不把断言失败洗成没跑完）。 */
+    expect(conclusionFromJobResults("failure, cancelled")).toBe("failure");
+    expect(conclusionFromJobResults("success, cancelled")).toBe("cancelled");
     expect(conclusionFromJobResults("")).toBe("");
   });
 });

@@ -516,7 +516,7 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
       };
       for (const [k, v] of Object.entries(overrides?.env ?? {})) {
         if (v === undefined) {
-          delete callEnv[k];
+          Reflect.deleteProperty(callEnv, k);
         }
       }
       /* 沙箱 git 配置**最后**再落一次：调用方的 `overrides.env` 里若恰好也有
