@@ -294,4 +294,50 @@ describe("ModelTestRunHistory", () => {
     expect(screen.getByText("回复")).toBeTruthy();
     expect(screen.getByText("无产物")).toBeTruthy();
   });
+
+  it("展开参数：seed 行显示实际使用的 seed，并列出「seed 模式」四态（#6602）", () => {
+    const target: ModelTestRun = {
+      ...run("a", "hello"),
+      kind: "image",
+      actualSeed: "941524759465139",
+      seedMode: "random",
+      values: { prompt: "hello", seed: "42" },
+    };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    const seedRow = screen.getByText("seed").closest("tr");
+    expect(seedRow?.textContent).toContain("941524759465139");
+    expect(seedRow?.textContent).not.toContain("42");
+    const modeRow = screen.getByText("seed 模式").closest("tr");
+    expect(modeRow?.textContent).toContain("随机值");
+  });
+
+  it("没回读到实际 seed / 四态：seed 行回落输入值，且不出现「seed 模式」行（#6602）", () => {
+    const target: ModelTestRun = {
+      ...run("a", "hello"),
+      kind: "image",
+      values: { prompt: "hello", seed: "42" },
+    };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    const seedRow = screen.getByText("seed").closest("tr");
+    expect(seedRow?.textContent).toContain("42");
+    expect(screen.queryByText("seed 模式")).toBeNull();
+  });
 });
