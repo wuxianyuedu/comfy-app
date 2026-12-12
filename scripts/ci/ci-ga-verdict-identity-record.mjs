@@ -31,7 +31,7 @@ import { cnbJson } from "../ship/ship-exec.mjs";
  * 别再写第二份字面量：`--event` 与平台上的 `api_trigger_ga_verdict` 是同一个字符串，
  * 抄一份就会在改名那天静默分成两份。 */
 import { CALLBACK_EVENT } from "./ci-ga-verdict-callback.mjs";
-import { field, isRecord, prOfBuild } from "./ci-ga-verdict-ids.mjs";
+import { field, isRecord, prOfBuild, shaFromTitle } from "./ci-ga-verdict-ids.mjs";
 
 /**
  * 把 `get-build-logs --sn` 的应答认成**这一笔的那条记录**（ISSUE #6563）。
@@ -144,8 +144,12 @@ export function identityFromBuildRecord(exec, slug, sn) {
   }
   /* 两枚原值直接从记录上取（与 `ownerOf` 同一口径：`sha` 是原值、PR 号由 `prOfBuild`
    * 从 `title` / `eventUrl` 里认）—— 这里**不**整份折成 owner，是因为那会绕回
-   * `ci-ga-verdict-owner.mjs`，而本模块正被它 import（一条真的 import 环）。 */
-  const sha = String(field(rec, "sha") ?? "").trim();
+   * `ci-ga-verdict-owner.mjs`，而本模块正被它 import（一条真的 import 环）。
+   * `sha` 字段缺席时回落标题里派发侧写进去的那枚（ISSUE #6550：现场出现过「记录带
+   * title 而 sha 为 null」，那时身份只剩日志正文一条脆路；标题与 sha 字段同源同一次
+   * 派发，谁先读到都算数）。 */
+  const title = String(field(rec, "title") ?? "").trim();
+  const sha = String(field(rec, "sha") ?? "").trim() || shaFromTitle(title);
   if (sha === "") {
     return empty;
   }

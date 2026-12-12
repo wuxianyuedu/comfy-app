@@ -24,7 +24,7 @@ import { executorAbsent } from "./ci-ga-verdict-executor.mjs";
  * 的 R5 是 900 行硬闸、没有基线可登记，而这一段本来就是另一次平台请求、另一套应答形状，
  * 不该和「日志正文怎么认」挤在同一份里。 */
 import { identityFromBuildRecord } from "./ci-ga-verdict-identity-record.mjs";
-import { field, isRecord, prOfBuild } from "./ci-ga-verdict-ids.mjs";
+import { field, isRecord, prOfBuild, shaFromTitle } from "./ci-ga-verdict-ids.mjs";
 
 /* `prOfBuild` 的家在叶子模块 `ci-ga-verdict-ids.mjs`（ISSUE #6550：`identity-record`
  * 那一份也要用它，而它 import 本模块 ⇒ 放这里就是一条真的 import 环）。本模块原样
@@ -839,9 +839,13 @@ export function ownerOf(value) {
   if (typeof value === "string") {
     return { sha: value, title: "", eventUrl: "", pr: "", selfReported: false };
   }
+  const title = String(field(value, "title") ?? "").trim();
   const owner = {
-    sha: String(field(value, "sha") ?? "").trim(),
-    title: String(field(value, "title") ?? "").trim(),
+    /* 记录的 `sha` 字段缺席时回落标题里派发侧写进去的那枚（ISSUE #6550）—— 与
+     * `identityFromBuildRecord` 同一条认法：同一份应答在环 1 与记录读法里只能有
+     * 一个结论（#6563 收成一处口径）。 */
+    sha: String(field(value, "sha") ?? "").trim() || shaFromTitle(title),
+    title,
     eventUrl: String(field(value, "eventUrl") ?? "").trim(),
   };
   return { ...owner, pr: prOfBuild(owner), selfReported: false };
