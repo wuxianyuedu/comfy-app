@@ -217,7 +217,7 @@ export function SelectMenu({
               {groups
                 ? groups.map((group) => (
                     <SelectPrimitive.Group key={group.label}>
-                      <SelectPrimitive.GroupLabel className="text-muted-foreground text-2xs px-2.5 pt-1.5 pb-1 font-semibold tracking-wide uppercase">
+                      <SelectPrimitive.GroupLabel className="text-ink-muted text-2xs px-2.5 pt-1.5 pb-1 font-semibold tracking-wide uppercase">
                         {group.label}
                       </SelectPrimitive.GroupLabel>
                       {group.options.map((opt) => (

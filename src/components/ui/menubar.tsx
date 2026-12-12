@@ -198,7 +198,7 @@ function MenubarShortcut({
   return (
     <DropdownMenuShortcut
       className={cn(
-        "text-muted-foreground group-focus/menubar-item:text-accent-foreground ml-auto text-xs tracking-widest",
+        "text-ink-muted group-focus/menubar-item:text-accent-foreground ml-auto text-xs tracking-widest",
         className,
       )}
       data-slot="menubar-shortcut"
