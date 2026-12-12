@@ -141,6 +141,10 @@ const DOMAINS = [
 const DOMAIN_EXEMPT = new Set([
   // 共享工具与常量:整个 src 都在用,放进某个域会让那个域变成所有人的上游
   "src/lib/utils.ts",
+  /* 「浅拷贝去掉一个键」的纯函数出口（ISSUE #6444）：消费方横跨设置页 / 画布生成 /
+   * 参考图库 / 动态表单 / 节流进度五个域，进任何一侧都会让其余四侧反向依赖 ——
+   * 与 display-value / format-bytes 同款「唯一持有者 + 任意域消费」的顶层单件。 */
+  "src/lib/omit-key.ts",
   "src/lib/endpoints.ts",
   "src/lib/format-bytes.ts",
   "src/lib/display-value.ts",

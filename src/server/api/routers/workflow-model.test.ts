@@ -53,19 +53,15 @@ import {
 } from "~/lib/workflow/builtin-model-tags.server";
 import { workflowModelRouter } from "~/server/api/routers/workflow-model";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
-import { makeCtx, makeUser } from "../../../../tests/helpers/trpc";
+import { makeCtx, makeUser, trpcErrorCode } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(workflowModelRouter);
 const tdb: TestDb = getTestDb();
 const asA = () => createCaller(makeCtx());
 const asB = () => createCaller(makeCtx({ user: makeUser({ id: "user-b" }) }));
 
-async function envelope(p: Promise<unknown>): Promise<string> {
-  return p.then(
-    () => "OK",
-    (error: { code?: string }) => error?.code ?? "UNKNOWN",
-  );
-}
+/** 只比错误码（收窄与「成功 = OK」的口径在 `tests/helpers/trpc` 的 `trpcErrorCode`）。 */
+const envelope = trpcErrorCode;
 
 beforeEach(() => {
   tdb.$reset();

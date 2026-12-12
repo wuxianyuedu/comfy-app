@@ -122,7 +122,7 @@ export function useApplyJsonValues(args: {
       const patch = pickWorkshopInputValues(rawInputs);
       for (const [key] of Object.entries(patch)) {
         if (isWorkshopInputType(key) && !allowedKeys.has(key)) {
-          delete patch[key];
+          Reflect.deleteProperty(patch, key);
         }
       }
       const issues = collectJsonIssues(rawInputs, allowedKeys);

@@ -1573,6 +1573,29 @@ WeakMap（按实例令牌分桶），读仍在渲染期、写挪到 effect；`Us
 
 A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全清。
 
+**清账进度（2026-12-12，B 批第一块：两条小件清 88 处、余 11 处）**：
+
+- `typescript/no-dynamic-delete` **53 / 63 处** → `Reflect.deleteProperty(obj, key)`（规则文档给的替代
+  形态，语义逐字等价；仓内已有先例）。唯一注意点：`(globalThis as X)[KEY]` 这种外层断言要去掉，
+  否则 Reflect 收到的是一个「值」而不是对象。余下 **10 处**全在 **R5 收缩棘轮**文件里
+  （`WorkflowStores` 2、`WorkflowLibraryList` 2、`use-custom-nodes-settings` 1、`use-workflow-actions` 1、
+  `ShotStudio` / `VideoStudio` / `raw-overrides` / `workflow-param-mapping` 各 1）—— 那些文件 >500 行，
+  碰一次就得再缩 30 行，和 `max-lines` 拆文件是同一件事，留给 C 批。
+- `typescript/use-unknown-in-catch-callback-variable` **35 / 36 处** → 拒绝回调参数标 `unknown`：
+  TS 侧直接写 `(error: unknown)`（体内按 `instanceof Error` / `isPlainRecord` / `isRecord` 收窄）；
+  `.mjs` / `.cjs` 无类型注解，改用 **JSDoc `@param {unknown}`**（`async (error)` 上那一行内联注释
+  不算参数类型，得挂到 `catch(` 的参数位置上）。余下 **1 处**在 `scripts/dev-launcher.mjs`：那份脚本
+  已顶 `scripts/**` 900 行硬闸（899/900），JSDoc 会把 `.catch` 的参数挤成多行、必然越线 —— 与
+  「拆 launcher」同一件事。
+  顺带把 5 份 tRPC 用例各自的 `codeOf` / `envelope` 收进 `tests/helpers/trpc.ts` 的 `trpcErrorCode`
+  （原来 5 份拷贝都在用手写 `(error: { code?: string })` 硬读字段）；`fetch-daily-shell.test.ts` 三个
+  「期望抛错」用例加了一处 `expectError(unknown): Error` 收窄小件。
+- 顺带抽了 `src/lib/omit-key.ts`：6 处「从 Record 摘掉一个键」原在 `setState` 的函数式
+  updater 里，`Reflect.deleteProperty(...)` 作**裸调用语句**会被 `check-react-updater-purity`
+  拦下（updater 必须纯函数、不许副作用调用语句）。收成 `omitKey(prev, key)` 后 updater 是
+  返回表达式，两个判据同时成立；语义仍是「入参不动 + 浅拷贝去掉该键」。
+- 两条规则**暂不进**「已清零规则集」闸（没清完），残余名单留在挂账模块里、各写清为什么卡住。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
@@ -1716,7 +1739,7 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 | 批  | 内容                                                                                         | 处数 | 份数（按规则计 / 去重） | 备注                                                                                                                           |
 | --- | -------------------------------------------------------------------------------------------- | ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | A   | 19 条 ≤26 处的小件                                                                           | 160  | 109 / 105               | 一条规则一单最省事；`react/rule-suppression` 与 #3438 死豁免口径同族。**19 条全清（160 处），`max-classes-per-file` 6 份全清** |
-| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀                                                                                              |
+| B   | 6 条中等件（`no-shadow`、`max-depth` 等）                                                    | 686  | 369 / 320               | 多为改名 / 拆函数，可一条规则一刀。**两条小件已清 88 处（余 11 处卡在 R5 棘轮 / 900 行硬闸，并入拆文件那一批），剩 4 条整件**  |
 | C   | 5 条结构规模类（`curly`、`array-type`、`max-lines` 等）                                      | 1976 | 747 / 629               | `curly` / `array-type` 有 fixer，先跑 `--fix` 再人看                                                                           |
 | D   | 5 条大件（`no-console`、`filename-case`、两条 TS 类型感知、`function-component-definition`） | 6192 | 2321 / 1644             | 按文件分批，单批别超 ~50 份；`filename-case` 是纯 rename，单独一单                                                             |
 

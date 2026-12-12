@@ -22,6 +22,7 @@ import {
 } from "~/lib/workshop/generation-client";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import type { Character, Shot } from "~/lib/workshop/types";
+import { omitKey } from "~/lib/omit-key";
 
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别）。 */
 export type ShotProgressMap = Record<string, { label?: string; pct: number }>;
@@ -161,11 +162,7 @@ export function useWorkshopGeneration({
             patchIfOwned(target === "video" ? { clipUrl: out.url } : { imageUrl: out.url });
           },
           onSettled: (result) => {
-            setShotProgress((prev) => {
-              const next = { ...prev };
-              delete next[shotId];
-              return next;
-            });
+            setShotProgress((prev) => omitKey(prev, shotId));
             patchIfOwned(
               target === "video"
                 ? { clipStatus: result.ok ? "done" : "failed" }
@@ -191,11 +188,7 @@ export function useWorkshopGeneration({
               snapshot?.status === "SUCCEEDED"
                 ? (snapshot.outputs.find((o) => o.kind === wantKind) ?? undefined)
                 : undefined;
-            setShotProgress((prev) => {
-              const next = { ...prev };
-              delete next[shotId];
-              return next;
-            });
+            setShotProgress((prev) => omitKey(prev, shotId));
             if (out) {
               patchIfOwned(
                 target === "video"

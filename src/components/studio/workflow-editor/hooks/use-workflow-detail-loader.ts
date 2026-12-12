@@ -272,7 +272,7 @@ export function useWorkflowDetailLoader({
               applyDetailState(data, isSubgraph);
             }
           })
-          .catch((error) => {
+          .catch((error: unknown) => {
             console.warn("[we] 后台刷新详情失败", error);
           });
         return;

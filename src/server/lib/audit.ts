@@ -40,7 +40,7 @@ export async function audit(
       ip,
       meta: JSON.stringify(meta),
     })
-    .catch((error) => {
+    .catch((error: unknown) => {
       // 审计失败不能影响主流程，只记日志
       logger.error({ error, event }, "audit_write_failed");
     });

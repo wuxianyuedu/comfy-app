@@ -210,7 +210,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     (code) => {
       process.exitCode = code;
     },
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[ga-logs-on-demand] 没判过：${String(error)}`);
       process.exitCode = CODE.NO_FACT;
     },
