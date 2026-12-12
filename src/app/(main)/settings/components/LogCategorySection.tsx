@@ -49,7 +49,7 @@ export function LogCategorySection() {
 
   return (
     <SettingsCard>
-      <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
+      <p className="text-ink-soft mb-4 text-xs leading-relaxed">
         关闭某一类，它的日志就
         <strong className="text-ink/80">不在日志面板里显示</strong>
         （文件照常记录，仅面板隐藏），按来源筛选时也会跳过被关掉的分类。改动即时生效、
@@ -66,7 +66,7 @@ export function LogCategorySection() {
             >
               <div className="min-w-0">
                 <div className="text-ink/90 text-sm font-medium">{ORIGIN_TEXT[category]}</div>
-                <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                <p className="text-ink-soft mt-0.5 text-xs leading-relaxed">
                   {CATEGORY_HINT[category]}
                 </p>
               </div>
@@ -87,7 +87,7 @@ export function LogCategorySection() {
       {/* 行距与元信息列（ISSUE #4567）：同样是「即时生效 + 自动记住」的显示偏好。 */}
       <div className="border-border-subtle mt-4 border-t pt-4">
         <h3 className="text-ink text-sm font-semibold">日志行距</h3>
-        <p className="text-muted-foreground mt-0.5 mb-3 text-xs leading-relaxed">
+        <p className="text-ink-soft mt-0.5 mb-3 text-xs leading-relaxed">
           日志项之间的间隔大小；改动即时生效并自动记住。
         </p>
         {/* role/方向键契约由 `RadioGroup` 基元下发（同主题卡那套）；选中态用
@@ -109,7 +109,7 @@ export function LogCategorySection() {
               nativeButton
               render={
                 <Button
-                  className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-muted-foreground data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-4 py-2 text-sm transition-colors **:data-[slot=radio-group-indicator]:hidden"
+                  className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-ink data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-ink data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-4 py-2 text-sm transition-colors **:data-[slot=radio-group-indicator]:hidden"
                   variant="ghost"
                 />
               }
@@ -121,12 +121,12 @@ export function LogCategorySection() {
         </RadioGroup>
         <div className="border-border-subtle mt-4 border-t pt-4">
           <h3 className="text-ink text-sm font-semibold">显示元信息列</h3>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+          <p className="text-ink-soft mt-0.5 text-xs leading-relaxed">
             行头的时刻、级别、位置与来源。想框选复制多条纯正文时可以关掉；
             面板右上角的眼睛按钮也能随时切。
           </p>
           <div className="mt-3 flex items-center justify-between gap-4">
-            <span className="text-muted-foreground text-xs">在日志面板显示行头元信息</span>
+            <span className="text-ink-muted text-xs">在日志面板显示行头元信息</span>
             <Switch
               aria-label="日志元信息列显示开关"
               checked={columns === "full"}

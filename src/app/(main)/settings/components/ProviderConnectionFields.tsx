@@ -53,7 +53,7 @@ export function ProviderConnectionFields({
   saveState: "idle" | "saved" | "saving";
 }) {
   const inputClass =
-    "border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm";
+    "border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm";
 
   /* 已核实厂商的端点指路（#3612）：Base URL 落在官网域上时，在字段下面
    * 当场指路 —— 不用等「测试连接」失败才看到（那条链的文案在 http-failure）。
@@ -106,9 +106,7 @@ export function ProviderConnectionFields({
         )}
       </FormField>
 
-      {endpointHint !== null && (
-        <p className="text-2xs text-muted-foreground -mt-2 mb-3">{endpointHint}</p>
-      )}
+      {endpointHint !== null && <p className="text-2xs text-ink-soft -mt-2 mb-3">{endpointHint}</p>}
 
       <FormField
         className="mb-2"
@@ -140,7 +138,7 @@ export function ProviderConnectionFields({
       </FormField>
 
       {provider.hasApiKey && form.apiKey === "" && (
-        <p className="text-muted-foreground text-2xs mb-2">
+        <p className="text-ink-soft text-2xs mb-2">
           {form.clearApiKey ? (
             <>
               将清除该供应商的 API Key。
@@ -186,7 +184,7 @@ export function ProviderConnectionFields({
         <span
           aria-live="polite"
           className={`text-2xs mr-auto ${
-            saveState === "saved" ? "text-success-strong" : "text-muted-foreground"
+            saveState === "saved" ? "text-success-strong" : "text-ink-muted"
           }`}
         >
           {saveState === "saving"
@@ -196,7 +194,7 @@ export function ProviderConnectionFields({
               : "字段失焦即自动保存"}
         </span>
         <Button
-          className="text-muted-foreground h-auto rounded-lg px-3 py-2 text-sm"
+          className="text-ink-muted h-auto rounded-lg px-3 py-2 text-sm"
           disabled={probing}
           onClick={onTest}
           variant="outline"

@@ -45,21 +45,32 @@
 **48 屏全部归零**（#6459 `workflows` / #6537 `model-test`·`mode-contract` / #6541 `workshop`·`model-adapters` /
 #6549 长尾五屏）。
 
-### 2.1 余下存量的真分布（按目录，第五批后 228 处）
+### 2.1 余下存量的真分布（按目录，第六批后 100 处）
 
-「屏」这一维收完之后，`src` 里还有 228 处，**大头不在屏上**：
+「屏」这一维收完之后，`src` 里还剩 100 处，**大头都不在屏上**；前两块已按目录清掉：
 
 | 目录 | 处数 | 状态 |
 | ---- | ---- | ---- |
 | `src/components/workshop` | 0 | **#6555 已清**（147 处：正文提亮 25 / 辅助换名 122） |
-| `src/app/(main)` | 128 | 待排 |
-| `src/components/ui` | 52 | 待排 |
-| `src/components/studio` | 44 | 待排 |
+| `src/app/(main)/settings/components` | 0 | **#6565 已清**（128 处：正文提亮 54 / 辅助换名 74） |
+| `src/components/ui` | 52 | 待排（**原语，不是机械批**：改默认灰档会一次改到全 App 所有屏的渲染，属设计契约决定 —— 先出 `design:audit:render` 读数再动） |
+| `src/components/studio/workflow-library/CustomNodesSettings` | 29 | 待排 |
+| `src/components/studio/research` | 9 | 待排 |
+| `src/components/studio/assets` | 4 | 待排 |
 | `src/app/error.tsx` · `global-error.tsx` · `not-found.tsx` | 3 | 待排 |
+| `src/components/studio/logs` | 2 | 待排 |
 | `src/components/data-location` | 1 | 待排 |
 
-所以推进单位已经从「屏」换成了**目录**（#6555 是第一批），判断口径不变
-（正文提亮 / 辅助换名 / 装饰与播报位不动），只是不再按屏切。
+所以推进单位已经从「屏」换成了**目录**（#6555 清 `components/workshop`、#6565 清
+`settings/components`），判断口径不变（正文提亮 / 辅助换名 / 装饰与播报位不动），只是按目录切。
+
+**这张表别用粗桶读**：上一版写的是 `src/app/(main)` 128 处，实测那 128 处**全部**落在
+`settings/components` 一个目录里 —— 按粗桶排会把它误读成「分散在整片 app 目录」，从而把它
+排到 `components/ui` 后面去。目录批的清单要按**最深一层目录**数，不是按顶层分叉。
+
+`< 12px` 的说明句（`text-2xs` / `text-3xs`）本批**按内容角色判**，没有按字号一刀切：
+颜色档与字号档正交（既有 `text-ink-soft` 与这两档共现 78 处），所以要提亮的是「给用户读的
+整句」，不是「所有 2xs」；反过来，2xs 的计数/时间戳/状态播报仍然留辅助。
 
 ## 3. 本批落地：`workflows` 屏
 
@@ -94,16 +105,26 @@
 pnpm exec vitest run tests/text-tier-contrast.test.ts      # 四档下限 + 别名同值
 node scripts/gates/screen-audit.cjs --json                 # 48 屏清单与逐屏读数
 pnpm design:audit:render --screen workflows --theme dark    # 真浏览器 + axe（含 color-contrast 比值）
-grep -rc "text-muted-foreground" src | awk -F: '{s+=$2} END{print s}'   # 别名存量（本批后 499）
+grep -rc "text-muted-foreground" src | awk -F: '{s+=$2} END{print s}'   # 别名存量（本批后 100）
+```
+
+目录维要**按最深一层目录**数（`grep` 只给到文件，`awk` 那行会丢目录）：
+
+```bash
+grep -rl "text-muted-foreground" src | xargs -n1 dirname | sort | uniq -c | sort -rn
 ```
 
 ## 5. 仍然靠人（如实记账，别读成「都管了」）
 
-- **「这一处是不是正文」判不了机器**：`<p>` 里也可能是时间戳。本批的 12 处是逐处看过上下文的；
-  静态计数只能排优先级。
-- **`text-muted-foreground` 还有 499 处**（38 屏 + 共用组件）：本批只收了最集中的一屏。
-  剩下的按 §2 的名单逐批推进，每批同样遵守「正文提亮、辅助换名、装饰不参与」。
-- **真机读数只在本机**：`design:audit:render` 要起应用 + Playwright，不进 CI（成本档位见规范
-  §13.5.30），所以「提亮后 axe 仍 0 违规」这类读数得人跑。
+- **「这一处是不是正文」判不了机器**：`<p>` 里也可能是时间戳。本批的 128 处是逐处看过上下文的
+  （54 处提亮、74 处换名）；静态计数只能排优先级。
+- **`text-muted-foreground` 还有 100 处**：`components/ui` 52（共享原语，属设计契约决定）·
+  `studio` 44（`CustomNodesSettings` 29 / `research` 9 / `assets` 4 / `logs` 2）· 三个错误页 3 ·
+  `data-location` 1。按 §2.1 的目录表逐批推进，每批同样遵守「正文提亮、辅助换名、装饰不参与」。
+- **目录批没有重跑 `design:audit:render`**：#6555 / #6565 这两批里绝大多数是与别名**逐字同值**的
+  换名（渲染零变化），真实视觉增量只有提亮的那 25 + 54 处 —— 那部分由
+  `tests/text-tier-contrast.test.ts` 的绝对下限守着，**不是逐屏 axe 读数**。`design:audit:render`
+  要起应用 + Playwright、不进 CI（成本档位见规范 §13.5.30），所以「提亮后 axe 仍 0 违规」这类
+  读数只能人跑；#6459 那一批跑过（`workflows` 50 站 / axe 0），后三批没跑。
 - **light 态的层级差比 dark 窄**（`ink-soft` 与 `ink-muted` 只差 1.17×）：那里的「主次」更多靠
   字号与字重表达，别指望一档灰拉开差距 —— 这也是为什么判据写成绝对下限而不是倍率。

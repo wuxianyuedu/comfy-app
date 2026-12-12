@@ -61,13 +61,13 @@ export function CpuLimitPicker({ c }: { c: ReadySettingsPageController }) {
                 <Label className="text-ink text-sm font-normal" htmlFor={id}>
                   {CPU_LIMIT_LABELS[mode]}
                 </Label>
-                <span className="text-muted-foreground text-xs">{CPU_LIMIT_HINTS[mode]}</span>
+                <span className="text-ink-soft text-xs">{CPU_LIMIT_HINTS[mode]}</span>
               </div>
             </div>
           );
         })}
       </RadioGroup>
-      <p className="text-muted-foreground mt-1.5 text-xs">
+      <p className="text-ink-soft mt-1.5 text-xs">
         档位在
         <span className="text-ink">下次启动 ComfyUI 时</span>
         生效——对已经跑着的那个进程改不了（要立刻生效就先停再启一次）。

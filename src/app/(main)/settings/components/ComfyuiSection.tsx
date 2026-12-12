@@ -73,7 +73,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
           placeholder="例如 D:\\ComfyUI 或 D:\\Comfy-Desktop\\ComfyUI-Installs\\ComfyUI2"
           value={c.drafts.settings.comfyuiPath}
         />
-        <p className="text-muted-foreground -mt-2 mb-3 text-xs">
+        <p className="text-ink-soft -mt-2 mb-3 text-xs">
           桌面版（ComfyUI Desktop）请直接配置实例根目录（含 ComfyUI/ 子目录与
           standalone-env/），便携版配置含 main.py 的源码根。自动识别 python_embeded / standalone-env
           / .venv 解释器，多个环境并存时优先选用装了依赖（torch）的那个。
@@ -93,7 +93,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
           placeholder="例如 D:\\tools\\python-venv\\comfy-cli\\Scripts\\python.exe"
           value={c.drafts.settings.comfyCliPython}
         />
-        <p className="text-muted-foreground -mt-2 mb-3 text-xs">
+        <p className="text-ink-soft -mt-2 mb-3 text-xs">
           任务是通过 comfy-cli 提交给 ComfyUI 的，需要一个装好 comfy-cli 的 Python
           解释器。桌面版不随包 Python：请自备后把解释器的绝对路径填在这里；留空则退回 项目目录下的
           python-venv/comfy-cli（开发检出的默认落点）。
@@ -105,7 +105,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
         </p>
         {instanceType && (
           <div className="-mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="text-muted-foreground">安装形态</span>
+            <span className="text-ink-muted">安装形态</span>
             <span
               className={`text-2xs inline-flex items-center rounded-full px-2 py-0.5 font-medium ${
                 desktopManaged ? "bg-primary/15 text-primary-strong" : "bg-subtle text-ink/70"
@@ -114,7 +114,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
               {INSTANCE_KIND_LABEL[instanceType]}
             </span>
             {desktopManaged && (
-              <span className="text-muted-foreground">
+              <span className="text-ink-soft">
                 端口与启动参数由 Comfy Desktop 实例元数据决定，无需在此配置。
               </span>
             )}
@@ -142,7 +142,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
               placeholder={`留空使用默认 ${c.comfyDefaultPort}`}
               value={c.drafts.settings.comfyuiPort > 0 ? String(c.drafts.settings.comfyuiPort) : ""}
             />
-            <p className="text-muted-foreground -mt-2 mb-3 text-xs">
+            <p className="text-ink-soft -mt-2 mb-3 text-xs">
               填了别的端口，启动时会自动传 --port。这里填的是默认端口：实例已经 由别的方式（Comfy
               Desktop、你自己的终端）跑起来时，应用会直接按
               实例进程实际监听的端口连——端口不一致也不需要改这里。
@@ -196,7 +196,7 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
             查看本地文件工作流时自动同步最新内容
           </FieldLabel>
         </div>
-        <p className="text-muted-foreground -mt-2 mb-4 text-xs">
+        <p className="text-ink-soft -mt-2 mb-4 text-xs">
           关（默认）：进详情只提示「磁盘文件有更新」，需回工作流库点「同步」按钮才更新，
           更新前内容不会变。开：进详情即把磁盘最新内容同步回库（相当于自动点一次「同步」）。
           仅对「绑定到本地文件」的工作流生效。
@@ -247,7 +247,7 @@ function GroupHeading({ title, description }: { description: string; title: stri
   return (
     <div className="mb-3">
       <h3 className="text-ink text-sm font-semibold">{title}</h3>
-      <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{description}</p>
+      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
     </div>
   );
 }

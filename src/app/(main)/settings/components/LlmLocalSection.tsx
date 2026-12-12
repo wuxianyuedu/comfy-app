@@ -110,15 +110,13 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
           {c.ollamaStatus === "checking" && (
             <>
               <Spinner />
-              <span className={`text-muted-foreground ${STATUS_TEXT_CLASS}`}>
-                检测 Ollama 服务…
-              </span>
+              <span className={`text-ink-muted ${STATUS_TEXT_CLASS}`}>检测 Ollama 服务…</span>
             </>
           )}
           {c.ollamaStatus === "starting" && (
             <>
               <Spinner />
-              <span className={`text-muted-foreground ${STATUS_TEXT_CLASS}`}>
+              <span className={`text-ink-muted ${STATUS_TEXT_CLASS}`}>
                 Ollama 启动中，正在等待服务就绪…
               </span>
             </>
@@ -296,7 +294,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
             trigger={
               <span className="flex-1 text-left">
                 按任务类型配置温度
-                <span className="text-muted-foreground text-2xs ml-2 font-normal">
+                <span className="text-ink-soft text-2xs ml-2 font-normal">
                   未覆盖的任务按推荐默认生效
                 </span>
               </span>
@@ -323,14 +321,14 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-muted-foreground text-2xs">
+                      <p className="text-ink-soft text-2xs">
                         {meta.desc}（推荐 {meta.hint}）
                       </p>
                     </div>
                     {isOverridden && (
                       <Hint accessibleName label="恢复推荐默认">
                         <Button
-                          className="text-muted-foreground dark:text-ink dark:bg-ink/25 dark:border-ink/40 text-2xs rounded px-1.5"
+                          className="text-ink-muted dark:text-ink dark:bg-ink/25 dark:border-ink/40 text-2xs rounded px-1.5"
                           onClick={() => {
                             clearTaskEdit(key);
                             c.setTaskTemperature(key, "");
@@ -377,7 +375,7 @@ function GroupHeading({ title, description }: { description: string; title: stri
   return (
     <div className="mb-3">
       <h3 className="text-ink text-sm font-semibold">{title}</h3>
-      <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{description}</p>
+      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
     </div>
   );
 }
