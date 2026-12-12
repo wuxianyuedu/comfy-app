@@ -100,19 +100,27 @@ export const TITLE_ENV_KEY = "GA_PR_TITLE";
 const TITLE_MAX_LEN = 200;
 
 /**
- * 把 PR 标题拼成 build 标题：`<PR 标题> (#<PR号>)`。
+ * 把 PR 标题拼成 build 标题：`<PR 标题> (#<PR号>) · sha=<预合并 sha>`。
  *
  * 为什么带上号：平台 `GET /{repo}/-/build/logs?title=` 只判**关键字命中**，而两张 PR
  * 标题互为前缀是常事 —— 带上号之后「这张 PR 的几次回调」才筛得干净。
  *
+ * 为什么带上 sha（ISSUE #6550）：归属证据此前只有回调日志正文那行 `echo`（CI 容器里
+ * 时读时骨架）与构建记录的 `sha` 字段（现场出现过「记录带 title 而 sha 为 null」）——
+ * 标题是派发请求体里我们唯一写得出、且记录与列表档都原样带回的字段，把绑定的预合并
+ * sha 写进去，身份就多了一条**不依赖日志正文、也不依赖平台填 sha 字段**的出处。
+ * 读法在 `ci-ga-verdict-ids.mjs` 的 `shaFromTitle`；`prOfBuild` 的尾锚同步容忍这段尾缀。
+ *
  * 标题缺席 / 空白 ⇒ 回空串，调用方据此**不送** `title` 键（回落平台缺省，不发明
  * 「无标题」这种新形态）；标题里的换行 / 制表折成单空格 —— 列表那一列是单行。
+ * sha 不是 40 位十六进制 ⇒ 不带尾缀（不写「sha=」这种半成品形态）。
  *
  * @param {string} title PR 标题原值
  * @param {string} pr PR 号
+ * @param {string} [sha] 本条回调绑定的预合并 sha（40 位十六进制才写进标题）
  * @returns {string} 拼好的 build 标题；拼不出来时空串
  */
-export function buildTitle(title, pr) {
+export function buildTitle(title, pr, sha = "") {
   const flat = String(title ?? "")
     .replaceAll(/\s+/g, " ")
     .trim();
@@ -121,7 +129,10 @@ export function buildTitle(title, pr) {
   }
   const head = flat.length > TITLE_MAX_LEN ? `${flat.slice(0, TITLE_MAX_LEN - 1)}…` : flat;
   const tail = /^\d+$/.test(String(pr ?? "").trim()) ? ` (#${String(pr).trim()})` : "";
-  return `${head}${tail}`;
+  const bound = SHA_RE.test(String(sha ?? "").trim())
+    ? ` · sha=${String(sha).trim().toLowerCase()}`
+    : "";
+  return `${head}${tail}${bound}`;
 }
 
 /** CNB OpenAPI 的缺省服务地址（平台侧可用 `CNB_API_ENDPOINT` 覆盖，同 `ci-token-scopes.mjs`）。 */
@@ -279,8 +290,13 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
   ).trim();
   const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || env.GA_REPO_SLUG || "").trim();
   /* 标题是**可选**项：拼不出来就不送（不参与前提判定，也不进 reasons ——
-   * 缺标题只让这一列回落平台缺省，不该让一条本可送达的结论送不出去）。 */
-  const title = buildTitle(readOption(argv, "--title") || env[TITLE_ENV_KEY] || "", pr);
+   * 缺标题只让这一列回落平台缺省，不该让一条本可送达的结论送不出去）。
+   * sha 写进标题是给回读侧留的身份出处（ISSUE #6550），不是给人看的装饰。 */
+  const title = buildTitle(
+    readOption(argv, "--title") || env[TITLE_ENV_KEY] || "",
+    pr,
+    SHA_RE.test(sha) ? sha : "",
+  );
   const token = (env.CNB_TRIGGER_TOKEN ?? "").trim();
   const endpoint = (env.CNB_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, "");
   const conclusion =

@@ -4012,6 +4012,18 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         sn,
       ),
     ).toEqual({ identity: { pr: "", sha: "" } });
+    /* #6550：记录 `sha` 字段缺席（现场出现过「带 title 而 sha 为 null」），但标题带着
+     * 派发侧写进去的 ` · sha=<40hex>` ⇒ 身份仍认得出 —— 这就是「证据不再只挂在日志
+     * 正文上」的那一半（另一半是标题拼装，见 ci-ga-verdict-callback.test.ts）。 */
+    expect(
+      identityFromBuildRecord(
+        answering({
+          data: [{ sn, title: `fix: 某件事 (#6521) · sha=${MERGE_SHA.toLowerCase()}`, sha: null }],
+        }),
+        "moon-read/x",
+        sn,
+      ),
+    ).toEqual(want);
     /* 平台没答 / 执行者坏了 / 连构建号都没有 ⇒ 同一形状，都不抛。 */
     const boom = () => {
       throw new Error("cnb 不在场");

@@ -32,6 +32,8 @@ import {
   verdictFromConclusion,
   VERDICT_ENV_KEY,
 } from "../scripts/ci/ci-ga-verdict-callback.mjs";
+/* 派发↔回读的配对判据（#6550）：号与 sha 都从标题读回，认法只此一份。 */
+import { prOfBuild, shaFromTitle } from "../scripts/ci/ci-ga-verdict-ids.mjs";
 
 const SHA = "a".repeat(40);
 const BASE_ENV = {
@@ -211,17 +213,35 @@ describe("标题拼装：单行、带上 PR 号、有无都不改退码（#3981�
     expect(buildTitle("feat: x", "HEAD")).toBe("feat: x");
   });
 
+  /* ---- #6550：绑定 sha 写进标题，给回读侧一条不依赖日志正文的身份出处 ---- */
+  it("带上合法 sha 时标题尾附 ` · sha=<40hex>`（小写归一）", () => {
+    expect(buildTitle("feat: x", "3981", SHA)).toBe(`feat: x (#3981) · sha=${SHA}`);
+    expect(buildTitle("feat: x", "3981", "A".repeat(40))).toBe(`feat: x (#3981) · sha=${SHA}`);
+  });
+
+  it("sha 非法（短 / 非十六进制 / 缺席）⇒ 不带尾缀，不写半成品", () => {
+    expect(buildTitle("feat: x", "3981", "abc")).toBe("feat: x (#3981)");
+    expect(buildTitle("feat: x", "3981", "z".repeat(40))).toBe("feat: x (#3981)");
+    expect(buildTitle("feat: x", "3981")).toBe("feat: x (#3981)");
+  });
+
+  it("标题与 sha 的配对能被 `prOfBuild` + `shaFromTitle` 原样读回（派发↔回读闭环）", () => {
+    const title = buildTitle("fix(ci): 示例", "6550", SHA);
+    expect(prOfBuild({ title })).toBe("6550");
+    expect(shaFromTitle(title)).toBe(SHA);
+  });
+
   it("标题从 env 读、`--title` 优先；标题缺席不影响 resolveCallbackContext 的 ok", () => {
     const fromEnv = resolveCallbackContext({
       argv: ["--conclusion", "success"],
       env: { ...BASE_ENV, [TITLE_ENV_KEY]: "from env" },
     });
-    expect(fromEnv.ok && fromEnv.title).toBe("from env (#3378)");
+    expect(fromEnv.ok && fromEnv.title).toBe(`from env (#3378) · sha=${SHA}`);
     const fromArgv = resolveCallbackContext({
       argv: ["--conclusion", "success", "--title", "from argv"],
       env: { ...BASE_ENV, [TITLE_ENV_KEY]: "from env" },
     });
-    expect(fromArgv.ok && fromArgv.title).toBe("from argv (#3378)");
+    expect(fromArgv.ok && fromArgv.title).toBe(`from argv (#3378) · sha=${SHA}`);
     /* 标题是可选件：缺席只让那一列回落平台缺省，不该让一条本可送达的结论送不出去。 */
     const none = resolveCallbackContext({ argv: ["--conclusion", "success"], env: BASE_ENV });
     expect(none.ok && none.title).toBe("");
