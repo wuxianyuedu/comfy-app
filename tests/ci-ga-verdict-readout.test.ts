@@ -5018,7 +5018,7 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
  * ③ 非 PR 档（本机 / GA）行为一字不改 —— 不许为了少发请求把读得出的能力关掉。 ── */
 describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   const PR_ENV = { CNB_PULL_REQUEST_IID: "6606" };
-  const SHA = `${"7a".repeat(20)}`;
+  const SHA = "7a".repeat(20);
   const buildSn = (i: number) => `cnb-9zz-1k9test${i}`;
 
   /** 列表查询的形状：带 `--event` 而不带 `--sn`（环 1 / 探针那条是定向查，另一片域）。 */
