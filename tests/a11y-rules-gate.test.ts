@@ -98,10 +98,15 @@ async function runWithLedger(ledger: Ledger, args: Array<string> = []) {
     encoding: "utf8",
   }).then(
     (r) => ({ ok: true, output: r.stdout + r.stderr }),
-    (error: { code?: number; stderr?: string; stdout?: string }) => ({
-      ok: (error.code ?? 1) === 0,
-      output: `${error.stdout ?? ""}${error.stderr ?? ""}`,
-    }),
+    (error: unknown) => {
+      /* 子进程失败的形状按字段读（`isPlainRecord` 收窄）：`code` 非数字按 1（失败），
+         `stdout` / `stderr` 非串按空 —— 与原来「可选字段」的口径一致。 */
+      const err = isPlainRecord(error) ? error : {};
+      return {
+        ok: (typeof err.code === "number" ? err.code : 1) === 0,
+        output: `${typeof err.stdout === "string" ? err.stdout : ""}${typeof err.stderr === "string" ? err.stderr : ""}`,
+      };
+    },
   );
 }
 /**
@@ -280,10 +285,14 @@ test("⑩ `--ledger` 缺路径 → 退 2（不许静默退回真台账）", asyn
     encoding: "utf8",
   }).then(
     () => ({ code: 0, output: "" }),
-    (error: { code?: number; stderr?: string; stdout?: string }) => ({
-      code: error.code ?? 1,
-      output: `${error.stdout ?? ""}${error.stderr ?? ""}`,
-    }),
+    (error: unknown) => {
+      /* 同上面那处：按字段收窄，非数字 / 非串的取值退到「失败 + 空输出」。 */
+      const err = isPlainRecord(error) ? error : {};
+      return {
+        code: typeof err.code === "number" ? err.code : 1,
+        output: `${typeof err.stdout === "string" ? err.stdout : ""}${typeof err.stderr === "string" ? err.stderr : ""}`,
+      };
+    },
   );
   expect(bad.code).toBe(2);
   expect(bad.output).toContain("--ledger 后面要跟一个台账文件路径");

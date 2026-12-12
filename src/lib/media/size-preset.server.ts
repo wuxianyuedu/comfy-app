@@ -110,7 +110,7 @@ export async function resetSizePresetSceneOverride(
       return loadSizePresetTable(root);
     }
     const record = raw as Record<string, unknown>;
-    delete record[scene];
+    Reflect.deleteProperty(record, scene);
     const remainingKeys = Object.keys(record);
     try {
       await fs.mkdir(path.dirname(file), { recursive: true });

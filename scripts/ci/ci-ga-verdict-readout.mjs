@@ -678,7 +678,7 @@ if (invokedDirectly) {
     (code) => {
       process.exitCode = code;
     },
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[ga-readout] 没判过：${String(error)}`);
       process.exitCode = CODE.NO_FACT;
     },

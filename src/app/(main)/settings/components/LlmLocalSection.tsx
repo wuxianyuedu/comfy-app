@@ -32,6 +32,7 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { Toggle } from "~/components/ui/toggle";
 import { Field } from "./SettingsPrimitives";
 import { RuntimeLogBox } from "~/components/studio/logs/RuntimeLogBox";
+import { omitKey } from "~/lib/omit-key";
 
 type LlmLocalController = Pick<
   ReadySettingsPageController,
@@ -59,11 +60,7 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
     setTaskTempEdits((prev) => ({ ...prev, [task]: raw }));
   };
   const clearTaskEdit = (task: TaskType) => {
-    setTaskTempEdits((prev) => {
-      const next = { ...prev };
-      delete next[task];
-      return next;
-    });
+    setTaskTempEdits((prev) => omitKey(prev, task));
   };
 
   return (

@@ -13,6 +13,7 @@ import { ceilDiv } from "~/lib/page-window";
 import { artifactUrl } from "~/lib/media/output-layout";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
+import { omitKey } from "~/lib/omit-key";
 import {
   isReferenceRecipe,
   referencePromptOf,
@@ -210,11 +211,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
     setResultTaskId(null);
   }, []);
   const clearSlot = useCallback((role: ReferenceRole) => {
-    setSlots((prev) => {
-      const next = { ...prev };
-      delete next[role];
-      return next;
-    });
+    setSlots((prev) => omitKey(prev, role));
   }, []);
 
   const recipe = useMemo<ReferenceRecipe | null>(() => {

@@ -440,11 +440,13 @@ function report() {
  * （`tests/app-port-vectors-timeout-classification.test.ts`）。少了这道守卫，
  * 任何 `require` 这份文件的用例都会现场跑一次四侧取证并可能 `process.exit`。 */
 if (require.main === module) {
-  main().catch((error) => {
-    console.error(`[app-port-vectors] 检查脚本异常：${error?.message}`);
-    // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
-    process.exitCode = 1;
-  });
+  main().catch(
+    /** @param {unknown} error */ (error) => {
+      console.error(`[app-port-vectors] 检查脚本异常：${error?.message}`);
+      // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+      process.exitCode = 1;
+    },
+  );
 }
 
 module.exports = { isTimeoutLike, probeCommand, decidePythonVerdict };

@@ -319,7 +319,7 @@ export function recordPid(root, name, pid) {
   const rawPids = meta.pids;
   const pids = isPidMap(rawPids) ? { ...rawPids } : {};
   if (pid === null || pid === undefined) {
-    delete pids[name];
+    Reflect.deleteProperty(pids, name);
   } else {
     pids[name] = pid;
   }

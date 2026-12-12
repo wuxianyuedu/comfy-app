@@ -151,7 +151,7 @@ function WorkflowEditorBody({
    *  而不必让每个节点各自发一次 /api 请求。
    *  manifest 在首次解析后已经在服务端缓存，因此每次打开页面只花一次廉价往返。 */
   useEffect(() => {
-    refreshCustomNodes().catch((error_) => {
+    refreshCustomNodes().catch((error_: unknown) => {
       console.warn("[we] 节点清单刷新失败", error_);
     });
   }, []);
