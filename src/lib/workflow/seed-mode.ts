@@ -33,3 +33,14 @@ export function isSeedMode(value: unknown): value is SeedMode {
 export function toComfySeedMode(mode: SeedMode): string {
   return mode === "random" ? "randomize" : mode;
 }
+
+/** ComfyUI `control_after_generate` 取值 → 前端四态（`toComfySeedMode` 的逆，
+ *  randomize 改回 random）。非四态的未知值（如空 / 别的字符串）返回 `undefined`，
+ *  调用方据此判「本次没有显式落这一格」，不臆造。运行记录要回读「实际生效的四态」
+ *  时，从下发到 seed 节点的 control_after_generate 值反解走这里（ISSUE #6602）。 */
+export function fromComfySeedMode(value: unknown): SeedMode | undefined {
+  if (value === "randomize") {
+    return "random";
+  }
+  return isSeedMode(value) ? value : undefined;
+}
