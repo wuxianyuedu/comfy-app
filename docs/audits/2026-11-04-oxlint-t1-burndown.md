@@ -1665,6 +1665,23 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 判据说「类型写了必有」而数据是外部 JSON，所以保留守卫 + 行内禁用 + 写清理由，挂账行随之从
 `no-unnecessary-condition-p2` 摘掉。三条规则的判据与文案逐字未改。
 
+**清账进度（2026-12-12，拆文件第三刀：`lib/comfyui/workflow-detail-raw-inputs.ts` 733 → 三份）**：
+同一套「按职责切 + 入口转出」的口径。切法：
+
+- `workflow-detail-raw-inputs.ts`（121 行）：`buildRawInputs` 只剩装配 —— 尺寸表一趟、
+  逐节点调 `entriesForNode`、最后调富化；公开面仍从这里出（`workflow-detail-raw.ts` 的
+  re-export 不动）。
+- `workflow-detail-raw-node-entries.ts`（358 行）：单节点的四段 —— 旧配对（兜底）、
+  顺序表配对、逐输入成条目（widget 值 / multiline / 作者名回填）、LoadImage 预览条目。
+- `workflow-detail-raw-proxy.ts`（428 行）：子图封装的 `proxyWidgets` 富化 +
+  边界 pin 作者名表 + 两条判据（`isUuidLikeClassType` / `isWrapperAliasSlot`）；
+  内联的两段（内部节点建索引、COMBO 候选那一趟）抽成模块级函数。
+
+收益：`max-depth` 在该文件的 **6 处全清**；`max-lines` 那条（733 行）消失；`no-shadow` 的
+1 处（`list.some((list) => …)`）随拆分消失。`no-unnecessary-condition` 的 13 处与
+`no-underscore-dangle` 的 9 处**随行搬到新路径**（判据与总数不变，挂账名单改路径：
+13 → 1 + 3 + 9）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
