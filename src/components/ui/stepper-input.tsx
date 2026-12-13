@@ -101,7 +101,7 @@ export function StepperInput({
         <Hint label={`增加 ${step}`}>
           <button
             aria-label={`增加 ${step}`}
-            className="text-muted-foreground hover:text-ink hover:bg-surface-2 flex h-3.5 w-5 items-center justify-center rounded-sm"
+            className="text-ink-muted hover:text-ink hover:bg-surface-2 flex h-3.5 w-5 items-center justify-center rounded-sm"
             disabled={disabled}
             onClick={() => {
               bump(1);
@@ -118,7 +118,7 @@ export function StepperInput({
         <Hint label={`减少 ${step}`}>
           <button
             aria-label={`减少 ${step}`}
-            className="text-muted-foreground hover:text-ink hover:bg-surface-2 flex h-3.5 w-5 items-center justify-center rounded-sm"
+            className="text-ink-muted hover:text-ink hover:bg-surface-2 flex h-3.5 w-5 items-center justify-center rounded-sm"
             disabled={disabled}
             onClick={() => {
               bump(-1);

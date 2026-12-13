@@ -73,10 +73,7 @@ function ContextMenuLabel({
 }) {
   return (
     <ContextMenuPrimitive.GroupLabel
-      className={cn(
-        "text-muted-foreground px-1.5 py-1 text-xs font-medium data-inset:pl-7",
-        className,
-      )}
+      className={cn("text-ink-muted px-1.5 py-1 text-xs font-medium data-inset:pl-7", className)}
       data-inset={inset}
       data-slot="context-menu-label"
       {...props}
@@ -222,7 +219,7 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span
   return (
     <span
       className={cn(
-        "text-muted-foreground group-focus/context-menu-item:text-accent-foreground ml-auto text-xs tracking-widest",
+        "text-ink-muted group-focus/context-menu-item:text-accent-foreground ml-auto text-xs tracking-widest",
         className,
       )}
       data-slot="context-menu-shortcut"

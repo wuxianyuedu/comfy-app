@@ -122,7 +122,7 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
 
   return (
     <p
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-ink-soft text-sm", className)}
       data-slot="form-item-description"
       id={formDescriptionId}
       {...props}
