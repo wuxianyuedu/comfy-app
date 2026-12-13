@@ -51,10 +51,10 @@ const ROADMAP_TEXT = [
 
 /** 跑一次 main 并收集它写到 stdout 的全文（用注入的 read，避免真读盘 / 联网）。 */
 function captureMain(
-  argv: string[],
+  argv: Array<string>,
   io: Record<string, unknown>,
 ): { code: number; stdout: string } {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
     lines.push(String(chunk));
     return true;

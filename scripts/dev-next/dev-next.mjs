@@ -108,13 +108,13 @@ export function parseGaps(text) {
   let priority = "";
   for (const line of text.split(/\r?\n/)) {
     const head = GAP_PRIORITY.exec(line);
-    if (head && head[1]) {
+    if (head?.[1]) {
       priority = head[1];
       continue;
     }
     const unchecked = GAP_UNCHECKED.exec(line);
     if (unchecked) {
-      const raw = unchecked[1] ?? "";
+      const raw = unchecked.groups?.body ?? "";
       const bold = /\*\*(?<inner>.+?)\*\*/.exec(raw);
       const title = (bold ? (bold.groups?.inner ?? raw) : raw).replaceAll(/\s+/g, " ").trim();
       items.push({ priority, title: title.slice(0, 120) });
@@ -172,11 +172,11 @@ export function parseRoadmapPhases(text) {
       .split("|")
       .slice(1, -1)
       .map((c) => c.replaceAll(/\s+/g, " ").trim());
-    const [phase, scope] = cells;
+    const [phase = "", scope = ""] = cells;
     if (!phase || /^-+$/.test(phase) || phase === "阶段") {
       continue;
     }
-    phases.push({ phase, scope: scope ?? "" });
+    phases.push({ phase, scope });
   }
   return phases;
 }
@@ -188,7 +188,8 @@ export function parseRoadmapPhases(text) {
  */
 function issueRank(priority) {
   const p = String(priority || "").toUpperCase();
-  /** @type {Record<string, number>} */
+  /** 优先级分档表：**不在表里的取值取不到**（`P0…P3` 之外都是），值域显式含 `undefined`。 */
+  /** @type {Record<string, number | undefined>} */
   const order = { P0: 0, P1: 1, P2: 2, P3: 3 };
   const rank = order[p];
   return rank === undefined ? 9 : rank;
@@ -318,10 +319,10 @@ function collectIssues(root, remote, io) {
     });
 
   const url = runGit(["remote", "get-url", remote]);
-  if (!url || !url.ok) {
+  if (!url.ok) {
     return { state: "unreadable", items: [], reason: `取不到远端「${remote}」的仓库地址` };
   }
-  const slug = parseSlug(String(url.stdout ?? ""));
+  const slug = parseSlug(url.stdout);
   if (!slug) {
     return { state: "unreadable", items: [], reason: "从远端地址解析不出仓库 slug" };
   }
@@ -336,11 +337,14 @@ function collectIssues(root, remote, io) {
     "100",
     "-v",
   ]);
-  if (!res || !res.ok) {
+  if (!res.ok) {
     return { state: "unreadable", items: [], reason: "cnb 未取到开放工单（不在 / 离线 / 无权限）" };
   }
   try {
-    return { state: "ok", items: parseOpenIssues(String(res.stdout ?? "")) };
+    /* `runGateStep` 的回执是**非空对象 + `stdout: string`**（失败落在 `ok` / `error` 上），
+     * 所以这里不再叠 `!res` 与 `?? ""` —— 那两支在类型上恒不成立，是死代码而非防御；
+     * 真解析失败由下面 `catch` 折成「unreadable」，不会静默当成「0 条」。 */
+    return { state: "ok", items: parseOpenIssues(res.stdout) };
   } catch {
     return { state: "unreadable", items: [], reason: "cnb 返回的不是可解析的 JSON" };
   }
@@ -481,6 +485,9 @@ export function main(argv = process.argv.slice(2), io = {}) {
   return 0;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+/* 判「是不是直接执行」的写法与本族其余入口逐字相同（如 `ci-token-scopes.mjs` 末尾）：
+ * 用真值判断而非 `!== undefined` —— `process.argv` 的类型是 `string[]`，后者会被
+ * `no-unnecessary-condition` 判成恒假（ISSUE #6429 复核那一跑）。 */
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }
