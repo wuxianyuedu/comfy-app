@@ -33,7 +33,6 @@ export const stock = {
   "src/lib/comfyui/executor-ws.ts": 1,
   "src/lib/comfyui/instance-port.ts": 1,
   "src/lib/comfyui/lifecycle-exit.ts": 4,
-  "src/lib/comfyui/lifecycle.ts": 1,
   "src/lib/comfyui/model-files.server.ts": 1,
   "src/lib/comfyui/object-info-disk-cache.ts": 1,
   "src/lib/comfyui/protocol-adapter.ts": 7,

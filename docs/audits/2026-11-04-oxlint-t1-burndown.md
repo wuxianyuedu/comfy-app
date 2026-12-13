@@ -1780,6 +1780,23 @@ async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要�
   （撞 no-inferrable-types）、`x == null`（撞 eqeqeq）—— 收进对象属性，或把三态先归一成
   `const deadlineMs: number | null`。
 
+**清账进度（2026-12-14，拆文件第九刀：`comfyui/lifecycle.ts` 887 → 三份 + 入口）**：
+
+- `lifecycle-types.ts`（27 行）：`ComfyUiStatus` / `EnsureResult` 两张契约（状态派生与拉起编排共用，
+  留在主文件里会成环）。
+- `lifecycle-state.ts`（215 行）：**进程内状态簿** —— globalThis 上的 `st` 单例、四个时间窗口常量、
+  状态缓存，以及「标记 / 读取 / 清除」那一族小函数（它们都是对 `st` 的一次读写）。
+- `lifecycle-status.ts`（225 行）：状态派生与探测一条链（`probeComfyUi` → `computeComfyUiStatus`
+  → `deriveAndLatch` → `getComfyUiStatus`，含 TTL 缓存与瞬时态覆盖）。
+- `lifecycle.ts`（499 行）：`stopComfyUiProcess` / `ensureComfyUiReady` / `startOnce` /
+  `openComfyUi`；公开面原样转出（`executor-ws`、`app/api/comfy/ensure` 与两份用例的导入路径不变）。
+
+挂账：`max-lines` 1 → 0；`no-unnecessary-condition` 1 → 0（外部设置文件的 `comfyuiPath ?? ""`
+留守卫 + 理由）；`no-underscore-dangle` 4 处随两个 globalThis 键搬到 `lifecycle-state.ts`（只改路径）。
+
+本刀的一处结构性注意：`LaunchHost` 是**宿主注入契约**，拆出状态簿后 `ensureComfyUiReady` 组装
+host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是同文件内的闭包变量。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

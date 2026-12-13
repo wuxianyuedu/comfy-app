@@ -31,7 +31,7 @@ export const stock = {
   "src/lib/comfyui/executor-dispatch.ts": 2,
   "src/lib/comfyui/executor-finalize.ts": 1,
   "src/lib/comfyui/lifecycle-keepalive-watch.ts": 3,
-  "src/lib/comfyui/lifecycle.ts": 4,
+  "src/lib/comfyui/lifecycle-state.ts": 4,
   "src/lib/comfyui/liveness-signal.ts": 2,
   "src/lib/comfyui/localWorkflows.ts": 2,
   "src/lib/comfyui/object-info-disk-cache.ts": 6,
