@@ -1645,6 +1645,26 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 `no-underscore-dangle` 的 2 处（`__comfyReaper_v2`）随 globalThis 键搬到 `reaper-core.ts`，
 名单跟着改路径；`no-shadow` 的 1 处随拆分消失。三条规则的**判据与文案逐字未改**。
 
+**清账进度（2026-12-12，拆文件第二刀：`server/film/orchestrator.ts` 885 → 四份 + 入口）**：
+同一套口径的第二刀。切法按**职责**（不是按行数硬砍）：入口类型 → 分镜解析 → 建片 → 单镜生成 →
+入口只留起跑/取消。
+
+- `film-types.ts`（71 行）：`FilmShotInput` / `CreateFilmInput` 两张输入契约，叶子模块零运行期 import。
+- `film-script.ts`（128 行）：「剧本 → 镜头提示词列表」——LLM 结构化解析、离线兜底（复用工坊
+  `parseIdeaToScenes`）、机位关键词拼装。顺带清掉 `no-shadow` 那 1 处（`.map((expanded) =>`
+  的回调参数遮蔽外层 `expanded`）。
+- `film-create.ts`（384 行）：两条建片入口（剧本自解析 / 统一项目镜头）+ 唯一落库点
+  `persistFilmWithShots` + 选型留痕 `selectionFor`。`CreateFilmFromProjectInput` 随入口放在这里。
+- `film-shot.ts`（163 行）：单镜生成 `generateVideoShot`（首帧决策链：机位覆盖末帧 → 跨镜尾帧 →
+  定稿图 → 本地合成；两条通道：口型 API / 工作流库图生视频）。
+- `orchestrator.ts`（204 行）：只剩 `startFilm` / `cancelFilm` 两条生命周期 + 公开面原样转出
+  （`createFilm` / `createFilmFromProject` / 三张类型 / `resumeStalledFilms`）——调用方导入路径零改动。
+
+收益：`max-lines` 那条（885 行）消失；`no-shadow` 那 1 处清掉；`typescript/no-unnecessary-condition`
+在 `orchestrator.ts` 的 1 处（`shot.characterIds ?? []`）随行搬到 `film-create.ts`，
+判据说「类型写了必有」而数据是外部 JSON，所以保留守卫 + 行内禁用 + 写清理由，挂账行随之从
+`no-unnecessary-condition-p2` 摘掉。三条规则的判据与文案逐字未改。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
