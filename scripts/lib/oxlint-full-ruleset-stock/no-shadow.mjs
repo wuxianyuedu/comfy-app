@@ -72,7 +72,6 @@ export const stock = {
   "src/server/agent/review.ts": 1,
   "src/server/api/routers/character-library.ts": 1,
   "src/server/film/compose-film.ts": 1,
-  "src/server/film/orchestrator.ts": 1,
   "tests/changed-scope.test.ts": 1,
   "tests/ci-daily-failure-issue.test.ts": 1,
   "tests/ci-ga-verdict-readout.test.ts": 5,

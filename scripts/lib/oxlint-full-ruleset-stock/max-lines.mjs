@@ -232,7 +232,6 @@ export const stock = {
   "src/server/db/schema.ts": 1,
   "src/server/film/compose-film.ts": 1,
   "src/server/film/orchestrator.test.ts": 1,
-  "src/server/film/orchestrator.ts": 1,
   "src/server/mcp/workshop-mcp.ts": 1,
   "src/server/workshop/comfyui.ts": 1,
   "src/server/workshop/orchestrator.ts": 1,

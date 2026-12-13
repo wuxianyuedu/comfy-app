@@ -1,0 +1,382 @@
+/**
+ * `film-create.ts` — 建片：两条入口（剧本自解析 / 统一项目镜头）+ 唯一落库点。
+ *
+ * 从 `orchestrator.ts` 拆出（那条文件顶到行数硬闸）。逐镜 params 的折算只有
+ * `persistFilmWithShots` 一处（两条入口共用），选型留痕只有 `selectionFor` 一处。
+ */
+
+import { TRPCError } from "@trpc/server";
+import { db } from "~/lib/db";
+import {
+  filmRepository,
+  filmShotRepository,
+  skillRepository,
+  workflowTemplateRepository,
+} from "~/lib/core/repository";
+import { logger } from "~/lib/core/logger";
+import { productionRepository } from "~/lib/core/repository-production";
+import { FILM_COMPOSE_SIZE, shotSizeFor } from "~/lib/film/film-size";
+import { toSizeSpec } from "~/lib/media/size-presets";
+import {
+  buildSelectionLog,
+  selectionCandidatesOf,
+  selectionSummary,
+  type SelectionLog,
+  type SelectionSource,
+} from "~/lib/production/selection-log";
+import { coverageOrderIssues } from "~/lib/workshop/coverage";
+import { characterListSchema } from "~/lib/workshop/types";
+import type { Shot } from "~/lib/workshop/types";
+
+import { appendFilmLog } from "./film-log";
+import { parseScriptToShots } from "./film-script";
+import type { CreateFilmInput, FilmShotInput } from "./film-types";
+import { resolveVoice, ttsParamsOf } from "./voice-track";
+
+// production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
+// 保证、读侧 draft-integrity 判（认不出就丢等于静默删数据）。
+function isShotArray(v: unknown): v is Array<Shot> {
+  return Array.isArray(v);
+}
+
+// ── create ─────────────────────────────────────────────────
+/** 落库一份成片 + 其镜头行。`createFilm`（剧本自解析）与 `createFilmFromProject`
+ *  （读统一项目 Shot[]）共用的唯一落点 —— 逐镜 params 的折算只此一处（§12.12）。 */
+async function persistFilmWithShots(args: {
+  bgmName?: string | null;
+  fps: number;
+  framesPerShot: number;
+  imageWorkflowId: string;
+  projectId?: string | null;
+  script: string;
+  shotInputs: Array<FilmShotInput>;
+  sizeSpec: unknown;
+  styleSlug?: string | null;
+  subtitleOn: boolean;
+  title: string;
+  ttsWorkflowId?: string | null;
+  type: string;
+  userId: string;
+  videoWorkflowId: string;
+  wordSubtitleOn?: boolean;
+}): Promise<string> {
+  return db.transaction(
+    async (tx) => {
+      const film = await filmRepository.create(
+        {
+          userId: args.userId,
+          projectId: args.projectId ?? null,
+          title: args.title,
+          script: args.script,
+          type: args.type,
+          styleSlug: args.styleSlug ?? null,
+          size: JSON.stringify(args.sizeSpec),
+          fps: args.fps,
+          framesPerShot: args.framesPerShot,
+          subtitleOn: args.subtitleOn,
+          wordSubtitleOn: args.wordSubtitleOn ?? false,
+          bgmName: args.bgmName ?? null,
+        },
+        tx,
+      );
+      await filmShotRepository.createMany(
+        film.id,
+        args.shotInputs.map((shot) => ({
+          order: shot.order,
+          shotId: shot.shotId ?? null,
+          heading: shot.heading ?? null,
+          prompt: shot.prompt,
+          negative: shot.negative ?? null,
+          params: {
+            frames: args.framesPerShot,
+            fps: args.fps,
+            /* 时长口按秒、帧数口按帧：两种单位都随任务落库（ISSUE #5139），
+             * 端口挑自己认的那个，监看侧算 -t / 字幕也用同一份秒值。 */
+            duration: shot.duration ?? args.framesPerShot / args.fps,
+            /* 台词随镜头落 params（ISSUE #5210）：字幕烧录与 SRT 导出都读这一份，
+             * 不再让 heading/prompt 冒充对白。 */
+            ...(shot.dialogue === undefined || shot.dialogue === ""
+              ? {}
+              : { dialogue: shot.dialogue }),
+            /* 单镜画幅用场景无关档（ISSUE #5138）：出图与视频两侧算出同一组宽高。 */
+            size: shotSizeFor(args.sizeSpec),
+            videoWorkflowId: args.videoWorkflowId,
+            imageWorkflowId: args.imageWorkflowId,
+            /* TTS 工作流 id（ISSUE #5244）：逐镜对白任务从 params 读它，不另起配置面。 */
+            ttsWorkflowId: args.ttsWorkflowId ?? "",
+            /* 选型决策日志（ISSUE #5278）：只留痕，不改变实际使用的工作流。 */
+            ...(shot.selection === undefined ? {} : { selection: shot.selection }),
+            ...(shot.firstFrame === undefined || shot.firstFrame === ""
+              ? {}
+              : { firstFrame: shot.firstFrame }),
+            ...(shot.tailFrameFrom === undefined || shot.tailFrameFrom === ""
+              ? {}
+              : { tailFrameFrom: shot.tailFrameFrom }),
+            /* 跨镜五锚（ISSUE #5304）：有锚才落库，合成前逐字核对相邻镜。 */
+            ...(shot.anchors === undefined ? {} : { anchors: shot.anchors }),
+            /* 生成选段（ISSUE #5299）：有选段才落库，合成时按第一段裁剪。 */
+            ...(shot.segments === undefined ? {} : { segments: shot.segments }),
+            /* 机位覆盖（ISSUE #5297）：来源片段与机位预设随镜头落库。 */
+            ...(shot.coverageFrom === undefined || shot.coverageFrom === ""
+              ? {}
+              : { coverageFrom: shot.coverageFrom }),
+            ...(shot.coveragePreset === undefined || shot.coveragePreset === ""
+              ? {}
+              : { coveragePreset: shot.coveragePreset }),
+            /* 逐镜配音（ISSUE #5213）：声音绑定与 TTS 载荷在建片时算一次落 params；
+             * 已有配音产物的镜头把地址一并落库，成片合成据此混入对白轨。 */
+            ...(shot.voice === undefined
+              ? {}
+              : {
+                  voice: shot.voice,
+                  ttsParams: ttsParamsOf({
+                    dialogue: shot.dialogue ?? "",
+                    voice: shot.voice,
+                  }),
+                }),
+            ...(shot.audioUrl === undefined || shot.audioUrl === ""
+              ? {}
+              : { audioPath: shot.audioUrl }),
+          },
+        })),
+        tx,
+      );
+      return film.id;
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/** 选型留痕（ISSUE #5278）：只记录用户/推荐包已选定的工作流与当时候选，不替用户改选。
+ *  工作流库读失败不让建片失败——留痕是增强，不是判据。 */
+async function selectionFor(opts: {
+  fps: number;
+  frames: number;
+  size: string;
+  source: SelectionSource;
+  userId: string;
+  workflowId: string;
+}): Promise<SelectionLog | null> {
+  if (opts.workflowId === "") {
+    return null;
+  }
+  let library: unknown;
+  try {
+    library = await workflowTemplateRepository.listByUser(opts.userId);
+  } catch {
+    library = [];
+  }
+  return buildSelectionLog({
+    candidates: selectionCandidatesOf(library),
+    cost: { frames: opts.frames, fps: opts.fps, size: opts.size },
+    source: opts.source,
+    workflowId: opts.workflowId,
+  });
+}
+
+export async function createFilm(input: CreateFilmInput) {
+  /* 成片画幅按尺寸表达存（数据库那一列是文本，存 JSON）；镜头侧存同一份尺寸表达
+   * （工作流库工作流由封装层逐端口派值，不再折算成 "WxH"）。 */
+  const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
+  const fps = input.fps ?? 16;
+  const framesPerShot = input.framesPerShot ?? 49;
+
+  let stylePrompt: string | undefined;
+  let styleNegative: string | undefined;
+  if (input.styleSlug !== undefined && input.styleSlug !== null && input.styleSlug !== "") {
+    const skill = await skillRepository.findBySlug(input.styleSlug);
+    if (skill) {
+      stylePrompt = skill.promptTemplate || undefined;
+      styleNegative = skill.negativePrompt ?? undefined;
+    }
+  }
+
+  /* 视觉圣经（ISSUE #5283）与风格锚同层汇入：风格锚给「画风」，视觉圣经给「这部剧的规矩」，
+   * 二者都不是新的提示词通道，只是 parseScriptToShots 已有的 stylePrompt/styleNegative 入参。 */
+  if (
+    input.visualBible !== undefined &&
+    input.visualBible !== null &&
+    input.visualBible.trim() !== ""
+  ) {
+    stylePrompt = [stylePrompt, input.visualBible.trim()].filter(Boolean).join(", ");
+  }
+  if (
+    input.negativeExtra !== undefined &&
+    input.negativeExtra !== null &&
+    input.negativeExtra.trim() !== ""
+  ) {
+    styleNegative = [styleNegative, input.negativeExtra.trim()].filter(Boolean).join(", ");
+  }
+
+  const shots = await parseScriptToShots(
+    input.script,
+    input.type ?? "short_video",
+    stylePrompt,
+    styleNegative,
+  );
+
+  const selection = await selectionFor({
+    fps,
+    frames: framesPerShot,
+    size: JSON.stringify(sizeSpec),
+    source: input.workflowSource ?? "user",
+    userId: input.userId,
+    workflowId: input.videoWorkflowId ?? "",
+  });
+
+  const filmId = await persistFilmWithShots({
+    userId: input.userId,
+    title: input.title,
+    script: input.script,
+    type: input.type ?? "short_video",
+    styleSlug: input.styleSlug ?? null,
+    sizeSpec,
+    fps,
+    framesPerShot,
+    subtitleOn: input.subtitleOn ?? true,
+    bgmName: input.bgmName ?? null,
+    videoWorkflowId: input.videoWorkflowId ?? "",
+    imageWorkflowId: input.imageWorkflowId ?? "",
+    ttsWorkflowId: input.ttsWorkflowId ?? null,
+    wordSubtitleOn: input.wordSubtitleOn,
+    shotInputs: shots.map((shot) => ({ ...shot, selection: selection ?? undefined })),
+  });
+
+  await appendFilmLog(filmId, "success", `已生成分镜，共 ${shots.length} 个镜头`);
+  if (selection !== null) {
+    await appendFilmLog(filmId, "info", selectionSummary(selection));
+  }
+  return { id: filmId, shots: shots.length };
+}
+
+export type CreateFilmFromProjectInput = {
+  bgmName?: string | null;
+  fps?: number;
+  framesPerShot?: number;
+  /** 文生视频镜头合成首帧用的图类工作流 id。 */
+  imageWorkflowId?: string | null;
+  /** 统一项目 id（proj_*）；镜头取自该项目的 production.shots。 */
+  projectId: string;
+  /** 只生成指定镜头（逐镜 retake）：缺省 = 全部镜头。 */
+  shotIds?: Array<string>;
+  size?: unknown;
+  subtitleOn?: boolean;
+  title?: string;
+  /** 逐镜对白用的 T2S 工作流 id（ISSUE #5244）。 */
+  ttsWorkflowId?: string | null;
+  type?: string;
+  userId: string;
+  /** 逐镜生成用的工作流库视频工作流 id（本地链路唯一来源）。 */
+  videoWorkflowId?: string | null;
+  /** 词级字幕开关（ISSUE #5277）。 */
+  wordSubtitleOn?: boolean;
+  /** 选型来源（ISSUE #5278）。 */
+  workflowSource?: SelectionSource;
+};
+
+/** 从统一项目的 `production.shots` 直接建片（Phase 5 接入，设计 §6.3）：
+ *  工坊已产出的镜头不再走「自建剧本 → LLM 平行分镜」，而是逐条映射为成片镜头。
+ *  镜头的 prompt / negative 已是工坊定稿（含风格），这里不二次加工；顺序按镜号 index。 */
+export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
+  const row = await productionRepository.getForUser(input.userId, input.projectId);
+  const rawShots = row && isShotArray(row.shots) ? row.shots : [];
+  const only = input.shotIds;
+  const shots = [...rawShots]
+    .filter((shot) => only === undefined || only.includes(shot.id))
+    .sort((a, b) => a.index - b.index);
+  if (!shots.length) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "该项目还没有镜头，请先在工坊产出镜头再成片",
+    });
+  }
+
+  const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
+  const fps = input.fps ?? 16;
+  const framesPerShot = input.framesPerShot ?? 49;
+
+  /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，
+   * 用**读侧** schema 收一遍再喂归一器（保留持久化的提示词；写侧 schema 会把
+   * 提示词强制清空，ISSUE #5536）；脏数据当没有绑定，不打断建片。 */
+  const parsedCharacters = characterListSchema.safeParse(row?.characters);
+  const characters = parsedCharacters.success ? parsedCharacters.data : [];
+
+  const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => ({
+    order: i,
+    shotId: shot.id,
+    anchors: shot.anchors ?? undefined,
+    heading: shot.sceneHeading || undefined,
+    dialogue: shot.dialogue ?? undefined,
+    prompt: shot.prompt,
+    negative: shot.negativePrompt || undefined,
+    /* 工坊阶段④定稿的镜头图直接接到阶段⑤的首帧输入（ISSUE #5141）。 */
+    firstFrame: shot.imageUrl ?? undefined,
+    /* 跨镜接力：上一镜已有片段才带来源，生成时抽尾帧覆盖首帧（ISSUE #5212）。 */
+    tailFrameFrom: (() => {
+      const from = shot.continuityFromShotId;
+      if (typeof from !== "string" || from === "") {
+        return undefined;
+      }
+      const prev = rawShots.find((candidate) => candidate.id === from);
+      return typeof prev?.clipUrl === "string" && prev.clipUrl !== "" ? prev.clipUrl : undefined;
+    })(),
+    /* 覆盖机位（#5297）：引用同一条已成立的基础动作，换机位重拍；
+     * 有覆盖来源时优先于普通尾帧接力，两者不叠加。 */
+    coverageFrom: (() => {
+      const from = shot.coverageFromShotId;
+      if (typeof from !== "string" || from === "") {
+        return undefined;
+      }
+      const prev = rawShots.find((candidate) => candidate.id === from);
+      return typeof prev?.clipUrl === "string" && prev.clipUrl !== "" ? prev.clipUrl : undefined;
+    })(),
+    coveragePreset: shot.coveragePreset ?? undefined,
+    segments: shot.segments ?? undefined,
+    /* 声音归属：镜头覆写 > 出场角色绑定 > 空绑定（ISSUE #5213）。 */
+    /* production.shots 是外部 JSON：类型写了必有，历史行可能缺这个键；
+     * `?? []` 是读侧的防御，不是冗余。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 见上（外部 JSON 的读侧防御）
+    voice: resolveVoice(characters, shot.characterIds ?? [], shot.voice),
+    audioUrl: shot.audioUrl ?? undefined,
+    duration: shot.duration,
+  }));
+
+  /* 覆盖顺序（ISSUE #5297）：基础动作必须先于覆盖镜；顺序不对只记 warn，
+   * 让用户能看见「先生成基础动作再补机位」的口径，不阻断建片。 */
+  for (const issue of coverageOrderIssues(shots)) {
+    logger.warn(`[film] ${issue}`);
+  }
+
+  const selection = await selectionFor({
+    fps,
+    frames: framesPerShot,
+    size: JSON.stringify(sizeSpec),
+    source: input.workflowSource ?? "user",
+    userId: input.userId,
+    workflowId: input.videoWorkflowId ?? "",
+  });
+
+  const filmId = await persistFilmWithShots({
+    userId: input.userId,
+    projectId: input.projectId,
+    title: input.title ?? row?.title ?? "未命名成片",
+    script: row?.scriptMarkdown ?? "",
+    type: input.type ?? row?.type ?? "short_video",
+    sizeSpec,
+    fps,
+    framesPerShot,
+    subtitleOn: input.subtitleOn ?? true,
+    bgmName: input.bgmName ?? null,
+    videoWorkflowId: input.videoWorkflowId ?? "",
+    imageWorkflowId: input.imageWorkflowId ?? "",
+    ttsWorkflowId: input.ttsWorkflowId ?? null,
+    wordSubtitleOn: input.wordSubtitleOn,
+    shotInputs: shotInputs.map((shot) => ({ ...shot, selection: selection ?? undefined })),
+  });
+
+  await appendFilmLog(filmId, "success", `从项目镜头建片，共 ${shotInputs.length} 个镜头`);
+  if (selection !== null) {
+    await appendFilmLog(filmId, "info", selectionSummary(selection));
+  }
+  return { id: filmId, shots: shotInputs.length };
+}
