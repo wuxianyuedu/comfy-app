@@ -1715,6 +1715,27 @@ async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要�
 经 `aborted()` 读一次）。后者一次清 9 处是本轮单笔最大：原来那 9 处挂在这份文件上，搬进新文件就
 不再享有逐字路径豁免，于是顺带修完。
 
+**清账进度（2026-12-13，拆文件第六刀：`app/api/custom-nodes/route.ts` 780 → 三份 + 入口）**：
+
+- `custom-nodes-paths.ts`（71 行）：两条扫描根的推导（ComfyUI 安装根 → `custom_nodes` /
+  `workflows`，`.env` 变量只是兼容覆盖）、路径归一化键、`绝对路径 → 摘要包` 映射、报告文件路径。
+- `custom-nodes-discover.ts`（288 行）：子包发现的两条通道（一次性 / 流式）+ 共用短缓存。
+- `custom-nodes-stream-parse.ts`（220 行）：流式解析响应（NDJSON + 看门狗整树回收）。
+- `route.ts`（234 行）：只剩 `GET` / `buildGetResponse` / `POST` 的编排。
+
+收益：`max-lines`、`no-non-null-assertion`、`no-shadow`、`promise-function-async` 四条在
+`route.ts` 的挂账**全部变成死条目**（随拆分消失），逐条删除；`no-unnecessary-condition` 3 → 1
+（剩下的那处是 `buildGetResponse` 里的缓存判定，仍在挂账名单上）。
+
+另有两处必须在落位时一次改完的判据交互：
+
+- **局部 `let` 的字面量收窄**：`let resolved = false` 在 `spawn` 的 error / close 两个回调里
+  跨闭包读写，TS 仍把它一路收窄成字面量 `false`，`no-unnecessary-condition` 于是把守卫读成
+  恒真；加 `: boolean` 又会撞 `no-inferrable-types`。收进一个对象（`{ resolved: false }` /
+  `{ handedOff: false }` / `{ closed: false }`）两头都不触发，语义一字不变。
+- **同函数体里重复判同一个标志**：`if (handedOff || closed) return;` 之后再 `if (closed)`，
+  后者是真冗余（同步段内不会再被置真），直接把那一句删掉而不是留一个假的「防御」。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

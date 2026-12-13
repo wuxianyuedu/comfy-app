@@ -32,7 +32,6 @@ export const stock = {
   "src/app/api/activity/route.test.ts": 1,
   "src/app/api/custom-nodes/python-child.ts": 1,
   "src/app/api/custom-nodes/route.test.ts": 1,
-  "src/app/api/custom-nodes/route.ts": 1,
   "src/app/api/feedback/export/route.test.ts": 1,
   "src/app/api/feedback/publish/route.test.ts": 1,
   "src/app/api/generated/[...path]/route.test.ts": 1,
