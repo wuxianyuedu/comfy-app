@@ -377,7 +377,6 @@ export const stock = {
   "src/components/ui/sidebar-auto-collapse.test.tsx": 2,
   "src/components/ui/use-drop-zone.ts": 1,
   "src/components/ui/video-viewer.test.tsx": 4,
-  "src/components/workshop/CharacterDesigner.tsx": 3,
   "src/components/workshop/CharacterPortraitStudio.tsx": 1,
   "src/components/workshop/LLMContext.tsx": 6,
   "src/components/workshop/LLMSettingsChips.test.tsx": 1,

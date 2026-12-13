@@ -130,7 +130,6 @@ export const stock = {
   "src/components/studio/workflow-utils.ts": 1,
   "src/components/ui/json-viewer.tsx": 1,
   "src/components/ui/sidebar.tsx": 1,
-  "src/components/workshop/CharacterDesigner.tsx": 1,
   "src/components/workshop/ModelAdaptersView.tsx": 1,
   "src/components/workshop/ModelTestResultPanel.tsx": 1,
   "src/components/workshop/ModelTestTree.test.tsx": 1,

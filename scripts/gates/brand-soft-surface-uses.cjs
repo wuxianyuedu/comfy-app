@@ -120,7 +120,7 @@ const MARK_FILES = new Map(
     "src/components/workshop/ExtractToolbar.tsx": "日志级别徽标",
     "src/components/workshop/IndexDot.tsx": "序号圆（等宽高短索引）",
     "src/components/workshop/ModelTestView.tsx": "空态图标托底",
-    "src/components/workshop/CharacterDesigner.tsx": "AI 润色按钮的选中态底",
+    "src/components/workshop/CharacterCardEditor.tsx": "AI 润色按钮的选中态底",
   }),
 );
 
