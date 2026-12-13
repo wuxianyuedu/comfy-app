@@ -191,8 +191,10 @@ export const OIDC_PROBE = {
  * 这一跑的令牌是不是**恒**读不到构建列表（ISSUE #6606）。
  *
  * PR 事件注入的那枚 `CNB_TOKEN` 没有 `repo-cnb-history:r`（#3491：平台原话
- * `Missing required scopes: repo-cnb-history:r`），而 #3446 实测**这一档在 PR 事件上
- * 没有开关可改** —— 于是「去问构建列表」在 PR 档上不是一次失败的重试，是一次注定 403
+ * `Missing required scopes: repo-cnb-history:r`），而**本模块在 PR 上那次实测**（#2551 的读数表：
+ * 抬头写明 `事件=pull_request`，`repo-cnb-history` 那一行「未获授权 · 平台点名缺 repo-cnb-history:r」）
+ * 确认**这一档在 PR 事件上
+ * 没有开关可改**（官方 `build-in-env.md` §CNB_TOKEN：权限按事件可信度分档）—— 于是「去问构建列表」在 PR 档上不是一次失败的重试，是一次注定 403
  * 的请求。回读格此前每跑为此发最多六个（取证翻页 + 一次「是不是 403」的再探 +
  * 归属环 3 + 归属翻页），还念两行同义日志，把写死在文档里的事实当新发现报。
  *

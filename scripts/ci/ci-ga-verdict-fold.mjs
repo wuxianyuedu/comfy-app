@@ -68,7 +68,7 @@ export function onlyOthersRun(status) {
  * 现场（ISSUE #6452 · PR #6432 · `cnb-npn-1k9f2un8h`）：`#6437` 之后这一格 2.1s 就
  * 退 2 —— 三环全 403，`unverifiedStatus()` 把它折成「认不出归属」并走提前收工那一支，
  * 70m 预算根本没机会用上，日志还把下一动作指到「补读权 `repo-cnb-history:r`」，
- * 而那枚读权在 PR 事件上**没有开关可改**（#3491 / #3446）。
+ * 而那枚读权在 PR 事件上**没有开关可改**（#3491 / #2551）。
  *
  * @param {{denied?: boolean}} status 本族读数
  * @returns {boolean} true ⇒ 归属链是被读权挡住的
