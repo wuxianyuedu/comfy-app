@@ -1,0 +1,22 @@
+## Changed
+
+- **拆文件第八刀：`comfyui/lifecycle-launch.ts` 894 → 四份 + 入口**。
+  - `lifecycle-launch-types.ts`（83 行）：`EnsureResult` / `LaunchHost` / `EnsureCtx` 三张契约
+    - 两个保活节拍常量（三方共用的契约叶子，避免 `launch ⇄ keepalive-*` 导入环）。
+  - `lifecycle-launch-cpu.ts`（97 行）：CPU 档位的两件施加。
+  - `lifecycle-keepalive-launch.ts`（294 行）：保活模式拉起。
+  - `lifecycle-keepalive-watch.ts`（121 行）：保活退出监督器（globalThis 单例）。
+  - `lifecycle-launch.ts`（364 行）：`runEnsureLaunch` / `waitForExistingInstanceReady` /
+    `launchBoundMode` / `probeChildReady`，公开面原样转出。
+
+## Fixed
+
+- `no-unnecessary-condition` **5 处归零**：三态超时先归一成 `const deadlineMs: number | null`；
+  跨闭包的 `portConflict` 收进对象（`let x = false` 会被 TS 收窄成恒假）；
+  外部设置文件的 `comfyuiPort / comfyuiExtraArgs` 两处 `??` 留守卫 + 理由。
+- `max-lines` 1 条随拆分消失；`no-underscore-dangle` 3 处随 globalThis 键改路径
+  （`lifecycle-launch.ts` → `lifecycle-keepalive-watch.ts`）。
+- **`ui-primitives` P42**：新拆出的两份里手拼的错误文案前缀改用 `errorText(...)`
+  （唯一出口，判据按「文件里用了出口」自动合规）。
+- `if (childPid === undefined || childPid === null)` 保留双判：类型只写了 `undefined`，
+  运行期 spawn 失败会给 `null`。

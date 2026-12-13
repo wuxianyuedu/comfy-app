@@ -159,7 +159,6 @@ export const stock = {
   "src/lib/comfyui/executor-dispatch.test.ts": 1,
   "src/lib/comfyui/executor-finalize.ts": 1,
   "src/lib/comfyui/lifecycle-derive.test.ts": 1,
-  "src/lib/comfyui/lifecycle-launch.ts": 1,
   "src/lib/comfyui/lifecycle.test.ts": 1,
   "src/lib/comfyui/lifecycle.ts": 1,
   "src/lib/comfyui/raw-overrides.ts": 1,
