@@ -9920,7 +9920,9 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 按本跑 sha 定向枚举 / `--event` 翻页）**共用** `get-build-logs` 与同一枚
 `repo-cnb-history:r`。所以判「下一动作」时有两句话不许再说：
 
-- **「补读权」** —— 那枚读权在 PR 事件上**没有开关可改**（#3446），印成下一动作 = 把人指向
+- **「补读权」** —— `repo-cnb-history:r` 是 **CNB 侧**的令牌 scope（说的是 CNB 给 PR 事件那次构建注入的
+  `CNB_TOKEN`，与 GA 无关；GA 只是结论的另一侧），而那枚读权在 PR 事件上**没有开关可改**
+  （#2551 §13.10.16 的实测表 + 官方 `build-in-env.md` §CNB_TOKEN「权限按事件可信度分档」），印成下一动作 = 把人指向
   一条走不通的路；
 - **「派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`）」** —— 它**早就在送**
   （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`）、回读侧按它枚举**也早在跑**（三环之三，
@@ -10498,7 +10500,9 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 （`--sn` 定向查 / `--event` 翻页 / `--sha` 定向枚举）**全部 403**，归属表恒为空。此时
 `unverifiedStatus()` 把「本笔已终态 + 归属链问过没答」折成 `NO_FACT` 并走**提前收工**
 那一支：现场最短 **2.1s** 就退 2，70m 预算根本没机会用上，日志还把下一动作指到
-「补读权 `repo-cnb-history:r`」—— 而那枚读权在 PR 事件上**没有开关可改**（#3446）。
+「补读权 `repo-cnb-history:r`」—— 而那枚读权是 **CNB 侧** PR 事件注入令牌（`CNB_TOKEN`）的事，与 GA 无关，
+且在 PR 事件上**没有开关可改**（#2551 §13.10.16 实测表：`repo-cnb-history` 一行「未获授权 · 平台点名缺
+`repo-cnb-history:r`」；官方 `build-in-env.md` §CNB_TOKEN 写明权限按事件可信度分档）。
 
 三处同批落地：
 

@@ -118,7 +118,7 @@ export function notOursLines(status, mergeSha) {
  *
  * **「下一动作」那半句改过一版**（ISSUE #6538）：原先这里写「要补的是**读权**」，
  * 与 {@link ownersDeniedLines} 同批改掉的正是这一句 —— 那一枚读权在 PR 事件上
- * **没有开关可改**（#3446），印成下一动作只把人指向一条走不通的路。
+ * **没有开关可改**（#2551），印成下一动作只把人指向一条走不通的路。
  *
  * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
@@ -136,7 +136,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
     "  按本跑 sha 定向枚举（`--sha <预合并 sha>`）与翻页 `--event api_trigger_ga_verdict`",
     "  三环共用 `repo-cnb-history:r` 那一枚读权。",
     /* ⚠️ 这两句是一次**指错方向**的读数修掉的（ISSUE #6538）：
-     *   · 「补读权」—— 该枚读权在 PR 事件上**没有开关可改**（`#3446`），把它印成下一动作
+     *   · 「补读权」—— 该枚读权在 PR 事件上**没有开关可改**（`#2551`），把它印成下一动作
      *     等于把人指向一条走不通的路。`ownersDeniedLines()` 同批早就改掉了这半句，这一档
      *     漏了，于是同一格日志里两处对「下一动作」各说各话。
      *   · 「派发侧把预合并 sha 送进 `env`」—— `GA_CALLBACK_SHA` 早就在送了
@@ -144,7 +144,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
      *     （`ci-ga-verdict-status.mjs` 的 `readCallbackOwners` 环 3）。那枚 sha 解决的是「问什么」，
      *     **不解决「问得出去」**——枚举那一问与另两环是同一枚读权、同一个 403。 */
     "[ga-readout] 所以「补读权」与「把 `GA_CALLBACK_SHA` 送进来」都**不是**下一动作：前者在",
-    "  PR 事件上没有开关（#3446），后者早已在送、而它换不来读权。走得通的只剩回调 build",
+    "  PR 事件上没有开关（#2551），后者早已在送、而它换不来读权。走得通的只剩回调 build",
     "  自己的日志（`get-build-stage`，走 `repo-cnb-trigger:r`）—— 那条路的读数见下一行。",
     ...identityMarkLines(why.identity, why.identityText ?? ""),
   ];
@@ -192,7 +192,9 @@ export function identityNotRecognizedLines(mark = "") {
  *
  * 与 {@link unverifiedLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一动作
  * 完全不同**：那一档要的是「补读权」，而 PR 事件那枚令牌（`#3491`）上
- * `repo-cnb-history:r` **没有开关可改**（`#3446` 的现场原话，`.cnb.yml` 里也记过
+ * `repo-cnb-history:r` **没有开关可改**（`#2551` 的实测表：PR 事件那枚 `CNB_TOKEN` 上
+ * `repo-cnb-history` 一行是「未获授权 · 平台点名缺 repo-cnb-history:r」；官方
+ * `build-in-env.md` §CNB_TOKEN 写明权限按事件可信度分档，`.cnb.yml` 里也记过
  * 同一件事）—— 把它印成「下一动作」等于把人指向一条走不通的路。可走的那两条是：
  *
  *   · 回读侧认**回调自报的身份**（它自己日志里那句 `callback sha=… pr=…`，
@@ -215,7 +217,7 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链那条列表路读不出来：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
-    "  而这一枚在 PR 事件上**没有开关可改**（#3446）—— 所以「补读权」不是下一动作；",
+    "  而这一枚在 PR 事件上**没有开关可改**（#2551）—— 所以「补读权」不是下一动作；",
     "  #6606 起 PR 档**一次都不发**这类查询（注定 403 的请求不该每跑重发六次再念两行同义日志）。",
     /* 构建号已经在手上就念出来（ISSUE #6477 复核第二跑）：下面那几条可走的路都要先
      * 认出回调 build 是哪一笔、再读它的日志 —— 而那串号本格早就读到了。 */

@@ -29,7 +29,7 @@ import { field, pipelineIdOf, snOfTargetUrl, STATUS_PREFIX } from "./ci-ga-verdi
 import { belongsToOtherRun, ownerOf } from "./ci-ga-verdict-owner.mjs";
 import { callbackBuildDenied, callbackSnOf, readOneCallbackBuild } from "./ci-ga-verdict-probe.mjs";
 /* 「这一跑的令牌恒读不到构建列表」的判据住在范围件里（ISSUE #6606）：PR 事件注入的
- * `CNB_TOKEN` 没有 `repo-cnb-history:r`（#3491）且没有开关（#3446）⇒ 列表查询不必发出去。 */
+ * `CNB_TOKEN` 没有 `repo-cnb-history:r`（#3491）且没有开关（#2551）⇒ 列表查询不必发出去。 */
 import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /* 三份原样再导出，让既有 import（用例、`ci-ga-verdict-readout.mjs` 的转出口）逐字
@@ -64,7 +64,7 @@ export {
  * 用来回答一个只有平台答得出来的问题：**这一眼是三环都问过、平台给了空表，还是
  * 三环全被 403 挡在门外**。两档在旧读法（`unanswered` 非空）上长得一模一样，而
  * 下一步完全不同：前者「问过没答」，后者这条路**走不通**（PR 档令牌没有
- * `repo-cnb-history:r`，#3491；这枚读权在 PR 事件上也没有开关可改，#3446）。
+ * `repo-cnb-history:r`，#3491；这枚读权在 PR 事件上也没有开关可改，#2551）。
  *
  * 前者的旧处置是「认不出归属 ⇒ 一眼收工退 2」—— 换成后者就是**拿读权的缺席替 GA
  * 抢答**（#6372 第四跑同一个错、只是从「pending 抢答」换成了「403 抢答」）。
@@ -713,7 +713,7 @@ export function readCallbackOwners({
     return owners;
   };
   /* 环 3 与环 2/4 是**列表**查询（`build get-build-logs` 不带 `--sn`），而 PR 事件注入的
-   * 那枚令牌恒无 `repo-cnb-history:r`（#3491）且这一档没有开关（#3446）⇒ 一次都不发
+   * 那枚令牌恒无 `repo-cnb-history:r`（#3491）且这一档没有开关（#2551）⇒ 一次都不发
    * （ISSUE #6606：此前每跑最多六个注定 403 的请求 + 两行同义日志）。落进与「被 403 挡回来」
    * **完全相同**的输出面 —— `denied` 置位（「这条路走不通」≠「问过没答」，回读格据此不许提前
    * 收工）、stillWanted 逐个记「问过没答」，判决一个字不改。执行者不在场仍单独分开
@@ -731,7 +731,7 @@ export function readCallbackOwners({
       log(
         absent
           ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
-          : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
+          : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #2551）" +
               "⇒ 本跑一次构建列表查询都不发，归属走构建记录与标题那两路（照旧入账，不改判决）",
       );
     }

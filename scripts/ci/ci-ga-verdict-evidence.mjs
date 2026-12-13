@@ -48,7 +48,7 @@ import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { cnbRecords } from "../platform/cnb-fields.mjs";
 import { probeExecutorAbsent } from "./ci-ga-verdict-executor.mjs";
 /* 「这一跑的令牌恒读不到构建列表」的判据（ISSUE #6606）：PR 事件注入的 `CNB_TOKEN` 没有
- * `repo-cnb-history:r`（#3491）且这一档没有开关（#3446）⇒ 取证那一族列表查询不必发出去。 */
+ * `repo-cnb-history:r`（#3491）且这一档没有开关（#2551）⇒ 取证那一族列表查询不必发出去。 */
 import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /* 判据住在 `ci-ga-verdict-executor.mjs`（本族三处共用一份，§12.18）；这里原样再导出，
@@ -151,7 +151,7 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
     note,
     ...(absent ? { absent: true } : {}),
   });
-  /* PR 档恒无 `repo-cnb-history:r`（#3491 / #3446）⇒ 这一族列表查询一次都不发（ISSUE #6606）。
+  /* PR 档恒无 `repo-cnb-history:r`（#3491 / #2551）⇒ 这一族列表查询一次都不发（ISSUE #6606）。
    * 此前这里每跑发两跳：`collectCandidateSns` 的候选翻页 + `readListDenied()` 那一记
    * 「是不是被读权挡回来」的再探。后者存在的唯一理由（#6477）是把「被读权挡回来」与
    * 「平台没答 / 应答坏掉」分开 —— 而在 PR 档这个分野由**事件形状**直接给定，不必再花一次
@@ -165,7 +165,7 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
       );
     }
     return unknown(
-      "这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #3446）" +
+      "这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #2551）" +
         "⇒ 本跑不发构建列表查询，无法判断派发发生没发生",
     );
   }
@@ -237,7 +237,7 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
  *
  * 与 {@link probeExecutorAbsent} 同一个位置、互补的一档：那一枚分的是「执行者不在场」，
  * 这一枚分的是「执行者在、但读权不在」—— 前者要装工具，后者要换证据（或补那枚在 PR
- * 事件上没有开关的读权，`#3446`）。两者在三态读数里都是 `unknown`、退码一个字不改。
+ * 事件上没有开关的读权，`#2551`）。两者在三态读数里都是 `unknown`、退码一个字不改。
  *
  * 判据是**一份应答**里有没有 403 形状，和 `ci-ga-verdict-status.mjs` 的 `isDenied()`
  * 同一口径（那天那一条只服务归属链，本模块此前只探了 ENOENT 那一半）。
