@@ -229,7 +229,6 @@ export const stock = {
   "src/server/api/routers/workflow-mutations.ts": 1,
   "src/server/api/routers/workflow.test.ts": 1,
   "src/server/db/schema.ts": 1,
-  "src/server/film/compose-film.ts": 1,
   "src/server/film/orchestrator.test.ts": 1,
   "src/server/mcp/workshop-mcp.ts": 1,
   "src/server/workshop/comfyui.ts": 1,

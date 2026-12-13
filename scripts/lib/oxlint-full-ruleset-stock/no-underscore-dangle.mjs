@@ -58,7 +58,7 @@ export const stock = {
   "src/server/api/trpc.ts": 3,
   "src/server/codefilm/three-page-script.ts": 5,
   "src/server/db.ts": 2,
-  "src/server/film/compose-film.ts": 2,
+  "src/server/film/compose-ffmpeg.ts": 2,
   "src/server/lib/audit.test.ts": 4,
   "src/server/workshop/db.ts": 4,
   "src/server/workshop/orchestrator.ts": 2,

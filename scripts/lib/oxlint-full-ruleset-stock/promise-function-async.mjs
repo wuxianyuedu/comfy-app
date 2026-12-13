@@ -81,7 +81,7 @@ export const stock = {
   "src/server/agent/run-engine.ts": 1,
   "src/server/db.ts": 1,
   "src/server/feedback/cnb-cli.ts": 1,
-  "src/server/film/compose-film.ts": 1,
+  "src/server/film/compose-ffmpeg.ts": 1,
   "src/server/film/tail-frame.ts": 1,
   "src/server/workshop/comfyui.ts": 1,
   "src/server/workshop/orchestrator.ts": 14,
