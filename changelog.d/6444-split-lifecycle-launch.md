@@ -20,3 +20,9 @@
   （唯一出口，判据按「文件里用了出口」自动合规）。
 - `if (childPid === undefined || childPid === null)` 保留双判：类型只写了 `undefined`，
   运行期 spawn 失败会给 `null`。
+
+## Notes
+
+- `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS` 补登
+  `src/lib/comfyui/lifecycle-keepalive-launch.ts`：它顶层 `node:fs` / `node:path`，与入口
+  `lifecycle-launch.ts` 同族（§18.4 第三类），拆出来不换声明形态。
