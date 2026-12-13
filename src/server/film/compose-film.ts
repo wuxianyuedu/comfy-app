@@ -195,33 +195,13 @@ export async function isFFmpegAvailable(): Promise<boolean> {
   return _ffmpegOk;
 }
 
-/** stderr 的**尾部**收集器（#4228）：异常 ffmpeg（坏片循环告警）可以输出 GB 级
- *  stderr，字符串无界增长会顶到 OOM。**保留尾部**——ffmpeg 的结论在最后几行，
- *  progress 刷屏在前。分片淘汰（shift 最旧）而不是每次 slice(-N)，摊销后近似
- *  O(n)。独立成纯助手：上限语义可单测（runFFmpeg 本体要 spawn 真进程）。
- *  上限 256K 与 cnb-cli.ts 同档。 */
-export function createStderrTailSink(maxChars = 256 * 1024): {
-  sink: (chunk: Buffer) => void;
-  text: () => string;
-} {
-  const parts: Array<string> = [];
-  let total = 0;
-  return {
-    sink: (chunk: Buffer) => {
-      const text = chunk.toString();
-      parts.push(text);
-      total += text.length;
-      while (total > maxChars) {
-        const dropped = parts.shift();
-        if (dropped === undefined) {
-          break;
-        }
-        total -= dropped.length;
-      }
-    },
-    text: () => parts.join(""),
-  };
-}
+/** stderr 的尾部收集器（#4228）：实现已下沉到纯叶子 `~/lib/process/stderr-tail`，
+ *  因为 `server/codefilm/render-*` 也要用它，而那些执行器需要能在纯 Node（冒烟脚本）
+ *  下 import——本模块会拖进仓储与 `~/env`。这里先 import 再转出：`export … from` 只导出、
+ *  **不在本模块建立本地绑定**，而下面的 `runFFmpeg` 要直接用它。 */
+import { createStderrTailSink } from "~/lib/process/stderr-tail";
+
+export { createStderrTailSink };
 
 function runFFmpeg(
   args: Array<string>,

@@ -4,6 +4,12 @@
  * 一路走到占 GPU 的生成任务。这是 ONE SWEEP「checked before rendering」范式在本项目
  * 的第一形态 —— P0 只做数据层可判的几条，几何层（穿模 / 脚滑 / 抖动）留到 P3。 */
 import { findBuiltinAction } from "./action-library";
+import {
+  builtinPresetIds,
+  findProceduralAction,
+  findSetPreset,
+  proceduralActionIdSet,
+} from "./builtins";
 import type { CodeFilmContract } from "./contract-schema";
 import { checkGeometry } from "./geometry-qa";
 import { expandKeyframesInOrder, keyframesForActor } from "./keyframe-expander";
@@ -21,11 +27,146 @@ export function checkContract(contract: CodeFilmContract): QaReport {
     ...checkBeatOrder(contract),
     ...checkActionRefs(contract),
     ...checkCrossShotContinuity(contract),
+    ...checkRenderSpec(contract),
     /* 几何 QA 只在代码渲染路径跑（P3）：comfy 路径不消费 layout.bounds，
      * 对它启用会把「构图重叠」误判成穿模，属行为回归。 */
     ...(contract.renderBackend === "code" ? checkGeometry(contract) : []),
   ];
   return { ok: issues.length === 0, issues };
+}
+
+/** 程序化渲染规格（v2）：只在合同带 `render` 块时校验；省略整块 = 旧合同，一条不判。 */
+function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
+  const render = contract.render;
+  if (render === undefined) {
+    return [];
+  }
+  const issues: Array<QaIssue> = [];
+  const presetIds = builtinPresetIds();
+
+  /* 配色与天穹：引用 id 必须可解析，内联与引用不许同时给（同一个决定只许一处出口）。 */
+  if (render.palette !== undefined && render.paletteRef !== undefined) {
+    issues.push({
+      path: "render.paletteRef",
+      message: "配色既给了内联 palette 又给了 paletteRef，二选一",
+    });
+  } else if (
+    render.palette === undefined &&
+    render.paletteRef !== undefined &&
+    !presetIds.palettes.has(render.paletteRef)
+  ) {
+    issues.push({
+      path: "render.paletteRef",
+      message: `未知配色预设 ${render.paletteRef}（内置：${[...presetIds.palettes].join(", ")}）`,
+    });
+  } else if (render.palette === undefined && render.paletteRef === undefined) {
+    issues.push({
+      path: "render.paletteRef",
+      message: "程序化渲染必须给配色：paletteRef 或内联 palette",
+    });
+  }
+  if (render.sky !== undefined && render.skyRef !== undefined) {
+    issues.push({ path: "render.skyRef", message: "天穹既给了内联 sky 又给了 skyRef，二选一" });
+  } else if (
+    render.sky === undefined &&
+    render.skyRef !== undefined &&
+    !presetIds.skies.has(render.skyRef)
+  ) {
+    issues.push({
+      path: "render.skyRef",
+      message: `未知天穹预设 ${render.skyRef}（内置：${[...presetIds.skies].join(", ")}）`,
+    });
+  }
+
+  for (const [i, ref] of render.setPresetRefs.entries()) {
+    if (!presetIds.sets.has(ref)) {
+      issues.push({
+        path: `render.setPresetRefs[${i}]`,
+        message: `未知场景预设 ${ref}（内置：${[...presetIds.sets].join(", ")}）`,
+      });
+    }
+  }
+
+  /* 场景件与道具的 id 必须唯一：渲染端按 id 查找，重名等于悄悄丢一个。 */
+  const setIds = new Set<string>();
+  for (const [i, piece] of contract.sets.entries()) {
+    if (setIds.has(piece.id)) {
+      issues.push({ path: `sets[${i}].id`, message: `场景件 id 重复：${piece.id}` });
+    }
+    setIds.add(piece.id);
+  }
+  const propIds = new Set<string>();
+  for (const [i, prop] of contract.props.entries()) {
+    if (propIds.has(prop.id)) {
+      issues.push({ path: `props[${i}].id`, message: `道具 id 重复：${prop.id}` });
+    }
+    propIds.add(prop.id);
+  }
+
+  /* 渲染后端为 blender 时：每镜都要机位；动作主体必须是道具；参数只许覆盖内置键。 */
+  const blender = render.backend === "blender";
+  const proceduralIds = proceduralActionIdSet();
+  for (const [si, shot] of contract.shots.entries()) {
+    if (blender && shot.cameraSpec === undefined) {
+      issues.push({
+        path: `shots[${si}].cameraSpec`,
+        message: "Blender 后端要求每镜给机位（position / target）",
+      });
+    }
+    for (const [ai, use] of shot.actions.entries()) {
+      const def = findProceduralAction(use.actionRef);
+      if (def === undefined) {
+        issues.push({
+          path: `shots[${si}].actions[${ai}].actionRef`,
+          message: `未知程序化动作 ${use.actionRef}（内置：${[...proceduralIds].join(", ")}）`,
+        });
+      } else if (use.params !== undefined) {
+        for (const key of Object.keys(use.params)) {
+          if (!(key in def.params)) {
+            issues.push({
+              path: `shots[${si}].actions[${ai}].params.${key}`,
+              message: `动作 ${def.label} 没有参数 ${key}（可用：${Object.keys(def.params).join(", ") || "无"}）`,
+            });
+          }
+        }
+      }
+      if (!propIds.has(use.actorId)) {
+        issues.push({
+          path: `shots[${si}].actions[${ai}].actorId`,
+          message: `动作主体 ${use.actorId} 不在 props 中`,
+        });
+      }
+      if (use.t >= shot.duration) {
+        issues.push({
+          path: `shots[${si}].actions[${ai}].t`,
+          message: `动作起点 ${use.t}s 不早于镜头时长 ${shot.duration}s`,
+        });
+      }
+    }
+  }
+
+  /* 成本闸：场景件 + 道具总量有上限，避免一份合同把渲染端拖到不可控。 */
+  if (contract.sets.length + contract.props.length > 200) {
+    issues.push({
+      path: "sets",
+      message: `场景件与道具合计 ${contract.sets.length + contract.props.length} 超过上限 200`,
+    });
+  }
+
+  /* 灯：内联灯 + 预设自带的灯，一盏都没有就是黑场。只在 blender 后端判。 */
+  if (blender) {
+    const presetLights = render.setPresetRefs.reduce(
+      (sum, ref) => sum + (findSetPreset(ref)?.lights.length ?? 0),
+      0,
+    );
+    if (render.lights.length + presetLights === 0) {
+      issues.push({
+        path: "render.lights",
+        message: "没有灯：至少给一盏内联灯，或引用带灯的场景预设",
+      });
+    }
+  }
+  return issues;
 }
 
 /** 镜头数 / 总帧数硬上限：成本失控的第一道闸。 */

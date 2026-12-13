@@ -8,6 +8,14 @@
 import { z } from "zod";
 
 import { poseKeyframeSchema } from "./action-library";
+import {
+  hexColorSchema,
+  lightSpecSchema,
+  paletteSchema,
+  setPieceSchema,
+  skySchema,
+  vec3Schema,
+} from "./builtins";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -50,6 +58,32 @@ export const actionBeatSchema = z
   })
   .strict();
 
+/** 镜头机位（v2，程序化后端按它摆相机）。 */
+export const cameraSpecSchema = z
+  .object({
+    /** 光圈：省略 = 关景深。 */
+    fstop: z.number().positive().max(64).optional(),
+    /** 焦距（毫米）。 */
+    lens: z.number().positive().max(300).default(35),
+    position: vec3Schema,
+    target: vec3Schema,
+  })
+  .strict();
+
+/** 程序化动作的一次使用：`actorId` 必须引用 `props` 里的道具。 */
+export const proceduralActionUseSchema = z
+  .object({
+    actionRef: z.string().min(1),
+    actorId: z.string().min(1),
+    /** 覆盖内置动作的默认时长（秒）。 */
+    duration: z.number().positive().max(30).optional(),
+    /** 覆盖内置动作的默认参数（只许覆盖已有键，值必须是数）。 */
+    params: z.record(z.string(), z.number()).optional(),
+    /** 相对镜头起点的秒数。 */
+    t: z.number().nonnegative(),
+  })
+  .strict();
+
 /** 一个镜头的完整规格。字段对齐工坊 Shot 的对外语义，另加动作编排字段。 */
 export const shotSpecSchema = z
   .object({
@@ -66,6 +100,10 @@ export const shotSpecSchema = z
     transition: z.enum(["cut", "dissolve", "fade"]).default("cut"),
     motion: z.enum(["low", "medium", "high"]).default("medium"),
     camera: z.string().default(""),
+    /** v2：机位（程序化后端按它摆相机）。自由文本 `camera` 仍留给提示词。 */
+    cameraSpec: cameraSpecSchema.optional(),
+    /** v2：本镜的程序化动作（引用内置动作 id，主体是 `props` 里的道具）。 */
+    actions: z.array(proceduralActionUseSchema).default([]),
     actionBeats: z.array(actionBeatSchema).default([]),
   })
   .strict();
@@ -92,6 +130,59 @@ export const qaRulesSchema = z
   })
   .strict();
 
+/** 程序化道具：镜头里可动的实体（纸张 / 盒子）。动作写在**镜头**的 `actions` 里。 */
+export const propSpecSchema = z
+  .object({
+    color: hexColorSchema,
+    id: z.string().min(1),
+    kind: z.enum(["sheet", "box"]).default("sheet"),
+    position: vec3Schema,
+    rotationDeg: vec3Schema.default({ x: 0, y: 0, z: 0 }),
+    shadowColor: hexColorSchema.optional(),
+    /** 纸张边长 / 盒子边长（米）。 */
+    size: z.number().positive().max(10).default(0.7),
+  })
+  .strict();
+
+/** 渲染规格（v2）：程序化后端一次成片的画质与美术参数。省略整块 = 旧合同行为。 */
+export const renderSpecSchema = z
+  .object({
+    backend: z.enum(["blender", "ffmpeg", "three"]).default("blender"),
+    bloom: z
+      .object({
+        quality: z.enum(["High", "Medium", "Low"]).default("High"),
+        size: z.number().min(0).max(1).default(0.5),
+        strength: z.number().nonnegative().max(4).default(0.3),
+        threshold: z.number().nonnegative().max(4).default(1),
+      })
+      .strict()
+      .optional(),
+    /** 内联灯（与场景预设自带的灯合并；一盏都不给就是黑场，QA 会拦）。 */
+    lights: z.array(lightSpecSchema).default([]),
+    /** 墨线颜色（省略用 `#3a1620`）。 */
+    outlineColor: hexColorSchema.default("#3a1620"),
+    /** 墨线宽度（像素）。 */
+    outlineWidth: z.number().positive().max(12).default(2),
+    /** 内联配色（与 paletteRef 二选一）。 */
+    palette: paletteSchema.optional(),
+    /** 引用内置配色 id（`builtins.BUILTIN_PALETTES`）。 */
+    paletteRef: z.string().optional(),
+    /** EEVEE 采样数。 */
+    samples: z.number().int().positive().max(256).default(24),
+    /** 引用内置场景预设 id（`builtins.BUILTIN_SETS`），与 `sets` 内联件并存。 */
+    setPresetRefs: z.array(z.string()).default([]),
+    /** 画面尺寸 `宽x高`。 */
+    size: z
+      .string()
+      .regex(/^\d{2,4}x\d{2,4}$/, "尺寸形如 1280x720")
+      .default("1280x720"),
+    /** 内联天穹（与 skyRef 二选一）。 */
+    sky: skySchema.optional(),
+    /** 引用内置天穹 id（`builtins.BUILTIN_SKIES`）。 */
+    skyRef: z.string().optional(),
+  })
+  .strict();
+
 /** 制片合同顶层。renderBackend 在 P0 只接受 "comfy"，代码渲染后端 P3 才开放。 */
 export const codeFilmContractSchema = z
   .object({
@@ -108,6 +199,12 @@ export const codeFilmContractSchema = z
       .strict(),
     layout: z.array(layoutEntitySchema).default([]),
     shots: z.array(shotSpecSchema).min(1),
+    /** v2：整片共用的静态场景件（程序化后端消费；旧合同为空数组）。 */
+    sets: z.array(setPieceSchema).default([]),
+    /** v2：镜头里可动的道具（纸张 / 盒子）。 */
+    props: z.array(propSpecSchema).default([]),
+    /** v2：程序化渲染规格；省略 = 不启用程序化后端（旧合同逐字节等价）。 */
+    render: renderSpecSchema.optional(),
     timeline: z
       .object({
         totalFrames: z.number().int().positive(),
@@ -126,6 +223,10 @@ export const codeFilmContractSchema = z
 
 export type LayoutEntity = z.output<typeof layoutEntitySchema>;
 export type ActionBeat = z.output<typeof actionBeatSchema>;
+export type CameraSpec = z.output<typeof cameraSpecSchema>;
+export type ProceduralActionUse = z.output<typeof proceduralActionUseSchema>;
+export type PropSpec = z.output<typeof propSpecSchema>;
+export type RenderSpec = z.output<typeof renderSpecSchema>;
 export type ShotSpec = z.output<typeof shotSpecSchema>;
 export type TimelineSlice = z.output<typeof timelineSliceSchema>;
 export type QaRules = z.output<typeof qaRulesSchema>;
