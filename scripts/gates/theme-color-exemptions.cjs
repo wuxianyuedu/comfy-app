@@ -61,6 +61,20 @@ const EXEMPT_TABLES = [
       "端口类型色 / 描边常量（PORT_STROKE、portColorFor、portChipStyle 的**文字色**）：色值即类型语义；chip 的**底色**已两态化（--color-chip-type-*-bg），不在豁免范围",
   },
   {
+    file: "src/lib/codefilm/builtins.ts",
+    exports: [],
+    reason:
+      "程序化渲染的美术色表（BUILTIN_PALETTES / BUILTIN_SKIES / BUILTIN_SETS 及 skySchema/paletteSchema 的默认色）：" +
+      "这些 sRGB 色值由 Blender 渲染引擎消费（赛璐璐色阶 / 天穹渐变 / 场景件材质），**不生成任何 CSS、不画 UI 表面**，" +
+      "换色 = 换合同里的美术预设，与明暗主题无关；整文件就是一张渲染侧色表",
+  },
+  {
+    file: "src/lib/codefilm/contract-schema.ts",
+    exports: ["renderSpecSchema"],
+    reason:
+      "渲染规格的唯一一处默认色（outlineColor 墨线默认 #3a1620）：与 builtins.ts 同一类——渲染器消费的 sRGB，不生成 CSS",
+  },
+  {
     file: "src/components/studio/workflow-form/DynamicWorkflowForm/constants.ts",
     exports: ["ACCENT", "SECTION_ACCENT", "PIN_ACCENT"],
     reason:
