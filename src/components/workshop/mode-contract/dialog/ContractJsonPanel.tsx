@@ -102,7 +102,7 @@ export function ContractJsonPanel({ controller }: { controller: ModeContractEdit
             </ul>
           )}
           {diff && (
-            <p className="text-muted-foreground">
+            <p className="text-ink-soft">
               diff：新增模式 {diff.addedModes.length} · 删除模式 {diff.removedModes.length} · 新增口{" "}
               {diff.addedInputs.length} · 删除口 {diff.removedInputs.length}
             </p>
@@ -120,7 +120,7 @@ export function ContractJsonPanel({ controller }: { controller: ModeContractEdit
       )}
 
       <Disclosure
-        className="text-muted-foreground hover:text-ink text-xs"
+        className="text-ink-muted hover:text-ink text-xs"
         marker="chevron"
         panelClassName="mt-2"
         trigger={<>只读 JSON 视图</>}

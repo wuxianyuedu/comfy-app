@@ -354,7 +354,7 @@ export function ModelAdaptersView() {
           {/* 右栏：当前模型的适配编辑区（自己的滚动条）。 */}
           <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
             {selectedModel === "" ? (
-              <p className="text-muted-foreground pt-2 text-sm">
+              <p className="text-ink-soft pt-2 text-sm">
                 从左侧选一条模型，为它的各模式配字段映射。
               </p>
             ) : (
@@ -366,7 +366,7 @@ export function ModelAdaptersView() {
                     模型树下，这一栏整块留给当前模式的编辑卡。 */}
                 {/* 当前模式的适配编辑卡：同一时刻只渲染一份（#3622）。 */}
                 {current === null ? (
-                  <p className="text-muted-foreground mt-4 text-sm">
+                  <p className="text-ink-soft mt-4 text-sm">
                     还没有配置任何模式 —— 在左侧这条模型下点「添加模式」，
                     为它配第一个模式的字段映射。
                   </p>

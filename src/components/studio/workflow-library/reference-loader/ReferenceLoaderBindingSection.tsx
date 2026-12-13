@@ -85,7 +85,7 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
       <div className="mb-2 flex items-center justify-between gap-2">
         <div>
           <p className="text-ink text-xs font-medium">参考图装载</p>
-          <p className="text-muted-foreground/70 text-3xs">
+          <p className="text-ink-muted/70 text-3xs">
             每个参考图槽位按预设动态生成装载链（LoadImage → 处理节点 → 端口）。 不配预设 = 裸
             LoadImage 直连；同一张图喂到多个端口用工作流编辑器的 「参考图挂载」选挂载节点。
           </p>
@@ -93,7 +93,7 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
         <div className="flex shrink-0 items-center gap-2">
           {/* 参考图上限（ISSUE #4537）：这条工作流实际最多使用几张参考图。
               空档 = 跟随模式契约；工坊喂图超出上限时只有前 N 张参与装载。 */}
-          <span className="text-muted-foreground text-3xs shrink-0">参考图上限</span>
+          <span className="text-ink-muted text-3xs shrink-0">参考图上限</span>
           <SelectMenu
             aria-label="参考图上限"
             className="text-3xs h-7"
@@ -127,13 +127,11 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
             <div className="border-border/60 bg-panel rounded-lg border px-3 py-2" key={slot.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-ink text-xs font-medium">{slot.label}</span>
-                <span className="text-muted-foreground/60 text-3xs font-mono">{slot.id}</span>
-                <span className="text-muted-foreground/70 text-3xs">
-                  主落点：{primary ?? "未连线"}
-                </span>
+                <span className="text-ink-muted/60 text-3xs font-mono">{slot.id}</span>
+                <span className="text-ink-muted/70 text-3xs">主落点：{primary ?? "未连线"}</span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground text-3xs shrink-0">装载预设</span>
+                <span className="text-ink-muted text-3xs shrink-0">装载预设</span>
                 <SelectMenu
                   aria-label={`${slot.label} 装载预设`}
                   className="text-3xs h-7"
@@ -148,7 +146,7 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
               </div>
               {/* 装载链摘要（#4869）：运行时会生成哪条链、落到哪个部件，直接可见
                   —— 不必进预设编辑器。预设已删时按「直连」显示（与执行期回落一致）。 */}
-              <p className="text-muted-foreground/70 text-3xs mt-1.5">
+              <p className="text-ink-muted/70 text-3xs mt-1.5">
                 {referenceLoaderChainSummary(
                   binding.presetId === undefined
                     ? undefined
@@ -160,7 +158,7 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
           );
         })}
         {loading && (
-          <p className="text-muted-foreground/70 text-3xs flex items-center gap-1.5">
+          <p className="text-ink-muted/70 text-3xs flex items-center gap-1.5">
             <Spinner className="size-3" />
             预设清单加载中…
           </p>

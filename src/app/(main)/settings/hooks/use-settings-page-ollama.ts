@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { ollamaBaseUrl } from "~/lib/endpoints";
 import { parseOllamaLogText } from "~/lib/log/log-ansi";
 import {
   probeOllama as probeOllamaClient,
@@ -112,7 +113,10 @@ export function useSettingsOllama({
     async (baseUrl: string) => {
       const target = baseUrl.trim();
       if (target === "") {
-        showFlash("err", "请先填写 Base URL（例如 http://127.0.0.1:11434）");
+        /* 示例地址从 `endpoints.ts` 取，不在文案里再写一遍（规范 §12.14：默认端口
+         * 单点定义）。写死字面量（#6425）会在默认端口 / 回环地址改动后仍显示旧值，
+         * 把用户往一个已不成立的示例地址上带。 */
+        showFlash("err", `请先填写 Base URL（例如 ${ollamaBaseUrl()}）`);
         return;
       }
       setStatus("checking");

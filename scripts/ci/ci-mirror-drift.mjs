@@ -213,6 +213,7 @@ async function fileDriftIssue(deps) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   main().then((code) => {
-    process.exit(code);
+    // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+    process.exitCode = code;
   });
 }

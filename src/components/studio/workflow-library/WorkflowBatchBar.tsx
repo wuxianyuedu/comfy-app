@@ -209,7 +209,8 @@ export function WorkflowBatchBar({
   );
 }
 
-/** 列表头的「批量选择 / 退出批量」开关（#5733）。 */
+/** 列表头的「批量选择 / 退出批量」开关（#5733）。只渲染按钮本身，
+ *  摆放交给调用处（表头把落点徽标与它排成一行，#6560）。 */
 export function WorkflowBatchToggle({
   onToggle,
   selectionMode,
@@ -218,10 +219,8 @@ export function WorkflowBatchToggle({
   selectionMode: boolean;
 }) {
   return (
-    <div className="mt-2 flex justify-end">
-      <Button onClick={onToggle} size="xs" type="button" variant="ghost">
-        {selectionMode ? "退出批量选择" : "批量选择"}
-      </Button>
-    </div>
+    <Button className="shrink-0" onClick={onToggle} size="xs" type="button" variant="ghost">
+      {selectionMode ? "退出批量选择" : "批量选择"}
+    </Button>
   );
 }

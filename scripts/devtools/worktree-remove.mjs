@@ -177,4 +177,5 @@ function main(argv) {
   return 0;
 }
 
-process.exit(main(process.argv.slice(2)));
+// `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+process.exitCode = main(process.argv.slice(2));

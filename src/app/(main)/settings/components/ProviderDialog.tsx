@@ -42,7 +42,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
             <h3 className="u-title">新建供应商</h3>
             <Button
               aria-label="关闭"
-              className="text-muted-foreground hover:text-ink"
+              className="text-ink-muted hover:text-ink"
               onClick={() => {
                 d.closeProviderDialog();
               }}
@@ -63,7 +63,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
             {(a11y) => (
               <Input
                 {...a11y}
-                className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                 onChange={textHandler((name) => {
                   d.setProviderForm((prev) => ({ ...prev, name }));
                 })}
@@ -84,7 +84,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
             {(a11y) => (
               <Input
                 {...a11y}
-                className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                 onChange={textHandler((baseUrl) => {
                   d.setProviderForm((prev) => ({ ...prev, baseUrl }));
                 })}
@@ -104,7 +104,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
               <div className="flex gap-2">
                 <Input
                   {...a11y}
-                  className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                  className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                   onChange={textHandler((apiKey) => {
                     d.setProviderForm((prev) => ({ ...prev, apiKey }));
                   })}
@@ -113,7 +113,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
                   value={d.providerForm.apiKey}
                 />
                 <Button
-                  className="text-muted-foreground h-auto shrink-0 rounded-lg px-3 py-2 text-sm"
+                  className="text-ink-muted h-auto shrink-0 rounded-lg px-3 py-2 text-sm"
                   disabled={d.providerTesting}
                   onClick={() => {
                     void d.testProviderDraft();
@@ -146,7 +146,7 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
 
           <div className="mt-4 flex justify-end gap-2">
             <Button
-              className="text-muted-foreground h-auto rounded-lg px-4 py-2 text-sm"
+              className="text-ink-muted h-auto rounded-lg px-4 py-2 text-sm"
               onClick={() => {
                 d.closeProviderDialog();
               }}

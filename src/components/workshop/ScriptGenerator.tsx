@@ -238,7 +238,7 @@ export function ScriptGenerator({
             类型 / 基调 / 梗概只影响生成结果，不填也能直接生成。
           </p>
           <div className="mt-3 grid gap-3">
-            <FormField label="类型" labelClassName="text-muted-foreground mb-1 text-xs">
+            <FormField label="类型" labelClassName="text-ink-muted mb-1 text-xs">
               {(field) => (
                 <SelectMenu
                   {...field}
@@ -257,7 +257,7 @@ export function ScriptGenerator({
                 />
               )}
             </FormField>
-            <FormField label="基调 / 情绪" labelClassName="text-muted-foreground mb-1 text-xs">
+            <FormField label="基调 / 情绪" labelClassName="text-ink-muted mb-1 text-xs">
               {(field) => (
                 <input
                   {...field}
@@ -273,7 +273,7 @@ export function ScriptGenerator({
             <FormField
               className="sm:col-span-2"
               label="一句话梗概"
-              labelClassName="text-muted-foreground mb-1 text-xs"
+              labelClassName="text-ink-muted mb-1 text-xs"
             >
               {(field) => (
                 <input

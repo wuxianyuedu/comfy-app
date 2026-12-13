@@ -37,57 +37,14 @@
  * @module core/errors — 应用级错误体系（错误契约 + 信封）
  */
 
-/** 所有应用错误的基类，携带稳定的 `code` 与目标 HTTP 状态。 */
-export class AppError extends Error {
-  /** 稳定、可读的错误码（如 `"validation.required"`），前端据此做分支。 */
-  public readonly code: string;
-  /** 对应的 HTTP 状态码。 */
-  public readonly httpStatus: number;
-  /** 可选的结构化附加信息（字段级错误等），仅用于日志/调试前端提示。 */
-  public readonly details?: unknown;
+/* 一个文件一个类（`max-classes-per-file`，ISSUE #6444）：基类在 `./app-error`、状态码子类
+ * 各一份文件；本文件是**唯一入口** —— 调用方照旧 `from "~/lib/core/errors"`，不感知拆分。 */
+import { AppError } from "./app-error";
 
-  constructor(message: string, code = "internal", httpStatus = 500, details?: unknown) {
-    super(message);
-    this.name = new.target.name;
-    this.code = code;
-    this.httpStatus = httpStatus;
-    this.details = details;
-    // 修复原型链（extends 内置 Error 时 ES5 目标下的已知坑）
-    Object.setPrototypeOf(this, new.target.prototype);
-  }
-}
-
-/** 未登录 / 会话失效 → 401。 */
-export class AuthError extends AppError {
-  constructor(message = "未登录或会话已失效", code = "auth.required", details?: unknown) {
-    super(message, code, 401, details);
-  }
-}
-
-/**
- * 入参校验失败 → 400。
- *
- * 缺席了很久的具名类：规范 10 §10.9 的对照表**一直**写着「入参校验失败 →
- * `errorResponse(new ValidationError("..."))`」，而本文件当年把九个状态码子类
- * 一并删掉之后，这条就只剩文档、没有实现 —— 于是各 REST 路由又回到手写
- * `NextResponse.json({ error: "请求格式错误" }, { status: 400 })`（**信封形状
- * 与其余错误不一致**：那里是 `{ error: { code, message } }`）。
- *
- * 第一个真实调用方是 `~/server/lib/request-body` 的 `readJsonRecord`
- *（规范 16 §16.2.4.44 的入参收窄出口）—— 按本文件开头的裁决，这时才值得立类。
- */
-export class ValidationError extends AppError {
-  constructor(message = "请求参数不合法", code = "validation.invalid", details?: unknown) {
-    super(message, code, 400, details);
-  }
-}
-
-/** 资源不存在 → 404。 */
-export class NotFoundError extends AppError {
-  constructor(message = "资源不存在", code = "not_found", details?: unknown) {
-    super(message, code, 404, details);
-  }
-}
+export * from "./app-error";
+export * from "./auth-error";
+export * from "./not-found-error";
+export * from "./validation-error";
 
 /**
  * 把任意异常归一化为 {@link AppError}：

@@ -16,6 +16,14 @@ import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
  */
 const awesomenessJsPlugins = awesomeness.jsPlugins ?? [];
 
+/** 评估尺自己也声明的那几个 jsPlugin（规则留在 extends 里，插件只在该尺上挂一次）。
+ *
+ * `react-doctor` 是唯一一员（ISSUE #6444）：它已装成依赖，判决面也挂了同一对
+ * name/specifier（`tests/oxlint-jsplugin-rules.test.ts` 整组对拍）。所以不把它留给
+ * extends：预设的 `jsPlugins` 与本尺自己的 `jsPlugins` 各声明一次同名插件会撞车，
+ * 于是插件在本尺声明、规则仍来自预设（`removedRulePrefixes` 不剥它）。 */
+const OWN_JSPLUGIN_SPECIFIERS = new Set(["oxlint-plugin-react-doctor"]);
+
 const resolvableJsPlugins = awesomenessJsPlugins.filter((plugin) => {
   if (typeof plugin === "string") {
     return plugin.startsWith("oxlint-config-awesomeness/");
@@ -48,6 +56,12 @@ for (const plugin of awesomenessJsPlugins) {
   if (plugin.specifier.startsWith("oxlint-config-awesomeness/")) {
     continue;
   }
+
+  // 本尺自己声明的插件（`react-doctor`）不剥规则：插件挂在本尺上，规则才是预设给的那份。
+  if (OWN_JSPLUGIN_SPECIFIERS.has(plugin.specifier)) {
+    continue;
+  }
+
   removedRulePrefixes.add(plugin.name);
 }
 
@@ -67,17 +81,27 @@ const withoutRemovedPluginRules = (rules: PresetRules | undefined): PresetRules 
   return Object.fromEntries(entries);
 };
 
+/** 逐项浅拷贝 override 并替换 rules：评估尺只剔除本检出加载不到的外部 jsPlugin 规则。
+ *
+ * 写成 for-of 而不是 `.map((override) => ({ ...override }))`：后者会被 `oxc/no-map-spread`
+ * 判成「在 map 里展开对象」，而那条 disable 指令在本文件上**两头都不成立** ——
+ * 评估尺里它是要压的真命中，判决面里这条 perf 规则压根没开 ⇒ 指令被判成死豁免
+ * （`reportUnusedDisableDirectives` 报 warn），全仓 `pnpm lint` 退 1。改写成循环，两个面都干净。 */
+const evaluableOverrides = (overrides: NonNullable<(typeof awesomeness)["overrides"]>) => {
+  const result: typeof overrides = [];
+  for (const override of overrides) {
+    result.push({ ...override, rules: withoutRemovedPluginRules(override.rules) });
+  }
+  return result;
+};
+
 // SAFETY: awesomeness 预设来自已安装包；评估尺只剔除当前检出不可独立加载的外部 jsPlugin
 // 及其规则，不改写其余预设语义。extends 接受预设配置对象，这里按原始结构做浅映射生成可独立评估版本。
 const awesomenessForEval = {
   ...awesomeness,
   jsPlugins: resolvableJsPlugins,
   rules: withoutRemovedPluginRules(awesomeness.rules),
-  // oxlint-disable-next-line oxc/no-map-spread -- 逐项浅拷贝 override 并替换 rules；这里保持声明式写法，避免与 prefer-object-spread 冲突。
-  overrides: (awesomeness.overrides ?? []).map((override) => ({
-    ...override,
-    rules: withoutRemovedPluginRules(override.rules),
-  })),
+  overrides: evaluableOverrides(awesomeness.overrides ?? []),
 } as typeof awesomeness;
 
 /** react 的实际版本（去掉 `^` / `~` 前缀）。
@@ -140,12 +164,15 @@ export default defineConfig({
   ],
   // `eslint` 是 oxlint 原生保留名，oxlint-plugin-eslint 必须显式别名成 eslint-js。
   // eslint-plugin-boundaries 经 jsPlugins 跑（用 resolver 解析别名导入）。
-  // `unused-imports` 与判决配置整组同源（#3440 整组逐字对拍）：别名必须 5 个都声明；
+  // `unused-imports` 与判决配置整组同源（#3440 整组逐字对拍）：别名必须都声明；
   // 其规则 `unused-imports/no-unused-imports` 已跟开（见下方 TS 档，与判决配置同批生效）。
+  // `react-doctor` 同样整组同源（ISSUE #6444）：判决面开的是它 0 命中的那 374 条，
+  // 本尺拿它与 extends 来的预设规则，做「全量还剩多少」的读数面。
   jsPlugins: [
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
+    { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
     { name: "unused-imports", specifier: "eslint-plugin-unused-imports" },
   ],

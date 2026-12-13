@@ -51,6 +51,16 @@ import process from "node:process";
 /** 绿词（有放行含义的结论）。其余一律折成红 —— 与 `verdictFromConclusion()` 同源口径。 */
 const GREEN_VERDICTS = new Set(["success", "neutral", "skipped"]);
 
+/**
+ * 未判定词（ISSUE #6546）：GA 那一跑是**被后来的一跑取代 / 取消**，不是判据红。
+ *
+ * 现场（PR #6532）：`test-gates` 的 result 是 `cancelled`，受影响用例 5 块全部 `exit 0`
+ * —— 一条断言都没红，而旧口径把它折成 failure，CNB 侧「被取代」与「判据红」长得一样，
+ * 读者要翻一份 284KB 的 GA 日志才发现没红任何东西。折 `2`（没判过）而不是 `1`：
+ * 它既不该放行（没跑完），也不该冒充判据红。
+ */
+const UNKNOWN_VERDICTS = new Set(["unknown", "cancelled"]);
+
 /** 本 build 的绑定 sha 与平台 `CNB_COMMIT` 的比对（`match` / `mismatch`；缺一边就比不了）。 */
 const SHA_MATCH = "match";
 const SHA_MISMATCH = "mismatch";
@@ -158,7 +168,29 @@ export function judgeVerdict(env) {
     `[ga-verdict] callback cnb_commit=${cnbSha} (short=${cnbShort}) sha_check=${shaCheck}`,
     `[ga-verdict] callback merge_sha=${mergeSha} (short=${mergeShort}) pr=${pr} target_pr=${pr} target_check=${target}`,
     `[ga-verdict] callback cnb_pr=${cnbPr} pr_check=${prCheck}`,
+    /* 回调**自报的身份**（ISSUE #6452）：这一行是回读格在「没有构建历史读权」时唯一
+     * 拿得到的归属证据 —— 它读的是本 build 自己的日志（`get-build-stage`，
+     * `repo-cnb-trigger:r`，正是派发那一跳用的那枚），而 `.cnb.yml` 的内联 sh 与这里
+     * 逐行同形（对拍见 `tests/ci-ga-verdict-judge.test.ts`）。平台不让我们写 status 的
+     * `description`（实测回读到的仍是回调 build 自己的终态摘要），别再试第二次。 */
+    /* ⚠️ 自报行**一行一条、`sha=` 在前**（ISSUE #6480 现场）：`.cnb.yml` 那边是
+     * `echo "[ga-verdict] callback self sha=$sha pr=$pr"`，而 `echo` 内建不解释 `\n`
+     * —— 旧写法在那边原样落成**一行字面量**（`\n` 与 `sha=` 的位置都不对），两份
+     * 从来不同形，而回读格的正则要「`sha=<40位>` 与 `pr=` 同一行、`sha=` 在前」⇒
+     * 线上那份恒认不出自报身份。现在两份都只打一行，形状逐字相同。 */
+    `[ga-verdict] callback self sha=${sha} pr=${pr}`,
   ];
+  /* `merge-env-absent` 的**处置**（ISSUE #6548）：此前这一档只念状态名、停在「比不了」，
+   * 读者拿不到下一步。它的实情是平台形态 —— `api_trigger*` 这一档不注入
+   * `CNB_PULL_REQUEST_*`，而**本 build 的绑定 sha 就是派发时写进去的预合并 sha**，
+   * 本身就是权威归属键（回读格「按本跑 sha 定向枚举」用的正是同一枚）。
+   * 所以这里明确：不是缺证据、不需要补什么，判决照常按绑定 sha 走。
+   * 与 `.cnb.yml` 内联那段逐行同形（对拍见 `tests/ci-ga-verdict-judge.test.ts`）。 */
+  if (target === MERGE_ENV_ABSENT) {
+    lines.push(
+      "[ga-verdict] target disposition: merge-env-absent -> bound sha is authoritative, readout enumerates callbacks by GA_CALLBACK_SHA (no action here)",
+    );
+  }
   if (role !== "callback") {
     lines.push("[ga-verdict] role is not callback, inconclusive (not a pass)");
     return { code: JUDGE_CODE.NO_FACT, lines };
@@ -181,6 +213,15 @@ export function judgeVerdict(env) {
   if (GREEN_VERDICTS.has(verdict)) {
     lines.push(`[ga-verdict] callback conclusion=${verdict} sha=${short} -> success`);
     return { code: JUDGE_CODE.OK, lines };
+  }
+  /* 被取代 / 取消（ISSUE #6546）：折 `2`（没判过），话术点名「不是判据红」。
+   * 与 `.cnb.yml` 内联那段的 `unknown | cancelled` 分支逐行同形（对拍见
+   * `tests/ci-ga-verdict-judge.test.ts`）。 */
+  if (UNKNOWN_VERDICTS.has(verdict)) {
+    lines.push(
+      `[ga-verdict] callback conclusion=${verdict} sha=${short} -> inconclusive (superseded/cancelled, not a red assertion)`,
+    );
+    return { code: JUDGE_CODE.NO_FACT, lines };
   }
   lines.push(`[ga-verdict] callback conclusion=${verdict} sha=${short} -> failure`);
   return { code: JUDGE_CODE.FAIL, lines };

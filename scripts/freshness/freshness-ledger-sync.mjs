@@ -13,7 +13,9 @@ import path from "node:path";
 import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
-import { FRESHNESS_TRACKS, contextSubject, freshnessTrack, gitUser } from "./freshness-ledger.mjs";
+/* 这四样住 `./freshness-track.mjs`：从 `freshness-ledger.mjs` 取会让两份模块互相
+ * import 成环（那边要转出本模块的三个函数，`import/no-cycle`，ISSUE #6444）。 */
+import { FRESHNESS_TRACKS, contextSubject, freshnessTrack, gitUser } from "./freshness-track.mjs";
 
 /** 新鲜度账回写去的机器自有分支（ISSUE #2247）。不推 `master`、更不推作者的源分支。 */
 export const FRESHNESS_LEDGER_BRANCH = "ci/freshness-ledger";

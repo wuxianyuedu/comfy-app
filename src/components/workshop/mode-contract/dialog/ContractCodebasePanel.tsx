@@ -48,14 +48,14 @@ export function ContractCodebasePanel({
       <SectionLabel hint={`落点 ${MODE_CONTRACT_DEFAULTS_REL_PATH}（跟代码走，运行期只读）`}>
         交回代码库
       </SectionLabel>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-ink-soft text-xs">
         {changed.length === 0
           ? "本机生效值与本机代码里的基线一致 —— 没有要带回去的改动。"
           : `本机有 ${changed.length} 条模式与代码里的基线不同：${changed
               .map((c) => c.mode)
               .join("、")}。`}
       </p>
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-soft text-2xs">
         下面这份是基线文件该有的全文（完整基线，不是差集）。贴回{" "}
         <code className="font-mono">{MODE_CONTRACT_DEFAULTS_REL_PATH}</code>{" "}
         覆盖原文件，随一次提交回到代码库 —— 在此之前，改动只在这台机器上生效。

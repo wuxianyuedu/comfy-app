@@ -1,21 +1,20 @@
 /**
- * `compose-film.ts` —— 服务端出片那半段：ffmpeg 探测 / 执行 / 合成 / 回写统一项目（ISSUE #1257
- * 从 `orchestrator.ts` 下沉，因它越过 §12.6 行数上限，拆法是把这半段整块搬走。合成与回写一起搬：
- * `syncFilmToProject` 只被 `composeFilm` 调，回写留在编排侧就要反向 import 成环（issue 记着）；方向单向：`orchestrator` → 本模块 → `film-log` / `compose-steps`（共用叶子）。
+ * `compose-film.ts` —— 服务端**出片**那半段：`composeFilm` 本体（ffmpeg 探测 / 执行 /
+ * 合成 / 自检 / 落盘）。
+ *
+ * 拆过两次：先是从 `orchestrator.ts` 整块下沉（ISSUE #1257），再把 ffmpeg 原语
+ * （`./compose-ffmpeg`）与「回写统一项目」（`./compose-project-sync`）各拆一份 —— 这
+ * 份只剩编排本身。公开面原样转出，`orchestrator` 与用例的导入路径不变。
  */
 import "server-only";
 
 import { TRPCError } from "@trpc/server";
-import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { filmRepository, filmShotRepository, taskRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
-import { normalizeProductionProgress } from "~/lib/production/progress";
 import { asRecord } from "~/lib/is-record";
-import { withProductionContentLock } from "~/lib/production/content-write-lock";
-import type { Shot } from "~/lib/workshop/types";
-import { isFilmShotStatus, type ShotStatus } from "~/lib/film/film-status";
+import { isFilmShotStatus } from "~/lib/film/film-status";
 import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import {
@@ -28,7 +27,6 @@ import {
 } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { errorMessage, errorText } from "~/lib/error-message";
-import { withTimeoutResult } from "~/lib/with-timeout";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import {
   buildFilmSrt,
@@ -44,6 +42,8 @@ import { appendFilmLog } from "./film-log";
 import { checkFilmQuality, probeFilm } from "./film-quality";
 import { audioPathOfParams, buildDialogueMixArgs, type DialogueTrack } from "./voice-track";
 import { checkDeliveryPromise, checkFilmAudit, runFilmAudit } from "./film-audit";
+import { isFFmpegAvailable, runFFmpeg } from "./compose-ffmpeg";
+import { syncFilmToProject } from "./compose-project-sync";
 import {
   anchorIssues,
   continuityIssues,
@@ -51,6 +51,11 @@ import {
   normalizeSegments,
   selectedSegment,
 } from "~/lib/workshop/segments";
+
+/* 公开面原样转出（拆文件不改调用方）：ffmpeg 那一侧在 `./compose-ffmpeg`、
+ * 回写在 `./compose-project-sync`。 */
+export { createStderrTailSink, isFFmpegAvailable, resetFFmpegProbeForTest } from "./compose-ffmpeg";
+export { syncFilmToProject, type FilmShotClip } from "./compose-project-sync";
 
 /** `filmShot.params`（JSON 列）里的台词。只认字符串，形状不对就当没有——
  *  字幕宁可回退标题，也不把「[object Object]」烧进画面。 */
@@ -91,143 +96,6 @@ function wordTimingsOfParams(params: unknown): Array<WordTiming> | null {
     }
   }
   return words.length > 0 ? words : null;
-}
-
-// ── 回写：成片合成完成 → 统一项目逐镜 clip + 完成状态（Phase 5 / §6.3 + §7）──
-/** 合成成片里一个镜头的结果（用于把逐镜视频回写进统一项目的对应 Shot）。 */
-export type FilmShotClip = {
-  /** 有对白但没配口型工作流时的可见回落提示（ISSUE #6262）。 */
-  lipSyncNotice?: string;
-  /** 关联的统一镜头 id（production.shots[].id）；自由建片的镜头为 null（跳过）。 */
-  shotId: string | null;
-  status: ShotStatus;
-  videoPath: string | null;
-  /** 片段生成通道（ISSUE #6262）：lipSync = 口型通道，i2v = 图生视频回落。 */
-  videoVia?: "lipSync" | "i2v";
-};
-
-// production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
-// 保证、读侧 draft-integrity 判（认不出就丢等于静默删数据）。
-function isShotArray(v: unknown): v is Array<Shot> {
-  return Array.isArray(v);
-}
-
-/** 把「从项目建的片」合成完成后的结果，回写进来源统一项目：
- *   1) 逐镜视频 —— 按 `shotId` 命中 `production.shots` 里的对应 Shot，写入 clipUrl / clipStatus；
- *   2) 完成状态 —— `progress` 读-改-写：`rendered=true`、阶段推进到 `render`，其余字段原样保留。
- *  一次读-改-写完成（progress 与 shots 是同一行的两列，分两次写会互相覆盖，故合并）。
- *  仅对 `filmProject.projectId` 非空（走统一项目建片）生效。 */
-export async function syncFilmToProject(
-  userId: string,
-  projectId: string,
-  filmShots: Array<FilmShotClip>,
-): Promise<void> {
-  /* 整段读-改-写收进 per-project 内容写锁（ISSUE #3864）：与 run 引擎 / 评审器 /
-   * 人工裁决的并发修改不再互覆（无慢 IO 在锁内，纯读列-合并-写列）。 */
-  await withProductionContentLock(projectId, async () => {
-    const row = await productionRepository.getForUser(userId, projectId);
-    if (!row) {
-      return;
-    }
-    const progress = normalizeProductionProgress(row.progress);
-    const rawShots = isShotArray(row.shots) ? row.shots : [];
-
-    // 按 shotId 索引成片结果（只取有 videoPath 的镜头回写 clip）。
-    const clipByShotId = new Map<string, FilmShotClip>();
-    for (const fs of filmShots) {
-      if (fs.shotId !== null && fs.videoPath !== null) {
-        clipByShotId.set(fs.shotId, fs);
-      }
-    }
-
-    const nextShots: Array<Shot> = rawShots.map((shot) => {
-      const clip = clipByShotId.get(shot.id);
-      if (!clip) {
-        return shot;
-      }
-      return {
-        ...shot,
-        clipUrl: clip.videoPath ?? undefined,
-        clipStatus: "done",
-        ...(clip.videoVia === undefined ? {} : { videoVia: clip.videoVia }),
-        ...(clip.lipSyncNotice === undefined || clip.lipSyncNotice === ""
-          ? {}
-          : { lipSyncNotice: clip.lipSyncNotice }),
-      };
-    });
-
-    /* 只回写自己拥有的两列（ISSUE #3832）：原先把整行读出的旧快照**全部内容列**
-     * 原样写回 —— 合成期间工坊自动保存 / run 引擎 / 评审器对剧本、角色、镜头的
-     * 任何修改都会被这份旧值回滚。字段所有权：shots/progress 归成片链路。 */
-    await productionRepository.patchShotsAndProgress(userId, projectId, {
-      shots: nextShots,
-      progress: { ...progress, stage: "render", rendered: true },
-    });
-  });
-}
-
-// ── ffmpeg helpers ─────────────────────────────────────────
-let _ffmpegOk: boolean | null = null;
-/* ffmpeg 可用性缓存的口径（#4226）：**正结果长期有效**（装了不会自己消失），
- * **负结果带 TTL**——环境是可变的（装 ffmpeg / 修 PATH / 改 FFMPEG_BIN），
- * 「首次没装就永远不可用直到重启」是旧形态的坑。TTL 30s：合成是分钟级动作，
- * 探测 8s 超时 + 30s 窗口内不会造成探测风暴。 */
-const FFMPEG_PROBE_TTL_MS = 30_000;
-let _ffmpegProbedAt = 0;
-
-/** 只给用例：复位探测缓存（模块级状态不跨用例泄漏）。 */
-export function resetFFmpegProbeForTest(): void {
-  _ffmpegOk = null;
-  _ffmpegProbedAt = 0;
-}
-
-export async function isFFmpegAvailable(): Promise<boolean> {
-  if (_ffmpegOk !== null && (_ffmpegOk || Date.now() - _ffmpegProbedAt < FFMPEG_PROBE_TTL_MS)) {
-    return _ffmpegOk;
-  }
-  try {
-    await runFFmpeg(["-version"], undefined, 8000);
-    _ffmpegOk = true;
-  } catch {
-    _ffmpegOk = false;
-  }
-  _ffmpegProbedAt = Date.now();
-  return _ffmpegOk;
-}
-
-/** stderr 的尾部收集器（#4228）：实现已下沉到纯叶子 `~/lib/process/stderr-tail`，
- *  因为 `server/codefilm/render-*` 也要用它，而那些执行器需要能在纯 Node（冒烟脚本）
- *  下 import——本模块会拖进仓储与 `~/env`。这里先 import 再转出：`export … from` 只导出、
- *  **不在本模块建立本地绑定**，而下面的 `runFFmpeg` 要直接用它。 */
-import { createStderrTailSink } from "~/lib/process/stderr-tail";
-
-export { createStderrTailSink };
-
-function runFFmpeg(
-  args: Array<string>,
-  cwd?: string,
-  timeout = 120_000,
-): Promise<{ code: number; stderr: string }> {
-  const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
-  const cp = spawn(/*turbopackIgnore: true*/ bin, args, { cwd });
-  const stderrSink = createStderrTailSink();
-  cp.stderr.on("data", stderrSink.sink);
-  return withTimeoutResult(
-    new Promise<{ code: number; stderr: string }>((resolve) => {
-      cp.on("close", (code) => {
-        resolve({ code: code ?? -1, stderr: stderrSink.text() });
-      });
-      cp.on("error", () => {
-        resolve({ code: -2, stderr: "spawn error" });
-      });
-    }),
-    timeout,
-    /* 超时不是「一种结果」而是「放弃等待」：`code: -1` + `"timeout"` 是调用处
-     * 一直在判的哨兵值，故走 `withTimeoutResult`（不给异常）；
-     * `onTimeout` 里杀掉子进程 —— 放弃等待之后进程还占着 GPU 才是真问题。 */
-    { code: -1, stderr: "timeout" },
-    { onTimeout: () => cp.kill("SIGKILL") },
-  );
 }
 
 // ── compose ────────────────────────────────────────────────

@@ -435,5 +435,6 @@ export function faceTouched(entry, files) {
  * `file://${path.resolve(...)}` 在 Windows 上恒不相等，main() 一次都不跑、进程退 0）。
  * 用 argv[1] 与当前文件的 realpath 比较，平台无关。 */
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
-  process.exit(main());
+  // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+  process.exitCode = main();
 }

@@ -23,7 +23,7 @@ function TabEmpty() {
         <FolderOpen className="size-7 opacity-40" />
       </div>
       <p className="text-sm">这条工作流没有说明（note）节点</p>
-      <p className="text-muted-foreground/70 text-2xs">
+      <p className="text-ink-muted/70 text-2xs">
         在工作流编辑器里加 note 节点写说明，这里就能查看并翻译成中文
       </p>
     </div>
@@ -39,7 +39,7 @@ export function WorkflowNotesTab({ notes }: WorkflowNotesTabProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-2xs">
+      <p className="text-ink-soft text-2xs">
         工作流内 note 节点的说明正文（共 {notes.length} 条）。点「翻译成中文」用已配置的 LLM 翻译，
         节点名 / 参数名等技术词会原样保留。
       </p>
@@ -78,7 +78,7 @@ export function WorkflowNotesTab({ notes }: WorkflowNotesTabProps) {
               </div>
 
               <div className="mt-3">
-                <p className="text-muted-foreground text-2xs mb-1">原文</p>
+                <p className="text-ink-soft text-2xs mb-1">原文</p>
                 <pre className="text-ink-soft text-2xs bg-canvas-deep overflow-x-auto rounded-md p-3 leading-relaxed whitespace-pre-wrap">
                   {note.text || "（空说明）"}
                 </pre>
@@ -86,7 +86,7 @@ export function WorkflowNotesTab({ notes }: WorkflowNotesTabProps) {
 
               {state.text && (
                 <div className="mt-3">
-                  <p className="text-muted-foreground text-2xs mb-1">中文译文</p>
+                  <p className="text-ink-soft text-2xs mb-1">中文译文</p>
                   <pre className="text-ink-soft text-2xs border-primary/30 bg-primary/5 overflow-x-auto rounded-md border p-3 leading-relaxed whitespace-pre-wrap">
                     {state.text}
                   </pre>

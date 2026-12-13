@@ -38,7 +38,7 @@ export function PerformanceRefBody({
   const hasRef = url.trim() !== "";
   return (
     <>
-      <p className="text-muted-foreground text-2xs mb-2 leading-relaxed">
+      <p className="text-ink-soft text-2xs mb-2 leading-relaxed">
         一段短视频参照，让逐镜生图沿用同一张脸的动态；AI run 也会自动生成。留空则回落定妆照。
       </p>
       {hasRef && (
@@ -76,7 +76,7 @@ export function PerformanceRefBody({
         </Button>
         {hasRef && (
           <Button
-            className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
+            className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
             onClick={onClear}
             size="xs"
             variant="ghost"

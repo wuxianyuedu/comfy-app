@@ -767,9 +767,8 @@ function main(argv) {
     }
     cleaned.push(a);
   }
-  argv = cleaned;
-  const args = argv.filter((a) => !a.startsWith("--"));
-  const flags = new Set(argv.filter((a) => a.startsWith("--")));
+  const args = cleaned.filter((a) => !a.startsWith("--"));
+  const flags = new Set(cleaned.filter((a) => a.startsWith("--")));
   const JSON_OUT = flags.has("--json");
 
   if (!isGitCheckout()) {

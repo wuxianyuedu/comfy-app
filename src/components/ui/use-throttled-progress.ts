@@ -6,6 +6,7 @@
 // 与邻居分工：`watchTask` / `useInterval` 管多久来一次；本出口管多久写一次 state；`~/lib/progress` 管这个数是几；`ProgressBar` 管它长什么样。
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { omitKey } from "~/lib/omit-key";
 
 /** 进度节流的默认窗口：约等于「一秒 10 帧」，肉眼已是连续推进。 */
 export const PROGRESS_THROTTLE_MS = 100;
@@ -172,14 +173,12 @@ export function useThrottledProgressMap(
       setProgress({});
       return;
     }
-    delete lastAtRef.current[key];
+    Reflect.deleteProperty(lastAtRef.current, key);
     setProgress((prev) => {
       if (!(key in prev)) {
         return prev;
       }
-      const next = { ...prev };
-      delete next[key];
-      return next;
+      return omitKey(prev, key);
     });
   }, []);
 
@@ -221,7 +220,7 @@ export function createThrottleGate(): ThrottleGate {
       if (key === undefined) {
         lastAt = {};
       } else {
-        delete lastAt[key];
+        Reflect.deleteProperty(lastAt, key);
       }
     },
   };

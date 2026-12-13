@@ -90,6 +90,7 @@ describe("openUrlInBrowser 的协议闸门", () => {
   it.for([
     ["file:///C:/Users/me/.env"],
     ["file:///etc/passwd"],
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     ["javascript:alert(1)"],
     ["data:text/html,<script>alert(1)</script>"],
     ["comfyapp://open?path=C:/"],

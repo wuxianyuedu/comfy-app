@@ -32,6 +32,8 @@ import {
   verdictFromConclusion,
   VERDICT_ENV_KEY,
 } from "../scripts/ci/ci-ga-verdict-callback.mjs";
+/* 派发↔回读的配对判据（#6550）：号与 sha 都从标题读回，认法只此一份。 */
+import { prOfBuild, shaFromTitle } from "../scripts/ci/ci-ga-verdict-ids.mjs";
 
 const SHA = "a".repeat(40);
 const BASE_ENV = {
@@ -48,16 +50,25 @@ describe("结论折叠：fail-closed", () => {
     }
   });
 
-  it("红词 / 取消 / 跑挂 / 空串 / 未认得的词一律按红", () => {
-    for (const red of ["failure", "cancelled", "timed_out", "startup_failure", "", "weird"]) {
+  it("红词 / 跑挂 / 空串 / 未认得的词一律按红", () => {
+    for (const red of ["failure", "timed_out", "startup_failure", "", "weird"]) {
       expect(verdictFromConclusion(red)).toBe("failure");
     }
   });
 
-  it("needs.*.result：任一红即红，全 success/skipped 才绿，空清单没结论", () => {
+  /* #6546：被后来的一跑取代（cancelled）不是判据红 —— 折成未判定词 `unknown`，
+   * 判定端退 2（fail-closed 照旧拦合），不再让「没跑完」与「断言红」同形。 */
+  it("cancelled ⇒ `unknown`（未判定，不冒充判据红）", () => {
+    expect(verdictFromConclusion("cancelled")).toBe("unknown");
+    expect(verdictFromConclusion("CANCELLED")).toBe("unknown");
+  });
+
+  it("needs.*.result：真红优先，只有取消算取消，全 success/skipped 才绿，空清单没结论", () => {
     expect(conclusionFromJobResults("success, success, skipped")).toBe("success");
     expect(conclusionFromJobResults("success, failure, skipped")).toBe("failure");
-    expect(conclusionFromJobResults("success, cancelled")).toBe("failure");
+    /* 取消与真红同时在场 ⇒ 仍按红（真红优先，不把断言失败洗成没跑完）。 */
+    expect(conclusionFromJobResults("failure, cancelled")).toBe("failure");
+    expect(conclusionFromJobResults("success, cancelled")).toBe("cancelled");
     expect(conclusionFromJobResults("")).toBe("");
   });
 });
@@ -211,17 +222,35 @@ describe("标题拼装：单行、带上 PR 号、有无都不改退码（#3981�
     expect(buildTitle("feat: x", "HEAD")).toBe("feat: x");
   });
 
+  /* ---- #6550：绑定 sha 写进标题，给回读侧一条不依赖日志正文的身份出处 ---- */
+  it("带上合法 sha 时标题尾附 ` · sha=<40hex>`（小写归一）", () => {
+    expect(buildTitle("feat: x", "3981", SHA)).toBe(`feat: x (#3981) · sha=${SHA}`);
+    expect(buildTitle("feat: x", "3981", "A".repeat(40))).toBe(`feat: x (#3981) · sha=${SHA}`);
+  });
+
+  it("sha 非法（短 / 非十六进制 / 缺席）⇒ 不带尾缀，不写半成品", () => {
+    expect(buildTitle("feat: x", "3981", "abc")).toBe("feat: x (#3981)");
+    expect(buildTitle("feat: x", "3981", "z".repeat(40))).toBe("feat: x (#3981)");
+    expect(buildTitle("feat: x", "3981")).toBe("feat: x (#3981)");
+  });
+
+  it("标题与 sha 的配对能被 `prOfBuild` + `shaFromTitle` 原样读回（派发↔回读闭环）", () => {
+    const title = buildTitle("fix(ci): 示例", "6550", SHA);
+    expect(prOfBuild({ title })).toBe("6550");
+    expect(shaFromTitle(title)).toBe(SHA);
+  });
+
   it("标题从 env 读、`--title` 优先；标题缺席不影响 resolveCallbackContext 的 ok", () => {
     const fromEnv = resolveCallbackContext({
       argv: ["--conclusion", "success"],
       env: { ...BASE_ENV, [TITLE_ENV_KEY]: "from env" },
     });
-    expect(fromEnv.ok && fromEnv.title).toBe("from env (#3378)");
+    expect(fromEnv.ok && fromEnv.title).toBe(`from env (#3378) · sha=${SHA}`);
     const fromArgv = resolveCallbackContext({
       argv: ["--conclusion", "success", "--title", "from argv"],
       env: { ...BASE_ENV, [TITLE_ENV_KEY]: "from env" },
     });
-    expect(fromArgv.ok && fromArgv.title).toBe("from argv (#3378)");
+    expect(fromArgv.ok && fromArgv.title).toBe(`from argv (#3378) · sha=${SHA}`);
     /* 标题是可选件：缺席只让那一列回落平台缺省，不该让一条本可送达的结论送不出去。 */
     const none = resolveCallbackContext({ argv: ["--conclusion", "success"], env: BASE_ENV });
     expect(none.ok && none.title).toBe("");

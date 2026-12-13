@@ -68,25 +68,49 @@
 import path from "node:path";
 import process from "node:process";
 
+import { shapeOf } from "./ci-ga-verdict-owner.mjs";
+import { executorVersionOf } from "./ci-ga-verdict-executor.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
-import { readOption } from "./ci-ga-verdict-callback.mjs";
+
+/* 判红 / 判绿那一行的身份读数住在 `ci-ga-verdict-attribution.mjs`（R5 的 900 行硬闸拆
+ * 出来的声明层）；这里再导出一次，让既有调用面（本文件的主流程、用例的转出口）
+ * 逐字不变 —— 一份实现、多个出口（§12.18）。 */
+import { attributionLines, greenCredentialLines } from "./ci-ga-verdict-attribution.mjs";
+/* 「判红了，日志去哪取」那条提示（`max-lines` 400 行口径切出来的那份）：主流程用 + 下面转出。 */
+import { errorLogsHint } from "./ci-ga-verdict-hint-logs.mjs";
 import { readDispatchEvidence, renderDispatchEvidence } from "./ci-ga-verdict-evidence.mjs";
 import {
+  ABSENT_MARK,
+  DENIED_MARK,
+  callbackBuildClockOf,
+  readRunShas,
   field,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
   STATUS_PREFIX,
 } from "./ci-ga-verdict-status.mjs";
+/* 收工话术与收工判定住在 `ci-ga-verdict-verdict.mjs`（`finishAndExit` / `stopDecision` /
+ * `terminalLookPending`，ISSUE #6491 / #6496 / #6510）：同一份读数的几个消费面，
+ * 拆开住会把本文件顶到 `max-lines` 的余量上。 */
+import { finishAndExit, stopDecision, terminalLookPending } from "./ci-ga-verdict-verdict.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
+/* 「回调 build 不动了就再送一次」那一枚读数（ISSUE #6506）住在独立一份里：累计 / 准入 /
+ * 该不该重跑 / 念什么，与轮询链隔开 —— 判据与退码一个字都不在那里。 */
+import { handleStall } from "./ci-ga-verdict-rerun.mjs";
+/* 「回调自报身份」这条证据的读取与缓存（ISSUE #6506 从这份文件搬出去）：缓存规则是
+ * **策略**，每多一种「这一读没认出来」的成因长的都是它，轮询链一个字都不用动。 */
+import { makeIdentityReader } from "./ci-ga-verdict-identity-reader.mjs";
+import { readOption, sendCallback } from "./ci-ga-verdict-callback.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 
-/* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`（R5 的 900 行硬闸拆出来的）；这里
- * 原样再导出，让既有 import（用例、`tests/no-platform-ci-config.test.ts` 那一族）逐字
- * 不变 —— 一份实现、多个出口（§12.18）。 */
+/* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`；这里原样再导出，既有 import 逐字
+ * 不变（一份实现、多个出口，§12.18）。 */
 export {
   belongsToOtherRun,
+  ownerOf,
   pipelineIdOf,
+  prOfBuild,
   readCallbackOwners,
   readCallbackSnList,
   readCallbackStatus,
@@ -94,6 +118,43 @@ export {
   snOfTargetUrl,
   STATUS_PREFIX,
 } from "./ci-ga-verdict-status.mjs";
+
+/* 人读读数那一层同样原样再导出（一份实现、多个出口，§12.18）—— 用例与
+ * `tests/no-platform-ci-config.test.ts` 那一族按这个入口 import，逐字不变。 */
+export {
+  absentLines,
+  identityNotRecognizedLines,
+  notOursLines,
+  otherRunLines,
+  ownerShaMissingLines,
+  ownersDeniedLines,
+  unrecognizedTerminalLines,
+  unverifiedLines,
+} from "./ci-ga-verdict-hints.mjs";
+/* 「那一行比本跑还老」的读数与「只说一次」策略（ISSUE #6624）：话术与策略都在同族件，
+ * 本格只负责每轮叫一次（回读格本体贴着 max-lines 余量，见 #6491）。 */
+import { makeRunWindowObserver } from "./ci-ga-verdict-hints.mjs";
+/* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
+ * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
+import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
+
+/* `shapeOf` 的**判据**住在 `ci-ga-verdict-owner.mjs`（ISSUE #6499）：它读的就是
+ * `out.probe` 交出来的那一份对象，两处形状放一起才不会漂开成「读数恒空、没人看得见」。
+ * 出口照旧从这里转出去，既有 import 一字未改。 */
+export { identityLine, identityMarkLines, missReasonOf, shapeOf };
+
+/* 「这一眼折成什么」那几条纯判据（ISSUE #6372 / #6452）住在 `ci-ga-verdict-fold.mjs`：
+ * 一份实现、多个出口（§12.18），既有 import 逐字不变。 */
+import { onlyOthersRun, unverifiedStatus, verdictFromStatus } from "./ci-ga-verdict-fold.mjs";
+
+export {
+  onlyOthersRun,
+  ownersDenied,
+  unverifiedStatus,
+  verdictFromStatus,
+} from "./ci-ga-verdict-fold.mjs";
+
+export { attributionLines, greenCredentialLines } from "./ci-ga-verdict-attribution.mjs";
 
 /** 单次读数请求的墙钟预算（#4446）：无 `signal` 的 fetch 在对端不回话时会挂到
  *  undici 的默认超时；与同族请求层（`ci-github-verdict-request.mjs` 的 30s 档）
@@ -129,249 +190,24 @@ export const DEFAULT_BUDGET_MS = 70 * 60 * 1000;
  *  70m 预算下 10s 一眼的开销可忽略。 */
 export const DEFAULT_POLL_MS = 10 * 1000;
 
-/** 明确终态词：绿一档、红一档，其余都算「还没判完」。 */
-const GREEN_STATES = new Set(["success"]);
-const RED_STATES = new Set(["failure", "error"]);
+/* 绿 / 红 / 终态三个词表住在 `ci-ga-verdict-verdict.mjs`（折三态那一个出处）——
+ * 这里 import 回来给轮询用，别在本文件再写一份。 */
 
-/** 跑完了的那几个词（绿词 ∪ 红词）。只用来回答「还值不值得等」，不参与折码。 */
-const TERMINAL_STATES = new Set([...GREEN_STATES, ...RED_STATES]);
+/* 一次 HTTP 读数的最小形状（注入面用），既有调用方逐字不变。 */
+/** @typedef {{ok: boolean, status: number, json: () => Promise<any>}} FetchResponse */
+/** @typedef {(url: string, init: {headers: Record<string, string>}) => Promise<FetchResponse>} FetchLike */
 
-/**
- * 一次 HTTP 读数的最小形状（注入面用）。
- *
- * @typedef {{ok: boolean, status: number, json: () => Promise<any>}} FetchResponse
- * @typedef {(url: string, init: {headers: Record<string, string>}) => Promise<FetchResponse>} FetchLike
- */
+/* 判红时「日志怎么取」那条提示住在 `ci-ga-verdict-hint-logs.mjs`（`max-lines` 400 行口径
+ * 切出来的）；这里再导出一次，既有调用面逐字不变（§12.18）。 */
+export { errorLogsHint };
 
 /**
- * 这条读数**只属于别人那一跑**吗（ISSUE #6372）：看见的那几笔回调全部认得出绑的
- * sha，而一笔都不是本跑的预合并 sha。
- *
- * 与 {@link verdictFromStatus} 的「没判过」分开念的是**下一步**：`CODE.NO_FACT`
- * 是「再等等，本跑的回调会来」；本函数那一档是「来的那一笔不属于本跑，等也等不到」——
- * 后者退码与前者**同一个**（都是 2、fail-closed 拦合），差别只在话术与提前收工。
- *
- * #6372 第一跑的现场：`--sha` 传的是 `CNB_PULL_REQUEST_MERGE_SHA`，而平台把
- * `CNB_PULL_REQUEST_*` 注入到**集群侧**、值不进容器环境 ⇒ 本跑 sha 恒为空 ⇒
- * {@link belongsToOtherRun} 的「本跑 sha 缺席 ⇒ 照旧入账」那条安全边际被一笔绑着别人
- * sha 的旧回调填满，本跑那笔反而被一直排除在外，直到涨到 70m 预算。
- *
- * 判据只认**已有**的归属读数（那笔 build 绑的 sha），不比 PR 号：status 项自始至终
- * 没有「我属于哪张 PR」这个字段（#6240 已踩过）。任何一笔认不出 sha ⇒ 不算「只属于
- * 别人」（证据不全不作恶，照旧等满预算）。
- *
- * @param {{present: boolean, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
- * @returns {boolean} true ⇒ 看见的回调没有一笔是本跑的
- */
-export function onlyOthersRun(status) {
-  if (status.present || status.unverified) {
-    return false;
-  }
-  const seen = Array.isArray(status.others) ? status.others : [];
-  return seen.length > 0 && seen.every((item) => String(item?.sha ?? "").trim() !== "");
-}
-
-/**
- * 本跑那一笔**认不出是谁的**（ISSUE #6372 第三跑）：归属表里没有它的 sha 读数，而
- * 本跑 sha 与归属链**都问过**（是那一跑「环 1 定向查 + 环 2 翻页全 403」的现场，
- * PR 档令牌没有 `repo-cnb-history:r`）。
- *
- * 这一档与「别人的」同档处置，理由是同一条：**「读不出来」不是「它是本跑的」**。
- * `#6240` 的安全边际把「认不出 ⇒ 照旧入账」写成了结论，于是那一跑的结果是
- * **一笔来路不明的 status 直接判红**，而同一个进程下一行的
- * `attributionLines` 对**同一笔**念的是「归属不可判：缺 sha 读数」—— 两句话互相
- * 打架，判决站在激进的那一边。认不出 ⇒ 退 `2`（没判过，fail-closed 拦合），
- * 与「别人的红」同一个出口，差别仍在话术：这一笔要先补**读权**，不是等下一个回调。
- *
- * **但「认不出」只有在那笔已经跑完时才收工**（`cnb-m8e-1k9ba2upc` 现场）：那一跑
- * 的 `state=pending` —— 回调 build 还在跑、GA 的结论就在路上，可这一档当时一看
- * 认不出就收工退 2，等于**用「我没读权」替 GA 抢答**，而它随后就把 `success`
- * 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等，那一支不归本条管；
- * 只有终态（`success` / `failure` / `error`）还认不出，才是「再等也变不出证据」。
- *
- * 而且**绿不算**：`success` 是 GA 自己把结论送到了，归属只说明「查不到这条 status
- * 属于哪一跑」，不说明这条绿不成立。把它降成 2 等于拿一枚读不到的读权去拦一个已经
- * 送到的结论 —— fail-closed 拦的是「没结论」，不是「结论来了但信使的工牌没带」。
- * 红仍然算（`failure` / `error`）：把别人的红折成本跑的红是拿别人的失败拦合，
- * 那一半的理由一个字没变。
- *
- * @param {{unverified?: boolean, state?: string}} status 本族读数
- * @returns {boolean} true ⇒ 本跑那一笔已跑完、且折出来的不是绿，却认不出归属
- */
-export function unverifiedStatus(status) {
-  if (status.unverified !== true) {
-    return false;
-  }
-  const state = String(status.state ?? "").toLowerCase();
-  /* 终态集合与 {@link verdictFromStatus} 同源（它才是三态那一个出处），这里只问
-   * 「跑完了没有」—— 没跑完就照旧继续等，理由与 #3593 / #5807 同一条。
-   * 绿再单独放行：它是「结论到了」，归属读不出来不该盖住它。 */
-  return TERMINAL_STATES.has(state) && !GREEN_STATES.has(state);
-}
-
-/**
- * 把一条读数折成三态（绿 / 红 / 还没判完）。
- *
- * 只有「别人那几份」入不了账（`others` 非空、本跑一份没有）时仍是 `NO_FACT`：
- * 那条 context 集合里确实躺着一笔旧判决，但它不是本跑判了什么（ISSUE #6240）——
- * 要不要**提前收工**由调用方问 {@link onlyOthersRun}，本函数仍是三态那一个出处。
- *
- * 入参就是 {@link readCallbackStatus} 的原样返回值（`state` 在「本跑一份没有」时是
- * 空串），照抄那一形由用例直接喂 `{ present, others }` 读第四档 —— 所以形状里带上
- * `others`，别收窄成 `{present, state}`：那会把「第四档读什么」挡在类型面之外。
- *
- * @param {{present: boolean, state: string, unverified?: boolean, others?: Array<{sha: string}>}} status 本族读数
- * @returns {number} 0 绿 / 1 红 / 2 还没判完或没判过
- */
-export function verdictFromStatus(status) {
-  if (!status.present) {
-    return CODE.NO_FACT;
-  }
-  if (GREEN_STATES.has(status.state)) {
-    return CODE.OK;
-  }
-  if (RED_STATES.has(status.state)) {
-    return CODE.FAIL;
-  }
-  return CODE.NO_FACT;
-}
-
-/**
- * 本条读数**归属于谁**（ISSUE #6369）：判红 / 判绿那一行后面补的身份读数。
- *
- * 这一格的读数此前只有一句 `state=failure ⇒ 红`：红的时候读者拿不到「这条 status
- * 属于哪笔回调、绑的是哪个 sha、什么时候写的」—— 于是 #6365 现场只能翻另一张单子的
- * 日志才知道「那是 #6367 的 failure」。而这三件读数**本来就在手上**：`context` 与
- * `updated_at` 是 status 项自带的，`target_url` 的那串 sn 还能回查到它绑的 sha
- * （{@link readCallbackOwners} 已经查过一轮）。
- *
- * 只读、不改三态、不进 `--json` 那一行机器读数（机器消费方读的是字段，不是散文）。
- *
- * @param {{context?: string, sn?: string, sha?: string, updatedAt?: string}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
- */
-export function attributionLines(status, mergeSha) {
-  const sn = String(status?.sn ?? "");
-  const sha = String(status?.sha ?? "");
-  const context = String(status?.context ?? "");
-  const updatedAt = String(status?.updatedAt ?? "");
-  if (sn === "" && sha === "" && context === "") {
-    return [];
-  }
-  const mine = String(mergeSha ?? "")
-    .trim()
-    .toLowerCase();
-  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
-  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  const relation =
-    sha === "" || mine === ""
-      ? "(归属不可判：缺 sha 读数)"
-      : sha.toLowerCase() === mine
-        ? "本跑"
-        : "**不是本跑**";
-  return [
-    `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
-      `绑 sha=${short(sha)}${updatedAt ? ` · 写入 ${updatedAt}` : ""} · ${relation}`,
-  ];
-}
-
-/**
- * 判红那一眼补的人读提示：本格只读 GA 结论，失败 job 的日志正文怎么取。
- *
- * 日志正文由 GA 收尾 job 搬到 CNB（附件 + PR 评论/描述镜像），本地取回入口是
- * `pnpm ship --gh-logs pr:<号>`（站内读、无需出站 github.com）。提示只在**明确判红**
- * 时打（绿 / 没判过都不打），且只读：不改三态、不改退码、不发网络请求。命令形状与
- * `ci-ga-logs-relay.mjs` 评论/描述里那条同源，由用例逐字对账，别两处各写一份形状。
- *
- * @param {string} pr PR 号（IID；前提齐全时必是数字串）
- * @returns {string[]} 逐行日志（每行自带 `[ga-readout]` 前缀）
- */
-export function errorLogsHint(pr) {
-  return [
-    "[ga-readout] 判红了：本格只站内回读 GA 送回的结论（commit-statuses），这里没有失败 job 的日志正文。",
-    `[ga-readout] 错误日志怎么取：\`pnpm ship --gh-logs pr:${pr}\`（优先从 CNB 站内读判红日志附件，无需出站 github.com，也不需要 GitHub 令牌）。`,
-    "[ga-readout] 同一份附件链也挂在本 PR 的评论与描述里，可直接点开；CNB 侧缺席会如实念一行并退回 GitHub 链路。",
-  ];
-}
-
-/**
- * 「来的回调不是本跑的」那一档的人读读数（ISSUE #6372）。
- *
- * 这一档**不是**判红、也不是判绿：读到的那几笔回调都认得出绑的 sha，而一笔都不是
- * 本跑的预合并 sha。把它印成红是拿别人的失败拦本 PR 的合（#6365 现场），印成绿是
- * 更坏的放行 —— 所以它和「没判过」同档（退码 `2`），但**话术**必须说清是哪一种没
- * 判过，否则读者只看到「status 缺席」会去查错误的方向。
- *
- * 只读：不改三态退码、不发网络请求，也不进 `--json` 那一行机器读数。
- *
- * @param {{others: Array<{sn: string, sha: string, state: string, context: string}>}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
- */
-export function notOursLines(status, mergeSha) {
-  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
-  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  const seen = Array.isArray(status?.others) ? status.others : [];
-  const lines = [
-    `[ga-readout] 结论：exit 2 —— 没判过本跑的结论（平台上那 ${seen.length} 笔回调都不是本跑的）`,
-  ];
-  for (const other of seen) {
-    lines.push(
-      `[ga-readout]   回调 build=${other.sn || "(未标)"} · 绑 sha=${short(String(other.sha ?? ""))} · ` +
-        `state=${other.state || "(空)"} ⇒ 与本跑 sha=${short(String(mergeSha ?? ""))} 不同源，不入账`,
-    );
-  }
-  lines.push(
-    "[ga-readout] 为什么不折红/折绿：别人的红折成本 PR 的红 = 拿别人的失败拦合，别人的绿折成本 PR 的绿 = 更坏的放行。",
-    "[ga-readout] 下一动作：核 GA 收尾 job 送回来的那笔回调绑的是不是本 PR 的预合并 sha" +
-      "（派发侧读 `CNB_PULL_REQUEST_MERGE_SHA`，见 `scripts/ci/ci-ga-verdict-callback.mjs`）。",
-  );
-  return lines;
-}
-
-/**
- * 「本跑那一笔认不出是谁的」那一档的人读读数（ISSUE #6372 第三跑）。
- *
- * 与 {@link notOursLines} 同档（都是 `2`、都是 fail-closed 拦合），但**下一步不同**：
- * 那一档是「来的不是本跑的，等本跑那笔」；这一档是「来的可能就是本跑的，可我没有
- * 证据链把它认下来」—— 要补的是**读权**，等下去不会变出证据。
- *
- * 现场（`cnb-3n3-1k9b8ijmj`）：环 1 定向查与环 2 翻页都 403（PR 档令牌没有
- * `repo-cnb-history:r`，#3491），归属表是空的；而 status 里那笔 `state=error`
- * 就是本跑自己的回调。上一版把它折成了红 —— 判决站在「读不出来 = 它是本跑的」
- * 这一边，而同一进程下一行 `attributionLines` 念的是「归属不可判：缺 sha 读数」。
- *
- * @param {{sn: string, sha: string, state: string, context: string, updatedAt?: string}} status 本族读数
- * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
- * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）
- */
-export function unverifiedLines(status, mergeSha) {
-  /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
-  const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  return [
-    "[ga-readout] 结论：exit 2 —— 本跑那一笔**认不出归属**（读不出来 ≠ 它是本跑的）",
-    `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
-      `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
-    "[ga-readout] 归属链两环都没答：定向查 `build get-build-logs --sn <构建号>` 与翻页",
-    "  `--event api_trigger_ga_verdict`。PR 档令牌缺 `repo-cnb-history:r`（#3491）时这两环",
-    "  全 403，归属表恒为空 —— 这一档与「别人的红」同一个出口（2，拦合），但下一动作不是",
-    "  等下一个回调，而是**补读权**（或由派发侧把预合并 sha 直接送进 `env`，见",
-    "  `scripts/ci/ci-ga-verdict-callback.mjs`）。",
-  ];
-}
-
-/**
- * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）。
- *
- * 两处共用一份：终态那一行与**每一眼未终态**的等待行。
- * 未终态那一支原先只打一句同文，读的人在长预算里看不到自己走到哪一段，
- * 只能数行数 —— 而行数不是答案（间隔里有失败退避那一支，长度并不相等）。
+ * 「已经等了多久 / 预算多少」那一句读数（#3593 / ISSUE #5544）：终态那一行与每一眼
+ * 未终态**共用一份**（后者原先只打同文，读的人在长预算里看不到自己走到哪一段）。
  *
  * @param {number} nowMs 当前时刻
  * @param {number} deadlineMs 预算到顶的时刻
  * @param {number} budgetMs 总预算
- * @returns {string} 形如 `已等 3m / 预算 70m`
  */
 export function waitedLabel(nowMs, deadlineMs, budgetMs) {
   const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
@@ -389,22 +225,23 @@ export function waitedLabel(nowMs, deadlineMs, budgetMs) {
  * @returns {number} 恒为 `CODE.NO_FACT`
  */
 export function emitNoFact({ json, state, present, waitedMs, log }) {
-  /** @type {number} */
-  const code = CODE.NO_FACT;
   log(
     json
-      ? JSON.stringify({ code, state, present, waitedMs })
+      ? JSON.stringify({ code: CODE.NO_FACT, state, present, waitedMs })
       : "[ga-readout] 结论：exit 2 —— 没判过（fail-closed：没等到结论不许合）",
   );
-  return code;
+  return CODE.NO_FACT;
 }
 
 /**
  * 主流程：站内短轮询，直到拿到终态或预算到顶。
  *
- * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null}} io
+ * @param {{argv?: string[], env?: Record<string, string | undefined>, fetchImpl?: FetchLike, callbackFetch?: import("./ci-ga-verdict-callback.mjs").FetchLike, now?: () => number, sleep?: (ms: number) => void | Promise<void>, log?: (line: string) => void, run?: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null, identityOf?: (sn: string) => {pr: string, sha: string}}} io
  *   `run` 是**取证**那一跳的平台执行者（`cnb build …`）；不注入时不取证 —— 取证是
  *   让「等一个不存在的东西」提前收工的增益，缺席时退回「照旧等满预算」的老行为。
+ *   `identityOf` 是**只读**的身份读数替身（回调 build 自己日志里那句
+ *   `callback sha=… pr=…`）：与 `run` 同一条「证据缺席不作恶」的口径，它不参与任何
+ *   判决，只替用例把现场那一形摆出来（归属链 403 时唯一还走得到的那条证据）。
  * @returns {Promise<number>} 0 绿 / 1 红 / 2 没判过
  */
 export async function main(io = {}) {
@@ -420,17 +257,11 @@ export async function main(io = {}) {
   const fetchImpl = io.fetchImpl ?? fetch;
   const pr = (readOption(argv, "--pr") || env.CNB_PULL_REQUEST_IID || "").trim();
   const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || "").trim();
-  /* 本跑的预合并 sha（ISSUE #6240）：归属判据的主证据 —— 这条 status 集合本身就是
-   * 「按 sha 分会话」的，读的时候不该把它丢掉。平台在 PR build 上注入
-   * `CNB_PULL_REQUEST_MERGE_SHA`；缺席时归属判据退化成「只认 target_url 的 PR 号」。 */
-  /* 本跑的预合并 sha。`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` 是第一来源，但这一格
-   * **取不到它**（#6372 现场：`--sha ""`，平台把 `CNB_PULL_REQUEST_*` 注入到集群侧、
-   * 值不进容器环境 —— #6218 已记过同一件事）。第二来源是**同一次轮询的应答自己**：
-   * `GET /pulls/{n}/commit-statuses` 的信封顶层带 `sha`，那正是这条 PR 的预合并 sha
-   * （实测 `4b901d1e…` = 本跑的 `CNB_PULL_REQUEST_MERGE_SHA`），而同一次请求已经
-   * 用来读 status 了 ⇒ 不多一次网络、不要任何新权限（`repo-cnb-history:r` 那一枚
-   * PR 档拿不到，#3491）。两处都没有才是空串（当时逐条降级为不按归属筛）。 */
-  const mergeShaGiven = (readOption(argv, "--sha") || env.CNB_PULL_REQUEST_MERGE_SHA || "").trim();
+  /* 本跑预合并 sha 与分支头 sha（ISSUE #6240 / #6442）：取值与强弱都收在 `readRunShas`。 */
+  const { mergeShaGiven, headSha } = readRunShas({
+    option: (name) => readOption(argv, name),
+    env,
+  });
   /** 本跑预合并 sha 的**当前值**（信封里那份每眼可能刷新，故不折成常量）。 */
   let mergeSha = mergeShaGiven;
   const token = (env.CNB_TOKEN || env.CNB_TRIGGER_TOKEN || "").trim();
@@ -439,7 +270,24 @@ export async function main(io = {}) {
   const pollRaw = Number(readOption(argv, "--poll-ms") || DEFAULT_POLL_MS);
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;
   const pollMs = Number.isFinite(pollRaw) && pollRaw > 0 ? pollRaw : DEFAULT_POLL_MS;
+  /* 终态后那一读前先等多久（ISSUE #6519）：平台把那一格的正文写上去要时间，落终态立刻
+   * 读仍然读在写完之前（PR #6513 现场：落终态后那一读还是骨架，隔几分钟同一格 89 行）。
+   * 默认就是下一拍的间隔（10s）；单独一枚而不是复用 `pollMs`，是因为它只影响这一读 ——
+   * 后续各眼的间隔与预算一个字不动。 */
+  const finalLookRaw = Number(readOption(argv, "--final-look-wait-ms") || pollMs);
+  const finalLookWaitMs =
+    Number.isFinite(finalLookRaw) && finalLookRaw >= 0 ? finalLookRaw : pollMs;
   const json = argv.includes("--json");
+  /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` 只会换回 404 / 空体，而它们在旧读数上与「读权
+   * 403」「平台没答」长得一模一样（ISSUE #6479 现场为这绕了两跑）。**不是前提门禁**：
+   * 平台那条读 status 的 GET 与 slug 无关，照样跑，退码也一个字不改。 */
+  if (!json && repo === "") {
+    log(
+      "[ga-readout] 仓库 slug 缺席（`--repo` / `CNB_REPO_SLUG` 都空）⇒ 归属链与取证那几条 " +
+        "`cnb build …` 只会换回 404，读不到任何日志；下一动作是先把它带上。",
+    );
+  }
+
   const reasons = [];
   if (!/^\d+$/.test(pr)) {
     reasons.push("PR 编号缺席（--pr / CNB_PULL_REQUEST_IID）");
@@ -461,12 +309,14 @@ export async function main(io = {}) {
     log(`[ga-readout] DRY-RUN：GET ${url}`);
     return CODE.NO_FACT;
   }
-  /* 开跑前先问一句「派发到底发生没发生」（派发者口径：等的是 GA 的结果，推送镜像
-   * 失败时那个结果永远不会来）。三态里只有 `failed` 会提前收工：`dispatched` 与
-   * `unknown` 都照旧按预算等 —— 取证自己坏掉不许把一条本来等得到的跑提前判红。 */
+  /* 开跑前先问「派发到底发生没发生」（等的是 GA 的结果，推送镜像失败时那个结果永远不会来）。
+   * 只有 `failed` 提前收工：`dispatched` / `unknown` 照旧按预算等。 */
   const evidence = argv.includes("--skip-evidence")
     ? null
     : readDispatchEvidence({
+        /* PR 档形态由这枚注入变量判（ISSUE #6606）：注入的令牌恒无 `repo-cnb-history:r`
+         * ⇒ 取证那一族列表查询一次都不发。用例注入假 `env` 即可走另一支。 */
+        env,
         log,
         pr: Number(pr),
         /* `run` 是注入面：用例给假执行者就不碰平台；**不给**时按检出根起 `cnb`
@@ -485,29 +335,98 @@ export async function main(io = {}) {
     if (evidence.state === "failed") {
       /* 一秒都不轮询：派发没发生 ⇒ GA 那一跑不存在 ⇒ 回调永远不会来。退码仍是 2
        * （没判过 = fail-closed 拦合），只是不再把 70m 预算花在一个不存在的结果上。 */
+      /* 派发没发生 ⇒ 这一跑既没有状态也没有在场证明，两枚都是定值。 */
       return emitNoFact({ json, log, present: false, state: "", waitedMs: 0 });
     }
   }
   const deadline = now() + budgetMs;
   let lastState;
   let lastPresent;
-  /** 已经念过的「不入账」读数（同一笔每 10s 念一次会淹掉日志）。 */
-  const seenOthers = new Set();
+  /* 回调自报身份那条路的读数（#6476 / #6487）：走到哪一步 + 实际读到的正文，只喂话术。 */
+  let lastIdentity = { identityMark: "", identityText: "" };
+  /**
+   * 收工口要的那一份「终态后那一眼到底等了多久、读到了什么」（ISSUE #6519）。
+   *
+   * 三个数只有在这一读真发生过时才有值；没发生过就是「没等」，读者据此分开
+   * 「没等到正文」与「压根没等到」（后者是判据没走到那条路）。
+   *
+   * @param {{at: {mark?: string}, done: boolean, waitedMs: number}} io 这一读的状态
+   * @returns {{waitedMs: number, mark: string}} 读数（`done` 为假时 `mark` 是空串）
+   */
+  const lastFinalLook = ({ at, done, waitedMs }) =>
+    done ? { waitedMs, mark: at.mark ?? "" } : { waitedMs: 0, mark: "" };
+  const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
+  /* 本跑窗口里两条归属读数（旧行 / 本跑期间出现），含「只说一次 + 不掺机器档」：
+   * 话术与策略都在同族件，这里只拿一个出口（ISSUE #6624 / #6627，余量见 #6491）。 */
+  const observeRunWindow = makeRunWindowObserver({ json, log });
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
   /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
    *  与上面那张表里的空值不同：空值只是「这张表没有它的读数」，而这一枚是
    *  「归属链问过、它没答」的当场读数 —— 只有它能支撑「认不出归属」这一档结论。 */
   const ownerUnanswered = new Set();
+  /** 「归属链被读权挡回来了」（ISSUE #6452）：三环里任何一环 403 就记进来。
+   *  与上面那一枚同为**输出面**，区别是它回答的是「这条路走不通」而不是「问过没答」。
+   *  同一个集合里还挂着 {@link ABSENT_MARK}（ISSUE #6461）—— 那是**比 403 更前一层**
+   *  的缺席（这台机器上根本没有 `cnb`），两档的下一动作完全不同，所以分开念。 */
+  const ownerDenied = new Set();
   /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
    * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
   /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
-  const ownersRun =
+  const resolvedRun =
     "run" in io && io.run !== undefined
-      ? /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */ (
-          io.run
-        )
+      ? io.run
       : makeRunner(path.resolve(import.meta.dirname, "../.."));
+  /** 同上，但类型收窄成「一定有执行者」——`callbackBuildClockOf()` 的入参要它。 */
+  /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult)} */
+  const ownersRun =
+    resolvedRun ?? (() => ({ error: "ENOENT", status: -1, stdout: "", stderr: "" }));
+  /* 「同一笔回调 build 连续几眼一动不动」的累计（ISSUE #6506）：连了几眼 / 上一眼那份签名 /
+   * 这一轮重送了几次 / 距上一次重送过了几眼。四枚只由 `handleStall()` 改 —— 计数与准入的
+   * 先后本身就是判据的一半（现场：`Pending` 12 次后转 `State=Failed`、`updateTime` 不动）。 */
+  let rerunState = { reruns: 0, signature: "", sinceRerun: 0, stall: 0 };
+  /* 「上一读形态 / 终态后读过没」（ISSUE #6510）：收工之前要不要为那一格补一次读数，
+   * 靠 `terminalLookPending()` 拿这两枚判（判据住在 `ci-ga-verdict-verdict.mjs`）。 */
+  let finalLook = { mark: "", pending: false };
+  let finalLookDone = false;
+  /* 「这一次为终态后的那一眼等了几毫秒」（ISSUE #6519）：平台把那一格的正文写上去要时间，
+   * 落终态立刻读仍然读在写完之前。等一拍再读；这一枚只喂读数，不改判决 ——
+   * 读者要能分开「没等 / 等了但没读到 / 等了读到了」三件事。 */
+  let finalLookWaitedMs = 0;
+  /* 「回调自报身份」这条证据的读取与缓存搬去了 `ci-ga-verdict-identity-reader.mjs` 的
+   * `makeIdentityReader()`（ISSUE #6506）：缓存规则是**策略**，每多一种「这一读没认出来」
+   * 的成因长的都是它，轮询链一个字都不用动 —— 它要在这份文件里做的只有交几个出口。 */
+  const readIdentity = makeIdentityReader({
+    json,
+    log,
+    repo,
+    run: ownersRun,
+    version: executorVersionOf,
+  });
+  /**
+   * 同一读再包一层，把「这一格这一刻是不是骨架」这枚**原始读数**交回给收工口
+   * （ISSUE #6510）：`terminalLookPending()` 要它决定「落终态之后要不要再读一眼」，
+   * 而读取与缓存那一份只认身份与话术。`pending` 不按 `mark` 反推 —— 认不出时
+   * `(no-content)` 之外还有 `(denied)` / `(broken)`，它们的下一动作不同。
+   *
+   * @param {string} sn 回调 build 的构建号
+   * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 与
+   *   {@link makeIdentityReader} 同一份契约（逐字不加字段 —— 调用方按三枚消费）
+   */
+  const identityReadingOf = (sn) => {
+    const reading = readIdentity(sn);
+    finalLook = { mark: reading.mark, pending: reading.pending === true };
+    return reading;
+  };
+  /**
+   * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
+   * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
+   *
+   * @param {string} sn 回调 build 的构建号
+   * @returns {{pr: string, sha: string}} 自报的身份（认不出时为空串）
+   */
+  const identityOf = (sn) =>
+    io.identityOf instanceof Function ? io.identityOf(sn) : identityReadingOf(sn).identity;
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
   let requestFailures = 0;
   for (;;) {
@@ -557,25 +476,10 @@ export async function main(io = {}) {
         ownerShaOf.set(item, "");
       }
     }
-    const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
-    if (unknownSns.length > 0) {
-      const found = readCallbackOwners({
-        log,
-        run: ownersRun,
-        slug: repo,
-        sns: unknownSns,
-        unanswered: ownerUnanswered,
-      });
-      for (const [sn, sha] of found) {
-        ownerShaOf.set(sn, sha);
-      }
-      /* 上一轮没答成、这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数。 */
-      for (const sn of found.keys()) {
-        ownerUnanswered.delete(sn);
-      }
-    }
     /* 信封自带的 `sha` 一旦读到就收下（见 `mergeSha` 那段注释）：它是这一跑的
-     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。 */
+     * 预合并 sha，而归属判据要的正是它。读不到就保持原值，一个字不改。
+     * ⚠️ 这一段**必须排在归属链之前**：归属链的「按本跑 sha 定向枚举」（ISSUE #6437）
+     * 拿的就是这一份值 —— 排在前者永远看到上一眼（首眼为空）的旧值。 */
     const bodySha = String(field(payload, "sha") ?? "").trim();
     if (mergeSha === "" && bodySha !== "") {
       mergeSha = bodySha;
@@ -583,16 +487,98 @@ export async function main(io = {}) {
         `[ga-readout] 本跑预合并 sha 取自应答信封：${bodySha.slice(0, 8)}（--sha 与平台注入都缺席）`,
       );
     }
+    const unknownSns = [...ownerShaOf].filter(([, sha]) => sha === "").map(([sn]) => sn);
+    /* 「按本跑预合并 sha 定向枚举」（ISSUE #6437）：`fromTargetUrl` 收「从 status 项的
+     * `target_url` 认出来的那几笔」，`byRunSha` 收「按本跑 sha 枚举出来的那几笔」。
+     * 后者是**归属链的另一端**（前几环都从 `target_url` 起头，而平台那份 status 项
+     * 可以不带它 —— #6436 现场一条都没有 ⇒ 一笔都问不出去）。认出来的按 sn 入表，
+     * 与前者走同一张表；`ownersRead` 也靠这两份非空来数「这一眼到底问成没问成」。 */
+    /** @type {{byRunSha: Map<string, {sha?: string, title?: string, eventUrl?: string}>, fromTargetUrl: number}} */
+    const attribution = { byRunSha: new Map(), fromTargetUrl: 0 };
+    if (unknownSns.length > 0 || (ownerShaOf.size === 0 && mergeSha !== "")) {
+      const found = readCallbackOwners({
+        deniedOut: ownerDenied,
+        /* 同上（ISSUE #6606）：PR 档 ⇒ 环 3 / 环 2/4 那两族列表查询不发，输出面与「403 挡回来」同形。 */
+        env,
+        /* `--json` 只吐机器读数那一行（与「判红提示不给 --json」同一条口径）：归属链
+         * 的人读散文不进机器档，否则机器消费方会被几行散文打断。 */
+        log: json ? () => {} : log,
+        run: ownersRun,
+        slug: repo,
+        sns: unknownSns,
+        mergeSha,
+        unanswered: ownerUnanswered,
+      });
+      const linked = new Set(readCallbackSnList(payload));
+      for (const [sn, owner] of found) {
+        ownerShaOf.set(sn, owner);
+        if (linked.has(sn)) {
+          attribution.fromTargetUrl += 1;
+        } else {
+          attribution.byRunSha.set(sn, owner);
+        }
+        /* 这一轮读出来了 ⇒ 摘掉「问过没答」那枚读数（ISSUE #6472）。但「**问到了记录**」
+         * 与「**读到了它能对号的那枚 sha**」是两件事：记录读回来、自报 PR 号是本跑、
+         * 而记录里没有 `sha` 字段时（PR #6466 · `cnb-9kj-1k9fvtout5` 现场），那枚读数
+         * 必须留着 —— `readCallbackStatus` 的「认得出、只是缺 sha」那一档（`ownerAsked`）
+         * 靠它，扫掉就退回「照旧入账」，一笔本跑终态会被折成红。 */
+        if (owner.sha !== "") {
+          ownerUnanswered.delete(sn);
+        }
+      }
+    }
+    /* 枚举出来的那一笔也进这张表（ISSUE #6491）：`target_url` 缺席时它就是这条 status 的
+     * 构建号，而 `unknownSns` 只收这张表的键。多笔时无解，与 `onlyOneEnum` 同一条前提。 */
+    const one = attribution.byRunSha.size === 1 ? attribution.byRunSha.entries().next() : null;
+    if (unknownSns.length === 0 && one?.done === false) {
+      ownerShaOf.set(one.value[0], one.value[1]);
+    }
     /* 「这一笔认不出是谁的」要说得出为什么（#6372 第三跑）：`payloadSha` 是信封
      * 顶层那份本跑 sha，`ownersRead` 说明归属链**问过平台**（哪怕读回来是空的）。
      * 两枚只喂 `unverified` 那一个读数，不参与入不入账的判定。 */
-    const status = readCallbackStatus(payload, { sha: mergeSha }, ownerShaOf, {
+    const status = readCallbackStatus(payload, { headSha, pr, sha: mergeSha }, ownerShaOf, {
+      /* 两枚成因都从同一个 Set 里取（`readCallbackOwners` 的输出面），但折成的布尔
+       * **各是各的**（ISSUE #6461）：执行者缺席比 403 更前一层，下一动作完全不同。 */
+      absent: ownerDenied.has(ABSENT_MARK),
+      denied: ownerDenied.has(DENIED_MARK),
+      identityOf,
       ownersRead: true,
       payloadSha: bodySha,
       ownersUnanswered: ownerUnanswered,
+      /* 本跑回读格的起始时刻（ISSUE #6624）：早于它的终态行**可能是上一跑**写的（网页重建不改
+       * tip ⇒ 复用同一枚预合并合成提交，sha 上分不出来）。只用来出一条读数，不改判决。 */
+      runStartMs: deadline - budgetMs,
+      /* 上一眼这一族一行都没有（`lastPresent` 就是那一眼的读数，无需另立状态）：
+       * 与这一眼的终态合起来 ⇒ 归属由出现时机证明（ISSUE #6627）。 */
+      sawAbsentBefore: lastPresent === false,
+      ...attribution,
     });
     lastPresent = status.present;
     lastState = status.state;
+    /* 本跑窗口里的两条归属读数：旧行（只说、不摘）与本跑期间出现（#6624 / #6627）。 */
+    observeRunWindow(status, deadline - budgetMs);
+    /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
+     * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
+    if (status.sn !== "") {
+      const { mark = "", text = "" } = identityReadingOf(status.sn);
+      lastIdentity = { identityMark: mark, identityText: text };
+    }
+    /* 「这一笔再等也不会动」⇒ 请 GA 侧再送一次（ISSUE #6506）：判据、累计、准入、发请求与
+     * 那句读数全在 `handleStall()` 里（它要在这份文件里做的只有交读数与接回累计）。 */
+    // oxlint-disable-next-line no-await-in-loop -- 重送是轮询里的一步，串行才有意义
+    rerunState = await handleStall({
+      clockOf: (sn) => callbackBuildClockOf(ownersRun, repo, sn),
+      /* 重送与派发那一跳**同一份**请求形状（§12.18）：`sendCallback` 就是那一条。 */
+      send: (ctx) =>
+        sendCallback({ ctx: { endpoint, repo, token, ...ctx }, fetchImpl: io.callbackFetch, log }),
+      counted: rerunState,
+      log,
+      pr,
+      sha: mergeSha,
+      silence: json,
+      sn: status.sn,
+      state: lastState,
+    });
     /* 看见了、但**不是本跑**的那几条（绑的是别的预合并 sha）：念一次读数就够了。
      * 它们是「平台上另有一笔旧判决」，折成红没有任何依据 —— 不入账，也不静默吞掉。 */
     for (const other of status.others) {
@@ -607,92 +593,103 @@ export async function main(io = {}) {
           `不是本跑（sha=${mergeSha.slice(0, 8) || "(未给)"}）的结论`,
       );
     }
-    /* 「认不出是谁的那一笔」不许判红（#6372 第三跑）：`verdictFromStatus` 仍是三态
-     * 那一个出处，这里只把「证据不足以判它属于本跑」的那一档降回 `NO_FACT` ——
-     * 与「别人的红」同一个出口（`2`，fail-closed 拦合），话术另说。 */
+    /* 「认不出是谁的那一笔」不许判红（#6372）：三态仍只由 `verdictFromStatus` 折，这里只把
+     * 「证据不足以判它属于本跑」那一档降回 `NO_FACT`（`2`，fail-closed 拦合）。 */
     const code = unverifiedStatus(status) ? CODE.NO_FACT : verdictFromStatus(status);
-    /* 第四档读数（#6372）：本族一笔都没入账，而看见的那几笔全都认得出绑的是**别人**
-     * 的预合并 sha ⇒ 本跑的回调再等也不会从它们变出来。退码仍走 `CODE.NO_FACT` 的出口
-     * （`2`，fail-closed 拦合），差别只在话术与「不必把 70m 预算等完」——
-     * `verdictFromStatus` 仍是三态那一个出处，这里不另立第二份判定。 */
     const notOurs = onlyOthersRun(status);
-    /* 「认不出」也是**提前收工**那一支：本跑 sha 与归属链都问过、什么都没读回来
-     * ⇒ 再等一眼也还是同一个空表，等满 70m 不会把读权等出来。 */
+    const stop = stopDecision({ status, code, deadline, at: now() });
+    const {
+      codeWithOwner,
+      terminalUnknown,
+      terminalUnreachable,
+      ownerShaMissing,
+      ownerIdentifiedBySelfReport,
+      otherRun,
+    } = stop;
+    /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。 */
     const notVerifiable = unverifiedStatus(status);
-    /* 「只属于别人」是**提前收工**那一支（#6372）：看见的回调一笔都不是本跑的 ⇒ 再等也
-     * 等不到「本跑的回调变成它」，收工的话术与「派发没发生」同一档（都是没结论）。
-     * 退码不变（`emitNoFact` 恒 `2`），变的只是「不必把 70m 预算花完」。 */
-    if (notOurs || notVerifiable || code !== CODE.NO_FACT || now() >= deadline) {
-      /* 「没判过」那一档要能把「等了多久、预算多少」念出来（#3593）：
-       * 「GA 还在预算里跑」与「GA 压根没起跑」不该共用一句无声的 status 缺席。
-       * 与未终态那一行共用同一个读数函数，免得两处各算一份（ISSUE #5544）。 */
-      const waited = waitedLabel(now(), deadline, budgetMs);
-      const line = status.present
-        ? `[ga-readout] ${STATUS_PREFIX}：state=${status.state || "(空)"} ⇒ ${code === CODE.OK ? "绿" : code === CODE.FAIL ? "红" : `还没判完（${waited}）`}`
-        : `[ga-readout] ${STATUS_PREFIX}：status 缺席 ⇒ GA 还没送回结论（${waited}）${status.others.length > 0 ? "；平台上另有一笔回调，但那不是本跑的（已按 sha 归户排除）" : ""}`;
-      if (code === CODE.NO_FACT || notOurs) {
-        /* 「没判过」走**同一个**出口（`emitNoFact`），与「派发没发生」提前收工那一路
-         * 共用一份话术与退码：三处都是「没等到本跑的结论」，差别只在前面那句原因。
-         * `--json` 那一档仍只吐一行机器读数（`emitNoFact` 自己那一行），人读的话不掺进去。 */
-        if (!json) {
-          log(line);
-          if (notOurs) {
-            for (const hint of notOursLines(status, mergeSha)) {
-              log(hint);
-            }
-          }
-          if (notVerifiable) {
-            for (const hint of unverifiedLines(status, mergeSha)) {
-              log(hint);
-            }
-          }
-        }
-        emitNoFact({
-          json,
-          log,
-          present: lastPresent,
-          state: lastState,
-          waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-        });
-      } else {
+    /* 终态之后那一眼（#6510 / #6499 现场）：`stopDecision()` 只看这一眼，而回调刚落终态时
+     * 「自报身份」那一格可能正好在这之后才写完。读完再走同一条收工判定（认不出仍是 `2`）。 */
+    if (terminalLookPending({ status, stop, at: finalLook, done: finalLookDone })) {
+      finalLookDone = true;
+      /* 先等一拍再读（ISSUE #6519）：落终态与那一格写完正文不是同一刻，立刻读还是骨架。
+       * 只等这一跑剩下的预算，不多花 —— 预算到顶时等 0 毫秒，读数如实念「没等」
+       * （那不是「读作通过」，它仍按认不出折 `2`）。 */
+      finalLookWaitedMs = Math.max(0, Math.min(finalLookWaitMs, deadline - now()));
+      if (finalLookWaitedMs > 0) {
+        // oxlint-disable-next-line no-await-in-loop -- 这一等是本次重读序的一部分
+        await sleep(finalLookWaitedMs);
+      }
+      if (!json) {
         log(
-          json
-            ? JSON.stringify({
-                code,
-                state: lastState,
-                present: lastPresent,
-                waitedMs: Math.max(0, now() - (deadline - budgetMs)),
-              })
-            : line,
+          "[ga-readout] 回调已落终态，而「自报身份」那一格这一刻还是骨架 ⇒ 落终态之后再读一眼" +
+            `（${finalLook.mark || "(未读)"}；先等 ${Math.round(finalLookWaitedMs / 1000)}s 再读，` +
+            "这一读只为认身份，不改判决）",
         );
       }
-      /* 判红 / 判绿都把「这条 status 是谁的」念出来（#6369）：判红时它是「这条红
-       * 归谁」的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
-      if (!json) {
-        for (const attrib of attributionLines(status, mergeSha)) {
-          log(attrib);
-        }
-      }
-      if (!json && code === CODE.FAIL) {
-        for (const hint of errorLogsHint(pr)) {
-          log(hint);
-        }
-      }
-      return code;
+      identityReadingOf(status.sn);
     }
-    /* state 为空的读数 = 回调 build 已建档（status 行已写）但还没跑到「GA 结论
-     * 判定」那一格——排队 / 启动中。这正是「GA 侧已经跑完、CNB 侧还没有结果」
-     * 体感的来源之一（ISSUE #3924）：把话说全，别让「(空)」被读成判据坏了。
-     * 同时把「已等多久 / 预算多少」一起念（ISSUE #5544）：70m 预算下这条每 10s
-     * 打一行、同文重复 ⇒ 读的人看不到自己在预算的哪一段，只能数行数；
-     * 行数也不是答案——每一步的间隔不同（含失败退避那一支）。 */
+    if (stop.stop) {
+      /* 收工那一刻念什么、退什么住在 `ci-ga-verdict-verdict.mjs` 的 `finishAndExit()`
+       * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去
+       * 只为把这份文件从 `max-lines` 的余量上让开 —— 判据与退码一个字未改。 */
+      return finishAndExit({
+        attributionLines,
+        code,
+        codeWithOwner,
+        emitNoFact,
+        errorLogsHint,
+        greenCredentialLines,
+        hints: {
+          notOurs,
+          ownerIdentifiedBySelfReport,
+          ownerShaMissing,
+          terminalUnknown,
+          terminalUnreachable,
+          ...lastIdentity,
+          notVerifiable,
+          otherRun,
+        },
+        json,
+        log,
+        mergeSha,
+        notOurs,
+        prefix: STATUS_PREFIX,
+        present: lastPresent,
+        pr,
+        state: lastState,
+        status,
+        waited: waitedLabel(now(), deadline, budgetMs),
+        waitedWall: Math.max(0, now() - (deadline - budgetMs)),
+        finalLook: lastFinalLook({
+          at: finalLook,
+          done: finalLookDone,
+          waitedMs: finalLookWaitedMs,
+        }),
+      });
+    }
+    /* 「还没等到终态」有**两种形态**，话术必须分开（ISSUE #6617）：
+     *   · `present === false` —— 本跑那一族**一行 status 都没有** ⇒ 回调**还没被派发出来**，
+     *     这一刻 GA 仍在跑它自己的判据。实测这段就是几分钟量级：GA run 执行 138–308s，
+     *     收尾 job 完成 → 回调 build 建档只差 2–8s，回调本身 p50 3.9s（60 笔样本）。
+     *     旧话术在这一支也念「回调 build 已建档…（排队/启动中）」—— 把一件**没发生过**的事
+     *     写成现场读数，正是「平台 runner 排队 4–6 分钟」那个假结论的来源（#6572 正文同病）。
+     *   · `present === true` 而 `state === ""` —— 这一形才是「已建档、还没跑到『GA 结论判定』
+     *     那一格」（ISSUE #3924 当初要分开的就是它：别让「(空)」被读成判据坏了）。
+     * 判据共用 `readCallbackStatus()` 那份 `present`，与终态那一支的「status 缺席」同一条口径，
+     * 不另立一份；「已等多久 / 预算多少」三档同用 `waitedLabel()`（ISSUE #5544），一个字不动。 */
     const waiting =
       status.state === ""
-        ? "回调 build 已建档、尚未跑到结论判定（排队/启动中）"
+        ? status.present
+          ? "回调 build 已建档、还没跑到「GA 结论判定」那一格"
+          : "本跑那一族还没有任何 status 行 ⇒ 回调尚未派发（GA 判定仍在跑）"
         : `state=${status.state}`;
-    log(
-      `[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态，${waitedLabel(now(), deadline, budgetMs)}），继续等`,
-    );
+    /* `--json` 只吐机器读数那一行（与归属链散文、判红提示同一条口径）。 */
+    if (!json) {
+      log(
+        `[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态，${waitedLabel(now(), deadline, budgetMs)}），继续等`,
+      );
+    }
     // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
     await sleep(Math.min(pollMs, Math.max(0, deadline - now())));
   }
@@ -706,7 +703,7 @@ if (invokedDirectly) {
     (code) => {
       process.exitCode = code;
     },
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[ga-readout] 没判过：${String(error)}`);
       process.exitCode = CODE.NO_FACT;
     },

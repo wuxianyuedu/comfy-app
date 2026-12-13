@@ -420,7 +420,7 @@ export function ModelAdapterOverlays(props: {
           </DialogHeader>
           {current && (
             <>
-              <p className="text-muted-foreground -mt-2 text-xs">
+              <p className="text-ink-soft -mt-2 text-xs">
                 复制「{modeLabel(current.mode)}」的映射到所选目标。覆盖目标会在确认后生效。
               </p>
               <div>
@@ -477,7 +477,7 @@ export function ModelAdapterOverlays(props: {
                     })}
                 </div>
               </div>
-              {copyReport && <p className="text-muted-foreground text-xs">{copyReport}</p>}
+              {copyReport && <p className="text-ink-soft text-xs">{copyReport}</p>}
               <div className="flex justify-end gap-2">
                 <Button
                   onClick={() => {

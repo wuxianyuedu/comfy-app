@@ -25,7 +25,7 @@ export function withModeOverride<T extends WorkflowIOEntry>(
     if (!(mode in modes)) {
       return io;
     }
-    delete modes[mode];
+    Reflect.deleteProperty(modes, mode);
   } else {
     modes[mode] = { ...modes[mode], ...patch };
   }
@@ -55,7 +55,7 @@ export function clearModeOverrides<T extends WorkflowIOEntry>(
     }
     changed = true;
     const rest = { ...modes };
-    delete rest[mode];
+    Reflect.deleteProperty(rest, mode);
     next[key] =
       Object.keys(rest).length > 0
         ? { ...entry, modeOverrides: rest }

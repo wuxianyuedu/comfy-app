@@ -59,13 +59,13 @@ describe("侧栏品牌图", () => {
     expect(popup.dataset.slot).toBe("tooltip-content");
   });
 
-  it("外框是矩形（定高、占满可用宽），图在里面居中且不撑出框", () => {
+  it("品牌格贴左上角、与顶栏同高：小方格 `size-9` + 图在里面 `object-contain`（#6591）", () => {
     render(<SidebarBrand onHome={vi.fn()} />);
     const btn = screen.getByRole("button", { name: "主页" });
-    /* 矩形 = 高度自定（`h-12`）+ 宽度占满（`w-full`）。图片自己不定高
-       （`h-full w-auto` + `object-contain`），换过一次的宽扁图不会把框撑高。 */
-    expect(btn.className).toContain("h-12");
-    expect(btn.className).toContain("w-full");
+    /* 贴角小方格：`size-9`（36px）靠左，不再撑满整行；所在带 `h-12` 与顶栏同高，
+       底边落在分隔横线上 ⇒ 导航首项与右侧内容对齐。 */
+    expect(btn.className).toContain("size-9");
+    expect(btn.className).toContain("shrink-0");
     const img = logoImg();
     expect(img.className).toContain("h-full");
     expect(img.className).toContain("object-contain");

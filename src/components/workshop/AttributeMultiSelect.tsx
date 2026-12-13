@@ -84,7 +84,7 @@ export function AttributeMultiSelect({
 
   return (
     <div className={className}>
-      <span className="text-muted-foreground mb-1 block text-xs">{label}</span>
+      <span className="text-ink-muted mb-1 block text-xs">{label}</span>
 
       {/* chips + 触发按钮 */}
       <div className="border-border bg-bg flex flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1.5">
@@ -119,7 +119,7 @@ export function AttributeMultiSelect({
           <PopoverTrigger
             aria-controls={listboxId}
             aria-expanded={open}
-            className="border-border text-muted-foreground hover:border-primary hover:text-primary-strong ml-1 inline-flex h-auto items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs transition-colors disabled:opacity-40"
+            className="border-border text-ink-muted hover:border-primary hover:text-primary-strong ml-1 inline-flex h-auto items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs transition-colors disabled:opacity-40"
             disabled={disabled}
             id={panelId}
             ref={triggerRef}
@@ -130,7 +130,7 @@ export function AttributeMultiSelect({
             <ChevronDown className={`transition-transform ${open ? "rotate-180" : ""}`} size={11} />
           </PopoverTrigger>
           {value.length === 0 && (
-            <span className="text-muted-foreground/60 text-2xs px-1">{placeholder}</span>
+            <span className="text-ink-muted/60 text-2xs px-1">{placeholder}</span>
           )}
 
           {/* 下拉面板 */}
@@ -141,9 +141,9 @@ export function AttributeMultiSelect({
           >
             {/* 搜索 */}
             <div className="border-border flex items-center gap-1.5 border-b px-2 py-1.5">
-              <Search className="text-muted-foreground shrink-0" size={13} />
+              <Search className="text-ink-muted shrink-0" size={13} />
               <input
-                className="placeholder:text-muted-foreground/50 focus-visible:ring-ring/50 min-w-0 flex-1 bg-transparent text-xs outline-none focus-visible:ring-1"
+                className="placeholder:text-ink-muted/50 focus-visible:ring-ring/50 min-w-0 flex-1 bg-transparent text-xs outline-none focus-visible:ring-1"
                 onChange={textHandler(setKeyword)}
                 placeholder="搜索…"
                 value={keyword}
@@ -158,13 +158,13 @@ export function AttributeMultiSelect({
               role="listbox"
             >
               {visibleGroups.length === 0 ? (
-                <p className="text-muted-foreground text-2xs px-2 py-2">
+                <p className="text-ink-soft text-2xs px-2 py-2">
                   未找到匹配项，可在下方添加自定义。
                 </p>
               ) : (
                 visibleGroups.map((g) => (
                   <div className="mb-1" key={g.title}>
-                    <p className="text-muted-foreground/70 text-3xs px-2 py-0.5 font-medium tracking-wide uppercase">
+                    <p className="text-ink-muted/70 text-3xs px-2 py-0.5 font-medium tracking-wide uppercase">
                       {g.title}
                     </p>
                     {g.options.map((opt) => {

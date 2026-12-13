@@ -38,6 +38,15 @@ import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 /** 派发的事件名，与 `.github/workflows/pr-gate.yml` 的 `types:` 逐字配对。 */
 export const EVENT_TYPE = "cnb-pr-sync";
 
+/**
+ * 按需档（`workflow_dispatch`，没有 PR 号）在 `pr_number` 里送的占位词。
+ *
+ * 与 `.github/workflows/pr-gate.yml` 的 `|| 'manual'` 逐字同值 —— 两侧同一个词，
+ * run 列表上认得出「这是按需档」，而镜像派发的自动档漏 PR 号时仍然是空串（那才是
+ * 该被当成「前提没配齐」看的那一形）。ISSUE #6497。
+ */
+export const MANUAL_PR_MARKER = "manual";
+
 /** 本仓检出根（`scripts/` 的上一层）—— 与镜像格同一口径，不靠继承的工作目录。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -75,7 +84,11 @@ export function dispatchPayload({
       cnb_merge_sha: cnbMergeSha,
       head_sha: headSha,
       merge_tree: mergeTree,
-      pr_number: prNumber,
+      /* 按需档（`workflow_dispatch`）没有 PR 号：这里**显式**送一枚占位词，让 GA 的
+       * run 标题也念得出「这是什么跑出来的」，而不是靠 `|| 'manual'` 在 YAML 里兜空串
+       * —— 那个兜底在 run 列表上只有一个 `manual`，读的人分不出「镜像派发的自动档漏了
+       * PR 号」与「按需档本来就没有 PR 号」（ISSUE #6497）。自动档送空串时行为不变。 */
+      pr_number: prNumber === "" ? MANUAL_PR_MARKER : prNumber,
       pr_title: title,
     },
     event_type: EVENT_TYPE,
@@ -196,7 +209,13 @@ export function resolvePrTitle(io) {
  * GitHub 侧 `run-name` 的**本仓拼装口径**（与 `.github/workflows/pr-gate.yml` 逐字同形）。
  *
  * · 有标题 ⇒ `PR #<号> · <标题> · <sha>`
- * · 无标题 ⇒ `PR #<号> · <sha>`（老格式，给了旗标之前那一跑读到的就是这一句）
+ * · 有标题、没 PR 号（按需档）⇒ `<标题> · <sha>`
+ * · 没标题 ⇒ `PR #<号> · <sha>`（老格式，给了旗标之前那一跑读到的就是这一句）
+ * · 都没有 ⇒ `<sha>`
+ *
+ * **没有标题时不编标题**：`PR #manual` 念的是「哪一跑」，念不出「在修什么」；按需档
+ * 本来就没有 PR 号，把 `manual` 顶上去只是给一条 README 换了个名。所以按需档的标签
+ * 由派发侧显式送（`MANUAL_PR_MARKER`，送进 `inputs.pr_label`），这里只认它。
  *
  * 生产路径拿它打一行「这一跑会叫什么」的读数（派发前的自证）；cases 用它钉住
  * 「缺失回退 / 超长截断」两形。sha 放在末尾且不截断 —— 回读格靠它认领本跑。
@@ -205,7 +224,15 @@ export function resolvePrTitle(io) {
  * @returns {string} run 标题
  */
 export function buildRunName({ prNumber, sha, title = "" }) {
-  const n = String(prNumber ?? "").trim() === "" ? "manual" : String(prNumber).trim();
+  const n = String(prNumber ?? "").trim();
   const t = normalizeRunTitle(title);
-  return t === "" ? `PR #${n} · ${sha}` : `PR #${n} · ${t} · ${sha}`;
+  const parts = [];
+  if (n !== "") {
+    parts.push(`PR #${n}`);
+  }
+  if (t !== "") {
+    parts.push(t);
+  }
+  parts.push(sha);
+  return parts.join(" · ");
 }

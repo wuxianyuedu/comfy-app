@@ -394,8 +394,9 @@ function skipString(src, from) {
   return i;
 }
 
-/** 从 `i`（`{` 起点）吃下一对平衡花括号，返回 `}` 之后的下标。 */
-function skipBraces(src, i) {
+/** 从 `start`（`{` 起点）吃下一对平衡花括号，返回 `}` 之后的下标。 */
+function skipBraces(src, start) {
+  let i = start;
   let depth = 0;
   while (i < src.length) {
     const ch = src[i];

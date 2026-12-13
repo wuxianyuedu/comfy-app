@@ -391,5 +391,6 @@ function main() {
 
 const invokedDirectly = process.argv[1] && import.meta.filename === process.argv[1];
 if (invokedDirectly) {
-  process.exit(main());
+  // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+  process.exitCode = main();
 }

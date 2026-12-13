@@ -213,7 +213,7 @@ describe("快照与背压", () => {
     const secondCall = refreshComfyStats();
     await secondCall;
     // 第一拍迟到返回更旧的数据 —— 不该覆盖已经落定的新观测
-    deferred.resolve?.(onlineStats({ vramUsed: 1 * GIB }));
+    deferred.resolve?.(onlineStats({ vramUsed: GIB }));
     await firstCall;
 
     expect(getComfyStatsSnapshot().stats).toBe(second);

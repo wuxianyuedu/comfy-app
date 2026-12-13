@@ -4,26 +4,11 @@
 // 候选来自配置 / 工作流库，运行态按「用途 + 模式 + 模型」一格一份；视图只渲染。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readFileAsDataUrl } from "~/lib/file-io";
 import { runAsyncAction } from "~/lib/async-action";
-import { errorText } from "~/lib/error-message";
-import {
-  chatFallbackGroupForCurrentModel,
-  effectiveProviderType,
-  isChatModelKind,
-  splitExtraModels,
-} from "~/lib/llm/types";
-import { parseCapabilities } from "~/lib/llm/provider-types";
-import { isRecord } from "~/lib/is-record";
-import {
-  fetchWorkshopWorkflows,
-  type TaskLogEntry,
-  type WorkshopWorkflowOption,
-} from "~/lib/workshop/generation-client";
+import type { TaskLogEntry, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
-import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import { deriveLocalPreviewRow } from "./model-test-preview";
 
@@ -37,6 +22,7 @@ import {
 import type { ModelTestUsage } from "../model-test-result";
 import { useModelTestReprint } from "./use-model-test-reprint";
 import { useModelTestRestoreRun } from "./use-model-test-restore-run";
+import { useTestCatalog } from "./use-model-test-catalog";
 import { useRequestPreview } from "./use-model-test-request-preview";
 import { useReferenceImageGroup } from "./use-reference-image-group";
 import { useApplyJsonValues, type JsonApplyResult } from "./use-model-test-json";
@@ -51,19 +37,13 @@ import { useTRPC, useTRPCClient, type RouterInputs } from "~/trpc/react";
 import {
   buildRequestBodies,
   buildCandidateLabels,
-  candidateValue,
-  contractTestRows,
   defaultModeForKind,
   defaultSizeValues,
-  modeTabsForKind,
-  MODEL_TEST_WORKFLOWS_QUERY_KEY,
   modelTestSessionKey,
   pickWorkshopInputValues,
   randomPromptFor,
   summarizeGeneratingSessions,
-  testCandidatesForKind,
   workflowSupportsMode,
-  type AdaptersByModel,
   type ChatParameters,
   type ModelTestCatalogErrors,
   type ModelTestInputRow,
@@ -74,9 +54,6 @@ import {
 } from "../model-test-config";
 import { useWorkflowLocate, type ModelTestWorkflowTarget } from "./use-workflow-locate";
 import { useWorkflowModeDefaults } from "./use-workflow-mode-defaults";
-
-/** 空适配器索引的稳定引用：查询数据未到时兜底，让 useMemo 依赖不逐渲染变化。 */
-const EMPTY_ADAPTERS_BY_MODEL: AdaptersByModel = {};
 
 /** 一次测试的结果（工坊同款输出：图片 URL / 视频 URL / 对话回复文本）。
  *  定义住在 use-model-test-generate（生成动作的产物类型），这里再导出。 */
@@ -209,287 +186,12 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   /** 最近一次对话测试的 Token / 延迟读数（上游未给时 null）。 */
   usage: ModelTestUsage | null;
   values: ModelTestValues;
+  /** 运行记录「查看该次运行」（#6576）：把该次运行的参数 / 参考图 / 产物 / 结束状态载入界面，不发起新生成。 */
+  viewRun: (run: ModelTestRun) => void;
   /** 当前格本地工作流任务的进度（SSE state 帧；仅工作流候选生成中非空）。
    *  value/max 是采样步数（ComfyUI progress 帧），进度面板拿它算速度与剩余。 */
   workflowProgress: { label?: string; max?: number; pct: number; value?: number } | null;
 };
-
-/** 候选 / 契约 / 适配器索引的取数与派生（§12.13 第二刀）：这一簇只读
- *  configGet / modeContractsGet / workshopAdaptersGet 与工作流列表四份读数做
- *  派生，主 hook（useModelTest）只留表单状态与动作。
- *  导出（#4834）：项目里各生成入口统一成测试模型的级联选择，候选装配与
- *  模式收窄的口径只有这一份（use-model-catalog 薄封装消费），不另立第二份。 */
-export function useTestCatalog(args: {
-  kind: ModelTestKind;
-  mode: string;
-  selectedModel: string;
-  trpc: ReturnType<typeof useTRPC>;
-}): {
-  adapters: Array<RemoteModeAdapter>;
-  adaptersByModel: AdaptersByModel | undefined;
-  /** 未按用途 / 模式收窄的全部候选（含跨用途的工作流条目，#6358）。 */
-  allCandidates: Array<TestCandidate>;
-  candidates: Array<TestCandidate>;
-  contract: Parameters<typeof contractTestRows>[0];
-  /** 三份候选来源（配置 / 工作流 / 契约）各自的失败读数（#5709）：全 null =
-   *  本轮都成功；非 null 时视图给错误或部分失败提示 + 重试，不冒充空态。 */
-  errors: ModelTestCatalogErrors;
-  inputRows: Array<ModelTestInputRow>;
-  kindCandidateCount: number;
-  loading: boolean;
-  modeCandidates: Array<TestCandidate>;
-  modeTabs: Array<ModeTab>;
-  /** 重新取这三份读数（保留当前用途 / 模式 / 选中模型，不重置表单）。 */
-  retry: () => void;
-  /** 重试请求在途（按钮据此显示「重试中…」）。 */
-  retrying: boolean;
-  /** 工作流候选清单的查询是否已 settle（成功 / 失败）：重试预填的「预选同款
-   *  工作流」等它到位再补，不能拿「已有若干候选」当就绪判据 —— 配置型候选
-   *  先于工作流清单到达时，长度非空但工作流候选还缺。 */
-  selectedCandidate: TestCandidate | null;
-  workflowsReady: boolean;
-} {
-  const { kind, mode, selectedModel, trpc } = args;
-  const queryClient = useQueryClient();
-  const configQ = useQuery(trpc.llm.configGet.queryOptions());
-  /* 供应商名（#5896）：设置页的 providersGet 给出 provider.id → name，远端候选
-   * 的 providerId 映射成供应商名，供对话模型树做二级分组。缺这个查询时（如失败）
-   * 候选仍返回，只是不分组到供应商下 —— 不把「取不到名字」误判成「没有候选」。 */
-  const providersQ = useQuery(trpc.llm.providersGet.queryOptions());
-  const supplierByProviderId = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const p of providersQ.data?.providers ?? []) {
-      map.set(p.id, p.name);
-    }
-    return map;
-  }, [providersQ.data]);
-  /* 设置页配置的候选（extraModels：字符串 = 本地 Ollama，对象 = 远端模型）。
-   * 拆分与归一走 `splitExtraModels`（#4823）：与工坊下拉 / 设置页同一次实现，
-   * kind 白名单、空名丢弃这些读边界口径在库里只有一个答案，本处不再手搓。 */
-  const configuredCandidates = useMemo<Array<TestCandidate>>(() => {
-    const raw: unknown = configQ.data?.config;
-    if (!isRecord(raw) || !Array.isArray(raw.extraModels)) {
-      return [];
-    }
-    const split = splitExtraModels(raw.extraModels);
-    const pool: Array<TestCandidate> = [
-      /* 字符串条目 = 本地 Ollama 候选（#4080）：没有 baseUrl / kind，只能做
-       * 对话测试 —— 按 local 候选进入下拉的「本地模型」分组。 */
-      ...split.localNames.map((name) => ({ name, kind: "chat", baseUrl: null, local: true })),
-      ...split.remoteEntries.map((e) => ({
-        name: e.name,
-        kind: e.kind ?? "",
-        baseUrl: e.baseUrl ?? null,
-        capabilities: parseCapabilities(e.capabilities ?? []),
-        local: false,
-        ...(e.providerId !== null && e.providerId !== undefined
-          ? { supplier: supplierByProviderId.get(e.providerId) ?? null }
-          : {}),
-      })),
-    ];
-    /* 对话候选兜底（#4823）：设置页把「当前生效主模型」排除在 extraModels 外
-     * （播种过滤 + 保存不并回），只设了主模型、没勾候选的单模型 Ollama 配置
-     * 在这里会空态 —— 按生效提供方把主模型兜底归组，与工坊文本下拉同口径
-     * （判据是共享纯函数 chatFallbackGroupForCurrentModel）。远端兜底候选要
-     * 带上可解析的地址（条目自己的 → 全局 baseUrl），与既有「远端候选要求
-     * baseUrl 非空」的过滤同一条理由。 */
-    const model = typeof raw.model === "string" ? raw.model : "";
-    const trimmed = model.trim();
-    if (trimmed !== "") {
-      const remoteEntry = split.remoteEntries.find((e) => e.name === trimmed);
-      const fallbackGroup = chatFallbackGroupForCurrentModel({
-        model,
-        provider: effectiveProviderType(
-          raw.provider === "remote" ? "remote" : "local",
-          typeof raw.baseUrl === "string" ? raw.baseUrl : null,
-          raw.hasApiKey === true,
-        ),
-        inChatCandidates:
-          split.localNames.includes(trimmed) ||
-          split.remoteEntries.some((e) => e.name === trimmed && isChatModelKind(e.kind)),
-        remoteEntryKind: remoteEntry?.kind,
-      });
-      if (fallbackGroup === "local") {
-        pool.push({ name: trimmed, kind: "chat", baseUrl: null, local: true });
-      }
-      if (fallbackGroup === "remote") {
-        const resolved =
-          remoteEntry?.baseUrl ?? (typeof raw.baseUrl === "string" ? raw.baseUrl : null);
-        if (resolved !== null && resolved.trim() !== "") {
-          const providerId = remoteEntry?.providerId;
-          pool.push({
-            name: trimmed,
-            kind: "chat",
-            baseUrl: resolved,
-            local: false,
-            ...(providerId !== null && providerId !== undefined
-              ? { supplier: supplierByProviderId.get(providerId) ?? null }
-              : {}),
-          });
-        }
-      }
-    }
-    return pool;
-  }, [configQ.data, supplierByProviderId]);
-
-  /* 工作流提供的图片 / 视频模型（#4080 评论 4）：工作流库条目是「本地模型」
-   * 的第二种形态。与工坊「生成资源」下拉同一份来源（fetchWorkshopWorkflows）
-   * —— 工坊里配置了哪些工作流，测试页就能测哪些，两处不会各说各话。 */
-  const workflowsQ = useQuery({
-    queryKey: MODEL_TEST_WORKFLOWS_QUERY_KEY,
-    queryFn: fetchWorkshopWorkflows,
-  });
-  const workflowCandidates = useMemo<Array<TestCandidate>>(() => {
-    if (kind === "chat") {
-      return [];
-    }
-    return (workflowsQ.data ?? [])
-      .filter((w) => w.category === kind)
-      .map((w) => ({ baseUrl: null, kind, local: true, name: w.name, workflow: w }));
-  }, [workflowsQ.data, kind]);
-  const candidates = useMemo(
-    () => testCandidatesForKind(kind, [...configuredCandidates, ...workflowCandidates]),
-    [configuredCandidates, workflowCandidates, kind],
-  );
-  /* 未按用途 / 模式收窄的全部候选（#6358）：工作流库「测试」直送要在它里面
-   * 找目标工作流 —— 按收窄后的清单找，跨用途的条目会被误读成「没有候选」。 */
-  const allCandidates = useMemo(
-    () => [...configuredCandidates, ...workflowCandidates],
-    [configuredCandidates, workflowCandidates],
-  );
-
-  /* 选中的候选：下拉的取值空间是「模型名 / wf::<工作流id>」（candidateValue）。 */
-  const selectedCandidate = useMemo<TestCandidate | null>(
-    () => candidates.find((c) => candidateValue(c) === selectedModel) ?? null,
-    [candidates, selectedModel],
-  );
-
-  /* 模式契约（ISSUE #3778：统一输入行来自这里，不再来自适配器映射）。
-   * 注册表是服务端合好的生效值（成品配置 + 本机覆盖），按模式取当前那份。 */
-  const contractsQ = useQuery(trpc.llm.modeContractsGet.queryOptions());
-  const contract = useMemo(() => {
-    const rows = contractsQ.data?.contracts;
-    if (!Array.isArray(rows)) {
-      return null;
-    }
-    return rows.find((c) => c.mode === mode) ?? null;
-  }, [contractsQ.data, mode]);
-
-  /* 三份来源的失败读数（#5709）：文案经 errorText 翻成人话。 */
-  const errors = useMemo<ModelTestCatalogErrors>(
-    () => ({
-      config: configQ.isError ? errorText(configQ.error, "模型配置读取失败") : null,
-      contracts: contractsQ.isError ? errorText(contractsQ.error, "模式契约读取失败") : null,
-      workflows: workflowsQ.isError ? errorText(workflowsQ.error, "本地工作流清单未加载") : null,
-    }),
-    [
-      configQ.error,
-      configQ.isError,
-      contractsQ.error,
-      contractsQ.isError,
-      workflowsQ.error,
-      workflowsQ.isError,
-    ],
-  );
-  const retrying = configQ.isFetching || contractsQ.isFetching || workflowsQ.isFetching;
-  const retry = useCallback(() => {
-    /* 三份一起重取：候选是并集，只补其中一份仍可能留下不完整清单；已成功的
-     * 那份顺带刷新一次，成本可忽略。 */
-    void configQ.refetch();
-    void contractsQ.refetch();
-    void workflowsQ.refetch();
-  }, [configQ, contractsQ, workflowsQ]);
-
-  /* 统一输入行：顺序 = 契约口的顺序；必备标记来自契约；承接状态来自通道
-   * 集合。工作流候选（#4080 评论 4）按本地 ComfyUI 通道的承接集合判「未承接」，
-   * 远端候选按 API 中继的集合。契约读数未到时退兜底行，表单不至于闪空。 */
-  const inputRows = useMemo<Array<ModelTestInputRow>>(
-    () =>
-      contractTestRows(contract, kind, selectedCandidate?.workflow === undefined ? "api" : "local"),
-    [contract, kind, selectedCandidate],
-  );
-  const kindCandidateCount = candidates.length;
-  const candidateNames = useMemo(
-    () => candidates.filter((c) => c.workflow === undefined).map((c) => c.name),
-    [candidates],
-  );
-
-  /* 全部候选的适配器（#3635：左栏每个模式页签要显示「配了几个可用模型」）。
-   * 候选是设置页配置的少量条目，并行逐个取已配适配器即可，不为此新增批量端点。
-   * 工作流候选没有适配器，不参与这批查询（它的模式支持看 modes 声明）。 */
-  const adaptersByModelQ = useQuery({
-    queryKey: ["llm", "workshopAdaptersAll", candidateNames],
-    queryFn: async (): Promise<AdaptersByModel> => {
-      const entries = await Promise.all(
-        candidateNames.map(async (name) => {
-          const res = await queryClient.fetchQuery(
-            trpc.llm.workshopAdaptersGet.queryOptions({ name }),
-          );
-          return [name, parseRemoteModeAdapters(res.adapters ?? [])] as const;
-        }),
-      );
-      return Object.fromEntries(entries);
-    },
-    enabled: candidateNames.length > 0,
-  });
-  const modeTabs = useMemo<Array<ModeTab>>(
-    () =>
-      modeTabsForKind(
-        kind,
-        adaptersByModelQ.data ?? EMPTY_ADAPTERS_BY_MODEL,
-        candidates.flatMap((c) => (c.workflow === undefined ? [] : [c.workflow])),
-      ),
-    [kind, adaptersByModelQ.data, candidates],
-  );
-
-  /* 模式收窄（#3778 问题 3 / #4080 评论 4）：远端候选只留配了当前模式适配器的
-   * （页签徽标的「N 模型」与下拉是同一份读数），工作流候选按 modes / taskType 的
-   * 声明判支持；适配器索引未到时远端先不收窄（避免下拉先空后跳），对话无模式维度。 */
-  const modeCandidates = useMemo<Array<TestCandidate>>(() => {
-    if (kind === "chat") {
-      return candidates;
-    }
-    const byModel = adaptersByModelQ.data;
-    return candidates.filter((c) => {
-      if (c.workflow !== undefined) {
-        return workflowSupportsMode(c.workflow, mode);
-      }
-      if (byModel === undefined) {
-        return true;
-      }
-      return (byModel[c.name] ?? []).some((a) => a.mode === mode);
-    });
-  }, [candidates, adaptersByModelQ.data, mode, kind]);
-  const adaptersQ = useQuery(
-    trpc.llm.workshopAdaptersGet.queryOptions(
-      { name: selectedModel },
-      /* 工作流候选没有适配器（#4080 评论 4）：不去按「模型名」查适配器。 */
-      { enabled: selectedModel !== "" && selectedCandidate?.workflow === undefined },
-    ),
-  );
-  const adapters = useMemo(
-    () => parseRemoteModeAdapters(adaptersQ.data?.adapters ?? []),
-    [adaptersQ.data],
-  );
-
-  return {
-    adapters,
-    adaptersByModel: adaptersByModelQ.data,
-    allCandidates,
-    candidates,
-    contract,
-    errors,
-    inputRows,
-    kindCandidateCount,
-    loading: configQ.isLoading || workflowsQ.isLoading,
-    modeCandidates,
-    modeTabs,
-    retry,
-    retrying,
-    selectedCandidate,
-    workflowsReady: workflowsQ.isSuccess || workflowsQ.isError,
-  };
-}
 
 // 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
 export function useModelTest(): ModelTestController {
@@ -591,7 +293,7 @@ export function useModelTest(): ModelTestController {
     setModeState,
     workflowsReady,
   });
-  const { restoreRun } = useModelTestRestoreRun({
+  const { restoreRun, viewRun } = useModelTestRestoreRun({
     dropReprintPrefill,
     patchSession,
     referenceGroup,
@@ -882,6 +584,7 @@ export function useModelTest(): ModelTestController {
     reprintPrefill,
     applyReprintPrefill,
     restoreRun,
+    viewRun,
     ...chat,
     result: activeSession.result,
     retryCatalog,

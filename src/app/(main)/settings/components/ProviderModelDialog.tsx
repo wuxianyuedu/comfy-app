@@ -110,7 +110,7 @@ export function ProviderModelDialog({
               <h3 className="u-title">{dialog.mode === "edit" ? "编辑模型" : "添加模型"}</h3>
               {provider && (
                 <Hint label={`所属供应商：${provider.name}`}>
-                  <p className="text-muted-foreground text-2xs mt-0.5 truncate">
+                  <p className="text-ink-muted text-2xs mt-0.5 truncate">
                     所属供应商：{provider.name}
                   </p>
                 </Hint>
@@ -118,7 +118,7 @@ export function ProviderModelDialog({
             </div>
             <Button
               aria-label="关闭"
-              className="text-muted-foreground hover:text-ink shrink-0"
+              className="text-ink-muted hover:text-ink shrink-0"
               onClick={() => {
                 d.closeModelDialog();
               }}
@@ -136,7 +136,7 @@ export function ProviderModelDialog({
             <div className="border-border bg-surface-row mb-3 flex items-center gap-3 rounded-lg border px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-ink text-sm font-medium">智能配置</p>
-                <p className="text-muted-foreground text-2xs">
+                <p className="text-ink-soft text-2xs">
                   按模型 ID 推断上下文窗口、输出上限与输入类型（可再手动调整）
                 </p>
               </div>
@@ -160,7 +160,7 @@ export function ProviderModelDialog({
             {(a11y) => (
               <Input
                 {...a11y}
-                className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                 onChange={textHandler((name) => {
                   d.patchModelForm({ name });
                 })}
@@ -282,7 +282,7 @@ export function ProviderModelDialog({
                 {(a11y) => (
                   <Input
                     {...a11y}
-                    className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                    className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                     inputMode="numeric"
                     onChange={textHandler((contextWindow) => {
                       d.patchModelForm({ contextWindow });
@@ -301,7 +301,7 @@ export function ProviderModelDialog({
                 {(a11y) => (
                   <Input
                     {...a11y}
-                    className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                    className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                     inputMode="numeric"
                     onChange={textHandler((maxOutputTokens) => {
                       d.patchModelForm({ maxOutputTokens });
@@ -329,7 +329,7 @@ export function ProviderModelDialog({
 
           <div className="mt-4 flex items-center justify-end gap-2">
             <Button
-              className="text-muted-foreground dark:text-ink dark:hover:bg-ink/30 bg-surface-2 dark:bg-ink/25 dark:border-ink/40 mr-auto h-auto rounded-lg px-3 py-2 text-sm hover:bg-[color-mix(in_oklch,var(--color-surface-2),black_8%)]"
+              className="text-ink-muted dark:text-ink dark:hover:bg-ink/30 bg-surface-2 dark:bg-ink/25 dark:border-ink/40 mr-auto h-auto rounded-lg px-3 py-2 text-sm hover:bg-[color-mix(in_oklch,var(--color-surface-2),black_8%)]"
               onClick={() => {
                 d.resetModelForm();
               }}
@@ -338,7 +338,7 @@ export function ProviderModelDialog({
               重置
             </Button>
             <Button
-              className="text-muted-foreground h-auto rounded-lg px-4 py-2 text-sm"
+              className="text-ink-muted h-auto rounded-lg px-4 py-2 text-sm"
               onClick={() => {
                 d.closeModelDialog();
               }}
@@ -474,7 +474,7 @@ function ModelAdvancedFieldset({
             {(a11y) => (
               <Input
                 {...a11y}
-                className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                 onChange={textHandler((reasoningLevels) => {
                   d.patchModelForm({ reasoningLevels });
                 })}
@@ -493,7 +493,7 @@ function ModelAdvancedFieldset({
             {(a11y) => (
               <Input
                 {...a11y}
-                className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+                className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
                 onChange={textHandler((reasoningParam) => {
                   d.patchModelForm({ reasoningParam });
                 })}
@@ -504,19 +504,19 @@ function ModelAdvancedFieldset({
           </FormField>
 
           {levels.length === 0 ? (
-            <p className="text-muted-foreground text-2xs">
+            <p className="text-ink-soft text-2xs">
               先在上面填推理等级，这里会为每个等级生成一行「等级 → 取值」。
             </p>
           ) : (
             <div className="flex flex-col gap-1.5">
               {levels.map((level) => (
                 <div className="flex items-center gap-2" key={level}>
-                  <TruncatedText className="text-muted-foreground w-20 shrink-0 truncate text-xs">
+                  <TruncatedText className="text-ink-muted w-20 shrink-0 truncate text-xs">
                     {level}
                   </TruncatedText>
                   <Input
                     aria-label={`${level} 对应的取值`}
-                    className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-2 py-1.5 text-sm"
+                    className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-2 py-1.5 text-sm"
                     onChange={textHandler((value) => {
                       d.patchModelForm({
                         reasoningValues: { ...d.modelForm.reasoningValues, [level]: value },
@@ -581,7 +581,7 @@ function ModelExtraBodyFieldset({
           {(a11y) => (
             <Textarea
               {...a11y}
-              className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/50 focus-visible:border-primary h-auto min-h-20 rounded-lg px-3 py-2 font-mono text-xs leading-relaxed"
+              className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/50 focus-visible:border-primary h-auto min-h-20 rounded-lg px-3 py-2 font-mono text-xs leading-relaxed"
               onChange={textHandler((extraBody) => {
                 d.patchModelForm({ extraBody });
               })}

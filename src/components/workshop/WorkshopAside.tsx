@@ -198,7 +198,7 @@ export function WorkshopAside({
           {resourceRows.map(([name, tag]) => (
             <div className="flex items-center gap-3" key={name}>
               <span className="bg-elevated grid size-8 place-items-center rounded-lg">
-                <Icon className="text-muted-foreground" name="file" size={14} />
+                <Icon className="text-ink-muted" name="file" size={14} />
               </span>
               <TruncatedText className="text-ink flex-1 truncate text-xs">{name}</TruncatedText>
               <span className="text-faint bg-subtle text-2xs rounded-md px-2 py-1">{tag}</span>
@@ -209,7 +209,7 @@ export function WorkshopAside({
             这里只留计数与一个入口 —— 刻意的分工：工坊右栏回答「这一步的材料够不够」，
             真正的分类 / 搜索 / 上传 / 删除都在那一页里做，不在两处各摆一套。 */}
         <Button
-          className="text-muted-foreground bg-subtle hover:bg-surface-2 mt-3 w-full rounded-lg py-2.5 text-xs"
+          className="text-ink-muted bg-subtle hover:bg-surface-2 mt-3 w-full rounded-lg py-2.5 text-xs"
           onClick={() => {
             emitAppEvent("workspace:navigate", { view: "library" });
           }}

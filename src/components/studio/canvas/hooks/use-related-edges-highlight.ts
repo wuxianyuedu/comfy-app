@@ -146,8 +146,8 @@ export function useRelatedEdgesHighlight(
         /* 重建 data 时显式摘掉旧的关注级别：降级回 "none" 的边若留着旧标记，
          * 渲染层会按它继续加粗。 */
         const rest = { ...data };
-        delete rest[EDGE_FOCUS_DATA_KEY];
-        delete rest[EDGE_FOCUS_ACTIVE_KEY];
+        Reflect.deleteProperty(rest, EDGE_FOCUS_DATA_KEY);
+        Reflect.deleteProperty(rest, EDGE_FOCUS_ACTIVE_KEY);
         if (role === "none") {
           /* 无关连线：没有选中项时什么都不留（边表回到未标记的初始形态）。 */
           if (!focusActive) {
@@ -204,8 +204,8 @@ export function useRelatedEdgesHighlight(
         }
         changed = true;
         const rest = { ...data };
-        delete rest[NODE_PORT_FOCUS_DATA_KEY];
-        delete rest[NODE_PORT_FOCUS_ACTIVE_KEY];
+        Reflect.deleteProperty(rest, NODE_PORT_FOCUS_DATA_KEY);
+        Reflect.deleteProperty(rest, NODE_PORT_FOCUS_ACTIVE_KEY);
         if (Object.keys(nextTable).length === 0) {
           /* 无关节点：没有选中项时什么都不留（节点回到未标记的初始形态）。 */
           if (!focusActive) {

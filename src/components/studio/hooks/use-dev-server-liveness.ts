@@ -407,14 +407,14 @@ export function useDevServerLiveness(): DevServerLiveness {
        * 每个 bootId 只取一次：轮询 2s 一拍，不去重等于每拍都打一次，而答案整个进程生命周期不变。 */
       if (exitFetchedForBootIdRef.current !== bootId) {
         exitFetchedForBootIdRef.current = bootId;
-        const probe = await fetchAppServiceExit();
+        const exitProbe = await fetchAppServiceExit();
         if (stoppedRef.current) {
           return;
         }
-        const record = probe.record;
+        const record = exitProbe.record;
         /* 只认「说的是上一次运行」的记录：记录带着结束那一次的 runId，与当前
          * 进程的 runId 一致就说明它描写的不是过去那一次（判据见 lib）。 */
-        if (record && isPreviousRunExit(record, probe.currentRunId)) {
+        if (record && isPreviousRunExit(record, exitProbe.currentRunId)) {
           setLastExit(describeAppServiceExit(record));
           setLastExitAt(Date.parse(record.at) || null);
         }

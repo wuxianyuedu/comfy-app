@@ -9891,6 +9891,17 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 | -- | ------ | -------- |
 | ① `snOfTargetUrl()` | status 项的 `target_url`（就是那笔回调 build 的日志页 `…/build/logs/<sn>#001`） | 构建号 |
 | ② `readCallbackOwners()` | `build get-build-logs --event api_trigger_ga_verdict`（翻页，认出 sn → `sha`） | **那笔回调绑的预合并 sha** |
+| ③ **按本跑 sha 定向枚举**（#6437） | `build get-build-logs --sha <本跑预合并 sha> --event api_trigger_ga_verdict` | 本跑那一笔回调自己（带 `title` 里自报的 `(#<PR号>)`） |
+
+③ 是**唯一不以 `target_url` 起头的一环**，也是 #6437 现场唯一能走通的一环：平台那份
+`GET /pulls/{n}/commit-statuses` 的应答里 `target_url` **不是必有的**（#6436 那几条一个都
+没有），①②两环于是连输入都取不到，「一笔都问不出去」⇒ 本跑自己那笔真判决被念成
+「没判过」。回调 build 自己绑着本跑的预合并 sha，按它问一次就够，既不要那个链接、也不要
+列表翻页在 PR 档上拿不到的读权（`repo-cnb-history:r`，#3491）。
+
+这一环按本跑 sha **收窄过**，命中的本来就是本跑的：即使它自报了别的号（`title` 里那串
+`(#N)` 是 PR 标题自带的指代，不等于「它属于哪张 PR」），也**不许**因此掉出归属表 ——
+掉了就退回「证据缺席 ⇒ 照旧入账」，一串别人的号反而变成折红的理由。收窄在前、认亲在后。
 
 有了 ② 才有 `belongsToOtherRun()`：**这条 status 对应的回调 build 绑的 sha ≠ 本跑的
 预合并 sha（`CNB_PULL_REQUEST_MERGE_SHA`）⇒ 不入账**。不入账与「没有」在判决上是同一档 ——
@@ -9904,6 +9915,21 @@ build**（§13.6「PR 跑绿才合并」的承重锚一个字没换）。
 同一跑里仍是**后写覆盖前写**，但「同一跑」按流水线 id 判：换了代（`cancel-in-progress`
 之后）时旧代那条可能比新代晚写，跨代比时间会把新代的绿被旧代的红翻掉，所以换了代就
 **先到者为准**。
+
+**「下一动作」只认还走得通的那一条（ISSUE #6538）**：归属链三环（`--sn` 定向查 /
+按本跑 sha 定向枚举 / `--event` 翻页）**共用** `get-build-logs` 与同一枚
+`repo-cnb-history:r`。所以判「下一动作」时有两句话不许再说：
+
+- **「补读权」** —— 那枚读权在 PR 事件上**没有开关可改**（#3446），印成下一动作 = 把人指向
+  一条走不通的路；
+- **「派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`）」** —— 它**早就在送**
+  （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`）、回读侧按它枚举**也早在跑**（三环之三，
+  `.cnb.yml` 递 `--sha`）。那枚 sha 解决的是「问什么」（不再依赖 status 项的 `target_url`
+  起头），**不解决「问得出去」**——枚举那一问与另两环是同一个 403。
+
+两条出口（`ownersDeniedLines()` 的 403 那一档、`unverifiedLines()` 的「问过没答 / 没问过」
+那一档）**是同一件事的两半**，话术必须同口径：#6452 / #6476 那一轮只改了前者，后者留在
+#6437 之前的旧口径上（#6538 收掉）。判据与退码一个字不改 —— 两档都是 `2`（fail-closed 拦合）。
 
 回调 build 自己那一侧同批补一行日志身份读数（`target_check=bound|other-sha`）：
 `GA_CALLBACK_SHA` 与 `CNB_PULL_REQUEST_MERGE_SHA` 不同时明写 `other-sha` —— 但实测
@@ -10439,6 +10465,62 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 **边界（没假装已验）**：拥塞时段「第一跑付满下载、失败留档、下一跑命中收敛」的实际读数，
 要看下一段拥塞期里碰壳 PR 的 `Restore cache` / `Save cache` / apt 段日志；timeout 掐在
 解包段的场景（下载快、解包慢到 8 分钟）在实测里没出现过，dpkg 收尾是保险不是已验路径。
+
+##### 13.5.33.13 两种附件路径形状都试：把「试错两次才猜到」收成一次读（ISSUE #6434）
+
+**改的是读的成功率与缺因文案，不是判定。** 同一份 GA 日志附件在平台上挂着**两套**路径
+形状，差别只在第一段：
+
+| 形状 | 谁认它 | 本仓哪里在用 |
+| ---- | ------ | ------------ |
+| `<uid>/<uuid>/<文件名>` | `cnb assets get-files --filePath <这段>` | relay 写进评论的相对链（上传应答 `assets.path` 尾段）；`ship-ga-logs-cnb.mjs` 的读法 |
+| `<issues\|pulls>/<数字 ID>/<key>/<文件名>` | `cnb pulls get-files` / `cnb issues get-files` | 评论链落库后平台补出来的那一种；`cnb-api` skill「图片与附件解析」登记的就是它 |
+
+喂错一条就是 `404 / errcode 5`。原现场（#6424 排障）是按评论链去喂 `pulls get-files` 撞上
+404，换成另一种才对，试错两次才猜到 —— 属硬规则 27「方法型教训」那一档，所以收成代码与
+文档两处，不再留在会话里。
+
+**落地**：`ship-ga-logs-cnb.mjs` 新增 `assetPathCandidates()`（三段以上的路径多给一个
+「去掉首段」的候选），`fetchRelayAttachment()` 逐字那一段读不到时再试它；逐字那一段命中
+就**不**多发调用（顺序判据不动）。两种形状都读不回时缺因把两种形状**并列念出来**；
+附件链为空时明说并由调用方跳过调用。模块头注与本节各登记一次「手工复现两条都可以」。
+
+**判定一个字没动**：三态、退码、「取不到 ≠ 判红」全部照旧；取不到仍然只回 `null`、
+由调用方退回 GitHub 链路。
+
+##### 13.5.33.14 `description` 里那两枚自报身份：归属不必先有读权（ISSUE #6452）
+
+**改的是「归属证据从哪来」与「问不出来的那一档怎么处置」，不是三态判据。** 承重退码一个字
+没动：读到绿仍是 `0`、读到红仍是 `1`、没结论仍是 `2`（fail-closed 拦合）。
+
+现场（PR #6432 · build `cnb-nlp-1k9epus9g` / `cnb-npn-1k9f2un8h`）：`GA 回调结论回读`
+这一格跑在 `pull_request` build 上，令牌没有 `repo-cnb-history:r`（#3491）—— 归属链三环
+（`--sn` 定向查 / `--event` 翻页 / `--sha` 定向枚举）**全部 403**，归属表恒为空。此时
+`unverifiedStatus()` 把「本笔已终态 + 归属链问过没答」折成 `NO_FACT` 并走**提前收工**
+那一支：现场最短 **2.1s** 就退 2，70m 预算根本没机会用上，日志还把下一动作指到
+「补读权 `repo-cnb-history:r`」—— 而那枚读权在 PR 事件上**没有开关可改**（#3446）。
+
+三处同批落地：
+
+| 层次 | 改了什么 | 落在哪 |
+| ---- | -------- | ------ |
+| 证据 | 回调 build **自己的日志**里那句 `[ga-verdict] callback sha=… pr=…`：`get-build-stage` 走 `repo-cnb-trigger:r`（派发那一跳用的就是它），`identityOfCallbackLog()` 按 status 项的 sn 读回那一格把两枚认出来，`readCallbackStatus` 在归属链认不出那一笔时用它补位 | `scripts/ci/ci-ga-verdict-status.mjs` |
+| 判据 | 新增 `denied` 读数（`callbackBuildDenied()` 直接读执行者 stderr 认 403，因为 403 那一形 stdout 为空、`cnbJson` 回 `null`）：「问不出来」不再等于「还没等到」，这一档**不提前收工** | `ci-ga-verdict-status.mjs` / `ci-ga-verdict-readout.mjs` 的 `ownersDenied()` |
+| 话术 | `ownersDeniedLines()` 替掉原先把「补读权」印成下一动作的那一段，改成两条走得通的路 | `ci-ga-verdict-readout.mjs` |
+
+**⚠️ 平台不接受写 `commit-status.description`**（实测）：往那里注入身份读数之后，回读到的
+仍是回调 build 自己的终态摘要（`success [4.7s]`）—— 那条路不通，别再试第二次。可走的是
+**回调自己的日志**：它不依赖 `target_url`（平台那份 status 项可以不带，#6436 现场一条都
+没有，sn 从 `target_url` 认不出来时也能退到「按本跑 sha 定向枚举」那一环），不依赖构建
+历史读权（三环要 `repo-cnb-history:r`，PR 档拿不到），只走 `repo-cnb-trigger:r` —— 而那
+正是派发那一跳自己就在用的那枚。别人的回调自报了别的号 ⇒ 照样由 `belongsToOtherRun`
+判成不入账，**别人的红仍不许折成本跑的红**。
+
+**两份执行者同批改**：`.cnb.yml` 的内联 sh 与 `scripts/ci/ci-ga-verdict-judge.mjs` 逐行对拍
+（`tests/ci-ga-verdict-judge.test.ts`），只改一边当场红。
+
+**顺手收掉两处 `--json` 契约泄漏**：未终态那行等待读数与归属链的人读散文原先不过 `json`
+闸，机器档可能被几行散文打断；此后 `--json` 恒为一行。
 
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 

@@ -22,6 +22,7 @@ import {
   exposedParamsForMode,
   type ExposedCustomKind,
 } from "~/lib/workflow/workflow-exposed-params";
+import { DEFAULT_SEED_MODE, isSeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 
 /* 项目默认（#3603 起即**完整基线**）：入库、跟代码走的那份。静态 import（不走
@@ -340,6 +341,13 @@ export type ModeContract = {
    *  主动清空了必备口」是两个不同的状态，用空数组一锅端会让「我明明取消勾选了」
    *  与「我还没配过」读起来一样。 */
   required?: ModeContractRequired;
+  /** 种子口的「控件后行为」四态（fixed / increment / decrement / random，ISSUE #6514）。
+   *
+   *  一种模式只有一个 seed 口，所以四态挂在契约级而不是逐口存。它是**模式级默认**：
+   *  工坊 / 测试模型用该契约生成时下发 `control_after_generate`；工作流 IO 里作者
+   *  自己给那一条 seed 口配了 `seedMode` 时以作者为准（下游覆盖本默认）。
+   *  `undefined` = 没配过（回落 `DEFAULT_SEED_MODE`，见 `derivedModeContract` / 归一化）。 */
+  seedMode?: SeedMode;
 };
 
 /** 内置的必备口判定（一份契约没显式列必备口时用它）。
@@ -386,6 +394,9 @@ export function derivedModeContract(mode: string): ModeContract {
     mode: upperToken(mode),
     inputs,
     required: builtInRequiredInputs(inputs),
+    /* 有 seed 口才带四态默认（与归一化「无 seed 口不挂 seedMode」同口径）：
+     * exposedParamsForMode 对每个生成模式都产 seed 口，这里正常都会带上。 */
+    ...(inputs.includes("seed") ? { seedMode: DEFAULT_SEED_MODE } : {}),
   };
 }
 
@@ -472,9 +483,11 @@ export function modeContractSignature(contract: ModeContract): string {
     mode: contract.mode,
     inputs: contract.inputs,
     required: requiredInputsFor(contract),
+    /* seed 口的四态是契约的一格（ISSUE #6514）：改它 = 改过，要进「已改」判据。 */
+    seedMode: contract.seedMode ?? null,
     /* 自定义口定义是**查表**（真正的顺序由 `inputs` 决定），按 id 排一遍再比：
      * 两份来源的书写顺序不同不算「改过」。排序走 `ordered-set` 的 `compareText`
-     * （区域设置排序只有那一处实现，规范 16 §16.2.4.55）。 */
+     *（区域设置排序只有那一处实现，规范 16 §16.2.4.55）。 */
     customInputs: [...(contract.customInputs ?? [])]
       .sort((a, b) => compareText(a.id, b.id))
       .map((def) => ({ config: def.config ?? null, id: def.id, kind: def.kind, label: def.label })),
@@ -527,11 +540,16 @@ export function parseModeContracts(raw: unknown): Array<ModeContract> {
     /* 只留本契约真的用到的自定义口定义：`inputs` 里已删掉的口，定义跟着消失
      *  （否则注册表会随每次「加一个又删一个」永久膨胀）。 */
     const usedCustomInputs = customInputs.filter((def) => inputIds.has(def.id));
+    /* seed 口的四态（ISSUE #6514）：只在契约真的有 seed 口时保留，且值必须合法
+     *  —— 非法值丢弃（退回未配，下游按 DEFAULT_SEED_MODE 走），与「口没定义就丢」
+     *  同一套「宁可退回最小形态、不传矛盾配置」的归一化口径。 */
+    const seedMode = inputIds.has("seed") && isSeedMode(rec.seedMode) ? rec.seedMode : undefined;
     seen.add(mode);
     out.push({
       mode,
       inputs,
       ...(required === undefined ? {} : { required }),
+      ...(seedMode === undefined ? {} : { seedMode }),
       ...(usedCustomInputs.length > 0 ? { customInputs: usedCustomInputs } : {}),
     });
   }
@@ -610,6 +628,8 @@ export type ContractEntryDisplay = {
   control: "text" | "size" | "image" | "duration" | "number";
   id: string;
   label: string;
+  /** seed 口的「控件后行为」四态（ISSUE #6514）；非 seed 口 / 契约未配时缺省。 */
+  seedMode?: SeedMode;
 };
 
 /** 契约口 id → 工坊控件形态（尺寸是组合控件、时长是秒数选择、其余按图示）。
@@ -685,6 +705,9 @@ export function contractToStatusEntries(contract: ModeContract): Array<ContractE
     // 带序号的参考图口展示为「参考图 2」（与 exposedParamsForMode 的命名一致）
     label: modeContractInputIdLabel(type, customInputs),
     control: contractControlFor(type, customInputs),
+    /* seed 口带上契约配的四态（ISSUE #6514），下游（编辑器 / 封装 / 生成）据此呈现
+     * 与下发；非 seed 口不带这一格。 */
+    ...(type === "seed" && contract.seedMode !== undefined ? { seedMode: contract.seedMode } : {}),
   }));
 }
 

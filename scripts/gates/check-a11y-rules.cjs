@@ -605,7 +605,7 @@ module.exports = {
 if (require.main === module) {
   main().then(
     (code) => process.exit(code),
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[a11y-rules] 判据自己崩了：${error.message}`);
       process.exit(1);
     },

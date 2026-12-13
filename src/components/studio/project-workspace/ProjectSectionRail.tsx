@@ -64,14 +64,14 @@ function RailEntryButton({
           "grid size-9 shrink-0 place-items-center rounded-xl",
           active
             ? "border-selection-edge text-primary-strong border"
-            : "bg-elevated text-muted-foreground",
+            : "bg-elevated text-ink-muted",
         )}
       >
         {entry.icon}
       </span>
       <span className="min-w-0 text-left leading-tight">
         <span className="text-ink block truncate text-sm font-semibold">{entry.label}</span>
-        <span className="text-muted-foreground text-2xs block truncate">{entry.subtitle}</span>
+        <span className="text-ink-muted text-2xs block truncate">{entry.subtitle}</span>
       </span>
     </Button>
   );

@@ -361,7 +361,7 @@ describe("跑生产入口本身（真起进程，`--from` 离线档）", () => {
     const env = { ...process.env, ...extraEnv };
     for (const [k, v] of Object.entries(extraEnv)) {
       if (v === "") {
-        delete env[k];
+        Reflect.deleteProperty(env, k);
       }
     }
     return spawnSync(process.execPath, [ENTRY, ...args], {

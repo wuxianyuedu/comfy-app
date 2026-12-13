@@ -47,7 +47,13 @@ name: PR gate (mirror)
 # 是空串、尾随分隔符也不出现 ⇒ 渲染回老格式 `PR #号 · sha`，不是 `PR #号 ·  · sha`。
 # 标题由镜像格归一成单行并截到 160 字符（`scripts/ci/ci-mirror-payload.mjs`），
 # 这里不做二次处理：run-name 总量上限 256，前缀 + 标题 + sha 最坏 ≈ 211。
-run-name: "PR #${{ github.event.client_payload.pr_number || 'manual' }} · ${{ github.event.client_payload.pr_title || '' }}${{ github.event.client_payload.pr_title && ' · ' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
+# 三段各自可选、空串就不占位（`<标题> · <sha>` 而不是 `PR # ·  · <sha>`）：
+#   · `pr_label` —— 标签位：自动档是 `PR #<号>`，按需档由派发侧显式送（`pr_number` / `pr_label`）
+#   · 标题位 —— payload 的 `pr_title`；手动派发时读 `inputs.pr_title`
+#   · sha 位 —— 恒在末尾、不截断（回读格靠整 sha 认领本跑）
+# ISSUE #6497：此前这一串在按需档上渲染成 `PR #manual · <sha>` —— 只有 sha，念不出
+# 「在修什么」，也读不出「这是按需档」与「自动档漏了 PR 号」的区别。
+run-name: "${{ github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && format('{0}{1}', github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label, ' · ') }}${{ github.event.client_payload.pr_title || github.event.inputs.pr_title }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && ' · ' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
 
 on:
   repository_dispatch:
@@ -83,6 +89,19 @@ on:
       # status 缺席。留空 = 不送结论（与缺 `pr_number` 同一种「不写 CNB」的语义）。
       merge_sha:
         description: 按需档的 PR 预合并 sha（40 位十六进制；留空 = 只有日志搬运，不送结论）
+        required: false
+        default: ""
+      # ISSUE #6497：run 标题那两段（只影响**展示**，不参与任何判据）。
+      # 按需档没有 PR 号、payload 里也没有标题 ⇒ 此前 run 列表恒是 `PR #manual · <sha>`，
+      # 一堆同形条目谁也认不出「在修什么」。派发侧（`ci-ga-logs-on-demand.mjs`）把
+      # 「哪张单 / 哪张 PR」当 `pr_label` 送进来、把标题当 `pr_title` 送进来，标题随即
+      # 渲染成 `<pr_label> · <pr_title> · <sha>`；两个都留空 ⇒ 退回只念 sha 的老形态。
+      pr_label:
+        description: run 标题里的标签位（如 `PR #6513` / `#6497`；留空 = 不占位）
+        required: false
+        default: ""
+      pr_title:
+        description: run 标题里的标题位（一行话；留空 = 不占位）
         required: false
         default: ""
 

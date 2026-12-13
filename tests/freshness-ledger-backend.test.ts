@@ -147,7 +147,7 @@ describe("账回写失败：念出原因并撤回暂存（ISSUE #2344）", () =>
     } finally {
       for (const [k, v] of saved) {
         if (v === undefined) {
-          delete process.env[k];
+          Reflect.deleteProperty(process.env, k);
         } else {
           process.env[k] = v;
         }

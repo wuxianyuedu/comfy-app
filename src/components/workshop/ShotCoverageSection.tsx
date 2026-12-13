@@ -44,13 +44,13 @@ export function ShotCoverageSection({ allShots, onChange, shot }: ShotCoverageSe
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-2xs leading-relaxed">
+      <p className="text-ink-soft text-2xs leading-relaxed">
         选一条已经生成的动作片段作基础，换机位重拍同一动作（保留站位 / 动作方向 / 抓握 / 服装）。
         有覆盖来源时优先于普通尾帧接力，两者不叠加。
       </p>
 
       <div className="flex flex-wrap items-center gap-1">
-        <span className="text-muted-foreground text-2xs">机位</span>
+        <span className="text-ink-muted text-2xs">机位</span>
         {COVERAGE_PRESETS.map((value: CoveragePreset) => (
           <SelectChip
             className="text-2xs"
@@ -68,7 +68,7 @@ export function ShotCoverageSection({ allShots, onChange, shot }: ShotCoverageSe
 
       {candidates.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-muted-foreground text-2xs">基础镜</span>
+          <span className="text-ink-muted text-2xs">基础镜</span>
           {candidates.map((item) => (
             <SelectChip
               className="text-2xs"
@@ -84,7 +84,7 @@ export function ShotCoverageSection({ allShots, onChange, shot }: ShotCoverageSe
           ))}
           {from !== "" && (
             <Button
-              className="text-muted-foreground hover:text-ink bg-subtle h-auto px-2 py-1"
+              className="text-ink-muted hover:text-ink bg-subtle h-auto px-2 py-1"
               onClick={() => {
                 onChange(shot.id, { coverageFromShotId: "" });
               }}

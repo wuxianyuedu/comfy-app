@@ -445,6 +445,11 @@
       "reason": "门槛脚本共用件:文件规模「临近硬闸」的提醒读数(被两把尺寸闸共用,自己不判成败)"
     },
     {
+      "path": "scripts/gates/file-size-ratchet.cjs",
+      "kind": "判据执行者",
+      "reason": "门禁共用件：R5「改动即收缩」棘轮的纯判据 + git 读数（供 check-file-structure.cjs 调用，自己不判成败）"
+    },
+    {
       "path": "scripts/gates/file-structure-rules.cjs",
       "kind": "判据执行者",
       "reason": "结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)"

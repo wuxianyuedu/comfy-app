@@ -12,7 +12,7 @@
  *  `materializeProductionShots` 与它的两个收窄助手（`isShot` / `shotIdOfNode`）随
  *  编排一起搬进来：它们只服务这条水合链（原文件里无第二个消费方）。 */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Edge } from "@xyflow/react";
 import { errorText } from "~/lib/error-message";
 import { isPlainRecord } from "~/lib/is-record";
@@ -109,17 +109,13 @@ function materializeProductionShots(
 
 /** 挂载水合：返回「是否仍在加载」（画布据此渲染骨架）。 */
 export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
-  const {
-    requestFitView,
-    screenToFlowPosition,
-    setEdges,
-    setNodes,
-    setProgress,
-    setProjectId,
-    setProjectName,
-  } = deps;
   const [hydrating, setHydrating] = useState(true);
   const toast = useToast();
+  /* 水合是「挂载时跑一次」的初始化：整个 `deps` 对象在挂载那一刻取一份收进 ref ——
+   * 与改动前的闭包语义逐字等价，且**不依赖调用方把 setter 传成稳定引用**（测试里
+   * `vi.fn()`、调用方换个写法都会让「挂进依赖」变成二次水合）。这样 `[]` 是真的
+   * 没有外部依赖，也就不再需要压 `react/exhaustive-deps`（`react/rule-suppression`）。 */
+  const mountRef = useRef({ ...deps, toast });
 
   useEffect(() => {
     /* StrictMode 双执行说明（#4541 取证）：dev 下 effect 会挂载即跑两轮 ——
@@ -157,20 +153,24 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
         const baseNodes = proj.nodes ?? [];
         let nextNodes = baseNodes;
         const prod = await fetchProduction(proj.id);
-        nextNodes = materializeProductionShots(nextNodes, prod, screenToFlowPosition);
+        nextNodes = materializeProductionShots(
+          nextNodes,
+          prod,
+          mountRef.current.screenToFlowPosition,
+        );
         /* 全部落库结果的落地收进一处：卸载后不写（发起时快照纪律，§08 8.9③）。 */
         guard.commit(() => {
-          setProjectId(proj.id);
-          setProjectName(proj.name);
+          mountRef.current.setProjectId(proj.id);
+          mountRef.current.setProjectName(proj.name);
           /* 顺带取回完成状态：与工坊共读同一份 production.progress（Phase 4b / §7）。 */
-          setProgress(prod ? normalizeProductionProgress(prod.progress) : null);
-          setNodes(nextNodes);
-          setEdges(proj.edges ?? []);
+          mountRef.current.setProgress(prod ? normalizeProductionProgress(prod.progress) : null);
+          mountRef.current.setNodes(nextNodes);
+          mountRef.current.setEdges(proj.edges ?? []);
           setActive(proj.id);
           setHydrating(false);
         });
         // fit after nodes are applied（双 rAF，等 ReactFlow 完成布局）
-        requestFitView();
+        mountRef.current.requestFitView();
       } catch (error) {
         /* 失败也要把「加载中」复位，否则用户面对的是一块永久空画布；
          * 文案给可行动出口（刷新重试），原因走 errorText 翻译网络层原文。 */
@@ -178,15 +178,14 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
           setHydrating(false);
         });
         console.error("[canvas] 画布水合失败", error);
-        toast.error(errorText(error, "画布加载失败，请刷新重试"));
+        mountRef.current.toast.error(errorText(error, "画布加载失败，请刷新重试"));
       }
     })();
     return () => {
       guard.dispose();
     };
-    /* 仅首挂载执行一次：这是「打开画布时把落库内容灌进来」的初始化，依赖里的
-     * 每个值都在挂载那一刻读一次即可——之后的变化由各自的独立 effect 接管。 */
-    // oxlint-disable-next-line react/exhaustive-deps
+    /* 仅首挂载执行一次：这是「打开画布时把落库内容灌进来」的初始化，五处落库与
+     * fit / toast 全部走挂载时的那份 `deps`（`mountRef`）。 */
   }, []);
 
   return hydrating;

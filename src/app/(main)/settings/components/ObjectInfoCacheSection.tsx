@@ -71,7 +71,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
         description="COMBO 候选的权威来源是 ComfyUI 的 /api/object_info；离线时回落编译基线 + 本机快照。"
         title="三层缓存概览"
       >
-        {c.loading && <p className="text-muted-foreground text-xs">读取中…</p>}
+        {c.loading && <p className="text-ink-muted text-xs">读取中…</p>}
         {c.error && (
           <p className="text-danger-strong text-xs" role="alert">
             {c.error}
@@ -81,7 +81,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
           <div className="grid gap-2 sm:grid-cols-2">
             <div className={SETTINGS_ROW_CLASS}>
               <div className="text-ink text-sm font-medium">编译期基线</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="text-ink-muted mt-1 text-xs">
                 {disk.baseline.classCount} 类 · 播种版本{" "}
                 {disk.baseline.meta.comfyuiVersion ?? "未知"} ·{" "}
                 {formatAt(disk.baseline.meta.generatedAt)}
@@ -89,19 +89,19 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
             </div>
             <div className={SETTINGS_ROW_CLASS}>
               <div className="text-ink text-sm font-medium">本机快照</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="text-ink-muted mt-1 text-xs">
                 {disk.local.classCount} 类 · 最近刷新 {formatAt(disk.local.updatedAt)}
               </div>
             </div>
             <div className={SETTINGS_ROW_CLASS}>
               <div className="text-ink text-sm font-medium">合并生效</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="text-ink-muted mt-1 text-xs">
                 {disk.merged.classCount} 类（本机按新鲜度盖过基线）
               </div>
             </div>
             <div className={SETTINGS_ROW_CLASS}>
               <div className="text-ink text-sm font-medium">运行时内存</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="text-ink-muted mt-1 text-xs">
                 全量 {memory?.full.cached ? `${memory.full.classCount} 类` : "未命中"} · 按类{" "}
                 {memory?.perClass.count ?? 0} 条
                 {memory?.negativeCache.active ? " · 负缓存生效中" : ""}
@@ -111,7 +111,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
         )}
         {disk && (
           <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="text-muted-foreground text-xs">
+            <p className="text-ink-soft text-xs">
               共 {classes.length} 类，展开查看该类的完整定义与候选。
             </p>
             <Button
@@ -151,7 +151,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
               >
                 <span className="min-w-0">
                   <span className="text-ink block truncate text-sm font-medium">{item.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
+                  <span className="text-ink-muted block truncate text-xs">
                     {item.pythonModule ?? "未知模块"} · {item.comboFieldCount} 个候选字段 ·{" "}
                     {formatAt(item.at)}
                   </span>
@@ -160,9 +160,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
               </Button>
               {c.expanded === item.name && (
                 <div className="border-border-subtle mt-1 rounded-lg border p-2">
-                  {c.expandedLoading && (
-                    <p className="text-muted-foreground text-xs">读取定义中…</p>
-                  )}
+                  {c.expandedLoading && <p className="text-ink-muted text-xs">读取定义中…</p>}
                   {c.expandedError && (
                     <p className="text-danger-strong text-xs" role="alert">
                       {c.expandedError}
@@ -176,7 +174,7 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
             </li>
           ))}
           {filtered.length === 0 && (
-            <li className="text-muted-foreground py-4 text-center text-xs">没有匹配的节点类</li>
+            <li className="text-ink-soft py-4 text-center text-xs">没有匹配的节点类</li>
           )}
         </ul>
       </SettingsCard>

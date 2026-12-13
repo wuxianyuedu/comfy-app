@@ -49,7 +49,10 @@ import {
   fetchBuildStatus,
   fetchStageReason,
   formatOutcome,
+  gaReadoutExitKind,
+  gaReadoutExitLines,
   gaReadoutStage,
+  GA_READOUT_STAGE_NAME,
   pipelineForStage,
   progressReadout,
   resolveBuildSn,
@@ -173,6 +176,54 @@ export function stallReadout({
   return [
     `${tag}   签名没变（${signature}）、也没有格在飞，但间隔 ${elapsedMinutes} 分钟未到 ${DIAGNOSE_STALL_MINUTES} 分钟这一档 ⇒ 先不下「停滞」的判断，下一眼再比`,
   ];
+}
+
+/**
+ * 「红在 `GA 回调结论回读` 那一格，而它是**按设计**退的 2」这段读数（ISSUE #6515）。
+ *
+ * ## 它补的是哪一格
+ *
+ * `--diagnose` 红格列表里那一条读数是「格名 + `data.status=error` + 平台原话
+ * `任务执行失败，返回码：2`」。而这一格有**两种完全不同的红**长得一模一样：
+ * 判据 fail-closed 收工（该去补读权 / 送 `GA_CALLBACK_SHA`）与执行器自己跑挂
+ * （该去修脚本）—— 下一动作是反的。
+ *
+ * ## 它只念、不判
+ *
+ * 成因分类交给 `gaReadoutExitKind()`（看那一格的**正文**里有没有
+ * `[ga-readout] 结论：exit 2 —— 没判过` 那一行）。正文由 `describeFailedStages()`
+ * 取过一次后经 `onDetail` 交到这里 —— 不在这里再发一次 `get-build-stage`。
+ * 退码一个字不改：红仍是红。
+ *
+ * @param {{detail: {text: string} | null, stage: any}} got 那一格的详情（`null` = 没取到）
+ * @param {{outcome: ReturnType<typeof classifyBuildOutcome>, log: (line: string) => void}} io
+ * @returns {void}
+ */
+export function gaReadoutExitReadout({ detail, stage }, { outcome, log }) {
+  const name = String(stage?.name ?? stage?.id ?? "");
+  if (!name.includes(GA_READOUT_STAGE_NAME)) {
+    return;
+  }
+  if (!detail) {
+    log(
+      `[ship]   「${name}」这一格的正文取不到 ⇒ 分不出它是 fail-closed 收工还是执行器崩溃（不是「判据跑挂了」）。`,
+    );
+    return;
+  }
+  const kind = gaReadoutExitKind({ text: detail.text });
+  if (kind === "unknown") {
+    log(
+      `[ship]   「${name}」这一格的正文是空的 ⇒ 分不出它是 fail-closed 收工还是执行器崩溃（不是「判据跑挂了」）。`,
+    );
+    return;
+  }
+  const others = outcome.failed
+    .filter((s) => s.id !== stage?.id)
+    .map((s) => String(s.name ?? s.id))
+    .filter((other) => !other.includes(GA_READOUT_STAGE_NAME));
+  for (const line of gaReadoutExitLines({ kind, otherFailed: others })) {
+    log(line.replace("[build-readout]", "[ship]"));
+  }
 }
 
 /**
@@ -373,6 +424,11 @@ export function runDiagnose({
       sn: target,
       outcome,
       log,
+      /* 红在回读格时把「这是判据收工还是执行器崩了」分开念（ISSUE #6515）：两种红的
+       * 下一动作是反的，而平台读数一模一样。只念、不改判 —— 红仍是红、退码仍看 `state`。 */
+      onDetail: (got) => {
+        gaReadoutExitReadout(got, { log, outcome });
+      },
       prefix: "[ship]",
     });
     log(

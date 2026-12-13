@@ -20,6 +20,7 @@ import {
 } from "~/components/studio/workflow-io";
 import { isNumericWidget, type DynamicWorkflowFormProps } from "../dynamic-workflow-form-config";
 import type { WorkflowIODropPosition } from "~/components/studio/workflow-types";
+import { omitKey } from "~/lib/omit-key";
 
 /** 在这些可编辑控件上起手不发起拖拽：输入框 / 下拉 / 按钮是「用」的地方，
  *  不是「抓」的地方 —— 行级 draggable 会劫持文本选择与下拉交互；且从这些
@@ -312,9 +313,7 @@ export function useDynamicWorkflowForm(
           if (prev[ioKey] === undefined) {
             return prev;
           }
-          const next = { ...prev };
-          delete next[ioKey];
-          return next;
+          return omitKey(prev, ioKey);
         });
       }
       onChange({ ...values, [ioKey]: value });

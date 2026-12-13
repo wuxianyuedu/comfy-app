@@ -62,7 +62,8 @@ import {
   prTitle,
 } from "./ci-dependency-update-model.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
-import { resolveCommandInvocation } from "../../src/lib/process/executable-resolve.ts";
+/* 住在 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出，见那里的说明）；跨宿主叶子，`.ts` 必写。 */
+import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 该写的没写成 / `2` 没拿到读数）。 */
 export const CODE = { DONE: 0, WRITE_FAILED: 1, NO_FACT: 2 };

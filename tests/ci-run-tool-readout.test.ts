@@ -73,7 +73,7 @@ function runReadout(fixture: Fixture, overrides: Record<string, string>): string
     "MIRROR_MERGE_SHA",
     "MIRROR_BATCH_SHA",
   ]) {
-    delete env[key];
+    Reflect.deleteProperty(env, key);
   }
   Object.assign(env, overrides);
   const res = spawnSync(process.execPath, [SCRIPT, "--root", fixture.root, "tsc", "--noEmit"], {

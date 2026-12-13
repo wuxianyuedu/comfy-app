@@ -9,7 +9,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { COMFY_QUEUE_POLL_MS, useComfyQueue } from "~/components/studio/hooks/use-comfy-queue";
+import { useQueueSummary } from "./use-queue-summary";
+import { useComfyQueue } from "~/components/studio/hooks/use-comfy-queue";
 import { useCopyResult } from "~/components/ui/use-copy-feedback";
 import { useItemAction } from "~/components/ui/use-item-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
@@ -37,18 +38,6 @@ import {
   type QueueStatusFilter,
 } from "../queue-monitor-config";
 import { queueTaskParamRows } from "../queue-task-params";
-
-/** summary 四个计数的内容判等：轮询每轮都给新对象，值没变就不该换引用，
- *  否则 stats 一变、整张队列视图跟着重渲（#5158）。 */
-export function sameStats(prev: QueueStats | null, next: QueueStats): boolean {
-  return (
-    prev !== null &&
-    prev.failedToday === next.failedToday &&
-    prev.queued === next.queued &&
-    prev.running === next.running &&
-    prev.succeededToday === next.succeededToday
-  );
-}
 
 const QUEUE_PAGE_SIZE = 60;
 const QUEUE_STATUS_QUERY: Record<QueueStatusFilter, string | undefined> = {
@@ -198,7 +187,8 @@ function useQueueBatchActions({
       .filter((row) => selectedSet.has(row.id) && row.status === "QUEUED")
       .map((row) => row.id);
     if (ids.length === 0) return;
-    if (!window.confirm(`将取消 ${ids.length} 条排队任务，取消后不可恢复。确认继续？`)) return;
+    /* 确认由视图层 `ConfirmDialog` 承担（`no-alert`，ISSUE #6444）：原生 `confirm()` 是
+     * 阻塞对话框，内嵌浏览器里未处置时整页卡住。本函数只管「取消这些 id」。 */
     await action.run(null, async () => {
       let ok = 0;
       let fail = 0;
@@ -491,33 +481,8 @@ export function useQueueMonitor(): QueueMonitorController {
   }, []);
   const [refreshingComfy, setRefreshingComfy] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const midnight = new Date();
-  midnight.setHours(0, 0, 0, 0);
-  /* 字符串进 memo 依赖：Date 每渲染都是新引用，同一天的 ISO 才稳定（#5913）。 */
-  const todayStartIso = midnight.toISOString();
-  /* select 稳定 stats 引用（#5158）：后端每轮 COUNT 重算给出新对象，但四个
-   * 数字往往一字未变；沿用旧对象就不会让统计卡与整表跟着重渲。 */
-  const [statsHolder] = useState<{ value: QueueStats | null }>(() => ({ value: null }));
-  const selectSummary = useCallback(
-    (data: QueueStats) => {
-      if (sameStats(statsHolder.value, data)) {
-        return statsHolder.value ?? data;
-      }
-      statsHolder.value = data;
-      return data;
-    },
-    [statsHolder],
-  );
-  const summaryQ = useQuery(
-    trpc.task.summary.queryOptions(
-      { todayStartedAt: todayStartIso },
-      {
-        refetchInterval: COMFY_QUEUE_POLL_MS,
-        enabled: isTabActive,
-        select: selectSummary,
-      },
-    ),
-  );
+  /* 今天零点 + 统计查询 + 去重那一段整块在 `use-queue-summary`（函数长度硬闸 400 行）。 */
+  const { summaryQ, todayStart, todayStartIso } = useQueueSummary(isTabActive);
 
   /* offset 分页不能随队列增删反复重取全部页：cursor 会相对新队首漂移，
    * 已加载条目被跳过或重复。任务列表只在翻页与手动整表刷新时取数；
@@ -551,7 +516,7 @@ export function useQueueMonitor(): QueueMonitorController {
     () => queuedWithPosition(buckets.queued, Number.MAX_SAFE_INTEGER),
     [buckets.queued],
   );
-  const fallbackStats = useMemo(() => queueStats(buckets, new Date()), [buckets]);
+  const fallbackStats = useMemo(() => queueStats(buckets, todayStart), [buckets, todayStart]);
   const stats = summaryQ.data ?? fallbackStats;
   const lastPage = listQ.data?.pages.at(-1);
   const hasMore = lastPage?.hasMore ?? false;

@@ -380,3 +380,40 @@ button.ghost:hover:not(:disabled) {
     min-height: 60vh;
   }
 }
+
+/* 应用内确认弹窗（替换 window.confirm，ISSUE #6444）：<dialog> 自带遮罩与 Esc 语义。 */
+dialog#confirm {
+  max-width: 460px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+dialog#confirm::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+dialog#confirm form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+dialog#confirm h2 {
+  margin: 0;
+  font-size: 15px;
+}
+dialog#confirm pre {
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto;
+  color: var(--muted);
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+dialog#confirm .confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -32,7 +32,7 @@ export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionP
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-2xs leading-relaxed">
+      <p className="text-ink-soft text-2xs leading-relaxed">
         一段生成可能含多个可用片段；成片只取第一段（按起点裁剪），无选段则用整段。
       </p>
       {segments.length === 0 ? (
@@ -50,13 +50,13 @@ export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionP
                   className={
                     index === 0
                       ? "text-primary-strong text-3xs font-semibold"
-                      : "text-muted-foreground text-3xs"
+                      : "text-ink-muted text-3xs"
                   }
                 >
                   {index === 0 ? "成片采用此段" : `选段 ${index + 1}`}
                 </span>
                 <Button
-                  className="text-muted-foreground hover:text-ink h-auto px-2 py-0.5"
+                  className="text-ink-muted hover:text-ink h-auto px-2 py-0.5"
                   onClick={() => {
                     onChange(segments.filter((_, i) => i !== index));
                   }}
@@ -76,7 +76,7 @@ export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionP
                   type="number"
                   value={segment.start}
                 />
-                <span className="text-muted-foreground text-2xs">→</span>
+                <span className="text-ink-muted text-2xs">→</span>
                 <Input
                   aria-label={`选段 ${index + 1} 终点`}
                   className="border-border bg-bg text-ink w-20 text-xs"

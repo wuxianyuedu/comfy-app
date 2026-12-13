@@ -158,27 +158,46 @@ describe("ModelTestTree", () => {
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "dual");
   });
 
-  it("按模型布局：模型 → 模式 → 来源 → 模型叶，同模式多来源都保留", async () => {
+  it("按模型布局：模型 → 模式 → 来源(叶)，同模式多来源都保留（#6503）", async () => {
     const { onSelect } = renderTree();
     await userEvent.setup().click(screen.getByRole("radio", { name: "按模型" }));
 
     expect(document.querySelector('[data-tree-key="model:z-image"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="model:z-image:T2I"]')).not.toBeNull();
     expect(document.querySelector('[data-tree-key="model:z-image:I2I"]')).not.toBeNull();
-    expect(
-      document.querySelector('[data-tree-key="model:z-image:I2I:source:official"]'),
-    ).not.toBeNull();
 
+    /* #6503：来源收成直达叶（标签 = 来源名），不再在其下挂一片重复模型名的叶子。 */
     const officialLeaf = document.querySelector('[data-model-value="wf::2"]');
     if (officialLeaf === null) {
       throw new Error("模型布局里找不到官方来源叶子");
     }
-    expect(officialLeaf.textContent).toContain("z-image");
     expect(officialLeaf.textContent).toContain("官方");
+    expect(officialLeaf.textContent).not.toContain("z-image");
     expect(screen.queryByText(/工作流A|工作流B/)).toBeNull();
 
     await userEvent.setup().click(officialLeaf);
     expect(onSelect).toHaveBeenCalledWith("image", "I2I", "wf::2");
+  });
+
+  it("按用途：来源折成叶时行内不再重复挂来源徽标（#6503）", () => {
+    renderTree();
+    const diskLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskLeaf === null) {
+      throw new Error("按用途布局里找不到磁盘来源叶");
+    }
+    /* 叶子标签已是「磁盘」，徽标抑制后整行只出现一次「磁盘」。 */
+    expect((diskLeaf.textContent ?? "").trim()).toBe("磁盘");
+  });
+
+  it("按来源：模型收成直达叶、来源已由顶层分组承担，行内不再挂来源徽标（#6503）", async () => {
+    renderTree();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "按来源" }));
+    const diskModelLeaf = document.querySelector('[data-model-value="wf::1"]');
+    if (diskModelLeaf === null) {
+      throw new Error("按来源布局里找不到 z-image 模型叶");
+    }
+    expect(diskModelLeaf.textContent).toContain("z-image");
+    expect(diskModelLeaf.textContent).not.toContain("磁盘");
   });
 
   it("跨用途选中：图片页里点对话模型，整条切到对话", async () => {
@@ -201,12 +220,13 @@ describe("ModelTestTree", () => {
     const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
     expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
-    /* 用途 / 模式 / 模型三层各有一枚「1 生成中」（同一取值按组去重）；
-     * 单来源的来源已收成叶子（#5896），不再多一枚分组徽标。 */
-    expect(screen.getAllByText("1 生成中")).toHaveLength(3);
+    /* 用途 / 模式 / 模型三层各有一枚「生成中」圆点徽标（数量 1，同一取值按组去重）；
+     * 可见只剩圆点 + 数字，「生成中」三字收进 aria-label（本轮）。单来源收成叶子
+     * （#5896），不再多一枚分组徽标。 */
+    expect(screen.getAllByLabelText("1 个生成中")).toHaveLength(3);
   });
 
-  it("计数口径：模型组按模型名去重，来源组显示工作流数（#5712）", () => {
+  it("计数口径：用途/模式组按模型名去重，模型名级不显示计数（#5712 / 本轮）", () => {
     renderTree();
     const textOf = (key: string) =>
       document.querySelector(`[data-tree-key="${key}"]`)?.textContent ?? "";
@@ -214,9 +234,9 @@ describe("ModelTestTree", () => {
      * 来源副本不重复计数）；T2I 模式同样是这三个模型。 */
     expect(textOf("kind:image")).toContain("3 模型");
     expect(textOf("kind:image:T2I")).toContain("3 模型");
-    /* 模型组 = 1；按用途布局里单来源收成可点叶（#5896），磁盘 / 云端各自
-     * 是一片叶子，不再有「来源组」那层计数徽标。 */
-    expect(textOf("kind:image:T2I:model:z-image")).toContain("1 模型");
+    /* 模型名级不再显示计数（本轮）：模型名占的空间有限、且它本就代表一个模型，
+     * 「N 模型」是冗余 —— 这一层分组头里不应出现「模型」字样。 */
+    expect(textOf("kind:image:T2I:model:z-image")).not.toContain("模型");
     expect(document.querySelectorAll('[data-model-value="wf::1"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-model-value="wf::3"]')).toHaveLength(1);
   });
@@ -302,9 +322,10 @@ describe("分组头吸顶（ISSUE #5622）", () => {
   });
 });
 
-/* ISSUE #4997：左栏 aside 是**普通静态栏**——不吸顶、不设 max-h / 内部滚动、
- * 高度随内容（h-fit 都不用）。钉住 ModelTestView 里 aside 的类，防止这套
- * 「吸附 + 内部滚动 + 拉伸填补空白」的形态回流（#4983 / #4991 的账）。 */
+/* 左栏 aside 的高度契约（#6528 取代 ISSUE #4997 的「静态栏」口径）：xl 三栏各自
+ * 封顶在显示区高度、栏内滚动（与中/右栏的 #4983 / #4991 同口径），所以 aside 现在
+ * **带** max-h + overflow-y-auto。仍不许回流的是「吸顶」与「用 h-fit 把高度交还给内容」
+ * —— 那两种会让三栏底部重新错位。#6528 之前这条钉的是「不设 max-h / 不内部滚动」。 */
 /* ISSUE #5082：模型名是密集列表行，叶子用 11px 具名档（text-2xs）——
  * 14px 默认档会把「MiniMax H3 Image」这类长名字截成省略号。 */
 describe("叶子模型名的字号契约（ISSUE #5082）", () => {
@@ -323,15 +344,17 @@ describe("叶子模型名的字号契约（ISSUE #5082）", () => {
   });
 });
 
-describe("左栏 aside 的静态栏契约（ISSUE #4997）", () => {
-  it("aside 不带 sticky / max-h / 内部滚动 / h-fit 类", () => {
+describe("左栏 aside 的封顶滚动契约（#6528 取代 ISSUE #4997）", () => {
+  it("aside 与中/右栏同口径封顶滚动，且不吸顶、不用 h-fit 交还高度", () => {
     /* happy-dom 里 import.meta.url 不是 file:// 协议，改按 cwd 相对路径读源码
      * （vitest 的 cwd = 仓库根）。 */
     const source = readFileSync("src/components/workshop/ModelTestView.tsx", "utf8");
     const asideClass = /<aside\s+className="(?<aside>[^"]+)"/.exec(source)?.groups?.aside ?? "";
+    /* 中/右栏那两件的同一条串（#4983 / #4991），三栏必须逐字一致 —— 任一侧改口径
+     * 都会让底部重新错位，所以这里钉的是字面串而不是「有没有 max-h」。 */
+    expect(asideClass).toContain("xl:max-h-[calc(100dvh-96px)]");
+    expect(asideClass).toContain("xl:overflow-y-auto");
     expect(asideClass).not.toContain("sticky");
-    expect(asideClass).not.toContain("max-h-");
-    expect(asideClass).not.toContain("overflow-y-auto");
     expect(asideClass).not.toContain("h-fit");
     /* 宽屏下的定宽仍在。 */
     expect(asideClass).toContain("xl:w-64");
@@ -563,5 +586,48 @@ describe("单选组键盘契约（#5714）", () => {
     /* 非方向键不拦：Tab 仍按 roving tabindex 离开树。 */
     fireEvent.keyDown(last, { key: "Tab" });
     expect(document.activeElement).toBe(last);
+  });
+});
+
+/* ISSUE #6534：左栏新增「来源 / 用途」多选筛选，只显示勾选集合，默认全勾。 */
+describe("ModelTestTree 多选筛选", () => {
+  it("渲染两枚筛选下拉，且同处一行容器（#6566）", () => {
+    renderTree();
+    const row = screen.getByTestId("model-test-facet-row");
+    expect(within(row).getByRole("button", { name: "按来源筛选模型" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "按用途筛选模型" })).toBeTruthy();
+  });
+
+  it("用途取消「视频」→ 视频候选从树里消失，触发器显示「已选 N 项」", () => {
+    renderTree();
+    // 默认全勾：视频叶可见。
+    expect(screen.getByText("nova-video")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "按用途筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /视频/ }));
+
+    expect(screen.queryByText("nova-video")).toBeNull();
+    // 图片候选仍在。
+    expect(screen.getAllByText("z-image").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "按用途筛选模型" })).toHaveTextContent("已选 2 项");
+  });
+
+  it("来源取消「远端」→ 远端候选消失", () => {
+    renderTree();
+    fireEvent.click(screen.getByRole("button", { name: "按来源筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /远端/ }));
+    // agnes-image / dual-model / nova-video 都是 remote 来源 → 隐藏；磁盘/官方/云端的 z-image 变体仍在。
+    expect(screen.queryByText("agnes-image")).toBeNull();
+    expect(screen.getAllByText("z-image").length).toBeGreaterThan(0);
+  });
+
+  it("筛选偏好落盘，重开后恢复（默认全勾不写脏）", () => {
+    renderTree();
+    fireEvent.click(screen.getByRole("button", { name: "按用途筛选模型" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /视频/ }));
+    const stored = window.localStorage.getItem("comfyapp:model-test:tree-facets");
+    expect(stored).toContain('"image"');
+    expect(stored).toContain('"chat"');
+    expect(stored).not.toContain('"video"');
   });
 });

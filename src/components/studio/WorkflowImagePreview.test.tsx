@@ -1,16 +1,20 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 /* MediaThumbnail 打桩：挂载后（effect 里，只一次）以假尺寸回调 onLoad
  * （happy-dom 里真图片不会加载；渲染期同步回调会让 setState 无限重渲染）。 */
 vi.mock("~/components/ui/media-thumbnail", () => ({
-  MediaThumbnail: (props: {
+  MediaThumbnail: ({
+    onLoad,
+  }: {
     onLoad?: (media: { naturalHeight: number; naturalWidth: number }) => void;
   }) => {
+    /* 挂载时那份 `onLoad`：桩只回调一次（真图不会在 happy-dom 里加载），把它收进 ref
+     * 免得「挂载时用首帧的值」这件事要靠一项禁用来表达。 */
+    const onLoadRef = useRef(onLoad);
     useEffect(() => {
-      props.onLoad?.({ naturalWidth: 1360, naturalHeight: 768 });
-      // oxlint-disable-next-line react/exhaustive-deps -- 桩只按挂载一次的假媒体回调
+      onLoadRef.current?.({ naturalWidth: 1360, naturalHeight: 768 });
     }, []);
     return <div data-testid="stub-thumbnail" />;
   },

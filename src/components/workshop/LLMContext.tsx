@@ -95,7 +95,7 @@ export function LLMSettingsButton() {
   return (
     <Hint label="LLM 文本生成设置">
       <Button
-        className="border-border text-muted-foreground hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm transition-colors"
+        className="border-border text-ink-muted hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm transition-colors"
         onClick={openSettings}
         variant="outline"
       >
@@ -229,7 +229,7 @@ function LLMSettingsModal({
             <h3 className="u-title">模型选择</h3>
             <Button
               aria-label="关闭"
-              className="text-muted-foreground hover:text-ink"
+              className="text-ink-muted hover:text-ink"
               onClick={onClose}
               size="icon-sm"
               variant="ghost"
@@ -238,7 +238,7 @@ function LLMSettingsModal({
             </Button>
           </div>
 
-          <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+          <p className="text-ink-soft mb-3 text-xs leading-relaxed">
             工坊按当前生效的模型调用全链路（剧本 → 角色卡 → 分镜 →
             图片提示词）。需要增删模型、调温度等，请到
             <Button
@@ -291,14 +291,12 @@ function LLMSettingsModal({
                     }`}
                   />
                   <TruncatedText className="flex-1 truncate">{name}</TruncatedText>
-                  {provider === "local" && (
-                    <span className="text-muted-foreground text-3xs">本地</span>
-                  )}
+                  {provider === "local" && <span className="text-ink-muted text-3xs">本地</span>}
                 </SelectChip>
               ))}
             </div>
           ) : (
-            <p className="text-muted-foreground bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
+            <p className="text-ink-soft bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
               暂无候选模型 —— 请到「设置」页添加（本地 Ollama 需已拉取模型）。
             </p>
           )}
@@ -317,7 +315,7 @@ function LLMSettingsModal({
 
           <div className="mt-4 flex items-center gap-2">
             <Button
-              className="border-border text-muted-foreground hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm"
+              className="border-border text-ink-muted hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm"
               disabled={testBusy.busy}
               onClick={handleTest}
               variant="outline"

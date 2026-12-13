@@ -24,6 +24,7 @@ import {
 import type { OutlineItem } from "./script-markdown-utils";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
+import { TrustedHtml } from "~/components/ui/trusted-html";
 import { Textarea } from "~/components/ui/textarea";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 
@@ -311,9 +312,9 @@ export function EditorBody({
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
       {showPreview ? (
-        <div
+        <TrustedHtml
           className={`${SCROLLBAR_VISIBLE_CLASSES} bg-canvas text-ink min-h-0 flex-1 p-6 text-sm leading-7`}
-          dangerouslySetInnerHTML={{ __html: previewHtml }}
+          html={previewHtml}
         />
       ) : (
         <Textarea

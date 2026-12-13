@@ -27,6 +27,7 @@ import { describeSampleProgress, type SampleProgressText } from "~/lib/progress"
 import { setActiveTaskId } from "~/components/studio/project-canvas/activeTask";
 import { vanillaApi } from "~/trpc/vanilla";
 import { buildCanvasGeneratePayload } from "~/components/studio/project-canvas/CanvasNode/generate-payload";
+import { loadEffectiveSeedMode } from "~/lib/workshop/mode-contract-source";
 import { parseGenerateInput, type GenerateInput } from "~/lib/workflow/workflow-generate-input";
 import { errorMessage } from "~/lib/error-message";
 
@@ -115,10 +116,10 @@ export function useGenerate({
     return () => {
       guard.dispose();
     };
-    /* patch 是稳定的（setNodes setter + id）—— 故意省略以避免
-     * 重复触发；每个 (status="running", taskId) 只对账一次。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [d.status, taskIdForReconcile]);
+    /* `patch` 是稳定引用（父级 `useCallback([id, setNodes])` 的产物）⇒ 写进依赖不改变
+     * 触发时机，每个 (status="running", taskId) 仍只对账一次；补上它是为了不再需要
+     * 用 `oxlint-disable` 压 `react/exhaustive-deps`（`react/rule-suppression`）。 */
+  }, [d.status, taskIdForReconcile, patch]);
 
   /* ── 图片 / 视频生成 ── */
   const runGenerate = async () => {
@@ -143,12 +144,16 @@ export function useGenerate({
        *  请求快照进 errorContext。try 块赋值前它是 `null`。 */
       let payload: GenerateInput | null = null;
       try {
+        /* seed 四态兜底（#6526）：取该模式生效契约的 seedMode，节点没现选时用它，
+         * 与工坊 / 测试模型同口径。查询失败 / 没配 → undefined（保持「未选 = 工作流自带」）。 */
+        const contractSeedMode = await loadEffectiveSeedMode(wfMode);
         payload = buildCanvasGeneratePayload({
           d,
           wfIO,
           wfParamMap,
           wfMode,
           projectId: getActiveId(),
+          contractSeedMode,
         });
         const taskId = await startGenerate(payload);
         patch({ taskId });

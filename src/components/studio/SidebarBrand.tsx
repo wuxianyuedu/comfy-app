@@ -13,14 +13,14 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
  * 换图已经挪到「设置 → 外观」（品牌图那一档），这里只负责展示与跳转；
  * 悬停给「主页」提示，且不跟着其它侧栏项长出悬停背景框。
  *
- * 外框是**矩形**（`h-12 w-full`），图在里面居中：这一格比图标轨宽得多，
- * 展开态下才看得出「这里是品牌位」；尺寸不随图片比例变 —— 换过的图哪怕
- * 是宽扁字标，框子也不会突然变高把下面的导航项推走。
+ * 品牌格与右侧顶栏同高（`h-12` = 48px）：图**贴着左上角**（靠左、不再居中撑满整行），
+ * 尺寸收到 `size-9`，整格底边正好落在顶栏那条分隔横线上 ⇒ 下面的导航第一项（首页）
+ * 与右侧内容区首行 y 轴对齐（ISSUE #6591）。尺寸不随图片比例变（`object-contain`），
+ * 换过的宽扁字标也不会把这一格撑高、把导航推走。折叠轨上整格收窄，图跟着到 `size-8`。
  *
  * 内置图就是应用图标本身（`DEFAULT_BRAND_LOGO` = `/app-icon.png`，取自
  * `src-tauri/icons/icon.png`）：任务栏 / 托盘 / 安装包上那一枚，与这里逐像素
- * 同源，用户不用再猜「哪个才是这个应用」。它是方的，所以嵌在矩形里的方块态
- * 在浅色底与暗色底上都读得出来。
+ * 同源，用户不用再猜「哪个才是这个应用」。
  */
 export function SidebarBrand({ onHome }: { onHome: (view: "home") => void }) {
   const [logo, setLogo] = useState<string>(DEFAULT_BRAND_LOGO);
@@ -45,13 +45,13 @@ export function SidebarBrand({ onHome }: { onHome: (view: "home") => void }) {
   }, [onHome]);
 
   return (
-    <div className="flex h-16 shrink-0 items-center justify-center px-2 py-2">
+    <div className="-mb-2 flex h-12 shrink-0 items-center px-2">
       <Hint accessibleName label="主页" side="right">
-        {/* 矩形：`h-12 w-full` 是本组件自己的形状，不跟着图片比例走；折叠轨上
-            整格只剩 32px，图跟着缩到 `size-8`（`size-8` 只有一个尺寸类，没有
-            与 `h-*` / `w-*` 抢同一族的冲突）。 */}
+        {/* 贴左上角的小方格：`size-9`（36px）在 `h-12`（48px）顶栏同高的带里靠左居中；
+            折叠轨收到 `size-8`。图 `object-contain` 不撑破方格。`-mb-2` 抵掉下方
+            `SidebarGroup` 的 8px 组顶内距，让导航首项从分隔线那条 y（48px）起。 */}
         <Button
-          className="group/brand flex h-12 w-full items-center justify-center rounded-lg bg-transparent! p-0 hover:bg-transparent!"
+          className="group/brand flex size-9 shrink-0 items-center justify-center rounded-lg bg-transparent! p-0 hover:bg-transparent!"
           onClick={onClick}
           type="button"
           variant="ghost"
@@ -59,7 +59,7 @@ export function SidebarBrand({ onHome }: { onHome: (view: "home") => void }) {
           <MediaThumbnail
             alt="应用图标"
             as="image"
-            className="h-full w-auto max-w-full object-contain group-data-[collapsible=icon]:size-8"
+            className="h-full w-full object-contain group-data-[collapsible=icon]:size-8"
             fallback="none"
             src={logo}
           />

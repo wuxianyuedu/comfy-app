@@ -5,7 +5,7 @@
 // 「改提示词重生成」两出口（#5985 后都是 outline，不再是实心——实心是人工「通过」）。
 // 人工侧（#2480）：人工裁决（优先于 AI，唯一实心「通过」）+ 0~5 星人评分 +
 // 顶部只读校准读数。浮层用官方 ui/dialog（P9 不自绘模态）。
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Dialog,
@@ -45,15 +45,21 @@ export function ShotReviewDialog({
   onRegenerated,
 }: ShotReviewDialogProps) {
   const review = useShotReview(projectId, onRegenerated);
+  /* `review` 是 controller 对象（每次渲染都是新引用），只有它的 `review` 函数要进
+   * effect —— 用最新值 ref 承接，触发点仍是「打开 / 换镜头」（ISSUE #6444：原先靠
+   * `oxlint-disable` 表达这条隐式契约）。 */
+  const reviewFnRef = useRef(review.review);
+  useEffect(() => {
+    reviewFnRef.current = review.review;
+  });
 
   /* 每次打开（或切到别的镜头）都重新评一次 —— 内容可能已被用户改过，旧判定不作数。 */
   useEffect(() => {
     if (!open) {
       return;
     }
-    void review.review(shot.id);
-    // 依赖只认「打开」与「目标镜头」；review 内部有作废守卫。
-    // oxlint-disable-next-line react/exhaustive-deps
+    void reviewFnRef.current(shot.id);
+    // 依赖只认「打开」与「目标镜头」；评审本身有作废守卫。
   }, [open, shot.id]);
 
   const { verdict, reviewing, regenerating, error } = review;

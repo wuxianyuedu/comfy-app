@@ -599,14 +599,9 @@ export function commandInvocation(
 }
 
 /* pnpm 那一族（`pnpmInvocation` / `pnpmJsEntry` / `pnpmJsInvocation`）与
- * `resolveCommandInvocation` 的实现住在 `./pnpm-resolve` —— 那块只依赖 `platform.ts`
- * 与 node 内建，是这条跨宿主链上唯一搬得动的部分（见文件头的叶子性说明）。
- * 这里**原样转出**：既有 TS 侧调用点与 `.mjs` 宿主都不用动。 */
-export {
-  pnpmInvocation,
-  pnpmJsEntry,
-  pnpmJsInvocation,
-  resolveCommandInvocation,
-  type PnpmInvocation,
-  type ResolvedInvocation,
-} from "./pnpm-resolve.ts";
+ * `resolveCommandInvocation` 住在 `./pnpm-resolve`。**本文件不再转出它们**：
+ * `export … from` 本身就是一条 import，会让「executable-resolve → pnpm-resolve →
+ * executable-resolve」成环（`import/no-cycle`，ISSUE #6444 清账批）。调用方直接
+ * import `./pnpm-resolve`（它同样是跨宿主叶子，见清单），本文件的依赖闭包也回到
+ * 只有 `platform.ts` 一个 —— 正是文件头那条叶子性要的形状。
+ */

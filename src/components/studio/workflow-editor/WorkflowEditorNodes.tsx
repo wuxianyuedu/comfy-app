@@ -7,6 +7,7 @@ import { portColor } from "~/lib/comfyui/types";
 import { renderMarkdown } from "~/lib/markdown";
 import { WorkflowEdge } from "~/components/studio/canvas/WorkflowEdge";
 import { FlowNode } from "../canvas/WorkflowNode";
+import { TrustedHtml } from "~/components/ui/trusted-html";
 import { WorkflowSubgraphNode } from "../canvas/WorkflowSubgraphNode";
 import type { WorkflowGroupData, WorkflowIoPortData, WorkflowNoteData } from "../workflow-types";
 import { NODE_TITLE_H, lightenHex, hexToRgba, mixHex } from "../workflow-utils";
@@ -244,12 +245,12 @@ export const WorkflowNoteNode = React.memo(function WorkflowNoteNode({
           </Hint>
         </div>
       )}
-      <div
+      <TrustedHtml
         /* 滚动条走 `.custom-scrollbar` 档（thumb = 强边框色，hover 深一档）：
          *  此前落到全局兜底档（thumb = `--color-border`），在便签自己的浅底上
          *  几乎看不见，用户报「滚动条看不清」（ISSUE #4548）。 */
         className="wf-markdown custom-scrollbar text-2xs min-h-0 flex-1 overflow-auto p-2"
-        dangerouslySetInnerHTML={{ __html: html }}
+        html={html}
         ref={bodyRef}
         style={{ color: "var(--color-ink-bright)", lineHeight: 1.5 }}
       />

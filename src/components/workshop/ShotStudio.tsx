@@ -482,7 +482,7 @@ export function ShotStudio({
               selectedId={selectedShot?.id}
               shots={shots}
             />
-            <p className="text-muted-foreground text-2xs">
+            <p className="text-ink-soft text-2xs">
               点选镜头查看与编辑属性；镜头板上的状态条显示成图 / 失败 / 评审进度。
             </p>
           </div>
@@ -537,7 +537,7 @@ export function ShotStudio({
 
       {/* 收尾行：状态与阶段导航同级但不同权重——导航是 ghost，真正的本段主操作在列表之上。 */}
       <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <p className="text-muted-foreground text-2xs">
+        <p className="text-ink-muted text-2xs">
           {shots.length > 0
             ? `已生成 ${doneCount}/${shots.length} 镜 — 图片会自动作为下一阶段「视频生成」的首帧;缺失镜头仍可回上一阶段补齐。`
             : "镜头就绪后可在上方批量出图。"}

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
-import { AlertTriangle, Download, LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import {
   deriveFormatFlags,
   sourceOf,
@@ -20,21 +20,17 @@ import {
 } from "./workflow-library-config";
 
 import { Button } from "~/components/ui/button";
-import { Hint } from "~/components/ui/hint";
 
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
 
-import { EmptyState } from "~/components/ui/empty-state";
-import { StatusDot } from "~/components/ui/status-dot";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
 import { isKeyIn } from "~/lib/keyboard";
-import { normalizeNeedle } from "~/lib/list-filter";
 import { WorkflowListItem } from "./WorkflowListItem";
 import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
-import { WorkflowListEmptyState } from "./WorkflowListEmptyState";
+import { WorkflowListStates } from "./WorkflowListStates";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
 import {
@@ -44,23 +40,21 @@ import {
   type WorkflowTreeLayoutId,
   type WorkflowTreeNode,
 } from "./workflow-tree";
+import {
+  pickWorkflowItem,
+  readStoredView,
+  VIEW_TAB_STORAGE_KEY,
+  type WorkflowTreeViewId,
+} from "./workflow-library-views";
+import {
+  WorkflowPendingPane,
+  WorkflowRowSection,
+  WorkflowViewPane,
+  WorkflowViewTabs,
+} from "./WorkflowQuickAccess";
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
-
-/** 批量模式点行 = 勾选；普通模式 = 打开详情（#5733）。 */
-function pickWorkflowItem(
-  id: string,
-  batch: WorkflowBatchController | undefined,
-  selectionMode: boolean,
-  onSelect: (id: string) => void,
-): void {
-  if (selectionMode && batch !== undefined) {
-    batch.toggleSelected(id);
-    return;
-  }
-  onSelect(id);
-}
 
 function readStoredLayout(): WorkflowTreeLayoutId {
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
@@ -131,16 +125,18 @@ function WorkflowListToolbar({
   layout,
   setLayout,
   setViewMode,
+  view,
   viewMode,
 }: {
   layout: WorkflowTreeLayoutId;
   setLayout: (layout: WorkflowTreeLayoutId) => void;
   setViewMode: (mode: "list" | "grid") => void;
+  view: WorkflowTreeViewId;
   viewMode: "list" | "grid";
 }) {
   return (
     <div className="border-border-subtle flex shrink-0 items-center justify-between gap-2 border-b px-2 py-2">
-      {viewMode === "list" ? (
+      {viewMode === "list" && view === "all" ? (
         <div
           aria-label="切换工作流树布局"
           className="flex min-w-0 flex-wrap gap-1.5"
@@ -160,7 +156,9 @@ function WorkflowListToolbar({
           ))}
         </div>
       ) : (
-        <span className="text-ink-faint text-xs">网格视图</span>
+        <span className="text-ink-faint text-xs">
+          {viewMode === "grid" ? "网格视图" : "平铺视图"}
+        </span>
       )}
       <div className="flex shrink-0 items-center gap-1">
         <Button
@@ -191,13 +189,11 @@ function WorkflowListToolbar({
 function WorkflowGridView({
   onSelect,
   markRecent,
-  sameNameCounts,
   selectedId,
   workflows,
 }: {
   markRecent: (id: string) => void;
   onSelect: (id: string) => void;
-  sameNameCounts: Map<string, number>;
   selectedId?: string | null;
   selectionMode?: boolean;
   workflows: Array<WorkflowRow>;
@@ -206,7 +202,6 @@ function WorkflowGridView({
     <div className="grid grid-cols-2 gap-2">
       {workflows.map((workflow) => {
         const { usable } = deriveFormatFlags(workflow);
-        const sameName = (sameNameCounts.get(normalizeNeedle(workflow.name)) ?? 1) > 1;
         return (
           <Button
             className={cn(
@@ -228,7 +223,6 @@ function WorkflowGridView({
               <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
                 {workflow.name}
               </TruncatedText>
-              {sameName && <span className="text-warning text-3xs">同名</span>}
             </div>
             <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
               <span>{sourceOf(workflow)}</span>
@@ -239,81 +233,6 @@ function WorkflowGridView({
           </Button>
         );
       })}
-    </div>
-  );
-}
-
-function WorkflowQuickAccess({
-  batch,
-  favoriteRows,
-  favorites,
-  markRecent,
-  onSelect,
-  pinned,
-  pinnedRows,
-  recentRows,
-  sameNameCounts,
-  selectedId,
-  selectionMode = false,
-  toggleFavorite,
-  togglePin,
-}: {
-  batch?: WorkflowBatchController;
-  favoriteRows: Array<WorkflowRow>;
-  favorites: Record<string, true>;
-  markRecent: (id: string) => void;
-  onSelect: (id: string) => void;
-  pinned: Record<string, true>;
-  pinnedRows: Array<WorkflowRow>;
-  recentRows: Array<WorkflowRow>;
-  sameNameCounts: Map<string, number>;
-  selectedId?: string | null;
-  selectionMode?: boolean;
-  toggleFavorite: (id: string) => void;
-  togglePin: (id: string) => void;
-}) {
-  const groups: Array<{ key: string; label: string; rows: Array<WorkflowRow> }> = [
-    { key: "pin", label: "置顶", rows: pinnedRows },
-    { key: "fav", label: "收藏", rows: favoriteRows },
-    { key: "recent", label: "最近使用", rows: recentRows },
-  ].filter((g) => g.rows.length > 0);
-  if (groups.length === 0) {
-    return null;
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      {groups.map((group) => (
-        <section className="flex flex-col gap-1" key={group.key}>
-          <p className="text-ink-faint text-2xs px-1 font-medium">{group.label}</p>
-          {group.rows.map((row) => (
-            <WorkflowListItem
-              batchSelected={batch?.selectedIds.has(row.id) ?? false}
-              favorite={!!favorites[row.id]}
-              key={`${group.key}:${row.id}`}
-              level={1}
-              onClick={() => {
-                markRecent(row.id);
-                pickWorkflowItem(row.id, batch, selectionMode, onSelect);
-              }}
-              onToggleBatch={() => {
-                batch?.toggleSelected(row.id);
-              }}
-              onToggleFavorite={() => {
-                toggleFavorite(row.id);
-              }}
-              onTogglePin={() => {
-                togglePin(row.id);
-              }}
-              pinned={!!pinned[row.id]}
-              sameNameCount={sameNameCounts.get(normalizeNeedle(row.name)) ?? 1}
-              selected={selectedId === row.id}
-              selectionMode={selectionMode}
-              tabIndex={-1}
-              workflow={row}
-            />
-          ))}
-        </section>
-      ))}
     </div>
   );
 }
@@ -364,7 +283,7 @@ function WorkflowTreeBranchRow({
         aria-hidden="true"
         className={cn(
           "inline-block transition-transform",
-          isTop ? "text-ink-soft" : "text-muted-foreground",
+          isTop ? "text-ink-soft" : "text-ink-muted",
           expanded ? "rotate-90" : "",
         )}
       >
@@ -433,6 +352,7 @@ function useWorkflowListUiState() {
   const [favorites, setFavorites] = useState<Record<string, true>>(() => readIdMap(FAVORITES_KEY));
   const [pinned, setPinned] = useState<Record<string, true>>(() => readIdMap(PINNED_KEY));
   const [recents, setRecents] = useState<Array<string>>(readRecents);
+  const [view, setViewState] = useState<WorkflowTreeViewId>(readStoredView);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggleFavorite = (id: string) => {
@@ -465,6 +385,14 @@ function useWorkflowListUiState() {
     setExpanded({});
     writeStorageItem(LAYOUT_STORAGE_KEY, next);
   };
+  const setView = (next: WorkflowTreeViewId) => {
+    setViewState(next);
+    writeStorageItem(VIEW_TAB_STORAGE_KEY, next);
+  };
+  const clearRecent = () => {
+    writeStorageItem(RECENTS_KEY, "[]");
+    setRecents([]);
+  };
   const toggleViewMode = () => {
     const next = viewMode === "list" ? "grid" : "list";
     setViewMode(next);
@@ -477,6 +405,7 @@ function useWorkflowListUiState() {
   };
 
   return {
+    clearRecent,
     expanded,
     favorites,
     layout,
@@ -485,10 +414,12 @@ function useWorkflowListUiState() {
     recents,
     setExpanded,
     setLayout,
+    setView,
     setViewMode: setViewModeAndStore,
     toggleFavorite,
     togglePin,
     toggleViewMode,
+    view,
     viewMode,
   };
 }
@@ -526,6 +457,7 @@ export function WorkflowLibraryList({
 }: WorkflowLibraryListProps) {
   const empty = workflows.length === 0 && pendingRows.length === 0;
   const {
+    clearRecent,
     expanded,
     favorites,
     layout,
@@ -534,22 +466,23 @@ export function WorkflowLibraryList({
     recents,
     setExpanded,
     setLayout,
+    setView,
     setViewMode,
     toggleFavorite,
     togglePin,
+    view,
     viewMode,
   } = useWorkflowListUiState();
-  const tree = useMemo(() => buildWorkflowTree(layout, workflows), [layout, workflows]);
+  /* 「全部」视图里置顶项单独成组（见 WorkflowRowSection），树只排未置顶的，
+   * 免得同一行在置顶组和分组里各出现一遍（#6471）。其余视图渲染平铺列表，树不参与。 */
+  const isFlatView = view !== "all";
+  const treeWorkflows = useMemo(
+    () => (view === "all" ? workflows.filter((row) => !pinned[row.id]) : workflows),
+    [pinned, view, workflows],
+  );
+  const tree = useMemo(() => buildWorkflowTree(layout, treeWorkflows), [layout, treeWorkflows]);
   /* 两个落点各自装了什么（#5686）：徽标旁那两行简述的数据来源。 */
   const usage = useMemo(() => storageUsageByLocation(workflows), [workflows]);
-  const sameNameCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of workflows) {
-      const key = normalizeNeedle(row.name);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [workflows]);
   const favoriteRows = useMemo(
     () => workflows.filter((row) => favorites[row.id]),
     [favorites, workflows],
@@ -560,8 +493,19 @@ export function WorkflowLibraryList({
     return recents
       .map((id) => byId.get(id))
       .filter((row): row is WorkflowRow => !!row)
-      .slice(0, 8);
+      .slice(0, 20);
   }, [recents, workflows]);
+  /* 视图页签计数：全部 = 工作流总数；最近使用 / 收藏 = 各自平铺列表的行数；
+   * 未载入（#6551）= 磁盘扫到但未载入的占位行数。 */
+  const viewCounts = useMemo<Record<WorkflowTreeViewId, number>>(
+    () => ({
+      all: workflows.length,
+      favorites: favoriteRows.length,
+      pending: pendingRows.length,
+      recent: recentRows.length,
+    }),
+    [favoriteRows.length, recentRows.length, workflows.length, pendingRows.length],
+  );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const flatRows = useMemo(() => {
     const rows: Array<
@@ -625,6 +569,7 @@ export function WorkflowLibraryList({
       <WorkflowListItem
         batchSelected={batch?.selectedIds.has(row.workflow.id) ?? false}
         favorite={!!favorites[row.workflow.id]}
+        layout={layout}
         level={row.depth + 1}
         onClick={() => {
           markRecent(row.workflow.id);
@@ -640,7 +585,6 @@ export function WorkflowLibraryList({
           togglePin(row.workflow.id);
         }}
         pinned={!!pinned[row.workflow.id]}
-        sameNameCount={sameNameCounts.get(normalizeNeedle(row.workflow.name)) ?? 1}
         selected={selectedId === row.workflow.id}
         selectionMode={selectionMode}
         tabIndex={-1}
@@ -702,10 +646,16 @@ export function WorkflowLibraryList({
       )}
 
       {!empty && (
+        <div className="border-border-subtle shrink-0 px-2 pt-2">
+          <WorkflowViewTabs counts={viewCounts} onViewChange={setView} view={view} />
+        </div>
+      )}
+      {!empty && (
         <WorkflowListToolbar
           layout={layout}
           setLayout={setLayout}
           setViewMode={setViewMode}
+          view={view}
           viewMode={viewMode}
         />
       )}
@@ -713,125 +663,67 @@ export function WorkflowLibraryList({
           缩放下的子像素取整），用户会先看到一条横向滚动条再看到内容被裁 —— 而
           这些行本来就该截断 / 换行，横向滚动在这里没有可读的东西（#6221）。 */}
       <div className="flex-1 overflow-x-hidden overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
-        {/* 未载入的磁盘工作流放在树**上方**（#5634）：它此前挂在树尾，工作流一多
-            就滚出视野，用户会以为「本地工作流没了」。放在首屏可见处，与树同滚动。 */}
-        {pendingRows.length > 0 && (
-          <div className="border-info/25 bg-info/4 mb-2 rounded-xl border border-dashed p-2.5">
-            <p className="text-info-strong text-3xs mb-2 flex items-center gap-1.5 font-medium">
-              <StatusDot sizeClass="size-1.5" state="probing" />
-              未载入的磁盘工作流（{pendingRows.length}）
-            </p>
-            <ul className="flex flex-col gap-1">
-              {pendingRows.map((pending) => {
-                const loadingPending = pendingLoading[pending.id] === true;
-                return (
-                  <li key={pending.id}>
-                    <div className="border-border-subtle bg-subtle flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2">
-                      <Hint label={pending.name}>
-                        <span className="text-ink-strong text-2xs truncate">{pending.name}</span>
-                      </Hint>
-                      <Hint label={`载入「${pending.name}」`} wrap>
-                        <Button
-                          className="text-3xs h-auto shrink-0 gap-1 rounded-md px-2 py-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={loadingPending}
-                          onClick={() => onLoadPending?.(pending)}
-                          variant="info"
-                        >
-                          <Download className="size-3" data-icon="inline-start" />
-                          {loadingPending ? "载入中…" : "载入"}
-                        </Button>
-                      </Hint>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
-        {empty && loading ? (
-          <ul aria-label="正在加载工作流列表" className="flex flex-col gap-1">
-            {[1, 2, 3, 4, 5, 6, 7].map((row) => (
-              <li
-                className="border-border-subtle bg-subtle rounded-lg border px-2 py-2"
-                key={`skeleton-${row}`}
-              >
-                <div className="bg-border-strong h-3 w-2/3 rounded" />
-                <div className="bg-border mt-1.5 h-2.5 w-1/3 rounded" />
-              </li>
-            ))}
-          </ul>
-        ) : empty && stalled ? (
-          <EmptyState
-            action={
-              <Button
-                className="border-border text-muted-foreground hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
-                onClick={onRefresh}
-                size="sm"
-                variant="outline"
-              >
-                重试
-              </Button>
-            }
-            description={
-              <>
-                应用服务可能在编译或重启。可稍候重试；若持续如此，按
-                <kbd className="border-border rounded border px-1 font-mono">Ctrl+Shift+L</kbd>
-                打开日志面板查看具体原因。
-              </>
-            }
-            icon={AlertTriangle}
-            minHeightClass="min-h-40"
-            role="alert"
-            title="工作流列表还没返回"
-            variant="error"
-          />
-        ) : empty && loadError ? (
-          <EmptyState
-            action={
-              <Button
-                className="border-border text-muted-foreground hover:bg-subtle text-2xs h-auto rounded-lg px-3 py-1"
-                onClick={onRefresh}
-                size="sm"
-                variant="outline"
-              >
-                重试
-              </Button>
-            }
-            description={loadError}
-            icon={AlertTriangle}
-            minHeightClass="min-h-40"
-            role="alert"
-            title="工作流列表加载失败"
-            variant="error"
-          />
-        ) : empty ? (
-          <WorkflowListEmptyState
+        {empty ? (
+          <WorkflowListStates
+            loadError={loadError}
+            loading={loading}
             localRootsHint={localRootsHint}
             onImport={onImport}
+            onRefresh={onRefresh}
             onSearchChange={onSearchChange}
             search={search}
+            stalled={stalled}
           />
+        ) : isFlatView ? (
+          view === "pending" ? (
+            <WorkflowPendingPane
+              onLoadPending={(pending) => {
+                onLoadPending?.(pending);
+              }}
+              pendingLoading={pendingLoading}
+              pendingRows={pendingRows}
+            />
+          ) : (
+            <WorkflowViewPane
+              batch={batch}
+              clearRecent={clearRecent}
+              favorites={favorites}
+              markRecent={markRecent}
+              onSelect={onSelect}
+              pinned={pinned}
+              rows={view === "recent" ? recentRows : favoriteRows}
+              selectedId={selectedId}
+              selectionMode={selectionMode}
+              toggleFavorite={toggleFavorite}
+              togglePin={togglePin}
+              view={view}
+            />
+          )
         ) : viewMode === "grid" ? (
           <WorkflowGridView
             markRecent={markRecent}
             onSelect={onSelect}
-            sameNameCounts={sameNameCounts}
             selectedId={selectedId}
             workflows={workflows}
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <WorkflowQuickAccess
+            {/* 「全部」页签在「无已载入但有未载入」时给一句指向未载入页签的提示，
+                避免整块空白（#5634 的可发现性由未载入页签的计数徽标 + 这一句共同承担）。 */}
+            {workflows.length === 0 && pendingRows.length > 0 && (
+              <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
+                还没有已载入的工作流 —— 切到「未载入」页签载入磁盘上的 {pendingRows.length}{" "}
+                个工作流。
+              </p>
+            )}
+            <WorkflowRowSection
               batch={batch}
-              favoriteRows={favoriteRows}
               favorites={favorites}
+              label="置顶"
               markRecent={markRecent}
               onSelect={onSelect}
               pinned={pinned}
-              pinnedRows={pinnedRows}
-              recentRows={recentRows}
-              sameNameCounts={sameNameCounts}
+              rows={pinnedRows}
               selectedId={selectedId}
               selectionMode={selectionMode}
               toggleFavorite={toggleFavorite}

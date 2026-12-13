@@ -74,11 +74,11 @@ function injectAfterStrip(
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base };
   for (const key of SANDBOX_STRIPPED_ENV_KEYS) {
-    delete env[key];
+    Reflect.deleteProperty(env, key);
   }
   for (const [key, value] of Object.entries(extra)) {
     if (value === undefined) {
-      delete env[key];
+      Reflect.deleteProperty(env, key);
     } else {
       env[key] = value;
     }
@@ -121,6 +121,6 @@ export function withSandboxGitConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv 
  * 漏一个就是漏一个只在钩子里才复现的污染。删一次 `process.env` 对两者同时生效。 */
 export function stripInheritedGitEnv(): void {
   for (const key of SANDBOX_STRIPPED_ENV_KEYS) {
-    delete process.env[key];
+    Reflect.deleteProperty(process.env, key);
   }
 }

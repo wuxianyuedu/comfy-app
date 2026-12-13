@@ -821,7 +821,7 @@ if (invokedDirectly) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[ci-image-plan] ${message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

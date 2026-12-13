@@ -7,28 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FakeEventSource } from "../../../tests/helpers/fake-event-source";
 import { resetComfyLivenessClientForTest, subscribeComfyCrashes } from "./comfy-liveness-client";
-
-/** 最小的 EventSource 替身：只留 `onmessage` / `close`。 */
-class FakeEventSource {
-  static instances: Array<FakeEventSource> = [];
-  onmessage: ((ev: MessageEvent<string>) => void) | null = null;
-  closed = false;
-  url: string;
-  constructor(url: string) {
-    this.url = url;
-    FakeEventSource.instances.push(this);
-  }
-  emit(payload: unknown): void {
-    this.onmessage?.(new MessageEvent<string>("message", { data: JSON.stringify(payload) }));
-  }
-  emitRaw(data: string): void {
-    this.onmessage?.(new MessageEvent<string>("message", { data }));
-  }
-  close(): void {
-    this.closed = true;
-  }
-}
 
 let last: FakeEventSource;
 

@@ -170,9 +170,9 @@ export function useWorkshopProductionSync(
         onStale: () => {
           setServerChanged(true);
           /* 取回服务端那份算可读差异，避免「采纳/忽略」变成盲选（#5530）。 */
-          const projectId = activeProjectRef.current;
-          if (projectId !== null && projectId !== "") {
-            void fetchServerDraft(projectId).then((serverDraft) => {
+          const activeId = activeProjectRef.current;
+          if (activeId !== null && activeId !== "") {
+            void fetchServerDraft(activeId).then((serverDraft) => {
               const summary = describeDraftDifference(latestDraftRef.current, serverDraft);
               setServerChangedSummary(summary);
             });
@@ -258,9 +258,11 @@ export function useWorkshopProductionSync(
     return () => {
       guard.dispose();
     };
-    /* 仅首挂载执行一次（与草稿镜像同款）：本地草稿经 ref 读当次值。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+    /* 语义仍是「挂载时对账一次」：本地草稿与基线都经 ref 读当次值。依赖里补上
+     * `applyProduction`（`useCallback([applyDraft, setDraftCache])`，两个都是 setState）
+     * 与 `setNotice`（setState）—— 都是稳定引用，写进来不改变触发时机，也不再需要
+     * 压 `react/exhaustive-deps`（`react/rule-suppression`）。 */
+  }, [applyProduction, setNotice]);
 
   /** 用户点「采纳服务端内容」：显式覆盖本机编辑，不经过挂载的 shouldAdopt 策略。 */
   const adoptServerProduction = React.useCallback(() => {

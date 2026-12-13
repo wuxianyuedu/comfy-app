@@ -84,6 +84,7 @@ describe("界面打开时刻 context 用原始值（ISSUE #5343）", () => {
     let renderCount = 0;
     const Consumer = memo(function Consumer() {
       const openedAt = useContext(ViewOpenedAtContext);
+      // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
       renderCount += 1;
       return <span>{String(openedAt)}</span>;
     });
@@ -108,6 +109,7 @@ describe("界面打开时刻 context 用原始值（ISSUE #5343）", () => {
     let renderCount = 0;
     const Consumer = memo(function Consumer() {
       const openedAt = useContext(ViewOpenedAtContext);
+      // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
       renderCount += 1;
       return <span>{String(openedAt)}</span>;
     });

@@ -9,7 +9,7 @@
 import { LOG_MODAL_MAX_ROWS, tailWindow } from "~/lib/page-window";
 import { Checkbox } from "~/components/ui/checkbox";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { FileText, X } from "lucide-react";
 import { StepLogRow } from "./StepLogRow";
 import { StepLogTaskPicker } from "./StepLogTaskPicker";
@@ -71,13 +71,13 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
   const panel = useWidePanel("exec-log", EXEC_LOG_WIDTH);
   const [autoscroll, setAutoscroll] = useState(true);
 
-  /* 没有显式钉住时，视图重置到活跃任务。 */
+  /* 首个非空活跃任务「钉住」成显式选择：渲染期同组件 setState 是 React 官方文档的
+   * 「由 props 派生 state」形态（重渲染立刻发生，不落第二帧），而写在 effect 里会让
+   * `react/set-state-in-effect` 判成级联渲染（本仓已把它清零，见 ZERO_RULES）。 */
+  if (viewTaskId === null && activeTaskId !== null && activeTaskId !== "") {
+    setViewTaskId(activeTaskId);
+  }
   const taskId = viewTaskId ?? activeTaskId;
-  useEffect(() => {
-    if (activeTaskId !== null && activeTaskId !== "" && viewTaskId === null) {
-      setViewTaskId(activeTaskId);
-    }
-  }, [activeTaskId, viewTaskId]);
 
   /* 监听该任务的执行日志流：SSE 建连 / 帧解析 / 关流 / 播种 / 空闲卡住检测
    * 全收在 `hooks/use-task-step-log-stream`，视图零 IO（规范 17 / 硬规则 10）。 */
@@ -103,12 +103,11 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
    *`scrollTop = scrollHeight`，且**用户上滚不会退出跟随**（会被按回底部，
    * 读不到上面的步骤）。checkbox 保留为「跟随」的显式开关。 */
   const cachedIds = useMemo(
-    () => listCachedTaskIds(),
-    /* 依赖是**重算触发器**，不是 `listCachedTaskIds()` 真实读的输入 ——
-     * 它读 `stepLogCache` 的模块级 Map，静态推不出何时该重算。三条各对应一次
-     * 缓存写入：taskId 换（新任务进缓存）、logs 追加、validationErrors 更新。
-     * 属规范 §13.4「规则静态盲区」；去掉任一条件会让面板停在旧清单上。 */
-    // oxlint-disable-next-line react/exhaustive-deps
+    /* 数据源是模块级 Map（`stepLogCache`），静态推不出何时该重算；三条各对应一次缓存
+     * 写入（taskId 换 = 新任务进缓存、logs 追加、validationErrors 更新）。这里把三者
+     * 作为「本轮快照」交给取数函数 —— 判据因此看得见它们参与了本次计算，删掉任何一条，
+     * 面板会停在旧清单上（ISSUE #6444：原先靠 `oxlint-disable` 声明这条「重算触发器」）。 */
+    () => listCachedTaskIds({ logs, taskId, validationErrors }),
     [logs, validationErrors, taskId],
   );
 

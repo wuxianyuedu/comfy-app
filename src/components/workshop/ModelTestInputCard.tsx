@@ -11,11 +11,8 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { cn } from "~/lib/utils";
-import {
-  modelTestIdentity,
-  serializeModelTestJson,
-  type ModelTestControl,
-} from "./model-test-config";
+import { serializeModelTestJson, type ModelTestControl } from "./model-test-config";
+import { modelTestIdentity } from "./model-test-identity";
 import { InputRow } from "./ModelTestInputRow";
 import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
 import { ModelTestProgressPanel } from "./ModelTestProgressPanel";
@@ -282,7 +279,17 @@ export function ModelTestInputCard({
                       }
                     : undefined
                 }
+                onSeedModePick={
+                  /* 只有本地工作流候选才有 ComfyUI 的 control_after_generate；远端 / 对话
+                   * 通道没有 seed 节点，如实不挂 chip（#6458）。 */
+                  row.valueKey === "seed" && c.selectedWorkflow !== null
+                    ? (mode) => {
+                        c.patchValue("seed-mode", mode);
+                      }
+                    : undefined
+                }
                 required={row.required}
+                seedMode={row.valueKey === "seed" ? c.values["seed-mode"] : undefined}
                 value={row.valueKey === null ? "" : (c.values[row.valueKey] ?? "")}
               />
             );
@@ -292,27 +299,39 @@ export function ModelTestInputCard({
       {c.kind === "chat" && <ModelTestChatParameterControls c={c} />}
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button
-          className="h-10 rounded-lg px-6"
-          disabled={c.generating}
-          onClick={() => {
-            if (jsonMode) {
-              runJsonAction("generate");
-              return;
-            }
-            void c.generate();
-          }}
-          variant="primary-solid"
+        {/* 生成是唯一主操作（本轮：加宽，并把通道说明从旁边的灰字改成 hover 提示，
+            不再用一行技术文案与主按钮争视觉分量）。 */}
+        <Hint
+          label={
+            c.kind === "chat"
+              ? "真实调用被测模型 —— 本地模型走设置里配置的本地服务，远端模型按名直连。"
+              : c.selectedWorkflow === null
+                ? "真实调用，按上游计费 —— 与工坊生成走同一条通道。"
+                : "真实运行本地工作流 —— 与工坊生成走同一条本地通道（ComfyUI）。"
+          }
         >
-          <Play className="size-4" data-icon="inline-start" />
-          {c.generating
-            ? c.kind === "chat"
-              ? "发送中…"
-              : "生成中…"
-            : c.kind === "chat"
-              ? "发送"
-              : "生成"}
-        </Button>
+          <Button
+            className="h-10 rounded-lg px-8"
+            disabled={c.generating}
+            onClick={() => {
+              if (jsonMode) {
+                runJsonAction("generate");
+                return;
+              }
+              void c.generate();
+            }}
+            variant="primary-solid"
+          >
+            <Play className="size-4" data-icon="inline-start" />
+            {c.generating
+              ? c.kind === "chat"
+                ? "发送中…"
+                : "生成中…"
+              : c.kind === "chat"
+                ? "发送"
+                : "生成"}
+          </Button>
+        </Hint>
         {c.generating && (
           <Button
             className="h-10 rounded-lg px-4"
@@ -324,13 +343,6 @@ export function ModelTestInputCard({
             {c.kind === "chat" ? "取消发送" : "取消生成"}
           </Button>
         )}
-        <span className="text-2xs text-muted-foreground">
-          {c.kind === "chat"
-            ? "真实调用被测模型 —— 本地模型走设置里配置的本地服务，远端模型按名直连。"
-            : c.selectedWorkflow === null
-              ? "真实调用，按上游计费 —— 与工坊生成走同一条通道。"
-              : "真实运行本地工作流 —— 与工坊生成走同一条本地通道（ComfyUI）。"}
-        </span>
       </div>
 
       <ModelTestProgressPanel
@@ -363,7 +375,7 @@ export function ModelTestInputCard({
           className={cn(
             "flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed",
             c.notice.kind === "ok"
-              ? "bg-subtle text-muted-foreground"
+              ? "bg-subtle text-ink-muted"
               : "bg-destructive/10 text-destructive",
           )}
           role={c.notice.kind === "ok" ? "status" : "alert"}

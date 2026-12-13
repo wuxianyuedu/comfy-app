@@ -60,6 +60,11 @@ export async function shutdown(ctx, code) {
   } catch {
     /* 归档失败不影响退出（下一轮启动的 recoverStaleCurrent 还会再收一次） */
   }
+  /* 台账禁用（`no-process-exit`，ISSUE #6444）：这里是**必须当场掐断**的那一类 ——
+   * `process.exitCode` 只是「等事件循环自然排空后用它退」，而 launcher 手上还握着
+   * 子进程 / 服务器的句柄，排空可能永远不会发生（用户按 Ctrl-C 之后进程不退）。
+   * 输出已在上面的 `await reapAll()` 与 `archiveCurrent` 里落完，截断风险不成立。 */
+  // oxlint-disable-next-line unicorn/no-process-exit -- 收尾必须当场退出（见上）
   process.exit(code);
 }
 

@@ -161,6 +161,8 @@ describe("buildModelTree", () => {
     expect(zImage?.children.map((node) => node.label)).toEqual(["磁盘", "云端"]);
     expect(zImage?.children.map((node) => node.entry?.value)).toEqual(["wf::wf1", "wf::wf3"]);
     expect(zImage?.children[0]?.children).toHaveLength(0);
+    /* #6503：来源折成叶时标签即来源名 → 行内不再重复挂来源徽标（渲染层据此抑制）。 */
+    expect(zImage?.children.every((node) => node.labelIsSource === true)).toBe(true);
     const agnes = t2i?.children[1];
     expect(agnes?.children.map((node) => node.label)).toEqual(["远端"]);
     expect(agnes?.children[0]?.entry?.value).toBe("agnes");
@@ -208,25 +210,23 @@ describe("buildModelTree", () => {
     expect(chat?.children[1]?.children[0]?.entry?.value).toBe("gpt-4o");
   });
 
-  it("按来源：磁盘 / 官方 / 云端 / 远端 / 本地各自按用途与模式展开", () => {
+  it("按来源：磁盘 / 官方 / 云端 / 远端 / 本地各自按用途与模式展开，模型收成直达叶（#6503）", () => {
     const tree = buildModelTree("source", entries);
     expect(tree.map((node) => node.label)).toEqual(["磁盘", "官方", "云端", "远端", "本地"]);
     const disk = tree[0];
     expect(disk?.key).toBe("source:disk");
     expect(disk?.children.map((node) => node.label)).toEqual(["图片"]);
-    expect(
-      disk?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
-    ).toBe("wf::wf1");
+    /* 来源已是顶层骨架 → 模型层不再重复来源分组 / 同名叶子：磁盘 › 图片 › 文生图 › z-image(叶)。 */
+    const diskModel = disk?.children[0]?.children[0]?.children[0];
+    expect(diskModel?.label).toBe("z-image");
+    expect(diskModel?.entry?.value).toBe("wf::wf1");
+    expect(diskModel?.children).toHaveLength(0);
     const official = tree[1];
     expect(official?.children[0]?.children[0]?.label).toBe("图像编辑");
-    expect(
-      official?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
-    ).toBe("wf::wf2");
+    expect(official?.children[0]?.children[0]?.children[0]?.entry?.value).toBe("wf::wf2");
     const remoteGroup = tree[3];
     expect(remoteGroup?.children.map((node) => node.label)).toEqual(["图片", "视频"]);
-    expect(
-      remoteGroup?.children[0]?.children[0]?.children[0]?.children[0]?.children[0]?.entry?.value,
-    ).toBe("agnes");
+    expect(remoteGroup?.children[0]?.children[0]?.children[0]?.entry?.value).toBe("agnes");
   });
 
   it("按来源：没有候选的来源组不出现", () => {
@@ -257,18 +257,25 @@ describe("buildModelTree", () => {
     expect(zImage?.children.map((node) => node.label)).toEqual(["文生图", "图像编辑"]);
     const t2i = zImage?.children[0];
     expect(t2i?.children.map((node) => node.label)).toEqual(["磁盘", "云端", "远端"]);
-    expect(t2i?.children.map((node) => node.children[0]?.entry?.value)).toEqual([
+    /* #6503：来源收成直达叶（标签 = 来源名，labelIsSource），不再在其下挂模型名叶子。 */
+    expect(t2i?.children.map((node) => node.entry?.value)).toEqual([
       "wf::wf1",
       "wf::wf3",
       "z-image-remote",
     ]);
+    expect(t2i?.children.every((node) => node.children.length === 0 && node.labelIsSource)).toBe(
+      true,
+    );
   });
 
   it("按模型：同来源同模式同取值只出现一次", () => {
     const tree = buildModelTree("model", [...entries, entries[0]!]);
     const zImage = tree.find((node) => node.label === "z-image");
-    const disk = zImage?.children[0]?.children.find((node) => node.label === "磁盘");
-    expect(disk?.children).toHaveLength(1);
+    const diskLeaves = zImage?.children[0]?.children.filter((node) => node.label === "磁盘");
+    /* 收成一片直达叶（不重复、无子层）。 */
+    expect(diskLeaves).toHaveLength(1);
+    expect(diskLeaves?.[0]?.entry?.value).toBe("wf::wf1");
+    expect(diskLeaves?.[0]?.children).toHaveLength(0);
   });
 });
 

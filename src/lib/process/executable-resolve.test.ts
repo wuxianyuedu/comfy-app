@@ -22,14 +22,13 @@ import { test as platformTest } from "../../../tests/helpers/platform-fixtures";
 import {
   executableExts,
   executableKind,
-  pnpmInvocation,
-  pnpmJsEntry,
   realUsabilityProbe,
-  resolveCommandInvocation,
   usableCommand,
   whichCommand,
   type UsabilityProbe,
 } from "./executable-resolve";
+/* pnpm 那一族住在 `./pnpm-resolve`（`executable-resolve` 不再转出，见那边的说明）。 */
+import { pnpmInvocation, pnpmJsEntry, resolveCommandInvocation } from "./pnpm-resolve";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "exec-resolve-"));
 let seq = 0;
@@ -622,6 +621,10 @@ describe("resolveCommandInvocation：垫片名字先问 .bin（ISSUE #5535）", 
       platform: "linux",
       probeArgs: [],
       mjsBinRoot: root,
+      /* 只看候选名、不真起进程。这条判的是「裸名字在 PATH 上解析到什么」，不是「它真能跑」；
+       * 用真探针时 Windows 上没有任何内核能解释 `#!/bin/sh` 夹具（恒 ENOEXEC）⇒ 本用例在
+       * Windows 恒红，而它红的原因与判据无关（实测 origin/master 上同样失败）。 */
+      probe: { access: () => undefined, spawn: () => null },
     });
     expect(r.command).toBe(path.join(dir, "cargo"));
     expect(r.args).toEqual(["update", "--dry-run"]);

@@ -69,6 +69,7 @@ function Hint({
       : null;
   /* `autoName` 为空时（不传 `accessibleName`，或调用处自带 `aria-label`）原样用子元素，
      不 clone —— 一次 cloneElement 就是一次无谓的元素替换（#6089）。 */
+  // oxlint-disable-next-line no-clone-element -- 可访问名必须落在**子元素本身**上（外面套 span 不会给它名字），而调用处的入参不能改 —— clone 是唯一能把 aria-label 合并进任意子元素的写法（#6089 的取舍）
   const target = autoName === null ? children : cloneElement(children, { "aria-label": autoName });
   /* `wrap` 只多套一层锚点、不改子元素：可访问名已经在 `target` 上，两件事互不相干。
      此前这里另写了一份 `accessibleName` 逻辑（`wrap` 即 `accessibleName`），

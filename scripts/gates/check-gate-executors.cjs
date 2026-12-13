@@ -422,7 +422,10 @@ function checkEntrypoints(entrypoints, names) {
   const readLines = (rel) => {
     if (!cache.has(rel)) {
       const src = readForScan(path.join(ROOT, rel));
-      cache.set(rel, src === null ? null : src.split("\n").filter(isCallLine));
+      cache.set(
+        rel,
+        src === null ? null : src.split("\n").map((line) => ({ line, call: isCallLine(line) })),
+      );
     }
     return cache.get(rel);
   };
@@ -533,13 +536,28 @@ function checkEntrypoints(entrypoints, names) {
           continue;
         }
         const others = [...declaredFlags].filter((f) => !flags.includes(f));
-        const hit = lines.some((line) => {
-          const mine = ownFlags(line, script);
-          if (mine === null) {
-            return false;
-          }
-          return flags.every((f) => mine.has(f)) && others.every((f) => !mine.has(f));
-        });
+        /* `hit` 与 `shown` 分开（ISSUE #6499）：前者是**真执行者**的证据（那一行起得来这个
+         * 脚本），后者只回「哪一行写着这串命令」。没有后者时，台账里「执行者写的是真实
+         * 那一份、那一份里没有这一形的命令」这条读数只剩一句「要么改了形状、要么没人跑」
+         * —— 而第三成因（这份台账最不该有的那一形：一份**恢复用的停用原文**被登记成了
+         * 执行者）一个字都看不出来，读者照着前两条去查，两条都不是病因。 */
+        /** @type {string | null} 第一条写着这串命令的行（不论它是不是真的调用行） */
+        const mineLines = lines
+          .map(({ line, call }) => ({ call, line, mine: ownFlags(line, script) }))
+          .filter(({ mine }) => mine !== null)
+          .filter(
+            ({ mine }) => flags.every((f) => mine.has(f)) && others.every((f) => !mine.has(f)),
+          );
+        const shown = mineLines.find(({ call }) => !call)?.line.trim() ?? null;
+        const hit = mineLines.some(({ call }) => call);
+        if (!hit && shown !== null) {
+          problems.push(
+            `「${script}」那一形（${label}）说执行者是「${rel}」，那一份里写着这串命令的行是` +
+              `「${shown}」—— 但它**不是调用行**（不是真执行者）。两条出路：把这一形改成` +
+              `真的会跑它的那一份，或者把那一行从「执行者」里摘掉（它只证明形状）`,
+          );
+          continue;
+        }
         if (!hit) {
           problems.push(
             `「${script}」登记了那一形（${label}）说执行者是「${rel}」，` +

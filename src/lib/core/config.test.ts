@@ -30,7 +30,7 @@ async function loadConfig() {
 beforeEach(() => {
   for (const k of KEYS) {
     saved[k] = process.env[k];
-    delete process.env[k];
+    Reflect.deleteProperty(process.env, k);
   }
 });
 
@@ -43,7 +43,7 @@ afterEach(() => {
       continue;
     }
     if (saved[k] === undefined) {
-      delete process.env[k];
+      Reflect.deleteProperty(process.env, k);
     } else {
       vi.stubEnv(k, saved[k]);
     }

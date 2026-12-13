@@ -155,11 +155,17 @@ export function useModelLibrary(): ModelLibraryController {
     reloadRef.current = reload;
   });
 
+  /* `syncMut` 是 `useMutation` 返回的对象（每次渲染都是新引用，见上面的自激说明），
+   * 但它的 `.mutate` 本身在 react-query 里是稳定引用 ⇒ 挂载那一刻取一份收进 ref：
+   * 「挂载时同步一次」的语义不变，也不再有需要靠 `oxlint-disable` 压规则的老虎口
+   * （`react/rule-suppression`）。 */
+  const syncMutateRef = useRef(syncMut.mutate);
+
   useEffect(() => {
     // 挂载时静默同步一次，让库反映磁盘现状；它与 list 的首帧**并行**发车，
     // defer 出 effect body（React 19 规则：effect 内不直接 setState）。
     const t = setTimeout(() => {
-      syncMut.mutate(undefined, {
+      syncMutateRef.current(undefined, {
         onSettled: () => {
           reloadRef.current();
         },
@@ -168,10 +174,8 @@ export function useModelLibrary(): ModelLibraryController {
     return () => {
       clearTimeout(t);
     };
-    /* 刻意只依赖 `[]`：本 effect 的语义就是「挂载时同步一次」。`syncMut` 是
-     * mutation 稳定引用、`reload` 已收进 ref；把它们列进来正是上面那条
-     * 自激循环的成因，不是「漏了依赖」。 */
-    // oxlint-disable-next-line react/exhaustive-deps
+    /* `[]` 现在是真的「没有外部依赖」：`syncMut.mutate` 与 `reload` 都在 ref 里，
+     * 其余在本 effect 里只读模块作用域的常量。 */
   }, []);
 
   /* react-query 数据 → 本地行：`models` 是 `listQ.data` 的纯派生，不是独立可变状态。

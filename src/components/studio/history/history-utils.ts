@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useInterval } from "~/components/ui/use-interval";
 import { adviseWithFallback } from "~/lib/comfyui/error-advice";
 import { formatDate } from "~/lib/time-format";
+import { isVideo } from "~/lib/media/media";
 
 import type { TaskItem } from "./history-types";
 
@@ -133,7 +134,7 @@ export function useSimulatedProgress(tasks: Array<TaskItem>) {
             }
           } else {
             if (prev[task.id] !== null && prev[task.id] !== undefined) {
-              delete next[task.id];
+              Reflect.deleteProperty(next, task.id);
               dirty = true;
             }
           }
@@ -151,3 +152,19 @@ export function useSimulatedProgress(tasks: Array<TaskItem>) {
  * 慢的主因。100 条一方面把请求数压到十几次，一方面单页负载仍可控
  * （task.list 的 take 上限是 200）。 */
 export const PAGE_SIZE = 100;
+
+/**
+ * 产物数量角标的量词（ISSUE #5702 的读法）：视频 / 音频说「个」，图片说「张」。
+ *
+ * 从 `HistoryTaskCard` 搬进这一层，是为了让卡片只消费读数（与 `dateBucket` /
+ * 状态样式表同处）：判定要看 `mediaType`，旧行没带时才从封面后缀猜。
+ * @param task 只看 `cover` 与 `mediaType` 两枚
+ * @returns {string} 「个」或「张」
+ */
+export function outputUnitOf(task: Pick<TaskItem, "cover" | "mediaType">): string {
+  return task.mediaType === "video" ||
+    task.mediaType === "audio" ||
+    (task.mediaType === undefined && task.cover !== null && isVideo(task.cover))
+    ? "个"
+    : "张";
+}

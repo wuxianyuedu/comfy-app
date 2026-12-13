@@ -6,16 +6,23 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
+import type { SeedMode } from "~/lib/workflow/seed-mode";
 
-/** seed 模式 —— ComfyUI `control_after_generate` 的映射。每条含
- *  ComfyUI 取值、中文标签，以及浮层里用的两行说明
- *（对应 Ardot「控件后行为」四选项面板）。 */
-const SEED_MODES: Array<{ hint: string; label: string; value: string }> = [
+/** seed 模式 —— ComfyUI `control_after_generate` 的映射。取值域是
+ *  `~/lib/workflow/seed-mode` 的 `SeedMode`（唯一出处），这里只补中文标签
+ *  与浮层里的两行说明（对应 Ardot「控件后行为」四选项面板）。 */
+const SEED_MODES: Array<{ hint: string; label: string; value: SeedMode }> = [
   { value: "fixed", label: "固定值", hint: "数值不变" },
   { value: "increment", label: "递增值", hint: "数值+1 或切换到下一个选项" },
   { value: "decrement", label: "递减值", hint: "数值-1 或切换到上一个选项" },
   { value: "random", label: "随机值", hint: "每次运行后随机化该值" },
 ];
+
+/** 四态 → 中文标签（标签的唯一出处，运行记录等只读展示也走这里，别再抄一份）。
+ *  未设定（本次没落 control_after_generate）→ 「未设定」。 */
+export function seedModeLabel(mode: SeedMode | undefined): string {
+  return SEED_MODES.find((item) => item.value === mode)?.label ?? "未设定";
+}
 
 /** 是不是 seed 类 widget 输入？（KSampler / 自定义节点的 seed 针脚）。 */
 
@@ -130,7 +137,10 @@ export function SeedModeButton({
   onPick: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const current = SEED_MODES.find((item) => item.value === mode)?.label ?? "固定值";
+  /* 「当前模式」单一口径：缺省按触发器回退档「固定值」，标签与面板选中态都用它，
+   * 否则会出现「chip 显示固定值、面板里无一项选中」（#6594）。 */
+  const effectiveMode = mode ?? "fixed";
+  const current = SEED_MODES.find((item) => item.value === effectiveMode)?.label ?? "固定值";
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -170,7 +180,7 @@ export function SeedModeButton({
         </div>
         <div className="mt-2.5 flex flex-col gap-1">
           {SEED_MODES.map((item) => {
-            const selected = item.value === mode;
+            const selected = item.value === effectiveMode;
             return (
               <Button
                 aria-selected={selected}

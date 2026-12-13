@@ -17,6 +17,8 @@ import {
   formatOutcome,
   fetchBuildList,
   findStageMatches,
+  gaReadoutExitKind,
+  gaReadoutExitLines,
   inFlightStages,
   main,
   normalizeStageContent,
@@ -1717,5 +1719,125 @@ describe("切分之后：ci-build 这一族的读数各只有一份定义", () =
     expect(definedIn("progressReadout")).toEqual(["ci-build-classify.mjs"]);
     expect(definedIn("normalizeStageContent")).toEqual(["ci-build-readout.mjs"]);
     expect(definedIn("resolveBuildSn")).toEqual(["ci-build-readout.mjs"]);
+  });
+});
+
+/** PR #6513 那一跑的形状：回读格 `stage-0` 是 error、平台原话是「返回码：2」。 */
+const GA_READOUT_FAILED_BUILD = {
+  status: 200,
+  data: {
+    status: "error",
+    pipelinesStatus: {
+      "cnb-kf1-1k9hjp6fn-001": {
+        id: "cnb-kf1-1k9hjp6fn-001",
+        name: "质量门禁",
+        stages: [
+          {
+            duration: 11_500,
+            error: "任务执行失败，返回码：2, signal: -1",
+            id: "stage-0",
+            name: "GA 回调结论回读",
+            status: "error",
+          },
+        ],
+        status: "error",
+      },
+    },
+  },
+};
+
+/**
+ * ISSUE #6515：红在「GA 回调结论回读」那一格时，**fail-closed 收工**与**执行器崩溃**
+ * 在平台读数上一模一样（同一个格名、同一个 `data.status=error`、同一句
+ * 「任务执行失败，返回码：2」），而下一动作是反的。
+ *
+ * 唯一的当场证据是那一格**自己念的那一行** —— `emitNoFact()` 的统一出口。这一组钉的是
+ * 分型判据本身 + 与 `ship-diagnose` 那一段读数的接线；`classifyBuildOutcome` 的 `state`
+ * 一个字不改（红仍是红）。
+ */
+describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩溃（ISSUE #6515）", () => {
+  /** `emitNoFact()` 逐字那一行（两处必须同形，改一边来对拍）。 */
+  const NO_FACT_LINE = "[ga-readout] 结论：exit 2 —— 没判过（fail-closed：没等到结论不许合）";
+
+  it("正文里有那句收工读数 ⇒ fail-closed；没有 ⇒ crashed；没有正文 ⇒ unknown", () => {
+    expect(gaReadoutExitKind({ text: `前面几行\n${NO_FACT_LINE}\n后面几行` })).toBe("fail-closed");
+    expect(gaReadoutExitKind({ text: "Error: something exploded\n    at main" })).toBe("crashed");
+    expect(gaReadoutExitKind({ text: "" })).toBe("unknown");
+    expect(gaReadoutExitKind({ text: "   \n  " })).toBe("unknown");
+  });
+
+  it("那一行与 emitNoFact 的出口逐字同形（改一边不改另一边当场红）", () => {
+    /* 从实现里读回来那一句：不抄第二份判据，判的是「两边还对不对得上」。 */
+    const src = fs.readFileSync(
+      path.join(process.cwd(), "scripts/ci/ci-ga-verdict-readout.mjs"),
+      "utf8",
+    );
+    expect(src).toContain("没判过（fail-closed：没等到结论不许合）");
+    expect(gaReadoutExitKind({ text: NO_FACT_LINE })).toBe("fail-closed");
+  });
+
+  it("fail-closed 那段要说清「不是崩溃」+ 真正的代码红在哪 + 下一动作", () => {
+    const withOthers = gaReadoutExitLines({
+      kind: "fail-closed",
+      otherFailed: ["ESLint（零警告）", ""],
+    }).join("\n");
+    expect(withOthers).toContain("不是执行器崩溃");
+    expect(withOthers).toContain("真正的代码红在别的格：ESLint（零警告）");
+    /* 同一跑里没有别的红 ⇒ 下一动作是补读权 / 送 GA_CALLBACK_SHA，不是去修代码。 */
+    const alone = gaReadoutExitLines({ kind: "fail-closed", otherFailed: [] }).join("\n");
+    expect(alone).toContain("同一跑里没有别的失败格");
+    expect(alone).toContain("GA_CALLBACK_SHA");
+    expect(alone).not.toContain("真正的代码红在别的格");
+  });
+
+  it("crashed 那一段指向「去看栈」，unknown 一个字都不念", () => {
+    expect(gaReadoutExitLines({ kind: "crashed", otherFailed: [] }).join("\n")).toContain(
+      "更可能是自己跑挂了",
+    );
+    expect(gaReadoutExitLines({ kind: "unknown", otherFailed: ["x"] })).toEqual([]);
+  });
+
+  it("describeFailedStages 把每一格的详情交出去（onDetail），消费方不必再取一次网络", () => {
+    const got: Array<{ name: string; text: string }> = [];
+    describeFailedStages(
+      (_cmd: string, args: Array<string>) => {
+        if (args[0] === "build" && args[1] === "get-build-stage") {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({
+              data: { content: [NO_FACT_LINE], error: "任务执行失败，返回码：2" },
+            }),
+          };
+        }
+        return { error: null, status: 0, stderr: "", stdout: "" };
+      },
+      {
+        slug: "org/repo",
+        sn: "cnb-kf1-1k9hjp6fn",
+        outcome: classifyBuildOutcome(GA_READOUT_FAILED_BUILD),
+        log: () => undefined,
+        onDetail: (one) => {
+          const { detail, stage } = one as { detail: { text: string }; stage: { name?: string } };
+          got.push({ name: String(stage.name), text: detail.text });
+        },
+      },
+    );
+    expect(got).toHaveLength(1);
+    const first = got[0];
+    expect(first).toBeDefined();
+    if (!first) {
+      throw new Error("onDetail 没被调用 —— 这一条钉的是「每展开一格就交一次详情」");
+    }
+    expect(first.name).toContain("GA 回调结论回读");
+    expect(gaReadoutExitKind({ text: first.text })).toBe("fail-closed");
+  });
+
+  it("判据一个字不改：回读格红成 fail-closed 仍是 failed（红仍是红）", () => {
+    const outcome = classifyBuildOutcome(GA_READOUT_FAILED_BUILD);
+    expect(outcome.state).toBe("failed");
+    expect(outcome.failed).toHaveLength(1);
+    expect(gaReadoutExitKind({ text: NO_FACT_LINE })).toBe("fail-closed");
   });
 });

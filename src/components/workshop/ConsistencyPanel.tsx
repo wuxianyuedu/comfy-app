@@ -25,7 +25,7 @@ export function ConsistencyPanel({ rows }: Props) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="u-title text-sm">硬一致性门禁</h4>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           通过 {queue.passed.length} · 返修 {queue.failed.length} · 没量到 {queue.unmeasured.length}
         </span>
       </div>
@@ -39,11 +39,11 @@ export function ConsistencyPanel({ rows }: Props) {
               <span className="flex flex-wrap items-center gap-2">
                 <Badge tone="danger">返修</Badge>
                 <span className="font-mono">{item.shotId}</span>
-                <span className="text-muted-foreground">
+                <span className="text-ink-muted">
                   {item.codes.map((code) => CONSISTENCY_CODE_LABELS[code]).join(" / ")}
                 </span>
               </span>
-              <span className="text-muted-foreground break-all">
+              <span className="text-ink-muted break-all">
                 {details
                   .get(item.shotId)
                   ?.items.map((entry) => entry.detail)
@@ -59,7 +59,7 @@ export function ConsistencyPanel({ rows }: Props) {
         </p>
       )}
       {queue.unmeasured.length > 0 && (
-        <p className="text-muted-foreground mt-2 text-xs">
+        <p className="text-ink-soft mt-2 text-xs">
           以下镜头缺评测读数或 embedding 模型 / 参考（不按通过记账，也不阻断）：
           {queue.unmeasured.join("、")}。
         </p>

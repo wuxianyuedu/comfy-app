@@ -42,7 +42,7 @@ import {
   seedTask,
   type Row,
 } from "../../../../tests/helpers/test-db";
-import { makeCtx } from "../../../../tests/helpers/trpc";
+import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(projectRouter);
 const tdb = getTestDb();
@@ -168,12 +168,9 @@ describe("project.get", () => {
     const caller = createCaller(makeCtx());
     /** 把错误信封整个取出来比 —— 只比 `message` 的话，500 与 404 可以同文案，
      *  「同形」就成了假的；码进比较才是那句口径的机器判据。 */
+    /* 「码 | 文案」两维一起比：收窄与默认值都在同一条出口（`tests/helpers/trpc`）。 */
     const envelope = (p: Promise<unknown>) =>
-      p.then(
-        () => "OK",
-        (error: { code?: string; message?: string }) =>
-          `${error?.code ?? "?"}|${error?.message ?? "?"}`,
-      );
+      errorEnvelope(p).then((e) => `${e.code}|${e.message}`);
     const foreign = await envelope(caller.get({ projectId: "p-b" }));
     const missing = await envelope(caller.get({ projectId: "nope" }));
     expect(foreign).toBe(missing);

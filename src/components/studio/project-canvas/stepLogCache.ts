@@ -165,8 +165,16 @@ export function stepLogCacheSize(): number {
 }
 
 /* 返回缓存当前持有的 taskId，最近触碰的排在最前。
- * 全局日志面板的任务选择器用它，让用户能在历史运行之间来回切，而不必重跑。 */
-export function listCachedTaskIds(): Array<string> {
+ * 全局日志面板的任务选择器用它，让用户能在历史运行之间来回切，而不必重跑。
+ *
+ * `_snapshot` 不参与取数：它只是调用方（面板的 `useMemo`）把「本轮的重算触发器」
+ * 交给判据的一条通道 —— 缓存是模块级 Map，静态分析推不出何时该重算，把触发值
+ * 作为参数传进来，`react/exhaustive-deps` 才看得见它们参与了这次计算（ISSUE #6444）。 */
+export function listCachedTaskIds(_snapshot?: {
+  logs: ReadonlyArray<unknown> | null;
+  taskId: string | null;
+  validationErrors: ReadonlyArray<unknown> | null;
+}): Array<string> {
   return [...cache.keys()];
 }
 

@@ -80,7 +80,7 @@ export function UsageTestDialog({
             <h3 className="u-title">实际调用测试 · {USAGE_TEST_KIND_LABELS[usageTest.kind]}</h3>
             <Button
               aria-label="关闭"
-              className="text-muted-foreground hover:text-ink"
+              className="text-ink-muted hover:text-ink"
               onClick={() => {
                 d.closeUsageTest();
               }}
@@ -175,7 +175,7 @@ export function UsageTestDialog({
 
           {(usageTest.kind === "image" || usageTest.kind === "video") && (
             <div className="mb-3">
-              <p className="text-muted-foreground text-2xs mb-1.5">
+              <p className="text-ink-soft text-2xs mb-1.5">
                 固定名称字段可一键添加，无需手输拼错 （images / first_frame / seed 等）：
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -187,7 +187,7 @@ export function UsageTestDialog({
                       label={already ? `已有 ${preset.key} 字段行，直接改那行即可` : preset.hint}
                     >
                       <Button
-                        className={`text-2xs rounded-full px-2 ${already ? "bg-primary/5 border-primary/50 text-primary" : "text-muted-foreground hover:text-ink border-border"}`}
+                        className={`text-2xs rounded-full px-2 ${already ? "bg-primary/5 border-primary/50 text-primary" : "text-ink-muted hover:text-ink border-border"}`}
                         onClick={() => {
                           d.addPresetField(preset.key);
                         }}
@@ -216,7 +216,7 @@ export function UsageTestDialog({
           )}
 
           {usageTest.running && (
-            <p className="text-muted-foreground mb-3 flex items-center gap-2 text-xs">
+            <p className="text-ink-muted mb-3 flex items-center gap-2 text-xs">
               <Spinner />
               正在按实际用法调用…
             </p>
@@ -235,7 +235,7 @@ export function UsageTestDialog({
 
           <div className="mt-4 flex justify-end gap-2">
             <Button
-              className="text-muted-foreground h-auto rounded-lg px-4 py-2 text-sm"
+              className="text-ink-muted h-auto rounded-lg px-4 py-2 text-sm"
               onClick={() => {
                 d.closeUsageTest();
               }}
@@ -308,7 +308,7 @@ function UsageVideoModeQuickPick({
           }
           const hint = VIDEO_MODE_HINT[f.value.trim()];
           return hint !== undefined && hint !== "" ? (
-            <p className="text-muted-foreground text-2xs mt-1" key="mode-hint">
+            <p className="text-ink-soft text-2xs mt-1" key="mode-hint">
               {hint}
             </p>
           ) : null;
@@ -371,7 +371,7 @@ function UsageFieldEditor({
   return (
     <>
       {usageTest.fields.length === 0 && (
-        <p className="text-muted-foreground border-border text-2xs mb-2 rounded-lg border border-dashed px-3 py-3 text-center">
+        <p className="text-ink-soft border-border text-2xs mb-2 rounded-lg border border-dashed px-3 py-3 text-center">
           还没有额外字段。点下方「添加字段」可按需补 seed / duration / first_frame 等。
         </p>
       )}
@@ -415,7 +415,7 @@ function UsageFieldEditor({
                 />
                 {f.key === "mode" ? (
                   <Hint label="mode 是模式名（text / keyframe / reference），不能填图片；先添加 images / first_frame 行再传图">
-                    <span className="text-muted-foreground/40 border-border/40 text-2xs shrink-0 cursor-not-allowed rounded-lg border px-2 py-1.5">
+                    <span className="text-ink-muted/40 border-border/40 text-2xs shrink-0 cursor-not-allowed rounded-lg border px-2 py-1.5">
                       上传
                     </span>
                   </Hint>
@@ -430,7 +430,7 @@ function UsageFieldEditor({
                 {!(usageTest.kind === "video" && isMediaField(f.key)) && f.key !== "mode" && (
                   <Hint label="填入公网图片地址占位，直接改成你的图片 URL 即可">
                     <Button
-                      className="text-muted-foreground hover:text-ink text-2xs shrink-0 rounded-lg px-2"
+                      className="text-ink-muted hover:text-ink text-2xs shrink-0 rounded-lg px-2"
                       onClick={() => {
                         d.patchField(i, { value: "https://" });
                       }}
@@ -443,7 +443,7 @@ function UsageFieldEditor({
                 )}
                 <Button
                   aria-label="删除该字段"
-                  className="text-muted-foreground hover:text-danger-strong"
+                  className="text-ink-muted hover:text-danger-strong"
                   onClick={() => {
                     d.removeField(i);
                   }}
@@ -460,7 +460,7 @@ function UsageFieldEditor({
       </div>
 
       <Button
-        className="text-muted-foreground hover:text-ink border-border mb-3 rounded-lg border-dashed px-3 text-xs"
+        className="text-ink-muted hover:text-ink border-border mb-3 rounded-lg border-dashed px-3 text-xs"
         onClick={() => {
           d.addField();
         }}
@@ -524,7 +524,7 @@ function UsageTestResultPanel({
             )}
             {result.savedPath !== undefined && result.savedPath !== "" && (
               <Hint label="本次产出的内容已在本地 temp 子目录保存一份">
-                <p className="border-border/50 bg-surface-row text-muted-foreground text-2xs mt-2 rounded-lg border px-3 py-2 break-all">
+                <p className="border-border/50 bg-surface-row text-ink-muted text-2xs mt-2 rounded-lg border px-3 py-2 break-all">
                   已保存到本地：
                   <span className="font-mono">{result.savedPath}</span>
                 </p>
@@ -541,7 +541,7 @@ function UsageTestResultPanel({
                       视频仍在生成中（不是失败），已提交到提供方， 生成通常需数十秒到几分钟。
                     </span>
                   </p>
-                  <p className="text-muted-foreground mt-1 break-all">任务 ID：{result.taskId}</p>
+                  <p className="text-ink-muted mt-1 break-all">任务 ID：{result.taskId}</p>
                   <Button
                     className="mt-2 h-auto items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     disabled={usageTest.querying}
@@ -585,7 +585,7 @@ function FieldImageButton({ hint, onPick }: { hint: string; onPick: (file: File)
     <>
       <Hint label={hint}>
         <Button
-          className="text-muted-foreground hover:text-ink border-border hover:bg-subtle text-2xs shrink-0 gap-1 rounded-lg px-2 transition-colors"
+          className="text-ink-muted hover:text-ink border-border hover:bg-subtle text-2xs shrink-0 gap-1 rounded-lg px-2 transition-colors"
           onClick={picker.open}
           size="xs"
           variant="outline"

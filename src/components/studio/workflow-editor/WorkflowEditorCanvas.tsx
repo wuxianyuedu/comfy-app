@@ -14,6 +14,7 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
+import { CANVAS_CONTROLS_ARIA_LABELS } from "../canvas/canvas-controls-labels";
 import { CanvasGrid, ZoomIndicator, CanvasRulers } from "../WorkflowCanvasDecorations";
 import { CanvasSettingsButton } from "../canvas/CanvasSettingsButton";
 import { CanvasRecenterButton } from "../canvas/CanvasRecenterButton";
@@ -177,6 +178,7 @@ export function WorkflowEditorCanvas({
 
   return (
     <ReactFlow
+      ariaLabelConfig={CANVAS_CONTROLS_ARIA_LABELS}
       defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
       /* 非受控画布（#4536）：节点/连线状态住 React Flow store，拖拽的逐帧位置
        * 更新不再经父层 setState 重渲染整棵编辑器树。图同步走父层的

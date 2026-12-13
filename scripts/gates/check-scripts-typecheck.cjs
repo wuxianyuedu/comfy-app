@@ -126,6 +126,26 @@ const ARGS = new Set(process.argv.slice(2));
  * @param {typeof import("typescript")} ts
  * @returns {{ok: true, mjs: string[], excludes: string[]} | {ok: false, reason: string}}
  */
+/**
+ * 相对基线「长出来」的格子（同一规则版本下逐文件逐码比）。
+ *
+ * @param {{files: Record<string, Record<string, number>>}} cur
+ * @param {{files?: Record<string, Record<string, number>>}} baseline
+ * @returns {string[]} 形如「    · scripts/x.mjs TS6133: 基线 0 → 当前 2」的行
+ */
+function grewEntries(cur, baseline) {
+  const grows = [];
+  for (const [rel, codes] of Object.entries(cur.files)) {
+    for (const [code, n] of Object.entries(codes)) {
+      const base = baseline.files?.[rel]?.[code] ?? 0;
+      if (n > base) {
+        grows.push(`    · ${rel} ${code}: 基线 ${base} → 当前 ${n}`);
+      }
+    }
+  }
+  return grows;
+}
+
 function configFace(ts) {
   const read = ts.readConfigFile(path.join(ROOT, CONFIG_REL), ts.sys.readFile);
   if (read.error) {
@@ -689,17 +709,7 @@ function main(io = {}) {
       );
       return 1;
     }
-    const grows = [];
-    if (baseline?.ruleVersion === RULE_VERSION) {
-      for (const [rel, codes] of Object.entries(cur.files)) {
-        for (const [code, n] of Object.entries(codes)) {
-          const base = baseline.files?.[rel]?.[code] ?? 0;
-          if (n > base) {
-            grows.push(`    · ${rel} ${code}: 基线 ${base} → 当前 ${n}`);
-          }
-        }
-      }
-    }
+    const grows = baseline?.ruleVersion === RULE_VERSION ? grewEntries(cur, baseline) : [];
     if (grows.length) {
       console.error(
         `${TAG} ✗ 拒绝 --update：棘轮只许降。下面这些格子比基线**多**（不是总量比较——\n${TAG}   总量降了也可能夹带一份新文件的红，那正是要拦的方向）：\n${grows.join(

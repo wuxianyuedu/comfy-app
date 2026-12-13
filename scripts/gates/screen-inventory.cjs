@@ -124,6 +124,33 @@ const EXTRA_SURFACES = [
  */
 
 /**
+ * 「视图栈那一跳推出来的组件」**再取一次入口**：`./LazyViews` 取的要走 `lazyExports`
+ * 表、其余按 barrel 解析。解析不出就是 null（调用方记进 missing）。
+ *
+ * @param {string} id
+ * @param {{caseTags: Map<string, string>, lazyExports: Map<string, string>,
+ *          stackImports: Map<string, string>}} tables
+ * @returns {string | null}
+ */
+function resolveEntryFromTag(id, tables) {
+  const tag = tables.caseTags.get(id);
+  const tagMod = tag ? tables.stackImports.get(tag) : undefined;
+  if (!tag || !tagMod) {
+    return null;
+  }
+  const direct = resolveModuleFile(tagMod, VIEW_STACK_REL);
+  if (!direct) {
+    return null;
+  }
+  if (direct === LAZY_VIEWS_REL) {
+    /* 视图栈从 `./LazyViews` 取的那几个组件 —— 真正的实现路径在 LazyViews 里。 */
+    const lazyMod = tables.lazyExports.get(tag);
+    return lazyMod ? resolveModuleFile(lazyMod, LAZY_VIEWS_REL) : null;
+  }
+  return /(?:^|\/)index\.tsx?$/.test(direct) ? resolveFromBarrel(direct, tag) : direct;
+}
+
+/**
  * 读仓库内文件；读不到返回 null（**不抛** —— 清单派生要在「缺件」时给出可读结论）。
  * @param {string} rel 相对仓库根的路径
  * @returns {string | null}
@@ -508,20 +535,7 @@ function buildInventory() {
       }
     }
     if (!entry) {
-      const tag = caseTags.get(id);
-      const tagMod = tag ? stackImports.get(tag) : undefined;
-      if (tag && tagMod) {
-        const direct = resolveModuleFile(tagMod, VIEW_STACK_REL);
-        if (direct) {
-          if (direct === LAZY_VIEWS_REL) {
-            /* 视图栈从 `./LazyViews` 取的那几个组件 —— 真正的实现路径在 LazyViews 里。 */
-            const lazyMod = lazyExports.get(tag);
-            entry = lazyMod ? resolveModuleFile(lazyMod, LAZY_VIEWS_REL) : null;
-          } else {
-            entry = /(?:^|\/)index\.tsx?$/.test(direct) ? resolveFromBarrel(direct, tag) : direct;
-          }
-        }
-      }
+      entry = resolveEntryFromTag(id, { caseTags, lazyExports, stackImports });
     }
     if (!entry) {
       missing.push(id);

@@ -29,70 +29,7 @@
  * 是调用方自己的职责（规范 §8.10），不要指望这层兜超时。
  */
 
-/** 无 key 的互斥：同一把锁上，前一个 `run` 落定之前，后一个排队等待。 */
-export class AsyncMutex {
-  private tail: Promise<unknown> = Promise.resolve();
-  /**
-   * 重入护栏标记：仅在「某个 `fn` 的同步执行段正在跑」这一窗口为 true。
-   * JS 单线程下，这个窗口里再进 `run` 只可能来自 `fn` 自己的同步调用链
-   *（即重入）；其他并发调用方只会在 `fn` 让出控制权后（标记已复位）才进来。
-   */
-  private dispatching = false;
-
-  /** 排队执行 `fn`：返回值/异常原样透传给调用方；前一个失败**不堵**后一个。 */
-  run<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.dispatching) {
-      throw new Error(
-        "AsyncMutex 重入：同一把锁在 fn 落定前再次 run，会沿 FIFO 链等待自身而永久挂起。" +
-          "禁止重入——把锁内要调用的逻辑提成不入锁的私有函数（见 src/lib/async-mutex.ts 文件头，ISSUE #4350）。",
-      );
-    }
-    const invoke = () => {
-      this.dispatching = true;
-      try {
-        return fn();
-      } finally {
-        /* fn 的同步段一结束（返回 promise / 抛出）就复位：此后再进 run 是
-           「别的调用方排队」或「await 之后的续体」，不是可判定的同步重入。 */
-        this.dispatching = false;
-      }
-    };
-    const run = this.tail.then(invoke, invoke);
-    /* 链上只记「跑完了没有」，不记失败 —— 失败已经透传给那次调用的调用方。 */
-    this.tail = run.catch(() => undefined);
-    return run;
-  }
-}
-
-/** 按 key 分锁的互斥：不同 key 之间不互斥（如按影片 id 各串各的日志追加）。 */
-export class KeyedAsyncMutex {
-  private readonly locks = new Map<string, { lock: AsyncMutex; pending: number }>();
-
-  /** 当前驻留的 key 数（含仍有排队/进行中任务的 key）；主要用于观测与测试。 */
-  get keyCount(): number {
-    return this.locks.size;
-  }
-
-  run<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    let entry = this.locks.get(key);
-    if (!entry) {
-      entry = { lock: new AsyncMutex(), pending: 0 };
-      this.locks.set(key, entry);
-    }
-    entry.pending += 1;
-    const release = () => {
-      entry.pending -= 1;
-      if (entry.pending === 0 && this.locks.get(key) === entry) {
-        this.locks.delete(key);
-      }
-    };
-    try {
-      return entry.lock.run(fn).finally(release);
-    } catch (error) {
-      /* 底层护栏同步抛错（同 key 重入）时 promise 还没建出来，finally 挂不上；
-         这里补一次 release，别让 pending 计数把 key 的回收永久卡住。 */
-      release();
-      throw error;
-    }
-  }
-}
+/** 两个类各自一份文件（`max-classes-per-file`，ISSUE #6444）：本文件是**唯一入口**，
+ * 调用方照旧 `from "~/lib/async-mutex"`，不需要知道拆成了几份。 */
+export { AsyncMutex } from "./async-mutex-core";
+export { KeyedAsyncMutex } from "./async-mutex-keyed";

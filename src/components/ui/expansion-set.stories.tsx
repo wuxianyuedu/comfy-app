@@ -32,6 +32,7 @@ function ExpansionDemo() {
           onClick={() => {
             nodes.replace({});
           }}
+          type="button"
         >
           collapseAll（全收起）
         </button>
@@ -40,6 +41,7 @@ function ExpansionDemo() {
           onClick={() => {
             nodes.seedDefaults(PATHS);
           }}
+          type="button"
         >
           seedDefaults（补默认展开）
         </button>
@@ -48,6 +50,7 @@ function ExpansionDemo() {
           onClick={() => {
             nodes.replace({ style_pack: false });
           }}
+          type="button"
         >
           replace（保留「已收起」这一条）
         </button>
@@ -99,6 +102,7 @@ function SeedDemo() {
           onClick={() => {
             nodes.seedDefaults(PATHS);
           }}
+          type="button"
         >
           seedDefaults(PATHS)
         </button>
@@ -107,6 +111,7 @@ function SeedDemo() {
           onClick={() => {
             nodes.replace({});
           }}
+          type="button"
         >
           replace({"{ }"})
         </button>

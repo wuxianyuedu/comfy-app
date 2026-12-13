@@ -143,6 +143,28 @@ export function splitTopSections(text) {
   return { sections, duplicates };
 }
 
+/**
+ * 同一个包在两份 lockfile 里的版本 / specifier 差异：有变化给一行 `DepChange`，
+ * 一字未变给 null（不把「没变」算进 changed）。
+ *
+ * @param {string} pkg
+ * @param {any} old 基线那份条目（`{ version, specifier, ... }`）
+ * @param {any} next 当前那份条目
+ * @returns {{ name: string, specifier: string, from: string, to: string, fromSpecifier: string } | null}
+ */
+function changedRow(pkg, old, next) {
+  if (old.version === next.version && old.specifier === next.specifier) {
+    return null;
+  }
+  return {
+    name: pkg,
+    specifier: next.specifier,
+    from: old.version,
+    to: next.version,
+    fromSpecifier: old.specifier,
+  };
+}
+
 /** 缩进（空格数）；制表符按 2 空格折算，避免脏文件把层级算错。
  *
  * @param {string} line
@@ -514,19 +536,14 @@ function diffImporters(a, b) {
       /** @type {DepChange[]} */
       const changed = [];
       for (const [pkg, val] of db) {
-        if (da.has(pkg)) {
-          const old = da.get(pkg);
-          if (old.version !== val.version || old.specifier !== val.specifier) {
-            changed.push({
-              name: pkg,
-              specifier: val.specifier,
-              from: old.version,
-              to: val.version,
-              fromSpecifier: old.specifier,
-            });
-          }
-        } else {
+        const old = da.get(pkg);
+        if (old === undefined) {
           added.push({ name: pkg, value: val });
+          continue;
+        }
+        const row = changedRow(pkg, old, val);
+        if (row !== null) {
+          changed.push(row);
         }
       }
       for (const [pkg, val] of da) {

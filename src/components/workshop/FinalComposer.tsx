@@ -279,7 +279,7 @@ export function FinalComposer({
       {/* Preview player */}
       {playing && current && (
         <div className="border-border bg-surface rounded-2xl border p-4">
-          <div className="text-muted-foreground text-2xs mb-2 flex items-center justify-between">
+          <div className="text-ink-muted text-2xs mb-2 flex items-center justify-between">
             <span>
               预览中 · 镜 {String(currentIdx + 1).padStart(2, "0")} /
               {String(timeline.length).padStart(2, "0")}
@@ -303,7 +303,7 @@ export function FinalComposer({
                 src={current.shot.imageUrl}
               />
             ) : (
-              <span className="text-muted-foreground text-xs">该镜头缺少画面，已跳过</span>
+              <span className="text-ink-muted text-xs">该镜头缺少画面，已跳过</span>
             )}
           </div>
           {current.shot.dialogue !== undefined && current.shot.dialogue !== "" && (
@@ -333,7 +333,7 @@ export function FinalComposer({
                     src={shot.imageUrl}
                   />
                 ) : (
-                  <div className="text-muted-foreground grid h-full place-items-center">
+                  <div className="text-ink-muted grid h-full place-items-center">
                     <Icon name="image" size={16} />
                   </div>
                 )}
@@ -351,7 +351,7 @@ export function FinalComposer({
                         : "待生成画面"
                   }${shot.dialogue !== undefined && shot.dialogue !== "" ? ` · 字幕: ${shot.dialogue}` : ""}`}
                 >
-                  <div className="text-muted-foreground text-2xs mt-0.5 truncate">
+                  <div className="text-ink-muted text-2xs mt-0.5 truncate">
                     {shot.clipUrl !== undefined && shot.clipUrl !== ""
                       ? "片段就绪"
                       : shot.imageUrl !== undefined && shot.imageUrl !== ""
@@ -364,7 +364,7 @@ export function FinalComposer({
                 </Hint>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <FormField label="时长(s)" labelClassName="text-muted-foreground mb-0.5 text-3xs">
+                <FormField label="时长(s)" labelClassName="text-ink-muted mb-0.5 text-3xs">
                   {(field) => (
                     <Input
                       {...field}
@@ -381,7 +381,7 @@ export function FinalComposer({
                     />
                   )}
                 </FormField>
-                <FormField label="转场" labelClassName="text-muted-foreground mb-0.5 text-3xs">
+                <FormField label="转场" labelClassName="text-ink-muted mb-0.5 text-3xs">
                   {(field) => (
                     <SelectMenu
                       {...field}
@@ -399,7 +399,7 @@ export function FinalComposer({
                     />
                   )}
                 </FormField>
-                <FormField label="运动" labelClassName="text-muted-foreground mb-0.5 text-3xs">
+                <FormField label="运动" labelClassName="text-ink-muted mb-0.5 text-3xs">
                   {(field) => (
                     <SelectMenu
                       {...field}
@@ -424,7 +424,7 @@ export function FinalComposer({
       </div>
 
       {clipsDone < timeline.length && (
-        <div className="text-muted-foreground bg-subtle flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs">
+        <div className="text-ink-muted bg-subtle flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs">
           <span>
             {timeline.length - clipsDone} 个镜头还没有视频片段 —
             可回到「视频生成」补齐；导出清单时缺片段镜头将以静帧占位。

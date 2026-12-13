@@ -162,8 +162,8 @@ describe("客户端可达图中不得出现顶层 import Node 内建的模块", 
       /^\s*["']use client["']/m,
     );
 
-    const report = runScanOnFixture(LIB_ENTRY_FIXTURE);
-    const hit = report.clientReachable.find((h) => h.module === "src/lib/foo/pure-fs.ts");
+    const libReport = runScanOnFixture(LIB_ENTRY_FIXTURE);
+    const hit = libReport.clientReachable.find((h) => h.module === "src/lib/foo/pure-fs.ts");
     expect(
       hit,
       '扫描器的客户端入口集没有覆盖 src/lib 下的 "use client" 模块 —— ' +
@@ -179,8 +179,8 @@ describe("客户端可达图中不得出现顶层 import Node 内建的模块", 
     // `src/trpc/query-client.ts` **只**从它出发才可达。
     expect(readFileSync(join(SRC, "trpc", "react.tsx"), "utf8")).toMatch(/^\s*["']use client["']/m);
 
-    const report = runScanOnFixture(CROSS_CLIENT_FIXTURE);
-    const hit = report.clientReachable.find((h) => h.module === "src/trpc/pure-leaf.ts");
+    const crossReport = runScanOnFixture(CROSS_CLIENT_FIXTURE);
+    const hit = crossReport.clientReachable.find((h) => h.module === "src/trpc/pure-leaf.ts");
     expect(
       hit,
       '扫描器把 "use client" 当成了停止点：夹具里 src/trpc/pure-leaf.ts 只从 ' +

@@ -127,7 +127,7 @@ describe("useInterval", () => {
   it("回调换了新函数也不重建定时器（传新函数不会重置计时）", async () => {
     const first = vi.fn();
     const second = vi.fn();
-    const { rerender } = renderHook<void, { run: () => void }>(
+    const { rerender } = renderHook<undefined, { run: () => void }>(
       (props) => {
         useInterval(props.run, { ms: 1000 });
       },
@@ -298,7 +298,7 @@ describe("useInterval", () => {
 
   it("ms 函数换成新引用：effect 重建定时器、immediate 立即补跑一拍", async () => {
     const run = vi.fn();
-    const { rerender } = renderHook<void, { getMs: () => number }>(
+    const { rerender } = renderHook<undefined, { getMs: () => number }>(
       (props) => {
         useInterval(run, { ms: props.getMs });
       },
@@ -370,6 +370,7 @@ function createTabHarness() {
   let flip: ((v: boolean) => void) | null = null;
   function Wrapper({ children }: { children: ReactNode }) {
     const [active, setActive] = useState(true);
+    // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
     flip = setActive;
     return <ViewTabActiveProvider active={active}>{children}</ViewTabActiveProvider>;
   }

@@ -87,7 +87,7 @@ export function EffectSequenceControls({
           )}
         </FormField>
       </div>
-      <p className="text-muted-foreground mt-2 text-xs" role="status">
+      <p className="text-ink-muted mt-2 text-xs" role="status">
         {effectSequenceLabel(current)}；帧数需整除列数，非法组合自动回退 4 列。
       </p>
     </div>

@@ -167,8 +167,7 @@ function buildJobs(db: DatabaseSync): { jobs: Array<Job>; skipped: number } {
     }
     const oldDir = path.dirname(oldFile);
     const templateId = templateIdOf(first.params);
-    const tagNameValue =
-      templateId === null ? null : tagName(tagStmt.get(templateId));
+    const tagNameValue = templateId === null ? null : tagName(tagStmt.get(templateId));
     const tpl =
       templateId === null
         ? { defaultMode: null, taskType: null }
@@ -219,7 +218,9 @@ function parseManifest(raw: string): { backup: string; moves: Array<Move> } | nu
     const newDir = asString(row.newDir);
     const oldDir = asString(row.oldDir);
     const taskId = asString(row.taskId);
-    return newDir !== null && oldDir !== null && taskId !== null ? [{ newDir, oldDir, taskId }] : [];
+    return newDir !== null && oldDir !== null && taskId !== null
+      ? [{ newDir, oldDir, taskId }]
+      : [];
   });
   return { backup: value.backup, moves };
 }
@@ -228,80 +229,96 @@ function stamp(): string {
   return new Date().toISOString().replaceAll(/[:.]/g, "-");
 }
 
-if (rollback) {
-  const dir = path.join(root, ".tmp", "migrations", fs.readdirSync(path.join(root, ".tmp", "migrations")).sort().at(-1)!);
-  const manifest = parseManifest(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
-  if (manifest === null) {
-    throw new Error("回滚清单形状不对，已停止（库未改动）");
-  }
-  for (const m of [...manifest.moves].reverse()) {
-    if (fs.existsSync(m.newDir)) {
-      fs.mkdirSync(path.dirname(m.oldDir), { recursive: true });
-      fs.renameSync(m.newDir, m.oldDir);
+/* 回滚 / dry-run / 真跑三种形态共用一份顶层流程：包进函数后「做完了」用 `return` 表达，
+ * 而不是 `process.exit(0)`（`no-process-exit`：后者会截断尚未 flush 的 stdout）。 */
+function main() {
+  if (rollback) {
+    const dir = path.join(
+      root,
+      ".tmp",
+      "migrations",
+      fs
+        .readdirSync(path.join(root, ".tmp", "migrations"))
+        .sort()
+        .at(-1)!,
+    );
+    const manifest = parseManifest(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+    if (manifest === null) {
+      throw new Error("回滚清单形状不对，已停止（库未改动）");
     }
-  }
-  fs.copyFileSync(path.join(dir, manifest.backup), dbFile);
-  console.log(`已按 ${dir} 回滚目录与数据库。`);
-  process.exit(0);
-}
-
-const db = new DatabaseSync(dbFile, { readOnly: !apply });
-const { jobs, skipped } = buildJobs(db);
-db.close();
-console.log(`待迁移任务: ${jobs.length} | 跳过（无产物 / 已在目标）: ${skipped}`);
-for (const j of jobs.slice(0, 5)) {
-  console.log(`  ${j.taskId}\n    ${path.relative(artifacts, j.oldDir)}\n -> ${path.relative(artifacts, j.newDir)}`);
-}
-const dist = new Map<string, number>();
-for (const j of jobs) {
-  const key = path.relative(artifacts, j.newDir).split(path.sep).slice(0, 3).join(" / ");
-  dist.set(key, (dist.get(key) ?? 0) + 1);
-}
-console.log("分类分布：");
-for (const [key, n] of [...dist].sort((a, b) => b[1] - a[1])) {
-  console.log(`  ${n}  ${key}`);
-}
-if (!apply) {
-  console.log("dry-run 完毕（未写盘）。加 --apply 执行。");
-  process.exit(0);
-}
-
-const dir = path.join(root, ".tmp", "migrations", stamp());
-fs.mkdirSync(dir, { recursive: true });
-fs.copyFileSync(dbFile, path.join(dir, "db.sqlite"));
-
-const moves: Array<Move> = [];
-const writeDb = new DatabaseSync(dbFile);
-writeDb.exec("begin immediate");
-try {
-  const updateImage = writeDb.prepare("update taskImage set localPath = ? where id = ?");
-  const updateTask = writeDb.prepare("update task set resultImages = ? where id = ?");
-  for (const job of jobs) {
-    fs.mkdirSync(path.dirname(job.newDir), { recursive: true });
-    if (fs.existsSync(job.oldDir)) {
-      fs.renameSync(job.oldDir, job.newDir);
-      moves.push({ taskId: job.taskId, oldDir: job.oldDir, newDir: job.newDir });
-    }
-    const meta = jobMeta.get(job.taskId)!;
-    for (const entry of job.oldPaths) {
-      if (entry.table === "taskImage") {
-        const after = String(entry.before).replace(meta.oldBase, meta.newBase);
-        updateImage.run(after, entry.id);
-      } else {
-        const after = String(entry.before).replaceAll(meta.oldBase, meta.newBase);
-        updateTask.run(after, entry.id);
+    for (const m of [...manifest.moves].reverse()) {
+      if (fs.existsSync(m.newDir)) {
+        fs.mkdirSync(path.dirname(m.oldDir), { recursive: true });
+        fs.renameSync(m.newDir, m.oldDir);
       }
     }
+    fs.copyFileSync(path.join(dir, manifest.backup), dbFile);
+    console.log(`已按 ${dir} 回滚目录与数据库。`);
+    return;
   }
-  writeDb.exec("commit");
-} catch (error) {
-  writeDb.exec("rollback");
-  throw error;
-} finally {
-  writeDb.close();
+
+  const db = new DatabaseSync(dbFile, { readOnly: !apply });
+  const { jobs, skipped } = buildJobs(db);
+  db.close();
+  console.log(`待迁移任务: ${jobs.length} | 跳过（无产物 / 已在目标）: ${skipped}`);
+  for (const j of jobs.slice(0, 5)) {
+    console.log(
+      `  ${j.taskId}\n    ${path.relative(artifacts, j.oldDir)}\n -> ${path.relative(artifacts, j.newDir)}`,
+    );
+  }
+  const dist = new Map<string, number>();
+  for (const j of jobs) {
+    const key = path.relative(artifacts, j.newDir).split(path.sep).slice(0, 3).join(" / ");
+    dist.set(key, (dist.get(key) ?? 0) + 1);
+  }
+  console.log("分类分布：");
+  for (const [key, n] of [...dist].sort((a, b) => b[1] - a[1])) {
+    console.log(`  ${n}  ${key}`);
+  }
+  if (!apply) {
+    console.log("dry-run 完毕（未写盘）。加 --apply 执行。");
+    return;
+  }
+
+  const dir = path.join(root, ".tmp", "migrations", stamp());
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(dbFile, path.join(dir, "db.sqlite"));
+
+  const moves: Array<Move> = [];
+  const writeDb = new DatabaseSync(dbFile);
+  writeDb.exec("begin immediate");
+  try {
+    const updateImage = writeDb.prepare("update taskImage set localPath = ? where id = ?");
+    const updateTask = writeDb.prepare("update task set resultImages = ? where id = ?");
+    for (const job of jobs) {
+      fs.mkdirSync(path.dirname(job.newDir), { recursive: true });
+      if (fs.existsSync(job.oldDir)) {
+        fs.renameSync(job.oldDir, job.newDir);
+        moves.push({ taskId: job.taskId, oldDir: job.oldDir, newDir: job.newDir });
+      }
+      const meta = jobMeta.get(job.taskId)!;
+      for (const entry of job.oldPaths) {
+        if (entry.table === "taskImage") {
+          const after = String(entry.before).replace(meta.oldBase, meta.newBase);
+          updateImage.run(after, entry.id);
+        } else {
+          const after = String(entry.before).replaceAll(meta.oldBase, meta.newBase);
+          updateTask.run(after, entry.id);
+        }
+      }
+    }
+    writeDb.exec("commit");
+  } catch (error) {
+    writeDb.exec("rollback");
+    throw error;
+  } finally {
+    writeDb.close();
+  }
+  fs.writeFileSync(
+    path.join(dir, "manifest.json"),
+    JSON.stringify({ backup: "db.sqlite", moves }, null, 2),
+  );
+  console.log(`已迁移 ${moves.length} 个任务目录；备份与清单在 ${dir}`);
 }
-fs.writeFileSync(
-  path.join(dir, "manifest.json"),
-  JSON.stringify({ backup: "db.sqlite", moves }, null, 2),
-);
-console.log(`已迁移 ${moves.length} 个任务目录；备份与清单在 ${dir}`);
+
+main();

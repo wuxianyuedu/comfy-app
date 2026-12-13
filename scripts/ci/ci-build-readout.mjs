@@ -97,6 +97,10 @@ import { formatDurationMs } from "../../src/lib/time-format.ts";
 /* 「念成那几行」这件事在 `ci-build-print.mjs`（ISSUE #2526 切出去的那一半）：它零 IO、
  * 只吃分类结果与正文。这里 import 再转发，消费口不必知道拆过。 */
 import { formatOutcome, stageLogExcerpt } from "./ci-build-print.mjs";
+/* 回读格红成两种成因的分型（ISSUE #6515）住在 `ci-build-ga-readout.mjs`：那边的判断
+ * 只服务这一个读者面，而本文件顶在 `max-lines` 的余量上。这里 import 再转发，消费口
+ * 不必知道拆过（与下面 `formatOutcome` / `stageLogExcerpt` 同一口径）。 */
+import { gaReadoutExitKind, gaReadoutExitLines } from "./ci-build-ga-readout.mjs";
 import {
   CODE,
   cancelledCause,
@@ -128,6 +132,8 @@ export {
   failedStageNames,
   findStageMatches,
   formatOutcome,
+  gaReadoutExitKind,
+  gaReadoutExitLines,
   gaReadoutStage,
   GA_READOUT_STAGE_NAME,
   inFlightStages,
@@ -290,6 +296,9 @@ export function pipelineForStage(outcome, stageId) {
  * @param {ReturnType<typeof classifyBuildOutcome>} deps.outcome 分类结果
  * @param {(line: string) => void} [deps.log] 输出通道
  * @param {string} [deps.prefix] 每行前缀
+ * @param {(got: {detail: {status: string, duration: number | null, error: string, text: string},
+ *   stage: any}) => void} [deps.onDetail] 每展开一格就把那份详情交出去（消费方拿正文做
+ *   别的判断；本函数自己不因此多取一次网络）
  * @returns {number} 真正取到日志正文的格数（取不到不算「没有失败行」）
  *
  * 门禁闭包里的 `s.status` / `pipeline.name` 等按 `classifyBuildOutcome` 的形状是必填，
@@ -298,7 +307,7 @@ export function pipelineForStage(outcome, stageId) {
  */
 export function describeFailedStages(
   run,
-  { slug, sn, outcome, log = console.log, prefix = "[build-readout]" },
+  { slug, sn, outcome, log = console.log, onDetail, prefix = "[build-readout]" },
 ) {
   let detailed = 0;
   /* 红在 endStage 的那几格与判决面的红走**同一个展开路径**（同一份取数、同一份摘要），
@@ -330,6 +339,11 @@ export function describeFailedStages(
       continue;
     }
     detailed += 1;
+    /* 这一格的详情原样交出去（ISSUE #6515）：`--diagnose` 要用**正文**分「退 2 是判据的
+     * 结论还是执行器崩了」，而正文只在这里取过一次（再取一次就是同一个读走两遍网络）。 */
+    if (onDetail instanceof Function) {
+      onDetail({ detail, stage: s });
+    }
     if (detail.error) {
       log(`${prefix}      平台给的原因：${detail.error}`);
     }

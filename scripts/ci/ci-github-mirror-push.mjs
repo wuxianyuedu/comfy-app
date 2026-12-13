@@ -125,7 +125,13 @@ import {
   writeDispatchState,
 } from "./ci-mirror-failure-report.mjs";
 import { pushLfsObjects } from "./ci-mirror-lfs-push.mjs";
-import { buildRunName, dispatchPayload, EVENT_TYPE, resolvePrTitle } from "./ci-mirror-payload.mjs";
+import {
+  buildRunName,
+  dispatchPayload,
+  EVENT_TYPE,
+  MANUAL_PR_MARKER,
+  resolvePrTitle,
+} from "./ci-mirror-payload.mjs";
 import { verifyLfsObjects, verifyPushedRef } from "./ci-mirror-push-verify.mjs";
 import {
   PUSH_MAX_ATTEMPTS,
@@ -374,6 +380,11 @@ export async function runMirror(io) {
   /* PR 标题：读不到就留空，不判红、不改三态（`ci-mirror-payload.mjs` 口径 1）。
    * dry-run 刻意不读平台 —— 它承诺「不发任何请求」，那一档看到的是回落格式。 */
   const prTitle = dryRun ? "" : resolvePrTitle({ cnbJson: io.cnbJson, env, iid: ctx.iid, log });
+  /* ISSUE #6497：没有 PR 号的那一档（按需派发 `workflow_dispatch` 走的是同一个脚本、
+   * 但没有 IID）**显式**送一枚 `manual` 当 run 标题的前缀 —— 否则 GA 的 run 列表上
+   * 一串 `PR #manual · <sha>` 既念不出「哪张 PR / 哪张单」，也读不出「这是按需档」
+   * 与「自动档漏了 PR 号」的区别。自动档（有 IID）一字不变。 */
+  const prLabel = ctx.iid === "" ? MANUAL_PR_MARKER : ctx.iid;
   const payload = dispatchPayload({
     baseSha: ctx.baseSha,
     cnbCommit: ctx.cnbCommit,
@@ -393,9 +404,10 @@ export async function runMirror(io) {
       `${ctx.repo}:${ctx.ref} · LFS 增量推送 · 派发 ${EVENT_TYPE}${baseNote}`,
   );
   /* 派发前的自证：这一跑在 GitHub run 列表里会叫什么（与 workflow 的 run-name 同口径）。
-   * 读不到标题时这一行就是老格式 —— 一眼能看出「标题没读到」而不是「标题渲染坏了」。 */
+   * 读不到标题时这一行就是老格式 —— 一眼能看出「标题没读到」而不是「标题渲染坏了」。
+   * 按需档（没有 PR 号）交给工作流那侧的 `pr_label` 送词，这里只念「会叫什么」。 */
   log(
-    `[mirror] GitHub run 标题：${buildRunName({ prNumber: ctx.iid, sha: ctx.headSha, title: prTitle })}`,
+    `[mirror] GitHub run 标题：${buildRunName({ prNumber: prLabel, sha: ctx.headSha, title: prTitle })}`,
   );
   if (dryRun) {
     log("[mirror] DRY-RUN：没推也没派发，payload 如下 ——");

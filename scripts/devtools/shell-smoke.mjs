@@ -19,34 +19,41 @@ import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
 
-const root = path.resolve(import.meta.dirname, "..", "..");
-const script = path.join(root, "scripts", "devtools", "win32-shell-smoke.py");
-const exe = path.join(root, "src-tauri", "target", "release", "app.exe");
+/* 前置检查 + 透传包成一个函数：三处「不够前置条件」都是**提前结束**，
+ * 用 `return 2` 表达比 `process.exit(2)` 干净（`no-process-exit`：后者会截断尚未
+ * flush 的 stdout；而且这里本来就没有「必须立刻掐断」的理由）。 */
+function main() {
+  const root = path.resolve(import.meta.dirname, "..", "..");
+  const script = path.join(root, "scripts", "devtools", "win32-shell-smoke.py");
+  const exe = path.join(root, "src-tauri", "target", "release", "app.exe");
 
-if (process.platform !== "win32") {
-  console.error(
-    "[shell-smoke] 这一层观察的是 Win32 窗口行为（前台 / Z 序 / 任务栏闪烁），只在 Windows 上跑。",
-  );
-  process.exit(2);
-}
-if (!existsSync(exe)) {
-  console.error(
-    `[shell-smoke] 找不到 ${exe} —— 先按硬规则 5 重编壳：` +
-      "cd src-tauri && cargo build --release --features custom-protocol",
-  );
-  process.exit(2);
-}
-const python = process.env.COMFYAPP_SMOKE_PYTHON || "python";
-const probe = runGateStep(python, ["--version"], { timeoutMs: 30_000, echo: false });
-if (probe.status !== 0) {
-  console.error(
-    `[shell-smoke] 找不到可用的 Python（${python} --version 退 ${probe.status}）。` +
-      "壳冒烟的观察脚本是 Python（与 win32-window-focus.py 同族）；装好 Python 后重跑，" +
-      "或用 COMFYAPP_SMOKE_PYTHON 指到可用的解释器。",
-  );
-  process.exit(2);
+  if (process.platform !== "win32") {
+    console.error(
+      "[shell-smoke] 这一层观察的是 Win32 窗口行为（前台 / Z 序 / 任务栏闪烁），只在 Windows 上跑。",
+    );
+    return 2;
+  }
+  if (!existsSync(exe)) {
+    console.error(
+      `[shell-smoke] 找不到 ${exe} —— 先按硬规则 5 重编壳：` +
+        "cd src-tauri && cargo build --release --features custom-protocol",
+    );
+    return 2;
+  }
+  const python = process.env.COMFYAPP_SMOKE_PYTHON || "python";
+  const probe = runGateStep(python, ["--version"], { timeoutMs: 30_000, echo: false });
+  if (probe.status !== 0) {
+    console.error(
+      `[shell-smoke] 找不到可用的 Python（${python} --version 退 ${probe.status}）。` +
+        "壳冒烟的观察脚本是 Python（与 win32-window-focus.py 同族）；装好 Python 后重跑，" +
+        "或用 COMFYAPP_SMOKE_PYTHON 指到可用的解释器。",
+    );
+    return 2;
+  }
+
+  // 壳冒烟真跑（Win32 会话观察，分钟级内）：给 300s，只封「挂死不返回」。
+  const run = runGateStep(python, [script], { stdio: "inherit", timeoutMs: 300_000 });
+  return run.status ?? 2;
 }
 
-// 壳冒烟真跑（Win32 会话观察，分钟级内）：给 300s，只封「挂死不返回」。
-const run = runGateStep(python, [script], { stdio: "inherit", timeoutMs: 300_000 });
-process.exit(run.status ?? 2);
+process.exitCode = main();

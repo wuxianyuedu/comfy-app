@@ -69,6 +69,10 @@ export function useWorkshopTaskRecovery(input: {
 }) {
   const { latestDraftRef, setShots, setNotice, watchShotTask } = input;
   const resumedRef = useRef(false);
+  /* 本 effect 的语义是「重挂载时恢复一次」（`resumedRef` 是它自己的闩锁）：三个回调
+   * 在挂载那一刻取一份即可 —— 收进 ref 初值，比把它们塞进依赖更贴语义（塞进去会让
+   * 语义变成「回调换了就再恢复一次」）。ISSUE #6444：原先靠 `oxlint-disable` 表达。 */
+  const mountFns = useRef({ setNotice, setShots, watchShotTask });
 
   useEffect(() => {
     if (resumedRef.current) {
@@ -86,7 +90,7 @@ export function useWorkshopTaskRecovery(input: {
          * 回写只认「仍归属本任务」的镜头，不覆盖新一轮生成的状态。 */
         const patchIfOwned = (p: Partial<Shot>) => {
           guard.commit(() => {
-            setShots((prev) =>
+            mountFns.current.setShots((prev) =>
               prev.map((item) => {
                 if (item.id !== shotId) {
                   return item;
@@ -115,7 +119,7 @@ export function useWorkshopTaskRecovery(input: {
           } else {
             patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
             guard.commit(() => {
-              setNotice(
+              mountFns.current.setNotice(
                 isVideo
                   ? "视频任务已完成但没有产出文件，请重新生成该片段"
                   : "任务已完成但没有产出文件，请重新生成该镜头",
@@ -129,16 +133,17 @@ export function useWorkshopTaskRecovery(input: {
           if (snapshot.error !== undefined && snapshot.error !== "") {
             const detail = snapshot.error;
             guard.commit(() => {
-              setNotice(`${isVideo ? "视频" : "镜头"}生成失败：${detail}`);
+              mountFns.current.setNotice(`${isVideo ? "视频" : "镜头"}生成失败：${detail}`);
             });
           }
           return;
         }
         /* 仍在跑（RUNNING / QUEUED）：重订阅，等 live 的 done 帧回写。 */
-        await watchShotTask(shotId, taskId, target);
+        await mountFns.current.watchShotTask(shotId, taskId, target);
       })();
     };
-    for (const shot of latestDraftRef.current.shots) {
+    const draft = latestDraftRef.current;
+    for (const shot of draft.shots) {
       if (shot.status === "running" && shot.taskId !== undefined && shot.taskId !== "") {
         resumeTask(shot.id, shot.taskId, "image");
       } else if (
@@ -153,8 +158,7 @@ export function useWorkshopTaskRecovery(input: {
       guard.dispose();
     };
     // 仅挂载执行一次；镜头列表经 ref 读取（惰性初始化在首渲染已完成）
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  }, [latestDraftRef]);
 }
 
 /** 本浏览器会话内已做过一次「服务端镜像回填」的项目集合（避免热重挂载反复拉取）。 */
@@ -173,6 +177,9 @@ export function useWorkshopDraftRestore(input: {
   onSettled: () => void;
 }) {
   const { activeProjectRef, latestDraftRef, onAdopt, onSettled } = input;
+  /* 同 `useWorkshopTaskRecovery`：挂载那一刻的那份回调（「对账只做一次」是语义本身），
+   * 两个 ref 是稳定对象 ⇒ 写进依赖不改变触发时机。ISSUE #6444。 */
+  const mountFns = useRef({ onAdopt, onSettled });
 
   useEffect(() => {
     /* 卸载守卫（#4237）：服务端草稿的采纳（onAdopt 落 localStorage + 灌受管
@@ -182,13 +189,13 @@ export function useWorkshopDraftRestore(input: {
       const activeId = activeProjectRef.current;
       if (!activeId) {
         guard.commit(() => {
-          onSettled();
+          mountFns.current.onSettled();
         });
         return;
       }
       if (serverRecoveredIds.has(activeId)) {
         guard.commit(() => {
-          onSettled();
+          mountFns.current.onSettled();
         });
         return;
       }
@@ -207,14 +214,14 @@ export function useWorkshopDraftRestore(input: {
         }
         if (serverDraft && draftHasContent(serverDraft)) {
           guard.commit(() => {
-            onAdopt(dtoToDraft(serverDraft));
+            mountFns.current.onAdopt(dtoToDraft(serverDraft));
           });
         }
       } catch {
         /* 服务不可用：保持纯本地 */
       } finally {
         guard.commit(() => {
-          onSettled();
+          mountFns.current.onSettled();
         });
       }
     })();
@@ -222,6 +229,5 @@ export function useWorkshopDraftRestore(input: {
       guard.dispose();
     };
     // 仅首挂载执行一次；本地草稿经 ref 读取（惰性初始化在首渲染已完成）
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  }, [activeProjectRef, latestDraftRef]);
 }

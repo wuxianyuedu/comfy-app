@@ -25,7 +25,7 @@ export function RequiredBadge({ required }: { required: boolean }) {
     <span
       className={cn(
         "shrink-0 rounded-full px-1.5 py-0.5 text-2xs",
-        required ? "bg-primary/12 text-primary-strong" : "bg-elevated text-muted-foreground",
+        required ? "bg-primary/12 text-primary-strong" : "bg-elevated text-ink-muted",
       )}
     >
       {required ? "必填" : "可选"}
@@ -127,7 +127,7 @@ export function ReferenceImageField({
           <FilePickerButton
             accept="image/*"
             className={cn(
-              "border-border bg-surface-1 text-muted-foreground hover:border-primary/60 hover:text-ink-soft h-auto flex-col gap-1 rounded-lg border border-dashed px-4 py-3 text-xs",
+              "border-border bg-surface-1 text-ink-muted hover:border-primary/60 hover:text-ink-soft h-auto flex-col gap-1 rounded-lg border border-dashed px-4 py-3 text-xs",
               dropZone.active && "border-primary/60 bg-primary/8 text-primary-strong",
               disabled && "pointer-events-none opacity-50",
             )}
@@ -143,7 +143,7 @@ export function ReferenceImageField({
             <span className="flex flex-col items-center">
               <span>{images.length > 0 ? "添加图片" : "上传参考图"}</span>
               {images.length === 0 && (
-                <span className="text-2xs text-muted-foreground/80">点击或拖拽图片到此处</span>
+                <span className="text-2xs text-ink-muted/80">点击或拖拽图片到此处</span>
               )}
             </span>
           </FilePickerButton>

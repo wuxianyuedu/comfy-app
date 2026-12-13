@@ -77,8 +77,8 @@ describe("Storybook 数据源注入层的契约（ISSUE #1381）", () => {
       (name) => name !== "missing.png" && !existsSync(join(ASSETS, name)),
     );
     if (missingOnDisk.length > 0) {
-      const { ensureStorybookAssets } = await import("../scripts/devtools/storybook-assets.mjs");
-      ensureStorybookAssets(ASSETS);
+      const assets = await import("../scripts/devtools/storybook-assets.mjs");
+      assets.ensureStorybookAssets(ASSETS);
     }
 
     for (const name of names) {

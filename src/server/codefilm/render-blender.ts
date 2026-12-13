@@ -17,7 +17,7 @@ import { TRPCError } from "@trpc/server";
 
 import { createLogger } from "~/lib/core/logger";
 import { isRecord } from "~/lib/is-record";
-import { createStderrTailSink } from "~/lib/process/stderr-tail";
+import { createStderrTailSink } from "~/server/film/compose-ffmpeg";
 import { artifactUrl, generatedRoot, filmsRoot } from "~/lib/media/output-paths";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { withTimeoutResult } from "~/lib/with-timeout";

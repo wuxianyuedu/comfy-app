@@ -18,7 +18,7 @@ describe("SlotOutlet", () => {
           <SlotOutlet />
         </div>
         <SlotContent>
-          <button>刷新</button>
+          <button type="button">刷新</button>
         </SlotContent>
       </SlotOutletProvider>,
     );
@@ -34,7 +34,7 @@ describe("SlotOutlet", () => {
   it("没落点时按 `fallback` 走；不传 `fallback` 就原地渲染", () => {
     render(
       <SlotContent>
-        <button>刷新</button>
+        <button type="button">刷新</button>
       </SlotContent>,
     );
     expect(screen.getByRole("button", { name: "刷新" })).toBeTruthy();
@@ -42,7 +42,7 @@ describe("SlotOutlet", () => {
     cleanup();
     render(
       <SlotContent fallback={<span>退化形态</span>}>
-        <button>不该出现</button>
+        <button type="button">不该出现</button>
       </SlotContent>,
     );
     expect(screen.getByText("退化形态")).toBeTruthy();

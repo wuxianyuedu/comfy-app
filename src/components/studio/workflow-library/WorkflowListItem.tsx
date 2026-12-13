@@ -15,6 +15,7 @@ import {
   isTechnicalName,
   type WorkflowRow,
 } from "./workflow-library-config";
+import type { WorkflowTreeLayoutId } from "./workflow-tree";
 
 /**
  * 树叶子行：名称 + 类型 + 状态徽标 + 来源，全部同一行。徽标一律 `shrink-0`，
@@ -24,7 +25,6 @@ export function WorkflowListItem({
   workflow,
   selected,
   onClick,
-  sameNameCount,
   tabIndex = -1,
   level = 1,
   favorite = false,
@@ -34,16 +34,19 @@ export function WorkflowListItem({
   onToggleFavorite,
   pinned = false,
   onTogglePin,
+  layout,
 }: {
   batchSelected?: boolean;
   favorite?: boolean;
+  /** 当前树按哪个维度分组（#6467）：分组标题已经说明的维度，行内不再重复徽标。
+   *  缺省（快捷区平铺列表）= 不分组，两枚徽标都保留。 */
+  layout?: WorkflowTreeLayoutId;
   level?: number;
   onClick: () => void;
   onToggleBatch?: () => void;
   onToggleFavorite?: () => void;
   onTogglePin?: () => void;
   pinned?: boolean;
-  sameNameCount: number;
   selected: boolean;
   selectionMode?: boolean;
   tabIndex?: number;
@@ -57,7 +60,12 @@ export function WorkflowListItem({
     paramMap: workflow.paramMap ?? null,
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
-  const disambiguate = sameNameCount > 1;
+  /* 分组标题已经说过的维度，行内不再重复（#6467）：
+   * - 按来源：一级=来源、二级=用途，两枚都已在标题里 → 都不显；
+   * - 按用途：一级=用途 → 类型徽标不显，来源徽标仍有信息量 → 留；
+   * - 按模型：一级=模型标签，与来源/用途都不同维 → 都留。 */
+  const hideSourceTag = layout === "source";
+  const hideTaskTypeChip = layout === "source" || layout === "kind";
 
   return (
     // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- 可访问名来自可见文字（工作流名 + 徽标）；显式 aria-label 会与可见文字不一致（#6153）
@@ -150,12 +158,7 @@ export function WorkflowListItem({
               {workflow.name}
             </span>
           </Hint>
-          {disambiguate && (
-            <Hint label={`同名 ${sameNameCount} 份，文件名 / 修改时间 / 标识见详情`}>
-              <ListBadge tone="warning">同名 {sameNameCount}</ListBadge>
-            </Hint>
-          )}
-          {workflow.taskType && (
+          {workflow.taskType && !hideTaskTypeChip && (
             <span className="shrink-0">
               <TaskTypeChip taskType={workflow.taskType} />
             </span>
@@ -186,7 +189,7 @@ export function WorkflowListItem({
               <ListBadge tone="warning">{missing ? "已丢失" : "有更新"}</ListBadge>
             </Hint>
           )}
-          <SourceTag source={workflow.source} />
+          {!hideSourceTag && <SourceTag source={workflow.source} />}
         </div>
       </div>
     </div>

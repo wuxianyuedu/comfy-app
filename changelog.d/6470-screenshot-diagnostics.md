@@ -1,0 +1,7 @@
+## Fixed
+
+- **`pnpm screenshot` 在「目标视图没渲染出来」时说得出根因，也不再拿骨架图报 ✓（ISSUE #6470）**。上一单 #6467 的现场：`--wait-for` 超时，工具只打一句 playwright 的 `Timeout`，而 dev server 日志里明明有 `no such column: origin`（开发库 schema 落后于当前检出）—— 交付的人只能自己起服务、翻终端、翻 `db.sqlite` 才定位，工具全程没帮上忙。三处改动，判据一条没新立：
+  - **失败时念现场**：新增 `scripts/devtools/screenshot-diagnostics.mjs`（纯函数：日志尾巴 / 浏览器 error 级 / 开发库漂移提示 / 骨架判定 / 放行判据），`scripts/devtools/screenshot.mjs` 只做接线。`captureOne` 在 `page.goto()` **之前**挂上 `console` / `pageerror` 监听（挂在后面就漏掉首帧渲染期的报错），error 级条目收进内存；`main()` 的失败分支把 `startDevServer` 一直保留着却从没念过的 `log()`（末 30 行）连同浏览器读数一起打出来。日志里出现 `no such column` / `no such table` / `SQLITE_ERROR` 这类形状时，再补一句「跑一次 `pnpm db:push`」—— #6467 的真根因正是这条。复用已在跑的应用时明说「那一段输出不在本进程里」，不把「没有日志」读成「日志里没有报错」。
+  - **骨架态不再静默报成功**：未给 `--wait-for` 时，截完先取一次读数（`Skeleton` 基元的 `data-slot="skeleton"` 还在场，或可见文本 0 字）⇒ 不报 ✓、退 1，并给三条出口（补 `--wait-for` / 先 `--settle 5000` 看一眼 / 确属空态就 `--allow-blank`）。图仍落盘，只是不算交付截图。判据只认 `data-slot="skeleton"`：`role="status"` 在 `src` 里有 72 处、`animate-pulse` 与骨架并不一一对应，按它们判会把健康页判死 —— 误杀比漏报更坏（读者会开始习惯性加 `--allow-blank`）。
+  - **`--allow-blank`**：新增放行旗标（缺省关着），帮助文本与 `docs/guides/ui-screenshot.md` 都补上；给了 `--wait-for` 就不判骨架（调用方点名的信号比启发式可靠）。
+- 配套用例：新增 `tests/screenshot-diagnostics.test.ts`（19 条：日志尾巴的行数与空行、浏览器读数的压行与上限、漂移提示的正反、失败文案的三种现场、骨架判定与放行三态）；`tests/screenshot.test.ts` 补 `--allow-blank` 解析、帮助文本、以及 `probeBlankState` 的取数接线。新模块按模块件登记进 `scripts/gates/.gate-executor-ledger.json` 的 `notGates`（0 处 `process.exit`、0 处 `console.*`，退码由 `main()` 落）。

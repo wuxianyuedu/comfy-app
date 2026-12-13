@@ -22,6 +22,25 @@
       "why": "基础设施层（scripts/tools）同维度硬闸，与 R5 同一把尺子（组内必须同数）。"
     },
     {
+      "file": "scripts/gates/check-file-structure.cjs",
+      "const": "R5_RECOMMENDED_LINES",
+      "value": 500,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "r5-recommended-lines",
+      "why": "R5 推荐规模 / 棘轮触发线（#6511 立，#6601 改判）：基线 > 此值的 src 文件被本次改动改大时即拦（不得增长）；触碰但没改长 ⇒ 放行。调大 = 更少文件受棘轮（更松）。infra 姊妹档本期未接（见规范 §12.6：判据层自身先做 R5 逻辑外提再同数接入）。"
+    },
+    {
+      "file": "scripts/gates/check-file-structure.cjs",
+      "const": "R5_SHRINK_STEP",
+      "value": 30,
+      "unit": "行",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "R5 棘轮的收缩建议台阶（#6511 立，#6601 起降级为读数）：建议上限 = max(推荐, 基线 − 本值)，只进 `[structure] ⚠️ R5 棘轮读数` 那一行，不进退出码 —— 拦合只看有没有超过基线（原口径把它当允许上限用，把纯触碰、一行没改长的 PR 也硬拦了，现网 PR #6571 连红七次）。只报不拦。infra 侧后续接入时须与本值同数。"
+    },
+    {
       "file": "scripts/gates/check-function-length.cjs",
       "const": "HINT_LINES",
       "value": 400,
@@ -339,7 +358,7 @@
       "why": "受影响面大到某个份数才补一句「这一刀能不能拆小」的话术阈值（60 = 本仓库自己实测的分界，见该常量的文档）。纯话术门槛，不参与判定，也不参与退出码。"
     },
     {
-      "file": "scripts/affected-tests/run-affected-tests.mjs",
+      "file": "scripts/affected-tests/affected-argv-budget.mjs",
       "const": "SAFE_ARGV_BUDGET",
       "value": 24000,
       "unit": "字符",

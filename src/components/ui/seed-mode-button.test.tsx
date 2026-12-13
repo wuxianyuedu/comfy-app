@@ -46,6 +46,16 @@ describe("SeedModeButton", () => {
     expect(selected[0]).toHaveTextContent("随机值");
   });
 
+  it("未指定模式时打开面板，「固定值」项带 aria-selected（与触发器回退一致，#6594）", () => {
+    render(<SeedModeButton mode={undefined} onPick={noop} />);
+    fireEvent.click(screen.getByRole("button", { name: "固定值" }));
+
+    const options = screen.getAllByRole("option");
+    const selected = options.filter((element) => element.getAttribute("aria-selected") === "true");
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveTextContent("固定值");
+  });
+
   it("点选项即回调并收起面板", () => {
     const onPick = vi.fn();
     render(<SeedModeButton mode="fixed" onPick={onPick} />);

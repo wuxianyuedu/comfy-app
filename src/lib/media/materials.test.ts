@@ -36,10 +36,11 @@ import { generatedRoot, materialsRoot } from "~/lib/media/output-paths";
 /** 归属三态的桩：`materialScopeOwnership` 只问「这一格属于谁」。
  *  真库 + 真 Drizzle 那一路由 `/api/materials` 的用例判（同一条判决不测两遍）。 */
 const { owners, findById } = vi.hoisted(() => {
-  const owners = new Map<string, string>();
+  const ownerByScope = new Map<string, string>();
   return {
-    owners,
-    findById: (scope: string) => (owners.has(scope) ? { userId: owners.get(scope)! } : null),
+    owners: ownerByScope,
+    findById: (scope: string) =>
+      ownerByScope.has(scope) ? { userId: ownerByScope.get(scope)! } : null,
   };
 });
 vi.mock("~/lib/core/repository-project", () => ({

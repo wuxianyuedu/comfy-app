@@ -150,11 +150,11 @@ export function AgentOverlay({
         </span>
         <div className="flex-1">
           <h3 className="text-ink u-title">创作指挥 Agent</h3>
-          <p className="text-muted-foreground text-xs">用对话指挥完整工坊流程</p>
+          <p className="text-ink-soft text-xs">用对话指挥完整工坊流程</p>
         </div>
         <Button
           aria-label="关闭 Agent"
-          className="text-muted-foreground hover:text-ink"
+          className="text-ink-muted hover:text-ink"
           onClick={closeAgent}
           size="icon-xs"
           variant="ghost"
@@ -166,7 +166,7 @@ export function AgentOverlay({
       {/* 工具执行状态面板（有工具跑过时显示在顶部） */}
       {toolRuns.length > 0 && (
         <div className="border-border bg-bg/60 max-h-28 shrink-0 overflow-y-auto border-b px-4 py-2">
-          <div className="text-muted-foreground text-3xs mb-1.5 flex items-center gap-1.5 font-medium">
+          <div className="text-ink-muted text-3xs mb-1.5 flex items-center gap-1.5 font-medium">
             <Icon className="inline" name="loader" size={16} />
             工作过程
           </div>
@@ -182,10 +182,10 @@ export function AgentOverlay({
                       : undefined
                   }
                 />
-                <TruncatedText className="text-muted-foreground text-2xs min-w-0 flex-1 truncate">
+                <TruncatedText className="text-ink-muted text-2xs min-w-0 flex-1 truncate">
                   {run.summary}
                 </TruncatedText>
-                <span className="text-muted-foreground text-3xs shrink-0">
+                <span className="text-ink-muted text-3xs shrink-0">
                   {TOOL_STATUS_LABEL[run.status]}
                 </span>
               </div>
@@ -216,7 +216,7 @@ export function AgentOverlay({
             if (msg.role === "tool-run") {
               return (
                 <div className="flex justify-start" key={msg.id}>
-                  <div className="border-border/60 bg-bg/80 text-muted-foreground text-2xs max-w-[85%] rounded-xl border px-3 py-1.5">
+                  <div className="border-border/60 bg-bg/80 text-ink-muted text-2xs max-w-[85%] rounded-xl border px-3 py-1.5">
                     ⚙ {msg.run.summary}
                   </div>
                 </div>
@@ -295,7 +295,7 @@ export function AgentOverlay({
             },
             excludeShift: true,
           })}
-          className="field-sizing-normal border-border bg-subtle text-ink placeholder:text-muted-foreground/50 focus-visible:border-primary min-h-0 flex-1 resize-none rounded-xl px-3 py-2 text-sm"
+          className="field-sizing-normal border-border bg-subtle text-ink placeholder:text-ink-muted/50 focus-visible:border-primary min-h-0 flex-1 resize-none rounded-xl px-3 py-2 text-sm"
           placeholder="描述你的创作想法… (Enter 发送)"
           rows={1}
         />
