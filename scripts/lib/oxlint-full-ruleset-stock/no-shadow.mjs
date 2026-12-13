@@ -24,7 +24,6 @@ export const stock = {
   "scripts/ship/ship-core.mjs": 1,
   "scripts/ship/ship-local.mjs": 2,
   "scripts/ship/ship-platform.mjs": 1,
-  "src/app/api/custom-nodes/route.ts": 1,
   "src/components/app-context-menu/hooks/use-comfy-free.ts": 1,
   "src/components/studio/canvas/WorkflowNode.tsx": 1,
   "src/components/studio/canvas/WorkflowSubgraphNode.tsx": 1,
