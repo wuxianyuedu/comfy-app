@@ -130,8 +130,9 @@ export function taskDurationTextOf(task: {
   return formatDurationMs(taskDurationMs(task));
 }
 
-/** 各状态计数：ALL 为总数，其余按 status 累加。 */
-export function countByStatus(tasks: Array<TaskItem>): Record<string, number> {
+/** 各状态计数：ALL 为总数，其余按 status 累加。 */ export function countByStatus(
+  tasks: Array<TaskItem>,
+): Record<string, number> {
   const countsMap: Record<string, number> = { ALL: tasks.length };
   for (const task of tasks) {
     countsMap[task.status] = (countsMap[task.status] ?? 0) + 1;

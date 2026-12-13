@@ -11,8 +11,8 @@ import { Check, FileText, FolderInput, Music, Settings2, Trash2 } from "lucide-r
 
 import { Button } from "~/components/ui/button";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
-import { ViewableImage } from "~/components/ui/image-viewer";
 import { ViewableVideo } from "~/components/ui/video-viewer";
+import { SpriteCardCover } from "~/components/studio/effects/SpriteSheetPreview";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 
@@ -131,10 +131,12 @@ export const AssetCard = memo(function AssetCard({
             src={asset.localPath}
           />
         ) : asset.mediaType === "image" ? (
-          <ViewableImage
+          /* 封面走 `SpriteCardCover`（ISSUE #6623）：投影给得出 `spriteFrame` 就只露第 0 帧，
+           * 给不出（旧资产 / 非序列）按普通图片铺满 —— 与历史卡同一件、同一口径。 */
+          <SpriteCardCover
             alt={asset.name}
-            className="h-full w-full object-cover"
             label={asset.name}
+            spriteFrame={asset.spriteFrame}
             src={asset.localPath}
           />
         ) : (
