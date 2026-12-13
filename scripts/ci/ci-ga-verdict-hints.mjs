@@ -141,7 +141,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
      *     漏了，于是同一格日志里两处对「下一动作」各说各话。
      *   · 「派发侧把预合并 sha 送进 `env`」—— `GA_CALLBACK_SHA` 早就在送了
      *     （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），回读侧的按 sha 枚举也早就在跑
-     *     （`ci-ga-verdict-owners.mjs` 环 3）。那枚 sha 解决的是「问什么」，
+     *     （`ci-ga-verdict-status.mjs` 的 `readCallbackOwners` 环 3）。那枚 sha 解决的是「问什么」，
      *     **不解决「问得出去」**——枚举那一问与另两环是同一枚读权、同一个 403。 */
     "[ga-readout] 所以「补读权」与「把 `GA_CALLBACK_SHA` 送进来」都**不是**下一动作：前者在",
     "  PR 事件上没有开关（#3446），后者早已在送、而它换不来读权。走得通的只剩回调 build",

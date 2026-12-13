@@ -70,7 +70,6 @@ export const stock = {
   "scripts/ci/ci-ga-verdict-hints.mjs": 15,
   "scripts/ci/ci-ga-verdict-judge.mjs": 1,
   "scripts/ci/ci-ga-verdict-owner.mjs": 12,
-  "scripts/ci/ci-ga-verdict-owners.mjs": 2,
   "scripts/ci/ci-ga-verdict-placeholder.mjs": 1,
   "scripts/ci/ci-ga-verdict-probe.mjs": 1,
   "scripts/ci/ci-ga-verdict-readout.mjs": 1,
