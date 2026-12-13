@@ -100,6 +100,10 @@ const PURE_NODE_HOSTS = [
   // （bound/keepAlive + PowerShell Start-Process 中介），本批把 lifecycle-launch 最后一颗钉子拆掉。
   "src/lib/comfyui/status.ts",
   "src/lib/comfyui/lifecycle-launch.ts",
+  // `lifecycle-keepalive-launch.ts`：从 `lifecycle-launch.ts` 按职责拆出的「保活拉起」
+  // （顶层 `node:fs` / `node:path` + 同族叶模块）。拆出来不给它换一种声明形态 ——
+  // 它与入口同一族，形态理由见上一条。
+  "src/lib/comfyui/lifecycle-keepalive-launch.ts",
   "src/lib/process/process-launch.ts",
   // `comfyui/cpu-limit-apply.ts`（ISSUE #1959）：把 CPU 档位施加到已拉起的 ComfyUI 子进程 —— 只有
   // `child_process.execFile` 一条 value import（renice / taskset / WMI 优先级），不引 server-only 侧模块。
