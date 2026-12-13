@@ -41,8 +41,10 @@ export type SizeClarityPreset = {
   tier?: ResolutionTier;
 };
 
-/** 清晰度档位目录。类型是非空数组，同 {@link SIZE_RATIO_PRESETS}
- *  ——首项即默认档，调用点不必再补 `!`。 */
+/** 清晰度档位目录。类型是非空数组，与 `size-presets.ts` 里的比例档目录同一形态
+ *  （那里是 `SIZE_RATIO_PRESETS`）——首项即默认档，调用点不必再补 `!`。
+ *  这里刻意不写 `{@link}`：符号在父模块，本子模块反向 import 它只为注释取链接会造出
+ *  模块环，而 typedoc 也解析不到（正是每日档那条 warning 的成因，ISSUE #6542）。 */
 export const SIZE_CLARITY_PRESETS: [SizeClarityPreset, ...Array<SizeClarityPreset>] = [
   {
     kind: "resolution",
