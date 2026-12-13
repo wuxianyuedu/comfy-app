@@ -70,7 +70,10 @@ const SCOPED_ENV = {
   HTTP_PROXY: "",
   HTTPS_PROXY: "",
   /* 标题格（`title`）会在「前两条路都没有标题」时回落站内补读：漏进 `GITHUB_EVENT_PATH`
-   * 就会真去读一个文件，把「前提全缺」那一档的前提补齐。 */
+   * 就会真去读一个文件，把「前提全缺」那一档的前提补齐。`GITHUB_ENV` 同理且**更要紧** ——
+   * GA 的每一步都带它，漏清则本机那条「没有 GITHUB_ENV ⇒ 退 2」的用例在平台上走的是
+   * 另一支（本地绿、平台红的典型形态）。 */
+  GITHUB_ENV: "",
   GITHUB_EVENT_PATH: "",
 };
 
