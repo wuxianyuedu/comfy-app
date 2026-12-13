@@ -30,7 +30,6 @@ export const stock = {
   "src/components/studio/workflow-library/hooks/use-workflow-import.ts": 2,
   "src/lib/comfyui/reference-loader-chain.ts": 2,
   "src/lib/comfyui/workflow-detail-io.ts": 1,
-  "src/lib/comfyui/workflow-detail-raw-inputs.ts": 6,
   "src/lib/comfyui/workflow-detail-raw.ts": 2,
   "src/lib/comfyui/workflow-subgraph-parse-graph.ts": 10,
   "src/lib/llm/server.ts": 1,

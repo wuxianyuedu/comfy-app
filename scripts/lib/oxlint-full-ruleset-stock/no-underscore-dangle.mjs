@@ -43,7 +43,7 @@ export const stock = {
   "src/lib/comfyui/status.ts": 3,
   "src/lib/comfyui/sweep-negative-cache.ts": 2,
   "src/lib/comfyui/workflow-detail-combo.ts": 1,
-  "src/lib/comfyui/workflow-detail-raw-inputs.ts": 9,
+  "src/lib/comfyui/workflow-detail-raw-proxy.ts": 9,
   "src/lib/comfyui/workflow-detail-raw.ts": 1,
   "src/lib/comfyui/workflow-detail.ts": 1,
   "src/lib/comfyui/workflow-subgraph-parse-graph.ts": 1,
