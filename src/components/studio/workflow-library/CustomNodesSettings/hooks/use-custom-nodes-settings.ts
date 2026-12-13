@@ -15,13 +15,11 @@ import {
   getCustomNodesManifest,
   type ManifestNodeRaw,
 } from "~/config/custom-nodes";
-import { deriveRowState, pathKey } from "../parsing";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 
 /* 三个解析入口（全部 / 单条子包 / 单个父目录）：见 use-parse-actions.ts 头注。 */
 import { createParseActions } from "./use-parse-actions";
 import { errorText } from "~/lib/error-message";
-import { isPlainRecord } from "~/lib/is-record";
 import { offsetWithin } from "~/lib/dom-rect";
 import { tailWindowAppend } from "~/lib/page-window";
 import { onNextFrame } from "~/lib/next-frame";
@@ -31,36 +29,21 @@ import type {
   ParseLogEntry,
   ParseProgress,
   ParseReport,
-  ParseStreamEvent,
   SettingsResp,
-  SettingsStreamEvent,
   SummaryPkg,
 } from "../types";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 
+import { deriveParentBlocks, deriveTotals, type ParentBlock } from "./custom-nodes-blocks";
+import { consumeParseStream, consumeSettingsStream } from "./custom-nodes-stream";
+import { isSettingsResp, parseSettingsBlob } from "./custom-nodes-stream-guards";
+
+export type { ParentBlock } from "./custom-nodes-blocks";
+export { consumeParseStream } from "./custom-nodes-stream";
+
 /** 解析控制台日志的内存上限（规范 §2.1）：流式解析可能一次性吐出成百上千行，
  * 无上限会泄漏内存并让面板重渲染变贵。 */
 const PARSE_LOG_MAX = 2000;
-
-type RowState = ReturnType<typeof deriveRowState>;
-
-export type ParentBlock = {
-  cnt: {
-    empty: number;
-    error: number;
-    loaded: number;
-    missing: number;
-    outdated: number;
-    unimported: number;
-  };
-  parent: string;
-  subs: Array<{
-    saved: SummaryPkg | undefined;
-    state: RowState;
-    sub: DiscoveredSubpkg;
-  }>;
-  total: number;
-};
 
 /** 自定义节点 / 本地工作流对话框的全部状态、派生数据与操作。
  *  容器与视图组件只消费这个 controller，不自己持有任何逻辑。 */
@@ -99,360 +82,6 @@ export type CustomNodesSettingsController = {
     unimported: number;
   };
 };
-
-/**
- * ndjson 进度事件流的消费器（§12.13）：逐行 JSON.parse（坏行跳过），经 sinks
- * 写进度，聚合结果原样返回；不持有 React 状态，落库统一由调用方处理。
- */
-const SETTINGS_EVENT_PHASES: ReadonlyArray<string> = ["queue", "scan", "hash"];
-
-function isStringArray(value: unknown): value is Array<string> {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-/** `JSON.parse` 产出 `unknown`：只校验消费方读取的顶层字段，畸形行由调用方跳过。 */
-function isSettingsStreamEvent(value: unknown): value is SettingsStreamEvent {
-  if (!isPlainRecord(value) || typeof value.type !== "string") {
-    return false;
-  }
-  if (value.type === "discover_start") {
-    return value.parents === undefined || isStringArray(value.parents);
-  }
-  if (value.type === "progress") {
-    return (
-      (value.discovered === undefined || typeof value.discovered === "number") &&
-      (value.done === undefined || typeof value.done === "number") &&
-      (value.msg === undefined || typeof value.msg === "string") &&
-      (value.parent === undefined || typeof value.parent === "string") &&
-      (value.phase === undefined ||
-        (typeof value.phase === "string" && SETTINGS_EVENT_PHASES.includes(value.phase))) &&
-      (value.total === undefined || typeof value.total === "number")
-    );
-  }
-  if (value.type === "discover_done") {
-    return (
-      (value.packages === undefined || Array.isArray(value.packages)) &&
-      (value.parent === undefined || typeof value.parent === "string")
-    );
-  }
-  if (value.type === "summary") {
-    return (
-      (value.byPath === undefined || isPlainRecord(value.byPath)) &&
-      (value.lastReport === undefined ||
-        value.lastReport === null ||
-        isPlainRecord(value.lastReport)) &&
-      (value.summary === undefined || value.summary === null || isPlainRecord(value.summary))
-    );
-  }
-  if (value.type === "error") {
-    return value.message === undefined || typeof value.message === "string";
-  }
-  return value.type === "done";
-}
-
-/** 解析日志流的一行：同上，只校验 `log` / `done` 消费的字段。 */
-function isParseStreamEvent(value: unknown): value is ParseStreamEvent {
-  if (!isPlainRecord(value) || typeof value.type !== "string") {
-    return false;
-  }
-  if (value.type === "log") {
-    return (
-      (value.level === undefined || typeof value.level === "string") &&
-      (value.msg === undefined || typeof value.msg === "string")
-    );
-  }
-  if (value.type === "done") {
-    return (
-      (value.ok === undefined || typeof value.ok === "boolean") &&
-      (value.report === undefined || value.report === null || isPlainRecord(value.report))
-    );
-  }
-  return false;
-}
-
-type SettingsBlob = SettingsResp & { error?: { message?: string } | string };
-
-/** 单个 JSON blob（缓存预热路径）：settings 或 error 至少有一个可读。 */
-function isSettingsResp(value: unknown): value is SettingsBlob {
-  if (!isPlainRecord(value)) {
-    return false;
-  }
-  const settings = value.settings;
-  const error = value.error;
-  const settingsValid =
-    isPlainRecord(settings) && (settings.paths === undefined || isStringArray(settings.paths));
-  const errorValid =
-    typeof error === "string" ||
-    (isPlainRecord(error) && (error.message === undefined || typeof error.message === "string"));
-  if (!settingsValid && !errorValid) {
-    return false;
-  }
-  return (
-    (value.byPath === undefined || isPlainRecord(value.byPath)) &&
-    (value.discoveredByParent === undefined || isPlainRecord(value.discoveredByParent)) &&
-    (value.lastReport === undefined ||
-      value.lastReport === null ||
-      isPlainRecord(value.lastReport)) &&
-    (value.summary === undefined || value.summary === null || isPlainRecord(value.summary))
-  );
-}
-
-/**
- * 缓存预热路径的 blob 解析（§12.13）：401/500 响应没有 settings，直接读会炸
- * `Cannot read properties of undefined (reading 'paths')` 并掩盖真实原因；
- * 这里校验存在并返回落库所需的五元组。
- */
-function parseSettingsBlob(
-  data: SettingsResp & { error?: { message?: string } | string },
-  status: number,
-): {
-  byPath: Record<string, SummaryPkg>;
-  discoveredByParent: Record<string, Array<DiscoveredSubpkg>>;
-  lastReport: ParseReport | null;
-  paths: Array<string>;
-  summary: SettingsResp["summary"];
-} {
-  const settingsPresent = Boolean(data.settings);
-  if (!settingsPresent) {
-    const err = data.error;
-    const detail = typeof err === "string" ? err : (err?.message ?? `HTTP ${status}`);
-    throw new Error(detail || `读取配置失败（HTTP ${status}）`);
-  }
-  /* `??` 而非 `||`：对象 / 数组在声明域内恒真，回退只在运行期 null/undefined
-   * （接口缺字段）时触发 —— 与原 `||` 在该域内逐值等价。 */
-  const paths = data.settings.paths ?? [];
-  return {
-    paths,
-    summary: data.summary,
-    lastReport: data.lastReport,
-    discoveredByParent: data.discoveredByParent ?? {},
-    byPath: data.byPath ?? {},
-  };
-}
-async function consumeSettingsStream(
-  res: Response,
-  sinks: {
-    setProgress: Dispatch<SetStateAction<ParseProgress>>;
-    setSaveErr: (msg: string) => void;
-  },
-): Promise<{
-  byPath: Record<string, SummaryPkg>;
-  discoveredByParent: Record<string, Array<DiscoveredSubpkg>>;
-  lastReport: ParseReport | null;
-  paths: Array<string>;
-  summary: SettingsResp["summary"];
-}> {
-  const reader = res.body?.getReader();
-  if (!reader) {
-    throw new Error("服务器未返回流式响应");
-  }
-  const decoder = new TextDecoder();
-  let buf = "";
-  let summary: SettingsResp["summary"] = null;
-  let lastReport: ParseReport | null = null;
-  let byPath: Record<string, SummaryPkg> = {};
-  const discoveredByParent: Record<string, Array<DiscoveredSubpkg>> = {};
-  const paths: Array<string> = [];
-
-  while (true) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buf += decoder.decode(value, { stream: true });
-    let nl: number;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
-      if (!line.trim()) {
-        continue;
-      }
-      // 设置流的 ndjson 事件 —— 仅本对话框消费的字段；坏行直接跳过。
-      let ev: SettingsStreamEvent;
-      try {
-        const payload: unknown = JSON.parse(line);
-        if (!isSettingsStreamEvent(payload)) {
-          continue;
-        }
-        ev = payload;
-      } catch {
-        continue;
-      }
-      if (ev.type === "discover_start") {
-        paths.push(...(ev.parents ?? []));
-        sinks.setProgress({
-          phase: "queue",
-          done: 0,
-          total: 0,
-          discovered: 0,
-          parent: "",
-          msg: "准备扫描…",
-        });
-      } else if (ev.type === "progress") {
-        sinks.setProgress((progress) => {
-          // 用最新事件告知的值。total/done/discovered 仅当事件确实携带时才更新
-          // （解析器每个有意义的 tick 都会发）；只带 msg 的事件不会重置计数器。
-          // 空串 parent 须保留上一值。
-          const evParent = ev.parent ?? "";
-          const next = {
-            ...progress,
-            parent: evParent.length > 0 ? evParent : progress.parent,
-          };
-          if (ev.phase) {
-            next.phase = ev.phase;
-          }
-          if (ev.msg !== undefined && ev.msg !== "") {
-            next.msg = ev.msg;
-          }
-          if (ev.discovered !== undefined) {
-            next.discovered = ev.discovered;
-          }
-          if (ev.total !== undefined) {
-            next.total = ev.total;
-          }
-          if (ev.done !== undefined) {
-            next.done = ev.done;
-          }
-          return next;
-        });
-      } else if (ev.type === "discover_done") {
-        if (ev.parent !== undefined) {
-          discoveredByParent[ev.parent] = ev.packages ?? [];
-        }
-        // 这里不动包计数器 —— 解析器在 JSON 行之前已发出自己的最终 tick
-        // （✔ ... done=M|total=M）。我们只刷新 header 里展示的 parent。
-        sinks.setProgress((progress) => ({
-          ...progress,
-          parent: ev.parent ?? progress.parent,
-          msg: `✔ ${ev.parent ?? ""}`,
-        }));
-      } else if (ev.type === "summary") {
-        summary = ev.summary ?? null;
-        lastReport = ev.lastReport ?? null;
-        byPath = ev.byPath ?? {};
-      } else if (ev.type === "error") {
-        const message = ev.message !== undefined && ev.message.length > 0 ? ev.message : "未知错误";
-        sinks.setSaveErr(`扫描失败：${message}`);
-      }
-    }
-  }
-
-  return { paths, summary, lastReport, byPath, discoveredByParent };
-}
-
-/** 解析 NDJSON 日志流的可中止消费器（§12.13；ISSUE #4470）。
- *
- *  此前这段逻辑内联在 hook 的 `readNdjson` 里，`fetchWithTimeout` 不传 signal、
- *  循环不判活：离开页面后流会一直读到服务端结束，继续写 logs / 发收尾请求。
- *  现在把消费器提到模块级（与 `consumeSettingsStream` 同形），`signal` 贯穿每一拍：
- *   - 循环每次迭代开头、`read()` 之后、每行处理前都判 `signal.aborted`；
- *   - 中止时 `reader.cancel()` 主动关流，让服务端尽早停止产出；
- *   - 中止后不再回调任何 sink（logs / done / error）—— 卸载不再写回。
- *  纯函数、不读 ref / 不碰 React state，便于直接单测中止时序。 */
-export async function consumeParseStream(
-  res: Response,
-  signal: AbortSignal,
-  sinks: {
-    onDone: (report: ParseReport | null, ok: boolean) => Promise<void> | void;
-    onError: (msg: string) => void;
-    onLog: (level: string, msg: string) => void;
-  },
-): Promise<void> {
-  if (!res.body) {
-    sinks.onError("服务器未返回流式日志");
-    return;
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  const cancelReader = () => {
-    // abort 后 read() 可能已 reject；cancel 也可能抛（流已关闭），一律吞掉 —— 中止路径不该冒泡。
-    void reader.cancel().catch(() => undefined);
-  };
-  while (true) {
-    if (signal.aborted) {
-      cancelReader();
-      return;
-    }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-    const { done, value } = await reader.read();
-    if (signal.aborted) {
-      cancelReader();
-      return;
-    }
-    if (done) {
-      break;
-    }
-    buf += decoder.decode(value, { stream: true });
-    let nl: number;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      if (signal.aborted) {
-        cancelReader();
-        return;
-      }
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
-      if (!line.trim()) {
-        continue;
-      }
-      try {
-        const payload: unknown = JSON.parse(line);
-        if (!isParseStreamEvent(payload)) {
-          continue;
-        }
-        const obj = payload;
-        if (obj.type === "log") {
-          sinks.onLog(obj.level ?? "info", obj.msg ?? "");
-        } else if (obj.type === "done") {
-          // 收尾链（refresh + reload）可能很长，abort 后不许再发。
-          if (signal.aborted) {
-            cancelReader();
-            return;
-          }
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：done 的收尾必须在本条流消费完之前跑，且 ndjson 的 done 是终止事件（至多一次）
-          await sinks.onDone(obj.report ?? null, obj.ok === true);
-        }
-      } catch {
-        // 忽略非 JSON 行
-      }
-    }
-  }
-}
-
-/** 按父目录分组子包并统计各状态数（§12.13 纯派生，从 hook 体移出以守住函数长度硬闸）。
- *  一个顶层包即便用户输入的是父路径也只显示一次 —— 不渲染父卡片本身。 */
-function deriveParentBlocks(
-  savedPaths: Array<string>,
-  discoveredByParent: Record<string, Array<DiscoveredSubpkg>>,
-  byPath: Record<string, SummaryPkg>,
-): Array<ParentBlock> {
-  return savedPaths.map((parent) => {
-    const subs = discoveredByParent[parent] ?? [];
-    const enriched = subs.map((sub) => {
-      const saved = byPath[pathKey(sub.path)];
-      return { sub, saved, state: deriveRowState(sub, saved) };
-    });
-    const cnt = { loaded: 0, outdated: 0, unimported: 0, error: 0, missing: 0, empty: 0 };
-    for (const e of enriched) {
-      cnt[e.state.kind] += 1;
-    }
-    return { parent, subs: enriched, cnt, total: enriched.length };
-  });
-}
-
-/** 跨所有父目录的四项合计（loaded / outdated / unimported / total）。 */
-function deriveTotals(blocks: Array<ParentBlock>) {
-  return blocks.reduce(
-    (acc, b) => ({
-      loaded: acc.loaded + b.cnt.loaded,
-      outdated: acc.outdated + b.cnt.outdated,
-      unimported: acc.unimported + b.cnt.unimported,
-      total: acc.total + b.total,
-    }),
-    { loaded: 0, outdated: 0, unimported: 0, total: 0 },
-  );
-}
 
 /** 延迟一拍 fire-and-forget 地拉一次数据，返回清定时器的 cleanup（三处 useEffect 共用）。
  *  cleanup 时同时 abort 在途请求（ISSUE #4288）：卸载/依赖变化后，响应不再写回界面。 */
@@ -545,11 +174,11 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
     } else if (logs.some((log) => log.level === "error" || log.msg.includes("✗"))) {
       const idx = logs.findIndex((log) => log.level === "error" || log.msg.includes("✗"));
       return onNextFrame(() => {
-        const console_ = consoleRef.current;
-        if (!console_) {
+        const consoleBox = consoleRef.current;
+        if (!consoleBox) {
           return;
         }
-        const row = console_.querySelectorAll<HTMLDivElement>("[data-log-row]");
+        const row = consoleBox.querySelectorAll<HTMLDivElement>("[data-log-row]");
         const target = row[idx];
         if (!target) {
           return;
@@ -559,11 +188,11 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
          * 而本面板没有 `position:relative`，会回退到更高层的 `fixed` 包装，
          * 得到乱值 —— 正确的算式（两个 rect 相减 + 面板自身滚动偏移 + 8px
          * 留白）此前就地写在这一个文件里。 */
-        const targetTop = offsetWithin(target, console_);
+        const targetTop = offsetWithin(target, consoleBox);
         if (targetTop === null) {
           return;
         }
-        console_.scrollTop = Math.max(0, console_.scrollTop + targetTop - 8);
+        consoleBox.scrollTop = Math.max(0, consoleBox.scrollTop + targetTop - 8);
       });
     }
     return undefined;
@@ -683,7 +312,8 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
   const fetchManifest = useCallback(async () => {
     const manifest = await getCustomNodesManifest();
     if (manifest) {
-      setManifestByNode(manifest.nodes ?? {});
+      /* `nodes` 在 `ManifestResp` 里是必有字段（服务端总是给空表），不是可选。 */
+      setManifestByNode(manifest.nodes);
     }
   }, []);
   useEffect(() => {
@@ -699,7 +329,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
     return scheduleDeferredRefresh(fetchManifest);
   }, [report, fetchManifest]);
 
-  const setError_ = useCallback((msg: string | null) => {
+  const setSaveError = useCallback((msg: string | null) => {
     setSaveErr(msg);
   }, []);
 
@@ -715,7 +345,10 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
         setReport(record);
         await refreshCustomNodes();
       }
-      if (!signal.aborted) {
+      /* 再判一次活：`signal` 是外部对象的属性，类型感知判据在同一函数体里
+       * 会按「上面已判过」收窄成恒假 —— 读一次进函数，语义不变而判据看得见。 */
+      const aborted = (): boolean => signal.aborted;
+      if (!aborted()) {
         await reloadFromServer();
       }
     },
@@ -737,7 +370,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
       const abort = new AbortController();
       parseAbortRef.current = abort;
       const signal = abort.signal;
-      setError_(null);
+      setSaveError(null);
       setLogs([]);
       try {
         const res = await fetchWithTimeout(
@@ -756,7 +389,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
           onDone: (record, ok) => finalizeParse(record, ok, signal),
           onError: (msg) => {
             if (!signal.aborted) {
-              setError_(msg);
+              setSaveError(msg);
             }
           },
           onLog: (level, msg) => {
@@ -773,7 +406,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
         // 中止是正常退场（卸载 / 新一轮解析），不写「解析失败」——卸载后写回只会落到
         // 已拆除的环境上。
         if (!signal.aborted) {
-          setError_(errorText(error, "解析失败"));
+          setSaveError(errorText(error, "解析失败"));
         }
       } finally {
         // 只清自己这一轮的句柄：并发/重入时后一轮已覆盖了 ref，别误清它的 abort。
@@ -782,7 +415,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
         }
       }
     },
-    [finalizeParse, setError_],
+    [finalizeParse, setSaveError],
   );
 
   /** 撤下单条子包的解析中标记（按子包维度的忙碌位，见 `use-parse-actions.ts` 的
@@ -804,7 +437,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
     savedPaths,
     discoveredByParent,
     parseBusy,
-    setError: setError_,
+    setError: setSaveError,
     setReport,
     setPerPkgParsing,
     runParse,
