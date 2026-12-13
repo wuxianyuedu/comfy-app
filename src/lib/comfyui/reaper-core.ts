@@ -133,7 +133,14 @@ export const RUNNING_TICK_CAP = 5;
  *  （现场是同一任务的三条失败原因、相隔 7s 递增）。
  *  因此把 handle 与在途守卫**都**挂在 globalThis 上：
  *  无论热重载多少次，每个进程里只有一个回收器。 */
-type ReaperGlobal = {
+/**
+ * 挂在 globalThis 上的回收器骨架（句柄 + 在途守卫 + 两轮观察登记处）。
+ *
+ * **导出**这一枚：它是下面 `reaperState` 的实际类型，而 `reaperState` 是导出的 ——
+ * 类型不导出时 typedoc 只能报「引用了但没收进文档」，API 文档自检跟着红
+ * （ISSUE #6542，每日档「API 文档生成与自检」那一步的两条 warning 之一）。
+ */
+export type ReaperGlobal = {
   handle: ReturnType<typeof setInterval> | null;
   /** 「这一轮见到 RUNNING 且无 promptId」的登记处，下一轮仍在才判孤儿（见
    *  `reapStaleRunningTasks` 的两轮观察）。全局名从 v1 升到 v2：HMR 期间残留的
