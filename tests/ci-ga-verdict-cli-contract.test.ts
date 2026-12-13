@@ -55,12 +55,26 @@ const CHILD_KILL_MS = 20_000;
 const SCOPED_ENV = {
   ALL_PROXY: "",
   CNB_API_ENDPOINT: "",
+  CNB_COMMIT: "",
   CNB_PULL_REQUEST_IID: "",
+  CNB_PULL_REQUEST_MERGE_SHA: "",
   CNB_REPO_SLUG: "",
   CNB_TOKEN: "",
   CNB_TRIGGER_TOKEN: "",
+  GA_CALLBACK_SHA: "",
+  /* 判定格（`judge`）那几枚同理：它是**纯 env 折叠**的一条 build，环境里若漏进
+   * 平台的 `GA_VERDICT`，(判据那三档) 会当场全绿 —— 而绿的是宿主环境、不是被测行为。 */
+  GA_PR_NUMBER: "",
+  GA_ROLE: "",
+  GA_VERDICT: "",
   HTTP_PROXY: "",
   HTTPS_PROXY: "",
+  /* 标题格（`title`）会在「前两条路都没有标题」时回落站内补读：漏进 `GITHUB_EVENT_PATH`
+   * 就会真去读一个文件，把「前提全缺」那一档的前提补齐。`GITHUB_ENV` 同理且**更要紧** ——
+   * GA 的每一步都带它，漏清则本机那条「没有 GITHUB_ENV ⇒ 退 2」的用例在平台上走的是
+   * 另一支（本地绿、平台红的典型形态）。 */
+  GITHUB_ENV: "",
+  GITHUB_EVENT_PATH: "",
 };
 
 const servers: Array<http.Server> = [];
@@ -105,10 +119,11 @@ async function platformStub() {
 async function runCli(
   args: Array<string>,
   env: Record<string, string>,
+  cli: string = CLI,
 ): Promise<{ code: number | null; killed: boolean; stderr: string; stdout: string }> {
   // sleep-ok: 到点强杀的看门狗（子进程自己收工时 `clearTimeout` 立即撤掉；不是等条件，也不是赌时间）
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, ...args], {
+    const child = spawn(process.execPath, [cli, ...args], {
       cwd: ROOT,
       env: { ...process.env, ...SCOPED_ENV, ...env },
     });
@@ -185,6 +200,109 @@ describe("CLI 契约：两档不碰网络就收工", () => {
       `[ga-readout] DRY-RUN：GET ${stub.endpoint}/${REPO}/-/pulls/${String(PR)}/commit-statuses`,
     );
     expect(result.stdout).not.toContain("前提不成立");
+    expect(stub.seen).toHaveLength(0);
+  });
+});
+
+/* ── 三个兄弟 CLI 的**进程入口**（ISSUE #6649）──────────────────────────────
+ *
+ * 覆盖率读数（`--coverage.include="scripts/ci/ci-ga-verdict-*.mjs"` 跑这一族）显示：
+ * `ci-ga-verdict-judge.mjs` / `ci-ga-verdict-placeholder.mjs` / `ci-ga-verdict-title.mjs`
+ * 三份的 `main()` 与尾部那道 `invokedDirectly` 守卫**一次都没被执行过** —— 它们自己的
+ * 用例都在调内层函数（`judgeVerdict` / `resolveCallbackContext` / `titleFromPull`），
+ * 谁也没经过「被平台起起来」那一形。而那一层正是「退码怎么写回去」的唯一现场。
+ *
+ * ⚠️ 这一层是**覆盖率看不见的那一半**：真进程里跑的东西不进父进程的 v8 报告，
+ * 所以这几条用例在覆盖率上永远显示「没跑到」—— 别把它读成「用例是空的」。
+ */
+
+const JUDGE = path.join(ROOT, "scripts", "ci", "ci-ga-verdict-judge.mjs");
+const PLACEHOLDER = path.join(ROOT, "scripts", "ci", "ci-ga-verdict-placeholder.mjs");
+const TITLE = path.join(ROOT, "scripts", "ci", "ci-ga-verdict-title.mjs");
+
+/** 判定格同一份 env：`GA_ROLE=callback` + sha 三处同源 + PR 号同源 ⇒ 只差结论。 */
+function judgeEnv(verdict: string) {
+  return {
+    CNB_COMMIT: MERGE_SHA,
+    CNB_PULL_REQUEST_IID: String(PR),
+    CNB_PULL_REQUEST_MERGE_SHA: MERGE_SHA,
+    GA_CALLBACK_SHA: MERGE_SHA,
+    GA_PR_NUMBER: String(PR),
+    GA_ROLE: "callback",
+    GA_VERDICT: verdict,
+  };
+}
+
+describe("兄弟 CLI 的进程入口：env ⇒ 退码、前提不全 ⇒ 不碰网络", () => {
+  test.for([
+    ["success", 0],
+    ["failure", 1],
+  ] as const)(
+    "judge：同源 %s ⇒ 退 %s（判定格只折 env，一条网络都不发）",
+    async ([verdict, code]) => {
+      const stub = await platformStub();
+      servers.push(stub.server);
+      const result = await runCli(
+        [],
+        { ...judgeEnv(verdict), CNB_API_ENDPOINT: stub.endpoint },
+        JUDGE,
+      );
+      expect(result.killed).toBe(false);
+      expect(result.code).toBe(code);
+      expect(result.stdout).toContain(`conclusion=${verdict}`);
+      expect(stub.seen).toHaveLength(0);
+    },
+  );
+
+  test("judge：env 全空 ⇒ 退 2（角色不是 callback + 结论缺席，fail-closed 不冒充结论）", async () => {
+    const result = await runCli([], {}, JUDGE);
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(2);
+  });
+
+  test("placeholder：前提全缺 ⇒ 退 2、三条原因逐条念、零请求", async () => {
+    const stub = await platformStub();
+    servers.push(stub.server);
+    const result = await runCli([], { CNB_API_ENDPOINT: stub.endpoint }, PLACEHOLDER);
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(2);
+    for (const reason of [
+      "PR 编号缺席（--pr / CNB_PULL_REQUEST_IID）",
+      "仓库 slug 缺席（--repo / CNB_REPO_SLUG）",
+      "令牌缺席（CNB_TOKEN / CNB_TRIGGER_TOKEN）",
+    ]) {
+      expect(result.stdout).toContain(`[ga-placeholder] 前提不成立：${reason}`);
+    }
+    expect(stub.seen).toHaveLength(0);
+  });
+
+  test("placeholder：`--dry-run` ⇒ 退 0（占位腿不发请求就算跑完，与回读格那档**相反**）", async () => {
+    const stub = await platformStub();
+    servers.push(stub.server);
+    const result = await runCli(
+      [...READY_ARGS, "--dry-run"],
+      {
+        CNB_API_ENDPOINT: stub.endpoint,
+        CNB_TOKEN: "t",
+      },
+      PLACEHOLDER,
+    );
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      `[ga-placeholder] DRY-RUN：GET ${stub.endpoint}/${REPO}/-/pulls/${String(PR)}/commit-statuses`,
+    );
+    expect(stub.seen).toHaveLength(0);
+  });
+
+  test("title：不在 actions runner 上（没有 `GITHUB_ENV`）⇒ 退 2、零请求，且说清「标题传不出去」", async () => {
+    const stub = await platformStub();
+    servers.push(stub.server);
+    const result = await runCli([], { CNB_API_ENDPOINT: stub.endpoint }, TITLE);
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(2);
+    expect(result.stdout).toContain("[ga-title] 没有 GITHUB_ENV");
+    expect(result.stdout).toContain("标题传不到下一步");
     expect(stub.seen).toHaveLength(0);
   });
 });
