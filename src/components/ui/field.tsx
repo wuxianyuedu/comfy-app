@@ -123,7 +123,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "text-muted-foreground text-left text-sm leading-normal font-normal group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
+        "text-ink-soft text-left text-sm leading-normal font-normal group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
         /* 不带 `nth-last-2:-mt-1`（官方版用它把说明往控件收紧一档）：FormField
            是 `gap-0` 布局，这条负边距在错误行出现时会把说明上拉 4px 压进控件
            （#3618「最大输出 Token」的现场），收紧在那一档里只有害处。 */
@@ -157,7 +157,7 @@ function FieldSeparator({
       <Separator className="absolute inset-0 top-1/2" />
       {Boolean(children) && (
         <span
-          className="bg-background text-muted-foreground relative mx-auto block w-fit px-2"
+          className="bg-background text-ink-muted relative mx-auto block w-fit px-2"
           data-slot="field-separator-content"
         >
           {children}

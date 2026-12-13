@@ -31,13 +31,13 @@ export const BothStates: Story = {
   render: (args) => (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">
+        <p className="text-ink-muted mb-2 text-xs">
           网格档选中（把鼠标移到左边那枚上：它**不应当**变样）
         </p>
         <DisplayDensityToggle {...args} value="grid" />
       </div>
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">列表档选中</p>
+        <p className="text-ink-muted mb-2 text-xs">列表档选中</p>
         <DisplayDensityToggle {...args} value="list" />
       </div>
     </div>
