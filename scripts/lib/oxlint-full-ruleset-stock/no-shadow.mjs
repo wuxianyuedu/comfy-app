@@ -55,7 +55,6 @@ export const stock = {
   "src/lib/comfyui/localWorkflows.ts": 1,
   "src/lib/comfyui/runner-state.ts": 3,
   "src/lib/comfyui/workflow-detail-io.ts": 1,
-  "src/lib/comfyui/workflow-detail-raw-inputs.ts": 1,
   "src/lib/core/repository-task-impl.ts": 3,
   "src/lib/core/repository-task.ts": 1,
   "src/lib/llm/video-task-util.ts": 1,
