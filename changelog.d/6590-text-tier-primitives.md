@@ -9,3 +9,4 @@
 - **真机读数（改前 / 改后，两主题，`design:audit:render`）**：`settings` 文字色种数 13 → 13、axe 75 → 75；`workflows` 9 → 9、axe 7 → 6（那 1 减是 `label-content-name-mismatch`，与颜色无关，不当改进）。**没有任何一屏的色种数下降** ⇒ 没有哪一档灰被吃掉（`assets` 9 → 10 正是「多出 soft 一档」）。`assets` / `queue` 两屏**不作结论**：两态都拍到了骨架。
 - **一条踩坑记进审计报告 §6.2**：第一次的改后读数出现过 `settings` 13 → 8、axe 75 → 1 的「大幅改善」，实际是改完 34 份文件触发 dev 重编译、量具拍到了骨架（截图左下角 `Compiling…`）。**这一格的读数必须同时看截图。**
 - 判据未新立：四档下限仍由 `tests/text-tier-contrast.test.ts` 守着；「提亮只会抬高对比度、不可能引入对比度违规」是可证的，axe 那一维的 0 → 0 只用来证明「没引入」。
+- **契约判据的标记跟上新档**：`tests/design-md-contract-sync.test.ts` 的 `SECTION_LABEL_MARKS` 第三枚原写 `/text-muted-foreground text-xs/`（那一族由 #1751 引入时 hint 还是旧色名）。这批把 hint 的颜色提到 `text-ink-soft`（字号仍是 `text-xs`）之后，标记在实现文件里一枚都扫不到 —— 那一族于是对着空集判绿。同批把标记与它的手抄样本一起改到新色档，并留一行注释说明「字号没变、变的只有色档」。

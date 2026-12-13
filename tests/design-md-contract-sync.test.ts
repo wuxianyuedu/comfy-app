@@ -372,7 +372,11 @@ const PANEL_MARKS = [
 const SECTION_LABEL_MARKS = [
   /mb-2 flex flex-wrap items-baseline gap-x-2/,
   /text-ink text-sm font-semibold/,
-  /text-muted-foreground text-xs/,
+  /* hint 那一档的**颜色**随 ISSUE #6590（灰字第八批）从 `text-muted-foreground` 提到
+   * `text-ink-soft`（说明段 ≥6:1，口径见 docs/DESIGN.md §Typography 推论第 4 条）；
+   * 字号仍是 `text-xs`(12px)，变的只有色档。标记不跟着改，这一族在实现文件里就会
+   * 一枚都扫不到 —— 判据对着空集绿，比红更糟。 */
+  /text-ink-soft text-xs/,
 ];
 
 /** 节点底部那枚「▶ 用此工作流生成」（全宽渐变 + 跟品牌走的投影）。收它与前面几族不同：不是两屏各抄一份，而是
@@ -1005,7 +1009,7 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
       sample:
         '<div className="mb-2 flex flex-wrap items-baseline gap-x-2">' +
         '<h4 className="text-ink text-sm font-semibold">{children}</h4>' +
-        '<span className="text-muted-foreground text-xs">{hint}</span>',
+        '<span className="text-ink-soft text-xs">{hint}</span>',
     },
     {
       /* 节点底部那枚生成按钮：画布功能版、画布视觉稿、库内卡片预览与「实际使用」
