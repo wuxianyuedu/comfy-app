@@ -1754,6 +1754,32 @@ async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要�
 `scripts/gates/brand-soft-surface-uses.cjs` 的 `MARK_FILES` 里按 `CharacterDesigner.tsx` 登记，
 代码搬走后登记必须跟着改路径，否则品牌浅底闸当场红。
 
+**清账进度（2026-12-13，拆文件第八刀：`comfyui/lifecycle-launch.ts` 894 → 四份 + 入口）**：
+
+- `lifecycle-launch-types.ts`（83 行）：三张契约（`EnsureResult` / `LaunchHost` / `EnsureCtx`）
+  与两个保活节拍常量。为什么要独立一份：它们被主文件、保活拉起、保活监督器三方同时引用，
+  留在主文件里会形成 `launch ⇄ keepalive-*` 的导入环（§12.7 只看 AST 有没有 import 边）。
+- `lifecycle-launch-cpu.ts`（97 行）：CPU 档位的两件施加（拿到 PID 就施加 / 保活路径按
+  `main.py` 反查 + 有界重试）。
+- `lifecycle-keepalive-launch.ts`（294 行）：保活模式拉起（脱离进程树 + 端口实探 + 判死）。
+- `lifecycle-keepalive-watch.ts`（121 行）：保活会话的退出监督器（globalThis 单例）。
+- `lifecycle-launch.ts`（364 行）：只剩 `runEnsureLaunch` / `waitForExistingInstanceReady` /
+  `launchBoundMode` / `probeChildReady`，公开面原样转出。
+
+挂账变化：`max-lines` 1 → 0；`no-unnecessary-condition` **5 → 0**（三处 `== null` 三态归一、
+一处跨闭包 `portConflict` 收进对象、一处外部设置文件的 `??` 留守卫 + 理由）；
+`no-underscore-dangle` 3 处随 `__comfyKeepAliveWatch_v1` 搬到 `lifecycle-keepalive-watch.ts`
+（处数不变、只改路径）。
+
+另有两处必须在落位时改完的判据：
+
+- **`ui-primitives` 的 P42**（错误文案的「动作前缀」）：整份文件只要用了 `errorText(`
+  就自动合规，而新拆出的两份里各有手拼的前缀 —— 换 `errorText(...)` 后一次消掉。
+- **`curly` / `no-inferrable-types` / `no-unnecessary-condition` 的三方拉扯**：
+  `let x = false`（字面量收窄 → 判据读成恒假）、`let x: boolean = false`
+  （撞 no-inferrable-types）、`x == null`（撞 eqeqeq）—— 收进对象属性，或把三态先归一成
+  `const deadlineMs: number | null`。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
