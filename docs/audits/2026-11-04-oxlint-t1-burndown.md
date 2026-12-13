@@ -1698,6 +1698,23 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要多一层）随代码搬到
 `compose-ffmpeg.ts`，名单改路径、总数不变。
 
+**清账进度（2026-12-12，拆文件第五刀：`CustomNodesSettings/hooks/use-custom-nodes-settings.ts` 851 → 三份 + 入口）**：
+
+- `custom-nodes-stream-guards.ts`（147 行）：两条流的**形状守卫**（`isSettingsStreamEvent` /
+  `isParseStreamEvent`）与 blob 解析（`isSettingsResp` / `parseSettingsBlob`）—— 全是纯函数。
+- `custom-nodes-stream.ts`（209 行）：两条流的**读取器**（`consumeSettingsStream` /
+  `consumeParseStream`）。parse 流那段的四层嵌套靠两件东西降下来：`abortNow()`（把「已中止 ⇒
+  关流并答 true」收成函数，顺带让类型感知判据不再把后续 `signal.aborted` 读成恒假）与
+  `applyParseEvent()`（一行事件的应用，含 done 的收尾）。
+- `custom-nodes-blocks.ts`（63 行）：`ParentBlock` 契约 + 按父目录分组与跨父合计两段纯派生。
+- `use-custom-nodes-settings.ts`（484 行）：只剩 hook 本体；`ParentBlock` 与
+  `consumeParseStream` 原样转出，`use-parse-actions` 与两份用例的导入路径不变。
+
+收益：`max-depth` 1 处、`max-lines` 1 条、`no-underscore-dangle` 2 处（`console_` / `setError_`
+改名）、`no-unnecessary-condition` **9 处**全部清掉（`manifest.nodes ?? {}` 直接读、`!signal.aborted`
+经 `aborted()` 读一次）。后者一次清 9 处是本轮单笔最大：原来那 9 处挂在这份文件上，搬进新文件就
+不再享有逐字路径豁免，于是顺带修完。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

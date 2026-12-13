@@ -346,7 +346,6 @@ export const stock = {
   "src/components/studio/workflow-library/CustomNodesSettings/NodePreviewCard.tsx": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/NodesTab.tsx": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/SettingsParts.tsx": 4,
-  "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 9,
   "src/components/studio/workflow-library/CustomNodesSettings/parsing.ts": 2,
   "src/components/studio/workflow-library/UpdateJsonModal.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryDetailView.tsx": 1,

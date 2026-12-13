@@ -20,7 +20,6 @@ export const stock = {
   "src/components/message-center/message-center-store-persistence.test.ts": 1,
   "src/components/message-center/message-center-store.ts": 2,
   "src/components/studio/WorkflowNodeJsonPopover.tsx": 10,
-  "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 2,
   "src/components/ui/slider.tsx": 1,
   "src/lib/comfy/comfy-busy-store.ts": 2,
   "src/lib/comfy/comfy-liveness-client.ts": 2,

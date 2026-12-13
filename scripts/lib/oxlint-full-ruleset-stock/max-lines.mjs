@@ -119,7 +119,6 @@ export const stock = {
   "src/components/studio/workflow-io.ts": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/NodesTab.tsx": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.test.ts": 1,
-  "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 1,
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 1,
