@@ -26,7 +26,6 @@ export const stock = {
   "scripts/ship/ship-poll.mjs": 4,
   "scripts/storybook-checks/cva-variant-source.mjs": 2,
   "src/components/studio/project-canvas/CanvasNode/hooks/use-generate.ts": 3,
-  "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-import.ts": 2,
   "src/lib/comfyui/reference-loader-chain.ts": 2,
   "src/lib/comfyui/workflow-detail-io.ts": 1,
