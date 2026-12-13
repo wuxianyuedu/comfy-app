@@ -73,6 +73,28 @@ afterAll(() => {
   rmSync(workdir, { force: true, recursive: true });
 });
 
+/**
+ * 内联 sh 对拍的跳过开关（ISSUE #6653）。
+ *
+ * 下面这两组比的是「`.cnb.yml` 里那段内联 sh」与 Node 那份**同输入同输出**。本机是 win32 时
+ * PATH 上没有 `sh` ⇒ `runInline()` 一个字节都收不到，15 条全报
+ * `expected [] to deeply equal [...(6)]` —— **红的形状与「判据写错」逐字同形**，而真相是这条
+ * 判据在这里根本跑不起来（判据没错，是它没法在 Windows 上判）。同族先例见
+ * `tests/app-port-vectors-timeout-classification.test.ts` 的 `needsPosixExec`（ISSUE #1959）。
+ *
+ * **刻意按平台判、不按「本机有没有 `sh`」探测**：装了 Git Bash 的 Windows 上 `sh` 可能存在，
+ * 一探就静默把对拍对象换成 Git Bash 的 `sh` —— 那不再是平台 runner 上真正在跑的那一份，
+ * 等于把判据换弱（#6653 的「换执行者」那条路要求先在同一台机器上证明两份逐字相同，我们没有那个证据）。
+ *
+ * 跳过面恰好等于 win32 由「跳过面本身」那一档钉住 —— 谁把它写宽（探测、或干脆全平台跳），Linux 就红。
+ */
+const NO_LOCAL_SH = process.platform === "win32";
+
+/** 需要真 `sh` 的那一条用例（与 `app-port-vectors-timeout-classification.test.ts` 的
+ *  `needsPosixExec` 同一别名约定）。**逐条挂、不整组挂**：同组里不启进程的判据（如 #6480
+ *  那条「旧形状仍认不出」）在本机照旧判得了，整组跳会把它们一起弄丢。 */
+const needsSh = it.skipIf(NO_LOCAL_SH);
+
 /** 拿一份 env 跑 `.cnb.yml` 那段内联脚本，回退码与输出行。 */
 function runInline(env: Record<string, string>): { code: number; lines: string[] } {
   /* 只给这条 stage 真正要读的那几枚（`sh` 自己也要 PATH）；`NODE_ENV` 一类的宿主
@@ -223,6 +245,37 @@ describe("日志身份读数一个字都不许丢（#6218 / #6240）", () => {
   });
 });
 
+describe("跳过面本身：只对 win32 关，Linux 必须真跑（ISSUE #6653 判据第 2 条）", () => {
+  /* 这一档**不**跳过，全平台都跑 —— 它是上面那个开关的守卫。
+   *
+   * 断言读的是**本文件的源码文本**，不是 `NO_LOCAL_SH` 的值：拿 `process.platform === "win32"`
+   * 去比 `NO_LOCAL_SH` 是同一表达式自比，恒真、拦不住任何东西（那正是「验一个自己没有输入的
+   * 空转函数」）。读源码才问得出真问题：**这枚开关的定义里有没有掺进探测** —— 有人改成
+   * 「本机没有 sh 就跳」时，装了 Git Bash 的 Windows 会真去跑 Git Bash 的 `sh`（对拍对象被换弱），
+   * Linux 上 `/bin/sh` 一旦不在场就静默全跳，两种都让「平台侧那 15 条还在守」变成空话。 */
+  it("NO_LOCAL_SH 的定义恰好是平台判据，没掺 sh 探测", () => {
+    const src = readFileSync(path.join(ROOT, "tests", "ci-ga-verdict-judge.test.ts"), "utf8");
+    const defined = /^const NO_LOCAL_SH = (?<decl>.+);$/m.exec(src);
+    expect(
+      defined,
+      "本文件里应当还能读到 NO_LOCAL_SH 那一行定义（改了名就同步改这一档）",
+    ).not.toBeNull();
+    expect(defined?.groups?.decl).toBe('process.platform === "win32"');
+  });
+  it("跳过面恰好是那 3 处站点，不掺整组暗跳", () => {
+    const src = readFileSync(path.join(ROOT, "tests", "ci-ga-verdict-judge.test.ts"), "utf8");
+    /* 3 处站点 = 13 条对拍的循环体（一处站点展开成 13 条用例）+「线上那份自报行」+ #6480 那条启进程的。
+     *
+     * 刻意**不用整组别名**把那 14 条一起暗掉：`conditional-skip-registry` 只认「语句起点的
+     * `X.skip`/`X.skipIf(g)(`」与「同文件 `const X = it.skipIf(g)` 别名 + 其 `X(` 调用点」两种形状，
+     * 而 `NO_LOCAL_SH ? describe.… : describe` 那种三元别名落在它的扫描面之外 ⇒ 这 14 条会成为
+     * **没人登记的暗跳**（正是那档要防的事）。另外同组里「旧形状仍认不出」是纯文本判据、本机
+     * 判得了，整组跳还会把它一起弄丢。 */
+    expect(src.match(/\bneedsSh\(/g) ?? []).toHaveLength(3);
+    expect(src.match(/^\s*describe\.sk\w*\(/gm) ?? []).toHaveLength(0);
+  });
+});
+
 describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执行者逐字同形）", () => {
   const CASES: Array<[string, Record<string, string>]> = [
     ["同源绿", BASE],
@@ -236,7 +289,12 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
     ["角色不对", { ...BASE, GA_ROLE: "" }],
     [
       "平台两枚都缺席（比不了）",
-      { ...BASE, GA_VERDICT: "failure", CNB_PULL_REQUEST_IID: "", CNB_PULL_REQUEST_MERGE_SHA: "" },
+      {
+        ...BASE,
+        GA_VERDICT: "failure",
+        CNB_PULL_REQUEST_IID: "",
+        CNB_PULL_REQUEST_MERGE_SHA: "",
+      },
     ],
     ["两枚 sha 都缺席", { ...BASE, GA_CALLBACK_SHA: "", CNB_COMMIT: "" }],
     ["本 build 没带 sha", { ...BASE, GA_CALLBACK_SHA: "" }],
@@ -244,7 +302,7 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
   ];
 
   for (const [name, env] of CASES) {
-    it(`${name}：退码与逐行日志都与 Node 侧一致`, () => {
+    needsSh(`${name}：退码与逐行日志都与 Node 侧一致`, () => {
       const node = judgeVerdict(env);
       const inline = runInline(env);
       expect(inline.lines).toEqual(node.lines);
@@ -263,7 +321,7 @@ describe("`.cnb.yml` 内联那份与 Node 那份同输入同输出（两份执�
    *
    * 所以这里不比对，直接判「线上那一份能被认出来」：读内联 sh 的真实输出，喂给回读格
    * 那一条正则的同一份认法（`identityFromStage`）。 */
-  it("线上那份自报行认得出身份（一行、sha 与 pr 同行）", () => {
+  needsSh("线上那份自报行认得出身份（一行、sha 与 pr 同行）", () => {
     for (const [name, env] of CASES) {
       const inline = runInline(env);
       const content = inline.lines;
@@ -323,7 +381,7 @@ describe("自报身份那一行：线上落地的那一行必须被回读格认�
    * 这一档以前判不出来，因为对拍只比「Node 那份的行 === 内联那份的行」，而两份在那个
    * 形状上**一起错**：Node 抛两行、内联落一行字面量，谁也没撞见回读格。所以这里的
    * 判据是**跨模块**的：把内联那份的真实输出喂给回读格的同一份认法。 */
-  it("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
+  needsSh("内联那份打出来的自报行，回读格认得出 pr 与 sha", () => {
     const inline = runInline(BASE);
     const read = identityFromStage({ json: { data: { content: inline.lines } } });
     expect(read).toEqual({
