@@ -113,11 +113,11 @@ export function splitLogRecords(
     if (head === "") {
       return;
     }
-    const text = lines.join("\n");
+    const joined = lines.join("\n");
     records.push({
       head,
-      text,
-      rest: lines.length > 1 ? text.slice(head.length + 1) : "",
+      text: joined,
+      rest: lines.length > 1 ? joined.slice(head.length + 1) : "",
     });
     head = "";
     lines = [];

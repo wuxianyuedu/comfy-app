@@ -52,19 +52,11 @@ import {
   seedUser,
   type TestDb,
 } from "../../../../tests/helpers/test-db";
-import { makeCtx } from "../../../../tests/helpers/trpc";
+import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(filmRouter);
 const tdb: TestDb = getTestDb();
 const caller = () => createCaller(makeCtx());
-
-/** tRPC 抛出的错误码（裸 Error 会变成 INTERNAL_SERVER_ERROR，正是要照出来的那一档）。 */
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  return promise.then(
-    () => "OK",
-    (error: { code?: string }) => error?.code ?? "UNKNOWN",
-  );
-}
 
 beforeEach(() => {
   tdb.$reset();

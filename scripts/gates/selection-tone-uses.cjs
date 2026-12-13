@@ -123,6 +123,7 @@ const TONE_ALLOW = new Set([
   "src/components/ui/button.tsx",
   "src/components/ui/confirm-dialog.tsx",
   "src/components/ui/multi-mode-select.tsx",
+  "src/components/ui/multi-select-menu.tsx",
   "src/components/ui/option-list-popover.tsx",
   "src/components/ui/select-chip.tsx",
   "src/components/ui/segment-popover.tsx",

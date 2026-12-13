@@ -81,6 +81,18 @@ afterEach(() => {
   }
 });
 
+/** 把 `unknown` 收窄成 `Error`：期望失败却没拿到 Error 形态时让用例当场红（而不是把它当 `any` 用）。
+ *
+ * 下面三个「重试耗尽 / 查不到进程 / 非占用类」用例都靠 `.then(ok, err)` 把拒绝值取出来再读
+ * `message` / `cause`；拒绝回调按 `use-unknown-in-catch-callback-variable` 收窄成 `unknown`
+ * 之后，读字段前必须有一处明确的收窄（ISSUE #6444）。 */
+function expectError(value: unknown): Error {
+  if (value instanceof Error) {
+    return value;
+  }
+  throw new Error(`期望一个 Error，实际是 ${String(value)}`);
+}
+
 describe("fetch-daily-shell 默认形态", () => {
   it("默认落点是规范 target/release，帮助文本不残留旧目录", () => {
     expect(DEFAULT_OUT).toBe(path.join("src-tauri", "target", "release", "app.exe"));
@@ -534,23 +546,25 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
       status: 0,
       stdout: '"app.exe","4242","Console","1","4096"\r\n',
     });
-    const err = await writeFileAtomic(out, Buffer.from("x"), {
-      sleep: (ms) => {
-        sleeps.push(ms);
-        return Promise.resolve();
-      },
-      platform: "win32",
-      spawnImpl: spawnStub,
-    }).then(
-      () => null,
-      (error: Error) => error,
+    const err = expectError(
+      await writeFileAtomic(out, Buffer.from("x"), {
+        sleep: (ms) => {
+          sleeps.push(ms);
+          return Promise.resolve();
+        },
+        platform: "win32",
+        spawnImpl: spawnStub,
+      }).then(
+        () => null,
+        (error: unknown) => error,
+      ),
     );
     renameSpy.mockRestore();
     expect(err).toBeInstanceOf(Error);
-    expect(err?.message).toContain("无法把下载的壳落位到");
-    expect(err?.message).toContain("检测到同名进程正在运行");
-    expect(err?.message).toContain("app.exe(PID 4242)");
-    expect(err?.message).toContain("先退出 Comfy APP");
+    expect(err.message).toContain("无法把下载的壳落位到");
+    expect(err.message).toContain("检测到同名进程正在运行");
+    expect(err.message).toContain("app.exe(PID 4242)");
+    expect(err.message).toContain("先退出 Comfy APP");
     expect(err).toHaveProperty("cause.code", "EPERM");
     expect(sleeps).toEqual(RENAME_RETRY_DELAYS_MS);
     expectNoTempLeft(dir);
@@ -567,17 +581,19 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
       status: 0,
       stdout: "INFO: No tasks are running which match the specified criteria.\r\n",
     });
-    const err = await writeFileAtomic(out, Buffer.from("x"), {
-      sleep: () => Promise.resolve(),
-      platform: "win32",
-      spawnImpl: spawnStub,
-    }).then(
-      () => null,
-      (error: Error) => error,
+    const err = expectError(
+      await writeFileAtomic(out, Buffer.from("x"), {
+        sleep: () => Promise.resolve(),
+        platform: "win32",
+        spawnImpl: spawnStub,
+      }).then(
+        () => null,
+        (error: unknown) => error,
+      ),
     );
     renameSpy.mockRestore();
-    expect(err?.message).toContain("先关闭应用");
-    expect(err?.message).toContain("杀毒软件");
+    expect(err.message).toContain("先关闭应用");
+    expect(err.message).toContain("杀毒软件");
     expectNoTempLeft(dir);
   });
 
@@ -589,18 +605,20 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
       throw renameError("EIO");
     });
     let sleeps = 0;
-    const err = await writeFileAtomic(out, Buffer.from("x"), {
-      sleep: () => {
-        sleeps += 1;
-        return Promise.resolve();
-      },
-    }).then(
-      () => null,
-      (error: Error) => error,
+    const err = expectError(
+      await writeFileAtomic(out, Buffer.from("x"), {
+        sleep: () => {
+          sleeps += 1;
+          return Promise.resolve();
+        },
+      }).then(
+        () => null,
+        (error: unknown) => error,
+      ),
     );
     renameSpy.mockRestore();
-    expect(err?.message).toContain("EIO");
-    expect(err?.message).not.toContain("先关闭应用");
+    expect(err.message).toContain("EIO");
+    expect(err.message).not.toContain("先关闭应用");
     expect(sleeps).toBe(0);
     expectNoTempLeft(dir);
   });

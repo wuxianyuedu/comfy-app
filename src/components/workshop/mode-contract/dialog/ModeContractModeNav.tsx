@@ -272,7 +272,7 @@ export function ModeContractModeNav({
                       )}
                       {useCount > 0 && (
                         <span
-                          className="text-muted-foreground text-2xs shrink-0 tabular-nums"
+                          className="text-ink-muted text-2xs shrink-0 tabular-nums"
                           data-usage={`${used?.workflows ?? 0} 条工作流 · ${used?.models ?? 0} 个模型`}
                         >
                           {useCount}

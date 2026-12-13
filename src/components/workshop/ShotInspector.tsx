@@ -117,7 +117,7 @@ export function ShotInspector({
         <span className="text-ink-bright shrink-0 text-xs font-semibold tabular-nums">
           #{formatShotIndex(shot.index)}
         </span>
-        <TruncatedText className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+        <TruncatedText className="text-ink-muted min-w-0 flex-1 truncate text-xs">
           {shot.sceneHeading}
         </TruncatedText>
         <StatusBadgePrimitive
@@ -148,7 +148,7 @@ export function ShotInspector({
             value={progress}
           />
         )}
-        <p className="text-muted-foreground text-2xs mb-1.5">
+        <p className="text-ink-muted text-2xs mb-1.5">
           {busyCount > 0 && shot.status === "running"
             ? progress > 0
               ? `生成中 ${Math.round(progress)}%`
@@ -170,7 +170,7 @@ export function ShotInspector({
           </div>
         )}
         <Textarea
-          className="field-sizing-normal border-border bg-bg text-ink placeholder:text-muted-foreground focus-visible:border-primary max-h-56 min-h-0 overflow-y-auto rounded-md px-2 py-1.5 text-xs"
+          className="field-sizing-normal border-border bg-bg text-ink placeholder:text-ink-muted focus-visible:border-primary max-h-56 min-h-0 overflow-y-auto rounded-md px-2 py-1.5 text-xs"
           onChange={(event) => {
             onPromptChange(shot.id, event.target.value);
           }}
@@ -233,7 +233,7 @@ export function ShotInspector({
             )}
           </>
         ) : (
-          <p className="text-muted-foreground text-2xs">
+          <p className="text-ink-soft text-2xs">
             远端通道不接本地参考图口；先在模型选择里切到本地工作流再传图。
           </p>
         )}
@@ -344,9 +344,7 @@ export function ShotInspector({
                 ? "重新生成"
                 : "生成此镜头"}
           </Button>
-          <span className="text-muted-foreground text-2xs">
-            先用这一镜试参数，确认后回上方批量出图。
-          </span>
+          <span className="text-ink-muted text-2xs">先用这一镜试参数，确认后回上方批量出图。</span>
           {isLocal && (
             <>
               <div aria-label="抽卡张数" className="flex items-center gap-1" role="radiogroup">
@@ -380,7 +378,7 @@ export function ShotInspector({
           )}
           {shot.status === "running" && shot.taskId !== undefined && shot.taskId !== "" && (
             <Button
-              className="text-muted-foreground hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
+              className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
               onClick={() => {
                 onCancel(shot);
               }}

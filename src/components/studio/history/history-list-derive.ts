@@ -19,6 +19,19 @@ import { dateBucket } from "./history-utils";
 import { getOrCreate } from "~/lib/collections";
 
 /**
+ * 详情弹窗头部的状态徽标（设计稿 #4710）：语义底 + 同色圆点，键是任务状态原值，
+ * 未登记的状态由调用方回落一档中性底色。
+ *
+ * 放在派生层而不是弹窗里：它是一张纯查表（§17 第①层），视图只负责挑一个键。
+ */
+export const STATUS_BADGE_CLASS: Record<string, string> = {
+  SUCCEEDED: "bg-success/10 text-success-strong",
+  FAILED: "bg-destructive/10 text-destructive",
+  RUNNING: "bg-info/10 text-info-strong",
+  CANCELLED: "bg-warning/10 text-warning-strong",
+};
+
+/**
  * 模式名称（ISSUE #4619）：任务类型码 → 工作流类型表的中文标签
  * （T2I → 文生图、I2V → 单图生视频…）。表里没有的码（历史遗留 / 新增未登记）
  * 如实回落原码，不编一个假名字。

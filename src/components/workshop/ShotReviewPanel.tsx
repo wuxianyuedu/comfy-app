@@ -82,7 +82,7 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
     <section aria-label="帧级评审" className="border-border-subtle bg-subtle rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="u-title text-sm">帧级评审</h4>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           {VERDICT_LABEL[c.review.verdict]} · 未决批注 {openAnnotationCount(c.review)}
         </span>
         <div className="ml-auto flex gap-1.5">
@@ -205,12 +205,12 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
               className="border-border flex flex-wrap items-center gap-2 border-b py-1.5 text-xs"
               key={item.id}
             >
-              <span className="text-muted-foreground">
+              <span className="text-ink-muted">
                 {anchorLabel(item.anchor)}
                 {item.anchor.dialogue !== undefined && ` · ${item.anchor.dialogue}`}
               </span>
               <span className="min-w-0 flex-1">{item.body}</span>
-              <span className="text-muted-foreground">{item.author}</span>
+              <span className="text-ink-muted">{item.author}</span>
               <Button
                 className="h-auto rounded px-2 py-0.5 text-xs"
                 onClick={() => {

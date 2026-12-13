@@ -15,11 +15,11 @@ import type { ModelTestKind } from "../model-test-config";
 export function useModelTestRestoreRun(args: {
   dropReprintPrefill: () => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
-  referenceGroup: { reset: () => void };
+  referenceGroup: { replaceAll: (urls: Array<string>) => void; reset: () => void };
   setKindState: (kind: ModelTestKind) => void;
   setModeState: (mode: string) => void;
   setSelectedModel: (model: string) => void;
-}): { restoreRun: (run: ModelTestRun) => void } {
+}): { restoreRun: (run: ModelTestRun) => void; viewRun: (run: ModelTestRun) => void } {
   const {
     dropReprintPrefill,
     patchSession,
@@ -60,5 +60,39 @@ export function useModelTestRestoreRun(args: {
     ],
   );
 
-  return { restoreRun };
+  /* 「查看该次运行」（#6576）：与「按此参数重跑」不同，它把该次运行的**结束状态**整份
+   * 摆到界面上 —— 用途 / 模式 / 模型 / 参数 / 参考图 / 产物 / 成败，且**不发起新生成**。
+   * 参考图这里刻意带回（查看语义 = 复刻当时输入，与重跑的「不静默带旧图」相反）。
+   * 落库会话键与运行记录一致，切三态后当前格即指向它，右栏产物 / 中栏表单随之显示。 */
+  const viewRun = useCallback(
+    (run: ModelTestRun) => {
+      setKindState(run.kind);
+      setSelectedModel(run.model);
+      setModeState(run.mode);
+      referenceGroup.replaceAll(run.referenceImages);
+      dropReprintPrefill();
+      patchSession(run.sessionKey, {
+        error: run.status === "succeeded" ? null : run.error,
+        generating: false,
+        notice: {
+          kind: "ok",
+          text: "已载入该次运行的参数、参考图与产物（查看，不会自动重新生成）",
+        },
+        result: run.result,
+        usage: run.usage ?? null,
+        values: run.values,
+        ...(run.chatParameters === undefined ? {} : { chatParameters: run.chatParameters }),
+      });
+    },
+    [
+      dropReprintPrefill,
+      patchSession,
+      referenceGroup,
+      setKindState,
+      setModeState,
+      setSelectedModel,
+    ],
+  );
+
+  return { restoreRun, viewRun };
 }

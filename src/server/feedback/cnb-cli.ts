@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
-import { resolveCommandInvocation } from "~/lib/process/executable-resolve";
+import { resolveCommandInvocation } from "~/lib/process/pnpm-resolve";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { FEEDBACK_REPO_SLUG } from "~/lib/feedback/feedback-contract";
 

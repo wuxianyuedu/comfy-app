@@ -21,11 +21,16 @@ import type { ExecResult } from "../scripts/ship/ship-exec.mjs";
 import {
   awaitOnDemandRelay,
   ensureOnDemandLogs,
+  findInFlightOnDemand,
   isOnDemandHit,
+  matchesOnDemandRun,
   ON_DEMAND_EVENT,
+  ON_DEMAND_LIST_PAGE_SIZE,
   onDemandTriggerArgs,
   pickOnDemandTargetSha,
+  readOnDemandRunTitle,
   resolveOnDemandTargetSha,
+  reuseReadoutLines,
   triggerOnDemandLogs,
 } from "../scripts/ship/ship-ga-logs-on-demand.mjs";
 
@@ -58,6 +63,8 @@ const PR_MERGE_SHA = "a".repeat(40);
 /** 每次调用时由 `nextComments` 决定「这一眼 CNB 上有没有评论」，模拟 relay 晚到。 */
 function fakeRun(opts: {
   attachment: string;
+  /** `get-build-logs --event api_trigger_ga_logs` 的回话（去重那一读，ISSUE #6520）。 */
+  builds?: unknown[];
   comments: () => unknown[];
   /** `get-pull` 的回话（缺省给一份带 `data.head.sha` 的详情）。 */
   pull?: unknown;
@@ -67,6 +74,11 @@ function fakeRun(opts: {
   const run = (_cmd: string, args: string[]): ExecResult => {
     const key = args.join(" ");
     calls.push(key);
+    if (key.includes("get-build-logs")) {
+      /* 缺省给一份空列表：老用例（去重那一读之前写的）里这一条命令从来没被发过，
+       * 「没有在跑的」是它们隐含的前提 —— 保持它，不悄悄改那些用例的语义。 */
+      return { error: null, stderr: "", stdout: envelope(opts.builds ?? []), status: 0 };
+    }
     if (key.includes("start-build")) {
       return (
         opts.startBuild ?? {
@@ -106,6 +118,84 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
     expect(args).toContain(`GA_LOG_PR_NUMBER=${String(PR)}`);
     expect(args).toContain("false");
     expect(args).not.toContain("--branch");
+  });
+
+  /* ISSUE #6497：run 列表上的可读性 —— 按需档过去恒是 `PR #manual · <sha>`，
+   * 一堆同形条目只有 sha，认不出「在修什么」。 */
+  it("argv 带上 run 标题那两段（GA_LOG_PR_LABEL / GA_LOG_PR_TITLE），空串不带", () => {
+    const want = "a".repeat(40);
+    const args = onDemandTriggerArgs(SLUG, PR, want, {
+      label: "PR #6513",
+      title: "fix(ci): 标题",
+    });
+    expect(args).toContain("GA_LOG_PR_LABEL=PR #6513");
+    expect(args).toContain("GA_LOG_PR_TITLE=fix(ci): 标题");
+    /* 取不到就不带（不是带一枚空值：那会让人以为派发侧填过它）。 */
+    const bare = onDemandTriggerArgs(SLUG, PR, want, { label: "", title: "" });
+    expect(bare.some((a) => a.startsWith("GA_LOG_PR_LABEL="))).toBe(false);
+    expect(bare.some((a) => a.startsWith("GA_LOG_PR_TITLE="))).toBe(false);
+  });
+
+  it("ship 侧从平台 PR 详情读 run 标题两段；标题归一成单行，取不到回空串", () => {
+    const { run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR, title: "fix(ci): 标题\n第二行" },
+    });
+    expect(readOnDemandRunTitle({ pr: PR, run, slug: SLUG })).toEqual({
+      label: `PR #${String(PR)}`,
+      title: "fix(ci): 标题 第二行",
+    });
+    /* 回读没跑起来 / 没有标题 ⇒ 两段都空串（不编标题）。 */
+    const empty = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR },
+    });
+    expect(readOnDemandRunTitle({ pr: PR, run: empty.run, slug: SLUG })).toEqual({
+      label: `PR #${String(PR)}`,
+      title: "",
+    });
+  });
+
+  it("真触发那一跳把两段带出去，dry-run 也念得出来（只读）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      pull: { head: { sha: PR_MERGE_SHA }, number: PR, title: "fix(ci): 标题" },
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    const start = calls.find((c) => c.includes("start-build")) ?? "";
+    expect(start).toContain("GA_LOG_PR_LABEL=PR #");
+    expect(start).toContain("GA_LOG_PR_TITLE=fix(ci): 标题");
+    /* ISSUE #6358：镜像仓 checkout 哪一笔也要送进去 —— 平台池那一边读的是
+     * `GA_LOG_HEAD_SHA || CNB_COMMIT || merge_sha`，缺这一枚就落到默认分支 HEAD。 */
+    expect(start).toContain(`GA_LOG_HEAD_SHA=${PR_MERGE_SHA}`);
+  });
+
+  /* ISSUE #6358：这一跳是「船侧只写、`scripts/ci/` 只读」的两半结构 —— 单独看任何一半
+   * 都是对的，合起来才可能「写了没人认」。判据：`--env` 里出现的每一枚 `GA_LOG_*` 都必须
+   * 在 `ci-ga-logs-on-demand.mjs` 里有一个 `env.<名>` 读取点。 */
+  it("契约：送出去的每一枚 GA_LOG_* 都有读取点（写 ⇄ 读不脱钩）", () => {
+    const shipSrc = readFileSync(
+      path.join(ROOT, "scripts/ship/ship-ga-logs-on-demand.mjs"),
+      "utf8",
+    );
+    const ciSrc = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
+    const sent = [...shipSrc.matchAll(/env\.push\(`(?<name>GA_LOG_[A-Z_]+)=/gu)].map(
+      (m) => m.groups?.name,
+    );
+    expect(sent.length).toBeGreaterThan(0);
+    const orphans = sent.filter((name) => !ciSrc.includes(`env.${name}`));
+    expect(orphans).toEqual([]);
   });
 
   it("契约：事件名在 .cnb.yml 里真有一条同名的顶层流水线（不是凭空造的事件）", () => {
@@ -168,9 +258,15 @@ describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
     });
     expect(r.ok).toBe(true);
     /* ISSUE #6138：计划里要念出**真会发出去**的那一枚目标 sha，所以 dry-run 允许
-     * 一次 `get-pull`（只读）。写动作一个都不许有 —— 判的是这一条。 */
+     * 一次 `get-pull`（只读）；ISSUE #6520 起再加一次去重只读（`get-build-logs`）——
+     * 计划里念出来的才是真会走的那条路（去重命中时**连计划里都没有** `start-build`）。
+     * 写动作一个都不许有 —— 判的是这一条。 */
     expect(calls.filter((c) => c.includes("start-build"))).toHaveLength(0);
-    expect(calls.every((c) => c.startsWith("pulls get-pull"))).toBe(true);
+    /* 只读那两条：`get-pull`（取目标 sha）与 `get-build-logs`（去重，ISSUE #6520）。 */
+    const unexpected = calls.filter(
+      (c) => !c.startsWith("pulls get-pull") && !c.startsWith("build get-build-logs"),
+    );
+    expect(unexpected).toEqual([]);
     expect(lines.join("\n")).toContain("--dry-run 计划");
   });
 });
@@ -489,7 +585,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     const run = (_cmd: string, args: string[]): ExecResult => {
       const key = args.join(" ");
       /* ISSUE #6189：两跳都取不到才算「带不出来」——`get-pull` 与那条 build 都空。 */
-      if (key.includes("list-builds")) {
+      if (key.includes("get-build-logs")) {
         return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
       }
       if (key.includes("get-pull")) {
@@ -529,7 +625,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     });
     const MERGE = "d".repeat(40);
     const run = (cmd: string, args: string[]): ExecResult => {
-      if (args.join(" ").includes("list-builds")) {
+      if (args.join(" ").includes("get-build-logs")) {
         calls.push(args.join(" "));
         return {
           error: null,
@@ -545,15 +641,51 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     };
     const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
     expect(got).toBe(MERGE);
-    expect(calls.some((c) => c.includes("list-builds"))).toBe(true);
+    expect(calls.some((c) => c.includes("get-build-logs"))).toBe(true);
     expect(lines.join("\n")).not.toContain("带不出来");
+  });
+
+  /* ISSUE #6499 现场：这一跳的两处形状都错了，而两处都不会自己出声。
+   *
+   *   · 命令名写的是 `list-builds` —— `cnb build --help` 的 12 条里根本没有它
+   *     （现名 `get-build-logs`），于是恒回「未知命令」；用例里那份假执行者按同一个
+   *     错名字造应答，所以单测一路绿；
+   *   · 应答信封是 `{data:{data:[…]}}`（`get-build-logs` 实测就是这个形状），
+   *     而这里按 `Array.isArray(got.json.data)` 读 —— 即使命令名改对了也照样 `null`。
+   *
+   * 两处合起来的后果不是「这一次取不到」，而是**兜底整条不存在**：`get-pull` 的
+   * `head.sha` 读出来是源分支头（同树不同 sha）时，认领就再也退不到预合并 sha，
+   * `--gh-logs pr:<号>` 恒念「没有目标 sha 那一笔」，日志一条都到不了读者手里。 */
+  it("兜底那一跳认的是 `get-build-logs` 与它套一层的信封（#6499 现场）", () => {
+    const MERGE = "f".repeat(40);
+    const calls: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      calls.push(args.join(" "));
+      if (args.includes("get-build-logs")) {
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          /* 实测形状：`data` 不是数组，列表在 `data.data` 里（`asArray()` 收的就是它）。 */
+          stdout: envelope({ data: [{ event: "pull_request", sha: MERGE }], hasMore: false }),
+        };
+      }
+      return { error: null, status: 0, stderr: "", stdout: envelope({}) };
+    };
+    const lines: string[] = [];
+    expect(resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG })).toBe(
+      MERGE,
+    );
+    /* 命令名本身也要钉住：写回 `list-builds` 时这一条当场红。 */
+    expect(calls.some((c) => c.startsWith("build get-build-logs"))).toBe(true);
+    expect(calls.some((c) => c.includes("list-builds"))).toBe(false);
   });
 
   it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
     const lines: string[] = [];
     const base = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
     const run = (cmd: string, args: string[]): ExecResult =>
-      args.join(" ").includes("list-builds")
+      args.join(" ").includes("get-build-logs")
         ? { error: null, stderr: "", stdout: envelope([]), status: 0 }
         : base.run(cmd, args);
     expect(
@@ -602,5 +734,184 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(onDemandTriggerArgs(SLUG, PR).some((a) => a.startsWith("GA_LOG_MERGE_SHA="))).toBe(
       false,
     );
+  });
+});
+
+/**
+ * ISSUE #6520：一轮里连发四条同 sha 的 `#manual` run。
+ *
+ * #6497 只修了展示面（run 标题带上 `PR #<号>` 与标题），而「一组同形 run 彼此无关」这件事
+ * 还在：派发跳从来没问过「这一轮是不是已经有人在搬」。这一组钉的是**派发那一跳**的去重判据
+ * （不是 workflow 内的 `concurrency` —— 那是硬砍，会把另一条真该跑的一起砍掉）。
+ */
+describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISSUE #6520）", () => {
+  /** 平台 `get-build-logs --event api_trigger_ga_logs` 一行（只给判据要的那三枚）。 */
+  const row = (sn: string, status: string, eventUrl: string) => ({ eventUrl, sn, status });
+
+  it("eventUrl 逐字认号：PR 号 / issue 号共用一套编号，不许按子串命中", () => {
+    expect(
+      matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}#pipeline-1`, PR, null),
+    ).toBe(true);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}?a=1`, PR, null)).toBe(true);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}0`, PR, null)).toBe(false);
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}1`, PR, null)).toBe(false);
+    /* 空地址认不出任何东西（「地址缺席」不是「命中本 PR」）。 */
+    expect(matchesOnDemandRun("", PR, null)).toBe(false);
+    /* 给了目标 sha 就要它在地址里；地址里没有 sha 时**不因此否掉**（老形态 entry）。 */
+    const want = PR_MERGE_SHA;
+    expect(
+      matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}?merge_sha=${want}`, PR, want),
+    ).toBe(true);
+    /* 「地址里没有 sha」那一支**不因此否掉**：平台的 entry 不一定带 `merge_sha`，
+     * 否掉的话正在跑的那一条永远认不出来。与「地址里带着**别的** sha」（下面那条）
+     * 是两件事 —— 后者才是明确的「不是这一笔」。 */
+    expect(matchesOnDemandRun(`https://cnb.cool/x/-/pulls/${String(PR)}`, PR, want)).toBe(true);
+    expect(
+      matchesOnDemandRun(
+        `https://cnb.cool/x/-/pulls/${String(PR)}?merge_sha=${"b".repeat(40)}`,
+        PR,
+        want,
+      ),
+    ).toBe(false);
+  });
+
+  it("有没落终态的同类跑 ⇒ 复用，不再 start-build（并念出凭什么复用）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [
+        row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`),
+        row("cnb-done-1", "success", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`),
+      ],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.reused).toBe(true);
+    expect(r.sn).toBe("cnb-live-1");
+    /* **一次写动作都没发** —— 这是本单的正题。 */
+    expect(calls.some((c) => c.includes("start-build"))).toBe(false);
+    const text = lines.join("\n");
+    expect(text).toContain("按需派发去重");
+    expect(text).toContain("cnb-live-1");
+    expect(text).toContain("不另起一条");
+    /* 已落终态的那一条不算「有人在搬」（否则一次搬运完就再也派不出去了）。 */
+    expect(text).not.toContain("cnb-done-1");
+  });
+
+  it("在跑的是**别的 PR** ⇒ 照旧派发（去重只认本 PR 本 sha）", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [row("cnb-other-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR + 1)}`)],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.reused).toBe(false);
+    expect(r.sn).toBe("cnb-test-1k79abc");
+    expect(calls.some((c) => c.includes("start-build"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("按需派发去重");
+  });
+
+  it("读不到构建列表 ⇒ 照旧派发，并明说「读不到 ≠ 没有在跑的」", () => {
+    const lines: string[] = [];
+    const run = (_cmd: string, args: string[]): ExecResult => {
+      const key = args.join(" ");
+      if (key.includes("get-build-logs")) {
+        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
+      }
+      if (key.includes("start-build")) {
+        return { error: null, stderr: "", stdout: envelope({ sn: "cnb-test-1k79abc" }), status: 0 };
+      }
+      return {
+        error: null,
+        stderr: "",
+        stdout: envelope({ head: { sha: PR_MERGE_SHA }, number: PR }),
+        status: 0,
+      };
+    };
+    const r = triggerOnDemandLogs({
+      dryRun: false,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.reused).toBe(false);
+    expect(r.sn).toBe("cnb-test-1k79abc");
+    expect(lines.join("\n")).toContain("读不到 ≠ 没有在跑的");
+  });
+
+  it("findInFlightOnDemand：只有「没落终态 + 本 PR」同时成立才算复用", () => {
+    const ok = (builds: unknown[]) => {
+      const { run } = fakeRun({ attachment: "", builds, comments: () => [] });
+      return findInFlightOnDemand({
+        log: () => undefined,
+        pr: PR,
+        run,
+        slug: SLUG,
+        targetSha: null,
+      });
+    };
+    expect(ok([])).toEqual({ reuse: false, sn: null, status: "" });
+    expect(
+      ok([row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]),
+    ).toEqual({ reuse: true, sn: "cnb-live-1", status: "pending" });
+    /* 终态词表里的都不算「有人在搬」。 */
+    for (const status of ["success", "error", "cancel", "skipped"]) {
+      expect(
+        ok([row("cnb-x-1", status, `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]).reuse,
+      ).toBe(false);
+    }
+    /* `status` 是空 ⇒ 判不出它还在不在跑，按「不确定」处理（不拿它当「有人在搬」拦下一次派发）。 */
+    expect(ok([row("cnb-x-1", "", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)]).reuse).toBe(
+      false,
+    );
+    /* 翻不满也就是翻不满：有界扫，行数就是这一读的面。 */
+    expect(ON_DEMAND_LIST_PAGE_SIZE).toBeGreaterThan(0);
+  });
+
+  it("复用那一段必念出「凭什么复用」与「要重发怎么走」（静默复用与静默重复一样坏）", () => {
+    const lines = reuseReadoutLines({
+      pr: PR,
+      sn: null,
+      status: "pending",
+      targetSha: PR_MERGE_SHA,
+    });
+    expect(lines.join("\n")).toContain("(平台没给 sn)");
+    expect(lines.join("\n")).toContain("本跳一次写动作都没发");
+    expect(lines.join("\n")).toContain("--gh-logs sha:");
+  });
+
+  it("dry-run 也走同一条判据：去重命中的计划里不许出现 start-build", () => {
+    const lines: string[] = [];
+    const { calls, run } = fakeRun({
+      attachment: "",
+      comments: () => [],
+      builds: [row("cnb-live-1", "pending", `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`)],
+    });
+    const r = triggerOnDemandLogs({
+      dryRun: true,
+      log: (l) => lines.push(l),
+      pr: PR,
+      run,
+      slug: SLUG,
+    });
+    expect(r.reused).toBe(true);
+    expect(lines.join("\n")).not.toContain("--dry-run 计划：cnb build start-build");
+    expect(calls.some((c) => c.includes("start-build"))).toBe(false);
   });
 });

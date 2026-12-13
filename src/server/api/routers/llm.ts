@@ -35,6 +35,7 @@ import {
 } from "~/lib/core/repository";
 import type { LlmProvider, RemoteModel } from "~/server/db/schema";
 import { isCustomContractInputId, isModeContractInputId } from "~/lib/workshop/model-mode-contract";
+import { isSeedMode } from "~/lib/workflow/seed-mode";
 import { parseRemoteModeAdapters, WORKSHOP_INPUT_TYPES } from "~/lib/workshop/remote-model-adapter";
 import { KeyedAsyncMutex } from "~/lib/async-mutex";
 import {
@@ -253,6 +254,12 @@ const modeContractsInputSchema = z.object({
       /* 该模式的必备口（缺了它这条流在工坊里驱动不起来）。缺省 =
        * 没配过 → 由 requiredInputsFor 回落内置默认（提示词）。 */
       required: z.array(z.string().refine(isModeContractInputId)).optional(),
+      /* seed 口的「控件后行为」四态（ISSUE #6514）：合法值之一才收。没有 seed 口时
+       * 带上它由归一化侧（`parseModeContracts`）丢弃，入参这里只把词表卡死。 */
+      seedMode: z
+        .string()
+        .refine(isSeedMode, { message: "seedMode 必须是 fixed|increment|decrement|random 之一" })
+        .optional(),
       /* 作者自定义的口：名字由作者填，类型是「简单类型」之一（决定工坊
        *  控件形态与它接受哪一族端口）。归一化（丢弃无定义的口）在
        *  `parseModeContracts` 里再做一次。 */

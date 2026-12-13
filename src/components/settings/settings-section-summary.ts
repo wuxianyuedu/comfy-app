@@ -17,7 +17,7 @@ export const TREE_GROUPS: Array<{
   { label: "后端", sections: ["comfyui"] },
   { label: "数据", sections: ["database", "backup", "dataLocation", "sizePresets"] },
   { label: "应用", sections: ["appearance", "sidebar", "appUpdate", "exit"] },
-  { label: "诊断", sections: ["logs"] },
+  { label: "诊断", sections: ["logs", "objectInfoCache"] },
 ];
 
 /**
@@ -41,6 +41,7 @@ const SECTION_SUMMARY: Record<Section, string> = {
   appUpdate: "检测并安装应用新版本",
   exit: "退出应用时后台服务是保活还是连带关闭",
   logs: "日志面板里显示哪几类来源",
+  objectInfoCache: "COMBO 候选的三层缓存、版本与来源，排查候选缺失",
 };
 
 /** 取一个分区的说明。查不到时给通用兜底（新增分区忘了补文案不该让标题行空着）。 */

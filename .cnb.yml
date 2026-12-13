@@ -924,6 +924,10 @@
   #   ② `scripts/gates/.gate-executor-ledger.json` 里 `check-dead-exports.cjs` 的
   #      「(无旗标)」那一形，认的就是这一行命令的形状 —— 删掉它，台账会报「这一形
   #      没人跑」，而真正的原因是**证明形状的那份原文被删了**。
+  #      ⚠️ 但那两行是 `# … script:` 开头的注释行，`isCallLine()` 只排除 `#`/`//`/`*`
+  #      **开头**的行 —— 这两行不在其中（`#` 之后是 `script:`）。所以它们**不是**执行者，
+  #      台账里 `check-dead-exports.cjs` / `check-reformat-only.cjs` 的无旗标那一形
+  #      写的执行者也不是 `.cnb.yml`（GA 那一侧剥旗标发生在 `heavyGateArgv()` 里）。
   # - name: 格式化提交分离
   #   script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/gates/check-reformat-only.cjs
   # - name: 零消费导出
@@ -1165,10 +1169,49 @@
   # 判决站在激进那一边。现在这一档降回 `2`（没判过、fail-closed 拦合）并一眼收工：
   # 「读不出来」不是「它是本跑的」，再等一眼也还是同一个空表。本跑 sha 也缺席、
   # 或归属链这一眼压根没问 ⇒ 仍按从前的「照旧入账」，证据不全不作恶。
+  #
+  # **本格依赖构建历史读数（ISSUE #6461）**：开跑前取证与归属链三环都经
+  # `makeRunner()` 在 PATH 上找 `cnb`，而**装它的那一句只写在 `.cnb/ci-image/Dockerfile`**
+  # （平台池那几条流水线吃它）。现场（PR #6460 · `cnb-qi7-1k9fhn8aj` · 本格 success 1m10s）
+  # 那一形是 `ENOENT`：取证恒念「构建列表取不到」、归属链恒念「归户证据缺席」——
+  # 与「平台没答 / 读权被拒」在旧读数上长得一模一样，读者会去查令牌、查端点、查读权，
+  # 三条都不是病因。现在两种缺席在脚本里分得开（`executorAbsent()` / `ABSENT_MARK`），
+  # 日志会直接念「这一格没有 `cnb` CLI」并给出下一动作。判据没松：拿不到证据仍是 `2`。
+  #
+  # **终态不再走满预算（ISSUE #6477）**：本笔一旦**已报出终态**（`error` / `failure` /
+  # `success`），等下去的唯一指望就是「归属读数下一眼答出来」—— 而执行者缺席（`ENOENT`）
+  # 与读权被拒（403）都是**结构性**的，那一份到不了。现场（PR #6466 · `cnb-tvv-1k9fpk6im`）
+  # 那一笔从第一眼起就是 `state=error`，却被当成「未终态」读了 70m 才收工。
+  # 现在这一档一眼收工，退码照旧 `2`（fail-closed 拦合），话术念清成因与下一动作
+  # （派发侧送 `GA_CALLBACK_SHA` / 把 `cnb` 装上）。`pending` 那一档**一字未改**：
+  # 它还有得等，不拿「读不出来」替 GA 抢答。
+  #
+  # **终态读数不许被念成「还没判完」（ISSUE #6477 线上复核那一跑）**：现场
+  # （`cnb-3jn-1k9fuqqso` · 本格 · 2m27s）终局那一行念的是 `state=error ⇒ 还没判完
+  # （已等 2m / 预算 70m）` —— `error` 明明是终态。而成因比话术更实在：上一版那两条
+  # 收工口（`unverifiedUnreachable` / `unrecognizedTerminal`）都要求「归属表全空」，
+  # 现场那张表**非空**（环 1 / 环 3 先认出了一笔）⇒ 一条判据都没接上，预算照旧走满。
+  # 现在读数自带 `terminal`、收工口换成 `terminalUnreachable`（终态 + 执行者缺席 /
+  # 403，**不要求归属表全空**），`pending` 那档一字未改；取证侧也把 403 与「平台没答」
+  # 分开念了。判据与退码一个字没松：拿不到证据仍是 `2`。
+  #
+  # **「认出了归属、只是记录里没有 sha」另算一档（ISSUE #6472）**：现场（PR #6466 ·
+  # `cnb-9kj-1k9fvtout5`）`get-build-logs --sn` 回了一条记录、`title` 里自报 `(#6466)`
+  # ——归属已经认下，而那条记录**没有 sha 字段**。上一版把它算进「认不出归属」，
+  # 于是一笔本跑的 `state=error` 终态被直接判红（sha 一个都没读到）。现在这一档念
+  # 「认得出、缺 sha」并退 `2`（认不出不是判据，缺证据也不是红），下一动作是补那条
+  # 记录上的 sha（派发侧 `GA_CALLBACK_SHA`），不是补读权。
   - name: GA 回调结论回读
     # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
     # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
     # no-platform-ci-config 的质量门禁段钉住）。
+    #
+    # ⚠️ **这段注释里别裸写别的门禁脚本的命令行**（ISSUE #6499 现场）：判据
+    # `scripts/gates/check-gate-executors.cjs` 有**两套**判据，「有没有执行者」按子串比
+    # （`hasExecutor()`）、入口台账那一层按**调用行**比（`isCallLine()`，只排除 `#` / `//` /
+    # `*` 开头的行）。散文里那串命令是 `node scripts/…` 开头的裸行时，前者认得出、后者认不出
+    # —— 于是它既不算「这一形有人跑」、又会让读账的人以为这里是一处执行者。两种口径都对，
+    # 所以这里补的不是判据，而是「别把两种读数混成一句」。
     # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
     # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
     script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
@@ -1731,7 +1774,9 @@ master:
   # 与五个固定档刻意**不**共用 `--preset` 注册表：那五个是「跑哪套判据」，这一口
   # 是「把某条已跑完的 run 的日志搬过来」，两件事的前提与去重面都不同。
   # `GA_LOG_PR_NUMBER` 由触发者（`start-build --env`）注入；`GA_LOG_RUN_ID` 可选，
-  # 点名另一条已跑完的绿 run 时连判据都不必重跑。
+  # 点名另一条已跑完的绿 run 时连判据都不必重跑。`GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE`
+  # 同样随 `--env` 进来（ISSUE #6497）：它们只喂 GA 的 `run-name`，让 run 列表上那一行
+  # 念得出「在修什么」，而不是几十条 `PR #manual · <sha>`；缺席即退回只念 sha。
   api_trigger_ga_logs:
     - <<: *ga_dispatch
       name: GA 日志按需搬运（API 触发）
@@ -1788,7 +1833,9 @@ master:
   #
   # 三态（fail-closed）：同源（下段）且 `GA_VERDICT` 是绿词（success/neutral/skipped）
   # ⇒ exit 0；同源、结论是红词或缺席 ⇒ exit 1；`GA_ROLE` 不是 callback、或**回调
-  # 不同源** ⇒ exit 2（没判过 ≠ 判过）。
+  # 不同源** ⇒ exit 2（没判过 ≠ 判过）。被后来的一跑**取代 / 取消**（`unknown` /
+  # `cancelled`，ISSUE #6546）同样 exit 2 —— 用例可能一条断言都没红，折成 1 会让
+  # 「没跑完」与「判据红」在 CNB 侧长得一样。
   #
   # **同源校验（ISSUE #6369 / #6365 现场）**：这一格的读数只对**本跑**有意义。
   # `sha_check=mismatch`（`GA_CALLBACK_SHA` ≠ `CNB_COMMIT`）或 `pr_check=mismatch`
@@ -1883,6 +1930,24 @@ master:
             echo "[ga-verdict] callback cnb_commit=$cnb_sha (short=$cnb_short) sha_check=$match"
             echo "[ga-verdict] callback merge_sha=$merge_sha (short=$merge_short) pr=$pr target_pr=$pr target_check=$target"
             echo "[ga-verdict] callback cnb_pr=$cnb_pr pr_check=$pr_match"
+            # 回调自报的身份（ISSUE #6452）：这一行是回读格在「没有构建历史读权」
+            # 时唯一拿得到的归属证据。三环归属都要 `repo-cnb-history:r`，而 PR 档令牌
+            # 拿不到（#3491）、那枚读权在 PR 事件上也没有开关可改（#3446）—— 但**本
+            # build 自己的日志**走的是 `repo-cnb-trigger:r`（派发那一跳用的那枚）。
+            # 平台不许我们写 status 的 `description`（实测回读到的仍是本 build 自己的
+            # 终态摘要 `success [4.7s]`），所以身份只能从日志这一侧念出来。
+            # ⚠️ 自报行**一行一条、`sha=` 在前**（ISSUE #6480 现场）：`echo` 内建不解释
+            # `\n`，旧写法原样打出一行字面量（`[ga-verdict] <short>\npr=<号> sha=<sha>`），
+            # 而回读格那条正则要 `sha=<40位>` 与 `pr=` 在**同一行**且 `sha=` 在前 ⇒
+            # 自报身份恒认不出，PR 档（三环归属 403）下这一格恒退 2。
+            echo "[ga-verdict] callback self sha=$sha pr=$pr"
+            # `merge-env-absent` 的处置（ISSUE #6548）：只念状态名会停在「比不了」——
+            # 这一档是平台形态（`api_trigger*` 不注入 CNB_PULL_REQUEST_*），而本 build
+            # 的绑定 sha 就是派发时写进去的预合并 sha，本身就是权威归属键。
+            # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的同名分支逐行同形。
+            if [ "$target" = "merge-env-absent" ]; then
+              echo "[ga-verdict] target disposition: merge-env-absent -> bound sha is authoritative, readout enumerates callbacks by GA_CALLBACK_SHA (no action here)"
+            fi
             if [ "$role" != "callback" ]; then
               echo "[ga-verdict] role is not callback, inconclusive (not a pass)"
               exit 2
@@ -1906,6 +1971,12 @@ master:
               success | neutral | skipped)
                 echo "[ga-verdict] callback conclusion=$v sha=$short -> success"
                 exit 0
+                ;;
+              # 被后来的一跑取代 / 取消（ISSUE #6546）：折 2（没判过），不冒充判据红。
+              # 与 `scripts/ci/ci-ga-verdict-judge.mjs` 的 `unknown | cancelled` 分支同形。
+              unknown | cancelled)
+                echo "[ga-verdict] callback conclusion=$v sha=$short -> inconclusive (superseded/cancelled, not a red assertion)"
+                exit 2
                 ;;
               *)
                 echo "[ga-verdict] callback conclusion=$v sha=$short -> failure"

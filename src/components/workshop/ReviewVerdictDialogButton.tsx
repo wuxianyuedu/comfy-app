@@ -4,7 +4,7 @@
 // 按钮 + 弹窗 + 判定展示 + 在途/出错/空判定占位，打开即评审一次。判定与动作由
 // 调用方注入（带维度评分的场景展示分数条与轮次曲线；提供 `revise` 多一个「按意见
 // 改写」）。共享内核不放任何一侧的业务写回（各壳的 hook 装配，§18.4 同口径）。
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ClipboardCheck } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -127,6 +127,12 @@ export function ReviewVerdictDialogButton({
 }: ReviewVerdictDialogButtonProps) {
   const [open, setOpen] = useState(false);
   const { verdict, history, busy, error } = controller;
+  /* `controller` 由各壳的 hook 装配（逐渲染新对象）⇒ 只把 `review` 收进最新值 ref：
+   * 触发点仍是「打开」（ISSUE #6444，原先靠 `oxlint-disable`）。 */
+  const reviewFnRef = useRef(controller.review);
+  useEffect(() => {
+    reviewFnRef.current = controller.review;
+  });
   const mean = verdict ? reviewScoreMean(verdict) : null;
 
   /* 打开即评审一次 —— 评审对象可能刚被改过（人手改 / AI 改写），旧判定不作数。 */
@@ -134,8 +140,7 @@ export function ReviewVerdictDialogButton({
     if (!open) {
       return;
     }
-    void controller.review();
-    // oxlint-disable-next-line react/exhaustive-deps
+    void reviewFnRef.current();
   }, [open]);
 
   return (

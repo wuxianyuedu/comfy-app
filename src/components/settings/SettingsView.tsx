@@ -179,7 +179,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
       <div className="w-full max-w-xl text-center">
         <p className="text-danger-strong">加载设置失败，请刷新重试</p>
         <Hint label={errorText}>
-          <p className="text-muted-foreground mt-2 truncate text-xs">{errorText}</p>
+          <p className="text-ink-soft mt-2 truncate text-xs">{errorText}</p>
         </Hint>
         {/* 老库升级最常见的降级原因（ISSUE #6156）：刷新不会让落后的库结构过去，
             必须先完成一次同步。给出下一步，别让「请刷新重试」变成死循环。 */}
@@ -194,7 +194,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
         <Disclosure
           className={cn(
             buttonVariants({ variant: "outline" }),
-            "text-muted-foreground h-auto w-auto gap-1 rounded-lg px-3 py-2 text-xs",
+            "text-ink-muted h-auto w-auto gap-1 rounded-lg px-3 py-2 text-xs",
           )}
           leading={
             <Button className="h-auto rounded-lg px-4 py-2 text-sm" onClick={onRetry}>
@@ -209,7 +209,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
           trailing={
             <Hint label={copyFailed ? copyFailureText("下方展开区") : "复制这段错误文案"}>
               <Button
-                className="text-muted-foreground h-auto items-center gap-1 rounded-lg px-3 py-2 text-xs"
+                className="text-ink-muted h-auto items-center gap-1 rounded-lg px-3 py-2 text-xs"
                 onClick={copyErrorText}
                 variant="outline"
               >
@@ -232,7 +232,7 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
             {errorText}
           </pre>
         </Disclosure>
-        <div className="text-muted-foreground mt-4 flex flex-col gap-1 text-xs">
+        <div className="text-ink-muted mt-4 flex flex-col gap-1 text-xs">
           <p>
             本次失败已写入日志面板（按
             <kbd className="border-border rounded border px-1 font-mono">Ctrl+Shift+L</kbd>

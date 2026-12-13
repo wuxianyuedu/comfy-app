@@ -4,6 +4,7 @@
  * 贴底、缺「用户是否接管滚动」判据）。该页是编译期内嵌的独立页面（源 `public/splash.html`），不在 `src/**` 硬闸扫描面、也无用例跑其脚本；
  * 本组把内联 `<script>` 交给 jsdom 真跑（不直接 import `jsdom`：无类型声明）：贴底照旧跟滚、上翻后一像素不动、暂停须有「回到最新」出口、32px 内不掉跟随。
  */
+import { evaluatePageScript } from "./helpers/page-script";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,16 +17,6 @@ const ROOT = process.cwd();
 const PAGE_REL = "src-tauri/splash-assets/index.html";
 
 const PAGE_HTML = fs.readFileSync(path.join(ROOT, PAGE_REL), "utf8");
-
-/** 从页面里取出内联 `<script>` 的正文（页面只有这一段）。 */
-function pageScript(html: string): string {
-  const match = /<script>(?<body>[\s\S]*?)<\/script>/i.exec(html);
-  const body = match?.groups?.body ?? "";
-  if (body === "") {
-    throw new Error(`${PAGE_REL} 里找不到内联 <script>`);
-  }
-  return body;
-}
 
 /** 量得到的滚动几何（jsdom 不做布局，两个高度都得自己给）。 */
 const SCROLL_HEIGHT = 2000;
@@ -71,7 +62,7 @@ function bootSplash(): {
 
   /* eval 的返回是 any → 先落 unknown，再走形状守卫收窄（B5 清账）。
      守卫不过说明内联脚本被改得交不出 renderLog —— 这本身就是该红的漂移。 */
-  const evaluated: unknown = window.eval(`${pageScript(PAGE_HTML)}\n;({ renderLog })`);
+  const evaluated = evaluatePageScript(PAGE_HTML, "{ renderLog }");
   if (!isSplashInternals(evaluated)) {
     throw new Error("启动页脚本没有交出可调用的 renderLog —— 内联脚本被改了？");
   }

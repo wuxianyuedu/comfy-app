@@ -90,7 +90,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const dismiss = useCallback((id: string) => {
-    setItems((prev) => prev.filter((prev) => prev.id !== id));
+    setItems((prev) => prev.filter((item) => item.id !== id));
     const tm = timers.current.get(id);
     if (tm) {
       clearTimeout(tm);
@@ -132,7 +132,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback(
     (id: string, patch: Partial<Omit<ToastItem, "id">>) => {
-      setItems((prev) => prev.map((prev) => (prev.id === id ? { ...prev, ...patch } : prev)));
+      setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
       if (patch.duration !== undefined) {
         schedule(id, patch.duration);
       }

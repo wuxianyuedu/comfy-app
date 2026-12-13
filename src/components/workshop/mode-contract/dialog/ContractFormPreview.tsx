@@ -69,7 +69,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-muted-foreground text-xs">当前契约没有可预览的输入口。</p>
+        <p className="text-ink-soft text-xs">当前契约没有可预览的输入口。</p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {visible.map((entry) => (
@@ -84,7 +84,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
                     <span className="text-danger-strong text-2xs ml-1">必填</span>
                   )}
                 </span>
-                <span className="text-muted-foreground/60 text-2xs font-mono">{entry.id}</span>
+                <span className="text-ink-muted/60 text-2xs font-mono">{entry.id}</span>
                 {remoteMissing(entry.id) && (
                   <span className="text-warning-strong text-2xs">仅本地工作流可用</span>
                 )}
@@ -125,7 +125,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
               {entry.control === "number" &&
                 entry.config?.min !== undefined &&
                 entry.config?.max !== undefined && (
-                  <p className="text-muted-foreground text-2xs">
+                  <p className="text-ink-soft text-2xs">
                     范围 {entry.config.min}–{entry.config.max}
                   </p>
                 )}

@@ -95,7 +95,7 @@ export function ModelCascadeSelect({
         </div>
       )}
       {candidates.length === 0 && !catalog.loading ? (
-        <p className="text-muted-foreground bg-subtle rounded-lg px-3 py-2 text-xs leading-relaxed">
+        <p className="text-ink-muted bg-subtle rounded-lg px-3 py-2 text-xs leading-relaxed">
           {kind === "chat"
             ? emptyHint === "short"
               ? "还没有可用的文本模型 —— 先在「设置 → 远程模型」或「测试模型」页启用一个。"

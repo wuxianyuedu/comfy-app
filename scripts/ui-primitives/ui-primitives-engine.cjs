@@ -237,10 +237,10 @@ function countNonContainment(text) {
 /** 名字字符集：JSX 标签名与属性名的可接受字符（含 `-` `.` `$` `:`）。 */
 const JSX_NAME_CHAR = /[A-Za-z0-9_$:.-]/;
 
-/** 从 `i`（引号起点）跳到字符串结束后的下标；处理转义与模板串 `${…}` 插值。 */
-function skipJsxString(src, i) {
-  const q = src[i];
-  i++;
+/** 从 `start`（引号起点）跳到字符串结束后的下标；处理转义与模板串 `${…}` 插值。 */
+function skipJsxString(src, start) {
+  const q = src[start];
+  let i = start + 1;
   while (i < src.length) {
     const ch = src[i];
     if (ch === "\\") {
@@ -314,7 +314,8 @@ function readJsxAttrsPastTag(src, from) {
  *  与 scanJsxAttrs 的区别：本函数**只**吃一层 `{…}`、不把 `>` 当终点 ——
  *  属性值 `onClick={() => a > b}` 里那个 `>` 属于表达式内部，标签的收尾
  *  `>` 在其后。内部字符串照样跳（`title={"a}b"}` 里的 `}` 不参与配对）。 */
-function skipJsxBraceExpr(src, i) {
+function skipJsxBraceExpr(src, start) {
+  let i = start;
   let depth = 0;
   while (i < src.length) {
     const c = src[i];

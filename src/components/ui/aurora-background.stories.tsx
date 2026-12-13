@@ -51,10 +51,15 @@ export const DoesNotBlockInteraction: Story = {
       <div className="relative flex h-full flex-col items-center justify-center gap-3">
         <p className="text-ink text-sm">下面这排按钮能点，说明装饰层没吃掉指针事件</p>
         <div className="flex gap-2">
-          <button className="bg-primary text-primary-foreground rounded-md px-3 py-1 text-sm">
+          <button
+            className="bg-primary text-primary-foreground rounded-md px-3 py-1 text-sm"
+            type="button"
+          >
             按钮 A
           </button>
-          <button className="rounded-md border px-3 py-1 text-sm">按钮 B</button>
+          <button className="rounded-md border px-3 py-1 text-sm" type="button">
+            按钮 B
+          </button>
         </div>
       </div>
     </div>

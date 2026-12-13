@@ -853,10 +853,12 @@ export async function main(rawArgv, env = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   main()
     .then((code) => process.exit(code))
-    .catch((error) => {
-      console.error(
-        `[daily-attendance] 未校验 ? ${error instanceof Error ? error.message : String(error)}`,
-      );
-      process.exit(CODE.NO_VERDICT);
-    });
+    .catch(
+      /** @param {unknown} error */ (error) => {
+        console.error(
+          `[daily-attendance] 未校验 ? ${error instanceof Error ? error.message : String(error)}`,
+        );
+        process.exit(CODE.NO_VERDICT);
+      },
+    );
 }

@@ -77,7 +77,7 @@ export function useItemErrors(keys?: ReadonlyArray<string>): ItemErrors {
       }
       const next = { ...prev };
       if (detail === null) {
-        delete next[bucket];
+        Reflect.deleteProperty(next, bucket);
       } else {
         next[bucket] = detail;
       }

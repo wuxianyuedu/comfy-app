@@ -8,6 +8,7 @@
  * 仍把阶段（进行中转圈 / 完成 ✓）、消息与计时画对。页面交给 jsdom 真跑，读的
  * 是**内嵌进壳的那一份**（与 splash-log-scroll-follow 同一装载方式）。
  */
+import { evaluatePageScript, pageScript } from "./helpers/page-script";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,16 +18,6 @@ import { isRecord } from "~/lib/is-record";
 const ROOT = process.cwd();
 const PAGE_REL = "src-tauri/splash-assets/index.html";
 const PAGE_HTML = fs.readFileSync(path.join(ROOT, PAGE_REL), "utf8");
-
-/** 从页面里取出内联 `<script>` 的正文（页面只有这一段）。 */
-function pageScript(html: string): string {
-  const match = /<script>(?<body>[\s\S]*?)<\/script>/i.exec(html);
-  const body = match?.groups?.body ?? "";
-  if (body === "") {
-    throw new Error(`${PAGE_REL} 里找不到内联 <script>`);
-  }
-  return body;
-}
 
 type SplashDisplay = {
   /** 与页面实现同形：进度、阶段、消息、错误、已用秒数。rest 元组避开 max-params 判据。 */
@@ -50,7 +41,7 @@ function bootSplash(): SplashDisplay {
     /* 故意清空：只为吞掉页面的噪声 warn（与 splash-log-scroll-follow 同一口径）。 */
   };
   window.fetch = () => Promise.reject(new Error("网络在用例里不可用"));
-  const evaluated: unknown = window.eval(`${pageScript(PAGE_HTML)}\n;({ updateUI })`);
+  const evaluated = evaluatePageScript(PAGE_HTML, "{ updateUI }");
   if (!isSplashDisplay(evaluated)) {
     throw new Error("启动页脚本没有交出 updateUI —— 内联脚本被改了？");
   }

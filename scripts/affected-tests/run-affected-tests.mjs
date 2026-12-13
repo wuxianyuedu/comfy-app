@@ -239,15 +239,11 @@ import { resolveCiWorkers } from "../ci/ci-load.mjs";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-/**
- * 一次 spawn 的命令行长预算（字符）。
- *
- * `CreateProcess` 的整条命令行上限是 32767，这里取 **24000**：留给 node 自身、
- * vitest 入口、`run --maxWorkers=4` 这些固定段的余量，也避免将来有人在
- * 外面再套一层 shell 时直接顶穿。数字本身不是判据，**「不丢用例」**才是 ——
- * `tests/hook-affected-launch.test.ts` 判的是分块后并集等于输入且每块不超预算。
- */
-export const SAFE_ARGV_BUDGET = 24_000;
+/* 命令行长预算的唯一出处搬到 `affected-argv-budget.mjs`（spawn 也要用它，留在本文件会成环）。
+ * 这里**原样转出**：既有调用方与用例的导入路径不变。 */
+import { SAFE_ARGV_BUDGET } from "./affected-argv-budget.mjs";
+
+export { SAFE_ARGV_BUDGET };
 
 async function main(argv) {
   /* 旗标面与载体判决住 `affected-launch-carrier-flags.mjs`（ISSUE #2869）。 */

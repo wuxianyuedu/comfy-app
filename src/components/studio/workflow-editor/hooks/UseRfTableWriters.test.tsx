@@ -62,9 +62,10 @@ async function flushQueue(): Promise<void> {
   });
 }
 
-/** 观测棚：hook 跑在真 Provider 里，测试侧经 sink 拿写入口与 store 读数。
- *  可变字段用 useEffect 发布（不在渲染期写对象），与既有 RF 用例同款。 */
-function Probe({ sink }: { sink: { current: Harness | null } }) {
+/** 观测棚：hook 跑在真 Provider 里，测试侧经 `onReady` 拿写入口与 store 读数。
+ *  发布走回调而不是让 Probe 去写父级的 `sink.current`：后者是**改别人的 props**
+ *  （`react/immutability`，ISSUE #6444），而且「谁拥有这个槽」本来就在父级。 */
+function Probe({ onReady }: { onReady: (harness: Harness) => void }) {
   const rf = useReactFlow();
   const { rfSetNodes } = useRfTableWriters(rf);
   const store = useStoreApi();
@@ -91,8 +92,8 @@ function Probe({ sink }: { sink: { current: Harness | null } }) {
   );
   const nodeIds = useCallback(() => store.getState().nodes.map((node) => node.id), [store]);
   useEffect(() => {
-    sink.current = { drill, mapNodes, nodeIds };
-  }, [drill, mapNodes, nodeIds, sink]);
+    onReady({ drill, mapNodes, nodeIds });
+  }, [drill, mapNodes, nodeIds, onReady]);
   return null;
 }
 
@@ -102,7 +103,11 @@ function renderProbe(): Harness {
     <ReactFlowProvider>
       {/* 真画布负责把 hasDefaultNodes 置真（与编辑器同一条初始化链路）；
           被测 hook 与画布同仓一个 Provider，与编辑器本体/画布的相对位置一致。 */}
-      <Probe sink={sink} />
+      <Probe
+        onReady={(ready) => {
+          sink.current = ready;
+        }}
+      />
       <ReactFlow defaultEdges={[]} defaultNodes={[]} nodesDraggable={false} />
     </ReactFlowProvider>,
   );

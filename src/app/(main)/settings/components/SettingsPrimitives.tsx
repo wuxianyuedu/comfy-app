@@ -42,7 +42,7 @@ export function Field({
       {(a11y) => (
         <Input
           {...a11y}
-          className="border-border bg-surface-2 text-ink placeholder:text-muted-foreground/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
+          className="border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm"
           onBlur={onBlur}
           onChange={textHandler(onChange)}
           placeholder={placeholder}
@@ -64,7 +64,7 @@ export function FieldImagePreview({ src }: { src: string }) {
       alt="字段图片预览"
       className="border-border/60 max-h-24 w-fit rounded-md border"
       fallback={
-        <p className="text-muted-foreground/70 text-2xs max-h-24 overflow-hidden rounded-md border border-dashed px-2 py-1 leading-relaxed">
+        <p className="text-ink-muted/70 text-2xs max-h-24 overflow-hidden rounded-md border border-dashed px-2 py-1 leading-relaxed">
           该地址无法作为图片预览（可能被防盗链、需登录，或非图片地址）。点击行内「链接」替换，或用「上传」选本地图片。
         </p>
       }

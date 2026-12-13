@@ -31,6 +31,7 @@ import type { SidebarTabConfig } from "~/lib/shell/sidebar-tab-behavior";
 import { readSessionStorageItem, writeSessionStorageItem } from "~/lib/browser-storage";
 import { getActiveId, setActive } from "~/lib/project-canvas/canvas-store";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 import { useSidebarTabConfigQuery } from "./use-sidebar-tab-config";
 
 /** 合法视图白名单：持久化恢复与「请求切视图」的应用事件都按它收敛。 */
@@ -68,6 +69,23 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "model-test",
   "mode-contract",
 ];
+
+/**
+ * 切视图 / 切页签后该激活哪个壳页签（#6599）：落到 ComfyUI 视图、且上次停在「网页」档
+ * （内嵌 iframe 页签仍在）→ 回网页（iframe keep-alive，只切激活页、不重载）；否则回主应用。
+ * 其它视图一律主应用（#4898「切走离开 iframe、否则点了没反应」不变）。
+ */
+function shellTabForView(view: WorkspaceView | undefined): string {
+  const state = useShellTabs.getState();
+  if (
+    view === "comfyui" &&
+    state.comfyuiSlot === "comfyui" &&
+    state.tabs.some((tab) => tab.id === COMFYUI_SHELL_TAB_ID)
+  ) {
+    return COMFYUI_SHELL_TAB_ID;
+  }
+  return MAIN_TAB_ID;
+}
 
 function readTabsState(): WorkspaceTabsState | null {
   /* 走安全出口（ISSUE #4287）：隐私模式 / 存储被禁 / 配额满时不抛——
@@ -155,10 +173,9 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
          读状态会拿到旧值 ⇒ 项目页签被开成"无项目"或直接丢绑。 */
       const projectId = getActiveId();
       setTabsState((prev) => openViewTab(prev, view, projectId, isTransient));
-      /* 用户可能正停在 ComfyUI 那个 iframe 页签上：与 `selectTab` 同一口径，
-         切视图时把壳的激活页一起带回主应用，否则内容仍停在 iframe 上、
-         「点了没反应」（ISSUE #4898）。 */
-      activateShellTab(MAIN_TAB_ID);
+      /* 切视图时把壳的激活页带回主应用（#4898「点了没反应」）；但落回 ComfyUI 视图时按
+         上次那档恢复（网页档且页签仍在 → 回 iframe，不重载）（#6599）。 */
+      activateShellTab(shellTabForView(view));
       /* 一项目一页签（ISSUE #4765）：项目级视图都落在同一个页签上，「这次想去
        * 哪一屏」由项目页内的左侧列表表达 —— 把请求的视图翻译成分区交给它。
        * 广播带 projectId：多个项目页签同场时，只有目标项目的容器响应。 */
@@ -178,16 +195,17 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
       /* 切到某个项目页签时让「活跃项目」跟着走（ISSUE #4765）：画布 / 工坊 /
        * 成片内部都在挂载与保存时读 getActiveId()，多项目页签同场时它必须等于
        * 当前可见的那一页，否则会把内容写进别的项目。 */
-      const targetProjectId = findTab(tabsState.tabs, key)?.projectId;
+      const targetTab = findTab(tabsState.tabs, key);
+      const targetProjectId = targetTab?.projectId;
       if (targetProjectId !== null && targetProjectId !== undefined && targetProjectId !== "") {
         setActive(targetProjectId);
       }
       // 切页的规则（含「切走的若是瞬时页则退场」）都在 `focusViewTab`，
       // 这里不自己判：找不到这一页时它原样返回，不会把当前页指向空白。
       setTabsState((prev) => focusViewTab(prev, key, isTransient));
-      /* 用户可能正停在 ComfyUI 那个 iframe 页签上：只改视图页签而不动壳的激活页，
-         表现就是「点了没反应」。 */
-      activateShellTab(MAIN_TAB_ID);
+      /* 切视图页签时把壳的激活页带回主应用（#4898「点了没反应」）；落回 ComfyUI 视图时
+         按上次那档恢复（网页档且页签仍在 → 回 iframe，不重载）（#6599）。 */
+      activateShellTab(shellTabForView(targetTab?.view));
     },
     [activateShellTab, isTransient, tabsState.tabs],
   );

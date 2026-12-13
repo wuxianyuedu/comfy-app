@@ -16,6 +16,7 @@ import {
   Home,
   Image as ImageIcon,
   Images,
+  Library,
   ListChecks,
   Palette,
   Puzzle,
@@ -74,7 +75,7 @@ export type NavItem = {
   /** 这个视图的工作是否已上线（驱动 cursor / opacity） */
   enabled?: boolean;
   /** 侧栏视觉分组（#5907）：只分组，不改入口顺序与名称。 */
-  group?: "configure" | "create" | "operate";
+  group?: "configure" | "create" | "library" | "operate";
   icon: React.ReactNode;
   id: WorkspaceView;
   label: string;
@@ -109,6 +110,33 @@ export const PROJECTS_ENTRY: NavItem = {
 };
 
 /**
+ * 「素材库」分组的组头（八个沉淀型库共用一个可折叠分类）。
+ *
+ * 名字与图标只有这一处：组头是导航文字，写进视图里就会长出第二份叫法（§12.14）。
+ * 图标用 `Library`（书架）而不是复用组内某一项的图标 —— 组头不是入口，它代表的是
+ * 「这一族」，借用成员图标会让那个成员看起来像「组的默认项」。
+ */
+export const SIDEBAR_LIBRARY_GROUP: { icon: React.ReactNode; label: string } = {
+  label: "素材库",
+  icon: <Library size={20} />,
+};
+
+/** 某项是否属于「素材库」分组（组头的显隐与折叠判据都走这里）。 */
+export function isSidebarLibraryItem(item: NavItem): boolean {
+  return item.group === "library";
+}
+
+/**
+ * 侧栏列表里「素材库」第一项的下标（组头插在它前面）；一个库项都没有时返回 -1。
+ *
+ * 判据取注册表而不是在视图里数 id：新增一个库只改注册表那一行，组头会自动把它
+ * 收进同一族 —— 视图里再抄一份 id 清单就是第二个事实来源（§12.18）。
+ */
+export function sidebarLibraryStartIndex(items: ReadonlyArray<NavItem>): number {
+  return items.findIndex((item) => isSidebarLibraryItem(item));
+}
+
+/**
  * 全量注册表：顶部标题（`TopBar`）按 id 反查标签、命令面板取全局项 + 项目页签都读它。
  * 顺序 = 全局项在前、项目页签居中、项目入口（works）在后；分区由下方 helper 按标记切出。
  */
@@ -130,7 +158,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        完整生成参数快照（随时按原样重新生成）。占位转正：视图在
        `~/components/studio/assets/AssetLibrary`，数据走 `assetRouter`。 */
     id: "assets",
-    group: "create",
+    group: "library",
     label: "资产库",
     enabled: true,
     icon: <AtSign size={20} />,
@@ -139,7 +167,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 参考素材库（ISSUE #5331）：本地姿势 / 服装 / 人像三库的结构化浏览与三槽配方，
      * 与资产库同族的沉淀型全局库；素材落在产物根 reference-library/，不随包分发。 */
     id: "referenceLibrary",
-    group: "create",
+    group: "library",
     label: "参考素材库",
     enabled: true,
     icon: <Images size={20} />,
@@ -149,7 +177,7 @@ export const NAV_ITEMS: Array<NavItem> = [
        自动提取的特征标签 + 按工作流批量生成立绘 + 按标签搜索选角。
        与「资产库」同族（沉淀型全局库），放它旁边。 */
     id: "characters",
-    group: "create",
+    group: "library",
     label: "角色库",
     enabled: true,
     icon: <Users size={20} />,
@@ -158,7 +186,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 风格库（ISSUE #5069）：同一份提示词套不同画风生图对比。画风数据复用
      * Skill 系统（内置种子 + 界面新建），与资产库 / 角色库同族的沉淀型全局库。 */
     id: "style",
-    group: "create",
+    group: "library",
     label: "风格库",
     enabled: true,
     icon: <Palette size={20} />,
@@ -167,7 +195,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 角色脸库（ISSUE #5087）：动漫脸部形象提示词的可搜索库，支持一键复制
      * 与复用 T2I 链路直接出脸图；与资产库 / 角色库 / 风格库同族的沉淀型全局库。 */
     id: "face",
-    group: "create",
+    group: "library",
     label: "脸库",
     enabled: true,
     icon: <Smile size={20} />,
@@ -175,7 +203,7 @@ export const NAV_ITEMS: Array<NavItem> = [
   {
     /* 服饰库（ISSUE #5125）：动漫服饰设计提示词库，与脸库 / 风格库同族的调研入口。 */
     id: "costumes",
-    group: "create",
+    group: "library",
     label: "服饰库",
     enabled: true,
     icon: <Shirt size={20} />,
@@ -183,7 +211,7 @@ export const NAV_ITEMS: Array<NavItem> = [
   {
     /* 装饰库（ISSUE #5126）：角色配饰 / 装饰提示词库，与服饰库共用调研链路。 */
     id: "accessories",
-    group: "create",
+    group: "library",
     label: "装饰库",
     enabled: true,
     icon: <Gem size={20} />,
@@ -192,7 +220,7 @@ export const NAV_ITEMS: Array<NavItem> = [
     /* 特效库（#5826）：CG / 游戏 / 2D 特效预设，首期打通 2D 关键帧与贴图的
      * 批量生成 + 入库闭环；与服饰 / 装饰同属 research 域，复用同一套链路。 */
     id: "effects",
-    group: "create",
+    group: "library",
     label: "特效库",
     enabled: true,
     icon: <Sparkles size={20} />,

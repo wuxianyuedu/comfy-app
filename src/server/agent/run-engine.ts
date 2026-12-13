@@ -660,6 +660,8 @@ async function advanceRunLoopOnce(
       }
 
       let res: ExecResult = { ok: true };
+      /* `default` 分支里 `action` 已收窄成 `never`（读不到属性），先把 kind 的文字值留住。 */
+      const actionKindText = String(action.kind);
       switch (action.kind) {
         case "generate_script": {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
@@ -720,6 +722,11 @@ async function advanceRunLoopOnce(
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execFilm(userId, projectId, run);
           break;
+        }
+        default: {
+          /* `AgentAction["kind"]` 是闭集合，这里类型上是 `never`。默认分支必须抛：
+           * 漏接一个新动作时，静默走 `{ ok: true }` 会把没跑的动作记成成功。 */
+          throw new Error(`未知的执行动作：${actionKindText}`);
         }
       }
 

@@ -244,7 +244,7 @@ main().then(
   (code) => {
     process.exitCode = code;
   },
-  (error) => {
+  /** @param {unknown} error */ (error) => {
     process.stderr.write(`[vrt] 失败：${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   },

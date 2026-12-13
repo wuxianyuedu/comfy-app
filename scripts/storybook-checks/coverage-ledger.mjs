@@ -120,6 +120,10 @@ export const NO_STORY_REASON = new Map([
     "图片 / 视频查看器的**外壳**（弹窗 + 头部缩放工具 + 画布 + 底部提示）：单独 story 只能摆一个没有媒体的空壳，缩放 / 拖拽还要真实自然尺寸与指针交互才成立。行为判据由 image-viewer.test.tsx / video-viewer.test.tsx 覆盖（两者都走同一份外壳），视觉验收走两边的真实运行截图",
   ],
   [
+    "trusted-html.tsx",
+    "已消毒 HTML 的唯一注入点（#6444 清账批）：输出全靠调用方给的 html 字符串，story 只能摆一段假 HTML、看不出「消毒器接上了没有」；真正的判据是输入契约（markdownToHtml → DOMPurify）与三处调用点的渲染用例（WorkflowEditorNodes / ScriptMarkdownEditor / WorkshopStageBody）",
+  ],
+  [
     "video-viewer.tsx",
     "查看器要真实可播放的视频源才有东西看；`.storybook/assets/` 只生成静态图（见 `.storybook/data-sources.tsx` 的 media 值源），story 只能摆一个永远失败的壳。行为判据在 video-viewer.test.tsx，视觉验收走历史页真实视频产物的截图",
   ],

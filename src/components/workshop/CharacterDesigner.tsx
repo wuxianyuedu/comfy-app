@@ -93,7 +93,7 @@ function CharacterLoraBinding({
   return (
     <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_96px]">
       <div>
-        <span className="text-muted-foreground mb-1 block text-xs">绑定 LoRA（可选）</span>
+        <span className="text-ink-muted mb-1 block text-xs">绑定 LoRA（可选）</span>
         {lorasLoading ? (
           /* 骨架条（ISSUE #4749）：LoRA 清单加载中的触发器占位；文案与另两处
            * 「进行中」同用 primary（#5950）。 */
@@ -118,7 +118,7 @@ function CharacterLoraBinding({
       </div>
       {character.loraName !== undefined && character.loraName !== "" && (
         <div>
-          <span className="text-muted-foreground mb-1 block text-xs">强度</span>
+          <span className="text-ink-muted mb-1 block text-xs">强度</span>
           <Input
             disabled={!character.loraName}
             inputMode="decimal"
@@ -182,7 +182,7 @@ function CharacterListRow({
         <span className="text-ink block truncate text-xs font-medium">
           {character.name || "未命名角色"}
         </span>
-        <span className="text-muted-foreground text-2xs block truncate">
+        <span className="text-ink-muted text-2xs block truncate">
           {summary || "待补充角色描述"}
         </span>
       </span>
@@ -253,7 +253,7 @@ function CharacterCardEditor({
         <CharacterReviewButton character={character} />
         <Button
           aria-label="删除角色"
-          className="text-muted-foreground hover:text-danger-strong"
+          className="text-ink-muted hover:text-danger-strong"
           onClick={onRemove}
           size="icon-sm"
           variant="ghost"
@@ -265,7 +265,7 @@ function CharacterCardEditor({
       <div className="p-4">
         {/* 角色卡 = 角色描述 + 定妆照（#4834）：描述字段统一在「角色描述」一组，
             生成出的提示词与定妆照在下面各自成块。 */}
-        <p className="text-muted-foreground text-2xs">角色描述</p>
+        <p className="text-ink-muted text-2xs">角色描述</p>
         <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
           <Field
             label="年龄/性别"
@@ -326,7 +326,7 @@ function CharacterCardEditor({
 
         {/* 关联的风格技能 */}
         <div className="mt-3">
-          <span className="text-muted-foreground mb-1 block text-xs">艺术风格（Skill）</span>
+          <span className="text-ink-muted mb-1 block text-xs">艺术风格（Skill）</span>
           <SelectMenu
             className="border-border! bg-subtle! text-sm"
             labels={Object.fromEntries(
@@ -358,17 +358,17 @@ function CharacterCardEditor({
         {/* 生成出的提示词预览：默认折叠 —— 它是派生读数，不占主编辑区；
             展开后能看到正向与负向两份最终提示词。 */}
         <Disclosure
-          className="text-muted-foreground mt-3 text-xs font-medium"
+          className="text-ink-muted mt-3 text-xs font-medium"
           marker="caret"
           trigger="生成提示词预览（自动合成）"
         >
           <div className="bg-subtle mt-1.5 rounded-lg p-3">
-            <p className="text-muted-foreground text-2xs mb-1">正向提示词</p>
+            <p className="text-ink-muted text-2xs mb-1">正向提示词</p>
             <p className="text-ink/80 text-xs leading-relaxed wrap-break-word">
               {character.positivePrompt || "填写角色信息后自动生成…"}
             </p>
             {character.negativePrompt && (
-              <p className="text-muted-foreground/70 mt-2 text-xs leading-relaxed wrap-break-word">
+              <p className="text-ink-muted/70 mt-2 text-xs leading-relaxed wrap-break-word">
                 <span className="font-medium">负向：</span>
                 {character.negativePrompt}
               </p>
@@ -508,9 +508,9 @@ export function CharacterDesigner({
         <div>
           <h3 className="u-title">
             角色设计
-            <span className="text-muted-foreground">({characters.length})</span>
+            <span className="text-ink-muted">({characters.length})</span>
           </h3>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="text-ink-soft mt-1 text-xs">
             左侧选择角色，右侧编辑形象、特征与参考；提示词会随字段自动合成。
           </p>
         </div>
@@ -539,7 +539,7 @@ export function CharacterDesigner({
               <Icon className="mr-1" name="sparkles" size={16} />
               用一句话生成角色
             </p>
-            <p className="text-muted-foreground text-2xs mt-1 leading-relaxed">
+            <p className="text-ink-soft text-2xs mt-1 leading-relaxed">
               临时补人，不依赖剧本设定；
               {hasScript
                 ? "当前已有剧本，推荐优先用「从剧本提取角色」。"
@@ -602,7 +602,7 @@ export function CharacterDesigner({
                   marker="caret"
                   trigger="生成过程"
                 >
-                  <pre className="text-muted-foreground text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
+                  <pre className="text-ink-soft text-2xs mt-1 max-h-40 overflow-y-auto leading-relaxed break-all whitespace-pre-wrap">
                     {genProgress}
                   </pre>
                 </Disclosure>
@@ -668,7 +668,7 @@ export function CharacterDesigner({
         <div className="grid min-w-0 gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
           <aside aria-label="角色列表" className="min-w-0">
             <div className="border-border bg-surface rounded-xl border p-2">
-              <div className="text-muted-foreground text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
+              <div className="text-ink-muted text-2xs flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
                 <span>角色</span>
                 <span className="tabular-nums">{characters.length}</span>
               </div>
@@ -728,7 +728,7 @@ function Field({
   value: string;
 }) {
   return (
-    <FormField label={label} labelClassName="text-muted-foreground mb-1 text-xs">
+    <FormField label={label} labelClassName="text-ink-muted mb-1 text-xs">
       {(a11y) => (
         <input
           {...a11y}

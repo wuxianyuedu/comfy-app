@@ -147,7 +147,7 @@ export function WidgetValueChip({ widget, value }: { value: unknown; widget: str
  * 的「nodes」页签 render 原样提出。 */
 export function ManifestSummary({ summary }: { summary: NonNullable<SettingsResp["summary"]> }) {
   return (
-    <div className="border-border bg-bg text-muted-foreground mb-4 rounded-lg border px-3 py-2 text-xs">
+    <div className="border-border bg-bg text-ink-muted mb-4 rounded-lg border px-3 py-2 text-xs">
       当前清单：共 <b className="text-ink">{summary.totalNodes}</b> 个节点类型
       {summary.generatedAt !== null && summary.generatedAt !== ""
         ? ` · 生成于 ${summary.generatedAt}`
@@ -162,7 +162,7 @@ export function ManifestSummary({ summary }: { summary: NonNullable<SettingsResp
  * 摘要时渲染（条件由调用方维持）。 */
 export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
   return (
-    <div className="border-border bg-bg/50 text-muted-foreground mb-4 rounded-lg border border-dashed px-3 py-3 text-xs">
+    <div className="border-border bg-bg/50 text-ink-muted mb-4 rounded-lg border border-dashed px-3 py-3 text-xs">
       {/* 顶行：当前阶段 + 包计数（用户最关心的）。.py 文件数
  已去掉 —— 用户明说它没用。 */}
       <div className="flex items-center gap-2">
@@ -176,7 +176,7 @@ export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
             个节点包
             {progress.parent && (
               <Hint label={progress.parent}>
-                <span className="text-muted-foreground text-2xs ml-2 truncate font-mono">
+                <span className="text-ink-muted text-2xs ml-2 truncate font-mono">
                   · {lastSegments(progress.parent, 2)}
                 </span>
               </Hint>
@@ -186,7 +186,7 @@ export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
           <span className="text-ink">
             📦 已发现 <span className="font-mono">{progress.discovered}</span>
             个节点包
-            <span className="text-muted-foreground text-2xs ml-2">（总数待定，正在扫描…）</span>
+            <span className="text-ink-muted text-2xs ml-2">（总数待定，正在扫描…）</span>
           </span>
         ) : (
           <span>首次扫描目录中的节点包…</span>
@@ -209,9 +209,7 @@ export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
       />
       {progress.msg && (
         <Hint label={progress.msg}>
-          <div className="text-muted-foreground text-3xs mt-1.5 truncate font-mono">
-            {progress.msg}
-          </div>
+          <div className="text-ink-muted text-3xs mt-1.5 truncate font-mono">{progress.msg}</div>
         </Hint>
       )}
     </div>
@@ -251,7 +249,7 @@ export function ParseConsole({
   return (
     <div className="mb-4" ref={logsRef}>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-muted-foreground text-xs font-medium">解析日志</span>
+        <span className="text-ink-muted text-xs font-medium">解析日志</span>
         {parsing && (
           <span className="text-primary flex items-center gap-1.5 text-xs">
             <StatusDot pulse sizeClass="size-2" state="busy" />
@@ -260,7 +258,7 @@ export function ParseConsole({
         )}
       </div>
       {logs.length === 0 ? (
-        <div className="border-border bg-bg/30 text-muted-foreground text-2xs rounded-lg border border-dashed p-3 text-center">
+        <div className="border-border bg-bg/30 text-ink-soft text-2xs rounded-lg border border-dashed p-3 text-center">
           {parsing ? "等待第一条日志…" : "点击「解析全部」或「导入此包」后日志会出现在这里。"}
         </div>
       ) : (
@@ -285,7 +283,7 @@ export function ReportCards({ report }: { report: ParseReport }) {
     <div className="mt-2">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-ink text-sm font-medium">最近解析结果</span>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           {report.mode === "subset"
             ? `增量 +${report.addedNodes ?? 0}`
             : `${report.pathCount} 个目录 · ${report.totalNodes} 个节点`}
@@ -309,7 +307,7 @@ export function ReportCards({ report }: { report: ParseReport }) {
                     />
                   </div>
                   <Hint label={pkg.path}>
-                    <div className="text-muted-foreground text-2xs truncate font-mono">
+                    <div className="text-ink-muted text-2xs truncate font-mono">
                       {/* 绝对路径的**语义在尾部**（哪个目录下的包）—— CSS`truncate`
  只留头部，恰好把它切掉，故这里显式取末几段。 */}
                       {lastSegments(pkg.path, 3)}
@@ -318,21 +316,21 @@ export function ReportCards({ report }: { report: ParseReport }) {
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="text-ink-bright text-lg font-semibold">{pkg.nodeCount}</div>
-                  <div className="text-muted-foreground text-2xs">节点类型</div>
+                  <div className="text-ink-muted text-2xs">节点类型</div>
                 </div>
               </div>
               {pkg.nodeTypes?.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {pkg.nodeTypes.slice(0, 24).map((ct) => (
                     <span
-                      className="bg-subtle text-muted-foreground text-2xs rounded-md px-1.5 py-0.5 font-mono"
+                      className="bg-subtle text-ink-muted text-2xs rounded-md px-1.5 py-0.5 font-mono"
                       key={ct}
                     >
                       {ct}
                     </span>
                   ))}
                   {pkg.nodeTypes.length > 24 && (
-                    <span className="bg-subtle text-muted-foreground text-2xs rounded-md px-1.5 py-0.5 font-mono">
+                    <span className="bg-subtle text-ink-muted text-2xs rounded-md px-1.5 py-0.5 font-mono">
                       +{pkg.nodeTypes.length - 24}
                     </span>
                   )}

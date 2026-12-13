@@ -2,7 +2,7 @@
 // 数据」与「真的没有工作流」长得一模一样——这里锁住两者不再可混淆。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WorkflowLibraryList } from "./WorkflowLibraryList";
@@ -21,6 +21,9 @@ vi.mock("~/components/workshop/mode-contract/hooks/use-mode-contracts", () => ({
 afterEach(cleanup);
 
 beforeEach(() => {
+  /* 视图页签选择会写 localStorage（#6551 的未载入页签也走同一存储键）；逐例清干净，
+   * 否则点过「未载入」的读法会串到后面的树用例行。 */
+  localStorage.clear();
   modeContractsStub.contracts = [];
 });
 
@@ -98,55 +101,68 @@ describe("WorkflowLibraryList 三态区分", () => {
   });
 });
 
-// 未载入的本地工作流：整行曾整体是 <button>，点哪儿都直接载入 —— 用户只是想
-// 看看名字就会误触。行为约定改为「载入动作只挂在右侧按钮上」。
-describe("未载入的本地工作流：只有右侧按钮能载入", () => {
+// 未载入的本地工作流（#6551）：做成顶端独立页签，与最近使用/收藏同级；载入动作仍只挂
+// 右侧按钮（整行不可点，沿用既有约定）。「全部」页签不再内联这块。
+describe("未载入页签（#6551）", () => {
   const pending: PendingRow = {
     id: "pending-1",
     name: "分镜剧照洗图_Qwen-Edit-2511",
     sourcePath: "D:/Comfy-Desktop/workflows/story.json",
   };
 
-  it("点击整行（名称）不载入", () => {
+  function openPendingTab() {
+    fireEvent.click(screen.getByRole("radio", { name: /未载入/ }));
+  }
+
+  it("顶部出现「未载入 N」页签，与最近使用/收藏同级", () => {
+    renderList({ workflows: [row()], pendingRows: [pending] });
+    expect(screen.getByRole("radio", { name: /未载入 1/ })).toBeInTheDocument();
+  });
+
+  it("「全部」页签不再内联未载入块", () => {
+    renderList({ workflows: [row()], pendingRows: [pending] });
+    expect(screen.queryByText(/未载入的磁盘工作流（1）/)).toBeNull();
+  });
+
+  it("切到未载入页签：列出未载入项，点击整行（名称）不载入", () => {
     const onLoadPending = vi.fn();
     renderList({ pendingRows: [pending], onLoadPending });
+    openPendingTab();
 
+    expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
     fireEvent.click(screen.getByText(pending.name));
-
     expect(onLoadPending).not.toHaveBeenCalled();
   });
 
-  it("已有工作流时，未载入项仍显示（不被树挤到看不见）", () => {
-    renderList({ workflows: [row()], pendingRows: [pending] });
-
-    expect(screen.getAllByText("演示工作流")[0]).toBeInTheDocument();
-    expect(screen.getByText(/未载入的磁盘工作流（1）/)).toBeInTheDocument();
-    expect(screen.getByText(pending.name)).toBeInTheDocument();
-  });
-
-  it("点击右侧「载入」按钮才载入该行", () => {
+  it("未载入页签里点右侧「载入」按钮才载入该行", () => {
     const onLoadPending = vi.fn();
     renderList({ pendingRows: [pending], onLoadPending });
+    openPendingTab();
 
     fireEvent.click(screen.getByRole("button", { name: "载入" }));
-
     expect(onLoadPending).toHaveBeenCalledTimes(1);
     expect(onLoadPending).toHaveBeenCalledWith(pending);
   });
 
-  it("载入中：按钮禁用并改文案，避免重复载入同一份文件", () => {
+  it("未载入页签里载入中：按钮禁用并改文案", () => {
     const onLoadPending = vi.fn();
     renderList({
       pendingRows: [pending],
       onLoadPending,
       pendingLoading: { [pending.id]: true },
     });
+    openPendingTab();
 
     const button = screen.getByRole("button", { name: /载入中/ });
     expect(button).toBeDisabled();
-
     fireEvent.click(button);
     expect(onLoadPending).not.toHaveBeenCalled();
+  });
+
+  it("无未载入项时切过去给空态文案", () => {
+    renderList({ workflows: [row()], pendingRows: [] });
+    openPendingTab();
+    expect(screen.getByText(/没有未载入的磁盘工作流/)).toBeInTheDocument();
   });
 });
 
@@ -403,15 +419,170 @@ describe("列表只单行显示（#4667）", () => {
     expect(screen.queryByText("特殊模型标签乙")).toBeNull();
   });
 
-  it("任务类型徽标保留在树叶子行上（基本信息；分组标题也显示同一文案）", () => {
+  it("按来源布局下叶子行不再重复类型徽标（#6467：分组标题已写「文生图」）", () => {
     renderList({ workflows: [row({ name: "image_z_image_int8_t2i", taskType: "T2I" })] });
 
-    /* 树形化后「文生图」同时出现在分组标题与叶子行的类型徽标上，所以按行
-     * （treeitem）断言徽标仍在，而不是用全局单命中查询。 */
+    /* 树形化后「文生图」出现在二级分组标题上；此前叶子行又挂一枚类型徽标，
+     * 是纯重复（#6467）。现在默认「按来源」布局下叶子行不再带这枚徽标。 */
     const leaf = screen
       .getAllByRole("treeitem")
       .find((el) => el.textContent?.includes("image_z_image_int8_t2i"));
+    expect(leaf?.textContent).not.toContain("文生图");
+  });
+});
+
+/* #6467：分组标题已经说明的维度，叶子行不再重复徽标。默认「按来源」一级=来源、
+ * 二级=用途，两枚都重复；「按用途」只重复用途（来源仍留）；「按模型」两枚都不重复。
+ * 快捷区（置顶 / 收藏 / 最近使用）是平铺列表、不隶属分组页签，两枚都保留。 */
+describe("叶子行按分组维度抑制重复徽标（#6467）", () => {
+  /* 布局偏好写进 localStorage 并跨用例存活；本块会点选「按用途 / 按模型」，
+   * 不逐条清掉就会污染后面的用例（它们默认按「按来源」布局断言二级分组行）。 */
+  const LAYOUT_KEY = "comfyapp:workflow-library:tree-layout";
+  beforeEach(() => {
+    localStorage.removeItem(LAYOUT_KEY);
+  });
+  afterEach(() => {
+    localStorage.removeItem(LAYOUT_KEY);
+  });
+  function leafOf(name: string): HTMLElement | undefined {
+    return screen.getAllByRole("treeitem").find((el) => el.textContent?.includes(name));
+  }
+  async function pickLayout(label: string): Promise<void> {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("radio", { name: label }));
+  }
+  function diskT2i(): WorkflowRow {
+    return row({
+      id: "d1",
+      name: "image_flux3_klein_t2i",
+      taskType: "T2I",
+      source: "disk",
+      sourcePath: "D:/w/a.json",
+    });
+  }
+
+  it("按来源：行内既不显示来源徽标、也不显示类型徽标", () => {
+    renderList({ workflows: [diskT2i()] });
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).toContain("image_flux3_klein_t2i");
+    expect(leaf?.textContent).not.toContain("磁盘");
+    expect(leaf?.textContent).not.toContain("文生图");
+  });
+
+  it("按用途：类型徽标收掉，来源徽标仍保留", async () => {
+    renderList({ workflows: [diskT2i()] });
+    await pickLayout("按用途");
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).not.toContain("文生图");
+    expect(leaf?.textContent).toContain("磁盘");
+  });
+
+  it("按模型：来源与类型两枚徽标都保留", async () => {
+    renderList({ workflows: [diskT2i()] });
+    await pickLayout("按模型");
+
+    const leaf = leafOf("image_flux3_klein_t2i");
+    expect(leaf?.textContent).toContain("磁盘");
     expect(leaf?.textContent).toContain("文生图");
+  });
+});
+
+/* #6471：「最近使用 / 收藏」从内联混排改为独立视图页签（照测试模型 #6361/#6440）。
+ * 页签是互斥**视图**：默认「全部」渲染分组树 + 置顶组，不再把最近使用 / 收藏叠进树里。 */
+describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）", () => {
+  const VIEW_KEY = "comfyapp:workflow-library:tree-view";
+  const FAV_KEY = "workflow-library-favorites:v1";
+  const PIN_KEY = "workflow-library-pinned:v1";
+  const REC_KEY = "workflow-library-recents:v1";
+  const LAYOUT_KEY = "comfyapp:workflow-library:tree-layout";
+  const MODE_KEY = "workflow-library-view-mode:v1";
+  const KEYS = [VIEW_KEY, FAV_KEY, PIN_KEY, REC_KEY, LAYOUT_KEY, MODE_KEY];
+  beforeEach(() => {
+    for (const key of KEYS) localStorage.removeItem(key);
+  });
+  afterEach(() => {
+    for (const key of KEYS) localStorage.removeItem(key);
+  });
+  const a = () => row({ id: "wf-a", name: "工作流甲" });
+  const b = () => row({ id: "wf-b", name: "工作流乙" });
+  async function pickView(label: string): Promise<void> {
+    await userEvent.setup().click(screen.getByRole("radio", { name: new RegExp(`^${label}`) }));
+  }
+
+  it("默认「全部」：渲染分组树，不再内联「最近使用 / 收藏」平铺组", () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-b"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByRole("radio", { name: /^全部/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^最近使用/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^收藏/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("treeitem").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("最近使用", { exact: true })).toBeNull();
+    expect(screen.queryByText("收藏", { exact: true })).toBeNull();
+  });
+
+  it("「全部」里置顶成组，且不在树里重复出现", () => {
+    localStorage.setItem(PIN_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByText("置顶", { exact: true })).toBeInTheDocument();
+    const leafA = screen
+      .getAllByRole("treeitem")
+      .filter((el) => el.textContent?.includes("工作流甲"));
+    expect(leafA).toHaveLength(1);
+  });
+
+  it("切到「最近使用」：只平铺最近项、出现「清除最近使用」，树不再渲染", async () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+
+    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("工作流甲")).toBeInTheDocument();
+    expect(screen.queryByText("工作流乙")).toBeNull();
+    expect(screen.getByRole("button", { name: "清除最近使用" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("工作流树")).toBeNull();
+  });
+
+  it("切到「收藏」：只平铺收藏项，无「清除最近使用」", async () => {
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-b"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("收藏");
+
+    expect(screen.getByText("收藏", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("工作流乙")).toBeInTheDocument();
+    expect(screen.queryByText("工作流甲")).toBeNull();
+    expect(screen.queryByRole("button", { name: "清除最近使用" })).toBeNull();
+  });
+
+  it("页签计数：最近使用 / 收藏带条数，「全部」不带", () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    localStorage.setItem(FAV_KEY, JSON.stringify(["wf-a", "wf-b"]));
+    renderList({ workflows: [a(), b()] });
+
+    expect(screen.getByRole("radio", { name: /^全部/ }).textContent).toBe("全部");
+    expect(screen.getByRole("radio", { name: /^最近使用/ }).textContent).toBe("最近使用 1");
+    expect(screen.getByRole("radio", { name: /^收藏/ }).textContent).toBe("收藏 2");
+  });
+
+  it("视图选择写进 localStorage 并在重挂载后保持", async () => {
+    localStorage.setItem(REC_KEY, JSON.stringify(["wf-a"]));
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+    expect(localStorage.getItem(VIEW_KEY)).toBe("recent");
+
+    cleanup();
+    renderList({ workflows: [a(), b()] });
+    expect(screen.getByText("最近使用", { exact: true })).toBeInTheDocument();
+  });
+
+  it("「最近使用」为空时给该页签的空态，不是全局空态", async () => {
+    renderList({ workflows: [a(), b()] });
+    await pickView("最近使用");
+    expect(screen.getByText(/还没有最近使用的工作流/)).toBeInTheDocument();
   });
 });
 
@@ -534,35 +705,35 @@ describe("搜索清空钮（ISSUE #5058）", () => {
   });
 });
 
-describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895）", () => {
-  it("同名工作流的列表行不再显示文件名 / 修改时间 / 标识，只留同名徽标", async () => {
+describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情（#5895 / #6562）", () => {
+  it("同名工作流的列表行不显示文件名 / 修改时间 / 标识，也不再显示「同名 N」徽标", () => {
     const mtimeSec = Math.floor(new Date("2026-11-25T17:19:00").getTime() / 1000);
     renderList({
       workflows: [
         row({
           id: "951cps1234567890",
-          name: "同名工作流",
+          name: "dup-name",
           source: "disk",
-          sourcePath: "D:/Comfy-Desktop/workflows/同名工作流.json",
+          sourcePath: "D:/Comfy-Desktop/workflows/dup-name.json",
           diskMtimeSec: mtimeSec,
         }),
-        row({ id: "off1234567890abcd", name: "同名工作流", source: "official" }),
+        row({ id: "off1234567890abcd", name: "dup-name", source: "official" }),
       ],
     });
 
-    const diskItem = screen
+    const items = screen
       .getAllByRole("treeitem")
-      .find((el) => el.textContent?.includes("同名 2"));
-    expect(diskItem).toBeTruthy();
-    /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
-    expect(diskItem?.textContent).not.toContain("同名工作流.json");
-    expect(diskItem?.textContent).not.toContain("修改于");
-    expect(diskItem?.textContent).not.toContain("标识");
-    /* 同名徽标留着提示「有几份」，细分信息引导去详情。 */
-    expect(diskItem?.textContent).toContain("同名 2");
-    const user = userEvent.setup();
-    await user.hover(within(diskItem!).getByText("同名 2"));
-    expect(await screen.findByText(/文件名 \/ 修改时间 \/ 标识见详情/)).toBeInTheDocument();
+      .filter((el) => el.textContent?.includes("dup-name"));
+    // 两份同名工作流都渲染成独立行（磁盘 / 官方）。
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      /* 这三项用处不大，不再占据列表：文件名 / 修改时间 / 标识一概不出现。 */
+      expect(item.textContent).not.toContain("dup-name.json");
+      expect(item.textContent).not.toContain("修改于");
+      expect(item.textContent).not.toContain("标识");
+      /* #6562：不再显示「同名 N」徽标。 */
+      expect(item.textContent).not.toMatch(/同名/);
+    }
   });
 });
 

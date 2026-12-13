@@ -204,12 +204,12 @@ describe("useWorkflowLibrary", () => {
 
     const callsBefore = listCalls;
     act(() => {
-      result.current.setTypeFilter("video");
+      result.current.setTypeFilters(["video"]);
     });
     expect(result.current.workflows.map((workflow) => workflow.id)).toEqual(["2"]);
 
     act(() => {
-      result.current.setTypeFilter("all");
+      result.current.setTypeFilters(["image", "video", "audio"]);
     });
     act(() => {
       result.current.setModelFilter("flux");

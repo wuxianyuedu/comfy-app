@@ -15,12 +15,12 @@ async function buildId(): Promise<string> {
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
-  const { buildId } = raw;
-  expect(typeof buildId).toBe("string");
-  if (typeof buildId !== "string") {
+  const id = raw.buildId;
+  expect(typeof id).toBe("string");
+  if (typeof id !== "string") {
     throw new Error("buildId 不是字符串");
   }
-  return buildId;
+  return id;
 }
 
 vi.mock("next/server", async (importOriginal) => {

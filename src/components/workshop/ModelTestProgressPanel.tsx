@@ -68,7 +68,7 @@ export function ModelTestProgressPanel({
         </span>
       </div>
       <Progress className="mt-2" value={clampInt(Math.floor(progress.pct), 2, 100)} />
-      <div className="text-muted-foreground text-2xs mt-2 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+      <div className="text-ink-muted text-2xs mt-2 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
         {detail.elapsedText === null ? null : <span>已用 {detail.elapsedText}</span>}
         {stepsLine !== null && <span>{stepsLine}</span>}
         {detail.etaText === null ? null : <span>剩余约 {detail.etaText}</span>}

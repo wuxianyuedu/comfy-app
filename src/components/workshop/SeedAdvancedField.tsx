@@ -25,14 +25,14 @@ export function SeedAdvancedField({ value, onChange, disabled }: SeedAdvancedFie
     <Disclosure
       /* 高级是参数区的次级控件：触发行按内容宽度，不铺满；展开的种子面板
        * basis-full 独占一行，避免与「尺寸」挤在一起（ISSUE #5403）。 */
-      className="text-muted-foreground w-auto px-1 py-0.5"
+      className="text-ink-muted w-auto px-1 py-0.5"
       marker="chevron"
       panelClassName="mt-2 basis-full"
       rootClassName="flex flex-wrap items-center gap-2"
-      trigger={<span className="text-muted-foreground text-xs font-medium">高级</span>}
+      trigger={<span className="text-ink-muted text-xs font-medium">高级</span>}
     >
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground shrink-0">种子</span>
+        <span className="text-ink-muted shrink-0">种子</span>
         <Input
           className="border-border bg-bg text-ink h-7 w-36 text-xs"
           disabled={disabled}
@@ -44,7 +44,7 @@ export function SeedAdvancedField({ value, onChange, disabled }: SeedAdvancedFie
         />
         <Hint label="清空为自动随机" wrap>
           <Button
-            className="text-muted-foreground hover:text-ink h-7 gap-1 px-2"
+            className="text-ink-muted hover:text-ink h-7 gap-1 px-2"
             disabled={disabled}
             onClick={() => {
               onChange("");

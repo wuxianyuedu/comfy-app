@@ -20,11 +20,10 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
+import { Disclosure } from "~/components/ui/disclosure";
 import { displayNameFromUrl } from "~/components/ui/media-drag-source";
 import { FieldLabel } from "~/components/ui/field";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
-import { ViewableImage } from "~/components/ui/image-viewer";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { displayValue } from "~/lib/display-value";
@@ -34,6 +33,7 @@ import { formatClock } from "~/lib/time-format";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import { classifyModelTestError } from "./model-test-runs";
 import { CopyTextButton } from "./CopyTextButton";
+import { ModelTestMediaPreview } from "./ModelTestMediaPreview";
 import type { useModelTest } from "./hooks/use-model-test";
 import { RequestDetailSection } from "./ModelTestRequestDetail";
 import { TaskProgressPanel } from "./TaskProgressPanel";
@@ -84,7 +84,7 @@ function Panel({
         {action === undefined ? (
           hint !== undefined &&
           hint !== "" && (
-            <TruncatedText className="text-2xs text-muted-foreground ml-auto min-w-0 truncate font-normal">
+            <TruncatedText className="text-2xs text-ink-muted ml-auto min-w-0 truncate font-normal">
               {hint}
             </TruncatedText>
           )
@@ -113,7 +113,7 @@ function StatusChip({
         state === "generating" && "bg-warning/10 text-warning-strong",
         state === "cancelled" && "bg-warning/10 text-warning-strong",
         state === "error" && "bg-destructive/10 text-destructive",
-        state === "idle" && "bg-subtle text-muted-foreground",
+        state === "idle" && "bg-subtle text-ink-muted",
       )}
     >
       <span
@@ -134,7 +134,7 @@ function StatusChip({
 /** 空态占位：虚线框 + 说明，告诉用户这里会出现什么。 */
 function EmptySlot({ children }: { children: ReactNode }) {
   return (
-    <div className="border-border bg-surface-1 text-muted-foreground flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center text-xs">
+    <div className="border-border bg-surface-1 text-ink-soft flex h-52 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center text-xs">
       {children}
     </div>
   );
@@ -175,7 +175,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
           className="text-2xs flex items-start gap-2 px-3 py-1 font-mono"
           key={`${String(entry.t)}-${String(index)}`}
         >
-          <span className="text-muted-foreground shrink-0 tabular-nums">{clock}</span>
+          <span className="text-ink-muted shrink-0 tabular-nums">{clock}</span>
           <span
             className={cn(
               "w-11 shrink-0 font-semibold",
@@ -198,7 +198,7 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
 }
 
 /** 产物卡：按运行状态给预览形态（生成中进度环 / 完成预览 / 空占位）。 */
-function ResultCard({ c, identity }: { c: ResultCardController; identity?: string }) {
+function ResultCard({ c }: { c: ResultCardController }) {
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const state = c.generating
     ? "generating"
@@ -213,16 +213,16 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
   const resultUrl = c.result !== null && c.result.kind !== "chat" ? c.result.url : null;
   const kindIcon =
     c.result?.kind === "video" ? (
-      <Video className="text-muted-foreground/60 size-8" />
+      <Video className="text-ink-muted/60 size-8" />
     ) : c.result?.kind === "chat" ? (
-      <MessageSquareText className="text-muted-foreground/60 size-8" />
+      <MessageSquareText className="text-ink-muted/60 size-8" />
     ) : (
-      <ImageIcon className="text-muted-foreground/60 size-8" />
+      <ImageIcon className="text-ink-muted/60 size-8" />
     );
   return (
-    <Panel hint={identity ?? "工坊同款产物提取 · 图片可缩放查看"} icon={<ImageIcon />} title="产物">
+    <Panel icon={<ImageIcon />} title="产物">
       <div className="flex items-center gap-2">
-        <span className="text-2xs text-muted-foreground">状态</span>
+        <span className="text-2xs text-ink-muted">状态</span>
         <StatusChip
           state={state}
           text={
@@ -241,15 +241,15 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
 
       {latestResponse !== undefined && (
         <dl className="text-2xs grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">端点</dt>
+          <dt className="text-ink-muted">端点</dt>
           <dd className="break-all">{latestResponse.endpoint}</dd>
-          <dt className="text-muted-foreground">耗时</dt>
+          <dt className="text-ink-muted">耗时</dt>
           <dd className="tabular-nums">
             {latestResponse.durationMs === undefined
               ? displayValue(latestResponse.durationMs)
               : `${String(latestResponse.durationMs)} ms`}
           </dd>
-          <dt className="text-muted-foreground">HTTP</dt>
+          <dt className="text-ink-muted">HTTP</dt>
           <dd className="tabular-nums">{displayValue(latestResponse.status)}</dd>
         </dl>
       )}
@@ -258,14 +258,14 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
 
       {c.result === null ? (
         c.generating ? (
-          <div className="border-border bg-surface-1 flex h-44 flex-col items-center justify-center gap-3 rounded-lg border">
+          <div className="border-border bg-surface-1 flex h-56 flex-col items-center justify-center gap-3 rounded-lg border">
             <span className="relative inline-flex size-12 items-center justify-center">
               <Spinner className="text-primary-strong size-12" />
               <span className="text-2xs text-primary-strong absolute font-semibold tabular-nums">
                 {c.workflowProgress === null ? "" : `${Math.floor(c.workflowProgress.pct)}%`}
               </span>
             </span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-ink-soft text-xs">
               {c.workflowProgress?.label !== undefined && c.workflowProgress.label !== ""
                 ? c.workflowProgress.label
                 : "正在生成 · 产物就绪后自动展示"}
@@ -286,33 +286,26 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
             {state === "error" ? c.error : "生成完成后在这里展示产物，点开可进查看器缩放"}
           </EmptySlot>
         )
+      ) : c.result.kind === "chat" ? (
+        <div className="border-border bg-surface-1 overflow-hidden rounded-lg border">
+          <div className="max-h-96 overflow-auto">
+            <pre className="text-2xs text-ink p-4 font-mono whitespace-pre-wrap">
+              {c.result.text}
+            </pre>
+            <div className="border-border/60 flex justify-end border-t px-4 py-2">
+              <CopyTextButton label="复制回复" text={c.result.text} />
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="border-border bg-surface-1 overflow-hidden rounded-lg border">
-          {c.result.kind === "image" ? (
-            <ViewableImage
-              alt="生成结果"
-              className="max-h-96 w-full object-contain"
-              label="生成结果"
-              src={c.result.url}
-            />
-          ) : c.result.kind === "video" ? (
-            <MediaThumbnail
-              alt="生成结果"
-              as="video"
-              className="max-h-96 w-full object-contain"
-              controls
-              src={c.result.url}
-            />
-          ) : (
-            <div className="max-h-96 overflow-auto">
-              <pre className="text-2xs text-ink p-4 font-mono whitespace-pre-wrap">
-                {c.result.text}
-              </pre>
-              <div className="border-border/60 flex justify-end border-t px-4 py-2">
-                <CopyTextButton label="复制回复" text={c.result.text} />
-              </div>
-            </div>
-          )}
+          <ModelTestMediaPreview
+            alt="生成结果"
+            className="max-h-96 w-full object-contain"
+            kind={c.result.kind}
+            src={c.result.url}
+            zoomable
+          />
         </div>
       )}
 
@@ -355,52 +348,68 @@ function ResultCard({ c, identity }: { c: ResultCardController; identity?: strin
   );
 }
 
-/** 日志卡：有日志才出列表，否则给占位说明。渲染在**中栏**（生成卡下方）——
- *  右栏太窄，等宽字体行频繁截断；贴着生成动作也更好读。
- *  头部操作区：「自动滚动」开关（#4743）+「大屏查看」入口（有本地任务才出现）。 */
+/** 日志卡：有日志或运行失败时展开列表，否则只占一行提示（不再撑一块空灰框）。
+ *  渲染在**中栏**（生成卡下方）—— 右栏太窄，等宽字体行频繁截断；贴着生成动作
+ *  也更好读。头部操作区：「自动滚动」开关（#4743）+「大屏查看」入口（有本地任务才出现）。
+ *  文案说用户看得懂的话（本轮：原「卡住时看最后几行定位节点」是开发话术）。 */
 export function LogsCard({
+  failed,
   logs,
   onOpenScreen,
 }: {
+  /** 运行失败：即使没有日志行也展开，给用户留一个看现场的入口。缺省按未失败处理。 */
+  failed?: boolean;
   logs: Array<TaskLogEntry>;
   /** 打开「大屏查看日志」弹窗；不传 = 当前没有可看的任务（按钮不出现）。 */
   onOpenScreen?: () => void;
 }) {
   const [autoscroll, setAutoscroll] = useState(true);
+  const hasLogs = logs.length > 0;
+  const expanded = hasLogs || failed;
   return (
     <Panel
       action={
-        <>
-          <FieldLabel className="text-muted-foreground text-2xs flex cursor-pointer items-center gap-1.5 select-none">
-            <Checkbox
-              checked={autoscroll}
-              className="accent-primary size-3.5 cursor-pointer"
-              onCheckedChange={(checked) => {
-                setAutoscroll(checked === true);
-              }}
-            />
-            自动滚动
-          </FieldLabel>
-          {onOpenScreen !== undefined && (
-            <Button
-              className="text-ink-muted hover:bg-subtle hover:text-ink-strong text-2xs h-auto rounded-md px-2 py-1"
-              onClick={onOpenScreen}
-              size="sm"
-              variant="ghost"
-            >
-              <Maximize2 className="size-3" data-icon="inline-start" />
-              大屏查看
-            </Button>
-          )}
-        </>
+        expanded ? (
+          <>
+            <FieldLabel className="text-ink-muted text-2xs flex cursor-pointer items-center gap-1.5 select-none">
+              <Checkbox
+                checked={autoscroll}
+                className="accent-primary size-3.5 cursor-pointer"
+                onCheckedChange={(checked) => {
+                  setAutoscroll(checked === true);
+                }}
+              />
+              自动滚动
+            </FieldLabel>
+            {onOpenScreen !== undefined && (
+              <Button
+                className="text-ink-muted hover:bg-subtle hover:text-ink-strong text-2xs h-auto rounded-md px-2 py-1"
+                onClick={onOpenScreen}
+                size="sm"
+                variant="ghost"
+              >
+                <Maximize2 className="size-3" data-icon="inline-start" />
+                大屏查看
+              </Button>
+            )}
+          </>
+        ) : undefined
       }
       icon={<ScrollText />}
       title="执行日志"
     >
-      {logs.length > 0 ? (
-        <TaskLogSection autoscroll={autoscroll} logs={logs} />
+      {expanded ? (
+        hasLogs ? (
+          <TaskLogSection autoscroll={autoscroll} logs={logs} />
+        ) : (
+          <p className="text-ink-soft text-xs leading-relaxed">
+            运行失败 —— 没有捕获到日志行，请查看上方的失败原因。
+          </p>
+        )
       ) : (
-        <EmptySlot>暂无日志 · 生成开始后实时滚动，卡住时看最后几行定位节点</EmptySlot>
+        <p className="text-ink-soft text-xs leading-relaxed">
+          还没有运行日志 —— 点「生成」后会实时显示在这里。
+        </p>
       )}
     </Panel>
   );
@@ -410,12 +419,10 @@ export function LogsCard({
 export function ModelTestResultPanel({
   c,
   excerptPretty,
-  identity,
   onExcerptPretty,
 }: {
   c: ResultPanelController;
   excerptPretty: boolean;
-  identity?: string;
   onExcerptPretty: (pretty: boolean) => void;
 }) {
   const hasDetails = c.requestRows.length > 0 || c.responseRows.length > 0;
@@ -423,44 +430,49 @@ export function ModelTestResultPanel({
     /* max-h 与中/左栏同口径（ISSUE #4983/#4991）：右栏也封顶在显示区域高度，
      * 超出在栏内滚动——三栏都不把页面撑出滚动条。 */
     <div className="flex h-fit w-full shrink-0 flex-col gap-4 xl:max-h-[calc(100dvh-96px)] xl:w-80 xl:overflow-y-auto">
-      <ResultCard c={c} identity={identity} />
+      <ResultCard c={c} />
       {/* 分节点进度可视化（#4811：从中栏挪到右栏「请求」原来的位置）：解析执行日志
           里的 comfy-cli progress/executing 事件按节点出条（#4743）；无进度事件
           （对话 / API 中继）不渲染。 */}
       <TaskProgressPanel logs={c.taskLogs} />
+      {/* 请求 / 响应是调试现场，默认折叠成一个「查看请求 / 响应」入口（本轮：此前
+          它常驻占掉右栏大半屏，把作为最终目标的产物挤成小块）。展开后才出读数。 */}
       {hasDetails ? (
-        <>
+        <Disclosure
+          className="text-ink text-xs font-semibold"
+          defaultOpen={false}
+          marker="chevron"
+          panelClassName="mt-3 flex flex-col gap-4"
+          rootClassName="border-border bg-surface flex flex-col gap-1 rounded-xl border p-4 shadow-sm"
+          trigger="查看请求 / 响应"
+        >
           {c.requestRows.length > 0 && (
-            <Panel hint="本地提交 + 实际请求" icon={<ScrollText />} title="请求">
-              <RequestDetailSection
-                excerptPretty={excerptPretty}
-                generating={c.generating}
-                generatingSince={c.generatingSince}
-                onExcerptPretty={onExcerptPretty}
-                rows={c.requestRows}
-                sent={c.generating || c.responseRows.length > 0}
-                variant="request"
-              />
-            </Panel>
+            <RequestDetailSection
+              excerptPretty={excerptPretty}
+              generating={c.generating}
+              generatingSince={c.generatingSince}
+              onExcerptPretty={onExcerptPretty}
+              rows={c.requestRows}
+              sent={c.generating || c.responseRows.length > 0}
+              variant="request"
+            />
           )}
           {c.responseRows.length > 0 && (
-            <Panel hint="真实调用回来了什么" icon={<CircleAlert />} title="响应">
-              <RequestDetailSection
-                excerptPretty={excerptPretty}
-                generating={c.generating}
-                generatingSince={c.generatingSince}
-                onExcerptPretty={onExcerptPretty}
-                rows={c.responseRows}
-                variant="response"
-              />
-            </Panel>
+            <RequestDetailSection
+              excerptPretty={excerptPretty}
+              generating={c.generating}
+              generatingSince={c.generatingSince}
+              onExcerptPretty={onExcerptPretty}
+              rows={c.responseRows}
+              variant="response"
+            />
           )}
-        </>
+        </Disclosure>
       ) : (
         !c.generating && (
-          <Panel hint="生成后保留 · 可切原始单行" icon={<ScrollText />} title="请求 / 响应">
-            <EmptySlot>生成后这里保留请求与响应读数，可切换格式化 / 原始单行</EmptySlot>
-          </Panel>
+          <p className="text-ink-soft text-xs leading-relaxed">
+            生成后这里保留请求与响应读数，可展开「查看请求 / 响应」核对。
+          </p>
         )
       )}
     </div>

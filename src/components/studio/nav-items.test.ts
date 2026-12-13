@@ -10,11 +10,14 @@ import {
   defaultSidebarTabConfig,
   globalNavItems,
   isProjectTab,
+  isSidebarLibraryItem,
   isTransientView,
   NAV_ITEMS,
   PROJECTS_ENTRY,
   projectTabs,
+  sidebarLibraryStartIndex,
   sidebarNavItems,
+  SIDEBAR_LIBRARY_GROUP,
   viewTabLabel,
   type WorkspaceView,
 } from "./NavItems";
@@ -311,17 +314,43 @@ describe("瞬时页签与配置面（ISSUE #1784 / #3623 / #3798）", () => {
     expect(configurable).not.toContain("home");
   });
 
-  it("侧栏按「创作 / 运行 / 配置」视觉分组，顺序与入口不因分组改变（#5907）", () => {
+  it("侧栏按「创作 / 素材库 / 运行 / 配置」视觉分组，顺序与入口不因分组改变（#5907）", () => {
     const items = sidebarNavItems();
     /* 每一项都有组：漏一项会让它落进上一组的视觉块。 */
     expect(items.every((item) => item.group !== undefined)).toBe(true);
     const groups = items
       .map((item) => item.group)
       .filter((group, index, all) => index === 0 || group !== all[index - 1]);
-    expect(groups).toEqual(["create", "operate", "configure"]);
+    expect(groups).toEqual(["create", "library", "operate", "configure"]);
     /* 组不重排：仍按注册表顺序，首页第一条、工作流库在运行组。 */
     expect(items[0]?.id).toBe("home");
     expect(items.find((item) => item.group === "operate")?.id).toBe("history");
+  });
+
+  it("八个沉淀型库归「素材库」一组，且在侧栏列表里连续（组头只插一次）", () => {
+    const items = sidebarNavItems();
+    const libraryIds = items.filter(isSidebarLibraryItem).map((item) => item.id);
+    expect(libraryIds).toEqual([
+      "assets",
+      "referenceLibrary",
+      "characters",
+      "style",
+      "face",
+      "costumes",
+      "accessories",
+      "effects",
+    ]);
+    /* 连续：组头插在**第一项**之前，组内若被别的组打断就会长出第二个组头 /
+       半截分组 —— 判据按形状钉住，不靠人记。 */
+    const first = sidebarLibraryStartIndex(items);
+    expect(items.slice(first, first + libraryIds.length).every(isSidebarLibraryItem)).toBe(true);
+    /* 组头名与图标只有注册表这一处（视图里不许再写一遍字面量）。 */
+    expect(SIDEBAR_LIBRARY_GROUP.label).toBe("素材库");
+    /* 组头不是一个入口：它没有对应的视图 id，也就不该在导航清单里占一行
+       （否则侧栏会同时出现「素材库」这一项与它旗下八个库）。 */
+    expect(sidebarNavItems().some((item) => item.label === SIDEBAR_LIBRARY_GROUP.label)).toBe(
+      false,
+    );
   });
 
   it("只有「设置」与「UI 控件总览」不在侧栏列表里，但它们仍在全局项清单里", () => {

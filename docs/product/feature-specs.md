@@ -508,6 +508,10 @@
 - 需求：库列表 = 已入库工作流 + 本地磁盘扫到未入库的「待载入」占位行。
 - 行为与验收：待载入行的 id 由绝对路径 sha1 派生（`pendingId`），记住
   `sourcePath`；扫描根来自设置里的 ComfyUI 路径推导，不在库里另配一份。
+- 视图页签（#6471 / #6551）：左栏顶部「全部 / 最近使用 / 收藏 / 未载入」四个互斥视图，选择本地持久化。
+  「未载入」页签（#6551）把此前内联在「全部」树上方那块磁盘待载入项，提升为与最近使用 / 收藏**同级的独立页签**
+  —— 计数徽标常驻顶部，比会滚出视野的块更可发现（仍满足 #5634「别让人以为本地工作流没了」）；点它只看未载入项，
+  载入动作仍只挂右侧按钮（整行不可点，沿用既有约定），无未载入项时给空态文案。
 - 存放位置提示（#3625）：工作流有**两个**落点 —— 原件在用户自己配的磁盘目录
   （`LOCAL_WORKFLOWS_PATH` / ComfyUI workflows 目录）、导入后的记录在
   `workflowTemplate` 表；列表顶部挂两枚「存放位置」徽标说清这件事（换机器时两样
@@ -516,10 +520,13 @@
   浅底胶囊；导入相关动作在右侧独立分组，主按钮「导入工作流」保留描边，
   「管理模型」「漫剧工作流包」「导入自定义节点」降为幽灵档。列表头的存放位置
   行只报「共 N 个」，用途分堆由树的分组标题承担，完整明细留在悬浮说明里。
-- 筛选口径（#4465）：待载入项没有 taskType / 模型标签 —— 来源页签把它们计入
-  `local`、类型页签只计入 `all`（不进具体分类）；**类型 / 模型筛选激活时，
-  待载入区块整块隐藏**（`filterPending`，与 `source=online` 的处理对齐），
-  列表与页签计数从此同一套约定。
+  **来源 / 类型是可多选下拉**（#6534，`ui/multi-select-menu`）：每项一个 checkbox + 计数徽标，
+  默认全勾 = 显示全部、取消某项即隐藏该项、只显示勾选集合；模型标签仍是单选。
+- 筛选口径（#4465 / #6534）：待载入项没有 taskType / 模型标签 —— 来源把它们计入
+  `local`、类型只计入 `all`（不进具体分类）；**类型被收窄（没勾满三档）/ 来源没勾磁盘 /
+  模型筛选激活时，待载入区块整块隐藏**（`filterPending`），列表与页签计数同一套约定。
+  `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
+  全勾 = 该维不筛（等价旧「全部」）。
 - 落点：`src/server/api/routers/workflow-list.ts`、
   `src/lib/workflow/localWorkflows.ts`
 
@@ -1553,18 +1560,19 @@
   运行中状态区另起一行显示当前实例的**启动命令行原文**（解释器 + main.py +
   参数），用于判断实例归属与排查端口占用；端口-only 且进程表定位不到时如实
   显示「未知」，不编造（#5647）。
-  **标题行的主应用 ↔ ComfyUI 网页切换（#6294）**：桌面壳顶部标题栏左侧常驻一枚
-  切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌 iframe
-  页签）之间一键来回，不必为看网页另外占一个临时页签。按钮文案说的是**按下去会
-  去哪**（停在日志页上是「打开 ComfyUI 网页」，停在网页上是「返回主应用」）；页
-  还没开过时这一按会当场把页签开出来（与「打开查看」同一份页签参数、同 id 不叠
-  重复页签），后端未运行则该按钮禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态
-  没有这条标题栏，按钮不渲染。
-- 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
-  `src/components/studio/TitleBarShellSwitch.tsx`（切换按钮）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）、
-  `src/components/studio/logs/RuntimeLogBox.tsx`、
-  `src/lib/comfyui/client.ts`（`freeComfyMemory`）
+   **ComfyUI 视图内的日志界面 ↔ 网页界面切换（#6294）**：在顶栏「ComfyUI」标题
+   右侧放一枚切换按钮，在「ComfyUI 日志界面」（本页）与「ComfyUI 网页界面」（内嵌
+   iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。这一枚只在侧栏选中
+   ComfyUI 这一视图时出现（不是所有界面都显示），ComfyUI 网页页签也不再进侧栏
+   「临时页签」组。按钮文案说的是**按下去会去哪**（停在日志页上是「打开 ComfyUI
+   网页」，停在网页上是「返回 ComfyUI 界面」）；页还没开过时这一按会当场把页签开
+   出来（与「打开查看」同一份页签参数、同 id 不叠重复页签），后端未运行则该按钮
+   禁用并说明「先启动 ComfyUI」。浏览器 / dev 形态没有内嵌页签可切，按钮不渲染。
+ - 落点：`src/components/studio/comfyui/ComfyuiControl.tsx`、
+   `src/components/studio/ComfyuiViewSwitch.tsx`（切换按钮，挂在 `TopBar` 标题右侧）、
+   `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）、
+   `src/components/studio/logs/RuntimeLogBox.tsx`、
+   `src/lib/comfyui/client.ts`（`freeComfyMemory`）
 
 #### FR-CU-02 就绪探测与 ensure
 
@@ -1606,22 +1614,25 @@
   与建议可读（指向指南第 4 点），不静默失败。
 - 落点：`docs/guide-executor-host.md`、设置「创作后端」分区
 
-#### FR-CU-06 标题行主应用 ↔ ComfyUI 网页切换
+#### FR-CU-06 ComfyUI 视图内日志界面 ↔ 网页界面切换
 
-- 状态：已上线
-- 需求（#6294）：桌面壳顶部标题栏左侧常驻一枚切换按钮，在「ComfyUI 日志界面」
-  （主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌 iframe 页签）之间
-  一键来回，不必为看网页另外占一个临时页签。
-- 行为与验收：按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
-  网页」，停在网页上是「返回主应用」；按钮永远指向另一个去处，不存在按了原地
-  不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
+- 状态：已上线（落点修正：从窗口标题行移到顶栏标题右侧、收窄到只在 ComfyUI 视图）
+- 需求（#6294）：在侧栏选中 ComfyUI 后，于顶栏「ComfyUI」标题右侧放一枚切换按钮，
+  在「ComfyUI 日志界面」（主应用里的 FR-CU-01 那一屏）与「ComfyUI 网页界面」（内嵌
+  iframe 页签）之间一键来回，不必为看网页另外占一个临时页签。
+- 行为与验收：这一枚只在侧栏选中 ComfyUI 这一视图时出现（不是所有界面都显示），
+  ComfyUI 网页页签也不再进侧栏「临时页签」组 —— 日志界面与网页界面都收在 ComfyUI
+  视图内部来回切。按钮文案说的是**按下去会去哪** —— 停在日志页上是「打开 ComfyUI
+  网页」，停在网页上是「返回 ComfyUI 界面」；按钮永远指向另一个去处，不存在按了
+  原地不动的档。页签已开着时按下去只切页签、不重探内嵌策略、不重载 iframe；页还没
   开过时当场开页签（与「打开查看」同一份页签参数，同 id 只刷新、不叠重复页签）。
   后端未运行且页也没开过 ⇒ 按钮禁用并说明「先启动 ComfyUI」，不是按下去才报错；
-  后端在不在跑不影响「返回主应用」这一档。浏览器 / dev 形态没有这条标题栏，
-  按钮不渲染。按钮带 `data-no-drag`，落在标题行拖拽区里也点得动。
-- 落点：`src/components/studio/TitleBarShellSwitch.tsx`（按钮）、
-  `src/components/studio/hooks/use-title-bar-shell-switch.ts`（取数与动作）、
-  `src/lib/shell/title-bar-derive.ts`（去处 / 文案 / 动作三档判据）
+  后端在不在跑不影响「返回 ComfyUI 界面」这一档。浏览器 / dev 形态没有内嵌页签可切，
+  按钮不渲染。
+- 落点：`src/components/studio/ComfyuiViewSwitch.tsx`（按钮，由 `TopBar` 按
+  `active === "comfyui"` 条件挂载）、
+  `src/components/studio/hooks/use-comfyui-view-switch.ts`（取数与动作）、
+  `src/lib/shell/comfyui-view-switch.ts`（去处 / 文案 / 动作三档判据）
 
 ---
 
@@ -1777,6 +1788,18 @@
   - 一句固定的『必备』」—— 勾上写「必备」、没勾也写「必备」，读的人看不出
     「没勾 = 可选」。徽标形态与工作流库详情卡片列那一枚同源（共用
     `ContractRequiredBadge`，两处不各写一份胶囊类名）。
+- **seed 口带「控件后行为」四态**（#6514）：像 ComfyUI 那样，种子口不再只是一个数字，
+  可配 固定值 / 递增值 / 递减值 / 随机值（映射 ComfyUI 的 `control_after_generate`；前端
+  `random` 下发时折算成 ComfyUI 词表的 `randomize`，其余三个逐字一致）。四态是**模式级
+  默认**：存在契约（`ModeContract.seedMode`）里、随成品配置基线入库（默认 `random`）、
+  `modeContractsSave` 的 zod 入参一并校验、归一化只在契约真有 seed 口且值合法时保留、进
+  「已改」判据。编辑器在 seed 那一行挂画布同款 `SeedModeButton`（复用现成控件，不另造）。
+  生成下发：工坊 / 测试模型这条本地通道（`buildLibraryWorkflowInput`）在 seed 口连线到
+  节点时补一条 `control_after_generate`——工作流 IO 里作者给这一条 seed 口自己配的
+  `seedMode` 压过契约默认；没连线 / 取不到契约 / 非法值则不发（交回工作流图内自带值，
+  不阻断生成）。四态词表（类型 / 合法值 / 校验 / 折算）收成唯一出处
+  `src/lib/workflow/seed-mode.ts`，画布 `seedModeOverrides` 与契约层同用它。消费层（测试
+  模型界面逐次选择）见 #6458。
 - 落点：`src/components/workshop/mode-contract/ModeContractView.tsx`、
   `src/lib/workshop/mode-contract-defaults.json`（完整基线）、
   `src/lib/workshop/mode-contract-registry.ts`（三层合并与差集）、
@@ -1846,10 +1869,15 @@
   所有配好工坊适配的远端模型都能用，输入与输出都是工坊同款。
 - 行为与验收：工作区侧栏全局项「测试模型」（瞬态页签，`navId=model-test`）。
   用途分图片 / 视频 / 对话（#4080；音频等通道接入后再加页签）。
-  左栏的用途 / 模式 / 模型合并成**一棵就地展开的树**（#4916 / #4952）：默认按用途，
-  可切按来源 / 按模型且偏好本地持久化；同一模型同一模式下按来源再分目录，磁盘 / 官方
-  / 云端工作流互不覆盖；候选只显示**模型名**，不显示工作流名，未绑定模型标签的工作流
-  不进入测试候选。
+   左栏的用途 / 模式 / 模型合并成**一棵就地展开的树**（#4916 / #4952）：默认按用途，
+   可切按来源 / 按模型且偏好本地持久化；同一模型同一模式下按来源再分目录，磁盘 / 官方
+   / 云端工作流互不覆盖；候选只显示**模型名**，不显示工作流名，未绑定模型标签的工作流
+   不进入测试候选。
+   左栏顶部有**「来源 / 用途」多选筛选**（#6534，`ui/multi-select-menu`）：每项一个 checkbox
+   + 全量计数徽标，默认全勾 = 显示全部，取消某项即从树里隐藏该档（两维取交集，`applyModelTreeFacets`），
+   只显示勾选集合；偏好本地持久化（`comfyapp:model-test:tree-facets`），坏数据回落全勾。
+    筛选把候选全藏起来时给「放宽来源 / 用途」的空态提示，而不是「还没有可测的模型」。
+    两枚下拉排在**同一行**（#6566，`ModelTestFacets.tsx` 的 `ModelTreeFacetBar`：不折行、各 `flex-1` 平分宽度）。
   按用途布局的层级（#5896）：**对话用途**没有模式层，二级目录直接用供应商
   （`providersGet` 的供应商名，无归属时回落「本地 / 远端」），三级直接是模型，不再有
   「远端 / 本地」中间层；**图片 / 视频用途**维持用途 → 模式 → 模型名，单一来源时
@@ -1967,6 +1995,9 @@
   恢复动作不产生任何上游请求；参考图不静默带入（与历史页重试同一安全口径），
   需要时由用户重新选图。勾选任意两次逐项比较参数与
   参考图组差异，长参数按原始值判断、展示时再截断，内嵌文件只显示体积摘要。
+  运行记录 localStorage 写穿（#6527）：关掉应用窗口再打开仍恢复本格记录（含「按此参数
+  重跑」可用），清空会落盘、坏存储内容静默丢弃、跨窗口按 `storage` 事件同步——与工作流库
+  运行记录同一套持久化地基（`~/lib/browser-storage`）。
   对话、图片与视频的取消信号都会传到上游请求；即使上游忽略取消并迟到返回成功，
   写结果前仍检查取消状态，不得回写当前模型格。单会话执行日志
   最多保留 300 条，避免长跑无界增长。结果失败是明确状态，并显示端点、耗时与
@@ -2117,11 +2148,12 @@
 
 ## 13. 设置（FR-ST）
 
-#### FR-ST-01 十二个设置分区
+#### FR-ST-01 十三个设置分区
 
 - 状态：已上线（#5945 收敛触控目标、备份行主次与图标档）
-- 需求：设置十二分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
-  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志。
+- 需求：设置十三分区：外观 / 界面页签 / 应用更新 / 本地模型（Ollama）/ 远程模型 /
+  创作后端 / 数据库 / 备份与恢复 / 数据存放位置 / 尺寸配置表 / 退出与后台服务 / 日志 /
+  object_info 缓存（见 FR-ST-09）。
 - 行为与验收：分区表唯一出处（`SETTINGS_SECTIONS`）；外壳三态
   （首帧 loading / 失败降级 / 就绪）；同一份实现挂两个点
   （工作区设置页签 + `/settings` 路由），只差视口高度。外观分区按
@@ -2261,6 +2293,26 @@
   不为了「扁平」牺牲可辨识性；⑤ 不改主题预设与全局圆角 / 颜色 token。
 - 落点：`src/components/ui/settings-card.tsx`、
   `src/app/(main)/settings/components/LlmLocalSection.tsx`
+
+#### FR-ST-09 object_info 缓存查看（#6427）
+
+- 状态：已上线
+- 需求：设置页「诊断」组提供只读的 object_info 缓存查看：把编译期基线、本机
+  快照、运行时内存三层缓存的统计与来源展示出来，供排查 COMBO 候选缺失 / 短标签
+  派值 / 校验拦下入队。
+- 行为与验收：① 概览展示三层各自的类数、基线播种的 ComfyUI 版本与生成时间、
+  本机快照最近刷新时间、内存全量/按类缓存命中与负缓存状态；② 类清单按类名与
+  python 模块搜索，每行标出生效来源（编译基线 / 本机快照，判据与合并时 `at`
+  大者胜一致）、候选字段数与最近确认时间；③ 点开某类才按类读取完整 def 并用
+  JSON 查看器展开，首屏不下发全量 object_info（实测 ~4.7 MB）；④ 缓存读取失败
+  给用户可见的错误与重试，不静默；⑤ 基线入库 JSON 只保留消费方读取的 def 字段
+  （input / input_order / python_module / name），并带播种版本 meta；同步脚本合并
+  本机快照时对同名类候选的实质变化给出冲突提示，不静默覆盖。
+- 落点：`src/lib/comfyui/object-info-disk-cache.ts`（只读 accessor）、
+  `src/lib/comfyui/raw.ts`（内存缓存状态）、
+  `src/server/api/routers/setting.ts`（只读 procedure）、
+  `src/app/(main)/settings/components/ObjectInfoCacheSection.tsx`、
+  `tools/scripts/object-info-baseline-sync.mjs`
 
 ---
 

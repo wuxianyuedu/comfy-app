@@ -495,3 +495,46 @@ describe("HistoryDetailModal 原始 JSON 展示文本缓存（ISSUE #5227 D3）"
     expect(screen.getByText(/"lora"/).textContent).toBe(before);
   });
 });
+
+describe("HistoryDetailModal 特效序列（#6613）", () => {
+  const PRODUCT_IMAGE = {
+    id: "img-1",
+    taskId: "t-1",
+    localPath: "/api/generated/t-1/sheet_0.png",
+    mediaType: "image" as const,
+    seed: null,
+    width: 1024,
+    height: 1024,
+    isCover: false,
+    sortIndex: 0,
+    humanRating: null,
+    isFavorite: false,
+  };
+
+  /* 2D 特效库把序列参数随任务落库（`params.sprite`）；历史这一侧此前只有一张
+   * 静态网格图 —— 看不出它是序列，也没法逐帧。 */
+  it("params.sprite ⇒ 产物区给出播放与逐帧入口", () => {
+    renderModal({
+      ...TASK_DETAIL_BASE,
+      images: [PRODUCT_IMAGE],
+      params: { sprite: { columns: 4, fps: 12, frames: 8, loop: true } },
+    });
+    expect(screen.getByText("第 1 / 8 帧")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "下一帧" }));
+    expect(screen.getByText("第 2 / 8 帧")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "播放序列" }));
+    expect(screen.getByRole("button", { name: "暂停序列" })).toBeInTheDocument();
+  });
+
+  it("没有该参数 / 形状不对 ⇒ 不出现播放入口（旧任务仍是普通图片）", () => {
+    renderModal({ ...TASK_DETAIL_BASE, images: [PRODUCT_IMAGE], params: { prompt: "x" } });
+    expect(screen.queryByRole("button", { name: "播放序列" })).toBeNull();
+    cleanup();
+    renderModal({
+      ...TASK_DETAIL_BASE,
+      images: [PRODUCT_IMAGE],
+      params: { sprite: { columns: 5, fps: 12, frames: 8 } },
+    });
+    expect(screen.queryByRole("button", { name: "播放序列" })).toBeNull();
+  });
+});

@@ -53,7 +53,7 @@ function StageRow({
           <span
             className={cn(
               "truncate text-xs font-medium",
-              done ? "text-muted-foreground" : "text-primary-strong",
+              done ? "text-ink-muted" : "text-primary-strong",
             )}
           >
             {nodeLabel}
@@ -61,7 +61,7 @@ function StageRow({
               <span className="text-ink-fainter ml-1.5 font-normal">{subLabel}</span>
             )}
           </span>
-          <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">{caption}</span>
+          <span className="text-ink-muted text-2xs shrink-0 tabular-nums">{caption}</span>
         </div>
         {/* 没有进度语义的行不画条（#4806）：缓存跳过、以及**瞬时完成**（全程没采集到
          * progress 数字）的节点——假满格是错误信息。运行中无数字仍给不确定态；
@@ -132,7 +132,7 @@ export function TaskProgressPanel({ logs }: { logs: ReadonlyArray<TaskLogEntry> 
     >
       <div className="mb-2 flex items-center justify-between text-xs">
         <span className="font-medium">生成进度（分节点）</span>
-        <span className="text-muted-foreground text-2xs tabular-nums">
+        <span className="text-ink-muted text-2xs tabular-nums">
           解析自执行日志{elapsed === null ? "" : ` · 已运行 ${elapsed}`}
         </span>
       </div>

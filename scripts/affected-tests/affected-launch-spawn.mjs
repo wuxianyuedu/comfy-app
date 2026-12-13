@@ -22,7 +22,7 @@
  */
 /* 命令行长预算留在启动器那一层：它是「整条链怎么分批」的那个数，与分块函数同域，
  * 但账（`scripts/gates/.gate-thresholds.json`）与用例都按它的老落点记 —— 这里只 import。 */
-import { SAFE_ARGV_BUDGET } from "./run-affected-tests.mjs";
+import { SAFE_ARGV_BUDGET } from "./affected-argv-budget.mjs";
 
 import { spawnSync } from "node:child_process";
 import process from "node:process";

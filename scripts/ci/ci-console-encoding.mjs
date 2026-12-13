@@ -234,5 +234,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
       "否掉了：控制台换 65001 与 ANSI 换 UTF-8 之后，四行探针逐字未变）——" +
       " 怎么读这一页见本文件头注与规范 §13.5.3.5",
   );
-  process.exit(0);
+  // 显式 0：这一段跑完就是结束，别让「没写 exitCode」的默认值表达结论。
+  process.exitCode = 0;
 }

@@ -15,6 +15,7 @@
 --color-canvas-deep
 --color-canvas-grid-dot
 --color-canvas-grid-line
+--color-canvas-minimap-bg
 --color-canvas-minimap-mask
 --color-canvas-ruler-ink
 --color-canvas-ruler-shadow

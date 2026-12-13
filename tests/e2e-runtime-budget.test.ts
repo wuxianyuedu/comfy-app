@@ -6,13 +6,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { BrowserContext } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import {
+  collectSamples,
   DISCARD_ROUNDS,
   ROUNDS,
   steadyMin,
   summarize,
+  TIMEOUT_RETRIES,
   type NavigationSample,
 } from "../e2e/support/runtime-budget";
 
@@ -22,6 +25,7 @@ function samplesWith(
   steady: number,
   steadyCount = ROUNDS - DISCARD_ROUNDS,
 ): Array<number | null> {
+  /* 斜坡若干轮 + 稳态若干轮；`null` 是「读不到」这一档的合法取值。 */
   return [
     ...Array.from({ length: DISCARD_ROUNDS }, () => warmup),
     ...Array.from({ length: steadyCount }, () => steady),
@@ -87,6 +91,162 @@ describe("运行时读数口径（steadyMin / 弃前 N 轮）", () => {
      * 且至少留 4 轮稳态（1~2 轮的 min 没有抗噪能力）。 */
     expect(DISCARD_ROUNDS).toBeLessThan(ROUNDS);
     expect(ROUNDS - DISCARD_ROUNDS).toBeGreaterThanOrEqual(4);
+  });
+});
+
+/**
+ * 单轮**超时**的处置（ISSUE #6409）：现场是「同跑 5 份判红、隔离复跑必绿」，红的位置在
+ * `collectSamples` 的采样阶段而不是断言阈值 —— 同伴抢核 / 抢编译队列让某一轮 `goto` 撞上
+ * `navigationTimeout`，于是一整条采集抛了。`Test timed out` 形态归负载（§11.13 同一条取向），
+ * 处置是**重测那一轮**而不是抬预算；别的异常照旧抛（吞掉等于把「判据自己坏了」写成「读数正常」）。
+ *
+ * 用一个假的 `BrowserContext` 喂它：真起浏览器就变成 e2e 了，而这里判的是「异常怎么处置」。
+ */
+describe("单轮超时的处置：重测那一轮，别的异常照旧抛（ISSUE #6409）", () => {
+  /** Playwright 的 goto 超时就长这样（`name` 是 `TimeoutError`）。 */
+  function timeoutError(): Error {
+    const err = new Error("page.goto: Timeout 30000ms exceeded.");
+    err.name = "TimeoutError";
+    return err;
+  }
+
+  /**
+   * 一次导航的应答：抛一个异常，或给出读数（`null` = 读不到）。
+   * 序列**按实际发生的导航**推进（含重测那一次）—— 再按「第几轮」索引就会把重测那次算成下一轮，
+   * 判出来的东西就不是这条用例要判的了。
+   */
+  type Nav = { fail: Error } | { load: number | null };
+
+  /** 造一串导航：`rounds` 里每一项是该轮**第一次**导航的应答，重测一律给 `steady` 读数。 */
+  function plan(rounds: Array<Nav | null>, steady: number): Array<Nav> {
+    const navs: Array<Nav> = [];
+    for (let i = 0; i < ROUNDS; i++) {
+      const first: Nav = rounds[i] ?? { load: 900 - i };
+      navs.push(first);
+      /* 后面若还有重测（`fail` 那一条之外），给稳态读数 —— 判「重测成功」的那一条。 */
+      if ("fail" in first) {
+        navs.push({ load: steady });
+      }
+    }
+    return navs;
+  }
+
+  /** 一个只会 `newPage()` / `goto()` / `close()` 的假上下文：每次 `goto` 消费 `navs` 的下一项。 */
+  function fakeContext(navs: Array<Nav>) {
+    /** 打开过的 page 数（= 导航次数）。 */
+    let opened = 0;
+    let cursor = 0;
+    const context = {
+      newPage: () => {
+        opened += 1;
+        const index = cursor;
+        cursor += 1;
+        /* 序列用尽后一直停在最后一格（那批用例只需「总有一个应答」）。 */
+        const step: Nav = navs[Math.min(index, navs.length - 1)] ?? { load: null };
+        return Promise.resolve({
+          /* 假 page 没有资源要收 —— 真 page 的 `close()` 在 `collectSamples` 的 `finally` 里，
+           * 这条用例判的是「异常怎么处置」，不是关闭语义。三个方法都只给「可 await 的壳」：
+           * 写成 `async` 而体内无 await 会撞 `require-await`，空函数体再撞 `no-empty-function`。 */
+          close: () => Promise.resolve(),
+          goto: () => ("fail" in step ? Promise.reject(step.fail) : Promise.resolve()),
+          /* 假 `evaluate` 同样只要一个可 await 的读数壳。 */
+          evaluate: () =>
+            Promise.resolve(
+              "load" in step && step.load !== null
+                ? { loadEventEnd: step.load, firstContentfulPaint: 250 }
+                : { loadEventEnd: null, firstContentfulPaint: null },
+            ),
+        });
+      },
+    };
+    /**
+     * 假壳只实现 `collectSamples` 用到的那三个方法（`newPage` / `page.goto` / `page.evaluate`
+     * 与 `page.close`），签名与 `BrowserContext` 上同名方法一致。真 `BrowserContext` 另有 40 多个
+     * 成员，这里刻意不给，所以断言写成 `unknown` 中转 —— 那是**结构化收窄**，不是「类型对不上」。
+     */
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 假壳按结构收窄到 BrowserContext 的三个方法，签名逐个对得上
+    return { context: context as unknown as BrowserContext, openedCount: () => opened };
+  }
+
+  it("一轮超时 ⇒ 只重测那一轮，读数落在原有轮次上（不占轮次、不丢样本）", async () => {
+    const rounds: Array<Nav | null> = Array.from({ length: ROUNDS }, () => null);
+    rounds[2] = { fail: timeoutError() };
+    const { context, openedCount } = fakeContext(plan(rounds, 900 - 2));
+    const samples = await collectSamples(context, "/workspace");
+    /* 样本数一条不少 —— 这一格只接「这一轮没测成」，不接「这一轮作废」（作废会让 `弃前 4 轮` 少一轮稳态）。 */
+    expect(samples).toHaveLength(ROUNDS);
+    /* 多开了一个 page（那一次重测），其余每轮各一个。 */
+    expect(openedCount()).toBe(ROUNDS + 1);
+    /* 重测落在**原来那一轮**的位置上，不是追加到末尾（追加会让 `弃前 4 轮` 把斜坡重排）。 */
+    expect(samples[2]?.loadEventEnd).toBe(900 - 2);
+    /* 其余轮次按原样留在原位置 —— 位置错位会让这份读数的斜坡长度静默改变。 */
+    expect(samples[0]?.loadEventEnd).toBe(900);
+    expect(samples[ROUNDS - 1]?.loadEventEnd).toBe(900 - (ROUNDS - 1));
+  });
+
+  it("别的异常（不是超时）照旧抛 —— 取数口径坏了不许被吞成「读数正常」", async () => {
+    const boom = new Error("page.evaluate: Execution context was destroyed");
+    const { context } = fakeContext([{ fail: boom }]);
+    await expect(collectSamples(context, "/workspace")).rejects.toThrow(/Execution context/);
+  });
+
+  it("连续超时用完重测上限 ⇒ 抛，并且话术说的是「这一轮测不成」而不是「首屏超预算」", async () => {
+    /* 上限用完还在超时：这台机在这段时间里连一次导航都完成不了，那是负载／环境的事实。
+     * 话术必须与「超出预算」分开 —— 混起来就是把真因藏进性能红里（本 ISSUE 的现场形态）。 */
+    const navs: Nav[] = Array.from({ length: TIMEOUT_RETRIES + 1 }, () => ({
+      fail: timeoutError(),
+    }));
+    const { context, openedCount } = fakeContext(navs);
+    await expect(collectSamples(context, "/workspace")).rejects.toThrow(/连一次导航都完成不了/);
+    /* 那几轮只试了「首次 + 重测上限」次就放弃 —— 不会把余下的轮次都耗在这上面。 */
+    expect(openedCount()).toBe(TIMEOUT_RETRIES + 1);
+  });
+});
+
+/**
+ * `loadEventEnd` 只在生产构建档判（ISSUE #6409 的第二条根因）。
+ *
+ * 基线是在 `start`（首屏零编译）档量的，而 `dev` 档的 `loadEventEnd` 会吃进 Turbopack 按需编译 ——
+ * 同跑实测 696.6 / 822.9 / 1010.2ms 三跑全在 2× 之外，隔离跑同一份却绿。这条判据钉两件：
+ * ① 分档存在且**分对了**（`start` 判、`dev` 不判）；② `dev` 那一侧**念出来**而不是静默跳过
+ *    （降档永远要被读出来，§13.5.25）。
+ *
+ * 它跑在源码文本上（spec 由 Playwright 加载、不在 vitest 的模块图上），所以判的是那句判据的
+ * **形状**：两个分支都得在，且 `dev` 那支必须留一条可读的注解。
+ */
+describe("`loadEventEnd` 只在生产构建档判，且降档要念出来（ISSUE #6409）", () => {
+  const specSrc = readFileSync(join(process.cwd(), "e2e/runtime-budget.spec.ts"), "utf8");
+
+  it('`loadEventEnd` 的断言被 `SERVER_MODE === "start"` 收着（不是无档位地判）', () => {
+    const assertAt = specSrc.search(/toBeLessThanOrEqual\(\s*loadBudget\s*\)/);
+    expect(assertAt, "`loadEventEnd` 那条断言不见了").toBeGreaterThan(-1);
+    const guardAt = specSrc.lastIndexOf('SERVER_MODE === "start"', assertAt);
+    expect(
+      guardAt,
+      "`loadEventEnd` 的断言没有被档位收着 —— dev 档同跑会拿错基线判性能",
+    ).toBeGreaterThan(-1);
+    /* 收它的那个 `if` 必须在断言之前、且中间没有别的大括号把分支合上 —— 用距离做粗判：
+     * 断言就写在这个 `if` 的块里（同一段源码里两处相邻）。 */
+    expect(assertAt - guardAt).toBeLessThan(200);
+  });
+
+  it("`dev` 档降档要**念出来**：留一条带读数的注解，不许静默跳过", () => {
+    const elseAt = specSrc.indexOf("} else {", specSrc.indexOf('SERVER_MODE === "start"'));
+    expect(elseAt, "缺 else 分支 ⇒ 分档写成了单向的 `if`").toBeGreaterThan(-1);
+    const branch = specSrc.slice(elseAt, elseAt + 900);
+    expect(branch, "dev 档那一支没有留注解 ⇒ 降档会被读成「已通过」").toContain("annotations.push");
+    expect(branch, "注解要带读数（detail），否则念了也不知道这一跑量到多少").toContain("detail");
+  });
+
+  it("FCP 那一档**照旧两档都判**（分档只针对 loadEventEnd，不是整条放行）", () => {
+    /* prettier 会把长断言折成 `expect(...).toBeLessThanOrEqual(\n  fcpBudget,\n)`，
+     * 所以定位的是**断言调用的开头**（`.toBeLessThanOrEqual(` 紧跟 fcpBudget 那一支），
+     * 不按整行文本也不靠括号相邻。 */
+    const fcpAt = specSrc.search(/toBeLessThanOrEqual\(\s*\n?\s*fcpBudget,/);
+    const startGuardAt = specSrc.indexOf('SERVER_MODE === "start"');
+    expect(fcpAt).toBeGreaterThan(-1);
+    /* FCP 的断言必须在档位 `if` **之前**（无条件判）。 */
+    expect(fcpAt, "FCP 也被收进档位分支了 —— 那等于 dev 档整条不判").toBeLessThan(startGuardAt);
   });
 });
 

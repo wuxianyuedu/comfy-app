@@ -4,7 +4,7 @@
  * 负责共享 wfList / modelTagLib 拉取（模块级在途去重）、所选工作流的动态 IO 表与模式加载、
  * ioKey 渲染期重置、默认值播种 effect 与筛选失效 effect。节点数据与 `patch` 由父级显式传入。
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { reconcileInputValues, type WorkflowIOMap } from "~/components/studio/workflow-io";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type {
@@ -199,16 +199,21 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
       alive = false;
       clearTimeout(t);
     };
-    /* patch 是把映射写回节点的唯一通道；它由 CanvasNode 的 useCallback(id,
-     * setNodes) 定义，本 hook 里只需在 workflow 变化时用一次，故显式忽略其
-     * 依赖（与下方 seededFor / 筛选 effect 同口径）。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [d.kind, d.workflowId]);
+    /* `patch` 是把映射写回节点的唯一通道，也是稳定引用（父级 `useCallback([id, setNodes])`）
+     * ⇒ 写进依赖不改变「只在 workflow 变化时写一次」这个触发点；补上它就不再需要压
+     * `react/exhaustive-deps`（`react/rule-suppression`）。 */
+  }, [d.kind, d.workflowId, patch]);
 
   /* IO 加载完成后用工作流的默认值给动态表单播种一次，好让
    * 表单完整填充（而不是空白），且生成 payload 带上
    * 每个暴露针脚的当前值。只有工作流变化时才重新播种。 */
   const seededFor = useRef<string | null>(null);
+  /* 「重置播种标记」的**唯一出口**：ref 由本 hook 拥有，下游（回调簇 / 生成面板）只拿得到
+   * 这个函数。直接给它们 ref 对象去写 `current` 会被 `react/immutability` 判成「改别人的
+   * props」（#6444 清账批）—— 而「谁能改这把 ref」本来也只该有一处。 */
+  const resetSeededFor = useCallback(() => {
+    seededFor.current = null;
+  }, []);
   useEffect(() => {
     if (
       (d.kind !== "workflow" && d.kind !== "image" && d.kind !== "video" && d.kind !== "picture") ||
@@ -222,12 +227,11 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     seededFor.current = d.workflowId ?? null;
     const reconciled = reconcileInputValues(wfIO, d.workflowInputs ?? {});
     patch({ workflowInputs: reconciled });
-    /* `patch` 有意不入依赖：它是 `useCallback([id, setNodes])` 的产物，
-     * 本 hook 每次渲染拿到的都是同一个引用；`seededFor` 也只在
-     * 「workflowId 换了」那一刻放行，与上面那段同口径（规范 §13.4 的
-     * 「规则静态盲区」——按 id 触发的意图，静态推不出来）。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [wfIO, d.kind, d.workflowId]);
+    /* 依赖全写齐：`patch` 与 `seededFor`（ref）都是稳定引用，`d.workflowInputs` 只在
+     * 它本身被 patch 时才换引用 —— 而那时 `seededFor` 的「一个 workflowId 只播一次」
+     * 守卫会立刻放行，不产生额外写入。原先靠 `oxlint-disable` 压规则
+     * （`react/rule-suppression`），现在靠守卫本身把语义说清。 */
+  }, [wfIO, d.kind, d.workflowId, d.workflowInputs, patch]);
 
   /* Issue 1: 当「模型标签 / 来源」筛选变化导致当前已选
    *  工作流掉出过滤列表时，把参数清空回节点初始态（与显式换工作流语义一致）。
@@ -284,11 +288,10 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     return () => {
       clearTimeout(t);
     };
-    /* `patch` / `d` / `setTimeout` 之外还读了 `seededFor`（ref，稳定引用）——
-     * 三个筛选条件的变化才是本 effect 的触发点；`d` 是渲染期新对象，
-     * 挂进依赖会让每次节点数据变动都重跑一遍 `setTimeout(0)` 的重置。 */
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [modelFilter, sourceFilter, wfList, d.kind, d.workflowId]);
+    /* 触发点仍是「筛选条件 / 节点身份」：`patch` 是稳定引用（父级 `useCallback([id, setNodes])`），
+     * `seededFor` 是 ref；`d` 只取它的两个稳定字段（`kind` / `workflowId`）—— 挂整个 `d`
+     * 会让每次节点数据变动都重跑一遍 `setTimeout(0)` 的重置。补 `patch` 后不再压规则。 */
+  }, [modelFilter, sourceFilter, wfList, d.kind, d.workflowId, patch]);
 
   return {
     wfList,
@@ -304,5 +307,6 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
     sourceFilter,
     setSourceFilter,
     seededFor,
+    resetSeededFor,
   };
 }

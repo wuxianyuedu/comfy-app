@@ -1,0 +1,3 @@
+## Changed
+
+- **oxlint 判决面开第一批「全规则档」规则（ISSUE #6444）**：预设 `oxlint-config-awesomeness` 里「开着 + 本仓挂得上该插件 + 判决面此前没开」的 45 条缺口规则中，**10 条全仓 0 命中**的先抬成判决项（`eqeqeq`、`no-throw-literal`、`no-void`、`prefer-promise-reject-errors`、`prefer-template`、`unicode-bom`、`typescript/consistent-type-definitions`、`typescript/no-import-type-side-effects`、`unicorn/prefer-node-protocol`、`unicorn/prefer-number-properties`）—— 判据是判决口本身：抬上去后 `pnpm lint` 全仓 `--type-aware` 仍 exit 0（50s）。剩余 **35 条 / 8940 处 / 2031 份**（有存量，按规则待分批）与另 **466 条**属本仓未安装的外部 jsPlugin（`react-doctor` 一族 431 条等），逐条读数、口径与下一批顺序记进 `docs/audits/2026-11-04-oxlint-t1-burndown.md` 第四节。

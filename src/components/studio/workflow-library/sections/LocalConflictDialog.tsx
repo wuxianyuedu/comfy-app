@@ -80,7 +80,7 @@ export function LocalConflictDialog({
           {conflicts.length === 0 ? (
             /* 没差异也要说清「为什么还要你选」：两句，沿用 conflicts 那一档 section
              * 的浅底样式，不另起第三层容器（#5980 P2）。 */
-            <section className="text-muted-foreground rounded-md border p-3 text-sm">
+            <section className="text-ink-muted rounded-md border p-3 text-sm">
               <p>两份配置一致，没有可对比的差异。</p>
               <p className="mt-1">
                 仍可选「另存为新名」保留两份，或「取消」退出；只有明确要替换本地文件才选「覆盖本地」。
@@ -93,12 +93,12 @@ export function LocalConflictDialog({
                   本地：{conflict.template.name}
                   {conflict.template.sourcePath !== null &&
                     conflict.template.sourcePath !== undefined && (
-                      <span className="text-muted-foreground ml-2 text-xs">
+                      <span className="text-ink-muted ml-2 text-xs">
                         磁盘 · {conflict.template.sourcePath}
                       </span>
                     )}
                 </h3>
-                <p className="text-muted-foreground mb-2 text-xs">
+                <p className="text-ink-muted mb-2 text-xs">
                   共 {conflict.diff.differences.length} 处差异
                   {!conflict.diff.hasDifferences && " · 配置一致"}
                 </p>
@@ -122,7 +122,7 @@ export function LocalConflictDialog({
             </Button>
           </div>
           <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-            <span className="text-muted-foreground text-xs">
+            <span className="text-ink-muted text-xs">
               覆盖会替换既有本地同名文件并丢失其原有配置，此操作不可撤销。
             </span>
             <Button onClick={onOverwrite} variant="danger">
@@ -139,7 +139,7 @@ function DiffTable({ entries }: { entries: Array<WorkflowDiffEntry> }) {
   return (
     <Table className="text-xs">
       <TableHeader>
-        <TableRow className="text-muted-foreground text-left">
+        <TableRow className="text-ink-muted text-left">
           <TableHead className="py-1 pr-2">分类</TableHead>
           <TableHead className="py-1 pr-2">变更</TableHead>
           <TableHead className="py-1 pr-2">位置</TableHead>
@@ -155,10 +155,10 @@ function DiffTable({ entries }: { entries: Array<WorkflowDiffEntry> }) {
             </TableCell>
             <TableCell className="py-1 pr-2 whitespace-nowrap">{entry.change}</TableCell>
             <TableCell className="py-1 pr-2 break-all">{entry.key}</TableCell>
-            <TableCell className="text-muted-foreground py-1 pr-2 break-all">
+            <TableCell className="text-ink-muted py-1 pr-2 break-all">
               {displayValue(entry.left)}
             </TableCell>
-            <TableCell className="text-muted-foreground py-1 break-all">
+            <TableCell className="text-ink-muted py-1 break-all">
               {displayValue(entry.right)}
             </TableCell>
           </TableRow>

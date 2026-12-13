@@ -9,10 +9,39 @@ import net from "node:net";
 export const E2E_PREFLIGHT_ENV_KEY = "E2E_PREFLIGHT";
 
 /**
- * 一次 pre-flight 的结论：两个端口在起 Playwright 之前有没有人应答。两个布尔各答一件事（不合并成「有冲突」
- * —— 冲突要看「谁在应答」，这里只回答得了「有没有人在」）。
- * @typedef {{appOccupied: boolean, fakeOccupied: boolean}} PreflightResult
+ * 一次 pre-flight 的结论：两个端口在起 Playwright 之前有没有人应答 + **本轮的负载形态档**。前两个布尔各答一件事
+ * （不合并成「有冲突」—— 冲突要看「谁在应答」，这里只回答得了「有没有人在」）。
+ * `serverMode` 是第三个格（ISSUE #6409）：负载敏感的那几条读数要按它分档，而**本文件是当场唯一知道这件事的地方**
+ * （判据本体在 `scripts/e2e/e2e-run.mjs` 的 `resolveServerMode()`，那份读的是它的出题），细节见 `readServerMode`。
+ * @typedef {{appOccupied: boolean, fakeOccupied: boolean, serverMode?: "dev" | "start"}} PreflightResult
  */
+
+/**
+ * 本轮 webServer 跑的是哪一档（ISSUE #6409）。
+ *
+ * 为什么这格要跟着 pre-flight 一起走：两个档的**负载形态完全不同** —— `dev` 是 Turbopack 按需编译（首屏现场
+ * 编译，并发抢编译队列），`start` 是生产构建（首屏零编译）。负载敏感的读数（`e2e/runtime-budget.spec.ts` 的采样）
+ * 必须知道自己在哪一档里，否则「同跑被抢核」与「这台机器就该这么慢」在读数上同形。
+ *
+ * 为什么落在**这个模块**而不是再开一条 env：`e2e-run.mjs` 已经在起 Playwright 前把 pre-flight 编码进
+ * `E2E_PREFLIGHT` 一带而过（`encodePreflight` / `decodePreflight` 各只有一份实现），再加一个键就是给「谁写谁读」
+ * 添第二个落点。档位本身仍由 `resolveServerMode()` 判 —— 这里只是把它原样放进已经要走的那条通道。
+ *
+ * 缺省值刻意与 `playwright.config.ts` 的 `resolveWebServerCommand()` 同形：手工 `pnpm exec playwright test`
+ * 时这份结论根本不存在（同 `decodePreflight` 那条「读不出就当没有」），配置那边的 `env.CI || env.PNPM_START`
+ * 才是兜底。
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {"dev" | "start"}
+ */
+export function readServerMode(env = process.env) {
+  const explicit = String(env.COMFY_E2E_SERVER ?? "")
+    .trim()
+    .toLowerCase();
+  if (explicit === "dev" || explicit === "start") {
+    return explicit;
+  }
+  return env.CI || env.PNPM_START ? "start" : "dev";
+}
 
 /**
  * 探一次端口有没有人应答。用 TCP 而非 HTTP：`fetch` 会等响应头，而「占了端口却不答 HTTP」的进程照样是占用
@@ -67,6 +96,7 @@ export function encodePreflight(result) {
   return JSON.stringify({
     appOccupied: !!result.appOccupied,
     fakeOccupied: !!result.fakeOccupied,
+    serverMode: readServerMode(),
   });
 }
 
@@ -90,9 +120,14 @@ export function decodePreflight(raw) {
     if (typeof parsed.fakeOccupied !== "boolean") {
       return null;
     }
+    /* 档位那一格**不认识就当作没有**（老版本编码出来的那一行没有这个键）：它是增强，不是判据地基 ——
+     * 认不出来时下游落回它与 `resolveWebServerCommand()` 共用的缺省，而不是让整份 pre-flight 作废。 */
+    const serverMode =
+      parsed.serverMode === "dev" || parsed.serverMode === "start" ? parsed.serverMode : undefined;
     return {
       appOccupied: parsed.appOccupied,
       fakeOccupied: parsed.fakeOccupied,
+      ...(serverMode ? { serverMode } : {}),
     };
   } catch {
     return null;

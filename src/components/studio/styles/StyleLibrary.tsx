@@ -72,11 +72,9 @@ function StyleRow({
       <TruncatedText className="block w-full truncate text-sm font-medium">
         {style.name}
       </TruncatedText>
-      <span className="text-muted-foreground block w-full text-xs leading-snug">
-        {style.description}
-      </span>
+      <span className="text-ink-muted block w-full text-xs leading-snug">{style.description}</span>
       {style.tags.length > 0 && (
-        <TruncatedText className="text-muted-foreground text-2xs block w-full truncate">
+        <TruncatedText className="text-ink-muted text-2xs block w-full truncate">
           {style.tags.join(" · ")}
         </TruncatedText>
       )}
@@ -289,7 +287,7 @@ export function StyleLibrary() {
             <div className="relative min-w-0 flex-1">
               <Search
                 aria-hidden="true"
-                className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                className="text-ink-muted absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
               />
               <Input
                 aria-label="搜索画风提示词"
@@ -313,7 +311,7 @@ export function StyleLibrary() {
             </Button>
           </div>
 
-          <div className="text-muted-foreground my-2 flex items-center justify-between text-xs">
+          <div className="text-ink-muted my-2 flex items-center justify-between text-xs">
             <span>
               已选 {chosen.length} / {c.styles.length} 种画风
             </span>
@@ -389,7 +387,7 @@ export function StyleLibrary() {
             )}
             {!c.loading && c.loadError === "" && c.styles.length === 0 && (
               <div className="flex flex-col items-start gap-2 py-2">
-                <p className="text-muted-foreground text-xs">
+                <p className="text-ink-soft text-xs">
                   没有匹配「{c.search}」的画风，试试别的关键词或新建一个。
                 </p>
                 <Button
@@ -491,9 +489,7 @@ export function StyleLibrary() {
                 </Button>
               </div>
             )}
-            {c.copyFeedback !== "" && (
-              <p className="text-muted-foreground text-xs">{c.copyFeedback}</p>
-            )}
+            {c.copyFeedback !== "" && <p className="text-ink-soft text-xs">{c.copyFeedback}</p>}
             <div className="flex items-center gap-3">
               <Button
                 disabled={c.generating || chosen.length === 0}

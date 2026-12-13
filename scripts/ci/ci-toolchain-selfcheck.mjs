@@ -467,7 +467,7 @@ export function main() {
       console.error(`  ✗ ${p}`);
     }
     console.error("\n清单与背景见 docs/standards/13-提交与-code-review.md §13.5.3.5。");
-    process.exit(1);
+    return 1;
   }
   console.log("\n工具链自证通过 ✓");
   return 0;
@@ -517,5 +517,6 @@ export {
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main());
+  // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+  process.exitCode = main();
 }

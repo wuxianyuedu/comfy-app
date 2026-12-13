@@ -40,7 +40,7 @@ function renderWithHost(actions: React.ReactNode, active = true) {
 
 describe("视图动作槽", () => {
   it("有宿主时动作落在宿主里，屏内不再就地渲染那一行", () => {
-    const { container, host } = renderWithHost(<button>刷新</button>);
+    const { container, host } = renderWithHost(<button type="button">刷新</button>);
     expect(host.textContent).toContain("刷新");
     /* 屏内那一条**不许**留着 —— 留着就等于那一行空气还在（正是本笔要治的）。 */
     expect(container.querySelector('[data-slot="view-actions-inline"]')).toBeNull();
@@ -50,7 +50,7 @@ describe("视图动作槽", () => {
     const { container } = render(
       <ViewActionsProvider>
         <ViewActions>
-          <button>刷新</button>
+          <button type="button">刷新</button>
         </ViewActions>
       </ViewActionsProvider>,
     );
@@ -64,7 +64,7 @@ describe("视图动作槽", () => {
   });
 
   it("非当前页签的动作一个都不进顶栏（页签切走不卸载的另一半）", () => {
-    const { host } = renderWithHost(<button>刷新</button>, false);
+    const { host } = renderWithHost(<button type="button">刷新</button>, false);
     expect(host.textContent).toBe("");
     expect(screen.queryByRole("button", { name: "刷新" })).toBeNull();
   });
@@ -72,7 +72,7 @@ describe("视图动作槽", () => {
   it("不挂提供者时按「就是当前屏」处理（组件用例与 Storybook 没有壳）", () => {
     render(
       <ViewActions>
-        <button>刷新</button>
+        <button type="button">刷新</button>
       </ViewActions>,
     );
     expect(screen.getByRole("button", { name: "刷新" })).toBeTruthy();

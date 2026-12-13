@@ -270,6 +270,39 @@ describe("setting.get", () => {
   });
 });
 
+// ─────────────────────────── objectInfoCache（#6427） ───────────────────────────
+
+describe("setting.objectInfoCacheStatus / objectInfoCacheClass", () => {
+  it("概览回三层统计，不掺完整 def（避免下发全量 object_info）", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheStatus();
+    expect(typeof res.disk.baseline.classCount).toBe("number");
+    expect(typeof res.disk.baseline.meta.generatedAt).toBe("number");
+    expect(typeof res.disk.local.classCount).toBe("number");
+    expect(typeof res.disk.local.updatedAt).toBe("number");
+    expect(typeof res.disk.merged.classCount).toBe("number");
+    expect(Array.isArray(res.disk.classes)).toBe(true);
+    expect(typeof res.memory.full.classCount).toBe("number");
+    expect(typeof res.memory.inflight).toBe("boolean");
+    /* 类清单只带元信息，不下发完整 def。 */
+    for (const item of res.disk.classes) {
+      expect(Object.keys(item).sort()).toEqual([
+        "at",
+        "comboFieldCount",
+        "name",
+        "pythonModule",
+        "source",
+      ]);
+    }
+  });
+
+  it("按类读定义：查不到的类回 null", async () => {
+    const res = await createCaller(makeCtx()).objectInfoCacheClass({
+      name: "DefinitelyAbsentClass_6427",
+    });
+    expect(res.def).toBeNull();
+  });
+});
+
 // ──────────────────────────────── runtimeFormat ────────────────────────────────
 
 describe("setting.runtimeFormat —— 本次运行是检出还是分发（ISSUE #5450）", () => {
@@ -356,6 +389,7 @@ describe("setting.openExternal —— 交给系统浏览器之前的协议闸（
   it.for([
     ["file:///C:/Users/me/.env"],
     ["file:///etc/passwd"],
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     ["javascript:alert(document.cookie)"],
     ["comfyapp://open?path=C:/"],
     ["search-ms:query=x"],
@@ -390,6 +424,7 @@ describe("setting.comfyEmbeddable", () => {
   /* SAFETY: 类型断言已复核 */
   it.for([
     ["file:///C:/ComfyUI", "http://127.0.0.1:3100"],
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     ["http://127.0.0.1:8188", "javascript:alert(1)"],
   ] as const)("输入层就拒非 http(s)（%j / %j），不发探测请求", async ([base, hostOrigin]) => {
     await expect(

@@ -87,6 +87,7 @@ pnpm screenshot /workspace --full-page         # 整页而不是只截视口
 pnpm screenshot /settings --wait-for "text=本地模型"  # 等某个元素出现再截（首屏数据落定的可靠信号）
 pnpm screenshot /workspace --click "button:has-text('模式契约')"  # 加载后点开某个控件再截（非路由的 sidebar view）
 pnpm screenshot / --no-server                  # 应用已经在跑，别自己起
+pnpm screenshot /history --allow-blank         # 这一屏本来就是空态/骨架 ⇒ 显式放行（缺省不放行）
 pnpm screenshot --help                         # 全部选项
 ```
 
@@ -129,6 +130,47 @@ pnpm screenshot /workspace --click "button:has-text('控制台')" --theme dark -
   用 `--wait-for` 点名要等的那个元素 —— 那比猜「加载完了没」可靠。
 - **图落本机**：`log/screenshots/<路由>-<主题>.png`（`/log/` 已被 `.gitignore` 忽略 —— 截图是交付读数，不是仓库产物）。
 - 应用没在跑时脚本会**自己起**（`scripts/dev.mjs`，与 `pnpm dev` 同一条入口），截完**收掉自己起的那棵进程树**。
+
+## 拍到的不是真界面：失败读数与 `--allow-blank`（ISSUE #6470）
+
+工具此前只会在失败时打一句 playwright 的 `waitForSelector: Timeout` —— 而「路由点错了 /
+页面停在骨架 / 后端报错」三种处境在读者眼里完全一样（#6467 的现场：真实原因是开发库
+schema 落后导致列表查询 `no such column`，工具全程没念日志，只能自己去翻 `db.sqlite`）。
+现在两处都补上了：
+
+**① 失败时念现场**（`scripts/devtools/screenshot-diagnostics.mjs`，判据由
+`tests/screenshot-diagnostics.test.ts` 钉住）：
+
+```
+[screenshot] ✗ 截图失败（/workspace）：page.waitForSelector: Timeout 60000ms exceeded.
+[screenshot] ── dev server 日志末 30 行（本次自己起的应用；后端报错通常就在这里）──
+  ⨯ DrizzleQueryError: Failed query: select * from workflow_template
+  no such column: origin
+[screenshot] ⚠ 这段日志里有「开发库 schema 落后于当前检出」的形状：
+  no such column: origin
+[screenshot]   出口：跑一次 pnpm db:push（或 pnpm db:migrate）把本地库对齐 schema.ts，再重跑本命令。
+[screenshot] ── 浏览器 console / pageerror（error 级 0 条）──
+[screenshot] · 浏览器侧 0 条 error 级 —— 更可能是路由 / 选择器写错，而不是页面真抛错。
+```
+
+复用的是**已在跑**的应用时没有那段日志（它不在本进程里），工具会明说这一点，
+而不是装作「日志里没有」。「复用的应用没有输出」与「输出里没有报错」是两件事。
+
+**② 骨架态不许报 ✓**：没给 `--wait-for` 时，截完先取一次读数 —— 本仓 `Skeleton` 基元的
+标记（`data-slot="skeleton"`）还在场，或可见文本 0 字 ⇒ **不报 ✓、退 1**，并给三条出口：
+
+```
+[screenshot] ⚠ 这张图疑似不是真界面：页面上还有 2 个 loading 骨架（data-slot="skeleton"）—— 首屏数据没落定
+[screenshot]   这一张**不算**交付截图：骨架/空态不是「改后真实运行」（规范 §13.12）。
+[screenshot]   出口：① 给首屏数据落定的信号 --wait-for "<选择器>"
+[screenshot]         ② 先 --settle 5000 拍一张，看界面停在哪
+[screenshot]         ③ 确认这一屏本来就是空的 ⇒ 加 --allow-blank 显式放行
+```
+
+图**仍然落盘**（可以先打开看一眼），只是不给成功读数。给了 `--wait-for` 就不判骨架 ——
+调用方已经点名了「什么算落定」，那比启发式可靠。判据只认 `data-slot="skeleton"`，
+不认 `animate-pulse` / `role="status"` 这类到处都在的类名与角色（`role="status"` 在
+`src` 里有 72 处，按它判会把健康页判成骨架）。
 
 ## 明暗两态
 

@@ -89,6 +89,21 @@ const nearLimitFiles = {};
 const SPLIT_HINT_LINES = 900;
 
 /**
+ * **推荐规模 / 棘轮触发线**（ISSUE #6511，改判见 #6601）：900 是硬上限、不是目标。基线已超此值的
+ * 文件一旦被本次改动**改大**，棘轮即拦（见 `file-size-ratchet.cjs` 的 `ratchetCeiling`）；
+ * 触碰但没改长 ⇒ 放行，只出收缩建议读数。与 infra 侧那份同数（账 `r5-recommended-lines` 组内必须同数）。
+ */
+const R5_RECOMMENDED_LINES = 500;
+
+/**
+ * **收缩建议的台阶**（ISSUE #6511 立，#6601 起降级为读数）：建议上限 = `max(推荐, 基线 − 本值)`，
+ * 只进 `[structure]` 那一行读数、**不进退码** —— 拦不拦只看有没有超过基线。
+ * 保留它是为了让「朝推荐收敛」仍有节奏，而不是把拆分工作量强塞进每一笔不相关的触碰。
+ * （账 `r5-shrink-step` 组内必须同数。）
+ */
+const R5_SHRINK_STEP = 30;
+
+/**
  * **临近拆分提醒线**（ISSUE #3473）：到这个行数就点名让人规划拆分，不等撞闸。
  *
  * 它不是第二道闸 —— 「提醒做成闸」等于把 800 变成第二个 900，同样的撞闸形态
@@ -119,6 +134,13 @@ const {
 } = require("./file-structure-rules.cjs");
 const { gateFail, gatePass } = require("../ci/ci-log.mjs");
 const { renderProximityLines } = require("./file-size-proximity.cjs");
+const {
+  baseLineCount,
+  changedModifiedFiles,
+  ratchetCeiling,
+  ratchetTarget,
+  resolveBaseRef,
+} = require("./file-size-ratchet.cjs");
 
 /* 无 `--update` / `--strict`:R5 已是硬闸(ISSUE #1811 收掉那两条通道),
  * 而它们是这份脚本里唯一读 ARGS 的地方 —— 旗标整个删掉,不留「传了也没用」的
@@ -228,13 +250,9 @@ const { renderProximityLines } = require("./file-size-proximity.cjs");
           (rel.startsWith("src/app/") && NEXT_RESERVED.has(base)) ||
           CONVENTION_EXEMPT.has(rel) ||
           isDirectoryIndex;
-        if (isUiDir) {
-          // shadcn 约定:kebab-case,禁止大写开头
-          if (/^[A-Z]/.test(base)) {
-            problems.push(`R1(ui) 组件文件须 kebab-case:${rel}`);
-          }
-        } else if (!reserved && !/^[A-Z]/.test(base)) {
-          problems.push(`R1 组件文件须 PascalCase:${rel}`);
+        const r1 = r1Problem({ base, rel, isUiDir, reserved });
+        if (r1 !== null) {
+          problems.push(r1);
         }
         if (rel.startsWith("src/lib/")) {
           problems.push(`R4 lib 下禁止 .tsx:${rel}`);
@@ -560,6 +578,61 @@ for (const [f, n] of Object.entries(oversizedFiles).sort((a, b) => b[1] - a[1]))
   problems.push(`R5 超限文件(${f} → ${n} 行,阈值 ${SPLIT_HINT_LINES})。拆分(规范 §12.6 R5)`);
 }
 
+// ── R5 的「改动不得增长」棘轮(ISSUE #6511 立，#6601 改判)──
+// 900 是硬上限、不是目标:本次改动**修改过**的、基线 > 推荐的文件,**不许改大**(上限就是基线)。
+// 触碰但一行没变长 ⇒ 放行,只出「建议收到 ≤ N 行」的读数 —— 原口径要求每笔触碰至少降 30 行,
+// 把纯改档的 PR 也硬拦了(master 上 >500 行的 src/** 有 150 个;现网 PR #6571 连红七次,#6601)。
+// 基线取自 git 合并基线(无账本 JSON ⇒ 没有「改账本登记存量」的后门);不碰不受限(不是第二道尺寸闸);
+// 取不到基线(非 git / 沙箱无 origin / 新增文件)时跳过、不误伤。
+const ratchetReadings = [];
+(function ratchetOversizedOnTouch() {
+  const base = resolveBaseRef();
+  if (base === null) {
+    return;
+  }
+  const changed = changedModifiedFiles(base, ["src"]);
+  if (changed === null) {
+    return;
+  }
+  for (const rel of changed) {
+    if (!/\.(?:ts|tsx|mjs|cjs|js)$/.test(rel)) {
+      continue;
+    }
+    if (/\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".d.ts")) {
+      continue;
+    }
+    const text = readForScan(rel);
+    if (text === null) {
+      continue;
+    }
+    const now = text.split("\n").length;
+    const was = baseLineCount(base, rel);
+    if (was === null) {
+      continue;
+    }
+    const ceiling = ratchetCeiling(was, R5_RECOMMENDED_LINES);
+    if (now > ceiling) {
+      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+      problems.push(
+        `R5 收缩棘轮(${rel}: 基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES},不得增长(上限 ${was} 行),当前 ${now})。把改动落到更小的模块 / 抽子文件(规范 §12.6 R5;建议本次收到 ≤ ${suggest} 行)`,
+      );
+    } else if (Number.isFinite(ceiling)) {
+      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+      ratchetReadings.push(
+        `  · ${rel}（基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${now} 行；建议收到 ≤ ${suggest} 行）`,
+      );
+    }
+  }
+})();
+if (ratchetReadings.length > 0) {
+  console.log(
+    `[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦 —— #6601）：${ratchetReadings.length} 个`,
+  );
+  for (const line of ratchetReadings) {
+    console.log(line);
+  }
+}
+
 // ── R5 的临近拆分提醒(只读数、不阻断;ISSUE #3473)──
 // 899 行那一刻什么读数都没有 = 等撞闸才知道要拆,规划的时机已经迟了。
 // 到提醒线就点名,让人在还有余量时规划;这一档跑在重档(D 组 / GA heavy-gates),
@@ -581,6 +654,24 @@ for (const line of renderProximityLines({
  * @param {number} count
  * @returns {string[]}
  */
+/**
+ * R1 的文件名形态判据：命中时返回一句问题文案，没命中返回 null。
+ *
+ * 抽出来只为一个理由 —— 这两支原先与「目录索引 / Next 保留名 / 约定豁免」三层判据
+ * 挤在同一个嵌套里（`max-depth`）；判据本身一个字没改。
+ *
+ * @param {{base: string, rel: string, isUiDir: boolean, reserved: boolean}} file
+ * @returns {string | null}
+ */
+function r1Problem(file) {
+  const { base, rel, isUiDir, reserved } = file;
+  if (isUiDir) {
+    // shadcn 约定:kebab-case,禁止大写开头
+    return /^[A-Z]/.test(base) ? `R1(ui) 组件文件须 kebab-case:${rel}` : null;
+  }
+  return !reserved && !/^[A-Z]/.test(base) ? `R1 组件文件须 PascalCase:${rel}` : null;
+}
+
 function vanishedLine(count) {
   const note = vanishedNote(count).trim();
   return note ? [note] : [];
@@ -592,16 +683,18 @@ function vanishedLine(count) {
  * 且「跳过」与「判过」在屏幕上也分不开。 */
 /* 消失数两条出口都要给：只在绿那一行给，等于「判据报红时覆盖范围不可见」——
  * 而那恰恰是最需要读数的时刻（报红的这一轮到底看全了没有）。 */
-gateFail("文件结构硬规则", [...problems, ...vanishedLine(vanished)], {
-  subject: "R1-R12",
-  hint:
-    "规范见 docs/standards/12-代码组织与文件结构.md §12.6 / §12.8 / §12.11，\n" +
-    "以及 docs/standards/launch-and-build.md §8（Windows 入口 .ps1 化）",
-});
-if (problems.length) {
-  process.exit(1);
+if (problems.length > 0) {
+  gateFail("文件结构硬规则", [...problems, ...vanishedLine(vanished)], {
+    subject: "R1-R12",
+    hint:
+      "规范见 docs/standards/12-代码组织与文件结构.md §12.6 / §12.8 / §12.11，\n" +
+      "以及 docs/standards/launch-and-build.md §8（Windows 入口 .ps1 化）",
+  });
+  /* `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
+   * 判红就不再往下走（下面那行 `gatePass` 是「全过」的出口）。 */
+  process.exitCode = 1;
+} else {
+  gatePass("文件结构硬规则", `R1-R12 全过${vanishedNote(vanished)}`, {
+    subject: "R1-R12",
+  });
 }
-
-gatePass("文件结构硬规则", `R1-R12 全过${vanishedNote(vanished)}`, {
-  subject: "R1-R12",
-});

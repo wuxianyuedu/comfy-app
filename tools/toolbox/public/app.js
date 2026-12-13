@@ -20,6 +20,31 @@ function setStatus(text) {
   $("status").textContent = text;
 }
 
+/**
+ * 应用内确认（替换 `window.confirm`，ISSUE #6444）：原生 confirm 是**阻塞**对话框，
+ * 内嵌浏览器（IAB）里未处置时整页卡住。这里走 `<dialog>` 的 `showModal()`，
+ * 按钮以表单 `method="dialog"` 回写 `returnValue`，Promise 在 `close` 时落定 ——
+ * 只有 `"ok"` 算确认，取消 / Esc 一律按否定处理（默认保守）。
+ *
+ * @param {{body: string, confirmLabel?: string, danger?: boolean}} opts
+ * @returns {Promise<boolean>}
+ */
+async function confirmAction({ body, confirmLabel = "确认", danger = false }) {
+  const dialog = $("confirm");
+  const ok = $("confirm-ok");
+  $("confirm-body").textContent = body;
+  ok.textContent = confirmLabel;
+  ok.className = danger ? "danger" : "primary";
+  dialog.returnValue = "";
+  dialog.showModal();
+  return await new Promise((resolve) => {
+    dialog.addEventListener("close", function onClose() {
+      dialog.removeEventListener("close", onClose);
+      resolve(dialog.returnValue === "ok");
+    });
+  });
+}
+
 function allTools() {
   if (!state.catalog) {
     return [];
@@ -455,7 +480,12 @@ async function runSelected() {
     if (tool.longRunning) {
       reasons.push("这条可能跑几分钟。");
     }
-    if (!window.confirm(`运行「${tool.label}」？\n\n${reasons.join("\n\n")}`)) {
+    const go = await confirmAction({
+      body: `运行「${tool.label}」？\n\n${reasons.join("\n\n")}`,
+      confirmLabel: "运行",
+      danger: Boolean(tool.danger),
+    });
+    if (!go) {
       return;
     }
   }
@@ -475,11 +505,12 @@ async function runSuggestion() {
   if (!item) {
     return;
   }
-  if (
-    !window.confirm(
-      `执行建议命令？\n\n${item.command}\n\n可能写库 / 装依赖；输出会追加在「${tool.label}」下面。`,
-    )
-  ) {
+  const go = await confirmAction({
+    body: `执行建议命令？\n\n${item.command}\n\n可能写库 / 装依赖；输出会追加在「${tool.label}」下面。`,
+    confirmLabel: "执行",
+    danger: true,
+  });
+  if (!go) {
     return;
   }
   await streamRun(tool, { body: { index, toolId: tool.id }, url: "/api/run-suggestion" }, true);

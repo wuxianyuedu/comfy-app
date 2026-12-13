@@ -58,8 +58,16 @@ export type ShellTabsState = {
   activeTabId: string;
   /** 关闭指定页签；不可关闭主应用页签。 */
   closeTab: (id: string) => void;
+  /**
+   * ComfyUI 视图上次停留的那一档（#6599）：`comfyui` = 内嵌网页页签，`main` = 日志界面。
+   * 切走视图会被强制回主应用页（#4898），回来时按这一档恢复，避免「切回 ComfyUI 又变日志、
+   * 要再点一次打开网页」。iframe 一直 keep-alive，恢复只是切激活页、不重载。
+   */
+  comfyuiSlot: "comfyui" | "main";
   /** 新增（或激活已存在的同名）页签并激活。 */
   openTab: (tab: Omit<ShellTab, "id"> & { id?: string }) => void;
+  /** 记录 ComfyUI 视图当前档（顶栏切换按钮切档时调用）。 */
+  setComfyuiSlot: (slot: "comfyui" | "main") => void;
   /** 已打开的页签；恒含主应用页签且排在最前。 */
   tabs: Array<ShellTab>;
   /** 更新指定页签标题 / 地址。 */
@@ -91,6 +99,11 @@ function resolveTabId(tab: Omit<ShellTab, "id"> & { id?: string }): string {
 export const useShellTabs = create<ShellTabsState>((set) => ({
   tabs: [MAIN_TAB],
   activeTabId: MAIN_TAB_ID,
+  comfyuiSlot: "main",
+
+  setComfyuiSlot: (slot) => {
+    set({ comfyuiSlot: slot });
+  },
 
   openTab: (tab) => {
     set((state) => {

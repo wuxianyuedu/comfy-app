@@ -173,8 +173,8 @@ function scanTree(sf) {
           if (first?.openingElement) {
             tag = first.openingElement.tagName.getText(sf);
           } else if (kids[0] && ts.isJsxExpression(kids[0]) && kids[0].expression) {
-            const first = kids[0];
-            tag = `{${first.expression.getText(sf).split("\n")[0].slice(0, 24)}}`;
+            const expr = kids[0];
+            tag = `{${expr.expression.getText(sf).split("\n")[0].slice(0, 24)}}`;
           }
           sites.push({
             line: pos.line + 1,

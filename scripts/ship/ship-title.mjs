@@ -102,6 +102,10 @@ export function pickTitle({
       "[ship] 标题会原样落进 PR 页面与 squash 提交历史 —— 改分支第一笔的提交说明，" +
         '或用 `--title "类型(范围): 描述（#单号）"` 重给一份合规的；ship 不代改标题。',
     );
+    /* 台账禁用（`no-process-exit`，ISSUE #6444）：`pickTitle` 的返回值**就是标题**，
+     * 没有「失败」这一档可交回给上层判红；改成 `throw` 会把「一条给人读的提示」换成
+     * 一段调用栈，改成 `exitCode` 则会让 ship 拿着不合规标题继续建 PR。 */
+    // oxlint-disable-next-line unicorn/no-process-exit -- 标题不合规必须当场停（见上）
     process.exit(CODE.NOT_RUN);
   }
   return t;

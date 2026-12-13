@@ -451,10 +451,12 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch((error) => {
-    console.error(`${TAG} ✗ 判据自身异常：`, error);
-    process.exit(1);
-  });
+  main().catch(
+    /** @param {unknown} error */ (error) => {
+      console.error(`${TAG} ✗ 判据自身异常：`, error);
+      process.exit(1);
+    },
+  );
 }
 
 module.exports = {

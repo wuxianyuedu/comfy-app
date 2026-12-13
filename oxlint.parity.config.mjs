@@ -35,6 +35,23 @@ import { readFileSync } from "node:fs";
 
 import { defineConfig } from "oxlint";
 
+/* store selector 名单与两条规则项的唯一出处（#6415 从本文件与 `oxlint.config.ts`
+ * 各抄一份的形态拆出来 —— 两份都是同一条闸的输入，名单超过 900 行硬闸时唯一的
+ * 出口是拆，见 `scripts/lib/store-selector-hooks.mjs` 文件头）。 */
+import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
+
+/* 「全规则档」两批（ISSUE #6444）的规则清单：拆到独立模块的理由与逐条读数都在
+ * 那里（本文件已顶 900 行硬闸，见 `scripts/lib/oxlint-full-ruleset-batch.mjs` 文件头）。 */
+import { fullRulesetOverrides } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
+
+/* 「全规则档」**有存量**的 35 条（ISSUE #6455）：规则本体 + 逐文件挂账名单同住一个模块，
+ * 本文件只 spread 进来。为什么走「开规则 + 按文件挂账」、值照抄预设的口径、清账怎么记，
+ * 都在那里（本文件已顶 900 行硬闸，35 条 × 逐字路径也装不下）。 */
+import {
+  fullRulesetStockOverrides,
+  fullRulesetStockRules,
+} from "./scripts/lib/oxlint-full-ruleset-stock.mjs";
+
 /** react 的实际版本（去掉 `^` / `~` 前缀）。
  *
  * `eslint-plugin-react` 的 `no-deprecated` 靠 `settings.react.version` 判「这条 API 在这个
@@ -53,17 +70,6 @@ function parseReactVersion() {
   return match.groups.version;
 }
 
-const STORE_SELECTOR_HOOKS = [
-  "useDebugStore",
-  "useLaunchTimingsEntryStore",
-  "useLogCategoryStore",
-  "useLogPanel",
-  "useLogStore",
-  "useMessageCenterStore",
-  "useShellTabs",
-  "useUpdateCheckStore",
-];
-
 const boundariesElements = [
   { type: "server", pattern: "src/server/**" },
   { type: "server", pattern: "src/lib/core/**" },
@@ -71,19 +77,6 @@ const boundariesElements = [
   { type: "lib", pattern: "src/lib/**" },
   { type: "components", pattern: "src/components/**" },
   { type: "features", pattern: "src/features/**" },
-];
-
-const storeSelectorEntries = [
-  {
-    selector: `CallExpression[callee.name=/^(${STORE_SELECTOR_HOOKS.join("|")})$/] > ArrowFunctionExpression[body.type="ObjectExpression"]`,
-    message:
-      "store selector 里现拼对象字面量 = 每次 store 写入都返回新引用（字段没变也重渲染）。改成只返回原始值/稳定引用，或把派生下沉进 store；useShallow 是最后手段（规范 01 §1.2 / 07 §7.15.1）。",
-  },
-  {
-    selector: `CallExpression[callee.name=/^(${STORE_SELECTOR_HOOKS.join("|")})$/] > ArrowFunctionExpression CallExpression[callee.property.name=/^(map|filter|slice|concat|sort|split)$/]`,
-    message:
-      "store selector 里用 .map/.filter/.slice 造新数组 = 每次求值都是新引用（字段没变也重渲染）。把它下沉进 store 或抽成 store 内的稳定切片（规范 01 §1.2）。",
-  },
 ];
 
 export default defineConfig({
@@ -112,6 +105,7 @@ export default defineConfig({
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
+    { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
     { name: "unused-imports", specifier: "eslint-plugin-unused-imports" },
   ],
@@ -158,6 +152,10 @@ export default defineConfig({
     "eslint/prefer-named-capture-group": "error",
     "typescript/require-await": "error",
     "typescript/no-unsafe-type-assertion": "error",
+    /* ── 「全规则档」有存量的 35 条（ISSUE #6455）──
+     * 规则本体在这里（新代码必须遵守），存量按逐字文件路径挂账在 `overrides[]` 末档；
+     * 两份数据同出 `scripts/lib/oxlint-full-ruleset-stock.mjs`，读数与批次见台账 §4.2 / §4.3。 */
+    ...fullRulesetStockRules,
   },
 
   overrides: [
@@ -887,13 +885,13 @@ export default defineConfig({
       ],
       rules: { "no-control-regex": "off" },
     },
-    {
-      /* `typescript/no-unsafe-type-assertion` 存量挂账（清账批次 `B5`）：608 份 / 1496 处 —— 根目录
-       * --type-aware 探针实测（2026-11-04），不是估读。下面每行 = 一份文件 + 该文件存量处数
-       * （「存量 N 处 · 清账目标 B5 · 新代码不禁用」）；名单是逐字路径而不是 glob，
-       * 所以新增文件**不自动继承**豁免。清账进度见 `docs/audits/2026-11-04-oxlint-t1-burndown.md`。 */
-      files: [],
-      rules: { "typescript/no-unsafe-type-assertion": "off" },
-    },
+    /* 「全规则档」两批（ISSUE #6444）：文件面与规则清单都在
+     * `scripts/lib/oxlint-full-ruleset-batch.mjs` 的 `fullRulesetOverrides` —— 为什么
+     * 两批的文件面不同、成本读数多少，也在那里的注释里；本处只引用，不抄第二份。 */
+    ...fullRulesetOverrides,
+    /* 「全规则档」有存量的 35 条（ISSUE #6455）的挂账块：每条规则一档，`files` 是逐字路径
+     * （不是 glob，新增文件不继承），规则置 off。名单与逐份处数同出
+     * `scripts/lib/oxlint-full-ruleset-stock.mjs`。 */
+    ...fullRulesetStockOverrides,
   ],
 });

@@ -55,7 +55,7 @@ export const ROW_STATE_PRESET: Record<
     label: "目录不存在",
     rowCls: "border-warning/20 bg-warning/5",
     railCls: "border-warning/20",
-    btn: "border border-border text-muted-foreground cursor-not-allowed",
+    btn: "border border-border text-ink-muted cursor-not-allowed",
     btnLabel: "无法解析",
   },
   empty: {
@@ -63,7 +63,7 @@ export const ROW_STATE_PRESET: Record<
     label: "无 NODE_CLASS_MAPPINGS",
     rowCls: "border-border-strong bg-subtle",
     railCls: "border-border-strong",
-    btn: "border border-border text-muted-foreground cursor-not-allowed",
+    btn: "border border-border text-ink-muted cursor-not-allowed",
     btnLabel: "无可导入节点",
   },
 };

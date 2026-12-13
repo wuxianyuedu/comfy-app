@@ -140,10 +140,10 @@ import process from "node:process";
  * 说明符**带 `.ts` 扩展名**是硬要求：`.mjs` 静态 import 一份 `.ts` 时 Node 的 ESM
  * 解析器不替你补扩展名（ISSUE #1961 实测的 `ERR_MODULE_NOT_FOUND` 就是这个形态的
  * 反面教材），口径见 `src/lib/process/platform.ts` 的文件头注。 */
-import {
-  commandInvocation,
-  resolveCommandInvocation,
-} from "../../src/lib/process/executable-resolve.ts";
+import { commandInvocation } from "../../src/lib/process/executable-resolve.ts";
+/* `resolveCommandInvocation` 住在同目录的 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出它，
+ * 否则两份模块互相 import 成环）。两者都是跨宿主叶子，`.ts` 扩展名同样必写。 */
+import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
 import { describeGlyphReplacements, normalizeCp936Glyphs } from "./ci-cp936-glyphs.mjs";
 /* 写字节那一半（转码计划的实现体）住在新家，本文件只在默认参数里用它 ——
  * re-export 那一句见下方常量区的注释。 */

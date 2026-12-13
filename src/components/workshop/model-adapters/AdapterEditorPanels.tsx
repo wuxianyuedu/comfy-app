@@ -163,7 +163,7 @@ export function AdapterTestPanel({
           {testing ? "测试中…" : "测试适配器"}
         </Button>
         {previewResult?.ok && (
-          <TruncatedText className="text-muted-foreground text-2xs min-w-0 truncate">
+          <TruncatedText className="text-ink-muted text-2xs min-w-0 truncate">
             {previewResult.endpoint ?? EMPTY_PLACEHOLDER}
           </TruncatedText>
         )}
@@ -193,8 +193,8 @@ export function AdapterTestPanel({
               : `测试失败：${testResult.errorKind}`}
           </p>
           {!testResult.ok && <p>{testResult.error}</p>}
-          <p className="text-muted-foreground">端点：{testResult.endpoint ?? EMPTY_PLACEHOLDER}</p>
-          <p className="text-muted-foreground">状态：{testResult.status ?? EMPTY_PLACEHOLDER}</p>
+          <p className="text-ink-soft">端点：{testResult.endpoint ?? EMPTY_PLACEHOLDER}</p>
+          <p className="text-ink-soft">状态：{testResult.status ?? EMPTY_PLACEHOLDER}</p>
           {testResult.ok && testResult.extracted ? (
             <p className="break-all">提取结果：{testResult.extracted}</p>
           ) : null}
@@ -382,9 +382,9 @@ export function AdapterCard({
       <div className="border-border mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
         <h2 className="text-ink text-sm font-semibold">
           {modeLabel(adapter.mode)}
-          <span className="text-muted-foreground/60 text-2xs ml-1.5 font-mono">{adapter.mode}</span>
+          <span className="text-ink-muted/60 text-2xs ml-1.5 font-mono">{adapter.mode}</span>
         </h2>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           产物：
           {getWorkflowType(adapter.mode)?.category === "video" ? "视频（video）" : "图片（image）"}
         </span>
@@ -414,9 +414,7 @@ export function AdapterCard({
             <div className="flex items-center justify-between gap-2 text-xs" key={c.id}>
               <span className="min-w-0 truncate">
                 {c.label}
-                <span
-                  className={cn("ml-1", c.required ? "text-destructive" : "text-muted-foreground")}
-                >
+                <span className={cn("ml-1", c.required ? "text-destructive" : "text-ink-muted")}>
                   {c.required ? "必填" : "可选"}
                 </span>
               </span>
@@ -429,7 +427,7 @@ export function AdapterCard({
                       : c.required
                         ? "text-destructive"
                         : "text-warning-strong"
-                    : "text-muted-foreground",
+                    : "text-ink-muted",
                 )}
               >
                 {c.mappable ? (c.mapped ? "已映射" : "未映射") : "仅本地工作流可用"}
@@ -443,7 +441,7 @@ export function AdapterCard({
           </p>
         )}
         {unmappable.length > 0 && (
-          <p className="text-muted-foreground text-2xs mt-2">
+          <p className="text-ink-soft text-2xs mt-2">
             {unmappable.length} 个自定义/非远端口仅本地工作流可用。
           </p>
         )}
@@ -487,7 +485,7 @@ export function AdapterCard({
             添加输入映射
           </SelectChip>
           {availableInputTypes.length === 0 && (
-            <p className="text-muted-foreground text-2xs">没有可添加的统一输入类型</p>
+            <p className="text-ink-soft text-2xs">没有可添加的统一输入类型</p>
           )}
         </div>
       </div>

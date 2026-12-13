@@ -22,6 +22,7 @@ import { SidebarTrigger } from "~/components/ui/sidebar";
 import { useLaunchTimingsEntryHydrate } from "./logs/use-launch-timings-entry";
 import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
 import { LaunchTimingsPanel } from "./logs/LaunchTimingsPanel";
+import { ComfyuiViewSwitch } from "./ComfyuiViewSwitch";
 import { NAV_ITEMS, type WorkspaceView } from "./NavItems";
 import { useDevtoolsLauncher } from "./use-devtools-launcher";
 import { viewHelp } from "./ViewHelp";
@@ -85,6 +86,10 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
           一句解释」）。没有登记的视图不渲染 —— 「没有说明的不显示」。屏内页头不再
           放第二颗：那句话的单一出处是 `viewHelp()`。 */}
         {help === undefined ? null : <HeaderHelp text={help} />}
+
+        {/* 「ComfyUI 日志界面 ↔ 网页界面」切换（ISSUE #6294）：紧贴标题右侧，只在
+          侧栏选中 ComfyUI 这一视图时挂载（其它视图不渲染，也就不触发它的状态查询）。 */}
+        {active === "comfyui" ? <ComfyuiViewSwitch /> : null}
 
         <div className="ml-auto flex min-w-0 items-center gap-1">
           {/* 本屏动作的落点（`ViewActions`）。放在全局控件之前：本屏的动作与

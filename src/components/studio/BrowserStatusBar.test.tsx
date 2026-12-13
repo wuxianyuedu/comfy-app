@@ -217,11 +217,8 @@ describe("BrowserStatusBar 资源指标已迁出", () => {
     expect(screen.getByText(/08:30:00/)).toBeInTheDocument();
   });
 
-  it("断开且原因已知：把原因作为**可见文字**摆出来，而不是只挂在 hover 上（ISSUE #1692）", async () => {
+  it("退出原因不在底栏占可见文字，只留在应用服务状态的 tooltip（ISSUE #6423）", async () => {
     const user = userEvent.setup();
-    /* 悬停不是可发现的动作：用户盯着「已断开」四个字，唯一想问的就是为什么。
-     * 状态栏那一格窄，只放「为什么」这一句，完整三句（为什么 / 这一次的具体
-     * 退出事实 / 现在做什么）在 <Hint> 里。 */
     renderBar(
       viewModel(),
       60,
@@ -238,18 +235,17 @@ describe("BrowserStatusBar 资源指标已迁出", () => {
       }),
     );
 
-    // 可见：不只是 <Hint> 里有（断开那一格的可见句子本身必须存在）。
-    const visible = screen.getByText(/本地服务自身退出了/);
-    expect(visible).toBeInTheDocument();
-    /* 完整三句挂在 <Hint> 上：原生 title= 撤干净，悬停能看全三句（为什么 / 退出事实 / 做什么）。 */
-    expect(visible).not.toHaveAttribute("title");
-    await user.hover(visible);
+    /* 底栏中间那一段不再渲染原因（ISSUE #6423）：断开状态由最右的状态点表达，
+     * 原因只在它的 tooltip 与消息中心里。 */
+    expect(screen.queryByText(/本地服务自身退出/)).toBeNull();
+    const status = screen.getByLabelText("应用服务已断开");
+    await user.hover(status);
     await waitFor(() => {
       expect(document.querySelector('[data-slot="tooltip-content"]')).toBeInTheDocument();
     });
     const popup = document.querySelector('[data-slot="tooltip-content"]');
     expect(popup?.textContent).toContain("SIGKILL");
-    expect(popup?.textContent).toContain("重新启动一次");
+    expect(popup?.textContent).toContain("log/nextjs");
   });
 
   it("没有原因可讲时不占位（不摆一句「原因未知」的噪声）", () => {

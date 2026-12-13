@@ -1,7 +1,5 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, CheckCircle2, Folder, Lock, Play, RefreshCw } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
@@ -14,128 +12,10 @@ import { Spinner } from "~/components/ui/spinner";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { cn } from "~/lib/utils";
 import { ROW_STATE_PRESET } from "./constants";
-import { NodePreviewCard } from "./NodePreviewCard";
 import { ManifestSummary, ParseProgressBanner } from "./SettingsParts";
+import { NodeCardList } from "./NodePreviewCard";
 import { lastSegments } from "~/lib/path-display";
 import type { CustomNodesSettingsController } from "./hooks/use-custom-nodes-settings";
-
-/** 单包节点卡窗口化列表的三个常量（ISSUE #2191）。 */
-/** 折叠态卡片的行高估计：一行标题（px-2.5 + 文本行）—— 展开后由
- * `measureElement` 实测接管，估计值只影响首帧与滚动条预算。 */
-const CARD_ROW_ESTIMATE_PX = 44;
-/** 卡间距，与 fallback 档的 `gap-1` 同一个值。 */
-const CARD_GAP_PX = 4;
-/** 卡列表的滚动视口上限：超过就容器内滚，不再把页面撑成几千像素。 */
-const CARD_LIST_MAX_H_CLASS = "max-h-120 overflow-y-auto";
-
-/** 单张卡（从层 3 的 `nodeTypeList.map` 里原样提出 —— 窗口化只改「哪几张在场」，
- * 不改卡本身的任何形态/行为）。 */
-function CardRow({
-  ct,
-  manifestByNode,
-  nodeCardExpansion,
-}: {
-  ct: string;
-  manifestByNode: CustomNodesSettingsController["manifestByNode"];
-  nodeCardExpansion: CustomNodesSettingsController["nodeCardExpansion"];
-}) {
-  return (
-    <NodePreviewCard
-      data={manifestByNode[ct]}
-      expanded={nodeCardExpansion.isExpanded(ct)}
-      fallbackName={ct}
-      onToggle={() => {
-        nodeCardExpansion.toggle(ct);
-      }}
-    />
-  );
-}
-
-/**
- * 单包节点卡的窗口化列表（ISSUE #2191）。用独立滚动容器而非文档滚动锚：
- * 多包可同时展开，offsetTop 会随其它面板开合漂移。TreeChildren 仍是行容器；
- * 未量测环境（jsdom clientHeight 恒 0）退化为全量渲染，否则清单变空白。
- */
-function NodeCardList({
-  nodeTypeList,
-  manifestByNode,
-  nodeCardExpansion,
-}: {
-  manifestByNode: CustomNodesSettingsController["manifestByNode"];
-  nodeCardExpansion: CustomNodesSettingsController["nodeCardExpansion"];
-  nodeTypeList: Array<string>;
-}) {
-  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
-  // 与 ModelLibrary / ProjectOutputs 同一条误报豁免：virtualizer 的读数只在
-  // 本组件 render 内消费，不外传给被 memo 的子组件。
-  // oxlint-disable-next-line react/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: nodeTypeList.length,
-    getScrollElement: () => scrollEl,
-    estimateSize: () => CARD_ROW_ESTIMATE_PX + CARD_GAP_PX,
-    overscan: 6,
-    gap: CARD_GAP_PX,
-  });
-  const measured = (scrollEl?.clientHeight ?? 0) > 0;
-
-  const renderCard = useCallback(
-    (ct: string) => (
-      <CardRow
-        ct={ct}
-        key={ct}
-        manifestByNode={manifestByNode}
-        nodeCardExpansion={nodeCardExpansion}
-      />
-    ),
-    [manifestByNode, nodeCardExpansion],
-  );
-
-  if (!measured) {
-    return (
-      <div className={cn("flex flex-col gap-1", CARD_LIST_MAX_H_CLASS)} ref={setScrollEl}>
-        {nodeTypeList.map(renderCard)}
-      </div>
-    );
-  }
-  return (
-    <div className={CARD_LIST_MAX_H_CLASS} ref={setScrollEl}>
-      <div
-        style={{
-          position: "relative",
-          height: virtualizer.getTotalSize(),
-          width: "100%",
-        }}
-      >
-        {virtualizer.getVirtualItems().map((vi) => {
-          const ct = nodeTypeList[vi.index];
-          if (ct === undefined) {
-            return null;
-          }
-          return (
-            <div
-              data-index={vi.index}
-              key={vi.key}
-              ref={virtualizer.measureElement}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${vi.start}px)`,
-              }}
-            >
-              <CardRow
-                ct={ct}
-                manifestByNode={manifestByNode}
-                nodeCardExpansion={nodeCardExpansion}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
   const {
@@ -181,13 +61,13 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
             ))}
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-ink-soft text-xs">
             未找到自定义节点目录 —— 请先在 设置 → 创作后端 中配置 ComfyUI 安装路径，目录会自动推导为
             <code className="font-mono">&lt;comfyuiPath&gt;/custom_nodes</code>。
           </p>
         )}
         <div className="mt-3 flex items-center justify-between text-xs">
-          <div className="text-muted-foreground flex flex-wrap items-center gap-2">
+          <div className="text-ink-muted flex flex-wrap items-center gap-2">
             {saveErr !== null && saveErr !== "" && (
               /* saveErr 已是「扫描失败：<原因>」；补「怎么重试」并指回本页主操作
                * （§3.16.2 第 8 条，#5988 P3）；图标走 lucide AlertTriangle，不再用手写 ⚠。 */
@@ -215,7 +95,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
               </>
             )}
             {(saveErr === null || saveErr === "") && loading && (
-              <span className="text-muted-foreground flex items-center gap-1.5">
+              <span className="text-ink-muted flex items-center gap-1.5">
                 <Spinner className="size-3" />
                 加载中…
               </span>
@@ -255,7 +135,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
               </Badge>
             )}
           </span>
-          <span className="text-muted-foreground text-xs">
+          <span className="text-ink-muted text-xs">
             共 {totalAcrossParents.total} 个子包
             {savedPaths.length > 0
               ? ` · 已加载 ${totalAcrossParents.loaded + totalAcrossParents.outdated}/${totalAcrossParents.total}`
@@ -263,7 +143,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
           </span>
         </div>
         {savedPaths.length === 0 && !loading && (
-          <div className="border-border bg-bg/50 text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
+          <div className="border-border bg-bg/50 text-ink-soft rounded-lg border border-dashed p-4 text-center text-xs">
             配置 ComfyUI 安装路径后，会自动发现其下的节点包。
           </div>
         )}
@@ -317,7 +197,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                           <span className="text-ink truncate font-mono text-xs">{parent}</span>
                         </Hint>
                       </div>
-                      <div className="text-muted-foreground text-3xs mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <div className="text-ink-muted text-3xs mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span>{total} 个子包</span>
                         {cnt.loaded > 0 && (
                           <span className="bg-success-strong/18 text-success-strong inline-flex items-center gap-1 rounded-full px-1.5 py-0.5">
@@ -401,13 +281,13 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                                   />
                                 </div>
                                 <Hint label={sub.path}>
-                                  <div className="text-muted-foreground text-3xs truncate font-mono">
+                                  <div className="text-ink-muted text-3xs truncate font-mono">
                                     {/* 同 SettingsParts：路径的语义在尾部，显式取末几段。 */}
                                     {lastSegments(sub.path, 3)}
                                   </div>
                                 </Hint>
                               </div>
-                              <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
+                              <div className="text-ink-muted flex shrink-0 items-center gap-3 text-xs">
                                 {nodesAreLoaded ? (
                                   /* 「节点计数」是折叠开关，语义由 `Disclosure` 提供
                                    （规范 16 §16.2.4.13）；`panelClassName` 留空，
@@ -476,7 +356,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                               railClassName={preset.railCls}
                             >
                               {nodeTypeList.length === 0 ? (
-                                <div className="text-muted-foreground text-3xs italic">
+                                <div className="text-ink-muted text-3xs italic">
                                   此包的清单中没有列出节点类型
                                 </div>
                               ) : (
@@ -494,7 +374,7 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
                   </TreeChildren>
                 )}
                 {isOpen && subs.length === 0 && (
-                  <div className="border-border bg-surface/50 text-muted-foreground text-2xs border-t p-3 text-center">
+                  <div className="border-border bg-surface/50 text-ink-soft text-2xs border-t p-3 text-center">
                     这个目录下没有发现包含 NODE_CLASS_MAPPINGS 的子包 ——
                     该目录没有可被解析器识别的节点声明，可跳过；或点上方「解析本目录」重新扫描。
                   </div>

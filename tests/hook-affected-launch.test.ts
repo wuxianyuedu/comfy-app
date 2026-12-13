@@ -2148,12 +2148,12 @@ describe("墙钟判点：界划在哪一侧（ISSUE #2364）", () => {
   it("那一段整份只剩一句：`gateRerunByWallClock` 同时给档位与话术", () => {
     /* 判点与话术拆开过一次，读的人得自己把读数拼回去（「开的是什么」与「开不开」
      * 本来是同一个结论）。这里钉的是**合成**：档位、份数、那句话出自同一次计算。 */
-    const MIN = 60_000;
+    const MIN_MS = 60_000;
     const probe = gateRerunByWallClock({
-      budget: { deadline: 24.8 * MIN, budgetMs: 1 },
-      firstPassMs: 16.1 * MIN,
+      budget: { deadline: 24.8 * MIN_MS, budgetMs: 1 },
+      firstPassMs: 16.1 * MIN_MS,
       retryFiles: 1,
-      nowMs: 16.1 * MIN,
+      nowMs: 16.1 * MIN_MS,
     });
     expect(probe.ok).toBe(true);
     expect(probe.via).toBe("probe");

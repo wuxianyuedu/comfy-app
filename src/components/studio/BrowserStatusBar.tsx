@@ -12,7 +12,6 @@ import { useAppServiceMessageLog } from "~/components/message-center/hooks/use-a
 import { fpsTone, useFps } from "./hooks/use-fps";
 import { useDevServerStatus } from "./hooks/use-dev-server-status";
 import { useReportAppRuntime } from "./AppRuntimeContext";
-import type { AppServiceExitNotice } from "~/lib/shell/app-service-exit";
 import {
   schemaSyncNotice,
   useSchemaSyncStatus,
@@ -132,22 +131,6 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
   return (
     <Hint label={notice.title}>
       <span className={`shrink-0 truncate ${tone}`}>{notice.text}</span>
-    </Hint>
-  );
-}
-
-/**
- * 「应用服务上一次为什么结束」那一格（`useDevServerStatus` 的 `exitNotice`）：这句是用户唯一
- * 想问的（ISSUE #1692），故占一格可见文字而不塞进 hover —— 悬停不是可发现的动作。排版只放
- * 一句原因（`why`），细节与「现在该做什么」留给 `title`：这格弹性，旁边还有其他状态提示共存。
- */
-function DevServerExitItem({ notice }: { notice: AppServiceExitNotice | null }) {
-  if (notice === null) {
-    return null;
-  }
-  return (
-    <Hint label={`${notice.why}。${notice.detail}。${notice.action}`}>
-      <span className="text-destructive/90 max-w-60 shrink-0 truncate">{notice.why}</span>
     </Hint>
   );
 }
@@ -322,9 +305,8 @@ export function BrowserStatusBar() {
         <AddressItem host={host} pathname={pathname} />
       </div>
 
-      {/* ── 第 2 区：服务异常提示 / 同步状态（弹性，左对齐） ── */}
+      {/* ── 第 2 区：同步状态（弹性，左对齐） ── */}
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        <DevServerExitItem notice={devServer.exitNotice} />
         <SchemaSyncItem status={schemaSync} />
       </div>
 

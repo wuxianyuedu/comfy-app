@@ -65,7 +65,7 @@ export function WorkshopStageItem({
             ? "bg-success/80 text-white"
             : isCurrent
               ? "border-selection-edge text-primary-strong border"
-              : "bg-elevated text-muted-foreground",
+              : "bg-elevated text-ink-muted",
         )}
       >
         {done ? <Icon name="check" size={14} /> : ordinalHidden ? displayValue(null) : ordinal}
@@ -74,7 +74,7 @@ export function WorkshopStageItem({
         {/* 选中项的行内文字不再取品牌色：底色回到中性之后品牌语义由框与徽章承载，
             文字留 `text-ink` 才有足够的可读性（`text-primary-strong` 压深色中性底只有 3.83:1）。 */}
         <div className="text-ink text-sm font-semibold">{label}</div>
-        <div className={cn("text-2xs", done ? "text-success-strong" : "text-muted-foreground")}>
+        <div className={cn("text-2xs", done ? "text-success-strong" : "text-ink-muted")}>
           {subtitle}
         </div>
       </div>

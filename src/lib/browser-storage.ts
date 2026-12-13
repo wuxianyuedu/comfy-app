@@ -206,6 +206,9 @@ export function writeCookieItem(name: string, value: string, maxAgeSeconds: numb
     return false;
   }
   try {
+    /* 这里是 cookie 记忆的**唯一写入口**（`writeCookieItem`）：规则要拦的是「散落各处的
+     * 直接读写真值」，不是这个适配器本身。 */
+    // oxlint-disable-next-line no-document-cookie -- 唯一写入口，见上一行
     document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}`;
     return true;
   } catch {

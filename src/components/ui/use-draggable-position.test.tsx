@@ -99,6 +99,7 @@ function Harness({
         }
         controller.elementCallbackRef(el);
       }}
+      type="button"
     />
   );
 }

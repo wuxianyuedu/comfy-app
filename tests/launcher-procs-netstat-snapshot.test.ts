@@ -121,7 +121,7 @@ describe("netstat 快照的同步/异步契约", () => {
        所以把「本机属于哪一支」折进**期望值**里，一次 expect 断言两件事。 */
     const outcome = await result.then(
       (value) => (Array.isArray(value) ? "array" : "not-array"),
-      (error) =>
+      (error: unknown) =>
         error instanceof ProbeUnavailableError
           ? "probe-unavailable"
           : `other-error:${String(error)}`,

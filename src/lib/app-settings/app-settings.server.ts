@@ -15,8 +15,9 @@ import path from "node:path";
 import { DEFAULTS, migrateExitDefaults, type AppSettings, type ExitPolicy } from "./index";
 import { isRecord } from "~/lib/is-record";
 
+/* `export *` 已经把 `index` 的类型一并带出来；再写一遍 `export type { AppSettings, ExitPolicy }`
+ * 就是同名二次导出（`import/export` 判它「Multiple exports of name」）。 */
 export * from "./index";
-export type { AppSettings, ExitPolicy };
 
 /** 设置文件位置：项目根的 `data/app-settings.json`（git 忽略的本机配置）。 */
 const SETTINGS_FILE = path.join(process.cwd(), "data", "app-settings.json");

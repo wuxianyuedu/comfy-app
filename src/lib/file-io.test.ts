@@ -46,6 +46,36 @@ function restoreFileReader(): void {
   }
 }
 
+/**
+ * 装一个最小的 `FileReader` 替身：`readAsText` / `readAsDataURL` 二选一，触发时要么交结果走
+ * `onload`、要么交错误走 `onerror`。
+ *
+ * 用**工厂**而不是六个 `class FakeReader`：六个类的差别只有「结果 / 错误」与「哪个读法」，
+ * 各自只有所属用例懂 —— 这也是 `max-classes-per-file`（ISSUE #6444）在本文件上的形态。
+ */
+function installFakeReader(options: {
+  error?: DOMException;
+  read: "readAsDataURL" | "readAsText";
+  result?: string | ArrayBuffer | null;
+}): void {
+  function FakeReader() {
+    return {
+      error: options.error ?? null,
+      onerror: null as (() => void) | null,
+      onload: null as (() => void) | null,
+      result: options.result ?? null,
+      [options.read]() {
+        if (options.error === undefined) {
+          this.onload?.();
+        } else {
+          this.onerror?.();
+        }
+      },
+    };
+  }
+  installFileReader(FakeReader);
+}
+
 describe("readFileAsText", () => {
   it("正常读到内容时原样返回（含空串 —— 那是真实内容）", async () => {
     expect(await readFileAsText(textFile("hello"))).toBe("hello");
@@ -59,17 +89,7 @@ describe("readFileAsText", () => {
   });
 
   it("宿主没有 file.text() 时退回 FileReader 通道", async () => {
-    class FakeReader {
-      result: string | ArrayBuffer | null = null;
-      error: DOMException | null = null;
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsText() {
-        this.result = "来自 reader";
-        this.onload?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ read: "readAsText", result: "来自 reader" });
     try {
       await expect(readFileAsText(fileWithText(undefined))).resolves.toBe("来自 reader");
     } finally {
@@ -78,16 +98,7 @@ describe("readFileAsText", () => {
   });
 
   it("FileReader 读到空结果时算失败（不是「空文件」）", async () => {
-    class FakeReader {
-      result: string | ArrayBuffer | null = null;
-      error: DOMException | null = null;
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsText() {
-        this.onload?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ read: "readAsText" });
     try {
       await expect(readFileAsText(fileWithText(undefined))).rejects.toThrow("读取文件失败");
     } finally {
@@ -98,16 +109,7 @@ describe("readFileAsText", () => {
 
 describe("readFileAsDataUrl", () => {
   it("正常读到 data URL 时原样返回", async () => {
-    class FakeReader {
-      result: string | ArrayBuffer | null = "data:image/png;base64,AAA";
-      error: DOMException | null = null;
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsDataURL() {
-        this.onload?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ read: "readAsDataURL", result: "data:image/png;base64,AAA" });
     try {
       await expect(readFileAsDataUrl(new File([], "test.txt"))).resolves.toBe(
         "data:image/png;base64,AAA",
@@ -118,16 +120,7 @@ describe("readFileAsDataUrl", () => {
   });
 
   it("读到空值算失败并抛出（此前一处把空串当图片地址往下传）", async () => {
-    class FakeReader {
-      result: string | null = "";
-      error: DOMException | null = null;
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsDataURL() {
-        this.onload?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ read: "readAsDataURL", result: "" });
     try {
       await expect(readFileAsDataUrl(new File([], "test.txt"))).rejects.toThrow("读取本地图片失败");
     } finally {
@@ -147,16 +140,7 @@ describe("readFileAsDataUrl", () => {
   });
 
   it("readAsText 通道的 reader.onerror 也抛出可展示的中文文案", async () => {
-    class FakeReader {
-      result: string | null = null;
-      error: DOMException | null = new DOMException("boom");
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsText() {
-        this.onerror?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ error: new DOMException("boom"), read: "readAsText" });
     try {
       await expect(readFileAsText(fileWithText(undefined))).rejects.toThrow("读取文件失败");
     } finally {
@@ -165,16 +149,7 @@ describe("readFileAsDataUrl", () => {
   });
 
   it("reader.onerror 抛出可展示的中文文案", async () => {
-    class FakeReader {
-      result: string | null = null;
-      error: DOMException | null = new DOMException("boom");
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsDataURL() {
-        this.onerror?.();
-      }
-    }
-    installFileReader(FakeReader);
+    installFakeReader({ error: new DOMException("boom"), read: "readAsDataURL" });
     try {
       await expect(readFileAsDataUrl(new File([], "test.txt"))).rejects.toThrow("读取本地图片失败");
     } finally {

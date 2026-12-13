@@ -238,7 +238,7 @@ export async function runValidationBatch({
   );
   const failed = results.filter((r) => r.code !== 0);
   if (json) {
-    const files = results.map((r) => {
+    const rows = results.map((r) => {
       /** @type {{ code: number, file: string, fatal?: string, issues: import("../lib/workflow-validate.mjs").Issue[], stats: import("../lib/workflow-validate.mjs").Report["stats"] | null }} */
       const entry = {
         code: r.code,
@@ -255,7 +255,7 @@ export async function runValidationBatch({
       JSON.stringify(
         {
           dir,
-          files,
+          files: rows,
           summary: {
             failed: failed.length,
             passed: results.length - failed.length,

@@ -55,7 +55,7 @@ function makeRepo(name: string): string {
 function bareEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of GIT_INHERITED_ENV_KEYS) {
-    delete env[key];
+    Reflect.deleteProperty(env, key);
   }
   return env;
 }
@@ -225,7 +225,7 @@ describe("临时仓库夹具的 git 环境隔离", () => {
     } finally {
       for (const [k, v] of Object.entries(saved)) {
         if (v === undefined) {
-          delete process.env[k];
+          Reflect.deleteProperty(process.env, k);
         } else {
           process.env[k] = v;
         }

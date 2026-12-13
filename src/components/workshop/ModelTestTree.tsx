@@ -31,6 +31,7 @@ import { normalizeNeedle } from "~/lib/list-filter";
 import { cn } from "~/lib/utils";
 
 import type { ModelTestKind } from "./model-test-config";
+import { ModelTreeFacetBar, useModelTreeFacets } from "./ModelTestFacets";
 import {
   buildModelTree,
   buildPinnedModelGroups,
@@ -77,14 +78,19 @@ function readStoredLayout(): ModelTreeLayoutId {
   return MODEL_TREE_LAYOUTS.find((l) => l.id === raw)?.id ?? "kind";
 }
 
-/** 「生成中」小徽标（ISSUE #4838 的同款形态）：呼吸圆点 + 文案。给 `count`
- *  = 数量（「N 生成中」，分组节点用）；不给 = 单模型标记（「生成中」，叶子用）。
- *  走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
+/** 「生成中」徽标（ISSUE #4838 同款形态的省空间版，本轮）：可见只剩一颗呼吸圆点
+ *  （分组级再带一个数量），「生成中」三个字收进 `aria-label` 留给读屏 —— 左栏窄，
+ *  文字占横向空间。走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
 export function GeneratingBadge({ className, count }: { className?: string; count?: number }) {
   return (
-    <Badge className={className} size="pill-md" tone="warning">
+    <Badge
+      aria-label={count === undefined ? "生成中" : `${count} 个生成中`}
+      className={className}
+      size="pill-md"
+      tone="warning"
+    >
       <StatusDot pulse sizeClass="size-1.5" state="busy" />
-      {count === undefined ? "生成中" : `${count} 生成中`}
+      {count === undefined ? null : <span className="tabular-nums">{count}</span>}
     </Badge>
   );
 }
@@ -158,27 +164,33 @@ export function ModelTestTree({
   const [recent, setRecent] = useState<Array<string>>(() =>
     modelNameListFromStorage(readStorageItem(RECENT_STORAGE_KEY)),
   );
+  /* 来源 / 用途多选筛选（#6534）：默认全勾（= 显示全部），本地持久化；可见条目由 hook 收窄。 */
+  const { applyFacets, facets, visibleEntries } = useModelTreeFacets(entries);
 
-  /* 三块互斥的条目（#6361）：收藏 / 最近使用各自独占页签，完整树里不再重复
-   * 出现（#5717 把它们当置顶组塞进同一棵树，于是每一项显示两遍）。 */
+  /* 「最近使用 / 收藏」是两块置顶页签（#6361 拆页签、#6440 定口径）：页签之间
+     互斥视图，所以「模型」页签**照旧列全部条目** —— 曾经这里用 `pinned.rest`
+     把已置顶的条目从模型页签摘走，摘除按条目算、没算「摘完这个用途还剩什么」，
+     于是一个用途的全部条目恰好都在最近使用时整组静默消失（界面上只剩「对话」，
+     而搜索仍能命中）。重复显示的病根是**同一棵树里**叠一层置顶组，那由页签
+     拆分解决，不需要摘除。 */
   const pinned = useMemo(
-    () => buildPinnedModelGroups({ entries, favorites, recent }),
-    [entries, favorites, recent],
+    () => buildPinnedModelGroups({ entries: visibleEntries, favorites, recent }),
+    [visibleEntries, favorites, recent],
   );
   const activePinned: ModelTreePinnedGroup | undefined =
     view === "recent" ? pinned.recent : view === "favorites" ? pinned.favorites : undefined;
 
   const tree = useMemo(() => {
     if (normalizeNeedle(query) !== "") {
-      /* 搜索始终落在完整树上：命中路径全展开，与当前页签无关 —— 在「最近使用」
+      /* 搜索始终落在（facet 收窄后的）完整树上：命中路径全展开，与当前页签无关 —— 在「最近使用」
        * 里搜一个没在最近用过的模型，不该什么都不出来。 */
-      return buildModelTree(layout, filterModelTreeEntries(entries, query));
+      return buildModelTree(layout, filterModelTreeEntries(visibleEntries, query));
     }
     if (activePinned !== undefined) {
       return buildPinnedTree(layout, activePinned);
     }
-    return buildModelTree(layout, pinned.rest);
-  }, [activePinned, entries, layout, pinned.rest, query]);
+    return buildModelTree(layout, visibleEntries);
+  }, [activePinned, visibleEntries, layout, query]);
 
   const selectedEntry = useMemo(
     () =>
@@ -302,6 +314,10 @@ export function ModelTestTree({
       /* roving tabindex（#5714）：选中叶子是唯一 Tab 停点；没有可见选中时
        * 第一片可见叶子兜底，保证 Tab 能一次进入树。 */
       const tabIndex = selected || (!selectedVisible && leavesInOrder.length === 1) ? 0 : -1;
+      /* #6503：叶子标签本身就是来源名（asLeaf 折叠）、或来源已由顶层分组承担
+         （按来源布局）时，不再重复挂同一枚来源徽标；其余（对话列的远端 / 本地）
+         来源未被任何祖先分组表达，保留徽标便于扫读。 */
+      const showSourceBadge = node.labelIsSource !== true && layout !== "source";
       /* 叶子是密集列表行：用 11px 具名档（text-2xs），否则长模型名（如
        * MiniMax H3 Image）在侧栏里会被截成省略号（#5082）。 */
       return (
@@ -328,14 +344,15 @@ export function ModelTestTree({
             {node.label}
           </TruncatedText>
           {generatingModels.has(entry.value) && <GeneratingBadge />}
-          {/* 来源目录已经承担分组；行上保留同一枚语义标签，便于快速扫读。 */}
-          {entry.source === "remote" || entry.source === "local" ? (
-            <Badge size="pill-md" tone="neutral">
-              {entry.source === "remote" ? "远端" : "本地"}
-            </Badge>
-          ) : (
-            <SourceTag source={entry.source} />
-          )}
+          {showSourceBadge ? (
+            entry.source === "remote" || entry.source === "local" ? (
+              <Badge size="pill-md" tone="neutral">
+                {entry.source === "remote" ? "远端" : "本地"}
+              </Badge>
+            ) : (
+              <SourceTag source={entry.source} />
+            )
+          ) : null}
         </Button>
       );
     }
@@ -345,6 +362,10 @@ export function ModelTestTree({
      * 来源组数工作流变体 —— 同一模型挂磁盘 / 官方 / 云端三条工作流时，模型组
      * 显示 1，来源组显示各自的 1 工作流，不再把来源副本当成多个模型。 */
     const nodeCount = modelTreeCountOf(node);
+    /* 模型名级（聚合同名候选的那一层，label 就是模型名）不再显示「N 模型」计数
+       （本轮）：它本就代表一个模型，计数冗余，且模型名占的空间有限，让位给名字。
+       用途 / 模式 / 来源级仍按 #5712 口径计数。 */
+    const isModelNameNode = node.modelName !== undefined && node.mode === undefined;
     return (
       <Disclosure
         className={cn(
@@ -368,9 +389,11 @@ export function ModelTestTree({
               {node.label}
             </TruncatedText>
             {running > 0 && <GeneratingBadge count={running} />}
-            <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
-              {nodeCount.count} {nodeCount.unit}
-            </span>
+            {!isModelNameNode && (
+              <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
+                {nodeCount.count} {nodeCount.unit}
+              </span>
+            )}
           </span>
         }
       >
@@ -427,6 +450,8 @@ export function ModelTestTree({
           value={query}
         />
       </div>
+      {/* 来源 / 用途多选筛选（#6534）：只显示勾选集合，默认全勾。计数取全量条目（每档有多少看得见）。 */}
+      <ModelTreeFacetBar entries={entries} facets={facets} onChange={applyFacets} />
       {(selectedEntry !== undefined || recent.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {selectedEntry !== undefined && (
@@ -483,8 +508,10 @@ export function ModelTestTree({
           ))}
         </div>
       ) : tree.length === 0 ? (
-        <p className="text-muted-foreground px-2 py-1.5 text-xs leading-relaxed">
-          {emptyTreeHint(view, query)}
+        <p className="text-ink-muted px-2 py-1.5 text-xs leading-relaxed">
+          {entries.length > 0 && visibleEntries.length === 0
+            ? "当前筛选把候选都藏起来了 —— 放宽「来源 / 用途」多选，或点全选。"
+            : emptyTreeHint(view, query)}
         </p>
       ) : (
         /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，

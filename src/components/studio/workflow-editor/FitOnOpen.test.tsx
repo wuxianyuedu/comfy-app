@@ -56,8 +56,8 @@ function FitHarness({
         cancelAnimationFrame(raf);
       }
     };
-    // oxlint-disable-next-line react/exhaustive-deps -- applied 是测试用的收集数组，身份稳定
-  }, [graphKey, nodeCount]);
+    /* `applied` 是收集数组（身份稳定），补进依赖不改变触发时机。 */
+  }, [graphKey, nodeCount, applied]);
 
   return null;
 }

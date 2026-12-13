@@ -126,6 +126,47 @@ const ZERO_RULES = [
     issue: "#2776 / #2923（110 处台账禁用）",
     options: { allowAsStatement: true },
   },
+  // ── 「全规则档」A 批清零（7 条，#6444；台账 §4.5 的第一小块）──────────
+  // 这 7 条是 35 条有存量规则里「纯语法、不动行为」的那一组：清完规则仍开在
+  // `oxlint-full-ruleset-stock.mjs` 的 `rules:` 上判新代码，回潮在这里当场红。
+  { rule: "no-implicit-coercion", issue: "#6444（A 批：1 处）", options: { allow: ["!!"] } },
+  { rule: "import/export", issue: "#6444（A 批：2 处 / 1 份）" },
+  { rule: "default-case", issue: "#6444（A 批：6 处 / 5 份）" },
+  { rule: "react/button-has-type", issue: "#6444（A 批：19 处 / 8 份）" },
+  { rule: "no-script-url", issue: "#6444（A 批：12 处 / 7 份，全是测试夹具的逐行禁用）" },
+  { rule: "typescript/no-invalid-void-type", issue: "#6444（A 批：4 处 / 3 份）" },
+  { rule: "unicorn/no-document-cookie", issue: "#6444（A 批：4 处 / 3 份）" },
+  // ── 「全规则档」A 批第二块（5 条，#6444）：本批的形态与理由见台账 §4.2 的进度段。
+  { rule: "no-param-reassign", issue: "#6444（A 批二：18 处 / 6 份，全部真改写）" },
+  { rule: "react/no-danger", issue: "#6444（A 批二：3 处收成 ui/trusted-html 一处台账禁用）" },
+  { rule: "no-eval", issue: "#6444（A 批二：4 处收成 tests/helpers/page-script 一处台账禁用）" },
+  { rule: "react/no-clone-element", issue: "#6444（A 批二：2 处台账禁用，理由写在调用点）" },
+  { rule: "react/globals", issue: "#6444（A 批二：9 处台账禁用，测试探针形态）" },
+  // ── 「全规则档」A 批第四块（2 条，#6444）：Compiler 语义，零台账禁用。
+  { rule: "react/purity", issue: "#6444（A 批四：3 处，渲染期不纯调用改挂载时取 / 提交后写）" },
+  { rule: "react/immutability", issue: "#6444（A 批四：9 处，改「渲染期只读 + 提交后写」）" },
+  // ── #6444「全规则档」A 批（断环 + 换应用内弹窗，2026-12-11）──────────
+  { rule: "import/no-cycle", issue: "#6444（A 批：三处环各拆一个叶子模块）" },
+  {
+    rule: "eslint/no-alert",
+    issue: "#6444（A 批：队列换成 ConfirmDialog / 输入弹窗，工具台换 <dialog>）",
+  },
+  // ── #6444「全规则档」A 批第六块（2026-12-11）：21 处改 exitCode / return，4 处留台账禁用。
+  {
+    rule: "unicorn/no-process-exit",
+    issue: "#6444（A 批六：21 处改 exitCode / return；4 处「必须当场退出」留台账禁用）",
+  },
+  // ── #6444「全规则档」A 批第七块（2026-12-11）：两个仓储文件按「一文件一类 + 入口转出」拆。
+  {
+    rule: "max-classes-per-file",
+    issue:
+      "#6444（A 批七：6 份全清 —— async-mutex / errors 拆件、两份测试替身、两个仓储拆成 5+2 份）",
+  },
+  // ── #6444「全规则档」A 批收官（2026-12-11）：只剩 `react/rule-suppression`
+  {
+    rule: "react/rule-suppression",
+    issue: "#6444（A 批：20 处 exhaustive-deps 豁免全部改成补依赖 / 最新值 ref，零禁用）",
+  },
 ];
 
 /** 诊断码形如 `plugin(rule)`（实测 `unicorn(no-negated-condition)`），按它过滤。
@@ -182,6 +223,20 @@ function buildRulesObject() {
  */
 const NON_NATIVE_PLUGINS = [{ prefix: "perfectionist", pkg: "eslint-plugin-perfectionist" }];
 
+/**
+ * 规则名 → 它所属的 namespace。
+ *
+ * eslint 核心规则在清单里写的是**裸名**（`default-case` / `no-script-url`），没有 `/`；
+ * 直接 `rule.slice(0, rule.indexOf("/"))` 会在 `indexOf === -1` 时截掉最后一个字符
+ * （实测：`default-case` → `default-cas`，探针配置当场 `Unknown plugin`，闸退 2）。
+ *
+ * @param {string} rule
+ */
+function namespaceOf(rule) {
+  const slash = rule.indexOf("/");
+  return slash === -1 ? "eslint" : rule.slice(0, slash);
+}
+
 /** `plugins:` 声明里**不需要**出现的内建族（eslint 核心规则无需声明）。 */
 const NATIVE_PLUGIN_NO_DECLARATION = new Set(["eslint"]);
 
@@ -204,7 +259,7 @@ function requiredNativePlugins() {
   ]);
   const out = new Set();
   for (const { rule } of ZERO_RULES) {
-    const prefix = rule.slice(0, rule.indexOf("/"));
+    const prefix = namespaceOf(rule);
     if (!exclude.has(prefix)) out.add(prefix);
   }
   return [...out].sort();
@@ -223,9 +278,7 @@ function assertEveryRuleRegistered({ nativePlugins, jsPluginPrefixes }) {
   const defaultOn = new Set(["unicorn", "typescript", "oxc", "eslint"]);
   const covered = new Set([...defaultOn, ...nativePlugins, ...jsPluginPrefixes]);
   const missing = [
-    ...new Set(
-      ZERO_RULES.map(({ rule }) => rule.slice(0, rule.indexOf("/"))).filter((p) => !covered.has(p)),
-    ),
+    ...new Set(ZERO_RULES.map(({ rule }) => namespaceOf(rule)).filter((p) => !covered.has(p))),
   ];
   if (missing.length > 0) {
     console.error(

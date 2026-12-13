@@ -172,7 +172,7 @@ function withTarStub<T>(
     process.env.PATH = prevPath ?? "";
     const restore = (key: string, value: string | undefined) => {
       if (value === undefined) {
-        delete process.env[key];
+        Reflect.deleteProperty(process.env, key);
       } else {
         process.env[key] = value;
       }

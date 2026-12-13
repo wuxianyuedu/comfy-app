@@ -14,9 +14,10 @@ type WfList = WorkflowNodeProps["workflowList"];
 
 export type UseWorkflowCallbacksArgs = {
   patch: (p: Partial<CanvasNodeData>) => void;
+  /** 重置「已按工作流播种」标记（ref 由 `use-workflow-io` 拥有，见那里的注释）。 */
+  resetSeededFor: () => void;
   runGenerate: () => Promise<void>;
   saveModes: WorkflowModesController["saveModes"];
-  seededFor: { current: string | null };
   seedModes: CanvasNodeData["seedModes"];
   wfList: WfList;
 };
@@ -25,7 +26,7 @@ export function useWorkflowCallbacks({
   patch,
   runGenerate,
   saveModes,
-  seededFor,
+  resetSeededFor,
   seedModes,
   wfList,
 }: UseWorkflowCallbacksArgs) {
@@ -60,7 +61,7 @@ export function useWorkflowCallbacks({
   const onSelectWorkflow = useCallback(
     (workflowId: string) => {
       const wf = currentWfList.current.find((item) => item.id === workflowId);
-      seededFor.current = null;
+      resetSeededFor();
       patch({
         workflowId: workflowId || undefined,
         workflowName: wf?.name,
@@ -70,7 +71,7 @@ export function useWorkflowCallbacks({
         workflowSinkId: undefined,
       });
     },
-    [patch, seededFor],
+    [patch, resetSeededFor],
   );
 
   /* runGenerate 是 hook 每次渲染新建的 async 函数；用 ref 转发成稳定引用。 */

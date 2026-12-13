@@ -169,8 +169,12 @@ export function isTechnicalName(name: string): boolean {
  * 原先是组件内 4 个 useMemo（filteredWorkflows / pendingRows / sourceCounts /
  * typeCounts）。搬到这里后：规则可单测，视图只剩「取数据 → 渲染」。 */
 
-export type SourceFilter = "all" | "disk" | "official" | "cloud";
-export type TypeFilter = "all" | "image" | "video" | "audio";
+/** 来源三档（多选筛选取值空间；「全部」= 三档都勾，#6534）。 */
+export const WORKFLOW_SOURCES = ["disk", "official", "cloud"] as const;
+export type WorkflowSource = (typeof WORKFLOW_SOURCES)[number];
+/** 用途分类三档（多选筛选取值；「全部」= 三档都勾）。 */
+export const WORKFLOW_TYPE_CATEGORIES = ["image", "video", "audio"] as const;
+export type WorkflowTypeCategory = (typeof WORKFLOW_TYPE_CATEGORIES)[number];
 export type SortBy = "createdAt" | "updatedAt" | "name" | "source" | "taskType" | "recentRun";
 
 /** 来源三分的统一中文文案（#5394）：树分组 / 徽标 / 筛选页签 / 转换按钮共用一份，
@@ -216,7 +220,15 @@ function categoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined
   return getWorkflowType(normalizeTaskType(workflow.taskType ?? ""))?.category;
 }
 
-/** 三级筛选：来源 → 类型 → 模型标签，最后是名称子串（不区分大小写）。 */
+/** 是不是可筛选的用途分类（image/video/audio）；认不出的历史/自定义码不算任何一档。 */
+function isWorkflowTypeCategory(value: string | undefined): value is WorkflowTypeCategory {
+  return value === "image" || value === "video" || value === "audio";
+}
+
+/** 三级筛选：来源（多选）→ 类型（多选）→ 模型标签，最后是名称子串（不区分大小写）。
+ *  `sources` / `types` 是**勾选集合**（#6534）：全勾 = 该维不筛（等价旧「全部」）；
+ *  子集 = 只显示勾中的；空集 = 该维什么都不显示。类型未收窄时，无分类的历史行仍显示
+ *  （与旧 `type:"all"` 一致）；一旦收窄，无分类行落不进任何档 → 隐藏。 */
 export function filterWorkflows(
   workflows: Array<WorkflowRow>,
   filters: {
@@ -225,17 +237,21 @@ export function filterWorkflows(
     search: string;
     sortBy?: SortBy;
     sortDir?: "asc" | "desc";
-    source: SourceFilter;
-    type: TypeFilter;
+    sources: ReadonlyArray<WorkflowSource>;
+    types: ReadonlyArray<WorkflowTypeCategory>;
   },
 ): Array<WorkflowRow> {
   const needle = normalizeNeedle(filters.search);
+  const typeNarrowed = filters.types.length < WORKFLOW_TYPE_CATEGORIES.length;
   const filtered = workflows.filter((workflow) => {
-    if (filters.source !== "all" && sourceOf(workflow) !== filters.source) {
+    if (!filters.sources.includes(sourceOf(workflow))) {
       return false;
     }
-    if (filters.type !== "all" && categoryOf(workflow) !== filters.type) {
-      return false;
+    if (typeNarrowed) {
+      const category = categoryOf(workflow);
+      if (!isWorkflowTypeCategory(category) || !filters.types.includes(category)) {
+        return false;
+      }
     }
     if (filters.model !== "all" && workflow.modelTags?.includes(filters.model) !== true) {
       return false;
@@ -293,18 +309,22 @@ export function filterWorkflows(
   });
 }
 
-/** 待载入行：切到「官方 / 云端」时不该出现磁盘待载入项；**类型 / 模型筛选激活时
- *  同样隐藏**（#4465）—— 待载入项还没载入，没有 taskType / 模型标签，匹配不了
- *  具体分类（与计数口径同一套约定：`countBySource` 把它们计入 disk、
- *  `countByType` 只计入 all 不进具体类型页签）。列表与计数从此不打架。 */
+/** 待载入行：来源没勾「磁盘」、或类型被收窄（没勾满三档）、或模型筛选激活时**整块隐藏**
+ *  （#4465 / #6534）—— 待载入项还没载入，没有 taskType / 模型标签，匹配不了具体分类
+ *  （与计数口径同一套约定：`countBySource` 把它们计入 disk、`countByType` 只计入 all 不进
+ *  具体类型页签）。列表与计数从此不打架。 */
 export function filterPending(
   pending: Array<PendingRow>,
-  filters: { model: string; search: string; source: SourceFilter; type: TypeFilter },
+  filters: {
+    model: string;
+    search: string;
+    sources: ReadonlyArray<WorkflowSource>;
+    types: ReadonlyArray<WorkflowTypeCategory>;
+  },
 ): Array<PendingRow> {
   if (
-    filters.source === "official" ||
-    filters.source === "cloud" ||
-    filters.type !== "all" ||
+    !filters.sources.includes("disk") ||
+    filters.types.length < WORKFLOW_TYPE_CATEGORIES.length ||
     filters.model !== "all"
   ) {
     return [];

@@ -34,7 +34,13 @@ afterEach(cleanup);
 describe("ModelTestRunHistory", () => {
   it("没有运行记录时不渲染空面板", () => {
     render(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={[]} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[]}
+      />,
     );
     expect(screen.queryByText("运行记录")).toBeNull();
   });
@@ -45,6 +51,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("new", "第二条", "failed"), run("old", "第一条")]}
       />,
     );
@@ -57,8 +64,9 @@ describe("ModelTestRunHistory", () => {
     const referenceRow = screen.getByText("参考图组").closest("tr");
     expect(referenceRow?.textContent).toContain("—");
     expect(referenceRow?.textContent).not.toContain("[object");
-    expect(screen.getByText("第一条")).toBeTruthy();
-    expect(screen.getByText("第二条")).toBeTruthy();
+    // 提示词现在既在行内摘要出现、也在 A/B 参数表出现（≥2 处）（#6581）。
+    expect(screen.getAllByText("第一条").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("第二条").length).toBeGreaterThanOrEqual(2);
   });
 
   it("长参数只在展示截断后尾部不同，也计入真实差异", () => {
@@ -68,6 +76,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("new", `${prefix}B`), run("old", `${prefix}A`)]}
       />,
     );
@@ -88,6 +97,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={onRetry}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -109,6 +119,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -128,6 +139,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[newer, older]}
       />,
     );
@@ -144,7 +156,13 @@ describe("ModelTestRunHistory", () => {
     const onClear = vi.fn();
     const runs = [run("a", "A"), run("b", "B"), run("c", "C")];
     render(
-      <ModelTestRunHistory generating={false} onClear={onClear} onRetry={onRetry} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={onClear}
+        onRetry={onRetry}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     const boxes = screen.getAllByRole("checkbox");
     fireEvent.click(boxes[0]!);
@@ -166,6 +184,7 @@ describe("ModelTestRunHistory", () => {
         generating={false}
         onClear={vi.fn()}
         onRetry={vi.fn()}
+        onView={vi.fn()}
         runs={[run("a", "A")]}
       />,
     );
@@ -178,12 +197,147 @@ describe("ModelTestRunHistory", () => {
     const runs = [run("a", "A"), run("b", "B")];
     clockMock.mockClear();
     const view = render(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     expect(clockMock).toHaveBeenCalledTimes(2);
     view.rerender(
-      <ModelTestRunHistory generating={false} onClear={vi.fn()} onRetry={vi.fn()} runs={runs} />,
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={runs}
+      />,
     );
     expect(clockMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("点「查看」把该次运行整份交回 onView（#6576）", () => {
+    const onView = vi.fn();
+    const target = run("a", "A");
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={onView}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "查看 T1700000000000 的运行" }));
+    expect(onView).toHaveBeenCalledWith(target);
+  });
+
+  it("勾选两次运行后，A/B 区并排给出两次运行的结果（#6576）", () => {
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[run("new", "第二条"), run("old", "第一条")]}
+      />,
+    );
+    for (const box of screen.getAllByRole("checkbox").slice(0, 2)) {
+      fireEvent.click(box);
+    }
+    expect(screen.getByText("运行 A 结果")).toBeTruthy();
+    expect(screen.getByText("运行 B 结果")).toBeTruthy();
+    // 两条 chat 运行的产物文本都摆出来。
+    expect(screen.getAllByText("pong").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("行内显示提示词，点「展开参数」摊开该次运行的完整参数明细（#6581）", () => {
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[run("a", "hello world")]}
+      />,
+    );
+    // 未展开：行内有提示词，但没有单行参数表的「值」表头。
+    expect(screen.getByText("hello world")).toBeTruthy();
+    expect(screen.queryByText("值")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    // 展开后出现单行参数表（表头「值」+ prompt / seed 明细），按钮文案翻转。
+    expect(screen.getByText("值")).toBeTruthy();
+    expect(screen.getByText("收起参数")).toBeTruthy();
+    expect(screen.getByText("seed")).toBeTruthy();
+  });
+
+  it("每行显示产物缩略图：图片给小方图、对话给色块、无产物给占位（#6597）", () => {
+    const imgRun: ModelTestRun = {
+      ...run("img", "A"),
+      kind: "image",
+      result: { kind: "image", url: "/generated/a.png" },
+    };
+    const chatRun: ModelTestRun = { ...run("chat", "B"), kind: "chat" };
+    const failedRun: ModelTestRun = { ...run("fail", "C", "failed"), kind: "image", result: null };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[imgRun, chatRun, failedRun]}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "运行结果缩略图" })).toBeTruthy();
+    expect(screen.getByText("回复")).toBeTruthy();
+    expect(screen.getByText("无产物")).toBeTruthy();
+  });
+
+  it("展开参数：seed 行显示实际使用的 seed，并列出「seed 模式」四态（#6602）", () => {
+    const target: ModelTestRun = {
+      ...run("a", "hello"),
+      kind: "image",
+      actualSeed: "941524759465139",
+      seedMode: "random",
+      values: { prompt: "hello", seed: "42" },
+    };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    const seedRow = screen.getByText("seed").closest("tr");
+    expect(seedRow?.textContent).toContain("941524759465139");
+    expect(seedRow?.textContent).not.toContain("42");
+    const modeRow = screen.getByText("seed 模式").closest("tr");
+    expect(modeRow?.textContent).toContain("随机值");
+  });
+
+  it("没回读到实际 seed / 四态：seed 行回落输入值，且不出现「seed 模式」行（#6602）", () => {
+    const target: ModelTestRun = {
+      ...run("a", "hello"),
+      kind: "image",
+      values: { prompt: "hello", seed: "42" },
+    };
+    render(
+      <ModelTestRunHistory
+        generating={false}
+        onClear={vi.fn()}
+        onRetry={vi.fn()}
+        onView={vi.fn()}
+        runs={[target]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "展开参数" }));
+    const seedRow = screen.getByText("seed").closest("tr");
+    expect(seedRow?.textContent).toContain("42");
+    expect(screen.queryByText("seed 模式")).toBeNull();
   });
 });

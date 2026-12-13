@@ -23,18 +23,21 @@ function patchLookup(lookup) {
     /** @type {any} */ options,
     /** @type {any} */ callback,
   ) {
-    if (typeof options === "function") {
-      callback = options;
-      options = {};
-    } else if (options === null || options === undefined) {
-      options = {};
-    } else if (typeof options !== "object") {
-      options = { family: options };
+    /* 入参只读：归一化结果落局部常量（`no-param-reassign`），三种调用形态各归一段。 */
+    let cb = callback;
+    let opts = options;
+    if (typeof opts === "function") {
+      cb = opts;
+      opts = {};
+    } else if (opts === null || opts === undefined) {
+      opts = {};
+    } else if (typeof opts !== "object") {
+      opts = { family: opts };
     }
-    if (!options.family) {
-      options = { ...options, family: 4 };
+    if (!opts.family) {
+      opts = { ...opts, family: 4 };
     }
-    lookup(hostname, options, callback);
+    lookup(hostname, opts, cb);
   };
   return patched;
 }

@@ -80,7 +80,8 @@ export type Section =
   | "dataLocation"
   | "sizePresets"
   | "exit"
-  | "logs";
+  | "logs"
+  | "objectInfoCache";
 export type OllamaStatus = "checking" | "starting" | "up" | "down";
 
 export type FlashMessage = {
@@ -285,6 +286,7 @@ export const SETTINGS_SECTIONS: Array<{ id: Section; label: string }> = [
   { id: "sizePresets", label: "尺寸配置表" },
   { id: "exit", label: "退出与后台服务" },
   { id: "logs", label: "日志" },
+  { id: "objectInfoCache", label: "object_info 缓存" },
 ];
 
 /** 按任务温度区的任务清单 —— 视图遍历渲染，顺序即渲染顺序。 */

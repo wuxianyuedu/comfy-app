@@ -90,7 +90,7 @@ export function ContractHistoryControls({
         </div>
       )}
       {summary && (
-        <p aria-live="polite" className="text-muted-foreground text-2xs" role="status">
+        <p aria-live="polite" className="text-ink-muted text-2xs" role="status">
           {summary}
         </p>
       )}

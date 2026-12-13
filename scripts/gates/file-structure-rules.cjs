@@ -141,6 +141,10 @@ const DOMAINS = [
 const DOMAIN_EXEMPT = new Set([
   // 共享工具与常量:整个 src 都在用,放进某个域会让那个域变成所有人的上游
   "src/lib/utils.ts",
+  /* 「浅拷贝去掉一个键」的纯函数出口（ISSUE #6444）：消费方横跨设置页 / 画布生成 /
+   * 参考图库 / 动态表单 / 节流进度五个域，进任何一侧都会让其余四侧反向依赖 ——
+   * 与 display-value / format-bytes 同款「唯一持有者 + 任意域消费」的顶层单件。 */
+  "src/lib/omit-key.ts",
   "src/lib/endpoints.ts",
   "src/lib/format-bytes.ts",
   "src/lib/display-value.ts",
@@ -442,6 +446,11 @@ const DOMAIN_EXEMPT = new Set([
    * 进任何子域都会让其余消费方反向依赖它。与 `async-pool` / `with-timeout`
    * 同款：异步编排原语，顶层单例。 */
   "src/lib/async-mutex.ts",
+  /* `async-mutex` 的两个**内部拆件**（`max-classes-per-file`，ISSUE #6444）：入口
+   * `async-mutex.ts` 已按上面那条登记为顶层单例，拆件只被入口 re-export、不被任何域
+   * 直接消费 —— 放进某个子域会让那个域变成「锁」的上游，与 `endpoints` 同款。 */
+  "src/lib/async-mutex-core.ts",
+  "src/lib/async-mutex-keyed.ts",
 ]);
 
 /* R2 豁免:src/ 根下的 Next 约定文件。proxy.ts(Next 16 起取代 middleware.ts)

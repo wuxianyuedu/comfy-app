@@ -54,7 +54,7 @@ export function UpdateCheckSection() {
 
   return (
     <SettingsCard title="本地更新检测" titleExtra={<DataLocationBadge id="update-check" />}>
-      <p className="text-muted-foreground mb-4 text-xs leading-relaxed">
+      <p className="text-ink-soft mb-4 text-xs leading-relaxed">
         桌面壳开着时，本地源码由 dev server 自动热更（无需提示）。仅当
         <strong className="text-ink/80">改完当前窗口不生效、得重启</strong>
         的文件（Rust 源码 / tauri.conf.json / splash.html —— 需重编壳； .env / pnpm 配置 /
@@ -86,7 +86,7 @@ export function UpdateCheckSection() {
           {checking ? <Spinner /> : <RefreshCw data-icon="inline-start" size={20} />}
           立即检测本地更新
         </Button>
-        <span className="text-muted-foreground text-xs">{status}</span>
+        <span className="text-ink-muted text-xs">{status}</span>
       </div>
     </SettingsCard>
   );

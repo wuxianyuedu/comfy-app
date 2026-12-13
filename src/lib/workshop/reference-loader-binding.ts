@@ -69,18 +69,18 @@ export function withReferenceLoaderBinding(args: {
   const modeKey = `${MODE_KEY_PREFIX}${mode}`;
   const byMode = isPlainRecord(namespace[modeKey]) ? { ...namespace[modeKey] } : {};
   if (binding === null) {
-    delete byMode[slotId];
+    Reflect.deleteProperty(byMode, slotId);
   } else {
     if (binding.presetId !== undefined && binding.presetId !== "") {
       byMode[slotId] = { presetId: binding.presetId };
     } else {
-      delete byMode[slotId];
+      Reflect.deleteProperty(byMode, slotId);
     }
   }
   if (Object.keys(byMode).length > 0) {
     namespace[modeKey] = byMode;
   } else {
-    delete namespace[modeKey];
+    Reflect.deleteProperty(namespace, modeKey);
   }
   if (Object.keys(namespace).length > 0) {
     base.referenceLoaders = namespace;

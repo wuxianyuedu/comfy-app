@@ -9,7 +9,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "I2I",
@@ -23,7 +24,8 @@
     "required": [
       "prompt",
       "reference-image"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "R2I",
@@ -36,7 +38,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "E2I",
@@ -49,7 +52,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "D2I",
@@ -62,7 +66,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "P2I",
@@ -76,7 +81,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "S2I",
@@ -88,7 +94,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "M2I",
@@ -100,7 +107,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "T2V",
@@ -113,7 +121,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "I2V",
@@ -128,7 +137,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "TI2V",
@@ -142,7 +152,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "FLF2V",
@@ -159,7 +170,8 @@
       "prompt",
       "first-frame",
       "last-frame"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "FMF2V",
@@ -176,7 +188,8 @@
       "prompt",
       "first-frame",
       "last-frame"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "R2V",
@@ -191,7 +204,8 @@
     "required": [
       "prompt",
       "reference-image"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "T2VA",
@@ -204,7 +218,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "FLF2VA",
@@ -221,7 +236,8 @@
       "prompt",
       "first-frame",
       "last-frame"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "R2VA",
@@ -235,7 +251,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "S2V",
@@ -249,7 +266,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "IA2V",
@@ -263,7 +281,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "A2V",
@@ -276,7 +295,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "T2A",
@@ -287,7 +307,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "T2M",
@@ -298,7 +319,8 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   },
   {
     "mode": "T2S",
@@ -309,6 +331,7 @@
     ],
     "required": [
       "prompt"
-    ]
+    ],
+    "seedMode": "random"
   }
 ]

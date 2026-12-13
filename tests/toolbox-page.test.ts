@@ -70,15 +70,33 @@ function tool(
   };
 }
 
-function bodyOfIndex(): string {
-  const html = readFileSync(INDEX, "utf8");
-  const match = /<body>(?<body>[\s\S]*)<\/body>/u.exec(html);
-  if (!match?.groups?.body) {
+/**
+ * 取 `index.html` 的 body，并去掉所有 `script` / `link` 元素。
+ *
+ * 用 DOM 解析而不是正则剥标签（CodeQL #6404 / #6405）：正则要处理大小写混写
+ * （`<SCRIPT>`）与嵌套（`<<script>`），单趟 replaceAll 都可能留下可执行片段。
+ * 先按大小写不敏感的 `<body>` 边界切出正文，再交给 **inert 的 `<template>`** 解析
+ * （template 内容不连文档，脚本 / 样式表不会被加载），最后按 DOM 节点删除 ——
+ * 不依赖标签文本的形状，也不会像 DOMParser 那样去拉 head 里的外部样式。
+ */
+function bodyHtmlWithoutScripts(html: string): string {
+  const lower = html.toLowerCase();
+  const bodyStart = lower.indexOf("<body");
+  const bodyOpenEnd = bodyStart === -1 ? -1 : html.indexOf(">", bodyStart);
+  const bodyEnd = lower.lastIndexOf("</body>");
+  if (bodyStart === -1 || bodyOpenEnd === -1 || bodyEnd === -1) {
     throw new Error("index.html 里读不到 body");
   }
-  /* `innerHTML` 里的 <script> 会被 happy-dom 尝试加载（脚本加载被禁用 ⇒ DOMException 噪音）。
-   * 页面脚本本来就在下面用原生 import 单独加载，这里只留 DOM 结构。 */
-  return match.groups.body.replaceAll(/<script[\s\S]*?<\/script>/gu, "");
+  const template = document.createElement("template");
+  template.innerHTML = html.slice(bodyOpenEnd + 1, bodyEnd);
+  for (const node of template.content.querySelectorAll("script, link")) {
+    node.remove();
+  }
+  return template.innerHTML;
+}
+
+function bodyOfIndex(): string {
+  return bodyHtmlWithoutScripts(readFileSync(INDEX, "utf8"));
 }
 
 function need<T>(value: T | null, what: string): T {
@@ -173,6 +191,17 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
+});
+
+describe("工具台 index.html 的 script 剥离（CodeQL #6404 / #6405）", () => {
+  it("大小写混写与嵌套 script 都按 DOM 节点删除，正文保留", () => {
+    const body = bodyHtmlWithoutScripts(
+      "<html><body><SCRIPT>bad()</SCRIPT><p>keep</p><script>alsoBad()</script></body></html>",
+    );
+    expect(body).not.toContain("<script");
+    expect(body).not.toContain("<SCRIPT");
+    expect(body).toContain("keep");
+  });
 });
 
 describe("工具台分类切换", () => {

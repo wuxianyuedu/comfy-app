@@ -459,7 +459,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       } finally {
         for (const [k, v] of Object.entries(saved)) {
           if (v === undefined) {
-            delete process.env[k];
+            Reflect.deleteProperty(process.env, k);
           } else {
             process.env[k] = v;
           }

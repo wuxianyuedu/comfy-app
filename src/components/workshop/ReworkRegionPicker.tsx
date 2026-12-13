@@ -101,7 +101,7 @@ export function ReworkRegionPicker({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground text-xs">
+        <span className="text-ink-muted text-xs">
           {ready
             ? `区域 x=${fixed(region.x, 3)} y=${fixed(region.y, 3)} w=${fixed(region.width, 3)} h=${fixed(region.height, 3)}（0~1）`
             : "在图上拖动框选要重绘的区域"}

@@ -115,3 +115,16 @@ describe("ModelTestView 候选目录失败态（#5709）", () => {
     expect(screen.queryByText("候选模型没有加载出来")).toBeNull();
   });
 });
+
+/* #6528：xl 三栏应「各自封顶在显示区高度、栏内滚动」。左栏此前是静态栏（不设 max-h），
+ * 树超出时把整行撑过一屏，与已封顶的中/右列形成底部空白。锁左栏带与中/右栏同口径的封顶滚动类。 */
+describe("ModelTestView 三栏封顶滚动口径（#6528）", () => {
+  it("左栏带与中/右栏同口径的 xl max-h 封顶 + 栏内滚动", () => {
+    renderView();
+    const aside = document.getElementById("model-test-left-column");
+    expect(aside).not.toBeNull();
+    const cls = aside?.className ?? "";
+    expect(cls).toContain("xl:max-h-[calc(100dvh-96px)]");
+    expect(cls).toContain("xl:overflow-y-auto");
+  });
+});

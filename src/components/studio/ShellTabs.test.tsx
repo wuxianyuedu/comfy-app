@@ -7,28 +7,14 @@
  * （ISSUE #4898：ShellTabs 不再在 iframe 激活时隐藏整棵 children）。
  */
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 
-/* 标题行左侧的「主应用 ↔ ComfyUI 网页」切换（ISSUE #6294）要 tRPC + Toast：本文件判的是
- * 壳层边界（标题行去哪、打不打标记），不判那一颗的行为 —— 它的用例在
- * `TitleBarShellSwitch.test.tsx`。这里按「浏览器形态」渲染它（`visible` 为假 ⇒ 不渲染）。 */
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: undefined, isPending: true, refetch: () => Promise.resolve() }),
-}));
-
-vi.mock("~/trpc/react", () => ({
-  useTRPC: () => ({
-    setting: { comfyStatus: { queryOptions: () => ({}) } },
-  }),
-}));
-
-vi.mock("~/components/studio/ToastProvider", () => ({
-  useToast: () => ({ error: () => undefined, success: () => undefined }),
-}));
-
+/* 「主应用 ↔ ComfyUI 网页」切换（ISSUE #6294）已搬到顶栏标题右侧、不再住在标题行，
+ * 故本文件的壳层渲染不再触发它的 tRPC / Toast 依赖；那颗的行为在
+ * `ComfyuiViewSwitch.test.tsx` 判。 */
 import { ShellTabs } from "./ShellTabs";
 import { useTitleBarSlot } from "./TitleBarSlot";
 
@@ -95,9 +81,9 @@ describe("ShellTabs · 壳层边界", () => {
       expect(classList).not.toContain("bg-panel");
       expect(classList).not.toContain("border-border-subtle");
       /* 三颗窗口按钮仍挂在这条标题行上 —— 无边框窗口的最小化 / 最大化 / 关闭
-       * 没有因为「搬到内容列」而丢掉（判据见 `WindowControls`）。标题行左侧那枚
-       * 「主应用 ↔ ComfyUI 网页」切换（ISSUE #6294）同样带 data-no-drag，所以数的是
-       * 「窗口按钮那三个」：它的用例在 `TitleBarShellSwitch.test.tsx`。 */
+       * 没有因为「搬到内容列」而丢掉（判据见 `WindowControls`）。
+       * 「主应用 ↔ ComfyUI 网页」切换（ISSUE #6294）已搬到顶栏标题右侧、不再是标题行
+       * 里的 data-no-drag 元素；它的用例在 `ComfyuiViewSwitch.test.tsx`。 */
       const noDrag = [...titleBar!.querySelectorAll("button[data-no-drag]")].map(
         (btn) => btn.getAttribute("aria-label") ?? "",
       );

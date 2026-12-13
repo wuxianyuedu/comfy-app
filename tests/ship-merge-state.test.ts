@@ -273,7 +273,7 @@ describe.skipIf(process.platform === "win32")("真合并态：绿要真绿、红
       }
       const { makeRunner } = await import("../scripts/ship/ship-exec.mjs");
       const { materializeMergeSnapshot } = await import("../scripts/ship/ship-merge-state.mjs");
-      const { rmSync, writeFileSync } = await import("node:fs");
+      const { rmSync, writeFileSync, existsSync } = await import("node:fs");
       const run = makeRunner(ROOT);
       const tree = mergeStateTree(run, { baseRef: "origin/master" });
       expect(tree.ok).toBe(true);
@@ -296,6 +296,30 @@ describe.skipIf(process.platform === "win32")("真合并态：绿要真绿、红
           log: () => undefined,
         });
         expect(green.failures).toEqual([]);
+        /* 锁 #6511 修复：本次改动过的**源码**文件（不只账本）必须以合并态版本进快照 ——
+         * 否则判据读到「基线源码 + 合并账本」会假红（给门禁加新常量并入账的 PR 必踩）。 */
+        const changedDiff = run("git", ["diff", "--name-only", "origin/master", treeSha], {
+          encoding: "utf8",
+        });
+        const changed = (changedDiff.stdout || "").split(/\r?\n/).filter(Boolean);
+        expect(changed.length, "本次相对基线应有改动文件").toBeGreaterThan(0);
+        let checkedOverlay = 0;
+        for (const rel of changed) {
+          const blob = run("git", ["cat-file", "blob", `${treeSha}:${rel}`], {
+            encoding: "buffer",
+          });
+          if (blob.status !== 0) {
+            continue; /* 合并态删了它 */
+          }
+          const snapFile = path.join(snapshot.dir, rel);
+          if (!existsSync(snapFile)) {
+            continue;
+          }
+          const want = Buffer.from(blob.stdoutBytes ?? blob.stdout);
+          expect(readFileSync(snapFile).equals(want), `快照里 ${rel} 应是合并态版本`).toBe(true);
+          checkedOverlay += 1;
+        }
+        expect(checkedOverlay, "至少应校验到一个被叠加的改动文件").toBeGreaterThan(0);
         /* 负控：把合并态里的台账换成一版「陈旧豁免」⇒ 同一条判据必须红。
          * 这一条是「这一格真的在判那棵树」的唯一证据 —— 少了它，全绿可以来自任何地方。 */
         writeFileSync(

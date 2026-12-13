@@ -126,3 +126,34 @@ describe("InputRow 的图片拖拽上传（ISSUE #4975）", () => {
     expect(row.dataset.active).toBe("false");
   });
 });
+
+describe("InputRow 的 seed「控件后行为」chip（#6458）", () => {
+  it("给了 onSeedModePick：数字框旁挂出四态 chip（缺省显示「固定值」）", () => {
+    render(
+      <InputRow
+        control="number"
+        id="model-test-input-seed"
+        label="种子"
+        onChange={vi.fn()}
+        onSeedModePick={vi.fn()}
+        required={false}
+        value="42"
+      />,
+    );
+    expect(screen.getByText("固定值")).toBeTruthy();
+  });
+
+  it("没给 onSeedModePick：普通数字行不挂 chip", () => {
+    render(
+      <InputRow
+        control="number"
+        id="model-test-input-steps"
+        label="步数"
+        onChange={vi.fn()}
+        required={false}
+        value="20"
+      />,
+    );
+    expect(screen.queryByText("固定值")).toBeNull();
+  });
+});

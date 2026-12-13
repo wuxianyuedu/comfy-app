@@ -525,7 +525,7 @@ describe("Storybook 那份「类型程序读得到、磁盘上不入库」的输
     const saved = new Map(keys.map((k) => [k, process.env[k]]));
     try {
       for (const k of keys) {
-        delete process.env[k];
+        Reflect.deleteProperty(process.env, k);
       }
       expect(readAppOrigin()).toEqual(APP_ORIGIN_DEFAULTS);
       // 形状不对（端口不是数字）同样走缺省 —— 半份数据比没有更危险。
@@ -543,7 +543,7 @@ describe("Storybook 那份「类型程序读得到、磁盘上不入库」的输
     } finally {
       for (const [k, v] of saved) {
         if (v === undefined) {
-          delete process.env[k];
+          Reflect.deleteProperty(process.env, k);
         } else {
           process.env[k] = v;
         }

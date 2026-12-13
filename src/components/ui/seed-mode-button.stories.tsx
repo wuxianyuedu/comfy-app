@@ -1,14 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { SeedModeButton } from "~/components/ui/seed-mode-button";
+import { SEED_MODE_VALUES, type SeedMode } from "~/lib/workflow/seed-mode";
 
 /**
  * `SeedModeButton` 是画布节点上那颗「控件后行为」chip（ComfyUI 的 `control_after_generate` 四选项面板）。它没有数据依赖：入参只有 `mode: string | undefined` 与 `onPick`。
  * 要看四档图标（固定 = 图钉 / 递增 / 递减 = 上下箭头 / 随机 = 骰子）：纯几何 SVG，配色走 `--color-seed-*`（规范 03 §3.6.1 类型色例外），缺 token 时图标会静默变成黑块 + 隐形箭头。
  */
-type SeedMode = "fixed" | "increment" | "decrement" | "random";
-
-const MODES: Array<SeedMode> = ["fixed", "increment", "decrement", "random"];
+const MODES: Array<SeedMode> = [...SEED_MODE_VALUES];
 
 const meta = {
   title: "UI/SeedModeButton",

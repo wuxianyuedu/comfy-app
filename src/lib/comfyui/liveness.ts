@@ -149,6 +149,10 @@ export function livenessIntervalMs(phase: LivenessPhase, elapsedInStartingMs = 0
     case "idle": {
       return LIVENESS_IDLE_MS;
     }
+    default: {
+      /* `LivenessPhase` 是闭集合，这里类型上是 `never` —— 新增阶段漏接就当场抛。 */
+      throw new Error(`未知的存活阶段：${String(phase)}`);
+    }
   }
 }
 

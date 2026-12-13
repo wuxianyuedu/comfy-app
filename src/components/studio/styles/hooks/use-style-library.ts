@@ -161,7 +161,7 @@ export function useStyleLibrary() {
   useDebouncedLoader({
     value: search,
     delayMs: 120,
-    deps: [reloadNonce],
+    depsKey: String(reloadNonce),
     load: (q, commit) => {
       void (async () => {
         setLoading(true);

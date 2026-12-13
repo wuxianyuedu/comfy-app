@@ -390,6 +390,37 @@ const _objectInfoClassCache = new Map<string, { at: number; def: ObjectInfoClass
 const _objectInfoClassFailedAt = new Map<string, number>();
 const _objectInfoClassInflight = new Map<string, Promise<ObjectInfoClassDef | null>>();
 
+/** 运行时内存缓存的只读状态（设置页「object_info 缓存」分区用）。
+ *  只报统计，不下发完整对象（全量 ~4.7 MB）；时间戳为 0 表示该层从未命中。 */
+export function getObjectInfoMemoryCacheStatus(): {
+  full: { ageMs: number; at: number; cached: boolean; classCount: number };
+  inflight: boolean;
+  negativeCache: { active: boolean; failedAt: number };
+  perClass: { count: number; newestAt: number; oldestAt: number };
+} {
+  const now = Date.now();
+  const full = _objectInfoCache;
+  const classTimes = [..._objectInfoClassCache.values()].map((e) => e.at);
+  return {
+    full: {
+      cached: full !== null,
+      at: full?.at ?? 0,
+      classCount: full ? Object.keys(full.data).length : 0,
+      ageMs: full ? now - full.at : 0,
+    },
+    perClass: {
+      count: _objectInfoClassCache.size,
+      oldestAt: classTimes.length ? Math.min(...classTimes) : 0,
+      newestAt: classTimes.length ? Math.max(...classTimes) : 0,
+    },
+    negativeCache: {
+      active: _objectInfoFailedAt > 0 && now - _objectInfoFailedAt < 30_000,
+      failedAt: _objectInfoFailedAt,
+    },
+    inflight: _objectInfoInflight !== null,
+  };
+}
+
 export function fetchObjectInfoClass(classType: string): Promise<ObjectInfoClassDef | null> {
   if (classType === "") {
     return Promise.resolve(null);

@@ -123,6 +123,7 @@ describe("useFilePicker（命令式）", () => {
           onClick={() => {
             force((n) => n + 1);
           }}
+          type="button"
         >
           <FilePicker {...picker.inputProps} />
         </button>
@@ -164,7 +165,9 @@ describe("FilePicker 与 handleRef", () => {
       const ref = useRef<FilePickerHandle>(null);
       return (
         <>
-          <button onClick={() => ref.current?.open()}>开</button>
+          <button onClick={() => ref.current?.open()} type="button">
+            开
+          </button>
           <FilePicker handleRef={ref} onPick={noop} />
         </>
       );

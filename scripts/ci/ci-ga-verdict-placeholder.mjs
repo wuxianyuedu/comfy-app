@@ -206,7 +206,7 @@ if (invokedDirectly) {
     (code) => {
       process.exitCode = code;
     },
-    (error) => {
+    /** @param {unknown} error */ (error) => {
       console.error(`[ga-placeholder] 没取到读数：${String(error)}`);
       process.exitCode = CODE.NO_FACT;
     },

@@ -74,15 +74,15 @@ export function OnlineCopyConfirmDialog({
         <div className="flex flex-col gap-3">
           <div className="rounded-md border p-3 text-sm">
             <p>
-              <span className="text-muted-foreground">目标来源：</span>
+              <span className="text-ink-muted">目标来源：</span>
               {originLabel}
             </p>
             <p>
-              <span className="text-muted-foreground">目标名称：</span>
+              <span className="text-ink-muted">目标名称：</span>
               {state.target.name}
             </p>
             <p>
-              <span className="text-muted-foreground">差异摘要：</span>
+              <span className="text-ink-muted">差异摘要：</span>
               {diffSummary(diff)}
             </p>
           </div>
@@ -104,12 +104,12 @@ export function OnlineCopyConfirmDialog({
             >
               <p className="font-medium">节点变更</p>
               {diff.added.map((n) => (
-                <p className="text-ink-muted" key={`a-${n.id}`}>
+                <p className="text-ink-soft" key={`a-${n.id}`}>
                   + {n.id} {n.type ?? ""} {n.title ?? ""}
                 </p>
               ))}
               {diff.removed.map((n) => (
-                <p className="text-ink-muted" key={`r-${n.id}`}>
+                <p className="text-ink-soft" key={`r-${n.id}`}>
                   − {n.id} {n.type ?? ""} {n.title ?? ""}
                 </p>
               ))}

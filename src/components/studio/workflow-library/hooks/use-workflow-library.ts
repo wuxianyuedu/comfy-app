@@ -26,8 +26,10 @@ import {
   filterWorkflows,
   type PendingRow,
   type SortBy,
-  type SourceFilter,
-  type TypeFilter,
+  type WorkflowSource,
+  type WorkflowTypeCategory,
+  WORKFLOW_SOURCES,
+  WORKFLOW_TYPE_CATEGORIES,
   type WorkflowRow,
 } from "../workflow-library-config";
 import { useWorkflowActions } from "./use-workflow-actions";
@@ -155,19 +157,19 @@ export type WorkflowLibraryController = {
   setShowModelManager: (value: boolean) => void;
   setSortBy: (value: SortBy) => void;
   setSortDir: (value: "asc" | "desc") => void;
-  setSourceFilter: (value: SourceFilter) => void;
-  setTypeFilter: (value: TypeFilter) => void;
+  setSourceFilters: (value: Array<WorkflowSource>) => void;
+  setTypeFilters: (value: Array<WorkflowTypeCategory>) => void;
   showAnimePack: boolean;
   showImport: boolean;
   showModelManager: boolean;
   sortBy: SortBy;
   sortDir: "asc" | "desc";
   sourceCounts: ReturnType<typeof countBySource>;
-  sourceFilter: SourceFilter;
+  sourceFilters: Array<WorkflowSource>;
   toggleAnimePack: () => void;
   toggleImport: () => void;
   typeCounts: ReturnType<typeof countByType>;
-  typeFilter: TypeFilter;
+  typeFilters: Array<WorkflowTypeCategory>;
   /** 过滤后的已载入工作流。 */
   workflows: Array<WorkflowRow>;
 };
@@ -242,8 +244,11 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
   const [search, setSearch] = useState("");
 
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  /* 多选筛选（#6534）：默认全勾 = 显示全部（等价旧「全部」）。 */
+  const [sourceFilters, setSourceFilters] = useState<Array<WorkflowSource>>([...WORKFLOW_SOURCES]);
+  const [typeFilters, setTypeFilters] = useState<Array<WorkflowTypeCategory>>([
+    ...WORKFLOW_TYPE_CATEGORIES,
+  ]);
   const [modelFilter, setModelFilter] = useState<string>("all");
   const [sortBy, setSortByState] = useState<SortBy>(() => {
     const raw = readStorageItem(SORT_BY_KEY);
@@ -360,25 +365,25 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
       if (ts > prev) lastRunAt[run.workflowId] = ts;
     }
     return filterWorkflows(workflows, {
-      source: sourceFilter,
-      type: typeFilter,
+      sources: sourceFilters,
+      types: typeFilters,
       model: modelFilter,
       search,
       sortBy,
       sortDir,
       lastRunAt,
     });
-  }, [workflows, search, sourceFilter, typeFilter, modelFilter, sortBy, sortDir]);
+  }, [workflows, search, sourceFilters, typeFilters, modelFilter, sortBy, sortDir]);
 
   const pendingRows = useMemo(
     () =>
       filterPending(localPending, {
         model: modelFilter,
         search,
-        source: sourceFilter,
-        type: typeFilter,
+        sources: sourceFilters,
+        types: typeFilters,
       }),
-    [localPending, modelFilter, search, sourceFilter, typeFilter],
+    [localPending, modelFilter, search, sourceFilters, typeFilters],
   );
 
   const sourceCounts = useMemo(
@@ -528,10 +533,10 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     modelTagBuiltinEditable: tagsQ.data?.builtinEditable ?? false,
     search,
     setSearch,
-    sourceFilter,
-    setSourceFilter,
-    typeFilter,
-    setTypeFilter,
+    sourceFilters,
+    setSourceFilters,
+    typeFilters,
+    setTypeFilters,
     modelFilter,
     setModelFilter,
     sortBy,

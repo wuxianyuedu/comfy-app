@@ -36,7 +36,7 @@ import { spawn } from "node:child_process";
 import { errorText } from "~/lib/error-message";
 import { fireAndForget } from "~/lib/async-action";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
-import { resolveCommandInvocation } from "~/lib/process/executable-resolve";
+import { resolveCommandInvocation } from "~/lib/process/pnpm-resolve";
 import { MAX_OUTPUT_CHARS } from "./console-limits";
 
 /** 一条命令的执行事件（路由按顺序翻成 SSE 的 `data:` 行）。 */

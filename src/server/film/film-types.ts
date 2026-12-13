@@ -1,0 +1,69 @@
+/**
+ * `film-types.ts` — 影片编排的**输入契约**（从 `orchestrator.ts` 拆出）。
+ *
+ * 为什么单独一份：三张契约被「剧本→分镜」「建片」「起跑」三块同时引用，
+ * 留在任何一块里都会让另外两块反向依赖它。本文件是叶子：只有类型，零运行期 import。
+ */
+
+import type { SelectionLog, SelectionSource } from "~/lib/production/selection-log";
+
+import type { VoiceBinding } from "./voice-track";
+
+export type FilmShotInput = {
+  /** 跨镜五锚（ISSUE #5304）：随镜头落 params，合成前逐字核对相邻镜的一致性。 */
+  anchors?: unknown;
+  /** 逐镜配音产物地址（ISSUE #5213）：落 params.audioPath，成片合成混入对白轨。 */
+  audioUrl?: string;
+  /** 机位覆盖（ISSUE #5297）：基础动作片段地址 + 机位预设。 */
+  coverageFrom?: string;
+  coveragePreset?: string;
+  /** 角色台词（工坊 Shot.dialogue）：字幕与后续配音的唯一源，落 params.dialogue。 */
+  dialogue?: string;
+  /** 镜头时长（秒，工坊 Shot.duration）；缺省按 frames / fps 折算。 */
+  duration?: number;
+  /** 工坊阶段④定稿的镜头图（ISSUE #5141）：进 params.firstFrame，视频首帧不再另合成。 */
+  firstFrame?: string;
+  heading?: string;
+  negative?: string;
+  order: number;
+  prompt: string;
+  /** 生成选段（ISSUE #5299）：随镜头落 params，合成按第一段裁剪。 */
+  segments?: unknown;
+  /** 工作流选型决策日志（ISSUE #5278）：随 params 落库，复盘时回答「用了什么/花了多少」。 */
+  selection?: SelectionLog;
+  /** 关联的统一镜头 id（Phase 5 逐镜回写用）；自由建片（剧本自解析）时无来源，留空。 */
+  shotId?: string;
+  /** 跨镜接力的上一镜片段地址（ISSUE #5212）：生成时抽尾帧当本镜首帧。 */
+  tailFrameFrom?: string;
+  /** 已归一的逐镜声音绑定（ISSUE #5213）：随 params 落库，供 TTS 与换集复用。 */
+  voice?: VoiceBinding;
+};
+
+export type CreateFilmInput = {
+  bgmName?: string | null;
+  fps?: number;
+  framesPerShot?: number;
+  /** 文生视频镜头合成首帧用的**图类工作流 id**；镜头自带首帧时不需要。 */
+  imageWorkflowId?: string | null;
+  /** 视觉圣经的禁止项，追加到每镜负向提示词（与 FILM_NEGATIVE 基底并列）。 */
+  negativeExtra?: string | null;
+  script: string;
+  /** 成片画幅（尺寸表达：比例 + 分辨率 / 比例 + 百万像素 + 倍数）。缺省走视频
+   *  场景 16:9 1k；仍传 "1280x720" 这类老字符串时由 `toSizeSpec` 归一。 */
+  size?: unknown;
+  styleSlug?: string | null;
+  subtitleOn?: boolean;
+  title: string;
+  /** 逐镜对白用的 T2S 工作流 id（ISSUE #5244）；不配则只出字幕不出配音。 */
+  ttsWorkflowId?: string | null;
+  type?: string;
+  userId: string;
+  /** 逐镜生成用的**工作流库视频工作流 id**（本地链路唯一来源，内置模板已移除）。 */
+  videoWorkflowId?: string | null;
+  /** 系列视觉圣经（ISSUE #5283）：跨镜共用的色板 / 光线 / 材质 / 禁止清单，随逐镜提示词下发。 */
+  visualBible?: string | null;
+  /** 词级字幕开关（ISSUE #5277）。 */
+  wordSubtitleOn?: boolean;
+  /** 选型来源（ISSUE #5278）：用户指定或推荐包导入，默认用户。 */
+  workflowSource?: SelectionSource;
+};

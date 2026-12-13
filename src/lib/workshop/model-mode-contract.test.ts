@@ -15,6 +15,7 @@ import {
   modeContractEntries,
   modeContractInputIdLabel,
   modeContractInputLabel,
+  modeContractSignature,
   isContractInputLabelTaken,
   duplicateContractInputLabels,
   moveContractInput,
@@ -397,6 +398,8 @@ describe("mode-contract-defaults.json：完整基线（#3603）", () => {
       mode: "T2I",
       inputs: ["prompt", "negative", "size", "seed"],
       required: ["prompt"],
+      /* seed 口默认四态（ISSUE #6514）：基线自描述地固化「随机」（= ComfyUI randomize）。 */
+      seedMode: "random",
     });
   });
 
@@ -484,5 +487,68 @@ describe("contractControlFor：契约口 → 工坊控件形态（#4494 收口�
     ).toBe("image");
     expect(contractControlFor("custom-image-1")).toBe("text");
     expect(contractControlFor("images")).toBe("text");
+  });
+});
+
+/* ── seed 口「控件后行为」四态（ISSUE #6514，契约层）──────────────────── */
+describe("模式契约的 seed 四态（seedMode）", () => {
+  it("归一化：有 seed 口 + 合法四态 → 保留", () => {
+    const round = parseModeContracts([
+      { mode: "T2I", inputs: ["prompt", "seed"], required: ["prompt"], seedMode: "increment" },
+    ]);
+    expect(round[0]?.seedMode).toBe("increment");
+  });
+
+  it("归一化：非法四态丢弃（退回未配，不传矛盾配置）", () => {
+    const round = parseModeContracts([
+      { mode: "T2I", inputs: ["prompt", "seed"], seedMode: "bogus" },
+    ]);
+    expect("seedMode" in (round[0] ?? {})).toBe(false);
+  });
+
+  it("归一化：没有 seed 口时不带 seedMode（四态无处落地）", () => {
+    const round = parseModeContracts([
+      { mode: "T2I", inputs: ["prompt", "size"], seedMode: "random" },
+    ]);
+    expect("seedMode" in (round[0] ?? {})).toBe(false);
+  });
+
+  it("契约往返保留 seedMode", () => {
+    const contract: ModeContract = {
+      mode: "I2I",
+      inputs: ["prompt", "seed"],
+      required: ["prompt"],
+      seedMode: "decrement",
+    };
+    expect(parseModeContracts(JSON.parse(JSON.stringify([contract])))).toEqual([contract]);
+  });
+
+  it("四态进「已改」判据：只有 seedMode 不同也算改过", () => {
+    const base: ModeContract = { mode: "T2I", inputs: ["prompt", "seed"], seedMode: "random" };
+    const tweaked: ModeContract = { mode: "T2I", inputs: ["prompt", "seed"], seedMode: "fixed" };
+    expect(modeContractSignature(base)).not.toBe(modeContractSignature(tweaked));
+  });
+
+  it("contractToStatusEntries：seed 口带上契约配的四态，其余口不带", () => {
+    const entries = contractToStatusEntries({
+      mode: "T2I",
+      inputs: ["prompt", "size", "seed"],
+      seedMode: "increment",
+    });
+    expect(entries.find((e) => e.id === "seed")?.seedMode).toBe("increment");
+    expect(entries.find((e) => e.id === "prompt")?.seedMode).toBeUndefined();
+  });
+
+  it("modeContractEntries：改过的模式按注册表带出四态；未改的回落内置默认", () => {
+    const stored = parseModeContracts([
+      { mode: "T2I", inputs: ["prompt", "seed"], seedMode: "fixed" },
+    ]);
+    expect(modeContractEntries("t2i", stored).find((e) => e.id === "seed")?.seedMode).toBe("fixed");
+    /* 未改过（回落 exposedParamsForMode）时条目不带 seedMode —— 那一份没有契约来源。 */
+    expect(
+      modeContractEntries("t2i", [])
+        .filter((e) => e.id === "seed")
+        .every((e) => e.seedMode === undefined),
+    ).toBe(true);
   });
 });

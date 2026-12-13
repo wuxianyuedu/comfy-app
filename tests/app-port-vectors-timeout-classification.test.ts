@@ -284,7 +284,9 @@ describe("接线在位：复跑真的会发生，出口真的分两条", () => {
     const tail = SCRIPT_SOURCE.slice(
       SCRIPT_SOURCE.indexOf('console.error("[app-port-vectors] 四语言端口推导一致性失败：")'),
     );
-    expect(tail).toContain("process.exit(1)");
+    /* 判红那一步现在是 `return 1`（`unicorn/no-process-exit` 清账批：`process.exit` 会截断
+     * 未 flush 的 stdout），拦的语义不变 —— 这一段之后不会再掉进「一致性 OK」那一支。 */
+    expect(tail).toContain("return 1");
     expect(tail).toContain("[未校验·附带]");
   });
 

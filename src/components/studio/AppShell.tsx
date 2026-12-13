@@ -34,14 +34,18 @@ import {
   sidebarPinnedViewIds,
   sidebarNavItems,
   isProjectTab,
+  isSidebarLibraryItem,
+  sidebarLibraryStartIndex,
   PROJECTS_ENTRY,
   type OpenableView,
   type WorkspaceView,
 } from "./NavItems";
+import { useSidebarLibraryGroupStore } from "./sidebar-library-group-store";
 import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
 import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
+import { SidebarLibraryGroupHeader } from "./SidebarLibraryGroupHeader";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarRowClose } from "./SidebarRowClose";
@@ -52,6 +56,7 @@ import { useTitleBarSlot } from "./TitleBarSlot";
 import { isTabClosable, type ViewTab } from "./workspace-tabs";
 import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
  * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：
@@ -497,6 +502,13 @@ export function AppShell({
   const activateShellTab = useShellTabs((s) => s.activateTab);
   const closeShellTab = useShellTabs((s) => s.closeTab);
   const iframeTabs = useMemo(() => shellTabs.filter((tab) => tab.id !== MAIN_TAB_ID), [shellTabs]);
+  /* 「临时页签」组不再列 ComfyUI 网页页签（ISSUE #6294 落点修正）：ComfyUI 的日志界面
+     与网页界面都收在侧栏「ComfyUI」内部，由顶栏标题右侧的切换按钮来回切，不占临时页签。
+     iframe 仍照常挂载渲染 —— 下面 `ShellTabContent` 用的是完整 `iframeTabs`。 */
+  const tempTabsIframe = useMemo(
+    () => iframeTabs.filter((tab) => tab.id !== COMFYUI_SHELL_TAB_ID),
+    [iframeTabs],
+  );
   /* iframe 页签激活 = 主应用内容整体让位（CSS 隐藏、保持挂载）。侧栏不在让位
      之列 —— 它是页签切换器的宿主（#4770），藏掉它用户就切不回主应用了
      （ISSUE #4898 的现场）。 */
@@ -509,6 +521,18 @@ export function AppShell({
   /* 侧栏列表 —— 与 `globalNavItems()` 的差别只有一处：设置不在侧栏列
      （它已经撤到顶栏右上角的菜单里，见 `sidebarNavItems` 的说明）。 */
   const navItems = sidebarNavItems();
+
+  /* 「素材库」分组（八个沉淀型库共用一个可折叠分类）：组头插在组内第一项之前，
+     收起时组内行整行隐藏。折叠态是本机偏好（`useSidebarLibraryGroupStore`），
+     默认展开；水合放在挂载后 —— 侧栏全局常驻，创建期读 storage 会撞 SSR 首帧
+     与客户端首帧不一致（与 `launch-timings-entry-store` 同一族坑，ISSUE #5011）。 */
+  const libraryGroupOpen = useSidebarLibraryGroupStore((state) => state.open);
+  const hydrateLibraryGroup = useSidebarLibraryGroupStore((state) => state.hydrate);
+  const toggleLibraryGroup = useSidebarLibraryGroupStore((state) => state.toggle);
+  const libraryGroupStart = sidebarLibraryStartIndex(navItems);
+  useEffect(() => {
+    hydrateLibraryGroup();
+  }, [hydrateLibraryGroup]);
 
   /* 「临时页签」组列的视图页签：侧栏常驻项不重复列（ISSUE #3740）；项目类页签
      也不列（ISSUE #4798：项目在「项目」分组里已有打开态，再列一条是重复）；
@@ -556,6 +580,12 @@ export function AppShell({
                     const startsGroup =
                       item.group !== undefined && itemIndex > 0 && item.group !== previousGroup;
                     const subdued = item.group === "configure";
+                    /* 「素材库」组内行：收起时整行隐藏（`hidden` 落成 display:none，
+                       同时退出 Tab 序 —— 收起的组不该还能被键盘走进去）。组头自己
+                       就是分隔线，这一项前不再补一条 `Separator`（两条线夹一行文字）。 */
+                    const inLibraryGroup = isSidebarLibraryItem(item);
+                    const libraryRowHidden = inLibraryGroup && !libraryGroupOpen;
+                    const showsLibraryHeader = itemIndex === libraryGroupStart;
                     /* 这一项的视图当前开着哪一页（ISSUE #3740）：侧栏顶部列的是全局项，
                        无项目维度，取第一张命中的页签即可。首页是固定页签（恒在、不可关），
                        `isTabClosable` 判它为不可关 ⇒ 不会拿到打开态。 */
@@ -564,12 +594,20 @@ export function AppShell({
                     );
                     return (
                       <Fragment key={item.id}>
-                        {startsGroup && (
+                        {/* 「素材库」组头：插在组内第一项之前（下标取自注册表，
+                          新增一个库只改注册表那一行，组头会自动把它收进同一族）。 */}
+                        {showsLibraryHeader && (
+                          <SidebarLibraryGroupHeader
+                            onToggle={toggleLibraryGroup}
+                            open={libraryGroupOpen}
+                          />
+                        )}
+                        {startsGroup && !showsLibraryHeader && (
                           <SidebarMenuItem aria-hidden className="pointer-events-none px-2 py-1">
                             <Separator className="bg-border-subtle" />
                           </SidebarMenuItem>
                         )}
-                        <SidebarMenuItem>
+                        <SidebarMenuItem className={cn(libraryRowHidden && "hidden")}>
                           {/* 未上线的视图留在列表里但禁用：移除会让「以后有这个」这件事消失，
                           禁用则给出「即将推出」（`tooltip` 里写明）。 */}
                           <SidebarMenuButton
@@ -684,11 +722,11 @@ export function AppShell({
               —— 瞬时页（设置等）、项目类页（工坊·某项目）与桌面壳 iframe 页（ComfyUI），
               状态与其它侧栏项同一套（当前页高亮、悬停浮现关闭按钮）。没有要列的页签时
               整组不渲染，不给侧栏添一条空分组。#4792：排在「项目」分组之后。 */}
-            {stripTabs.length + iframeTabs.length > 0 ? (
+            {stripTabs.length + tempTabsIframe.length > 0 ? (
               <SidebarTempTabs
                 activeIframeTabId={shellActiveTabId}
                 activeViewKey={activeViewKey}
-                iframeTabs={iframeTabs}
+                iframeTabs={tempTabsIframe}
                 onActivateIframeTab={activateShellTab}
                 onCloseIframeTab={closeShellTab}
                 onCloseViewTab={onCloseViewTab}

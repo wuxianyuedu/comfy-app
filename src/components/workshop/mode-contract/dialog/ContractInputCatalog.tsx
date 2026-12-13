@@ -112,9 +112,7 @@ export function ContractInputCatalog({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">
-          全部可用参数（预制）—— 点未加入的即可添加
-        </p>
+        <p className="text-ink-soft mb-2 text-xs">全部可用参数（预制）—— 点未加入的即可添加</p>
         {/* 预制口是**可选的**一组：这里按 `role="group"` 给组名，
             每一枚的选中态说的是「它在本契约里」（与上面输入口清单同一件事的
             另一种入口）—— 同一份状态两个视图，`selected` 都从 `item.added` 来。 */}
@@ -144,7 +142,7 @@ export function ContractInputCatalog({
       </div>
 
       <div>
-        <p className="text-muted-foreground mb-2 text-xs">
+        <p className="text-ink-soft mb-2 text-xs">
           自定义参数（自己起名 + 选类型）—— 预制的口不够用时加在这里
         </p>
         <div className="flex flex-col gap-1.5">
@@ -174,10 +172,10 @@ export function ContractInputCatalog({
                   }
                 }}
               />
-              <span className="text-muted-foreground bg-subtle border-border-strong text-2xs shrink-0 rounded border px-1.5 py-0.5">
+              <span className="text-ink-muted bg-subtle border-border-strong text-2xs shrink-0 rounded border px-1.5 py-0.5">
                 {customInputKindLabel(def.kind)}
               </span>
-              <span className="text-muted-foreground/50 text-2xs shrink-0 font-mono">{def.id}</span>
+              <span className="text-ink-muted/50 text-2xs shrink-0 font-mono">{def.id}</span>
               {/* 最后一口禁删的说明走 Hint（P82：不用原生 title=）；禁用态弹不出
                   原因，按组件口径挂 wrap 锚点。 */}
               <Hint
@@ -190,7 +188,7 @@ export function ContractInputCatalog({
               >
                 <Button
                   aria-label={`删除自定义参数 ${def.label}`}
-                  className="text-muted-foreground/60 hover:text-danger-strong shrink-0 disabled:opacity-25"
+                  className="text-ink-muted/60 hover:text-danger-strong shrink-0 disabled:opacity-25"
                   disabled={inputs.length <= 1}
                   onClick={() => {
                     onRemoveCustom(def.id);
@@ -243,7 +241,7 @@ export function ContractInputCatalog({
                 ))}
               </div>
               <Disclosure
-                className="text-muted-foreground hover:text-ink text-xs"
+                className="text-ink-muted hover:text-ink text-xs"
                 marker="chevron"
                 panelClassName="mt-2 flex flex-wrap gap-2"
                 trigger={<>可选配置</>}
@@ -305,7 +303,7 @@ export function ContractInputCatalog({
                 </span>
               )}
               <Button
-                className="text-muted-foreground h-7 rounded-lg px-2 text-xs"
+                className="text-ink-muted h-7 rounded-lg px-2 text-xs"
                 onClick={() => {
                   setAdding(false);
                 }}

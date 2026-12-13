@@ -8,7 +8,7 @@
 // `hooks/use-model-test.ts`（第②层）与 `model-test-config.ts`（第①层）；
 // 本文件不出现 fetch / api.*。
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Boxes, Compass, History, ListChecks } from "lucide-react";
 
@@ -27,7 +27,6 @@ import type { ModelTestRetryPayload } from "~/components/studio/history/history-
 import {
   candidateValue,
   MODEL_TEST_KIND_LABELS,
-  modelTestIdentity,
   modelTestSessionKey,
   type ModelTestKind,
   type UnencapsulatedWorkflow,
@@ -89,7 +88,7 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
             className="border-border bg-surface-1 text-ink flex items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-xs"
             key={step}
           >
-            <span className="bg-subtle text-muted-foreground text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-bold tabular-nums">
+            <span className="bg-subtle text-ink-muted text-2xs flex size-5 shrink-0 items-center justify-center rounded-full font-bold tabular-nums">
               {i + 1}
             </span>
             {step}
@@ -142,16 +141,22 @@ function LeftColumn({
     tree.errors.config !== null || tree.errors.contracts !== null || tree.errors.workflows !== null;
 
   return (
-    /* 普通静态栏（ISSUE #4997）：不吸顶、不设 max-h / 内部滚动、h-fit——
-     * 高度随内容，底部空隙由页面既有内边距给。 */
+    /* 三栏各自封顶、栏内滚动（#6528 对齐 #4983/#4991）：xl 下左栏与中/右栏同一 max-h +
+     * overflow-y-auto。此前左栏按 #4997 做成「静态栏：不设 max-h / 不内部滚动」，随树内容长高，
+     * 而中/右栏已封顶 —— 左树超出视口时把整行撑过一屏，滚到底时封顶的中/右列下方露白。
+     * 让左栏也封顶滚动后：树超出可栏内看全、页面不出滚动条、三栏底部对齐；分组头吸顶
+     * （stickyTreeHeaderClass）相对左栏这个滚动容器照常工作（#5622 口径）。 */
     <aside
-      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:w-64"
+      className="flex w-full shrink-0 flex-col gap-4 lg:w-60 xl:max-h-[calc(100dvh-96px)] xl:w-64 xl:overflow-y-auto"
       id="model-test-left-column"
     >
       {/* 未封装工作流不进候选树（#5713）：提示放在树上方（树很长），逐条给
           「去封装」直达入口，点击切到工作流库并选中该条。 */}
       <ModelTestUnencapsulatedNotice onOpen={requestWorkflowOpen} workflows={unencapsulated} />
-      <SectionCard icon={<Boxes />} title="用途 / 模式 / 模型">
+      {/* 收窄左右内边距（#6573）：树深层模型名易被截断，卡片 p-4 的左右分量
+          是本面板可直接收窄、又不波及中/右栏与队列页的留白。`cn` 里 `px-*` 排在
+          `p-4` 之后（Tailwind v4 生成序已验证），故横向 8px、纵向仍 16px。 */}
+      <SectionCard className="px-2" icon={<Boxes />} title="用途 / 模式 / 模型">
         {c.loading || tree.loading ? (
           /* 骨架屏（ISSUE #4749）：与模型列表条目同形的占位条。 */
           <div aria-label="加载中" className="flex flex-col gap-2" role="status">
@@ -231,17 +236,24 @@ export function ModelTestView({
   const [jsonText, setJsonText] = useState("");
   /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
   const [runScope, setRunScope] = useState<"all" | "current">("current");
+  /* `c` 是 controller（每次渲染都是新对象），`onConsumeReprint` 是行内回调 —— 都不该
+   * 进依赖（会让「载荷到达即消费一次」变成「每渲染消费一次」）。用最新值 ref 承接：
+   * 写入放 effect，声明在消费 effect 之前，提交后同一拍就能读到本次渲染的那一份
+   *（ISSUE #6444：原先靠 `oxlint-disable` 表达）。 */
+  const latestRef = useRef({ c, onConsumeReprint });
+  useEffect(() => {
+    latestRef.current = { c, onConsumeReprint };
+  });
   /* 历史页「重试」的带参载荷应用一次即清（#4841）：payload 非 null 的那次
    * 提交里切模式页签 + 预填统一输入；StrictMode 双跑同载荷重复应用无副作用。 */
   useEffect(() => {
     if (pendingReprint === undefined || pendingReprint === null) {
       return;
     }
-    c.applyReprintPrefill(pendingReprint);
-    onConsumeReprint?.();
-    // 载荷到达即消费一次；applyReprintPrefill / onConsumeReprint 身份稳定，
-    // 不进依赖（进去了也会因会话 state 变化反复触发）。
-    // oxlint-disable-next-line react/exhaustive-deps
+    const latest = latestRef.current;
+    latest.c.applyReprintPrefill(pendingReprint);
+    latest.onConsumeReprint?.();
+    // 载荷到达即消费一次；controller / 回调经 `latestRef` 取当次值，见上面的说明。
   }, [pendingReprint]);
   /* 工作流库「测试」直送（#6358）：读走一次性请求，判落位、应用同一条预填、
    * 落不了就把原因留下来。候选要等三份取数 settle 才有意义 —— 首帧还空着就
@@ -255,19 +267,19 @@ export function ModelTestView({
     if (request === null) {
       return;
     }
+    const latest = latestRef.current.c;
     const target = modelTestTargetForWorkflow({
-      candidates: c.allCandidates,
+      candidates: latest.allCandidates,
       mode: request.mode,
-      workflow: c.workflowForLocate(request.workflowId),
+      workflow: latest.workflowForLocate(request.workflowId),
     });
-    c.applyReprintPrefill({ workflowId: request.workflowId });
+    latest.applyReprintPrefill({ workflowId: request.workflowId });
     setOpenNotice(
       target.ok
         ? { kind: "selected", text: "已选中这条工作流，确认参数后点「生成」即可测试。" }
         : { kind: "blocked", text: target.reasonText },
     );
-    // 请求是一次性命令：读走即消费，不随会话 state 变化重跑。
-    // oxlint-disable-next-line react/exhaustive-deps
+    // 请求是一次性命令：读走即消费，不随会话 state 变化重跑（controller 经 `latestRef`）。
   }, [locatorReady]);
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const openLogScreen = () => {
@@ -289,13 +301,6 @@ export function ModelTestView({
   };
 
   const hasModel = c.selectedModel !== "";
-  const identity = modelTestIdentity({
-    candidateLabels: c.candidateLabels,
-    kind: c.kind,
-    mode: c.mode,
-    selectedCandidate: c.selectedCandidate,
-    selectedModel: c.selectedModel,
-  });
 
   /* 页面树的条目装配（ISSUE #4916 / #4952）：跨三种用途取候选、按可测模式
      展开成条目；生成中徽标由 generatingModels 集合驱动（#4838 同一读数）。 */
@@ -417,6 +422,7 @@ export function ModelTestView({
                   {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
                   等宽字体行，不再挤在窄右栏里 */}
                   <LogsCard
+                    failed={c.error !== null && !cancelled}
                     logs={c.taskLogs}
                     onOpenScreen={c.taskId === null ? undefined : openLogScreen}
                   />
@@ -428,6 +434,10 @@ export function ModelTestView({
                       c.restoreRun(run);
                     }}
                     onScopeChange={setRunScope}
+                    onView={(run) => {
+                      /* 查看该次运行（#6576）：参数 / 参考图 / 产物 / 状态整份载入，不发起生成。 */
+                      c.viewRun(run);
+                    }}
                     runs={runsForScope(
                       c.runs,
                       runScope,
@@ -446,7 +456,6 @@ export function ModelTestView({
               <ModelTestResultPanel
                 c={c}
                 excerptPretty={excerptPretty}
-                identity={identity}
                 onExcerptPretty={setExcerptPretty}
               />
             )}

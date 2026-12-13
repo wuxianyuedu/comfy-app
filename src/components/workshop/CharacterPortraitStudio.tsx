@@ -109,7 +109,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
     /* SAFETY: 类型断言已复核 */
     <div className="bg-subtle mt-3 rounded-lg p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="text-muted-foreground text-xs font-medium">定妆照</p>
+        <p className="text-ink-muted text-xs font-medium">定妆照</p>
         {/* 模型选择（#4834 统一级联）：定妆照只出「文生图」一档模式；候选含
             本地工作流（按模型标签显示）与远端 API 模型，生成时按候选分流。 */}
         <ModelCascadeSelect
@@ -161,7 +161,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
 
       {/* 门禁提示：说清缺什么、去哪里补，不让按钮无声失效 */}
       {selectedCandidate === null && (
-        <p className="text-muted-foreground text-2xs">
+        <p className="text-ink-soft text-2xs">
           请先在上方选择图片模型 —— 本地工作流需在工作流库配好对外参数；远端模型在
           <span className="font-medium">设置 → 模型</span> 里添加，或到
           <Button
@@ -175,7 +175,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
         </p>
       )}
       {!hasPrompt && (
-        <p className="text-muted-foreground text-2xs">
+        <p className="text-ink-soft text-2xs">
           该角色还没有生成提示词：先在下方补全外貌 / 服装等信息，提示词会自动合成。
         </p>
       )}
@@ -236,7 +236,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                             ? "text-destructive"
                             : entry.level === "success"
                               ? "text-success-strong"
-                              : "text-muted-foreground"
+                              : "text-ink-muted"
                         }`}
                         key={`${entry.ts}-${entry.text}`}
                       >
@@ -247,7 +247,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                   </ul>
                 </Disclosure>
                 <Button
-                  className="text-muted-foreground hover:text-primary-strong text-2xs h-auto shrink-0 p-0 underline underline-offset-2"
+                  className="text-ink-muted hover:text-primary-strong text-2xs h-auto shrink-0 p-0 underline underline-offset-2"
                   onClick={() => {
                     loadHistory();
                   }}
@@ -258,18 +258,18 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
               </div>
               {historyOpen && (
                 <div className="border-border/60 mt-1 border-t pt-1">
-                  <p className="text-muted-foreground text-3xs">
+                  <p className="text-ink-muted text-3xs">
                     历史日志（含此前会话，保存在 log/workshop/）
                   </p>
                   {historyFailed ? (
                     <p className="text-destructive text-2xs">历史日志拉取失败：请稍后重试。</p>
                   ) : history === null ? (
-                    <p className="text-muted-foreground text-2xs flex items-center gap-1.5">
+                    <p className="text-ink-muted text-2xs flex items-center gap-1.5">
                       <Spinner className="size-3" />
                       历史日志加载中…
                     </p>
                   ) : history.length === 0 ? (
-                    <p className="text-muted-foreground text-2xs">还没有落盘的历史日志。</p>
+                    <p className="text-ink-muted text-2xs">还没有落盘的历史日志。</p>
                   ) : (
                     <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
                       {historyRows.map(({ entry, clock }, i) => (
@@ -279,7 +279,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                               ? "text-destructive"
                               : entry.kind === "success"
                                 ? "text-success-strong"
-                                : "text-muted-foreground"
+                                : "text-ink-muted"
                           }`}
                           key={`${entry.ts}-${i}`}
                         >
@@ -298,7 +298,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
 
       {/* 候选：历次生成与导入的图都在这里，点一张即定为定妆照 */}
       {candidates.length === 0 ? (
-        <p className="text-muted-foreground text-2xs mt-2">
+        <p className="text-ink-soft text-2xs mt-2">
           还没有定妆照 —— 生成或导入后可在这里挑一张定为定妆照，后续分镜图会以它作参考图。
         </p>
       ) : (
@@ -339,7 +339,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
                 )}
                 <Button
                   aria-label="删除这张定妆照候选"
-                  className="text-muted-foreground hover:text-danger-strong absolute -top-1.5 -right-1.5 rounded-full bg-black/70"
+                  className="text-ink-muted hover:text-danger-strong absolute -top-1.5 -right-1.5 rounded-full bg-black/70"
                   disabled={session.busy || session.importing}
                   onClick={() => {
                     actions.remove(character.id, candidate.url);

@@ -35,7 +35,8 @@ export const MODEL_TREE_LAYOUTS: ReadonlyArray<{
 /** 树里的来源目录：工作流三档 + 本地 Ollama + 远端 API 模型。 */
 export type ModelTreeSource = WorkshopWorkflowSource | "local" | "remote";
 
-const TREE_SOURCES: ReadonlyArray<{ id: ModelTreeSource; label: string }> = [
+/** 来源全集（多选筛选的取值空间；顺序即展示顺序，#6534）。 */
+export const TREE_SOURCES: ReadonlyArray<{ id: ModelTreeSource; label: string }> = [
   { id: "disk", label: "磁盘" },
   { id: "official", label: "官方" },
   { id: "cloud", label: "云端" },
@@ -130,6 +131,9 @@ export type ModelTreeNode = {
   key: string;
   kind?: ModelTestKind;
   label: string;
+  /** 叶子标签本身就是来源名（#5896 单来源折成叶、#6503 按模型来源收成叶）：
+   *  此时行内不再重复挂同一枚来源徽标（对齐 #6467「祖先已表达的维度不重复」）。 */
+  labelIsSource?: boolean;
   local?: boolean;
   mode?: string;
   modelName?: string;
@@ -245,6 +249,7 @@ function buildSourceAsLeafNodes(
         {
           ...leafNode(entry, key),
           label: sourceLabel(source.id),
+          labelIsSource: true,
           source: source.id,
         } satisfies ModelTreeNode,
       ];
@@ -295,12 +300,13 @@ function buildModelNodes(
   entries: ReadonlyArray<ModelTreeEntry>,
   keyPrefix: string,
   /**
-   * 按用途布局里的来源层如何收起：
+   * 按用途 / 按来源布局里的来源层如何收起：
    * - `collapse`（#5891，对话）：单一来源时整层去掉，叶子直接挂模型下；
    * - `asLeaf`（#5896，图片 / 视频）：单一来源时来源自己变成一片可点叶子；
-   * - `keep`（按来源 / 按模型布局）：保留来源分组。
+   * - `modelLeaf`（#6503，按来源布局）：来源已是顶层骨架，唯一取值时把模型收成
+   *   直达叶（点开工作流），去掉其下重复的来源分组与同名叶子；多取值保留分组。
    */
-  sourceMode: "collapse" | "asLeaf" | "keep",
+  sourceMode: "collapse" | "asLeaf" | "modelLeaf",
 ): Array<ModelTreeNode> {
   const groups = new Map<string, Array<ModelTreeEntry>>();
   for (const entry of entries) {
@@ -318,6 +324,37 @@ function buildModelNodes(
     }
     const modelKey = `${keyPrefix}model:${modelName}`;
     const sources = new Set(groupEntries.map((entry) => entry.source));
+    /* 「按来源」布局（#6503）：来源已是顶层骨架，模型层再按来源分组纯属重复。
+     * 唯一取值时模型节点直接收成可点叶（点开工作流）；多取值才保留分组消歧。 */
+    if (sourceMode === "modelLeaf") {
+      const values = new Set(groupEntries.map((entry) => entry.value));
+      if (values.size === 1) {
+        const entry = groupEntries[0];
+        if (entry === undefined) {
+          return [];
+        }
+        return [
+          {
+            children: [],
+            entry,
+            key: `${modelKey}:leaf:${entry.value}`,
+            kind: first.kind,
+            label: modelName,
+            modelName,
+            source: entry.source,
+          } satisfies ModelTreeNode,
+        ];
+      }
+      return [
+        {
+          children: dedupeLeaves(groupEntries, (entry) => `leaf:${modelKey}:${entry.value}`),
+          key: modelKey,
+          kind: first.kind,
+          label: modelName,
+          modelName,
+        } satisfies ModelTreeNode,
+      ];
+    }
     if (sourceMode === "collapse" && sources.size === 1) {
       return [
         {
@@ -367,7 +404,7 @@ function buildKindNodes(
     const children: Array<ModelTreeNode> =
       kind === "chat"
         ? forSourceLayout
-          ? buildModelNodes(kindEntries, `${kindKey}:`, "keep")
+          ? buildModelNodes(kindEntries, `${kindKey}:`, "modelLeaf")
           : buildSupplierNodes(kindEntries, `${kindKey}:`)
         : generativeModeCodes(kind).flatMap((code) => {
             const modeEntries = kindEntries.filter((entry) => entry.mode === code);
@@ -379,7 +416,7 @@ function buildKindNodes(
                 children: buildModelNodes(
                   modeEntries,
                   `${kindKey}:${code}:`,
-                  forSourceLayout ? "keep" : "asLeaf",
+                  forSourceLayout ? "modelLeaf" : "asLeaf",
                 ),
                 key: `${kindKey}:${code}`,
                 kind,
@@ -440,7 +477,7 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
       }
       return [
         {
-          children: buildSourceNodes(modeEntries, `${modelKey}:${type.code}:`),
+          children: buildSourceAsLeafNodes(modeEntries, `${modelKey}:${type.code}:`),
           key: `${modelKey}:${type.code}`,
           kind: type.category,
           label: type.label,
@@ -453,7 +490,9 @@ function buildModelNameTree(entries: ReadonlyArray<ModelTreeEntry>): Array<Model
       {
         children: [
           ...modeNodes,
-          ...(chatEntries.length === 0 ? [] : buildSourceNodes(chatEntries, `${modelKey}:chat:`)),
+          ...(chatEntries.length === 0
+            ? []
+            : buildSourceAsLeafNodes(chatEntries, `${modelKey}:chat:`)),
         ],
         key: modelKey,
         kind: first.kind,
@@ -502,6 +541,17 @@ export function filterModelTreeEntries(
   });
 }
 
+/** 按「用途 / 来源」多选集合过滤树条目（#6534）。空集合 = 该维什么都不显示；
+ *  传满全部取值 = 该维不筛（等价「全部」）。两维取交集。 */
+export function applyModelTreeFacets(
+  entries: ReadonlyArray<ModelTreeEntry>,
+  facets: { kinds: ReadonlyArray<ModelTestKind>; sources: ReadonlyArray<ModelTreeSource> },
+): Array<ModelTreeEntry> {
+  const kinds = new Set(facets.kinds);
+  const sources = new Set(facets.sources);
+  return entries.filter((entry) => kinds.has(entry.kind) && sources.has(entry.source));
+}
+
 /** 本地存储里的模型名清单（坏数据 / 非字符串一律丢弃，不抛）。 */
 export function modelNameListFromStorage(raw: string | null): Array<string> {
   if (raw === null) {
@@ -526,12 +576,16 @@ export type ModelTreePinnedGroup = {
 };
 
 /**
- * 把一份条目切成「收藏 / 最近使用 / 其余」三块（#5717 / #6361）。
+ * 把一份条目切成「收藏 / 最近使用」两块置顶页签（#5717 / #6361）。
  *
- * 三块是**互斥**的：已收藏的不再进最近使用，两者都不再出现在完整树里 ——
- * 同一模型在页面上只有一个入口。最早的做法（#5717）把两块置顶组塞进完整树
- * 顶部，于是「最近使用」既是顶部组、又在下面完整树里出现一遍（#6361 截图里
- * 每一项显示两遍）。
+ * 两块之间互斥：已收藏的不再重复进最近使用。
+ *
+ * **这里不再产出「其余」那块**：曾经它用来把已置顶的条目从「模型」页签里摘走
+ * （#6361 治「同一项显示两遍」），但摘除是按条目算的，没算「摘完这个用途还剩
+ * 什么」—— 一个用途的全部条目都恰好进了最近使用，整组就静默消失，界面上只剩
+ * 「对话」（实测：把最近使用设成两条图片工作流，图片分组即不见，而搜索仍能命中）。
+ * 页签本来就是互斥视图，「模型」列全部、「最近使用」列其子集是正常语义，重叠
+ * 不构成重复显示；重复显示的病根是**同一棵树里**叠一层置顶组，那由页签拆分解决。
  */
 export function buildPinnedModelGroups(args: {
   entries: ReadonlyArray<ModelTreeEntry>;
@@ -540,12 +594,10 @@ export function buildPinnedModelGroups(args: {
 }): {
   favorites: ModelTreePinnedGroup;
   recent: ModelTreePinnedGroup;
-  rest: Array<ModelTreeEntry>;
 } {
   const favoriteSet = new Set(args.favorites);
   const recentOnly = args.recent.filter((name) => !favoriteSet.has(name));
   const recentSet = new Set(recentOnly);
-  const pinned = new Set([...favoriteSet, ...recentSet]);
   return {
     favorites: {
       entries: args.entries.filter((entry) => favoriteSet.has(entry.modelName)),
@@ -557,7 +609,6 @@ export function buildPinnedModelGroups(args: {
       key: "pin:recent",
       label: "最近使用",
     },
-    rest: args.entries.filter((entry) => !pinned.has(entry.modelName)),
   };
 }
 

@@ -186,7 +186,7 @@ import { llmConfigRepository, remoteModelRepository } from "~/lib/core/repositor
 import type { LlmConfig } from "~/server/db/schema";
 import { llmRouter } from "~/server/api/routers/llm";
 import { getTestDb, seedRemoteModel, type TestDb } from "../../../../tests/helpers/test-db";
-import { makeCtx } from "../../../../tests/helpers/trpc";
+import { makeCtx, trpcErrorCode as codeOf } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(llmRouter);
 const tdb: TestDb = getTestDb();
@@ -205,13 +205,6 @@ const upsertedConfig = {
   maxTokens: 2048,
   updatedAt: new Date("2026-01-01T00:00:00.000Z"),
 } satisfies LlmConfig;
-
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  return promise.then(
-    () => "OK",
-    (error: { code?: string }) => error?.code ?? "UNKNOWN",
-  );
-}
 
 /** 「保存为预置」写盘那一层收到的入参形状（用例断言用；守卫而不是断言）。 */
 function isWrittenSeed(
@@ -243,6 +236,7 @@ beforeEach(async () => {
 describe("configSave —— 写库之前的地址与枚举闸", () => {
   it("baseUrl 走非 http(s) 协议 → BAD_REQUEST，且一个字都不写库", async () => {
     const upsert = vi.spyOn(llmConfigRepository, "upsertSingleton");
+    // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "http://", "not-a-url"]) {
       // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect(await codeOf(caller().configSave({ baseUrl: bad }))).toBe("BAD_REQUEST");

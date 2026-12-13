@@ -17,13 +17,13 @@ export function AnimeWorkflowPackPanel() {
     <div className="border-border-subtle flex flex-col gap-3 rounded-lg border p-4 text-sm">
       <div>
         <div className="font-medium">漫剧推荐工作流包</div>
-        <p className="text-muted-foreground mt-1">
+        <p className="text-ink-soft mt-1">
           只读扫描你已导入的 ComfyUI 工作流，按镜头模式标注用途与缺件；不内置模板、不自动下载模型。
         </p>
       </div>
 
       {isLoading ? (
-        <div className="text-muted-foreground">扫描本地工作流…</div>
+        <div className="text-ink-muted">扫描本地工作流…</div>
       ) : error !== null && candidates.length === 0 ? (
         /* 扫描失败 ≠ 没有可识别的漫剧工作流（#6096）：旧版这里直接落「未发现可识别的
          * 漫剧工作流 + 先放 .json 再重扫」，把服务端异常说成「你的东西不在」。给原因 + 重试。 */
@@ -34,7 +34,7 @@ export function AnimeWorkflowPackPanel() {
           title="漫剧工作流包扫描失败"
         />
       ) : candidates.length === 0 ? (
-        <div className="text-muted-foreground">
+        <div className="text-ink-muted">
           未发现可识别的漫剧工作流。先把 .json 放进配置的工作流目录，再点「导入」重新扫描。
         </div>
       ) : (
@@ -48,9 +48,9 @@ export function AnimeWorkflowPackPanel() {
                 <div>
                   <div className="font-medium">
                     {candidate.name}
-                    <span className="text-muted-foreground"> · {candidate.analysis.mode}</span>
+                    <span className="text-ink-muted"> · {candidate.analysis.mode}</span>
                   </div>
-                  <div className="text-muted-foreground">{candidate.analysis.purpose}</div>
+                  <div className="text-ink-muted">{candidate.analysis.purpose}</div>
                 </div>
                 <Button
                   disabled={!candidate.analysis.ok || busyPath !== ""}
@@ -72,7 +72,7 @@ export function AnimeWorkflowPackPanel() {
                 </div>
               )}
               {candidate.analysis.dependencies.length > 0 && (
-                <div className="text-muted-foreground">
+                <div className="text-ink-muted">
                   依赖模型：{candidate.analysis.dependencies.join("、")}（请自行确认，不会自动下载）
                 </div>
               )}

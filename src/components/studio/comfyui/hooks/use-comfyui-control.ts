@@ -183,12 +183,12 @@ export function useComfyuiControl() {
    * 显存里的模型权重；`true` 连执行缓存 / 非图像内存一起释放。共用一个
    * busy 态 —— 两颗按钮互斥按下，避免并发发两份卸载请求。 */
   const freeMemory = useCallback(
-    async (freeMemory: boolean) => {
+    async (alsoClearCache: boolean) => {
       setComfyFreeing(true);
       try {
         await runAsyncAction(
           async () => {
-            const result = await comfyFreeM.mutateAsync({ freeMemory });
+            const result = await comfyFreeM.mutateAsync({ freeMemory: alsoClearCache });
             /* 卸载会改显存 / 内存占用：底部状态栏那一路统计随下一次轮询自会刷新，
              * 这里只需把服务端给的结论交给提示条（信封 detail 优先于手写文案）。 */
             return result;
@@ -201,12 +201,12 @@ export function useComfyuiControl() {
                 return;
               }
               setLastActionError({
-                action: freeMemory ? "unloadCache" : "unload",
+                action: alsoClearCache ? "unloadCache" : "unload",
                 message: text,
               });
               toast.error(text);
             },
-            failureText: freeMemory ? "卸载模型和执行缓存失败" : "卸载模型失败",
+            failureText: alsoClearCache ? "卸载模型和执行缓存失败" : "卸载模型失败",
           },
         );
       } finally {
