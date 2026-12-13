@@ -181,6 +181,13 @@ const REGISTERED: Array<Registration> = [
     why: "经 needsPosixExec 别名：「没有执行位 ⇒ missing」那条要写一个 `#!/bin/sh` 的假命令再 `chmod` 出执行位，而 Windows 上 libuv 不解析 shebang、`chmodSync` 也不存执行位（ISSUE #1959 换到自托管 Windows 节点时当场照出来的）。同一组里的 `present-but-nonzero` 那条原先用同一份夹具，现已改用两个平台都真能起的 `process.execPath`，**不再 skip** —— 计数从 2 降到 1 就是这件事的读数",
   },
   {
+    file: "tests/ci-ga-verdict-judge.test.ts",
+    guard: "NO_LOCAL_SH",
+    count: 3,
+    tier: "platform",
+    why: "经 needsSh 别名（ISSUE #6653）：这几条比的是 `.cnb.yml` 内联那份 **sh** 与 Node 那份同输入同输出，`runInline()` 用 `execFileSync` 起真 `sh` 进程；本机 Windows 的 PATH 上没有 sh ⇒ 收 0 行输出，15 条全报 `expected [] to deeply equal [...]`，红的形状与「判据写错」逐字同形。守卫按**平台**判而不是探测 sh：装了 Git Bash 的 Windows 上 sh 可能存在，一探就把对拍对象换成 Git Bash 的 sh（不再是平台 runner 上真正跑的那一份，等于把判据换弱）。计数 3 是**站点**数不是用例数：13 条对拍共用循环体那一处 +「线上那份自报行认得出身份」+ #6480「内联那份打出来的自报行…」；同组里「旧形状仍认不出」是纯文本判据、本机判得了，所以走逐条别名而不是整组跳",
+  },
+  {
     file: "tests/standalone-runtime-completeness.test.ts",
     guard: "!artifactUsable",
     count: 1,
