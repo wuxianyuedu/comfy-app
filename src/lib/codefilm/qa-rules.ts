@@ -10,7 +10,7 @@ import {
   findSetPreset,
   proceduralActionIdSet,
 } from "./builtins";
-import type { CodeFilmContract } from "./contract-schema";
+import type { CodeFilmContract, ProceduralActionUse } from "./contract-schema";
 import { checkGeometry } from "./geometry-qa";
 import { expandKeyframesInOrder, keyframesForActor } from "./keyframe-expander";
 /* QA 结果类型下沉到 qa-types（叶子模块，断 qa-rules ⇄ geometry-qa 的环，§12.7）。 */
@@ -33,6 +33,38 @@ export function checkContract(contract: CodeFilmContract): QaReport {
     ...(contract.renderBackend === "code" ? checkGeometry(contract) : []),
   ];
   return { ok: issues.length === 0, issues };
+}
+
+/** 单条程序化动作的静态检查（钟表检票口式拆出来：主函数只留循环，深度不超 4）。 */
+function checkActionUse(
+  use: ProceduralActionUse,
+  path: string,
+  duration: number,
+  propIds: Set<string>,
+  issues: Array<QaIssue>,
+): void {
+  const def = findProceduralAction(use.actionRef);
+  if (def === undefined) {
+    issues.push({
+      path: `${path}.actionRef`,
+      message: `未知程序化动作 ${use.actionRef}（内置：${[...proceduralActionIdSet()].join(", ")}）`,
+    });
+  } else {
+    for (const key of Object.keys(use.params ?? {})) {
+      if (!(key in def.params)) {
+        issues.push({
+          path: `${path}.params.${key}`,
+          message: `动作 ${def.label} 没有参数 ${key}（可用：${Object.keys(def.params).join(", ") || "无"}）`,
+        });
+      }
+    }
+  }
+  if (!propIds.has(use.actorId)) {
+    issues.push({ path: `${path}.actorId`, message: `动作主体 ${use.actorId} 不在 props 中` });
+  }
+  if (use.t >= duration) {
+    issues.push({ path: `${path}.t`, message: `动作起点 ${use.t}s 不早于镜头时长 ${duration}s` });
+  }
 }
 
 /** 程序化渲染规格（v2）：只在合同带 `render` 块时校验；省略整块 = 旧合同，一条不判。 */
@@ -105,7 +137,6 @@ function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
 
   /* 渲染后端为 blender 时：每镜都要机位；动作主体必须是道具；参数只许覆盖内置键。 */
   const blender = render.backend === "blender";
-  const proceduralIds = proceduralActionIdSet();
   for (const [si, shot] of contract.shots.entries()) {
     if (blender && shot.cameraSpec === undefined) {
       issues.push({
@@ -114,34 +145,7 @@ function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
       });
     }
     for (const [ai, use] of shot.actions.entries()) {
-      const def = findProceduralAction(use.actionRef);
-      if (def === undefined) {
-        issues.push({
-          path: `shots[${si}].actions[${ai}].actionRef`,
-          message: `未知程序化动作 ${use.actionRef}（内置：${[...proceduralIds].join(", ")}）`,
-        });
-      } else if (use.params !== undefined) {
-        for (const key of Object.keys(use.params)) {
-          if (!(key in def.params)) {
-            issues.push({
-              path: `shots[${si}].actions[${ai}].params.${key}`,
-              message: `动作 ${def.label} 没有参数 ${key}（可用：${Object.keys(def.params).join(", ") || "无"}）`,
-            });
-          }
-        }
-      }
-      if (!propIds.has(use.actorId)) {
-        issues.push({
-          path: `shots[${si}].actions[${ai}].actorId`,
-          message: `动作主体 ${use.actorId} 不在 props 中`,
-        });
-      }
-      if (use.t >= shot.duration) {
-        issues.push({
-          path: `shots[${si}].actions[${ai}].t`,
-          message: `动作起点 ${use.t}s 不早于镜头时长 ${shot.duration}s`,
-        });
-      }
+      checkActionUse(use, `shots[${si}].actions[${ai}]`, shot.duration, propIds, issues);
     }
   }
 

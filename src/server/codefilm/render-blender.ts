@@ -78,7 +78,9 @@ function missingEngineMessage(dir: string, driver: string): string {
 }
 
 /** 探测 Blender 版本：解析 `Blender 5.3.0` 这类输出，要求主版本 ≥ 5（引擎按 5.x 的合成器与 AOV API 写成）。 */
-function defaultProbe(bin: string): Promise<{ message?: string; ok: boolean; version: string }> {
+async function defaultProbe(
+  bin: string,
+): Promise<{ message?: string; ok: boolean; version: string }> {
   return new Promise((resolve) => {
     const cp = spawn(bin, ["--version"], { timeout: 20_000 });
     let out = "";
@@ -112,19 +114,19 @@ function defaultProbe(bin: string): Promise<{ message?: string; ok: boolean; ver
 
 /** 带超时与整树回收的 spawn（Blender 与 ffmpeg 共用）。超时赛跑走 `~/lib/with-timeout`
  *  （P58 唯一出口）：定时器由它保证清掉，这里只负责「超时那一刻杀整棵树」。 */
-function runWithTimeout(
+async function runWithTimeout(
   args: Array<string>,
   timeoutMs: number,
 ): Promise<{ code: number; stderr: string }> {
   const [bin, ...rest] = args;
   if (bin === undefined) {
-    return Promise.resolve({ code: -2, stderr: "empty argv" });
+    return { code: -2, stderr: "empty argv" };
   }
   const cp = spawn(/* turbopackIgnore: true */ bin, rest);
   const sink = createStderrTailSink();
   cp.stderr.on("data", sink.sink);
   const fallback = { code: -1, stderr: "" };
-  return withTimeoutResult(
+  const result = await withTimeoutResult(
     new Promise<{ code: number; stderr: string }>((resolve) => {
       cp.on("close", (code) => {
         resolve({ code: code ?? -1, stderr: sink.text() });
@@ -144,6 +146,7 @@ function runWithTimeout(
       },
     },
   );
+  return result;
 }
 
 /** 真渲染：写作业 → 起驱动 → 核帧数 → ffmpeg 出 mp4。 */

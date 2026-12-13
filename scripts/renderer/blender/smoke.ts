@@ -28,7 +28,9 @@ const OUT = path.resolve(process.env.SMOKE_OUT ?? path.join(".tmp", "blender-smo
 async function main() {
   const blender = process.env.COMFYAPP_BLENDER ?? "";
   if (blender.trim() === "") {
-    console.log("SMOKE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时这是正常结果）");
+    process.stdout.write(
+      "SMOKE 跳过：没有设置 COMFYAPP_BLENDER（本机未装 Blender 时这是正常结果）\n",
+    );
     return;
   }
   const contract = codeFilmContractSchema.parse({
@@ -82,8 +84,8 @@ async function main() {
   const job = compileBlenderJob(contract, "s1");
   mkdirSync(OUT, { recursive: true });
   writeFileSync(path.join(OUT, "job.json"), JSON.stringify(job, null, 2), "utf8");
-  console.log(
-    `SMOKE 作业：${job.frames} 帧 @ ${job.size.join("x")}、${job.sets.length} 件场景、${job.props.length} 件道具`,
+  process.stdout.write(
+    `SMOKE 作业：${job.frames} 帧 @ ${job.size.join("x")}、${job.sets.length} 件场景、${job.props.length} 件道具\n`,
   );
 
   const started = Date.now();
@@ -121,10 +123,10 @@ async function main() {
       first.height === h &&
       frames === job.frames &&
       Math.abs(duration - job.frames / job.fps) < 0.15;
-    console.log(
+    process.stdout.write(
       `SMOKE ${ok ? "PASS" : "FAIL"} 用时 ${seconds.toFixed(1)}s 产物 ${result.outputPath} ` +
         `分辨率 ${String(first.width)}x${String(first.height)} 帧数 ${frames} 时长 ${duration.toFixed(3)}s ` +
-        `（期望 ${w}x${h} / ${job.frames} 帧 / ${(job.frames / job.fps).toFixed(3)}s）`,
+        `（期望 ${w}x${h} / ${job.frames} 帧 / ${(job.frames / job.fps).toFixed(3)}s）\n`,
     );
     if (!ok) {
       process.exitCode = 1;

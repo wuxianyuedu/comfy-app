@@ -172,6 +172,11 @@ describe("codefilm / QA v2", () => {
   });
 });
 
+/** 所有场景件的旋转都为零（拆到模块级：用例里再套一层回调会触发嵌套上限）。 */
+function allZeroRotations(sets: Array<{ rotation: [number, number, number] }>): boolean {
+  return sets.every((piece) => piece.rotation.every((value) => value === 0));
+}
+
 describe("codefilm / blender-job", () => {
   it("作业映射：预设展开、度→弧度、动作参数合并、帧数与尺寸", () => {
     const contract = codeFilmContractSchema.parse(blenderContract());
@@ -198,7 +203,7 @@ describe("codefilm / blender-job", () => {
       t: 0.5,
     });
     // 度→弧度：旋转默认 0，场景件也应为 0
-    expect(job.sets.every((piece) => piece.rotation.every((v) => v === 0))).toBe(true);
+    expect(allZeroRotations(job.sets)).toBe(true);
     // 作业本身能过作业 schema（compile 内部已 parse 一次，这里再显式验一次）
     expect(blenderJobSchema.safeParse(job).success).toBe(true);
   });
