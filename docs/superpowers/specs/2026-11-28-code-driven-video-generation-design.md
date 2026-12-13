@@ -166,6 +166,19 @@
 | **P3-A（已落地，待提交）** | 几何 QA 四类检测（穿模 / 脚滑 / 抖动 / 突现，数据层纯函数）、`RenderPlan` 声明式渲染计划编译、`render-backend.ts` 后端接口；仅在 `renderBackend==="code"` 时接入几何 QA | 四类问题渲染前带路径拒绝，计划可离线验证 |
 | **P3-B①（已落地，待提交）** | ffmpeg 声明式渲染：`RenderPlan` → drawbox/drawtext 滤镜图 → mp4（走 `filmsRoot()` / `artifactUrl()`）；真 ffmpeg 冒烟已出 320×180 / 0.52s mp4 | code 后端真出片，不引入 three / 浏览器、不执行用户代码 |
 | **P3-B②（已落地，待提交）** | Three.js headless 渲染：`three-page-script.ts`（浏览器端固定脚本只读 RenderPlan JSON）+ esbuild 内联 bundle + playwright-core headless shell 逐帧 readPixels 导出 PNG + ffmpeg 合成；CSP 禁外链 / 无 shell argv / 超时收尾 / 帧上限；与 ffmpeg 后端可切换（`backend: "ffmpeg" | "three"`） | 真 Three.js 出片：9 帧 → 1280×720 / 3.0s mp4（ffprobe 核验） |
+| **P4-A（已落地）** | **Blender 生产后端**：合同 v2（`render` / `sets` / `props` / `shots[].cameraSpec` / `shots[].actions`，全部带默认值、旧合同零变化）+ 内置注册表（程序化动作 / 配色 / 天穹 / 场景预设，合同只准引用 id）+ 合同→`BlenderJob` 纯映射 + 仓库固定载荷 `scripts/renderer/blender/**`（引擎 + `driver.py`）+ `render-blender` 执行器（headless、版本探测、超时整树回收、产物落 `generated/films/`、帧数核对）+ 设置项 `blenderPath`（`COMFYAPP_BLENDER` 为默认值）+ 真机冒烟脚本 | 合同 v2 向后兼容；无 Blender / 无载荷 / 帧数不符逐条 `PRECONDITION_FAILED` / `INTERNAL_SERVER_ERROR` 且副作用未发生；真渲染冒烟 1280×720 / 144 帧 / ffprobe 核验（不进 CI） |
+
+> P4-A 的**安全边界**与 P3 同一句：合同是 Zod `.strict()` 校验的声明式数据，动作/配色/天穹/场景
+> 都是仓库内置注册表里的 id 与数值，渲染器是仓库固定载荷 —— 仍然**不执行任何用户代码**。
+> Blender 本身是**用户自备**的可执行文件（照 `comfyCliPython` 先例），不随包分发。
+>
+> P4-A **刻意不做**（各自的落地条件写在这里，避免被读成遗漏）：
+>  - **不接 tRPC 口与界面**：`tests/trpc-surface-executors.test.ts` 要求每个 procedure 有真实消费者，
+>    新口与消费者同批落在 P4-C 的工作台；
+>  - **不打进安装包**：`scripts/standalone-private-inputs.mjs` 的 `RUNTIME_SCRIPTS` 是逐文件白名单，
+>    载荷进包要同改剔除侧 / 判定侧 / 同源用例三处 —— 与 P4-C 的界面同批，避免在包里躺着死重量；
+>  - **不做后台渲染队列与渲染历史**：那是 P4-B（`codeFilm` / `codeFilmRender` 两张表 + SSE），
+>    当前 `render-blender` 是「调用即等结论」的执行器，长片要靠 P4-B 的任务化。
 
 > P0 刻意不落库、不接渲染：这样门禁可全绿、行为可验证，避免「依赖本机 ComfyUI 恰好在跑」的不确定性。
 >
@@ -195,3 +208,4 @@
 - 新建分镜表、新建产物目录体系、新建任务队列。
 - P0 阶段：真实 LLM 调用、真实入队、真实渲染、UI 编辑器、产品编号（用户可见行为未变）。
 - P3 之前：任意用户代码在服务端直接执行。
+- P4-A：tRPC 口与工作台界面、载荷进安装包、后台渲染队列与渲染历史（都在 P4-B / P4-C 的范围内，理由见 §9 的 P4-A 注）。
