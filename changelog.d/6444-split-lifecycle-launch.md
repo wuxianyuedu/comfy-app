@@ -26,3 +26,6 @@
 - `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS` 补登
   `src/lib/comfyui/lifecycle-keepalive-launch.ts`：它顶层 `node:fs` / `node:path`，与入口
   `lifecycle-launch.ts` 同族（§18.4 第三类），拆出来不换声明形态。
+- `tests/comfyui-cpu-limit-wiring.test.ts` 的源码形状判据改读**这一族四份**：拆开后
+  「两条路径都真施加了 CPU 档位」横跨 `lifecycle-launch` / `-types` / `-cpu` /
+  `-keepalive-launch`，判据本身不变，只是不再要求它们落在同一个文件里。

@@ -12,9 +12,19 @@ import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = path.resolve(__dirname, "..");
 
+/* 这一族按职责拆成了四份（契约叶子 / CPU 施加 / 保活拉起 / 保活监督器），
+ * 「两条拉起路径都真施加了 CPU 档位」这条判据横跨其中三份 —— 判据本身不变，
+ * 只是不再要求它们必须落在同一个文件里。 */
+const LAUNCH_FAMILY = [
+  "src/lib/comfyui/lifecycle-launch.ts",
+  "src/lib/comfyui/lifecycle-launch-types.ts",
+  "src/lib/comfyui/lifecycle-launch-cpu.ts",
+  "src/lib/comfyui/lifecycle-keepalive-launch.ts",
+];
+
 function launchSource(): string {
   return stripComments(
-    readFileSync(path.join(ROOT, "src/lib/comfyui/lifecycle-launch.ts"), "utf8"),
+    LAUNCH_FAMILY.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n"),
   ).replaceAll("\r\n", "\n");
 }
 
