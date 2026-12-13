@@ -53,6 +53,13 @@ export function makeIdentityReader(io) {
   const cache = new Map();
   /** 这一跳的 `cnb` 版本（ISSUE #6494）：只探一次，`null` = 还没问过。 */
   let /** @type {string | null} */ version = null;
+  /**
+   * 已经念过的「自报身份」读数形态（ISSUE #6636）：键是 `sn|mark|shape`，不是只按 sn ——
+   * 形态变了（骨架 → 认出身份、`no-content` → `no-line`）要能再说一次，读者靠那次转折
+   * 知道这条路走到了哪一步。同形态每 10s 重念一遍就是刷屏（现场 3 分钟刷十几到三十行）。
+   * **只管说不管读**：上面的缓存规则一字未动，下一眼照样重读（#6490 / #6500 的结论）。
+   */
+  const said = new Set();
 
   /**
    * 「回调自报身份」这条证据：给了什么身份、以及这条路上走到了哪一步。
@@ -135,8 +142,13 @@ export function makeIdentityReader(io) {
       /* 读数、不是判据（#6479）：这条路是 403 下唯一走得通的归属证据。认不出时按 mark 分开
        * 念（#6490）—— `(no-content)` 是「没读到正文」，不是「里面没有那一行」；
        * `(no-line)` 而正文在手时由 `identityLine` 转述那一行（ISSUE #6487）。 */
-      if (!io.json) {
+      /* 同形态只念一次（ISSUE #6636；去重键含 `mark` 与 `shape`，所以形态一变还会再说）：
+       * 读照样每眼读，只是不再把同一句话重复三十遍。并进下面那个 `if` 是为了不把块深
+       * 顶到 `max-depth` 上限之外（本仓 4 层）。 */
+      const saidKey = `${sn}|${reading.mark}|${shape}`;
+      if (!io.json && !said.has(saidKey)) {
         const { identity, mark } = reading;
+        said.add(saidKey);
         io.log(`[ga-readout] 自报身份：build ${sn} ⇒ ${identityLine(identity, mark, shape)}`);
         /* 「读到了骨架」那一档补一行**执行者读数**（ISSUE #6494 / #6493）：同一份日志线上
          * 读不到、本机读得到时，两边已知的唯一差别是容器里那份 `cnb` CLI 的版本
