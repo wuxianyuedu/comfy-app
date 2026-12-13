@@ -21,7 +21,6 @@ export const stock = {
   "src/app/api/comfy/liveness/route.test.ts": 8,
   "src/app/api/comfy/queue/events/route.test.ts": 5,
   "src/app/api/custom-nodes/python-child.test.ts": 1,
-  "src/app/api/custom-nodes/route.ts": 1,
   "src/app/api/images/route.test.ts": 1,
   "src/app/api/logs/sessions/route.test.ts": 17,
   "src/app/api/sse-stream.test.ts": 6,

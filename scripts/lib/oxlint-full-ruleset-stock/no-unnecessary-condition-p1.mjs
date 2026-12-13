@@ -265,7 +265,7 @@ export const stock = {
   "src/app/(main)/settings/components/LlmLocalSection.tsx": 1,
   "src/app/(main)/settings/components/ProviderModelDialog.tsx": 1,
   "src/app/(main)/settings/components/UsageTestDialog.tsx": 3,
-  "src/app/api/custom-nodes/route.ts": 3,
+  "src/app/api/custom-nodes/route.ts": 1,
   "src/app/api/generated/[...path]/route.ts": 6,
   "src/app/api/llm/ollama-start/route.ts": 1,
   "src/app/api/production/route.test.ts": 3,

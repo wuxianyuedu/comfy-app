@@ -74,7 +74,6 @@ export const stock = {
   "src/app/(main)/settings/components/UsageTestDialog.tsx": 1,
   "src/app/(main)/settings/hooks/use-settings-page.test.ts": 1,
   "src/app/api/custom-nodes/route.test.ts": 1,
-  "src/app/api/custom-nodes/route.ts": 1,
   "src/app/api/logs/sessions/route.test.ts": 1,
   "src/components/message-center/hooks/use-app-service-message-log.test.ts": 1,
   "src/components/studio/AppShell.tsx": 1,
