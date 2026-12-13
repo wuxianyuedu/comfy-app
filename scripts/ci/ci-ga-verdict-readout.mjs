@@ -133,7 +133,7 @@ export {
 } from "./ci-ga-verdict-hints.mjs";
 /* 「那一行比本跑还老」的读数与「只说一次」策略（ISSUE #6624）：话术与策略都在同族件，
  * 本格只负责每轮叫一次（回读格本体贴着 max-lines 余量，见 #6491）。 */
-import { makeStaleRowWarner } from "./ci-ga-verdict-hints.mjs";
+import { makeRunWindowObserver } from "./ci-ga-verdict-hints.mjs";
 /* 自报身份那条出路的读数（#6476 / #6487 / #6490）：`missReasonOf` / `identityLine` 把「没
  * 认出来」的成因说成一句（这里要调用），`identityMarkLines` 折成人读话术（这里只做出口）。 */
 import { identityLine, identityMarkLines, missReasonOf } from "./ci-ga-verdict-identity-hints.mjs";
@@ -356,8 +356,9 @@ export async function main(io = {}) {
   const lastFinalLook = ({ at, done, waitedMs }) =>
     done ? { waitedMs, mark: at.mark ?? "" } : { waitedMs: 0, mark: "" };
   const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
-  /* 「那一行比本跑还老」只说一次（ISSUE #6624）：策略在同族件里，这里只拿一个出口。 */
-  const warnStaleRow = makeStaleRowWarner({ json, log });
+  /* 本跑窗口里两条归属读数（旧行 / 本跑期间出现），含「只说一次 + 不掺机器档」：
+   * 话术与策略都在同族件，这里只拿一个出口（ISSUE #6624 / #6627，余量见 #6491）。 */
+  const observeRunWindow = makeRunWindowObserver({ json, log });
   /** 构建号 → 那笔回调 build 绑的 sha（认过就不再翻列表；值空 = 认过但认不出）。 */
   const ownerShaOf = new Map();
   /** 「真发过请求、平台没给出可用记录」的那几串 sn（ISSUE #6372 第四跑）。
@@ -547,12 +548,15 @@ export async function main(io = {}) {
       /* 本跑回读格的起始时刻（ISSUE #6624）：早于它的终态行**可能是上一跑**写的（网页重建不改
        * tip ⇒ 复用同一枚预合并合成提交，sha 上分不出来）。只用来出一条读数，不改判决。 */
       runStartMs: deadline - budgetMs,
+      /* 上一眼这一族一行都没有（`lastPresent` 就是那一眼的读数，无需另立状态）：
+       * 与这一眼的终态合起来 ⇒ 归属由出现时机证明（ISSUE #6627）。 */
+      sawAbsentBefore: lastPresent === false,
       ...attribution,
     });
     lastPresent = status.present;
     lastState = status.state;
-    /* 那一行比本跑还老 ⇒ 每轮交一次，说一次就够（ISSUE #6624；只说、不摘行）。 */
-    warnStaleRow(status.stale, deadline - budgetMs);
+    /* 本跑窗口里的两条归属读数：旧行（只说、不摘）与本跑期间出现（#6624 / #6627）。 */
+    observeRunWindow(status, deadline - budgetMs);
     /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
      * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
     if (status.sn !== "") {
