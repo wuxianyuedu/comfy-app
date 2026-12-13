@@ -1736,6 +1736,24 @@ async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要�
 - **同函数体里重复判同一个标志**：`if (handedOff || closed) return;` 之后再 `if (closed)`，
   后者是真冗余（同步段内不会再被置真），直接把那一句删掉而不是留一个假的「防御」。
 
+**清账进度（2026-12-13，拆文件第七刀：`workshop/CharacterDesigner.tsx` 743 → 三份）**：
+
+- `CharacterDesignerParts.tsx`（182 行）：三件纯展示件（LoRA 绑定块 / 角色列表行 / 字段壳）
+  - 两条属性字符串小工具（`splitAttr` / `joinAttr` / `attrSet`）。
+- `CharacterCardEditor.tsx`（237 行）：角色卡编辑面板（纯展示 + 回调，不取数不写库）。
+- `CharacterDesigner.tsx`（381 行）：只剩编排 —— 选中态、生成 / 提取两条流程、增删动作。
+
+四条挂账随拆分**归零**：`max-lines` 1、`no-shadow` 1（`styles.find((style) => …)` 回调遮蔽外层
+`style`，改 `candidate`）、`no-unnecessary-condition` 3（列表摘要的 `?.trim() ?? ""` 改成
+「先滤空再 trim」；卡编辑的 `styleTags ?? []` 是对旧项目数据的兜底，留守卫 + 行内理由）、
+`function-component-definition` **5**（五件组件一律转箭头函数 —— 新文件不享有逐字路径豁免，
+这一条不被转就当场红）。`filename-case` 给两份新文件各登记 1 处（与 `CharacterDesigner.tsx`
+同一条裁决：R1 要 PascalCase、`filename-case` 要 kebab，两者互斥）。
+
+另有一处**跨文件的登记跟着搬**：`CharacterCardEditor` 的「AI 润色按钮选中态底」原本在
+`scripts/gates/brand-soft-surface-uses.cjs` 的 `MARK_FILES` 里按 `CharacterDesigner.tsx` 登记，
+代码搬走后登记必须跟着改路径，否则品牌浅底闸当场红。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

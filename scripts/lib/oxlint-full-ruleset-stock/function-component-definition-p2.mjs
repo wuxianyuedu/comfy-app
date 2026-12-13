@@ -138,7 +138,6 @@ export const stock = {
   "src/components/update-check/UpdateCheckProvider.tsx": 1,
   "src/components/workshop/AgentOverlay.tsx": 2,
   "src/components/workshop/AttributeMultiSelect.tsx": 1,
-  "src/components/workshop/CharacterDesigner.tsx": 5,
   "src/components/workshop/CharacterPerformanceRef.tsx": 2,
   "src/components/workshop/CharacterPortraitStudio.tsx": 1,
   "src/components/workshop/CharacterReviewButton.tsx": 1,

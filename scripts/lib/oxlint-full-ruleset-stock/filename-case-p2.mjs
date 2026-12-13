@@ -167,6 +167,8 @@ export const stock = {
   "src/components/workshop/CharacterDesigner.extract.test.tsx": 1,
   "src/components/workshop/CharacterDesigner.selection.test.tsx": 1,
   "src/components/workshop/CharacterDesigner.tsx": 1,
+  "src/components/workshop/CharacterCardEditor.tsx": 1,
+  "src/components/workshop/CharacterDesignerParts.tsx": 1,
   "src/components/workshop/CharacterPerformanceRef.test.tsx": 1,
   "src/components/workshop/CharacterPerformanceRef.tsx": 1,
   "src/components/workshop/CharacterPortraitStudio.test.tsx": 1,

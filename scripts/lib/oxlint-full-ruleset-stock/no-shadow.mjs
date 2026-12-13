@@ -40,7 +40,6 @@ export const stock = {
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
   "src/components/studio/WorkflowImagePreview.tsx": 1,
   "src/components/ui/sidebar.tsx": 2,
-  "src/components/workshop/CharacterDesigner.tsx": 1,
   "src/components/workshop/hooks/use-character-flows.ts": 1,
   "src/components/workshop/hooks/use-model-test.ts": 1,
   "src/components/workshop/mode-contract/dialog/ModeContractModeNav.tsx": 1,
