@@ -22,6 +22,7 @@ import {
 import { kindOf } from "~/lib/media/media-kind";
 import { extForMime } from "~/lib/media/mime-ext";
 import { normalizeFolderPath } from "~/lib/media/asset-folders";
+import { toAssetListItem } from "~/lib/media/asset-list-item";
 import { readBoundedBuffer } from "~/lib/network/read-bounded-buffer";
 import { safeFetch } from "~/lib/network/outbound-url-core";
 import { isHttpUrl } from "~/lib/url-scheme";
@@ -137,21 +138,8 @@ export const assetRouter = createTRPCRouter({
         assetRepository.countByUser(baseFilter),
       ]);
       return {
-        items: items.map((row) => ({
-          id: row.id,
-          name: row.name,
-          mediaType: row.mediaType,
-          category: row.category,
-          scope: row.scope,
-          projectId: row.projectId,
-          subdir: row.subdir,
-          localPath: row.localPath,
-          width: row.width,
-          height: row.height,
-          prompt: row.prompt,
-          createdAt: row.createdAt,
-          hasParams: row.params !== null && row.params !== undefined,
-        })),
+        /* 行投影在 `asset-list-item.ts`（纯函数、可单测；行数超限时规范给的出口就是抽出去）。 */
+        items: items.map(toAssetListItem),
         categories: categoryCounts,
         total,
       };

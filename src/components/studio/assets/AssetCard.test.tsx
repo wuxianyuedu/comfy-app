@@ -13,7 +13,10 @@ afterEach(cleanup);
 const asset = {
   category: "character",
   createdAt: "2026-01-01T00:00:00.000Z",
+
   hasParams: true,
+  /* 列表投影随行下发（ISSUE #6623）：夹具按服务端真实形状给值；无序列元数据 ⇒ null。 */
+  spriteFrame: null,
   height: 1024,
   id: "asset-1",
   localPath: "",
@@ -105,5 +108,35 @@ describe("AssetCard 渲染优化（ISSUE #5198）", () => {
     );
     expect(card?.dataset.assetSelected).toBe("true");
     expect(card?.className).toContain("ring-2");
+  });
+});
+
+/**
+ * ISSUE #6623：资产卡上的特效产物只显示第 0 帧（整张精灵图网格在几十像素的卡里
+ * 既看不出是一帧、也看不出是序列）。序列元数据由列表投影的 `spriteFrame` 带来。
+ */
+describe("精灵图资产只露第 0 帧（ISSUE #6623）", () => {
+  function renderWithSpriteFrame(spriteFrame: { columns: number; frames: number } | null) {
+    return render(
+      <AssetCard
+        asset={{ ...asset, localPath: "http://x/sprite.png", spriteFrame }}
+        onOpenDetail={() => undefined}
+        onRemove={vi.fn()}
+      />,
+    );
+  }
+
+  it("spriteFrame 在 ⇒ 缩略图进裁切外壳，放大到 4×2 且停在第 0 格", () => {
+    const { container } = renderWithSpriteFrame({ columns: 4, frames: 8 });
+    const clip = container.querySelector<HTMLElement>('[data-slot="sprite-card-cover"] > div');
+    expect(clip).not.toBeNull();
+    expect(clip?.style.width).toBe("400%");
+    expect(clip?.style.height).toBe("200%");
+    expect(clip?.style.transform).toBe("translate(-0%, -0%)");
+  });
+
+  it("spriteFrame 为 null（旧资产 / 非序列）⇒ 按普通图片显示，不猜帧数", () => {
+    const { container } = renderWithSpriteFrame(null);
+    expect(container.querySelector('[data-slot="sprite-card-cover"]')).toBeNull();
   });
 });
