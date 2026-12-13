@@ -46,6 +46,7 @@ import {
   readCallbackStatus,
   snOfTargetUrl,
   STATUS_PREFIX,
+  unverifiedStatus,
   verdictFromStatus,
 } from "../scripts/ci/ci-ga-verdict-readout.mjs";
 import {
@@ -140,6 +141,64 @@ describe("三态：fail-closed", () => {
       expect(verdictFromStatus({ present: true, state })).toBe(2);
     }
     expect(verdictFromStatus({ present: false, state: "success" })).toBe(2);
+  });
+});
+
+/* ISSUE #6627：GA 早判了红，回读格却因为 PR 档读不到那两枚证据（构建记录 403 / 回调日志骨架），
+ * 按 #6477 把终态红降级成「绿红未知 / 没判过」。现网三笔同形：#6583（lint 红）、#6571 同族、
+ * #6595（GA run 48996997293 判 `test-gates/固定结构用例` 红；回调 `cnb-0op-1k9lh2025` 绑的 sha
+ * 与本跑**逐字相同**，日志却念 `绑 sha=(未标)`）。手上还一枚没用起来的证据：**本进程亲眼看见这一行
+ * 从「一行都没有」落到终态** —— 那条 context 只由本跑的回调写（GA 判完才派发，实测 138–308s）。
+ * 第一眼就终态（来路不明，#6624 那一形）⇒ 一律保持「认不出归属」，处置一字不改。 */
+describe("本跑期间出现的终态行 = 归属证据（ISSUE #6627）", () => {
+  const SN = "cnb-0op-1k9l00000";
+  const SHA = "04b0388678365c8f750129fa34dc04b038867836";
+  const row = {
+    context: CTX,
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${SN}#001`,
+    updated_at: "2026-12-12T16:23:26Z",
+  };
+  /** 归属链被读权挡回来（PR 档那一形）：记录读不到、自报身份也读不到。 */
+  const deniedEvidence = { denied: true, ownersRead: true };
+  /** 回读格那一侧的折码口径（`readout` 主循环那一行）：认不出归属时降级成「没判过」。 */
+  const folded = (s: ReturnType<typeof readCallbackStatus>) =>
+    unverifiedStatus(s) ? 2 : verdictFromStatus(s);
+
+  it("不给 sawAbsentBefore ⇒ 与今天逐字相同（认不出归属、退 2）", () => {
+    const s = readCallbackStatus({ data: [row] }, { sha: SHA }, new Map(), deniedEvidence);
+    expect(s.unverified).toBe(true);
+    expect(s.emerged).toBe(false);
+    expect(folded(s)).toBe(2);
+  });
+
+  it("上一眼无行 + 这一眼终态 ⇒ 认作本跑那一笔，红照旧折红", () => {
+    const s = readCallbackStatus({ data: [row] }, { sha: SHA }, new Map(), {
+      ...deniedEvidence,
+      sawAbsentBefore: true,
+    });
+    expect(s.emerged).toBe(true);
+    expect(s.unverified).toBe(false);
+    expect(folded(s)).toBe(1);
+    const decision = stopDecision({
+      at: 0,
+      code: folded(s),
+      deadline: 10_000,
+      status: s,
+    });
+    expect(decision.stop).toBe(true);
+    expect(decision.codeWithOwner).toBe(1);
+  });
+
+  it("上一眼无行、这一眼还没终态 ⇒ 不算归属证据（继续等）", () => {
+    const s = readCallbackStatus(
+      { data: [{ ...row, state: "pending" }] },
+      { sha: SHA },
+      new Map(),
+      { ...deniedEvidence, sawAbsentBefore: true },
+    );
+    expect(s.emerged).toBe(false);
+    expect(folded(s)).toBe(2);
   });
 });
 
@@ -434,6 +493,43 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(lines.filter((line) => line.includes("这一行写在本跑开跑之前"))).toHaveLength(1);
     expect(all).toContain("上一跑");
     expect(all).toContain("--rerun-ci");
+  });
+
+  /* ISSUE #6627 现网那一形（PR #6595 · 回读格 `cnb-e0q-1k9lgth8r`）：L4–L16 一直「没有 status
+   * 行」，L26 起 pending、L40 落 error，而归属两枚证据在 PR 档都读不到（记录 403、日志骨架）⇒
+   * 旧处置是退 2「绿红未知」，可 GA 早判了红（run 48996997293 / test-gates 固定结构用例）。 */
+  it("第一眼的确没有行、后来才落终态 ⇒ 认定本跑、折红退 1（ISSUE #6627）", async () => {
+    const lines: string[] = [];
+    const sn = "cnb-0op-1k9l00000";
+    const rowAt = {
+      context: CTX,
+      state: "error",
+      target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+      updated_at: "2026-12-12T16:23:26Z",
+    };
+    let look = 0;
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", "60000", "--poll-ms", "1000"],
+      env: baseEnv,
+      fetchImpl: () => {
+        look += 1;
+        const payload = look === 1 ? { data: [] } : { data: [rowAt] };
+        return Promise.resolve({
+          json: () => Promise.resolve(payload),
+          ok: true,
+          status: 200,
+        });
+      },
+      log: collect(lines),
+      now: () => 1_797_000_000_000 + look * 5000,
+      run: () => ({ error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' }),
+      sleep: () => undefined,
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    /* 说清这条红的归属依据是哪一手（不是 sha 等号，也不是自报身份）。 */
+    expect(all).toContain("落到终态 ⇒ 认定是本跑那一笔");
+    expect(all).not.toContain("绿红未知");
   });
 
   it("--json 给机器可读的一行结论", async () => {
@@ -2185,7 +2281,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
    *
    *   · `repo-cnb-history:r` 在 PR 事件上**没有开关可改**（#3446）⇒ 「补读权」不是下一动作；
    *   · `GA_CALLBACK_SHA` **早就在送**（`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），
-   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-owners.mjs` 环 3）⇒ 它不是待办；
+   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-status.mjs` 的 `readCallbackOwners` 环 3）⇒ 它不是待办；
    *   · 而那枚 sha 换不来读权：环 3 与环 1 / 环 2 **共用** `get-build-logs` 与同一个 403。
    *     「送 sha 就能读出来」是这句话术真正的误导处。
    *
@@ -2326,6 +2422,101 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(reads).toBeGreaterThan(1);
     const all = lines.join("\n");
     expect(all).not.toContain("认不出归属");
+  });
+
+  /* ISSUE #6636：同一形态的读数每眼重念 ⇒ 3 分钟刷十几到三十行同文（现场 `cnb-r71-1k9lh63lv`
+   * 的 L19/L22/L25/L29 与 `cnb-e0q-1k9lgth8r` 的 L17/L20/L23/L27/L30/L33）。修的是**说**，
+   * 不是**读** —— #6490 / #6500 的缓存规则（骨架不落缓存、下一眼重读）必须一字不动。 */
+  it("同形态的自报身份读数只念一次，但每眼照样重读（ISSUE #6636）", async () => {
+    const lines: string[] = [];
+    let reads = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6487",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "600",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      /* 一直 pending ⇒ 这一跑从头到尾没有终态，每一眼都会去读一次自报身份。 */
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ statuses: [described("pending")] })(url, init),
+      log: (line) => lines.push(line),
+      run: (cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return forbidden(cmd, args);
+        }
+        reads += 1;
+        /* 每眼都回骨架（形态不变）。 */
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { duration: 1 } }),
+        };
+      },
+      sleep: () => undefined,
+    });
+    expect(code).toBe(2);
+    /* 读没省：多眼照样各读一次。 */
+    expect(reads).toBeGreaterThan(2);
+    /* 说收敛了：同形态只念一遍。 */
+    expect(lines.filter((line) => line.includes("自报身份：build "))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("执行者：cnb "))).toHaveLength(1);
+  });
+
+  it("形态变了要说第二次（骨架 → 认出身份，读者看得见那次转折）（ISSUE #6636）", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6487",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "600",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch({ statuses: [described(polls === 1 ? "pending" : "failure")] })(url, init);
+      },
+      log: (line) => lines.push(line),
+      run: (cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return forbidden(cmd, args);
+        }
+        if (polls <= 1) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({ data: { duration: 1 } }),
+          };
+        }
+        return callbackLog("6487", MERGE_SHA)(cmd, args);
+      },
+      sleep: () => undefined,
+    });
+    expect(code).toBe(1);
+    const said = lines.filter((line) => line.includes("自报身份：build "));
+    /* 第一次是「没认出来」、第二次是认出来了 ⇒ 两行都在，去重不许吃掉那次转折。 */
+    expect(said.length).toBeGreaterThanOrEqual(2);
+    expect(said[0]).toContain("没认出来");
+    expect(said.at(-1)).not.toContain("没认出来");
   });
 
   it("主流程：status 自报了本跑身份 ⇒ 三环全 403 也照样读出本跑的判决", async () => {

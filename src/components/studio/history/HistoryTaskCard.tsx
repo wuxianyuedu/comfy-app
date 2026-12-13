@@ -32,6 +32,8 @@ import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
+import { SpriteCardCover } from "~/components/studio/effects/SpriteSheetPreview";
+
 import { isVideo } from "~/lib/media/media";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { clampPct } from "~/lib/progress";
@@ -39,7 +41,7 @@ import { cn } from "~/lib/utils";
 
 import type { TaskItem } from "./history-types";
 import { activityAtOf, modelLabelOf, modeLabelOf, taskDurationTextOf } from "./history-list-derive";
-import { QUEUED_STATUS_STYLE, STATUS_STYLE } from "./history-utils";
+import { outputUnitOf, QUEUED_STATUS_STYLE, STATUS_STYLE } from "./history-utils";
 
 type HistoryTaskCardProps = {
   /** 这一条的动作（输出目录 / 复制去重投）正在进行吗——按钮禁用态，判据在 controller。 */
@@ -328,12 +330,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   /* 产物数量（#5702）：task.images 已随列表装载，卡片只读行数做角标；
    * 单产物不显示，多产物才在封面右上角标「N 张 / N 个」。 */
   const outputCount = task.outputCount ?? 0;
-  const outputUnit =
-    task.mediaType === "video" ||
-    task.mediaType === "audio" ||
-    (task.mediaType === undefined && task.cover !== null && isVideo(task.cover))
-      ? "个"
-      : "张";
+  const outputUnit = outputUnitOf(task);
   /* 实验开关（#5415 / #5607 用户反馈）：悬停展开的**内容不改卡片占位**。
    * 旧做法用 `grid-rows-[0fr] → [1fr]` 在卡内展开，行高跟着变；现在错误条与
    * 动作排收进一个绝对定位面板，悬停 / 键盘聚焦时盖在卡片下方的格子之上。
@@ -442,10 +439,11 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
                   src={task.cover}
                 />
               ) : (
-                <ViewableImage
+                /* 封面走 `SpriteCardCover`：序列产物只露第 0 帧，其余按普通图（ISSUE #6623）。 */
+                <SpriteCardCover
                   alt="任务产物"
-                  className="h-full w-full object-cover"
                   label="任务产物"
+                  params={task.params}
                   src={task.cover}
                 />
               )

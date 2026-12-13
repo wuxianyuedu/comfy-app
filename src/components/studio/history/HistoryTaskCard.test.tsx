@@ -536,3 +536,37 @@ describe("HistoryTaskCard 状态表达（用户反馈 #4710）", () => {
     expect(status.closest("span.absolute")).toBeNull();
   });
 });
+
+/**
+ * ISSUE #6623：特效产物在卡片上不该是一整张网格。`params.sprite` 读得出 ⇒ 封面套上
+ * 裁切外壳并停在第 0 格；读不出（旧任务 / 形状不对）⇒ 按普通图片显示，不猜帧数。
+ */
+describe("精灵图产物只露第 0 帧（ISSUE #6623）", () => {
+  const spriteParams = { sprite: { columns: 4, fps: 12, frames: 8, loop: false } };
+
+  it("params.sprite 在 ⇒ 封面进裁切外壳，放大到 4×2、位移落在第 0 格", () => {
+    renderCard({ task: { ...task, cover: "http://x/sprite.png", params: spriteParams } });
+    const clip = document.querySelector<HTMLElement>('[data-slot="sprite-card-cover"] > div');
+    expect(clip).not.toBeNull();
+    expect(clip?.style.width).toBe("400%");
+    expect(clip?.style.height).toBe("200%");
+    /* 第 0 帧 = 左上那一格：不位移。 */
+    expect(clip?.style.transform).toBe("translate(-0%, -0%)");
+  });
+
+  it("没有 params.sprite（旧任务）⇒ 不裁切，按原图铺满", () => {
+    renderCard({ task: { ...task, cover: "http://x/plain.png" } });
+    expect(document.querySelector('[data-slot="sprite-card-cover"]')).toBeNull();
+  });
+
+  it("形状不对（帧数除不尽列数）⇒ 同样不裁切，不拿错帧数去切一张正常图", () => {
+    renderCard({
+      task: {
+        ...task,
+        cover: "http://x/odd.png",
+        params: { sprite: { columns: 3, fps: 12, frames: 8, loop: false } },
+      },
+    });
+    expect(document.querySelector('[data-slot="sprite-card-cover"]')).toBeNull();
+  });
+});

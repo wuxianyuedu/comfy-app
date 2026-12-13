@@ -62,7 +62,37 @@ export function readSpriteSheetParams(params: unknown): SpriteSheetParams | null
  * 直接相除而不向上取整：本模块的 schema 已经要求 `frames % columns === 0`
  * （除不尽的一律读成 `null`，见 `readSpriteSheetParams`），所以帧数必然整除列数 ——
  * 再套一层取整只会把「除不尽」这种情况悄悄吞掉。
+ *
+ * 入参收 `columns` / `frames` 两枚即可（ISSUE #6623）：列表投影只下发卡片裁切要用的
+ * 这两枚，不必为了算行数把 `fps` / `loop` 也搬进列表响应 —— 行数只有这一个算法出处。
  */
-export function spriteRows(sprite: SpriteSheetParams): number {
+export function spriteRows(sprite: Pick<SpriteSheetParams, "columns" | "frames">): number {
   return sprite.frames / sprite.columns;
+}
+
+/** 一格里裁到某一帧所需的 CSS（百分比 `translate` 口径，与容器实际像素无关）。 */
+export type SpriteFrameClip = {
+  height: string;
+  transform: string;
+  width: string;
+};
+
+/**
+ * 把一张 `columns × rows` 的精灵图裁到第 `frame` 帧 —— **唯一一处裁切算术**（ISSUE #6623）。
+ *
+ * 做法是不猜像素：内层放大到 `columns × 100%` 宽、`rows × 100%` 高，再用百分比
+ * `translate` 把目标格推到左上角，外层 `overflow-hidden` 只露那一格。详情逐帧、
+ * 列表卡片只显示第 0 帧，两侧共用这一个出口 —— 帧号换了口径不会只改一半。
+ *
+ * @param columns 每行几帧（≥1）
+ * @param rows 几行（≥1）
+ * @param frame 帧号（0 起；越界由调用方按网格取模，这里不额外兜形状）
+ * @returns {SpriteFrameClip} 直接可当作内层 `style` 的三份百分比读数
+ */
+export function spriteFrameClip(columns: number, rows: number, frame = 0): SpriteFrameClip {
+  return {
+    height: `${String(rows * 100)}%`,
+    transform: `translate(-${String(((frame % columns) * 100) / columns)}%, -${String((Math.floor(frame / columns) * 100) / rows)}%)`,
+    width: `${String(columns * 100)}%`,
+  };
 }

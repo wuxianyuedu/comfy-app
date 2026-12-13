@@ -106,6 +106,36 @@ function need<T>(value: T | null, what: string): T {
   return value;
 }
 
+/**
+ * 这一发 fetch 是不是打给 `/api/run` 的。谓词提到模块级，是为了在 `vi.waitFor(() => …)` 里
+ * 只留一层内联箭头 —— 再套一层就撞 `max-nested-callbacks`（本仓 3 层上限）。
+ * @param {Array<unknown>} call 一次 fetch 的参数列表
+ * @returns {boolean} true ⇒ 那是启动执行的请求
+ */
+function isRunCall(call: Array<unknown>): boolean {
+  return String(call[0]) === "/api/run";
+}
+
+/**
+ * 页内确认弹窗（`<dialog id="confirm">`，ISSUE #6444 / #6536 起替换 `window.confirm`）的正文读数。
+ * @returns {string} `#confirm-body` 的文本
+ */
+function confirmBody(): string {
+  return need(document.querySelector("#confirm-body"), "#confirm-body").textContent;
+}
+
+/**
+ * 回答那个弹窗：`confirmAction()` 认的是「`close` 事件 + `returnValue === "ok"`」
+ * （`app.js:32`），所以这里直接置值并派发 `close` —— 不靠点 submit 按钮，
+ * happy-dom 对 `<form method="dialog">` 的提交回写不作保证。
+ * @param {boolean} ok true = 确认，false = 取消
+ */
+function answerConfirm(ok: boolean): void {
+  const dialog = need(document.querySelector<HTMLDialogElement>("#confirm"), "#confirm");
+  dialog.returnValue = ok ? "ok" : "cancel";
+  dialog.dispatchEvent(new Event("close"));
+}
+
 function groupSelect(): HTMLSelectElement {
   return need(document.querySelector<HTMLSelectElement>("#group-filter"), "#group-filter");
 }
@@ -276,8 +306,6 @@ describe("工具台分类切换", () => {
   it("输出里的下一步命令：多条给选项，执行只回传下标", async () => {
     const fetchMock = await mount();
     need(item("check:toolchain"), "check:toolchain 列表项").click();
-    /* happy-dom 没有实现 window.confirm：直接换成恒 true，执行建议时走确认后的主路。 */
-    window.confirm = () => true;
     need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
     await vi.waitFor(() => {
       expect(need(document.querySelector<HTMLElement>("#suggestions"), "#suggestions").hidden).toBe(
@@ -304,6 +332,14 @@ describe("工具台分类切换", () => {
       need(document.querySelector("#suggestion-command"), "#suggestion-command").textContent,
     ).toBe("pnpm agent:index --init");
     need(document.querySelector<HTMLButtonElement>("#run-suggestion"), "#run-suggestion").click();
+    /* 先过页内确认弹窗（#6536 起 `no-alert`：不再弹原生 confirm）—— 正文要点名要执行的命令。 */
+    await vi.waitFor(() => {
+      expect(confirmBody()).toContain("执行建议命令？");
+    });
+    expect(confirmBody()).toContain("pnpm agent:index --init");
+    answerConfirm(true);
+    /* 等**只有这一跑才会带来**的那行输出（`/api/run-suggestion` 的夹具正文）—— 不能等
+     * `#verdict` 里的「完成（退出码 0」：第一跑就已经把它写上了，那会立刻为真、什么都没说清。 */
     await vi.waitFor(() => {
       expect(need(document.querySelector("#output"), "#output").textContent).toContain(
         "建议执行完成",
@@ -326,19 +362,24 @@ describe("工具台分类切换", () => {
   });
 
   it("会改文件的工具：详情与确认框都写出具体目标", async () => {
-    await mount();
+    const fetchMock = await mount();
     expect(need(document.querySelector("#label"), "#label").textContent).toBe("design:audit");
     expect(need(document.querySelector("#targets"), "#targets").textContent).toContain(
       "· .codegraph/（索引）",
     );
 
-    let message = "";
-    window.confirm = (text?: string) => {
-      message = text ?? "";
-      return false;
-    };
+    /* #6536 起确认走页内 `<dialog id="confirm">`：断言读它的正文，不再桩 `window.confirm`
+     * （那个桩已经不会被调用 —— 这正是主干那 2 条红的成因，见 ISSUE #6631）。 */
     need(document.querySelector<HTMLButtonElement>("#run"), "#run").click();
-    expect(message).toContain("会写入 / 影响：");
-    expect(message).toContain("· .codegraph/（索引）");
+    await vi.waitFor(() => {
+      expect(confirmBody()).toContain("会写入 / 影响：");
+    });
+    expect(confirmBody()).toContain("· .codegraph/（索引）");
+    /* 取消 ⇒ 不启动进程（默认保守：只有 returnValue === "ok" 算确认）。 */
+    answerConfirm(false);
+    await vi.waitFor(() => {
+      const calls: Array<unknown[]> = fetchMock.mock.calls;
+      expect(calls.some(isRunCall)).toBe(false);
+    });
   });
 });

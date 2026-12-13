@@ -1645,6 +1645,115 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 `no-underscore-dangle` 的 2 处（`__comfyReaper_v2`）随 globalThis 键搬到 `reaper-core.ts`，
 名单跟着改路径；`no-shadow` 的 1 处随拆分消失。三条规则的**判据与文案逐字未改**。
 
+**清账进度（2026-12-12，拆文件第二刀：`server/film/orchestrator.ts` 885 → 四份 + 入口）**：
+同一套口径的第二刀。切法按**职责**（不是按行数硬砍）：入口类型 → 分镜解析 → 建片 → 单镜生成 →
+入口只留起跑/取消。
+
+- `film-types.ts`（71 行）：`FilmShotInput` / `CreateFilmInput` 两张输入契约，叶子模块零运行期 import。
+- `film-script.ts`（128 行）：「剧本 → 镜头提示词列表」——LLM 结构化解析、离线兜底（复用工坊
+  `parseIdeaToScenes`）、机位关键词拼装。顺带清掉 `no-shadow` 那 1 处（`.map((expanded) =>`
+  的回调参数遮蔽外层 `expanded`）。
+- `film-create.ts`（384 行）：两条建片入口（剧本自解析 / 统一项目镜头）+ 唯一落库点
+  `persistFilmWithShots` + 选型留痕 `selectionFor`。`CreateFilmFromProjectInput` 随入口放在这里。
+- `film-shot.ts`（163 行）：单镜生成 `generateVideoShot`（首帧决策链：机位覆盖末帧 → 跨镜尾帧 →
+  定稿图 → 本地合成；两条通道：口型 API / 工作流库图生视频）。
+- `orchestrator.ts`（204 行）：只剩 `startFilm` / `cancelFilm` 两条生命周期 + 公开面原样转出
+  （`createFilm` / `createFilmFromProject` / 三张类型 / `resumeStalledFilms`）——调用方导入路径零改动。
+
+收益：`max-lines` 那条（885 行）消失；`no-shadow` 那 1 处清掉；`typescript/no-unnecessary-condition`
+在 `orchestrator.ts` 的 1 处（`shot.characterIds ?? []`）随行搬到 `film-create.ts`，
+判据说「类型写了必有」而数据是外部 JSON，所以保留守卫 + 行内禁用 + 写清理由，挂账行随之从
+`no-unnecessary-condition-p2` 摘掉。三条规则的判据与文案逐字未改。
+
+**清账进度（2026-12-12，拆文件第三刀：`lib/comfyui/workflow-detail-raw-inputs.ts` 733 → 三份）**：
+同一套「按职责切 + 入口转出」的口径。切法：
+
+- `workflow-detail-raw-inputs.ts`（121 行）：`buildRawInputs` 只剩装配 —— 尺寸表一趟、
+  逐节点调 `entriesForNode`、最后调富化；公开面仍从这里出（`workflow-detail-raw.ts` 的
+  re-export 不动）。
+- `workflow-detail-raw-node-entries.ts`（358 行）：单节点的四段 —— 旧配对（兜底）、
+  顺序表配对、逐输入成条目（widget 值 / multiline / 作者名回填）、LoadImage 预览条目。
+- `workflow-detail-raw-proxy.ts`（428 行）：子图封装的 `proxyWidgets` 富化 +
+  边界 pin 作者名表 + 两条判据（`isUuidLikeClassType` / `isWrapperAliasSlot`）；
+  内联的两段（内部节点建索引、COMBO 候选那一趟）抽成模块级函数。
+
+收益：`max-depth` 在该文件的 **6 处全清**；`max-lines` 那条（733 行）消失；`no-shadow` 的
+1 处（`list.some((list) => …)`）随拆分消失。`no-unnecessary-condition` 的 13 处与
+`no-underscore-dangle` 的 9 处**随行搬到新路径**（判据与总数不变，挂账名单改路径：
+13 → 1 + 3 + 9）。
+
+**清账进度（2026-12-12，拆文件第四刀：`server/film/compose-film.ts` 623 → 三份）**：
+
+- `compose-ffmpeg.ts`（95 行）：ffmpeg 可用性探测（正结果长期有效、负结果 30s TTL）、
+  stderr 尾部收集器、带超时与杀进程的唯一执行入口 `runFFmpeg`。
+- `compose-project-sync.ts`（87 行）：合成完成后的回写 —— 逐镜 `clipUrl` / `clipStatus`
+  与 `progress` 的阶段推进，读-改-写收在同一把 per-project 内容写锁里。
+- `compose-film.ts`（477 行）：只剩 `composeFilm` 编排（抢占、失败镜头告知、连续性 /
+  五锚提示、逐镜拼接、字幕、自检、落盘）与两个参数解析小件；公开面原样转出，
+  `film-watch` 与两份用例的导入路径不变。
+
+收益：`max-lines` 那条（623 行）消失；`no-shadow` 的 1 处（`for (const fs of filmShots)`
+遮蔽顶层 `fs` 导入 → 改 `shotClip`）消失。`no-underscore-dangle` 的 2 处（`_ffmpegOk` /
+`_ffmpegProbedAt`）与 `promise-function-async` 的 1 处（`runFFmpeg` 返回 Promise 但不是
+async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要多一层）随代码搬到
+`compose-ffmpeg.ts`，名单改路径、总数不变。
+
+**清账进度（2026-12-12，拆文件第五刀：`CustomNodesSettings/hooks/use-custom-nodes-settings.ts` 851 → 三份 + 入口）**：
+
+- `custom-nodes-stream-guards.ts`（147 行）：两条流的**形状守卫**（`isSettingsStreamEvent` /
+  `isParseStreamEvent`）与 blob 解析（`isSettingsResp` / `parseSettingsBlob`）—— 全是纯函数。
+- `custom-nodes-stream.ts`（209 行）：两条流的**读取器**（`consumeSettingsStream` /
+  `consumeParseStream`）。parse 流那段的四层嵌套靠两件东西降下来：`abortNow()`（把「已中止 ⇒
+  关流并答 true」收成函数，顺带让类型感知判据不再把后续 `signal.aborted` 读成恒假）与
+  `applyParseEvent()`（一行事件的应用，含 done 的收尾）。
+- `custom-nodes-blocks.ts`（63 行）：`ParentBlock` 契约 + 按父目录分组与跨父合计两段纯派生。
+- `use-custom-nodes-settings.ts`（484 行）：只剩 hook 本体；`ParentBlock` 与
+  `consumeParseStream` 原样转出，`use-parse-actions` 与两份用例的导入路径不变。
+
+收益：`max-depth` 1 处、`max-lines` 1 条、`no-underscore-dangle` 2 处（`console_` / `setError_`
+改名）、`no-unnecessary-condition` **9 处**全部清掉（`manifest.nodes ?? {}` 直接读、`!signal.aborted`
+经 `aborted()` 读一次）。后者一次清 9 处是本轮单笔最大：原来那 9 处挂在这份文件上，搬进新文件就
+不再享有逐字路径豁免，于是顺带修完。
+
+**清账进度（2026-12-13，拆文件第六刀：`app/api/custom-nodes/route.ts` 780 → 三份 + 入口）**：
+
+- `custom-nodes-paths.ts`（71 行）：两条扫描根的推导（ComfyUI 安装根 → `custom_nodes` /
+  `workflows`，`.env` 变量只是兼容覆盖）、路径归一化键、`绝对路径 → 摘要包` 映射、报告文件路径。
+- `custom-nodes-discover.ts`（288 行）：子包发现的两条通道（一次性 / 流式）+ 共用短缓存。
+- `custom-nodes-stream-parse.ts`（220 行）：流式解析响应（NDJSON + 看门狗整树回收）。
+- `route.ts`（234 行）：只剩 `GET` / `buildGetResponse` / `POST` 的编排。
+
+收益：`max-lines`、`no-non-null-assertion`、`no-shadow`、`promise-function-async` 四条在
+`route.ts` 的挂账**全部变成死条目**（随拆分消失），逐条删除；`no-unnecessary-condition` 3 → 1
+（剩下的那处是 `buildGetResponse` 里的缓存判定，仍在挂账名单上）。
+
+另有两处必须在落位时一次改完的判据交互：
+
+- **局部 `let` 的字面量收窄**：`let resolved = false` 在 `spawn` 的 error / close 两个回调里
+  跨闭包读写，TS 仍把它一路收窄成字面量 `false`，`no-unnecessary-condition` 于是把守卫读成
+  恒真；加 `: boolean` 又会撞 `no-inferrable-types`。收进一个对象（`{ resolved: false }` /
+  `{ handedOff: false }` / `{ closed: false }`）两头都不触发，语义一字不变。
+- **同函数体里重复判同一个标志**：`if (handedOff || closed) return;` 之后再 `if (closed)`，
+  后者是真冗余（同步段内不会再被置真），直接把那一句删掉而不是留一个假的「防御」。
+
+**清账进度（2026-12-13，拆文件第七刀：`workshop/CharacterDesigner.tsx` 743 → 三份）**：
+
+- `CharacterDesignerParts.tsx`（182 行）：三件纯展示件（LoRA 绑定块 / 角色列表行 / 字段壳）
+  - 两条属性字符串小工具（`splitAttr` / `joinAttr` / `attrSet`）。
+- `CharacterCardEditor.tsx`（237 行）：角色卡编辑面板（纯展示 + 回调，不取数不写库）。
+- `CharacterDesigner.tsx`（381 行）：只剩编排 —— 选中态、生成 / 提取两条流程、增删动作。
+
+四条挂账随拆分**归零**：`max-lines` 1、`no-shadow` 1（`styles.find((style) => …)` 回调遮蔽外层
+`style`，改 `candidate`）、`no-unnecessary-condition` 3（列表摘要的 `?.trim() ?? ""` 改成
+「先滤空再 trim」；卡编辑的 `styleTags ?? []` 是对旧项目数据的兜底，留守卫 + 行内理由）、
+`function-component-definition` **5**（五件组件一律转箭头函数 —— 新文件不享有逐字路径豁免，
+这一条不被转就当场红）。`filename-case` 给两份新文件各登记 1 处（与 `CharacterDesigner.tsx`
+同一条裁决：R1 要 PascalCase、`filename-case` 要 kebab，两者互斥）。
+
+另有一处**跨文件的登记跟着搬**：`CharacterCardEditor` 的「AI 润色按钮选中态底」原本在
+`scripts/gates/brand-soft-surface-uses.cjs` 的 `MARK_FILES` 里按 `CharacterDesigner.tsx` 登记，
+代码搬走后登记必须跟着改路径，否则品牌浅底闸当场红。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

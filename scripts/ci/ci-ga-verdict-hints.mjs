@@ -141,7 +141,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
      *     漏了，于是同一格日志里两处对「下一动作」各说各话。
      *   · 「派发侧把预合并 sha 送进 `env`」—— `GA_CALLBACK_SHA` 早就在送了
      *     （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），回读侧的按 sha 枚举也早就在跑
-     *     （`ci-ga-verdict-owners.mjs` 环 3）。那枚 sha 解决的是「问什么」，
+     *     （`ci-ga-verdict-status.mjs` 的 `readCallbackOwners` 环 3）。那枚 sha 解决的是「问什么」，
      *     **不解决「问得出去」**——枚举那一问与另两环是同一枚读权、同一个 403。 */
     "[ga-readout] 所以「补读权」与「把 `GA_CALLBACK_SHA` 送进来」都**不是**下一动作：前者在",
     "  PR 事件上没有开关（#3446），后者早已在送、而它换不来读权。走得通的只剩回调 build",
@@ -379,7 +379,9 @@ export function otherRunLines(status, mergeSha, others = []) {
 }
 
 /**
- * 「看见的那一行**比本跑还老**」那一条读数，连「只说一次 + 不掺机器档」那半条策略（ISSUE #6624）。
+ * 本跑窗口里两条「归属从哪来」的读数，连「只说一次 + 不掺机器档」的策略一起住这里：
+ *   · **这一行比本跑还老** ⇒ 很可能是上一跑复用同一枚预合并 sha 的结论（ISSUE #6624）；
+ *   · **这一行在本跑期间从不存落到终态** ⇒ 反过来，它就是本跑那一笔（ISSUE #6627）。
  *
  * ## 为什么有这一格
  *
@@ -402,12 +404,23 @@ export function otherRunLines(status, mergeSha, others = []) {
  * （ISSUE #6491），追加话术的方向就是往外搬。
  *
  * @param {{json?: boolean, log: (line: string) => void}} io 出口
- * @returns {(stale: {at?: string, sn?: string, state?: string} | null, runStartMs: number) => void}
- *   每轮调一次；只在**第一次**看见「行比本跑老」时念那三行，且 `--json` 那一档一个字都不吐
+ * @returns {(status: {emerged?: boolean, stale?: {at?: string, sn?: string, state?: string} | null}, runStartMs: number) => void}
+ *   每轮调一次：`emerged` 只在第一次成立时念一句；`stale` 只在第一次在场时念那三行；
+ *   `--json` 那一档一个字都不吐（机器读数仍只有一行）
  */
-export function makeStaleRowWarner({ json = false, log }) {
+export function makeRunWindowObserver({ json = false, log }) {
   let warned = false;
-  return (stale, runStartMs) => {
+  let announced = false;
+  return (status, runStartMs) => {
+    /* 归属由「本跑期间出现」证明 ⇒ 说一次（ISSUE #6627）。 */
+    if (status?.emerged === true && !announced && !json) {
+      announced = true;
+      log(
+        "[ga-readout] 归属：这一行在本跑期间从「一行都没有」落到终态 ⇒ 认定是本跑那一笔" +
+          "（那条 context 只由本跑的回调写；出现时机即在手的证据，ISSUE #6627）",
+      );
+    }
+    const stale = status?.stale;
     if (stale === null || stale === undefined || warned) {
       return;
     }

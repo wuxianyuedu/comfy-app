@@ -95,6 +95,53 @@ describe("asset.createFromTask —— 入库契约", () => {
     );
   });
 
+  /* ISSUE #6623：卡片要能认出「这张是精灵图、网格几列几帧」，但整份 `params` 不该
+   * 进列表响应 —— 投影只带 `spriteFrame`，形状不对 / 旧数据时为 null（不猜帧数）。 */
+  it("列表投影带 spriteFrame：有序列元数据给列数与帧数，没有则为 null", async () => {
+    seedTask(tdb, {
+      id: "task-sprite",
+      userId: "user-a",
+      prompt: "挥剑动作序列",
+      params: { checkpoint: "Flux.1-dev", sprite: { columns: 4, fps: 12, frames: 8, loop: true } },
+      workflowName: "flux-dev",
+      images: [
+        {
+          localPath: "/api/generated/task-sprite/a.png",
+          mediaType: "image",
+          width: 1024,
+          height: 1024,
+        },
+      ],
+    });
+    seedTask(tdb, {
+      id: "task-plain",
+      userId: "user-a",
+      prompt: "一张普通图",
+      params: { checkpoint: "Flux.1-dev" },
+      workflowName: "flux-dev",
+      images: [
+        {
+          localPath: "/api/generated/task-plain/b.png",
+          mediaType: "image",
+          width: 1024,
+          height: 1024,
+        },
+      ],
+    });
+    await caller().createFromTask({
+      category: "reference",
+      scope: "public",
+      taskId: "task-sprite",
+    });
+    await caller().createFromTask({ category: "reference", scope: "public", taskId: "task-plain" });
+    const list = await caller().list({ category: "reference", scope: "public" });
+    const byName = new Map(list.items.map((item) => [item.name, item.spriteFrame]));
+    const sprite = [...byName.entries()].find(([name]) => name.includes("挥剑"));
+    const plain = [...byName.entries()].find(([name]) => name.includes("普通图"));
+    expect(sprite?.[1]).toEqual({ columns: 4, frames: 8 });
+    expect(plain?.[1]).toBeNull();
+  });
+
   it("项目入库必须带 projectId，否则 BAD_REQUEST", async () => {
     seedTask(tdb, {
       id: "task-2",
