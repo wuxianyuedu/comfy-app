@@ -1682,6 +1682,22 @@ A 批至此：19 条规则全清（160 处），`max-classes-per-file` 6 份全�
 `no-underscore-dangle` 的 9 处**随行搬到新路径**（判据与总数不变，挂账名单改路径：
 13 → 1 + 3 + 9）。
 
+**清账进度（2026-12-12，拆文件第四刀：`server/film/compose-film.ts` 623 → 三份）**：
+
+- `compose-ffmpeg.ts`（95 行）：ffmpeg 可用性探测（正结果长期有效、负结果 30s TTL）、
+  stderr 尾部收集器、带超时与杀进程的唯一执行入口 `runFFmpeg`。
+- `compose-project-sync.ts`（87 行）：合成完成后的回写 —— 逐镜 `clipUrl` / `clipStatus`
+  与 `progress` 的阶段推进，读-改-写收在同一把 per-project 内容写锁里。
+- `compose-film.ts`（477 行）：只剩 `composeFilm` 编排（抢占、失败镜头告知、连续性 /
+  五锚提示、逐镜拼接、字幕、自检、落盘）与两个参数解析小件；公开面原样转出，
+  `film-watch` 与两份用例的导入路径不变。
+
+收益：`max-lines` 那条（623 行）消失；`no-shadow` 的 1 处（`for (const fs of filmShots)`
+遮蔽顶层 `fs` 导入 → 改 `shotClip`）消失。`no-underscore-dangle` 的 2 处（`_ffmpegOk` /
+`_ffmpegProbedAt`）与 `promise-function-async` 的 1 处（`runFFmpeg` 返回 Promise 但不是
+async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要多一层）随代码搬到
+`compose-ffmpeg.ts`，名单改路径、总数不变。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
