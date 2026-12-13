@@ -2424,6 +2424,101 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     expect(all).not.toContain("认不出归属");
   });
 
+  /* ISSUE #6636：同一形态的读数每眼重念 ⇒ 3 分钟刷十几到三十行同文（现场 `cnb-r71-1k9lh63lv`
+   * 的 L19/L22/L25/L29 与 `cnb-e0q-1k9lgth8r` 的 L17/L20/L23/L27/L30/L33）。修的是**说**，
+   * 不是**读** —— #6490 / #6500 的缓存规则（骨架不落缓存、下一眼重读）必须一字不动。 */
+  it("同形态的自报身份读数只念一次，但每眼照样重读（ISSUE #6636）", async () => {
+    const lines: string[] = [];
+    let reads = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6487",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "600",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      /* 一直 pending ⇒ 这一跑从头到尾没有终态，每一眼都会去读一次自报身份。 */
+      fetchImpl: (url: string, init: unknown) =>
+        fakeFetch({ statuses: [described("pending")] })(url, init),
+      log: (line) => lines.push(line),
+      run: (cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return forbidden(cmd, args);
+        }
+        reads += 1;
+        /* 每眼都回骨架（形态不变）。 */
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({ data: { duration: 1 } }),
+        };
+      },
+      sleep: () => undefined,
+    });
+    expect(code).toBe(2);
+    /* 读没省：多眼照样各读一次。 */
+    expect(reads).toBeGreaterThan(2);
+    /* 说收敛了：同形态只念一遍。 */
+    expect(lines.filter((line) => line.includes("自报身份：build "))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("执行者：cnb "))).toHaveLength(1);
+  });
+
+  it("形态变了要说第二次（骨架 → 认出身份，读者看得见那次转折）（ISSUE #6636）", async () => {
+    const lines: string[] = [];
+    let polls = 0;
+    const code = await main({
+      argv: [
+        "--pr",
+        "6487",
+        "--repo",
+        "moon-read/comfy-app-t3",
+        "--sha",
+        MERGE_SHA,
+        "--skip-evidence",
+        "--budget-ms",
+        "600",
+        "--poll-ms",
+        "10",
+      ],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, init: unknown) => {
+        polls += 1;
+        return fakeFetch({ statuses: [described(polls === 1 ? "pending" : "failure")] })(url, init);
+      },
+      log: (line) => lines.push(line),
+      run: (cmd: string, args: string[]) => {
+        if (!args.includes("get-build-stage")) {
+          return forbidden(cmd, args);
+        }
+        if (polls <= 1) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: JSON.stringify({ data: { duration: 1 } }),
+          };
+        }
+        return callbackLog("6487", MERGE_SHA)(cmd, args);
+      },
+      sleep: () => undefined,
+    });
+    expect(code).toBe(1);
+    const said = lines.filter((line) => line.includes("自报身份：build "));
+    /* 第一次是「没认出来」、第二次是认出来了 ⇒ 两行都在，去重不许吃掉那次转折。 */
+    expect(said.length).toBeGreaterThanOrEqual(2);
+    expect(said[0]).toContain("没认出来");
+    expect(said.at(-1)).not.toContain("没认出来");
+  });
+
   it("主流程：status 自报了本跑身份 ⇒ 三环全 403 也照样读出本跑的判决", async () => {
     const lines: string[] = [];
     const code = await main({
