@@ -37,6 +37,16 @@ export type AppSettings = {
    */
   autoSyncLocalWorkflow: boolean;
   /**
+   * 代码成片的 **Blender 可执行文件**（P4-A）。程序化渲染后端用它跑
+   * `blender --background --python driver.py`，要求主版本 ≥ 5。
+   *
+   * 与 `comfyCliPython` 同一条形态：**用户自备 + 设置项指路径**，默认值取
+   * `COMFYAPP_BLENDER`（环境变量只是这一项的默认值，设置页里填过的优先）。
+   * 不随包分发 Blender：安装包会大几百 MB，且要跟着版本矩阵升级。
+   * 可选键：老设置文件与夹具里没有它，读侧按空串处理（`?? ""`）。
+   */
+  blenderPath?: string;
+  /**
    * 关闭主窗口时的行为（ISSUE #4680）：
    *   - `false`（默认）：关窗即退出——壳回收编排器 / sidecar 后进程退出，
    *     托盘与任务栏图标随之消失（回收预算最多 12s，图标会残留几秒）。
@@ -128,6 +138,7 @@ export const DEFAULTS: AppSettings = {
   comfyuiCpuLimit: undefined,
   // 环境变量只是这一项的**默认值**（与上面 comfyuiPath 同形）；设置页里填过的值优先。
   comfyCliPython: process.env.COMFY_CLI_PYTHON ?? "",
+  blenderPath: process.env.COMFYAPP_BLENDER ?? "",
   comfyuiAutoStart: true,
   comfyuiPort: 0,
   loginRequired: false,

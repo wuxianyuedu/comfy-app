@@ -1,0 +1,290 @@
+/** 程序化生产后端（P4-A）：BlenderJob → headless Blender 渲帧 → ffmpeg 合成 mp4。
+ *
+ * 与 `render-video.ts` / `render-three.ts` 同一层职责：吃一份**已经校验过**的声明式数据，
+ * 产出一个可访问的片段。三处关键差异：
+ *  - Blender 是**用户自备**的可执行文件（照 `comfyCliPython` 先例），启动前先探版本；
+ *  - 渲染器是本仓固定载荷（`scripts/renderer/blender/driver.py` + `engine/`），
+ *    **不执行任何用户代码**（规格 §7 的红线）；
+ *  - 超时收尾必须杀整棵树（硬规则 3）：Blender 会拉起渲染子进程，单杀 leader 会留孤儿。
+ */
+import "server-only";
+
+import { spawn } from "node:child_process";
+import { existsSync, promises as fs } from "node:fs";
+import path from "node:path";
+
+import { TRPCError } from "@trpc/server";
+
+import { createLogger } from "~/lib/core/logger";
+import { isRecord } from "~/lib/is-record";
+import { createStderrTailSink } from "~/server/film/compose-ffmpeg";
+import { artifactUrl, generatedRoot, filmsRoot } from "~/lib/media/output-paths";
+import { killProcessTree } from "~/lib/process/kill-process-tree";
+import { withTimeoutResult } from "~/lib/with-timeout";
+import { errorText } from "~/lib/error-message";
+import type { BlenderJob } from "~/lib/codefilm/blender-job";
+
+const log = createLogger("codefilm:render-blender");
+
+/** 渲染标识只允许安全字符（落盘名，不信调用方传路径）。 */
+function safeId(id: string): string {
+  return id.replaceAll(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "codefilm";
+}
+
+/** 帧目录里实际写出了多少张 PNG（只数不读，避免大图进内存）。 */
+async function countFrames(dir: string): Promise<number> {
+  const names = await fs.readdir(dir).catch(() => []);
+  return names.filter((name) => /^f_\d{4}\.png$/.test(name)).length;
+}
+
+export type RenderBlenderResult = {
+  clipUrl: string;
+  durationMs: number;
+  frames: number;
+  outputPath: string;
+  version: string;
+};
+
+/** 一次渲染的最小依赖面（测试注入假 Blender / 假 ffmpeg / 临时产物根）。 */
+export type RenderBlenderDeps = {
+  /** 已解析出来的 Blender 可执行文件（设置项 > 环境变量默认）。 */
+  blenderBin: () => string;
+  /** 仓内的固定载荷目录（含 driver.py 与 engine/）。 */
+  engineDir: () => string;
+  /** `blender --version` 的探测结果。 */
+  ffmpegAvailable: () => Promise<boolean>;
+  probe: (bin: string) => Promise<{ message?: string; ok: boolean; version: string }>;
+  /** 产物根（默认 `generated/`；测试指到临时目录）。 */
+  root: () => string;
+  /** 起驱动；默认实现含超时与整树回收。 */
+  runDriver: (args: Array<string>, timeoutMs: number) => Promise<{ code: number; stderr: string }>;
+  runFfmpeg: (args: Array<string>, timeoutMs: number) => Promise<{ code: number; stderr: string }>;
+  timeoutMs: number;
+};
+
+/** 默认的载荷目录：`COMFYAPP_BLENDER_ENGINE` > `<cwd>/scripts/renderer/blender`。 */
+export function resolveBlenderEngineDir(cwd: string = process.cwd()): string {
+  const configured = (process.env.COMFYAPP_BLENDER_ENGINE ?? "").trim();
+  return configured === "" ? path.join(cwd, "scripts", "renderer", "blender") : configured;
+}
+
+/** 载荷缺失时的可执行提示（developer / 桌面两种形态分开说，照 comfy-cli 的签收口径）。 */
+function missingEngineMessage(dir: string, driver: string): string {
+  return (
+    `找不到 Blender 渲染载荷：${driver}（目录 ${dir}）。` +
+    "它随本仓分发（`scripts/renderer/blender/`）；如果你在桌包里运行，说明构建产物没有带上这一层——" +
+    "请更新到包含该载荷的版本，或用 COMFYAPP_BLENDER_ENGINE 指向它的所在目录。"
+  );
+}
+
+/** 探测 Blender 版本：解析 `Blender 5.3.0` 这类输出，要求主版本 ≥ 5（引擎按 5.x 的合成器与 AOV API 写成）。 */
+async function defaultProbe(
+  bin: string,
+): Promise<{ message?: string; ok: boolean; version: string }> {
+  return new Promise((resolve) => {
+    const cp = spawn(bin, ["--version"], { timeout: 20_000 });
+    let out = "";
+    cp.stdout.on("data", (chunk: Buffer) => {
+      out += chunk.toString("utf8");
+    });
+    cp.on("error", (error) => {
+      resolve({ message: `启动 Blender 失败：${error.message}`, ok: false, version: "" });
+    });
+    cp.on("close", (code) => {
+      const match = /Blender\s+(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/.exec(out);
+      if (code !== 0 || match === null) {
+        resolve({
+          message: `blender --version 输出里没有版本号（退出码 ${code}）`,
+          ok: false,
+          version: "",
+        });
+        return;
+      }
+      const parts = match.groups ?? {};
+      const major = Number(parts.major ?? 0);
+      const version = `${parts.major ?? "?"}.${parts.minor ?? "?"}.${parts.patch ?? "?"}`;
+      if (major < 5) {
+        resolve({ message: `Blender ${version} 低于引擎要求的主版本 5`, ok: false, version });
+        return;
+      }
+      resolve({ ok: true, version });
+    });
+  });
+}
+
+/** 带超时与整树回收的 spawn（Blender 与 ffmpeg 共用）。超时赛跑走 `~/lib/with-timeout`
+ *  （P58 唯一出口）：定时器由它保证清掉，这里只负责「超时那一刻杀整棵树」。 */
+async function runWithTimeout(
+  args: Array<string>,
+  timeoutMs: number,
+): Promise<{ code: number; stderr: string }> {
+  const [bin, ...rest] = args;
+  if (bin === undefined) {
+    return { code: -2, stderr: "empty argv" };
+  }
+  const cp = spawn(/* turbopackIgnore: true */ bin, rest);
+  const sink = createStderrTailSink();
+  cp.stderr.on("data", sink.sink);
+  const fallback = { code: -1, stderr: "" };
+  const result = await withTimeoutResult(
+    new Promise<{ code: number; stderr: string }>((resolve) => {
+      cp.on("close", (code) => {
+        resolve({ code: code ?? -1, stderr: sink.text() });
+      });
+      cp.on("error", (error) => {
+        resolve({ code: -2, stderr: `spawn 失败：${error.message}` });
+      });
+    }),
+    timeoutMs,
+    fallback,
+    {
+      onTimeout: () => {
+        fallback.stderr = `${sink.text()}\n(超时 ${Math.round(timeoutMs / 1000)}s，已整树回收)`;
+        if (cp.pid !== undefined) {
+          void killProcessTree({ detached: false, force: true, pid: cp.pid });
+        }
+      },
+    },
+  );
+  return result;
+}
+
+/** 真渲染：写作业 → 起驱动 → 核帧数 → ffmpeg 出 mp4。 */
+export async function renderBlender(
+  job: BlenderJob,
+  renderId: string,
+  overrides: Partial<RenderBlenderDeps> = {},
+): Promise<RenderBlenderResult> {
+  const deps: RenderBlenderDeps = {
+    /* 默认只读环境变量：设置模块会把 `~/env` 拖进来（它要在 Next 里跑），
+     * 而本执行器也要能被脚本/冒烟在纯 Node 下 import。设置项的值由调用方注入。 */
+    blenderBin: overrides.blenderBin ?? (() => process.env.COMFYAPP_BLENDER ?? ""),
+    engineDir: overrides.engineDir ?? (() => resolveBlenderEngineDir()),
+    ffmpegAvailable: overrides.ffmpegAvailable ?? (() => Promise.resolve(true)),
+    probe: overrides.probe ?? defaultProbe,
+    root: overrides.root ?? (() => generatedRoot()),
+    runDriver: overrides.runDriver ?? runWithTimeout,
+    runFfmpeg: overrides.runFfmpeg ?? runWithTimeout,
+    timeoutMs: overrides.timeoutMs ?? Math.min(15 * 60_000, 60_000 + job.frames * 8000),
+  };
+
+  const bin = deps.blenderBin().trim();
+  if (bin === "") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "没有配置 Blender：在「设置 → 创作后端 → Blender 可执行文件」里填绝对路径" +
+        "（或设置环境变量 COMFYAPP_BLENDER），然后重试。",
+    });
+  }
+  const probed = await deps.probe(bin);
+  if (!probed.ok) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `Blender 不可用：${probed.message ?? "版本探测失败"}（路径：${bin}）`,
+    });
+  }
+  if (!(await deps.ffmpegAvailable())) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "未检测到 ffmpeg：帧序列要合成为 mp4，请安装并配置 FFMPEG_BIN 后重试",
+    });
+  }
+
+  const engineDir = deps.engineDir();
+  const driver = path.join(engineDir, "driver.py");
+  if (!existsSync(driver) || !existsSync(path.join(engineDir, "engine", "__init__.py"))) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: missingEngineMessage(engineDir, driver),
+    });
+  }
+
+  const workDir = path.join(deps.root(), "renders", safeId(renderId));
+  const framesDir = path.join(workDir, "frames");
+  await fs.rm(workDir, { force: true, recursive: true });
+  await fs.mkdir(framesDir, { recursive: true });
+  const jobPath = path.join(workDir, "job.json");
+  await fs.writeFile(jobPath, JSON.stringify(job, null, 2), "utf8");
+
+  const started = Date.now();
+  const run = await deps.runDriver(
+    [
+      bin,
+      "--background",
+      "--factory-startup",
+      "--python-exit-code",
+      "1",
+      "--python",
+      driver,
+      "--",
+      jobPath,
+      framesDir,
+    ],
+    deps.timeoutMs,
+  );
+  const elapsed = Date.now() - started;
+  if (run.code !== 0) {
+    const failure = await fs
+      .readFile(path.join(workDir, "failed.json"), "utf8")
+      .then((raw) => {
+        const parsed: unknown = JSON.parse(raw);
+        return isRecord(parsed) && typeof parsed.error === "string" ? parsed.error : "";
+      })
+      .catch(() => "");
+    log.warn("Blender 渲染失败", { code: run.code, renderId, tail: run.stderr.slice(-400) });
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: errorText(
+        new Error([run.stderr, failure].filter(Boolean).join("\n")),
+        "Blender 渲染失败",
+      ),
+    });
+  }
+  const written = await countFrames(framesDir);
+  if (written !== job.frames) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: `渲染帧数不符：作业要求 ${job.frames} 帧，实际写出 ${written} 帧（目录 ${framesDir}）`,
+    });
+  }
+
+  const filmsDir = filmsRoot(deps.root());
+  await fs.mkdir(filmsDir, { recursive: true });
+  const fileName = `${safeId(renderId)}.mp4`;
+  const outputPath = path.join(filmsDir, fileName);
+  const encoded = await deps.runFfmpeg(
+    [
+      process.env.FFMPEG_BIN ?? "ffmpeg",
+      "-y",
+      "-framerate",
+      String(job.fps),
+      "-i",
+      path.join(framesDir, "f_%04d.png"),
+      "-c:v",
+      "libx264",
+      "-preset",
+      "slow",
+      "-crf",
+      "16",
+      "-pix_fmt",
+      "yuv420p",
+      outputPath,
+    ],
+    180_000,
+  );
+  if (encoded.code !== 0) {
+    log.warn("帧序列编码失败", { code: encoded.code, renderId, tail: encoded.stderr.slice(-300) });
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: errorText(new Error(encoded.stderr), "帧序列编码失败"),
+    });
+  }
+  return {
+    clipUrl: artifactUrl(["films", fileName]),
+    durationMs: elapsed,
+    frames: job.frames,
+    outputPath,
+    version: probed.version,
+  };
+}
