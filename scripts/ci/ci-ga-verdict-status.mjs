@@ -131,6 +131,7 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  * @param {{payloadSha?: string, ownersRead?: boolean, ownersUnanswered?: Set<string>,
  *   byRunSha?: Map<string, {sha?: string, title?: string, eventUrl?: string}>,
  *   fromTargetUrl?: number, denied?: boolean, absent?: boolean, runStartMs?: number,
+ *   sawAbsentBefore?: boolean,
  *   identityOf?: (sn: string) => {pr: string, sha: string}}} [evidence]
  *   认不出来时该怎么说 (ISSUE #6372 第三跑 / 第四跑)：`payloadSha` 是应答信封顶层的
  *   sha（本跑的预合并 sha，与这次请求同源），`ownersRead` 表示归属链**跑过**
@@ -147,11 +148,15 @@ const TERMINAL_MARKERS = new Set(["success", "failure", "error"]);
  *   `runStartMs` 是**本跑回读格的起始时刻**（ISSUE #6624）：终态行的 `updated_at` 早于它 ⇒
  *   那一行不是本跑写的（重建复用同一枚预合并 sha 时，看到的是上一跑的结论），对本跑当作没有行、
  *   继续等覆盖。不给 / 读不出那一枚时间 ⇒ 不挡，行为与改动前逐字相同。
+ *   `sawAbsentBefore`（ISSUE #6627）= 本进程**上一眼曾看见这一族一行都没有**。它与本格自己算出的
+ *   终态合起来 ⇒ 「这一行是在本跑期间出现并落终态的」= 归属证据（那条 context 只由本跑的回调写，
+ *   GA 判完才派发）：此时 `unverified` 不成立，红照旧折红、不再降级成「没判过」。
+ *   不给（第一眼就已是终态行 —— 来路不明，#6571 那一形）⇒ 处置一字不改。
  *   `byRunSha` / `fromTargetUrl` 只服务「按本跑 sha 枚举出来的那一笔」（ISSUE #6437）：
  *   前几环都从 `target_url` 起头，而平台那份 status 项可以不带它 —— 于是 status 项
  *   既认不出构建号、又说不出归属，此时**按本跑预合并 sha 枚举命中的那几笔**就是本跑
  *   的身份读数。两枚都只是读数，判决仍走 `verdictFromStatus` 那一个出处。
- * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, stale: {at: string, sn: string, state: string} | null, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
+ * @returns {{present: boolean, state: string, context: string, sha: string, sn: string, callbackSn: string, pr: string, updatedAt: string, mergeSha: string, denied: boolean, absent: boolean, terminal: boolean, unrecognizedTerminal: boolean, ownerShaMissing: boolean, selfReported: boolean, stale: {at: string, sn: string, state: string} | null, emerged: boolean, others: Array<{context: string, state: string, sha: string, sn: string, pr: string}>, unverified: boolean}}
  *   `mergeSha` 是**本跑的预合并 sha**（`run.sha` 缺席时取应答信封那一份，ISSUE #6437）：
  *   判红那一行的归属读数靠它，别让「--sha 与平台注入都缺席」把一条认得出的读数念成
  *   「归属不可判」。
@@ -476,8 +481,19 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
   const ownerShaMissing =
     latest !== undefined && latestSn !== "" && ownerValue === "" && terminalish && ownerIdentified;
   /* 「认出了归属、但缺 sha」那一档**不再算进「认不出」**：`unverified` 说的是
-   * 「读回来那串 sha 不是我的」，这里根本没有可与不可比的那一端（ISSUE #6472）。 */
-  const unverified = unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false;
+   * 「读回来那串 sha 不是我的」，这里根本没有可与不可比的那一端（ISSUE #6472）。
+   *
+   * ⚠️ 但**本跑期间亲眼看着它从不存落到终态**时，「认不出归属」也不成立（ISSUE #6627）。
+   * 依据不是时间戳推断（#6624 那条方向实测撞掉 33 条契约），而是**本进程自己的观测序列**：
+   * 上一眼那一族一行都没有，这一眼它落了终态 —— 那条 context 只由本跑的回调写（GA 判据要跑
+   * 138–308s，回调在判完之后才派发），别跑的写不到本跑的 sha 上。现场三笔都是这一形被降级成
+   * 「没判过」：PR #6583（GA 判 lint 红）、#6571 同族、#6595（GA run 48996997293 判
+   * `test-gates/固定结构用例` 红，回调 `cnb-0op-1k9lh2025` 绑的 sha 与本跑**逐字相同**，
+   * 只是 PR 档读不到那两枚证据）⇒ 日志念「绿红未知」，而 GA 早有结论。
+   * 第一眼就已是终态（来路不明，#6571 的旧行那一形）⇒ 这一枚为假，处置一字不改。 */
+  const emergedInRun = evidence.sawAbsentBefore === true && terminalish;
+  const unverified =
+    unknownOwner && terminalish && mineKnown && evidence.ownersRead !== false && !emergedInRun;
   return {
     absent,
     terminal,
@@ -494,6 +510,8 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),
     others,
     present: latest !== undefined,
+    /* 「本跑期间亲眼看着它从不存落到终态」（ISSUE #6627）：只用来念清归属依据 + 给用例钉住。 */
+    emerged: emergedInRun,
     pr: latestOwner.pr,
     /* 「看见了一行，但那不是本跑写的」（ISSUE #6624）：`{sn, state, at}` 或 `null`。
      * 它只喂人读那一行话术 —— 入账、退码、早收工三处一个字都不接它（旧行已从 `latest` 摘掉）。 */

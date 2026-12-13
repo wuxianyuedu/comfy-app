@@ -46,6 +46,7 @@ import {
   readCallbackStatus,
   snOfTargetUrl,
   STATUS_PREFIX,
+  unverifiedStatus,
   verdictFromStatus,
 } from "../scripts/ci/ci-ga-verdict-readout.mjs";
 import {
@@ -140,6 +141,64 @@ describe("三态：fail-closed", () => {
       expect(verdictFromStatus({ present: true, state })).toBe(2);
     }
     expect(verdictFromStatus({ present: false, state: "success" })).toBe(2);
+  });
+});
+
+/* ISSUE #6627：GA 早判了红，回读格却因为 PR 档读不到那两枚证据（构建记录 403 / 回调日志骨架），
+ * 按 #6477 把终态红降级成「绿红未知 / 没判过」。现网三笔同形：#6583（lint 红）、#6571 同族、
+ * #6595（GA run 48996997293 判 `test-gates/固定结构用例` 红；回调 `cnb-0op-1k9lh2025` 绑的 sha
+ * 与本跑**逐字相同**，日志却念 `绑 sha=(未标)`）。手上还一枚没用起来的证据：**本进程亲眼看见这一行
+ * 从「一行都没有」落到终态** —— 那条 context 只由本跑的回调写（GA 判完才派发，实测 138–308s）。
+ * 第一眼就终态（来路不明，#6624 那一形）⇒ 一律保持「认不出归属」，处置一字不改。 */
+describe("本跑期间出现的终态行 = 归属证据（ISSUE #6627）", () => {
+  const SN = "cnb-0op-1k9l00000";
+  const SHA = "04b0388678365c8f750129fa34dc04b038867836";
+  const row = {
+    context: CTX,
+    state: "error",
+    target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${SN}#001`,
+    updated_at: "2026-12-12T16:23:26Z",
+  };
+  /** 归属链被读权挡回来（PR 档那一形）：记录读不到、自报身份也读不到。 */
+  const deniedEvidence = { denied: true, ownersRead: true };
+  /** 回读格那一侧的折码口径（`readout` 主循环那一行）：认不出归属时降级成「没判过」。 */
+  const folded = (s: ReturnType<typeof readCallbackStatus>) =>
+    unverifiedStatus(s) ? 2 : verdictFromStatus(s);
+
+  it("不给 sawAbsentBefore ⇒ 与今天逐字相同（认不出归属、退 2）", () => {
+    const s = readCallbackStatus({ data: [row] }, { sha: SHA }, new Map(), deniedEvidence);
+    expect(s.unverified).toBe(true);
+    expect(s.emerged).toBe(false);
+    expect(folded(s)).toBe(2);
+  });
+
+  it("上一眼无行 + 这一眼终态 ⇒ 认作本跑那一笔，红照旧折红", () => {
+    const s = readCallbackStatus({ data: [row] }, { sha: SHA }, new Map(), {
+      ...deniedEvidence,
+      sawAbsentBefore: true,
+    });
+    expect(s.emerged).toBe(true);
+    expect(s.unverified).toBe(false);
+    expect(folded(s)).toBe(1);
+    const decision = stopDecision({
+      at: 0,
+      code: folded(s),
+      deadline: 10_000,
+      status: s,
+    });
+    expect(decision.stop).toBe(true);
+    expect(decision.codeWithOwner).toBe(1);
+  });
+
+  it("上一眼无行、这一眼还没终态 ⇒ 不算归属证据（继续等）", () => {
+    const s = readCallbackStatus(
+      { data: [{ ...row, state: "pending" }] },
+      { sha: SHA },
+      new Map(),
+      { ...deniedEvidence, sawAbsentBefore: true },
+    );
+    expect(s.emerged).toBe(false);
+    expect(folded(s)).toBe(2);
   });
 });
 
@@ -434,6 +493,43 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     expect(lines.filter((line) => line.includes("这一行写在本跑开跑之前"))).toHaveLength(1);
     expect(all).toContain("上一跑");
     expect(all).toContain("--rerun-ci");
+  });
+
+  /* ISSUE #6627 现网那一形（PR #6595 · 回读格 `cnb-e0q-1k9lgth8r`）：L4–L16 一直「没有 status
+   * 行」，L26 起 pending、L40 落 error，而归属两枚证据在 PR 档都读不到（记录 403、日志骨架）⇒
+   * 旧处置是退 2「绿红未知」，可 GA 早判了红（run 48996997293 / test-gates 固定结构用例）。 */
+  it("第一眼的确没有行、后来才落终态 ⇒ 认定本跑、折红退 1（ISSUE #6627）", async () => {
+    const lines: string[] = [];
+    const sn = "cnb-0op-1k9l00000";
+    const rowAt = {
+      context: CTX,
+      state: "error",
+      target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
+      updated_at: "2026-12-12T16:23:26Z",
+    };
+    let look = 0;
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", "60000", "--poll-ms", "1000"],
+      env: baseEnv,
+      fetchImpl: () => {
+        look += 1;
+        const payload = look === 1 ? { data: [] } : { data: [rowAt] };
+        return Promise.resolve({
+          json: () => Promise.resolve(payload),
+          ok: true,
+          status: 200,
+        });
+      },
+      log: collect(lines),
+      now: () => 1_797_000_000_000 + look * 5000,
+      run: () => ({ error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' }),
+      sleep: () => undefined,
+    });
+    expect(code).toBe(1);
+    const all = lines.join("\n");
+    /* 说清这条红的归属依据是哪一手（不是 sha 等号，也不是自报身份）。 */
+    expect(all).toContain("落到终态 ⇒ 认定是本跑那一笔");
+    expect(all).not.toContain("绿红未知");
   });
 
   it("--json 给机器可读的一行结论", async () => {
