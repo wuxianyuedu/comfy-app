@@ -17,6 +17,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Pause, Play } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { ViewableImage } from "~/components/ui/image-viewer";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useInterval } from "~/components/ui/use-interval";
@@ -27,7 +28,12 @@ import {
   buildSpriteSheetMetadata,
   exportSpriteSheetSequence,
 } from "~/lib/media/sprite-sheet-export";
-import { spriteRows, type SpriteSheetParams } from "~/lib/media/sprite-sheet-params";
+import {
+  readSpriteSheetParams,
+  spriteFrameClip,
+  spriteRows,
+  type SpriteSheetParams,
+} from "~/lib/media/sprite-sheet-params";
 
 import {
   effectSequenceLabel,
@@ -94,11 +100,9 @@ export const SpriteSequenceView = ({
         <div className="absolute inset-0 overflow-hidden">
           <div
             className="h-full w-full"
-            style={{
-              height: `${String(rows * 100)}%`,
-              transform: `translate(-${String(((frameIndex % columns) * 100) / columns)}%, -${String((Math.floor(frameIndex / columns) * 100) / rows)}%)`,
-              width: `${String(columns * 100)}%`,
-            }}
+            /* 裁切算术只有 `spriteFrameClip` 一个出处（ISSUE #6623）：详情逐帧与列表卡
+             * 片取第 0 帧走的是同一份口径，这里不再就地拼百分比。 */
+            style={spriteFrameClip(columns, rows, frameIndex)}
           >
             <MediaThumbnail
               alt={`${name} 精灵图`}
@@ -274,6 +278,52 @@ export const SpriteSheetPreview = ({
           {exportError}
         </p>
       )}
+    </div>
+  );
+};
+
+/**
+ * 列表卡片上的产物封面（ISSUE #6623）：精灵图在几十像素的卡里铺成整张网格，
+ * 既看不出是「一帧画面」也看不出是序列 —— 这里只把**左上那一格**留在画面内。
+ *
+ * 为什么住这份件、不再开新文件：本仓对 `src/` 下组件文件的命名要求是 PascalCase，
+ * 而 `unicorn/filename-case` 的存量台账写明「新增文件不自动继承豁免」—— 新建一份
+ * PascalCase 组件文件会同时撞这两条闸，唯一的正解是把同一域的读数并到已有那份件里
+ * （本文件正是精灵图口径的住处：详情逐帧与卡片取帧共用 `spriteFrameClip`）。
+ * 历史卡与资产卡也由此共用同一件，行为不会各写一遍再漂开（规范 §12.18）。
+ *
+ * 外壳里的图必须 `object-contain`：放大后再 `cover` 会把这一格又切掉一块。
+ */
+export const SpriteCardCover = ({
+  alt,
+  label,
+  params,
+  spriteFrame,
+  src,
+}: {
+  alt: string;
+  /** 读屏标签（与 `ViewableImage` 的 `label` 同义）。 */
+  label: string;
+  /** 任务 `params` 原值（unknown）：历史卡走这一路，序列元数据从 `params.sprite` 读。 */
+  params?: unknown;
+  /** 列表投影派生好的 `{ columns, frames }`：资产卡走这一路。 */
+  spriteFrame?: { columns: number; frames: number } | null;
+  src: string;
+}) => {
+  /* 序列元数据只有一个读侧出处：`readSpriteSheetParams`；投影 hint 补齐成同一形状。
+   * 两枚都读不出 ⇒ 不裁切，按普通图片铺满 —— 与详情同一口径，不猜帧数。 */
+  const sprite =
+    readSpriteSheetParams(params) ?? (spriteFrame ? { ...spriteFrame, fps: 1, loop: false } : null);
+  if (sprite === null) {
+    return (
+      <ViewableImage alt={alt} className="h-full w-full object-cover" label={label} src={src} />
+    );
+  }
+  return (
+    <div className="absolute inset-0 overflow-hidden" data-slot="sprite-card-cover">
+      <div className="h-full w-full" style={spriteFrameClip(sprite.columns, spriteRows(sprite), 0)}>
+        <ViewableImage alt={alt} className="h-full w-full object-contain" label={label} src={src} />
+      </div>
     </div>
   );
 };

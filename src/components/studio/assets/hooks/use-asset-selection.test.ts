@@ -10,7 +10,10 @@ function row(id: string): AssetRow {
   return {
     category: "character",
     createdAt: "2026-01-01T00:00:00.000Z",
+
     hasParams: true,
+    /* 列表投影随行下发（ISSUE #6623）：夹具按服务端真实形状给值；无序列元数据 ⇒ null。 */
+    spriteFrame: null,
     height: 1024,
     id,
     localPath: `/api/generated/${id}.png`,

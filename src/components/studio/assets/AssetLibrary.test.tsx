@@ -31,7 +31,10 @@ const { AssetLibrary } = await import("./AssetLibrary");
 const assetRow = {
   category: "character",
   createdAt: "2026-01-01T00:00:00.000Z",
+
   hasParams: true,
+  /* 列表投影随行下发（ISSUE #6623）：夹具按服务端真实形状给值；无序列元数据 ⇒ null。 */
+  spriteFrame: null,
   height: 1024,
   id: "asset-1",
   localPath: "/api/generated/assets/asset-1/out.png",
