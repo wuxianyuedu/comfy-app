@@ -2281,7 +2281,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
    *
    *   · `repo-cnb-history:r` 在 PR 事件上**没有开关可改**（#3446）⇒ 「补读权」不是下一动作；
    *   · `GA_CALLBACK_SHA` **早就在送**（`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），
-   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-owners.mjs` 环 3）⇒ 它不是待办；
+   *     回读侧的按 sha 枚举也早在跑（`ci-ga-verdict-status.mjs` 的 `readCallbackOwners` 环 3）⇒ 它不是待办；
    *   · 而那枚 sha 换不来读权：环 3 与环 1 / 环 2 **共用** `get-build-logs` 与同一个 403。
    *     「送 sha 就能读出来」是这句话术真正的误导处。
    *
