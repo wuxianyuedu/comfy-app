@@ -6,15 +6,19 @@ import { compileBlenderJob } from "~/lib/codefilm/blender-job";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { checkContract } from "~/lib/codefilm/qa-rules";
 import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
+import { isRecord } from "~/lib/is-record";
+
+function rawWithMove(move: Record<string, unknown>) {
+  const raw = starterCodeFilmContractRaw();
+  const spec: unknown = raw.shots[0]?.cameraSpec;
+  raw.shots = raw.shots.map((shot, i) =>
+    i === 0 ? { ...shot, cameraSpec: { ...(isRecord(spec) ? spec : {}), move } } : shot,
+  );
+  return raw;
+}
 
 function withMove(move: Record<string, unknown>) {
-  const raw = starterCodeFilmContractRaw();
-  raw.shots = raw.shots.map((shot, i) =>
-    i === 0
-      ? { ...shot, cameraSpec: { ...(shot.cameraSpec as Record<string, unknown>), move } }
-      : shot,
-  );
-  return codeFilmContractSchema.parse(raw);
+  return codeFilmContractSchema.parse(rawWithMove(move));
 }
 
 describe("codefilm / 运镜模板", () => {
@@ -39,8 +43,8 @@ describe("codefilm / 运镜模板", () => {
     expect(bad).toContain("shots[0].cameraSpec.move.params.wobble");
     expect(bad).toContain("shots[0].cameraSpec.move.duration");
 
-    const unknown = checkContract(withMove({ moveRef: "zoom" })).issues.map((i) => i.path);
-    expect(unknown).toContain("shots[0].cameraSpec.move.moveRef");
+    /* 未知运镜在 schema 层就拒绝（enum），走不到 QA —— 判据是 safeParse 失败。 */
+    expect(codeFilmContractSchema.safeParse(rawWithMove({ moveRef: "zoom" })).success).toBe(false);
   });
 
   it("内置表自洽", () => {
