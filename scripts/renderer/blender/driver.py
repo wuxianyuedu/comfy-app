@@ -248,8 +248,10 @@ def main():
             if prop["actions"]:
                 animate_prop(prop, root, foldable, int(job["frames"]), int(job["fps"]))
         # 参数化角色（P4-D / L2）：按固定骨架搭建，动作参数已由服务端合并默认值。
-        for character in job.get("characters", []):
+        for ci, character in enumerate(job.get("characters", [])):
             parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
+            # 合同暂未带站位：多角色按索引横向错开（同一镜头里的两个人不重叠）。
+            parts["rig"].location.x = (ci - (len(job["characters"]) - 1) / 2) * 1.0
             if character["actions"]:
                 character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
