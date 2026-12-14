@@ -471,7 +471,7 @@ export const STAGED_DECLARATION_ENV = "COMFY_FORMAT_MIGRATION";
 export function stagedDeclaration(env) {
   return {
     commits: 0,
-    declared: String(env?.[STAGED_DECLARATION_ENV] ?? "").trim() === "1",
+    declared: String(env[STAGED_DECLARATION_ENV] ?? "").trim() === "1",
     missing: [],
     staged: true,
   };
