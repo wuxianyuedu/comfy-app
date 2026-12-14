@@ -1,0 +1,192 @@
+/**
+ * `compose-codefilm.ts` — 代码成片的成片合成：按合同 timeline 顺序拼接「每镜采用的片段」。
+ *
+ * 复用既有执行者，不新写 ffmpeg 链：命令执行走 `~/server/film/compose-ffmpeg` 的
+ * `runFFmpeg`（带超时与 stderr 尾部收集）；地址→磁盘的换算走 `artifactDiskPath`
+ * 的唯一映射。本文件只多做两件代码成片独有的事：
+ *  1. 从渲染历史里挑片（adopted 指针 > 最近一次 DONE）并排成交付顺序（纯函数在
+ *     `~/lib/codefilm/compose-plan`）；
+ *  2. 合成后 ffprobe 自检时长 = 各切片时长之和（验收口径），不符就拒绝交付。
+ *
+ * ⚠️ 时长探针在本文件里自带一份（`probeDurationSeconds`），**不是**复用的
+ * `film-quality.ts::probeFilm` —— 那一份的 spawn 配置 `stdio: "ignore"` 让
+ * stdout 为 null、永远量不到（已立案 #6664）。修好那份之后这里应改回复用。
+ */
+import "server-only";
+
+import { spawn } from "node:child_process";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+
+import { TRPCError } from "@trpc/server";
+
+import { planCodeFilmCompose, type ReadyShotRender } from "~/lib/codefilm/compose-plan";
+import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
+import { codeFilmRepository, codeFilmRenderRepository } from "~/lib/core/repository-codefilm";
+import { artifactDiskPath, artifactUrl, filmsRoot, generatedRoot } from "~/lib/media/output-paths";
+import { errorText } from "~/lib/error-message";
+import { isRecord } from "~/lib/is-record";
+import { trimFixed } from "~/lib/number-format";
+import { runFFmpeg } from "~/server/film/compose-ffmpeg";
+import type { CodeFilm } from "~/server/db/schema";
+
+/** 合成的最小依赖面（测试注入假 ffmpeg / 假探针 / 临时产物根）。 */
+export type ComposeCodeFilmDeps = {
+  /** 时长探针（秒）；拿不到返回 null。 */
+  probeDuration?: (file: string) => Promise<number | null>;
+  /** 产物根（默认 `generated/`）。 */
+  root?: () => string;
+  /** ffmpeg 执行（默认 `runFFmpeg`；签名与它一致：args / cwd / timeout）。 */
+  run?: (
+    args: Array<string>,
+    cwd?: string,
+    timeoutMs?: number,
+  ) => Promise<{ code: number; stderr: string }>;
+};
+
+export type ComposeCodeFilmResult = {
+  /** 实测成片时长（ffprobe）。 */
+  durationSec: number;
+  outputUrl: string;
+  /** 磁盘路径（"在文件夹里打开"用）。 */
+  path: string;
+};
+
+/** 落盘名只允许安全字符（复用与 render-blender 同一形状的收敛）。 */
+function safeId(id: string): string {
+  return id.replaceAll(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "codefilm";
+}
+
+/** ffprobe 读时长：stdout 必须 pipe（`stdio: ["ignore","pipe","ignore"]`）。 */
+export async function probeDurationSeconds(file: string): Promise<number | null> {
+  const bin = process.env.FFPROBE_BIN ?? "ffprobe";
+  return new Promise((resolve) => {
+    const cp = spawn(
+      /* turbopackIgnore: true */ bin,
+      ["-v", "error", "-show_entries", "format=duration", "-of", "json", file],
+      { stdio: ["ignore", "pipe", "ignore"] },
+    );
+    let out = "";
+    cp.stdout.on("data", (chunk: Buffer) => {
+      out += chunk.toString("utf8");
+    });
+    cp.on("error", () => {
+      resolve(null);
+    });
+    cp.on("close", (code) => {
+      if (code !== 0) {
+        resolve(null);
+        return;
+      }
+      try {
+        const parsed: unknown = JSON.parse(out);
+        const format = isRecord(parsed) && isRecord(parsed.format) ? parsed.format : {};
+        const duration = format.duration;
+        resolve(
+          typeof duration === "string" || typeof duration === "number" ? Number(duration) : null,
+        );
+      } catch {
+        resolve(null);
+      }
+    });
+  });
+}
+
+/** concat 清单里一行：`file '<path>'`（路径里的单引号按 ffmpeg 规则转义；Windows 反斜杠转正斜杠）。 */
+function concatLine(file: string): string {
+  const normalized = file.replaceAll("\\", "/").replaceAll("'", String.raw`'\''`);
+  return `file '${normalized}'`;
+}
+
+/** 挑片：每镜优先 adopted，其次最近一次 DONE（历史不删，指针只影响合成）。 */
+async function pickReadyRenders(
+  filmId: string,
+  shotIds: Array<string>,
+): Promise<Array<ReadyShotRender>> {
+  const picked = await Promise.all(
+    shotIds.map(async (shotId) => {
+      const adopted =
+        (await codeFilmRenderRepository.findAdoptedByShot(filmId, shotId)) ??
+        (await codeFilmRenderRepository.findLatestDoneByShot(filmId, shotId));
+      return adopted !== null && adopted.outputUrl !== null
+        ? { outputUrl: adopted.outputUrl, renderId: adopted.id, shotId }
+        : null;
+    }),
+  );
+  return picked.filter((item): item is ReadyShotRender => item !== null);
+}
+
+/** 合成一部代码成片：挑片 → 写 concat 清单 → ffmpeg 拼接 → ffprobe 自检 → 回写成片地址。 */
+export async function composeCodeFilm(
+  film: CodeFilm,
+  deps: ComposeCodeFilmDeps = {},
+): Promise<ComposeCodeFilmResult> {
+  const contract = codeFilmContractSchema.parse(film.contract);
+  const shotIds = contract.shots.map((shot) => shot.id);
+  const ready = await pickReadyRenders(film.id, shotIds);
+  const { issues, plan } = planCodeFilmCompose(contract, ready);
+  if (plan === null) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `还不能合成：${issues.map((issue) => `${issue.path}: ${issue.message}`).join("; ")}`,
+    });
+  }
+
+  const root = deps.root?.() ?? generatedRoot();
+  const diskFiles: Array<string> = [];
+  for (const [i, slice] of plan.slices.entries()) {
+    const disk = artifactDiskPath(slice.outputUrl, root);
+    if (disk === null) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `片段地址不在产物根内：${String(plan.slices[i]?.outputUrl ?? "")}`,
+      });
+    }
+    diskFiles.push(disk);
+  }
+
+  const workDir = path.join(root, "renders", `compose_${safeId(film.id)}`);
+  await fs.mkdir(workDir, { recursive: true });
+  const listPath = path.join(workDir, "concat.txt");
+  await fs.writeFile(listPath, `${diskFiles.map((file) => concatLine(file)).join("\n")}\n`, "utf8");
+
+  const filmsDir = filmsRoot(root);
+  await fs.mkdir(filmsDir, { recursive: true });
+  const outputPath = path.join(filmsDir, `codefilm_${safeId(film.id)}.mp4`);
+  const encoded = await (deps.run ?? runFFmpeg)(
+    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outputPath],
+    undefined,
+    300_000,
+  );
+  if (encoded.code !== 0) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: errorText(
+        new Error(encoded.stderr),
+        `成片拼接失败（${diskFiles.length} 个片段，清单 ${listPath}）`,
+      ),
+    });
+  }
+
+  /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
+   * 探针拿不到 = 「没量到」，不冒充通过（与 film-quality 同一话术）。 */
+  const durationSec = await (deps.probeDuration ?? probeDurationSeconds)(outputPath);
+  if (durationSec === null) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: `成片拼接成功但时长探针没跑起来（没量到，不等于通过）：${outputPath}`,
+    });
+  }
+  if (Math.abs(durationSec - plan.expectedDurationSec) > 0.35) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message:
+        `成片时长不符：实测 ${trimFixed(durationSec, 3) ?? "?"}s，期望 ` +
+        `${trimFixed(plan.expectedDurationSec, 3) ?? "?"}s（各切片之和；清单 ${listPath}）`,
+    });
+  }
+
+  const outputUrl = artifactUrl(["films", path.basename(outputPath)]);
+  await codeFilmRepository.setFinalVideo(film.id, outputUrl);
+  return { durationSec, outputUrl, path: outputPath };
+}

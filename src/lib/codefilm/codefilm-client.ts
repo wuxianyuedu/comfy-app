@@ -3,6 +3,7 @@
  * 这是 `codeFilm.*` 各 procedure 的真实消费方（E3′）：合同编辑器、Agent 面板与
  * 季编排都从这里取数，避免各处直接拼 tRPC 路径。只做薄封装，不含业务编排。 */
 import { vanillaApi } from "~/trpc/vanilla";
+import type { CodeFilm, CodeFilmRender } from "~/server/db/schema";
 import type { CodeFilmContract } from "./contract-schema";
 import type { QaReport } from "./qa-rules";
 
@@ -78,4 +79,64 @@ export async function previewShots(
   shots: Array<{ duration: number; id: string; index: number }>;
 }> {
   return vanillaApi.codeFilm.toShots.query({ contract, fps });
+}
+
+/* ── P4-B：持久化 / 渲染历史 / 逐镜重渲 / 成片 ───────────────────────────
+ * 这 8 个封装是 `codeFilm.*` 新 procedure 的真实消费方（E3′）：P4-C 工作台
+ * 只从这里取数，不直接拼 tRPC 路径。 */
+
+/** 保存合同：无 id 新建（version=1），有 id 覆盖并把 version +1。 */
+export async function saveCodeFilm(input: {
+  contract: unknown;
+  id?: string;
+  projectId?: string;
+  title: string;
+}): Promise<CodeFilm> {
+  return vanillaApi.codeFilm.saveFilm.mutate(input);
+}
+
+/** 当前用户的成片列表（最近更新在前）。 */
+export async function listCodeFilms(): Promise<Array<CodeFilm>> {
+  return vanillaApi.codeFilm.listFilms.query();
+}
+
+/** 单部成片 + 全部渲染历史。 */
+export async function getCodeFilm(
+  id: string,
+): Promise<{ film: CodeFilm; renders: Array<CodeFilmRender> }> {
+  return vanillaApi.codeFilm.getFilm.query({ id });
+}
+
+/** 一部成片的渲染历史（最近创建在前）。 */
+export async function listCodeFilmRenders(filmId: string): Promise<Array<CodeFilmRender>> {
+  return vanillaApi.codeFilm.renders.query({ filmId });
+}
+
+/** 逐镜渲染（显式触发）：立刻返回 PENDING 行，进度走 SSE 流。 */
+export async function renderCodeFilmShot(input: {
+  filmId: string;
+  shotId: string;
+}): Promise<CodeFilmRender> {
+  return vanillaApi.codeFilm.renderShot.mutate(input);
+}
+
+/** 取消一次渲染（排队中或进行中）。 */
+export async function cancelCodeFilmRender(renderId: string): Promise<{ cancelled: boolean }> {
+  return vanillaApi.codeFilm.cancelRender.mutate({ renderId });
+}
+
+/** 采用某一版（只挪 adoptedAt 指针，不删历史）。 */
+export async function adoptCodeFilmRender(
+  renderId: string,
+): Promise<{ adopted: boolean; renderId: string }> {
+  return vanillaApi.codeFilm.adoptRender.mutate({ renderId });
+}
+
+/** 合成成片：拼接每镜采用的片段，返回实测时长与地址。 */
+export async function composeCodeFilm(filmId: string): Promise<{
+  durationSec: number;
+  outputUrl: string;
+  path: string;
+}> {
+  return vanillaApi.codeFilm.compose.mutate({ filmId });
 }
