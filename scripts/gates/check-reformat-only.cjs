@@ -56,6 +56,18 @@
  *   node scripts/gates/check-reformat-only.cjs --staged        # 面上没有源文件时跳过（ISSUE #1993）
  *   node scripts/gates/check-reformat-only.cjs --strict        # 阈值降为 1(排查/盘点用)
  *   node scripts/gates/check-reformat-only.cjs --range A..B    # 按显式区间判（CI / 盘点）
+ *   COMFY_FORMAT_MIGRATION=1 node …/check-reformat-only.cjs --staged
+ *                                              # 声明「这一笔全部是重排」（一次性全库/全目录重排）
+ *
+ * ── 两种口径读**两块不同的面**（ISSUE #6703，实现在 `reformat-per-commit.mjs`）──────
+ *
+ * 放行条件一直是「重排独占这一笔」+「有人声明它是迁移」，而**声明从哪读**按口径分：
+ * `--range`（平台那一格，唯一承重）逐提交读提交正文里的 `format-migration:` 尾注；
+ * `--staged`（`pre-commit`）读提交人显式给的 `COMFY_FORMAT_MIGRATION=1` —— `pre-commit`
+ * 跑在提交对象生成之前，本次消息当时还不存在（`COMMIT_EDITMSG` 仍停在上一条），尾注在
+ * 那一档读不到。从前仍按 `HEAD~1..HEAD` 去读，于是本地拿到的其实是**上一条**的尾注：
+ * 正经的一次性重排永远声明不上，而上一条恰好带尾注时本次任何纯格式化都被顶包放行。
+ * 这一枚**不是放宽判据**：平台照旧逐提交验尾注，正文没有那一行重排照旧红。
  *
  * **不认识的旗标 / `--range` 缺取值 / 区间写法解析不出来 ⇒ exit 2**，并念出
  * 「实际判决面」与合法写法（ISSUE #3163）。过去这些形状被静默忽略、判据仍按默认面
@@ -117,7 +129,15 @@ const { gateFail, gatePass, gateSkip, indentItems } = require("../ci/ci-log.mjs"
 /* 护栏 ② 的取数 / 读数 / 判定都在机制层（`reformat-per-commit.mjs`），本文件只留出口。 */
 const pcm = require("../reformat/reformat-per-commit.mjs");
 
-const { perCommitShape, perCommitShapeOf, migrationDeclaration: migrationDeclarationOf } = pcm;
+/* 声明层也在那一份里（ISSUE #6703）：「声明从哪读」是策略，判据只留两个出口 ——
+ * 区间口径的 `migrationDeclaration` 与暂存区口径的 `stagedDeclaration`。 */
+const {
+  perCommitShape,
+  perCommitShapeOf,
+  migrationDeclaration: migrationDeclarationOf,
+  stagedDeclaration,
+  STAGED_DECLARATION_ENV,
+} = pcm;
 
 /* git 按 cwd 解析仓库(与 check-circular-deps.cjs 同口径):门禁在仓库根被调用。
  * oxfmt 则按**脚本自身所在仓库**解析 —— 见 formatFile 的注释。 */
@@ -146,6 +166,10 @@ const LIMIT = 10;
 
 /** 迁移声明的尾注:`format-migration: <一句话说明>`(写在提交正文里)。 */
 const MIGRATION_RE = /^format-migration:/m;
+
+/* 暂存区口径那一枚本地声明开关（`COMFY_FORMAT_MIGRATION`）与它的读数 `stagedDeclaration`
+ * 都住在机制层（`reformat-per-commit.mjs`，ISSUE #6703）：「声明从哪读」是策略，
+ * 与「哪几笔含重排」同一个家；本文件只留出口。 */
 
 /** 只看这些扩展名:其余(图片、锁文件)不参与格式判定。 */
 const SOURCE_RE = /\.(?:ts|tsx|js|jsx|mjs|cjs|css|scss|json|md|mdx)$/;
@@ -694,8 +718,17 @@ async function main() {
       reportFiles,
       classifyReformatOnly(reportPairs),
       limit,
-      // 区间口径:按传入的 A..B 读声明;暂存区口径(range 为空)按 HEAD 那一次读。
-      migrationDeclarationOf(ROOT, range ?? "HEAD~1..HEAD", perCommit, MIGRATION_RE),
+      /* 两种口径读**两块不同的面**（ISSUE #6703）：
+       *   · 区间口径（`--range`，平台那一格）⇒ 逐提交读提交正文里的 `format-migration:`
+       *     尾注，**唯一承重**；
+       *   · 暂存区口径（`pre-commit`）⇒ 读本次提交人显式给的 `COMFY_FORMAT_MIGRATION=1`。
+       *     从前这里读的是 `HEAD~1..HEAD` —— 那是**上一条**提交的尾注（pre-commit 时
+       *     本次消息还不存在），于是「本地永远声明不上」与「上一条是迁移提交就把本次
+       *     也放行」两个错同时在：一个让正经的全库重排无路可走，一个让判据可以被上一次
+       *     的声明顶包。 */
+      range
+        ? migrationDeclarationOf(ROOT, range, perCommit, MIGRATION_RE)
+        : stagedDeclaration(process.env),
       perCommit,
     ),
   );
@@ -748,10 +781,15 @@ function report(files, reformatOnly, limit, migration, perCommit) {
           `${reformatOnly.size} 个（阈值 ${limit}，按迁移放行）`,
       );
       const basis = [
-        `依据：区间 ${migration.commits} 个提交里，**含重排的那几笔**都带 \`format-migration:\` 尾注，` +
-          "且**逐提交**看过去重排都是独占的（或不到阈值）—— " +
-          "这是换格式化器的重排，不是把功能改动埋进格式 diff。" +
-          "（不碰重排的功能提交不参与这一关，见 ISSUE #3054。）",
+        migration?.staged === true
+          ? `依据：这一笔**自己声明**了格式化迁移（\`${STAGED_DECLARATION_ENV}=1\`），且本次改动 ` +
+            `${files.length} 个源文件**全部**是纯格式化（重排独占这一笔）⇒ 按迁移读。` +
+            "平台那一格（`--range`）仍按提交正文里的 `format-migration:` 尾注复核 —— " +
+            "本地这一枚只省一次往返，不替代复核（正文没有那一行，CI 照旧红）。"
+          : `依据：区间 ${migration.commits} 个提交里，**含重排的那几笔**都带 \`format-migration:\` 尾注，` +
+            "且**逐提交**看过去重排都是独占的（或不到阈值）—— " +
+            "这是换格式化器的重排，不是把功能改动埋进格式 diff。" +
+            "（不碰重排的功能提交不参与这一关，见 ISSUE #3054。）",
       ];
       if (perCommit) {
         for (const c of perCommit.commits) {
@@ -783,8 +821,11 @@ function report(files, reformatOnly, limit, migration, perCommit) {
     gateFail("格式化提交分离", [...reformatOnly].sort(), {
       detail: `本次改动 ${files.length} 个源文件，其中纯格式化 ${reformatOnly.size} 个（阈值 ${limit}）${
         migration?.declared === true
-          ? `；声明了 \`format-migration:\`，但**逐提交**看有提交把重排与功能改动混在一条里（${perCommit?.offenders.join("、") ?? "重排没有独占本次改动"}）⇒ 不按迁移读`
-          : missingDeclarationNote(migration)
+          ? `；声明了格式化迁移，但**重排没有独占这一笔**（${perCommit?.offenders.join("、") ?? "本次改动里还混着非纯格式化的文件"}）⇒ 不按迁移读`
+          : missingDeclarationNote(migration) ||
+            (migration?.staged === true
+              ? `；这一笔没有声明格式化迁移 —— 若它**就是**一次「单独一个提交/PR 做」的重排，敲提交时带 \`${STAGED_DECLARATION_ENV}=1\` 并在正文写一行 \`format-migration:\``
+              : "")
       }`,
       hint:
         "为什么拦:格式化 diff 会把真实的功能改动埋掉 —— `git blame` 失效,\n" +
@@ -796,6 +837,9 @@ function report(files, reformatOnly, limit, migration, perCommit) {
         "  # 用 pnpm exec oxfmt <文件> 格式化（别对全库跑 format:write）\n" +
         '  git add -A && git commit -m "style: 格式化 <范围>"\n' +
         "若确实要一次性格式化某批文件（清理存量），那就**单独一个提交/PR**做它。\n" +
+        `  做法：提交时带 \`${STAGED_DECLARATION_ENV}=1\`，并在提交正文写一行\n` +
+        "  `format-migration: <为什么整笔都是重排>` —— 本地按这一枚放行，\n" +
+        "  平台 `--range` 那一跑仍逐提交复核那行尾注（没有它照样红）。\n" +
         "（`check-format.cjs` 已是硬闸、没有 `--update`：存量清零后删掉了那条通道，见 ISSUE #1811。）",
     });
     return 1;

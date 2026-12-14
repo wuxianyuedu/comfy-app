@@ -1138,6 +1138,58 @@ describe("`--staged`：面上没有源文件时跳过，有源文件时照旧判
 });
 
 /**
+ * 暂存区口径的迁移声明（ISSUE #6703）：`pre-commit` 跑在提交对象生成之前，**本次**
+ * 提交正文当时还不存在（`COMMIT_EDITMSG` 仍是上一条）⇒ 尾注在这一档**读不到**。
+ *
+ * 从前这一档读的是 `HEAD~1..HEAD`，于是两个错同时在：
+ *   ① 正经的全库重排本地永远声明不上（一次 400+ 份的重排永远过不了阈值那一关）；
+ *   ② 上一条提交恰好带尾注时，本次任何纯格式化都被顶包放行。
+ * 现在本地只认**提交人显式给的那一枚**（`COMFY_FORMAT_MIGRATION=1`），尾注归平台那格复核。
+ */
+describe("`--staged` 的迁移声明：只认本次提交人给的那一枚（ISSUE #6703）", () => {
+  /** 造 12 份重排（远超阈值 10）并**只暂存不提交** —— 这一档判的就是暂存面。 */
+  const stageReformat = (repo: GateRepo): Array<string> => {
+    const files = seedDirty(repo, 12);
+    /* 一批一次做完：与「逐份起进程」在判据上等价，代价却差一个量级（见 `formatInPlace`）。 */
+    formatInPlace(repo, files);
+    repo.git("add", "-A");
+    return files;
+  };
+
+  test("带 `COMFY_FORMAT_MIGRATION=1` ⇒ 放行，并念出「这一笔自己声明了」", ({ repo }) => {
+    stageReformat(repo);
+    const r = repo.run(["--staged"], { env: { COMFY_FORMAT_MIGRATION: "1" } });
+    expect(r.code).toBe(0);
+    expect(r.output).toContain("按迁移放行");
+    /* 依据那一行必须说清是**本笔声明**，而不是「区间里若干提交都带尾注」——
+     * 暂存区口径根本没有区间，照抄区间话术会让读者以为判了别的面。 */
+    expect(r.output).toContain("自己声明");
+    expect(r.output).toContain("不替代复核");
+  });
+
+  test("不带声明 ⇒ 照旧红，且把「怎么声明」写在 detail 里", ({ repo }) => {
+    stageReformat(repo);
+    const r = repo.run(["--staged"]);
+    expect(r.code).toBe(1);
+    expect(r.output).toContain("没有声明格式化迁移");
+    expect(r.output).toContain("COMFY_FORMAT_MIGRATION=1");
+    /* 补救话术里也要有那一行尾注 —— 平台那格复核的正是它。 */
+    expect(r.output).toContain("format-migration:");
+  });
+
+  test("HEAD 那一笔的尾注不给本次顶包（从前读 HEAD~1..HEAD 就会放行）", ({ repo }) => {
+    const files = seedDirty(repo, 12);
+    /* `pre-commit` 时被判的这一笔还不存在，HEAD 就是**上一条**提交 —— 让它的正文带上
+     * 尾注，本笔一字不声明时它绝不能替本笔作保。 */
+    repo.git("commit", "-q", "--allow-empty", "-m", "trailer", "-m", "format-migration: 上一条");
+    formatInPlace(repo, files);
+    repo.git("add", "-A");
+    const r = repo.run(["--staged"]);
+    expect(r.code).toBe(1);
+  });
+});
+
+/**
  * 未知旗标不许静默换判决面（ISSUE #3163）：旧行为把 `--base` 当没看见、照默认面判，
  * 屏幕上给一句干净的 `[ok]` —— 「你以为判的是 X、它判的是 Y」与正常放行逐字相同。
  * 这里钉住四件：不认识的旗标非零、缺取值的 `--range` 非零、解析不成区间的 `--range`
