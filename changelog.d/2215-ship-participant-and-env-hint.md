@@ -12,6 +12,6 @@
   - 阶段 0 复用 `scripts/devtools/env-preflight.mjs` 的 `envInitHint()`（与 `pnpm dev` / `pnpm start`
     同一份实现，#2205）念出 `.env` 缺的键与 `pnpm env:init`，并带这一份检出的绝对路径；
     它是读数、不参与退码，`.env` 齐全时不出声。
-  规范 §13.10.10 / §13.10.11、`AGENTS.md` 硬规则 14、`ship` Skill 与
-  `docs/guides/git-identity.md` §4 同步；回归见 `tests/ship.test.ts` 的角色标签组、
-  `ship-claim` 组（含「旧单只缺参与人」那一格）与阶段 0 的 `.env` 读数用例。
+    规范 §13.10.10 / §13.10.11、`AGENTS.md` 硬规则 14、`ship` Skill 与
+    `docs/guides/git-identity.md` §4 同步；回归见 `tests/ship.test.ts` 的角色标签组、
+    `ship-claim` 组（含「旧单只缺参与人」那一格）与阶段 0 的 `.env` 读数用例。

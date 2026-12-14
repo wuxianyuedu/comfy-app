@@ -2,7 +2,7 @@
 
 - **工坊六段的懒加载撞上「分块已被换掉」时不再整屏崩**（ISSUE #1987）：现场是点开工坊
   剧本段时控制台一条 `ChunkLoadError: Failed to load chunk /_next/static/chunks/src_1w9lw22._.js
-from module [project]/src/components/workshop/ScriptGenerator.tsx [app-client] (ecmascript, async loader)`，
+  from module [project]/src/components/workshop/ScriptGenerator.tsx [app-client] (ecmascript, async loader)`，
   整屏被路由级边界替换成「页面出错了」。成因在 dev server 一侧（这些段是 `React.lazy` 懒加载的，
   页面首帧只拿到分块哈希，dev server 重建后哈希指向被换掉的旧文件，`import()` 只能 reject），
   而**出口缺失**是本仓的：分块失败的自愈只有 `~/lib/shell/lazy-chunk-recovery` 一处实现，

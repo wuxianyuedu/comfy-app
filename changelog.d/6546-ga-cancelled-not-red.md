@@ -10,5 +10,5 @@
     任一在场仍算红），只有取消才算 `cancelled`；
   - 判定端（`ci-ga-verdict-judge.mjs` 与 `.cnb.yml` 内联那段同形分支）对
     `unknown | cancelled` 退 `2`，话术点名 `superseded/cancelled, not a red assertion`。
-  fail-closed 一个字不松：被取代那一跑仍**不放行**（没跑完 ≠ 判过），只是不再谎报成
-  「代码红了」。
+    fail-closed 一个字不松：被取代那一跑仍**不放行**（没跑完 ≠ 判过），只是不再谎报成
+    「代码红了」。

@@ -10,9 +10,7 @@
       ]
     },
     "src/app/api/perf/collect/route.ts": {
-      "E": [
-        "src/app/api/perf/collect/route.ts:90 · 1 处追加型写入（append-only，重复写只多一行）"
-      ]
+      "E": ["src/app/api/perf/collect/route.ts:90 · 1 处追加型写入（append-only，重复写只多一行）"]
     },
     "src/components/studio/ProjectGate.tsx": {
       "D": [
@@ -35,9 +33,7 @@
       ]
     },
     "src/lib/log/app-runtime-log.ts": {
-      "E": [
-        "src/lib/log/app-runtime-log.ts:91 · 1 处追加型写入（append-only，重复写只多一行）"
-      ]
+      "E": ["src/lib/log/app-runtime-log.ts:91 · 1 处追加型写入（append-only，重复写只多一行）"]
     },
     "src/lib/log/capture-streams.server.ts": {
       "E": [
@@ -55,9 +51,7 @@
       ]
     },
     "src/lib/poll-timer.ts": {
-      "C": [
-        "src/lib/poll-timer.ts:118 · arm() 在函数体内用 setTimeout 调度自身，未见具名预算"
-      ]
+      "C": ["src/lib/poll-timer.ts:118 · arm() 在函数体内用 setTimeout 调度自身，未见具名预算"]
     }
   }
 }

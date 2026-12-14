@@ -1,7 +1,7 @@
 # tools/shadcn-registry/ — 团队 shadcn Registry（双击用）
 
-| 入口 | 用途 | 逻辑 |
-|---|---|---|
+| 入口                        | 用途                                                                              | 逻辑                                      |
+| --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
 | `start-shadcn-registry.ps1` | 启动本地 shadcn Registry HTTP 服务，供 `pnpm dlx shadcn add @comfy-app-t3/*` 使用 | `tools/scripts/start-shadcn-registry.ps1` |
 
 > ⚠️ **入口里的内容目录是硬编码的**：Registry 内容在

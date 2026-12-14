@@ -3,9 +3,7 @@
   "id": "nm5ni3vap18nn4kmq4rc2chc",
   "name": "image_minimax_h3_image_t2i",
   "taskType": "T2I",
-  "modes": [
-    "T2I"
-  ],
+  "modes": ["T2I"],
   "defaultMode": "T2I",
   "hasRaw": true,
   "rawJson": {
@@ -13,14 +11,8 @@
       {
         "type": "SaveImage",
         "id": 9,
-        "pos": [
-          1150,
-          380
-        ],
-        "size": [
-          560,
-          540
-        ],
+        "pos": [1150, 380],
+        "size": [560, 540],
         "flags": {},
         "order": 4,
         "mode": 0,
@@ -52,9 +44,7 @@
         "properties": {
           "Node name for S&R": "SaveImage"
         },
-        "widgets_values": [
-          "minimax_h3_image_t2i"
-        ],
+        "widgets_values": ["minimax_h3_image_t2i"],
         "widgets_values_named": {
           "filename_prefix": "minimax_h3_image_t2i"
         }
@@ -62,14 +52,8 @@
       {
         "type": "ResolutionSelector",
         "id": 14,
-        "pos": [
-          370,
-          670
-        ],
-        "size": [
-          270,
-          150
-        ],
+        "pos": [370, 670],
+        "size": [270, 150],
         "flags": {},
         "order": 0,
         "mode": 0,
@@ -118,27 +102,19 @@
             "localized_name": "宽度",
             "name": "width",
             "type": "INT",
-            "links": [
-              41
-            ]
+            "links": [41]
           },
           {
             "localized_name": "高度",
             "name": "height",
             "type": "INT",
-            "links": [
-              42
-            ]
+            "links": [42]
           }
         ],
         "properties": {
           "Node name for S&R": "ResolutionSelector"
         },
-        "widgets_values": [
-          "1:1 (Square)",
-          4,
-          32
-        ],
+        "widgets_values": ["1:1 (Square)", 4, 32],
         "widgets_values_named": {
           "aspect_ratio": "1:1 (Square)",
           "megapixels": 4,
@@ -148,14 +124,8 @@
       {
         "type": "b350fbfc-0ff8-4af1-8d09-09f50d84fcaa",
         "id": 23,
-        "pos": [
-          690,
-          380
-        ],
-        "size": [
-          420,
-          540
-        ],
+        "pos": [690, 380],
+        "size": [420, 540],
         "flags": {},
         "order": 3,
         "mode": 0,
@@ -259,9 +229,7 @@
             "localized_name": "IMAGE",
             "name": "IMAGE",
             "type": "IMAGE",
-            "links": [
-              30
-            ]
+            "links": [30]
           }
         ],
         "properties": {
@@ -303,14 +271,8 @@
       {
         "type": "MarkdownNote",
         "id": 27,
-        "pos": [
-          350,
-          930
-        ],
-        "size": [
-          300,
-          270
-        ],
+        "pos": [350, 930],
+        "size": [300, 270],
         "flags": {
           "collapsed": false
         },
@@ -332,14 +294,8 @@
       {
         "type": "MarkdownNote",
         "id": 28,
-        "pos": [
-          -190,
-          390
-        ],
-        "size": [
-          490,
-          700
-        ],
+        "pos": [-190, 390],
+        "size": [490, 700],
         "flags": {},
         "order": 2,
         "mode": 0,
@@ -362,30 +318,9 @@
     "last_node_id": 28,
     "last_link_id": 48,
     "links": [
-      [
-        30,
-        23,
-        0,
-        9,
-        0,
-        "IMAGE"
-      ],
-      [
-        41,
-        14,
-        0,
-        23,
-        3,
-        "INT"
-      ],
-      [
-        42,
-        14,
-        1,
-        23,
-        4,
-        "INT"
-      ]
+      [30, 23, 0, 9, 0, "IMAGE"],
+      [41, 14, 0, 23, 3, "INT"],
+      [42, 14, 1, 23, 4, "INT"]
     ],
     "groups": [],
     "definitions": {
@@ -404,159 +339,94 @@
           "name": "Text to Image (MiniMax H3 Image)",
           "inputNode": {
             "id": -10,
-            "bounding": [
-              -1070,
-              190,
-              128,
-              268
-            ]
+            "bounding": [-1070, 190, 128, 268]
           },
           "outputNode": {
             "id": -20,
-            "bounding": [
-              1790,
-              346,
-              128,
-              68
-            ]
+            "bounding": [1790, 346, 128, 68]
           },
           "inputs": [
             {
               "id": "b730110f-585d-41f1-a944-5f717eb6cf8c",
               "name": "replace",
               "type": "STRING",
-              "linkIds": [
-                35
-              ],
+              "linkIds": [35],
               "localized_name": "replace",
               "label": "prompt",
-              "pos": [
-                -966,
-                214
-              ]
+              "pos": [-966, 214]
             },
             {
               "id": "e4504140-2ae8-43b3-b697-4185af6d907b",
               "name": "switch",
               "type": "BOOLEAN",
-              "linkIds": [
-                40
-              ],
+              "linkIds": [40],
               "label": "enable_PE",
-              "pos": [
-                -966,
-                234
-              ]
+              "pos": [-966, 234]
             },
             {
               "id": "f20165be-0789-44a9-9a96-5eb2c103a600",
               "name": "seed",
               "type": "INT",
-              "linkIds": [
-                31
-              ],
-              "pos": [
-                -966,
-                254
-              ]
+              "linkIds": [31],
+              "pos": [-966, 254]
             },
             {
               "id": "2f9019fa-1b1c-4786-910f-974f4a932272",
               "name": "width",
               "type": "INT",
-              "linkIds": [
-                36
-              ],
-              "pos": [
-                -966,
-                274
-              ]
+              "linkIds": [36],
+              "pos": [-966, 274]
             },
             {
               "id": "6f2f5ca3-02ec-4706-bc9f-e91ac531bf00",
               "name": "height",
               "type": "INT",
-              "linkIds": [
-                37
-              ],
-              "pos": [
-                -966,
-                294
-              ]
+              "linkIds": [37],
+              "pos": [-966, 294]
             },
             {
               "id": "ce7a2e77-e0c5-456a-8902-658228f6e9ca",
               "name": "sampler_name",
               "type": "COMBO",
-              "linkIds": [
-                38
-              ],
+              "linkIds": [38],
               "label": "sampler",
-              "pos": [
-                -966,
-                314
-              ]
+              "pos": [-966, 314]
             },
             {
               "id": "8f2e7783-4feb-4657-8ab9-390f19094d5a",
               "name": "scheduler",
               "type": "COMBO",
-              "linkIds": [
-                39
-              ],
-              "pos": [
-                -966,
-                334
-              ]
+              "linkIds": [39],
+              "pos": [-966, 334]
             },
             {
               "id": "b723c7f8-0381-4f4c-812d-c37b3bfd5abb",
               "name": "unet_name",
               "type": "COMBO",
-              "linkIds": [
-                43
-              ],
-              "pos": [
-                -966,
-                354
-              ]
+              "linkIds": [43],
+              "pos": [-966, 354]
             },
             {
               "id": "eb3025ec-fd65-4f5e-b92a-1c747d8d8fdc",
               "name": "clip_name",
               "type": "COMBO",
-              "linkIds": [
-                44
-              ],
-              "pos": [
-                -966,
-                374
-              ]
+              "linkIds": [44],
+              "pos": [-966, 374]
             },
             {
               "id": "7d162c4f-e430-42a5-9b94-9daf5d27e68e",
               "name": "vae_name",
               "type": "COMBO",
-              "linkIds": [
-                45
-              ],
-              "pos": [
-                -966,
-                394
-              ]
+              "linkIds": [45],
+              "pos": [-966, 394]
             },
             {
               "id": "d074d284-c8ea-4c0b-b7c0-ea7ab5e1e273",
               "name": "clip_name_1",
               "type": "COMBO",
-              "linkIds": [
-                46
-              ],
+              "linkIds": [46],
               "label": "PE_model",
-              "pos": [
-                -966,
-                414
-              ]
+              "pos": [-966, 414]
             }
           ],
           "outputs": [
@@ -564,14 +434,9 @@
               "id": "1540fbe2-fc77-40f8-8aac-348935c0bc12",
               "name": "IMAGE",
               "type": "IMAGE",
-              "linkIds": [
-                11
-              ],
+              "linkIds": [11],
               "localized_name": "IMAGE",
-              "pos": [
-                1814,
-                370
-              ]
+              "pos": [1814, 370]
             }
           ],
           "widgets": [],
@@ -579,14 +444,8 @@
             {
               "id": 1,
               "type": "UNETLoader",
-              "pos": [
-                -180,
-                -250
-              ],
-              "size": [
-                590,
-                90
-              ],
+              "pos": [-180, -250],
+              "size": [590, 90],
               "flags": {},
               "order": 2,
               "mode": 0,
@@ -615,9 +474,7 @@
                   "localized_name": "模型",
                   "name": "MODEL",
                   "type": "MODEL",
-                  "links": [
-                    5
-                  ]
+                  "links": [5]
                 }
               ],
               "properties": {
@@ -630,10 +487,7 @@
                   }
                 ]
               },
-              "widgets_values": [
-                "minimax_h3_image_pruned_int8_convrot.safetensors",
-                "default"
-              ],
+              "widgets_values": ["minimax_h3_image_pruned_int8_convrot.safetensors", "default"],
               "widgets_values_named": {
                 "unet_name": "minimax_h3_image_pruned_int8_convrot.safetensors",
                 "weight_dtype": "default"
@@ -642,14 +496,8 @@
             {
               "id": 2,
               "type": "CLIPLoader",
-              "pos": [
-                -180,
-                -80
-              ],
-              "size": [
-                590,
-                120
-              ],
+              "pos": [-180, -80],
+              "size": [590, 120],
               "flags": {},
               "order": 3,
               "mode": 0,
@@ -688,9 +536,7 @@
                   "localized_name": "CLIP",
                   "name": "CLIP",
                   "type": "CLIP",
-                  "links": [
-                    1
-                  ]
+                  "links": [1]
                 }
               ],
               "properties": {
@@ -717,14 +563,8 @@
             {
               "id": 3,
               "type": "VAELoader",
-              "pos": [
-                -180,
-                110
-              ],
-              "size": [
-                590,
-                70
-              ],
+              "pos": [-180, 110],
+              "size": [590, 70],
               "flags": {},
               "order": 4,
               "mode": 0,
@@ -744,10 +584,7 @@
                   "localized_name": "VAE",
                   "name": "VAE",
                   "type": "VAE",
-                  "links": [
-                    2,
-                    10
-                  ]
+                  "links": [2, 10]
                 }
               ],
               "properties": {
@@ -760,9 +597,7 @@
                   }
                 ]
               },
-              "widgets_values": [
-                "minimax_h3_image_vae_fp16.safetensors"
-              ],
+              "widgets_values": ["minimax_h3_image_vae_fp16.safetensors"],
               "widgets_values_named": {
                 "vae_name": "minimax_h3_image_vae_fp16.safetensors"
               }
@@ -770,14 +605,8 @@
             {
               "id": 5,
               "type": "MiniMaxH3ImageConditioning",
-              "pos": [
-                540,
-                -260
-              ],
-              "size": [
-                440,
-                400
-              ],
+              "pos": [540, -260],
+              "size": [440, 400],
               "flags": {},
               "order": 5,
               "mode": 0,
@@ -842,28 +671,19 @@
                   "localized_name": "positive",
                   "name": "positive",
                   "type": "CONDITIONING",
-                  "links": [
-                    4,
-                    6
-                  ]
+                  "links": [4, 6]
                 },
                 {
                   "localized_name": "Latent",
                   "name": "LATENT",
                   "type": "LATENT",
-                  "links": [
-                    8
-                  ]
+                  "links": [8]
                 }
               ],
               "properties": {
                 "Node name for S&R": "MiniMaxH3ImageConditioning"
               },
-              "widgets_values": [
-                "",
-                3104,
-                3104
-              ],
+              "widgets_values": ["", 3104, 3104],
               "widgets_values_named": {
                 "prompt": "",
                 "width": 3104,
@@ -873,14 +693,8 @@
             {
               "id": 6,
               "type": "ConditioningZeroOut",
-              "pos": [
-                610,
-                210
-              ],
-              "size": [
-                300,
-                50
-              ],
+              "pos": [610, 210],
+              "size": [300, 50],
               "flags": {},
               "order": 6,
               "mode": 0,
@@ -897,9 +711,7 @@
                   "localized_name": "条件",
                   "name": "CONDITIONING",
                   "type": "CONDITIONING",
-                  "links": [
-                    7
-                  ]
+                  "links": [7]
                 }
               ],
               "properties": {
@@ -909,14 +721,8 @@
             {
               "id": 15,
               "type": "TextGenerateV2",
-              "pos": [
-                460,
-                380
-              ],
-              "size": [
-                400,
-                460
-              ],
+              "pos": [460, 380],
+              "size": [400, 460],
               "flags": {},
               "order": 9,
               "mode": 0,
@@ -1082,9 +888,7 @@
                   "localized_name": "generated_text",
                   "name": "generated_text",
                   "type": "STRING",
-                  "links": [
-                    47
-                  ]
+                  "links": [47]
                 },
                 {
                   "localized_name": "thinking",
@@ -1096,21 +900,7 @@
               "properties": {
                 "Node name for S&R": "TextGenerateV2"
               },
-              "widgets_values": [
-                "",
-                8192,
-                "on",
-                1,
-                20,
-                0.95,
-                0,
-                1,
-                0,
-                0,
-                false,
-                true,
-                "auto"
-              ],
+              "widgets_values": ["", 8192, "on", 1, 20, 0.95, 0, 1, 0, 0, false, true, "auto"],
               "widgets_values_named": {
                 "prompt": "",
                 "max_length": 8192,
@@ -1130,14 +920,8 @@
             {
               "id": 16,
               "type": "CLIPLoader",
-              "pos": [
-                -200,
-                380
-              ],
-              "size": [
-                560,
-                140
-              ],
+              "pos": [-200, 380],
+              "size": [560, 140],
               "flags": {},
               "order": 10,
               "mode": 0,
@@ -1177,9 +961,7 @@
                   "localized_name": "CLIP",
                   "name": "CLIP",
                   "type": "CLIP",
-                  "links": [
-                    15
-                  ]
+                  "links": [15]
                 }
               ],
               "properties": {
@@ -1192,11 +974,7 @@
                   }
                 ]
               },
-              "widgets_values": [
-                "qwen3.5_9b_w4a8_gptq.safetensors",
-                "minimax",
-                "default"
-              ],
+              "widgets_values": ["qwen3.5_9b_w4a8_gptq.safetensors", "minimax", "default"],
               "widgets_values_named": {
                 "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
                 "type": "minimax",
@@ -1206,14 +984,8 @@
             {
               "id": 17,
               "type": "PrimitiveStringMultiline",
-              "pos": [
-                -200,
-                580
-              ],
-              "size": [
-                570,
-                170
-              ],
+              "pos": [-200, 580],
+              "size": [570, 170],
               "flags": {},
               "order": 0,
               "mode": 0,
@@ -1233,9 +1005,7 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    16
-                  ]
+                  "links": [16]
                 }
               ],
               "title": "Text (system_prompt)",
@@ -1252,14 +1022,8 @@
             {
               "id": 18,
               "type": "PreviewAny",
-              "pos": [
-                990,
-                380
-              ],
-              "size": [
-                460,
-                620
-              ],
+              "pos": [990, 380],
+              "size": [460, 620],
               "flags": {},
               "order": 11,
               "mode": 0,
@@ -1276,9 +1040,7 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    28
-                  ]
+                  "links": [28]
                 }
               ],
               "properties": {
@@ -1290,14 +1052,8 @@
             {
               "id": 7,
               "type": "KSampler",
-              "pos": [
-                1120,
-                -260
-              ],
-              "size": [
-                320,
-                480
-              ],
+              "pos": [1120, -260],
+              "size": [320, 480],
               "flags": {},
               "order": 7,
               "mode": 0,
@@ -1386,23 +1142,13 @@
                   "localized_name": "Latent",
                   "name": "LATENT",
                   "type": "LATENT",
-                  "links": [
-                    9
-                  ]
+                  "links": [9]
                 }
               ],
               "properties": {
                 "Node name for S&R": "KSampler"
               },
-              "widgets_values": [
-                42,
-                "randomize",
-                6,
-                1,
-                "euler",
-                "simple",
-                1
-              ],
+              "widgets_values": [42, "randomize", 6, 1, "euler", "simple", 1],
               "widgets_values_named": {
                 "seed": 42,
                 "control_after_generate": "randomize",
@@ -1416,14 +1162,8 @@
             {
               "id": 20,
               "type": "PrimitiveStringMultiline",
-              "pos": [
-                -200,
-                820
-              ],
-              "size": [
-                580,
-                160
-              ],
+              "pos": [-200, 820],
+              "size": [580, 160],
               "flags": {},
               "order": 1,
               "mode": 0,
@@ -1443,9 +1183,7 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    19
-                  ]
+                  "links": [19]
                 }
               ],
               "title": "Text (task_prompt)",
@@ -1462,14 +1200,8 @@
             {
               "id": 19,
               "type": "StringReplace",
-              "pos": [
-                130,
-                1040
-              ],
-              "size": [
-                400,
-                200
-              ],
+              "pos": [130, 1040],
+              "size": [400, 200],
               "flags": {
                 "collapsed": true
               },
@@ -1509,19 +1241,13 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    20
-                  ]
+                  "links": [20]
                 }
               ],
               "properties": {
                 "Node name for S&R": "StringReplace"
               },
-              "widgets_values": [
-                "",
-                "{input text}",
-                ""
-              ],
+              "widgets_values": ["", "{input text}", ""],
               "widgets_values_named": {
                 "string": "",
                 "find": "{input text}",
@@ -1531,14 +1257,8 @@
             {
               "id": 22,
               "type": "ComfySwitchNode",
-              "pos": [
-                580,
-                970
-              ],
-              "size": [
-                270,
-                80
-              ],
+              "pos": [580, 970],
+              "size": [270, 80],
               "flags": {},
               "order": 13,
               "mode": 0,
@@ -1572,17 +1292,13 @@
                   "localized_name": "输出",
                   "name": "output",
                   "type": "STRING",
-                  "links": [
-                    27
-                  ]
+                  "links": [27]
                 }
               ],
               "properties": {
                 "Node name for S&R": "ComfySwitchNode"
               },
-              "widgets_values": [
-                false
-              ],
+              "widgets_values": [false],
               "widgets_values_named": {
                 "switch": false
               },
@@ -1592,14 +1308,8 @@
             {
               "id": 8,
               "type": "VAEDecode",
-              "pos": [
-                1520,
-                -250
-              ],
-              "size": [
-                210,
-                50
-              ],
+              "pos": [1520, -250],
+              "size": [210, 50],
               "flags": {},
               "order": 8,
               "mode": 0,
@@ -1622,9 +1332,7 @@
                   "localized_name": "图像",
                   "name": "IMAGE",
                   "type": "IMAGE",
-                  "links": [
-                    11
-                  ]
+                  "links": [11]
                 }
               ],
               "properties": {
@@ -1634,14 +1342,8 @@
             {
               "id": 24,
               "type": "PrimitiveStringMultiline",
-              "pos": [
-                -720,
-                410
-              ],
-              "size": [
-                460,
-                580
-              ],
+              "pos": [-720, 410],
+              "size": [460, 580],
               "flags": {},
               "order": 14,
               "mode": 0,
@@ -1661,19 +1363,14 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    32,
-                    33
-                  ]
+                  "links": [32, 33]
                 }
               ],
               "title": "Text (user_prompt)",
               "properties": {
                 "Node name for S&R": "PrimitiveStringMultiline"
               },
-              "widgets_values": [
-                ""
-              ],
+              "widgets_values": [""],
               "widgets_values_named": {
                 "value": ""
               },
@@ -1683,14 +1380,8 @@
             {
               "id": 26,
               "type": "JsonExtractString",
-              "pos": [
-                610,
-                910
-              ],
-              "size": [
-                410,
-                200
-              ],
+              "pos": [610, 910],
+              "size": [410, 200],
               "flags": {
                 "collapsed": true
               },
@@ -1721,18 +1412,13 @@
                   "localized_name": "字符串",
                   "name": "STRING",
                   "type": "STRING",
-                  "links": [
-                    48
-                  ]
+                  "links": [48]
                 }
               ],
               "properties": {
                 "Node name for S&R": "JsonExtractString"
               },
-              "widgets_values": [
-                "",
-                "expanded_caption"
-              ],
+              "widgets_values": ["", "expanded_caption"],
               "widgets_values_named": {
                 "json_string": "",
                 "key": "expanded_caption"
@@ -1743,60 +1429,35 @@
             {
               "id": 1,
               "title": "Group",
-              "bounding": [
-                -210,
-                -340,
-                650,
-                620
-              ],
+              "bounding": [-210, -340, 650, 620],
               "color": "#3f789e",
               "flags": {}
             },
             {
               "id": 2,
               "title": "Group",
-              "bounding": [
-                470,
-                -340,
-                580,
-                620
-              ],
+              "bounding": [470, -340, 580, 620],
               "color": "#3f789e",
               "flags": {}
             },
             {
               "id": 3,
               "title": "Sampling",
-              "bounding": [
-                1080,
-                -340,
-                410,
-                620
-              ],
+              "bounding": [1080, -340, 410, 620],
               "color": "#3f789e",
               "flags": {}
             },
             {
               "id": 4,
               "title": "Prompt Enhancer",
-              "bounding": [
-                -210,
-                310,
-                1700,
-                790
-              ],
+              "bounding": [-210, 310, 1700, 790],
               "color": "#444",
               "flags": {}
             },
             {
               "id": 5,
               "title": "User Prompt",
-              "bounding": [
-                -750,
-                310,
-                510,
-                790
-              ],
+              "bounding": [-750, 310, 510, 790],
               "color": "#3f789e",
               "flags": {}
             }
@@ -2059,42 +1720,19 @@
     "extra": {
       "ds": {
         "scale": 0.7320500000000006,
-        "offset": [
-          -74.4777370382634,
-          -42.05167500085505
-        ]
+        "offset": [-74.4777370382634, -42.05167500085505]
       },
       "frontendVersion": "1.58.5",
       "linearData": {
         "inputs": [
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:aspect_ratio",
-            "aspect_ratio"
-          ],
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:multiple",
-            "multiple"
-          ],
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:megapixels",
-            "megapixels"
-          ],
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:replace",
-            "replace"
-          ],
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:seed",
-            "seed"
-          ],
-          [
-            "6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:switch",
-            "switch"
-          ]
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:aspect_ratio", "aspect_ratio"],
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:multiple", "multiple"],
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:14:megapixels", "megapixels"],
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:replace", "replace"],
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:seed", "seed"],
+          ["6e5d96b7-1687-4e3d-8559-6c3e5468c193:23:switch", "switch"]
         ],
-        "outputs": [
-          "9"
-        ]
+        "outputs": ["9"]
       }
     },
     "version": 0.4
@@ -2166,90 +1804,27 @@
     }
   },
   "positions": {
-    "9": [
-      1150,
-      380
-    ],
-    "14": [
-      370,
-      670
-    ],
-    "23": [
-      690,
-      380
-    ],
-    "27": [
-      350,
-      930
-    ],
-    "28": [
-      -190,
-      390
-    ],
-    "23:1": [
-      -180,
-      -250
-    ],
-    "23:2": [
-      -180,
-      -80
-    ],
-    "23:3": [
-      -180,
-      110
-    ],
-    "23:5": [
-      540,
-      -260
-    ],
-    "23:6": [
-      610,
-      210
-    ],
-    "23:15": [
-      460,
-      380
-    ],
-    "23:16": [
-      -200,
-      380
-    ],
-    "23:17": [
-      -200,
-      580
-    ],
-    "23:18": [
-      990,
-      380
-    ],
-    "23:7": [
-      1120,
-      -260
-    ],
-    "23:20": [
-      -200,
-      820
-    ],
-    "23:19": [
-      130,
-      1040
-    ],
-    "23:22": [
-      580,
-      970
-    ],
-    "23:8": [
-      1520,
-      -250
-    ],
-    "23:24": [
-      -720,
-      410
-    ],
-    "23:26": [
-      610,
-      910
-    ]
+    "9": [1150, 380],
+    "14": [370, 670],
+    "23": [690, 380],
+    "27": [350, 930],
+    "28": [-190, 390],
+    "23:1": [-180, -250],
+    "23:2": [-180, -80],
+    "23:3": [-180, 110],
+    "23:5": [540, -260],
+    "23:6": [610, 210],
+    "23:15": [460, 380],
+    "23:16": [-200, 380],
+    "23:17": [-200, 580],
+    "23:18": [990, 380],
+    "23:7": [1120, -260],
+    "23:20": [-200, 820],
+    "23:19": [130, 1040],
+    "23:22": [580, 970],
+    "23:8": [1520, -250],
+    "23:24": [-720, 410],
+    "23:26": [610, 910]
   },
   "timeoutMs": 900000
 }

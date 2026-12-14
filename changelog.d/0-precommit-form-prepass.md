@@ -1,13 +1,13 @@
 ## Changed
 
 - **pre-commit 多了一档 D0「形态前置档」：判「这次提交自身形态」的 14 条改在其余四组启动
-   之前串行跑完**（规范 §13.5.8.2.1）。立案现场是**本机账**
-   （`.git/comfy-precommit-timing.jsonl`，最近 17 次提交、6 次红）：D 组带 `set -e`，一次红的
-   记录里「记到哪一条」就是拦下你的那一条。那六次读出来是 `freshness-gate.mjs` ×3、
-   `render-doc-placeholders.cjs --check` ×2（这一条已随 ISSUE #1975 挪到平台侧，本地不再付）、
-   `check-changelog-fragments.cjs` ×1 —— 全都不是代码内容的错，却都要付满一堵 C 组的墙才知道：
-   **最早的一次 D 跑到 14.2s 就判红，整条钩子照旧付满 C 的 156.6s 才退出**
-   （exit 1、D=14.2s、C=156.6s、总 157.6s），另几次在 87–233s 之后才轮到那一条，总付 182–3630s。
+  之前串行跑完**（规范 §13.5.8.2.1）。立案现场是**本机账**
+  （`.git/comfy-precommit-timing.jsonl`，最近 17 次提交、6 次红）：D 组带 `set -e`，一次红的
+  记录里「记到哪一条」就是拦下你的那一条。那六次读出来是 `freshness-gate.mjs` ×3、
+  `render-doc-placeholders.cjs --check` ×2（这一条已随 ISSUE #1975 挪到平台侧，本地不再付）、
+  `check-changelog-fragments.cjs` ×1 —— 全都不是代码内容的错，却都要付满一堵 C 组的墙才知道：
+  **最早的一次 D 跑到 14.2s 就判红，整条钩子照旧付满 C 的 156.6s 才退出**
+  （exit 1、D=14.2s、C=156.6s、总 157.6s），另几次在 87–233s 之后才轮到那一条，总付 182–3630s。
   为什么不在原来的形状里修：**四组是「并行且全部等完」的**（收尾 `for id in A B C D; do wait`），
   墙钟 = max(各组) = C 组，所以在 D 组内部把便宜的挪到前面**不会让任何一次提交变快**；同理
   「把 D 组改并发」也**不做** —— 账里绿的那几次 C 组中位 207s / 地板 141s，D 组中位 115s，
@@ -44,12 +44,12 @@
   `sh -c` 块（D0 与 D），各写一份的漂移形态与那份文件头里「两份时钟必然漂成两个刻度」同款。
   反向也钉住：钩子里不许再长出第二份 `run()` 定义。
 - **新增钩子编排的共享解析件 `tests/helpers/hook-groups.ts`**（`runSteps` / `groupShBody` /
-   `stepsInGroup` / `withoutCommentLines`）：三处判据问的是同一件事 —— 「某条判据在不在门禁链
-   里、在哪个组、命令逐字是什么」（`doc-check-hook-wiring`、`precommit-timing`、
-   `hook-affected-launch`），各写一份解析就会漂成「同一份钩子在三条判据里长成三个形状」
-   （§12.12 / §12.18）。它顺带把两条口径钉在代码里：**只认步骤行**（`toContain` 会被注释命中
-   —— 把那行注掉判据照样绿），以及「块正文里不许出现单引号」—— 那条是**被解析器判出来**的，
-   不是靠人记住。
+  `stepsInGroup` / `withoutCommentLines`）：三处判据问的是同一件事 —— 「某条判据在不在门禁链
+  里、在哪个组、命令逐字是什么」（`doc-check-hook-wiring`、`precommit-timing`、
+  `hook-affected-launch`），各写一份解析就会漂成「同一份钩子在三条判据里长成三个形状」
+  （§12.12 / §12.18）。它顺带把两条口径钉在代码里：**只认步骤行**（`toContain` 会被注释命中
+  —— 把那行注掉判据照样绿），以及「块正文里不许出现单引号」—— 那条是**被解析器判出来**的，
+  不是靠人记住。
 
 ## 验证
 

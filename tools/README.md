@@ -55,73 +55,73 @@
 
 ## 目录内容
 
-| 文件 | 目录 | 类别 | 用途 |
-|------|------|------|------|
-| `start/start-web.ps1` | start/ | 启动 | 控制台模式启动 Web 开发（调用 `scripts/dev-launcher.ps1`，日志可见） |
-| `start/start-tauri.ps1` | start/ | 启动 | 双击即启动桌面壳 `src-tauri/target/release/app.exe`（**唯一入口**，编排由壳自己承担） |
-| `start/start-tauri-dev.ps1` | start/ | 启动 | 隐藏窗口启动 Tauri 桌面壳（dev / tauri dev 模式，Rust 热重载） |
-| `start/start-desktop.ps1` | start/ | 启动 | 桌面版一键自检 + 启动（给拿到「即开即用桌面包」的普通用户） |
-| `start/run-local.ps1` | start/ | 初始化 | 非开发人员一键初始化：自检 node/pnpm、生成 `.env`、补齐依赖 |
-| `start/verify-quality.ps1` | start/ | 质量门禁 | 双击即跑 typecheck / lint / vitest（跨平台等价：`pnpm check:all`，见规范 11.12） |
-| `start/run-tests.ps1` | start/ | 质量门禁 | 只跑 vitest（可指定文件 / `-Full` 复现基线失败 / 透传 vitest 参数），补 verify-quality「三项串联」之外的日常红绿循环（跨平台等价：`pnpm test:file` / `pnpm test:full`，见规范 11.12） |
-| `start/sync-lint.ps1` | start/ | 质量检查 | 同步依赖 + `pnpm lint`（install && lint，拉取更新/改完代码后日常自检用，见规范 §8） |
-| `start/tune-dev-drive.ps1` | start/ | 开发环境 | 探测开发盘（ReFS / Dev Drive）红利并给动作矩阵（逻辑在 `scripts/dev-drive/dev-drive-tune.mjs`，= `pnpm dev:drive`；指南 `docs/guides/dev-drive-refs.md`） |
-| `start/register-comfyapp-protocol.ps1` | start/ | 一次性配置 | 注册 `comfyapp://` 协议（HKCU，免管理员） |
-| `start/Create-AppShortcut.ps1` | start/ | 一次性配置 | 在仓库根生成 `Comfy APP.lnk` 启动快捷方式（由 `build-tauri-release.ps1` / `build-all.ps1` 构建成功后自动调用；手动 `cargo build --release --features custom-protocol` 之后想单独补生成时也可直接双击） |
-| `start/fetch-daily-shell.ps1` | start/ | 获取成品 | 从 CNB 站内每日成品（nightly Release）下载 `ComfyAPP-shell.exe` → `src-tauri/target/release/app.exe`，并展示同发的构建信息（构建时间 / commit / run / sha256 对账，#4056），项目根缺少 `Comfy APP.lnk` 时补齐快捷方式（跨平台等价：`pnpm fetch:daily-shell`） |
-| `start/agent-index.ps1` | start/ | 开发环境 | 建立/体检 codegraph 与 zvec-grep 本地代码索引（逻辑 `scripts/platform/agent-index.mjs`，= `pnpm agent:index --init`；双击无参默认 `--init`，ISSUE #4585） |
-| `start/view-timing.ps1` | start/ | 耗时账 | 看钩子 / 复算耗时账的人读汇总：pre-commit D0 逐次逐步 + push 前合并前复算逐格中位数（逻辑 `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`，= `pnpm timing:view`；`-Target precommit\|premerge` 选一份，`--last N` / `--json` 原样透传，ISSUE #4766） |
-| `start/doctor.ps1` | start/ | 开发环境 | 开发期环境健康的汇总读数：十项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`），缺的那一项附可执行下一步（逻辑 `scripts/doctor/doctor.mjs`，= `pnpm doctor:env [--fix] [--json]`；`-Fix` 只做三件幂等的事，一次也不跑 `pnpm install`，ISSUE #5448） |
-| `start/toolbox.ps1` | start/ | 独立工具台 | 双击启动独立工具台并**自动用系统默认浏览器打开**（转交 `pnpm toolbox`；服务端加 `--open`，仍只绑 `127.0.0.1`、运行请求只收工具 id；指南 `docs/guide-toolbox.md`，ISSUE #6293） |
-| `build/build-tauri-release.ps1` | build/ | 壳 | 构建 `src-tauri/target/release/app.exe`（唯一入口；prebuilt / tauri dev 都用它） |
-| `build/build-standalone.ps1` | build/ | 壳（standalone 用） | 完整生产构建独立壳：`pnpm tauri build --no-bundle`，产出不连 dev server 的可分发壳 |
-| `build/build-all.ps1` | build/ | 一键编排 | `pnpm tauri build`（app.exe + nsis/msi 安装包）→ 在仓库根生成 `Comfy APP.lnk` 双击入口 → 发布到项目内 `dist\desktop` 留 2 份（规范 §7.7） |
-| `build/rebuild-static.ps1` | build/ | 资源 | 清理并重建 `src-tauri/static`（standalone / 嵌入资源来源） |
-| `build/package-portable.ps1` | build/ | 免安装版 | 组装解压即用的 portable zip（逻辑 `scripts/build/package-desktop-portable.mjs`，跨平台 `pnpm package:portable`，规范 §7.7 / ISSUE #3345） |
-| `build/clean-target.ps1` | build/ | 清理 | 清理 Rust 构建产物 `src-tauri/target` 腾磁盘：默认只清 `incremental/`，`-Release` / `-All`（= `cargo clean`）加大档位，`-DryRun` 只列清单（逻辑 `scripts/clean-target.ps1`，跨平台 `pnpm target:prune`，规范 §5 排障 / ISSUE #4489 / #4988） |
-| `docs/generate-docs.ps1` | docs/ | 文档 | 一键生成原文文档：`pnpm doc:check` 校验一致性 + `pnpm doc:render` 生成本机 `docs/generated/`（**不入库**，#3586；跨平台等价：`pnpm doc:gen`；逻辑在 `scripts/docs/generate-docs.ps1` / `scripts/docs/generate-docs.mjs`） |
-| `docs/generate-api-docs.ps1` | docs/ | 文档 | 一键重生成 API 文档 `docs/api/**`（跨平台等价：`pnpm run docs`；逻辑在 `scripts/docs/generate-api-docs.mjs`，跑 + 验 + 重试在 `scripts/docs/typedoc-run.mjs`） |
-| `shadcn-registry/start-shadcn-registry.ps1` | shadcn-registry/ | 团队 shadcn Registry | 启动本地 shadcn Registry HTTP 服务（`D:/dev/Comfy-APP-T3/registry`，供 `shadcn add @comfy-app-t3/*`） |
-| `README.md` | (根) | 文档 | 本文件 |
-| `toolbox/server.ts` | toolbox/ | 独立工具台 | `pnpm toolbox` 起的本地页面（独立进程，不进主应用）：按分组列出上述入口与精选 `pnpm` 脚本、显示文件头注释、点选运行并实时看输出；只绑 `127.0.0.1`、运行请求只收工具 id（指南 `docs/guide-toolbox.md`） |
-| `database-studio/start-database-studio.ps1` | database-studio/ | 数据库 | 启动 Drizzle Studio（逻辑在 `database-studio/start-database-studio.logic.ps1`） |
-| `scripts/` | scripts/ | 逻辑脚本 | `build/*.ps1` 入口对应的 PowerShell 实现：环境检查 / 打包 / 日志都在这里 |
-| `scripts/Log-Common.ps1` | scripts/ | 公共库 | 构建脚本的统一日志输出（`Log` / `Invoke-Logged` / `Open-Log`，落 `log/tools/*.log`） |
-| `scripts/Build-Guard.ps1` | scripts/ | 公共库 | 构建前置守卫：编译前检测 `target\{release,debug}\app.exe` 是否仍在运行（被占用的壳会让 cargo 覆盖产物时报 `os error 5`，且要等整轮编译走完才失败）。**陈旧壳**（exe 路径指不到本仓库）与双击构建下的占用一律自动 `taskkill /T /F` 回收后继续；只有「用户可能正开着应用」才中止。另含「目录删不掉时到底是谁占着」的通用出口（`Get-ProductDirHolder` / `Write-ProductDirLockHint`） |
-| `../scripts/entry-common.ps1` | (根 scripts) | 公共库 | 入口通用能力：定位项目根 / 解析 pwsh 宿主 / 透传退出码 / 双击场景暂停 |
-| `../scripts/devtools/enable-ps1-double-click.ps1` | (根 scripts) | 一次性配置 | 关联「双击 .ps1 = 运行」（用户级 HKCU，免管理员） |
+| 文件                                              | 目录             | 类别                 | 用途                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------- | ---------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start/start-web.ps1`                             | start/           | 启动                 | 控制台模式启动 Web 开发（调用 `scripts/dev-launcher.ps1`，日志可见）                                                                                                                                                                                                                                                                                                              |
+| `start/start-tauri.ps1`                           | start/           | 启动                 | 双击即启动桌面壳 `src-tauri/target/release/app.exe`（**唯一入口**，编排由壳自己承担）                                                                                                                                                                                                                                                                                             |
+| `start/start-tauri-dev.ps1`                       | start/           | 启动                 | 隐藏窗口启动 Tauri 桌面壳（dev / tauri dev 模式，Rust 热重载）                                                                                                                                                                                                                                                                                                                    |
+| `start/start-desktop.ps1`                         | start/           | 启动                 | 桌面版一键自检 + 启动（给拿到「即开即用桌面包」的普通用户）                                                                                                                                                                                                                                                                                                                       |
+| `start/run-local.ps1`                             | start/           | 初始化               | 非开发人员一键初始化：自检 node/pnpm、生成 `.env`、补齐依赖                                                                                                                                                                                                                                                                                                                       |
+| `start/verify-quality.ps1`                        | start/           | 质量门禁             | 双击即跑 typecheck / lint / vitest（跨平台等价：`pnpm check:all`，见规范 11.12）                                                                                                                                                                                                                                                                                                  |
+| `start/run-tests.ps1`                             | start/           | 质量门禁             | 只跑 vitest（可指定文件 / `-Full` 复现基线失败 / 透传 vitest 参数），补 verify-quality「三项串联」之外的日常红绿循环（跨平台等价：`pnpm test:file` / `pnpm test:full`，见规范 11.12）                                                                                                                                                                                             |
+| `start/sync-lint.ps1`                             | start/           | 质量检查             | 同步依赖 + `pnpm lint`（install && lint，拉取更新/改完代码后日常自检用，见规范 §8）                                                                                                                                                                                                                                                                                               |
+| `start/tune-dev-drive.ps1`                        | start/           | 开发环境             | 探测开发盘（ReFS / Dev Drive）红利并给动作矩阵（逻辑在 `scripts/dev-drive/dev-drive-tune.mjs`，= `pnpm dev:drive`；指南 `docs/guides/dev-drive-refs.md`）                                                                                                                                                                                                                         |
+| `start/register-comfyapp-protocol.ps1`            | start/           | 一次性配置           | 注册 `comfyapp://` 协议（HKCU，免管理员）                                                                                                                                                                                                                                                                                                                                         |
+| `start/Create-AppShortcut.ps1`                    | start/           | 一次性配置           | 在仓库根生成 `Comfy APP.lnk` 启动快捷方式（由 `build-tauri-release.ps1` / `build-all.ps1` 构建成功后自动调用；手动 `cargo build --release --features custom-protocol` 之后想单独补生成时也可直接双击）                                                                                                                                                                            |
+| `start/fetch-daily-shell.ps1`                     | start/           | 获取成品             | 从 CNB 站内每日成品（nightly Release）下载 `ComfyAPP-shell.exe` → `src-tauri/target/release/app.exe`，并展示同发的构建信息（构建时间 / commit / run / sha256 对账，#4056），项目根缺少 `Comfy APP.lnk` 时补齐快捷方式（跨平台等价：`pnpm fetch:daily-shell`）                                                                                                                     |
+| `start/agent-index.ps1`                           | start/           | 开发环境             | 建立/体检 codegraph 与 zvec-grep 本地代码索引（逻辑 `scripts/platform/agent-index.mjs`，= `pnpm agent:index --init`；双击无参默认 `--init`，ISSUE #4585）                                                                                                                                                                                                                         |
+| `start/view-timing.ps1`                           | start/           | 耗时账               | 看钩子 / 复算耗时账的人读汇总：pre-commit D0 逐次逐步 + push 前合并前复算逐格中位数（逻辑 `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`，= `pnpm timing:view`；`-Target precommit\|premerge` 选一份，`--last N` / `--json` 原样透传，ISSUE #4766）                                                                                                   |
+| `start/doctor.ps1`                                | start/           | 开发环境             | 开发期环境健康的汇总读数：十项三态（工具链 / 依赖与原生件 / `.env` / 库与迁移账本 / hooks / 检索 MCP / python-venv / `.mcp.json`），缺的那一项附可执行下一步（逻辑 `scripts/doctor/doctor.mjs`，= `pnpm doctor:env [--fix] [--json]`；`-Fix` 只做三件幂等的事，一次也不跑 `pnpm install`，ISSUE #5448）                                                                           |
+| `start/toolbox.ps1`                               | start/           | 独立工具台           | 双击启动独立工具台并**自动用系统默认浏览器打开**（转交 `pnpm toolbox`；服务端加 `--open`，仍只绑 `127.0.0.1`、运行请求只收工具 id；指南 `docs/guide-toolbox.md`，ISSUE #6293）                                                                                                                                                                                                    |
+| `build/build-tauri-release.ps1`                   | build/           | 壳                   | 构建 `src-tauri/target/release/app.exe`（唯一入口；prebuilt / tauri dev 都用它）                                                                                                                                                                                                                                                                                                  |
+| `build/build-standalone.ps1`                      | build/           | 壳（standalone 用）  | 完整生产构建独立壳：`pnpm tauri build --no-bundle`，产出不连 dev server 的可分发壳                                                                                                                                                                                                                                                                                                |
+| `build/build-all.ps1`                             | build/           | 一键编排             | `pnpm tauri build`（app.exe + nsis/msi 安装包）→ 在仓库根生成 `Comfy APP.lnk` 双击入口 → 发布到项目内 `dist\desktop` 留 2 份（规范 §7.7）                                                                                                                                                                                                                                         |
+| `build/rebuild-static.ps1`                        | build/           | 资源                 | 清理并重建 `src-tauri/static`（standalone / 嵌入资源来源）                                                                                                                                                                                                                                                                                                                        |
+| `build/package-portable.ps1`                      | build/           | 免安装版             | 组装解压即用的 portable zip（逻辑 `scripts/build/package-desktop-portable.mjs`，跨平台 `pnpm package:portable`，规范 §7.7 / ISSUE #3345）                                                                                                                                                                                                                                         |
+| `build/clean-target.ps1`                          | build/           | 清理                 | 清理 Rust 构建产物 `src-tauri/target` 腾磁盘：默认只清 `incremental/`，`-Release` / `-All`（= `cargo clean`）加大档位，`-DryRun` 只列清单（逻辑 `scripts/clean-target.ps1`，跨平台 `pnpm target:prune`，规范 §5 排障 / ISSUE #4489 / #4988）                                                                                                                                      |
+| `docs/generate-docs.ps1`                          | docs/            | 文档                 | 一键生成原文文档：`pnpm doc:check` 校验一致性 + `pnpm doc:render` 生成本机 `docs/generated/`（**不入库**，#3586；跨平台等价：`pnpm doc:gen`；逻辑在 `scripts/docs/generate-docs.ps1` / `scripts/docs/generate-docs.mjs`）                                                                                                                                                         |
+| `docs/generate-api-docs.ps1`                      | docs/            | 文档                 | 一键重生成 API 文档 `docs/api/**`（跨平台等价：`pnpm run docs`；逻辑在 `scripts/docs/generate-api-docs.mjs`，跑 + 验 + 重试在 `scripts/docs/typedoc-run.mjs`）                                                                                                                                                                                                                    |
+| `shadcn-registry/start-shadcn-registry.ps1`       | shadcn-registry/ | 团队 shadcn Registry | 启动本地 shadcn Registry HTTP 服务（`D:/dev/Comfy-APP-T3/registry`，供 `shadcn add @comfy-app-t3/*`）                                                                                                                                                                                                                                                                             |
+| `README.md`                                       | (根)             | 文档                 | 本文件                                                                                                                                                                                                                                                                                                                                                                            |
+| `toolbox/server.ts`                               | toolbox/         | 独立工具台           | `pnpm toolbox` 起的本地页面（独立进程，不进主应用）：按分组列出上述入口与精选 `pnpm` 脚本、显示文件头注释、点选运行并实时看输出；只绑 `127.0.0.1`、运行请求只收工具 id（指南 `docs/guide-toolbox.md`）                                                                                                                                                                            |
+| `database-studio/start-database-studio.ps1`       | database-studio/ | 数据库               | 启动 Drizzle Studio（逻辑在 `database-studio/start-database-studio.logic.ps1`）                                                                                                                                                                                                                                                                                                   |
+| `scripts/`                                        | scripts/         | 逻辑脚本             | `build/*.ps1` 入口对应的 PowerShell 实现：环境检查 / 打包 / 日志都在这里                                                                                                                                                                                                                                                                                                          |
+| `scripts/Log-Common.ps1`                          | scripts/         | 公共库               | 构建脚本的统一日志输出（`Log` / `Invoke-Logged` / `Open-Log`，落 `log/tools/*.log`）                                                                                                                                                                                                                                                                                              |
+| `scripts/Build-Guard.ps1`                         | scripts/         | 公共库               | 构建前置守卫：编译前检测 `target\{release,debug}\app.exe` 是否仍在运行（被占用的壳会让 cargo 覆盖产物时报 `os error 5`，且要等整轮编译走完才失败）。**陈旧壳**（exe 路径指不到本仓库）与双击构建下的占用一律自动 `taskkill /T /F` 回收后继续；只有「用户可能正开着应用」才中止。另含「目录删不掉时到底是谁占着」的通用出口（`Get-ProductDirHolder` / `Write-ProductDirLockHint`） |
+| `../scripts/entry-common.ps1`                     | (根 scripts)     | 公共库               | 入口通用能力：定位项目根 / 解析 pwsh 宿主 / 透传退出码 / 双击场景暂停                                                                                                                                                                                                                                                                                                             |
+| `../scripts/devtools/enable-ps1-double-click.ps1` | (根 scripts)     | 一次性配置           | 关联「双击 .ps1 = 运行」（用户级 HKCU，免管理员）                                                                                                                                                                                                                                                                                                                                 |
 
 ## 入口 / 逻辑对照
 
 双击入口与逻辑脚本**同名不同层**，改动时别改错文件：
 
-| 入口（双击用，含中文提示与收尾） | 逻辑（做实事，写 `log/tools/*.log`） |
-|---|---|
-| `build/build-all.ps1` | `scripts/build-all.ps1` |
-| `build/build-standalone.ps1` | `scripts/build-standalone.ps1` |
-| `build/build-tauri-release.ps1` | `scripts/build-tauri-release.ps1` |
-| `build/rebuild-static.ps1` | `scripts/rebuild-static.ps1` |
-| `build/package-portable.ps1` | `scripts/package-portable.ps1`（薄转交 → `pnpm package:portable`） |
-| `build/clean-target.ps1` | `scripts/clean-target.ps1`（薄转交 → `pnpm target:prune`） |
-| `shadcn-registry/start-shadcn-registry.ps1` | `scripts/start-shadcn-registry.ps1` |
-| `database-studio/start-database-studio.ps1` | `database-studio/start-database-studio.logic.ps1`（本类无 `scripts/` 分层，后缀区分） |
-| `start/start-web.ps1` | `scripts/dev-launcher.ps1` |
-| `start/start-tauri.ps1` | 直接启动 `src-tauri\target\release\app.exe`（编排由壳自己承担，见 `src-tauri/src/shell_launch.rs`） |
-| `start/start-tauri-dev.ps1` | `scripts/dev-launcher.ps1 -Tauri` |
-| `start/run-local.ps1` | `scripts/devtools/prepare-local-run.ps1` |
-| `start/verify-quality.ps1` | `scripts/gates/quality-gate.ps1` |
-| `start/run-tests.ps1` | `scripts/affected-tests/run-tests.ps1` |
-| `start/sync-lint.ps1` | `scripts/devtools/sync-lint.ps1` |
-| `start/tune-dev-drive.ps1` | `scripts/dev-drive/dev-drive-tune.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明） |
-| `docs/generate-docs.ps1` | `scripts/docs/generate-docs.ps1` |
-| `docs/generate-api-docs.ps1` | `scripts/docs/generate-api-docs.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明） |
-| `start/register-comfyapp-protocol.ps1` | `scripts/devtools/install-comfyapp-helper.ps1` |
-| `start/fetch-daily-shell.ps1` | `scripts/devtools/fetch-daily-shell.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
-| `start/agent-index.ps1` | `scripts/platform/agent-index.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
-| `start/view-timing.ps1` | `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
-| `start/doctor.ps1` | `scripts/doctor/doctor.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
-| `start/toolbox.ps1` | `tools/toolbox/server.ts`（经 `pnpm toolbox` 转交；入口只做定位 → 转交 → 收尾，服务端逻辑不进 `.ps1`） |
-| `start/start-desktop.ps1` | —（自检逻辑内联在入口里，不另起逻辑脚本） |
+| 入口（双击用，含中文提示与收尾）            | 逻辑（做实事，写 `log/tools/*.log`）                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build/build-all.ps1`                       | `scripts/build-all.ps1`                                                                                                                    |
+| `build/build-standalone.ps1`                | `scripts/build-standalone.ps1`                                                                                                             |
+| `build/build-tauri-release.ps1`             | `scripts/build-tauri-release.ps1`                                                                                                          |
+| `build/rebuild-static.ps1`                  | `scripts/rebuild-static.ps1`                                                                                                               |
+| `build/package-portable.ps1`                | `scripts/package-portable.ps1`（薄转交 → `pnpm package:portable`）                                                                         |
+| `build/clean-target.ps1`                    | `scripts/clean-target.ps1`（薄转交 → `pnpm target:prune`）                                                                                 |
+| `shadcn-registry/start-shadcn-registry.ps1` | `scripts/start-shadcn-registry.ps1`                                                                                                        |
+| `database-studio/start-database-studio.ps1` | `database-studio/start-database-studio.logic.ps1`（本类无 `scripts/` 分层，后缀区分）                                                      |
+| `start/start-web.ps1`                       | `scripts/dev-launcher.ps1`                                                                                                                 |
+| `start/start-tauri.ps1`                     | 直接启动 `src-tauri\target\release\app.exe`（编排由壳自己承担，见 `src-tauri/src/shell_launch.rs`）                                        |
+| `start/start-tauri-dev.ps1`                 | `scripts/dev-launcher.ps1 -Tauri`                                                                                                          |
+| `start/run-local.ps1`                       | `scripts/devtools/prepare-local-run.ps1`                                                                                                   |
+| `start/verify-quality.ps1`                  | `scripts/gates/quality-gate.ps1`                                                                                                           |
+| `start/run-tests.ps1`                       | `scripts/affected-tests/run-tests.ps1`                                                                                                     |
+| `start/sync-lint.ps1`                       | `scripts/devtools/sync-lint.ps1`                                                                                                           |
+| `start/tune-dev-drive.ps1`                  | `scripts/dev-drive/dev-drive-tune.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明）        |
+| `docs/generate-docs.ps1`                    | `scripts/docs/generate-docs.ps1`                                                                                                           |
+| `docs/generate-api-docs.ps1`                | `scripts/docs/generate-api-docs.mjs`（跨平台逻辑，入口直调 node —— 这类没有 `.ps1` 逻辑层，见 `scripts/entry-common.ps1` 的说明）          |
+| `start/register-comfyapp-protocol.ps1`      | `scripts/devtools/install-comfyapp-helper.ps1`                                                                                             |
+| `start/fetch-daily-shell.ps1`               | `scripts/devtools/fetch-daily-shell.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                   |
+| `start/agent-index.ps1`                     | `scripts/platform/agent-index.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                         |
+| `start/view-timing.ps1`                     | `scripts/gates/precommit-timing.mjs` + `scripts/gates/premerge-timing.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层） |
+| `start/doctor.ps1`                          | `scripts/doctor/doctor.mjs`（跨平台逻辑，入口直调 node —— 无 `tools/scripts/*.ps1` 逻辑层）                                                |
+| `start/toolbox.ps1`                         | `tools/toolbox/server.ts`（经 `pnpm toolbox` 转交；入口只做定位 → 转交 → 收尾，服务端逻辑不进 `.ps1`）                                     |
+| `start/start-desktop.ps1`                   | —（自检逻辑内联在入口里，不另起逻辑脚本）                                                                                                  |
 
 > **启动类入口原先平铺在仓库根**（`start-web.ps1` / `run-local.ps1` …），2026-09-04
 > 归入 `start/`（ISSUE #29）：根目录只留工程配置，入口按用途与 `build/` / `shadcn-registry/` /
@@ -198,11 +198,11 @@ Tauri 窗口出现后退出也不会中断安装。
 
 排查产物：
 
-| 路径 | 内容 |
-|------|------|
-| `log/tools/comfy-cli-setup.log` | 安装/升级过程日志 |
-| `run/comfy-cli-setup.json` | 安装状态 `{ phase, message, done, error, updated_at }` |
-| `run/comfy-cli-upgrade-check.json` | 升级检查节流 `{ last_check_at, installed, latest }` |
+| 路径                               | 内容                                                   |
+| ---------------------------------- | ------------------------------------------------------ |
+| `log/tools/comfy-cli-setup.log`    | 安装/升级过程日志                                      |
+| `run/comfy-cli-setup.json`         | 安装状态 `{ phase, message, done, error, updated_at }` |
+| `run/comfy-cli-upgrade-check.json` | 升级检查节流 `{ last_check_at, installed, latest }`    |
 
 手动触发一次（不必等启动，加 `-Force` 跳过 24h 节流立即检查）：
 
@@ -217,15 +217,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\devtools\setup-comfy
 两者最终都会拉起「Next.js dev server + 桌面壳」，但走的模式不同
 （**没有第三个入口**：Python 启动器 exe 已删除，双击壳本身就是完整形态）：
 
-| 维度 | `tools/start/start-tauri.ps1`（直启壳） | `tools/start/start-tauri-dev.ps1`（Tauri dev） |
-|------|-----------------------------------------|------------------------------------------------|
-| 实际执行 | `Start-Process src-tauri\target\release\app.exe` | `dev-launcher.ps1 -Tauri` → `pnpm tauri dev` |
-| 启动壳方式 | 运行**已编译**的 `target/release/app.exe` | `tauri dev` 现编译 Rust 壳（debug） |
-| 窗口出现速度 | **秒出**（壳已编译好） | 慢，要等 Rust 编译（首次数分钟） |
-| Rust 改动热重载 | ❌ 无（用预编译壳） | ✅ 改 Rust 自动重编译 |
-| 前端 HMR | ✅ 有（next dev） | ✅ 有 |
-| 启动页 / 单实例 / dev server 编排 | ✅ 由壳自己负责（`shell_launch.rs`） | ❌ 无（dev server 由 `beforeDevCommand` 起着） |
-| 前提 | 需先 `cargo build --release --features custom-protocol` | 无需预编译，首次自动编译 Rust |
+| 维度                              | `tools/start/start-tauri.ps1`（直启壳）                 | `tools/start/start-tauri-dev.ps1`（Tauri dev） |
+| --------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
+| 实际执行                          | `Start-Process src-tauri\target\release\app.exe`        | `dev-launcher.ps1 -Tauri` → `pnpm tauri dev`   |
+| 启动壳方式                        | 运行**已编译**的 `target/release/app.exe`               | `tauri dev` 现编译 Rust 壳（debug）            |
+| 窗口出现速度                      | **秒出**（壳已编译好）                                  | 慢，要等 Rust 编译（首次数分钟）               |
+| Rust 改动热重载                   | ❌ 无（用预编译壳）                                     | ✅ 改 Rust 自动重编译                          |
+| 前端 HMR                          | ✅ 有（next dev）                                       | ✅ 有                                          |
+| 启动页 / 单实例 / dev server 编排 | ✅ 由壳自己负责（`shell_launch.rs`）                    | ❌ 无（dev server 由 `beforeDevCommand` 起着） |
+| 前提                              | 需先 `cargo build --release --features custom-protocol` | 无需预编译，首次自动编译 Rust                  |
 
 - **`tools/start/start-tauri.ps1`（直启壳）= 日常使用 / 快速预览**：等价于双击
   `src-tauri\target\release\app.exe`，窗口立刻弹出（显示内嵌 splash 加载页），壳自己
@@ -268,8 +268,8 @@ debug 壳只在开发（`pnpm tauri dev`）时用。发布前建议先构建 rel
     回收后继续构建，不用你手动关；
   - 双击构建**没人能按任意键确认**，这类非交互场景一律自动回收后继续，不留死胡同；
   - 判据是进程可执行文件的**真实路径**，别处的同名进程不算。
-  手动处理时别用任务管理器单杀壳（Next dev server 子进程会残留占端口），
-  用 `taskkill /IM app.exe /T /F`。
+    手动处理时别用任务管理器单杀壳（Next dev server 子进程会残留占端口），
+    用 `taskkill /IM app.exe /T /F`。
 
 ### 执行
 
@@ -319,7 +319,7 @@ cargo build --release --features custom-protocol
    → Node sidecar）→ cargo 编译 → bundle，产出 **nsis / msi 安装包**；
 2. `node scripts/build/publish-desktop-bundle.mjs --root dist\desktop` —— 把安装包发布到**项目内**
    `dist\desktop`（本机自己打的包不再写常驻目录，ISSUE #3546）：一份一个目录
-   + `manifest.json`，`latest.txt` 是指针文件，轮转留最近 2 份；
+   - `manifest.json`，`latest.txt` 是指针文件，轮转留最近 2 份；
 3. 产物仍是唯一入口 `src-tauri\target\release\app.exe`（安装包只是它的分发形态，
    **没有第二层启动器 exe** —— 那一步已随 ISSUE #784 移除）；
 4. 全部完成后由入口统一收尾（双击场景等待按键，终端调用直接返回退出码）。

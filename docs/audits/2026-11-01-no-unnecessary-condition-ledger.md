@@ -146,11 +146,11 @@
 
 ### scripts/platform/agent-index.mjs
 
-|  行 | 类别       | 格  | 代码 / 理由                                                                                      |
-| --: | ---------- | --- | ------------------------------------------------------------------------------------------------ |
-| 77 | ??-left | A | `const stdout = res.stdout ?? "";` —— cmd.exe / 裸 cmd 起不来时 stdout 实测 undefined；runTool 内的 res 已按实测形状声明，下面两处 ?? "" 保留 |
-| 78 | ??-left | A | `const stderr = res.stderr ?? "";` —— 同上 stderr |
-| 397 | no-overlap | D | `if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {` —— `process.argv[1]` 在 `node -e` 宿主下真的是 undefined（实测），但两边 tsc 都把它声明成 string、且 tsgolint 在本行上的读数与文件体积相关（同形小文件不报）—— 判据不可信，保留条件并落账；追规则那条走 ISSUE #2941 |
+|  行 | 类别       | 格  | 代码 / 理由                                                                                                                                                                                                                                                                                                          |
+| --: | ---------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  77 | ??-left    | A   | `const stdout = res.stdout ?? "";` —— cmd.exe / 裸 cmd 起不来时 stdout 实测 undefined；runTool 内的 res 已按实测形状声明，下面两处 ?? "" 保留                                                                                                                                                                        |
+|  78 | ??-left    | A   | `const stderr = res.stderr ?? "";` —— 同上 stderr                                                                                                                                                                                                                                                                    |
+| 397 | no-overlap | D   | `if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {` —— `process.argv[1]` 在 `node -e` 宿主下真的是 undefined（实测），但两边 tsc 都把它声明成 string、且 tsgolint 在本行上的读数与文件体积相关（同形小文件不报）—— 判据不可信，保留条件并落账；追规则那条走 ISSUE #2941 |
 
 ### scripts/app-port.mjs
 
@@ -187,36 +187,36 @@
 
 ### scripts/build-desktop.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                                           |
-| --: | ------- | --- | ------------------------------------------------------------------------------------- |
-| 378 | ??-left | A | `const sql = (exported.stdout ?? "").trim();` —— drizzle-kit 起不来时 stdout 实测 undefined；本文件按实测形状声明 exported |
-| 382 | ??-left | A | ``${(exported.stderr ?? "").slice(0, 400) \|\| "没有输出"}——桌包首启将没有建表能力`,` —— 同上 stderr（失败分支才读，ENOENT 时同样缺） |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                           |
+| --: | ------- | --- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 378 | ??-left | A   | `const sql = (exported.stdout ?? "").trim();` —— drizzle-kit 起不来时 stdout 实测 undefined；本文件按实测形状声明 exported            |
+| 382 | ??-left | A   | ``${(exported.stderr ?? "").slice(0, 400) \|\| "没有输出"}——桌包首启将没有建表能力`,` —— 同上 stderr（失败分支才读，ENOENT 时同样缺） |
 
 ### scripts/lib/changed-scope.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                                 |
-| --: | ------- | --- | --------------------------------------------------------------------------- |
-| 91 | ??-left | A | `stdout: r.status === 0 ? String(r.stdout ?? "") : String(r.stderr ?? ""),` —— git 起不来时 stdout 实测 undefined；注解按实测形状声明 r |
-| 91 | ??-left | A | `stdout: r.status === 0 ? String(r.stdout ?? "") : String(r.stderr ?? ""),` —— 同上 stderr |
-| 219 | ??-left | A | `const baseRef = String(ref ?? "").trim();` —— ref 来自 CNB_PULL_REQUEST_TARGET_SHA，平台没给时就是 undefined 且正是「没有基线可比」那支；把 @param 声明成 string | undefined |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                       |
+| --: | ------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  91 | ??-left | A   | `stdout: r.status === 0 ? String(r.stdout ?? "") : String(r.stderr ?? ""),` —— git 起不来时 stdout 实测 undefined；注解按实测形状声明 r                           |
+|  91 | ??-left | A   | `stdout: r.status === 0 ? String(r.stdout ?? "") : String(r.stderr ?? ""),` —— 同上 stderr                                                                        |
+| 219 | ??-left | A   | `const baseRef = String(ref ?? "").trim();` —— ref 来自 CNB_PULL_REQUEST_TARGET_SHA，平台没给时就是 undefined 且正是「没有基线可比」那支；把 @param 声明成 string | undefined |
 
 ### scripts/gates/check-bundle-budget.cjs
 
-|  行 | 类别         | 格  | 代码 / 理由                                                                 |
-| --: | ------------ | --- | --------------------------------------------------------------------------- |
-| 126 | always-falsy | B | `const ENFORCE_TOTALS = TOTALS_ENFORCED \|\| ARGS.has("--enforce-totals");` —— `TOTALS_ENFORCED ||` 那半句在常量是 `false` 时恒假；改成 `Boolean(TOTALS_ENFORCED) || …` —— 恢复那天它才不会短路掉 `--enforce-totals` |
+|  行 | 类别         | 格  | 代码 / 理由                                                                                     |
+| --: | ------------ | --- | ----------------------------------------------------------------------------------------------- |
+| 126 | always-falsy | B   | `const ENFORCE_TOTALS = TOTALS_ENFORCED \|\| ARGS.has("--enforce-totals");` —— `TOTALS_ENFORCED |     | `那半句在常量是`false`时恒假；改成`Boolean(TOTALS_ENFORCED) |     | …`—— 恢复那天它才不会短路掉`--enforce-totals` |
 
 ### scripts/gates/check-commit-claims.mjs
 
-|  行 | 类别        | 格  | 代码 / 理由                                                      |
-| --: | ----------- | --- | ---------------------------------------------------------------- |
-| 312 | no-overlap | B | `if (cmd === undefined) {` —— `argv[0]` 两个分支都至少一个元素，`cmd === undefined` 恒假；`cmd` / `argv` 两行的形态不变 |
-| 460 | no-overlap | A | `if (num === undefined) {` —— `[...matchAll].map(n => n[1])` 每格来自必填分组，`num === undefined` 恒假；改 `String(num)` 收口 |
-| 476 | ??-left | B | `pushSection(m[0], m[0], SECTION_ABSENT_HINT.test(m[2] ?? ""));` —— `m[2]` 是可选捕获组，`?? ""` 换成 `String(m[2])`（同一个兜底） |
-| 491 | no-overlap | A | `if (target === undefined) {` —— 第 1 组是必填分组（`PATH_UNTOUCHED_RE`），`target === undefined` 恒假；改 `String(m[1])` 收口 |
-| 504 | no-overlap | A | `if (target === undefined \|\| m[2] === undefined) {` —— 两个分组都必填，`target === undefined || m[2] === undefined` 恒假；改 `String(m[1])` 收口 |
-| 504 | no-overlap | A | `if (target === undefined \|\| m[2] === undefined) {` —— 两个分组都必填，`target === undefined || m[2] === undefined` 恒假；改 `String(m[1])` 收口 |
-| 575 | literal-cmp | B | `if (claim.kind === "count") {` —— 三种 kind 里 section / path 已各自 return，最后一层 `if (kind === "count")` 是恒真的一半；直接落成语句 |
+|  行 | 类别        | 格  | 代码 / 理由                                                                                                                               |
+| --: | ----------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 312 | no-overlap  | B   | `if (cmd === undefined) {` —— `argv[0]` 两个分支都至少一个元素，`cmd === undefined` 恒假；`cmd` / `argv` 两行的形态不变                   |
+| 460 | no-overlap  | A   | `if (num === undefined) {` —— `[...matchAll].map(n => n[1])` 每格来自必填分组，`num === undefined` 恒假；改 `String(num)` 收口            |
+| 476 | ??-left     | B   | `pushSection(m[0], m[0], SECTION_ABSENT_HINT.test(m[2] ?? ""));` —— `m[2]` 是可选捕获组，`?? ""` 换成 `String(m[2])`（同一个兜底）        |
+| 491 | no-overlap  | A   | `if (target === undefined) {` —— 第 1 组是必填分组（`PATH_UNTOUCHED_RE`），`target === undefined` 恒假；改 `String(m[1])` 收口            |
+| 504 | no-overlap  | A   | `if (target === undefined \|\| m[2] === undefined) {` —— 两个分组都必填，`target === undefined                                            |     | m[2] === undefined`恒假；改`String(m[1])` 收口 |
+| 504 | no-overlap  | A   | `if (target === undefined \|\| m[2] === undefined) {` —— 两个分组都必填，`target === undefined                                            |     | m[2] === undefined`恒假；改`String(m[1])` 收口 |
+| 575 | literal-cmp | B   | `if (claim.kind === "count") {` —— 三种 kind 里 section / path 已各自 return，最后一层 `if (kind === "count")` 是恒真的一半；直接落成语句 |
 
 ### scripts/gates/check-daily-attendance.mjs
 
@@ -238,23 +238,23 @@
 
 ### scripts/gates/check-deps-freshness.mjs
 
-|  行 | 类别          | 格  | 代码 / 理由                                                        |
-| --: | ------------- | --- | ------------------------------------------------------------------ |
-| 232 | ??-left | A | `return { ok: true, out: res.stdout ?? "" };` —— git 起不来时 stdout 实测 undefined；注解按实测形状声明 res |
-| 513 | opt-chain     | B | `if (drift.unresolved?.length) {` —— `InstallDrift.unresolved` 是必填（两个构造点都给数组），`?.` 删掉 |
-| 573 | always-truthy | B | `const contained = !merging && isRemoteAncestorOfHead(root, rev);` —— 外层 if 已把 `merging` 挡掉 ⇒ 这一段恒真，删掉 |
+|  行 | 类别          | 格  | 代码 / 理由                                                                                                          |
+| --: | ------------- | --- | -------------------------------------------------------------------------------------------------------------------- |
+| 232 | ??-left       | A   | `return { ok: true, out: res.stdout ?? "" };` —— git 起不来时 stdout 实测 undefined；注解按实测形状声明 res          |
+| 513 | opt-chain     | B   | `if (drift.unresolved?.length) {` —— `InstallDrift.unresolved` 是必填（两个构造点都给数组），`?.` 删掉               |
+| 573 | always-truthy | B   | `const contained = !merging && isRemoteAncestorOfHead(root, rev);` —— 外层 if 已把 `merging` 挡掉 ⇒ 这一段恒真，删掉 |
 
 ### scripts/gates/check-docs-api.cjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                         |
-| --: | ------- | --- | ------------------------------------------------------------------- |
-| 362 | ??-left | A | `const cleanLog = (log ?? "").replaceAll(/\u001b\[[0-9;]*m/g, "");` —— `runTypedoc()` 起不起来那一支带 `log: ""`，但它的 `@returns` 没声明 `log`；按实测把形参改成 `string | undefined`，`?? ""` 原地保留 |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                                |
+| --: | ------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 362 | ??-left | A   | `const cleanLog = (log ?? "").replaceAll(/\u001b\[[0-9;]*m/g, "");` —— `runTypedoc()` 起不起来那一支带 `log: ""`，但它的 `@returns` 没声明 `log`；按实测把形参改成 `string | undefined`，`?? ""` 原地保留 |
 
 ### scripts/gates/check-format.cjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                                        |
-| --: | ------- | --- | ---------------------------------------------------------------------------------- |
-| 360 | ??-left | A | ``[format][debug] oxfmt --version=${JSON.stringify(ver.stdout ?? ver.error)}\n` +` —— 子进程起不来时 stdout 未定义、error 才有值；注解按实测声明 ver 两个字段 |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                   |
+| --: | ------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 360 | ??-left | A   | ``[format][debug] oxfmt --version=${JSON.stringify(ver.stdout ?? ver.error)}\n` +` —— 子进程起不来时 stdout 未定义、error 才有值；注解按实测声明 ver 两个字段 |
 
 ### scripts/gates/check-gate-executors.cjs
 
@@ -275,9 +275,9 @@
 
 ### scripts/gates/check-non-null-assertions.cjs
 
-|  行 | 类别          | 格  | 代码 / 理由                                                                       |
-| --: | ------------- | --- | --------------------------------------------------------------------------------- |
-| 119 | always-truthy | A | `const index = expr.argumentExpression ? expr.argumentExpression.getText() : "";` —— `ts.isElementAccessExpression` 的类型里 `argumentExpression` 是必填，而 `a!`（不带下标）正是本函数要放行的形态；删掉恒假的 `?:`，保留 `getText()` |
+|  行 | 类别          | 格  | 代码 / 理由                                                                                                                                                                                                                            |
+| --: | ------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 119 | always-truthy | A   | `const index = expr.argumentExpression ? expr.argumentExpression.getText() : "";` —— `ts.isElementAccessExpression` 的类型里 `argumentExpression` 是必填，而 `a!`（不带下标）正是本函数要放行的形态；删掉恒假的 `?:`，保留 `getText()` |
 
 ### scripts/gates/check-on-demand-duties.cjs
 
@@ -312,15 +312,15 @@
 
 ### scripts/gates/check-theme-colors.cjs
 
-|  行 | 类别         | 格  | 代码 / 理由                                                                                         |
-| --: | ------------ | --- | --------------------------------------------------------------------------------------------------- |
-| 490 | always-falsy | B | `if (cl && (cl.wholeFile \|\| cl.lines.has(lineNo) \|\| (scopes[i] && cl.names.has(scopes[i])))) {` —— `cl` 已判非空，`scopes[i] &&` 在 `scopeResolver` 的 `string[] | null` 上恒真；把 `scope` 判空放回它自己那一档 |
+|  行 | 类别         | 格  | 代码 / 理由                                                                                                                                                          |
+| --: | ------------ | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 490 | always-falsy | B   | `if (cl && (cl.wholeFile \|\| cl.lines.has(lineNo) \|\| (scopes[i] && cl.names.has(scopes[i])))) {` —— `cl` 已判非空，`scopes[i] &&` 在 `scopeResolver` 的 `string[] | null`上恒真；把`scope` 判空放回它自己那一档 |
 
 ### scripts/gates/check-ui-customizations.cjs
 
-|  行 | 类别       | 格  | 代码 / 理由              |
-| --: | ---------- | --- | ------------------------ |
-| 150 | no-overlap | A | `if (ledger === null) {` —— `parseLedger` 实际回 `Set<string> | null`（找不到小节即 `null`），JSDoc 补 `| null`；这条判空是那条失败路径的唯一入口，保留 |
+|  行 | 类别       | 格  | 代码 / 理由                                                   |
+| --: | ---------- | --- | ------------------------------------------------------------- |
+| 150 | no-overlap | A   | `if (ledger === null) {` —— `parseLedger` 实际回 `Set<string> | null`（找不到小节即 `null`），JSDoc 补 ` | null`；这条判空是那条失败路径的唯一入口，保留 |
 
 ### scripts/ci/ci-build-classify.mjs
 
@@ -637,22 +637,22 @@
 
 ### scripts/dev-drive/dev-drive-levers.mjs
 
-|  行 | 类别          | 格  | 代码 / 理由                                                                          |
-| --: | ------------- | --- | ------------------------------------------------------------------------------------ |
-| 77 | ??-left | B | `const volume = report.volume ?? {};` —— `ProbeReport.volume` 必填；`?? {}` 恒不成立（探针永远回对象，读不到写在字段里） |
-| 78 | ??-left | B | `const caps = report.capabilities ?? {};` —— 同上：`capabilities` |
-| 79 | ??-left | B | `const pnpm = report.pnpm ?? {};` —— 同上：`pnpm` |
-| 80 | ??-left | B | `const git = report.git ?? {};` —— 同上：`git` |
-| 81 | ??-left | B | `const cache = report.cache ?? {};` —— 同上：`cache` |
-| 82 | ??-left | A | `const drive = volume.root ?? "";` —— `VolumeProbe.root` 是 `string`，`?? ""` 恒不成立 |
-| 85 | ??-left | A | `levers.push(workdirLever(report.workdirs ?? []));` —— `workdirs` 在 `ProbeReport` 里是 `WorkdirEntry[]`，`?? []` 恒不成立 —— 它还悄悄把「探针忘了给」读成「空的」 |
-| 87 | ??-left | A | `levers.push(defenderLever(volume, report.defender ?? { known: false }));` —— `defender` 必填（`probeDefender` 永远回对象）；那层 `?? { known: false }` 恒不成立，判空本来就在 `defenderLever` 里 |
-| 95 | ??-left | A | `report.indexMarking ?? { known: false, sampled: 0, marked: 0, ratio: null },` —— `indexMarking` 必填；可 `null` 的是它内部的 `ratio`（`searchIndexLever` 里另有判空） |
-| 143 | ??-left | A | `const storePath = pnpm.storePath ?? "";` —— `PnpmProbe.storePath` 是 `string`（读不到就是空串），`?? ""` 恒不成立 |
-| 336 | ??-left | A | `const drive = volume.root ?? "";` —— `root` 是 `string`，`?? ""` 恒不成立 |
-| 356 | ??-left | A | `if (/受信任/.test(volume.devDriveLabel ?? "")) {` —— `devDriveLabel` 是 `string`，`?? ""` 恒不成立（`devDrive === "yes"` 那一支它一定非空） |
-| 498 | literal-cmp | B | `if (usage.state === "unknown") {` —— 走到这里只剩 `idle`（`busy` / `unknown` 已各自 return）；`=== "idle"` 与 `!== "busy" && !== "unknown"` 都会被 tsc 判 TS2367，直接落成语句 |
-| 582 | always-truthy | A | `if (marking && marking.known && marking.ratio !== null && marking.ratio >= 0.95) {` —— `marking` 由调用点按默认值补全，`&& marking.known` 那半恒真；真正可缺的是 `ratio`（`number | null`） |
+|  行 | 类别          | 格  | 代码 / 理由                                                                                                                                                                                       |
+| --: | ------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  77 | ??-left       | B   | `const volume = report.volume ?? {};` —— `ProbeReport.volume` 必填；`?? {}` 恒不成立（探针永远回对象，读不到写在字段里）                                                                          |
+|  78 | ??-left       | B   | `const caps = report.capabilities ?? {};` —— 同上：`capabilities`                                                                                                                                 |
+|  79 | ??-left       | B   | `const pnpm = report.pnpm ?? {};` —— 同上：`pnpm`                                                                                                                                                 |
+|  80 | ??-left       | B   | `const git = report.git ?? {};` —— 同上：`git`                                                                                                                                                    |
+|  81 | ??-left       | B   | `const cache = report.cache ?? {};` —— 同上：`cache`                                                                                                                                              |
+|  82 | ??-left       | A   | `const drive = volume.root ?? "";` —— `VolumeProbe.root` 是 `string`，`?? ""` 恒不成立                                                                                                            |
+|  85 | ??-left       | A   | `levers.push(workdirLever(report.workdirs ?? []));` —— `workdirs` 在 `ProbeReport` 里是 `WorkdirEntry[]`，`?? []` 恒不成立 —— 它还悄悄把「探针忘了给」读成「空的」                                |
+|  87 | ??-left       | A   | `levers.push(defenderLever(volume, report.defender ?? { known: false }));` —— `defender` 必填（`probeDefender` 永远回对象）；那层 `?? { known: false }` 恒不成立，判空本来就在 `defenderLever` 里 |
+|  95 | ??-left       | A   | `report.indexMarking ?? { known: false, sampled: 0, marked: 0, ratio: null },` —— `indexMarking` 必填；可 `null` 的是它内部的 `ratio`（`searchIndexLever` 里另有判空）                            |
+| 143 | ??-left       | A   | `const storePath = pnpm.storePath ?? "";` —— `PnpmProbe.storePath` 是 `string`（读不到就是空串），`?? ""` 恒不成立                                                                                |
+| 336 | ??-left       | A   | `const drive = volume.root ?? "";` —— `root` 是 `string`，`?? ""` 恒不成立                                                                                                                        |
+| 356 | ??-left       | A   | `if (/受信任/.test(volume.devDriveLabel ?? "")) {` —— `devDriveLabel` 是 `string`，`?? ""` 恒不成立（`devDrive === "yes"` 那一支它一定非空）                                                      |
+| 498 | literal-cmp   | B   | `if (usage.state === "unknown") {` —— 走到这里只剩 `idle`（`busy` / `unknown` 已各自 return）；`=== "idle"` 与 `!== "busy" && !== "unknown"` 都会被 tsc 判 TS2367，直接落成语句                   |
+| 582 | always-truthy | A   | `if (marking && marking.known && marking.ratio !== null && marking.ratio >= 0.95) {` —— `marking` 由调用点按默认值补全，`&& marking.known` 那半恒真；真正可缺的是 `ratio`（`number                | null`） |
 
 ### scripts/dev-drive/dev-drive-probe.mjs
 
@@ -664,14 +664,14 @@
 
 ### scripts/dev-drive/dev-drive-tune.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                                             |
-| --: | ------- | --- | --------------------------------------------------------------------------------------- |
-| 89 | ??-left | B | `const volume = report.volume ?? {};` —— `ProbeReport.volume` 必填（`probeVolume` 永远返回对象），`?? {}` 恒不成立；真会缺的是 `fsType` / `label`（类型里就有 `null`） |
-| 90 | ??-left | B | `const caps = report.capabilities ?? {};` —— 同上：`capabilities` 必填 |
-| 96 | ??-left | A | `` —— `root` 在 `VolumeProbe` 里是 `string`；`?? "(未知)"` 恒不成立 —— 真正可能缺的是 `fsType` / `label`，它们的 `??` 保留 |
-| 97 | ??-left | A | `` —— 同上：`devDriveLabel` 是 `string`，`?? "未知"` 恒不成立 |
-| 107 | ??-left | A | `lines.push(` —— 状态词表四档与 `mark` 的四档同一份，`?? "?"` 恒不成立；删掉后状态扩档由 tsc 当场点名 |
-| 109 | ??-left | B | `for (const action of lever.actions ?? []) {` —— `Lever.actions` 必填（`buildLevers` 每条都给数组），`?? []` 恒不成立 |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                            |
+| --: | ------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  89 | ??-left | B   | `const volume = report.volume ?? {};` —— `ProbeReport.volume` 必填（`probeVolume` 永远返回对象），`?? {}` 恒不成立；真会缺的是 `fsType` / `label`（类型里就有 `null`） |
+|  90 | ??-left | B   | `const caps = report.capabilities ?? {};` —— 同上：`capabilities` 必填                                                                                                 |
+|  96 | ??-left | A   | `` —— `root` 在 `VolumeProbe` 里是 `string`；`?? "(未知)"` 恒不成立 —— 真正可能缺的是 `fsType` / `label`，它们的 `??` 保留                                             |
+|  97 | ??-left | A   | `` —— 同上：`devDriveLabel` 是 `string`，`?? "未知"` 恒不成立                                                                                                          |
+| 107 | ??-left | A   | `lines.push(` —— 状态词表四档与 `mark` 的四档同一份，`?? "?"` 恒不成立；删掉后状态扩档由 tsc 当场点名                                                                  |
+| 109 | ??-left | B   | `for (const action of lever.actions ?? []) {` —— `Lever.actions` 必填（`buildLevers` 每条都给数组），`?? []` 恒不成立                                                  |
 
 ### scripts/platform/dev-handle.mjs
 
@@ -808,14 +808,14 @@
 
 ### scripts/launcher-core/corepack.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                                       |
-| --: | ------- | --- | --------------------------------------------------------------------------------- |
-| 193 | ??-left | A | `const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;` —— probe.stdout 起不来/超时时实测 undefined；本文件新增 SpawnOutput typedef 按实测声明 |
-| 193 | ??-left | A | `const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;` —— 同上 stderr |
-| 199 | ??-left | A | `return failed(command, "no-version", firstLines(output), probe.status ?? null);` —— probe.status 在 error 支被挡掉后恒有值；typedef 声明 status?: number|null |
-| 208 | ??-left | A | `exitCode: probe.status ?? 0,` —— 同上（error 支已提前 return，这里的 ?? 0 只给类型看） |
-| 299 | ??-left | A | `const tail = firstLines(`${result.stdout ?? ""}${result.stderr ?? ""}`);` —— prepare 的 spawnSync 出参同上，按 SpawnOutput 声明 |
-| 299 | ??-left | A | `const tail = firstLines(`${result.stdout ?? ""}${result.stderr ?? ""}`);` —— 同上 stderr |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                               |
+| --: | ------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 193 | ??-left | A   | `const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;` —— probe.stdout 起不来/超时时实测 undefined；本文件新增 SpawnOutput typedef 按实测声明     |
+| 193 | ??-left | A   | `const output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`;` —— 同上 stderr                                                                             |
+| 199 | ??-left | A   | `return failed(command, "no-version", firstLines(output), probe.status ?? null);` —— probe.status 在 error 支被挡掉后恒有值；typedef 声明 status?: number | null |
+| 208 | ??-left | A   | `exitCode: probe.status ?? 0,` —— 同上（error 支已提前 return，这里的 ?? 0 只给类型看）                                                                   |
+| 299 | ??-left | A   | `const tail = firstLines(`${result.stdout ?? ""}${result.stderr ?? ""}`);` —— prepare 的 spawnSync 出参同上，按 SpawnOutput 声明                          |
+| 299 | ??-left | A   | `const tail = firstLines(`${result.stdout ?? ""}${result.stderr ?? ""}`);` —— 同上 stderr                                                                 |
 
 ### scripts/launcher-core/log.mjs
 
@@ -838,9 +838,9 @@
 
 ### scripts/launcher-core/procs.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                 |
-| --: | ------- | --- | ------------------------------------------- |
-| 38 | ??-left | A | `resolve(err ? "" : String(stdout ?? ""));` —— execFile 回调的 stdout 在 ENOENT 时实测 undefined（@types/node 按 encoding 声明成 string），必要兜底；回调形参不接受 JSDoc 注记 → 落 D 见 PR |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                                                 |
+| --: | ------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  38 | ??-left | A   | `resolve(err ? "" : String(stdout ?? ""));` —— execFile 回调的 stdout 在 ENOENT 时实测 undefined（@types/node 按 encoding 声明成 string），必要兜底；回调形参不接受 JSDoc 注记 → 落 D 见 PR |
 
 ### scripts/launcher-core/runtime-heal.mjs
 
@@ -851,12 +851,12 @@
 
 ### scripts/launcher-core/shell.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                            |
-| --: | ------- | --- | -------------------------------------- |
-| 185 | ??-left | A | `stdout: String(result.stdout ?? ""),` —— spawnSync 出参 stdout 起不来时实测 undefined；runSync 的 @returns/JSDoc 已按实测声明可缺 |
-| 186 | ??-left | A | `stderr: String(result.stderr ?? ""),` —— 同上 stderr |
-| 347 | ??-left | A | `stdout: String(result.stdout ?? ""),` —— spawnInGroup 的 spawnSync 出参按实测声明 stdout 可缺 |
-| 348 | ??-left | A | `stderr: String(result.stderr ?? ""),` —— 同上 stderr |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                        |
+| --: | ------- | --- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 185 | ??-left | A   | `stdout: String(result.stdout ?? ""),` —— spawnSync 出参 stdout 起不来时实测 undefined；runSync 的 @returns/JSDoc 已按实测声明可缺 |
+| 186 | ??-left | A   | `stderr: String(result.stderr ?? ""),` —— 同上 stderr                                                                              |
+| 347 | ??-left | A   | `stdout: String(result.stdout ?? ""),` —— spawnInGroup 的 spawnSync 出参按实测声明 stdout 可缺                                     |
+| 348 | ??-left | A   | `stderr: String(result.stderr ?? ""),` —— 同上 stderr                                                                              |
 
 ### scripts/launcher-core/sync-attribution.mjs
 
@@ -982,9 +982,9 @@
 
 ### scripts/affected-tests/run-tests.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                                            |
-| --: | ------- | --- | ---------------------------------------------------------------------- |
-| 85 | ??-left | D | `for (const m of String(xml ?? "").matchAll(/<testsuite\b[^>]*>/g)) {` —— `xml` 是磁盘上的 junit 产物（外部数据），`String(xml ?? "")` 兜的是「读不到文件」；规则按形参声明读成恒非空 |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                                           |
+| --: | ------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  85 | ??-left | D   | `for (const m of String(xml ?? "").matchAll(/<testsuite\b[^>]*>/g)) {` —— `xml` 是磁盘上的 junit 产物（外部数据），`String(xml ?? "")` 兜的是「读不到文件」；规则按形参声明读成恒非空 |
 
 ### scripts/devtools/setup-comfy-cli-venv.mjs
 
@@ -1004,9 +1004,9 @@
 
 ### scripts/ship/ship-args.mjs
 
-|  行 | 类别    | 格  | 代码 / 理由                                           |
-| --: | ------- | --- | ----------------------------------------------------- |
-| 45 | ??-left | D | `const bare = String(token ?? "").replace(/^#/, "");` —— `token` 来自命令行 / TAPD 链接尾段（外部输入），`String(token ?? "")` 是它给不出来时的兜底；规则只看得见 JSDoc 的 `string` |
+|  行 | 类别    | 格  | 代码 / 理由                                                                                                                                                                         |
+| --: | ------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  45 | ??-left | D   | `const bare = String(token ?? "").replace(/^#/, "");` —— `token` 来自命令行 / TAPD 链接尾段（外部输入），`String(token ?? "")` 是它给不出来时的兜底；规则只看得见 JSDoc 的 `string` |
 
 ### scripts/ship/ship-build.mjs
 
@@ -1220,9 +1220,9 @@
 
 ### scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs
 
-|  行 | 类别          | 格  | 代码 / 理由      |
-| --: | ------------- | --- | ---------------- |
-| 237 | always-truthy | B | `while (true) {` —— `while (true)` 的终止条件写在体内的 `break`；改成 `for (…; indexOf(...) !== -1; …)`，循环怎么停一眼可见（两处 `cursor` 推进原样） |
+|  行 | 类别          | 格  | 代码 / 理由                                                                                                                                           |
+| --: | ------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 237 | always-truthy | B   | `while (true) {` —— `while (true)` 的终止条件写在体内的 `break`；改成 `for (…; indexOf(...) !== -1; …)`，循环怎么停一眼可见（两处 `cursor` 推进原样） |
 
 ### src/app/(main)/settings/components/ComfyuiSection.tsx
 

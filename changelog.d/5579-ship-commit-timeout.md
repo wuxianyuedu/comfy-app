@@ -8,8 +8,8 @@
     （退 2，不冒充门槛红）；
   - 钩子真退非 0 且 HEAD 没动 ⇒ `gate_failed`：仍按原样念「提交被门槛拦下」；
   - 执行器没有可读结果 ⇒ `NOT_RUN`。
-  空提交（`--rerun-ci`）那一跳同口径。`commitBudgetMs()` / `COMFY_PRECOMMIT_TIMEOUT_MS`
-  的预算口径不变，判据一条没松。
+    空提交（`--rerun-ci`）那一跳同口径。`commitBudgetMs()` / `COMFY_PRECOMMIT_TIMEOUT_MS`
+    的预算口径不变，判据一条没松。
 - 补用例：`tests/ship-commit-helper.test.ts`（真 git / 真钩子：成功 / 钩子红 /
   超时后整树回收且 HEAD 不动）、`tests/ship-exec.test.ts`（`makeRunner` 分流）、
   `tests/ship.test.ts`（三态分类与 HEAD 回读）。

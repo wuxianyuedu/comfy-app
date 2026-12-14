@@ -43,10 +43,10 @@ pnpm run toolbox -- --open
 
 ## 它从哪读工具
 
-| 来源 | 说明 |
-| ---- | ---- |
-| `tools/**/*.ps1` | 用户入口（`tools/start` / `tools/build` / `tools/docs` / `tools/shadcn-registry` / `tools/database-studio`）。说明取文件头 `<# … #>` 注释；`tools/scripts/**` 与 `*.logic.ps1` 是逻辑件，不进目录 |
-| `package.json` 的精选脚本 | 清单在 `tools/toolbox/catalog.ts` 的 `SCRIPT_GROUPS`（质量门禁 / 设计审计 / 环境诊断 / 文档 / 测试取证 / 构建 / 数据库）。说明优先取目标脚本文件头注释，取不到才用兜底短句 |
+| 来源                      | 说明                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/**/*.ps1`          | 用户入口（`tools/start` / `tools/build` / `tools/docs` / `tools/shadcn-registry` / `tools/database-studio`）。说明取文件头 `<# … #>` 注释；`tools/scripts/**` 与 `*.logic.ps1` 是逻辑件，不进目录 |
+| `package.json` 的精选脚本 | 清单在 `tools/toolbox/catalog.ts` 的 `SCRIPT_GROUPS`（质量门禁 / 设计审计 / 环境诊断 / 文档 / 测试取证 / 构建 / 数据库）。说明优先取目标脚本文件头注释，取不到才用兜底短句                        |
 
 - **设计审计**：`design:audit` / `design:audit:json` / `design:audit:render` 都在「设计审计」组。
 - **`.ps1` 的跨平台等价**：文件头写了 `跨平台等价：pnpm …` 的（如 `doctor.ps1`），

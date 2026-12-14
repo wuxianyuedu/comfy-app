@@ -15,14 +15,14 @@ better-auth 1.7、Tauri 2）。这些大版本之间的 API 变动不少，而�
 
 ## 它治什么、不治什么（这条边界是本节存在的理由）
 
-| 场景                                                     | 谁回答                                    |
-| -------------------------------------------------------- | ----------------------------------------- |
-| 「Next 16 的 `cacheComponents` 怎么配」                   | **context7**                              |
-| 「React 19 这个 hook 还在不在 / 签名变了没」              | **context7**                              |
-| 「drizzle 0.45 关系查询现在怎么写」                       | **context7**                              |
-| 「远端 master 上别人升过依赖，我本地还是旧的」            | `pnpm check:deps-freshness`（**不是**它） |
-| 「装了但某个包解析不到」                                  | `unresolvableDeclaredDeps()`（**不是**它）|
-| 「本仓这条判据跑不跑 / 阈值多少 / 门禁在哪一步」          | `scripts/check-*.cjs` + `.githooks/pre-commit`（**不是**它）|
+| 场景                                             | 谁回答                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| 「Next 16 的 `cacheComponents` 怎么配」          | **context7**                                                 |
+| 「React 19 这个 hook 还在不在 / 签名变了没」     | **context7**                                                 |
+| 「drizzle 0.45 关系查询现在怎么写」              | **context7**                                                 |
+| 「远端 master 上别人升过依赖，我本地还是旧的」   | `pnpm check:deps-freshness`（**不是**它）                    |
+| 「装了但某个包解析不到」                         | `unresolvableDeclaredDeps()`（**不是**它）                   |
+| 「本仓这条判据跑不跑 / 阈值多少 / 门禁在哪一步」 | `scripts/check-*.cjs` + `.githooks/pre-commit`（**不是**它） |
 
 两句话记住：
 

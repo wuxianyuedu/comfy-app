@@ -10,4 +10,4 @@
     `success-solid` 按钮与 token 墙色票同步改挂新 token；
   - token 墙 `bg-warning-soft text-warning-strong`（暗色 1.39）改为真实软底档
     `bg-warning/10 text-warning-strong`。
-  `docs/DESIGN.md` 的 frontmatter 与语义角色表同批更新（契约判据以 CSS 为准）。
+    `docs/DESIGN.md` 的 frontmatter 与语义角色表同批更新（契约判据以 CSS 为准）。

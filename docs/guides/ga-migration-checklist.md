@@ -6,20 +6,20 @@
 
 ## 已完成
 
-| 项 | PR | 备注 |
-|---|---|---|
-| GA push 档 master-gate.yml 新增 | #3215 | 文档链两格与 CNB 并行判，CNB 侧不动 |
-| GA 判决回读补全失败 job 日志 | #3192 | 附件格实测要 docker 已删 |
-| 定时重档迁 GA + 镜像派发判据修稳 | — | 历史提交 |
-| GA 推送格 payload 组装（PR 标题 / base_sha / cnb_commit） | #3160 | run 标题携带 PR 标题 |
-| GH 日志回读工具（ship --gh-logs） | #3203 | 判红自动触发 + 显式入口 |
-| GA 判红日志正文搬到 CNB 侧（本地站内读，不再出站 github.com） | #3437 | `ci-ga-logs-relay.mjs` + `ship-ga-logs-cnb.mjs`；`--gh-logs` 优先读 CNB、缺席退回旧链路 |
-| 回调 status 红了分不清送达失败 / GA 判红：PR 评论并列念「送达 / 判决」 | #3452 | `ci-ga-logs-relay.mjs` 复用结论折叠；只补可读性，承重退码与 status 颜色一字未改 |
-| 判红日志附件挂到 PR 本体（描述镜像）+ 另配 `CNB_PULL_REQUEST_TOKEN` | #3454 | `ci-ga-logs-relay.mjs` 评论后读改写 `PATCH /-/pulls/{n}`，只换自己 marker 块；描述只写镜像、评论仍是权威读源，`repo-pr:rw` 专用令牌不给旧令牌扩权 |
-| GA 回读结论判红时补「错误日志怎么取」的指针 | #3469 | `ci-ga-verdict-readout.mjs` 明确判红那一眼把 `pnpm ship --gh-logs pr:<号>` 念进 stage 日志；绿 / 没判过 / `--json` 不给，不改三态与退码 |
-| GA 侧那一格在 Linux 上编 Tauri：系统库归 workflow 那一层装 | #3572 | `pr-gate.yml` 的 `heavy-gates` job 装 Tauri 在 Linux 上编译要的那批 dev 包；`shell-gate` 加 `pkg-config` 探针，缺前提时归因「cargo test 没跑起来」而不是「失败」；判据不自己装 |
-| 判绿时按需也能拿到 GA 日志（GA→CNB→本地 中转链） | #3667 | `ci-ga-logs-relay.mjs` 加 `GA_LOG_SCOPE=all`（默认 `failed` 逐字不变）：判绿也把全部 job 搬进 CNB；`api_trigger_ga_logs` 平台池代发 `workflow_dispatch`（`ci-ga-logs-on-demand.mjs`），本地 `pnpm ship --gh-logs pr:<号>` 站内读回、零 `api.github.com`；marker 带 `scope=`，旧评论回落 `failed` 免迁移。后续：**那条 `start-build` 不用每次手敲** —— `--gh-logs pr:<号>` 在 CNB 侧无 relay 时自己代发 + 等回读（`ship-ga-logs-on-demand.mjs`，§13.10.13） |
-| 探针问的模块名按「编译期真会问到的」定，不按官方清单 | #3580 | `shell-gate` 的 `TAURI_LINUX_PC_MODULES` 换成那 15 个 `.pc`，另立「模块 → 提供它的 `-dev` 包」映射表；workflow 的 apt 清单与映射表一一对应（`tauriLinuxAptPackages()` 是唯一出处）；四个注定报缺的模块（`rsvg-2.0` / `xdo` / `ayatana-appindicator3-0.1` / `openssl`）从名单里出去 |
+| 项                                                                     | PR    | 备注                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GA push 档 master-gate.yml 新增                                        | #3215 | 文档链两格与 CNB 并行判，CNB 侧不动                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| GA 判决回读补全失败 job 日志                                           | #3192 | 附件格实测要 docker 已删                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 定时重档迁 GA + 镜像派发判据修稳                                       | —     | 历史提交                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| GA 推送格 payload 组装（PR 标题 / base_sha / cnb_commit）              | #3160 | run 标题携带 PR 标题                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| GH 日志回读工具（ship --gh-logs）                                      | #3203 | 判红自动触发 + 显式入口                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| GA 判红日志正文搬到 CNB 侧（本地站内读，不再出站 github.com）          | #3437 | `ci-ga-logs-relay.mjs` + `ship-ga-logs-cnb.mjs`；`--gh-logs` 优先读 CNB、缺席退回旧链路                                                                                                                                                                                                                                                                                                                                                                    |
+| 回调 status 红了分不清送达失败 / GA 判红：PR 评论并列念「送达 / 判决」 | #3452 | `ci-ga-logs-relay.mjs` 复用结论折叠；只补可读性，承重退码与 status 颜色一字未改                                                                                                                                                                                                                                                                                                                                                                            |
+| 判红日志附件挂到 PR 本体（描述镜像）+ 另配 `CNB_PULL_REQUEST_TOKEN`    | #3454 | `ci-ga-logs-relay.mjs` 评论后读改写 `PATCH /-/pulls/{n}`，只换自己 marker 块；描述只写镜像、评论仍是权威读源，`repo-pr:rw` 专用令牌不给旧令牌扩权                                                                                                                                                                                                                                                                                                          |
+| GA 回读结论判红时补「错误日志怎么取」的指针                            | #3469 | `ci-ga-verdict-readout.mjs` 明确判红那一眼把 `pnpm ship --gh-logs pr:<号>` 念进 stage 日志；绿 / 没判过 / `--json` 不给，不改三态与退码                                                                                                                                                                                                                                                                                                                    |
+| GA 侧那一格在 Linux 上编 Tauri：系统库归 workflow 那一层装             | #3572 | `pr-gate.yml` 的 `heavy-gates` job 装 Tauri 在 Linux 上编译要的那批 dev 包；`shell-gate` 加 `pkg-config` 探针，缺前提时归因「cargo test 没跑起来」而不是「失败」；判据不自己装                                                                                                                                                                                                                                                                             |
+| 判绿时按需也能拿到 GA 日志（GA→CNB→本地 中转链）                       | #3667 | `ci-ga-logs-relay.mjs` 加 `GA_LOG_SCOPE=all`（默认 `failed` 逐字不变）：判绿也把全部 job 搬进 CNB；`api_trigger_ga_logs` 平台池代发 `workflow_dispatch`（`ci-ga-logs-on-demand.mjs`），本地 `pnpm ship --gh-logs pr:<号>` 站内读回、零 `api.github.com`；marker 带 `scope=`，旧评论回落 `failed` 免迁移。后续：**那条 `start-build` 不用每次手敲** —— `--gh-logs pr:<号>` 在 CNB 侧无 relay 时自己代发 + 等回读（`ship-ga-logs-on-demand.mjs`，§13.10.13） |
+| 探针问的模块名按「编译期真会问到的」定，不按官方清单                   | #3580 | `shell-gate` 的 `TAURI_LINUX_PC_MODULES` 换成那 15 个 `.pc`，另立「模块 → 提供它的 `-dev` 包」映射表；workflow 的 apt 清单与映射表一一对应（`tauriLinuxAptPackages()` 是唯一出处）；四个注定报缺的模块（`rsvg-2.0` / `xdo` / `ayatana-appindicator3-0.1` / `openssl`）从名单里出去                                                                                                                                                                         |
 
 ## 待落地（按优先级 + 主题分组）
 
@@ -37,16 +37,16 @@
 - **待定项（未验证，4 不升默认的理由）**：4 worker = 把 4 核打满，**内存上限没有读数**（「4 vCPU / 16GB」只是口径，本仓未实测）。所以默认停在 2；4 只有在下面三臂读数出来、且没有 OOM / worker 启动失败时才考虑升
 - **取数计划（同一台 4 核 GA 机器上 1 / 2 / 4 三臂）**：
 
-  | 臂 | 怎么设 | 用哪一跑 | 读什么 |
-  | --- | --- | --- | --- |
-  | 1 worker | 仓库变量 `COMFY_CI_MAX_WORKERS=1` | 任意 PR 的 `受影响用例`（快信号）＋ 下一跑 daily `单元测试`（全量） | `--maxWorkers=` 行、`（N 核，os）`、该格墙钟 |
-  | 2 worker（默认） | **删掉仓库变量**（展开空串 ⇒ GA 档推导 2） | 同上 | 同上 |
-  | 4 worker | 仓库变量 `COMFY_CI_MAX_WORKERS=4` | 同上 | 同上；另 grep `heap out of memory` / worker 启动失败 / `Test timed out` |
-
+  | 臂               | 怎么设                                     | 用哪一跑                                                            | 读什么                                                                  |
+  | ---------------- | ------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | 1 worker         | 仓库变量 `COMFY_CI_MAX_WORKERS=1`          | 任意 PR 的 `受影响用例`（快信号）＋ 下一跑 daily `单元测试`（全量） | `--maxWorkers=` 行、`（N 核，os）`、该格墙钟                            |
+  | 2 worker（默认） | **删掉仓库变量**（展开空串 ⇒ GA 档推导 2） | 同上                                                                | 同上                                                                    |
+  | 4 worker         | 仓库变量 `COMFY_CI_MAX_WORKERS=4`          | 同上                                                                | 同上；另 grep `heap out of memory` / worker 启动失败 / `Test timed out` |
   - ⚠️ 仓库变量当前被用户设成 **4**，会盖掉默认档 —— 取「2 worker」那一臂前**必须先删变量**，否则量到的还是 4
   - 墙钟读法：`GET /repos/wuxianyuedu/comfy-app/actions/runs/{id}/jobs`（公开仓免令牌）取 step 起止；`--maxWorkers=` 与核数行需要 GA 日志回读（`actions:read` 起）
   - 判据：4 必须在墙钟 ≤ 2 且**零** OOM / worker 启动失败 / `Test timed out` 的前提下才升默认；任一臂出现不稳 ⇒ 回 2（或 1）。**没有这三臂读数，不把 4 写进默认**
   - 对照限制：不要拿 629s / 873 files（2 核时代）当同规格基线；跨规格只能报量级
+
 - **影响判断**：worker 数不是 daily 墙钟的主因（串行拓扑才是，见 G-9）；本条收益有上限，别指望靠并发把 300m 预算吃下来
 - **优先级**：P2（默认档已按平台落地；剩余是 4 与否的读数与内存验证）
 

@@ -16,6 +16,6 @@
     `allowedHosts` 派生的那份 —— **二选一，不是相加**。
   - 判据 `tests/better-auth-origin-policy.test.ts` 13 条（名单形状 / 动态解析 / 外来 host
     落兜底 / 兜底与「应用自身 origin」同口径 / 接线不许各写一份）。
-  顺带还上 PRODUCTION-GAPS 的 A9 那半（「better-auth 未配 `trustedOrigins`」）；A9 的另两半
-  （无 `middleware.ts`、限流仅 1 个 mutation）仍开放。
-  （ISSUE #2158）
+    顺带还上 PRODUCTION-GAPS 的 A9 那半（「better-auth 未配 `trustedOrigins`」）；A9 的另两半
+    （无 `middleware.ts`、限流仅 1 个 mutation）仍开放。
+    （ISSUE #2158）

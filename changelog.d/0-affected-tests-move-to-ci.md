@@ -4,7 +4,7 @@
   （业主口径：「pre-push 和 precommit 中这种可能超时的都去掉，挪 CI 执行」）。
 - 立案读数：这一档会起 vitest 子进程，而共享机（另一条检出并发推自己的分支 + 多个 dev server
   抢核）上它的失效形态**不是用例红**，是 `Failed to start forks worker /
-Timeout waiting for worker to respond` —— 实测 pre-push 的那一档被这种调度超时拦下，而
+  Timeout waiting for worker to respond` —— 实测 pre-push 的那一档被这种调度超时拦下，而
   隔离复跑 88 个用例文件 / 1116 条**全绿**。也就是说拦与放都和代码无关：本地这一跳在最需要
   给出结论的机器上给的恰是最不可信的读数。（`unitTests` 段 2026-10-19 才从 pre-commit 搬到
   pre-push，活了不到一天。）

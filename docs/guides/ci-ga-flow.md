@@ -12,11 +12,11 @@
 
 ## 1. 三个执行面
 
-| 面 | 跑在哪 | 干什么 | 不干什么 |
-| --- | --- | --- | --- |
-| **CNB 平台池**（云托管 Linux 容器，1 核） | `.cnb.yml` | 判决**回读与折叠**、镜像推送、GA 派发、失败立案 | 不跑任何门禁判据（#3478 起判据全在 GA） |
-| **GA 托管 runner**（镜像仓的 workflow） | `.github/workflows/pr-gate.yml` 等 | 门禁本体（四格判据）+ 判红日志 relay + 结论回调 | 不写 CNB 判决：只把结论「送」回来，折成什么退码是 CNB 的事 |
-| **本地（你的检出）** | `scripts/ship/**` | 读平台读数、取日志、重派、合并 | 不判红也不判绿：只有「读到什么」与「没读到」 |
+| 面                                        | 跑在哪                             | 干什么                                          | 不干什么                                                   |
+| ----------------------------------------- | ---------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| **CNB 平台池**（云托管 Linux 容器，1 核） | `.cnb.yml`                         | 判决**回读与折叠**、镜像推送、GA 派发、失败立案 | 不跑任何门禁判据（#3478 起判据全在 GA）                    |
+| **GA 托管 runner**（镜像仓的 workflow）   | `.github/workflows/pr-gate.yml` 等 | 门禁本体（四格判据）+ 判红日志 relay + 结论回调 | 不写 CNB 判决：只把结论「送」回来，折成什么退码是 CNB 的事 |
+| **本地（你的检出）**                      | `scripts/ship/**`                  | 读平台读数、取日志、重派、合并                  | 不判红也不判绿：只有「读到什么」与「没读到」               |
 
 > 自托管 Windows 节点**已退出 PR 路径**：主列 #3478 迁平台池、判决回调 #3529 迁平台池、派发口 #3504 迁平台池。
 > `.cnb.yml` 顶注里那段自托管形态（无 Docker、PowerShell 5.1、`runner.cpus` 无效）是历史形态的读法，PR 这一路上已无对象。
@@ -74,29 +74,29 @@ flowchart TD
 
 ## 3. 逐跳表（谁做 / 写在哪个文件 / 判据）
 
-| # | 跳 | 执行者 | 判据 / 读数 |
-| --- | --- | --- | --- |
-| 1 | PR 事件起两条 CNB 流水线 | `.cnb.yml` | 两条各带自己的锁（`pr-$CNB_PULL_REQUEST_IID` / `mirror-pr-$CNB_PULL_REQUEST_IID`），**不共用**（共用会让一条掐掉另一条） |
-| 2 | 镜像同步：推 refs 并派发 GA | `scripts/ci/ci-github-mirror-push.mjs` | 15m 外框；推送预算与 LFS 各自独立；**令牌缺席/被拒 ⇒ 折红**（推不出去 = 这一跑没判过 = 不许合） |
-| 3 | GA 四格判据 | `.github/workflows/pr-gate.yml` | `static-gates`（静态结构判据：分支守卫 / 提交声明 / 文件结构 / 跨平台动作 / 函数长度 / 循环依赖 / 主题色 / UI 与逻辑分离 / `@ts-nocheck` 台账等十余项）/ `typecheck-db-format`（类型 / oxfmt / ESLint 零警告 / lib Node-only）/ `test-gates`（固定结构用例 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁） |
-| 4 | 收尾回调 | 同文件 `ga-verdict-callback` | `needs` 四格 + `if: always()`：**总要在**，否则判红时反而没有结论 |
-| 5 | 送结论回 CNB | `scripts/ci/ci-ga-verdict-callback.mjs` | `event=api_trigger_ga_verdict`、`sha=<预合并 sha>`、`env.GA_VERDICT`、`env.GA_CALLBACK_SHA`、`env.GA_PR_NUMBER`、`env.GA_ROLE` |
-| 6 | 折三态 | `.cnb.yml` 的 `GA 结论判定`（内联 sh） | 归属读数五档（`no-sha` / `unbound` / `merge-env-absent` / `bound` / `other-sha`）+ `GA_VERDICT` 绿词⇒0、红词或缺席⇒1、不同源或角色不对⇒2 |
-| 7 | 终态进 `commit-statuses` | 平台 | context 前缀 `cnb/api_trigger_ga_verdict/`，挂在 PR 的预合并 sha 上 |
-| 8 | 读回来 | `scripts/ci/ci-ga-verdict-readout.mjs --sha --pr` | 站内轮询，预算 70m（外框 75m = GA 最重 job 60m + 回调 5m + 余量） |
-| 9 | 开跑前取证 | `scripts/ci/ci-ga-verdict-evidence.mjs` | 轮询之前先看本 PR 的构建历史：上游若念得出失败形状（egress / 令牌 / LFS / 派发被拒）⇒ **一秒不轮询**，直接 exit 2 并把上游原因念出来 |
-| 10 | 归属链（判「这是不是本跑的判决」） | `ci-ga-verdict-readout.mjs` + `ci-ga-verdict-owner.mjs` 一族 | 三环：`target_url` → 构建号 → 定向查；按本跑 sha 定向枚举；`--event` 翻页。**三环共用同一枚 `repo-cnb-history:r`** |
-| 11 | 合并闸 | 平台分支保护 | 回读格 exit 0 才放行（§13.6「PR 跑绿才合并」的承重锚） |
+| #   | 跳                                 | 执行者                                                       | 判据 / 读数                                                                                                                                                                                                                                                                                                             |
+| --- | ---------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | PR 事件起两条 CNB 流水线           | `.cnb.yml`                                                   | 两条各带自己的锁（`pr-$CNB_PULL_REQUEST_IID` / `mirror-pr-$CNB_PULL_REQUEST_IID`），**不共用**（共用会让一条掐掉另一条）                                                                                                                                                                                                |
+| 2   | 镜像同步：推 refs 并派发 GA        | `scripts/ci/ci-github-mirror-push.mjs`                       | 15m 外框；推送预算与 LFS 各自独立；**令牌缺席/被拒 ⇒ 折红**（推不出去 = 这一跑没判过 = 不许合）                                                                                                                                                                                                                         |
+| 3   | GA 四格判据                        | `.github/workflows/pr-gate.yml`                              | `static-gates`（静态结构判据：分支守卫 / 提交声明 / 文件结构 / 跨平台动作 / 函数长度 / 循环依赖 / 主题色 / UI 与逻辑分离 / `@ts-nocheck` 台账等十余项）/ `typecheck-db-format`（类型 / oxfmt / ESLint 零警告 / lib Node-only）/ `test-gates`（固定结构用例 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁） |
+| 4   | 收尾回调                           | 同文件 `ga-verdict-callback`                                 | `needs` 四格 + `if: always()`：**总要在**，否则判红时反而没有结论                                                                                                                                                                                                                                                       |
+| 5   | 送结论回 CNB                       | `scripts/ci/ci-ga-verdict-callback.mjs`                      | `event=api_trigger_ga_verdict`、`sha=<预合并 sha>`、`env.GA_VERDICT`、`env.GA_CALLBACK_SHA`、`env.GA_PR_NUMBER`、`env.GA_ROLE`                                                                                                                                                                                          |
+| 6   | 折三态                             | `.cnb.yml` 的 `GA 结论判定`（内联 sh）                       | 归属读数五档（`no-sha` / `unbound` / `merge-env-absent` / `bound` / `other-sha`）+ `GA_VERDICT` 绿词⇒0、红词或缺席⇒1、不同源或角色不对⇒2                                                                                                                                                                                |
+| 7   | 终态进 `commit-statuses`           | 平台                                                         | context 前缀 `cnb/api_trigger_ga_verdict/`，挂在 PR 的预合并 sha 上                                                                                                                                                                                                                                                     |
+| 8   | 读回来                             | `scripts/ci/ci-ga-verdict-readout.mjs --sha --pr`            | 站内轮询，预算 70m（外框 75m = GA 最重 job 60m + 回调 5m + 余量）                                                                                                                                                                                                                                                       |
+| 9   | 开跑前取证                         | `scripts/ci/ci-ga-verdict-evidence.mjs`                      | 轮询之前先看本 PR 的构建历史：上游若念得出失败形状（egress / 令牌 / LFS / 派发被拒）⇒ **一秒不轮询**，直接 exit 2 并把上游原因念出来                                                                                                                                                                                    |
+| 10  | 归属链（判「这是不是本跑的判决」） | `ci-ga-verdict-readout.mjs` + `ci-ga-verdict-owner.mjs` 一族 | 三环：`target_url` → 构建号 → 定向查；按本跑 sha 定向枚举；`--event` 翻页。**三环共用同一枚 `repo-cnb-history:r`**                                                                                                                                                                                                      |
+| 11  | 合并闸                             | 平台分支保护                                                 | 回读格 exit 0 才放行（§13.6「PR 跑绿才合并」的承重锚）                                                                                                                                                                                                                                                                  |
 
 ---
 
 ## 4. 三态退码：`0` / `1` / `2` 各是什么
 
-| 退码 | 含义 | 谁会给 | 看到它该做什么 |
-| --- | --- | --- | --- |
-| `0` | GA 判绿**且同源** | 回读格 | 可以合 |
-| `1` | GA 判红（结论是红词） | 回读格 | 去取 GA 日志，修 |
-| `2` | **没判过**（不是判红） | 回读格 / 派发 / 覆盖脚本 | 先分「是没跑起来」还是「跑完了但证据认不出」 |
+| 退码 | 含义                   | 谁会给                   | 看到它该做什么                               |
+| ---- | ---------------------- | ------------------------ | -------------------------------------------- |
+| `0`  | GA 判绿**且同源**      | 回读格                   | 可以合                                       |
+| `1`  | GA 判红（结论是红词）  | 回读格                   | 去取 GA 日志，修                             |
+| `2`  | **没判过**（不是判红） | 回读格 / 派发 / 覆盖脚本 | 先分「是没跑起来」还是「跑完了但证据认不出」 |
 
 `2` 的六个来路（都不等于「判据红」）：
 
@@ -142,13 +142,13 @@ flowchart LR
 
 ## 6. 本地入口：每一招能看到什么、看不到什么
 
-| 入口 | 看得到 | 看不到 |
-| --- | --- | --- |
-| `pnpm ship --status` | PR 态、CI 跑态、`mergeable_state` | GA 侧逐格读数 |
-| `pnpm ship --diagnose <sn>` | 某一格的日志正文 + 成因分型（fail-closed / crashed / unknown）+ 下一动作 | 别的格；GA 侧任何一格（CNB 侧根本没有那些格） |
-| `pnpm ship --gh-logs pr:N` | GA 失败 job 的日志正文（走 CNB 站内 relay；缺席则按需搬运） | 一次 20s×N 的等待（上限 15m）；认领 sha 不匹配时读不到（见 §7-1） |
-| `pnpm ship --stage-log <格名>` | **绿跑**里某一格的日志正文 | 红跑（红跑走 `--diagnose`） |
-| `pnpm ship --rerun-ci` | 推空提交重派整条 PR 流水线 | 不改任何结论；重派后仍要从头等 GA |
+| 入口                           | 看得到                                                                   | 看不到                                                            |
+| ------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `pnpm ship --status`           | PR 态、CI 跑态、`mergeable_state`                                        | GA 侧逐格读数                                                     |
+| `pnpm ship --diagnose <sn>`    | 某一格的日志正文 + 成因分型（fail-closed / crashed / unknown）+ 下一动作 | 别的格；GA 侧任何一格（CNB 侧根本没有那些格）                     |
+| `pnpm ship --gh-logs pr:N`     | GA 失败 job 的日志正文（走 CNB 站内 relay；缺席则按需搬运）              | 一次 20s×N 的等待（上限 15m）；认领 sha 不匹配时读不到（见 §7-1） |
+| `pnpm ship --stage-log <格名>` | **绿跑**里某一格的日志正文                                               | 红跑（红跑走 `--diagnose`）                                       |
+| `pnpm ship --rerun-ci`         | 推空提交重派整条 PR 流水线                                               | 不改任何结论；重派后仍要从头等 GA                                 |
 
 ---
 

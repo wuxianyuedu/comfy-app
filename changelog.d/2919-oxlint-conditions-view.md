@@ -22,7 +22,7 @@
   批 5 `studio/project-canvas`+`logs`+`history`+`workflow-form`（47），批 6 `studio` 根目录与 `hooks`/`comfyui`/`project-home`（36）。
 
   验证：`oxlint --type-aware src/components src/app` 该规则 **205 → 0** 且按规则分组无新增类别；
-  新增台账 103 条，逐条带理由、全部只压本规则（结构性核验：103/103 含 ` -- `、103/103 规则名一致、0 条压其它规则）；
+  新增台账 103 条，逐条带理由、全部只压本规则（结构性核验：103/103 含 `--`、103/103 规则名一致、0 条压其它规则）；
   全仓 `tsc --noEmit` 0 错；`eslint` 95 份改动文件 `--max-warnings 0` 通过；
   `check:oxlint-zero-rules`（41 条 × 2436 份文件）0 命中；`check-infra-file-size` OK；
   `vitest run src` 555 文件 / 6626 用例全绿（14 跳过为既有）。

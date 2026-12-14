@@ -17,15 +17,15 @@
   三处同批（fail-closed 方向一个字没松：这一档仍退 `2`）：
 
   ① **判据分开**：`readCallbackStatus` 新增 `ownerShaMissing`（终态 + 归属链回了记录 +
-     自报 PR 号就是本跑 + 没有 sha），并从 `unrecognizedTerminal` 里**排除**
-     `ownerIdentified` —— 「认得出」与「缺一枚对号证据」是两件事。
+  自报 PR 号就是本跑 + 没有 sha），并从 `unrecognizedTerminal` 里**排除**
+  `ownerIdentified` —— 「认得出」与「缺一枚对号证据」是两件事。
   ② **话术走自己那一档**：新增 `ownerShaMissingLines()`，念「认得出是本跑的、记录里
-     没有 sha 字段」，下一动作是让派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`），
-     **不是**补读权（记录读到了，缺的是记录里那个字段）。回读侧据此一眼收工，不再把
-     70m 预算花在一个已经落定的读数上。
+  没有 sha 字段」，下一动作是让派发侧把预合并 sha 送进 `env`（`GA_CALLBACK_SHA`），
+  **不是**补读权（记录读到了，缺的是记录里那个字段）。回读侧据此一眼收工，不再把
+  70m 预算花在一个已经落定的读数上。
   ③ **别把那枚「问过没答」的读数扫掉**：归属链认出一条**没有 sha** 的记录时，
-     `unanswered` 里那一项要留着 —— `ownerAsked` 靠它把「认得出」与「根本没记录」分开；
-     扫掉就会退回「照旧入账」，同一笔会被折成红。
+  `unanswered` 里那一项要留着 —— `ownerAsked` 靠它把「认得出」与「根本没记录」分开；
+  扫掉就会退回「照旧入账」，同一笔会被折成红。
 
   回归见 `tests/ci-ga-verdict-readout.test.ts` 的 `ISSUE #6472` 那一组（正控：认得出缺
   sha ⇒ `2` 且念对成因；负控：表里没有这一笔 ⇒ 照旧「认不出」；未终态两档都不成立）。

@@ -112,12 +112,8 @@
           "name": "account_userId_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -175,23 +171,17 @@
       "indexes": {
         "audit_event_idx": {
           "name": "audit_event_idx",
-          "columns": [
-            "event"
-          ],
+          "columns": ["event"],
           "isUnique": false
         },
         "audit_user_idx": {
           "name": "audit_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         },
         "audit_created_idx": {
           "name": "audit_created_idx",
-          "columns": [
-            "createdAt"
-          ],
+          "columns": ["createdAt"],
           "isUnique": false
         }
       },
@@ -235,10 +225,7 @@
       "indexes": {
         "fav_user_model_uniq": {
           "name": "fav_user_model_uniq",
-          "columns": [
-            "userId",
-            "modelId"
-          ],
+          "columns": ["userId", "modelId"],
           "isUnique": true
         }
       },
@@ -247,12 +234,8 @@
           "name": "favorite_userId_user_id_fk",
           "tableFrom": "favorite",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -260,12 +243,8 @@
           "name": "favorite_modelId_model_id_fk",
           "tableFrom": "favorite",
           "tableTo": "model",
-          "columnsFrom": [
-            "modelId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["modelId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -421,17 +400,12 @@
       "indexes": {
         "film_user_created_idx": {
           "name": "film_user_created_idx",
-          "columns": [
-            "userId",
-            "createdAt"
-          ],
+          "columns": ["userId", "createdAt"],
           "isUnique": false
         },
         "film_project_idx": {
           "name": "film_project_idx",
-          "columns": [
-            "projectId"
-          ],
+          "columns": ["projectId"],
           "isUnique": false
         }
       },
@@ -440,12 +414,8 @@
           "name": "filmProject_userId_user_id_fk",
           "tableFrom": "filmProject",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -568,10 +538,7 @@
       "indexes": {
         "film_shot_film_order_idx": {
           "name": "film_shot_film_order_idx",
-          "columns": [
-            "filmId",
-            "order"
-          ],
+          "columns": ["filmId", "order"],
           "isUnique": false
         }
       },
@@ -580,12 +547,8 @@
           "name": "filmShot_filmId_filmProject_id_fk",
           "tableFrom": "filmShot",
           "tableTo": "filmProject",
-          "columnsFrom": [
-            "filmId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["filmId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -779,31 +742,22 @@
       "indexes": {
         "model_file_folder_uniq": {
           "name": "model_file_folder_uniq",
-          "columns": [
-            "fileName",
-            "folder"
-          ],
+          "columns": ["fileName", "folder"],
           "isUnique": true
         },
         "model_type_idx": {
           "name": "model_type_idx",
-          "columns": [
-            "type"
-          ],
+          "columns": ["type"],
           "isUnique": false
         },
         "model_folder_idx": {
           "name": "model_folder_idx",
-          "columns": [
-            "folder"
-          ],
+          "columns": ["folder"],
           "isUnique": false
         },
         "model_avail_idx": {
           "name": "model_avail_idx",
-          "columns": [
-            "isAvailable"
-          ],
+          "columns": ["isAvailable"],
           "isUnique": false
         }
       },
@@ -854,9 +808,7 @@
       "indexes": {
         "post_name_idx": {
           "name": "post_name_idx",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": false
         }
       },
@@ -865,12 +817,8 @@
           "name": "post_createdById_user_id_fk",
           "tableFrom": "post",
           "tableTo": "user",
-          "columnsFrom": [
-            "createdById"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["createdById"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -994,10 +942,7 @@
       "indexes": {
         "production_user_updated_idx": {
           "name": "production_user_updated_idx",
-          "columns": [
-            "userId",
-            "updatedAt"
-          ],
+          "columns": ["userId", "updatedAt"],
           "isUnique": false
         }
       },
@@ -1006,12 +951,8 @@
           "name": "production_userId_user_id_fk",
           "tableFrom": "production",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1078,10 +1019,7 @@
       "indexes": {
         "project_user_updated_idx": {
           "name": "project_user_updated_idx",
-          "columns": [
-            "userId",
-            "updatedAt"
-          ],
+          "columns": ["userId", "updatedAt"],
           "isUnique": false
         }
       },
@@ -1090,12 +1028,8 @@
           "name": "project_userId_user_id_fk",
           "tableFrom": "project",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1168,16 +1102,12 @@
       "indexes": {
         "remoteModel_name_uniq": {
           "name": "remoteModel_name_uniq",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         },
         "remoteModel_kind_idx": {
           "name": "remoteModel_kind_idx",
-          "columns": [
-            "kind"
-          ],
+          "columns": ["kind"],
           "isUnique": false
         }
       },
@@ -1249,9 +1179,7 @@
       "indexes": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         }
       },
@@ -1260,12 +1188,8 @@
           "name": "session_userId_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1399,30 +1323,22 @@
       "indexes": {
         "skill_slug_unique": {
           "name": "skill_slug_unique",
-          "columns": [
-            "slug"
-          ],
+          "columns": ["slug"],
           "isUnique": true
         },
         "skill_cat_idx": {
           "name": "skill_cat_idx",
-          "columns": [
-            "category"
-          ],
+          "columns": ["category"],
           "isUnique": false
         },
         "skill_active_idx": {
           "name": "skill_active_idx",
-          "columns": [
-            "isActive"
-          ],
+          "columns": ["isActive"],
           "isUnique": false
         },
         "skill_builtin_idx": {
           "name": "skill_builtin_idx",
-          "columns": [
-            "isBuiltIn"
-          ],
+          "columns": ["isBuiltIn"],
           "isUnique": false
         }
       },
@@ -1615,41 +1531,27 @@
       "indexes": {
         "task_user_created_idx": {
           "name": "task_user_created_idx",
-          "columns": [
-            "userId",
-            "createdAt"
-          ],
+          "columns": ["userId", "createdAt"],
           "isUnique": false
         },
         "task_project_shot_idx": {
           "name": "task_project_shot_idx",
-          "columns": [
-            "projectId",
-            "shotId"
-          ],
+          "columns": ["projectId", "shotId"],
           "isUnique": false
         },
         "task_status_finished_idx": {
           "name": "task_status_finished_idx",
-          "columns": [
-            "status",
-            "finishedAt"
-          ],
+          "columns": ["status", "finishedAt"],
           "isUnique": false
         },
         "task_prompt_id_idx": {
           "name": "task_prompt_id_idx",
-          "columns": [
-            "promptId"
-          ],
+          "columns": ["promptId"],
           "isUnique": false
         },
         "task_claimed_by_idx": {
           "name": "task_claimed_by_idx",
-          "columns": [
-            "status",
-            "claimedBy"
-          ],
+          "columns": ["status", "claimedBy"],
           "isUnique": false
         }
       },
@@ -1658,12 +1560,8 @@
           "name": "task_userId_user_id_fk",
           "tableFrom": "task",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1745,9 +1643,7 @@
       "indexes": {
         "taskimage_task_idx": {
           "name": "taskimage_task_idx",
-          "columns": [
-            "taskId"
-          ],
+          "columns": ["taskId"],
           "isUnique": false
         }
       },
@@ -1756,12 +1652,8 @@
           "name": "taskImage_taskId_task_id_fk",
           "tableFrom": "taskImage",
           "tableTo": "task",
-          "columnsFrom": [
-            "taskId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["taskId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1834,9 +1726,7 @@
       "indexes": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         }
       },
@@ -1918,17 +1808,12 @@
       "indexes": {
         "umc_user_folder_uniq": {
           "name": "umc_user_folder_uniq",
-          "columns": [
-            "userId",
-            "folder"
-          ],
+          "columns": ["userId", "folder"],
           "isUnique": true
         },
         "umc_user_idx": {
           "name": "umc_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         }
       },
@@ -1937,12 +1822,8 @@
           "name": "userModelConfig_userId_user_id_fk",
           "tableFrom": "userModelConfig",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2038,17 +1919,12 @@
       "indexes": {
         "wmt_user_name_uniq": {
           "name": "wmt_user_name_uniq",
-          "columns": [
-            "userId",
-            "name"
-          ],
+          "columns": ["userId", "name"],
           "isUnique": true
         },
         "wmt_user_idx": {
           "name": "wmt_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         }
       },
@@ -2057,12 +1933,8 @@
           "name": "workflowModelTag_userId_user_id_fk",
           "tableFrom": "workflowModelTag",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2092,16 +1964,12 @@
       "indexes": {
         "wmtt_wt_idx": {
           "name": "wmtt_wt_idx",
-          "columns": [
-            "workflowTemplate"
-          ],
+          "columns": ["workflowTemplate"],
           "isUnique": false
         },
         "wmtt_tag_idx": {
           "name": "wmtt_tag_idx",
-          "columns": [
-            "workflowModelTag"
-          ],
+          "columns": ["workflowModelTag"],
           "isUnique": false
         }
       },
@@ -2110,12 +1978,8 @@
           "name": "workflowModelTag_workflowTemplate_workflowModelTag_workflowModelTag_id_fk",
           "tableFrom": "workflowModelTag_workflowTemplate",
           "tableTo": "workflowModelTag",
-          "columnsFrom": [
-            "workflowModelTag"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workflowModelTag"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2123,12 +1987,8 @@
           "name": "workflowModelTag_workflowTemplate_workflowTemplate_workflowTemplate_id_fk",
           "tableFrom": "workflowModelTag_workflowTemplate",
           "tableTo": "workflowTemplate",
-          "columnsFrom": [
-            "workflowTemplate"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workflowTemplate"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2244,17 +2104,12 @@
       "indexes": {
         "wt_user_idx": {
           "name": "wt_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         },
         "wt_user_created_idx": {
           "name": "wt_user_created_idx",
-          "columns": [
-            "userId",
-            "createdAt"
-          ],
+          "columns": ["userId", "createdAt"],
           "isUnique": false
         }
       },
@@ -2263,12 +2118,8 @@
           "name": "workflowTemplate_userId_user_id_fk",
           "tableFrom": "workflowTemplate",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2376,10 +2227,7 @@
       "indexes": {
         "workshop_draft_user_updated_idx": {
           "name": "workshop_draft_user_updated_idx",
-          "columns": [
-            "userId",
-            "updatedAt"
-          ],
+          "columns": ["userId", "updatedAt"],
           "isUnique": false
         }
       },
@@ -2503,16 +2351,12 @@
       "indexes": {
         "workshop_session_user_idx": {
           "name": "workshop_session_user_idx",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": false
         },
         "workshop_session_updated_idx": {
           "name": "workshop_session_updated_idx",
-          "columns": [
-            "updatedAt"
-          ],
+          "columns": ["updatedAt"],
           "isUnique": false
         }
       },
