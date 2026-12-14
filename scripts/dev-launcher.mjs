@@ -888,12 +888,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (process.env.COMFYAPP_LAUNCHER_DRY_RUN === "1") {
     process.stdout.write("dry-run：未启动任何进程\n");
   } else {
-    run()
-      .then((code) => process.exit(code))
-      .catch(async (error) => {
-        log(`启动编排异常：${error?.stack ?? error}`, "ERROR");
-        await reapAll();
-        process.exit(1);
-      });
+    try {
+      process.exit(await run());
+    } catch (error) {
+      log(`启动编排异常：${error instanceof Error ? error.stack : String(error)}`, "ERROR");
+      await reapAll();
+      process.exit(1);
+    }
   }
 }

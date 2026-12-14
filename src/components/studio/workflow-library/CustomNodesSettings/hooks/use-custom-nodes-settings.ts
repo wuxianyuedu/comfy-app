@@ -33,6 +33,7 @@ import type {
   SummaryPkg,
 } from "../types";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
+import { omitKey } from "~/lib/omit-key";
 
 import { deriveParentBlocks, deriveTotals, type ParentBlock } from "./custom-nodes-blocks";
 import { consumeParseStream, consumeSettingsStream } from "./custom-nodes-stream";
@@ -422,11 +423,7 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
    *  `onParseSingle`）。留在本 hook 里而不是搬过去：它是个 `setState` 包装，
    *  主 hook 的其它地方也用它，搬走会变成「两个模块互相递状态」。 */
   function clearPerPkgParsing(pkgPath: string) {
-    setPerPkgParsing((parsing) => {
-      const next = { ...parsing };
-      delete next[pkgPath];
-      return next;
-    });
+    setPerPkgParsing((parsing) => omitKey(parsing, pkgPath));
   }
 
   /* 三个解析入口（全部 / 单条子包 / 单个父目录）在 `use-parse-actions.ts`：

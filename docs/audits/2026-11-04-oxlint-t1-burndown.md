@@ -1915,6 +1915,18 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
    `workflow-param-mapping.ts` 找 `exposedParamsForMode` —— 第 13 刀拆件后入口只剩转出；
    判据改成读 `workflow-param-mapping*` 一族。
 
+**清账进度（2026-12-14，B 批：`no-dynamic-delete` 9 处 + `use-unknown-in-catch-callback-variable` 1 处清底）**：
+
+- `no-dynamic-delete` 9 处分两类：
+  - **在 setState 函数式 updater 里**（6 处）：`const next = { …prev }; delete next[k]; return next;`
+    → `omitKey(prev, k)`。不能直接用 `Reflect.deleteProperty` —— updater 里的裸调用语句会被
+    `check-react-updater-purity`（ISSUE #141）判红，`omitKey` 就是为这两条判据的交集立的出口。
+  - **局部对象**（`raw-overrides.ts` 1 处）：直接 `Reflect.deleteProperty(inputs, key)`。
+  - `WorkflowLibraryList` 的 toggle 两处顺手把 `if/else` 收成三元（顺带减 4 行）。
+- `use-unknown-in-catch-callback-variable` 只剩 `scripts/dev-launcher.mjs` 一处：`.mjs` 里没法给
+  `.catch(cb)` 的参数注解 `unknown`（规则要求的就是那个注解），改 `try/catch` —— catch 绑定天然是
+  `unknown`，收尾逻辑（log + reapAll + exit 1）逐字照搬。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

@@ -168,6 +168,17 @@ const ZERO_RULES = [
   // `Promise<ReactNode>` 一支）→ 显式收窄返回类型；`refreshComfyQueue` 要按**对象身份**复用并发
   // 请求（`async` 会另包新 Promise）→ 改箭头形态，正好不入检查面。
   { rule: "typescript/promise-function-async", issue: "#6444（B 批：117 处全清）" },
+  // ── #6444「全规则档」B 批（2026-12-14）：两条尾巴规则清底（各剩 9 / 1 处）。
+  // `no-dynamic-delete`：`delete obj[k]` 全部改 `omitKey()` 纯函数出口（setState updater 里不能用
+  // `Reflect.deleteProperty` 裸调用语句，那会撞 `check-react-updater-purity`），非 updater 的局部
+  // 变量直接用 `Reflect.deleteProperty`。
+  { rule: "typescript/no-dynamic-delete", issue: "#6444（B 批：9 处全清）" },
+  // `use-unknown-in-catch-callback-variable`：只剩 `scripts/dev-launcher.mjs` 一处 —— `.mjs` 里
+  // 没法给 `.catch(cb)` 的参数注解 `unknown`，改 try/catch（catch 绑定天然是 unknown）。
+  {
+    rule: "typescript/use-unknown-in-catch-callback-variable",
+    issue: "#6444（B 批：1 处全清，改 try/catch）",
+  },
   // ── #6444「全规则档」B 批（2026-12-14）：`typescript/array-type` 整件清零。
   // 口径 `default: "generic"`（预设原值，闸沿用预设选项）：116 份 / 577 处 `T[]` → `Array<T>`，
   // 嵌套二维由 `--fix` 两轮收敛（内层先成 `Array<string>[]`、外层再包一层）。
