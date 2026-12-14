@@ -252,7 +252,12 @@ progress.step("2.1 启动脚本同步");
 // 入口就会在运行时 ENOENT，而表现只是「双击没反应」。
 // 清单与白名单同源：scripts/standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS。
 const launcherDestDir = join(staticDir, "scripts");
-for (const launcherFile of RUNTIME_SCRIPTS.filter((name) => name.endsWith(".mjs"))) {
+/* `.mjs` 是编排器闭包；`.py` 是代码成片的 Blender 固定载荷（P4-C：driver.py + engine/），
+ * 同样逐文件登记、同样必须进 static —— 只登记不复制的话，桌包里渲染载荷缺失而
+ * 构建期不报，表现是用户点「渲染这镜」才收到 PRECONDITION_FAILED。 */
+for (const launcherFile of RUNTIME_SCRIPTS.filter(
+  (name) => name.endsWith(".mjs") || name.endsWith(".py"),
+)) {
   // BUILT_RUNTIME_SCRIPTS 是构建期由 scripts/build/build-executor-host.mjs 直接写进
   // .next/standalone 的产物（宿主的预编译运行时图，3-E1 / ISSUE #1169）——仓库里
   // 没有同名源文件，按「清单漂移」失败会把人引向错误方向。它们随下面的整树拷贝
@@ -431,6 +436,9 @@ for (const payloadFile of [
   // 被 §装配 白名单误剪掉的表现是「壳起不了 server」（ISSUE #1216）。
   "scripts/standalone-runtime.mjs",
   "scripts/launcher-core/standalone-runtime-env.mjs",
+  // 代码成片的 Blender 载荷（P4-C）：缺这两件 = 运行时「找不到渲染载荷」。
+  "scripts/renderer/blender/driver.py",
+  "scripts/renderer/blender/engine/__init__.py",
   // 首启建表的 DDL（上面 §首启建表 产出）：缺它 = 桌包首启建不出表，页面 200 接口全 500。
   "schema.sql",
 ]) {

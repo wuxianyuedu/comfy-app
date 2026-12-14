@@ -170,6 +170,18 @@ const ALLOWED_SCRIPTS = new Set([
   // 目录（ISSUE #3498）。standalone-runtime.mjs 经 buildStandaloneRuntimeEnv 把算出的
   // 根透传给 Next server，两侧必须指同一处。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/app-data-dir.mjs",
+
+  // 代码成片的 Blender 固定载荷（P4-C）：与 RUNTIME_SCRIPTS 逐字同源（集合相等由
+  // tests/dist-artifact-hygiene.test.ts 核对）。
+  "renderer/blender/driver.py",
+  "renderer/blender/engine/__init__.py",
+  "renderer/blender/engine/anim.py",
+  "renderer/blender/engine/cel.py",
+  "renderer/blender/engine/clouds.py",
+  "renderer/blender/engine/core.py",
+  "renderer/blender/engine/instancing.py",
+  "renderer/blender/engine/post.py",
+  "renderer/blender/engine/sky.py",
 ]);
 
 /** Next 自带运行时脚本目录（相对产物根）。 */
@@ -281,6 +293,9 @@ const REQUIRED_HOST_FILES = [
  * 判据同 REQUIRED_HOST_FILES：缺件不在构建期报错，只在用户双击时表现为起不来。
  */
 const REQUIRED_PAYLOAD_FILES = [
+  // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
+  "scripts/renderer/blender/driver.py",
+  "scripts/renderer/blender/engine/__init__.py",
   // standalone 运行入口与它的环境装配（ISSUE #1216）：分发产物按硬规则 17 不含 .env，
   // 运行期配置只能由这份入口装配。
   "scripts/standalone-runtime.mjs",
