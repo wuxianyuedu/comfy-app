@@ -78,7 +78,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | 1 | PR 事件起两条 CNB 流水线 | `.cnb.yml` | 两条各带自己的锁（`pr-$CNB_PULL_REQUEST_IID` / `mirror-pr-$CNB_PULL_REQUEST_IID`），**不共用**（共用会让一条掐掉另一条） |
 | 2 | 镜像同步：推 refs 并派发 GA | `scripts/ci/ci-github-mirror-push.mjs` | 15m 外框；推送预算与 LFS 各自独立；**令牌缺席/被拒 ⇒ 折红**（推不出去 = 这一跑没判过 = 不许合） |
-| 3 | GA 四格判据 | `.github/workflows/pr-gate.yml` | `static-gates`（19 项静态结构判据）/ `typecheck-db-format`（类型 / oxfmt / ESLint 零警告 / lib Node-only）/ `test-gates`（固定结构用例 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁） |
+| 3 | GA 四格判据 | `.github/workflows/pr-gate.yml` | `static-gates`（静态结构判据：分支守卫 / 提交声明 / 文件结构 / 跨平台动作 / 函数长度 / 循环依赖 / 主题色 / UI 与逻辑分离 / `@ts-nocheck` 台账等十余项）/ `typecheck-db-format`（类型 / oxfmt / ESLint 零警告 / lib Node-only）/ `test-gates`（固定结构用例 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁） |
 | 4 | 收尾回调 | 同文件 `ga-verdict-callback` | `needs` 四格 + `if: always()`：**总要在**，否则判红时反而没有结论 |
 | 5 | 送结论回 CNB | `scripts/ci/ci-ga-verdict-callback.mjs` | `event=api_trigger_ga_verdict`、`sha=<预合并 sha>`、`env.GA_VERDICT`、`env.GA_CALLBACK_SHA`、`env.GA_PR_NUMBER`、`env.GA_ROLE` |
 | 6 | 折三态 | `.cnb.yml` 的 `GA 结论判定`（内联 sh） | 六态归属读数（`no-sha` / `unbound` / `merge-env-absent` / `other-sha` / `bound`）+ `GA_VERDICT` 绿词⇒0、红词或缺席⇒1、不同源或角色不对⇒2 |
@@ -164,7 +164,7 @@ flowchart LR
 **等满 914s / 900s** 才放弃；真失败行要手工 `cnb assets get-files -v` → 剥 BOM → base64 → gunzip 才拿到。
 同一单还记着两个附带坑：`--fetch-issue` 在 `list-comments` 没答时只落正文；`assets get-files` 应答带 BOM。
 
-### 7-2 `.common` 锚点在册而无人引用（待立单）
+### 7-2 `.common` 锚点在册而无人引用（#6674）
 
 `.cnb.yml` 里 `<<: *common` 现在是 **0 处**（只有散文在讲它）；PR 主列 / 镜像出口 / 判决回调 / 派发口
 全部自带 runner 形态。而 `tests/no-platform-ci-config.test.ts` 仍按 `.common` 的 runner 与 `lock` 断言
@@ -173,7 +173,7 @@ flowchart LR
 这不是「配置写错了」，是台账那一族的老问题：**在册而无人出勤**。留着的代价是它继续骗过读配置的人
 （顶注至今描述着自托管形态）与读用例的人（以为还有人守它）。
 
-### 7-3 `--diagnose` 的「下一动作」曾指向两条走不通的路（本轮另立单修）
+### 7-3 `--diagnose` 的「下一动作」曾指向两条走不通的路（#6675）
 
 旧话术在「回读格 fail-closed 且同一跑里没有别的失败格」这一档写：
 
