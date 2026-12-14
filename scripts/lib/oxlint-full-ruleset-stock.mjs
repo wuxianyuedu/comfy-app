@@ -79,8 +79,6 @@ import { stock as noNonNullAssertion } from "./oxlint-full-ruleset-stock/no-non-
 import { stock as noUnnecessaryConditionP1 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p1.mjs";
 import { stock as noUnnecessaryConditionP2 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p2.mjs";
 import { stock as noConsole } from "./oxlint-full-ruleset-stock/no-console.mjs";
-import { stock as noDynamicDelete } from "./oxlint-full-ruleset-stock/no-dynamic-delete.mjs";
-import { stock as useUnknownInCatchCallbackVariable } from "./oxlint-full-ruleset-stock/use-unknown-in-catch-callback-variable.mjs";
 import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-stock/function-component-definition-p1.mjs";
 import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
 import { stock as filenameCaseP1 } from "./oxlint-full-ruleset-stock/filename-case-p1.mjs";
@@ -188,11 +186,6 @@ export const fullRulesetStock = [
   { rule: "no-shadow", files: noShadow },
   { rule: "no-underscore-dangle", files: noUnderscoreDangle },
   { rule: "max-depth", files: maxDepth },
-  { rule: "typescript/no-dynamic-delete", files: noDynamicDelete },
-  {
-    rule: "typescript/use-unknown-in-catch-callback-variable",
-    files: useUnknownInCatchCallbackVariable,
-  },
 ];
 
 /**

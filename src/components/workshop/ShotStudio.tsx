@@ -39,6 +39,7 @@ import { ShotInspector } from "./ShotInspector";
 import { errorMessage } from "~/lib/error-message";
 import { paramString } from "~/lib/workshop/param-coerce";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
+import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
 
 type Props = {
@@ -234,13 +235,10 @@ export function ShotStudio({
 
   function setShotError(id: string, message: string | undefined) {
     setErrors((prev) => {
-      const next = { ...prev };
       if (message !== undefined && message !== "") {
-        next[id] = message;
-      } else {
-        delete next[id];
+        return { ...prev, [id]: message };
       }
-      return next;
+      return omitKey(prev, id);
     });
   }
 

@@ -42,6 +42,7 @@ import { Button } from "~/components/ui/button";
 import { FieldLabel } from "~/components/ui/field";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Icon } from "~/components/ui/icon";
+import { omitKey } from "~/lib/omit-key";
 
 type Props = {
   /** 本入口的模型选择（#4834 统一级联）：先模式（文生视频 / 图生视频…）再选
@@ -362,13 +363,10 @@ export function VideoStudio({
 
   function setShotError(id: string, message: string | undefined) {
     setErrors((prev) => {
-      const next = { ...prev };
       if (message !== undefined && message !== "") {
-        next[id] = message;
-      } else {
-        delete next[id];
+        return { ...prev, [id]: message };
       }
-      return next;
+      return omitKey(prev, id);
     });
   }
 
