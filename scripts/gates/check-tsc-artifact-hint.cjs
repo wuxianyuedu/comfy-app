@@ -45,9 +45,10 @@ function toPosix(p) {
  * 认的是两个**目录段**，不是任何以它们开头的名字（`.nextify/` 不算）：
  *  · `.next/` —— Next 的生成物（ISSUE #1182 的现场）；
  *  · `.storybook/generated/` —— 组件工作台的生成件，由 `scripts/devtools/storybook-assets.mjs`
- *    在 `pnpm storybook` 启动时现算、整目录 gitignore（ISSUE #1409 提到的同族）。
- *    它今天已不再被任何源码静态 import（那条修法见 ISSUE #1409 的 PR），但
- *    「生成物里的报错」这一类形态仍然会以组 A 出现，认得出来就能少一轮怀疑自己。
+ *    在 `pnpm storybook` 启动时现算、整目录 gitignore（同族现场见 ISSUE #1409）。
+ *    它今天已不再被任何源码静态 import（gitignore + 现算这两条把引用面关掉了），但
+ *    「生成物里的报错」这一类形态仍然会以组 A 出现 —— 那一目录在盘上真实存在，
+ *    按文件路径扫到的报错与「人写的源码」混在同一份清单里，认得出来就能少一轮怀疑自己。
  */
 function isArtifact(filePath) {
   const p = toPosix(filePath);
