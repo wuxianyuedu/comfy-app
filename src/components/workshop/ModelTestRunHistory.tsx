@@ -25,6 +25,7 @@ import { formatClock } from "~/lib/time-format";
 import { tailWindow } from "~/lib/page-window";
 import { clampText } from "~/lib/text-clamp";
 import { classifyModelTestError, type ModelTestRun } from "./model-test-runs";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 import { ModelTestMediaPreview, RunRowThumb } from "./ModelTestMediaPreview";
 import { MODEL_TEST_KIND_LABELS } from "./model-test-config";
 import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
@@ -254,11 +255,13 @@ export function ModelTestRunHistory({
     return null;
   }
   return (
-    <section className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4 shadow-sm">
+    <CollapsiblePanel
+      hint={`最近 ${String(runs.length)} 次`}
+      icon={<History />}
+      storageKey="workshop:model-test-runs-collapse:v1"
+      title="运行记录"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <History className="text-primary-strong size-4" />
-        <h2 className="text-sm font-semibold">运行记录</h2>
-        <span className="text-2xs text-ink-muted">最近 {String(runs.length)} 次</span>
         {onScopeChange !== undefined && (
           <div aria-label="运行记录范围" className="flex items-center gap-1" role="radiogroup">
             <SelectChip
@@ -413,6 +416,6 @@ export function ModelTestRunHistory({
           <ParamTable runs={compared} />
         </div>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }
