@@ -810,7 +810,6 @@ export * from "./schema-character";
 // ── 生图暂停控制（ISSUE #5055）：单行表，拆出独立文件同理（900 行文件行数硬闸）──
 export * from "./schema-generation-control";
 
-// ── 工作流库四表（#6355）：schema.ts 触到 900 行文件行数硬闸（规范 §12.6）后
-// 拆到 schema-workflow.ts，这里原样再导出，`~/server/db/schema` 的导入面与
-// drizzle-kit 的导出面均无损。
+// ── 工作流库四表(#6355) / 代码成片两表(P4-B)：拆件后原样再导出，`~/server/db/schema` 导入面与 drizzle-kit 导出面均无损。──
 export * from "./schema-workflow";
+export * from "./schema-codefilm";

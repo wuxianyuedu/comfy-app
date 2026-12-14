@@ -53,12 +53,24 @@ export type RenderBlenderDeps = {
   engineDir: () => string;
   /** `blender --version` 的探测结果。 */
   ffmpegAvailable: () => Promise<boolean>;
+  /** 驱动每写出一批帧时回报（`progress.json` 轮询；不传就不轮询）。 */
+  onProgress?: (done: number, total: number) => void;
   probe: (bin: string) => Promise<{ message?: string; ok: boolean; version: string }>;
   /** 产物根（默认 `generated/`；测试指到临时目录）。 */
   root: () => string;
-  /** 起驱动；默认实现含超时与整树回收。 */
-  runDriver: (args: Array<string>, timeoutMs: number) => Promise<{ code: number; stderr: string }>;
-  runFfmpeg: (args: Array<string>, timeoutMs: number) => Promise<{ code: number; stderr: string }>;
+  /** 起驱动；默认实现含超时与整树回收。`signal` 由调用方给（取消 = 整树回收）。 */
+  runDriver: (
+    args: Array<string>,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ) => Promise<{ code: number; stderr: string }>;
+  runFfmpeg: (
+    args: Array<string>,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ) => Promise<{ code: number; stderr: string }>;
+  /** 取消信号：中止即整树回收，抛 `RenderCancelledError`。 */
+  signal?: AbortSignal;
   timeoutMs: number;
 };
 
@@ -112,41 +124,89 @@ async function defaultProbe(
   });
 }
 
-/** 带超时与整树回收的 spawn（Blender 与 ffmpeg 共用）。超时赛跑走 `~/lib/with-timeout`
- *  （P58 唯一出口）：定时器由它保证清掉，这里只负责「超时那一刻杀整棵树」。 */
+/** 带超时、取消与整树回收的 spawn（Blender 与 ffmpeg 共用）。超时赛跑走 `~/lib/with-timeout`
+ *  （P58 唯一出口）：定时器由它保证清掉，这里只负责「超时 / 取消那一刻杀整棵树」。 */
 async function runWithTimeout(
   args: Array<string>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<{ code: number; stderr: string }> {
   const [bin, ...rest] = args;
   if (bin === undefined) {
     return { code: -2, stderr: "empty argv" };
   }
+  if (signal?.aborted === true) {
+    return { code: -3, stderr: "cancelled" };
+  }
   const cp = spawn(/* turbopackIgnore: true */ bin, rest);
   const sink = createStderrTailSink();
   cp.stderr.on("data", sink.sink);
   const fallback = { code: -1, stderr: "" };
-  const result = await withTimeoutResult(
-    new Promise<{ code: number; stderr: string }>((resolve) => {
-      cp.on("close", (code) => {
-        resolve({ code: code ?? -1, stderr: sink.text() });
-      });
-      cp.on("error", (error) => {
-        resolve({ code: -2, stderr: `spawn 失败：${error.message}` });
-      });
-    }),
-    timeoutMs,
-    fallback,
-    {
-      onTimeout: () => {
-        fallback.stderr = `${sink.text()}\n(超时 ${Math.round(timeoutMs / 1000)}s，已整树回收)`;
-        if (cp.pid !== undefined) {
-          void killProcessTree({ detached: false, force: true, pid: cp.pid });
-        }
+  /* 取消：先杀整棵树，close 事件随后带着 -3 的结论收口。 */
+  const onAbort = (): void => {
+    if (cp.pid !== undefined) {
+      void killProcessTree({ detached: false, force: true, pid: cp.pid });
+    }
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    const result = await withTimeoutResult(
+      new Promise<{ code: number; stderr: string }>((resolve) => {
+        cp.on("close", (code) => {
+          if (signal?.aborted === true) {
+            resolve({ code: -3, stderr: "cancelled" });
+            return;
+          }
+          resolve({ code: code ?? -1, stderr: sink.text() });
+        });
+        cp.on("error", (error) => {
+          resolve({ code: -2, stderr: `spawn 失败：${error.message}` });
+        });
+      }),
+      timeoutMs,
+      fallback,
+      {
+        onTimeout: () => {
+          fallback.stderr = `${sink.text()}\n(超时 ${Math.round(timeoutMs / 1000)}s，已整树回收)`;
+          if (cp.pid !== undefined) {
+            void killProcessTree({ detached: false, force: true, pid: cp.pid });
+          }
+        },
       },
-    },
-  );
-  return result;
+    );
+    return result;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/** 取消（`signal` 中止或驱动被整树回收）时抛这个：运行器据此写 `CANCELLED` 而不是 `FAILED`。 */
+export class RenderCancelledError extends Error {
+  constructor() {
+    super("渲染已取消");
+    this.name = "RenderCancelledError";
+  }
+}
+
+/** 读驱动写的 `progress.json`（每 5 帧一次）；文件不在 / 形状不对当没有。 */
+async function readDriverProgress(
+  workDir: string,
+): Promise<{ done: number; total: number } | null> {
+  try {
+    const raw = await fs.readFile(path.join(workDir, "progress.json"), "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) {
+      return null;
+    }
+    const done = parsed.done;
+    const total = parsed.total;
+    if (typeof done !== "number" || typeof total !== "number" || total <= 0) {
+      return null;
+    }
+    return { done, total };
+  } catch {
+    return null;
+  }
 }
 
 /** 真渲染：写作业 → 起驱动 → 核帧数 → ffmpeg 出 mp4。 */
@@ -165,6 +225,8 @@ export async function renderBlender(
     root: overrides.root ?? (() => generatedRoot()),
     runDriver: overrides.runDriver ?? runWithTimeout,
     runFfmpeg: overrides.runFfmpeg ?? runWithTimeout,
+    onProgress: overrides.onProgress,
+    signal: overrides.signal,
     timeoutMs: overrides.timeoutMs ?? Math.min(15 * 60_000, 60_000 + job.frames * 8000),
   };
 
@@ -208,22 +270,46 @@ export async function renderBlender(
   await fs.writeFile(jobPath, JSON.stringify(job, null, 2), "utf8");
 
   const started = Date.now();
-  const run = await deps.runDriver(
-    [
-      bin,
-      "--background",
-      "--factory-startup",
-      "--python-exit-code",
-      "1",
-      "--python",
-      driver,
-      "--",
-      jobPath,
-      framesDir,
-    ],
-    deps.timeoutMs,
-  );
+  const onProgress = deps.onProgress;
+  let progressTimer: ReturnType<typeof setInterval> | null = null;
+  if (onProgress !== undefined) {
+    progressTimer = setInterval(() => {
+      void readDriverProgress(workDir)
+        .then((progress) => {
+          if (progress !== null) {
+            onProgress(progress.done, progress.total);
+          }
+        })
+        .catch(() => undefined);
+    }, 1000);
+  }
+  let run: { code: number; stderr: string };
+  try {
+    run = await deps.runDriver(
+      [
+        bin,
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        driver,
+        "--",
+        jobPath,
+        framesDir,
+      ],
+      deps.timeoutMs,
+      deps.signal,
+    );
+  } finally {
+    if (progressTimer !== null) {
+      clearInterval(progressTimer);
+    }
+  }
   const elapsed = Date.now() - started;
+  if (run.code === -3 || deps.signal?.aborted === true) {
+    throw new RenderCancelledError();
+  }
   if (run.code !== 0) {
     const failure = await fs
       .readFile(path.join(workDir, "failed.json"), "utf8")
@@ -272,7 +358,11 @@ export async function renderBlender(
       outputPath,
     ],
     180_000,
+    deps.signal,
   );
+  if (encoded.code === -3) {
+    throw new RenderCancelledError();
+  }
   if (encoded.code !== 0) {
     log.warn("帧序列编码失败", { code: encoded.code, renderId, tail: encoded.stderr.slice(-300) });
     throw new TRPCError({

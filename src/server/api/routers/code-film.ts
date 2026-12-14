@@ -8,6 +8,8 @@
  * P2′ 追加季合同口：seasonPreview（拆集预览）、renderSeason（逐集落库），
  * 入队复用现成 `seriesGeneration.batchGenerateSeason`，不在此重建批量栈。
  * P3-B 追加 renderVideo：合同 → RenderPlan → ffmpeg mp4（不执行用户代码）。
+ * P4-B 追加持久化与渲染历史：saveFilm / listFilms / getFilm / renders /
+ * renderShot / cancelRender / adoptRender / compose（两表 + 进程内串行运行器）。
  *
  * 错误出口按规范 10.9：tRPC 一律 TRPCError 带正确 code，客户端拿得到分支。
  */
@@ -32,6 +34,10 @@ import { renderSeason } from "~/server/codefilm/season-orchestrator";
 import { compileRenderPlan } from "~/lib/codefilm/render-plan";
 import { renderVideo } from "~/server/codefilm/render-video";
 import { renderThree } from "~/server/codefilm/render-three";
+import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
+import { isActiveRenderStatus } from "~/lib/codefilm/render-status";
+import { startShotRender, cancelShotRender } from "~/server/codefilm/render-runner";
+import { composeCodeFilm } from "~/server/codefilm/compose-codefilm";
 
 /** 入参就是合同 JSON；用 z.unknown 接住后由 contract-schema 做唯一校验，
  *  这样 ZodError 的字段路径就是合同字段路径，不套一层 input 外壳。 */
@@ -210,5 +216,124 @@ export const codeFilmRouter = createTRPCRouter({
       return input.backend === "three"
         ? renderThree({ frameStep: input.frameStep, plan, renderId: input.renderId })
         : renderVideo(plan, input.renderId);
+    }),
+
+  /* ── P4-B：合同持久化 / 渲染历史 / 逐镜重渲 / 成片 ─────────────────────
+   * 显式触发、不建第二套队列：renderShot 建一行历史后交给进程内串行运行器；
+   * compose 只拼接「已采用（或最近成功）」的片段。 */
+
+  /** 保存合同：无 id 新建（version=1），有 id 覆盖并把 version +1。 */
+  saveFilm: authedProcedure
+    .input(
+      z.object({
+        contract: contractInput,
+        id: z.string().min(1).optional(),
+        projectId: z.string().optional(),
+        title: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const contract = parseContract(input.contract);
+      const report = checkContract(contract);
+      if (!report.ok) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `合同未通过静态 QA：${report.issues
+            .map((issue) => `${issue.path}: ${issue.message}`)
+            .join("; ")}`,
+        });
+      }
+      if (input.id === undefined) {
+        return codeFilmRepository.createForUser(ctx.user.id, {
+          contract,
+          projectId: input.projectId ?? null,
+          title: input.title,
+        });
+      }
+      return codeFilmRepository.saveForUser(ctx.user.id, input.id, {
+        contract,
+        projectId: input.projectId,
+        title: input.title,
+      });
+    }),
+
+  /** 当前用户的成片列表（最近更新在前）。 */
+  listFilms: authedProcedure.query(({ ctx }) => codeFilmRepository.listByUser(ctx.user.id)),
+
+  /** 单部成片 + 全部渲染历史。 */
+  getFilm: authedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const film = await codeFilmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (film === null) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "代码成片不存在" });
+      }
+      return { film, renders: await codeFilmRenderRepository.listByFilm(film.id) };
+    }),
+
+  /** 一部成片的渲染历史（最近创建在前）。 */
+  renders: authedProcedure
+    .input(z.object({ filmId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const film = await codeFilmRepository.findByIdForUser(ctx.user.id, input.filmId);
+      if (film === null) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "代码成片不存在" });
+      }
+      return codeFilmRenderRepository.listByFilm(film.id);
+    }),
+
+  /** 逐镜渲染（显式触发）：建历史行后交给进程内串行运行器，立刻返回 PENDING 行。 */
+  renderShot: authedProcedure
+    .input(z.object({ filmId: z.string().min(1), shotId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const film = await codeFilmRepository.findByIdForUser(ctx.user.id, input.filmId);
+      if (film === null) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "代码成片不存在" });
+      }
+      return startShotRender(film, input.shotId);
+    }),
+
+  /** 取消一次渲染（排队中或进行中）：进行中的整树回收。 */
+  cancelRender: authedProcedure
+    .input(z.object({ renderId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => ({
+      cancelled: await cancelShotRender(ctx.user.id, input.renderId),
+    })),
+
+  /** 采用某一版：只挪 adoptedAt 指针，不删历史。 */
+  adoptRender: authedProcedure
+    .input(z.object({ renderId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await codeFilmRenderRepository.findByIdForUser(ctx.user.id, input.renderId);
+      if (row === null) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "渲染记录不存在" });
+      }
+      const adopted = await codeFilmRenderRepository.adopt(row.filmId, row.shotId, row.id);
+      if (!adopted) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "只有已完成的渲染可以设为采用",
+        });
+      }
+      return { adopted, renderId: row.id };
+    }),
+
+  /** 合成成片：拼接每镜采用（或最近成功）的片段，ffprobe 自检时长。 */
+  compose: authedProcedure
+    .input(z.object({ filmId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const film = await codeFilmRepository.findByIdForUser(ctx.user.id, input.filmId);
+      if (film === null) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "代码成片不存在" });
+      }
+      const rows = await codeFilmRenderRepository.listByFilm(film.id);
+      const active = rows.find((row) => isActiveRenderStatus(row.status));
+      if (active !== undefined) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: `还有渲染在进行（${active.id} · 镜头 ${active.shotId}），等它结束或先取消再合成`,
+        });
+      }
+      return composeCodeFilm(film);
     }),
 });

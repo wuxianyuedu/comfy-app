@@ -47,6 +47,7 @@ const jsonColumns = new Set<string>([
   "capabilities",
   "reasoningLevels",
   "reasoningParamMapping",
+  "contract",
 ]);
 
 const TABLES = [
@@ -82,6 +83,8 @@ const TABLES = [
   "character",
   "episode_character",
   "seriesAsset",
+  "codeFilm",
+  "codeFilmRender",
   "episode_asset",
   "characterProfile",
   "generationControl",
@@ -265,6 +268,19 @@ CREATE TABLE IF NOT EXISTS characterProfile (
   source TEXT NOT NULL DEFAULT 'manual', taskId TEXT, params TEXT, width INTEGER, height INTEGER,
   qualityScore INTEGER, qualityIssues TEXT,
   createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS codeFilm (
+  id TEXT PRIMARY KEY, userId TEXT NOT NULL, projectId TEXT, title TEXT NOT NULL,
+  contract TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, finalVideo TEXT,
+  createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS codeFilmRender (
+  id TEXT PRIMARY KEY, filmId TEXT NOT NULL, shotId TEXT NOT NULL,
+  backend TEXT NOT NULL DEFAULT 'blender', contractHash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING', progress INTEGER NOT NULL DEFAULT 0,
+  logs TEXT, outputUrl TEXT, durationMs INTEGER, error TEXT,
+  adoptedAt TEXT, startedAt TEXT, finishedAt TEXT, createdAt TEXT NOT NULL
 );
 
 -- 与 schema.ts 对齐的唯一索引（缺了它们，仓储的 onConflictDoUpdate 会直接抛
