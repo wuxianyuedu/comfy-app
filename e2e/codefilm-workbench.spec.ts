@@ -13,7 +13,10 @@ import { expect, test, type Page } from "@playwright/test";
 const activeView = (page: Page) => page.locator("[data-view]:not(.hidden)").first();
 
 test.describe("代码成片工作台 @critical", () => {
-  test("新建 → 两镜 → 校验 → 插入配色 → 渲染触发给出口或进入队列", async ({ page }) => {
+  test("新建 → 两镜 → 校验 → 插入配色 → three 首帧预览 → 渲染触发给出口或进入队列", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
     await page.goto("/workspace");
     await page.getByRole("button", { name: "代码成片", exact: true }).first().click();
     const view = activeView(page);
@@ -29,6 +32,10 @@ test.describe("代码成片工作台 @critical", () => {
     /* 服务端静态 QA 的真实结论（校验按钮 → notice 行）。 */
     await view.getByRole("button", { name: "校验" }).click();
     await expect(view.getByText("合同通过静态校验")).toBeVisible({ timeout: 15_000 });
+
+    /* 快速预览（three，不需要 Blender）：合同按 timeline 渲首帧并出 mp4。 */
+    await view.getByRole("button", { name: "快速预览" }).click();
+    await expect(view.locator("video").first()).toBeVisible({ timeout: 150_000 });
 
     /* 资产目录插入：配色 id 写进合同 JSON（保存前的草稿即可见到）。 */
     await view.getByRole("button", { name: "cloud_white" }).click();
