@@ -7,6 +7,7 @@ import {
   BookOpen,
   Box,
   Cable,
+  Clapperboard,
   Film,
   FlaskConical,
   Folder,
@@ -47,6 +48,7 @@ export type WorkspaceView =
   | "project"
   | "canvas"
   | "models"
+  | "codefilm"
   | "assets"
   | "referenceLibrary"
   | "characters"
@@ -152,6 +154,15 @@ export const NAV_ITEMS: Array<NavItem> = [
     group: "create",
     label: "模型",
     icon: <Box size={20} />,
+  },
+  {
+    /* 代码成片（P4-C）：Blender 生产后端的工作台 —— 合同编辑 / 逐镜渲染与历史 /
+       程序化资产目录 / 成片合成。与「模型」同属创建类入口，面向成片而非出图。 */
+    id: "codefilm",
+    group: "create",
+    label: "代码成片",
+    enabled: true,
+    icon: <Clapperboard size={20} />,
   },
   {
     /* 跨项目资产库（ISSUE #4868）：公共 / 项目两档归属 + 分类目录 +

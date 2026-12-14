@@ -50,6 +50,7 @@ export const VIEW_NAMES = {
   costumes: { label: "服饰库", route: null },
   accessories: { label: "装饰库", route: null },
   effects: { label: "特效库", route: null },
+  codefilm: { label: "代码成片", route: null },
   history: { label: "历史", route: null },
   queue: { label: "队列", route: null },
   comfyui: { label: "ComfyUI", route: null },

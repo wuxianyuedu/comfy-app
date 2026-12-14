@@ -169,6 +169,28 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
 
       <section className="border-border-subtle mt-5 border-t pt-5">
         <GroupHeading
+          description="代码成片的生产渲染由 Blender 完成；桌包不随包 Blender，请自备后在下方指路径。"
+          title="代码成片（Blender）"
+        />
+        <Field
+          label="Blender 可执行文件（绝对路径）"
+          onBlur={() => {
+            void c.savePrefs();
+          }}
+          onChange={(value) => {
+            c.patchSettings({ blenderPath: value });
+          }}
+          placeholder="例如 D:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+          value={c.drafts.settings.blenderPath ?? ""}
+        />
+        <p className="text-ink-soft -mt-2 mb-3 text-xs">
+          渲染器要求 Blender 主版本 ≥ 5（引擎按 5.x 的合成器与 AOV API 写成）。留空则读环境变量
+          COMFYAPP_BLENDER；两处都没有时，「代码成片」的逐镜渲染会返回可执行指引，不会静默失败。
+        </p>
+      </section>
+
+      <section className="border-border-subtle mt-5 border-t pt-5">
+        <GroupHeading
           description="提交任务时是否自动拉起 ComfyUI，以及本地文件工作流是否自动同步。"
           title="自动行为"
         />
