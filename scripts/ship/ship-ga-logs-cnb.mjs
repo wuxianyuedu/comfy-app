@@ -105,13 +105,19 @@ export function listRelayComments(run, slug, number) {
     "-v",
   ]);
   const list = res?.json && Array.isArray(res.json.data) ? res.json.data : null;
-  if (!list) return { hits: [], read: false };
+  if (!list) {
+    return { hits: [], read: false };
+  }
   /** @type {RelayMeta[]} */
   const hits = [];
   for (const c of list) {
-    if (!c || typeof c !== "object") continue;
+    if (!c || typeof c !== "object") {
+      continue;
+    }
     const hit = readRelayMarker(String(c.body ?? ""));
-    if (hit) hits.push(hit);
+    if (hit) {
+      hits.push(hit);
+    }
   }
   return { hits, read: true };
 }
@@ -168,15 +174,23 @@ export function pickRelayForSha(hits, sha) {
   for (let i = hits.length - 1; i >= 0; i -= 1) {
     const hit = hits[i];
     const s = String(hit?.sha ?? "").toLowerCase();
-    if (s !== "" && !seen.includes(s)) seen.push(s);
+    if (s !== "" && !seen.includes(s)) {
+      seen.push(s);
+    }
   }
   for (let i = hits.length - 1; i >= 0; i -= 1) {
     const hit = hits[i];
-    if (!hit) continue;
+    if (!hit) {
+      continue;
+    }
     const s = String(hit.sha ?? "").toLowerCase();
-    if (s === "") continue;
+    if (s === "") {
+      continue;
+    }
     const n = Math.min(s.length, target.length);
-    if (s.slice(0, n) === target.slice(0, n)) return { match: hit, shas: seen };
+    if (s.slice(0, n) === target.slice(0, n)) {
+      return { match: hit, shas: seen };
+    }
   }
   return { match: null, shas: seen };
 }
@@ -194,7 +208,9 @@ export function pickRelayForSha(hits, sha) {
  * @returns {string | null} 一行缺因；读到了时 null
  */
 export function describeAttachmentMiss(res) {
-  if (!res) return "`cnb assets get-files` 没有回出可解析的 JSON（命令缺失，或这一跳没起来）";
+  if (!res) {
+    return "`cnb assets get-files` 没有回出可解析的 JSON（命令缺失，或这一跳没起来）";
+  }
   const envelopeStatus = res.json?.status;
   const errcode = res.json?.errcode ?? res.json?.data?.errcode;
   const message =
@@ -210,7 +226,9 @@ export function describeAttachmentMiss(res) {
   const data = "data" in res.json ? res.json.data : undefined;
   if (typeof data !== "string") {
     const bits = [`status ${String(envelopeStatus ?? res.code)}`];
-    if (said !== "") bits.push(said);
+    if (said !== "") {
+      bits.push(said);
+    }
     const shape =
       data === undefined
         ? "没回正文"
@@ -249,9 +267,13 @@ const ASSET_PATH_ALT_MIN_SEGMENTS = 3;
  */
 export function assetPathCandidates(assetPath) {
   const raw = String(assetPath ?? "").replace(/^\/+/u, "");
-  if (raw === "") return [];
+  if (raw === "") {
+    return [];
+  }
   const segs = raw.split("/");
-  if (segs.length < ASSET_PATH_ALT_MIN_SEGMENTS + 1) return [raw];
+  if (segs.length < ASSET_PATH_ALT_MIN_SEGMENTS + 1) {
+    return [raw];
+  }
   const alt = segs.slice(1).join("/");
   return alt === "" || alt === raw ? [raw] : [raw, alt];
 }
@@ -277,7 +299,9 @@ export function fetchRelayAttachment(run, slug, assetPath) {
     /* `why === null` 只可能在 `res` 有 `data` 字符串时成立（见 `describeAttachmentMiss`），
      * 这里再答一次「不是字符串就回缺因」是为了让类型收窄有出处，不是第二套判据。 */
     const text = res?.json?.data;
-    if (why === null && typeof text === "string") return { text, why: null };
+    if (why === null && typeof text === "string") {
+      return { text, why: null };
+    }
     misses.push(why ?? "`cnb assets get-files` 没回正文");
   }
   /* 两种形状都没读到：缺因里**并列念出两种形状**（ISSUE #6434）—— 试错两次才猜到
@@ -314,7 +338,9 @@ export function readRelayAttachment(run, slug, assetPath) {
 export function decodeRelayPayload(b64, gunzip = gunzipSync) {
   try {
     const cleaned = String(b64 ?? "").replaceAll(/\s/gu, "");
-    if (cleaned === "") return null;
+    if (cleaned === "") {
+      return null;
+    }
     const out = gunzip(Buffer.from(cleaned, "base64"));
     return Buffer.from(out).toString("utf8");
   } catch {
@@ -339,11 +365,17 @@ export function decodeRelayPayload(b64, gunzip = gunzipSync) {
  */
 export function readRelayLogs(io) {
   const meta = pickRelayMeta(io);
-  if (!meta) return null;
+  if (!meta) {
+    return null;
+  }
   const b64 = readRelayAttachment(io.run, io.slug, meta.assetPath);
-  if (!b64) return null;
+  if (!b64) {
+    return null;
+  }
   const text = decodeRelayPayload(b64);
-  if (!text) return null;
+  if (!text) {
+    return null;
+  }
   return { meta, text };
 }
 
@@ -359,9 +391,13 @@ export function readRelayLogs(io) {
  */
 export function pickRelayMeta(io) {
   const { hits } = listRelayComments(io.run, io.slug, io.number);
-  if (hits.length === 0) return null;
+  if (hits.length === 0) {
+    return null;
+  }
   const want = normalizeSha(io.sha);
-  if (want === null) return hits.at(-1) ?? null;
+  if (want === null) {
+    return hits.at(-1) ?? null;
+  }
   return pickRelayForSha(hits, want).match ?? null;
 }
 

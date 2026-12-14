@@ -166,7 +166,9 @@ describe("e2e:which —— 入口本身", () => {
     expect(json.code).toBe(0);
     const raw: unknown = JSON.parse(json.output);
     expect(isRecord(raw)).toBe(true);
-    if (!isRecord(raw)) throw new Error("unreachable：上一行已断言");
+    if (!isRecord(raw)) {
+      throw new Error("unreachable：上一行已断言");
+    }
     expect(Array.isArray(raw.specs)).toBe(true);
     expect(raw.specs).toContain("e2e/main-journey.spec.ts");
     expect(typeof raw.command).toBe("string");

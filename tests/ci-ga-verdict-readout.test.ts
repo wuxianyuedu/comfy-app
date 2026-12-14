@@ -560,7 +560,9 @@ describe("回读预算对齐 GA 的最坏路径（#3593；#5807 压到 30m 后�
       }
       if (inJob) {
         const m = /^ {4}timeout-minutes:\s*(?<minutes>\d+)/.exec(line);
-        if (m?.groups?.minutes) return Number(m.groups.minutes);
+        if (m?.groups?.minutes) {
+          return Number(m.groups.minutes);
+        }
       }
     }
     return Number.NaN;

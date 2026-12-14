@@ -138,7 +138,9 @@ export function VideoQueueModal({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

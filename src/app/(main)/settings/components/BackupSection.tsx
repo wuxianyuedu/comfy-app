@@ -97,7 +97,9 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
   /** 数据库备份名 → 同刻的本机应用数据备份套（#3732）。 */
   const pairedAppDataDir = (dbName: string): string | null => {
     const stamp = stampOfDbBackup(dbName);
-    if (stamp === null) return null;
+    if (stamp === null) {
+      return null;
+    }
     return c.appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
   };
 

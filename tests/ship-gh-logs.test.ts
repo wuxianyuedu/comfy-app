@@ -503,7 +503,9 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      if (new URL(url).hostname === "api.github.com") {
+        ghCalls += 1;
+      }
       return Promise.resolve(textResponse("not found", 404));
     }) as typeof fetch;
     const r = await runOnce({
@@ -557,7 +559,9 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      if (new URL(url).hostname === "api.github.com") {
+        ghCalls += 1;
+      }
       return Promise.resolve(textResponse("not found", 404));
     }) as typeof fetch;
     const r = await runOnce({
@@ -652,7 +656,9 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      if (new URL(url).hostname === "api.github.com") {
+        ghCalls += 1;
+      }
       return Promise.resolve(textResponse("not found", 404));
     }) as typeof fetch;
     const r = await runOnce({
@@ -907,7 +913,9 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      if (new URL(url).hostname === "api.github.com") {
+        ghCalls += 1;
+      }
       return Promise.resolve(textResponse("not found", 404));
     }) as typeof fetch;
     const r = await runOnce({
@@ -1189,7 +1197,9 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     let ghCalls = 0;
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(url).hostname === "api.github.com") ghCalls += 1;
+      if (new URL(url).hostname === "api.github.com") {
+        ghCalls += 1;
+      }
       return Promise.resolve(textResponse("not found", 404));
     }) as typeof fetch;
     const r = await runOnce({

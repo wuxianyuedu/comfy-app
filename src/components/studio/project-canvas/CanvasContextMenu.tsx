@@ -31,7 +31,9 @@ export function CanvasContextMenu({ x, y, onPick, onPickTest, onClose }: CanvasC
     /* SAFETY: 类型断言已复核 */
     <DropdownMenu
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       open
     >

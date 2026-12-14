@@ -253,7 +253,9 @@ export function SizePresetTableModal({
        经 `popupClassName` 覆盖即可。 */
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

@@ -70,8 +70,12 @@ import { CODE } from "./ship-core.mjs";
  */
 export function pickPrClaimSha(ctx, explicit) {
   const { io, log, number } = ctx;
-  if (explicit !== null) return explicit;
-  if (!io.cnbIo) return null;
+  if (explicit !== null) {
+    return explicit;
+  }
+  if (!io.cnbIo) {
+    return null;
+  }
   const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
   const fromBuild = readPullMergeBuildSha({ ...cnb, pr: number });
   if (fromBuild !== null) {

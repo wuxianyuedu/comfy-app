@@ -37,10 +37,15 @@ function handleRovingKeyDown(
     return;
   }
   let next = -1;
-  if (isKeyIn(e.key, ["ArrowDown", "ArrowRight"])) next = (idx + 1) % items.length;
-  else if (isKeyIn(e.key, ["ArrowUp", "ArrowLeft"])) next = (idx - 1 + items.length) % items.length;
-  else if (isKeyIn(e.key, ["Home"])) next = 0;
-  else if (isKeyIn(e.key, ["End"])) next = items.length - 1;
+  if (isKeyIn(e.key, ["ArrowDown", "ArrowRight"])) {
+    next = (idx + 1) % items.length;
+  } else if (isKeyIn(e.key, ["ArrowUp", "ArrowLeft"])) {
+    next = (idx - 1 + items.length) % items.length;
+  } else if (isKeyIn(e.key, ["Home"])) {
+    next = 0;
+  } else if (isKeyIn(e.key, ["End"])) {
+    next = items.length - 1;
+  }
   if (next < 0) {
     return;
   }
@@ -99,11 +104,21 @@ export function AdapterNav({
     return candidates.filter((c) => {
       const summary = sourceOf(c.name);
       const configured = Boolean(summary);
-      if (modelFilter === "unconfigured" && configured) return false;
-      if (modelFilter === "official" && !summary?.official) return false;
-      if (modelFilter === "cloud" && !summary?.cloud) return false;
-      if (modelFilter === "override" && !(summary?.official && summary?.cloud)) return false;
-      if (!q) return true;
+      if (modelFilter === "unconfigured" && configured) {
+        return false;
+      }
+      if (modelFilter === "official" && !summary?.official) {
+        return false;
+      }
+      if (modelFilter === "cloud" && !summary?.cloud) {
+        return false;
+      }
+      if (modelFilter === "override" && !(summary?.official && summary?.cloud)) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
       const modeText = (summary?.modes ?? []).join(" ").toLowerCase();
       return (
         c.name.toLowerCase().includes(q) ||
@@ -146,10 +161,14 @@ export function AdapterNav({
     latestRef.current = { categoryExpansion, groups };
   });
   useEffect(() => {
-    if (!q) return;
+    if (!q) {
+      return;
+    }
     const { categoryExpansion: expansion, groups: current } = latestRef.current;
     for (const g of current) {
-      if (!expansion.isExpanded(g.kind)) expansion.set(g.kind, true);
+      if (!expansion.isExpanded(g.kind)) {
+        expansion.set(g.kind, true);
+      }
     }
     // 只在搜索词变化时自动展开，避免覆盖用户手动收起。
   }, [q, groupKindsKey]);

@@ -40,7 +40,9 @@ import {
 
 const tempRoots: Array<string> = [];
 afterEach(() => {
-  for (const r of tempRoots) fs.rmSync(r, { force: true, recursive: true });
+  for (const r of tempRoots) {
+    fs.rmSync(r, { force: true, recursive: true });
+  }
   tempRoots.length = 0;
 });
 
@@ -263,12 +265,18 @@ function cnbFetch(
       });
 
     if (method === "GET" && url.includes("/releases/tags/")) {
-      if (opts.fail === "get") return json({ errcode: 500 }, 500);
-      if (!exists) return json({ errcode: 404, errmsg: "not found" }, 404);
+      if (opts.fail === "get") {
+        return json({ errcode: 500 }, 500);
+      }
+      if (!exists) {
+        return json({ errcode: 404, errmsg: "not found" }, 404);
+      }
       return json({ data: { id: "77" } });
     }
     if (method === "POST" && url.endsWith("/-/releases")) {
-      if (opts.fail === "create") return json({ errcode: 403 }, 403);
+      if (opts.fail === "create") {
+        return json({ errcode: 403 }, 403);
+      }
       /* 服务端对 target_commitish 是硬必填（#3611 现场 400），假件按同一形状判。 */
       const raw = typeof body === "string" ? body : "{}";
       const parsed: unknown = JSON.parse(raw);
@@ -282,7 +290,9 @@ function cnbFetch(
       return json({ data: { id: "77" } }, 201);
     }
     if (method === "POST" && url.endsWith("/asset-upload-url")) {
-      if (opts.fail === "url") return json({ errcode: 500 }, 500);
+      if (opts.fail === "url") {
+        return json({ errcode: 500 }, 500);
+      }
       const raw = typeof body === "string" ? body : "{}";
       const parsed: unknown = JSON.parse(raw);
       const form = isRecord(parsed) ? parsed : {};
@@ -302,11 +312,15 @@ function cnbFetch(
       );
     }
     if (method === "PUT") {
-      if (opts.fail === "put") return new Response("no", { status: 500 });
+      if (opts.fail === "put") {
+        return new Response("no", { status: 500 });
+      }
       return new Response("", { status: 200 });
     }
     if (method === "POST" && url.includes("/asset-upload-confirmation/")) {
-      if (opts.fail === "confirm") return json({ errcode: 500 }, 500);
+      if (opts.fail === "confirm") {
+        return json({ errcode: 500 }, 500);
+      }
       return new Response("", { status: 200 });
     }
     return new Response("not found", { status: 404 });
@@ -480,7 +494,9 @@ describe("⑤ 上传链：取地址 → PUT → 确认，PUT 不带 auth", () =>
     const sleeps: Array<number> = [];
     const fetchImpl: typeof fetch = (_u: RequestInfo | URL, init?: RequestInit) => {
       attempts += 1;
-      if (init?.body instanceof Buffer) bodies.push(init.body);
+      if (init?.body instanceof Buffer) {
+        bodies.push(init.body);
+      }
       if (attempts < 3) {
         /* 现场原话：AbortSignal.timeout 抛出的客户端掐断形。 */
         return Promise.reject(new Error("TimeoutError: The operation was aborted due to timeout"));

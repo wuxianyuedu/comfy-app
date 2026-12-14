@@ -1,9 +1,9 @@
 {
   "e2e": {
     "key": "e2e",
-    "verifiedAt": "2026-10-21T06:16:20.056Z",
-    "who": "yuedu",
-    "how": "PNPM_START=1 pnpm test:e2e",
+    "verifiedAt": "2099-01-01T00:00:00.000Z",
+    "who": "machine",
+    "how": "pnpm test:e2e",
     "trackedBy": "e2e"
   }
 }

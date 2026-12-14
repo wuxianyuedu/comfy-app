@@ -29,7 +29,9 @@ async function readAllDirectoryEntries(
     const chunk = await new Promise<Array<FileSystemEntry>>((resolve, reject) => {
       reader.readEntries(resolve, reject);
     });
-    if (chunk.length === 0) break;
+    if (chunk.length === 0) {
+      break;
+    }
     out.push(...chunk);
   }
   return out;
@@ -110,17 +112,23 @@ export function useDropZone(
       counterRef.current = 0;
       setActive(false);
       const handleFiles = (files: Array<File>) => {
-        if (files.length === 0) return;
+        if (files.length === 0) {
+          return;
+        }
         if (multiple) {
           if (onFiles === undefined) {
-            for (const file of files) void onFile(file);
+            for (const file of files) {
+              void onFile(file);
+            }
             return;
           }
           void onFiles(files);
           return;
         }
         const [first] = files;
-        if (first === undefined) return;
+        if (first === undefined) {
+          return;
+        }
         if (files.length > 1) {
           onError(`一次只能拖入一个文件（收到了 ${files.length} 个）`);
           return;

@@ -36,7 +36,9 @@ export function DeleteWorkflowModal({
         }
       }}
       onConfirm={() => {
-        if (pendingDelete) onConfirm(pendingDelete.id);
+        if (pendingDelete) {
+          onConfirm(pendingDelete.id);
+        }
       }}
       open={pendingDelete !== null}
       pending={deleting}

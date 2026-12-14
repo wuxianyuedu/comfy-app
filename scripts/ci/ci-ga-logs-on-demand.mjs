@@ -104,9 +104,15 @@ export function resolveOnDemandContext(env) {
   const prTitle = String(env.GA_LOG_PR_TITLE ?? "").trim();
   /** @type {string[]} */
   const reasons = [];
-  if (!token) reasons.push("`GITHUB_MIRROR_TOKEN` 缺席（平台池 imports 那一格没接上？）");
-  if (!repo) reasons.push("`GITHUB_MIRROR_REPO` 是空串");
-  if (!/^\d+$/u.test(pr)) reasons.push("`GA_LOG_PR_NUMBER` 缺席或不是纯数字（挂到哪张 PR？）");
+  if (!token) {
+    reasons.push("`GITHUB_MIRROR_TOKEN` 缺席（平台池 imports 那一格没接上？）");
+  }
+  if (!repo) {
+    reasons.push("`GITHUB_MIRROR_REPO` 是空串");
+  }
+  if (!/^\d+$/u.test(pr)) {
+    reasons.push("`GA_LOG_PR_NUMBER` 缺席或不是纯数字（挂到哪张 PR？）");
+  }
   return reasons.length > 0
     ? { ok: false, reasons }
     : { headSha, mergeSha, ok: true, pr, prLabel, prTitle, repo, runId, token };
@@ -127,17 +133,27 @@ export function onDemandInputs(c) {
   /* ISSUE #6497：run 标题那两段。`pr_number` 只决定「日志挂到哪张 PR」，而 run 列表上
    * 那一行是靠 `pr_label` / `pr_title` 念「在修什么」—— 少了它们，按需档在 GA 上
    * 恒是一条 `PR #manual · <sha>`，几十条同形条目谁也认不出谁。取不到就不带。 */
-  if ((c.prLabel ?? "") !== "") inputs.pr_label = c.prLabel ?? "";
-  if ((c.prTitle ?? "") !== "") inputs.pr_title = c.prTitle ?? "";
-  if (c.runId !== "") inputs.run_id = c.runId;
+  if ((c.prLabel ?? "") !== "") {
+    inputs.pr_label = c.prLabel ?? "";
+  }
+  if ((c.prTitle ?? "") !== "") {
+    inputs.pr_title = c.prTitle ?? "";
+  }
+  if (c.runId !== "") {
+    inputs.run_id = c.runId;
+  }
   /* ISSUE #6091：把目标提交带进去，GA 侧 relay marker 才写得出一条有身份的 `sha=`
    * （缺它 ⇒ `sha=` 空串 ⇒ 本地读者既念不出「属于哪一笔」，也判不出「本条落地了没有」）。 */
-  if ((c.mergeSha ?? "") !== "") inputs.merge_sha = c.mergeSha ?? "";
+  if ((c.mergeSha ?? "") !== "") {
+    inputs.merge_sha = c.mergeSha ?? "";
+  }
   /* `head_sha` 由 `dispatchRequest` 从 `sha` 那一格放进 inputs（缺它是空串 ⇒ 覆盖 GA 的
    * 缺省、checkout 到默认分支）；它在 `resolveOnDemandContext` 里已经兜过 #6189 那一条。
    * 若那一格仍是空串，这里补上 `mergeSha` —— 两条路都能把「检哪一笔」指对人。 */
   const head = (c.headSha ?? "").trim();
-  if (head === "" && (c.mergeSha ?? "") !== "") return { ...inputs, head_sha: c.mergeSha ?? "" };
+  if (head === "" && (c.mergeSha ?? "") !== "") {
+    return { ...inputs, head_sha: c.mergeSha ?? "" };
+  }
   return inputs;
 }
 
@@ -152,7 +168,9 @@ export async function main(options = {}) {
   const log = io.log ?? console.log;
   const ctx = resolveOnDemandContext(env);
   if (!ctx.ok) {
-    for (const reason of ctx.reasons) log(`[ga-logs-on-demand] 前提不成立：${reason}`);
+    for (const reason of ctx.reasons) {
+      log(`[ga-logs-on-demand] 前提不成立：${reason}`);
+    }
     return CODE.NO_FACT;
   }
   const inputs = onDemandInputs(ctx);
@@ -192,7 +210,9 @@ export async function main(options = {}) {
   });
   if (status !== 204) {
     log(`[ga-logs-on-demand] 派发被拒：HTTP ${status}`);
-    if (body.trim()) log(`[ga-logs-on-demand]   ${body.replaceAll(ctx.token, "***")}`);
+    if (body.trim()) {
+      log(`[ga-logs-on-demand]   ${body.replaceAll(ctx.token, "***")}`);
+    }
     log(
       "[ga-logs-on-demand] 结论：exit 1 —— 派发没送达（401/403 核令牌 actions: write；404 核 workflow 文件）",
     );

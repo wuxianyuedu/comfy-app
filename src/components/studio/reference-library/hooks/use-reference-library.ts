@@ -113,7 +113,9 @@ export type ReferenceLibraryController = {
 
 function readSource(item: ReferenceItem): ReferenceKind | null {
   const prefix = "pose-gallery/";
-  if (!item.subdir?.startsWith(prefix)) return null;
+  if (!item.subdir?.startsWith(prefix)) {
+    return null;
+  }
   const kind = item.subdir.slice(prefix.length);
   return kind === "pose" || kind === "costume" || kind === "portrait" ? kind : null;
 }

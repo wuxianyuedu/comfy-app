@@ -60,12 +60,22 @@ function isBatchJson(v: unknown): v is {
   rows: Array<{ baseCode: number | null; label: string; verdict: string }>;
   summary: string;
 } {
-  if (typeof v !== "object" || v === null) return false;
-  if (!("ref" in v) || typeof v.ref !== "string") return false;
-  if (!("summary" in v) || typeof v.summary !== "string") return false;
-  if (!("rows" in v)) return false;
+  if (typeof v !== "object" || v === null) {
+    return false;
+  }
+  if (!("ref" in v) || typeof v.ref !== "string") {
+    return false;
+  }
+  if (!("summary" in v) || typeof v.summary !== "string") {
+    return false;
+  }
+  if (!("rows" in v)) {
+    return false;
+  }
   const rows: unknown = v.rows;
-  if (!isUnknownArray(rows)) return false;
+  if (!isUnknownArray(rows)) {
+    return false;
+  }
   return rows.every(
     (row) =>
       typeof row === "object" &&
@@ -1114,7 +1124,9 @@ describe("base-check --base —— 合并前面从钩子现算（不抄第二份
   test("显式点名时按单条解析（钩子标签 / 脚本名 / 整条命令都认）", () => {
     const byLabel = resolveMergeBatch(["文件结构硬规则(R1-R12，R5 硬闸)"]);
     expect(byLabel.ok).toBe(true);
-    if (!byLabel.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!byLabel.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(byLabel.commands).toHaveLength(1);
     expect(byLabel.commands[0]!.argv).toContain("scripts/gates/check-file-structure.cjs");
     /* 不存在的名字 ⇒ 判失败并列出候选（不许猜，同 `resolveGateCommand`）。 */

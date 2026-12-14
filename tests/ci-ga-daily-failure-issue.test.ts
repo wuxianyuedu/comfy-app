@@ -393,7 +393,9 @@ describe("main：零写入的四种情形", () => {
     const { calls, ghFetch, cnbFetch } = fakeFetch({
       gh: () => res(200, jobsJson([{ name: "全量E2E", conclusion: "failure" }])),
       cnb: (method, path) => {
-        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(500, {});
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(500, {});
+        }
         return res(404, {});
       },
     });
@@ -463,9 +465,15 @@ describe("main：该写就写", () => {
             title: seen.posted?.title ?? "",
           });
         }
-        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(200, []);
-        if (method === "POST" && path === `/${SLUG}/-/issues`) return res(201, { number: 3500 });
-        if (method === "POST" && path.endsWith("/labels")) return res(200, {});
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(200, []);
+        }
+        if (method === "POST" && path === `/${SLUG}/-/issues`) {
+          return res(201, { number: 3500 });
+        }
+        if (method === "POST" && path.endsWith("/labels")) {
+          return res(200, {});
+        }
         return res(404, { message: `${method} ${path}` });
       },
     });
@@ -513,9 +521,15 @@ describe("main：该写就写", () => {
             title: seen.posted?.title ?? "",
           });
         }
-        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(200, []);
-        if (method === "POST" && path === `/${SLUG}/-/issues`) return res(201, { number: 3500 });
-        if (method === "POST" && path.endsWith("/labels")) return res(200, {});
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(200, []);
+        }
+        if (method === "POST" && path === `/${SLUG}/-/issues`) {
+          return res(201, { number: 3500 });
+        }
+        if (method === "POST" && path.endsWith("/labels")) {
+          return res(200, {});
+        }
         return res(404, {});
       },
     });
@@ -637,9 +651,15 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
           title: seen.posted?.title ?? "",
         });
       }
-      if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(200, []);
-      if (method === "POST" && path === `/${SLUG}/-/issues`) return res(201, { number: 3500 });
-      if (method === "POST" && path.endsWith("/labels")) return res(200, {});
+      if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+        return res(200, []);
+      }
+      if (method === "POST" && path === `/${SLUG}/-/issues`) {
+        return res(201, { number: 3500 });
+      }
+      if (method === "POST" && path.endsWith("/labels")) {
+        return res(200, {});
+      }
       return res(404, { message: `${method} ${path}` });
     };
   }
@@ -784,9 +804,12 @@ describe("main：--no-block 只改退码，不改话术", () => {
         if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
           return res(200, [{ name: "提单人:ci-ga-daily" }]);
         }
-        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(200, []);
-        if (method === "POST" && path === `/${SLUG}/-/issues`)
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(200, []);
+        }
+        if (method === "POST" && path === `/${SLUG}/-/issues`) {
           return res(403, { message: "forbidden" });
+        }
         return res(404, {});
       },
     });
@@ -823,8 +846,12 @@ function failingFetchHandler(method: string, path: string) {
   if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
     return res(200, [{ name: "提单人:ci-ga-daily" }]);
   }
-  if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) return res(200, []);
-  if (method === "POST" && path === `/${SLUG}/-/issues`) return res(403, { message: "forbidden" });
+  if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+    return res(200, []);
+  }
+  if (method === "POST" && path === `/${SLUG}/-/issues`) {
+    return res(403, { message: "forbidden" });
+  }
   return res(404, {});
 }
 

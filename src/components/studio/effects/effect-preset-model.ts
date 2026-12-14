@@ -193,20 +193,34 @@ function inferredMetadata(input: EffectInput): EffectMetadata {
   const base = CATEGORY_METADATA[input.category];
   const text = `${input.prompt} ${input.tags.join(" ")}`.toLowerCase();
   let particles = base.particles;
-  if (/smoke|mist|fog/.test(text)) particles = "smoke";
-  else if (/water|splash|liquid|foam/.test(text)) particles = "liquid";
-  else if (/debris|chunk|shard|stone|rock/.test(text)) particles = "debris";
-  else if (/spark|ember|fire|flame/.test(text)) particles = "sparks";
-  else if (/glow|light|star|neon|holy/.test(text)) particles = "light";
+  if (/smoke|mist|fog/.test(text)) {
+    particles = "smoke";
+  } else if (/water|splash|liquid|foam/.test(text)) {
+    particles = "liquid";
+  } else if (/debris|chunk|shard|stone|rock/.test(text)) {
+    particles = "debris";
+  } else if (/spark|ember|fire|flame/.test(text)) {
+    particles = "sparks";
+  } else if (/glow|light|star|neon|holy/.test(text)) {
+    particles = "light";
+  }
 
   let palette: ReadonlyArray<string> = base.palette;
-  if (/fire|flame|ember|explosion/.test(text)) palette = PALETTES.fire;
-  else if (/ice|frost|snow|cryo/.test(text)) palette = PALETTES.ice;
-  else if (/lightning|plasma|electric/.test(text)) palette = PALETTES.lightning;
-  else if (/water|rain|splash|fluid/.test(text)) palette = PALETTES.water;
-  else if (/leaf|nature|heal|forest|wind/.test(text)) palette = PALETTES.nature;
-  else if (/dark|curse|shadow|void/.test(text)) palette = PALETTES.dark;
-  else if (/holy|gold|sacred/.test(text)) palette = PALETTES.gold;
+  if (/fire|flame|ember|explosion/.test(text)) {
+    palette = PALETTES.fire;
+  } else if (/ice|frost|snow|cryo/.test(text)) {
+    palette = PALETTES.ice;
+  } else if (/lightning|plasma|electric/.test(text)) {
+    palette = PALETTES.lightning;
+  } else if (/water|rain|splash|fluid/.test(text)) {
+    palette = PALETTES.water;
+  } else if (/leaf|nature|heal|forest|wind/.test(text)) {
+    palette = PALETTES.nature;
+  } else if (/dark|curse|shadow|void/.test(text)) {
+    palette = PALETTES.dark;
+  } else if (/holy|gold|sacred/.test(text)) {
+    palette = PALETTES.gold;
+  }
 
   return { ...base, palette, particles, ...input.metadata };
 }

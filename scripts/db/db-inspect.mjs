@@ -75,12 +75,16 @@ const KNOWN_FLAGS = ["--json", "--table", "--limit", "--sql"];
  * @returns {{code:number, message:string} | null}
  */
 export function usageReject(argv) {
-  if (argv.includes("--help")) return null;
+  if (argv.includes("--help")) {
+    return null;
+  }
   /** @type {number[]} */
   const valueSlots = [];
   for (const flag of ["--table", "--limit", "--sql"]) {
     const at = argv.indexOf(flag);
-    if (at !== -1) valueSlots.push(at + 1);
+    if (at !== -1) {
+      valueSlots.push(at + 1);
+    }
   }
   const bad = argv.filter((a, i) => !KNOWN_FLAGS.includes(a) && !valueSlots.includes(i));
   if (bad.length > 0) {

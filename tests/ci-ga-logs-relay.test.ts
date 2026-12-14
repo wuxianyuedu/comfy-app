@@ -169,7 +169,9 @@ describe("② 前提：缺一件就是没判过", () => {
     );
     const c = resolveRelayContext(rest);
     expect(c.ok).toBe(true);
-    if (!c.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!c.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(c.prToken).toBe("");
   });
   it("sha 缺席不阻断（附件名用 noid 兜底）", () => {
@@ -293,7 +295,9 @@ function cnbFetch(
       url,
     });
     if (method === "POST" && url.endsWith("/-/upload/files")) {
-      if (opts.fail === "upload") return new Response("no", { status: 403 });
+      if (opts.fail === "upload") {
+        return new Response("no", { status: 403 });
+      }
       return new Response(
         JSON.stringify({
           assets: { path: "/moon-read/comfy-app-t3/-/files/u/key/f.b64" },
@@ -304,18 +308,24 @@ function cnbFetch(
       );
     }
     if (method === "PUT") {
-      if (opts.fail === "put") return new Response("no", { status: 500 });
+      if (opts.fail === "put") {
+        return new Response("no", { status: 500 });
+      }
       return new Response("", { status: 200 });
     }
     if (method === "POST" && url.includes("/comments")) {
-      if (opts.fail === "comment") return new Response("no", { status: 403 });
+      if (opts.fail === "comment") {
+        return new Response("no", { status: 403 });
+      }
       return new Response(JSON.stringify({ id: "1" }), {
         headers: { "content-type": "application/json" },
         status: 201,
       });
     }
     if (method === "GET" && url.includes("/-/pulls/")) {
-      if (opts.fail === "get") return new Response("no", { status: 403 });
+      if (opts.fail === "get") {
+        return new Response("no", { status: 403 });
+      }
       const payload =
         opts.fail === "no-body"
           ? { number: "3437" }
@@ -326,7 +336,9 @@ function cnbFetch(
       });
     }
     if (method === "PATCH" && url.includes("/-/pulls/")) {
-      if (opts.fail === "patch") return new Response("no", { status: 403 });
+      if (opts.fail === "patch") {
+        return new Response("no", { status: 403 });
+      }
       return new Response(JSON.stringify({ number: "3437" }), {
         headers: { "content-type": "application/json" },
         status: 200,
@@ -497,7 +509,9 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     );
     expect(calls.map((c) => c.method)).toEqual(["GET", "PATCH"]);
     /* 两跳都带专用令牌，不是 CNB_ISSUE_TOKEN 那一枚（不扩权）。 */
-    for (const c of calls) expect(c.auth).toBe("Bearer pr-token");
+    for (const c of calls) {
+      expect(c.auth).toBe("Bearer pr-token");
+    }
     const patched: unknown = JSON.parse(calls[1]?.body ?? "{}");
     let patchedBody = "";
     if (patched && typeof patched === "object" && "body" in patched) {

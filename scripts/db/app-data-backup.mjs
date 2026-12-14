@@ -61,7 +61,9 @@ export function listAppDataFiles(root) {
   /** @type {{ file: string, name: string }[]} */
   const files = [];
   for (const entry of entries) {
-    if (!entry.isFile()) continue;
+    if (!entry.isFile()) {
+      continue;
+    }
     files.push({ file: path.join(dir, entry.name), name: entry.name });
   }
   return files;
@@ -108,7 +110,9 @@ export function createAppDataBackup(root, options = {}) {
         backups,
         `${APP_DATA_BACKUP_PREFIX}${stampOf(now)}${ordinal > 1 ? `-${ordinal}` : ""}`,
       );
-      if (!fs.existsSync(target)) break;
+      if (!fs.existsSync(target)) {
+        break;
+      }
       ordinal += 1;
     }
     fs.mkdirSync(target, { recursive: true });
@@ -151,7 +155,9 @@ export function listAppDataBackups(root) {
   /** @type {{ name: string, dir: string, at: number | null, files: number, bytes: number }[]} */
   const sets = [];
   for (const entry of entries) {
-    if (!entry.isDirectory() || !APP_DATA_DIR_RE.test(entry.name)) continue;
+    if (!entry.isDirectory() || !APP_DATA_DIR_RE.test(entry.name)) {
+      continue;
+    }
     const setDir = path.join(dir, entry.name);
     let files = 0;
     let bytes = 0;

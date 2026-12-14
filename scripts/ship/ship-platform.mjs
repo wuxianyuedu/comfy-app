@@ -399,7 +399,9 @@ export function createOrReusePull(ctx) {
     }
     return { number: null, stop: CODE.NOT_RUN };
   }
-  if (created.via !== "duplicate") log(`[ship] ✓ 已建 PR #${number}`);
+  if (created.via !== "duplicate") {
+    log(`[ship] ✓ 已建 PR #${number}`);
+  }
   stampHandlerLabel({ run, log, slug, number, handle, root });
   return {
     number,
@@ -777,8 +779,9 @@ export function mergeAndVerify(ctx) {
    *（ISSUE #5559），实现见 `ship-sync.mjs`；合并验真的结论不依赖这一步。 */
   const trunk = trunkBranch || "master";
   const localSync = syncLocalTrunkAfterMerge({ run, log, remote, trunk });
-  for (const line of renderLocalSyncConclusionLines({ ...localSync, remote, trunk, cleanBranch }))
+  for (const line of renderLocalSyncConclusionLines({ ...localSync, remote, trunk, cleanBranch })) {
     log(line);
+  }
   return CODE.GREEN;
 }
 

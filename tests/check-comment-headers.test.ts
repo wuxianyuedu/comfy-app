@@ -222,7 +222,9 @@ describe("main：三态与点名", () => {
 
     /** --json 结论的形状：外来 JSON 先落 unknown，再逐字段收窄。 */
     function isJsonReport(v: unknown): v is { rows: Array<{ number: string }>; total: number } {
-      if (!isPlainObject(v) || typeof v.total !== "number") return false;
+      if (!isPlainObject(v) || typeof v.total !== "number") {
+        return false;
+      }
       const rows: unknown = v.rows;
       return (
         isUnknownArray(rows) &&

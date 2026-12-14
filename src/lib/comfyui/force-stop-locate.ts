@@ -27,7 +27,9 @@ export async function findForceStopPortPids(
     pids: [],
   };
   result.comfyUiVerified = await verifyComfyUiAtBase(stillUp);
-  if (!result.comfyUiVerified) return result;
+  if (!result.comfyUiVerified) {
+    return result;
+  }
 
   let port: number | null = snapshotPort;
   try {
@@ -40,7 +42,9 @@ export async function findForceStopPortPids(
   } catch {
     /* `stillUp` 来自既有探测；解析不出显式端口时退回快照端口。 */
   }
-  if (!result.localComfyUi || port === null || port <= 0) return result;
+  if (!result.localComfyUi || port === null || port <= 0) {
+    return result;
+  }
 
   try {
     result.pids = await listeningPidsOnPort(port);

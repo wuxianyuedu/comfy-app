@@ -87,7 +87,9 @@ function projectFaceOf(args, cwd) {
   let given = null;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (typeof a !== "string") continue;
+    if (typeof a !== "string") {
+      continue;
+    }
     if (a === "-p" || a === "--project") {
       /* 索引访问每次都是独立表达式，`typeof` 判完还要存进局部量才算窄化
        * （`noUncheckedIndexedAccess` 下 `args[i + 1]` 是 `string | undefined`）。 */
@@ -137,7 +139,9 @@ function stripJsoncComments(raw) {
         i += 2;
         continue;
       }
-      if (c === '"') inString = false;
+      if (c === '"') {
+        inString = false;
+      }
       i += 1;
       continue;
     }

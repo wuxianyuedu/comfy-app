@@ -65,9 +65,13 @@ function parseArgs(argv) {
   /** @type {{ action: "stability" | "help" }} */
   const opts = { action: "stability" };
   for (const arg of argv) {
-    if (arg === "--stability") opts.action = "stability";
-    else if (arg === "--help" || arg === "-h") opts.action = "help";
-    else throw new Error(`未知参数：${arg}`);
+    if (arg === "--stability") {
+      opts.action = "stability";
+    } else if (arg === "--help" || arg === "-h") {
+      opts.action = "help";
+    } else {
+      throw new Error(`未知参数：${arg}`);
+    }
   }
   return opts;
 }
@@ -106,7 +110,9 @@ async function startStaticServer(rootDir) {
   });
   const address = server.address();
   /* 端口是 0 让系统挑，回调回来时必定是 AddressInfo —— null / 字符串只可能出现在 close 之后。 */
-  if (address === null || typeof address === "string") throw new Error("静态服务器没能拿到端口");
+  if (address === null || typeof address === "string") {
+    throw new Error("静态服务器没能拿到端口");
+  }
   return { server, port: address.port };
 }
 
@@ -189,7 +195,9 @@ function diffRounds(first, second) {
       missing.push(want.id);
       continue;
     }
-    if (got.hash !== want.hash) differed.push({ id: want.id, first: want.hash, second: got.hash });
+    if (got.hash !== want.hash) {
+      differed.push({ id: want.id, first: want.hash, second: got.hash });
+    }
   }
   return { differed, missing };
 }

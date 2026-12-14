@@ -163,7 +163,9 @@ describe("check-barrel-heavy-deps.cjs（提交门槛）", () => {
       findings: Array<{ chain?: Array<string>; dep?: string; entry: string; module: string }>;
       reports: Array<{ entry: string; reachable: number }>;
     } {
-      if (!isPlainObject(v)) return false;
+      if (!isPlainObject(v)) {
+        return false;
+      }
       const reports: unknown = v.reports;
       const findings: unknown = v.findings;
       return (

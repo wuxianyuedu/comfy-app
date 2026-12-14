@@ -37,8 +37,12 @@ export function isLocalDiskWorkflowName(
 export function uniqueWorkflowName(base: unknown, taken: ReadonlyArray<unknown>): string {
   const baseName = workflowNameKey(base) || "workflow";
   const used = new Set(taken.map((name) => workflowNameKey(name)).filter((name) => name !== ""));
-  if (!used.has(baseName)) return baseName;
+  if (!used.has(baseName)) {
+    return baseName;
+  }
   let n = 2;
-  while (used.has(`${baseName} (${n})`)) n += 1;
+  while (used.has(`${baseName} (${n})`)) {
+    n += 1;
+  }
   return `${baseName} (${n})`;
 }

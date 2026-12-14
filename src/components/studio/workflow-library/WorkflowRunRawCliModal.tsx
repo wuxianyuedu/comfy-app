@@ -172,7 +172,9 @@ export function WorkflowRunRawCliModal({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

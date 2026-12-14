@@ -179,7 +179,9 @@ export function NodeJsonPopover({
     <Popover
       modal
       onOpenChange={(next) => {
-        if (!next) onDismiss();
+        if (!next) {
+          onDismiss();
+        }
       }}
       open
     >

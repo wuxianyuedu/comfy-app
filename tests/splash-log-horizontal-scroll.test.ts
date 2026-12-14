@@ -30,7 +30,9 @@ function cssBlock(html: string, selector: string): string {
   const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   const re = new RegExp(String.raw`${escaped}\s*\{([^}]*)\}`, "m");
   const body = re.exec(html)?.[1];
-  if (body === undefined) throw new Error(`页面里找不到 ${selector} 的样式块`);
+  if (body === undefined) {
+    throw new Error(`页面里找不到 ${selector} 的样式块`);
+  }
   return body;
 }
 

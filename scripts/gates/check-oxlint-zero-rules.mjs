@@ -226,16 +226,22 @@ function toErrorEntry(rule, options) {
         : [rule];
   for (const key of aliases) {
     const existing = presetRules === undefined ? undefined : presetRules[key];
-    if (Array.isArray(existing)) return ["error", ...existing.slice(1)];
+    if (Array.isArray(existing)) {
+      return ["error", ...existing.slice(1)];
+    }
   }
-  if (options !== undefined) return ["error", options];
+  if (options !== undefined) {
+    return ["error", options];
+  }
   return "error";
 }
 
 function buildRulesObject() {
   /** @type {Record<string, unknown>} */
   const rules = {};
-  for (const { rule, options } of ZERO_RULES) rules[rule] = toErrorEntry(rule, options);
+  for (const { rule, options } of ZERO_RULES) {
+    rules[rule] = toErrorEntry(rule, options);
+  }
   return rules;
 }
 
@@ -284,7 +290,9 @@ function requiredNativePlugins() {
   const out = new Set();
   for (const { rule } of ZERO_RULES) {
     const prefix = namespaceOf(rule);
-    if (!exclude.has(prefix)) out.add(prefix);
+    if (!exclude.has(prefix)) {
+      out.add(prefix);
+    }
   }
   return [...out].sort();
 }
@@ -330,11 +338,15 @@ function jsPluginsLines() {
   const req = createRequire(presetPkg);
   const entries = [];
   for (const { prefix, pkg } of NON_NATIVE_PLUGINS) {
-    if (!ZERO_RULES.some(({ rule }) => rule.startsWith(`${prefix}/`))) continue;
+    if (!ZERO_RULES.some(({ rule }) => rule.startsWith(`${prefix}/`))) {
+      continue;
+    }
     const abs = req.resolve(pkg).replaceAll("\\", "/");
     entries.push(`{ name: ${JSON.stringify(prefix)}, specifier: ${JSON.stringify(abs)} }`);
   }
-  if (entries.length === 0) return "";
+  if (entries.length === 0) {
+    return "";
+  }
   return `  jsPlugins: [${entries.join(", ")}],\n`;
 }
 

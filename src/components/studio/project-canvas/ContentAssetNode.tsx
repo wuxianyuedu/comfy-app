@@ -219,7 +219,9 @@ export function ContentAssetBody({
           进得来出不去。 */}
       <Dialog
         onOpenChange={(next) => {
-          if (!next) gallery.setOpen(false);
+          if (!next) {
+            gallery.setOpen(false);
+          }
         }}
         open={gallery.open && galleryImages.length > 0}
       >
