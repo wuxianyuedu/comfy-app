@@ -25,7 +25,7 @@ from mathutils import Euler, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from engine import cel, core, post, sky  # noqa: E402  （payload 内的相对包，与技能同源）
+from engine import cel, core, post, sky, character as character_engine  # noqa: E402  （payload 内的相对包，与技能同源）
 
 
 def _palette_thresholds(job):
@@ -247,6 +247,11 @@ def main():
             root, foldable = build_prop(prop, coll_prop, cache, t_lit, t_deep)
             if prop["actions"]:
                 animate_prop(prop, root, foldable, int(job["frames"]), int(job["fps"]))
+        # 参数化角色（P4-D / L2）：按固定骨架搭建，动作参数已由服务端合并默认值。
+        for character in job.get("characters", []):
+            parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
+            if character["actions"]:
+                character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
         bloom = job["bloom"]
         post.setup_post(
