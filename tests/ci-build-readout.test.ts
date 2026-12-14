@@ -1776,18 +1776,25 @@ describe("回读格 red 的成因分型：判据按设计退 2 ≠ 执行器崩�
     expect(gaReadoutExitKind({ text: NO_FACT_LINE })).toBe("fail-closed");
   });
 
-  it("fail-closed 那段要说清「不是崩溃」+ 真正的代码红在哪 + 下一动作", () => {
+  it("fail-closed 那段要说清「不是崩溃」+ 真正的代码红在哪 + 下一动作（#6675）", () => {
     const withOthers = gaReadoutExitLines({
       kind: "fail-closed",
       otherFailed: ["ESLint（零警告）", ""],
     }).join("\n");
     expect(withOthers).toContain("不是执行器崩溃");
     expect(withOthers).toContain("真正的代码红在别的格：ESLint（零警告）");
-    /* 同一跑里没有别的红 ⇒ 下一动作是补读权 / 送 GA_CALLBACK_SHA，不是去修代码。 */
+    /* 同一跑里没有别的红 ⇒ **不许据此说「没有代码红」**（门禁本体在 GA），下一动作是取 GA
+     * 判红日志；「补读权 / 送 GA_CALLBACK_SHA」两半都是错的方向（前者 PR 档结构性拿不到，
+     * 后者是派发侧接线），只许作为「不是下一动作」出现。 */
     const alone = gaReadoutExitLines({ kind: "fail-closed", otherFailed: [] }).join("\n");
     expect(alone).toContain("同一跑里没有别的失败格");
-    expect(alone).toContain("GA_CALLBACK_SHA");
+    expect(alone).toContain("不能据此说没有代码红");
+    expect(alone).toContain("pnpm ship --gh-logs pr:");
+    expect(alone).toContain("最新镜像");
     expect(alone).not.toContain("真正的代码红在别的格");
+    expect(alone).not.toContain("下一动作是补读权");
+    expect(alone).toContain("「补读权」不是下一动作");
+    expect(alone).toContain("读日志的人不必动它");
   });
 
   it("crashed 那一段指向「去看栈」，unknown 一个字都不念", () => {

@@ -62,7 +62,8 @@ export function gaReadoutExitKind({ text }) {
  * 回读格 fail-closed 那一段该念什么（纯函数，用例逐条钉）。
  *
  * 三段各说一件事：① 这一格是**按设计**退的、不是崩了；② 真正的代码红在哪几格；
- * ③ 想让它绿起来的下一动作（补读权 / 送 `GA_CALLBACK_SHA`）。
+ * ③ 「同一个 CNB 跑里没有别的失败格」**不等于**「没有代码红」（门禁本体在 GA）——
+ *    下一动作是取 GA 判红日志，不是去补一枚 PR 档结构性拿不到的读权（见下面那支的注释）。
  *
  * @param {{kind: "fail-closed" | "crashed" | "unknown", otherFailed: string[]}} io
  *   `kind` 是 {@link gaReadoutExitKind} 的结论；`otherFailed` 是同一跑里**别的**红格名
@@ -77,8 +78,21 @@ export function gaReadoutExitLines({ kind, otherFailed }) {
         "**不是执行器崩溃**：它按设计退 2 拦住合并，代码这一侧没有可修的东西",
       others.length > 0
         ? `${tag}   真正的代码红在别的格：${others.slice(0, 3).join("、")} —— 去那几格查失败行`
-        : `${tag}   同一跑里没有别的失败格 ⇒ 没有代码红；下一动作是补读权` +
-          "（`repo-cnb-history:r`，见 #6452）或把本跑那一笔 `GA_CALLBACK_SHA` 送进来（#6369 那一族）",
+        : /* 「没有别的失败格」**不**等于「没有代码红」（ISSUE #6675）：这一跑的门禁本体在 GA，
+           * CNB 侧只有回读这一格 —— 别的格一个都没红，只说明 CNB 侧没别的格，不说明 GA 没判红。
+           * 旧话术从这里推出「⇒ 没有代码红；下一动作是补读权（`repo-cnb-history:r`）或送
+           * `GA_CALLBACK_SHA`」，两半都是错的方向：
+           *   · 那枚读权在 PR 档**结构性拿不到**（#3491，且没有开关可改 #2551）⇒ 「补读权」
+           *     不是一个做得到的动作（同一句口径本仓已在 `ci-ga-verdict-hints.mjs` 的
+           *     `ownersDeniedLines` 写过：「所以「补读权」不是下一动作」——两处不许打架）；
+           *   · 送 `GA_CALLBACK_SHA` 是**派发侧**的接线，读日志的人动不了它。
+           * 可做的那一步是去取 GA 判红日志（附件挂在 PR 正文/评论，ISSUE #3454）。 */
+          `${tag}   同一跑里没有别的失败格 —— 但门禁本体在 GA，CNB 侧只有这一格，` +
+          "**不能据此说没有代码红**；下一动作是取 GA 判红日志：`pnpm ship --gh-logs pr:<号>`" +
+          "（先读站内 relay 评论，取不到再读 PR 正文里那份「最新镜像」，两处都带同源附件链，" +
+          "ISSUE #3454）。" +
+          `\n${tag}   \`repo-cnb-history:r\` 在 PR 档**结构性拿不到**（#3491，无开关 #2551）⇒ ` +
+          "「补读权」不是下一动作；`GA_CALLBACK_SHA` 是派发侧接线，读日志的人不必动它。",
     ];
   }
   if (kind === "crashed") {
