@@ -13,6 +13,7 @@ import { downloadJson as saveJsonFile } from "~/lib/browser-io";
 import { vanillaApi } from "~/trpc/vanilla";
 import { errorText } from "~/lib/error-message";
 import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
+import { omitKey } from "~/lib/omit-key";
 import { useToast } from "../../ToastProvider";
 import type { WorkflowRow } from "../workflow-library-config";
 
@@ -621,11 +622,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         { report, failureText: "载入失败", successText: `已载入「${pending.name}」` },
       );
       if (result.ok) void load();
-      setPendingLoading((state) => {
-        const cp = { ...state };
-        delete cp[pending.id];
-        return cp;
-      });
+      setPendingLoading((state) => omitKey(state, pending.id));
     },
     [setPendingLoading, createMut, report, load],
   );

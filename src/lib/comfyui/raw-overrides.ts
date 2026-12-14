@@ -701,7 +701,7 @@ export function applyApiOverrides(
     const inputs = inputsRaw;
 
     if (ov.name === CONTROL_AFTER_GENERATE) {
-      delete inputs[CONTROL_AFTER_GENERATE];
+      Reflect.deleteProperty(inputs, CONTROL_AFTER_GENERATE);
       if (ov.value !== "randomize") {
         continue;
       }
