@@ -84,7 +84,9 @@ describe("codefilm / render-runner", () => {
     const row = await startShotRender(film, "s1", { render: fake.render });
     expect(row.status).toBe("PENDING");
 
-    await vi.waitFor(() => expect(fake.calls.length).toBe(1));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(1);
+    });
     fake.calls[0]?.resolve({
       clipUrl: "/api/generated/films/s1.mp4",
       durationMs: 1200,
@@ -105,7 +107,9 @@ describe("codefilm / render-runner", () => {
     const film = await makeFilm();
     const fake = makeFakeRender();
     const first = await startShotRender(film, "s1", { render: fake.render });
-    await vi.waitFor(() => expect(fake.calls.length).toBe(1));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(1);
+    });
 
     await expect(startShotRender(film, "s1", { render: fake.render })).rejects.toMatchObject({
       code: "CONFLICT",
@@ -121,7 +125,9 @@ describe("codefilm / render-runner", () => {
       outputPath: "/tmp/s1.mp4",
       version: "5.3.0",
     });
-    await vi.waitFor(() => expect(fake.calls.length).toBe(2));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(2);
+    });
     fake.calls[1]?.resolve({
       clipUrl: "/api/generated/films/s2.mp4",
       durationMs: 1,
@@ -139,8 +145,10 @@ describe("codefilm / render-runner", () => {
     await startShotRender(film, "s1", { render: fake.render });
     await startShotRender(film, "s2", { render: fake.render });
 
-    await vi.waitFor(() => expect(fake.calls.length).toBe(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(1);
+    });
+    /* 第一镜的假渲染仍未 resolve ⇒ 串行链上第二镜不可能已启动（不需要再赌时间）。 */
     expect(fake.calls.length).toBe(1);
 
     fake.calls[0]?.resolve({
@@ -150,7 +158,9 @@ describe("codefilm / render-runner", () => {
       outputPath: "/tmp/s1.mp4",
       version: "5.3.0",
     });
-    await vi.waitFor(() => expect(fake.calls.length).toBe(2));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(2);
+    });
     fake.calls[1]?.resolve({
       clipUrl: "/api/generated/films/s2.mp4",
       durationMs: 1,
@@ -164,7 +174,9 @@ describe("codefilm / render-runner", () => {
     const film = await makeFilm();
     const fake = makeFakeRender();
     const row = await startShotRender(film, "s1", { render: fake.render });
-    await vi.waitFor(() => expect(fake.calls.length).toBe(1));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(1);
+    });
 
     expect(await cancelShotRender(USER, row.id)).toBe(true);
     /* 假渲染遵守 AbortSignal（真渲染器由 killProcessTree 保证同形）。 */
@@ -184,7 +196,9 @@ describe("codefilm / render-runner", () => {
     const film = await makeFilm();
     const fake = makeFakeRender();
     const row = await startShotRender(film, "s1", { render: fake.render });
-    await vi.waitFor(() => expect(fake.calls.length).toBe(1));
+    await vi.waitFor(() => {
+      expect(fake.calls.length).toBe(1);
+    });
     fake.calls[0]?.reject(new Error("Blender 渲染失败：帧数不符"));
     await waitForRenderQueueIdle();
 
