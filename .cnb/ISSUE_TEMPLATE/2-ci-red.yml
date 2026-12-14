@@ -1,0 +1,85 @@
+name: CI 跑红立案
+description: 哪一档、红在哪一格、读数、定性 —— 把「是我的改动还是环境的账」这一格前移
+title: "ci: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本仓反复出现两类误判：把**环境 / 负载 / 存量基线**造成的红当成自己的改动坏了，
+        以及把**真红**念成平台问题。所以「定性」是必填项，且必须带读数。
+        正文不要写 tracker 引用（井号加数字）；指规范写节号（§13.13）。
+  - type: dropdown
+    id: lane
+    attributes:
+      label: 哪一档
+      description: 红出现在哪条流水线上
+      options:
+        - PR 门禁
+        - 合并后 / 主干档
+        - 每日档
+        - 重档 / 静态档（本地或平台）
+        - 其它
+    validations:
+      required: true
+  - type: input
+    id: stage
+    attributes:
+      label: 红在哪一格
+      description: 格子名或 step 名，逐字照抄日志里的写法（本仓有「登记面与执行面必须逐字一致」的判据）。
+      placeholder: 固定结构用例（cnb 同款判据一字不改）
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: run 与 sha
+      description: 构建号 / run id 与对应提交（短 sha 即可）。多跑同一条请都列出来。
+      placeholder: run 49114203262 · sha a1c7a836 · 连续两跑同一步
+    validations:
+      required: true
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: 失败格正文片段
+      description: |
+        贴**失败格自己的输出**（含报错那几行），不要只贴最后一行「exit code 1」——
+        注解尾部常常不是真失败点（本仓有过：尾部是一条无关读数，真红在上一步）。
+      render: yaml
+      placeholder: |
+        ##[error]Process completed with exit code 1.
+        [warning] Failed to resolve link to "X" in comment for …
+    validations:
+      required: true
+  - type: dropdown
+    id: classify
+    attributes:
+      label: 定性
+      description: 你判断它是哪一类，下一格要给出支持这个判断的读数
+      options:
+        - 真失败（本次改动或主干代码坏了）
+        - 环境 / 负载 / 工具缺失（本机跑不了、超时、并发抖动）
+        - 存量基线红（改动前就红，这次才被碰到）
+        - 平台侧问题（取数、权限、流水线形状）
+        - 未定性
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 支持定性的读数
+      description: |
+        怎么排除 / 确认的。例：在未含本改动的基线上复跑读数一致 ⇒ 存量基线红；
+        单跑通过、同批跑超时 ⇒ 负载；本机 PATH 无某工具 ⇒ 环境（要写清「未实测的那半」不算实测过）。
+    validations:
+      required: true
+  - type: textarea
+    id: next
+    attributes:
+      label: 下一动作
+      description: 谁该做什么。写能执行的一步，不要写「继续观察」（本仓有过把「补读权」印成下一动作、而那条路上没有开关可改）。
+  - type: input
+    id: landing-doc
+    attributes:
+      label: 结论落点
+      description: 若这次暴露出的是**通用口径**（不是这一笔的账），它该写进哪份文档的哪一节？填不出请写「无，仅本笔」。
+      placeholder: docs/standards/13-提交与-code-review.md §13.5.5.2

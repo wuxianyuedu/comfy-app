@@ -1,0 +1,54 @@
+name: 任务 / 需求
+description: 目标、现状与差距、方案取舍、验收判据 —— 让做完之后能判断「是不是本来要的那个」
+title: "feat: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本仓的单**只作临时存放**：目标、取舍、验收最终要落进文档（规范 §13.13 / AGENTS 第 34 条）。
+        正文里不要写 tracker 引用（井号加数字）；指规范写节号，溯源写日期加标题。
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 做完之后世界有什么不同，用可观察的说法写（不写「优化体验」）。
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: 现状与差距
+      description: 现在是什么、缺哪一段、为什么现在做（触发点是什么）。
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: 方案与取舍
+      description: |
+        选了什么、**否掉了哪些以及否因**。否因是本仓最有复用价值的部分 ——
+        没有它，下一个人会把同一条路再走一遍。
+      placeholder: |
+        走 A。否掉 B：它把判据换成弱判据（现场已证）。否掉 C：代价与收益不匹配，实测数字见下。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收判据
+      description: 逐条可判。写能跑的命令与能看到的读数，不写「确认功能正常」。
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 不做
+      description: 明确划界，尤其「顺手」那一类。
+  - type: input
+    id: landing-doc
+    attributes:
+      label: 结论落点
+      description: 目标与取舍最终写进哪份文档的哪一节（§ 号或文件路径）。
+      placeholder: docs/standards/13-提交与-code-review.md §13.13
+    validations:
+      required: true
