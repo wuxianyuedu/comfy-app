@@ -72,12 +72,24 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
           渲染这镜
         </Button>
         {active && (
-          <Button onClick={() => props.onCancel(latest.id)} size="xs" variant="ghost">
+          <Button
+            onClick={() => {
+              props.onCancel(latest.id);
+            }}
+            size="xs"
+            variant="ghost"
+          >
             取消
           </Button>
         )}
         {latest !== undefined && status === "DONE" && latest.adoptedAt === null && (
-          <Button onClick={() => props.onAdopt(latest.id)} size="xs" variant="secondary">
+          <Button
+            onClick={() => {
+              props.onAdopt(latest.id);
+            }}
+            size="xs"
+            variant="secondary"
+          >
             采用此版
           </Button>
         )}
@@ -114,7 +126,13 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
                   </span>
                   {row.adoptedAt !== null && <span className="text-primary-strong">当前采用</span>}
                   {row.status === "DONE" && row.adoptedAt === null && (
-                    <Button onClick={() => props.onAdopt(row.id)} size="xs" variant="ghost">
+                    <Button
+                      onClick={() => {
+                        props.onAdopt(row.id);
+                      }}
+                      size="xs"
+                      variant="ghost"
+                    >
                       采用
                     </Button>
                   )}

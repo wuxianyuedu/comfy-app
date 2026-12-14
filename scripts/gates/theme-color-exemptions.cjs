@@ -69,6 +69,13 @@ const EXEMPT_TABLES = [
       "换色 = 换合同里的美术预设，与明暗主题无关；整文件就是一张渲染侧色表",
   },
   {
+    file: "src/lib/codefilm/starter-contract.ts",
+    exports: ["starterCodeFilmContractRaw"],
+    reason:
+      "新建代码成片的起始合同模板：纸色 #d7263d 与 builtins.ts 同源（渲染器消费的 sRGB 美术色），" +
+      "不生成 CSS、不画 UI 表面",
+  },
+  {
     file: "src/lib/codefilm/contract-schema.ts",
     exports: ["renderSpecSchema"],
     reason:
