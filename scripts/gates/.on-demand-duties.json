@@ -3,13 +3,13 @@
   "duties": [
     {
       "id": "issue-refs",
-      "name": "引用单号的语境 ⇄ 类型核对（ISSUE #N 须是单、PR #N 须是 PR、裸 #N 只判存在性）",
-      "notInHook": "每个号都要上网问一次平台（`cnb issues get-issue` / `cnb pulls get-pull`），而 pre-commit D 组那几条的口径是「纯文本、零网络、实测 <1s」（全仓钩子里没有任何上网判据的先例）；也不能走 `HEAVY_GATES` —— 平台侧会剥掉 `--staged` 变成全量档，而抽样实测历史违规率约 5%（1,788 个独立号里约 90 处），全量判红等于让流水线天天红（ISSUE #6661 的立案现场）",
+      "name": "仓库内容的 tracker 引用核对（新增行不留号；全仓走读数档）",
+      "notInHook": "政策见 AGENTS 第 34 条 / 规范 §13.13：仓库内容不留 tracker 引用，结论一律写进文档或就地写清。不进 pre-commit 的 D 组不是因为代价（判据是纯文本、零网络、零子进程），而是因为**面**：D 组只看本次暂存的新增行，而这一条要长期盯的是「全仓有没有新长出来的号」——存量约 2.7 万处只能按「谁碰到那一行谁改」逐笔烧，一次性判红等于让每次提交替历史背账。上一版把每个号拿去问平台（判「拿 PR 号当单引」），被两条实测否掉：一律判裸号在一次真实改动里造出十几处误报（误报淹掉真违规），全仓取数又量级到二十分钟、超读数格预算 —— 判据跑不完等于没有判据，且新政策下「号对不对」已不是问题，故取数路径整体删除",
       "fact": {
         "kind": "on-demand-ledger",
         "script": "check-issue-refs.mjs"
       },
-      "executor": "两个现场：① GA 每日档一格 `node scripts/gates/check-issue-refs.mjs --all --report`（`.github/workflows/daily.yml` 的「引用单号类型核对」，同批登记在 `tests/no-platform-ci-config.test.ts` 的 `GATE_TIER_LEDGER`，tier=daily）—— 读数档，列出不判红，那约 90 处历史账按 §11.25 逐笔烧；② 人工/增量 `node scripts/gates/check-issue-refs.mjs`（默认 `--base`，或 `--staged`）：改动里带引用单号时判红，这才是有指代对象的执法面。取不到（本机没有 `cnb` / 403 / 断网）⇒ 念「没问到 N 个」退 0；改动面读不到 ⇒ 退 2。用例见 tests/check-issue-refs.test.ts（14 条，注假执行者、零网络）"
+      "executor": "两个现场：① GA 每日档一格 `.github/workflows/daily.yml` 的「仓库内容的 tracker 引用核对（新增行不留号）」跑 `node scripts/gates/check-issue-refs.mjs --all`（同批登记在 tests/no-platform-ci-config.test.ts 的 GATE_TIER_LEDGER，tier=daily）—— 读数档，列存量不判红，预算取读数格先例 5m；② 提交前与人工档跑改动面 `--staged` / 默认 `--base`，只看本次新增的行，命中即红。历史面（changelog.d/** 与 CHANGELOG-archive.md）豁免，不判也不抹。用例见 tests/check-issue-refs.test.ts（14 条，含一条计数断言钉住「一次都不问平台」）"
     },
     {
       "id": "screen-audit",
