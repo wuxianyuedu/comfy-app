@@ -35,7 +35,7 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.values(value).every((v) => typeof v === "string");
 }
 
-function isStringArray(value: unknown): value is string[] {
+function isStringArray(value: unknown): value is Array<string> {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
 }
 
@@ -46,15 +46,15 @@ type PackageJson = {
 };
 
 type KnipWorkspace = {
-  entry?: string[];
-  ignore?: string[];
-  ignoreDependencies?: string[];
-  project?: string[];
+  entry?: Array<string>;
+  ignore?: Array<string>;
+  ignoreDependencies?: Array<string>;
+  project?: Array<string>;
 };
 
 type KnipJson = {
   $schema?: string;
-  ignoreDependencies?: string[];
+  ignoreDependencies?: Array<string>;
   workspaces?: Record<string, KnipWorkspace>;
 };
 

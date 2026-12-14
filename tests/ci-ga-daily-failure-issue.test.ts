@@ -58,7 +58,10 @@ function res(status: number, json: unknown, headers: Record<string, string> = {}
  * 读一份 JSON 正文里本文件关心的两个字符串字段（`title` / `priority` / `body`）。
  * 刻意不做类型断言：`JSON.parse` 给的是 any，逐字段按 `typeof` 收窄就没有 any 往外流。
  */
-function readFields(raw: string | undefined, keys: string[]): Record<string, string | undefined> {
+function readFields(
+  raw: string | undefined,
+  keys: Array<string>,
+): Record<string, string | undefined> {
   const parsed: unknown = JSON.parse(raw ?? "{}");
   const out: Record<string, string | undefined> = {};
   if (typeof parsed !== "object" || parsed === null) {
@@ -91,7 +94,7 @@ function fakeFetch(opts: {
   cnb?: (method: string, path: string, init: Init) => ResponseLike;
   gh?: (path: string) => ResponseLike;
 }) {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const ghFetch: FetchLike = (url) => {
     const path = new URL(url).pathname;
     calls.push(`GH ${path}`);
@@ -148,7 +151,7 @@ function env(extra: Record<string, string> = {}) {
 }
 
 function logs() {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   return { lines, log: (s: string) => lines.push(s) };
 }
 
@@ -545,9 +548,9 @@ describe("main：该写就写", () => {
   });
 
   it("有旧单 ⇒ 追加评论、不新建", async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     /** @type {string[]} */
-    const commentBodies: string[] = [];
+    const commentBodies: Array<string> = [];
     const { ghFetch, cnbFetch } = fakeFetch({
       gh: () => res(200, jobsJson([{ name: "单元测试", conclusion: "failure" }])),
       cnb: (method, path, init) => {
@@ -915,7 +918,7 @@ function cnbWithReadback(seen: { posted?: Record<string, string | undefined> }) 
 describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
   /** 触发器那一档的公共夹具：GA 侧全记调用，CNB 侧按真发布的正文回读。 */
   function harness() {
-    const ghCalls: string[] = [];
+    const ghCalls: Array<string> = [];
     const seen: { posted?: Record<string, string | undefined> } = {};
     const { cnbFetch } = fakeFetch({ cnb: cnbWithReadback(seen) });
     const wrapped: FetchLike = (url, init) => {
@@ -1008,7 +1011,7 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
   });
 
   it("预算闸暂撤（读数、不参与判定）⇒ 正文不带升级节，且不发 runs-list 请求", async () => {
-    const ghCalls: string[] = [];
+    const ghCalls: Array<string> = [];
     const { seen, wrapped } = harness();
     const { log, lines } = logs();
     const ghFetch: FetchLike = (input) => {
@@ -1043,7 +1046,7 @@ describe("main：预算账陈旧度触发器（#2639 GA 落点）", () => {
   });
 
   it("日志取不到 ⇒ 触发器没结论，不发 runs-list 请求", async () => {
-    const ghCalls: string[] = [];
+    const ghCalls: Array<string> = [];
     const { seen, wrapped } = harness();
     const { log } = logs();
     const ghFetch: FetchLike = (input) => {

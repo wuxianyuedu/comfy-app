@@ -30,7 +30,7 @@ import { deriveTruncated, judgeFocus } from "../scripts/devtools/screen-render-d
  */
 type UsedRuntime = {
   regionOf(el: Element): string;
-  tabbableSites(): Element[];
+  tabbableSites(): Array<Element>;
 };
 
 /** 页内助手是不是装上了（`installDomRuntime` 会把它装到 `window.__designAudit`）。 */
@@ -315,7 +315,7 @@ describe("Tab 站点与焦点读数", () => {
     show("#muted");
     // #zero 不给盒子 ⇒ 没有尺寸 ⇒ 不算站点。
 
-    const sites: string[] = api()
+    const sites: Array<string> = api()
       .tabbableSites()
       .map((el: Element) => el.id);
     expect(sites).toEqual(["first", "region"]);

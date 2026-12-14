@@ -25,7 +25,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 /** 跑外壳，返回退出码与 stdout（不碰真实判据，只喂合成子进程）。 */
-function runShell(args: string[]): { code: number; output: string } {
+function runShell(args: Array<string>): { code: number; output: string } {
   try {
     const output = execFileSync(process.execPath, [SCRIPT, ...args], {
       encoding: "utf8",

@@ -103,7 +103,7 @@ describe("makeSlowQueryRecord —— 记录形状", () => {
 });
 
 describe("wrapProxyWithSlowQueryLogging —— proxy 计时", () => {
-  const ok = () => Promise.resolve({ rows: [] as unknown[] });
+  const ok = () => Promise.resolve({ rows: [] as Array<unknown> });
 
   it("关闭时原样返回 proxy（零开销）", async () => {
     const emit = vi.fn();
@@ -122,7 +122,7 @@ describe("wrapProxyWithSlowQueryLogging —— proxy 计时", () => {
     let advance = 0;
     const proxy = () => {
       t += advance; // 查询执行期间推进时钟
-      return Promise.resolve({ rows: [] as unknown[] });
+      return Promise.resolve({ rows: [] as Array<unknown> });
     };
     const wrapped = wrapProxyWithSlowQueryLogging(proxy, emit, {
       thresholdMs: 100,

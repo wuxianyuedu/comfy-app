@@ -44,7 +44,7 @@ function parseObject(text: string): Record<string, unknown> {
 }
 
 const capture = () => {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   return { lines, log: (s: string) => lines.push(s) };
 };
 

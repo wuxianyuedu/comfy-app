@@ -13,6 +13,13 @@ function read(rel: string): string {
   return readFileSync(join(ROOT, rel), "utf8");
 }
 
+/** reaper 一族（`reaper.ts` 拆件后的三份，见 `#6444`）。 */
+const REAPER_FAMILY = [
+  "src/lib/comfyui/reaper.ts",
+  "src/lib/comfyui/reaper-core.ts",
+  "src/lib/comfyui/reaper-running.ts",
+];
+
 /** 构建期模块图上、会被 next-code-frame 渲染到的模块：必须纯 ASCII。 */
 const ASCII_ONLY_MODULES = ["src/lib/db-schema-ready.ts"];
 
@@ -51,10 +58,12 @@ describe("模块级副作用不得在表未就绪时读库", () => {
   });
 
   it("守卫不得吞掉「表在但查询失败」这类真故障", () => {
-    const src = read("src/lib/comfyui/reaper.ts");
+    // reaper 拆成三份后（#6444：入口 / 判据 / RUNNING 侧 sweeper），两条 sweeper 的
+    // catch 文案分居两处 —— 判据按**这一族文件**读，不再只认入口那一份。
+    const family = REAPER_FAMILY.map(read).join("\n");
     // sweeper 各自的 catch 仍在，负责把真故障暴露出来
-    expect(src).toContain("reapStaleQueuedTasks 失败");
-    expect(src).toContain("reapStaleRunningTasks 失败");
+    expect(family).toContain("reapStaleQueuedTasks 失败");
+    expect(family).toContain("reapStaleRunningTasks 失败");
   });
 });
 

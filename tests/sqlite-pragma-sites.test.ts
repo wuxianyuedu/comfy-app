@@ -195,7 +195,7 @@ describe("库级 PRAGMA 清单只有一份定义", () => {
  */
 describe("gateProxyWithPragmas：同步导出 + 查询前 PRAGMA 就位", () => {
   it("调用同步返回 RemoteCallback，PRAGMA 已排上但不阻塞模块求值", () => {
-    const executed: string[] = [];
+    const executed: Array<string> = [];
     const proxy = gateProxyWithPragmas({
       execute: (sql: string) => {
         executed.push(sql);
@@ -209,7 +209,7 @@ describe("gateProxyWithPragmas：同步导出 + 查询前 PRAGMA 就位", () => 
 
   it("首次查询会等 PRAGMA 应用完，且查询落到原 proxy", async () => {
     let pragmaDone = false;
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const proxy = gateProxyWithPragmas({
       execute: () => {
         /* 模拟 PRAGMA 是异步完成的一段工作：查询必须排在它之后。 */

@@ -64,14 +64,14 @@ const PR_MERGE_SHA = "a".repeat(40);
 function fakeRun(opts: {
   attachment: string;
   /** `get-build-logs --event api_trigger_ga_logs` 的回话（去重那一读，ISSUE #6520）。 */
-  builds?: unknown[];
-  comments: () => unknown[];
+  builds?: Array<unknown>;
+  comments: () => Array<unknown>;
   /** `get-pull` 的回话（缺省给一份带 `data.head.sha` 的详情）。 */
   pull?: unknown;
   startBuild?: ExecResult;
 }) {
-  const calls: string[] = [];
-  const run = (_cmd: string, args: string[]): ExecResult => {
+  const calls: Array<string> = [];
+  const run = (_cmd: string, args: Array<string>): ExecResult => {
     const key = args.join(" ");
     calls.push(key);
     if (key.includes("get-build-logs")) {
@@ -159,7 +159,7 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
   });
 
   it("真触发那一跳把两段带出去，dry-run 也念得出来（只读）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({
       attachment: "",
       comments: () => [],
@@ -206,7 +206,7 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
 
 describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
   it("读到 sn ⇒ 算发出去，并念出 build 链接", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const r = triggerOnDemandLogs({
       dryRun: false,
@@ -222,7 +222,7 @@ describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
   });
 
   it("退出码 0 但没 sn ⇒ 「没结论」，且 stderr 的 403 原文照念", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { run } = fakeRun({
       attachment: "",
       comments: () => [],
@@ -247,7 +247,7 @@ describe("② 触发这一跳：只认 sn 回读，效应完整转述", () => {
   });
 
   it("--dry-run 只念计划，一条 cnb 都不发", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const r = triggerOnDemandLogs({
       dryRun: true,
@@ -287,7 +287,7 @@ describe("③ 等回读：只认新写出来的 scope=all 评论", () => {
         ];
       },
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await awaitOnDemandRelay({
       baselineAssetPath: OLD,
       intervalMs: 1,
@@ -312,7 +312,7 @@ describe("③ 等回读：只认新写出来的 scope=all 评论", () => {
       attachment: "",
       comments: () => [{ body: markerBody(OLD), id: "1" }],
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await awaitOnDemandRelay({
       baselineAssetPath: OLD,
       intervalMs: 1,
@@ -347,7 +347,7 @@ describe("④ 整链：基线 → 触发 → 等回读", () => {
         return eyes >= 2 ? [{ body: markerBody(NEW, "all", PR_MERGE_SHA), id: "2" }] : [];
       },
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await ensureOnDemandLogs({
       dryRun: false,
       intervalMs: 1,
@@ -370,7 +370,7 @@ describe("④ 整链：基线 → 触发 → 等回读", () => {
       comments: () => [],
       startBuild: { error: null, stderr: "403 no scope", stdout: "{}", status: 0 },
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await ensureOnDemandLogs({
       dryRun: false,
       intervalMs: 1,
@@ -390,7 +390,7 @@ describe("④ 整链：基线 → 触发 → 等回读", () => {
 
   it("--dry-run 一条写动作都不发", async () => {
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await ensureOnDemandLogs({
       dryRun: true,
       intervalMs: 1,
@@ -499,7 +499,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
       attachment: "== run 47507367101 / job「static-gates」（success）==\nref: 019ce61e\n",
       comments: () => [{ body: markerBody(OLD, "all", ""), id: "2" }],
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await awaitOnDemandRelay({
       baselineAssetPath: null,
       intervalMs: 1,
@@ -532,7 +532,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
         return eyes >= 2 ? [{ body: markerBody(NEW, "all", WANT), id: "2" }] : [];
       },
     });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const r = await ensureOnDemandLogs({
       dryRun: false,
       intervalMs: 1,
@@ -555,7 +555,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
    * 修法：派发链自己按 PR 号取**预合并 sha**（平台 `get-pull` 的 `data.head.sha`）。 */
 
   it("没有目标 sha 时自己按 PR 号取平台 `data.head.sha`（预合并 sha）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
     expect(got).toBe(PR_MERGE_SHA);
@@ -565,7 +565,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   });
 
   it("整链：不带 targetSha 也照样把预合并 sha 送进 --env（#6138 的正题）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const r = triggerOnDemandLogs({
       dryRun: false,
@@ -581,8 +581,8 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   });
 
   it("取不到 PR 详情 ⇒ 照旧发起但念「这条日志不会归属任何一笔」（不许静默）", () => {
-    const lines: string[] = [];
-    const run = (_cmd: string, args: string[]): ExecResult => {
+    const lines: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>): ExecResult => {
       const key = args.join(" ");
       /* ISSUE #6189：两跳都取不到才算「带不出来」——`get-pull` 与那条 build 都空。 */
       if (key.includes("get-build-logs")) {
@@ -617,14 +617,14 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   });
 
   it("`data.head.sha` 认不出 ⇒ 退到那条 pull_request build 的 sha（ISSUE #6189）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run: inner } = fakeRun({
       attachment: "",
       comments: () => [],
       pull: { number: PR },
     });
     const MERGE = "d".repeat(40);
-    const run = (cmd: string, args: string[]): ExecResult => {
+    const run = (cmd: string, args: Array<string>): ExecResult => {
       if (args.join(" ").includes("get-build-logs")) {
         calls.push(args.join(" "));
         return {
@@ -658,8 +658,8 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
    * `--gh-logs pr:<号>` 恒念「没有目标 sha 那一笔」，日志一条都到不了读者手里。 */
   it("兜底那一跳认的是 `get-build-logs` 与它套一层的信封（#6499 现场）", () => {
     const MERGE = "f".repeat(40);
-    const calls: string[] = [];
-    const run = (_cmd: string, args: string[]): ExecResult => {
+    const calls: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>): ExecResult => {
       calls.push(args.join(" "));
       if (args.includes("get-build-logs")) {
         return {
@@ -672,7 +672,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
       }
       return { error: null, status: 0, stderr: "", stdout: envelope({}) };
     };
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG })).toBe(
       MERGE,
     );
@@ -682,9 +682,9 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   });
 
   it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const base = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
-    const run = (cmd: string, args: string[]): ExecResult =>
+    const run = (cmd: string, args: Array<string>): ExecResult =>
       args.join(" ").includes("get-build-logs")
         ? { error: null, stderr: "", stdout: envelope([]), status: 0 }
         : base.run(cmd, args);
@@ -696,7 +696,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
 
   it("显式点名的 sha 优先于平台取数（`sha:` 形态说了算，也不再打一次 get-pull）", () => {
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const got = pickOnDemandTargetSha({
       explicitSha: "b".repeat(40),
       log: (l) => lines.push(l),
@@ -709,7 +709,7 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   });
 
   it("dry-run 也读出真会发出去的那一枚（只读，不写）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const r = triggerOnDemandLogs({
       dryRun: true,
@@ -776,7 +776,7 @@ describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISS
   });
 
   it("有没落终态的同类跑 ⇒ 复用，不再 start-build（并念出凭什么复用）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({
       attachment: "",
       comments: () => [],
@@ -806,7 +806,7 @@ describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISS
   });
 
   it("在跑的是**别的 PR** ⇒ 照旧派发（去重只认本 PR 本 sha）", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({
       attachment: "",
       comments: () => [],
@@ -827,8 +827,8 @@ describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISS
   });
 
   it("读不到构建列表 ⇒ 照旧派发，并明说「读不到 ≠ 没有在跑的」", () => {
-    const lines: string[] = [];
-    const run = (_cmd: string, args: string[]): ExecResult => {
+    const lines: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>): ExecResult => {
       const key = args.join(" ");
       if (key.includes("get-build-logs")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
@@ -856,7 +856,7 @@ describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISS
   });
 
   it("findInFlightOnDemand：只有「没落终态 + 本 PR」同时成立才算复用", () => {
-    const ok = (builds: unknown[]) => {
+    const ok = (builds: Array<unknown>) => {
       const { run } = fakeRun({ attachment: "", builds, comments: () => [] });
       return findInFlightOnDemand({
         log: () => undefined,
@@ -897,7 +897,7 @@ describe("⑤ 派发去重：同一轮已经有人在搬就不另起一条（ISS
   });
 
   it("dry-run 也走同一条判据：去重命中的计划里不许出现 start-build", () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const { calls, run } = fakeRun({
       attachment: "",
       comments: () => [],

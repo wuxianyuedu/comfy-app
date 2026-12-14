@@ -9524,7 +9524,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
         commitStatus: 1,
         commitStderr: "[pre-commit] ✗ 组 C 失败",
       });
-      const heard: string[] = [];
+      const heard: Array<string> = [];
       const code = await main({
         root: tmpRoot,
         run,

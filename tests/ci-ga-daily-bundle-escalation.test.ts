@@ -41,7 +41,7 @@ function gaWorld(opts: {
   logByJob?: Record<string, string>;
   runs: Array<{ conclusion?: string; id: number | string; status?: string }>;
 }) {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const fetchImpl: FetchLike = (input) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = new URL(url).pathname;

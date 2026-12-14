@@ -245,7 +245,7 @@ describe("rafResizeObserverCallback —— 观察回调的 rAF 隔离（ISSUE #4
   it("回调隔到下一帧执行（同帧不再触发布局观察循环）", () => {
     const inner = vi.fn();
     const wrapped = rafResizeObserverCallback(inner);
-    const entries: ResizeObserverEntry[] = [];
+    const entries: Array<ResizeObserverEntry> = [];
     wrapped(entries, fakeObserver());
     /* 同帧不执行 —— 「观察 → 改布局 → 再观察」的同帧循环在此断开。 */
     expect(inner).not.toHaveBeenCalled();
@@ -256,7 +256,7 @@ describe("rafResizeObserverCallback —— 观察回调的 rAF 隔离（ISSUE #4
   it("同帧内的再次触发取消前一帧（只执行最后一次）", () => {
     const inner = vi.fn();
     const wrapped = rafResizeObserverCallback(inner);
-    const entries: ResizeObserverEntry[] = [];
+    const entries: Array<ResizeObserverEntry> = [];
     wrapped(entries, fakeObserver());
     wrapped(entries, fakeObserver());
     vi.advanceTimersByTime(16);
@@ -267,7 +267,7 @@ describe("rafResizeObserverCallback —— 观察回调的 rAF 隔离（ISSUE #4
     const inner = vi.fn();
     const wrapped = rafResizeObserverCallback(inner);
     const observer = fakeObserver();
-    const entries: ResizeObserverEntry[] = [];
+    const entries: Array<ResizeObserverEntry> = [];
     wrapped(entries, observer);
     vi.advanceTimersByTime(16);
     expect(inner).toHaveBeenCalledWith(entries, observer);

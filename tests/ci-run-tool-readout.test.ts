@@ -52,7 +52,7 @@ function makeFixture(
   return { root, head, tree, face, fakeCompiler };
 }
 
-const fixtures: Fixture[] = [];
+const fixtures: Array<Fixture> = [];
 
 afterEach(() => {
   for (const f of fixtures.splice(0)) {

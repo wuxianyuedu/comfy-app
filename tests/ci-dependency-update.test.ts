@@ -161,7 +161,7 @@ describe("分组（groupCandidates）", () => {
      * （`no-unsafe-member-access` / `no-unsafe-assignment` 要的正是这个形状）。 */
     const renovate = asRecord(JSON.parse(readFileSync(path.join(ROOT, "renovate.json"), "utf8")));
     const packageRules = renovate?.packageRules;
-    const ruleList: unknown[] = Array.isArray(packageRules) ? packageRules : [];
+    const ruleList: Array<unknown> = Array.isArray(packageRules) ? packageRules : [];
     const groupNames = ruleList.map((rule) => asRecord(rule)?.groupName);
     for (const group of groups) {
       expect(groupNames).toContain(group.groupName);

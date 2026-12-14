@@ -143,7 +143,7 @@ function isRuntimeLogCall(value: unknown): value is RuntimeLogCall {
 }
 
 /** 把记账数组当 `unknown` 逐层收窄；形状不对就让用例失败（与原来断言后崩同一判定）。 */
-function readRuntimeLogCalls(): RuntimeLogCall[] {
+function readRuntimeLogCalls(): Array<RuntimeLogCall> {
   const raw: unknown = runtimeLogCalls;
   if (!Array.isArray(raw)) {
     throw new Error("runtimeLogCalls 不是数组");

@@ -52,7 +52,7 @@ type Alert = {
 };
 
 /** 平台上的已有单。 */
-type IssueRow = { labels: string[]; number: number; title: string };
+type IssueRow = { labels: Array<string>; number: number; title: string };
 
 const alert = (
   number: number,
@@ -99,7 +99,7 @@ const rawAlert = (number: number, name = "lodash", ecosystem = "npm", severity =
   },
 });
 
-const issue = (number: number, title: string, labels: string[] = []): IssueRow => ({
+const issue = (number: number, title: string, labels: Array<string> = []): IssueRow => ({
   number,
   title,
   labels,
@@ -131,7 +131,7 @@ function response(
 }
 
 /** GitHub 侧：`/dependabot/alerts`（Dependabot 没有分析读数，只有告警一张表）。 */
-function ghOk(alerts: unknown[], calls?: HttpCall[]) {
+function ghOk(alerts: Array<unknown>, calls?: Array<HttpCall>) {
   return (url: string, init?: { body?: string; method?: string }): Promise<FakeResponse> => {
     calls?.push({ url, init: init ?? {} });
     /* 单页形态：没有 Link 头 ⇒ 取完即停。 */
@@ -149,9 +149,9 @@ const ENV = {
 async function runMain(
   ghFetch: (url: string, init?: { body?: string; method?: string }) => Promise<FakeResponse>,
   cnbFetch: (url: string, init?: { body?: string; method?: string }) => Promise<FakeResponse>,
-  argv: string[] = [],
+  argv: Array<string> = [],
 ) {
-  const logs: string[] = [];
+  const logs: Array<string> = [];
   const code = await main({
     argv,
     env: ENV,
@@ -326,8 +326,8 @@ describe("正文模板（概览 / 告警表 / 修复建议 / 验收口径）", (
 describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () => {
   it("第一页满 100 条、第二页 500 ⇒ 不写一个字（部分页不构成结论）", async () => {
     const full = Array.from({ length: 100 }, (_, i) => rawAlert(i + 1));
-    const ghCalls: HttpCall[] = [];
-    const cnbCalls: HttpCall[] = [];
+    const ghCalls: Array<HttpCall> = [];
+    const cnbCalls: Array<HttpCall> = [];
     const ghFetch = (url: string): Promise<FakeResponse> => {
       ghCalls.push({ url, init: {} });
       /* 首页（无游标）给满页 + Link 下一页；带游标的那一页一律 500。 */
@@ -349,7 +349,7 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
 
   it("分页走 Link 头游标：请求不带 page 参数，下一页取 rel=next 的原地址", async () => {
     const full = Array.from({ length: 100 }, (_, i) => rawAlert(i + 1));
-    const ghCalls: HttpCall[] = [];
+    const ghCalls: Array<HttpCall> = [];
     const cursorUrl =
       "https://api.github.com/repos/wuxianyuedu/comfy-app/dependabot/alerts?state=open&per_page=100&after=cur1";
     const ghFetch = (url: string): Promise<FakeResponse> => {
@@ -419,7 +419,7 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
   });
 
   it("已有单列表取不到 ⇒ 不建单（查不到 ≠ 没有），且 GitHub 侧只发读请求", async () => {
-    const cnbCalls: HttpCall[] = [];
+    const cnbCalls: Array<HttpCall> = [];
     const { code } = await runMain(ghOk([rawAlert(17)]), (url, init) => {
       cnbCalls.push({ url, init: init ?? {} });
       return response(500, "boom");
@@ -433,7 +433,7 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
 
 describe("建单路径：创建 → 补标签 → 独立回读", () => {
   it("POST /issues 之后必须再 POST /issues/{n}/labels（create-issue --labels 不落地）", async () => {
-    const cnbCalls: HttpCall[] = [];
+    const cnbCalls: Array<HttpCall> = [];
     const cnbFetch = (
       url: string,
       init?: { body?: string; method?: string },
@@ -475,7 +475,7 @@ describe("建单路径：创建 → 补标签 → 独立回读", () => {
   });
 
   it("已清零的单在下一跑里被跳过（marker 命中就不动它）", async () => {
-    const cnbCalls: HttpCall[] = [];
+    const cnbCalls: Array<HttpCall> = [];
     const clearedBody = `**[评论人：ci-daily]**\n\n## 最新读数：这个包已无 open 告警\n\n- 巡检时刻：上一次\n- 已无 open 告警 · \`npm/webpack\`\n`;
     const cnbFetch = (
       url: string,
@@ -653,8 +653,8 @@ describe("每日读数在编排层的三态", () => {
       ghRepo: "wuxianyuedu/comfy-app",
     });
 
-  function cnbStub(opt: { comments: unknown[]; listFails?: boolean; postFails?: boolean }) {
-    const calls: HttpCall[] = [];
+  function cnbStub(opt: { comments: Array<unknown>; listFails?: boolean; postFails?: boolean }) {
+    const calls: Array<HttpCall> = [];
     /* 评论列表要**记住刚贴出去的那条**：`appendComment()` 贴完会回读一遍找 marker，
      * 恒空的替身会把「写成了」误判成「没写成」（真实平台当然会把它写进去）。 */
     const comments = [...opt.comments];

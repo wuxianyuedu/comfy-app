@@ -400,7 +400,7 @@ describe("品牌图的读写与广播", () => {
   });
 
   it("saveBrandLogo 写本机并发一条广播；restoreBrandLogo 删键并发一条", () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const off = subscribeAppEvent("comfyapp:brand-logo-changed", () => {
       seen.push("changed");
     });

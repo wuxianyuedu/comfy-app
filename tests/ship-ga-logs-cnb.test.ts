@@ -43,7 +43,7 @@ function envelope(data: unknown): string {
 
 /** 把「命令 → 输出」做成 run 执行者。 */
 function fakeRun(map: Record<string, string>) {
-  return (_cmd: string, args: string[]): ExecResult => {
+  return (_cmd: string, args: Array<string>): ExecResult => {
     const key = args.join(" ");
     for (const [needle, out] of Object.entries(map)) {
       if (key.includes(needle)) {
@@ -383,8 +383,8 @@ describe("⑦ 两种附件路径形状都试（ISSUE #6434）", () => {
   });
 
   it("逐字那一段读得到就**不**试第二种（顺序判据不动，不多发一次调用）", () => {
-    const calls: string[] = [];
-    const run = (_cmd: string, args: string[]): ExecResult => {
+    const calls: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>): ExecResult => {
       calls.push(args.join(" "));
       return { error: null, status: 0, stderr: "", stdout: envelope("BODY") };
     };
@@ -394,7 +394,7 @@ describe("⑦ 两种附件路径形状都试（ISSUE #6434）", () => {
   });
 
   it("回退形状命中时回正文、且 why 恒 null", () => {
-    const run = (_cmd: string, args: string[]): ExecResult =>
+    const run = (_cmd: string, args: Array<string>): ExecResult =>
       args.includes("key/sub/f.b64")
         ? { error: null, status: 0, stderr: "", stdout: envelope("BODY") }
         : { error: null, status: 0, stderr: "", stdout: JSON.stringify({ status: 404 }) };
@@ -404,7 +404,7 @@ describe("⑦ 两种附件路径形状都试（ISSUE #6434）", () => {
   });
 
   it("两种形状都没读到 ⇒ 缺因把两种形状并列念出来（试错两次才猜到的那件事）", () => {
-    const run = (_cmd: string, args: string[]): ExecResult => {
+    const run = (_cmd: string, args: Array<string>): ExecResult => {
       expect(args.join(" ")).toContain("get-files");
       return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ status: 404 }) };
     };

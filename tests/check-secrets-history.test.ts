@@ -13,7 +13,7 @@ type RunResult = {
   status?: number | null;
   stdout?: string | null;
 };
-type Runner = (bin: string, args: string[], options?: object) => RunResult;
+type Runner = (bin: string, args: Array<string>, options?: object) => RunResult;
 type Summary = {
   byRule: Record<string, number>;
   rows: Array<{ commit: string; file: string; line: number; rule: string }>;
@@ -43,7 +43,7 @@ if (!isGate(loaded)) {
 const gate = loaded;
 
 /** 假 gitleaks：把给定的 findings 写到 `--report-path`，并按 status 收场。 */
-function fakeRunner(findings: unknown[], status: number): Runner {
+function fakeRunner(findings: Array<unknown>, status: number): Runner {
   return (_bin, args) => {
     const at = args.indexOf("--report-path");
     const target = at === -1 ? undefined : args[at + 1];

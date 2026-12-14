@@ -73,8 +73,8 @@ describe("bundle-startup-groups.cjs（启动关键 chunk 分组，ISSUE #5391）
 });
 
 /** 收集 log 行的接缝，替代空函数（oxlint no-empty-function）。 */
-function collectLog(): { lines: string[]; log: (line: string) => void } {
-  const lines: string[] = [];
+function collectLog(): { lines: Array<string>; log: (line: string) => void } {
+  const lines: Array<string> = [];
   return {
     lines,
     log: (line) => {

@@ -228,8 +228,8 @@ export function buildReferenceChainCatalog(objectInfo: unknown): ReferenceChainC
     const required = isRecord(input.required) ? input.required : {};
     const optional = isRecord(input.optional) ? input.optional : {};
     const order = isRecord(rawDef.input_order) ? rawDef.input_order : {};
-    const orderRequired: unknown[] = Array.isArray(order.required) ? order.required : [];
-    const orderOptional: unknown[] = Array.isArray(order.optional) ? order.optional : [];
+    const orderRequired: Array<unknown> = Array.isArray(order.required) ? order.required : [];
+    const orderOptional: Array<unknown> = Array.isArray(order.optional) ? order.optional : [];
 
     const inputs: Array<ReferenceChainPortDef> = [];
     const widgetOrder: Array<string> = [];
@@ -263,8 +263,8 @@ export function buildReferenceChainCatalog(objectInfo: unknown): ReferenceChainC
     collectInputs(required, orderRequired, seen, collectOne);
     collectInputs(optional, [...orderRequired, ...orderOptional], seen, collectOne);
 
-    const outputTypes: unknown[] = Array.isArray(rawDef.output) ? rawDef.output : [];
-    const outputNames: unknown[] = Array.isArray(rawDef.output_name) ? rawDef.output_name : [];
+    const outputTypes: Array<unknown> = Array.isArray(rawDef.output) ? rawDef.output : [];
+    const outputNames: Array<unknown> = Array.isArray(rawDef.output_name) ? rawDef.output_name : [];
     const outputs: Array<ReferenceChainPortDef> = outputTypes.map((type, index) => {
       const typeName = typeof type === "string" ? type : "UNKNOWN";
       const rawName = outputNames[index];

@@ -52,7 +52,7 @@ function tool(
   id: string,
   label: string,
   groupLabel: string,
-  options: { danger?: boolean; targets?: string[] } = {},
+  options: { danger?: boolean; targets?: Array<string> } = {},
 ): Record<string, unknown> {
   return {
     id,
@@ -352,7 +352,7 @@ describe("工具台分类切换", () => {
       true,
     );
 
-    const calls: unknown[][] = fetchMock.mock.calls;
+    const calls: Array<Array<unknown>> = fetchMock.mock.calls;
     const call = calls.find(([url]) => String(url) === "/api/run-suggestion");
     expect(call).toBeTruthy();
     const init = call?.[1];
@@ -378,7 +378,7 @@ describe("工具台分类切换", () => {
     /* 取消 ⇒ 不启动进程（默认保守：只有 returnValue === "ok" 算确认）。 */
     answerConfirm(false);
     await vi.waitFor(() => {
-      const calls: Array<unknown[]> = fetchMock.mock.calls;
+      const calls: Array<Array<unknown>> = fetchMock.mock.calls;
       expect(calls.some(isRunCall)).toBe(false);
     });
   });

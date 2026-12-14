@@ -55,7 +55,7 @@ export type EventLoopBlock = {
 
 /** 观测的全部可变状态收成一份，便于整体挂到跨模块实例的存载体上。 */
 type EventLoopWatchState = {
-  blocks: EventLoopBlock[];
+  blocks: Array<EventLoopBlock>;
   lastBeatAt: number | null;
   timer: ReturnType<typeof setInterval> | null;
 };
@@ -135,7 +135,7 @@ export function startEventLoopWatch(): void {
 }
 
 /** 最近几次阻塞记录（时间序副本；端点与测试用）。 */
-export function latestEventLoopBlocks(): EventLoopBlock[] {
+export function latestEventLoopBlocks(): Array<EventLoopBlock> {
   return [...watchState().blocks];
 }
 

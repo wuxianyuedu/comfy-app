@@ -162,6 +162,13 @@ const ZERO_RULES = [
     issue:
       "#6444（A 批七：6 份全清 —— async-mutex / errors 拆件、两份测试替身、两个仓储拆成 5+2 份）",
   },
+  // ── #6444「全规则档」B 批（2026-12-14）：`typescript/array-type` 整件清零。
+  // 口径 `default: "generic"`（预设原值，闸沿用预设选项）：116 份 / 577 处 `T[]` → `Array<T>`，
+  // 嵌套二维由 `--fix` 两轮收敛（内层先成 `Array<string>[]`、外层再包一层）。
+  {
+    rule: "typescript/array-type",
+    issue: "#6444（B 批：577 处全清 — `--fix` 机械改写，tsc 零报错）",
+  },
   // ── #6444「全规则档」A 批收官（2026-12-11）：只剩 `react/rule-suppression`
   {
     rule: "react/rule-suppression",

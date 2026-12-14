@@ -56,7 +56,7 @@ const runner = createConsoleRunner();
 /** 建议命令的白名单：`package.json` 里真实存在的脚本名。 */
 const allowedScripts = new Set(Object.keys(readPackageScripts(ROOT)));
 /** 每个工具最近一次运行识别出的「下一步命令」；执行建议时只认这里存的下标。 */
-const suggestionsByTool = new Map<string, CommandSuggestion[]>();
+const suggestionsByTool = new Map<string, Array<CommandSuggestion>>();
 
 const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -76,7 +76,7 @@ function json(res: http.ServerResponse, status: number, body: unknown): void {
 
 /** 读一个 JSON 请求体（上限 32KB —— 请求体只有一个工具 id）。 */
 async function readJson(req: http.IncomingMessage): Promise<unknown> {
-  const chunks: Uint8Array[] = [];
+  const chunks: Array<Uint8Array> = [];
   let size = 0;
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);

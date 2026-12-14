@@ -225,7 +225,7 @@ describe("GA 侧真的装了那些系统库（ISSUE #3572 / #3580）", () => {
   const workflow = read(PR_GATE);
 
   /** 从 workflow 里读出「装 Tauri 的 Linux 系统依赖」那一步的 apt 包清单。 */
-  function aptPackagesInWorkflow(): string[] {
+  function aptPackagesInWorkflow(): Array<string> {
     const start = workflow.indexOf("- name: 装 Tauri 的 Linux 系统依赖");
     expect(start).toBeGreaterThan(-1);
     const rest = workflow.slice(start);
@@ -297,11 +297,11 @@ describe("GA 侧真的装了那些系统库（ISSUE #3572 / #3580）", () => {
 /** 按 git 子命令分发的假 runGit：merge-base / rev-list / diff 各给一份固定输出。 */
 function fakeGit(handlers: {
   diff?: string;
-  failArgs?: string[];
+  failArgs?: Array<string>;
   mergeBase?: string;
   parents?: string;
-}): (args: string[], cwd: string) => { ok: boolean; stdout: string } {
-  return (args: string[]) => {
+}): (args: Array<string>, cwd: string) => { ok: boolean; stdout: string } {
+  return (args: Array<string>) => {
     if (handlers.failArgs?.some((a) => args.includes(a))) {
       return { ok: false, stdout: "boom" };
     }

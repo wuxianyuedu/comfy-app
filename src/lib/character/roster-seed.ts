@@ -45,7 +45,7 @@ function mulberry32(seed: number): () => number {
 }
 
 /** 从数组按 rng 取一个元素（空词表是装配错误，显式失败而不是静默给 undefined）。 */
-function pick<T>(rng: () => number, pool: readonly T[]): T {
+function pick<T>(rng: () => number, pool: ReadonlyArray<T>): T {
   const value = pool[Math.floor(rng() * pool.length)];
   if (value === undefined) {
     throw new Error("词表为空，无法取样");
@@ -240,12 +240,12 @@ type Archetype = {
   bias: "f" | "m" | "any";
   name: string;
   /** 招牌服饰（七成从中取；其余落通用池保证发散）。 */
-  outfits: string[];
+  outfits: Array<string>;
   /** 题材 / 世界观（描述里的一句，也是「world」维度标签的来源）。 */
   world: string;
 };
 
-const ARCHETYPES: Archetype[] = [
+const ARCHETYPES: Array<Archetype> = [
   { name: "魔法少女", world: "魔法学院", bias: "f", outfits: ["法师袍", "洛丽塔", "水手服"] },
   { name: "机甲驾驶员", world: "星际", bias: "any", outfits: ["机甲", "军装", "连帽衫"] },
   { name: "剑士", world: "异世界", bias: "any", outfits: ["铠甲", "披风", "和服"] },

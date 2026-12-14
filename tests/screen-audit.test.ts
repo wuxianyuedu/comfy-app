@@ -27,8 +27,8 @@ type Candidate = {
   rule: string;
 };
 type ScreenReading = {
-  candidates: Candidate[];
-  files: string[];
+  candidates: Array<Candidate>;
+  files: Array<string>;
   id: string;
   kind: string;
   label: string;
@@ -57,11 +57,11 @@ type MachineFacts = {
 type AuditModule = {
   attributeValue: (tagText: string, name: string) => string;
   buildReadings: (
-    screens: unknown[],
-    scope?: unknown[],
+    screens: Array<unknown>,
+    scope?: Array<unknown>,
   ) => {
-    readings: ScreenReading[];
-    shared: { candidates: Candidate[]; files: string[] };
+    readings: Array<ScreenReading>;
+    shared: { candidates: Array<Candidate>; files: Array<string> };
   };
   enclosingTag: (src: string, index: number) => { end: number; start: number; text: string } | null;
   lineAt: (src: string, index: number) => number;
@@ -71,22 +71,22 @@ type AuditModule = {
   ) => { end: number; start: number; text: string } | null;
   openingTag: (src: string, index: number) => { end: number; text: string };
   ownChildren: (src: string, tag: { end: number; start: number; text: string }) => string;
-  probeEmptyState: (src: string, rel: string) => Candidate[];
-  probeFocusRing: (src: string, rel: string) => Candidate[];
-  probeIconSystem: (src: string, rel: string) => Candidate[];
-  probeLongText: (src: string, rel: string) => Candidate[];
-  probePrimitiveOverride: (src: string, rel: string) => Candidate[];
+  probeEmptyState: (src: string, rel: string) => Array<Candidate>;
+  probeFocusRing: (src: string, rel: string) => Array<Candidate>;
+  probeIconSystem: (src: string, rel: string) => Array<Candidate>;
+  probeLongText: (src: string, rel: string) => Array<Candidate>;
+  probePrimitiveOverride: (src: string, rel: string) => Array<Candidate>;
   PROBES: Array<{ id: string }>;
-  probeTouchTarget: (src: string, rel: string) => Candidate[];
+  probeTouchTarget: (src: string, rel: string) => Array<Candidate>;
   renderReport: (
-    readings: ScreenReading[],
+    readings: Array<ScreenReading>,
     shared: {
-      candidates: Candidate[];
-      files: string[];
+      candidates: Array<Candidate>;
+      files: Array<string>;
       machine: MachineFacts;
-      usage: Map<string, string[]>;
+      usage: Map<string, Array<string>>;
     },
-    inventory: { drift: string[]; missing: string[] },
+    inventory: { drift: Array<string>; missing: Array<string> },
   ) => string;
   scanLiterals: (src: string) => Array<{ end: number; start: number; text: string }>;
   stripCommentsKeepLines: (src: string) => string;
@@ -96,11 +96,11 @@ type AuditModule = {
 /** 清单派生件（`screen-inventory.cjs`）的出口面。 */
 type InventoryModule = {
   buildInventory: () => {
-    drift: string[];
-    missing: string[];
+    drift: Array<string>;
+    missing: Array<string>;
     screens: Array<{
       entry: string | null;
-      files: string[];
+      files: Array<string>;
       id: string;
       kind: string;
       label: string;

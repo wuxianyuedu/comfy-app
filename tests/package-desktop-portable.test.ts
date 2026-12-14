@@ -18,7 +18,7 @@ import {
   resolvePlan,
 } from "../scripts/build/package-desktop-portable.mjs";
 
-const made: string[] = [];
+const made: Array<string> = [];
 
 /** 造一份「跑过 pnpm tauri build」的最小产物树（文件是桩，布局是真的）。 */
 function fixture(platform: "win32" | "linux") {
@@ -109,7 +109,7 @@ describe("计划与缺件（三态分得开）", () => {
   it("binaries/ 里两个 sidecar ⇒ 退 2「没有结论」，不随手挑一个", async () => {
     const { root } = fixture("win32");
     fs.writeFileSync(path.join(root, "src-tauri/binaries", "node-aarch64-pc-windows-msvc.exe"), "");
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const rc = await main({
       cwd: root,
       platform: "win32",
@@ -128,7 +128,7 @@ describe("真组装：解回来是打包器同布局", () => {
     const { root, exe, sidecar } = fixture("win32");
     const outFile = path.join(root, "portable.zip");
     const stageDir = path.join(root, "stage");
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const rc = await main({
       cwd: root,
       platform: "win32",
@@ -141,7 +141,7 @@ describe("真组装：解回来是打包器同布局", () => {
 
     const unzip = path.join(root, "unzip");
     expect(extractZipTo(outFile, unzip)).toBeNull();
-    const names: string[] = [];
+    const names: Array<string> = [];
     const walk = (dir: string, prefix = "") => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const rel = prefix ? `${prefix}/${e.name}` : e.name;
@@ -171,7 +171,7 @@ describe("真组装：解回来是打包器同布局", () => {
   it("--dry-run 不落盘；输出已存在 ⇒ 退 1 不覆盖", async () => {
     const { root, io: fixtureIo } = fixture("linux");
     const outFile = path.join(root, "portable.zip");
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const io = {
       cwd: root,
       ...fixtureIo,

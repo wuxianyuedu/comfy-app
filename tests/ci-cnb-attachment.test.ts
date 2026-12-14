@@ -152,7 +152,7 @@ describe("safeFileName / assetLink", () => {
 
 describe("cnbRequest（自 relay 上移后的同一份传输层）", () => {
   it("写不重试：失败原样返回，body 按 JSON / 文本两种形状发", async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const fetchImpl: typeof fetch = (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       calls.push(`${String(init?.method)} ${url}`);

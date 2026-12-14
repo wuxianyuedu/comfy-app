@@ -426,7 +426,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
   }
 
   it("生图：成功后上报一条 image 读数（端点 / 请求体 / 状态 / 响应摘要）", async () => {
-    const rows: ApiCallDebugRow[] = [];
+    const rows: Array<ApiCallDebugRow> = [];
     stubFetch(() => jsonResponse({ url: "https://cdn/x.png" }));
     const url = await callImageGeneration(
       { prompt: "p" },
@@ -450,7 +450,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
   });
 
   it("请求体长字符串截断（data URL 之类的值不整段进读数）", async () => {
-    const rows: ApiCallDebugRow[] = [];
+    const rows: Array<ApiCallDebugRow> = [];
     stubFetch(() => jsonResponse({ url: "https://cdn/x.png" }));
     /* 默认请求体不带 image 口（那是适配器映射的事）—— 截断用 bodyOverride 驱动。 */
     const longImage = `data:image/png;base64,${"A".repeat(2000)}`;
@@ -473,7 +473,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
   });
 
   it("网络层失败也上报（status=null）且照常抛错", async () => {
-    const rows: ApiCallDebugRow[] = [];
+    const rows: Array<ApiCallDebugRow> = [];
     stubFetch(() => {
       throw new Error("boom");
     });
@@ -495,7 +495,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
   });
 
   it("视频提交：phase=video-submit；轮询：逐候选上报（首个 404 也有一条）", async () => {
-    const submitRows: ApiCallDebugRow[] = [];
+    const submitRows: Array<ApiCallDebugRow> = [];
     stubFetch(() => jsonResponse({ taskId: "t-9" }));
     await callVideoSubmit({ prompt: "p" }, VIDEO, {
       targetOverride: { endpoint: "https://api.example.com/v1/videos", apiKey: "k1", model: "v1" },
@@ -504,7 +504,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
     expect(submitRows[0]?.phase).toBe("video-submit");
     expect(submitRows[0]?.ok).toBe(true);
 
-    const pollRows: ApiCallDebugRow[] = [];
+    const pollRows: Array<ApiCallDebugRow> = [];
     stubFetch((url) => (url.includes("agnes") ? jsonResponse({}) : jsonResponse({}, false, 404)));
     const result = await callVideoPoll("t-9", VIDEO, {
       pollUrls: ["https://api.example.com/v1/videos/404", "https://agnes.example.com/poll"],

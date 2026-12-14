@@ -19,7 +19,7 @@ const parsed: unknown = JSON.parse(RAW);
 if (!isRecord(parsed)) {
   throw new Error("renovate.json 不是对象");
 }
-const rules: unknown[] = Array.isArray(parsed.packageRules) ? parsed.packageRules : [];
+const rules: Array<unknown> = Array.isArray(parsed.packageRules) ? parsed.packageRules : [];
 const ruleRecords = rules.filter(isRecord);
 
 /** @param {unknown} value @returns {boolean} */

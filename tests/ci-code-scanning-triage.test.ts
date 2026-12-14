@@ -38,7 +38,7 @@ type Alert = {
 };
 
 /** 平台上的已有单。 */
-type IssueRow = { labels: string[]; number: number; title: string };
+type IssueRow = { labels: Array<string>; number: number; title: string };
 
 const analysis = {
   id: 2_117_829_505,
@@ -63,7 +63,7 @@ const alert = (
   url: `https://api.github.com/repos/wuxianyuedu/comfy-app/code-scanning/alerts/${number}`,
 });
 
-const issue = (number: number, title: string, labels: string[] = []): IssueRow => ({
+const issue = (number: number, title: string, labels: Array<string> = []): IssueRow => ({
   number,
   title,
   labels,
@@ -95,7 +95,7 @@ function response(
 }
 
 /** GitHub 侧：`/code-scanning/alerts` 与 `/code-scanning/analyses`。 */
-function ghOk(alerts: unknown[], calls?: HttpCall[]) {
+function ghOk(alerts: Array<unknown>, calls?: Array<HttpCall>) {
   return (url: string, init?: { body?: string; method?: string }): Promise<FakeResponse> => {
     calls?.push({ url, init: init ?? {} });
     if (url.includes("/code-scanning/analyses")) {
@@ -118,9 +118,9 @@ const ENV = {
 async function runMain(
   ghFetch: (url: string, init?: { body?: string; method?: string }) => Promise<FakeResponse>,
   cnbFetch: (url: string, init?: { body?: string; method?: string }) => Promise<FakeResponse>,
-  argv: string[] = [],
+  argv: Array<string> = [],
 ) {
-  const logs: string[] = [];
+  const logs: Array<string> = [];
   const code = await main({
     argv,
     env: ENV,
@@ -263,8 +263,8 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
       rule: { id: "js/redos", security_severity_level: "high" },
       most_recent_instance: { location: { path: "a.ts", start_line: 1 }, message: { text: "m" } },
     }));
-    const ghCalls: HttpCall[] = [];
-    const cnbCalls: HttpCall[] = [];
+    const ghCalls: Array<HttpCall> = [];
+    const cnbCalls: Array<HttpCall> = [];
     const ghFetch = (url: string): Promise<FakeResponse> => {
       ghCalls.push({ url, init: {} });
       return new URL(url).searchParams.get("page") === "1"
@@ -314,7 +314,7 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
   });
 
   it("已有单列表取不到 ⇒ 不建单（查不到 ≠ 没有）", async () => {
-    const cnbCalls: HttpCall[] = [];
+    const cnbCalls: Array<HttpCall> = [];
     const { code } = await runMain(
       ghOk([
         {
@@ -337,7 +337,7 @@ describe("失败姿态：读不全 / 认证 / 限流 ⇒ 红且零写入", () =>
 
 describe("建单路径：创建 → 补标签 → 独立回读", () => {
   it("POST /issues 之后必须再 POST /issues/{n}/labels（create-issue --labels 不落地）", async () => {
-    const cnbCalls: HttpCall[] = [];
+    const cnbCalls: Array<HttpCall> = [];
     const cnbFetch = (
       url: string,
       init?: { body?: string; method?: string },
@@ -396,10 +396,10 @@ const CNB_CTX = {
 };
 
 function commentFetch(pages: Array<Array<{ body: string }>>): {
-  calls: string[];
+  calls: Array<string>;
   fetchImpl: CnbFetch;
 } {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const fetchImpl: CnbFetch = (url, init) => {
     calls.push(`${init?.method ?? "GET"} ${url}`);
     if (init?.method === "POST") {

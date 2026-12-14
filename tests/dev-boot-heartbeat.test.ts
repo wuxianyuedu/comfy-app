@@ -24,8 +24,8 @@ function makeCtx() {
     log: vi.fn(),
     root: "G:/fake-root",
     status: vi.fn(),
-    spawned: [] as ChildProcess[],
-    spawnedChildren: (): ChildProcess[] => [],
+    spawned: [] as Array<ChildProcess>,
+    spawnedChildren: (): Array<ChildProcess> => [],
     appendRuntimeWarning: vi.fn(),
     syncNextCache: vi.fn(() => {
       events.push("cache");

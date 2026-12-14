@@ -193,7 +193,7 @@ describe("单轮超时的处置：重测那一轮，别的异常照旧抛（ISSU
   it("连续超时用完重测上限 ⇒ 抛，并且话术说的是「这一轮测不成」而不是「首屏超预算」", async () => {
     /* 上限用完还在超时：这台机在这段时间里连一次导航都完成不了，那是负载／环境的事实。
      * 话术必须与「超出预算」分开 —— 混起来就是把真因藏进性能红里（本 ISSUE 的现场形态）。 */
-    const navs: Nav[] = Array.from({ length: TIMEOUT_RETRIES + 1 }, () => ({
+    const navs: Array<Nav> = Array.from({ length: TIMEOUT_RETRIES + 1 }, () => ({
       fail: timeoutError(),
     }));
     const { context, openedCount } = fakeContext(navs);

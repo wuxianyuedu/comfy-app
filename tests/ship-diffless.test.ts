@@ -33,7 +33,7 @@ type FakeResult = {
 };
 
 /** 一处单文件 patch 的最小形状（真实 `list-pull-files` 的 `patch` 原文）。 */
-function patchFor(from: string, to: string, body: string[]) {
+function patchFor(from: string, to: string, body: Array<string>) {
   return [`--- a/${from}`, `+++ b/${to}`, "@@ -1,3 +1,3 @@", ...body].join("\n");
 }
 
@@ -156,9 +156,9 @@ describe("classifyDiffsAgainstBase + classifyDiffless：三态缺一不可", () 
 });
 
 describe("readPullDiffless：两条读命令，一次写动作都没有", () => {
-  const makeRun = (json: unknown, baseLines: string[]) => {
-    const calls: string[] = [];
-    const run = (cmd: string, args: string[]): FakeResult => {
+  const makeRun = (json: unknown, baseLines: Array<string>) => {
+    const calls: Array<string> = [];
+    const run = (cmd: string, args: Array<string>): FakeResult => {
       calls.push([cmd, ...args].join(" "));
       if (cmd === "cnb") {
         return { status: 0, stdout: JSON.stringify(json), stderr: "", error: null };
@@ -218,11 +218,11 @@ describe("readPullDiffless：两条读命令，一次写动作都没有", () => 
 
 describe("--status 那一格：diffless 被念出来，且一次也不关单", () => {
   /** `--status` 的最小 io 夹具（只覆盖这一段要发的读命令）。 */
-  function statusIo(opts: { baseFile?: string[]; files?: unknown; pull: unknown }) {
-    const calls: string[] = [];
-    const log: string[] = [];
+  function statusIo(opts: { baseFile?: Array<string>; files?: unknown; pull: unknown }) {
+    const calls: Array<string> = [];
+    const log: Array<string> = [];
     const ok = (stdout: string): FakeResult => ({ status: 0, stdout, stderr: "", error: null });
-    const run = (cmd: string, args: string[]): FakeResult => {
+    const run = (cmd: string, args: Array<string>): FakeResult => {
       calls.push([cmd, ...args].join(" "));
       const key = args.join(" ");
       if (cmd === "cnb" && args[0] === "--version") {

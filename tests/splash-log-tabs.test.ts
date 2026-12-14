@@ -74,7 +74,7 @@ function openPanel(): void {
     .dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 }
 
-function tabLabels(): string[] {
+function tabLabels(): Array<string> {
   return [...document.querySelectorAll("#log-tabs .log-tab")].map((el) => el.textContent ?? "");
 }
 

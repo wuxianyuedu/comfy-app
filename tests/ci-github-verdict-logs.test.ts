@@ -205,8 +205,8 @@ describe("dumpFailingRunLogs（日志取不到不改判决 / 全量落盘 / 窗�
     logs?: (url: string) => Response | Promise<Response>;
     write?: (text: string) => string;
   }) => {
-    const heard: string[] = [];
-    const written: string[] = [];
+    const heard: Array<string> = [];
+    const written: Array<string> = [];
     const io = {
       fetchImpl: fakeFetch(async (url: string) => {
         if (url.includes("/actions/runs/")) {
@@ -364,7 +364,7 @@ describe("runVerdict 集成：判红 + job 日志取不到 ⇒ 退码不变", ()
       : { code: 0, stderr: "", stdout: "" };
 
   const harnessVerdict = (jobResponse: Response) => {
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const calls: Array<string> = [];
     const io = {
       env: { CNB_PULL_REQUEST_IID: "2649", GITHUB_MIRROR_TOKEN: EXACT_TOKEN },

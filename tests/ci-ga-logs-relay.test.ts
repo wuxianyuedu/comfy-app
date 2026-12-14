@@ -67,7 +67,7 @@ const CTX = {
 
 /** 收集屏幕行。 */
 function lines() {
-  const out: string[] = [];
+  const out: Array<string> = [];
   return { log: (l: string) => out.push(l), out };
 }
 

@@ -71,11 +71,11 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
 /** 清单派生件（`screen-inventory.cjs`，与静态层同一份）。 */
 type InventoryModule = {
   buildInventory: () => {
-    drift: string[];
-    missing: string[];
+    drift: Array<string>;
+    missing: Array<string>;
     screens: Array<{
       entry: string | null;
-      files: string[];
+      files: Array<string>;
       id: string;
       kind: string;
       label: string;
@@ -575,7 +575,7 @@ describe("焦点判读", () => {
 
 describe("归属拆分与外壳归并", () => {
   it("一屏的候选按 view / shell / 其它拆开", () => {
-    const findings: Candidate[] = [
+    const findings: Array<Candidate> = [
       { key: "a", level: "P0", path: "a", reason: "", region: "view", rule: "focus-ring" },
       { key: "b", level: "P1", path: "b", reason: "", region: "shell", rule: "axe:color-contrast" },
       { key: "c", level: "P2", path: "c", reason: "", region: "overlay", rule: "truncated-text" },
@@ -1003,7 +1003,7 @@ describe("报告：没探到的屏必须被念出来，候选必须被标成候�
   });
 
   it("countBy 把 axe: 整族与前缀分开数", () => {
-    const list: Candidate[] = [
+    const list: Array<Candidate> = [
       { key: "a", level: "P0", path: "a", reason: "", region: "view", rule: "axe:color-contrast" },
       { key: "b", level: "P1", path: "b", reason: "", region: "view", rule: "axe:target-size" },
       { key: "c", level: "P0", path: "c", reason: "", region: "view", rule: "focus-ring" },

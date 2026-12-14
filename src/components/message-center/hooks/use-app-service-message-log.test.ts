@@ -484,7 +484,7 @@ describe("useAppServiceMessageLog：每条消息盖「启动戳」", () => {
 describe("useAppServiceMessageLog：启动分支失败提示（ISSUE #4257）", () => {
   /** 让 `/api/dev/boot-branches` 回一份分支清单，并记录它被打了几次；
    *  其余端点照常兜底（last-exit 回无记录）。 */
-  function stubBootBranchEndpoint(branches: unknown[], opts: { fail?: boolean } = {}) {
+  function stubBootBranchEndpoint(branches: Array<unknown>, opts: { fail?: boolean } = {}) {
     const calls = { bootBranches: 0 };
     vi.stubGlobal(
       "fetch",

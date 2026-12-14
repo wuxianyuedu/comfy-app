@@ -210,7 +210,7 @@ async function readOverrideFile(file: string): Promise<Array<ModeContract>> {
 }
 
 /** 读一份 JSON 数组文件：不在 / 读不出来 / 不是合法 JSON / 不是数组 ⇒ null。 */
-async function readJsonArrayFile(file: string): Promise<unknown[] | null> {
+async function readJsonArrayFile(file: string): Promise<Array<unknown> | null> {
   let raw: string;
   try {
     raw = await fs.readFile(file, "utf8");

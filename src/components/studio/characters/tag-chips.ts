@@ -29,7 +29,7 @@ export type TagChip = { count: number; tag: string };
 export function buildTagChips(
   tagFacets: ReadonlyArray<TagFacet>,
   selectedTags: ReadonlyArray<string>,
-): TagChip[] {
+): Array<TagChip> {
   const names = new Set<string>(selectedTags);
   for (const facet of tagFacets.slice(0, TAG_FILTER_LIMIT)) {
     names.add(facet.tag);
@@ -54,7 +54,7 @@ export function buildTagChips(
 export function visibleTagChips(
   chips: ReadonlyArray<TagChip>,
   options: { expanded: boolean; query: string; selectedTags: ReadonlyArray<string> },
-): TagChip[] {
+): Array<TagChip> {
   const needle = normalizeNeedle(options.query);
   const selected = new Set(options.selectedTags);
   const filtered =

@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
    * （端点 / 请求体 / 状态 / 耗时 / 响应摘要）随响应带回 —— 成功与失败都带，
    * 测试页的请求详情面板靠它展示。工坊链路不带这格，行为不变。 */
   const wantDebug = body.debug === true;
-  const debugRows: ApiCallDebugRow[] = [];
+  const debugRows: Array<ApiCallDebugRow> = [];
   const collect = wantDebug
     ? (row: ApiCallDebugRow) => {
         debugRows.push(row);

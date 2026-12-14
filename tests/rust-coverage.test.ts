@@ -15,10 +15,10 @@ type RunResult = {
   status?: number | null;
   stdout?: string | null;
 };
-type Runner = (bin: string, args: string[], options?: object) => RunResult;
+type Runner = (bin: string, args: Array<string>, options?: object) => RunResult;
 type Summary = { branches: number | null; functions: number | null; lines: number | null };
 type Gate = {
-  coverageProblems: (baseline: Record<string, number> | null, current: Summary) => string[];
+  coverageProblems: (baseline: Record<string, number> | null, current: Summary) => Array<string>;
   parseCoverageSummary: (json: unknown) => Summary | null;
   runCoverage: (input: { cargo?: string; run?: Runner }) => {
     kind: "ok" | "not-run";
