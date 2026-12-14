@@ -1854,6 +1854,23 @@ host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是�
 `Reflect.deleteProperty`）、`no-unnecessary-condition` 3（`paramMap` 是 JSON 列，两处 `??`
 与一处怪值判断都留守卫 + 行内理由）。
 
+**清账进度（2026-12-14，拆文件第十四刀：`comfyui/executor-finalize.ts` 815 → 四份）**：
+
+- `executor-finalize-deps.ts`（120 行）：依赖注入接缝与三个 lazy 解析。
+- `executor-finalize-manifest.ts`（213 行）：成功收口的归档件（`manifest.json` /
+  `workflow.json`，北京时间戳 + 产物分类 + 工坊元数据）。
+- `executor-finalize-complete.ts`（447 行）：`completeInner` 全流程 + 产物字节读取小件。
+- `executor-finalize-failure.ts`（147 行）：`fail` / `finalizeFailure`。
+- `executor-finalize.ts`（73 行）：`complete` + 公开面转出。
+
+挂账：`max-lines` 1 → 0；`no-unnecessary-condition` **10 → 0**（DB 模板行的可选字段、
+history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类都留守卫 + 行内理由，
+其中产物字节读取收成一个 `fetchArtifactBytes` 让口径只有一处）；`no-underscore-dangle` 1 处
+（`_runtimeLoggerCache` → `runtimeLoggerCache`，模块级缓存前缀没有语义，改名即可）。
+
+**一处必须处理的环**：`completeInner` 的紧急收口要调 `finalizeFailure`，而主文件又要 import
+`completeInner` —— 把 `fail` / `finalizeFailure` 单独成 `-failure` 件，两边都指向它，环即消失。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
