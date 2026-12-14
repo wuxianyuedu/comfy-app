@@ -596,7 +596,7 @@ async function execFilm(
  * 内部对每步失败落 failed，不抛给调用方。同一 (user, project) 已有循环在跑时复用同一 promise。
  * `filmWaitMaxTicks` 只给测试注入小预算用（#4223 的用例要能当场跑完等待上界）。
  */
-export function advanceRunLoop(
+export async function advanceRunLoop(
   userId: string,
   projectId: string,
   opts: { filmWaitMaxTicks?: number } = {},

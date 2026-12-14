@@ -301,7 +301,7 @@ export function fontStackForFamily(family: string, tier: FontTier): string {
 
 /** 打开用户字体库（首次访问时建表，按 family 作主键）。非浏览器 / 无 IndexedDB
  *  时调用方已提前返回，这里不再判。 */
-function openFontDB(): Promise<IDBDatabase> {
+async function openFontDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(FONT_DB_NAME, 1);
     request.onupgradeneeded = () => {
@@ -319,7 +319,7 @@ function openFontDB(): Promise<IDBDatabase> {
   });
 }
 
-function putUserFont(record: UserFontRecord): Promise<void> {
+async function putUserFont(record: UserFontRecord): Promise<void> {
   return openFontDB().then(
     (db) =>
       new Promise<void>((resolve, reject) => {
@@ -335,7 +335,7 @@ function putUserFont(record: UserFontRecord): Promise<void> {
   );
 }
 
-function allUserFonts(): Promise<Array<UserFontRecord>> {
+async function allUserFonts(): Promise<Array<UserFontRecord>> {
   return openFontDB().then(
     (db) =>
       new Promise<Array<UserFontRecord>>((resolve, reject) => {

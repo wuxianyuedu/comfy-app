@@ -107,12 +107,12 @@ const wrapperWorkflow = requireRawWorkflow({
   },
 });
 
-function noCombo(): Promise<undefined> {
+async function noCombo(): Promise<undefined> {
   return Promise.resolve(undefined);
 }
 
 /** 没有 object_info 声明时的多行查询桩：判定只剩「值很长」那条数据判据。 */
-function noMultiline(): Promise<undefined> {
+async function noMultiline(): Promise<undefined> {
   return Promise.resolve(undefined);
 }
 

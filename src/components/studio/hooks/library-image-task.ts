@@ -18,7 +18,7 @@ export class LibraryTaskCancelledError extends Error {
 }
 
 /** 观察一张图的产物；登记按 taskId 索引的退订口，供单条取消直接调用。 */
-export function observeLibraryImageTask(
+export async function observeLibraryImageTask(
   taskId: string,
   registerDisposer: (taskId: string, dispose: () => void) => void,
 ): Promise<string> {

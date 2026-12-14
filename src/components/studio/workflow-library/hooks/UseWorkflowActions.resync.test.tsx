@@ -58,7 +58,7 @@ afterEach(() => {
   mocks.resync.mockReset();
 });
 
-function runDirect<T>(_id: string, action: () => Promise<T>): Promise<T | undefined> {
+async function runDirect<T>(_id: string, action: () => Promise<T>): Promise<T | undefined> {
   return action();
 }
 

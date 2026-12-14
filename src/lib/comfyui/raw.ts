@@ -368,7 +368,7 @@ let _objectInfoFailedAt = 0;
  *  形态）共享同一次拉取，不再各自发起 20s 上限的 ~4.7MB 全量下载。 */
 let _objectInfoInflight: Promise<ObjectInfo | null> | null = null;
 
-export function fetchObjectInfo(): Promise<ObjectInfo | null> {
+export async function fetchObjectInfo(): Promise<ObjectInfo | null> {
   if (_objectInfoCache && Date.now() - _objectInfoCache.at < 5 * 60_000) {
     return Promise.resolve(_objectInfoCache.data);
   }
@@ -421,7 +421,7 @@ export function getObjectInfoMemoryCacheStatus(): {
   };
 }
 
-export function fetchObjectInfoClass(classType: string): Promise<ObjectInfoClassDef | null> {
+export async function fetchObjectInfoClass(classType: string): Promise<ObjectInfoClassDef | null> {
   if (classType === "") {
     return Promise.resolve(null);
   }

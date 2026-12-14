@@ -289,7 +289,7 @@ export async function runValidationBatch({
 }
 
 /** @param {string} dir @returns {Promise<import("node:fs").Stats>} */
-function statOf(dir) {
+async function statOf(dir) {
   return stat(dir);
 }
 

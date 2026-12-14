@@ -10,6 +10,6 @@ import type { ReactNode } from "react";
  */
 export const metadata: Metadata = { title: "设置" };
 
-export default function SettingsLayout({ children }: { children: ReactNode }) {
+export default function SettingsLayout({ children }: { children: ReactNode }): ReactNode {
   return children;
 }

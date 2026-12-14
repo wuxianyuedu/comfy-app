@@ -83,7 +83,7 @@ export function createStreamChildGuard(opts: {
  *  **不用 `spawnSync`**：它是同步的，会把整个 Node 事件循环连同所有并发请求
  *  一起堵住 —— 而这一步正是本路由最慢的一段。启动失败 / 非零退出 / 超时一律
  *  resolve 成 `null`，由调用方决定换解释器还是放弃。 */
-export function spawnCapture(
+export async function spawnCapture(
   command: string,
   args: Array<string>,
   opts: { timeoutMs?: number } = {},

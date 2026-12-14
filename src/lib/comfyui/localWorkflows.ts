@@ -350,7 +350,7 @@ function rememberChecksum(key: string, memo: ChecksumMemo): void {
  *  `size` / `mtimeMs` 由调用方从**同一趟扫描**的结果传入：扫描器刚拿过它们，
  *  再 stat 一次既多余、也可能与刚才那一次不一致（文件正好在两次之间被写）。
  *  三元组一致即直接复用记忆值，**连文件都不打开**。 */
-function checksumOfFile(
+async function checksumOfFile(
   absPath: string,
   size: number,
   mtimeMs: number,

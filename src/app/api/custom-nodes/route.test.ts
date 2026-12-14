@@ -162,7 +162,7 @@ vi.mock("node:fs", async (importOriginal) => {
 import { GET, POST } from "./route";
 
 /** GET 的入参：路由要读 `req.signal`（子进程看门狗 #4004），测试里逐次造一个真请求。 */
-function callGet(): ReturnType<typeof GET> {
+async function callGet(): ReturnType<typeof GET> {
   return GET(new NextRequest("http://127.0.0.1:3000/api/custom-nodes"));
 }
 

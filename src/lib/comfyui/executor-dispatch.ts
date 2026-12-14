@@ -208,7 +208,7 @@ async function hintPausedTasks(repo: DispatchRepo, owner: TaskClaimMode) {
  *  互斥对象是纯 TS 的 `AsyncMutex`（无 Node 内建依赖），不破坏本模块的纯宿主形态。 */
 const claimMutex = new AsyncMutex();
 
-export function claimAndDispatchOnce(options?: {
+export async function claimAndDispatchOnce(options?: {
   skipReadyGate?: boolean;
 }): Promise<string | null> {
   return claimMutex.run(() => claimAndDispatchOnceInner(options));

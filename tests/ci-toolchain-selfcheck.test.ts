@@ -2046,7 +2046,7 @@ describe("工具链自证：下载失败时当场量「到得了哪」（ISSUE #
  * 而这里的读数不在本进程（父亲够不到子进程的 stdout）；故真时间不是「赌多久能成」而是失败上限 ——
  * `match`（`1` 号捕获组当结果）一命中就 `clearTimeout` 返回，上限只负责让「子进程压根没起来」有可读失败、不挂死用例。
  */
-function firstStdoutMatch(
+async function firstStdoutMatch(
   child: ChildProcess,
   match: RegExp,
   { timeoutMs = 5000, what }: { timeoutMs?: number; what: string },

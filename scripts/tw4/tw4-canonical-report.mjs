@@ -117,7 +117,7 @@ function readStyle(file) {
  * @param {string} base
  * @returns {Promise<StyleFile>}
  */
-function loadStylesheet(id, base) {
+async function loadStylesheet(id, base) {
   const file =
     id === "tailwindcss"
       ? path.join(ROOT, "node_modules", "tailwindcss", "index.css")

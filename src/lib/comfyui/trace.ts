@@ -203,7 +203,7 @@ async function flushTraceLines(): Promise<void> {
 }
 
 /** 只给用例：立即排空队列（不等 0ms 定时器），返回排空后的链。 */
-export function flushTraceForTest(): Promise<void> {
+export async function flushTraceForTest(): Promise<void> {
   flushChain = flushChain.then(() => flushTraceLines()).catch(() => undefined);
   return flushChain;
 }

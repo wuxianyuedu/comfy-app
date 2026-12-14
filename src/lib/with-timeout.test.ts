@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 /** 永不结算的 promise（测试「超时」这一侧的桩）。 */
-function never<T>(): Promise<T> {
+async function never<T>(): Promise<T> {
   return new Promise<T>(() => {
     /* 永不 resolve / reject —— 正是「卡住」的形态。 */
   });

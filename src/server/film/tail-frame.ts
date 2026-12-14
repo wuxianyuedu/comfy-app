@@ -17,7 +17,7 @@ export function tailFrameArgs(clip: string, out: string): Array<string> {
   return ["-y", "-sseof", "-0.15", "-i", clip, "-frames:v", "1", "-q:v", "2", out];
 }
 
-function runFfmpeg(args: Array<string>): Promise<{ code: number }> {
+async function runFfmpeg(args: Array<string>): Promise<{ code: number }> {
   const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
   return new Promise((resolve) => {
     const cp = spawn(/*turbopackIgnore: true*/ bin, args, { stdio: "ignore" });

@@ -34,7 +34,10 @@ export class ErrorBoundary extends React.Component<
     this.props.onError?.(error, info);
   }
 
-  render() {
+  /* 显式返回类型：`ReactNode` 在 React 19 里含 `Promise<ReactNode>` 一支 —— 不写注解时
+   * `promise-function-async` 会把它读成「返回 Promise 的非 async 方法」（加 async 会破
+   * 类组件契约，只能显式收窄）。 */
+  render(): React.ReactNode {
     if (this.state.hasError) {
       /* 函数形态可能对某一类错误说「我不接管」（返回 `null`）：那时必须继续走到
        * 下面的默认降级 UI，而不是把它当成降级的全部内容 —— 后者渲染出来是**整块

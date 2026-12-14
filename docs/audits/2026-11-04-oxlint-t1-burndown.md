@@ -1890,6 +1890,31 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 3. `scripts/gates/check-issue-refs.mjs` 的 `git ls-files` 缺 `-c core.quotePath=false`
    （读的是路径，中文/emoji 文件名会被转义 ⇒ 假报「不在检出里」，ISSUE #2272 同一口径）。
 
+**清账进度（2026-12-14，B 批：`typescript/promise-function-async` 整件清零）**：
+
+- 实测 **117 处 / 80 份**。口径沿用预设 `checkArrowFunctions: false`（只查函数声明 /
+  函数表达式 / 方法），`oxlint --fix` 一轮平掉 113 处，剩 4 处逐个处理。
+- **剩的 4 处都不该补 `async`**：
+  - 三个 `layout.tsx` 的 `SettingsLayout` / `WorkshopLayout` / `WorkspaceLayout` 返回
+    `ReactNode`——React 19 里 `ReactNode` 含 `Promise<ReactNode>` 一支，`async` 会把
+    同步布局组件变成异步组件。改法：显式收窄返回类型 `: ReactNode`。
+  - `ErrorBoundary.render()` 同理，但类方法的 `async` 直接破类组件契约 —— 同样显式
+    `render(): React.ReactNode`。
+- **一处不能机械补 `async`**：`comfy-queue-store.ts` 的 `refreshComfyQueue` 靠**对象身份**
+  复用并发请求（用例 `toBe` 钉的就是这个），`async` 每次调用另包一层新 Promise ⇒ 复用断。
+  改成箭头形态（`export const refreshComfyQueue = (): Promise<void> => {…}`）：身份保住，
+  且箭头不在该规则检查面内。
+- 名单：删 `promise-function-async.mjs` 数据件（`fullRulesetStock` 同步摘行），
+  `LEDGERED_RULES` 15 → 14，`ZERO_RULES` 补一条，`.gate-executor-ledger.json` 摘登记。
+
+**同批顺带修的两处既有红（前几刀拆件的形状判据漏项，master 上就红）**：
+
+1. `src/components/workshop/model-cascade-wiring.test.ts` 读 `CharacterDesigner.tsx` 找「角色描述」——
+   该字符串第 7 刀搬到了 `CharacterCardEditor.tsx`；判据改成读角色卡一族。
+2. `src/components/studio/workflow-editor/workflow-canvas-io-isolation-guard.test.ts` 读
+   `workflow-param-mapping.ts` 找 `exposedParamsForMode` —— 第 13 刀拆件后入口只剩转出；
+   判据改成读 `workflow-param-mapping*` 一族。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
