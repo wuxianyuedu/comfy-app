@@ -18,6 +18,7 @@ import {
 } from "./builtins";
 import { characterSpecSchema } from "./builtin-characters";
 import { cameraMoveSpecSchema } from "./builtin-camera-moves";
+import { compositionIdSchema } from "./builtin-compositions";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -65,6 +66,8 @@ export const cameraSpecSchema = z
   .object({
     /** v4（L3）：运镜模板引用；省略 = 固定机位。 */
     move: cameraMoveSpecSchema.optional(),
+    /** v4（L3）：构图模板；省略 = 机位自带构图。 */
+    composition: compositionIdSchema.optional(),
     /** 光圈：省略 = 关景深。 */
     fstop: z.number().positive().max(64).optional(),
     /** 焦距（毫米）。 */

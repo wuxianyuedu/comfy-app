@@ -134,6 +134,8 @@ export const blenderJobSchema = z
       .object({
         fstop: z.number().nullable(),
         lens: z.number(),
+        /* 构图（L3）：模板 id；null = 机位自带构图。 */
+        composition: z.enum(["rule_of_thirds", "center", "low_angle", "over_shoulder"]).nullable(),
         /* 运镜（L3）：duration + 合并后的参数；null = 固定机位。 */
         move: z
           .object({
@@ -325,6 +327,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
             threshold: render.bloom.threshold,
           },
     camera: {
+      composition: camera.composition ?? null,
       fstop: camera.fstop ?? null,
       lens: camera.lens,
       move: (() => {
