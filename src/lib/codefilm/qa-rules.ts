@@ -4,6 +4,7 @@
  * 一路走到占 GPU 的生成任务。这是 ONE SWEEP「checked before rendering」范式在本项目
  * 的第一形态 —— P0 只做数据层可判的几条，几何层（穿模 / 脚滑 / 抖动）留到 P3。 */
 import { findBuiltinAction } from "./action-library";
+import { cameraMoveIdSet, findCameraMove } from "./builtin-camera-moves";
 import {
   builtinPresetIds,
   findProceduralAction,
@@ -101,6 +102,41 @@ function checkCharacters(contract: CodeFilmContract): Array<QaIssue> {
   return issues;
 }
 
+/** 单镜运镜（L3）：id 可解析、参数键属于内置表、时长不超过镜头。 */
+function checkCameraMove(
+  shot: CodeFilmContract["shots"][number],
+  si: number,
+  issues: Array<QaIssue>,
+): void {
+  const move = shot.cameraSpec?.move;
+  if (move === undefined) {
+    return;
+  }
+  const path = `shots[${si}].cameraSpec.move`;
+  const def = findCameraMove(move.moveRef);
+  if (def === undefined) {
+    issues.push({
+      path: `${path}.moveRef`,
+      message: `未知运镜 ${move.moveRef}（内置：${[...cameraMoveIdSet()].join(", ")}）`,
+    });
+  } else {
+    for (const key of Object.keys(move.params)) {
+      if (!(key in def.defaults)) {
+        issues.push({
+          path: `${path}.params.${key}`,
+          message: `运镜 ${def.label} 没有参数 ${key}（可用：${Object.keys(def.defaults).join(", ") || "无"}）`,
+        });
+      }
+    }
+  }
+  if (move.duration !== undefined && move.duration > shot.duration) {
+    issues.push({
+      path: `${path}.duration`,
+      message: `运镜时长 ${move.duration}s 超过镜头时长 ${shot.duration}s`,
+    });
+  }
+}
+
 /** 程序化渲染规格（v2）：只在合同带 `render` 块时校验；省略整块 = 旧合同，一条不判。 */
 function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
   const render = contract.render;
@@ -181,6 +217,7 @@ function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
         message: "Blender 后端要求每镜给机位（position / target）",
       });
     }
+    checkCameraMove(shot, si, issues);
     for (const [ai, use] of shot.actions.entries()) {
       checkActionUse(use, `shots[${si}].actions[${ai}]`, shot.duration, propIds, issues);
     }
