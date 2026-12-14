@@ -11,7 +11,6 @@ export const stock = {
   "src/components/workshop/ShotStudio.tsx": 1,
   "src/components/workshop/VideoStudio.tsx": 1,
   "src/lib/comfyui/raw-overrides.ts": 1,
-  "src/lib/workflow/workflow-param-mapping.ts": 1,
   "src/components/studio/workflow-editor/WorkflowStores.tsx": 2,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.ts": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 2,
