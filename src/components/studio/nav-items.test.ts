@@ -25,6 +25,7 @@ import {
 const GLOBAL_IDS: Array<WorkspaceView> = [
   "home",
   "models",
+  "codefilm",
   /* 资产是未上线的占位入口：仍在全局清单与侧栏里（「以后有这一项」要可见），
      但不可点、不进命令面板、不进配置面。 */
   "assets",
