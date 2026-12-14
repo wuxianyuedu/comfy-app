@@ -160,7 +160,7 @@ async function readBaselineMeta(): Promise<ObjectInfoBaselineMeta> {
 }
 
 /** 两层一次读完（单例）：基线打底、本机条目按 `at` 盖过；合并结果进程内缓存。 */
-function ready(): Promise<ObjectInfoCacheFile> {
+async function ready(): Promise<ObjectInfoCacheFile> {
   _ready ??= (async () => {
     const [baseline, localFile, meta] = await Promise.all([
       readFileOr(baselineFile()),

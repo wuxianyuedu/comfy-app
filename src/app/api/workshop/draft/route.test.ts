@@ -33,12 +33,12 @@ vi.mock("~/server/workshop/draft-repository", () => ({
   deleteDraft: (id: string, userId: string) => deleteDraft(id, userId),
 }));
 
-function call(method: "GET" | "DELETE", query = ""): Promise<Response> {
+async function call(method: "GET" | "DELETE", query = ""): Promise<Response> {
   const req = new NextRequest(`http://127.0.0.1:3000/api/workshop/draft${query}`);
   return import("./route").then(({ GET, DELETE }) => (method === "GET" ? GET(req) : DELETE(req)));
 }
 
-function put(body: Record<string, unknown>): Promise<Response> {
+async function put(body: Record<string, unknown>): Promise<Response> {
   const req = new NextRequest("http://127.0.0.1:3000/api/workshop/draft", {
     method: "PUT",
     body: JSON.stringify(body),

@@ -175,7 +175,7 @@ export type DetachMediatorHandle = {
  * 也没有任何子进程可探测），不读中介就只能靠端口轮询无限等待。
  * 只对 Windows 中介进程使用；POSIX 的 keepAlive child 是真实长驻进程。
  */
-export function waitForDetachMediator(
+export async function waitForDetachMediator(
   child: DetachMediatorHandle,
   timeoutMs = 5000,
 ): Promise<DetachMediatorOutcome> {

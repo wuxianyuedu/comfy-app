@@ -178,7 +178,7 @@ export function resolvePlaywrightFile(rel, cwd = ROOT) {
  *   `origin` 缺省 `"run"`（真实跑法）；`"test"` 表示调用方自己就是那条负向用例。
  * @returns {Promise<{status: number | null}>}
  */
-export function runChild(invocation, { spawnImpl = spawn, origin = "run" } = {}) {
+export async function runChild(invocation, { spawnImpl = spawn, origin = "run" } = {}) {
   const { command, args, options } = invocation;
   return new Promise((settle) => {
     const child = spawnImpl(command, args, options);

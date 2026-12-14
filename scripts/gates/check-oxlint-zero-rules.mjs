@@ -162,6 +162,12 @@ const ZERO_RULES = [
     issue:
       "#6444（A 批七：6 份全清 —— async-mutex / errors 拆件、两份测试替身、两个仓储拆成 5+2 份）",
   },
+  // ── #6444「全规则档」B 批（2026-12-14）：`typescript/promise-function-async` 整件清零。
+  // 口径沿用预设 `checkArrowFunctions: false`（只查函数声明 / 表达式 / 方法）：117 处里 113 处
+  // 直接补 `async`；三个 `layout.tsx` 与 `ErrorBoundary.render` 返回 `ReactNode`（React 19 含
+  // `Promise<ReactNode>` 一支）→ 显式收窄返回类型；`refreshComfyQueue` 要按**对象身份**复用并发
+  // 请求（`async` 会另包新 Promise）→ 改箭头形态，正好不入检查面。
+  { rule: "typescript/promise-function-async", issue: "#6444（B 批：117 处全清）" },
   // ── #6444「全规则档」B 批（2026-12-14）：`typescript/array-type` 整件清零。
   // 口径 `default: "generic"`（预设原值，闸沿用预设选项）：116 份 / 577 处 `T[]` → `Array<T>`，
   // 嵌套二维由 `--fix` 两轮收敛（内层先成 `Array<string>[]`、外层再包一层）。

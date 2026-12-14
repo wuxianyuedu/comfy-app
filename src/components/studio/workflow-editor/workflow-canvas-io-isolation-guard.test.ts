@@ -38,6 +38,14 @@ function readEditor(file: string): string {
   return readFileSync(path.join(EDITOR_DIR, file), "utf8");
 }
 
+/** `workflow-param-mapping` 一族（入口 + 条目 / 形状 / 落值三件）。 */
+const PARAM_MAPPING_FAMILY = [
+  "workflow-param-mapping.ts",
+  "workflow-param-mapping-entries.ts",
+  "workflow-param-mapping-model.ts",
+  "workflow-param-mapping-apply.ts",
+];
+
 describe("编辑器画布只画工作流图", () => {
   it("曾经的「把映射渲染成画布节点」的模块没有回来", () => {
     for (const banned of BANNED_EDITOR_MODULES) {
@@ -192,12 +200,10 @@ describe("库内「画布节点」页签仍是映射连线的编辑面", () => {
       "utf8",
     );
     expect(lib).toContain("exposedParamsForMode");
-    const mapping = stripComments(
-      readFileSync(
-        path.resolve(__dirname, "../../../lib/workflow/workflow-param-mapping.ts"),
-        "utf8",
-      ),
-    );
+    /* 拆件后（#6444）映射面分四份，入口只剩转出 —— 判据读**这一族**，不认某一份文件名。 */
+    const mapping = PARAM_MAPPING_FAMILY.map((name) =>
+      stripComments(readFileSync(path.resolve(__dirname, "../../../lib/workflow", name), "utf8")),
+    ).join("\n");
     expect(mapping).toContain("exposedParamsForMode");
   });
 

@@ -48,7 +48,7 @@ export function readServerMode(env = process.env) {
  * —— 只判「连得上吗」更准也更便宜。连接被拒不是错误（同 `probeFakeComfySlot` 那条边界），「是谁」由
  * `classifyFakeSlot` 在 `globalSetup` 判（它拿得到 payload）。
  * @param {number} port @param {{host?: string, timeoutMs?: number}} [options] @returns {Promise<boolean>} */
-export function probePortOccupied(port, options = {}) {
+export async function probePortOccupied(port, options = {}) {
   const host = options.host ?? "127.0.0.1";
   const timeoutMs = options.timeoutMs ?? 1000;
   return new Promise((resolve) => {

@@ -80,7 +80,7 @@ type FakeResponse = {
   text: () => Promise<string>;
 };
 
-function response(
+async function response(
   status: number,
   body: unknown,
   headers: Record<string, string> = {},

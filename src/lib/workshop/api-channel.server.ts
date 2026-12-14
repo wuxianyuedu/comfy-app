@@ -104,7 +104,7 @@ let saveChain: Promise<unknown> = Promise.resolve();
 
 /* 合并一次局部通道更新并落盘。合并基准改为**写前重读文件**：不走进程内缓存，
  * 另一进程的写入与并发保存都不会被旧快照顶掉。 */
-export function saveWorkshopApiSettings(
+export async function saveWorkshopApiSettings(
   patch: Partial<Record<ApiChannelKind, unknown>>,
 ): Promise<WorkshopApiSettings> {
   const run = saveChain.then(() => saveWorkshopApiSettingsUnlocked(patch));

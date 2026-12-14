@@ -725,7 +725,7 @@ async function persistLogsCore(taskId: string, writeColumn: boolean): Promise<vo
 }
 
 /** 防抖/看门狗定时器的落库动作：只追加增量行，不碰 `task.logs` 列。 */
-export function flushLogsDelta(taskId: string): Promise<void> {
+export async function flushLogsDelta(taskId: string): Promise<void> {
   return persistLogsCore(taskId, false);
 }
 

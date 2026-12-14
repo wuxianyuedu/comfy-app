@@ -376,7 +376,7 @@ export function VideoStudio({
    *
    * 安全阀走 `observeTaskUntilSettled` 的无响应看门狗（#4597）：进展帧续期，
    * 连续 30 分钟静默才触发；触发时先查任务真值对账——其实已成功就采纳产物。 */
-  function runLocalTask(shotId: string, taskId: string): Promise<GenerateClipResult> {
+  async function runLocalTask(shotId: string, taskId: string): Promise<GenerateClipResult> {
     return new Promise<GenerateClipResult>((resolve) => {
       let outputUrl: string | null = null;
       observeTaskUntilSettled({

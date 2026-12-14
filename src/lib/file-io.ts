@@ -67,7 +67,7 @@ export async function readFileAsText(file: File): Promise<string> {
  * 返回 `""` 会让调用处把空串当图片地址往下传（此前一处正是这样，靠调用方
  * 自己 `if (!dataUrl) throw` 兜住，另一处直接把空串发给了上传接口）。
  */
-export function readFileAsDataUrl(file: File): Promise<string> {
+export async function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     /* 无 `FileReader` 的环境（SSR / 被替换的宿主）直接拒绝，而不是让
      * `new FileReader()` 抛 ReferenceError 成为未捕获异常。这条守卫随

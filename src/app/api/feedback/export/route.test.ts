@@ -58,7 +58,7 @@ function draft(overrides: Partial<FeedbackDraft> = {}): FeedbackDraft {
 const PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
 
-function post(body: unknown) {
+async function post(body: unknown) {
   return POST(
     new Request("http://localhost/api/feedback/export", {
       method: "POST",

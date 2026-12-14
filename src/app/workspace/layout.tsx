@@ -9,6 +9,6 @@ import type { ReactNode } from "react";
  */
 export const metadata: Metadata = { title: "工作台" };
 
-export default function WorkspaceLayout({ children }: { children: ReactNode }) {
+export default function WorkspaceLayout({ children }: { children: ReactNode }): ReactNode {
   return children;
 }

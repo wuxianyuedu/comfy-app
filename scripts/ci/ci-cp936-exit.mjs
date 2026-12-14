@@ -454,7 +454,7 @@ export function exitCodeFromTermination(code, signal) {
  *          postExitCloseIdleMs?: number}} [ports]
  * @returns {Promise<number>} 该转出去的退出码
  */
-export function runWithCp936Exit(
+export async function runWithCp936Exit(
   argv,
   {
     platform = process.platform,

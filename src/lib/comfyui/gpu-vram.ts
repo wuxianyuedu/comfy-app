@@ -50,7 +50,7 @@ export function parseNvidiaSmiOutput(raw: string): NvidiaSmiMem | null {
   return { usedMiB: Math.min(used, total), totalMiB: total };
 }
 
-function execFileP(cmd: string, args: Array<string>, timeoutMs = 3000): Promise<string> {
+async function execFileP(cmd: string, args: Array<string>, timeoutMs = 3000): Promise<string> {
   return new Promise((resolve) => {
     execFile(cmd, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => {
       if (err) {

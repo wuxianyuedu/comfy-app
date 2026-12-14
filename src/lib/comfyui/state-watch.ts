@@ -150,7 +150,7 @@ export function subscribeComfyState(listener: Listener): () => void {
  * 而「重发一次」的成本是零）。`since` 已经是旧值（在订阅之前就变过了）时
  * **立即返回**，不然客户端会白等满一个超时窗口才知道自己错过了。
  */
-export function waitForComfyStateChange(
+export async function waitForComfyStateChange(
   since: number,
   timeoutMs: number,
 ): Promise<ComfyStateChange | null> {

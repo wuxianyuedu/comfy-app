@@ -104,7 +104,7 @@ function secs(ms) {
  * @returns {Promise<{code: number, error: string | null, timedOut: boolean, elapsedMs: number}>}
  *   `code` 是**已经归一过**的退出码：超时 / 起不来都折成 2（未判定），跑完则原样透出。
  */
-export function runInstallWithBudget(io) {
+export async function runInstallWithBudget(io) {
   const {
     command,
     args,

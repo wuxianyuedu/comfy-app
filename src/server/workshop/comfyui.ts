@@ -122,7 +122,7 @@ export function createSettingsFileMemo(file: string, io: SettingsFileIo = realSe
       fingerprint = fp;
       return parsed;
     },
-    save(patch: Partial<ComfySettings>): Promise<ComfySettings> {
+    async save(patch: Partial<ComfySettings>): Promise<ComfySettings> {
       return saveMutex.run(async () => {
         const next = { ...this.load(), ...patch };
         await io.write(file, JSON.stringify(next, null, 2)).then(() => {

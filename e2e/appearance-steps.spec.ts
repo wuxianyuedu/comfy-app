@@ -189,7 +189,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
         constructor(family: string) {
           this.family = family;
         }
-        load() {
+        async load() {
           return Promise.resolve(this);
         }
       }

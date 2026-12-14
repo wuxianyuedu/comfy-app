@@ -67,7 +67,7 @@ function isShikiBundle(v: unknown): v is ShikiBundle {
   return isPlainRecord(v) && typeof v.createHighlighter === "function";
 }
 
-function getHighlighter(): Promise<ShikiHighlighter> {
+async function getHighlighter(): Promise<ShikiHighlighter> {
   highlighterPromise ??= (async () => {
     const shikiModule: unknown = await import("shiki/dist/bundle-web.mjs");
     if (!isShikiBundle(shikiModule)) {

@@ -175,7 +175,7 @@ export function createZip(entries: ReadonlyArray<ZipEntry>): Blob {
   return new Blob([buffer], { type: "application/zip" });
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+async function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     if (typeof Image === "undefined") {
       reject(new Error("当前环境不支持图片解码"));
@@ -193,7 +193,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+async function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) {

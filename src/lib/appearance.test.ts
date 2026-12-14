@@ -334,7 +334,7 @@ describe("registerUserFont / restoreUserFonts（IndexedDB + FontFace 桩）", ()
       constructor(family: string) {
         this.family = family;
       }
-      load() {
+      async load() {
         return Promise.resolve(this);
       }
     }

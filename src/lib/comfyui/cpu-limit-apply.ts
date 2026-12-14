@@ -32,7 +32,7 @@ export type CpuLimitOutcome = {
 };
 
 /** 一条命令的执行：stderr 也收进来（`renice` 的「权限不足」只在 stderr 上）。 */
-function runCommand(
+async function runCommand(
   command: string,
   args: Array<string>,
   timeoutMs = 5000,

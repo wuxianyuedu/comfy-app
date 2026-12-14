@@ -109,7 +109,7 @@ function extractRegValue(raw: string): string | null {
 }
 
 /** 问系统「下载目录在哪」。`reg query` 那一路失败（键不存在 / `reg` 不可用）回 null。 */
-function readWindowsDownloadsValue(
+async function readWindowsDownloadsValue(
   env: Record<string, string | undefined>,
 ): Promise<string | null> {
   const key = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders`;

@@ -76,7 +76,7 @@ let writeChain: Promise<void> = Promise.resolve();
 /** 落盘（`run/boot-branches.json`，gitignore 的运行期目录）。返回的 promise 在
  *  **这一笔**写完（或失败）时结算；生产里是 fire-and-forget，测试要确定性
  *  就显式 await（它排在队列里，之前欠的写入也会一并完成）。 */
-export function persistBootBranches(): Promise<void> {
+export async function persistBootBranches(): Promise<void> {
   const next = writeChain.then(persistNow, persistNow);
   writeChain = next;
   return next;
