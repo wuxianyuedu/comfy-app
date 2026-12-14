@@ -36,10 +36,10 @@
  * 3. **不猜平台信封**：取数只走本仓已经跑通的两条只读命令（`issues get-issue` / `pulls get-pull`，
  *    与 `ship-fetch-issue.mjs` 同一条口径），不自己拼 REST 路径。
  */
-import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { readStagedPaths, readForScan } from "./gate-scan-read.cjs";
+import { resolveGitDir } from "../lib/git-dir.mjs";
 import { changedFilesForBaseRef, resolveBaseRef } from "../lib/changed-scope.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 
@@ -395,7 +395,9 @@ function valueOf(argv, flag) {
  *
  * @param {string} cwd @returns {Array<string>} */
 function allTrackedTextFiles(cwd) {
-  if (!existsSync(path.join(cwd, ".git"))) {
+  // `.git` 的落点判法不走字面拼接（`scripts/lib/git-dir.mjs` 是唯一出口，本仓有硬闸判这件事）：
+  // 工作树在 `.git` 文件里指向别处、或 `GIT_DIR` 被改时，拼出来的路径会假报「不在检出里」。
+  if (resolveGitDir(cwd) === null) {
     return [];
   }
   const run = makeRunner(cwd);

@@ -77,7 +77,7 @@ describe("站点识别：三种语境，显式前缀优先于裸号", () => {
     // 没有这层去重，同一处会既算 pull 又算 bare：判决翻倍、读数也翻倍。
     const sites = collectSites("x.md", "见 PR #2551 那一节。"); // issue-refs:allow
     expect(sites).toHaveLength(1);
-    expect(sites[0].kind).toBe("pull");
+    expect(sites[0]?.kind).toBe("pull");
   });
 
   it("shebang、URL 锚点、小号码都不算站点", () => {
