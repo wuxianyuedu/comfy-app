@@ -13,11 +13,12 @@ import math
 import bpy
 from mathutils import Vector
 
-from engine import core
+from engine import cel
 
 
 def _mat(name, color, t_lit, t_deep):
-    return core.cel_material(name, color, t_lit=t_lit, t_deep=t_deep)
+    mat, _ctl = cel.cel_material(name, color, t_lit=t_lit, t_deep=t_deep)
+    return mat
 
 
 def _ball(name, radius, loc, mat, coll, segments=24):
@@ -103,7 +104,7 @@ def build_character(spec, coll, t_lit, t_deep):
         eye = _ball(
             f"{spec['id']}_eye_{side}",
             eye_size,
-            (side * head_r * 0.38, head_r * 0.88, head_z + head_r * 0.05),
+            (side * head_r * 0.38, -head_r * 0.88, head_z + head_r * 0.05),
             eye_mat,
             coll,
             segments=12,
@@ -112,7 +113,7 @@ def build_character(spec, coll, t_lit, t_deep):
     mouth = _box(
         f"{spec['id']}_mouth",
         (eye_size * 1.6, 0.01, eye_size * 0.5),
-        (0, head_r * 0.93, head_z - head_r * 0.45),
+        (0, -head_r * 0.93, head_z - head_r * 0.45),
         skin,
         coll,
     )
@@ -165,19 +166,11 @@ def build_character(spec, coll, t_lit, t_deep):
         bones[name] = bone
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    for obj, bone_name in (
-        (torso, "spine"),
-        (head, "head"),
-        (hair, "head"),
-        (mouth, "head"),
-        (arms[0], "arm.R"),
-        (arms[1], "arm.L"),
-        (legs[0], "leg.R"),
-        (legs[1], "leg.L"),
-    ):
+    # 部件以世界坐标挂在 rig 对象下（不挂骨）：骨架保留给后续蒙皮/动作扩展，
+    # 当前动画直接对部件对象逐帧写变换 —— 骨挂父级会把部件按骨头位置平移，
+    # 而赛璐璐角色靠分段刚体已经够用（也避免没有权重的伪绑定）。
+    for obj in (torso, head, hair, mouth, arms[0], arms[1], legs[0], legs[1]):
         obj.parent = rig
-        obj.parent_type = "BONE"
-        obj.parent_bone = bone_name
         obj.matrix_parent_inverse = rig.matrix_world.inverted()
     root.parent = rig
 
