@@ -587,6 +587,120 @@ describe("回读预算对齐 GA 的最坏路径（#3593；#5807 压到 30m 后�
   });
 });
 
+/* ISSUE #6685：归属链每一跳走 `spawnSync`（`makeRunner`），一次同步阻塞就把事件循环堵住 ——
+ * 循环里那句「到 deadline 就收工」轮不到执行，真正决定收工的是子进程的 180s。
+ * 现场（#6647 评论 1）：PATH 上有真 `cnb` 的那一跑 **40s 被外层强杀、stdout 一行都没有**；
+ * 同一份判据把 PATH 收窄后 1s 正常收工。
+ *
+ * 这一组钉的是「预算把子进程的超时也管住」：每一跳拿到的是 `max(1, min(单跳上限, 剩余预算))`
+ * —— 压到剩余预算以内，且**下限是 1 而不是 0**（`spawnSync` 的 `timeout: 0` 是「不限时」，
+ * 正好反向）。 */
+describe("归属链的执行者：每一跳的超时压到剩余预算以内（ISSUE #6685）", () => {
+  const baseEnv = { CNB_TOKEN: "t" };
+  const baseArgv = ["--pr", "3378", "--repo", "o/r"];
+  /**
+   * 假执行者：记下每一跳拿到的超时，并把时钟往前推。
+   *
+   * `elapsed` 决定这一跳「挂了多久」—— 默认挂满它拿到的上限（最坏路径）；
+   * 也可以只挂一小段，那时循环还会再来几眼，用来看超时是不是跟着剩余预算收缩。
+   */
+  const recorder = (
+    clock: { at: number },
+    spent: Array<number | undefined>,
+    elapsed: (ms: number) => number = (ms) => ms,
+  ) => {
+    return (_cmd: string, _args: Array<string>, opts?: { timeoutMs?: number }) => {
+      const given = opts?.timeoutMs;
+      spent.push(given);
+      clock.at += elapsed(given ?? 0);
+      /* 超时这一族的形状与 `makeRunner` 一致：`runGateStep` 的 `timedOut` 由
+       * `errorCode === "ETIMEDOUT"` 折出，`status` 是 null ⇒ `-1`。 */
+      return { error: "ETIMEDOUT", status: -1, stdout: "", stderr: "", timedOut: true };
+    };
+  };
+  /** 一行未终态的 status：让循环继续轮询，归属链每一眼都会被问到。 */
+  const pendingRow = {
+    context: CTX,
+    state: "pending",
+    target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-0op-1k9l00000#001",
+    updated_at: "2026-12-12T16:23:26Z",
+  };
+  const fetchPending = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ data: [pendingRow] }),
+      ok: true,
+      status: 200,
+    });
+
+  it("每一跳拿到的超时跟着剩余预算收缩，且到点就收工念出读数", async () => {
+    const BUDGET = 60_000;
+    const clock = { at: 0 };
+    const spent: Array<number | undefined> = [];
+    const lines: Array<string> = [];
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", String(BUDGET), "--poll-ms", "100", "--skip-evidence"],
+      env: baseEnv,
+      fetchImpl: fetchPending,
+      log: (l) => lines.push(l),
+      now: () => clock.at,
+      /* 每一跳只挂 1s（真实 `cnb` 多半几秒就回）：循环因此会再走几眼，看得出超时在收缩。 */
+      run: recorder(clock, spent, () => 1000),
+      sleep: (ms) => {
+        clock.at += ms;
+      },
+    });
+    const numbers = spent.filter((ms): ms is number => typeof ms === "number");
+    /* 真的问到过归属链，而且不止一问（不是「一条都没跑」的空转用例）。 */
+    expect(numbers.length).toBeGreaterThan(1);
+    /* 第一跳拿到的是整份预算，不是 `makeRunner` 的 180s 缺省。 */
+    expect(numbers[0]).toBe(BUDGET);
+    /* 之后单调不增：压的是「剩余预算」，不是固定的单跳上限。尾巴上会贴着 1ms 那条
+     * 下限（预算没了也照旧起这一跳），所以这里判「不增」而不是「严格递减」。 */
+    let previous = BUDGET + 1;
+    for (const ms of numbers) {
+      expect(ms).toBeGreaterThan(0);
+      expect(ms).toBeLessThanOrEqual(previous);
+      previous = ms;
+    }
+    /* 真的往下走过：不止第一跳拿到整份预算。 */
+    expect(numbers.filter((ms) => ms < BUDGET).length).toBeGreaterThan(0);
+    /* 180s 那个缺省一次都没漏出来（漏出来就等于预算又被绕过了）。 */
+    expect(numbers).not.toContain(180_000);
+    /* 到点收工：退 2（没判过），并把「已等 Xm / 预算 Ym」那行结论 flush 出去 —— 不是无输出。 */
+    expect(code).toBe(2);
+    expect(lines.join("\n")).toContain("已等");
+  });
+
+  it("预算用尽之后每一跳的超时收到 1ms（不是 0 —— `spawnSync` 的 0 是「不限时」）", async () => {
+    const BUDGET = 2000;
+    const clock = { at: 0 };
+    const spent: Array<number | undefined> = [];
+    const code = await main({
+      argv: [...baseArgv, "--budget-ms", String(BUDGET), "--poll-ms", "100", "--skip-evidence"],
+      env: baseEnv,
+      fetchImpl: fetchPending,
+      log: () => undefined,
+      now: () => clock.at,
+      run: recorder(clock, spent),
+      sleep: (ms) => {
+        clock.at += ms;
+      },
+    });
+    const numbers = spent.filter((ms): ms is number => typeof ms === "number");
+    /* 第一跳把预算耗光（它拿到的是整份预算）。 */
+    expect(numbers[0]).toBe(BUDGET);
+    expect(numbers.length).toBeGreaterThan(1);
+    /* 之后每一跳都只拿到 1ms：预算已经没了，但**照旧起这一跳**（退回「不起」会让
+     * `--budget-ms 1` 那种现场一条子进程都跑不到），只是最多给它 1ms。 */
+    for (const ms of numbers.slice(1)) {
+      expect(ms).toBe(1);
+    }
+    /* 0 一次都不许出现：`spawnSync` 的 `timeout: 0` 等于「不限时」，正好把 180s 请回来。 */
+    expect(numbers).not.toContain(0);
+    expect(code).toBe(2);
+  });
+});
+
 describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #5807）", () => {
   const baseArgv = ["--pr", "42", "--repo", "o/r"];
   const baseEnv = { CNB_TOKEN: "t" };

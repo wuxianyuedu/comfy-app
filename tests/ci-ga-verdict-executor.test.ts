@@ -39,6 +39,15 @@ describe("executorAbsent：只认 spawn 层那两个形状", () => {
     expect(executorAbsent("ENOENT")).toBe(false);
     expect(executorAbsent(0)).toBe(false);
   });
+
+  /* ISSUE #6685：归属链每一跳的超时现在压到「剩余预算」以内 ⇒ 超时从「几乎不可能」
+   * 变成常态。而超时的形状恰好也带 `status: -1`（`spawnSync` 杀掉的子进程没有退出码），
+   * 折成缺席会把「预算用尽」念成「这台机器上没有 cnb」—— 下一动作正相反。 */
+  it("超时不算缺席：命令起起来了，只是没答上", () => {
+    expect(executorAbsent({ error: "ETIMEDOUT", status: -1, timedOut: true })).toBe(false);
+    /* 没带显式标志、只留 spawn 层那枚码，也照样认得出（调用方可能只挑字段转发）。 */
+    expect(executorAbsent({ error: "ETIMEDOUT", status: -1 })).toBe(false);
+  });
 });
 
 describe("probeExecutorAbsent：探针坏掉不构成结论", () => {
