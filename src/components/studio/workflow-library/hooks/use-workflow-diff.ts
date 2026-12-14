@@ -107,8 +107,8 @@ export function useWorkflowDiff(id: string, diskDirty = false): WorkflowDiffCont
     error,
     loading: query.isPending,
     stale,
-    setTargetId: (id: string | undefined) => {
-      setTargetId(id);
+    setTargetId: (nextId: string | undefined) => {
+      setTargetId(nextId);
       /* 「磁盘当前内容」这个伪目标的差异**不在任何 mutation 的结果里**：
        * 它每次都由服务端现读磁盘算（`workflow.diff` 的哨兵分支）。点「同步」
        * 之后服务端快照变了，而这份查询的 key 没变、拿的还是 30s staleTime 里

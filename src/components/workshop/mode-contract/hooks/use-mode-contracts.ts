@@ -31,9 +31,9 @@ export function useModeContracts() {
   const resetMutation = useMutation(trpc.llm.modeContractReset.mutationOptions());
 
   const save = useCallback(
-    async (contracts: Array<ModeContract>) => {
+    async (nextContracts: Array<ModeContract>) => {
       await saveBusy.run(async () => {
-        await saveMutation.mutateAsync({ contracts });
+        await saveMutation.mutateAsync({ contracts: nextContracts });
         await query.refetch();
       });
     },

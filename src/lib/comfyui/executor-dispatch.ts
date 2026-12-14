@@ -378,12 +378,12 @@ async function claimAndDispatchOnceInner(options?: {
       log(taskId, "error", `工作流启动异常：${msg}`);
       try {
         await finalizeFailure(taskId, "", msg);
-      } catch (error) {
+      } catch (finalizeError) {
         /* finalizeFailure 自己也可能抛（数据库挂了）：不再嵌 catch，只归还槽位。
          * 这里**刻意不再立刻领一次**——走到这一支的含义就是「库此刻写不进去」，
          * 在它上面自旋只会把每一次领取都变成一次失败；下一拍（2s 的常驻循环）
          * 再试才是有退避的推进。 */
-        log(taskId, "error", errorText(error, "finalizeFailure 二次失败"));
+        log(taskId, "error", errorText(finalizeError, "finalizeFailure 二次失败"));
         releaseDispatchSlot(taskId);
       }
     });

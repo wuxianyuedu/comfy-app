@@ -213,18 +213,18 @@ export function classifyBranchDeleteRefusal(stderr, currentRoot = null) {
   if (!hit) {
     return { kind: "other", path: null };
   }
-  const path = hit.groups?.path ?? null;
+  const rawPath = hit.groups?.path ?? null;
   /** @param {string | null | undefined} p git 输出的路径（统一成正斜杠再比） */
   const norm = (p) => String(p ?? "").replaceAll("\\", "/");
-  const a = norm(path);
+  const a = norm(rawPath);
   const b = norm(currentRoot);
   /** Windows 盘符形态的路径（`G:/…`）大小写不敏感；POSIX 路径严格比。 */
   const winLike = (/** @type {string} */ p) => /^[a-z]:\//i.test(p);
   const same = a === b || (winLike(a) && winLike(b) && a.toLowerCase() === b.toLowerCase());
   if (b && same) {
-    return { kind: "current-worktree", path };
+    return { kind: "current-worktree", path: rawPath };
   }
-  return { kind: "other-worktree", path };
+  return { kind: "other-worktree", path: rawPath };
 }
 
 /**

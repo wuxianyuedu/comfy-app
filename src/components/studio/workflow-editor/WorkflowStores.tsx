@@ -510,7 +510,7 @@ export function createNodeJsonViewerStore(
         rawNodesSource = rawJsonNodes;
       }
       const rawNode = rawNodesSource
-        ? (rawNodesSource.find((rawNode) => String(rawNode?.id) === nodeId) ?? null)
+        ? (rawNodesSource.find((candidate) => String(candidate?.id) === nodeId) ?? null)
         : null;
       return {
         entry,
