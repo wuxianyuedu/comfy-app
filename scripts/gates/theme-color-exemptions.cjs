@@ -136,7 +136,7 @@ const EXEMPT_TABLES = [
       "同理：RgthreeBodies 的注塑/线框配色是同一套 3D 光照参数的另一半，色值即光照语义而非表面色",
   },
   {
-    file: "src/lib/comfyui/workflow-detail.ts",
+    file: "src/lib/comfyui/workflow-detail-json.ts",
     exports: [],
     reason:
       "自定义节点类别色的兜底色（manifest 的 rec.color 缺失时用 #3b3b3b），与 node-registry 同源",
