@@ -166,8 +166,8 @@ export function DynamicWorkflowFormView({
         }
         onSeedModeChange={
           onSeedModeChange
-            ? (mode: string) => {
-                onSeedModeChange(entry.ioKey, mode);
+            ? (nextMode: string) => {
+                onSeedModeChange(entry.ioKey, nextMode);
               }
             : undefined
         }

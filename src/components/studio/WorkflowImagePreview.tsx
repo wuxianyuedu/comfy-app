@@ -47,9 +47,9 @@ export function WorkflowImagePreview({ entry }: { entry: RawInputMeta }) {
            *（规范 16 §16.2.4.31）：读不到（还没解码完 / 元数据缺失）时
            * 出口给 `null`，而不是 `{0, 0}` 那种会让下游算出 `Infinity` 的值。 */
           onLoad={(media) => {
-            const size = readNaturalSize(media);
-            if (size) {
-              setSize(size);
+            const natural = readNaturalSize(media);
+            if (natural) {
+              setSize(natural);
             }
           }}
           src={src}

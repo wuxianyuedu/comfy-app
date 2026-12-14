@@ -26,12 +26,12 @@ export function useComfyFree() {
   const [freeing, setFreeing] = useState(false);
 
   const freeMemory = useCallback(
-    async (freeMemory: boolean) => {
+    async (unloadCache: boolean) => {
       setFreeing(true);
       try {
-        await runAsyncAction(async () => comfyFreeM.mutateAsync({ freeMemory }), {
+        await runAsyncAction(async () => comfyFreeM.mutateAsync({ freeMemory: unloadCache }), {
           report: (kind, text) => (kind === "ok" ? toast.success(text) : toast.error(text)),
-          failureText: freeMemory ? "卸载模型和执行缓存失败" : "卸载模型失败",
+          failureText: unloadCache ? "卸载模型和执行缓存失败" : "卸载模型失败",
         });
       } finally {
         setFreeing(false);

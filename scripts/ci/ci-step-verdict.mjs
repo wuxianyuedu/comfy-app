@@ -295,7 +295,7 @@ export function appendSummary(markdown, env = process.env) {
  * @returns {Promise<{code: number | null, lines: string[]}>}
  */
 async function runChild(cmd) {
-  return new Promise((resolve, reject) => {
+  return new Promise((settle, fail) => {
     /** @type {import("node:child_process").StdioOptions} */
     const stdio = ["inherit", "pipe", "pipe"];
     const child = /** @type {import("node:child_process").ChildProcess} */ (
@@ -320,9 +320,9 @@ async function runChild(cmd) {
     };
     child.stdout?.on("data", forward);
     child.stderr?.on("data", forward);
-    child.on("error", reject);
+    child.on("error", fail);
     child.on("close", (code) => {
-      resolve({ code, lines });
+      settle({ code, lines });
     });
   });
 }

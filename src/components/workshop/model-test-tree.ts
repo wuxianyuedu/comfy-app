@@ -530,13 +530,13 @@ export function filterModelTreeEntries(
     return [...entries];
   }
   return entries.filter((entry) => {
-    const sourceLabel =
+    const hitSourceLabel =
       TREE_SOURCES.find((item) => item.id === entry.source)?.label ?? entry.source;
     /* 命中字段是域决定（模型名 / 显示名 / 用途 / 来源，中英文都收）；归一化与
      * 大小写不敏感判决走 ~/lib/list-filter 的唯一出口（P13）。 */
     return matchesNeedle(
       keyword,
-      `${entry.modelName} ${entry.label} ${entry.kind} ${MODEL_TEST_KIND_LABELS[entry.kind]} ${entry.source} ${sourceLabel}`,
+      `${entry.modelName} ${entry.label} ${entry.kind} ${MODEL_TEST_KIND_LABELS[entry.kind]} ${entry.source} ${hitSourceLabel}`,
     );
   });
 }

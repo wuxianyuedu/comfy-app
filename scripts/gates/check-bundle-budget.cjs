@@ -589,8 +589,8 @@ function main() {
             .join("、")}${d.renamed.length > 3 ? " 等" : ""}`,
         );
       }
-      for (const line of deltaLines(d, 3, "    ")) {
-        console.log(line);
+      for (const deltaLine of deltaLines(d, 3, "    ")) {
+        console.log(deltaLine);
       }
       if (d.grown.length) {
         console.log(`    · 同名且变大 ${d.grown.length} 个`);
@@ -812,10 +812,10 @@ function main() {
       }
       if (d.grown.length) {
         lines.push(`  同名且变大 ${d.grown.length} 个，增幅最大的 5 个：`);
-        for (const [name, b, v] of [...d.grown]
-          .sort((a, b) => b[2] - b[1] - (a[2] - a[1]))
+        for (const [name, before, after] of [...d.grown]
+          .sort((left, right) => right[2] - right[1] - (left[2] - left[1]))
           .slice(0, 5)) {
-          lines.push(`    · ${name}（gzip ${kb(b)} → ${kb(v)}）`);
+          lines.push(`    · ${name}（gzip ${kb(before)} → ${kb(after)}）`);
         }
       }
       if (lines.length) {

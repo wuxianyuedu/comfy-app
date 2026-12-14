@@ -125,11 +125,11 @@ function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
      *  跑不动」时需要告诉用户它在等什么，而**不能**为此就把行领走（领了不跑正是
      *  这一刀要消灭的形态）。只取 id、按队列序、不改任何状态。
      *  队列序 = sortOrder 升序，同值用 createdAt / id 决胜——与领取、窥视同一口径。 */
-    async listQueuedIds(owner: TaskClaimMode, take: number): Promise<Array<string>> {
+    async listQueuedIds(scopeOwner: TaskClaimMode, take: number): Promise<Array<string>> {
       const rows = await db
         .select({ id: task.id })
         .from(task)
-        .where(and(eq(task.status, "QUEUED"), ownedBy(owner)))
+        .where(and(eq(task.status, "QUEUED"), ownedBy(scopeOwner)))
         .orderBy(task.sortOrder, task.createdAt, task.id)
         .limit(take);
       return rows.map((row) => row.id);
@@ -313,7 +313,7 @@ function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
      *  「宿主是否还活着」的判定交回调用方（reaper 按宿主心跳判），这里只负责把
      *  候选行按片捞出来。 */
     async listStaleQueued(
-      owner: TaskClaimMode,
+      scopeOwner: TaskClaimMode,
       cutoff: Date,
       take: number,
     ): Promise<
@@ -335,7 +335,7 @@ function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
             eq(task.status, "QUEUED"),
             isNull(task.finishedAt),
             lt(task.createdAt, cutoff),
-            ownedBy(owner),
+            ownedBy(scopeOwner),
           ),
         )
         .limit(take);
@@ -382,7 +382,7 @@ function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
     async listStaleRunning(
       cutoff: Date,
       take: number,
-      owner: TaskClaimMode = "inline",
+      scopeOwner: TaskClaimMode = "inline",
     ): Promise<
       Array<{
         createdAt: Date;
@@ -404,7 +404,7 @@ function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
             eq(task.status, "RUNNING"),
             isNull(task.finishedAt),
             lt(task.createdAt, cutoff),
-            ownedBy(owner),
+            ownedBy(scopeOwner),
           ),
         )
         .limit(take);

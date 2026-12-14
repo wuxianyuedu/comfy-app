@@ -207,14 +207,14 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
   }
   const status = isRunStatus(obj.status) ? obj.status : "idle";
   const approvalMode = isApprovalMode(obj.approvalMode) ? obj.approvalMode : "stage";
-  const log: Array<RunStep> = [];
+  const steps: Array<RunStep> = [];
   if (Array.isArray(obj.log)) {
-    for (const raw of obj.log) {
-      const rec = asRecord(raw);
+    for (const step of obj.log) {
+      const rec = asRecord(step);
       if (!rec || typeof rec.ts !== "string") {
         continue;
       }
-      log.push({
+      steps.push({
         ts: rec.ts,
         kind: typeof rec.kind === "string" ? rec.kind : "info",
         ok: rec.ok !== false,
@@ -252,7 +252,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     scriptRevisionPending: obj.scriptRevisionPending === true,
     storyboardScriptDigest:
       typeof obj.storyboardScriptDigest === "string" ? obj.storyboardScriptDigest : "",
-    log,
+    log: steps,
     error: typeof obj.error === "string" ? obj.error : null,
     updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : "",
   };

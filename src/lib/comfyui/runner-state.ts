@@ -631,9 +631,9 @@ async function resolveDeps(): Promise<RunnerDeps> {
   const cur: Partial<RunnerDeps> = deps ?? {};
   const taskRepo: RunnerDeps["taskRepo"] =
     cur.taskRepo ?? (await import("../core/repository")).taskRepository;
-  const log: RunnerDeps["log"] = cur.log ?? (await import("~/lib/core/logger")).logger;
-  deps = { taskRepo, log };
-  return { taskRepo, log };
+  const runnerLog: RunnerDeps["log"] = cur.log ?? (await import("~/lib/core/logger")).logger;
+  deps = { taskRepo, log: runnerLog };
+  return { taskRepo, log: runnerLog };
 }
 
 /** 取「此游标之后」的未落库增量。内存视图有 5000 行封顶（丢最旧），游标按
@@ -716,8 +716,8 @@ async function persistLogsCore(taskId: string, writeColumn: boolean): Promise<vo
     // 抛回 caller 的 `void persistLogs` 会走 unhandledRejection —— 那种状态下
     // executor host 的入口就该主动 exit，不靠这里做二次容错。
     try {
-      const { log } = await resolveDeps();
-      log.warn(message);
+      const { log: runnerLog } = await resolveDeps();
+      runnerLog.warn(message);
     } catch {
       throw error;
     }
@@ -753,8 +753,8 @@ export async function resetLogsForRerun(taskId: string): Promise<void> {
   } catch (error) {
     const message = `[comfyui] resetLogsForRerun(${taskId}) 清场失败：${errorText(error, "unknown")}`;
     try {
-      const { log } = await resolveDeps();
-      log.warn(message);
+      const { log: runnerLog } = await resolveDeps();
+      runnerLog.warn(message);
     } catch {
       throw error;
     }

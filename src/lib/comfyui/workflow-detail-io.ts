@@ -310,7 +310,7 @@ export async function enrichWorkflowIO(
     })();
 
     if (v.direction === "output") {
-      const meta = rawNodeMeta.find((rawNodeMeta) => rawNodeMeta.id === canonicalNodeId);
+      const meta = rawNodeMeta.find((nodeMeta) => nodeMeta.id === canonicalNodeId);
       const out = meta?.outputs.find((output) => output.name === v.name);
       if (out) {
         type = out.type || "*";

@@ -683,19 +683,19 @@ export function runPushStage(ctx) {
      * 预算砍（ETIMEDOUT）另有尸检行（ISSUE #4753），不落进「看原话定因」的 unknown。
      * ref 冲突（远端抢先）单独一枚码（ISSUE #5490）：它不是判据红，先现读一次远端 ref
      * 把「本地看到的是旧的那一笔」念出来，再按分型给码。 */
-    const ctx = { remote: up.remote, branch };
-    const probe = probeRemoteRef(run, ctx);
+    const pushCtx = { remote: up.remote, branch };
+    const probe = probeRemoteRef(run, pushCtx);
     log(
       `[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps, {
-        ...ctx,
+        ...pushCtx,
         aheadCount: probe.aheadCount,
       })}`,
     );
-    const moved = remoteRefMovedLine(probe, ctx);
+    const moved = remoteRefMovedLine(probe, pushCtx);
     if (moved) {
       log(`[ship]   ${moved}`);
     }
-    return { stop: true, codes: [pushFailureCode(ps, ctx)] };
+    return { stop: true, codes: [pushFailureCode(ps, pushCtx)] };
   }
   /* 「走到哪了」第二格（ISSUE #3083）：sha 现读一次 —— 预检钉的那笔在 commit 段之后
    * 已经前进，进度行报的是「推上去的那笔」，不是阶段 0 抬头的快照。 */
@@ -871,19 +871,19 @@ export function runRerunCiStage(ctx) {
     /* 同上（ISSUE #2825）：rerun 那一跳也不固定猜 premerge，按原话分型；预算砍另有尸检行。
      * ref 冲突与主链同码（ISSUE #5490）：这一跳被远端抢先时，重跑 CI 的意图根本没送达，
      * 落成「判据红」会让人去翻一份没跑过的复算。 */
-    const ctx = { remote: up.remote, branch };
-    const probe = probeRemoteRef(run, ctx);
+    const pushCtx = { remote: up.remote, branch };
+    const probe = probeRemoteRef(run, pushCtx);
     log(
       `[ship] push 失败（exit ${ps.status}）⇒ ${pushFailureNote(ps, {
-        ...ctx,
+        ...pushCtx,
         aheadCount: probe.aheadCount,
       })}`,
     );
-    const moved = remoteRefMovedLine(probe, ctx);
+    const moved = remoteRefMovedLine(probe, pushCtx);
     if (moved) {
       log(`[ship]   ${moved}`);
     }
-    return pushFailureCode(ps, ctx);
+    return pushFailureCode(ps, pushCtx);
   }
   const sha = run("git", ["rev-parse", "HEAD"]).stdout.trim();
   log(`[ship] ✓ 已在 ${branch} 推一个空提交（${short(sha)}）触发新 build`);

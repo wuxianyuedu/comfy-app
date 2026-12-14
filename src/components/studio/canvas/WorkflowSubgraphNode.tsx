@@ -79,7 +79,7 @@ export const WorkflowSubgraphNode = React.memo(function WorkflowSubgraphNode({
     const cleanedInputs = data.inputs
       .map((inp) => ({ inp, label: exposedName(inp) }))
       .filter(({ label }) => label.trim().length > 0);
-    const cleanedOutputs = (data.outputs ?? [])
+    const outputs = (data.outputs ?? [])
       .map((out) => ({
         out,
         display:
@@ -89,7 +89,7 @@ export const WorkflowSubgraphNode = React.memo(function WorkflowSubgraphNode({
     return {
       connInputs: cleanedInputs.filter(({ inp }) => !inp.widget && !inp.isConnection),
       widgetInputs: cleanedInputs.filter(({ inp }) => !!inp.widget || inp.isConnection === true),
-      cleanedOutputs,
+      cleanedOutputs: outputs,
     };
   }, [data.inputs, data.outputs]);
 
