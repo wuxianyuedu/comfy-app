@@ -205,6 +205,27 @@ def anim_camera(lens, fstop):
     return anim.make_camera("shot_cam", lens, fstop, clip_end=12000.0, c=core.coll("cam"))
 
 
+def apply_composition(job, cam):
+    """构图模板（L3）：把主体从画面正中挪到模板要求的位置（改机位与注视点，不裁画）。
+    rule_of_thirds = 主体落在右三分线；low_angle = 机位压低仰拍；over_shoulder = 侧后方越过肩膀。"""
+    kind = job["camera"].get("composition")
+    if not kind:
+        return
+    target = Vector(tuple(job["camera"]["target"]))
+    loc = cam.location.copy()
+    if kind == "rule_of_thirds":
+        target.x += 0.18
+        loc.x += 0.18
+    elif kind == "low_angle":
+        loc.z = max(0.15, loc.z - 0.4)
+        target.z -= 0.12
+    elif kind == "over_shoulder":
+        loc.x += 0.5
+        target.x -= 0.08
+    cam.location = loc
+    core.aim(cam, tuple(target))
+
+
 def _ease(t):
     """缓入缓出（3t^2-2t^3）：运镜的默认时间曲线。"""
     t = max(0.0, min(1.0, t))
@@ -303,6 +324,7 @@ def main():
             if character["actions"]:
                 character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
+        apply_composition(job, sc.camera)
         animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]))
         bloom = job["bloom"]
         post.setup_post(
