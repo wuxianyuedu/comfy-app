@@ -205,6 +205,54 @@ def anim_camera(lens, fstop):
     return anim.make_camera("shot_cam", lens, fstop, clip_end=12000.0, c=core.coll("cam"))
 
 
+def _ease(t):
+    """缓入缓出（3t^2-2t^3）：运镜的默认时间曲线。"""
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def animate_camera_move(job, cam, total, fps):
+    """按运镜参数烘焙相机（L3）：push/pull/dolly 移动机位，pan/tilt 旋转，handheld 抖动。
+    所有位移相对作业给定的初始机位，缓入缓出；时长缺省已由服务端补成镜头时长。"""
+    move = job["camera"].get("move")
+    if not move:
+        return
+    kind = move["id"]
+    params = move["params"]
+    seconds = float(move["duration"])
+    frames = max(1, int(round(seconds * fps)))
+    base_loc = cam.location.copy()
+    base_rot = cam.rotation_euler.copy()
+    forward = (Vector(tuple(job["camera"]["target"])) - base_loc).normalized()
+    for frame in range(1, min(total, frames) + 1):
+        t = _ease((frame - 1) / max(1, frames))
+        loc = base_loc.copy()
+        rot = base_rot.copy()
+        if kind == "push":
+            loc = base_loc + forward * float(params["distance"]) * t
+        elif kind == "pull":
+            loc = base_loc - forward * float(params["distance"]) * t
+        elif kind == "dolly":
+            side = forward.cross(Vector((0, 0, 1))).normalized()
+            loc = base_loc + side * float(params["distance"]) * t + Vector((0, 0, float(params["height"]) * t))
+        elif kind == "pan":
+            angle = math.radians(float(params["angle"])) * t
+            rel = base_loc - Vector(tuple(job["camera"]["target"]))
+            ca, sa = math.cos(angle), math.sin(angle)
+            loc = Vector(tuple(job["camera"]["target"])) + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
+        elif kind == "tilt":
+            rot = (base_rot.x + math.radians(float(params["angle"])) * t, base_rot.y, base_rot.z)
+        elif kind == "handheld":
+            amp = float(params["amplitude"])
+            rate = float(params["rate"])
+            phase = 2 * math.pi * rate * (frame - 1) / fps
+            loc = base_loc + Vector((math.sin(phase) * amp, math.cos(phase * 1.3) * amp * 0.6, 0))
+        cam.location = loc
+        cam.rotation_euler = rot
+        cam.keyframe_insert("location", frame=frame)
+        cam.keyframe_insert("rotation_euler", frame=frame)
+
+
 def render_frames(job, frames_dir, out_marker):
     sc = core.scene()
     sc.render.image_settings.file_format = "PNG"
@@ -255,6 +303,7 @@ def main():
             if character["actions"]:
                 character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
+        animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]))
         bloom = job["bloom"]
         post.setup_post(
             bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
