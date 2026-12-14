@@ -447,3 +447,32 @@ export function perCommitReading(perCommit) {
     `${max.rev.slice(0, 8)} 的 ${max.reformatOnly}/${max.files} 个${share}（逐提交读数，不参与判决）`
   );
 }
+
+/**
+ * 暂存区口径的**本地声明**开关：`COMFY_FORMAT_MIGRATION=1`（ISSUE #6703）。
+ *
+ * 两档读**两块不同的面** —— 区间口径读提交正文里的 `format-migration:` 尾注（平台那一格，
+ * 唯一承重）；暂存区口径读**提交人显式给的这一枚**：`pre-commit` 跑在提交对象生成之前，
+ * 本次消息当时还不存在（`COMMIT_EDITMSG` 仍是上一条），尾注在那一档读不到。
+ * 这不是放宽判据：平台那一跑照旧逐提交验尾注，正文没有那一行，重排照旧红。
+ */
+export const STAGED_DECLARATION_ENV = "COMFY_FORMAT_MIGRATION";
+
+/**
+ * 暂存区口径的「迁移声明」读数：**只认本次提交人给的那一枚**。
+ *
+ * 形状与 {@link migrationDeclaration} 对齐（`declared` / `missing` / `commits`），多一枚
+ * `staged` 让调用方能把两种依据分开念 —— 否则屏幕上「区间里 0 个提交」会被读成「一笔都
+ * 没有」，而这一档压根没有区间。
+ *
+ * @param {Record<string, string | undefined>} env 进程环境
+ * @returns {{commits: number, declared: boolean, missing: Array<string>, staged: true}} 声明读数
+ */
+export function stagedDeclaration(env) {
+  return {
+    commits: 0,
+    declared: String(env?.[STAGED_DECLARATION_ENV] ?? "").trim() === "1",
+    missing: [],
+    staged: true,
+  };
+}
