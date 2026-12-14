@@ -1,3 +1,4 @@
+import { CAMERA_MOVE_IDS, findCameraMove } from "./builtin-camera-moves";
 /** 合同 v2 → Blender 渲染作业（`BlenderJob`）的纯映射（P4-A）。
  *
  * 这一层是「声明式合同」与「固定渲染器」之间唯一的翻译口：合同里的预设 id、度/米、
@@ -133,6 +134,15 @@ export const blenderJobSchema = z
       .object({
         fstop: z.number().nullable(),
         lens: z.number(),
+        /* 运镜（L3）：duration + 合并后的参数；null = 固定机位。 */
+        move: z
+          .object({
+            duration: z.number().positive(),
+            id: z.enum(CAMERA_MOVE_IDS),
+            params: z.record(z.string(), z.number()),
+          })
+          .strict()
+          .nullable(),
         position: z.tuple([z.number(), z.number(), z.number()]),
         target: z.tuple([z.number(), z.number(), z.number()]),
       })
@@ -317,6 +327,21 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
     camera: {
       fstop: camera.fstop ?? null,
       lens: camera.lens,
+      move: (() => {
+        const move = camera.move;
+        if (move === undefined) {
+          return null;
+        }
+        const def = findCameraMove(move.moveRef);
+        if (def === undefined) {
+          return null;
+        }
+        return {
+          duration: move.duration ?? shot.duration,
+          id: def.id,
+          params: { ...def.defaults, ...move.params },
+        };
+      })(),
       position: vec(camera.position),
       target: vec(camera.target),
     },

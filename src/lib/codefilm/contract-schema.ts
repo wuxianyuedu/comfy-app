@@ -17,6 +17,7 @@ import {
   vec3Schema,
 } from "./builtins";
 import { characterSpecSchema } from "./builtin-characters";
+import { cameraMoveSpecSchema } from "./builtin-camera-moves";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -62,6 +63,8 @@ export const actionBeatSchema = z
 /** 镜头机位（v2，程序化后端按它摆相机）。 */
 export const cameraSpecSchema = z
   .object({
+    /** v4（L3）：运镜模板引用；省略 = 固定机位。 */
+    move: cameraMoveSpecSchema.optional(),
     /** 光圈：省略 = 关景深。 */
     fstop: z.number().positive().max(64).optional(),
     /** 焦距（毫米）。 */
