@@ -13,12 +13,11 @@
  *
  * 端点与鉴权形状取自公共插件 `cnbcool/annotations` 的源码（不是文档转述）：
  *
- * ```text
- * GET    /{repo}/-/git/commit-annotations/{sha}
- * PUT    /{repo}/-/git/commit-annotations/{sha}      体 {annotations:[{key,value}]}
- * DELETE /{repo}/-/git/commit-annotations/{sha}/{key}
- * Authorization: token <CNB_TOKEN>                   ← 前缀是 token，不是 Bearer
- * ```
+ * - 读：`GET /{repo}/-/git/commit-annotations/{sha}`
+ * - 写：`PUT` 同一地址，请求体是 `{annotations:[{key,value}]}`
+ * - 删：`DELETE` 同一地址再追一段 `/{key}`
+ * - 鉴权头：`Authorization` 取 `token` 前缀加 CNB_TOKEN（不是 Bearer —— 与本仓
+ *   `ci-token-scopes.mjs` 用的那枚不同，这本身是一条要记的事实）
  *
  * ## 三条硬约束
  *
