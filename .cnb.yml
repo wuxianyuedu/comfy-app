@@ -1896,6 +1896,41 @@ master:
       git:
         enable: false
       stages:
+        # ── spike 探针（只出读数、恒退 0，测完随探针分支撤）────────────────
+        # 要量的是：这一档（`api_trigger*`，由 GA 收尾 job 派发）的令牌能不能**写** commit 元数据。
+        # 已知读数：PR 事件那档 GET → 200（读得到、不要构建历史读权），但 PUT → 403 点名缺
+        # `repo-code:rw`。若这一档能写，回读格就有了一条按预合并 sha 说话的权威归属通道；
+        # 若也不能，这条路只剩「另配一枚专用令牌」一种前提，那是密钥决策不是代码决策。
+        # 放在判定格**之前**：判定格会按结论直接 exit，探针跟在它后面就只在判绿时跑（读数有偏）。
+        # 任何分支都退 0 —— 它是读数，不参与判决、不许把这条必经链弄红。
+        - name: 元数据写探针（只读数，恒退 0）
+          script: |
+            slug=${CNB_REPO_SLUG:-moon-read/comfy-app-t3}
+            sha=${GA_CALLBACK_SHA:-}
+            tok=${CNB_TOKEN:-}
+            echo "[ann-write] slug=$slug token_len=${#tok} sha_len=${#sha}"
+            if [ -z "$sha" ] || [ -z "$tok" ]; then
+              echo "[ann-write] 前提不全（缺 sha 或 token）⇒ 这一格没有读数（不是「写不了」，是「没问」）"
+              exit 0
+            fi
+            base="https://api.cnb.cool/$slug/-/git/commit-annotations/$sha"
+            if command -v curl >/dev/null 2>&1; then
+              echo "[ann-write] 工具面：curl=yes"
+            elif command -v node >/dev/null 2>&1; then
+              echo "[ann-write] 工具面：curl=no node=yes ⇒ 本轮不展开 node 分支（先记工具面，别把两件事混成一格）"
+              exit 0
+            else
+              echo "[ann-write] 工具面：curl=no node=no ⇒ 没有可用 HTTP 客户端，写侧未测"
+              exit 0
+            fi
+            pc=$(curl -s -o /tmp/ann-put.out -w '%{http_code}' -X PUT -H "Authorization: token $tok" -H 'content-type: application/json' -d '{"annotations":[{"key":"cnb-annotations-spike","value":"probe-1"}]}' "$base" 2>/dev/null || echo curl-fail)
+            echo "[ann-write] PUT → $pc $(cut -c1-170 /tmp/ann-put.out 2>/dev/null)"
+            gc=$(curl -s -o /tmp/ann-get.out -w '%{http_code}' -H "Authorization: token $tok" "$base" 2>/dev/null || echo curl-fail)
+            echo "[ann-write] GET → $gc $(cut -c1-170 /tmp/ann-get.out 2>/dev/null)"
+            dc=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $tok" "$base/cnb-annotations-spike" 2>/dev/null || echo curl-fail)
+            echo "[ann-write] DELETE（清理）→ $dc"
+            exit 0
+          timeout: 2m
         - name: GA 结论判定
           # 全 ASCII 日志：`git.enable: false` 时工作区没有代码，判定逻辑
           # 必须内联（调不了 `scripts/` 下任何入口）。平台池是 Linux 容器、
