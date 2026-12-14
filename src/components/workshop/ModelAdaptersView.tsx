@@ -232,8 +232,8 @@ export function ModelAdaptersView() {
           removed: draft.filter((a) => !nextByMode.has(a.mode)).map((a) => a.mode),
         });
         setImportOpen(true);
-      } catch (error) {
-        setImportError(error instanceof Error ? error.message : "导入失败");
+      } catch (error_) {
+        setImportError(error_ instanceof Error ? error_.message : "导入失败");
         setImportDiff(null);
         setImportOpen(true);
       }

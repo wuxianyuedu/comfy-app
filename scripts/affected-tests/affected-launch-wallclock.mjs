@@ -180,7 +180,7 @@ export function budgetAllows({
   budget,
   estimateMs,
   nowMs = Date.now(),
-  probeFiles = 0,
+  probeFiles: probeFileCount = 0,
   probePerFileMs = 0,
 }) {
   const remainingMs = remainingWallClockMs(budget, nowMs);
@@ -201,16 +201,16 @@ export function budgetAllows({
    * 省掉它，界就永远只剩「一次测量都没有」这一种收场（现场：剩 8.8 分钟 < 整块估的
    * 32.4 分钟，而那一份实测 0.4 秒）。有单价之后按剩余量算份数，不凭常数。 */
   const probeCount =
-    probeFiles <= 0
+    probeFileCount <= 0
       ? 0
       : probePerFileMs > 0
         ? affordablePerFileCount({
             budget,
             perFileMs: probePerFileMs,
-            pending: probeFiles,
+            pending: probeFileCount,
             nowMs,
           })
-        : Math.min(probeFiles, 1);
+        : Math.min(probeFileCount, 1);
   if (probeCount > 0) {
     return { ok: true, remainingMs, estimateMs, via: "probe", probeCount };
   }

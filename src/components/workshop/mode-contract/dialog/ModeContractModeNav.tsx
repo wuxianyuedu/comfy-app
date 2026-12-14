@@ -139,9 +139,9 @@ export function ModeContractModeNav({
           aria-label="模式筛选"
           multiple={false}
           onValueChange={(next) => {
-            const selected = next[0];
-            if (selected === "all" || selected === "modified" || selected === "used") {
-              setFilter(selected);
+            const picked = next[0];
+            if (picked === "all" || picked === "modified" || picked === "used") {
+              setFilter(picked);
             }
           }}
           size="sm"

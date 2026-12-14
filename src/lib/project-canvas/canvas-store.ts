@@ -119,8 +119,8 @@ export function listProjects(): Array<CanvasProject> {
 }
 
 export function getProject(id: string): CanvasProject | null {
-  const all = readIndex();
-  return all.find((all) => all.id === id) ?? null;
+  const projects = readIndex();
+  return projects.find((project) => project.id === id) ?? null;
 }
 
 /* 服务端的一行落进本地索引（读侧在**只读到服务端那一行**时的唯一出口）——
@@ -548,8 +548,8 @@ function isReapableEmptyDraft(project: CanvasProject, activeId: string | null): 
  * 的空画布能在清回收中活下来。
  */
 export function reapEmptyProject(pid: string): boolean {
-  const all = readIndex();
-  const p = all.find((all) => all.id === pid);
+  const projects = readIndex();
+  const p = projects.find((project) => project.id === pid);
   if (!p) {
     return false;
   }

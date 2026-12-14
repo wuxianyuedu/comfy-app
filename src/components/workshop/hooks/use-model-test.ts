@@ -418,13 +418,13 @@ export function useModelTest(): ModelTestController {
   /* 请求体组装的唯一入口：本地提交行、预览、真实调用三处共用同一份结果（#3949
    * 需求 8）；值显式入参，生成可带覆盖值（JSON 输入模式，ISSUE #4769）。 */
   const buildBodies = useCallback(
-    (values: ModelTestValues, referenceImages = referenceGroup.images) =>
+    (valuesInput: ModelTestValues, referenceImages = referenceGroup.images) =>
       buildRequestBodies({
         kind,
         mode,
         model: selectedModel,
         referenceImages,
-        values,
+        values: valuesInput,
       }),
     [kind, mode, referenceGroup.images, selectedModel],
   );

@@ -4,6 +4,9 @@
  * 读数：2026-12-10 探针实测 184 处 / 110 份；2026-12-12 清掉 50 处 / 33 份（`setState` 回调
  * 与外层同名、`map`/`filter` 回调参数遮蔽、`vi.hoisted` 内层与外层解构同名三类），
  * 余 **134 处 / 77 份** —— 其中 110 处在 >500 行的文件里，那些必须跟「拆文件」一起做（R5）。
+ * 2026-12-14 B 批清了 45 份里的全部源码 / 脚本面（`src/` 非测试件 + `scripts/` + `src/` 下的用例文件），
+ * 剩下面 25 份：`tests/` 与 e2e / tools 里的「describe 内重复声明同名 const」形态，随各自批次清；
+ * 另 1 份 `scripts/ship/ship-platform.mjs` 的 `cleanBranch` 改名会多占 3 行、撞 900 行 infra 闸，留给它的拆件。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -12,60 +15,16 @@
  * @type {Record<string, number>}
  */
 export const stock = {
-  "e2e/critical-flows.spec.ts": 1,
-  "scripts/affected-tests/affected-launch-wallclock.mjs": 1,
-  "scripts/affected-tests/affected-tests.mjs": 2,
-  "scripts/ci/ci-mirror-push-verify.mjs": 1,
-  "scripts/ci/ci-step-verdict.mjs": 1,
-  "scripts/ci/ci-toolchain-python.mjs": 2,
-  "scripts/gates/check-bundle-budget.cjs": 2,
-  "scripts/gates/check-click-keyboard.cjs": 1,
-  "scripts/gates/precommit-timing.mjs": 1,
-  "scripts/ship/ship-core.mjs": 1,
-  "scripts/ship/ship-local.mjs": 2,
   "scripts/ship/ship-platform.mjs": 1,
-  "src/components/app-context-menu/hooks/use-comfy-free.ts": 1,
-  "src/components/studio/canvas/WorkflowNode.tsx": 1,
-  "src/components/studio/canvas/WorkflowSubgraphNode.tsx": 1,
+  "e2e/critical-flows.spec.ts": 1,
   "src/components/studio/comfyui/hooks/use-comfyui-control.test.ts": 4,
   "src/components/studio/history/history-detail-derive.test.ts": 1,
-  "src/components/studio/history/hooks/use-history-list.ts": 4,
-  "src/components/studio/project-canvas/hooks/use-material-library.ts": 1,
-  "src/components/studio/project-canvas/hooks/use-task-step-log-stream.ts": 1,
-  "src/components/studio/workflow-editor/WorkflowStores.tsx": 1,
-  "src/components/studio/workflow-form/DynamicWorkflowForm/DynamicWorkflowFormView.tsx": 1,
-  "src/components/studio/workflow-library/hooks/use-workflow-diff.ts": 1,
-  "src/components/studio/workflow-library/hooks/use-workflow-update-from-json.ts": 1,
-  "src/components/studio/workflow-library/workflow-library-param-cards.test.ts": 2,
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
-  "src/components/studio/WorkflowImagePreview.tsx": 1,
-  "src/components/ui/sidebar.tsx": 2,
-  "src/components/workshop/hooks/use-character-flows.ts": 1,
-  "src/components/workshop/hooks/use-model-test.ts": 1,
-  "src/components/workshop/mode-contract/dialog/ModeContractModeNav.tsx": 1,
-  "src/components/workshop/mode-contract/hooks/use-mode-contracts.ts": 1,
-  "src/components/workshop/model-adapters/AdapterNav.tsx": 1,
-  "src/components/workshop/model-test-tree.ts": 1,
-  "src/components/workshop/ModelAdaptersView.tsx": 1,
+  "src/components/studio/workflow-library/workflow-library-param-cards.test.ts": 2,
   "src/lib/comfyui/executor-dispatch.test.ts": 1,
-  "src/lib/comfyui/executor-dispatch.ts": 1,
   "src/lib/comfyui/lifecycle.test.ts": 23,
-  "src/lib/comfyui/localWorkflows.ts": 1,
-  "src/lib/comfyui/runner-state.ts": 3,
-  "src/lib/comfyui/workflow-detail-io.ts": 1,
-  "src/lib/core/repository-task-impl.ts": 3,
-  "src/lib/core/repository-task.ts": 1,
-  "src/lib/llm/video-task-util.ts": 1,
-  "src/lib/production/run-types.ts": 1,
-  "src/lib/project-canvas/canvas-store.ts": 2,
   "src/lib/workflow/workflow-exposed-params.test.ts": 1,
-  "src/lib/workflow/workflow-local-diff.ts": 1,
-  "src/lib/workflow/workflow-run-store.ts": 1,
-  "src/lib/workflow/workflow-types.ts": 3,
   "src/lib/workshop/api-channel-core.test.ts": 1,
-  "src/lib/workshop/remote-model-adapter.ts": 1,
-  "src/server/agent/review.ts": 1,
-  "src/server/api/routers/character-library.ts": 1,
   "tests/changed-scope.test.ts": 1,
   "tests/ci-daily-failure-issue.test.ts": 1,
   "tests/ci-ga-verdict-readout.test.ts": 5,

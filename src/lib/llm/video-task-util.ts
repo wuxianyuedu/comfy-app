@@ -183,12 +183,12 @@ export async function saveMediaToLocalTemp(
  *  地址构造纯函数 buildVideoPollUrls 已内聚，此处只管「轮询」这一件事。 */
 export async function pollRemoteVideoTask(
   baseUrl: string,
-  path: string,
+  pollPath: string,
   model: string,
   taskId: string,
   headers: Record<string, string>,
 ): Promise<string | null> {
-  const { rest, agnes } = buildVideoPollUrls(baseUrl, path, model, taskId);
+  const { rest, agnes } = buildVideoPollUrls(baseUrl, pollPath, model, taskId);
   const pollUrls = [rest, ...(agnes === null ? [] : [agnes])];
   const deadline = Date.now() + VIDEO_POLL_TOTAL_MS;
   while (Date.now() < deadline) {

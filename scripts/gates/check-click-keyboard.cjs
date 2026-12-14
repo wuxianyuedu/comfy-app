@@ -165,14 +165,14 @@ function isGuardOnly(init) {
     return false;
   }
   const calls = [];
-  const collect = (node) => {
+  const collectCalls = (node) => {
     if (ts.isCallExpression(node)) {
       calls.push(node.expression.getText());
       return;
     }
-    ts.forEachChild(node, collect);
+    ts.forEachChild(node, collectCalls);
   };
-  collect(body);
+  collectCalls(body);
   if (calls.length === 0) {
     return false;
   }

@@ -150,9 +150,9 @@ function SidebarProvider({
   /* 开关侧栏。窄窗下官方形态是浮层，所以两档各有自己的开合态。 */
   const toggleSidebar = React.useCallback(() => {
     if (isMobile) {
-      setOpenMobile((open) => !open);
+      setOpenMobile((isOpen) => !isOpen);
     } else {
-      setOpen((open) => !open);
+      setOpen((isOpen) => !isOpen);
     }
   }, [isMobile, setOpen, setOpenMobile]);
 

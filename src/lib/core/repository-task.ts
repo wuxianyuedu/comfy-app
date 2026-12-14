@@ -183,9 +183,9 @@ export class TaskRepository extends DrizzleRepository<Task> {
     const todayCounts: Record<string, number> = {};
     let total = 0;
     for (const row of rows) {
-      const count = Number(row.count);
-      statusCounts[row.status] = count;
-      total += count;
+      const rowCount = Number(row.count);
+      statusCounts[row.status] = rowCount;
+      total += rowCount;
       const todayCount = Number(row.todayCount);
       if (todayCount > 0) {
         todayCounts[row.status] = todayCount;

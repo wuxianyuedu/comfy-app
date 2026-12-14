@@ -264,10 +264,10 @@ export function wideReasonFor(rel) {
  * 输入被算了多少遍」是同一件事）。
  *
  * @param {Iterable<string>} nodes 参与建图的文件（源码 + 测试）
- * @param {(rel: string) => string | null} readText
+ * @param {(rel: string) => string | null} readTextOf
  * @returns {{importedBy: Map<string, Set<string>>, codeTexts: Map<string, string>, declaredBy: Map<string, Set<string>>}}
  */
-export function buildImportedBy(nodes, readText) {
+export function buildImportedBy(nodes, readTextOf) {
   /** @type {Map<string, Set<string>>} */
   const importedBy = new Map();
   /** ④ 的比对面：注释里引用一个路径 ≠ 运行期读它，所以只留「代码文本」这一份。 */
@@ -275,7 +275,7 @@ export function buildImportedBy(nodes, readText) {
   /** ⑥ 用例 → 显式声明的源依赖（原始文本，可能以 `/` 结尾表示子树）。 */
   const declaredBy = new Map();
   for (const from of nodes) {
-    const text = readText(from);
+    const text = readTextOf(from);
     if (text === null) {
       continue;
     }
@@ -309,7 +309,7 @@ export function resolveAffectedTests({
   changedPaths,
   testFiles,
   sourceFiles,
-  readText,
+  readText: readTextOf,
   knownFailed = [],
   graph,
   tracked = null,
@@ -437,7 +437,7 @@ export function resolveAffectedTests({
    * 否则两处会各自漂 —— 实测过一版「照抄一份判定」的归因，三个文件的数就都差了
    * 一两份（「按路径引用」那一档在增量面里只对尚未选中的测试生效）。 */
   const { importedBy, codeTexts, declaredBy } =
-    graph ?? buildImportedBy(new Set([...sourceFiles, ...testFiles]), readText);
+    graph ?? buildImportedBy(new Set([...sourceFiles, ...testFiles]), readTextOf);
 
   const hops = reachFrom(list, importedBy);
   for (const [file, hop] of hops) {

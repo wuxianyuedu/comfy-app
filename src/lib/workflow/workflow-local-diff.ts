@@ -374,12 +374,12 @@ export function workflowLocalDiff(
     if (ioDirection(entry) !== "input") {
       continue;
     }
-    const r = rIo.get(key);
-    if (r === undefined) {
+    const rEntry = rIo.get(key);
+    if (rEntry === undefined) {
       continue;
     }
     const lb = ioNodeBinding(entry);
-    const rb = ioNodeBinding(r);
+    const rb = ioNodeBinding(rEntry);
     if (lb !== rb) {
       differences.push({
         category: "io-wiring",

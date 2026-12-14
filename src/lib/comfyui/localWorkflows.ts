@@ -360,7 +360,7 @@ async function checksumOfFile(
   if (cached?.mtimeMs === mtimeMs && cached.size === size) {
     return Promise.resolve({ checksum: cached.checksum, mtimeMs });
   }
-  return new Promise((resolve) => {
+  return new Promise((settle) => {
     try {
       const hash = createHash("sha1");
       const stream = fs.createReadStream(absPath, { encoding: "utf8" });
@@ -368,15 +368,15 @@ async function checksumOfFile(
         hash.update(chunk);
       });
       stream.on("error", () => {
-        resolve(null);
+        settle(null);
       });
       stream.on("end", () => {
         const checksum = hash.digest("hex").slice(0, 16);
         rememberChecksum(key, { mtimeMs, size, checksum });
-        resolve({ checksum, mtimeMs });
+        settle({ checksum, mtimeMs });
       });
     } catch {
-      resolve(null);
+      settle(null);
     }
   });
 }

@@ -211,7 +211,7 @@ export function useTaskStepLogStream(taskId: string | null): TaskStepLogStream {
         if (msg.type === "log" && isStepLogEntry(entry)) {
           appendStepLog(tid, entry);
           setLogs((prev) => {
-            if (prev.some((prev) => prev.t === entry.t && prev.msg === entry.msg)) {
+            if (prev.some((dup) => dup.t === entry.t && dup.msg === entry.msg)) {
               return prev;
             }
             return tailWindowAppend(prev, entry, MAX_LOGS_PER_TASK);

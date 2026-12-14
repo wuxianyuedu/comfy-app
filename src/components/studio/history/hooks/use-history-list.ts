@@ -361,7 +361,7 @@ export function useHistoryList(args: {
 
   /* 反馈通道：成功 info、失败 error，文案统一走 ~/lib/async-action 的 errorMessage。 */
   const report: ActionReport = useCallback(
-    (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
+    (kind, message) => (kind === "ok" ? toast.info(message) : toast.error(message)),
     [toast],
   );
 
@@ -425,7 +425,7 @@ export function useHistoryList(args: {
       await retryAction.run(task.id, async () => {
         await runAsyncAction(
           async () => {
-            const detail = await queryClient.fetchQuery(
+            const taskDetail = await queryClient.fetchQuery(
               trpc.task.detail.queryOptions({ id: task.id }),
             );
             const contracts = await queryClient.fetchQuery(
@@ -433,8 +433,8 @@ export function useHistoryList(args: {
             );
             onReprintToModelTest(
               buildModelTestRetryPayload({
-                detail,
-                mode: detail.type,
+                detail: taskDetail,
+                mode: taskDetail.type,
                 contracts: contracts.contracts ?? null,
               }),
             );
@@ -479,16 +479,16 @@ export function useHistoryList(args: {
              * ISSUE #4619 时的已知边界）。复制那一刻现取详情 + 模式契约，按详情
              * 弹窗同一套派生（buildReprintPayload）折成 JSON —— 复制走的与用户
              * 在详情里看到的参数表一字不差。 */
-            const detail = await queryClient.fetchQuery(
+            const taskDetail = await queryClient.fetchQuery(
               trpc.task.detail.queryOptions({ id: task.id }),
             );
-            const contractsQ = await queryClient.fetchQuery(
+            const contractsData = await queryClient.fetchQuery(
               trpc.llm.modeContractsGet.queryOptions(),
             );
             const payload = buildReprintPayload({
-              detail,
-              mode: detail.type,
-              contracts: contractsQ.contracts ?? null,
+              detail: taskDetail,
+              mode: taskDetail.type,
+              contracts: contractsData.contracts ?? null,
             });
             const copied = await copyText(JSON.stringify(payload, null, 2));
             if (!copied) {
