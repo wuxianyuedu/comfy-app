@@ -1811,6 +1811,22 @@ host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是�
 `(x.trim() ?? "")` —— `trim()` 不可能返回 null，真正需要的是 `(x ?? "").trim()`；
 第三处是旧模型行缺 `capabilities` 键的读侧兜底，留守卫 + 理由）。
 
+**清账进度（2026-12-14，拆文件第十一刀：`comfyui/workflow-detail.ts` 868 → 三份）**：
+
+- `workflow-detail-model.ts`（173 行）：下发形状（`WorkflowDetailFull` 一族）与「把库里那一列
+  JSON 读成它」的四个小件（形状判别 / 解析 / 必须解析 / 位置列解析）。纯数据、无 IO。
+- `workflow-detail-json.ts`（345 行）：详情 JSON 的构建（300 多行的转换，只被 `buildWorkflowDetailFull`
+  调一次、返回字符串）。
+- `workflow-detail.ts`（379 行）：缓存失效、节点类收集、`buildWorkflowDetailFull` / `buildSubgraphDetail`；
+  公开面原样转出。
+
+挂账：`max-lines` 1 → 0；`no-unnecessary-condition` **4 → 0**（`raw.nodes` / `definitions.subgraphs`
+已在收窄处保证非空，去掉 `?.`；一处 `!n ||` 的恒假判断删掉）；`no-underscore-dangle` 1 处
+（ComfyUI 导出格式的 `_meta` 字段名）随 JSON 构建件改路径。
+
+两处**跟着代码走的登记**：`theme-colors` 的豁免表里「自定义节点类别色兜底 `#3b3b3b`」按旧路径登记，
+代码搬进 `workflow-detail-json.ts` 后要改路径，否则判据报「豁免一处都没命中（负债）」。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
