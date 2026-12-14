@@ -19,7 +19,7 @@ import { codeFilmContractSchema } from "../../../src/lib/codefilm/contract-schem
 import { compileBlenderJob } from "../../../src/lib/codefilm/blender-job";
 import { isRecord } from "../../../src/lib/is-record";
 import { checkContract } from "../../../src/lib/codefilm/qa-rules";
-import { renderBlender } from "../../../src/server/codefilm/render-blender";
+import { renderBlender } from "../../../src/server/codefilm/render-blender-core";
 
 const FRAMES = Number(process.env.SMOKE_FRAMES ?? 48);
 const SIZE = process.env.SMOKE_SIZE ?? "640x360";
@@ -35,6 +35,8 @@ async function main() {
   }
   const contract = codeFilmContractSchema.parse({
     meta: { fps: 24, title: "Blender 冒烟" },
+    /* P4-D / L2：角色与行走动作进冒烟夹具（引擎侧 character.py 真搭一次）。 */
+    characters: [{ id: "hero", name: "主角" }],
     props: [
       // 离台面留出浮沉的下限：纸最低也只能到 0.13 m（台面在 0），避免与台面共面 z-fighting
       {
@@ -52,7 +54,15 @@ async function main() {
       outlineWidth: 2,
       paletteRef: "paper_red",
       samples: 16,
-      setPresetRefs: ["window_room"],
+      setPresetRefs: ["cloud_floor"],
+      lights: [
+        {
+          color: "#ffe3c4",
+          direction: { x: -0.5, y: -0.6, z: 0.62 },
+          keyLight: true,
+          strength: 0.55,
+        },
+      ],
       size: SIZE,
       skyRef: "dusk",
     },
@@ -60,14 +70,16 @@ async function main() {
     shots: [
       {
         actions: [
+          { actionRef: "walk", actorId: "hero", t: 0 },
           { actionRef: "fold", actorId: "sheet", t: 0 },
           { actionRef: "hover", actorId: "sheet", t: Math.min(2, FRAMES / 24 / 3) },
         ],
         cameraSpec: {
           fstop: 2.8,
           lens: 40,
-          position: { x: 0.9, y: 0.1, z: 0.55 },
-          target: { x: 0, y: 1.6, z: 0.12 },
+          /* 角色冒烟：机位对准站在原点的角色（P4-D / L2 的抽帧证据）。 */
+          position: { x: 0, y: -3.2, z: 1.2 },
+          target: { x: 0, y: 0, z: 0.9 },
         },
         description: "红纸在窗台上对折，然后轻轻浮起",
         duration: FRAMES / 24,
