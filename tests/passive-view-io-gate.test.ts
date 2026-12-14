@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 /** 每次建一个只含 `src/components/` 的最小仓库（判据按自己的 `__dirname/..` 找扫描根，
  *  所以脚本要一起拷过去 —— 与 `click-keyboard-gate.test.ts` 同一个样板）。 */
-const dirs: string[] = [];
+const dirs: Array<string> = [];
 function sandbox(files: Record<string, string>): string {
   const dir = mkdtempSync(path.join(tmpdir(), "passive-view-io-"));
   dirs.push(dir);
@@ -31,7 +31,7 @@ function sandbox(files: Record<string, string>): string {
   return dir;
 }
 
-function run(dir: string, args: string[] = []): { code: number; output: string } {
+function run(dir: string, args: Array<string> = []): { code: number; output: string } {
   const r = spawnSync(
     process.execPath,
     [path.join(dir, "scripts/gates/check-passive-view-io.cjs"), ...args],

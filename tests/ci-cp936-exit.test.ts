@@ -70,7 +70,7 @@ const encodingNameProbe: EncodingNameProbe = Buffer;
 type RawEncodingSpawn = {
   spawnSync(
     command: string,
-    args: readonly string[],
+    args: ReadonlyArray<string>,
     options: { encoding?: unknown; input?: unknown },
   ): unknown;
 };

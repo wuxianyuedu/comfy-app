@@ -85,7 +85,6 @@ import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-st
 import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
 import { stock as filenameCaseP1 } from "./oxlint-full-ruleset-stock/filename-case-p1.mjs";
 import { stock as filenameCaseP2 } from "./oxlint-full-ruleset-stock/filename-case-p2.mjs";
-import { stock as arrayType } from "./oxlint-full-ruleset-stock/array-type.mjs";
 import { stock as curly } from "./oxlint-full-ruleset-stock/curly.mjs";
 import { stock as maxNestedCallbacks } from "./oxlint-full-ruleset-stock/max-nested-callbacks.mjs";
 import { stock as noVarRequires } from "./oxlint-full-ruleset-stock/no-var-requires.mjs";
@@ -183,7 +182,6 @@ export const fullRulesetStock = [
     files: mergeStock([functionComponentDefinitionP1, functionComponentDefinitionP2]),
   },
   { rule: "unicorn/filename-case", files: mergeStock([filenameCaseP1, filenameCaseP2]) },
-  { rule: "typescript/array-type", files: arrayType },
   { rule: "curly", files: curly },
   { rule: "max-nested-callbacks", files: maxNestedCallbacks },
   { rule: "typescript/no-var-requires", files: noVarRequires },

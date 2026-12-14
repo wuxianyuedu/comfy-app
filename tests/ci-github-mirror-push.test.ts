@@ -275,16 +275,16 @@ describe("纯函数", () => {
   /* ── ISSUE #5534：LFS 那一跳的目标只能是具名 remote ─────────────────────────── */
 
   it("pushLfsObjects：先挂 remote、按名字推、收尾拆掉（三条 git 调用都在）", async () => {
-    const calls: string[][] = [];
+    const calls: Array<Array<string>> = [];
     const out = await pushLfsObjects({
       log: () => undefined,
       prefix: "mirror",
       remote: MIRROR_REMOTE_NAME,
-      runGit: (args: string[]) => {
+      runGit: (args: Array<string>) => {
         calls.push(args);
         return { code: 0, stderr: "", stdout: "" };
       },
-      runGitWithRetry: (args: string[]) => {
+      runGitWithRetry: (args: Array<string>) => {
         calls.push(args);
         return Promise.resolve({ attempts: 1, code: 0, stderr: "", stdout: "" });
       },
@@ -310,16 +310,16 @@ describe("纯函数", () => {
   });
 
   it("pushLfsObjects：推失败也照样拆 remote（收尾不受退码影响）", async () => {
-    const calls: string[][] = [];
+    const calls: Array<Array<string>> = [];
     const out = await pushLfsObjects({
       log: () => undefined,
       prefix: "mirror",
       remote: MIRROR_REMOTE_NAME,
-      runGit: (args: string[]) => {
+      runGit: (args: Array<string>) => {
         calls.push(args);
         return { code: 0, stderr: "", stdout: "" };
       },
-      runGitWithRetry: (args: string[]) => {
+      runGitWithRetry: (args: Array<string>) => {
         calls.push(args);
         return Promise.resolve({ attempts: 1, code: 128, stderr: "Connection reset", stdout: "" });
       },
@@ -333,13 +333,13 @@ describe("纯函数", () => {
   });
 
   it("pushLfsObjects：remote 挂不上 ⇒ 交账并给这一形专属的下一动作（不回退裸 URL）", async () => {
-    const calls: string[][] = [];
-    const heard: string[] = [];
+    const calls: Array<Array<string>> = [];
+    const heard: Array<string> = [];
     const out = await pushLfsObjects({
       log: (line: string) => heard.push(line),
       prefix: "mirror",
       remote: MIRROR_REMOTE_NAME,
-      runGit: (args: string[]) => {
+      runGit: (args: Array<string>) => {
         calls.push(args);
         return args[0] === "remote" && args[1] === "add"
           ? { code: 128, stderr: "fatal: could not create work tree dir", stdout: "" }
@@ -671,7 +671,7 @@ describe("纯函数", () => {
       maxAttempts: 2,
       now: () => 0,
       prefix: "mirror",
-      runGit: (_args: string[], opts?: { timeout?: number }) => {
+      runGit: (_args: Array<string>, opts?: { timeout?: number }) => {
         seen.push(opts);
         return { code: 128, stderr: "Connection reset by peer", stdout: "" };
       },
@@ -759,7 +759,7 @@ describe("纯函数", () => {
   });
 
   it("runGitWithRetry：git-lfs 的上游 502 不再单次即弃（#5066）", async () => {
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     let calls = 0;
     const ctx = (stderr: string) => ({
       budgetMs: LFS_PUSH_RETRY_BUDGET_MS,
@@ -839,7 +839,7 @@ describe("纯函数", () => {
   });
 
   it("runGitWithRetry：Go net connect 超时不再单次即弃，认证仍一次交账（#3401）", async () => {
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     let calls = 0;
     /* 首刀给指定回话、第二刀通：只判「有没有发起第 2 次」，不碰预算 / 退避阶梯。 */
     const ctx = (stderr: string) => ({
@@ -1029,9 +1029,9 @@ describe("PR 标题（ci-mirror-payload）", () => {
     /* 托管机实验格跑在平台池容器里，没有 cnb 二进制 —— 标题改读平台注入的内置变量后，
      * 那一格的 run 名不再退「PR #号 · sha」老格式。归一与回读路径同一把 normalizeRunTitle。 */
     const titleCalls: Array<Array<string>> = [];
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const got = resolvePrTitle({
-      cnbJson: (_run: unknown, args: string[]) => {
+      cnbJson: (_run: unknown, args: Array<string>) => {
         titleCalls.push(args);
         return { json: { data: { title: "不该被读到" } } };
       },
@@ -1046,9 +1046,9 @@ describe("PR 标题（ci-mirror-payload）", () => {
 
   it("resolvePrTitle：env 缺席 ⇒ 原有 cnb 回读兜底不变", () => {
     const titleCalls: Array<Array<string>> = [];
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const got = resolvePrTitle({
-      cnbJson: (_run: unknown, args: string[]) => {
+      cnbJson: (_run: unknown, args: Array<string>) => {
         titleCalls.push(args);
         return { json: { data: { title: "回读兜底标题" } } };
       },
@@ -1062,10 +1062,10 @@ describe("PR 标题（ci-mirror-payload）", () => {
   });
 
   it("resolvePrTitle：读到标题就归一后返回，并念一行读数", () => {
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const seen: Array<Array<string>> = [];
     const got = resolvePrTitle({
-      cnbJson: (_run: unknown, args: string[]) => {
+      cnbJson: (_run: unknown, args: Array<string>) => {
         seen.push(args);
         return { json: { data: { title: "fix(ci): run 标题\n带上 PR 标题" } } };
       },
@@ -1080,7 +1080,7 @@ describe("PR 标题（ci-mirror-payload）", () => {
 
   it("resolvePrTitle：三种「没有标题」都留一行读数、都回空串（不改三态）", () => {
     /* ① slug 缺席：平台注入没给 ⇒ 连 get-pull 都不发。 */
-    const noSlug: string[] = [];
+    const noSlug: Array<string> = [];
     let calls = 0;
     const missingSlug = resolvePrTitle({
       cnbJson: () => {
@@ -1096,7 +1096,7 @@ describe("PR 标题（ci-mirror-payload）", () => {
     expect(noSlug.join("\n")).toContain("CNB_REPO_SLUG` 缺席");
 
     /* ② get-pull 没跑起来（cnbJson 回 null）：读数缺失，不是「平台标题为空」。 */
-    const noRead: string[] = [];
+    const noRead: Array<string> = [];
     const failed = resolvePrTitle({
       cnbJson: () => null,
       env: okEnv,
@@ -1108,7 +1108,7 @@ describe("PR 标题（ci-mirror-payload）", () => {
     expect(noRead.join("\n")).toContain("root/comfy-app#2649");
 
     /* ③ 平台标题本身为空：不编标题。 */
-    const empty: string[] = [];
+    const empty: Array<string> = [];
     expect(
       resolvePrTitle({
         cnbJson: () => ({ json: { data: { title: "" } } }),
@@ -1210,7 +1210,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       /* LFS batch 核对的假件：第一次网络层抛、之后按给定状态回（模拟 egress 抖动一次）。 */
       batchThrowsOnce?: boolean;
       /* PR 标题回读的假件（缺省回 null ⇒「回读没跑起来」，标题留空、照旧派发）。 */
-      cnbJson?: (run: unknown, args: string[]) => unknown;
+      cnbJson?: (run: unknown, args: Array<string>) => unknown;
       dispatchBody?: string;
       dispatchStatus?: number;
       env?: Record<string, string | undefined>;
@@ -1374,7 +1374,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       fetchImpl,
       runGit,
       /* PR 标题那一格的取数假件：记下调用面，缺省回 null（一次 cnb 子进程都不起）。 */
-      cnbJson: (run: unknown, args: string[]) => {
+      cnbJson: (run: unknown, args: Array<string>) => {
         titleCalls.push(args);
         return opts.cnbJson ? opts.cnbJson(run, args) : null;
       },
@@ -3072,7 +3072,7 @@ describe("runMirrorEntry（入口的终点）", () => {
 
   it("master 档装载悬挂 ⇒ 假时钟到点退 2，并念「在等什么 / 等了多久 / 最后读数 / 为什么非零」", async () => {
     const timers = fakeTimers();
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const pending = runMirrorEntry({
       clearTimer: timers.clearTimer,
       env: {},
@@ -3101,7 +3101,7 @@ describe("runMirrorEntry（入口的终点）", () => {
 
   it("装载完成 ⇒ 定时器立刻清掉，跑完照旧折读数档（退 0）", async () => {
     const timers = fakeTimers();
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const code = await runMirrorEntry({
       clearTimer: timers.clearTimer,
       env: {},
@@ -3124,7 +3124,7 @@ describe("runMirrorEntry（入口的终点）", () => {
 
   it("执行面抛错 ⇒ 退 2（`--readout` 不折零），最后读数念出抛错前那一行", async () => {
     const timers = fakeTimers();
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const code = await runMirrorEntry({
       clearTimer: timers.clearTimer,
       env: {},

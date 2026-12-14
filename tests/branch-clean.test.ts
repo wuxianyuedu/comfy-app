@@ -9,7 +9,7 @@ import { decideBranchClean, runBranchClean } from "../scripts/devtools/branch-cl
 type Exec = { error: null; status: number; stderr: string; stdout: string };
 
 function harness(opts: {
-  branches?: string[];
+  branches?: Array<string>;
   current?: string;
   delOk?: boolean;
   hasPr?: boolean;

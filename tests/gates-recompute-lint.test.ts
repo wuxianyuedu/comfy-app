@@ -63,7 +63,7 @@ describe("splitShellWords：只按空白切，引号内的空白不外切", () =
 
 describe("resolveLintInvocation：交给仓内唯一的形态判据", () => {
   it("经注入的 resolve 拿到命令与参数，参数原样不改写", () => {
-    const calls: Array<{ head: string; rest: string[]; root: string | undefined }> = [];
+    const calls: Array<{ head: string; rest: Array<string>; root: string | undefined }> = [];
     const got = resolveLintInvocation(["oxlint", "--type-aware", "src"], {
       root: "/repo",
       resolve: (head, rest = [], options = {}) => {

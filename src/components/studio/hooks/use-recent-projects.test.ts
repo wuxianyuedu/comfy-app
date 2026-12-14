@@ -32,7 +32,12 @@ afterEach(() => {
 function entry(
   id: string,
   name: string,
-  over: Partial<{ edges: unknown[]; nodes: unknown[]; origin: string; updatedAt: number }> = {},
+  over: Partial<{
+    edges: Array<unknown>;
+    nodes: Array<unknown>;
+    origin: string;
+    updatedAt: number;
+  }> = {},
 ) {
   return {
     id,

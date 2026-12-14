@@ -401,7 +401,9 @@ function allTrackedTextFiles(cwd) {
     return [];
   }
   const run = makeRunner(cwd);
-  const r = run("git", ["ls-files"]);
+  /* 读的是**路径**：中文 / emoji 文件名默认被 git 转义成八进制字节串，比对会假报「不在检出里」
+   * （ISSUE #2272 同一口径：读路径的 git 调用必须带 `-c core.quotePath=false` 或 `-z`）。 */
+  const r = run("git", ["-c", "core.quotePath=false", "ls-files"]);
   const out = typeof r.stdout === "string" ? r.stdout : "";
   return out
     .split(/\r?\n/)

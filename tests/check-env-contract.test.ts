@@ -15,15 +15,15 @@ type Read = { file: string; key: string; line: number };
 type EnvContractGate = {
   ENV_EXAMPLE_EXEMPT: Map<string, string>;
   envExampleKeys: (source: string) => Set<string>;
-  evaluateContract: (input: { envSource: string; exampleSource: string; reads: Read[] }) => {
-    problems: string[];
-    schema: { clientKeys: string[]; runtimeEnvKeys: string[]; serverKeys: string[] };
+  evaluateContract: (input: { envSource: string; exampleSource: string; reads: Array<Read> }) => {
+    problems: Array<string>;
+    schema: { clientKeys: Array<string>; runtimeEnvKeys: Array<string>; serverKeys: Array<string> };
   };
-  nextPublicReads: (source: string, file: string) => Read[];
+  nextPublicReads: (source: string, file: string) => Array<Read>;
   parseEnvSchema: (source: string) => {
-    clientKeys: string[];
-    runtimeEnvKeys: string[];
-    serverKeys: string[];
+    clientKeys: Array<string>;
+    runtimeEnvKeys: Array<string>;
+    serverKeys: Array<string>;
   };
 };
 
@@ -83,7 +83,7 @@ LOG_LEVEL="info"
 # NEXT_PUBLIC_PERF_COLLECT="1"
 `;
 
-const GREEN_READS: Read[] = [
+const GREEN_READS: Array<Read> = [
   { file: "src/lib/perf/runtime-collector.ts", key: "NEXT_PUBLIC_PERF_COLLECT", line: 169 },
 ];
 

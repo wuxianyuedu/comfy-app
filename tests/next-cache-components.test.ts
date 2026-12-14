@@ -12,8 +12,8 @@ const ROOT = path.resolve(__dirname, "..");
 const APP_DIR = path.join(ROOT, "src", "app");
 
 /** 递归收集 `src/app` 下的 route.ts（测试自己数，不借 git / shell）。 */
-function routeFiles(dir: string): string[] {
-  const out: string[] = [];
+function routeFiles(dir: string): Array<string> {
+  const out: Array<string> = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {

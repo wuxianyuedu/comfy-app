@@ -308,7 +308,7 @@ describe("main：退码、缺件的出口、以及「不打凭据」", () => {
  *
  * 两种缩进都在面内：`.gates` 列表里的 4 空格 `script:`，与 `endStages` 锚点块里的 6 空格。
  */
-function scopeEntryScripts(config: string): string[] {
+function scopeEntryScripts(config: string): Array<string> {
   const code = stripComments(config, { syntax: "hash", trailing: true });
   return code
     .split("\n")

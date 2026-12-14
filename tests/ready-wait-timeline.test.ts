@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { probeStateQueue, devExitedFlag } = vi.hoisted(() => ({
-  probeStateQueue: [] as string[],
+  probeStateQueue: [] as Array<string>,
   devExitedFlag: { value: false },
 }));
 

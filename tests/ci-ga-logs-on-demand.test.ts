@@ -29,7 +29,7 @@ const BASE_ENV = {
 
 /** 收集屏幕行。 */
 function lines() {
-  const out: string[] = [];
+  const out: Array<string> = [];
   return { log: (l: string) => out.push(l), out };
 }
 
@@ -216,7 +216,7 @@ describe("② 请求体：只带非空 inputs，复用 dispatchRequest", () => {
 
 describe("③ 三态：204 送达 / 非 204 红 / 令牌不落日志", () => {
   it("204 ⇒ 退 0，读数点名本地站内取回入口", async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     /* 204 的 Response body 必须是 null（传空串会抛）。用真 Response：`sendDispatch`
      * 只读 status 与 text()，不需要任何鸭子类型或窄化断言。 */
     const fetchImpl: typeof fetch = (input) => {

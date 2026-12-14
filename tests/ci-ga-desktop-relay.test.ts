@@ -38,7 +38,7 @@ import {
   uploadAsset,
 } from "../scripts/ci/ci-ga-desktop-relay.mjs";
 
-const tempRoots: string[] = [];
+const tempRoots: Array<string> = [];
 afterEach(() => {
   for (const r of tempRoots) fs.rmSync(r, { force: true, recursive: true });
   tempRoots.length = 0;
@@ -78,7 +78,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 function lines() {
-  const out: string[] = [];
+  const out: Array<string> = [];
   return { log: (l: string) => out.push(l), out };
 }
 
@@ -476,8 +476,8 @@ describe("⑤ 上传链：取地址 → PUT → 确认，PUT 不带 auth", () =>
     tempRoots.push(root);
     const absPath = path.join(root, "nsis/ComfyAPP_0.1.0_x64-setup.exe");
     let attempts = 0;
-    const bodies: Buffer[] = [];
-    const sleeps: number[] = [];
+    const bodies: Array<Buffer> = [];
+    const sleeps: Array<number> = [];
     const fetchImpl: typeof fetch = (_u: RequestInfo | URL, init?: RequestInit) => {
       attempts += 1;
       if (init?.body instanceof Buffer) bodies.push(init.body);
@@ -518,7 +518,7 @@ describe("⑤ 上传链：取地址 → PUT → 确认，PUT 不带 auth", () =>
       attempts += 1;
       return Promise.resolve(new Response("no", { status: 500 }));
     };
-    const sleeps: number[] = [];
+    const sleeps: Array<number> = [];
     const r = await putAsset(
       {
         fetchImpl,

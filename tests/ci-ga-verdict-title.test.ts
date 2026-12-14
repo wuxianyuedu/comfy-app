@@ -27,7 +27,7 @@ import {
 } from "../scripts/ci/ci-ga-verdict-title.mjs";
 
 /** 每个用例一份自己的 env 文件（写进系统临时目录，不碰仓库里的任何东西）。 */
-const envFiles: string[] = [];
+const envFiles: Array<string> = [];
 afterEach(() => {
   envFiles.length = 0;
 });
@@ -40,7 +40,7 @@ function newEnvFile(seed = ""): string {
   return file;
 }
 
-const collect = (into: string[]) => (line: string) => {
+const collect = (into: Array<string>) => (line: string) => {
   into.push(line);
 };
 
@@ -150,7 +150,7 @@ describe("三条路径写同一个键", () => {
 
   it("按需档：env 与 payload 都空 ⇒ 站内读 `GET /{repo}/-/pulls/{n}` 再落盘", async () => {
     const envFile = newEnvFile();
-    const urls: string[] = [];
+    const urls: Array<string> = [];
     const code = await main({
       env: { ...PR_ENV, GITHUB_ENV: envFile },
       fetchImpl: (url) => {
@@ -168,7 +168,7 @@ describe("三条路径写同一个键", () => {
 describe("取不到 ⇒ 2 且一个键都不写（没拿到 ≠ 拿到了空标题）", () => {
   const noWrite = async (env: Record<string, string>, fetchImpl?: FetchLike) => {
     const envFile = newEnvFile();
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       env: { ...env, GITHUB_ENV: envFile },
       fetchImpl,
@@ -181,7 +181,7 @@ describe("取不到 ⇒ 2 且一个键都不写（没拿到 ≠ 拿到了空标�
   };
 
   it("没有 GITHUB_ENV（不在 actions runner 上）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(await main({ env: { ...PR_ENV }, log: collect(lines) })).toBe(2);
     expect(lines.join(" ")).toContain("GITHUB_ENV");
   });

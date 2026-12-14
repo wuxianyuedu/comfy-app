@@ -21,7 +21,7 @@ import {
 const SCRIPT = fileURLToPath(new URL("../scripts/gates/progress-heartbeat.mjs", import.meta.url));
 
 function capture() {
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   return {
     chunks,
     write: (text: string) => {
@@ -235,7 +235,7 @@ describe("同步模式（spawnSync 场景）", () => {
       [SCRIPT, "--heartbeat-child", statePath, "200", String(process.pid)],
       { stdio: ["ignore", "ignore", "pipe"] },
     );
-    const chunks: string[] = [];
+    const chunks: Array<string> = [];
     child.stderr?.on("data", (buf: Buffer) => chunks.push(String(buf)));
     /* 等「真有两行心跳」而不是睡一拍：`setTimeout(…, 0)` 等的是宏任务排空，
      * 不是赌时间（§11.14 的靶子之外）。 */

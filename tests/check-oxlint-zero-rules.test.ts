@@ -182,7 +182,7 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
         ].join("\n"),
         "utf8",
       );
-      const git = (args: string[]) =>
+      const git = (args: Array<string>) =>
         spawnSync("git", args, { cwd: process.cwd(), env, encoding: "utf8" });
       const tree = git(["read-tree", "HEAD"]);
       expect(tree.status, tree.stderr).toBe(0);

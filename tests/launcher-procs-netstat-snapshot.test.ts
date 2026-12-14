@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   execFile: vi.fn(
     (
       _command: string,
-      _args: readonly string[],
+      _args: ReadonlyArray<string>,
       _options: unknown,
       callback: (error: Error | null, stdout: string, stderr: string) => void,
     ) => {

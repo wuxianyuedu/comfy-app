@@ -357,7 +357,7 @@ export function useCharacterLibrary(): CharacterLibraryController {
     trpc,
   });
 
-  const items = useMemo<CharacterListItem[]>(
+  const items = useMemo<Array<CharacterListItem>>(
     () =>
       (listQ.data?.items ?? []).map((row) => ({
         ...row,

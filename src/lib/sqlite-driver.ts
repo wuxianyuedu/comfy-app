@@ -62,12 +62,12 @@ type NodeSqliteProxy = (
   sql: string,
   params: Array<SQLInputValue>,
   method: "run" | "all" | "values" | "get",
-) => Promise<{ changes?: number; lastInsertRowid?: number; rows: unknown[] }>;
+) => Promise<{ changes?: number; lastInsertRowid?: number; rows: Array<unknown> }>;
 
 /** With `setReturnArrays(true)` a row IS an array of values; narrow it here so
  *  the `get` branch returns the row itself (which is what `mapGetResult` reads)
  *  instead of an object it would index wrongly. */
-function isRowArray(value: unknown): value is SQLOutputValue[] {
+function isRowArray(value: unknown): value is Array<SQLOutputValue> {
   return Array.isArray(value);
 }
 
@@ -78,7 +78,7 @@ function statementResult(
   stmt: RuntimeStatement,
   params: Array<SQLInputValue>,
   method: "run" | "all" | "values" | "get",
-): { changes?: number; lastInsertRowid?: number; rows: unknown[] } {
+): { changes?: number; lastInsertRowid?: number; rows: Array<unknown> } {
   if (method === "run") {
     const result = stmt.run(...params);
     return {

@@ -259,7 +259,7 @@ describe("标题拼装：单行、带上 PR 号、有无都不改退码（#3981�
 
 describe("主流程：退出码只表送达，不表判决内容", () => {
   /** 收集日志的空操作：不让 `() => {}` 触发 no-empty-function。 */
-  const collect = (into: string[]) => (line: string) => {
+  const collect = (into: Array<string>) => (line: string) => {
     into.push(line);
   };
   /** 构造一个最小 fetch 假件（返回固定应答，无断言、无 require-await）。 */
@@ -273,7 +273,7 @@ describe("主流程：退出码只表送达，不表判决内容", () => {
       });
 
   it("dry-run 不发起请求，判绿判红都退 0（送达口径）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const codes = await Promise.all(
       ["success", "failure"].map((conclusion) =>
         main({
@@ -288,7 +288,7 @@ describe("主流程：退出码只表送达，不表判决内容", () => {
   });
 
   it("前提不全 ⇒ 2，不碰 fetch", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(await main({ argv: [], env: {}, log: collect(lines) })).toBe(2);
   });
 
@@ -303,7 +303,7 @@ describe("主流程：退出码只表送达，不表判决内容", () => {
   });
 
   it("拿到 sn 即送达成功：判绿判红都退 0，判决内容仍写进 GA_VERDICT", async () => {
-    const run = (conclusion: string, into: string[]) =>
+    const run = (conclusion: string, into: Array<string>) =>
       main({
         argv: ["--conclusion", conclusion],
         env: BASE_ENV,
@@ -311,7 +311,7 @@ describe("主流程：退出码只表送达，不表判决内容", () => {
         log: collect(into),
       });
     expect(await run("success", [])).toBe(0);
-    const redLines: string[] = [];
+    const redLines: Array<string> = [];
     expect(await run("failure", redLines)).toBe(0);
     // 红仍要如实送出去（CNB 回调 build 读它折红），只是不该把送达步骤染红。
     expect(redLines.some((l) => l.includes("GA_VERDICT=failure"))).toBe(true);

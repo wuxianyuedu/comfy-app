@@ -23,7 +23,7 @@ const NOW = Date.parse("2026-11-07T01:00:00.000Z");
 const IN_WINDOW = new Date(NOW - 2 * 3_600_000).toISOString();
 
 /** 用**真判据**造 `out`，不在这里手写一份假判决（§12.12）。 */
-function judge(shapes: string[]) {
+function judge(shapes: Array<string>) {
   return judgeMirrorAttendance({
     builds: shapes.map((_, i) => ({
       createTime: IN_WINDOW,
@@ -62,12 +62,12 @@ const fakeRun = () => ({ error: null, stderr: "", stdout: "", status: 0 });
 
 /** `main()` 的注入面：`existing` 给空数组 ⇒ 走「新建」那一支，`--dry-run` ⇒ 一个字都不写。 */
 function runMain(opts: {
-  argv?: string[];
+  argv?: Array<string>;
   collect?: CollectFn;
   existing?: Array<{ number: number; title: string }> | null;
   out?: ReturnType<typeof judge>;
 }) {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const out = opts.out ?? judge(["present", "egress"]);
   const collect: CollectFn = opts.collect ?? (() => readingOf(judge(["present", "egress"])));
   const code = main({

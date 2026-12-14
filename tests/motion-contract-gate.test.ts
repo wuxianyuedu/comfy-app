@@ -19,13 +19,13 @@ type DurationHit = { line: number; token: string; value: number };
 type CurveHit = { line: number; overshoot: boolean; token: string };
 type MotionHit = {
   bounces: Array<{ line: number; token: string }>;
-  curves: CurveHit[];
-  durations: DurationHit[];
+  curves: Array<CurveHit>;
+  durations: Array<DurationHit>;
   transitionAll: number;
 };
 type Measured = {
-  curves: Map<string, string[]>;
-  durations: Map<number, string[]>;
+  curves: Map<string, Array<string>>;
+  durations: Map<number, Array<string>>;
   transitionAll: number;
 };
 type MotionGate = {
@@ -36,12 +36,18 @@ type MotionGate = {
       transitionAll: Record<string, number>;
     },
     measured: Map<string, Measured>,
-  ) => { dead: string[]; fresh: string[]; hard: string[]; over: string[]; unregistered: string[] };
-  DURATION_STEPS: number[];
+  ) => {
+    dead: Array<string>;
+    fresh: Array<string>;
+    hard: Array<string>;
+    over: Array<string>;
+    unregistered: Array<string>;
+  };
+  DURATION_STEPS: Array<number>;
   mergeTransitionAll: (
     previous: Record<string, number>,
     measured: Map<string, { transitionAll: number }>,
-  ) => { next: Record<string, number>; refused: string[] };
+  ) => { next: Record<string, number>; refused: Array<string> };
   scanMotion: (code: string) => MotionHit;
 };
 

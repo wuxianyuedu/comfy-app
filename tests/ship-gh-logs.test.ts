@@ -39,7 +39,7 @@ const RUN_ID = 4242;
 const PR_NUMBER = 3195;
 
 /** 这一格用到的 temp 目录（每个用例自己建、自己删）。 */
-const madeDirs: string[] = [];
+const madeDirs: Array<string> = [];
 
 afterEach(() => {
   for (const dir of madeDirs.splice(0)) {
@@ -157,7 +157,7 @@ async function runOnce(
       | {
           run: (
             cmd: string,
-            args: string[],
+            args: Array<string>,
           ) => { error: string | null; status: number; stderr: string; stdout: string };
           slug: string;
         }
@@ -177,7 +177,7 @@ async function runOnce(
     windowMaxBytes?: number;
   } = {},
 ) {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const code = await runGhLogs({
     input: opts.input ?? `run:${String(RUN_ID)}`,
     repo: "org/repo",
@@ -234,8 +234,8 @@ describe("① 判红：run / job / step / 注解 / 窗口 / 结论 / 绝对路�
   });
 
   it("auto 触发：只有 build 是红才回读；绿的一跳一次网络都不发", async () => {
-    const redLines: string[] = [];
-    const greenLines: string[] = [];
+    const redLines: Array<string> = [];
+    const greenLines: Array<string> = [];
     let calls = 0;
     const countingFetch: typeof fetch = (input, init) => {
       calls += 1;
@@ -274,7 +274,7 @@ describe("② 无令牌：只念一行、一次网络都不发、退码不变", 
       calls += 1;
       throw new Error("不该发网络请求");
     };
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhLogs({
       input: `run:${String(RUN_ID)}`,
       repo: "org/repo",
@@ -410,8 +410,8 @@ describe("仓库坐标：GitHub 那一侧不认 CNB origin 的 slug", () => {
   });
 
   it("回读的第一跳打的是镜像仓 API，不是 CNB origin 解析出的 slug", async () => {
-    const urls: string[] = [];
-    const lines: string[] = [];
+    const urls: Array<string> = [];
+    const lines: Array<string> = [];
     const code = await runGhLogs({
       input: `run:${String(RUN_ID)}`,
       repo: resolveGhRepo({}),
@@ -466,7 +466,7 @@ function fakeCnbIo(text: string | null, scope?: string) {
   const scopePart = scope === undefined ? "" : ` scope=${scope}`;
   const marker = `<!-- ${RELAY_MARKER} run=4242 sha=${"c".repeat(40)} pr=3195 jobs=1 bytes=99${scopePart} -->\n[f.b64](/-/files/u/key/f.b64)`;
   return {
-    run: (_cmd: string, args: string[]) => {
+    run: (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("list-comments")) {
         return {
@@ -591,13 +591,13 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
 describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内读回", () => {
   /** 可编排的 cnb 执行者：relay 评论只在「触发已派出」之后才出现（模拟 GA 跑完写回）。 */
   function onDemandCnbIo(opts: { alreadyThere?: boolean; attachment: string; scope?: string }) {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     let triggered = opts.alreadyThere ?? false;
     const asset = "u/key/new.b64";
     const marker = `<!-- ${RELAY_MARKER} run=4242 sha=${"c".repeat(40)} pr=3195 jobs=2 bytes=99${
       opts.scope === undefined ? "" : ` scope=${opts.scope}`
     } -->\n[f.b64](/-/files/${asset})`;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       calls.push(key);
       if (key.includes("start-build")) {
@@ -682,7 +682,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
 
   it("CNB 侧已有旧评论但附件读不回 ⇒ 不重复发起搬运（如实退回 GitHub 链路）", async () => {
     const io = onDemandCnbIo({ alreadyThere: true, attachment: "", scope: "all" });
-    io.run = (_cmd: string, args: string[]) => {
+    io.run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("list-comments")) {
         return {
@@ -721,7 +721,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
    * 「取不到」，读者分不出是平台故障还是自己没配令牌。 */
   it("附件读不回时念出平台的 status / 原话，并声明回退路缺令牌（两条都断）", async () => {
     const io = onDemandCnbIo({ alreadyThere: true, attachment: "", scope: "all" });
-    io.run = (_cmd: string, args: string[]) => {
+    io.run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("list-comments")) {
         return {
@@ -765,7 +765,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
 
   it("配了令牌时念的是「回退能取正文」，不说「两条都断」", async () => {
     const io = onDemandCnbIo({ alreadyThere: true, attachment: "", scope: "all" });
-    io.run = (_cmd: string, args: string[]) => {
+    io.run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("list-comments")) {
         return {
@@ -840,11 +840,11 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
 
   /** 假 cnb：只有**旧 sha** 的 relay（正是现场那一形）。 */
   function staleOnlyCnbIo(shaOfRelay = OLD_SHA) {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const marker = `<!-- ${RELAY_MARKER} run=47113908167 sha=${shaOfRelay} pr=5868 jobs=1 bytes=99 -->\n[f.b64](/-/files/u/key/old.b64)`;
     return {
       calls,
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         const key = args.join(" ");
         calls.push(key);
         if (key.includes("list-comments")) {
@@ -934,7 +934,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     const asset = "u/key/new.b64";
     const markerFor = (sha: string) =>
       `<!-- ${RELAY_MARKER} run=47113908167 sha=${sha} pr=5868 jobs=1 bytes=99 scope=all -->\n[f.b64](/-/files/${asset})`;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("start-build")) {
         triggered = true;
@@ -1026,7 +1026,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     /* 三跳都取不到：没有显式 sha、`get-pull` 没有 `head.sha`、也没有那条 build。 */
     const noShaCnb = staleOnlyCnbIo();
     const inner = noShaCnb.run;
-    noShaCnb.run = (_cmd: string, args: string[]) => {
+    noShaCnb.run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("get-pull") || key.includes("get-build-logs")) {
         return { error: null, status: 0, stderr: "", stdout: "{}" };
@@ -1045,8 +1045,8 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
   it("`data.head.sha` 读不到预合并 sha ⇒ 退到那条 pull_request build 的 sha 去认领", async () => {
     const asset = "u/key/red.b64";
     const marker = `<!-- ${RELAY_MARKER} run=47650795330 sha=${MERGE_SHA} pr=5868 jobs=4 bytes=99 -->\n[f.b64](/-/files/${asset})`;
-    const calls: string[] = [];
-    const run = (_cmd: string, args: string[]) => {
+    const calls: Array<string> = [];
+    const run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       calls.push(key);
       /* 第一跳：`data.head.sha` 读不到（PR 详情那一口在本机可能缺这一键），
@@ -1106,11 +1106,11 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
   });
 
   it("按需派发带出去的就是认领用的那一枚（`GA_LOG_MERGE_SHA` = 预合并 sha）", async () => {
-    let triggeredArgs: string[] = [];
+    let triggeredArgs: Array<string> = [];
     const asset = "u/key/new.b64";
     const markerFor = (sha: string) =>
       `<!-- ${RELAY_MARKER} run=47651071911 sha=${sha} pr=5868 jobs=4 bytes=99 scope=all -->\n[f.b64](/-/files/${asset})`;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       const key = args.join(" ");
       if (key.includes("start-build")) {
         triggeredArgs = args;
@@ -1205,7 +1205,7 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
   });
 
   it("sha: 形态：CNB 缺席时按 head_sha 在 GA 侧逐字比出这一笔的 run", async () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const fetchImpl = ((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       seen.push(url);

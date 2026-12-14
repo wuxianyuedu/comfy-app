@@ -9,10 +9,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const src = readFileSync(
-  path.resolve(import.meta.dirname, "..", "src", "lib", "comfyui", "lifecycle-launch.ts"),
-  "utf8",
-);
+/* 拆件后（#6444）：监督器的单例与读写落在 `lifecycle-keepalive-watch.ts`，入口只剩编排。
+ * 判据读**这一族文件**，形态钉在「整族只许有一份单例键」而不是「钉在某个文件名上」。 */
+const FAMILY = [
+  "lifecycle-launch.ts",
+  "lifecycle-keepalive-launch.ts",
+  "lifecycle-keepalive-watch.ts",
+];
+const src = FAMILY.map((name) =>
+  readFileSync(path.resolve(import.meta.dirname, "..", "src", "lib", "comfyui", name), "utf8"),
+).join("\n");
 
 describe("保活退出监督器的跨 HMR 单例（#4230）", () => {
   it("监督器挂在带版本号的 globalThis 键上（HMR 重载后仍是同一份）", () => {

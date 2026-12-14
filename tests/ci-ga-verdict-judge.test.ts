@@ -46,7 +46,7 @@ function inlineScript(): string {
   const scriptAt = lines.findIndex((line, i) => i > at && /^\s*script:\s*\|\s*$/.test(line));
   expect(scriptAt, "`GA 结论判定` 里找不到 `script: |`").toBeGreaterThan(at);
   const indent = (lines[scriptAt] ?? "").search(/\S/);
-  const body: string[] = [];
+  const body: Array<string> = [];
   for (const line of lines.slice(scriptAt + 1)) {
     if (line.trim() !== "" && (line.search(/\S/) ?? 0) <= indent) {
       break;
@@ -59,9 +59,9 @@ function inlineScript(): string {
 /**
  * 一格假日志的形状：`.cnb.yml` 的整段 sh 被**回显**时只有源码行，真正跑出来的自报行是另一份。
  */
-type ContentOf = (stageId: string) => string[];
+type ContentOf = (stageId: string) => Array<string>;
 /** 假执行者的调用记录（`calls` 是逐条命令串，供断言「问了哪几格」）。 */
-type StageBox = { calls: string[]; content: ContentOf };
+type StageBox = { calls: Array<string>; content: ContentOf };
 
 const SCRIPT = inlineScript();
 /** 内联那份要落成临时文件才能交给 `sh` 跑：`git.enable: false` 时工作区没有代码，
@@ -96,7 +96,7 @@ const NO_LOCAL_SH = process.platform === "win32";
 const needsSh = it.skipIf(NO_LOCAL_SH);
 
 /** 拿一份 env 跑 `.cnb.yml` 那段内联脚本，回退码与输出行。 */
-function runInline(env: Record<string, string>): { code: number; lines: string[] } {
+function runInline(env: Record<string, string>): { code: number; lines: Array<string> } {
   /* 只给这条 stage 真正要读的那几枚（`sh` 自己也要 PATH）；`NODE_ENV` 一类的宿主
    * 变量刻意不透传 —— 判定读数不该随执行者的进程环境漂。 */
   const clean: NodeJS.ProcessEnv = {
@@ -446,7 +446,7 @@ describe("自报身份那一格：读的是按名字查到的判定格，不是�
    * @param {{calls: string[], content: ContentOf}} box 调用记录与逐格日志
    * @returns {(cmd: string, args: string[]) => {stdout: string, stderr: string}} 平台执行者
    */
-  const runner = (box: StageBox) => (_cmd: string, args: string[]) => {
+  const runner = (box: StageBox) => (_cmd: string, args: Array<string>) => {
     box.calls.push(args.join(" "));
     if (args.includes("get-build-stage")) {
       const stageId = args[args.indexOf("--stageId") + 1] ?? "";
@@ -473,7 +473,7 @@ describe("自报身份那一格：读的是按名字查到的判定格，不是�
    * @param {string[]} calls 全部调用
    * @returns {string[]} 格 id 序列
    */
-  const askedOf = (calls: string[]): string[] =>
+  const askedOf = (calls: Array<string>): Array<string> =>
     calls
       .filter((one) => one.includes("get-build-stage"))
       .map((one) => one.split("--stageId ")[1]?.split(" ")[0] ?? "");

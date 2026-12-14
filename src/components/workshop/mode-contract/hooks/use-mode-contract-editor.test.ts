@@ -8,7 +8,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { saveMock } = vi.hoisted(() => ({
-  saveMock: vi.fn<(contracts: Array<{ inputs: string[]; mode: string }>) => Promise<void>>(),
+  saveMock: vi.fn<(contracts: Array<{ inputs: Array<string>; mode: string }>) => Promise<void>>(),
 }));
 
 vi.mock("./use-mode-contracts", () => ({

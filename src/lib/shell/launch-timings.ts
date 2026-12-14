@@ -42,7 +42,7 @@ export type LaunchTimingPhase = {
 };
 
 export type LaunchTimings = {
-  phases: LaunchTimingPhase[];
+  phases: Array<LaunchTimingPhase>;
   /** 合计取**墙钟**（最后一刻 − 最早一刻），不把并行段求和——与
    * scripts/launcher-core/timeline.mjs 的口径一致，否则并行段会重复计时。 */
   totalMs: number;

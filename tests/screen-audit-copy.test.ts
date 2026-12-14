@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 
 const requireCjs = createRequire(import.meta.url);
 
-type VocabularyRow = { banned: string[]; concept: string; note: string; preferred: string };
+type VocabularyRow = { banned: Array<string>; concept: string; note: string; preferred: string };
 type CopyHit = { evidence: string; file: string; line: number; variant: string };
 type CopyCandidate = {
   basis: string;
@@ -35,30 +35,30 @@ type CopyCandidate = {
   variant: string;
 };
 type CopyResult = {
-  candidates: CopyCandidate[];
+  candidates: Array<CopyCandidate>;
   concepts: Array<
     VocabularyRow & {
       preferredHits: Array<{ evidence: string; file: string; line: number }>;
-      variantHits: CopyHit[];
+      variantHits: Array<CopyHit>;
     }
   >;
   scannedFiles: number;
-  vocabulary: VocabularyRow[];
+  vocabulary: Array<VocabularyRow>;
 };
 
 type CopyModule = {
   collectCopyCandidates: (options?: { markdown?: string | null; root?: string }) => CopyResult;
-  collectTsxFiles: (root: string) => string[];
-  parseVocabulary: (markdown: string) => VocabularyRow[];
+  collectTsxFiles: (root: string) => Array<string>;
+  parseVocabulary: (markdown: string) => Array<VocabularyRow>;
   renderCopyReport: (result: CopyResult) => string;
-  splitBannedVariants: (raw: string) => string[];
+  splitBannedVariants: (raw: string) => Array<string>;
 };
 
 type AuditModule = {
   renderReport: (
-    readings: unknown[],
+    readings: Array<unknown>,
     shared: unknown,
-    inventory: { drift: string[]; missing: string[] },
+    inventory: { drift: Array<string>; missing: Array<string> },
     copy?: CopyResult | null,
     copyError?: string | null,
   ) => string;

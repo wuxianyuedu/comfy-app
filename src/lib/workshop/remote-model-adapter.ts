@@ -73,7 +73,7 @@ export type AdapterConstantValue =
   | number
   | boolean
   | null
-  | unknown[]
+  | Array<unknown>
   | Record<string, unknown>;
 
 /** 一种远端模式在工坊下的适配器。 */

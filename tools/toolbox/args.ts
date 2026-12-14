@@ -14,7 +14,7 @@ export type ToolboxOptions = {
 };
 
 /** 解析 `process.argv.slice(2)` 形态的参数。 */
-export function parseToolboxArgs(argv: string[]): ToolboxOptions {
+export function parseToolboxArgs(argv: Array<string>): ToolboxOptions {
   const at = argv.indexOf("--port");
   let port = 0;
   if (at !== -1) {

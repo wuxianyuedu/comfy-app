@@ -17,7 +17,9 @@ const store = vi.hoisted(() => ({
   reapAllEmptyDrafts: vi.fn(),
   getActiveId: vi.fn<() => string | null>(() => null),
   getProject: vi.fn<
-    (id: string) => { edges?: unknown[]; id: string; name: string; nodes: unknown[] } | null
+    (
+      id: string,
+    ) => { edges?: Array<unknown>; id: string; name: string; nodes: Array<unknown> } | null
   >(() => null),
   setActive: vi.fn((_id: string) => undefined),
 }));

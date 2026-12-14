@@ -1871,6 +1871,25 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 **一处必须处理的环**：`completeInner` 的紧急收口要调 `finalizeFailure`，而主文件又要 import
 `completeInner` —— 把 `fail` / `finalizeFailure` 单独成 `-failure` 件，两边都指向它，环即消失。
 
+**清账进度（2026-12-14，B 批：`typescript/array-type` 整件清零）**：
+
+- 口径 `default: "generic"`（预设原值）：全仓 **577 处 / 116 份** `T[]` → `Array<T>`。
+- 机械改写用 `oxlint --fix`（只开这一条规则的探针配置）：一轮修平 563 处；嵌套二维会先
+  只改内层（`string[][]` → `Array<string>[]`），第二轮收敛到 `Array<Array<string>>`。
+- 改写后 `tsc --noEmit` 零报错，全量 lint 零警告；`oxfmt` 跟上长行重排。
+- 名单：删 `scripts/lib/oxlint-full-ruleset-stock/array-type.mjs`（117 份逐字路径）与
+  `fullRulesetStock` 那一行；`LEDGERED_RULES` 16 → 15；`ZERO_RULES` 补一条。
+- 台账：`.gate-executor-ledger.json` 的 `notGates` 摘掉 `array-type.mjs`（数据件已不存在）。
+
+**同批顺带修的三处既有红**（都是前几刀拆文件的跨文件登记漏项，master 上就红、与本次改动无关）：
+
+1. `tests/build-fresh-checkout.test.ts` 原来只读 `reaper.ts` 找两条 sweeper 的 catch 文案 ——
+   RUNNING 侧已搬到 `reaper-running.ts`；判据改为读**这一族文件**。
+2. `tests/keepalive-watch-singleton.test.ts` 原来只读 `lifecycle-launch.ts` 找
+   `__comfyKeepAliveWatch_v1` —— 单例已搬到 `lifecycle-keepalive-watch.ts`；同样改成读整族。
+3. `scripts/gates/check-issue-refs.mjs` 的 `git ls-files` 缺 `-c core.quotePath=false`
+   （读的是路径，中文/emoji 文件名会被转义 ⇒ 假报「不在检出里」，ISSUE #2272 同一口径）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

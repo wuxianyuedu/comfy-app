@@ -24,15 +24,15 @@ vi.mock("../scripts/launcher-core/port-reap.mjs", () => ({
  */
 async function runGuard() {
   const codes: Array<number | undefined> = [];
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const originalExit = process.exit.bind(process);
   Reflect.set(process, "exit", (code?: number) => {
     codes.push(code);
   });
-  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+  vi.spyOn(console, "error").mockImplementation((...args: Array<unknown>) => {
     lines.push(args.map(String).join(" "));
   });
-  vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+  vi.spyOn(console, "log").mockImplementation((...args: Array<unknown>) => {
     lines.push(args.map(String).join(" "));
   });
   try {

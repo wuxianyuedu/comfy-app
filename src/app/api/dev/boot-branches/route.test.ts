@@ -17,7 +17,7 @@ afterEach(() => {
   failedMock.mockReset();
 });
 
-async function namesOf(res: Response): Promise<unknown[]> {
+async function namesOf(res: Response): Promise<Array<unknown>> {
   const raw: unknown = await res.json();
   if (!isRecord(raw) || !Array.isArray(raw.branches)) {
     throw new Error("响应形状不合法");

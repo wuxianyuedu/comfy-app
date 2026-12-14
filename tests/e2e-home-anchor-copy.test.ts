@@ -25,8 +25,8 @@ import { stripComments } from "./helpers/strip-comments";
 
 const requireCjs = createRequire(import.meta.url);
 
-type VocabularyRow = { banned: string[]; concept: string; note: string; preferred: string };
-type CopyModule = { parseVocabulary: (markdown: string) => VocabularyRow[] };
+type VocabularyRow = { banned: Array<string>; concept: string; note: string; preferred: string };
+type CopyModule = { parseVocabulary: (markdown: string) => Array<VocabularyRow> };
 
 /** cjs 出口的窄化沿用 `tests/screen-audit-copy.test.ts` 那一套：先 unknown，再守卫。 */
 function isCopyModule(value: unknown): value is CopyModule {
@@ -69,7 +69,7 @@ function exportedLabel(name: string): string {
 }
 
 /** 选择器位上的字面量：真会拿去匹配屏幕的那几个串。 */
-function selectorLiterals(): string[] {
+function selectorLiterals(): Array<string> {
   const found = [
     ...code.matchAll(/(?:name|hasText):\s*"(?<label>[^"]+)"/gu),
     ...code.matchAll(/getByText\(\s*"(?<label>[^"]+)"/gu),

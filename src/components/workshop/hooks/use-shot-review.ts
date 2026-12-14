@@ -28,7 +28,7 @@ export type ShotReviewController = {
     body: string;
     reasonCode?: string;
   }) => void;
-  annotations: ShotAnnotation[];
+  annotations: Array<ShotAnnotation>;
   decide: (input: {
     decidedBy?: string;
     reason?: string;
@@ -50,9 +50,9 @@ export function useShotReview({
   shotId,
   onShotsChange,
 }: {
-  onShotsChange: (s: Shot[]) => void;
+  onShotsChange: (s: Array<Shot>) => void;
   shotId: string | null;
-  shots: Shot[];
+  shots: Array<Shot>;
 }): ShotReviewController {
   const shot = useMemo(() => shots.find((item) => item.id === shotId) ?? null, [shotId, shots]);
   const review = useMemo(

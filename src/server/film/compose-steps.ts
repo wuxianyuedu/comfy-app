@@ -69,7 +69,7 @@ export function subtitleTextOf(shot: {
  *  空文本的镜头跳过（不产出空字幕条目），全空时返回空串。 */
 export function buildFilmSrt(items: Array<{ dur: number; text: string }>): string {
   let cursor = 0;
-  const blocks: string[] = [];
+  const blocks: Array<string> = [];
   let index = 1;
   for (const item of items) {
     const dur = Math.max(0, item.dur);

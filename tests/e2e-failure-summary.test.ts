@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT = path.join(ROOT, "scripts", "e2e", "summarize-playwright-failures.mjs");
 
-const dirs: string[] = [];
+const dirs: Array<string> = [];
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) {

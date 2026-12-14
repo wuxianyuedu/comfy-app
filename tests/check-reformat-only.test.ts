@@ -788,7 +788,7 @@ describe("pre-commit 现场：必须判「暂存区」而不是上一次提交",
       "merge-base FIRST_PARENT SECOND_PARENT": "FORK_POINT",
     };
     const r = previewRangeEnds({
-      gitOrEmpty: (args: string[]) => {
+      gitOrEmpty: (args: Array<string>) => {
         calls.push(args.join(" "));
         return gitMap[args.join(" ")] ?? "";
       },
