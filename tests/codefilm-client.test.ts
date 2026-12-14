@@ -11,6 +11,15 @@ const mocks = vi.hoisted(() => ({
   statusQuery: vi.fn(),
   validateQuery: vi.fn(),
   toShotsQuery: vi.fn(),
+  /* P4-B */
+  saveFilmMutate: vi.fn(),
+  listFilmsQuery: vi.fn(),
+  getFilmQuery: vi.fn(),
+  rendersQuery: vi.fn(),
+  renderShotMutate: vi.fn(),
+  cancelRenderMutate: vi.fn(),
+  adoptRenderMutate: vi.fn(),
+  composeMutate: vi.fn(),
 }));
 const {
   compileMutate,
@@ -22,6 +31,14 @@ const {
   statusQuery,
   validateQuery,
   toShotsQuery,
+  saveFilmMutate,
+  listFilmsQuery,
+  getFilmQuery,
+  rendersQuery,
+  renderShotMutate,
+  cancelRenderMutate,
+  adoptRenderMutate,
+  composeMutate,
 } = mocks;
 
 vi.mock("~/trpc/vanilla", () => ({
@@ -36,19 +53,35 @@ vi.mock("~/trpc/vanilla", () => ({
       status: { query: mocks.statusQuery },
       validate: { query: mocks.validateQuery },
       toShots: { query: mocks.toShotsQuery },
+      saveFilm: { mutate: mocks.saveFilmMutate },
+      listFilms: { query: mocks.listFilmsQuery },
+      getFilm: { query: mocks.getFilmQuery },
+      renders: { query: mocks.rendersQuery },
+      renderShot: { mutate: mocks.renderShotMutate },
+      cancelRender: { mutate: mocks.cancelRenderMutate },
+      adoptRender: { mutate: mocks.adoptRenderMutate },
+      compose: { mutate: mocks.composeMutate },
     },
   },
 }));
 
 import {
+  adoptCodeFilmRender,
+  cancelCodeFilmRender,
   codeFilmStatus,
   compileContractPreview,
+  composeCodeFilm,
   generateContract,
+  getCodeFilm,
+  listCodeFilmRenders,
+  listCodeFilms,
   previewSeason,
   previewShots,
   renderCodeFilm,
+  renderCodeFilmShot,
   renderCodeVideo,
   renderSeason,
+  saveCodeFilm,
   validateContract,
 } from "~/lib/codefilm/codefilm-client";
 
@@ -122,5 +155,47 @@ describe("codefilm-client", () => {
     renderCodeVideoMutate.mockResolvedValueOnce(result);
     await expect(renderCodeVideo(input)).resolves.toEqual(result);
     expect(renderCodeVideoMutate).toHaveBeenCalledWith(input);
+  });
+
+  it("P4-B：保存 / 列表 / 详情 / 历史 / 逐镜渲 / 取消 / 采用 / 合成逐条转发", async () => {
+    const filmRow = { id: "film-1", title: "片", version: 1 };
+    const renderRow = { filmId: "film-1", id: "r1", shotId: "s1", status: "PENDING" };
+
+    saveFilmMutate.mockResolvedValueOnce(filmRow);
+    await expect(saveCodeFilm({ contract: {}, id: "film-1", title: "片" })).resolves.toEqual(
+      filmRow,
+    );
+    expect(saveFilmMutate).toHaveBeenCalledWith({ contract: {}, id: "film-1", title: "片" });
+
+    listFilmsQuery.mockResolvedValueOnce([filmRow]);
+    await expect(listCodeFilms()).resolves.toEqual([filmRow]);
+    expect(listFilmsQuery).toHaveBeenCalledWith();
+
+    getFilmQuery.mockResolvedValueOnce({ film: filmRow, renders: [renderRow] });
+    await expect(getCodeFilm("film-1")).resolves.toEqual({ film: filmRow, renders: [renderRow] });
+    expect(getFilmQuery).toHaveBeenCalledWith({ id: "film-1" });
+
+    rendersQuery.mockResolvedValueOnce([renderRow]);
+    await expect(listCodeFilmRenders("film-1")).resolves.toEqual([renderRow]);
+    expect(rendersQuery).toHaveBeenCalledWith({ filmId: "film-1" });
+
+    renderShotMutate.mockResolvedValueOnce(renderRow);
+    await expect(renderCodeFilmShot({ filmId: "film-1", shotId: "s1" })).resolves.toEqual(
+      renderRow,
+    );
+    expect(renderShotMutate).toHaveBeenCalledWith({ filmId: "film-1", shotId: "s1" });
+
+    cancelRenderMutate.mockResolvedValueOnce({ cancelled: true });
+    await expect(cancelCodeFilmRender("r1")).resolves.toEqual({ cancelled: true });
+    expect(cancelRenderMutate).toHaveBeenCalledWith({ renderId: "r1" });
+
+    adoptRenderMutate.mockResolvedValueOnce({ adopted: true, renderId: "r1" });
+    await expect(adoptCodeFilmRender("r1")).resolves.toEqual({ adopted: true, renderId: "r1" });
+    expect(adoptRenderMutate).toHaveBeenCalledWith({ renderId: "r1" });
+
+    const composed = { durationSec: 2, outputUrl: "/api/generated/films/x.mp4", path: "/tmp/x" };
+    composeMutate.mockResolvedValueOnce(composed);
+    await expect(composeCodeFilm("film-1")).resolves.toEqual(composed);
+    expect(composeMutate).toHaveBeenCalledWith({ filmId: "film-1" });
   });
 });
