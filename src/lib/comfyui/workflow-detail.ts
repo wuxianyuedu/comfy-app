@@ -13,7 +13,9 @@
  * （RAW 的输入/输出/视图解析）、workflow-detail-io.ts（workflowIO 富化）、
  * workflow-subgraph-parse.ts（子图的连线/图/pin 解析）。
  * 本文件只留编排与缓存两层。
- */ import "server-only";
+ */
+
+import "server-only";
 import fs from "node:fs";
 import { TRPCError } from "@trpc/server";
 import { workflowTemplateRepository } from "~/lib/core/repository";
