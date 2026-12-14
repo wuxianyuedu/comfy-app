@@ -42,7 +42,7 @@ export function useWorkflowUpdateFromJson() {
       setReport(null);
       try {
         /* 反馈通道：失败走 toast（#4377 的断线报告由视图就地展示）。 */
-        const report: ActionReport = (kind, detail) => {
+        const reportAction: ActionReport = (kind, detail) => {
           if (kind === "err") {
             toast.error(detail);
           }
@@ -64,7 +64,7 @@ export function useWorkflowUpdateFromJson() {
             return true;
           },
           {
-            report,
+            report: reportAction,
             failureText: "更新失败",
             successText: () =>
               out !== null && (out.broken.length > 0 || out.droppedIOKeys.length > 0)

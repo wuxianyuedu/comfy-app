@@ -214,9 +214,9 @@ function touch(meta: WorkflowRunMeta) {
      * 那次落盘写出去，不会因合并而丢。 */
     let oldestKey: string | null = null;
     let oldestAt = Infinity;
-    for (const [key, meta] of runs) {
-      if (meta.startedAt < oldestAt) {
-        oldestAt = meta.startedAt;
+    for (const [key, runMeta] of runs) {
+      if (runMeta.startedAt < oldestAt) {
+        oldestAt = runMeta.startedAt;
         oldestKey = key;
       }
     }

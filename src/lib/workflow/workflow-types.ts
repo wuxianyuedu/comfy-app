@@ -405,17 +405,17 @@ export const ALL_WORKFLOW_TYPES: Array<WorkflowTypeDefinition> = [
 
 /** 按 code 查找 */
 export function getWorkflowType(code: string): WorkflowTypeDefinition | undefined {
-  return ALL_WORKFLOW_TYPES.find((ALL_WORKFLOW_TYPES) => ALL_WORKFLOW_TYPES.code === code);
+  return ALL_WORKFLOW_TYPES.find((candidate) => candidate.code === code);
 }
 
 /** 按分类查找 */
 export function getWorkflowTypesByCategory(cat: WorkflowCategory): Array<WorkflowTypeDefinition> {
-  return ALL_WORKFLOW_TYPES.filter((ALL_WORKFLOW_TYPES) => ALL_WORKFLOW_TYPES.category === cat);
+  return ALL_WORKFLOW_TYPES.filter((candidate) => candidate.category === cat);
 }
 
 /** 获取所有合法的 taskType code 集合（用于校验 DB 字段） */
 export const VALID_TASK_TYPE_CODES = new Set<string>(
-  ALL_WORKFLOW_TYPES.map((ALL_WORKFLOW_TYPES) => ALL_WORKFLOW_TYPES.code),
+  ALL_WORKFLOW_TYPES.map((candidate) => candidate.code),
 );
 
 /** 大小写不敏感匹配用的规范 code 表（lower → 规范 code）。

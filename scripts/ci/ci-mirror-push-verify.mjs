@@ -359,14 +359,15 @@ export async function verifyLfsObjects(deps) {
   }
   const missing = [];
   for (const row of rows) {
-    const record = row && typeof row === "object" ? row : null;
-    const oid = record && typeof record.oid === "string" ? record.oid : "";
-    const hasError = record !== null && record.error !== null && record.error !== undefined;
+    const recordRow = row && typeof row === "object" ? row : null;
+    const oid = recordRow && typeof recordRow.oid === "string" ? recordRow.oid : "";
+    const hasError =
+      recordRow !== null && recordRow.error !== null && recordRow.error !== undefined;
     const hasDownload =
-      record !== null &&
-      record.actions &&
-      typeof record.actions === "object" &&
-      Boolean(record.actions.download);
+      recordRow !== null &&
+      recordRow.actions &&
+      typeof recordRow.actions === "object" &&
+      Boolean(recordRow.actions.download);
     if (hasError || !hasDownload) {
       missing.push(oid === "" ? "(oid 未回)" : oid);
     }

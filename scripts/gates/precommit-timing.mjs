@@ -289,11 +289,11 @@ export function parseJunitXml(xml) {
     if (!name || time === undefined) {
       continue;
     }
-    const secs = Number(time);
-    if (!Number.isFinite(secs) || secs < 0) {
+    const seconds = Number(time);
+    if (!Number.isFinite(seconds) || seconds < 0) {
       continue;
     }
-    out.push({ name, ms: Math.round(secs * 1000) });
+    out.push({ name, ms: Math.round(seconds * 1000) });
   }
   return out;
 }

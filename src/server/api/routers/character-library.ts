@@ -274,7 +274,7 @@ export const characterLibraryRouter = createTRPCRouter({
       portrait.taskId === undefined ? [] : [portrait.taskId],
     );
     const tasks = await taskRepository.findByIdsWithImages(taskIds);
-    const byId = new Map(tasks.map((row) => [row.id, row]));
+    const byId = new Map(tasks.map((taskRow) => [taskRow.id, taskRow]));
     const visible = portraits.flatMap((portrait) => {
       const task = portrait.taskId === undefined ? undefined : byId.get(portrait.taskId);
       if (portrait.taskId === undefined || task === undefined || task.userId !== ctx.user.id) {

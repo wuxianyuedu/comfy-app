@@ -342,7 +342,7 @@ export function useCharacterAiFlow(input: {
     await aiAction.run(character.id, async () => {
       aiErrors.clear(character.id);
       try {
-        const style = styles.find((style) => style.slug === character.skillSlug);
+        const style = styles.find((candidate) => candidate.slug === character.skillSlug);
         const full = await streamChat({
           messages: buildCharacterMessages({
             name: character.name,

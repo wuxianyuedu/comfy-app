@@ -1944,6 +1944,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   把 `resolveRelayContext` 的六条前提收成 `REQUIREMENTS` 表（省 10 行）+ 末段 `if/return`
   收成三元，回到 400 行以内。
 
+**清账进度（2026-12-14，B 批第二段：`no-shadow` 清 59 处 / 44 份）**：
+
+- 实测 125 处 / 69 份 → 本批清 **59 处 / 44 份**：`src/` 非测试件（45 处）与 `scripts/`（13 处）
+  全部清零，`src/` 下的用例文件也顺带清掉。
+- 口径：**只改名，不挪代码**。`async (freeMemory: boolean)` → `unloadCache`、`find((PORT_ROLES) => …)`
+  → `candidate`、`const detail` → `taskDetail`、`catch (error)` → `finalizeError` / `error_`。
+  对象简写要点名（`{ freeMemory: unloadCache }`、`path: rawPath`、`log: steps`），否则语义会静默变。
+- 剩 **25 份 / 66 处**：全是 `tests/`、e2e、`tools/` 里「`describe` 内重复声明同名 const」那种形态，
+  连同 `scripts/ship/ship-platform.mjs` 的一处（改名会多占 3 行、撞 900 行 infra 闸）留给后续批次。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

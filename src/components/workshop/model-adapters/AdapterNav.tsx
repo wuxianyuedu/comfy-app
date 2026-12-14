@@ -349,7 +349,7 @@ export function AdapterNav({
                           }}
                           options={availableModes
                             .map((t) => t.code)
-                            .filter((c) => !usedModes.has(c))}
+                            .filter((code) => !usedModes.has(code))}
                           placeholder="添加模式"
                           value=""
                         />

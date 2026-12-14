@@ -389,7 +389,7 @@ function viaWinget({
   env,
   platform,
   findExe,
-  findExeUnder,
+  findExeUnder: findUnder,
   impl,
   listDirs,
   existing,
@@ -399,7 +399,7 @@ function viaWinget({
     env,
     platform,
     findExe,
-    findExeUnder,
+    findExeUnder: findUnder,
     listDirs,
     existing,
   });
@@ -426,7 +426,7 @@ function installViaWinget({
   run: runCmd,
   env,
   findExe,
-  findExeUnder,
+  findExeUnder: findUnder,
   listDirs = listDirectories,
   existing = (/** @type {string} */ p) => fs.existsSync(p),
 }) {
@@ -489,7 +489,7 @@ function installViaWinget({
        * 取决于「跑判据那台机上碰巧有没有 Python」。实测复现：造一个 winget 链接
        * 目录下**真有** `python.exe` 的形态，两个接缝**都**注入 `() => null` 之后
        * 仍然是 `installed: true`（path 指向那个真文件）。 */
-      findExeUnder(path.join(env.LOCALAPPDATA ?? "", "Microsoft", "WinGet", "Links"));
+      findUnder(path.join(env.LOCALAPPDATA ?? "", "Microsoft", "WinGet", "Links"));
     if (found) {
       return { installed: true, path: found, reason: null };
     }

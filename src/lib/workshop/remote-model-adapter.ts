@@ -245,19 +245,19 @@ export function parseRemoteModeAdapters(raw: unknown): Array<RemoteModeAdapter> 
         if (!field || constants.some((c) => c.field === field)) {
           continue;
         }
-        const raw = r.value;
+        const cellValue = r.value;
         if (
-          typeof raw === "string" ||
-          typeof raw === "number" ||
-          typeof raw === "boolean" ||
-          raw === null
+          typeof cellValue === "string" ||
+          typeof cellValue === "number" ||
+          typeof cellValue === "boolean" ||
+          cellValue === null
         ) {
-          constants.push({ field, value: raw });
+          constants.push({ field, value: cellValue });
           continue;
         }
         /* JSON 对象/数组：保留可序列化值（UI 的 JSON 类型可产出）。 */
-        if (Array.isArray(raw) || isRecord(raw)) {
-          constants.push({ field, value: raw as AdapterConstantValue });
+        if (Array.isArray(cellValue) || isRecord(cellValue)) {
+          constants.push({ field, value: cellValue as AdapterConstantValue });
         }
       }
     }

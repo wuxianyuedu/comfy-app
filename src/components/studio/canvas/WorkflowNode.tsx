@@ -85,7 +85,7 @@ export const FlowNode = React.memo(function FlowNode({
   data: WorkflowNodeData;
   selected?: boolean;
 }) {
-  const role = PORT_ROLES.find((PORT_ROLES) => PORT_ROLES.key === data.assignedRole);
+  const role = PORT_ROLES.find((candidate) => candidate.key === data.assignedRole);
   const io = useIOEditContext();
   /* 自定义节点注册表被重新灌入时，这一格要重算：下面的包名页脚与调试态的渲染链
    * 标签读的是 `~/config/custom-nodes` 里就地替换的 map，而 FlowNode 是 memo 的。

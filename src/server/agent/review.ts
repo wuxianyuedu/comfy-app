@@ -368,7 +368,7 @@ export async function autoselectShotImage(
   /* 候选任务一趟批量取回（#5149）：只把「读任务」批量化，打分仍按候选顺序
    * 串行（LLM / IO 的既有语义不变）。 */
   const tasks = await taskRepository.findByIdsWithImages(taskIds);
-  const byId = new Map(tasks.map((row) => [row.id, row]));
+  const byId = new Map(tasks.map((taskRow) => [taskRow.id, taskRow]));
   const seen = new Set<string>();
   const candidates: Array<AutoselectCandidate> = [];
   for (const taskId of taskIds) {

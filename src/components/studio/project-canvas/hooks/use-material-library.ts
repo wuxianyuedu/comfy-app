@@ -175,7 +175,7 @@ export function useMaterialLibrary({
       try {
         await deleteMaterial(item.id);
         // 乐观移除，再拉一次校准计数
-        setItems((prev) => prev.filter((prev) => prev.id !== item.id));
+        setItems((prev) => prev.filter((kept) => kept.id !== item.id));
         refresh();
       } catch (error) {
         setActionError(errMsg(error, "删除失败"));
